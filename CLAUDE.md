@@ -155,6 +155,13 @@ budget in `tools/build_props.mjs` for this reason.
 
 ## Gotchas learned the hard way
 
+- **Stale builds.** Output file names are stable (`assets/app.js`), and GitHub Pages lets a
+  browser reuse a file for ten minutes, so after a deploy the owner kept getting the old
+  game. `vite.config.js` appends `?v=<hash of the bundle>` to the entry script, and the
+  title screen shows `build <short commit>` (`__BUILD__`). Commit before building, quote
+  that id when you hand over a link, and ask for it when the owner reports that a change
+  "is not there". Other assets keep plain names: a regenerated texture can be stale for up
+  to ten minutes.
 - **Never put a time limit on a download.** A first visit fetches about 22 MB (ground
   11 MB, props 4.5 MB, rider 2.5 MB, tree photos 3 MB). The boot sequence once gave up on
   tree textures after 30 s and the GitHub page died on a phone with "timed out loading

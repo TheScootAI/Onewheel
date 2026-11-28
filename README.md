@@ -22,7 +22,8 @@ Node 22 or newer.
 `.github/workflows/pages.yml` builds and publishes the game on every push to `main`.
 Enable it once under Settings → Pages → Build and deployment → Source: **GitHub Actions**.
 
-The first visit downloads about 22 MB of scanned textures and models; the loading screen
+The title screen shows the build id (short commit) so you can tell which version a page is
+running. The first visit downloads about 22 MB of scanned textures and models; the loading screen
 counts the files as they arrive, and later visits start from the browser cache.
 
 If the site shows "Could not load the game", Pages is set to "Deploy from a branch" and is

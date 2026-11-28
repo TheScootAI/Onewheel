@@ -22,6 +22,7 @@ import { clamp, wrapAngle } from './util.js';
 const params = new URLSearchParams(location.search);
 const quality = pickQuality(params);
 const hud = new Hud();
+document.getElementById('build').textContent = 'build ' + __BUILD__;
 // first visit downloads ~22 MB: show that files are arriving, so a slow connection does not look stuck
 downloads.onChange = (d) => hud.loadDetail(d.idle ? '' : `${d.loaded} / ${d.total} files`);
 const nextFrame = () => new Promise((r) => requestAnimationFrame(() => r()));

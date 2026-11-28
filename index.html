@@ -60,6 +60,7 @@
       #loading #loadHelp { margin-top: 26px; max-width: 30em; font-size: 14px; line-height: 1.6; letter-spacing: 0; text-transform: none; }
       #loadHelp b { color: var(--ink); }
       #loading #loadDetail { margin-top: 14px; min-height: 1.4em; font-size: 12px; letter-spacing: 0.08em; text-transform: none; font-variant-numeric: tabular-nums; }
+      #build { margin-top: 22px; font-size: 11px; letter-spacing: 0.08em; color: var(--dim); opacity: 0.7; }
       #retry { margin-top: 18px; }
       #retry[hidden] { display: none; }
       #fade { position: fixed; inset: 0; background: #0a0d0a; opacity: 0; pointer-events: none; transition: opacity 0.35s; }
@@ -117,6 +118,7 @@
         <span>Detail</span>
         <button data-q="low">Low</button><button data-q="medium">Medium</button><button data-q="high">High</button><button data-q="ultra">Ultra</button>
       </div>
+      <p id="build"></p>
     </div>
 
     <div id="loading" class="overlay">

@@ -17,7 +17,8 @@ for (const f of fs.existsSync('dist/assets/rider') ? fs.readdirSync('dist/assets
 const html = fs.readFileSync('dist/index.html', 'utf8');
 const title = html.match(/<title>[\s\S]*?<\/title>/)[0];
 const style = html.match(/<style>[\s\S]*?<\/style>/)[0].replace(':root {', ':root {\n        color-scheme: dark;');
-const script = html.match(/<script type="module"[^>]*><\/script>/)[0];
+// the ?v= cache-buster is for GitHub Pages; this host publishes page and files as one version
+const script = html.match(/<script type="module"[^>]*><\/script>/)[0].replace(/\?v=[0-9a-f]+/, '');
 const body = html.match(/<body>([\s\S]*?)<\/body>/)[1].replace(/<script type="module"[^>]*><\/script>/, '').trim();
 fs.writeFileSync('dist/artifact.html', `${title}\n${style}\n${body}\n${script}\n`);
 const files = fs

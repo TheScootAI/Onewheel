@@ -1,8 +1,40 @@
 import { defineConfig } from 'vite';
 import { fileURLToPath } from 'node:url';
+import { execSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+
+// Short commit id shown on the title screen, so the owner can tell which build a page is
+// running. Commit first, then build: a "+" marks a build made with uncommitted changes.
+function buildId() {
+  try {
+    const sha = execSync('git rev-parse --short HEAD', { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim();
+    const dirty = execSync('git status --porcelain', { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim() !== '';
+    return sha + (dirty ? '+' : '');
+  } catch {
+    return 'dev';
+  }
+}
+
+// File names are stable (see rollupOptions below), and GitHub Pages lets browsers keep a
+// file for ten minutes without asking again. Without this the page kept running the old
+// app.js after a deploy. The query string changes whenever the bundle does.
+const cacheBust = {
+  name: 'cache-bust-entry',
+  transformIndexHtml: {
+    order: 'post',
+    handler(html, ctx) {
+      const entry = ctx.bundle && ctx.bundle['assets/app.js'];
+      if (!entry) return html;
+      const v = createHash('sha1').update(entry.code).digest('hex').slice(0, 10);
+      return html.replace('assets/app.js"', `assets/app.js?v=${v}"`);
+    },
+  },
+};
 
 export default defineConfig({
   base: './',
+  define: { __BUILD__: JSON.stringify(buildId()) },
+  plugins: [cacheBust],
   resolve: {
     alias: {
       // Import ez-tree from source so its bark/leaf photos are emitted as separate
