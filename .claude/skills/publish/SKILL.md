@@ -49,9 +49,11 @@ similar; no `.glb`, `.bin` or archives). Geometry therefore ships as JSON
 
 ## 4. Commit and push
 
-Commit with a message that says what changed and why. Push the working branch. Push to
-`main` only when the owner asks: every push to `main` redeploys GitHub Pages
-(https://thescootai.github.io/Onewheel/) through `.github/workflows/pages.yml`.
+Commit with a message that says what changed and why. Push the working branch, then
+fast-forward `main` to it (`git push origin HEAD:main`): the owner asked for every change
+to go to `main`, and each push there redeploys GitHub Pages
+(https://thescootai.github.io/Onewheel/) through `.github/workflows/pages.yml`. The
+deploy takes about a minute; check the run finished before saying the page is updated.
 
 ## 5. Tell the owner
 

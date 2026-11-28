@@ -30,6 +30,8 @@ edits to code the tests cover. A hook failure message is real: fix it, don't wor
 
 - **Give a try-it link after every user-visible change**, with a short list of what
   changed. Use the `publish` skill. Don't batch several changes into one link.
+- **Push every change to `main` as well as the working branch** (the owner said so on
+  2026-11-28), so the GitHub Pages site always matches the artifact. Fast-forward only.
 - The owner plays the build and reports by feel ("controls are opposite", "the fall is
   lame"). Treat those as bug reports about behaviour, reproduce with a test or a
   screenshot, then fix.
