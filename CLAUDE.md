@@ -106,6 +106,7 @@ src/
     forest.js        tree placement, 3 LODs, impostor atlas, trunk collision
     groundcover.js   scanned props + grass / flower cards, per 12 m cell
     water.js         water surfaces laid over what land.js carves, per 32 m cell
+    structures.js    what people built at the places: bridges (one instanced box mesh each)
   rider/
     physics.js       BoardSim. Sign conventions are defined at the top of this file.
     dims.js          board dimensions shared by physics and models
@@ -130,8 +131,8 @@ a mesh its own idea of the ground. The world is endless: no global arrays of obj
 everything is generated per cell from a seeded RNG and cached in a `CellCache`.
 
 **Places** (`land.js`: `placeAt`, `trailPlaces`, `PLACE_PERIOD`) are somewhere to arrive at
-every 520 m of trail, in a fixed rotation (meadow, lake so far; streams, a river and cabins
-are planned). A place is a small record of numbers that everything reads: the trail
+every 520 m of trail, in a fixed rotation (meadow, stream, lake, river; cabins are
+planned). A place is a small record of numbers that everything reads: the trail
 profile levels itself beside water (`flat`), `groundHeight` cuts and fills the bed and
 builds the rim, `treeDensity` opens the meadow and clears the shore, `waterAt` gives the
 signed distance to the shore for the water mesh, the plants and the physics (riding in
@@ -143,6 +144,17 @@ deeper than `WADE_DEPTH` is a wipe-out, cause `water`). Rules learned building t
   fade to nothing before it ends, or the ground steps at the boundary.
 - Water must sit in a basin: the bed is cut *or filled* to one profile, and ground that
   would lie below the surface nearby is built up into a rim that falls away gently.
+- Running water is a wavy line in world space crossing the trail, level where it crosses
+  and following the big shapes of the land further off. The trail goes over on a bridge:
+  `trailBridges` finds the span (wherever the water cut the ground from under the deck's
+  full width), `surfaceHeight` is what a wheel rides on (ground, or deck), and
+  `structures.js` builds what you see. Physics uses `surfaceHeight`; meshes use
+  `groundHeight`.
+- **The riding surface must never step along the trail.** The board follows the surface
+  with a free-falling body, so a step up reads as the ground rising at 100 m/s: a bridge
+  5 cm proud of the tread threw riders, and climbing back onto a deck from its side
+  launched the board 150 m. Decks ease into the ground at both ends, and `_advance` treats
+  any real step as a wall (over `STEP_MAX`) or a kerb.
 - Places need no downloads: the world's shape is maths, water is a shader on the shared
   noise texture. Anything that does need files must load after the title screen and swap
   in (see "Load order is a feature").

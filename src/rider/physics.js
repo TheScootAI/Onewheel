@@ -10,6 +10,7 @@
 //   * ground following with launch/landing when the ground falls away faster than gravity,
 //   * rocks and root mats on the tread: ride over them for a jolt and lost speed, or
 //     press jump as the wheel meets one to bonk off it (see "Jumping" below),
+//   * steps in the surface (a bridge deck from the side): a wall if tall, a kerb if low,
 //   * water: the shallows drag, and riding in past WADE_DEPTH is a wipe-out ('water'),
 //   * trunk collisions and wipe-outs.
 //
@@ -30,7 +31,7 @@
 //   * lean > 0 tips toward board +X; latAccel is the acceleration along board +X.
 //   * v is signed along the nose; travelSign is +1 riding forward, -1 riding switch.
 
-import { groundHeight, nearestTrail, obstacleAt, waterAt, trailX, trailHeading, TRAIL_HALF_WIDTH } from '../world/land.js';
+import { surfaceHeight, nearestTrail, obstacleAt, waterAt, trailX, trailHeading, TRAIL_HALF_WIDTH } from '../world/land.js';
 import { clamp, damp, smoothstep, wrapAngle } from '../util.js';
 import { WHEEL_R } from './dims.js';
 
@@ -58,6 +59,7 @@ export const JUMP_EARLY = 0.14; // s a press may come before the wheel reaches t
 export const BONK_LATE = 0.1; // s after contact that a press still counts, fading to 40%
 export const LIP_LATE = 0.12; // s after rolling off a lip that a press still adds the hop
 const JUMP_MIN_SPEED = 1.2; // m/s: no hopping on the spot
+const STEP_MAX = 0.3; // m: the tallest step in the surface the wheel will climb
 const WADE_DEPTH = 0.22; // m of water the wheel can push through before the rider goes in
 const SCRUB = 0.7; // fraction of speed lost per metre of obstacle height ridden over unprepared
 
@@ -99,7 +101,7 @@ export class BoardSim {
   reset(s) {
     this.x = trailX(s);
     this.z = s;
-    this.y = groundHeight(this.x, this.z);
+    this.y = surfaceHeight(this.x, this.z);
     // free-fall body tracked alongside the ground (see _advance)
     this.fy = this.groundY = this.y;
     this.fvy = 0;
@@ -160,14 +162,14 @@ export class BoardSim {
     this.jumpHeld = !!input.jump;
 
     // --- surface
-    groundHeight(this.x, this.z, _g);
+    surfaceHeight(this.x, this.z, _g);
     const ad = Math.abs(_g.d);
     this.onTrail = 1 - smoothstep(TRAIL_HALF_WIDTH - 0.05, TRAIL_HALF_WIDTH + 0.7, ad);
     const sn = Math.sin(this.yaw);
     const cs = Math.cos(this.yaw);
     const e = 0.45;
-    const hF = groundHeight(this.x + sn * e, this.z + cs * e);
-    const hB = groundHeight(this.x - sn * e, this.z - cs * e);
+    const hF = surfaceHeight(this.x + sn * e, this.z + cs * e);
+    const hB = surfaceHeight(this.x - sn * e, this.z - cs * e);
     this.slope = Math.atan2(hF - hB, 2 * e);
 
     const speed = Math.abs(this.v);
@@ -292,7 +294,20 @@ export class BoardSim {
     // while it would sink into the ground the board is simply pressed onto the trail;
     // when the ground falls away faster than gravity a gap opens. The rider's legs
     // absorb the first few centimetres, beyond that the board is airborne.
-    const hNew = groundHeight(nx, nz);
+    const hNew = surfaceHeight(nx, nz);
+    // A step in the surface (the side of a bridge deck, a bank the water has cut) is not a
+    // slope. Followed blindly it reads as the ground rising at 100 m/s and throws the board
+    // into the sky, so: a tall one is a wall, a low one is a kerb the wheel climbs.
+    const rise = hNew - this.groundY;
+    if (this.grounded && rise > Math.max(0.03, Math.abs(horiz) * dt * 1.3)) {
+      if (rise > STEP_MAX) {
+        if (canCrash && Math.abs(this.v) > CRASH_TREE) return this.crash('rock');
+        this.v *= -0.25; // bounced back; the board stays where it was
+        return;
+      }
+      this.groundY = hNew;
+      this.v *= 0.92;
+    }
     const groundVy = (hNew - this.groundY) / dt;
     this.fvy -= G * dt;
     this.fy += this.fvy * dt;

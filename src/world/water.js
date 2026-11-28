@@ -1,4 +1,4 @@
-// Water surfaces: lakes (and later streams and rivers).
+// Water surfaces: lakes, streams and rivers.
 //
 // land.js says where water is (waterAt: signed distance to the shore and the surface
 // level) and carves the bed; this only lays a sheet over it, per 32 m cell, wherever a
@@ -75,16 +75,14 @@ function buildCell(cx, cz) {
   if (!near) return null;
   const R = N + 1;
   const sd = new Float32Array(R * R);
-  let level = 0;
+  const level = new Float32Array(R * R); // a lake is level; running water follows the land
   let wet = false;
   for (let j = 0; j < R; j++) {
     for (let i = 0; i < R; i++) {
       const d = waterAt(x0 + i * STEP, z0 + j * STEP, _w);
       sd[j * R + i] = d;
-      if (d < 1) {
-        wet = true;
-        level = _w.level;
-      }
+      level[j * R + i] = _w.level;
+      if (d < 1) wet = true;
     }
   }
   if (!wet) return null;
@@ -96,7 +94,7 @@ function buildCell(cx, cz) {
     const k = j * R + i;
     if (index[k] < 0) {
       index[k] = pos.length / 3;
-      pos.push(x0 + i * STEP, level, z0 + j * STEP);
+      pos.push(x0 + i * STEP, level[k], z0 + j * STEP);
       shore.push(Math.min(sd[k], 4));
     }
     return index[k];

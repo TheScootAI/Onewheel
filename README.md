@@ -43,8 +43,9 @@ title screen has a **Full screen** button instead.
 ### Places
 
 Every half a kilometre or so the trail arrives somewhere: an open meadow to ride out
-into, or a lake it skirts along the shore (ride into the water and you go for a swim).
-Streams, a river and cabins are on the way.
+into, a stream to cross on a plank bridge, a lake it skirts along the shore, a river
+under a long wooden bridge. Ride into the water and you go for a swim. Cabins are on the
+way.
 
 ## Controls
 

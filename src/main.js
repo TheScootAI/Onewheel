@@ -6,6 +6,7 @@ import { trailX, nearestTrail } from './world/land.js';
 import { buildPrototypes, texturesReady } from './world/trees.js';
 import { downloads, fileName } from './downloads.js';
 import { Water } from './world/water.js';
+import { Structures } from './world/structures.js';
 import { Adaptive, makeLadder } from './adapt.js';
 import { Forest } from './world/forest.js';
 import { GroundCover, loadProps } from './world/groundcover.js';
@@ -105,6 +106,7 @@ async function boot() {
   await nextFrame();
   const cover = new GroundCover(scene, { grassCard: await grassCardTexture }, quality);
   const water = new Water(scene, quality);
+  const structures = new Structures(scene);
   // The scanned props are a nicety: they start downloading only now, so they do not
   // compete with the textures above, and the ride never waits for them or fails with them.
   const propsDone = loadProps(A + 'props/', loader)
@@ -339,6 +341,7 @@ async function boot() {
     forest.update(camera, sync);
     cover.update(camera, sync);
     water.update(camera, sync);
+    structures.update(camera);
     env.update(camera);
     hud.update(sim, dt, debugInfo);
   }

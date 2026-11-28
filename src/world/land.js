@@ -13,6 +13,7 @@ const nBiome = makeNoise2D(SEED + 5);
 const nDens = makeNoise2D(SEED + 6);
 
 export const TRAIL_HALF_WIDTH = 0.8; // packed dirt half width (m)
+const TREAD_DISH = 0.05; // the tread is this much lower along its centre line
 const TRAIL_BLEND = 8; // distance over which the bench cut blends back to natural ground
 
 // --- Trail centreline: x = trailX(z). Sum of incommensurate sines gives an endless,
@@ -73,7 +74,7 @@ export function nearestTrail(x, z, out) {
 // the height field, the vegetation fields, the water mesh and the physics all read the
 // same record, so they agree (see "One world function" in CLAUDE.md).
 export const PLACE_PERIOD = 520; // must exceed twice the reach of the largest place (lake half length + WATER_REACH)
-const PLACE_ORDER = ['meadow', 'lake'];
+const PLACE_ORDER = ['meadow', 'stream', 'lake', 'river'];
 const places = new Map();
 const win = (s, s0, half, ramp) => 1 - smoothstep(half, half + ramp, Math.abs(s - s0));
 
@@ -93,6 +94,18 @@ function makePlace(k) {
     p.flat = [p.half, 70]; // the trail runs level along the shore: [half length, ramp]
     p.water = p.level - 0.8; // water surface
     p.depth = 1.6;
+  } else if (type === 'stream' || type === 'river') {
+    // Running water crosses the trail, which goes over on a bridge. Its course is a wavy
+    // line in world space, z = s0 + amp * sin((x - x0) / wave): it crosses at (x0, s0).
+    const river = type === 'river';
+    p.x0 = trailX(s0);
+    p.w = river ? 4.5 + rng() * 2 : 0.9 + rng() * 0.5; // half width
+    p.amp = river ? 9 + rng() * 6 : 3 + rng() * 3;
+    p.wave = river ? 65 + rng() * 25 : 24 + rng() * 10;
+    p.flat = [river ? 16 : 9, 45];
+    p.half = p.flat[0];
+    p.water = p.level - (river ? 1.3 : 0.7); // at the crossing; further off it follows the lie of the land
+    p.depth = river ? 1.4 : 0.45;
   }
   return p;
 }
@@ -160,11 +173,85 @@ export function waterAt(x, z, out) {
     const far = p.gap + p.width * Math.sqrt(1 - a * a) * (0.8 + 0.2 * nC(z / 31, p.seed));
     return Math.max(p.gap - dd, dd - far);
   }
-  return Infinity;
+  // stream or river
+  const zc = p.s0 + p.amp * Math.sin((x - p.x0) / p.wave);
+  const sd = Math.abs(z - zc) - p.w;
+  if (sd > WATER_REACH) return Infinity;
+  if (out) {
+    // level where the trail crosses, then following the big shapes of the land so the
+    // water is never left in a trench or up on a dyke a long way from the trail
+    const far = smoothstep(30, 110, Math.abs(x - p.x0));
+    out.level = p.water + (far > 0 ? (bigHills(x, zc) - bigHills(p.x0, p.s0)) * far : 0);
+    out.depth = p.depth;
+  }
+  return sd;
+}
+
+// A bridge carries the tread over running water: the span is wherever the water has cut
+// the ground away from under the trail. The deck is the tread's own height.
+export const BRIDGE_HALF_WIDTH = 1.25;
+const BRIDGE_RAMP = 1;
+function bridgeOf(p) {
+  if (p.bridge === undefined) {
+    p.bridge = null;
+    if (p.type === 'stream' || p.type === 'river') {
+      let a = Infinity;
+      let b = -Infinity;
+      // the water crosses at an angle, so look across the whole width of the deck
+      for (let s = p.s0 - 60; s <= p.s0 + 60; s += 0.25) {
+        const dx = trailDX(s);
+        const inv = 1 / Math.sqrt(1 + dx * dx);
+        for (let d = -BRIDGE_HALF_WIDTH; d <= BRIDGE_HALF_WIDTH; d += BRIDGE_HALF_WIDTH / 2) {
+          if (groundHeight(trailX(s) + inv * d, s - dx * inv * d) < trailHeight(s) - 0.2) {
+            a = Math.min(a, s);
+            b = Math.max(b, s);
+          }
+        }
+      }
+      if (b > a) p.bridge = { place: p, sA: a - 0.5, sB: b + 0.5 };
+    }
+  }
+  return p.bridge;
+}
+/** Each bridge whose place lies in [s0, s1): { place, sA, sB } (trail parameters of its two ends). */
+export function trailBridges(s0, s1, out = []) {
+  for (const p of trailPlaces(s0, s1)) if (bridgeOf(p)) out.push(p.bridge);
+  return out;
+}
+const _snt = { s: 0, d: 0 };
+/**
+ * What a wheel rides on: the ground, or a bridge deck where there is one. Same contract
+ * as groundHeight (out.h, out.d, out.s). Meshes use groundHeight; only things that
+ * travel on the surface use this.
+ */
+export function surfaceHeight(x, z, out) {
+  const o = out || _snt;
+  const h = groundHeight(x, z, o);
+  const p = placeNear(z);
+  if (p && p.flat && p.type !== 'lake' && Math.abs(o.d) < BRIDGE_HALF_WIDTH) {
+    const br = bridgeOf(p);
+    if (br && o.s > br.sA - BRIDGE_RAMP && o.s < br.sB + BRIDGE_RAMP) {
+      // The deck keeps the tread's slight dish and eases into the ground over the last
+      // BRIDGE_RAMP metres at each end: the surface must never step along the trail (the
+      // board treats a step up as a launch).
+      const deck = trailHeight(o.s) - TREAD_DISH * (1 - smoothstep(0.0, TRAIL_HALF_WIDTH, Math.abs(o.d)));
+      if (deck > h) {
+        const on = smoothstep(0, BRIDGE_RAMP, Math.min(o.s - (br.sA - BRIDGE_RAMP), br.sB + BRIDGE_RAMP - o.s));
+        const y = h + (deck - h) * on;
+        if (out) out.h = y;
+        return y;
+      }
+    }
+  }
+  return h;
 }
 
 // --- Height field ---------------------------------------------------------------
 
+/** Only the biggest shapes of the land (what a river would follow). */
+function bigHills(x, z) {
+  return 12 * nA(x / 430, z / 430) + 4.2 * nB(x / 175, z / 175);
+}
 /** Large rolling hills. Smooth enough for the trail to follow. */
 function baseHeight(x, z) {
   return 12 * nA(x / 430, z / 430) + 4.2 * nB(x / 175, z / 175) + 1.3 * nC(x / 62, z / 62);
@@ -275,7 +362,7 @@ export function groundHeight(x, z, out) {
   } else {
     const th = trailHeight(nt.s);
     // slightly dished tread with a soft shoulder
-    const tread = th - 0.05 * (1 - smoothstep(0.0, TRAIL_HALF_WIDTH, ad)) + 0.035 * nD(x / 0.9, z / 0.9) * smoothstep(0.5, 1.4, ad);
+    const tread = th - TREAD_DISH * (1 - smoothstep(0.0, TRAIL_HALF_WIDTH, ad)) + 0.035 * nD(x / 0.9, z / 0.9) * smoothstep(0.5, 1.4, ad);
     if (ad <= TRAIL_HALF_WIDTH + 0.15) {
       h = tread;
     } else {

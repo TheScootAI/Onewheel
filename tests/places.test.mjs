@@ -1,9 +1,9 @@
-// Places to arrive at: meadows and lakes (streams, a river and cabins to come).
+// Places to arrive at: meadows, lakes, streams and rivers (cabins to come).
 // The owner asked for "more things to explore ... just an adventure".
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { BoardSim } from '../src/rider/physics.js';
-import { groundHeight, placeAt, trailHeight, trailHeading, trailPlaces, trailX, treeDensity, waterAt, PLACE_PERIOD } from '../src/world/land.js';
+import { groundHeight, placeAt, surfaceHeight, trailBridges, trailDX, trailHeight, trailHeading, trailPlaces, trailX, treeDensity, waterAt, BRIDGE_HALF_WIDTH, PLACE_PERIOD } from '../src/world/land.js';
 import { cruise, ride, DT } from './helpers.mjs';
 
 const PLACES = trailPlaces(0, 12000);
@@ -76,4 +76,56 @@ test('riding into a lake is a wipe-out; riding along its shore is not', () => {
   // steer > 0 turns right, which is -x; the lake is on side `side` (+1 = +x)
   assert.equal(cause, 'water');
   assert.ok(waterAt(sim.x, sim.z) < 0, 'and the board is in the water');
+});
+
+const BRIDGES = trailBridges(0, 12000);
+
+test('streams and rivers cross the trail under a bridge that is flush with the tread', () => {
+  const kinds = PLACES.filter((p) => p.type === 'stream' || p.type === 'river');
+  assert.equal(BRIDGES.length, kinds.length, 'every crossing has a bridge');
+  for (const br of BRIDGES) {
+    const p = br.place;
+    const len = br.sB - br.sA;
+    assert.ok(p.type === 'river' ? len > 10 && len < 26 : len > 2.5 && len < 8, `${p.type} bridge of ${len.toFixed(1)} m`);
+    let wet = 0;
+    for (let s = br.sA - 4; s <= br.sB + 4; s += 0.1) {
+      const dx = trailDX(s);
+      const inv = 1 / Math.sqrt(1 + dx * dx);
+      for (const d of [-1.1, -0.5, 0, 0.5, 1.1]) {
+        const x = trailX(s) + inv * d;
+        const z = s - dx * inv * d;
+        const y = surfaceHeight(x, z);
+        // the riding surface never drops away under the deck, and never steps along the trail
+        assert.ok(y > trailHeight(s) - 0.2, `surface ${(y - trailHeight(s)).toFixed(2)} m against the tread at ${(s - p.s0).toFixed(1)}, d=${d}`);
+        const x2 = trailX(s + 0.1) + inv * d;
+        assert.ok(Math.abs(surfaceHeight(x2, s + 0.1 - dx * inv * d) - y) < 0.06, 'a step along the deck');
+        if (waterAt(x, z) < 0) wet++;
+      }
+    }
+    assert.ok(wet > 20, 'there is water under it');
+    assert.ok(trailHeight(p.s0) - p.water > 0.6, 'and the deck is clear of it');
+  }
+});
+
+test('every bridge can be ridden at any speed; riding off its side ends in the water', () => {
+  for (const br of BRIDGES.slice(0, 6)) {
+    for (const speed of [4, 7, 10.5]) {
+      const r = ride({ start: br.sA - 60, seconds: 26, throttle: cruise(speed) });
+      assert.equal(r.crashedAt, null, `${br.place.type} at ${speed} m/s: ${r.sim.crashCause}`);
+      const air = r.jumps.filter((j) => j.z > br.sA - 3 && j.z < br.sB + 8);
+      assert.equal(air.length, 0, `${br.place.type} at ${speed} m/s left the ground on the bridge`);
+    }
+  }
+  const river = BRIDGES.find((b) => b.place.type === 'river');
+  // Circle on the spot: off one side, back against the side of the deck, and eventually in.
+  // The deck's edge is a step in the surface; the board once took it for a ramp and was
+  // thrown 150 m into the air.
+  const sim = new BoardSim([], river.sA + 2);
+  let highest = 0;
+  for (let t = 0; t < 30 && !sim.crashed; t += DT) {
+    sim.step(DT, { thr: 0.5, steer: 1 });
+    highest = Math.max(highest, sim.y - surfaceHeight(sim.x, sim.z));
+  }
+  assert.equal(sim.crashCause, 'water');
+  assert.ok(highest < 0.5, `thrown ${highest.toFixed(1)} m into the air by the edge of the deck`);
 });
