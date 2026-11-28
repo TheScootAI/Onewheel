@@ -7,7 +7,7 @@
 
 import * as THREE from 'three';
 import { groundHeight, nearestTrail, treeDensity, biome, trailObstacles, trailDrops, trailX, trailHeading, TRAIL_HALF_WIDTH } from './land.js';
-import { hash2i, makeRng, smoothstep, CellCache, deepestOverlap } from '../util.js';
+import { clamp, hash2i, makeRng, smoothstep, CellCache, deepestOverlap } from '../util.js';
 import { shared } from './env.js';
 import { patchLeafLighting } from './trees.js';
 
@@ -97,11 +97,26 @@ function crossCardGeometry(planes = 3) {
 
 // --- materials ---------------------------------------------------------------------------
 
+// How plants come into view. A single range for a whole layer made them sprout in a
+// visible wave a few metres ahead ("the pop in of the plants is disappointing"). Instead
+// every plant has a rank 0..1 and its own range between RANK_NEAR and 1 of the layer's:
+// far away only a few stand, small on screen, and the ground fills in as you approach.
+// The CPU drops the plants a cell cannot show yet (GroundCover.update), so the long range
+// costs little.
+const RANK_NEAR = 0.5;
 const SHRINK_PARS = /* glsl */ `
 uniform float uRange;
-// 1 near the camera, 0 at the edge of this layer's draw range
+#ifdef OW_RANKED
+attribute float aRank;
+#endif
+// 1 near the camera, 0 at the edge of this instance's draw range
 float owShrink(vec3 origin) {
+#ifdef OW_RANKED
+  float r = uRange * mix(${RANK_NEAR.toFixed(2)}, 1.0, aRank);
+  return 1.0 - smoothstep(r * 0.8, r * 0.98, distance(origin.xz, cameraPosition.xz));
+#else
   return 1.0 - smoothstep(uRange * 0.72, uRange * 0.98, distance(origin.xz, cameraPosition.xz));
+#endif
 }
 `;
 const WIND_PARS = /* glsl */ `
@@ -148,6 +163,7 @@ function cardMaterial(map, { alphaTest, sway, range }) {
       .replace('#include <map_fragment>', `#include <map_fragment>\n  diffuseColor.rgb *= mix(0.5, 1.0, smoothstep(0.0, 0.6, vOwH));`);
     patchLeafLighting(shader);
   };
+  mat.defines = { OW_RANKED: '' };
   mat.customProgramCacheKey = () => 'ow-card-' + sway;
   return mat;
 }
@@ -178,6 +194,7 @@ function propMaterial({ col, nrm }, range, plant) {
     if (plant) patchLeafLighting(shader);
     else shader.fragmentShader = shader.fragmentShader.replace('#include <roughnessmap_fragment>', `float roughnessFactor = roughness * texture2D( normalMap, vNormalMapUv ).b;`);
   };
+  if (plant) mat.defines = { OW_RANKED: '' };
   mat.customProgramCacheKey = () => (plant ? 'ow-prop-plant' : 'ow-prop-solid');
   return mat;
 }
@@ -185,8 +202,15 @@ function propMaterial({ col, nrm }, range, plant) {
 // ---------------------------------------------------------------------------------------------
 
 class Layer {
+  /** `colors`: tinted per instance. Tinted layers are the plants, which are also ranked (see SHRINK_PARS). */
   constructor(geometry, material, cap, { castShadow = false, colors = true } = {}) {
     this.mesh = new THREE.InstancedMesh(geometry, material, cap);
+    this.ranked = colors;
+    if (colors) {
+      this.rank = new THREE.InstancedBufferAttribute(new Float32Array(cap), 1);
+      this.rank.setUsage(THREE.DynamicDrawUsage);
+      geometry.setAttribute('aRank', this.rank);
+    }
     this.mesh.count = 0;
     this.mesh.frustumCulled = false;
     this.mesh.castShadow = castShadow;
@@ -213,13 +237,18 @@ class Layer {
   endVisible() {
     this.nVisible = this.n;
   }
-  /** Append a cell's packed instances: { mats, cols, n }. */
-  push(part) {
-    const room = Math.min(part.n, this.cap - this.n);
+  /**
+   * Append a cell's packed instances: { mats, cols, n }. `frac` < 1 takes only the
+   * leading share of them. A cell's plants are in random order, so position in the cell's
+   * list is the rank: the first plant has the longest range, the last the shortest.
+   */
+  push(part, frac = 1) {
+    const room = Math.min(Math.ceil(part.n * frac), this.cap - this.n);
     if (room <= 0) return;
     const all = room === part.n;
     this.mesh.instanceMatrix.array.set(all ? part.mats : part.mats.subarray(0, room * 16), this.n * 16);
     if (this.mesh.instanceColor) this.mesh.instanceColor.array.set(all ? part.cols : part.cols.subarray(0, room * 3), this.n * 3);
+    if (this.rank) for (let k = 0; k < room; k++) this.rank.array[this.n + k] = 1 - (k + 0.5) / part.n;
     this.n += room;
   }
   /** Upload what was pushed (only the used part of each buffer). */
@@ -227,7 +256,7 @@ class Layer {
     const mesh = this.mesh;
     mesh.count = this.nVisible;
     mesh.visible = this.n > 0;
-    for (const a of [mesh.instanceMatrix, mesh.instanceColor]) {
+    for (const a of [mesh.instanceMatrix, mesh.instanceColor, this.rank]) {
       if (!a || !this.n) continue;
       a.clearUpdateRanges();
       a.addUpdateRange(0, this.n * a.itemSize);
@@ -276,13 +305,13 @@ export async function loadProps(base, loader) {
 // Which scanned meshes make up each kind of prop, how far each kind is drawn (as a
 // multiple of the preset's cover range, capped in metres) and how many instances to allow.
 const PROP_KINDS = {
-  fern: { meshes: ['fern_a', 'fern_b', 'fern_c', 'fern_d'], reach: [0.62, 34], cap: 900, plant: true },
-  grass3d: { meshes: ['grass_a', 'grass_b', 'grass_c', 'grass_d', 'grass_e'], reach: [0.36, 18], cap: 900, plant: true },
-  rock: { meshes: ['rock_a', 'rock_b', 'rock_c', 'rock_d', 'rock_e', 'rock_f'], reach: [2.2, 110], cap: 260, shadow: true },
-  stump: { meshes: ['stump_a', 'stump_b'], reach: [2.2, 110], cap: 80, shadow: true },
-  log: { meshes: ['log_a'], reach: [2.2, 110], cap: 160, shadow: true },
-  branch: { meshes: ['branch_a', 'branch_b', 'branch_c'], reach: [1, 50], cap: 500 },
-  roots: { meshes: ['roots_a'], reach: [1.2, 60], cap: 120 },
+  fern: { meshes: ['fern_a', 'fern_b', 'fern_c', 'fern_d'], reach: [0.8, 56], cap: 900, plant: true },
+  grass3d: { meshes: ['grass_a', 'grass_b', 'grass_c', 'grass_d', 'grass_e'], reach: [0.5, 34], cap: 900, plant: true },
+  rock: { meshes: ['rock_a', 'rock_b', 'rock_c', 'rock_d', 'rock_e', 'rock_f'], reach: [1.5, 110], cap: 260, shadow: true },
+  stump: { meshes: ['stump_a', 'stump_b'], reach: [1.5, 110], cap: 80, shadow: true },
+  log: { meshes: ['log_a'], reach: [1.5, 110], cap: 160, shadow: true },
+  branch: { meshes: ['branch_a', 'branch_b', 'branch_c'], reach: [0.7, 50], cap: 500 },
+  roots: { meshes: ['roots_a'], reach: [0.85, 60], cap: 120 },
 };
 
 export class GroundCover {
@@ -597,10 +626,15 @@ export class GroundCover {
           _sphere.radius = CELL * 0.71 + 2 + CULL_MOVE + dist * CULL_TURN_SIN;
           const visible = this.frustum.intersectsSphere(_sphere);
           if (visible !== (pass === 0)) continue;
+          // the nearest the camera can get to anything in this cell before the next cull
+          const nearest = Math.max(0, dist - CELL * 0.71 - CULL_MOVE);
           for (const l of this.layers) {
             const part = cell[l.key];
             if (!part || dist >= l.reach + CELL) continue;
-            if (visible || (l.layer.mesh.castShadow && dist < shadowReach)) l.layer.push(part);
+            if (l.layer.ranked) {
+              // plants whose own range (RANK_NEAR..1 of the layer's, by rank) is shorter than that cannot show
+              if (visible) l.layer.push(part, clamp(1 - (nearest / l.reach - RANK_NEAR) / (1 - RANK_NEAR), 0, 1));
+            } else if (visible || (l.layer.mesh.castShadow && dist < shadowReach)) l.layer.push(part);
           }
         }
       }

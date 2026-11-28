@@ -147,6 +147,13 @@ three may reuse a program compiled for a different patch.
 the object's base) and complementary dither: meshes keep `hash <= fade`, impostors keep
 the rest.
 
+**Plants never appear in a wave.** Each plant instance has a rank and its own draw range
+(half to all of its layer's): a few stand far away, small on screen, and the ground fills in
+as you approach. `GroundCover.update` leaves out the plants a cell cannot show yet (a
+cell's list order is the rank), so long ranges are cheap. A single shared range made them
+sprout a few metres ahead, which the owner called disappointing. Rocks, stumps and logs
+keep one range: they are drawn far enough out not to matter.
+
 **Presets need a reload.** `quality.js` values size instance buffers, render targets and
 shader text at boot. Switching preset reloads the page by design.
 
