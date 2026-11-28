@@ -279,6 +279,7 @@ async function boot() {
       forest.update(camera);
       cover.update(camera, sim, true);
       env.update(camera);
+      hud.update(sim, step, () => '');
       render(step);
       return { x: sim.x, y: sim.y, z: sim.z, v: sim.v, crashed: sim.crashed, cause: sim.crashCause, onTrail: sim.onTrail };
     },

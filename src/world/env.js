@@ -9,7 +9,7 @@ import * as THREE from 'three';
 const glv = (v) => `vec3(${v.x.toFixed(5)}, ${v.y.toFixed(5)}, ${v.z.toFixed(5)})`;
 const glc = (c) => `vec3(${c.r.toFixed(5)}, ${c.g.toFixed(5)}, ${c.b.toFixed(5)})`;
 
-export const SUN_ELEVATION = THREE.MathUtils.degToRad(40);
+export const SUN_ELEVATION = THREE.MathUtils.degToRad(35);
 export const SUN_AZIMUTH = THREE.MathUtils.degToRad(28); // measured from +z toward +x
 export const sunDir = new THREE.Vector3(
   Math.sin(SUN_AZIMUTH) * Math.cos(SUN_ELEVATION),

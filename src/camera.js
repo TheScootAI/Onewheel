@@ -14,9 +14,9 @@ export class ChaseCamera {
     this.orbit = 0; // user look-around offset
     this.orbitPitch = 0;
     this.orbitHold = 0;
-    this.distBase = 4.4;
-    this.dist = 4.4;
-    this.height = 1.55;
+    this.distBase = 3.7;
+    this.dist = 3.7;
+    this.height = 1.5;
     this.target = new THREE.Vector3();
     this.pos = new THREE.Vector3();
     this.shake = 0;
@@ -27,7 +27,7 @@ export class ChaseCamera {
   }
 
   cycleDistance() {
-    const opts = [4.4, 6.5, 3.0];
+    const opts = [3.7, 5.5, 2.6];
     this.distBase = opts[(opts.indexOf(this.distBase) + 1) % opts.length];
   }
 
@@ -62,7 +62,7 @@ export class ChaseCamera {
     this.yaw += wrapAngle(travelYaw - this.yaw) * (1 - Math.exp(-rate * dt));
     const yaw = this.yaw + this.orbit;
 
-    const wantDist = this.distBase + speed * 0.07;
+    const wantDist = this.distBase + speed * 0.05;
     const sn = Math.sin(yaw);
     const cs = Math.cos(yaw);
 
@@ -85,7 +85,7 @@ export class ChaseCamera {
     const pitchUp = this.height + this.orbitPitch * this.dist * 0.6;
     let px = focus.x - sn * this.dist;
     let pz = focus.z - cs * this.dist;
-    let py = focus.y + pitchUp + (this.dist - 4.4) * 0.18;
+    let py = focus.y + pitchUp + (this.dist - 3.7) * 0.2;
     // terrain clearance at the camera and halfway along the arm
     const floor = Math.max(groundHeight(px, pz), groundHeight((px + focus.x) / 2, (pz + focus.z) / 2) - 0.4) + 0.55;
     if (py < floor) py = floor;
@@ -112,7 +112,7 @@ export class ChaseCamera {
     // a touch of roll into the carve
     this.camera.rotateZ(-sim.lean * 0.12);
 
-    const fov = this.baseFov + Math.min(16, speed * 1.5);
+    const fov = this.baseFov + Math.min(11, speed * 1.1);
     if (Math.abs(fov - this.camera.fov) > 0.01) {
       this.camera.fov = damp(this.camera.fov, fov, 4, dt);
       this.camera.updateProjectionMatrix();

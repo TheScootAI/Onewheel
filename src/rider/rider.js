@@ -66,7 +66,7 @@ export class Rider {
 
     const skin = new THREE.MeshStandardMaterial({ color: 0xc58c6a, roughness: 0.7 });
     const jacket = new THREE.MeshStandardMaterial({ color: 0xc8501e, roughness: 0.85 });
-    const pants = new THREE.MeshStandardMaterial({ color: 0x47566e, roughness: 0.92 });
+    const pants = new THREE.MeshStandardMaterial({ color: 0x323d52, roughness: 0.92 });
     const shoe = new THREE.MeshStandardMaterial({ color: 0x1a1a1c, roughness: 0.8 });
     const sole = new THREE.MeshStandardMaterial({ color: 0xd8d4c8, roughness: 0.9 });
     const glove = new THREE.MeshStandardMaterial({ color: 0x18191b, roughness: 0.8 });
@@ -92,7 +92,7 @@ export class Rider {
       upper: [add(new THREE.Mesh(limbGeo(0.062, 0.05), jacket)), add(new THREE.Mesh(limbGeo(0.062, 0.05), jacket))],
       fore: [add(new THREE.Mesh(limbGeo(0.05, 0.04), jacket)), add(new THREE.Mesh(limbGeo(0.05, 0.04), jacket))],
       elbow: [sphere(0.05, jacket), sphere(0.05, jacket)],
-      shoulder: [sphere(0.074, jacket), sphere(0.074, jacket)],
+      shoulder: [sphere(0.064, jacket), sphere(0.064, jacket)],
       hand: [sphere(0.047, glove, 0.85, 1.15, 0.7), sphere(0.047, glove, 0.85, 1.15, 0.7)],
       foot: [new THREE.Group(), new THREE.Group()],
       hips: sphere(0.165, pants, 1.05, 0.72, 0.8),
@@ -113,6 +113,17 @@ export class Rider {
     bag.position.set(0, 0.27, -0.14);
     bag.castShadow = true;
     this.m.torso.add(bag);
+    // hoodie hood bunched behind the neck, and a hem band so the jacket doesn't read as a cone
+    const hood = new THREE.Mesh(new THREE.SphereGeometry(0.1, 14, 10), jacket);
+    hood.scale.set(1.15, 0.6, 0.8);
+    hood.position.set(0, 0.5, -0.07);
+    hood.castShadow = true;
+    this.m.torso.add(hood);
+    const hem = new THREE.Mesh(new THREE.TorusGeometry(0.124, 0.022, 8, 20), jacket);
+    hem.rotation.x = Math.PI / 2;
+    hem.scale.set(1.2, 0.78, 1);
+    hem.position.y = -0.01;
+    this.m.torso.add(hem);
     this.root.add(this.m.torso);
 
     // head + helmet (local +Z = face)
@@ -125,7 +136,21 @@ export class Rider {
     const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.09, 0.012, 16, 1, false, -Math.PI / 2.4, Math.PI / 1.2), helmet);
     brim.position.set(0, 0.035, 0.07);
     brim.rotation.x = 0.18;
-    for (const o of [skull, shell, brim]) {
+    const dark = new THREE.MeshStandardMaterial({ color: 0x101114, roughness: 0.25, metalness: 0.3 });
+    const shades = new THREE.Mesh(new THREE.CylinderGeometry(0.103, 0.103, 0.036, 20, 1, true, -1.05, 2.1), dark);
+    shades.material.side = THREE.DoubleSide;
+    shades.scale.set(0.9, 1, 1);
+    shades.position.set(0, 0.014, 0.002);
+    const nose = new THREE.Mesh(new THREE.ConeGeometry(0.014, 0.04, 8), skin);
+    nose.position.set(0, -0.012, 0.098);
+    nose.rotation.x = 0.5;
+    const hair = new THREE.Mesh(new THREE.SphereGeometry(0.1, 14, 10, Math.PI, Math.PI, Math.PI * 0.42, Math.PI * 0.3), new THREE.MeshStandardMaterial({ color: 0x3a2a1c, roughness: 0.9 }));
+    hair.scale.set(0.95, 1.05, 1.04);
+    hair.position.set(0, 0.0, -0.012);
+    const strap = new THREE.Mesh(new THREE.TorusGeometry(0.094, 0.006, 6, 20, Math.PI), dark);
+    strap.rotation.set(0, Math.PI / 2, Math.PI);
+    strap.position.set(0, 0.0, 0.01);
+    for (const o of [skull, shell, brim, shades, nose, strap, hair]) {
       o.castShadow = true;
       this.m.head.add(o);
     }
@@ -224,7 +249,7 @@ export class Rider {
     // --- body axes. `lean` tips the legs into the turn; the spine angulates back upright.
     const lean = sim.lean;
     J.up.set(Math.sin(lean), Math.cos(lean), 0);
-    const pelvisH = PAD_TOP + ANKLE_H + 0.87 - crouch * 1.1;
+    const pelvisH = PAD_TOP + ANKLE_H + 0.93 - crouch * 1.15;
     const fore = sim.thr * 0.075 - sim.pushback * 0.05 + (sim.grounded ? 0 : 0.02);
     J.pelvis.copy(J.up).multiplyScalar(pelvisH);
     J.pelvis.z += fore;
@@ -261,13 +286,13 @@ export class Rider {
     solveIK(J.hipR, J.ankR, THIGH, SHIN, J.pole, J.kneeR);
 
     // --- arms: loose, low and wide; they lift and counter-rotate in carves
-    J.shL.copy(J.neck).addScaledVector(J.rC, -0.185).addScaledVector(J.spine, -0.045);
-    J.shR.copy(J.neck).addScaledVector(J.rC, 0.185).addScaledVector(J.spine, -0.045);
+    J.shL.copy(J.neck).addScaledVector(J.rC, -0.178).addScaledVector(J.spine, -0.075);
+    J.shR.copy(J.neck).addScaledVector(J.rC, 0.178).addScaledVector(J.spine, -0.075);
     const sway = Math.sin(t * 1.7) * 0.02;
     const lift = Math.min(0.2, speed * 0.012) + Math.abs(lean) * 0.35 + (sim.grounded ? 0 : 0.25) + sim.landing * 0.1 + sprawl * 0.3;
-    J.tmp.copy(J.shL).addScaledVector(J.rC, -0.2 - lift * 0.5).addScaledVector(J.fC, 0.2).add(J.tmp2.set(0, -0.36 + lift * 0.75 + sway, 0.1 + sim.thr * 0.06));
+    J.tmp.copy(J.shL).addScaledVector(J.rC, -0.1 - lift * 0.6).addScaledVector(J.fC, 0.2).add(J.tmp2.set(0, -0.43 + lift * 0.8 + sway, 0.1 + sim.thr * 0.06));
     this.armL.lerp(J.tmp, this.armL.lengthSq() === 0 ? 1 : 1 - Math.exp(-12 * dt));
-    J.tmp.copy(J.shR).addScaledVector(J.rC, 0.2 + lift * 0.5).addScaledVector(J.fC, 0.16).add(J.tmp2.set(0, -0.38 + lift * 0.75 - sway, -0.08 + sim.thr * 0.06));
+    J.tmp.copy(J.shR).addScaledVector(J.rC, 0.1 + lift * 0.6).addScaledVector(J.fC, 0.16).add(J.tmp2.set(0, -0.44 + lift * 0.8 - sway, -0.08 + sim.thr * 0.06));
     this.armR.lerp(J.tmp, this.armR.lengthSq() === 0 ? 1 : 1 - Math.exp(-12 * dt));
     J.haL.copy(this.armL);
     J.haR.copy(this.armR);

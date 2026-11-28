@@ -154,17 +154,19 @@ float owTread = 0.0;`,
     float biomeV = vLand.z;
 
     // forest floor: needle / leaf litter with moss and grass creeping in
-    vec3 litterC = dirt * mix(vec3(1.7, 1.3, 0.95), vec3(2.0, 1.62, 1.05), smoothstep(-0.2, 0.5, biomeV)) + vec3(0.012, 0.009, 0.004);
+    vec3 litterC = dirt * mix(vec3(1.45, 1.08, 0.78), vec3(1.75, 1.36, 0.82), smoothstep(-0.2, 0.5, biomeV)) + vec3(0.01, 0.007, 0.003);
     litterC *= 0.75 + 0.6 * nzM.r;
     vec3 mossC = grass * mix(vec3(1.0, 1.25, 0.6), vec3(1.5, 1.65, 0.8), nzM.g);
-    float mossAmt = smoothstep(0.42, 0.62, nzM.g * 0.55 + nzL.r * 0.35 + nzS.g * 0.25 + open * 0.55 - 0.08);
+    float verge = (1.0 - smoothstep(1.0, 4.0, abs(vLand.x))) * 0.22;
+    float mossAmt = smoothstep(0.42, 0.62, nzM.g * 0.55 + nzL.r * 0.35 + nzS.g * 0.25 + open * 0.55 - 0.08 + verge);
     vec3 floorC = mix(litterC, mossC, mossAmt);
     // twiggy speckle
     floorC *= 0.82 + 0.36 * nzS.b;
 
     // trail tread: lighter, drier, packed
-    vec3 treadC = dirt * vec3(2.5, 2.1, 1.65) * (0.8 + 0.45 * nzM.a) + vec3(0.035, 0.028, 0.018);
-    float edge = ${TRAIL_HALF_WIDTH.toFixed(2)} + (nzS.r - 0.5) * 0.7 + (nzM.g - 0.5) * 0.5;
+    float dl = dot(dirt, vec3(0.3, 0.5, 0.2));
+    vec3 treadC = mix(dirt, vec3(dl), 0.3) * vec3(2.95, 2.5, 1.95) * (0.82 + 0.4 * nzM.a) + vec3(0.04, 0.032, 0.022);
+    float edge = ${TRAIL_HALF_WIDTH.toFixed(2)} + (nzS.r - 0.5) * 0.45 + (nzM.g - 0.5) * 0.3;
     float td = abs(vLand.x);
     owTread = 1.0 - smoothstep(edge - 0.22, edge + 0.3, td);
     // worn centre line a touch paler

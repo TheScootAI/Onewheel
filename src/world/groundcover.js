@@ -3,7 +3,6 @@
 // shrinks into the ground at the edge of its draw range so nothing pops.
 
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { groundHeight, nearestTrail, treeDensity, biome, TRAIL_HALF_WIDTH } from './land.js';
 import { hash2i, makeRng, smoothstep } from '../util.js';
 import { shared } from './env.js';
@@ -337,30 +336,29 @@ export class GroundCover {
   }
 
   async _loadRocks(base) {
-    const loader = new GLTFLoader();
-    const files = ['rock1.glb', 'rock2.glb', 'rock3.glb'];
-    const gltfs = await Promise.all(files.map((f) => loader.loadAsync(base + f)));
-    let sharedMat = null;
-    for (const gltf of gltfs) {
-      let mesh = null;
-      gltf.scene.updateMatrixWorld(true);
-      gltf.scene.traverse((o) => {
-        if (o.isMesh && !mesh) mesh = o;
-      });
-      const geo = mesh.geometry.clone().applyMatrix4(mesh.matrixWorld);
-      geo.computeBoundingBox();
-      const size = geo.boundingBox.getSize(new THREE.Vector3());
-      const c = geo.boundingBox.getCenter(new THREE.Vector3());
-      geo.translate(-c.x, -geo.boundingBox.min.y - size.y * 0.25, -c.z); // sit a quarter buried
-      const s = 1 / Math.max(size.x, size.z);
-      geo.scale(s, s, s);
-      if (!sharedMat) {
-        sharedMat = mesh.material;
-        sharedMat.color.setRGB(0.78, 0.76, 0.72);
-        if (sharedMat.map) sharedMat.map.anisotropy = 4;
-        mossify(sharedMat, this.farRange, 0.7);
-      }
-      const layer = new Layer(geo, sharedMat, 500, { castShadow: true, colors: false });
+    // Rock meshes are stored as plain JSON (see tools/README) with shared PBR textures.
+    const loader = new THREE.TextureLoader();
+    const [res, map, normalMap, roughnessMap] = await Promise.all([
+      fetch(base + 'rocks.json').then((r) => r.json()),
+      loader.loadAsync(base + 'rock_color.webp'),
+      loader.loadAsync(base + 'rock_normal.webp'),
+      loader.loadAsync(base + 'rock_rough.webp'),
+    ]);
+    for (const t of [map, normalMap, roughnessMap]) {
+      t.flipY = false; // glTF texture convention
+      t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      t.anisotropy = 4;
+    }
+    map.colorSpace = THREE.SRGBColorSpace;
+    const mat = mossify(new THREE.MeshStandardMaterial({ map, normalMap, roughnessMap, roughness: 1, metalness: 0, color: new THREE.Color(0.8, 0.78, 0.74) }), this.farRange, 0.7);
+    for (const r of res) {
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(r.position, 3));
+      geo.setAttribute('normal', new THREE.Float32BufferAttribute(r.normal, 3));
+      geo.setAttribute('uv', new THREE.Float32BufferAttribute(r.uv, 2));
+      geo.setIndex(r.index);
+      geo.translate(0, -r.height * 0.22, 0); // sit partly buried
+      const layer = new Layer(geo, mat, 500, { castShadow: true, colors: false });
       this.rocks.push(layer);
       this.layers.push(layer);
       this.group.add(layer.mesh);
