@@ -15,7 +15,7 @@
 //   return   the player is down: turn round, ride back along the trail, stop beside them
 //   down     wiped out; stays down DOWN_TIME, then gets back on where it fell
 
-import { BoardSim, steerToward, trailAim, trailSpeed } from './physics.js';
+import { aimOffset, BoardSim, steerToward, trailAim, trailSpeed } from './physics.js';
 import { nearestTrail, trailAhead, trailCurvature, trailDX, trailLength, trailX, waterAt } from '../world/land.js';
 import { clamp, makeRng, smoothstep, wrapAngle } from '../util.js';
 
@@ -96,6 +96,7 @@ export class Buddy {
     const pv = Math.abs(player.v);
 
     let aimS; // the trail parameter to steer at
+    let cut = 0; // ... and how far outward of our line to put it, so as not to cut a bend (aimOffset)
     let want; // target speed
     if (player.crashed) {
       // come to them: back down the trail (or up it, if we were behind) and stop alongside
@@ -110,7 +111,9 @@ export class Buddy {
     } else {
       const err = gap - this.lead; // > 0: further ahead than we mean to be
       this.state = gap < 1 ? 'chase' : 'lead';
-      aimS = trailAhead(_b.s, trailAim(_b.s, sim.v));
+      const aim = trailAim(_b.s, sim.v);
+      aimS = trailAhead(_b.s, aim);
+      cut = aimOffset(_b.s, aimS, sim.v, aim);
       want = pv - err * 0.55;
       if (this.state === 'chase') want = Math.max(want, pv + V_CHASE);
       // a stopped or distant player is waited for
@@ -122,8 +125,8 @@ export class Buddy {
     const inv = 1 / Math.sqrt(1 + dx * dx);
     // (in a hairpin they close in on the centre line: the tread is narrow and the bend is tight)
     const side = (this.side + 0.2 * Math.sin(aimS / 7 + this.phase)) * (1 - 0.7 * smoothstep(1 / 22, 1 / 9, Math.max(trailCurvature(_b.s), trailCurvature(aimS))));
-    const ax = trailX(aimS) + inv * side;
-    const az = aimS - dx * inv * side;
+    const ax = trailX(aimS) + inv * (side + cut);
+    const az = aimS - dx * inv * (side + cut);
     const yawErr = wrapAngle(Math.atan2(ax - sim.x, az - sim.z) - sim.yaw);
     // waiting, but facing back down the trail (they came to help): roll round to face the way on
     if (want === 0 && this.state !== 'return' && Math.abs(yawErr) > 0.5) want = V_TURN;

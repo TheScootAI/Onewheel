@@ -13,7 +13,7 @@ The owner asked for this explicitly.
 | Command | What it does |
 | --- | --- |
 | `npm run dev` | Vite dev server on :5173 |
-| `npm test` | Headless tests (physics, jumping, places, world, ragdoll, friends, input mapping, load shedding). A couple of seconds. |
+| `npm test` | Headless tests (physics, jumping, places, world, mountains, ragdoll, friends, input mapping, load shedding). About 5 to 8 seconds. |
 | `npm run build` | Production build into `dist/` (what GitHub Pages serves) |
 | `npm run build:artifact` | Build for the claude.ai artifact: body-only `dist/artifact.html` + `dist/artifact-files.json` |
 | `node tools/shot.cjs <url> <out.png> [waitMs] [w] [h] [js]` | Headless screenshot with software GL |
@@ -54,6 +54,10 @@ edits to code the tests cover. A hook failure message is real: fix it, don't wor
     asked for it there). Stick steering is curved (`STEER_EXPO`) because the linear
     stick was "a tad too sensitive".
   - Wipe-outs use the full-body ragdoll, never a canned animation.
+  - **A mountain to climb** ("How about adding in going up a mountain, a spot to enjoy the
+    view and then coming back down. Maybe a switchback or two along the way?"). It is the
+    second place in the rotation so it is reached early (about 800 m in), the trail has two
+    switchbacks on each side, and the crest ends at a lookout with a bench.
   - **The camera stays calm in a wipe-out** ("when I fall the camera does a lot of jiggling.
     It should not"). While `sim.crashed` there is no shake at all and the arm hangs from a
     point that drifts after the tumbling body (`FALL_FOLLOW` in `camera.js`), not from the
@@ -166,8 +170,10 @@ a mesh its own idea of the ground. The world is endless: no global arrays of obj
 everything is generated per cell from a seeded RNG and cached in a `CellCache`.
 
 **Places** (`land.js`: `placeAt`, `trailPlaces`, `PLACE_PERIOD`) are somewhere to arrive at
-every 520 m of trail, in a fixed rotation: meadow, stream, lake, cabin, river. A place is a small record of numbers that everything reads: the trail
-profile levels itself beside water (`flat`), `groundHeight` cuts and fills the bed and
+every 520 m of trail, in a fixed rotation: meadow, mountain, stream, lake, cabin, river
+(`PLACE_ORDER`). A place is a small record of numbers that everything reads: the trail
+profile levels itself beside water (`flat`), a mountain's record carries its ridge and
+lookout, `groundHeight` cuts and fills the bed and
 builds the rim, `treeDensity` opens the meadow and clears the shore, `waterAt` gives the
 signed distance to the shore for the water mesh, the plants and the physics (riding in
 deeper than `WADE_DEPTH` is a wipe-out, cause `water`). Rules learned building them:

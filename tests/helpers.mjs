@@ -1,7 +1,7 @@
 // Shared helpers for the headless tests: everything here runs in plain Node, with no
 // browser and no three.js, because physics / land / ragdoll / util are kept free of both.
-import { BoardSim, steerToward, trailAim, trailSpeed } from '../src/rider/physics.js';
-import { trailAhead, trailX, nearestTrail, groundHeight } from '../src/world/land.js';
+import { aimOffset, BoardSim, steerToward, trailAim, trailSpeed } from '../src/rider/physics.js';
+import { trailAhead, trailDX, trailX, nearestTrail, groundHeight } from '../src/world/land.js';
 import { wrapAngle } from '../src/util.js';
 
 export const DT = 1 / 120;
@@ -10,8 +10,11 @@ export const MPH = 2.23694;
 /** The same trail-following autopilot the game uses for its menu backdrop (main.js autopilot()). */
 export function autopilotSteer(sim) {
   const nt = nearestTrail(sim.x, sim.z, {});
-  const tz = trailAhead(nt.s, trailAim(nt.s, sim.v)); // look-ahead in metres of trail
-  return steerToward(wrapAngle(Math.atan2(trailX(tz) - sim.x, tz - sim.z) - sim.yaw));
+  const aim = trailAim(nt.s, sim.v); // look-ahead in metres of trail
+  const tz = trailAhead(nt.s, aim);
+  const dx = trailDX(tz);
+  const off = aimOffset(nt.s, tz, sim.v, aim) / Math.sqrt(1 + dx * dx); // (outward in a bend, or it cuts the inside)
+  return steerToward(wrapAngle(Math.atan2(trailX(tz) + off - sim.x, tz - dx * off - sim.z) - sim.yaw));
 }
 
 /** ... and its throttle: whatever lean `thr` asks for, but never faster than the bends ahead allow (trailSpeed). */
