@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { trailX, trailHeading, nearestTrail, groundHeight, treeDensity, biome, TRAIL_HALF_WIDTH } from '../src/world/land.js';
+import { trailAhead, trailLength, trailPlaces, trailX, trailHeading, nearestTrail, groundHeight, treeDensity, biome, TRAIL_HALF_WIDTH } from '../src/world/land.js';
 import { CellCache, deepestOverlap } from '../src/util.js';
 
 test('nearestTrail finds the centreline and signs the offset', () => {
@@ -30,13 +30,22 @@ test('the ground is continuous across the trail bench and the tread is level sid
 });
 
 test('the trail is graded like a built path', () => {
-  let sum = 0;
-  let n = 0;
-  for (let s = 0; s < 5000; s += 2) {
-    sum += Math.abs(groundHeight(trailX(s + 1), s + 1) - groundHeight(trailX(s - 1), s - 1)) / 2;
-    n++;
+  // grade is rise per metre of TRAIL (on a switchback a metre of s is up to 3.5 of trail);
+  // a mountain is built at its own design grade (tests/mountain.test.mjs), the rest rolls gently
+  const mountains = trailPlaces(0, 5000).filter((p) => p.type === 'mountain');
+  assert.ok(mountains.length > 0, 'the 5 km measured includes a mountain');
+  const sum = { plain: 0, mountain: 0 };
+  const n = { plain: 0, mountain: 0 };
+  for (let s = 0; s < 5000; ) {
+    const s2 = trailAhead(s, 2);
+    const kind = mountains.some((m) => Math.abs(s - m.s0) < m.half) ? 'mountain' : 'plain';
+    sum[kind] += Math.abs(groundHeight(trailX(s2), s2) - groundHeight(trailX(s), s)) / trailLength(s, s2);
+    n[kind]++;
+    s = s2;
   }
-  assert.ok(sum / n < 0.08, `mean grade ${((sum / n) * 100).toFixed(1)}%`);
+  const mean = (k) => sum[k] / n[k];
+  assert.ok(mean('plain') < 0.08, `mean grade ${(mean('plain') * 100).toFixed(1)}%`);
+  assert.ok(mean('mountain') > 0.06 && mean('mountain') < 0.14, `mean grade on a mountain ${(mean('mountain') * 100).toFixed(1)}%`);
 });
 
 test('vegetation fields stay in range', () => {

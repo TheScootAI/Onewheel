@@ -7,13 +7,17 @@
 //
 //   lead     ride `lead` metres ahead of the player, matching their speed; stop and wait
 //            if they stop or drop far behind
+//
+// Every distance here is metres of trail (trailLength, trailAhead), never a difference of the
+// trail parameter: that is world z, and on a mountain's switchbacks a metre of z is up to 3.5
+// metres of trail. Speeds are capped by trailSpeed (physics.js) for the hairpins ahead.
 //   chase    behind the player (after a fall): ride faster than them until back in front
 //   return   the player is down: turn round, ride back along the trail, stop beside them
 //   down     wiped out; stays down DOWN_TIME, then gets back on where it fell
 
-import { BoardSim, steerToward } from './physics.js';
-import { nearestTrail, trailDX, trailX, waterAt } from '../world/land.js';
-import { clamp, makeRng, wrapAngle } from '../util.js';
+import { BoardSim, steerToward, trailAim, trailSpeed } from './physics.js';
+import { nearestTrail, trailAhead, trailCurvature, trailDX, trailLength, trailX, waterAt } from '../world/land.js';
+import { clamp, makeRng, smoothstep, wrapAngle } from '../util.js';
 
 const DOWN_TIME = 3.6; // s on the ground after a fall
 const V_MAX = 12.2; // m/s: a touch quicker than the player can go, or they could never catch up
@@ -22,7 +26,7 @@ const V_RETURN = 3.6; // m/s riding back to a fallen player
 const V_TURN = 1.3; // m/s while turning round on the spot
 const ASSIST = 3.2; // m/s^2 the buddy can add beyond what its motor gives (see _drive)
 const FALL_EVERY = [80, 210]; // s of riding between a buddy's own wipe-outs
-const TOO_FAR = 140; // m from the player: put the buddy back where it belongs, out of sight
+const TOO_FAR = 140; // m of trail from the player: put the buddy back where it belongs, out of sight
 
 const _b = { s: 0, d: 0 };
 const _p = { s: 0, d: 0 };
@@ -60,7 +64,7 @@ export class Buddy {
   /** Stand the buddy on the trail at its place ahead of the player. */
   place(player) {
     nearestTrail(player.x, player.z, _p);
-    this.sim.reset(_p.s + this.lead);
+    this.sim.reset(trailAhead(_p.s, this.lead));
     this.state = 'lead';
     this.gap = this.lead;
     if (this.onUp) this.onUp();
@@ -87,7 +91,7 @@ export class Buddy {
     }
     nearestTrail(sim.x, sim.z, _b);
     nearestTrail(player.x, player.z, _p);
-    const gap = (this.gap = _b.s - _p.s);
+    const gap = (this.gap = trailLength(_p.s, _b.s));
     if (Math.abs(gap) > TOO_FAR) return this.place(player);
     const pv = Math.abs(player.v);
 
@@ -99,24 +103,25 @@ export class Buddy {
       // (measured in metres on the ground: the trail parameter is z, which under-reads on a diagonal)
       // The fallen rider is rarely where the board stopped: go to the rider, and never over them.
       const far = Math.hypot(sim.x - body.x, sim.z - body.z);
-      const along = _b.s - nearestTrail(body.x, body.z, _p).s;
+      const along = trailLength(nearestTrail(body.x, body.z, _p).s, _b.s);
       const dir = along > 0 ? -1 : 1;
-      aimS = _b.s + dir * 4;
+      aimS = trailAhead(_b.s, dir * 4);
       want = far > this.stand && Math.abs(along) > 1.5 ? Math.min(V_RETURN, 0.8 + (far - this.stand) * 0.8) : 0;
     } else {
       const err = gap - this.lead; // > 0: further ahead than we mean to be
       this.state = gap < 1 ? 'chase' : 'lead';
-      aimS = _b.s + 3.5 + Math.abs(sim.v) * 0.75;
+      aimS = trailAhead(_b.s, trailAim(_b.s, sim.v));
       want = pv - err * 0.55;
       if (this.state === 'chase') want = Math.max(want, pv + V_CHASE);
       // a stopped or distant player is waited for
       if ((pv < 0.4 && err > -1.5) || err > 22) want = 0;
-      want = clamp(want, 0, V_MAX);
+      want = clamp(Math.min(want, trailSpeed(_b.s)), 0, V_MAX); // slow for the hairpins ahead
     }
     // steer at the aim point, keeping to our side of the tread
     const dx = trailDX(aimS);
     const inv = 1 / Math.sqrt(1 + dx * dx);
-    const side = this.side + 0.2 * Math.sin(aimS / 7 + this.phase);
+    // (in a hairpin they close in on the centre line: the tread is narrow and the bend is tight)
+    const side = (this.side + 0.2 * Math.sin(aimS / 7 + this.phase)) * (1 - 0.7 * smoothstep(1 / 22, 1 / 9, Math.max(trailCurvature(_b.s), trailCurvature(aimS))));
     const ax = trailX(aimS) + inv * side;
     const az = aimS - dx * inv * side;
     const yawErr = wrapAngle(Math.atan2(ax - sim.x, az - sim.z) - sim.yaw);

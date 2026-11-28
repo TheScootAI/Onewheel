@@ -31,7 +31,7 @@
 //   * lean > 0 tips toward board +X; latAccel is the acceleration along board +X.
 //   * v is signed along the nose; travelSign is +1 riding forward, -1 riding switch.
 
-import { surfaceHeight, nearestTrail, obstacleAt, waterAt, trailX, trailHeading, TRAIL_HALF_WIDTH } from '../world/land.js';
+import { surfaceHeight, nearestTrail, obstacleAt, waterAt, trailDX, trailX, trailHeading, wanderOnly, TRAIL_HALF_WIDTH } from '../world/land.js';
 import { clamp, damp, smoothstep, wrapAngle } from '../util.js';
 import { WHEEL_R } from './dims.js';
 
@@ -70,6 +70,61 @@ const _water = { level: 0, depth: 0 };
 
 /** Steering input that turns the board toward a heading `yawError` radians away. */
 export const steerToward = (yawError) => clamp(-yawError * 2.6, -1, 1);
+
+// --- Riding the trail with nobody at the controls: the menu backdrop's autopilot, the test
+// rides (tests/helpers.mjs) and the friends (buddy.js) all follow the trail with these two.
+// Everything is in metres of trail (trailAhead), never in trail parameter: on a mountain's
+// switchbacks a metre of the parameter is up to 3.5 metres of trail.
+const AIM_MIN = 1.6; // m: the shortest look-ahead
+const AIM_BEND = 0.32; // look no further than this fraction of the radius of the bend ahead (aiming further cuts it)
+const BEND_LOOK = 7; // m of trail ahead searched for the tightest bend, for the look-ahead
+const BEND_SEARCH = 40; // m of trail ahead searched for bends to slow for
+const BEND_TIGHT = 15; // m: bends this wide and wider (all of the ordinary trail's) are not slowed for
+const BEND_BRAKE = 1.4; // m/s^2 of easy braking planned for, coming up to one
+/** Lateral acceleration (m/s^2) a bend of radius R is ridden at: gently in a hairpin, rising to near 12 m/s at BEND_TIGHT. */
+const bendGrip = (R) => 2.9 + 6.5 * smoothstep(9, BEND_TIGHT, R);
+
+/**
+ * How far ahead along the trail (m) to aim, riding at speed v from parameter s: further the
+ * faster, but never so far that the line cuts the inside of a tight bend just ahead.
+ */
+export function trailAim(s, v) {
+  const want = 3.5 + Math.abs(v) * 0.75;
+  if (wanderOnly(s, s + BEND_LOOK)) return want;
+  let k = 0;
+  walkTrail(s, 1, BEND_LOOK, (d, kd) => (k = Math.max(k, kd)));
+  // (in the ordinary trail's bends, 15 m and wider, the look-ahead is never cut: a short one weaves at speed)
+  const fade = 1 - smoothstep(9, BEND_TIGHT, 1 / Math.max(k, 1e-6));
+  return fade > 0 ? Math.max(AIM_MIN, Math.min(want, (AIM_BEND / Math.max(k, 1e-6)) / fade)) : want;
+}
+
+/**
+ * The fastest a rider who means to stay on the tread goes at trail parameter s: slow enough
+ * to take every bend in the next BEND_SEARCH metres, braking gently for each in time.
+ * Infinity on ordinary trail (no bend there is tighter than 15 m); a mountain's hairpins bring
+ * it down to about 4.5 m/s.
+ */
+export function trailSpeed(s) {
+  let limit = Infinity;
+  if (wanderOnly(s, s + BEND_SEARCH)) return limit;
+  walkTrail(s, 1.5, BEND_SEARCH, (d, k) => {
+    if (k > 1 / BEND_TIGHT) limit = Math.min(limit, Math.sqrt(bendGrip(1 / k) * (1 / k) + 2 * BEND_BRAKE * d));
+  });
+  return limit;
+}
+
+/** Walk `len` metres of trail from s in steps of `step`, calling each(distance, curvature of that step). */
+function walkTrail(s, step, len, each) {
+  let dx = trailDX(s);
+  let h = Math.atan(dx);
+  for (let d = 0; d < len; d += step) {
+    s += step / Math.sqrt(1 + dx * dx);
+    dx = trailDX(s);
+    const h1 = Math.atan(dx); // (the trail is x = f(z): it never turns past square to z, so no wrap)
+    each(d, Math.abs(h1 - h) / step);
+    h = h1;
+  }
+}
 
 export class BoardSim {
   /**

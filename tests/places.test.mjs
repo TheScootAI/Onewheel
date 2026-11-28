@@ -1,4 +1,5 @@
-// Places to arrive at: meadows, streams, lakes, cabins and rivers.
+// Places to arrive at: meadows, mountains, streams, lakes, cabins and rivers (mountains have
+// their own file, tests/mountain.test.mjs).
 // The owner asked for "more things to explore ... just an adventure".
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -17,7 +18,12 @@ test('there is somewhere to arrive at every few hundred metres, and the start is
     const gap = PLACES[i].s0 - PLACES[i - 1].s0;
     assert.ok(gap > PLACE_PERIOD - 70 && gap < PLACE_PERIOD + 70, `gap ${gap.toFixed(0)} m`);
   }
-  assert.ok(lakes.length >= 5 && meadows.length >= 5);
+  // the rotation comes round every six places: each kind turns up three or four times in 12 km
+  for (const type of ['meadow', 'mountain', 'stream', 'lake', 'cabin', 'river']) {
+    const n = PLACES.filter((p) => p.type === type).length;
+    assert.ok(n >= 3, `${n} ${type}s in 12 km`);
+  }
+  assert.ok(lakes.length >= 4 && meadows.length >= 4);
 });
 
 test('a meadow is open ground either side of the trail', () => {
@@ -116,18 +122,50 @@ test('every bridge can be ridden at any speed; riding off its side ends in the w
       assert.equal(air.length, 0, `${br.place.type} at ${speed} m/s left the ground on the bridge`);
     }
   }
-  const river = BRIDGES.find((b) => b.place.type === 'river');
-  // Circle on the spot: off one side, back against the side of the deck, and eventually in.
-  // The deck's edge is a step in the surface; the board once took it for a ramp and was
-  // thrown 150 m into the air.
-  const sim = new BoardSim([], river.sA + 2);
-  let highest = 0;
-  for (let t = 0; t < 30 && !sim.crashed; t += DT) {
-    sim.step(DT, { thr: 0.5, steer: 1 });
-    highest = Math.max(highest, sim.y - surfaceHeight(sim.x, sim.z));
+  for (const river of BRIDGES.filter((b) => b.place.type === 'river')) {
+    // Circle on the spot: off one side, back against the side of the deck, and eventually in.
+    // The deck's edge is a step in the surface; the board once took it for a ramp and was
+    // thrown 150 m into the air. What counts is how far the board rises above where it left the
+    // ground: rolling off the side of the deck it falls the deck's height into the river, which
+    // is no throw (measured as height above the water, that fall read as 0.9 m of air).
+    const sim = new BoardSim([], river.sA + 2);
+    let highest = 0;
+    let left = sim.y;
+    for (let t = 0; t < 30 && !sim.crashed; t += DT) {
+      sim.step(DT, { thr: 0.5, steer: 1 });
+      if (sim.grounded) left = sim.y;
+      else highest = Math.max(highest, sim.y - left);
+    }
+    assert.equal(sim.crashCause, 'water');
+    assert.ok(highest < 0.5, `thrown ${highest.toFixed(1)} m into the air by the edge of the deck`);
   }
-  assert.equal(sim.crashCause, 'water');
-  assert.ok(highest < 0.5, `thrown ${highest.toFixed(1)} m into the air by the edge of the deck`);
+  // Ride square at the side of every deck from the bank: a wall or a kerb, never a ramp. (The
+  // circle above happens not to meet a deck side on today's rivers; this does, at every bridge,
+  // and throws the board 80 to 370 m up without the step rule in BoardSim._advance.)
+  for (const br of BRIDGES) {
+    for (const u of [0.15, 0.5, 0.85]) {
+      for (const side of [-1, 1]) {
+        const s = br.sA + (br.sB - br.sA) * u;
+        const dx = trailDX(s);
+        const inv = 1 / Math.sqrt(1 + dx * dx);
+        const off = side * (BRIDGE_HALF_WIDTH + 1.2);
+        const sim = new BoardSim([], s);
+        sim.x = trailX(s) + inv * off;
+        sim.z = s - dx * inv * off;
+        sim.y = sim.fy = sim.groundY = surfaceHeight(sim.x, sim.z);
+        sim.yaw = Math.atan2(trailX(s) - sim.x, s - sim.z);
+        sim.v = 5;
+        let highest = 0;
+        let left = sim.y;
+        for (let t = 0; t < 3 && !sim.crashed; t += DT) {
+          sim.step(DT, { thr: 0.3, steer: 0 });
+          if (sim.grounded) left = sim.y;
+          else highest = Math.max(highest, sim.y - left);
+        }
+        assert.ok(highest < 0.5, `${br.place.type} at ${br.sA.toFixed(0)}: thrown ${highest.toFixed(1)} m up riding at the side of the deck`);
+      }
+    }
+  }
 });
 
 test('a cabin stands in a clearing beside the trail, on level ground, facing it', () => {

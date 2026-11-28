@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { pickQuality, saveQuality } from './quality.js';
 import { Environment, installShaderPatches, shared } from './world/env.js';
 import { Terrain, makeTerrainMaterial, GROUND_LAYERS } from './world/terrain.js';
-import { trailX, nearestTrail } from './world/land.js';
+import { trailAhead, trailX, nearestTrail } from './world/land.js';
 import { buildPrototypes, texturesReady } from './world/trees.js';
 import { downloads, fileName } from './downloads.js';
 import { Water } from './world/water.js';
@@ -10,7 +10,7 @@ import { Structures } from './world/structures.js';
 import { Adaptive, makeLadder } from './adapt.js';
 import { Forest } from './world/forest.js';
 import { GroundCover, loadProps } from './world/groundcover.js';
-import { BoardSim, steerToward } from './rider/physics.js';
+import { BoardSim, steerToward, trailAim, trailSpeed } from './rider/physics.js';
 import { makeBoard, poseBoard } from './rider/board.js';
 import { Rider } from './rider/rider.js';
 import { fetchSkinFile, parseSkin } from './rider/skin.js';
@@ -377,9 +377,9 @@ async function boot() {
   const autoInput = { thr: 0, steer: 0 };
   function autopilot(target = 6.2) {
     nearestTrail(sim.x, sim.z, _nt);
-    const tz = _nt.s + 3.5 + Math.abs(sim.v) * 0.75; // look-ahead point on the trail
+    const tz = trailAhead(_nt.s, trailAim(_nt.s, sim.v)); // look-ahead point, in metres of trail
     autoInput.steer = steerToward(wrapAngle(Math.atan2(trailX(tz) - sim.x, tz - sim.z) - sim.yaw));
-    autoInput.thr = clamp((target - sim.v) * 0.7, -1, 0.85);
+    autoInput.thr = clamp((Math.min(target, trailSpeed(_nt.s)) - sim.v) * 0.7, -1, 0.85); // slow for a mountain's hairpins
     return autoInput;
   }
 
@@ -415,7 +415,7 @@ async function boot() {
     cover.update(camera, sync);
     water.update(camera, sync);
     structures.update(camera);
-    env.update(camera);
+    env.update(camera, dt, sync);
     hud.update(sim, dt, debugInfo);
   }
 

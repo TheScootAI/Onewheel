@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { BoardSim } from '../src/rider/physics.js';
 import { Buddy } from '../src/rider/buddy.js';
 import { nearestTrail, trailHeading } from '../src/world/land.js';
-import { autopilotSteer, cruise, DT } from './helpers.mjs';
+import { autopilotSteer, autopilotThrottle, cruise, DT } from './helpers.mjs';
 
 /** A player on autopilot with two buddies. `speed(t)` is the player's target speed. */
 function group(start, falls = false) {
@@ -19,7 +19,7 @@ function group(start, falls = false) {
   }
   const run = (seconds, speed, each, body) => {
     for (let t = 0; t < seconds; t += DT) {
-      if (!player.crashed) player.step(DT, { thr: cruise(typeof speed === 'function' ? speed(t) : speed)(player), steer: autopilotSteer(player) });
+      if (!player.crashed) player.step(DT, { thr: autopilotThrottle(player, cruise(typeof speed === 'function' ? speed(t) : speed)(player)), steer: autopilotSteer(player) });
       else player.step(DT, { thr: 0, steer: 0 });
       for (const b of buddies) b.step(DT, player, body);
       if (each) each(t);
@@ -68,8 +68,20 @@ test('when you fall, they come back to you; when you are up, they lead again', (
   g.player.crash('rock');
   // the rider is thrown clear of the board: the friends come to the rider, and stop short of them
   const body = { x: g.player.x + Math.sin(g.player.yaw) * 4, z: g.player.z + Math.cos(g.player.yaw) * 4 };
+  // (only while closing in: a friend riding 5 m ahead can be right where the rider lands, at the moment of the fall)
   let closest = Infinity;
-  g.run(14, 0, () => (closest = Math.min(closest, ...g.buddies.map((b) => dist(b.sim, body)))), body);
+  const was = g.buddies.map((b) => dist(b.sim, body));
+  g.run(
+    14,
+    0,
+    () =>
+      g.buddies.forEach((b, i) => {
+        const d = dist(b.sim, body);
+        if (d < was[i]) closest = Math.min(closest, d);
+        was[i] = d;
+      }),
+    body,
+  );
   assert.ok(closest > 1.5, `a friend rode within ${closest.toFixed(1)} m of the fallen rider`);
   for (const b of g.buddies) {
     assert.equal(b.state, 'return');
