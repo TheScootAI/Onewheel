@@ -36,11 +36,16 @@ export default defineConfig({
   define: { __BUILD__: JSON.stringify(buildId()) },
   plugins: [cacheBust],
   resolve: {
-    alias: {
+    alias: [
       // Import ez-tree from source so its bark/leaf photos are emitted as separate
       // image files instead of being inlined as base64 in one enormous JS bundle.
-      'ez-tree': fileURLToPath(new URL('./node_modules/@dgreenheck/ez-tree/src/lib/index.js', import.meta.url)),
-    },
+      { find: 'ez-tree', replacement: fileURLToPath(new URL('./node_modules/@dgreenheck/ez-tree/src/lib/index.js', import.meta.url)) },
+      // ez-tree downloads every photo it ships as soon as it is imported. The game uses
+      // no willow bark and no ambient-occlusion maps (see trees.js), so those eight
+      // files (0.7 MB) are swapped for a 2 px placeholder. Using one of them later means
+      // removing it from this pattern.
+      { find: /^\.\/assets\/bark\/(willow_\w+|\w+_ao)_1k\.jpg$/, replacement: fileURLToPath(new URL('./src/world/blank.jpg', import.meta.url)) },
+    ],
   },
   build: {
     target: 'es2022',

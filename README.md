@@ -23,7 +23,7 @@ Node 22 or newer.
 Enable it once under Settings → Pages → Build and deployment → Source: **GitHub Actions**.
 
 The title screen shows the build id (short commit) so you can tell which version a page is
-running. A first visit on a phone (Low detail) downloads about 7 MB before the title screen appears
+running. A first visit on a phone (Low detail) downloads about 6.5 MB before the title screen appears
 and about 13 MB in all; High and Ultra use the full-size ground textures (about 21 MB in
 all). The loading screen counts the files as they arrive, the rider character and the
 undergrowth props arrive after the menu is up, and later visits start from the browser

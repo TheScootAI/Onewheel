@@ -167,8 +167,10 @@ budget in `tools/build_props.mjs` for this reason.
   arrive while the menu is up (`propsDone` / `riderDone` in `main.js`; with `?frames=N`
   boot waits for them so screenshots show the whole scene). Low and Medium load
   `ground/lite/` (1024 px, 2.9 MB) instead of `ground/` (10.8 MB); `quality.ground`
-  picks. Measured at 4 Mbps on a phone-sized Low session: menu after 19 s and 7 MB,
-  down from 50 s and 21 MB. Re-measure with a throttled connection before adding
+  picks. Unused ez-tree photos (willow bark, AO maps) are aliased to `src/world/blank.jpg`
+  in `vite.config.js`. Measured at 4 Mbps on a phone-sized Low session: menu after 17 s
+  and 6.4 MB, down from 50 s and 21 MB. Re-encoding the tree photos as WebP was tried and
+  saved nothing (they are already tight JPEGs). Re-measure with a throttled connection before adding
   anything to the blocking set.
 - **Never put a time limit on a download.** A first visit used to fetch about 22 MB (ground
   11 MB, props 4.5 MB, rider 2.5 MB, tree photos 3 MB). The boot sequence once gave up on
