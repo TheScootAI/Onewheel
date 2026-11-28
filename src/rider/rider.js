@@ -13,11 +13,20 @@ import { clamp, damp } from '../util.js';
 import { Ragdoll, JOINTS } from './ragdoll.js';
 import { mergeStatic } from './merge.js';
 
-const THIGH = 0.45;
-const SHIN = 0.45;
-const UPPER = 0.3;
-const FORE = 0.27;
-const ANKLE_H = 0.1;
+// Proportions of the built-in mannequin. A rigged character (skin.js) brings its own,
+// in the same shape, so the pose solver works for either.
+const MANNEQUIN_DIMS = {
+  thigh: 0.45,
+  shin: 0.45,
+  upper: 0.3,
+  fore: 0.27,
+  ankleH: 0.1, // ankle joint above the sole
+  chestLen: 0.3, // pelvis -> chest, pelvis -> neck, neck -> head, along the spine
+  neckLen: 0.51,
+  headLen: 0.155,
+  hip: [0.1, -0.03, 0], // left hip joint from the pelvis: left, up the spine, forward
+  sh: [0.178, -0.075, 0], // left shoulder joint from the neck, in the chest's frame
+};
 const CHEST_H = 1.12; // where the chase camera looks while riding
 const Y = new THREE.Vector3(0, 1, 0);
 
@@ -181,6 +190,10 @@ export class Rider {
     mergeStatic(this.m.torso);
     for (const f of this.m.foot) mergeStatic(f);
 
+    this.dims = MANNEQUIN_DIMS;
+    this.skin = null; // rigged character, once one has been attached
+    this.parts = [...this.root.children]; // the mannequin's own meshes
+
     // joint scratch space
     this.j = {};
     for (const k of ['pelvis', 'chest', 'neck', 'head', 'hipL', 'hipR', 'kneeL', 'kneeR', 'ankL', 'ankR', 'toeL', 'toeR', 'shL', 'shR', 'elL', 'elR', 'haL', 'haR', 'up', 'spine', 'fP', 'rP', 'fC', 'rC', 'fH', 'hx', 'hy', 'hz', 'pole', 'tmp', 'tmp2', 'zc']) this.j[k] = v();
@@ -195,6 +208,15 @@ export class Rider {
     // wipe-out state: the joints are handed to a ragdoll (see ragdoll.js)
     this.ragdoll = new Ragdoll();
     this.fall = { active: false, calm: 0 };
+  }
+
+  /** Replace the mannequin with a rigged character (see skin.js). */
+  setSkin(skin) {
+    if (this.skin) this.root.remove(this.skin.object);
+    this.skin = skin;
+    this.dims = skin ? skin.dims : MANNEQUIN_DIMS;
+    for (const p of this.parts) p.visible = !skin;
+    if (skin) this.root.add(skin.object);
   }
 
   /**
@@ -270,6 +292,7 @@ export class Rider {
   _pose(sim, dt) {
     const J = this.j;
     const M = this.m;
+    const D = this.dims;
     const t = this.t;
     const speed = Math.abs(sim.v);
 
@@ -284,13 +307,14 @@ export class Rider {
 
     // --- feet on the pads
     const footY = PAD_TOP - WHEEL_R + 0.002;
-    J.ankL.set(0.005, footY + ANKLE_H, PAD_Z).applyMatrix4(this.boardM);
-    J.ankR.set(0.005, footY + ANKLE_H, -PAD_Z).applyMatrix4(this.boardM);
+    J.ankL.set(0.005, footY + D.ankleH, PAD_Z).applyMatrix4(this.boardM);
+    J.ankR.set(0.005, footY + D.ankleH, -PAD_Z).applyMatrix4(this.boardM);
 
     // --- body axes. `lean` tips the legs into the turn; the spine angulates back upright.
     const lean = sim.lean;
     J.up.set(Math.sin(lean), Math.cos(lean), 0);
-    const pelvisH = PAD_TOP + ANKLE_H + 0.93 - crouch * 1.15;
+    // nearly straight legs at rest (the hips sit a little below full leg extension)
+    const pelvisH = PAD_TOP + D.ankleH + (D.thigh + D.shin) * 1.033 + D.hip[1] - crouch * 1.15 + 0.03;
     const fore = sim.thr * 0.075 - sim.pushback * 0.05 + (sim.grounded ? 0 : 0.02);
     J.pelvis.copy(J.up).multiplyScalar(pelvisH);
     J.pelvis.z += fore;
@@ -313,24 +337,27 @@ export class Rider {
     const bend = 0.1 + crouch * 0.8 + speed * 0.007;
     J.spine.set(Math.sin(lean * 0.45), Math.cos(lean * 0.45), 0);
     J.spine.addScaledVector(J.fP, bend).addScaledVector(J.zc.set(0, 0, 1), sim.thr * 0.14 - sim.pushback * 0.08).normalize();
-    J.chest.copy(J.pelvis).addScaledVector(J.spine, 0.3);
-    J.neck.copy(J.pelvis).addScaledVector(J.spine, 0.51);
+    J.chest.copy(J.pelvis).addScaledVector(J.spine, D.chestLen);
+    J.neck.copy(J.pelvis).addScaledVector(J.spine, D.neckLen);
     // head stays level-ish and looks down the trail
     J.tmp.copy(J.spine).multiplyScalar(0.4).add(Y).normalize();
-    J.head.copy(J.neck).addScaledVector(J.tmp, 0.155);
+    J.head.copy(J.neck).addScaledVector(J.tmp, D.headLen);
 
-    // --- legs: hips either side of the pelvis, knees driven forward and apart
+    // --- legs: hip joints in the pelvis frame (x left, y up the spine, z forward),
+    // knees driven forward and apart
+    J.tmp2.copy(J.rP).negate().addScaledVector(J.spine, J.rP.dot(J.spine)).normalize(); // left, square to the spine
+    J.zc.crossVectors(J.tmp2, J.spine); // forward
     for (let i = 0; i < 2; i++) {
       const side = i === 0 ? 'L' : 'R';
-      const sg = i === 0 ? -1 : 1; // left hip / foot is toward the nose
-      J['hip' + side].copy(J.pelvis).addScaledVector(J.rP, 0.1 * sg).addScaledVector(J.spine, -0.03);
-      J.pole.copy(J.fP).add(J.tmp.set(0, 0.15, -0.35 * sg));
-      solveIK(J['hip' + side], J['ank' + side], THIGH, SHIN, J.pole, J['knee' + side]);
+      const sg = i === 0 ? 1 : -1; // the left hip / foot is the one toward the nose
+      J['hip' + side].copy(J.pelvis).addScaledVector(J.tmp2, D.hip[0] * sg).addScaledVector(J.spine, D.hip[1]).addScaledVector(J.zc, D.hip[2]);
+      J.pole.copy(J.fP).add(J.tmp.set(0, 0.15, 0.35 * sg));
+      solveIK(J['hip' + side], J['ank' + side], D.thigh, D.shin, J.pole, J['knee' + side]);
     }
 
     // --- arms: loose, low and wide; they lift and counter-rotate in carves
-    J.shL.copy(J.neck).addScaledVector(J.rC, -0.178).addScaledVector(J.spine, -0.075);
-    J.shR.copy(J.neck).addScaledVector(J.rC, 0.178).addScaledVector(J.spine, -0.075);
+    J.shL.copy(J.neck).addScaledVector(J.rC, -D.sh[0]).addScaledVector(J.spine, D.sh[1]).addScaledVector(J.fC, D.sh[2]);
+    J.shR.copy(J.neck).addScaledVector(J.rC, D.sh[0]).addScaledVector(J.spine, D.sh[1]).addScaledVector(J.fC, D.sh[2]);
     const sway = Math.sin(t * 1.7) * 0.02;
     const lift = Math.min(0.2, speed * 0.012) + Math.abs(lean) * 0.35 + (sim.grounded ? 0 : 0.25) + sim.landing * 0.1;
     J.tmp.copy(J.shL).addScaledVector(J.rC, -0.1 - lift * 0.6).addScaledVector(J.fC, 0.2).add(J.tmp2.set(0, -0.43 + lift * 0.8 + sway, 0.1 + sim.thr * 0.06));
@@ -340,15 +367,15 @@ export class Rider {
     J.haL.copy(this.armL);
     J.haR.copy(this.armR);
     J.pole.copy(J.fC).multiplyScalar(-0.6).add(J.tmp.set(0, -1, 0)).addScaledVector(J.rC, -0.5);
-    solveIK(J.shL, J.haL, UPPER, FORE, J.pole, J.elL);
+    solveIK(J.shL, J.haL, D.upper, D.fore, J.pole, J.elL);
     J.pole.copy(J.fC).multiplyScalar(-0.6).add(J.tmp.set(0, -1, 0)).addScaledVector(J.rC, 0.5);
-    solveIK(J.shR, J.haR, UPPER, FORE, J.pole, J.elR);
+    solveIK(J.shR, J.haR, D.upper, D.fore, J.pole, J.elR);
     // IK clamps reach; keep the hands on the end of the forearm
     for (const side of ['L', 'R']) {
       const el = J['el' + side];
       const ha = J['ha' + side];
       J.tmp.subVectors(ha, el);
-      if (J.tmp.length() > FORE) ha.copy(el).addScaledVector(J.tmp.normalize(), FORE);
+      if (J.tmp.length() > D.fore) ha.copy(el).addScaledVector(J.tmp.normalize(), D.fore);
     }
 
     // head stays upright and looks down the trail
@@ -366,7 +393,7 @@ export class Rider {
       foot.rotation.set(0, -Math.PI / 2 + (i === 0 ? 0.26 : -0.1), 0);
       foot.quaternion.premultiply(_q);
       // toe joint (only the ragdoll needs it, to know which way the foot points)
-      (i === 0 ? J.toeL : J.toeR).set(0, ANKLE_H, 0.2).applyQuaternion(foot.quaternion).add(foot.position);
+      (i === 0 ? J.toeL : J.toeR).set(0, D.ankleH, 0.2).applyQuaternion(foot.quaternion).add(foot.position);
     }
   }
 
@@ -395,7 +422,7 @@ export class Rider {
       const x = J.tmp2.subVectors(i === 0 ? J.kneeL : J.kneeR, ank).cross(z).normalize();
       const y = J.zc.copy(z).cross(x).normalize();
       orient(M.foot[i], ank, x, y, z);
-      M.foot[i].position.addScaledVector(y, -ANKLE_H);
+      M.foot[i].position.addScaledVector(y, -this.dims.ankleH);
     }
   }
 
@@ -403,6 +430,10 @@ export class Rider {
   _place() {
     const J = this.j;
     const M = this.m;
+    if (this.skin) {
+      this.skin.apply(J, { y: J.hy, z: J.hz }, [M.foot[0].quaternion, M.foot[1].quaternion]);
+      return;
+    }
     const L = ['L', 'R'];
     for (let i = 0; i < 2; i++) {
       const s = L[i];

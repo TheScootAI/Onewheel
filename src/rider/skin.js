@@ -1,0 +1,189 @@
+// A rigged, textured character driven by the rider's solved joints.
+//
+// The rider (rider.js) and the ragdoll only know joint positions. This maps them onto a
+// humanoid skeleton with Mixamo-style bone names: for each driven bone a reference frame
+// is built from the surrounding joints, once in the bind pose and once in the target
+// pose, and the rotation between the two is applied to the bone's bind orientation.
+// Because both frames are built by the same rule, the bind pose itself can be anything
+// (T-pose, A-pose). The character's own bone lengths are measured at load and handed to
+// the pose solver (`dims`), so joints and bones coincide and the feet stay on the pads.
+
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+const RIDER_HEIGHT = 1.76; // metres, crown to sole
+
+const NAMES = {
+  hips: 'Hips', spine: 'Spine', spine1: 'Spine1', chest: 'Spine2', neck: 'Neck', head: 'Head',
+  shoulderL: 'LeftShoulder', armL: 'LeftArm', foreL: 'LeftForeArm', handL: 'LeftHand',
+  shoulderR: 'RightShoulder', armR: 'RightArm', foreR: 'RightForeArm', handR: 'RightHand',
+  upLegL: 'LeftUpLeg', legL: 'LeftLeg', footL: 'LeftFoot', toeL: 'LeftToeBase',
+  upLegR: 'RightUpLeg', legR: 'RightLeg', footR: 'RightFoot', toeR: 'RightToeBase',
+};
+// parents come before children
+const ORDER = ['hips', 'spine', 'spine1', 'chest', 'neck', 'head', 'shoulderL', 'armL', 'foreL', 'handL', 'shoulderR', 'armR', 'foreR', 'handR', 'upLegL', 'legL', 'footL', 'toeL', 'upLegR', 'legR', 'footR', 'toeR'];
+
+const _x = new THREE.Vector3();
+const _y = new THREE.Vector3();
+const _z = new THREE.Vector3();
+const _a = new THREE.Vector3();
+const _b = new THREE.Vector3();
+const _m = new THREE.Matrix4();
+const _q = new THREE.Quaternion();
+
+/** Orthonormal frame as a quaternion: y exact, x as close to `xHint` as possible. */
+function frame(yDir, xHint, out) {
+  _y.copy(yDir).normalize();
+  _x.copy(xHint).addScaledVector(_y, -xHint.dot(_y));
+  if (_x.lengthSq() < 1e-8) _x.set(1, 0, 0).addScaledVector(_y, -_y.x);
+  _x.normalize();
+  _z.crossVectors(_x, _y);
+  return out.setFromRotationMatrix(_m.makeBasis(_x, _y, _z));
+}
+
+/**
+ * The frames that define a pose, from joint positions. Used on the bind pose and on
+ * every target pose, so the two always agree on what "no rotation" means.
+ * @param P joints: pelvis, chest, neck, head, hip/knee/ank/sh/el/ha + L|R
+ * @param head { y, z }: up and forward of the head   @param feet [qL, qR] foot orientations
+ * @param F output map of quaternions
+ */
+function poseFrames(P, head, feet, F) {
+  const left = _a.subVectors(P.hipL, P.hipR);
+  frame(_b.subVectors(P.chest, P.pelvis), left, F.hips);
+  const hipsLeft = new THREE.Vector3(1, 0, 0).applyQuaternion(F.hips);
+  frame(_b.subVectors(P.neck, P.chest), _a.subVectors(P.shL, P.shR), F.chest);
+  const chestFwd = new THREE.Vector3(0, 0, 1).applyQuaternion(F.chest);
+  // head: y up the skull, z forward => x = y x z
+  frame(head.y, _a.crossVectors(head.y, head.z), F.head);
+  for (const s of ['L', 'R']) {
+    // legs hinge about the body's left-right axis; the cross product takes over as the knee bends
+    const t = new THREE.Vector3().subVectors(P['knee' + s], P['hip' + s]);
+    const sh = new THREE.Vector3().subVectors(P['ank' + s], P['knee' + s]);
+    const hinge = new THREE.Vector3().crossVectors(t, sh).multiplyScalar(1 / (t.length() * sh.length() || 1)).addScaledVector(hipsLeft, 0.15);
+    frame(t, hinge, F['upLeg' + s]);
+    frame(sh, hinge, F['leg' + s]);
+    // elbows hinge about (upper arm x forward) when straight
+    const u = new THREE.Vector3().subVectors(P['el' + s], P['sh' + s]);
+    const f = new THREE.Vector3().subVectors(P['ha' + s], P['el' + s]);
+    const eh = new THREE.Vector3().crossVectors(u, f).multiplyScalar(1 / (u.length() * f.length() || 1)).addScaledVector(_a.crossVectors(u, chestFwd).normalize(), 0.15);
+    frame(u, eh, F['arm' + s]);
+    frame(f, eh, F['fore' + s]);
+  }
+  F.footL.copy(feet[0]);
+  F.footR.copy(feet[1]);
+}
+
+const makeFrames = () => Object.fromEntries(['hips', 'chest', 'head', 'upLegL', 'legL', 'armL', 'foreL', 'footL', 'upLegR', 'legR', 'armR', 'foreR', 'footR'].map((k) => [k, new THREE.Quaternion()]));
+// which frame's rotation each bone follows (two entries = halfway between)
+const FOLLOW = {
+  hips: ['hips'], spine: ['hips', 'chest', 0.33], spine1: ['hips', 'chest', 0.66], chest: ['chest'], neck: ['chest', 'head', 0.5], head: ['head'],
+  shoulderL: ['chest'], armL: ['armL'], foreL: ['foreL'], handL: ['foreL'], shoulderR: ['chest'], armR: ['armR'], foreR: ['foreR'], handR: ['foreR'],
+  upLegL: ['upLegL'], legL: ['legL'], footL: ['footL'], toeL: ['footL'], upLegR: ['upLegR'], legR: ['legR'], footR: ['footR'], toeR: ['footR'],
+};
+
+export class Skin {
+  /** @param model the loaded glTF scene (bind pose, any scale, facing its own +Z) */
+  constructor(model) {
+    this.object = new THREE.Group();
+    this.object.add(model);
+    const byName = {};
+    model.traverse((o) => {
+      if (o.isBone) byName[o.name.replace(/^mixamorig:?/, '')] = o;
+      if (o.isMesh) {
+        o.castShadow = o.receiveShadow = true;
+        o.frustumCulled = false; // bones move far from the bind-pose bounds
+      }
+    });
+    this.bones = {};
+    for (const [key, name] of Object.entries(NAMES)) {
+      if (!byName[name]) throw new Error(`rider model has no bone "${name}"`);
+      this.bones[key] = byName[name];
+    }
+    const B = this.bones;
+
+    // scale to rider height and stand the soles on y = 0
+    const pos = (bone, out = new THREE.Vector3()) => out.setFromMatrixPosition(bone.matrixWorld);
+    this.object.updateMatrixWorld(true);
+    const headTop = byName.HeadTop_End ? pos(byName.HeadTop_End).y : pos(B.head).y + 0.18 * (pos(B.head).y - pos(B.hips).y);
+    const soleY = Math.min(pos(B.toeL).y, pos(B.toeR).y) - 0.02 * headTop;
+    model.scale.multiplyScalar(RIDER_HEIGHT / (headTop - soleY));
+    this.object.updateMatrixWorld(true);
+    model.position.y -= Math.min(pos(B.toeL).y, pos(B.toeR).y) - 0.035;
+    this.object.updateMatrixWorld(true);
+
+    // bind pose, in the space of this.object
+    this.bind = {};
+    for (const key of ORDER) this.bind[key] = { q: B[key].getWorldQuaternion(new THREE.Quaternion()), p: pos(B[key]) };
+    const hipsParent = B.hips.parent;
+    this.hipsParentQ = hipsParent.getWorldQuaternion(new THREE.Quaternion());
+    this.hipsParentInv = new THREE.Matrix4().copy(hipsParent.matrixWorld).invert();
+
+    const bp = (k) => this.bind[k].p;
+    const joints = {
+      pelvis: bp('hips'), chest: bp('chest'), neck: bp('neck'), head: bp('head'),
+      hipL: bp('upLegL'), kneeL: bp('legL'), ankL: bp('footL'), shL: bp('armL'), elL: bp('foreL'), haL: bp('handL'),
+      hipR: bp('upLegR'), kneeR: bp('legR'), ankR: bp('footR'), shR: bp('armR'), elR: bp('foreR'), haR: bp('handR'),
+    };
+    // the character's own left is where its left hip is; forward follows from that
+    const left = new THREE.Vector3().subVectors(joints.hipL, joints.hipR).normalize();
+    const up = new THREE.Vector3(0, 1, 0);
+    const fwd = new THREE.Vector3().crossVectors(left, up).normalize();
+    const footQ = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(left, up, fwd)); // x left, y up, z toes
+    this.bindFrames = makeFrames();
+    poseFrames(joints, { y: up, z: fwd }, [footQ, footQ], this.bindFrames);
+    this.inv = {};
+    for (const [k, q] of Object.entries(this.bindFrames)) this.inv[k] = q.clone().invert();
+    this.frames = makeFrames();
+    this.delta = makeFrames();
+    this.world = Object.fromEntries(ORDER.map((k) => [k, new THREE.Quaternion()]));
+
+    // the character's proportions, for the pose solver
+    const inHips = (v) => v.clone().sub(joints.pelvis).applyQuaternion(this.inv.hips);
+    const inChest = (v) => v.clone().sub(joints.neck).applyQuaternion(this.inv.chest);
+    this.dims = {
+      thigh: joints.hipL.distanceTo(joints.kneeL),
+      shin: joints.kneeL.distanceTo(joints.ankL),
+      upper: joints.shL.distanceTo(joints.elL),
+      fore: joints.elL.distanceTo(joints.haL),
+      ankleH: joints.ankL.y,
+      chestLen: joints.pelvis.distanceTo(joints.chest),
+      neckLen: joints.pelvis.distanceTo(joints.neck),
+      headLen: joints.neck.distanceTo(joints.head),
+      hip: inHips(joints.hipL).toArray(), // left hip joint in the hips frame (x left, y up the spine, z forward)
+      sh: inChest(joints.shL).toArray(), // left shoulder joint relative to the neck, in the chest frame
+    };
+  }
+
+  /**
+   * Pose the skeleton. Everything is in the space of this.object's parent.
+   * @param J joint positions (rider.js)  @param head { y, z } unit vectors  @param feet [qL, qR]
+   */
+  apply(J, head, feet) {
+    poseFrames(J, head, feet, this.frames);
+    for (const k of Object.keys(this.frames)) this.delta[k].multiplyQuaternions(this.frames[k], this.inv[k]);
+    const B = this.bones;
+    for (const key of ORDER) {
+      const [a, b, t] = FOLLOW[key];
+      const d = b ? _q.slerpQuaternions(this.delta[a], this.delta[b], t) : this.delta[a];
+      const world = this.world[key].multiplyQuaternions(d, this.bind[key].q);
+      const parent = B[key].parent;
+      const parentQ = key === 'hips' ? this.hipsParentQ : this.world[this._key(parent)] || parent.getWorldQuaternion(new THREE.Quaternion());
+      B[key].quaternion.copy(parentQ).invert().multiply(world);
+    }
+    B.hips.position.copy(J.pelvis).applyMatrix4(this.hipsParentInv);
+  }
+
+  _key(bone) {
+    if (!this._keys) this._keys = new Map(Object.entries(this.bones).map(([k, b]) => [b, k]));
+    return this._keys.get(bone);
+  }
+}
+
+/** Load a rider character. `url` may use any extension; the file is a binary glTF. */
+export async function loadSkin(url) {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`rider model ${url}: ${res.status}`);
+  const gltf = await new GLTFLoader().parseAsync(await res.arrayBuffer(), '');
+  return new Skin(gltf.scene);
+}

@@ -85,7 +85,16 @@ meshes and their distant billboards stay in step.
 
 ## Credits
 
-Tree generation, bark and leaf photographs, and the dirt, grass and rock textures come
+The ground materials and the undergrowth (ferns, grass clumps, mossy rocks, stumps, dead
+trunk, branches, roots) are photoscans from [Poly Haven](https://polyhaven.com) (CC0),
+prepared by `tools/pack_ground.py` and `tools/build_props.mjs`.
+
+The rider characters are the sample characters from the
+[three.js repository](https://github.com/mrdoob/three.js/tree/dev/examples/models/gltf)
+(`Soldier.glb`, `Michelle.glb`, `readyplayer.me.glb`), prepared by `tools/build_riders.mjs`.
+Check their original licences (Mixamo, Ready Player Me) before redistributing them.
+
+Tree generation and the bark and leaf photographs come
 from [ez-tree](https://github.com/dgreenheck/ez-tree) by Daniel Greenheck (MIT). Its
 bark textures are from TextureCan and Poly Haven; see
 `node_modules/@dgreenheck/ez-tree/src/lib/assets/bark/README.md`.

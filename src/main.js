@@ -9,6 +9,7 @@ import { GroundCover, loadProps } from './world/groundcover.js';
 import { BoardSim, steerToward } from './rider/physics.js';
 import { makeBoard, poseBoard } from './rider/board.js';
 import { Rider } from './rider/rider.js';
+import { loadSkin } from './rider/skin.js';
 import { Dust } from './rider/dust.js';
 import { ChaseCamera } from './camera.js';
 import { Input } from './input.js';
@@ -82,6 +83,34 @@ async function boot() {
   scene.add(board);
   const rider = new Rider();
   scene.add(rider.root);
+
+  // Rider character: a rigged model from assets/rider/, or the built-in mannequin.
+  // (Some static hosts refuse to serve .glb, so builds may give the files another extension.)
+  const riderButtons = [...document.querySelectorAll('#riderPick button')];
+  async function setRider(name) {
+    for (const b of riderButtons) b.classList.toggle('sel', b.dataset.r === name);
+    try {
+      localStorage.setItem('tf-rider', name);
+    } catch {
+      /* storage may be unavailable */
+    }
+    if (name === 'mannequin') return rider.setSkin(null);
+    try {
+      const skin = await loadSkin(`${A}rider/${name}.glb${import.meta.env.VITE_GLB_SUFFIX || ''}`);
+      rider.setSkin(skin);
+    } catch (err) {
+      console.warn('rider character unavailable, using the mannequin:', err);
+      rider.setSkin(null);
+    }
+  }
+  for (const b of riderButtons) b.addEventListener('click', () => setRider(b.dataset.r));
+  let riderName = params.get('rider');
+  try {
+    riderName = riderName || localStorage.getItem('tf-rider');
+  } catch {
+    /* storage may be unavailable */
+  }
+  await setRider(riderButtons.some((b) => b.dataset.r === riderName) ? riderName : 'trooper');
   const dust = new Dust(scene);
   const chase = new ChaseCamera(camera, forest);
   chase.snap(sim);

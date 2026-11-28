@@ -49,8 +49,9 @@
       button.go:hover { transform: translateY(-1px) scale(1.02); filter: brightness(1.08); }
       .keys { margin-top: 30px; display: grid; grid-template-columns: auto auto; gap: 7px 18px; font-size: 13px; color: var(--dim); text-align: left; }
       .keys span:nth-child(odd) { text-align: right; }
-      .row { margin-top: 26px; display: flex; gap: 6px; align-items: center; font-size: 12px; color: var(--dim); letter-spacing: 0.08em; text-transform: uppercase; }
+      .row { margin-top: 26px; flex-wrap: wrap; justify-content: center; display: flex; gap: 6px; align-items: center; font-size: 12px; color: var(--dim); letter-spacing: 0.08em; text-transform: uppercase; }
       .row button { pointer-events: auto; cursor: pointer; font: inherit; color: var(--dim); background: transparent; border: 1px solid rgba(255, 255, 255, 0.22); border-radius: 999px; padding: 5px 12px; }
+      .row + .row { margin-top: 10px; }
       .row button.sel { color: #1a1408; background: var(--ink); border-color: var(--ink); }
       .bar { width: min(280px, 60vw); height: 3px; background: rgba(255, 255, 255, 0.14); border-radius: 2px; overflow: hidden; margin-top: 22px; }
       .bar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width 0.25s; }
@@ -100,6 +101,10 @@
       <div class="keys touch">
         <span>left thumb</span><span>drag up to go, down to brake, sideways to carve</span>
         <span>right thumb</span><span>look around</span>
+      </div>
+      <div class="row" id="riderPick">
+        <span>Rider</span>
+        <button data-r="trooper">Trooper</button><button data-r="michelle">Michelle</button><button data-r="gent">Gent</button><button data-r="mannequin">Mannequin</button>
       </div>
       <div class="row" id="quality">
         <span>Detail</span>
