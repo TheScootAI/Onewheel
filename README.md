@@ -12,6 +12,11 @@ npm run dev      # http://localhost:5173
 npm run build    # static site in dist/
 ```
 
+### GitHub Pages
+
+`.github/workflows/pages.yml` builds and publishes the game on every push to `main`.
+Enable it once under Settings → Pages → Build and deployment → Source: **GitHub Actions**.
+
 ## Controls
 
 | Input | Action |
