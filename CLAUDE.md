@@ -487,7 +487,10 @@ and the manual is in the three.js GitHub repo (`manual/en/*.html` at tag r180 vi
   `main`. Site: https://thescootai.github.io/Onewheel/ (Pages source must be "GitHub
   Actions"). With the source set to "Deploy from a branch" Pages serves the unbuilt
   repository: `/src/main.js` 404s and the page never leaves the loading screen. The inline
-  script in `index.html` catches that and shows "Could not load the game" with the fix.
+  script in `index.html` catches that and shows "Could not load the game" with the fix. Any
+  other script that fails (a dropped connection, a page caught mid-deploy: the owner hit this
+  on an iPhone right after a deploy that had succeeded) gets "did not download" and a Try
+  again button instead: the Pages-settings advice was wrong for that case.
 
 ## Gotchas learned the hard way
 

@@ -184,13 +184,20 @@
     <div id="fade"></div>
 
     <script>
-      // If the game code cannot be fetched, say so instead of sitting on the loading bar.
+      // If the game code cannot be fetched, say so instead of sitting on the loading bar. Only an
+      // unbuilt copy asks for /src/main.js: anything else is a download that failed (a dropped
+      // connection, or the page caught mid-deploy), and trying again is the fix.
       addEventListener(
         'error',
         (e) => {
           if (!e.target || e.target.tagName !== 'SCRIPT') return;
+          const src = e.target.getAttribute('src') || '';
           document.getElementById('loadText').textContent = 'Could not load the game';
-          document.getElementById('loadHelp').hidden = false;
+          if (/\/src\//.test(src)) document.getElementById('loadHelp').hidden = false;
+          else {
+            document.getElementById('loadDetail').textContent = 'The game code did not download (' + src.replace(/\?.*/, '') + '). Check the connection and try again.';
+            document.getElementById('retry').hidden = false;
+          }
         },
         true,
       );
