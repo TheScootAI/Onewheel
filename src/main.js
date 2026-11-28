@@ -27,6 +27,8 @@ const FIXED_STEP = 1 / 120; // physics step (s)
 const MAX_DOWN_TIME = 6; // longest wait after a wipe-out before resetting (s)
 const SETTLED_DELAY = 0.9; // ...shortened to this once the rider has come to rest
 const FADE_MS = 380; // must outlast the #fade CSS transition (0.35 s)
+const DEFAULT_RIDER = 'michelle';
+const RIDER_KEY = 'tf-rider-pick';
 
 async function boot() {
   // Shader patches must be installed before any material compiles.
@@ -53,11 +55,11 @@ async function boot() {
   };
   let firstRider = params.get('rider');
   try {
-    firstRider = firstRider || localStorage.getItem('tf-rider');
+    firstRider = firstRider || localStorage.getItem(RIDER_KEY);
   } catch {
     /* storage may be unavailable */
   }
-  if (!document.querySelector(`#riderPick button[data-r="${firstRider}"]`)) firstRider = 'trooper';
+  if (!document.querySelector(`#riderPick button[data-r="${firstRider}"]`)) firstRider = DEFAULT_RIDER;
   if (firstRider !== 'mannequin') loadRiderSkin(firstRider).catch(() => {}); // handled where it is awaited
   const loader = new THREE.TextureLoader();
   const A = import.meta.env.BASE_URL + 'assets/';
@@ -105,17 +107,17 @@ async function boot() {
   async function setRider(name) {
     riderChoice = name;
     for (const b of riderButtons) b.classList.toggle('sel', b.dataset.r === name);
-    try {
-      localStorage.setItem('tf-rider', name);
-    } catch {
-      /* storage may be unavailable */
-    }
     const skin = name === 'mannequin' ? null : await loadRiderSkin(name).catch((err) => console.warn('rider character unavailable, using the mannequin:', err));
     if (riderChoice === name) rider.setSkin(skin || null); // a later pick may have overtaken this download
   }
   for (const b of riderButtons) {
     b.addEventListener('click', () => {
       setRider(b.dataset.r);
+      try {
+        localStorage.setItem(RIDER_KEY, b.dataset.r); // remember only what the player picked
+      } catch {
+        /* storage may be unavailable */
+      }
       b.blur(); // so Enter / Space start the ride instead of pressing this button again
     });
   }
