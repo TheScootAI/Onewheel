@@ -5,6 +5,7 @@
 
 import * as THREE from 'three';
 import { Tree, TreePreset } from 'ez-tree';
+import { downloads, fileName } from '../downloads.js';
 import { shared } from './env.js';
 import { smoothstep } from '../util.js';
 
@@ -388,16 +389,20 @@ export async function buildPrototypes(onProgress) {
   return out;
 }
 
-/** Resolve once every bark / leaf photo used by the prototypes has finished loading. */
-export async function texturesReady(protos, timeoutMs = 30000) {
+/**
+ * Resolve once every bark / leaf photo used by the prototypes has arrived. There is no
+ * time limit (a phone on a slow connection can need a minute); it rejects only when
+ * nothing is downloading any more and a photo is still missing, i.e. a download failed.
+ */
+export async function texturesReady(protos, onProgress) {
   const texs = new Set();
   for (const p of protos) for (const t of [p.barkMat.map, p.barkMat.normalMap, p.barkMat.roughnessMap, p.leafMat.map]) if (t) texs.add(t);
-  const t0 = performance.now();
   for (;;) {
-    let ok = true;
-    for (const t of texs) if (!t.image || t.image.complete === false || !t.image.width) ok = false;
-    if (ok) return;
-    if (performance.now() - t0 > timeoutMs) throw new Error('Timed out loading tree textures');
-    await new Promise((r) => setTimeout(r, 40));
+    let n = 0;
+    for (const t of texs) if (t.image && t.image.complete !== false && t.image.width) n++;
+    if (onProgress) onProgress(n, texs.size);
+    if (n === texs.size) return;
+    if (downloads.idle) throw new Error('could not download ' + (downloads.failed.map(fileName).join(', ') || 'the tree textures'));
+    await new Promise((r) => setTimeout(r, 60));
   }
 }

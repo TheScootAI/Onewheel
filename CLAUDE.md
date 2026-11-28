@@ -66,6 +66,7 @@ src/
   main.js            boot, game state (menu | riding | paused), tick() / present(), debug hooks
   quality.js         detail presets; everything expensive scales from these
   input.js camera.js hud.js audio.js post.js
+  downloads.js       watches three's default loading manager: file counter, failed URLs
   util.js            math, seeded noise, CellCache, deepestOverlap (no three.js)
   world/
     land.js          THE world: trail curve, height field, biome fields. Pure functions.
@@ -151,6 +152,13 @@ budget in `tools/build_props.mjs` for this reason.
 
 ## Gotchas learned the hard way
 
+- **Never put a time limit on a download.** A first visit fetches about 22 MB (ground
+  11 MB, props 4.5 MB, rider 2.5 MB, tree photos 3 MB). The boot sequence once gave up on
+  tree textures after 30 s and the GitHub page died on a phone with "timed out loading
+  tree textures" while the artifact, already cached, was fine. `texturesReady()` now
+  waits as long as files are arriving and fails only when `downloads.idle` is true and
+  something is missing. Test loading changes with a throttled connection (CDP
+  `Network.emulateNetworkConditions`), not just on localhost.
 - three r187: `PCFSoftShadowMap` and `THREE.Clock` are gone (`PCFShadowMap`, `THREE.Timer`).
 - ez-tree is imported from its source through a Vite alias (`vite.config.js`) so its
   textures stay separate files. It shares bark textures between trees and stores tiling

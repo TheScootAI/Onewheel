@@ -8,7 +8,7 @@ export class Hud {
   constructor() {
     this.el = {
       hud: $('hud'), spd: $('spd'), unit: $('unit'), batt: $('batt'), battPct: $('battPct'), dist: $('dist'), warn: $('warn'),
-      lean: $('leanDot'), hint: $('hint'), fps: $('fps'), menu: $('menu'), loading: $('loading'), loadBar: $('loadBar'), loadText: $('loadText'),
+      lean: $('leanDot'), hint: $('hint'), fps: $('fps'), menu: $('menu'), loading: $('loading'), loadBar: $('loadBar'), loadText: $('loadText'), loadDetail: $('loadDetail'), retry: $('retry'),
       fade: $('fade'), sticks: [$('stickL'), $('stickR')], menuSub: $('menuSub'),
     };
     this.metric = false;
@@ -26,6 +26,15 @@ export class Hud {
   progress(f, text) {
     this.el.loadBar.style.width = Math.round(f * 100) + '%';
     if (text) this.el.loadText.textContent = text;
+  }
+  /** Small second line under the loading bar, e.g. "14 / 41 files". */
+  loadDetail(text) {
+    this.el.loadDetail.textContent = text;
+  }
+  loadFailed(message) {
+    this.progress(0, 'Could not start: ' + message);
+    this.loadDetail('');
+    this.el.retry.hidden = false;
   }
   doneLoading() {
     this.el.loading.classList.add('hidden');

@@ -4,6 +4,7 @@ import { Environment, installShaderPatches, shared } from './world/env.js';
 import { Terrain, makeTerrainMaterial, GROUND_LAYERS } from './world/terrain.js';
 import { trailX, nearestTrail } from './world/land.js';
 import { buildPrototypes, texturesReady } from './world/trees.js';
+import { downloads, fileName } from './downloads.js';
 import { Forest } from './world/forest.js';
 import { GroundCover, loadProps } from './world/groundcover.js';
 import { BoardSim, steerToward } from './rider/physics.js';
@@ -21,6 +22,8 @@ import { clamp, wrapAngle } from './util.js';
 const params = new URLSearchParams(location.search);
 const quality = pickQuality(params);
 const hud = new Hud();
+// first visit downloads ~22 MB: show that files are arriving, so a slow connection does not look stuck
+downloads.onChange = (d) => hud.loadDetail(d.idle ? '' : `${d.loaded} / ${d.total} files`);
 const nextFrame = () => new Promise((r) => requestAnimationFrame(() => r()));
 
 const FIXED_STEP = 1 / 120; // physics step (s)
@@ -79,6 +82,7 @@ async function boot() {
     hud.progress(0.05 + f * 0.5);
     await nextFrame();
   });
+  hud.progress(0.56, 'Downloading tree textures');
   await texturesReady(protos);
   const forest = new Forest(scene, renderer, protos, quality);
 
@@ -365,5 +369,7 @@ async function boot() {
 
 boot().catch((err) => {
   console.error(err);
-  hud.progress(0, 'Could not start: ' + (err && err.message ? err.message : err));
+  // a failed <img> rejects with a bare error event: name the file instead of "[object Event]"
+  const src = err && err.target && err.target.src;
+  hud.loadFailed(src ? 'could not download ' + fileName(src) : err && err.message ? err.message : String(err));
 });
