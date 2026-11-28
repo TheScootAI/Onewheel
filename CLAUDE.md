@@ -13,7 +13,7 @@ The owner asked for this explicitly.
 | Command | What it does |
 | --- | --- |
 | `npm run dev` | Vite dev server on :5173 |
-| `npm test` | Headless tests (physics, jumping, world, ragdoll, input mapping). About a second. |
+| `npm test` | Headless tests (physics, jumping, world, ragdoll, input mapping, load shedding). About a second. |
 | `npm run build` | Production build into `dist/` (what GitHub Pages serves) |
 | `npm run build:artifact` | Build for the claude.ai artifact: body-only `dist/artifact.html` + `dist/artifact-files.json` |
 | `node tools/shot.cjs <url> <out.png> [waitMs] [w] [h] [js]` | Headless screenshot with software GL |
@@ -55,7 +55,8 @@ edits to code the tests cover. A hook failure message is real: fix it, don't wor
 - The owner plays on a phone held sideways (about 844 x 390 CSS px, the Low preset). The
   whole title screen must fit that height (`@media (max-height: 480px)` in `index.html`),
   and the FPS button there is how they can report real frame rates: ask for the readout
-  (`60 fps  low  844x390  1.06M tris  155 calls`) when performance comes up.
+  (`60 fps  low  844x390  1.06M tris  155 calls`) when performance comes up. Their first
+  readout was `60 fps  high  524x175  2.48M tris  194 calls`: they had picked High.
 - **Full screen.** iPhone Safari has no fullscreen API, and in landscape its bars leave a
   viewport only about 874 x 292 CSS px. The page is an installable web app
   (`public/manifest.webmanifest`, `apple-*` meta tags, icons from `tools/make_icons.mjs`):
@@ -94,6 +95,7 @@ src/
   quality.js         detail presets; everything expensive scales from these
   input.js camera.js hud.js audio.js post.js
   downloads.js       watches three's default loading manager: file counter, failed URLs
+  adapt.js           load shedding when the GPU cannot hold the preset (no three.js; tested)
   util.js            math, seeded noise, CellCache, deepestOverlap (no three.js)
   world/
     land.js          THE world: trail curve, height field, biome fields. Pure functions.
@@ -170,6 +172,14 @@ as you approach. `GroundCover.update` leaves out the plants a cell cannot show y
 cell's list order is the rank), so long ranges are cheap. A single shared range made them
 sprout a few metres ahead, which the owner called disappointing. Rocks, stumps and logs
 keep one range: they are drawn far enough out not to matter.
+
+**Sharpness is the last thing given up.** When frames are slow, `adapt.js` walks down a
+ladder: a little resolution (to 85%), then light shafts, bloom and anti-aliasing one at a
+time (`Post.setShed`), then resolution to a floor of 70%; it climbs back when frames are
+fast, and the rung is remembered per preset. The first version only lowered resolution,
+to 60%, and backed off for up to two minutes: the owner's phone sat on High at 60 fps
+drawing 524 x 175. The readout shows the rung (`high -5`). `tests/adapt.test.mjs` pins the
+order.
 
 **Presets need a reload.** `quality.js` values size instance buffers, render targets and
 shader text at boot. Switching preset reloads the page by design.

@@ -75,7 +75,15 @@ class ScenePass extends Pass {
       );
       this.mix.material.uniforms.tRays.value = this.raysRT.texture;
     }
+    this.raysOn = true;
     this._v = new THREE.Vector3();
+  }
+
+  /** Change the scene target's multisampling at run time (0 = none). */
+  setSamples(samples) {
+    if (this.sceneRT.samples === samples) return;
+    this.sceneRT.samples = samples;
+    this.sceneRT.dispose(); // three rebuilds the framebuffer with the new sample count on next use
   }
 
   setSize(width, height) {
@@ -88,7 +96,7 @@ class ScenePass extends Pass {
     renderer.render(this.scene, this.camera);
 
     let amount = 0;
-    if (this.rays) {
+    if (this.rays && this.raysOn) {
       const cam = this.camera;
       const facing = cam.getWorldDirection(this._v).dot(sunDir);
       amount = facing > 0.05 ? Math.min(1, (facing - 0.05) * 2.2) * 1.5 : 0;
@@ -135,14 +143,26 @@ export class Post {
   constructor(renderer, scene, camera, quality) {
     const size = renderer.getDrawingBufferSize(new THREE.Vector2());
     this.composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, depthBuffer: false }));
-    this.composer.addPass(new ScenePass(scene, camera, quality, size.x, size.y));
-    if (quality.bloom) this.composer.addPass(new UnrealBloomPass(new THREE.Vector2(size.x / 2, size.y / 2), 0.22, 0.7, 0.92));
+    this.msaa = quality.msaa;
+    this.scenePass = new ScenePass(scene, camera, quality, size.x, size.y);
+    this.composer.addPass(this.scenePass);
+    this.bloom = quality.bloom ? new UnrealBloomPass(new THREE.Vector2(size.x / 2, size.y / 2), 0.22, 0.7, 0.92) : null;
+    if (this.bloom) this.composer.addPass(this.bloom);
     this.grade = new ShaderPass(GradeShader);
     this.composer.addPass(this.grade);
   }
   setSize(w, h, pixelRatio) {
     this.composer.setPixelRatio(pixelRatio);
     this.composer.setSize(w, h);
+  }
+  /**
+   * Give up effects to keep the frame rate (see adapt.js): `shed` counts how many of
+   * light shafts, bloom and anti-aliasing, in that order, are switched off. 0 restores all.
+   */
+  setShed(shed) {
+    this.scenePass.raysOn = shed < 1;
+    if (this.bloom) this.bloom.enabled = shed < 2;
+    this.scenePass.setSamples(shed < 3 ? this.msaa : 0);
   }
   /** @param speedFactor 0..1, tightens the vignette at speed */
   render(dt, speedFactor) {

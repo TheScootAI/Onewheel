@@ -5,6 +5,7 @@ import { Terrain, makeTerrainMaterial, GROUND_LAYERS } from './world/terrain.js'
 import { trailX, nearestTrail } from './world/land.js';
 import { buildPrototypes, texturesReady } from './world/trees.js';
 import { downloads, fileName } from './downloads.js';
+import { Adaptive, makeLadder } from './adapt.js';
 import { Forest } from './world/forest.js';
 import { GroundCover, loadProps } from './world/groundcover.js';
 import { BoardSim, steerToward } from './rider/physics.js';
@@ -176,6 +177,7 @@ async function boot() {
     if (respawning) return;
     respawning = true;
     respawnTimer = -1;
+    adaptive.hold(1.5);
     hud.fade(true);
     setTimeout(() => {
       sim.respawn();
@@ -192,6 +194,7 @@ async function boot() {
     if (state === 'riding') return;
     state = 'riding';
     document.body.classList.add('riding'); // shows the touch jump button
+    adaptive.hold(3); // the first seconds stutter while things arrive and shaders warm up
     hud.showMenu(false);
     sound.start();
     canvas.focus();
@@ -266,17 +269,39 @@ async function boot() {
     });
   }
 
+  // What the GPU can hold: a rung on the load-shedding ladder (adapt.js), remembered per
+  // preset so a phone does not have to rediscover it on every visit.
+  const RUNG_KEY = 'tf-rung-' + quality.name;
+  let savedRung = 0;
+  try {
+    savedRung = params.has('frames') ? 0 : +localStorage.getItem(RUNG_KEY) || 0;
+  } catch {
+    /* storage may be unavailable */
+  }
+  const adaptive = new Adaptive(makeLadder(quality), savedRung);
   const maxPixelRatio = () => Math.min(devicePixelRatio || 1, quality.maxPixelRatio);
-  let pixelRatio = maxPixelRatio();
+  let pixelRatio = maxPixelRatio() * adaptive.level.scale;
   function resize() {
     renderer.setPixelRatio(pixelRatio);
     renderer.setSize(innerWidth, innerHeight, false);
     if (post) post.setSize(innerWidth, innerHeight, pixelRatio);
     camera.aspect = innerWidth / innerHeight;
     camera.updateProjectionMatrix();
+    adaptive.hold(1); // resizing buffers stutters
+  }
+  /** Put the current rung into effect: resolution and which post effects run. */
+  function applyLevel() {
+    pixelRatio = maxPixelRatio() * adaptive.level.scale;
+    if (post) post.setShed(adaptive.level.shed);
+    resize();
+    try {
+      localStorage.setItem(RUNG_KEY, adaptive.rung);
+    } catch {
+      /* storage may be unavailable */
+    }
   }
   addEventListener('resize', resize);
-  resize();
+  applyLevel();
 
   // Follow the trail: used for the menu backdrop and for automated test rides.
   const _nt = { s: 0, d: 0 };
@@ -287,35 +312,6 @@ async function boot() {
     autoInput.steer = steerToward(wrapAngle(Math.atan2(trailX(tz) - sim.x, tz - sim.z) - sim.yaw));
     autoInput.thr = clamp((target - sim.v) * 0.7, -1, 0.85);
     return autoInput;
-  }
-
-  // Dynamic resolution keeps the frame rate up on weaker GPUs. When a step up turns out
-  // to be too much, that level becomes a ceiling and the wait before probing above it
-  // again doubles, so a GPU-limited machine settles instead of stuttering every few seconds.
-  let slow = 0;
-  let fast = 0;
-  let ceiling = Infinity;
-  let probeWait = 6;
-  function adaptResolution(dt) {
-    if (dt > 1 / 42) slow += dt;
-    else slow = Math.max(0, slow - dt * 0.5);
-    if (dt < 1 / 57) fast += dt;
-    else fast = 0;
-    if (slow > 1.5 && pixelRatio > 0.6) {
-      ceiling = pixelRatio * 0.97;
-      probeWait = Math.min(probeWait * 2, 120);
-      pixelRatio = Math.max(0.6, pixelRatio * 0.87);
-      slow = fast = 0;
-      resize();
-    } else if (fast > probeWait) {
-      fast = 0;
-      const next = Math.min(maxPixelRatio(), pixelRatio * 1.1);
-      if (next >= ceiling) ceiling = Infinity; // waited out the back-off: allowed to try once more
-      else if (next > pixelRatio + 0.01) {
-        pixelRatio = next;
-        resize();
-      }
-    }
   }
 
   /** Advance the sim and everything that follows it by dt seconds of game time. */
@@ -334,7 +330,7 @@ async function boot() {
   }
 
   /** Bring the streamed world and the HUD up to date with the camera. */
-  const debugInfo = () => `${quality.name}  ${renderer.domElement.width}x${renderer.domElement.height}  ${(renderer.info.render.triangles / 1e6).toFixed(2)}M tris  ${renderer.info.render.calls} calls`;
+  const debugInfo = () => `${quality.name}${adaptive.rung ? ' -' + adaptive.rung : ''}  ${renderer.domElement.width}x${renderer.domElement.height}  ${(renderer.info.render.triangles / 1e6).toFixed(2)}M tris  ${renderer.info.render.calls} calls`;
   function present(dt, sync = false) {
     terrain.update(camera.position.x, camera.position.z, sync);
     forest.update(camera, sync);
@@ -395,7 +391,7 @@ async function boot() {
     update(dt);
     renderer.info.reset(); // autoReset is off so the readout counts the whole frame, not just the last post pass
     render(dt);
-    if (!maxFrames && frames > 30 && state === 'riding') adaptResolution(dt);
+    if (!maxFrames && state === 'riding' && adaptive.update(dt)) applyLevel();
     frames++;
     if (frames === 2) {
       hud.doneLoading();
@@ -408,7 +404,7 @@ async function boot() {
 
   // test / debug hooks (see tools/shot.cjs)
   window.__tf = {
-    sim, rider, chase, forest, cover, renderer, auto, input,
+    sim, rider, chase, forest, cover, renderer, auto, input, adaptive, applyLevel,
     /** draw one frame from a free camera at `from` looking at `to` ([x, y, z] each) */
     view(from, to) {
       camera.position.fromArray(from);

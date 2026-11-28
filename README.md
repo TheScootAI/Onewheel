@@ -58,7 +58,9 @@ title screen has a **Full screen** button instead.
 
 The title screen also picks the **rider** (Michelle by default, You, Trooper, Gent, or the
 built-in mannequin) and the **detail** preset (Low, Medium, High, Ultra). Low turns off
-anti-aliasing, bloom, light shafts and ground parallax.
+anti-aliasing, bloom, light shafts and ground parallax. If the device cannot hold the
+chosen preset the game sheds load by itself, effects first and sharpness last, and
+remembers what worked.
 
 The board is tuned to a Onewheel GT-S: pushback from 22 mph, about 25 mph flat out, and
 a nosedive if you hold full lean through the pushback for a couple of seconds.

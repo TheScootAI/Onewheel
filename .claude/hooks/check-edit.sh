@@ -23,7 +23,7 @@ if ! out=$(node --check "$f" 2>&1); then
 fi
 
 case "$f" in
-  */src/rider/physics.js | */src/rider/ragdoll.js | */src/rider/dims.js | */src/world/land.js | */src/util.js | */src/input.js | */tests/*)
+  */src/rider/physics.js | */src/rider/ragdoll.js | */src/rider/dims.js | */src/world/land.js | */src/util.js | */src/input.js | */src/adapt.js | */tests/*)
     [ -d node_modules ] || exit 0
     if ! out=$(npm test --silent 2>&1); then
       echo "Headless tests failed after editing ${f##*/} (run: npm test):" >&2

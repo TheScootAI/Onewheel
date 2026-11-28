@@ -1,0 +1,69 @@
+// Load shedding: what the game gives up, and in what order, when the GPU cannot hold the
+// preset. The owner's phone showed "high 524x175": resolution must be the last thing to go.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { Adaptive, makeLadder } from '../src/adapt.js';
+
+const HIGH = { rays: 28, bloom: true, msaa: 4 };
+const LOW = { rays: 0, bloom: false, msaa: 0 };
+const run = (a, fps, seconds) => {
+  let changes = 0;
+  for (let t = 0; t < seconds; t += 1 / fps) if (a.update(1 / fps)) changes++;
+  return changes;
+};
+
+test('effects are given up before sharpness', () => {
+  const rungs = makeLadder(HIGH);
+  assert.deepEqual(rungs.map((r) => r.shed), [0, 0, 0, 1, 2, 3, 3, 3], 'shafts, then bloom, then anti-aliasing');
+  assert.deepEqual(rungs.map((r) => r.scale), [1, 0.92, 0.85, 0.85, 0.85, 0.85, 0.77, 0.7]);
+  assert.ok(Math.min(...rungs.map((r) => r.scale)) >= 0.7, 'never the 60% picture that looked so blocky');
+  // a preset with no effects only has resolution to give
+  assert.deepEqual(makeLadder(LOW).map((r) => [r.scale, r.shed]), [[1, 0], [0.92, 0], [0.85, 0], [0.77, 0], [0.7, 0]]);
+});
+
+test('a slow GPU walks down the ladder and stops at the floor', () => {
+  const a = new Adaptive(makeLadder(HIGH));
+  const seen = [];
+  let t = 0;
+  for (; t < 60; t += 1 / 30) if (a.update(1 / 30)) seen.push([a.rung, +t.toFixed(1)]);
+  assert.deepEqual(seen.map((s) => s[0]), [1, 2, 3, 4, 5, 6, 7], 'one rung at a time, to the last and no further');
+  assert.ok(seen[0][1] >= 1.4 && seen[0][1] <= 1.7, `first step after ${seen[0][1]} s of slow frames`);
+  assert.ok(seen[6][1] < 16, `settled after ${seen[6][1]} s`);
+});
+
+test('a GPU with room climbs back, a rung at a time', () => {
+  const a = new Adaptive(makeLadder(HIGH), 5);
+  assert.equal(run(a, 60, 4), 0, 'not before it has been fast for a while');
+  run(a, 60, 8);
+  assert.ok(a.rung < 5, `rung ${a.rung}`);
+  run(a, 60, 120);
+  assert.equal(a.rung, 0, 'all the way to the full preset');
+});
+
+test('a step up that does not hold makes it wait longer before trying again', () => {
+  const a = new Adaptive(makeLadder(HIGH), 3);
+  // fast on rung 3 and below, slow on rung 2 and above: it should settle on 3, probing less and less often
+  let probes = 0;
+  let last = a.rung;
+  for (let t = 0; t < 300; t += 1 / 60) {
+    const fps = a.rung >= 3 ? 60 : 30;
+    // feed frames at the rate this rung can manage
+    for (let k = 0; k < 60 / fps; k++) a.update(1 / fps);
+    if (a.rung < last) probes++;
+    last = a.rung;
+  }
+  assert.equal(a.rung, 3);
+  assert.ok(probes >= 3 && probes <= 9, `${probes} probes in five minutes`);
+});
+
+test('stutter while loading is not held against the preset', () => {
+  const a = new Adaptive(makeLadder(HIGH));
+  a.hold(4);
+  assert.equal(run(a, 10, 3.5), 0);
+  assert.equal(a.rung, 0);
+  // a single long hitch during a smooth ride changes nothing either
+  run(a, 60, 5);
+  a.update(0.1);
+  run(a, 60, 2);
+  assert.equal(a.rung, 0);
+});
