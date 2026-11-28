@@ -9,6 +9,10 @@
 //
 //   lead     ride `lead` metres ahead of the player, matching their speed; stop and wait
 //            if they stop or drop far behind
+//
+// Every distance here is metres of trail (trailLength, trailAhead), never a difference of the
+// trail parameter: that is world z, and on a mountain's switchbacks a metre of z is up to 3.5
+// metres of trail. Speeds are capped by trailSpeed (physics.js) for the hairpins ahead.
 //   chase    behind the player after the buddy's OWN fall (`mustChase`): ride faster than them
 //            until back in front
 //   follow   behind because the player passed them: ride `follow` metres behind at the player's
@@ -16,9 +20,9 @@
 //   return   the player is down: turn round, ride back along the trail, stop beside them
 //   down     wiped out; stays down DOWN_TIME, then gets back on where it fell
 
-import { BoardSim, steerToward } from './physics.js';
-import { nearestTrail, trailDX, trailX, waterAt } from '../world/land.js';
-import { clamp, makeRng, wrapAngle } from '../util.js';
+import { aimOffset, BoardSim, steerToward, trailAim, trailSpeed } from './physics.js';
+import { nearestTrail, trailAhead, trailCurvature, trailDX, trailLength, trailX, waterAt } from '../world/land.js';
+import { clamp, makeRng, smoothstep, wrapAngle } from '../util.js';
 
 const DOWN_TIME = 3.6; // s on the ground after a fall
 const V_MAX = 12.2; // m/s: a touch quicker than the player can go, or they could never catch up
@@ -30,7 +34,7 @@ const FALL_EVERY = [80, 210]; // s of riding between a buddy's own wipe-outs
 const FOLLOW_GRACE = 10; // s behind a rider who passed us before we start drifting forward
 const V_DRIFT = 0.8; // m/s faster than the player at most, when drifting back to the front
 const V_CATCH = 1.5; // m/s faster than the player at most, when rejoining the follow spot
-const TOO_FAR = 140; // m from the player: put the buddy back where it belongs, out of sight
+const TOO_FAR = 140; // m of trail from the player: put the buddy back where it belongs, out of sight
 
 const _b = { s: 0, d: 0 };
 const _p = { s: 0, d: 0 };
@@ -71,7 +75,7 @@ export class Buddy {
   /** Stand the buddy on the trail at its place ahead of the player. */
   place(player) {
     nearestTrail(player.x, player.z, _p);
-    this.sim.reset(_p.s + this.lead);
+    this.sim.reset(trailAhead(_p.s, this.lead));
     this.state = 'lead';
     this.mustChase = false;
     this.behindT = 0;
@@ -101,11 +105,12 @@ export class Buddy {
     }
     nearestTrail(sim.x, sim.z, _b);
     nearestTrail(player.x, player.z, _p);
-    const gap = (this.gap = _b.s - _p.s);
+    const gap = (this.gap = trailLength(_p.s, _b.s));
     if (Math.abs(gap) > TOO_FAR) return this.place(player);
     const pv = Math.abs(player.v);
 
     let aimS; // the trail parameter to steer at
+    let cut = 0; // ... and how far outward of our line to put it, so as not to cut a bend (aimOffset)
     let want; // target speed
     if (player.crashed) {
       // come to them: back down the trail (or up it, if we were behind) and stop alongside
@@ -113,9 +118,9 @@ export class Buddy {
       // (measured in metres on the ground: the trail parameter is z, which under-reads on a diagonal)
       // The fallen rider is rarely where the board stopped: go to the rider, and never over them.
       const far = Math.hypot(sim.x - body.x, sim.z - body.z);
-      const along = _b.s - nearestTrail(body.x, body.z, _p).s;
+      const along = trailLength(nearestTrail(body.x, body.z, _p).s, _b.s);
       const dir = along > 0 ? -1 : 1;
-      aimS = _b.s + dir * 4;
+      aimS = trailAhead(_b.s, dir * 4);
       want = far > this.stand && Math.abs(along) > 1.5 ? Math.min(V_RETURN, 0.8 + (far - this.stand) * 0.8) : 0;
     } else {
       const err = gap - this.lead; // > 0: further ahead than we mean to be
@@ -124,7 +129,9 @@ export class Buddy {
         this.behindT = 0;
       }
       this.state = gap >= 1 ? 'lead' : this.mustChase ? 'chase' : 'follow';
-      aimS = _b.s + 3.5 + Math.abs(sim.v) * 0.75;
+      const aim = trailAim(_b.s, sim.v);
+      aimS = trailAhead(_b.s, aim);
+      cut = aimOffset(_b.s, aimS, sim.v, aim);
       want = pv - err * 0.55;
       if (this.state === 'chase') want = Math.max(want, pv + V_CHASE);
       if (this.state === 'follow') {
@@ -138,14 +145,15 @@ export class Buddy {
         if (pv < 0.4 && gap > -this.follow - 1.5) want = 0; // they stopped: so do we
       } else if ((pv < 0.4 && err > -1.5) || err > 22) want = 0; // a stopped or distant player is waited for
       if (err > 22) want = 0;
-      want = clamp(want, 0, V_MAX);
+      want = clamp(Math.min(want, trailSpeed(_b.s)), 0, V_MAX); // slow for the hairpins ahead
     }
     // steer at the aim point, keeping to our side of the tread
     const dx = trailDX(aimS);
     const inv = 1 / Math.sqrt(1 + dx * dx);
-    const side = this.side + 0.2 * Math.sin(aimS / 7 + this.phase);
-    const ax = trailX(aimS) + inv * side;
-    const az = aimS - dx * inv * side;
+    // (in a hairpin they close in on the centre line: the tread is narrow and the bend is tight)
+    const side = (this.side + 0.2 * Math.sin(aimS / 7 + this.phase)) * (1 - 0.7 * smoothstep(1 / 22, 1 / 9, Math.max(trailCurvature(_b.s), trailCurvature(aimS))));
+    const ax = trailX(aimS) + inv * (side + cut);
+    const az = aimS - dx * inv * (side + cut);
     const yawErr = wrapAngle(Math.atan2(ax - sim.x, az - sim.z) - sim.yaw);
     // waiting, but facing back down the trail (they came to help): roll round to face the way on
     if (want === 0 && this.state !== 'return' && Math.abs(yawErr) > 0.5) want = V_TURN;

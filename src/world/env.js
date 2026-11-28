@@ -5,6 +5,10 @@
 //     beyond the shadow map's reach, so the distant forest floor doesn't glow.
 
 import * as THREE from 'three';
+import { relief } from './land.js';
+import { damp, smoothstep } from '../util.js';
+
+const HAZE_LIFT = 0.42; // how much of the haze is left behind at the top of a mountain
 
 export const glv = (v) => `vec3(${v.x.toFixed(5)}, ${v.y.toFixed(5)}, ${v.z.toFixed(5)})`;
 export const glc = (c) => `vec3(${c.r.toFixed(5)}, ${c.g.toFixed(5)}, ${c.b.toFixed(5)})`;
@@ -22,6 +26,7 @@ export const COLORS = {
   sun: new THREE.Color(1.0, 0.9, 0.74),
   fog: new THREE.Color(0.52, 0.64, 0.68),
   fogSun: new THREE.Color(1.0, 0.86, 0.62),
+  ranges: new THREE.Color(0.2, 0.33, 0.4), // distant hills, before the haze pales them
   zenith: new THREE.Color(0.16, 0.36, 0.72),
   hemiSky: new THREE.Color(0.52, 0.66, 0.82),
   hemiGround: new THREE.Color(0.3, 0.3, 0.16),
@@ -159,6 +164,19 @@ void main() {
     vec3 cc = mix(vec3(0.72, 0.76, 0.82), vec3(1.25, 1.18, 1.05), smoothstep(0.5, 0.9, c) * (0.5 + 0.5 * sd));
     col = mix(col, cc, cov * 0.85);
   }
+  // Far ranges: three lines of hills beyond anything that is drawn, each paler than the one
+  // in front of it. They are what there is to look at from a mountain top, and they give
+  // every open horizon (meadow, lake shore) some depth. Whole-number frequencies, so the
+  // outline joins up where the bearing wraps round.
+  float az = atan(d.x, d.z);
+  vec3 haze = mix(fogC, OW_FOG_SUN, owSunScatter(d));
+  float rise = smoothstep(-0.004, 0.03, d.y); // the ranges stand in the haze: nothing shows at their feet
+  for (int i = 0; i < 3; i++) {
+    float fi = float(i);
+    float line = (0.125 - fi * 0.036) + (0.042 - fi * 0.009) * (0.5 * sin(az * (3.0 + fi) + 1.3 + fi * 2.1) + 0.3 * sin(az * (7.0 + fi * 2.0) + 4.0 + fi) + 0.2 * sin(az * (13.0 + fi * 5.0) + 0.7 * fi));
+    float under = smoothstep(line + 0.0035, line - 0.0035, d.y);
+    col = mix(col, mix(haze, ${glc(COLORS.ranges)}, (0.3 + fi * 0.17) * rise), under);
+  }
   // sun disc + glow
   col += ${glc(COLORS.sun)} * (smoothstep(0.9993, 0.9997, sd) * 14.0 + pow(sd, 180.0) * 1.6 + pow(sd, 24.0) * 0.22);
   gl_FragColor = vec4(col, 1.0);
@@ -166,6 +184,7 @@ void main() {
 
 export class Environment {
   constructor(scene, renderer, quality) {
+    this.scene = scene;
     this.quality = quality;
 
     scene.fog = new THREE.FogExp2(COLORS.fog, quality.fogDensity);
@@ -225,8 +244,15 @@ export class Environment {
   }
 
   /** Keep the shadow frustum centred just ahead of the camera, snapped to texels. */
-  update(camera) {
+  /** @param dt seconds since the last call  @param snap true to skip the easing (a cut, or a test view) */
+  update(camera, dt = 1 / 60, snap = false) {
     const q = this.quality;
+    // The haze lies in the valleys: it thins as the camera climbs a mountain, so there is
+    // something to see from the top. Not by much: trees are only drawn out to q.treeRange,
+    // and haze is what hides where they stop.
+    const high = smoothstep(4, 40, relief(camera.position.x, camera.position.z));
+    const haze = q.fogDensity * (1 - HAZE_LIFT * high);
+    this.scene.fog.density = snap ? haze : damp(this.scene.fog.density, haze, 1.5, dt);
     camera.getWorldDirection(this._f);
     this._f.y = 0;
     this._f.normalize();

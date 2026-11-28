@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { pickQuality, saveQuality } from './quality.js';
 import { Environment, installShaderPatches, shared } from './world/env.js';
 import { Terrain, makeTerrainMaterial, GROUND_LAYERS } from './world/terrain.js';
-import { trailX, nearestTrail } from './world/land.js';
+import { trailAhead, trailDX, trailX, nearestTrail, placeAt, PLACE_PERIOD } from './world/land.js';
 import { buildPrototypes, texturesReady } from './world/trees.js';
 import { downloads, fileName } from './downloads.js';
 import { Water } from './world/water.js';
@@ -10,7 +10,7 @@ import { Structures } from './world/structures.js';
 import { Adaptive, makeLadder } from './adapt.js';
 import { Forest } from './world/forest.js';
 import { GroundCover, loadProps } from './world/groundcover.js';
-import { BoardSim, steerToward } from './rider/physics.js';
+import { aimOffset, BoardSim, steerToward, trailAim, trailSpeed } from './rider/physics.js';
 import { makeBoard, poseBoard } from './rider/board.js';
 import { Rider } from './rider/rider.js';
 import { fetchSkinFile, parseSkin } from './rider/skin.js';
@@ -377,14 +377,18 @@ async function boot() {
   const autoInput = { thr: 0, steer: 0 };
   function autopilot(target = 6.2) {
     nearestTrail(sim.x, sim.z, _nt);
-    const tz = _nt.s + 3.5 + Math.abs(sim.v) * 0.75; // look-ahead point on the trail
-    autoInput.steer = steerToward(wrapAngle(Math.atan2(trailX(tz) - sim.x, tz - sim.z) - sim.yaw));
-    autoInput.thr = clamp((target - sim.v) * 0.7, -1, 0.85);
+    const aim = trailAim(_nt.s, sim.v); // look-ahead, in metres of trail
+    const tz = trailAhead(_nt.s, aim);
+    const dx = trailDX(tz);
+    const off = aimOffset(_nt.s, tz, sim.v, aim) / Math.sqrt(1 + dx * dx); // (outward in a bend, or it cuts the inside)
+    autoInput.steer = steerToward(wrapAngle(Math.atan2(trailX(tz) + off - sim.x, tz - dx * off - sim.z) - sim.yaw));
+    autoInput.thr = clamp((Math.min(target, trailSpeed(_nt.s)) - sim.v) * 0.7, -1, 0.85); // slow for a mountain's hairpins
     return autoInput;
   }
 
   /** Advance the sim and everything that follows it by dt seconds of game time. */
   let acc = 0;
+  let summited = 0; // slot of the last mountain whose lookout the rider reached
   function tick(dt, inp) {
     acc += dt;
     while (acc >= FIXED_STEP) {
@@ -405,6 +409,12 @@ async function boot() {
     if (wake.y < -1e3 || Math.hypot(wake.x - sim.x, wake.z - sim.z) > 12) wake.set(sim.x, sim.y, sim.z, push);
     wake.set(damp(wake.x, sim.x, 5, dt), damp(wake.y, sim.y, 5, dt), damp(wake.z, sim.z, 5, dt), push);
     shared.uRiderDir.value.set(Math.sin(sim.yaw) * sim.travelSign, 0, Math.cos(sim.yaw) * sim.travelSign);
+    // the top of a mountain: say so once, at the lookout
+    const here = placeAt(Math.round(sim.z / PLACE_PERIOD));
+    if (here && here.type === 'mountain' && here.k !== summited && Math.hypot(sim.x - here.lx, sim.z - here.lz) < 9) {
+      summited = here.k;
+      if (state === 'riding') hud.toast(`Summit · ${hud.metric ? Math.round(here.top) + ' m' : Math.round(here.top * 3.281) + ' ft'} up`, 2600);
+    }
   }
 
   /** Bring the streamed world and the HUD up to date with the camera. */
@@ -415,7 +425,7 @@ async function boot() {
     cover.update(camera, sync);
     water.update(camera, sync);
     structures.update(camera);
-    env.update(camera);
+    env.update(camera, dt, sync);
     hud.update(sim, dt, debugInfo);
   }
 

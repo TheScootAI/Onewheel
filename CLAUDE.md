@@ -8,12 +8,23 @@ three.js r187 + Vite, plain ES modules, no game engine and no physics library.
 asset pipeline, a control, a convention or a gotcha, update both in the same change.
 The owner asked for this explicitly.
 
+## Working with subagents
+
+The owner's rule for every session and every repo: use subagents as much as possible. Act as the orchestrator. Split the work into jobs, give each to a subagent, run independent jobs in parallel, and choose each subagent's model by the job (the Agent tool's `model` option):
+
+- `fable`: architecture, design, creative work, hard debugging, review that needs judgment.
+- `opus`: substantial implementation of an agreed design, multi-file refactors, careful code review.
+- `sonnet`: simple adjustments to existing logic, tuning numbers, small fixes, tests, docs, routine publishing.
+- `haiku`: purely mechanical lookups (grep, listing files, formatting).
+
+Brief each subagent fully, because it knows nothing else. Keep the conversation, the decisions and the final report in the orchestrating session, and say in the report which jobs went to which model. Do not use fable for everything: the owner wants cheaper models for simple work.
+
 ## Commands
 
 | Command | What it does |
 | --- | --- |
 | `npm run dev` | Vite dev server on :5173 |
-| `npm test` | Headless tests (physics, jumping, places, world, ragdoll, friends, input mapping, load shedding). A couple of seconds. |
+| `npm test` | Headless tests (physics, jumping, places, world, mountains, ragdoll, friends, input mapping, load shedding). About 5 to 8 seconds. |
 | `npm run build` | Production build into `dist/` (what GitHub Pages serves) |
 | `npm run build:artifact` | Build for the claude.ai artifact: body-only `dist/artifact.html` + `dist/artifact-files.json` |
 | `node tools/shot.cjs <url> <out.png> [waitMs] [w] [h] [js]` | Headless screenshot with software GL |
@@ -54,6 +65,10 @@ edits to code the tests cover. A hook failure message is real: fix it, don't wor
     asked for it there). Stick steering is curved (`STEER_EXPO`) because the linear
     stick was "a tad too sensitive".
   - Wipe-outs use the full-body ragdoll, never a canned animation.
+  - **A mountain to climb** ("How about adding in going up a mountain, a spot to enjoy the
+    view and then coming back down. Maybe a switchback or two along the way?"). It is the
+    second place in the rotation so it is reached early (about 800 m in), the trail has two
+    switchbacks on each side, and the crest ends at a lookout with a bench.
   - **The camera stays calm in a wipe-out** ("when I fall the camera does a lot of jiggling.
     It should not"). While `sim.crashed` there is no shake at all and the arm hangs from a
     point that drifts after the tumbling body (`FALL_FOLLOW` in `camera.js`), not from the
@@ -133,13 +148,13 @@ src/
   util.js            math, seeded noise, CellCache, deepestOverlap (no three.js)
   world/
     land.js          THE world: trail curve, height field, biome fields. Pure functions.
-    env.js           sun, sky, fog, shadow rig, global shader-chunk patches, shared GLSL
+    env.js           sun, sky (with three far ranges of hills), fog, shadow rig, global shader-chunk patches, shared GLSL
     terrain.js       quadtree ground tiles + 4-layer scanned ground material
     trees.js         tree prototypes (ez-tree) + shared foliage GLSL
     forest.js        tree placement, 3 LODs, impostor atlas, trunk collision
     groundcover.js   scanned props + grass / flower cards, per 12 m cell
     water.js         water surfaces laid over what land.js carves, per 32 m cell
-    structures.js    what people built at the places: bridges and log cabins (instanced boxes and logs)
+    structures.js    what people built at the places: bridges, log cabins, a mountain's lookout (instanced boxes and logs)
   rider/
     physics.js       BoardSim. Sign conventions are defined at the top of this file.
     buddy.js         a friend's riding brain: lead, wait, return to a fallen player, fall, chase (no three.js; tested)
@@ -166,8 +181,10 @@ a mesh its own idea of the ground. The world is endless: no global arrays of obj
 everything is generated per cell from a seeded RNG and cached in a `CellCache`.
 
 **Places** (`land.js`: `placeAt`, `trailPlaces`, `PLACE_PERIOD`) are somewhere to arrive at
-every 520 m of trail, in a fixed rotation: meadow, stream, lake, cabin, river. A place is a small record of numbers that everything reads: the trail
-profile levels itself beside water (`flat`), `groundHeight` cuts and fills the bed and
+every 520 m of trail, in a fixed rotation: meadow, mountain, stream, lake, cabin, river
+(`PLACE_ORDER`). A place is a small record of numbers that everything reads: the trail
+profile levels itself beside water (`flat`), a mountain's record carries its ridge and
+lookout, `groundHeight` cuts and fills the bed and
 builds the rim, `treeDensity` opens the meadow and clears the shore, `waterAt` gives the
 signed distance to the shore for the water mesh, the plants and the physics (riding in
 deeper than `WADE_DEPTH` is a wipe-out, cause `water`). Rules learned building them:
@@ -198,6 +215,71 @@ deeper than `WADE_DEPTH` is a wipe-out, cause `water`). Rules learned building t
   The material starts with one-pixel stand-ins of the texture's average colour and
   `Structures.loadTextures` replaces their images, so there is no recompile and no pop.
 
+**Mountains** (`land.js` `mountain(k)`, `structures.js` `buildLookout`, pinned by
+`tests/mountain.test.mjs`) are a ridge lying across the route. The trail climbs it in
+switchbacks (two hairpins), runs along the level crest to a lookout at the hairpin on the
+end of the crest, and descends the other side the same way. The zone is `s0 ± 250`
+(`MTN_HALF`) with `s0 = k * 520` exactly: no jitter, it fills its slot. Rise is 29 to 45 m
+depending on the mountain (the first is 38 m), about 1 km of trail in 500 m of z. The place
+record has `s0, k, side, half, top` (metres climbed), `level` (crest height), `xc`, and
+`lx, lz` (the lookout, the apex of the crest hairpin). Things to know:
+- **A metre of `s` is not a metre of trail.** The trail is `x = f(z)` and `s` is world z, so
+  it cannot double back; a switchback is a leg up to about 76 degrees off the z axis
+  (`|trailDX|` up to about 4.2), and a metre of `s` can be four metres of trail. Anything
+  that means "so many metres along the trail" MUST use `trailAhead(s, dist)` and
+  `trailLength(a, b)`, never `s + dist`. `trailCurvature(s)` is exported too.
+- Hairpins are at `s0` (the lookout), about `s0 ± 91` and about `s0 ± 168`. The inner ones
+  and the lookout are about 8.8 m radius, the outer ones 6.1 to 7.8 m; ordinary trail never
+  turns tighter than about 15 m. Inside a zone `x = line(z) + side * A * cos(W (z - s0))`
+  replaces the wander's short wiggles; the line it swings about is the wander's two long
+  sine terms (`sweepX`).
+- **The ridge is terraced to suit the trail.** Across the width the trail uses, the height
+  depends on z alone and rises by exactly the design grade per metre of trail (`MTN_GRADE`
+  0.115, balanced between climb and descent so the far foot lands on the terrain; worst
+  measured over 20 mountains 14.3%). So the tread lies on the hillside with no cut along its
+  centre line: gentle benches along the rows of hairpins, steep faces between. The table is
+  `m.H`, built once per mountain.
+- Under the ridge the rolling hills are pressed flat to the level of the foot (`mtnGround`),
+  or a tread climbing at a set grade could not lie on the ground. The tread's profile adds
+  the face after the usual low-pass along the trail.
+- `nearestTrail` has a mountain path (`nearestOnMountain`): Newton started from the point at
+  the same z lands on whichever leg that happens to be, so it finds the legs passing above
+  and below the point directly (where the zigzag crosses the point's x) and refines each.
+  Error at most 0.07 m within 8 m of the trail.
+- Hairpin radius (about 8.8 m) is deliberately larger than `TRAIL_BLEND` (8 m, how far the
+  tread shapes the ground): the place where the nearest leg changes inside a bend then lies
+  beyond the tread's influence, so the ground has no crease there.
+- The band (`mtnBand`) is 1 across the width the trail uses and falls away steeply from 9 m
+  outside the hairpins (`MTN_SHOULDER`), easing out at the bottom over 85 m. It is measured
+  from the line the zigzag swings about, not from a fixed x.
+- `relief(x, z)` is how far the ground has been raised above the lie of the land (0 off a
+  mountain). `treeDensity` thins the forest with it (open from a third of the way up, the
+  crest all but bare) and clears the lookout and its outlook. `env.js` thins the haze with it
+  too (`HAZE_LIFT`: 0.42 of it gone at the top, eased over time, snapped for test views with
+  `env.update(camera, dt, snap)`); not by more, because trees are only drawn out to
+  `quality.treeRange` and haze is what hides where they stop. The sky draws three far ranges
+  of hills beyond anything drawn: that is what there is to look at from the top.
+- No rocks, roots, kickers or drops on a mountain (`ordinary(s)` is 0 there).
+- The lookout (`buildLookout(place, material)`): a log bench facing out, a log rail fence in
+  an arc along the outside edge, a signpost and a stone cairn. 43 instances in two instanced
+  meshes, no colliders, nothing nearer than 2.6 m to the centre line; streamed like cabins
+  under key `'m' + k`. `trailMountains(s0, s1)` lists them. `main.js` shows a toast at the
+  lookout, once per mountain ("Summit · 124 ft up", metres when the HUD is in km/h).
+- Lessons from building it:
+  1. Low-passing the mountain's height along z with the rest of the profile gave 21% at the
+     hairpins: the terraces smear into one ramp. The face is added after the smoothing.
+  2. Leaving the rolling hills under the ridge gave the same problem from the other side
+     (their slope across a leg is a grade along the next hairpin): flatten them under the band.
+  3. Pulling the whole wander straight toward a centre line made a bend under 5 m radius at
+     the foot wherever the wander stood far off to one side, and a band measured from a fixed
+     x left the outer hairpins hanging off its edge (25% grades on the mountains at 7 and
+     13 km, found only by scanning twenty). **Check every change against many mountains, not
+     the first: the wander differs under each.**
+  4. A broad round shoulder beyond the lookout left nothing to look down on: the fall has to
+     start just outside the rail.
+  5. The first mountain is not enough of a test: `tests/mountain.test.mjs` checks the
+     geometric rules on every mountain in the first 30 km.
+
 **Things on the tread have two halves that must agree.** Rocks and root mats are too small
 for the terrain mesh (1 m vertices), so they are *not* in `groundHeight()`. `land.js`
 owns the list (`trailObstacles`, `obstacleAt`), physics adds `obstacleAt()` on top of the
@@ -227,7 +309,14 @@ file downloaded once; friends' files start after the player's own). Things learn
   player's speed and after `FOLLOW_GRACE` (10 s) creeps forward at most `V_DRIFT` (0.8 m/s)
   over the player's speed. `want = pv - err * 0.55` alone would give +5 m/s at 5 m behind.
 - Measure distance to a person in metres on the ground. The trail parameter `s` is world z,
-  which under-reads on a diagonal: friends "2 m away" by `s` stood 5 m off.
+  which under-reads on a diagonal: friends "2 m away" by `s` stood 5 m off. On a mountain
+  it is worse, so a friend's `gap`, `lead` and `TOO_FAR` are metres of trail (`trailLength`).
+- Friends and both autopilots (`autopilot()` in `main.js`, `tests/helpers.mjs`) take bends
+  through two pure helpers in `physics.js`: `trailAim(s, v)` (look-ahead in metres of trail,
+  shortened in bends tighter than 15 m, because aiming further cuts across a hairpin) and
+  `trailSpeed(s)` (speed limit from the bends in the next 40 m; Infinity on ordinary trail,
+  so ordinary trail rides exactly as before). In tight bends a friend moves toward the
+  centre line.
 - A fallen rider is not where their board stopped. Friends go to `rider.root.position`
   (the `body` argument of `Buddy.step`) and pull up short of it; going to the board had
   them standing on the player.
@@ -237,6 +326,10 @@ file downloaded once; friends' files start after the player's own). Things learn
   are a timer (`FALL_EVERY`), never near water; they still hit trees and cabins.
 - A friend gets up without a fade: `Rider.endFall(seconds)` eases every joint from where
   the body lay to the riding pose. The player's own reset keeps the fade.
+- Steering at a point on the line ahead settles on a circle inside the bend (the heading error
+  that holds a turn is smaller than the angle the chord makes): a friend cut a 16 m bend by
+  0.9 m at walking pace. `aimOffset()` in `physics.js` moves the aim point outward by what the
+  bend's curvature calls for; friends and both autopilots use it.
 - Friends' boards cast no shadows (11 draws each saved). Two friends cost about 48 draw
   calls and 62k triangles on Low.
 
@@ -300,7 +393,10 @@ debug hook `__tf.run()` calls the same two functions, so tests exercise the real
 
 Per frame at `z=420` after 3 s of riding (`renderer.info`, shadow pass included):
 Low about 155 draw calls and 1.06M triangles (0.32M of them shadows), High about 180 calls
-and 3.1M (1.0M shadows; about 0.85M is ferns, the next thing to give a far LOD). Before view culling of ground cover and the shadow-only tree
+and 3.1M (1.0M shadows; about 0.85M is ferns, the next thing to give a far LOD). On Low a mountain measured 0.60M to 0.92M triangles and 139 to 176 draw calls (solo,
+software GL), inside the ordinary range. `groundHeight` costs about three times as much per
+call inside a mountain zone as on ordinary trail (2.6 against 0.85 microseconds in Node),
+which is what the terrain mesher pays there. Before view culling of ground cover and the shadow-only tree
 casters it was 1.42M and 4.44M. Things that blow the budget fastest: anything instanced
 around the camera without view culling (ground cover once cost more than the trees, two
 thirds of it off screen), drawing full meshes into the shadow map, alpha-tested foliage

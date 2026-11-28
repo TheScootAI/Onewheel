@@ -1,23 +1,33 @@
 // Shared helpers for the headless tests: everything here runs in plain Node, with no
 // browser and no three.js, because physics / land / ragdoll / util are kept free of both.
-import { BoardSim, steerToward } from '../src/rider/physics.js';
-import { trailX, nearestTrail, groundHeight } from '../src/world/land.js';
+import { aimOffset, BoardSim, steerToward, trailAim, trailSpeed } from '../src/rider/physics.js';
+import { trailAhead, trailDX, trailX, nearestTrail, groundHeight } from '../src/world/land.js';
 import { wrapAngle } from '../src/util.js';
 
 export const DT = 1 / 120;
 export const MPH = 2.23694;
 
-/** The same trail-following autopilot the game uses for its menu backdrop. */
+/** The same trail-following autopilot the game uses for its menu backdrop (main.js autopilot()). */
 export function autopilotSteer(sim) {
   const nt = nearestTrail(sim.x, sim.z, {});
-  const tz = nt.s + 3.5 + Math.abs(sim.v) * 0.75;
-  return steerToward(wrapAngle(Math.atan2(trailX(tz) - sim.x, tz - sim.z) - sim.yaw));
+  const aim = trailAim(nt.s, sim.v); // look-ahead in metres of trail
+  const tz = trailAhead(nt.s, aim);
+  const dx = trailDX(tz);
+  const off = aimOffset(nt.s, tz, sim.v, aim) / Math.sqrt(1 + dx * dx); // (outward in a bend, or it cuts the inside)
+  return steerToward(wrapAngle(Math.atan2(trailX(tz) + off - sim.x, tz - dx * off - sim.z) - sim.yaw));
+}
+
+/** ... and its throttle: whatever lean `thr` asks for, but never faster than the bends ahead allow (trailSpeed). */
+export function autopilotThrottle(sim, thr) {
+  const limit = trailSpeed(nearestTrail(sim.x, sim.z, {}).s);
+  return limit < Infinity ? Math.min(thr, cruise(limit)(sim)) : thr;
 }
 
 /**
  * Ride the trail on autopilot. `throttle(sim, t)` returns the lean (-1..1) and
  * `jump(sim, t)` whether the jump button is held. `obstacles: false` sweeps the rocks and
- * roots off the trail, for tests of the motor alone. Returns stats; stops early on a crash.
+ * roots off the trail, for tests of the motor alone. Like the menu's autopilot it slows for a
+ * mountain's hairpins whatever `throttle` says. Returns stats; stops early on a crash.
  */
 export function ride({ start = 0, seconds, throttle, jump = () => false, obstacles = true }) {
   const sim = new BoardSim([], start);
@@ -26,7 +36,7 @@ export function ride({ start = 0, seconds, throttle, jump = () => false, obstacl
   sim.onBonk = (h) => stats.bonks.push({ z: sim.z, h });
   sim.onLand = (impact) => stats.jumps.push({ z: sim.z, air: sim.airTime, impact });
   for (let t = 0; t < seconds; t += DT) {
-    sim.step(DT, { thr: throttle(sim, t), steer: autopilotSteer(sim), jump: jump(sim, t) });
+    sim.step(DT, { thr: autopilotThrottle(sim, throttle(sim, t)), steer: autopilotSteer(sim), jump: jump(sim, t) });
     stats.maxV = Math.max(stats.maxV, sim.v);
     if (!sim.grounded) stats.maxAir = Math.max(stats.maxAir, sim.y - groundHeight(sim.x, sim.z));
     stats.maxOffTrail = Math.max(stats.maxOffTrail, Math.abs(nearestTrail(sim.x, sim.z, {}).d));

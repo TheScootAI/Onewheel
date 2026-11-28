@@ -2,7 +2,7 @@
 // "biome" fields that drive vegetation. Everything here is a pure function of world
 // position so physics, meshing and object placement all agree and the world is endless.
 
-import { makeNoise2D, makeRng, hash2i, smoothstep } from '../util.js';
+import { clamp, makeNoise2D, makeRng, hash2i, smoothstep } from '../util.js';
 
 const SEED = 20261;
 const nA = makeNoise2D(SEED + 1);
@@ -22,7 +22,7 @@ const TA = [38, 18, 6, 1.6];
 const TK = [0.0117, 0.0271, 0.0613, 0.131];
 const TP = [0.5, 2.1, 4.0, 1.0];
 
-export function trailX(z) {
+function wanderX(z) {
   return (
     TA[0] * Math.sin(z * TK[0] + TP[0]) +
     TA[1] * Math.sin(z * TK[1] + TP[1]) +
@@ -30,13 +30,234 @@ export function trailX(z) {
     TA[3] * Math.sin(z * TK[3] + TP[3])
   );
 }
-export function trailDX(z) {
+function wanderDX(z) {
   return (
     TA[0] * TK[0] * Math.cos(z * TK[0] + TP[0]) +
     TA[1] * TK[1] * Math.cos(z * TK[1] + TP[1]) +
     TA[2] * TK[2] * Math.cos(z * TK[2] + TP[2]) +
     TA[3] * TK[3] * Math.cos(z * TK[3] + TP[3])
   );
+}
+
+// --- Mountains: a ridge lying across the route, which the trail climbs in switchbacks,
+// follows along the crest to a lookout at its end, and descends the same way.
+//
+// The trail is x = f(z), so it cannot double back in z; a switchback here is a leg that runs
+// nearly across the slope (about 73 degrees off the z axis) and turns through a hairpin onto
+// the next. Inside a mountain's zone the wander above gives way to a zigzag,
+//     x = xc + side * A * cos(W * (z - s0)),
+// whose hairpins fall at z = s0 (the lookout, on the crest), s0 +- P/2 and s0 +- P.
+// The ridge is terraced to suit: its height depends on z alone across the width the trail
+// uses, and climbs by exactly GRADE per metre of TRAIL (not of z), so the tread lies on the
+// hillside at one steady grade - gentle benches along the rows of hairpins, steep faces
+// between them. See CLAUDE.md, "Mountains", before changing a number here.
+const MTN_HALF = 250; // m either side of s0 that the mountain shapes anything (inside its slot: see PLACE_PERIOD)
+const MTN_CORE = 195; // the face is built within this; the ring beyond it is the foot, easing back to the lie of the land
+const MTN_TOP = 35; // half length of the level crest
+const MTN_A = 95; // half width of the zigzag
+const MTN_P = 182; // z-length of one full zig and zag
+const MTN_W = (2 * Math.PI) / MTN_P;
+const MTN_GRADE = 0.115; // rise per metre of trail
+const MTN_SHOULDER = 9; // the terraced face runs this far beyond the hairpins...
+const MTN_TAPER = 85; // ...then the ridge falls away to nothing over this (see mtnBand)
+const MTN_STEP = 0.5; // spacing of the height table
+const MTN_ZIG = [130, 250]; // the zigzag is whole inside the first radius and gone by the second
+const MTN_LINE = [150, 250]; // likewise the ironing of the line it swings about
+const MTN_WHOLE = Math.min(MTN_ZIG[0], MTN_LINE[0]); // inside this the trail is the plain zigzag
+const mountains = new Map();
+// (PLACE_ORDER is declared with the places below; this is only called once the module has loaded)
+const isMountainSlot = (k) => k >= 1 && PLACE_ORDER[(k - 1) % PLACE_ORDER.length] === 'mountain';
+
+// 1 inside r = a, 0 beyond r = b, with no kink at either end (a kink in the trail's line is a
+// bend of a few metres' radius: the first version had one where the zigzag began)
+const ease = (a, b, r) => {
+  const t = clamp((r - a) / (b - a), 0, 1);
+  return 1 - t * t * t * (10 - 15 * t + 6 * t * t);
+};
+const easeD = (a, b, r) => {
+  const t = (r - a) / (b - a);
+  return t <= 0 || t >= 1 ? 0 : (-30 * t * t * (1 - t) * (1 - t)) / (b - a);
+};
+// The wander in two parts: its long swings, and the short wiggles on top of them.
+const sweepX = (z) => TA[0] * Math.sin(z * TK[0] + TP[0]) + TA[1] * Math.sin(z * TK[1] + TP[1]);
+const sweepDX = (z) => TA[0] * TK[0] * Math.cos(z * TK[0] + TP[0]) + TA[1] * TK[1] * Math.cos(z * TK[1] + TP[1]);
+const wiggleX = (z) => TA[2] * Math.sin(z * TK[2] + TP[2]) + TA[3] * Math.sin(z * TK[3] + TP[3]);
+const wiggleDX = (z) => TA[2] * TK[2] * Math.cos(z * TK[2] + TP[2]) + TA[3] * TK[3] * Math.cos(z * TK[3] + TP[3]);
+/**
+ * The line the zigzag swings about: the wander's long swings, with its short wiggles ironed
+ * out toward the middle. (Pulling the whole wander straight was tried: where it stood 60 m off
+ * to one side at the foot, the pull itself was a bend of under 5 m radius.)
+ */
+function mtnLine(m, z) {
+  const r = Math.abs(z - m.s0);
+  return r <= MTN_LINE[0] ? sweepX(z) : sweepX(z) + (1 - ease(MTN_LINE[0], MTN_LINE[1], r)) * wiggleX(z);
+}
+let _mdx = 0;
+/** The trail on a mountain: returns x and leaves dx/dz in _mdx (one pass: the hot path of nearestOnMountain). */
+function mtnTrail(m, z) {
+  const dz = z - m.s0;
+  const r = Math.abs(dz);
+  const c = Math.cos(MTN_W * dz);
+  const sn = Math.sin(MTN_W * dz);
+  if (r <= MTN_WHOLE) {
+    _mdx = sweepDX(z) - m.side * MTN_A * MTN_W * sn;
+    return sweepX(z) + m.side * MTN_A * c;
+  }
+  const sg = dz < 0 ? -1 : 1;
+  const w1 = 1 - ease(MTN_LINE[0], MTN_LINE[1], r);
+  const ea = ease(MTN_ZIG[0], MTN_ZIG[1], r);
+  const wig = wiggleX(z);
+  _mdx = sweepDX(z) + w1 * wiggleDX(z) - easeD(MTN_LINE[0], MTN_LINE[1], r) * sg * wig + m.side * MTN_A * (easeD(MTN_ZIG[0], MTN_ZIG[1], r) * sg * c - ea * MTN_W * sn);
+  return sweepX(z) + w1 * wig + m.side * MTN_A * ea * c;
+}
+const mtnTrailX = mtnTrail;
+function mtnTrailDX(m, z) {
+  mtnTrail(m, z);
+  return _mdx;
+}
+/** The mountain of slot k: where it stands, the level of its foot and the height of its face along z. */
+function mountain(k) {
+  let m = mountains.get(k);
+  if (!m) {
+    const s0 = k * PLACE_PERIOD;
+    m = { k, s0, xc: sweepX(s0), side: hash2i(k, 733, SEED) & 1 ? 1 : -1 };
+    // the lookout: the hairpin on the crest (the line it swings about is seldom square to z, so not quite at s0)
+    let lz = s0;
+    for (let i = 0; i < 6; i++) {
+      mtnTrail(m, lz);
+      lz -= _mdx / (mtnTrailDX(m, lz + 0.01) - mtnTrailDX(m, lz - 0.01)) * 0.02;
+    }
+    m.lz = lz;
+    m.lx = mtnTrail(m, lz);
+    // the lie of the land at each foot (the hills low-passed, as the tread's profile has them)
+    const foot = (s) => {
+      let h = 0;
+      for (let i = -4; i <= 4; i++) h += PROFILE_W[i + 4] * baseHeight(mtnTrail(m, s + i * 10), s + i * 10); // (as smoothBase, which cannot be called from here)
+      return h;
+    };
+    m.foot = foot(s0 - (MTN_CORE + MTN_HALF) / 2);
+    const drop = (m.drop = foot(s0 + (MTN_CORE + MTN_HALF) / 2) - m.foot); // the far foot stands this much higher
+    // Climb at GRADE per metre of trail up one side, hold the crest, come down the other.
+    // The two feet are rarely level: the crest splits the difference so both grades stay close.
+    const n = Math.round((2 * MTN_HALF) / MTN_STEP);
+    const mid = n / 2;
+    const H = (m.H = new Float32Array(n + 1));
+    const rate = (i) => {
+      const z = s0 - MTN_HALF + (i + 0.5) * MTN_STEP;
+      const r = Math.abs(z - s0);
+      const dx = mtnTrailDX(m, z);
+      return smoothstep(MTN_TOP, MTN_TOP + 20, r) * (1 - smoothstep(MTN_CORE - 20, MTN_CORE, r)) * Math.sqrt(1 + dx * dx) * MTN_STEP;
+    };
+    let up = 0;
+    let down = 0;
+    for (let i = 0; i < mid; i++) up += rate(i);
+    for (let i = mid; i < n; i++) down += rate(i);
+    // (grades G(1 + a) up and G(1 - a) down, with a chosen so the descent ends on the far foot)
+    const a = (drop / MTN_GRADE - (up - down)) / (up + down);
+    m.top = MTN_GRADE * (1 + a) * up; // crest above the near foot
+    for (let i = 0; i < mid; i++) H[i + 1] = H[i] + MTN_GRADE * (1 + a) * rate(i);
+    for (let i = mid; i < n; i++) H[i + 1] = H[i] - MTN_GRADE * (1 - a) * rate(i);
+    mountains.set(k, m);
+    if (mountains.size > 8) mountains.delete(mountains.keys().next().value);
+  }
+  return m;
+}
+/** The mountain whose zone holds world z (or trail parameter s), or null. */
+function mountainAt(z) {
+  const k = Math.round(z / PLACE_PERIOD);
+  if (!isMountainSlot(k) || Math.abs(z - k * PLACE_PERIOD) >= MTN_HALF) return null;
+  return mountain(k);
+}
+/**
+ * 1 across the width the trail uses, falling to 0 beyond the hairpins at either end of the
+ * ridge. The fall starts abruptly and steeply, a few metres outside the lookout's rail, and
+ * eases out at the bottom: a broad round shoulder there left nothing to look down on.
+ */
+function mtnBand(m, x, z) {
+  // (measured from the line the zigzag swings about, not from xc: toward the foot that line
+  // bends away to meet the wander, and a band that stayed put left the outer hairpins hanging
+  // off its edge, the hills showing through under them at 25% and more)
+  const t = (Math.abs(x - mtnLine(m, z)) - (MTN_A + MTN_SHOULDER)) / MTN_TAPER;
+  return t <= 0 ? 1 : t >= 1 ? 0 : Math.pow(1 - t, 2.2);
+}
+/** Height of the face above the near foot at z. */
+function mtnFace(m, z) {
+  const u = (z - m.s0 + MTN_HALF) / MTN_STEP;
+  const last = m.H.length - 1;
+  if (u <= 0) return 0;
+  if (u >= last) return m.H[last];
+  const i = Math.floor(u);
+  return m.H[i] + (m.H[i + 1] - m.H[i]) * (u - i);
+}
+/**
+ * The ground with the mountain on it. Under the ridge the rolling hills are pressed flat to
+ * the level of its foot (or the tread, which climbs at a set grade, could not lie on the
+ * ground) and the face is raised on that; `hills` is what the land would otherwise be, and
+ * `bumps` the part of it kept so the face is not a ruled surface.
+ */
+function mtnGround(m, x, z, hills, bumps) {
+  const band = mtnBand(m, x, z);
+  if (band <= 0) return hills;
+  const flat = ease(MTN_CORE, MTN_HALF, Math.abs(z - m.s0));
+  const far = z > m.s0 ? m.drop : 0; // each side is measured from its own foot, so the face is back to nothing at both ends
+  return hills + band * (flat * (m.foot + far + bumps - hills) + mtnFace(m, z) - far);
+}
+
+/** How far the ground at (x, z) has been raised above the lie of the land: 0 except on a mountain. */
+export function relief(x, z) {
+  const m = mountainAt(z);
+  if (!m) return 0;
+  return mtnFace(m, z) * mtnBand(m, x, z);
+}
+
+export function trailX(z) {
+  const m = mountainAt(z);
+  return m ? mtnTrailX(m, z) : wanderX(z);
+}
+export function trailDX(z) {
+  const m = mountainAt(z);
+  return m ? mtnTrailDX(m, z) : wanderDX(z);
+}
+/**
+ * The trail parameter `dist` metres further along the trail than s (negative: back).
+ * The parameter is world z, and a metre of z can be three or four metres of trail on a
+ * switchback: anything that means "so many metres ahead" must come through here.
+ */
+export function trailAhead(s, dist) {
+  const n = Math.max(1, Math.min(8, Math.ceil(Math.abs(dist) / 2.5)));
+  for (let i = 0; i < n; i++) {
+    const dx = trailDX(s);
+    s += dist / n / Math.sqrt(1 + dx * dx);
+  }
+  return s;
+}
+/** Metres of trail from parameter a to parameter b (negative if b is behind a). */
+export function trailLength(a, b) {
+  const n = Math.max(1, Math.min(48, Math.ceil(Math.abs(b - a) / 3)));
+  const h = (b - a) / n;
+  let sum = 0;
+  for (let i = 0; i < n; i++) {
+    const dx = trailDX(a + (i + 0.5) * h);
+    sum += Math.sqrt(1 + dx * dx);
+  }
+  return sum * h;
+}
+/**
+ * True if the trail between parameters a and b (a < b) is all ordinary wander, whose bends are
+ * never tighter than 15 m: no mountain's switchbacks anywhere in it. Lets the riders' bend
+ * search (physics.js trailSpeed) skip the work on almost all of the trail.
+ */
+export function wanderOnly(a, b) {
+  for (let k = Math.round((a - MTN_HALF) / PLACE_PERIOD); k * PLACE_PERIOD - MTN_HALF <= b; k++) {
+    if (isMountainSlot(k) && k * PLACE_PERIOD + MTN_HALF > a) return false;
+  }
+  return true;
+}
+/** Curvature of the trail's centre line at parameter s (1/m: one over the radius of the bend). */
+export function trailCurvature(s) {
+  const dx = trailDX(s);
+  const ddx = (trailDX(s + 0.1) - trailDX(s - 0.1)) / 0.2;
+  return Math.abs(ddx) / Math.pow(1 + dx * dx, 1.5);
 }
 /** Heading (radians, 0 = +z, positive toward +x) of the trail at parameter z. */
 export function trailHeading(z) {
@@ -48,6 +269,8 @@ export function trailHeading(z) {
  * closest centreline point) and d (signed lateral distance, + to the +x side).
  */
 export function nearestTrail(x, z, out) {
+  const m = mountainAt(z);
+  if (m) return nearestOnMountain(m, x, z, out);
   let s = z;
   const dx0 = x - trailX(z);
   if (Math.abs(dx0) > 130) {
@@ -68,13 +291,70 @@ export function nearestTrail(x, z, out) {
   return out;
 }
 
+const _cand = [0, 0, 0, 0, 0];
+/**
+ * nearestTrail among switchbacks. Starting from the point on the trail at the same z, as the
+ * plain version does, lands on whichever leg that happens to be. Here the legs passing above
+ * and below the point are found directly (where the zigzag crosses the point's x, or the
+ * hairpin if it never does) and each is refined; the nearer wins.
+ */
+function nearestOnMountain(m, x, z, out) {
+  const lo = m.s0 - MTN_HALF;
+  const hi = m.s0 + MTN_HALF;
+  let n = 0;
+  const amp = MTN_A * ease(MTN_ZIG[0], MTN_ZIG[1], Math.abs(z - m.s0));
+  if (amp > MTN_A * 0.6) {
+    const phi = MTN_W * (z - m.s0);
+    const a = Math.acos(Math.max(-1, Math.min(1, ((x - mtnLine(m, z)) * m.side) / amp)));
+    const turn = Math.round(phi / (2 * Math.PI)) * 2 * Math.PI;
+    // the crossings either side of phi: +-a in this turn, and the nearer one of each neighbour
+    _cand[0] = m.s0 + (turn - a) / MTN_W;
+    _cand[1] = m.s0 + (turn + a) / MTN_W;
+    _cand[2] = m.s0 + (phi < turn ? turn - 2 * Math.PI + a : turn + 2 * Math.PI - a) / MTN_W;
+    _cand[3] = z; // (the crossings are only exact for the whole zigzag about a straight line)
+    n = Math.abs(z - m.s0) <= MTN_WHOLE - 30 ? 3 : 4;
+  } else {
+    // at the foot, where the zigzag is dying away: look along the trail either side
+    const reach = Math.min(Math.abs(x - mtnTrailX(m, z)), 80);
+    _cand[0] = z;
+    _cand[1] = z - reach * 0.35;
+    _cand[2] = z + reach * 0.35;
+    _cand[3] = z - reach * 0.8;
+    _cand[4] = z + reach * 0.8;
+    n = 5;
+  }
+  let best = Infinity;
+  let bs = z;
+  for (let i = 0; i < n; i++) {
+    let s = _cand[i];
+    for (let j = 0; j < 5; j++) {
+      // (beyond the zone the trail is the wander again: a nearest point can lie just outside)
+      const f = s > lo && s < hi ? mtnTrail(m, s) : wanderX(s);
+      if (s <= lo || s >= hi) _mdx = wanderDX(s);
+      const step = (s - z + _mdx * (f - x)) / (1 + _mdx * _mdx);
+      s -= step;
+      // close enough, or so far off that nobody needs it exactly (this runs for every terrain vertex)
+      if (Math.abs(step) < 0.02 || (j > 0 && (f - x) * (f - x) + (s - z) * (s - z) > 1600)) break;
+    }
+    const ex = x - (s > lo && s < hi ? mtnTrail(m, s) : wanderX(s));
+    const d2 = ex * ex + (z - s) * (z - s);
+    if (d2 < best) {
+      best = d2;
+      bs = s;
+    }
+  }
+  out.s = bs;
+  out.d = x - trailX(bs) >= 0 ? Math.sqrt(best) : -Math.sqrt(best);
+  return out;
+}
+
 // --- Places -----------------------------------------------------------------------
 // Somewhere to arrive at, every PLACE_PERIOD metres of trail, in a fixed rotation: a
 // meadow to ride out into, a lake the trail skirts, ... Each is a small record of numbers;
 // the height field, the vegetation fields, the water mesh and the physics all read the
 // same record, so they agree (see "One world function" in CLAUDE.md).
 export const PLACE_PERIOD = 520; // must exceed twice the reach of the largest place (lake half length + WATER_REACH)
-const PLACE_ORDER = ['meadow', 'stream', 'lake', 'cabin', 'river'];
+const PLACE_ORDER = ['meadow', 'mountain', 'stream', 'lake', 'cabin', 'river'];
 const places = new Map();
 const win = (s, s0, half, ramp) => 1 - smoothstep(half, half + ramp, Math.abs(s - s0));
 
@@ -82,9 +362,20 @@ function makePlace(k) {
   if (k < 1) return null; // nothing before the first slot: the start is plain forest
   const rng = makeRng(hash2i(k, 4517, SEED));
   const type = PLACE_ORDER[(k - 1) % PLACE_ORDER.length];
-  const s0 = k * PLACE_PERIOD + (rng() - 0.5) * 60;
+  const jitter = (rng() - 0.5) * 60;
+  const s0 = k * PLACE_PERIOD + (type === 'mountain' ? 0 : jitter); // a mountain fills its slot: no room to shift
   const p = { k, type, s0, side: rng() < 0.5 ? -1 : 1, level: smoothBase(s0), seed: rng() * 100 };
-  if (type === 'meadow') {
+  if (type === 'mountain') {
+    const m = mountain(k);
+    p.side = m.side;
+    p.half = MTN_HALF;
+    p.top = m.top; // metres climbed
+    p.level = m.foot + m.top; // the crest (the tread's height along it)
+    p.xc = m.xc;
+    // the lookout: the hairpin at the end of the crest, and which way is out over the edge
+    p.lx = m.lx;
+    p.lz = m.lz;
+  } else if (type === 'meadow') {
     p.half = 85 + rng() * 35; // along the trail
     p.radius = 55 + rng() * 30; // either side of it
   } else if (type === 'lake') {
@@ -149,6 +440,7 @@ export function trailPlaces(s0, s1, out = []) {
  */
 function ordinary(s) {
   const p = placeNear(s);
+  if (p && p.type === 'mountain') return 1 - win(s, p.s0, MTN_CORE + 10, 30); // a climb is feature enough
   return p && p.flat ? 1 - win(s, p.s0, p.flat[0] + 10, 30) : 1;
 }
 
@@ -328,6 +620,10 @@ function rawProfile(s) {
   // beside water the tread runs level
   const place = placeNear(s);
   if (place && place.flat) h += (place.level - h) * win(s, place.s0, place.flat[0], place.flat[1]);
+  // a mountain lifts the tread exactly as it lifts the ground under it (added after the
+  // smoothing: low-passed along z, the terraces would smear into one ramp far too steep at the hairpins)
+  const mtn = mountainAt(s);
+  if (mtn) h = mtnGround(mtn, trailX(s), s, h, 0);
   // Rollers: sections of rhythmic bumps you can pump or pop off at speed.
   const gate = rollerGate(s);
   h += gate * 0.26 * (0.5 - 0.5 * Math.cos((s * Math.PI * 2) / ROLLER_LENGTH));
@@ -379,9 +675,11 @@ const _wat = { level: 0, depth: 0 };
 export function groundHeight(x, z, out) {
   const nt = nearestTrail(x, z, _s);
   const ad = Math.abs(nt.d);
+  const mtn = mountainAt(z);
+  const wild = (mtn ? mtnGround(mtn, x, z, baseHeight(x, z), 1.3 * nC(x / 62, z / 62)) : baseHeight(x, z)) + detailHeight(x, z);
   let h;
   if (ad >= TRAIL_BLEND) {
-    h = baseHeight(x, z) + detailHeight(x, z);
+    h = wild;
   } else {
     const th = trailHeight(nt.s);
     // slightly dished tread with a soft shoulder
@@ -390,7 +688,7 @@ export function groundHeight(x, z, out) {
       h = tread;
     } else {
       const w = smoothstep(TRAIL_HALF_WIDTH + 0.15, TRAIL_BLEND, ad);
-      h = tread + (baseHeight(x, z) + detailHeight(x, z) - tread) * w;
+      h = tread + (wild - tread) * w;
     }
   }
   // water: the bed slopes down from the shore, the bank slopes up from it, and low ground
@@ -526,6 +824,16 @@ export function treeDensity(x, z) {
     if (sd < 14) dens *= smoothstep(2, 14, sd); // nothing grows in the water, little on the shore
   } else if (p.type === 'cabin') {
     dens *= smoothstep(13, 26, Math.hypot(x - p.cx, z - p.cz)); // the cabin's clearing
+  } else if (p.type === 'mountain') {
+    const m = mountainAt(z);
+    if (m) {
+      // the forest thins as the face climbs and the crest is all but bare: you came up for the view
+      const up = relief(x, z) / m.top;
+      dens *= 1 - smoothstep(0.02, 0.55, up) * 0.94; // (open by a third of the way up: the legs above and below are part of the view)
+      // the lookout, and nothing standing in the way of what it looks out over
+      const out = (x - p.lx) * p.side;
+      dens *= smoothstep(16, 38, Math.hypot(x - p.lx, z - p.lz)) * (out > 0 ? smoothstep(60, 110, Math.hypot(out, (z - p.lz) * 1.6)) : 1);
+    }
   }
   return dens;
 }
