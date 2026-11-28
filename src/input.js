@@ -1,6 +1,7 @@
 // Unified rider input: keyboard, gamepad and touch all resolve to
 //   thr   -1..1  lean back .. lean forward
 //   steer -1..1  carve left .. carve right
+//   jump  true while the jump button is held (Space, gamepad A or RB, the on-screen button)
 // plus camera orbit / zoom deltas and a few one-shot actions.
 //
 // Gamepad sticks and the two on-screen touch sticks share ONE mapping, in _sticks():
@@ -24,6 +25,8 @@ export class Input {
     this.keys = new Set();
     this.thr = 0;
     this.steer = 0;
+    this.jump = false;
+    this.touchJump = false;
     this.orbitX = 0; // accumulated camera yaw offset request (rad)
     this.orbitY = 0;
     this.zoom = 0;
@@ -66,6 +69,20 @@ export class Input {
       e.preventDefault();
     }, { passive: false });
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+    // on-screen jump button (touch screens); it is its own element so it never steers
+    const jumpBtn = typeof document !== 'undefined' && document.getElementById('jumpBtn');
+    if (jumpBtn) {
+      const set = (on) => (e) => {
+        this.touchJump = on;
+        jumpBtn.classList.toggle('down', on);
+        e.preventDefault();
+      };
+      jumpBtn.addEventListener('pointerdown', set(true));
+      jumpBtn.addEventListener('pointerup', set(false));
+      jumpBtn.addEventListener('pointercancel', set(false));
+      jumpBtn.addEventListener('pointerleave', set(false));
+    }
   }
 
   _touchStart(e) {
@@ -119,6 +136,7 @@ export class Input {
     const ty = (t) => (t.active ? clamp(-(t.y - t.y0) / TOUCH_R, -1, 1) : 0);
     this._sticks(ty(tl), tx(tr), o);
 
+    let jump = k.has('Space') || this.touchJump;
     const pads = navigator.getGamepads ? navigator.getGamepads() : [];
     for (const gp of pads) {
       if (!gp) continue;
@@ -130,6 +148,7 @@ export class Input {
       const lt = gp.buttons[6] ? gp.buttons[6].value : 0;
       o.thr += rt - lt;
       const pressed = (i) => gp.buttons[i] && gp.buttons[i].pressed;
+      jump = jump || !!pressed(0) || !!pressed(5); // A (cross) or the right bumper
       const edge = (i, name) => {
         const key = 'gp' + i;
         if (pressed(i) && !this[key]) this.actions.push(name);
@@ -142,6 +161,7 @@ export class Input {
     }
     this.thr = clamp(o.thr, -1, 1);
     this.steer = clamp(o.steer, -1, 1);
+    this.jump = jump;
   }
 
   takeActions() {

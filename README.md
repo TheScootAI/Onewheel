@@ -43,10 +43,11 @@ re-run "Deploy to GitHub Pages" in the Actions tab.
 | `Shift` | Gentle lean |
 | Mouse drag / wheel | Look around / zoom |
 | `C` | Cycle camera distance |
+| `Space` | Jump. Press it as the wheel meets a rock or root to bonk off it for real air; press it at the lip of a kicker or drop for more |
 | `R` | Reset onto the trail |
 | `M` / `P` / `U` / `F` | Mute / pause / mph↔km/h / frame-rate readout |
-| Touch | Two on-screen sticks. Left thumb: up/down speed. Right thumb: left/right steer |
-| Gamepad | Left stick: up/down speed. Right stick: left/right steer. Triggers also accelerate / brake. Sticks never move the camera |
+| Touch | Two on-screen sticks. Left thumb: up/down speed. Right thumb: left/right steer. A Jump button sits on the right edge |
+| Gamepad | Left stick: up/down speed. Right stick: left/right steer. Triggers also accelerate / brake. A or RB jumps. Sticks never move the camera |
 
 The title screen also picks the **rider** (Michelle by default, Trooper, Gent, or the
 built-in mannequin) and the **detail** preset (Low, Medium, High, Ultra). Low turns off

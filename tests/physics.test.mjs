@@ -10,14 +10,14 @@ test('pushback starts at 22 mph (GT-S)', () => {
 });
 
 test('a moderate lean cruises just under pushback and never crashes', () => {
-  const r = ride({ start: 1900, seconds: 40, throttle: () => 0.45 });
+  const r = ride({ start: 1900, seconds: 40, throttle: () => 0.45, obstacles: false });
   assert.equal(r.crashedAt, null);
   assert.equal(r.pushbackAt, null, 'no pushback at a 45% lean');
   assert.ok(r.maxV * MPH > 20 && r.maxV * MPH < 23.5, `top speed ${(r.maxV * MPH).toFixed(1)} mph`);
 });
 
 test('holding full lean reaches ~25 mph, feels pushback past 22, then nosedives', () => {
-  const r = ride({ start: 1900, seconds: 40, throttle: () => 1 });
+  const r = ride({ start: 1900, seconds: 40, throttle: () => 1, obstacles: false });
   assert.ok(r.maxV * MPH > 23.5 && r.maxV * MPH < 27, `top speed ${(r.maxV * MPH).toFixed(1)} mph`);
   assert.ok(r.pushbackAt * MPH >= 22, `pushback felt at ${(r.pushbackAt * MPH).toFixed(1)} mph`);
   assert.equal(r.sim.crashCause, 'nosedive');

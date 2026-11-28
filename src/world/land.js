@@ -2,7 +2,7 @@
 // "biome" fields that drive vegetation. Everything here is a pure function of world
 // position so physics, meshing and object placement all agree and the world is endless.
 
-import { makeNoise2D, smoothstep } from '../util.js';
+import { makeNoise2D, makeRng, hash2i, smoothstep } from '../util.js';
 
 const SEED = 20261;
 const nA = makeNoise2D(SEED + 1);
@@ -86,6 +86,25 @@ const profileBlocks = new Map();
 
 const PROFILE_W = [0.03, 0.07, 0.12, 0.17, 0.22, 0.17, 0.12, 0.07, 0.03];
 
+// Where the profile features sit. One function each, shared by the profile itself and by
+// the code that keeps rocks off the ramps and lays a log on each drop's lip.
+const ROLLER_LENGTH = 8.5;
+const KICKER_PERIOD = 31;
+const KICKER_LENGTH = 4.6;
+const DROP_PERIOD = 53; // one ledge per period in the stretches that have them
+const DROP_CLIMB = 30; // metres of gentle climb up to the ledge
+const DROP_LIP = 33; // offset of the lip within the period; the fall takes the next metre
+const DROP_HEIGHT = 0.8;
+const mod = (s, m) => ((s % m) + m) % m;
+const rollerGate = (s) => smoothstep(0.35, 0.6, nB(s / 140, 77.7));
+const kickerGate = (s) => smoothstep(0.38, 0.52, nC(s / 95, 12.3)) * (1 - rollerGate(s));
+// the gate is read at the lip, so one whole climb + ledge shares a single height
+const dropGate = (s) => {
+  const lip = Math.floor(s / DROP_PERIOD) * DROP_PERIOD + DROP_LIP;
+  const size = 0.62 + 0.38 * (hash2i(Math.floor(s / DROP_PERIOD), 77, SEED) / 4294967296); // ledges of 0.5 to 0.8 m
+  return size * smoothstep(-0.05, 0.2, nD(lip / 120, 17.9)) * (1 - smoothstep(0, 0.3, kickerGate(lip) + rollerGate(lip)));
+};
+
 function rawProfile(s) {
   // 9-tap smoothing window along the trail (+-40 m): the tread is graded like a built
   // path, cutting through rises and filling dips instead of following every bump.
@@ -95,12 +114,19 @@ function rawProfile(s) {
     h += PROFILE_W[i + 4] * baseHeight(trailX(q), q);
   }
   // Rollers: sections of rhythmic bumps you can pump or pop off at speed.
-  const gate = smoothstep(0.35, 0.6, nB(s / 140, 77.7));
-  h += gate * 0.26 * (0.5 - 0.5 * Math.cos((s * Math.PI * 2) / 8.5));
+  const gate = rollerGate(s);
+  h += gate * 0.26 * (0.5 - 0.5 * Math.cos((s * Math.PI * 2) / ROLLER_LENGTH));
   // Kickers: a ramp with a real lip every ~31 m in some stretches. Carry speed and you fly.
-  const kg = smoothstep(0.38, 0.52, nC(s / 95, 12.3)) * (1 - gate);
-  const kp = ((s % 31) + 31) % 31;
-  if (kg > 0 && kp < 4.6) h += kg * 0.44 * (kp < 3.4 ? Math.pow(kp / 3.4, 1.6) : 1 - (kp - 3.4) / 1.2);
+  const kg = kickerGate(s);
+  const kp = mod(s, KICKER_PERIOD);
+  if (kg > 0 && kp < KICKER_LENGTH) h += kg * 0.44 * (kp < 3.4 ? Math.pow(kp / 3.4, 1.6) : 1 - (kp - 3.4) / 1.2);
+  // Drops: the tread climbs gently for 30 m, runs level, then falls off a ledge within a
+  // metre. Roll off it with speed and the ground is gone from under the wheel.
+  const dg = dropGate(s);
+  if (dg > 0) {
+    const dp = mod(s, DROP_PERIOD);
+    h += dg * DROP_HEIGHT * (dp < DROP_CLIMB ? smoothstep(0, DROP_CLIMB, dp) : dp <= DROP_LIP ? 1 : Math.max(0, 1 - (dp - DROP_LIP)));
+  }
   return h;
 }
 function profileBlock(bi) {
@@ -157,6 +183,90 @@ export function groundHeight(x, z, out) {
     out.s = nt.s;
   }
   return h;
+}
+
+// --- Things on the tread ------------------------------------------------------------
+// Rocks and root mats lying on the trail. They are far too small for the terrain mesh
+// (1 m vertices) so they are NOT part of groundHeight(): physics adds obstacleAt() on top
+// of it and groundcover.js places a scanned rock or root mat on each one. Both read the
+// same list, so what you see is what the wheel hits.
+
+const OB_SEG = 7; // at most one obstacle per 7 m of trail
+const obstacles = new Map();
+
+function makeObstacle(k) {
+  const rng = makeRng(hash2i(k, 911, SEED));
+  const s = (k + 0.15 + 0.7 * rng()) * OB_SEG;
+  // rock gardens: long stretches where nearly every slot is filled, sparse elsewhere
+  const rocky = smoothstep(0.15, 0.45, nC(s / 170, 55.5));
+  if (rng() > 0.2 + 0.6 * rocky) return null;
+  if (s > -12 && s < 14) return null; // a clean start
+  // keep the ramps, lips and landings clear
+  if (kickerGate(s) > 0 && mod(s + 3, KICKER_PERIOD) < KICKER_LENGTH + 9) return null;
+  if (dropGate(s) > 0 && mod(s - (DROP_LIP - 7), DROP_PERIOD) < 18) return null;
+  const dx = trailDX(s);
+  const inv = 1 / Math.sqrt(1 + dx * dx);
+  const root = rng() < 0.42;
+  // a = half length along the trail, b = half width across it, d = offset from the centre line
+  const h = root ? 0.06 + rng() * 0.04 : 0.09 + rng() * 0.09;
+  const a = root ? 0.36 + rng() * 0.1 : 0.22 + rng() * 0.12;
+  const b = root ? 0.95 : 0.24 + rng() * 0.14;
+  const d = root ? (rng() - 0.5) * 0.3 : (rng() * 2 - 1) * 0.5;
+  const yaw = Math.atan(dx) + (root ? (rng() - 0.5) * 0.6 : rng() * Math.PI);
+  return { k, type: root ? 'root' : 'rock', s, x: trailX(s) + inv * d, z: s - dx * inv * d, yaw, sin: Math.sin(yaw), cos: Math.cos(yaw), h, a, b, variant: rng() };
+}
+function obstacle(k) {
+  let o = obstacles.get(k);
+  if (o === undefined) {
+    o = makeObstacle(k);
+    obstacles.set(k, o);
+    if (obstacles.size > 600) obstacles.delete(obstacles.keys().next().value);
+  }
+  return o;
+}
+
+/** Every rock / root mat whose trail parameter lies in [s0, s1). Read-only objects. */
+export function trailObstacles(s0, s1, out = []) {
+  for (let k = Math.floor(s0 / OB_SEG); k * OB_SEG < s1; k++) {
+    const o = obstacle(k);
+    if (o && o.s >= s0 && o.s < s1) out.push(o);
+  }
+  return out;
+}
+
+/**
+ * Height of the rock or root under (x, z) above the ground, 0 almost everywhere.
+ * If `out` is given and something is there, out.ob is the obstacle.
+ */
+export function obstacleAt(x, z, out) {
+  let best = 0;
+  for (let k = Math.floor((z - 1.5) / OB_SEG), k1 = Math.floor((z + 1.5) / OB_SEG); k <= k1; k++) {
+    const o = obstacle(k);
+    if (!o) continue;
+    const ex = x - o.x;
+    const ez = z - o.z;
+    const u = (ex * o.sin + ez * o.cos) / o.a; // along the obstacle
+    const w = (ex * o.cos - ez * o.sin) / o.b; // across it
+    if (u <= -1 || u >= 1 || w <= -1 || w >= 1) continue;
+    // rocks are domes; root mats are a flat-topped strip right across the tread
+    const y = o.h * (1 - u * u) * (o.type === 'root' ? 1 - w * w * w * w : 1 - w * w);
+    if (y > best) {
+      best = y;
+      if (out) out.ob = o;
+    }
+  }
+  return best;
+}
+
+/** Each drop whose lip lies in [s0, s1): { s (the lip), h (how far the tread falls) }. */
+export function trailDrops(s0, s1, out = []) {
+  for (let k = Math.floor((s0 - DROP_LIP) / DROP_PERIOD); ; k++) {
+    const s = k * DROP_PERIOD + DROP_LIP;
+    if (s >= s1) break;
+    const h = dropGate(s) * DROP_HEIGHT;
+    if (s >= s0 && h > 0.05) out.push({ s, h });
+  }
+  return out;
 }
 
 // --- Vegetation fields ------------------------------------------------------------

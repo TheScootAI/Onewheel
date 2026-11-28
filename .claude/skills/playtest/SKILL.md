@@ -16,8 +16,8 @@ npm test
 ```
 
 Covers ride feel (top speed, pushback, nosedive, coasting), steering direction forward
-and switch, jumps, obstacle crashes, the ragdoll, the world functions and which stick
-does what (gamepad and touch). If you changed
+and switch, jumps, bonk timing, drops, obstacle crashes, the ragdoll, the world functions
+and which stick does what (gamepad and touch). If you changed
 behaviour on purpose, update the expectation in `tests/` in the same change.
 
 ## 2. Screenshots (anything you can see)
@@ -65,6 +65,11 @@ Recipes:
   Take separate shots at 0.3 s, 0.8 s and 2 s to see the tumble and the rest pose.
 - **Find a prop**: scan `t.cover.cells.map` for an instance (`cell.rock0.mats[i*16+12..14]`
   is its position) and aim `t.view` at it.
+- **Trail features**: first root mat `z=26`, a 17 cm rock `z=73.5`, drops at `z=86`
+  (0.5 m), `192` and `298` (0.8 m), a rock garden from `z=510`. In the dev server
+  `const L = await import('/src/world/land.js')` gives `L.trailObstacles(z0, z1)` and
+  `L.trailDrops(z0, z1)`. `t.run(s, { input: { thr, steer, jump } })` or
+  `{ jump: (sim, t) => bool }` presses the jump button.
 - **Useful places**: `z=0` aspen grove, `z=300` aspens in a carve, `z=700` leaf litter,
   `z=1560` pine stand, `z=1600` meadow with flowers.
 - **Draw calls / triangles**: `const i = t.renderer.info; i.autoReset = false; i.reset(); t.run(0.05); [i.render.calls, i.render.triangles]`.

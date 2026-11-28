@@ -13,7 +13,7 @@ The owner asked for this explicitly.
 | Command | What it does |
 | --- | --- |
 | `npm run dev` | Vite dev server on :5173 |
-| `npm test` | Headless tests (physics, world, ragdoll, input mapping). Half a second. |
+| `npm test` | Headless tests (physics, jumping, world, ragdoll, input mapping). About a second. |
 | `npm run build` | Production build into `dist/` (what GitHub Pages serves) |
 | `npm run build:artifact` | Build for the claude.ai artifact: body-only `dist/artifact.html` + `dist/artifact-files.json` |
 | `node tools/shot.cjs <url> <out.png> [waitMs] [w] [h] [js]` | Headless screenshot with software GL |
@@ -42,7 +42,8 @@ edits to code the tests cover. A hook failure message is real: fix it, don't wor
   - Sticks (gamepad AND the two on-screen touch sticks, one mapping in
     `Input._sticks()`): left stick up/down = speed, right stick left/right = steer,
     and **nothing else**. Sticks moving the camera was tried and rejected ("nuts").
-    Pinned by `tests/input.test.mjs`.
+    Pinned by `tests/input.test.mjs`. Jump is Space, gamepad A or RB, and an on-screen
+    button on touch screens.
   - Wipe-outs use the full-body ragdoll, never a canned animation.
 - "Much better graphics" is a standing goal. Real scanned assets beat procedural
   stand-ins; see `add-scanned-asset`.
@@ -100,6 +101,19 @@ tests and the autopilot depend on that.
 **One world function.** Physics, meshing and placement all sample `land.js`. Never give
 a mesh its own idea of the ground. The world is endless: no global arrays of objects,
 everything is generated per cell from a seeded RNG and cached in a `CellCache`.
+
+**Things on the tread have two halves that must agree.** Rocks and root mats are too small
+for the terrain mesh (1 m vertices), so they are *not* in `groundHeight()`. `land.js`
+owns the list (`trailObstacles`, `obstacleAt`), physics adds `obstacleAt()` on top of the
+ground, and `groundcover.js` stretches a scanned rock or root mat over each one. Drops are
+part of the trail profile (`rawProfile`, listed by `trailDrops`) and get a log on the lip.
+Change a shape in one place only: `land.js`.
+
+**Jumping** is specified in the header of `physics.js` and pinned by `tests/jump.test.mjs`:
+a press on plain ground is a small hop; a press from 0.14 s before to 0.1 s after the wheel
+meets a rock or root is a bonk (more air for a taller obstacle and better timing); a press
+at a kicker or drop lip adds the hop, up to 0.12 s late. `input.jump` is the button's held
+state; the sim finds the press. Motor tests ride with `sim.obstacles = false`.
 
 **Sign conventions live in one place**, the header of `physics.js`: heading =
 `(sin yaw, 0, cos yaw)`, increasing yaw turns *left* as seen from behind, board +X is the

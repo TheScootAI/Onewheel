@@ -8,7 +8,7 @@ export class Hud {
   constructor() {
     this.el = {
       hud: $('hud'), spd: $('spd'), unit: $('unit'), batt: $('batt'), battPct: $('battPct'), dist: $('dist'), warn: $('warn'),
-      lean: $('leanDot'), hint: $('hint'), fps: $('fps'), menu: $('menu'), loading: $('loading'), loadBar: $('loadBar'), loadText: $('loadText'), loadDetail: $('loadDetail'), retry: $('retry'),
+      lean: $('leanDot'), hint: $('hint'), fps: $('fps'), menu: $('menu'), loading: $('loading'), loadBar: $('loadBar'), loadText: $('loadText'), loadDetail: $('loadDetail'), retry: $('retry'), air: $('air'),
       fade: $('fade'), sticks: [$('stickL'), $('stickR')], menuSub: $('menuSub'),
     };
     this.metric = false;
@@ -56,6 +56,14 @@ export class Hud {
   toggleFps() {
     this.showFps = !this.showFps;
     this.el.fps.style.display = this.showFps ? 'block' : 'none';
+  }
+  /** Brief centre-screen note ("Bonk!", "0.7 s air"). */
+  toast(text, ms = 1100) {
+    const a = this.el.air;
+    a.textContent = text;
+    a.classList.add('on');
+    clearTimeout(this.toastTimer);
+    this.toastTimer = setTimeout(() => a.classList.remove('on'), ms);
   }
   /** Draw on-screen stick i (0 left thumb, 1 right thumb). */
   stick(i, t) {

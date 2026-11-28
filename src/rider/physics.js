@@ -8,7 +8,17 @@
 //   * pushback near top speed and a nosedive if you keep demanding more than the motor has,
 //   * carving: side lean -> coordinated turn (lateral accel limited by grip), pivot turns at low speed,
 //   * ground following with launch/landing when the ground falls away faster than gravity,
+//   * rocks and root mats on the tread: ride over them for a jolt and lost speed, or
+//     press jump as the wheel meets one to bonk off it (see "Jumping" below),
 //   * trunk collisions and wipe-outs.
+//
+// Jumping. input.jump is the held state of the jump button; the press is what counts.
+//   * a press on plain ground is a small hop (V_HOP);
+//   * a press as the wheel meets a rock or root, from JUMP_EARLY before contact to
+//     BONK_LATE after it, is a bonk: the obstacle throws the board up, more for a taller
+//     obstacle and more the closer the press is to the moment of contact;
+//   * a press on a kicker lip or the edge of a drop adds the hop to the launch the
+//     ground already gives, and still counts up to LIP_LATE after the wheel has left it.
 //
 // Conventions (the one place they are defined; other modules refer here):
 //   * heading = (sin yaw, 0, cos yaw); yaw 0 points down +z. With y up this frame is
@@ -19,7 +29,7 @@
 //   * lean > 0 tips toward board +X; latAccel is the acceleration along board +X.
 //   * v is signed along the nose; travelSign is +1 riding forward, -1 riding switch.
 
-import { groundHeight, nearestTrail, trailX, trailHeading, TRAIL_HALF_WIDTH } from '../world/land.js';
+import { groundHeight, nearestTrail, obstacleAt, trailX, trailHeading, TRAIL_HALF_WIDTH } from '../world/land.js';
 import { clamp, damp, smoothstep, wrapAngle } from '../util.js';
 import { WHEEL_R } from './dims.js';
 
@@ -40,9 +50,18 @@ const CRASH_IMPACT = 6.2; // m/s landing speed normal to ground that throws the 
 const SLOPE_HOLD = 0.72; // fraction of the slope a neutral rider holds without thinking
 const CRASH_TREE = 3.2; // m/s into a trunk
 const MIN_AIR_SPEED = 2.2; // m/s below which the board cannot take off
+export const V_HOP = 1.9; // m/s upward from a jump on plain ground (about 18 cm of air)
+export const BONK_KICK = 2.0; // m/s more from a perfectly timed bonk off a 16 cm rock
+const BONK_REF_H = 0.16;
+export const JUMP_EARLY = 0.14; // s a press may come before the wheel reaches the obstacle
+export const BONK_LATE = 0.1; // s after contact that a press still counts, fading to 40%
+export const LIP_LATE = 0.12; // s after rolling off a lip that a press still adds the hop
+const JUMP_MIN_SPEED = 1.2; // m/s: no hopping on the spot
+const SCRUB = 0.7; // fraction of speed lost per metre of obstacle height ridden over unprepared
 
 const _g = { h: 0, d: 0, s: 0 };
 const _hit = { nx: 0, nz: 0, depth: 0 };
+const _ob = { ob: null };
 
 /** Steering input that turns the board toward a heading `yawError` radians away. */
 export const steerToward = (yawError) => clamp(-yawError * 2.6, -1, 1);
@@ -66,7 +85,10 @@ export class BoardSim {
     this.battery = 1;
     this.crashCause = '';
     this.onCrash = null; // (cause, speedAtImpact)
+    this.obstacles = true; // false = a swept trail (the motor tests ride one)
     this.onLand = null; // (impactSpeed)
+    this.onBonk = null; // (obstacle height): rode over a rock or root without jumping
+    this.onPop = null; // (upward speed, bonk quality 0..1): a jump left the ground
     this.reset(s);
   }
 
@@ -92,6 +114,14 @@ export class BoardSim {
     this.overload = 0; // 0..1 -> nosedive at 1
     this.landing = 0; // decaying landing impulse for animation / camera
     this.crashed = false;
+    // jumping and obstacles (see the header)
+    this.bump = 0; // height of the rock / root under the wheel right now
+    this.jumpHeld = false;
+    this.jumpWait = 0; // > 0 while a press is waiting for the obstacle just ahead
+    this.contactAge = Infinity; // s since the wheel last met an obstacle
+    this.contactH = 0; // ... and how tall it was
+    this.tuck = 0; // 1 right after a jump, back to 0 on landing (rider pose)
+    this.lastPop = 0; // bonk quality 0..1 of the jump in progress (0 = plain hop)
   }
 
   /** Respawn on the trail next to wherever the rider ended up. */
@@ -115,12 +145,16 @@ export class BoardSim {
       this.pitch = damp(this.pitch, -0.28, 6, dt);
       this.lean = damp(this.lean, 0, 4, dt);
       this.landing = damp(this.landing, 0, 6, dt);
+      this.jumpHeld = false;
+      this.jumpWait = 0;
       return;
     }
 
     // --- rider input is a body lean, which takes time to develop
     this.thr = damp(this.thr, input.thr, Math.abs(input.thr) > Math.abs(this.thr) ? 4.5 : 7, dt);
     this.steer = damp(this.steer, input.steer, Math.abs(input.steer) > Math.abs(this.steer) ? 6 : 8, dt);
+    const jumpPressed = !!input.jump && !this.jumpHeld;
+    this.jumpHeld = !!input.jump;
 
     // --- surface
     groundHeight(this.x, this.z, _g);
@@ -208,6 +242,7 @@ export class BoardSim {
 
     this._advance(dt, true);
     if (this.crashed) return;
+    this._jump(dt, jumpPressed);
 
     // --- attitude
     const targetLean = clamp(Math.atan2(this.latAccel, G), -0.62, 0.62) - this.steer * this.travelSign * 0.05 * (1 - Math.min(1, speed / 2));
@@ -267,10 +302,15 @@ export class BoardSim {
       this.fvy = groundVy;
     }
     this.grounded = this.fy - hNew < (wasGrounded ? 0.035 : 0.0005);
+    // rocks and roots sit on top of the ground; the wheel rolls up and over them
+    const bump = this.obstacles ? obstacleAt(nx, nz, _ob) : 0;
+    this.contactAge += dt;
     if (this.grounded) {
-      this.y = hNew;
-      this.vy = groundVy;
+      if (bump > 0 && this.bump === 0 && wasGrounded) this._meet(_ob.ob, canCrash);
+      this.y = hNew + bump;
+      this.vy = groundVy + (bump - this.bump) / dt;
       if (!wasGrounded) {
+        this.tuck = 0;
         // touchdown: closing speed along the ground normal
         impact *= Math.cos(this.slope);
         this.landing = Math.min(1.5, impact / 4);
@@ -279,14 +319,83 @@ export class BoardSim {
         else this.v *= 1 - Math.min(0.25, impact * 0.02);
       }
     } else {
-      if (wasGrounded) this.airTime = 0;
+      if (wasGrounded) {
+        this.airTime = 0;
+        this.fy += this.bump; // leave from the top of whatever the wheel was on
+      }
       this.airTime += dt;
       this.y = this.fy;
       this.vy = this.fvy;
     }
+    this.bump = this.grounded ? bump : 0;
     this.groundY = hNew;
     this.x = nx;
     this.z = nz;
+  }
+
+  /** The wheel has just rolled onto a rock or root. */
+  _meet(ob, canCrash) {
+    this.contactAge = 0;
+    this.contactH = ob.h;
+    if (!canCrash) return;
+    if (this.jumpWait > 0) return this._pop(1); // the press came first: a clean bonk
+    // unprepared: it knocks speed off and jolts the rider
+    this.v *= 1 - Math.min(0.4, SCRUB * ob.h);
+    this.landing = Math.max(this.landing, Math.min(1, ob.h * 5));
+    if (this.onBonk) this.onBonk(ob.h);
+  }
+
+  /** Jump button. Called every step after the board has moved. */
+  _jump(dt, pressed) {
+    if (this.jumpWait > 0) {
+      this.jumpWait -= dt;
+      // nothing turned up in time (steered round it, or it was further than it looked): just hop
+      if (this.jumpWait <= 0 && this.grounded) this._pop(0);
+    }
+    if (!pressed || Math.abs(this.v) < JUMP_MIN_SPEED) return;
+    if (!this.grounded) {
+      // just rolled off a lip: a slightly late press still gets its hop, once
+      if (this.airTime <= LIP_LATE && this.tuck === 0) {
+        this.fvy += V_HOP;
+        this.vy = this.fvy;
+        this.tuck = 1;
+        this.lastPop = 0;
+        if (this.onPop) this.onPop(V_HOP, 0);
+      }
+      return;
+    }
+    // pressed just after meeting an obstacle: still a bonk, weaker the later it is
+    if (this.contactAge <= BONK_LATE) return this._pop(1 - 0.6 * (this.contactAge / BONK_LATE));
+    // pressed just before one: hold the jump until the wheel gets there
+    const sn = Math.sin(this.yaw);
+    const cs = Math.cos(this.yaw);
+    const reach = this.v * JUMP_EARLY;
+    for (let i = 1; i <= 6; i++) {
+      if (this.obstacles && obstacleAt(this.x + sn * reach * (i / 6), this.z + cs * reach * (i / 6)) > 0) {
+        this.jumpWait = JUMP_EARLY * (i / 6) + 0.03;
+        return;
+      }
+    }
+    this._pop(0);
+  }
+
+  /** Leave the ground. `bonk` 0..1 is how well the press was timed against an obstacle. */
+  _pop(bonk) {
+    const speed = Math.abs(this.v);
+    const kick = bonk * BONK_KICK * (this.contactH / BONK_REF_H) * smoothstep(1.5, 5, speed);
+    const up = V_HOP + kick;
+    this.jumpWait = 0;
+    this.contactAge = Infinity;
+    this.fvy = Math.max(this.fvy, 0) + up;
+    this.fy = this.groundY + this.bump + 0.04; // clear of the leg-compression band: airborne now
+    this.grounded = false;
+    this.airTime = 0;
+    this.y = this.fy;
+    this.vy = this.fvy;
+    this.bump = 0;
+    this.tuck = 1;
+    this.lastPop = bonk > 0 ? kick / BONK_KICK : 0;
+    if (this.onPop) this.onPop(up, this.lastPop);
   }
 
   get speedMph() {

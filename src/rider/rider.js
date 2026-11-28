@@ -297,7 +297,7 @@ export class Rider {
     const speed = Math.abs(sim.v);
 
     // --- crouch: a damped spring driven by vertical load, landings and carving
-    const loadTarget = 0.07 + Math.min(0.06, speed * 0.007) + Math.abs(sim.lean) * 0.22 + sim.landing * 0.2 + (sim.grounded ? 0 : -0.05) + Math.abs(sim.thr) * 0.03;
+    const loadTarget = 0.07 + Math.min(0.06, speed * 0.007) + Math.abs(sim.lean) * 0.22 + sim.landing * 0.2 + (sim.grounded ? 0 : -0.05) + Math.abs(sim.thr) * 0.03 + sim.tuck * 0.15; // knees come up after a jump
     const k = 90;
     const c = 14;
     this.crouchV += (k * (loadTarget - this.crouch) - c * this.crouchV) * dt;

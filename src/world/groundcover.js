@@ -6,7 +6,7 @@
 // nothing pops.
 
 import * as THREE from 'three';
-import { groundHeight, nearestTrail, treeDensity, biome, TRAIL_HALF_WIDTH } from './land.js';
+import { groundHeight, nearestTrail, treeDensity, biome, trailObstacles, trailDrops, trailX, trailHeading, TRAIL_HALF_WIDTH } from './land.js';
 import { hash2i, makeRng, smoothstep, CellCache, deepestOverlap } from '../util.js';
 import { shared } from './env.js';
 import { patchLeafLighting } from './trees.js';
@@ -313,6 +313,9 @@ export class GroundCover {
     this.rockSpan = PROP_KINDS.rock.meshes.map((n) => Math.max(meshes[n].size[0], meshes[n].size[2]));
     this.logLength = meshes.log_a.size[0];
     this.logRadius = meshes.log_a.size[1] / 2;
+    // full extents (x, y, z; origin at the bottom centre) for fitting meshes to the trail obstacles
+    this.rockSize = PROP_KINDS.rock.meshes.map((n) => meshes[n].size);
+    this.rootSize = meshes.roots_a.size;
     this.cells.clear(); // cells generated before the props arrived have none in them
     this.lastX = NaN;
   }
@@ -481,6 +484,36 @@ export class GroundCover {
           s.setScalar(0.8 + rng() * 0.5);
           put('roots0');
         }
+      }
+
+      // Rocks and root mats ON the tread, exactly where land.js says the wheel meets them
+      // (obstacleAt). Each scan is stretched to the obstacle's footprint and sunk until its
+      // top is the obstacle's height. They are ridden over, so they are not in `solids`.
+      for (const o of trailObstacles(z0 - 2, z0 + CELL + 2)) {
+        if (o.x < x0 || o.x >= x0 + CELL || o.z < z0 || o.z >= z0 + CELL) continue;
+        const rock = o.type === 'rock';
+        const k = rock ? Math.floor(o.variant * V.rock) : 0;
+        const size = rock ? this.rockSize[k] : this.rootSize;
+        // mesh +z runs along the obstacle (o.yaw), mesh +x across it
+        const sy = Math.max((o.h * (rock ? 1.5 : 1.2)) / size[1], rock ? (2.2 * o.b) / size[0] : 0);
+        s.set((2.2 * o.b) / size[0], sy, (2.2 * o.a) / size[2]);
+        v.set(o.x, groundHeight(o.x, o.z) + o.h - size[1] * sy, o.z);
+        yawQ(o.yaw);
+        put(rock ? `rock${k}` : 'roots0');
+      }
+
+      // a log holds the lip of each drop
+      for (const dr of trailDrops(z0 - 2, z0 + CELL + 2)) {
+        const lx = trailX(dr.s);
+        if (dr.h < 0.3 || lx < x0 || lx >= x0 + CELL || dr.s < z0 || dr.s >= z0 + CELL) continue;
+        const sc = 2.7 / this.logLength;
+        const r = this.logRadius * sc;
+        const yaw = trailHeading(dr.s);
+        // just past the lip, its top level with the tread: the scan's long axis is +X, which a yaw of the trail heading lays across the trail
+        v.set(lx + Math.sin(yaw) * 0.3, groundHeight(lx, dr.s) + 0.03 - 2 * r, dr.s + Math.cos(yaw) * 0.3);
+        yawQ(yaw);
+        s.setScalar(sc);
+        put('log0');
       }
     }
 

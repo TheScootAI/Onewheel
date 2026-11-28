@@ -156,6 +156,15 @@ async function boot() {
   sim.onLand = (impact) => {
     chase.shake = Math.max(chase.shake, Math.min(0.08, impact * 0.012));
     sound.thump(impact);
+    if (sim.airTime >= 0.45) hud.toast(`${sim.airTime.toFixed(1)} s air`);
+  };
+  // rode over a rock or root without jumping: a knock, not a crash
+  sim.onBonk = (h) => {
+    chase.shake = Math.max(chase.shake, Math.min(0.06, h * 0.3));
+    sound.thump(1.5 + h * 14);
+  };
+  sim.onPop = (up, bonk) => {
+    if (bonk > 0.3) hud.toast(bonk > 0.75 ? 'Bonk!' : 'Bonk', 700);
   };
 
   function respawn() {
@@ -177,6 +186,7 @@ async function boot() {
   function start() {
     if (state === 'riding') return;
     state = 'riding';
+    document.body.classList.add('riding'); // shows the touch jump button
     hud.showMenu(false);
     sound.start();
     canvas.focus();
@@ -184,6 +194,7 @@ async function boot() {
   function pause() {
     if (state !== 'riding') return;
     state = 'paused';
+    document.body.classList.remove('riding');
     hud.showMenu(true, 'Paused — press P or Ride to continue.');
     sound.setPaused(true);
   }
@@ -358,6 +369,7 @@ async function boot() {
       for (let t = 0; t < seconds; t += step) {
         const inp = opts.input || autopilot(opts.speed ?? 6.2);
         if (opts.thr != null) inp.thr = opts.thr;
+        if (opts.jump != null) inp.jump = typeof opts.jump === 'function' ? !!opts.jump(sim, t) : !!opts.jump;
         tick(step, inp);
       }
       if (opts.render !== false) {

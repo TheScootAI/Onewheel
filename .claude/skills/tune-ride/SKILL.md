@@ -20,6 +20,9 @@ GT-S doesn't happen till 22 mph"). Take such numbers as the specification.
 | Riding switch | same | `V_REVERSE_MAX`, `travelSign` hysteresis |
 | Jumps and landings | same | `MIN_AIR_SPEED`, `CRASH_IMPACT`, the gap logic in `_advance()` |
 | Hitting things | same | `CRASH_TREE` |
+| Jump, bonk, timing windows | same | `V_HOP`, `BONK_KICK`, `JUMP_EARLY`, `BONK_LATE`, `LIP_LATE`, `SCRUB`; `_jump()`, `_meet()`, `_pop()` |
+| Rocks and roots on the tread | `src/world/land.js` | `makeObstacle()` (density, sizes), `OB_SEG` |
+| Drops | same | `DROP_HEIGHT`, `DROP_PERIOD`, `DROP_CLIMB`, `dropGate()` |
 | Trail curves | `src/world/land.js` | `TA` / `TK` (amplitudes / wavenumbers of the centreline) |
 | Trail grade, rollers, kickers | same | `baseHeight`, `PROFILE_W`, `rawProfile()` |
 | Wipe-out | `src/rider/ragdoll.js` | `FRICTION`, `STICKS`, `RANGES`; initial velocities in `Rider.startFall` |
@@ -51,6 +54,13 @@ Units are SI (m, s, m/s). 1 m/s = 2.237 mph. Sign conventions are at the top of
   air time and landing impact, which `CRASH_IMPACT` judges.
 - `land.js` changes move every tree, rock and trail bend, because placement samples it.
   The spots named in the `playtest` skill (`z=300`, `z=1560`...) will look different.
+
+## Reference: current jump tune
+
+Plain hop: 1.9 m/s up, about 0.2 m and 0.35 s. Timed bonk off a 15 cm rock at 15 mph:
+3.8 m/s up, about 0.65 m and 0.65 s. A 0.8 m drop at 15 mph: 0.4 s of air by itself,
+0.65 s with a jump at the lip. Riding over a rock unprepared costs 7-12% of speed and
+never crashes. `tests/helpers.mjs` has `hitObstacle(ob, speed, pressOffset)` for measuring.
 
 ## Reference: current GT-S tune
 
