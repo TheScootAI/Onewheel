@@ -40,6 +40,7 @@ URL parameters:
 | `z=1600` | Start that far along the trail |
 | `q=low\|medium\|high\|ultra` | Force a detail preset |
 | `rider=michelle\|rootbeer\|trooper\|gent\|mannequin` | Force a rider |
+| `friends=trooper,gent` | Who rides along (up to two; `friends=` for a solo ride). Default: two who are not the rider |
 | `auto` | Autopilot rides the trail |
 | `nopost` | Bypass post-processing |
 
@@ -55,7 +56,8 @@ t.run(0.25, { thr: 1, render: false });  // step without drawing (fast; use in l
 t.view([x, y, z], [tx, ty, tz]);         // one frame from a free camera
 t.chase.distBase = 2.6;                  // camera distance; t.chase.orbit = radians to look around
 t.sim                                    // BoardSim: v, x, z, crashed, crashCause, pushback...
-t.rider, t.forest.stats, t.cover.layers, t.renderer
+t.rider, t.forest.stats, t.cover.layers, t.renderer, t.camera
+t.friends.slots[i]                       // { name, buddy (state, gap, sim), board, rider }; t.friends.active = the riding ones
 t.input                                  // Input: call t.input.poll() to read sticks held via CDP touch events
 ```
 
@@ -63,6 +65,13 @@ Recipes:
 
 - **Crash frames**: step until `t.sim.crashed` with `render: false`, then `t.run(0.4, { thr: 0 })`.
   Take separate shots at 0.3 s, 0.8 s and 2 s to see the tumble and the rest pose.
+- **Friends**: with the chase camera, check they can be seen past the player's rider at
+  several places (`z=120, 420, 1000, 1600`, `t.run(6, { speed: 7 })`): on a straight they
+  must show over the rider's head. A friend's fall: `t.friends.slots[0].buddy.sim.crash('rock')`,
+  then `t.run(0.9)`; they get up 3.6 s later (`slots[0].rider.rise` counts the 0.8 s blend).
+  The player's fall: `t.sim.crash('rock'); t.run(9, { speed: 0 })` and both friends should be
+  standing a few metres up the trail, facing the rider (`run` never auto-respawns the player).
+  Set `slot.buddy.nextFall = Infinity` to stop their own planned falls during a measurement.
 - **Find a prop**: scan `t.cover.cells.map` for an instance (`cell.rock0.mats[i*16+12..14]`
   is its position) and aim `t.view` at it.
 - **Places** come every 520 m in rotation: meadow `z=496`, stream `z=1048`, lake

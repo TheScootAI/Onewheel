@@ -26,6 +26,7 @@ GT-S doesn't happen till 22 mph"). Take such numbers as the specification.
 | Drops | same | `DROP_HEIGHT`, `DROP_PERIOD`, `DROP_CLIMB`, `dropGate()` |
 | Trail curves | `src/world/land.js` | `TA` / `TK` (amplitudes / wavenumbers of the centreline) |
 | Trail grade, rollers, kickers | same | `baseHeight`, `PROFILE_W`, `rawProfile()` |
+| Friends (how far ahead, how fast they catch up, how often they fall) | `src/rider/buddy.js` | `lead`, `side`, `stand`, `V_CHASE`, `V_MAX`, `ASSIST`, `FALL_EVERY`, `DOWN_TIME`; pinned by `tests/buddy.test.mjs` |
 | Wipe-out | `src/rider/ragdoll.js` | `FRICTION`, `STICKS`, `RANGES`; initial velocities in `Rider.startFall` |
 | Rider posture | `src/rider/rider.js` | `_pose()` |
 | Camera feel | `src/camera.js` | distance, lag rates, field of view |

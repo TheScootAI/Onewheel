@@ -13,7 +13,8 @@ import { GroundCover, loadProps } from './world/groundcover.js';
 import { BoardSim, steerToward } from './rider/physics.js';
 import { makeBoard, poseBoard } from './rider/board.js';
 import { Rider } from './rider/rider.js';
-import { loadSkin } from './rider/skin.js';
+import { fetchSkinFile, parseSkin } from './rider/skin.js';
+import { Friends } from './rider/friends.js';
 import { Dust } from './rider/dust.js';
 import { ChaseCamera } from './camera.js';
 import { Input } from './input.js';
@@ -36,6 +37,9 @@ const SETTLED_DELAY = 0.9; // ...shortened to this once the rider has come to re
 const FADE_MS = 380; // must outlast the #fade CSS transition (0.35 s)
 const DEFAULT_RIDER = 'michelle';
 const RIDER_KEY = 'tf-rider-pick';
+const FRIENDS_KEY = 'tf-friends';
+const FRIENDS_LIFT = 0.45; // m the camera rides higher with friends along: they are seen over the rider, not hidden behind
+const FRIEND_ORDER = ['trooper', 'gent', 'rootbeer', 'michelle']; // who comes along unless the player says otherwise (lightest files first)
 
 async function boot() {
   // Shader patches must be installed before any material compiles.
@@ -56,12 +60,16 @@ async function boot() {
   // Downloads are ordered so the title screen appears as early as possible: tree and
   // ground textures first (the scene cannot be drawn without them), then the rider
   // character and the scanned props, which arrive while the menu is already up.
-  // Rider characters are cached by name: each is downloaded and built at most once.
+  // Rider characters: each file is downloaded at most once, and each body (the player, each
+  // friend) builds its own instance from it at most once: `who` says whose.
   // (Some static hosts refuse to serve .glb, so builds may give the files a suffix.)
+  const riderFiles = new Map();
   const riderSkins = new Map();
-  const loadRiderSkin = (name) => {
-    if (!riderSkins.has(name)) riderSkins.set(name, loadSkin(`${import.meta.env.BASE_URL}assets/rider/${name}.glb${import.meta.env.VITE_GLB_SUFFIX || ''}`));
-    return riderSkins.get(name);
+  const loadRiderSkin = (name, who = 'player') => {
+    if (!riderFiles.has(name)) riderFiles.set(name, fetchSkinFile(`${import.meta.env.BASE_URL}assets/rider/${name}.glb${import.meta.env.VITE_GLB_SUFFIX || ''}`));
+    const key = who + ':' + name;
+    if (!riderSkins.has(key)) riderSkins.set(key, riderFiles.get(name).then(parseSkin));
+    return riderSkins.get(key);
   };
   let firstRider = params.get('rider');
   try {
@@ -143,12 +151,52 @@ async function boot() {
   // timber for the bridges and cabins: they are built plain and take their texture when it lands
   const timberDone = structures.loadTextures(A + 'structures/', loader).catch((err) => console.warn('timber textures unavailable:', err));
   const riderDone = setRider(firstRider); // the mannequin stands in until the character arrives
-  // headless screenshots (?frames=N) stop the loop after N frames, so they need the complete scene first
-  if (params.has('frames')) await Promise.all([propsDone, riderDone, timberDone]);
-
-  const dust = new Dust(scene);
   const chase = new ChaseCamera(camera, forest);
   chase.snap(sim);
+  // Friends: up to two riders who come along (rider/buddy.js). Tap to add or drop one; a third pick
+  // replaces the one chosen first. None selected is a solo ride.
+  // Their characters download after the player's own.
+  const friends = new Friends(scene, sim.colliders, (name, slot) => riderDone.then(() => loadRiderSkin(name, 'friend' + slot)));
+  const friendButtons = [...document.querySelectorAll('#friendPick button')];
+  const isFriend = (n) => friendButtons.some((b) => b.dataset.f === n);
+  let friendNames = null;
+  try {
+    const saved = params.get('friends') ?? localStorage.getItem(FRIENDS_KEY);
+    if (saved != null) friendNames = saved.split(',').filter(isFriend).slice(0, 2);
+  } catch {
+    /* storage may be unavailable */
+  }
+  if (!friendNames) friendNames = FRIEND_ORDER.filter((n) => n !== firstRider && isFriend(n)).slice(0, 2);
+  function setFriends(names) {
+    friendNames = names;
+    for (const b of friendButtons) b.classList.toggle('sel', names.includes(b.dataset.f));
+    chase.lift = names.length ? FRIENDS_LIFT : 0;
+    return friends.set(names, sim);
+  }
+  for (const b of friendButtons) {
+    b.addEventListener('click', () => {
+      const n = b.dataset.f;
+      setFriends(friendNames.includes(n) ? friendNames.filter((x) => x !== n) : [...friendNames, n].slice(-2));
+      try {
+        localStorage.setItem(FRIENDS_KEY, friendNames.join(','));
+      } catch {
+        /* storage may be unavailable */
+      }
+      b.blur();
+    });
+  }
+  const friendsDone = setFriends(friendNames);
+  const riderLabel = (n) => n[0].toUpperCase() + n.slice(1);
+  friends.onFall = (name, fsim) => {
+    const far = Math.hypot(fsim.x - sim.x, fsim.z - sim.z);
+    if (state !== 'riding' || far > 60) return;
+    hud.toast(`${riderLabel(name)} is down`, 1800);
+    sound.crash(Math.abs(fsim.v) * clamp(1 - far / 40, 0.1, 0.6));
+  };
+  // headless screenshots (?frames=N) stop the loop after N frames, so they need the complete scene first
+  if (params.has('frames')) await Promise.all([propsDone, riderDone, timberDone, friendsDone]);
+
+  const dust = new Dust(scene);
   const input = new Input(canvas);
   input.onTouchStick = (i, t) => hud.stick(i, t);
   const sound = new Sound();
@@ -327,10 +375,12 @@ async function boot() {
     acc += dt;
     while (acc >= FIXED_STEP) {
       sim.step(FIXED_STEP, inp);
+      friends.step(FIXED_STEP, sim, rider.fall.active ? rider.root.position : sim);
       acc -= FIXED_STEP;
     }
     poseBoard(board, sim);
     rider.update(sim, board, dt, sim.colliders);
+    friends.update(dt);
     dust.update(sim, dt);
     chase.update(sim, rider.focusPoint(sim, focus), input, dt);
     shared.uTime.value += dt;
@@ -420,7 +470,7 @@ async function boot() {
 
   // test / debug hooks (see tools/shot.cjs)
   window.__tf = {
-    sim, rider, chase, forest, cover, water, renderer, auto, input, adaptive, applyLevel,
+    sim, rider, friends, chase, camera, forest, cover, water, renderer, auto, input, adaptive, applyLevel,
     /** draw one frame from a free camera at `from` looking at `to` ([x, y, z] each) */
     view(from, to) {
       camera.position.fromArray(from);

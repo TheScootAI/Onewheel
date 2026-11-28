@@ -182,10 +182,15 @@ export class Skin {
   }
 }
 
-/** Load a rider character. `url` may use any extension; the file is a binary glTF. */
-export async function loadSkin(url) {
+/** Download a rider character's file. `url` may use any extension; the file is a binary glTF. */
+export async function fetchSkinFile(url) {
   const res = await fetch(url);
   if (!res.ok) throw new Error(`rider model ${url}: ${res.status}`);
-  const gltf = await new GLTFLoader().parseAsync(await res.arrayBuffer(), '');
+  return res.arrayBuffer();
+}
+
+/** Build a character from a downloaded file. Every call makes its own instance (a Skin drives one body). */
+export async function parseSkin(buffer) {
+  const gltf = await new GLTFLoader().parseAsync(buffer, '');
   return new Skin(gltf.scene);
 }

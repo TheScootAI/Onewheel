@@ -13,7 +13,7 @@ The owner asked for this explicitly.
 | Command | What it does |
 | --- | --- |
 | `npm run dev` | Vite dev server on :5173 |
-| `npm test` | Headless tests (physics, jumping, places, world, ragdoll, input mapping, load shedding). A couple of seconds. |
+| `npm test` | Headless tests (physics, jumping, places, world, ragdoll, friends, input mapping, load shedding). A couple of seconds. |
 | `npm run build` | Production build into `dist/` (what GitHub Pages serves) |
 | `npm run build:artifact` | Build for the claude.ai artifact: body-only `dist/artifact.html` + `dist/artifact-files.json` |
 | `node tools/shot.cjs <url> <out.png> [waitMs] [w] [h] [js]` | Headless screenshot with software GL |
@@ -53,6 +53,11 @@ edits to code the tests cover. A hook failure message is real: fix it, don't wor
     asked for it there). Stick steering is curved (`STEER_EXPO`) because the linear
     stick was "a tad too sensitive".
   - Wipe-outs use the full-body ragdoll, never a canned animation.
+  - **Friends, not a race.** Up to two riders come along ("we are friends on an adventure
+    ride together"): a little ahead the whole time, they wait when you stop, come back to
+    you when you fall, fall off now and then themselves, and if you do not wait they get
+    up, catch up and take the front again ("the closest to a race we get"). No timer, no
+    positions, no score. Picked on the title screen (the "With" row; none = solo).
 - The owner plays on a phone held sideways (about 844 x 390 CSS px, the Low preset). The
   whole title screen must fit that height (`@media (max-height: 480px)` in `index.html`),
   and the FPS button there is how they can report real frame rates: ask for the readout
@@ -109,6 +114,8 @@ src/
     structures.js    what people built at the places: bridges and log cabins (instanced boxes and logs)
   rider/
     physics.js       BoardSim. Sign conventions are defined at the top of this file.
+    buddy.js         a friend's riding brain: lead, wait, return to a fallen player, fall, chase (no three.js; tested)
+    friends.js       the two friends' boards, bodies and characters around buddy.js
     dims.js          board dimensions shared by physics and models
     board.js         board model + poseBoard()
     rider.js         pose solver (IK), mannequin, hands joints to skin / ragdoll
@@ -122,7 +129,7 @@ public/assets/       ground/ props/ rider/ structures/ grass_card.webp  (generat
 
 ## Rules that keep it working
 
-**Headless-testable core.** `util.js`, `world/land.js`, `rider/physics.js`,
+**Headless-testable core.** `util.js`, `world/land.js`, `rider/physics.js`, `rider/buddy.js`,
 `rider/dims.js` and `rider/ragdoll.js` must not import three.js or touch the DOM. The
 tests and the autopilot depend on that.
 
@@ -175,6 +182,31 @@ a press on plain ground is a small hop; a press from 0.14 s before to 0.1 s afte
 meets a rock or root is a bonk (more air for a taller obstacle and better timing); a press
 at a kicker or drop lip adds the hop, up to 0.12 s late. `input.jump` is the button's held
 state; the sim finds the press. Motor tests ride with `sim.obstacles = false`.
+
+**Friends** (`rider/buddy.js`, pinned by `tests/buddy.test.mjs`). Each friend is a real
+`BoardSim` on the same trail with rules for its throttle and steering, stepped in `tick()`
+beside the player's; `rider/friends.js` gives it a board, a `Rider` and its own character
+instance (a `Skin` drives one body, so `loadRiderSkin(name, who)` builds one per body from a
+file downloaded once; friends' files start after the player's own). Things learned:
+- **The chase camera hides anything straight ahead on the centre line** behind the player's
+  own rider: measured over 6 km, a friend 8 m ahead was clear of them only a quarter of the
+  time. So the friends ride close (5 m and 8.5 m), on opposite sides of the tread with a
+  slow carve, and the camera rides 0.45 m higher while anyone is along (`chase.lift`,
+  `FRIENDS_LIFT` in `main.js`) so they show over the rider's head. Check
+  the four-place friends screenshot (`playtest`) before changing leads, sides or the lift.
+- Measure distance to a person in metres on the ground. The trail parameter `s` is world z,
+  which under-reads on a diagonal: friends "2 m away" by `s` stood 5 m off.
+- A fallen rider is not where their board stopped. Friends go to `rider.root.position`
+  (the `body` argument of `Buddy.step`) and pull up short of it; going to the board had
+  them standing on the player.
+- A friend can go faster than the player's board (`V_MAX`, `ASSIST`) and its `overload` is
+  cleared every step, or it could never get back in front of a rider who did not wait.
+  Friends ignore tread rocks and roots (`sim.obstacles = false`) and their planned falls
+  are a timer (`FALL_EVERY`), never near water; they still hit trees and cabins.
+- A friend gets up without a fade: `Rider.endFall(seconds)` eases every joint from where
+  the body lay to the riding pose. The player's own reset keeps the fade.
+- Friends' boards cast no shadows (11 draws each saved). Two friends cost about 48 draw
+  calls and 62k triangles on Low.
 
 **Sign conventions live in one place**, the header of `physics.js`: heading =
 `(sin yaw, 0, cos yaw)`, increasing yaw turns *left* as seen from behind, board +X is the

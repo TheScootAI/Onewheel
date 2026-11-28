@@ -18,6 +18,8 @@ export class ChaseCamera {
     this.distBase = 3.7;
     this.dist = 3.7;
     this.rise = 0.62; // camera height above the point it looks at: high enough to see the trail past the rider
+    this.lift = 0; // extra height while friends ride ahead, so they show over the rider's shoulders (set by main.js)
+    this.lifted = 0;
     this.target = new THREE.Vector3();
     this.pos = new THREE.Vector3();
     this.shake = 0;
@@ -82,7 +84,8 @@ export class ChaseCamera {
     const allowed = Math.max(1.6, wantDist * block);
     this.dist = allowed < this.dist ? damp(this.dist, allowed, 14, dt) : damp(this.dist, allowed, 2.2, dt);
 
-    const pitchUp = this.rise + this.orbitPitch * this.dist * 0.6;
+    this.lifted = this.inited ? damp(this.lifted, this.lift, 2, dt) : this.lift;
+    const pitchUp = this.rise + this.lifted + this.orbitPitch * this.dist * 0.6;
     let px = focus.x - sn * this.dist;
     let pz = focus.z - cs * this.dist;
     let py = focus.y + pitchUp + (this.dist - 3.7) * 0.2;

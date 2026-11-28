@@ -9,7 +9,7 @@
 
 import * as THREE from 'three';
 import { WHEEL_R, PAD_TOP, PAD_Z } from './dims.js';
-import { clamp, damp } from '../util.js';
+import { clamp, damp, smoothstep } from '../util.js';
 import { Ragdoll, JOINTS } from './ragdoll.js';
 import { mergeStatic } from './merge.js';
 
@@ -71,12 +71,13 @@ function solveIK(root, end, a, b, pole, out) {
 }
 
 export class Rider {
-  constructor() {
+  /** @param look optional mannequin colours ({ jacket }), so friends do not all wear the same hoodie */
+  constructor(look = {}) {
     this.root = new THREE.Group();
     this.root.name = 'rider';
 
     const skin = new THREE.MeshStandardMaterial({ color: 0xc58c6a, roughness: 0.7 });
-    const jacket = new THREE.MeshStandardMaterial({ color: 0xc8501e, roughness: 0.85 });
+    const jacket = new THREE.MeshStandardMaterial({ color: look.jacket ?? 0xc8501e, roughness: 0.85 });
     const pants = new THREE.MeshStandardMaterial({ color: 0x323d52, roughness: 0.92 });
     const shoe = new THREE.MeshStandardMaterial({ color: 0x1a1a1c, roughness: 0.8 });
     const sole = new THREE.MeshStandardMaterial({ color: 0x2b2622, roughness: 0.95 }); // dark gum rubber
@@ -208,6 +209,11 @@ export class Rider {
     // wipe-out state: the joints are handed to a ragdoll (see ragdoll.js)
     this.ragdoll = new Ragdoll();
     this.fall = { active: false, calm: 0 };
+    // getting up without a cut (endFall(seconds)): joints ease from where the body lay to the riding pose
+    this.rise = 0;
+    this.riseT = 1;
+    this.from = Object.fromEntries(JOINTS.map((n) => [n, v()]));
+    this.to = Object.fromEntries(JOINTS.map((n) => [n, v()]));
   }
 
   /** Replace the mannequin with a rigged character (see skin.js). */
@@ -279,6 +285,7 @@ export class Rider {
       this.root.position.set(sim.x, sim.y, sim.z);
       this.root.rotation.set(0, sim.yaw, 0);
       this._pose(sim, dt);
+      if (this.rise > 0) this._rise(dt);
     }
     this._place();
   }
@@ -399,15 +406,30 @@ export class Rider {
     }
   }
 
+  /** Blend from where the body lay to the solved riding pose (see endFall). */
+  _rise(dt) {
+    this.rise -= dt;
+    const k = smoothstep(0, 1, 1 - Math.max(0, this.rise) / this.riseT);
+    this.root.updateMatrix();
+    for (const name of JOINTS) this.to[name].copy(this.j[name]).applyMatrix4(this.root.matrix).lerpVectors(this.from[name], this.to[name], k);
+    this._jointsFromWorld(this.to);
+  }
+
   /** Read the joints back from the ragdoll, relative to the pelvis. */
   _jointsFromRagdoll() {
+    const rag = this.ragdoll;
+    for (const name of JOINTS) rag.get(name, this.to[name]);
+    this._jointsFromWorld(this.to);
+  }
+
+  /** Take every joint from world positions: the root goes to the pelvis and the frames are rebuilt. */
+  _jointsFromWorld(W) {
     const J = this.j;
     const M = this.m;
-    const rag = this.ragdoll;
     const root = this.root;
-    rag.get('pelvis', root.position);
+    root.position.copy(W.pelvis);
     root.quaternion.identity();
-    for (const name of JOINTS) rag.get(name, J[name]).sub(root.position);
+    for (const name of JOINTS) J[name].copy(W[name]).sub(root.position);
 
     J.spine.subVectors(J.neck, J.pelvis).normalize();
     J.rP.subVectors(J.hipR, J.hipL).normalize();
@@ -466,7 +488,12 @@ export class Rider {
     return out.set(sim.x, sim.y + CHEST_H, sim.z);
   }
 
-  endFall() {
+  /** Back on the board. @param rise seconds to ease up from where the body lies (0: at once, behind a fade) */
+  endFall(rise = 0) {
+    if (rise > 0 && this.fall.active) {
+      for (const name of JOINTS) this.from[name].copy(this.j[name]).add(this.root.position);
+      this.rise = this.riseT = rise;
+    } else this.rise = 0;
     this.fall.active = false;
     this.armL.set(0, 0, 0);
     this.armR.set(0, 0, 0);

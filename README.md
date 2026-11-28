@@ -11,7 +11,7 @@ Play it: https://thescootai.github.io/Onewheel/ (once GitHub Pages is enabled, s
 ```bash
 npm install
 npm run dev      # http://localhost:5173
-npm test         # headless tests: ride feel, steering, jumps, ragdoll, world (0.5 s)
+npm test         # headless tests: ride feel, steering, jumps, ragdoll, friends, world (a few seconds)
 npm run build    # static site in dist/
 ```
 
@@ -24,8 +24,8 @@ Enable it once under Settings → Pages → Build and deployment → Source: **G
 
 The title screen shows the build id (short commit) so you can tell which version a page is
 running. A first visit on a phone (Low detail) downloads about 6.5 MB before the title screen appears
-and about 13 MB in all; High and Ultra use the full-size ground textures (about 21 MB in
-all). The loading screen counts the files as they arrive, the rider character and the
+and about 15 MB in all with two friends along; High and Ultra use the full-size ground
+textures (about 23 MB in all). The loading screen counts the files as they arrive, the rider character and the
 undergrowth props arrive after the menu is up, and later visits start from the browser
 cache.
 
@@ -50,6 +50,13 @@ and you go for a swim.
 Leaves, boughs, bushes, ferns and grass bend out of the way as you ride through them and
 spring back behind you.
 
+### Friends
+
+Pick up to two riders to come along (the **With** row on the title screen; none selected is
+a solo ride). It is not a race. They ride a little ahead of you, stop and wait when you
+stop, and ride back to you when you wipe out. Now and then one of them comes off too: wait
+for them, or carry on and they will get up, catch you and take the front again.
+
 ## Controls
 
 | Input | Action |
@@ -67,7 +74,7 @@ spring back behind you.
 | Gamepad | Left stick: up/down speed. Right stick: left/right steer. Triggers also accelerate / brake. A or RB jumps. Sticks never move the camera |
 
 The title screen also picks the **rider** (Michelle by default, Rootbeer, Trooper, Gent, or the
-built-in mannequin) and the **detail** preset (Low, Medium, High, Ultra). Low turns off
+built-in mannequin), the **friends** who ride with you, and the **detail** preset (Low, Medium, High, Ultra). Low turns off
 anti-aliasing, bloom, light shafts and ground parallax. If the device cannot hold the
 chosen preset the game sheds load by itself, effects first and sharpness last, and
 remembers what worked.
@@ -112,6 +119,10 @@ a nosedive if you hold full lean through the pushback for a couple of seconds.
 - `skin.js` drives a rigged, textured character from those joints (any humanoid with
   Mixamo-style bone names), measuring the character's proportions so its feet stay on
   the pads.
+- `buddy.js` is a friend's riding brain: a second `BoardSim` on the same trail whose
+  throttle and steering follow simple rules (lead, wait, go back to a fallen rider, fall
+  off now and then, chase and retake the front). `friends.js` gives each one a board, a
+  body and a character.
 - `ragdoll.js` takes over in a wipe-out: every joint becomes a Verlet particle held by
   bone, bracing and joint-limit constraints, colliding with terrain, trunks and rocks.
 - `board.js` and `dust.js` build the board and the tyre dust; `dims.js` holds the
@@ -141,6 +152,7 @@ meshes and their distant billboards stay in step.
   (`run(seconds, opts)`, `view(from, to)`).
 - URL parameters: `?play` skips the menu, `?z=1600` starts further along, `?auto` rides on
   autopilot, `?q=low|medium|high|ultra` forces a preset, `?rider=<name>` forces a rider,
+  `?friends=trooper,gent` picks who rides along (`?friends=` for nobody),
   `?nopost` bypasses post-processing.
 
 ### Assets

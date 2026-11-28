@@ -1,0 +1,153 @@
+// A friend riding with you. Not a race: buddies lead the way a little ahead, wait when you
+// stop, ride back to you when you fall, and now and then take a tumble themselves. If you
+// do not wait for one who is down, they get up, chase you and take the front again.
+//
+// A buddy is a real BoardSim on the same trail, steered by the rules below. No three.js
+// here (tests/buddy.test.mjs rides it headless); main.js gives each one a board and a body.
+//
+//   lead     ride `lead` metres ahead of the player, matching their speed; stop and wait
+//            if they stop or drop far behind
+//   chase    behind the player (after a fall): ride faster than them until back in front
+//   return   the player is down: turn round, ride back along the trail, stop beside them
+//   down     wiped out; stays down DOWN_TIME, then gets back on where it fell
+
+import { BoardSim, steerToward } from './physics.js';
+import { nearestTrail, trailDX, trailX, waterAt } from '../world/land.js';
+import { clamp, makeRng, wrapAngle } from '../util.js';
+
+const DOWN_TIME = 3.6; // s on the ground after a fall
+const V_MAX = 12.2; // m/s: a touch quicker than the player can go, or they could never catch up
+const V_CHASE = 2.6; // m/s faster than the player while catching up
+const V_RETURN = 3.6; // m/s riding back to a fallen player
+const V_TURN = 1.3; // m/s while turning round on the spot
+const ASSIST = 3.2; // m/s^2 the buddy can add beyond what its motor gives (see _drive)
+const FALL_EVERY = [80, 210]; // s of riding between a buddy's own wipe-outs
+const TOO_FAR = 140; // m from the player: put the buddy back where it belongs, out of sight
+
+const _b = { s: 0, d: 0 };
+const _p = { s: 0, d: 0 };
+
+export class Buddy {
+  /** @param index 0 or 1: sets how far ahead and which side of the tread this buddy keeps */
+  constructor(index, colliders = []) {
+    // Close enough, and far enough to either side of the tread, to be seen past the player's own
+    // rider: the chase camera looks straight up the trail, so anything further ahead on the centre
+    // line is hidden behind them.
+    this.lead = index === 0 ? 5 : 8.5;
+    this.side = index === 0 ? -0.55 : 0.55;
+    this.phase = index * 2.4; // they carve a little, out of step with each other
+    this.stand = index === 0 ? 2.6 : 4.2; // m from a fallen player to pull up at
+    this.sim = new BoardSim(colliders, 0);
+    this.sim.obstacles = false; // friends float over the small stuff: it keeps the group together
+    this.state = 'lead';
+    this.down = 0;
+    this.gap = this.lead; // metres ahead of the player along the trail (negative = behind)
+    this.rng = makeRng(977 + index * 131);
+    this.nextFall = this._fallIn();
+    this.input = { thr: 0, steer: 0, jump: false };
+    this.onFall = null; // (cause): the body should ragdoll
+    this.onUp = null; // back on the board
+    this.sim.onCrash = (cause) => {
+      this.state = 'down';
+      this.down = DOWN_TIME;
+      if (this.onFall) this.onFall(cause);
+    };
+  }
+  _fallIn() {
+    return FALL_EVERY[0] + this.rng() * (FALL_EVERY[1] - FALL_EVERY[0]);
+  }
+
+  /** Stand the buddy on the trail at its place ahead of the player. */
+  place(player) {
+    nearestTrail(player.x, player.z, _p);
+    this.sim.reset(_p.s + this.lead);
+    this.state = 'lead';
+    this.gap = this.lead;
+    if (this.onUp) this.onUp();
+  }
+
+  /**
+   * Advance one physics step.
+   * @param player the player's BoardSim
+   * @param body where the player is ({x, z}): their board, or after a fall wherever they ended up lying
+   */
+  step(dt, player, body = player) {
+    const sim = this.sim;
+    const inp = this.input;
+    if (this.state === 'down') {
+      inp.thr = inp.steer = 0;
+      sim.step(dt, inp);
+      this.down -= dt;
+      if (this.down <= 0) {
+        sim.respawn();
+        this.state = 'chase';
+        if (this.onUp) this.onUp();
+      }
+      return;
+    }
+    nearestTrail(sim.x, sim.z, _b);
+    nearestTrail(player.x, player.z, _p);
+    const gap = (this.gap = _b.s - _p.s);
+    if (Math.abs(gap) > TOO_FAR) return this.place(player);
+    const pv = Math.abs(player.v);
+
+    let aimS; // the trail parameter to steer at
+    let want; // target speed
+    if (player.crashed) {
+      // come to them: back down the trail (or up it, if we were behind) and stop alongside
+      this.state = 'return';
+      // (measured in metres on the ground: the trail parameter is z, which under-reads on a diagonal)
+      // The fallen rider is rarely where the board stopped: go to the rider, and never over them.
+      const far = Math.hypot(sim.x - body.x, sim.z - body.z);
+      const along = _b.s - nearestTrail(body.x, body.z, _p).s;
+      const dir = along > 0 ? -1 : 1;
+      aimS = _b.s + dir * 4;
+      want = far > this.stand && Math.abs(along) > 1.5 ? Math.min(V_RETURN, 0.8 + (far - this.stand) * 0.8) : 0;
+    } else {
+      const err = gap - this.lead; // > 0: further ahead than we mean to be
+      this.state = gap < 1 ? 'chase' : 'lead';
+      aimS = _b.s + 3.5 + Math.abs(sim.v) * 0.75;
+      want = pv - err * 0.55;
+      if (this.state === 'chase') want = Math.max(want, pv + V_CHASE);
+      // a stopped or distant player is waited for
+      if ((pv < 0.4 && err > -1.5) || err > 22) want = 0;
+      want = clamp(want, 0, V_MAX);
+    }
+    // steer at the aim point, keeping to our side of the tread
+    const dx = trailDX(aimS);
+    const inv = 1 / Math.sqrt(1 + dx * dx);
+    const side = this.side + 0.2 * Math.sin(aimS / 7 + this.phase);
+    const ax = trailX(aimS) + inv * side;
+    const az = aimS - dx * inv * side;
+    const yawErr = wrapAngle(Math.atan2(ax - sim.x, az - sim.z) - sim.yaw);
+    // waiting, but facing back down the trail (they came to help): roll round to face the way on
+    if (want === 0 && this.state !== 'return' && Math.abs(yawErr) > 0.5) want = V_TURN;
+    inp.steer = want > 0.05 || Math.abs(sim.v) > 0.3 ? steerToward(yawErr) : 0;
+    // turning round is done slowly, and never carried into the water beside the trail
+    want = Math.max(Math.min(want, V_TURN), want * clamp(1.35 - Math.abs(yawErr), 0.12, 1));
+    if (Math.abs(_b.d) > 1.4 && waterAt(sim.x + Math.sin(sim.yaw) * 1.5, sim.z + Math.cos(sim.yaw) * 1.5) < 0.6) want = 0;
+    this._drive(dt, want);
+
+    // everybody comes off sometimes
+    if (this.state !== 'return' && sim.grounded && sim.v > 4.5) {
+      this.nextFall -= dt;
+      if (this.nextFall <= 0) {
+        this.nextFall = this._fallIn();
+        if (waterAt(sim.x, sim.z) > 8) sim.crash(this.rng() < 0.5 ? 'nosedive' : 'rock');
+      }
+    }
+  }
+
+  /** Lean for a target speed, and step. */
+  _drive(dt, want) {
+    const sim = this.sim;
+    const inp = this.input;
+    inp.thr = clamp((want - sim.v) * 0.7, -1, 0.85);
+    sim.step(dt, inp);
+    if (sim.crashed) return;
+    // A buddy is a better rider than its motor: it may run past the speed the player's board
+    // tops out at (or it could never get back in front), and it does not nosedive doing it.
+    sim.overload = 0;
+    if (sim.grounded && want > sim.v + 0.4) sim.v += Math.min(want - sim.v, ASSIST * dt);
+  }
+}

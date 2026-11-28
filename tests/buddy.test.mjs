@@ -1,0 +1,120 @@
+// Friends on the ride (src/rider/buddy.js). The owner: "It is not a race, we are friends
+// on an adventure ride together. They are a little ahead of me the whole time. Come to you
+// when you fall ... maybe they even fall once in a while and if I don't wait for them they
+// will catch up eventually and get back in front."
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { BoardSim } from '../src/rider/physics.js';
+import { Buddy } from '../src/rider/buddy.js';
+import { nearestTrail, trailHeading } from '../src/world/land.js';
+import { autopilotSteer, cruise, DT } from './helpers.mjs';
+
+/** A player on autopilot with two buddies. `speed(t)` is the player's target speed. */
+function group(start, falls = false) {
+  const player = new BoardSim([], start);
+  const buddies = [new Buddy(0), new Buddy(1)];
+  for (const b of buddies) {
+    b.place(player);
+    if (!falls) b.nextFall = Infinity;
+  }
+  const run = (seconds, speed, each, body) => {
+    for (let t = 0; t < seconds; t += DT) {
+      if (!player.crashed) player.step(DT, { thr: cruise(typeof speed === 'function' ? speed(t) : speed)(player), steer: autopilotSteer(player) });
+      else player.step(DT, { thr: 0, steer: 0 });
+      for (const b of buddies) b.step(DT, player, body);
+      if (each) each(t);
+    }
+  };
+  return { player, buddies, run };
+}
+const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+
+test('buddies ride a little ahead at any speed, one behind the other, and stay on the trail', () => {
+  for (const speed of [3, 7, 10.5]) {
+    const g = group(100);
+    g.run(8, speed);
+    let minGap = Infinity;
+    let maxGap = -Infinity;
+    let off = 0;
+    g.run(45, speed, () => {
+      for (const b of g.buddies) {
+        minGap = Math.min(minGap, b.gap);
+        maxGap = Math.max(maxGap, b.gap);
+        off = Math.max(off, Math.abs(nearestTrail(b.sim.x, b.sim.z, {}).d));
+        assert.equal(b.sim.crashed, false, `${speed} m/s: a buddy wiped out (${b.sim.crashCause})`);
+      }
+    });
+    assert.ok(minGap > 2.5 && maxGap < 18, `${speed} m/s: between ${minGap.toFixed(1)} and ${maxGap.toFixed(1)} m ahead`);
+    assert.ok(off < 1.5, `${speed} m/s: a buddy strayed ${off.toFixed(2)} m from the centre line`);
+    assert.ok(g.buddies[1].gap > g.buddies[0].gap, 'in file, not on top of each other');
+  }
+});
+
+test('when you stop, they stop a little way ahead and wait; when you go, they go', () => {
+  const g = group(700);
+  g.run(12, 7);
+  g.run(14, 0);
+  for (const b of g.buddies) {
+    assert.ok(Math.abs(b.sim.v) < 0.3, `still rolling at ${b.sim.v.toFixed(2)} m/s`);
+    assert.ok(b.gap > 4 && b.gap < 30, `waiting ${b.gap.toFixed(1)} m ahead`);
+  }
+  g.run(12, 7);
+  for (const b of g.buddies) assert.ok(b.sim.v > 5 && b.gap > 3, 'off again, in front');
+});
+
+test('when you fall, they come back to you; when you are up, they lead again', () => {
+  const g = group(250);
+  g.run(12, 7);
+  g.player.crash('rock');
+  // the rider is thrown clear of the board: the friends come to the rider, and stop short of them
+  const body = { x: g.player.x + Math.sin(g.player.yaw) * 4, z: g.player.z + Math.cos(g.player.yaw) * 4 };
+  let closest = Infinity;
+  g.run(14, 0, () => (closest = Math.min(closest, ...g.buddies.map((b) => dist(b.sim, body)))), body);
+  assert.ok(closest > 1.5, `a friend rode within ${closest.toFixed(1)} m of the fallen rider`);
+  for (const b of g.buddies) {
+    assert.equal(b.state, 'return');
+    assert.ok(dist(b.sim, body) < 6.5, `${dist(b.sim, body).toFixed(1)} m from the fallen rider`);
+    assert.ok(Math.abs(b.sim.v) < 0.4, 'and standing by');
+    assert.equal(b.sim.crashed, false);
+  }
+  g.player.respawn();
+  // up again but not moving yet: they turn to face the way on, and wait
+  g.run(6, 0);
+  for (const b of g.buddies) {
+    const facing = Math.cos(b.sim.yaw - trailHeading(nearestTrail(b.sim.x, b.sim.z, {}).s));
+    assert.ok(facing > 0.9 && Math.abs(b.sim.v) < 0.3 && b.gap > 2, `waiting ahead, facing up the trail (${facing.toFixed(2)}, ${b.gap.toFixed(1)} m)`);
+  }
+  g.run(18, 7);
+  for (const b of g.buddies) assert.ok(b.gap > 3 && b.gap < 24 && b.state === 'lead', `back in front (${b.gap.toFixed(1)} m, ${b.state})`);
+});
+
+test('a buddy who falls gets up, catches a rider who did not wait, and takes the front again', () => {
+  for (const speed of [7, 10.5]) {
+    const g = group(1200);
+    g.run(10, speed);
+    const b = g.buddies[0];
+    let fell = '';
+    b.onFall = (cause) => (fell = cause);
+    b.sim.crash('rock');
+    assert.equal(fell, 'rock');
+    assert.equal(b.state, 'down');
+    let behind = 0;
+    let backInFront = null;
+    g.run(70, speed, (t) => {
+      behind = Math.min(behind, b.gap);
+      if (backInFront === null && b.state === 'lead' && b.gap > 4) backInFront = t;
+    });
+    assert.ok(behind < -10, `${speed} m/s: the rider got ${(-behind).toFixed(0)} m ahead while the buddy was down`);
+    assert.ok(backInFront !== null && backInFront < 60, `${speed} m/s: back in front after ${backInFront?.toFixed(0)} s`);
+    assert.equal(b.sim.crashed, false);
+  }
+});
+
+test('left to themselves they come off now and then, and the group still holds together', () => {
+  const g = group(100, true);
+  let falls = 0;
+  for (const b of g.buddies) b.onFall = () => falls++;
+  g.run(600, 7.5);
+  assert.ok(falls >= 2 && falls <= 16, `${falls} buddy wipe-outs in ten minutes`);
+  for (const b of g.buddies) assert.ok(Math.abs(b.gap) < 60, `a buddy is ${b.gap.toFixed(0)} m away after ten minutes`);
+});
