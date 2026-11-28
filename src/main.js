@@ -127,7 +127,7 @@ async function boot() {
   const chase = new ChaseCamera(camera, forest);
   chase.snap(sim);
   const input = new Input(canvas);
-  input.onTouchStick = (t) => hud.stick(t);
+  input.onTouchStick = (i, t) => hud.stick(i, t);
   const sound = new Sound();
   const post = params.has('nopost') ? null : new Post(renderer, scene, camera, quality);
 
@@ -289,7 +289,7 @@ async function boot() {
   }
 
   function update(dt) {
-    input.poll();
+    input.poll(dt);
     handleActions();
     // game time stands still while paused; everything time-driven uses simDt
     const simDt = state === 'paused' ? 0 : dt;
@@ -333,7 +333,7 @@ async function boot() {
 
   // test / debug hooks (see tools/shot.cjs)
   window.__tf = {
-    sim, rider, chase, forest, cover, renderer, auto,
+    sim, rider, chase, forest, cover, renderer, auto, input,
     /** draw one frame from a free camera at `from` looking at `to` ([x, y, z] each) */
     view(from, to) {
       camera.position.fromArray(from);

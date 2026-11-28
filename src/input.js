@@ -2,8 +2,21 @@
 //   thr   -1..1  lean back .. lean forward
 //   steer -1..1  carve left .. carve right
 // plus camera orbit / zoom deltas and a few one-shot actions.
+//
+// Gamepad sticks and the two on-screen touch sticks share ONE mapping, in _sticks():
+//   left stick    up / down    = speed (lean)     left / right = look around
+//   right stick   left / right = steer            up / down    = camera height
+// The owner asked for exactly this; tests/input.test.mjs pins it.
 
 import { clamp } from './util.js';
+
+const LOOK_RATE = 2.4; // rad/s of camera orbit at full stick
+const PITCH_RATE = 1.8; // rad/s of camera height at full stick
+const TOUCH_R = 70; // px of thumb travel for full deflection
+const DEADZONE = 0.12;
+
+const deadzone = (v) => (Math.abs(v) < DEADZONE ? 0 : (v - Math.sign(v) * DEADZONE) / (1 - DEADZONE));
+const newTouchStick = () => ({ id: null, x0: 0, y0: 0, x: 0, y: 0, active: false });
 
 export class Input {
   constructor(canvas) {
@@ -15,9 +28,9 @@ export class Input {
     this.orbitY = 0;
     this.zoom = 0;
     this.actions = [];
-    this.touch = { id: null, x0: 0, y0: 0, x: 0, y: 0, active: false };
-    this.camTouch = { id: null, x: 0, y: 0 };
-    this.onTouchStick = null;
+    // on-screen sticks: [0] under the left thumb, [1] under the right
+    this.touchSticks = [newTouchStick(), newTouchStick()];
+    this.onTouchStick = null; // (index, stick) => void, for the HUD
 
     addEventListener('keydown', (e) => {
       if (e.repeat) return;
@@ -57,68 +70,70 @@ export class Input {
 
   _touchStart(e) {
     this.canvas.setPointerCapture(e.pointerId);
-    if (e.clientX < innerWidth * 0.5 && this.touch.id === null) {
-      Object.assign(this.touch, { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, active: true });
-    } else if (this.camTouch.id === null) {
-      Object.assign(this.camTouch, { id: e.pointerId, x: e.clientX, y: e.clientY });
-    }
-    if (this.onTouchStick) this.onTouchStick(this.touch);
+    const i = e.clientX < innerWidth * 0.5 ? 0 : 1;
+    const t = this.touchSticks[i];
+    if (t.id !== null) return;
+    Object.assign(t, { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, active: true });
+    if (this.onTouchStick) this.onTouchStick(i, t);
   }
   _touchMove(e) {
-    if (e.pointerId === this.touch.id) {
-      this.touch.x = e.clientX;
-      this.touch.y = e.clientY;
-      if (this.onTouchStick) this.onTouchStick(this.touch);
-    } else if (e.pointerId === this.camTouch.id) {
-      this.orbitX -= (e.clientX - this.camTouch.x) * 0.006;
-      this.orbitY += (e.clientY - this.camTouch.y) * 0.005;
-      this.camTouch.x = e.clientX;
-      this.camTouch.y = e.clientY;
-    }
+    const i = this.touchSticks.findIndex((t) => t.id === e.pointerId);
+    if (i < 0) return;
+    const t = this.touchSticks[i];
+    t.x = e.clientX;
+    t.y = e.clientY;
+    if (this.onTouchStick) this.onTouchStick(i, t);
   }
   _touchEnd(e) {
-    if (e.pointerId === this.touch.id) {
-      this.touch.id = null;
-      this.touch.active = false;
-      if (this.onTouchStick) this.onTouchStick(this.touch);
-    } else if (e.pointerId === this.camTouch.id) this.camTouch.id = null;
+    const i = this.touchSticks.findIndex((t) => t.id === e.pointerId);
+    if (i < 0) return;
+    const t = this.touchSticks[i];
+    t.id = null;
+    t.active = false;
+    if (this.onTouchStick) this.onTouchStick(i, t);
   }
 
-  /** Call once per frame. */
-  poll() {
+  /**
+   * The one stick mapping. All four values are -1..1 with right and UP positive.
+   * Lean and steer are added to `out`; camera motion goes straight to orbitX / orbitY.
+   */
+  _sticks(lx, ly, rx, ry, dt, out) {
+    out.thr += ly;
+    out.steer += rx;
+    this.orbitX -= lx * LOOK_RATE * dt; // stick right = look to the right
+    this.orbitY += ry * PITCH_RATE * dt; // stick up = camera higher
+  }
+
+  /** Call once per frame with the frame time, so stick camera speed does not depend on frame rate. */
+  poll(dt = 1 / 60) {
     const k = this.keys;
-    let thr = 0;
-    let steer = 0;
-    if (k.has('KeyW') || k.has('ArrowUp')) thr += 1;
-    if (k.has('KeyS') || k.has('ArrowDown')) thr -= 1;
-    if (k.has('KeyD') || k.has('ArrowRight')) steer += 1;
-    if (k.has('KeyA') || k.has('ArrowLeft')) steer -= 1;
+    const o = { thr: 0, steer: 0 };
+    if (k.has('KeyW') || k.has('ArrowUp')) o.thr += 1;
+    if (k.has('KeyS') || k.has('ArrowDown')) o.thr -= 1;
+    if (k.has('KeyD') || k.has('ArrowRight')) o.steer += 1;
+    if (k.has('KeyA') || k.has('ArrowLeft')) o.steer -= 1;
     // Shift = gentle lean for fine control
     if (k.has('ShiftLeft') || k.has('ShiftRight')) {
-      thr *= 0.5;
-      steer *= 0.5;
+      o.thr *= 0.5;
+      o.steer *= 0.5;
     }
 
-    if (this.touch.active) {
-      const R = 70;
-      steer += clamp((this.touch.x - this.touch.x0) / R, -1, 1);
-      thr += clamp(-(this.touch.y - this.touch.y0) / R, -1, 1);
-    }
+    // touch: screen y grows downward, so flip it to make up positive
+    const [tl, tr] = this.touchSticks;
+    const tx = (t) => (t.active ? clamp((t.x - t.x0) / TOUCH_R, -1, 1) : 0);
+    const ty = (t) => (t.active ? clamp(-(t.y - t.y0) / TOUCH_R, -1, 1) : 0);
+    this._sticks(tx(tl), ty(tl), tx(tr), ty(tr), dt, o);
 
     const pads = navigator.getGamepads ? navigator.getGamepads() : [];
     for (const gp of pads) {
       if (!gp) continue;
-      const dz = (v) => (Math.abs(v) < 0.12 ? 0 : (v - Math.sign(v) * 0.12) / 0.88);
-      // left stick: up / down = speed, left / right = look around
-      // right stick: left / right = steer, up / down = camera height
-      thr += -dz(gp.axes[1] || 0);
-      steer += dz(gp.axes[2] || 0);
+      // standard layout: axes 0,1 = left stick, 2,3 = right stick, y grows downward
+      const ax = (i) => deadzone(gp.axes[i] || 0);
+      this._sticks(ax(0), -ax(1), ax(2), -ax(3), dt, o);
       // triggers as throttle / brake too
       const rt = gp.buttons[7] ? gp.buttons[7].value : 0;
       const lt = gp.buttons[6] ? gp.buttons[6].value : 0;
-      thr += rt - lt;
-      this.orbitX -= dz(gp.axes[0] || 0) * 0.04;
-      this.orbitY += dz(gp.axes[3] || 0) * 0.03;
+      o.thr += rt - lt;
       const pressed = (i) => gp.buttons[i] && gp.buttons[i].pressed;
       const edge = (i, name) => {
         const key = 'gp' + i;
@@ -130,8 +145,8 @@ export class Input {
       edge(9, 'pause');
       break;
     }
-    this.thr = clamp(thr, -1, 1);
-    this.steer = clamp(steer, -1, 1);
+    this.thr = clamp(o.thr, -1, 1);
+    this.steer = clamp(o.steer, -1, 1);
   }
 
   takeActions() {

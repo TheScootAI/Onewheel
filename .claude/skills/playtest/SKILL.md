@@ -16,7 +16,8 @@ npm test
 ```
 
 Covers ride feel (top speed, pushback, nosedive, coasting), steering direction forward
-and switch, jumps, obstacle crashes, the ragdoll and the world functions. If you changed
+and switch, jumps, obstacle crashes, the ragdoll, the world functions and which stick
+does what (gamepad and touch). If you changed
 behaviour on purpose, update the expectation in `tests/` in the same change.
 
 ## 2. Screenshots (anything you can see)
@@ -55,6 +56,7 @@ t.view([x, y, z], [tx, ty, tz]);         // one frame from a free camera
 t.chase.distBase = 2.6;                  // camera distance; t.chase.orbit = radians to look around
 t.sim                                    // BoardSim: v, x, z, crashed, crashCause, pushback...
 t.rider, t.forest.stats, t.cover.layers, t.renderer
+t.input                                  // Input: call t.input.poll(1/60) to read sticks held via CDP touch events
 ```
 
 Recipes:

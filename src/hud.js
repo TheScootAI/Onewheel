@@ -9,7 +9,7 @@ export class Hud {
     this.el = {
       hud: $('hud'), spd: $('spd'), unit: $('unit'), batt: $('batt'), battPct: $('battPct'), dist: $('dist'), warn: $('warn'),
       lean: $('leanDot'), hint: $('hint'), fps: $('fps'), menu: $('menu'), loading: $('loading'), loadBar: $('loadBar'), loadText: $('loadText'),
-      fade: $('fade'), stick: $('stick'), menuSub: $('menuSub'),
+      fade: $('fade'), sticks: [$('stickL'), $('stickR')], menuSub: $('menuSub'),
     };
     this.metric = false;
     try {
@@ -48,8 +48,9 @@ export class Hud {
     this.showFps = !this.showFps;
     this.el.fps.style.display = this.showFps ? 'block' : 'none';
   }
-  stick(t) {
-    const s = this.el.stick;
+  /** Draw on-screen stick i (0 left thumb, 1 right thumb). */
+  stick(i, t) {
+    const s = this.el.sticks[i];
     if (!t.active) {
       s.style.display = 'none';
       return;

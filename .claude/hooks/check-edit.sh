@@ -1,7 +1,7 @@
 #!/bin/bash
 # PostToolUse hook (Edit / Write). Reads the hook JSON on stdin.
 #   * any edited .js / .mjs / .cjs file is syntax-checked;
-#   * edits to code the headless tests cover (physics, ragdoll, land, util, the tests
+#   * edits to code the headless tests cover (physics, ragdoll, land, util, input, the tests
 #     themselves) run `npm test` (about half a second).
 # On failure it exits 2 with the reason on stderr, which Claude Code feeds back to Claude.
 set -uo pipefail
@@ -23,7 +23,7 @@ if ! out=$(node --check "$f" 2>&1); then
 fi
 
 case "$f" in
-  */src/rider/physics.js | */src/rider/ragdoll.js | */src/rider/dims.js | */src/world/land.js | */src/util.js | */tests/*)
+  */src/rider/physics.js | */src/rider/ragdoll.js | */src/rider/dims.js | */src/world/land.js | */src/util.js | */src/input.js | */tests/*)
     [ -d node_modules ] || exit 0
     if ! out=$(npm test --silent 2>&1); then
       echo "Headless tests failed after editing ${f##*/} (run: npm test):" >&2

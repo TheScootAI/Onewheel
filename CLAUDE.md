@@ -13,7 +13,7 @@ The owner asked for this explicitly.
 | Command | What it does |
 | --- | --- |
 | `npm run dev` | Vite dev server on :5173 |
-| `npm test` | Headless tests (physics, world, ragdoll, helpers). Half a second. |
+| `npm test` | Headless tests (physics, world, ragdoll, input mapping). Half a second. |
 | `npm run build` | Production build into `dist/` (what GitHub Pages serves) |
 | `npm run build:artifact` | Build for the claude.ai artifact: body-only `dist/artifact.html` + `dist/artifact-files.json` |
 | `node tools/shot.cjs <url> <out.png> [waitMs] [w] [h] [js]` | Headless screenshot with software GL |
@@ -37,15 +37,17 @@ edits to code the tests cover. A hook failure message is real: fix it, don't wor
   - Camera is third person only.
   - Board is tuned to a Onewheel **GT-S**: pushback at 22 mph, ~25 mph flat out.
   - Default rider is **Michelle**. Shoe soles on the mannequin are dark, not white.
-  - Gamepad: left stick up/down = speed, left/right = look; right stick left/right =
-    steer, up/down = camera height.
+  - Sticks (gamepad AND the two on-screen touch sticks, one mapping in
+    `Input._sticks()`): left stick up/down = speed, left/right = look; right stick
+    left/right = steer, up/down = camera height. Pinned by `tests/input.test.mjs`.
   - Wipe-outs use the full-body ragdoll, never a canned animation.
 - "Much better graphics" is a standing goal. Real scanned assets beat procedural
   stand-ins; see `add-scanned-asset`.
 
 ## Verifying changes (read this before claiming something works)
 
-1. `npm test` covers physics, land, ragdoll and util. It cannot see anything visual.
+1. `npm test` covers physics, land, ragdoll, util and the stick mapping in `input.js`
+   (with faked browser globals). It cannot see anything visual.
 2. Anything visual needs a screenshot you actually look at. This container has no GPU:
    Chromium renders with SwiftShader at well under 1 fps, so
    - always add `?frames=3` (the render loop stops after N frames) and drive the game

@@ -35,8 +35,8 @@
       #hint { position: absolute; right: max(20px, env(safe-area-inset-right)); bottom: max(20px, env(safe-area-inset-bottom)); font-size: 12px; line-height: 1.7; color: var(--dim); text-align: right; text-shadow: 0 1px 8px rgba(0, 0, 0, 0.6); transition: opacity 0.6s; }
       #hint kbd, .keys kbd { font: inherit; font-weight: 600; color: var(--ink); background: rgba(255, 255, 255, 0.12); border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 4px; padding: 1px 6px; margin: 0 1px; }
       #fps { position: absolute; left: 12px; top: 10px; font: 11px/1.4 ui-monospace, monospace; color: var(--dim); white-space: pre; display: none; }
-      #stick { position: fixed; width: 140px; height: 140px; margin: -70px 0 0 -70px; border-radius: 50%; border: 1.5px solid rgba(255, 255, 255, 0.28); background: rgba(255, 255, 255, 0.05); display: none; pointer-events: none; }
-      #stick i { position: absolute; left: 50%; top: 50%; width: 54px; height: 54px; margin: -27px 0 0 -27px; border-radius: 50%; background: rgba(255, 255, 255, 0.3); }
+      #sticks div { position: fixed; width: 140px; height: 140px; margin: -70px 0 0 -70px; border-radius: 50%; border: 1.5px solid rgba(255, 255, 255, 0.28); background: rgba(255, 255, 255, 0.05); display: none; pointer-events: none; }
+      #sticks i { position: absolute; left: 50%; top: 50%; width: 54px; height: 54px; margin: -27px 0 0 -27px; border-radius: 50%; background: rgba(255, 255, 255, 0.3); }
 
       /* ---------- overlays ---------- */
       .overlay { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px; text-align: center; background: radial-gradient(ellipse at 50% 60%, rgba(8, 12, 9, 0.25), rgba(8, 12, 9, 0.72)); transition: opacity 0.7s; }
@@ -88,7 +88,7 @@
         <kbd>R</kbd> reset &nbsp; <kbd>C</kbd> camera &nbsp; <kbd>M</kbd> sound &nbsp; <kbd>P</kbd> pause
       </div>
     </div>
-    <div id="stick"><i></i></div>
+    <div id="sticks"><div id="stickL"><i></i></div><div id="stickR"><i></i></div></div>
 
     <div id="menu" class="overlay hidden">
       <h1>Trail <em>Float</em></h1>
@@ -102,8 +102,9 @@
         <span>drag / wheel</span><span>look around / zoom</span>
       </div>
       <div class="keys touch">
-        <span>left thumb</span><span>drag up to go, down to brake, sideways to carve</span>
-        <span>right thumb</span><span>look around</span>
+        <span>left thumb</span><span>up to go, down to brake · sideways looks around</span>
+        <span>right thumb</span><span>sideways steers · up / down moves the camera</span>
+        <span>gamepad</span><span>same two sticks</span>
       </div>
       <div class="row" id="riderPick">
         <span>Rider</span>

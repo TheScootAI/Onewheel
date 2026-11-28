@@ -38,8 +38,8 @@ re-run "Deploy to GitHub Pages" in the Actions tab.
 | `C` | Cycle camera distance |
 | `R` | Reset onto the trail |
 | `M` / `P` / `U` / `F` | Mute / pause / mph↔km/h / frame-rate readout |
-| Touch | Left thumb leans and carves, right thumb looks around |
-| Gamepad | Left stick: up/down speed, left/right look around. Right stick: left/right steer, up/down camera height. Triggers also accelerate / brake |
+| Touch | Two on-screen sticks, same layout as the gamepad. Left thumb: up/down speed, left/right look around. Right thumb: left/right steer, up/down camera height |
+| Gamepad | Left stick: up/down speed, left/right look around. Right stick: left/right steer, up/down camera height (stick up raises the camera). Triggers also accelerate / brake |
 
 The title screen also picks the **rider** (Michelle by default, Trooper, Gent, or the
 built-in mannequin) and the **detail** preset (Low, Medium, High, Ultra). Low turns off
