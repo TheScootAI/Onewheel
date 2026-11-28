@@ -1,6 +1,7 @@
 // The stick layout the owner asked for, pinned for gamepad and touch alike:
-//   left stick    up / down    = speed            left / right = look around
-//   right stick   left / right = steer            up / down    = camera height
+//   left stick    up / down    = speed
+//   right stick   left / right = steer
+// and nothing else: sticks must never move the camera (tried once, rejected as "nuts").
 // input.js only needs a few browser globals, faked here.
 
 import test from 'node:test';
@@ -22,72 +23,64 @@ function makeInput() {
 }
 
 const pad = (axes, buttons = []) => ({ axes, buttons });
-const DT = 1 / 60;
+const state = (input) => [input.thr, input.steer, input.orbitX, input.orbitY];
 
-test('gamepad: left stick up/down is speed, left/right looks around', () => {
+test('gamepad: left stick up/down is speed, right stick left/right steers', () => {
   const { input } = makeInput();
-  pads = [pad([0, -1, 0, 0])]; // left stick pushed up
-  input.poll(DT);
-  assert.equal(input.thr, 1);
-  assert.equal(input.steer, 0);
-  assert.equal(input.orbitX, 0);
+  pads = [pad([0, -1, 0, 0])]; // left stick up
+  input.poll();
+  assert.deepEqual(state(input), [1, 0, 0, 0]);
 
-  pads = [pad([1, 0, 0, 0])]; // left stick pushed right
-  input.poll(DT);
-  assert.equal(input.thr, 0);
-  assert.equal(input.steer, 0, 'the left stick must not steer');
-  assert.ok(input.orbitX < 0, 'negative orbit looks to the right (see camera.js)');
-  assert.equal(input.orbitY, 0);
+  pads = [pad([0, 1, 0, 0])]; // left stick down
+  input.poll();
+  assert.deepEqual(state(input), [-1, 0, 0, 0]);
+
+  pads = [pad([0, 0, 1, 0])]; // right stick right
+  input.poll();
+  assert.deepEqual(state(input), [0, 1, 0, 0]);
+
+  pads = [pad([0, 0, -1, 0])]; // right stick left
+  input.poll();
+  assert.deepEqual(state(input), [0, -1, 0, 0]);
 });
 
-test('gamepad: right stick left/right steers, up/down moves the camera', () => {
+test('gamepad: the other two stick directions do nothing, and never move the camera', () => {
   const { input } = makeInput();
-  pads = [pad([0, 0, 1, 0])]; // right stick pushed right
-  input.poll(DT);
-  assert.equal(input.steer, 1);
-  assert.equal(input.thr, 0, 'the right stick must not change speed');
-  assert.equal(input.orbitX, 0);
+  pads = [pad([1, 0, 0, 0])]; // left stick sideways
+  input.poll();
+  assert.deepEqual(state(input), [0, 0, 0, 0]);
 
-  pads = [pad([0, 0, 0, -1])]; // right stick pushed up
-  input.poll(DT);
-  assert.equal(input.steer, 0);
-  assert.equal(input.thr, 0);
-  assert.ok(input.orbitY > 0, 'stick up raises the camera');
+  pads = [pad([0, 0, 0, -1])]; // right stick up
+  input.poll();
+  assert.deepEqual(state(input), [0, 0, 0, 0]);
+
+  pads = [pad([1, -1, 1, 1])]; // everything at once
+  for (let i = 0; i < 60; i++) input.poll();
+  assert.deepEqual(state(input), [1, 1, 0, 0]);
 });
 
-test('touch: the two thumbs behave exactly like the two gamepad sticks', () => {
+test('touch: left thumb is speed, right thumb steers, nothing moves the camera', () => {
   const { input, touch } = makeInput();
   pads = [];
   touch('pointerdown', 1, 100, 300); // left half of an 800 px wide screen
   touch('pointerdown', 2, 700, 300); // right half
   touch('pointermove', 1, 100, 200); // left thumb up
   touch('pointermove', 2, 800, 300); // right thumb right
-  input.poll(DT);
-  assert.equal(input.thr, 1);
-  assert.equal(input.steer, 1);
-  assert.equal(input.orbitX, 0);
-  assert.equal(input.orbitY, 0);
+  input.poll();
+  assert.deepEqual(state(input), [1, 1, 0, 0]);
 
-  touch('pointermove', 1, 200, 300); // left thumb right
-  touch('pointermove', 2, 700, 200); // right thumb up
-  input.poll(DT);
-  assert.equal(input.thr, 0);
-  assert.equal(input.steer, 0);
-  assert.ok(input.orbitX < 0);
-  assert.ok(input.orbitY > 0);
+  touch('pointermove', 1, 200, 300); // left thumb sideways only
+  touch('pointermove', 2, 700, 200); // right thumb up only
+  for (let i = 0; i < 60; i++) input.poll();
+  assert.deepEqual(state(input), [0, 0, 0, 0]);
 
-  touch('pointerup', 1, 200, 300);
-  touch('pointerup', 2, 700, 200);
-  input.orbitX = input.orbitY = 0;
-  input.poll(DT);
-  assert.deepEqual([input.thr, input.steer, input.orbitX, input.orbitY], [0, 0, 0, 0]);
-});
+  touch('pointermove', 1, 100, 400); // left thumb down
+  touch('pointermove', 2, 600, 300); // right thumb left
+  input.poll();
+  assert.deepEqual(state(input), [-1, -1, 0, 0]);
 
-test('stick camera speed does not depend on frame rate', () => {
-  const a = makeInput().input;
-  const b = makeInput().input;
-  pads = [pad([1, 0, 0, 0])];
-  for (let i = 0; i < 60; i++) a.poll(1 / 60);
-  for (let i = 0; i < 120; i++) b.poll(1 / 120);
-  assert.ok(Math.abs(a.orbitX - b.orbitX) < 1e-9);
+  touch('pointerup', 1, 100, 400);
+  touch('pointerup', 2, 600, 300);
+  input.poll();
+  assert.deepEqual(state(input), [0, 0, 0, 0]);
 });

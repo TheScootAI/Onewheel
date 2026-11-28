@@ -38,8 +38,9 @@ edits to code the tests cover. A hook failure message is real: fix it, don't wor
   - Board is tuned to a Onewheel **GT-S**: pushback at 22 mph, ~25 mph flat out.
   - Default rider is **Michelle**. Shoe soles on the mannequin are dark, not white.
   - Sticks (gamepad AND the two on-screen touch sticks, one mapping in
-    `Input._sticks()`): left stick up/down = speed, left/right = look; right stick
-    left/right = steer, up/down = camera height. Pinned by `tests/input.test.mjs`.
+    `Input._sticks()`): left stick up/down = speed, right stick left/right = steer,
+    and **nothing else**. Sticks moving the camera was tried and rejected ("nuts").
+    Pinned by `tests/input.test.mjs`.
   - Wipe-outs use the full-body ragdoll, never a canned animation.
 - "Much better graphics" is a standing goal. Real scanned assets beat procedural
   stand-ins; see `add-scanned-asset`.

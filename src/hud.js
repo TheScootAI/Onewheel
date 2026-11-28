@@ -67,8 +67,9 @@ export class Hud {
     s.style.display = 'block';
     s.style.left = t.x0 + 'px';
     s.style.top = t.y0 + 'px';
-    const dx = Math.max(-55, Math.min(55, t.x - t.x0));
-    const dy = Math.max(-55, Math.min(55, t.y - t.y0));
+    // each knob only travels along the axis that does something: left = speed, right = steer
+    const dx = i === 1 ? Math.max(-55, Math.min(55, t.x - t.x0)) : 0;
+    const dy = i === 0 ? Math.max(-55, Math.min(55, t.y - t.y0)) : 0;
     s.firstElementChild.style.transform = `translate(${dx}px, ${dy}px)`;
   }
 

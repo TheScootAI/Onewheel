@@ -56,7 +56,7 @@ t.view([x, y, z], [tx, ty, tz]);         // one frame from a free camera
 t.chase.distBase = 2.6;                  // camera distance; t.chase.orbit = radians to look around
 t.sim                                    // BoardSim: v, x, z, crashed, crashCause, pushback...
 t.rider, t.forest.stats, t.cover.layers, t.renderer
-t.input                                  // Input: call t.input.poll(1/60) to read sticks held via CDP touch events
+t.input                                  // Input: call t.input.poll() to read sticks held via CDP touch events
 ```
 
 Recipes:

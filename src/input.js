@@ -4,14 +4,14 @@
 // plus camera orbit / zoom deltas and a few one-shot actions.
 //
 // Gamepad sticks and the two on-screen touch sticks share ONE mapping, in _sticks():
-//   left stick    up / down    = speed (lean)     left / right = look around
-//   right stick   left / right = steer            up / down    = camera height
-// The owner asked for exactly this; tests/input.test.mjs pins it.
+//   left stick    up / down    = speed (lean)
+//   right stick   left / right = steer
+// The other two axes do nothing. They moved the camera for one build and the owner
+// called it "nuts": sticks must never move the camera. tests/input.test.mjs pins this.
+// The camera is only moved by mouse drag / wheel.
 
 import { clamp } from './util.js';
 
-const LOOK_RATE = 2.4; // rad/s of camera orbit at full stick
-const PITCH_RATE = 1.8; // rad/s of camera height at full stick
 const TOUCH_R = 70; // px of thumb travel for full deflection
 const DEADZONE = 0.12;
 
@@ -93,19 +93,14 @@ export class Input {
     if (this.onTouchStick) this.onTouchStick(i, t);
   }
 
-  /**
-   * The one stick mapping. All four values are -1..1 with right and UP positive.
-   * Lean and steer are added to `out`; camera motion goes straight to orbitX / orbitY.
-   */
-  _sticks(lx, ly, rx, ry, dt, out) {
+  /** The one stick mapping: left stick y (up positive) is lean, right stick x is steer. */
+  _sticks(ly, rx, out) {
     out.thr += ly;
     out.steer += rx;
-    this.orbitX -= lx * LOOK_RATE * dt; // stick right = look to the right
-    this.orbitY += ry * PITCH_RATE * dt; // stick up = camera higher
   }
 
-  /** Call once per frame with the frame time, so stick camera speed does not depend on frame rate. */
-  poll(dt = 1 / 60) {
+  /** Call once per frame. */
+  poll() {
     const k = this.keys;
     const o = { thr: 0, steer: 0 };
     if (k.has('KeyW') || k.has('ArrowUp')) o.thr += 1;
@@ -122,14 +117,14 @@ export class Input {
     const [tl, tr] = this.touchSticks;
     const tx = (t) => (t.active ? clamp((t.x - t.x0) / TOUCH_R, -1, 1) : 0);
     const ty = (t) => (t.active ? clamp(-(t.y - t.y0) / TOUCH_R, -1, 1) : 0);
-    this._sticks(tx(tl), ty(tl), tx(tr), ty(tr), dt, o);
+    this._sticks(ty(tl), tx(tr), o);
 
     const pads = navigator.getGamepads ? navigator.getGamepads() : [];
     for (const gp of pads) {
       if (!gp) continue;
-      // standard layout: axes 0,1 = left stick, 2,3 = right stick, y grows downward
+      // standard layout: axis 1 = left stick y (grows downward), axis 2 = right stick x
       const ax = (i) => deadzone(gp.axes[i] || 0);
-      this._sticks(ax(0), -ax(1), ax(2), -ax(3), dt, o);
+      this._sticks(-ax(1), ax(2), o);
       // triggers as throttle / brake too
       const rt = gp.buttons[7] ? gp.buttons[7].value : 0;
       const lt = gp.buttons[6] ? gp.buttons[6].value : 0;

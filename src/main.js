@@ -293,7 +293,7 @@ async function boot() {
   }
 
   function update(dt) {
-    input.poll(dt);
+    input.poll();
     handleActions();
     // game time stands still while paused; everything time-driven uses simDt
     const simDt = state === 'paused' ? 0 : dt;
