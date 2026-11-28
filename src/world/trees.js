@@ -291,13 +291,12 @@ function buildPrototype(def) {
   bLow.setIndex(new THREE.BufferAttribute(bGeo.index.array.slice(0, cut), 1));
   bLow.boundingSphere = bGeo.boundingSphere;
 
-  // --- mid LOD foliage: every other leaf card, enlarged to keep the crown's density
+  // --- thinned foliage: every `step`-th leaf card, enlarged by `grow` to keep the crown's density
   const perLeafVerts = opts.leaves.billboard === 'double' ? 8 : 4;
   const perLeafIdx = opts.leaves.billboard === 'double' ? 12 : 6;
   const leafCount = Math.floor(lp.count / perLeafVerts);
-  const keep = Math.ceil(leafCount / 2);
-  const lLow = new THREE.BufferGeometry();
-  {
+  const thinFoliage = (step, grow) => {
+    const keep = Math.ceil(leafCount / step);
     const P = new Float32Array(keep * perLeafVerts * 3);
     const Nn = new Float32Array(keep * perLeafVerts * 3);
     const U = new Float32Array(keep * perLeafVerts * 2);
@@ -305,31 +304,36 @@ function buildPrototype(def) {
     const I = new Uint16Array(keep * perLeafIdx);
     const srcI = lGeo.index.array;
     const uvA = lGeo.attributes.uv;
-    const GROW = 1.38;
     for (let k = 0; k < keep; k++) {
-      const src = k * 2 * perLeafVerts;
+      const src = k * step * perLeafVerts;
       const dst = k * perLeafVerts;
       let cxs = 0, cys = 0, czs = 0;
       for (let j = 0; j < perLeafVerts; j++) { cxs += lp.getX(src + j); cys += lp.getY(src + j); czs += lp.getZ(src + j); }
       cxs /= perLeafVerts; cys /= perLeafVerts; czs /= perLeafVerts;
       for (let j = 0; j < perLeafVerts; j++) {
         const a = src + j, b = dst + j;
-        P[b * 3] = cxs + (lp.getX(a) - cxs) * GROW;
-        P[b * 3 + 1] = cys + (lp.getY(a) - cys) * GROW;
-        P[b * 3 + 2] = czs + (lp.getZ(a) - czs) * GROW;
+        P[b * 3] = cxs + (lp.getX(a) - cxs) * grow;
+        P[b * 3 + 1] = cys + (lp.getY(a) - cys) * grow;
+        P[b * 3 + 2] = czs + (lp.getZ(a) - czs) * grow;
         Nn[b * 3] = normals.getX(a); Nn[b * 3 + 1] = normals.getY(a); Nn[b * 3 + 2] = normals.getZ(a);
         U[b * 2] = uvA.getX(a); U[b * 2 + 1] = uvA.getY(a);
         C[b * 3] = colors[a * 3]; C[b * 3 + 1] = colors[a * 3 + 1]; C[b * 3 + 2] = colors[a * 3 + 2];
       }
-      for (let j = 0; j < perLeafIdx; j++) I[k * perLeafIdx + j] = srcI[k * 2 * perLeafIdx + j] - src + dst;
+      for (let j = 0; j < perLeafIdx; j++) I[k * perLeafIdx + j] = srcI[k * step * perLeafIdx + j] - src + dst;
     }
-    lLow.setAttribute('position', new THREE.BufferAttribute(P, 3));
-    lLow.setAttribute('normal', new THREE.BufferAttribute(Nn, 3));
-    lLow.setAttribute('uv', new THREE.BufferAttribute(U, 2));
-    lLow.setAttribute('color', new THREE.BufferAttribute(C, 3));
-    lLow.setIndex(new THREE.BufferAttribute(I, 1));
-    lLow.boundingSphere = lGeo.boundingSphere;
-  }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(P, 3));
+    g.setAttribute('normal', new THREE.BufferAttribute(Nn, 3));
+    g.setAttribute('uv', new THREE.BufferAttribute(U, 2));
+    g.setAttribute('color', new THREE.BufferAttribute(C, 3));
+    g.setIndex(new THREE.BufferAttribute(I, 1));
+    g.boundingSphere = lGeo.boundingSphere;
+    return g;
+  };
+  const lLow = thinFoliage(2, 1.38); // mid LOD
+  // What the sun sees: a quarter of the cards at twice the area. A shadow map cannot
+  // resolve individual leaves, so every tree casts with this (and the mid-LOD trunk).
+  const lShadow = thinFoliage(4, 1.9);
 
   const srcBark = tree.branchesMesh.material;
   const srcLeaf = tree.leavesMesh.material;
@@ -368,6 +372,8 @@ function buildPrototype(def) {
     uniforms,
     bark: [bGeo, bLow],
     leaves: [lGeo, lLow],
+    shadowBark: bLow,
+    shadowLeaves: lShadow,
     barkMat: makeBarkMaterial(barkTex, uniforms),
     leafMat: makeLeafMaterial(leafMap, srcLeaf.alphaTest, uniforms),
     barkDepth: makeDepthMaterial(uniforms),

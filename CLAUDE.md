@@ -154,13 +154,55 @@ shader text at boot. Switching preset reloads the page by design.
 everything time-driven. `tick()` advances the sim; `present()` streams the world. The
 debug hook `__tf.run()` calls the same two functions, so tests exercise the real loop.
 
-## Performance budgets (High preset, measured in software, not on a GPU)
+## Performance budgets (measured in software, not on a GPU)
 
-About 260 draw calls and 3.3M triangles per frame including the shadow pass. Things that
-blow the budget fastest: alpha-tested foliage overdraw, instancing a scanned mesh with
-more than ~1,500 triangles by the hundred, and post passes on the multisampled target
-(only the scene itself renders with MSAA; see `post.js`). Scanned props carry a triangle
-budget in `tools/build_props.mjs` for this reason.
+Per frame at `z=420` after 3 s of riding (`renderer.info`, shadow pass included):
+Low about 150 draw calls and 0.93M triangles (0.31M of them shadows), High about 180 calls
+and 2.8M (1.0M shadows). Before view culling of ground cover and the shadow-only tree
+casters it was 1.42M and 4.44M. Things that blow the budget fastest: anything instanced
+around the camera without view culling (ground cover once cost more than the trees, two
+thirds of it off screen), drawing full meshes into the shadow map, alpha-tested foliage
+overdraw, instancing a scanned mesh with more than ~1,500 triangles by the hundred, and
+post passes on the multisampled target (only the scene itself renders with MSAA; see
+`post.js`). Scanned props carry a triangle budget in `tools/build_props.mjs` for this
+reason. To measure, set `info.autoReset = false`, render, read, then render again with
+`renderer.shadowMap.autoUpdate = false` to split colour from shadow.
+
+## What the three.js documentation says that matters here
+
+threejs.org is not reachable from the cloud environment. The API docs are generated from
+the JSDoc in `node_modules/three/src` and `examples/jsm` (exactly our version: read those),
+and the manual is in the three.js GitHub repo (`manual/en/*.html` at tag r180 via
+`raw.githubusercontent.com`). Findings from a review of r187, with what was done:
+
+- **Shadows**: the shadow pass runs inside every `renderer.render(scene, camera)`.
+  `renderer.shadowMap.autoUpdate = false` + `needsUpdate = true` renders the map on chosen
+  frames only, and a stale map stays world-consistent because its matrix only changes when
+  it renders. Not used: the rider's own shadow would lag at speed. PCF is a fixed five
+  fetches. The shadow pass never culls a mesh with `frustumCulled = false`, so shadow
+  cost is whatever you put in those meshes: hence the thinned shadow-only casters.
+  `PCFSoftShadowMap` is deprecated since r186 (it warns and falls back to `PCFShadowMap`).
+  A two-cascade `SunLight` addon exists (`examples/jsm/lights/SunLight.js`).
+- **InstancedMesh** is frustum-tested as one sphere, never per instance; `count = 0` skips
+  the draw. `needsUpdate` with no `updateRanges` uploads the whole capacity, so always
+  `addUpdateRange`. **BatchedMesh** is not a win here: one shared material and attribute
+  layout, a sub-draw per instance, and JS culling and sorting on every pass.
+- **Programs are keyed on the bound render target.** `renderer.compileAsync(scene, camera)`
+  only prevents first-use hitches if the scene target is bound when it is called, and it
+  does not cover shadow depth materials.
+- **MeshStandardMaterial without an environment map** still pays a `dfgLUT` fetch,
+  multiscatter and indirect specular per fragment; Lambert's direct term is one dot
+  product. Foliage and cards are already Lambert; terrain, bark and solid props are Standard.
+- **`alphaToCoverage`** works on a multisampled `WebGLRenderTarget` (not only the canvas)
+  and smooths `alphaTest` edges; changing it needs `material.needsUpdate`.
+- **UnrealBloomPass** ignores its `resolution` argument (always half the composer size) and
+  costs 13 full-screen draws. **GTAOPass** re-renders the scene with a normal material unless
+  given a G-buffer.
+- **KTX2Loader**: transcoder in `examples/jsm/libs/basis/`, call `detectSupport(renderer)`
+  before loading, dimensions must be multiples of four. Would cut GPU memory for the eight
+  ground textures; needs an encoder in the asset pipeline. Not done.
+- **WebGPURenderer** ignores `onBeforeCompile` and `ShaderChunk` edits: moving this project
+  is a rewrite of every shader patch in TSL, not a switch.
 
 ## Publishing targets
 
@@ -199,7 +241,7 @@ budget in `tools/build_props.mjs` for this reason.
   waits as long as files are arriving and fails only when `downloads.idle` is true and
   something is missing. Test loading changes with a throttled connection (CDP
   `Network.emulateNetworkConditions`), not just on localhost.
-- three r187: `PCFSoftShadowMap` and `THREE.Clock` are gone (`PCFShadowMap`, `THREE.Timer`).
+- three r187: `PCFSoftShadowMap` is deprecated (use `PCFShadowMap`); use `THREE.Timer`, not `THREE.Clock`.
 - ez-tree is imported from its source through a Vite alias (`vite.config.js`) so its
   textures stay separate files. It shares bark textures between trees and stores tiling
   in `texture.repeat`; `trees.js` bakes that into UVs instead.
@@ -212,7 +254,10 @@ budget in `tools/build_props.mjs` for this reason.
 - `playwright` is preinstalled globally and only resolves with `require`, hence
   `tools/shot.cjs` is CommonJS.
 - Instanced meshes here set `frustumCulled = false` and manage their own `count`.
-  Near trees are ordered [in view | out of view]: the colour pass draws the first part,
-  `onBeforeShadow` raises `count` so off-screen trees still cast shadows.
+  Only what the camera can see is in the visible buffers. Shadows come from separate
+  instances whose `count` is 0 in the colour pass and raised in `onBeforeShadow`: every
+  near tree has a thinned shadow-only caster (`p.shadow` in `forest.js`; the LOD meshes do
+  not cast), and ground-cover casters are ordered [in view | out of view but in shadow
+  range]. Ground cover is re-culled when the camera turns 9 degrees or moves 2.5 m.
 - Terrain tile attributes free their CPU arrays after upload (`onUpload`); don't read
   them back.

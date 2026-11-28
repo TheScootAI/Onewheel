@@ -13,6 +13,15 @@ import { patchLeafLighting } from './trees.js';
 
 const CELL = 12;
 const _nt = { s: 0, d: 0 };
+const _dir = new THREE.Vector3();
+const _pm = new THREE.Matrix4();
+const _sphere = new THREE.Sphere();
+// View culling margin: the instance buffers are rebuilt once the camera has turned
+// CULL_TURN or moved CULL_MOVE metres since they were last culled.
+const CULL_TURN = (9 * Math.PI) / 180;
+const CULL_TURN_COS = Math.cos(CULL_TURN);
+const CULL_TURN_SIN = Math.sin(CULL_TURN);
+const CULL_MOVE = 2.5;
 const UP = new THREE.Vector3(0, 1, 0);
 
 // --- procedural texture -------------------------------------------------------------------
@@ -189,9 +198,20 @@ class Layer {
       this.mesh.instanceColor.setUsage(THREE.DynamicDrawUsage);
     }
     this.n = 0;
+    this.nVisible = 0;
+    // Instances are ordered [in view | out of view but casting into it]: the colour pass
+    // draws the first group, the shadow pass both (same scheme as forest.js).
+    if (castShadow) {
+      this.mesh.onBeforeShadow = () => (this.mesh.count = this.n);
+      this.mesh.onAfterShadow = () => (this.mesh.count = this.nVisible);
+    }
   }
   begin() {
-    this.n = 0;
+    this.n = this.nVisible = 0;
+  }
+  /** Everything pushed so far is in view; what follows only casts shadows. */
+  endVisible() {
+    this.nVisible = this.n;
   }
   /** Append a cell's packed instances: { mats, cols, n }. */
   push(part) {
@@ -205,7 +225,7 @@ class Layer {
   /** Upload what was pushed (only the used part of each buffer). */
   end() {
     const mesh = this.mesh;
-    mesh.count = this.n;
+    mesh.count = this.nVisible;
     mesh.visible = this.n > 0;
     for (const a of [mesh.instanceMatrix, mesh.instanceColor]) {
       if (!a || !this.n) continue;
@@ -275,6 +295,10 @@ export class GroundCover {
     scene.add(this.group);
     this.lastX = NaN; // camera cell the instance buffers were last built around
     this.lastZ = NaN;
+    // where the camera was and where it looked when the buffers were last culled
+    this.cullPos = new THREE.Vector3(NaN, 0, 0);
+    this.cullDir = new THREE.Vector3();
+    this.frustum = new THREE.Frustum();
     this.queue = []; // cells still to generate, nearest last
     this.layers = []; // { key, layer, reach }: key names the per-cell instance list it draws
     this.reach = 0; // furthest any layer is drawn
@@ -518,20 +542,23 @@ export class GroundCover {
       }
     }
 
-    const cell = { solids: new Float32Array(solids) };
+    const cell = { solids: new Float32Array(solids), cy: groundHeight(x0 + CELL / 2, z0 + CELL / 2) };
     for (const [key, p] of Object.entries(parts)) cell[key] = { mats: new Float32Array(p.mats), cols: new Float32Array(p.cols), n: p.mats.length / 16 };
     return cell;
   }
 
-  /** @param force generate every missing cell now (loading, screenshots) instead of a few per frame */
+  /**
+   * Stream cells in around the camera and keep the instance buffers holding only what the
+   * camera can see (plus, for shadow casters, what casts into view). Drawing the whole
+   * circle used to cost more triangles than the trees, two thirds of them off screen.
+   * @param force generate every missing cell now (loading, screenshots) instead of a few per frame
+   */
   update(camera, force = false) {
     const px = camera.position.x;
     const pz = camera.position.z;
     const ccx = Math.floor(px / CELL);
     const ccz = Math.floor(pz / CELL);
     const R = Math.ceil(this.reach / CELL) + 1;
-    // Rebuild the instance buffers when the camera enters a new cell, and once more
-    // when the cells that were still missing have been generated.
     let rebuild = force || ccx !== this.lastX || ccz !== this.lastZ;
     if (rebuild) {
       this.lastX = ccx;
@@ -547,19 +574,37 @@ export class GroundCover {
       this.cells.get(cx, cz);
     }
     if (pending && !this.queue.length) rebuild = true;
-    if (!rebuild) return;
+    // The buffers are culled with a margin (CULL_TURN, CULL_MOVE), so they stay valid until
+    // the camera has turned or travelled that far.
+    camera.getWorldDirection(_dir);
+    if (!rebuild && _dir.dot(this.cullDir) > CULL_TURN_COS && camera.position.distanceToSquared(this.cullPos) < CULL_MOVE * CULL_MOVE) return;
+    this.cullDir.copy(_dir);
+    this.cullPos.copy(camera.position);
+    this.frustum.setFromProjectionMatrix(_pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    const shadowReach = this.q.shadowRadius * 1.5 + CELL; // the shadow box is centred half a radius ahead
 
     for (const l of this.layers) l.layer.begin();
-    for (let dz = -R; dz <= R; dz++) {
-      for (let dx = -R; dx <= R; dx++) {
-        const cell = this.cells.peek(ccx + dx, ccz + dz);
-        if (!cell) continue;
-        const dist = Math.hypot((ccx + dx + 0.5) * CELL - px, (ccz + dz + 0.5) * CELL - pz);
-        for (const l of this.layers) {
-          const part = cell[l.key];
-          if (part && dist < l.reach + CELL) l.layer.push(part);
+    for (let pass = 0; pass < 2; pass++) {
+      for (let dz = -R; dz <= R; dz++) {
+        for (let dx = -R; dx <= R; dx++) {
+          const cell = this.cells.peek(ccx + dx, ccz + dz);
+          if (!cell) continue;
+          const mx = (ccx + dx + 0.5) * CELL;
+          const mz = (ccz + dz + 0.5) * CELL;
+          const dist = Math.hypot(mx - px, mz - pz);
+          // the cell, the tallest thing in it, and the room the camera has before the next cull
+          _sphere.center.set(mx, cell.cy + 1, mz);
+          _sphere.radius = CELL * 0.71 + 2 + CULL_MOVE + dist * CULL_TURN_SIN;
+          const visible = this.frustum.intersectsSphere(_sphere);
+          if (visible !== (pass === 0)) continue;
+          for (const l of this.layers) {
+            const part = cell[l.key];
+            if (!part || dist >= l.reach + CELL) continue;
+            if (visible || (l.layer.mesh.castShadow && dist < shadowReach)) l.layer.push(part);
+          }
         }
       }
+      if (pass === 0) for (const l of this.layers) l.layer.endVisible();
     }
     for (const l of this.layers) l.layer.end();
   }

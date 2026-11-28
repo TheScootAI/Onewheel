@@ -51,32 +51,44 @@ export class Forest {
       p.lod0 = quality.lod0 * f;
       p.lod1 = quality.lod1 * f; // impostor fully in by here
       p.uniforms.uFade.value.set(p.lod1 - band, p.lod1);
+      const instanced = (geometry, material, cap) => {
+        const m = new THREE.InstancedMesh(geometry, material, cap);
+        m.count = 0;
+        m.frustumCulled = false;
+        m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+        this.group.add(m);
+        return m;
+      };
+      // The meshes you see: two levels of detail holding only the trees in view. They
+      // do not cast shadows themselves.
       p.meshes = [0, 1].map((lod) => {
         const cap = lod === 0 ? quality.cap0 : quality.cap1;
-        const bark = new THREE.InstancedMesh(p.bark[lod], p.barkMat, cap);
-        const leaves = new THREE.InstancedMesh(p.leaves[lod], p.leafMat, cap);
+        const bark = instanced(p.bark[lod], p.barkMat, cap);
+        const leaves = instanced(p.leaves[lod], p.leafMat, cap);
         leaves.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3);
-        for (const m of [bark, leaves]) {
-          m.count = 0;
-          m.frustumCulled = false;
-          m.castShadow = true;
-          m.receiveShadow = true;
-          m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-          this.group.add(m);
-        }
         leaves.instanceColor.setUsage(THREE.DynamicDrawUsage);
         leaves.instanceMatrix = bark.instanceMatrix; // one buffer, uploaded once, for both
+        bark.receiveShadow = leaves.receiveShadow = true;
+        return { bark, leaves, cap, n: 0 };
+      });
+      // What the sun sees: every nearby tree, in view or not (off-screen trees still cast
+      // into view), as thinned foliage on the mid-LOD trunk. It has no instances in the
+      // colour pass (count 0 skips the draw); onBeforeShadow switches it on.
+      {
+        const cap = quality.cap0 + quality.cap1;
+        const bark = instanced(p.shadowBark, p.barkMat, cap);
+        const leaves = instanced(p.shadowLeaves, p.leafMat, cap);
+        leaves.instanceMatrix = bark.instanceMatrix;
         bark.customDepthMaterial = p.barkDepth;
         leaves.customDepthMaterial = p.leafDepth;
-        // Instances are ordered [in view | out of view]: the colour pass draws only the
-        // first group, the shadow pass all of them (off-screen trees still cast into view).
-        const lm = { bark, leaves, cap, n: 0, nVisible: 0 };
+        const sm = { bark, leaves, cap, n: 0 };
         for (const m of [bark, leaves]) {
-          m.onBeforeShadow = () => (m.count = lm.n);
-          m.onAfterShadow = () => (m.count = lm.nVisible);
+          m.castShadow = true;
+          m.onBeforeShadow = () => (m.count = sm.n);
+          m.onAfterShadow = () => (m.count = 0);
         }
-        return lm;
-      });
+        p.shadow = sm;
+      }
     });
 
     this._bakeImpostors(renderer);
@@ -358,10 +370,12 @@ export class Forest {
     const o = lm.n * 16;
     const src = i * 16;
     for (let k = 0; k < 16; k++) mats[o + k] = cell.mats[src + k];
-    const cols = lm.leaves.instanceColor.array;
-    cols[lm.n * 3] = cell.cols[i * 3];
-    cols[lm.n * 3 + 1] = cell.cols[i * 3 + 1];
-    cols[lm.n * 3 + 2] = cell.cols[i * 3 + 2];
+    if (lm.leaves.instanceColor) {
+      const cols = lm.leaves.instanceColor.array;
+      cols[lm.n * 3] = cell.cols[i * 3];
+      cols[lm.n * 3 + 1] = cell.cols[i * 3 + 1];
+      cols[lm.n * 3 + 2] = cell.cols[i * 3 + 2];
+    }
     lm.n++;
   }
 
@@ -379,7 +393,7 @@ export class Forest {
     this.cells.tick++;
     const far = q.treeRange;
     const protos = this.protos;
-    for (const p of protos) p.meshes[0].n = p.meshes[1].n = 0;
+    for (const p of protos) p.meshes[0].n = p.meshes[1].n = p.shadow.n = 0;
     let ni = 0;
     const imp = this.impData;
     const impCap = this.impCap;
@@ -408,45 +422,50 @@ export class Forest {
       }
     }
 
-    // Near ring, two passes so that each mesh's instances come out [in view | out of view].
-    for (let pass = 0; pass < 2; pass++) {
-      for (const cell of near) {
-        for (let i = 0; i < cell.n; i++) {
-          const p = protos[cell.pi[i]];
-          const d = Math.hypot(cell.xs[i] - px, cell.zs[i] - pz);
-          const o = i * IMP_STRIDE;
-          const scale = cell.imp[o + 3];
-          sphere.center.set(cell.xs[i], cell.imp[o + 1] + p.height * 0.5 * scale, cell.zs[i]);
-          sphere.radius = Math.max(p.height * 0.5, p.crownRadius) * scale * 1.15; // room for wind sway
-          const visible = this.frustum.intersectsSphere(sphere);
-          if (visible !== (pass === 0)) continue;
-          if (d < p.lod1) this._instance(p.meshes[d < p.lod0 ? 0 : 1], cell, i);
-          if (visible && d > p.lod1 - band && ni < impCap) {
-            for (let k = 0; k < IMP_STRIDE; k++) imp[ni * IMP_STRIDE + k] = cell.imp[o + k];
-            ni++;
-          }
+    // Near ring: trees in view go to their level of detail; every near tree, in view or
+    // not, goes to its prototype's shadow caster.
+    for (const cell of near) {
+      for (let i = 0; i < cell.n; i++) {
+        const p = protos[cell.pi[i]];
+        const d = Math.hypot(cell.xs[i] - px, cell.zs[i] - pz);
+        const o = i * IMP_STRIDE;
+        const scale = cell.imp[o + 3];
+        sphere.center.set(cell.xs[i], cell.imp[o + 1] + p.height * 0.5 * scale, cell.zs[i]);
+        sphere.radius = Math.max(p.height * 0.5, p.crownRadius) * scale * 1.15; // room for wind sway
+        const visible = this.frustum.intersectsSphere(sphere);
+        if (d < p.lod1) {
+          if (visible) this._instance(p.meshes[d < p.lod0 ? 0 : 1], cell, i);
+          this._instance(p.shadow, cell, i);
+        }
+        if (visible && d > p.lod1 - band && ni < impCap) {
+          for (let k = 0; k < IMP_STRIDE; k++) imp[ni * IMP_STRIDE + k] = cell.imp[o + k];
+          ni++;
         }
       }
-      if (pass === 0) for (const p of protos) for (const lm of p.meshes) lm.nVisible = lm.n;
     }
 
     const stats = this.stats;
     stats.lod0 = stats.lod1 = 0;
+    const upload = (a, count) => {
+      a.clearUpdateRanges();
+      a.addUpdateRange(0, count * a.itemSize);
+      a.needsUpdate = true;
+    };
     for (const p of protos) {
       for (let l = 0; l < 2; l++) {
         const lm = p.meshes[l];
-        lm.bark.count = lm.leaves.count = lm.nVisible;
+        lm.bark.count = lm.leaves.count = lm.n;
         lm.bark.visible = lm.leaves.visible = lm.n > 0;
         if (lm.n) {
-          for (const a of [lm.bark.instanceMatrix, lm.leaves.instanceColor]) {
-            a.clearUpdateRanges();
-            a.addUpdateRange(0, lm.n * a.itemSize);
-            a.needsUpdate = true;
-          }
+          upload(lm.bark.instanceMatrix, lm.n);
+          upload(lm.leaves.instanceColor, lm.n);
         }
-        if (l === 0) stats.lod0 += lm.nVisible;
-        else stats.lod1 += lm.nVisible;
+        if (l === 0) stats.lod0 += lm.n;
+        else stats.lod1 += lm.n;
       }
+      const sm = p.shadow;
+      sm.bark.visible = sm.leaves.visible = sm.n > 0;
+      if (sm.n) upload(sm.bark.instanceMatrix, sm.n);
     }
     this.impMesh.geometry.instanceCount = ni;
     this.impBuffer.clearUpdateRanges();
