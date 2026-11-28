@@ -313,8 +313,10 @@ export class Rider {
     // --- body axes. `lean` tips the legs into the turn; the spine angulates back upright.
     const lean = sim.lean;
     J.up.set(Math.sin(lean), Math.cos(lean), 0);
-    // nearly straight legs at rest (the hips sit a little below full leg extension)
-    const pelvisH = PAD_TOP + D.ankleH + (D.thigh + D.shin) * 1.033 + D.hip[1] - crouch * 1.15 + 0.03;
+    // Hip joints start a full leg length above the ankles and the crouch bends the knees
+    // from there. D.hip[1] is where the hip joints sit relative to the pelvis (negative =
+    // below), so subtracting it keeps the leg extension the same for every character.
+    const pelvisH = PAD_TOP + D.ankleH + D.thigh + D.shin - D.hip[1] - crouch * 1.15;
     const fore = sim.thr * 0.075 - sim.pushback * 0.05 + (sim.grounded ? 0 : 0.02);
     J.pelvis.copy(J.up).multiplyScalar(pelvisH);
     J.pelvis.z += fore;

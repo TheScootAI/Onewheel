@@ -102,14 +102,22 @@ export class Skin {
     }
     const B = this.bones;
 
-    // scale to rider height and stand the soles on y = 0
+    // every driven bone must hang directly off another driven bone (or be the hips)
+    this.parentKey = {};
+    const keyOf = new Map(Object.entries(B).map(([k, b]) => [b, k]));
+    for (const key of ORDER) {
+      if (key === 'hips') continue;
+      this.parentKey[key] = keyOf.get(B[key].parent);
+      if (!this.parentKey[key]) throw new Error(`rider model: bone "${NAMES[key]}" is not parented to a supported bone`);
+    }
+
+    // scale to rider height and stand the soles on y = 0, measured on the mesh itself
     const pos = (bone, out = new THREE.Vector3()) => out.setFromMatrixPosition(bone.matrixWorld);
     this.object.updateMatrixWorld(true);
-    const headTop = byName.HeadTop_End ? pos(byName.HeadTop_End).y : pos(B.head).y + 0.18 * (pos(B.head).y - pos(B.hips).y);
-    const soleY = Math.min(pos(B.toeL).y, pos(B.toeR).y) - 0.02 * headTop;
-    model.scale.multiplyScalar(RIDER_HEIGHT / (headTop - soleY));
+    const box = new THREE.Box3().setFromObject(model);
+    model.scale.multiplyScalar(RIDER_HEIGHT / (box.max.y - box.min.y));
     this.object.updateMatrixWorld(true);
-    model.position.y -= Math.min(pos(B.toeL).y, pos(B.toeR).y) - 0.035;
+    model.position.y -= box.setFromObject(model).min.y;
     this.object.updateMatrixWorld(true);
 
     // bind pose, in the space of this.object
@@ -167,16 +175,10 @@ export class Skin {
       const [a, b, t] = FOLLOW[key];
       const d = b ? _q.slerpQuaternions(this.delta[a], this.delta[b], t) : this.delta[a];
       const world = this.world[key].multiplyQuaternions(d, this.bind[key].q);
-      const parent = B[key].parent;
-      const parentQ = key === 'hips' ? this.hipsParentQ : this.world[this._key(parent)] || parent.getWorldQuaternion(new THREE.Quaternion());
+      const parentQ = key === 'hips' ? this.hipsParentQ : this.world[this.parentKey[key]];
       B[key].quaternion.copy(parentQ).invert().multiply(world);
     }
     B.hips.position.copy(J.pelvis).applyMatrix4(this.hipsParentInv);
-  }
-
-  _key(bone) {
-    if (!this._keys) this._keys = new Map(Object.entries(this.bones).map(([k, b]) => [b, k]));
-    return this._keys.get(bone);
   }
 }
 

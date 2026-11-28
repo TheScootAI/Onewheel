@@ -44,6 +44,21 @@ async function boot() {
   const env = new Environment(scene, renderer, quality);
 
   // Start every download now; each is awaited where it is first needed.
+  // Rider characters are cached by name: each is downloaded and built at most once.
+  // (Some static hosts refuse to serve .glb, so builds may give the files a suffix.)
+  const riderSkins = new Map();
+  const loadRiderSkin = (name) => {
+    if (!riderSkins.has(name)) riderSkins.set(name, loadSkin(`${import.meta.env.BASE_URL}assets/rider/${name}.glb${import.meta.env.VITE_GLB_SUFFIX || ''}`));
+    return riderSkins.get(name);
+  };
+  let firstRider = params.get('rider');
+  try {
+    firstRider = firstRider || localStorage.getItem('tf-rider');
+  } catch {
+    /* storage may be unavailable */
+  }
+  if (!document.querySelector(`#riderPick button[data-r="${firstRider}"]`)) firstRider = 'trooper';
+  if (firstRider !== 'mannequin') loadRiderSkin(firstRider).catch(() => {}); // handled where it is awaited
   const loader = new THREE.TextureLoader();
   const A = import.meta.env.BASE_URL + 'assets/';
   const grassCardTexture = loader.loadAsync(A + 'grass_card.webp');
@@ -85,32 +100,27 @@ async function boot() {
   scene.add(rider.root);
 
   // Rider character: a rigged model from assets/rider/, or the built-in mannequin.
-  // (Some static hosts refuse to serve .glb, so builds may give the files another extension.)
   const riderButtons = [...document.querySelectorAll('#riderPick button')];
+  let riderChoice = '';
   async function setRider(name) {
+    riderChoice = name;
     for (const b of riderButtons) b.classList.toggle('sel', b.dataset.r === name);
     try {
       localStorage.setItem('tf-rider', name);
     } catch {
       /* storage may be unavailable */
     }
-    if (name === 'mannequin') return rider.setSkin(null);
-    try {
-      const skin = await loadSkin(`${A}rider/${name}.glb${import.meta.env.VITE_GLB_SUFFIX || ''}`);
-      rider.setSkin(skin);
-    } catch (err) {
-      console.warn('rider character unavailable, using the mannequin:', err);
-      rider.setSkin(null);
-    }
+    const skin = name === 'mannequin' ? null : await loadRiderSkin(name).catch((err) => console.warn('rider character unavailable, using the mannequin:', err));
+    if (riderChoice === name) rider.setSkin(skin || null); // a later pick may have overtaken this download
   }
-  for (const b of riderButtons) b.addEventListener('click', () => setRider(b.dataset.r));
-  let riderName = params.get('rider');
-  try {
-    riderName = riderName || localStorage.getItem('tf-rider');
-  } catch {
-    /* storage may be unavailable */
+  for (const b of riderButtons) {
+    b.addEventListener('click', () => {
+      setRider(b.dataset.r);
+      b.blur(); // so Enter / Space start the ride instead of pressing this button again
+    });
   }
-  await setRider(riderButtons.some((b) => b.dataset.r === riderName) ? riderName : 'trooper');
+  await setRider(firstRider);
+
   const dust = new Dust(scene);
   const chase = new ChaseCamera(camera, forest);
   chase.snap(sim);
