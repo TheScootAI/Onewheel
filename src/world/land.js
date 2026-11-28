@@ -98,10 +98,10 @@ function rawProfile(s) {
   // Rollers: sections of rhythmic bumps you can pump or pop off at speed.
   const gate = smoothstep(0.35, 0.6, nB(s / 140, 77.7));
   h += gate * 0.26 * (0.5 - 0.5 * Math.cos((s * Math.PI * 2) / 8.5));
-  // Occasional single kicker
-  const kg = smoothstep(0.62, 0.75, nC(s / 95, 12.3));
+  // Kickers: a ramp with a real lip every ~31 m in some stretches. Carry speed and you fly.
+  const kg = smoothstep(0.38, 0.52, nC(s / 95, 12.3)) * (1 - gate);
   const kp = ((s % 31) + 31) % 31;
-  h += kg * 0.38 * smoothstep(0, 3.2, kp) * (1 - smoothstep(3.2, 4.1, kp));
+  if (kg > 0 && kp < 4.6) h += kg * 0.44 * (kp < 3.4 ? Math.pow(kp / 3.4, 1.6) : 1 - (kp - 3.4) / 1.2);
   return h;
 }
 function profileBlock(bi) {

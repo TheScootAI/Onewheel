@@ -9,6 +9,7 @@ import { GroundCover } from './world/groundcover.js';
 import { BoardSim } from './rider/physics.js';
 import { makeBoard } from './rider/board.js';
 import { Rider } from './rider/rider.js';
+import { Dust } from './rider/dust.js';
 import { ChaseCamera } from './camera.js';
 import { Input } from './input.js';
 import { Hud } from './hud.js';
@@ -70,6 +71,7 @@ async function boot() {
   scene.add(board);
   const rider = new Rider();
   scene.add(rider.root);
+  const dust = new Dust(scene);
   const chase = new ChaseCamera(camera, forest);
   chase.snap(sim);
   const input = new Input(canvas);
@@ -222,7 +224,8 @@ async function boot() {
     board.position.set(sim.x, sim.y, sim.z);
     board.rotation.y = sim.yaw;
     rider.update(sim, board, paused ? 0 : dt);
-    focus.copy(rider.fall.active ? rider.root.position : board.position);
+    if (!paused) dust.update(sim, dt);
+    rider.focusPoint(sim, focus);
     chase.update(sim, focus, input, dt);
 
     shared.uTime.value += paused ? 0 : dt;
@@ -267,21 +270,24 @@ async function boot() {
       const step = 1 / 60;
       for (let t = 0; t < seconds; t += step) {
         const inp = opts.input || autopilot(opts.speed ?? 6.2);
+        if (opts.thr != null) inp.thr = opts.thr;
         simulate(step, inp);
         board.position.set(sim.x, sim.y, sim.z);
         board.rotation.y = sim.yaw;
         rider.update(sim, board, step);
-        focus.copy(rider.fall.active ? rider.root.position : board.position);
+        rider.focusPoint(sim, focus);
         chase.update(sim, focus, input, step);
       }
       shared.uTime.value += seconds;
+      const state = { x: sim.x, y: sim.y, z: sim.z, v: sim.v, crashed: sim.crashed, cause: sim.crashCause, onTrail: sim.onTrail, air: sim.airTime };
+      if (opts.render === false) return state;
       terrain.update(camera.position.x, camera.position.z, true);
       forest.update(camera);
       cover.update(camera, sim, true);
       env.update(camera);
       hud.update(sim, step, () => '');
       render(step);
-      return { x: sim.x, y: sim.y, z: sim.z, v: sim.v, crashed: sim.crashed, cause: sim.crashCause, onTrail: sim.onTrail };
+      return state;
     },
   };
 

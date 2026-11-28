@@ -18,6 +18,7 @@ const SHIN = 0.45;
 const UPPER = 0.3;
 const FORE = 0.27;
 const ANKLE_H = 0.1;
+const COM_H = 0.98; // rider centre of mass above the contact patch
 const Y = new THREE.Vector3(0, 1, 0);
 
 const v = () => new THREE.Vector3();
@@ -187,22 +188,24 @@ export class Rider {
     this.armR = v();
 
     // wipe-out state
-    this.fall = { active: false, pos: v(), vel: v(), rot: 0, rotV: 0, axis: v(), settle: 0 };
+    this.fall = { active: false, contact: false, pos: v(), vel: v(), rot: 0, rotV: 0, axis: v() };
   }
 
+  /** Throw the rider: the body becomes a tumbling projectile about its centre of mass. */
   startFall(sim, cause) {
     const f = this.fall;
     f.active = true;
-    f.settle = 0;
+    f.contact = false;
     const sn = Math.sin(sim.yaw);
     const cs = Math.cos(sim.yaw);
-    f.pos.set(sim.x, sim.y, sim.z);
+    f.pos.set(sim.x, sim.y + COM_H, sim.z);
     const bounced = cause === 'tree' || cause === 'rock';
-    const sp = bounced ? Math.abs(sim.v) * 2.2 : Math.abs(sim.v) * 0.85; // sim.v was already reflected + damped on impact
+    // on a bounce sim.v has already been reflected and damped by the impact
+    const sp = bounced ? Math.abs(sim.v) * 2.2 : Math.abs(sim.v) * 0.9;
     const dir = Math.sign(sim.v || 1);
-    f.vel.set(sn * sp * dir, 1.6 + Math.abs(sim.v) * 0.12, cs * sp * dir);
+    f.vel.set(sn * sp * dir, 1.3 + Math.abs(sim.v) * 0.1, cs * sp * dir);
     f.rot = 0;
-    f.rotV = (bounced ? 3.5 : 5.5) * dir;
+    f.rotV = (bounced ? 3.2 : 4.6) * dir; // pitch over the nose (or back off a trunk)
     f.axis.set(cs, 0, -sn); // board's lateral axis in world space
   }
 
@@ -362,25 +365,33 @@ export class Rider {
     const f = this.fall;
     f.vel.y -= G * dt;
     f.pos.addScaledVector(f.vel, dt);
-    const gh = groundHeight(f.pos.x, f.pos.z);
-    const lying = 0.22;
-    if (f.pos.y <= gh + lying * Math.min(1, Math.abs(f.rot) / 1.2)) {
-      f.pos.y = gh + lying * Math.min(1, Math.abs(f.rot) / 1.2);
-      if (f.vel.y < 0) f.vel.y *= -0.18;
-      const fr = Math.exp(-4.5 * dt);
+    // clearance the body needs: tall when upright, low when lying down
+    const minH = groundHeight(f.pos.x, f.pos.z) + 0.24 + (COM_H - 0.24) * Math.abs(Math.cos(f.rot));
+    if (f.pos.y <= minH) {
+      f.pos.y = minH;
+      if (f.vel.y < 0) f.vel.y *= -0.15;
+      const fr = Math.exp(-3.8 * dt);
       f.vel.x *= fr;
       f.vel.z *= fr;
-      f.rotV *= Math.exp(-3 * dt);
-      f.settle += dt;
+      f.contact = true;
     }
-    // tumble toward lying flat (quarter turn), then stop
-    const target = Math.sign(f.rotV || 1) * Math.PI * 0.5;
-    if (f.settle > 0.15) f.rot = damp(f.rot, Math.round(f.rot / Math.PI) * Math.PI + target, 5, dt);
-    else f.rot += f.rotV * dt;
-    this.root.position.copy(f.pos);
+    if (f.contact) {
+      // settle onto front or back, whichever the tumble is closest to
+      const k = Math.round((f.rot - Math.PI / 2) / Math.PI);
+      f.rot = damp(f.rot, Math.PI / 2 + k * Math.PI, 7, dt);
+    } else f.rot += f.rotV * dt;
     this.root.quaternion.setFromAxisAngle(f.axis, f.rot);
     _q.setFromAxisAngle(Y, sim.yaw);
     this.root.quaternion.multiply(_q);
+    // root origin sits at the feet: place it so the centre of mass follows the arc
+    _d.set(0, COM_H, 0).applyQuaternion(this.root.quaternion);
+    this.root.position.copy(f.pos).sub(_d);
+  }
+
+  /** Where the camera should look: the feet normally, the body while falling. */
+  focusPoint(sim, out) {
+    if (this.fall.active) return out.copy(this.fall.pos).setY(this.fall.pos.y - 0.75);
+    return out.set(sim.x, sim.y, sim.z);
   }
 
   endFall() {

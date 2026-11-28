@@ -225,7 +225,7 @@ function foliageMaterial(map, { alphaTest = 0.3, sway = 1, range }) {
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>\nvarying float vOwH;`)
       .replace('#include <lights_lambert_pars_fragment>', LEAF_LIGHTING)
-      .replace('#include <map_fragment>', `#include <map_fragment>\n  diffuseColor.rgb *= mix(0.42, 1.0, smoothstep(0.0, 0.7, vOwH));`)
+      .replace('#include <map_fragment>', `#include <map_fragment>\n  diffuseColor.rgb *= mix(0.5, 1.0, smoothstep(0.0, 0.6, vOwH));`)
       .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>\n#ifdef DOUBLE_SIDED\n normal *= faceDirection;\n#endif`);
   };
   mat.customProgramCacheKey = () => 'ow-cover-' + sway;
@@ -336,7 +336,8 @@ export class GroundCover {
   }
 
   async _loadRocks(base) {
-    // Rock meshes are stored as plain JSON (see tools/README) with shared PBR textures.
+    // Rock meshes (converted from the ez-tree demo's GLBs) are stored as plain JSON with
+    // shared PBR textures, so no glTF loader is needed at runtime.
     const loader = new THREE.TextureLoader();
     const [res, map, normalMap, roughnessMap] = await Promise.all([
       fetch(base + 'rocks.json').then((r) => r.json()),
@@ -413,7 +414,7 @@ export class GroundCover {
       m.compose(v.set(x, groundHeight(x, z) - 0.03, z), q, s.set(w, h, w));
       grass.mats.push(...m.elements);
       const dry = rng();
-      col.setRGB(0.2 + dry * 0.22, 0.34 + dry * 0.12, 0.07 + dry * 0.05).multiplyScalar(0.8 + rng() * 0.5);
+      col.setRGB(0.3 + dry * 0.3, 0.46 + dry * 0.16, 0.1 + dry * 0.07).multiplyScalar(0.85 + rng() * 0.5);
       grass.cols.push(col.r, col.g, col.b);
     }
 

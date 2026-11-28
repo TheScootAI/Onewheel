@@ -42,6 +42,9 @@ export class BoardSim {
     this.yaw = 0;
     this.v = 0; // signed speed along the nose direction (m/s)
     this.vy = 0;
+    this.fy = 0; // free-fall body height / vertical speed (see _advance)
+    this.fvy = 0;
+    this.groundY = 0;
     this.grounded = true;
     this.airTime = 0;
     this.thr = 0; // smoothed fore/aft lean -1..1
@@ -75,6 +78,8 @@ export class BoardSim {
     this.x = trailX(s);
     this.z = s;
     this.y = groundHeight(this.x, this.z);
+    this.fy = this.groundY = this.y;
+    this.fvy = 0;
     this.yaw = trailHeading(s);
     this.v = 0;
     this.vy = 0;
@@ -251,37 +256,40 @@ export class BoardSim {
       if (vn > 0) this.v *= vn > 1 ? -0.25 : 0.6;
     }
 
+    // Vertical motion. A free-falling "body" (fy, fvy) is tracked alongside the ground:
+    // while it would sink into the ground the board is simply pressed onto the trail;
+    // when the ground falls away faster than gravity a gap opens. The rider's legs
+    // absorb the first few centimetres, beyond that the board is airborne.
     const hNew = groundHeight(nx, nz);
+    const groundVy = (hNew - this.groundY) / dt;
+    this.fvy -= G * dt;
+    this.fy += this.fvy * dt;
+    let impact = 0;
+    if (this.fy <= hNew || Math.abs(this.v) < 2.2) {
+      impact = Math.max(0, groundVy - this.fvy);
+      this.fy = hNew;
+      this.fvy = groundVy;
+    }
+    const wasGrounded = this.grounded;
+    this.grounded = this.fy - hNew < (wasGrounded ? 0.035 : 0.0005);
     if (this.grounded) {
-      const ballistic = this.y + this.vy * dt - 0.5 * G * dt * dt;
-      if (hNew < ballistic - 0.012 && Math.abs(this.v) > 2.5) {
-        // the ground dropped away: we're flying
-        this.grounded = false;
-        this.airTime = 0;
-        this.y = ballistic;
-        this.vy -= G * dt;
-      } else {
-        this.vy = (hNew - this.y) / dt;
-        this.y = hNew;
-      }
-    } else {
-      this.airTime += dt;
-      this.vy -= G * dt;
-      this.y += this.vy * dt;
-      if (this.y <= hNew) {
+      this.y = hNew;
+      this.vy = groundVy;
+      if (!wasGrounded) {
         // touchdown: closing speed along the ground normal
-        const hPrev = groundHeight(this.x, this.z);
-        const groundVy = (hNew - hPrev) / dt;
-        const impact = Math.max(0, groundVy - this.vy) * Math.cos(this.slope);
-        this.y = hNew;
-        this.vy = groundVy;
-        this.grounded = true;
+        impact *= Math.cos(this.slope);
         this.landing = Math.min(1.5, impact / 4);
         if (this.onLand) this.onLand(impact, this.airTime);
         if (canCrash && impact > CRASH_IMPACT) this.crash('landing');
         else this.v *= 1 - Math.min(0.25, impact * 0.02);
       }
+    } else {
+      if (wasGrounded) this.airTime = 0;
+      this.airTime += dt;
+      this.y = this.fy;
+      this.vy = this.fvy;
     }
+    this.groundY = hNew;
     this.x = nx;
     this.z = nz;
   }
