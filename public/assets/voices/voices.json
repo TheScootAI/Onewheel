@@ -1,0 +1,697 @@
+{
+ "michelle": {
+  "file": "voices/michelle.mp3",
+  "lines": {
+   "otherFall": [
+    {
+     "t": 0.2,
+     "d": 1.991,
+     "text": "Whoa, nosedive! You good?"
+    },
+    {
+     "t": 2.391,
+     "d": 0.921,
+     "text": "Yard sale!"
+    },
+    {
+     "t": 3.512,
+     "d": 1.817,
+     "text": "Ooh. Shake it off, float on."
+    },
+    {
+     "t": 5.529,
+     "d": 2.058,
+     "text": "Snail bail! Happens to everybody."
+    }
+   ],
+   "otherWater": [
+    {
+     "t": 7.787,
+     "d": 2.752,
+     "text": "Splash! The trail's that way!"
+    }
+   ],
+   "selfFall": [
+    {
+     "t": 10.738,
+     "d": 1.712,
+     "text": "Ow! I'm good, I'm good!"
+    },
+    {
+     "t": 12.65,
+     "d": 2.34,
+     "text": "Ate it! Totally meant to do that."
+    }
+   ],
+   "otherBonk": [
+    {
+     "t": 15.19,
+     "d": 1.019,
+     "text": "Nice bonk!"
+    },
+    {
+     "t": 16.409,
+     "d": 1.57,
+     "text": "Ooh, clean bollie!"
+    },
+    {
+     "t": 18.179,
+     "d": 0.582,
+     "text": "Bonk!"
+    }
+   ],
+   "otherAir": [
+    {
+     "t": 18.961,
+     "d": 0.713,
+     "text": "Send it!"
+    },
+    {
+     "t": 19.874,
+     "d": 1.629,
+     "text": "Huge! So floaty!"
+    }
+   ],
+   "passed": [
+    {
+     "t": 21.703,
+     "d": 1.601,
+     "text": "Okay, I see you! Go, go!"
+    },
+    {
+     "t": 23.504,
+     "d": 1.188,
+     "text": "Look at you sending it!"
+    }
+   ],
+   "chase": [
+    {
+     "t": 24.892,
+     "d": 0.805,
+     "text": "Hey, wait up!"
+    }
+   ],
+   "pushback": [
+    {
+     "t": 25.897,
+     "d": 1.628,
+     "text": "Feel that pushback? Ease off!"
+    }
+   ],
+   "start": [
+    {
+     "t": 27.724,
+     "d": 0.92,
+     "text": "Let's float!"
+    }
+   ],
+   "ouch": [
+    {
+     "t": 28.844,
+     "d": 0.645,
+     "text": "Oof!"
+    },
+    {
+     "t": 29.689,
+     "d": 0.56,
+     "text": "Ow!"
+    }
+   ],
+   "hup": [
+    {
+     "t": 30.449,
+     "d": 0.364,
+     "text": "Hup!"
+    },
+    {
+     "t": 31.013,
+     "d": 0.474,
+     "text": "Hah!"
+    }
+   ],
+   "whoo": [
+    {
+     "t": 31.686,
+     "d": 1.263,
+     "text": "Woohoo!"
+    }
+   ]
+  }
+ },
+ "trooper": {
+  "file": "voices/trooper.mp3",
+  "lines": {
+   "otherFall": [
+    {
+     "t": 0.2,
+     "d": 1.63,
+     "text": "Nosedive! Dude, you okay?"
+    },
+    {
+     "t": 2.03,
+     "d": 1.396,
+     "text": "Total yard sale, bro!"
+    },
+    {
+     "t": 3.626,
+     "d": 1.497,
+     "text": "Ooh, that's gonna leave a mark."
+    },
+    {
+     "t": 5.323,
+     "d": 1.554,
+     "text": "Snail bail! Classic."
+    }
+   ],
+   "otherWater": [
+    {
+     "t": 7.077,
+     "d": 2.23,
+     "text": "Splash! Swimming's not on the menu, man."
+    }
+   ],
+   "selfFall": [
+    {
+     "t": 9.507,
+     "d": 1.557,
+     "text": "Ugh! I'm good, I'm good!"
+    },
+    {
+     "t": 11.264,
+     "d": 1.509,
+     "text": "Ate it! Fangs would've saved me."
+    }
+   ],
+   "otherBonk": [
+    {
+     "t": 12.973,
+     "d": 1.054,
+     "text": "Nice bonk, dude!"
+    },
+    {
+     "t": 14.227,
+     "d": 1.024,
+     "text": "Sick bollie!"
+    },
+    {
+     "t": 15.451,
+     "d": 0.592,
+     "text": "Bonk!"
+    }
+   ],
+   "otherAir": [
+    {
+     "t": 16.243,
+     "d": 0.751,
+     "text": "Send it!"
+    },
+    {
+     "t": 17.194,
+     "d": 1.079,
+     "text": "Huge air, bro!"
+    }
+   ],
+   "passed": [
+    {
+     "t": 18.473,
+     "d": 1.549,
+     "text": "Oh, you're sending it! Go!"
+    },
+    {
+     "t": 20.222,
+     "d": 1.765,
+     "text": "Okay okay, you lead, hotshot!"
+    }
+   ],
+   "chase": [
+    {
+     "t": 22.187,
+     "d": 1.047,
+     "text": "Hold up! I'm coming!"
+    }
+   ],
+   "pushback": [
+    {
+     "t": 23.434,
+     "d": 1.579,
+     "text": "Pushback, man! Ease off the nose!"
+    }
+   ],
+   "start": [
+    {
+     "t": 25.213,
+     "d": 0.772,
+     "text": "Let's shred!"
+    }
+   ],
+   "ouch": [
+    {
+     "t": 26.185,
+     "d": 0.707,
+     "text": "Oof!"
+    },
+    {
+     "t": 27.092,
+     "d": 0.73,
+     "text": "Agh!"
+    }
+   ],
+   "hup": [
+    {
+     "t": 28.022,
+     "d": 0.644,
+     "text": "Hup!"
+    },
+    {
+     "t": 28.866,
+     "d": 0.848,
+     "text": "Hyah!"
+    }
+   ],
+   "whoo": [
+    {
+     "t": 29.914,
+     "d": 2.157,
+     "text": "Yeeehaw!"
+    }
+   ]
+  }
+ },
+ "gent": {
+  "file": "voices/gent.mp3",
+  "lines": {
+   "otherFall": [
+    {
+     "t": 0.2,
+     "d": 3.452,
+     "text": "Good heavens, a nosedive! Are you quite all right?"
+    },
+    {
+     "t": 3.852,
+     "d": 2.007,
+     "text": "I say, a proper yard sale!"
+    },
+    {
+     "t": 6.059,
+     "d": 2.274,
+     "text": "Chin up, old sport. Float on."
+    },
+    {
+     "t": 8.533,
+     "d": 2.586,
+     "text": "A snail bail. Most undignified."
+    }
+   ],
+   "otherWater": [
+    {
+     "t": 11.319,
+     "d": 2.747,
+     "text": "Splash! One does not ride the lake."
+    }
+   ],
+   "selfFall": [
+    {
+     "t": 14.266,
+     "d": 2.673,
+     "text": "Oof! Quite all right, quite all right!"
+    },
+    {
+     "t": 17.139,
+     "d": 2.25,
+     "text": "Ate it, I'm afraid. Carry on."
+    }
+   ],
+   "otherBonk": [
+    {
+     "t": 19.589,
+     "d": 1.331,
+     "text": "Splendid bonk!"
+    },
+    {
+     "t": 21.12,
+     "d": 0.936,
+     "text": "What a bollie!"
+    },
+    {
+     "t": 22.256,
+     "d": 0.621,
+     "text": "Bonk!"
+    }
+   ],
+   "otherAir": [
+    {
+     "t": 23.077,
+     "d": 1.383,
+     "text": "Send it, old chap!"
+    },
+    {
+     "t": 24.66,
+     "d": 1.387,
+     "text": "Magnificent float!"
+    }
+   ],
+   "passed": [
+    {
+     "t": 26.247,
+     "d": 3.259,
+     "text": "Oh, overtaking, are we? Jolly good!"
+    },
+    {
+     "t": 29.706,
+     "d": 2.104,
+     "text": "After you, then. Do lead on."
+    }
+   ],
+   "chase": [
+    {
+     "t": 32.01,
+     "d": 2,
+     "text": "I say, do wait for me!"
+    }
+   ],
+   "pushback": [
+    {
+     "t": 34.21,
+     "d": 1.558,
+     "text": "Mind the pushback, old bean!"
+    }
+   ],
+   "start": [
+    {
+     "t": 35.968,
+     "d": 1.06,
+     "text": "Shall we float?"
+    }
+   ],
+   "ouch": [
+    {
+     "t": 37.228,
+     "d": 0.725,
+     "text": "Oof!"
+    },
+    {
+     "t": 38.153,
+     "d": 0.559,
+     "text": "Ooh!"
+    }
+   ],
+   "hup": [
+    {
+     "t": 38.912,
+     "d": 0.533,
+     "text": "Hup!"
+    },
+    {
+     "t": 39.645,
+     "d": 0.547,
+     "text": "Ha!"
+    }
+   ],
+   "whoo": [
+    {
+     "t": 40.392,
+     "d": 1.451,
+     "text": "Tally ho!"
+    }
+   ]
+  }
+ },
+ "rootbeer": {
+  "file": "voices/rootbeer.mp3",
+  "lines": {
+   "otherFall": [
+    {
+     "t": 0.2,
+     "d": 2.446,
+     "text": "Whoa, nosedive! You all right?"
+    },
+    {
+     "t": 2.846,
+     "d": 1.794,
+     "text": "Ha! Yard sale!"
+    },
+    {
+     "t": 4.84,
+     "d": 1.968,
+     "text": "Shake it off, buddy. Float on."
+    },
+    {
+     "t": 7.008,
+     "d": 2.245,
+     "text": "Snail bail! We've all been there."
+    }
+   ],
+   "otherWater": [
+    {
+     "t": 9.453,
+     "d": 1.829,
+     "text": "Splash! Little wet, huh?"
+    }
+   ],
+   "selfFall": [
+    {
+     "t": 11.482,
+     "d": 1.73,
+     "text": "Oof! I'm okay, I'm okay!"
+    },
+    {
+     "t": 13.412,
+     "d": 2.693,
+     "text": "Ate it! Ran with the devil and lost."
+    }
+   ],
+   "otherBonk": [
+    {
+     "t": 16.305,
+     "d": 0.928,
+     "text": "Nice bonk!"
+    },
+    {
+     "t": 17.433,
+     "d": 1.358,
+     "text": "Clean bollie, buddy!"
+    },
+    {
+     "t": 18.991,
+     "d": 0.558,
+     "text": "Bonk!"
+    }
+   ],
+   "otherAir": [
+    {
+     "t": 19.749,
+     "d": 0.762,
+     "text": "Send it!"
+    },
+    {
+     "t": 20.711,
+     "d": 2.053,
+     "text": "Big air! So floaty!"
+    }
+   ],
+   "passed": [
+    {
+     "t": 22.964,
+     "d": 1.86,
+     "text": "Look at you go! Send it!"
+    },
+    {
+     "t": 25.024,
+     "d": 1.462,
+     "text": "All right, you lead for a bit!"
+    }
+   ],
+   "chase": [
+    {
+     "t": 26.686,
+     "d": 1.253,
+     "text": "Wait up, I'm coming!"
+    }
+   ],
+   "pushback": [
+    {
+     "t": 28.139,
+     "d": 1.594,
+     "text": "Feel that pushback? Ease off."
+    }
+   ],
+   "start": [
+    {
+     "t": 29.933,
+     "d": 0.759,
+     "text": "Let's float."
+    }
+   ],
+   "ouch": [
+    {
+     "t": 30.891,
+     "d": 0.971,
+     "text": "Oof!"
+    },
+    {
+     "t": 32.062,
+     "d": 0.595,
+     "text": "Ugh!"
+    }
+   ],
+   "hup": [
+    {
+     "t": 32.857,
+     "d": 0.54,
+     "text": "Hup!"
+    },
+    {
+     "t": 33.596,
+     "d": 1.18,
+     "text": "Hah!"
+    }
+   ],
+   "whoo": [
+    {
+     "t": 34.976,
+     "d": 0.918,
+     "text": "Woo-hoo!"
+    }
+   ]
+  }
+ },
+ "mannequin": {
+  "file": "voices/mannequin.mp3",
+  "lines": {
+   "otherFall": [
+    {
+     "t": 0.2,
+     "d": 2.886,
+     "text": "Nosedive detected. Are you functional?"
+    },
+    {
+     "t": 3.286,
+     "d": 2.274,
+     "text": "Yard sale. Parts everywhere."
+    },
+    {
+     "t": 5.76,
+     "d": 1.918,
+     "text": "Recalibrating. Float on."
+    },
+    {
+     "t": 7.878,
+     "d": 2.39,
+     "text": "Snail bail. Velocity insufficient."
+    }
+   ],
+   "otherWater": [
+    {
+     "t": 10.468,
+     "d": 2.057,
+     "text": "Splash. Water is not a trail."
+    }
+   ],
+   "selfFall": [
+    {
+     "t": 12.725,
+     "d": 1.781,
+     "text": "Ow. Systems nominal."
+    },
+    {
+     "t": 14.706,
+     "d": 2.632,
+     "text": "I ate it. This unit is fine."
+    }
+   ],
+   "otherBonk": [
+    {
+     "t": 17.538,
+     "d": 1.163,
+     "text": "Bonk. Excellent."
+    },
+    {
+     "t": 18.901,
+     "d": 1.159,
+     "text": "Bollie. Impressive."
+    },
+    {
+     "t": 20.26,
+     "d": 0.546,
+     "text": "Bonk."
+    }
+   ],
+   "otherAir": [
+    {
+     "t": 21.006,
+     "d": 1.04,
+     "text": "Send it."
+    },
+    {
+     "t": 22.246,
+     "d": 1.853,
+     "text": "Maximum float achieved."
+    }
+   ],
+   "passed": [
+    {
+     "t": 24.299,
+     "d": 1.465,
+     "text": "You are sending it. Go."
+    },
+    {
+     "t": 25.964,
+     "d": 1.958,
+     "text": "You may lead. Following."
+    }
+   ],
+   "chase": [
+    {
+     "t": 28.122,
+     "d": 2.585,
+     "text": "Please wait. I am catching up."
+    }
+   ],
+   "pushback": [
+    {
+     "t": 30.907,
+     "d": 1.73,
+     "text": "Warning. Pushback."
+    }
+   ],
+   "start": [
+    {
+     "t": 32.837,
+     "d": 1.052,
+     "text": "Let us float."
+    }
+   ],
+   "ouch": [
+    {
+     "t": 34.089,
+     "d": 0.791,
+     "text": "Oof."
+    },
+    {
+     "t": 35.08,
+     "d": 0.781,
+     "text": "Ow."
+    }
+   ],
+   "hup": [
+    {
+     "t": 36.061,
+     "d": 1.077,
+     "text": "Hup."
+    },
+    {
+     "t": 37.338,
+     "d": 0.634,
+     "text": "Hah."
+    }
+   ],
+   "whoo": [
+    {
+     "t": 38.172,
+     "d": 1.002,
+     "text": "Woo. Hoo."
+    }
+   ]
+  }
+ }
+}
