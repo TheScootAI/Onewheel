@@ -1,6 +1,9 @@
-// Understory detail near the camera: grass tufts, ferns, wildflowers, mossy rocks and
-// fallen logs. Placement is deterministic per 12 m cell; everything is instanced and
-// shrinks into the ground at the edge of its draw range so nothing pops.
+// Understory detail near the camera. Photoscanned props from Poly Haven's pine-forest
+// collection (ferns, grass clumps, mossy rocks, stumps, a dead trunk, dry branches,
+// roots; see tools/build_props.mjs) plus light-weight grass and wildflower cards that
+// carry the meadows out to the draw distance. Placement is deterministic per 12 m cell;
+// everything is instanced and shrinks into the ground at the edge of its draw range so
+// nothing pops.
 
 import * as THREE from 'three';
 import { groundHeight, nearestTrail, treeDensity, biome, TRAIL_HALF_WIDTH } from './land.js';
@@ -12,65 +15,7 @@ const CELL = 12;
 const _nt = { s: 0, d: 0 };
 const UP = new THREE.Vector3(0, 1, 0);
 
-// --- procedural textures ------------------------------------------------------------
-
-function fernTexture() {
-  const c = document.createElement('canvas');
-  c.width = 256;
-  c.height = 512;
-  const g = c.getContext('2d');
-  const rng = makeRng(77);
-  const L = 492;
-  const N = 30;
-  for (let i = 0; i < N; i++) {
-    const t = i / (N - 1);
-    const y = 504 - t * L;
-    const len = 122 * Math.pow(Math.sin(Math.PI * Math.min(1, t * 0.86 + 0.1)), 0.7) * (1 - t * 0.35);
-    const w = (L / N) * 0.62;
-    for (const side of [-1, 1]) {
-      const tipX = 128 + side * len;
-      const tipY = y - len * 0.3 - 4;
-      const hue = 92 + rng() * 22;
-      const light = 15 + rng() * 10 + t * 5;
-      g.fillStyle = `hsl(${hue}, ${34 + rng() * 12}%, ${light}%)`;
-      g.beginPath();
-      g.moveTo(128, y + w * 0.5);
-      g.quadraticCurveTo(128 + side * len * 0.55, y + w * 0.55 - len * 0.1, tipX, tipY);
-      g.quadraticCurveTo(128 + side * len * 0.45, y - w * 0.9 - len * 0.16, 128, y - w * 0.5);
-      g.closePath();
-      g.fill();
-      // pinnule notches
-      g.strokeStyle = `hsla(${hue + 6}, 35%, ${light - 7}%, 0.9)`;
-      g.lineWidth = 1.4;
-      const steps = Math.floor(len / 9);
-      for (let k = 1; k < steps; k++) {
-        const u = k / steps;
-        const px = 128 + side * len * u;
-        const py = y - len * 0.3 * u - 4 * u;
-        g.beginPath();
-        g.moveTo(px, py + w * 0.5 * (1 - u));
-        g.lineTo(px + side * 3, py - w * 0.55 * (1 - u));
-        g.stroke();
-      }
-      g.strokeStyle = `hsla(${hue + 10}, 38%, ${light + 8}%, 0.8)`;
-      g.lineWidth = 1.2;
-      g.beginPath();
-      g.moveTo(128, y);
-      g.lineTo(tipX, tipY);
-      g.stroke();
-    }
-  }
-  g.strokeStyle = 'hsl(80, 35%, 24%)';
-  g.lineWidth = 4;
-  g.beginPath();
-  g.moveTo(128, 512);
-  g.lineTo(128, 14);
-  g.stroke();
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 4;
-  return t;
-}
+// --- procedural texture -------------------------------------------------------------------
 
 function flowerTexture() {
   const c = document.createElement('canvas');
@@ -114,7 +59,7 @@ function flowerTexture() {
   return t;
 }
 
-// --- geometries -----------------------------------------------------------------------
+// --- geometry -------------------------------------------------------------------------
 
 /** `planes` crossed quads, pivot at the base, 1 m wide x 1 m tall. */
 function crossCardGeometry(planes = 3) {
@@ -141,83 +86,50 @@ function crossCardGeometry(planes = 3) {
   return g;
 }
 
-/** A shuttlecock of arching fronds, ~1 m across. */
-function fernGeometry() {
-  const rng = makeRng(123);
-  const pos = [];
-  const uv = [];
-  const nor = [];
-  const idx = [];
-  const fronds = 8;
-  const SEG = 6;
-  const dir = new THREE.Vector3();
-  const side = new THREE.Vector3();
-  const p = new THREE.Vector3();
-  const tan = new THREE.Vector3();
-  const n = new THREE.Vector3();
-  for (let f = 0; f < fronds; f++) {
-    const yaw = (f / fronds) * Math.PI * 2 + rng() * 0.5;
-    const len = 0.62 + rng() * 0.42;
-    const th0 = 1.05 + rng() * 0.3;
-    const th1 = -0.55 + rng() * 0.4;
-    dir.set(Math.sin(yaw), 0, Math.cos(yaw));
-    side.set(dir.z, 0, -dir.x);
-    p.set(dir.x * 0.03, 0, dir.z * 0.03);
-    const base = pos.length / 3;
-    for (let s = 0; s <= SEG; s++) {
-      const u = s / SEG;
-      const th = th0 + (th1 - th0) * u;
-      tan.copy(dir).multiplyScalar(Math.cos(th)).addScaledVector(UP, Math.sin(th));
-      n.crossVectors(side, tan).normalize();
-      if (n.y < 0) n.negate();
-      const w = len * 0.2;
-      for (const sd of [-1, 1]) {
-        // slight V cross-section
-        pos.push(p.x + side.x * w * sd, p.y + 0.04 * len, p.z + side.z * w * sd);
-        uv.push(sd < 0 ? 0 : 1, u);
-        nor.push(n.x * 0.5, n.y * 0.5 + 0.5, n.z * 0.5);
-      }
-      p.addScaledVector(tan, len / SEG);
-    }
-    for (let s = 0; s < SEG; s++) {
-      const a = base + s * 2;
-      idx.push(a, a + 1, a + 3, a, a + 3, a + 2);
-    }
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
-  g.setIndex(idx);
-  g.normalizeNormals();
-  return g;
-}
-
 // --- materials ---------------------------------------------------------------------------
 
-function foliageMaterial(map, { alphaTest = 0.3, sway = 1, range }) {
+const SHRINK_PARS = /* glsl */ `
+uniform float uRange;
+// 1 near the camera, 0 at the edge of this layer's draw range
+float owShrink(vec3 origin) {
+  return 1.0 - smoothstep(uRange * 0.72, uRange * 0.98, distance(origin.xz, cameraPosition.xz));
+}
+`;
+const WIND_PARS = /* glsl */ `
+uniform float uTime;
+uniform vec4 uWind;
+// ground-level wind: flutter plus slow gusts rolling through, scaled by how free the vertex is
+vec2 owGroundWind(vec3 origin, float bend) {
+  float ph = dot(origin.xz, vec2(1.3, 1.7));
+  float t = uTime * uWind.w;
+  float w = sin(t * 1.9 + ph) * 0.6 + sin(t * 3.7 + ph * 1.3) * 0.4;
+  float gust = 0.6 + 0.4 * sin(t * 0.31 + origin.x * 0.05 + origin.z * 0.07);
+  return uWind.xy * (w * gust * 0.09 + 0.05) * bend * uWind.z;
+}
+`;
+
+// Scanned props pack roughness into the blue channel of their normal map.
+const PACKED_NORMAL = THREE.ShaderChunk.normal_fragment_maps.replace(
+  'vec3 mapN = texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0;',
+  'vec3 mapN = texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0;\n\tmapN.z = sqrt( saturate( 1.0 - dot( mapN.xy, mapN.xy ) ) );',
+);
+if (PACKED_NORMAL === THREE.ShaderChunk.normal_fragment_maps) console.warn('packed normal patch did not apply (three.js chunk changed?)');
+
+/** Flat alpha-cut cards (far grass, wildflowers): tinted per instance, darker at the base. */
+function cardMaterial(map, { alphaTest, sway, range }) {
   const mat = new THREE.MeshLambertMaterial({ map, alphaTest, side: THREE.DoubleSide });
   mat.onBeforeCompile = (shader) => {
-    shader.uniforms.uTime = shared.uTime;
-    shader.uniforms.uWind = shared.uWind;
-    shader.uniforms.uRange = range;
+    Object.assign(shader.uniforms, { uTime: shared.uTime, uWind: shared.uWind, uRange: range });
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', `#include <common>\nuniform float uTime;\nuniform vec4 uWind;\nuniform float uRange;\nvarying float vOwH;`)
+      .replace('#include <common>', `#include <common>\n${SHRINK_PARS}${WIND_PARS}varying float vOwH;`)
       .replace(
         '#include <begin_vertex>',
         /* glsl */ `
   #include <begin_vertex>
   {
     vec3 o = instanceMatrix[3].xyz;
-    float d = distance(o.xz, cameraPosition.xz);
-    float s = 1.0 - smoothstep(uRange * 0.7, uRange * 0.98, d);
-    transformed *= s;
-    float ph = dot(o.xz, vec2(1.3, 1.7));
-    float t = uTime * uWind.w;
-    float w = sin(t * 1.9 + ph) * 0.6 + sin(t * 3.7 + ph * 1.3) * 0.4;
-    float gust = 0.6 + 0.4 * sin(t * 0.31 + o.x * 0.05 + o.z * 0.07);
-    float bend = uv.y * uv.y * ${sway.toFixed(2)};
-    transformed.xz += uWind.xy * w * gust * bend * 0.09 * uWind.z + uWind.xy * bend * 0.05 * uWind.z;
+    transformed *= owShrink(o);
+    transformed.xz += owGroundWind(o, uv.y * uv.y * ${sway.toFixed(2)});
     vOwH = uv.y;
   }
 `,
@@ -227,43 +139,37 @@ function foliageMaterial(map, { alphaTest = 0.3, sway = 1, range }) {
       .replace('#include <map_fragment>', `#include <map_fragment>\n  diffuseColor.rgb *= mix(0.5, 1.0, smoothstep(0.0, 0.6, vOwH));`);
     patchLeafLighting(shader);
   };
-  mat.customProgramCacheKey = () => 'ow-cover-' + sway;
+  mat.customProgramCacheKey = () => 'ow-card-' + sway;
   return mat;
 }
 
-/** Adds moss on upward-facing surfaces + the distance shrink to a standard material. */
-function mossify(mat, range, amount = 0.75) {
+/**
+ * Material for a scanned prop. `plant` props (ferns, grass) are real leaf geometry: they
+ * sway, glow when backlit and are tinted per instance; the rest are plain PBR solids.
+ */
+function propMaterial({ col, nrm }, range, plant) {
+  const params = { map: col, normalMap: nrm, side: plant ? THREE.DoubleSide : THREE.FrontSide };
+  const mat = plant ? new THREE.MeshLambertMaterial(params) : new THREE.MeshStandardMaterial({ ...params, roughness: 1, metalness: 0 });
   mat.onBeforeCompile = (shader) => {
-    shader.uniforms.uRange = range;
+    Object.assign(shader.uniforms, { uTime: shared.uTime, uWind: shared.uWind, uRange: range });
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', `#include <common>\nuniform float uRange;\nvarying float vOwUp;`)
+      .replace('#include <common>', `#include <common>\n${SHRINK_PARS}${plant ? WIND_PARS : ''}`)
       .replace(
         '#include <begin_vertex>',
         /* glsl */ `
   #include <begin_vertex>
   {
     vec3 o = instanceMatrix[3].xyz;
-    float d = distance(o.xz, cameraPosition.xz);
-    transformed *= 1.0 - smoothstep(uRange * 0.8, uRange * 0.99, d);
-    vOwUp = normalize(mat3(instanceMatrix) * normal).y;
+    transformed *= owShrink(o);
+    ${plant ? 'float owUp = clamp(position.y * 3.0, 0.0, 1.0);\n    transformed.xz += owGroundWind(o, owUp * owUp * 0.5);' : ''}
   }
 `,
       );
-    shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying float vOwUp;`)
-      .replace(
-        '#include <map_fragment>',
-        /* glsl */ `
-  #include <map_fragment>
-  {
-    float m = smoothstep(0.25, 0.8, vOwUp + (owNoise(vWPos.xz * 3.1) - 0.5) * 0.9 + (owNoise(vWPos.xz * 11.0) - 0.5) * 0.4);
-    vec3 moss = vec3(0.13, 0.2, 0.045) * (0.7 + 0.6 * owNoise(vWPos.xz * 23.0));
-    diffuseColor.rgb = mix(diffuseColor.rgb, moss, m * ${amount.toFixed(2)});
-  }
-`,
-      );
+    shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_maps>', PACKED_NORMAL);
+    if (plant) patchLeafLighting(shader);
+    else shader.fragmentShader = shader.fragmentShader.replace('#include <roughnessmap_fragment>', `float roughnessFactor = roughness * texture2D( normalMap, vNormalMapUv ).b;`);
   };
-  mat.customProgramCacheKey = () => 'ow-moss-' + amount;
+  mat.customProgramCacheKey = () => (plant ? 'ow-prop-plant' : 'ow-prop-solid');
   return mat;
 }
 
@@ -310,77 +216,105 @@ class Layer {
   }
 }
 
+const b64 = (text, Type) => {
+  const bin = atob(text);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new Type(bytes.buffer);
+};
+
 /**
- * Download the rock meshes (plain JSON converted from the ez-tree demo's GLBs, so no
- * glTF loader is needed) and their shared PBR textures.
+ * Download the scanned props: quantised geometry in props.json plus two textures per
+ * material (albedo, and normal xy + roughness). Returns { meshes, materials }.
  */
-export async function loadRockAssets(base, loader) {
-  const [meshes, map, normalMap, roughnessMap] = await Promise.all([
-    fetch(base + 'rocks.json').then((r) => r.json()),
-    loader.loadAsync(base + 'rock_color.webp'),
-    loader.loadAsync(base + 'rock_normal.webp'),
-    loader.loadAsync(base + 'rock_rough.webp'),
-  ]);
-  return { meshes, map, normalMap, roughnessMap };
+export async function loadProps(base, loader) {
+  const manifest = await fetch(base + 'props.json').then((r) => r.json());
+  const materials = {};
+  await Promise.all(
+    Object.entries(manifest.materials).map(async ([name, files]) => {
+      const [col, nrm] = await Promise.all([loader.loadAsync(base + files.col), loader.loadAsync(base + files.nrm)]);
+      col.colorSpace = THREE.SRGBColorSpace;
+      nrm.colorSpace = THREE.NoColorSpace;
+      col.anisotropy = nrm.anisotropy = 4;
+      materials[name] = { col, nrm };
+    }),
+  );
+  const meshes = {};
+  for (const [name, m] of Object.entries(manifest.meshes)) {
+    const geo = new THREE.BufferGeometry();
+    const pos = Float32Array.from(b64(m.position, Int16Array), (v) => (v / 32767) * m.scale);
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute('normal', new THREE.BufferAttribute(b64(m.normal, Int8Array), 3, true));
+    geo.setAttribute('uv', new THREE.BufferAttribute(b64(m.uv, Uint16Array), 2, true));
+    geo.setIndex(new THREE.BufferAttribute(b64(m.index, m.index32 ? Uint32Array : Uint16Array), 1));
+    geo.computeBoundingSphere();
+    meshes[name] = { geometry: geo, material: m.material, size: m.size };
+  }
+  return { meshes, materials };
 }
 
+// Which scanned meshes make up each kind of prop, how far each kind is drawn (as a
+// multiple of the preset's cover range, capped in metres) and how many instances to allow.
+const PROP_KINDS = {
+  fern: { meshes: ['fern_a', 'fern_b', 'fern_c', 'fern_d'], reach: [0.62, 34], cap: 900, plant: true },
+  grass3d: { meshes: ['grass_a', 'grass_b', 'grass_c', 'grass_d', 'grass_e'], reach: [0.36, 18], cap: 900, plant: true },
+  rock: { meshes: ['rock_a', 'rock_b', 'rock_c', 'rock_d', 'rock_e', 'rock_f'], reach: [2.2, 110], cap: 260, shadow: true },
+  stump: { meshes: ['stump_a', 'stump_b'], reach: [2.2, 110], cap: 80, shadow: true },
+  log: { meshes: ['log_a'], reach: [2.2, 110], cap: 160, shadow: true },
+  branch: { meshes: ['branch_a', 'branch_b', 'branch_c'], reach: [1, 50], cap: 500 },
+  roots: { meshes: ['roots_a'], reach: [1.2, 60], cap: 120 },
+};
+
 export class GroundCover {
-  /** @param bark material whose map / normalMap the fallen logs borrow */
-  constructor(scene, textures, quality, bark) {
+  constructor(scene, textures, quality) {
     this.q = quality;
-    this.kind = 'rock'; // crash cause reported by the physics (rocks and logs)
+    this.kind = 'rock'; // crash cause reported by the physics (rocks, stumps and logs)
     this.cells = new CellCache((cx, cz) => this._genCell(cx, cz), 1400, 350);
     this.group = new THREE.Group();
     this.group.name = 'groundcover';
     scene.add(this.group);
-    this.range = { value: quality.coverRange };
-    this.farRange = { value: Math.min(110, quality.coverRange * 2.2) };
     this.lastX = NaN; // camera cell the instance buffers were last built around
     this.lastZ = NaN;
     this.queue = []; // cells still to generate, nearest last
+    this.layers = []; // { key, layer, reach }: key names the per-cell instance list it draws
+    this.reach = 0; // furthest any layer is drawn
+    this.variants = {}; // prop kind -> number of mesh variants available (0 until loaded)
 
     const d = quality.coverDensity;
     textures.grassCard.colorSpace = THREE.SRGBColorSpace;
     textures.grassCard.anisotropy = 2;
-    this.grass = new Layer(crossCardGeometry(3), foliageMaterial(textures.grassCard, { alphaTest: 0.32, sway: 1, range: this.range }), Math.round(26000 * d));
-    this.ferns = new Layer(fernGeometry(), foliageMaterial(fernTexture(), { alphaTest: 0.4, sway: 0.5, range: this.range }), Math.round(5000 * d));
-    this.flowers = new Layer(crossCardGeometry(2), foliageMaterial(flowerTexture(), { alphaTest: 0.45, sway: 0.8, range: this.range }), Math.round(5000 * d));
-    this.layers = [this.grass, this.ferns, this.flowers];
-
-    // fallen logs borrow the pine bark
-    const logGeo = new THREE.CylinderGeometry(1, 1, 1, 12, 1);
-    logGeo.rotateX(Math.PI / 2); // length along +Z
-    const uvA = logGeo.attributes.uv;
-    for (let i = 0; i < uvA.count; i++) uvA.setXY(i, uvA.getX(i) * 2, uvA.getY(i) * 5);
-    const logMat = mossify(new THREE.MeshStandardMaterial({ map: bark.map, normalMap: bark.normalMap, color: 0x8d8880, roughness: 1 }), this.farRange, 0.85);
-    this.logs = new Layer(logGeo, logMat, 400, { castShadow: true, colors: false });
-    this.layers.push(this.logs);
-    this.rocks = [];
-    for (const l of this.layers) this.group.add(l.mesh);
+    const range = { value: quality.coverRange };
+    this._addLayer('grass', new Layer(crossCardGeometry(3), cardMaterial(textures.grassCard, { alphaTest: 0.32, sway: 1, range }), Math.round(26000 * d)), range.value);
+    this._addLayer('flowers', new Layer(crossCardGeometry(2), cardMaterial(flowerTexture(), { alphaTest: 0.45, sway: 0.8, range }), Math.round(5000 * d)), range.value);
   }
 
-  /** Add the rock layers once their meshes and textures (see loadRockAssets) have arrived. */
-  addRocks({ meshes, map, normalMap, roughnessMap }) {
-    for (const t of [map, normalMap, roughnessMap]) {
-      t.flipY = false; // glTF texture convention
-      t.wrapS = t.wrapT = THREE.RepeatWrapping;
-      t.anisotropy = 4;
+  _addLayer(key, layer, reach) {
+    this.layers.push({ key, layer, reach });
+    this.reach = Math.max(this.reach, reach);
+    this.group.add(layer.mesh);
+  }
+
+  /** Add the scanned props once they have downloaded (see loadProps). */
+  addProps({ meshes, materials }) {
+    const built = new Map();
+    for (const [kind, spec] of Object.entries(PROP_KINDS)) {
+      const reach = Math.min(spec.reach[1], this.q.coverRange * spec.reach[0]);
+      const range = { value: reach };
+      spec.meshes.forEach((name, i) => {
+        const m = meshes[name];
+        const key = m.material + (spec.plant ? ':plant' : '') + ':' + reach;
+        if (!built.has(key)) built.set(key, propMaterial(materials[m.material], range, !!spec.plant));
+        const cap = Math.round((spec.cap * (spec.plant ? this.q.coverDensity : 1)) / spec.meshes.length) + 8;
+        this._addLayer(`${kind}${i}`, new Layer(m.geometry, built.get(key), cap, { castShadow: !!spec.shadow, colors: !!spec.plant }), reach);
+      });
+      this.variants[kind] = spec.meshes.length;
     }
-    map.colorSpace = THREE.SRGBColorSpace;
-    const mat = mossify(new THREE.MeshStandardMaterial({ map, normalMap, roughnessMap, roughness: 1, metalness: 0, color: new THREE.Color(0.8, 0.78, 0.74) }), this.farRange, 0.7);
-    for (const r of meshes) {
-      const geo = new THREE.BufferGeometry();
-      geo.setAttribute('position', new THREE.Float32BufferAttribute(r.position, 3));
-      geo.setAttribute('normal', new THREE.Float32BufferAttribute(r.normal, 3));
-      geo.setAttribute('uv', new THREE.Float32BufferAttribute(r.uv, 2));
-      geo.setIndex(r.index);
-      geo.translate(0, -r.height * 0.22, 0); // sit partly buried
-      const layer = new Layer(geo, mat, 500, { castShadow: true, colors: false });
-      this.rocks.push(layer);
-      this.layers.push(layer);
-      this.group.add(layer.mesh);
-    }
-    this.lastX = NaN; // rebuild the instance buffers with the new layers
+    // sizes the placement code needs to scale props to the world
+    this.rockSpan = PROP_KINDS.rock.meshes.map((n) => Math.max(meshes[n].size[0], meshes[n].size[2]));
+    this.logLength = meshes.log_a.size[0];
+    this.logRadius = meshes.log_a.size[1] / 2;
+    this.cells.clear(); // cells generated before the props arrived have none in them
+    this.lastX = NaN;
   }
 
   _genCell(cx, cz) {
@@ -388,61 +322,56 @@ export class GroundCover {
     const x0 = cx * CELL;
     const z0 = cz * CELL;
     const d = this.q.coverDensity;
+    const V = this.variants;
     const m = new THREE.Matrix4();
     const q = new THREE.Quaternion();
     const q2 = new THREE.Quaternion();
+    const e = new THREE.Euler();
     const v = new THREE.Vector3();
     const s = new THREE.Vector3();
     const col = new THREE.Color();
-    const mk = () => ({ mats: [], cols: [] });
-    const grass = mk();
-    const ferns = mk();
-    const flowers = mk();
-    const logs = mk();
-    const rocks = [mk(), mk(), mk()];
+    const parts = {};
+    const part = (key) => parts[key] || (parts[key] = { mats: [], cols: [] });
+    /** Add an instance to a layer's list from the scratch position / rotation / scale. */
+    const put = (key, tint) => {
+      const p = part(key);
+      m.compose(v, q, s);
+      for (let i = 0; i < 16; i++) p.mats.push(m.elements[i]);
+      if (tint) p.cols.push(tint.r, tint.g, tint.b);
+    };
+    const pickVariant = (kind) => `${kind}${Math.floor(rng() * V[kind])}`;
     const solids = []; // x, z, r triples
 
     const dens = treeDensity(x0 + CELL / 2, z0 + CELL / 2);
     const open = 1 - dens;
     const bio = biome(x0 + CELL / 2, z0 + CELL / 2);
 
-    const place = (x, z, minTrail) => {
-      nearestTrail(x, z, _nt);
-      return Math.abs(_nt.d) >= minTrail;
-    };
-    const yawQ = (yaw) => q.setFromAxisAngle(UP, yaw);
-
-    // grass: thick in clearings and along the sunny trail verge, thin under canopy
-    const nGrass = Math.round((26 + open * 300) * d);
-    for (let i = 0; i < nGrass; i++) {
+    /** Random spot in the cell at least minTrail from the trail centre (or null). Leaves the trail query in _nt. */
+    const spot = (minTrail) => {
       const x = x0 + rng() * CELL;
       const z = z0 + rng() * CELL;
-      if (!place(x, z, TRAIL_HALF_WIDTH + 0.12)) continue;
+      nearestTrail(x, z, _nt);
+      return Math.abs(_nt.d) >= minTrail ? v.set(x, groundHeight(x, z), z) : null;
+    };
+    const yawQ = (yaw) => q.setFromAxisAngle(UP, yaw);
+    const grassTint = () => {
+      const dry = rng();
+      return col.setRGB(0.3 + dry * 0.3, 0.46 + dry * 0.16, 0.1 + dry * 0.07).multiplyScalar(0.85 + rng() * 0.5);
+    };
+
+    // grass cards: thick in clearings and along the sunny trail verge, thin under canopy
+    const nGrass = Math.round((26 + open * 300) * d);
+    for (let i = 0; i < nGrass; i++) {
+      if (!spot(TRAIL_HALF_WIDTH + 0.12)) continue;
       const ad = Math.abs(_nt.d);
       const verge = 1 - smoothstep(1.0, 3.5, ad);
       if (rng() > 0.25 + open * 0.75 + verge * 0.45) continue;
       const h = (0.28 + rng() * 0.42) * (0.7 + open * 0.6) * (1 - verge * 0.35 * (ad < 1.4 ? 1 : 0));
       const w = 0.55 + rng() * 0.5;
+      v.y -= 0.03;
       yawQ(rng() * 6.283);
-      m.compose(v.set(x, groundHeight(x, z) - 0.03, z), q, s.set(w, h, w));
-      grass.mats.push(...m.elements);
-      const dry = rng();
-      col.setRGB(0.3 + dry * 0.3, 0.46 + dry * 0.16, 0.1 + dry * 0.07).multiplyScalar(0.85 + rng() * 0.5);
-      grass.cols.push(col.r, col.g, col.b);
-    }
-
-    // ferns love the shade
-    const nFern = Math.round((6 + dens * 26) * d * (bio < 0.3 ? 1 : 0.6));
-    for (let i = 0; i < nFern; i++) {
-      const x = x0 + rng() * CELL;
-      const z = z0 + rng() * CELL;
-      if (!place(x, z, TRAIL_HALF_WIDTH + 0.75)) continue;
-      const sc = 0.5 + rng() * 0.55;
-      yawQ(rng() * 6.283);
-      m.compose(v.set(x, groundHeight(x, z) - 0.02, z), q, s.set(sc, sc * (0.8 + rng() * 0.4), sc));
-      ferns.mats.push(...m.elements);
-      col.setRGB(0.6 + rng() * 0.3, 0.7 + rng() * 0.25, 0.5 + rng() * 0.2);
-      ferns.cols.push(col.r, col.g, col.b);
+      s.set(w, h, w);
+      put('grass', grassTint());
     }
 
     // wildflowers in the meadows
@@ -450,58 +379,114 @@ export class GroundCover {
     const palette = [[1, 1, 1], [1, 0.86, 0.3], [0.78, 0.6, 1], [1, 0.62, 0.7]];
     const tint = palette[Math.floor(rng() * palette.length)];
     for (let i = 0; i < nFlower; i++) {
-      const x = x0 + rng() * CELL;
-      const z = z0 + rng() * CELL;
-      if (!place(x, z, TRAIL_HALF_WIDTH + 0.3)) continue;
-      const sc = 0.35 + rng() * 0.3;
+      if (!spot(TRAIL_HALF_WIDTH + 0.3)) continue;
       yawQ(rng() * 6.283);
-      m.compose(v.set(x, groundHeight(x, z) - 0.01, z), q, s.set(sc, sc, sc));
-      flowers.mats.push(...m.elements);
+      s.setScalar(0.35 + rng() * 0.3);
       const b = 0.85 + rng() * 0.3;
-      flowers.cols.push(tint[0] * b, tint[1] * b, tint[2] * b);
+      put('flowers', col.setRGB(tint[0] * b, tint[1] * b, tint[2] * b));
     }
 
-    // rocks: mostly small, the odd boulder
-    const nRock = rng() < 0.75 ? Math.floor(rng() * 3.2) : 0;
-    for (let i = 0; i < nRock; i++) {
-      const x = x0 + rng() * CELL;
-      const z = z0 + rng() * CELL;
-      const big = rng() < 0.18;
-      const size = big ? 1.2 + rng() * 1.6 : 0.25 + rng() * 0.6;
-      if (!place(x, z, TRAIL_HALF_WIDTH + 0.35 + size * 0.6)) continue;
-      q.setFromEuler(new THREE.Euler((rng() - 0.5) * 0.5, rng() * 6.283, (rng() - 0.5) * 0.5));
-      m.compose(v.set(x, groundHeight(x, z) - size * 0.04, z), q, s.set(size * (0.8 + rng() * 0.4), size * (0.7 + rng() * 0.5), size * (0.8 + rng() * 0.4)));
-      rocks[Math.floor(rng() * 3)].mats.push(...m.elements);
-      if (size > 0.5) solids.push(x, z, size * 0.4);
-    }
+    if (V.fern) {
+      // ferns love the shade
+      const nFern = Math.round((6 + dens * 26) * d * (bio < 0.3 ? 1 : 0.6));
+      for (let i = 0; i < nFern; i++) {
+        if (!spot(TRAIL_HALF_WIDTH + 0.6)) continue;
+        v.y -= 0.02;
+        yawQ(rng() * 6.283);
+        const sc = 1.0 + rng() * 1.1;
+        s.set(sc, sc * (0.85 + rng() * 0.4), sc);
+        const g = 0.62 + rng() * 0.33;
+        put(pickVariant('fern'), col.setRGB(g * (0.85 + rng() * 0.2), g, g * (0.8 + rng() * 0.2)));
+      }
 
-    // fallen logs lie along the slope
-    if (rng() < 0.16 + dens * 0.14) {
-      const x = x0 + rng() * CELL;
-      const z = z0 + rng() * CELL;
-      const len = 3 + rng() * 6;
-      const r = 0.13 + rng() * 0.2;
-      if (place(x, z, TRAIL_HALF_WIDTH + 1 + len * 0.5)) {
-        const yaw = rng() * 6.283;
-        const dx = Math.sin(yaw);
-        const dz = Math.cos(yaw);
-        const hA = groundHeight(x - dx * len * 0.5, z - dz * len * 0.5);
-        const hB = groundHeight(x + dx * len * 0.5, z + dz * len * 0.5);
-        yawQ(yaw);
-        q2.setFromAxisAngle(v.set(1, 0, 0), -Math.atan2(hB - hA, len));
-        q.multiply(q2);
-        m.compose(v.set(x, (hA + hB) / 2 + r * 0.55, z), q, s.set(r, r, len));
-        logs.mats.push(...m.elements);
-        const nSeg = Math.ceil(len / (r * 2.2));
-        for (let k = 0; k <= nSeg; k++) {
-          const t = k / nSeg - 0.5;
-          solids.push(x + dx * len * t, z + dz * len * t, r * 0.9);
+      // scanned grass clumps close up, wherever the cards say there is grass
+      const nClump = Math.round((10 + open * 70) * d);
+      for (let i = 0; i < nClump; i++) {
+        if (!spot(TRAIL_HALF_WIDTH + 0.1)) continue;
+        const verge = 1 - smoothstep(1.0, 3.5, Math.abs(_nt.d));
+        if (rng() > 0.2 + open * 0.8 + verge * 0.5) continue;
+        v.y -= 0.01;
+        yawQ(rng() * 6.283);
+        const sc = 1.5 + rng() * 1.6;
+        s.set(sc, sc * (0.8 + rng() * 0.5), sc);
+        put(pickVariant('grass3d'), grassTint().multiplyScalar(1.5));
+      }
+
+      // rocks: mostly small, the odd boulder
+      const nRock = rng() < 0.75 ? Math.floor(rng() * 3.2) : 0;
+      for (let i = 0; i < nRock; i++) {
+        const size = rng() < 0.18 ? 1.3 + rng() * 1.7 : 0.25 + rng() * 0.6;
+        if (!spot(TRAIL_HALF_WIDTH + 0.35 + size * 0.6)) continue;
+        const k = Math.floor(rng() * V.rock);
+        v.y -= size * 0.08;
+        q.setFromEuler(e.set((rng() - 0.5) * 0.3, rng() * 6.283, (rng() - 0.5) * 0.3));
+        s.setScalar(size / this.rockSpan[k]);
+        put(`rock${k}`);
+        if (size > 0.5) solids.push(v.x, v.z, size * 0.4);
+      }
+
+      // stumps where the forest has been thinned
+      if (rng() < 0.05 + dens * 0.07 && spot(TRAIL_HALF_WIDTH + 1.6)) {
+        const sc = 0.7 + rng() * 0.6;
+        v.y -= 0.06 * sc;
+        yawQ(rng() * 6.283);
+        s.setScalar(sc);
+        put(pickVariant('stump'));
+        solids.push(v.x, v.z, 0.36 * sc);
+      }
+
+      // fallen trunks lie along the slope
+      if (rng() < 0.16 + dens * 0.14) {
+        const sc = 1.3 + rng() * 1.5;
+        const len = this.logLength * sc;
+        if (spot(TRAIL_HALF_WIDTH + 1 + len * 0.5)) {
+          const yaw = rng() * 6.283;
+          const dx = Math.sin(yaw);
+          const dz = Math.cos(yaw);
+          const hA = groundHeight(v.x - dx * len * 0.5, v.z - dz * len * 0.5);
+          const hB = groundHeight(v.x + dx * len * 0.5, v.z + dz * len * 0.5);
+          // the scan's long axis is +X: turn it to face (dx, dz), then pitch it to the slope
+          yawQ(yaw - Math.PI / 2);
+          q.multiply(q2.setFromAxisAngle(s.set(0, 0, 1), Math.atan2(hB - hA, len)));
+          const r = this.logRadius * sc;
+          const cxl = v.x;
+          const czl = v.z;
+          v.y = (hA + hB) / 2 - r * 0.25;
+          s.setScalar(sc);
+          put('log0');
+          const nSeg = Math.ceil(len / (r * 2.2));
+          for (let k = 0; k <= nSeg; k++) solids.push(cxl + dx * len * (k / nSeg - 0.5), czl + dz * len * (k / nSeg - 0.5), r * 0.9);
+        }
+      }
+
+      // windfall: dry branches on the forest floor, kept off the tread
+      const nBranch = Math.floor(rng() * (1 + dens * 4));
+      for (let i = 0; i < nBranch; i++) {
+        if (!spot(TRAIL_HALF_WIDTH + 0.9)) continue;
+        v.y -= 0.02;
+        q.setFromEuler(e.set((rng() - 0.5) * 0.25, rng() * 6.283, (rng() - 0.5) * 0.25));
+        s.setScalar(0.9 + rng() * 0.9);
+        put(pickVariant('branch'));
+      }
+
+      // roots surfacing at the edge of the tread
+      if (rng() < 0.1 + dens * 0.16) {
+        const x = x0 + rng() * CELL;
+        const z = z0 + rng() * CELL;
+        nearestTrail(x, z, _nt);
+        const ad = Math.abs(_nt.d);
+        if (ad > 0.5 && ad < 2.2) {
+          v.set(x, groundHeight(x, z) - 0.07, z);
+          yawQ(rng() * 6.283);
+          s.setScalar(0.8 + rng() * 0.5);
+          put('roots0');
         }
       }
     }
 
-    const pack = (o) => ({ mats: new Float32Array(o.mats), cols: new Float32Array(o.cols), n: o.mats.length / 16 });
-    return { grass: pack(grass), ferns: pack(ferns), flowers: pack(flowers), logs: pack(logs), rocks: rocks.map(pack), solids: new Float32Array(solids) };
+    const cell = { solids: new Float32Array(solids) };
+    for (const [key, p] of Object.entries(parts)) cell[key] = { mats: new Float32Array(p.mats), cols: new Float32Array(p.cols), n: p.mats.length / 16 };
+    return cell;
   }
 
   /** @param force generate every missing cell now (loading, screenshots) instead of a few per frame */
@@ -510,7 +495,7 @@ export class GroundCover {
     const pz = camera.position.z;
     const ccx = Math.floor(px / CELL);
     const ccz = Math.floor(pz / CELL);
-    const R = Math.ceil(this.farRange.value / CELL) + 1;
+    const R = Math.ceil(this.reach / CELL) + 1;
     // Rebuild the instance buffers when the camera enters a new cell, and once more
     // when the cells that were still missing have been generated.
     let rebuild = force || ccx !== this.lastX || ccz !== this.lastZ;
@@ -530,28 +515,22 @@ export class GroundCover {
     if (pending && !this.queue.length) rebuild = true;
     if (!rebuild) return;
 
-    for (const l of this.layers) l.begin();
-    const near = this.range.value + CELL;
-    const far = this.farRange.value + CELL;
+    for (const l of this.layers) l.layer.begin();
     for (let dz = -R; dz <= R; dz++) {
       for (let dx = -R; dx <= R; dx++) {
         const cell = this.cells.peek(ccx + dx, ccz + dz);
         if (!cell) continue;
         const dist = Math.hypot((ccx + dx + 0.5) * CELL - px, (ccz + dz + 0.5) * CELL - pz);
-        if (dist > far) continue;
-        if (dist < near) {
-          this.grass.push(cell.grass);
-          this.ferns.push(cell.ferns);
-          this.flowers.push(cell.flowers);
+        for (const l of this.layers) {
+          const part = cell[l.key];
+          if (part && dist < l.reach + CELL) l.layer.push(part);
         }
-        this.logs.push(cell.logs);
-        for (let i = 0; i < this.rocks.length; i++) this.rocks[i].push(cell.rocks[i]);
       }
     }
-    for (const l of this.layers) l.end();
+    for (const l of this.layers) l.layer.end();
   }
 
-  /** Rock / log collision; same contract as Forest.collide. */
+  /** Rock / stump / log collision; same contract as Forest.collide. */
   collide(x, z, radius, out) {
     let hit = null;
     for (let cz = Math.floor((z - 2) / CELL); cz <= Math.floor((z + 2) / CELL); cz++) {

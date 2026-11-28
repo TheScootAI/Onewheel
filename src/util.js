@@ -109,6 +109,11 @@ export class CellCache {
     this.used = new Map(); // key -> tick of last use
     this.tick = 0; // owners bump this once per update
   }
+  /** Forget everything (the generator's output has changed). */
+  clear() {
+    this.map.clear();
+    this.used.clear();
+  }
   /** The cell if it has already been generated (counts as a use), else undefined. */
   peek(cx, cz) {
     const key = (cx + 32768) * 65536 + (cz + 32768);

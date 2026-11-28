@@ -5,7 +5,7 @@ import { Terrain, makeTerrainMaterial, GROUND_LAYERS } from './world/terrain.js'
 import { trailX, nearestTrail } from './world/land.js';
 import { buildPrototypes, texturesReady } from './world/trees.js';
 import { Forest } from './world/forest.js';
-import { GroundCover, loadRockAssets } from './world/groundcover.js';
+import { GroundCover, loadProps } from './world/groundcover.js';
 import { BoardSim, steerToward } from './rider/physics.js';
 import { makeBoard, poseBoard } from './rider/board.js';
 import { Rider } from './rider/rider.js';
@@ -52,8 +52,8 @@ async function boot() {
       return [name, { col, nrm }];
     }),
   ).then(Object.fromEntries);
-  const rockAssets = loadRockAssets(A, loader);
-  rockAssets.catch(() => {}); // handled where it is awaited
+  const props = loadProps(A + 'props/', loader);
+  props.catch(() => {}); // handled where it is awaited
 
   hud.progress(0.05, 'Growing the forest');
   await nextFrame();
@@ -72,9 +72,9 @@ async function boot() {
 
   hud.progress(0.85, 'Scattering ferns and stones');
   await nextFrame();
-  const cover = new GroundCover(scene, { grassCard: await grassCardTexture }, quality, protos[0].barkMat);
-  // rocks are a nicety: never let a failed download stop the ride
-  await rockAssets.then((r) => cover.addRocks(r)).catch((err) => console.warn('rocks unavailable:', err));
+  const cover = new GroundCover(scene, { grassCard: await grassCardTexture }, quality);
+  // the scanned props are a nicety: never let a failed download stop the ride
+  await props.then((p) => cover.addProps(p)).catch((err) => console.warn('scanned props unavailable:', err));
 
   // --- rider + board
   const sim = new BoardSim([forest, cover], startS);
@@ -293,6 +293,14 @@ async function boot() {
   // test / debug hooks (see tools/shot.cjs)
   window.__tf = {
     sim, rider, chase, forest, cover, renderer, auto,
+    /** draw one frame from a free camera at `from` looking at `to` ([x, y, z] each) */
+    view(from, to) {
+      camera.position.fromArray(from);
+      camera.lookAt(to[0], to[1], to[2]);
+      camera.updateMatrixWorld();
+      present(0, true);
+      render(0);
+    },
     /** advance the game `seconds` without drawing, then (unless opts.render === false) draw one frame */
     run(seconds, opts = {}) {
       const step = 1 / 60;
