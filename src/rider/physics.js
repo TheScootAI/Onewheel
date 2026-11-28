@@ -17,11 +17,11 @@ export const G = 9.81;
 const A_LEAN = 3.3; // m/s^2 traction at full forward lean
 const A_BRAKE = 4.2; // m/s^2 at full back lean
 const A_PEAK = 4.4; // torque-limited acceleration
-const POWER_PER_KG = 13.5; // W/kg -> power-limited acceleration = P/(m v)
+const POWER_PER_KG = 22; // W/kg -> power-limited acceleration = P/(m v); GT-S class motor
 const DRAG = 0.0115; // 1/m  (a = DRAG * v^2)
 const ROLL_TRAIL = 0.22; // m/s^2 rolling resistance on packed dirt
 const ROLL_OFF = 1.15; // ... in duff, grass and roots
-export const V_PUSHBACK = 8.2; // m/s (~18 mph) where pushback begins
+export const V_PUSHBACK = 9.83; // m/s (22 mph) where speed pushback begins on a GT-S
 const V_REVERSE_MAX = 3.2;
 const A_LAT_TRAIL = 6.0; // m/s^2 available cornering grip on the tread
 const A_LAT_OFF = 4.2;
@@ -155,7 +155,7 @@ export class BoardSim {
 
       // pushback: the nose lifts as the motor nears its limit (speed or duty), rocking the rider back
       const duty = (Math.max(0, demand) + Math.max(0, hold)) / motorMax;
-      const pbTarget = Math.max(smoothstep(V_PUSHBACK, V_PUSHBACK + 1.3, this.v), this.v > 3 ? smoothstep(0.92, 1.25, duty) * 0.7 : 0);
+      const pbTarget = Math.max(smoothstep(V_PUSHBACK, V_PUSHBACK + 1.3, this.v), this.v > 3 ? smoothstep(1.6, 2.2, duty) * 0.7 : 0);
       this.pushback = damp(this.pushback, pbTarget, 5, dt);
       demand -= this.pushback * 1.2;
 
