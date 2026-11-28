@@ -184,17 +184,18 @@ export class Signs {
     // The paint also glows a little by itself: a warning that goes dark under the canopy is no warning.
     this.faceMaterial = new THREE.MeshLambertMaterial({ map, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.4 });
     this.postMaterial = new THREE.MeshLambertMaterial({ color: 0x74583c });
-    const instanced = (geometry, material) => {
+    const instanced = (geometry, material, castShadow) => {
       const mesh = new THREE.InstancedMesh(geometry, material, CAPACITY);
       mesh.count = 0;
       mesh.frustumCulled = false; // (count is managed here: only the few signs about are in the buffer)
-      mesh.castShadow = mesh.receiveShadow = true;
+      mesh.castShadow = castShadow; // the post only: a shadow draw for each kind of face is not worth its diamond on the ground
+      mesh.receiveShadow = true;
       this.group.add(mesh);
       return mesh;
     };
-    this.posts = instanced(new THREE.BoxGeometry(POST, POST_TOP + 0.5, POST).translate(0, (POST_TOP - 0.5) / 2, 0), this.postMaterial);
+    this.posts = instanced(new THREE.BoxGeometry(POST, POST_TOP + 0.5, POST).translate(0, (POST_TOP - 0.5) / 2, 0), this.postMaterial, true);
     this.faces = {};
-    for (const kind of KINDS) this.faces[kind] = instanced(faceGeometry(kind), this.faceMaterial);
+    for (const kind of KINDS) this.faces[kind] = instanced(faceGeometry(kind), this.faceMaterial, false);
     this.near = []; // the signs being drawn
     this.at = null; // camera z of the last look
   }

@@ -11,7 +11,7 @@ Play it: https://thescootai.github.io/Onewheel/ (once GitHub Pages is enabled, s
 ```bash
 npm install
 npm run dev      # http://localhost:5173
-npm test         # headless tests: ride feel, steering, jumps, ragdoll, friends, voices, world, mountains (5 to 8 seconds)
+npm test         # headless tests: ride feel, steering, jumps, ragdoll, friends, voices, world, mountains, warning signs (5 to 8 seconds)
 npm run build    # static site in dist/
 ```
 
@@ -62,6 +62,13 @@ hairpins on the way up), levels out along the crest and ends at a lookout with a
 log rail, a signpost and a cairn. The trees thin out as you climb, the haze lifts a little
 and ranges of far hills show beyond the forest. Then the trail goes down the other side
 the same way. Take the hairpins slowly: they are tight.
+
+### Warning signs
+
+A yellow diamond on a post stands about 30 m before every sharp corner, with an arrow the
+way the bend goes. A curved arrow is a bend too tight to hold at full speed; a U-turn arrow
+over a board of chevrons is a hairpin: slow right down. Every hairpin on a mountain has
+one, and so do the few tightest bends of the ordinary trail. The post is solid.
 
 Leaves, boughs, bushes, ferns and grass bend out of the way as you ride through them and
 spring back behind you.
@@ -138,6 +145,8 @@ an Android phone or through a gamepad's rumble (iPhone Safari lets no web page v
   sky draws three far ranges of hills, and the haze thins as you climb a mountain.
 - `structures.js` builds what people made at the places from instanced boxes and logs:
   bridges, log cabins and a mountain's lookout (bench, rail fence, signpost, cairn).
+- `signs.js` draws the warning signs before sharp bends. `land.js` decides where they
+  stand and which way they point (`trailSigns`); the faces are painted on a canvas.
 
 **Rider** (`src/rider`)
 

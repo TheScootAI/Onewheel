@@ -808,7 +808,7 @@ export function trailDrops(s0, s1, out = []) {
 // V_PUSHBACK) is 16.1 m. Tighter than that over a few metres of trail and a rider has to
 // slow down or run wide, so a sign stands a few seconds before it. tests/signs.test.mjs
 // holds these numbers to the physics. The ordinary trail's bends are 15 m and wider, so only
-// its very tightest are signed (about one in 2 km); a mountain's hairpins all are.
+// its very tightest are signed (about one in 3 km of trail); a mountain's hairpins all are (five in a km).
 export const SIGN_RADIUS = 16.5; // m: a bend tighter than this (mean over BEND_WINDOW) is sharp and gets a sign
 export const HAIRPIN_RADIUS = 12; // m: tighter than this it is a hairpin (the sign carries chevrons)
 export const SIGN_LEAD = 30; // m of trail from the sign to where the bend begins (3 s at 22 mph)

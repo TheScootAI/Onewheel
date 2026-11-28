@@ -94,6 +94,10 @@ Recipes:
   many mountains, not one: the geometry differs under each, which is what
   `tests/mountain.test.mjs` scans (every mountain in 30 km). Distances along the trail in
   scripts are `L.trailLength(a, b)`, not a difference of `s`.
+- **Warning signs**: `L.trailSigns(z0, z1)` lists them (`s`, `x`, `z`, `dir`, `severity`, `bend`): a
+  sharp right-hander's at `s=645`, hairpins' at `851` (right) and `928` (left). `?z=632` and
+  `?z=845` put the rider about 13 m before one (`t.run(1.2, { speed: 6 })`); `t.signs.near`
+  is what is being drawn. A metre of `z` is 2.5 m of trail on the mountain.
 - **Trail features**: first root mat `z=26`, a 17 cm rock `z=73.5`, drops at `z=86`
   (0.5 m), `192` and `298` (0.8 m), a rock garden from `z=510`. In the dev server
   `const L = await import('/src/world/land.js')` gives `L.trailObstacles(z0, z1)` and

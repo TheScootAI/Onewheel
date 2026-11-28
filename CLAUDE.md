@@ -24,7 +24,7 @@ Brief each subagent fully, because it knows nothing else. Keep the conversation,
 | Command | What it does |
 | --- | --- |
 | `npm run dev` | Vite dev server on :5173 |
-| `npm test` | Headless tests (physics, jumping, places, world, mountains, ragdoll, friends, voices, input mapping, load shedding). About 5 to 8 seconds. |
+| `npm test` | Headless tests (physics, jumping, places, world, mountains, ragdoll, friends, voices, warning signs, input mapping, load shedding). About 5 to 8 seconds. |
 | `npm run build` | Production build into `dist/` (what GitHub Pages serves) |
 | `npm run build:artifact` | Build for the claude.ai artifact: body-only `dist/artifact.html` + `dist/artifact-files.json` |
 | `node tools/shot.cjs <url> <out.png> [waitMs] [w] [h] [js]` | Headless screenshot with software GL |
@@ -190,6 +190,7 @@ src/
     groundcover.js   scanned props + grass / flower cards, per 12 m cell
     water.js         water surfaces laid over what land.js carves, per 32 m cell
     structures.js    what people built at the places: bridges, log cabins, a mountain's lookout (instanced boxes and logs)
+    signs.js         warning signs before the sharp bends: draws what land.js trailSigns lists (canvas-painted faces, no downloads)
   rider/
     physics.js       BoardSim. Sign conventions are defined at the top of this file.
     buddy.js         a friend's riding brain: lead, wait, return to a fallen player, fall, chase (no three.js; tested)
@@ -314,6 +315,47 @@ record has `s0, k, side, half, top` (metres climbed), `level` (crest height), `x
      start just outside the rail.
   5. The first mountain is not enough of a test: `tests/mountain.test.mjs` checks the
      geometric rules on every mountain in the first 30 km.
+
+**Warning signs** ("when there is a sharp corner add a trail sign so I know to slow down";
+`land.js` `trailBends` / `trailSigns` / `signCollide`, drawn by `world/signs.js`, pinned by
+`tests/signs.test.mjs`). One shape, in `land.js`: where the bends are, where each sign stands,
+which way its arrow points and the post the board can hit all come from there; `signs.js`
+only draws the ones within 170 m.
+- **A sharp bend** is one the tyre cannot hold at the board's own limit: 6 m/s^2 of grip
+  (`A_LAT_TRAIL`) at pushback speed (22 mph) is a 16.1 m circle, so `SIGN_RADIUS = 16.5` m,
+  measured as the mean over 6 m of trail. Under `HAIRPIN_RADIUS = 12` m it is a hairpin: a
+  U-turn arrow and a board of chevrons instead of a curved arrow. The test holds
+  `SIGN_RADIUS` to the two physics constants.
+- **Where they are.** Every mountain hairpin (five or six a mountain) and only the very
+  tightest bends of the ordinary trail, whose bends are 15 m and wider: in the first 31 km,
+  56 signs on ten mountains (5.3 per km of trail there) and 9 on everything else (0.3 per km,
+  one in 3.3 km; the first at 645 m, then 790 m at the foot of the first mountain). Measured:
+  the autopilot holds every ordinary bend flat out within 0.7 m of the centre line. `trailSpeed` (what the autopilot and friends slow for) was not
+  used as the definition: it is infinite on all ordinary trail and has braking distance
+  folded in. To sign more of the ordinary trail raise `SIGN_RADIUS` (20.8 m is what cannot
+  be held flat out at 25 mph; an estimate from the spread of bend radii is one sign every
+  250 m or so, not measured).
+- One sign a corner, `SIGN_LEAD` = 30 m of trail before it begins (bends closer together
+  than 35 m share one), `SIGN_OFFSET` = 1.8 m from the centre line on the outside of the
+  bend, facing back down the trail. A spot in water, on a bridge, in a cabin's yard or on a
+  lookout slides along the trail, then across it (`signSpot`); it is never dropped.
+  Trees, bushes and ground cover keep clear of the post (`signDistance` in `forest.js` and
+  `groundcover.js`).
+- **Left and right were tested, not reasoned**: the test rides the autopilot through each
+  signed bend and requires `dir === 'right'` exactly where its steering input is positive.
+  (Heading +z, +x is on the rider's LEFT.) The painted arrow was checked in screenshots.
+- Bends are found a 520 m chunk at a time on a fixed grid of the trail parameter and a bend
+  belongs to the chunk it begins in, so a list never depends on how it was asked for.
+- The diamond is 1.2 m across, a road sign more than a trail sign, and glows a little
+  (`emissive`): at 844 x 390 it is a yellow diamond about 13 px across at 25 to 30 m where the
+  view is open (seen on the mountain) and the arrow reads from about 13 m. The friends
+  riding ahead and low boughs can hide it until then: at the first sign (645 m) it could
+  not be seen at 33 m and only in part at 24 m. `DIAMOND`, `CENTRE` and `SIGN_OFFSET` are
+  the knobs.
+- Cost: nothing where no sign is near (a mesh with no instances is not drawn). A sharp
+  sign is 4 triangles and a hairpin's 8, plus a 12-triangle post that also goes in the
+  shadow map; faces cast no shadow. Measured on Low with three signs about (a mountain):
+  5 draw calls more. Hitting a post is a crash (`kind = 'sign'`).
 
 **Things on the tread have two halves that must agree.** Rocks and root mats are too small
 for the terrain mesh (1 m vertices), so they are *not* in `groundHeight()`. `land.js`
