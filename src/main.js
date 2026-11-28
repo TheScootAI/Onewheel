@@ -7,6 +7,7 @@ import { buildPrototypes, texturesReady } from './world/trees.js';
 import { downloads, fileName } from './downloads.js';
 import { Water } from './world/water.js';
 import { Structures } from './world/structures.js';
+import { Signs } from './world/signs.js';
 import { Adaptive, makeLadder } from './adapt.js';
 import { Forest } from './world/forest.js';
 import { GroundCover, loadProps } from './world/groundcover.js';
@@ -122,6 +123,7 @@ async function boot() {
   const cover = new GroundCover(scene, { grassCard: await grassCardTexture }, quality);
   const water = new Water(scene, quality);
   const structures = new Structures(scene);
+  const signs = new Signs(scene); // warning signs before the sharp bends (land.js trailSigns)
   // The scanned props are a nicety: they start downloading only now, so they do not
   // compete with the textures above, and the ride never waits for them or fails with them.
   const propsDone = loadProps(A + 'props/', loader)
@@ -129,7 +131,7 @@ async function boot() {
     .catch((err) => console.warn('scanned props unavailable:', err));
 
   // --- rider + board
-  const sim = new BoardSim([forest, cover, structures], startS);
+  const sim = new BoardSim([forest, cover, structures, signs], startS);
   const board = makeBoard();
   scene.add(board);
   const rider = new Rider();
@@ -506,6 +508,7 @@ async function boot() {
     cover.update(camera, sync);
     water.update(camera, sync);
     structures.update(camera);
+    signs.update(camera);
     env.update(camera, dt, sync);
     hud.update(sim, dt, debugInfo);
   }
@@ -618,7 +621,7 @@ async function boot() {
 
   // test / debug hooks (see tools/shot.cjs)
   window.__tf = {
-    sim, rider, friends, chase, camera, sound, chatter, hud, forest, cover, water, renderer, auto, input, adaptive, applyLevel,
+    sim, rider, friends, chase, camera, sound, chatter, hud, forest, cover, water, signs, renderer, auto, input, adaptive, applyLevel,
     /** draw one frame from a free camera at `from` looking at `to` ([x, y, z] each) */
     view(from, to) {
       camera.position.fromArray(from);

@@ -5,7 +5,7 @@
 // LOD1 dithers out while the impostor dithers in, so there is no visible pop.
 
 import * as THREE from 'three';
-import { groundHeight, nearestTrail, biome, treeDensity, waterAt, cabinDistance, TRAIL_HALF_WIDTH } from './land.js';
+import { groundHeight, nearestTrail, biome, treeDensity, waterAt, cabinDistance, signDistance, TRAIL_HALF_WIDTH } from './land.js';
 import { hash2i, makeRng, clamp, CellCache, deepestOverlap } from '../util.js';
 import { shared, COLORS, SUN_INTENSITY, HEMI_INTENSITY } from './env.js';
 import { SWAY_GLSL, LEAF_LIGHT_GLSL, LOD_FADE_GLSL, UNPREMULTIPLY_GLSL } from './trees.js';
@@ -320,6 +320,7 @@ export class Forest {
       const scale = 0.78 + rng() * 0.5;
       const clear = TRAIL_HALF_WIDTH + (p.kind === 'bush' ? 0.5 + p.crownRadius * scale * 0.55 : 0.55 + p.trunkRadius * scale * 1.6);
       if (ad < clear) return;
+      if (ad < 5 && signDistance(x, z) < (p.kind === 'bush' ? 1.6 + p.crownRadius * scale * 0.6 : 2.4)) return; // nor on a warning sign, or crowding its face
       const y = groundHeight(x, z) - 0.12 * scale;
       trees.push({ x, y, z, rot: rng() * Math.PI * 2, scale, pi, tint: 0.8 + rng() * 0.4, hue: rng() });
     };

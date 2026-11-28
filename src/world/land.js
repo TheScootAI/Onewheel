@@ -802,6 +802,176 @@ export function trailDrops(s0, s1, out = []) {
   return out;
 }
 
+// --- Sharp bends and their warning signs ---------------------------------------------
+// A sharp bend is one the tyre cannot hold at the board's own speed limit: with 6 m/s^2 of
+// grip on the tread (physics.js A_LAT_TRAIL) the tightest circle at pushback speed (22 mph,
+// V_PUSHBACK) is 16.1 m. Tighter than that over a few metres of trail and a rider has to
+// slow down or run wide, so a sign stands a few seconds before it. tests/signs.test.mjs
+// holds these numbers to the physics. The ordinary trail's bends are 15 m and wider, so only
+// its very tightest are signed (about one in 2 km); a mountain's hairpins all are.
+export const SIGN_RADIUS = 16.5; // m: a bend tighter than this (mean over BEND_WINDOW) is sharp and gets a sign
+export const HAIRPIN_RADIUS = 12; // m: tighter than this it is a hairpin (the sign carries chevrons)
+export const SIGN_LEAD = 30; // m of trail from the sign to where the bend begins (3 s at 22 mph)
+export const SIGN_OFFSET = 1.8; // m from the centre line to the post: clear of the 0.8 m tread and the riding line, and far enough out to show past the riders ahead
+export const SIGN_POST_RADIUS = 0.06;
+const BEND_WINDOW = 6; // m of trail the bend's radius is measured over: a kink shorter than this is not a corner
+const BEND_MERGE = SIGN_LEAD + 5; // bends closer together than this are one corner with one sign
+const SIGN_SLIDE = [0, -2.5, 2.5, -5, 5, -7.5, 7.5, 10, 12.5, 15]; // other leads to try when the spot is taken
+const SIGN_CHUNK = PLACE_PERIOD; // bends are found a chunk of the trail parameter at a time...
+const SIGN_MARGIN = 120; // ...looking this far beyond both ends, so one on a boundary is neither doubled nor lost
+const SIGN_STEP = 0.25; // on a grid of the trail parameter that is the same whichever chunk asks
+const signChunks = new Map();
+
+/** The trail parameter `dist` metres of trail on from s, in half-metre steps (trailAhead takes at most eight). */
+function alongTrail(s, dist) {
+  const n = Math.ceil(Math.abs(dist) / 0.5);
+  for (let i = 0; i < n; i++) {
+    const dx = trailDX(s);
+    s += dist / n / Math.sqrt(1 + dx * dx);
+  }
+  return s;
+}
+/** Mean curvature (1/m) over BEND_WINDOW metres of trail about s: positive where the trail turns toward +x. */
+function bendCurvature(s) {
+  return (Math.atan(trailDX(trailAhead(s, BEND_WINDOW / 2))) - Math.atan(trailDX(trailAhead(s, -BEND_WINDOW / 2)))) / BEND_WINDOW;
+}
+/** Where a sign for a bend may stand `lead` metres before it, d metres to the +x side of the centre line; or null. */
+function signSpot(bend, lead, d) {
+  const s = alongTrail(bend.s0, -lead);
+  const dx = trailDX(s);
+  const inv = 1 / Math.sqrt(1 + dx * dx);
+  const x = trailX(s) + inv * d;
+  const z = s - dx * inv * d;
+  // really beside this stretch of tread: not where another leg of a switchback comes by
+  nearestTrail(x, z, _snt);
+  if (Math.abs(Math.abs(_snt.d) - SIGN_OFFSET) > 0.15 || Math.abs(_snt.s - s) > 1) return null;
+  if (waterAt(x, z) < 3 || cabinDistance(x, z) < 9) return null; // not in the water or on its bank, nor in the cabin's yard
+  const p = placeNear(s);
+  if (p) {
+    if (p.type === 'mountain' && Math.hypot(x - p.lx, z - p.lz) < 18) return null; // the lookout has its own furniture
+    const br = bridgeOf(p);
+    if (br && s > br.sA - 4 && s < br.sB + 4) return null;
+  }
+  // The board faces back down the trail at whoever is coming, turned a little toward the tread.
+  // (x, z) is the foot of the post; the face looks along (sin yaw, cos yaw).
+  return { s, x, z, yaw: Math.atan(dx) + Math.PI + 0.2 * Math.sign(d), dir: bend.dir, severity: bend.severity, side: Math.sign(d), lead, bend };
+}
+function makeSignChunk(c) {
+  // every run of the grid where the trail is tighter than SIGN_RADIUS
+  const runs = [];
+  let run = null;
+  const i0 = Math.round((c * SIGN_CHUNK - SIGN_MARGIN) / SIGN_STEP);
+  const i1 = Math.round(((c + 1) * SIGN_CHUNK + SIGN_MARGIN) / SIGN_STEP);
+  for (let i = Math.max(i0, 0); i <= i1; i++) {
+    const s = i * SIGN_STEP;
+    const k = bendCurvature(s);
+    if (Math.abs(k) > 1 / SIGN_RADIUS) {
+      if (!run) runs.push((run = { s0: s, s1: s, apex: s, k: 0, turn: 0 }));
+      run.s1 = s;
+      if (Math.abs(k) > Math.abs(run.k)) {
+        run.k = k;
+        run.apex = s;
+      }
+    } else run = null;
+  }
+  // runs close together are one corner: the sign tells of the first, and of the tightest
+  const bends = [];
+  let last = null;
+  for (const r of runs) {
+    if (last && trailLength(last.s1, r.s0) < BEND_MERGE) {
+      last.s1 = r.s1;
+      if (Math.abs(r.k) > 1 / last.radius) {
+        last.radius = 1 / Math.abs(r.k);
+        last.apex = r.apex;
+      }
+      continue;
+    }
+    // The trail runs toward +z, and seen from behind +x is on the LEFT (physics.js: increasing
+    // yaw turns left), so a bend toward +x is a left-hander. Pinned by tests/signs.test.mjs.
+    bends.push((last = { s0: r.s0, s1: r.s1, apex: r.apex, radius: 1 / Math.abs(r.k), dir: r.k > 0 ? 'left' : 'right', severity: 'sharp' }));
+  }
+  const chunk = { bends: [], signs: [] };
+  for (const b of bends) {
+    if (b.s0 < c * SIGN_CHUNK || b.s0 >= (c + 1) * SIGN_CHUNK) continue; // a bend belongs to the chunk it begins in
+    if (b.radius < HAIRPIN_RADIUS) b.severity = 'hairpin';
+    chunk.bends.push(b);
+    // on the outside of the bend, where the eye is already going; failing that, across the tread
+    const outside = b.dir === 'left' ? -SIGN_OFFSET : SIGN_OFFSET;
+    let sign = null;
+    for (const d of [outside, -outside]) {
+      for (const slide of SIGN_SLIDE) if ((sign = signSpot(b, SIGN_LEAD + slide, d))) break;
+      if (sign) break;
+    }
+    if (sign && sign.s > 2) chunk.signs.push(sign); // (nothing behind the start line)
+  }
+  return chunk;
+}
+function signChunk(c) {
+  let chunk = signChunks.get(c);
+  if (!chunk) {
+    chunk = makeSignChunk(c);
+    signChunks.set(c, chunk);
+    if (signChunks.size > 12) signChunks.delete(signChunks.keys().next().value);
+  }
+  return chunk;
+}
+/**
+ * Each sharp bend that begins in [s0, s1): { s0, s1 (trail parameters where it begins and
+ * ends), apex, radius (the tightest, m), dir: 'left' | 'right', severity: 'sharp' | 'hairpin' }.
+ */
+export function trailBends(s0, s1, out = []) {
+  for (let c = Math.max(0, Math.floor(s0 / SIGN_CHUNK)); c * SIGN_CHUNK < s1; c++) {
+    for (const b of signChunk(c).bends) if (b.s0 >= s0 && b.s0 < s1) out.push(b);
+  }
+  return out;
+}
+const SIGN_BACK = 60; // a sign stands this much of the trail parameter before its bend at the very most
+/**
+ * The warning sign of each sharp bend, for signs standing at trail parameters in [s0, s1):
+ * { s, x, z (the foot of the post), yaw (its face looks along (sin yaw, cos yaw)), dir (the
+ * way the bend goes), severity, side (+1: the post is on the +x side of the tread), lead
+ * (metres of trail to the bend), bend }. Read-only objects, in order along the trail.
+ */
+export function trailSigns(s0, s1, out = []) {
+  for (let c = Math.max(0, Math.floor(s0 / SIGN_CHUNK)); c * SIGN_CHUNK < s1 + SIGN_BACK; c++) {
+    for (const g of signChunk(c).signs) if (g.s >= s0 && g.s < s1) out.push(g);
+  }
+  return out;
+}
+/** Distance from (x, z) to the nearest sign post (Infinity if none is within a few metres). */
+export function signDistance(x, z) {
+  let best = Infinity;
+  const c0 = Math.max(0, Math.floor((z - 4) / SIGN_CHUNK));
+  for (let c = c0; c * SIGN_CHUNK < z + 4 + SIGN_BACK; c++) {
+    for (const g of signChunk(c).signs) {
+      if (Math.abs(g.z - z) < 8) best = Math.min(best, Math.hypot(g.x - x, g.z - z));
+    }
+  }
+  return best;
+}
+/**
+ * The posts as something to run into: same contract as Forest.collide (null, or `out` filled
+ * with the outward normal and depth for a circle at (x, z)).
+ */
+export function signCollide(x, z, radius, out) {
+  const c0 = Math.max(0, Math.floor((z - 1) / SIGN_CHUNK));
+  for (let c = c0; c * SIGN_CHUNK < z + 1 + SIGN_BACK; c++) {
+    for (const g of signChunk(c).signs) {
+      const ex = x - g.x;
+      const ez = z - g.z;
+      const rr = radius + SIGN_POST_RADIUS;
+      const d2 = ex * ex + ez * ez;
+      if (d2 >= rr * rr) continue;
+      const d = Math.sqrt(d2) || 1e-6;
+      out.nx = ex / d;
+      out.nz = ez / d;
+      out.depth = rr - d;
+      return out;
+    }
+  }
+  return null;
+}
+
 // --- Vegetation fields ------------------------------------------------------------
 
 /** -1..1: negative = conifer stands, positive = broadleaf / aspen groves. */
