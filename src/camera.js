@@ -1,0 +1,122 @@
+// Third-person chase camera. It trails the rider on a damped arm, swings to stay
+// behind the direction of travel, widens its field of view with speed, slides in
+// front of tree trunks that would block the view and never dips below the ground.
+
+import * as THREE from 'three';
+import { groundHeight } from './world/land.js';
+import { clamp, damp, wrapAngle } from './util.js';
+
+export class ChaseCamera {
+  constructor(camera, forest) {
+    this.camera = camera;
+    this.forest = forest;
+    this.yaw = 0;
+    this.orbit = 0; // user look-around offset
+    this.orbitPitch = 0;
+    this.orbitHold = 0;
+    this.distBase = 4.4;
+    this.dist = 4.4;
+    this.height = 1.55;
+    this.target = new THREE.Vector3();
+    this.pos = new THREE.Vector3();
+    this.shake = 0;
+    this.t = 0;
+    this.baseFov = camera.fov;
+    this._v = new THREE.Vector3();
+    this.inited = false;
+  }
+
+  cycleDistance() {
+    const opts = [4.4, 6.5, 3.0];
+    this.distBase = opts[(opts.indexOf(this.distBase) + 1) % opts.length];
+  }
+
+  snap(sim) {
+    this.yaw = sim.yaw;
+    this.orbit = 0;
+    this.orbitPitch = 0;
+    this.inited = false;
+  }
+
+  /** @param focus world position to follow (rider root; differs from the board in a crash) */
+  update(sim, focus, input, dt) {
+    this.t += dt;
+    const speed = Math.abs(sim.v);
+
+    // user orbit, easing back behind the rider once they let go and are moving
+    if (input.orbitX !== 0 || input.orbitY !== 0) this.orbitHold = 1.6;
+    this.orbit = wrapAngle(this.orbit + input.orbitX);
+    this.orbitPitch = clamp(this.orbitPitch + input.orbitY, -0.5, 0.9);
+    input.orbitX = input.orbitY = 0;
+    this.distBase = clamp(this.distBase + input.zoom, 2.2, 11);
+    input.zoom = 0;
+    this.orbitHold -= dt;
+    if (this.orbitHold <= 0 && speed > 1) {
+      this.orbit = damp(this.orbit, 0, 2.2, dt);
+      this.orbitPitch = damp(this.orbitPitch, 0, 2.2, dt);
+    }
+
+    // follow the direction of travel (so riding switch keeps the trail in view)
+    const travelYaw = sim.v < -0.8 ? sim.yaw + Math.PI : sim.yaw;
+    const rate = sim.crashed ? 0.6 : 2.4 + Math.min(2.5, speed * 0.3);
+    this.yaw += wrapAngle(travelYaw - this.yaw) * (1 - Math.exp(-rate * dt));
+    const yaw = this.yaw + this.orbit;
+
+    const wantDist = this.distBase + speed * 0.07;
+    const sn = Math.sin(yaw);
+    const cs = Math.cos(yaw);
+
+    // look at the rider's chest, leading a little into the direction of travel
+    const lead = Math.min(2.2, speed * 0.22);
+    const tx = focus.x + Math.sin(travelYaw) * lead;
+    const tz = focus.z + Math.cos(travelYaw) * lead;
+    const ty = focus.y + 1.12;
+    if (!this.inited) this.target.set(tx, ty, tz);
+    this.target.x = damp(this.target.x, tx, 14, dt);
+    this.target.z = damp(this.target.z, tz, 14, dt);
+    this.target.y = damp(this.target.y, ty, 8, dt);
+
+    // keep trunks out of the line of sight by shortening the arm
+    let block = 1;
+    if (this.forest) block = this.forest.segmentBlock(focus.x, focus.z, focus.x - sn * wantDist, focus.z - cs * wantDist, 0.3);
+    const allowed = Math.max(1.6, wantDist * block);
+    this.dist = allowed < this.dist ? damp(this.dist, allowed, 14, dt) : damp(this.dist, allowed, 2.2, dt);
+
+    const pitchUp = this.height + this.orbitPitch * this.dist * 0.6;
+    let px = focus.x - sn * this.dist;
+    let pz = focus.z - cs * this.dist;
+    let py = focus.y + pitchUp + (this.dist - 4.4) * 0.18;
+    // terrain clearance at the camera and halfway along the arm
+    const floor = Math.max(groundHeight(px, pz), groundHeight((px + focus.x) / 2, (pz + focus.z) / 2) - 0.4) + 0.55;
+    if (py < floor) py = floor;
+    if (!this.inited) {
+      this.pos.set(px, py, pz);
+      this.inited = true;
+    }
+    this.pos.x = px;
+    this.pos.z = pz;
+    this.pos.y = damp(this.pos.y, py, 7, dt);
+    if (this.pos.y < floor - 0.25) this.pos.y = floor - 0.25;
+
+    // vibration: rough ground, landings and crashes
+    this.shake = damp(this.shake, 0, 5, dt);
+    const s = this.shake + sim.rough * 0.012 + Math.max(0, speed - 6) * 0.0012;
+    const t = this.t;
+    const jx = (Math.sin(t * 37.1) + Math.sin(t * 59.3)) * s;
+    const jy = (Math.sin(t * 43.7) + Math.sin(t * 71.9)) * s;
+
+    this.camera.position.set(this.pos.x + cs * jx, this.pos.y + jy, this.pos.z - sn * jx);
+    this._v.copy(this.target);
+    this._v.y += jy * 0.5;
+    this.camera.lookAt(this._v);
+    // a touch of roll into the carve
+    this.camera.rotateZ(-sim.lean * 0.12);
+
+    const fov = this.baseFov + Math.min(16, speed * 1.5);
+    if (Math.abs(fov - this.camera.fov) > 0.01) {
+      this.camera.fov = damp(this.camera.fov, fov, 4, dt);
+      this.camera.updateProjectionMatrix();
+    }
+    this.camera.updateMatrixWorld();
+  }
+}

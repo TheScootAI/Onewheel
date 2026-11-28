@@ -1,0 +1,295 @@
+// Onewheel dynamics.
+//
+// A Onewheel is an inverted pendulum on a single driven wheel: the rider's lean sets
+// the traction force the motor must supply to keep the board level, so "lean = throttle".
+// What the sim models:
+//   * traction acceleration from fore/aft lean, limited by motor torque and power,
+//   * coasting: gravity along the slope, rolling resistance (much higher off-trail), air drag,
+//   * pushback near top speed and a nosedive if you keep demanding more than the motor has,
+//   * carving: side lean -> coordinated turn (lateral accel limited by grip), pivot turns at low speed,
+//   * ground following with launch/landing when the ground falls away faster than gravity,
+//   * trunk collisions and wipe-outs.
+
+import { groundHeight, nearestTrail, trailX, trailHeading, trailHeight, TRAIL_HALF_WIDTH } from '../world/land.js';
+import { clamp, damp, smoothstep, wrapAngle } from '../util.js';
+
+export const G = 9.81;
+const A_LEAN = 3.3; // m/s^2 traction at full forward lean
+const A_BRAKE = 4.2; // m/s^2 at full back lean
+const A_PEAK = 4.4; // torque-limited acceleration
+const POWER_PER_KG = 13.5; // W/kg -> power-limited acceleration = P/(m v)
+const DRAG = 0.0115; // 1/m  (a = DRAG * v^2)
+const ROLL_TRAIL = 0.22; // m/s^2 rolling resistance on packed dirt
+const ROLL_OFF = 1.15; // ... in duff, grass and roots
+export const V_PUSHBACK = 8.2; // m/s (~18 mph) where pushback begins
+const V_REVERSE_MAX = 3.2;
+const A_LAT_TRAIL = 6.0; // m/s^2 available cornering grip on the tread
+const A_LAT_OFF = 4.2;
+const PIVOT_RATE = 2.3; // rad/s yaw authority near standstill
+const CRASH_IMPACT = 6.2; // m/s landing speed normal to ground that throws the rider
+const SLOPE_HOLD = 0.72; // fraction of the slope a neutral rider holds without thinking
+const CRASH_TREE = 3.2; // m/s into a trunk
+
+const _g = { h: 0, d: 0, s: 0 };
+const _hit = { nx: 0, nz: 0, depth: 0 };
+
+export class BoardSim {
+  constructor(forest) {
+    this.colliders = forest ? [forest] : [];
+    this.x = 0;
+    this.y = 0;
+    this.z = 0;
+    this.yaw = 0;
+    this.v = 0; // signed speed along the nose direction (m/s)
+    this.vy = 0;
+    this.grounded = true;
+    this.airTime = 0;
+    this.thr = 0; // smoothed fore/aft lean -1..1
+    this.steer = 0; // smoothed side lean -1..1
+    this.lean = 0; // body roll into the turn (rad)
+    this.pitch = 0; // board pitch, + = nose up (rad)
+    this.slope = 0; // ground slope along heading (rad)
+    this.accel = 0; // last longitudinal acceleration (m/s^2)
+    this.traction = 0;
+    this.latAccel = 0;
+    this.yawRate = 0;
+    this.pushback = 0; // 0..1
+    this.overload = 0; // 0..1 -> nosedive at 1
+    this.onTrail = 1; // 0..1
+    this.trailDist = 0;
+    this.trailS = 0;
+    this.rough = 0; // 0..1 surface roughness felt by the rider
+    this.landing = 0; // decaying landing impulse for animation / camera
+    this.wheelAngle = 0;
+    this.distance = 0;
+    this.battery = 1;
+    this.crashed = false;
+    this.crashCause = '';
+    this.crashTime = 0;
+    this.onCrash = null;
+    this.onLand = null;
+    this.reset(0);
+  }
+
+  reset(s) {
+    this.x = trailX(s);
+    this.z = s;
+    this.y = groundHeight(this.x, this.z);
+    this.yaw = trailHeading(s);
+    this.v = 0;
+    this.vy = 0;
+    this.grounded = true;
+    this.thr = 0;
+    this.steer = 0;
+    this.lean = 0;
+    this.pitch = 0;
+    this.pushback = 0;
+    this.overload = 0;
+    this.crashed = false;
+    this.crashTime = 0;
+    this.landing = 0;
+    this.airTime = 0;
+  }
+
+  /** Respawn on the trail next to wherever the rider ended up. */
+  respawn() {
+    nearestTrail(this.x, this.z, _g);
+    this.reset(_g.s);
+  }
+
+  crash(cause) {
+    if (this.crashed) return;
+    this.crashed = true;
+    this.crashCause = cause;
+    this.crashTime = 0;
+    if (this.onCrash) this.onCrash(cause, this.v);
+  }
+
+  step(dt, input) {
+    if (this.crashed) {
+      this.crashTime += dt;
+      // the riderless board rolls on a little and stops
+      this.v = damp(this.v, 0, 2.2, dt);
+      this._advance(dt, false);
+      this.pitch = damp(this.pitch, -0.28, 6, dt);
+      this.lean = damp(this.lean, 0, 4, dt);
+      this.landing = damp(this.landing, 0, 6, dt);
+      return;
+    }
+
+    // --- rider input is a body lean, which takes time to develop
+    this.thr = damp(this.thr, input.thr, Math.abs(input.thr) > Math.abs(this.thr) ? 4.5 : 7, dt);
+    this.steer = damp(this.steer, input.steer, Math.abs(input.steer) > Math.abs(this.steer) ? 6 : 8, dt);
+
+    // --- surface
+    groundHeight(this.x, this.z, _g);
+    this.trailDist = _g.d;
+    this.trailS = _g.s;
+    const ad = Math.abs(_g.d);
+    this.onTrail = 1 - smoothstep(TRAIL_HALF_WIDTH - 0.05, TRAIL_HALF_WIDTH + 0.7, ad);
+    const sn = Math.sin(this.yaw);
+    const cs = Math.cos(this.yaw);
+    const e = 0.45;
+    const hF = groundHeight(this.x + sn * e, this.z + cs * e);
+    const hB = groundHeight(this.x - sn * e, this.z - cs * e);
+    this.slope = Math.atan2(hF - hB, 2 * e);
+
+    const speed = Math.abs(this.v);
+    const dir = this.v >= 0 ? 1 : -1;
+
+    let ax = 0;
+    if (this.grounded) {
+      // what the motor can deliver right now: torque-limited at low speed, power-limited above
+      const motorMax = Math.min(A_PEAK, (POWER_PER_KG * (0.55 + 0.45 * this.battery)) / Math.max(speed, 0.5));
+      // Standing "neutral" the rider unconsciously holds most of the slope, so only part
+      // of gravity is felt as coasting; the motor still has to supply all of that hold.
+      const hold = SLOPE_HOLD * G * Math.sin(this.slope);
+
+      // traction demanded by the lean
+      let demand = this.thr >= 0 ? this.thr * A_LEAN : this.thr * A_BRAKE;
+
+      // pushback: the nose lifts as the motor nears its limit (speed or duty), rocking the rider back
+      const duty = (Math.max(0, demand) + Math.max(0, hold)) / motorMax;
+      const pbTarget = Math.max(smoothstep(V_PUSHBACK, V_PUSHBACK + 1.3, this.v), this.v > 3 ? smoothstep(0.92, 1.25, duty) * 0.7 : 0);
+      this.pushback = damp(this.pushback, pbTarget, 5, dt);
+      demand -= this.pushback * 1.2;
+
+      let traction = clamp(demand + hold, -A_PEAK, motorMax);
+      if (this.v < -V_REVERSE_MAX && traction < hold) traction = hold;
+      this.traction = traction;
+
+      // nosedive: keep leaning hard through pushback and the nose eventually drops
+      const pushing = input.thr > 0.8 && this.v > V_PUSHBACK + 0.45;
+      const overspeed = this.v > V_PUSHBACK + 2.2 && input.thr > 0.2;
+      if (pushing || overspeed) this.overload += dt * (overspeed ? 0.8 : 0.42);
+      else this.overload -= dt * 0.9;
+      this.overload = clamp(this.overload, 0, 1);
+      if (this.overload >= 1) {
+        this.crash('nosedive');
+        return;
+      }
+
+      const roll = ROLL_TRAIL + (ROLL_OFF - ROLL_TRAIL) * (1 - this.onTrail);
+      ax = traction - G * Math.sin(this.slope);
+      const coastG = Math.abs((1 - SLOPE_HOLD) * G * Math.sin(this.slope));
+      // resistances oppose motion
+      const resist = roll + DRAG * speed * speed;
+      if (speed > 0.05) ax -= dir * resist;
+      else if (coastG < resist + 0.35 && Math.abs(this.thr) < 0.08) {
+        // balanced at a standstill: the rider just holds the board there
+        ax = 0;
+        this.v = 0;
+      }
+      const vPrev = this.v;
+      this.v += ax * dt;
+      // resistance can't reverse the direction of travel within a step
+      if (Math.abs(this.thr) < 0.08 && vPrev !== 0 && Math.sign(this.v) !== Math.sign(vPrev) && coastG < resist + 0.35) this.v = 0;
+      this.accel = ax;
+
+      // --- steering
+      const grip = A_LAT_TRAIL + (A_LAT_OFF - A_LAT_TRAIL) * (1 - this.onTrail);
+      const rev = this.v > -0.5 ? 1 : this.v < -1.5 ? -1 : 1 - 2 * ((-this.v - 0.5) / 1.0);
+      const rate = Math.min(PIVOT_RATE, grip / Math.max(speed, 0.1));
+      this.yawRate = this.steer * rate * rev;
+      this.yaw = wrapAngle(this.yaw + this.yawRate * dt);
+      this.latAccel = this.yawRate * this.v;
+      // carving scrubs a little speed
+      this.v -= dir * Math.abs(this.latAccel) * 0.035 * dt * Math.min(1, speed);
+    } else {
+      // in the air: no drive, a touch of body-english yaw
+      this.yawRate = this.steer * 0.5;
+      this.yaw = wrapAngle(this.yaw + this.yawRate * dt);
+      this.v -= dir * DRAG * speed * speed * dt;
+      this.accel = 0;
+      this.latAccel = 0;
+      this.overload = Math.max(0, this.overload - dt);
+    }
+
+    this._advance(dt, true);
+    if (this.crashed) return;
+
+    // --- attitude
+    const targetLean = clamp(Math.atan2(this.latAccel, G), -0.62, 0.62) + this.steer * 0.05 * (1 - Math.min(1, speed / 2));
+    this.lean = damp(this.lean, targetLean, 9, dt);
+    let targetPitch = -this.thr * 0.085 + this.pushback * 0.11 + this.slope * 0.45 - this.overload * this.overload * 0.2;
+    if (!this.grounded) targetPitch = clamp(this.vy * -0.03, -0.25, 0.2);
+    this.pitch = damp(this.pitch, targetPitch, 10, dt);
+    this.landing = damp(this.landing, 0, 5, dt);
+
+    // --- surface feel + bookkeeping
+    this.rough = (1 - this.onTrail) * Math.min(1, speed / 3.5);
+    this.wheelAngle += (this.v * dt) / 0.146;
+    this.distance += speed * dt;
+    // battery: drive power drains, braking regenerates a little
+    const tr = this.grounded ? this.traction : 0;
+    this.battery = clamp(this.battery - (tr > 0 ? 6e-5 * tr * speed + 1.2e-5 * speed : -2e-5 * -tr * speed) * dt, 0.03, 1);
+  }
+
+  _advance(dt, canCrash) {
+    const sn = Math.sin(this.yaw);
+    const cs = Math.cos(this.yaw);
+    const horiz = this.v * (this.grounded ? Math.cos(this.slope) : 1);
+    let nx = this.x + sn * horiz * dt;
+    let nz = this.z + cs * horiz * dt;
+
+    // trunks, boulders and logs
+    for (const c of this.colliders) {
+      const hit = c.collide(nx, nz, 0.2, _hit);
+      if (!hit) continue;
+      const vn = -(sn * hit.nx + cs * hit.nz) * this.v; // closing speed
+      nx += hit.nx * hit.depth;
+      nz += hit.nz * hit.depth;
+      if (canCrash && vn > CRASH_TREE) {
+        this.x = nx;
+        this.z = nz;
+        this.crash(c.kind || 'tree');
+        this.v *= -0.15;
+        return;
+      }
+      if (vn > 0) this.v *= vn > 1 ? -0.25 : 0.6;
+    }
+
+    const hNew = groundHeight(nx, nz);
+    if (this.grounded) {
+      const ballistic = this.y + this.vy * dt - 0.5 * G * dt * dt;
+      if (hNew < ballistic - 0.012 && Math.abs(this.v) > 2.5) {
+        // the ground dropped away: we're flying
+        this.grounded = false;
+        this.airTime = 0;
+        this.y = ballistic;
+        this.vy -= G * dt;
+      } else {
+        this.vy = (hNew - this.y) / dt;
+        this.y = hNew;
+      }
+    } else {
+      this.airTime += dt;
+      this.vy -= G * dt;
+      this.y += this.vy * dt;
+      if (this.y <= hNew) {
+        // touchdown: closing speed along the ground normal
+        const hPrev = groundHeight(this.x, this.z);
+        const groundVy = (hNew - hPrev) / dt;
+        const impact = Math.max(0, groundVy - this.vy) * Math.cos(this.slope);
+        this.y = hNew;
+        this.vy = groundVy;
+        this.grounded = true;
+        this.landing = Math.min(1.5, impact / 4);
+        if (this.onLand) this.onLand(impact, this.airTime);
+        if (canCrash && impact > CRASH_IMPACT) this.crash('landing');
+        else this.v *= 1 - Math.min(0.25, impact * 0.02);
+      }
+    }
+    this.x = nx;
+    this.z = nz;
+  }
+
+  get speedMph() {
+    return Math.abs(this.v) * 2.23694;
+  }
+  get speedKph() {
+    return Math.abs(this.v) * 3.6;
+  }
+}
+
+export { trailHeight };

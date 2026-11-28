@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no" />
+    <meta name="theme-color" content="#0c100c" />
+    <title>Trail Float</title>
+    <style>
+      :root {
+        --ink: #f3f1e7;
+        --dim: rgba(243, 241, 231, 0.62);
+        --accent: #ffb14a;
+        --warn: #ff5a3c;
+        --glass: rgba(14, 20, 15, 0.46);
+        font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
+      }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; height: 100%; overflow: hidden; background: #0c100c; color: var(--ink); -webkit-user-select: none; user-select: none; }
+      canvas#view { position: fixed; inset: 0; display: block; width: 100%; height: 100%; touch-action: none; outline: none; }
+
+      /* ---------- HUD ---------- */
+      #hud { position: fixed; inset: 0; pointer-events: none; opacity: 0; transition: opacity 0.6s; }
+      #hud.on { opacity: 1; }
+      .speed { position: absolute; left: max(22px, env(safe-area-inset-left)); bottom: max(20px, env(safe-area-inset-bottom)); text-shadow: 0 2px 14px rgba(0, 0, 0, 0.55); }
+      .speed b { font-size: clamp(54px, 9vw, 92px); font-weight: 650; letter-spacing: -0.04em; line-height: 0.9; font-variant-numeric: tabular-nums; }
+      .speed span { font-size: 15px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--dim); margin-left: 6px; }
+      .meta { display: flex; gap: 14px; align-items: center; margin-top: 8px; font-size: 13px; letter-spacing: 0.06em; color: var(--dim); font-variant-numeric: tabular-nums; }
+      .batt { width: 46px; height: 12px; border: 1.5px solid var(--dim); border-radius: 3px; padding: 1.5px; position: relative; }
+      .batt::after { content: ''; position: absolute; right: -4.5px; top: 2.5px; width: 2px; height: 4px; background: var(--dim); border-radius: 0 1px 1px 0; }
+      .batt i { display: block; height: 100%; width: 100%; background: var(--ink); border-radius: 1px; }
+      .lean { position: absolute; left: 50%; bottom: max(26px, env(safe-area-inset-bottom)); width: 180px; height: 4px; margin-left: -90px; background: rgba(255, 255, 255, 0.16); border-radius: 2px; }
+      .lean i { position: absolute; top: -3px; left: 50%; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; background: var(--ink); box-shadow: 0 1px 8px rgba(0, 0, 0, 0.5); }
+      #warn { position: absolute; top: max(8vh, 40px); left: 50%; transform: translateX(-50%); padding: 9px 18px; border-radius: 999px; background: var(--glass); backdrop-filter: blur(8px); font-size: 13px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: var(--accent); opacity: 0; transition: opacity 0.2s; white-space: nowrap; }
+      #warn.on { opacity: 1; }
+      #warn.bad { color: #fff; background: rgba(200, 50, 30, 0.72); }
+      #hint { position: absolute; right: max(20px, env(safe-area-inset-right)); bottom: max(20px, env(safe-area-inset-bottom)); font-size: 12px; line-height: 1.7; color: var(--dim); text-align: right; text-shadow: 0 1px 8px rgba(0, 0, 0, 0.6); transition: opacity 0.6s; }
+      #hint kbd, .keys kbd { font: inherit; font-weight: 600; color: var(--ink); background: rgba(255, 255, 255, 0.12); border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 4px; padding: 1px 6px; margin: 0 1px; }
+      #fps { position: absolute; left: 12px; top: 10px; font: 11px/1.4 ui-monospace, monospace; color: var(--dim); white-space: pre; display: none; }
+      #stick { position: fixed; width: 140px; height: 140px; margin: -70px 0 0 -70px; border-radius: 50%; border: 1.5px solid rgba(255, 255, 255, 0.28); background: rgba(255, 255, 255, 0.05); display: none; pointer-events: none; }
+      #stick i { position: absolute; left: 50%; top: 50%; width: 54px; height: 54px; margin: -27px 0 0 -27px; border-radius: 50%; background: rgba(255, 255, 255, 0.3); }
+
+      /* ---------- overlays ---------- */
+      .overlay { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px; text-align: center; background: radial-gradient(ellipse at 50% 60%, rgba(8, 12, 9, 0.25), rgba(8, 12, 9, 0.72)); transition: opacity 0.7s; }
+      .overlay.hidden { opacity: 0; pointer-events: none; }
+      #loading { background: #0c100c; }
+      h1 { margin: 0; font-size: clamp(40px, 8.5vw, 104px); font-weight: 700; letter-spacing: -0.045em; line-height: 0.92; text-shadow: 0 4px 40px rgba(0, 0, 0, 0.5); }
+      h1 em { font-style: normal; color: var(--accent); }
+      .sub { margin: 14px 0 30px; font-size: clamp(14px, 1.8vw, 18px); color: var(--dim); letter-spacing: 0.02em; max-width: 34em; }
+      button.go { pointer-events: auto; cursor: pointer; font: inherit; font-size: 16px; font-weight: 650; letter-spacing: 0.12em; text-transform: uppercase; color: #1a1408; background: var(--accent); border: 0; border-radius: 999px; padding: 15px 44px; box-shadow: 0 8px 30px rgba(0, 0, 0, 0.4); transition: transform 0.15s, filter 0.15s; }
+      button.go:hover { transform: translateY(-1px) scale(1.02); filter: brightness(1.08); }
+      .keys { margin-top: 30px; display: grid; grid-template-columns: auto auto; gap: 7px 18px; font-size: 13px; color: var(--dim); text-align: left; }
+      .keys span:nth-child(odd) { text-align: right; }
+      .row { margin-top: 26px; display: flex; gap: 6px; align-items: center; font-size: 12px; color: var(--dim); letter-spacing: 0.08em; text-transform: uppercase; }
+      .row button { pointer-events: auto; cursor: pointer; font: inherit; color: var(--dim); background: transparent; border: 1px solid rgba(255, 255, 255, 0.22); border-radius: 999px; padding: 5px 12px; }
+      .row button.sel { color: #1a1408; background: var(--ink); border-color: var(--ink); }
+      .bar { width: min(280px, 60vw); height: 3px; background: rgba(255, 255, 255, 0.14); border-radius: 2px; overflow: hidden; margin-top: 22px; }
+      .bar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width 0.25s; }
+      #loading p { font-size: 13px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--dim); }
+      #fade { position: fixed; inset: 0; background: #0a0d0a; opacity: 0; pointer-events: none; transition: opacity 0.35s; }
+      #fade.on { opacity: 1; }
+      @media (max-width: 640px), (pointer: coarse) {
+        .keys.desk, #hint { display: none; }
+        .lean { bottom: auto; top: max(14px, env(safe-area-inset-top)); }
+      }
+      @media (pointer: fine) { .keys.touch { display: none; } }
+    </style>
+  </head>
+  <body>
+    <canvas id="view" tabindex="0"></canvas>
+
+    <div id="hud">
+      <div id="fps"></div>
+      <div id="warn"></div>
+      <div class="speed">
+        <div><b id="spd">0</b><span id="unit">mph</span></div>
+        <div class="meta">
+          <div class="batt"><i id="batt"></i></div>
+          <div id="battPct">100%</div>
+          <div id="dist">0.00 mi</div>
+        </div>
+      </div>
+      <div class="lean"><i id="leanDot"></i></div>
+      <div id="hint">
+        <kbd>W</kbd><kbd>S</kbd> lean &nbsp; <kbd>A</kbd><kbd>D</kbd> carve<br />
+        <kbd>R</kbd> reset &nbsp; <kbd>C</kbd> camera &nbsp; <kbd>M</kbd> sound &nbsp; <kbd>P</kbd> pause
+      </div>
+    </div>
+    <div id="stick"><i></i></div>
+
+    <div id="menu" class="overlay hidden">
+      <h1>Trail <em>Float</em></h1>
+      <p class="sub" id="menuSub">A onewheel ride on endless singletrack through the forest.</p>
+      <button class="go" id="start">Ride</button>
+      <div class="keys desk">
+        <span><kbd>W</kbd> / <kbd>↑</kbd></span><span>lean forward — accelerate</span>
+        <span><kbd>S</kbd> / <kbd>↓</kbd></span><span>lean back — brake, then ride switch</span>
+        <span><kbd>A</kbd> <kbd>D</kbd> / <kbd>←</kbd> <kbd>→</kbd></span><span>carve toe side / heel side</span>
+        <span><kbd>Shift</kbd></span><span>gentle lean</span>
+        <span>drag / wheel</span><span>look around / zoom</span>
+      </div>
+      <div class="keys touch">
+        <span>left thumb</span><span>drag up to go, down to brake, sideways to carve</span>
+        <span>right thumb</span><span>look around</span>
+      </div>
+      <div class="row" id="quality">
+        <span>Detail</span>
+        <button data-q="low">Low</button><button data-q="medium">Medium</button><button data-q="high">High</button><button data-q="ultra">Ultra</button>
+      </div>
+    </div>
+
+    <div id="loading" class="overlay">
+      <p id="loadText">Growing the forest</p>
+      <div class="bar"><i id="loadBar"></i></div>
+    </div>
+    <div id="fade"></div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

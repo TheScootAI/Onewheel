@@ -1,0 +1,19 @@
+{
+  "name": "onewheel-trails",
+  "version": "0.1.0",
+  "description": "Ride a Onewheel on singletrack through a procedurally generated forest (three.js).",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@dgreenheck/ez-tree": "^1.1.0",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "vite": "^8.0.0"
+  }
+}

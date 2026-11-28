@@ -1,0 +1,117 @@
+// DOM heads-up display + menus.
+
+import { V_PUSHBACK } from './rider/physics.js';
+
+const $ = (id) => document.getElementById(id);
+
+export class Hud {
+  constructor() {
+    this.el = {
+      hud: $('hud'), spd: $('spd'), unit: $('unit'), batt: $('batt'), battPct: $('battPct'), dist: $('dist'), warn: $('warn'),
+      lean: $('leanDot'), hint: $('hint'), fps: $('fps'), menu: $('menu'), loading: $('loading'), loadBar: $('loadBar'), loadText: $('loadText'),
+      fade: $('fade'), stick: $('stick'), start: $('start'), menuSub: $('menuSub'),
+    };
+    this.metric = false;
+    try {
+      this.metric = localStorage.getItem('tf-units') === 'metric';
+    } catch { /* ignore */ }
+    this.last = {};
+    this.warnText = '';
+    this.hintTimer = 14;
+    this.showFps = false;
+    this.fpsAcc = 0;
+    this.fpsN = 0;
+  }
+
+  progress(f, text) {
+    this.el.loadBar.style.width = Math.round(f * 100) + '%';
+    if (text) this.el.loadText.textContent = text;
+  }
+  doneLoading() {
+    this.el.loading.classList.add('hidden');
+  }
+  showMenu(on, sub) {
+    this.el.menu.classList.toggle('hidden', !on);
+    this.el.hud.classList.toggle('on', !on);
+    if (sub) this.el.menuSub.textContent = sub;
+  }
+  fade(on) {
+    this.el.fade.classList.toggle('on', on);
+  }
+  toggleUnits() {
+    this.metric = !this.metric;
+    try {
+      localStorage.setItem('tf-units', this.metric ? 'metric' : 'imperial');
+    } catch { /* ignore */ }
+  }
+  toggleFps() {
+    this.showFps = !this.showFps;
+    this.el.fps.style.display = this.showFps ? 'block' : 'none';
+  }
+  stick(t) {
+    const s = this.el.stick;
+    if (!t.active) {
+      s.style.display = 'none';
+      return;
+    }
+    s.style.display = 'block';
+    s.style.left = t.x0 + 'px';
+    s.style.top = t.y0 + 'px';
+    const dx = Math.max(-55, Math.min(55, t.x - t.x0));
+    const dy = Math.max(-55, Math.min(55, t.y - t.y0));
+    s.firstElementChild.style.transform = `translate(${dx}px, ${dy}px)`;
+  }
+
+  set(key, value, apply) {
+    if (this.last[key] === value) return;
+    this.last[key] = value;
+    apply(value);
+  }
+
+  update(sim, dt, info) {
+    const e = this.el;
+    const spd = Math.round(this.metric ? sim.speedKph : sim.speedMph);
+    this.set('spd', spd, (v) => (e.spd.textContent = v));
+    this.set('unit', this.metric ? 'km/h' : 'mph', (v) => (e.unit.textContent = v));
+    const b = Math.round(sim.battery * 100);
+    this.set('batt', b, (v) => {
+      e.batt.style.width = v + '%';
+      e.battPct.textContent = v + '%';
+    });
+    const d = this.metric ? (sim.distance / 1000).toFixed(2) + ' km' : (sim.distance / 1609.344).toFixed(2) + ' mi';
+    this.set('dist', d, (v) => (e.dist.textContent = v));
+    this.set('lean', Math.round(sim.steer * 80), (v) => (e.lean.style.transform = `translateX(${v}px)`));
+
+    let warn = '';
+    let bad = false;
+    if (sim.crashed) {
+      warn = { nosedive: 'Nosedive — you out-leaned the motor', tree: 'Tree.', rock: 'Clipped an obstacle', landing: 'Hard landing' }[sim.crashCause] || 'Wipe-out';
+      bad = true;
+    } else if (sim.overload > 0.35) {
+      warn = 'Ease off — nosedive risk';
+      bad = true;
+    } else if (sim.pushback > 0.25 || sim.v > V_PUSHBACK) warn = 'Pushback';
+    else if (sim.onTrail < 0.2 && Math.abs(sim.v) > 1.5) warn = 'Off trail';
+    if (warn !== this.warnText) {
+      this.warnText = warn;
+      if (warn) e.warn.textContent = warn;
+      e.warn.classList.toggle('on', !!warn);
+      e.warn.classList.toggle('bad', bad);
+    }
+
+    if (this.hintTimer > 0 && Math.abs(sim.v) > 1) {
+      this.hintTimer -= dt;
+      if (this.hintTimer <= 0) e.hint.style.opacity = 0;
+    }
+
+    if (this.showFps) {
+      this.fpsAcc += dt;
+      this.fpsN++;
+      if (this.fpsAcc > 0.5) {
+        e.fps.textContent = `${Math.round(this.fpsN / this.fpsAcc)} fps  ${info()}`;
+        this.fpsAcc = 0;
+        this.fpsN = 0;
+      }
+    }
+  }
+}

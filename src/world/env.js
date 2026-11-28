@@ -1,0 +1,268 @@
+// Atmosphere: sun, sky dome, fog, shadow rig, and a handful of global shader-chunk
+// patches that give every built-in material (terrain, bark, leaves, board, rider):
+//   * sun-tinted distance fog that melts seamlessly into the sky,
+//   * a soft fade from real shadow-mapped shade to a cheap procedural "canopy dapple"
+//     beyond the shadow map's reach, so the distant forest floor doesn't glow.
+
+import * as THREE from 'three';
+
+const glv = (v) => `vec3(${v.x.toFixed(5)}, ${v.y.toFixed(5)}, ${v.z.toFixed(5)})`;
+const glc = (c) => `vec3(${c.r.toFixed(5)}, ${c.g.toFixed(5)}, ${c.b.toFixed(5)})`;
+
+export const SUN_ELEVATION = THREE.MathUtils.degToRad(40);
+export const SUN_AZIMUTH = THREE.MathUtils.degToRad(28); // measured from +z toward +x
+export const sunDir = new THREE.Vector3(
+  Math.sin(SUN_AZIMUTH) * Math.cos(SUN_ELEVATION),
+  Math.sin(SUN_ELEVATION),
+  Math.cos(SUN_AZIMUTH) * Math.cos(SUN_ELEVATION),
+).normalize();
+
+// All colours are linear-sRGB working-space values.
+export const COLORS = {
+  sun: new THREE.Color(1.0, 0.9, 0.74),
+  fog: new THREE.Color(0.52, 0.64, 0.68),
+  fogSun: new THREE.Color(1.0, 0.86, 0.62),
+  zenith: new THREE.Color(0.16, 0.36, 0.72),
+  hemiSky: new THREE.Color(0.52, 0.66, 0.82),
+  hemiGround: new THREE.Color(0.3, 0.3, 0.16),
+};
+
+export const SUN_INTENSITY = 4.2;
+export const HEMI_INTENSITY = 1.9;
+
+export const shared = {
+  uTime: { value: 0 },
+  uWind: { value: new THREE.Vector4(1, 0.35, 0.6, 1.1) }, // dir.x, dir.z, strength, speed
+};
+
+const NOISE_GLSL = /* glsl */ `
+float owHash(vec2 p) {
+  vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+  p3 += dot(p3, p3.yzx + 33.33);
+  return fract((p3.x + p3.y) * p3.z);
+}
+float owNoise(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(owHash(i), owHash(i + vec2(1.0, 0.0)), f.x),
+             mix(owHash(i + vec2(0.0, 1.0)), owHash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+`;
+
+/** Must run before any material is compiled. */
+export function installShaderPatches({ shadowFadeStart, shadowFadeEnd }) {
+  const C = THREE.ShaderChunk;
+
+  // World position varying for every built-in material.
+  C.fog_pars_vertex = `varying vec3 vWPos;\n` + C.fog_pars_vertex;
+  C.fog_vertex = `vWPos = (mvPosition.xyz - viewMatrix[3].xyz) * mat3(viewMatrix);\n` + C.fog_vertex;
+  C.fog_pars_fragment = `varying vec3 vWPos;\n` + C.fog_pars_fragment;
+
+  C.fog_fragment = /* glsl */ `
+#ifdef USE_FOG
+  {
+    vec3 owFogDir = normalize(vWPos - cameraPosition);
+    float owFog = 1.0 - exp(-fogDensity * fogDensity * vFogDepth * vFogDepth);
+    float owSun = pow(max(dot(owFogDir, ${glv(sunDir)}), 0.0), 6.0);
+    vec3 owFogCol = mix(fogColor, ${glc(COLORS.fogSun)}, owSun * 0.55);
+    gl_FragColor.rgb = mix(gl_FragColor.rgb, owFogCol, owFog);
+  }
+#endif
+`;
+
+  // Procedural canopy dapple used where the shadow map doesn't reach.
+  C.lights_pars_begin =
+    NOISE_GLSL +
+    /* glsl */ `
+float owCanopyShade(vec3 p) {
+  vec2 q = (p.xz - ${glv(sunDir)}.xz / ${sunDir.y.toFixed(5)} * p.y) * 0.13;
+  float n = owNoise(q) * 0.62 + owNoise(q * 2.9 + 7.3) * 0.38;
+  return smoothstep(0.5, 0.74, n);
+}
+` +
+    C.lights_pars_begin;
+
+  const before = C.lights_fragment_begin;
+  C.lights_fragment_begin = before.replace(
+    /directLight\.color \*= \( directLight\.visible && receiveShadow \) \? getShadow\( directionalShadowMap\[ i \],([^;]*?)\) : 1\.0;/,
+    (m, args) => /* glsl */ `{
+      float owReal = getShadow( directionalShadowMap[ i ],${args});
+      float owFade = smoothstep(${shadowFadeStart.toFixed(1)}, ${shadowFadeEnd.toFixed(1)}, distance(vWPos, cameraPosition));
+      float owSh = owFade > 0.0 ? mix(owReal, owCanopyShade(vWPos), owFade) : owReal;
+      directLight.color *= ( directLight.visible && receiveShadow ) ? owSh : 1.0;
+    }`,
+  );
+  if (before === C.lights_fragment_begin) console.warn('shadow fade patch did not apply');
+}
+
+// ---------------------------------------------------------------------------------
+
+const SKY_VERT = /* glsl */ `
+varying vec3 vDir;
+void main() {
+  vDir = position;
+  vec4 p = projectionMatrix * mat4(mat3(viewMatrix)) * vec4(position, 1.0);
+  gl_Position = p.xyww;
+}`;
+
+const SKY_FRAG = /* glsl */ `
+precision highp float;
+varying vec3 vDir;
+uniform float uTime;
+${NOISE_GLSL}
+float fbm(vec2 p) {
+  float a = 0.5, s = 0.0;
+  for (int i = 0; i < 5; i++) { s += a * owNoise(p); p = p * 2.03 + 11.7; a *= 0.5; }
+  return s;
+}
+void main() {
+  vec3 d = normalize(vDir);
+  vec3 sun = ${glv(sunDir)};
+  float h = max(d.y, 0.0);
+  vec3 fogC = ${glc(COLORS.fog)};
+  vec3 zen = ${glc(COLORS.zenith)};
+  vec3 col = mix(fogC, zen, pow(h, 0.55));
+  float sd = max(dot(d, sun), 0.0);
+  // same inscatter term as the fog so horizon and fogged geometry match
+  col = mix(col, ${glc(COLORS.fogSun)}, pow(sd, 6.0) * 0.55 * (1.0 - pow(h, 0.7) * 0.6));
+  // clouds
+  if (d.y > 0.02) {
+    vec2 cp = d.xz / (d.y + 0.12) * 1.6 + vec2(uTime * 0.006, uTime * 0.002);
+    float c = fbm(cp);
+    float cov = smoothstep(0.5, 0.78, c) * smoothstep(0.02, 0.22, d.y);
+    vec3 cc = mix(vec3(0.72, 0.76, 0.82), vec3(1.25, 1.18, 1.05), smoothstep(0.5, 0.9, c) * (0.5 + 0.5 * sd));
+    col = mix(col, cc, cov * 0.85);
+  }
+  // sun disc + glow
+  col += ${glc(COLORS.sun)} * (smoothstep(0.9993, 0.9997, sd) * 14.0 + pow(sd, 180.0) * 1.6 + pow(sd, 24.0) * 0.22);
+  gl_FragColor = vec4(col, 1.0);
+}`;
+
+export class Environment {
+  constructor(scene, renderer, quality) {
+    this.scene = scene;
+    this.quality = quality;
+
+    scene.fog = new THREE.FogExp2(COLORS.fog, quality.fogDensity);
+    scene.background = COLORS.fog;
+
+    this.sky = new THREE.Mesh(
+      new THREE.SphereGeometry(1, 32, 16),
+      new THREE.ShaderMaterial({
+        vertexShader: SKY_VERT,
+        fragmentShader: SKY_FRAG,
+        uniforms: { uTime: shared.uTime },
+        side: THREE.BackSide,
+        depthWrite: false,
+        depthTest: true,
+        fog: false,
+      }),
+    );
+    this.sky.frustumCulled = false;
+    this.sky.renderOrder = -1000;
+    scene.add(this.sky);
+
+    // Image based ambient from the sky itself.
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    const envScene = new THREE.Scene();
+    envScene.add(new THREE.Mesh(this.sky.geometry, this.sky.material));
+    this.envTarget = pmrem.fromScene(envScene, 0.04, 0.1, 10);
+    pmrem.dispose();
+    scene.environment = this.envTarget.texture;
+    scene.environmentIntensity = 0.4;
+
+    this.hemi = new THREE.HemisphereLight(COLORS.hemiSky, COLORS.hemiGround, HEMI_INTENSITY);
+    scene.add(this.hemi);
+
+    this.sun = new THREE.DirectionalLight(COLORS.sun, SUN_INTENSITY);
+    this.sun.castShadow = quality.shadowSize > 0;
+    const R = quality.shadowRadius;
+    const sh = this.sun.shadow;
+    sh.mapSize.set(quality.shadowSize || 512, quality.shadowSize || 512);
+    sh.camera.left = -R;
+    sh.camera.right = R;
+    sh.camera.top = R;
+    sh.camera.bottom = -R;
+    sh.camera.near = 1;
+    sh.camera.far = 420;
+    sh.bias = -0.0002;
+    sh.normalBias = 0.05;
+    sh.radius = 2.2;
+    sh.camera.updateProjectionMatrix();
+    scene.add(this.sun);
+    scene.add(this.sun.target);
+
+    this._m = new THREE.Matrix4();
+    this._mi = new THREE.Matrix4();
+    this._v = new THREE.Vector3();
+    this._f = new THREE.Vector3();
+    this._m.lookAt(sunDir, new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 1, 0));
+    this._mi.copy(this._m).invert();
+  }
+
+  /** Keep the shadow frustum centred just ahead of the camera, snapped to texels. */
+  update(camera) {
+    const q = this.quality;
+    camera.getWorldDirection(this._f);
+    this._f.y = 0;
+    this._f.normalize();
+    const R = q.shadowRadius;
+    const v = this._v.copy(camera.position).addScaledVector(this._f, R * 0.5);
+    // snap in light space
+    const texel = (2 * R) / (q.shadowSize || 512);
+    v.applyMatrix4(this._mi);
+    v.x = Math.round(v.x / texel) * texel;
+    v.y = Math.round(v.y / texel) * texel;
+    v.applyMatrix4(this._m);
+    this.sun.target.position.copy(v);
+    this.sun.position.copy(v).addScaledVector(sunDir, 200);
+    this.sun.target.updateMatrixWorld();
+  }
+}
+
+/** Tileable RGBA noise texture (each channel an independent fbm) for the terrain splat. */
+export function makeNoiseTexture(size = 256) {
+  const data = new Uint8Array(size * size * 4);
+  const rand = (ix, iy, period, salt) => {
+    ix = ((ix % period) + period) % period;
+    iy = ((iy % period) + period) % period;
+    let h = (Math.imul(ix, 374761393) + Math.imul(iy, 668265263) + Math.imul(salt, 1274126177)) | 0;
+    h = Math.imul(h ^ (h >>> 13), 1274126177);
+    return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+  };
+  const vnoise = (x, y, period, salt) => {
+    const ix = Math.floor(x);
+    const iy = Math.floor(y);
+    let fx = x - ix;
+    let fy = y - iy;
+    fx = fx * fx * (3 - 2 * fx);
+    fy = fy * fy * (3 - 2 * fy);
+    const a = rand(ix, iy, period, salt);
+    const b = rand(ix + 1, iy, period, salt);
+    const c = rand(ix, iy + 1, period, salt);
+    const d = rand(ix + 1, iy + 1, period, salt);
+    return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy;
+  };
+  for (let ch = 0; ch < 4; ch++) {
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        let amp = 0.5;
+        let sum = 0;
+        let period = 4;
+        for (let o = 0; o < 6; o++) {
+          sum += amp * vnoise((x / size) * period, (y / size) * period, period, ch * 17 + o);
+          amp *= 0.5;
+          period *= 2;
+        }
+        data[(y * size + x) * 4 + ch] = Math.max(0, Math.min(255, (sum / 0.984) * 255));
+      }
+    }
+  }
+  const tex = new THREE.DataTexture(data, size, size, THREE.RGBAFormat);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.generateMipmaps = true;
+  tex.needsUpdate = true;
+  return tex;
+}
