@@ -67,6 +67,7 @@ async function boot() {
   } catch {
     /* storage may be unavailable */
   }
+  if (firstRider === 'you') firstRider = 'rootbeer'; // the owner's rider was first called "You"; honour a saved pick
   if (!document.querySelector(`#riderPick button[data-r="${firstRider}"]`)) firstRider = DEFAULT_RIDER;
   const loader = new THREE.TextureLoader();
   const A = import.meta.env.BASE_URL + 'assets/';

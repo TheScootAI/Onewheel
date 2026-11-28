@@ -39,7 +39,7 @@ URL parameters:
 | `play` | Skip the menu |
 | `z=1600` | Start that far along the trail |
 | `q=low\|medium\|high\|ultra` | Force a detail preset |
-| `rider=michelle\|you\|trooper\|gent\|mannequin` | Force a rider |
+| `rider=michelle\|rootbeer\|trooper\|gent\|mannequin` | Force a rider |
 | `auto` | Autopilot rides the trail |
 | `nopost` | Bypass post-processing |
 

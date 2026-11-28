@@ -56,7 +56,7 @@ title screen has a **Full screen** button instead.
 | Touch | Two on-screen sticks. Left thumb: up/down speed. Right thumb: left/right steer. A Jump button sits on the right edge |
 | Gamepad | Left stick: up/down speed. Right stick: left/right steer. Triggers also accelerate / brake. A or RB jumps. Sticks never move the camera |
 
-The title screen also picks the **rider** (Michelle by default, You, Trooper, Gent, or the
+The title screen also picks the **rider** (Michelle by default, Rootbeer, Trooper, Gent, or the
 built-in mannequin) and the **detail** preset (Low, Medium, High, Ultra). Low turns off
 anti-aliasing, bloom, light shafts and ground parallax. If the device cannot hold the
 chosen preset the game sheds load by itself, effects first and sharpness last, and
@@ -162,7 +162,7 @@ The rider characters are the sample characters from the
 [three.js repository](https://github.com/mrdoob/three.js/tree/dev/examples/models/gltf)
 (`Soldier.glb`, `Michelle.glb`, `readyplayer.me.glb`), prepared by `tools/build_riders.mjs`.
 Check their original licences (Mixamo, Ready Player Me) before redistributing them.
-**You** is the Ready Player Me character re-dressed by `tools/rider_you.mjs` in the
+**Rootbeer** is the Ready Player Me character re-dressed by `tools/rider_rootbeer.mjs` in the
 owner's riding kit, from a photo: brimmed helmet, sunglasses, black hoodie, olive trousers
 with knee pads, wrist guards and blue shoes.
 

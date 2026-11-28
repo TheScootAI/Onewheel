@@ -6,7 +6,7 @@
 // capped at 1K WebP and unused data is pruned.
 //
 // A rider can name a `restyle(doc)` step that changes the model before it is packed:
-// "you" is the Ready Player Me character re-dressed as the owner (tools/rider_you.mjs).
+// "rootbeer" is the Ready Player Me character re-dressed as the owner (tools/rider_rootbeer.mjs).
 // Pass rider names after the two directories to build only those.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -14,14 +14,14 @@ import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { prune, dedup, textureCompress } from '@gltf-transform/functions';
 import sharp from 'sharp';
-import { restyleAsOwner } from './rider_you.mjs';
+import { restyleAsOwner } from './rider_rootbeer.mjs';
 
 const [src, out, ...only] = process.argv.slice(2);
 const RIDERS = {
   trooper: { file: 'Soldier.glb' },
   michelle: { file: 'Michelle.glb' },
   gent: { file: 'readyplayer.me.glb' },
-  you: { file: 'readyplayer.me.glb', restyle: restyleAsOwner },
+  rootbeer: { file: 'readyplayer.me.glb', restyle: restyleAsOwner },
 };
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS);
 fs.mkdirSync(out, { recursive: true });

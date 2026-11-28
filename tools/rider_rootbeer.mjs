@@ -1,4 +1,4 @@
-// "You": the owner's riding kit, built from the Ready Player Me sample character.
+// "Rootbeer": the owner's riding kit, built from the Ready Player Me sample character.
 //
 // Used by tools/build_riders.mjs. The source model is a man in a long wedding coat and a
 // cowboy hat; this turns it into what the owner wears on the trail (from a photo):
