@@ -11,13 +11,14 @@
 //     media playback (navigator.audioSession, iOS 16.4+; before that, a looping silent
 //     <audio> element does the same).
 //   * A phone speaker carries little below 500 Hz and the first mix sat at -28 dBFS riding and
-//     -47 dBFS standing still. LEVEL lifts everything; tools/shot.cjs cannot hear, so measure
-//     with an AnalyserNode on `master` when changing the mix.
+//     -47 dBFS standing still. LEVEL lifts everything. Nobody can listen in the cloud
+//     container: run tools/soundlevel.cjs when changing the mix.
 
 import { clamp } from './util.js';
 
 const LEVEL = 2.4; // master gain
 const MUTE_KEY = 'tf-mute';
+const GRIT_CAP = 0.4; // the loudest a grain of grit may be before the master gain (0.4 x LEVEL is just under full scale)
 
 /** Half a second of silence as a WAV file (see unlock). */
 function silentWav() {
@@ -38,6 +39,65 @@ function silentWav() {
   b.setUint32(40, n, true);
   for (let i = 0; i < n; i++) b.setUint8(44 + i, 128);
   return URL.createObjectURL(new Blob([b], { type: 'audio/wav' }));
+}
+
+/**
+ * The tyre on packed dirt, close up: grit. Not a hiss but thousands of separate grains, each
+ * a millisecond or a few of noise ringing at its own pitch somewhere between the ears, with
+ * the odd pebble that pings. The owner asked for the sound a tyre makes on a trail, "VERY
+ * ASMR": that is its texture - dry, crisp, detailed, never a wash.
+ * The grains are written straight into a looping stereo buffer (they wrap, so the loop has no
+ * seam). `perSecond` sets how dense the crunch is; `pebbles` how many of them are stones.
+ */
+function gritBuffer(ctx, seconds, perSecond, pebbles) {
+  const sr = ctx.sampleRate;
+  const n = Math.floor(sr * seconds);
+  const buf = ctx.createBuffer(2, n, sr);
+  const L = buf.getChannelData(0);
+  const R = buf.getChannelData(1);
+  const rnd = Math.random;
+  for (let g = Math.floor(seconds * perSecond); g > 0; g--) {
+    const at = Math.floor(rnd() * n);
+    const big = rnd() < pebbles;
+    const len = Math.floor(sr * (big ? 0.004 + 0.008 * rnd() : 0.0008 + 0.005 * rnd() * rnd()));
+    const amp = big ? 0.45 + 0.55 * rnd() : 0.05 + 0.6 * rnd() ** 3; // mostly quiet, a few loud: that is what makes it crackle
+    // each grain rings: a two-pole resonator, tight and low for a stone, loose and bright for grit
+    const f = big ? 1100 + 2600 * rnd() : 2200 + 7500 * rnd();
+    const r = big ? 0.965 : 0.5 + 0.35 * rnd();
+    const c1 = 2 * r * Math.cos((2 * Math.PI * f) / sr);
+    const c2 = r * r;
+    const pan = (rnd() * 2 - 1) * 0.85;
+    const gl = amp * Math.cos(((pan + 1) * Math.PI) / 4);
+    const gr = amp * Math.sin(((pan + 1) * Math.PI) / 4);
+    const fall = Math.exp(-4 / len);
+    const ring = len + Math.floor(big ? sr * 0.02 : len);
+    let env = 1;
+    let y1 = 0;
+    let y2 = 0;
+    for (let i = 0; i < ring; i++) {
+      const x = i < len ? (rnd() * 2 - 1) * env : 0;
+      env *= fall;
+      const y = x * (1 - r) + c1 * y1 - c2 * y2;
+      y2 = y1;
+      y1 = y;
+      const k = (at + i) % n;
+      L[k] += y * gl;
+      R[k] += y * gr;
+    }
+  }
+  // one loudness for every layer, with headroom for its sharpest grain
+  let peak = 0;
+  let sum = 0;
+  for (let i = 0; i < n; i++) {
+    peak = Math.max(peak, Math.abs(L[i]), Math.abs(R[i]));
+    sum += L[i] * L[i] + R[i] * R[i];
+  }
+  const k = Math.min(0.1 / Math.sqrt(sum / (2 * n)), 0.7 / peak);
+  for (let i = 0; i < n; i++) {
+    L[i] *= k;
+    R[i] *= k;
+  }
+  return buf;
 }
 
 export class Sound {
@@ -98,7 +158,7 @@ export class Sound {
     const ctx = (this.ctx = new AC());
     const master = (this.master = ctx.createGain());
     master.gain.value = this.muted ? 0 : LEVEL;
-    const comp = ctx.createDynamicsCompressor();
+    const comp = (this.out = ctx.createDynamicsCompressor()); // what reaches the speaker: measure here
     master.connect(comp).connect(ctx.destination);
 
     // shared noise
@@ -128,6 +188,32 @@ export class Sound {
       return { f, g };
     };
     this.roll = noise('bandpass', 420, 0.7);
+    // grit under the tyre (see gritBuffer): single grains at walking pace, a dense crunch at
+    // speed. Loops of different lengths, so the pattern never comes round the same way twice.
+    const tone = (this.gritTone = ctx.createBiquadFilter());
+    tone.type = 'lowpass';
+    tone.frequency.value = 11000;
+    tone.Q.value = 0.3;
+    const out = (this.gritOut = ctx.createGain());
+    out.gain.value = 0;
+    // the sharpest stones are rounded off just below full scale; everything else passes untouched
+    const cap = ctx.createWaveShaper();
+    const curve = new Float32Array(1025);
+    for (let i = 0; i < 1025; i++) curve[i] = GRIT_CAP * Math.tanh((i / 512 - 1) / GRIT_CAP);
+    cap.curve = curve;
+    tone.connect(out).connect(cap).connect(master);
+    const grit = (seconds, perSecond, pebbles) => {
+      const src = ctx.createBufferSource();
+      src.buffer = gritBuffer(ctx, seconds, perSecond, pebbles);
+      src.loop = true;
+      const g = ctx.createGain();
+      g.gain.value = 0;
+      src.connect(g).connect(tone);
+      src.start(0, Math.random() * seconds);
+      return { src, g };
+    };
+    this.grains = grit(5.3, 70, 0.07);
+    this.crunch = grit(3.7, 650, 0.025);
     this.wind = noise('lowpass', 500, 0.4);
     this.bed = noise('bandpass', 2400, 0.3);
     this.bed.g.gain.value = 0.03;
@@ -183,6 +269,18 @@ export class Sound {
     // tyre: louder and lower in the rough
     set(this.roll.g.gain, moving * clamp(sp / 9, 0, 1) * (0.05 + 0.1 * (1 - sim.onTrail)));
     set(this.roll.f.frequency, 260 + sp * 70 - 120 * (1 - sim.onTrail));
+    // grit: the first grains as the wheel starts to turn, thinning into the crunch as it speeds
+    // up; louder leant into a carve, dull and quiet on needles and moss off the tread
+    const ramp = (a, b, x) => clamp((x - a) / (b - a), 0, 1);
+    const wobble = 0.8 + 0.2 * Math.sin(t * 1.7) * Math.sin(t * 0.53 + 1); // the ground is never even
+    const dirt = moving * (0.3 + 0.7 * sim.onTrail) * (1 + 0.5 * Math.min(1, Math.abs(sim.steer)) * ramp(1, 5, sp)) * wobble;
+    set(this.grains.g.gain, ramp(0.15, 1.2, sp) * (1 - 0.65 * ramp(2.5, 8, sp)) * 1.5, 0.08);
+    set(this.crunch.g.gain, ramp(0.8, 7, sp) * 1.7, 0.08);
+    set(this.gritOut.gain, dirt, 0.05);
+    set(this.gritTone.frequency, 2200 + 9000 * sim.onTrail, 0.2);
+    const rate = clamp(0.82 + sp * 0.035, 0.8, 1.25); // the grains come quicker, and a little brighter
+    set(this.grains.src.playbackRate, rate, 0.2);
+    set(this.crunch.src.playbackRate, rate, 0.2);
     set(this.wind.g.gain, clamp((sp * sp) / 110, 0, 1) * 0.16);
     set(this.wind.f.frequency, 300 + sp * 85);
     // motor pitch tracks wheel speed, loudness tracks torque

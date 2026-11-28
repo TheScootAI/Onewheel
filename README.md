@@ -140,7 +140,7 @@ Sign conventions (which way yaw, lean and steering go) are defined once, at the 
 
 **Everything else**: `main.js` (boot, game state, the frame loop), `camera.js` (chase
 camera that avoids trunks and terrain), `input.js`, `hud.js`, `audio.js` (all sound is
-synthesised), `post.js` (light shafts, bloom, grade), `quality.js` (presets), `util.js`
+synthesised: motor, wind, birdsong, and the tyre's grit on the dirt made grain by grain), `post.js` (light shafts, bloom, grade), `quality.js` (presets), `util.js`
 (maths, seeded noise, the world-cell cache).
 
 Shaders share one copy of the atmosphere (fog, sun scatter, canopy dapple in `env.js`)

@@ -17,6 +17,7 @@ The owner asked for this explicitly.
 | `npm run build` | Production build into `dist/` (what GitHub Pages serves) |
 | `npm run build:artifact` | Build for the claude.ai artifact: body-only `dist/artifact.html` + `dist/artifact-files.json` |
 | `node tools/shot.cjs <url> <out.png> [waitMs] [w] [h] [js]` | Headless screenshot with software GL |
+| `node tools/soundlevel.cjs` | With the dev server running: loudness, brightness, peak and crackle of the mix at five speeds. The only check on sound there is here |
 | `node tools/cullcheck.cjs [preset] [z]` | With the dev server running: nothing on screen is missing from the culled instance buffers, and none is full |
 
 Skills in `.claude/skills/`: `playtest` (verify a change), `publish` (ship a build and
@@ -81,6 +82,15 @@ edits to code the tests cover. A hook failure message is real: fix it, don't wor
   **Sound** button (M on a keyboard); the choice is remembered. If the owner still hears
   nothing, ask where they are playing (Claude app, Safari, home-screen icon) and whether
   the Sound button is lit.
+- **The tyre on dirt is the sound the owner cares about** ("the sound of the tire going
+  over dirt when you are on a trail that is VERY ASMR"). It is `gritBuffer` in `audio.js`:
+  not filtered hiss but separate grains, each a few milliseconds of ringing noise at its own
+  pitch and place between the ears, with the odd pebble. Two looping layers (single grains
+  at walking pace, a dense crunch at speed), louder leant into a carve, dull and quiet off
+  the tread, silent in the air. What makes it crackle is the spread of grain loudness (a few
+  loud, most quiet): `tools/soundlevel.cjs` shows that as `crest_dB`, 19 at walking pace
+  against 11 for the old hiss. Tune it by the owner's ear; the tool only says it did not
+  clip or vanish.
 - **Full screen.** iPhone Safari has no fullscreen API, and in landscape its bars leave a
   viewport only about 874 x 292 CSS px. The page is an installable web app
   (`public/manifest.webmanifest`, `apple-*` meta tags, icons from `tools/make_icons.mjs`):
