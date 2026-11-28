@@ -47,6 +47,10 @@ edits to code the tests cover. A hook failure message is real: fix it, don't wor
     button on touch screens. Stick steering is curved (`STEER_EXPO`) because the linear
     stick was "a tad too sensitive".
   - Wipe-outs use the full-body ragdoll, never a canned animation.
+- The owner plays on a phone held sideways (about 844 x 390 CSS px, the Low preset). The
+  whole title screen must fit that height (`@media (max-height: 480px)` in `index.html`),
+  and the FPS button there is how they can report real frame rates: ask for the readout
+  (`60 fps  low  844x390  1.06M tris  155 calls`) when performance comes up.
 - **The trail has to read at a glance.** The owner could not see it when the tread was
   only slightly paler than the forest floor. It is now a pale dirt ribbon with a darker
   shoulder (`terrain.js`), grass keeps 0.4 m clear of the edge (`groundcover.js`) and
@@ -67,8 +71,9 @@ edits to code the tests cover. A hook failure message is real: fix it, don't wor
    - **frame rate, audio, touch and gamepad cannot be verified here.** Say so.
 3. Check the console output `shot.cjs` prints: shader compile errors show up there and
    otherwise just render black or pink.
-4. `renderer.info` reads 1 call / 1 triangle after post-processing unless you set
-   `info.autoReset = false` around a frame.
+4. `renderer.info.autoReset` is off and `frame()` resets it once per frame, so the
+   frame-rate readout (F, or the FPS button on the title screen) counts the whole frame.
+   In `__tf` scripts call `info.reset()` yourself before the frame you measure.
 
 ## Layout
 
@@ -202,7 +207,9 @@ and the manual is in the three.js GitHub repo (`manual/en/*.html` at tag r180 vi
   multiscatter and indirect specular per fragment; Lambert's direct term is one dot
   product. Foliage and cards are already Lambert; terrain, bark and solid props are Standard.
 - **`alphaToCoverage`** works on a multisampled `WebGLRenderTarget` (not only the canvas)
-  and smooths `alphaTest` edges; changing it needs `material.needsUpdate`.
+  and smooths `alphaTest` edges; changing it needs `material.needsUpdate`. On for tree
+  leaves on presets with MSAA (smoother silhouettes); tried on grass cards and dropped,
+  it thinned the blades.
 - **UnrealBloomPass** ignores its `resolution` argument (always half the composer size) and
   costs 13 full-screen draws. **GTAOPass** re-renders the scene with a normal material unless
   given a G-buffer.

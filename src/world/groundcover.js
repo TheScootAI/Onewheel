@@ -141,6 +141,7 @@ if (PACKED_NORMAL === THREE.ShaderChunk.normal_fragment_maps) console.warn('pack
 
 /** Flat alpha-cut cards (far grass, wildflowers): tinted per instance, darker at the base. */
 function cardMaterial(map, { alphaTest, sway, range }) {
+  // no alphaToCoverage here: it was tried and thinned the grass blades visibly
   const mat = new THREE.MeshLambertMaterial({ map, alphaTest, side: THREE.DoubleSide });
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, { uTime: shared.uTime, uWind: shared.uWind, uRange: range });

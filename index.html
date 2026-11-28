@@ -34,7 +34,7 @@
       #warn.bad { color: #fff; background: rgba(200, 50, 30, 0.72); }
       #hint { position: absolute; right: max(20px, env(safe-area-inset-right)); bottom: max(20px, env(safe-area-inset-bottom)); font-size: 12px; line-height: 1.7; color: var(--dim); text-align: right; text-shadow: 0 1px 8px rgba(0, 0, 0, 0.6); transition: opacity 0.6s; }
       #hint kbd, .keys kbd { font: inherit; font-weight: 600; color: var(--ink); background: rgba(255, 255, 255, 0.12); border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 4px; padding: 1px 6px; margin: 0 1px; }
-      #fps { position: absolute; left: 12px; top: 10px; font: 11px/1.4 ui-monospace, monospace; color: var(--dim); white-space: pre; display: none; }
+      #fps { position: absolute; left: max(12px, env(safe-area-inset-left)); top: 10px; font: 12px/1.4 ui-monospace, monospace; color: var(--ink); text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8); white-space: pre; display: none; }
       #air { position: absolute; top: max(17vh, 92px); left: 50%; transform: translateX(-50%); font-size: 15px; font-weight: 650; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink); text-shadow: 0 1px 10px rgba(0, 0, 0, 0.7); opacity: 0; transition: opacity 0.25s; white-space: nowrap; }
       #air.on { opacity: 1; }
       /* touch only: on the right edge, above where the steering thumb rests */
@@ -59,6 +59,16 @@
       .row { margin-top: 26px; flex-wrap: wrap; justify-content: center; display: flex; gap: 6px; align-items: center; font-size: 12px; color: var(--dim); letter-spacing: 0.08em; text-transform: uppercase; }
       .row button { pointer-events: auto; cursor: pointer; font: inherit; color: var(--dim); background: transparent; border: 1px solid rgba(255, 255, 255, 0.22); border-radius: 999px; padding: 5px 12px; }
       .row + .row { margin-top: 10px; }
+      .row .gap { width: 10px; }
+      /* a phone held sideways is only about 390 px tall: the whole title screen has to fit */
+      @media (max-height: 480px) {
+        h1 { font-size: clamp(34px, 13vh, 60px); }
+        .sub { margin: 6px 0 12px; font-size: 13px; }
+        button.go { padding: 11px 38px; }
+        .keys { margin-top: 12px; gap: 3px 16px; font-size: 12px; }
+        .row { margin-top: 12px; }
+        .row + .row { margin-top: 7px; }
+      }
       .row button.sel { color: #1a1408; background: var(--ink); border-color: var(--ink); }
       .bar { width: min(280px, 60vw); height: 3px; background: rgba(255, 255, 255, 0.14); border-radius: 2px; overflow: hidden; margin-top: 22px; }
       .bar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width 0.25s; }
@@ -127,6 +137,7 @@
       <div class="row" id="quality">
         <span>Detail</span>
         <button data-q="low">Low</button><button data-q="medium">Medium</button><button data-q="high">High</button><button data-q="ultra">Ultra</button>
+        <span class="gap"></span><button id="fpsBtn" title="Show the frame rate while riding">FPS</button>
       </div>
       <p id="build"></p>
     </div>

@@ -40,6 +40,7 @@ async function boot() {
 
   const canvas = document.getElementById('view');
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false });
+  renderer.info.autoReset = false; // reset once per frame in frame()
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -84,6 +85,10 @@ async function boot() {
     await nextFrame();
   });
   hud.progress(0.56, 'Downloading tree textures');
+  // With a multisampled scene target, alpha-to-coverage turns the hard cut-out edge of
+  // every leaf card into a properly antialiased one (three applies it to alphaTest
+  // materials on MSAA render targets too, not only on the canvas).
+  if (quality.msaa > 0) for (const p of protos) p.leafMat.alphaToCoverage = true;
   await texturesReady(protos);
   const forest = new Forest(scene, renderer, protos, quality);
 
@@ -199,6 +204,27 @@ async function boot() {
     sound.setPaused(true);
   }
   document.getElementById('start').addEventListener('click', start);
+  // Frame-rate readout: F on a keyboard, or this button (the only way on a phone). It is
+  // remembered, so the owner can leave it on and report numbers.
+  const fpsBtn = document.getElementById('fpsBtn');
+  const showFps = (on) => {
+    if (on !== hud.showFps) hud.toggleFps();
+    fpsBtn.classList.toggle('sel', hud.showFps);
+    try {
+      localStorage.setItem('tf-fps', hud.showFps ? '1' : '');
+    } catch {
+      /* storage may be unavailable */
+    }
+  };
+  fpsBtn.addEventListener('click', () => {
+    showFps(!hud.showFps);
+    fpsBtn.blur();
+  });
+  try {
+    if (localStorage.getItem('tf-fps')) showFps(true);
+  } catch {
+    /* storage may be unavailable */
+  }
   for (const b of document.querySelectorAll('#quality button')) {
     b.classList.toggle('sel', b.dataset.q === quality.name);
     b.addEventListener('click', () => {
@@ -281,7 +307,7 @@ async function boot() {
   }
 
   /** Bring the streamed world and the HUD up to date with the camera. */
-  const debugInfo = () => `${forest.stats.lod0}/${forest.stats.lod1}/${forest.stats.imp} trees  ${(renderer.info.render.triangles / 1e6).toFixed(2)}M tris  ${renderer.info.render.calls} calls  pr ${pixelRatio.toFixed(2)}`;
+  const debugInfo = () => `${quality.name}  ${renderer.domElement.width}x${renderer.domElement.height}  ${(renderer.info.render.triangles / 1e6).toFixed(2)}M tris  ${renderer.info.render.calls} calls`;
   function present(dt, sync = false) {
     terrain.update(camera.position.x, camera.position.z, sync);
     forest.update(camera, sync);
@@ -305,7 +331,7 @@ async function boot() {
       else if (a === 'mute') sound.toggleMute();
       else if (a === 'camera') chase.cycleDistance();
       else if (a === 'units') hud.toggleUnits();
-      else if (a === 'fps') hud.toggleFps();
+      else if (a === 'fps') showFps(!hud.showFps);
     }
   }
 
@@ -340,6 +366,7 @@ async function boot() {
     timer.update(time);
     const dt = Math.min(0.1, timer.getDelta());
     update(dt);
+    renderer.info.reset(); // autoReset is off so the readout counts the whole frame, not just the last post pass
     render(dt);
     if (!maxFrames && frames > 30 && state === 'riding') adaptResolution(dt);
     frames++;
