@@ -284,7 +284,7 @@ async function boot() {
   const debugInfo = () => `${forest.stats.lod0}/${forest.stats.lod1}/${forest.stats.imp} trees  ${(renderer.info.render.triangles / 1e6).toFixed(2)}M tris  ${renderer.info.render.calls} calls  pr ${pixelRatio.toFixed(2)}`;
   function present(dt, sync = false) {
     terrain.update(camera.position.x, camera.position.z, sync);
-    forest.update(camera);
+    forest.update(camera, sync);
     cover.update(camera, sync);
     env.update(camera);
     hud.update(sim, dt, debugInfo);

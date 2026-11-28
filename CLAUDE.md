@@ -17,6 +17,7 @@ The owner asked for this explicitly.
 | `npm run build` | Production build into `dist/` (what GitHub Pages serves) |
 | `npm run build:artifact` | Build for the claude.ai artifact: body-only `dist/artifact.html` + `dist/artifact-files.json` |
 | `node tools/shot.cjs <url> <out.png> [waitMs] [w] [h] [js]` | Headless screenshot with software GL |
+| `node tools/cullcheck.cjs [preset] [z]` | With the dev server running: nothing on screen is missing from the culled instance buffers, and none is full |
 
 Skills in `.claude/skills/`: `playtest` (verify a change), `publish` (ship a build and
 give the owner a link), `add-scanned-asset` (Poly Haven ground / props / rider
@@ -164,8 +165,8 @@ debug hook `__tf.run()` calls the same two functions, so tests exercise the real
 ## Performance budgets (measured in software, not on a GPU)
 
 Per frame at `z=420` after 3 s of riding (`renderer.info`, shadow pass included):
-Low about 150 draw calls and 0.93M triangles (0.31M of them shadows), High about 180 calls
-and 2.8M (1.0M shadows). Before view culling of ground cover and the shadow-only tree
+Low about 155 draw calls and 1.06M triangles (0.32M of them shadows), High about 180 calls
+and 3.1M (1.0M shadows; about 0.85M is ferns, the next thing to give a far LOD). Before view culling of ground cover and the shadow-only tree
 casters it was 1.42M and 4.44M. Things that blow the budget fastest: anything instanced
 around the camera without view culling (ground cover once cost more than the trees, two
 thirds of it off screen), drawing full meshes into the shadow map, alpha-tested foliage
@@ -265,6 +266,9 @@ and the manual is in the three.js GitHub repo (`manual/en/*.html` at tag r180 vi
   instances whose `count` is 0 in the colour pass and raised in `onBeforeShadow`: every
   near tree has a thinned shadow-only caster (`p.shadow` in `forest.js`; the LOD meshes do
   not cast), and ground-cover casters are ordered [in view | out of view but in shadow
-  range]. Ground cover is re-culled when the camera turns 9 degrees or moves 2.5 m.
+  range]. Neither the forest nor the ground cover rebuilds every frame: buffers are built
+  with a margin and rebuilt when the camera has turned (roll and field of view count), or
+  moved, past it (`_viewMoved`). Whatever rebuilds for another reason must record the view
+  it used. `tools/cullcheck.cjs` proves nothing on screen is missing.
 - Terrain tile attributes free their CPU arrays after upload (`onUpload`); don't read
   them back.

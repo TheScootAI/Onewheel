@@ -72,6 +72,9 @@ Recipes:
   `{ jump: (sim, t) => bool }` presses the jump button.
 - **Useful places**: `z=0` aspen grove, `z=300` aspens in a carve, `z=700` leaf litter,
   `z=1560` pine stand, `z=1600` meadow with flowers.
+- **Culling and buffer sizes** (after touching `forest.js` / `groundcover.js` update code or
+  draw ranges): `node tools/cullcheck.cjs high` must report `missingOnScreen: 0` and no
+  `fill` near 1.
 - **Draw calls / triangles**: `const i = t.renderer.info; i.autoReset = false; i.reset(); t.run(0.05); [i.render.calls, i.render.triangles]`.
 
 ## 3. Read the console lines `shot.cjs` prints

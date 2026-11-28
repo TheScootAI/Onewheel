@@ -13,13 +13,13 @@ import { patchLeafLighting } from './trees.js';
 
 const CELL = 12;
 const _nt = { s: 0, d: 0 };
-const _dir = new THREE.Vector3();
 const _pm = new THREE.Matrix4();
 const _sphere = new THREE.Sphere();
 // View culling margin: the instance buffers are rebuilt once the camera has turned
 // CULL_TURN or moved CULL_MOVE metres since they were last culled.
 const CULL_TURN = (9 * Math.PI) / 180;
-const CULL_TURN_COS = Math.cos(CULL_TURN);
+const CULL_SLACK = (0.5 * Math.PI) / 180; // float error and wind
+const FOV_TO_TURN = Math.PI / 180; // a degree of extra field of view counts as a degree of turn: the wide axis grows faster than the vertical one
 const CULL_TURN_SIN = Math.sin(CULL_TURN);
 const CULL_MOVE = 2.5;
 const UP = new THREE.Vector3(0, 1, 0);
@@ -304,10 +304,12 @@ export async function loadProps(base, loader) {
 
 // Which scanned meshes make up each kind of prop, how far each kind is drawn (as a
 // multiple of the preset's cover range, capped in metres) and how many instances to allow.
+// A full buffer drops whole cells, which shows as plants popping: keep the busiest
+// layer under about 85% (tools: the `fill` figures in the culling check, see playtest).
 const PROP_KINDS = {
-  fern: { meshes: ['fern_a', 'fern_b', 'fern_c', 'fern_d'], reach: [0.8, 56], cap: 900, plant: true },
-  grass3d: { meshes: ['grass_a', 'grass_b', 'grass_c', 'grass_d', 'grass_e'], reach: [0.5, 34], cap: 900, plant: true },
-  rock: { meshes: ['rock_a', 'rock_b', 'rock_c', 'rock_d', 'rock_e', 'rock_f'], reach: [1.5, 110], cap: 260, shadow: true },
+  fern: { meshes: ['fern_a', 'fern_b', 'fern_c', 'fern_d'], reach: [0.8, 56], cap: 1600, plant: true },
+  grass3d: { meshes: ['grass_a', 'grass_b', 'grass_c', 'grass_d', 'grass_e'], reach: [0.5, 34], cap: 1500, plant: true },
+  rock: { meshes: ['rock_a', 'rock_b', 'rock_c', 'rock_d', 'rock_e', 'rock_f'], reach: [1.5, 110], cap: 420, shadow: true },
   stump: { meshes: ['stump_a', 'stump_b'], reach: [1.5, 110], cap: 80, shadow: true },
   log: { meshes: ['log_a'], reach: [1.5, 110], cap: 160, shadow: true },
   branch: { meshes: ['branch_a', 'branch_b', 'branch_c'], reach: [0.7, 50], cap: 500 },
@@ -324,9 +326,10 @@ export class GroundCover {
     scene.add(this.group);
     this.lastX = NaN; // camera cell the instance buffers were last built around
     this.lastZ = NaN;
-    // where the camera was and where it looked when the buffers were last culled
+    // the camera (position, orientation, field of view) the buffers were last culled for
     this.cullPos = new THREE.Vector3(NaN, 0, 0);
-    this.cullDir = new THREE.Vector3();
+    this.cullQuat = new THREE.Quaternion();
+    this.cullFov = 0;
     this.frustum = new THREE.Frustum();
     this.queue = []; // cells still to generate, nearest last
     this.layers = []; // { key, layer, reach }: key names the per-cell instance list it draws
@@ -339,6 +342,20 @@ export class GroundCover {
     const range = { value: quality.coverRange };
     this._addLayer('grass', new Layer(crossCardGeometry(3), cardMaterial(textures.grassCard, { alphaTest: 0.32, sway: 1, range }), Math.round(26000 * d)), range.value);
     this._addLayer('flowers', new Layer(crossCardGeometry(2), cardMaterial(flowerTexture(), { alphaTest: 0.45, sway: 0.8, range }), Math.round(5000 * d)), range.value);
+  }
+
+  /**
+   * Has the camera turned (any axis, roll included), zoomed or travelled past the culling
+   * margin since the buffers were built? If so (or if `force`: they are being rebuilt for
+   * another reason) remember the new view, which the rebuild must use, and say yes.
+   */
+  _viewMoved(camera, force) {
+    const turned = camera.quaternion.angleTo(this.cullQuat) + Math.abs(camera.fov - this.cullFov) * FOV_TO_TURN;
+    if (!force && turned < CULL_TURN - CULL_SLACK && camera.position.distanceToSquared(this.cullPos) < CULL_MOVE * CULL_MOVE) return false;
+    this.cullPos.copy(camera.position);
+    this.cullQuat.copy(camera.quaternion);
+    this.cullFov = camera.fov;
+    return true;
   }
 
   _addLayer(key, layer, reach) {
@@ -605,10 +622,7 @@ export class GroundCover {
     if (pending && !this.queue.length) rebuild = true;
     // The buffers are culled with a margin (CULL_TURN, CULL_MOVE), so they stay valid until
     // the camera has turned or travelled that far.
-    camera.getWorldDirection(_dir);
-    if (!rebuild && _dir.dot(this.cullDir) > CULL_TURN_COS && camera.position.distanceToSquared(this.cullPos) < CULL_MOVE * CULL_MOVE) return;
-    this.cullDir.copy(_dir);
-    this.cullPos.copy(camera.position);
+    if (!this._viewMoved(camera, rebuild)) return;
     this.frustum.setFromProjectionMatrix(_pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     const shadowReach = this.q.shadowRadius * 1.5 + CELL; // the shadow box is centred half a radius ahead
 

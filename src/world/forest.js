@@ -17,6 +17,13 @@ const ATLAS_COLS = 8;
 const IMP_STRIDE = 6; // x, y, z, scale, prototype index, tint
 
 const _nt = { s: 0, d: 0 };
+// Culling margin: buffers are rebuilt once the camera has turned CULL_TURN or moved
+// CULL_MOVE metres since the last rebuild (see Forest.update).
+const CULL_TURN = (6 * Math.PI) / 180;
+const CULL_SLACK = (0.5 * Math.PI) / 180; // float error and wind
+const FOV_TO_TURN = Math.PI / 180; // a degree of extra field of view counts as a degree of turn: the wide axis grows faster than the vertical one
+const CULL_TURN_SIN = Math.sin(CULL_TURN);
+const CULL_MOVE = 1.5;
 
 function pick(rng, list) {
   let total = 0;
@@ -43,6 +50,10 @@ export class Forest {
     this._pm = new THREE.Matrix4();
     this._sphere = new THREE.Sphere();
     this._near = []; // scratch: cells close enough to hold real meshes this frame
+    // the camera (position, orientation, field of view) the buffers were last built for
+    this.cullPos = new THREE.Vector3(NaN, 0, 0);
+    this.cullQuat = new THREE.Quaternion();
+    this.cullFov = 0;
     this.stats = { lod0: 0, lod1: 0, imp: 0 };
 
     const band = quality.lodBand;
@@ -364,6 +375,20 @@ export class Forest {
   }
 
   /** Copy tree i of a cell into the next free instance slot of an LOD mesh pair. */
+  /**
+   * Has the camera turned (any axis, roll included), zoomed or travelled past the culling
+   * margin since the buffers were built? If so (or if `force`: they are being rebuilt for
+   * another reason) remember the new view, which the rebuild must use, and say yes.
+   */
+  _viewMoved(camera, force) {
+    const turned = camera.quaternion.angleTo(this.cullQuat) + Math.abs(camera.fov - this.cullFov) * FOV_TO_TURN;
+    if (!force && turned < CULL_TURN - CULL_SLACK && camera.position.distanceToSquared(this.cullPos) < CULL_MOVE * CULL_MOVE) return false;
+    this.cullPos.copy(camera.position);
+    this.cullQuat.copy(camera.quaternion);
+    this.cullFov = camera.fov;
+    return true;
+  }
+
   _instance(lm, cell, i) {
     if (lm.n >= lm.cap) return;
     const mats = lm.bark.instanceMatrix.array;
@@ -380,11 +405,18 @@ export class Forest {
   }
 
   /**
-   * Rebuild the instance buffers for the current camera (about 0.2 ms, so it simply
-   * runs every frame). Far cells go to the impostor buffer wholesale if they are in
-   * view; trees in near cells are bucketed one by one.
+   * Keep the instance buffers right for the camera. Far cells go to the impostor buffer
+   * wholesale if they are in view; trees in near cells are bucketed one by one.
+   *
+   * Everything is culled and bucketed with a margin (CULL_TURN, CULL_MOVE), so the
+   * buffers stay valid, and nothing is rebuilt or uploaded, until the camera has turned
+   * or travelled that far: a handful of rebuilds a second instead of one every frame.
+   * @param force rebuild now and generate every missing cell (loading, screenshots)
    */
-  update(camera) {
+  update(camera, force = false) {
+    if (!this._viewMoved(camera, force)) return;
+    let budget = force ? Infinity : 4; // far cells to grow per rebuild: a new row is 20 of them
+
     const q = this.q;
     const px = camera.position.x;
     const pz = camera.position.z;
@@ -397,7 +429,7 @@ export class Forest {
     let ni = 0;
     const imp = this.impData;
     const impCap = this.impCap;
-    const nearLimit = q.lod1 + CELL * 0.75;
+    const nearLimit = q.lod1 + CULL_MOVE + CELL * 0.75;
     const band = q.lodBand;
     const sphere = this._sphere;
     const near = this._near;
@@ -408,14 +440,22 @@ export class Forest {
         const ccz = cz * CELL + CELL / 2;
         const dc = Math.hypot(ccx - px, ccz - pz);
         if (dc > far + CELL * 0.7) continue;
-        const cell = this.cells.get(cx, cz);
+        let cell = this.cells.peek(cx, cz);
+        if (!cell) {
+          // near cells are needed now; distant ones can wait a rebuild or two
+          if (dc > nearLimit && budget-- <= 0) {
+            this.cullPos.x = NaN; // not finished: come back next frame
+            continue;
+          }
+          cell = this.cells.get(cx, cz);
+        }
         if (cell.n === 0) continue;
         if (dc <= nearLimit) {
           near.push(cell);
           continue;
         }
         sphere.center.set(ccx, cell.cy + 12, ccz);
-        sphere.radius = 44;
+        sphere.radius = 44 + CULL_MOVE + dc * CULL_TURN_SIN;
         if (!this.frustum.intersectsSphere(sphere) || ni + cell.n > impCap) continue;
         imp.set(cell.imp, ni * IMP_STRIDE);
         ni += cell.n;
@@ -431,13 +471,14 @@ export class Forest {
         const o = i * IMP_STRIDE;
         const scale = cell.imp[o + 3];
         sphere.center.set(cell.xs[i], cell.imp[o + 1] + p.height * 0.5 * scale, cell.zs[i]);
-        sphere.radius = Math.max(p.height * 0.5, p.crownRadius) * scale * 1.15; // room for wind sway
+        sphere.radius = Math.max(p.height * 0.5, p.crownRadius) * scale * 1.15 + CULL_MOVE + d * CULL_TURN_SIN; // room for wind sway and for the camera until the next rebuild
         const visible = this.frustum.intersectsSphere(sphere);
-        if (d < p.lod1) {
+        // the shaders cross-fade mesh and impostor by true distance; both must be present across the band, plus the margin
+        if (d < p.lod1 + CULL_MOVE) {
           if (visible) this._instance(p.meshes[d < p.lod0 ? 0 : 1], cell, i);
           this._instance(p.shadow, cell, i);
         }
-        if (visible && d > p.lod1 - band && ni < impCap) {
+        if (visible && d > p.lod1 - band - CULL_MOVE && ni < impCap) {
           for (let k = 0; k < IMP_STRIDE; k++) imp[ni * IMP_STRIDE + k] = cell.imp[o + k];
           ni++;
         }
