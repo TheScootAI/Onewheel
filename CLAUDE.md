@@ -70,6 +70,17 @@ edits to code the tests cover. A hook failure message is real: fix it, don't wor
   and the FPS button there is how they can report real frame rates: ask for the readout
   (`60 fps  low  844x390  1.06M tris  155 calls`) when performance comes up. Their first
   readout was `60 fps  high  524x175  2.48M tris  194 calls`: they had picked High.
+- **Sound has to be heard on the phone's own speaker** ("I am not hearing sound"). Three
+  things stood in the way and none can be checked in the cloud container, so keep all three
+  (the header of `audio.js` has the detail): sound may only start inside a tap, and iOS
+  parks it again whenever the page is hidden, so `sound.unlock()` runs on every gesture;
+  the iPhone ring/silent switch silences a web page unless it declares media playback
+  (`navigator.audioSession.type = 'playback'`, or a looping silent `<audio>` on older iOS);
+  and the mix was far too quiet (-28 dBFS riding, -47 standing still). `LEVEL` in
+  `audio.js` now puts it near -19 dBFS at 15 mph and -29 at rest. The title screen has a
+  **Sound** button (M on a keyboard); the choice is remembered. If the owner still hears
+  nothing, ask where they are playing (Claude app, Safari, home-screen icon) and whether
+  the Sound button is lit.
 - **Full screen.** iPhone Safari has no fullscreen API, and in landscape its bars leave a
   viewport only about 874 x 292 CSS px. The page is an installable web app
   (`public/manifest.webmanifest`, `apple-*` meta tags, icons from `tools/make_icons.mjs`):
@@ -381,5 +392,8 @@ and the manual is in the three.js GitHub repo (`manual/en/*.html` at tag r180 vi
   with a margin and rebuilt when the camera has turned (roll and field of view count), or
   moved, past it (`_viewMoved`). Whatever rebuilds for another reason must record the view
   it used. `tools/cullcheck.cjs` proves nothing on screen is missing.
+- The Detail row on the title screen also holds Sound, FPS and Full screen. Its preset
+  handler must select `button[data-q]` only: bound to every button, it saved the preset
+  "undefined" and reloaded the page whenever FPS was tapped.
 - Terrain tile attributes free their CPU arrays after upload (`onUpload`); don't read
   them back.

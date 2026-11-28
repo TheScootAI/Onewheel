@@ -200,6 +200,18 @@ async function boot() {
   const input = new Input(canvas);
   input.onTouchStick = (i, t) => hud.stick(i, t);
   const sound = new Sound();
+  // Browsers hold sound back until a tap or a key press, and iOS parks it again whenever the
+  // page is hidden: every gesture gives it another chance (see audio.js).
+  for (const ev of ['pointerup', 'touchend', 'click', 'keydown']) window.addEventListener(ev, () => sound.unlock(), true);
+  // Sound on / off: M on a keyboard, or this button on the title screen (the only way on a phone)
+  const soundBtn = document.getElementById('soundBtn');
+  const showSound = () => soundBtn.classList.toggle('sel', !sound.muted);
+  soundBtn.addEventListener('click', () => {
+    sound.toggleMute();
+    showSound();
+    soundBtn.blur();
+  });
+  showSound();
   const post = params.has('nopost') ? null : new Post(renderer, scene, camera, quality);
 
   const auto = { on: params.has('auto') };
@@ -310,7 +322,9 @@ async function boot() {
   } catch {
     /* storage may be unavailable */
   }
-  for (const b of document.querySelectorAll('#quality button')) {
+  // (only the preset buttons: Sound, FPS and Full screen share the row, and treating them as
+  // presets saved the preset "undefined" and reloaded the page on every tap)
+  for (const b of document.querySelectorAll('#quality button[data-q]')) {
     b.classList.toggle('sel', b.dataset.q === quality.name);
     b.addEventListener('click', () => {
       // a preset sizes buffers, render targets and shader text, so switching reloads
@@ -417,7 +431,10 @@ async function boot() {
         if (state === 'paused') start();
         else pause();
       } else if (a === 'respawn' && state === 'riding') respawn();
-      else if (a === 'mute') sound.toggleMute();
+      else if (a === 'mute') {
+        sound.toggleMute();
+        showSound();
+      }
       else if (a === 'camera') chase.cycleDistance();
       else if (a === 'units') hud.toggleUnits();
       else if (a === 'fps') showFps(!hud.showFps);
@@ -470,7 +487,7 @@ async function boot() {
 
   // test / debug hooks (see tools/shot.cjs)
   window.__tf = {
-    sim, rider, friends, chase, camera, forest, cover, water, renderer, auto, input, adaptive, applyLevel,
+    sim, rider, friends, chase, camera, sound, forest, cover, water, renderer, auto, input, adaptive, applyLevel,
     /** draw one frame from a free camera at `from` looking at `to` ([x, y, z] each) */
     view(from, to) {
       camera.position.fromArray(from);

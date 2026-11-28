@@ -1,25 +1,103 @@
 // Procedural audio (Web Audio, no samples): motor whine, tyre on dirt, wind in the
 // ears, a breathing forest bed with birdsong, and thumps for landings and crashes.
 
+//
+// Getting heard on a phone (the owner: "I am not hearing sound"), none of which can be
+// checked in the cloud container:
+//   * A browser only lets sound start inside a tap or key press. start() is called from the
+//     Ride button's click, and unlock() from every later gesture, because iOS also parks the
+//     context ("interrupted") whenever the page is hidden or a call comes in.
+//   * The iPhone ring/silent switch silences a web page unless the page declares itself
+//     media playback (navigator.audioSession, iOS 16.4+; before that, a looping silent
+//     <audio> element does the same).
+//   * A phone speaker carries little below 500 Hz and the first mix sat at -28 dBFS riding and
+//     -47 dBFS standing still. LEVEL lifts everything; tools/shot.cjs cannot hear, so measure
+//     with an AnalyserNode on `master` when changing the mix.
+
 import { clamp } from './util.js';
+
+const LEVEL = 2.4; // master gain
+const MUTE_KEY = 'tf-mute';
+
+/** Half a second of silence as a WAV file (see unlock). */
+function silentWav() {
+  const n = 4000;
+  const b = new DataView(new ArrayBuffer(44 + n));
+  const str = (o, t) => [...t].forEach((c, i) => b.setUint8(o + i, c.charCodeAt(0)));
+  str(0, 'RIFF');
+  b.setUint32(4, 36 + n, true);
+  str(8, 'WAVEfmt ');
+  b.setUint32(16, 16, true);
+  b.setUint16(20, 1, true); // PCM
+  b.setUint16(22, 1, true); // mono
+  b.setUint32(24, 8000, true);
+  b.setUint32(28, 8000, true);
+  b.setUint16(32, 1, true);
+  b.setUint16(34, 8, true);
+  str(36, 'data');
+  b.setUint32(40, n, true);
+  for (let i = 0; i < n; i++) b.setUint8(44 + i, 128);
+  return URL.createObjectURL(new Blob([b], { type: 'audio/wav' }));
+}
 
 export class Sound {
   constructor() {
     this.ctx = null;
     this.muted = false;
+    try {
+      this.muted = !!localStorage.getItem(MUTE_KEY);
+    } catch {
+      /* storage may be unavailable */
+    }
+    this.paused = false;
     this.birdTimer = 2;
   }
 
+  /**
+   * Call from inside every tap, click and key press: (re)starts sound that the browser is
+   * holding back. Does nothing until start() has built the context, or while the game is paused.
+   */
+  unlock() {
+    const ctx = this.ctx;
+    if (!ctx || this.paused) return;
+    try {
+      const session = navigator.audioSession;
+      if (session) {
+        if (session.type !== 'playback') session.type = 'playback';
+      } else if (/iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) {
+        if (!this.keepAlive) {
+          this.keepAlive = new Audio(silentWav());
+          this.keepAlive.loop = true;
+          this.keepAlive.setAttribute('playsinline', '');
+        }
+        if (this.keepAlive.paused) this.keepAlive.play().catch(() => {});
+      }
+    } catch {
+      /* best effort */
+    }
+    if (ctx.state !== 'running') {
+      const p = ctx.resume();
+      if (p && p.catch) p.catch(() => {});
+      // older iOS only wakes the context once a source has been started inside the gesture
+      const src = ctx.createBufferSource();
+      src.buffer = ctx.createBuffer(1, 1, ctx.sampleRate);
+      src.connect(ctx.destination);
+      src.start();
+    }
+  }
+
+  /** Begin (or resume) the soundscape. Must be called from a user gesture the first time. */
   start() {
+    this.paused = false;
     if (this.ctx) {
-      this.ctx.resume();
+      this.unlock();
       return;
     }
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
     const ctx = (this.ctx = new AC());
     const master = (this.master = ctx.createGain());
-    master.gain.value = this.muted ? 0 : 0.8;
+    master.gain.value = this.muted ? 0 : LEVEL;
     const comp = ctx.createDynamicsCompressor();
     master.connect(comp).connect(ctx.destination);
 
@@ -52,7 +130,7 @@ export class Sound {
     this.roll = noise('bandpass', 420, 0.7);
     this.wind = noise('lowpass', 500, 0.4);
     this.bed = noise('bandpass', 2400, 0.3);
-    this.bed.g.gain.value = 0.012;
+    this.bed.g.gain.value = 0.03;
 
     // motor: two detuned oscillators through a resonant low-pass
     const mg = (this.motorGain = ctx.createGain());
@@ -73,16 +151,26 @@ export class Sound {
       return o;
     });
     mf.connect(mg).connect(master);
+    this.unlock();
   }
 
   toggleMute() {
     this.muted = !this.muted;
-    if (this.master) this.master.gain.setTargetAtTime(this.muted ? 0 : 0.8, this.ctx.currentTime, 0.05);
+    if (this.master) this.master.gain.setTargetAtTime(this.muted ? 0 : LEVEL, this.ctx.currentTime, 0.05);
+    try {
+      localStorage.setItem(MUTE_KEY, this.muted ? '1' : '');
+    } catch {
+      /* storage may be unavailable */
+    }
+    return this.muted;
   }
   setPaused(p) {
+    this.paused = p;
     if (!this.ctx) return;
-    if (p) this.ctx.suspend();
-    else this.ctx.resume();
+    if (p) {
+      this.ctx.suspend();
+      if (this.keepAlive) this.keepAlive.pause();
+    } else this.unlock();
   }
 
   update(sim, dt) {
@@ -103,7 +191,7 @@ export class Sound {
     set(this.motorFilter.frequency, 350 + sp * 110 + Math.abs(sim.accel) * 90);
     set(this.motorGain.gain, sim.crashed ? 0 : clamp(0.012 + sp * 0.004 + Math.abs(sim.accel) * 0.012, 0, 0.09) * (sp > 0.2 || Math.abs(sim.thr) > 0.1 ? 1 : 0.2));
     // forest bed swells slowly like wind through the canopy
-    set(this.bed.g.gain, 0.01 + 0.008 * (0.5 + 0.5 * Math.sin(t * 0.23)) + 0.004 * Math.sin(t * 0.61), 0.5);
+    set(this.bed.g.gain, 0.026 + 0.018 * (0.5 + 0.5 * Math.sin(t * 0.23)) + 0.008 * Math.sin(t * 0.61), 0.5);
 
     this.birdTimer -= dt;
     if (this.birdTimer <= 0) {
@@ -131,7 +219,7 @@ export class Sound {
     o.connect(g);
     const kind = Math.floor(Math.random() * 4);
     const base = 2200 + Math.random() * 2600;
-    const vol = 0.012 + far * 0.03;
+    const vol = 0.02 + far * 0.045;
     let t = t0;
     const note = (f0, f1, dur, gap = 0.03) => {
       o.frequency.setValueAtTime(f0, t);
@@ -181,10 +269,10 @@ export class Sound {
     o.stop(t + dur + 0.05);
   }
   thump(impact) {
-    if (impact > 0.8) this._burst(500, 0.18, clamp(impact * 0.035, 0.02, 0.25));
+    if (impact > 0.8) this._burst(500, 0.18, clamp(impact * 0.02, 0.012, 0.15));
   }
   crash(speed) {
-    this._burst(1400, 0.5, clamp(0.2 + speed * 0.03, 0.2, 0.5));
-    setTimeout(() => this._burst(700, 0.35, 0.18), 260);
+    this._burst(1400, 0.5, clamp(0.12 + speed * 0.018, 0.12, 0.3));
+    setTimeout(() => this._burst(700, 0.35, 0.11), 260);
   }
 }
