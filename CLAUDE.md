@@ -1,0 +1,166 @@
+# Trail Float
+
+A third-person onewheel ride on endless singletrack through a procedurally grown forest.
+three.js r187 + Vite, plain ES modules, no game engine and no physics library.
+`README.md` has the player-facing overview; this file is for whoever changes the code.
+
+**Keep this file and `README.md` current.** When a change adds a module, a tool, an
+asset pipeline, a control, a convention or a gotcha, update both in the same change.
+The owner asked for this explicitly.
+
+## Commands
+
+| Command | What it does |
+| --- | --- |
+| `npm run dev` | Vite dev server on :5173 |
+| `npm test` | Headless tests (physics, world, ragdoll, helpers). Half a second. |
+| `npm run build` | Production build into `dist/` (what GitHub Pages serves) |
+| `npm run build:artifact` | Build for the claude.ai artifact: body-only `dist/artifact.html` + `dist/artifact-files.json` |
+| `node tools/shot.cjs <url> <out.png> [waitMs] [w] [h] [js]` | Headless screenshot with software GL |
+
+Skills in `.claude/skills/`: `playtest` (verify a change), `publish` (ship a build and
+give the owner a link), `add-scanned-asset` (Poly Haven ground / props / rider
+characters), `tune-ride` (physics feel).
+
+Hooks in `.claude/settings.json`: `session-start.sh` installs npm packages in cloud
+sessions; `check-edit.sh` syntax-checks every edited JS file and runs `npm test` after
+edits to code the tests cover. A hook failure message is real: fix it, don't work around it.
+
+## How the owner works
+
+- **Give a try-it link after every user-visible change**, with a short list of what
+  changed. Use the `publish` skill. Don't batch several changes into one link.
+- The owner plays the build and reports by feel ("controls are opposite", "the fall is
+  lame"). Treat those as bug reports about behaviour, reproduce with a test or a
+  screenshot, then fix.
+- Decisions already made, don't revisit without being asked:
+  - Camera is third person only.
+  - Board is tuned to a Onewheel **GT-S**: pushback at 22 mph, ~25 mph flat out.
+  - Default rider is **Michelle**. Shoe soles on the mannequin are dark, not white.
+  - Gamepad: left stick up/down = speed, left/right = look; right stick left/right =
+    steer, up/down = camera height.
+  - Wipe-outs use the full-body ragdoll, never a canned animation.
+- "Much better graphics" is a standing goal. Real scanned assets beat procedural
+  stand-ins; see `add-scanned-asset`.
+
+## Verifying changes (read this before claiming something works)
+
+1. `npm test` covers physics, land, ragdoll and util. It cannot see anything visual.
+2. Anything visual needs a screenshot you actually look at. This container has no GPU:
+   Chromium renders with SwiftShader at well under 1 fps, so
+   - always add `?frames=3` (the render loop stops after N frames) and drive the game
+     through `window.__tf` (see `playtest`);
+   - a continuously running loop makes `page.screenshot` time out;
+   - **frame rate, audio, touch and gamepad cannot be verified here.** Say so.
+3. Check the console output `shot.cjs` prints: shader compile errors show up there and
+   otherwise just render black or pink.
+4. `renderer.info` reads 1 call / 1 triangle after post-processing unless you set
+   `info.autoReset = false` around a frame.
+
+## Layout
+
+```
+src/
+  main.js            boot, game state (menu | riding | paused), tick() / present(), debug hooks
+  quality.js         detail presets; everything expensive scales from these
+  input.js camera.js hud.js audio.js post.js
+  util.js            math, seeded noise, CellCache, deepestOverlap (no three.js)
+  world/
+    land.js          THE world: trail curve, height field, biome fields. Pure functions.
+    env.js           sun, sky, fog, shadow rig, global shader-chunk patches, shared GLSL
+    terrain.js       quadtree ground tiles + 4-layer scanned ground material
+    trees.js         tree prototypes (ez-tree) + shared foliage GLSL
+    forest.js        tree placement, 3 LODs, impostor atlas, trunk collision
+    groundcover.js   scanned props + grass / flower cards, per 12 m cell
+  rider/
+    physics.js       BoardSim. Sign conventions are defined at the top of this file.
+    dims.js          board dimensions shared by physics and models
+    board.js         board model + poseBoard()
+    rider.js         pose solver (IK), mannequin, hands joints to skin / ragdoll
+    skin.js          rigged character driven by the solved joints
+    ragdoll.js       Verlet ragdoll for wipe-outs
+    merge.js dust.js
+tools/               asset pipelines, artifact build, screenshot helper
+tests/               node:test suites + helpers (autopilot ride)
+public/assets/       ground/ props/ rider/ grass_card.webp  (generated; see tools/)
+```
+
+## Rules that keep it working
+
+**Headless-testable core.** `util.js`, `world/land.js`, `rider/physics.js`,
+`rider/dims.js` and `rider/ragdoll.js` must not import three.js or touch the DOM. The
+tests and the autopilot depend on that.
+
+**One world function.** Physics, meshing and placement all sample `land.js`. Never give
+a mesh its own idea of the ground. The world is endless: no global arrays of objects,
+everything is generated per cell from a seeded RNG and cached in a `CellCache`.
+
+**Sign conventions live in one place**, the header of `physics.js`: heading =
+`(sin yaw, 0, cos yaw)`, increasing yaw turns *left* as seen from behind, board +X is the
+left of the nose, `steer > 0` means turn right relative to the direction of travel,
+`travelSign` is -1 riding switch. Steering was shipped mirrored twice by reasoning about
+this instead of testing it. Change a sign only together with the tests in
+`tests/physics.test.mjs`.
+
+**Shared GLSL has one copy.** Atmosphere (`ATMOSPHERE_GLSL`: noise, sun scatter, canopy
+dapple) is in `env.js`; foliage (`SWAY_GLSL`, `LEAF_LIGHT_GLSL`, `LOD_FADE_GLSL`,
+`patchLeafLighting`) is in `trees.js`. The tree impostor, the sky and the ground cover
+include those, so a mesh and the billboard that replaces it stay identical. Do not paste
+a tuned copy into another shader.
+
+**Global shader patches.** `installShaderPatches()` rewrites three's fog and light
+chunks once, before any material compiles. Every built-in material therefore has a
+`vWPos` varying, sun-tinted fog and the shadow-to-dapple fade. Each patch warns in the
+console if three's chunk text no longer matches: after a three.js upgrade, read the
+console first.
+
+**Material patches use `onBeforeCompile` + a `customProgramCacheKey`.** Without the key
+three may reuse a program compiled for a different patch.
+
+**LOD cross-fade** uses one metric everywhere (horizontal distance from the camera to
+the object's base) and complementary dither: meshes keep `hash <= fade`, impostors keep
+the rest.
+
+**Presets need a reload.** `quality.js` values size instance buffers, render targets and
+shader text at boot. Switching preset reloads the page by design.
+
+**Game time vs wall time.** `update()` computes `simDt` (0 while paused) and passes it to
+everything time-driven. `tick()` advances the sim; `present()` streams the world. The
+debug hook `__tf.run()` calls the same two functions, so tests exercise the real loop.
+
+## Performance budgets (High preset, measured in software, not on a GPU)
+
+About 260 draw calls and 3.3M triangles per frame including the shadow pass. Things that
+blow the budget fastest: alpha-tested foliage overdraw, instancing a scanned mesh with
+more than ~1,500 triangles by the hundred, and post passes on the multisampled target
+(only the scene itself renders with MSAA; see `post.js`). Scanned props carry a triangle
+budget in `tools/build_props.mjs` for this reason.
+
+## Publishing targets
+
+- **claude.ai artifact** (what the owner plays while working):
+  https://claude.ai/artifact/SiWtMoF7RhGQQYa3fYfs9R. It only serves certain file types:
+  no `.glb` (rider characters ship as `.glb.wasm`), which is why geometry is JSON.
+- **GitHub Pages**: `.github/workflows/pages.yml` builds and deploys on every push to
+  `main`. Site: https://thescootai.github.io/Onewheel/ (Pages source must be "GitHub
+  Actions").
+
+## Gotchas learned the hard way
+
+- three r187: `PCFSoftShadowMap` and `THREE.Clock` are gone (`PCFShadowMap`, `THREE.Timer`).
+- ez-tree is imported from its source through a Vite alias (`vite.config.js`) so its
+  textures stay separate files. It shares bark textures between trees and stores tiling
+  in `texture.repeat`; `trees.js` bakes that into UVs instead.
+- ez-tree leaf PNGs are premultiplied: un-premultiply (`UNPREMULTIPLY_GLSL`) or cut-out
+  edges go dark.
+- Node's `fetch` ignores the session proxy. Download with `curl`.
+- Asset hosts are allow-listed per cloud environment (`dl.polyhaven.org`,
+  `api.polyhaven.com`, `raw.githubusercontent.com` on the "Onewheel" environment). A 403
+  on CONNECT means the host is not on the list.
+- `playwright` is preinstalled globally and only resolves with `require`, hence
+  `tools/shot.cjs` is CommonJS.
+- Instanced meshes here set `frustumCulled = false` and manage their own `count`.
+  Near trees are ordered [in view | out of view]: the colour pass draws the first part,
+  `onBeforeShadow` raises `count` so off-screen trees still cast shadows.
+- Terrain tile attributes free their CPU arrays after upload (`onUpload`); don't read
+  them back.

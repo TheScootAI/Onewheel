@@ -4,13 +4,18 @@ Ride a onewheel in third person along endless singletrack through a procedurally
 grown forest. Built with [three.js](https://threejs.org) and Vite; no game engine,
 no physics library.
 
+Play it: https://thescootai.github.io/Onewheel/ (once GitHub Pages is enabled, see below).
+
 ## Run it
 
 ```bash
 npm install
 npm run dev      # http://localhost:5173
+npm test         # headless tests: ride feel, steering, jumps, ragdoll, world (0.5 s)
 npm run build    # static site in dist/
 ```
+
+Node 22 or newer.
 
 ### GitHub Pages
 
@@ -32,7 +37,12 @@ Enable it once under Settings → Pages → Build and deployment → Source: **G
 | Touch | Left thumb leans and carves, right thumb looks around |
 | Gamepad | Left stick: up/down speed, left/right look around. Right stick: left/right steer, up/down camera height. Triggers also accelerate / brake |
 
-The Detail buttons on the title screen switch between four quality presets.
+The title screen also picks the **rider** (Michelle by default, Trooper, Gent, or the
+built-in mannequin) and the **detail** preset (Low, Medium, High, Ultra). Low turns off
+anti-aliasing, bloom, light shafts and ground parallax.
+
+The board is tuned to a Onewheel GT-S: pushback from 22 mph, about 25 mph flat out, and
+a nosedive if you hold full lean through the pushback for a couple of seconds.
 
 ## How it works
 
@@ -44,15 +54,18 @@ The Detail buttons on the title screen switch between four quality presets.
   is the hills low-passed along its length, so it is graded like a built path, with
   rollers and kickers added in places.
 - `terrain.js` meshes the ground as a quadtree of tiles (0.5 m cells under the rider,
-  8 m cells at the horizon) and shades it by blending dirt, litter, moss and the
-  packed tread.
+  8 m cells at the horizon). Its material blends four photoscanned layers (pine-needle
+  floor, leaf litter, mossy grass, packed-dirt tread) by biome and distance to the
+  trail, using their height maps so stones stand proud of the litter, with per-layer
+  normals and roughness and parallax depth near the camera.
 - `trees.js` grows each species variant once with
   [ez-tree](https://github.com/dgreenheck/ez-tree) and gives it wind, backlit leaf
   translucency and baked crown occlusion. `forest.js` scatters them by biome and draws
   them at three levels of detail: full mesh, simplified mesh, and a billboard baked
   from the mesh at start-up, with dithered cross-fades.
-- `groundcover.js` adds grass, ferns, wildflowers, mossy rocks and fallen logs near
-  the camera.
+- `groundcover.js` scatters photoscanned ferns, grass clumps, mossy rocks, stumps,
+  dead trunks, dry branches and roots, plus light grass and wildflower cards that carry
+  the meadows out to the draw distance. Rocks, stumps and logs are solid.
 - `env.js` owns the sun, sky, fog and shadow rig, and patches three.js shader chunks so
   every material fades from real shadows to a procedural canopy dapple at distance.
 
@@ -63,30 +76,60 @@ The Detail buttons on the title screen switch between four quality presets.
   warns near the limit and leaning through it causes a nosedive. Side lean gives a
   coordinated turn limited by grip. The board leaves the ground when the trail falls
   away faster than gravity, and hard landings or trunks throw the rider.
-- `rider.js` poses the figure every frame from the sim state: two-bone IK for the
-  legs from the foot pads, a spine that angulates into carves, arms that balance.
+- `rider.js` solves the rider's joints every frame from the sim state: two-bone IK for
+  the legs from the foot pads, a spine that angulates into carves, arms that balance.
+- `skin.js` drives a rigged, textured character from those joints (any humanoid with
+  Mixamo-style bone names), measuring the character's proportions so its feet stay on
+  the pads.
 - `ragdoll.js` takes over in a wipe-out: every joint becomes a Verlet particle held by
   bone, bracing and joint-limit constraints, colliding with terrain, trunks and rocks.
 - `board.js` and `dust.js` build the board and the tyre dust; `dims.js` holds the
-  board dimensions shared with the physics.
+  board dimensions shared with the physics; `merge.js` collapses rigid parts into few
+  draw calls.
 
 Sign conventions (which way yaw, lean and steering go) are defined once, at the top of
 `physics.js`.
 
-**Everything else**: `camera.js` (chase camera that avoids trunks and terrain),
-`input.js`, `hud.js`, `audio.js` (all sound is synthesised), `post.js` (light shafts,
-bloom, grade), `quality.js` (presets).
+**Everything else**: `main.js` (boot, game state, the frame loop), `camera.js` (chase
+camera that avoids trunks and terrain), `input.js`, `hud.js`, `audio.js` (all sound is
+synthesised), `post.js` (light shafts, bloom, grade), `quality.js` (presets), `util.js`
+(maths, seeded noise, the world-cell cache).
 
 Shaders share one copy of the atmosphere (fog, sun scatter, canopy dapple in `env.js`)
 and of the foliage code (wind sway, leaf lighting, LOD fade in `trees.js`), so tree
 meshes and their distant billboards stay in step.
 
-## Development helpers
+## Working on it
 
-- `node tools/shot.cjs <url> <out.png>` takes a headless screenshot. Add `?frames=3`
-  to the URL so the render loop stops, and drive the sim through `window.__tf.run()`.
-- `?auto` rides the trail on autopilot, `?z=1600` starts further along,
-  `?q=low|medium|high|ultra` forces a preset.
+- `npm test` runs the headless suite in `tests/`. The physics, the world functions and
+  the ragdoll import neither three.js nor the DOM, so they run in plain Node. The ride
+  numbers in `tests/physics.test.mjs` are the agreed tune: change them together with
+  the constants.
+- `node tools/shot.cjs <url> <out.png>` takes a headless screenshot. Add `?frames=3` to
+  the URL so the render loop stops, and drive the game through `window.__tf`
+  (`run(seconds, opts)`, `view(from, to)`).
+- URL parameters: `?play` skips the menu, `?z=1600` starts further along, `?auto` rides on
+  autopilot, `?q=low|medium|high|ultra` forces a preset, `?rider=<name>` forces a rider,
+  `?nopost` bypasses post-processing.
+
+### Assets
+
+Everything under `public/assets/` is generated; edit the script's table and re-run it.
+
+| Script | Output |
+| --- | --- |
+| `python3 -I tools/pack_ground.py <downloads> public/assets/ground` | Ground layers: albedo + height, normal + roughness |
+| `node tools/build_props.mjs <models> public/assets/props` | Scanned props simplified to a triangle budget, as quantised JSON + textures |
+| `node tools/build_riders.mjs <glbs> public/assets/rider` | Rider characters with animations stripped and textures capped |
+| `npm run build:artifact` | A build for hosts that wrap the page and serve only some file types |
+
+### Working with Claude Code
+
+`CLAUDE.md` is the developer guide (conventions, verification rules, gotchas).
+`.claude/skills/` has step-by-step skills: `playtest`, `publish`, `add-scanned-asset`
+and `tune-ride`. `.claude/settings.json` registers two hooks: one installs dependencies
+when a cloud session starts, the other syntax-checks each edited file and runs the tests
+after edits to code they cover.
 
 ## Credits
 

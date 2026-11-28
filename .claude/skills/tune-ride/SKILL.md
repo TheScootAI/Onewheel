@@ -1,0 +1,58 @@
+---
+name: tune-ride
+description: Change how the board rides in Trail Float - top speed, acceleration, braking, pushback, nosedive, carving, jumps, crash thresholds, trail shape or ragdoll behaviour. Use when the owner says the ride feels wrong, quotes real Onewheel numbers, or asks for different handling.
+---
+
+# Tuning the ride
+
+The owner rides a real board and reports by feel or with real figures ("pushback on a
+GT-S doesn't happen till 22 mph"). Take such numbers as the specification.
+
+## Where things are
+
+| What | File | Constants |
+| --- | --- | --- |
+| Acceleration / braking from lean | `src/rider/physics.js` | `A_LEAN`, `A_BRAKE`, `A_PEAK` |
+| Top speed (power limit) | same | `POWER_PER_KG`, `DRAG`, `ROLL_TRAIL`, `ROLL_OFF` |
+| Pushback and nosedive | same | `V_PUSHBACK` (m/s), the `pushing` / `overspeed` block in `step()` |
+| Hills when standing neutral | same | `SLOPE_HOLD` |
+| Carving | same | `A_LAT_TRAIL`, `A_LAT_OFF`, `PIVOT_RATE` |
+| Riding switch | same | `V_REVERSE_MAX`, `travelSign` hysteresis |
+| Jumps and landings | same | `MIN_AIR_SPEED`, `CRASH_IMPACT`, the gap logic in `_advance()` |
+| Hitting things | same | `CRASH_TREE` |
+| Trail curves | `src/world/land.js` | `TA` / `TK` (amplitudes / wavenumbers of the centreline) |
+| Trail grade, rollers, kickers | same | `baseHeight`, `PROFILE_W`, `rawProfile()` |
+| Wipe-out | `src/rider/ragdoll.js` | `FRICTION`, `STICKS`, `RANGES`; initial velocities in `Rider.startFall` |
+| Rider posture | `src/rider/rider.js` | `_pose()` |
+| Camera feel | `src/camera.js` | distance, lag rates, field of view |
+
+Units are SI (m, s, m/s). 1 m/s = 2.237 mph. Sign conventions are at the top of
+`physics.js`; do not reason about steering signs, test them.
+
+## Method
+
+1. Write the target as a test first, or adjust the existing one, in
+   `tests/physics.test.mjs`. `tests/helpers.mjs` has `ride()` (autopilot along the trail
+   with a throttle function) and `cruise(speed)`.
+2. Change the constant. `npm test` runs in half a second (and the post-edit hook runs it
+   for you after each edit to these files).
+3. Report the measured result to the owner, not the intent: "cruises at 22.8 mph at 60%
+   lean, nosedives 2.5 s after 23 mph at full lean".
+
+## Things that interact
+
+- Top speed is where `POWER_PER_KG / v` equals drag + rolling resistance, then pushback
+  reduces the lean. Raising `V_PUSHBACK` without more power just moves the warning past a
+  speed the board can't reach.
+- The trail's tightest curves need about 6 m/s^2 of grip at 18 mph. Raising top speed
+  without raising grip means the autopilot (menu backdrop, tests) runs wide.
+- Kickers launch only above `MIN_AIR_SPEED` and when the ground falls away faster than
+  gravity; legs absorb the first 3.5 cm of gap. Changing kicker shape in `land.js` changes
+  air time and landing impact, which `CRASH_IMPACT` judges.
+- `land.js` changes move every tree, rock and trail bend, because placement samples it.
+  The spots named in the `playtest` skill (`z=300`, `z=1560`...) will look different.
+
+## Reference: current GT-S tune
+
+Pushback from 22 mph, clearly felt by 23. Full lean tops out near 25 mph and nosedives
+about 2.5 s after passing 23. 45% lean cruises just under 22 with no pushback.

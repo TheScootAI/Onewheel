@@ -1,0 +1,78 @@
+---
+name: playtest
+description: Verify a change to Trail Float actually works - run the headless tests, drive the game in headless Chromium through window.__tf, and look at screenshots. Use after any change to physics, rendering, the rider, world generation or controls, and before telling the owner something works.
+---
+
+# Playtest a change
+
+The container has no GPU. Chromium renders with SwiftShader (software GL) at far below
+1 fps, so you verify by **stepping the simulation and rendering single frames**, never by
+watching it run.
+
+## 1. Headless tests (always)
+
+```bash
+npm test
+```
+
+Covers ride feel (top speed, pushback, nosedive, coasting), steering direction forward
+and switch, jumps, obstacle crashes, the ragdoll and the world functions. If you changed
+behaviour on purpose, update the expectation in `tests/` in the same change.
+
+## 2. Screenshots (anything you can see)
+
+Start the dev server once, in the background, then take shots:
+
+```bash
+(npx vite --port 5173 --strictPort > /dev/null 2>&1 &) ; sleep 3
+node tools/shot.cjs "http://localhost:5173/?play&frames=3&z=300" out.png 300 1280 720 "<js>"
+```
+
+Then **open the PNG with the Read tool and look at it.**
+
+URL parameters:
+
+| Parameter | Effect |
+| --- | --- |
+| `frames=N` | Stop the render loop after N frames. Required, or the screenshot times out. |
+| `play` | Skip the menu |
+| `z=1600` | Start that far along the trail |
+| `q=low\|medium\|high\|ultra` | Force a detail preset |
+| `rider=michelle\|trooper\|gent\|mannequin` | Force a rider |
+| `auto` | Autopilot rides the trail |
+| `nopost` | Bypass post-processing |
+
+`<js>` is evaluated after the page is ready; its return value is printed. Drive the game
+with `window.__tf`:
+
+```js
+const t = window.__tf;
+t.run(5, { speed: 8 });                  // 5 s on autopilot at 8 m/s, then draw one frame
+t.run(1, { thr: 1 });                    // autopilot steering, full forward lean
+t.run(2, { input: { thr: 0.5, steer: 1 } });   // raw input, no autopilot
+t.run(0.25, { thr: 1, render: false });  // step without drawing (fast; use in loops)
+t.view([x, y, z], [tx, ty, tz]);         // one frame from a free camera
+t.chase.distBase = 2.6;                  // camera distance; t.chase.orbit = radians to look around
+t.sim                                    // BoardSim: v, x, z, crashed, crashCause, pushback...
+t.rider, t.forest.stats, t.cover.layers, t.renderer
+```
+
+Recipes:
+
+- **Crash frames**: step until `t.sim.crashed` with `render: false`, then `t.run(0.4, { thr: 0 })`.
+  Take separate shots at 0.3 s, 0.8 s and 2 s to see the tumble and the rest pose.
+- **Find a prop**: scan `t.cover.cells.map` for an instance (`cell.rock0.mats[i*16+12..14]`
+  is its position) and aim `t.view` at it.
+- **Useful places**: `z=0` aspen grove, `z=300` aspens in a carve, `z=700` leaf litter,
+  `z=1560` pine stand, `z=1600` meadow with flowers.
+- **Draw calls / triangles**: `const i = t.renderer.info; i.autoReset = false; i.reset(); t.run(0.05); [i.render.calls, i.render.triangles]`.
+
+## 3. Read the console lines `shot.cjs` prints
+
+Shader compile errors and `[pageerror]` lines appear there. A patch that silently failed
+logs "… patch did not apply".
+
+## 4. Say what you could not check
+
+Frame rate on real hardware, audio, touch and gamepad input can't be exercised here. Tell
+the owner which of those a change touches, and that it is untested.
