@@ -9,7 +9,7 @@ import * as THREE from 'three';
 import { groundHeight, nearestTrail, treeDensity, biome, trailObstacles, trailDrops, trailX, trailHeading, waterAt, cabinDistance, TRAIL_HALF_WIDTH } from './land.js';
 import { clamp, hash2i, makeRng, smoothstep, CellCache, deepestOverlap } from '../util.js';
 import { shared } from './env.js';
-import { patchLeafLighting } from './trees.js';
+import { patchLeafLighting, PUSH_GLSL } from './trees.js';
 
 const CELL = 12;
 const _nt = { s: 0, d: 0 };
@@ -144,9 +144,9 @@ function cardMaterial(map, { alphaTest, sway, range }) {
   // no alphaToCoverage here: it was tried and thinned the grass blades visibly
   const mat = new THREE.MeshLambertMaterial({ map, alphaTest, side: THREE.DoubleSide });
   mat.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, { uTime: shared.uTime, uWind: shared.uWind, uRange: range });
+    Object.assign(shader.uniforms, { uTime: shared.uTime, uWind: shared.uWind, uRange: range, uRider: shared.uRider, uWake: shared.uWake, uRiderDir: shared.uRiderDir });
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', `#include <common>\n${SHRINK_PARS}${WIND_PARS}varying float vOwH;`)
+      .replace('#include <common>', `#include <common>\n${SHRINK_PARS}${WIND_PARS}${PUSH_GLSL}varying float vOwH;`)
       .replace(
         '#include <begin_vertex>',
         /* glsl */ `
@@ -155,6 +155,7 @@ function cardMaterial(map, { alphaTest, sway, range }) {
     vec3 o = instanceMatrix[3].xyz;
     transformed *= owShrink(o);
     transformed.xz += owGroundWind(o, uv.y * uv.y * ${sway.toFixed(2)});
+    transformed += owPushLocal(transformed, uv.y * uv.y); // grass and flowers lie down under the board
     vOwH = uv.y;
   }
 `,
@@ -165,7 +166,7 @@ function cardMaterial(map, { alphaTest, sway, range }) {
     patchLeafLighting(shader);
   };
   mat.defines = { OW_RANKED: '' };
-  mat.customProgramCacheKey = () => 'ow-card-' + sway;
+  mat.customProgramCacheKey = () => 'ow-card2-' + sway;
   return mat;
 }
 
@@ -177,9 +178,9 @@ function propMaterial({ col, nrm }, range, plant) {
   const params = { map: col, normalMap: nrm, side: plant ? THREE.DoubleSide : THREE.FrontSide };
   const mat = plant ? new THREE.MeshLambertMaterial(params) : new THREE.MeshStandardMaterial({ ...params, roughness: 1, metalness: 0 });
   mat.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, { uTime: shared.uTime, uWind: shared.uWind, uRange: range });
+    Object.assign(shader.uniforms, { uTime: shared.uTime, uWind: shared.uWind, uRange: range, uRider: shared.uRider, uWake: shared.uWake, uRiderDir: shared.uRiderDir });
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', `#include <common>\n${SHRINK_PARS}${plant ? WIND_PARS : ''}`)
+      .replace('#include <common>', `#include <common>\n${SHRINK_PARS}${plant ? WIND_PARS + PUSH_GLSL : ''}`)
       .replace(
         '#include <begin_vertex>',
         /* glsl */ `
@@ -187,7 +188,7 @@ function propMaterial({ col, nrm }, range, plant) {
   {
     vec3 o = instanceMatrix[3].xyz;
     transformed *= owShrink(o);
-    ${plant ? 'float owUp = clamp(position.y * 3.0, 0.0, 1.0);\n    transformed.xz += owGroundWind(o, owUp * owUp * 0.5);' : ''}
+    ${plant ? 'float owUp = clamp(position.y * 3.0, 0.0, 1.0);\n    transformed.xz += owGroundWind(o, owUp * owUp * 0.5);\n    transformed += owPushLocal(transformed, owUp);' : ''}
   }
 `,
       );
@@ -196,7 +197,7 @@ function propMaterial({ col, nrm }, range, plant) {
     else shader.fragmentShader = shader.fragmentShader.replace('#include <roughnessmap_fragment>', `float roughnessFactor = roughness * texture2D( normalMap, vNormalMapUv ).b;`);
   };
   if (plant) mat.defines = { OW_RANKED: '' };
-  mat.customProgramCacheKey = () => (plant ? 'ow-prop-plant' : 'ow-prop-solid');
+  mat.customProgramCacheKey = () => (plant ? 'ow-prop-plant2' : 'ow-prop-solid');
   return mat;
 }
 

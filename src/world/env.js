@@ -33,6 +33,12 @@ export const HEMI_INTENSITY = 1.9;
 export const shared = {
   uTime: { value: 0 },
   uWind: { value: new THREE.Vector4(1, 0.35, 0.6, 1.1) }, // dir.x, dir.z, strength, speed
+  // The rider pushing through foliage (PUSH_GLSL in trees.js). xyz = where the board is,
+  // w = how hard (0 nobody there .. 1 at speed); uWake trails a moment behind so plants
+  // stay bent after the rider has passed; uRiderDir is the direction of travel.
+  uRider: { value: new THREE.Vector4(0, -1e4, 0, 0) },
+  uWake: { value: new THREE.Vector4(0, -1e4, 0, 0) },
+  uRiderDir: { value: new THREE.Vector3(0, 0, 1) },
 };
 
 export const NOISE_GLSL = /* glsl */ `

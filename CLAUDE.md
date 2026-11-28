@@ -184,10 +184,18 @@ this instead of testing it. Change a sign only together with the tests in
 `tests/physics.test.mjs`.
 
 **Shared GLSL has one copy.** Atmosphere (`ATMOSPHERE_GLSL`: noise, sun scatter, canopy
-dapple) is in `env.js`; foliage (`SWAY_GLSL`, `LEAF_LIGHT_GLSL`, `LOD_FADE_GLSL`,
-`patchLeafLighting`) is in `trees.js`. The tree impostor, the sky and the ground cover
+dapple) is in `env.js`; foliage (`SWAY_GLSL`, `PUSH_GLSL`, `LEAF_LIGHT_GLSL`,
+`LOD_FADE_GLSL`, `patchLeafLighting`) is in `trees.js`. The tree impostor, the sky and the ground cover
 include those, so a mesh and the billboard that replaces it stay identical. Do not paste
 a tuned copy into another shader.
+
+**Foliage gives way to the rider.** `PUSH_GLSL` shoves every leaf card, bush stem, fern
+and grass blade within about 1.5 m of the board aside and along the direction of travel;
+`shared.uRider` / `uWake` / `uRiderDir` (set in `tick()`) say where the rider is, and the
+wake trailing behind keeps plants bent for a moment after. It is a vertex-shader effect:
+nothing is simulated and solid things (trunks, rocks, logs, fallen branches) do not move.
+Per-prototype `uBarkFlex` says how much a plant's woody parts bend (bushes a lot, trees
+not at all).
 
 **Global shader patches.** `installShaderPatches()` rewrites three's fog and light
 chunks once, before any material compiles. Every built-in material therefore has a

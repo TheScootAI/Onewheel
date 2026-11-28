@@ -56,6 +56,38 @@ vec3 owSway(vec3 p, vec3 origin, float treeH) {
 }
 `;
 
+/**
+ * The rider pushing through leaves, boughs, fronds and grass: anything within reach is
+ * shoved aside and along the direction of travel, and eases back once the rider (and the
+ * wake trailing behind) has moved on. One copy, used by the trees and the ground cover.
+ * `flex` is how loose the vertex is, 0 (a trunk) .. 1 (a leaf).
+ */
+export const PUSH_GLSL = /* glsl */ `
+uniform vec4 uRider;
+uniform vec4 uWake;
+uniform vec3 uRiderDir;
+vec3 owPushFrom(vec3 p, vec4 who, float reach) {
+  if (who.w <= 0.0) return vec3(0.0);
+  // the rider is a post 1.8 m tall standing on the board
+  vec3 d = vec3(p.x - who.x, p.y - clamp(p.y, who.y, who.y + 1.8), p.z - who.z);
+  float k = (1.0 - smoothstep(0.3, reach, length(d))) * who.w;
+  if (k <= 0.0) return vec3(0.0);
+  vec2 away = normalize(d.xz + uRiderDir.xz * 0.7 + vec2(1e-4));
+  return vec3(away.x * 0.6, -0.16, away.y * 0.6) * k;
+}
+/** World-space offset for a vertex at world position p. */
+vec3 owPush(vec3 p, float flex) {
+  return (owPushFrom(p, uRider, 1.6) + owPushFrom(p, uWake, 1.3) * 0.65) * flex;
+}
+#ifdef USE_INSTANCING
+/** The same for a vertex of an instance, given and returned in the instance's own space. */
+vec3 owPushLocal(vec3 local, float flex) {
+  mat3 m = mat3(instanceMatrix);
+  return (owPush((instanceMatrix * vec4(local, 1.0)).xyz, flex) * m) / dot(m[0], m[0]);
+}
+#endif
+`;
+
 /** Foliage response to the sun: wrap lighting plus transmitted light so backlit crowns glow. */
 export const LEAF_LIGHT_GLSL = /* glsl */ `
 vec3 owLeafLight(float nl, float vl) { // nl = N.L, vl = (-V).L
@@ -101,10 +133,12 @@ uniform float uTime;
 uniform vec4 uWind;
 uniform float uTreeH;
 uniform float uFlutter;
+uniform float uBarkFlex; // how far this plant's woody parts give way to the rider (bushes: a lot)
 uniform vec2 uFade; // x: start, y: end of the fade-out into the impostor (m)
 varying float vOwFade;
 varying float vOwBaseY;
 ${SWAY_GLSL}
+${PUSH_GLSL}
 ${LOD_FADE_GLSL}
 `;
 const TREE_FRAG_PARS = /* glsl */ `
@@ -125,6 +159,10 @@ const BARK_VERT = /* glsl */ `
 #include <begin_vertex>
 ${ORIGIN_GLSL}
 transformed = owSway(transformed, owOrigin, uTreeH);
+#ifdef USE_INSTANCING
+// thin stems bend with their leaves; the higher up a stem, the more it gives
+if (uBarkFlex > 0.0) transformed += owPushLocal(transformed, uBarkFlex * clamp(position.y / uTreeH * 1.6, 0.0, 1.0));
+#endif
 `;
 const LEAF_VERT = /* glsl */ `
 #include <begin_vertex>
@@ -136,6 +174,9 @@ ${ORIGIN_GLSL}
   vec3 flutter = vec3(sin(t * 3.7 + fl), sin(t * 2.9 + fl * 1.3), cos(t * 3.3 + fl * 0.7));
   transformed += flutter * (uWind.z * 0.05 * uFlutter);
   transformed = owSway(transformed, owOrigin, uTreeH);
+#ifdef USE_INSTANCING
+  transformed += owPushLocal(transformed, 1.0);
+#endif
 }
 `;
 
@@ -342,6 +383,10 @@ function buildPrototype(def) {
     uWind: shared.uWind,
     uTreeH: { value: def.height },
     uFlutter: { value: def.kind === 'conifer' ? 0.5 : 1.0 },
+    uBarkFlex: { value: def.kind === 'bush' ? 0.8 : def.height < 10 ? 0.35 : 0 },
+    uRider: shared.uRider,
+    uWake: shared.uWake,
+    uRiderDir: shared.uRiderDir,
     uFade: { value: new THREE.Vector2(1e5, 1e5 + 1) },
   };
   // ez-tree shares bark textures between trees and stores the per-preset tiling in

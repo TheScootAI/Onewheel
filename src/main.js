@@ -20,7 +20,7 @@ import { Input } from './input.js';
 import { Hud } from './hud.js';
 import { Post } from './post.js';
 import { Sound } from './audio.js';
-import { clamp, wrapAngle } from './util.js';
+import { clamp, damp, wrapAngle } from './util.js';
 
 const params = new URLSearchParams(location.search);
 const quality = pickQuality(params);
@@ -334,6 +334,13 @@ async function boot() {
     dust.update(sim, dt);
     chase.update(sim, rider.focusPoint(sim, focus), input, dt);
     shared.uTime.value += dt;
+    // foliage gives way to the rider (PUSH_GLSL); the wake follows a moment behind
+    const push = Math.min(1, 0.4 + Math.abs(sim.v) / 6);
+    shared.uRider.value.set(sim.x, sim.y, sim.z, push);
+    const wake = shared.uWake.value;
+    if (wake.y < -1e3 || Math.hypot(wake.x - sim.x, wake.z - sim.z) > 12) wake.set(sim.x, sim.y, sim.z, push);
+    wake.set(damp(wake.x, sim.x, 5, dt), damp(wake.y, sim.y, 5, dt), damp(wake.z, sim.z, 5, dt), push);
+    shared.uRiderDir.value.set(Math.sin(sim.yaw) * sim.travelSign, 0, Math.cos(sim.yaw) * sim.travelSign);
   }
 
   /** Bring the streamed world and the HUD up to date with the camera. */

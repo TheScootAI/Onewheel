@@ -47,6 +47,9 @@ into, a stream to cross on a plank bridge, a lake it skirts along the shore, a r
 past a log cabin in its clearing, a river under a long wooden bridge. Ride into the water
 and you go for a swim.
 
+Leaves, boughs, bushes, ferns and grass bend out of the way as you ride through them and
+spring back behind you.
+
 ## Controls
 
 | Input | Action |
