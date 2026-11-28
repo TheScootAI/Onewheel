@@ -5,6 +5,7 @@ import { Terrain, makeTerrainMaterial, GROUND_LAYERS } from './world/terrain.js'
 import { trailX, nearestTrail } from './world/land.js';
 import { buildPrototypes, texturesReady } from './world/trees.js';
 import { downloads, fileName } from './downloads.js';
+import { Water } from './world/water.js';
 import { Adaptive, makeLadder } from './adapt.js';
 import { Forest } from './world/forest.js';
 import { GroundCover, loadProps } from './world/groundcover.js';
@@ -103,6 +104,7 @@ async function boot() {
   hud.progress(0.85, 'Scattering ferns and stones');
   await nextFrame();
   const cover = new GroundCover(scene, { grassCard: await grassCardTexture }, quality);
+  const water = new Water(scene, quality);
   // The scanned props are a nicety: they start downloading only now, so they do not
   // compete with the textures above, and the ride never waits for them or fails with them.
   const propsDone = loadProps(A + 'props/', loader)
@@ -336,6 +338,7 @@ async function boot() {
     terrain.update(camera.position.x, camera.position.z, sync);
     forest.update(camera, sync);
     cover.update(camera, sync);
+    water.update(camera, sync);
     env.update(camera);
     hud.update(sim, dt, debugInfo);
   }
@@ -405,7 +408,7 @@ async function boot() {
 
   // test / debug hooks (see tools/shot.cjs)
   window.__tf = {
-    sim, rider, chase, forest, cover, renderer, auto, input, adaptive, applyLevel,
+    sim, rider, chase, forest, cover, water, renderer, auto, input, adaptive, applyLevel,
     /** draw one frame from a free camera at `from` looking at `to` ([x, y, z] each) */
     view(from, to) {
       camera.position.fromArray(from);

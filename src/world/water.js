@@ -1,0 +1,162 @@
+// Water surfaces: lakes (and later streams and rivers).
+//
+// land.js says where water is (waterAt: signed distance to the shore and the surface
+// level) and carves the bed; this only lays a sheet over it, per 32 m cell, wherever a
+// cell has water in it. The sheet runs a metre past the shore so the waterline is the
+// smooth line where it meets the ground, and it fades out over the shallows.
+// No textures to download: ripples come from the shared noise texture, the reflection
+// from the same sky colours and sun as everything else.
+
+import * as THREE from 'three';
+import { waterAt } from './land.js';
+import { COLORS, glc, shared, makeNoiseTexture } from './env.js';
+
+const CELL = 32;
+const STEP = 1; // metres between vertices: the shore is only as smooth as the ground mesh anyway
+const N = CELL / STEP;
+const _w = { level: 0, depth: 0 };
+
+function makeMaterial() {
+  return new THREE.ShaderMaterial({
+    fog: true,
+    transparent: true,
+    depthWrite: false,
+    uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), tNoise: { value: makeNoiseTexture(256) }, uTime: shared.uTime },
+    vertexShader: /* glsl */ `
+      attribute float aShore;
+      varying float vShore;
+      #include <common>
+      #include <fog_pars_vertex>
+      void main() {
+        vShore = aShore;
+        vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+        gl_Position = projectionMatrix * mvPosition;
+        #include <fog_vertex>
+      }`,
+    fragmentShader: /* glsl */ `
+      uniform sampler2D tNoise;
+      uniform float uTime;
+      varying float vShore;
+      #include <common>
+      #include <fog_pars_fragment>
+      void main() {
+        // two layers of ripples drifting across each other
+        vec2 p = vWPos.xz;
+        vec2 a = texture2D(tNoise, p * 0.043 + vec2(uTime * 0.011, uTime * 0.007)).rg;
+        vec2 b = texture2D(tNoise, p * 0.117 - vec2(uTime * 0.019, -uTime * 0.013)).gb;
+        vec3 n = normalize(vec3((a.x + b.x - 1.0) * 0.26, 1.0, (a.y + b.y - 1.0) * 0.26));
+        vec3 v = normalize(cameraPosition - vWPos);
+        float fresnel = 0.03 + 0.97 * pow(1.0 - max(dot(n, v), 0.0), 5.0);
+        vec3 r = reflect(-v, n);
+        // what the surface mirrors: sky above, the dark line of the far bank near the horizon
+        float up = max(r.y, 0.0);
+        vec3 sky = mix(${glc(COLORS.fog)}, ${glc(COLORS.zenith)}, pow(up, 0.55));
+        sky = mix(sky, OW_FOG_SUN, owSunScatter(r) * (1.0 - pow(up, 0.7) * 0.6));
+        vec3 mirrored = mix(vec3(0.035, 0.07, 0.04), sky, smoothstep(0.04, 0.3, r.y + (a.x - 0.5) * 0.08));
+        float glint = pow(max(dot(r, OW_SUN), 0.0), 260.0) * 9.0;
+        // the water itself: clear and green over the shallows, dark where it is deep
+        float depth = max(-vShore, 0.0) * 0.45;
+        vec3 body = mix(vec3(0.11, 0.17, 0.12), vec3(0.014, 0.05, 0.05), smoothstep(0.0, 1.1, depth));
+        vec3 col = mix(body, mirrored, fresnel) + ${glc(COLORS.sun)} * glint;
+        float alpha = smoothstep(-0.05, 0.75, -vShore) * mix(0.8, 1.0, fresnel);
+        gl_FragColor = vec4(col, alpha);
+        #include <fog_fragment>
+      }`,
+  });
+}
+
+/** Build one cell's sheet, or null if the cell is dry. */
+function buildCell(cx, cz) {
+  const x0 = cx * CELL;
+  const z0 = cz * CELL;
+  // cheap test first: the corners, the centre and the edge midpoints
+  let near = false;
+  for (let i = 0; i <= 2 && !near; i++) for (let j = 0; j <= 2 && !near; j++) near = waterAt(x0 + (i * CELL) / 2, z0 + (j * CELL) / 2) < CELL;
+  if (!near) return null;
+  const R = N + 1;
+  const sd = new Float32Array(R * R);
+  let level = 0;
+  let wet = false;
+  for (let j = 0; j < R; j++) {
+    for (let i = 0; i < R; i++) {
+      const d = waterAt(x0 + i * STEP, z0 + j * STEP, _w);
+      sd[j * R + i] = d;
+      if (d < 1) {
+        wet = true;
+        level = _w.level;
+      }
+    }
+  }
+  if (!wet) return null;
+  const index = new Int32Array(R * R).fill(-1);
+  const pos = [];
+  const shore = [];
+  const idx = [];
+  const vert = (i, j) => {
+    const k = j * R + i;
+    if (index[k] < 0) {
+      index[k] = pos.length / 3;
+      pos.push(x0 + i * STEP, level, z0 + j * STEP);
+      shore.push(Math.min(sd[k], 4));
+    }
+    return index[k];
+  };
+  for (let j = 0; j < N; j++) {
+    for (let i = 0; i < N; i++) {
+      if (Math.min(sd[j * R + i], sd[j * R + i + 1], sd[(j + 1) * R + i], sd[(j + 1) * R + i + 1]) > 1) continue;
+      const a = vert(i, j), b = vert(i + 1, j), c = vert(i, j + 1), d = vert(i + 1, j + 1);
+      idx.push(a, c, b, b, c, d);
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('aShore', new THREE.Float32BufferAttribute(shore, 1));
+  geo.setIndex(idx);
+  geo.computeBoundingSphere();
+  return geo;
+}
+
+export class Water {
+  constructor(scene, quality) {
+    this.range = Math.min(quality.treeRange, 320);
+    this.material = makeMaterial();
+    this.group = new THREE.Group();
+    this.group.name = 'water';
+    scene.add(this.group);
+    this.cells = new Map(); // "cx,cz" -> mesh, or null for a dry cell
+    this.lastKey = '';
+  }
+  /** @param force build every missing cell now (loading, screenshots) instead of one per frame */
+  update(camera, force = false) {
+    const ccx = Math.floor(camera.position.x / CELL);
+    const ccz = Math.floor(camera.position.z / CELL);
+    const R = Math.ceil(this.range / CELL);
+    const key = ccx + ',' + ccz;
+    if (key !== this.lastKey) {
+      this.lastKey = key;
+      for (const [k, mesh] of this.cells) {
+        const [x, z] = k.split(',');
+        if (Math.abs(x - ccx) <= R + 1 && Math.abs(z - ccz) <= R + 1) continue;
+        if (mesh) {
+          this.group.remove(mesh);
+          mesh.geometry.dispose();
+        }
+        this.cells.delete(k);
+      }
+      this.pending = [];
+      for (let dz = -R; dz <= R; dz++) for (let dx = -R; dx <= R; dx++) if (!this.cells.has(ccx + dx + ',' + (ccz + dz))) this.pending.push([ccx + dx, ccz + dz, dx * dx + dz * dz]);
+      this.pending.sort((a, b) => b[2] - a[2]); // nearest last
+    }
+    for (let budget = force ? Infinity : 2; this.pending && this.pending.length && budget > 0; budget--) {
+      const [cx, cz] = this.pending.pop();
+      const geo = buildCell(cx, cz);
+      let mesh = null;
+      if (geo) {
+        mesh = new THREE.Mesh(geo, this.material);
+        mesh.renderOrder = 2; // after the ground (1), which it blends over
+        this.group.add(mesh);
+      }
+      this.cells.set(cx + ',' + cz, mesh);
+    }
+  }
+}

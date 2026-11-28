@@ -104,7 +104,7 @@ export class Hud {
     let warn = '';
     let bad = false;
     if (sim.crashed) {
-      warn = { nosedive: 'Nosedive — you out-leaned the motor', tree: 'Tree.', rock: 'Clipped an obstacle', landing: 'Hard landing' }[sim.crashCause] || 'Wipe-out';
+      warn = { nosedive: 'Nosedive — you out-leaned the motor', tree: 'Tree.', rock: 'Clipped an obstacle', landing: 'Hard landing', water: 'Splash!' }[sim.crashCause] || 'Wipe-out';
       bad = true;
     } else if (sim.overload > 0.35) {
       warn = 'Ease off — nosedive risk';

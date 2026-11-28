@@ -13,7 +13,7 @@ The owner asked for this explicitly.
 | Command | What it does |
 | --- | --- |
 | `npm run dev` | Vite dev server on :5173 |
-| `npm test` | Headless tests (physics, jumping, world, ragdoll, input mapping, load shedding). About a second. |
+| `npm test` | Headless tests (physics, jumping, places, world, ragdoll, input mapping, load shedding). A couple of seconds. |
 | `npm run build` | Production build into `dist/` (what GitHub Pages serves) |
 | `npm run build:artifact` | Build for the claude.ai artifact: body-only `dist/artifact.html` + `dist/artifact-files.json` |
 | `node tools/shot.cjs <url> <out.png> [waitMs] [w] [h] [js]` | Headless screenshot with software GL |
@@ -105,6 +105,7 @@ src/
     trees.js         tree prototypes (ez-tree) + shared foliage GLSL
     forest.js        tree placement, 3 LODs, impostor atlas, trunk collision
     groundcover.js   scanned props + grass / flower cards, per 12 m cell
+    water.js         water surfaces laid over what land.js carves, per 32 m cell
   rider/
     physics.js       BoardSim. Sign conventions are defined at the top of this file.
     dims.js          board dimensions shared by physics and models
@@ -127,6 +128,24 @@ tests and the autopilot depend on that.
 **One world function.** Physics, meshing and placement all sample `land.js`. Never give
 a mesh its own idea of the ground. The world is endless: no global arrays of objects,
 everything is generated per cell from a seeded RNG and cached in a `CellCache`.
+
+**Places** (`land.js`: `placeAt`, `trailPlaces`, `PLACE_PERIOD`) are somewhere to arrive at
+every 520 m of trail, in a fixed rotation (meadow, lake so far; streams, a river and cabins
+are planned). A place is a small record of numbers that everything reads: the trail
+profile levels itself beside water (`flat`), `groundHeight` cuts and fills the bed and
+builds the rim, `treeDensity` opens the meadow and clears the shore, `waterAt` gives the
+signed distance to the shore for the water mesh, the plants and the physics (riding in
+deeper than `WADE_DEPTH` is a wipe-out, cause `water`). Rules learned building them:
+- Shape wide things on `offTrail(x, z)` (offset from the trail at the same z), never on
+  `nearestTrail`: the nearest point jumps on the inside of a bend, which tore 5 m steps
+  into the lake bed.
+- A place's influence must end inside its slot (`PLACE_PERIOD` > twice its reach) and must
+  fade to nothing before it ends, or the ground steps at the boundary.
+- Water must sit in a basin: the bed is cut *or filled* to one profile, and ground that
+  would lie below the surface nearby is built up into a rim that falls away gently.
+- Places need no downloads: the world's shape is maths, water is a shader on the shared
+  noise texture. Anything that does need files must load after the title screen and swap
+  in (see "Load order is a feature").
 
 **Things on the tread have two halves that must agree.** Rocks and root mats are too small
 for the terrain mesh (1 m vertices), so they are *not* in `groundHeight()`. `land.js`

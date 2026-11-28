@@ -49,7 +49,7 @@ export function trailHeading(z) {
 export function nearestTrail(x, z, out) {
   let s = z;
   const dx0 = x - trailX(z);
-  if (Math.abs(dx0) > 60) {
+  if (Math.abs(dx0) > 130) {
     out.s = z;
     out.d = dx0 * 0.6;
     return out;
@@ -65,6 +65,102 @@ export function nearestTrail(x, z, out) {
   out.s = s;
   out.d = ex >= 0 ? dist : -dist;
   return out;
+}
+
+// --- Places -----------------------------------------------------------------------
+// Somewhere to arrive at, every PLACE_PERIOD metres of trail, in a fixed rotation: a
+// meadow to ride out into, a lake the trail skirts, ... Each is a small record of numbers;
+// the height field, the vegetation fields, the water mesh and the physics all read the
+// same record, so they agree (see "One world function" in CLAUDE.md).
+export const PLACE_PERIOD = 520; // must exceed twice the reach of the largest place (lake half length + WATER_REACH)
+const PLACE_ORDER = ['meadow', 'lake'];
+const places = new Map();
+const win = (s, s0, half, ramp) => 1 - smoothstep(half, half + ramp, Math.abs(s - s0));
+
+function makePlace(k) {
+  if (k < 1) return null; // nothing before the first slot: the start is plain forest
+  const rng = makeRng(hash2i(k, 4517, SEED));
+  const type = PLACE_ORDER[(k - 1) % PLACE_ORDER.length];
+  const s0 = k * PLACE_PERIOD + (rng() - 0.5) * 60;
+  const p = { k, type, s0, side: rng() < 0.5 ? -1 : 1, level: smoothBase(s0), seed: rng() * 100 };
+  if (type === 'meadow') {
+    p.half = 85 + rng() * 35; // along the trail
+    p.radius = 55 + rng() * 30; // either side of it
+  } else if (type === 'lake') {
+    p.half = 75 + rng() * 25;
+    p.width = 32 + rng() * 12; // at its widest
+    p.gap = 5.5; // trail centre to the water's edge
+    p.flat = [p.half, 70]; // the trail runs level along the shore: [half length, ramp]
+    p.water = p.level - 0.8; // water surface
+    p.depth = 1.6;
+  }
+  return p;
+}
+/** The place in slot k (see PLACE_PERIOD), or null. Read-only. */
+export function placeAt(k) {
+  let p = places.get(k);
+  if (p === undefined) {
+    p = makePlace(k);
+    places.set(k, p);
+    if (places.size > 64) places.delete(places.keys().next().value);
+  }
+  return p;
+}
+/** The place whose slot covers trail parameter s (or world z: near the trail they agree to a few metres). */
+const placeNear = (s) => placeAt(Math.round(s / PLACE_PERIOD));
+/** Every place with its centre in [s0, s1). */
+export function trailPlaces(s0, s1, out = []) {
+  for (let k = Math.ceil(s0 / PLACE_PERIOD - 0.5); ; k++) {
+    const p = placeAt(k);
+    if (p && p.s0 >= s1) break;
+    if (k * PLACE_PERIOD - 40 >= s1) break;
+    if (p && p.s0 >= s0) out.push(p);
+  }
+  return out;
+}
+/**
+ * 1 on ordinary trail, 0 where the tread has been levelled for a place (beside water):
+ * no rollers, kickers, drops, rocks or roots there. A meadow keeps them all.
+ */
+function ordinary(s) {
+  const p = placeNear(s);
+  return p && p.flat ? 1 - win(s, p.s0, p.flat[0] + 10, 30) : 1;
+}
+
+/**
+ * Offset of (x, z) from the trail, measured at the same z and scaled to metres across the
+ * trail. Unlike nearestTrail it is single-valued and continuous everywhere (the nearest
+ * point jumps on the inside of a bend), so shapes tens of metres wide are built on it.
+ */
+function offTrail(x, z) {
+  const dx = trailDX(z);
+  return (x - trailX(z)) / Math.sqrt(1 + dx * dx);
+}
+const WATER_REACH = 90; // how far from a shore the ground is still shaped by the water
+const BERM = 0.06; // the grade at which land starts to fall away from a shore
+/**
+ * Water. Returns the signed distance to the nearest shoreline in metres (negative in the
+ * water, Infinity when there is none about); if `out` is given also writes out.level (the
+ * water surface) and out.depth (the deepest the bed goes).
+ */
+export function waterAt(x, z, out) {
+  const p = placeNear(z);
+  if (!p || p.water === undefined) return Infinity;
+  if (p.type === 'lake') {
+    if (Math.abs(z - p.s0) > p.half + WATER_REACH) return Infinity;
+    if (out) {
+      out.level = p.water;
+      out.depth = p.depth;
+    }
+    const a = (z - p.s0) / p.half;
+    const dd = offTrail(x, z) * p.side;
+    // beyond either end: the distance to the tip of the lens
+    if (a <= -1 || a >= 1) return Math.hypot(Math.abs(z - p.s0) - p.half, dd - p.gap);
+    // a lens along the trail: the near shore keeps `gap` from the tread, the far shore bulges out
+    const far = p.gap + p.width * Math.sqrt(1 - a * a) * (0.8 + 0.2 * nC(z / 31, p.seed));
+    return Math.max(p.gap - dd, dd - far);
+  }
+  return Infinity;
 }
 
 // --- Height field ---------------------------------------------------------------
@@ -96,23 +192,32 @@ const DROP_CLIMB = 30; // metres of gentle climb up to the ledge
 const DROP_LIP = 33; // offset of the lip within the period; the fall takes the next metre
 const DROP_HEIGHT = 0.8;
 const mod = (s, m) => ((s % m) + m) % m;
-const rollerGate = (s) => smoothstep(0.35, 0.6, nB(s / 140, 77.7));
-const kickerGate = (s) => smoothstep(0.38, 0.52, nC(s / 95, 12.3)) * (1 - rollerGate(s));
+const rollerGate = (s) => smoothstep(0.35, 0.6, nB(s / 140, 77.7)) * ordinary(s);
+const kickerGate = (s) => smoothstep(0.38, 0.52, nC(s / 95, 12.3)) * (1 - rollerGate(s)) * ordinary(s);
 // the gate is read at the lip, so one whole climb + ledge shares a single height
 const dropGate = (s) => {
   const lip = Math.floor(s / DROP_PERIOD) * DROP_PERIOD + DROP_LIP;
   const size = 0.62 + 0.38 * (hash2i(Math.floor(s / DROP_PERIOD), 77, SEED) / 4294967296); // ledges of 0.5 to 0.8 m
-  return size * smoothstep(-0.05, 0.2, nD(lip / 120, 17.9)) * (1 - smoothstep(0, 0.3, kickerGate(lip) + rollerGate(lip)));
+  return size * smoothstep(-0.05, 0.2, nD(lip / 120, 17.9)) * (1 - smoothstep(0, 0.3, kickerGate(lip) + rollerGate(lip))) * (ordinary(lip) === 1 && ordinary(lip - DROP_CLIMB) === 1 ? 1 : 0);
 };
 
-function rawProfile(s) {
-  // 9-tap smoothing window along the trail (+-40 m): the tread is graded like a built
-  // path, cutting through rises and filling dips instead of following every bump.
+/** The hills low-passed along the trail (+-40 m): what the tread would be with nothing built on it. */
+function smoothBase(s) {
   let h = 0;
   for (let i = -4; i <= 4; i++) {
     const q = s + i * 10;
     h += PROFILE_W[i + 4] * baseHeight(trailX(q), q);
   }
+  return h;
+}
+
+function rawProfile(s) {
+  // 9-tap smoothing window along the trail: the tread is graded like a built path,
+  // cutting through rises and filling dips instead of following every bump.
+  let h = smoothBase(s);
+  // beside water the tread runs level
+  const place = placeNear(s);
+  if (place && place.flat) h += (place.level - h) * win(s, place.s0, place.flat[0], place.flat[1]);
   // Rollers: sections of rhythmic bumps you can pump or pop off at speed.
   const gate = rollerGate(s);
   h += gate * 0.26 * (0.5 - 0.5 * Math.cos((s * Math.PI * 2) / ROLLER_LENGTH));
@@ -156,6 +261,7 @@ export function trailHeight(s) {
 }
 
 const _s = { s: 0, d: 0 };
+const _wat = { level: 0, depth: 0 };
 /**
  * Sample the ground. Returns height; if `out` is given also writes
  * out.h, out.d (signed distance to trail centre), out.s (trail parameter).
@@ -176,6 +282,21 @@ export function groundHeight(x, z, out) {
       const w = smoothstep(TRAIL_HALF_WIDTH + 0.15, TRAIL_BLEND, ad);
       h = tread + (baseHeight(x, z) + detailHeight(x, z) - tread) * w;
     }
+  }
+  // water: the bed slopes down from the shore, the bank slopes up from it, and low ground
+  // around it is raised to a lip so the surface never floats above its surroundings
+  // water: the bed slopes down from the shore and the bank up from it; ground that would
+  // lie below the surface nearby is built up into a rim the land falls away from gently,
+  // so the water always sits in a basin
+  const sd = waterAt(x, z, _wat);
+  if (sd < WATER_REACH) {
+    const rim = _wat.level + 0.15;
+    if (sd <= 0) h = Math.max(rim + 0.45 * sd, _wat.level - _wat.depth); // the bed, cut or filled
+    else h = Math.min(h, rim + 0.6 * sd);
+    // (the land falls away from the rim gently at first, then faster: by WATER_REACH the
+    // support is far below any real ground, so nothing steps where it ends)
+    if (sd > 1.5) h = Math.max(h, rim - BERM * (sd - 1.5) - 0.004 * (sd - 1.5) * (sd - 1.5));
+    else if (sd > 0) h = Math.max(h, rim);
   }
   if (out) {
     out.h = h;
@@ -201,6 +322,7 @@ function makeObstacle(k) {
   const rocky = smoothstep(0.15, 0.45, nC(s / 170, 55.5));
   if (rng() > 0.2 + 0.6 * rocky) return null;
   if (s > -12 && s < 14) return null; // a clean start
+  if (ordinary(s) < 1) return null; // and nothing to trip over at a place
   // keep the ramps, lips and landings clear
   if (kickerGate(s) > 0 && mod(s + 3, KICKER_PERIOD) < KICKER_LENGTH + 9) return null;
   if (dropGate(s) > 0 && mod(s - (DROP_LIP - 7), DROP_PERIOD) < 18) return null;
@@ -278,7 +400,19 @@ export function biome(x, z) {
 /** 0..1 tree density; low values are sunny clearings / meadows. */
 export function treeDensity(x, z) {
   const v = nDens(x / 120, z / 120) * 0.8 + nDens(x / 37 + 11, z / 37) * 0.2;
-  return 1 - smoothstep(0.42, 0.72, v);
+  let dens = 1 - smoothstep(0.42, 0.72, v);
+  const p = placeNear(z);
+  if (!p) return dens;
+  if (p.type === 'meadow') {
+    if (Math.abs(z - p.s0) > p.half + 50) return dens;
+    // an open field: no trees for `radius` either side of the trail, with a ragged edge
+    const edge = p.radius + 14 * nC(x / 23, z / 23 + p.seed);
+    dens *= 1 - win(z, p.s0, p.half, 45) * (1 - smoothstep(edge, edge + 22, Math.abs(offTrail(x, z))));
+  } else if (p.water !== undefined) {
+    const sd = waterAt(x, z);
+    if (sd < 14) dens *= smoothstep(2, 14, sd); // nothing grows in the water, little on the shore
+  }
+  return dens;
 }
 /** 0..1 how open (meadow-like) a spot is; drives grass + flowers. */
 export function openness(x, z) {

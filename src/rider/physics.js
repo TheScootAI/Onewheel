@@ -10,6 +10,7 @@
 //   * ground following with launch/landing when the ground falls away faster than gravity,
 //   * rocks and root mats on the tread: ride over them for a jolt and lost speed, or
 //     press jump as the wheel meets one to bonk off it (see "Jumping" below),
+//   * water: the shallows drag, and riding in past WADE_DEPTH is a wipe-out ('water'),
 //   * trunk collisions and wipe-outs.
 //
 // Jumping. input.jump is the held state of the jump button; the press is what counts.
@@ -29,7 +30,7 @@
 //   * lean > 0 tips toward board +X; latAccel is the acceleration along board +X.
 //   * v is signed along the nose; travelSign is +1 riding forward, -1 riding switch.
 
-import { groundHeight, nearestTrail, obstacleAt, trailX, trailHeading, TRAIL_HALF_WIDTH } from '../world/land.js';
+import { groundHeight, nearestTrail, obstacleAt, waterAt, trailX, trailHeading, TRAIL_HALF_WIDTH } from '../world/land.js';
 import { clamp, damp, smoothstep, wrapAngle } from '../util.js';
 import { WHEEL_R } from './dims.js';
 
@@ -57,11 +58,13 @@ export const JUMP_EARLY = 0.14; // s a press may come before the wheel reaches t
 export const BONK_LATE = 0.1; // s after contact that a press still counts, fading to 40%
 export const LIP_LATE = 0.12; // s after rolling off a lip that a press still adds the hop
 const JUMP_MIN_SPEED = 1.2; // m/s: no hopping on the spot
+const WADE_DEPTH = 0.22; // m of water the wheel can push through before the rider goes in
 const SCRUB = 0.7; // fraction of speed lost per metre of obstacle height ridden over unprepared
 
 const _g = { h: 0, d: 0, s: 0 };
 const _hit = { nx: 0, nz: 0, depth: 0 };
 const _ob = { ob: null };
+const _water = { level: 0, depth: 0 };
 
 /** Steering input that turns the board toward a heading `yawError` radians away. */
 export const steerToward = (yawError) => clamp(-yawError * 2.6, -1, 1);
@@ -302,6 +305,20 @@ export class BoardSim {
       this.fvy = groundVy;
     }
     this.grounded = this.fy - hNew < (wasGrounded ? 0.035 : 0.0005);
+    // water: wheel-deep is heavy going, deeper is a swim
+    if (this.grounded && waterAt(nx, nz, _water) < 0) {
+      const deep = _water.level - hNew;
+      if (deep > WADE_DEPTH && canCrash) {
+        this.x = nx;
+        this.z = nz;
+        this.y = hNew;
+        this.groundY = hNew;
+        this.crash('water');
+        this.v *= 0.3;
+        return;
+      }
+      if (deep > 0) this.v *= 1 - Math.min(1, deep / WADE_DEPTH) * 3 * dt;
+    }
     // rocks and roots sit on top of the ground; the wheel rolls up and over them
     const bump = this.obstacles ? obstacleAt(nx, nz, _ob) : 0;
     this.contactAge += dt;

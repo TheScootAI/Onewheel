@@ -40,6 +40,12 @@ Home Screen**, and open Trail Float from the new icon: it runs full screen in la
 with no browser bars (the title screen reminds you). On Android, iPad and desktop the
 title screen has a **Full screen** button instead.
 
+### Places
+
+Every half a kilometre or so the trail arrives somewhere: an open meadow to ride out
+into, or a lake it skirts along the shore (ride into the water and you go for a swim).
+Streams, a river and cabins are on the way.
+
 ## Controls
 
 | Input | Action |
