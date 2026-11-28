@@ -26,6 +26,8 @@ GT-S doesn't happen till 22 mph"). Take such numbers as the specification.
 | Drops | same | `DROP_HEIGHT`, `DROP_PERIOD`, `DROP_CLIMB`, `dropGate()` |
 | Trail curves | `src/world/land.js` | `TA` / `TK` (amplitudes / wavenumbers of the centreline) |
 | Trail grade, rollers, kickers | same | `baseHeight`, `PROFILE_W`, `rawProfile()` |
+| Mountain (grade, zigzag width and period, crest) | `src/world/land.js` | `MTN_GRADE`, `MTN_A`, `MTN_P`, `MTN_TOP`; pinned by `tests/mountain.test.mjs` |
+| How followers take bends (speed limit, look-ahead) | `src/rider/physics.js` | `trailSpeed`, `trailAim`; used by friends and both autopilots |
 | Friends (how far ahead, how fast they catch up, how often they fall) | `src/rider/buddy.js` | `lead`, `side`, `stand`, `V_CHASE`, `V_MAX`, `ASSIST`, `FALL_EVERY`, `DOWN_TIME`; pinned by `tests/buddy.test.mjs` |
 | Wipe-out | `src/rider/ragdoll.js` | `FRICTION`, `STICKS`, `RANGES`; initial velocities in `Rider.startFall` |
 | Rider posture | `src/rider/rider.js` | `_pose()` |
@@ -39,7 +41,7 @@ Units are SI (m, s, m/s). 1 m/s = 2.237 mph. Sign conventions are at the top of
 1. Write the target as a test first, or adjust the existing one, in
    `tests/physics.test.mjs`. `tests/helpers.mjs` has `ride()` (autopilot along the trail
    with a throttle function) and `cruise(speed)`.
-2. Change the constant. `npm test` runs in half a second (and the post-edit hook runs it
+2. Change the constant. `npm test` runs in a few seconds (and the post-edit hook runs it
    for you after each edit to these files).
 3. Report the measured result to the owner, not the intent: "cruises at 22.8 mph at 60%
    lean, nosedives 2.5 s after 23 mph at full lean".

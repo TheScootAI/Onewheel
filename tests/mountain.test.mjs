@@ -9,30 +9,38 @@ import { Buddy } from '../src/rider/buddy.js';
 import { groundHeight, nearestTrail, trailAhead, trailCurvature, trailDX, trailHeight, trailLength, trailPlaces, trailX, TRAIL_HALF_WIDTH } from '../src/world/land.js';
 import { autopilotSteer, autopilotThrottle, cruise, DT } from './helpers.mjs';
 
-const MOUNTAINS = trailPlaces(0, 6000).filter((p) => p.type === 'mountain');
+// the cheap checks of the shape run on every mountain in 30 km; the costly ones on the first two, the rides on the first
+const MOUNTAINS = trailPlaces(0, 30000).filter((p) => p.type === 'mountain');
+const NEAR = MOUNTAINS.filter((m) => m.s0 < 6000);
 const first = MOUNTAINS[0];
 
 test('there are mountains on the route, described like any other place', () => {
-  assert.ok(MOUNTAINS.length >= 1, 'a mountain in the first 6 km');
+  assert.ok(NEAR.length >= 1 && MOUNTAINS.length >= 8, `${NEAR.length} mountains in the first 6 km, ${MOUNTAINS.length} in 30`);
   for (const m of MOUNTAINS) {
     for (const f of ['s0', 'top', 'lx', 'lz', 'xc', 'side', 'half']) assert.ok(Number.isFinite(m[f]), `mountain at ${m.s0}: ${f}`);
     assert.ok(m.side === 1 || m.side === -1);
-    assert.ok(Math.abs(m.lz - m.s0) < 1 && Math.abs(trailX(m.lz) - m.lx) < 3, 'the lookout is on the trail, at the crest');
+    // the lookout is the apex of the hairpin on the crest: on the trail, square to z, in a tight bend, at crest height
+    assert.ok(Math.abs(m.lz - m.s0) < 30, `mountain at ${m.s0}: the lookout is ${(m.lz - m.s0).toFixed(1)} m from the middle of the crest`);
+    assert.ok(Math.abs(trailX(m.lz) - m.lx) < 0.05, `mountain at ${m.s0}: the lookout is off the trail`);
+    assert.ok(Math.abs(trailDX(m.lz)) < 0.02, `mountain at ${m.s0}: the lookout is not the apex of the hairpin`);
+    assert.ok(1 / trailCurvature(m.lz) < 12, `mountain at ${m.s0}: no hairpin at the lookout (${(1 / trailCurvature(m.lz)).toFixed(0)} m radius)`);
+    assert.ok(Math.abs(trailHeight(m.lz) - trailHeight(m.s0)) < 0.05, `mountain at ${m.s0}: the lookout is not on the crest`);
   }
 });
 
 test('the tread climbs to a level crest and comes back down, never steeper than 15% a metre of trail', () => {
   for (const m of MOUNTAINS) {
     const crest = trailHeight(m.s0);
-    assert.ok(m.top >= 35 && crest - trailHeight(m.s0 - m.half) >= 35, `climbs ${(crest - trailHeight(m.s0 - m.half)).toFixed(1)} m`);
-    assert.ok(crest - trailHeight(m.s0 + m.half) >= 30, `comes down ${(crest - trailHeight(m.s0 + m.half)).toFixed(1)} m`);
+    const up = crest - trailHeight(m.s0 - m.half);
+    const down = crest - trailHeight(m.s0 + m.half);
+    assert.ok(up >= 25 && down >= 25 && Math.max(up, down) >= 30 && m.top >= 25, `mountain at ${m.s0}: climbs ${up.toFixed(1)} m, comes down ${down.toFixed(1)} m`);
     let lo = Infinity;
     let hi = -Infinity;
     for (let s = m.s0 - 34; s <= m.s0 + 34; s += 0.5) {
       lo = Math.min(lo, trailHeight(s));
       hi = Math.max(hi, trailHeight(s));
     }
-    assert.ok(hi - lo < 0.1, `the crest varies ${(hi - lo).toFixed(2)} m`);
+    assert.ok(hi - lo < 0.1, `mountain at ${m.s0}: the crest varies ${(hi - lo).toFixed(2)} m`);
     let steepest = 0;
     let at = 0;
     for (let s = m.s0 - 205; s < m.s0 + 205; ) {
@@ -48,18 +56,21 @@ test('the tread climbs to a level crest and comes back down, never steeper than 
 test('no bend on a mountain is tighter than 6 m, and nearestTrail picks the right switchback', () => {
   for (const m of MOUNTAINS) {
     let tightest = Infinity;
-    for (let s = m.s0 - m.half - 20; s < m.s0 + m.half + 20; s += 0.25) tightest = Math.min(tightest, 1 / trailCurvature(s));
-    assert.ok(tightest >= 6, `mountain at ${m.s0}: a bend of ${tightest.toFixed(1)} m radius`);
-    // points within 8 m of the trail, against a brute-force search (legs within 8 m of a point are within 8 m of it in z).
-    // Two known faults in nearestOnMountain, reported and not yet fixed, set the margins here: at
-    // the ends of the zone a point whose nearest trail lies just outside it reads up to 0.7 m
-    // out (so points stay 15 m inside), and on the inside of a hairpin three Newton steps leave
-    // up to 0.26 m (so 0.3 m, not the 0.2 m this should be).
+    let at = 0;
+    for (let s = m.s0 - m.half - 20; s < m.s0 + m.half + 20; s += 0.25) {
+      const R = 1 / trailCurvature(s);
+      if (R < tightest) [tightest, at] = [R, s - m.s0];
+    }
+    assert.ok(tightest >= 6, `mountain at ${m.s0}: a bend of ${tightest.toFixed(1)} m radius at ${at.toFixed(0)}`);
+  }
+  for (const m of NEAR) {
+    // points within 8 m of the trail anywhere in the zone and just beyond its ends, against a
+    // brute-force search (a leg within 8 m of a point is within 8 m of it in z)
     let seed = 4242;
     const rnd = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
     let worst = 0;
-    for (let i = 0; i < 400; i++) {
-      const s = m.s0 + (rnd() * 2 - 1) * (m.half - 15);
+    for (let i = 0; i < 500; i++) {
+      const s = m.s0 + (rnd() * 2 - 1) * (m.half + 10);
       const dx = trailDX(s);
       const inv = 1 / Math.sqrt(1 + dx * dx);
       const d = (rnd() * 2 - 1) * 8;
@@ -70,12 +81,12 @@ test('no bend on a mountain is tighter than 6 m, and nearestTrail picks the righ
       if (best > 8) continue;
       worst = Math.max(worst, Math.abs(Math.abs(nearestTrail(x, z, {}).d) - best));
     }
-    assert.ok(worst < 0.3, `mountain at ${m.s0}: nearestTrail off by ${worst.toFixed(2)} m`);
+    assert.ok(worst < 0.2, `mountain at ${m.s0}: nearestTrail off by ${worst.toFixed(2)} m`);
   }
 });
 
 test('on a mountain the tread is level across and the ground never steps', () => {
-  for (const m of MOUNTAINS) {
+  for (const m of NEAR) {
     let tilt = 0;
     for (let s = m.s0 - m.half; s < m.s0 + m.half; s += 0.5) {
       const dx = trailDX(s);

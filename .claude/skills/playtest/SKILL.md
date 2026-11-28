@@ -74,10 +74,19 @@ Recipes:
   Set `slot.buddy.nextFall = Infinity` to stop their own planned falls during a measurement.
 - **Find a prop**: scan `t.cover.cells.map` for an instance (`cell.rock0.mats[i*16+12..14]`
   is its position) and aim `t.view` at it.
-- **Places** come every 520 m in rotation: meadow `z=496`, stream `z=1048`, lake
-  `z=1558`, cabin `z=2063`, river `z=2590`, then meadow again. `L.trailPlaces(z0, z1)`
+- **Places** come every 520 m in rotation: meadow `z=496`, mountain `1040`, stream `1558`,
+  lake `2063`, cabin `2590`, river `3092`, then meadow `3648`, mountain `4160`, stream `4692`,
+  lake `5194`, cabin `5716`. Bridges at s 1555-1562, 3085-3099, 4690-4695. `L.trailPlaces(z0, z1)`
   lists them, `L.trailBridges` / `L.trailCabins` the built things; `L.waterAt(x, z)` is
   the distance to a shore.
+- **Mountain**: `const m = L.trailPlaces(900, 1200)[0]` has `lx`, `lz`, `level`, `top`,
+  `side` (the lookout is at `lx, lz`). `?z=930` is a climbing leg, `?z=1030` the crest just
+  before the lookout, `?z=1120` the descent. Useful views: from the bench,
+  `t.view([m.lx + m.side*3.2, m.level + 1.7, m.lz], [m.lx + m.side*200, m.level + 4, m.lz + 30])`,
+  and a hairpin from above. Aerial views from more than about 150 m are all haze. Check
+  many mountains, not one: the geometry differs under each, which is what
+  `tests/mountain.test.mjs` scans (every mountain in 30 km). Distances along the trail in
+  scripts are `L.trailLength(a, b)`, not a difference of `s`.
 - **Trail features**: first root mat `z=26`, a 17 cm rock `z=73.5`, drops at `z=86`
   (0.5 m), `192` and `298` (0.8 m), a rock garden from `z=510`. In the dev server
   `const L = await import('/src/world/land.js')` gives `L.trailObstacles(z0, z1)` and

@@ -11,7 +11,7 @@ Play it: https://thescootai.github.io/Onewheel/ (once GitHub Pages is enabled, s
 ```bash
 npm install
 npm run dev      # http://localhost:5173
-npm test         # headless tests: ride feel, steering, jumps, ragdoll, friends, world (a few seconds)
+npm test         # headless tests: ride feel, steering, jumps, ragdoll, friends, world, mountains (5 to 8 seconds)
 npm run build    # static site in dist/
 ```
 
@@ -52,6 +52,14 @@ Every half a kilometre or so the trail arrives somewhere: an open meadow to ride
 into, a stream to cross on a plank bridge, a lake it skirts along the shore, a river
 past a log cabin in its clearing, a river under a long wooden bridge. Ride into the water
 and you go for a swim.
+
+### Mountains
+
+The first big place is a mountain, about 800 m in. The trail climbs it in switchbacks (two
+hairpins on the way up), levels out along the crest and ends at a lookout with a bench, a
+log rail, a signpost and a cairn. The trees thin out as you climb, the haze lifts a little
+and ranges of far hills show beyond the forest. Then the trail goes down the other side
+the same way. Take the hairpins slowly: they are tight.
 
 Leaves, boughs, bushes, ferns and grass bend out of the way as you ride through them and
 spring back behind you.
@@ -96,7 +104,10 @@ a nosedive if you hold full lean through the pushback for a couple of seconds.
   the height field and the vegetation fields. Physics, meshing and object placement
   all sample it, so the world is deterministic and endless. The trail's own elevation
   is the hills low-passed along its length, so it is graded like a built path, with
-  rollers and kickers added in places.
+  rollers and kickers added in places. A mountain is part of the same functions: a
+  ridge across the route, terraced so the zigzag trail climbs it at a steady grade, with
+  distances along it measured in metres of trail (`trailAhead`, `trailLength`) because
+  a switchback leg is much longer than the z it covers.
 - `terrain.js` meshes the ground as a quadtree of tiles (0.5 m cells under the rider,
   8 m cells at the horizon). Its material blends four photoscanned layers (pine-needle
   floor, leaf litter, mossy grass, packed-dirt tread) by biome and distance to the
@@ -111,7 +122,10 @@ a nosedive if you hold full lean through the pushback for a couple of seconds.
   dead trunks, dry branches and roots, plus light grass and wildflower cards that carry
   the meadows out to the draw distance. Rocks, stumps and logs are solid.
 - `env.js` owns the sun, sky, fog and shadow rig, and patches three.js shader chunks so
-  every material fades from real shadows to a procedural canopy dapple at distance.
+  every material fades from real shadows to a procedural canopy dapple at distance. The
+  sky draws three far ranges of hills, and the haze thins as you climb a mountain.
+- `structures.js` builds what people made at the places from instanced boxes and logs:
+  bridges, log cabins and a mountain's lookout (bench, rail fence, signpost, cairn).
 
 **Rider** (`src/rider`)
 
