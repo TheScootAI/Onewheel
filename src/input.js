@@ -1,6 +1,6 @@
 // Unified rider input: keyboard, gamepad and touch all resolve to
 //   thr   -1..1  lean back .. lean forward
-//   steer -1..1  toe side (left) .. heel side (right)
+//   steer -1..1  carve left .. carve right
 // plus camera orbit / zoom deltas and a few one-shot actions.
 
 import { clamp } from './util.js';

@@ -110,7 +110,7 @@ export class ChaseCamera {
     this._v.y += jy * 0.5;
     this.camera.lookAt(this._v);
     // a touch of roll into the carve
-    this.camera.rotateZ(-sim.lean * 0.12);
+    this.camera.rotateZ(sim.lean * 0.12);
 
     const fov = this.baseFov + Math.min(11, speed * 1.1);
     if (Math.abs(fov - this.camera.fov) > 0.01) {

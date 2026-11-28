@@ -147,7 +147,7 @@ async function boot() {
     const look = 3.5 + Math.abs(sim.v) * 0.75;
     const tz = _nt.s + look;
     const want = Math.atan2(trailX(tz) - sim.x, tz - sim.z);
-    autoInput.steer = clamp(wrapAngle(want - sim.yaw) * 2.6, -1, 1);
+    autoInput.steer = clamp(-wrapAngle(want - sim.yaw) * 2.6, -1, 1);
     autoInput.thr = clamp((target - sim.v) * 0.7, -1, 0.85);
     return autoInput;
   }

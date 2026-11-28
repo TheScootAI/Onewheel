@@ -4,7 +4,8 @@
 // foot pads, a spine that angulates into carves, arms that balance - and simple
 // tapered limbs are stretched between the joints.
 //
-// Base frame (yaw only): +Z nose, +X heel side, +Y up, origin at the contact patch.
+// Base frame (yaw only): +Z nose, +X heel side (the left of travel), +Y up, origin at
+// the contact patch.
 
 import * as THREE from 'three';
 import { WHEEL_R, PAD_TOP, PAD_Z } from './board.js';
@@ -263,8 +264,8 @@ export class Rider {
     };
     const reversing = sim.v < -0.6 ? 1 : 0;
     this.headLook = damp(this.headLook, reversing ? -1.15 : 1.22, 5, dt);
-    facing(0.32 + sim.steer * 0.1, J.fP, J.rP);
-    facing(0.62 + sim.steer * 0.22 + sim.yawRate * 0.12, J.fC, J.rC);
+    facing(0.32 - sim.steer * 0.1, J.fP, J.rP);
+    facing(0.62 - sim.steer * 0.22 + sim.yawRate * 0.12, J.fC, J.rC);
     facing(this.headLook + sim.yawRate * 0.25, J.fH, J.rH);
 
     // spine direction

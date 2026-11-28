@@ -46,7 +46,7 @@ export class BoardSim {
     this.airTime = 0;
     this.thr = 0; // smoothed fore/aft lean -1..1
     this.steer = 0; // smoothed side lean -1..1
-    this.lean = 0; // body roll into the turn (rad)
+    this.lean = 0; // body roll into the turn (rad), + = toward the board's +X (left of travel)
     this.pitch = 0; // board pitch, + = nose up (rad)
     this.slope = 0; // ground slope along heading (rad)
     this.accel = 0; // last longitudinal acceleration (m/s^2)
@@ -190,14 +190,16 @@ export class BoardSim {
       const grip = A_LAT_TRAIL + (A_LAT_OFF - A_LAT_TRAIL) * (1 - this.onTrail);
       const rev = this.v > -0.5 ? 1 : this.v < -1.5 ? -1 : 1 - 2 * ((-this.v - 0.5) / 1.0);
       const rate = Math.min(PIVOT_RATE, grip / Math.max(speed, 0.1));
-      this.yawRate = this.steer * rate * rev;
+      // +yaw swings the nose toward world +x, which is the rider's LEFT when looking down the
+      // trail (right-handed, y up), so a rightward lean must reduce yaw.
+      this.yawRate = -this.steer * rate * rev;
       this.yaw = wrapAngle(this.yaw + this.yawRate * dt);
       this.latAccel = this.yawRate * this.v;
       // carving scrubs a little speed
       this.v -= dir * Math.abs(this.latAccel) * 0.035 * dt * Math.min(1, speed);
     } else {
       // in the air: no drive, a touch of body-english yaw
-      this.yawRate = this.steer * 0.5;
+      this.yawRate = -this.steer * 0.5;
       this.yaw = wrapAngle(this.yaw + this.yawRate * dt);
       this.v -= dir * DRAG * speed * speed * dt;
       this.accel = 0;
@@ -209,7 +211,7 @@ export class BoardSim {
     if (this.crashed) return;
 
     // --- attitude
-    const targetLean = clamp(Math.atan2(this.latAccel, G), -0.62, 0.62) + this.steer * 0.05 * (1 - Math.min(1, speed / 2));
+    const targetLean = clamp(Math.atan2(this.latAccel, G), -0.62, 0.62) - this.steer * 0.05 * (1 - Math.min(1, speed / 2));
     this.lean = damp(this.lean, targetLean, 9, dt);
     let targetPitch = -this.thr * 0.085 + this.pushback * 0.11 + this.slope * 0.45 - this.overload * this.overload * 0.2;
     if (!this.grounded) targetPitch = clamp(this.vy * -0.03, -0.25, 0.2);
