@@ -23,7 +23,7 @@ const LEVEL = 2.4; // master gain
 const MUTE_KEY = 'tf-mute';
 const VOICE_RMS = 0.11; // speech loudness before the master gain (the owner: "the voices need to be louder"; the riding bed also ducks under a line)
 const VOICE_PEAK = 0.41; // ... and its loudest sample (x LEVEL: just under full scale, the same headroom as the grit)
-const GRIT_LEVEL = 0.3; // the owner, after a ride: the gravel was "annoying, not ASMR" - about 10 dB down and darker
+const GRIT_LEVEL = 0.24; // the owner: the gravel was "annoying, not ASMR" (10 dB down), then "a smidge lower" still (about 2 dB)
 const DUCK = 0.4; // the riding bed (tyre, grit, wind, motor, birds) under a spoken line
 const GRIT_CAP = 0.4; // the loudest a grain of grit may be before the master gain (0.4 x LEVEL is just under full scale)
 
@@ -66,11 +66,13 @@ function gritBuffer(ctx, seconds, perSecond, pebbles) {
   for (let g = Math.floor(seconds * perSecond); g > 0; g--) {
     const at = Math.floor(rnd() * n);
     const big = rnd() < pebbles;
-    const len = Math.floor(sr * (big ? 0.004 + 0.008 * rnd() : 0.0008 + 0.005 * rnd() * rnd()));
-    const amp = big ? 0.45 + 0.55 * rnd() : 0.05 + 0.6 * rnd() ** 3; // mostly quiet, a few loud: that is what makes it crackle
+    // Sand, not gravel (the owner: "less gravel and more sandy"): very short, soft, closely
+    // matched grains, so it hushes and shimmers instead of crackling
+    const len = Math.floor(sr * (big ? 0.003 + 0.005 * rnd() : 0.0005 + 0.0025 * rnd()));
+    const amp = big ? 0.3 + 0.3 * rnd() : 0.15 + 0.5 * rnd() ** 1.5;
     // each grain rings: a two-pole resonator, tight and low for a stone, loose and bright for grit
-    const f = big ? 1100 + 2600 * rnd() : 2200 + 7500 * rnd();
-    const r = big ? 0.965 : 0.5 + 0.35 * rnd();
+    const f = big ? 900 + 1800 * rnd() : 900 + 4200 * rnd();
+    const r = big ? 0.9 : 0.3 + 0.3 * rnd(); // loose resonance: a soft rustle, no ping
     const c1 = 2 * r * Math.cos((2 * Math.PI * f) / sr);
     const c2 = r * r;
     const pan = (rnd() * 2 - 1) * 0.85;
@@ -333,8 +335,8 @@ export class Sound {
       src.start(0, Math.random() * seconds);
       return { src, g };
     };
-    this.grains = grit(5.3, 70, 0.07);
-    this.crunch = grit(3.7, 650, 0.025);
+    this.grains = grit(5.3, 150, 0.01);
+    this.crunch = grit(3.7, 2600, 0.003);
     this.wind = noise('lowpass', 500, 0.4);
     // the forest breathing: a low, soft rush that swells and falls away. It was a 2.4 kHz band of
     // noise, always on, which the owner heard as "a constant hissing sound"
@@ -401,7 +403,7 @@ export class Sound {
     set(this.grains.g.gain, ramp(0.15, 1.2, sp) * (1 - 0.65 * ramp(2.5, 8, sp)) * 1.5, 0.08);
     set(this.crunch.g.gain, ramp(0.8, 7, sp) * 1.7, 0.08);
     set(this.gritOut.gain, dirt * GRIT_LEVEL, 0.05);
-    set(this.gritTone.frequency, 1600 + 4400 * sim.onTrail, 0.2);
+    set(this.gritTone.frequency, 1300 + 3000 * sim.onTrail, 0.2);
     const rate = clamp(0.82 + sp * 0.035, 0.8, 1.25); // the grains come quicker, and a little brighter
     set(this.grains.src.playbackRate, rate, 0.2);
     set(this.crunch.src.playbackRate, rate, 0.2);
@@ -463,7 +465,7 @@ export class Sound {
     } else if (!(sim.pushback > 0.05)) this.beepArmed = true;
     const level = sim.crashed ? 0 : clamp(((sim.overload || 0) - 0.15) / 0.75, 0, 1);
     this.hapticLevel = level;
-    const v = level > 0 ? 0.08 + 0.12 * level : 0;
+    const v = level > 0 ? 0.055 + 0.085 * level : 0;
     const b = this.buzz;
     b.g.gain.setTargetAtTime(v / 2, t, 0.03);
     b.depth.gain.setTargetAtTime(v / 2, t, 0.03);
@@ -482,8 +484,8 @@ export class Sound {
       o.frequency.value = f;
       const g = ctx.createGain();
       g.gain.setValueAtTime(0, t);
-      g.gain.linearRampToValueAtTime(0.2, t + 0.006);
-      g.gain.setValueAtTime(0.2, t + 0.07);
+      g.gain.linearRampToValueAtTime(0.14, t + 0.006);
+      g.gain.setValueAtTime(0.14, t + 0.07);
       g.gain.linearRampToValueAtTime(0, t + 0.09);
       o.connect(g).connect(this.master);
       o.start(t);
