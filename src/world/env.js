@@ -6,11 +6,11 @@
 
 import * as THREE from 'three';
 
-const glv = (v) => `vec3(${v.x.toFixed(5)}, ${v.y.toFixed(5)}, ${v.z.toFixed(5)})`;
-const glc = (c) => `vec3(${c.r.toFixed(5)}, ${c.g.toFixed(5)}, ${c.b.toFixed(5)})`;
+export const glv = (v) => `vec3(${v.x.toFixed(5)}, ${v.y.toFixed(5)}, ${v.z.toFixed(5)})`;
+export const glc = (c) => `vec3(${c.r.toFixed(5)}, ${c.g.toFixed(5)}, ${c.b.toFixed(5)})`;
 
-export const SUN_ELEVATION = THREE.MathUtils.degToRad(35);
-export const SUN_AZIMUTH = THREE.MathUtils.degToRad(28); // measured from +z toward +x
+const SUN_ELEVATION = THREE.MathUtils.degToRad(35);
+const SUN_AZIMUTH = THREE.MathUtils.degToRad(28); // measured from +z toward +x
 export const sunDir = new THREE.Vector3(
   Math.sin(SUN_AZIMUTH) * Math.cos(SUN_ELEVATION),
   Math.sin(SUN_ELEVATION),
@@ -35,7 +35,7 @@ export const shared = {
   uWind: { value: new THREE.Vector4(1, 0.35, 0.6, 1.1) }, // dir.x, dir.z, strength, speed
 };
 
-const NOISE_GLSL = /* glsl */ `
+export const NOISE_GLSL = /* glsl */ `
 float owHash(vec2 p) {
   vec3 p3 = fract(vec3(p.xyx) * 0.1031);
   p3 += dot(p3, p3.yzx + 33.33);
@@ -49,50 +49,70 @@ float owNoise(vec2 p) {
 }
 `;
 
-/** Must run before any material is compiled. */
-export function installShaderPatches({ shadowFadeStart, shadowFadeEnd }) {
+/**
+ * The atmosphere every shader shares: noise, the sun, how strongly the low sun lights
+ * the haze, and the canopy dapple that stands in for shadows beyond the shadow map.
+ * Built-in materials get it through the patched fog chunk; the sky, the tree impostors
+ * and anything else hand-written interpolate it (or include that chunk) so that all of
+ * them agree to the last constant.
+ */
+export const ATMOSPHERE_GLSL =
+  NOISE_GLSL +
+  /* glsl */ `
+const vec3 OW_SUN = ${glv(sunDir)};
+const vec3 OW_FOG_SUN = ${glc(COLORS.fogSun)};
+float owSunScatter(vec3 dir) {
+  return pow(max(dot(dir, OW_SUN), 0.0), 6.0) * 0.55;
+}
+float owCanopyShade(vec3 p) {
+  vec2 q = (p.xz - OW_SUN.xz / OW_SUN.y * p.y) * 0.13; // slide along the sun ray to the ground
+  float n = owNoise(q) * 0.62 + owNoise(q * 2.9 + 7.3) * 0.38;
+  return smoothstep(0.5, 0.74, n);
+}
+`;
+
+// The shadow box is centred SHADOW_LEAD radii ahead of the camera (see Environment.update)
+// and real shadows hand over to the canopy dapple across SHADOW_FADE (in radii from the
+// camera), which must stay inside that box for everything in view.
+const SHADOW_LEAD = 0.5;
+const SHADOW_FADE = [0.7, 0.95];
+
+let patched = false;
+/** Must run once, before any material is compiled. */
+export function installShaderPatches(quality) {
+  if (patched) return;
+  patched = true;
   const C = THREE.ShaderChunk;
 
-  // World position varying for every built-in material.
+  // World position varying + the shared atmosphere for every built-in material.
   C.fog_pars_vertex = `varying vec3 vWPos;\n` + C.fog_pars_vertex;
   C.fog_vertex = `vWPos = (mvPosition.xyz - viewMatrix[3].xyz) * mat3(viewMatrix);\n` + C.fog_vertex;
-  C.fog_pars_fragment = `varying vec3 vWPos;\n` + C.fog_pars_fragment;
+  C.fog_pars_fragment = `varying vec3 vWPos;\n` + ATMOSPHERE_GLSL + C.fog_pars_fragment;
 
+  // Exponential fog tinted toward the sun, matching the sky dome at the horizon.
   C.fog_fragment = /* glsl */ `
 #ifdef USE_FOG
   {
-    vec3 owFogDir = normalize(vWPos - cameraPosition);
     float owFog = 1.0 - exp(-fogDensity * fogDensity * vFogDepth * vFogDepth);
-    float owSun = pow(max(dot(owFogDir, ${glv(sunDir)}), 0.0), 6.0);
-    vec3 owFogCol = mix(fogColor, ${glc(COLORS.fogSun)}, owSun * 0.55);
+    vec3 owFogCol = mix(fogColor, OW_FOG_SUN, owSunScatter(normalize(vWPos - cameraPosition)));
     gl_FragColor.rgb = mix(gl_FragColor.rgb, owFogCol, owFog);
   }
 #endif
 `;
 
-  // Procedural canopy dapple used where the shadow map doesn't reach.
-  C.lights_pars_begin =
-    NOISE_GLSL +
-    /* glsl */ `
-float owCanopyShade(vec3 p) {
-  vec2 q = (p.xz - ${glv(sunDir)}.xz / ${sunDir.y.toFixed(5)} * p.y) * 0.13;
-  float n = owNoise(q) * 0.62 + owNoise(q * 2.9 + 7.3) * 0.38;
-  return smoothstep(0.5, 0.74, n);
-}
-` +
-    C.lights_pars_begin;
-
+  const fadeStart = (quality.shadowRadius * SHADOW_FADE[0]).toFixed(1);
+  const fadeEnd = (quality.shadowRadius * SHADOW_FADE[1]).toFixed(1);
   const before = C.lights_fragment_begin;
   C.lights_fragment_begin = before.replace(
     /directLight\.color \*= \( directLight\.visible && receiveShadow \) \? getShadow\( directionalShadowMap\[ i \],([^;]*?)\) : 1\.0;/,
     (m, args) => /* glsl */ `{
       float owReal = getShadow( directionalShadowMap[ i ],${args});
-      float owFade = smoothstep(${shadowFadeStart.toFixed(1)}, ${shadowFadeEnd.toFixed(1)}, distance(vWPos, cameraPosition));
+      float owFade = smoothstep(${fadeStart}, ${fadeEnd}, distance(vWPos, cameraPosition));
       float owSh = owFade > 0.0 ? mix(owReal, owCanopyShade(vWPos), owFade) : owReal;
       directLight.color *= ( directLight.visible && receiveShadow ) ? owSh : 1.0;
     }`,
   );
-  if (before === C.lights_fragment_begin) console.warn('shadow fade patch did not apply');
+  if (before === C.lights_fragment_begin) console.warn('shadow fade patch did not apply (three.js chunk changed?)');
 }
 
 // ---------------------------------------------------------------------------------
@@ -109,7 +129,7 @@ const SKY_FRAG = /* glsl */ `
 precision highp float;
 varying vec3 vDir;
 uniform float uTime;
-${NOISE_GLSL}
+${ATMOSPHERE_GLSL}
 float fbm(vec2 p) {
   float a = 0.5, s = 0.0;
   for (int i = 0; i < 5; i++) { s += a * owNoise(p); p = p * 2.03 + 11.7; a *= 0.5; }
@@ -117,14 +137,14 @@ float fbm(vec2 p) {
 }
 void main() {
   vec3 d = normalize(vDir);
-  vec3 sun = ${glv(sunDir)};
+  vec3 sun = OW_SUN;
   float h = max(d.y, 0.0);
   vec3 fogC = ${glc(COLORS.fog)};
   vec3 zen = ${glc(COLORS.zenith)};
   vec3 col = mix(fogC, zen, pow(h, 0.55));
   float sd = max(dot(d, sun), 0.0);
   // same inscatter term as the fog so horizon and fogged geometry match
-  col = mix(col, ${glc(COLORS.fogSun)}, pow(sd, 6.0) * 0.55 * (1.0 - pow(h, 0.7) * 0.6));
+  col = mix(col, OW_FOG_SUN, owSunScatter(d) * (1.0 - pow(h, 0.7) * 0.6));
   // clouds
   if (d.y > 0.02) {
     vec2 cp = d.xz / (d.y + 0.12) * 1.6 + vec2(uTime * 0.006, uTime * 0.002);
@@ -140,7 +160,6 @@ void main() {
 
 export class Environment {
   constructor(scene, renderer, quality) {
-    this.scene = scene;
     this.quality = quality;
 
     scene.fog = new THREE.FogExp2(COLORS.fog, quality.fogDensity);
@@ -159,26 +178,25 @@ export class Environment {
       }),
     );
     this.sky.frustumCulled = false;
-    this.sky.renderOrder = -1000;
+    // drawn after everything opaque so its cloud noise only runs on pixels of open sky
+    this.sky.renderOrder = 1000;
     scene.add(this.sky);
 
     // Image based ambient from the sky itself.
     const pmrem = new THREE.PMREMGenerator(renderer);
     const envScene = new THREE.Scene();
     envScene.add(new THREE.Mesh(this.sky.geometry, this.sky.material));
-    this.envTarget = pmrem.fromScene(envScene, 0.04, 0.1, 10);
+    scene.environment = pmrem.fromScene(envScene, 0.04, 0.1, 10).texture;
     pmrem.dispose();
-    scene.environment = this.envTarget.texture;
     scene.environmentIntensity = 0.4;
 
-    this.hemi = new THREE.HemisphereLight(COLORS.hemiSky, COLORS.hemiGround, HEMI_INTENSITY);
-    scene.add(this.hemi);
+    scene.add(new THREE.HemisphereLight(COLORS.hemiSky, COLORS.hemiGround, HEMI_INTENSITY));
 
     this.sun = new THREE.DirectionalLight(COLORS.sun, SUN_INTENSITY);
-    this.sun.castShadow = quality.shadowSize > 0;
+    this.sun.castShadow = true;
     const R = quality.shadowRadius;
     const sh = this.sun.shadow;
-    sh.mapSize.set(quality.shadowSize || 512, quality.shadowSize || 512);
+    sh.mapSize.set(quality.shadowSize, quality.shadowSize);
     sh.camera.left = -R;
     sh.camera.right = R;
     sh.camera.top = R;
@@ -207,9 +225,9 @@ export class Environment {
     this._f.y = 0;
     this._f.normalize();
     const R = q.shadowRadius;
-    const v = this._v.copy(camera.position).addScaledVector(this._f, R * 0.5);
+    const v = this._v.copy(camera.position).addScaledVector(this._f, R * SHADOW_LEAD);
     // snap in light space
-    const texel = (2 * R) / (q.shadowSize || 512);
+    const texel = (2 * R) / q.shadowSize;
     v.applyMatrix4(this._mi);
     v.x = Math.round(v.x / texel) * texel;
     v.y = Math.round(v.y / texel) * texel;

@@ -1,22 +1,24 @@
 // The rider: a procedurally posed figure standing sideways on the board (regular
-// stance: left foot forward, chest facing the left of travel). Joint positions are
+// stance: left foot forward, chest facing the right of travel). Joint positions are
 // solved analytically every frame from the sim state - legs by two-bone IK from the
 // foot pads, a spine that angulates into carves, arms that balance - and simple
 // tapered limbs are stretched between the joints.
 //
-// Base frame (yaw only): +Z nose, +X heel side (the left of travel), +Y up, origin at
-// the contact patch.
+// Base frame (yaw only): +Z nose, +X heel side, +Y up, origin at the contact patch.
+// Sign conventions are defined at the top of physics.js.
 
 import * as THREE from 'three';
-import { WHEEL_R, PAD_TOP, PAD_Z } from './board.js';
+import { WHEEL_R, PAD_TOP, PAD_Z } from './dims.js';
 import { clamp, damp } from '../util.js';
 import { Ragdoll, JOINTS } from './ragdoll.js';
+import { mergeStatic } from './merge.js';
 
 const THIGH = 0.45;
 const SHIN = 0.45;
 const UPPER = 0.3;
 const FORE = 0.27;
 const ANKLE_H = 0.1;
+const CHEST_H = 1.12; // where the chase camera looks while riding
 const Y = new THREE.Vector3(0, 1, 0);
 
 const v = () => new THREE.Vector3();
@@ -174,9 +176,14 @@ export class Rider {
       this.root.add(f);
     }
 
+    // head, torso and shoes are rigid: one mesh per material each
+    mergeStatic(this.m.head);
+    mergeStatic(this.m.torso);
+    for (const f of this.m.foot) mergeStatic(f);
+
     // joint scratch space
     this.j = {};
-    for (const k of ['pelvis', 'chest', 'neck', 'head', 'hipL', 'hipR', 'kneeL', 'kneeR', 'ankL', 'ankR', 'toeL', 'toeR', 'shL', 'shR', 'elL', 'elR', 'haL', 'haR', 'up', 'spine', 'fP', 'rP', 'fC', 'rC', 'fH', 'rH', 'hx', 'hy', 'hz', 'pole', 'tmp', 'tmp2', 'zc']) this.j[k] = v();
+    for (const k of ['pelvis', 'chest', 'neck', 'head', 'hipL', 'hipR', 'kneeL', 'kneeR', 'ankL', 'ankR', 'toeL', 'toeR', 'shL', 'shR', 'elL', 'elR', 'haL', 'haR', 'up', 'spine', 'fP', 'rP', 'fC', 'rC', 'fH', 'hx', 'hy', 'hz', 'pole', 'tmp', 'tmp2', 'zc']) this.j[k] = v();
     this.boardM = new THREE.Matrix4();
     this.crouch = 0.08;
     this.crouchV = 0;
@@ -235,17 +242,12 @@ export class Rider {
   }
 
   /**
-   * @param sim BoardSim  @param board THREE.Group (the board model)  @param dt seconds
+   * @param sim BoardSim  @param board the board model, already posed for this frame  @param dt seconds
    * @param colliders things the ragdoll can hit (trees, rocks)
    */
   update(sim, board, dt, colliders) {
     this.t += dt;
-    // board attitude (also drives the feet while riding)
-    const tilt = board.userData.tilt;
-    tilt.rotation.set(-sim.pitch, 0, -sim.lean * 0.62, 'ZXY');
-    board.userData.wheel.rotation.x = sim.wheelAngle;
-    tilt.updateMatrix();
-    this.boardM.copy(tilt.matrix); // base frame -> pad points
+    this.boardM.copy(board.userData.tilt.matrix); // base frame -> foot pads (see poseBoard)
 
     if (this.fall.active) {
       this.ragdoll.step(dt, colliders);
@@ -293,18 +295,19 @@ export class Rider {
     J.pelvis.copy(J.up).multiplyScalar(pelvisH);
     J.pelvis.z += fore;
     // toe side (-X) carves push the hips over the toes, heel side sits back
-    J.pelvis.x += 0.0 + lean * 0.06 + crouch * 0.1;
+    J.pelvis.x += lean * 0.06 + crouch * 0.1;
 
+    // Facing vectors: beta is the turn from "square across the board" toward the nose.
+    // `r` is the body's right-hand side for that facing.
     const facing = (beta, f, r) => {
       f.set(-Math.cos(beta), 0, Math.sin(beta));
-      r.set(-f.z, 0, f.x); // f x up
-      return f;
+      if (r) r.set(-f.z, 0, f.x);
     };
-    const reversing = sim.v < -0.6 ? 1 : 0;
-    this.headLook = damp(this.headLook, reversing ? -1.15 : 1.22, 5, dt);
+    // look where we're going, over the other shoulder when riding switch
+    this.headLook = damp(this.headLook, sim.travelSign < 0 ? -1.15 : 1.22, 5, dt);
     facing(0.32 - sim.steer * 0.1, J.fP, J.rP);
     facing(0.62 - sim.steer * 0.22 + sim.yawRate * 0.12, J.fC, J.rC);
-    facing(this.headLook + sim.yawRate * 0.25, J.fH, J.rH);
+    facing(this.headLook + sim.yawRate * 0.25, J.fH);
 
     // spine direction
     const bend = 0.1 + crouch * 0.8 + speed * 0.007;
@@ -316,13 +319,14 @@ export class Rider {
     J.tmp.copy(J.spine).multiplyScalar(0.4).add(Y).normalize();
     J.head.copy(J.neck).addScaledVector(J.tmp, 0.155);
 
-    // --- legs
-    J.hipL.copy(J.pelvis).addScaledVector(J.rP, -0.1).addScaledVector(J.spine, -0.03);
-    J.hipR.copy(J.pelvis).addScaledVector(J.rP, 0.1).addScaledVector(J.spine, -0.03);
-    J.pole.copy(J.fP).multiplyScalar(1).add(J.tmp.set(0, 0.15, 0.35));
-    solveIK(J.hipL, J.ankL, THIGH, SHIN, J.pole, J.kneeL);
-    J.pole.copy(J.fP).multiplyScalar(1).add(J.tmp.set(0, 0.15, -0.35));
-    solveIK(J.hipR, J.ankR, THIGH, SHIN, J.pole, J.kneeR);
+    // --- legs: hips either side of the pelvis, knees driven forward and apart
+    for (let i = 0; i < 2; i++) {
+      const side = i === 0 ? 'L' : 'R';
+      const sg = i === 0 ? -1 : 1; // left hip / foot is toward the nose
+      J['hip' + side].copy(J.pelvis).addScaledVector(J.rP, 0.1 * sg).addScaledVector(J.spine, -0.03);
+      J.pole.copy(J.fP).add(J.tmp.set(0, 0.15, -0.35 * sg));
+      solveIK(J['hip' + side], J['ank' + side], THIGH, SHIN, J.pole, J['knee' + side]);
+    }
 
     // --- arms: loose, low and wide; they lift and counter-rotate in carves
     J.shL.copy(J.neck).addScaledVector(J.rC, -0.178).addScaledVector(J.spine, -0.075);
@@ -340,12 +344,12 @@ export class Rider {
     J.pole.copy(J.fC).multiplyScalar(-0.6).add(J.tmp.set(0, -1, 0)).addScaledVector(J.rC, 0.5);
     solveIK(J.shR, J.haR, UPPER, FORE, J.pole, J.elR);
     // IK clamps reach; keep the hands on the end of the forearm
-    const clampHand = (sh, el, ha) => {
+    for (const side of ['L', 'R']) {
+      const el = J['el' + side];
+      const ha = J['ha' + side];
       J.tmp.subVectors(ha, el);
       if (J.tmp.length() > FORE) ha.copy(el).addScaledVector(J.tmp.normalize(), FORE);
-    };
-    clampHand(J.shL, J.elL, J.haL);
-    clampHand(J.shR, J.elR, J.haR);
+    }
 
     // head stays upright and looks down the trail
     J.hz.copy(J.fH);
@@ -423,10 +427,10 @@ export class Rider {
     orient(M.head, J.head, J.hx, J.hy, J.hz);
   }
 
-  /** Where the camera should look: the feet normally, the body while falling. */
+  /** Where the camera should look: the chest while riding, the body while it tumbles. */
   focusPoint(sim, out) {
-    if (this.fall.active) return out.copy(this.root.position).setY(this.root.position.y - 0.8);
-    return out.set(sim.x, sim.y, sim.z);
+    if (this.fall.active) return out.copy(this.root.position).setY(this.root.position.y + 0.3);
+    return out.set(sim.x, sim.y + CHEST_H, sim.z);
   }
 
   endFall() {

@@ -4,9 +4,9 @@
 
 import * as THREE from 'three';
 import { groundHeight, nearestTrail, treeDensity, biome, TRAIL_HALF_WIDTH } from './land.js';
-import { hash2i, makeRng, smoothstep } from '../util.js';
+import { hash2i, makeRng, smoothstep, CellCache, deepestOverlap } from '../util.js';
 import { shared } from './env.js';
-import { LEAF_LIGHTING } from './trees.js';
+import { patchLeafLighting } from './trees.js';
 
 const CELL = 12;
 const _nt = { s: 0, d: 0 };
@@ -116,7 +116,7 @@ function flowerTexture() {
 
 // --- geometries -----------------------------------------------------------------------
 
-/** Three crossed quads, pivot at the base, 1 m wide x 1 m tall. */
+/** `planes` crossed quads, pivot at the base, 1 m wide x 1 m tall. */
 function crossCardGeometry(planes = 3) {
   const pos = [];
   const uv = [];
@@ -224,9 +224,8 @@ function foliageMaterial(map, { alphaTest = 0.3, sway = 1, range }) {
       );
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>\nvarying float vOwH;`)
-      .replace('#include <lights_lambert_pars_fragment>', LEAF_LIGHTING)
-      .replace('#include <map_fragment>', `#include <map_fragment>\n  diffuseColor.rgb *= mix(0.5, 1.0, smoothstep(0.0, 0.6, vOwH));`)
-      .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>\n#ifdef DOUBLE_SIDED\n normal *= faceDirection;\n#endif`);
+      .replace('#include <map_fragment>', `#include <map_fragment>\n  diffuseColor.rgb *= mix(0.5, 1.0, smoothstep(0.0, 0.6, vOwH));`);
+    patchLeafLighting(shader);
   };
   mat.customProgramCacheKey = () => 'ow-cover-' + sway;
   return mat;
@@ -277,44 +276,72 @@ class Layer {
     this.mesh.frustumCulled = false;
     this.mesh.castShadow = castShadow;
     this.mesh.receiveShadow = true;
+    this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.cap = cap;
-    if (colors) this.mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3);
+    if (colors) {
+      this.mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3);
+      this.mesh.instanceColor.setUsage(THREE.DynamicDrawUsage);
+    }
     this.n = 0;
   }
   begin() {
     this.n = 0;
   }
-  push(mats, cols, count) {
-    const room = Math.min(count, this.cap - this.n);
+  /** Append a cell's packed instances: { mats, cols, n }. */
+  push(part) {
+    const room = Math.min(part.n, this.cap - this.n);
     if (room <= 0) return;
-    this.mesh.instanceMatrix.array.set(room === count ? mats : mats.subarray(0, room * 16), this.n * 16);
-    if (cols && this.mesh.instanceColor) this.mesh.instanceColor.array.set(room === count ? cols : cols.subarray(0, room * 3), this.n * 3);
+    const all = room === part.n;
+    this.mesh.instanceMatrix.array.set(all ? part.mats : part.mats.subarray(0, room * 16), this.n * 16);
+    if (this.mesh.instanceColor) this.mesh.instanceColor.array.set(all ? part.cols : part.cols.subarray(0, room * 3), this.n * 3);
     this.n += room;
   }
+  /** Upload what was pushed (only the used part of each buffer). */
   end() {
-    this.mesh.count = this.n;
-    this.mesh.visible = this.n > 0;
-    this.mesh.instanceMatrix.needsUpdate = true;
-    if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;
+    const mesh = this.mesh;
+    mesh.count = this.n;
+    mesh.visible = this.n > 0;
+    for (const a of [mesh.instanceMatrix, mesh.instanceColor]) {
+      if (!a || !this.n) continue;
+      a.clearUpdateRanges();
+      a.addUpdateRange(0, this.n * a.itemSize);
+      a.needsUpdate = true;
+    }
   }
 }
 
+/**
+ * Download the rock meshes (plain JSON converted from the ez-tree demo's GLBs, so no
+ * glTF loader is needed) and their shared PBR textures.
+ */
+export async function loadRockAssets(base, loader) {
+  const [meshes, map, normalMap, roughnessMap] = await Promise.all([
+    fetch(base + 'rocks.json').then((r) => r.json()),
+    loader.loadAsync(base + 'rock_color.webp'),
+    loader.loadAsync(base + 'rock_normal.webp'),
+    loader.loadAsync(base + 'rock_rough.webp'),
+  ]);
+  return { meshes, map, normalMap, roughnessMap };
+}
+
 export class GroundCover {
-  constructor(scene, textures, quality, assetBase, barkTextures) {
+  /** @param bark material whose map / normalMap the fallen logs borrow */
+  constructor(scene, textures, quality, bark) {
     this.q = quality;
-    this.kind = 'rock';
-    this.cells = new Map();
+    this.kind = 'rock'; // crash cause reported by the physics (rocks and logs)
+    this.cells = new CellCache((cx, cz) => this._genCell(cx, cz), 1400, 350);
     this.group = new THREE.Group();
     this.group.name = 'groundcover';
     scene.add(this.group);
     this.range = { value: quality.coverRange };
     this.farRange = { value: Math.min(110, quality.coverRange * 2.2) };
-    this.lastKey = '';
-    this.queue = [];
+    this.lastX = NaN; // camera cell the instance buffers were last built around
+    this.lastZ = NaN;
+    this.queue = []; // cells still to generate, nearest last
 
     const d = quality.coverDensity;
     textures.grassCard.colorSpace = THREE.SRGBColorSpace;
-    textures.grassCard.anisotropy = 4;
+    textures.grassCard.anisotropy = 2;
     this.grass = new Layer(crossCardGeometry(3), foliageMaterial(textures.grassCard, { alphaTest: 0.32, sway: 1, range: this.range }), Math.round(26000 * d));
     this.ferns = new Layer(fernGeometry(), foliageMaterial(fernTexture(), { alphaTest: 0.4, sway: 0.5, range: this.range }), Math.round(5000 * d));
     this.flowers = new Layer(crossCardGeometry(2), foliageMaterial(flowerTexture(), { alphaTest: 0.45, sway: 0.8, range: this.range }), Math.round(5000 * d));
@@ -325,26 +352,15 @@ export class GroundCover {
     logGeo.rotateX(Math.PI / 2); // length along +Z
     const uvA = logGeo.attributes.uv;
     for (let i = 0; i < uvA.count; i++) uvA.setXY(i, uvA.getX(i) * 2, uvA.getY(i) * 5);
-    const logMat = mossify(new THREE.MeshStandardMaterial({ map: barkTextures?.map || null, normalMap: barkTextures?.normalMap || null, color: 0x8d8880, roughness: 1 }), this.farRange, 0.85);
+    const logMat = mossify(new THREE.MeshStandardMaterial({ map: bark.map, normalMap: bark.normalMap, color: 0x8d8880, roughness: 1 }), this.farRange, 0.85);
     this.logs = new Layer(logGeo, logMat, 400, { castShadow: true, colors: false });
     this.layers.push(this.logs);
     this.rocks = [];
     for (const l of this.layers) this.group.add(l.mesh);
-
-    // rocks are a nicety: never let a failed model load stop the ride
-    this.ready = this._loadRocks(assetBase).catch((err) => console.warn('rocks unavailable:', err));
   }
 
-  async _loadRocks(base) {
-    // Rock meshes (converted from the ez-tree demo's GLBs) are stored as plain JSON with
-    // shared PBR textures, so no glTF loader is needed at runtime.
-    const loader = new THREE.TextureLoader();
-    const [res, map, normalMap, roughnessMap] = await Promise.all([
-      fetch(base + 'rocks.json').then((r) => r.json()),
-      loader.loadAsync(base + 'rock_color.webp'),
-      loader.loadAsync(base + 'rock_normal.webp'),
-      loader.loadAsync(base + 'rock_rough.webp'),
-    ]);
+  /** Add the rock layers once their meshes and textures (see loadRockAssets) have arrived. */
+  addRocks({ meshes, map, normalMap, roughnessMap }) {
     for (const t of [map, normalMap, roughnessMap]) {
       t.flipY = false; // glTF texture convention
       t.wrapS = t.wrapT = THREE.RepeatWrapping;
@@ -352,7 +368,7 @@ export class GroundCover {
     }
     map.colorSpace = THREE.SRGBColorSpace;
     const mat = mossify(new THREE.MeshStandardMaterial({ map, normalMap, roughnessMap, roughness: 1, metalness: 0, color: new THREE.Color(0.8, 0.78, 0.74) }), this.farRange, 0.7);
-    for (const r of res) {
+    for (const r of meshes) {
       const geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.Float32BufferAttribute(r.position, 3));
       geo.setAttribute('normal', new THREE.Float32BufferAttribute(r.normal, 3));
@@ -364,10 +380,7 @@ export class GroundCover {
       this.layers.push(layer);
       this.group.add(layer.mesh);
     }
-  }
-
-  attachColliders(sim) {
-    sim.colliders.push(this);
+    this.lastX = NaN; // rebuild the instance buffers with the new layers
   }
 
   _genCell(cx, cz) {
@@ -491,95 +504,59 @@ export class GroundCover {
     return { grass: pack(grass), ferns: pack(ferns), flowers: pack(flowers), logs: pack(logs), rocks: rocks.map(pack), solids: new Float32Array(solids) };
   }
 
-  _cell(cx, cz, create = true) {
-    const key = cx + ':' + cz;
-    let c = this.cells.get(key);
-    if (!c && create) {
-      c = this._genCell(cx, cz);
-      this.cells.set(key, c);
-      if (this.cells.size > 1400) {
-        let k = 0;
-        for (const kk of this.cells.keys()) {
-          this.cells.delete(kk);
-          if (++k > 350) break;
-        }
-      }
-    }
-    return c;
-  }
-
-  update(camera, sim, force = false) {
+  /** @param force generate every missing cell now (loading, screenshots) instead of a few per frame */
+  update(camera, force = false) {
     const px = camera.position.x;
     const pz = camera.position.z;
     const ccx = Math.floor(px / CELL);
     const ccz = Math.floor(pz / CELL);
-    const key = ccx + ':' + ccz;
-    if (key !== this.lastKey || force) {
-      this.lastKey = key;
-      this.queue = [];
-      const R = Math.ceil(this.farRange.value / CELL) + 1;
-      for (let dz = -R; dz <= R; dz++) for (let dx = -R; dx <= R; dx++) if (!this.cells.has(ccx + dx + ':' + (ccz + dz))) this.queue.push([ccx + dx, ccz + dz, dx * dx + dz * dz]);
+    const R = Math.ceil(this.farRange.value / CELL) + 1;
+    // Rebuild the instance buffers when the camera enters a new cell, and once more
+    // when the cells that were still missing have been generated.
+    let rebuild = force || ccx !== this.lastX || ccz !== this.lastZ;
+    if (rebuild) {
+      this.lastX = ccx;
+      this.lastZ = ccz;
+      this.cells.tick++;
+      this.queue.length = 0;
+      for (let dz = -R; dz <= R; dz++) for (let dx = -R; dx <= R; dx++) if (!this.cells.peek(ccx + dx, ccz + dz)) this.queue.push([ccx + dx, ccz + dz, dx * dx + dz * dz]);
       this.queue.sort((a, b) => b[2] - a[2]);
-      this.dirty = true;
     }
-    let budget = force ? Infinity : 6;
-    while (this.queue.length && budget-- > 0) {
+    const pending = this.queue.length;
+    for (let budget = force ? Infinity : 3; this.queue.length && budget > 0; budget--) {
       const [cx, cz] = this.queue.pop();
-      this._cell(cx, cz);
-      this.dirty = true;
+      this.cells.get(cx, cz);
     }
-    if (!this.dirty || (this.queue.length && !force && this._rebuilt === key)) return;
-    if (this.queue.length === 0) this.dirty = false;
-    this._rebuilt = key;
+    if (pending && !this.queue.length) rebuild = true;
+    if (!rebuild) return;
 
     for (const l of this.layers) l.begin();
     const near = this.range.value + CELL;
     const far = this.farRange.value + CELL;
-    const R = Math.ceil(far / CELL);
     for (let dz = -R; dz <= R; dz++) {
       for (let dx = -R; dx <= R; dx++) {
-        const cell = this._cell(ccx + dx, ccz + dz, false);
+        const cell = this.cells.peek(ccx + dx, ccz + dz);
         if (!cell) continue;
         const dist = Math.hypot((ccx + dx + 0.5) * CELL - px, (ccz + dz + 0.5) * CELL - pz);
         if (dist > far) continue;
         if (dist < near) {
-          if (cell.grass.n) this.grass.push(cell.grass.mats, cell.grass.cols, cell.grass.n);
-          if (cell.ferns.n) this.ferns.push(cell.ferns.mats, cell.ferns.cols, cell.ferns.n);
-          if (cell.flowers.n) this.flowers.push(cell.flowers.mats, cell.flowers.cols, cell.flowers.n);
+          this.grass.push(cell.grass);
+          this.ferns.push(cell.ferns);
+          this.flowers.push(cell.flowers);
         }
-        if (cell.logs.n) this.logs.push(cell.logs.mats, null, cell.logs.n);
-        for (let i = 0; i < this.rocks.length; i++) if (cell.rocks[i].n) this.rocks[i].push(cell.rocks[i].mats, null, cell.rocks[i].n);
+        this.logs.push(cell.logs);
+        for (let i = 0; i < this.rocks.length; i++) this.rocks[i].push(cell.rocks[i]);
       }
     }
     for (const l of this.layers) l.end();
   }
 
-  /** Same contract as Forest.collide */
+  /** Rock / log collision; same contract as Forest.collide. */
   collide(x, z, radius, out) {
-    const cx0 = Math.floor((x - 2) / CELL);
-    const cx1 = Math.floor((x + 2) / CELL);
-    const cz0 = Math.floor((z - 2) / CELL);
-    const cz1 = Math.floor((z + 2) / CELL);
     let hit = null;
-    for (let cz = cz0; cz <= cz1; cz++) {
-      for (let cx = cx0; cx <= cx1; cx++) {
-        const cell = this._cell(cx, cz);
-        const S = cell.solids;
-        for (let i = 0; i < S.length; i += 3) {
-          const dx = x - S[i];
-          const dz = z - S[i + 1];
-          const rr = S[i + 2] + radius;
-          const d2 = dx * dx + dz * dz;
-          if (d2 < rr * rr) {
-            const d = Math.sqrt(d2) || 1e-4;
-            if (!hit || rr - d > hit.depth) {
-              hit = out;
-              hit.nx = dx / d;
-              hit.nz = dz / d;
-              hit.depth = rr - d;
-            }
-          }
-        }
+    for (let cz = Math.floor((z - 2) / CELL); cz <= Math.floor((z + 2) / CELL); cz++) {
+      for (let cx = Math.floor((x - 2) / CELL); cx <= Math.floor((x + 2) / CELL); cx++) {
+        hit = deepestOverlap(this.cells.get(cx, cz).solids, x, z, radius, out, hit);
       }
     }
     return hit;

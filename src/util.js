@@ -1,7 +1,6 @@
 // Small math + deterministic random helpers shared across the sim.
 
 export const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
-export const lerp = (a, b, t) => a + (b - a) * t;
 export const smoothstep = (a, b, x) => {
   const t = clamp((x - a) / (b - a), 0, 1);
   return t * t * (3 - 2 * t);
@@ -89,4 +88,74 @@ export function makeNoise2D(seed) {
     }
     return 70 * n;
   };
+}
+
+// ---------------------------------------------------------------------------
+// World-cell helpers shared by the forest and the ground cover
+// ---------------------------------------------------------------------------
+
+/**
+ * Deterministic content for integer world cells, generated on demand and kept until
+ * the cache outgrows `max`. Then up to `drop` of the oldest entries are discarded,
+ * skipping any used since the owner last advanced `tick` (so cells in view survive);
+ * a discarded cell is simply regenerated if the rider comes back.
+ */
+export class CellCache {
+  constructor(generate, max, drop) {
+    this.generate = generate;
+    this.max = max;
+    this.drop = drop;
+    this.map = new Map();
+    this.used = new Map(); // key -> tick of last use
+    this.tick = 0; // owners bump this once per update
+  }
+  /** The cell if it has already been generated (counts as a use), else undefined. */
+  peek(cx, cz) {
+    const key = (cx + 32768) * 65536 + (cz + 32768);
+    const c = this.map.get(key);
+    if (c !== undefined) this.used.set(key, this.tick);
+    return c;
+  }
+  get(cx, cz) {
+    const key = (cx + 32768) * 65536 + (cz + 32768);
+    let c = this.map.get(key);
+    if (c === undefined) {
+      c = this.generate(cx, cz);
+      this.map.set(key, c);
+      if (this.map.size > this.max) this._evict();
+    }
+    this.used.set(key, this.tick);
+    return c;
+  }
+  _evict() {
+    let n = this.drop;
+    for (const k of this.map.keys()) {
+      if (this.used.get(k) >= this.tick - 1) continue;
+      this.map.delete(k);
+      this.used.delete(k);
+      if (--n <= 0) break;
+    }
+  }
+}
+
+/**
+ * Deepest overlap between a circle at (x, z) and a packed list of solid circles
+ * [x, z, r, x, z, r, ...]. Writes the push-out normal and depth into `out` and returns
+ * it when it beats `hit` (the best so far, or null); otherwise returns `hit` unchanged.
+ */
+export function deepestOverlap(solids, x, z, radius, out, hit) {
+  for (let i = 0; i < solids.length; i += 3) {
+    const dx = x - solids[i];
+    const dz = z - solids[i + 1];
+    const rr = solids[i + 2] + radius;
+    const d2 = dx * dx + dz * dz;
+    if (d2 >= rr * rr) continue;
+    const d = Math.sqrt(d2) || 1e-4;
+    if (hit && rr - d <= hit.depth) continue;
+    hit = out;
+    out.nx = dx / d;
+    out.nz = dz / d;
+    out.depth = rr - d;
+  }
+  return hit;
 }

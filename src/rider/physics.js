@@ -9,9 +9,19 @@
 //   * carving: side lean -> coordinated turn (lateral accel limited by grip), pivot turns at low speed,
 //   * ground following with launch/landing when the ground falls away faster than gravity,
 //   * trunk collisions and wipe-outs.
+//
+// Conventions (the one place they are defined; other modules refer here):
+//   * heading = (sin yaw, 0, cos yaw); yaw 0 points down +z. With y up this frame is
+//     right-handed, so INCREASING yaw turns LEFT as seen from behind the rider.
+//   * board frame: +Z nose, +Y up, +X the left of the nose (the rider's heel side).
+//   * steer > 0 means "turn right relative to the direction of travel", riding forward
+//     or switch, so yawRate = -steer * rate in both cases.
+//   * lean > 0 tips toward board +X; latAccel is the acceleration along board +X.
+//   * v is signed along the nose; travelSign is +1 riding forward, -1 riding switch.
 
-import { groundHeight, nearestTrail, trailX, trailHeading, trailHeight, TRAIL_HALF_WIDTH } from '../world/land.js';
+import { groundHeight, nearestTrail, trailX, trailHeading, TRAIL_HALF_WIDTH } from '../world/land.js';
 import { clamp, damp, smoothstep, wrapAngle } from '../util.js';
+import { WHEEL_R } from './dims.js';
 
 export const G = 9.81;
 const A_LEAN = 3.3; // m/s^2 traction at full forward lean
@@ -29,71 +39,59 @@ const PIVOT_RATE = 2.3; // rad/s yaw authority near standstill
 const CRASH_IMPACT = 6.2; // m/s landing speed normal to ground that throws the rider
 const SLOPE_HOLD = 0.72; // fraction of the slope a neutral rider holds without thinking
 const CRASH_TREE = 3.2; // m/s into a trunk
+const MIN_AIR_SPEED = 2.2; // m/s below which the board cannot take off
 
 const _g = { h: 0, d: 0, s: 0 };
 const _hit = { nx: 0, nz: 0, depth: 0 };
 
+/** Steering input that turns the board toward a heading `yawError` radians away. */
+export const steerToward = (yawError) => clamp(-yawError * 2.6, -1, 1);
+
 export class BoardSim {
-  constructor(forest) {
-    this.colliders = forest ? [forest] : [];
-    this.x = 0;
-    this.y = 0;
-    this.z = 0;
-    this.yaw = 0;
-    this.v = 0; // signed speed along the nose direction (m/s)
-    this.vy = 0;
-    this.fy = 0; // free-fall body height / vertical speed (see _advance)
-    this.fvy = 0;
-    this.groundY = 0;
-    this.grounded = true;
-    this.airTime = 0;
-    this.thr = 0; // smoothed fore/aft lean -1..1
-    this.steer = 0; // smoothed side lean -1..1
-    this.lean = 0; // body roll into the turn (rad), + = toward the board's +X (left of travel)
-    this.pitch = 0; // board pitch, + = nose up (rad)
+  /**
+   * @param colliders objects with collide(x, z, radius, out) and a `kind` (crash cause)
+   * @param s trail parameter to start at
+   */
+  constructor(colliders = [], s = 0) {
+    this.colliders = colliders;
     this.slope = 0; // ground slope along heading (rad)
     this.accel = 0; // last longitudinal acceleration (m/s^2)
     this.traction = 0;
     this.latAccel = 0;
     this.yawRate = 0;
-    this.pushback = 0; // 0..1
-    this.overload = 0; // 0..1 -> nosedive at 1
     this.onTrail = 1; // 0..1
-    this.trailDist = 0;
-    this.trailS = 0;
     this.rough = 0; // 0..1 surface roughness felt by the rider
-    this.landing = 0; // decaying landing impulse for animation / camera
     this.wheelAngle = 0;
     this.distance = 0;
     this.battery = 1;
-    this.crashed = false;
     this.crashCause = '';
-    this.crashTime = 0;
-    this.onCrash = null;
-    this.onLand = null;
-    this.reset(0);
+    this.onCrash = null; // (cause, speedAtImpact)
+    this.onLand = null; // (impactSpeed)
+    this.reset(s);
   }
 
+  /** Stand the board on the trail at parameter s, stationary and upright. */
   reset(s) {
     this.x = trailX(s);
     this.z = s;
     this.y = groundHeight(this.x, this.z);
+    // free-fall body tracked alongside the ground (see _advance)
     this.fy = this.groundY = this.y;
     this.fvy = 0;
     this.yaw = trailHeading(s);
-    this.v = 0;
+    this.v = 0; // signed speed along the nose (m/s)
     this.vy = 0;
+    this.travelSign = 1;
     this.grounded = true;
-    this.thr = 0;
-    this.steer = 0;
-    this.lean = 0;
-    this.pitch = 0;
-    this.pushback = 0;
-    this.overload = 0;
-    this.crashed = false;
-    this.crashTime = 0;
-    this.landing = 0;
     this.airTime = 0;
+    this.thr = 0; // smoothed fore/aft lean -1..1
+    this.steer = 0; // smoothed side lean -1..1
+    this.lean = 0; // body roll into the turn (rad)
+    this.pitch = 0; // board pitch, + = nose up (rad)
+    this.pushback = 0; // 0..1
+    this.overload = 0; // 0..1 -> nosedive at 1
+    this.landing = 0; // decaying landing impulse for animation / camera
+    this.crashed = false;
   }
 
   /** Respawn on the trail next to wherever the rider ended up. */
@@ -106,13 +104,11 @@ export class BoardSim {
     if (this.crashed) return;
     this.crashed = true;
     this.crashCause = cause;
-    this.crashTime = 0;
     if (this.onCrash) this.onCrash(cause, this.v);
   }
 
   step(dt, input) {
     if (this.crashed) {
-      this.crashTime += dt;
       // the riderless board rolls on a little and stops
       this.v = damp(this.v, 0, this.crashCause === 'nosedive' ? 7 : 2.2, dt);
       this._advance(dt, false);
@@ -128,8 +124,6 @@ export class BoardSim {
 
     // --- surface
     groundHeight(this.x, this.z, _g);
-    this.trailDist = _g.d;
-    this.trailS = _g.s;
     const ad = Math.abs(_g.d);
     this.onTrail = 1 - smoothstep(TRAIL_HALF_WIDTH - 0.05, TRAIL_HALF_WIDTH + 0.7, ad);
     const sn = Math.sin(this.yaw);
@@ -141,6 +135,9 @@ export class BoardSim {
 
     const speed = Math.abs(this.v);
     const dir = this.v >= 0 ? 1 : -1;
+    // riding switch is decided once, with hysteresis, and shared with camera and rider
+    if (this.v < -0.8) this.travelSign = -1;
+    else if (this.v > -0.3) this.travelSign = 1;
 
     let ax = 0;
     if (this.grounded) {
@@ -193,11 +190,8 @@ export class BoardSim {
 
       // --- steering
       const grip = A_LAT_TRAIL + (A_LAT_OFF - A_LAT_TRAIL) * (1 - this.onTrail);
-      const rev = this.v > -0.5 ? 1 : this.v < -1.5 ? -1 : 1 - 2 * ((-this.v - 0.5) / 1.0);
       const rate = Math.min(PIVOT_RATE, grip / Math.max(speed, 0.1));
-      // +yaw swings the nose toward world +x, which is the rider's LEFT when looking down the
-      // trail (right-handed, y up), so a rightward lean must reduce yaw.
-      this.yawRate = -this.steer * rate * rev;
+      this.yawRate = -this.steer * rate;
       this.yaw = wrapAngle(this.yaw + this.yawRate * dt);
       this.latAccel = this.yawRate * this.v;
       // carving scrubs a little speed
@@ -216,7 +210,7 @@ export class BoardSim {
     if (this.crashed) return;
 
     // --- attitude
-    const targetLean = clamp(Math.atan2(this.latAccel, G), -0.62, 0.62) - this.steer * 0.05 * (1 - Math.min(1, speed / 2));
+    const targetLean = clamp(Math.atan2(this.latAccel, G), -0.62, 0.62) - this.steer * this.travelSign * 0.05 * (1 - Math.min(1, speed / 2));
     this.lean = damp(this.lean, targetLean, 9, dt);
     let targetPitch = -this.thr * 0.085 + this.pushback * 0.11 + this.slope * 0.45 - this.overload * this.overload * 0.2;
     if (!this.grounded) targetPitch = clamp(this.vy * -0.03, -0.25, 0.2);
@@ -225,11 +219,11 @@ export class BoardSim {
 
     // --- surface feel + bookkeeping
     this.rough = (1 - this.onTrail) * Math.min(1, speed / 3.5);
-    this.wheelAngle += (this.v * dt) / 0.146;
+    this.wheelAngle += (this.v * dt) / WHEEL_R;
     this.distance += speed * dt;
     // battery: drive power drains, braking regenerates a little
     const tr = this.grounded ? this.traction : 0;
-    this.battery = clamp(this.battery - (tr > 0 ? 6e-5 * tr * speed + 1.2e-5 * speed : -2e-5 * -tr * speed) * dt, 0.03, 1);
+    this.battery = clamp(this.battery - (tr > 0 ? 6e-5 * tr * speed + 1.2e-5 * speed : 2e-5 * tr * speed) * dt, 0.03, 1);
   }
 
   _advance(dt, canCrash) {
@@ -249,7 +243,7 @@ export class BoardSim {
       if (canCrash && vn > CRASH_TREE) {
         this.x = nx;
         this.z = nz;
-        this.crash(c.kind || 'tree');
+        this.crash(c.kind);
         this.v *= -0.15;
         return;
       }
@@ -265,12 +259,13 @@ export class BoardSim {
     this.fvy -= G * dt;
     this.fy += this.fvy * dt;
     let impact = 0;
-    if (this.fy <= hNew || Math.abs(this.v) < 2.2) {
+    const wasGrounded = this.grounded;
+    // a slow board never leaves the ground: the rider just rides the bump out
+    if (this.fy <= hNew || (wasGrounded && Math.abs(this.v) < MIN_AIR_SPEED)) {
       impact = Math.max(0, groundVy - this.fvy);
       this.fy = hNew;
       this.fvy = groundVy;
     }
-    const wasGrounded = this.grounded;
     this.grounded = this.fy - hNew < (wasGrounded ? 0.035 : 0.0005);
     if (this.grounded) {
       this.y = hNew;
@@ -279,7 +274,7 @@ export class BoardSim {
         // touchdown: closing speed along the ground normal
         impact *= Math.cos(this.slope);
         this.landing = Math.min(1.5, impact / 4);
-        if (this.onLand) this.onLand(impact, this.airTime);
+        if (this.onLand) this.onLand(impact);
         if (canCrash && impact > CRASH_IMPACT) this.crash('landing');
         else this.v *= 1 - Math.min(0.25, impact * 0.02);
       }
@@ -301,5 +296,3 @@ export class BoardSim {
     return Math.abs(this.v) * 3.6;
   }
 }
-
-export { trailHeight };

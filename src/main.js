@@ -5,9 +5,9 @@ import { Terrain, makeTerrainMaterial } from './world/terrain.js';
 import { trailX, nearestTrail } from './world/land.js';
 import { buildPrototypes, texturesReady } from './world/trees.js';
 import { Forest } from './world/forest.js';
-import { GroundCover } from './world/groundcover.js';
-import { BoardSim } from './rider/physics.js';
-import { makeBoard } from './rider/board.js';
+import { GroundCover, loadRockAssets } from './world/groundcover.js';
+import { BoardSim, steerToward } from './rider/physics.js';
+import { makeBoard, poseBoard } from './rider/board.js';
 import { Rider } from './rider/rider.js';
 import { Dust } from './rider/dust.js';
 import { ChaseCamera } from './camera.js';
@@ -22,16 +22,18 @@ const quality = pickQuality(params);
 const hud = new Hud();
 const nextFrame = () => new Promise((r) => requestAnimationFrame(() => r()));
 
+const FIXED_STEP = 1 / 120; // physics step (s)
+const MAX_DOWN_TIME = 6; // longest wait after a wipe-out before resetting (s)
+const SETTLED_DELAY = 0.9; // ...shortened to this once the rider has come to rest
+const FADE_MS = 380; // must outlast the #fade CSS transition (0.35 s)
+
 async function boot() {
-  // Shader patches bake in the shadow range, so they go first.
-  installShaderPatches({ shadowFadeStart: quality.shadowRadius * 0.7, shadowFadeEnd: quality.shadowRadius * 0.95 });
+  // Shader patches must be installed before any material compiles.
+  installShaderPatches(quality);
 
   const canvas = document.getElementById('view');
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false });
-  let pixelRatio = Math.min(devicePixelRatio || 1, quality.maxPixelRatio);
-  renderer.setPixelRatio(pixelRatio);
-  renderer.setSize(innerWidth, innerHeight, false);
-  renderer.shadowMap.enabled = quality.shadowSize > 0;
+  renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.0;
@@ -40,33 +42,37 @@ async function boot() {
   const camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, 0.12, 1600);
   const env = new Environment(scene, renderer, quality);
 
-  hud.progress(0.08, 'Laying the trail');
-  await nextFrame();
+  // Start every download now; each is awaited where it is first needed.
   const loader = new THREE.TextureLoader();
   const A = import.meta.env.BASE_URL + 'assets/';
-  const [dirt, dirtNormal, grass, grassCard] = await Promise.all(['dirt_color.jpg', 'dirt_normal.jpg', 'grass.jpg', 'grass_card.webp'].map((f) => loader.loadAsync(A + f)));
-  const terrain = new Terrain(scene, makeTerrainMaterial({ dirt, dirtNormal, grass }, renderer));
+  const groundTextures = Promise.all(['dirt_color.jpg', 'dirt_normal.jpg', 'grass.jpg', 'grass_card.webp'].map((f) => loader.loadAsync(A + f)));
+  const rockAssets = loadRockAssets(A, loader);
+  rockAssets.catch(() => {}); // handled where it is awaited
 
-  const startS = +(params.get('z') || 0);
-  terrain.update(trailX(startS), startS, true);
-
-  hud.progress(0.3, 'Growing the forest');
+  hud.progress(0.05, 'Growing the forest');
   await nextFrame();
-  const protos = buildPrototypes();
-  hud.progress(0.62, 'Growing the forest');
-  await nextFrame();
+  const protos = await buildPrototypes(async (f) => {
+    hud.progress(0.05 + f * 0.5);
+    await nextFrame();
+  });
   await texturesReady(protos);
   const forest = new Forest(scene, renderer, protos, quality);
 
-  hud.progress(0.8, 'Scattering ferns and stones');
+  hud.progress(0.62, 'Laying the trail');
   await nextFrame();
-  const cover = new GroundCover(scene, { grassCard }, quality, A, protos[0].barkMat);
-  await cover.ready;
+  const [dirt, dirtNormal, grass, grassCard] = await groundTextures;
+  const terrain = new Terrain(scene, makeTerrainMaterial({ dirt, dirtNormal, grass }, renderer));
+  const startS = +(params.get('z') || 0);
+  terrain.update(trailX(startS), startS, true);
+
+  hud.progress(0.85, 'Scattering ferns and stones');
+  await nextFrame();
+  const cover = new GroundCover(scene, { grassCard }, quality, protos[0].barkMat);
+  // rocks are a nicety: never let a failed download stop the ride
+  await rockAssets.then((r) => cover.addRocks(r)).catch((err) => console.warn('rocks unavailable:', err));
 
   // --- rider + board
-  const sim = new BoardSim(forest);
-  cover.attachColliders(sim);
-  sim.reset(startS);
+  const sim = new BoardSim([forest, cover], startS);
   const board = makeBoard();
   scene.add(board);
   const rider = new Rider();
@@ -80,16 +86,16 @@ async function boot() {
   const post = params.has('nopost') ? null : new Post(renderer, scene, camera, quality);
 
   const auto = { on: params.has('auto') };
-  let state = 'menu';
-  let paused = false;
-  let respawnTimer = -1;
+  let state = 'menu'; // 'menu' | 'riding' | 'paused'
+  let respawnTimer = -1; // seconds until an automatic reset after a wipe-out
+  let respawning = false; // the fade-out / reset / fade-in is in progress
   const focus = new THREE.Vector3();
 
   sim.onCrash = (cause, v) => {
     rider.startFall(sim, cause);
     chase.shake = 0.12;
     sound.crash(Math.abs(v));
-    respawnTimer = 6; // upper bound; shortened once the rider has come to rest
+    respawnTimer = MAX_DOWN_TIME;
   };
   sim.onLand = (impact) => {
     chase.shake = Math.max(chase.shake, Math.min(0.08, impact * 0.012));
@@ -97,30 +103,39 @@ async function boot() {
   };
 
   function respawn() {
+    if (respawning) return;
+    respawning = true;
+    respawnTimer = -1;
     hud.fade(true);
     setTimeout(() => {
       sim.respawn();
       rider.endFall();
       chase.snap(sim);
       hud.fade(false);
-    }, 380);
-    respawnTimer = -1;
+      respawnTimer = -1;
+      respawning = false;
+    }, FADE_MS);
   }
 
+  /** Start riding from the menu, or resume from pause. */
   function start() {
-    if (state !== 'menu') return;
+    if (state === 'riding') return;
     state = 'riding';
-    paused = false;
     hud.showMenu(false);
     sound.start();
-    sound.setPaused(false);
     canvas.focus();
+  }
+  function pause() {
+    if (state !== 'riding') return;
+    state = 'paused';
+    hud.showMenu(true, 'Paused — press P or Ride to continue.');
+    sound.setPaused(true);
   }
   document.getElementById('start').addEventListener('click', start);
   for (const b of document.querySelectorAll('#quality button')) {
     b.classList.toggle('sel', b.dataset.q === quality.name);
     b.addEventListener('click', () => {
-      // presets are baked into shaders at start-up, so switching reloads the page
+      // a preset sizes buffers, render targets and shader text, so switching reloads
       const stored = saveQuality(b.dataset.q);
       const u = new URL(location.href);
       if (stored && !u.searchParams.has('q')) location.reload();
@@ -131,6 +146,8 @@ async function boot() {
     });
   }
 
+  const maxPixelRatio = () => Math.min(devicePixelRatio || 1, quality.maxPixelRatio);
+  let pixelRatio = maxPixelRatio();
   function resize() {
     renderer.setPixelRatio(pixelRatio);
     renderer.setSize(innerWidth, innerHeight, false);
@@ -146,96 +163,64 @@ async function boot() {
   const autoInput = { thr: 0, steer: 0 };
   function autopilot(target = 6.2) {
     nearestTrail(sim.x, sim.z, _nt);
-    const look = 3.5 + Math.abs(sim.v) * 0.75;
-    const tz = _nt.s + look;
-    const want = Math.atan2(trailX(tz) - sim.x, tz - sim.z);
-    autoInput.steer = clamp(-wrapAngle(want - sim.yaw) * 2.6, -1, 1);
+    const tz = _nt.s + 3.5 + Math.abs(sim.v) * 0.75; // look-ahead point on the trail
+    autoInput.steer = steerToward(wrapAngle(Math.atan2(trailX(tz) - sim.x, tz - sim.z) - sim.yaw));
     autoInput.thr = clamp((target - sim.v) * 0.7, -1, 0.85);
     return autoInput;
   }
 
-  const FIXED = 1 / 120;
-  let acc = 0;
-  function simulate(dt, inp) {
-    acc += dt;
-    while (acc >= FIXED) {
-      sim.step(FIXED, inp);
-      acc -= FIXED;
-    }
-  }
-
-  // dynamic resolution keeps the frame rate up on weaker GPUs
+  // Dynamic resolution keeps the frame rate up on weaker GPUs. When a step up turns out
+  // to be too much, that level becomes a ceiling and the wait before probing above it
+  // again doubles, so a GPU-limited machine settles instead of stuttering every few seconds.
   let slow = 0;
   let fast = 0;
+  let ceiling = Infinity;
+  let probeWait = 6;
   function adaptResolution(dt) {
     if (dt > 1 / 42) slow += dt;
     else slow = Math.max(0, slow - dt * 0.5);
     if (dt < 1 / 57) fast += dt;
     else fast = 0;
-    const max = Math.min(devicePixelRatio || 1, quality.maxPixelRatio);
     if (slow > 1.5 && pixelRatio > 0.6) {
+      ceiling = pixelRatio * 0.97;
+      probeWait = Math.min(probeWait * 2, 120);
       pixelRatio = Math.max(0.6, pixelRatio * 0.87);
-      slow = 0;
+      slow = fast = 0;
       resize();
-    } else if (fast > 6 && pixelRatio < max) {
-      pixelRatio = Math.min(max, pixelRatio * 1.1);
+    } else if (fast > probeWait) {
       fast = 0;
-      resize();
+      const next = Math.min(maxPixelRatio(), pixelRatio * 1.1);
+      if (next >= ceiling) ceiling = Infinity; // waited out the back-off: allowed to try once more
+      else if (next > pixelRatio + 0.01) {
+        pixelRatio = next;
+        resize();
+      }
     }
   }
 
-  const timer = new THREE.Timer();
-  let frames = 0;
-  const maxFrames = +(params.get('frames') || 0);
-
-  function update(dt) {
-    input.poll();
-    for (const a of input.takeActions()) {
-      if (a === 'start' && state === 'menu') start();
-      else if (a === 'respawn' && state === 'riding') respawn();
-      else if (a === 'mute') sound.toggleMute();
-      else if (a === 'camera') chase.cycleDistance();
-      else if (a === 'units') hud.toggleUnits();
-      else if (a === 'fps') hud.toggleFps();
-      else if (a === 'pause') {
-        if (paused) start();
-        else if (state === 'riding') {
-          paused = true;
-          state = 'menu';
-          hud.showMenu(true, 'Paused — press P or Ride to continue.');
-          sound.setPaused(true);
-        }
-      }
+  /** Advance the sim and everything that follows it by dt seconds of game time. */
+  let acc = 0;
+  function tick(dt, inp) {
+    acc += dt;
+    while (acc >= FIXED_STEP) {
+      sim.step(FIXED_STEP, inp);
+      acc -= FIXED_STEP;
     }
+    poseBoard(board, sim);
+    rider.update(sim, board, dt, sim.colliders);
+    dust.update(sim, dt);
+    chase.update(sim, rider.focusPoint(sim, focus), input, dt);
+    shared.uTime.value += dt;
+  }
 
-    if (state === 'riding') {
-      simulate(dt, auto.on ? autopilot() : input);
-      if (respawnTimer > 0) {
-        if (rider.settled) respawnTimer = Math.min(respawnTimer, 0.9);
-        respawnTimer -= dt;
-        if (respawnTimer <= 0) respawn();
-      }
-    } else if (!paused) {
-      // menu backdrop: the board idles while the camera drifts around it
-      simulate(dt, autopilot(0));
-      chase.orbit += dt * 0.07;
-      chase.orbitHold = 1;
-    }
-
-    board.position.set(sim.x, sim.y, sim.z);
-    board.rotation.y = sim.yaw;
-    rider.update(sim, board, paused ? 0 : dt, sim.colliders);
-    if (!paused) dust.update(sim, dt);
-    rider.focusPoint(sim, focus);
-    chase.update(sim, focus, input, dt);
-
-    shared.uTime.value += paused ? 0 : dt;
-    terrain.update(camera.position.x, camera.position.z);
+  /** Bring the streamed world and the HUD up to date with the camera. */
+  const debugInfo = () => `${forest.stats.lod0}/${forest.stats.lod1}/${forest.stats.imp} trees  ${(renderer.info.render.triangles / 1e6).toFixed(2)}M tris  ${renderer.info.render.calls} calls  pr ${pixelRatio.toFixed(2)}`;
+  function present(dt, sync = false) {
+    terrain.update(camera.position.x, camera.position.z, sync);
     forest.update(camera);
-    cover.update(camera, sim);
+    cover.update(camera, sync);
     env.update(camera);
-    sound.update(sim, dt);
-    hud.update(sim, dt, () => `${forest.stats.lod0}/${forest.stats.lod1}/${forest.stats.imp} trees  ${(renderer.info.render.triangles / 1e6).toFixed(2)}M tris  ${renderer.info.render.calls} calls  pr ${pixelRatio.toFixed(2)}`);
+    hud.update(sim, dt, debugInfo);
   }
 
   function render(dt) {
@@ -243,6 +228,47 @@ async function boot() {
     else renderer.render(scene, camera);
   }
 
+  function handleActions() {
+    for (const a of input.takeActions()) {
+      if (a === 'start') start();
+      else if (a === 'pause') {
+        if (state === 'paused') start();
+        else pause();
+      } else if (a === 'respawn' && state === 'riding') respawn();
+      else if (a === 'mute') sound.toggleMute();
+      else if (a === 'camera') chase.cycleDistance();
+      else if (a === 'units') hud.toggleUnits();
+      else if (a === 'fps') hud.toggleFps();
+    }
+  }
+
+  function update(dt) {
+    input.poll();
+    handleActions();
+    // game time stands still while paused; everything time-driven uses simDt
+    const simDt = state === 'paused' ? 0 : dt;
+    if (state === 'riding') {
+      tick(simDt, auto.on ? autopilot() : input);
+      if (respawnTimer > 0) {
+        if (rider.settled) respawnTimer = Math.min(respawnTimer, SETTLED_DELAY);
+        respawnTimer -= simDt;
+        if (respawnTimer <= 0) respawn();
+      }
+    } else {
+      if (state === 'menu') {
+        // backdrop: the board idles while the camera drifts around it
+        chase.orbit += dt * 0.07;
+        chase.orbitHold = 1;
+      }
+      tick(simDt, autopilot(0));
+    }
+    present(simDt);
+    sound.update(sim, simDt);
+  }
+
+  const timer = new THREE.Timer();
+  let frames = 0;
+  const maxFrames = +(params.get('frames') || 0); // test hook: stop the loop after N frames
   function frame(time) {
     timer.update(time);
     const dt = Math.min(0.1, timer.getDelta());
@@ -254,41 +280,27 @@ async function boot() {
       hud.doneLoading();
       hud.showMenu(state === 'menu');
     }
-    if (maxFrames && frames >= maxFrames) {
-      window.__ready = true;
-      return;
-    }
-    if (!maxFrames) window.__ready = true;
-    requestAnimationFrame(frame);
+    const done = maxFrames && frames >= maxFrames;
+    if (!maxFrames || done) window.__ready = true;
+    if (!done) requestAnimationFrame(frame);
   }
 
-  // test / debug hooks
+  // test / debug hooks (see tools/shot.cjs)
   window.__tf = {
-    sim, rider, board, chase, forest, terrain, cover, renderer, scene, camera, auto, input,
-    start,
-    /** advance the simulation without rendering, then draw one frame */
+    sim, rider, chase, forest, cover, renderer, auto,
+    /** advance the game `seconds` without drawing, then (unless opts.render === false) draw one frame */
     run(seconds, opts = {}) {
       const step = 1 / 60;
       for (let t = 0; t < seconds; t += step) {
         const inp = opts.input || autopilot(opts.speed ?? 6.2);
         if (opts.thr != null) inp.thr = opts.thr;
-        simulate(step, inp);
-        board.position.set(sim.x, sim.y, sim.z);
-        board.rotation.y = sim.yaw;
-        rider.update(sim, board, step, sim.colliders);
-        rider.focusPoint(sim, focus);
-        chase.update(sim, focus, input, step);
+        tick(step, inp);
       }
-      shared.uTime.value += seconds;
-      const state = { x: sim.x, y: sim.y, z: sim.z, v: sim.v, crashed: sim.crashed, cause: sim.crashCause, onTrail: sim.onTrail, air: sim.airTime };
-      if (opts.render === false) return state;
-      terrain.update(camera.position.x, camera.position.z, true);
-      forest.update(camera);
-      cover.update(camera, sim, true);
-      env.update(camera);
-      hud.update(sim, step, () => '');
-      render(step);
-      return state;
+      if (opts.render !== false) {
+        present(step, true);
+        render(step);
+      }
+      return { x: sim.x, y: sim.y, z: sim.z, v: sim.v, crashed: sim.crashed, cause: sim.crashCause, onTrail: sim.onTrail, air: sim.airTime };
     },
   };
 

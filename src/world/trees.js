@@ -6,12 +6,23 @@
 import * as THREE from 'three';
 import { Tree, TreePreset } from 'ez-tree';
 import { shared } from './env.js';
+import { smoothstep } from '../util.js';
+
+// Fewer, larger leaf cards and thinner twigs: shrubs are everywhere, so they must be cheap.
+const bushTweak = (o) => {
+  o.leaves.count = Math.ceil(o.leaves.count * 0.55);
+  o.leaves.size *= 1.3;
+  o.branch.segments[1] = 3;
+  o.branch.segments[2] = 3;
+  o.branch.sections[2] = 4;
+  o.branch.sections[3] = 3;
+};
 
 /**
  * kind: conifer | broadleaf | aspen | bush
  * height: target height in metres; keepLevels: branch levels kept in the mid LOD
  */
-export const TREE_DEFS = [
+const TREE_DEFS = [
   { name: 'pineA', preset: 'Pine Large', seed: 4411, height: 31, kind: 'conifer', keepLevels: 0, tweak: (o) => { o.branch.children[0] = 84; o.leaves.count = 16; o.leaves.size *= 1.12; } },
   { name: 'pineB', preset: 'Pine Large', seed: 9127, height: 25, kind: 'conifer', keepLevels: 0, tweak: (o) => { o.branch.children[0] = 72; o.leaves.count = 16; o.leaves.size *= 1.15; o.branch.start[1] = 0.36; } },
   { name: 'pineC', preset: 'Pine Medium', seed: 733, height: 18, kind: 'conifer', keepLevels: 0, tweak: (o) => { o.branch.children[0] = 64; o.leaves.count = 20; o.leaves.size *= 1.3; } },
@@ -23,76 +34,118 @@ export const TREE_DEFS = [
   { name: 'aspenA', preset: 'Aspen Large', seed: 6021, height: 21, kind: 'aspen', keepLevels: 1 },
   { name: 'aspenB', preset: 'Aspen Medium', seed: 1418, height: 15, kind: 'aspen', keepLevels: 1 },
   { name: 'aspenC', preset: 'Aspen Small', seed: 77, height: 8, kind: 'aspen', keepLevels: 1 },
-  { name: 'bushA', preset: 'Bush 1', seed: 311, height: 2.3, kind: 'bush', keepLevels: 0, tweak: (o) => { o.leaves.count = Math.ceil(o.leaves.count * 0.55); o.leaves.size *= 1.3; o.branch.segments[1] = 3; o.branch.segments[2] = 3; o.branch.sections[2] = 4; o.branch.sections[3] = 3; } },
-  { name: 'bushB', preset: 'Bush 2', seed: 2718, height: 1.7, kind: 'bush', keepLevels: 0, tweak: (o) => { o.leaves.count = Math.ceil(o.leaves.count * 0.55); o.leaves.size *= 1.3; o.branch.segments[1] = 3; o.branch.segments[2] = 3; o.branch.sections[2] = 4; o.branch.sections[3] = 3; } },
-  { name: 'bushC', preset: 'Bush 3', seed: 6283, height: 2.8, kind: 'bush', keepLevels: 0, tweak: (o) => { o.leaves.count = Math.ceil(o.leaves.count * 0.55); o.leaves.size *= 1.3; o.branch.segments[1] = 3; o.branch.segments[2] = 3; o.branch.sections[2] = 4; o.branch.sections[3] = 3; } },
+  { name: 'bushA', preset: 'Bush 1', seed: 311, height: 2.3, kind: 'bush', keepLevels: 0, tweak: bushTweak },
+  { name: 'bushB', preset: 'Bush 2', seed: 2718, height: 1.7, kind: 'bush', keepLevels: 0, tweak: bushTweak },
+  { name: 'bushC', preset: 'Bush 3', seed: 6283, height: 2.8, kind: 'bush', keepLevels: 0, tweak: bushTweak },
 ];
 
-const WIND_PARS = /* glsl */ `
-uniform float uTime;
-uniform vec4 uWind;
-uniform float uTreeH;
-vec3 owSway(vec3 p, vec3 origin) {
+// --- GLSL shared by the tree meshes, their impostors (forest.js) and the ground cover.
+// Keeping one copy is what makes the impostor cross-fade seamless.
+
+/** Whole-tree wind sway. Needs `uniform float uTime; uniform vec4 uWind;` in scope. */
+export const SWAY_GLSL = /* glsl */ `
+vec3 owSway(vec3 p, vec3 origin, float treeH) {
   float ph = dot(origin.xz, vec2(0.37, 0.23));
-  float hN = clamp(p.y / uTreeH, 0.0, 1.0);
-  float bend = hN * hN;
+  float hN = clamp(p.y / treeH, 0.0, 1.0);
   float t = uTime * uWind.w;
   float s = sin(t * 0.83 + ph) * 0.6 + sin(t * 1.97 + ph * 1.7) * 0.3 + sin(t * 3.1 + ph * 0.6) * 0.1;
-  float amp = uWind.z * bend * uTreeH * 0.011;
+  float amp = uWind.z * hN * hN * treeH * 0.011;
   p.xz += uWind.xy * (s * amp + amp * 0.6);
   return p;
 }
 `;
-const INSTANCE_ORIGIN = /* glsl */ `
+
+/** Foliage response to the sun: wrap lighting plus transmitted light so backlit crowns glow. */
+export const LEAF_LIGHT_GLSL = /* glsl */ `
+vec3 owLeafLight(float nl, float vl) { // nl = N.L, vl = (-V).L
+  float front = clamp(nl * 0.75 + 0.25, 0.0, 1.0);
+  float back = clamp(-nl * 0.7 + 0.15, 0.0, 1.0);
+  return vec3(front) + vec3(0.95, 1.05, 0.42) * (back * 0.6 + pow(clamp(vl, 0.0, 1.0), 3.0) * 0.75);
+}
+`;
+
+/**
+ * Level-of-detail visibility of a whole object standing at `origin`: 1 inside fade.x
+ * metres of the camera (horizontal distance, the same metric the CPU uses to pick the
+ * LOD), 0 beyond fade.y. Meshes keep pixels where owHash <= fade; impostors keep the
+ * complementary set, so across the band every pixel shows exactly one of them.
+ */
+export const LOD_FADE_GLSL = /* glsl */ `
+float owLodFade(vec3 origin, vec2 fade) {
+  return 1.0 - smoothstep(fade.x, fade.y, distance(origin.xz, cameraPosition.xz));
+}
+`;
+
+/** Leaf photos are stored premultiplied; undo it so cut-out edges keep their colour. */
+export const UNPREMULTIPLY_GLSL = `diffuseColor.rgb /= max( diffuseColor.a, 0.04 );`;
+
+const LEAF_LIGHTING = (LEAF_LIGHT_GLSL + THREE.ShaderChunk.lights_lambert_pars_fragment).replace(
+  /float dotNL = saturate[^;]*;\s*vec3 irradiance = dotNL \* directLight\.color;\s*reflectedLight\.directDiffuse \+= irradiance \* BRDF_Lambert\( material\.diffuseColor \);/,
+  /* glsl */ `
+  vec3 owLeaf = owLeafLight( dot( geometryNormal, directLight.direction ), dot( -geometryViewDir, directLight.direction ) );
+  reflectedLight.directDiffuse += owLeaf * directLight.color * BRDF_Lambert( material.diffuseColor );
+`,
+);
+if (!LEAF_LIGHTING.includes('owLeaf =')) console.warn('leaf lighting patch did not apply (three.js chunk changed?)');
+
+/** Give a Lambert foliage material the leaf lighting above, with normals that don't flip on back faces. */
+export function patchLeafLighting(shader) {
+  shader.fragmentShader = shader.fragmentShader
+    .replace('#include <lights_lambert_pars_fragment>', LEAF_LIGHTING)
+    .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>\n#ifdef DOUBLE_SIDED\n normal *= faceDirection;\n#endif`);
+}
+
+const TREE_VERT_PARS = /* glsl */ `
+uniform float uTime;
+uniform vec4 uWind;
+uniform float uTreeH;
+uniform float uFlutter;
+uniform vec2 uFade; // x: start, y: end of the fade-out into the impostor (m)
+varying float vOwFade;
+varying float vOwBaseY;
+${SWAY_GLSL}
+${LOD_FADE_GLSL}
+`;
+const TREE_FRAG_PARS = /* glsl */ `
+varying float vOwFade;
+varying float vOwBaseY;
+`;
+// owOrigin: this tree's base in the space `transformed` lives in; owOriginW: in world space
+const ORIGIN_GLSL = /* glsl */ `
 #ifdef USE_INSTANCING
   vec3 owOrigin = instanceMatrix[3].xyz;
+  vec3 owOriginW = (modelMatrix * vec4(owOrigin, 1.0)).xyz;
 #else
   vec3 owOrigin = modelMatrix[3].xyz;
+  vec3 owOriginW = owOrigin;
 #endif
 `;
 const BARK_VERT = /* glsl */ `
 #include <begin_vertex>
-${INSTANCE_ORIGIN}
-transformed = owSway(transformed, owOrigin);
+${ORIGIN_GLSL}
+transformed = owSway(transformed, owOrigin, uTreeH);
 `;
 const LEAF_VERT = /* glsl */ `
 #include <begin_vertex>
-${INSTANCE_ORIGIN}
+${ORIGIN_GLSL}
 {
   float t = uTime * uWind.w;
   float fl = dot(position, vec3(1.7, 2.3, 1.1)) + owOrigin.x;
-  // leaf-card flutter, strongest at the free tip of each card
+  // leaf-card flutter
   vec3 flutter = vec3(sin(t * 3.7 + fl), sin(t * 2.9 + fl * 1.3), cos(t * 3.3 + fl * 0.7));
   transformed += flutter * (uWind.z * 0.05 * uFlutter);
-  transformed = owSway(transformed, owOrigin);
+  transformed = owSway(transformed, owOrigin, uTreeH);
 }
 `;
 
-function patchWind(shader, uniforms, vertChunk) {
+/** Wind for any tree material; `lit` materials also get the LOD fade + base-height varyings. */
+function patchTree(shader, uniforms, leaf, lit) {
   Object.assign(shader.uniforms, uniforms);
-  shader.vertexShader = shader.vertexShader
-    .replace('#include <common>', `#include <common>\n${WIND_PARS}\nuniform float uFlutter;`)
-    .replace('#include <begin_vertex>', vertChunk);
+  shader.vertexShader = shader.vertexShader.replace('#include <common>', `#include <common>\n${TREE_VERT_PARS}`).replace('#include <begin_vertex>', leaf ? LEAF_VERT : BARK_VERT);
+  if (!lit) return;
+  shader.vertexShader = shader.vertexShader.replace('#include <fog_vertex>', `#include <fog_vertex>\nvOwFade = owLodFade(owOriginW, uFade);\nvOwBaseY = owOriginW.y;`);
+  shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>\n${TREE_FRAG_PARS}`);
 }
-
-// Foliage lighting: wrap + transmitted light so backlit crowns glow.
-export const LEAF_LIGHTING = THREE.ShaderChunk.lights_lambert_pars_fragment.replace(
-  /float dotNL = saturate[^;]*;\s*vec3 irradiance = dotNL \* directLight\.color;\s*reflectedLight\.directDiffuse \+= irradiance \* BRDF_Lambert\( material\.diffuseColor \);/,
-  /* glsl */ `
-  float owNL = dot( geometryNormal, directLight.direction );
-  float owFront = saturate( owNL * 0.75 + 0.25 );
-  float owBack = saturate( -owNL * 0.7 + 0.15 );
-  float owVL = saturate( dot( -geometryViewDir, directLight.direction ) );
-  vec3 owTrans = vec3( 0.95, 1.05, 0.42 ) * ( owBack * 0.6 + pow( owVL, 3.0 ) * 0.75 );
-  reflectedLight.directDiffuse += ( owFront + owTrans ) * directLight.color * BRDF_Lambert( material.diffuseColor );
-`,
-);
-if (LEAF_LIGHTING === THREE.ShaderChunk.lights_lambert_pars_fragment) console.warn('leaf lighting patch did not apply');
-
-const FADE_PARS = /* glsl */ `
-uniform vec2 uFade; // x: start, y: end of dither fade-out distance
-varying float vOwFade;
-`;
 
 function makeLeafMaterial(map, alphaTest, uniforms) {
   const mat = new THREE.MeshLambertMaterial({
@@ -102,26 +155,18 @@ function makeLeafMaterial(map, alphaTest, uniforms) {
     vertexColors: true,
   });
   mat.onBeforeCompile = (shader) => {
-    patchWind(shader, uniforms, LEAF_VERT);
-    shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', `#include <common>\n${FADE_PARS}`)
-      .replace('#include <fog_vertex>', `#include <fog_vertex>\nvOwFade = 1.0 - smoothstep(uFade.x, uFade.y, length(mvPosition.xyz));`);
-    shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\n${FADE_PARS}`)
-      .replace('#include <lights_lambert_pars_fragment>', LEAF_LIGHTING)
-      .replace(
-        '#include <map_fragment>',
-        /* glsl */ `
+    patchTree(shader, uniforms, true, true);
+    patchLeafLighting(shader);
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <map_fragment>',
+      /* glsl */ `
   #include <map_fragment>
-  // textures are premultiplied; undo so cut-out edges keep their colour
-  diffuseColor.rgb /= max( diffuseColor.a, 0.04 );
+  ${UNPREMULTIPLY_GLSL}
   // keep coverage as cards shrink with distance, then dither out into the impostor
   diffuseColor.a *= 1.0 + distance( vWPos, cameraPosition ) * 0.018;
   diffuseColor.a *= step( owHash( gl_FragCoord.xy ), vOwFade * 1.02 );
 `,
-      )
-      // crown normals should not flip on back faces
-      .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>\n#ifdef DOUBLE_SIDED\n normal *= faceDirection;\n#endif`);
+    );
   };
   mat.customProgramCacheKey = () => 'ow-leaf';
   return mat;
@@ -138,15 +183,10 @@ function makeBarkMaterial(src, uniforms) {
   });
   mat.normalScale.set(1.4, 1.4);
   mat.onBeforeCompile = (shader) => {
-    patchWind(shader, uniforms, BARK_VERT);
-    shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', `#include <common>\n${FADE_PARS}`)
-      .replace('#include <fog_vertex>', `#include <fog_vertex>\nvOwFade = 1.0 - smoothstep(uFade.x, uFade.y, length(mvPosition.xyz));`);
-    shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\n${FADE_PARS}`)
-      .replace(
-        '#include <map_fragment>',
-        /* glsl */ `
+    patchTree(shader, uniforms, false, true);
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <map_fragment>',
+      /* glsl */ `
   #include <map_fragment>
   if ( owHash( gl_FragCoord.xy ) > vOwFade * 1.02 ) discard;
   // moss + damp darkening toward the root flare
@@ -155,20 +195,17 @@ function makeBarkMaterial(src, uniforms) {
     diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * vec3( 0.55, 0.78, 0.36 ) + vec3( 0.0, 0.012, 0.0 ), owBase * 0.55 );
   }
 `,
-      );
-    // world-space base height of this instance for the moss gradient
-    shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', `#include <common>\nvarying float vOwBaseY;`)
-      .replace('#include <fog_vertex>', `#include <fog_vertex>\n#ifdef USE_INSTANCING\n vOwBaseY = (modelMatrix * vec4(owOrigin, 1.0)).y;\n#else\n vOwBaseY = owOrigin.y;\n#endif`);
-    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>\nvarying float vOwBaseY;`);
+    );
   };
   mat.customProgramCacheKey = () => 'ow-bark';
   return mat;
 }
 
-function makeDepthMaterial(map, alphaTest, uniforms, leaf) {
-  const mat = new THREE.MeshDepthMaterial({ map: map || null, alphaTest: map ? Math.min(alphaTest, 0.4) : 0, side: THREE.DoubleSide });
-  mat.onBeforeCompile = (shader) => patchWind(shader, uniforms, leaf ? LEAF_VERT : BARK_VERT);
+/** Shadow-pass material: same wind as the visible mesh; leaves keep their cut-out. */
+function makeDepthMaterial(uniforms, leafMap, alphaTest = 0) {
+  const leaf = !!leafMap;
+  const mat = new THREE.MeshDepthMaterial({ map: leafMap || null, alphaTest: leaf ? Math.min(alphaTest, 0.4) : 0, side: THREE.DoubleSide });
+  mat.onBeforeCompile = (shader) => patchTree(shader, uniforms, leaf, false);
   mat.customProgramCacheKey = () => (leaf ? 'ow-leaf-depth' : 'ow-bark-depth');
   return mat;
 }
@@ -230,7 +267,7 @@ function buildPrototype(def) {
     const r = Math.hypot(x, z);
     const rel = r / rmax[binOf(y)];
     const hN = (y - yMin) / (yMax - yMin + 1e-5);
-    let ao = 0.34 + 0.66 * THREE.MathUtils.smoothstep(rel, 0.1, 0.95);
+    let ao = 0.34 + 0.66 * smoothstep(0.1, 0.95, rel);
     ao *= 0.72 + 0.28 * hN;
     colors[i * 3] = colors[i * 3 + 1] = colors[i * 3 + 2] = ao;
     v.set(x, (y - cy) * (def.kind === 'conifer' ? 0.35 : 0.9), z).normalize();
@@ -244,7 +281,7 @@ function buildPrototype(def) {
   lGeo.computeBoundingSphere();
   bGeo.computeBoundingSphere();
 
-  // --- mid LOD: trunk (+ main limbs) only, all foliage
+  // --- mid LOD: trunk (+ main limbs) only
   const bLow = new THREE.BufferGeometry();
   bLow.setAttribute('position', bGeo.attributes.position);
   bLow.setAttribute('normal', bGeo.attributes.normal);
@@ -314,15 +351,14 @@ function buildPrototype(def) {
       if (!t) continue;
       t.repeat.set(1, 1);
       t.wrapS = t.wrapT = THREE.RepeatWrapping;
-      t.anisotropy = 4;
+      t.anisotropy = 4; // bark is seen at grazing angles up the trunk
     }
   }
   const leafMap = srcLeaf.map;
-  leafMap.anisotropy = 4;
+  leafMap.anisotropy = 2;
 
   const trunkRadius = (opts.branch.radius[0] || 1) * s * (def.kind === 'bush' ? 0.3 : 0.92);
   return {
-    def,
     name: def.name,
     kind: def.kind,
     height: def.height,
@@ -333,19 +369,22 @@ function buildPrototype(def) {
     leaves: [lGeo, lLow],
     barkMat: makeBarkMaterial(barkTex, uniforms),
     leafMat: makeLeafMaterial(leafMap, srcLeaf.alphaTest, uniforms),
-    barkDepth: makeDepthMaterial(null, 0, uniforms, false),
-    leafDepth: makeDepthMaterial(leafMap, srcLeaf.alphaTest, uniforms, true),
+    barkDepth: makeDepthMaterial(uniforms),
+    leafDepth: makeDepthMaterial(uniforms, leafMap, srcLeaf.alphaTest),
     leafTint: new THREE.Color(srcLeaf.color),
-    tris: [(bGeo.index.count + lGeo.index.count) / 3, (cut + lLow.index.count) / 3],
   };
 }
 
-export function buildPrototypes(onProgress) {
+/**
+ * Grow every prototype. `onProgress(fraction)` is awaited after each one so the caller
+ * can repaint: growing all fourteen takes a few hundred milliseconds.
+ */
+export async function buildPrototypes(onProgress) {
   const out = [];
-  TREE_DEFS.forEach((def, i) => {
+  for (const def of TREE_DEFS) {
     out.push(buildPrototype(def));
-    if (onProgress) onProgress((i + 1) / TREE_DEFS.length);
-  });
+    if (onProgress) await onProgress(out.length / TREE_DEFS.length);
+  }
   return out;
 }
 

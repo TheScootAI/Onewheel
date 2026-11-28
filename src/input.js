@@ -17,14 +17,12 @@ export class Input {
     this.actions = [];
     this.touch = { id: null, x0: 0, y0: 0, x: 0, y: 0, active: false };
     this.camTouch = { id: null, x: 0, y: 0 };
-    this.usingTouch = false;
-    this.enabled = false;
     this.onTouchStick = null;
 
     addEventListener('keydown', (e) => {
       if (e.repeat) return;
       this.keys.add(e.code);
-      const map = { KeyR: 'respawn', KeyM: 'mute', KeyC: 'camera', KeyH: 'help', KeyP: 'pause', Escape: 'pause', KeyU: 'units', KeyF: 'fps', Enter: 'start', Space: 'start' };
+      const map = { KeyR: 'respawn', KeyM: 'mute', KeyC: 'camera', KeyP: 'pause', Escape: 'pause', KeyU: 'units', KeyF: 'fps', Enter: 'start', Space: 'start' };
       if (map[e.code]) this.actions.push(map[e.code]);
       if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
     });
@@ -58,7 +56,6 @@ export class Input {
   }
 
   _touchStart(e) {
-    this.usingTouch = true;
     this.canvas.setPointerCapture(e.pointerId);
     if (e.clientX < innerWidth * 0.5 && this.touch.id === null) {
       Object.assign(this.touch, { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, active: true });

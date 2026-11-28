@@ -60,11 +60,21 @@ The Detail buttons on the title screen switch between four quality presets.
   away faster than gravity, and hard landings or trunks throw the rider.
 - `rider.js` poses the figure every frame from the sim state: two-bone IK for the
   legs from the foot pads, a spine that angulates into carves, arms that balance.
-- `board.js` and `dust.js` build the board and the tyre dust.
+- `ragdoll.js` takes over in a wipe-out: every joint becomes a Verlet particle held by
+  bone, bracing and joint-limit constraints, colliding with terrain, trunks and rocks.
+- `board.js` and `dust.js` build the board and the tyre dust; `dims.js` holds the
+  board dimensions shared with the physics.
+
+Sign conventions (which way yaw, lean and steering go) are defined once, at the top of
+`physics.js`.
 
 **Everything else**: `camera.js` (chase camera that avoids trunks and terrain),
 `input.js`, `hud.js`, `audio.js` (all sound is synthesised), `post.js` (light shafts,
 bloom, grade), `quality.js` (presets).
+
+Shaders share one copy of the atmosphere (fog, sun scatter, canopy dapple in `env.js`)
+and of the foliage code (wind sway, leaf lighting, LOD fade in `trees.js`), so tree
+meshes and their distant billboards stay in step.
 
 ## Development helpers
 

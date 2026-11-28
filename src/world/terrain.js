@@ -12,7 +12,7 @@ const MIN = 16;
 // A tile of size S is split when the camera is closer than SPLIT[S] to it.
 const SPLIT = { 32: 30, 64: 70, 128: 160, 256: 330 };
 const VIEW = 520;
-export const UV_TILE = 2.6; // metres per repeat of the ground photos
+const UV_TILE = 2.6; // metres per repeat of the ground photos
 
 const _sample = { h: 0, d: 0, s: 0 };
 
@@ -71,11 +71,17 @@ function buildTileGeometry(x0, z0, size) {
   geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
   geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
   geo.setAttribute('aLand', new THREE.BufferAttribute(land, 3));
+  // the CPU copies are only needed for the upload
+  for (const a of Object.values(geo.attributes)) a.onUpload(freeArray);
   geo.setIndex(sharedIndex());
   const cy = (minY + maxY) / 2;
   geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(size / 2, cy, size / 2), Math.hypot(size * 0.7072, (maxY - minY) / 2 + skirt));
   geo.boundingBox = new THREE.Box3(new THREE.Vector3(0, minY - skirt, 0), new THREE.Vector3(size, maxY, size));
   return geo;
+}
+
+function freeArray() {
+  this.array = null;
 }
 
 let _index = null;
@@ -103,7 +109,7 @@ function sharedIndex() {
 }
 
 export function makeTerrainMaterial(textures, renderer) {
-  const aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  const aniso = Math.min(4, renderer.capabilities.getMaxAnisotropy());
   for (const t of [textures.dirt, textures.dirtNormal, textures.grass]) {
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
     t.anisotropy = aniso;
@@ -200,7 +206,6 @@ class Tile {
 
 export class Terrain {
   constructor(scene, material) {
-    this.scene = scene;
     this.material = material;
     this.group = new THREE.Group();
     this.group.name = 'terrain';
@@ -211,6 +216,7 @@ export class Terrain {
     this.pending = [];
     this.lastX = Infinity;
     this.lastZ = Infinity;
+    this.dirty = false; // the wanted tile set differs from what is on screen
     this.frame = 0;
   }
 
@@ -245,7 +251,9 @@ export class Terrain {
     const mesh = new THREE.Mesh(geo, this.material);
     mesh.position.set(t.x, 0, t.z);
     mesh.receiveShadow = true;
-    mesh.castShadow = false;
+    // The ground shader is the costliest in the scene and most of the ground is hidden
+    // behind trunks and undergrowth: draw it after them so the depth test rejects it.
+    mesh.renderOrder = 1;
     mesh.matrixAutoUpdate = false;
     mesh.updateMatrix();
     mesh.visible = false;
@@ -277,7 +285,7 @@ export class Terrain {
       this.dirty = true;
     }
     // Build a few tiles per frame; swap the visible set once the new one is complete.
-    const budget = sync ? Infinity : 2;
+    const budget = sync ? Infinity : 1; // ~1 ms per tile on the main thread
     let built = 0;
     while (this.pending.length && built < budget) {
       this._build(this.pending.pop());

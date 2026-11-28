@@ -2,7 +2,7 @@
 // "biome" fields that drive vegetation. Everything here is a pure function of world
 // position so physics, meshing and object placement all agree and the world is endless.
 
-import { makeNoise2D, smoothstep, clamp } from '../util.js';
+import { makeNoise2D, smoothstep } from '../util.js';
 
 const SEED = 20261;
 const nA = makeNoise2D(SEED + 1);
@@ -42,12 +42,11 @@ export function trailHeading(z) {
   return Math.atan(trailDX(z));
 }
 
-const _near = { s: 0, d: 0 };
 /**
  * Closest point on the trail to (x, z). Writes s (the trail parameter = z of the
  * closest centreline point) and d (signed lateral distance, + to the +x side).
  */
-export function nearestTrail(x, z, out = _near) {
+export function nearestTrail(x, z, out) {
   let s = z;
   const dx0 = x - trailX(z);
   if (Math.abs(dx0) > 60) {
@@ -160,17 +159,6 @@ export function groundHeight(x, z, out) {
   return h;
 }
 
-/** Ground normal via central differences. Writes into `out` (THREE.Vector3-like). */
-export function groundNormal(x, z, out, e = 0.25) {
-  const hx = groundHeight(x + e, z) - groundHeight(x - e, z);
-  const hz = groundHeight(x, z + e) - groundHeight(x, z - e);
-  const inv = 1 / Math.sqrt(hx * hx + hz * hz + 4 * e * e);
-  out.x = -hx * inv;
-  out.y = 2 * e * inv;
-  out.z = -hz * inv;
-  return out;
-}
-
 // --- Vegetation fields ------------------------------------------------------------
 
 /** -1..1: negative = conifer stands, positive = broadleaf / aspen groves. */
@@ -180,7 +168,7 @@ export function biome(x, z) {
 /** 0..1 tree density; low values are sunny clearings / meadows. */
 export function treeDensity(x, z) {
   const v = nDens(x / 120, z / 120) * 0.8 + nDens(x / 37 + 11, z / 37) * 0.2;
-  return clamp(1 - smoothstep(0.42, 0.72, v), 0, 1);
+  return 1 - smoothstep(0.42, 0.72, v);
 }
 /** 0..1 how open (meadow-like) a spot is; drives grass + flowers. */
 export function openness(x, z) {

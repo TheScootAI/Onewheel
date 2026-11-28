@@ -4,9 +4,8 @@
 
 import * as THREE from 'three';
 
-export const WHEEL_R = 0.146;
-export const PAD_TOP = 0.196;
-export const PAD_Z = 0.245; // centre of each foot pad fore/aft
+import { WHEEL_R, PAD_TOP } from './dims.js';
+import { mergeStatic } from './merge.js';
 
 function treadTexture() {
   const c = document.createElement('canvas');
@@ -154,7 +153,6 @@ export function makeBoard() {
 
   const padGeo = roundedBox(0.238, 0.022, 0.225, 0.03, 5);
   const boxGeo = roundedBox(0.21, 0.05, 0.2, 0.02, 4);
-  const pads = [];
   for (const sz of [-1, 1]) {
     const kick = new THREE.Group();
     kick.position.set(0, PAD_TOP - WHEEL_R - 0.011, sz * 0.14);
@@ -163,7 +161,6 @@ export function makeBoard() {
     pad.position.set(0, 0, sz * 0.118);
     kick.add(pad);
     tilt.add(kick);
-    pads.push(pad);
     const box = new THREE.Mesh(boxGeo, plastic);
     box.position.set(0, -0.004, sz * 0.262);
     tilt.add(box);
@@ -188,12 +185,20 @@ export function makeBoard() {
   const fender = new THREE.Mesh(fenderGeo, new THREE.MeshStandardMaterial({ color: 0x0f1012, roughness: 0.5, metalness: 0.1, side: THREE.DoubleSide }));
   tilt.add(fender);
 
-  board.traverse((o) => {
-    if (o.isMesh) {
-      o.castShadow = true;
-      o.receiveShadow = true;
-    }
-  });
-  board.userData = { tilt, wheel, pads };
+  // one mesh per material for the spinning wheel and for the rest of the deck
+  mergeStatic(wheel);
+  mergeStatic(tilt, [wheel]);
+  board.userData = { tilt, wheel };
   return board;
+}
+
+/** Place the board from the sim: position, heading, pitch / roll about the axle, wheel spin. */
+export function poseBoard(board, sim) {
+  const { tilt, wheel } = board.userData;
+  board.position.set(sim.x, sim.y, sim.z);
+  board.rotation.y = sim.yaw;
+  // the tyre's round profile lets the deck roll a little less than the rider leans
+  tilt.rotation.set(-sim.pitch, 0, -sim.lean * 0.62, 'ZXY');
+  tilt.updateMatrix();
+  wheel.rotation.x = sim.wheelAngle;
 }

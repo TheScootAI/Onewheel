@@ -9,7 +9,7 @@ export class Hud {
     this.el = {
       hud: $('hud'), spd: $('spd'), unit: $('unit'), batt: $('batt'), battPct: $('battPct'), dist: $('dist'), warn: $('warn'),
       lean: $('leanDot'), hint: $('hint'), fps: $('fps'), menu: $('menu'), loading: $('loading'), loadBar: $('loadBar'), loadText: $('loadText'),
-      fade: $('fade'), stick: $('stick'), start: $('start'), menuSub: $('menuSub'),
+      fade: $('fade'), stick: $('stick'), menuSub: $('menuSub'),
     };
     this.metric = false;
     try {
