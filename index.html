@@ -4,6 +4,14 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no" />
     <meta name="theme-color" content="#0c100c" />
+    <!-- Installed to the home screen, the game opens full screen with no browser bars:
+         the only way to get rid of them on an iPhone, which has no fullscreen API. -->
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Trail Float" />
     <title>Trail Float</title>
     <style>
       :root {
@@ -60,6 +68,9 @@
       .row button { pointer-events: auto; cursor: pointer; font: inherit; color: var(--dim); background: transparent; border: 1px solid rgba(255, 255, 255, 0.22); border-radius: 999px; padding: 5px 12px; }
       .row + .row { margin-top: 10px; }
       .row .gap { width: 10px; }
+      .row button[hidden] { display: none; }
+      #a2hs { margin: 12px 0 0; font-size: 12px; color: var(--dim); }
+      #a2hs b { color: var(--ink); font-weight: 600; }
       /* a phone held sideways is only about 390 px tall: the whole title screen has to fit */
       @media (max-height: 480px) {
         h1 { font-size: clamp(34px, 13vh, 60px); }
@@ -68,6 +79,15 @@
         .keys { margin-top: 12px; gap: 3px 16px; font-size: 12px; }
         .row { margin-top: 12px; }
         .row + .row { margin-top: 7px; }
+        #a2hs { margin-top: 8px; }
+      }
+      /* ... and in a phone browser with its bars showing there are under 300 px: drop the control help */
+      @media (max-height: 340px) {
+        h1 { font-size: 30px; }
+        .sub, .keys { display: none; }
+        button.go { margin-top: 10px; padding: 9px 34px; }
+        .row { margin-top: 10px; }
+        .row button { padding: 4px 10px; }
       }
       .row button.sel { color: #1a1408; background: var(--ink); border-color: var(--ink); }
       .bar { width: min(280px, 60vw); height: 3px; background: rgba(255, 255, 255, 0.14); border-radius: 2px; overflow: hidden; margin-top: 22px; }
@@ -138,7 +158,9 @@
         <span>Detail</span>
         <button data-q="low">Low</button><button data-q="medium">Medium</button><button data-q="high">High</button><button data-q="ultra">Ultra</button>
         <span class="gap"></span><button id="fpsBtn" title="Show the frame rate while riding">FPS</button>
+        <button id="fsBtn" hidden>Full screen</button>
       </div>
+      <p id="a2hs" hidden>For full screen: tap <b>Share</b>, then <b>Add to Home Screen</b>, and open it from there.</p>
       <p id="build"></p>
     </div>
 

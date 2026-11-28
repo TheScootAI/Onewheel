@@ -204,6 +204,33 @@ async function boot() {
     sound.setPaused(true);
   }
   document.getElementById('start').addEventListener('click', start);
+  // Full screen. Where the browser has the fullscreen API (Android, iPad, desktop) a
+  // button toggles it and asks for landscape. An iPhone has no such API: the only way to
+  // lose Safari's bars there is to open the game from the home screen (see the manifest
+  // and the apple-* tags in index.html), so say that instead.
+  {
+    const root = document.documentElement;
+    const request = root.requestFullscreen || root.webkitRequestFullscreen;
+    const exit = document.exitFullscreen || document.webkitExitFullscreen;
+    const current = () => document.fullscreenElement || document.webkitFullscreenElement;
+    const enabled = !!request && (document.fullscreenEnabled || document.webkitFullscreenEnabled);
+    const standalone = navigator.standalone === true || matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches;
+    const fsBtn = document.getElementById('fsBtn');
+    if (enabled && !standalone) {
+      fsBtn.hidden = false;
+      fsBtn.addEventListener('click', () => {
+        fsBtn.blur();
+        if (current()) return exit.call(document);
+        Promise.resolve(request.call(root))
+          .then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape'))
+          .catch(() => {}); // refused, or no orientation lock: nothing to do about it
+      });
+      for (const ev of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(ev, () => fsBtn.classList.toggle('sel', !!current()));
+    } else if (!enabled && navigator.standalone === false && window.self === window.top) {
+      document.getElementById('a2hs').hidden = false; // iPhone Safari itself (not a page embedded in an app), not yet on the home screen
+    }
+  }
+
   // Frame-rate readout: F on a keyboard, or this button (the only way on a phone). It is
   // remembered, so the owner can leave it on and report numbers.
   const fpsBtn = document.getElementById('fpsBtn');

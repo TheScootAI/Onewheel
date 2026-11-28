@@ -33,6 +33,13 @@ If the site shows "Could not load the game", Pages is set to "Deploy from a bran
 serving the source files instead of a build. Switch the source to **GitHub Actions**, then
 re-run "Deploy to GitHub Pages" in the Actions tab.
 
+### Full screen on a phone
+
+On an iPhone, Safari's bars cannot be hidden by a web page. Tap **Share**, then **Add to
+Home Screen**, and open Trail Float from the new icon: it runs full screen in landscape
+with no browser bars (the title screen reminds you). On Android, iPad and desktop the
+title screen has a **Full screen** button instead.
+
 ## Controls
 
 | Input | Action |

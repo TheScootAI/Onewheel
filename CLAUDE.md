@@ -56,6 +56,12 @@ edits to code the tests cover. A hook failure message is real: fix it, don't wor
   whole title screen must fit that height (`@media (max-height: 480px)` in `index.html`),
   and the FPS button there is how they can report real frame rates: ask for the readout
   (`60 fps  low  844x390  1.06M tris  155 calls`) when performance comes up.
+- **Full screen.** iPhone Safari has no fullscreen API, and in landscape its bars leave a
+  viewport only about 874 x 292 CSS px. The page is an installable web app
+  (`public/manifest.webmanifest`, `apple-*` meta tags, icons from `tools/make_icons.mjs`):
+  opened from the home screen it has no browser bars. The title screen shows a hint for
+  that on iPhone and a Full screen button where the API exists, and must fit 292 px of
+  height (`@media (max-height: 340px)` drops the control help).
 - **The trail has to read at a glance.** The owner could not see it when the tread was
   only slightly paler than the forest floor. It is now a pale dirt ribbon with a darker
   shoulder (`terrain.js`), grass keeps 0.4 m clear of the edge (`groundcover.js`) and
