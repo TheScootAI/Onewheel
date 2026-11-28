@@ -38,12 +38,14 @@ Publish `dist/artifact.html` with the Artifact tool:
 - `files`: a map `{ "assets/app.js": "assets/app.js", ... }`. Files you leave out are
   kept, so send **only what changed**: `assets/app.js` for a code change, plus any new or
   regenerated asset. Map a path to `null` to delete an asset that no longer exists.
+  **Always include `sw-manifest.json`** (and `sw.js` when it changed): the service worker
+  serves stored files by the hashes in that manifest, so a stale one keeps the old files.
 - `label`: a few words naming the change
 
 To build the map for new assets:
 
 ```bash
-node -e "const f=require('./dist/artifact-files.json');const m={};for(const p of f)if(/app\.js$|\/props\//.test(p))m[p]=p;console.log(JSON.stringify(m))"
+node -e "const f=require('./dist/artifact-files.json');const m={};for(const p of f)if(/app\.js$|\/props\/|^sw-manifest\.json$/.test(p))m[p]=p;console.log(JSON.stringify(m))"
 ```
 
 Host limits: 16 MB per file, served types only (`.js .json .wasm .webp .png .jpg` and

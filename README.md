@@ -26,8 +26,10 @@ The title screen shows the build id (short commit) so you can tell which version
 running. A first visit on a phone (Low detail) downloads about 6.5 MB before the title screen appears
 and about 15 MB in all with two friends along; High and Ultra use the full-size ground
 textures (about 23 MB in all). The loading screen counts the files as they arrive, the rider character and the
-undergrowth props arrive after the menu is up, and later visits start from the browser
-cache.
+undergrowth props arrive after the menu is up. A service worker (`public/sw.js`) keeps every
+file it has seen on the device, so a later visit downloads only the page and a small list of
+file hashes (about 14 kB), a visit after a publish only the files that changed, and the game
+also opens offline once it has been played. Add `?nosw` to the address to switch it off.
 
 If the site shows "Could not load the game", Pages is set to "Deploy from a branch" and is
 serving the source files instead of a build. Switch the source to **GitHub Actions**, then
@@ -186,7 +188,8 @@ meshes and their distant billboards stay in step.
 - URL parameters: `?play` skips the menu, `?z=1600` starts further along, `?auto` rides on
   autopilot, `?q=low|medium|high|ultra` forces a preset, `?rider=<name>` forces a rider,
   `?friends=trooper,gent` picks who rides along (`?friends=` for nobody),
-  `?nopost` bypasses post-processing.
+  `?nopost` bypasses post-processing, `?nosw` unregisters the service worker and deletes
+  its cache (built pages only; the dev server never registers it).
 
 ### Assets
 

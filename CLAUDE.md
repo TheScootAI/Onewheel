@@ -174,6 +174,7 @@ edits to code the tests cover. A hook failure message is real: fix it, don't wor
 ```
 src/
   main.js            boot, game state (menu | riding | paused), tick() / present(), debug hooks
+  offline.js         registers the service worker (public/sw.js); ?nosw turns it off
   quality.js         detail presets; everything expensive scales from these
   input.js camera.js hud.js audio.js post.js
   chatter.js         who says what: friends' comments and everyone's noises (no three.js; tested)
@@ -499,8 +500,8 @@ and the manual is in the three.js GitHub repo (`manual/en/*.html` at tag r180 vi
   game. `vite.config.js` appends `?v=<hash of the bundle>` to the entry script, and the
   title screen shows `build <short commit>` (`__BUILD__`). Commit before building, quote
   that id when you hand over a link, and ask for it when the owner reports that a change
-  "is not there". Other assets keep plain names: a regenerated texture can be stale for up
-  to ten minutes.
+  "is not there". Other assets keep plain names: without the service worker a
+  regenerated texture can be stale for up to ten minutes (the worker revalidates misses).
 - **Load order is a feature.** Only tree photos and ground textures block the title
   screen; the rider character and the scanned props start downloading after those and
   arrive while the menu is up (`propsDone` / `riderDone` in `main.js`; with `?frames=N`
@@ -511,6 +512,38 @@ and the manual is in the three.js GitHub repo (`manual/en/*.html` at tag r180 vi
   and 6.4 MB, down from 50 s and 21 MB. Re-encoding the tree photos as WebP was tried and
   saved nothing (they are already tight JPEGs). Re-measure with a throttled connection before adding
   anything to the blocking set.
+- **The service worker keeps the files on the phone** (`public/sw.js`, registered by
+  `src/offline.js`). GitHub Pages sends `max-age=600` and iOS Safari drops its HTTP cache
+  freely, so every visit after a publish fetched all ~15 MB again. Both builds write
+  `dist/sw-manifest.json` (`tools/sw-manifest.mjs`: path -> [first 10 hex of SHA-1, bytes];
+  from `closeBundle` in `vite.config.js`, and again in `make-artifact.mjs` after the `.glb`
+  renames). Rules it keeps: a listed file is served from Cache Storage keyed by path + hash
+  (query strings ignored), so only changed files download; a miss is fetched with
+  `cache: 'no-cache'` (a 304 when unchanged), because the HTTP cache keeps the last build's
+  copy for ten minutes after a publish, and its bytes are hashed before they are stored (a
+  lagging CDN gets one `reload` retry, then the file is served unstored); the manifest is fetched
+  (no-store) on **every page load**, in parallel with the page, and swapped in before the page
+  is answered (sw.js itself rarely changes, so install/activate are not where updates
+  happen); pages are network-first (a 304 when unchanged) with the stored copy offline;
+  `app.js?v=<hash>` that disagrees with the manifest goes to the network (the `?v=` is the
+  same hash); nothing is precached, files are stored as the game fetches them, and on the
+  first visit the page hands the worker its resource-timing list (`swSeen()` when downloads
+  go idle) so files fetched before it took control are stored from the HTTP cache
+  (`only-if-cached`: the back-fill never downloads). Any Cache Storage error falls back to
+  the network.
+  Unknown files, Range requests and other origins are untouched; no fetch has a time limit.
+  Registration is `import.meta.env.PROD` only, never awaited, and silent when refused (the
+  artifact host may not allow workers: then nothing changes). Measured with a static server
+  (gzip on .js/.json like Pages) and the HTTP cache cleared between loads: first visit 55
+  requests / 15.7 MB, reload 2 requests / 14 kB (page + manifest), after a one-file change
+  that file as well (also when reloading inside the ten minutes without clearing the cache:
+  the page got the new bytes), offline the game still reaches the menu. Every committed publish still re-downloads `app.js` (0.86 MB):
+  the build id is baked into it. **Debugging**: `?nosw` unregisters the worker and deletes
+  its cache (that page passes straight through it; the next load has no worker). To test it,
+  serve `dist` under `/Onewheel/` and clear the HTTP cache with CDP
+  `Network.clearBrowserCache` between loads, or the numbers prove the HTTP cache instead.
+  Publishing the artifact must always send `sw-manifest.json` (and `sw.js` when it changed):
+  a stale manifest there would keep serving the old files.
 - **Never put a time limit on a download.** A first visit used to fetch about 22 MB (ground
   11 MB, props 4.5 MB, rider 2.5 MB, tree photos 3 MB). The boot sequence once gave up on
   tree textures after 30 s and the GitHub page died on a phone with "timed out loading

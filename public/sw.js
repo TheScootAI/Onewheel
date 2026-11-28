@@ -30,6 +30,7 @@ const navKey = (url) => BASE + '__sw/page' + url.pathname;
 const fileKey = (path, hash) => BASE + path + '?sw=' + hash;
 
 let current = null; // the manifest; the worker can be stopped at any time, so it is also stored
+let off = false; // set by a ?nosw page: pass everything through until this worker is gone
 
 async function hashOf(buf) {
   const d = new Uint8Array(await crypto.subtle.digest('SHA-1', buf));
@@ -81,8 +82,20 @@ async function store(cache, key, res, hash) {
   const buf = await res.arrayBuffer();
   if ((await hashOf(buf)) !== hash) return false;
   const headers = new Headers(res.headers);
+  headers.delete('Content-Encoding'); // the body is stored decoded
+  headers.delete('Content-Length');
   await cache.put(key, new Response(buf, { status: 200, statusText: res.statusText, headers }));
   return true;
+}
+
+/** A miss asks the server (a 304 when unchanged): the HTTP cache can hold the last build's
+ *  copy for ten minutes after a publish, and that is the reload this worker is for. */
+function revalidate(req) {
+  try {
+    return fetch(new Request(req, { cache: 'no-cache' }));
+  } catch {
+    return fetch(req);
+  }
 }
 
 async function file(event, url, path) {
@@ -93,11 +106,16 @@ async function file(event, url, path) {
   const hash = entry[0];
   const v = url.searchParams.get('v');
   if (v && v !== hash) return fetch(req); // the page is from another build than the manifest
-  const cache = await caches.open(CACHE);
   const key = fileKey(path, hash);
-  const hit = await cache.match(key);
-  if (hit) return hit;
-  const res = await fetch(req);
+  let cache = null;
+  try {
+    cache = await caches.open(CACHE);
+    const hit = await cache.match(key);
+    if (hit) return hit;
+  } catch {
+    return fetch(req); // storage refused or broken: behave as if there were no worker
+  }
+  const res = await revalidate(req);
   if (storable(res)) {
     const copy = res.clone();
     event.waitUntil(
@@ -113,7 +131,8 @@ async function file(event, url, path) {
 }
 
 async function page(event, url) {
-  const cache = await caches.open(CACHE);
+  const cache = await caches.open(CACHE).catch(() => null);
+  if (!cache) return fetch(event.request);
   const updated = refreshManifest();
   let res;
   try {
@@ -121,7 +140,7 @@ async function page(event, url) {
     res = await fetch(url.href, { cache: 'no-cache', credentials: 'same-origin' });
   } catch (err) {
     await updated;
-    const hit = await cache.match(navKey(url));
+    const hit = await cache.match(navKey(url)).catch(() => null);
     if (hit) return hit;
     throw err;
   }
@@ -135,8 +154,16 @@ self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
-  if (!url.href.startsWith(BASE)) return;
-  if (req.mode === 'navigate') return event.respondWith(page(event, url));
+  if (off || !url.href.startsWith(BASE)) return;
+  if (req.mode === 'navigate') {
+    if (url.searchParams.has('nosw')) {
+      // debugging: leave, and take the stored files along (src/offline.js unregisters too)
+      off = true;
+      event.waitUntil(Promise.all([caches.delete(CACHE), self.registration.unregister()]).catch(() => {}));
+      return;
+    }
+    return event.respondWith(page(event, url));
+  }
   if (req.headers.has('range')) return;
   const path = decodeURIComponent(url.pathname.slice(BASE_PATH.length));
   if (path === MANIFEST || path === 'sw.js') return;
@@ -144,7 +171,8 @@ self.addEventListener('fetch', (event) => {
 });
 
 // Files the page downloaded before this worker controlled it (the first visit): store
-// them now. They are normally still in the HTTP cache, so this costs no download.
+// them from the HTTP cache. only-if-cached: this never downloads anything; a file that is
+// not there any more is stored the next time the game asks for it.
 async function backfill(urls) {
   const m = await manifest();
   if (!m) return;
@@ -160,7 +188,7 @@ async function backfill(urls) {
       if (v && v !== entry[0]) continue;
       const key = fileKey(path, entry[0]);
       if (await cache.match(key)) continue;
-      const res = await fetch(url.href);
+      const res = await fetch(url.href, { cache: 'only-if-cached', mode: 'same-origin' });
       if (storable(res)) await store(cache, key, res, entry[0]);
     } catch {}
   }
