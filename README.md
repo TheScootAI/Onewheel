@@ -59,9 +59,10 @@ spring back behind you.
 ### Friends
 
 Pick up to two riders to come along (the **With** row on the title screen; none selected is
-a solo ride). It is not a race. They ride a little ahead of you, stop and wait when you
+a solo ride). It is not a race. They like to ride a little ahead of you, but if you pass them
+they follow for a while and then drift back in front. They stop and wait when you
 stop, and ride back to you when you wipe out. Now and then one of them comes off too: wait
-for them, or carry on and they will get up, catch you and take the front again.
+for them, or carry on and they will get up, chase you hard and take the front again.
 
 ## Controls
 

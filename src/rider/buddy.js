@@ -1,13 +1,18 @@
-// A friend riding with you. Not a race: buddies lead the way a little ahead, wait when you
-// stop, ride back to you when you fall, and now and then take a tumble themselves. If you
-// do not wait for one who is down, they get up, chase you and take the front again.
+// A friend riding with you. Not a race: buddies like to lead the way a little ahead, wait when
+// you stop, ride back to you when you fall, and now and then take a tumble themselves. If you
+// do not wait for one who is down, they get up, chase you and take the front again. If you
+// simply ride past one ("if I send it and get in front for a bit that is fine"), they let you,
+// follow a few metres behind, and only after a while drift gently back to the front.
 //
 // A buddy is a real BoardSim on the same trail, steered by the rules below. No three.js
 // here (tests/buddy.test.mjs rides it headless); main.js gives each one a board and a body.
 //
 //   lead     ride `lead` metres ahead of the player, matching their speed; stop and wait
 //            if they stop or drop far behind
-//   chase    behind the player (after a fall): ride faster than them until back in front
+//   chase    behind the player after the buddy's OWN fall (`mustChase`): ride faster than them
+//            until back in front
+//   follow   behind because the player passed them: ride `follow` metres behind at the player's
+//            speed; after FOLLOW_GRACE s creep forward (a small capped surplus) to retake the front
 //   return   the player is down: turn round, ride back along the trail, stop beside them
 //   down     wiped out; stays down DOWN_TIME, then gets back on where it fell
 
@@ -22,6 +27,9 @@ const V_RETURN = 3.6; // m/s riding back to a fallen player
 const V_TURN = 1.3; // m/s while turning round on the spot
 const ASSIST = 3.2; // m/s^2 the buddy can add beyond what its motor gives (see _drive)
 const FALL_EVERY = [80, 210]; // s of riding between a buddy's own wipe-outs
+const FOLLOW_GRACE = 10; // s behind a rider who passed us before we start drifting forward
+const V_DRIFT = 0.8; // m/s faster than the player at most, when drifting back to the front
+const V_CATCH = 1.5; // m/s faster than the player at most, when rejoining the follow spot
 const TOO_FAR = 140; // m from the player: put the buddy back where it belongs, out of sight
 
 const _b = { s: 0, d: 0 };
@@ -39,6 +47,9 @@ export class Buddy {
     this.stand = index === 0 ? 2.6 : 4.2; // m from a fallen player to pull up at
     this.sim = new BoardSim(colliders, 0);
     this.sim.obstacles = false; // friends float over the small stuff: it keeps the group together
+    this.follow = index === 0 ? 4 : 6; // m behind the player when following
+    this.mustChase = false; // true from our own fall until we are back in front
+    this.behindT = 0; // s spent following
     this.state = 'lead';
     this.down = 0;
     this.gap = this.lead; // metres ahead of the player along the trail (negative = behind)
@@ -62,6 +73,8 @@ export class Buddy {
     nearestTrail(player.x, player.z, _p);
     this.sim.reset(_p.s + this.lead);
     this.state = 'lead';
+    this.mustChase = false;
+    this.behindT = 0;
     this.gap = this.lead;
     if (this.onUp) this.onUp();
   }
@@ -81,6 +94,7 @@ export class Buddy {
       if (this.down <= 0) {
         sim.respawn();
         this.state = 'chase';
+        this.mustChase = true;
         if (this.onUp) this.onUp();
       }
       return;
@@ -105,12 +119,25 @@ export class Buddy {
       want = far > this.stand && Math.abs(along) > 1.5 ? Math.min(V_RETURN, 0.8 + (far - this.stand) * 0.8) : 0;
     } else {
       const err = gap - this.lead; // > 0: further ahead than we mean to be
-      this.state = gap < 1 ? 'chase' : 'lead';
+      if (gap >= 1) {
+        this.mustChase = false;
+        this.behindT = 0;
+      }
+      this.state = gap >= 1 ? 'lead' : this.mustChase ? 'chase' : 'follow';
       aimS = _b.s + 3.5 + Math.abs(sim.v) * 0.75;
       want = pv - err * 0.55;
       if (this.state === 'chase') want = Math.max(want, pv + V_CHASE);
-      // a stopped or distant player is waited for
-      if ((pv < 0.4 && err > -1.5) || err > 22) want = 0;
+      if (this.state === 'follow') {
+        // Passed, not left: keep station behind at their speed, and only once we have been there
+        // a while (and they are really moving) edge forward. A buddy 5 m behind would otherwise
+        // want +5 m/s: the surplus is capped.
+        this.behindT += dt;
+        const drifting = this.behindT > FOLLOW_GRACE && pv > 2;
+        const e = drifting ? err : gap + this.follow; // metres ahead of where we mean to be
+        want = pv + clamp(-e * 0.55, -3, drifting ? V_DRIFT : V_CATCH);
+        if (pv < 0.4 && gap > -this.follow - 1.5) want = 0; // they stopped: so do we
+      } else if ((pv < 0.4 && err > -1.5) || err > 22) want = 0; // a stopped or distant player is waited for
+      if (err > 22) want = 0;
       want = clamp(want, 0, V_MAX);
     }
     // steer at the aim point, keeping to our side of the tread

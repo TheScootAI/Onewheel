@@ -110,6 +110,34 @@ test('a buddy who falls gets up, catches a rider who did not wait, and takes the
   }
 });
 
+test('a rider who passes a buddy is followed for a while, not sprinted past back to the front', () => {
+  for (const speed of [7, 10.5]) {
+    const g = group(1800);
+    g.run(10, speed);
+    const b = g.buddies[0];
+    // the player "sends it": drops the buddy a few metres behind, at the same speed
+    const ps = nearestTrail(g.player.x, g.player.z, {}).s;
+    b.sim.reset(ps - 3);
+    b.sim.v = g.player.v;
+    let minGap = Infinity;
+    let maxGap = -Infinity;
+    g.run(6, speed, () => {
+      minGap = Math.min(minGap, b.gap);
+      maxGap = Math.max(maxGap, b.gap);
+    });
+    assert.ok(b.state === 'follow' && b.gap < 0 && b.gap > -15, `${speed} m/s: after 6 s the buddy is ${b.gap.toFixed(1)} m (${b.state})`);
+    assert.ok(maxGap < 1, `${speed} m/s: the buddy sprinted back in front (${maxGap.toFixed(1)} m)`);
+    assert.equal(b.mustChase, false);
+    // when you stop, a follower stops too
+    g.run(16, 0);
+    assert.ok(Math.abs(b.sim.v) < 0.3 && b.gap < 3 && b.gap > -12, `waiting ${b.gap.toFixed(1)} m`);
+    // a long time later, riding steadily, they edge back in front
+    g.run(40, speed);
+    assert.ok(b.gap > 1, `${speed} m/s: still behind after 40 s (${b.gap.toFixed(1)} m)`);
+    console.log(`  follow ${speed} m/s: gap range after pass ${minGap.toFixed(1)}..${maxGap.toFixed(1)}`);
+  }
+});
+
 test('left to themselves they come off now and then, and the group still holds together', () => {
   const g = group(100, true);
   let falls = 0;

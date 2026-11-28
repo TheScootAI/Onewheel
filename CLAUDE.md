@@ -62,7 +62,7 @@ edits to code the tests cover. A hook failure message is real: fix it, don't wor
   - **Speed, battery and distance are in the top left corner.** On a phone the left thumb
     covers the bottom left. The frame-rate readout moved to the top right to make room.
   - **Friends, not a race.** Up to two riders come along ("we are friends on an adventure
-    ride together"): a little ahead the whole time, they wait when you stop, come back to
+    ride together"): they lead a little ahead by preference but let you pass ("if I send it and get in front for a bit that is fine"), follow you a few metres behind for about ten seconds, then drift gently back in front; they wait when you stop, come back to
     you when you fall, fall off now and then themselves, and if you do not wait they get
     up, catch up and take the front again ("the closest to a race we get"). No timer, no
     positions, no score. Picked on the title screen (the "With" row; none = solo).
@@ -222,6 +222,10 @@ file downloaded once; friends' files start after the player's own). Things learn
   slow carve, and the camera rides 0.45 m higher while anyone is along (`chase.lift`,
   `FRIENDS_LIFT` in `main.js`) so they show over the rider's head. Check
   the four-place friends screenshot (`playtest`) before changing leads, sides or the lift.
+- **Behind has two reasons.** After the buddy's own fall (`mustChase`) it chases hard (`V_CHASE`)
+  until back in front. If the player just passed it, it `follow`s 4 / 6 m behind at the
+  player's speed and after `FOLLOW_GRACE` (10 s) creeps forward at most `V_DRIFT` (0.8 m/s)
+  over the player's speed. `want = pv - err * 0.55` alone would give +5 m/s at 5 m behind.
 - Measure distance to a person in metres on the ground. The trail parameter `s` is world z,
   which under-reads on a diagonal: friends "2 m away" by `s` stood 5 m off.
 - A fallen rider is not where their board stopped. Friends go to `rider.root.position`
