@@ -37,8 +37,8 @@
       #fps { position: absolute; left: max(12px, env(safe-area-inset-left)); top: 10px; font: 12px/1.4 ui-monospace, monospace; color: var(--ink); text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8); white-space: pre; display: none; }
       #air { position: absolute; top: max(17vh, 92px); left: 50%; transform: translateX(-50%); font-size: 15px; font-weight: 650; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink); text-shadow: 0 1px 10px rgba(0, 0, 0, 0.7); opacity: 0; transition: opacity 0.25s; white-space: nowrap; }
       #air.on { opacity: 1; }
-      /* touch only: on the right edge, above where the steering thumb rests */
-      #jumpBtn { position: fixed; right: max(18px, env(safe-area-inset-right)); top: 34%; width: 84px; height: 84px; margin-top: -42px; border-radius: 50%; border: 1.5px solid rgba(255, 255, 255, 0.4); background: rgba(255, 255, 255, 0.1); color: var(--ink); font: inherit; font-size: 13px; font-weight: 650; letter-spacing: 0.12em; text-transform: uppercase; display: none; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+      /* touch only: on the right edge, a little below the middle of the screen (the owner asked for it there) */
+      #jumpBtn { position: fixed; right: max(18px, env(safe-area-inset-right)); top: 58%; width: 84px; height: 84px; margin-top: -42px; border-radius: 50%; border: 1.5px solid rgba(255, 255, 255, 0.4); background: rgba(255, 255, 255, 0.1); color: var(--ink); font: inherit; font-size: 13px; font-weight: 650; letter-spacing: 0.12em; text-transform: uppercase; display: none; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
       #jumpBtn.down { background: var(--accent); color: #1a1408; border-color: transparent; }
       @media (pointer: coarse) { body.riding #jumpBtn { display: block; } }
       #sticks div { position: fixed; width: 140px; height: 140px; margin: -70px 0 0 -70px; border-radius: 50%; border: 1.5px solid rgba(255, 255, 255, 0.28); background: rgba(255, 255, 255, 0.05); display: none; pointer-events: none; }

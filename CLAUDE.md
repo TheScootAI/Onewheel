@@ -48,7 +48,8 @@ edits to code the tests cover. A hook failure message is real: fix it, don't wor
     `Input._sticks()`): left stick up/down = speed, right stick left/right = steer,
     and **nothing else**. Sticks moving the camera was tried and rejected ("nuts").
     Pinned by `tests/input.test.mjs`. Jump is Space, gamepad A or RB, and an on-screen
-    button on touch screens. Stick steering is curved (`STEER_EXPO`) because the linear
+    button on touch screens (right edge, centred a little below mid-screen: the owner
+    asked for it there). Stick steering is curved (`STEER_EXPO`) because the linear
     stick was "a tad too sensitive".
   - Wipe-outs use the full-body ragdoll, never a canned animation.
 - The owner plays on a phone held sideways (about 844 x 390 CSS px, the Low preset). The
