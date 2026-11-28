@@ -403,11 +403,76 @@ export class Sound {
     // forest bed swells slowly like wind through the canopy
     set(this.bed.g.gain, 0.026 + 0.018 * (0.5 + 0.5 * Math.sin(t * 0.23)) + 0.008 * Math.sin(t * 0.61), 0.5);
 
+    this._warn(sim, t);
+
     this.birdTimer -= dt;
     if (this.birdTimer <= 0) {
       this.birdTimer = 1.2 + Math.random() * 5;
       this._bird();
     }
+  }
+
+  /**
+   * The board's own warnings, as a real Onewheel gives them: a short beep as pushback begins,
+   * then the "haptic buzz" - the motor buzzing in pulses under your feet - once you keep
+   * leaning through it towards a nosedive, quicker and stronger the closer you get
+   * (sim.overload: 1 is the nosedive). haptics() says how hard the device should vibrate.
+   */
+  _warn(sim, t) {
+    const ctx = this.ctx;
+    if (!this.buzz) {
+      // a square wave rasped through a band-pass: the motor's buzz, not a tone
+      const o = ctx.createOscillator();
+      o.type = 'square';
+      o.frequency.value = 160;
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = 320;
+      bp.Q.value = 1.2;
+      const g = ctx.createGain(); // gain = base + lfo: pulses between silence and full
+      g.gain.value = 0;
+      const lfo = ctx.createOscillator();
+      lfo.type = 'square';
+      lfo.frequency.value = 5;
+      const depth = ctx.createGain();
+      depth.gain.value = 0;
+      lfo.connect(depth).connect(g.gain);
+      o.connect(bp).connect(g).connect(this.master);
+      o.start();
+      lfo.start();
+      this.buzz = { o, g, lfo, depth };
+      this.beepArmed = true;
+    }
+    if (sim.pushback > 0.15 && this.beepArmed && !sim.crashed) {
+      this.beepArmed = false;
+      this.beep();
+    } else if (sim.pushback < 0.05) this.beepArmed = true;
+    const level = sim.crashed ? 0 : clamp((sim.overload - 0.15) / 0.75, 0, 1);
+    this.hapticLevel = level;
+    const v = level > 0 ? 0.03 + 0.06 * level : 0;
+    const b = this.buzz;
+    b.g.gain.setTargetAtTime(v / 2, t, 0.03);
+    b.depth.gain.setTargetAtTime(v / 2, t, 0.03);
+    b.lfo.frequency.setTargetAtTime(5 + 9 * level, t, 0.1); // pulses quicken towards the nosedive
+    b.o.frequency.setTargetAtTime(150 + 40 * level, t, 0.1);
+  }
+
+  /** One short, soft beep (pushback has begun). */
+  beep() {
+    const ctx = this.ctx;
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    const o = ctx.createOscillator();
+    o.type = 'sine';
+    o.frequency.value = 1760;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(0.05, t + 0.008);
+    g.gain.setValueAtTime(0.05, t + 0.07);
+    g.gain.linearRampToValueAtTime(0, t + 0.09);
+    o.connect(g).connect(this.master);
+    o.start(t);
+    o.stop(t + 0.1);
   }
 
   _bird() {

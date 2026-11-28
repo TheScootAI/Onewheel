@@ -106,6 +106,14 @@ edits to code the tests cover. A hook failure message is real: fix it, don't wor
   loud, most quiet): `tools/soundlevel.cjs` shows that as `crest_dB`, 19 at walking pace
   against 11 for the old hiss. Tune it by the owner's ear; the tool only says it did not
   clip or vanish.
+- **Pushback beep and haptic buzz** (the owner: "When I hit pushback there should be a slight
+  beep, then haptic feedback as it approaches nosedive territory. That is what the real onewheel
+  does"). `Sound._warn()`: one soft 1.76 kHz beep when `sim.pushback` passes 0.15 (re-armed below
+  0.05), then a pulsing band-passed square-wave buzz once `sim.overload` (1 = nosedive) passes
+  0.15, pulsing 5 to 14 times a second as it climbs. `haptics()` in `main.js` vibrates the phone
+  (`navigator.vibrate`, Android only: iOS Safari has none) and rumbles a gamepad
+  (`vibrationActuator`) at the same level. Held full lean goes beep, buzz, nosedive in about 2 s.
+  Neither audio nor vibration can be checked in the cloud container.
 - **Voices** (the owner: "dialog voices for things like when people fall to make comments and
   such, or fun noises when people bonk etc. Use all the onewheel lingo"). Friends comment
   ("Yard sale!", "Send it!", "Feel that pushback? Ease off!") and everyone makes noises (ouch at

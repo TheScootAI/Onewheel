@@ -548,6 +548,26 @@ async function boot() {
     }
     present(simDt);
     sound.update(sim, simDt);
+    haptics(state === 'riding' && !sim.crashed ? clamp((sim.overload - 0.15) / 0.75, 0, 1) : 0, dt);
+  }
+
+  // The haptic buzz felt, not only heard (see Sound._warn): the phone's vibration motor where the
+  // browser has one (Android; iPhone Safari gives a page none) and a gamepad's rumble.
+  let buzzWait = 0;
+  function haptics(level, dt) {
+    buzzWait -= dt;
+    if (level <= 0 || buzzWait > 0) return;
+    const on = Math.round(40 + 50 * level);
+    const off = Math.round(140 - 90 * level);
+    buzzWait = (on + off) / 1000;
+    try {
+      if (navigator.vibrate) navigator.vibrate(on);
+      for (const gp of navigator.getGamepads ? navigator.getGamepads() : []) {
+        if (gp && gp.vibrationActuator) gp.vibrationActuator.playEffect('dual-rumble', { duration: on, strongMagnitude: 0.3 + 0.6 * level, weakMagnitude: 0.5 + 0.5 * level });
+      }
+    } catch {
+      // haptics are a nicety: never let them stop the frame
+    }
   }
 
   const timer = new THREE.Timer();

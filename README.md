@@ -101,7 +101,10 @@ chosen preset the game sheds load by itself, effects first and sharpness last, a
 remembers what worked.
 
 The board is tuned to a Onewheel GT-S: pushback from 22 mph, about 25 mph flat out, and
-a nosedive if you hold full lean through the pushback for a couple of seconds.
+a nosedive if you hold full lean through the pushback for a couple of seconds. Like the real
+board it warns you: a short beep as pushback begins, then the haptic buzz, a pulsing motor buzz
+that gets quicker and stronger as you lean on towards the nosedive. You hear it, and feel it on
+an Android phone or through a gamepad's rumble (iPhone Safari lets no web page vibrate).
 
 ## How it works
 

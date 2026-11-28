@@ -74,6 +74,11 @@ Recipes:
   The player's fall: `t.sim.crash('rock'); t.run(9, { speed: 0 })` and both friends should be
   standing a few metres up the trail, facing the rider (`run` never auto-respawns the player).
   Set `slot.buddy.nextFall = Infinity` to stop their own planned falls during a measurement.
+- **Voices**: wait until `Object.keys(t.sound.voiceLines).length` covers the riders, crash the
+  player (`t.sim.crash('rock')`) and step with `render: false` until a friend's line comes
+  (about 1.5 s), or call `t.say(...)`. CSS transitions do not advance in a headless capture, so
+  set `document.getElementById('air').style.transition = 'none'` to see the subtitle, and check
+  it clears the speed readout at 844 x 390. Hearing them is not possible here.
 - **Find a prop**: scan `t.cover.cells.map` for an instance (`cell.rock0.mats[i*16+12..14]`
   is its position) and aim `t.view` at it.
 - **Places** come every 520 m in rotation: meadow `z=496`, mountain `1040`, stream `1558`,
