@@ -1,5 +1,8 @@
 // Procedural audio (Web Audio, no samples): motor whine, tyre on dirt, wind in the
 // ears, a breathing forest bed with birdsong, and thumps for landings and crashes.
+// The one exception to "no samples" is the riders' voices (say(), chatter.js): recorded lines in
+// one mp3 sprite per character, decoded into this same graph so mute, pause, unlock() and the
+// iPhone silent-switch handling apply to them too.
 
 //
 // Getting heard on a phone (the owner: "I am not hearing sound"), none of which can be
@@ -18,6 +21,8 @@ import { clamp } from './util.js';
 
 const LEVEL = 2.4; // master gain
 const MUTE_KEY = 'tf-mute';
+const VOICE_RMS = 0.05; // speech loudness before the master gain (x LEVEL: about -18 dBFS, just over the riding mix)
+const VOICE_PEAK = 0.35; // ... and its loudest sample, so a shout stays under the grit cap's headroom
 const GRIT_CAP = 0.4; // the loudest a grain of grit may be before the master gain (0.4 x LEVEL is just under full scale)
 
 /** Half a second of silence as a WAV file (see unlock). */
@@ -111,6 +116,112 @@ export class Sound {
     }
     this.paused = false;
     this.birdTimer = 2;
+    // Voices (chatter.js decides who says what): voices.json lists, per character, a sprite file
+    // and its lines. A character's lines appear in `voiceLines` once its sprite has decoded.
+    this.voiceIndex = null; // the parsed voices.json
+    this.voiceLines = {}; // character -> { event: [{ t, d, text }] }, playable now
+    this.voiceWanted = new Set();
+    this.voiceBytes = new Map(); // character -> Promise<ArrayBuffer>, each sprite downloaded once
+    this.voiceBufs = new Map(); // character -> { buf, gain }
+  }
+
+  /**
+   * Fetch voices.json (once). Call after the title screen is up: voices are never worth a delay.
+   * A failure means a silent ride and a warning, never an error.
+   */
+  loadVoices(base) {
+    if (this.voiceLoad) return this.voiceLoad;
+    this.voiceBase = base;
+    this.voiceLoad = fetch(base + 'voices/voices.json')
+      .then((r) => {
+        if (!r.ok) throw new Error('voices.json: HTTP ' + r.status);
+        return r.json();
+      })
+      .then((index) => {
+        this.voiceIndex = index && typeof index === 'object' ? index : {};
+        this.useVoices([...this.voiceWanted]);
+      })
+      .catch((err) => console.warn('voices unavailable:', err));
+    return this.voiceLoad;
+  }
+
+  /** The characters on this ride (the player's and the friends'): download their sprites if not yet. */
+  useVoices(names) {
+    for (const n of names) if (n) this.voiceWanted.add(n);
+    const index = this.voiceIndex;
+    if (!index) return;
+    for (const n of this.voiceWanted) {
+      const entry = index[n];
+      if (!entry || !entry.file || this.voiceBytes.has(n)) continue;
+      const bytes = fetch(this.voiceBase + entry.file).then((r) => {
+        if (!r.ok) throw new Error(entry.file + ': HTTP ' + r.status);
+        return r.arrayBuffer();
+      });
+      this.voiceBytes.set(n, bytes);
+      bytes.then(() => this._decodeVoices()).catch((err) => console.warn(`voice for ${n} unavailable:`, err));
+    }
+  }
+
+  /** Decode every downloaded sprite once there is a context to decode with (after the Ride tap). */
+  _decodeVoices() {
+    const ctx = this.ctx;
+    if (!ctx || !this.voiceIndex) return;
+    for (const [n, bytes] of this.voiceBytes) {
+      if (this.voiceBufs.has(n)) continue;
+      this.voiceBufs.set(n, null); // decoding
+      bytes
+        .then((ab) => new Promise((ok, fail) => ctx.decodeAudioData(ab, ok, fail))) // the callback form: older Safari has no promise
+        .then((buf) => {
+          // one loudness for every speaker, whatever level the takes came in at
+          const d = buf.getChannelData(0);
+          let sum = 0;
+          let cnt = 0;
+          let peak = 0;
+          for (let i = 0; i < d.length; i++) {
+            const a = Math.abs(d[i]);
+            if (a > peak) peak = a;
+            if (a > 0.01) {
+              sum += a * a;
+              cnt++;
+            }
+          }
+          const rms = cnt ? Math.sqrt(sum / cnt) : 0;
+          const gain = rms > 0 ? Math.min(VOICE_RMS / rms, VOICE_PEAK / peak) : 0;
+          this.voiceBufs.set(n, { buf, gain });
+          this.voiceLines[n] = (this.voiceIndex[n] && this.voiceIndex[n].lines) || {};
+        })
+        .catch((err) => console.warn(`voice for ${n} could not be decoded:`, err));
+    }
+  }
+
+  /**
+   * Play one line from a character's sprite: `line` is { character, t, d } (chatter.js).
+   * `pan` -1..1 is where the speaker is, left to right of the camera; `near` 0..1 how close.
+   * @returns whether it was scheduled (false while sound is held back, paused or not loaded)
+   */
+  say(line, pan = 0, near = 1) {
+    const ctx = this.ctx;
+    const v = this.voiceBufs.get(line.character);
+    if (!ctx || ctx.state !== 'running' || this.paused || !v) return false;
+    const t0 = ctx.currentTime + 0.02;
+    const d = Math.min(line.d, Math.max(0, v.buf.duration - line.t));
+    if (!(d > 0)) return false;
+    const src = ctx.createBufferSource();
+    src.buffer = v.buf;
+    const g = ctx.createGain();
+    const level = v.gain * (0.35 + 0.65 * clamp(near, 0, 1));
+    const ramp = 0.008; // no click at either end of a segment
+    g.gain.setValueAtTime(0, t0);
+    g.gain.linearRampToValueAtTime(level, t0 + ramp);
+    g.gain.setValueAtTime(level, t0 + Math.max(ramp, d - ramp));
+    g.gain.linearRampToValueAtTime(0, t0 + d);
+    const panner = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
+    if (panner) {
+      panner.pan.value = clamp(pan, -1, 1) * 0.7; // never hard in one ear
+      src.connect(g).connect(panner).connect(this.master);
+    } else src.connect(g).connect(this.master);
+    src.start(t0, line.t, d + 0.01);
+    return true;
   }
 
   /**
@@ -238,6 +349,7 @@ export class Sound {
     });
     mf.connect(mg).connect(master);
     this.unlock();
+    this._decodeVoices();
   }
 
   toggleMute() {

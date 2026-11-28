@@ -1,0 +1,205 @@
+// Who says what on the ride: the friends' comments ("Whoa, nosedive! You good?") and everyone's
+// own noises (an "oof" at a wipe-out, a "hup" on a bonk, a "whoo" after big air). The owner:
+// "dialog voices for things like when people fall to make comments and such, or fun noises
+// when people bonk etc. Use all the onewheel lingo."
+//
+// This only decides; audio.js plays and main.js shows the subtitle. No three.js, no DOM
+// (tests/chatter.test.mjs drives it headless). The recorded lines come from
+// public/assets/voices/voices.json (made by tools/voices.mjs): per character, per event, a list of
+// variants `{ t, d, text }`, `d` being how long the speaker is busy.
+//
+// Rules, all to keep it sparse: the tyre on dirt is the sound the owner loves, and chatter
+// must not bury it.
+//   * one speaker at a time: nothing starts while a line is playing
+//   * priority: falls > water > bonk / air > passed / chase / pushback / start. A new event drops
+//     pending ones of lower priority, and is itself dropped if something higher is waiting
+//   * a quiet gap after every spoken line, longer for the small stuff, and a cooldown per event
+//   * the player's own character only makes noises (ouch / hup / whoo); the friends talk
+//   * a friend more than HEAR_DIST metres away, or lying on the ground, says nothing
+//     (except their own ouch and selfFall)
+//   * never the same variant twice in a row for one character and event
+//   * nothing at all unless riding (menu and pause clear the queue)
+//   * everything is decided when the line is due, not when the event happened: who is near,
+//     who is down and who is still riding along can change in a second and a half
+
+import { makeRng } from './util.js';
+
+export const HEAR_DIST = 40; // m: a friend further away than this does not comment
+export const NONVERBAL = new Set(['ouch', 'hup', 'whoo']);
+export const EVENTS = ['otherFall', 'otherWater', 'selfFall', 'otherBonk', 'otherAir', 'passed', 'chase', 'pushback', 'start', 'ouch', 'hup', 'whoo'];
+
+const P_FALL = 4;
+const P_WATER = 3;
+const P_TRICK = 2;
+const P_CHAT = 1;
+
+const REACT_DELAY = 1.5; // s after a crash before someone comments
+const OUCH_WINDOW = 0.5; // s an ouch may wait for a free moment; later than that it is dropped
+const QUIET = { [P_FALL]: 0.3, [P_WATER]: 0.3, [P_TRICK]: 5, [P_CHAT]: 7 }; // s of silence a spoken line needs after the last one
+const AIR_MIN = 0.6; // s of air that counts as big
+// per event: probability an occurrence is commented on, and s before that event may be said again
+const P_HUP = 0.35;
+const P_OTHER_BONK = 0.3;
+const P_WHOO = 0.55;
+const P_OTHER_AIR = 0.5;
+const P_SELF_FALL = 0.45; // a fallen friend comments on it themselves...
+const P_NOBODY = 0.2; // ... or nobody does
+const COOLDOWN = { hup: 5, otherBonk: 8, whoo: 5, otherAir: 10, passed: 30, chase: 25, pushback: 45, start: 0, ouch: 0, selfFall: 0, otherFall: 0, otherWater: 0 };
+
+export class Chatter {
+  /**
+   * @param bank { character: { event: [{ t, d, text }] } }: the lines that can be played now
+   *   (audio.js adds a character once its sprite has decoded). Gaps mean "no line".
+   */
+  constructor(bank = {}, seed = 1) {
+    this.bank = bank;
+    this.rng = makeRng(seed);
+    this.now = 0;
+    this.busyUntil = 0; // nobody starts before this
+    this.quietFrom = -Infinity; // when the last spoken line ended
+    this.queue = [];
+    this.last = new Map(); // character:event -> last variant
+    this.said = new Map(); // event -> time last said (cooldowns)
+    this.ctx = null;
+  }
+
+  /**
+   * Something happened. `who` is 'player' or a friend slot (0, 1).
+   *   { type: 'crash', who, cause }  { type: 'bonk', who }  { type: 'air', who, airTime }
+   *   { type: 'passed', who }  { type: 'chase', who }  { type: 'pushback' }  { type: 'start' }
+   */
+  event(ev) {
+    const r = this.rng;
+    const t = this.now;
+    switch (ev.type) {
+      case 'crash': {
+        const water = ev.cause === 'water';
+        const prio = water ? P_WATER : P_FALL;
+        this._drop(P_TRICK + 1); // whatever trick was about to be cheered no longer happened
+        this._add({ at: t, until: t + OUCH_WINDOW, prio, speaker: ev.who, event: 'ouch' });
+        if (ev.who === 'player') this._add({ at: t + REACT_DELAY, until: t + REACT_DELAY + 3, prio, speaker: 'friend', event: water ? 'otherWater' : 'otherFall', about: 'player' });
+        else {
+          const x = r();
+          if (x < P_SELF_FALL) this._add({ at: t + REACT_DELAY, until: t + REACT_DELAY + 3, prio, speaker: ev.who, event: 'selfFall' });
+          else if (x < 1 - P_NOBODY) this._add({ at: t + REACT_DELAY, until: t + REACT_DELAY + 3, prio, speaker: 'friend', event: water ? 'otherWater' : 'otherFall', about: ev.who });
+        }
+        break;
+      }
+      case 'bonk':
+        if (r() < P_HUP) this._add({ at: t, until: t + 0.4, prio: P_TRICK, speaker: ev.who, event: 'hup' });
+        if (r() < P_OTHER_BONK) this._add({ at: t + 0.6, until: t + 2, prio: P_TRICK, speaker: 'friend', event: 'otherBonk', about: ev.who });
+        break;
+      case 'air':
+        if (!(ev.airTime >= AIR_MIN)) break;
+        if (r() < P_WHOO) this._add({ at: t, until: t + 0.5, prio: P_TRICK, speaker: ev.who, event: 'whoo' });
+        if (r() < P_OTHER_AIR) this._add({ at: t + 0.5, until: t + 2.5, prio: P_TRICK, speaker: 'friend', event: 'otherAir', about: ev.who });
+        break;
+      case 'passed':
+      case 'chase':
+        this._add({ at: t, until: t + 3, prio: P_CHAT, speaker: ev.who, event: ev.type });
+        break;
+      case 'pushback':
+        this._add({ at: t, until: t + 3, prio: P_CHAT, speaker: 'friend', event: 'pushback', about: 'player' });
+        break;
+      case 'start':
+        // late enough for the sprite to have decoded after the Ride tap
+        this._add({ at: t + 2.5, until: t + 8, prio: P_CHAT, speaker: 'friend', event: 'start' });
+        break;
+    }
+  }
+
+  /**
+   * Advance by dt seconds of game time and return the line to play now, or null.
+   * @param s { riding, player: character id, friends: [id or ''] per slot, dist: [m] per slot, down: [bool] per slot }
+   * @returns { character, event, variant, who, t, d, text } or null
+   */
+  update(dt, s) {
+    this.now += dt;
+    this.ctx = s;
+    if (!s.riding) {
+      this.queue.length = 0;
+      return null;
+    }
+    const now = this.now;
+    this.queue = this.queue.filter((q) => q.until >= now);
+    if (now < this.busyUntil) return null;
+    for (let i = 0; i < this.queue.length; i++) {
+      const q = this.queue[i];
+      if (q.at > now) continue;
+      const verbal = !NONVERBAL.has(q.event);
+      if (verbal && now - this.quietFrom < QUIET[q.prio]) continue;
+      if (now - (this.said.get(q.event) ?? -Infinity) < COOLDOWN[q.event]) {
+        this.queue.splice(i--, 1);
+        continue;
+      }
+      const who = q.speaker === 'friend' ? this._pickFriend(q) : this._can(q.speaker, q.event) ? q.speaker : null;
+      if (who == null) {
+        this.queue.splice(i--, 1);
+        continue;
+      }
+      this.queue.splice(i, 1);
+      const character = this._character(who);
+      const list = this.bank[character][q.event];
+      const variant = this._variant(character, q.event, list.length);
+      const line = list[variant];
+      const d = Math.max(0.2, +line.d || 1);
+      this.said.set(q.event, now);
+      this.busyUntil = now + d + 0.25;
+      if (verbal) this.quietFrom = now + d;
+      return { character, event: q.event, variant, who, t: +line.t || 0, d, text: verbal ? line.text || '' : '' };
+    }
+    return null;
+  }
+
+  /** The speaker is busy talking right now. */
+  get speaking() {
+    return this.now < this.busyUntil;
+  }
+
+  _add(item) {
+    // a higher priority waiting: this one would never get its turn
+    if (this.queue.some((q) => q.prio > item.prio)) return;
+    this._drop(item.prio);
+    // only one of each event waits at a time
+    if (this.queue.some((q) => q.event === item.event && q.speaker === item.speaker)) return;
+    this.queue.push(item);
+    this.queue.sort((a, b) => b.prio - a.prio || a.at - b.at);
+  }
+  _drop(below) {
+    this.queue = this.queue.filter((q) => q.prio >= below);
+  }
+
+  _character(who) {
+    const s = this.ctx;
+    return who === 'player' ? s.player : (s.friends && s.friends[who]) || '';
+  }
+
+  /** Can `who` say `event` now: they exist, have the line, are near enough and, unless it is about their own fall, up. */
+  _can(who, event) {
+    const s = this.ctx;
+    const character = this._character(who);
+    const list = character && this.bank[character] && this.bank[character][event];
+    if (!Array.isArray(list) || !list.length) return false;
+    if (who === 'player') return NONVERBAL.has(event); // the player's own character only makes noises
+    if (!((s.dist && s.dist[who]) <= HEAR_DIST)) return false;
+    return event === 'ouch' || event === 'selfFall' || !(s.down && s.down[who]);
+  }
+
+  /** A friend to comment on `q.about`: any who can, never the one it is about. */
+  _pickFriend(q) {
+    const n = (this.ctx.friends || []).length;
+    const ok = [];
+    for (let i = 0; i < n; i++) if (i !== q.about && this._can(i, q.event)) ok.push(i);
+    if (!ok.length) return null;
+    return ok[Math.floor(this.rng() * ok.length) % ok.length];
+  }
+
+  _variant(character, event, n) {
+    const key = character + ':' + event;
+    const prev = this.last.get(key);
+    let v = Math.floor(this.rng() * n) % n;
+    if (n > 1 && v === prev) v = (v + 1 + Math.floor(this.rng() * (n - 1))) % n;
+    this.last.set(key, v);
+    return v;
+  }
+}
