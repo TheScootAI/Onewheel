@@ -70,7 +70,7 @@ export class Rider {
     const jacket = new THREE.MeshStandardMaterial({ color: 0xc8501e, roughness: 0.85 });
     const pants = new THREE.MeshStandardMaterial({ color: 0x323d52, roughness: 0.92 });
     const shoe = new THREE.MeshStandardMaterial({ color: 0x1a1a1c, roughness: 0.8 });
-    const sole = new THREE.MeshStandardMaterial({ color: 0xd8d4c8, roughness: 0.9 });
+    const sole = new THREE.MeshStandardMaterial({ color: 0x2b2622, roughness: 0.95 }); // dark gum rubber
     const glove = new THREE.MeshStandardMaterial({ color: 0x18191b, roughness: 0.8 });
     const helmet = new THREE.MeshStandardMaterial({ color: 0xe9e6dc, roughness: 0.35 });
     const pack = new THREE.MeshStandardMaterial({ color: 0x23272b, roughness: 0.9 });

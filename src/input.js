@@ -109,13 +109,15 @@ export class Input {
     for (const gp of pads) {
       if (!gp) continue;
       const dz = (v) => (Math.abs(v) < 0.12 ? 0 : (v - Math.sign(v) * 0.12) / 0.88);
-      steer += dz(gp.axes[0] || 0);
+      // left stick: up / down = speed, left / right = look around
+      // right stick: left / right = steer, up / down = camera height
       thr += -dz(gp.axes[1] || 0);
+      steer += dz(gp.axes[2] || 0);
       // triggers as throttle / brake too
       const rt = gp.buttons[7] ? gp.buttons[7].value : 0;
       const lt = gp.buttons[6] ? gp.buttons[6].value : 0;
       thr += rt - lt;
-      this.orbitX -= dz(gp.axes[2] || 0) * 0.04;
+      this.orbitX -= dz(gp.axes[0] || 0) * 0.04;
       this.orbitY += dz(gp.axes[3] || 0) * 0.03;
       const pressed = (i) => gp.buttons[i] && gp.buttons[i].pressed;
       const edge = (i, name) => {

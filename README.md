@@ -25,7 +25,7 @@ npm run build    # static site in dist/
 | `R` | Reset onto the trail |
 | `M` / `P` / `U` / `F` | Mute / pause / mph↔km/h / frame-rate readout |
 | Touch | Left thumb leans and carves, right thumb looks around |
-| Gamepad | Left stick or triggers to ride, right stick to look |
+| Gamepad | Left stick: up/down speed, left/right look around. Right stick: left/right steer, up/down camera height. Triggers also accelerate / brake |
 
 The Detail buttons on the title screen switch between four quality presets.
 
