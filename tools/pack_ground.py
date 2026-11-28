@@ -4,6 +4,8 @@
 
   <name>_col.webp  RGB = albedo with ambient occlusion baked in, A = height
   <name>_nrm.webp  R,G = tangent-space normal x,y (OpenGL convention), B = roughness
+  lite/<same names>  at most 1024 px and stronger compression, for the Low and Medium
+                     presets (phones): about 2.9 MB for the four layers instead of 10.8 MB
 
 Sources (CC0, polyhaven.com): forest_leaves_04, forest_ground_04, leaves_forest_ground,
 forrest_ground_01.
@@ -18,6 +20,8 @@ LAYERS = {  # output name -> (Poly Haven id, resolution)
     "leaves": ("leaves_forest_ground", "1k"),
     "grass": ("forrest_ground_01", "1k"),
 }
+
+LITE_SIZE = 1024
 
 src, out = Path(sys.argv[1]), Path(sys.argv[2])
 out.mkdir(parents=True, exist_ok=True)
@@ -36,3 +40,9 @@ for name, (pid, res) in LAYERS.items():
     col.save(out / f"{name}_col.webp", quality=82, method=6, alpha_quality=85)
     nrm.save(out / f"{name}_nrm.webp", quality=88, method=6)
     print(name, col.size, (out / f"{name}_col.webp").stat().st_size // 1024, "KB +", (out / f"{name}_nrm.webp").stat().st_size // 1024, "KB")
+    lite = out / "lite"
+    lite.mkdir(exist_ok=True)
+    px = min(LITE_SIZE, col.size[0])
+    col.resize((px, px), Image.LANCZOS).save(lite / f"{name}_col.webp", quality=70, method=6, alpha_quality=70)
+    nrm.resize((px, px), Image.LANCZOS).save(lite / f"{name}_nrm.webp", quality=78, method=6)
+    print("  lite", px, (lite / f"{name}_col.webp").stat().st_size // 1024, "KB +", (lite / f"{name}_nrm.webp").stat().st_size // 1024, "KB")

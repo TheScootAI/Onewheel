@@ -1,11 +1,13 @@
 // Detail presets. Everything expensive scales from here: shadow map, how far real
 // tree meshes are drawn before switching to impostors, vegetation density, MSAA.
+// `ground` picks the ground texture set: 'lite' is a quarter of the download (see
+// tools/pack_ground.py), which is what a phone on Low or Medium gets.
 
 const PRESETS = {
-  low: { shadowSize: 1024, shadowRadius: 30, fogDensity: 0.0085, lod0: 15, lod1: 40, lodBand: 8, cap0: 80, cap1: 300, capImp: 12000, treeRange: 220, treeDensity: 0.52, coverRange: 26, coverDensity: 0.4, msaa: 0, bloom: false, rays: 0, parallax: false, maxPixelRatio: 1 },
-  medium: { shadowSize: 2048, shadowRadius: 40, fogDensity: 0.0072, lod0: 21, lod1: 56, lodBand: 9, cap0: 120, cap1: 500, capImp: 18000, treeRange: 280, treeDensity: 0.58, coverRange: 36, coverDensity: 0.7, msaa: 2, bloom: true, rays: 18, parallax: true, maxPixelRatio: 1.25 },
-  high: { shadowSize: 2048, shadowRadius: 48, fogDensity: 0.0062, lod0: 26, lod1: 72, lodBand: 10, cap0: 160, cap1: 700, capImp: 24000, treeRange: 340, treeDensity: 0.62, coverRange: 46, coverDensity: 1, msaa: 4, bloom: true, rays: 28, parallax: true, maxPixelRatio: 1.5 },
-  ultra: { shadowSize: 4096, shadowRadius: 58, fogDensity: 0.0055, lod0: 34, lod1: 92, lodBand: 12, cap0: 240, cap1: 1100, capImp: 32000, treeRange: 400, treeDensity: 0.66, coverRange: 60, coverDensity: 1.3, msaa: 4, bloom: true, rays: 40, parallax: true, maxPixelRatio: 2 },
+  low: { ground: 'lite', shadowSize: 1024, shadowRadius: 30, fogDensity: 0.0085, lod0: 15, lod1: 40, lodBand: 8, cap0: 80, cap1: 300, capImp: 12000, treeRange: 220, treeDensity: 0.52, coverRange: 26, coverDensity: 0.4, msaa: 0, bloom: false, rays: 0, parallax: false, maxPixelRatio: 1 },
+  medium: { ground: 'lite', shadowSize: 2048, shadowRadius: 40, fogDensity: 0.0072, lod0: 21, lod1: 56, lodBand: 9, cap0: 120, cap1: 500, capImp: 18000, treeRange: 280, treeDensity: 0.58, coverRange: 36, coverDensity: 0.7, msaa: 2, bloom: true, rays: 18, parallax: true, maxPixelRatio: 1.25 },
+  high: { ground: 'full', shadowSize: 2048, shadowRadius: 48, fogDensity: 0.0062, lod0: 26, lod1: 72, lodBand: 10, cap0: 160, cap1: 700, capImp: 24000, treeRange: 340, treeDensity: 0.62, coverRange: 46, coverDensity: 1, msaa: 4, bloom: true, rays: 28, parallax: true, maxPixelRatio: 1.5 },
+  ultra: { ground: 'full', shadowSize: 4096, shadowRadius: 58, fogDensity: 0.0055, lod0: 34, lod1: 92, lodBand: 12, cap0: 240, cap1: 1100, capImp: 32000, treeRange: 400, treeDensity: 0.66, coverRange: 60, coverDensity: 1.3, msaa: 4, bloom: true, rays: 40, parallax: true, maxPixelRatio: 2 },
 };
 
 export function pickQuality(params) {

@@ -30,7 +30,8 @@ outputs; change the script's table and re-run it, so the asset set stays reprodu
 2. Add it to `LAYERS` in `tools/pack_ground.py`, then
    `python3 -I tools/pack_ground.py <download dir> public/assets/ground`.
    Output per layer: `<name>_col.webp` (albedo with AO baked in, height in alpha) and
-   `<name>_nrm.webp` (normal x,y + roughness in blue).
+   `<name>_nrm.webp` (normal x,y + roughness in blue), plus the same two files under
+   `lite/` (1024 px, stronger compression) that the Low and Medium presets load.
 3. The terrain shader blends exactly four layers (`GROUND_LAYERS` in
    `src/world/terrain.js`, a `vec4` of weights). Replacing one is a table edit. Adding a
    fifth means widening the weight vector and the height blend, and two more texture

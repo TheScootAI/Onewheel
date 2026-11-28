@@ -49,7 +49,9 @@ async function boot() {
   const camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, 0.12, 1600);
   const env = new Environment(scene, renderer, quality);
 
-  // Start every download now; each is awaited where it is first needed.
+  // Downloads are ordered so the title screen appears as early as possible: tree and
+  // ground textures first (the scene cannot be drawn without them), then the rider
+  // character and the scanned props, which arrive while the menu is already up.
   // Rider characters are cached by name: each is downloaded and built at most once.
   // (Some static hosts refuse to serve .glb, so builds may give the files a suffix.)
   const riderSkins = new Map();
@@ -64,18 +66,16 @@ async function boot() {
     /* storage may be unavailable */
   }
   if (!document.querySelector(`#riderPick button[data-r="${firstRider}"]`)) firstRider = DEFAULT_RIDER;
-  if (firstRider !== 'mannequin') loadRiderSkin(firstRider).catch(() => {}); // handled where it is awaited
   const loader = new THREE.TextureLoader();
   const A = import.meta.env.BASE_URL + 'assets/';
   const grassCardTexture = loader.loadAsync(A + 'grass_card.webp');
+  const G = A + (quality.ground === 'lite' ? 'ground/lite/' : 'ground/');
   const groundTextures = Promise.all(
     GROUND_LAYERS.map(async ({ name }) => {
-      const [col, nrm] = await Promise.all([loader.loadAsync(`${A}ground/${name}_col.webp`), loader.loadAsync(`${A}ground/${name}_nrm.webp`)]);
+      const [col, nrm] = await Promise.all([loader.loadAsync(`${G}${name}_col.webp`), loader.loadAsync(`${G}${name}_nrm.webp`)]);
       return [name, { col, nrm }];
     }),
   ).then(Object.fromEntries);
-  const props = loadProps(A + 'props/', loader);
-  props.catch(() => {}); // handled where it is awaited
 
   hud.progress(0.05, 'Growing the forest');
   await nextFrame();
@@ -96,8 +96,11 @@ async function boot() {
   hud.progress(0.85, 'Scattering ferns and stones');
   await nextFrame();
   const cover = new GroundCover(scene, { grassCard: await grassCardTexture }, quality);
-  // the scanned props are a nicety: never let a failed download stop the ride
-  await props.then((p) => cover.addProps(p)).catch((err) => console.warn('scanned props unavailable:', err));
+  // The scanned props are a nicety: they start downloading only now, so they do not
+  // compete with the textures above, and the ride never waits for them or fails with them.
+  const propsDone = loadProps(A + 'props/', loader)
+    .then((p) => cover.addProps(p))
+    .catch((err) => console.warn('scanned props unavailable:', err));
 
   // --- rider + board
   const sim = new BoardSim([forest, cover], startS);
@@ -126,7 +129,9 @@ async function boot() {
       b.blur(); // so Enter / Space start the ride instead of pressing this button again
     });
   }
-  await setRider(firstRider);
+  const riderDone = setRider(firstRider); // the mannequin stands in until the character arrives
+  // headless screenshots (?frames=N) stop the loop after N frames, so they need the complete scene first
+  if (params.has('frames')) await Promise.all([propsDone, riderDone]);
 
   const dust = new Dust(scene);
   const chase = new ChaseCamera(camera, forest);

@@ -162,7 +162,15 @@ budget in `tools/build_props.mjs` for this reason.
   that id when you hand over a link, and ask for it when the owner reports that a change
   "is not there". Other assets keep plain names: a regenerated texture can be stale for up
   to ten minutes.
-- **Never put a time limit on a download.** A first visit fetches about 22 MB (ground
+- **Load order is a feature.** Only tree photos and ground textures block the title
+  screen; the rider character and the scanned props start downloading after those and
+  arrive while the menu is up (`propsDone` / `riderDone` in `main.js`; with `?frames=N`
+  boot waits for them so screenshots show the whole scene). Low and Medium load
+  `ground/lite/` (1024 px, 2.9 MB) instead of `ground/` (10.8 MB); `quality.ground`
+  picks. Measured at 4 Mbps on a phone-sized Low session: menu after 19 s and 7 MB,
+  down from 50 s and 21 MB. Re-measure with a throttled connection before adding
+  anything to the blocking set.
+- **Never put a time limit on a download.** A first visit used to fetch about 22 MB (ground
   11 MB, props 4.5 MB, rider 2.5 MB, tree photos 3 MB). The boot sequence once gave up on
   tree textures after 30 s and the GitHub page died on a phone with "timed out loading
   tree textures" while the artifact, already cached, was fine. `texturesReady()` now
