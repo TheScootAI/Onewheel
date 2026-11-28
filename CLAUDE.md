@@ -46,6 +46,11 @@ edits to code the tests cover. A hook failure message is real: fix it, don't wor
     button on touch screens. Stick steering is curved (`STEER_EXPO`) because the linear
     stick was "a tad too sensitive".
   - Wipe-outs use the full-body ragdoll, never a canned animation.
+- **The trail has to read at a glance.** The owner could not see it when the tread was
+  only slightly paler than the forest floor. It is now a pale dirt ribbon with a darker
+  shoulder (`terrain.js`), grass keeps 0.4 m clear of the edge (`groundcover.js`) and
+  the camera sits high enough to see the trail past the rider (`camera.js` `rise`).
+  Check the four-place phone-preset screenshot before changing ground colours.
 - "Much better graphics" is a standing goal. Real scanned assets beat procedural
   stand-ins; see `add-scanned-asset`.
 

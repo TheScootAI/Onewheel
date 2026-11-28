@@ -365,10 +365,11 @@ export class GroundCover {
     // grass cards: thick in clearings and along the sunny trail verge, thin under canopy
     const nGrass = Math.round((26 + open * 300) * d);
     for (let i = 0; i < nGrass; i++) {
-      if (!spot(TRAIL_HALF_WIDTH + 0.12)) continue;
+      // a clear margin beside the tread: blades leaning over the edge hid the trail
+      if (!spot(TRAIL_HALF_WIDTH + 0.45)) continue;
       const ad = Math.abs(_nt.d);
-      const verge = 1 - smoothstep(1.0, 3.5, ad);
-      if (rng() > 0.25 + open * 0.75 + verge * 0.45) continue;
+      const verge = 1 - smoothstep(1.3, 3.5, ad);
+      if (rng() > 0.25 + open * 0.75 + verge * 0.3) continue;
       const h = (0.28 + rng() * 0.42) * (0.7 + open * 0.6) * (1 - verge * 0.35 * (ad < 1.4 ? 1 : 0));
       const w = 0.55 + rng() * 0.5;
       v.y -= 0.03;
@@ -405,9 +406,9 @@ export class GroundCover {
       // scanned grass clumps close up, wherever the cards say there is grass
       const nClump = Math.round((10 + open * 70) * d);
       for (let i = 0; i < nClump; i++) {
-        if (!spot(TRAIL_HALF_WIDTH + 0.1)) continue;
-        const verge = 1 - smoothstep(1.0, 3.5, Math.abs(_nt.d));
-        if (rng() > 0.2 + open * 0.8 + verge * 0.5) continue;
+        if (!spot(TRAIL_HALF_WIDTH + 0.4)) continue;
+        const verge = 1 - smoothstep(1.3, 3.5, Math.abs(_nt.d));
+        if (rng() > 0.2 + open * 0.8 + verge * 0.35) continue;
         v.y -= 0.01;
         yawQ(rng() * 6.283);
         const sc = 1.5 + rng() * 1.6;

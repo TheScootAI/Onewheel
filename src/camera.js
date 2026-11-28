@@ -17,7 +17,7 @@ export class ChaseCamera {
     this.orbitHold = 0;
     this.distBase = 3.7;
     this.dist = 3.7;
-    this.rise = 0.38; // camera height above the point it looks at
+    this.rise = 0.62; // camera height above the point it looks at: high enough to see the trail past the rider
     this.target = new THREE.Vector3();
     this.pos = new THREE.Vector3();
     this.shake = 0;

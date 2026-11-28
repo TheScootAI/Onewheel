@@ -179,8 +179,9 @@ vec4 owHeightBlend(vec4 w, vec4 h) {
 
     // --- where each layer belongs: x = trail distance, y = openness, z = biome
     float td = abs(vLand.x);
-    float edge = ${TRAIL_HALF_WIDTH.toFixed(2)} + (nzS.r - 0.5) * 0.45 + (nzM.g - 0.5) * 0.3;
-    float tread = 1.0 - smoothstep(edge - 0.22, edge + 0.3, td);
+    // the tread must read at a glance from a low camera: a fairly clean edge ...
+    float edge = ${TRAIL_HALF_WIDTH.toFixed(2)} + (nzS.r - 0.5) * 0.26 + (nzM.g - 0.5) * 0.2;
+    float tread = 1.0 - smoothstep(edge - 0.16, edge + 0.2, td);
     float verge = (1.0 - smoothstep(1.0, 4.0, td)) * 0.22;
     float grassy = smoothstep(0.42, 0.62, nzM.g * 0.55 + nzL.r * 0.35 + nzS.g * 0.25 + vLand.y * 0.55 - 0.08 + verge);
     float leafy = smoothstep(0.05, 0.4, vLand.z + (nzM.b - 0.5) * 0.5);
@@ -206,13 +207,18 @@ vec4 owHeightBlend(vec4 w, vec4 h) {
     vec4 n0 = vec4(0.5, 0.5, 1.0, 1.0), n1 = n0, n2 = n0, n3 = n0;
     ${sampleAll('n', 'tNrm')}
 
-    vec3 col = c0.rgb * b.x + c1.rgb * b.y + c2.rgb * b.z + c3.rgb * b.w * vec3(1.38, 1.3, 1.2);
+    // ... pale, dry, packed dirt against the darker forest floor ...
+    vec3 col = c0.rgb * b.x + c1.rgb * b.y + c2.rgb * b.z + c3.rgb * b.w * vec3(1.82, 1.69, 1.48);
     // large-scale variation so the photo repeats never line up: damp hollows, sun-dried rises
-    col *= 0.78 + 0.5 * nzL.g;
+    // (much less of it on the tread, which should stay one readable ribbon)
+    col *= mix(0.78 + 0.5 * nzL.g, 0.96 + 0.12 * nzL.g, b.w);
     col = mix(col, col * vec3(0.72, 0.7, 0.66), smoothstep(0.55, 0.8, nzM.r) * (1.0 - tread) * 0.6);
+    // ... and a darker, damper shoulder just outside it, where feet and wheels never go
+    float shoulder = smoothstep(edge - 0.1, edge + 0.25, td) * (1.0 - smoothstep(edge + 0.5, edge + 1.7, td));
+    col *= 1.0 - 0.22 * shoulder;
     // worn centre line of the tread is a touch paler and smoother
     float worn = tread * (1.0 - smoothstep(0.0, 0.5, td));
-    col *= 1.0 + 0.1 * worn;
+    col *= 1.0 + 0.12 * worn;
     diffuseColor.rgb *= col;
 
     vec3 nb = n0.xyz * b.x + n1.xyz * b.y + n2.xyz * b.z + n3.xyz * b.w;
@@ -227,7 +233,7 @@ vec4 owHeightBlend(vec4 w, vec4 h) {
       .replace('#include <normal_fragment_maps>', `normal = normalize(mat3(viewMatrix) * owGroundN);`);
   };
   if (quality.parallax) mat.defines = { ...mat.defines, OW_PARALLAX: '' };
-  mat.customProgramCacheKey = () => 'ow-terrain' + (quality.parallax ? '-p' : '');
+  mat.customProgramCacheKey = () => 'ow-terrain2' + (quality.parallax ? '-p' : '');
   return mat;
 }
 
