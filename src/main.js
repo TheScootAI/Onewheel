@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { pickQuality, saveQuality } from './quality.js';
 import { Environment, installShaderPatches, shared } from './world/env.js';
-import { Terrain, makeTerrainMaterial } from './world/terrain.js';
+import { Terrain, makeTerrainMaterial, GROUND_LAYERS } from './world/terrain.js';
 import { trailX, nearestTrail } from './world/land.js';
 import { buildPrototypes, texturesReady } from './world/trees.js';
 import { Forest } from './world/forest.js';
@@ -45,7 +45,13 @@ async function boot() {
   // Start every download now; each is awaited where it is first needed.
   const loader = new THREE.TextureLoader();
   const A = import.meta.env.BASE_URL + 'assets/';
-  const groundTextures = Promise.all(['dirt_color.jpg', 'dirt_normal.jpg', 'grass.jpg', 'grass_card.webp'].map((f) => loader.loadAsync(A + f)));
+  const grassCardTexture = loader.loadAsync(A + 'grass_card.webp');
+  const groundTextures = Promise.all(
+    GROUND_LAYERS.map(async ({ name }) => {
+      const [col, nrm] = await Promise.all([loader.loadAsync(`${A}ground/${name}_col.webp`), loader.loadAsync(`${A}ground/${name}_nrm.webp`)]);
+      return [name, { col, nrm }];
+    }),
+  ).then(Object.fromEntries);
   const rockAssets = loadRockAssets(A, loader);
   rockAssets.catch(() => {}); // handled where it is awaited
 
@@ -60,14 +66,13 @@ async function boot() {
 
   hud.progress(0.62, 'Laying the trail');
   await nextFrame();
-  const [dirt, dirtNormal, grass, grassCard] = await groundTextures;
-  const terrain = new Terrain(scene, makeTerrainMaterial({ dirt, dirtNormal, grass }, renderer));
+  const terrain = new Terrain(scene, makeTerrainMaterial(await groundTextures, renderer, quality));
   const startS = +(params.get('z') || 0);
   terrain.update(trailX(startS), startS, true);
 
   hud.progress(0.85, 'Scattering ferns and stones');
   await nextFrame();
-  const cover = new GroundCover(scene, { grassCard }, quality, protos[0].barkMat);
+  const cover = new GroundCover(scene, { grassCard: await grassCardTexture }, quality, protos[0].barkMat);
   // rocks are a nicety: never let a failed download stop the ride
   await rockAssets.then((r) => cover.addRocks(r)).catch((err) => console.warn('rocks unavailable:', err));
 

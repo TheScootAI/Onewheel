@@ -12,7 +12,6 @@ const MIN = 16;
 // A tile of size S is split when the camera is closer than SPLIT[S] to it.
 const SPLIT = { 32: 30, 64: 70, 128: 160, 256: 330 };
 const VIEW = 520;
-const UV_TILE = 2.6; // metres per repeat of the ground photos
 
 const _sample = { h: 0, d: 0, s: 0 };
 
@@ -32,7 +31,6 @@ function buildTileGeometry(x0, z0, size) {
   const V = N + 3;
   const pos = new Float32Array(V * V * 3);
   const nor = new Float32Array(V * V * 3);
-  const uv = new Float32Array(V * V * 2);
   const land = new Float32Array(V * V * 3);
   const skirt = size * 0.03 + 0.4;
   let minY = Infinity;
@@ -59,8 +57,6 @@ function buildTileGeometry(x0, z0, size) {
       nor[k * 3] = -hx * inv;
       nor[k * 3 + 1] = 2 * cell * inv;
       nor[k * 3 + 2] = -hz * inv;
-      uv[k * 2] = wx / UV_TILE;
-      uv[k * 2 + 1] = wz / UV_TILE;
       land[k * 3] = trail[gj * G + gi];
       land[k * 3 + 1] = openness(wx, wz);
       land[k * 3 + 2] = biome(wx, wz);
@@ -69,7 +65,6 @@ function buildTileGeometry(x0, z0, size) {
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
-  geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
   geo.setAttribute('aLand', new THREE.BufferAttribute(land, 3));
   // the CPU copies are only needed for the upload
   for (const a of Object.values(geo.attributes)) a.onUpload(freeArray);
@@ -108,89 +103,131 @@ function sharedIndex() {
   return _index;
 }
 
-export function makeTerrainMaterial(textures, renderer) {
+/** Ground layers: file stem under assets/ground/ and metres per texture repeat. */
+export const GROUND_LAYERS = [
+  { name: 'needles', tile: 2.4 }, // conifer floor: needles, cones, twigs
+  { name: 'leaves', tile: 1.9 }, // broadleaf / aspen litter
+  { name: 'grass', tile: 2.8 }, // mossy grass in clearings and along the verge
+  { name: 'trail', tile: 2.3 }, // packed dirt and pebbles of the tread
+];
+
+/**
+ * Ground material: four photoscanned layers (Poly Haven, see tools/pack_ground.py)
+ * chosen by biome, openness and distance to the trail, blended by their height maps so
+ * pebbles poke through litter instead of cross-fading, with per-layer normal and
+ * roughness and, close to the camera, parallax depth.
+ *
+ * @param textures { needles: { col, nrm }, leaves: ..., grass: ..., trail: ... }
+ *   col = albedo (rgb) + height (a); nrm = normal xy (rg) + roughness (b)
+ */
+export function makeTerrainMaterial(textures, renderer, quality) {
   const aniso = Math.min(4, renderer.capabilities.getMaxAnisotropy());
-  for (const t of [textures.dirt, textures.dirtNormal, textures.grass]) {
-    t.wrapS = t.wrapT = THREE.RepeatWrapping;
-    t.anisotropy = aniso;
+  for (const layer of GROUND_LAYERS) {
+    const { col, nrm } = textures[layer.name];
+    for (const t of [col, nrm]) {
+      t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      t.anisotropy = aniso;
+    }
+    col.colorSpace = THREE.SRGBColorSpace;
+    nrm.colorSpace = THREE.NoColorSpace;
   }
-  textures.dirt.colorSpace = THREE.SRGBColorSpace;
-  textures.grass.colorSpace = THREE.SRGBColorSpace;
   const noiseTex = makeNoiseTexture(256);
 
-  const mat = new THREE.MeshStandardMaterial({
-    map: textures.dirt,
-    normalMap: textures.dirtNormal,
-    normalScale: new THREE.Vector2(1.1, 1.1),
-    roughness: 1,
-    metalness: 0,
-  });
+  const mat = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 });
   mat.onBeforeCompile = (shader) => {
-    shader.uniforms.tGrass = { value: textures.grass };
     shader.uniforms.tNoise = { value: noiseTex };
+    GROUND_LAYERS.forEach((layer, i) => {
+      shader.uniforms[`tCol${i}`] = { value: textures[layer.name].col };
+      shader.uniforms[`tNrm${i}`] = { value: textures[layer.name].nrm };
+    });
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', `#include <common>\nattribute vec3 aLand;\nvarying vec3 vLand;`)
-      .replace('#include <begin_vertex>', `#include <begin_vertex>\nvLand = aLand;`);
+      .replace('#include <common>', `#include <common>\nattribute vec3 aLand;\nvarying vec3 vLand;\nvarying vec3 vOwN;`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\nvLand = aLand;\nvOwN = normal;`);
+
+    const layers = GROUND_LAYERS.map((l, i) => ({ i, uv: `uv${i}`, scale: (1 / l.tile).toFixed(5) }));
+    const sampleAll = (target, sampler) => layers.map((l) => `if (w[${l.i}] > 0.004) ${target}${l.i} = textureGrad(${sampler}${l.i}, ${l.uv} + par * ${l.scale}, dx * ${l.scale}, dy * ${l.scale});`).join('\n      ');
+
     shader.fragmentShader = shader.fragmentShader
       .replace(
         '#include <common>',
         /* glsl */ `#include <common>
-uniform sampler2D tGrass;
 uniform sampler2D tNoise;
+${layers.map((l) => `uniform sampler2D tCol${l.i};\nuniform sampler2D tNrm${l.i};`).join('\n')}
 varying vec3 vLand;
-float owTread = 0.0;`,
+varying vec3 vOwN;
+vec3 owGroundN;
+float owGroundRough;
+// height blend: the layer that stands proud wins, softened over a small depth
+vec4 owHeightBlend(vec4 w, vec4 h) {
+  vec4 hw = mix(vec4(-8.0), h + w * 1.7, step(0.004, w));
+  float top = max(max(hw.x, hw.y), max(hw.z, hw.w)) - 0.22;
+  vec4 b = max(hw - top, 0.0);
+  return b / (b.x + b.y + b.z + b.w);
+}`,
       )
       .replace(
         '#include <map_fragment>',
         /* glsl */ `
   {
-    vec2 wuv = vMapUv;
-    vec4 nzL = texture2D(tNoise, wuv * 0.031);
-    vec4 nzM = texture2D(tNoise, wuv * 0.23);
-    vec4 nzS = texture2D(tNoise, wuv * 1.9);
-    // de-tiled dirt + grass photos
-    vec3 dirtA = texture2D(map, wuv).rgb;
-    vec3 dirtB = texture2D(map, wuv * 0.29 + vec2(0.37, 0.11)).rgb;
-    vec3 dirt = mix(dirtA, dirtB, 0.35 + 0.3 * nzM.b);
-    vec3 grassA = texture2D(tGrass, wuv * 1.3).rgb;
-    vec3 grassB = texture2D(tGrass, wuv * 0.21 + vec2(0.13, 0.57)).rgb;
-    vec3 grass = mix(grassA, grassB, 0.4);
+    vec2 wxz = vWPos.xz;
+    vec2 dx = dFdx(wxz);
+    vec2 dy = dFdy(wxz);
+    vec4 nzL = texture2D(tNoise, wxz * 0.012);
+    vec4 nzM = texture2D(tNoise, wxz * 0.09);
+    vec4 nzS = texture2D(tNoise, wxz * 0.73);
+    ${layers.map((l) => `vec2 uv${l.i} = wxz * ${l.scale};`).join('\n    ')}
 
-    float open = vLand.y;
-    float biomeV = vLand.z;
-
-    // forest floor: needle / leaf litter with moss and grass creeping in
-    vec3 litterC = dirt * mix(vec3(1.45, 1.08, 0.78), vec3(1.75, 1.36, 0.82), smoothstep(-0.2, 0.5, biomeV)) + vec3(0.01, 0.007, 0.003);
-    litterC *= 0.75 + 0.6 * nzM.r;
-    vec3 mossC = grass * mix(vec3(1.0, 1.25, 0.6), vec3(1.5, 1.65, 0.8), nzM.g);
-    float verge = (1.0 - smoothstep(1.0, 4.0, abs(vLand.x))) * 0.22;
-    float mossAmt = smoothstep(0.42, 0.62, nzM.g * 0.55 + nzL.r * 0.35 + nzS.g * 0.25 + open * 0.55 - 0.08 + verge);
-    vec3 floorC = mix(litterC, mossC, mossAmt);
-    // twiggy speckle
-    floorC *= 0.82 + 0.36 * nzS.b;
-
-    // trail tread: lighter, drier, packed
-    float dl = dot(dirt, vec3(0.3, 0.5, 0.2));
-    vec3 treadC = mix(dirt, vec3(dl), 0.3) * vec3(2.95, 2.5, 1.95) * (0.82 + 0.4 * nzM.a) + vec3(0.04, 0.032, 0.022);
-    float edge = ${TRAIL_HALF_WIDTH.toFixed(2)} + (nzS.r - 0.5) * 0.45 + (nzM.g - 0.5) * 0.3;
+    // --- where each layer belongs: x = trail distance, y = openness, z = biome
     float td = abs(vLand.x);
-    owTread = 1.0 - smoothstep(edge - 0.22, edge + 0.3, td);
-    // worn centre line a touch paler
-    treadC *= 1.0 + 0.12 * (1.0 - smoothstep(0.0, 0.45, td));
-    // scuffed bare-dirt shoulders
-    float shoulder = (1.0 - smoothstep(edge, edge + 1.6, td)) * 0.55 * nzS.a;
-    vec3 col = mix(floorC, dirt * vec3(1.9, 1.55, 1.2), shoulder);
-    col = mix(col, treadC, owTread);
+    float edge = ${TRAIL_HALF_WIDTH.toFixed(2)} + (nzS.r - 0.5) * 0.45 + (nzM.g - 0.5) * 0.3;
+    float tread = 1.0 - smoothstep(edge - 0.22, edge + 0.3, td);
+    float verge = (1.0 - smoothstep(1.0, 4.0, td)) * 0.22;
+    float grassy = smoothstep(0.42, 0.62, nzM.g * 0.55 + nzL.r * 0.35 + nzS.g * 0.25 + vLand.y * 0.55 - 0.08 + verge);
+    float leafy = smoothstep(0.05, 0.4, vLand.z + (nzM.b - 0.5) * 0.5);
+    vec4 w = vec4((1.0 - leafy) * (1.0 - grassy), leafy * (1.0 - grassy), grassy, 0.0) * (1.0 - tread);
+    w.w = tread;
+
+    vec2 par = vec2(0.0);
+    vec4 c0 = vec4(0.0), c1 = vec4(0.0), c2 = vec4(0.0), c3 = vec4(0.0);
+    ${sampleAll('c', 'tCol')}
+    vec4 b = owHeightBlend(w, vec4(c0.a, c1.a, c2.a, c3.a));
+#ifdef OW_PARALLAX
+    // one refinement step near the camera: slide the lookup along the view ray by the height
+    float owDist = distance(vWPos, cameraPosition);
+    if (owDist < 16.0) {
+      vec3 v = normalize(cameraPosition - vWPos);
+      float h = dot(b, vec4(c0.a, c1.a, c2.a, c3.a));
+      par = v.xz / max(v.y, 0.3) * (h - 0.55) * 0.055 * (1.0 - smoothstep(9.0, 16.0, owDist));
+      ${sampleAll('c', 'tCol')}
+      b = owHeightBlend(w, vec4(c0.a, c1.a, c2.a, c3.a));
+    }
+#endif
+    w = b;
+    vec4 n0 = vec4(0.5, 0.5, 1.0, 1.0), n1 = n0, n2 = n0, n3 = n0;
+    ${sampleAll('n', 'tNrm')}
+
+    vec3 col = c0.rgb * b.x + c1.rgb * b.y + c2.rgb * b.z + c3.rgb * b.w * vec3(1.38, 1.3, 1.2);
+    // large-scale variation so the photo repeats never line up: damp hollows, sun-dried rises
+    col *= 0.78 + 0.5 * nzL.g;
+    col = mix(col, col * vec3(0.72, 0.7, 0.66), smoothstep(0.55, 0.8, nzM.r) * (1.0 - tread) * 0.6);
+    // worn centre line of the tread is a touch paler and smoother
+    float worn = tread * (1.0 - smoothstep(0.0, 0.5, td));
+    col *= 1.0 + 0.1 * worn;
     diffuseColor.rgb *= col;
+
+    vec3 nb = n0.xyz * b.x + n1.xyz * b.y + n2.xyz * b.z + n3.xyz * b.w;
+    vec2 nxy = (nb.xy * 2.0 - 1.0) * 1.25;
+    // texture u runs along world +x and v along world +z
+    owGroundN = normalize(normalize(vOwN) + vec3(nxy.x, 0.0, nxy.y));
+    owGroundRough = clamp(nb.z * (1.0 - 0.12 * worn), 0.35, 1.0);
   }
 `,
       )
-      .replace(
-        '#include <roughnessmap_fragment>',
-        `float roughnessFactor = mix(1.0, 0.86, owTread);`,
-      );
+      .replace('#include <roughnessmap_fragment>', `float roughnessFactor = owGroundRough;`)
+      .replace('#include <normal_fragment_maps>', `normal = normalize(mat3(viewMatrix) * owGroundN);`);
   };
-  mat.customProgramCacheKey = () => 'ow-terrain';
+  if (quality.parallax) mat.defines = { ...mat.defines, OW_PARALLAX: '' };
+  mat.customProgramCacheKey = () => 'ow-terrain' + (quality.parallax ? '-p' : '');
   return mat;
 }
 
