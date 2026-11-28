@@ -4,20 +4,32 @@
 // (examples/models/gltf/{Soldier,Michelle,readyplayer.me}.glb). Only the bind pose is
 // used (the game poses the skeleton itself), so animations are stripped, textures are
 // capped at 1K WebP and unused data is pruned.
+//
+// A rider can name a `restyle(doc)` step that changes the model before it is packed:
+// "you" is the Ready Player Me character re-dressed as the owner (tools/rider_you.mjs).
+// Pass rider names after the two directories to build only those.
 import fs from 'node:fs';
 import path from 'node:path';
 import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { prune, dedup, textureCompress } from '@gltf-transform/functions';
 import sharp from 'sharp';
+import { restyleAsOwner } from './rider_you.mjs';
 
-const [src, out] = process.argv.slice(2);
-const RIDERS = { trooper: 'Soldier.glb', michelle: 'Michelle.glb', gent: 'readyplayer.me.glb' };
+const [src, out, ...only] = process.argv.slice(2);
+const RIDERS = {
+  trooper: { file: 'Soldier.glb' },
+  michelle: { file: 'Michelle.glb' },
+  gent: { file: 'readyplayer.me.glb' },
+  you: { file: 'readyplayer.me.glb', restyle: restyleAsOwner },
+};
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS);
 fs.mkdirSync(out, { recursive: true });
-for (const [name, file] of Object.entries(RIDERS)) {
+for (const [name, { file, restyle }] of Object.entries(RIDERS)) {
+  if (only.length && !only.includes(name)) continue;
   const doc = await io.read(path.join(src, file));
   for (const a of doc.getRoot().listAnimations()) a.dispose();
+  if (restyle) await restyle(doc);
   await doc.transform(dedup(), prune(), textureCompress({ encoder: sharp, targetFormat: 'webp', resize: [1024, 1024], quality: 85 }));
   const target = path.join(out, `${name}.glb`);
   await io.write(target, doc);

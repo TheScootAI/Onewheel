@@ -70,6 +70,20 @@ each driven bone parented directly to another driven bone. Any bind pose works.
    `rider.js` and `ragdoll.js` drive it. Test riding (`?rider=<name>`) and a crash.
 4. Note the model's licence in the README credits.
 
+**Re-dressing an existing character** (how the owner's own rider "You" is made): give the
+entry in `RIDERS` a `restyle(doc)` step. `tools/rider_you.mjs` is the worked example and
+its tricks are reusable:
+- recolour by replacing a base-colour texture with a neutral greyscale of the original and
+  adding `COLOR_0` vertex colours (knee pads, shoe soles, gloves are just vertex colours);
+- cut a garment shorter by dropping triangles below a height and levelling the hem;
+- add rigid gear (helmet, glasses) as new meshes skinned 100% to one joint;
+- paint *through the mesh* (rasterise each triangle's UVs and colour texels by their 3D
+  position) for anything that must land at a place on the body. Check for mirrored or
+  shared UVs first: this jacket's halves share texture space, so only a centred emblem works.
+Build only that rider with `node tools/build_riders.mjs <src> public/assets/rider you`, and
+look at it from all sides (a helper that tiles front / back / side / face views is worth
+writing: the chase camera only ever shows the back).
+
 ## After adding anything
 
 Update the credits in `README.md`, run `npm test`, take screenshots, and publish with the
