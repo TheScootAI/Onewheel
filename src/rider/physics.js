@@ -114,7 +114,7 @@ export class BoardSim {
     if (this.crashed) {
       this.crashTime += dt;
       // the riderless board rolls on a little and stops
-      this.v = damp(this.v, 0, 2.2, dt);
+      this.v = damp(this.v, 0, this.crashCause === 'nosedive' ? 7 : 2.2, dt);
       this._advance(dt, false);
       this.pitch = damp(this.pitch, -0.28, 6, dt);
       this.lean = damp(this.lean, 0, 4, dt);

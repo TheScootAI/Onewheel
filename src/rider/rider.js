@@ -10,15 +10,13 @@
 import * as THREE from 'three';
 import { WHEEL_R, PAD_TOP, PAD_Z } from './board.js';
 import { clamp, damp } from '../util.js';
-import { groundHeight } from '../world/land.js';
-import { G } from './physics.js';
+import { Ragdoll, JOINTS } from './ragdoll.js';
 
 const THIGH = 0.45;
 const SHIN = 0.45;
 const UPPER = 0.3;
 const FORE = 0.27;
 const ANKLE_H = 0.1;
-const COM_H = 0.98; // rider centre of mass above the contact patch
 const Y = new THREE.Vector3(0, 1, 0);
 
 const v = () => new THREE.Vector3();
@@ -178,7 +176,7 @@ export class Rider {
 
     // joint scratch space
     this.j = {};
-    for (const k of ['pelvis', 'chest', 'neck', 'head', 'hipL', 'hipR', 'kneeL', 'kneeR', 'ankL', 'ankR', 'shL', 'shR', 'elL', 'elR', 'haL', 'haR', 'up', 'spine', 'fP', 'rP', 'fC', 'rC', 'fH', 'rH', 'pole', 'tmp', 'tmp2', 'zc']) this.j[k] = v();
+    for (const k of ['pelvis', 'chest', 'neck', 'head', 'hipL', 'hipR', 'kneeL', 'kneeR', 'ankL', 'ankR', 'toeL', 'toeR', 'shL', 'shR', 'elL', 'elR', 'haL', 'haR', 'up', 'spine', 'fP', 'rP', 'fC', 'rC', 'fH', 'rH', 'hx', 'hy', 'hz', 'pole', 'tmp', 'tmp2', 'zc']) this.j[k] = v();
     this.boardM = new THREE.Matrix4();
     this.crouch = 0.08;
     this.crouchV = 0;
@@ -187,54 +185,91 @@ export class Rider {
     this.armL = v();
     this.armR = v();
 
-    // wipe-out state
-    this.fall = { active: false, contact: false, pos: v(), vel: v(), rot: 0, rotV: 0, axis: v() };
+    // wipe-out state: the joints are handed to a ragdoll (see ragdoll.js)
+    this.ragdoll = new Ragdoll();
+    this.fall = { active: false, calm: 0 };
   }
 
-  /** Throw the rider: the body becomes a tumbling projectile about its centre of mass. */
+  /**
+   * Throw the rider. Every joint starts where the animated pose left it and inherits
+   * the board's velocity; what happens next depends on what stopped the board.
+   */
   startFall(sim, cause) {
-    const f = this.fall;
-    f.active = true;
-    f.contact = false;
     const sn = Math.sin(sim.yaw);
     const cs = Math.cos(sim.yaw);
-    f.pos.set(sim.x, sim.y + COM_H, sim.z);
-    const bounced = cause === 'tree' || cause === 'rock';
-    // on a bounce sim.v has already been reflected and damped by the impact
-    const sp = bounced ? Math.abs(sim.v) * 2.2 : Math.abs(sim.v) * 0.9;
-    const dir = Math.sign(sim.v || 1);
-    f.vel.set(sn * sp * dir, 1.3 + Math.abs(sim.v) * 0.1, cs * sp * dir);
-    f.rot = 0;
-    f.rotV = (bounced ? 3.2 : 4.6) * dir; // pitch over the nose (or back off a trunk)
-    f.axis.set(cs, 0, -sn); // board's lateral axis in world space
+    const J = this.j;
+    const root = this.root;
+    root.updateMatrix();
+    // how much of the board's speed each part of the body keeps
+    const lower = { ankL: 1, ankR: 1, toeL: 1, toeR: 1, kneeL: 1, kneeR: 1, hipL: 1, hipR: 1, pelvis: 1 };
+    let drop = 0;
+    let pitch = 0;
+    if (cause === 'nosedive') {
+      // the nose digs in: the feet stop with the board and the body goes over the front
+      Object.assign(lower, { ankL: 0.12, ankR: 0.12, toeL: 0.12, toeR: 0.12, kneeL: 0.5, kneeR: 0.5, hipL: 0.82, hipR: 0.82, pelvis: 0.9 });
+      pitch = 0.12;
+    } else if (cause === 'landing') {
+      Object.assign(lower, { ankL: 0.7, ankR: 0.7, toeL: 0.7, toeR: 0.7 });
+      drop = -3.2;
+    } else {
+      // hit something solid: the board stops dead, the rider carries on into it
+      Object.assign(lower, { ankL: 0.2, ankR: 0.2, toeL: 0.2, toeR: 0.2, kneeL: 0.55, kneeR: 0.55 });
+    }
+    const vy0 = sim.grounded ? Math.max(0, sim.vy) * 0.5 : sim.vy;
+    this.ragdoll.start(
+      (name, out) => {
+        _d.copy(J[name]).applyMatrix4(root.matrix);
+        out.x = _d.x;
+        out.y = _d.y;
+        out.z = _d.z;
+      },
+      (name, out) => {
+        const k = (lower[name] ?? 1 + pitch) * sim.v;
+        out.x = sn * k + (Math.random() - 0.5) * 0.5;
+        out.y = vy0 + drop + (lower[name] === undefined ? -pitch * 4 : 0) + (Math.random() - 0.5) * 0.4;
+        out.z = cs * k + (Math.random() - 0.5) * 0.5;
+      },
+    );
+    this.fall.active = true;
+    this.fall.calm = 0;
   }
 
   /**
    * @param sim BoardSim  @param board THREE.Group (the board model)  @param dt seconds
+   * @param colliders things the ragdoll can hit (trees, rocks)
    */
-  update(sim, board, dt) {
+  update(sim, board, dt, colliders) {
     this.t += dt;
-    const J = this.j;
-    const M = this.m;
-    const t = this.t;
-    const speed = Math.abs(sim.v);
-
-    if (this.fall.active) {
-      this._updateFall(sim, dt);
-    } else {
-      this.root.position.set(sim.x, sim.y, sim.z);
-      this.root.rotation.set(0, sim.yaw, 0);
-    }
-
-    // --- board attitude (also drives the feet)
+    // board attitude (also drives the feet while riding)
     const tilt = board.userData.tilt;
-    const roll = sim.lean * 0.62;
-    tilt.rotation.set(-sim.pitch, 0, -roll, 'ZXY');
+    tilt.rotation.set(-sim.pitch, 0, -sim.lean * 0.62, 'ZXY');
     board.userData.wheel.rotation.x = sim.wheelAngle;
     tilt.updateMatrix();
     this.boardM.copy(tilt.matrix); // base frame -> pad points
 
-    const sprawl = this.fall.active ? 1 : 0;
+    if (this.fall.active) {
+      this.ragdoll.step(dt, colliders);
+      this.fall.calm = this.ragdoll.energy < 0.06 ? this.fall.calm + dt : 0;
+      this._jointsFromRagdoll();
+    } else {
+      this.root.position.set(sim.x, sim.y, sim.z);
+      this.root.rotation.set(0, sim.yaw, 0);
+      this._pose(sim, dt);
+    }
+    this._place();
+  }
+
+  /** Has the thrown rider come to rest? */
+  get settled() {
+    return this.fall.active && this.fall.calm > 0.9;
+  }
+
+  /** Animated riding pose: solve every joint in the base frame from the sim state. */
+  _pose(sim, dt) {
+    const J = this.j;
+    const M = this.m;
+    const t = this.t;
+    const speed = Math.abs(sim.v);
 
     // --- crouch: a damped spring driven by vertical load, landings and carving
     const loadTarget = 0.07 + Math.min(0.06, speed * 0.007) + Math.abs(sim.lean) * 0.22 + sim.landing * 0.2 + (sim.grounded ? 0 : -0.05) + Math.abs(sim.thr) * 0.03;
@@ -293,7 +328,7 @@ export class Rider {
     J.shL.copy(J.neck).addScaledVector(J.rC, -0.178).addScaledVector(J.spine, -0.075);
     J.shR.copy(J.neck).addScaledVector(J.rC, 0.178).addScaledVector(J.spine, -0.075);
     const sway = Math.sin(t * 1.7) * 0.02;
-    const lift = Math.min(0.2, speed * 0.012) + Math.abs(lean) * 0.35 + (sim.grounded ? 0 : 0.25) + sim.landing * 0.1 + sprawl * 0.3;
+    const lift = Math.min(0.2, speed * 0.012) + Math.abs(lean) * 0.35 + (sim.grounded ? 0 : 0.25) + sim.landing * 0.1;
     J.tmp.copy(J.shL).addScaledVector(J.rC, -0.1 - lift * 0.6).addScaledVector(J.fC, 0.2).add(J.tmp2.set(0, -0.43 + lift * 0.8 + sway, 0.1 + sim.thr * 0.06));
     this.armL.lerp(J.tmp, this.armL.lengthSq() === 0 ? 1 : 1 - Math.exp(-12 * dt));
     J.tmp.copy(J.shR).addScaledVector(J.rC, 0.1 + lift * 0.6).addScaledVector(J.fC, 0.16).add(J.tmp2.set(0, -0.44 + lift * 0.8 - sway, -0.08 + sim.thr * 0.06));
@@ -312,85 +347,85 @@ export class Rider {
     clampHand(J.shL, J.elL, J.haL);
     clampHand(J.shR, J.elR, J.haR);
 
-    // --- place meshes
-    stretch(M.thigh[0], J.hipL, J.kneeL);
-    stretch(M.thigh[1], J.hipR, J.kneeR);
-    stretch(M.shin[0], J.kneeL, J.ankL);
-    stretch(M.shin[1], J.kneeR, J.ankR);
-    M.knee[0].position.copy(J.kneeL);
-    M.knee[1].position.copy(J.kneeR);
-    stretch(M.upper[0], J.shL, J.elL);
-    stretch(M.upper[1], J.shR, J.elR);
-    stretch(M.fore[0], J.elL, J.haL);
-    stretch(M.fore[1], J.elR, J.haR);
-    M.elbow[0].position.copy(J.elL);
-    M.elbow[1].position.copy(J.elR);
-    M.shoulder[0].position.copy(J.shL);
-    M.shoulder[1].position.copy(J.shR);
-    M.hand[0].position.copy(J.haL);
-    M.hand[1].position.copy(J.haR);
-    M.hand[0].quaternion.copy(M.fore[0].quaternion);
-    M.hand[1].quaternion.copy(M.fore[1].quaternion);
+    // head stays upright and looks down the trail
+    J.hz.copy(J.fH);
+    J.hz.y = -0.12;
+    J.hz.normalize();
+    J.hx.copy(Y).cross(J.hz).normalize();
+    J.hy.copy(J.hz).cross(J.hx).normalize();
 
-    // hips + torso share a frame built from the spine and the chest facing
-    J.tmp.copy(J.rP).cross(J.spine).normalize().negate(); // forward, orthogonal to spine
-    J.tmp2.copy(J.spine).cross(J.tmp).normalize(); // right
+    // feet follow the board: toes point to -X, front foot ducked toward the nose
+    _q.setFromRotationMatrix(this.boardM);
+    for (let i = 0; i < 2; i++) {
+      const foot = M.foot[i];
+      foot.position.set(0.005, footY, i === 0 ? PAD_Z : -PAD_Z).applyMatrix4(this.boardM);
+      foot.rotation.set(0, -Math.PI / 2 + (i === 0 ? 0.26 : -0.1), 0);
+      foot.quaternion.premultiply(_q);
+      // toe joint (only the ragdoll needs it, to know which way the foot points)
+      (i === 0 ? J.toeL : J.toeR).set(0, ANKLE_H, 0.2).applyQuaternion(foot.quaternion).add(foot.position);
+    }
+  }
+
+  /** Read the joints back from the ragdoll, relative to the pelvis. */
+  _jointsFromRagdoll() {
+    const J = this.j;
+    const M = this.m;
+    const rag = this.ragdoll;
+    const root = this.root;
+    rag.get('pelvis', root.position);
+    root.quaternion.identity();
+    for (const name of JOINTS) rag.get(name, J[name]).sub(root.position);
+
+    J.spine.subVectors(J.neck, J.pelvis).normalize();
+    J.rP.subVectors(J.hipR, J.hipL).normalize();
+    J.rC.subVectors(J.shR, J.shL).normalize();
+    // head: up along the neck, facing wherever the chest faces
+    J.hy.subVectors(J.head, J.neck).normalize();
+    J.hz.copy(J.rC).cross(J.spine).negate();
+    J.hz.addScaledVector(J.hy, -J.hz.dot(J.hy)).normalize();
+    J.hx.copy(J.hy).cross(J.hz).normalize();
+    // feet: toes along ankle->toe, sole square to the shin
+    for (let i = 0; i < 2; i++) {
+      const ank = i === 0 ? J.ankL : J.ankR;
+      const z = J.tmp.subVectors(i === 0 ? J.toeL : J.toeR, ank).normalize();
+      const x = J.tmp2.subVectors(i === 0 ? J.kneeL : J.kneeR, ank).cross(z).normalize();
+      const y = J.zc.copy(z).cross(x).normalize();
+      orient(M.foot[i], ank, x, y, z);
+      M.foot[i].position.addScaledVector(y, -ANKLE_H);
+    }
+  }
+
+  /** Stretch the limb meshes between the joints and orient torso, hips and head. */
+  _place() {
+    const J = this.j;
+    const M = this.m;
+    const L = ['L', 'R'];
+    for (let i = 0; i < 2; i++) {
+      const s = L[i];
+      stretch(M.thigh[i], J['hip' + s], J['knee' + s]);
+      stretch(M.shin[i], J['knee' + s], J['ank' + s]);
+      M.knee[i].position.copy(J['knee' + s]);
+      stretch(M.upper[i], J['sh' + s], J['el' + s]);
+      stretch(M.fore[i], J['el' + s], J['ha' + s]);
+      M.elbow[i].position.copy(J['el' + s]);
+      M.shoulder[i].position.copy(J['sh' + s]);
+      M.hand[i].position.copy(J['ha' + s]);
+      M.hand[i].quaternion.copy(M.fore[i].quaternion);
+    }
+    // hips and torso: y along the spine, z forward, x completing a right-handed frame
+    J.tmp.copy(J.rP).cross(J.spine).normalize().negate();
+    J.tmp2.copy(J.spine).cross(J.tmp).normalize();
     orient(M.hips, J.pelvis, J.tmp2, J.spine, J.tmp);
-    M.hips.scale.set(1.05, 0.72, 0.8);
     J.tmp.copy(J.rC).cross(J.spine).normalize().negate();
     J.tmp2.copy(J.spine).cross(J.tmp).normalize();
     orient(M.torso, J.pelvis, J.tmp2, J.spine, J.tmp);
     stretch(M.neck, J.neck, J.head);
-    // head: look direction, kept upright
-    J.tmp.copy(J.fH);
-    J.tmp.y = -0.12;
-    J.tmp.normalize();
-    J.tmp2.copy(Y).cross(J.tmp).normalize(); // right-handed x axis
-    J.zc.copy(J.tmp).cross(J.tmp2).normalize();
-    orient(M.head, J.head, J.tmp2, J.zc, J.tmp);
-
-    // feet follow the board: toes point to -X, front foot ducked toward the nose
-    for (let i = 0; i < 2; i++) {
-      const foot = M.foot[i];
-      const z = i === 0 ? PAD_Z : -PAD_Z;
-      foot.position.set(0.005, footY, z).applyMatrix4(this.boardM);
-      foot.rotation.set(0, -Math.PI / 2 + (i === 0 ? 0.26 : -0.1), 0);
-      // tilt with the board
-      _q.setFromRotationMatrix(this.boardM);
-      foot.quaternion.premultiply(_q);
-    }
-  }
-
-  _updateFall(sim, dt) {
-    const f = this.fall;
-    f.vel.y -= G * dt;
-    f.pos.addScaledVector(f.vel, dt);
-    // clearance the body needs: tall when upright, low when lying down
-    const minH = groundHeight(f.pos.x, f.pos.z) + 0.24 + (COM_H - 0.24) * Math.abs(Math.cos(f.rot));
-    if (f.pos.y <= minH) {
-      f.pos.y = minH;
-      if (f.vel.y < 0) f.vel.y *= -0.15;
-      const fr = Math.exp(-3.8 * dt);
-      f.vel.x *= fr;
-      f.vel.z *= fr;
-      f.contact = true;
-    }
-    if (f.contact) {
-      // settle onto front or back, whichever the tumble is closest to
-      const k = Math.round((f.rot - Math.PI / 2) / Math.PI);
-      f.rot = damp(f.rot, Math.PI / 2 + k * Math.PI, 7, dt);
-    } else f.rot += f.rotV * dt;
-    this.root.quaternion.setFromAxisAngle(f.axis, f.rot);
-    _q.setFromAxisAngle(Y, sim.yaw);
-    this.root.quaternion.multiply(_q);
-    // root origin sits at the feet: place it so the centre of mass follows the arc
-    _d.set(0, COM_H, 0).applyQuaternion(this.root.quaternion);
-    this.root.position.copy(f.pos).sub(_d);
+    orient(M.head, J.head, J.hx, J.hy, J.hz);
   }
 
   /** Where the camera should look: the feet normally, the body while falling. */
   focusPoint(sim, out) {
-    if (this.fall.active) return out.copy(this.fall.pos).setY(this.fall.pos.y - 0.75);
+    if (this.fall.active) return out.copy(this.root.position).setY(this.root.position.y - 0.8);
     return out.set(sim.x, sim.y, sim.z);
   }
 
@@ -398,7 +433,7 @@ export class Rider {
     this.fall.active = false;
     this.armL.set(0, 0, 0);
     this.armR.set(0, 0, 0);
-    this.crouch = 0.12;
+    this.crouch = 0.08;
     this.crouchV = 0;
   }
 }

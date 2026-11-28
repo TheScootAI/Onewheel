@@ -89,7 +89,7 @@ async function boot() {
     rider.startFall(sim, cause);
     chase.shake = 0.12;
     sound.crash(Math.abs(v));
-    respawnTimer = 2.6;
+    respawnTimer = 6; // upper bound; shortened once the rider has come to rest
   };
   sim.onLand = (impact) => {
     chase.shake = Math.max(chase.shake, Math.min(0.08, impact * 0.012));
@@ -211,6 +211,7 @@ async function boot() {
     if (state === 'riding') {
       simulate(dt, auto.on ? autopilot() : input);
       if (respawnTimer > 0) {
+        if (rider.settled) respawnTimer = Math.min(respawnTimer, 0.9);
         respawnTimer -= dt;
         if (respawnTimer <= 0) respawn();
       }
@@ -223,7 +224,7 @@ async function boot() {
 
     board.position.set(sim.x, sim.y, sim.z);
     board.rotation.y = sim.yaw;
-    rider.update(sim, board, paused ? 0 : dt);
+    rider.update(sim, board, paused ? 0 : dt, sim.colliders);
     if (!paused) dust.update(sim, dt);
     rider.focusPoint(sim, focus);
     chase.update(sim, focus, input, dt);
@@ -274,7 +275,7 @@ async function boot() {
         simulate(step, inp);
         board.position.set(sim.x, sim.y, sim.z);
         board.rotation.y = sim.yaw;
-        rider.update(sim, board, step);
+        rider.update(sim, board, step, sim.colliders);
         rider.focusPoint(sim, focus);
         chase.update(sim, focus, input, step);
       }
