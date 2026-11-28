@@ -28,7 +28,8 @@
       /* ---------- HUD ---------- */
       #hud { position: fixed; inset: 0; pointer-events: none; opacity: 0; transition: opacity 0.6s; }
       #hud.on { opacity: 1; }
-      .speed { position: absolute; left: max(22px, env(safe-area-inset-left)); bottom: max(20px, env(safe-area-inset-bottom)); text-shadow: 0 2px 14px rgba(0, 0, 0, 0.55); }
+      /* top left: on a phone the left thumb covers the bottom corner (the owner asked for it up here) */
+      .speed { position: absolute; left: max(22px, env(safe-area-inset-left)); top: max(14px, env(safe-area-inset-top)); text-shadow: 0 2px 14px rgba(0, 0, 0, 0.55); }
       .speed b { font-size: clamp(54px, 9vw, 92px); font-weight: 650; letter-spacing: -0.04em; line-height: 0.9; font-variant-numeric: tabular-nums; }
       .speed span { font-size: 15px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--dim); margin-left: 6px; }
       .meta { display: flex; gap: 14px; align-items: center; margin-top: 8px; font-size: 13px; letter-spacing: 0.06em; color: var(--dim); font-variant-numeric: tabular-nums; }
@@ -42,7 +43,7 @@
       #warn.bad { color: #fff; background: rgba(200, 50, 30, 0.72); }
       #hint { position: absolute; right: max(20px, env(safe-area-inset-right)); bottom: max(20px, env(safe-area-inset-bottom)); font-size: 12px; line-height: 1.7; color: var(--dim); text-align: right; text-shadow: 0 1px 8px rgba(0, 0, 0, 0.6); transition: opacity 0.6s; }
       #hint kbd, .keys kbd { font: inherit; font-weight: 600; color: var(--ink); background: rgba(255, 255, 255, 0.12); border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 4px; padding: 1px 6px; margin: 0 1px; }
-      #fps { position: absolute; left: max(12px, env(safe-area-inset-left)); top: 10px; font: 12px/1.4 ui-monospace, monospace; color: var(--ink); text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8); white-space: pre; display: none; }
+      #fps { position: absolute; right: max(12px, env(safe-area-inset-right)); top: 10px; text-align: right; font: 12px/1.4 ui-monospace, monospace; color: var(--ink); text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8); white-space: pre; display: none; }
       #air { position: absolute; top: max(17vh, 92px); left: 50%; transform: translateX(-50%); font-size: 15px; font-weight: 650; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink); text-shadow: 0 1px 10px rgba(0, 0, 0, 0.7); opacity: 0; transition: opacity 0.25s; white-space: nowrap; }
       #air.on { opacity: 1; }
       /* touch only: on the right edge, a little below the middle of the screen (the owner asked for it there) */

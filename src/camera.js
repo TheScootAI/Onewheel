@@ -7,6 +7,8 @@ import * as THREE from 'three';
 import { groundHeight } from './world/land.js';
 import { clamp, damp, wrapAngle } from './util.js';
 
+const FALL_FOLLOW = 2.5; // 1/s: how quickly the camera drifts after a tumbling rider
+
 export class ChaseCamera {
   constructor(camera, forest) {
     this.camera = camera;
@@ -22,6 +24,7 @@ export class ChaseCamera {
     this.lifted = 0;
     this.target = new THREE.Vector3();
     this.pos = new THREE.Vector3();
+    this.focus = new THREE.Vector3(); // what the arm hangs from: the rider, or a calm point near a tumbling body
     this.shake = 0;
     this.t = 0;
     this.baseFov = camera.fov;
@@ -41,10 +44,16 @@ export class ChaseCamera {
     this.inited = false;
   }
 
-  /** @param focus world point to look at (the rider's chest, or the body while it tumbles) */
-  update(sim, focus, input, dt) {
+  /** @param at world point to look at (the rider's chest, or the body while it tumbles) */
+  update(sim, at, input, dt) {
     this.t += dt;
     const speed = Math.abs(sim.v);
+    // A tumbling body flicks about and the camera must not follow every flick: in a wipe-out the
+    // arm hangs from a point that drifts after the body. The owner: "when I fall the camera does a
+    // lot of jiggling. It should not."
+    const focus = this.focus;
+    if (!this.inited || !sim.crashed) focus.copy(at);
+    else focus.set(damp(focus.x, at.x, FALL_FOLLOW, dt), damp(focus.y, at.y, FALL_FOLLOW, dt), damp(focus.z, at.z, FALL_FOLLOW, dt));
 
     // user orbit, easing back behind the rider once they let go and are moving
     if (input.orbitX !== 0 || input.orbitY !== 0) this.orbitHold = 1.6;
@@ -103,7 +112,7 @@ export class ChaseCamera {
 
     // vibration: rough ground, landings and crashes
     this.shake = damp(this.shake, 0, 5, dt);
-    const s = this.shake + sim.rough * 0.012 + Math.max(0, speed - 6) * 0.0012;
+    const s = sim.crashed ? 0 : this.shake + sim.rough * 0.012 + Math.max(0, speed - 6) * 0.0012;
     const t = this.t;
     const jx = (Math.sin(t * 37.1) + Math.sin(t * 59.3)) * s;
     const jy = (Math.sin(t * 43.7) + Math.sin(t * 71.9)) * s;

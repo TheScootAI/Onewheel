@@ -53,6 +53,13 @@ edits to code the tests cover. A hook failure message is real: fix it, don't wor
     asked for it there). Stick steering is curved (`STEER_EXPO`) because the linear
     stick was "a tad too sensitive".
   - Wipe-outs use the full-body ragdoll, never a canned animation.
+  - **The camera stays calm in a wipe-out** ("when I fall the camera does a lot of jiggling.
+    It should not"). While `sim.crashed` there is no shake at all and the arm hangs from a
+    point that drifts after the tumbling body (`FALL_FOLLOW` in `camera.js`), not from the
+    ragdoll's pelvis itself. Measured over 3 s of a fall: the camera's frame-to-frame jerk
+    went from 8 mm (173 mm worst) to under 1 mm, its aim from 1.15 degrees worst to 0.08.
+  - **Speed, battery and distance are in the top left corner.** On a phone the left thumb
+    covers the bottom left. The frame-rate readout moved to the top right to make room.
   - **Friends, not a race.** Up to two riders come along ("we are friends on an adventure
     ride together"): a little ahead the whole time, they wait when you stop, come back to
     you when you fall, fall off now and then themselves, and if you do not wait they get
