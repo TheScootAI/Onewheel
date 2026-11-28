@@ -17,6 +17,7 @@ GT-S doesn't happen till 22 mph"). Take such numbers as the specification.
 | Pushback and nosedive | same | `V_PUSHBACK` (m/s), the `pushing` / `overspeed` block in `step()` |
 | Hills when standing neutral | same | `SLOPE_HOLD` |
 | Carving | same | `A_LAT_TRAIL`, `A_LAT_OFF`, `PIVOT_RATE` |
+| How twitchy the steering stick is | `src/input.js` | `STEER_EXPO` (response curve), `TOUCH_R_STEER` (thumb travel for full lock) |
 | Riding switch | same | `V_REVERSE_MAX`, `travelSign` hysteresis |
 | Jumps and landings | same | `MIN_AIR_SPEED`, `CRASH_IMPACT`, the gap logic in `_advance()` |
 | Hitting things | same | `CRASH_TREE` |

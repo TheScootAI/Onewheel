@@ -59,6 +59,25 @@ test('gamepad: the other two stick directions do nothing, and never move the cam
   assert.deepEqual(state(input), [1, 1, 0, 0]);
 });
 
+test('steering is gentle near the centre of the stick and still reaches full lock', () => {
+  const { input, touch } = makeInput();
+  pads = [pad([0, 0, 0.56, 0])]; // half of the travel left after the dead zone
+  input.poll();
+  assert.ok(input.steer > 0.25 && input.steer < 0.4, `half stick steers ${input.steer.toFixed(2)}, well under half`);
+  pads = [pad([0, 0, -0.56, 0])];
+  input.poll();
+  assert.ok(input.steer < -0.25 && input.steer > -0.4, 'the curve is the same to the left');
+  pads = [];
+  touch('pointerdown', 2, 700, 300);
+  touch('pointermove', 2, 745, 300); // half of the 90 px throw
+  input.poll();
+  assert.ok(input.steer > 0.25 && input.steer < 0.4, `half throw steers ${input.steer.toFixed(2)}`);
+  touch('pointermove', 2, 790, 300); // the full throw
+  input.poll();
+  assert.equal(input.steer, 1);
+  touch('pointerup', 2, 790, 300);
+});
+
 test('touch: left thumb is speed, right thumb steers, nothing moves the camera', () => {
   const { input, touch } = makeInput();
   pads = [];

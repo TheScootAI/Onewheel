@@ -13,7 +13,9 @@
 
 import { clamp } from './util.js';
 
-const TOUCH_R = 70; // px of thumb travel for full deflection
+const TOUCH_R = 70; // px of thumb travel for full lean (speed stick)
+const TOUCH_R_STEER = 90; // the steering stick needs a longer throw: 70 px was twitchy
+const STEER_EXPO = 1.6; // steer = stick ^ 1.6: fine control near the centre, full lock still there
 const DEADZONE = 0.12;
 
 const deadzone = (v) => (Math.abs(v) < DEADZONE ? 0 : (v - Math.sign(v) * DEADZONE) / (1 - DEADZONE));
@@ -110,10 +112,14 @@ export class Input {
     if (this.onTouchStick) this.onTouchStick(i, t);
   }
 
-  /** The one stick mapping: left stick y (up positive) is lean, right stick x is steer. */
+  /**
+   * The one stick mapping: left stick y (up positive) is lean, right stick x is steer.
+   * Steering is curved so a small movement of the stick is a gentle carve (the owner
+   * found the linear stick "a tad too sensitive"); keyboard steering is not curved.
+   */
   _sticks(ly, rx, out) {
     out.thr += ly;
-    out.steer += rx;
+    out.steer += Math.sign(rx) * Math.pow(Math.abs(rx), STEER_EXPO);
   }
 
   /** Call once per frame. */
@@ -132,7 +138,7 @@ export class Input {
 
     // touch: screen y grows downward, so flip it to make up positive
     const [tl, tr] = this.touchSticks;
-    const tx = (t) => (t.active ? clamp((t.x - t.x0) / TOUCH_R, -1, 1) : 0);
+    const tx = (t) => (t.active ? clamp((t.x - t.x0) / TOUCH_R_STEER, -1, 1) : 0);
     const ty = (t) => (t.active ? clamp(-(t.y - t.y0) / TOUCH_R, -1, 1) : 0);
     this._sticks(ty(tl), tx(tr), o);
 
