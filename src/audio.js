@@ -336,8 +336,10 @@ export class Sound {
     this.grains = grit(5.3, 70, 0.07);
     this.crunch = grit(3.7, 650, 0.025);
     this.wind = noise('lowpass', 500, 0.4);
-    this.bed = noise('bandpass', 2400, 0.3);
-    this.bed.g.gain.value = 0.03;
+    // the forest breathing: a low, soft rush that swells and falls away. It was a 2.4 kHz band of
+    // noise, always on, which the owner heard as "a constant hissing sound"
+    this.bed = noise('lowpass', 520, 0.5);
+    this.bed.g.gain.value = 0;
 
     // motor: two detuned oscillators through a resonant low-pass
     const mg = (this.motorGain = ctx.createGain());
@@ -411,7 +413,9 @@ export class Sound {
     set(this.motorFilter.frequency, 350 + sp * 110 + Math.abs(sim.accel) * 90);
     set(this.motorGain.gain, sim.crashed ? 0 : clamp(0.012 + sp * 0.004 + Math.abs(sim.accel) * 0.012, 0, 0.09) * (sp > 0.2 || Math.abs(sim.thr) > 0.1 ? 1 : 0.2));
     // forest bed swells slowly like wind through the canopy
-    set(this.bed.g.gain, 0.026 + 0.018 * (0.5 + 0.5 * Math.sin(t * 0.23)) + 0.008 * Math.sin(t * 0.61), 0.5);
+    // mostly near silence, with a gust now and then (never constant)
+    const gust = Math.max(0, Math.sin(t * 0.21) * Math.sin(t * 0.077 + 1.3));
+    set(this.bed.g.gain, 0.004 + 0.03 * gust * gust, 0.8);
 
     this._warn(sim, t);
 
