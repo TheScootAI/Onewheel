@@ -22,6 +22,10 @@ Node 22 or newer.
 `.github/workflows/pages.yml` builds and publishes the game on every push to `main`.
 Enable it once under Settings → Pages → Build and deployment → Source: **GitHub Actions**.
 
+If the site shows "Could not load the game", Pages is set to "Deploy from a branch" and is
+serving the source files instead of a build. Switch the source to **GitHub Actions**, then
+re-run "Deploy to GitHub Pages" in the Actions tab.
+
 ## Controls
 
 | Input | Action |

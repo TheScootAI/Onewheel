@@ -57,6 +57,8 @@
       .bar { width: min(280px, 60vw); height: 3px; background: rgba(255, 255, 255, 0.14); border-radius: 2px; overflow: hidden; margin-top: 22px; }
       .bar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width 0.25s; }
       #loading p { font-size: 13px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--dim); }
+      #loading #loadHelp { margin-top: 26px; max-width: 30em; font-size: 14px; line-height: 1.6; letter-spacing: 0; text-transform: none; }
+      #loadHelp b { color: var(--ink); }
       #fade { position: fixed; inset: 0; background: #0a0d0a; opacity: 0; pointer-events: none; transition: opacity 0.35s; }
       #fade.on { opacity: 1; }
       @media (max-width: 640px), (pointer: coarse) {
@@ -116,9 +118,25 @@
     <div id="loading" class="overlay">
       <p id="loadText">Growing the forest</p>
       <div class="bar"><i id="loadBar"></i></div>
+      <p id="loadHelp" hidden>
+        This address is serving the project's source files, not a built copy of the game.<br />
+        On GitHub Pages: Settings → Pages → Source → <b>GitHub Actions</b>, then re-run the deploy.
+      </p>
     </div>
     <div id="fade"></div>
 
+    <script>
+      // If the game code cannot be fetched, say so instead of sitting on the loading bar.
+      addEventListener(
+        'error',
+        (e) => {
+          if (!e.target || e.target.tagName !== 'SCRIPT') return;
+          document.getElementById('loadText').textContent = 'Could not load the game';
+          document.getElementById('loadHelp').hidden = false;
+        },
+        true,
+      );
+    </script>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>
