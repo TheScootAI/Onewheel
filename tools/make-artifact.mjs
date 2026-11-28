@@ -7,12 +7,16 @@
 // bundle is built to ask for that name.
 import fs from 'node:fs';
 import { execSync } from 'node:child_process';
+import { writeSwManifest, SW_MANIFEST } from './sw-manifest.mjs';
 
 const GLB_SUFFIX = '.wasm';
 execSync('npx vite build', { stdio: 'inherit', env: { ...process.env, VITE_GLB_SUFFIX: GLB_SUFFIX } });
 for (const f of fs.existsSync('dist/assets/rider') ? fs.readdirSync('dist/assets/rider') : []) {
   if (f.endsWith('.glb')) fs.renameSync(`dist/assets/rider/${f}`, `dist/assets/rider/${f}${GLB_SUFFIX}`);
 }
+
+// the renames changed paths: rewrite the service worker's manifest (keeping the build id)
+writeSwManifest('dist', JSON.parse(fs.readFileSync(`dist/${SW_MANIFEST}`, 'utf8')).build);
 
 const html = fs.readFileSync('dist/index.html', 'utf8');
 const title = html.match(/<title>[\s\S]*?<\/title>/)[0];
@@ -25,5 +29,7 @@ const files = fs
   .readdirSync('dist/assets', { recursive: true, withFileTypes: true })
   .filter((e) => e.isFile())
   .map((e) => `${e.parentPath}/${e.name}`.replace(/\\/g, '/').replace(/^dist\//, ''));
+// the service worker and its manifest sit at the root, beside the page (see public/sw.js)
+files.push('sw.js', SW_MANIFEST);
 fs.writeFileSync('dist/artifact-files.json', JSON.stringify(files));
 console.log('artifact.html written,', files.length, 'asset files');

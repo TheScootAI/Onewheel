@@ -2,6 +2,8 @@ import { defineConfig } from 'vite';
 import { fileURLToPath } from 'node:url';
 import { execSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
+import path from 'node:path';
+import { writeSwManifest } from './tools/sw-manifest.mjs';
 
 // Short commit id shown on the title screen, so the owner can tell which build a page is
 // running. Commit first, then build: a "+" marks a build made with uncommitted changes.
@@ -31,10 +33,24 @@ const cacheBust = {
   },
 };
 
+// The service worker (public/sw.js) keeps every file on the phone and re-downloads only the
+// files whose content hash changed. It learns the hashes from dist/sw-manifest.json.
+let outDir = 'dist';
+const swManifest = {
+  name: 'sw-manifest',
+  apply: 'build',
+  configResolved(config) {
+    outDir = path.resolve(config.root, config.build.outDir);
+  },
+  closeBundle() {
+    writeSwManifest(outDir, buildId());
+  },
+};
+
 export default defineConfig({
   base: './',
   define: { __BUILD__: JSON.stringify(buildId()) },
-  plugins: [cacheBust],
+  plugins: [cacheBust, swManifest],
   resolve: {
     alias: [
       // Import ez-tree from source so its bark/leaf photos are emitted as separate

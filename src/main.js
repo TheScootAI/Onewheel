@@ -23,13 +23,19 @@ import { Post } from './post.js';
 import { Sound } from './audio.js';
 import { Chatter } from './chatter.js';
 import { clamp, damp, wrapAngle } from './util.js';
+import { registerServiceWorker } from './offline.js';
 
 const params = new URLSearchParams(location.search);
 const quality = pickQuality(params);
 const hud = new Hud();
 document.getElementById('build').textContent = 'build ' + __BUILD__;
+// keeps files on the device between visits (public/sw.js); never awaited, silent if refused
+const swSeen = registerServiceWorker(params);
 // first visit downloads ~22 MB: show that files are arriving, so a slow connection does not look stuck
-downloads.onChange = (d) => hud.loadDetail(d.idle ? '' : `${d.loaded} / ${d.total} files`);
+downloads.onChange = (d) => {
+  hud.loadDetail(d.idle ? '' : `${d.loaded} / ${d.total} files`);
+  if (d.idle) swSeen();
+};
 const nextFrame = () => new Promise((r) => requestAnimationFrame(() => r()));
 
 const FIXED_STEP = 1 / 120; // physics step (s)
@@ -554,6 +560,25 @@ async function boot() {
   // The haptic buzz felt, not only heard (see Sound._warn): the phone's vibration motor where the
   // browser has one (Android; iPhone Safari gives a page none) and a gamepad's rumble.
   let buzzWait = 0;
+  // iPhone Safari has no vibration API, but from iOS 18 toggling a <input type="checkbox" switch>
+  // gives a haptic tick. Unofficial, and it may need the toggle to come from a touch: best effort.
+  const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  let iosSwitch = null;
+  function iosTick() {
+    if (!iosSwitch) {
+      const label = document.createElement('label');
+      label.setAttribute('aria-hidden', 'true');
+      label.style.cssText = 'position:fixed;left:-99px;top:0;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none';
+      const box = document.createElement('input');
+      box.type = 'checkbox';
+      box.setAttribute('switch', '');
+      box.tabIndex = -1;
+      label.appendChild(box);
+      document.body.appendChild(label);
+      iosSwitch = label;
+    }
+    iosSwitch.click();
+  }
   function haptics(level, dt) {
     buzzWait -= dt;
     if (level <= 0 || buzzWait > 0) return;
@@ -562,6 +587,7 @@ async function boot() {
     buzzWait = (on + off) / 1000;
     try {
       if (navigator.vibrate) navigator.vibrate(on);
+      else if (IS_IOS) iosTick();
       for (const gp of navigator.getGamepads ? navigator.getGamepads() : []) {
         if (gp && gp.vibrationActuator) gp.vibrationActuator.playEffect('dual-rumble', { duration: on, strongMagnitude: 0.3 + 0.6 * level, weakMagnitude: 0.5 + 0.5 * level });
       }

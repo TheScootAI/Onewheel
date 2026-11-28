@@ -21,8 +21,10 @@ import { clamp } from './util.js';
 
 const LEVEL = 2.4; // master gain
 const MUTE_KEY = 'tf-mute';
-const VOICE_RMS = 0.06; // speech loudness before the master gain (x LEVEL: about -16 dBFS while talking, a little over the riding mix)
-const VOICE_PEAK = 0.37; // ... and its loudest sample (x LEVEL: just under full scale, the same headroom as the grit)
+const VOICE_RMS = 0.11; // speech loudness before the master gain (the owner: "the voices need to be louder"; the riding bed also ducks under a line)
+const VOICE_PEAK = 0.41; // ... and its loudest sample (x LEVEL: just under full scale, the same headroom as the grit)
+const GRIT_LEVEL = 0.3; // the owner, after a ride: the gravel was "annoying, not ASMR" - about 10 dB down and darker
+const DUCK = 0.4; // the riding bed (tyre, grit, wind, motor, birds) under a spoken line
 const GRIT_CAP = 0.4; // the loudest a grain of grit may be before the master gain (0.4 x LEVEL is just under full scale)
 
 /** Half a second of silence as a WAV file (see unlock). */
@@ -221,6 +223,11 @@ export class Sound {
       src.connect(g).connect(panner).connect(this.master);
     } else src.connect(g).connect(this.master);
     src.start(t0, line.t, d + 0.01);
+    // the bed steps back while someone talks
+    const duck = this.duckBus.gain;
+    duck.cancelScheduledValues(t0);
+    duck.setTargetAtTime(DUCK, t0, 0.04);
+    duck.setTargetAtTime(1, t0 + d, 0.25);
     return true;
   }
 
@@ -271,6 +278,9 @@ export class Sound {
     master.gain.value = this.muted ? 0 : LEVEL;
     const comp = (this.out = ctx.createDynamicsCompressor()); // what reaches the speaker: measure here
     master.connect(comp).connect(ctx.destination);
+    // the riding bed goes through its own bus, so a spoken line can duck it (say())
+    const bus = (this.duckBus = ctx.createGain());
+    bus.connect(master);
 
     // shared noise
     const len = ctx.sampleRate * 3;
@@ -294,7 +304,7 @@ export class Sound {
       f.Q.value = q;
       const g = ctx.createGain();
       g.gain.value = 0;
-      src.connect(f).connect(g).connect(master);
+      src.connect(f).connect(g).connect(bus);
       src.start();
       return { f, g };
     };
@@ -312,7 +322,7 @@ export class Sound {
     const curve = new Float32Array(1025);
     for (let i = 0; i < 1025; i++) curve[i] = GRIT_CAP * Math.tanh((i / 512 - 1) / GRIT_CAP);
     cap.curve = curve;
-    tone.connect(out).connect(cap).connect(master);
+    tone.connect(out).connect(cap).connect(bus);
     const grit = (seconds, perSecond, pebbles) => {
       const src = ctx.createBufferSource();
       src.buffer = gritBuffer(ctx, seconds, perSecond, pebbles);
@@ -347,7 +357,7 @@ export class Sound {
       o.start();
       return o;
     });
-    mf.connect(mg).connect(master);
+    mf.connect(mg).connect(bus);
     this.unlock();
     this._decodeVoices();
   }
@@ -388,8 +398,8 @@ export class Sound {
     const dirt = moving * (0.3 + 0.7 * sim.onTrail) * (1 + 0.5 * Math.min(1, Math.abs(sim.steer)) * ramp(1, 5, sp)) * wobble;
     set(this.grains.g.gain, ramp(0.15, 1.2, sp) * (1 - 0.65 * ramp(2.5, 8, sp)) * 1.5, 0.08);
     set(this.crunch.g.gain, ramp(0.8, 7, sp) * 1.7, 0.08);
-    set(this.gritOut.gain, dirt, 0.05);
-    set(this.gritTone.frequency, 2200 + 9000 * sim.onTrail, 0.2);
+    set(this.gritOut.gain, dirt * GRIT_LEVEL, 0.05);
+    set(this.gritTone.frequency, 1600 + 4400 * sim.onTrail, 0.2);
     const rate = clamp(0.82 + sp * 0.035, 0.8, 1.25); // the grains come quicker, and a little brighter
     set(this.grains.src.playbackRate, rate, 0.2);
     set(this.crunch.src.playbackRate, rate, 0.2);
@@ -424,11 +434,11 @@ export class Sound {
       // a square wave rasped through a band-pass: the motor's buzz, not a tone
       const o = ctx.createOscillator();
       o.type = 'square';
-      o.frequency.value = 160;
+      o.frequency.value = 280;
       const bp = ctx.createBiquadFilter();
       bp.type = 'bandpass';
-      bp.frequency.value = 320;
-      bp.Q.value = 1.2;
+      bp.frequency.value = 1100; // a phone speaker carries little under 500 Hz: the buzz lives in its harmonics
+      bp.Q.value = 0.7;
       const g = ctx.createGain(); // gain = base + lfo: pulses between silence and full
       g.gain.value = 0;
       const lfo = ctx.createOscillator();
@@ -443,36 +453,38 @@ export class Sound {
       this.buzz = { o, g, lfo, depth };
       this.beepArmed = true;
     }
-    if (sim.pushback > 0.15 && this.beepArmed && !sim.crashed) {
+    if ((sim.pushback || 0) > 0.15 && this.beepArmed && !sim.crashed) {
       this.beepArmed = false;
       this.beep();
-    } else if (sim.pushback < 0.05) this.beepArmed = true;
-    const level = sim.crashed ? 0 : clamp((sim.overload - 0.15) / 0.75, 0, 1);
+    } else if (!(sim.pushback > 0.05)) this.beepArmed = true;
+    const level = sim.crashed ? 0 : clamp(((sim.overload || 0) - 0.15) / 0.75, 0, 1);
     this.hapticLevel = level;
-    const v = level > 0 ? 0.03 + 0.06 * level : 0;
+    const v = level > 0 ? 0.08 + 0.12 * level : 0;
     const b = this.buzz;
     b.g.gain.setTargetAtTime(v / 2, t, 0.03);
     b.depth.gain.setTargetAtTime(v / 2, t, 0.03);
     b.lfo.frequency.setTargetAtTime(5 + 9 * level, t, 0.1); // pulses quicken towards the nosedive
-    b.o.frequency.setTargetAtTime(150 + 40 * level, t, 0.1);
+    b.o.frequency.setTargetAtTime(260 + 80 * level, t, 0.1);
   }
 
-  /** One short, soft beep (pushback has begun). */
+  /** The pushback warning: two short, clear pips (loud enough to cut through the ride on a phone). */
   beep() {
     const ctx = this.ctx;
     if (!ctx) return;
-    const t = ctx.currentTime;
-    const o = ctx.createOscillator();
-    o.type = 'sine';
-    o.frequency.value = 1760;
-    const g = ctx.createGain();
-    g.gain.setValueAtTime(0, t);
-    g.gain.linearRampToValueAtTime(0.05, t + 0.008);
-    g.gain.setValueAtTime(0.05, t + 0.07);
-    g.gain.linearRampToValueAtTime(0, t + 0.09);
-    o.connect(g).connect(this.master);
-    o.start(t);
-    o.stop(t + 0.1);
+    for (const [dt, f] of [[0, 1760], [0.13, 2093]]) {
+      const t = ctx.currentTime + dt;
+      const o = ctx.createOscillator();
+      o.type = 'triangle';
+      o.frequency.value = f;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(0.2, t + 0.006);
+      g.gain.setValueAtTime(0.2, t + 0.07);
+      g.gain.linearRampToValueAtTime(0, t + 0.09);
+      o.connect(g).connect(this.master);
+      o.start(t);
+      o.stop(t + 0.1);
+    }
   }
 
   _bird() {
@@ -487,8 +499,8 @@ export class Sound {
     lp.frequency.value = 2500 + far * 5000; // distant birds lose their highs
     if (pan) {
       pan.pan.value = Math.random() * 2 - 1;
-      g.connect(lp).connect(pan).connect(this.master);
-    } else g.connect(lp).connect(this.master);
+      g.connect(lp).connect(pan).connect(this.duckBus);
+    } else g.connect(lp).connect(this.duckBus);
     const o = ctx.createOscillator();
     o.type = 'sine';
     o.connect(g);
