@@ -84,6 +84,13 @@ Build only that rider with `node tools/build_riders.mjs <src> public/assets/ride
 look at it from all sides (a helper that tiles front / back / side / face views is worth
 writing: the chase camera only ever shows the back).
 
+## Timber for bridges and cabins
+
+`node tools/pack_structures.mjs <dir with the jpgs> public/assets/structures` packs one
+Poly Haven planks material (`diff`, `nor_gl`, 1k) into two 512 px WebPs. It is loaded
+after the ride has started, so keep it small, and set the stand-in colour in
+`structures.js` to the new texture's average (`sharp(file).stats()`).
+
 ## After adding anything
 
 Update the credits in `README.md`, run `npm test`, take screenshots, and publish with the

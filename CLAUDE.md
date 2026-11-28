@@ -106,7 +106,7 @@ src/
     forest.js        tree placement, 3 LODs, impostor atlas, trunk collision
     groundcover.js   scanned props + grass / flower cards, per 12 m cell
     water.js         water surfaces laid over what land.js carves, per 32 m cell
-    structures.js    what people built at the places: bridges (one instanced box mesh each)
+    structures.js    what people built at the places: bridges and log cabins (instanced boxes and logs)
   rider/
     physics.js       BoardSim. Sign conventions are defined at the top of this file.
     dims.js          board dimensions shared by physics and models
@@ -117,7 +117,7 @@ src/
     merge.js dust.js
 tools/               asset pipelines, artifact build, screenshot helper
 tests/               node:test suites + helpers (autopilot ride)
-public/assets/       ground/ props/ rider/ grass_card.webp  (generated; see tools/)
+public/assets/       ground/ props/ rider/ structures/ grass_card.webp  (generated; see tools/)
 ```
 
 ## Rules that keep it working
@@ -131,8 +131,7 @@ a mesh its own idea of the ground. The world is endless: no global arrays of obj
 everything is generated per cell from a seeded RNG and cached in a `CellCache`.
 
 **Places** (`land.js`: `placeAt`, `trailPlaces`, `PLACE_PERIOD`) are somewhere to arrive at
-every 520 m of trail, in a fixed rotation (meadow, stream, lake, river; cabins are
-planned). A place is a small record of numbers that everything reads: the trail
+every 520 m of trail, in a fixed rotation: meadow, stream, lake, cabin, river. A place is a small record of numbers that everything reads: the trail
 profile levels itself beside water (`flat`), `groundHeight` cuts and fills the bed and
 builds the rim, `treeDensity` opens the meadow and clears the shore, `waterAt` gives the
 signed distance to the shore for the water mesh, the plants and the physics (riding in
@@ -155,9 +154,14 @@ deeper than `WADE_DEPTH` is a wipe-out, cause `water`). Rules learned building t
   5 cm proud of the tread threw riders, and climbing back onto a deck from its side
   launched the board 150 m. Decks ease into the ground at both ends, and `_advance` treats
   any real step as a wall (over `STEP_MAX`) or a kerb.
+- A cabin is a place too: a levelled pad, a clearing, and a footprint nothing grows in
+  (`cabinDistance`). `structures.js` builds it from instanced boxes and logs and is a
+  physics collider (`kind = 'cabin'`).
 - Places need no downloads: the world's shape is maths, water is a shader on the shared
   noise texture. Anything that does need files must load after the title screen and swap
-  in (see "Load order is a feature").
+  in (see "Load order is a feature"): the timber for bridges and cabins does exactly that.
+  The material starts with one-pixel stand-ins of the texture's average colour and
+  `Structures.loadTextures` replaces their images, so there is no recompile and no pop.
 
 **Things on the tread have two halves that must agree.** Rocks and root mats are too small
 for the terrain mesh (1 m vertices), so they are *not* in `groundHeight()`. `land.js`

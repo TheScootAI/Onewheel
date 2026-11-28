@@ -74,7 +74,7 @@ export function nearestTrail(x, z, out) {
 // the height field, the vegetation fields, the water mesh and the physics all read the
 // same record, so they agree (see "One world function" in CLAUDE.md).
 export const PLACE_PERIOD = 520; // must exceed twice the reach of the largest place (lake half length + WATER_REACH)
-const PLACE_ORDER = ['meadow', 'stream', 'lake', 'river'];
+const PLACE_ORDER = ['meadow', 'stream', 'lake', 'cabin', 'river'];
 const places = new Map();
 const win = (s, s0, half, ramp) => 1 - smoothstep(half, half + ramp, Math.abs(s - s0));
 
@@ -106,6 +106,18 @@ function makePlace(k) {
     p.half = p.flat[0];
     p.water = p.level - (river ? 1.3 : 0.7); // at the crossing; further off it follows the lie of the land
     p.depth = river ? 1.4 : 0.45;
+  } else if (type === 'cabin') {
+    // A log cabin in a clearing, set back from the trail and facing it, on a levelled pad.
+    const dx = trailDX(s0);
+    const inv = 1 / Math.sqrt(1 + dx * dx);
+    const off = p.side * (12 + rng() * 3);
+    p.cx = trailX(s0) + inv * off;
+    p.cz = s0 - dx * inv * off;
+    p.yaw = Math.atan2(-p.side * inv, p.side * dx * inv); // its front (+z of the cabin) looks at the trail
+    p.w = 6.2; // along the front
+    p.d = 4.6; // front to back
+    p.flat = [14, 40];
+    p.half = 14;
   }
   return p;
 }
@@ -185,6 +197,17 @@ export function waterAt(x, z, out) {
     out.depth = p.depth;
   }
   return sd;
+}
+
+/** Distance from (x, z) to the middle of the cabin of the place here, or Infinity. */
+export function cabinDistance(x, z) {
+  const p = placeNear(z);
+  return p && p.type === 'cabin' ? Math.hypot(x - p.cx, z - p.cz) : Infinity;
+}
+/** Each cabin whose place lies in [s0, s1): the place record (cx, cz, yaw, w, d, level). */
+export function trailCabins(s0, s1, out = []) {
+  for (const p of trailPlaces(s0, s1)) if (p.type === 'cabin') out.push(p);
+  return out;
 }
 
 // A bridge carries the tread over running water: the span is wherever the water has cut
@@ -372,6 +395,9 @@ export function groundHeight(x, z, out) {
   }
   // water: the bed slopes down from the shore, the bank slopes up from it, and low ground
   // around it is raised to a lip so the surface never floats above its surroundings
+  // a cabin stands on a level pad at the height of the tread
+  const cd = cabinDistance(x, z);
+  if (cd < 11) h += (placeNear(z).level - h) * (1 - smoothstep(5.5, 11, cd));
   // water: the bed slopes down from the shore and the bank up from it; ground that would
   // lie below the surface nearby is built up into a rim the land falls away from gently,
   // so the water always sits in a basin
@@ -498,6 +524,8 @@ export function treeDensity(x, z) {
   } else if (p.water !== undefined) {
     const sd = waterAt(x, z);
     if (sd < 14) dens *= smoothstep(2, 14, sd); // nothing grows in the water, little on the shore
+  } else if (p.type === 'cabin') {
+    dens *= smoothstep(13, 26, Math.hypot(x - p.cx, z - p.cz)); // the cabin's clearing
   }
   return dens;
 }

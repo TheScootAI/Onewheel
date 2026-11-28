@@ -1,13 +1,17 @@
-// Things people built at the places along the trail: so far, the bridges that carry the
-// tread over streams and rivers.
+// Things people built at the places along the trail: the bridges that carry the tread over
+// streams and rivers, and log cabins in their clearings.
 //
-// land.js owns where they are (trailBridges: the span, in trail parameters) and what the
-// wheel rides on (surfaceHeight); this only builds what you see, when a place comes within
-// range, and drops it again behind you. Every part of a bridge is the same unit box,
-// stretched: one instanced draw per bridge.
+// land.js owns where they are (trailBridges, trailCabins) and what the wheel rides on
+// (surfaceHeight); this builds what you see when a place comes within range and drops it
+// again behind you. Everything is made of two instanced shapes, a unit box and a unit log,
+// stretched and tinted: a bridge is one draw, a cabin three.
+//
+// The timber's texture is NOT needed to start: the material begins with a one-pixel
+// stand-in and loadTextures() swaps the real planks in while the player is riding, with no
+// shader recompile (the material has a map from the start).
 
 import * as THREE from 'three';
-import { groundHeight, trailBridges, trailDX, trailHeight, trailHeading, trailX, BRIDGE_HALF_WIDTH, PLACE_PERIOD } from './land.js';
+import { groundHeight, trailBridges, trailCabins, trailDX, trailHeight, trailHeading, trailX, BRIDGE_HALF_WIDTH, PLACE_PERIOD } from './land.js';
 import { makeRng } from '../util.js';
 
 const RANGE = 300;
@@ -53,40 +57,181 @@ function buildBridge(br, material) {
       box(s, d, 0.42 - len / 2, 0.16, len, 0.16, 0.6);
     }
   }
-  const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), material, parts.length);
+  const mesh = new THREE.InstancedMesh(BOX, material, parts.length);
   parts.forEach(([x, y, z, yaw, sx, sy, sz, shade], i) => {
     mesh.setMatrixAt(i, _m.compose(_p.set(x, y, z), _q.setFromAxisAngle(UP, yaw), _s.set(sx, sy, sz)));
-    mesh.setColorAt(i, _c.setRGB(0.36 * shade, 0.25 * shade, 0.15 * shade)); // weathered timber
+    mesh.setColorAt(i, _c.setRGB(0.95 * shade, 0.84 * shade, 0.72 * shade)); // weathered timber
   });
   mesh.castShadow = mesh.receiveShadow = true;
   mesh.computeBoundingSphere();
   return mesh;
 }
 
+const BOX = new THREE.BoxGeometry(1, 1, 1);
+const LOG = new THREE.CylinderGeometry(0.5, 0.5, 1, 9).rotateZ(Math.PI / 2); // a unit log lying along x
+// Tints multiply the timber texture (a mid brown), so they are pale: near white shows the wood as it is.
+const TIMBER = [1.0, 0.86, 0.7];
+const ROOF = [0.42, 0.4, 0.4];
+const _e = new THREE.Euler();
+const _w = new THREE.Matrix4();
+
+/** A log cabin: stacked log walls with crossed corners, a pitched roof, a door, a lit window, a chimney, a porch and a wood pile. */
+function buildCabin(c, material) {
+  const boxes = [];
+  const logs = [];
+  const rng = makeRng(Math.round(c.s0) + 7);
+  // local frame: origin on the pad under the middle of the cabin, +z out of the front door, +x to its right
+  const add = (list, x, y, z, sx, sy, sz, rgb, rx = 0, ry = 0) => list.push([x, y, z, sx, sy, sz, rgb, rx, ry]);
+  const shade = (rgb, k) => rgb.map((v) => v * k);
+  const W = c.w;
+  const D = c.d;
+  const DIA = 0.28;
+  const COURSES = 9;
+  const wallH = COURSES * DIA * 0.93;
+  for (let k = 0; k < COURSES; k++) {
+    const y = (k + 0.5) * DIA * 0.93;
+    for (const zs of [-1, 1]) add(logs, 0, y, (zs * D) / 2, W + 0.55, DIA, DIA, shade(TIMBER, 0.85 + rng() * 0.3));
+    // the end walls sit half a log higher, so the corners lock together
+    for (const xs of [-1, 1]) add(logs, (xs * W) / 2, y + DIA * 0.46, 0, D + 0.55, DIA, DIA, shade(TIMBER, 0.85 + rng() * 0.3), 0, Math.PI / 2);
+  }
+  // gables: shorter and shorter logs up to the ridge
+  const PITCH = 0.66; // radians, about 38 degrees
+  const ridge = (D / 2) * Math.tan(PITCH);
+  for (let y = wallH + DIA * 0.9; y < wallH + ridge - 0.1; y += DIA * 0.93) {
+    const len = D * (1 - (y - wallH) / ridge);
+    for (const xs of [-1, 1]) add(logs, (xs * W) / 2, y, 0, len + 0.2, DIA, DIA, shade(TIMBER, 0.85 + rng() * 0.3), 0, Math.PI / 2);
+  }
+  // roof: two slabs with an overhang, and a ridge board
+  const EAVE = 0.55;
+  const slope = (D / 2 + EAVE) / Math.cos(PITCH);
+  for (const zs of [-1, 1]) {
+    const mid = (D / 2 + EAVE) / 2;
+    add(boxes, 0, wallH + ridge - mid * Math.tan(PITCH) + 0.16, zs * mid, W + 1.1, 0.1, slope, ROOF, zs * PITCH);
+  }
+  add(boxes, 0, wallH + ridge + 0.2, 0, W + 1.14, 0.1, 0.22, shade(ROOF, 0.8));
+  // floor, door with its frame, a window with a warm light behind it (drawn separately)
+  add(boxes, 0, 0.06, 0, W - 0.2, 0.12, D - 0.2, shade(TIMBER, 0.6));
+  const front = D / 2 + DIA / 2;
+  add(boxes, -0.9, 1.0, front - 0.02, 0.92, 1.96, 0.08, [0.5, 0.32, 0.2]);
+  add(boxes, -0.9, 2.02, front, 1.12, 0.1, 0.12, shade(TIMBER, 0.7));
+  for (const xs of [-1, 1]) add(boxes, -0.9 + xs * 0.51, 1.0, front, 0.1, 2.0, 0.12, shade(TIMBER, 0.7));
+  add(boxes, 1.55, 1.5, front, 1.2, 0.1, 0.14, shade(TIMBER, 0.7));
+  add(boxes, 1.55, 0.95, front, 1.2, 0.1, 0.14, shade(TIMBER, 0.7));
+  for (const xs of [-1, 0, 1]) add(boxes, 1.55 + xs * 0.55, 1.22, front, 0.08, 0.6, 0.12, shade(TIMBER, 0.7));
+  // porch: a plank deck, two posts and a step
+  for (let i = 0; i < 7; i++) add(boxes, -0.9 + (i - 3) * 0.36, 0.1, front + 0.75, 0.33, 0.06, 1.4, shade(TIMBER, 0.7 + rng() * 0.3));
+  add(boxes, -0.9, 0.03, front + 1.6, 1.6, 0.06, 0.3, shade(TIMBER, 0.6));
+  for (const xs of [-1, 1]) add(boxes, -0.9 + xs * 1.2, 1.15, front + 1.35, 0.12, 2.1, 0.12, shade(TIMBER, 0.75));
+  add(boxes, -0.9, 2.26, front + 0.72, 2.9, 0.08, 1.6, ROOF, 0.16);
+  // a field-stone chimney up the left end wall
+  const stone = [1.05, 1.1, 1.2]; // cools the brown texture toward grey field stone
+  for (let y = 0; y < wallH + ridge + 0.5; y += 0.5) add(boxes, -W / 2 - 0.42, y + 0.25, -0.5, 0.78 - (y > wallH ? 0.14 : 0), 0.52, 0.82 - (y > wallH ? 0.14 : 0), shade(stone, 0.8 + rng() * 0.4));
+  // firewood stacked against the right end wall
+  for (let row = 0; row < 4; row++) for (let i = 0; i < 6 - row; i++) add(logs, W / 2 + 0.55, 0.11 + row * 0.2, -1.2 + (i + row * 0.5) * 0.23, 0.46, 0.21, 0.21, shade([1.25, 1.05, 0.8], 0.75 + rng() * 0.4));
+
+  const world = new THREE.Matrix4().compose(_p.set(c.cx, c.level, c.cz), _q.setFromAxisAngle(UP, c.yaw), _s.set(1, 1, 1));
+  const group = new THREE.Group();
+  const instance = (geometry, list) => {
+    const mesh = new THREE.InstancedMesh(geometry, material, list.length);
+    list.forEach(([x, y, z, sx, sy, sz, rgb, rx, ry], i) => {
+      _m.compose(_p.set(x, y, z), _q.setFromEuler(_e.set(rx, ry, 0, 'YXZ')), _s.set(sx, sy, sz));
+      mesh.setMatrixAt(i, _w.multiplyMatrices(world, _m));
+      mesh.setColorAt(i, _c.setRGB(rgb[0], rgb[1], rgb[2]));
+    });
+    mesh.castShadow = mesh.receiveShadow = true;
+    mesh.computeBoundingSphere();
+    group.add(mesh);
+  };
+  instance(BOX, boxes);
+  instance(LOG, logs);
+  // lamplight in the window: brighter than white, so it blooms where bloom is on
+  const glass = new THREE.Mesh(new THREE.PlaneGeometry(1.02, 0.46), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 1.5, 0.55) }));
+  glass.position.set(1.55, 1.22, front - 0.03).applyMatrix4(world);
+  glass.rotation.y = c.yaw;
+  group.add(glass);
+  return group;
+}
+
 export class Structures {
   constructor(scene) {
+    this.kind = 'cabin'; // crash cause reported by the physics for walls
     this.group = new THREE.Group();
     this.group.name = 'structures';
     scene.add(this.group);
-    this.material = new THREE.MeshStandardMaterial({ roughness: 0.92, metalness: 0 });
-    this.built = new Map(); // place slot -> mesh
+    // one-pixel stand-ins, replaced by loadTextures()
+    const standIn = (r, g, b, srgb) => {
+      const cv = document.createElement('canvas');
+      cv.width = cv.height = 1;
+      const g2 = cv.getContext('2d');
+      g2.fillStyle = `rgb(${r}, ${g}, ${b})`;
+      g2.fillRect(0, 0, 1, 1);
+      const t = new THREE.Texture(cv);
+      t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+      t.needsUpdate = true;
+      return t;
+    };
+    this.map = standIn(96, 75, 57, true); // the average colour of the planks, so the swap changes detail, not tone
+    this.normalMap = standIn(128, 128, 255, false);
+    this.material = new THREE.MeshStandardMaterial({ roughness: 0.92, metalness: 0, map: this.map, normalMap: this.normalMap });
+    this.built = new Map(); // "b<slot>" / "c<slot>" -> { object, cabin? }
   }
+
+  /** Fetch the timber textures and swap them in. Safe to call any time; the ride never waits for it. */
+  async loadTextures(base, loader) {
+    const [col, nrm] = await Promise.all([loader.loadAsync(base + 'wood_col.webp'), loader.loadAsync(base + 'wood_nrm.webp')]);
+    for (const [target, loaded] of [[this.map, col], [this.normalMap, nrm]]) {
+      target.image = loaded.image;
+      target.anisotropy = 4;
+      target.needsUpdate = true;
+    }
+  }
+
   update(camera) {
     const z = camera.position.z;
-    for (const br of trailBridges(z - RANGE - PLACE_PERIOD, z + RANGE + PLACE_PERIOD)) {
-      const k = br.place.k;
-      const near = Math.abs(br.place.s0 - z) < RANGE;
-      if (near && !this.built.has(k)) {
-        const mesh = buildBridge(br, this.material);
-        this.built.set(k, mesh);
-        this.group.add(mesh);
-      } else if (!near && this.built.has(k)) {
-        const mesh = this.built.get(k);
-        this.group.remove(mesh);
-        mesh.geometry.dispose();
-        mesh.dispose();
-        this.built.delete(k);
+    const sync = (key, near, build) => {
+      const have = this.built.get(key);
+      if (near && !have) {
+        const entry = build();
+        this.built.set(key, entry);
+        this.group.add(entry.object);
+      } else if (!near && have) {
+        this.group.remove(have.object);
+        have.object.traverse((o) => o.isInstancedMesh && o.dispose());
+        this.built.delete(key);
       }
+    };
+    const z0 = z - RANGE - PLACE_PERIOD;
+    const z1 = z + RANGE + PLACE_PERIOD;
+    for (const br of trailBridges(z0, z1)) sync('b' + br.place.k, Math.abs(br.place.s0 - z) < RANGE, () => ({ object: buildBridge(br, this.material) }));
+    for (const c of trailCabins(z0, z1)) sync('c' + c.k, Math.abs(c.s0 - z) < RANGE, () => ({ object: buildCabin(c, this.material), cabin: c }));
+  }
+
+  /** Cabin walls; same contract as Forest.collide (writes the deepest hit's outward normal and depth). */
+  collide(x, z, radius, out) {
+    let hit = null;
+    for (const { cabin: c } of this.built.values()) {
+      if (!c || Math.abs(x - c.cx) > 8 || Math.abs(z - c.cz) > 8) continue;
+      // into the cabin's frame: +z out of the front, +x to its right
+      const sn = Math.sin(c.yaw);
+      const cs = Math.cos(c.yaw);
+      const lx = (x - c.cx) * cs - (z - c.cz) * sn;
+      const lz = (x - c.cx) * sn + (z - c.cz) * cs;
+      const hx = c.w / 2 + 0.25 + radius;
+      const hz = c.d / 2 + 0.25 + radius;
+      if (Math.abs(lx) >= hx || Math.abs(lz) >= hz) continue;
+      // push out through the nearest wall
+      const px = hx - Math.abs(lx);
+      const pz = hz - Math.abs(lz);
+      const depth = Math.min(px, pz);
+      if (hit && depth <= out.depth) continue;
+      const nxl = px < pz ? Math.sign(lx) || 1 : 0;
+      const nzl = px < pz ? 0 : Math.sign(lz) || 1;
+      out.nx = nxl * cs + nzl * sn;
+      out.nz = -nxl * sn + nzl * cs;
+      out.depth = depth;
+      hit = out;
     }
+    return hit;
   }
 }

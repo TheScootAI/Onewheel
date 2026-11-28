@@ -66,8 +66,9 @@ Recipes:
 - **Find a prop**: scan `t.cover.cells.map` for an instance (`cell.rock0.mats[i*16+12..14]`
   is its position) and aim `t.view` at it.
 - **Places** come every 520 m in rotation: meadow `z=496`, stream `z=1048`, lake
-  `z=1558`, river `z=2063`, then meadow again. `L.trailPlaces(z0, z1)` lists them,
-  `L.trailBridges(z0, z1)` the bridges; `L.waterAt(x, z)` is the distance to a shore.
+  `z=1558`, cabin `z=2063`, river `z=2590`, then meadow again. `L.trailPlaces(z0, z1)`
+  lists them, `L.trailBridges` / `L.trailCabins` the built things; `L.waterAt(x, z)` is
+  the distance to a shore.
 - **Trail features**: first root mat `z=26`, a 17 cm rock `z=73.5`, drops at `z=86`
   (0.5 m), `192` and `298` (0.8 m), a rock garden from `z=510`. In the dev server
   `const L = await import('/src/world/land.js')` gives `L.trailObstacles(z0, z1)` and

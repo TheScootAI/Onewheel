@@ -5,7 +5,7 @@
 // LOD1 dithers out while the impostor dithers in, so there is no visible pop.
 
 import * as THREE from 'three';
-import { groundHeight, nearestTrail, biome, treeDensity, waterAt, TRAIL_HALF_WIDTH } from './land.js';
+import { groundHeight, nearestTrail, biome, treeDensity, waterAt, cabinDistance, TRAIL_HALF_WIDTH } from './land.js';
 import { hash2i, makeRng, clamp, CellCache, deepestOverlap } from '../util.js';
 import { shared, COLORS, SUN_INTENSITY, HEMI_INTENSITY } from './env.js';
 import { SWAY_GLSL, LEAF_LIGHT_GLSL, LOD_FADE_GLSL, UNPREMULTIPLY_GLSL } from './trees.js';
@@ -299,7 +299,7 @@ export class Forest {
     const B = this.byName;
 
     const tryPlace = (x, z, understory) => {
-      if (waterAt(x, z) < 2.5) return; // not in the water, nor on the beach
+      if (waterAt(x, z) < 2.5 || cabinDistance(x, z) < 8) return; // not in the water, on the beach, or through a cabin
       const dens = treeDensity(x, z);
       const b = biome(x, z);
       nearestTrail(x, z, _nt);

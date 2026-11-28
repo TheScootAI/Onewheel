@@ -44,8 +44,8 @@ title screen has a **Full screen** button instead.
 
 Every half a kilometre or so the trail arrives somewhere: an open meadow to ride out
 into, a stream to cross on a plank bridge, a lake it skirts along the shore, a river
-under a long wooden bridge. Ride into the water and you go for a swim. Cabins are on the
-way.
+past a log cabin in its clearing, a river under a long wooden bridge. Ride into the water
+and you go for a swim.
 
 ## Controls
 
@@ -147,6 +147,7 @@ Everything under `public/assets/` is generated; edit the script's table and re-r
 | Script | Output |
 | --- | --- |
 | `python3 -I tools/pack_ground.py <downloads> public/assets/ground` | Ground layers: albedo + height, normal + roughness |
+| `node tools/pack_structures.mjs <downloads> public/assets/structures` | Timber texture for bridges and cabins |
 | `node tools/build_props.mjs <models> public/assets/props` | Scanned props simplified to a triangle budget, as quantised JSON + textures |
 | `node tools/build_riders.mjs <glbs> public/assets/rider` | Rider characters with animations stripped and textures capped |
 | `npm run build:artifact` | A build for hosts that wrap the page and serve only some file types |
@@ -163,7 +164,9 @@ after edits to code they cover.
 
 The ground materials and the undergrowth (ferns, grass clumps, mossy rocks, stumps, dead
 trunk, branches, roots) are photoscans from [Poly Haven](https://polyhaven.com) (CC0),
-prepared by `tools/pack_ground.py` and `tools/build_props.mjs`.
+prepared by `tools/pack_ground.py` and `tools/build_props.mjs`. The timber of the bridges
+and cabins is Poly Haven's `weathered_brown_planks` (CC0), packed by
+`tools/pack_structures.mjs`.
 
 The rider characters are the sample characters from the
 [three.js repository](https://github.com/mrdoob/three.js/tree/dev/examples/models/gltf)

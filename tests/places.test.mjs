@@ -1,9 +1,9 @@
-// Places to arrive at: meadows, lakes, streams and rivers (cabins to come).
+// Places to arrive at: meadows, streams, lakes, cabins and rivers.
 // The owner asked for "more things to explore ... just an adventure".
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { BoardSim } from '../src/rider/physics.js';
-import { groundHeight, placeAt, surfaceHeight, trailBridges, trailDX, trailHeight, trailHeading, trailPlaces, trailX, treeDensity, waterAt, BRIDGE_HALF_WIDTH, PLACE_PERIOD } from '../src/world/land.js';
+import { cabinDistance, groundHeight, nearestTrail, placeAt, surfaceHeight, trailCabins, trailBridges, trailDX, trailHeight, trailHeading, trailPlaces, trailX, treeDensity, waterAt, BRIDGE_HALF_WIDTH, PLACE_PERIOD } from '../src/world/land.js';
 import { cruise, ride, DT } from './helpers.mjs';
 
 const PLACES = trailPlaces(0, 12000);
@@ -128,4 +128,25 @@ test('every bridge can be ridden at any speed; riding off its side ends in the w
   }
   assert.equal(sim.crashCause, 'water');
   assert.ok(highest < 0.5, `thrown ${highest.toFixed(1)} m into the air by the edge of the deck`);
+});
+
+test('a cabin stands in a clearing beside the trail, on level ground, facing it', () => {
+  const cabins = trailCabins(0, 12000);
+  assert.ok(cabins.length >= 3);
+  for (const c of cabins) {
+    const off = Math.abs(nearestTrail(c.cx, c.cz, {}).d);
+    assert.ok(off > 10 && off < 17, `cabin ${off.toFixed(1)} m from the trail`);
+    // the pad is level under the whole footprint, at the height of the tread
+    for (const [dx, dz] of [[0, 0], [3, 2], [-3, 2], [3, -2], [-3, -2]]) {
+      assert.ok(Math.abs(groundHeight(c.cx + dx, c.cz + dz) - c.level) < 0.05, 'pad not level');
+    }
+    assert.ok(Math.abs(trailHeight(c.s0) - c.level) < 0.05, 'pad level with the tread');
+    // its front looks at the trail: a point out of the door is nearer the trail than the cabin is
+    const fx = c.cx + Math.sin(c.yaw) * 6;
+    const fz = c.cz + Math.cos(c.yaw) * 6;
+    assert.ok(Math.abs(nearestTrail(fx, fz, {}).d) < off - 4, 'the door faces away from the trail');
+    // nothing grows through it and the clearing is open
+    assert.equal(treeDensity(c.cx, c.cz), 0);
+    assert.ok(cabinDistance(c.cx + 2, c.cz + 1) < 3);
+  }
 });
