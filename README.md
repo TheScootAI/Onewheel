@@ -11,7 +11,7 @@ Play it: https://thescootai.github.io/Onewheel/ (once GitHub Pages is enabled, s
 ```bash
 npm install
 npm run dev      # http://localhost:5173
-npm test         # headless tests: ride feel, steering, jumps, ragdoll, friends, world, mountains (5 to 8 seconds)
+npm test         # headless tests: ride feel, steering, jumps, ragdoll, friends, voices, world, mountains (5 to 8 seconds)
 npm run build    # static site in dist/
 ```
 
@@ -71,6 +71,12 @@ a solo ride). It is not a race. They like to ride a little ahead of you, but if 
 they follow for a while and then drift back in front. They stop and wait when you
 stop, and ride back to you when you wipe out. Now and then one of them comes off too: wait
 for them, or carry on and they will get up, chase you hard and take the front again.
+
+They talk, too, in Onewheel lingo: a "Yard sale!" or "Snail bail!" when you come off, "Send it!"
+after big air, "Nice bonk!" on a clean bonk, a warning when you are deep in pushback, and a
+"Hey, wait up!" if you leave one behind. Everybody yelps when they crash, and you get a "hup!"
+or a "woohoo!" of your own even riding solo. It stays sparse so the trail is still what you
+hear; what was said shows as a subtitle under the top of the screen.
 
 ## Controls
 
@@ -155,7 +161,10 @@ Sign conventions (which way yaw, lean and steering go) are defined once, at the 
 
 **Everything else**: `main.js` (boot, game state, the frame loop), `camera.js` (chase
 camera that avoids trunks and terrain), `input.js`, `hud.js`, `audio.js` (all sound is
-synthesised: motor, wind, birdsong, and the tyre's grit on the dirt made grain by grain), `post.js` (light shafts, bloom, grade), `quality.js` (presets), `util.js`
+synthesised: motor, wind, birdsong, and the tyre's grit on the dirt made grain by grain;
+the one recording is the riders' voices), `chatter.js` (who says what, and when: friends'
+comments and everyone's noises, kept sparse; lines are Suno takes cut into one sprite per
+character by `tools/voices.mjs`), `post.js` (light shafts, bloom, grade), `quality.js` (presets), `util.js`
 (maths, seeded noise, the world-cell cache).
 
 Shaders share one copy of the atmosphere (fog, sun scatter, canopy dapple in `env.js`)

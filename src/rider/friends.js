@@ -17,7 +17,7 @@ export class Friends {
   constructor(scene, colliders, loadSkin) {
     this.loadSkin = loadSkin;
     this.colliders = colliders;
-    this.onFall = null; // (name, sim, cause)
+    this.onFall = null; // (name, sim, cause, slot index)
     this.slots = [0, 1].map((i) => {
       const slot = { name: '', buddy: new Buddy(i, colliders), board: makeBoard(), rider: new Rider({ jacket: JACKETS[i] }) };
       slot.board.visible = slot.rider.root.visible = false;
@@ -26,7 +26,7 @@ export class Friends {
       scene.add(slot.board, slot.rider.root);
       slot.buddy.onFall = (cause) => {
         slot.rider.startFall(slot.buddy.sim, cause);
-        if (this.onFall) this.onFall(slot.name, slot.buddy.sim, cause);
+        if (this.onFall) this.onFall(slot.name, slot.buddy.sim, cause, i);
       };
       slot.buddy.onUp = () => slot.rider.endFall(GET_UP);
       return slot;

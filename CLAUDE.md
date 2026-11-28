@@ -24,7 +24,7 @@ Brief each subagent fully, because it knows nothing else. Keep the conversation,
 | Command | What it does |
 | --- | --- |
 | `npm run dev` | Vite dev server on :5173 |
-| `npm test` | Headless tests (physics, jumping, places, world, mountains, ragdoll, friends, input mapping, load shedding). About 5 to 8 seconds. |
+| `npm test` | Headless tests (physics, jumping, places, world, mountains, ragdoll, friends, voices, input mapping, load shedding). About 5 to 8 seconds. |
 | `npm run build` | Production build into `dist/` (what GitHub Pages serves) |
 | `npm run build:artifact` | Build for the claude.ai artifact: body-only `dist/artifact.html` + `dist/artifact-files.json` |
 | `node tools/shot.cjs <url> <out.png> [waitMs] [w] [h] [js]` | Headless screenshot with software GL |
@@ -106,6 +106,31 @@ edits to code the tests cover. A hook failure message is real: fix it, don't wor
   loud, most quiet): `tools/soundlevel.cjs` shows that as `crest_dB`, 19 at walking pace
   against 11 for the old hiss. Tune it by the owner's ear; the tool only says it did not
   clip or vanish.
+- **Voices** (the owner: "dialog voices for things like when people fall to make comments and
+  such, or fun noises when people bonk etc. Use all the onewheel lingo"). Friends comment
+  ("Yard sale!", "Send it!", "Feel that pushback? Ease off!") and everyone makes noises (ouch at
+  a wipe-out, hup on a bonk, whoo after big air). The lines are Suno speech takes cut by
+  `tools/voices.mjs` into one mono mp3 sprite per character, `public/assets/voices/<id>.mp3`,
+  indexed by `voices.json`: `{ id: { file: 'voices/<id>.mp3', lines: { event: [{ t, d, text }] } } }`
+  (`t`, `d` seconds into the sprite; `d` is also how long the speaker is busy). Change a line in
+  `tools/voices.mjs`, not by hand. `chatter.js` decides, `Sound.say()` plays a segment through
+  the same graph as everything else (so mute, pause, `unlock()` and the silent switch apply), panned
+  to where the speaker is and quieter with distance, and `hud.say()` shows `Name: "line"` as a
+  subtitle that the "Bonk!" / "X is down" notes cannot overwrite while it lasts. Rules, all for
+  sparseness (the grit must not be buried): one speaker at a time; priority falls > water >
+  bonk / air > passed / chase / pushback / start, a higher one drops pending lower ones; quiet
+  gaps and per-event cooldowns (a bonk is commented on about one time in three or four, never
+  within 8 s of the last); never the same variant twice running; a friend further than 40 m, or
+  lying down, says nothing; the player's own character only makes noises; solo rides only have
+  those noises; nothing in the menu or paused. Who speaks is decided when the line is due, not
+  when the event happened. Pinned by `tests/chatter.test.mjs`. Sprites load after the title
+  screen, only for the characters on this ride (again when the pick changes), decode once the
+  Ride tap has made the audio context, and a failure is a warning and a silent ride. Each sprite
+  is normalised on decode (`VOICE_RMS`, `VOICE_PEAK` in `audio.js`): with `LEVEL` a line sits
+  about 1 dB over the riding mix at the compressor, peaks 0.84 to 0.91. Nobody has heard them on
+  a phone yet. `__tf.say(who, event, variant)` plays a line and shows its subtitle; `__tf.chatter`
+  is the decider. In headless screenshots CSS transitions do not advance: set
+  `style.transition = 'none'` on `#air` to see a subtitle.
 - **Full screen.** iPhone Safari has no fullscreen API, and in landscape its bars leave a
   viewport only about 874 x 292 CSS px. The page is an installable web app
   (`public/manifest.webmanifest`, `apple-*` meta tags, icons from `tools/make_icons.mjs`):
@@ -143,6 +168,7 @@ src/
   main.js            boot, game state (menu | riding | paused), tick() / present(), debug hooks
   quality.js         detail presets; everything expensive scales from these
   input.js camera.js hud.js audio.js post.js
+  chatter.js         who says what: friends' comments and everyone's noises (no three.js; tested)
   downloads.js       watches three's default loading manager: file counter, failed URLs
   adapt.js           load shedding when the GPU cannot hold the preset (no three.js; tested)
   util.js            math, seeded noise, CellCache, deepestOverlap (no three.js)
@@ -173,7 +199,7 @@ public/assets/       ground/ props/ rider/ structures/ grass_card.webp  (generat
 ## Rules that keep it working
 
 **Headless-testable core.** `util.js`, `world/land.js`, `rider/physics.js`, `rider/buddy.js`,
-`rider/dims.js` and `rider/ragdoll.js` must not import three.js or touch the DOM. The
+`rider/dims.js`, `rider/ragdoll.js` and `chatter.js` must not import three.js or touch the DOM. The
 tests and the autopilot depend on that.
 
 **One world function.** Physics, meshing and placement all sample `land.js`. Never give

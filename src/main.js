@@ -21,6 +21,7 @@ import { Input } from './input.js';
 import { Hud } from './hud.js';
 import { Post } from './post.js';
 import { Sound } from './audio.js';
+import { Chatter } from './chatter.js';
 import { clamp, damp, wrapAngle } from './util.js';
 
 const params = new URLSearchParams(location.search);
@@ -140,6 +141,7 @@ async function boot() {
   for (const b of riderButtons) {
     b.addEventListener('click', () => {
       setRider(b.dataset.r);
+      syncVoices();
       try {
         localStorage.setItem(RIDER_KEY, b.dataset.r); // remember only what the player picked
       } catch {
@@ -177,6 +179,7 @@ async function boot() {
     b.addEventListener('click', () => {
       const n = b.dataset.f;
       setFriends(friendNames.includes(n) ? friendNames.filter((x) => x !== n) : [...friendNames, n].slice(-2));
+      syncVoices();
       try {
         localStorage.setItem(FRIENDS_KEY, friendNames.join(','));
       } catch {
@@ -187,11 +190,12 @@ async function boot() {
   }
   const friendsDone = setFriends(friendNames);
   const riderLabel = (n) => n[0].toUpperCase() + n.slice(1);
-  friends.onFall = (name, fsim) => {
+  friends.onFall = (name, fsim, cause, slot) => {
     const far = Math.hypot(fsim.x - sim.x, fsim.z - sim.z);
     if (state !== 'riding' || far > 60) return;
-    hud.toast(`${riderLabel(name)} is down`, 1800);
+    hud.toast(`${riderLabel(name)} is down`, 1800); // (a spoken comment's subtitle replaces it)
     sound.crash(Math.abs(fsim.v) * clamp(1 - far / 40, 0.1, 0.6));
+    chatter.event({ type: 'crash', who: slot, cause });
   };
   // headless screenshots (?frames=N) stop the loop after N frames, so they need the complete scene first
   if (params.has('frames')) await Promise.all([propsDone, riderDone, timberDone, friendsDone]);
@@ -200,6 +204,16 @@ async function boot() {
   const input = new Input(canvas);
   input.onTouchStick = (i, t) => hud.stick(i, t);
   const sound = new Sound();
+  // Voices: who says what is chatter.js; the recorded lines (assets/voices/, one mp3 sprite per
+  // character) download after the characters themselves, only for who is on this ride.
+  const chatter = new Chatter(sound.voiceLines, 0x7f1047);
+  function syncVoices() {
+    sound.useVoices([riderChoice, ...friendNames]);
+  }
+  syncVoices();
+  Promise.all([riderDone, friendsDone])
+    .catch(() => {})
+    .then(() => sound.loadVoices(A));
   // Browsers hold sound back until a tap or a key press, and iOS parks it again whenever the
   // page is hidden: every gesture gives it another chance (see audio.js).
   for (const ev of ['pointerup', 'touchend', 'click', 'keydown']) window.addEventListener(ev, () => sound.unlock(), true);
@@ -224,12 +238,14 @@ async function boot() {
     rider.startFall(sim, cause);
     chase.shake = 0.12;
     sound.crash(Math.abs(v));
+    chatter.event({ type: 'crash', who: 'player', cause });
     respawnTimer = MAX_DOWN_TIME;
   };
   sim.onLand = (impact) => {
     chase.shake = Math.max(chase.shake, Math.min(0.08, impact * 0.012));
     sound.thump(impact);
     if (sim.airTime >= 0.45) hud.toast(`${sim.airTime.toFixed(1)} s air`);
+    chatter.event({ type: 'air', who: 'player', airTime: sim.airTime }); // (a landing that crashes drops it again)
   };
   // rode over a rock or root without jumping: a knock, not a crash
   sim.onBonk = (h) => {
@@ -237,8 +253,65 @@ async function boot() {
     sound.thump(1.5 + h * 14);
   };
   sim.onPop = (up, bonk) => {
-    if (bonk > 0.3) hud.toast(bonk > 0.75 ? 'Bonk!' : 'Bonk', 700);
+    if (bonk > 0.3) {
+      hud.toast(bonk > 0.75 ? 'Bonk!' : 'Bonk', 700);
+      chatter.event({ type: 'bonk', who: 'player' });
+    }
   };
+
+  // --- voices: what chatter.js hears about, and playing what it decides
+  const chatState = { riding: false, player: '', friends: ['', ''], dist: [Infinity, Infinity], down: [false, false] };
+  const said = [{ state: 'lead', chased: false }, { state: 'lead', chased: false }]; // per friend slot: what was last seen
+  let pushbackSaid = false;
+  const bodyOf = (r, s) => (r.fall.active ? r.root.position : s); // where a rider is: on the board, or lying where they fell
+  function listen(dt) {
+    const pb = bodyOf(rider, sim);
+    chatState.riding = state === 'riding';
+    chatState.player = riderChoice;
+    friends.slots.forEach((slot, i) => {
+      const b = slot.buddy;
+      const p = bodyOf(slot.rider, b.sim);
+      chatState.friends[i] = slot.name;
+      chatState.dist[i] = slot.name ? Math.hypot(p.x - pb.x, p.z - pb.z) : Infinity;
+      chatState.down[i] = b.state === 'down';
+      const was = said[i];
+      if (!slot.name) return (was.state = 'lead');
+      // got up from their own fall and the player had not waited: left well behind
+      if (b.state === 'down') was.chased = false;
+      else if (b.mustChase && b.state === 'chase' && b.gap < -6 && !was.chased) {
+        was.chased = true;
+        chatter.event({ type: 'chase', who: i });
+      }
+      // the player rode past: lead -> follow. The state flickers at the edge, so it counts once the
+      // friend is a couple of metres behind; out of 'return' (the player fell) it does not count
+      if (b.state === 'follow' && was.state === 'lead') {
+        if (b.gap < -2) {
+          if (Math.abs(sim.v) > 3) chatter.event({ type: 'passed', who: i });
+          was.state = 'follow';
+        }
+      } else was.state = b.state;
+    });
+    // deep in pushback near top speed: said again only after it has eased right off
+    if (!sim.crashed && sim.pushback > 0.6 && !pushbackSaid) {
+      pushbackSaid = true;
+      chatter.event({ type: 'pushback' });
+    } else if (sim.pushback < 0.2) pushbackSaid = false;
+    const line = chatter.update(dt, chatState);
+    if (line) speak(line);
+  }
+  /** Play a line from where its speaker is, and show what was said. */
+  function speak(line) {
+    const slot = line.who === 'player' ? null : friends.slots[line.who];
+    const p = slot ? bodyOf(slot.rider, slot.buddy.sim) : bodyOf(rider, sim);
+    const dx = p.x - camera.position.x;
+    const dz = p.z - camera.position.z;
+    const far = Math.hypot(dx, dz);
+    const m = camera.matrixWorld.elements; // column 0: the camera's right
+    const pan = far > 0.5 ? (dx * m[0] + dz * m[2]) / far : 0;
+    sound.say(line, pan, clamp(1 - (far - 6) / 40, 0, 1));
+    // the subtitle shows whether or not the sound could play (muted, or the browser holding it back)
+    if (line.text) hud.say(`${riderLabel(line.character)}: \u201c${line.text}\u201d`, line.d * 1000 + 1400);
+  }
 
   function respawn() {
     if (respawning) return;
@@ -259,6 +332,7 @@ async function boot() {
   /** Start riding from the menu, or resume from pause. */
   function start() {
     if (state === 'riding') return;
+    if (state === 'menu') chatter.event({ type: 'start' });
     state = 'riding';
     document.body.classList.add('riding'); // shows the touch jump button
     adaptive.hold(3); // the first seconds stutter while things arrive and shaders warm up
@@ -399,6 +473,7 @@ async function boot() {
     poseBoard(board, sim);
     rider.update(sim, board, dt, sim.colliders);
     friends.update(dt);
+    listen(dt);
     dust.update(sim, dt);
     chase.update(sim, rider.focusPoint(sim, focus), input, dt);
     shared.uTime.value += dt;
@@ -497,7 +572,7 @@ async function boot() {
 
   // test / debug hooks (see tools/shot.cjs)
   window.__tf = {
-    sim, rider, friends, chase, camera, sound, forest, cover, water, renderer, auto, input, adaptive, applyLevel,
+    sim, rider, friends, chase, camera, sound, chatter, hud, forest, cover, water, renderer, auto, input, adaptive, applyLevel,
     /** draw one frame from a free camera at `from` looking at `to` ([x, y, z] each) */
     view(from, to) {
       camera.position.fromArray(from);
@@ -505,6 +580,16 @@ async function boot() {
       camera.updateMatrixWorld();
       present(0, true);
       render(0);
+    },
+    /** say a line now: `who` is 'player' or a friend slot; plays if loaded, shows its subtitle; returns the line */
+    say(who, event, variant = 0) {
+      const character = who === 'player' ? riderChoice : friends.slots[who].name;
+      const v = sound.voiceIndex && sound.voiceIndex[character];
+      const l = v && v.lines[event] && v.lines[event][variant];
+      if (!l) return null;
+      const line = { character, event, variant, who, t: l.t, d: l.d, text: ['ouch', 'hup', 'whoo'].includes(event) ? '' : l.text };
+      speak(line);
+      return line;
     },
     /** advance the game `seconds` without drawing, then (unless opts.render === false) draw one frame */
     run(seconds, opts = {}) {

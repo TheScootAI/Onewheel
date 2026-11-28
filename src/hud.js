@@ -59,8 +59,18 @@ export class Hud {
   }
   /** Brief centre-screen note ("Bonk!", "0.7 s air"). */
   toast(text, ms = 1100) {
+    if (performance.now() < (this.sayUntil || 0)) return; // a spoken line's subtitle is showing: let it finish
+    this._show(text, ms, false);
+  }
+  /** Subtitle for a spoken line (`Michelle: "Yard sale!"`): replaces any note and is not overwritten by one while it lasts. */
+  say(text, ms) {
+    this.sayUntil = performance.now() + ms;
+    this._show(text, ms, true);
+  }
+  _show(text, ms, line) {
     const a = this.el.air;
     a.textContent = text;
+    a.classList.toggle('say', line);
     a.classList.add('on');
     clearTimeout(this.toastTimer);
     this.toastTimer = setTimeout(() => a.classList.remove('on'), ms);

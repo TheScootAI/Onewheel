@@ -58,6 +58,8 @@ t.chase.distBase = 2.6;                  // camera distance; t.chase.orbit = rad
 t.sim                                    // BoardSim: v, x, z, crashed, crashCause, pushback...
 t.rider, t.forest.stats, t.cover.layers, t.renderer, t.camera
 t.friends.slots[i]                       // { name, buddy (state, gap, sim), board, rider }; t.friends.active = the riding ones
+t.say(0, 'otherFall', 2)                 // friend slot 0 (or 'player') says that line now: plays it and shows the subtitle
+t.chatter, t.sound.voiceLines            // who says what (chatter.js); the characters whose voice sprite has decoded
 t.input                                  // Input: call t.input.poll() to read sticks held via CDP touch events
 ```
 

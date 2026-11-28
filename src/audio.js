@@ -21,8 +21,8 @@ import { clamp } from './util.js';
 
 const LEVEL = 2.4; // master gain
 const MUTE_KEY = 'tf-mute';
-const VOICE_RMS = 0.05; // speech loudness before the master gain (x LEVEL: about -18 dBFS, just over the riding mix)
-const VOICE_PEAK = 0.35; // ... and its loudest sample, so a shout stays under the grit cap's headroom
+const VOICE_RMS = 0.06; // speech loudness before the master gain (x LEVEL: about -16 dBFS while talking, a little over the riding mix)
+const VOICE_PEAK = 0.37; // ... and its loudest sample (x LEVEL: just under full scale, the same headroom as the grit)
 const GRIT_CAP = 0.4; // the loudest a grain of grit may be before the master gain (0.4 x LEVEL is just under full scale)
 
 /** Half a second of silence as a WAV file (see unlock). */
