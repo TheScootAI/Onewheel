@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { BoardSim } from '../src/rider/physics.js';
 import { Buddy } from '../src/rider/buddy.js';
 import { cabinDistance, groundHeight, lakeOpen, nearestTrail, placeAt, trailAhead, trailBends, trailCurvature, trailDX, trailGreatLakes, trailHeight, trailLength, trailPlaces, trailSigns, trailX, treeDensity, waterAt, PLACE_PERIOD, TRAIL_HALF_WIDTH } from '../src/world/land.js';
+import { birdAt, boatAt, lakeCollide, lakePlan, CLEAR, DOCK_LENGTH } from '../src/world/lakeplan.js';
 import { autopilotSteer, autopilotThrottle, cruise, ride, DT } from './helpers.mjs';
 
 // the cheap checks run on every great lake in 80 km (13 of them: the land differs under each); the costly ones on the first two
@@ -299,4 +300,98 @@ test('riding into the great lake is a wipe-out, from the beach too', () => {
   const wet = [b.x - first.side * 1.2, b.z];
   assert.ok(waterAt(...wet) < 0 && first.water - groundHeight(...wet) < 0.15, `the beach is ${(first.water - groundHeight(...wet)).toFixed(2)} m deep 1.2 m out`);
   assert.ok(cabinDistance(first.cabin.cx, first.cabin.cz) === 0);
+});
+
+test('the dock, the boats and the birds: where the plan puts them, on every lake', () => {
+  const nt = {};
+  const off = (x, z) => Math.abs(nearestTrail(x, z, nt).d);
+  for (const l of LAKES) {
+    const plan = lakePlan(l);
+    assert.equal(lakePlan(l), plan, 'one plan a lake');
+    // the dock: its foot on the bank beside the trail, its end well out over deep water
+    const d = plan.dock;
+    assert.ok(waterAt(d.x, d.z) > 0.5 && waterAt(d.x, d.z) < 3, `lake at ${l.s0}: the dock's foot is ${waterAt(d.x, d.z).toFixed(1)} m from the water`);
+    assert.ok(off(d.x, d.z) > 4 && off(d.x, d.z) < 12, `lake at ${l.s0}: the dock's foot is ${off(d.x, d.z).toFixed(1)} m from the trail`);
+    const end = [d.x + d.ux * DOCK_LENGTH, d.z + d.uz * DOCK_LENGTH];
+    assert.ok(waterAt(...end) < -9 && l.water - groundHeight(...end) > 2, `lake at ${l.s0}: the dock ends in ${(l.water - groundHeight(...end)).toFixed(1)} m of water`);
+    assert.ok(d.posts.length >= 12);
+    for (const post of d.posts) assert.ok(off(post.x, post.z) > CLEAR, `lake at ${l.s0}: a dock post on the tread`);
+    // nothing solid on or beside the tread, in the water beyond wading, or outside the lake's own slot
+    assert.ok(plan.solids.length > 15);
+    for (const s of plan.solids) {
+      assert.ok(off(s.x, s.z) - s.r > CLEAR - 0.6, `lake at ${l.s0}: something solid ${(off(s.x, s.z) - s.r).toFixed(1)} m from the centre line`);
+      assert.ok(Math.abs(s.z - l.s0) < 200);
+    }
+    for (const b of plan.benches) assert.ok(off(b.x, b.z) > CLEAR + 1 && cabinDistance(b.x, b.z) < 6, `lake at ${l.s0}: a bench out of the yard`);
+    assert.ok(plan.benches.length >= 2, `lake at ${l.s0}: ${plan.benches.length} benches`);
+    assert.ok(off(plan.fire.x, plan.fire.z) > 4.5, `lake at ${l.s0}: the fire ring is ${off(plan.fire.x, plan.fire.z).toFixed(1)} m from the trail`);
+    assert.ok(Math.hypot(plan.rack.x - l.cabin.cx, plan.rack.z - l.cabin.cz) < 8 && off(plan.rack.x, plan.rack.z) > 6);
+    // the cabin: 13 to 15 m back on the outside of the trail, dry, on a level pad, looking at the water over the trail
+    const c = l.cabin;
+    assert.ok(off(c.cx, c.cz) > 11 && off(c.cx, c.cz) < 16 && waterAt(c.cx, c.cz) > 18, `lake at ${l.s0}: cabin ${off(c.cx, c.cz).toFixed(1)} m from the trail, ${waterAt(c.cx, c.cz).toFixed(0)} from the water`);
+    for (const [dx, dz] of [[0, 0], [3, 2], [-3, -2]]) assert.ok(Math.abs(groundHeight(c.cx + dx, c.cz + dz) - c.level) < 0.05, 'pad not level');
+    assert.ok(waterAt(c.cx + Math.sin(c.yaw) * 30, c.cz + Math.cos(c.yaw) * 30) < 0, `lake at ${l.s0}: the cabin does not face the water`);
+    assert.equal(treeDensity(c.cx, c.cz), 0);
+    assert.equal(treeDensity(d.x, d.z), 0);
+    // the boats: three rowboats (one tied up, one adrift, one on the sand), canoes afloat and racked, a fishing boat, a sailboat
+    const kinds = plan.boats.map((b) => b.kind + ':' + b.mode).sort();
+    assert.deepEqual(kinds, ['canoe:drift', 'canoe:racked', 'canoe:racked', 'fishing:anchored', 'rowboat:beached', 'rowboat:drift', 'rowboat:moored', 'sailboat:sail']);
+    const pose = {};
+    for (const b of plan.boats) {
+      for (let t = 0; t < 900; t += 7.3) {
+        boatAt(b, t, pose);
+        const sd = waterAt(pose.x, pose.z);
+        if (b.mode === 'racked') assert.ok(sd > 15);
+        else if (b.mode === 'beached') assert.ok(sd > 0.3 && sd < 3 && off(pose.x, pose.z) > CLEAR + 1.2, `lake at ${l.s0}: the beached boat is ${sd.toFixed(1)} m from the water, ${off(pose.x, pose.z).toFixed(1)} from the trail`);
+        else assert.ok(sd < (b.kind === 'sailboat' ? -6 : -4), `lake at ${l.s0}: the ${b.kind} (${b.mode}) is ${(-sd).toFixed(1)} m from the shore at ${t.toFixed(0)} s`);
+        assert.ok(Math.abs(pose.bob) < 0.06 && Math.abs(pose.roll) < 0.25);
+      }
+    }
+    // the sailboat goes right round the island
+    const sail = plan.boats.find((b) => b.kind === 'sailboat');
+    assert.ok(sail.r >= l.island.r + 12 && sail.r <= l.island.r + 30);
+    // the birds: on the water (or, the geese on the sand, at its edge), never on the tread
+    assert.ok(plan.flocks.reduce((n, f) => n + f.n, 0) >= 15 && plan.flocks.some((f) => f.kind === 'goose') && plan.flocks.some((f) => f.ashore));
+    for (const f of plan.flocks) {
+      for (let i = 0; i < f.n; i++) {
+        for (let t = 0; t < 600; t += 11.7) {
+          birdAt(f, i, t, pose);
+          const sd = waterAt(pose.x, pose.z);
+          if (f.ashore) assert.ok(sd > -1 && sd < 5 && off(pose.x, pose.z) > CLEAR, `lake at ${l.s0}: a goose ashore ${sd.toFixed(1)} m from the water`);
+          else assert.ok(sd < -1.5, `lake at ${l.s0}: a ${f.kind} ${(-sd).toFixed(1)} m from the shore`);
+        }
+      }
+    }
+    assert.ok(plan.lilies.length >= 20 && plan.reeds.length >= 60, `lake at ${l.s0}: ${plan.lilies.length} lily pads, ${plan.reeds.length} reeds`);
+    for (const p of plan.lilies) assert.ok(waterAt(p.x, p.z) < -1);
+    for (const r of plan.reeds) assert.ok(Math.abs(waterAt(r.x, r.z)) < 3 && off(r.x, r.z) > CLEAR);
+  }
+});
+
+test('the dock and the cabin are solid; the autopilot never touches any of it', () => {
+  const plan = lakePlan(first);
+  const hit = {};
+  const post = plan.dock.posts[0];
+  assert.ok(lakeCollide(plan, post.x + 0.1, post.z, 0.2, hit) && hit.depth > 0);
+  assert.ok(lakeCollide(plan, first.cabin.cx, first.cabin.cz, 0.2, hit));
+  assert.equal(lakeCollide(plan, trailX(first.s0), first.s0, 0.2, hit), null);
+  // a ride right round with the plan as a collider: nothing is hit (a hit would slow or crash the board)
+  const sim = new BoardSim([{ kind: 'cabin', collide: (x, z, r, out) => lakeCollide(plan, x, z, r, out) }], first.s0 - 200);
+  sim.obstacles = false;
+  let touched = 0;
+  for (let t = 0; t < 90 && sim.z < first.s0 + 200; t += DT) {
+    sim.step(DT, { thr: autopilotThrottle(sim, cruise(8)(sim)), steer: autopilotSteer(sim) });
+    if (lakeCollide(plan, sim.x, sim.z, 0.6, hit)) touched++;
+  }
+  assert.equal(sim.crashed, false);
+  assert.ok(sim.z >= first.s0 + 200);
+  assert.equal(touched, 0, 'the autopilot came within 0.6 m of something solid');
+  // riding at the dock from the trail ends at its posts or in the water, never under it and away
+  const d = plan.dock;
+  const b = new BoardSim([{ kind: 'cabin', collide: (x, z, r, out) => lakeCollide(plan, x, z, r, out) }], first.dock.s);
+  b.yaw = Math.atan2(d.ux, d.uz);
+  b.v = 6;
+  for (let t = 0; t < 6 && !b.crashed; t += DT) b.step(DT, { thr: 0.5, steer: 0 });
+  assert.ok(b.crashed, 'rode through the dock');
+  assert.ok(['cabin', 'water'].includes(b.crashCause), b.crashCause);
 });

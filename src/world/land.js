@@ -621,6 +621,18 @@ function makePlace(k) {
     const inv = 1 / Math.sqrt(1 + dx * dx);
     const off = g.side * (13 + rng() * 2);
     p.cabin = { k, s0: cs, level: p.level, w: 6.2, d: 4.6, cx: trailX(cs) + inv * off, cz: cs - dx * inv * off, yaw: Math.atan2(-g.side * inv, g.side * dx * inv) };
+    // ... with a fire ring out in front of it, between the porch and the trail
+    p.fire = { x: p.cabin.cx + Math.sin(p.cabin.yaw) * 7.4, z: p.cabin.cz + Math.cos(p.cabin.yaw) * 7.4 };
+    // a dock on the way in: its foot on the bank, and the way it runs out over the water (square to the trail)
+    const ds = trailAhead(s0, -58);
+    const ddx = trailDX(ds);
+    const dinv = 1 / Math.sqrt(1 + ddx * ddx);
+    const ux = -g.side * dinv;
+    const uz = g.side * ddx * dinv;
+    let d = 3;
+    while (d < 20 && glWater(g, trailX(ds) + ux * d, ds + uz * d) > 1.5) d += 0.25;
+    p.dock = { s: ds, x: trailX(ds) + ux * d, z: ds + uz * d, ux, uz };
+    // (lakeplan.js lays out the rest: the boats, the birds, the benches)
   } else if (type === 'meadow') {
     p.half = 85 + rng() * 35; // along the trail
     p.radius = 55 + rng() * 30; // either side of it
@@ -753,7 +765,7 @@ export function waterAt(x, z, out) {
 /** Distance from (x, z) to the middle of the cabin of the place here, or Infinity. */
 export function cabinDistance(x, z) {
   const p = placeNear(z);
-  if (p && p.cabin) return Math.hypot(x - p.cabin.cx, z - p.cabin.cz); // (a great lake's cabin)
+  if (p && p.cabin) return Math.min(Math.hypot(x - p.cabin.cx, z - p.cabin.cz), Math.hypot(x - p.fire.x, z - p.fire.z) + 2.6); // (a great lake's cabin, and the fire ring in its yard)
   return p && p.type === 'cabin' ? Math.hypot(x - p.cx, z - p.cz) : Infinity;
 }
 /** Each cabin whose place lies in [s0, s1): the place record (cx, cz, yaw, w, d, level). */
@@ -1322,6 +1334,7 @@ export function treeDensity(x, z) {
     if (p.type === 'greatlake') {
       if (Math.hypot(x - p.island.x, z - p.island.z) < p.island.r) return sd > 4 ? 0.6 : 0; // the island always has its trees
       dens *= smoothstep(13, 26, Math.hypot(x - p.cabin.cx, z - p.cabin.cz)); // the cabin's clearing
+      dens *= smoothstep(5, 9, Math.hypot(x - p.dock.x, z - p.dock.z)) * smoothstep(p.beach.r - 3, p.beach.r + 6, Math.hypot(x - p.beach.x, z - p.beach.z)); // nothing grows through the dock or on the sand
     }
   } else if (p.type === 'cabin') {
     dens *= smoothstep(13, 26, Math.hypot(x - p.cx, z - p.cz)); // the cabin's clearing

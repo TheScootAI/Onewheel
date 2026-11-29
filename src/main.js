@@ -520,7 +520,7 @@ async function boot() {
     cover.update(camera, sync);
     water.update(camera, sync);
     structures.update(camera);
-    greatLakes.update(camera, shared.uTime.value);
+    greatLakes.update(camera, shared.uTime.value, sim);
     signs.update(camera);
     env.update(camera, dt, sync);
     hud.update(sim, dt, debugInfo);
