@@ -13,11 +13,12 @@ import * as THREE from 'three';
 import { Fauna } from './fauna.js';
 import { buildCritters, MAX_BONES } from './critters.js';
 import { nearestTrail, trailAhead, trailDX, trailX } from './land.js';
+import { TIME } from '../timeofday.js';
 
 const MAX_SLOTS = 48; // animals on screen at once, all species together
 const CAP = { deer: 12, bear: 4, squirrel: 8, rabbit: 6, fox: 4, turkey: 12, hawk: 6 };
 const TILT = 0.75; // how much of the ground's slope a standing animal leans with
-const SHADE_GLOW = 0.16; // of its own colour, unlit
+const SHADE_GLOW = 0.16 * TIME.shadeGlow; // of its own colour, unlit (more at sunset: timeofday.js)
 const BLOB_RANGE = 70; // m: beyond this the soft shadow is not worth its pixels
 
 export const SKIN_GLSL = /* glsl */ `

@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { WHEEL_R, PAD_TOP } from './dims.js';
 import { mergeStatic } from './merge.js';
 import { GUARD_COLORS, GUARD_FALLBACK } from '../boardstyle.js';
+import { TIME } from '../timeofday.js';
 
 export { GUARD_COLORS };
 
@@ -84,7 +85,9 @@ export function setBoardColors(board, rail, bumper) {
   board.userData.bumperMat.color.setHex(bumper);
 }
 
-export function makeBoard() {
+/** @param opts.led how bright the light bars are, times (default: the time of day's; the Workshop's bench board passes 1) */
+export function makeBoard(opts = {}) {
+  const ledK = opts.led ?? TIME.led;
   const board = new THREE.Group();
   board.name = 'board';
   // `tilt` carries pitch/roll about the axle; the wheel spins inside it.
@@ -189,7 +192,7 @@ export function makeBoard() {
     // light bar
     const led = new THREE.Mesh(
       new THREE.BoxGeometry(0.15, 0.012, 0.006),
-      new THREE.MeshStandardMaterial({ color: 0x111111, emissive: sz > 0 ? 0xfff4d8 : 0xff1505, emissiveIntensity: sz > 0 ? 3.0 : 2.2 }),
+      new THREE.MeshStandardMaterial({ color: 0x111111, emissive: sz > 0 ? 0xfff4d8 : 0xff1505, emissiveIntensity: (sz > 0 ? 3.0 : 2.2) * ledK }),
     );
     led.position.set(0, 0.012, sz * 0.392);
     tilt.add(led);

@@ -571,7 +571,7 @@ export class Workshop {
   _build() {
     if (this.scene) return;
     this.scene = buildShop(this.renderer);
-    this.board = makeBoard();
+    this.board = makeBoard({ led: 1 }); // indoor light: not the sunset's brighter light bar
     const rest = restAngle(this.board, TAIL_DOWN);
     this.rest = rest;
     this.board.position.set(0.03, TOP + MAT_T, 0.02);
@@ -654,6 +654,9 @@ export class Workshop {
     cam.lookAt(TARGET);
     cam.updateProjectionMatrix();
     r.setRenderTarget(null);
+    const exposure = r.toneMappingExposure; // the ride's, which a sunset raises (timeofday.js): the shop has its own light
+    r.toneMappingExposure = 1;
     r.render(this.scene, cam);
+    r.toneMappingExposure = exposure;
   }
 }

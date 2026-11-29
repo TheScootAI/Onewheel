@@ -103,6 +103,8 @@
         .row { margin-top: 12px; }
         .row + .row { margin-top: 7px; }
         #a2hs { margin-top: 8px; }
+        /* the Detail row (with Time in it) reaches the bottom right corner: the build id goes up there */
+        #build { top: 8px; bottom: auto; }
       }
       /* ... and in a phone browser with its bars showing there are under 300 px: drop the control help */
       @media (max-height: 340px) {
@@ -200,6 +202,9 @@
       <div class="row" id="quality">
         <span>Detail</span>
         <button data-q="low">Low</button><button data-q="medium">Medium</button><button data-q="high">High</button><button data-q="ultra">Ultra</button>
+        <span class="gap"></span>
+        <!-- time of day (timeofday.js): shares the Detail row, as a row more does not fit a phone held sideways -->
+        <span class="pick" id="timePick"><span>Time</span><button data-time="day" title="The forest by day.">Day</button><button data-time="sunset" title="Golden hour: a low sun, long shadows, a glowing sky.">Sunset</button></span>
         <span class="gap"></span><button id="fpsBtn" title="Show the frame rate while riding">FPS</button>
         <button id="fsBtn" hidden>Full screen</button>
       </div>
