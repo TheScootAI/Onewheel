@@ -522,6 +522,7 @@ async function boot() {
       }
     }
     state = 'riding';
+    document.body.classList.remove('paused');
     menuPaused = false;
     syncStart();
     document.body.classList.add('riding'); // shows the touch jump button
@@ -533,6 +534,7 @@ async function boot() {
   function pause() {
     if (state !== 'riding') return;
     state = 'paused';
+    document.body.classList.add('paused'); // shows the FPS button (index.html)
     menuPaused = true;
     syncStart(); // "Resume", on every step
     goStep(STEPS.length - 1);

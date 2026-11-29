@@ -206,7 +206,7 @@ edits to code the tests cover. A hook failure message is real: fix it, don't wor
   preset key is `tf-quality-v2` so an older save of Low is dropped (a pick made from now on is
   kept); `adapt.js` sheds load on a phone that cannot hold it. The
   whole title screen must fit that height (`@media (max-height: 480px)` in `index.html`),
-  and the FPS button there is how they can report real frame rates (the readout always starts off, by the owner's request, and is not remembered): ask for the readout
+  and the pause menu's FPS button is how they can report real frame rates (the readout always starts off, by the owner's request, and is not remembered): ask for the readout
   (`60 fps  low  844x390  1.06M tris  155 calls`) when performance comes up. Their first
   readout was `60 fps  high  524x175  2.48M tris  194 calls`: they had picked High.
 - **Sound has to be heard on the phone's own speaker** ("I am not hearing sound"). Three
@@ -272,7 +272,7 @@ edits to code the tests cover. A hook failure message is real: fix it, don't wor
 3. Check the console output `shot.cjs` prints: shader compile errors show up there and
    otherwise just render black or pink.
 4. `renderer.info.autoReset` is off and `frame()` resets it once per frame, so the
-   frame-rate readout (F, or the FPS button on the title screen) counts the whole frame.
+   frame-rate readout (F, or the FPS button in the pause menu) counts the whole frame.
    In `__tf` scripts call `info.reset()` yourself before the frame you measure.
 
 ## Layout

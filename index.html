@@ -82,14 +82,14 @@
       button.go.alt { color: var(--ink); background: rgba(255, 255, 255, 0.08); box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.45), 0 8px 30px rgba(0, 0, 0, 0.3); padding-left: 26px; padding-right: 26px; }
       /* the help for the chosen controls only: Redwood (Easy) has no throttle, Skyline no speed buttons */
       body.easy .adv, body:not(.easy) .easyonly { display: none; }
-      .keys { display: grid; grid-template-columns: auto auto; gap: 5px 16px; font-size: 13px; color: var(--dim); text-align: left; padding: 8px 14px; border-radius: 14px; background: var(--glass); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+      .keys { display: grid; grid-template-columns: auto auto; gap: 3px 16px; font-size: 13px; color: var(--dim); text-align: left; padding: 6px 14px; border-radius: 14px; background: var(--glass); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
       .keys > span:nth-child(odd) { text-align: right; white-space: nowrap; }
       #a2hs { margin: 0; font-size: 12px; color: var(--dim); }
       #a2hs b { color: var(--ink); font-weight: 600; }
 
       /* ---------- title screen: four steps (menuflow.js, docs/features/menu.md) ----------
          Has to fit a phone either way up with Safari's bars (390 x 664, 844 x 390, 874 x 292): no scrolling. */
-      #menu { justify-content: space-between; align-items: stretch; gap: 8px; padding: max(10px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); }
+      #menu { --sat: env(safe-area-inset-top, 0px); justify-content: space-between; align-items: stretch; gap: 10px; padding: calc(var(--sat) + 24px) max(16px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); }
       #menu > * { width: 100%; max-width: 940px; margin-left: auto; margin-right: auto; }
       #menu button { pointer-events: auto; cursor: pointer; font: inherit; -webkit-tap-highlight-color: transparent; }
       #menu button[hidden] { display: none; }
@@ -98,15 +98,16 @@
       .mhead .steps { grid-area: steps; }
       .mhead #workshopBtn { grid-area: shop; }
       #menu h1 { font-size: clamp(30px, 5vw, 52px); text-align: left; white-space: nowrap; }
-      #menu .mhead .go { min-height: 44px; padding: 0 20px; font-size: 14px; }
-      .steps { display: flex; gap: 6px; justify-content: center; }
-      .steps button { flex: 1 1 0; max-width: 150px; min-height: 44px; padding: 0 6px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.2); background: var(--glass); color: var(--dim); font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; white-space: nowrap; }
-      .steps button b { display: inline-block; width: 20px; height: 20px; margin-right: 6px; border-radius: 50%; border: 1px solid currentColor; font-size: 11px; line-height: 18px; letter-spacing: 0; }
+      #menu .mhead .go { min-height: 44px; padding: 10px 22px; font-size: 14px; }
+      .steps { display: flex; gap: 8px; justify-content: center; }
+      .steps button { flex: 1 1 0; max-width: 150px; min-height: 46px; padding: 10px 12px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.2); background: var(--glass); color: var(--dim); font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; white-space: nowrap; }
+      .steps button b { display: inline-block; width: 20px; height: 20px; margin-right: 8px; border-radius: 50%; border: 1px solid currentColor; font-size: 11px; line-height: 18px; letter-spacing: 0; }
       .steps button.sel { color: var(--ink); border-color: var(--accent); }
       .steps button.sel b { background: var(--accent); border-color: var(--accent); color: #1a1408; }
+      @media (min-width: 700px) and (max-width: 860px) { .steps button { padding: 10px 8px; letter-spacing: 0.04em; } .steps button b { margin-right: 6px; } .mhead { gap: 8px; } }
       @media (min-width: 700px) { .mhead { grid-template-columns: auto 1fr auto; grid-template-areas: 'title steps shop'; } }
       /* a phone held upright: the number over the name */
-      @media (max-width: 520px) { .steps button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-width: 0; padding: 0 2px; font-size: 10px; letter-spacing: 0.02em; } .steps button b { margin: 0; } }
+      @media (max-width: 520px) { .steps button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-width: 0; min-height: 56px; padding: 8px 6px; font-size: 10px; letter-spacing: 0.02em; } .steps button b { margin: 0; } }
       .mbody { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; }
       #menu .step { display: none; flex-direction: column; align-items: center; gap: 12px; width: 100%; }
       #menu[data-step='rider'] #stepRider, #menu[data-step='friends'] #stepFriends, #menu[data-step='settings'] #stepSettings, #menu[data-step='ride'] #stepRide { display: flex; }
@@ -115,25 +116,26 @@
       .who .name { min-width: 8em; text-shadow: 0 2px 18px rgba(0, 0, 0, 0.7); }
       .who small, .steph small, .lbl, .summary small { display: block; font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--dim); }
       .who b { display: block; font-size: 30px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.1; }
-      button.arrow { width: 48px; height: 48px; border-radius: 50%; border: 1.5px solid rgba(255, 255, 255, 0.4); background: var(--glass); color: var(--ink); font-size: 30px; line-height: 1; padding: 0 0 4px; }
+      button.arrow { width: 52px; height: 52px; border-radius: 50%; border: 1.5px solid rgba(255, 255, 255, 0.4); background: var(--glass); color: var(--ink); font-size: 30px; line-height: 1; padding: 0 0 4px; }
       .steph { margin: 0; text-shadow: 0 2px 18px rgba(0, 0, 0, 0.7); }
       .steph b { display: block; font-size: 24px; font-weight: 700; letter-spacing: -0.01em; margin-bottom: 2px; }
       .steph small { letter-spacing: 0.04em; text-transform: none; font-size: 12px; }
       .chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; max-width: 840px; }
       .chips button, .seg button, .summary button { color: var(--ink); background: var(--glass); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); border: 1.5px solid rgba(255, 255, 255, 0.25); border-radius: 14px; min-height: 44px; font-weight: 600; }
-      .chips button { flex: 0 1 108px; min-width: 96px; padding: 0 10px; font-size: 15px; }
+      .chips button { flex: 0 1 108px; min-width: 96px; padding: 10px 14px; font-size: 15px; }
       .chips button.sel, .seg button.sel { background: var(--ink); border-color: var(--ink); color: #1a1408; }
+      #fpsBtn { display: none; } body.paused #fpsBtn { display: inline-block; } /* the frame-rate readout lives in the pause menu only */
       #soloBtn { border-style: dashed; }
       .groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr)); gap: 8px 18px; width: 100%; }
       .grp { display: flex; flex-direction: column; gap: 3px; text-align: left; }
       .lbl { padding-left: 4px; }
       .seg { display: flex; gap: 6px; }
       .seg .pick { display: contents; }
-      .seg button { flex: 1 1 auto; padding: 0 8px; font-size: 14px; white-space: nowrap; }
+      .seg button { flex: 1 1 auto; padding: 10px 14px; font-size: 14px; white-space: nowrap; }
       .seg button.aux { flex: 0 0 auto; font-size: 12px; letter-spacing: 0.06em; color: var(--dim); }
       .seg button.aux.sel { color: #1a1408; }
       .summary { display: flex; flex-direction: column; gap: 8px; width: min(100%, 460px); }
-      .summary button { display: flex; align-items: center; gap: 12px; padding: 4px 14px; text-align: left; }
+      .summary button { display: flex; align-items: center; gap: 12px; padding: 8px 16px; text-align: left; }
       .summary button small { flex: 0 0 5.6em; }
       .summary button b { flex: 1; font-size: 15px; font-weight: 600; line-height: 1.25; }
       .summary button::after { content: '\203a'; font-size: 22px; color: var(--dim); }
@@ -142,18 +144,18 @@
       @media (min-aspect-ratio: 7/5) {
         #menu[data-step='rider'] .mbody, #menu[data-step='friends'] .mbody { align-items: flex-end; justify-content: center; }
         #stepRider, #stepFriends { width: 60% !important; }
-        #stepRider .chips button, #stepFriends .chips button { flex-basis: 96px; min-width: 88px; padding: 0 8px; font-size: 14px; }
+        #stepRider .chips button, #stepFriends .chips button { flex-basis: 96px; min-width: 88px; padding: 8px 12px; font-size: 14px; }
         #stepRider .chips, #stepFriends .chips { gap: 6px; }
       }
       .mfoot { display: flex; gap: 10px; justify-content: flex-end; align-items: center; }
-      .mfoot .go { min-height: 48px; padding-top: 0; padding-bottom: 0; }
+      .mfoot .go { min-height: 48px; padding: 12px 26px; }
       #backBtn { margin-right: auto; }
       #start { padding: 0 34px; }
       #menu[data-step='ride'] #start { flex: 1 1 auto; max-width: 380px; min-height: 56px; font-size: 20px; }
       #build { margin: 0; text-align: center; font-size: 10px; letter-spacing: 0.08em; color: var(--dim); opacity: 0.7; }
       /* a phone held sideways is only about 390 px tall */
       @media (max-height: 480px) {
-        #menu { gap: 6px; }
+        #menu { gap: 6px; padding-top: calc(var(--sat) + 10px); }
         #menu h1 { font-size: 30px; }
         .sub { margin: 0; font-size: 13px; }
         .who b { font-size: 26px; }
@@ -164,7 +166,7 @@
       /* ... and in a phone browser with its bars showing there are under 300 px: drop the control help */
       @media (max-height: 340px) {
         body.easy .meta .top { display: none; } /* iPhone Safari's bars: the Redwood speed picker reaches up to it */
-        #menu { padding-top: max(6px, env(safe-area-inset-top)); gap: 4px; }
+        #menu { padding-top: calc(var(--sat) + 6px); gap: 4px; }
         #menu h1 { font-size: 26px; }
         .keys, .steph small, .who small { display: none; }
         .mfoot .go { min-height: 44px; }
