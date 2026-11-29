@@ -114,7 +114,7 @@ Recipes:
   `const L = await import('/src/world/land.js')` gives `L.trailObstacles(z0, z1)` and
   `L.trailDrops(z0, z1)`. `t.run(s, { input: { thr, steer, jump } })` or
   `{ jump: (sim, t) => bool }` presses the jump button.
-- **Useful places**: `z=0` aspen grove, `z=300` aspens in a carve, `z=700` leaf litter,
+- **Useful places**: `z=0` aspen grove, `z=300` the first water tower's clearing (open ground from about 175 to 365), `z=700` leaf litter,
   `z=1560` pine stand, `z=1600` meadow with flowers.
 - **Culling and buffer sizes** (after touching `forest.js` / `groundcover.js` update code or
   draw ranges): `node tools/cullcheck.cjs high` must report `missingOnScreen: 0` and no

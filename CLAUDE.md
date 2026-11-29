@@ -442,7 +442,9 @@ compound; `?z=985`), power line 1835, fire lookout 2336, turbines 2850.
   (`1 - exp(-(1.25 d / range)^4)`: clear, then gone, nine tenths at `quality.landmarkRange`,
   which is 800 m on Low, 900, 1000, 1100 on Ultra). A mast rises out of the haze over the
   treetops; its foot and anything short fade as the forest does. TV towers and turbines are
-  kept to that range, a power line to 600 m, the rest to 330 m.
+  kept to that range, a power line to 600 m, the rest to 330 m. Only the TV tower really shows
+  from far: the turbines are white and slim and are seen from their own hillside (the furthest
+  of the three, 240 m off, is already pale).
 - **Levels of detail.** Lattice member by member inside 95 m (`LOD_LATTICE`: at 150 m a 24 cm
   angle is half a pixel and the white bands vanished against the sky); fences, huts, dishes,
   stairs and guy wires inside 240 m; beyond 95 m solid boxes of the same outline. Beyond 170 m
@@ -450,7 +452,7 @@ compound; `?z=985`), power line 1835, fire lookout 2336, turbines 2850.
   844 x 390 all the way out: a real 2.8 m mast is one pixel at 500 m, which is no landmark.
   Its far white bands are grey (`FAR_WHITE`): lit white is the colour of the haze and the mast
   read as dashes. Wires are GL lines (a pixel wide at any distance).
-- **Lights** are points that never shrink below 5 px (1/80 of the picture's height), never
+- **Lights** are points that never shrink below 6 px (1/65 of the picture's height), never
   quite go out (so a still frame shows them) and dim with distance by themselves. The beacon on
   the antenna flashes every 2.4 s; the pairs down the mast are nearly steady.
 - **Where the tower is seen from.** It stands 17 m off the tread near the crest of every
@@ -465,8 +467,9 @@ compound; `?z=985`), power line 1835, fire lookout 2336, turbines 2850.
 - **Drawing.** `Kit` collects stretched unit shapes; `bake` turns them into one mesh per
   material and level of detail (they were instanced meshes per shape first: a water tower was
   seven draws, fourteen with shadows). Timber is a copy of the Structures' material with vertex
-  colours (same texture objects, so the planks arrive in both); steel and paint are one
-  Lambert material with the far fog. Lattices cast no shadows. The rotors are one instanced
+  colours (same texture objects, so the planks arrive in both); steel is one Lambert material
+  with the far fog, and the short landmarks' roofs, glass and paint use the same without it
+  (`paint`), or a lookout's roof would outlast its legs in the haze. Lattices cast no shadows. The rotors are one instanced
   mesh of three, the only thing updated per frame (three matrices).
 - **Cost**, measured on Low (software GL, solo) with and without the group: riding past the TV
   compound +5 draw calls and +10.9k triangles (140 calls, 0.54M in all); the tower at 300 m +5

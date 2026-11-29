@@ -133,7 +133,7 @@ varying float vLit;
 varying float vFade;
 void main() {
   float r = length(gl_PointCoord - 0.5) * 2.0;
-  float core = smoothstep(0.55, 0.15, r);
+  float core = smoothstep(0.8, 0.35, r);
   float glow = smoothstep(1.0, 0.0, r);
   float a = (core + glow * glow * 0.5) * vLit * vFade;
   if (a < 0.01) discard;
@@ -242,10 +242,10 @@ function buildTvTower(lm, kit) {
     kit.beam('steel:near', 'cyl', sx * (HW + 1.1), y, sz * (HW + 1.1), sx * (HW + 1.16), y, sz * (HW + 1.16), dia * 0.86, dia * 0.86, shade(WHITE, 0.6));
   }
   // red lights: a flashing beacon on the antenna, steady pairs down the mast
-  kit.light(0, lm.height + 0.4, 0, 2.4, 0, 0.3, 4.5);
+  kit.light(0, lm.height + 0.4, 0, 2.4, 0, 0.3, 7);
   for (const y of [H, (H * 2) / 3, H / 3]) {
-    kit.light(HW + 0.3, y, HW + 0.3, 2.4, 0.5, 0.8, 2.6);
-    kit.light(-HW - 0.3, y, -HW - 0.3, 2.4, 0.5, 0.8, 2.6);
+    kit.light(HW + 0.3, y, HW + 0.3, 2.4, 0.5, 0.8, 4);
+    kit.light(-HW - 0.3, y, -HW - 0.3, 2.4, 0.5, 0.8, 4);
   }
   // the compound: a gravel pad, a plinth, a wire fence with a gate, an equipment hut
   const F = lm.half;
@@ -532,7 +532,7 @@ function buildTurbines(lm, kit) {
     kit.put('steel:all', 'taper', 0, (HUB - 3) / 2, 0, 3.9, HUB + 3, 3.9, WHITE);
     kit.put('steel:all', 'box', 0, HUB + 0.5, -1.2, 2.5, 2.5, 7.4, shade(WHITE, 0.94));
     kit.beam('steel:all', 'cone', 0, HUB + 0.5, 2.5, 0, HUB + 0.5, 5.3, 2.3, 2.3, WHITE);
-    kit.light(0, HUB + 2.1, -3, 3, m.phase / 6.283, 0.5, 2.6);
+    kit.light(0, HUB + 2.1, -3, 3, m.phase / 6.283, 0.5, 3.5);
     rotors.push({ x: m.x + Math.sin(yaw) * 3.7, y: m.y + HUB + 0.5, z: m.z + Math.cos(yaw) * 3.7, yaw, spin: m.spin, phase: m.phase });
   }
   return rotors;
@@ -617,6 +617,9 @@ export class Landmarks {
     this.materials = {
       timber: wood,
       steel: patchFarFog(new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true }), far),
+      // the same paint under the scene's own fog, for the short landmarks: with the far fog a
+      // lookout's roof would outlast the timber legs it stands on
+      paint: new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true }),
     };
     this.lineMaterial = patchFarFog(new THREE.LineBasicMaterial({ color: new THREE.Color(0.07, 0.075, 0.08) }), far);
     this.rotorMaterial = this.materials.steel;
@@ -654,7 +657,7 @@ export class Landmarks {
     for (const [key, parts] of merged) {
       const [material, lod] = key.split(':');
       const fat = lod === 'far' && lm.type === 'tvtower'; // about the mast's own axis, so it can be scaled sideways (FAT)
-      const mesh = new THREE.Mesh(bake(parts, fat ? lm.x : 0, fat ? lm.z : 0), this.materials[material]);
+      const mesh = new THREE.Mesh(bake(parts, fat ? lm.x : 0, fat ? lm.z : 0), this.materials[short && material === 'steel' ? 'paint' : material]);
       // lattices cast no shadow: every member would be drawn again for a few stripes on the ground
       mesh.castShadow = lod === 'near' || (lod === 'all' && short);
       mesh.receiveShadow = lod !== 'far';
@@ -744,10 +747,10 @@ export class Landmarks {
         e.rotorMesh.instanceMatrix.needsUpdate = true;
       }
     }
-    // a light is its size in metres, but never under a few pixels (1/80 of the picture's height)
+    // a light is its size in metres, but never under a few pixels (1/65 of the picture's height)
     const h = this.renderer.domElement.height;
     this.lightMaterial.uniforms.uScale.value = camera.projectionMatrix.elements[5] * 0.5 * h;
-    this.lightMaterial.uniforms.uMinPx.value = Math.max(5, h / 80);
+    this.lightMaterial.uniforms.uMinPx.value = Math.max(6, h / 65);
   }
 
   /** Walls, fences, legs and masts: same contract as Forest.collide. */

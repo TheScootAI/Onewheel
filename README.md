@@ -163,7 +163,7 @@ an Android phone or through a gamepad's rumble (iPhone Safari lets no web page v
   bridges, log cabins and a mountain's lookout (bench, rail fence, signpost, cairn).
 - `landmarks.js` draws the landmarks (TV tower, barn, power line, fire lookout, wind turbines,
   water tower) from stretched boxes and cylinders baked into a few meshes each, with a fog of
-  their own so tall steel shows over the trees from 800 m and more. `land.js` decides where
+  their own so a TV tower shows over the trees from half a kilometre and more. `land.js` decides where
   they stand and what is solid (`trailLandmarks`, `landmarkCollide`).
 - `signs.js` draws the warning signs before sharp bends and the four tutorial signs by the
   start line. `land.js` decides where they stand and which way they point (`trailSigns`,
