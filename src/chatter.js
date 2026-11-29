@@ -11,8 +11,8 @@
 // Rules, all to keep it sparse: the tyre on dirt is the sound the owner loves, and chatter
 // must not bury it.
 //   * one speaker at a time: nothing starts while a line is playing
-//   * priority: falls > water > bonk / air > passed / chase / pushback / start. A new event drops
-//     pending ones of lower priority, and is itself dropped if something higher is waiting
+//   * priority: falls > water > bonk / air > steep drops > passed / chase / pushback / start. A new
+//     event drops pending ones of lower priority, and is itself dropped if something higher is waiting
 //   * a quiet gap after every spoken line, longer for the small stuff, and a cooldown per event
 //   * the player's own character only makes noises (ouch / hup / whoo); the friends talk
 //   * a friend more than HEAR_DIST metres away, or lying on the ground, says nothing
@@ -26,7 +26,16 @@ import { makeRng } from './util.js';
 
 export const HEAR_DIST = 40; // m: a friend further away than this does not comment
 export const NONVERBAL = new Set(['ouch', 'hup', 'whoo']);
-export const EVENTS = ['otherFall', 'otherWater', 'selfFall', 'otherBonk', 'otherAir', 'passed', 'chase', 'slowpoke', 'pushback', 'start', 'ouch', 'hup', 'whoo'];
+export const EVENTS = ['otherFall', 'otherWater', 'selfFall', 'otherBonk', 'otherAir', 'passed', 'chase', 'slowpoke', 'pushback', 'start', 'ouch', 'hup', 'whoo', 'dropWait', 'dropGo', 'dropCheer'];
+// --- steep drops (buddy.js 'ponder'): what a friend says standing at the lip, rolling in at last,
+// and when the player drops in first. Example lines (the real ones are recorded per character, as a
+// continuation take: see tools/voices.mjs):
+//   dropWait   (two variants)  "Whoa. That is steep."        "Uh... after you?"
+//   dropGo     (one)           "Okay okay. Dropping in!"
+//   dropCheer  (one)           "Yeah! You sent it!"
+// A character with no such lines says nothing (as for any event).
+const P_DROP = 1.5; // above the chat, below a trick: a bonk or big air is commented on first
+const DROP_AGAIN = 5; // s after a dropWait line that the same friend, still standing there, says the other one
 
 const P_FALL = 4;
 const P_WATER = 3;
@@ -35,7 +44,7 @@ const P_CHAT = 1;
 
 const REACT_DELAY = 1.5; // s after a crash before someone comments
 const OUCH_WINDOW = 0.5; // s an ouch may wait for a free moment; later than that it is dropped
-const QUIET = { [P_FALL]: 0.3, [P_WATER]: 0.3, [P_TRICK]: 5, [P_CHAT]: 7 }; // s of silence a spoken line needs after the last one
+const QUIET = { [P_FALL]: 0.3, [P_WATER]: 0.3, [P_TRICK]: 5, [P_DROP]: 2.5, [P_CHAT]: 7 }; // s of silence a spoken line needs after the last one
 const AIR_MIN = 0.6; // s of air that counts as big
 // per event: probability an occurrence is commented on, and s before that event may be said again
 const P_HUP = 0.35;
@@ -44,7 +53,7 @@ const P_WHOO = 0.55;
 const P_OTHER_AIR = 0.5;
 const P_SELF_FALL = 0.45; // a fallen friend comments on it themselves...
 const P_NOBODY = 0.2; // ... or nobody does
-const COOLDOWN = { hup: 5, otherBonk: 8, whoo: 5, otherAir: 10, passed: 30, chase: 25, slowpoke: 40, pushback: 45, start: 0, ouch: 0, selfFall: 0, otherFall: 0, otherWater: 0 };
+const COOLDOWN = { hup: 5, otherBonk: 8, whoo: 5, otherAir: 10, passed: 30, chase: 25, slowpoke: 40, pushback: 45, start: 0, ouch: 0, selfFall: 0, otherFall: 0, otherWater: 0, dropWait: 3.5, dropGo: 4, dropCheer: 15 };
 
 export class Chatter {
   /**
@@ -67,6 +76,9 @@ export class Chatter {
    * Something happened. `who` is 'player' or a friend slot (0, 1).
    *   { type: 'crash', who, cause }  { type: 'bonk', who }  { type: 'air', who, airTime }
    *   { type: 'passed', who }  { type: 'chase', who }  { type: 'pushback' }  { type: 'start' }
+   *   { type: 'dropWait', who }  a friend has pulled up at the lip of a steep drop
+   *   { type: 'dropGo', who }    that friend rolls in at last, alone
+   *   { type: 'dropCheer' }      the player dropped in while friends stood looking at it
    */
   event(ev) {
     const r = this.rng;
@@ -102,6 +114,17 @@ export class Chatter {
       case 'pushback':
         this._add({ at: t, until: t + 3, prio: P_CHAT, speaker: 'friend', event: 'pushback', about: 'player' });
         break;
+      case 'dropWait':
+        // said as they stop, and once more (the other variant) if they are still standing there
+        this._add({ at: t + 0.5, until: t + 3.5, prio: P_DROP, speaker: ev.who, event: 'dropWait', again: DROP_AGAIN });
+        break;
+      case 'dropGo':
+        this._add({ at: t, until: t + 1.5, prio: P_DROP, speaker: ev.who, event: 'dropGo' });
+        break;
+      case 'dropCheer':
+        this.queue = this.queue.filter((q) => q.event !== 'dropWait'); // nobody is wondering any more
+        this._add({ at: t + 0.7, until: t + 3.2, prio: P_DROP, speaker: 'friend', event: 'dropCheer', about: 'player' });
+        break;
       case 'start':
         // late enough for the sprite to have decoded after the Ride tap
         this._add({ at: t + 2.5, until: t + 8, prio: P_CHAT, speaker: 'friend', event: 'start' });
@@ -111,7 +134,8 @@ export class Chatter {
 
   /**
    * Advance by dt seconds of game time and return the line to play now, or null.
-   * @param s { riding, player: character id, friends: [id or ''] per slot, dist: [m] per slot, down: [bool] per slot }
+   * @param s { riding, player: character id, friends: [id or ''] per slot, dist: [m] per slot, down: [bool] per slot,
+   *   ponder: [bool] per slot (standing at the lip of a steep drop; optional) }
    * @returns { character, event, variant, who, t, d, text } or null
    */
   update(dt, s) {
@@ -147,6 +171,7 @@ export class Chatter {
       this.said.set(q.event, now);
       this.busyUntil = now + d + 0.25;
       if (verbal) this.quietFrom = now + d;
+      if (q.again) this._add({ ...q, at: now + d + q.again, until: now + d + q.again + 2.5, again: 0 });
       return { character, event: q.event, variant, who, t: +line.t || 0, d, text: verbal ? line.text || '' : '' };
     }
     return null;
@@ -183,6 +208,7 @@ export class Chatter {
     if (!Array.isArray(list) || !list.length) return false;
     if (who === 'player') return NONVERBAL.has(event); // the player's own character only makes noises
     if (!((s.dist && s.dist[who]) <= HEAR_DIST)) return false;
+    if (event === 'dropWait' && !(s.ponder && s.ponder[who])) return false; // only while still standing at the lip
     return event === 'ouch' || event === 'selfFall' || !(s.down && s.down[who]);
   }
 

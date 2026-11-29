@@ -31,6 +31,8 @@ export class Friends {
       slot.buddy.onUp = () => slot.rider.endFall(GET_UP);
       return slot;
     });
+    // each knows the other, to queue behind at the lip of a steep drop (only the riding ones count: see step)
+    for (const slot of this.slots) slot.buddy.mates = this.slots.filter((o) => o !== slot).map((o) => o.buddy);
   }
 
   /** The riding ones. */
@@ -49,6 +51,7 @@ export class Friends {
         if (name === slot.name) return null;
         slot.name = name;
         slot.board.visible = slot.rider.root.visible = !!name;
+        slot.buddy.ponder = null; // (nobody queues behind an empty slot at a steep drop)
         if (!name) return null;
         slot.buddy.place(player);
         slot.rider.endFall();
@@ -83,6 +86,7 @@ export class Friends {
     for (const slot of this.slots) {
       if (!slot.name) continue;
       poseBoard(slot.board, slot.buddy.sim);
+      slot.rider.peer = slot.buddy.ponder && slot.buddy.ponder.phase === 'wait' ? 1 : 0; // looking down a steep drop
       slot.rider.update(slot.buddy.sim, slot.board, dt, this.colliders);
     }
   }
