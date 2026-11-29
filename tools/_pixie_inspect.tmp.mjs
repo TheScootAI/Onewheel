@@ -42,3 +42,4 @@ for (const zz of [-0.06,-0.03,0,0.03]) { let ys=[]; for(let i=0;i<n;i++) if(comp
 { const mn=[9,9,9],mx=[-9,-9,-9]; for(let i=0;i<n;i++) if(compOf(i)===bodyC && P[i*3+1]>1.40) for(let k=0;k<3;k++){mn[k]=Math.min(mn[k],P[i*3+k]);mx[k]=Math.max(mx[k],P[i*3+k]);} console.log('skull >1.40', mn, mx); }
 // hair scalp extents (|x|<0.12)
 { const mn=[9,9,9],mx=[-9,-9,-9]; for(let i=0;i<n;i++) if(compOf(i)===hairC && Math.abs(P[i*3])<0.115) for(let k=0;k<3;k++){mn[k]=Math.min(mn[k],P[i*3+k]);mx[k]=Math.max(mx[k],P[i*3+k]);} console.log('hair |x|<.115', mn, mx); }
+{ const h={}; for(let i=0;i<n;i++) if(compOf(i)===hairC){ const b=Math.floor(Math.abs(P[i*3])*100)+'|'+Math.floor(P[i*3+1]*50)/50; h[b]=(h[b]||0)+1;} console.log(Object.entries(h).sort().map(e=>e.join(':')).join('  ')); }

@@ -140,8 +140,8 @@ export async function restyleAsHowLau(doc) {
 
     const S = 1024;
     const img = Buffer.alloc(S * S * 3);
-    const DARK = [52, 62, 82]; // the navy-grey fibre
-    const LIGHT = [128, 135, 146]; // the pale grey fibre
+    const DARK = [62, 70, 86]; // the navy-grey fibre
+    const LIGHT = [132, 138, 148]; // the pale grey fibre
     for (let i = 0; i < S * S; i++) img.set(mix(DARK, LIGHT, 0.45).map(Math.round), i * 3);
     const neckY = K.jointPos('Neck')[1];
     paintThrough(
@@ -152,8 +152,8 @@ export async function restyleAsHowLau(doc) {
         const ax = Math.abs(x);
         // space-dyed heather: streaks long around the body, short up it
         const along = ax > 0.24 ? ax * 9 : Math.atan2(ax, z + 0.01) * 2.2;
-        const h = 0.55 * noise(along * 2.2, y * 160) + 0.3 * noise(along * 6, y * 420 + 7) + 0.15 * rnd();
-        let c = mix(DARK, LIGHT, Math.min(1, Math.max(0, (h - 0.25) * 1.6)));
+        const h = 0.4 * noise(along * 9, y * 700) + 0.3 * noise(along * 20, y * 1500 + 7) + 0.3 * rnd();
+        let c = mix(DARK, LIGHT, Math.min(1, Math.max(0, (h - 0.2) * 1.5)));
         const p = [ax, y, z];
         const e = elbows[0];
         const d = p.map((v, k) => v - e[k]);
@@ -163,7 +163,7 @@ export async function restyleAsHowLau(doc) {
           // elbow-pad sleeve: black neoprene with a grey strap line near each end
           const strap = Math.abs(al + 0.055) < 0.008 || Math.abs(al - 0.08) < 0.008;
           c = strap ? [70, 72, 76] : [20, 20, 22].map((v) => v + rnd() * 6);
-        } else if (y > neckY + 0.012) {
+        } else if (y > neckY + 0.015 && Math.hypot(x, z - 0.0) < 0.085) {
           c = c.map((v) => v * 0.55); // a thin darker collar
         } else if (ax < 0.0045 && z > 0.04 && y > neckY - 0.15) {
           c = [30, 32, 38]; // the zip
@@ -184,7 +184,7 @@ export async function restyleAsHowLau(doc) {
     const prim = K.primOf('Wolf3D_Outfit_Bottom');
     const mat = prim.getMaterial();
     const { out, size: S } = await neutral(mat.getBaseColorTexture(), 215);
-    const navy = [0.18, 0.23, 0.42];
+    const navy = [0.14, 0.17, 0.31];
     for (let i = 0; i < out.length; i += 3) for (let k = 0; k < 3; k++) out[i + k] = Math.round(out[i + k] * navy[k]);
     const plate = await svgPixels(plateSvg(), PW, PH);
     const hip = [K.jointPos('LeftUpLeg'), K.jointPos('RightUpLeg')];
@@ -335,7 +335,7 @@ export async function restyleAsHowLau(doc) {
     const C = [0, top - 0.094, 0.006]; // centre of the shell
     const R = [0.128, 0.128, 0.147];
     // the rim: just above the brow in front, over the tops of the ears, down to the nape
-    const rimY = (phi) => eyeY + 0.048 - 0.105 * ((1 - Math.cos(phi)) / 2) ** 1.2;
+    const rimY = (phi) => eyeY + 0.042 - 0.1 * ((1 - Math.cos(phi)) / 2) ** 1.2;
     const at = (phi, theta, grow = 1) => [C[0] + R[0] * grow * Math.sin(theta) * Math.sin(phi), C[1] + R[1] * grow * Math.cos(theta), C[2] + R[2] * grow * Math.sin(theta) * Math.cos(phi)];
     const thetaMax = (phi) => {
       let lo = 0.2;
@@ -358,7 +358,7 @@ export async function restyleAsHowLau(doc) {
       const k = 1 - v * 0.13;
       return [C[0] + (p[0] - C[0]) * k, p[1] + v * 0.004, C[2] + (p[2] - C[2]) * k];
     });
-    K.addRigid('Helmet', merge([shell, lip]), K.material('helmet', [0.19, 0.36, 0.56], { rough: 0.72 }), 'Head', 'Wolf3D_Head');
+    K.addRigid('Helmet', merge([shell, lip]), K.material('helmet', [0.2, 0.32, 0.47], { rough: 0.75 }), 'Head', 'Wolf3D_Head');
 
     // vents: dark ovals on the shell, a pair at the front, a pair on top, a pair at the back
     const vent = (phi0, theta0, a = 0.012, b = 0.01) =>
@@ -388,20 +388,28 @@ export async function restyleAsHowLau(doc) {
     const head = surfaceOf(K.primOf('Wolf3D_Head'), 0.01);
     const strapParts = [];
     const onHead = (guides) => {
-      const pts = [];
-      const nrm = [];
+      let pts = [];
       for (let i = 0; i < guides.length - 1; i++) {
-        for (let t = 0; t < 1; t += 0.25) pts.push(guides[i].map((v, k) => v + (guides[i + 1][k] - v) * t));
+        for (let t = 0; t < 1; t += 0.1) pts.push(guides[i].map((v, k) => v + (guides[i + 1][k] - v) * t));
       }
       pts.push(guides[guides.length - 1]);
-      const out = pts.map((p) => head(p));
-      return ribbon(out.map((o) => o.p), out.map((o) => o.n), 0.013, 0.0045);
+      let out = pts.map((p) => head(p));
+      // smooth the laid line (single vertices make it wander), keeping its ends
+      for (let pass = 0; pass < 3; pass++) {
+        out = out.map((o, i) => {
+          if (i === 0 || i === out.length - 1) return o;
+          const avg = (f) => [0, 1, 2].map((k) => (f(out[i - 1])[k] + 2 * f(o)[k] + f(out[i + 1])[k]) / 4);
+          return { p: avg((q) => q.p), n: avg((q) => q.n) };
+        });
+      }
+      return ribbon(out.map((o) => o.p), out.map((o) => o.n.map((v, _, a) => v / Math.hypot(...a))), 0.012, 0.005);
     };
     for (const s of [1, -1]) {
-      const below = [s * 0.075, eyeY - 0.075, 0.012];
-      strapParts.push(onHead([[s * 0.088, eyeY + 0.0, 0.05], [s * 0.084, eyeY - 0.04, 0.03], below]));
-      strapParts.push(onHead([[s * 0.086, eyeY - 0.01, -0.05], [s * 0.082, eyeY - 0.045, -0.02], below]));
-      strapParts.push(onHead([below, [s * 0.06, eyeY - 0.1, 0.05], [s * 0.032, eyeY - 0.115, 0.085], [0, eyeY - 0.12, 0.1]]));
+      // the ear is at about x 0.09, y eyeY - 0.02, z 0; the jaw's corner at y eyeY - 0.085
+      const below = [s * 0.07, eyeY - 0.06, 0.03];
+      strapParts.push(onHead([[s * 0.076, eyeY + 0.02, 0.05], [s * 0.072, eyeY - 0.02, 0.045], below]));
+      strapParts.push(onHead([[s * 0.078, eyeY + 0.01, -0.035], [s * 0.074, eyeY - 0.04, -0.005], below]));
+      strapParts.push(onHead([below, [s * 0.055, eyeY - 0.09, 0.06], [s * 0.03, eyeY - 0.112, 0.088], [0, eyeY - 0.118, 0.092]]));
     }
     K.addRigid('ChinStrap', merge(strapParts), K.material('strap', [0.68, 0.12, 0.13], { rough: 0.7 }), 'Head', 'Wolf3D_Head');
   }
@@ -422,7 +430,9 @@ export async function restyleAsHowLau(doc) {
       const g = centre.p.map((c, k) => c + (ex[k] * Math.cos(a) + ey[k] * Math.sin(a)) * r + n[k] * 0.02);
       const s = chest(g.map((c, k) => c - n[k] * 0.02));
       uv.push(0.5 + 0.5 * v * Math.cos(a), 0.5 - 0.5 * v * Math.sin(a));
-      return s.p.map((c, k) => c + s.n[k] * 0.004);
+      // keep the patch flat-ish: the point on the surface, but never behind the plane at the centre
+      const lift = Math.max(0, -((s.p[0] - centre.p[0]) * n[0] + (s.p[1] - centre.p[1]) * n[1] + (s.p[2] - centre.p[2]) * n[2]));
+      return s.p.map((c, k) => c + n[k] * (0.006 + lift * 0.5));
     });
     const tex = await K.texture('roundel', await svgPixels(roundelSvg(), 128, 128), 128);
     const m = K.material('roundel', [1, 1, 1], { rough: 0.8 }).setBaseColorTexture(tex);
