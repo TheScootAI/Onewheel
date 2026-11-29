@@ -72,7 +72,7 @@ function ride() {
   const speed = (t) => (t % 100 < 12 ? 0 : t % 100 < 40 ? 2 : t % 100 < 70 ? 6.5 : 10.5); // stopped, a crawl, cruising, flat out
   const r = observer(w);
   r.w = w;
-  w.run(480, speed, r.each);
+  w.run(600, speed, r.each);
   return (RIDE = r);
 }
 
@@ -193,7 +193,7 @@ test('rangers and waiting hikers stand by the trail: sparse, and never anywhere 
   const posts = postsBetween(0, 31000);
   const rangers = posts.filter((p) => p.kind === 'ranger');
   const km = trailLength(0, 31000) / 1000;
-  assert.ok(km / rangers.length > 1.5 && km / rangers.length < 3.5, `a ranger every ${(km / rangers.length).toFixed(1)} km of trail`);
+  assert.ok(km / rangers.length > 2 && km / rangers.length < 5.5, `a ranger every ${(km / rangers.length).toFixed(1)} km of trail`);
   assert.ok(posts.some((p) => p.kind === 'karen') && posts.some((p) => p.truck));
   for (const p of posts) {
     assert.ok(p.s >= START, `a post at s ${p.s.toFixed(0)}`);

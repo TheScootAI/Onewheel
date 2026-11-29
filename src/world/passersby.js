@@ -76,7 +76,8 @@ export const P_KAREN = 0.25; // of hiker groups, led by one who will tell you of
 // waiting to tell you off. Placed in the world by position, not by the director: each POST_CELL
 // metres of z has at most one, from its own seeded stream.
 export const POST_CELL = 600;
-const P_RANGER = 0.55; // a ranger in a cell (most tries are turned down by the rules below): about one per 2.5 km of trail
+const P_RANGER = 0.37; // a ranger in a cell (most tries are turned down by the rules below): about one per 3.8 km of trail (was 0.55, one per 2.5 km: the owner asked for a third fewer)
+const KAREN_FROM = 0.55; // (the waiting Karens keep the part of the roll they always had, so none of them moved)
 const P_WAITING_KAREN = 0.12;
 const P_TRUCK = 0.5; // a ranger's truck parked on the shoulder, where there is room for it
 const POST_SEED = 60913;
@@ -238,7 +239,7 @@ export function postAt(k) {
   const rng = makeRng(hash2i(k, 0, POST_SEED));
   const roll = rng();
   let post = null;
-  const kind = roll < P_RANGER ? 'ranger' : roll < P_RANGER + P_WAITING_KAREN ? 'karen' : null;
+  const kind = roll < P_RANGER ? 'ranger' : roll >= KAREN_FROM && roll < KAREN_FROM + P_WAITING_KAREN ? 'karen' : null;
   for (let tries = 0; kind && tries < 10 && !post; tries++) {
     const s = k * POST_CELL + 60 + rng() * (POST_CELL - 120);
     const side = rng() < 0.5 ? -1 : 1;
