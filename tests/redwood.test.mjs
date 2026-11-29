@@ -44,3 +44,12 @@ test('the picker speeds 10, 15 and 20 mph are held, 20 still under pushback', ()
     assert.ok(Math.abs(sim.v - target) * MPH < 2, `${mph} mph: held ${(sim.v * MPH).toFixed(1)}`);
   }
 });
+
+test('Stop brings the board to a standstill from any picked speed', () => {
+  const sim = new BoardSim([], 100);
+  sim.obstacles = false;
+  for (let t = 0; t < 12; t += DT) sim.step(DT, { thr: redwoodThrottle(sim.v, 20 * 0.44704), steer: autopilotSteer(sim), jump: false });
+  for (let t = 0; t < 12 && !sim.crashed; t += DT) sim.step(DT, { thr: redwoodThrottle(sim.v, 0), steer: autopilotSteer(sim), jump: false });
+  assert.equal(sim.crashed, false, sim.crashCause);
+  assert.ok(Math.abs(sim.v) < 0.5, `still rolling at ${sim.v.toFixed(2)} m/s`);
+});

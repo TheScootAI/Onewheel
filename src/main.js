@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { pickQuality, saveQuality } from './quality.js';
-import { redwoodThrottle, REDWOOD_CHOICES } from './controls.js';
+import { redwoodThrottle, REDWOOD_CHOICES, REDWOOD_STOP } from './controls.js';
 import { Environment, installShaderPatches, shared } from './world/env.js';
 import { Terrain, makeTerrainMaterial, GROUND_LAYERS } from './world/terrain.js';
 import { trailAhead, trailDX, trailX, nearestTrail, placeAt, PLACE_PERIOD } from './world/land.js';
@@ -251,10 +251,10 @@ async function boot() {
   let redwoodSpeed = 13 * 0.44704;
   const speedButtons = [...document.querySelectorAll('#speedPick button')];
   function setRedwoodMph(mph, save = true) {
-    if (!REDWOOD_CHOICES.includes(mph)) return;
+    if (!REDWOOD_CHOICES.includes(mph) && mph !== REDWOOD_STOP) return;
     redwoodSpeed = mph * 0.44704;
     for (const b of speedButtons) b.classList.toggle('sel', Number(b.dataset.mph) === mph);
-    if (save) {
+    if (save && mph !== REDWOOD_STOP) {
       try {
         localStorage.setItem(MPH_KEY, String(mph));
       } catch {
@@ -264,7 +264,7 @@ async function boot() {
   }
   for (const b of speedButtons) b.addEventListener('click', () => (setRedwoodMph(Number(b.dataset.mph)), b.blur()));
   addEventListener('keydown', (e) => {
-    if (controls === 'redwood' && state === 'riding' && !e.repeat && e.key >= '1' && e.key <= '3') setRedwoodMph(REDWOOD_CHOICES[Number(e.key) - 1]);
+    if (controls === 'redwood' && state === 'riding' && !e.repeat && e.key >= '0' && e.key <= '3') setRedwoodMph(e.key === '0' ? REDWOOD_STOP : REDWOOD_CHOICES[Number(e.key) - 1]);
   });
   try {
     setRedwoodMph(Number(params.get('mph') ?? localStorage.getItem(MPH_KEY)), false);
@@ -432,7 +432,7 @@ async function boot() {
     if (state === 'riding' || pendingRiders > 0) return;
     if (state === 'menu') {
       chatter.event({ type: 'start' });
-      if (controls === 'redwood') hud.toast(`Redwood (Easy): ${Math.round(redwoodSpeed / 0.44704)} mph, just steer and jump · pick 10 / 15 / 20 on the left`, 3200);
+      if (controls === 'redwood') hud.toast(`Redwood (Easy): ${Math.round(redwoodSpeed / 0.44704)} mph, just steer and jump · pick speed or stop on the left`, 3200);
     }
     state = 'riding';
     document.body.classList.add('riding'); // shows the touch jump button
