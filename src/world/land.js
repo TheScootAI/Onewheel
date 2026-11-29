@@ -881,6 +881,7 @@ export function groundHeight(x, z, out) {
   const mtn = mountainAt(z);
   const wild = (mtn ? mtnGround(mtn, x, z, baseHeight(x, z), 1.3 * nC(x / 62, z / 62)) : baseHeight(x, z)) + detailHeight(x, z);
   let h;
+  let lumps = 0; // what the shoulder's roughness adds to h here
   // a berm on the outside of a bend: a wall of packed dirt, as smooth as the tread
   _bq = 0;
   _bh = 0;
@@ -890,7 +891,8 @@ export function groundHeight(x, z, out) {
   } else {
     const th = trailHeight(nt.s);
     // slightly dished tread with a soft shoulder (lumpy, except where a berm's wall has been built on it)
-    let tread = th - TREAD_DISH * (1 - smoothstep(0.0, TRAIL_HALF_WIDTH, ad)) + 0.035 * nD(x / 0.9, z / 0.9) * smoothstep(0.5, 1.4, ad) * (1 - smoothstep(0.02, 0.12, berm));
+    lumps = 0.035 * nD(x / 0.9, z / 0.9) * smoothstep(0.5, 1.4, ad) * (1 - smoothstep(0.02, 0.12, berm));
+    let tread = th - TREAD_DISH * (1 - smoothstep(0.0, TRAIL_HALF_WIDTH, ad)) + lumps;
     // A pump track's rollers and table-top are mounds of dirt across the tread, not waves in the
     // whole hillside: beyond the shoulder the ground stays as it would lie without them, so each
     // one stands up to be seen. Their sides are packed dirt like a berm's wall.
@@ -911,6 +913,7 @@ export function groundHeight(x, z, out) {
     } else {
       const w = smoothstep(TRAIL_HALF_WIDTH + 0.15, TRAIL_BLEND, ad);
       h = tread + (wild - tread) * w;
+      lumps *= 1 - w;
     }
   }
   h += berm;
@@ -922,6 +925,8 @@ export function groundHeight(x, z, out) {
     if (c) {
       h = circuitGround(c, x, z, h, ad);
       if (_cd < ad) td = _cd;
+      // the spur is tread from the trail's edge on: the shoulder's lumps (a washboard at speed) are swept off it
+      if (_cspur < 1.8 && lumps !== 0) h -= lumps * (1 - _cw) * (1 - smoothstep(0.8, 1.8, _cspur));
     }
   }
   // a cabin stands on a level pad at the height of the tread
@@ -2001,6 +2006,8 @@ const CIRC_CLEAR = 9.5; // m the circuit's centre line keeps from the trail's
 export const CIRCUIT_LAP = 2 * CIRC_STRAIGHT + 2 * Math.PI * CIRC_R; // metres round
 const _cnt = { s: 0, d: 0 };
 let _cd = Infinity; // distance to the circuit's tread (or its spur) at the last point looked at
+let _cspur = Infinity; // ...to the spur alone
+let _cw = 0; // ...and how much of the ground there is the circuit's (0..1)
 let _ca = 0; // (circuitEval) signed distance from the centre line, + outside the loop
 let _ct = 0; // ...metres round the lap
 let _cturn = 0; // ...0 on a straight, rising to 1 in a turn
@@ -2071,12 +2078,15 @@ function circuitOf(p) {
   for (const side of [p.side, -p.side]) {
     for (const off of [CIRC_CLEAR + CIRC_R, CIRC_CLEAR + CIRC_R + 3, CIRC_CLEAR + CIRC_R + 6]) {
       next: for (const fwd of [16, 20, 12, 24]) {
-        // the +x side normal of the trail is (inv, -dx * inv)
-        const c = { p, sJ, xJ, zJ: sJ, side, tx, tz, nx: inv, nz: -dx * inv, x: xJ + tx * fwd + inv * side * off, z: sJ + tz * fwd - dx * inv * side * off };
+        // The +x side normal of the trail is (inv, -dx * inv). The circuit's own cross axis points
+        // away from the trail, so its near straight (b = -R) is lapped the way the trail runs.
+        const c = { p, sJ, xJ, zJ: sJ, side, tx, tz, nx: side * inv, nz: -side * dx * inv, x: xJ + tx * fwd + inv * side * off, z: sJ + tz * fwd - dx * inv * side * off };
         // Its ground is level (lapping a tilted oval is no fun: a neutral rider stalled on the uphill
         // straight and one with a little lean flew off the downhill turn), at the height of the tread
-        // abreast of its middle; the trail beside it keeps its own grade, and the ground between eases.
-        const level = (c.level = pumpBase(p, c.z));
+        // where the spur leaves it, so the spur is level too; the trail goes on at its own grade and
+        // the ground between the two eases. (At the height of the tread abreast of its middle the
+        // spur was a ramp of up to 2 m in 5.)
+        const level = (c.level = pumpBase(p, sJ));
         let cut = Math.abs(groundHeight(c.x, c.z) - level);
         for (let t = 0; t < CIRCUIT_LAP; t += 2) {
           circuitPoint(c, t, pt);
@@ -2087,10 +2097,12 @@ function circuitOf(p) {
         }
         if (best && cut >= best.cut - (side === p.side ? 0 : 0.25)) continue; // (the seeded side unless the other is clearly better)
         c.cut = cut;
-        // the spur: straight from the trail to the nearest point of the near straight
-        const aJ = clamp(-fwd, -hs, hs);
-        c.qx = c.x + aJ * tx - side * CIRC_R * c.nx;
-        c.qz = c.z + aJ * tz - side * CIRC_R * c.nz;
+        // the spur: from the trail to the near straight, slanting forward so it merges into the lap,
+        // and meeting it in the trough after the first roller (clear of the turn's wall, which
+        // begins on the straight's last metres: it first came in across that, a 0.3 m bank)
+        const aJ = CIRC_STRAIGHT / CIRC_ROLLERS - hs;
+        c.qx = c.x + aJ * tx - CIRC_R * c.nx;
+        c.qz = c.z + aJ * tz - CIRC_R * c.nz;
         c.reach = hs + CIRC_R + CIRC_PAD + CIRC_BLEND + 1;
         c.lap = CIRCUIT_LAP;
         // where a friend waits while the player is in the circuit: on the trail, just past the spur
@@ -2126,13 +2138,15 @@ function circuitBuilt() {
 }
 /** The ground with circuit c built into it. `ad` is the distance to the trail's centre line, whose tread is left alone. Leaves _cd. */
 function circuitGround(c, x, z, h, ad) {
-  _cd = Infinity;
+  _cd = _cspur = Infinity;
+  _cw = 0;
   const ex = x - c.x;
   const ez = z - c.z;
   if (ex * ex + ez * ez > c.reach * c.reach) return h;
   circuitEval(c, x, z);
-  const w = (1 - smoothstep(CIRC_PAD, CIRC_PAD + CIRC_BLEND, _ca)) * smoothstep(2, 7.5, ad);
-  _cd = Math.min(Math.abs(_ca), segDistance(x, z, c.xJ, c.zJ, c.qx, c.qz));
+  const w = (_cw = (1 - smoothstep(CIRC_PAD, CIRC_PAD + CIRC_BLEND, _ca)) * smoothstep(2, 7.5, ad));
+  _cspur = segDistance(x, z, c.xJ, c.zJ, c.qx, c.qz);
+  _cd = Math.min(Math.abs(_ca), _cspur);
   if (w <= 0) return h;
   const q = _bq; // (the trail's own berm, if this is on one: kept where the circuit builds nothing)
   const b = _bh;

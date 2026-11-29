@@ -192,8 +192,12 @@ test('a berm carries the turn: more lateral acceleration on the wall than the ty
     const onWall = Math.abs(sim.latAccel / sim.steer); // (the lean is still building: per unit of it)
     const bank = Math.tan(Math.abs(sim.bank));
     assert.ok(onWall > A_LAT_TRAIL + 2, `berm at ${b.apex}: ${onWall.toFixed(1)} m/s^2 on the wall`);
-    // ...by g * tan(bank), less the dead band (0.05)
-    assert.ok(Math.abs(onWall - (A_LAT_TRAIL + G * (bank - 0.05))) < 1.2, `berm at ${b.apex}: ${onWall.toFixed(1)} against ${(A_LAT_TRAIL + G * (bank - 0.05)).toFixed(1)}`);
+    // ...by the banked-turn law, g (mu + t) / (1 - mu t), t the bank's tangent less the dead band (0.05):
+    // at least g * t more than the flat
+    const mu = A_LAT_TRAIL / G;
+    const law = (G * (mu + bank - 0.05)) / (1 - mu * (bank - 0.05));
+    assert.ok(Math.abs(onWall - law) < 1.5, `berm at ${b.apex}: ${onWall.toFixed(1)} against ${law.toFixed(1)}`);
+    assert.ok(onWall > A_LAT_TRAIL + G * (bank - 0.05) - 0.5);
     assert.ok(sim.grounded && !sim.crashed);
     // the board sits on the wall: rolled the way the surface is (it rises toward the outside)
     assert.equal(Math.sign(sim.bank), b.outside, 'bank is + where the ground rises toward board +X, which is +x heading +z');
@@ -308,7 +312,7 @@ test('the autopilot rides every bend, bermed or not: 20 km flat out, and the fir
       }
       start = m.s0 + m.half + 2;
     }
-    assert.ok(far < TRAIL_HALF_WIDTH + 0.75, `${speed} m/s: ${far.toFixed(2)} m off the centre line`);
+    assert.ok(far < TRAIL_HALF_WIDTH + 0.1, `${speed} m/s: ${far.toFixed(2)} m off the centre line`);
   }
 });
 
@@ -535,7 +539,12 @@ test('every pump track has a circuit beside its run-in: a closed oval of tread 6
     assert.ok(across * 2 > 30 && across * 2 < 40);
     // the spur joins the trail's run-in to the near straight
     const spur = Math.hypot(c.qx - c.xJ, c.qz - c.zJ);
-    assert.ok(spur > 9 && spur < 22, `a spur of ${spur.toFixed(1)} m`);
+    assert.ok(spur > 9 && spur < 28, `a spur of ${spur.toFixed(1)} m`);
+    // ...at the tread's own height, and it meets the near straight, which is lapped the way the trail runs
+    assert.ok(Math.abs(c.level - trailHeight(c.sJ)) < 0.02);
+    assert.ok(Math.abs(circuitNearest(c, c.qx, c.qz).d) < 1e-6);
+    const along = circuitPoint(c, circuitNearest(c, c.qx, c.qz).t, pt).yaw - Math.atan(trailDX(c.sJ));
+    assert.ok(Math.cos(along) > 0.99, 'the near straight runs against the trail');
     for (let f = 0; f <= 1; f += 0.05) {
       groundHeight(c.xJ + (c.qx - c.xJ) * f, c.zJ + (c.qz - c.zJ) * f, sample);
       assert.ok(Math.abs(sample.d) < 0.05, 'the spur is tread');
@@ -650,6 +659,88 @@ test('lapping the circuit: pumping alone keeps a neutral rider going; without it
     assert.ok(lean.speed > flat.speed + 1 && lean.speed < 8.6, `${at}: ${lean.speed.toFixed(2)} m/s against ${flat.speed.toFixed(2)}`);
     assert.ok(lean.bank > 0.3 && lean.lat > A_LAT_TRAIL + 2, `${at}: banked ${((lean.bank * 180) / Math.PI).toFixed(0)} degrees, ${lean.lat.toFixed(1)} m/s^2`);
   }
+});
+
+test('the spur of every circuit rides in from the trail without a bump, and merges into the lap', () => {
+  for (const c of circuits) {
+    const at = `circuit at ${c.p.a}`;
+    const sim = new BoardSim([], trailAhead(c.sJ, -12));
+    const n = {};
+    const a = {};
+    let entered = -1;
+    let air = 0;
+    let wide = 0;
+    for (let t = 0; t < 22; t += DT) {
+      circuitNearest(c, sim.x, sim.z, n);
+      let steer;
+      if (entered < 0 && sim.z < c.sJ - 1.5) steer = autopilotSteer(sim);
+      else {
+        if (entered < 0 && Math.abs(n.d) < 1.2) entered = t;
+        if (entered >= 0) circuitPoint(c, n.t + 3.5, a);
+        else [a.x, a.z] = [c.qx, c.qz];
+        steer = steerToward(wrapAngle(Math.atan2(a.x - sim.x, a.z - sim.z) - sim.yaw));
+      }
+      sim.step(DT, { thr: cruise(5)(sim), steer });
+      assert.equal(sim.crashed, false, `${at}: ${sim.crashCause}`);
+      if (!sim.grounded) air += DT;
+      if (entered >= 0 && t > entered + 2) wide = Math.max(wide, Math.abs(n.d));
+      // tread all the way: the trail's, the spur's, the circuit's
+      assert.ok(sim.onTrail > 0.4, `${at}: off the tread on the way in`);
+    }
+    assert.ok(entered > 0, `${at}: never got in`);
+    assert.equal(air, 0, `${at}: ${air.toFixed(2)} s of air riding in`);
+    assert.ok(wide < 1.5, `${at}: ${wide.toFixed(2)} m off the lap's centre line`);
+  }
+});
+
+test('with more lean the walls still hold: 0.4 laps at 8 m/s without going over the top', () => {
+  const r = lap(circuits[0], { thr: 0.4 });
+  assert.equal(r.sim.crashed, false);
+  assert.equal(r.times.length, 6);
+  assert.ok(r.speed > 7.5 && r.speed < 9, `${r.speed.toFixed(2)} m/s`);
+  assert.ok(r.off < 2.7, `${r.off.toFixed(2)} m out in the turns`); // (under the crest; it runs wide onto the grass for a moment coming out of each)
+});
+
+test('riding switch: the bank and the pump work the same way round', () => {
+  // the same wall, the same spot, facing the other way and travelling backwards along the nose
+  const b = big[0];
+  const into = b.dir === 'right' ? 1 : -1; // steer is relative to the way of travel, switch or not
+  const fwd = boardAt(b.apex, b.outside * 1.8, 8);
+  const sw = boardAt(b.apex, b.outside * 1.8, -8);
+  sw.yaw = wrapAngle(sw.yaw + Math.PI);
+  for (let t = 0; t < 0.25; t += DT) {
+    fwd.step(DT, { thr: 0.3, steer: into });
+    sw.step(DT, { thr: -0.3, steer: into });
+  }
+  assert.equal(sw.travelSign, -1);
+  assert.equal(Math.sign(sw.bank), -Math.sign(fwd.bank), 'the ground rises on the other side of a board turned round');
+  const a = Math.abs(fwd.latAccel / fwd.steer);
+  const c = Math.abs(sw.latAccel / sw.steer);
+  assert.ok(c > A_LAT_TRAIL + 2 && Math.abs(a - c) < 0.6, `${c.toFixed(1)} m/s^2 switch against ${a.toFixed(1)}`);
+  // both turn the same way over the ground
+  const nt = {};
+  assert.ok(Math.abs(nearestTrail(fwd.x, fwd.z, nt).d - nearestTrail(sw.x, sw.z, nt).d) < 0.15);
+  // and a neutral rider is carried through the rollers backwards as forwards
+  const p = pumps[0];
+  const out = [1, -1].map((dir) => {
+    const sim = new BoardSim([], pumpParameter(p, 40));
+    if (dir < 0) sim.yaw = wrapAngle(sim.yaw + Math.PI);
+    sim.v = 6 * dir;
+    let pumped = 0;
+    for (let t = 0; t < 12; t += DT) {
+      const real = sim.yaw;
+      // (the autopilot steers a board that faces the way it goes)
+      if (dir < 0) sim.yaw = wrapAngle(real + Math.PI);
+      const steer = autopilotSteer({ x: sim.x, z: sim.z, yaw: sim.yaw, v: Math.abs(sim.v) });
+      sim.yaw = real;
+      sim.step(DT, { thr: 0, steer });
+      pumped += sim.pump * DT;
+    }
+    assert.equal(sim.crashed, false);
+    return { v: sim.v * dir, pumped, z: sim.z };
+  });
+  assert.ok(out[1].pumped > 3 && Math.abs(out[0].pumped - out[1].pumped) < 0.25 * out[0].pumped, `pumped ${out[0].pumped.toFixed(1)} m/s forward, ${out[1].pumped.toFixed(1)} switch`);
+  assert.ok(out[1].v > 3 && Math.abs(out[0].z - out[1].z) < 8, `switch ${out[1].v.toFixed(1)} m/s at ${out[1].z.toFixed(0)}, forward ${out[0].v.toFixed(1)} at ${out[0].z.toFixed(0)}`);
 });
 
 test('friends wait on the trail by the spur while the player laps, and ride on when they come out', () => {

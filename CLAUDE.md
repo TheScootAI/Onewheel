@@ -375,8 +375,9 @@ only draws the ones within 170 m.
   `SIGN_RADIUS` to the two physics constants.
 - **Where they are.** Every mountain hairpin (five or six a mountain) and only the very
   tightest bends of the ordinary trail, whose bends are 15 m and wider: in the first 31 km,
-  56 signs on ten mountains (5.3 per km of trail there) and 9 on everything else (0.3 per km,
-  one in 3.3 km; the first at 645 m, then 790 m at the foot of the first mountain). Measured:
+  56 signs on ten mountains (5.3 per km of trail there) and 11 on everything else (0.3 per km,
+  one in 2.7 km; the first at 645 m, then 790 m at the foot of the first mountain; two of the
+  11 are in the one pump track whose bends the wander left under 16.5 m). Measured:
   the autopilot holds every ordinary bend flat out within 0.7 m of the centre line. `trailSpeed` (what the autopilot and friends slow for) was not
   used as the definition: it is infinite on all ordinary trail and has braking distance
   folded in. To sign more of the ordinary trail raise `SIGN_RADIUS` (20.8 m is what cannot
@@ -443,7 +444,8 @@ room (`LANDMARK_PERIOD` = 260 m; even slots are the place itself, odd ones the g
 | gap after a cabin | three **wind turbines** (46 m hub, 22 m blades, turning) on an open hillside | 46 to 84 m |
 | gap after a river, and at 260 m | old timber **water tower** on six stilts | 19 to 23 m |
 
-The two gaps beside a mountain stay empty (its zone fills its slot). In the first 31 km (43.6 km
+The two gaps beside a mountain have no landmark (its zone fills its slot); the one after it
+holds the pump track. In the first 31 km (43.6 km
 of trail): 60 landmarks, ten of each, one every 672 m of trail on average (249 m at the
 least, 1228 m at the most). The first of each: water tower s 269, barn 508, TV tower 1003 (its
 compound; `?z=985`), power line 1835, fire lookout 2336, turbines 2850.
@@ -533,17 +535,24 @@ speed; `land.js` `trailBerms` / `bermStrength` / `trailPumps` / `pumpCircuitAt` 
 - **The bank in the physics** (`BoardSim.cross`, `.bank`): the cross slope under the wheel
   (0.3 m either side, tangent, + where the ground rises toward board +X, clamped to
   `BANK_MAX` 0.7 = 35 degrees, with a dead band of 0.05 so the tread's own 5 cm dish does
-  nothing). Grip on the tread is still `A_LAT_TRAIL` 6 m/s^2; turning with the slope behind
-  you the surface carries `g * (cross - 0.05)` more (9.3 m/s^2 half way up a full wall,
-  about 11 at the lip), turning up it the tyre has that much less (never under half).
+  nothing). Grip on the flat tread is still `A_LAT_TRAIL` 6 m/s^2. On a bank of tangent t (less
+  the dead band) behind the turn the surface holds `g (mu + t) / (1 - mu t)` with mu = grip / g,
+  the banked-turn law: g * t more for a small bank, 10 m/s^2 half way up a full wall, about
+  18 at a 30 degree lip. (The first version added g * t only: a 7 m circuit turn could not hold
+  the 9 m/s a little lean gives.) Turning up a slope the tyre has less (never under half).
   A rider who is not steering is drawn downhill at `SIDE_PULL` 0.25 of it (under 1.5 m/s^2).
   Carving scrub counts only the part of the turn the tyre makes. A wall is tread
   (`onTrail` 1 up to its crest), and the board is drawn rolled with the surface (`board.js`).
   `sim.lean` (rider pose, camera roll) is unchanged: it is still atan(latAccel / g), clamped.
 - **The sign decision.** `SIGN_RADIUS` is defined on the flat tread and stays: a sign warns of
   a bend, and the centre line of a bermed bend has no bank to speak of (the wall begins there),
-  so the sign does not lie; the berm is the reward for riding wide. 7 of the 13 signed bends
-  off the mountains have berms.
+  so the sign does not lie; the berm is the reward for riding wide. 7 of the 11 signed bends
+  off the mountains have berms. Measured on five bermed bends of 16 to 18 m with the speed held
+  at 11 m/s (as fast as the board goes): the autopilot on the centre line turns at 5.3 to
+  5.9 m/s^2 and runs 0.5 to 0.7 m wide (the tread's edge is at 0.8); a rider steering for a
+  line 1.5 m up the wall turns at 9.1 to 10.4 and holds 1.7 to 2.1 m out, under the crest.
+  At 12 m/s the centre line is off the tread (0.8 to 1.2 m) and the wall still holds on three
+  of the five. The autopilot's own worst over 20 km flat out is unchanged: 0.72 m.
 - **Pump tracks** fill the gap after each mountain (the half slot landmarks leave empty): the
   zone runs from 8 m past the mountain's zone for up to 170 m of z (`makePump` reads the next
   place's reach; under 130 m of room there is none). The first is at s 1298 to 1468, 1.9 km of
@@ -552,9 +561,9 @@ speed; `land.js` `trailBerms` / `bermStrength` / `trailPumps` / `pumpCircuitAt` 
   `x = sweep + (1 - e) wiggle + e * amp * sin(W (z - zc))`, whose period (52 to 72 m) and hand
   are searched for per zone, in a seeded order, so that no bend is tighter than 17.6 m
   (`PUMP_RADIUS`): no warning signs, and `trailSpeed` stays Infinity, so friends and
-  autopilots ride it like ordinary trail. Nine of ten keep it; where the wander itself turns
-  tighter under the zone's ramps (the one at s 23138: 15.4 m) the gentlest candidate is taken
-  and the bend gets its ordinary sign. Where the long sweep is itself a bend one way, the berm
+  autopilots ride it like ordinary trail. Seven of ten keep it and nine keep 17.3 m; where the
+  wander itself turns tighter under the zone's ramps (the one at s 23138: 15.4 m) the gentlest
+  candidate is taken and its two sharp bends get their ordinary signs. Where the long sweep is itself a bend one way, the berm
   turns are all that way.
 - **What is on the tread** is laid out in metres of trail (`p.U`, an arc-length table), not in
   s: a run-in of 36 m (the sign at 23 m, the circuit's spur at 30), 14 to 18 rollers 7.4 to
@@ -576,24 +585,32 @@ speed; `land.js` `trailBerms` / `bermStrength` / `trailPumps` / `pumpCircuitAt` 
   the slope over 1.2 m either way (a kicker's short back hardly registers) less the grade over
   4 m either way, capped at 0.16; only on tread, not while leaning back, not on grades over
   13%, fading from 6.8 m/s to nothing at pushback speed (it never pumps anyone into the beep).
-  The ordinary trail's roller stretches (0.26 m) get it too: about +0.5 m/s. Measured: through
-  the first pump track a 0.25 lean averages 7.9 m/s against 6.5 without pumping; a neutral
-  rider entering at 6 m/s is carried through (3.2 to 7.5 m/s) where one who does not pump
-  stops after 50 m; all ten zones carry a neutral rider through.
+  The ordinary trail's roller stretches (0.26 m) get it too: a steady 0.3 lean over 1.5 km
+  averaged 7.65 m/s against 7.46, pumping 9% of the time. It works riding switch (tested).
+  Measured: through the first pump track a 0.25 lean averages 7.9 m/s against 6.5 without
+  pumping; a neutral rider entering at 6 m/s is carried through (3.2 to 7.5 m/s) where one who
+  does not pump stops after 50 m. Eight of the ten zones carry a neutral rider through; the
+  two that climb (5.4 and 7.3%) stop them on the run-in, before the rollers begin.
 - **The circuit** (`circuitOf`, `CIRCUIT_LAP` 86 m): beside each run-in, a stadium of two 21 m
   straights with three 0.4 m rollers each and two 7 m radius turns with 1.0 m walls (34
   degrees at the lip), joined to the trail by a spur. Its centre line keeps 9.5 m from the
   trail's; of 24 ways it could lie (either side, three distances, four along) the one that
-  moves least earth is taken (cut 2.2 to 4.7 m against the lie of the land over ten). Its
-  ground is level, at the tread's height abreast of its middle (a pad tilted with the trail's
-  grade was tried: a neutral rider stalled on the uphill straight). `groundHeight` blends it
+  moves least earth is taken (cut 2 to 5 m against the lie of the land over ten). Its
+  ground is level (a pad tilted with the trail's grade was tried: a neutral rider stalled on
+  the uphill straight), at the height of the tread where the spur leaves it, so the spur is
+  level too. The spur slants forward into the near straight, which is lapped the way the trail
+  runs (so circuits on the two sides of the trail turn opposite ways), and meets it in the
+  trough after the first roller. `groundHeight` blends it
   in everywhere beyond 2 m from the trail's centre line (the trail's own tread is untouched:
   tested), and `out.d` is the distance to the nearest tread of either, so the terrain shader
   paints it and the physics rides it as tread with no other change. Laps, measured with a
   steerer that aims a little way round the centre line: a neutral rider settles at 18.1 s
   (4.8 m/s) on pumping alone, and without pumping stops inside the first lap; lean 0.2 laps
-  in 11.6 s (7.4 m/s) riding 2.3 m up the walls at 30 degrees and 11 m/s^2, against 15.5 s
-  (5.6 m/s) without pumping; lean 0.5 is too fast for the turns and goes over the top.
+  in 11.7 s (7.4 m/s) riding 1.7 m up the walls at 24 degrees and 13 m/s^2, against 15.5 s
+  (5.6 m/s) without pumping; lean 0.3 in 10.8 s (7.9 m/s); lean 0.4 in 10.6 s (8.1 m/s, 2.5 m
+  up the walls, hopping the rollers). From lean 0.5 (9.7 m/s on the straights) the rider goes
+  over the top of a turn most laps, lands on the grass and carries on; at full lean that ends
+  in a wipe-out within three laps. All ten spurs were ridden in at 5 m/s: no air, on tread.
 - **Friends wait** (`buddy.js` state `pit`): while the player is off the trail inside a circuit
   (`pumpCircuitAt`) each rides to the trail by the spur (`c.wait`) and stops; they never enter.
   A wipe-out inside respawns the player on the trail (`respawn` is the nearest trail point).
@@ -607,7 +624,7 @@ speed; `land.js` `trailBerms` / `bermStrength` / `trailPumps` / `pumpCircuitAt` 
   first pump track, against 125 to 170 and 0.54 to 1.12M at three ordinary spots: no new
   meshes but the sign. `groundHeight` in Node: 1.4 microseconds on ordinary trail (1.2 before:
   a zone lookup in `trailX`, a table lookup), 3.1 in a pump zone. A physics step samples the
-  ground twice more for the bank, and six more times on a slope on tread for the pump.
+  ground twice more for the bank, and four more times on a slope on tread for the pump.
 - Lessons:
   1. A wall that rose with the curvature itself rose in 5 m where a bend tightens fast, and at
      10 m/s that is a kicker: boards flew off it. It now grows over `BERM_RAMP` 9 m of trail,
@@ -620,6 +637,11 @@ speed; `land.js` `trailBerms` / `bermStrength` / `trailPumps` / `pumpCircuitAt` 
      came from kickers' backs, not from hairpins. Measure the face over 1.2 m and it goes away.
   5. Check every zone, not the first: the grade, the S and the circuit's site differ under each
      (`trailPumps(0, 31200)` and the list in `tests/berms.test.mjs`).
+  6. The spur first came in square across the end of a straight: over the foot of the turn's
+     wall (a 0.3 m bank) and the shoulder's lumps, a hop each. It now slants into a roller's
+     trough, and the lumps are swept off it.
+  7. `mountain.test.mjs` now measures "ran away" on the climb itself (the zone less its last
+     45 m at either end, which are ordinary trail whose rollers are pumped).
 - Not checked on a phone: how the bank and the pump feel, frame rate. Not built: a start gate
   or bench at the circuit, berms on hairpins, a control for pumping (it is automatic).
 

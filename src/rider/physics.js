@@ -8,7 +8,7 @@
 //   * pushback near top speed and a nosedive if you keep demanding more than the motor has,
 //   * carving: side lean -> coordinated turn (lateral accel limited by grip), pivot turns at low speed,
 //   * banks: where the surface rises toward the outside of the turn (a berm) it carries part of
-//     the turn, g * tan(bank) more lateral acceleration than the tyre has on the flat; turning up
+//     the turn, g * tan(bank) and more lateral acceleration than the tyre has on the flat; turning up
 //     a slope has that much less, and a side slope pulls a rider who is not steering gently downhill,
 //   * pumping: on the down face of a roller the rider drives the board down it and comes out
 //     faster than gravity alone would leave them (see PUMP below),
@@ -370,9 +370,15 @@ export class BoardSim {
       const grip = A_LAT_TRAIL + (A_LAT_OFF - A_LAT_TRAIL) * (1 - this.onTrail);
       // The bank: gravity along a cross slope is g * cross toward board -X. Turning that way the
       // surface carries so much of the turn; turning up the slope the tyre has that much less.
-      const tb = G * Math.sign(this.cross) * Math.max(0, Math.abs(this.cross) - BANK_DEAD);
+      const bank = Math.sign(this.cross) * Math.max(0, Math.abs(this.cross) - BANK_DEAD); // tangent, less the dead band
+      const tb = G * bank;
       const toX = -this.steer * dir; // > 0: the turn asked for accelerates toward board +X
-      const cap = Math.max(grip * BANK_MIN_GRIP, grip - Math.sign(toX) * tb);
+      // (the banked-turn law: with friction mu = grip / g on a bank of tangent t the surface holds
+      // g (mu + t) / (1 - mu t) across the turn; g (mu + t) for a small bank, and half as much
+      // again at 30 degrees, which is what lets a tall wall hold a tight turn)
+      const mu = grip / G;
+      const tt = -Math.sign(toX) * bank; // > 0: the bank is behind this turn
+      const cap = Math.max(grip * BANK_MIN_GRIP, (G * (mu + tt)) / (1 - mu * Math.min(tt, BANK_MAX)));
       const rate = Math.min(PIVOT_RATE, cap / Math.max(speed, 0.1));
       this.yawRate = -this.steer * rate;
       // a rider who is not steering is drawn a little way downhill (never much: SIDE_PULL)
