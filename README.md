@@ -182,6 +182,29 @@ tutorial signs are behind you. You cannot hit one: they are never in your line w
 arrive and they are not solid. Lower detail presets have fewer of them. Nothing is
 downloaded for them: the models, the movement and their few soft sounds are all made in code.
 
+### Other people on the trail
+
+You are not the only one out here. Every half minute to a minute or so of riding (never in the
+first 400 m) you meet somebody, coming toward you or going your way:
+
+- **Hikers**, alone or in twos and threes, packs and hats, sometimes a walking pole. They step
+  off the tread as you come, wave and say hello ("Morning!", "Nice ride!").
+- **Mountain bikers**, alone or in pairs, coming at you or catching you up when you are slow
+  ("On your left!", a ring of the bell). They slow for the hairpins.
+- **Kids on bikes**, a little bunch of three to five in bright helmets with one lagging, ringing
+  their bells ("Wheee!", "Cool board!").
+- **Other onewheelers** sending it flat out, whooping as they fly past, both ways ("Yeehaw!",
+  "Send it!").
+- **Park rangers** standing by the trail, sometimes with their green truck, who shout that you
+  are not supposed to be riding here and point at you as you go by. They do not chase.
+- And now and then **a hiker who has had enough of wheels on her trail**: visor, fanny pack,
+  arms crossed, and a complaint for you ("This is a hiking trail!", "Do you have a permit for that?").
+
+Oncoming people keep to their right, which is your left, and anyone overtaking passes you on the
+left; people you catch up keep to the right. Nobody comes within a metre and a quarter of you or
+your friends, and nobody is solid. What they say shows as a subtitle; the voices are made in
+code for now (no recordings yet), so they are more whoop and buzz than words.
+
 ### Friends
 
 Pick up to two riders to come along (the **With** row on the title screen; none selected is
@@ -321,6 +344,14 @@ vertex-coloured mesh of lofted tubes with a few bones, and poses it: walk, bound
 rear up, climb, soar. `wildlife.js` draws one instanced mesh per species, the bones of each
 animal in view written to a small texture that the vertex shader reads.
 
+**Trail traffic** (`src/world/passersby.js`, `folk.js`, `traffic.js`). `passersby.js` is pure
+logic: a seeded director that starts sparse encounters out of sight, people standing by the
+trail placed by position, and for everyone a point on the trail with a lane, a speed that slows
+for bends and hills, and a sideways solver that keeps them clear of the riders. `folk.js` builds
+a hiker, a bike (a kid's is the same, smaller), another onewheeler and a ranger's truck from
+lofted tubes; `traffic.js` draws them as four instanced meshes, each person with colours of
+their own. Shouts go through `chatter.js` like the friends' lines.
+
 Shaders share one copy of the atmosphere (fog, sun scatter, canopy dapple in `env.js`)
 and of the foliage code (wind sway, leaf lighting, LOD fade in `trees.js`), so tree
 meshes and their distant billboards stay in step.
@@ -387,7 +418,8 @@ photo: a blue skate helmet, a grey quarter-zip with a red roundel, navy cargo sh
 "59", knee and elbow pads, a watch, black socks and navy shoes.
 
 The animals are made in code (`src/world/critters.js`): no model or sound of them is
-downloaded or borrowed.
+downloaded or borrowed. So are the hikers, bikers, rangers and other riders on the trail
+(`src/world/folk.js`) and their voices (synthesised in `src/audio.js`).
 
 Tree generation and the bark and leaf photographs come
 from [ez-tree](https://github.com/dgreenheck/ez-tree) by Daniel Greenheck (MIT). Its

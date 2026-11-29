@@ -170,6 +170,19 @@ Recipes:
   At 844 x 390 a deer 15 m from the camera is about 40 px tall and a squirrel 15 px: crop and
   enlarge the PNG (`sharp(...).extract(...).resize(...)`) before judging a silhouette, and use
   `t.view` from 5 m for the model itself. The chase camera hides whatever is straight ahead.
+- **Trail traffic** (hikers, bikers, kids, onewheelers, rangers): `t.passersby.passersby` is the logic
+  (`agents`: `kind`, `mode`, `s`, `d`, `v`, `state`; `encounters`; `enabled` = the director,
+  `postsOn` = rangers by the trail). Set both false for a clean picture, then
+  `t.passersby.force(kind, mode, dist, opts)`: kind `hiker | biker | kids | onewheel | ranger`, mode
+  `oncoming | ahead | overtake | post` (`ranger` is `post` only), `dist` metres of trail from the
+  player (behind for `overtake`); opts `{ count, karen: true, truck: true }`. Step
+  `t.run(1 / 30, { speed, render: false })` until the leader is where you want it (ground distance to
+  `t.sim`; for an overtake, until it is a few metres ahead), then `t.run(1 / 60, { speed })` to draw.
+  At 844 x 390 a person 6 m from the player (10 m from the camera) is about 45 px tall: shots at
+  10 m and more show little. Subtitles: set `#air`'s transition to `none`. For a close look, put
+  them down with `v0 = 1e-4` and `t.view` from 3 m. `t.passersby.stats` is `{ shown, alive }`;
+  `(await import('/src/world/passersby.js')).postsBetween(z0, z1)` lists the rangers and waiting
+  hikers (the first ranger at s 926, with a truck at 1595).
 - **Trail features**: first root mat `z=26`, rocks on the tread at `z=36.3` (13 cm, the first),
   `61` and `73.5` (17 cm), drops at `z=86`
   (0.5 m), `192` and `298` (0.8 m), a rock garden from `z=510`. In the dev server

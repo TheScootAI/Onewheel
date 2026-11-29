@@ -20,7 +20,7 @@ const TILT = 0.75; // how much of the ground's slope a standing animal leans wit
 const SHADE_GLOW = 0.16; // of its own colour, unlit
 const BLOB_RANGE = 70; // m: beyond this the soft shadow is not worth its pixels
 
-const SKIN_GLSL = /* glsl */ `
+export const SKIN_GLSL = /* glsl */ `
 attribute vec3 aSkin;
 attribute float aSlot;
 uniform highp sampler2D uBones;
