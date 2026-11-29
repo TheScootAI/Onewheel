@@ -87,7 +87,7 @@ are off.
 ### Berms and pump tracks
 
 Many of the trail's real corners have a berm: a banked wall of packed dirt on the outside of
-the bend, up to 0.85 m high. Ride up it. The wall carries part of the turn, so you hold a
+the bend, up to 0.97 m high. Ride up it. The wall carries part of the turn, so you hold a
 line and a speed there that the flat tread cannot (the board and the rider bank with it), and
 if you drift wide it catches you instead of the bushes. Signed sharp bends keep their signs.
 
