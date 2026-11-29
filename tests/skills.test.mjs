@@ -165,7 +165,7 @@ test('each stands on the centre line of a straight stretch, clear of everything 
   for (const f of byKind('skinny')) assert.ok(f.plank >= 0.3);
   for (const f of byKind('log')) assert.ok(f.plank >= 0.25);
   // nobody was standing where one went: the rangers and hikers by the trail, the animals (a hawk circles overhead)
-  for (const p of postsBetween(0, FAR)) assert.ok(skillDistance(p.x, p.z) > 6, `the ${p.kind} at ${p.s.toFixed(0)} stands at a feature`);
+  for (const p of postsBetween(0, FAR)) assert.ok(skillDistance(p.x, p.z) > 10, `the ${p.kind} at ${p.s.toFixed(0)} stands at a feature`);
   for (const a of faunaBetween(0, FAR, 1)) if (a.species !== 'hawk') assert.ok(skillDistance(a.x, a.z) >= 3, `a ${a.species} at ${a.z.toFixed(0)} stands on a feature`);
   // and none is anywhere near a landmark (their siting samples the ground; a feature does not change the ground at all)
   for (const lm of trailLandmarks(0, FAR)) assert.ok(skillDistance(lm.x, lm.z) > 9, `the ${lm.type} at ${lm.s.toFixed(0)}`);

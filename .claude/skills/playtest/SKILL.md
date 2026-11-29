@@ -153,13 +153,13 @@ Recipes (where a feature is: `node tools/where.mjs <kind>`, e.g. `steep`, `pump`
   Check 844 x 390 and 874 x 292: the panel must not clip.
 - **Skills features** (seesaw, skinny, drop, log ride, wave): `const S = await import('/src/world/skillplan.js');
   S.trailSkills(0, 7000)` lists them (`kind`, `s`, `side`, `L`, `hw`, `x0`, `z0`, `yaw`, `y0`, `sign`): seesaw
-  s 421, skinny 1898, drop 2698, log 3329, wave 6576. `S.skillPoint(f, u, w)` is the world point u
+  s 452, skinny 2521, drop 2877, wave 5394, log 5943 (all on the centre line; `t.skills.near` is what is drawn). `S.skillPoint(f, u, w)` is the world point u
   metres along feature f and w across (+ the rider's left). Put the board on one:
   `const p = S.skillPoint(f, 2, 0); const s = t.sim; s.x = p[0]; s.z = p[1]; s.yaw = f.yaw; s.y = s.fy =
   s.groundY = L.surfaceHeight(s.x, s.z); s.v = 3.5; t.chase.snap(s); t.run(0.25, { input: { thr: 0.25, steer: 0 } })`
   (`t.sim.deck` is then the feature; the seesaw's plank follows the board: u 1.2 is the near end down,
   u 4.6 the far end). From the side, as the trail sees it: `const c = S.skillPoint(f, f.L / 2, 0).slice(),
-  e = S.skillPoint(f, f.L / 2 - 2, -f.side * 8).slice(); t.view([e[0], f.y0 + 1.7, e[1]], [c[0], f.y0 + 0.5, c[1]])`.
+  e = S.skillPoint(f, f.L / 2 - 2, 8).slice(); t.view([e[0], f.y0 + 1.7, e[1]], [c[0], f.y0 + 0.5, c[1]])`.
   From the trail with its sign: `t.sim.reset(L.trailAhead(f.s, -(f.L / 2 + 24))); t.chase.snap(t.sim);
   t.run(0.5, { speed: 4 })`. `t.skills.built` is what is drawn (`entry.pivot` a seesaw's plank,
   `entry.slope` its tilt); `t.skills.group.visible = false` for a before / after of draw calls.

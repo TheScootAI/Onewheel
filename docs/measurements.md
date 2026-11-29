@@ -116,7 +116,7 @@ To measure: hide the feature's group, draw the same frame again, compare `render
   nothing is a wipe-out. A hop half way along lands. Coming on askew, or turning off the top,
   is a drop to the ground (under 5 m/s of landing). 2,520 boards sent at them from all round at
   2.5 to 10.5 m/s: none thrown. The wave: a neutral rider entering at 6 m/s leaves over 0.5 m/s
-  faster pumping than not. (Measured beside the trail; the same tests pass with them on it.)
+  faster pumping than not. (Measured beside the trail; the same tests pass with them on the tread.)
 - **On the tread** (2026-11-29, 34 features in z 0 to 31200): the autopilot (`tests/helpers.mjs`)
   rides every one at 3, 5, 7 and 9 m/s without coming off; the worst distance of its wheel from
   the timber's line was 0.11 m up to 7 m/s and 0.25 m at 9 (a wave; the skinny 0.18, the log

@@ -52,6 +52,10 @@ file downloaded once; friends' files start after the player's own). Things learn
   `trailSpeed(s)` (speed limit from the bends in the next 40 m; Infinity on ordinary trail,
   so ordinary trail rides exactly as before). In tight bends a friend moves toward the
   centre line.
+- **They ride round a skills feature** (it stands on the centre line, `docs/features/skills.md`):
+  from 8 m of trail before it to as far after, eased in over 8 m more, a friend keeps to its own
+  side at least `hw + f.dev + SKIRT` (0.42 m) off the centre line, in every state but `wait` and
+  either way along the trail. The timber is the player's. Pinned by `tests/skills.test.mjs`.
 - **Riders are solid to each other** (the owner: "Don't let riders clip through each other"): `separate()` in `buddy.js`, called by `Friends.step` after the friends' steps, pushes a friend's board out to `RIDER_SPACE` (1.25 m on the ground) from the player and from the other friend, at most 0.2 m a step. The player is never moved. A friend pushed sideways is not steered round: it just slides clear. Anything new that rides the trail (trail traffic) must use it too. Not covered: ragdolls against other riders.
 - A fallen rider is not where their board stopped. Friends go to `rider.root.position`
   (the `body` argument of `Buddy.step`) and pull up short of it; going to the board had
