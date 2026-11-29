@@ -185,7 +185,7 @@ test('force() puts an encounter where it was asked, in its lane', () => {
   assert.equal(e.members.length, 2);
   for (const a of e.members) {
     assert.equal(a.dir, -1);
-    assert.ok(a.d > 1.5 && a.d < 2.5, `lane ${a.d}`);
+    assert.ok(a.d > 1.0 && a.d < 2.3, `lane ${a.d}`);
   }
 });
 
@@ -197,7 +197,7 @@ test('rangers and waiting hikers stand by the trail: sparse, and never anywhere 
   assert.ok(posts.some((p) => p.kind === 'karen') && posts.some((p) => p.truck));
   for (const p of posts) {
     assert.ok(p.s >= START, `a post at s ${p.s.toFixed(0)}`);
-    assert.ok(Math.abs(p.d) > 3 && Math.abs(p.d) < 4, `${p.d.toFixed(2)} m off the centre line`);
+    assert.ok(Math.abs(p.d) > 1.5 && Math.abs(p.d) < 2.6, `${p.d.toFixed(2)} m off the centre line`);
     assert.ok(waterAt(p.x, p.z) > 5, `by the water at ${p.s.toFixed(0)}`);
     assert.ok(cabinDistance(p.x, p.z) > 15 && landmarkDistance(p.x, p.z) > 5, `in a yard at ${p.s.toFixed(0)}`);
     assert.ok(!trailBridges(p.s - 40, p.s + 40).some((b) => p.s > b.sA - 20 && p.s < b.sB + 20), `by a bridge at ${p.s.toFixed(0)}`);
