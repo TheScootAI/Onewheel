@@ -1,0 +1,148 @@
+# Voices: how they were recorded
+
+Moved out of `CLAUDE.md` (Features, "Voices" has the rules the game keeps): the full log of each
+recording batch as written at the time, with the voices used, the cuts, the transcription checks,
+the ElevenLabs flows and the credits each cost. The running credit figures are as each batch left
+them; the current balance is in `CLAUDE.md`.
+
+- **Voices** (the owner: "dialog voices for things like when people fall to make comments and
+  such, or fun noises when people bonk etc. Use all the onewheel lingo"). Friends comment
+  ("Yard sale!", "Send it!", "Feel that pushback? Ease off!") and everyone makes noises (ouch at
+  a wipe-out, hup on a bonk, whoo after big air). **Who has a voice** (`public/assets/voices/voices.json`,
+  checked 2026-11-29): the nine riders `michelle trooper gent rootbeer bolt ranger pixie howlau mannequin`
+  (28 lines each, Rootbeer 29 with his catch phrase), the strangers `parkranger` (6) and `karen` (7), and
+  the trail traffic `hikerf` `hikerm` (17 entries each), `biker` (10), `kidgirl` `kidboy` (15) and
+  `wheeler` (10). **ElevenLabs budget** (account usage read 2026-11-29): creator tier, 6,958 of 128,620
+  characters used this month, 121,662 left, next refill 2026-12-29; the running figures quoted below are
+  as each batch was recorded. The first 22 lines of michelle, trooper, gent, rootbeer, bolt and mannequin are Suno speech takes (pixie, ranger and howlau are ElevenLabs throughout, `EL_VOICES`), cut by
+  `tools/voices.mjs` into one mono mp3 sprite per character, `public/assets/voices/<id>.mp3`,
+  indexed by `voices.json`: `{ id: { file: 'voices/<id>.mp3', lines: { event: [{ t, d, text }] } } }`
+  (`t`, `d` seconds into the sprite; `d` is also how long the speaker is busy). The Trooper and the Mannequin swapped voices on request ("I feel the mannequin voice and the trooper voices are reversed"): `TAKES` in `tools/voices.mjs` builds the Trooper from the deadpan-robot takes and the Mannequin from the skater-dude takes. Change a line in
+  `tools/voices.mjs`, not by hand (one line can be redone alone with a `<id>.patch<i>.mp3` + `.align.json` beside the takes: line i of the script is replaced; Gent's "Chin up, old sport! Float on!" is such a patch, tightened to a natural flow). `chatter.js` decides, `Sound.say()` plays a segment through
+  the same graph as everything else (so mute, pause, `unlock()` and the silent switch apply), panned
+  to where the speaker is and quieter with distance, and `hud.say()` shows `Name: "line"` as a
+  subtitle that the "Bonk!" / "X is down" notes cannot overwrite while it lasts. Rules, all for
+  sparseness (the grit must not be buried): one speaker at a time; priority falls > water >
+  bonk / air > passed / chase / pushback / start, a higher one drops pending lower ones (steep-drop talk sits between bonk / air and the chat: see below); quiet
+  gaps and per-event cooldowns (a bonk is commented on about one time in three or four, never
+  within 8 s of the last); never the same variant twice running; a friend further than 40 m, or
+  lying down, says nothing; the player's own character only makes noises (and Rootbeer's catch phrase,
+  below); solo rides only have those; nothing in the menu or paused. Who speaks is decided when the line is due, not
+  when the event happened. Pinned by `tests/chatter.test.mjs`. Sprites load after the title
+  screen, only for the characters on this ride (again when the pick changes), decode once the
+  Ride tap has made the audio context, and a failure is a warning and a silent ride. Each sprite
+  is normalised on decode (`VOICE_RMS`, `VOICE_PEAK` in `audio.js`): with `LEVEL` a line sits
+  about 1 dB over the riding mix at the compressor, peaks 0.84 to 0.91. Nobody has heard them on
+  a phone yet. `__tf.say(who, event, variant)` plays a line and shows its subtitle; `__tf.chatter`
+  is the decider. In headless screenshots CSS transitions do not advance: set
+  `style.transition = 'none'` on `#air` to see a subtitle.
+  **Slow poke and steep drops** (recorded 2026-11-29): six more lines a character, lines 22 to 27
+  of the script (`MORE` in `tools/voices.mjs`): `slowpoke` x2 (a friend who pulled over a long way
+  ahead, when the player arrives), `dropWait` x2 (a friend standing at the lip: one as they stop,
+  the other variant 5 s after it ends if they are still there, checked through `ctx.ponder`),
+  `dropGo` x1 (rolling in alone), `dropCheer` x1 (the player dropped in first; any friend).
+  Priority `P_DROP` 1.5: above the chat, below a trick or a fall. `main.js` `listen()` raises the
+  drop events from `buddy.ponder`. They are a **continuation take** per character, appended after
+  the 22 lines so none of those moved in the sprite (`<take>.2.mp3`; the Trooper's is
+  `mannequin.3`, the Mannequin's `trooper.2`, because of `TAKES`). ElevenLabs `eleven_v4`, one
+  generation each with a direction tag per line, voices in `EL_VOICES`: Pixie, Ranger and HowLau
+  keep their own voice (Candy, Steven, Mike Deez); the other six were Suno takes and now speak
+  these lines in a different, similar voice (Michelle: Lana; Trooper: Sigma Centauri; Gent:
+  Timothy Pemberton Smythe; Rootbeer: Mason Reed; Bolt: Retro Robot; Mannequin: Jerry B. surfer
+  dude). Nobody has listened to whether the change of voice jars. **The cuts:** the "transcript"
+  the ElevenLabs connector returns for an eleven_v4 take is the prompt aligned to the audio (the
+  direction tags come back as words), so it times words but proves nothing about what was said,
+  and its times were 0.1 to 0.3 s out (clipped first and last sounds). `tools/voices_align_el.mjs
+  <id> <words.json> <out> 22 <take.mp3>` drops the tags and snaps each cut to the quietest moment
+  of the gap, then each line to its first and last sound (without the first-line argument it
+  expects the whole 28-line script). For a real transcription attach the take's mp3 to the flow as
+  a plain asset (`creative_attach_reference_file`) and transcribe that node (about 70 to 80
+  characters a take): done for all nine, every take said its six lines word for word, no
+  direction tag was spoken, and every word lies inside its line's cut. Rootbeer's "You first,
+  buddy." and the Mannequin's "Bro, I grew a beard waiting!" carry the [chuckles] / [laughing]
+  sound with them. Cost 2,053 characters for the takes and 661 for the checks; 125,906 of the
+  month's 128,620 were left, next refill about 2026-12-29.
+  **The strangers' shouts** (recorded 2026-11-29): two more sprites, `parkranger.mp3` (6 lines, event
+  `ranger`) and `karen.mp3` (7 lines, event `karen`), line i = variant i of `SHOUTS` in
+  `passersby.js`, which `tools/voices.mjs` imports as their script (`STRANGERS`), so subtitle and
+  recording cannot differ. One eleven_v4 take each with a direction tag per line: the park ranger is
+  "Declan Sage - Wise, Deliberate, Captivating" (deep, raspy American; [shouting sternly] etc.), the
+  Karen "Jen Frankie - Entitled & Spoiled" ([shrill, indignant shouting] etc.). Real transcriptions
+  (attached asset, `creative_transcribe_audio`): both said every line word for word, no tag spoken;
+  cut with `voices_align_el.mjs <id> <words.json> <out> 0 <take.mp3>` (no quiet-gap warnings) and
+  built with `node tools/voices.mjs <dir> parkranger karen`, which builds only the named speakers
+  and merges them into the voices.json there (the nine riders' entries were compared: identical).
+  A full run without names writes voices.json from scratch and drops any speaker whose take is not
+  in `<dir>` (the takes are not in the repo), so rebuild by name. Per-line loudness in the sprites:
+  ranger -15.6 to -17.2 dB, Karen -15.7 to -18.6 ("This is a hiking trail!" the quietest).
+  Sprites are normalised like the rest (`VOICE_RMS` / `VOICE_PEAK`, about -18 to -19 dB mean like
+  the riders' files): they read as shouts by delivery, not by level. They load on every ride, solo
+  included: `rideVoices()` in `chatter.js` adds the `STRANGER_VOICE` ids to what `main.js
+  syncVoices()` asks for; until a sprite has decoded (or if it fails: a warning) the shout falls back
+  to the synthesised stand-in. 672 characters for the takes, 153 for the transcriptions; 125,081 of
+  128,620 left. Nobody has heard them.
+  **Rootbeer's catch phrase** (the owner: "Rootbeer has a catch phrase. 'I am Rootbeer...Rootbeer
+  Float. Get it?'"; recorded 2026-11-29). Chatter event `catchphrase`, ONE line, Rootbeer only:
+  `SIGNATURE` in `tools/voices.mjs` (line 28 of his script, its event list is `SCRIPTS.rootbeer.events`).
+  It is not in `EVENTS` (`SIGNATURE_EVENTS` in `chatter.js`), so the "every character has every event"
+  test does not ask it of anyone else, and a character without the line is silent. One eleven_v4 take
+  (Mason Reed, as his other ElevenLabs lines; `[warm, laid-back, proudly] I am Rootbeer... [short pause]
+  Rootbeer Float. [with a proud little grin] Get it?`), the take `rootbeer.3.mp3` appended after the 28
+  lines so none moved (voices.json diff: only the new entry; built with `node tools/voices.mjs <dir>
+  rootbeer`, and a rebuild from the old takes first came out byte for byte the same). The joke is the
+  beat after the first "Rootbeer" (about 0.5 s): `tighten()` would cut it to 0.22 s, so `SIGNATURE.keep`
+  (0.6 s) is that line's longest kept pause. Real transcription of the attached take: "I am Root Beer
+  Root Beer Float. Get it?", no tag spoken; cut first to last sound (0.20 to 4.06 s, `d` 4.08); cut and
+  words in `tools/data/voice_takes/rootbeer.3.*`; the take (87 kB) was only in the session scratchpad
+  and stays on the ElevenLabs flow `FNu11xqmAEMkZcs8HO6C`: put it back as `rootbeer.3.mp3` beside the
+  old takes to rebuild. rootbeer.mp3 341 to 371 kB. 108 credits for the take,
+  24 for the transcription (121,662 of 128,620 left). **Who says it, when** (`Chatter._catchphrase`, driven by `update()` from
+  riding time, `CATCH`; nothing raises it): as the PLAYER's character (the one exception to "noises
+  only", `_can`), once 4 to 7 s after the board first goes over 2 m/s on this ride (a `start` event is a
+  new ride; a respawn is not; never while `crashed`), then again after 6 to 10 minutes of riding; as a
+  FRIEND, when he first catches up (was over 2 m behind, now level or ahead within 15 m) or 20 to 40 s
+  into the ride, whichever is first (catching up says it early only before his first time that ride:
+  friends drop behind and catch up all the time), then every 5 to 8 minutes, within `HEAR_DIST` and not
+  lying down.
+  Priority `P_CHAT` with the usual quiet; anything higher (a stranger's shout, a fall) drops it, and one
+  not said is tried again 10 s later (`CATCH.retry`); `COOLDOWN.catchphrase` 90 s. `main.js` gives
+  chatter `speed`, `crashed` and per-friend `gap`. Checked in the real loop (headless, `__tf.run`, the
+  indexed lines copied into `sound.voiceLines` by hand since nothing decodes without a tap): Rootbeer
+  as the player with two friends said it at 10.8 s (it waits for the quiet after the friends' hello, so
+  with friends along it lands nearer 11 s than 4 to 7), subtitle "Rootbeer: ..."; as a friend at
+  67.8 s, the moment he was back within earshot (he had ridden ahead out of hearing from about 20 s).
+  Nobody has heard it, nor its loudness beside his other lines. `tests/chatter.test.mjs` pins the rules.
+  `tests/chatter.test.mjs` requires every
+  event of every character in the real `voices.json`.
+  **The trail traffic's greetings and hoots** (recorded 2026-11-29; the owner: "All the hikers and
+  what not should have their lines recorded", plus lines they have heard people say: "Are you from the
+  future?", "That looks so fun!", "How are you controlling that?"). Six more sprites, one voice id per
+  voice (`PASSER_VOICE` in `chatter.js`: kind -> its voices; `PASSERS` in `tools/voices.mjs`: voice ->
+  kind): hikers `hikerf` "Juliet - Natural Conversations" and `hikerm` "Mike Mathison - Friendly,
+  Conversational & Engaged" (14 lines each), bikers `biker` "Alex - Young American Male" (10), kids
+  `kidgirl` "Fena" (a young sassy girl: the library's child voices are Indian English, so these are
+  the youngest-sounding American ones) and `kidboy` "Teddy Twinkle - Cute Cartoon Boy" (11 each),
+  other onewheelers `wheeler` "Jeffery S - Cool, Expressive & Excited" (6: Whooo!, Yeehaw!, Send it!,
+  Woo hoo!, Nice board!, Float on!). A voice's script is `passerScript(kind)`, every line of
+  `LINES[kind]` once in order of first appearance; its voices.json entry has one list per mode
+  (`oncoming`, `ahead`, `overtake`) in which item i is `LINES[kind][mode][i]` (a line in two modes points
+  at the same segment twice). One eleven_v4 take each, a direction tag per line ([cheerfully],
+  [curious, amazed], [excited, childlike voice], [excited whoop], [calling out] ...) and `[long pause]`
+  between lines. **Cut on silence, not words**: `tools/voices_cut_gaps.mjs <id> <take.mp3> <out.align.json>
+  [words.json]` takes the N-1 longest pauses as the cuts (and stops unless they stand out from the
+  pauses inside a line: shortest cut 0.53 to 1.09 s against at most 0.26 s inside), because a hoot does
+  not transcribe as the script's words (word counting slips a line). The real transcription (attached
+  asset, scribe) is printed beside each cut: every line of the five talking voices was heard word for
+  word inside its own cut; the onewheeler's "Whooo!" is heard as "Woo!", the other five hoots match. No
+  tag was spoken. Built with `node tools/voices.mjs <dir> hikerf hikerm biker kidgirl kidboy wheeler`
+  (the eleven earlier entries compared identical). Sizes: hikerf 146 kB, hikerm 133, kidboy 127,
+  kidgirl 126, biker 95, wheeler 61: 688 kB more on every ride, loaded like the strangers'
+  (`rideVoices()`). The takes (200 to 500 kB each, too big to commit) were in the session scratchpad
+  (`stranger_takes2/`, gone after a reboot) and stay on the ElevenLabs flow `9Z0o3itDNA9uFCvFZF2w`;
+  the cuts and transcriptions are committed in `tools/data/voice_takes/` (`<id>.align.json`,
+  `<id>.words.json`), so a rebuild needs only the mp3s put back beside them. 2,564 characters for the
+  takes, 723 for the transcriptions; 121,794 of 128,620 left. Nobody has heard them.
+
+## The trail traffic: who says what (as `LINES` in passersby.js had it, 2026-11-29)
+
+Who says what: hikers (oncoming: Morning!, Hi there!, Nice ride!, Have a good one!, Cool board!, Are you from the future?, That looks so fun!, How are you controlling that?, What is that thing?, Is that electric?; being passed: Go for it!, Have fun!, Nice one!, Enjoy!, That looks so fun!, How are you controlling that?, Is that electric?); bikers (Hey!, Nice!, Howdy!, Rad board!, That looks so fun! / All yours!, Go get it!, How fast does that go? / On your left!, On your left, thanks!); kids (Hi!, Wheee!, Cool board!, Hiii!, Are you from the future?, That looks so fun!, I want one! / Wheee!, Whoa, cool board!, That looks so fun!, How fast does that go?, I want one! / Look out!, Wheee!, Coming through!); onewheelers hoot only (Whooo!, Yeehaw!, Send it!, Woo hoo!, Nice board! / overtaking: Float on! instead of Nice board!).

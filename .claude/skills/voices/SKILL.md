@@ -42,7 +42,7 @@ in order), `EL_VOICES` ("Name (voice id)"), `STRANGERS`, `PASSERS`. Everything e
   `passersby.js` (the take speaks `passerScript(kind)`).
 - New event: append to `EVENTS` (end only), give EVERY character its lines (`tests/chatter.test.mjs`
   requires each event of each character), a priority and trigger in `chatter.js` / `main.js listen()`.
-- Update the Voices bullet in CLAUDE.md (voice, cost, what was checked).
+- Update CLAUDE.md Features, "Voices" (who has a voice, the ElevenLabs balance, any new rule) and add the batch to `docs/voices.md` (voice, takes, cuts, cost, what was checked).
 
 ## Pitfalls
 
