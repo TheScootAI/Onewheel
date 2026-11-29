@@ -98,9 +98,9 @@ Recipes:
   sharp right-hander's at `s=645`, hairpins' at `851` (right) and `928` (left). `?z=632` and
   `?z=845` put the rider about 13 m before one (`t.run(1.2, { speed: 6 })`); `t.signs.near`
   is what is being drawn. A metre of `z` is 2.5 m of trail on the mountain.
-- **Tutorial signs**: `L.tutorialSigns()` (LEAN, STEER, JUMP, BONK, 18 m of trail apart: see `L.tutorialSigns()[i].s`); start a run
+- **Tutorial signs**: `L.tutorialSigns()` (LEAN, STEER, JUMP, BONK, 32 m of trail apart: see `L.tutorialSigns()[i].s`); start a run
   about 8 m before a sign (`?z=<s - 8>`) and `t.run(0.6, { speed: 2.5 })` to see it from the chase
-  camera. `L.tutorialRock()` is the rock the BONK sign is for (the third on the tread, s 73.6).
+  camera. `L.tutorialRock()` is the rock the BONK sign is for (the fourth on the tread, s 114.9).
 - **Trail features**: first root mat `z=26`, rocks on the tread at `z=36.3` (13 cm, the first),
   `61` and `73.5` (17 cm), drops at `z=86`
   (0.5 m), `192` and `298` (0.8 m), a rock garden from `z=510`. In the dev server

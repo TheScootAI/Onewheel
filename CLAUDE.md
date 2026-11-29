@@ -356,12 +356,12 @@ only draws the ones within 170 m.
   `TUTORIAL_SIGNS` / `tutorialSigns()` / `tutorialRock()` in `land.js`: LEAN ("UP = GO",
   "DOWN = BRAKE", "L STICK · W S"), STEER ("LEFT / RIGHT", "R STICK · A D"), JUMP ("TAP TO HOP",
   "BUTTON · SPACE") and BONK ("PRESS JUMP", "AS YOU HIT", "A ROCK OR ROOT"), alternating sides
-  (LEAN on the rider's right). Each is placed by metres of trail *before the third rock on the
-  tread* (`TUTORIAL_ROCK`; `before` 67.5, 49.5, 31.5, 13.5: 18 m apart, "have the signs be much
-  further apart", after a first version 6.5 m apart before the first rock), so they follow the
-  obstacles if those change: today that rock is at s 73.5 (17 cm, the tallest of the early ones;
-  the root mat at 25.8 is not a rock, and two small rocks at 36 and 61 come first) and the signs
-  stand at s 8.6, 26.5, 43.8 and 61.4 (BONK right by the 61 m rock, 12 m before the big one). Placed through `signSpot` like the warnings, 1.8 m off the centre line; not in
+  (LEAN on the rider's right). Each is placed by metres of trail *before the fourth rock on the
+  tread* (`TUTORIAL_ROCK`; `before` 109.5, 77.5, 45.5, 13.5: 32 m apart. The owner: "have the signs
+  be much further apart", then "spread out some more": the first version was 6.5 m apart, then
+  18 m), so they follow the obstacles if those change: today that rock is at s 114.9 (12 cm; the
+  root mat at 25.8 is not a rock, and rocks at 36, 61 and 74 come first) and the signs stand at
+  s 9.7, 41.0, 71.3 and 101.7. Placed through `signSpot` like the warnings, 1.8 m off the centre line; not in
   `trailSigns` / `trailBends`; posts are hittable (`signCollide`) and plants keep clear
   (`signDistance`), both behind a cheap `z < tutorialReach` test. Drawn from the second row of
   the same atlas (never mirrored) on a panel `TUT_SCALE` 1.2 times the warning signs' (1.2 x
@@ -369,7 +369,7 @@ only draws the ones within 170 m.
   captions shrunk to fit. Legibility at 844 x 390 (software GL, Low): the title word reads from
   about 10 m, the caption lines only from about 5 to 6 m (as the chase camera passes). Keep
   captions to about 12 characters. `tests/signs.test.mjs` checks order, spots, posts and that
-  BONK stands 8 to 16 m of trail before the real rock on the tread and the signs are over 15 m apart.
+  BONK stands 8 to 16 m of trail before the real rock on the tread and the signs are over 28 m apart.
 - **Look** ("make the trail signs look like hiking trail signs. Brown and white"): a US
   park-service panel, 1.0 x 1.4 m portrait (first 0.75 x 1.05, enlarged because brown is hard to see at 28 m), chocolate brown (`BROWN` #633f20) with a bold
   white (`WHITE` #f4f1e8) rounded border, a white rounded-square frame and a fat white arrow in

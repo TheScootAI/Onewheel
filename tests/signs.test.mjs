@@ -177,7 +177,7 @@ test('riding into a post is a crash, and the tread beside it is clear', () => {
   }
 });
 
-test('tutorial signs by the start line: LEAN, STEER, JUMP, then BONK just before the third rock', () => {
+test('tutorial signs by the start line: LEAN, STEER, JUMP, then BONK just before the fourth rock', () => {
   const tut = tutorialSigns();
   assert.equal(tut.length, TUTORIAL_SIGNS.length, 'a tutorial sign found no spot');
   assert.deepEqual(tut.map((g) => g.kind), ['tut-lean', 'tut-steer', 'tut-jump', 'tut-bonk']);
@@ -191,9 +191,9 @@ test('tutorial signs by the start line: LEAN, STEER, JUMP, then BONK just before
     assert.ok(signCollide(g.x, g.z, 0.3, {}), `${g.kind}: the post can be hit`);
     assert.ok(signDistance(g.x + 0.5, g.z) < 0.6, `${g.kind}: plants see the post`);
     assert.ok(g.s > 2, `${g.kind} is behind the start line`);
-    if (i) assert.ok(trailLength(tut[i - 1].s, g.s) > 15, `${tut[i - 1].kind} and ${g.kind} crowd each other`);
+    if (i) assert.ok(trailLength(tut[i - 1].s, g.s) > 28, `${tut[i - 1].kind} and ${g.kind} crowd each other`);
   }
-  // the rock: a real one, on the tread (the third; a root mat and two smaller rocks come before it)
+  // the rock: a real one, on the tread (the fourth; a root mat and three rocks come before it)
   const rock = tutorialRock();
   assert.ok(rock && rock.type === 'rock' && rock.h >= 0.09, 'no rock to bonk');
   assert.ok(obstacleAt(rock.x, rock.z) > 0.08, 'the rock is not there for the wheel');

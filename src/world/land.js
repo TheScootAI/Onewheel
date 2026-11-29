@@ -916,14 +916,15 @@ function makeSignChunk(c) {
  * drawing, the posts and the plants' clearance include them.
  */
 export const TUTORIAL_SIGNS = [
-  // 18 m of trail between one and the next (the owner: "have the signs be much further apart")
-  { kind: 'tut-lean', before: 67.5, side: -1 },
-  { kind: 'tut-steer', before: 49.5, side: 1 },
-  { kind: 'tut-jump', before: 31.5, side: -1 },
+  // 32 m of trail between one and the next (the owner: "have the signs be much further apart",
+  // then "spread out some more": first 6.5 m, then 18 m)
+  { kind: 'tut-lean', before: 109.5, side: -1 },
+  { kind: 'tut-steer', before: 77.5, side: 1 },
+  { kind: 'tut-jump', before: 45.5, side: -1 },
   { kind: 'tut-bonk', before: 13.5, side: 1 },
 ];
-/** The BONK sign stands before this rock on the tread: the third (73.6 m, 17 cm, the tallest of the early ones; the first two are small, at 36 and 61 m). */
-const TUTORIAL_ROCK = 3;
+/** The BONK sign stands before this rock on the tread: the fourth (115 m, 12 cm; the first three are at 36, 61 and 74 m). */
+const TUTORIAL_ROCK = 4;
 /** The rock (not a root mat) lying on the tread that the BONK sign stands before: the TUTORIAL_ROCK-th. */
 export function tutorialRock() {
   const t = { s: 0, d: 0 };
