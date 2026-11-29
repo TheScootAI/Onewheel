@@ -134,8 +134,8 @@ edits to code the tests cover. A hook failure message is real: fix it, don't wor
   - Wipe-outs use the full-body ragdoll, never a canned animation.
   - **Other people on the trail** (hikers, mountain bikers, kids on bikes, other onewheelers both
     ways; rangers and a "Karen" hiker who tell you off): sparse, random, never solid, never in the
-    way. See "Trail traffic". Their spoken lines are one table (`SHOUTS` in `passersby.js`) because
-    the owner will record them from the exact text.
+    way. See "Trail traffic". Their spoken lines are one table (`SHOUTS` in `passersby.js`), and the
+    recordings of the ranger's and the Karen's shouts are made from that exact text (see Voices).
   - **A mountain to climb** ("How about adding in going up a mountain, a spot to enjoy the
     view and then coming back down. Maybe a switchback or two along the way?"). It is the
     second place in the rotation so it is reached early (about 800 m in), the trail has two
@@ -241,7 +241,26 @@ edits to code the tests cover. A hook failure message is real: fix it, don't wor
   direction tag was spoken, and every word lies inside its line's cut. Rootbeer's "You first,
   buddy." and the Mannequin's "Bro, I grew a beard waiting!" carry the [chuckles] / [laughing]
   sound with them. Cost 2,053 characters for the takes and 661 for the checks; 125,906 of the
-  month's 128,620 were left, next refill about 2026-12-29. `tests/chatter.test.mjs` requires every
+  month's 128,620 were left, next refill about 2026-12-29.
+  **The strangers' shouts** (recorded 2026-11-29): two more sprites, `parkranger.mp3` (6 lines, event
+  `ranger`) and `karen.mp3` (7 lines, event `karen`), line i = variant i of `SHOUTS` in
+  `passersby.js`, which `tools/voices.mjs` imports as their script (`STRANGERS`), so subtitle and
+  recording cannot differ. One eleven_v4 take each with a direction tag per line: the park ranger is
+  "Declan Sage - Wise, Deliberate, Captivating" (deep, raspy American; [shouting sternly] etc.), the
+  Karen "Jen Frankie - Entitled & Spoiled" ([shrill, indignant shouting] etc.). Real transcriptions
+  (attached asset, `creative_transcribe_audio`): both said every line word for word, no tag spoken;
+  cut with `voices_align_el.mjs <id> <words.json> <out> 0 <take.mp3>` (no quiet-gap warnings) and
+  built with `node tools/voices.mjs <dir> parkranger karen`, which builds only the named speakers
+  and merges them into the voices.json there (the nine riders' entries were compared: identical).
+  A full run without names writes voices.json from scratch and drops any speaker whose take is not
+  in `<dir>` (the takes are not in the repo), so rebuild by name. Per-line loudness in the sprites:
+  ranger -15.6 to -17.2 dB, Karen -15.7 to -18.6 ("This is a hiking trail!" the quietest).
+  Sprites are normalised like the rest (`VOICE_RMS` / `VOICE_PEAK`, about -18 to -19 dB mean like
+  the riders' files): they read as shouts by delivery, not by level. They load on every ride, solo
+  included: `rideVoices()` in `chatter.js` adds the `STRANGER_VOICE` ids to what `main.js
+  syncVoices()` asks for; until a sprite has decoded (or if it fails: a warning) the shout falls back
+  to the synthesised stand-in. 672 characters for the takes, 153 for the transcriptions; 125,081 of
+  128,620 left. Nobody has heard them. `tests/chatter.test.mjs` requires every
   event of every character in the real `voices.json`.
 - **Control modes** (the owner: "add a simple control mode. You just go 13 mph and all you do is turn and jump. It is called Redwood (Easy) Mode. Current controls are Skyline (Advanced) mode"). `src/controls.js`: `redwoodThrottle(v)` is a proportional lean that holds 13 mph (`REDWOOD_SPEED`); `main.js` `drive()` gives the board the player's steer and jump with that throttle in place of the sticks / keys' own (Skyline, the default, passes `input` through untouched). The title screen's **Controls** row (`#controlsPick`, `data-c`) picks it, remembered in `tf-controls` (`?controls=redwood` forces it); `body.easy` hides the lean instructions (`.adv`) and a toast says so on starting. Friends keep their own pace (8 m/s, so they ride off and wait: see Friends). **Speed picker** (the owner: "For redwood mode have a speed selection on the left. 10.15.20 mph speeds to select"): `#speedPick`, (Bug once shipped: `Number(null)` is 0, which is Stop, so a fresh Redwood ride stood still and jump, which needs 1.2 m/s, did nothing: only parse a saved or `?mph=` value that exists.) four buttons on the left edge while riding in Redwood (`body.easy.riding`, all devices): 20 on top, 15, 10 at the bottom, then STOP (holds a standstill, not remembered; the owner: "10 mph in bottom and 20 on top and stop button at bottom"); keys 1 2 3 and 0, `REDWOOD_CHOICES` in `controls.js`, `redwoodThrottle(v, target)`; the pick is kept in `tf-redwood-mph` (`?mph=` forces it); 13 mph until one is picked. Pinned by `tests/redwood.test.mjs`. The LEAN tutorial sign still stands (it is the same trail for both).
 - **Pause / back to the menu** (the owner: "how can I get back to home screen/settings?": a phone had no way). Keyboard P or Esc, gamepad Start (button 9), and on touch screens `#pauseBtn` (top right, 48 px, `(pointer: coarse)` and riding only; the frame-rate readout moves left of it). It calls `pause()`: the title screen comes back with Ride to continue, and the rider / friends / detail rows work there (a detail change reloads).
@@ -865,15 +884,18 @@ and poses, `world/traffic.js` draws; pinned by `tests/passersby.test.mjs` with
   friends, heard only within `HEAR_DIST` (measured when due), cooldowns 20 s (ranger) and 12 s
   (karen). **Every spoken line is in `SHOUTS` in passersby.js**: the recording step reads those
   exact words. A recording is looked up under its own voice id, `STRANGER_VOICE` (`parkranger.ranger[variant]`,
-  `karen.karen[variant]`: not `ranger`, which is a rider character); until one exists the line returns `synth: true` and `main.js shout()`
-  plays `Sound.passer('shout' | 'scold')` under the subtitle `Park ranger: "..."` / `Hiker: "..."`.
+  `karen.karen[variant]`: not `ranger`, which is a rider character). **They are recorded**
+  (`parkranger.mp3`, `karen.mp3`, loaded on every ride: see Voices) and `main.js shout()` plays them
+  with `Sound.say` under the subtitle `Park ranger: "..."` / `Hiker: "..."`; while a sprite is not
+  decoded (or failed) the line returns `synth: true` and `Sound.passer('shout' | 'scold')` stands in.
+  Change a line in `SHOUTS` and its take must be recorded again (`tests/chatter.test.mjs` compares the texts).
   The greetings, whoops and bells are not chatter lines: a subtitle only if none is showing
   (`hud.sayUntil`), and `Sound.passer` (`whoop`, `yeehaw`, `hey`, `call`, `kid`, `bell`): a
   sawtooth through two vowel band-passes with a rise-fall contour and vibrato, a Doppler ratio from
   the closing speed, panned, low-passed with distance, through `duckBus`, `PASSER_GAP` 1.1 s apart.
   `tools/soundlevel.cjs` (`passers`): from 8 m at 7 m/s every cue lifts the mix from -18.0 to at
   most -17.0 dBFS, peaks 0.42 to 0.52 (the mix alone 0.44); a bell lifts the part over 2 kHz by
-  about 4 dB for a moment. **Nobody has heard any of it.**
+  about 4 dB for a moment (`soundlevel.cjs` does not play the recorded shouts). **Nobody has heard any of it.**
 - **Models** (`folk.js`, a `FolkKit` on critters.js `Kit` that also records a part per vertex):
   hiker 876 triangles, 19 bones (three hats, a visor, pack, fanny pack, clipboard, pole: scaled
   to nothing when not worn), walk cycle by distance walked (1.45 m a stride), wave, point, arms

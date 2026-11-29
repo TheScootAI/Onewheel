@@ -186,8 +186,9 @@ first 400 m) you meet somebody, coming toward you or going your way:
 
 Oncoming people keep to their right, which is your left, and anyone overtaking passes you on the
 left; people you catch up keep to the right. Nobody comes within a metre and a quarter of you or
-your friends, and nobody is solid. What they say shows as a subtitle; the voices are made in
-code for now (no recordings yet), so they are more whoop and buzz than words.
+your friends, and nobody is solid. What they say shows as a subtitle. The ranger's and the
+Karen's shouts are recorded (ElevenLabs takes, `public/assets/voices/parkranger.mp3` and
+`karen.mp3`); everyone else's greetings and whoops are made in code, more whoop and buzz than words.
 
 ### Friends
 
@@ -315,7 +316,7 @@ Sign conventions (which way yaw, lean and steering go) are defined once, at the 
 **Everything else**: `main.js` (boot, game state, the frame loop), `camera.js` (chase
 camera that avoids trunks and terrain), `input.js`, `hud.js`, `audio.js` (all sound is
 synthesised: motor, wind, birdsong, and the tyre's grit on the dirt made grain by grain;
-the one recording is the riders' voices), `chatter.js` (who says what, and when: friends'
+the one recording is the voices: the riders' and the ranger's and Karen's shouts), `chatter.js` (who says what, and when: friends'
 comments and everyone's noises, kept sparse; lines are Suno and ElevenLabs takes cut into one sprite per
 character by `tools/voices.mjs`; the animals' few sounds are synthesised there too), `post.js` (light shafts, bloom, grade), `quality.js` (presets), `util.js`
 (maths, seeded noise, the world-cell cache).
@@ -403,7 +404,8 @@ photo: a blue skate helmet, a grey quarter-zip with a red roundel, navy cargo sh
 
 The animals are made in code (`src/world/critters.js`): no model or sound of them is
 downloaded or borrowed. So are the hikers, bikers, rangers and other riders on the trail
-(`src/world/folk.js`) and their voices (synthesised in `src/audio.js`).
+(`src/world/folk.js`) and their voices (synthesised in `src/audio.js`), except the ranger's and
+the Karen's shouts, which are recorded.
 
 Tree generation and the bark and leaf photographs come
 from [ez-tree](https://github.com/dgreenheck/ez-tree) by Daniel Greenheck (MIT). Its
