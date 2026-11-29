@@ -22,7 +22,7 @@ import { clamp } from './util.js';
 const LEVEL = 2.4; // master gain
 const VOICE_RMS = 0.11; // speech loudness before the master gain (the owner: "the voices need to be louder"; the riding bed also ducks under a line)
 const VOICE_PEAK = 0.41; // ... and its loudest sample (x LEVEL: just under full scale, the same headroom as the grit)
-const GRIT_LEVEL = 0.24; // the owner: the gravel was "annoying, not ASMR" (10 dB down), then "a smidge lower" still (about 2 dB)
+const GRIT_LEVEL = 0.15; // the owner: the gravel was "annoying, not ASMR" (10 dB down), "a smidge lower" (2 dB), then "still hard on the ears" (4 dB more, and rounder)
 const DUCK = 0.4; // the riding bed (tyre, grit, wind, motor, birds) under a spoken line
 const GRIT_CAP = 0.4; // the loudest a grain of grit may be before the master gain (0.4 x LEVEL is just under full scale)
 
@@ -376,7 +376,7 @@ export class Sound {
     const set = (param, v, tc = 0.06) => param.setTargetAtTime(v, t, tc);
     const moving = sim.grounded && !sim.crashed ? 1 : 0;
     // tyre: louder and lower in the rough
-    set(this.roll.g.gain, moving * clamp(sp / 9, 0, 1) * (0.05 + 0.1 * (1 - sim.onTrail)));
+    set(this.roll.g.gain, moving * clamp(sp / 9, 0, 1) * (0.03 + 0.06 * (1 - sim.onTrail)));
     set(this.roll.f.frequency, 260 + sp * 70 - 120 * (1 - sim.onTrail));
     // grit: the first grains as the wheel starts to turn, thinning into the crunch as it speeds
     // up; louder leant into a carve, dull and quiet on needles and moss off the tread
@@ -386,11 +386,11 @@ export class Sound {
     set(this.grains.g.gain, ramp(0.15, 1.2, sp) * (1 - 0.65 * ramp(2.5, 8, sp)) * 1.5, 0.08);
     set(this.crunch.g.gain, ramp(0.8, 7, sp) * 1.7, 0.08);
     set(this.gritOut.gain, dirt * GRIT_LEVEL, 0.05);
-    set(this.gritTone.frequency, 1300 + 3000 * sim.onTrail, 0.2);
+    set(this.gritTone.frequency, 800 + 1900 * sim.onTrail, 0.2); // nothing sharp: a soft hush
     const rate = clamp(0.82 + sp * 0.035, 0.8, 1.25); // the grains come quicker, and a little brighter
     set(this.grains.src.playbackRate, rate, 0.2);
     set(this.crunch.src.playbackRate, rate, 0.2);
-    set(this.wind.g.gain, clamp((sp * sp) / 110, 0, 1) * 0.16);
+    set(this.wind.g.gain, clamp((sp * sp) / 110, 0, 1) * 0.11);
     set(this.wind.f.frequency, 300 + sp * 85);
     // motor pitch tracks wheel speed, loudness tracks torque
     const f = 55 + sp * 34;

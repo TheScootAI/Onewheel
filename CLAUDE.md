@@ -106,7 +106,7 @@ edits to code the tests cover. A hook failure message is real: fix it, don't wor
   the tread, silent in the air. What makes it crackle is the spread of grain loudness (a few
   loud, most quiet): `tools/soundlevel.cjs` shows that as `crest_dB`, 19 at walking pace
   against 11 for the old hiss. It has since been made sandier on request (very short, soft, closely matched grains, loose resonance,
-  almost no pebbles, `GRIT_LEVEL` 0.24): "less gravel and more sandy". Tune it by the owner's ear; the tool only says it did not
+  almost no pebbles): "less gravel and more sandy"; then "still hard on the ears": `GRIT_LEVEL` 0.15, the grit's low-pass 800 to 2700 Hz, the tyre roll and the wind about 3 dB lower. At 7 m/s the mix went from -16.3 to -17.9 dBFS and its part above 2 kHz from -26 to -30. Tune it by the owner's ear; the tool only says it did not
   clip or vanish.
 - **Pushback beep and haptic buzz** (the owner: "When I hit pushback there should be a slight
   beep, then haptic feedback as it approaches nosedive territory. That is what the real onewheel
