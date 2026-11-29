@@ -14,7 +14,7 @@ them; the current balance is in `CLAUDE.md`.
   the trail traffic `hikerf` `hikerm` (17 entries each), `biker` (10), `kidgirl` `kidboy` (15) and
   `wheeler` (10). **ElevenLabs budget** (account usage read 2026-11-29): creator tier, 6,958 of 128,620
   characters used this month, 121,662 left, next refill 2026-12-29; the running figures quoted below are
-  as each batch was recorded. The first 22 lines of each rider are Suno speech takes, cut by
+  as each batch was recorded. The first 22 lines of michelle, trooper, gent, rootbeer, bolt and mannequin are Suno speech takes (pixie, ranger and howlau are ElevenLabs throughout, `EL_VOICES`), cut by
   `tools/voices.mjs` into one mono mp3 sprite per character, `public/assets/voices/<id>.mp3`,
   indexed by `voices.json`: `{ id: { file: 'voices/<id>.mp3', lines: { event: [{ t, d, text }] } } }`
   (`t`, `d` seconds into the sprite; `d` is also how long the speaker is busy). The Trooper and the Mannequin swapped voices on request ("I feel the mannequin voice and the trooper voices are reversed"): `TAKES` in `tools/voices.mjs` builds the Trooper from the deadpan-robot takes and the Mannequin from the skater-dude takes. Change a line in

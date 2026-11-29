@@ -89,7 +89,7 @@ title screen has a **Full screen** button instead.
   character's own colour) and of the **bumpers** (black by default). Only your own board changes.
   Back (or Esc) returns.
 
-Every choice is remembered on the device. The title screen waits until every character on the ride
+The picks are remembered on the device (not Redwood's STOP, nor the frame-rate readout). The title screen waits until every character on the ride
 has loaded, so nobody starts as a mannequin.
 
 **The board** is tuned to a Onewheel GT-S: a short beep as pushback begins at 22 mph, then from
@@ -106,7 +106,7 @@ as a subtitle near the top.
 
 ### Places
 
-Every half a kilometre or so the trail arrives somewhere, in turn: an open **meadow** (some with a red
+Every half a kilometre or so the trail arrives somewhere, in turn: an open **meadow** (with a red
 barn), a **mountain**, a **stream** to cross on a plank bridge, a **lake** it skirts along the
 shore, a **log cabin** in its clearing, a **river** under a long wooden bridge. Ride into the water
 and you go for a swim.
@@ -340,8 +340,8 @@ the X Bot in a white shell with glowing joints, Ranger the Ready Player Me chara
 hat and buffalo-check flannel, Pixie is Michelle with a violet pixie cut; **HowLau**
 (`tools/rider_howlau.mjs`) is the Ready Player Me character in a friend's riding kit from a photo.
 
-The voices are recorded speech: the riders' first lines are Suno speech takes, the later lines and
-every stranger's and passer-by's voice are ElevenLabs takes, cut into sprites by `tools/voices.mjs`.
+The voices are recorded speech: six of the riders' first lines are Suno speech takes; Pixie, Ranger and
+HowLau, every rider's later lines and every stranger's and passer-by's voice are ElevenLabs takes, cut into sprites by `tools/voices.mjs`.
 Check the Suno and ElevenLabs terms for the plan they were made on before redistributing them.
 The animals, the hikers, bikers, rangers and other riders on the trail (`src/world/critters.js`,
 `src/world/folk.js`) and every other sound (`src/audio.js`) are made in code: nothing of them is
