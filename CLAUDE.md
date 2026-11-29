@@ -1197,15 +1197,19 @@ one."; `land.js` `trailLongSteeps` / `trailLongSigns` / `rutHeight` / `inLongSte
 steep beside the short ones, which do not read it and did not move (26 in 31 km since the Sidewinder took two slots: 353, 1712, 2447,
 3253...: the test pins them).
 - **Shape**, in metres of trail from the lip (`t`, through an arc-length table in the record, `d.S`:
-  the footprint is about 125 m of trail, 40 + `len` + 60, and not quite straight): 32 m of gentle climb (`LONG_CLIMB`), 8 m of level
-  run-up (`LONG_LEVEL`: friends stand 2.6 and 6.2 m back), a lip rolling over in 3.5 m, a face held
-  at `grade` (0.27 to 0.32 seeded, eased to no less than 0.2 where the land climbs) for most of `len`
-  (24 to 30 m), a 9 m transition, 10 m level, 50 m of climb back to the land (`LONG_CLIMB_OUT`).
-  Inside the footprint the tread IS the design (an absolute height, `longProfile`), blended into the
-  land over the two climbs: added to the land the way a short one is, 6 m would be a causeway and
-  a trench. The run-up is raised `up` = 0.4 of what the face falls beyond the land's own fall, the
-  bottom dug 0.6 of it (`dig` at most `LONG_CUT` 3.5 m). Measured over the first 130 km (11 of
-  them): faces 0.23 to 0.33, falls 4.8 to 6.9 m, nothing else in the footprint over 17 %.
+  the footprint is 40 + `len` + 60 m of trail, about 125 m, and not quite straight): 32 m of gentle
+  climb (`LONG_CLIMB`), 8 m of level run-up (`LONG_LEVEL`: friends stand 2.6 and 6.2 m back), a lip
+  rolling over in 3.5 m, a face held at `grade` for most of `len`, a 9 m transition, 10 m level, 50 m
+  of climb back to the land (`LONG_CLIMB_OUT`). The seeded face is 24 to 30 m at 0.27 to 0.32; where
+  the land will not take it the picker tries gentler faces (0.03 at a time, down to
+  `LONG_GRADE_MIN` 0.2), shorter ones (4 m less, then 22 m) and another split of cut and fill
+  (`fits` in `makeLong`). Inside the footprint the tread IS the design (an absolute height,
+  `longProfile`), blended into the land over the two climbs: added to the land the way a short one
+  is, 6 m would be a causeway and a trench. The run-up is raised `share` (0.4, else 0.25 or 0.55) of
+  what the face falls beyond the land's own fall, the bottom dug the rest (`dig` at most `LONG_CUT`
+  3.5 m). Measured over the first 65 km (19 of them): 22 to 29 m of face at 0.22 to 0.32 (12 to 18
+  degrees), falls 3.2 to 6.9 m, nothing else in the footprint over 19 % per metre (`LONG_EASY` 0.16,
+  checked on `smoothBase` every metre).
 - **Ruts** (`rutAt`): two (at +-0.38 m) or three (-0.62, 0, 0.62) grooves, 0.28 to 0.38 m wide
   and 0.10 to 0.18 m deep, a cosine in section, wandering together (`ruts.sway`, 5 to 10 cm over
   11 to 19 m) and a little each, steadier on the face; they start 0.5 m over the lip and fade out
@@ -1221,35 +1225,36 @@ steep beside the short ones, which do not read it and did not move (26 in 31 km 
 - **The rut physics** (`BoardSim.step`, only where `_g.r > 0`, so nothing else rides
   differently): the bank (`cross`, measured over +-0.3 m) cannot see a 0.3 m groove, so the walls
   are measured +-`RUT_E` 0.07 m and turn a free wheel back down into the groove like `SIDE_PULL`
-  (`RUT_PULL` 0.32 of g * wall slope), and the floor turns it to run along it (`RUT_ALIGN` 3/s, by
+  (`RUT_PULL` 0.36 of g * wall slope), and the floor turns it to run along it (`RUT_ALIGN` 3.5/s, by
   how far down it is, `_g.g`). Both fade with the steer (`1 - |steer|`, squared for the floor).
   Measured at 4 m/s: a wheel left alone stays in its groove (8 cm off and 0.05 rad, or 0.15 rad of
-  heading error, it settles back); steering 0.3 gets out in 4.1 m (or not at all, on the 2-rut one at 49542), 0.5 in 2.8 to 3.0 m; at 7 m/s 0.5 in
-  4.3 m (13.5 m on the worst of the 130 km, so the test asks 0.7 there). A 7 degree slant toward the
-  outside climbs out of an outer rut over its spoil.
+  heading error, it settles back); steering 0.3 gets out in 4.8 to 5.0 m, 0.5 in 2.5 to 2.9 m; at
+  7 m/s 0.5 in 3.2 to 4.6 m (the test asks 0.7 at 7 m/s, the worst site having taken 13.5 m with
+  0.5 before the pull was raised). A 7 degree slant toward the outside climbs out of an outer rut
+  over its spoil, and a wheel let go at the lip with some heading in it can drift across the
+  shallow tops of the ruts for 10 m before one takes it.
 - **How it rides** (all of them): held at 3 or 6 m/s the wheel never leaves the ground; let go at the
-  lip it reaches 3.7 to 4.6 m/s at the bottom from 3, 5.1 to 5.8 from 6, and slows to 6.9 to 7.5
+  lip it reaches 3.5 to 4.6 m/s at the bottom from 3, 5.2 to 5.8 from 6, and slows to 7.0 to 7.4
   from 9 (the rider's own `SLOPE_HOLD` and drag; nothing changed in the physics for it). The lip
-  throws no air below about 10.7 m/s. A hop at 9 or 11 m/s flies 0.6 to 0.8 s and lands on the
-  face at 2 to 3 m/s (the face falls away under you: no crash). The risk is leaning down it: held
-  full lean from 9 m/s reaches about 12.7 m/s at the bottom, through pushback, and noses over on 4 of
-  the 11 (`noseSpeed`: 32 mph downhill). `CRASH_IMPACT`, `BANK_E`, `SIDE_PULL` and
-  `SLOPE_HOLD` are untouched.
+  throws no air below about 10.7 m/s. A hop at 9 or 11 m/s flies 0.4 to 0.8 s and lands on the
+  face (it falls away under you: no crash). The risk is leaning down it: held full lean from 9 m/s
+  reaches about 12.7 m/s at the bottom, through pushback, and noses over on 5 of the 19
+  (`noseSpeed`: 32 mph downhill). `CRASH_IMPACT`, `BANK_E`, `SIDE_PULL` and `SLOPE_HOLD` are untouched.
 - **Where** (`makeLong`, by arithmetic on the place records and `smoothBase` alone, never the ground
-  nor a landmark): one candidate per slot, never before `LONG_START` (1000), `LONG_SPACING` (1000 m)
-  after the last, `LONG_GAP` (300 m) from every short steep drop's lip, never in a mountain's or
-  great lake's zone, a pump track, where the tread is levelled for water, a bridge or a cabin
-  (with the whole footprint clear), nor within the landmark margins the short ones use (the power
-  line's with the whole footprint); the face no tighter than 20 m, the footprint than 16 m; the land
-  falling -0.08 to 0.22 across the face, near level before, and the climbs (with the land under
-  them) under `LONG_EASY` 0.14.
-- **There are very few: one in the first 31 km (lip s 18337, 22.6 km of trail in; `?z=18275`),
-  eleven in 130 km.** The brief asked for one every 2 to 3 km of trail; no setting measured comes
-  near. `STEEP_KEEP` is 1, so a short steep sits in almost every gap between the places, and its
-  +-300 m band is wider than the windows the places and landmarks leave (100 to 400 m). Measured
-  in 31 km: 1 as built; 2 to 4 with the landmark margin cut to +-40 m (fails `landmarks.test`: a
-  face 41 m from a fire lookout); at most 8 with a 300 m gap and every land rule relaxed, 11 with a
-  250 m gap. More would need a slot of its own in the rotation, or some short sites given over.
+  nor a landmark): one candidate per slot, searched every 2 m, never before `LONG_START` (1000),
+  `LONG_SPACING` (800 m) after the last, its footprint `LONG_CLEAR` (100 m of ordinary trail) from
+  every short steep drop's (which never move), never in a mountain's, Sidewinder's or great lake's
+  zone, a pump track, where the tread is levelled for water, a bridge or a cabin (with the whole
+  footprint clear), nor within the landmark margins the short ones use (the power line's with the
+  whole footprint); the face no tighter than 20 m, the footprint than 16 m; the land falling -0.08
+  to 0.22 across the face, near level before.
+- **How many**: eight in the first 31 km of z (43 km of trail), 36 in 130 km, about one every 5 km of trail (gaps 1.9 to 10.6 km). The first ten
+  lips: s 2702, 5828, 8932, 12601, 15222, 18335, 24573, 27914, 31292, 34462 (the first is about 3.4 km
+  of trail in: `?z=2640`). The first version kept 300 m between lips and found one in 31 km: a short
+  steep sits in almost every gap between the places (`STEEP_KEEP` is 1) and a +-300 m band was
+  wider than the windows the places and landmarks leave. The orchestrator relaxed that one rule to
+  footprints 100 m apart; every other rule stands. Several of the sites are the milder fallback
+  (22 m at 0.2 to 0.23, about 3.5 m of fall: 2702, 8932, 12601).
 - **Everybody else**: `steepAhead` returns a long steep too (same fields: `s`, `end`, `len`, `w`,
   `side`, `heading`; `kind: 'long'`), so `steepSpeed` (followers at `V_ROLL` from 1.5 m before the
   lip to the bottom), buddy.js `_ponder` (friends stop at the lip and say the dropWait / dropGo /
@@ -1261,7 +1266,7 @@ steep beside the short ones, which do not read it and did not move (26 in 31 km 
   log and stakes at its lip are the short ones'. The LONG STEEP sign (`kind: 'longsteep'`, seventh
   column of the sign atlas's top row, now 7 cells wide (`TOP` in signs.js): LONG / STEEP, RUTS, ROLL IN SLOW and a pictogram of
   a long face with two ruts) stands `LONG_SIGN_LEAD` 35 m of trail before the lip, its post solid.
-- **Cost** (software GL, at the first one): the strip is 1 draw call and 24k triangles (Low, solo: 170
+- **Cost** (software GL, at the long steep at s 18335): the strip is 1 draw call and 24k triangles (Low, solo: 170
   calls and 0.74M on the face against 169 and 0.72M with it hidden; High 199 and 1.91M; Low with two
   friends standing at the lip 215 and 0.87M), receives
   shadows and casts none; built within 650 m of z, dropped beyond 800. Building it samples

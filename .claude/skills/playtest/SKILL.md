@@ -166,7 +166,7 @@ Recipes:
   one after the other. From below: `t.view` from 13 m beyond the lip looking back at it. The
   autopilot (`speed:`) brakes for the lip like the friends; use `input: { thr, steer: 0 }` to send it.
 - **Long steeps**: `L.trailLongSteeps(z0, z1)` lists them (`s` the lip, `len`, `end`, `grade`, `ruts`,
-  `a` / `b` the footprint); the first is at s 18337 (`?z=18275`), then 31292, 46939. On the face:
+  `a` / `b` the footprint); the first is at s 2702 (`?z=2640`), then 5828, 8932; the steepest near the start is 18335. On the face:
   `t.sim.reset(L.trailAhead(d.s, 1)); t.chase.snap(t.sim); t.run(2.2, { speed: 3.2 })` (`t.sim.rut`
   is how far down a groove the wheel is). From below, looking up the ruts: `t.view` from
   `L.trailAhead(d.s, d.len + 6)` at 1.7 m toward `L.trailAhead(d.s, 2)`. `t.ruts.built` is the strip

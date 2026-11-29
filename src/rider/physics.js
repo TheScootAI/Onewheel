@@ -113,8 +113,8 @@ const PUMP_FAST = 6.8; // m/s above which it fades, to nothing at V_PUSHBACK
 // measured RUT_E either side of the wheel (the bank above is measured over BANK_E, wider than a groove).
 const RUT_E = 0.07; // m
 const RUT_WALL = 1.5; // the steepest wall slope that counts
-export const RUT_PULL = 0.32; // fraction of g * wall slope that turns a free wheel back down into the groove (SIDE_PULL is the same law on a hillside)
-export const RUT_ALIGN = 3; // 1/s: how fast the floor of a groove turns a free wheel to run along it
+export const RUT_PULL = 0.36; // fraction of g * wall slope that turns a free wheel back down into the groove (SIDE_PULL is the same law on a hillside)
+export const RUT_ALIGN = 3.5; // 1/s: how fast the floor of a groove turns a free wheel to run along it
 
 const _g = { h: 0, d: 0, s: 0, q: 0, b: 0, r: 0, g: 0, deck: null };
 const _hit = { nx: 0, nz: 0, depth: 0 };

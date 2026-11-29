@@ -153,8 +153,8 @@ off the lip at speed and you will most likely eat it. The first is about 350 m i
 
 ### Long steeps
 
-Much rarer, and much longer: a chute of 24 to 30 m at 22 to 32 % (13 to 18 degrees), falling
-5 to 7 m, with two or three ruts worn down it. A brown LONG STEEP sign stands about 35 m before
+Rarer, and much longer: a chute of 22 to 30 m at 20 to 32 % (12 to 18 degrees), falling
+3 to 7 m, with two or three ruts worn down it. A brown LONG STEEP sign stands about 35 m before
 the lip (LONG STEEP, RUTS, ROLL IN SLOW), with a stake either side of the lip. Roll in at walking
 pace and hold it; let go and the board gathers a little speed (from 3 m/s it reaches about 4.5 at
 the bottom, from 9 it slows to about 7.3). Lean hard down the face and the board runs into
@@ -162,8 +162,9 @@ pushback, and on some of them the nose drops. The ruts are real: a wheel in one 
 if it wanders, and only a firm steer (half a stick or more) climbs out of it. A long run-out
 lets you scrub the speed off.
 
-There are not many of them: the short steep drops, the places and the landmarks leave little
-room. The first is about 22.6 km of trail in (`?z=18275` starts you 60 m before its lip).
+They are rarer than the short steep drops, about one every 5 km of trail, and some are the
+milder kind (22 m at about 22 %). The first is about 3.4 km of trail in (`?z=2640` starts you 60 m
+before its lip), the next at about 8, 11.8, 17 and 19.6 km.
 
 Leaves, boughs, bushes, ferns and grass bend out of the way as you ride through them and
 spring back behind you.

@@ -1385,7 +1385,7 @@ function shortAhead(s, ahead) {
  * The steep drop a rider at trail parameter s is coming to or is on (lip within `ahead` m of s,
  * bottom not yet behind), or null: a short one (trailSteepDrops) or a long steep
  * (trailLongSteeps, `kind: 'long'`), which share the fields everybody who brakes or stops for
- * one reads (s, end, len, w, side, heading). They are never within LONG_GAP of each other, so at
+ * one reads (s, end, len, w, side, heading). Their footprints keep LONG_CLEAR apart, so at
  * most one is ever ahead.
  */
 export function steepAhead(s, ahead = 90) {
@@ -1485,7 +1485,7 @@ function trailheadNear(z) {
 //     fine strip laid over the ground (which stays whole underneath).
 //   * Sited like a short one, by arithmetic on the place records and smoothBase alone (never the
 //     ground, never a landmark): one candidate per slot, never before LONG_START, at least
-//     LONG_SPACING after the last one and LONG_GAP from any steep drop's lip, never in a
+//     LONG_SPACING after the last one, its footprint LONG_CLEAR from any steep drop's, never in a
 //     mountain's or great lake's zone, a pump track, where the tread is levelled for water, a
 //     bridge or a cabin, beside a landmark's half slot or a meadow's middle, nor on a bend.
 //   * Within the footprint (longZone) no rollers, kickers, ledges, rocks, roots or berms.
@@ -1498,13 +1498,13 @@ const LONG_FLAT = 10; // m of level run-out
 const LONG_CLIMB_OUT = 50; // m of trail back up to the lie of the land
 const LONG_BEFORE = LONG_CLIMB + LONG_LEVEL; // m of trail of footprint before the lip ...
 const LONG_TAIL = LONG_FLAT + LONG_CLIMB_OUT; // ... and after the bottom of the face
-const LONG_SPACING = 1000; // m of trail parameter between one lip and the next, at the least
-export const LONG_GAP = 300; // m of trail parameter from any short steep drop's lip, at the least
+const LONG_SPACING = 800; // m of trail parameter between one lip and the next, at the least
+export const LONG_CLEAR = 100; // m of ordinary trail between a long steep's footprint and a short steep drop's, at the least
 const LONG_KEEP = 1; // share of the slots with room for one that have one (room is rare: the short ones take most of it)
 const LONG_LAND = [-0.08, 0.22]; // how much the land itself may fall per metre of trail across the face (a little climb is allowed)
 const LONG_CUT = 3.5; // m: the deepest the bottom may lie under the land (the run-up is never raised more than 0.7 of it)
 const LONG_GRADE_MIN = 0.2; // ...easing the face to no gentler than this to keep to it
-const LONG_EASY = 0.14; // the steepest grade anywhere in the footprint but the face (over 2 m of trail)
+const LONG_EASY = 0.16; // the steepest grade anywhere in the footprint but the face (over 1 m of trail)
 const longs = new Map();
 
 function makeLong(k) {
@@ -1560,10 +1560,11 @@ function makeLong(k) {
     if (lm === 'powerline') no.push([m - 80 - fa, m + 80 + fb]);
     else if (lm) no.push([m - 70 - fa * 0.5, m + 70 + fb * 0.5]);
   }
-  // the short steep drops stay exactly where they are: keep LONG_GAP from every lip
+  // the short steep drops stay exactly where they are: the two footprints keep LONG_CLEAR of ordinary
+  // trail between them (fa and fb are in metres of trail, never less than the parameter they span)
   for (let i = k - 2; i <= k + 2; i++) {
     const d = steepSlot(i);
-    if (d) no.push([d.s - LONG_GAP, d.s + LONG_GAP]);
+    if (d) no.push([d.s - STEEP_BEFORE - LONG_CLEAR - fa, d.s + STEEP_AFTER + LONG_CLEAR + fb]);
   }
   const free = (s) => no.every(([a, b]) => s < a || s > b);
   // the face follows the trail down the fall line: no bend on it tighter than 20 m, nothing in the footprint tighter than 16 m
@@ -1584,10 +1585,22 @@ function makeLong(k) {
     return fall > LONG_LAND[0] && fall < LONG_LAND[1] && before > -0.12 && before < 0.08 && after < 0.09 && after > -0.07;
   };
   const start = Math.floor(at * PLACE_PERIOD);
-  for (let i = 0; i < PLACE_PERIOD; i += 4) {
+  // (every 2 m of the slot; where the land will not take the seeded face, a gentler or a shorter one)
+  const fits = (s) => {
+    for (let g = grade; g >= LONG_GRADE_MIN - 1e-9; g -= 0.03) {
+      for (const l of [len, Math.max(24, len - 4), 22]) {
+        for (const share of [0.4, 0.25, 0.55]) {
+          const d = buildLong(k, s, l, g, side, ruts, share);
+          if (d) return d;
+        }
+      }
+    }
+    return null;
+  };
+  for (let i = 0; i < PLACE_PERIOD; i += 2) {
     const s = B + ((start + i) % PLACE_PERIOD);
     if (!free(s) || !lies(s) || !straight(s)) continue;
-    const d = buildLong(k, s, len, grade, side, ruts);
+    const d = fits(s);
     if (d) return d;
   }
   return null;
@@ -1596,7 +1609,7 @@ function makeLong(k) {
  * The record of a long steep with its lip at s: the arc-length table and the design heights; null
  * if the land will not take it (more than LONG_CUT of cut or fill even at the gentlest grade).
  */
-function buildLong(k, s, len, grade, side, ruts) {
+function buildLong(k, s, len, grade, side, ruts, share = 0.4) {
   const STEP = 0.5;
   const n0 = Math.ceil(LONG_BEFORE / STEP);
   const n1 = Math.ceil((len + LONG_TAIL) / STEP);
@@ -1611,10 +1624,10 @@ function buildLong(k, s, len, grade, side, ruts) {
   const landFall = land - smoothBase(end); // what the land itself falls across the face
   // the run-up is raised `up` over the land and the bottom lies `cut` under it (0.4 and 0.6 of what
   // the face falls beyond the land): where the land climbs, ease the grade rather than dig a canyon
-  grade = Math.min(grade, (landFall + LONG_CUT / 0.6) / reach);
+  grade = Math.min(grade, (landFall + LONG_CUT / (1 - share)) / reach);
   if (grade < LONG_GRADE_MIN) return null;
   const h = grade * reach; // how far the face falls
-  const up = clamp(0.4 * (h - landFall), 0.4, LONG_CUT * 0.7);
+  const up = clamp(share * (h - landFall), 0.4, LONG_CUT * 0.7);
   const top = land + up;
   const dx = trailDX(s);
   const d = {
@@ -1625,10 +1638,10 @@ function buildLong(k, s, len, grade, side, ruts) {
   // everything but the face must stay gentle: the two climbs, with the lie of the land under them
   // (smoothBase stands in for the profile here, which it is but for what is built on it)
   let prev = longProfile(d, S[0], smoothBase(S[0]));
-  for (let i = 4; i <= n0 + n1; i += 4) {
+  for (let i = 2; i <= n0 + n1; i += 2) {
     const t = (i - n0) * STEP;
     const y = longProfile(d, S[i], smoothBase(S[i]));
-    if ((t <= 0 || t > len + 2) && Math.abs(y - prev) > LONG_EASY * 4 * STEP) return null;
+    if ((t <= 0 || t > len + 2) && Math.abs(y - prev) > LONG_EASY * 2 * STEP) return null;
     prev = y;
   }
   return d;
