@@ -6,63 +6,50 @@ description: Ship the current Trail Float build so the owner can try it - rebuil
 # Publish a build
 
 The owner follows along by playing. After each user-visible change: test, build, publish,
-commit, push, then reply with the link and a short list of what changed.
+push, then reply with the link and a short list of what changed. `tools/ship.mjs` does
+everything but the Artifact call (`node tools/ship.mjs --help`).
 
-## 1. Verify first
+## 1. Verify and commit
 
-`npm test`, plus a screenshot for anything visual (see the `playtest` skill).
+Anything visual needs a screenshot first (`playtest` skill). Commit: the title screen shows
+`build <short commit>`, and `ship.mjs` refuses a dirty tree (a dirty build is marked `+`).
 
-## 2. Commit, then build for the artifact host
+## 2. Test, build and get the files map
 
-Commit first: the title screen shows `build <short commit>` and a build made from an
-uncommitted tree is marked with a `+`.
+Fetch what the artifact serves now, then diff against it (this sends only changed files):
 
-```bash
-npm run build:artifact
-```
+1. Artifact tool: `action: "read"`, `url` below, `path: "sw-manifest.json"`, `out_dir` the scratchpad.
+2. `node tools/ship.mjs --against <scratchpad>/sw-manifest.json`
 
-This runs the Vite build and writes `dist/artifact.html` (the page without
-`<html>/<head>/<body>`, as the host wraps it) and `dist/artifact-files.json` (every asset
-path). Rider `.glb` files are renamed to `.glb.wasm` because the host does not serve
-`.glb`; the bundle is built to ask for that name.
+Without `--against` it diffs against the last `--mark-published` (in the main checkout's
+`tools/data/last-published.json`), or lists every file if there is none. It runs
+`tools/testsum.mjs` (skip with `--no-test` only if you just ran it) and `npm run build:artifact`
+(`.glb` riders become `.glb.wasm`; the host serves no `.glb`), and prints the build id, any
+host-limit warning (16 MB a file, 255 files / 64 MB a publish) and the `files` JSON:
+`sw-manifest.json` always, `sw.js` when it changed, removed files as `null`.
 
-## 3. Update the artifact
+## 3. Publish
 
-The game lives at **https://claude.ai/artifact/SiWtMoF7RhGQQYa3fYfs9R**.
+The game lives at **https://claude.ai/artifact/SiWtMoF7RhGQQYa3fYfs9R**. Artifact tool,
+publish: `file_path` `<repo>/dist/artifact.html`, `root` `<repo>/dist`, `files` the printed
+map, `url` the link above (read it first in a new conversation; omit when this conversation
+already published it), `label` a few words naming the change. Never leave out
+`sw-manifest.json`: a stale one keeps phones on the old files.
 
-Publish `dist/artifact.html` with the Artifact tool:
-
-- `file_path`: `<repo>/dist/artifact.html`, `root`: `<repo>/dist`
-- `url`: the link above when working from a new conversation (read the artifact first, as
-  the tool requires); omit it when this conversation already published it
-- `files`: a map `{ "assets/app.js": "assets/app.js", ... }`. Files you leave out are
-  kept, so send **only what changed**: `assets/app.js` for a code change, plus any new or
-  regenerated asset. Map a path to `null` to delete an asset that no longer exists.
-  **Always include `sw-manifest.json`** (and `sw.js` when it changed): the service worker
-  serves stored files by the hashes in that manifest, so a stale one keeps the old files.
-- `label`: a few words naming the change
-
-To build the map for new assets:
+## 4. Mark and push
 
 ```bash
-node -e "const f=require('./dist/artifact-files.json');const m={};for(const p of f)if(/app\.js$|\/props\/|^sw-manifest\.json$/.test(p))m[p]=p;console.log(JSON.stringify(m))"
+node tools/ship.mjs --mark-published   # remember this build as the baseline
+node tools/ship.mjs --push             # git push -u origin HEAD:<branch>; git push origin HEAD:main
 ```
 
-Host limits: 16 MB per file, served types only (`.js .json .wasm .webp .png .jpg` and
-similar; no `.glb`, `.bin` or archives). Geometry therefore ships as JSON
-(`assets/props/props.json`) and rigged characters as `.glb.wasm`.
-
-## 4. Push
-
-Push the working branch, then
-fast-forward `main` to it (`git push origin HEAD:main`): the owner asked for every change
-to go to `main`, and each push there redeploys GitHub Pages
-(https://thescootai.github.io/Onewheel/) through `.github/workflows/pages.yml`. The
-deploy takes about a minute; check the run finished before saying the page is updated.
+The owner wants every change on `main` (fast-forward only; never force). If `main` moved,
+merge `origin/main`, test and ship again. Pushing to `main` redeploys GitHub Pages
+(https://thescootai.github.io/Onewheel/, `.github/workflows/pages.yml`, about a minute):
+check `gh run list --limit 1` finished before saying the page is updated.
 
 ## 5. Tell the owner
 
-Lead with the link and the build id from the title screen (`git rev-parse --short HEAD`).
-Then what changed, in plain words, and anything you could not test
-(frame rate, audio, touch, gamepad). Keep `CLAUDE.md` and `README.md` current in the same
-change when you added a module, tool, control or convention.
+Lead with the link and the build id. Then what changed, in plain words, and anything you
+could not test (frame rate, audio, touch, gamepad). Keep `CLAUDE.md` and `README.md` current
+in the same change when you added a module, tool, control or convention.

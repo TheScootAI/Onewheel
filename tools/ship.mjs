@@ -96,7 +96,7 @@ function main() {
       const r = spawnSync(cmd, { shell: true, stdio: 'inherit' });
       if (r.status) throw new Error(`failed: ${cmd}${cmd.includes(':main') ? ' (main has moved: merge origin/main, test, ship again; never force)' : ''}`);
     }
-    console.log('pushed; GitHub Pages redeploys from main in about a minute (gh run list --limit 1)');
+    console.log(has('--dry-run') ? '(dry run: nothing pushed)' : 'pushed; GitHub Pages redeploys from main in about a minute (gh run list --limit 1)');
     return;
   }
 
