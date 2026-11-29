@@ -13,7 +13,7 @@ import * as L from '../src/world/land.js';
 import { SW_GRADE_MAX } from '../src/world/sidewinder.js';
 import { autopilotSteer, autopilotThrottle, cruise, DT } from './helpers.mjs';
 
-const { biome, granite, groundHeight, nearestTrail, placeAt, signCollide, surfaceHeight, trailAhead, trailCurvature, trailDX, trailHeight, trailLandmarks, trailLength, trailObstacles, trailPlaces, trailSigns, trailSteepDrops, trailheadSigns, trailX, treeDensity, PLACE_PERIOD, TRAIL_HALF_WIDTH } = L;
+const { bermStrength, trailBerms, biome, granite, groundHeight, nearestTrail, placeAt, signCollide, surfaceHeight, trailAhead, trailCurvature, trailDX, trailHeight, trailLandmarks, trailLength, trailObstacles, trailPlaces, trailSigns, trailSteepDrops, trailheadSigns, trailX, treeDensity, PLACE_PERIOD, TRAIL_HALF_WIDTH } = L;
 
 // the real track: metres along it and elevation, from the 79 GPX points
 const GPX = JSON.parse(fs.readFileSync(new URL('../tools/data/sidewinder.json', import.meta.url))).points;
@@ -184,6 +184,7 @@ test('nearestTrail picks the right switchback, the tread is level across and the
   for (let s = sw.s0 - sw.half; s < sw.s0 + sw.half; s += 0.5) {
     const dx = trailDX(s);
     const inv = 1 / Math.sqrt(1 + dx * dx);
+    if (Math.abs(bermStrength(s)) > 0.001) continue; // (a berm's wall begins 0.3 m inside the centre line: the next test)
     tilt = Math.max(tilt, Math.abs(groundHeight(trailX(s) + inv * 0.6, s - dx * inv * 0.6) - groundHeight(trailX(s) - inv * 0.6, s + dx * inv * 0.6)));
   }
   assert.ok(tilt < 0.02, `the tread tilts ${(tilt * 100).toFixed(1)} cm across`);
@@ -201,6 +202,29 @@ test('nearestTrail picks the right switchback, the tread is level across and the
     }
   }
   assert.ok(step < 0.45, `the ground steps ${step.toFixed(2)} m in 0.2 m`);
+});
+
+test('every switchback is a berm: a wall 0.85 m high on the outside of the bend, nothing on the inside', () => {
+  for (const p of ALL) {
+    const walls = trailBerms(p.s0 - p.half, p.s0 + p.half);
+    for (const h of p.hairpins.filter((h) => h.radius < 12 && Math.abs(h.s - p.s0) < 350)) {
+      const where = `Sidewinder at ${p.s0}, hairpin at ${h.s.toFixed(0)}`;
+      const mine = walls.filter((b) => b.s0 <= h.s && b.s1 >= h.s);
+      assert.equal(mine.length, 1, `${where}: ${mine.length} berms`);
+      assert.equal(mine[0].dir, h.turn, where);
+      assert.ok(Math.abs(mine[0].height - 0.85) < 0.02, `${where}: ${mine[0].height.toFixed(2)} m`);
+      // at the apex the trail runs along z: the outside of the bend is where the trail is not
+      const out = Math.sign(trailX(h.s) - trailX(h.s + 6));
+      const tread = groundHeight(h.x, h.s);
+      const crest = groundHeight(h.x + out * 2.7, h.s) - tread;
+      const inside = groundHeight(h.x - out * 1.2, h.s) - tread;
+      assert.ok(crest > 0.6 && crest < 1.3, `${where}: the crest is ${crest.toFixed(2)} m above the tread`);
+      assert.ok(Math.abs(inside) < 0.25, `${where}: the inside is ${inside.toFixed(2)} m off the tread`);
+    }
+    // the walls are the bends' own: none on the level run-in or the run-out
+    assert.ok(walls.every((b) => b.apex > p.top && b.apex < p.bottom));
+    assert.ok(walls.length >= 10, `Sidewinder at ${p.s0}: ${walls.length} berms`);
+  }
 });
 
 test('the land does not come back up: everything beyond lies lower by the fall, to either side as well', () => {

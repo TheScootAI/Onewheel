@@ -6,6 +6,9 @@ import * as THREE from 'three';
 
 import { WHEEL_R, PAD_TOP } from './dims.js';
 import { mergeStatic } from './merge.js';
+import { GUARD_COLORS, GUARD_FALLBACK } from '../boardstyle.js';
+
+export { GUARD_COLORS };
 
 function treadTexture() {
   const c = document.createElement('canvas');
@@ -71,14 +74,14 @@ function roundedBox(w, h, d, r = 0.012, seg = 3) {
   return geo;
 }
 
-/** Rail guard colour of each character (tuned to read from behind against the dirt, and apart from each other). */
-export const GUARD_COLORS = {
-  michelle: 0xd6336c, rootbeer: 0xc0392b, trooper: 0x3f6b3a, gent: 0x7a4b21, bolt: 0x1e90ff,
-  ranger: 0xe0a100, pixie: 0x9b59ff, howlau: 0xf2f2f2, mannequin: 0x9aa0a6,
-};
-/** Colour a board's rail guards for a character. */
+/** Colour a board's rail guards for a character (the colours are in boardstyle.js). */
 export function setGuardColor(board, name) {
-  board.userData.guardMat.color.setHex(GUARD_COLORS[name] ?? 0x9aa0a6);
+  board.userData.guardMat.color.setHex(GUARD_COLORS[name] ?? GUARD_FALLBACK);
+}
+/** Colour a board's rail guards and bumpers (0xRRGGBB each): the player's style from the Workshop. */
+export function setBoardColors(board, rail, bumper) {
+  board.userData.guardMat.color.setHex(rail);
+  board.userData.bumperMat.color.setHex(bumper);
 }
 
 export function makeBoard() {
@@ -96,6 +99,8 @@ export function makeBoard() {
   // the rail guards (the owner: "have the different riders have different coloured rail guards"): a coloured rubber bumper per rider
   const guardMat = new THREE.MeshStandardMaterial({ color: 0x9aa0a6, roughness: 0.55, metalness: 0.05 });
   const plastic = new THREE.MeshStandardMaterial({ color: 0x101113, roughness: 0.6, metalness: 0.1 });
+  // the nose and tail bumpers: their own material so the Workshop can colour them (one more draw call)
+  const bumperMat = new THREE.MeshStandardMaterial({ color: 0x141518, roughness: 0.7, metalness: 0.05 });
   const grip = new THREE.MeshStandardMaterial({ color: 0x1b1b1c, roughness: 1, bumpMap: gripTexture(), bumpScale: 0.6 });
   const accent = new THREE.MeshStandardMaterial({ color: 0x1fb6c4, roughness: 0.45, metalness: 0.2 });
 
@@ -176,9 +181,9 @@ export function makeBoard() {
     const box = new THREE.Mesh(boxGeo, plastic);
     box.position.set(0, -0.004, sz * 0.262);
     tilt.add(box);
-    // bumper
-    const bump = new THREE.Mesh(roundedBox(0.23, 0.04, 0.03, 0.012), plastic);
-    bump.position.set(0, 0.004, sz * 0.374);
+    // bumper: the rubbery end cap a board rests on when nobody stands on it
+    const bump = new THREE.Mesh(roundedBox(0.236, 0.046, 0.034, 0.014), bumperMat);
+    bump.position.set(0, -0.002, sz * 0.373);
     bump.rotation.x = sz * 0.5;
     tilt.add(bump);
     // light bar
@@ -190,17 +195,12 @@ export function makeBoard() {
     tilt.add(led);
   }
 
-  // fender arching over the tyre between the pads
-  const fenderGeo = new THREE.CylinderGeometry(WHEEL_R + 0.014, WHEEL_R + 0.014, 0.19, 24, 1, true, -Math.PI * 0.3, Math.PI * 0.6);
-  fenderGeo.rotateZ(Math.PI / 2);
-  fenderGeo.rotateX(-Math.PI / 2); // bring the arc from +Z up to +Y
-  const fender = new THREE.Mesh(fenderGeo, new THREE.MeshStandardMaterial({ color: 0x0f1012, roughness: 0.5, metalness: 0.1, side: THREE.DoubleSide }));
-  tilt.add(fender);
+  // (no fender: real riders don't run one, the owner said)
 
   // one mesh per material for the spinning wheel and for the rest of the deck
   mergeStatic(wheel);
   mergeStatic(tilt, [wheel]);
-  board.userData = { tilt, wheel, guardMat };
+  board.userData = { tilt, wheel, guardMat, bumperMat };
   return board;
 }
 
@@ -210,7 +210,10 @@ export function poseBoard(board, sim) {
   board.position.set(sim.x, sim.y, sim.z);
   board.rotation.y = sim.yaw;
   // the tyre's round profile lets the deck roll a little less than the rider leans
-  tilt.rotation.set(-sim.pitch, 0, -sim.lean * 0.62, 'ZXY');
+  // ... and the board sits on the surface: on a berm's wall it is banked with it (sim.bank, +
+  // where the ground rises toward board +X, which rolls the deck the way a lean toward -X does)
+  const bank = sim.bank || 0;
+  tilt.rotation.set(-sim.pitch, 0, bank - (sim.lean + bank) * 0.62, 'ZXY');
   tilt.updateMatrix();
   wheel.rotation.x = sim.wheelAngle;
 }

@@ -25,7 +25,10 @@ test('there is one every 600 to 1200 m of ordinary trail, the first soon after t
     assert.ok(gap >= 550, `two steep drops ${gap} m apart at ${drops[i].s}`);
     worst = Math.max(worst, gap);
   }
-  assert.ok(worst < 2800, `${worst} m without one`); // (the longest gaps have a mountain or a great lake in them; the very longest a great lake and then a Sidewinder)
+  // (the longest gaps have a mountain or a great lake in them; and the gap after a mountain, where a third
+  // of them used to be, now holds its pump track: berms.test.mjs holds the two apart. The very longest has a
+  // great lake and then a Sidewinder in it)
+  assert.ok(worst < 3100, `${worst} m without one`);
   for (const d of drops) assert.ok(d.h >= 1.6 && d.h <= 2.0 && d.len > 5.5 && d.len < 7.5, `drop at ${d.s}: ${d.h.toFixed(2)} m in ${d.len.toFixed(1)} m`);
 });
 
@@ -135,7 +138,10 @@ test('rolled at 3 or 6 m/s the wheel stays on the ground; at 10 m/s it is a big 
     }
   }
   // a hard landing, but not a wipe-out: CRASH_IMPACT is 6.2
-  assert.ok(Math.max(...air) < 5.6 && Math.min(...air) > 3, `landings at 10 m/s: ${Math.min(...air).toFixed(1)} to ${Math.max(...air).toFixed(1)} m/s`);
+  // (all but the odd one that comes down on the face itself, falling as fast as the ground does: the
+  // drop at 11065, one of those that moved when the pump tracks took the gap after each mountain)
+  const hard = air.filter((v) => v > 3);
+  assert.ok(Math.max(...air) < 5.6 && hard.length >= air.length - 1, `landings at 10 m/s: ${Math.min(...air).toFixed(1)} to ${Math.max(...air).toFixed(1)} m/s`);
   // ... which a hop off the lip at speed turns into one, most of the time: the sign says to roll in slow
   const hopped = some.filter((d) => send(d, 10, true).sim.crashCause === 'landing').length;
   assert.ok(hopped > some.length / 2, `${hopped} of ${some.length} wipe-outs hopping off the lip at 10 m/s`);

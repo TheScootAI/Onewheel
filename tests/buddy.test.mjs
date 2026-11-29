@@ -35,7 +35,7 @@ const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 test('buddies ride a little ahead at any speed, one behind the other, and stay on the trail', () => {
   // (a friend has a pace of its own, about 17 to 19 mph: a slower player is ridden away from, see below)
   for (const speed of [3, 7, 10.5]) {
-    const g = group(1500); // (a stretch with no steep drop in it: everybody slows right down for one)
+    const g = group(1770); // (a stretch with no steep drop in it: everybody slows right down for one. It was 1500 until the drop at 1345 moved to 1712 to make room for the pump track)
     g.run(8, speed);
     let minGap = Infinity;
     let maxGap = -Infinity;

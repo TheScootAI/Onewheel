@@ -18,7 +18,7 @@
 // like a tutorial sign (a pictogram of the tread falling away, the word STEEP, two short lines).
 
 import * as THREE from 'three';
-import { groundHeight, signCollide, trailheadSigns, trailSigns, trailSteepSigns, tutorialSigns } from './land.js';
+import { groundHeight, pumpSigns, signCollide, trailheadSigns, trailSigns, trailSteepSigns, tutorialSigns } from './land.js';
 
 const AHEAD = 170; // m of world z either side of the camera that signs are drawn in
 const REBUILD = 8; // m the camera travels between looks at the list
@@ -43,12 +43,12 @@ const SCALE = 2;
 const CELL_W = 256 * SCALE;
 const CELL_H = 358 * SCALE;
 const ROW2 = 768; // top of the second row (the gap keeps mipmaps of one row out of the other)
-const ATLAS_W = 5 * CELL_W; // (four to a row, and the STEEP DROP sign in a fifth column of the top row)
+const ATLAS_W = 6 * CELL_W; // (four to a row; in the fifth column the STEEP DROP sign on the top row and the pump track's on the second; in the sixth a Sidewinder's trailhead sign)
 const ATLAS_H = 1536;
 const KINDS = ['sharp-right', 'sharp-left', 'hairpin-right', 'hairpin-left'];
-const TUT_KINDS = ['tut-lean', 'tut-steer', 'tut-jump', 'tut-bonk'];
+const TUT_KINDS = ['tut-lean', 'tut-steer', 'tut-jump', 'tut-bonk', 'pump'];
 const STEEP = 'steep';
-const TRAILHEAD = 'trailhead'; // a Sidewinder's (land.js trailheadSigns): the fifth column of the second row
+const TRAILHEAD = 'trailhead'; // a Sidewinder's (land.js trailheadSigns): the sixth column of the top row
 const FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif';
 // what each tutorial sign says: a word, then short lines (each is shrunk to fit if it must)
 const TUT_TEXT = {
@@ -56,6 +56,7 @@ const TUT_TEXT = {
   'tut-steer': ['STEER', 'LEFT / RIGHT', 'R STICK \u00b7 A D'],
   'tut-jump': ['JUMP', 'TAP TO HOP', 'BUTTON \u00b7 SPACE'],
   'tut-bonk': ['BONK', 'PRESS JUMP', 'AS YOU HIT', 'A ROCK OR ROOT'],
+  pump: ['PUMP', 'TRACK', 'ROLLERS \u00b7 BERMS', 'LAP THE LOOP'],
   [STEEP]: ['STEEP', 'DROP AHEAD', 'ROLL IN SLOW'],
   [TRAILHEAD]: ['SIDEWINDER', 'DOWNHILL \u00b7 300 FT', '11 SWITCHBACKS'],
 };
@@ -149,6 +150,23 @@ function paintTutorial(g, kind) {
     g.stroke();
     arrowHead(g, 0, -48, -Math.PI / 2, 20);
     arrowHead(g, 0, 48, Math.PI / 2, 20);
+  } else if (kind === 'pump') {
+    // three rollers and the line a rider takes over them
+    g.lineCap = 'round';
+    g.lineWidth = 9;
+    g.beginPath();
+    g.moveTo(-48, 26);
+    for (let x = -48; x <= 48; x += 4) g.lineTo(x, 26 - 17 * (1 - Math.cos(((x + 48) / 32) * 2 * Math.PI)));
+    g.stroke();
+    g.lineWidth = 5;
+    g.beginPath();
+    g.moveTo(-48, 42);
+    g.lineTo(48, 42);
+    g.stroke();
+    g.beginPath();
+    g.arc(-14, -30, 8, 0, Math.PI * 2);
+    g.fill();
+    g.lineCap = 'butt';
   } else if (kind === 'tut-steer') {
     // left and right
     g.beginPath();
@@ -198,7 +216,19 @@ function paintTutorial(g, kind) {
   }
   g.restore();
   // the words: a bold title nearly the width of the panel, then the lines under it
-  const [title, ...lines] = TUT_TEXT[kind];
+  let [title, ...lines] = TUT_TEXT[kind];
+  if (kind === 'pump') {
+    // two words of title: PUMP over TRACK
+    g.textAlign = 'center';
+    g.textBaseline = 'alphabetic';
+    g.font = `800 52px ${FONT}`;
+    g.fillText('PUMP', 128, 208);
+    g.fillText('TRACK', 128, 256);
+    g.font = `800 22px ${FONT}`;
+    g.fillText(lines[1], 128, 290);
+    g.fillText(lines[2], 128, 318);
+    return;
+  }
   g.textAlign = 'center';
   g.textBaseline = 'alphabetic';
   const fit = (text, px, y, maxW) => {
@@ -317,7 +347,7 @@ function paintAtlas() {
   paintTutorial(g, STEEP);
   g.restore();
   g.save();
-  g.translate(4 * CELL_W, ROW2);
+  g.translate(5 * CELL_W, 0);
   g.scale(SCALE, SCALE);
   paintTutorial(g, TRAILHEAD);
   g.restore();
@@ -354,8 +384,8 @@ function faceGeometry(kind) {
   const h = (PANEL_H / 2) * (tut ? TUT_SCALE : 1);
   const c = tut ? TUT_CENTRE : CENTRE;
   const d = [[-w, c - h], [w, c - h], [w, c + h], [-w, c + h]];
-  const tx = (steep || head ? 4 : (tut ? TUT_KINDS : KINDS).indexOf(kind)) * CELL_W;
-  const ty = tut && !steep ? ROW2 : 0;
+  const tx = (head ? 5 : steep ? 4 : (tut ? TUT_KINDS : KINDS).indexOf(kind)) * CELL_W;
+  const ty = tut && !steep && !head ? ROW2 : 0;
   quad(d, [[tx, ty + CELL_H], [tx + CELL_W, ty + CELL_H], [tx + CELL_W, ty], [tx, ty]], false);
   quad(d, BACK, true);
   const geo = new THREE.BufferGeometry();
@@ -405,6 +435,7 @@ export class Signs {
     this.near.length = 0;
     trailSigns(z - AHEAD, z + AHEAD, this.near);
     if (z - AHEAD < 200) for (const g of tutorialSigns()) if (g.s >= z - AHEAD && g.s < z + AHEAD) this.near.push(g); // the ones by the start line
+    pumpSigns(z - AHEAD, z + AHEAD, this.near); // a pump track's, at its run-in
     trailSteepSigns(z - AHEAD, z + AHEAD, this.near); // STEEP DROP, before the lip of each steep drop
     trailheadSigns(z - AHEAD, z + AHEAD, this.near); // SIERRA SIDEWINDER, at the top of each
     const meshes = [this.posts, ...Object.values(this.faces)];

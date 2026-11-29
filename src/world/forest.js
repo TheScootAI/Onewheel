@@ -5,7 +5,7 @@
 // LOD1 dithers out while the impostor dithers in, so there is no visible pop.
 
 import * as THREE from 'three';
-import { groundHeight, nearestTrail, biome, treeDensity, waterAt, cabinDistance, signDistance, landmarkDistance, TRAIL_HALF_WIDTH } from './land.js';
+import { groundHeight, nearestTrail, biome, treeDensity, waterAt, cabinDistance, signDistance, landmarkDistance, dirtDistance, pumpCircuitAt, TRAIL_HALF_WIDTH } from './land.js';
 import { hash2i, makeRng, clamp, CellCache, deepestOverlap } from '../util.js';
 import { shared, COLORS, SUN_INTENSITY, HEMI_INTENSITY } from './env.js';
 import { SWAY_GLSL, LEAF_LIGHT_GLSL, LOD_FADE_GLSL, UNPREMULTIPLY_GLSL } from './trees.js';
@@ -301,10 +301,11 @@ export class Forest {
     const tryPlace = (x, z, understory) => {
       if (waterAt(x, z) < 2.5 || cabinDistance(x, z) < 8) return; // not in the water, on the beach, or through a cabin
       if (landmarkDistance(x, z) < 1.5) return; // nor through a landmark or on its pad
+      if (pumpCircuitAt(x, z, 4)) return; // nor in a pump track's circuit: its infield is clear to ride across
       const dens = treeDensity(x, z);
       const b = biome(x, z);
       nearestTrail(x, z, _nt);
-      const ad = Math.abs(_nt.d);
+      const ad = dirtDistance(x, z, _nt); // from the nearest tread (the trail's or a pump circuit's); 0 on a berm
       let name;
       if (understory) {
         // shrubs + saplings; they also fringe the clearings

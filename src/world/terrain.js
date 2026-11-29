@@ -13,18 +13,22 @@ const MIN = 16;
 const SPLIT = { 32: 30, 64: 70, 128: 160, 256: 330 };
 const VIEW = 520;
 
-const _sample = { h: 0, d: 0, s: 0 };
+const _sample = { h: 0, d: 0, s: 0, q: 0, b: 0 };
 
 function buildTileGeometry(x0, z0, size) {
   const cell = size / N;
   const G = N + 3; // height grid includes one extra ring for normals
   const heights = new Float32Array(G * G);
   const trail = new Float32Array(G * G);
+  const bermQ = new Float32Array(G * G); // where across a berm (land.js groundHeight: out.q, out.b)
+  const bermH = new Float32Array(G * G);
   for (let j = 0; j < G; j++) {
     for (let i = 0; i < G; i++) {
       groundHeight(x0 + (i - 1) * cell, z0 + (j - 1) * cell, _sample);
       heights[j * G + i] = _sample.h;
       trail[j * G + i] = _sample.d;
+      bermQ[j * G + i] = _sample.q;
+      bermH[j * G + i] = _sample.b;
     }
   }
   // Vertex grid: (N+1)^2 real vertices + a skirt ring => (N+3)^2
@@ -32,6 +36,7 @@ function buildTileGeometry(x0, z0, size) {
   const pos = new Float32Array(V * V * 3);
   const nor = new Float32Array(V * V * 3);
   const land = new Float32Array(V * V * 3);
+  const berm = new Float32Array(V * V * 2);
   const skirt = size * 0.03 + 0.4;
   let minY = Infinity;
   let maxY = -Infinity;
@@ -60,12 +65,15 @@ function buildTileGeometry(x0, z0, size) {
       land[k * 3] = trail[gj * G + gi];
       land[k * 3 + 1] = openness(wx, wz);
       land[k * 3 + 2] = biome(wx, wz);
+      berm[k * 2] = bermQ[gj * G + gi];
+      berm[k * 2 + 1] = bermH[gj * G + gi];
     }
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
   geo.setAttribute('aLand', new THREE.BufferAttribute(land, 3));
+  geo.setAttribute('aBerm', new THREE.BufferAttribute(berm, 2));
   // the CPU copies are only needed for the upload
   for (const a of Object.values(geo.attributes)) a.onUpload(freeArray);
   geo.setIndex(sharedIndex());
@@ -141,8 +149,8 @@ export function makeTerrainMaterial(textures, renderer, quality) {
       shader.uniforms[`tNrm${i}`] = { value: textures[layer.name].nrm };
     });
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', `#include <common>\nattribute vec3 aLand;\nvarying vec3 vLand;\nvarying vec3 vOwN;`)
-      .replace('#include <begin_vertex>', `#include <begin_vertex>\nvLand = aLand;\nvOwN = normal;`);
+      .replace('#include <common>', `#include <common>\nattribute vec3 aLand;\nattribute vec2 aBerm;\nvarying vec3 vLand;\nvarying vec2 vBerm;\nvarying vec3 vOwN;`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\nvLand = aLand;\nvBerm = aBerm;\nvOwN = normal;`);
 
     const layers = GROUND_LAYERS.map((l, i) => ({ i, uv: `uv${i}`, scale: (1 / l.tile).toFixed(5) }));
     const sampleAll = (target, sampler) => layers.map((l) => `if (w[${l.i}] > 0.004) ${target}${l.i} = textureGrad(${sampler}${l.i}, ${l.uv} + par * ${l.scale}, dx * ${l.scale}, dy * ${l.scale});`).join('\n      ');
@@ -154,6 +162,7 @@ export function makeTerrainMaterial(textures, renderer, quality) {
 uniform sampler2D tNoise;
 ${layers.map((l) => `uniform sampler2D tCol${l.i};\nuniform sampler2D tNrm${l.i};`).join('\n')}
 varying vec3 vLand;
+varying vec2 vBerm;
 varying vec3 vOwN;
 vec3 owGroundN;
 float owGroundRough;
@@ -182,6 +191,12 @@ vec4 owHeightBlend(vec4 w, vec4 h) {
     // the tread must read at a glance from a low camera: a fairly clean edge ...
     float edge = ${TRAIL_HALF_WIDTH.toFixed(2)} + (nzS.r - 0.5) * 0.26 + (nzM.g - 0.5) * 0.2;
     float tread = 1.0 - smoothstep(edge - 0.16, edge + 0.2, td);
+    // a berm (x: 0..1 up its wall, 1..2 down its back; y: its height here) is packed dirt
+    // like the tread, a shade darker, with a pale worn lip along its crest
+    float wall = smoothstep(0.03, 0.13, vBerm.y + (nzS.r - 0.5) * 0.04);
+    float lip = wall * (1.0 - smoothstep(0.04, 0.2, abs(vBerm.x - 1.0)));
+    float ribbon = tread;
+    tread = max(tread, wall);
     float verge = (1.0 - smoothstep(1.0, 4.0, td)) * 0.22;
     float grassy = smoothstep(0.42, 0.62, nzM.g * 0.55 + nzL.r * 0.35 + nzS.g * 0.25 + vLand.y * 0.55 - 0.08 + verge);
     float leafy = smoothstep(0.05, 0.4, vLand.z + (nzM.b - 0.5) * 0.5);
@@ -214,10 +229,11 @@ vec4 owHeightBlend(vec4 w, vec4 h) {
     col *= mix(0.78 + 0.5 * nzL.g, 0.96 + 0.12 * nzL.g, b.w);
     col = mix(col, col * vec3(0.72, 0.7, 0.66), smoothstep(0.55, 0.8, nzM.r) * (1.0 - tread) * 0.6);
     // ... and a darker, damper shoulder just outside it, where feet and wheels never go
-    float shoulder = smoothstep(edge - 0.1, edge + 0.25, td) * (1.0 - smoothstep(edge + 0.5, edge + 1.7, td));
+    float shoulder = smoothstep(edge - 0.1, edge + 0.25, td) * (1.0 - smoothstep(edge + 0.5, edge + 1.7, td)) * (1.0 - wall);
     col *= 1.0 - 0.22 * shoulder;
+    col *= mix(vec3(1.0), vec3(0.7, 0.66, 0.62), wall * (1.0 - ribbon) * (1.0 - lip)) * (1.0 + 0.3 * lip);
     // worn centre line of the tread is a touch paler and smoother
-    float worn = tread * (1.0 - smoothstep(0.0, 0.5, td));
+    float worn = ribbon * (1.0 - smoothstep(0.0, 0.5, td));
     col *= 1.0 + 0.12 * worn;
     // a Sidewinder's hillside (land.js granite, carried as a biome far below the noise's range):
     // pale decomposed granite, greyer and lighter than forest dirt, the tread palest of all
@@ -239,7 +255,7 @@ vec4 owHeightBlend(vec4 w, vec4 h) {
       .replace('#include <normal_fragment_maps>', `normal = normalize(mat3(viewMatrix) * owGroundN);`);
   };
   if (quality.parallax) mat.defines = { ...mat.defines, OW_PARALLAX: '' };
-  mat.customProgramCacheKey = () => 'ow-terrain2' + (quality.parallax ? '-p' : '');
+  mat.customProgramCacheKey = () => 'ow-terrain4' + (quality.parallax ? '-p' : '');
   return mat;
 }
 

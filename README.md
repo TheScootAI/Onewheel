@@ -11,7 +11,7 @@ Play it: https://thescootai.github.io/Onewheel/ (once GitHub Pages is enabled, s
 ```bash
 npm install
 npm run dev      # http://localhost:5173
-npm test         # headless tests: ride feel, steering, jumps, steep drops, ragdoll, friends, voices, world, mountains, landmarks, warning signs (about 12 seconds)
+npm test         # headless tests: ride feel, steering, jumps, steep drops, ragdoll, friends, voices, world, mountains, landmarks, berms and pump tracks, warning signs (about 30 seconds)
 npm run build    # static site in dist/
 ```
 
@@ -84,6 +84,25 @@ a cut in the forest, a timber **fire lookout** with stairs up to its cab, three 
 is 290 m from the start). They are solid: ride into a fence, a wall or a pylon's leg and you
 are off.
 
+### Berms and pump tracks
+
+Many of the trail's real corners have a berm: a banked wall of packed dirt on the outside of
+the bend, up to 0.85 m high. Ride up it. The wall carries part of the turn, so you hold a
+line and a speed there that the flat tread cannot (the board and the rider bank with it), and
+if you drift wide it catches you instead of the bushes. Signed sharp bends keep their signs.
+
+After each mountain (the first about 1.9 km in) the trail runs through a pump track: a brown
+PUMP TRACK sign, then 180 to 200 m of rollers, a table-top and an S of berm turns. Rollers are
+for pumping: your rider drives the board down the back of each one, so a light lean comes out
+far faster than on the flat and you can ride the whole section without leaning at all. Lean
+back and it stops. Flat out the crests give a little air.
+
+Beside the run-in, a short spur leads to the circuit: a closed oval, 86 m round, of two
+straights of rollers and two tall berm turns. Ride in and lap it as long as you like.
+Standing neutral, pumping alone settles you at about 11 mph (an 18 second lap); a little lean
+takes you up the walls of the turns at 16 or 17 mph. Too much and you go over the top. Your
+friends wait on the trail by the spur until you come back out.
+
 ### Warning signs
 
 A brown park-style trail sign on a post (white border, white arrow in a white frame) stands
@@ -112,6 +131,15 @@ spring back behind you.
 Pick **Controls** on the title screen. **Skyline (Advanced)** is the full set: lean for speed
 (left stick, W/S), steer, jump. **Redwood (Easy)** holds 13 mph for you and all you do is
 steer and jump; the speed controls go away. Your choice is remembered.
+
+### Workshop
+
+**Workshop**, beside Ride on the title screen (or from the pause screen), opens a garage with
+your board up on the workbench, resting on its tail bumper the way a Onewheel sits when nobody
+is on it. Drag to look round it. Pick the colour of the **rail guards** (Rider keeps your
+character's own colour, and follows a change of rider) and of the **bumpers** (black by
+default); the board changes as you tap, and the ride uses it. Reset puts both back. Only your
+own board changes: friends keep theirs. The choice is remembered. Back (or Esc) returns.
 
 ### Stance
 
@@ -152,8 +180,9 @@ for them, or carry on and they will get up, chase you hard and take the front ag
 At a steep drop the friends in front pull up at the lip, one behind the other at the edges of
 the trail, and stand there looking down it. Ride between them and drop in, and they follow
 you down. Stop with them and everybody stands there; after six to ten seconds one of them
-rolls in, then the other, and they wait for you at the bottom. (Their lines for this are
-written but not recorded yet, so for now they think in silence.)
+rolls in, then the other, and they wait for you at the bottom. They have something to say
+about it ("Whoa. That's sketchy." "After you, partner." "Okay okay. Dropping in!"), and a cheer
+if you send it first.
 
 They talk, too, in Onewheel lingo: a "Yard sale!" or "Snail bail!" when you come off, "Send it!"
 after big air, "Nice bonk!" on a clean bonk, a warning when you are deep in pushback, and a
@@ -244,6 +273,13 @@ an Android phone or through a gamepad's rumble (iPhone Safari lets no web page v
   throttle and steering follow simple rules (lead, wait, go back to a fallen rider, fall
   off now and then, chase and retake the front). `friends.js` gives each one a board, a
   body and a character.
+
+**Workshop** (`src/workshop.js`, `src/boardstyle.js`)
+
+- Its own three.js scene on the game's renderer, drawn only while it is open: a bench,
+  pegboard, tools and a shop lamp built in code (nothing to download) around the player's
+  board at rest. `boardstyle.js` is the data: palette, defaults, the saved JSON and the
+  colours the board is given.
 - `ragdoll.js` takes over in a wipe-out: every joint becomes a Verlet particle held by
   bone, bracing and joint-limit constraints, colliding with terrain, trunks and rocks.
 - `board.js` and `dust.js` build the board and the tyre dust; `dims.js` holds the
@@ -257,7 +293,7 @@ Sign conventions (which way yaw, lean and steering go) are defined once, at the 
 camera that avoids trunks and terrain), `input.js`, `hud.js`, `audio.js` (all sound is
 synthesised: motor, wind, birdsong, and the tyre's grit on the dirt made grain by grain;
 the one recording is the riders' voices), `chatter.js` (who says what, and when: friends'
-comments and everyone's noises, kept sparse; lines are Suno takes cut into one sprite per
+comments and everyone's noises, kept sparse; lines are Suno and ElevenLabs takes cut into one sprite per
 character by `tools/voices.mjs`; the animals' few sounds are synthesised there too), `post.js` (light shafts, bloom, grade), `quality.js` (presets), `util.js`
 (maths, seeded noise, the world-cell cache).
 
