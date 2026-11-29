@@ -96,7 +96,7 @@ before it; a brown SIERRA SIDEWINDER sign stands at the trailhead.
 
 There are two ways to ride it. Pick **Ride: Sidewinder (Downhill)** on the title screen and you
 start at its trailhead, and the endless trail carries on from the bottom (`?course=sidewinder`
-does the same). Or stay on the **Endless trail** and you come to it about 5.5 km in, just after
+does the same). Or stay on the **Endless trail** and you come to it about 5.2 km in, just after
 the first great lake, in place of the second mountain. The land does not climb back up
 afterwards: everything beyond lies that much lower.
 

@@ -7,7 +7,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { BoardSim } from '../src/rider/physics.js';
+import { A_LAT_TRAIL, BoardSim } from '../src/rider/physics.js';
+import { redwoodThrottle } from '../src/controls.js';
 import { Buddy } from '../src/rider/buddy.js';
 import * as L from '../src/world/land.js';
 import { SW_GRADE_MAX } from '../src/world/sidewinder.js';
@@ -204,7 +205,7 @@ test('nearestTrail picks the right switchback, the tread is level across and the
   assert.ok(step < 0.45, `the ground steps ${step.toFixed(2)} m in 0.2 m`);
 });
 
-test('every switchback is a berm: a wall 0.85 m high on the outside of the bend, nothing on the inside', () => {
+test('every switchback is a berm: a wall 0.6 m high on the outside of the bend, nothing on the inside', () => {
   for (const p of ALL) {
     const walls = trailBerms(p.s0 - p.half, p.s0 + p.half);
     for (const h of p.hairpins.filter((h) => h.radius < 12 && Math.abs(h.s - p.s0) < 350)) {
@@ -212,18 +213,81 @@ test('every switchback is a berm: a wall 0.85 m high on the outside of the bend,
       const mine = walls.filter((b) => b.s0 <= h.s && b.s1 >= h.s);
       assert.equal(mine.length, 1, `${where}: ${mine.length} berms`);
       assert.equal(mine[0].dir, h.turn, where);
-      assert.ok(Math.abs(mine[0].height - 0.85) < 0.02, `${where}: ${mine[0].height.toFixed(2)} m`);
+      assert.ok(Math.abs(mine[0].height - 0.6) < 0.02, `${where}: ${mine[0].height.toFixed(2)} m`);
       // at the apex the trail runs along z: the outside of the bend is where the trail is not
       const out = Math.sign(trailX(h.s) - trailX(h.s + 6));
       const tread = groundHeight(h.x, h.s);
       const crest = groundHeight(h.x + out * 2.7, h.s) - tread;
       const inside = groundHeight(h.x - out * 1.2, h.s) - tread;
-      assert.ok(crest > 0.6 && crest < 1.3, `${where}: the crest is ${crest.toFixed(2)} m above the tread`);
+      assert.ok(crest > 0.4 && crest < 1.0, `${where}: the crest is ${crest.toFixed(2)} m above the tread`);
       assert.ok(Math.abs(inside) < 0.25, `${where}: the inside is ${inside.toFixed(2)} m off the tread`);
     }
     // the walls are the bends' own: none on the level run-in or the run-out
     assert.ok(walls.every((b) => b.apex > p.top && b.apex < p.bottom));
     assert.ok(walls.length >= 10, `Sidewinder at ${p.s0}: ${walls.length} berms`);
+  }
+});
+
+/** A board standing d metres to the +x side of the centre line at s, rolling at v (as tests/berms.test.mjs). */
+function boardAt(s, d, v) {
+  const sim = new BoardSim([], s);
+  const dx = trailDX(s);
+  const inv = 1 / Math.sqrt(1 + dx * dx);
+  sim.x = trailX(s) + inv * d;
+  sim.z = s - dx * inv * d;
+  sim.y = sim.fy = sim.groundY = surfaceHeight(sim.x, sim.z);
+  sim.v = v;
+  sim.obstacles = false;
+  return sim;
+}
+
+test('the walls carry a turn, and overshooting one is not a launch', () => {
+  let strong = 0;
+  let n = 0;
+  let most = 0;
+  for (const p of ALL) {
+    for (const b of trailBerms(p.s0 - p.half, p.s0 + p.half)) {
+      const where = `berm at ${b.apex}`;
+      // 1.8 m up the wall, turning into the bend: never less than the flat tread's grip, mostly a good deal more
+      const sim = boardAt(b.apex, b.outside * 1.8, 9);
+      for (let t = 0; t < 0.25; t += DT) sim.step(DT, { thr: 0.3, steer: b.dir === 'right' ? 1 : -1 });
+      const onWall = Math.abs(sim.latAccel / sim.steer);
+      assert.ok(sim.grounded && !sim.crashed, where);
+      assert.ok(onWall > A_LAT_TRAIL + 0.3, `${where}: ${onWall.toFixed(1)} m/s^2 on the wall`);
+      if (onWall > A_LAT_TRAIL + 2) strong++;
+      n++;
+      // half a radian off the line and straight over the crest, with nobody steering: the hillside falls
+      // away beyond a hairpin, so this is the worst a berm does (0.85 m walls wiped riders out here)
+      for (const v of [4, 8]) {
+        const o = boardAt(b.apex, 0, v);
+        o.yaw += b.outside * 0.5;
+        let high = 0;
+        for (let t = 0; t < 2.5 && !o.crashed; t += DT) {
+          o.step(DT, { thr: 0, steer: 0 });
+          high = Math.max(high, o.y - surfaceHeight(o.x, o.z));
+        }
+        assert.equal(o.crashed, false, `${where} at ${v} m/s: ${o.crashCause}`);
+        most = Math.max(most, high);
+      }
+    }
+  }
+  assert.ok(strong / n > 0.7, `${strong} of ${n} walls give 2 m/s^2 more than the flat`);
+  assert.ok(most < 1.2, `${most.toFixed(2)} m of air off a crest`);
+});
+
+test('Redwood riders, who only steer, hold every switchback at 10, 13 and 15 mph', () => {
+  for (const mph of [10, 13, 15]) {
+    const sim = new BoardSim([], sw.head);
+    sim.obstacles = false;
+    let off = 0;
+    const nt = {};
+    for (let t = 0; t < 600 && sim.z < sw.s0 + sw.half; t += DT) {
+      sim.step(DT, { thr: redwoodThrottle(sim.v, mph * 0.44704), steer: autopilotSteer(sim) }); // (no slowing for the bends: trailSpeed is not asked)
+      assert.equal(sim.crashed, false, `${mph} mph: ${sim.crashCause} at ${sim.z.toFixed(0)}`);
+      off = Math.max(off, Math.abs(nearestTrail(sim.x, sim.z, nt).d));
+    }
+    assert.ok(sim.z >= sw.s0 + sw.half, `${mph} mph: only got to ${sim.z.toFixed(0)}`);
+    assert.ok(off < 0.5, `${mph} mph: ${off.toFixed(2)} m off the centre line`);
   }
 });
 

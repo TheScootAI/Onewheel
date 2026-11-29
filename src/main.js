@@ -688,7 +688,7 @@ async function boot() {
         sidewound = here.k * 2 + stage;
         const drop = hud.metric ? Math.round(here.drop) + ' m' : Math.round(here.drop * 3.281) + ' ft';
         const len = hud.metric ? (here.length / 1000).toFixed(1) + ' km' : (here.length / 1609.34).toFixed(1) + ' mi';
-        hud.toast(stage === 1 ? `Sierra Sidewinder · ${drop} down in ${len} · ${here.hairpins.length} switchbacks` : `Bottom of the Sidewinder · ${drop} below the trailhead`, 3600);
+        hud.toast(stage === 1 ? `Sierra Sidewinder · ${drop} down in ${len} · ${here.hairpins.filter((h) => h.radius < 12).length} switchbacks` : `Bottom of the Sidewinder · ${drop} below the trailhead`, 3600);
       }
     }
   }

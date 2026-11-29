@@ -2549,7 +2549,10 @@ const BERM_W = 2.7; // m from the centre line to the crest of the wall
 const BERM_IN = 0.3; // the wall begins this far to the inside of the centre line
 const BERM_BACK = 2.6; // m from the crest down the back to the ground
 export const BERM_REACH = BERM_W + BERM_BACK; // nothing of a berm is further than this from the centre line
-const SW_BERM = 0.85; // m: the wall on every switchback of a Sidewinder (as a pump track's)
+// m: the wall on every switchback of a Sidewinder. Lower than a pump track's 0.85: the ground beyond a
+// hairpin falls away down the hillside, and a rider who overshot one at 8 m/s was thrown 1.6 m up off a
+// 0.85 m crest and wiped out landing at five hairpins of 33 (0.7 m: two; 0.6 m: none, 1.0 m of air at most)
+const SW_BERM = 0.6;
 export const BERM_START = 130; // no berm before this (the tutorial signs' stretch stays as it was)
 const BERM_K0 = 1 / 45; // a bend, for this purpose, is where the trail is tighter than 45 m
 // The wall grows over BERM_RAMP metres of trail, starting BERM_LEAD before the bend does, and

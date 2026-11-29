@@ -486,7 +486,7 @@ switchbacks that only goes down, every one a berm.
   seamless loop back to the top is not possible (it would be a step), which is why the
   Sidewinder ride carries on into the endless trail instead of repeating. Nothing in the
   renderer assumes a height near zero (checked: sky, fog, water, culling are all relative).
-- **Where.** On the endless trail: slots 8 and 9 (z 4000 to 4840; the trailhead about 5.5 km of
+- **Where.** On the endless trail: slots 8 and 9 (z 4000 to 4840; the trailhead 5.2 km of
   trail in, straight after the first great lake), then 32 and 33, 56 and 57 (`SW_FIRST`,
   `SW_EVERY` 24): it takes every fourth mountain and the stream after it. Slots 1 to 7 are
   what they were. In 31 km: 7 mountains (10 before), 7 pump tracks, 52 landmarks (55), 3 fewer
@@ -507,16 +507,22 @@ switchbacks that only goes down, every one a berm.
   object and `trailPlaces` lists it once), `s0, half, side, xc, head` (the start line), `top` /
   `bottom` (trail parameters of the descent's ends), `level` (tread at the top), `drop` 90.9,
   `length` (m of trail, top to bottom), `fall`, `hairpins: [{ s, x, turn, radius, banked }]`.
-- **Berms**: every switchback has one (`bermHeightFor` returns `SW_BERM` 0.85 m inside a
+- **Berms**: every switchback has one (`bermHeightFor` returns `SW_BERM` 0.6 m inside a
   Sidewinder's core, `bermAllowed` 1), the ordinary berm table and bank physics, nothing new: 11
-  walls on the first. A mountain's hairpins still have none. The autopilot and friends keep to
-  the centre line and still slow to about 4.5 m/s for each hairpin (`trailSpeed` knows nothing
-  of banks); a player riding wide has the wall. How fast a hairpin can be carried on its wall
-  was not measured.
+  walls on the first, 33 on the three. A mountain's hairpins still have none. **Lower than a
+  pump track's 0.85 m on purpose**: the hillside falls away beyond a hairpin, and a rider who
+  overshot one at 8 m/s (half a radian off the line, nobody steering) was thrown 1.6 m up off a
+  0.85 m crest and wiped out landing at 5 hairpins of 33; at 0.7 m 2 of 33; at 0.6 m none, 1.0 m
+  of air at most (a mountain's bermless hairpin: 0.13 m). Measured 1.8 m up the wall at 9 m/s:
+  6.5 to 12.2 m/s^2 against the flat tread's 6. The autopilot and friends keep to the centre
+  line and still slow to about 4.5 m/s for each hairpin (`trailSpeed` knows nothing of banks);
+  a player riding wide has the wall. The fastest a person can carry a hairpin on its wall was
+  not measured. `berms.test.mjs` sets a Sidewinder's zone aside like a mountain's (its own
+  rides assume level ground beyond the wall); `sidewinder.test.mjs` rides these.
 - **Signs**: the hairpin warning signs as on a mountain (11 on the first, the way the autopilot
   turns: tested), and a trailhead sign `TRAILHEAD_LEAD` 25 m past `head` (`trailheadSigns`,
   kind `trailhead`, a tutorial-sized brown panel: a switchback pictogram, SIERRA SIDEWINDER,
-  "DOWNHILL · 300 FT", "11 SWITCHBACKS"; the sixth column of the atlas's top row, `ATLAS_W` is
+  "DOWNHILL · 300 FT", "BERM SWITCHBACKS"; the sixth column of the atlas's top row, `ATLAS_W` is
   six cells now; solid through `signCollide`). `main.js` toasts at the trailhead ("Sierra
   Sidewinder · 298 ft down in 0.9 mi · 11 switchbacks") and at the bottom.
 - **Look: Tahoe.** `granite(x, z)` is 1 on a Sidewinder's hillside. `biome` goes to
@@ -536,8 +542,11 @@ switchbacks that only goes down, every one a berm.
   the dev server can hand `import('/src/world/land.js')` a second copy of the module that is
   still on the endless course.
 - Not checked: frame rate, feel and sound on a phone; a person riding the chutes (only the
-  autopilot has); whether a 20% chute into an 8 m hairpin is fun or cruel in Skyline mode (in
-  Redwood at 13 mph the centre line of a hairpin cannot be held: ride the wall or pick 10).
+  autopilot has); whether a 20% chute into an 8 m hairpin is fun or cruel in Skyline mode.
+  Redwood riders, who only steer, were measured headless with the autopilot's steering and no
+  slowing for bends: the whole descent within 0.08 m of the centre line at 10 and 13 mph, 0.14 m
+  at 15, and at 20 mph 1.4 m off at the worst (on a wall; off the tread 2% of the time), no
+  wipe-out at any of them.
 
 **Great lakes** (the owner, of the small lake: "I didn't feel like it was a lake. I thought it
 was just a river for a short stretch. Leave that as it is and add a new large lake to go around
