@@ -223,7 +223,10 @@ export class Chatter {
       if (q.event === 'catchphrase') {
         const st = this.catch.get(who + ':' + character);
         const [a, b] = who === 'player' ? CATCH.againPlayer : CATCH.againFriend;
-        if (st) st.due = this.rideTime + a + (b - a) * this.crng();
+        if (st) {
+          st.due = this.rideTime + a + (b - a) * this.crng();
+          st.said = true; // (catching up says it early only before the first time)
+        }
       }
       return { character, event: q.event, variant, who, t: +line.t || 0, d, text: verbal ? line.text || '' : '' };
     }
@@ -253,12 +256,13 @@ export class Chatter {
     (s.friends || []).forEach((c, i) => {
       if (!has(c)) return;
       const key = i + ':' + c;
-      if (!this.catch.has(key)) this.catch.set(key, { due: T + range(CATCH.friendFirst), behind: false, caught: false });
+      if (!this.catch.has(key)) this.catch.set(key, { due: T + range(CATCH.friendFirst), behind: false, caught: false, said: false });
       const st = this.catch.get(key);
       const gap = s.gap ? s.gap[i] : NaN;
       if (gap < -2) st.behind = true;
-      // first catching up with the player after being behind: say it now
-      else if (st.behind && !st.caught && gap >= 0 && (s.dist && s.dist[i]) <= CATCH.catchUp) {
+      // first catching up with the player after being behind, before he has said it this ride: say it now
+      // (afterwards he drops behind and catches up all the time: yielding, chasing; the long wait holds)
+      else if (st.behind && !st.caught && !st.said && gap >= 0 && (s.dist && s.dist[i]) <= CATCH.catchUp) {
         st.caught = true;
         st.due = Math.min(st.due, T);
       }

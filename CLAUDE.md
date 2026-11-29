@@ -235,8 +235,8 @@ edits to code the tests cover. A hook failure message is real: fix it, don't wor
   bonk / air > passed / chase / pushback / start, a higher one drops pending lower ones (steep-drop talk sits between bonk / air and the chat: see below); quiet
   gaps and per-event cooldowns (a bonk is commented on about one time in three or four, never
   within 8 s of the last); never the same variant twice running; a friend further than 40 m, or
-  lying down, says nothing; the player's own character only makes noises; solo rides only have
-  those noises; nothing in the menu or paused. Who speaks is decided when the line is due, not
+  lying down, says nothing; the player's own character only makes noises (and Rootbeer's catch phrase,
+  below); solo rides only have those; nothing in the menu or paused. Who speaks is decided when the line is due, not
   when the event happened. Pinned by `tests/chatter.test.mjs`. Sprites load after the title
   screen, only for the characters on this ride (again when the pick changes), decode once the
   Ride tap has made the audio context, and a failure is a warning and a silent ride. Each sprite
@@ -302,17 +302,25 @@ edits to code the tests cover. A hook failure message is real: fix it, don't wor
   beat after the first "Rootbeer" (about 0.5 s): `tighten()` would cut it to 0.22 s, so `SIGNATURE.keep`
   (0.6 s) is that line's longest kept pause. Real transcription of the attached take: "I am Root Beer
   Root Beer Float. Get it?", no tag spoken; cut first to last sound (0.20 to 4.06 s, `d` 4.08); cut and
-  words in `tools/data/voice_takes/rootbeer.3.*`. rootbeer.mp3 341 to 371 kB. 108 credits for the take,
+  words in `tools/data/voice_takes/rootbeer.3.*`; the take (87 kB) was only in the session scratchpad
+  and stays on the ElevenLabs flow `FNu11xqmAEMkZcs8HO6C`: put it back as `rootbeer.3.mp3` beside the
+  old takes to rebuild. rootbeer.mp3 341 to 371 kB. 108 credits for the take,
   24 for the transcription (121,662 of 128,620 left). **Who says it, when** (`Chatter._catchphrase`, driven by `update()` from
   riding time, `CATCH`; nothing raises it): as the PLAYER's character (the one exception to "noises
   only", `_can`), once 4 to 7 s after the board first goes over 2 m/s on this ride (a `start` event is a
   new ride; a respawn is not; never while `crashed`), then again after 6 to 10 minutes of riding; as a
   FRIEND, when he first catches up (was over 2 m behind, now level or ahead within 15 m) or 20 to 40 s
-  into the ride, whichever is first, then every 5 to 8 minutes, within `HEAR_DIST` and not lying down.
+  into the ride, whichever is first (catching up says it early only before his first time that ride:
+  friends drop behind and catch up all the time), then every 5 to 8 minutes, within `HEAR_DIST` and not
+  lying down.
   Priority `P_CHAT` with the usual quiet; anything higher (a stranger's shout, a fall) drops it, and one
   not said is tried again 10 s later (`CATCH.retry`); `COOLDOWN.catchphrase` 90 s. `main.js` gives
-  chatter `speed`, `crashed` and per-friend `gap`. Nobody has heard it, nor seen it in the browser (the
-  dev server could not run in that worktree); `tests/chatter.test.mjs` pins all of the above.
+  chatter `speed`, `crashed` and per-friend `gap`. Checked in the real loop (headless, `__tf.run`, the
+  indexed lines copied into `sound.voiceLines` by hand since nothing decodes without a tap): Rootbeer
+  as the player with two friends said it at 10.8 s (it waits for the quiet after the friends' hello, so
+  with friends along it lands nearer 11 s than 4 to 7), subtitle "Rootbeer: ..."; as a friend at
+  67.8 s, the moment he was back within earshot (he had ridden ahead out of hearing from about 20 s).
+  Nobody has heard it, nor its loudness beside his other lines. `tests/chatter.test.mjs` pins the rules.
   `tests/chatter.test.mjs` requires every
   event of every character in the real `voices.json`.
   **The trail traffic's greetings and hoots** (recorded 2026-11-29; the owner: "All the hikers and

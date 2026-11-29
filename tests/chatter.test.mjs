@@ -585,6 +585,17 @@ test('Rootbeer as a friend: when he first catches up, or 20 to 40 s in, within e
   assert.equal(phrases(run(ch, 10, near({ gap: [-12, 8], dist: [14, 9] }))).length, 0);
   const caught = phrases(run(ch, 3, near({ gap: [0.5, 8], dist: [3, 9] })));
   assert.equal(caught.length, 1, 'as he catches up');
+  // having said it (leading from the start, the fallback), dropping behind and catching up again says nothing
+  const led = new Chatter(catchBank(), 9);
+  led.event({ type: 'start' });
+  assert.equal(phrases(run(led, 45, near())).length, 1);
+  let later = [];
+  for (let k = 0; k < 12; k++) {
+    later.push(...phrases(run(led, 10, near({ gap: [-10, 8], dist: [12, 9] }))));
+    later.push(...phrases(run(led, 10, near({ gap: [3, 8], dist: [5, 9] }))));
+  }
+  later = later.filter((l) => l.at < 45 + 250);
+  assert.equal(later.length, 0, 'not again within five minutes, however often he catches up');
   // out of earshot or lying down: not said, but tried again once he is near and up
   const far = new Chatter(catchBank(), 8);
   far.event({ type: 'start' });
