@@ -88,6 +88,14 @@ writing: the chase camera only ever shows the back).
 
 Bolt, Ranger and Pixie (`tools/rider_bolt.mjs`, `rider_ranger.mjs`, `rider_pixie.mjs`) use the
 shared helpers in `tools/rider_kit.mjs`; start a new one from those. Things learned making them:
+- (HowLau) A body with no legs under its trousers (the Ready Player Me model) gets shorts by
+  narrowing the trouser legs below the hem and painting them as skin and sock; flatten the
+  normal map there too, or the shin shows cloth folds.
+- (HowLau) Something off-centre on a garment whose halves share texture space (a chest badge)
+  is a patch mesh: `rayHit` finds the cloth under it, `addLike` copies the nearest vertex's
+  skin weights so it bends with the body. `surfaceOf` + `ribbon` lay a strap over a body.
+- (HowLau) Lettering and numbers: draw them as SVG paths and render with sharp (no fonts).
+- A display name that is not the id with a capital first letter goes in `RIDER_NAMES` in `src/main.js`.
 - Mixamo sources (Michelle, Xbot, Soldier) keep their vertices in metres but their inverse bind
   matrices carry a scale of 100: get joint positions with `kit(doc).jointPos` (a full matrix
   inverse), not Rootbeer's rigid shortcut, and give new gear the parent and transform of the

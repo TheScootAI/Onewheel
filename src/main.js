@@ -47,7 +47,8 @@ const DEFAULT_RIDER = 'michelle';
 const RIDER_KEY = 'tf-rider-pick';
 const FRIENDS_KEY = 'tf-friends';
 const FRIENDS_LIFT = 0.45; // m the camera rides higher with friends along: they are seen over the rider, not hidden behind
-const FRIEND_ORDER = ['trooper', 'gent', 'rootbeer', 'michelle', 'bolt', 'ranger', 'pixie']; // who comes along unless the player says otherwise (lightest files first)
+const RIDER_NAMES = { howlau: 'HowLau' }; // display names that are not the id with a capital first letter
+const FRIEND_ORDER = ['trooper', 'gent', 'rootbeer', 'michelle', 'bolt', 'ranger', 'pixie', 'howlau']; // who comes along unless the player says otherwise (lightest files first)
 
 async function boot() {
   // Shader patches must be installed before any material compiles.
@@ -213,7 +214,7 @@ async function boot() {
     });
   }
   const friendsDone = track(setFriends(friendNames));
-  const riderLabel = (n) => n[0].toUpperCase() + n.slice(1);
+  const riderLabel = (n) => RIDER_NAMES[n] || n[0].toUpperCase() + n.slice(1);
   friends.onFall = (name, fsim, cause, slot) => {
     const far = Math.hypot(fsim.x - sim.x, fsim.z - sim.z);
     if (state !== 'riding' || far > 60) return;
