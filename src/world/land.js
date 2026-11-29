@@ -760,7 +760,7 @@ function makePlace(k) {
     const m = sidewinder(sw);
     if (k !== m.k) return placeAt(m.k);
     const top = m.s0 - SW_CORE;
-    return { k, type: 'sidewinder', s0: m.s0, side: m.side, half: SW_HALF, xc: m.xc, seed: 0, top, bottom: m.s0 + SW_CORE, level: m.foot + swBefore(sw), drop: SW_DROP, length: m.length, fall: m.fall, hairpins: swHairpins(m) };
+    return { k, type: 'sidewinder', s0: m.s0, side: m.side, half: SW_HALF, xc: m.xc, seed: 0, head: m.s0 - SW_HALF + 20, top, bottom: m.s0 + SW_CORE, level: m.foot + swBefore(sw), drop: SW_DROP, length: m.length, fall: m.fall, hairpins: swHairpins(m) };
   }
   const rng = makeRng(hash2i(k, 4517, SEED));
   const type = isGreatLakeSlot(k) ? 'greatlake' : PLACE_ORDER[(k - 1) % PLACE_ORDER.length]; // (a great lake takes a meadow's slot)
@@ -1201,6 +1201,38 @@ export function trailSteepSigns(s0, s1, out = []) {
 function steepSignNear(z) {
   const d = steepAhead(z - 3, STEEP_SIGN_LEAD + 16);
   const g = d ? steepSign(d) : null;
+  return g && Math.abs(g.z - z) < 8 ? g : trailheadNear(z);
+}
+// The trailhead sign of a Sidewinder ("SIERRA SIDEWINDER"): one post, 25 m of trail past the
+// place's `head`, on the level run-in. Drawn by signs.js (kind 'trailhead'), a post like any other.
+export const TRAILHEAD_LEAD = 25;
+function trailheadSign(p) {
+  if (p.sign === undefined) {
+    p.sign = null;
+    for (const side of [-1, 1]) {
+      // (heading +z, -x is on the rider's right: the sign stands there if it can)
+      for (const slide of [0, 3, -3, 6, -6]) {
+        const g = signSpot({ s0: trailAhead(p.head, TRAILHEAD_LEAD), dir: null, severity: 'trailhead' }, slide, side * SIGN_OFFSET);
+        if (!g) continue;
+        g.kind = 'trailhead';
+        g.place = p;
+        return (p.sign = g);
+      }
+    }
+  }
+  return p.sign;
+}
+/** The trailhead signs standing at trail parameters in [s0, s1), in order. */
+export function trailheadSigns(s0, s1, out = []) {
+  for (const p of trailPlaces(s0 - 2 * PLACE_PERIOD, s1 + 2 * PLACE_PERIOD)) {
+    const g = p.type === 'sidewinder' ? trailheadSign(p) : null;
+    if (g && g.s >= s0 && g.s < s1) out.push(g);
+  }
+  return out;
+}
+function trailheadNear(z) {
+  const p = placeNear(z);
+  const g = p && p.type === 'sidewinder' ? trailheadSign(p) : null;
   return g && Math.abs(g.z - z) < 8 ? g : null;
 }
 
@@ -2191,7 +2223,20 @@ export function landmarkCollide(x, z, radius, out) {
 
 /** -1..1: negative = conifer stands, positive = broadleaf / aspen groves. */
 export function biome(x, z) {
-  return nBiome(x / 310, z / 310) + 0.25 * nBiome(x / 90 + 50, z / 90);
+  const b = nBiome(x / 310, z / 310) + 0.25 * nBiome(x / 90 + 50, z / 90);
+  // (a Sidewinder's hillside is all conifers, and far below anything the noise reaches:
+  // terrain.js reads that as granite and paints the ground pale)
+  const g = granite(x, z);
+  return g > 0 ? b + (GRANITE_BIOME - b) * g : b;
+}
+export const GRANITE_BIOME = -3;
+/**
+ * 0..1: how much (x, z) is a Sidewinder's hillside (Tahoe: tall pines standing apart on pale
+ * decomposed granite, boulders, next to no undergrowth). 0 everywhere else.
+ */
+export function granite(x, z) {
+  const m = mountainAt(z);
+  return m && m.sw ? mtnBand(m, x, z) * ease(SW_CORE, SW_HALF, Math.abs(z - m.s0)) : 0;
 }
 /** 0..1 tree density; low values are sunny clearings / meadows. */
 export function treeDensity(x, z) {
@@ -2220,8 +2265,7 @@ function placeDensity(x, z) {
     dens *= smoothstep(13, 26, Math.hypot(x - p.cx, z - p.cz)); // the cabin's clearing
   } else if (p.type === 'sidewinder') {
     // Tahoe: tall pines standing well apart on open granite, all down the hillside
-    const m = mountainAt(z);
-    if (m) dens *= 1 - 0.6 * mtnBand(m, x, z) * ease(SW_CORE, SW_HALF, Math.abs(z - m.s0));
+    dens *= 1 - 0.6 * granite(x, z);
   } else if (p.type === 'mountain') {
     const m = mountainAt(z);
     if (m) {
@@ -2237,5 +2281,5 @@ function placeDensity(x, z) {
 }
 /** 0..1 how open (meadow-like) a spot is; drives grass + flowers. */
 export function openness(x, z) {
-  return 1 - treeDensity(x, z);
+  return (1 - treeDensity(x, z)) * (1 - 0.85 * granite(x, z)); // (open granite is not a meadow: grit, not grass)
 }

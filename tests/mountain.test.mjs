@@ -11,11 +11,11 @@ import { autopilotSteer, autopilotThrottle, cruise, DT } from './helpers.mjs';
 
 // the cheap checks of the shape run on every mountain in 30 km; the costly ones on the first two, the rides on the first
 const MOUNTAINS = trailPlaces(0, 30000).filter((p) => p.type === 'mountain');
-const NEAR = MOUNTAINS.filter((m) => m.s0 < 6000);
+const NEAR = MOUNTAINS.filter((m) => m.s0 < 6000); // (only the first, now: the second mountain slot, at 4.2 km, is a Sidewinder: tests/sidewinder.test.mjs)
 const first = MOUNTAINS[0];
 
 test('there are mountains on the route, described like any other place', () => {
-  assert.ok(NEAR.length >= 1 && MOUNTAINS.length >= 8, `${NEAR.length} mountains in the first 6 km, ${MOUNTAINS.length} in 30`);
+  assert.ok(NEAR.length >= 1 && MOUNTAINS.length >= 7, `${NEAR.length} mountains in the first 6 km, ${MOUNTAINS.length} in 30`);
   for (const m of MOUNTAINS) {
     for (const f of ['s0', 'top', 'lx', 'lz', 'xc', 'side', 'half']) assert.ok(Number.isFinite(m[f]), `mountain at ${m.s0}: ${f}`);
     assert.ok(m.side === 1 || m.side === -1);
