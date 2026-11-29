@@ -24,7 +24,7 @@ Brief each subagent fully, because it knows nothing else. Keep the conversation,
 | Command | What it does |
 | --- | --- |
 | `npm run dev` | Vite dev server on :5173 |
-| `npm test` | Headless tests (physics, jumping, places, world, mountains, landmarks, berms and pump tracks, the Sidewinder, steep drops, long steeps, great lakes, wildlife, trail traffic, ragdoll, friends, voices, warning signs, input mapping, load shedding, board style, skills features, time of day). About 25 seconds. |
+| `npm test` | Headless tests (physics, jumping, places, world, mountains, landmarks, berms and pump tracks, the Sidewinder, steep drops, long steeps, great lakes, wildlife, trail traffic, ragdoll, friends, voices, warning signs, input mapping, load shedding, board style, skills features, time of day, the dev tools, the docs). About 2 minutes (measured 2026-11-29: 132 s; it was 15 s once). |
 | `npm run build` | Production build into `dist/` (what GitHub Pages serves) |
 | `npm run build:artifact` | Build for the claude.ai artifact: body-only `dist/artifact.html` + `dist/artifact-files.json` |
 | `node tools/shot.cjs <url> <out.png> [waitMs] [w] [h] [js]` | Headless screenshot with software GL |
@@ -200,7 +200,10 @@ edits to code the tests cover. A hook failure message is real: fix it, don't wor
   the iPhone ring/silent switch silences a web page unless it declares media playback
   (`navigator.audioSession.type = 'playback'`, or a looping silent `<audio>` on older iOS);
   and the mix was far too quiet (-28 dBFS riding, -47 standing still). `LEVEL` in
-  `audio.js` now puts it near -19 dBFS at 15 mph and -29 at rest. **There is no sound on / off
+  `audio.js` (2.4) then put it near -19 dBFS at 15 mph and -29 at rest (measured when `LEVEL` was
+  set; the grit has been turned down since, see below: not re-measured as a whole). The owner then
+  said "the voices need to be louder": `VOICE_RMS` 0.11 / `VOICE_PEAK` 0.41, and the riding bed
+  (tyre, grit, wind, motor, birds) ducks to `DUCK` 0.4 under a spoken line. **There is no sound on / off
   control** (the owner asked for it removed, 2026-11-29: the Sound button and the M key are
   gone, and an old saved `tf-mute` is ignored). If the owner still hears nothing, ask where
   they are playing (Claude app, Safari, home-screen icon) and about the phone's volume and
@@ -213,7 +216,7 @@ edits to code the tests cover. A hook failure message is real: fix it, don't wor
   the tread, silent in the air. What makes it crackle is the spread of grain loudness (a few
   loud, most quiet): `tools/soundlevel.cjs` shows that as `crest_dB`, 19 at walking pace
   against 11 for the old hiss. It has since been made sandier on request (very short, soft, closely matched grains, loose resonance,
-  almost no pebbles): "less gravel and more sandy"; then "still hard on the ears": `GRIT_LEVEL` 0.12 (a smidge lower again), the grit's low-pass 800 to 2700 Hz, the tyre roll and the wind about 3 dB lower. At 7 m/s the mix went from -16.3 to -17.9 dBFS and its part above 2 kHz from -26 to -30. Tune it by the owner's ear; the tool only says it did not
+  almost no pebbles): "less gravel and more sandy"; the gravel was "annoying, not ASMR" (10 dB down), "a smidge lower" (2 dB); then "still hard on the ears": `GRIT_LEVEL` 0.12 (4 dB more, and rounder), the grit's low-pass 800 to 2700 Hz, the tyre roll and the wind about 3 dB lower. At 7 m/s the mix went from -16.3 to -17.9 dBFS and its part above 2 kHz from -26 to -30. Tune it by the owner's ear; the tool only says it did not
   clip or vanish.
 - **Bridge planks** (the owner: "a sound effect for going over bridges that sounds like going over wood planks. Thump Thump Thump Thump Thump real fast"): `Sound._planks()` in `audio.js`: one synthesised thump (band-passed noise knock + falling sine) per plank joint, `PLANK_PITCH` 0.42 m, so about 14 a second at 13 mph; only while grounded on a deck (`onDeck(x, z)` in `land.js`: the deck proper, not the ramps), at most 3 per frame. A bridge deck is about 6.8 m long, so about a second of it. Nobody has heard it; `soundlevel.cjs` does not play it.
 - **Pushback beep and haptic buzz** (the owner: "When I hit pushback there should be a slight
@@ -232,7 +235,13 @@ edits to code the tests cover. A hook failure message is real: fix it, don't wor
 - **Voices** (the owner: "dialog voices for things like when people fall to make comments and
   such, or fun noises when people bonk etc. Use all the onewheel lingo"). Friends comment
   ("Yard sale!", "Send it!", "Feel that pushback? Ease off!") and everyone makes noises (ouch at
-  a wipe-out, hup on a bonk, whoo after big air). The lines are Suno speech takes cut by
+  a wipe-out, hup on a bonk, whoo after big air). **Who has a voice** (`public/assets/voices/voices.json`,
+  checked 2026-11-29): the nine riders `michelle trooper gent rootbeer bolt ranger pixie howlau mannequin`
+  (28 lines each, Rootbeer 29 with his catch phrase), the strangers `parkranger` (6) and `karen` (7), and
+  the trail traffic `hikerf` `hikerm` (17 entries each), `biker` (10), `kidgirl` `kidboy` (15) and
+  `wheeler` (10). **ElevenLabs budget** (account usage read 2026-11-29): creator tier, 6,958 of 128,620
+  characters used this month, 121,662 left, next refill 2026-12-29; the running figures quoted below are
+  as each batch was recorded. The first 22 lines of each rider are Suno speech takes, cut by
   `tools/voices.mjs` into one mono mp3 sprite per character, `public/assets/voices/<id>.mp3`,
   indexed by `voices.json`: `{ id: { file: 'voices/<id>.mp3', lines: { event: [{ t, d, text }] } } }`
   (`t`, `d` seconds into the sprite; `d` is also how long the speaker is busy). The Trooper and the Mannequin swapped voices on request ("I feel the mannequin voice and the trooper voices are reversed"): `TAKES` in `tools/voices.mjs` builds the Trooper from the deadpan-robot takes and the Mannequin from the skater-dude takes. Change a line in
@@ -379,8 +388,10 @@ edits to code the tests cover. A hook failure message is real: fix it, don't wor
 
 ## Verifying changes (read this before claiming something works)
 
-1. `npm test` covers physics, land, ragdoll, util and the stick mapping in `input.js`
-   (with faked browser globals). It cannot see anything visual.
+1. `npm test` covers the headless core (physics, land and every trail feature, ragdoll, util,
+   friends, wildlife and traffic logic, chatter, presets) and the stick mapping in `input.js`
+   (with faked browser globals); about 2 minutes. `node tools/testsum.mjs [pattern]` is the
+   cheap way to read it. It cannot see anything visual.
 2. Anything visual needs a screenshot you actually look at. This container has no GPU:
    Chromium renders with SwiftShader at well under 1 fps, so
    - always add `?frames=3` (the render loop stops after N frames) and drive the game
@@ -616,10 +627,9 @@ switchbacks that only goes down, every one a berm.
 - **Where.** On the endless trail: slots 8 and 9 (z 4000 to 4840; the trailhead 5.2 km of
   trail in, straight after the first great lake), then 32 and 33, 56 and 57 (`SW_FIRST`,
   `SW_EVERY` 24): it takes every fourth mountain and the stream after it. Slots 1 to 7 are
-  what they were. In 31 km: 7 mountains (10 before), 7 pump tracks, 52 landmarks (55), 3 fewer
-  TV towers, 81 warning signs (64), three fewer steep drops. (The counts "in the first 31 km"
-  in the sections on signs, landmarks, pump tracks and steep drops were measured before this
-  and are that much out.) **The Sidewinder ride** (`setCourse('sidewinder')`) is the
+  what they were. In z 0 to 31200 (measured 2026-11-29 with `tools/where.mjs`): 7 mountains (10
+  before), 7 pump tracks (10), 52 landmarks (60; 3 fewer TV towers), 83 warning signs, 26 short
+  steep drops (28). The other sections' counts have been brought up to date. **The Sidewinder ride** (`setCourse('sidewinder')`) is the
   same world with one more in slots 1 and 2 (z 360 to 1200) and the rider started at its
   trailhead (`place.head`, z 380); after its bottom the ordinary rotation carries on (stream,
   lake, cabin, river, great lake, the endless trail's own Sidewinder at slot 8).
@@ -650,7 +660,7 @@ switchbacks that only goes down, every one a berm.
   turns: tested), and a trailhead sign `TRAILHEAD_LEAD` 25 m past `head` (`trailheadSigns`,
   kind `trailhead`, a tutorial-sized brown panel: a switchback pictogram, SIERRA SIDEWINDER,
   "DOWNHILL · 300 FT", "BERM SWITCHBACKS"; the sixth column of the atlas's top row, `ATLAS_W` is
-  seven cells now, with the LONG STEEP sign in the seventh; solid through `signCollide`). `main.js` toasts at the trailhead ("Sierra
+  seven cells, with the LONG STEEP sign in the seventh; solid through `signCollide`). `main.js` toasts at the trailhead ("Sierra
   Sidewinder · 298 ft down in 0.9 mi · 11 switchbacks") and at the bottom.
 - **Look: Tahoe.** `granite(x, z)` is 1 on a Sidewinder's hillside. `biome` goes to
   `GRANITE_BIOME` -3 there (all pines; `terrain.js` reads a biome that low as granite and paints
@@ -774,14 +784,17 @@ only draws the ones within 170 m.
   measured as the mean over 6 m of trail. Under `HAIRPIN_RADIUS = 12` m it is a hairpin: a
   U-turn arrow and a board of chevrons instead of a curved arrow. The test holds
   `SIGN_RADIUS` to the two physics constants.
-- **Where they are.** Every mountain hairpin (five or six a mountain) and only the very
-  tightest bends of the ordinary trail, whose bends are 15 m and wider: in the first 31 km,
-  56 signs on ten mountains (5.3 per km of trail there) and 10 on everything else (9 before the great lakes ironed the wiggles in five zones; two of the 10 are in the one pump track whose bends the wander left under 16.5 m; 0.3 per km,
-  one in 3.3 km; the first at 645 m, then 790 m at the foot of the first mountain). Measured:
+- **Where they are.** Every mountain hairpin (five or six a mountain), every Sidewinder
+  switchback, and only the very tightest bends of the ordinary trail, whose bends are 15 m and
+  wider. In z 0 to 31200 (measured 2026-11-29): 83 signs, 38 on seven mountains, 35 on three
+  Sidewinders (33 hairpins, 2 sharp) and 10 on everything else (8 on ordinary trail at s 645,
+  5977, 8397, 14077, 15709, 18129, 25251, 28947, and 2 in the one pump track whose bends the
+  wander left under 16.5 m, s 23138); the first at 645 m, then 790 m at the foot of the first
+  mountain. Measured:
   the autopilot holds every ordinary bend flat out within 0.7 m of the centre line. `trailSpeed` (what the autopilot and friends slow for) was not
   used as the definition: it is infinite on all ordinary trail and has braking distance
   folded in. To sign more of the ordinary trail raise `SIGN_RADIUS` (20.8 m is what cannot
-  be held flat out at 25 mph; an estimate from the spread of bend radii is one sign every
+  be held at 25 mph, the old flat-out speed: the board now reaches 30; an estimate from the spread of bend radii is one sign every
   250 m or so, not measured).
 - One sign a corner, `SIGN_LEAD` = 30 m of trail before it begins (bends closer together
   than 35 m share one), `SIGN_OFFSET` = 1.8 m from the centre line on the outside of the
@@ -845,9 +858,10 @@ room (`LANDMARK_PERIOD` = 260 m; even slots are the place itself, odd ones the g
 | gap after a river, and at 260 m | old timber **water tower** on six stilts | 19 to 23 m |
 
 The two gaps beside a mountain have no landmark (its zone fills its slot); the one after it
-holds the pump track. In the first 31 km (43.6 km
-of trail): 60 landmarks, ten of each, one every 672 m of trail on average (249 m at the
-least, 1228 m at the most). The first of each: water tower s 269, barn 508, TV tower 1003 (its
+holds the pump track. In z 0 to 31200 (43.4 km of trail; measured 2026-11-29, after the
+Sidewinder took two slots): 52 landmarks (10 water towers, 5 barns, 7 TV towers, 10 power lines,
+10 fire lookouts, 10 turbine groups), one every 834 m of trail on average (249 m at the least,
+2543 m at the most). The first of each: water tower s 269, barn 508, TV tower 1003 (its
 compound; `?z=985`), power line 1835, fire lookout 2336, turbines 2850.
 - **A landmark is a record like a place.** `groundHeight` levels its pad (`lm.pad` = [level
   inside, gone beyond]; the pad ends before the tread, so the riding surface is untouched),
@@ -923,11 +937,12 @@ speed; `land.js` `trailBerms` / `bermStrength` / `trailPumps` / `pumpCircuitAt` 
   0..1 up the wall, 1..2 down the back) and `out.b` (its height here).
 - **Which bends** (`bermHeightFor`): on the ordinary trail a real corner (25 degrees and more,
   tighter than 32 m): four in five of those under 24 m, a third of the wider ones, 0.6 to
-  0.97 m high by tightness. In the first 31 km of z: 131 berms on the ordinary trail (58 on
-  bends under 20 m, 40 at 20 to 24 m, 33 wider; 61 left, 70 right), one every 250 m of
-  ordinary trail, the first at s 481, 582, 674 (156 before the great lakes ironed five zones
-  and the steep drops took their footprints: the one at s 320 is now a steep drop's run-up). Every bend of a pump track has one
-  (0.98 m). None before `BERM_START` (130 m: the tutorial stretch is as it was), beside water,
+  0.97 m high by tightness. In z 0 to 31200 (measured 2026-11-29): 180 berms, 121 on the
+  ordinary trail (52 on bends under 20 m, 39 at 20 to 24 m, 30 wider; 55 left, 66 right), about
+  one every 250 m of ordinary trail, the first at s 481, 582, 674; 26 in the seven pump tracks and
+  33 on the three Sidewinders. (131 before the Sidewinder took two slots, 156 before the great
+  lakes ironed five zones and the steep drops took their footprints: the one at s 320 is now a
+  steep drop's run-up.) Every bend of a pump track has one (up to 0.98 m). None before `BERM_START` (130 m: the tutorial stretch is as it was), beside water,
   on a bridge, in a cabin's yard or in a steep drop's footprint (`bermAllowed`, from the place records: never call
   `bridgeOf` or anything else that samples the ground while a table is being built).
 - **A mountain's hairpins have none.** Its tread is level across by rule
@@ -948,8 +963,8 @@ speed; `land.js` `trailBerms` / `bermStrength` / `trailPumps` / `pumpCircuitAt` 
 - **The sign decision.** `SIGN_RADIUS` is defined on the flat tread and stays: a sign warns of
   a bend, and the centre line of a bermed bend has no bank to speak of (the wall begins there),
   so the sign does not lie; the berm is the reward for riding wide. 7 of the 10 signed bends
-  off the mountains have berms. Measured on five bermed bends of 16 to 18 m with the speed held
-  at 11 m/s (as fast as the board goes): the autopilot on the centre line turns at 5.3 to
+  off the mountains have berms (counted on the earlier layout). Measured on five bermed bends of 16 to 18 m with the speed held
+  at 11 m/s (as fast as the board went then; it now reaches 13.4 before the nose drops): the autopilot on the centre line turns at 5.3 to
   5.9 m/s^2 and runs 0.5 to 0.7 m wide (the tread's edge is at 0.8); a rider steering for a
   line 1.5 m up the wall turns at 9.1 to 10.4 and holds 1.7 to 2.1 m out, under the crest.
   At 12 m/s the centre line is off the tread (0.8 to 1.2 m) and the wall still holds on three
@@ -957,12 +972,14 @@ speed; `land.js` `trailBerms` / `bermStrength` / `trailPumps` / `pumpCircuitAt` 
 - **Pump tracks** fill the gap after each mountain (the half slot landmarks leave empty): the
   zone runs from 8 m past the mountain's zone for up to 170 m of z (`makePump` reads the next
   place's reach; under 130 m of room there is none). The first is at s 1298 to 1468, 1.9 km of
-  trail in, then every 3120 m of z (about 4 km of trail): ten in the first 31 km, 181 to 201 m
-  of trail each. Inside, the wander's short wiggles give way to an S,
+  trail in, then every 3120 m of z (about 4 km of trail) except where a Sidewinder has taken the
+  mountain (a 6240 m gap): seven in z 0 to 31200 (s 1298, 7538, 10658, 13778, 20018, 23138, 26258;
+  ten before the Sidewinder), 182 to 201 m of trail each. Inside, the wander's short wiggles give way to an S,
   `x = sweep + (1 - e) wiggle + e * amp * sin(W (z - zc))`, whose period (52 to 72 m) and hand
   are searched for per zone, in a seeded order, so that no bend is tighter than 17.6 m
   (`PUMP_RADIUS`): no warning signs, and `trailSpeed` stays Infinity, so friends and
-  autopilots ride it like ordinary trail. Seven of ten keep it and nine keep 17.3 m; where the
+  autopilots ride it like ordinary trail. Five of the seven keep it and six keep 17.3 m (radii
+  18.4, 17.6, 18.5, 18.2, 17.4, 15.4, 17.6); where the
   wander itself turns tighter under the zone's ramps (the one at s 23138: 15.4 m) the gentlest
   candidate is taken and its two sharp bends get their ordinary signs. Where the long sweep is itself a bend one way, the berm
   turns are all that way.
@@ -978,7 +995,7 @@ speed; `land.js` `trailBerms` / `bermStrength` / `trailPumps` / `pumpCircuitAt` 
   (`ordinary` is 0), trees cleared 7 to 18 m either side (`pumpOpen`).
 - **The zone's grade.** A mountain's foot is anything but level (12% in places) and rollers on
   a climb stop a rider dead, so in a zone the profile is the lie of the land evened over about
-  +-66 m (`PUMP_EVEN`; ordinary trail +-40 m): 0.1 to 7.3% end to end over ten zones. One
+  +-66 m (`PUMP_EVEN`; ordinary trail +-40 m): 0.7 to 7.3% end to end over the seven zones. One
   straight line from end to end was tried: it left the tread in cuttings with banks over 1 in 1.
 - **Pumping** (`PUMP` 2.4 in `physics.js`, `sim.pumping = false` turns it off for measuring).
   Coasting gravity is symmetric, so rollers alone give nothing. On the down face of a
@@ -990,8 +1007,9 @@ speed; `land.js` `trailBerms` / `bermStrength` / `trailPumps` / `pumpCircuitAt` 
   averaged 7.65 m/s against 7.46, pumping 9% of the time. It works riding switch (tested).
   Measured: through the first pump track a 0.25 lean averages 7.9 m/s against 6.5 without
   pumping; a neutral rider entering at 6 m/s is carried through (3.2 to 7.5 m/s) where one who
-  does not pump stops after 50 m. Eight of the ten zones carry a neutral rider through; the
-  two that climb (5.4 and 7.3%) stop them on the run-in, before the rollers begin.
+  does not pump stops after 50 m. Eight of the ten zones of the earlier layout carried a neutral
+  rider through; the two that climb (5.4 and 7.3%, s 26258 and 13778, both still there) stop them
+  on the run-in, before the rollers begin. Not re-measured on the seven.
 - **The circuit** (`circuitOf`, `CIRCUIT_LAP` 86 m): beside each run-in, a stadium of two 21 m
   straights with three 0.4 m rollers each and two 7 m radius turns with 1.0 m walls (34
   degrees at the lip), joined to the trail by a spur. Its centre line keeps 9.5 m from the
@@ -1011,10 +1029,11 @@ speed; `land.js` `trailBerms` / `bermStrength` / `trailPumps` / `pumpCircuitAt` 
   (5.6 m/s) without pumping; lean 0.3 in 10.8 s (7.9 m/s); lean 0.4 in 10.6 s (8.1 m/s, 2.5 m
   up the walls, hopping the rollers). From lean 0.5 (9.7 m/s on the straights) the rider goes
   over the top of a turn most laps, lands on the grass and carries on; at full lean that ends
-  in a wipe-out within three laps. All ten spurs were ridden in at 5 m/s: no air, on tread.
+  in a wipe-out within three laps. All ten spurs of the earlier layout were ridden in at 5 m/s: no air, on tread.
 - **Beside the rest.** A steep drop never stands in a pump track (`makeSteep` treats the zone
   as taken): the ten that stood in the gap after a mountain moved on (the first from s 1345 to
-  1712) and two found no room, 28 in 31 km instead of 30, the longest gap 2540 m. Great lakes
+  1712) and two found no room, 28 in 31 km instead of 30 at the time; since the Sidewinder took
+  two slots it is 26 in z 0 to 31200, the longest gap 2616 m. Great lakes
   come before a mountain, pump tracks after: never the same gap. Wildlife's `blocked` has the
   circuits (8 m round the oval, the infield, the spur) and the berm walls, `noGo` the circuits.
   `forest.js` plants nothing in a circuit or on its spur. Pinned at the end of
@@ -1079,8 +1098,11 @@ downloaded but their voices (eight sprites, about 0.9 MB, after the title screen
   to tell you off (`P_WAITING_KAREN`). 3.5 to 3.8 m off the centre line, facing the trail; never
   before 420, within 25 m of trail of a bridge, within 6 m of water, 20 m of a cabin, 8 m of a
   landmark or in its cut, 2 m of a sign post, 40 m of a lookout, on a slope over 0.5, or where the
-  trail bends tighter than 18 m within 25 m, from 45 m before a steep drop to 25 m after it, within 20 m of a pump track or 6 m of its circuit. 22 rangers and 11 waiting hikers in the first 44 km
-  of trail (a ranger every 3.8 km: the owner asked for a third fewer, `P_RANGER` 0.37; waiting Karens keep their old roll band, `KAREN_FROM`). Set up 50 to 210 m ahead, out of sight, and not where a trunk is.
+  trail bends tighter than 18 m within 25 m, from 45 m before a steep drop to 25 m after it, within 20 m of a pump track or 6 m of its circuit. The owner asked for a third fewer rangers: `P_RANGER` 0.37
+  (was 0.55; the code comment says one per 3.8 km); waiting Karens keep their old roll band,
+  `KAREN_FROM`. Counted 2026-11-29 with `postsBetween`: in z 0 to 31200 (43.4 km of trail) 10
+  rangers (one every 4.3 km, 4 with a truck) and 11 waiting hikers; in z 0 to 100000 (151 km)
+  51 rangers, one every 3.0 km. (The earlier "22 rangers in 44 km" was before the cut.) Set up 50 to 210 m ahead, out of sight, and not where a trunk is.
 - **Lanes and passing**: everyone is a point (s, d) on the trail moving `dir * v` metres of trail
   (`trailAhead`). Oncoming and overtaking traffic keeps to the player's LEFT (oncoming people keep
   to their own right; overtakers pass on the left), a group being caught to the right; lanes right on the edge of the
@@ -1197,9 +1219,10 @@ chute / roll-in on the ordinary trail, part of the trail profile (`rawProfile` a
   a bridge or a cabin, within 70 m of a gap landmark's half-slot middle, within 56 m of a meadow's
   middle (the barn), within `STEEP_SPACING` (560 m) of the last one, where the trail bends, or
   where the land climbs beyond the lip (one on a 15% climb fell 1.1 m instead of 2). In the first
-  31 km: 30 of them, 561 to 2032 m apart (the long gaps have a mountain or a great lake in them), the first at
+  31 km (z 0 to 31200, measured 2026-11-29): 26 of them, one every 1.7 km of trail, 561 to 2616 m
+  of z apart (the long gaps have a mountain, a Sidewinder or a great lake in them), the first at
   s 353 (the far end of the first water tower's clearing, dropping toward the first meadow), then
-  1345, 2447, 3253. `ordinary(s)` is 0 in the footprint (`steepZone`): no rollers, kickers, ledges,
+  1712 (moved from 1345 by the first pump track), 2447, 3253, 5552. `ordinary(s)` is 0 in the footprint (`steepZone`): no rollers, kickers, ledges,
   rocks or roots there.
 - **How it rides** (all of them, `tests/steepdrop.test.mjs`): at 3 and 6 m/s the wheel never leaves the
   ground; from about 8 m/s the lip throws 0.45 to 0.6 s of air that lands on the transition, 4.4 to
@@ -1208,13 +1231,14 @@ chute / roll-in on the ordinary trail, part of the trail profile (`rawProfile` a
   held at 28 mph to the lip, 8 of 28 drops are wipe-outs, at 30 mph 7 (gently, with `cruise`; with
   full lean held over the lip 6 and 20, the rest of those nosedives on the face). Not retuned:
   the sign says to roll in slow; **a hop off the lip at 10 m/s is a wipe-out on about three in four** (0.8 to 0.9 s
-  of air onto the flat). The sign says to roll in slow.
+  of air onto the flat).
 - **Followers brake for it**: `steepSpeed(s)` in `physics.js` (folded into `trailSpeed`) is `V_ROLL`
   3.2 m/s from 1.5 m before the lip to the bottom, rising with distance at 1.6 m/s^2, Infinity
   beyond 60 m: both autopilots and the friends roll every steep drop and nothing else changes.
 - **The sign**: `kind: 'steep'`, a tutorial-sized brown panel (a pictogram of the tread falling
   away, STEEP, "DROP AHEAD", "ROLL IN SLOW") `STEEP_SIGN_LEAD` 26 m of trail before the lip, placed
-  by `signSpot`, a fifth column in the top row of the atlas (`ATLAS_W` is now five cells). Not in
+  by `signSpot`, the fifth column in the top row of the atlas (`ATLAS_W` is seven cells: see
+  `signs.js` for the map of columns). Not in
   `trailSigns`; `signCollide` and `signDistance` include it. A log (`groundcover.js`) lies across
   the tread on the lip, a hand proud of it (looks only: a thin dark line from the run-up), and a
   stout stake stands either side of the lip 1.7 m off the centre line (solid, like a sign post,
@@ -1353,10 +1377,11 @@ one, steer off toward it and you roll up a ramp, along it and off the far end.
   the trail profile, `treeDensity` or any other record (checked by hashing them with and without: the ranger posts and the
   animals of the first 31 km are where they were). The ground must lie near a straight line
   between the feature's two ends (a hump of 0.2 m at most, a hollow of 0.35), within 0.12 m of it at
-  the ends, under 9% along and 23% across. In the first 31 km (43.4 km of trail): 36 of them,
-  one every 1.21 km of trail (493 m at the least, 2.6 km at the most, where a mountain, a great
-  lake or a Sidewinder fills the slots between): 10 seesaws, 6 skinnies, 9 drops, 8 logs, 3 waves. The first: seesaw
-  s 421 (the first meadow, the barn behind it), skinny 1898, drop 2698, log 3329, wave 6576.
+  the ends, under 9% along and 23% across. In z 0 to 31200 (43.4 km of trail; measured 2026-11-29,
+  after the long steeps moved some): 35 of them, one every 1.24 km of trail (493 m at the least,
+  2.6 km at the most, where a mountain, a great lake or a Sidewinder fills the slots between):
+  11 seesaws, 5 skinnies, 7 drops, 8 logs, 4 waves. The first of each: seesaw s 421 (the first
+  meadow, the barn behind it), skinny 1898, drop 5362, log 5948, wave 6576.
 - **What the wheel rides** (`skillSurface`, asked by `land.js` `surfaceHeight` for anything
   further than `SKILL_NEAR` 2.5 m from the centre line; it also writes `out.deck`). The deck is
   `max(ground, line)`: the line is a straight baseline between the ground at the two ends plus the
@@ -1394,7 +1419,7 @@ one, steer off toward it and you roll up a ramp, along it and off the far end.
      skinny while running alongside it (having just fallen off it) was a wipe-out at any speed.
   The rest is the engine's own: off the side is a fall to the ground (under `MIN_AIR_SPEED`
   2.2 m/s the board is simply put down there, as off a bridge's side).
-- **How they ride** (every feature of the 31 km, `tests/skills.test.mjs`): at 3, 5 and 7 m/s,
+- **How they ride** (every feature of the 31 km as the test lists them, `tests/skills.test.mjs`): at 3, 5 and 7 m/s,
   on the line and 40% of the way to either edge, all are ridden on, over and off with no fall
   and no wipe-out, the wheel on the timber (at most 0.05 m of float at 5 m/s, 0.05 to 0.13 at 7 over the top of a
   ramp or a hump, 0.1 to 0.3 at 9; the test allows 0.1, 0.2 and, flat out, 0.45); the drop gives
@@ -1752,12 +1777,17 @@ the water's glint (`glint`: lower, or the orange sun clipped to white on the lak
 
 ## Performance budgets (measured in software, not on a GPU)
 
-Per frame at `z=420` after 3 s of riding (`renderer.info`, shadow pass included):
-Low about 155 draw calls and 1.06M triangles (0.32M of them shadows), High about 180 calls
-and 3.1M (1.0M shadows; about 0.85M is ferns, the next thing to give a far LOD). On Low a mountain measured 0.60M to 0.92M triangles and 139 to 176 draw calls (solo,
-software GL), inside the ordinary range. `groundHeight` costs about three times as much per
-call inside a mountain zone as on ordinary trail (2.6 against 0.85 microseconds in Node),
-which is what the terrain mesher pays there. Before view culling of ground cover and the shadow-only tree
+**These baseline figures are early measurements** (from before friends, wildlife, traffic,
+landmarks and the later features; not re-measured as a set): per frame at `z=420` after 3 s of
+riding (`renderer.info`, shadow pass included) Low was about 155 draw calls and 1.06M triangles
+(0.32M of them shadows), High about 180 calls and 3.1M (1.0M shadows; about 0.85M is ferns, the
+next thing to give a far LOD). The latest whole-frame figure at `z=420` is from the time-of-day
+work: Low 179 calls and 0.60M, day or sunset. Each feature section carries its own measured cost
+(with and without its group): mountains 139 to 176 calls and 0.60 to 0.92M (Low, solo),
+Sidewinder 152 to 209 and 0.90 to 1.12M, great lake +14 calls, pump track 166 to 181, long steep
++1 call, two friends about +48 calls and +62k triangles, traffic at most +8, wildlife +7 to +13.
+In Node `groundHeight` costs about 1.4 microseconds a call on ordinary trail, 2.6 in a mountain or
+Sidewinder zone, 3.1 in a pump zone (the terrain mesher pays that). Before view culling of ground cover and the shadow-only tree
 casters it was 1.42M and 4.44M. Things that blow the budget fastest: anything instanced
 around the camera without view culling (ground cover once cost more than the trees, two
 thirds of it off screen), drawing full meshes into the shadow map, alpha-tested foliage
@@ -1902,7 +1932,8 @@ and the manual is in the three.js GitHub repo (`manual/en/*.html` at tag r180 vi
   with a margin and rebuilt when the camera has turned (roll and field of view count), or
   moved, past it (`_viewMoved`). Whatever rebuilds for another reason must record the view
   it used. `tools/cullcheck.cjs` proves nothing on screen is missing.
-- The Detail row on the title screen also holds Sound, FPS and Full screen. Its preset
+- The Detail row on the title screen also holds the Time pick, FPS and Full screen (the Sound
+  button is gone, 2026-11-29). Its preset
   handler must select `button[data-q]` only: bound to every button, it saved the preset
   "undefined" and reloaded the page whenever FPS was tapped.
 - Terrain tile attributes free their CPU arrays after upload (`onUpload`); don't read
