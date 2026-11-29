@@ -364,10 +364,12 @@ async function boot() {
     if (state !== 'riding') return;
     state = 'paused';
     document.body.classList.remove('riding');
-    hud.showMenu(true, 'Paused — press P or Ride to continue.');
+    hud.showMenu(true, 'Paused — tap Ride (or press P) to continue.');
     sound.setPaused(true);
   }
   document.getElementById('start').addEventListener('click', start);
+  // touch screens have no P key: the pause button (top right) opens the menu again
+  document.getElementById('pauseBtn').addEventListener('click', pause);
   // Full screen. Where the browser has the fullscreen API (Android, iPad, desktop) a
   // button toggles it and asks for landscape. An iPhone has no such API: the only way to
   // lose Safari's bars there is to open the game from the home screen (see the manifest

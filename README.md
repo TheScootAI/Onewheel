@@ -103,7 +103,7 @@ hear; what was said shows as a subtitle under the top of the screen.
 | `C` | Cycle camera distance |
 | `Space` | Jump. Press it as the wheel meets a rock or root to bonk off it for real air; press it at the lip of a kicker or drop for more |
 | `R` | Reset onto the trail |
-| `P` / `U` / `F` | Pause / mph↔km/h / frame-rate readout (also the **FPS** button on the title screen, for phones; it always starts off) |
+| `P` / `Esc` / `U` / `F` | Pause and menu (a phone has a pause button, top right; a gamepad Start) / mph↔km/h / frame-rate readout (also the **FPS** button on the title screen, for phones; it always starts off) |
 | Touch | Two on-screen sticks. Left thumb: up/down speed. Right thumb: left/right steer. A Jump button sits on the right edge |
 | Gamepad | Left stick: up/down speed. Right stick: left/right steer. Triggers also accelerate / brake. A or RB jumps. Sticks never move the camera |
 
