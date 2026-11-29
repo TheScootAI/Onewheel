@@ -60,6 +60,8 @@ export const shared = {
   uRider: { value: new THREE.Vector4(0, -1e4, 0, 0) },
   uWake: { value: new THREE.Vector4(0, -1e4, 0, 0) },
   uRiderDir: { value: new THREE.Vector3(0, 0, 1) },
+  // where the main camera is, for shaders that run in the shadow pass (where cameraPosition is the light's)
+  uEye: { value: new THREE.Vector3() },
 };
 
 export const NOISE_GLSL = /* glsl */ `
@@ -83,6 +85,15 @@ float owNoise(vec2 p) {
  * and anything else hand-written interpolate it (or include that chunk) so that all of
  * them agree to the last constant.
  */
+/**
+ * How much less sunlit patch the canopy dapple leaves on forest ground: 0 by day (35 degrees,
+ * unchanged), up to 0.2 at a sunset. With the casters picked by where their shadow falls
+ * (forest.js, "Pop-in"), real sunset shade covers nearly all of the forest floor round the
+ * camera; a dapple as sunny as the day's then showed as a lit ring where real shadows end.
+ * Only the terrain says how open it is (owOpen), so meadows keep the day's dapple.
+ */
+export const DAPPLE_DEEPEN = 0.2 * Math.min(1, Math.max(0, (35 - TIME.sunElevation) / 26.5));
+
 export const ATMOSPHERE_GLSL =
   NOISE_GLSL +
   /* glsl */ `
@@ -91,10 +102,10 @@ const vec3 OW_FOG_SUN = ${glc(COLORS.fogSun)};
 float owSunScatter(vec3 dir) {
   return pow(max(dot(dir, OW_SUN), 0.0), ${TIME.scatter[0].toFixed(1)}) * ${TIME.scatter[1].toFixed(2)};
 }
-float owCanopyShade(vec3 p) {
+${DAPPLE_DEEPEN > 0 ? 'float owOpen = 1.0; // how open the ground being lit is (the terrain sets it; anything else counts as open)\n' : ''}float owCanopyShade(vec3 p) {
   vec2 q = (p.xz - OW_SUN.xz / OW_SUN.y * p.y) * 0.13; // slide along the sun ray to the ground
   float n = owNoise(q) * 0.62 + owNoise(q * 2.9 + 7.3) * 0.38;
-  return smoothstep(0.5, 0.74, n);
+  return ${DAPPLE_DEEPEN > 0 ? `smoothstep(0.5 + ${DAPPLE_DEEPEN.toFixed(3)} * (1.0 - owOpen), 0.74 + ${(DAPPLE_DEEPEN * 0.7).toFixed(3)} * (1.0 - owOpen), n)` : 'smoothstep(0.5, 0.74, n)'};
 }
 `;
 
@@ -103,6 +114,24 @@ float owCanopyShade(vec3 p) {
 // camera), which must stay inside that box for everything in view.
 const SHADOW_LEAD = 0.5;
 const SHADOW_FADE = [0.7, 0.95];
+
+/**
+ * How shadows are drawn round the camera, for whoever picks shadow casters (forest.js):
+ * real shadows fade into the dapple between `fade[0]` and `fade[1]` metres from the camera, so a
+ * caster whose shadow cannot reach `fade[1]` changes nothing on screen and may come and go
+ * freely; `cap` is how far up-sun casters are kept at all (the forest's casters thin away over the
+ * last 30% of that, see trees.js); `down` is the way shadows fall on the ground (unit
+ * x, z) and `tanElev` the sun's slope, so a top h metres above the ground throws h / tanElev.
+ */
+export function shadowPlan(quality) {
+  const h = Math.hypot(sunDir.x, sunDir.z) || 1e-6;
+  return {
+    fade: SHADOW_FADE.map((f) => quality.shadowRadius * f),
+    cap: quality.shadowCap,
+    down: [-sunDir.x / h, -sunDir.z / h],
+    tanElev: sunDir.y / h,
+  };
+}
 
 let patched = false;
 /** Must run once, before any material is compiled. */
@@ -247,9 +276,14 @@ export class Environment {
     sh.camera.right = R;
     sh.camera.top = R;
     sh.camera.bottom = -R;
+    // The light stands far enough up-sun that no caster in the forest's set (out to shadowCap
+    // up-sun, see shadowPlan) is behind its near plane, and sees down-sun past the shadow box.
+    // The bias is a fraction of that depth range: scaled to keep it the same in metres as when
+    // the range was 419 m, which is what it was tuned for.
+    this.sunDistance = quality.shadowCap + R + 40;
     sh.camera.near = 1;
-    sh.camera.far = 420;
-    sh.bias = TIME.shadowBias;
+    sh.camera.far = this.sunDistance + 2 * R + 20;
+    sh.bias = (TIME.shadowBias * 419) / (sh.camera.far - sh.camera.near);
     sh.normalBias = TIME.shadowNormalBias;
     sh.radius = 2.2;
     sh.camera.updateProjectionMatrix();
@@ -286,7 +320,8 @@ export class Environment {
     v.y = Math.round(v.y / texel) * texel;
     v.applyMatrix4(this._m);
     this.sun.target.position.copy(v);
-    this.sun.position.copy(v).addScaledVector(sunDir, 200);
+    this.sun.position.copy(v).addScaledVector(sunDir, this.sunDistance);
+    shared.uEye.value.copy(camera.position);
     this.sun.target.updateMatrixWorld();
   }
 }

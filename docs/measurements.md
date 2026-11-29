@@ -58,11 +58,12 @@ To measure: hide the feature's group, draw the same frame again, compare `render
 ## Time of day
 
 - **Cost**: the same draw calls and triangles (179 calls and 0.60M at z 420 on Low, either time);
-  the sky shader has one more mix and the water one more. The low sun's long shadows come from
-  the same casters (trees within the near LOD ring, 72 m on High); trees further toward the sun
-  cast nothing, so the forest floor is sunnier than a real one at dusk, and with shadows about
-  7 times as long as a tree is tall a whole stripe of shadow probably appears as a tree enters
-  the ring (stills cannot show it). No acne seen at 8.5 degrees with the sunset's bias (-0.0004,
+  the sky shader has one more mix and the water one more. The low sun's long shadows were at
+  first cast only by trees within the near LOD ring (72 m on High), and a whole stripe of shadow
+  appeared as a tree entered it: the pop-in meter measured single events covering a fifth of the
+  screen. Casters are now picked by where their shadow falls, up to `shadowCap` up-sun
+  (`docs/features/pop-in.md`), so the sunset forest floor is darker than it was and sunset costs
+  more than day (the cost table there). No acne seen at 8.5 degrees with the sunset's bias (-0.0004,
   normal 0.09), checked on flat forest ground on High only: not on a mountain slope, not close
   up on Low.
 

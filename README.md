@@ -241,7 +241,8 @@ a few seconds after you get going and every six to ten minutes; as a friend when
   horizon) with four photoscanned layers blended by biome and distance to the trail.
 - `trees.js` grows each species variant once with [ez-tree](https://github.com/dgreenheck/ez-tree);
   `forest.js` scatters them and draws them at three levels of detail (full mesh, simplified mesh,
-  baked billboard) with dithered cross-fades. `groundcover.js` scatters photoscanned ferns, grass,
+  baked billboard) with dithered cross-fades between each; shadow casters are picked by where
+  their shadow falls (far up-sun at sunset), so shadows do not pop in. `groundcover.js` scatters photoscanned ferns, grass,
   rocks, stumps, logs and roots, plus grass and flower cards.
 - `env.js` owns the sun, sky (day or sunset, `src/timeofday.js`), fog and shadow rig, and patches
   three.js shader chunks so every material fades from real shadows to a canopy dapple at distance.
@@ -280,6 +281,9 @@ Workshop), `post.js`, `quality.js`, `adapt.js` (load shedding), `util.js`.
 - `node tools/shot.cjs <url> <out.png>` takes a headless screenshot. Add `?frames=3` to the URL
   so the render loop stops, and drive the game through `window.__tf` (`run(seconds, opts)`,
   `view(from, to)`).
+- `node tools/popmeter.cjs q=high time=sunset z=660` measures pop-in: it rides the autopilot and
+  draws each frame with the streamed sets as they were and again after each update, so whatever
+  changes in between is pop (see `docs/features/pop-in.md`).
 - URL parameters: `?play` skips the menu, `?z=1600` starts further along, `?auto` rides on
   autopilot, `?q=low|medium|high|ultra` forces a preset, `?rider=<name>` forces a rider,
   `?friends=trooper,gent` picks who rides along (`?friends=` for nobody), `?controls=redwood`,

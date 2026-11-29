@@ -68,6 +68,7 @@ Brief each subagent fully, because it knows nothing else. Keep the conversation,
 | `node tools/shot.cjs <url> <out.png> [waitMs] [w] [h] [js]` | Headless screenshot with software GL |
 | `node tools/soundlevel.cjs [url]` | With the dev server running: loudness, brightness, peak and crackle of the mix at five speeds, then each of the wildlife's sounds and the trail traffic's cues (`passers`) over the mix at 7 m/s. The only check on sound there is here |
 | `node tools/sidewinder_profile.mjs [--table]` | What the Sierra Sidewinder GPX says (length, grades, turns); `--table` prints the elevation table `src/world/sidewinder.js` carries |
+| `node tools/popmeter.cjs [q=high] [time=day] [z=180] [seconds=12] [shots]` | With the dev server running (`POPURL` if not on :5173): pop-in per metre ridden, by what caused it (shadow box, terrain, forest, forest shadow casters, ground cover, places and signs, animals). See `docs/features/pop-in.md` |
 | `node tools/cullcheck.cjs [preset] [z]` | With the dev server running: nothing on screen is missing from the culled instance buffers, and none is full |
 | `node tools/testsum.mjs [pattern]` | The tests, a few lines out: failing files, test names, first error line (full log saved). Use it instead of reading `npm test` output |
 | `node tools/shotset.cjs '<views json>' --out DIR` | Many screenshots with one Vite + browser of its own (`playtest`) |
@@ -460,11 +461,22 @@ three may reuse a program compiled for a different patch.
 
 **LOD cross-fade** uses one metric everywhere (horizontal distance from the camera to
 the object's base) and complementary dither: meshes keep `hash <= fade`, impostors keep
-the rest.
+the rest. Between the full tree mesh (LOD0) and the mid LOD (LOD1) the same: LOD0 fades out
+across `p.band0` ending `CULL_MOVE` inside `p.lod0` (`uniforms0.uFade`), LOD1 keeps the
+complementary pixels there (`uFadeIn`), and the CPU puts a tree in both meshes across that
+band. The two LODs share a program but not uniforms (`barkMat0`/`leafMat0` are LOD0's).
 
 **Plants never appear in a wave.** Each plant instance has a rank and its own draw range
 (half to all of its layer's), so the ground fills in as you approach; a single shared range made
 them sprout a few metres ahead, which the owner called disappointing.
+
+**Pop-in: never hard-cut what shows, and pick shadow casters by where their shadow falls.**
+Anything entering or leaving a drawn set must dither or thin across a band, with the CPU's set
+change outside it. A tree casts if its shadow can reach the disc where shadows are drawn
+(`castsInto` in `util.js`, `shadowPlan()` in `env.js`): at sunset that is 6.7 times its height
+up-sun, so casters are capped at `quality.shadowCap` and thin away over its last 30% in the
+depth pass. Measure with `tools/popmeter.cjs`, day AND sunset, Low AND High. Details:
+`docs/features/pop-in.md`.
 
 **Sharpness is the last thing given up.** When frames are slow, `adapt.js` walks down a
 ladder: a little resolution (to 85%), then light shafts, bloom and anti-aliasing one at a
@@ -547,6 +559,11 @@ Details: `docs/features/voices.md`; recording log `docs/voices.md`.
 (the owner: "Add some animals. Deer, a bear, squirrels, etc.") `world/fauna.js` (logic), `world/critters.js`, `world/wildlife.js`; `tests/fauna.test.mjs`.
 Must not break: not colliders, never in the way; `blocked(x, z)` is the ONE predicate for where nobody is put (add a landmark's footprint there and nowhere else); animals mind the player (`riders[0]`), not the nearest rider; changing `SEED`, `minOff` / `maxOff` or `WHO` moves everybody: look at the start again.
 Details: `docs/features/wildlife.md`.
+
+### Pop-in
+(the owner: "there is too much pop in, especially from shadows. Thoughts on how to fix that? Maybe a little less foilage/flowers and trees?") `tools/popmeter.cjs`, `forest.js` (caster rule, LOD0/LOD1 fade), `trees.js` (`uFadeIn`, `uShadowCap`, `uEye`), `env.js` `shadowPlan`, `util.js` `castsInto`; `tests/shadowcast.test.mjs`.
+Must not break: casters are picked by where their shadow falls (up-sun), and enter beyond the end of the shadow-to-dapple fade; no hard LOD swap; the light stands far enough up-sun for every caster (`sunDistance`). No density was thinned for it.
+Details: `docs/features/pop-in.md`.
 
 ### Time of day
 (the owner: "The ride should be at sunset time too".) Day (default, unchanged) or Sunset. `src/timeofday.js`, `env.js`, `post.js`; `tests/timeofday.test.mjs`.

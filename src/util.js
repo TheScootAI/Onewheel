@@ -164,3 +164,20 @@ export function deepestOverlap(solids, x, z, radius, out, hit) {
   }
   return hit;
 }
+
+/**
+ * Can a thing standing at (bx, bz), whose top is `top` metres above the lowest ground it could
+ * shade, cast a shadow into the disc of radius `reach` round (px, pz)? Its shadow on the ground
+ * runs down-sun from its foot, along the unit vector (dx, dz), for top / tanElev metres, and is
+ * `width` wide either side (a crown). Shadow casters are picked with this, not by distance:
+ * at a low sun a tree's shadow reaches from far up-sun of the camera (CLAUDE.md, "Pop-in").
+ */
+export function castsInto(px, pz, reach, bx, bz, top, width, dx, dz, tanElev) {
+  const len = top > 0 ? top / tanElev : 0;
+  let t = (px - bx) * dx + (pz - bz) * dz;
+  t = t < 0 ? 0 : t > len ? len : t;
+  const ex = px - bx - dx * t;
+  const ez = pz - bz - dz * t;
+  const r = reach + width;
+  return ex * ex + ez * ez < r * r;
+}
