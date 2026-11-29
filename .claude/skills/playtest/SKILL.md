@@ -114,6 +114,15 @@ Recipes:
 - **Tutorial signs**: `L.tutorialSigns()` (LEAN, STEER, JUMP, BONK, 32 m of trail apart: see `L.tutorialSigns()[i].s`); start a run
   about 8 m before a sign (`?z=<s - 8>`) and `t.run(0.6, { speed: 2.5 })` to see it from the chase
   camera. `L.tutorialRock()` is the rock the BONK sign is for (the fourth on the tread, s 114.9).
+- **Workshop**: `t.workshop.open()` switches to it and draws one frame (it returns the resting
+  pose found: `{ angle, touches, gap }`, expect the bumper touching at about 0.31 rad);
+  `t.workshop.setRail('#8fdc2a')` (or `'character'`), `t.workshop.setBumper('#ff7a1a')` and
+  `t.workshop.orbit(yaw, pitch)` (yaw 0 is straight in front, +-1.2 at most) each draw a frame
+  too, so they work with the loop stopped by `?frames=3`. Colours must be palette hexes
+  (`PALETTE` in `boardstyle.js`). `t.workshop.style` and `.state` read back; `.close()` returns.
+  These save to `tf-board` like a real pick: clear it afterwards
+  (`localStorage.removeItem('tf-board')`) if other shots should show the default board.
+  Check 844 x 390 and 874 x 292: the panel must not clip.
 - **Steep drops**: `L.trailSteepDrops(z0, z1)` lists them (`s` the lip, `h`, `len`, `end`, `heading`):
   s 353, 1345, 2447, 3253. Friends at the lip: `const d = L.trailSteepDrops(0, 2000)[0];
   t.sim.reset(d.s - 75); t.friends.place(t.sim); t.chase.snap(t.sim);` then step
