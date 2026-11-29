@@ -138,6 +138,20 @@ export const SCRIPTS = {
   },
 };
 for (const [name, more] of Object.entries(MORE)) SCRIPTS[name].lines.push(...more);
+
+// A character's own signature line, after everything else in its sprite (so no earlier line moves): one
+// more ElevenLabs eleven_v4 take, <take>.3.mp3, in the same voice as its continuation take (EL_VOICES).
+// The owner: "Rootbeer has a catch phrase. 'I am Rootbeer...Rootbeer Float. Get it?'" Only Rootbeer
+// has one; chatter.js says it (event 'catchphrase') for whoever has the line. `keep` is the longest
+// pause kept inside the line (tighten): the comic beat after the first "Rootbeer" is the joke.
+export const SIGNATURE = {
+  rootbeer: { event: 'catchphrase', line: 'I am Rootbeer... Rootbeer Float. Get it?', keep: 0.6 },
+};
+for (const [name, sig] of Object.entries(SIGNATURE)) {
+  SCRIPTS[name].events = [...EVENTS, sig.event];
+  SCRIPTS[name].keep = { [SCRIPTS[name].lines.length]: sig.keep };
+  SCRIPTS[name].lines.push(sig.line);
+}
 SCRIPTS.parkranger = { style: 'stern American park ranger shouting at a rider, firm, not cruel (ElevenLabs "Declan Sage", eleven_v4)', lines: SHOUTS.ranger };
 SCRIPTS.karen = { style: 'shrill indignant entitled hiker, comedic, over the top (ElevenLabs "Jen Frankie - Entitled & Spoiled", eleven_v4)', lines: SHOUTS.karen };
 const PASSER_STYLE = {
@@ -164,8 +178,8 @@ const PEAK = 0.89; // ...but never over -1 dBFS
 
 const PAUSE_MAX = 0.22; // s: Suno leaves a second or more between a line's phrases; shorten that
 
-/** Shorten every pause inside a line (a stretch 30 dB under the line's peak) to PAUSE_MAX. */
-export function tighten(seg) {
+/** Shorten every pause inside a line (a stretch 30 dB under the line's peak) to `pauseMax` (PAUSE_MAX). */
+export function tighten(seg, pauseMax = PAUSE_MAX) {
   const win = Math.floor(0.01 * SR);
   let peak = 0;
   for (const v of seg) peak = Math.max(peak, Math.abs(v));
@@ -176,7 +190,7 @@ export function tighten(seg) {
     for (let k = i; k < Math.min(seg.length, i + win); k++) e += seg[k] * seg[k];
     quiet.push(e / win < floor);
   }
-  const keep = Math.round(PAUSE_MAX / 0.01);
+  const keep = Math.round(pauseMax / 0.01);
   const out = [];
   let run = 0;
   quiet.forEach((q, w) => {
@@ -240,7 +254,7 @@ function build(dir, name, out) {
       // never reach into the neighbours' words
       const lo = Math.max(l.start - PRE, i ? (got[i - 1].end + l.start) / 2 : 0);
       const hi = Math.min(l.end + POST, i < got.length - 1 ? (l.end + got[i + 1].start) / 2 : pcm.length / SR);
-      lines.push(tighten(pcm.slice(Math.floor(lo * SR), Math.ceil(hi * SR))));
+      lines.push(tighten(pcm.slice(Math.floor(lo * SR), Math.ceil(hi * SR)), s.keep?.[lines.length]));
     });
   }
   // A single line can be redone without touching the rest: <name>.patch<i>.mp3 and
@@ -276,7 +290,7 @@ function build(dir, name, out) {
     pieces.push(new Float32Array(Math.floor(GAP * SR)), seg);
     const entry = { t: +at.toFixed(3), d: +(seg.length / SR).toFixed(3), text: s.lines[i] };
     if (PASSERS[name]) segs[s.lines[i]] = entry;
-    else (index[STRANGERS[name] ?? EVENTS[i]] ||= []).push(entry);
+    else (index[STRANGERS[name] ?? (s.events ?? EVENTS)[i]] ||= []).push(entry);
     at += seg.length / SR + GAP;
   });
   // a passer-by's lines, per mode in LINES order (item i is variant i)

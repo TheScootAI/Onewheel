@@ -265,6 +265,10 @@ after big air, "Nice bonk!" on a clean bonk, a warning when you are deep in push
 "Hey, wait up!" if you leave one behind. Everybody yelps when they crash, and you get a "hup!"
 or a "woohoo!" of your own even riding solo. It stays sparse so the trail is still what you
 hear; what was said shows as a subtitle under the top of the screen.
+Rootbeer has a catch phrase: "I am Rootbeer... Rootbeer Float. Get it?" Ride as him and he says it
+a few seconds after you get going, then again every six to ten minutes; bring him along as a friend
+and he says it when he first catches up with you (or about half a minute in), then every five to
+eight minutes. Nobody else says it.
 
 ## Controls
 

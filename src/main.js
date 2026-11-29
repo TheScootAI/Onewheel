@@ -389,7 +389,7 @@ async function boot() {
   };
 
   // --- voices: what chatter.js hears about, and playing what it decides
-  const chatState = { riding: false, player: '', friends: ['', ''], dist: [Infinity, Infinity], down: [false, false], ponder: [false, false] };
+  const chatState = { riding: false, player: '', friends: ['', ''], dist: [Infinity, Infinity], down: [false, false], ponder: [false, false], speed: 0, crashed: false, gap: [0, 0] };
   const said = [{ state: 'lead', chased: false, ponder: '' }, { state: 'lead', chased: false, ponder: '' }]; // per friend slot: what was last seen
   let lipDrop = null; // the steep drop the friends last stood (or were pulling up) at ...
   let lipCheered = null; // ... and the one the player was last cheered down
@@ -399,10 +399,14 @@ async function boot() {
     const pb = bodyOf(rider, sim);
     chatState.riding = state === 'riding';
     chatState.player = riderChoice;
+    // (for the catch phrase: chatter.js CATCH)
+    chatState.speed = Math.abs(sim.v);
+    chatState.crashed = sim.crashed || rider.fall.active || respawning;
     friends.slots.forEach((slot, i) => {
       const b = slot.buddy;
       const p = bodyOf(slot.rider, b.sim);
       chatState.friends[i] = slot.name;
+      chatState.gap[i] = b.gap;
       chatState.dist[i] = slot.name ? Math.hypot(p.x - pb.x, p.z - pb.z) : Infinity;
       chatState.down[i] = b.state === 'down';
       const was = said[i];
