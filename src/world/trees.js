@@ -192,8 +192,9 @@ function patchTree(shader, uniforms, leaf, lit) {
   if (!lit) {
     // A caster near the edge of the caster set thins to a line about its trunk, so its shadow
     // narrows away instead of vanishing when the tree leaves the set. (Sinking it into the
-    // ground was tried: a 150 m low-sun shadow then drew back several metres for every metre
-    // ridden, which reads as the ground's shadows sliding about.)
+    // ground instead makes a 150 m low-sun shadow draw back several metres for every metre
+    // ridden; thinning moves its edges by centimetres. How much moves at all is set by the
+    // cap: keep quality.shadowCap at 120 m or more, see docs/features/pop-in.md.)
     shader.vertexShader = shader.vertexShader.replace('#include <project_vertex>', `transformed.xz *= 1.0 - smoothstep(uShadowCap.x, uShadowCap.y, distance(owOriginW.xz, uEye.xz));\n#include <project_vertex>`);
     return;
   }

@@ -24,6 +24,9 @@ pair of the five worst. Software GL: 3 to 25 s a step, so 12 s of riding is 4 to
   | Low, sunset, meadow | 431 | 588 | 82 (animals 68) |
   | High, day, meadow | 241 | 6 | 48 (animals 33) |
 
+  **On High, the owner's preset, the biggest measured pop was the LOD0 to LOD1 swap**, not
+  shadows (26 px/m of shadow pop by day, 295 at sunset): a crown changing its leaves reads as
+  its light and shade jumping. Shadow pop dominated on Low and at sunset.
   Terrain tile swaps, ground cover (its rank fade works), places, signs and the shadow box's
   own movement were all near nothing. Two causes, both in `forest.js`:
   1. **Shadow casters were "every tree within the mid-LOD ring"** (`p.lod1`, 72 m on High, 40 m
@@ -47,15 +50,30 @@ pair of the five worst. Software GL: 3 to 25 s a step, so 12 s of riding is 4 to
   2. **The cap, never a hard cut.** At sunset that reaches 200 m up-sun, so casters are kept to
      `quality.shadowCap` (120, 150, 180, 220 m) and over its last 30% a caster thins to a line
      about its trunk in the depth pass (`uShadowCap`, `uEye` in `trees.js`), so its shadow
-     narrows away. Sinking it into the ground instead was tried: a 150 m shadow then drew
-     back several metres per metre ridden (the meter counted that as 549 px/m of "shadow box",
-     where `uEye` moves). Starting the thinning at half the cap moved more trees at once and
-     was worse (7491 px for one step against 8 at 70%). The light stands `shadowCap +
+     narrows away. The thinning is continuous, but it is still change the camera did not
+     cause, and the meter counts it under "shadow box" (where `uEye` moves). **The cap decides
+     how much of it there is, not the way the caster shrinks**: on Low at sunset, sinking the
+     caster into the ground gave 64 px/m with the cap at 120 m and 549 with it at 100; thinning
+     it gave 65 at 120 and about 1200 at 100 (a 26 m probe). Below about 120 m the thinning zone
+     holds the trees whose long shadows fall right round the camera. Thinning was kept because
+     a sinking tree's 150 m shadow draws back several metres per metre ridden, where a thinning
+     one narrows by centimetres. Starting the thinning at half the cap moved more trees at once
+     and was worse (7491 px for one step against 8 at 70%). The light stands `shadowCap +
      shadowRadius + 40` m up-sun so no caster is behind its near plane; the bias is scaled to
      keep it the same in metres as with the old 419 m depth range.
-  3. **LOD0 to LOD1 cross-fade** with complementary dither (see "LOD cross-fade").
+  3. **LOD0 to LOD1 cross-fade** with complementary dither (see "LOD cross-fade" in `CLAUDE.md`).
   4. **Cheaper casters**: `shadowLeaves` is a sixth of the cards at 2.35 times the size (was a
      quarter at 1.9; about the same cover), because the rule picks many more trees at sunset.
+  5. **A darker dapple on forest ground at a low sun** (`DAPPLE_DEEPEN` in `env.js`, 0 by day so
+     the day's shader text is unchanged; `owOpen`, set by the terrain from its openness, so
+     meadows keep the day's dapple). With the new casters real sunset shade covers nearly all
+     of the forest floor near the camera, and the old dapple beyond the shadow fade showed as a
+     lit band 25 to 45 m out (seen from 6 m up looking 45 m ahead, `t.view`): the meter cannot
+     see it, it is a fade by distance, not a set change.
+- **Mountain climb** (Low, sunset, z 930): 914 -> 615 px/m, but 552 of the 615 is the far casters
+  thinning (`uEye`): up-sun trees stand high above the trail there, so more of them are in the
+  thinning zone. No single event over 3300 px, edges of long shadows narrowing; before, the
+  forest's hard pops reached 17,000.
 - **After** (same runs): all changed pixels per metre ridden, before -> after
 
   | | before | after | what is left |
@@ -85,7 +103,9 @@ pair of the five worst. Software GL: 3 to 25 s a step, so 12 s of riding is 4 to
   646 (`forest.stats.shadow`; `stats.shadowFull` counts casters dropped for a full buffer: 0).
   The LOD0 to LOD1 band costs about 23k colour triangles on Low (LOD0 is held to the same
   distance as before; the mid LOD is drawn across the band). The shadow pass is depth only,
-  but phones are vertex-bound there: if Low at sunset is too slow, lower its `shadowCap`.
+  but phones are vertex-bound there. Lowering `shadowCap` below about 120 m to save it brings
+  the sliding back (see the cap above): thin the caster geometry (`shadowLeaves`) instead.
+  Medium and Ultra were not measured.
 - **Rules**: never hard-cut anything that shows: dither or shrink across a band, and put the
   CPU's set change outside the band; pick shadow casters by where their shadow falls, not by
   distance from the camera; casters enter beyond the end of the shadow fade; check day AND

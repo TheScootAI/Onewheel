@@ -85,6 +85,15 @@ float owNoise(vec2 p) {
  * and anything else hand-written interpolate it (or include that chunk) so that all of
  * them agree to the last constant.
  */
+/**
+ * How much less sunlit patch the canopy dapple leaves on forest ground: 0 by day (35 degrees,
+ * unchanged), up to 0.2 at a sunset. With the casters picked by where their shadow falls
+ * (forest.js, "Pop-in"), real sunset shade covers nearly all of the forest floor round the
+ * camera; a dapple as sunny as the day's then showed as a lit ring where real shadows end.
+ * Only the terrain says how open it is (owOpen), so meadows keep the day's dapple.
+ */
+export const DAPPLE_DEEPEN = 0.2 * Math.min(1, Math.max(0, (35 - TIME.sunElevation) / 26.5));
+
 export const ATMOSPHERE_GLSL =
   NOISE_GLSL +
   /* glsl */ `
@@ -93,10 +102,10 @@ const vec3 OW_FOG_SUN = ${glc(COLORS.fogSun)};
 float owSunScatter(vec3 dir) {
   return pow(max(dot(dir, OW_SUN), 0.0), ${TIME.scatter[0].toFixed(1)}) * ${TIME.scatter[1].toFixed(2)};
 }
-float owCanopyShade(vec3 p) {
+${DAPPLE_DEEPEN > 0 ? 'float owOpen = 1.0; // how open the ground being lit is (the terrain sets it; anything else counts as open)\n' : ''}float owCanopyShade(vec3 p) {
   vec2 q = (p.xz - OW_SUN.xz / OW_SUN.y * p.y) * 0.13; // slide along the sun ray to the ground
   float n = owNoise(q) * 0.62 + owNoise(q * 2.9 + 7.3) * 0.38;
-  return smoothstep(0.5, 0.74, n);
+  return ${DAPPLE_DEEPEN > 0 ? `smoothstep(0.5 + ${DAPPLE_DEEPEN.toFixed(3)} * (1.0 - owOpen), 0.74 + ${(DAPPLE_DEEPEN * 0.7).toFixed(3)} * (1.0 - owOpen), n)` : 'smoothstep(0.5, 0.74, n)'};
 }
 `;
 
