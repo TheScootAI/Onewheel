@@ -8,6 +8,7 @@ import { buildPrototypes, texturesReady } from './world/trees.js';
 import { downloads, fileName } from './downloads.js';
 import { Water } from './world/water.js';
 import { Structures } from './world/structures.js';
+import { GreatLakes } from './world/greatlake.js';
 import { Signs } from './world/signs.js';
 import { Landmarks } from './world/landmarks.js';
 import { Wildlife } from './world/wildlife.js';
@@ -127,6 +128,7 @@ async function boot() {
   const cover = new GroundCover(scene, { grassCard: await grassCardTexture }, quality);
   const water = new Water(scene, quality);
   const structures = new Structures(scene);
+  const greatLakes = new GreatLakes(scene, structures.material); // the great lakes' water, boats, dock and birds
   const signs = new Signs(scene); // warning signs before the sharp bends (land.js trailSigns)
   // deer, a bear, squirrels...: who is where is world/fauna.js; nothing to download, not colliders
   const wildlife = new Wildlife(scene, forest, quality);
@@ -138,7 +140,7 @@ async function boot() {
 
   // --- rider + board
   const landmarks = new Landmarks(scene, structures.material, quality, renderer); // TV towers, barns, pylons... (land.js trailLandmarks)
-  const sim = new BoardSim([forest, cover, structures, signs, landmarks], startS);
+  const sim = new BoardSim([forest, cover, structures, signs, landmarks, greatLakes], startS);
   const board = makeBoard();
   scene.add(board);
   const rider = new Rider();
@@ -632,6 +634,7 @@ async function boot() {
     cover.update(camera, sync);
     water.update(camera, sync);
     structures.update(camera);
+    greatLakes.update(camera, shared.uTime.value, sim);
     signs.update(camera);
     landmarks.update(camera);
     wildlife.update(camera);
@@ -743,7 +746,7 @@ async function boot() {
 
   // test / debug hooks (see tools/shot.cjs)
   window.__tf = {
-    sim, rider, friends, chase, camera, sound, chatter, hud, forest, cover, water, signs, landmarks, renderer, auto, input, adaptive, applyLevel,
+    sim, rider, friends, chase, camera, sound, chatter, hud, forest, cover, water, signs, landmarks, greatLakes, renderer, auto, input, adaptive, applyLevel,
     /** draw one frame from a free camera at `from` looking at `to` ([x, y, z] each) */
     view(from, to) {
       camera.position.fromArray(from);

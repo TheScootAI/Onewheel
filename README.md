@@ -50,6 +50,15 @@ title screen has a **Full screen** button instead.
 
 ### Places
 
+About 3.6 km in (and every 6 km after) the trail comes to a **great lake**: eight hectares of
+water lying across the route, with an island. The trail swings out along the shore and rides
+round the lake's end in one long wide arc, the water on the inside the whole way: past a dock
+with a rowboat tied to it, reeds and lily pads, ducks and geese that paddle off as you pass, a
+sand beach with a boat pulled up, a sailboat going round the island, somebody fishing, and a
+log cabin with a fire ring and a canoe rack. Ride into the water and you swim. (The trail
+never doubles back, so it goes round the end of the lake, about a third of a circle, not all
+the way round it.)
+
 Every half a kilometre or so the trail arrives somewhere: an open meadow to ride out
 into, a stream to cross on a plank bridge, a lake it skirts along the shore, a river
 past a log cabin in its clearing, a river under a long wooden bridge. Ride into the water

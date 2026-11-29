@@ -19,11 +19,14 @@ test('there is somewhere to arrive at every few hundred metres, and the start is
     assert.ok(gap > PLACE_PERIOD - 70 && gap < PLACE_PERIOD + 70, `gap ${gap.toFixed(0)} m`);
   }
   // the rotation comes round every six places: each kind turns up three or four times in 12 km
-  for (const type of ['meadow', 'mountain', 'stream', 'lake', 'cabin', 'river']) {
+  for (const type of ['mountain', 'stream', 'lake', 'cabin', 'river']) {
     const n = PLACES.filter((p) => p.type === type).length;
     assert.ok(n >= 3, `${n} ${type}s in 12 km`);
   }
-  assert.ok(lakes.length >= 4 && meadows.length >= 4);
+  // ... but every second meadow (slots 7, 19, ...) is a great lake instead: tests/greatlake.test.mjs
+  assert.equal(PLACES.filter((p) => p.type === 'greatlake').length, 2);
+  assert.deepEqual(PLACES.filter((p) => p.type === 'greatlake').map((p) => p.k), [7, 19]);
+  assert.ok(lakes.length >= 4 && meadows.length >= 2);
 });
 
 test('a meadow is open ground either side of the trail', () => {

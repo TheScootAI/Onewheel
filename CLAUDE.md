@@ -24,7 +24,7 @@ Brief each subagent fully, because it knows nothing else. Keep the conversation,
 | Command | What it does |
 | --- | --- |
 | `npm run dev` | Vite dev server on :5173 |
-| `npm test` | Headless tests (physics, jumping, places, world, mountains, landmarks, wildlife, ragdoll, friends, voices, warning signs, input mapping, load shedding). About 5 to 8 seconds. |
+| `npm test` | Headless tests (physics, jumping, places, world, mountains, landmarks, great lakes, wildlife, ragdoll, friends, voices, warning signs, input mapping, load shedding). About 5 to 8 seconds. |
 | `npm run build` | Production build into `dist/` (what GitHub Pages serves) |
 | `npm run build:artifact` | Build for the claude.ai artifact: body-only `dist/artifact.html` + `dist/artifact-files.json` |
 | `node tools/shot.cjs <url> <out.png> [waitMs] [w] [h] [js]` | Headless screenshot with software GL |
@@ -239,6 +239,8 @@ src/
     groundcover.js   scanned props + grass / flower cards, per 12 m cell
     water.js         water surfaces laid over what land.js carves, per 32 m cell
     structures.js    what people built at the places: bridges, log cabins, a mountain's lookout (instanced boxes and logs)
+    lakeplan.js      what stands, floats and paddles at a great lake, where, and where each moving thing is at time t (no three.js; tested)
+    greatlake.js     draws a great lake: one sheet of water, the sand, dock, boats, sails, birds, reeds, its cabin
     signs.js         trail signs: the warnings before sharp bends and the tutorial signs at the start (land.js trailSigns / tutorialSigns; canvas-painted faces, no downloads)
     landmarks.js     what shows from far off: TV tower, barn, power line, fire lookout, wind turbines, water tower (land.js trailLandmarks; baked boxes and cylinders, a far-draw fog of their own, no downloads)
     fauna.js         wildlife logic: who lives in each 40 m of trail, and each animal's state machine (no three.js; tested)
@@ -262,7 +264,7 @@ public/assets/       ground/ props/ rider/ structures/ grass_card.webp  (generat
 ## Rules that keep it working
 
 **Headless-testable core.** `util.js`, `world/land.js`, `world/fauna.js`, `rider/physics.js`, `rider/buddy.js`,
-`rider/dims.js`, `rider/ragdoll.js` and `chatter.js` must not import three.js or touch the DOM. The
+`rider/dims.js`, `rider/ragdoll.js`, `world/lakeplan.js` and `chatter.js` must not import three.js or touch the DOM. The
 tests and the autopilot depend on that.
 
 **One world function.** Physics, meshing and placement all sample `land.js`. Never give
@@ -271,7 +273,7 @@ everything is generated per cell from a seeded RNG and cached in a `CellCache`.
 
 **Places** (`land.js`: `placeAt`, `trailPlaces`, `PLACE_PERIOD`) are somewhere to arrive at
 every 520 m of trail, in a fixed rotation: meadow, mountain, stream, lake, cabin, river
-(`PLACE_ORDER`). A place is a small record of numbers that everything reads: the trail
+(`PLACE_ORDER`); every second meadow (slot 7, 19, ...) is a great lake instead (see "Great lakes"). A place is a small record of numbers that everything reads: the trail
 profile levels itself beside water (`flat`), a mountain's record carries its ridge and
 lookout, `groundHeight` cuts and fills the bed and
 builds the rim, `treeDensity` opens the meadow and clears the shore, `waterAt` gives the
@@ -369,6 +371,95 @@ record has `s0, k, side, half, top` (metres climbed), `level` (crest height), `x
   5. The first mountain is not enough of a test: `tests/mountain.test.mjs` checks the
      geometric rules on every mountain in the first 30 km.
 
+**Great lakes** (the owner, of the small lake: "I didn't feel like it was a lake. I thought it
+was just a river for a short stretch. Leave that as it is and add a new large lake to go around
+with the items"; `land.js` `greatLake(k)` / `trailGreatLakes`, `world/lakeplan.js`,
+`world/greatlake.js`, pinned by `tests/greatlake.test.mjs`). The small `lake` place is untouched.
+- **The honest limit.** The trail is `x = f(z)`: it cannot circle anything. What it does is
+  what a shore path does at the END of a lake. The lake lies ACROSS the route (7.5 to 8.1 ha:
+  about 390 m across the route by 200 to 250 m along it, so it fits one 520 m slot); the trail
+  swings out to one side along the near shore (a leg 57 to 62 degrees off the z axis by design,
+  under 70 measured), sweeps round the lake's end in one wide arc and comes back along the far
+  shore. Measured on the 13 lakes of the first 80 km, on the composed trail, not the design:
+  the arc (the stretch that keeps turning one way) turns 113 to 122 degrees and is 171 to 257 m
+  of trail; its tightest point is 43 to 65 m radius depending on the lake (74 to 86 m by design;
+  the line it is added to bends too); the tread follows the shore 7 to 12 m from the water for
+  223 to 300 m with the lake on the inside all the way. The first (s0 3640): 115 degrees, 249 m,
+  60 m radius at the tightest, 223 m along the shore, 7.7 ha, swinging out 135 m to the -x side;
+  625 m of trail in its 500 m of z. (The test's bounds are a little wider than these.) It reads
+  as riding round the end of a big lake, not as a lap of it.
+- **Where.** Slot 7 and every twelfth after (`GL_FIRST`, `GL_EVERY`): `s0` = 3640, 9880,
+  16120... exactly (no jitter), one every 6.24 km. It takes every second meadow's slot; slots
+  1 to 6 are what they were, and the slot after a great lake is always a mountain.
+- **The trail in the zone** (`s0 ± 250`, `GL_HALF`): the wander's two long swings give way to a
+  cubic joining them at both ends (position and slope), its short wiggles are ironed out inside
+  ±150 as on a mountain, and the detour is a bulge added to that line: a table (`g.X`, `g.D`,
+  0.5 m) made by integrating a curvature profile along the trail (entry bend, leg, main arc,
+  leg, exit bend, each eased into the next over `GL_RAMP` 30 m), read with a cubic so `trailDX`
+  is the exact slope of `trailX`. Per lake (seeded): side, arc radius, leg angle and length,
+  lake length and width, island. Plain `nearestTrail` holds there (worst 0.1 m within 8 m).
+  No bend is sharp enough for a sign; `wanderOnly` still calls it wander, which the minimum
+  radius test keeps true, so riders do not slow.
+- **The shore** is laid out in world space about `(xc, s0)` (`u` across the route, + toward the
+  bulge; `v` along it): the trail's own line moved `GL_GAP` 7 m (to 11.5, wavering) to the
+  inside, a wavering bank either side, a round far end, corners rounded (`rmax`), minus an
+  island 60 to 115 m from the arc's apex. **The distance to the trail is a search along it, far
+  too slow for `groundHeight`**: the signed distance is worked out once per lake on a 4 m grid
+  (`glGrid`, about 46 ms in Node, once, when the lake first comes within range of the terrain;
+  at 2 m it was 106 ms) and read bilinearly (`glWater`). `groundHeight` in the zone costs 1.0
+  microseconds a call against 0.7 to 0.8 outside. Because the shore is built from the trail's
+  line plus a gap, the tread can never be in the water.
+- The tread is level along the shore, 0.8 m over the water (`flat` = [120, 128]); the level is
+  midway between the land at the two ends of the zone, or a ramp was 22%. The place record has
+  `side, xc, bulge, len, level, water, depth, island {x, z, r}, beach {x, z, r}, dock {s, x, z,
+  ux, uz}, cabin {cx, cz, yaw, w, d, level}, fire {x, z}`. `waterAt` also writes `out.shelf`
+  (the beach: bank and bed shelve at about 0.1 instead of 0.6 / 0.45, so a board can ride the
+  wet edge), `out.isle` (the island is a mound whatever the land was) and `out.great`.
+  `cabinDistance` covers the lake's cabin and its fire ring; `treeDensity` puts trees on the
+  island and none on the sand or through the dock. The cabin is not in `trailCabins`.
+- **The far-range rule for water.** `water.js` is a mesh per 32 m cell at 1 m a vertex: eighty
+  draws and 160k triangles for a lake this size. A great lake is ONE sheet (`buildSheet`): 8 m
+  blocks of two triangles where it is deep on every side, 2 m quads only in blocks the shore
+  runs through. `Water.buildCell` skips cells where `out.great` is set.
+  The two must never overlap (the material is transparent with no depth write). The sheet uses
+  `makeWaterMaterial(true)`: calmer normals, a thin dark bank line instead of a broad one, sun
+  glitter. **Fog decides what is seen**: on Low the haze has 80% of anything at 150 m, so the
+  island and the opposite bay shore are kept inside about 115 and 180 m and the lake's length
+  is left to vanish. `env.js` thins the haze by `LAKE_LIFT` 0.36 where `lakeOpen(x, z)` says
+  open water is near (as `HAZE_LIFT` up a mountain, and no more, for the same reason).
+- **The items** (`lakePlan(place)`, drawn by `GreatLakes`): a 17 m dock with a T head on posts
+  to the bed and a lifebuoy at its foot, on the way in (58 m of trail before the apex); three
+  rowboats (tied alongside, adrift, pulled up on the sand), a canoe adrift and two on a rack,
+  a fishing boat at anchor with an angler, a sailboat going round the island; ducks and geese
+  (19: four flocks paddling, three geese on the sand; they swim off or take to the water when
+  the rider comes within 11 to 15 m, a nudge, nothing simulated); reeds and lily pads in the
+  shallows away from the beach; a sand patch on the beach; a log cabin 13 to 15 m back on the
+  outside of the trail on the way out, facing the water, with a fire ring, log benches and the
+  canoe rack. `boatAt(b, t)` / `birdAt(f, i, t)` are pure functions of game time. Solids
+  (`plan.solids`: dock posts and its landward end, the buoy post, the beached boat, benches,
+  the fire ring, rack posts; plus the cabin's walls) are in `lakeCollide`, crash cause `cabin`;
+  nothing solid is within 2 m of the centre line. Nobody rides the dock (no riding surface).
+- **Drawing**: per lake the sheet, the sand, timber boxes and logs (the shared timber material),
+  painted boxes, lily discs, hulls, sails, birds, and the cabin's meshes,
+  each with a bounding sphere, built within 520 m of z and dropped beyond 600; what moves is
+  about 60 matrices a frame, only within 330 m. One hull shape is stretched into every boat.
+  Measured on Low (software GL, solo, shadow pass included) by hiding `greatLakes.group` and
+  drawing the same frame again, coming up to the beach with the dock behind: +14 draw calls and
+  +21k triangles (166 calls and 0.80M with, 152 and 0.77M without). Whole frames: mid-arc solo
+  160 and 0.69M; with two friends arriving 217 and 1.10M; High with friends 256 and 2.07M.
+- Lessons: (1) adding the bulge to the whole wander gave arcs of 32 m radius where 80 was
+  designed, and a bridge cubic fitted to the wander WITH its wiggles took their slope (up to
+  1.5) into the zone: bridge the long swings only, iron the wiggles. **Scan every lake, not the
+  first.** (2) `offTrail` is no distance inside a bulge (the same-z point of a 60 degree leg is
+  far along it): the shore uses the true distance to the trail, baked. (3) The record cache
+  evicts: compare records by `k`, not identity. (4) A patch drawn proud of the ground
+  (polygon offset) also draws over anything lying within a few cm of it: the beached boat sits
+  10 cm up. (5) A pale boat on sand is a ring of gunwale. (6) Fixed offsets for things afloat
+  landed one boat on a shore on the lake at 34.8 km: `afloat()` finds the nearest deep water.
+- Not verified here: frame rate on a phone; how the glitter and the haze read on a real screen.
+  The chase camera looks along the trail, so the open water is to one side of the picture; the
+  widest views are from the beach at the apex and on the way out past the cabin.
+
 **Warning signs** ("when there is a sharp corner add a trail sign so I know to slow down";
 `land.js` `trailBends` / `trailSigns` / `signCollide`, drawn by `world/signs.js`, pinned by
 `tests/signs.test.mjs`). One shape, in `land.js`: where the bends are, where each sign stands,
@@ -381,7 +472,7 @@ only draws the ones within 170 m.
   `SIGN_RADIUS` to the two physics constants.
 - **Where they are.** Every mountain hairpin (five or six a mountain) and only the very
   tightest bends of the ordinary trail, whose bends are 15 m and wider: in the first 31 km,
-  56 signs on ten mountains (5.3 per km of trail there) and 9 on everything else (0.3 per km,
+  56 signs on ten mountains (5.3 per km of trail there) and 8 on everything else (9 before the great lakes ironed the wiggles in five zones; 0.3 per km,
   one in 3.3 km; the first at 645 m, then 790 m at the foot of the first mountain). Measured:
   the autopilot holds every ordinary bend flat out within 0.7 m of the centre line. `trailSpeed` (what the autopilot and friends slow for) was not
   used as the definition: it is infinite on all ordinary trail and has braking distance
@@ -443,7 +534,7 @@ room (`LANDMARK_PERIOD` = 260 m; even slots are the place itself, odd ones the g
 | Where | What | How far from the tread |
 | --- | --- | --- |
 | a mountain's crest | **TV tower** (the showpiece): a 140 m guyed lattice mast in orange and white bands with a 14 m antenna, panel antennas, microwave drums, red lights; a fenced gravel compound with a gate and an equipment hut | 17 to 19 m (the fence 9 m) |
-| a meadow | red gambrel **barn** with white trim, a silo and a rail paddock | 28 to 34 m |
+| a meadow (every second meadow is a great lake now, so about half as many barns: five in 31 km) | red gambrel **barn** with white trim, a silo and a rail paddock | 28 to 34 m |
 | gap after a stream | **power line**: four lattice pylons 125 m apart, five sagging wires, a cut through the forest | the pylon ahead 21 to 26 m |
 | gap after a lake | **fire lookout**: a glazed cab with a green roof on timber legs, stairs zigzagging up inside | 19 to 23 m |
 | gap after a cabin | three **wind turbines** (46 m hub, 22 m blades, turning) on an open hillside | 46 to 84 m |
