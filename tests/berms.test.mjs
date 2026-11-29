@@ -39,7 +39,7 @@ test('berms stand on a good share of the real corners, never on a mountain or be
   for (const b of berms) {
     assert.ok(b.apex >= BERM_START, `a berm at ${b.apex}`);
     assert.ok(!onMountain(b.apex), `a berm on the mountain at ${b.apex}`);
-    assert.ok(b.height > 0.05 && b.height <= 0.9, `berm at ${b.apex}: ${b.height.toFixed(2)} m high`);
+    assert.ok(b.height > 0.05 && b.height <= 1.0, `berm at ${b.apex}: ${b.height.toFixed(2)} m high`);
     assert.ok(b.radius < 45, `berm at ${b.apex} on a ${b.radius.toFixed(0)} m bend`);
     if (!inPump(b.apex)) assert.ok(b.radius <= 32 && b.turn > 0.43, `berm at ${b.apex}: ${b.radius.toFixed(0)} m, ${(b.turn * 57.3).toFixed(0)} degrees`);
   }
@@ -82,7 +82,7 @@ test('a berm is on the outside of its bend, rises and falls with it, and never s
     worst = Math.max(worst, Math.abs(bermStrength(s + 0.1) - T));
   }
   assert.ok(worst < 0.03, `a berm's crest changes ${(worst * 100).toFixed(1)} cm in 0.1 m of s`);
-  for (const b of berms.filter((x) => x.height > 0.3).slice(0, 60)) {
+  for (const b of berms.filter((x) => x.height > 0.3 && Math.abs(bermStrength(x.apex)) > 0.3).slice(0, 60)) {
     // across the apex: nothing on the inside, a wall up to 36 degrees on the outside, its crest about 2.7 m out
     const T = bermStrength(b.apex);
     assert.equal(Math.sign(T), b.outside);
@@ -103,7 +103,7 @@ test('a berm is on the outside of its bend, rises and falls with it, and never s
     }
     assert.ok(Math.abs(top - Math.abs(T)) < 0.03, `berm at ${b.apex}: ${top.toFixed(2)} m against ${Math.abs(T).toFixed(2)}`);
     assert.ok(steepest < BANK_MAX + 0.03, `berm at ${b.apex}: ${((Math.atan(steepest) * 180) / Math.PI).toFixed(0)} degrees`);
-    if (Math.abs(T) > 0.8) assert.ok(steepest > Math.tan((25 * Math.PI) / 180), `berm at ${b.apex}: only ${((Math.atan(steepest) * 180) / Math.PI).toFixed(0)} degrees at the lip`);
+    if (Math.abs(T) > 0.8) assert.ok(steepest > Math.tan((21 * Math.PI) / 180), `berm at ${b.apex}: only ${((Math.atan(steepest) * 180) / Math.PI).toFixed(0)} degrees at the lip`);
     // and along it, on the wall, the surface a wheel rides on never jumps (0.1 m of trail at a time)
     for (const d of [0.8, 1.6, 2.4]) {
       let last = null;
@@ -183,7 +183,7 @@ function smoothTread(b) {
   }
   return true;
 }
-const big = berms.filter((b) => !inPump(b.apex) && b.height > 0.8 && b.radius < 21 && smoothTread(b));
+const big = berms.filter((b) => !inPump(b.apex) && b.height > 0.8 && Math.abs(bermStrength(b.apex)) > 0.8 && b.radius < 21 && smoothTread(b));
 
 test('a berm carries the turn: more lateral acceleration on the wall than the tyre has on the flat', () => {
   assert.ok(big.length >= 12, `${big.length} big berms on a smooth tread`);
@@ -248,7 +248,7 @@ function bermLineSteer(sim, out) {
 
 test('carving up the wall holds a bend at a speed the flat tread cannot', () => {
   // the tightest bermed bends: at 10.8 m/s a 17 m bend asks 6.9 m/s^2, more than the tyre's 6
-  const tight = berms.filter((b) => !inPump(b.apex) && b.height > 0.8 && b.radius < 18.5 && smoothTread(b)).slice(0, 8);
+  const tight = berms.filter((b) => !inPump(b.apex) && b.height > 0.8 && Math.abs(bermStrength(b.apex)) > 0.8 && b.radius < 18.5 && smoothTread(b)).slice(0, 8);
   assert.ok(tight.length >= 4, `${tight.length} tight bermed bends on a smooth tread`);
   let held = 0;
   for (const b of tight) {

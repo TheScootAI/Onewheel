@@ -2575,7 +2575,7 @@ function bermProfile(dOut) {
   }
   if (dOut <= BERM_W) {
     _bq = (dOut + BERM_IN) / (BERM_W + BERM_IN);
-    return _bq * _bq;
+    return _bq * _bq * (0.75 + 0.25 * (3 - 2 * _bq)); // (mostly a parabola, eased a little at the crest: the lip does not throw a rider)
   }
   const t = (dOut - BERM_W) / BERM_BACK;
   _bq = 1 + t;
@@ -2589,7 +2589,7 @@ function signedCurvature(s) {
 function bermHeightFor(i, k, turn) {
   const s = i * BERM_STEP;
   if (s < BERM_START) return 0;
-  if (pumpAt(s)) return 0.85; // every bend of a pump track
+  if (pumpAt(s)) return 0.98; // every bend of a pump track
   const zone = mountainAt(s);
   if (zone) return zone.sw && Math.abs(s - zone.s0) < SW_CORE ? SW_BERM : 0; // a mountain's tread is level across by rule (tests/mountain.test.mjs), hairpins included; a Sidewinder's switchbacks are all berms
   // The ordinary trail: a real corner (25 degrees and more) tighter than 32 m. Four in five of
@@ -2598,7 +2598,7 @@ function bermHeightFor(i, k, turn) {
   if (k < 1 / 32 || turn < 0.44) return 0;
   const chance = k > 1 / 24 ? 0.8 : 0.35;
   if (hash2i(i, 3391, SEED) / 4294967296 >= chance) return 0;
-  return 0.5 + 0.35 * smoothstep(1 / 32, 1 / 20, k);
+  return 0.6 + 0.37 * smoothstep(1 / 32, 1 / 20, k);
 }
 /** 0 where no berm may stand whatever the bend: beside water, at a cabin, on a lookout, by a pump track's circuit. */
 function bermAllowed(s) {

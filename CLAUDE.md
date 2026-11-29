@@ -817,16 +817,16 @@ speed; `land.js` `trailBerms` / `bermStrength` / `trailPumps` / `pumpCircuitAt` 
   tighter than 45 m; like sign chunks, a list never depends on how it was asked for). Across
   the trail it is one profile of `nearestTrail`'s `d` (on the outside of a bend the nearest
   point is unique): nothing 0.3 m inside the centre line, a parabola up to the crest 2.7 m out
-  (`BERM_W`; 0.85 m high is 29.5 degrees at the lip), 2.6 m down the back. `groundHeight` adds
+  (`BERM_W`; the 0.97 m tallest is 26 degrees at the lip: the profile is 0.75 parabola + 0.25 smoothstep, so the crest is eased a little and a rider riding over it is not thrown; the pure parabola gave 1.2 to 1.8 m of air at 8 m/s at these heights (raised from 0.85 / 29.5 degrees at the owner's "a little higher")), 2.6 m down the back. `groundHeight` adds
   it, so the mesh, the physics and the plants have one shape; it also writes `out.q` (0 none,
   0..1 up the wall, 1..2 down the back) and `out.b` (its height here).
 - **Which bends** (`bermHeightFor`): on the ordinary trail a real corner (25 degrees and more,
-  tighter than 32 m): four in five of those under 24 m, a third of the wider ones, 0.5 to
-  0.85 m high by tightness. In the first 31 km of z: 131 berms on the ordinary trail (58 on
+  tighter than 32 m): four in five of those under 24 m, a third of the wider ones, 0.6 to
+  0.97 m high by tightness. In the first 31 km of z: 131 berms on the ordinary trail (58 on
   bends under 20 m, 40 at 20 to 24 m, 33 wider; 61 left, 70 right), one every 250 m of
   ordinary trail, the first at s 481, 582, 674 (156 before the great lakes ironed five zones
   and the steep drops took their footprints: the one at s 320 is now a steep drop's run-up). Every bend of a pump track has one
-  (0.85 m). None before `BERM_START` (130 m: the tutorial stretch is as it was), beside water,
+  (0.98 m). None before `BERM_START` (130 m: the tutorial stretch is as it was), beside water,
   on a bridge, in a cabin's yard or in a steep drop's footprint (`bermAllowed`, from the place records: never call
   `bridgeOf` or anything else that samples the ground while a table is being built).
 - **A mountain's hairpins have none.** Its tread is level across by rule
