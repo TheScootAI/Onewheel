@@ -142,3 +142,7 @@ them; the current balance is in `CLAUDE.md`.
   the cuts and transcriptions are committed in `tools/data/voice_takes/` (`<id>.align.json`,
   `<id>.words.json`), so a rebuild needs only the mp3s put back beside them. 2,564 characters for the
   takes, 723 for the transcriptions; 121,794 of 128,620 left. Nobody has heard them.
+
+## The trail traffic: who says what (as `LINES` in passersby.js had it, 2026-11-29)
+
+Who says what: hikers (oncoming: Morning!, Hi there!, Nice ride!, Have a good one!, Cool board!, Are you from the future?, That looks so fun!, How are you controlling that?, What is that thing?, Is that electric?; being passed: Go for it!, Have fun!, Nice one!, Enjoy!, That looks so fun!, How are you controlling that?, Is that electric?); bikers (Hey!, Nice!, Howdy!, Rad board!, That looks so fun! / All yours!, Go get it!, How fast does that go? / On your left!, On your left, thanks!); kids (Hi!, Wheee!, Cool board!, Hiii!, Are you from the future?, That looks so fun!, I want one! / Wheee!, Whoa, cool board!, That looks so fun!, How fast does that go?, I want one! / Look out!, Wheee!, Coming through!); onewheelers hoot only (Whooo!, Yeehaw!, Send it!, Woo hoo!, Nice board! / overtaking: Float on! instead of Nice board!).

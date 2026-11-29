@@ -65,3 +65,66 @@ To measure: hide the feature's group, draw the same frame again, compare `render
   the ring (stills cannot show it). No acne seen at 8.5 degrees with the sunset's bias (-0.0004,
   normal 0.09), checked on flat forest ground on High only: not on a mountain slope, not close
   up on Low.
+
+## Sidewinder: what the GPX says
+
+- **What the GPX says** (`tools/data/sidewinder.json`, 79 points; `node tools/sidewinder_profile.mjs`
+  prints this): 1416 m of track, 2149.4 m down to 2058.5 m (90.9 m; the high point is 2153.9 m,
+  241 m in), mean grade 6.4%, running north-west (455 m north, 449 m west). Grade per 100 m of
+  track: +3.4, +0.5, -0.5, -8.6, -4.7, -4.9, -12.0, -6.7, -8.2, -11.6, -3.1, -3.4, -13.4, -14.5 (%):
+  all but level for 300 m, then down, a chute at 600 to 700 m and at 950 to 1000 m (16% over 50 m),
+  a level bench at 1050 to 1150 m, and 12 to 20% from 1200 m to the end. 28 turns of 90 degrees
+  or more in 11 groups (the points are 18 m apart, so a tight left-right-left is several
+  "turns"): one group every 118 m from the first at 143 m to the last at 1363 m. 5393 degrees of
+  heading change in all.
+
+## Steep drops: how it rides
+
+- **How it rides** (all of them, `tests/steepdrop.test.mjs`): at 3 and 6 m/s the wheel never leaves the
+  ground; from about 8 m/s the lip throws 0.45 to 0.6 s of air that lands on the transition, 4.4 to
+  5.2 m/s of impact at 10 m/s and at most 6.1 at 11.2 m/s, 25 mph (`CRASH_IMPACT` is 6.2: it was
+  tuned to land, just, when that was flat out); since the board goes to 30 mph, faster is a gamble:
+  held at 28 mph to the lip, 8 of 28 drops are wipe-outs, at 30 mph 7 (gently, with `cruise`; with
+  full lean held over the lip 6 and 20, the rest of those nosedives on the face). Not retuned:
+  the sign says to roll in slow; **a hop off the lip at 10 m/s is a wipe-out on about three in four** (0.8 to 0.9 s
+  of air onto the flat).
+
+## Steep drops: checked in the browser
+
+- Checked in the browser with the real colliders (the headless friends have none): at nine drops
+  both friends pulled up, stood, rolled in alone and waited 4 to 5 m past the bottom, nobody
+  crashed, and no one stood further than 0.93 m from the centre line.
+
+## Long steeps: how it rides
+
+- **How it rides** (all of them): held at 3 or 6 m/s the wheel never leaves the ground; let go at the
+  lip it reaches 3.5 to 4.6 m/s at the bottom from 3, 5.2 to 5.8 from 6, and slows to 7.0 to 7.4
+  from 9 (the rider's own `SLOPE_HOLD` and drag; nothing changed in the physics for it). The lip
+  throws no air below about 10.7 m/s. A hop at 9 or 11 m/s flies 0.4 to 0.8 s and lands on the
+  face (it falls away under you: no crash). The risk is leaning down it: held full lean from 9 m/s
+  reaches about 12.7 m/s at the bottom, through pushback, and noses over on 5 of the 19
+  (`noseSpeed`: 32 mph downhill). `CRASH_IMPACT`, `BANK_E`, `SIDE_PULL` and `SLOPE_HOLD` are untouched.
+
+## Skills features: how they ride
+
+- **How they ride** (every feature of the 31 km as the test lists them, `tests/skills.test.mjs`): at 3, 5 and 7 m/s,
+  on the line and 40% of the way to either edge, all are ridden on, over and off with no fall
+  and no wipe-out, the wheel on the timber (at most 0.05 m of float at 5 m/s, 0.05 to 0.13 at 7 over the top of a
+  ramp or a hump, 0.1 to 0.3 at 9; the test allows 0.1, 0.2 and, flat out, 0.45); the drop gives
+  0.7 m of air and lands at 3.8 to 4.4 m/s (`CRASH_IMPACT` is 6.2; the test allows 5.4); flat out
+  nothing is a wipe-out. A hop half way along lands. Coming on askew, or turning off the top,
+  is a drop to the ground (under 5 m/s of landing). 2,520 boards sent at them from all round at
+  2.5 to 10.5 m/s: none thrown. The wave: a neutral rider entering at 6 m/s leaves over 0.5 m/s
+  faster pumping than not. The autopilot and two friends ride past every one at 8 m/s: nobody
+  touches timber, no friend is ever more than 3.0 m from the centre line.
+
+## Time of day: what was checked
+
+- **Checked** in screenshots (software GL, 844 x 390, Low and High): the meadow with friends,
+  forest, looking into the sun, the rider close up, the lookout, the great lake's beach, deer,
+  fox and bear (passers-by not shot), the impostor band side-on to the sun and toward it (with
+  the impostors hidden for comparison: no step in brightness seen), the title screen at 844 x 390 and 874 x 292 (the build id moves to the top right
+  under 480 px of height, by day too: the Detail row reaches the bottom right corner), the
+  Workshop. **Not checked**: colour on a phone's screen, how the haze balances at distance while
+  riding, frame rate. Into the sun on High the bloom still makes a white glare round the disc;
+  Low has no bloom and shows the orange disc on the hills.
