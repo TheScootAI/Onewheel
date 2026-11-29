@@ -6,9 +6,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { world } from './passersby-harness.mjs';
-import { bendLimit, KINDS, MAX_ALIVE, Passersby, START } from '../src/world/passersby.js';
+import { bendLimit, KINDS, MAX_ALIVE, Passersby, postsBetween, SHOUTS, START } from '../src/world/passersby.js';
 import { RIDER_SPACE } from '../src/rider/buddy.js';
-import { BRIDGE_HALF_WIDTH, nearestTrail, trailBridges, trailCurvature, trailX, waterAt } from '../src/world/land.js';
+import { BRIDGE_HALF_WIDTH, cabinDistance, landmarkDistance, nearestTrail, trailAhead, trailBridges, trailCurvature, trailLength, trailPlaces, trailX, waterAt } from '../src/world/land.js';
 
 /** Watches a world (tests/passersby-harness.mjs) every frame (`r.each`) and writes what it sees into `r`. */
 function observer(w, r = { near: [], group: Infinity, other: Infinity, nan: false, wet: [], fast: [], passes: [], kinds: new Set(), modes: new Set(), alive: 0, spread: 0 }) {
@@ -16,7 +16,7 @@ function observer(w, r = { near: [], group: Infinity, other: Infinity, nan: fals
   const P = w.player;
   r.each = (t, R) => {
     const A = w.traffic.agents;
-    r.alive = Math.max(r.alive, w.traffic.encounters.length);
+    r.alive = Math.max(r.alive, w.traffic.moving);
     const hx = Math.sin(P.yaw);
     const hz = Math.cos(P.yaw);
     for (const a of A) {
@@ -50,7 +50,8 @@ function observer(w, r = { near: [], group: Infinity, other: Infinity, nan: fals
     }
     for (const e of w.traffic.encounters) {
       const ds = e.members.map((m) => m.d);
-      if (e.kind === 'kids') r.spread = Math.max(r.spread, Math.max(...ds) - Math.min(...ds));
+      // (measured as they come by the player: between, they may part round someone else on the trail)
+      if (e.kind === 'kids' && e.members.some((m) => Math.hypot(m.x - P.x, m.z - P.z) < 15)) r.spread = Math.max(r.spread, Math.max(...ds) - Math.min(...ds));
     }
   };
   return r;
@@ -106,14 +107,18 @@ test('passers-by keep clear of the player, the friends and each other, and nothi
 });
 
 test("oncoming traffic and overtakers pass on the player's left, a group being caught on the right", () => {
-  for (const r of [forced(), ride()]) {
+  // With nobody else about every pass is on its own side. On a busy trail one may go round the
+  // other way when its side is full (hikers stepped aside, a ranger beyond them): never closer.
+  for (const [r, wrongMax] of [[forced(), 0], [ride(), 0.1]]) {
     const by = (f) => r.passes.filter(f);
     const oncoming = by((p) => p.mode === 'oncoming');
     const overtake = by((p) => p.mode === 'overtake');
     const ahead = by((p) => p.mode === 'ahead');
     assert.ok(oncoming.length > 10, `passes: ${oncoming.length} oncoming, ${overtake.length} overtaking, ${ahead.length} caught`);
-    for (const p of [...oncoming, ...overtake]) assert.ok(p.left > RIDER_SPACE - 0.05, `${p.kind} ${p.mode} passed ${p.left.toFixed(2)} m to the left`);
-    for (const p of ahead) assert.ok(p.left < -(RIDER_SPACE - 0.05), `${p.kind} being caught was ${p.left.toFixed(2)} m to the left`);
+    const moving = [...oncoming, ...overtake, ...ahead];
+    for (const p of moving) assert.ok(Math.abs(p.left) > RIDER_SPACE - 0.05, `${p.kind} ${p.mode} passed ${p.left.toFixed(2)} m to the left`);
+    const wrong = moving.filter((p) => (p.mode === 'ahead' ? p.left > 0 : p.left < 0));
+    assert.ok(wrong.length <= wrongMax * moving.length, `${wrong.length} of ${moving.length} passed on the wrong side: ${wrong.map((p) => p.kind + ' ' + p.mode + ' ' + p.left.toFixed(2)).join(', ')}`);
   }
   const r = forced();
   for (const [kind, K] of Object.entries(KINDS)) for (const mode of K.modes) assert.ok(r.passes.some((p) => p.kind === kind && p.mode === mode), `never passed a ${kind} met ${mode}`);
@@ -143,9 +148,9 @@ test('the director: sparse, nothing in the tutorial stretch, never more than two
   let maxAlive = 0;
   w.run(420, 8, (t) => {
     if (passed400 === null && nearestTrail(w.player.x, w.player.z, {}).s >= START) passed400 = t;
-    maxAlive = Math.max(maxAlive, w.traffic.encounters.length);
+    maxAlive = Math.max(maxAlive, w.traffic.moving);
     for (const e of w.traffic.encounters) {
-      if (seen.has(e.id)) continue;
+      if (seen.has(e.id) || e.mode === 'post') continue;
       seen.set(e.id, { t, s: e.members[0].s });
     }
   });
@@ -176,5 +181,50 @@ test('force() puts an encounter where it was asked, in its lane', () => {
   for (const a of e.members) {
     assert.equal(a.dir, -1);
     assert.ok(a.d > 1.5 && a.d < 2.5, `lane ${a.d}`);
+  }
+});
+
+test('rangers and waiting hikers stand by the trail: sparse, and never anywhere they should not be', () => {
+  const posts = postsBetween(0, 31000);
+  const rangers = posts.filter((p) => p.kind === 'ranger');
+  const km = trailLength(0, 31000) / 1000;
+  assert.ok(km / rangers.length > 1.5 && km / rangers.length < 3.5, `a ranger every ${(km / rangers.length).toFixed(1)} km of trail`);
+  assert.ok(posts.some((p) => p.kind === 'karen') && posts.some((p) => p.truck));
+  for (const p of posts) {
+    assert.ok(p.s >= START, `a post at s ${p.s.toFixed(0)}`);
+    assert.ok(Math.abs(p.d) > 3 && Math.abs(p.d) < 4, `${p.d.toFixed(2)} m off the centre line`);
+    assert.ok(waterAt(p.x, p.z) > 5, `by the water at ${p.s.toFixed(0)}`);
+    assert.ok(cabinDistance(p.x, p.z) > 15 && landmarkDistance(p.x, p.z) > 5, `in a yard at ${p.s.toFixed(0)}`);
+    assert.ok(!trailBridges(p.s - 40, p.s + 40).some((b) => p.s > b.sA - 20 && p.s < b.sB + 20), `by a bridge at ${p.s.toFixed(0)}`);
+    for (let q = -20; q <= 20; q += 4) assert.ok(trailCurvature(trailAhead(p.s, q)) < 1 / 15, `at a hairpin at ${p.s.toFixed(0)}`);
+    const m = trailPlaces(p.s - 300, p.s + 300).find((pl) => pl.type === 'mountain');
+    if (m) assert.ok(Math.hypot(p.x - m.lx, p.z - m.lz) > 30, `at a lookout at ${p.s.toFixed(0)}`);
+  }
+  assert.deepEqual(postsBetween(0, 31000), posts, 'the same every time');
+});
+
+test('a ranger shouts once as you come by, within 25 m; a Karen hiker within 16 m; nobody else does', () => {
+  for (const [kind, mode, opts, range] of [
+    ['ranger', 'post', { truck: true }, 25],
+    ['hiker', 'oncoming', { karen: true, count: 2 }, 16],
+    ['hiker', 'oncoming', { karen: false }, 0],
+  ]) {
+    const w = world({ start: 2600, every: [1e9, 1e9] });
+    w.traffic.postsOn = false;
+    w.run(2, 6);
+    const e = w.traffic.force(kind, mode, 70, opts);
+    const shouts = [];
+    w.run(30, 6, () => {
+      for (const ev of w.traffic.events) if (ev.type === 'shout') shouts.push({ ...ev, dist: Math.hypot(ev.x - w.player.x, ev.z - w.player.z) });
+    });
+    if (!range) {
+      assert.equal(shouts.length, 0);
+      continue;
+    }
+    assert.equal(shouts.length, 1, `${kind}: ${shouts.length} shouts`);
+    assert.ok(shouts[0].dist <= range && shouts[0].dist > range - 3, `${kind} shouted from ${shouts[0].dist.toFixed(1)} m`);
+    assert.ok(SHOUTS[shouts[0].event].includes(shouts[0].text));
+    assert.equal(shouts[0].event, kind === 'ranger' ? 'ranger' : 'karen');
+    if (kind === 'ranger') assert.ok(e.truck, 'with the truck');
   }
 });

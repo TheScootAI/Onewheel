@@ -33,9 +33,9 @@
 //
 // Conventions as in physics.js: heading = (sin yaw, 0, cos yaw). Heading +z, +x is on the LEFT.
 
-import { cabinDistance, landmarkDistance, nearestTrail, placeAt, PLACE_PERIOD, signDistance, surfaceHeight, trailAhead, trailBridges, trailCurvature, trailDX, trailHeight, trailLength, trailX, waterAt } from './land.js';
+import { cabinDistance, groundHeight, landmarkDistance, landmarkOpen, nearestTrail, placeAt, PLACE_PERIOD, signDistance, surfaceHeight, trailAhead, trailBridges, trailCurvature, trailDX, trailHeight, trailLength, trailX, waterAt } from './land.js';
 import { RIDER_SPACE } from '../rider/buddy.js';
-import { clamp, damp, makeRng, smoothstep, wrapAngle } from '../util.js';
+import { clamp, damp, hash2i, makeRng, smoothstep, wrapAngle } from '../util.js';
 
 export const START = 400; // m of trail from the start before anyone is met (the tutorial signs' stretch)
 export const ENCOUNTER_EVERY = [20, 70]; // s of riding between two encounters
@@ -64,8 +64,32 @@ export const KINDS = {
   biker: { weight: 0.3, speed: [5.5, 8.5], group: [1, 2], gap: [4.5, 6.5], modes: ['oncoming', 'ahead', 'overtake'], lane: 1.9, latV: 2, accel: 1.8, brake: 4, grip: [2.6, 6.2], label: 'Biker' },
   onewheel: { weight: 0.25, speed: [11.2, 12.4], group: [1, 2], gap: [7, 10], modes: ['oncoming', 'overtake'], lane: 2.0, latV: 2.4, accel: 2.6, brake: 4.5, grip: [2.9, 7.5], label: 'Onewheeler' },
   kids: { weight: 0.15, speed: [3.2, 5.5], group: [3, 5], gap: [1.7, 2.8], modes: ['oncoming', 'ahead', 'overtake'], lane: 2.05, latV: 1.4, accel: 1.5, brake: 3.5, grip: [1.9, 4.5], label: 'Kid' },
+  // a park ranger standing by the trail (not from the director: placed in the world, see postAt)
+  ranger: { weight: 0, speed: [0, 0], group: [1, 1], gap: [0, 0], modes: ['post'], lane: 2.9, latV: 0.8, accel: 1, brake: 3, grip: null, label: 'Ranger' },
 };
 export const KIND_NAMES = Object.keys(KINDS);
+export const P_KAREN = 0.25; // of hiker groups, led by one who will tell you off
+
+// Standing by the trail: rangers ("Hey! You can't ride that here!") and now and then a hiker
+// waiting to tell you off. Placed in the world by position, not by the director: each POST_CELL
+// metres of z has at most one, from its own seeded stream.
+export const POST_CELL = 600;
+const P_RANGER = 0.55; // a ranger in a cell (most tries are turned down by the rules below): about one per 2.5 km of trail
+const P_WAITING_KAREN = 0.12;
+const P_TRUCK = 0.5; // a ranger's truck parked on the shoulder, where there is room for it
+const POST_SEED = 60913;
+const POST_LANE = [3.5, 3.8]; // m off the centre line (2.7 to 3 m off the tread): far enough out for the traffic to pass between them and the riders
+const POST_SPAWN = [50, 210]; // m of trail ahead of the player in which a post is set up (out of sight)
+
+// Shouting at the rider. Every spoken line of the strangers is here, by event key, in one table:
+// the voice recording step reads these exact words (chatter.js plays a recording for an event
+// when there is one, by variant index, and otherwise a synthesised stand-in with this subtitle).
+export const SHOUTS = {
+  ranger: ["Hey! You can't ride that here!", "Wheeled vehicles aren't allowed on this trail!", 'Stop right there!', "You're not supposed to be here!", 'This trail is closed to bikes and boards!', "Hey! I'm talking to you!"],
+  karen: ['Slow down! There are CHILDREN here!', 'This is a hiking trail!', "I'm going to report you!", 'Do you have a permit for that?', 'Unbelievable!', 'Some of us are trying to enjoy nature!', "I'm calling the ranger!"],
+};
+const SHOUT_DIST = { ranger: 25, karen: 16 }; // m on the ground from the player
+const SHOUT_REARM = 45; // m away before the same person shouts again
 
 // What they say. One line an encounter is subtitled (the leader's); the others only make the sound.
 const LINES = {
@@ -168,6 +192,65 @@ function spotFree(s, d, x, z, trees) {
 }
 const _hit = { nx: 0, nz: 0, depth: 0 };
 
+/**
+ * Who stands by the trail in cell k (z from k * POST_CELL): null, or { k, kind: 'ranger' | 'karen',
+ * s, side, d, x, z, truck: { s, d } | null }. A pure function of the world: never before START,
+ * never on or near a bridge, by water, at a lookout, in a cabin's or a landmark's yard, or at a
+ * hairpin (nowhere the trail bends tighter than 18 m within 25 m of trail).
+ */
+const _posts = new Map();
+export function postAt(k) {
+  if (_posts.has(k)) return _posts.get(k);
+  const rng = makeRng(hash2i(k, 0, POST_SEED));
+  const roll = rng();
+  let post = null;
+  const kind = roll < P_RANGER ? 'ranger' : roll < P_RANGER + P_WAITING_KAREN ? 'karen' : null;
+  for (let tries = 0; kind && tries < 10 && !post; tries++) {
+    const s = k * POST_CELL + 60 + rng() * (POST_CELL - 120);
+    const side = rng() < 0.5 ? -1 : 1;
+    const d = side * (POST_LANE[0] + rng() * (POST_LANE[1] - POST_LANE[0]));
+    const truck = kind === 'ranger' && rng() < P_TRUCK;
+    if (s < START + 20 || !postSpotOk(s, d)) continue;
+    post = { k, kind, s, side, d, truck: null };
+    trailPoint(s, d, _p);
+    post.x = _p[0];
+    post.z = _p[1];
+    // the truck, nose along the trail, 3 m further out and a few metres up the trail
+    if (truck) {
+      const ts = trailAhead(s, 4);
+      const td = d + side * 3.1;
+      if (postSpotOk(ts, td, 3.2) && postSpotOk(trailAhead(ts, 2.6), td, 3.2) && postSpotOk(trailAhead(ts, -2.6), td, 3.2)) post.truck = { s: ts, d: td };
+    }
+  }
+  if (_posts.size > 512) _posts.clear();
+  _posts.set(k, post);
+  return post;
+}
+function postSpotOk(s, d, clear = 0) {
+  if (onBridge(s, 25)) return false;
+  for (let q = -25; q <= 25; q += 5) if (trailCurvature(trailAhead(s, q)) > 1 / 18) return false; // not at a hairpin or a sharp bend
+  trailPoint(s, d, _p);
+  const x = _p[0];
+  const z = _p[1];
+  if (waterAt(x, z) < 6 + clear) return false;
+  if (cabinDistance(x, z) < 20) return false;
+  if (landmarkDistance(x, z) < 8 + clear || landmarkOpen(x, z) < 0.6) return false;
+  if (signDistance(x, z) < 2 + clear) return false;
+  const p = placeAt(Math.round(z / PLACE_PERIOD));
+  if (p && p.type === 'mountain' && Math.hypot(x - p.lx, z - p.lz) < 40) return false;
+  const h = groundHeight(x, z);
+  if (Math.abs(groundHeight(x + 1, z) - h) > 0.5 + clear * 0.1 || Math.abs(groundHeight(x, z + 1) - h) > 0.5 + clear * 0.1) return false; // nobody stands on a cliff
+  return true;
+}
+/** Posts whose cells overlap z in [z0, z1]. */
+export function postsBetween(z0, z1, out = []) {
+  for (let k = Math.floor(z0 / POST_CELL); k <= Math.floor(z1 / POST_CELL); k++) {
+    const p = postAt(k);
+    if (p && p.s >= z0 && p.s < z1) out.push(p);
+  }
+  return out;
+}
+
 let NEXT_ID = 1;
 
 export class Passersby {
@@ -186,8 +269,11 @@ export class Passersby {
     this.events = []; // what happened this step: { type: 'cue', kind, sound, text, x, z, closing, label }
     this.timer = this._next();
     this.time = 0;
-    this.enabled = true;
-    this.stats = { spawned: 0, refused: 0 };
+    this.enabled = true; // the director (the encounters that come and go)
+    this.postsOn = opts.posts ?? true; // the people standing by the trail (postAt)
+    this.postAlive = new Set(); // cells whose post is set up now
+    this.postT = 0;
+    this.stats = { spawned: 0, refused: 0, posts: 0 };
     this._riders = []; // per step: riders with their trail coordinates
     this._last = null; // the player's last position (a jump of more than 40 m is a teleport)
   }
@@ -202,6 +288,14 @@ export class Passersby {
   clear() {
     this.encounters.length = 0;
     this.agents.length = 0;
+    this.postAlive.clear();
+  }
+
+  /** Encounters that came along (not the people standing by the trail). */
+  get moving() {
+    let n = 0;
+    for (const e of this.encounters) if (e.mode !== 'post') n++;
+    return n;
   }
 
   /**
@@ -230,9 +324,15 @@ export class Passersby {
     if (riding && this.enabled) {
       this.timer -= dt;
       if (this.timer <= 0) {
-        if (this.encounters.length < MAX_ALIVE && this._spawn(R)) this.timer = this._next();
+        if (this.moving < MAX_ALIVE && this._spawn(R)) this.timer = this._next();
         else this.timer = 3; // try again shortly
       }
+    }
+    // who stands by the trail ahead: set up out of sight, a few times a second
+    this.postT -= dt;
+    if (this.postsOn && this.postT <= 0) {
+      this.postT = 0.4;
+      this._posts(R);
     }
     for (const a of this.agents) this._stepAgent(a, dt, R);
     // gone far enough past
@@ -240,6 +340,7 @@ export class Passersby {
       const e = this.encounters[i];
       if (e.members.every((a) => this._gone(a, R[0]))) {
         this.encounters.splice(i, 1);
+        if (e.post) this.postAlive.delete(e.post.k);
         for (const a of e.members) this.agents.splice(this.agents.indexOf(a), 1);
       }
     }
@@ -250,6 +351,23 @@ export class Passersby {
     if (Math.abs(rel) > DESPAWN_FAR) return true;
     const away = rel * a.dir > 0 || Math.abs(a.v) < 0.1; // (moving away from the player)
     return away && Math.abs(rel) > DESPAWN && Math.hypot(a.x - p.x, a.z - p.z) > DESPAWN_GROUND;
+  }
+
+  /** Set up the posts (postAt) that are POST_SPAWN metres of trail ahead and not yet there. */
+  _posts(R) {
+    const p = R[0];
+    const pdir = this._pdir(p);
+    const z0 = pdir > 0 ? p.s - 10 : p.s - 260;
+    for (const post of postsBetween(z0, z0 + 270)) {
+      if (this.postAlive.has(post.k)) continue;
+      const ahead = trailLength(p.s, post.s) * pdir;
+      if (ahead < POST_SPAWN[0] || ahead > POST_SPAWN[1]) continue;
+      if (!R.every((r) => Math.hypot(post.x - r.x, post.z - r.z) > 35)) continue; // (out of sight, a switchback's other leg included)
+      if (this.trees && this.trees.collide(post.x, post.z, 0.35, _hit)) continue; // a trunk there: nobody today
+      this.postAlive.add(post.k);
+      this.begin(post.kind === 'ranger' ? 'ranger' : 'hiker', 'post', null, R, { post });
+      this.stats.posts++;
+    }
   }
 
   /** Which way the player is going along the trail (+1 toward +s), from their speed; +1 when still. */
@@ -279,19 +397,17 @@ export class Passersby {
     const roll = this.rng();
     let mode = 'oncoming';
     if (modes.length > 1) mode = roll < 0.5 ? 'oncoming' : modes[1 + Math.floor(this.rng() * (modes.length - 1))];
-    if (kind === 'onewheel' && this.agents.filter((a) => a.kind === 'onewheel').length) {
-      this.stats.refused++;
-      return false; // (two boards to draw them on: one group of onewheelers at a time)
-    }
     const ok = this.begin(kind, mode, null, R);
     if (!ok) this.stats.refused++;
     return !!ok;
   }
 
   /**
-   * Start an encounter of `kind` met `mode` ('oncoming' | 'ahead' | 'overtake'), its leader `dist`
-   * metres of trail from the player (ahead, or behind for an overtaker; null: the director's own
-   * distances and checks). Returns the encounter, or null if there was no good place.
+   * Start an encounter of `kind` met `mode` ('oncoming' | 'ahead' | 'overtake' | 'post'), its leader
+   * `dist` metres of trail from the player (ahead, or behind for an overtaker; null: the director's
+   * own distances and checks). 'post': standing by the trail (opts.post: a postAt record; forced,
+   * on the player's left, a ranger with opts.truck). opts.count: how many; opts.karen: a hiker
+   * group led by one who will tell you off. Returns the encounter, or null if there was no good place.
    */
   begin(kind, mode, dist, R = this._riders, opts = {}) {
     const K = KINDS[kind];
@@ -300,8 +416,9 @@ export class Passersby {
     const pdir = this._pdir(p);
     const behind = mode === 'overtake';
     const dir = mode === 'oncoming' ? -pdir : pdir;
-    let s = trailWalk(p.s, (behind ? -1 : 1) * pdir * (forced ? dist : behind ? SPAWN_BEHIND : SPAWN_AHEAD));
-    if (!forced) {
+    const post = mode === 'post' ? opts.post || null : null;
+    let s = post ? post.s : trailWalk(p.s, (behind ? -1 : 1) * pdir * (forced ? dist : behind ? SPAWN_BEHIND : SPAWN_AHEAD));
+    if (!forced && mode !== 'post') {
       // out of sight: far enough from everybody on the ground (a switchback's next leg can be near)
       let tries = 0;
       const far = (q) => {
@@ -314,10 +431,18 @@ export class Passersby {
       // the way it will go must be dry and have no bridge: from where it starts, past the player, to beyond
       if (!this._pathOk(s, dir)) return null;
     }
-    const n = opts.count ?? Math.round(this._pick([K.group[0] - 0.49, K.group[1] + 0.49]));
-    const side = (mode === 'ahead' ? -1 : 1) * pdir; // the player's left (+x heading +s), or right for a group being caught
-    const e = { id: NEXT_ID++, kind, mode, side, pdir, members: [] };
-    const v0 = this._pick(K.speed);
+    const n = mode === 'post' ? 1 : opts.count ?? Math.round(this._pick([K.group[0] - 0.49, K.group[1] + 0.49]));
+    const side = post ? post.side : (mode === 'ahead' ? -1 : 1) * pdir; // the player's left (+x heading +s), or right for a group being caught
+    const lane = post ? Math.abs(post.d) : mode === 'post' ? (POST_LANE[0] + POST_LANE[1]) / 2 : K.lane;
+    const e = { id: NEXT_ID++, kind, mode, side, pdir, lane, post, truck: null, members: [] };
+    const v0 = mode === 'post' ? 0 : this._pick(K.speed);
+    const karen = kind === 'hiker' && (mode === 'post' || (opts.karen ?? this.rng() < P_KAREN));
+    // a ranger's truck, parked on the shoulder
+    const truck = post ? post.truck : kind === 'ranger' && opts.truck ? { s: trailAhead(s, 4), d: side * (lane + 3.1) } : null;
+    if (truck) {
+      trailPoint(truck.s, truck.d, _p);
+      e.truck = { x: _p[0], z: _p[1], y: groundHeight(_p[0], _p[1]), yaw: Math.atan(trailDX(truck.s)) + (this.rng() < 0.5 ? Math.PI : 0) };
+    }
     let at = s;
     for (let i = 0; i < n; i++) {
       // kids ride loosely: not in file, a bit of spacing, the last one lagging
@@ -331,7 +456,7 @@ export class Passersby {
         index: i,
         leader: i === 0,
         s: at,
-        d: side * K.lane,
+        d: side * lane,
         dir,
         v: Math.min(v0 * (forced ? 1 : 0.95), K.grip ? bendLimit(at, dir, K.grip, K.brake) : Infinity),
         v0: v0 * (1 + (i ? (this.rng() - 0.5) * 0.04 : 0)),
@@ -346,7 +471,7 @@ export class Passersby {
         pitch: 0,
         lean: 0,
         dist: this.rng() * 3, // metres travelled: the gait's phase
-        state: 'go', // 'go' | 'aside' (a hiker letting you by) | 'hold' (waiting short of a narrow place)
+        state: mode === 'post' ? 'post' : 'go', // 'go' | 'aside' (a hiker letting you by) | 'hold' (waiting short of a narrow place) | 'post' (standing by the trail)
         asideT: 0,
         solveT: 0,
         best: undefined,
@@ -357,14 +482,23 @@ export class Passersby {
         look0: Math.floor(this.rng() * 1e6), // which clothes (traffic.js)
         pole: kind === 'hiker' && this.rng() < 0.45,
         hat: kind === 'hiker' ? Math.floor(this.rng() * 3) : 0,
+        karen: karen && i === 0, // she will tell you off
+        cross: false, // arms crossed
+        point: 0, // 0..1: an arm thrust out at the rider
+        shoutArmed: true,
       };
+      if (a.karen) {
+        a.hat = this.rng() < 0.6 ? 3 : 0; // a visor, or a sun hat
+        a.pole = false;
+      }
+      if (kind === 'ranger') a.hat = 0; // the flat hat
       if (kind === 'kids') a.v0 *= 1 + (this.rng() - 0.5) * 0.08;
       trailPoint(a.s, a.d, _p);
       a.x = _p[0];
       a.z = _p[1];
       a.y = surfaceHeight(a.x, a.z);
       const dx = trailDX(a.s);
-      a.yaw = Math.atan(dx) + (dir < 0 ? Math.PI : 0);
+      a.yaw = mode === 'post' ? Math.atan(dx) + (side > 0 ? -Math.PI / 2 : Math.PI / 2) : Math.atan(dx) + (dir < 0 ? Math.PI : 0); // (a post faces the trail)
       e.members.push(a);
       this.agents.push(a);
     }
@@ -443,7 +577,8 @@ export class Passersby {
     }
     want = Math.min(want, limit);
     // a hiker steps off the tread and lets you by, facing you; and gets going once you are past
-    if (a.kind === 'hiker') {
+    if (a.mode === 'post') want = 0;
+    else if (a.kind === 'hiker') {
       if (a.state !== 'aside' && (nearest < 26 && approaching)) {
         a.state = 'aside';
         a.asideT = 0;
@@ -456,9 +591,11 @@ export class Passersby {
 
     // --- across the trail: the free d nearest our lane
     const crowd = smoothstep(45, 20, nearest); // kids close up into a file when anyone is near
-    let lane = K.lane + (a.kind === 'kids' ? a.offset * (1 - 0.85 * crowd) + 0.12 * Math.sin(this.time * 1.7 + a.wob) * (1 - crowd) : 0);
+    let lane = e.lane + (a.kind === 'kids' ? a.offset * (1 - 0.85 * crowd) + 0.12 * Math.sin(this.time * 1.7 + a.wob) * (1 - crowd) : 0);
     if (a.state === 'aside') lane = K.aside;
-    const pref = e.side * lane;
+    // (a kid follows the leader's line, loosely: the bunch goes round anyone on the same side)
+    const lead = e.members[0];
+    const pref = a.kind === 'kids' && !a.leader ? lead.d + (a.offset - lead.offset) * 0.6 * (1 - 0.85 * crowd) : e.side * lane;
     // (the search runs SOLVE_EVERY seconds apart: it is the costly part, and nobody moves far between)
     a.solveT -= dt;
     if (a.solveT <= 0 || a.best === undefined) {
@@ -524,7 +661,13 @@ export class Passersby {
     const mz = a.z - oz;
     const moved = Math.hypot(mx, mz);
     const yaw0 = a.yaw;
-    if (a.state === 'aside') {
+    if (a.mode === 'post') {
+      // facing the trail; turning to keep the rider in view as they come by
+      const dx = trailDX(a.s);
+      const face = Math.atan(dx) + (e.side > 0 ? -Math.PI / 2 : Math.PI / 2);
+      const want = playerDist < 35 ? Math.atan2(pl.x - a.x, pl.z - a.z) : face;
+      a.yaw += clamp(wrapAngle(want - a.yaw), -1.8 * dt, 1.8 * dt);
+    } else if (a.state === 'aside') {
       // turned toward the player, a little
       const toward = Math.atan2(pl.x - a.x, pl.z - a.z);
       a.yaw += clamp(wrapAngle(toward - a.yaw), -2.5 * dt, 2.5 * dt);
@@ -546,8 +689,21 @@ export class Passersby {
     }
 
     // --- waving and calling out, as the player comes by
+    // ... or telling them off: a ranger, or a hiker who has had enough of wheels on her trail
+    const scold = a.kind === 'ranger' ? 'ranger' : a.karen ? 'karen' : null;
+    if (scold) {
+      if (!a.shoutArmed && playerDist > SHOUT_REARM) a.shoutArmed = true;
+      if (a.shoutArmed && playerDist < SHOUT_DIST[scold]) {
+        a.shoutArmed = false;
+        a.point = 1;
+        const variant = Math.floor(this.rng() * SHOUTS[scold].length);
+        this.events.push({ type: 'shout', event: scold, variant, text: SHOUTS[scold][variant], kind: a.kind, label: K.label, x: a.x, z: a.z, agent: a });
+      }
+      a.point = Math.max(0, a.point - dt * (playerDist < 14 ? 0.15 : 0.45));
+      a.cross = a.karen && a.v < 0.1 && a.point < 0.05;
+    }
     const greetAt = a.kind === 'onewheel' ? 22 : a.kind === 'hiker' ? 14 : a.mode === 'overtake' ? 16 : 15;
-    if (!a.said && playerDist < greetAt && (a.mode !== 'overtake' || trailLength(pl.s, a.s) * a.dir < 0)) {
+    if (!scold && !a.said && playerDist < greetAt && (a.mode !== 'overtake' || trailLength(pl.s, a.s) * a.dir < 0)) {
       a.said = true;
       a.wave = a.kind === 'onewheel' || a.kind === 'kids' || a.kind === 'hiker' || a.mode === 'oncoming' ? 1 : 0;
       this._cue(a, pl, R);
@@ -557,7 +713,8 @@ export class Passersby {
       this.events.push({ type: 'cue', kind: a.kind, sound: 'bell', text: '', label: K.label, x: a.x, z: a.z, closing: Math.max(0, a.v - Math.abs(pl.vs)) });
     }
     if (a.wave > 0 && playerDist > 9) a.wave = Math.max(0, a.wave - dt * 0.8);
-    a.look = damp(a.look, a.state === 'aside' || playerDist < 10 ? clamp(wrapAngle(Math.atan2(pl.x - a.x, pl.z - a.z) - a.yaw), -1.1, 1.1) : 0, 4, dt);
+    const watch = a.state === 'aside' || playerDist < 10 || (a.mode === 'post' && playerDist < 35);
+    a.look = damp(a.look, watch ? clamp(wrapAngle(Math.atan2(pl.x - a.x, pl.z - a.z) - a.yaw), -1.2, 1.2) : 0, 4, dt);
   }
 
   /** The free d nearest `pref` for agent a, given who it is meeting (obs); NaN if there is none. */

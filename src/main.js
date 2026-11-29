@@ -134,7 +134,7 @@ async function boot() {
   // deer, a bear, squirrels...: who is where is world/fauna.js; nothing to download, not colliders
   const wildlife = new Wildlife(scene, forest, quality);
   // hikers, bikers, kids on bikes and other onewheelers on the trail: world/passersby.js decides, not colliders
-  const traffic = new Traffic(scene, forest, quality);
+  const traffic = new Traffic(scene, forest);
   // The scanned props are a nicety: they start downloading only now, so they do not
   // compete with the textures above, and the ride never waits for them or fails with them.
   const propsDone = loadProps(A + 'props/', loader)
@@ -410,6 +410,7 @@ async function boot() {
   }
   /** Play a line from where its speaker is, and show what was said. */
   function speak(line) {
+    if (line.who === 'stranger') return shout(line);
     const slot = line.who === 'player' ? null : friends.slots[line.who];
     const p = slot ? bodyOf(slot.rider, slot.buddy.sim) : bodyOf(rider, sim);
     const dx = p.x - camera.position.x;
@@ -420,6 +421,18 @@ async function boot() {
     sound.say(line, pan, clamp(1 - (far - 6) / 40, 0, 1));
     // the subtitle shows whether or not the sound could play (the browser holding it back)
     if (line.text) hud.say(`${riderLabel(line.character)}: \u201c${line.text}\u201d`, line.d * 1000 + 1400);
+  }
+  /** A ranger or a hiker telling the rider off (chatter.js 'shout'): their recording, or a stand-in under the subtitle. */
+  function shout(line) {
+    const p = line.from || camera.position;
+    const dx = p.x - camera.position.x;
+    const dz = p.z - camera.position.z;
+    const far = Math.hypot(dx, dz);
+    const m = camera.matrixWorld.elements;
+    const pan = far > 0.5 ? (dx * m[0] + dz * m[2]) / far : 0;
+    if (line.synth) sound.passer(line.event === 'karen' ? 'scold' : 'shout', pan, far);
+    else sound.say(line, pan, clamp(1 - (far - 6) / 40, 0, 1));
+    hud.say(`${line.label}: \u201c${line.text}\u201d`, line.d * 1000 + 1400);
   }
 
   function respawn() {
@@ -630,6 +643,12 @@ async function boot() {
     // the trail traffic: a whoop, a bell or a hello, and what was said (never over a friend's line)
     for (const e of traffic.step(dt, riders, state === 'riding')) {
       if (state !== 'riding') continue;
+      if (e.type === 'shout') {
+        // told off: through chatter.js, so it waits its turn with the friends' lines
+        const who = e.agent;
+        chatter.event({ type: 'shout', event: e.event, variant: e.variant, text: e.text, label: e.label, from: who, dist: () => Math.hypot(who.x - sim.x, who.z - sim.z) });
+        continue;
+      }
       const dx = e.x - camera.position.x;
       const dz = e.z - camera.position.z;
       const far = Math.hypot(dx, dz);
@@ -651,7 +670,7 @@ async function boot() {
     signs.update(camera);
     landmarks.update(camera);
     wildlife.update(camera);
-    traffic.update(camera, dt);
+    traffic.update(camera);
     env.update(camera, dt, sync);
     hud.update(sim, dt, debugInfo);
   }

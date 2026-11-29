@@ -135,6 +135,9 @@ const PASSER_SOUNDS = {
   call: { vol: 0.07, range: 45, top: 3000, gap: 4 },
   kid: { vol: 0.06, range: 40, top: 4200, gap: 2 },
   bell: { vol: 0.045, range: 55, top: 6000, gap: 1.5 },
+  // stand-ins until the strangers' lines are recorded (chatter.js 'shout': a ranger, a hiker telling you off)
+  shout: { vol: 0.08, range: 50, top: 3000, gap: 3 },
+  scold: { vol: 0.075, range: 45, top: 3400, gap: 3 },
 };
 
 export class Sound {
@@ -766,6 +769,17 @@ export class Sound {
     } else if (type === 'kid') {
       // "hiii!" / "wheee!": high, sliding up and down
       voice(0, 0.5, [260, 330, 280], [700, 1800], [320, 2500], 1);
+    } else if (type === 'shout') {
+      // "Hey! You can't...": a barked syllable, then a run of clipped, falling ones
+      breath(0, 0.08, 1300, 0.6);
+      voice(0.05, 0.3, [150, 205, 170], [600, 1800], [650, 1700], 1);
+      for (let i = 0; i < 4; i++) voice(0.45 + i * 0.16, 0.13, [175 - i * 6, 185 - i * 6, 160 - i * 8], [500 + (i % 2) * 200, 1500 + (i % 3) * 300], [550, 1400], 0.75);
+    } else if (type === 'scold') {
+      // "This is a HIKING trail!": a rising, nagging run with one stressed word near the end
+      for (let i = 0; i < 5; i++) {
+        const stress = i === 3 ? 1.25 : 1;
+        voice(i * 0.17, i === 3 ? 0.26 : 0.14, [240 * stress, 265 * stress, 235 * stress], [450 + (i % 2) * 250, 2000 - (i % 2) * 600], [500, 1800], i === 3 ? 1 : 0.7);
+      }
     } else if (type === 'bell') {
       const f = kid ? 3300 : 2500;
       ding(0, f, 1);

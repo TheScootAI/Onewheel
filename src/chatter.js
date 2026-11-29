@@ -26,6 +26,11 @@ import { makeRng } from './util.js';
 
 export const HEAR_DIST = 40; // m: a friend further away than this does not comment
 export const NONVERBAL = new Set(['ouch', 'hup', 'whoo']);
+// Strangers on the trail telling the rider off (world/passersby.js decides when, and its SHOUTS table
+// holds the exact words): spoken by 'stranger', not a friend, and only within HEAR_DIST of the player.
+// A recording for one is looked up as character = event (bank.ranger.ranger[variant]); until there is
+// one, the line comes back with `synth: true` and main.js plays a synthesised stand-in under the subtitle.
+export const STRANGER_EVENTS = ['ranger', 'karen'];
 export const EVENTS = ['otherFall', 'otherWater', 'selfFall', 'otherBonk', 'otherAir', 'passed', 'chase', 'slowpoke', 'pushback', 'start', 'ouch', 'hup', 'whoo'];
 
 const P_FALL = 4;
@@ -44,7 +49,7 @@ const P_WHOO = 0.55;
 const P_OTHER_AIR = 0.5;
 const P_SELF_FALL = 0.45; // a fallen friend comments on it themselves...
 const P_NOBODY = 0.2; // ... or nobody does
-const COOLDOWN = { hup: 5, otherBonk: 8, whoo: 5, otherAir: 10, passed: 30, chase: 25, slowpoke: 40, pushback: 45, start: 0, ouch: 0, selfFall: 0, otherFall: 0, otherWater: 0 };
+const COOLDOWN = { ranger: 20, karen: 12, hup: 5, otherBonk: 8, whoo: 5, otherAir: 10, passed: 30, chase: 25, slowpoke: 40, pushback: 45, start: 0, ouch: 0, selfFall: 0, otherFall: 0, otherWater: 0 };
 
 export class Chatter {
   /**
@@ -102,6 +107,11 @@ export class Chatter {
       case 'pushback':
         this._add({ at: t, until: t + 3, prio: P_CHAT, speaker: 'friend', event: 'pushback', about: 'player' });
         break;
+      case 'shout':
+        // { type: 'shout', event: 'ranger' | 'karen', variant, text, label, from: {x, z}, dist: m or () => m from the player }
+        if (!STRANGER_EVENTS.includes(ev.event)) break;
+        this._add({ at: t, until: t + 2, prio: P_TRICK, speaker: 'stranger', event: ev.event, variant: ev.variant | 0, text: ev.text || '', label: ev.label || '', from: ev.from || null, dist: ev.dist });
+        break;
       case 'start':
         // late enough for the sprite to have decoded after the Ride tap
         this._add({ at: t + 2.5, until: t + 8, prio: P_CHAT, speaker: 'friend', event: 'start' });
@@ -133,12 +143,13 @@ export class Chatter {
         this.queue.splice(i--, 1);
         continue;
       }
-      const who = q.speaker === 'friend' ? this._pickFriend(q) : this._can(q.speaker, q.event) ? q.speaker : null;
+      const who = q.speaker === 'stranger' ? (strangerNear(q) ? 'stranger' : null) : q.speaker === 'friend' ? this._pickFriend(q) : this._can(q.speaker, q.event) ? q.speaker : null;
       if (who == null) {
         this.queue.splice(i--, 1);
         continue;
       }
       this.queue.splice(i, 1);
+      if (who === 'stranger') return this._stranger(q, now);
       const character = this._character(who);
       const list = this.bank[character][q.event];
       const variant = this._variant(character, q.event, list.length);
@@ -150,6 +161,17 @@ export class Chatter {
       return { character, event: q.event, variant, who, t: +line.t || 0, d, text: verbal ? line.text || '' : '' };
     }
     return null;
+  }
+
+  /** A stranger's line: their recording if there is one, or the text for a synthesised stand-in. */
+  _stranger(q, now) {
+    const rec = this.bank[q.event] && this.bank[q.event][q.event];
+    const line = Array.isArray(rec) && rec.length ? rec[q.variant % rec.length] : null;
+    const d = line ? Math.max(0.2, +line.d || 1) : Math.min(3.2, 0.45 + 0.06 * q.text.length);
+    this.said.set(q.event, now);
+    this.busyUntil = now + d + 0.25;
+    this.quietFrom = now + d;
+    return { character: q.event, event: q.event, variant: q.variant, who: 'stranger', t: line ? +line.t || 0 : 0, d, text: q.text, label: q.label, from: q.from, synth: !line };
   }
 
   /** The speaker is busy talking right now. */
@@ -203,4 +225,10 @@ export class Chatter {
     this.last.set(key, v);
     return v;
   }
+}
+
+/** A stranger is heard only within HEAR_DIST of the player, measured when the line is due. */
+function strangerNear(q) {
+  const d = typeof q.dist === 'function' ? q.dist() : q.dist;
+  return d <= HEAR_DIST;
 }
