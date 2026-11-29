@@ -52,6 +52,9 @@
       #jumpBtn { position: fixed; right: max(18px, env(safe-area-inset-right)); top: 58%; width: 84px; height: 84px; margin-top: -42px; border-radius: 50%; border: 1.5px solid rgba(255, 255, 255, 0.4); background: rgba(255, 255, 255, 0.1); color: var(--ink); font: inherit; font-size: 13px; font-weight: 650; letter-spacing: 0.12em; text-transform: uppercase; display: none; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
       #jumpBtn.down { background: var(--accent); color: #1a1408; border-color: transparent; }
       @media (pointer: coarse) { body.riding #jumpBtn { display: block; } }
+      /* touch only: pause / back to the menu (a keyboard has P or Esc, a gamepad Start). Top right, a corner nothing else uses; the frame-rate readout moves left of it. */
+      #pauseBtn { position: fixed; right: max(12px, env(safe-area-inset-right)); top: max(10px, env(safe-area-inset-top)); width: 48px; height: 48px; border-radius: 50%; border: 1.5px solid rgba(255, 255, 255, 0.4); background: rgba(255, 255, 255, 0.1); color: var(--ink); font: inherit; font-size: 20px; line-height: 1; display: none; touch-action: manipulation; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+      @media (pointer: coarse) { body.riding #pauseBtn { display: block; } body.riding #fps { right: calc(max(12px, env(safe-area-inset-right)) + 58px); } }
       #sticks div { position: fixed; width: 140px; height: 140px; margin: -70px 0 0 -70px; border-radius: 50%; border: 1.5px solid rgba(255, 255, 255, 0.28); background: rgba(255, 255, 255, 0.05); display: none; pointer-events: none; }
       #sticks i { position: absolute; left: 50%; top: 50%; width: 54px; height: 54px; margin: -27px 0 0 -27px; border-radius: 50%; background: rgba(255, 255, 255, 0.3); }
 
@@ -134,6 +137,7 @@
       </div>
     </div>
     <button id="jumpBtn" aria-label="Jump">Jump</button>
+    <button id="pauseBtn" aria-label="Pause and menu">&#10074;&#10074;</button>
     <div id="sticks"><div id="stickL"><i></i></div><div id="stickR"><i></i></div></div>
 
     <div id="menu" class="overlay hidden">
