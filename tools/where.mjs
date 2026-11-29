@@ -12,6 +12,7 @@ import * as S from '../src/world/skillplan.js';
 const KINDS = {
   steep: [L, 'trailSteepDrops', 's'],
   steepsign: [L, 'trailSteepSigns', 's'],
+  long: [L, 'trailLongSteeps', 's'],
   pump: [L, 'trailPumps', 'a'],
   landmark: [L, 'trailLandmarks', 's'],
   berm: [L, 'trailBerms', 'apex'],
