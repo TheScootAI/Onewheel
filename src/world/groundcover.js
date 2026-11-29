@@ -6,7 +6,7 @@
 // nothing pops.
 
 import * as THREE from 'three';
-import { groundHeight, nearestTrail, treeDensity, biome, trailObstacles, trailDrops, trailX, trailHeading, waterAt, cabinDistance, signDistance, landmarkDistance, TRAIL_HALF_WIDTH } from './land.js';
+import { groundHeight, nearestTrail, treeDensity, biome, trailObstacles, trailDrops, trailSteepDrops, trailX, trailHeading, waterAt, cabinDistance, signDistance, landmarkDistance, TRAIL_HALF_WIDTH } from './land.js';
 import { clamp, hash2i, makeRng, smoothstep, CellCache, deepestOverlap } from '../util.js';
 import { shared } from './env.js';
 import { patchLeafLighting, PUSH_GLSL } from './trees.js';
@@ -588,6 +588,20 @@ export class GroundCover {
         // just past the lip, its top level with the tread: the scan's long axis is +X, which a yaw of the trail heading lays across the trail
         v.set(lx + Math.sin(yaw) * 0.3, groundHeight(lx, dr.s) + 0.03 - 2 * r, dr.s + Math.cos(yaw) * 0.3);
         yawQ(yaw);
+        s.setScalar(sc);
+        put('log0');
+      }
+      // ... and a bigger one the lip of each steep drop (land.js trailSteepDrops), buried to its
+      // back across the tread where the face begins: it is what you see of the edge from above
+      for (const dr of trailSteepDrops(z0 - 2, z0 + CELL + 2)) {
+        if (dr.x < x0 || dr.x >= x0 + CELL || dr.s < z0 || dr.s >= z0 + CELL) continue;
+        const sc = 3.4 / this.logLength;
+        const r = this.logRadius * sc;
+        const fx = Math.sin(dr.heading);
+        const fz = Math.cos(dr.heading);
+        const at = 0.55 / dr.w; // just over the lip, where the tread has begun to fall
+        v.set(dr.x + fx * at, groundHeight(dr.x + fx * at, dr.s + fz * at) + 0.09 - 2 * r, dr.s + fz * at);
+        yawQ(dr.heading);
         s.setScalar(sc);
         put('log0');
       }

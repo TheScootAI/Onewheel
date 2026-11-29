@@ -213,3 +213,90 @@ test('gaps in the voice file mean silence, never a throw', () => {
   empty.event({ type: 'bonk', who: 'player' });
   assert.equal(run(empty, 5).length, 0);
 });
+
+// --- steep drops: a friend standing at the lip (buddy.js 'ponder'), rolling in, cheering the player down
+const atLip = (who, over = {}) => riding({ ponder: [who === 0, who === 1], ...over });
+
+test('a friend who pulls up at a steep drop says so, and again (the other line) if still standing there', () => {
+  for (let seed = 1; seed < 40; seed++) {
+    const ch = new Chatter(bank(), seed);
+    ch.event({ type: 'dropWait', who: 1 });
+    const said = run(ch, 12, atLip(1));
+    assert.deepEqual(said.map((l) => l.event), ['dropWait', 'dropWait']);
+    assert.ok(said.every((l) => l.who === 1 && l.character === 'gent'));
+    assert.ok(said[0].at > 0.4 && said[0].at < 0.7, `first at ${said[0].at}`);
+    const gap = said[1].at - (said[0].at + said[0].d);
+    assert.ok(gap > 4.9 && gap < 5.4, `again ${gap.toFixed(2)} s after the first ended`);
+    assert.notEqual(said[0].variant, said[1].variant, 'never the same line twice running');
+    assert.ok(said[0].text.startsWith('gent dropWait'));
+  }
+});
+
+test('the second line is dropped if they have gone by then; a friend who rolls in alone says so', () => {
+  const ch = new Chatter(bank(), 9);
+  ch.event({ type: 'dropWait', who: 0 });
+  const said = run(ch, 3, atLip(0));
+  assert.equal(said.length, 1);
+  ch.event({ type: 'dropGo', who: 0 }); // off they go, 3 s in
+  run(ch, 10, riding(), said);
+  assert.deepEqual(said.map((l) => l.event), ['dropWait', 'dropGo']);
+  assert.equal(said[1].who, 0);
+  assert.ok(said[1].at < 4.5, `dropGo at ${said[1].at}`); // (after the quiet gap a spoken line is owed)
+});
+
+test('when the player drops in first a friend cheers, and nobody is left wondering aloud', () => {
+  const ch = new Chatter(bank(), 4);
+  ch.event({ type: 'dropWait', who: 0 });
+  const said = run(ch, 2.5, atLip(0));
+  ch.event({ type: 'dropCheer' });
+  run(ch, 12, riding(), said);
+  assert.deepEqual(said.map((l) => l.event), ['dropWait', 'dropCheer']);
+  assert.ok(said[1].who === 0 || said[1].who === 1);
+  // and with nothing said yet: the cheer alone
+  const ch2 = new Chatter(bank(), 4);
+  ch2.event({ type: 'dropWait', who: 0 });
+  ch2.event({ type: 'dropCheer' });
+  assert.deepEqual(run(ch2, 10, atLip(0)).map((l) => l.event), ['dropCheer']);
+});
+
+test('steep-drop talk ranks above the chat and below a fall or a trick, and keeps its distance', () => {
+  // above chat: a pending "passed" is dropped
+  let ch = new Chatter(bank(), 2);
+  ch.event({ type: 'passed', who: 1 });
+  ch.event({ type: 'dropWait', who: 0 });
+  assert.deepEqual(run(ch, 4, atLip(0)).map((l) => l.event), ['dropWait']);
+  // below a fall: the crash wins, and the wondering is not said over it
+  ch = new Chatter(bank(), 2);
+  ch.event({ type: 'dropWait', who: 0 });
+  ch.event({ type: 'crash', who: 'player', cause: 'landing' });
+  const said = run(ch, 4, atLip(0));
+  assert.deepEqual(said.map((l) => l.event), ['ouch', 'otherFall']);
+  // below a trick: a waiting whoo / otherAir keeps a new dropCheer out
+  ch = new Chatter(bank(), 2);
+  for (let i = 0; i < 20 && !ch.queue.length; i++) ch.event({ type: 'air', who: 'player', airTime: 0.9 });
+  ch.event({ type: 'dropCheer' });
+  assert.ok(run(ch, 4).every((l) => l.event !== 'dropCheer'));
+  // too far away to hear: silence
+  ch = new Chatter(bank(), 2);
+  ch.event({ type: 'dropWait', who: 0 });
+  assert.equal(run(ch, 8, atLip(0, { dist: [HEAR_DIST + 5, 9] })).length, 0);
+  // two friends pulling up within a moment of each other: one line, not two on top of each other
+  ch = new Chatter(bank(), 2);
+  ch.event({ type: 'dropWait', who: 1 });
+  ch.event({ type: 'dropWait', who: 0 });
+  const both = run(ch, 4, riding({ ponder: [true, true] }));
+  assert.equal(both.length, 1);
+});
+
+test('a character with no steep-drop lines (every voice file until they are recorded) is silent, never a throw', () => {
+  const b = bank();
+  for (const c of CHARS) for (const e of ['dropWait', 'dropGo', 'dropCheer']) delete b[c][e];
+  const ch = new Chatter(b, 6);
+  ch.event({ type: 'dropWait', who: 0 });
+  ch.event({ type: 'dropGo', who: 0 });
+  ch.event({ type: 'dropCheer' });
+  assert.equal(run(ch, 12, atLip(0)).length, 0);
+  // the rest still works afterwards
+  ch.event({ type: 'crash', who: 'player', cause: 'rock' });
+  assert.deepEqual(run(ch, 4).map((l) => l.event), ['ouch', 'otherFall']);
+});

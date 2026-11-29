@@ -439,6 +439,8 @@ export function trailPlaces(s0, s1, out = []) {
  * no rollers, kickers, drops, rocks or roots there. A meadow keeps them all.
  */
 function ordinary(s) {
+  const steep = steepZone(s);
+  if (steep > 0) return 1 - steep; // a steep drop has the tread to itself (see "Steep drops")
   const p = placeNear(s);
   if (p && p.type === 'mountain') return 1 - win(s, p.s0, MTN_CORE + 10, 30); // a climb is feature enough
   return p && p.flat ? 1 - win(s, p.s0, p.flat[0] + 10, 30) : 1;
@@ -561,6 +563,186 @@ export function surfaceHeight(x, z, out) {
   return h;
 }
 
+// --- Steep drops ----------------------------------------------------------------------
+// The owner: "there should be some spots where the other riders come to a stop at and
+// contemplate going forward because the drop is so steep. Always a fun time." A steep drop is a
+// chute / roll-in on the ordinary trail: the tread climbs gently for 40 m, runs level to a lip,
+// falls about 2 m down a face of about 30 degrees in 6 m of trail, and eases out through a
+// transition into a hollow it then climbs gently out of. It is part of the trail profile
+// (rawProfile adds steepProfile), so the ground, the physics and everything placed on it agree,
+// and it is a smooth curve, never a step: at walking pace the wheel stays on the ground all the
+// way down, at speed the lip throws a jump that comes down on the transition.
+//   * one candidate per PLACE_PERIOD slot at a seeded spot, by arithmetic on the place records
+//     alone (the picker must never sample the ground: groundHeight reads the profile it shapes);
+//   * never before STEEP_START, inside a mountain's zone, where the tread is levelled for water,
+//     a bridge or a cabin, beside a landmark's half slot, in a meadow's middle (its barn), nor
+//     where the trail is bending (the face runs straight down the fall line);
+//   * within its footprint (steepZone) there are no rollers, kickers, ledges, rocks or roots.
+// The same record is read by groundcover.js (the log on the lip), signs.js (the STEEP DROP
+// sign), physics.js (steepSpeed: followers brake for it) and buddy.js (friends stop to think).
+export const STEEP_START = 300; // no lip before this (the tutorial signs end at about 130 m)
+const STEEP_CLIMB = 34; // m of trail of gentle climb before the level run-up
+const STEEP_LEVEL = 4; // m of level tread before the lip: somewhere to stand and look down
+const STEEP_LIP = 1.2; // m of trail over which the lip rolls over to the full grade
+const STEEP_OUT = 5.6; // m of trail of transition at the bottom, the grade easing to nothing
+const STEEP_GRADE = 0.6; // the face at its steepest (rise over run: 31 degrees)
+const STEEP_CLIMB_OUT = 36; // m of trail to climb back out of the hollow
+const STEEP_BEFORE = STEEP_CLIMB + STEEP_LEVEL + 4; // footprint in trail parameter before the lip ...
+const STEEP_AFTER = 48; // ... and after it
+const STEEP_SPACING = 560; // m of trail parameter between one lip and the next, at the least
+const STEEP_KEEP = 1;// share of the slots with room for one that have one
+const steeps = new Map();
+
+function makeSteep(k) {
+  if (k < 0) return null;
+  const B = k * PLACE_PERIOD;
+  const rng = makeRng(hash2i(k, 6101, SEED));
+  const keep = rng() < STEEP_KEEP;
+  const at = rng();
+  const size = rng();
+  const side = rng() < 0.5 ? -1 : 1;
+  if (!keep) return null;
+  // where a lip may not be: [from, to] in trail parameter
+  const no = [[-Infinity, STEEP_START]];
+  const prev = steepSlot(k - 1) || steepSlot(k - 2);
+  if (prev) no.push([-Infinity, prev.s + STEEP_SPACING]);
+  for (const p of [placeAt(k), placeAt(k + 1)]) {
+    if (!p) continue;
+    // (a meadow keeps its features, but its barn stands near the middle)
+    const r = p.type === 'mountain' ? MTN_HALF + 12 : p.flat ? p.flat[0] + p.flat[1] + 12 : 56;
+    no.push([p.s0 - r - STEEP_AFTER, p.s0 + r + STEEP_BEFORE]);
+  }
+  // the landmark of the gap after place k (if that gap has one) stands within 80 m of its middle
+  if (GAP_LANDMARK[(((k - 1) % 6) + 6) % 6]) no.push([B + LANDMARK_PERIOD - 70 - STEEP_AFTER * 0.5, B + LANDMARK_PERIOD + 70 + STEEP_BEFORE * 0.5]);
+  const free = (s) => no.every(([a, b]) => s < a || s > b);
+  const straight = (s) => {
+    for (let q = s - 10; q <= s + 14; q += 4) if (Math.abs(trailDX(q)) > 0.9) return false;
+    return Math.abs(trailDX(s + 5) - trailDX(s - 3)) < 0.3; // nor on a bend: the fall line is straight
+  };
+  // ... and the lie of the land (the hills as the tread follows them: smoothBase, which is not the
+  // profile) must suit it: all but level up to the lip, and not climbing beyond it, or the hill
+  // takes back what the face falls (one on a 15% climb fell 1.1 m, not 2)
+  const lies = (s) => {
+    const at = smoothBase(s);
+    const before = (at - smoothBase(s - 6)) / 6;
+    const after = (smoothBase(s + 8) - at) / 8;
+    return Math.abs(before) < 0.07 && after < 0.03 && after > -0.09;
+  };
+  const start = Math.floor(at * PLACE_PERIOD);
+  for (let i = 0; i < PLACE_PERIOD; i += 2) {
+    const s = B + ((start + i) % PLACE_PERIOD);
+    if (!free(s) || !straight(s) || !lies(s)) continue;
+    const dx = trailDX(s);
+    const w = Math.sqrt(1 + dx * dx); // metres of trail per metre of the parameter, here
+    const h = 1.6 + 0.4 * size; // how far the face falls
+    const run = h / STEEP_GRADE - STEEP_LIP / 2 - STEEP_OUT / 2; // m of trail at the full grade
+    const len = STEEP_LIP + run + STEEP_OUT; // m of trail from the lip to the bottom
+    return { k, s, x: trailX(s), z: s, h, len, run, w, up: h * 0.45, grade: STEEP_GRADE, side, end: s + len / w, heading: Math.atan(dx) };
+  }
+  return null;
+}
+function steepSlot(k) {
+  if (k < 0) return null;
+  let d = steeps.get(k);
+  if (d === undefined) {
+    // (each depends on the one before, for the spacing: fill from the nearest known slot up, not by recursion)
+    let k0 = k;
+    while (k0 > 0 && !steeps.has(k0 - 1)) k0--;
+    for (let i = k0; i <= k; i++) if (!steeps.has(i)) steeps.set(i, (d = makeSteep(i)));
+  }
+  return d;
+}
+/** The steep drop whose footprint (climb, face, hollow) covers trail parameter s, or null. */
+function steepNear(s) {
+  const k = Math.floor(s / PLACE_PERIOD);
+  for (let i = k + 1; i >= k - 1; i--) {
+    const d = steepSlot(i);
+    if (d && s > d.s - STEEP_BEFORE - 12 && s < d.s + STEEP_AFTER + 12) return d;
+  }
+  return null;
+}
+/** 1 inside a steep drop's footprint, 0 away from it, eased over the last 12 m at each end. */
+function steepZone(s) {
+  const d = steepNear(s);
+  return d ? 1 - smoothstep(0, 12, Math.max(d.s - STEEP_BEFORE - s, s - d.s - STEEP_AFTER)) : 0;
+}
+/** What a steep drop adds to the tread's height at trail parameter s (0 away from one). */
+function steepProfile(s) {
+  const d = steepNear(s);
+  if (!d) return 0;
+  const t = (s - d.s) * d.w; // metres of trail from the lip (the trail is all but straight here)
+  if (t <= 0) return d.up * smoothstep(-STEEP_LEVEL - STEEP_CLIMB, -STEEP_LEVEL, t);
+  // the face: the grade rolls on over the lip, holds, and eases off through the transition
+  let fall;
+  const a = STEEP_LIP;
+  const b = a + d.run;
+  if (t < a) fall = (t * t) / (2 * a);
+  else if (t < b) fall = a / 2 + (t - a);
+  else if (t < d.len) fall = a / 2 + d.run + (t - b) - ((t - b) * (t - b)) / (2 * STEEP_OUT);
+  else fall = a / 2 + d.run + STEEP_OUT / 2;
+  return d.up - d.grade * fall + (d.h - d.up) * smoothstep(d.len + 2, d.len + 2 + STEEP_CLIMB_OUT, t);
+}
+/**
+ * Each steep drop whose lip lies in [s0, s1): { s (the lip), x, z, h (m the face falls), len (m
+ * of trail from the lip to the bottom), end (trail parameter of the bottom), grade (the face at
+ * its steepest), w (metres of trail per metre of s there), side (+1: its sign stands on the +x
+ * side), heading }. Read-only objects, in order.
+ */
+export function trailSteepDrops(s0, s1, out = []) {
+  for (let k = Math.max(0, Math.floor(s0 / PLACE_PERIOD)); k * PLACE_PERIOD < s1; k++) {
+    const d = steepSlot(k);
+    if (d && d.s >= s0 && d.s < s1) out.push(d);
+  }
+  return out;
+}
+/** The steep drop a rider at trail parameter s is coming to or is on (lip within `ahead` m of s, bottom not yet behind), or null. */
+export function steepAhead(s, ahead = 90) {
+  const k = Math.floor(s / PLACE_PERIOD);
+  for (let i = k; i <= k + 1; i++) {
+    const d = steepSlot(i);
+    if (d && s < d.end + 3 && d.s - s < ahead) return d;
+  }
+  return null;
+}
+
+/**
+ * The STEEP DROP sign of a drop: the same record as a warning sign (signSpot), `kind: 'steep'`,
+ * standing STEEP_SIGN_LEAD metres of trail before the lip, 1.8 m off the centre line. Not in
+ * trailSigns (those warn of bends, and the tests hold them to the geometry); signCollide and
+ * signDistance include it.
+ */
+export const STEEP_SIGN_LEAD = 26;
+function steepSign(d) {
+  if (d.sign === undefined) {
+    d.sign = null;
+    for (const side of [d.side, -d.side]) {
+      for (const slide of [0, -3, 3, -6, 6]) {
+        const g = signSpot({ s0: d.s, dir: null, severity: 'steep' }, STEEP_SIGN_LEAD + slide, side * SIGN_OFFSET);
+        if (!g) continue;
+        g.kind = 'steep';
+        g.drop = d;
+        d.sign = g;
+        return g;
+      }
+    }
+  }
+  return d.sign;
+}
+/** The STEEP DROP signs standing at trail parameters in [s0, s1), in order. */
+export function trailSteepSigns(s0, s1, out = []) {
+  for (const d of trailSteepDrops(s0, s1 + STEEP_SIGN_LEAD + 12)) {
+    const g = steepSign(d);
+    if (g && g.s >= s0 && g.s < s1) out.push(g);
+  }
+  return out;
+}
+/** The STEEP DROP sign standing within a few metres of world z, or null (for signDistance / signCollide). */
+function steepSignNear(z) {
+  const d = steepAhead(z - 3, STEEP_SIGN_LEAD + 16);
+  const g = d ? steepSign(d) : null;
+  return g && Math.abs(g.z - z) < 8 ? g : null;
+}
+
 // --- Height field ---------------------------------------------------------------
 
 /** Only the biggest shapes of the land (what a river would follow). */
@@ -638,7 +820,7 @@ function rawProfile(s) {
     const dp = mod(s, DROP_PERIOD);
     h += dg * DROP_HEIGHT * (dp < DROP_CLIMB ? smoothstep(0, DROP_CLIMB, dp) : dp <= DROP_LIP ? 1 : Math.max(0, 1 - (dp - DROP_LIP)));
   }
-  return h;
+  return h + steepProfile(s); // a steep drop: see "Steep drops"
 }
 function profileBlock(bi) {
   let b = profileBlocks.get(bi);
@@ -993,6 +1175,8 @@ export function signDistance(x, z) {
   let best = Infinity;
   if (tutorial === null) tutorialSigns();
   if (z < tutorialReach) for (const g of tutorial) best = Math.min(best, Math.hypot(g.x - x, g.z - z));
+  const steep = steepSignNear(z);
+  if (steep) best = Math.min(best, Math.hypot(steep.x - x, steep.z - z));
   const c0 = Math.max(0, Math.floor((z - 4) / SIGN_CHUNK));
   for (let c = c0; c * SIGN_CHUNK < z + 4 + SIGN_BACK; c++) {
     for (const g of signChunk(c).signs) {
@@ -1007,6 +1191,20 @@ export function signDistance(x, z) {
  */
 export function signCollide(x, z, radius, out) {
   if (tutorial === null) tutorialSigns();
+  const steep = steepSignNear(z);
+  if (steep) {
+    const ex = x - steep.x;
+    const ez = z - steep.z;
+    const rr = radius + SIGN_POST_RADIUS;
+    const d2 = ex * ex + ez * ez;
+    if (d2 < rr * rr) {
+      const d = Math.sqrt(d2) || 1e-6;
+      out.nx = ex / d;
+      out.nz = ez / d;
+      out.depth = rr - d;
+      return out;
+    }
+  }
   if (z < tutorialReach) {
     for (const g of tutorial) {
       const ex = x - g.x;

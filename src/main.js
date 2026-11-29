@@ -283,8 +283,10 @@ async function boot() {
   };
 
   // --- voices: what chatter.js hears about, and playing what it decides
-  const chatState = { riding: false, player: '', friends: ['', ''], dist: [Infinity, Infinity], down: [false, false] };
-  const said = [{ state: 'lead', chased: false }, { state: 'lead', chased: false }]; // per friend slot: what was last seen
+  const chatState = { riding: false, player: '', friends: ['', ''], dist: [Infinity, Infinity], down: [false, false], ponder: [false, false] };
+  const said = [{ state: 'lead', chased: false, ponder: '' }, { state: 'lead', chased: false, ponder: '' }]; // per friend slot: what was last seen
+  let lipDrop = null; // the steep drop the friends last stood (or were pulling up) at ...
+  let lipCheered = null; // ... and the one the player was last cheered down
   let pushbackSaid = false;
   const bodyOf = (r, s) => (r.fall.active ? r.root.position : s); // where a rider is: on the board, or lying where they fell
   function listen(dt) {
@@ -298,6 +300,15 @@ async function boot() {
       chatState.dist[i] = slot.name ? Math.hypot(p.x - pb.x, p.z - pb.z) : Infinity;
       chatState.down[i] = b.state === 'down';
       const was = said[i];
+      // steep drops (buddy.js _ponder): a word as they pull up at the lip, and as they roll in alone
+      const phase = slot.name && b.ponder ? b.ponder.phase + b.ponder.why : '';
+      chatState.ponder[i] = phase === 'wait';
+      if (phase !== was.ponder) {
+        if (phase === 'wait') chatter.event({ type: 'dropWait', who: i });
+        else if (phase === 'goalone') chatter.event({ type: 'dropGo', who: i });
+        was.ponder = phase;
+      }
+      if (phase && !phase.startsWith('go')) lipDrop = b.ponder.drop;
       if (!slot.name) return (was.state = 'lead');
       // got up from their own fall and the player had not waited: left well behind
       if (b.state === 'down') was.chased = false;
@@ -314,6 +325,11 @@ async function boot() {
         }
       } else was.state = b.state;
     });
+    // the player dropped in while the friends stood looking at it (the trail parameter is world z)
+    if (lipDrop && lipDrop !== lipCheered && sim.z > lipDrop.s + 1 && sim.z < lipDrop.end + 30 && !sim.crashed) {
+      lipCheered = lipDrop;
+      if (chatState.ponder[0] || chatState.ponder[1] || friends.active.some((f) => f.buddy.gap < 0)) chatter.event({ type: 'dropCheer' });
+    }
     // deep in pushback near top speed: said again only after it has eased right off
     if (!sim.crashed && sim.pushback > 0.6 && !pushbackSaid) {
       pushbackSaid = true;
