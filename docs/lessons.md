@@ -78,6 +78,13 @@ From the Trail skills features section of CLAUDE.md (the rules they taught are k
   5. A landing that the engine catches within 0.5 mm of the ground reports an impact of 0 (about
      one in sixty: `grounded` is tested before the body has sunk in). It was there before; a
      test must not ask for a least impact.
+  6. Moving them onto the centre line (2026-11-29): the cross-slope samples of a board running
+     alongside the timber read its edge as a 0.6 bank and carried the board, and an old test of
+     "brushing its side" had only ever passed because of that (it was set up moving away). The
+     autopilot weaves 0.2 m about the trail at 9 m/s and 0.7 m flat out, so the narrow kinds were
+     widened and each site's trail must keep within `wander` of the timber's line. Sites on the
+     tread were scarce until the search went every metre, the spacing came down to 330 m and the
+     kind with fewest so far was tried first (in turn, the long ones were starved).
 
 ## Trail traffic
 

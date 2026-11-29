@@ -219,7 +219,7 @@ function spotFree(s, d, x, z, trees) {
   if (signDistance(x, z) < 0.55) return false;
   if (cabinDistance(x, z) < 7) return false;
   if (landmarkDistance(x, z) < 1.2) return false;
-  if (skillTimber(x, z) < 0.7) return false; // nor on a skills feature's timber (their lanes reach as far out as it stands)
+  if (skillTimber(x, z) < 0.7) return false; // nor on a skills feature's timber (it stands on the tread: the lanes pass beside it)
   const p = placeAt(Math.round(z / PLACE_PERIOD));
   if (p && p.type === 'mountain' && Math.abs(d) > LOOKOUT_LANE && Math.hypot(x - p.lx, z - p.lz) < 24) return false;
   if (trees && trees.collide(x, z, 0.32, _hit)) return false;

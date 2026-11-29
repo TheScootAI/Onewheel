@@ -116,8 +116,15 @@ To measure: hide the feature's group, draw the same frame again, compare `render
   nothing is a wipe-out. A hop half way along lands. Coming on askew, or turning off the top,
   is a drop to the ground (under 5 m/s of landing). 2,520 boards sent at them from all round at
   2.5 to 10.5 m/s: none thrown. The wave: a neutral rider entering at 6 m/s leaves over 0.5 m/s
-  faster pumping than not. The autopilot and two friends ride past every one at 8 m/s: nobody
-  touches timber, no friend is ever more than 3.0 m from the centre line.
+  faster pumping than not. (Measured beside the trail; the same tests pass with them on it.)
+- **On the tread** (2026-11-29, 34 features in z 0 to 31200): the autopilot (`tests/helpers.mjs`)
+  rides every one at 3, 5, 7 and 9 m/s without coming off; the worst distance of its wheel from
+  the timber's line was 0.11 m up to 7 m/s and 0.25 m at 9 (a wave; the skinny 0.18, the log
+  0.22, against half widths of 0.53, 0.38 and 0.32). At full throttle (10 to 11.8 m/s) it weaves up
+  to 0.7 m and comes off or misses 11 of the 34: a drop to the tread, never a wipe-out. With the player riding over each at 8 m/s, two friends ride round every one: none on
+  timber, none within 0.12 m of its edge, none crashed. Boards running past alongside at 0.06 m to
+  1.2 m from its edge, hands off, 4 to 10 m/s: none thrown, no bank over 0.3 (with the timber in
+  the bank samples it was 0.62).
 
 ## Time of day: what was checked
 

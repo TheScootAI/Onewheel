@@ -18,7 +18,7 @@
 //   * rocks and root mats on the tread: ride over them for a jolt and lost speed, or
 //     press jump as the wheel meets one to bonk off it (see "Jumping" below),
 //   * steps in the surface (a bridge deck from the side): a wall if tall, a kerb if low,
-//   * skills features beside the trail (world/skillplan.js): timber decks, some of them narrower
+//   * skills features on the trail (world/skillplan.js): timber decks, some of them narrower
 //     than the board is long. On one the surface counts as tread, level across, and its slope is
 //     the deck's own (see `deck` in step),
 //   * water: the shallows drag, and riding in past WADE_DEPTH is a wipe-out ('water'),
