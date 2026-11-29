@@ -24,7 +24,7 @@ Brief each subagent fully, because it knows nothing else. Keep the conversation,
 | Command | What it does |
 | --- | --- |
 | `npm run dev` | Vite dev server on :5173 |
-| `npm test` | Headless tests (physics, jumping, places, world, mountains, landmarks, berms and pump tracks, the Sidewinder, steep drops, long steeps, great lakes, wildlife, trail traffic, ragdoll, friends, voices, warning signs, input mapping, load shedding, board style, skills features). About 25 seconds. |
+| `npm test` | Headless tests (physics, jumping, places, world, mountains, landmarks, berms and pump tracks, the Sidewinder, steep drops, long steeps, great lakes, wildlife, trail traffic, ragdoll, friends, voices, warning signs, input mapping, load shedding, board style, skills features, time of day). About 25 seconds. |
 | `npm run build` | Production build into `dist/` (what GitHub Pages serves) |
 | `npm run build:artifact` | Build for the claude.ai artifact: body-only `dist/artifact.html` + `dist/artifact-files.json` |
 | `node tools/shot.cjs <url> <out.png> [waitMs] [w] [h] [js]` | Headless screenshot with software GL |
@@ -291,6 +291,34 @@ edits to code the tests cover. A hook failure message is real: fix it, don't wor
   to the synthesised stand-in. 672 characters for the takes, 153 for the transcriptions; 125,081 of
   128,620 left. Nobody has heard them. `tests/chatter.test.mjs` requires every
   event of every character in the real `voices.json`.
+  **The trail traffic's greetings and hoots** (recorded 2026-11-29; the owner: "All the hikers and
+  what not should have their lines recorded", plus lines they have heard people say: "Are you from the
+  future?", "That looks so fun!", "How are you controlling that?"). Six more sprites, one voice id per
+  voice (`PASSER_VOICE` in `chatter.js`: kind -> its voices; `PASSERS` in `tools/voices.mjs`: voice ->
+  kind): hikers `hikerf` "Juliet - Natural Conversations" and `hikerm` "Mike Mathison - Friendly,
+  Conversational & Engaged" (14 lines each), bikers `biker` "Alex - Young American Male" (10), kids
+  `kidgirl` "Fena" (a young sassy girl: the library's child voices are Indian English, so these are
+  the youngest-sounding American ones) and `kidboy` "Teddy Twinkle - Cute Cartoon Boy" (11 each),
+  other onewheelers `wheeler` "Jeffery S - Cool, Expressive & Excited" (6: Whooo!, Yeehaw!, Send it!,
+  Woo hoo!, Nice board!, Float on!). A voice's script is `passerScript(kind)`, every line of
+  `LINES[kind]` once in order of first appearance; its voices.json entry has one list per mode
+  (`oncoming`, `ahead`, `overtake`) in which item i is `LINES[kind][mode][i]` (a line in two modes points
+  at the same segment twice). One eleven_v4 take each, a direction tag per line ([cheerfully],
+  [curious, amazed], [excited, childlike voice], [excited whoop], [calling out] ...) and `[long pause]`
+  between lines. **Cut on silence, not words**: `tools/voices_cut_gaps.mjs <id> <take.mp3> <out.align.json>
+  [words.json]` takes the N-1 longest pauses as the cuts (and stops unless they stand out from the
+  pauses inside a line: shortest cut 0.53 to 1.09 s against at most 0.26 s inside), because a hoot does
+  not transcribe as the script's words (word counting slips a line). The real transcription (attached
+  asset, scribe) is printed beside each cut: every line of the five talking voices was heard word for
+  word inside its own cut; the onewheeler's "Whooo!" is heard as "Woo!", the other five hoots match. No
+  tag was spoken. Built with `node tools/voices.mjs <dir> hikerf hikerm biker kidgirl kidboy wheeler`
+  (the eleven earlier entries compared identical). Sizes: hikerf 146 kB, hikerm 133, kidboy 127,
+  kidgirl 126, biker 95, wheeler 61: 688 kB more on every ride, loaded like the strangers'
+  (`rideVoices()`). The takes (200 to 500 kB each, too big to commit) were in the session scratchpad
+  (`stranger_takes2/`, gone after a reboot) and stay on the ElevenLabs flow `9Z0o3itDNA9uFCvFZF2w`;
+  the cuts and transcriptions are committed in `tools/data/voice_takes/` (`<id>.align.json`,
+  `<id>.words.json`), so a rebuild needs only the mp3s put back beside them. 2,564 characters for the
+  takes, 723 for the transcriptions; 121,794 of 128,620 left. Nobody has heard them.
 - **Control modes** (the owner: "add a simple control mode. You just go 13 mph and all you do is turn and jump. It is called Redwood (Easy) Mode. Current controls are Skyline (Advanced) mode"). `src/controls.js`: `redwoodThrottle(v)` is a proportional lean that holds 13 mph (`REDWOOD_SPEED`); `main.js` `drive()` gives the board the player's steer and jump with that throttle in place of the sticks / keys' own (Skyline, the default, passes `input` through untouched). The title screen's **Controls** row (`#controlsPick`, `data-c`) picks it, remembered in `tf-controls` (`?controls=redwood` forces it); `body.easy` hides the lean instructions (`.adv`) and a toast says so on starting. Friends keep their own pace (8 m/s, so they ride off and wait: see Friends). **Speed picker** (the owner: "For redwood mode have a speed selection on the left. 10.15.20 mph speeds to select"): `#speedPick`, (Bug once shipped: `Number(null)` is 0, which is Stop, so a fresh Redwood ride stood still and jump, which needs 1.2 m/s, did nothing: only parse a saved or `?mph=` value that exists.) four buttons on the left edge while riding in Redwood (`body.easy.riding`, all devices): 20 on top, 15, 10 at the bottom, then STOP (holds a standstill, not remembered; the owner: "10 mph in bottom and 20 on top and stop button at bottom"); keys 1 2 3 and 0, `REDWOOD_CHOICES` in `controls.js`, `redwoodThrottle(v, target)`; the pick is kept in `tf-redwood-mph` (`?mph=` forces it); 13 mph until one is picked. Pinned by `tests/redwood.test.mjs`. The LEAN tutorial sign still stands (it is the same trail for both).
 - **Pause / back to the menu** (the owner: "how can I get back to home screen/settings?": a phone had no way). Keyboard P or Esc, gamepad Start (button 9), and on touch screens `#pauseBtn` (top right, 48 px, `(pointer: coarse)` and riding only; the frame-rate readout moves left of it). It calls `pause()`: the title screen comes back with Ride to continue, and the rider / friends / detail rows work there (a detail change reloads).
 - **Goofy riders** (the owner: "have Trooper and Ranger ride goofy"): right foot forward, chest facing the left of travel. `GOOFY` in `rider/rider.js` lists them; `Rider.goofy` is set from it by `main.js` (`setRider`) and `friends.js`. The pose solver only knows regular stance (left foot forward), so goofy is that stance seen in a mirror: `_pose` solves it for the mirrored board state (lean, steer and yaw rate negated, the board's tilt reflected), reflects every joint across the board's long plane and swaps left and right (and the two feet and their orientations), so a skinned character keeps its own anatomy. Ragdolls and getting up read the same joints, so nothing else changes. To make another rider goofy add the id to `GOOFY`.
@@ -334,6 +362,7 @@ src/
   input.js camera.js hud.js audio.js post.js
   chatter.js         who says what: friends' comments and everyone's noises (no three.js; tested)
   course.js          which ride: the endless trail, or the Sidewinder downhill first (tf-course; land.js setCourse)
+  timeofday.js       day or sunset: the light presets (TIME_PRESETS) and the remembered pick (tf-time); read once at boot by env.js (no three.js; tested)
   boardstyle.js      the Workshop's colour choices: palette, defaults, saved JSON, rail / bumper colours (no three.js; tested)
   workshop.js        the Workshop screen: its own scene (bench, pegboard, lamp, the board at rest) and the colour panel
   downloads.js       watches three's default loading manager: file counter, failed URLs
@@ -380,7 +409,7 @@ public/assets/       ground/ props/ rider/ structures/ grass_card.webp  (generat
 ## Rules that keep it working
 
 **Headless-testable core.** `util.js`, `world/land.js`, `world/fauna.js`, `world/passersby.js`, `rider/physics.js`, `rider/buddy.js`,
-`rider/dims.js`, `rider/ragdoll.js`, `world/lakeplan.js`, `world/sidewinder.js`, `world/skillplan.js`, `course.js`, `boardstyle.js` and `chatter.js` must not import three.js or touch the DOM. The
+`rider/dims.js`, `rider/ragdoll.js`, `world/lakeplan.js`, `world/sidewinder.js`, `world/skillplan.js`, `course.js`, `timeofday.js`, `boardstyle.js` and `chatter.js` must not import three.js or touch the DOM. The
 tests and the autopilot depend on that.
 
 **One world function.** Physics, meshing and placement all sample `land.js`. Never give
@@ -988,7 +1017,8 @@ And then have other onewheelers just sending it full throttle on the track and h
 as they go by us. Both coming at us and passing us sometimes." / "Add hikers as well", then kids on
 bikes, park rangers and a "Karen" hiker; `world/passersby.js` decides, `world/folk.js` is the models
 and poses, `world/traffic.js` draws; pinned by `tests/passersby.test.mjs` with
-`tests/passersby-harness.mjs`, and the shouts by `tests/chatter.test.mjs`). Nothing is downloaded.
+`tests/passersby-harness.mjs`, and the shouts and greetings by `tests/chatter.test.mjs`). Nothing is
+downloaded but their voices (eight sprites, about 0.9 MB, after the title screen: see Voices).
 - **Who** (`KINDS`): hikers (1.15 to 1.5 m/s, 1 to 3, packs, three hats, a pole sometimes; a
   quarter of the groups led by a **Karen**, `P_KAREN`: visor or sun hat, fanny pack, arms crossed,
   scolds instead of greeting), mountain bikers (5.5 to 8.5 m/s, 1 or 2), **kids on bikes** (3.2 to
@@ -1043,8 +1073,26 @@ and poses, `world/traffic.js` draws; pinned by `tests/passersby.test.mjs` with
   with `Sound.say` under the subtitle `Park ranger: "..."` / `Hiker: "..."`; while a sprite is not
   decoded (or failed) the line returns `synth: true` and `Sound.passer('shout' | 'scold')` stands in.
   Change a line in `SHOUTS` and its take must be recorded again (`tests/chatter.test.mjs` compares the texts).
-  The greetings, whoops and bells are not chatter lines: a subtitle only if none is showing
-  (`hud.sayUntil`), and `Sound.passer` (`whoop`, `yeehaw`, `hey`, `call`, `kid`, `bell`): a
+  **The greetings and hoots are recorded too** (`LINES` in passersby.js, who says what below; the
+  voices in Voices). One line an encounter, the leader's: the `cue` event carries `voice` (one of
+  `PASSER_VOICE[kind]`, picked by the leader's `look0`, so no extra rng draw and one voice for the
+  group: hikers a woman or a man, kids a girl or a boy), `mode` (the list it came from: a mode with no
+  list of its own reads `oncoming`) and `variant`. They cannot wait their turn (gone in a second), so
+  they are not queued: `chatter.greet(cue)` returns the recording if that voice has decoded, the
+  variant's text matches and nobody is talking, and marks the speaker busy (friends wait, then the
+  usual quiet gap); `main.js` plays it with `Sound.say` (within `HEAR_DIST`) under `Hiker: "..."`.
+  Otherwise, as before: the synthesised cue and a subtitle only if none is showing. Followers' noises
+  and the biker's bell stay synthesised. Who says what: hikers (oncoming: Morning!, Hi there!, Nice
+  ride!, Have a good one!, Cool board!, Are you from the future?, That looks so fun!, How are you
+  controlling that?, What is that thing?, Is that electric?; being passed: Go for it!, Have fun!, Nice
+  one!, Enjoy!, That looks so fun!, How are you controlling that?, Is that electric?); bikers (Hey!,
+  Nice!, Howdy!, Rad board!, That looks so fun! / All yours!, Go get it!, How fast does that go? / On
+  your left!, On your left, thanks!); kids (Hi!, Wheee!, Cool board!, Hiii!, Are you from the future?,
+  That looks so fun!, I want one! / Wheee!, Whoa, cool board!, That looks so fun!, How fast does that
+  go?, I want one! / Look out!, Wheee!, Coming through!); onewheelers hoot only (Whooo!, Yeehaw!, Send
+  it!, Woo hoo!, Nice board! / overtaking: Float on! instead of Nice board!). Change a line in `LINES`
+  and both of its kind's voices must be recorded again (`tests/chatter.test.mjs` compares every list).
+  The synthesised stand-ins: `Sound.passer` (`whoop`, `yeehaw`, `hey`, `call`, `kid`, `bell`): a
   sawtooth through two vowel band-passes with a rise-fall contour and vibrato, a Doppler ratio from
   the closing speed, panned, low-passed with distance, through `duckBus`, `PASSER_GAP` 1.1 s apart.
   `tools/soundlevel.cjs` (`passers`): from 8 m at 7 m/s every cue lifts the mix from -18.0 to at
@@ -1602,6 +1650,59 @@ shader text at boot. Switching preset reloads the page by design.
 **Game time vs wall time.** `update()` computes `simDt` (0 while paused) and passes it to
 everything time-driven. `tick()` advances the sim; `present()` streams the world. The
 debug hook `__tf.run()` calls the same two functions, so tests exercise the real loop.
+
+**Time of day** (the owner: "The ride should be at sunset time too"; `src/timeofday.js`, pinned by
+`tests/timeofday.test.mjs`). **Day** is the default and is exactly what it was: the `day` preset
+holds the old numbers (the test writes them out), every sunset-only line of GLSL is left out of
+the text rather than set to nothing, and a check of every compiled program's source and of the
+lights, fog and exposure at four views (meadow and great lake on High, the TV tower, Low) found
+day unchanged. **Sunset** is golden hour: the sun 8.5 degrees up at azimuth 35 (ahead and to the
+LEFT of a rider heading +z, so the ride heads into the glow), orange light (`sun`), blue-violet
+shade (`hemiSky`), a dusky mauve haze turning deep orange toward the sun (`fog`, `fogSun`, a
+wider and stronger `scatter` lobe), a deep blue zenith, an orange-rose band above the horizon
+(`band`), dark purple far ranges with the disc drawn behind them (`discBehindHills`: it sets
+into the hills when they are high there; its glow is drawn in front), orange cloud tops.
+- **Sky colours are dark on purpose.** The first palette (fog 0.4, 0.3, 0.42) came out pale
+  lavender and bleached: these are linear values, and sRGB encoding plus ACES lifts and
+  desaturates them. `?nopost` happens to show the sky shader's raw linear values (it has no
+  tone mapping chunk), which is a quick preview of how much richer darker values look. Judge
+  the palette with post on.
+- **How.** The title screen's **Time** pick shares the Detail row (`#timePick`, `data-time`),
+  is remembered in `tf-time`, and `?time=sunset` / `?time=day` force it. The light is baked into
+  shader text at boot (`env.js` builds `sunDir`, `COLORS`, `SUN_INTENSITY`, `HEMI_INTENSITY` and
+  `ATMOSPHERE_GLSL` from `TIME`), so a change reloads like a preset. `timeofday.js` decides
+  `TIME` when the module loads (imports are evaluated before `main.js` runs a line), from
+  `location` and `localStorage`; in Node it is day. Everything that already took its light from
+  `env.js` follows by itself: fog, sky, the PMREM environment made from the sky, water and the
+  great lake's glitter (`skyBandGlsl` is the one copy of the band, used by the sky and the
+  water's reflection), the impostors' light uniforms (the atlas is baked unlit, so near and far
+  trees still agree), landmarks' far fog, the sun shafts' direction. The rest reads `TIME`
+  directly: exposure (`main.js`), bloom strength, shaft strength (`rays`: the whole low sky is
+  bright, and at full strength the shafts washed the picture white; `rayLum` raises the threshold
+so only the sun's own glow feeds them; `rayFade` fades them out before the march's reach ends,
+which showed as a ring in the sky with the sun at the edge of the picture) and tint (`post.js`),
+the water's glint (`glint`: lower, or the orange sun clipped to white on the lake), shadow
+  bias (`env.js`), the board's light bars (`led`, `makeBoard`; the Workshop's bench board passes
+  1, and the Workshop draws at exposure 1), and the share of their own colour wildlife and
+  passers-by keep unlit (`shadeGlow`, so a deer against the low sun is not a black shape).
+- **To add another time** (dawn, night): a preset in `TIME_PRESETS` with every field of `day`
+  (the test checks), a button in `#timePick`. A night would need lights that do not exist.
+- **Cost**: the same draw calls and triangles (179 calls and 0.60M at z 420 on Low, either time);
+  the sky shader has one more mix and the water one more. The low sun's long shadows come from
+  the same casters (trees within the near LOD ring, 72 m on High); trees further toward the sun
+  cast nothing, so the forest floor is sunnier than a real one at dusk, and with shadows about
+  7 times as long as a tree is tall a whole stripe of shadow probably appears as a tree enters
+  the ring (stills cannot show it). No acne seen at 8.5 degrees with the sunset's bias (-0.0004,
+  normal 0.09), checked on flat forest ground on High only: not on a mountain slope, not close
+  up on Low.
+- **Checked** in screenshots (software GL, 844 x 390, Low and High): the meadow with friends,
+  forest, looking into the sun, the rider close up, the lookout, the great lake's beach, deer,
+  fox and bear (passers-by not shot), the impostor band side-on to the sun and toward it (with
+  the impostors hidden for comparison: no step in brightness seen), the title screen at 844 x 390 and 874 x 292 (the build id moves to the top right
+  under 480 px of height, by day too: the Detail row reaches the bottom right corner), the
+  Workshop. **Not checked**: colour on a phone's screen, how the haze balances at distance while
+  riding, frame rate. Into the sun on High the bloom still makes a white glare round the disc;
+  Low has no bloom and shows the orange disc on the hills.
 
 ## Performance budgets (measured in software, not on a GPU)
 

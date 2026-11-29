@@ -11,12 +11,13 @@ import * as THREE from 'three';
 import { Passersby } from './passersby.js';
 import { buildFolk } from './folk.js';
 import { SKIN_GLSL } from './wildlife.js';
+import { TIME } from '../timeofday.js';
 
 const MAX_BONES = 20;
 const ROW = MAX_BONES * 4 + 4; // texels in a person's row: bone matrices, then four colours
 const MAX_SLOTS = 32;
 const CAP = { hiker: 10, biker: 16, onewheel: 4, truck: 2 };
-const SHADE_GLOW = 0.14; // of its own colour, unlit (as the wildlife: people in deep shade still read)
+const SHADE_GLOW = 0.14 * TIME.shadeGlow; // of its own colour, unlit (as the wildlife: people in deep shade still read)
 
 const PALETTE_GLSL = /* glsl */ `
 attribute float aPart;

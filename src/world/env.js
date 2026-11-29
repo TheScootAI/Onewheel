@@ -7,15 +7,19 @@
 import * as THREE from 'three';
 import { lakeOpen, relief } from './land.js';
 import { damp, smoothstep } from '../util.js';
+import { TIME } from '../timeofday.js';
 
 const HAZE_LIFT = 0.42; // how much of the haze is left behind at the top of a mountain
 const LAKE_LIFT = 0.36; // ... and beside a great lake: open water is what there is to see there, 150 m and more of it
 
 export const glv = (v) => `vec3(${v.x.toFixed(5)}, ${v.y.toFixed(5)}, ${v.z.toFixed(5)})`;
+/** A plain [r, g, b] array as written by hand: vec3(1.0, 0.9, 0.72). */
+export const glcs = (c) => `vec3(${c.map((n) => (Number.isInteger(n) ? n.toFixed(1) : String(n))).join(', ')})`;
 export const glc = (c) => `vec3(${c.r.toFixed(5)}, ${c.g.toFixed(5)}, ${c.b.toFixed(5)})`;
 
-const SUN_ELEVATION = THREE.MathUtils.degToRad(35);
-const SUN_AZIMUTH = THREE.MathUtils.degToRad(28); // measured from +z toward +x
+// The light comes from the time of day (timeofday.js: day, or a sunset), decided at boot.
+const SUN_ELEVATION = THREE.MathUtils.degToRad(TIME.sunElevation);
+const SUN_AZIMUTH = THREE.MathUtils.degToRad(TIME.sunAzimuth); // measured from +z toward +x
 export const sunDir = new THREE.Vector3(
   Math.sin(SUN_AZIMUTH) * Math.cos(SUN_ELEVATION),
   Math.sin(SUN_ELEVATION),
@@ -23,18 +27,29 @@ export const sunDir = new THREE.Vector3(
 ).normalize();
 
 // All colours are linear-sRGB working-space values.
+const col = (c) => new THREE.Color(c[0], c[1], c[2]);
 export const COLORS = {
-  sun: new THREE.Color(1.0, 0.9, 0.74),
-  fog: new THREE.Color(0.52, 0.64, 0.68),
-  fogSun: new THREE.Color(1.0, 0.86, 0.62),
-  ranges: new THREE.Color(0.2, 0.33, 0.4), // distant hills, before the haze pales them
-  zenith: new THREE.Color(0.16, 0.36, 0.72),
-  hemiSky: new THREE.Color(0.52, 0.66, 0.82),
-  hemiGround: new THREE.Color(0.3, 0.3, 0.16),
+  sun: col(TIME.sun),
+  fog: col(TIME.fog),
+  fogSun: col(TIME.fogSun),
+  ranges: col(TIME.ranges), // distant hills, before the haze pales them
+  zenith: col(TIME.zenith),
+  hemiSky: col(TIME.hemiSky),
+  hemiGround: col(TIME.hemiGround),
 };
 
-export const SUN_INTENSITY = 4.2;
-export const HEMI_INTENSITY = 1.9;
+export const SUN_INTENSITY = TIME.sunIntensity;
+export const HEMI_INTENSITY = TIME.hemiIntensity;
+
+/**
+ * The sky's colour for a direction above the horizon, before clouds, hills and the sun's disc:
+ * the sky dome and the water's reflection of it both use this. `h` is the height (0 at the
+ * horizon), `col` the fog-to-zenith blend so far. A sunset adds a rose band just above the
+ * horizon; it is nothing at the horizon itself, where the sky must equal the fog that hides
+ * where the forest stops.
+ */
+export const skyBandGlsl = (c, h) =>
+  TIME.band ? /* glsl */ `\n  ${c} = mix(${c}, ${glc(col(TIME.band))}, smoothstep(0.0, 0.035, ${h}) * exp(-${h} * 9.0) * 0.9);` : '';
 
 export const shared = {
   uTime: { value: 0 },
@@ -74,7 +89,7 @@ export const ATMOSPHERE_GLSL =
 const vec3 OW_SUN = ${glv(sunDir)};
 const vec3 OW_FOG_SUN = ${glc(COLORS.fogSun)};
 float owSunScatter(vec3 dir) {
-  return pow(max(dot(dir, OW_SUN), 0.0), 6.0) * 0.55;
+  return pow(max(dot(dir, OW_SUN), 0.0), ${TIME.scatter[0].toFixed(1)}) * ${TIME.scatter[1].toFixed(2)};
 }
 float owCanopyShade(vec3 p) {
   vec2 q = (p.xz - OW_SUN.xz / OW_SUN.y * p.y) * 0.13; // slide along the sun ray to the ground
@@ -137,6 +152,11 @@ void main() {
   gl_Position = p.xyww;
 }`;
 
+const DISC = TIME.disc;
+const SUN_DISC = `  col += ${glc(COLORS.sun)} * smoothstep(0.9993, 0.9997, sd) * ${DISC[0].toFixed(1)}; // the disc, behind the far hills`;
+const SUN_GLOW = `col += ${glc(COLORS.sun)} * (pow(sd, 180.0) * ${DISC[1].toFixed(1)} + pow(sd, 24.0) * ${DISC[2].toFixed(2)}); // its glow, in front of them`;
+const SUN_DISC_AND_GLOW = `  col += ${glc(COLORS.sun)} * (smoothstep(0.9993, 0.9997, sd) * ${DISC[0].toFixed(1)} + pow(sd, 180.0) * ${DISC[1].toFixed(1)} + pow(sd, 24.0) * ${DISC[2].toFixed(2)});`;
+
 const SKY_FRAG = /* glsl */ `
 precision highp float;
 varying vec3 vDir;
@@ -153,7 +173,7 @@ void main() {
   float h = max(d.y, 0.0);
   vec3 fogC = ${glc(COLORS.fog)};
   vec3 zen = ${glc(COLORS.zenith)};
-  vec3 col = mix(fogC, zen, pow(h, 0.55));
+  vec3 col = mix(fogC, zen, pow(h, 0.55));${skyBandGlsl('col', 'h')}
   float sd = max(dot(d, sun), 0.0);
   // same inscatter term as the fog so horizon and fogged geometry match
   col = mix(col, OW_FOG_SUN, owSunScatter(d) * (1.0 - pow(h, 0.7) * 0.6));
@@ -162,7 +182,7 @@ void main() {
     vec2 cp = d.xz / (d.y + 0.12) * 1.6 + vec2(uTime * 0.006, uTime * 0.002);
     float c = fbm(cp);
     float cov = smoothstep(0.5, 0.78, c) * smoothstep(0.02, 0.22, d.y);
-    vec3 cc = mix(vec3(0.72, 0.76, 0.82), vec3(1.25, 1.18, 1.05), smoothstep(0.5, 0.9, c) * (0.5 + 0.5 * sd));
+    vec3 cc = mix(${glcs(TIME.clouds[0])}, ${glcs(TIME.clouds[1])}, smoothstep(0.5, 0.9, c) * (0.5 + 0.5 * sd));
     col = mix(col, cc, cov * 0.85);
   }
   // Far ranges: three lines of hills beyond anything that is drawn, each paler than the one
@@ -172,14 +192,13 @@ void main() {
   float az = atan(d.x, d.z);
   vec3 haze = mix(fogC, OW_FOG_SUN, owSunScatter(d));
   float rise = smoothstep(-0.004, 0.03, d.y); // the ranges stand in the haze: nothing shows at their feet
-  for (int i = 0; i < 3; i++) {
+${TIME.discBehindHills ? SUN_DISC + '\n' : ''}  for (int i = 0; i < 3; i++) {
     float fi = float(i);
     float line = (0.125 - fi * 0.036) + (0.042 - fi * 0.009) * (0.5 * sin(az * (3.0 + fi) + 1.3 + fi * 2.1) + 0.3 * sin(az * (7.0 + fi * 2.0) + 4.0 + fi) + 0.2 * sin(az * (13.0 + fi * 5.0) + 0.7 * fi));
     float under = smoothstep(line + 0.0035, line - 0.0035, d.y);
     col = mix(col, mix(haze, ${glc(COLORS.ranges)}, (0.3 + fi * 0.17) * rise), under);
   }
-  // sun disc + glow
-  col += ${glc(COLORS.sun)} * (smoothstep(0.9993, 0.9997, sd) * 14.0 + pow(sd, 180.0) * 1.6 + pow(sd, 24.0) * 0.22);
+  ${TIME.discBehindHills ? SUN_GLOW : '// sun disc + glow\n' + SUN_DISC_AND_GLOW}
   gl_FragColor = vec4(col, 1.0);
 }`;
 
@@ -188,7 +207,8 @@ export class Environment {
     this.scene = scene;
     this.quality = quality;
 
-    scene.fog = new THREE.FogExp2(COLORS.fog, quality.fogDensity);
+    this.fogDensity = quality.fogDensity * TIME.fogScale;
+    scene.fog = new THREE.FogExp2(COLORS.fog, this.fogDensity);
     scene.background = COLORS.fog;
 
     this.sky = new THREE.Mesh(
@@ -214,7 +234,7 @@ export class Environment {
     envScene.add(new THREE.Mesh(this.sky.geometry, this.sky.material));
     scene.environment = pmrem.fromScene(envScene, 0.04, 0.1, 10).texture;
     pmrem.dispose();
-    scene.environmentIntensity = 0.4;
+    scene.environmentIntensity = TIME.envIntensity;
 
     scene.add(new THREE.HemisphereLight(COLORS.hemiSky, COLORS.hemiGround, HEMI_INTENSITY));
 
@@ -229,8 +249,8 @@ export class Environment {
     sh.camera.bottom = -R;
     sh.camera.near = 1;
     sh.camera.far = 420;
-    sh.bias = -0.0002;
-    sh.normalBias = 0.05;
+    sh.bias = TIME.shadowBias;
+    sh.normalBias = TIME.shadowNormalBias;
     sh.radius = 2.2;
     sh.camera.updateProjectionMatrix();
     scene.add(this.sun);
@@ -252,7 +272,7 @@ export class Environment {
     // something to see from the top. Not by much: trees are only drawn out to q.treeRange,
     // and haze is what hides where they stop.
     const high = smoothstep(4, 40, relief(camera.position.x, camera.position.z));
-    const haze = q.fogDensity * (1 - Math.max(HAZE_LIFT * high, LAKE_LIFT * lakeOpen(camera.position.x, camera.position.z)));
+    const haze = this.fogDensity * (1 - Math.max(HAZE_LIFT * high, LAKE_LIFT * lakeOpen(camera.position.x, camera.position.z)));
     this.scene.fog.density = snap ? haze : damp(this.scene.fog.density, haze, 1.5, dt);
     camera.getWorldDirection(this._f);
     this._f.y = 0;

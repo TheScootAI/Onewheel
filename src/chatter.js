@@ -33,9 +33,12 @@ export const NONVERBAL = new Set(['ouch', 'hup', 'whoo']);
 // one, the line comes back with `synth: true` and main.js plays a synthesised stand-in under the subtitle.
 export const STRANGER_EVENTS = ['ranger', 'karen'];
 export const STRANGER_VOICE = { ranger: 'parkranger', karen: 'karen' };
-/** The voice sprites a ride wants: its characters' (player, friends) and the strangers' (always, they turn up on any ride). */
+// The trail traffic's greetings and hoots (world/passersby.js LINES): each kind's voices, one chosen per
+// encounter. A voice's recordings are bank[voice][mode][variant], item i being LINES[kind][mode][i].
+export const PASSER_VOICE = { hiker: ['hikerf', 'hikerm'], biker: ['biker'], kids: ['kidgirl', 'kidboy'], onewheel: ['wheeler'] };
+/** The voice sprites a ride wants: its characters' (player, friends), the strangers' and the passers-by's (always, they turn up on any ride). */
 export function rideVoices(characters) {
-  return [...characters.filter(Boolean), ...Object.values(STRANGER_VOICE)];
+  return [...characters.filter(Boolean), ...Object.values(STRANGER_VOICE), ...Object.values(PASSER_VOICE).flat()];
 }
 export const EVENTS = ['otherFall', 'otherWater', 'selfFall', 'otherBonk', 'otherAir', 'passed', 'chase', 'slowpoke', 'pushback', 'start', 'ouch', 'hup', 'whoo', 'dropWait', 'dropGo', 'dropCheer'];
 // --- steep drops (buddy.js 'ponder'): what a friend says standing at the lip, rolling in at last,
@@ -204,6 +207,23 @@ export class Chatter {
     this.busyUntil = now + d + 0.25;
     this.quietFrom = now + d;
     return { character: id, event: q.event, variant: q.variant, who: 'stranger', t: line ? +line.t || 0 : 0, d, text: q.text, label: q.label, from: q.from, synth: !line };
+  }
+
+  /**
+   * A passer-by's greeting or hoot, which cannot wait its turn (they are gone in a second or two): its
+   * recording, if `bank[voice][mode][variant]` is there with the same text and nobody is talking, and then
+   * the speaker is busy for its length (the friends wait). Otherwise null: main.js plays the synthesised
+   * cue as before. @param g { voice, mode, variant, text } (a passersby.js 'cue')
+   */
+  greet(g) {
+    if (!this.ctx || !this.ctx.riding || this.now < this.busyUntil || !g.text) return null;
+    const list = this.bank[g.voice] && this.bank[g.voice][g.mode];
+    const line = Array.isArray(list) ? list[g.variant] : null;
+    if (!line || line.text !== g.text) return null;
+    const d = Math.max(0.2, +line.d || 1);
+    this.busyUntil = this.now + d + 0.25;
+    this.quietFrom = this.now + d;
+    return { character: g.voice, event: g.mode, variant: g.variant, who: 'passer', t: +line.t || 0, d, text: line.text };
   }
 
   /** The speaker is busy talking right now. */

@@ -37,6 +37,7 @@ import { cabinDistance, groundHeight, landmarkDistance, landmarkOpen, nearestTra
 import { RIDER_SPACE } from '../rider/buddy.js';
 import { skillDistance, skillTimber } from './skillplan.js';
 import { clamp, damp, hash2i, makeRng, smoothstep, wrapAngle } from '../util.js';
+import { PASSER_VOICE } from '../chatter.js';
 
 export const START = 400; // m of trail from the start before anyone is met (the tutorial signs' stretch)
 export const ENCOUNTER_EVERY = [20, 70]; // s of riding between two encounters
@@ -92,13 +93,29 @@ export const SHOUTS = {
 const SHOUT_DIST = { ranger: 25, karen: 16 }; // m on the ground from the player
 const SHOUT_REARM = 45; // m away before the same person shouts again
 
-// What they say. One line an encounter is subtitled (the leader's); the others only make the sound.
-const LINES = {
-  hiker: { oncoming: ['Morning!', 'Hi there!', 'Nice ride!', 'Have a good one!', 'Cool board!'], ahead: ['Go for it!', 'Have fun!', 'Nice one!', 'Enjoy!'] },
-  biker: { oncoming: ['Hey!', 'Nice!', 'Howdy!', 'Rad board!'], ahead: ['All yours!', 'Go get it!'], overtake: ['On your left!', 'On your left, thanks!'] },
-  onewheel: { oncoming: ['Whooo!', 'Yeehaw!', 'Send it!', 'Woo hoo!'], overtake: ['Whooo!', 'Send it!', 'Yeehaw!', 'Woo hoo!', 'Float on!'] },
-  kids: { oncoming: ['Hi!', 'Wheee!', 'Cool board!', 'Hiii!'], ahead: ['Wheee!', 'Whoa, cool board!'], overtake: ['Look out!', 'Wheee!', 'Coming through!'] },
+// What they say. One line an encounter is subtitled and spoken (the leader's); the others only make the sound.
+// Every line is recorded, word for word, by each of its kind's voices (chatter.js PASSER_VOICE, tools/voices.mjs):
+// a voice's take is passerScript(kind), and its voices.json entry has a list per mode in which item i is
+// LINES[kind][mode][i]. The onlookers' comments the owner has heard people say ("Are you from the future?",
+// "That looks so fun!", "How are you controlling that?") are hikers', kids' and bikers'; other onewheelers
+// only hoot (and admire the board). Change a line and its kind's takes must be recorded again.
+export const LINES = {
+  hiker: {
+    oncoming: ['Morning!', 'Hi there!', 'Nice ride!', 'Have a good one!', 'Cool board!', 'Are you from the future?', 'That looks so fun!', 'How are you controlling that?', 'What is that thing?', 'Is that electric?'],
+    ahead: ['Go for it!', 'Have fun!', 'Nice one!', 'Enjoy!', 'That looks so fun!', 'How are you controlling that?', 'Is that electric?'],
+  },
+  biker: { oncoming: ['Hey!', 'Nice!', 'Howdy!', 'Rad board!', 'That looks so fun!'], ahead: ['All yours!', 'Go get it!', 'How fast does that go?'], overtake: ['On your left!', 'On your left, thanks!'] },
+  onewheel: { oncoming: ['Whooo!', 'Yeehaw!', 'Send it!', 'Woo hoo!', 'Nice board!'], overtake: ['Whooo!', 'Send it!', 'Yeehaw!', 'Woo hoo!', 'Float on!'] },
+  kids: {
+    oncoming: ['Hi!', 'Wheee!', 'Cool board!', 'Hiii!', 'Are you from the future?', 'That looks so fun!', 'I want one!'],
+    ahead: ['Wheee!', 'Whoa, cool board!', 'That looks so fun!', 'How fast does that go?', 'I want one!'],
+    overtake: ['Look out!', 'Wheee!', 'Coming through!'],
+  },
 };
+/** What each of a kind's voices records: every line of LINES[kind] once, in the order they first appear. */
+export function passerScript(kind) {
+  return [...new Set(Object.values(LINES[kind]).flat())];
+}
 
 const _a = { s: 0, d: 0 };
 const _cand = new Float64Array(64);
@@ -790,12 +807,17 @@ export class Passersby {
 
   _cue(a, pl, R) {
     const K = KINDS[a.kind];
-    const lines = LINES[a.kind][a.mode] || LINES[a.kind].oncoming;
+    const mode = LINES[a.kind][a.mode] ? a.mode : 'oncoming'; // the list the line comes from (and its recording)
+    const lines = LINES[a.kind][mode];
     const sound = a.kind === 'onewheel' ? (this.rng() < 0.5 ? 'whoop' : 'yeehaw') : a.kind === 'kids' ? (a.index % 2 ? 'bell' : 'kid') : a.kind === 'biker' ? (a.mode === 'overtake' ? 'call' : 'hey') : 'hey';
-    const text = a.leader ? lines[Math.floor(this.rng() * lines.length)] : '';
+    const variant = a.leader ? Math.floor(this.rng() * lines.length) : -1;
+    const text = a.leader ? lines[variant] : '';
+    // whose voice: one of the kind's, the same for the whole encounter (from the leader's looks: no extra rng draw)
+    const voices = PASSER_VOICE[a.kind];
+    const voice = text && voices ? voices[a.look0 % voices.length] : '';
     const rel = trailLength(pl.s, a.s);
     const closing = (pl.vs - a.dir * a.v) * Math.sign(rel || 1); // + : coming together
-    this.events.push({ type: 'cue', kind: a.kind, sound, text, label: K.label, x: a.x, z: a.z, closing, size: a.size });
+    this.events.push({ type: 'cue', kind: a.kind, sound, text, voice, mode, variant, label: K.label, x: a.x, z: a.z, closing, size: a.size });
   }
 
   // --- debug hooks ------------------------------------------------------------------

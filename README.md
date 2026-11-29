@@ -11,7 +11,7 @@ Play it: https://thescootai.github.io/Onewheel/ (once GitHub Pages is enabled, s
 ```bash
 npm install
 npm run dev      # http://localhost:5173
-npm test         # headless tests: ride feel, steering, jumps, steep drops, long steeps, ragdoll, friends, voices, world, mountains, the Sidewinder, landmarks, berms and pump tracks, warning signs, skills features (about 30 seconds)
+npm test         # headless tests: ride feel, steering, jumps, steep drops, long steeps, ragdoll, friends, voices, world, mountains, the Sidewinder, landmarks, berms and pump tracks, warning signs, skills features, time of day (about 30 seconds)
 npm run build    # static site in dist/
 ```
 
@@ -174,6 +174,12 @@ Pick **Controls** on the title screen. **Skyline (Advanced)** is the full set: l
 (left stick, W/S), steer, jump. **Redwood (Easy)** holds 13 mph for you and all you do is
 steer and jump; the speed controls go away. Your choice is remembered.
 
+### Time of day
+
+Pick **Time** on the title screen (in the Detail row): **Day**, or **Sunset**, golden hour with
+a low orange sun ahead of you, long shadows, a pink and violet sky and the far hills turning
+purple. The choice is remembered (the page reloads to change the light); `?time=sunset` forces it.
+
 ### Workshop
 
 **Workshop**, beside Ride on the title screen (or from the pause screen), opens a garage with
@@ -228,9 +234,12 @@ first 400 m) you meet somebody, coming toward you or going your way:
 
 Oncoming people keep to their right, which is your left, and anyone overtaking passes you on the
 left; people you catch up keep to the right. Nobody comes within a metre and a quarter of you or
-your friends, and nobody is solid. What they say shows as a subtitle. The ranger's and the
-Karen's shouts are recorded (ElevenLabs takes, `public/assets/voices/parkranger.mp3` and
-`karen.mp3`); everyone else's greetings and whoops are made in code, more whoop and buzz than words.
+your friends, and nobody is solid. What they say shows as a subtitle, and every line is recorded
+(ElevenLabs takes in `public/assets/voices/`): the ranger's and the Karen's shouts, and everyone
+else's greetings and hoots in a voice for their kind (hikers a woman or a man, a mountain biker, kids
+a girl or a boy, other onewheelers whooping). Onlookers also say what real people say to onewheel
+riders: "Are you from the future?", "That looks so fun!", "How are you controlling that?", "Is that
+electric?", "I want one!". Until a recording has loaded, a little synthesised call stands in.
 
 ### Friends
 
