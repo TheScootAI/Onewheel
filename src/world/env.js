@@ -60,6 +60,8 @@ export const shared = {
   uRider: { value: new THREE.Vector4(0, -1e4, 0, 0) },
   uWake: { value: new THREE.Vector4(0, -1e4, 0, 0) },
   uRiderDir: { value: new THREE.Vector3(0, 0, 1) },
+  // where the main camera is, for shaders that run in the shadow pass (where cameraPosition is the light's)
+  uEye: { value: new THREE.Vector3() },
 };
 
 export const NOISE_GLSL = /* glsl */ `
@@ -103,6 +105,24 @@ float owCanopyShade(vec3 p) {
 // camera), which must stay inside that box for everything in view.
 const SHADOW_LEAD = 0.5;
 const SHADOW_FADE = [0.7, 0.95];
+
+/**
+ * How shadows are drawn round the camera, for whoever picks shadow casters (forest.js):
+ * real shadows fade into the dapple between `fade[0]` and `fade[1]` metres from the camera, so a
+ * caster whose shadow cannot reach `fade[1]` changes nothing on screen and may come and go
+ * freely; `cap` is how far up-sun casters are kept at all (the forest's casters thin away over the
+ * last 30% of that, see trees.js); `down` is the way shadows fall on the ground (unit
+ * x, z) and `tanElev` the sun's slope, so a top h metres above the ground throws h / tanElev.
+ */
+export function shadowPlan(quality) {
+  const h = Math.hypot(sunDir.x, sunDir.z) || 1e-6;
+  return {
+    fade: SHADOW_FADE.map((f) => quality.shadowRadius * f),
+    cap: quality.shadowCap,
+    down: [-sunDir.x / h, -sunDir.z / h],
+    tanElev: sunDir.y / h,
+  };
+}
 
 let patched = false;
 /** Must run once, before any material is compiled. */
@@ -247,9 +267,14 @@ export class Environment {
     sh.camera.right = R;
     sh.camera.top = R;
     sh.camera.bottom = -R;
+    // The light stands far enough up-sun that no caster in the forest's set (out to shadowCap
+    // up-sun, see shadowPlan) is behind its near plane, and sees down-sun past the shadow box.
+    // The bias is a fraction of that depth range: scaled to keep it the same in metres as when
+    // the range was 419 m, which is what it was tuned for.
+    this.sunDistance = quality.shadowCap + R + 40;
     sh.camera.near = 1;
-    sh.camera.far = 420;
-    sh.bias = TIME.shadowBias;
+    sh.camera.far = this.sunDistance + 2 * R + 20;
+    sh.bias = (TIME.shadowBias * 419) / (sh.camera.far - sh.camera.near);
     sh.normalBias = TIME.shadowNormalBias;
     sh.radius = 2.2;
     sh.camera.updateProjectionMatrix();
@@ -286,7 +311,8 @@ export class Environment {
     v.y = Math.round(v.y / texel) * texel;
     v.applyMatrix4(this._m);
     this.sun.target.position.copy(v);
-    this.sun.position.copy(v).addScaledVector(sunDir, 200);
+    this.sun.position.copy(v).addScaledVector(sunDir, this.sunDistance);
+    shared.uEye.value.copy(camera.position);
     this.sun.target.updateMatrixWorld();
   }
 }

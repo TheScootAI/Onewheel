@@ -321,7 +321,9 @@ an Android phone or through a gamepad's rumble (iPhone Safari lets no web page v
   [ez-tree](https://github.com/dgreenheck/ez-tree) and gives it wind, backlit leaf
   translucency and baked crown occlusion. `forest.js` scatters them by biome and draws
   them at three levels of detail: full mesh, simplified mesh, and a billboard baked
-  from the mesh at start-up, with dithered cross-fades.
+  from the mesh at start-up, with dithered cross-fades between each. Shadow casters are
+  picked by where their shadow falls (up-sun of the camera, far up-sun at sunset), so
+  shadows never pop in where you can see them.
 - `groundcover.js` scatters photoscanned ferns, grass clumps, mossy rocks, stumps,
   dead trunks, dry branches and roots, plus light grass and wildflower cards that carry
   the meadows out to the draw distance. Rocks, stumps and logs are solid.
@@ -414,6 +416,9 @@ meshes and their distant billboards stay in step.
 - `node tools/shot.cjs <url> <out.png>` takes a headless screenshot. Add `?frames=3` to
   the URL so the render loop stops, and drive the game through `window.__tf`
   (`run(seconds, opts)`, `view(from, to)`).
+- `node tools/popmeter.cjs q=high time=sunset z=660` measures pop-in: it rides the autopilot
+  and draws each frame once with the streamed sets as they were and again after each update,
+  so whatever changes in between is pop (see "Pop-in" in `CLAUDE.md`).
 - URL parameters: `?play` skips the menu, `?z=1600` starts further along, `?auto` rides on
   autopilot, `?q=low|medium|high|ultra` forces a preset, `?rider=<name>` forces a rider,
   `?friends=trooper,gent` picks who rides along (`?friends=` for nobody),

@@ -7,8 +7,8 @@
 import * as THREE from 'three';
 import { groundHeight, nearestTrail, biome, treeDensity, waterAt, cabinDistance, signDistance, landmarkDistance, dirtDistance, pumpCircuitAt, TRAIL_HALF_WIDTH } from './land.js';
 import { skillDistance } from './skillplan.js';
-import { hash2i, makeRng, clamp, CellCache, deepestOverlap } from '../util.js';
-import { shared, COLORS, SUN_INTENSITY, HEMI_INTENSITY } from './env.js';
+import { hash2i, makeRng, clamp, CellCache, deepestOverlap, castsInto } from '../util.js';
+import { shared, COLORS, SUN_INTENSITY, HEMI_INTENSITY, shadowPlan } from './env.js';
 import { SWAY_GLSL, LEAF_LIGHT_GLSL, LOD_FADE_GLSL, UNPREMULTIPLY_GLSL } from './trees.js';
 
 const CELL = 32;
@@ -55,14 +55,25 @@ export class Forest {
     this.cullPos = new THREE.Vector3(NaN, 0, 0);
     this.cullQuat = new THREE.Quaternion();
     this.cullFov = 0;
-    this.stats = { lod0: 0, lod1: 0, imp: 0 };
+    this.stats = { lod0: 0, lod1: 0, imp: 0, shadow: 0, shadowFull: 0 };
+    this.sun = shadowPlan(quality);
+    this._ring = [];
 
     const band = quality.lodBand;
     protos.forEach((p) => {
       const f = clamp(p.height / 16, 0.45, 1); // small plants hand over to impostors sooner
       p.lod0 = quality.lod0 * f;
       p.lod1 = quality.lod1 * f; // impostor fully in by here
+      // the full mesh dithers into the mid LOD across band0 (a hard swap of a near tree's
+      // leaves was the biggest single pop the meter found), the mid LOD into the impostor across band
+      // It ends CULL_MOVE inside lod0, so the full meshes (13k to 22k triangles each) are held
+      // no further out than before the fade: the cost is the mid LOD drawn across the band.
+      p.band0 = Math.min(band * 0.6, p.lod0 * 0.3);
+      p.fade0 = p.lod0 - CULL_MOVE; // LOD0 fully gone by here
+      p.uniforms0.uFade.value.set(p.fade0 - p.band0, p.fade0);
+      p.uniforms.uFadeIn.value.set(p.fade0 - p.band0, p.fade0);
       p.uniforms.uFade.value.set(p.lod1 - band, p.lod1);
+      p.uniforms.uShadowCap.value.set(this.sun.cap * 0.7, this.sun.cap);
       const instanced = (geometry, material, cap) => {
         const m = new THREE.InstancedMesh(geometry, material, cap);
         m.count = 0;
@@ -75,16 +86,16 @@ export class Forest {
       // do not cast shadows themselves.
       p.meshes = [0, 1].map((lod) => {
         const cap = lod === 0 ? quality.cap0 : quality.cap1;
-        const bark = instanced(p.bark[lod], p.barkMat, cap);
-        const leaves = instanced(p.leaves[lod], p.leafMat, cap);
+        const bark = instanced(p.bark[lod], lod === 0 ? p.barkMat0 : p.barkMat, cap);
+        const leaves = instanced(p.leaves[lod], lod === 0 ? p.leafMat0 : p.leafMat, cap);
         leaves.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3);
         leaves.instanceColor.setUsage(THREE.DynamicDrawUsage);
         leaves.instanceMatrix = bark.instanceMatrix; // one buffer, uploaded once, for both
         bark.receiveShadow = leaves.receiveShadow = true;
         return { bark, leaves, cap, n: 0 };
       });
-      // What the sun sees: every nearby tree, in view or not (off-screen trees still cast
-      // into view), as thinned foliage on the mid-LOD trunk. It has no instances in the
+      // What the sun sees: every tree whose shadow can reach the shadowed disc round the
+      // camera, in view or not (see update), as thinned foliage on the mid-LOD trunk. It has no instances in the
       // colour pass (count 0 skips the draw); onBeforeShadow switches it on.
       {
         const cap = quality.cap0 + quality.cap1;
@@ -356,6 +367,7 @@ export class Forest {
     const sc = new THREE.Vector3();
     const c = new THREE.Color();
     let ySum = 0;
+    cell.ytop = -Infinity; // the highest treetop: how far up-sun this cell's shadows can reach
     trees.forEach((t, i) => {
       // slight random lean
       e.set((t.hue - 0.5) * 0.08, t.rot, (t.tint - 1) * 0.12);
@@ -374,6 +386,7 @@ export class Forest {
       cell.zs[i] = t.z;
       if (p.kind !== 'bush') solids.push(t.x, t.z, p.trunkRadius * t.scale);
       ySum += t.y;
+      cell.ytop = Math.max(cell.ytop, t.y + p.height * t.scale);
     });
     cell.cy = n ? ySum / n : groundHeight(cell.cx, cell.cz);
     cell.solids = new Float32Array(solids);
@@ -440,6 +453,19 @@ export class Forest {
     const sphere = this._sphere;
     const near = this._near;
     near.length = 0;
+    // Shadow casters: the trees whose shadow can fall inside the disc where shadows are drawn
+    // (sun.fade[1], plus the room the camera has before the next rebuild), on the lowest ground
+    // in it. A caster entering or leaving the set there changes nothing on screen. At a low sun
+    // that reaches far up-sun, so the cells out there are looked at tree by tree too (ring).
+    const sun = this.sun;
+    const reach = sun.fade[1] + CULL_MOVE;
+    let low = groundHeight(px, pz);
+    for (let k = 0; k < 8; k++) low = Math.min(low, groundHeight(px + Math.cos(k * 0.785) * reach, pz + Math.sin(k * 0.785) * reach));
+    low -= 1;
+    const [sdx, sdz] = sun.down;
+    const tanE = sun.tanElev;
+    const ring = this._ring;
+    ring.length = 0;
     for (let cz = Math.floor((pz - far) / CELL); cz <= Math.floor((pz + far) / CELL); cz++) {
       for (let cx = Math.floor((px - far) / CELL); cx <= Math.floor((px + far) / CELL); cx++) {
         const ccx = cx * CELL + CELL / 2;
@@ -460,6 +486,7 @@ export class Forest {
           near.push(cell);
           continue;
         }
+        if (dc - CELL * 0.71 < sun.cap && castsInto(px, pz, reach, ccx, ccz, cell.ytop - low, CELL * 0.71 + 8, sdx, sdz, tanE)) ring.push(cell);
         sphere.center.set(ccx, cell.cy + 12, ccz);
         sphere.radius = 44 + CULL_MOVE + dc * CULL_TURN_SIN;
         if (!this.frustum.intersectsSphere(sphere) || ni + cell.n > impCap) continue;
@@ -468,8 +495,21 @@ export class Forest {
       }
     }
 
-    // Near ring: trees in view go to their level of detail; every near tree, in view or
-    // not, goes to its prototype's shadow caster.
+    let shadowFull = 0;
+    const caster = (cell, i, p, d) => {
+      if (d >= sun.cap) return;
+      const o = i * IMP_STRIDE;
+      const scale = cell.imp[o + 3];
+      if (!castsInto(px, pz, reach, cell.xs[i], cell.zs[i], cell.imp[o + 1] + p.height * scale - low, p.crownRadius * scale, sdx, sdz, tanE)) return;
+      if (p.shadow.n >= p.shadow.cap) shadowFull++;
+      else this._instance(p.shadow, cell, i);
+    };
+    for (const cell of ring) {
+      for (let i = 0; i < cell.n; i++) caster(cell, i, protos[cell.pi[i]], Math.hypot(cell.xs[i] - px, cell.zs[i] - pz));
+    }
+
+    // Near ring: trees in view go to their level of detail (both of the two they are crossing
+    // between, across a fade band) and to the shadow casters if their shadow can reach.
     for (const cell of near) {
       for (let i = 0; i < cell.n; i++) {
         const p = protos[cell.pi[i]];
@@ -480,10 +520,11 @@ export class Forest {
         sphere.radius = Math.max(p.height * 0.5, p.crownRadius) * scale * 1.15 + CULL_MOVE + d * CULL_TURN_SIN; // room for wind sway and for the camera until the next rebuild
         const visible = this.frustum.intersectsSphere(sphere);
         // the shaders cross-fade mesh and impostor by true distance; both must be present across the band, plus the margin
-        if (d < p.lod1 + CULL_MOVE) {
-          if (visible) this._instance(p.meshes[d < p.lod0 ? 0 : 1], cell, i);
-          this._instance(p.shadow, cell, i);
+        if (visible && d < p.lod1 + CULL_MOVE) {
+          if (d < p.fade0 + CULL_MOVE) this._instance(p.meshes[0], cell, i);
+          if (d > p.fade0 - p.band0 - CULL_MOVE) this._instance(p.meshes[1], cell, i);
         }
+        caster(cell, i, p, d);
         if (visible && d > p.lod1 - band - CULL_MOVE && ni < impCap) {
           for (let k = 0; k < IMP_STRIDE; k++) imp[ni * IMP_STRIDE + k] = cell.imp[o + k];
           ni++;
@@ -492,7 +533,8 @@ export class Forest {
     }
 
     const stats = this.stats;
-    stats.lod0 = stats.lod1 = 0;
+    stats.lod0 = stats.lod1 = stats.shadow = 0;
+    stats.shadowFull = shadowFull; // casters dropped because a buffer was full: that is pop
     const upload = (a, count) => {
       a.clearUpdateRanges();
       a.addUpdateRange(0, count * a.itemSize);
@@ -511,6 +553,7 @@ export class Forest {
         else stats.lod1 += lm.n;
       }
       const sm = p.shadow;
+      stats.shadow += sm.n;
       sm.bark.visible = sm.leaves.visible = sm.n > 0;
       if (sm.n) upload(sm.bark.instanceMatrix, sm.n);
     }

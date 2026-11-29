@@ -122,7 +122,7 @@ async function boot() {
   // With a multisampled scene target, alpha-to-coverage turns the hard cut-out edge of
   // every leaf card into a properly antialiased one (three applies it to alphaTest
   // materials on MSAA render targets too, not only on the canvas).
-  if (quality.msaa > 0) for (const p of protos) p.leafMat.alphaToCoverage = true;
+  if (quality.msaa > 0) for (const p of protos) p.leafMat.alphaToCoverage = p.leafMat0.alphaToCoverage = true;
   await texturesReady(protos);
   const forest = new Forest(scene, renderer, protos, quality);
 
@@ -981,6 +981,8 @@ async function boot() {
       return state;
     },
   };
+  // the pop-in meter (tools/popmeter.cjs) runs present()'s steps one at a time and draws between them
+  Object.assign(window.__tf, { env, terrain, structures, traffic, draw: (dt = 0) => render(dt) });
   window.__tf.wildlife = wildlife; // .fauna (who is where), .spawn(species, sim, ahead, off, opts), .clear(all), .stats
   Object.assign(window.__tf, { course, placeAt, time: TIME_NAME }); // (the game's own land.js: a script that imports the module afresh may get a copy still on the endless course)
 

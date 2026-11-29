@@ -134,8 +134,12 @@ uniform vec4 uWind;
 uniform float uTreeH;
 uniform float uFlutter;
 uniform float uBarkFlex; // how far this plant's woody parts give way to the rider (bushes: a lot)
-uniform vec2 uFade; // x: start, y: end of the fade-out into the impostor (m)
+uniform vec2 uFade; // x: start, y: end of the fade-out into the next level of detail (m)
+uniform vec2 uFadeIn; // x: start, y: end of the fade-out of the level before this one: this one keeps the complementary pixels
+uniform vec2 uShadowCap; // shadow pass: casters shrink to nothing between these distances from the eye (m)
+uniform vec3 uEye; // the main camera (in the shadow pass cameraPosition is the light's)
 varying float vOwFade;
+varying float vOwFadeIn;
 varying float vOwBaseY;
 ${SWAY_GLSL}
 ${PUSH_GLSL}
@@ -143,6 +147,7 @@ ${LOD_FADE_GLSL}
 `;
 const TREE_FRAG_PARS = /* glsl */ `
 varying float vOwFade;
+varying float vOwFadeIn;
 varying float vOwBaseY;
 `;
 // owOrigin: this tree's base in the space `transformed` lives in; owOriginW: in world space
@@ -184,8 +189,15 @@ ${ORIGIN_GLSL}
 function patchTree(shader, uniforms, leaf, lit) {
   Object.assign(shader.uniforms, uniforms);
   shader.vertexShader = shader.vertexShader.replace('#include <common>', `#include <common>\n${TREE_VERT_PARS}`).replace('#include <begin_vertex>', leaf ? LEAF_VERT : BARK_VERT);
-  if (!lit) return;
-  shader.vertexShader = shader.vertexShader.replace('#include <fog_vertex>', `#include <fog_vertex>\nvOwFade = owLodFade(owOriginW, uFade);\nvOwBaseY = owOriginW.y;`);
+  if (!lit) {
+    // A caster near the edge of the caster set thins to a line about its trunk, so its shadow
+    // narrows away instead of vanishing when the tree leaves the set. (Sinking it into the
+    // ground was tried: a 150 m low-sun shadow then drew back several metres for every metre
+    // ridden, which reads as the ground's shadows sliding about.)
+    shader.vertexShader = shader.vertexShader.replace('#include <project_vertex>', `transformed.xz *= 1.0 - smoothstep(uShadowCap.x, uShadowCap.y, distance(owOriginW.xz, uEye.xz));\n#include <project_vertex>`);
+    return;
+  }
+  shader.vertexShader = shader.vertexShader.replace('#include <fog_vertex>', `#include <fog_vertex>\nvOwFade = owLodFade(owOriginW, uFade);\nvOwFadeIn = owLodFade(owOriginW, uFadeIn);\nvOwBaseY = owOriginW.y;`);
   shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>\n${TREE_FRAG_PARS}`);
 }
 
@@ -206,7 +218,7 @@ function makeLeafMaterial(map, alphaTest, uniforms) {
   ${UNPREMULTIPLY_GLSL}
   // keep coverage as cards shrink with distance, then dither out into the impostor
   diffuseColor.a *= 1.0 + distance( vWPos, cameraPosition ) * 0.018;
-  diffuseColor.a *= step( owHash( gl_FragCoord.xy ), vOwFade * 1.02 );
+  { float owH = owHash( gl_FragCoord.xy ); diffuseColor.a *= step( owH, vOwFade * 1.02 ) * step( vOwFadeIn, owH ); }
 `,
     );
   };
@@ -230,7 +242,7 @@ function makeBarkMaterial(src, uniforms) {
       '#include <map_fragment>',
       /* glsl */ `
   #include <map_fragment>
-  if ( owHash( gl_FragCoord.xy ) > vOwFade * 1.02 ) discard;
+  { float owH = owHash( gl_FragCoord.xy ); if ( owH > vOwFade * 1.02 || owH < vOwFadeIn ) discard; }
   // moss + damp darkening toward the root flare
   {
     float owBase = 1.0 - smoothstep( 0.0, 2.2, vWPos.y - vOwBaseY );
@@ -372,9 +384,11 @@ function buildPrototype(def) {
     return g;
   };
   const lLow = thinFoliage(2, 1.38); // mid LOD
-  // What the sun sees: a quarter of the cards at twice the area. A shadow map cannot
-  // resolve individual leaves, so every tree casts with this (and the mid-LOD trunk).
-  const lShadow = thinFoliage(4, 1.9);
+  // What the sun sees: a sixth of the cards at 2.35 times the size (5.5 times the area, so
+  // about the same cover). A shadow map cannot resolve individual leaves, so every tree casts
+  // with this (and the mid-LOD trunk). It was a quarter at 1.9 until casters were picked by
+  // where their shadow falls (CLAUDE.md "Pop-in"): at a low sun that is many more trees.
+  const lShadow = thinFoliage(6, 2.35);
 
   const srcBark = tree.branchesMesh.material;
   const srcLeaf = tree.leavesMesh.material;
@@ -388,7 +402,13 @@ function buildPrototype(def) {
     uWake: shared.uWake,
     uRiderDir: shared.uRiderDir,
     uFade: { value: new THREE.Vector2(1e5, 1e5 + 1) },
+    uFadeIn: { value: new THREE.Vector2(-2, -1) }, // nothing before it: keep every pixel
+    uShadowCap: { value: new THREE.Vector2(1e5, 1e5 + 1) },
+    uEye: shared.uEye,
   };
+  // The full mesh (LOD0) fades out into the mid LOD across uFade of its own; the mid LOD (LOD1)
+  // keeps the complementary pixels there (uFadeIn) and fades into the impostor across uFade.
+  const uniforms0 = { ...uniforms, uFade: { value: new THREE.Vector2(1e5, 1e5 + 1) }, uFadeIn: { value: new THREE.Vector2(-2, -1) } };
   // ez-tree shares bark textures between trees and stores the per-preset tiling in
   // texture.repeat; bake that tiling into this prototype's UVs instead.
   const barkTex = { map: srcBark.map, normalMap: srcBark.normalMap, roughnessMap: srcBark.roughnessMap };
@@ -415,12 +435,15 @@ function buildPrototype(def) {
     crownRadius: crownR,
     trunkRadius,
     uniforms,
+    uniforms0,
     bark: [bGeo, bLow],
     leaves: [lGeo, lLow],
     shadowBark: bLow,
     shadowLeaves: lShadow,
-    barkMat: makeBarkMaterial(barkTex, uniforms),
+    barkMat: makeBarkMaterial(barkTex, uniforms), // LOD1 (and the shadow casters' colour pass, which draws nothing)
     leafMat: makeLeafMaterial(leafMap, srcLeaf.alphaTest, uniforms),
+    barkMat0: makeBarkMaterial(barkTex, uniforms0), // LOD0: same program, its own fade
+    leafMat0: makeLeafMaterial(leafMap, srcLeaf.alphaTest, uniforms0),
     barkDepth: makeDepthMaterial(uniforms),
     leafDepth: makeDepthMaterial(uniforms, leafMap, srcLeaf.alphaTest),
     leafTint: new THREE.Color(srcLeaf.color),
