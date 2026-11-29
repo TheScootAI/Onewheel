@@ -3,7 +3,8 @@ import { pickQuality, saveQuality } from './quality.js';
 import { redwoodThrottle, REDWOOD_CHOICES, REDWOOD_STOP } from './controls.js';
 import { Environment, installShaderPatches, shared } from './world/env.js';
 import { Terrain, makeTerrainMaterial, GROUND_LAYERS } from './world/terrain.js';
-import { trailAhead, trailDX, trailX, nearestTrail, placeAt, PLACE_PERIOD } from './world/land.js';
+import { trailAhead, trailDX, trailX, nearestTrail, placeAt, setCourse, PLACE_PERIOD } from './world/land.js';
+import { pickCourse, saveCourse } from './course.js';
 import { buildPrototypes, texturesReady } from './world/trees.js';
 import { downloads, fileName } from './downloads.js';
 import { Water } from './world/water.js';
@@ -35,6 +36,8 @@ import { registerServiceWorker } from './offline.js';
 
 const params = new URLSearchParams(location.search);
 const quality = pickQuality(params);
+const course = pickCourse(params); // the endless trail, or the Sidewinder downhill first (course.js)
+setCourse(course); // before anything samples the world
 const hud = new Hud();
 document.getElementById('build').textContent = 'build ' + __BUILD__;
 // keeps files on the device between visits (public/sw.js); never awaited, silent if refused
@@ -123,7 +126,8 @@ async function boot() {
   hud.progress(0.62, 'Laying the trail');
   await nextFrame();
   const terrain = new Terrain(scene, makeTerrainMaterial(await groundTextures, renderer, quality));
-  const startS = +(params.get('z') || 0);
+  // (the Sidewinder ride starts at its trailhead: the first place is the downhill itself)
+  const startS = +(params.get('z') || (course === 'sidewinder' ? placeAt(1).head : 0));
   terrain.update(trailX(startS), startS, true);
 
   hud.progress(0.85, 'Scattering ferns and stones');
@@ -586,6 +590,20 @@ async function boot() {
   }
   // (only the preset buttons: Sound, FPS and Full screen share the row, and treating them as
   // presets saved the preset "undefined" and reloaded the page on every tap)
+  // The ride: the world is laid out from it at boot, so a change reloads, like a preset.
+  for (const b of document.querySelectorAll('#coursePick button')) {
+    b.classList.toggle('sel', b.dataset.course === course);
+    b.addEventListener('click', () => {
+      if (b.dataset.course === course) return;
+      const stored = saveCourse(b.dataset.course);
+      const u = new URL(location.href);
+      if (stored && !u.searchParams.has('course')) location.reload();
+      else {
+        u.searchParams.set('course', b.dataset.course);
+        location.href = u.toString();
+      }
+    });
+  }
   for (const b of document.querySelectorAll('#quality button[data-q]')) {
     b.classList.toggle('sel', b.dataset.q === quality.name);
     b.addEventListener('click', () => {
@@ -651,6 +669,7 @@ async function boot() {
   /** Advance the sim and everything that follows it by dt seconds of game time. */
   let acc = 0;
   let summited = 0; // slot of the last mountain whose lookout the rider reached
+  let sidewound = 0; // the last Sidewinder toast shown (slot and stage)
   function tick(dt, inp) {
     acc += dt;
     while (acc >= FIXED_STEP) {
@@ -678,6 +697,16 @@ async function boot() {
     if (here && here.type === 'mountain' && here.k !== summited && Math.hypot(sim.x - here.lx, sim.z - here.lz) < 9) {
       summited = here.k;
       if (state === 'riding') hud.toast(`Summit · ${hud.metric ? Math.round(here.top) + ' m' : Math.round(here.top * 3.281) + ' ft'} up`, 2600);
+    }
+    // a Sidewinder: say what it is at the trailhead, and when the rider is down
+    if (here && here.type === 'sidewinder' && state === 'riding') {
+      const stage = sim.z > here.bottom ? 2 : sim.z > here.head + 4 && sim.z < here.top + 60 ? 1 : 0;
+      if (stage && sidewound !== here.k * 2 + stage) {
+        sidewound = here.k * 2 + stage;
+        const drop = hud.metric ? Math.round(here.drop) + ' m' : Math.round(here.drop * 3.281) + ' ft';
+        const len = hud.metric ? (here.length / 1000).toFixed(1) + ' km' : (here.length / 1609.34).toFixed(1) + ' mi';
+        hud.toast(stage === 1 ? `Sierra Sidewinder · ${drop} down in ${len} · ${here.hairpins.filter((h) => h.radius < 12).length} switchbacks` : `Bottom of the Sidewinder · ${drop} below the trailhead`, 3600);
+      }
     }
   }
 
@@ -919,6 +948,7 @@ async function boot() {
     },
   };
   window.__tf.wildlife = wildlife; // .fauna (who is where), .spawn(species, sim, ahead, off, opts), .clear(all), .stats
+  Object.assign(window.__tf, { course, placeAt }); // (the game's own land.js: a script that imports the module afresh may get a copy still on the endless course)
 
   if (params.has('play')) start();
   hud.progress(1, 'Ready');

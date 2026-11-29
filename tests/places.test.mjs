@@ -16,7 +16,9 @@ test('there is somewhere to arrive at every few hundred metres, and the start is
   assert.ok(PLACES[0].s0 > 300 && PLACES[0].s0 < 700, `first place at ${PLACES[0].s0.toFixed(0)} m`);
   for (let i = 1; i < PLACES.length; i++) {
     const gap = PLACES[i].s0 - PLACES[i - 1].s0;
-    assert.ok(gap > PLACE_PERIOD - 70 && gap < PLACE_PERIOD + 70, `gap ${gap.toFixed(0)} m`);
+    // (a Sidewinder is two slots long, its middle on the boundary between them)
+    const wide = PLACES[i].type === 'sidewinder' || PLACES[i - 1].type === 'sidewinder' ? PLACE_PERIOD / 2 : 0;
+    assert.ok(gap > PLACE_PERIOD + wide - 70 && gap < PLACE_PERIOD + wide + 70, `gap ${gap.toFixed(0)} m`);
   }
   // the rotation comes round every six places: each kind turns up three or four times in 12 km
   for (const type of ['mountain', 'stream', 'lake', 'cabin', 'river']) {

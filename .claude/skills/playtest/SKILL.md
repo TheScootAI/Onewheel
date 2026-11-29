@@ -82,8 +82,8 @@ Recipes:
 - **Find a prop**: scan `t.cover.cells.map` for an instance (`cell.rock0.mats[i*16+12..14]`
   is its position) and aim `t.view` at it.
 - **Places** come every 520 m in rotation: meadow `z=496`, mountain `1040`, stream `1558`,
-  lake `2063`, cabin `2590`, river `3092`, then the great lake `3640`, mountain `4160`, stream `4692`,
-  lake `5194`, cabin `5716`. Bridges at s 1555-1562, 3085-3099, 4690-4695. `L.trailPlaces(z0, z1)`
+  lake `2063`, cabin `2590`, river `3092`, then the great lake `3640`, the Sidewinder `4420` (two slots: it took the mountain at `4160` and the stream at `4692`),
+  lake `5194`, cabin `5716`. Bridges at s 1555-1562, 3085-3099. `L.trailPlaces(z0, z1)`
   lists them, `L.trailBridges` / `L.trailCabins` the built things; `L.waterAt(x, z)` is
   the distance to a shore.
 - **Great lake** (`s0` 3640, then every 6240): `const p = L.trailGreatLakes(3000, 4000)[0]` has
@@ -92,6 +92,15 @@ Recipes:
   From the beach: `const x = L.trailX(3640); t.view([x - p.side * 3, p.level + 1.7, 3640],
   [x - p.side * 200, p.level - 3, 3650])`. `t.greatLakes.built.get(7)` has `plan` (lakeplan.js:
   boats, flocks, solids) and `meshes`. Aerial views from over about 90 m are haze.
+- **Sidewinder** (the downhill; CLAUDE.md "Sidewinder"): `?course=sidewinder` starts at its
+  trailhead (z 380; the zone is z 360 to 1200, hairpins at s 438, 496, 571, 634, 703, 785, 853,
+  923, 993, 1057, 1128); on the endless trail it is at z 4000 to 4840 (`?z=3985` is just before
+  the trailhead). `const p = t.placeAt(1)` (use `t.placeAt` and `t.course`, not a fresh import of
+  land.js, which may be a second copy of the module on the endless course) has `head`, `top`,
+  `bottom`, `level`, `length`, `hairpins`. `?z=640` mid-switchbacks, `?z=843` + `t.run(2.4, { speed: 5 })`
+  a bermed hairpin from the chase camera, `?z=1078` a 20% chute, `?z=1150` the bottom. The
+  trailhead sign close up: `const g = t.signs.near.find((g) => g.kind === 'trailhead')`, then
+  `t.view` from 4 m along `(sin g.yaw, cos g.yaw)`.
 - **Mountain**: `const m = L.trailPlaces(900, 1200)[0]` has `lx`, `lz`, `level`, `top`,
   `side` (the lookout is at `lx, lz`). `?z=930` is a climbing leg, `?z=1030` the crest just
   before the lookout, `?z=1120` the descent. Useful views: from the bench,

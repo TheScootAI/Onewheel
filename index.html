@@ -88,6 +88,7 @@
       .row button { pointer-events: auto; cursor: pointer; font: inherit; color: var(--dim); background: transparent; border: 1px solid rgba(255, 255, 255, 0.22); border-radius: 999px; padding: 5px 12px; }
       .row + .row { margin-top: 10px; }
       .row .gap { width: 10px; }
+      .row .pick { display: contents; }
       .row button[hidden] { display: none; }
       #a2hs { margin: 12px 0 0; font-size: 12px; color: var(--dim); }
       #a2hs b { color: var(--ink); font-weight: 600; }
@@ -172,9 +173,17 @@
         <span>jump button</span><span>press it as you hit a rock or root to bonk off it</span>
         <span>gamepad</span><span>same two sticks · A or RB jumps</span>
       </div>
-      <div class="row" id="controlsPick" title="Redwood: you roll at 13 mph and only steer and jump. Skyline: full control of speed too.">
-        <span>Controls</span>
-        <button data-c="redwood">Redwood (Easy)</button><button data-c="skyline">Skyline (Advanced)</button>
+      <!-- two picks in one row (each in a display: contents span, so main.js finds its own buttons): a row more did not fit a phone held sideways -->
+      <div class="row">
+        <span class="pick" id="coursePick">
+          <span>Ride</span>
+          <button data-course="endless" title="The forest ride: endless singletrack.">Endless trail</button><button data-course="sidewinder" title="Start at the top of a real downhill (Sierra Sidewinder, South Lake Tahoe); the endless trail carries on from the bottom.">Sidewinder (Downhill)</button>
+        </span>
+        <span class="gap"></span>
+        <span class="pick" id="controlsPick">
+          <span>Controls</span>
+          <button data-c="redwood" title="You roll at 13 mph and only steer and jump.">Redwood (Easy)</button><button data-c="skyline" title="Full control of speed too.">Skyline (Advanced)</button>
+        </span>
       </div>
       <div class="row" id="riderPick">
         <span>Rider</span>
