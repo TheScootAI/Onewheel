@@ -4,7 +4,6 @@
 // the buttons and index.html lays the steps out. Details: docs/features/menu.md.
 
 export const STEPS = ['rider', 'friends', 'settings', 'ride'];
-export const STEP_TITLES = { rider: 'Rider', friends: 'Friends', settings: 'Settings', ride: "Let's ride" };
 export const MAX_FRIENDS = 2;
 
 const clampStep = (i) => Math.max(0, Math.min(STEPS.length - 1, i | 0));

@@ -27,7 +27,10 @@ with a view offset (`camera.setViewOffset`, `menuView()` / `liftView()` in `main
 the world moves): 16% of the height higher, so the rider stands above the chips held upright; held
 sideways (width at least 1.4 times the height) the rider and friends steps put their picks in the
 right 60% (`@media (min-aspect-ratio: 7/5)` in `index.html`, the same ratio) and draw the scene 20%
-of the width to the left. Riding, and in `__tf.view()`, there is no offset.
+of the width to the left. Riding, and in `__tf.view()`, there is no offset. The frame the offset
+changes, `present()` streams with `sync` on (`restream`): the culled instance sets only rebuild when
+the camera moves or turns, and the offset moves the frustum without either. It snaps (no easing) on
+Let's ride and on pause, under the menu's fade.
 
 The header holds the title, four step tabs (`1 Rider`, `2 Friends`, `3 Settings`, `4 Ride`; tap
 to jump, the current one ringed in the accent colour) and **Workshop**. The footer holds Back

@@ -749,6 +749,7 @@ async function boot() {
   const MENU_VIEW_LIFT = 0.16; // of the screen's height
   const MENU_VIEW_SIDE = 0.2; // of its width, sideways, on the rider and friends steps (index.html, same aspect)
   const viewLift = { x: 0, y: 0 };
+  let restream = false;
   function liftView(x, y) {
     viewLift.x = x;
     viewLift.y = y;
@@ -947,7 +948,8 @@ async function boot() {
       }
       tick(simDt, autopilot(0));
     }
-    present(simDt);
+    present(simDt, restream); // (a changed view offset culls afresh: the culled sets only watch the camera move and turn)
+    restream = false;
     sound.update(sim, simDt);
     haptics(state === 'riding' && !sim.crashed ? sim.haptic : 0, dt);
   }
@@ -1001,14 +1003,18 @@ async function boot() {
       input.poll();
       for (const a of input.takeActions()) if (a === 'pause') closeWorkshop(); // Esc / P / gamepad Start: back
       workshop.update(dt);
-    } else update(dt);
+    } else {
+      // the title screen's view offset: set before the world streams, which re-culls for it at once
+      const [lx, ly] = menuView();
+      if (lx !== viewLift.x || ly !== viewLift.y) {
+        liftView(lx, ly);
+        restream = true;
+      }
+      update(dt);
+    }
     renderer.info.reset(); // autoReset is off so the readout counts the whole frame, not just the last post pass
     if (state === 'workshop') workshop.render();
-    else {
-      const [lx, ly] = menuView();
-      if (lx !== viewLift.x || ly !== viewLift.y) liftView(lx, ly);
-      render(dt);
-    }
+    else render(dt);
     if (!maxFrames && state === 'riding' && adaptive.update(dt)) applyLevel();
     frames++;
     if (frames === 2) {
@@ -1063,7 +1069,8 @@ async function boot() {
   window.__tf.menu = {
     go(i) {
       goStep(typeof i === 'number' ? i - 1 : STEPS.indexOf(i));
-      liftView(...menuView()); // (the loop may be stopped: frame() would do this)
+      liftView(...menuView()); // (the loop may be stopped: frame() would do this ...)
+      present(0, true); // (... and cull for it)
       return STEPS[step];
     },
     get step() {
