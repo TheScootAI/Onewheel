@@ -11,7 +11,7 @@ Play it: https://thescootai.github.io/Onewheel/ (once GitHub Pages is enabled, s
 ```bash
 npm install
 npm run dev      # http://localhost:5173
-npm test         # headless tests: ride feel, steering, jumps, steep drops, ragdoll, friends, voices, world, mountains, landmarks, berms and pump tracks, warning signs, skills features (about 30 seconds)
+npm test         # headless tests: ride feel, steering, jumps, steep drops, ragdoll, friends, voices, world, mountains, the Sidewinder, landmarks, berms and pump tracks, warning signs, skills features (about 30 seconds)
 npm run build    # static site in dist/
 ```
 
@@ -84,10 +84,26 @@ a cut in the forest, a timber **fire lookout** with stairs up to its cab, three 
 is 290 m from the start). They are solid: ride into a fence, a wall or a pylon's leg and you
 are off.
 
+### Sidewinder (a real downhill)
+
+The Sierra Sidewinder Trail near South Lake Tahoe, rebuilt from its GPS track: 1.4 km of trail
+falling the real 91 m (298 ft) through eleven bermed switchbacks, level at the top, with the
+real benches and its 20% chutes, among tall pines and granite boulders. The elevation against
+distance is the real trail's, 100 m by 100 m; the turns are not copied one for one (the game's
+trail always makes headway, so it cannot double back the way the real one does), but there are
+as many and they come as often. Every switchback has a berm to ride up on and a hairpin sign
+before it; a brown SIERRA SIDEWINDER sign stands at the trailhead.
+
+There are two ways to ride it. Pick **Ride: Sidewinder (Downhill)** on the title screen and you
+start at its trailhead, and the endless trail carries on from the bottom (`?course=sidewinder`
+does the same). Or stay on the **Endless trail** and you come to it about 5.2 km in, just after
+the first great lake, in place of the second mountain. The land does not climb back up
+afterwards: everything beyond lies that much lower.
+
 ### Berms and pump tracks
 
 Many of the trail's real corners have a berm: a banked wall of packed dirt on the outside of
-the bend, up to 0.85 m high. Ride up it. The wall carries part of the turn, so you hold a
+the bend, up to 0.97 m high. Ride up it. The wall carries part of the turn, so you hold a
 line and a speed there that the flat tread cannot (the board and the rider bank with it), and
 if you drift wide it catches you instead of the bushes. Signed sharp bends keep their signs.
 
@@ -198,8 +214,9 @@ first 400 m) you meet somebody, coming toward you or going your way:
 
 Oncoming people keep to their right, which is your left, and anyone overtaking passes you on the
 left; people you catch up keep to the right. Nobody comes within a metre and a quarter of you or
-your friends, and nobody is solid. What they say shows as a subtitle; the voices are made in
-code for now (no recordings yet), so they are more whoop and buzz than words.
+your friends, and nobody is solid. What they say shows as a subtitle. The ranger's and the
+Karen's shouts are recorded (ElevenLabs takes, `public/assets/voices/parkranger.mp3` and
+`karen.mp3`); everyone else's greetings and whoops are made in code, more whoop and buzz than words.
 
 ### Friends
 
@@ -247,10 +264,12 @@ anti-aliasing, bloom, light shafts and ground parallax. If the device cannot hol
 chosen preset the game sheds load by itself, effects first and sharpness last, and
 remembers what worked.
 
-The board is tuned to a Onewheel GT-S: pushback from 22 mph, about 25 mph flat out, and
-a nosedive if you hold full lean through the pushback for a couple of seconds. Like the real
-board it warns you: a short beep as pushback begins, then the haptic buzz, a pulsing motor buzz
-that gets quicker and stronger as you lean on towards the nosedive. You hear it, and feel it on
+The board is tuned to a Onewheel GT-S: a short beep as pushback begins at 22 mph, then from
+25 mph the haptic buzz, a pulsing motor buzz that gets quicker and stronger as you lean on, and
+a nosedive past 30 mph on the flat (32 going downhill, 28 uphill). Full lean gets you to 25 mph in
+a few seconds and on to 30 only with a long stretch of it. Ease off when it buzzes. Under the
+speed, the battery and the distance in the top left corner is your top speed this ride and
+your best ever on this device (TOP / BEST); a new best gets a note on screen. You hear it, and feel it on
 an Android phone or through a gamepad's rumble (iPhone Safari lets no web page vibrate).
 
 ## How it works
@@ -331,7 +350,7 @@ Sign conventions (which way yaw, lean and steering go) are defined once, at the 
 **Everything else**: `main.js` (boot, game state, the frame loop), `camera.js` (chase
 camera that avoids trunks and terrain), `input.js`, `hud.js`, `audio.js` (all sound is
 synthesised: motor, wind, birdsong, and the tyre's grit on the dirt made grain by grain;
-the one recording is the riders' voices), `chatter.js` (who says what, and when: friends'
+the one recording is the voices: the riders' and the ranger's and Karen's shouts), `chatter.js` (who says what, and when: friends'
 comments and everyone's noises, kept sparse; lines are Suno and ElevenLabs takes cut into one sprite per
 character by `tools/voices.mjs`; the animals' few sounds are synthesised there too), `post.js` (light shafts, bloom, grade), `quality.js` (presets), `util.js`
 (maths, seeded noise, the world-cell cache).
@@ -419,7 +438,8 @@ photo: a blue skate helmet, a grey quarter-zip with a red roundel, navy cargo sh
 
 The animals are made in code (`src/world/critters.js`): no model or sound of them is
 downloaded or borrowed. So are the hikers, bikers, rangers and other riders on the trail
-(`src/world/folk.js`) and their voices (synthesised in `src/audio.js`).
+(`src/world/folk.js`) and their voices (synthesised in `src/audio.js`), except the ranger's and
+the Karen's shouts, which are recorded.
 
 Tree generation and the bark and leaf photographs come
 from [ez-tree](https://github.com/dgreenheck/ez-tree) by Daniel Greenheck (MIT). Its

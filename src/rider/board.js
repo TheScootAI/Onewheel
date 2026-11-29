@@ -178,7 +178,7 @@ export function makeBoard() {
     pad.position.set(0, 0, sz * 0.118);
     kick.add(pad);
     tilt.add(kick);
-    const box = new THREE.Mesh(boxGeo, plastic);
+    const box = new THREE.Mesh(boxGeo, bumperMat); // the housing under each footpad is part of the bumper colour (the owner: 'include the underneath part as well')
     box.position.set(0, -0.004, sz * 0.262);
     tilt.add(box);
     // bumper: the rubbery end cap a board rests on when nobody stands on it

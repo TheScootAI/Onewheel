@@ -12,6 +12,7 @@ const END = 31200; // sixty places: ten mountains among them
 const signs = trailSigns(0, END);
 const bends = trailBends(0, END);
 const onMountain = (s) => trailPlaces(s - 300, s + 300).some((p) => p.type === 'mountain' && Math.abs(s - p.s0) < p.half);
+const onSidewinder = (s) => trailPlaces(s - 600, s + 600).some((p) => p.type === 'sidewinder' && Math.abs(s - p.s0) < p.half);
 
 test('a sharp bend is one the tyre cannot hold at pushback speed', () => {
   const tightest = (V_PUSHBACK * V_PUSHBACK) / A_LAT_TRAIL; // 16.1 m
@@ -54,10 +55,13 @@ test('every sharp bend has exactly one sign, the right distance before it', () =
   }
   // all of a mountain's hairpins, and a few of the ordinary trail's tightest bends
   const up = signs.filter((g) => onMountain(g.bend.apex));
-  assert.ok(up.length >= 50 && up.filter((g) => g.severity === 'hairpin').length >= 45, `${up.length} signs on ten mountains`);
-  const plain = signs.length - up.length;
+  assert.ok(up.length >= 35 && up.filter((g) => g.severity === 'hairpin').length >= 32, `${up.length} signs on seven mountains`);
+  // ... and of a Sidewinder's (three in 31 km, eleven hairpins each)
+  const down = signs.filter((g) => onSidewinder(g.bend.apex));
+  assert.ok(down.length >= 30 && down.filter((g) => g.severity === 'hairpin').length >= 27, `${down.length} signs on three Sidewinders`);
+  const plain = signs.length - up.length - down.length;
   assert.ok(plain >= 3 && plain <= 30, `${plain} signs on the ordinary trail`);
-  assert.ok(signs.every((g) => g.severity === 'sharp' || onMountain(g.bend.apex)), 'a hairpin off the mountain');
+  assert.ok(signs.every((g) => g.severity === 'sharp' || onMountain(g.bend.apex) || onSidewinder(g.bend.apex)), 'a hairpin off the mountain');
 });
 
 test('the list is the same however it is asked for', () => {

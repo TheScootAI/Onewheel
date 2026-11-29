@@ -5,7 +5,9 @@
 // What the sim models:
 //   * traction acceleration from fore/aft lean, limited by motor torque and power,
 //   * coasting: gravity along the slope, rolling resistance (much higher off-trail), air drag,
-//   * pushback near top speed and a nosedive if you keep demanding more than the motor has,
+//   * the board's speed warnings, as the owner specified them for a GT-S: pushback (the nose lifts,
+//     one beep) from 22 mph, the haptic buzz from 25 mph growing toward the nosedive, and the
+//     nosedive itself past 30 mph on the flat, 32 going downhill, 28 uphill (noseSpeed, below),
 //   * carving: side lean -> coordinated turn (lateral accel limited by grip), pivot turns at low speed,
 //   * banks: where the surface rises toward the outside of the turn (a berm) it carries part of
 //     the turn, g * tan(bank) and more lateral acceleration than the tyre has on the flat; turning up
@@ -48,11 +50,26 @@ export const G = 9.81;
 const A_LEAN = 3.3; // m/s^2 traction at full forward lean
 const A_BRAKE = 4.2; // m/s^2 at full back lean
 const A_PEAK = 4.4; // torque-limited acceleration
-const POWER_PER_KG = 22; // W/kg -> power-limited acceleration = P/(m v); GT-S class motor
+const POWER_PER_KG = 42; // W/kg -> power-limited acceleration = P/(m v): enough that full lean passes 30 mph on the flat down to about half charge
 const DRAG = 0.0115; // 1/m  (a = DRAG * v^2)
 const ROLL_TRAIL = 0.22; // m/s^2 rolling resistance on packed dirt
 const ROLL_OFF = 1.15; // ... in duff, grass and roots
-export const V_PUSHBACK = 9.83; // m/s (22 mph) where speed pushback begins on a GT-S
+export const V_PUSHBACK = 9.83; // m/s (22 mph) where speed pushback (and its one beep) begins on a GT-S
+export const V_BUZZ = 11.18; // m/s (25 mph) where the haptic buzz begins
+export const V_NOSE = 13.41; // m/s (30 mph): the nosedive on the flat ...
+export const V_NOSE_DOWN = 14.31; // ... (32 mph) going downhill ...
+export const V_NOSE_UP = 12.52; // ... (28 mph) going uphill
+export const NOSE_GRADE = 0.1; // grade (rise per metre along the way of travel) at which the down / up figures hold in full
+const PUSHBACK_CUT = 0.8; // m/s^2 of the lean's demand that full pushback takes away (twice that per unit as it begins)
+const NOSE_RATE = [1.1, 1.5]; // overload per second just over the nosedive speed, and more per m/s over it
+/**
+ * The speed (m/s) past which the nose drops, on a grade (+ climbing, along the way of travel):
+ * 30 mph on the flat, rising linearly to 32 mph on a 10% descent, falling to 28 on a 10% climb.
+ */
+export function noseSpeed(grade) {
+  const g = clamp(grade / NOSE_GRADE, -1, 1);
+  return g < 0 ? V_NOSE - g * (V_NOSE_DOWN - V_NOSE) : V_NOSE - g * (V_NOSE - V_NOSE_UP);
+}
 export const A_LAT_TRAIL = 6.0; // m/s^2 available cornering grip on the tread
 const A_LAT_OFF = 4.2;
 const PIVOT_RATE = 2.3; // rad/s yaw authority near standstill
@@ -89,6 +106,7 @@ const PUMP_SLOPE = [0.24, 0.42]; // sine of the slope: whole below the first, no
 const PUMP_FACE = 1.2; // m either side of the wheel the face's own slope is measured over: a kicker's 1.2 m back hardly registers
 const PUMP_CAP = 0.16; // the face counts for no more than this (a kicker's short back is not a long push)
 const PUMP_GRADE = [0.09, 0.13]; // ...and not on a steep grade: fading from the first, nothing on one steeper than the second
+const NOSE_SPAN = 2; // m either side of the wheel the grade for the nosedive speed is measured over
 const PUMP_FAST = 6.8; // m/s above which it fades, to nothing at V_PUSHBACK
 
 const _g = { h: 0, d: 0, s: 0, q: 0, b: 0, deck: null };
@@ -252,6 +270,10 @@ export class BoardSim {
     this.under = null; // ...as of the last move (_advance)
     this.pushback = 0; // 0..1
     this.overload = 0; // 0..1 -> nosedive at 1
+    this.grade = 0; // smoothed grade along the way of travel (+ climbing), what the nosedive speed reads
+    this.noseV = V_NOSE; // the nosedive speed on that grade (m/s)
+    this.beep = false; // over pushback speed (or deep in duty pushback): the board's one beep is due on the rising edge
+    this.haptic = 0; // 0..1 the haptic buzz: from V_BUZZ, full at the nosedive speed or as overload builds
     this.landing = 0; // decaying landing impulse for animation / camera
     this.crashed = false;
     // jumping and obstacles (see the header)
@@ -262,6 +284,22 @@ export class BoardSim {
     this.contactH = 0; // ... and how tall it was
     this.tuck = 0; // 1 right after a jump, back to 0 on landing (rider pose)
     this.lastPop = 0; // bonk quality 0..1 of the jump in progress (0 = plain hop)
+    this.measureGrade();
+  }
+
+  /** The grade (rise per metre) along the way of travel under the wheel, over NOSE_SPAN either side. */
+  _gradeHere() {
+    const sn = Math.sin(this.yaw);
+    const cs = Math.cos(this.yaw);
+    const gF = surfaceHeight(this.x + sn * NOSE_SPAN, this.z + cs * NOSE_SPAN);
+    const gB = surfaceHeight(this.x - sn * NOSE_SPAN, this.z - cs * NOSE_SPAN);
+    return (this.travelSign * (gF - gB)) / (2 * NOSE_SPAN);
+  }
+
+  /** Set the smoothed grade (and so the nosedive speed) to the ground under the board now: reset does, and so may a test that turns the board round. */
+  measureGrade() {
+    this.grade = this._gradeHere();
+    this.noseV = noseSpeed(this.grade);
   }
 
   /** Respawn on the trail next to wherever the rider ended up. */
@@ -274,6 +312,8 @@ export class BoardSim {
     if (this.crashed) return;
     this.crashed = true;
     this.crashCause = cause;
+    this.haptic = 0;
+    this.beep = false;
     if (this.onCrash) this.onCrash(cause, this.v);
   }
 
@@ -354,18 +394,28 @@ export class BoardSim {
       const duty = (Math.max(0, demand) + Math.max(0, holdT)) / motorMax;
       const pbTarget = Math.max(smoothstep(V_PUSHBACK, V_PUSHBACK + 1.3, sa), sa > 3 ? smoothstep(1.6, 2.2, duty) * 0.7 : 0);
       this.pushback = damp(this.pushback, pbTarget, 5, dt);
-      demand -= this.pushback * 1.2;
+      // (it bites firmly as it begins, holding a moderate lean near 22 mph, and saturates at
+      // PUSHBACK_CUT, so full lean still climbs through it toward the nosedive)
+      demand -= PUSHBACK_CUT * this.pushback * (2 - this.pushback);
 
       const traction = sw * clamp(demand + holdT, -A_PEAK, motorMax); // along the nose again
       this.traction = traction;
 
-      // nosedive: keep leaning hard through pushback and the nose eventually drops
+      // The nosedive: over noseSpeed (30 mph on the flat, 32 down a 10% descent, 28 up a 10% climb)
+      // while still asking for speed, overload builds and at 1 the nose drops: about 0.8 s just
+      // over it, quicker the further over. Easing off (lean back past neutral) lets it drain away.
+      // The grade is measured over 4 m and smoothed, so a roller or a kicker's lip does not move it.
+      this.grade = damp(this.grade, this._gradeHere(), 2.5, dt);
+      this.noseV = noseSpeed(this.grade);
       const inLean = sw * input.thr;
-      const pushing = inLean > 0.8 && sa > V_PUSHBACK + 0.45;
-      const overspeed = sa > V_PUSHBACK + 2.2 && inLean > 0.2;
-      if (pushing || overspeed) this.overload += dt * (overspeed ? 0.8 : 0.42);
+      if (sa > this.noseV && inLean > 0) this.overload += dt * (NOSE_RATE[0] + NOSE_RATE[1] * (sa - this.noseV));
       else this.overload -= dt * 0.9;
       this.overload = clamp(this.overload, 0, 1);
+      // the warnings (Sound._warn, haptics() in main.js and the HUD all read these two)
+      // (the beep stays due until the speed is 1 mph back under, so hovering at 22 beeps once)
+      if (sa >= V_PUSHBACK || this.pushback > 0.3) this.beep = true;
+      else if (sa < V_PUSHBACK - 0.45 && this.pushback < 0.1) this.beep = false;
+      this.haptic = Math.max(clamp((sa - V_BUZZ) / (this.noseV - V_BUZZ), 0, 1), clamp((this.overload - 0.15) / 0.75, 0, 1));
       if (this.overload >= 1) {
         this.crash('nosedive');
         return;
@@ -431,7 +481,8 @@ export class BoardSim {
       this.accel = 0;
       this.latAccel = 0;
       this.pump = 0;
-      this.overload = Math.max(0, this.overload - dt);
+      this.overload = Math.max(0, this.overload - dt * 0.3); // (a hop at speed does not reset it: bumpy going at 32 mph is half in the air)
+      this.haptic = Math.max(0, this.haptic - dt * 3);
     }
 
     this._advance(dt, true);

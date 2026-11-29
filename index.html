@@ -33,6 +33,8 @@
       .speed b { font-size: clamp(54px, 9vw, 92px); font-weight: 650; letter-spacing: -0.04em; line-height: 0.9; font-variant-numeric: tabular-nums; }
       .speed span { font-size: 15px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--dim); margin-left: 6px; }
       .meta { display: flex; gap: 14px; align-items: center; margin-top: 8px; font-size: 13px; letter-spacing: 0.06em; color: var(--dim); font-variant-numeric: tabular-nums; }
+      .meta { flex-wrap: wrap; row-gap: 3px; }
+      .meta .top { flex-basis: 100%; font-size: 11px; letter-spacing: 0.1em; white-space: nowrap; } /* this ride's top speed and the best, a line of its own under the battery and distance (subtitles come down to that row, centred) */
       .batt { width: 46px; height: 12px; border: 1.5px solid var(--dim); border-radius: 3px; padding: 1.5px; position: relative; }
       .batt::after { content: ''; position: absolute; right: -4.5px; top: 2.5px; width: 2px; height: 4px; background: var(--dim); border-radius: 0 1px 1px 0; }
       .batt i { display: block; height: 100%; width: 100%; background: var(--ink); border-radius: 1px; }
@@ -88,6 +90,7 @@
       .row button { pointer-events: auto; cursor: pointer; font: inherit; color: var(--dim); background: transparent; border: 1px solid rgba(255, 255, 255, 0.22); border-radius: 999px; padding: 5px 12px; }
       .row + .row { margin-top: 10px; }
       .row .gap { width: 10px; }
+      .row .pick { display: contents; }
       .row button[hidden] { display: none; }
       #a2hs { margin: 12px 0 0; font-size: 12px; color: var(--dim); }
       #a2hs b { color: var(--ink); font-weight: 600; }
@@ -103,6 +106,7 @@
       }
       /* ... and in a phone browser with its bars showing there are under 300 px: drop the control help */
       @media (max-height: 340px) {
+        body.easy .meta .top { display: none; } /* iPhone Safari's bars: the Redwood speed picker reaches up to it */
         h1 { font-size: 30px; }
         .sub, .keys { display: none; }
         button.go { margin-top: 10px; padding: 9px 34px; }
@@ -141,6 +145,7 @@
           <div class="batt"><i id="batt"></i></div>
           <div id="battPct">100%</div>
           <div id="dist">0.00 mi</div>
+          <div id="top" class="top"></div>
         </div>
       </div>
       <div class="lean"><i id="leanDot"></i></div>
@@ -172,9 +177,17 @@
         <span>jump button</span><span>press it as you hit a rock or root to bonk off it</span>
         <span>gamepad</span><span>same two sticks · A or RB jumps</span>
       </div>
-      <div class="row" id="controlsPick" title="Redwood: you roll at 13 mph and only steer and jump. Skyline: full control of speed too.">
-        <span>Controls</span>
-        <button data-c="redwood">Redwood (Easy)</button><button data-c="skyline">Skyline (Advanced)</button>
+      <!-- two picks in one row (each in a display: contents span, so main.js finds its own buttons): a row more did not fit a phone held sideways -->
+      <div class="row">
+        <span class="pick" id="coursePick">
+          <span>Ride</span>
+          <button data-course="endless" title="The forest ride: endless singletrack.">Endless trail</button><button data-course="sidewinder" title="Start at the top of a real downhill (Sierra Sidewinder, South Lake Tahoe); the endless trail carries on from the bottom.">Sidewinder (Downhill)</button>
+        </span>
+        <span class="gap"></span>
+        <span class="pick" id="controlsPick">
+          <span>Controls</span>
+          <button data-c="redwood" title="You roll at 13 mph and only steer and jump.">Redwood (Easy)</button><button data-c="skyline" title="Full control of speed too.">Skyline (Advanced)</button>
+        </span>
       </div>
       <div class="row" id="riderPick">
         <span>Rider</span>

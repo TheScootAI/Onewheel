@@ -126,7 +126,9 @@ test('each stands beside the trail, clear of the tread and of everything else th
   const nt = {};
   for (const f of all) {
     const p = placeAt(Math.round(f.s / PLACE_PERIOD));
-    if (p && (p.type === 'mountain' || p.type === 'greatlake')) assert.ok(Math.abs(f.s - p.s0) > 250 + f.L / 2, `${name(f)} is in a ${p.type}'s zone`);
+    for (const q of [p, placeAt(Math.floor(f.s / PLACE_PERIOD)), placeAt(Math.floor(f.s / PLACE_PERIOD) + 1)]) {
+      if (q && (q.type === 'mountain' || q.type === 'greatlake' || q.type === 'sidewinder')) assert.ok(Math.abs(f.s - q.s0) > (q.type === 'sidewinder' ? q.half : 250) + f.L / 2, `${name(f)} is in a ${q.type}'s zone`);
+    }
     for (const d of steeps) assert.ok(f.s + f.L / 2 < d.s - 44 || f.s - f.L / 2 > d.s + 50, `${name(f)} is in the footprint of the steep drop at ${d.s.toFixed(0)}`);
     for (const z of pumps) assert.ok(f.s + f.L / 2 < z.a - 20 || f.s - f.L / 2 > z.b + 20, `${name(f)} is in the pump track at ${z.a.toFixed(0)}`);
     for (const b of bridges) assert.ok(f.s + f.L / 2 < b.sA - 20 || f.s - f.L / 2 > b.sB + 20, `${name(f)} is at a bridge`);

@@ -239,7 +239,9 @@ function makeSkill(k, prev, ordinal) {
   if (prev) no.push([-Infinity, prev.s + SKILL_SPACING]);
   for (const p of [placeAt(k), placeAt(k + 1)]) {
     if (!p) continue;
-    const r = p.type === 'mountain' || p.type === 'greatlake' ? 250 + 16 : p.flat ? p.flat[0] + 20 : 0; // (beyond that, the tests on the water and the cabin themselves decide)
+    // (a mountain, a great lake and a Sidewinder have the trail to themselves for the whole of their zone; beyond the level tread
+    // of the others the tests on the water and the cabin themselves decide)
+    const r = p.type === 'mountain' || p.type === 'greatlake' ? 250 + 16 : p.type === 'sidewinder' ? p.half + 16 : p.flat ? p.flat[0] + 20 : 0;
     if (r) no.push([p.s0 - r - 12, p.s0 + r + 12]);
   }
   // a pump track (its zone and the run-in to its circuit), a steep drop (the climb to it, the hollow beyond)

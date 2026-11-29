@@ -33,6 +33,10 @@ export const NONVERBAL = new Set(['ouch', 'hup', 'whoo']);
 // one, the line comes back with `synth: true` and main.js plays a synthesised stand-in under the subtitle.
 export const STRANGER_EVENTS = ['ranger', 'karen'];
 export const STRANGER_VOICE = { ranger: 'parkranger', karen: 'karen' };
+/** The voice sprites a ride wants: its characters' (player, friends) and the strangers' (always, they turn up on any ride). */
+export function rideVoices(characters) {
+  return [...characters.filter(Boolean), ...Object.values(STRANGER_VOICE)];
+}
 export const EVENTS = ['otherFall', 'otherWater', 'selfFall', 'otherBonk', 'otherAir', 'passed', 'chase', 'slowpoke', 'pushback', 'start', 'ouch', 'hup', 'whoo', 'dropWait', 'dropGo', 'dropCheer'];
 // --- steep drops (buddy.js 'ponder'): what a friend says standing at the lip, rolling in at last,
 // and when the player drops in first. Example lines (the real ones are recorded per character, as a
