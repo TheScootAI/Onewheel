@@ -410,6 +410,8 @@ ground, and `groundcover.js` stretches a scanned rock or root mat over each one.
 part of the trail profile (`rawProfile`, listed by `trailDrops`) and get a log on the lip.
 Change a shape in one place only: `land.js`.
 
+**Riding switch is just riding** (the owner: "you should be able to go just as fast backwards. That is just riding switch"). The board has no front, so `BoardSim.step` writes its speed laws for "the way I am travelling" (`sw = travelSign`, `sa = sw * v`, lean toward the way of travel drives, the other way brakes) and mirrors them: the same top speed (about 25 mph), pushback (from 22 mph) and nosedive in either direction. The old `V_REVERSE_MAX` of 3.2 m/s is gone. Pinned by `tests/physics.test.mjs` (a steered switch ride against the forward one).
+
 **Jumping** is specified in the header of `physics.js` and pinned by `tests/jump.test.mjs`:
 a press on plain ground is a small hop; a press from 0.14 s before to 0.1 s after the wheel
 meets a rock or root is a bonk (more air for a taller obstacle and better timing); a press
