@@ -1172,7 +1172,7 @@ one, steer off toward it and you roll up a ramp, along it and off the far end.
   between the feature's two ends (a hump of 0.2 m at most, a hollow of 0.35), within 0.12 m of it at
   the ends, under 9% along and 23% across. In the first 31 km (43.4 km of trail): 36 of them,
   one every 1.21 km of trail (493 m at the least, 2.6 km at the most, where a mountain, a great
-  lake or a Sidewinder fills the slots between): 11 seesaws, 7 skinnies, 8 drops, 7 logs, 3 waves. The first: seesaw
+  lake or a Sidewinder fills the slots between): 10 seesaws, 6 skinnies, 9 drops, 8 logs, 3 waves. The first: seesaw
   s 421 (the first meadow, the barn behind it), skinny 1898, drop 2698, log 3329, wave 6576.
 - **What the wheel rides** (`skillSurface`, asked by `land.js` `surfaceHeight` for anything
   further than `SKILL_NEAR` 2.5 m from the centre line; it also writes `out.deck`). The deck is
@@ -1232,6 +1232,19 @@ one, steer off toward it and you roll up a ramp, along it and off the far end.
   trailhead sign has the cell above it), listed by `skillSigns`,
   not in `trailSigns`; its post is the `Skills`' own collider (`skillCollide`, cause `sign`),
   not `signCollide`'s. `onDeck` is true on their planks (not a log), so the bridge thump sounds.
+- **The search is cheap, what it asks of the rest is not.** A slot is laid out the first time
+  anything asks about it (a forest cell, the surface under a wheel), in that frame. Every site is
+  tested every 2 m first and every quarter metre after (the same tests in another order, so the
+  same answer): a slot's whole search is under 10 ms in Node, where testing every quarter metre
+  from the start was 60 for a slot with no room. What is left (20 to 60 ms for some slots,
+  about 10 as a rule) is other records being made for the first time a little earlier than the
+  game would have made them: a bridge's span two slots on (36 ms), a ranger's post (30 to 40).
+  Not measured in a browser.
+- **A wipe-out at one.** The friends come back along the trail and stand by on the tread; they do
+  not go to a rider lying beyond the timber (tested at every feature: nobody crashes, nobody on
+  timber, both stopped within 14 m). **The ragdoll falls through the timber**: `ragdoll.js`
+  lands on `groundHeight` (as it does through a bridge's deck), so a rider who comes off on top
+  of a skinny ends up lying under it. Seen in a screenshot; not fixed.
 - **Module cycle.** `land.js` imports `skillplan.js`, which imports `land.js`, `passersby.js` and
   `fauna.js` (which import `land.js`): all used at call time only. A top-level `const` in any of
   them computed from another's export would fail on import, loudly, in every test.
@@ -1258,7 +1271,7 @@ one, steer off toward it and you roll up a ramp, along it and off the far end.
   holds it; the drop and the wave are wide for that reason), frame rate, the plank thump. Not
   built: a dirt spur painted from the tread to each (it needs `out.d` and the terrain shader;
   the sign, the pegs and the bare lanes are what there is), a toast for riding one clean, the
-  friends or anybody else riding them.
+  friends or anybody else riding them, a ragdoll that lies on the timber.
 
 **Jumping** is specified in the header of `physics.js` and pinned by `tests/jump.test.mjs`:
 a press on plain ground is a small hop; a press from 0.14 s before to 0.1 s after the wheel

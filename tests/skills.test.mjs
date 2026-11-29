@@ -467,6 +467,48 @@ test('whoever stays on the trail never meets one: the autopilot and two friends 
   }
 });
 
+test('a wipe-out at a feature: the friends come back along the trail and stand by, off the timber', () => {
+  // Where players will fall. The fallen rider lies beyond the feature from the trail (the worst
+  // place: the timber is between them and anybody on the tread).
+  for (const f of all) {
+    const player = new BoardSim([], trailAhead(f.s, -40));
+    const buddies = [new Buddy(0), new Buddy(1)];
+    for (const b of buddies) {
+      b.place(player);
+      b.mates = buddies.filter((o) => o !== b);
+      b.nextFall = Infinity;
+    }
+    const step = (seconds, body) => {
+      for (let t = 0; t < seconds; t += DT) {
+        if (!player.crashed) player.step(DT, { thr: autopilotThrottle(player, cruise(6)(player)), steer: autopilotSteer(player) });
+        else player.step(DT, { thr: 0, steer: 0 });
+        for (const b of buddies) b.step(DT, player, body);
+      }
+    };
+    step(3); // the friends are out in front by now, past the feature or beside it
+    const [bx, bz] = skillPoint(f, f.L / 2, f.side * (f.hw + 1.2));
+    player.x = bx;
+    player.z = bz;
+    player.y = player.fy = player.groundY = surfaceHeight(bx, bz);
+    player.crash('rock');
+    const body = { x: bx, z: bz };
+    const nt = {};
+    for (let t = 0; t < 12; t += 0.25) {
+      step(0.25, body);
+      for (const b of buddies) {
+        assert.equal(b.sim.crashed, false, `${name(f)}: a friend coming back wiped out (${b.sim.crashCause})`);
+        assert.equal(b.sim.deck, null, `${name(f)}: a friend coming back rode onto it`);
+        assert.ok(Math.abs(nearestTrail(b.sim.x, b.sim.z, nt).d) < SKILL_CLEAR - 0.4, `${name(f)}: a friend coming back is ${Math.abs(nt.d).toFixed(1)} m off the centre line`);
+      }
+    }
+    for (const b of buddies) {
+      assert.equal(b.state, 'return');
+      assert.ok(Math.abs(b.sim.v) < 0.5, `${name(f)}: a friend is still going ${b.sim.v.toFixed(1)} m/s 12 s after the fall`);
+      assert.ok(Math.hypot(b.sim.x - bx, b.sim.z - bz) < 14, `${name(f)}: a friend stands ${Math.hypot(b.sim.x - bx, b.sim.z - bz).toFixed(0)} m from the fallen rider`);
+    }
+  }
+});
+
 test('its sign stands before it on its own side, plants and animals keep off it, and the planks sound', () => {
   const signs = skillSigns(0, FAR);
   assert.equal(signs.length, all.length, 'a feature without a sign');

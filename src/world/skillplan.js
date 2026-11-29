@@ -158,16 +158,6 @@ function trySite(kind, s, side, k, animals) {
   f.reach = L / 2 + SKILL_SIGN_LEAD + 12; // (its sign stands furthest out)
   f.u0 = -EXT; // the line runs from here ...
   f.u1 = sp.oneWay ? L : L + EXT; // ... to here (a drop's deck just ends)
-  // really beside this stretch of trail, all along: the timber never nearer than 3.4 m to the
-  // centre line (the trail may bend away from it, or a little toward it), on its own side
-  for (let u = -EXT; u <= L + EXT + 0.01; u += 0.25) {
-    for (const w of [-sp.hw, sp.hw]) {
-      skillPoint(f, u, w, _pt);
-      nearestTrail(_pt[0], _pt[1], _nt);
-      const d = _nt.d * side;
-      if (d < SKILL_CLEAR + 0.02 || d > 6.8 || Math.abs(_nt.s - (s + (u - L / 2) * uz)) > 4) return null;
-    }
-  }
   // no animal lives where it would stand (a hawk circles overhead and does not mind)
   for (const a of animals) {
     const ex = a.x - f.x0;
@@ -180,37 +170,58 @@ function trySite(kind, s, side, k, animals) {
   skillPoint(f, L, 0, _pt);
   f.grade = (groundHeight(_pt[0], _pt[1]) - f.y0) / L;
   if (Math.abs(f.grade) > 0.09) return null;
-  for (let u = -6; u <= L + 7; u += 0.25) {
+  // Really beside this stretch of trail, all along: the timber never nearer than SKILL_CLEAR to
+  // the centre line (the trail may bend away from it, or a little toward it), on its own side.
+  const beside = (u) => {
+    for (const w of [-sp.hw, sp.hw]) {
+      skillPoint(f, u, w, _pt);
+      nearestTrail(_pt[0], _pt[1], _nt);
+      const d = _nt.d * side;
+      if (d < SKILL_CLEAR + 0.02 || d > 6.8 || Math.abs(_nt.s - (s + (u - L / 2) * uz)) > 4) return false;
+    }
+    return true;
+  };
+  // The ground at u metres along (i counts quarter metres: what else is about is asked every metre).
+  const lies = (u, i) => {
     const on = u >= f.u0 && u <= f.u1;
     for (const w of [-sp.hw, 0, sp.hw]) {
       skillPoint(f, u, w, _pt);
       const g = groundHeight(_pt[0], _pt[1]);
       const dev = g - (f.y0 + f.grade * u);
       if (!on) {
-        if (Math.abs(dev) > 0.4) return null; // the way in and the landing are easy ground
-        if (u > -5 && u < L + 5 && Math.abs(dev) > 0.3) return null;
+        if (Math.abs(dev) > 0.4) return false; // the way in and the landing are easy ground
+        if (u > -5 && u < L + 5 && Math.abs(dev) > 0.3) return false;
       } else {
         // a hump may bury the foot of a ramp but not the deck; a hollow only makes the fall off the side longer
-        if (dev > 0.2 || dev < -0.35) return null;
+        if (dev > 0.2 || dev < -0.35) return false;
         const end = Math.min(u - f.u0, f.u1 - u);
-        if (end < 1.5 && Math.abs(dev) > 0.12) return null; // the ends come up out of the ground where they are drawn to
-        if (end < 0.3 && !(sp.oneWay && u > L / 2) && g < f.y0 + f.grade * u + skillProfile(f, u) + 0.02) return null; // ...and the line starts under it: no step
+        if (end < 1.5 && Math.abs(dev) > 0.12) return false; // the ends come up out of the ground where they are drawn to
+        if (end < 0.3 && !(sp.oneWay && u > L / 2) && g < f.y0 + f.grade * u + skillProfile(f, u) + 0.02) return false; // ...and the line starts under it: no step
       }
-      if (w !== 0) continue;
-      // ...and not across a slope: a board coming at a skinny along a 1 in 4 bank is carried off its line before it gets there
-      if (u > -5 && u < L + 5) {
-        skillPoint(f, u, 0.5, _pt);
-        const gl = groundHeight(_pt[0], _pt[1]);
-        skillPoint(f, u, -0.5, _pt);
-        if (Math.abs(gl - groundHeight(_pt[0], _pt[1])) > 0.23) return null;
-        skillPoint(f, u, 0, _pt);
-      }
-      if (waterAt(_pt[0], _pt[1]) < 8 || cabinDistance(_pt[0], _pt[1]) < 16) return null;
-      if (landmarkDistance(_pt[0], _pt[1]) < 10) return null;
-      if (pumpCircuitAt(_pt[0], _pt[1], 8)) return null;
-      if (signDistance(_pt[0], _pt[1]) < 4.5) return null;
     }
-  }
+    // ...and not across a slope: a board coming at a skinny along a 1 in 4 bank is carried off its line before it gets there
+    if (u > -5 && u < L + 5) {
+      skillPoint(f, u, 0.5, _pt);
+      const gl = groundHeight(_pt[0], _pt[1]);
+      skillPoint(f, u, -0.5, _pt);
+      if (Math.abs(gl - groundHeight(_pt[0], _pt[1])) > 0.23) return false;
+    }
+    if (i % 4 !== 0) return true;
+    skillPoint(f, u, 0, _pt);
+    if (waterAt(_pt[0], _pt[1]) < 8 || cabinDistance(_pt[0], _pt[1]) < 16) return false;
+    if (landmarkDistance(_pt[0], _pt[1]) < 10) return false;
+    if (pumpCircuitAt(_pt[0], _pt[1], 8)) return false;
+    if (signDistance(_pt[0], _pt[1]) < 4.5) return false;
+    return true;
+  };
+  // (Every 2 m first, then every quarter metre: the same tests, so the same answer, but most
+  // sites fail on the coarse pass and a slot's whole search is a few milliseconds, not sixty.)
+  const n = Math.round((L + 13) / 0.25);
+  const m = Math.round((L + 2 * EXT) / 0.25);
+  for (let i = 0; i <= m; i += 8) if (!beside(-EXT + i * 0.25)) return null;
+  for (let i = 0; i <= n; i += 8) if (!lies(-6 + i * 0.25, i)) return null;
+  for (let i = 0; i <= m; i++) if (i % 8 !== 0 && !beside(-EXT + i * 0.25)) return null;
+  for (let i = 0; i <= n; i++) if (i % 8 !== 0 && !lies(-6 + i * 0.25, i)) return null;
   return f;
 }
 
@@ -256,6 +267,13 @@ function makeSkill(k, prev, ordinal) {
   // the tread's own ledges: the ground beside one steps with it (trySite's test of the ground finds the rest)
   for (const d of trailDrops(B - 60, B + PLACE_PERIOD + 60)) no.push([d.s - 2, d.s + 3]);
   const animals = faunaBetween(B - 60, B + PLACE_PERIOD + 60, 1).filter((a) => a.species !== 'hawk');
+  // (what the trail does at each metre is asked once for the whole slot: every kind and every spot reads it)
+  const plains = new Map();
+  const plain = (q) => {
+    let ok = plains.get(q);
+    if (ok === undefined) plains.set(q, (ok = Math.abs(trailCurvature(q)) <= 1 / 22 && Math.abs(trailDX(q)) <= 1.2 && bermStrength(q) === 0));
+    return ok;
+  };
   // The kinds come round in order; a slot where the next one finds no ground to stand on (the
   // long ones are harder to place) takes the one after, so one hard kind never holds up the rest.
   for (let j = 0; j < SKILL_KINDS.length; j++) {
@@ -264,9 +282,7 @@ function makeSkill(k, prev, ordinal) {
     const free = (s) => no.every(([a, b]) => s < a - half || s > b + half);
     const straight = (s) => {
       // (no berm beside it, no leg at a slant; how far the trail may bend is trySite's distance test)
-      for (let q = s - half - 18; q <= s + half + 18; q += 3) {
-        if (Math.abs(trailCurvature(q)) > 1 / 22 || Math.abs(trailDX(q)) > 1.2 || bermStrength(q) !== 0) return false;
-      }
+      for (let q = Math.round(s - half - 18); q <= s + half + 18; q += 3) if (!plain(q)) return false;
       return true;
     };
     for (let i = 0; i < PLACE_PERIOD; i += 3) {
