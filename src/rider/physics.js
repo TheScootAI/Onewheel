@@ -7,6 +7,11 @@
 //   * coasting: gravity along the slope, rolling resistance (much higher off-trail), air drag,
 //   * pushback near top speed and a nosedive if you keep demanding more than the motor has,
 //   * carving: side lean -> coordinated turn (lateral accel limited by grip), pivot turns at low speed,
+//   * banks: where the surface rises toward the outside of the turn (a berm) it carries part of
+//     the turn, g * tan(bank) more lateral acceleration than the tyre has on the flat; turning up
+//     a slope has that much less, and a side slope pulls a rider who is not steering gently downhill,
+//   * pumping: on the down face of a roller the rider drives the board down it and comes out
+//     faster than gravity alone would leave them (see PUMP below),
 //   * ground following with launch/landing when the ground falls away faster than gravity,
 //   * rocks and root mats on the tread: ride over them for a jolt and lost speed, or
 //     press jump as the wheel meets one to bonk off it (see "Jumping" below),
@@ -61,6 +66,24 @@ const JUMP_MIN_SPEED = 1.2; // m/s: no hopping on the spot
 const STEP_MAX = 0.3; // m: the tallest step in the surface the wheel will climb
 const WADE_DEPTH = 0.22; // m of water the wheel can push through before the rider goes in
 const SCRUB = 0.7; // fraction of speed lost per metre of obstacle height ridden over unprepared
+// Banks. `cross` is the tangent of the surface's slope across the board, + where it rises toward
+// board +X. The tread's own dish (5 cm) and ordinary roughness are inside the dead band.
+const BANK_E = 0.3; // m either side of the wheel the cross slope is measured over
+const BANK_DEAD = 0.05; // cross slope below this does nothing
+export const BANK_MAX = 0.7; // ...and it counts for no more than this (35 degrees)
+const BANK_MIN_GRIP = 0.5; // turning up a slope never has less than this fraction of the flat's grip
+const SIDE_PULL = 0.25; // fraction of g * cross that draws a rider who is not steering downhill
+// Pumping. On the down face of a roller-sized bump (its slope measured against the grade over
+// PUMP_SPAN either way, so a long descent is not one) the board gains PUMP * g * slope beyond
+// what coasting gives: with rollers 0.4 m high every 8 m that is about 0.6 m/s^2 on average,
+// which is what rolling resistance and drag take at 6 m/s. Only on tread, only on slopes a
+// roller has (a kicker's back and a drop's face are steeper), and gone by pushback speed.
+export const PUMP = 1.25;
+const PUMP_SPAN = 4; // m
+const PUMP_SLOPE = [0.24, 0.42]; // sine of the slope: whole below the first, nothing above the second
+const PUMP_CAP = 0.12; // the face counts for no more than this (a kicker's short back is not a long push)
+const PUMP_GRADE = [0.05, 0.1]; // ...and only on fairly level going: nothing on a grade steeper than the second (a mountain's is 0.115)
+const PUMP_FAST = 8.2; // m/s above which it fades, to nothing at V_PUSHBACK
 
 const _g = { h: 0, d: 0, s: 0 };
 const _hit = { nx: 0, nz: 0, depth: 0 };
@@ -173,6 +196,7 @@ export class BoardSim {
     this.crashCause = '';
     this.onCrash = null; // (cause, speedAtImpact)
     this.obstacles = true; // false = a swept trail (the motor tests ride one)
+    this.pumping = true; // false = a rider who does not pump the rollers (for measuring what it gives)
     this.onLand = null; // (impactSpeed)
     this.onBonk = null; // (obstacle height): rode over a rock or root without jumping
     this.onPop = null; // (upward speed, bonk quality 0..1): a jump left the ground
@@ -197,6 +221,9 @@ export class BoardSim {
     this.steer = 0; // smoothed side lean -1..1
     this.lean = 0; // body roll into the turn (rad)
     this.pitch = 0; // board pitch, + = nose up (rad)
+    this.cross = 0; // tangent of the surface's cross slope, + where it rises toward board +X (smoothed)
+    this.bank = 0; // ...as an angle (rad): what the board sits on
+    this.pump = 0; // m/s^2 the rider is getting from pumping right now
     this.pushback = 0; // 0..1
     this.overload = 0; // 0..1 -> nosedive at 1
     this.landing = 0; // decaying landing impulse for animation / camera
@@ -253,6 +280,10 @@ export class BoardSim {
     const hF = surfaceHeight(this.x + sn * e, this.z + cs * e);
     const hB = surfaceHeight(this.x - sn * e, this.z - cs * e);
     this.slope = Math.atan2(hF - hB, 2 * e);
+    // ... and across the board (board +X is (cs, -sn))
+    const crossNow = this.grounded ? clamp((surfaceHeight(this.x + cs * BANK_E, this.z - sn * BANK_E) - surfaceHeight(this.x - cs * BANK_E, this.z + sn * BANK_E)) / (2 * BANK_E), -BANK_MAX, BANK_MAX) : 0;
+    this.cross = damp(this.cross, crossNow, 14, dt);
+    this.bank = Math.atan(this.cross);
 
     const speed = Math.abs(this.v);
     const dir = this.v >= 0 ? 1 : -1;
@@ -303,6 +334,17 @@ export class BoardSim {
 
       const roll = ROLL_TRAIL + (ROLL_OFF - ROLL_TRAIL) * (1 - this.onTrail);
       ax = traction - G * Math.sin(this.slope);
+      // pumping the down face of a roller
+      this.pump = 0;
+      const down = -sw * Math.sin(this.slope); // > 0 going downhill
+      if (this.pumping && down > 0.01 && this.onTrail > 0 && sa > 1 && sa < V_PUSHBACK) {
+        const long = (surfaceHeight(this.x + sn * PUMP_SPAN, this.z + cs * PUMP_SPAN) - surfaceHeight(this.x - sn * PUMP_SPAN, this.z - cs * PUMP_SPAN)) / (2 * PUMP_SPAN);
+        const face = Math.min(down, down + sw * long); // steeper than the grade it is on, and really downhill
+        if (face > 0 && Math.abs(long) < PUMP_GRADE[1]) {
+          this.pump = PUMP * G * Math.min(face, PUMP_CAP) * (1 - smoothstep(PUMP_SLOPE[0], PUMP_SLOPE[1], face)) * (1 - smoothstep(PUMP_GRADE[0], PUMP_GRADE[1], Math.abs(long))) * this.onTrail * smoothstep(1, 2.5, sa) * (1 - smoothstep(PUMP_FAST, V_PUSHBACK, sa));
+          ax += sw * this.pump;
+        }
+      }
       const coastG = Math.abs((1 - SLOPE_HOLD) * G * Math.sin(this.slope));
       // resistances oppose motion
       const resist = roll + DRAG * speed * speed;
@@ -320,12 +362,19 @@ export class BoardSim {
 
       // --- steering
       const grip = A_LAT_TRAIL + (A_LAT_OFF - A_LAT_TRAIL) * (1 - this.onTrail);
-      const rate = Math.min(PIVOT_RATE, grip / Math.max(speed, 0.1));
+      // The bank: gravity along a cross slope is g * cross toward board -X. Turning that way the
+      // surface carries so much of the turn; turning up the slope the tyre has that much less.
+      const tb = G * Math.sign(this.cross) * Math.max(0, Math.abs(this.cross) - BANK_DEAD);
+      const toX = -this.steer * dir; // > 0: the turn asked for accelerates toward board +X
+      const cap = Math.max(grip * BANK_MIN_GRIP, grip - Math.sign(toX) * tb);
+      const rate = Math.min(PIVOT_RATE, cap / Math.max(speed, 0.1));
       this.yawRate = -this.steer * rate;
+      // a rider who is not steering is drawn a little way downhill (never much: SIDE_PULL)
+      if (tb !== 0) this.yawRate -= (SIDE_PULL * tb * (1 - Math.abs(this.steer)) * this.v) / Math.max(this.v * this.v, 4);
       this.yaw = wrapAngle(this.yaw + this.yawRate * dt);
       this.latAccel = this.yawRate * this.v;
-      // carving scrubs a little speed
-      this.v -= dir * Math.abs(this.latAccel) * 0.035 * dt * Math.min(1, speed);
+      // carving scrubs a little speed: the part of the turn the tyre makes, not the part the bank carries
+      this.v -= dir * Math.min(Math.abs(this.latAccel), Math.abs(this.latAccel + tb)) * 0.035 * dt * Math.min(1, speed);
     } else {
       // in the air: no drive, a touch of body-english yaw
       this.yawRate = -this.steer * 0.5;
@@ -333,6 +382,7 @@ export class BoardSim {
       this.v -= dir * DRAG * speed * speed * dt;
       this.accel = 0;
       this.latAccel = 0;
+      this.pump = 0;
       this.overload = Math.max(0, this.overload - dt);
     }
 
