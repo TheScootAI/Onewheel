@@ -93,10 +93,11 @@ edits to code the tests cover. A hook failure message is real: fix it, don't wor
   the iPhone ring/silent switch silences a web page unless it declares media playback
   (`navigator.audioSession.type = 'playback'`, or a looping silent `<audio>` on older iOS);
   and the mix was far too quiet (-28 dBFS riding, -47 standing still). `LEVEL` in
-  `audio.js` now puts it near -19 dBFS at 15 mph and -29 at rest. The title screen has a
-  **Sound** button (M on a keyboard); the choice is remembered. If the owner still hears
-  nothing, ask where they are playing (Claude app, Safari, home-screen icon) and whether
-  the Sound button is lit.
+  `audio.js` now puts it near -19 dBFS at 15 mph and -29 at rest. **There is no sound on / off
+  control** (the owner asked for it removed, 2026-11-29: the Sound button and the M key are
+  gone, and an old saved `tf-mute` is ignored). If the owner still hears nothing, ask where
+  they are playing (Claude app, Safari, home-screen icon) and about the phone's volume and
+  ring/silent switch.
 - **The tyre on dirt is the sound the owner cares about** ("the sound of the tire going
   over dirt when you are on a trail that is VERY ASMR"). It is `gritBuffer` in `audio.js`:
   not filtered hiss but separate grains, each a few milliseconds of ringing noise at its own

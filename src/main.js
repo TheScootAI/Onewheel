@@ -225,15 +225,6 @@ async function boot() {
   // Browsers hold sound back until a tap or a key press, and iOS parks it again whenever the
   // page is hidden: every gesture gives it another chance (see audio.js).
   for (const ev of ['pointerup', 'touchend', 'click', 'keydown']) window.addEventListener(ev, () => sound.unlock(), true);
-  // Sound on / off: M on a keyboard, or this button on the title screen (the only way on a phone)
-  const soundBtn = document.getElementById('soundBtn');
-  const showSound = () => soundBtn.classList.toggle('sel', !sound.muted);
-  soundBtn.addEventListener('click', () => {
-    sound.toggleMute();
-    showSound();
-    soundBtn.blur();
-  });
-  showSound();
   const post = params.has('nopost') ? null : new Post(renderer, scene, camera, quality);
 
   const auto = { on: params.has('auto') };
@@ -317,7 +308,7 @@ async function boot() {
     const m = camera.matrixWorld.elements; // column 0: the camera's right
     const pan = far > 0.5 ? (dx * m[0] + dz * m[2]) / far : 0;
     sound.say(line, pan, clamp(1 - (far - 6) / 40, 0, 1));
-    // the subtitle shows whether or not the sound could play (muted, or the browser holding it back)
+    // the subtitle shows whether or not the sound could play (the browser holding it back)
     if (line.text) hud.say(`${riderLabel(line.character)}: \u201c${line.text}\u201d`, line.d * 1000 + 1400);
   }
 
@@ -525,10 +516,6 @@ async function boot() {
         if (state === 'paused') start();
         else pause();
       } else if (a === 'respawn' && state === 'riding') respawn();
-      else if (a === 'mute') {
-        sound.toggleMute();
-        showSound();
-      }
       else if (a === 'camera') chase.cycleDistance();
       else if (a === 'units') hud.toggleUnits();
       else if (a === 'fps') showFps(!hud.showFps);

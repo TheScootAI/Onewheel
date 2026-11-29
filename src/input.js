@@ -40,7 +40,7 @@ export class Input {
     addEventListener('keydown', (e) => {
       if (e.repeat) return;
       this.keys.add(e.code);
-      const map = { KeyR: 'respawn', KeyM: 'mute', KeyC: 'camera', KeyP: 'pause', Escape: 'pause', KeyU: 'units', KeyF: 'fps', Enter: 'start', Space: 'start' };
+      const map = { KeyR: 'respawn', KeyC: 'camera', KeyP: 'pause', Escape: 'pause', KeyU: 'units', KeyF: 'fps', Enter: 'start', Space: 'start' };
       if (map[e.code]) this.actions.push(map[e.code]);
       if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
     });

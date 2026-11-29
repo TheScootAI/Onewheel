@@ -1,7 +1,7 @@
 // Procedural audio (Web Audio, no samples): motor whine, tyre on dirt, wind in the
 // ears, a breathing forest bed with birdsong, and thumps for landings and crashes.
 // The one exception to "no samples" is the riders' voices (say(), chatter.js): recorded lines in
-// one mp3 sprite per character, decoded into this same graph so mute, pause, unlock() and the
+// one mp3 sprite per character, decoded into this same graph so pause, unlock() and the
 // iPhone silent-switch handling apply to them too.
 
 //
@@ -20,7 +20,6 @@
 import { clamp } from './util.js';
 
 const LEVEL = 2.4; // master gain
-const MUTE_KEY = 'tf-mute';
 const VOICE_RMS = 0.11; // speech loudness before the master gain (the owner: "the voices need to be louder"; the riding bed also ducks under a line)
 const VOICE_PEAK = 0.41; // ... and its loudest sample (x LEVEL: just under full scale, the same headroom as the grit)
 const GRIT_LEVEL = 0.24; // the owner: the gravel was "annoying, not ASMR" (10 dB down), then "a smidge lower" still (about 2 dB)
@@ -112,12 +111,6 @@ function gritBuffer(ctx, seconds, perSecond, pebbles) {
 export class Sound {
   constructor() {
     this.ctx = null;
-    this.muted = false;
-    try {
-      this.muted = !!localStorage.getItem(MUTE_KEY);
-    } catch {
-      /* storage may be unavailable */
-    }
     this.paused = false;
     this.birdTimer = 2;
     // Voices (chatter.js decides who says what): voices.json lists, per character, a sprite file
@@ -277,7 +270,7 @@ export class Sound {
     if (!AC) return;
     const ctx = (this.ctx = new AC());
     const master = (this.master = ctx.createGain());
-    master.gain.value = this.muted ? 0 : LEVEL;
+    master.gain.value = LEVEL;
     const comp = (this.out = ctx.createDynamicsCompressor()); // what reaches the speaker: measure here
     master.connect(comp).connect(ctx.destination);
     // the riding bed goes through its own bus, so a spoken line can duck it (say())
@@ -366,16 +359,6 @@ export class Sound {
     this._decodeVoices();
   }
 
-  toggleMute() {
-    this.muted = !this.muted;
-    if (this.master) this.master.gain.setTargetAtTime(this.muted ? 0 : LEVEL, this.ctx.currentTime, 0.05);
-    try {
-      localStorage.setItem(MUTE_KEY, this.muted ? '1' : '');
-    } catch {
-      /* storage may be unavailable */
-    }
-    return this.muted;
-  }
   setPaused(p) {
     this.paused = p;
     if (!this.ctx) return;

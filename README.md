@@ -38,8 +38,8 @@ re-run "Deploy to GitHub Pages" in the Actions tab.
 ### Sound on a phone
 
 Sound starts when you tap **Ride** and plays even with an iPhone's ring/silent switch set
-to silent. If you hear nothing, check that the **Sound** button on the title screen is lit
-and turn the volume up with the side buttons.
+to silent. If you hear nothing, turn the volume up with the side buttons. There is no sound on / off
+control in the game.
 
 ### Full screen on a phone
 
@@ -99,7 +99,7 @@ hear; what was said shows as a subtitle under the top of the screen.
 | `C` | Cycle camera distance |
 | `Space` | Jump. Press it as the wheel meets a rock or root to bonk off it for real air; press it at the lip of a kicker or drop for more |
 | `R` | Reset onto the trail |
-| `M` / `P` / `U` / `F` | Mute / pause / mph↔km/h / frame-rate readout (also the **Sound** and **FPS** buttons on the title screen, for phones) |
+| `P` / `U` / `F` | Pause / mph↔km/h / frame-rate readout (also the **FPS** button on the title screen, for phones) |
 | Touch | Two on-screen sticks. Left thumb: up/down speed. Right thumb: left/right steer. A Jump button sits on the right edge |
 | Gamepad | Left stick: up/down speed. Right stick: left/right steer. Triggers also accelerate / brake. A or RB jumps. Sticks never move the camera |
 
