@@ -1,4 +1,5 @@
-// Doc drift guard: the Layout tree in CLAUDE.md must match the files, and the docs must still say
+// Doc drift guard: the Layout tree in CLAUDE.md must match the files, CLAUDE.md stays under 60 KB
+// (feature detail lives in docs/features/), every docs/ file it names exists, and the docs still say
 // how long `npm test` takes. Cheap: reads two text files and lists src/.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -55,6 +56,26 @@ test('every src module is in the Layout tree', () => {
     .map((p) => p.slice(ROOT.length + 1).split('\\').join('/'));
   const unlisted = mods.filter((m) => !listed.has(m));
   assert.deepEqual(unlisted, [], 'src modules missing from the CLAUDE.md Layout (add each with a one-line description)');
+});
+
+test('CLAUDE.md stays small (it is loaded whole into every session and helper)', () => {
+  const bytes = Buffer.byteLength(claude, 'utf8');
+  assert.ok(bytes < 60 * 1024,
+    `CLAUDE.md is ${bytes} bytes, over the 60 KB ceiling: put the new feature's detail in docs/features/<name>.md ` +
+    'and keep a 3 to 6 line entry in CLAUDE.md (owner decisions and quotes stay in CLAUDE.md)');
+});
+
+test('every docs/ file CLAUDE.md names exists', () => {
+  const named = [...new Set([...claude.matchAll(/\bdocs\/[\w./-]+?\.md\b/g)].map((m) => m[0]))];
+  const missing = named.filter((p) => !existsSync(join(ROOT, p)));
+  assert.deepEqual(missing, [], 'named in CLAUDE.md but not in docs/');
+  // The read-first table names files under docs/features/ without the prefix.
+  const at = claude.indexOf('## Read first');
+  const table = claude.slice(at, claude.indexOf('\n## ', at + 5));
+  const short = [...table.matchAll(/`([\w-]+\.md)`/g)].map((m) => m[1]);
+  assert.ok(short.length >= 10, 'the read-first table lists the feature docs');
+  const gone = short.filter((f) => !existsSync(join(ROOT, 'docs/features', f)) && !existsSync(join(ROOT, 'docs', f)));
+  assert.deepEqual(gone, [], 'in the read-first table but not in docs/features/ or docs/');
 });
 
 test('the docs say how long npm test takes', () => {

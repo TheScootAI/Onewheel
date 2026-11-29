@@ -1,0 +1,72 @@
+# Warning signs and tutorial signs
+
+The full write-up, moved verbatim from CLAUDE.md (its "Features" entry there keeps the rules that must not break). Paths are from the repository root.
+
+Brown park-style signs before every bend too sharp to hold at pushback speed, and four tutorial signs at the start.
+Code: `land.js` `trailBends` / `trailSigns` / `tutorialSigns` / `signCollide`, `world/signs.js`; `tests/signs.test.mjs`.
+
+**Warning signs** ("when there is a sharp corner add a trail sign so I know to slow down";
+`land.js` `trailBends` / `trailSigns` / `signCollide`, drawn by `world/signs.js`, pinned by
+`tests/signs.test.mjs`). One shape, in `land.js`: where the bends are, where each sign stands,
+which way its arrow points and the post the board can hit all come from there; `signs.js`
+only draws the ones within 170 m.
+- **A sharp bend** is one the tyre cannot hold at the board's own limit: 6 m/s^2 of grip
+  (`A_LAT_TRAIL`) at pushback speed (22 mph) is a 16.1 m circle, so `SIGN_RADIUS = 16.5` m,
+  measured as the mean over 6 m of trail. Under `HAIRPIN_RADIUS = 12` m it is a hairpin: a
+  U-turn arrow and a board of chevrons instead of a curved arrow. The test holds
+  `SIGN_RADIUS` to the two physics constants.
+- **Where they are.** Every mountain hairpin (five or six a mountain), every Sidewinder
+  switchback, and only the very tightest bends of the ordinary trail, whose bends are 15 m and
+  wider. In z 0 to 31200 (measured 2026-11-29): 83 signs, 38 on seven mountains, 35 on three
+  Sidewinders (33 hairpins, 2 sharp) and 10 on everything else (8 on ordinary trail at s 645,
+  5977, 8397, 14077, 15709, 18129, 25251, 28947, and 2 in the one pump track whose bends the
+  wander left under 16.5 m, s 23138); the first at 645 m, then 790 m at the foot of the first
+  mountain. Measured:
+  the autopilot holds every ordinary bend flat out within 0.7 m of the centre line. `trailSpeed` (what the autopilot and friends slow for) was not
+  used as the definition: it is infinite on all ordinary trail and has braking distance
+  folded in. To sign more of the ordinary trail raise `SIGN_RADIUS` (20.8 m is what cannot
+  be held at 25 mph, the old flat-out speed: the board now reaches 30; an estimate from the spread of bend radii is one sign every
+  250 m or so, not measured).
+- One sign a corner, `SIGN_LEAD` = 30 m of trail before it begins (bends closer together
+  than 35 m share one), `SIGN_OFFSET` = 1.8 m from the centre line on the outside of the
+  bend, facing back down the trail. A spot in water, on a bridge, in a cabin's yard or on a
+  lookout slides along the trail, then across it (`signSpot`); it is never dropped.
+  Trees, bushes and ground cover keep clear of the post (`signDistance` in `forest.js` and
+  `groundcover.js`).
+- **Left and right were tested, not reasoned**: the test rides the autopilot through each
+  signed bend and requires `dir === 'right'` exactly where its steering input is positive.
+  (Heading +z, +x is on the rider's LEFT.) The painted arrow was checked in screenshots.
+- Bends are found a 520 m chunk at a time on a fixed grid of the trail parameter and a bend
+  belongs to the chunk it begins in, so a list never depends on how it was asked for.
+- **Tutorial signs** (the owner: "add signs at the start of the trail like that to intro the
+  controls and then one by a rock to show how to bonk"; they replaced four showcase signs).
+  `TUTORIAL_SIGNS` / `tutorialSigns()` / `tutorialRock()` in `land.js`: LEAN ("UP = GO",
+  "DOWN = BRAKE", "L STICK · W S"), STEER ("LEFT / RIGHT", "R STICK · A D"), JUMP ("TAP TO HOP",
+  "BUTTON · SPACE") and BONK ("PRESS JUMP", "AS YOU HIT", "A ROCK OR ROOT"), alternating sides
+  (LEAN on the rider's right). Each is placed by metres of trail *before the fourth rock on the
+  tread* (`TUTORIAL_ROCK`; `before` 109.5, 77.5, 45.5, 13.5: 32 m apart. The owner: "have the signs
+  be much further apart", then "spread out some more": the first version was 6.5 m apart, then
+  18 m), so they follow the obstacles if those change: today that rock is at s 114.9 (12 cm; the
+  root mat at 25.8 is not a rock, and rocks at 36, 61 and 74 come first) and the signs stand at
+  s 9.7, 41.0, 71.3 and 101.7. Placed through `signSpot` like the warnings, 1.8 m off the centre line; not in
+  `trailSigns` / `trailBends`; posts are hittable (`signCollide`) and plants keep clear
+  (`signDistance`), both behind a cheap `z < tutorialReach` test. Drawn from the second row of
+  the same atlas (never mirrored) on a panel `TUT_SCALE` 1.2 times the warning signs' (1.2 x
+  1.68 m, 1.0 to 2.68 m up) so the lettering reads; title in an 800-weight system sans,
+  captions shrunk to fit. Legibility at 844 x 390 (software GL, Low): the title word reads from
+  about 10 m, the caption lines only from about 5 to 6 m (as the chase camera passes). Keep
+  captions to about 12 characters. `tests/signs.test.mjs` checks order, spots, posts and that
+  BONK stands 8 to 16 m of trail before the real rock on the tread and the signs are over 28 m apart.
+- **Look** ("make the trail signs look like hiking trail signs. Brown and white"): a US
+  park-service panel, 1.0 x 1.4 m portrait (first 0.75 x 1.05, enlarged because brown is hard to see at 28 m), chocolate brown (`BROWN` #633f20) with a bold
+  white (`WHITE` #f4f1e8) rounded border, a white rounded-square frame and a fat white arrow in
+  it (hairpin: U-turn arrow plus three white chevrons in the lower panel instead of lettering).
+  No yellow, no black. One atlas cell per kind (256 x 358 units at `SCALE` 2, the same aspect as
+  the quad, so nothing stretches); left is the right drawn mirrored. Panel centre `CENTRE`
+  2.0 m, top 2.7 m, post top 2.55 m. It glows a little (`emissive` 0.45). Seen at 844 x 390 (Low,
+  software GL): about 12 x 17 px with the white glyph clear at 18 to 20 m; at 27 to 33 m it is a
+  hazy 8 px brown rectangle and the arrow does not read. Brown on dark forest is less visible
+  at a distance than the yellow diamond was (the haze takes it); the arrow reads from about 15 m.
+  The friends riding ahead and low boughs can also hide it. `PANEL_W/H`, `CENTRE`, `BROWN` and
+  `SIGN_OFFSET` are the knobs.
+- Cost (draw calls, triangles, microseconds; software GL): `docs/measurements.md`, "Warning signs and tutorial signs".

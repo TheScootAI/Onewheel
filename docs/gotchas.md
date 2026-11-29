@@ -1,0 +1,75 @@
+# Gotchas: the long versions
+
+Moved verbatim from CLAUDE.md ("Gotchas learned the hard way"), which keeps a tight version of each. Paths are from the repository root.
+
+## The service worker
+
+- **The service worker keeps the files on the phone** (`public/sw.js`, registered by
+  `src/offline.js`). GitHub Pages sends `max-age=600` and iOS Safari drops its HTTP cache
+  freely, so every visit after a publish fetched all ~15 MB again. Both builds write
+  `dist/sw-manifest.json` (`tools/sw-manifest.mjs`: path -> [first 10 hex of SHA-1, bytes];
+  from `closeBundle` in `vite.config.js`, and again in `make-artifact.mjs` after the `.glb`
+  renames). Rules it keeps: a listed file is served from Cache Storage keyed by path + hash
+  (query strings ignored), so only changed files download; a miss is fetched with
+  `cache: 'no-cache'` (a 304 when unchanged), because the HTTP cache keeps the last build's
+  copy for ten minutes after a publish, and its bytes are hashed before they are stored (a
+  lagging CDN gets one `reload` retry, then the file is served unstored); the manifest is fetched
+  (no-store) on **every page load**, in parallel with the page, and swapped in before the page
+  is answered (sw.js itself rarely changes, so install/activate are not where updates
+  happen); pages are network-first (a 304 when unchanged) with the stored copy offline;
+  `app.js?v=<hash>` that disagrees with the manifest goes to the network (the `?v=` is the
+  same hash); nothing is precached, files are stored as the game fetches them, and on the
+  first visit the page hands the worker its resource-timing list (`swSeen()` when downloads
+  go idle) so files fetched before it took control are stored from the HTTP cache
+  (`only-if-cached`: the back-fill never downloads). Any Cache Storage error falls back to
+  the network.
+  Unknown files, Range requests and other origins are untouched; no fetch has a time limit.
+  Registration is `import.meta.env.PROD` only, never awaited, and silent when refused (the
+  artifact host may not allow workers: then nothing changes). Measured with a static server
+  (gzip on .js/.json like Pages) and the HTTP cache cleared between loads: first visit 55
+  requests / 15.7 MB, reload 2 requests / 14 kB (page + manifest), after a one-file change
+  that file as well (also when reloading inside the ten minutes without clearing the cache:
+  the page got the new bytes), offline the game still reaches the menu. Every committed publish still re-downloads `app.js` (0.86 MB):
+  the build id is baked into it. **Debugging**: `?nosw` unregisters the worker and deletes
+  its cache (that page passes straight through it; the next load has no worker). To test it,
+  serve `dist` under `/Onewheel/` and clear the HTTP cache with CDP
+  `Network.clearBrowserCache` between loads, or the numbers prove the HTTP cache instead.
+  Publishing the artifact must always send `sw-manifest.json` (and `sw.js` when it changed):
+  a stale manifest there would keep serving the old files.
+
+## Load order and download time limits
+
+- **Load order is a feature.** Tree photos, ground textures and **the characters** (the
+  player's and the friends') block the title screen: the owner said "the characters need to all
+  be loaded before it starts. It is weird without them", so `main.js` awaits `riderDone` and
+  `friendsDone` (no time limit; a character that fails is a warning and the mannequin) before the
+  first frame, and while a changed pick is downloading on the title screen the Ride button reads
+  "Loading riders" and is disabled (`track()`, `pendingRiders`). The scanned props and the
+  voices still arrive while the menu is up (`propsDone`; with `?frames=N` boot also waits for
+  them so screenshots show the whole scene). Low and Medium load
+  `ground/lite/` (1024 px, 2.9 MB) instead of `ground/` (10.8 MB); `quality.ground`
+  picks. Unused ez-tree photos (willow bark, AO maps) are aliased to `src/world/blank.jpg`
+  in `vite.config.js`. Measured at 4 Mbps on a phone-sized Low session: menu after 17 s
+  and 6.4 MB, down from 50 s and 21 MB. Re-encoding the tree photos as WebP was tried and
+  saved nothing (they are already tight JPEGs). Re-measure with a throttled connection before adding
+  anything to the blocking set.
+
+- **Never put a time limit on a download.** A first visit used to fetch about 22 MB (ground
+  11 MB, props 4.5 MB, rider 2.5 MB, tree photos 3 MB). The boot sequence once gave up on
+  tree textures after 30 s and the GitHub page died on a phone with "timed out loading
+  tree textures" while the artifact, already cached, was fine. `texturesReady()` now
+  waits as long as files are arriving and fails only when `downloads.idle` is true and
+  something is missing. Test loading changes with a throttled connection (CDP
+  `Network.emulateNetworkConditions`), not just on localhost.
+
+## Instanced meshes and culling
+
+- Instanced meshes here set `frustumCulled = false` and manage their own `count`.
+  Only what the camera can see is in the visible buffers. Shadows come from separate
+  instances whose `count` is 0 in the colour pass and raised in `onBeforeShadow`: every
+  near tree has a thinned shadow-only caster (`p.shadow` in `forest.js`; the LOD meshes do
+  not cast), and ground-cover casters are ordered [in view | out of view but in shadow
+  range]. Neither the forest nor the ground cover rebuilds every frame: buffers are built
+  with a margin and rebuilt when the camera has turned (roll and field of view count), or
+  moved, past it (`_viewMoved`). Whatever rebuilds for another reason must record the view
+  it used. `tools/cullcheck.cjs` proves nothing on screen is missing.

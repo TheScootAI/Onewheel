@@ -1,0 +1,54 @@
+# Sound: the phone speaker, the tyre grit, bridge planks, the pushback beep and buzz
+
+The full text, moved verbatim from CLAUDE.md ("How the owner works"). The owner's decision and quotes also stay in CLAUDE.md, which wins if the two ever disagree. Paths are from the repository root. The wildlife's sounds are in `docs/features/wildlife.md`, the voices in `docs/features/voices.md`.
+
+## Heard on the phone's own speaker
+
+- **Sound has to be heard on the phone's own speaker** ("I am not hearing sound"). Three
+  things stood in the way and none can be checked in the cloud container, so keep all three
+  (the header of `audio.js` has the detail): sound may only start inside a tap, and iOS
+  parks it again whenever the page is hidden, so `sound.unlock()` runs on every gesture;
+  the iPhone ring/silent switch silences a web page unless it declares media playback
+  (`navigator.audioSession.type = 'playback'`, or a looping silent `<audio>` on older iOS);
+  and the mix was far too quiet (-28 dBFS riding, -47 standing still). `LEVEL` in
+  `audio.js` (2.4) then put it near -19 dBFS at 15 mph and -29 at rest (measured when `LEVEL` was
+  set; the grit has been turned down since, see below: not re-measured as a whole). The owner then
+  said "the voices need to be louder": `VOICE_RMS` 0.11 / `VOICE_PEAK` 0.41, and the riding bed
+  (tyre, grit, wind, motor, birds) ducks to `DUCK` 0.4 under a spoken line. **There is no sound on / off
+  control** (the owner asked for it removed, 2026-11-29: the Sound button and the M key are
+  gone, and an old saved `tf-mute` is ignored). If the owner still hears nothing, ask where
+  they are playing (Claude app, Safari, home-screen icon) and about the phone's volume and
+  ring/silent switch.
+
+## The tyre on dirt (grit)
+
+- **The tyre on dirt is the sound the owner cares about** ("the sound of the tire going
+  over dirt when you are on a trail that is VERY ASMR"). It is `gritBuffer` in `audio.js`:
+  not filtered hiss but separate grains, each a few milliseconds of ringing noise at its own
+  pitch and place between the ears, with the odd pebble. Two looping layers (single grains
+  at walking pace, a dense crunch at speed), louder leant into a carve, dull and quiet off
+  the tread, silent in the air. What makes it crackle is the spread of grain loudness (a few
+  loud, most quiet): `tools/soundlevel.cjs` shows that as `crest_dB`, 19 at walking pace
+  against 11 for the old hiss. It has since been made sandier on request (very short, soft, closely matched grains, loose resonance,
+  almost no pebbles): "less gravel and more sandy"; the gravel was "annoying, not ASMR" (10 dB down), "a smidge lower" (2 dB); then "still hard on the ears": `GRIT_LEVEL` 0.12 (4 dB more, and rounder), the grit's low-pass 800 to 2700 Hz, the tyre roll and the wind about 3 dB lower. At 7 m/s the mix went from -16.3 to -17.9 dBFS and its part above 2 kHz from -26 to -30. Tune it by the owner's ear; the tool only says it did not
+  clip or vanish.
+
+## Bridge planks
+
+- **Bridge planks** (the owner: "a sound effect for going over bridges that sounds like going over wood planks. Thump Thump Thump Thump Thump real fast"): `Sound._planks()` in `audio.js`: one synthesised thump (band-passed noise knock + falling sine) per plank joint, `PLANK_PITCH` 0.42 m, so about 14 a second at 13 mph; only while grounded on a deck (`onDeck(x, z)` in `land.js`: the deck proper, not the ramps), at most 3 per frame. A bridge deck is about 6.8 m long, so about a second of it. Nobody has heard it; `soundlevel.cjs` does not play it.
+
+## Pushback beep and haptic buzz
+
+- **Pushback beep and haptic buzz** (the owner: "When I hit pushback there should be a slight
+  beep, then haptic feedback as it approaches nosedive territory. That is what the real onewheel
+  does"). The board decides, `BoardSim` writes two fields every step and everything reads them:
+  `sim.beep` goes true as the speed passes 22 mph (or deep duty pushback on a climb) and false 1 mph
+  under it; `sim.haptic` (0..1) is 0 under 25 mph, rising linearly to 1 at the nosedive speed for
+  the grade (or with overload as it builds). `Sound._warn()`: one soft 1.76 kHz beep (one pip,
+  quiet: the owner asked for "just one beep", twice "a bit quieter") on the rising edge of
+  `sim.beep`, then a pulsing band-passed square-wave buzz at `sim.haptic`, pulsing 5 to 14 times a
+  second as it climbs. `haptics()` in `main.js` vibrates the phone (`navigator.vibrate`, Android
+  only: iOS Safari has none) and rumbles a gamepad (`vibrationActuator`) at the same level. The
+  HUD says Pushback over 22 mph and "Ease off — nosedive risk" once `sim.haptic` passes 0.5.
+  Pinned by `tests/physics.test.mjs`.
+  Neither audio nor vibration can be checked in the cloud container.

@@ -1,0 +1,31 @@
+# The Workshop and board colours
+
+The full text, moved verbatim from CLAUDE.md ("How the owner works", Decisions already made). The owner's decision and quotes also stay in CLAUDE.md, which wins if the two ever disagree. Paths are from the repository root.
+
+  - **Rail guards are coloured per character** (the owner: "have the different riders have different coloured rail guards"): `GUARD_COLORS` (now in `boardstyle.js`, re-exported by `rider/board.js`) / `setGuardColor(board, name)` (own `guardMat`, applied by `friends.js` `set`; the player's board goes through the Workshop style below). Not checked close up: from the chase camera the rails are a thin strip.
+  - **The Workshop** (the owner: "Add a workshop from main menu where you can customize your board
+    by picking the color of your railguards and bumpers for now. It should be it's own screen with
+    the board up on a workbench in the resting position"). A **Workshop** button beside Ride opens
+    its own screen (`src/workshop.js`, state `'workshop'` in `main.js`, also reachable from pause;
+    Back, Esc, P or gamepad Start return to where it came from; Enter / Space do nothing there).
+    Its own scene and camera on the same renderer, drawn straight to the canvas (no post, no
+    MSAA: edges are a little jagged): a plank-top bench on a steel frame, pegboard with hung
+    tools, a hanging shop lamp (the only shadow-casting light, a spot, so the globally patched
+    directional-shadow chunk is not involved), all built in code and merged by material
+    (`mergeStatic`): 49 draw calls and 18k triangles a frame with its shadow pass. While it is
+    open the ride is neither stepped nor drawn; the scene is built on first open and kept.
+    The board is a separate `makeBoard()` resting **tail down**: `restAngle()` tips it about the
+    axle (the round tyre stays on the bench) until the frame first touches; it is the bumper that
+    touches, at 0.313 rad (18 degrees). The view swings slowly until the player drags it (yaw
+    within +-1.2 rad of the front, the wall is behind; no zoom). The panel sits on the right and
+    the camera's view offset centres the board in what is left.
+    Choices: rail guards **Rider** (the character's own colour, follows a rider change) or one
+    of 12 palette colours; bumpers one of the same 12, black by default. `src/boardstyle.js` (no
+    three.js, no DOM; `tests/boardstyle.test.mjs`) holds the palette, defaults, parsing and
+    `railColor(style, rider)` / `bumperColor(style)`; the style is saved as JSON in `tf-board`
+    (anything unknown falls back part by part). Only the player's board takes it
+    (`applyBoardStyle()` in `main.js`, called by `setRider`); friends keep their character
+    colours and black bumpers. The bumpers are their own mesh and material (`bumperMat`,
+    `setBoardColors(board, rail, bumper)` (the bumper colour covers the end caps AND the housing under each footpad)): +1 draw call per board, +1 more for the player's
+    in the shadow pass (+4 with two friends, measured). Touch dragging and phone frame rate in
+    the workshop were not checked (software GL only).
