@@ -113,7 +113,7 @@ Recipes:
   t.sim.reset(d.s - 75); t.friends.place(t.sim); t.chase.snap(t.sim);` then step
   `t.run(0.1, { speed: 6, render: false })` until `t.sim.z > d.s - 16` and `t.run(3, { speed: 0 })`:
   both should be standing (`slot.buddy.ponder.phase === 'wait'`), 2.4 and 6 m short of the lip,
-  about 1 m either side of the centre line. Leave the player stopped for 12 s more and they roll in
+  about 0.9 m either side of the centre line. Leave the player stopped for 12 s more and they roll in
   one after the other. From below: `t.view` from 13 m beyond the lip looking back at it. The
   autopilot (`speed:`) brakes for the lip like the friends; use `input: { thr, steer: 0 }` to send it.
 - **Trail features**: first root mat `z=26`, rocks on the tread at `z=36.3` (13 cm, the first),

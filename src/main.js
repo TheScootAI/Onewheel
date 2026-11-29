@@ -328,7 +328,7 @@ async function boot() {
     // the player dropped in while the friends stood looking at it (the trail parameter is world z)
     if (lipDrop && lipDrop !== lipCheered && sim.z > lipDrop.s + 1 && sim.z < lipDrop.end + 30 && !sim.crashed) {
       lipCheered = lipDrop;
-      if (chatState.ponder[0] || chatState.ponder[1] || friends.active.some((f) => f.buddy.gap < 0)) chatter.event({ type: 'dropCheer' });
+      chatter.event({ type: 'dropCheer' }); // (whether they are still standing up there, or went first and are waiting at the bottom)
     }
     // deep in pushback near top speed: said again only after it has eased right off
     if (!sim.crashed && sim.pushback > 0.6 && !pushbackSaid) {

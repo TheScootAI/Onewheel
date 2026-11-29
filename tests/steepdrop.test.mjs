@@ -253,10 +253,10 @@ test('friends in front pull up short of the lip, each at their own edge of the t
     const second = first === a ? b : a;
     assert.ok(first.toLip > 1.8 && first.toLip < 3.6, `drop at ${d.s}: the first stops ${first.toLip.toFixed(1)} m short of the lip`);
     assert.ok(second.toLip > first.toLip + 2.5 && second.toLip < first.toLip + 5, `drop at ${d.s}: the second stops ${second.toLip.toFixed(1)} m short`);
-    assert.ok(a.side < -0.8 && b.side > 0.8, `drop at ${d.s}: standing ${a.side.toFixed(2)} and ${b.side.toFixed(2)} m from the centre line`);
-    assert.ok(Math.abs(a.side) < 1.5 && Math.abs(b.side) < 1.5, 'on the tread or its shoulder, not in the woods');
+    assert.ok(a.side < -0.65 && b.side > 0.65, `drop at ${d.s}: standing ${a.side.toFixed(2)} and ${b.side.toFixed(2)} m from the centre line`);
+    assert.ok(Math.abs(a.side) < 1.1 && Math.abs(b.side) < 1.1, 'on the tread or its edge: rocks and trunks stand from 1.25 m out');
     assert.ok(a.facing > 0.95 && b.facing > 0.95, 'facing down the trail');
-    assert.ok(g.minSide[0] > 0.8 && g.minSide[1] > 0.8, 'and they stay out of the middle while they stand');
+    assert.ok(g.minSide[0] > 0.65 && g.minSide[1] > 0.65, 'and they stay out of the middle while they stand');
     // standing on the level run-up, not on the face
     for (const bd of g.buddies) assert.equal(bd.sim.crashed, false);
     assert.equal(g.fell, 0);
@@ -271,7 +271,7 @@ test('a rider who does not stop rides between them, drops in first, and they fol
     assert.ok(g.passed !== null);
     const stoodBefore = g.stood.filter((s) => s && s.t < g.passed).length;
     assert.ok(stoodBefore >= 1, `${speed} m/s: nobody was standing at the lip when the player got there`);
-    assert.ok(g.closest > 0.85, `${speed} m/s: the player passed ${g.closest.toFixed(2)} m from a standing friend`);
+    assert.ok(g.closest > 0.6, `${speed} m/s: the player passed ${g.closest.toFixed(2)} m from a standing friend`);
     for (let i = 0; i < 2; i++) {
       if (!g.went[i]) continue; // (one still pulling up when passed simply follows)
       assert.equal(g.went[i].why, 'after');

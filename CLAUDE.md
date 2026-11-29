@@ -24,7 +24,7 @@ Brief each subagent fully, because it knows nothing else. Keep the conversation,
 | Command | What it does |
 | --- | --- |
 | `npm run dev` | Vite dev server on :5173 |
-| `npm test` | Headless tests (physics, jumping, steep drops, places, world, mountains, landmarks, ragdoll, friends, voices, warning signs, input mapping, load shedding). About 5 to 8 seconds. |
+| `npm test` | Headless tests (physics, jumping, steep drops, places, world, mountains, landmarks, ragdoll, friends, voices, warning signs, input mapping, load shedding). About 12 seconds. |
 | `npm run build` | Production build into `dist/` (what GitHub Pages serves) |
 | `npm run build:artifact` | Build for the claude.ai artifact: body-only `dist/artifact.html` + `dist/artifact-files.json` |
 | `node tools/shot.cjs <url> <out.png> [waitMs] [w] [h] [js]` | Headless screenshot with software GL |
@@ -559,10 +559,15 @@ chute / roll-in on the ordinary trail, part of the trail profile (`rawProfile` a
   away, STEEP, "DROP AHEAD", "ROLL IN SLOW") `STEEP_SIGN_LEAD` 26 m of trail before the lip, placed
   by `signSpot`, a fifth column in the top row of the atlas (`ATLAS_W` is now five cells). Not in
   `trailSigns`; `signCollide` and `signDistance` include it. A log (`groundcover.js`) lies across
-  the tread just over the lip, nearly buried: it hardly shows.
+  the tread on the lip, a hand proud of it (looks only: a thin dark line from the run-up), and a
+  stout stake stands either side of the lip 1.7 m off the centre line (solid, like a sign post,
+  cause `rock`): the pair of stakes is what marks the edge from a distance.
 - **What it looks like**: from above the tread simply ends at a horizon 8 to 10 m ahead (it reads
   as an edge, not obviously as "steep"); from the side and from below it is plainly a bank. No
   special ground texture.
+- Checked in the browser with the real colliders (the headless friends have none): at nine drops
+  both friends pulled up, stood, rolled in alone and waited 4 to 5 m past the bottom, nobody
+  crashed, and no one stood further than 0.93 m from the centre line.
 - Lessons: (1) grade and length are per metre of TRAIL (`d.w` = metres of trail per metre of `s`
   at the lip). (2) The landing decides whether speed is fun or lethal: impact is
   `(groundVy - fvy) cos(slope)`, so the transition must still be falling where a fast rider comes
@@ -592,7 +597,7 @@ file downloaded once; friends' files start after the player's own). Things learn
   `tests/steepdrop.test.mjs`). Only a friend who is leading with the player behind: from 70 m of
   `s` before the lip it gets up to `PONDER_AHEAD` 22 m further in front (at most 3 m/s faster, on
   the straights), brakes at 2.4 m/s^2, and stops `PONDER_HOLD` 2.6 m short of the lip at its own
-  edge of the tread (`PONDER_SIDE` 1.15 m off the centre line); one who finds a friend already
+  edge of the tread (`PONDER_SIDE` 0.9 m off the centre line: a solid rock can reach to 1.25 m from the line and a trunk to 1.35, and the headless tests have no colliders, so do not widen it); one who finds a friend already
   there queues `PONDER_QUEUE` 3.6 m behind, on the other side (the queue is by who is in front,
   not by index: the second friend leads by more and gets there first). Then: the player rides
   between them and over the lip, and they follow 0.9 s and 2.3 s later (`why: 'after'`); or nobody

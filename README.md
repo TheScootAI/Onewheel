@@ -11,7 +11,7 @@ Play it: https://thescootai.github.io/Onewheel/ (once GitHub Pages is enabled, s
 ```bash
 npm install
 npm run dev      # http://localhost:5173
-npm test         # headless tests: ride feel, steering, jumps, steep drops, ragdoll, friends, voices, world, mountains, landmarks, warning signs (5 to 8 seconds)
+npm test         # headless tests: ride feel, steering, jumps, steep drops, ragdoll, friends, voices, world, mountains, landmarks, warning signs (about 12 seconds)
 npm run build    # static site in dist/
 ```
 
@@ -91,7 +91,7 @@ trail: press jump just as the wheel meets a rock or root to pop over it.
 Every kilometre or so of ordinary trail (never on a mountain or beside water) the tread climbs
 gently, runs level for a few metres and then falls away down a steep chute: about 2 m in 6 m,
 30 degrees at its steepest, easing out into a hollow at the bottom. A brown STEEP DROP sign
-stands about 26 m before the lip. Roll in slowly and the wheel stays on the ground all the way
+stands about 26 m before the lip, and a stake stands either side of the lip itself. Roll in slowly and the wheel stays on the ground all the way
 down. Carry speed and the lip throws you into the air: it lands, hard, even flat out, but hop
 off the lip at speed and you will most likely eat it. The first is about 350 m in.
 

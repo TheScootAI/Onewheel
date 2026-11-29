@@ -47,7 +47,8 @@ const PONDER_AHEAD = 22; // m further ahead of the player than usual it gets on 
 const PONDER_BOOST = 3; // m/s faster than the player at most, getting there
 const PONDER_HOLD = 2.6; // m of trail short of the lip that the first one stops
 const PONDER_QUEUE = 3.6; // m behind that for one who finds a friend already standing there
-const PONDER_SIDE = 1.15; // m off the centre line, on its own side: the player can ride between and past
+const PONDER_SIDE = 0.9; // m off the centre line, on its own side: the player can ride between and past. (No further: a solid rock may
+// reach to 1.25 m from the line and a trunk to 1.35, and a board is 0.2 m of collider)
 const PONDER_BRAKE = 2.4; // m/s^2 pulling up
 const PONDER_TIME = [6, 10]; // s of standing at the front before rolling in alone
 const PONDER_FRONT = 2.2; // s at the front at the least (one who queued does not go the moment the other has)

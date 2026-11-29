@@ -591,19 +591,33 @@ export class GroundCover {
         s.setScalar(sc);
         put('log0');
       }
-      // ... and a bigger one the lip of each steep drop (land.js trailSteepDrops), buried to its
-      // back across the tread where the face begins: it is what you see of the edge from above
+      // ... and a bigger one the lip of each steep drop (land.js trailSteepDrops), across the
+      // tread where the face begins: it is what you see of the edge from above. (Looks only: it
+      // is not in `solids` and the wheel does not feel it.)
       for (const dr of trailSteepDrops(z0 - 2, z0 + CELL + 2)) {
         if (dr.x < x0 || dr.x >= x0 + CELL || dr.s < z0 || dr.s >= z0 + CELL) continue;
-        const sc = 3.4 / this.logLength;
+        const sc = 3.8 / this.logLength; // (its ends lie out in the grass either side)
         const r = this.logRadius * sc;
         const fx = Math.sin(dr.heading);
         const fz = Math.cos(dr.heading);
-        const at = 0.55 / dr.w; // just over the lip, where the tread has begun to fall
-        v.set(dr.x + fx * at, groundHeight(dr.x + fx * at, dr.s + fz * at) + 0.09 - 2 * r, dr.s + fz * at);
+        const at = 0.2 / dr.w; // on the lip itself, standing a hand proud of the tread: it marks the edge from the run-up
+        v.set(dr.x + fx * at, groundHeight(dr.x + fx * at, dr.s + fz * at) + 0.16 - 2 * r, dr.s + fz * at);
         yawQ(dr.heading);
         s.setScalar(sc);
         put('log0');
+        // and a stout stake either side of it, 1.7 m off the centre line (outside where friends
+        // stand to look down it): the pair is what marks the edge from 20 m back. Solid, like a sign post.
+        for (const side of [-1, 1]) {
+          const px = dr.x + fz * 1.7 * side;
+          const pz = dr.s - fx * 1.7 * side;
+          const len = 1.5;
+          // the scan's long axis is +X: stood on end
+          yawQ(dr.heading).multiply(q2.setFromAxisAngle(s.set(0, 0, 1), Math.PI / 2));
+          v.set(px, groundHeight(px, pz) + len / 2 - 0.35, pz);
+          s.set(len / this.logLength, 0.75, 0.75);
+          put('log0');
+          solids.push(px, pz, 0.14);
+        }
       }
     }
 
