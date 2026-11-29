@@ -374,9 +374,12 @@ with the items"; `land.js` `greatLake(k)` / `trailGreatLakes`, `world/lakeplan.j
   swings out to one side along the near shore (a leg 57 to 62 degrees off the z axis by design,
   under 70 measured), sweeps round the lake's end in one wide arc and comes back along the far
   shore. Measured on the 13 lakes of the first 80 km, on the composed trail, not the design:
-  the arc turns 108 to 130 degrees, is 165 to 320 m of trail, never tighter than 42 m radius
-  (74 to 86 m by design; the line it is added to bends too), and the tread follows the shore
-  7 to 12 m from the water for 215 to 303 m with the lake on the inside all the way. It reads
+  the arc (the stretch that keeps turning one way) turns 113 to 122 degrees and is 171 to 257 m
+  of trail; its tightest point is 43 to 65 m radius depending on the lake (74 to 86 m by design;
+  the line it is added to bends too); the tread follows the shore 7 to 12 m from the water for
+  223 to 300 m with the lake on the inside all the way. The first (s0 3640): 115 degrees, 249 m,
+  60 m radius at the tightest, 223 m along the shore, 7.7 ha, swinging out 135 m to the -x side;
+  625 m of trail in its 500 m of z. (The test's bounds are a little wider than these.) It reads
   as riding round the end of a big lake, not as a lap of it.
 - **Where.** Slot 7 and every twelfth after (`GL_FIRST`, `GL_EVERY`): `s0` = 3640, 9880,
   16120... exactly (no jitter), one every 6.24 km. It takes every second meadow's slot; slots
@@ -430,12 +433,13 @@ with the items"; `land.js` `greatLake(k)` / `trailGreatLakes`, `world/lakeplan.j
   the fire ring, rack posts; plus the cabin's walls) are in `lakeCollide`, crash cause `cabin`;
   nothing solid is within 2 m of the centre line. Nobody rides the dock (no riding surface).
 - **Drawing**: per lake the sheet, the sand, timber boxes and logs (the shared timber material),
-  painted boxes, lily discs, hulls, sails, birds, and the cabin's meshes: about 13 draws,
+  painted boxes, lily discs, hulls, sails, birds, and the cabin's meshes,
   each with a bounding sphere, built within 520 m of z and dropped beyond 600; what moves is
   about 60 matrices a frame, only within 330 m. One hull shape is stretched into every boat.
-  Measured on Low (software GL, solo, shadow pass included): 160 draw calls and 0.69M triangles
-  mid-arc, against 120 and 0.53M in the first meadow and the usual 155 / 1.06M in forest (open
-  water replaces trees). With two friends arriving, 217 and 1.10M; High with friends 256 / 2.07M.
+  Measured on Low (software GL, solo, shadow pass included) by hiding `greatLakes.group` and
+  drawing the same frame again, coming up to the beach with the dock behind: +14 draw calls and
+  +21k triangles (166 calls and 0.80M with, 152 and 0.77M without). Whole frames: mid-arc solo
+  160 and 0.69M; with two friends arriving 217 and 1.10M; High with friends 256 and 2.07M.
 - Lessons: (1) adding the bulge to the whole wander gave arcs of 32 m radius where 80 was
   designed, and a bridge cubic fitted to the wander WITH its wiggles took their slope (up to
   1.5) into the zone: bridge the long swings only, iron the wiggles. **Scan every lake, not the
@@ -461,7 +465,7 @@ only draws the ones within 170 m.
   `SIGN_RADIUS` to the two physics constants.
 - **Where they are.** Every mountain hairpin (five or six a mountain) and only the very
   tightest bends of the ordinary trail, whose bends are 15 m and wider: in the first 31 km,
-  56 signs on ten mountains (5.3 per km of trail there) and 9 on everything else (0.3 per km,
+  56 signs on ten mountains (5.3 per km of trail there) and 8 on everything else (9 before the great lakes ironed the wiggles in five zones; 0.3 per km,
   one in 3.3 km; the first at 645 m, then 790 m at the foot of the first mountain). Measured:
   the autopilot holds every ordinary bend flat out within 0.7 m of the centre line. `trailSpeed` (what the autopilot and friends slow for) was not
   used as the definition: it is infinite on all ordinary trail and has braking distance

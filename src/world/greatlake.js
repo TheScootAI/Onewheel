@@ -399,8 +399,8 @@ export class GreatLakes {
       const bed = groundHeight(r.x, r.z);
       const top = Math.max(bed, p.water) + r.h;
       const g = 0.75 + rng() * 0.5;
-      paint.push([r.x, (top + bed) / 2, r.z, 0.045, top - bed, 0.025, [0.15 * g, 0.25 * g, 0.08 * g], r.yaw, r.lean]);
-      if (r.head) paint.push([r.x - Math.cos(r.yaw) * Math.sin(r.lean) * (top - bed) * 0.5, top - 0.02, r.z + Math.sin(r.yaw) * Math.sin(r.lean) * (top - bed) * 0.5, 0.06, 0.2, 0.06, [0.16, 0.1, 0.05], r.yaw, r.lean]);
+      paint.push([r.x, (top + bed) / 2, r.z, 0.035, top - bed, 0.02, [0.085 * g, 0.15 * g, 0.045 * g], r.yaw, r.lean]);
+      if (r.head) paint.push([r.x - Math.cos(r.yaw) * Math.sin(r.lean) * (top - bed) * 0.5, top - 0.02, r.z + Math.sin(r.yaw) * Math.sin(r.lean) * (top - bed) * 0.5, 0.055, 0.2, 0.055, [0.1, 0.06, 0.03], r.yaw, r.lean]);
     }
     for (const l of plan.lilies) {
       const g = 0.7 + rng() * 0.5;
