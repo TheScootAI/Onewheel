@@ -99,7 +99,7 @@ Recipes (where a feature is: `node tools/where.mjs <kind>`, e.g. `steep`, `pump`
   From the beach: `const x = L.trailX(3640); t.view([x - p.side * 3, p.level + 1.7, 3640],
   [x - p.side * 200, p.level - 3, 3650])`. `t.greatLakes.built.get(7)` has `plan` (lakeplan.js:
   boats, flocks, solids) and `meshes`. Aerial views from over about 90 m are haze.
-- **Sidewinder** (the downhill; CLAUDE.md "Sidewinder"): `?course=sidewinder` starts at its
+- **Sidewinder** (the downhill; `docs/features/sidewinder.md`): `?course=sidewinder` starts at its
   trailhead (z 380; the zone is z 360 to 1200, hairpins at s 438, 496, 571, 634, 703, 785, 853,
   923, 993, 1057, 1128); on the endless trail it is at z 4000 to 4840 (`?z=3985` is just before
   the trailhead). `const p = t.placeAt(1)` (use `t.placeAt` and `t.course`, not a fresh import of

@@ -290,8 +290,10 @@ Workshop), `post.js`, `quality.js`, `adapt.js` (load shedding), `util.js`.
 
 ### Developer skills and scripts
 
-`CLAUDE.md` is the developer guide (conventions, verification rules, gotchas; `docs/` holds the
-history and measurements moved out of it). `.claude/skills/` has step-by-step skills: `playtest`,
+`CLAUDE.md` is the developer guide (the owner's decisions, conventions, verification rules,
+gotchas, and a short entry per feature); `docs/features/` has the full write-up of each feature
+(its "Read first" table says which), and the rest of `docs/` the long versions, history and
+measurements. `tools/docs_diff.mjs` checks a reshuffle of the guide lost nothing. `.claude/skills/` has step-by-step skills: `playtest`,
 `publish`, `add-scanned-asset`, `tune-ride`, `voices`, `merge-branch` and `brief-helper`. The
 scripts they use, each with `--help`:
 

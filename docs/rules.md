@@ -1,0 +1,115 @@
+# Rules that keep it working: the long versions
+
+Moved verbatim from CLAUDE.md, which keeps a tight version of each rule. Paths are from the repository root.
+
+## Places
+
+**Places** (`land.js`: `placeAt`, `trailPlaces`, `PLACE_PERIOD`) are somewhere to arrive at
+every 520 m of trail, in a fixed rotation: meadow, mountain, stream, lake, cabin, river
+(`PLACE_ORDER`); every second meadow (slot 7, 19, ...) is a great lake instead (see "Great lakes"), and every fourth mountain with the stream after it (slots 8 and 9, 32 and 33, ...) is a Sidewinder, a downhill two slots long (see "Sidewinder"). A place is a small record of numbers that everything reads: the trail
+profile levels itself beside water (`flat`), a mountain's record carries its ridge and
+lookout, `groundHeight` cuts and fills the bed and
+builds the rim, `treeDensity` opens the meadow and clears the shore, `waterAt` gives the
+signed distance to the shore for the water mesh, the plants and the physics (riding in
+deeper than `WADE_DEPTH` is a wipe-out, cause `water`). Rules learned building them:
+- Shape wide things on `offTrail(x, z)` (offset from the trail at the same z), never on
+  `nearestTrail`: the nearest point jumps on the inside of a bend, which tore 5 m steps
+  into the lake bed.
+- A place's influence must end inside its slot (`PLACE_PERIOD` > twice its reach) and must
+  fade to nothing before it ends, or the ground steps at the boundary.
+- Water must sit in a basin: the bed is cut *or filled* to one profile, and ground that
+  would lie below the surface nearby is built up into a rim that falls away gently.
+- Running water is a wavy line in world space crossing the trail, level where it crosses
+  and following the big shapes of the land further off. The trail goes over on a bridge:
+  `trailBridges` finds the span (wherever the water cut the ground from under the deck's
+  full width), `surfaceHeight` is what a wheel rides on (ground, or deck), and
+  `structures.js` builds what you see. Physics uses `surfaceHeight`; meshes use
+  `groundHeight`.
+- **The riding surface must never step along the trail.** The board follows the surface
+  with a free-falling body, so a step up reads as the ground rising at 100 m/s: a bridge
+  5 cm proud of the tread threw riders, and climbing back onto a deck from its side
+  launched the board 150 m. Decks ease into the ground at both ends, and `_advance` treats
+  any real step as a wall (over `STEP_MAX`) or a kerb.
+- A cabin is a place too: a levelled pad, a clearing, and a footprint nothing grows in
+  (`cabinDistance`). `structures.js` builds it from instanced boxes and logs and is a
+  physics collider (`kind = 'cabin'`).
+- Places need no downloads: the world's shape is maths, water is a shader on the shared
+  noise texture. Anything that does need files must load after the title screen and swap
+  in (see "Load order is a feature"): the timber for bridges and cabins does exactly that.
+  The material starts with one-pixel stand-ins of the texture's average colour and
+  `Structures.loadTextures` replaces their images, so there is no recompile and no pop.
+
+## Sharpness is the last thing given up
+
+**Sharpness is the last thing given up.** When frames are slow, `adapt.js` walks down a
+ladder: a little resolution (to 85%), then light shafts, bloom and anti-aliasing one at a
+time (`Post.setShed`), then resolution to a floor of 70%; it climbs back when frames are
+fast, and the rung is remembered per preset. The first version only lowered resolution,
+to 60%, and backed off for up to two minutes: the owner's phone sat on High at 60 fps
+drawing 524 x 175. The readout shows the rung (`high -5`). `tests/adapt.test.mjs` pins the
+order.
+
+## Performance budgets (measured in software, not on a GPU)
+
+**These baseline figures are early measurements** (from before friends, wildlife, traffic,
+landmarks and the later features; not re-measured as a set): per frame at `z=420` after 3 s of
+riding (`renderer.info`, shadow pass included) Low was about 155 draw calls and 1.06M triangles
+(0.32M of them shadows), High about 180 calls and 3.1M (1.0M shadows; about 0.85M is ferns, the
+next thing to give a far LOD). The latest whole-frame figure at `z=420` is from the time-of-day
+work: Low 179 calls and 0.60M, day or sunset. The per-feature costs (with and without each group) are in `docs/measurements.md`; in short: mountains 139 to 176 calls and 0.60 to 0.92M (Low, solo),
+Sidewinder 152 to 209 and 0.90 to 1.12M, great lake +14 calls, pump track 166 to 181, long steep
++1 call, two friends about +48 calls and +62k triangles, traffic at most +8, wildlife +7 to +13.
+In Node `groundHeight` costs about 1.4 microseconds a call on ordinary trail, 2.6 in a mountain or
+Sidewinder zone, 3.1 in a pump zone (the terrain mesher pays that). Before view culling of ground cover and the shadow-only tree
+casters it was 1.42M and 4.44M. Things that blow the budget fastest: anything instanced
+around the camera without view culling (ground cover once cost more than the trees, two
+thirds of it off screen), drawing full meshes into the shadow map, alpha-tested foliage
+overdraw, instancing a scanned mesh with more than ~1,500 triangles by the hundred, and
+post passes on the multisampled target (only the scene itself renders with MSAA; see
+`post.js`). Scanned props carry a triangle budget in `tools/build_props.mjs` for this
+reason. To measure, set `info.autoReset = false`, render, read, then render again with
+`renderer.shadowMap.autoUpdate = false` to split colour from shadow.
+
+## Quick facts: the six rules that bite most
+
+- The six rules that bite most:
+  1. **One world function**: physics, meshes and placement all sample `land.js`; nothing has its own idea of the ground.
+  2. **Headless core**: the modules marked "no three.js" import neither three.js nor the DOM (tests and autopilot run in Node).
+  3. **Pickers never sample the ground**: steep / long-steep / berm pickers work on place records and `smoothBase` only (`groundHeight` reads what they shape; landmark siting samples the ground). The skills picker is the one exception: nothing reads a feature back.
+  4. **The riding surface must never step along the trail**: a few cm in one step is metres per second of launch.
+  5. **Check every instance, not the first**: every mountain, lake, pump zone, drop, feature (`where.mjs` lists them); a metre of `s` is not a metre of trail (`trailAhead`, `trailLength`).
+  6. **No download without thinking about load order**: what blocks the title screen is chosen (characters do; props and voices do not); never put a time limit on a download.
+
+## Places (the record)
+
+**Places** (`land.js`: `placeAt`, `trailPlaces`, `PLACE_PERIOD`) are somewhere to arrive at
+every 520 m of trail, in a fixed rotation: meadow, mountain, stream, lake, cabin, river
+(`PLACE_ORDER`); every second meadow (slot 7, 19, ...) is a great lake instead (see "Great lakes"), and every fourth mountain with the stream after it (slots 8 and 9, 32 and 33, ...) is a Sidewinder, a downhill two slots long (see "Sidewinder"). A place is a small record of numbers that everything reads: the trail
+profile levels itself beside water (`flat`), a mountain's record carries its ridge and
+lookout, `groundHeight` cuts and fills the bed and
+builds the rim, `treeDensity` opens the meadow and clears the shore, `waterAt` gives the
+signed distance to the shore for the water mesh, the plants and the physics (riding in
+deeper than `WADE_DEPTH` is a wipe-out, cause `water`). Rules learned building them:
+
+## Riding switch
+
+**Riding switch is just riding** (the owner: "you should be able to go just as fast backwards. That is just riding switch"). The board has no front, so `BoardSim.step` writes its speed laws for "the way I am travelling" (`sw = travelSign`, `sa = sw * v`, lean toward the way of travel drives, the other way brakes) and mirrors them: the same pushback (from 22 mph), buzz (from 25) and nosedive (30 mph, 32 downhill, 28 uphill, the grade taken along the way of travel) in either direction. The old `V_REVERSE_MAX` of 3.2 m/s is gone. Pinned by `tests/physics.test.mjs` (a steered switch ride against the forward one).
+
+## Foliage gives way to the rider
+
+**Foliage gives way to the rider.** `PUSH_GLSL` shoves every leaf card, bush stem, fern
+and grass blade within about 1.5 m of the board aside and along the direction of travel;
+`shared.uRider` / `uWake` / `uRiderDir` (set in `tick()`) say where the rider is, and the
+wake trailing behind keeps plants bent for a moment after. It is a vertex-shader effect:
+nothing is simulated and solid things (trunks, rocks, logs, fallen branches) do not move.
+Per-prototype `uBarkFlex` says how much a plant's woody parts bend (bushes a lot, trees
+not at all).
+
+## Plants never appear in a wave
+
+**Plants never appear in a wave.** Each plant instance has a rank and its own draw range
+(half to all of its layer's): a few stand far away, small on screen, and the ground fills in
+as you approach. `GroundCover.update` leaves out the plants a cell cannot show yet (a
+cell's list order is the rank), so long ranges are cheap. A single shared range made them
+sprout a few metres ahead, which the owner called disappointing. Rocks, stumps and logs
+keep one range: they are drawn far enough out not to matter.

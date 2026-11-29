@@ -51,5 +51,5 @@ check `gh run list --limit 1` finished before saying the page is updated.
 ## 5. Tell the owner
 
 Lead with the link and the build id. Then what changed, in plain words, and anything you
-could not test (frame rate, audio, touch, gamepad). Keep `CLAUDE.md` and `README.md` current
-in the same change when you added a module, tool, control or convention.
+could not test (frame rate, audio, touch, gamepad). Keep `CLAUDE.md` (short entries; detail in
+`docs/features/`) and `README.md` current in the same change when you added a module, tool, control or convention.

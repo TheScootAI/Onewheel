@@ -19,8 +19,10 @@ are ignored), and prints one line per conflicted file with the line ranges of ea
 ## Resolving conflicts
 
 1. Read only the printed line ranges (`Read` with offset / limit), not whole files.
-2. Usual cases here: both sides added a bullet to `CLAUDE.md` / a recipe to `playtest` (keep
-   both); both added an export or an import line (keep both, check for duplicates); numbers in
+2. Usual cases here: both sides added a bullet to `CLAUDE.md`, a `docs/features/` file or a recipe
+   to `playtest` (keep both; a helper's new long feature section in `CLAUDE.md` moves to
+   `docs/features/<name>.md` with a short entry left behind, so `tests/docs.test.mjs` keeps it
+   under 60 KB); both added an export or an import line (keep both, check for duplicates); numbers in
    docs measured on each side (keep the newer measurement and say so). `voices.json` and the
    `.mp3` sprites: never hand-merge; take the side that built them last and rebuild the other
    speaker with `tools/voice_add.mjs build` (see the `voices` skill).

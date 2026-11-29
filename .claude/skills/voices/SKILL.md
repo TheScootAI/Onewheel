@@ -42,7 +42,7 @@ in order), `EL_VOICES` ("Name (voice id)"), `STRANGERS`, `PASSERS`. Everything e
   `passersby.js` (the take speaks `passerScript(kind)`).
 - New event: append to `EVENTS` (end only), give EVERY character its lines (`tests/chatter.test.mjs`
   requires each event of each character), a priority and trigger in `chatter.js` / `main.js listen()`.
-- Update CLAUDE.md Features, "Voices" (who has a voice, the ElevenLabs balance, any new rule) and add the batch to `docs/voices.md` (voice, takes, cuts, cost, what was checked).
+- Update `docs/features/voices.md` (who has a voice, the ElevenLabs balance, any new rule; CLAUDE.md's Voices entry only if a must-not-break rule changed) and add the batch to `docs/voices.md` (voice, takes, cuts, cost, what was checked).
 
 ## Pitfalls
 
@@ -53,7 +53,7 @@ in order), `EL_VOICES` ("Name (voice id)"), `STRANGERS`, `PASSERS`. Everything e
 - Continuation takes append after existing lines so their sprite offsets do not move;
   `voices.mjs` rebuilds the whole sprite, so EVERY earlier take (`<take>.mp3`, `.align.json`)
   must be in `<dir>` too. Only the align / words files are kept in the repo (the mp3s are not):
-  re-download earlier takes from their flow (note each new take's flow id in CLAUDE.md), or the build stops.
+  re-download earlier takes from their flow (note each new take's flow id in `docs/voices.md`), or the build stops.
 - Hand-placed tags or pauses inside a line (`[short pause]`): edit the printed prompt before sending.
 - Take prefixes: the Trooper's takes are named `mannequin.*` and the Mannequin's `trooper.*` (`TAKES`).
 - Hoots ("Whooo!") do not transcribe as words: cut those on the pauses (`--cut gaps`, the default).
