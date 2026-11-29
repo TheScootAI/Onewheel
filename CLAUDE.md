@@ -24,11 +24,12 @@ Brief each subagent fully, because it knows nothing else. Keep the conversation,
 | Command | What it does |
 | --- | --- |
 | `npm run dev` | Vite dev server on :5173 |
-| `npm test` | Headless tests (physics, jumping, places, world, mountains, landmarks, berms and pump tracks, steep drops, long steeps, great lakes, wildlife, trail traffic, ragdoll, friends, voices, warning signs, input mapping, load shedding, board style). About 25 seconds. |
+| `npm test` | Headless tests (physics, jumping, places, world, mountains, landmarks, berms and pump tracks, the Sidewinder, steep drops, long steeps, great lakes, wildlife, trail traffic, ragdoll, friends, voices, warning signs, input mapping, load shedding, board style, skills features). About 25 seconds. |
 | `npm run build` | Production build into `dist/` (what GitHub Pages serves) |
 | `npm run build:artifact` | Build for the claude.ai artifact: body-only `dist/artifact.html` + `dist/artifact-files.json` |
 | `node tools/shot.cjs <url> <out.png> [waitMs] [w] [h] [js]` | Headless screenshot with software GL |
 | `node tools/soundlevel.cjs [url]` | With the dev server running: loudness, brightness, peak and crackle of the mix at five speeds, then each of the wildlife's sounds and the trail traffic's cues (`passers`) over the mix at 7 m/s. The only check on sound there is here |
+| `node tools/sidewinder_profile.mjs [--table]` | What the Sierra Sidewinder GPX says (length, grades, turns); `--table` prints the elevation table `src/world/sidewinder.js` carries |
 | `node tools/cullcheck.cjs [preset] [z]` | With the dev server running: nothing on screen is missing from the culled instance buffers, and none is full |
 
 Skills in `.claude/skills/`: `playtest` (verify a change), `publish` (ship a build and
@@ -50,7 +51,18 @@ edits to code the tests cover. A hook failure message is real: fix it, don't wor
   screenshot, then fix.
 - Decisions already made, don't revisit without being asked:
   - Camera is third person only.
-  - Board is tuned to a Onewheel **GT-S**: pushback at 22 mph, ~25 mph flat out.
+  - Board is tuned to a Onewheel **GT-S**, with the owner's own speed numbers (2026-11-29: "Pushback
+    beep at 22, haptic starts at 25, nosedive at 30, unless going down hill where it could get to
+    32. Uphill maybe 28"): pushback and its one beep from 22 mph (`V_PUSHBACK`), the haptic buzz
+    from 25 (`V_BUZZ`), the nosedive past 30 mph on the flat, 32 down a 10% descent, 28 up a 10%
+    climb (`noseSpeed(grade)` in `physics.js`: linear in the grade along the way of travel, 4 m
+    baseline, smoothed; full beyond 10%; riding switch the same). Full lean reaches 25 mph in 4 to
+    5 s, and from 25 to 30 on level going (a great lake's shore, six of them) takes 5.5 to 6.5 s; a
+    climb on the way stretches that (from s 4800 it took 30 s, mostly a 9 to 19% climb). The nose
+    drops about 1 s after passing the nosedive speed while still leaning forward (easing off to
+    neutral or back drains it). Measured: 0 to 22 mph at full lean 3.5 to
+    3.8 s. Under about half charge the flat tops out at 28 to 29.6 mph (only a descent dives).
+    Friends' `V_MAX` stays 12.2 m/s (27 mph): a player holding more than that leaves them.
   - Default rider is **Michelle**. Shoe soles on the mannequin are dark, not white.
   - The rider **Rootbeer** is the owner (their name for it; it was first labelled
     "You"), built from a photo they sent (dark brimmed helmet,
@@ -97,6 +109,7 @@ edits to code the tests cover. A hook failure message is real: fix it, don't wor
     body texture's own colour, normal map flattened there) and sock. The "59" and the roundel
     are SVG paths rendered by sharp (no fonts). Ids whose label is not the id with a capital
     first letter go in `RIDER_NAMES` in `main.js` (`riderLabel`: toasts and subtitles).
+  - **Redwood (Easy) steers from anywhere on the touch screen** (the owner: "When in redwood mode there should only be the right stick for turning no matter where i touch. On the phone i tend to grab in the middle and sometimes it is the left stick and i can't turn"): `Input.steerOnly` (set by `setControls`) makes every touch the steering stick; Skyline still splits the screen at the middle. Pinned by `tests/input.test.mjs`.
   - Sticks (gamepad AND the two on-screen touch sticks, one mapping in
     `Input._sticks()`): left stick up/down = speed, right stick left/right = steer,
     and **nothing else**. Sticks moving the camera was tried and rejected ("nuts").
@@ -128,14 +141,14 @@ edits to code the tests cover. A hook failure message is real: fix it, don't wor
     (anything unknown falls back part by part). Only the player's board takes it
     (`applyBoardStyle()` in `main.js`, called by `setRider`); friends keep their character
     colours and black bumpers. The bumpers are their own mesh and material (`bumperMat`,
-    `setBoardColors(board, rail, bumper)`): +1 draw call per board, +1 more for the player's
+    `setBoardColors(board, rail, bumper)` (the bumper colour covers the end caps AND the housing under each footpad)): +1 draw call per board, +1 more for the player's
     in the shadow pass (+4 with two friends, measured). Touch dragging and phone frame rate in
     the workshop were not checked (software GL only).
   - Wipe-outs use the full-body ragdoll, never a canned animation.
   - **Other people on the trail** (hikers, mountain bikers, kids on bikes, other onewheelers both
     ways; rangers and a "Karen" hiker who tell you off): sparse, random, never solid, never in the
-    way. See "Trail traffic". Their spoken lines are one table (`SHOUTS` in `passersby.js`) because
-    the owner will record them from the exact text.
+    way. See "Trail traffic". Their spoken lines are one table (`SHOUTS` in `passersby.js`), and the
+    recordings of the ranger's and the Karen's shouts are made from that exact text (see Voices).
   - **A mountain to climb** ("How about adding in going up a mountain, a spot to enjoy the
     view and then coming back down. Maybe a switchback or two along the way?"). It is the
     second place in the rotation so it is reached early (about 800 m in), the trail has two
@@ -147,6 +160,17 @@ edits to code the tests cover. A hook failure message is real: fix it, don't wor
     went from 8 mm (173 mm worst) to under 1 mm, its aim from 1.15 degrees worst to 0.08.
   - **Speed, battery and distance are in the top left corner.** On a phone the left thumb
     covers the bottom left. The frame-rate readout moved to the top right to make room.
+    Under them, `#top`: "TOP 26.0 mph · BEST 27.4" (the owner: "we should record your
+    top speed in the upper left"): this ride's top (the largest |v| while riding, on the ground
+    and not crashed; it starts again when Ride is tapped on the title screen, not on a respawn,
+    `hud.newRide()`) and the best ever, kept in `tf-top-speed` (m/s). A new best is saved and
+    toasted ("New top speed 26.0 mph") once the peak is over (1 mph under it, or a crash); never
+    on the very first ride on a device (no saved best when the ride began), and a later toast in
+    the same ride needs half a mph more than the last one. It is a line of its own under the battery and the
+    distance (`.meta` wraps): beside them, a subtitle (`#air`, centred at 92 px down) ran into it.
+    Checked at 844 x 390 and 874 x 292: clear of subtitles, and in Redwood at 844 x 390 just clear
+    of the speed picker (1 px); at heights under 340 px it is hidden in Redwood, where the picker
+    reaches up to it (there the picker's top button already covers the battery icon: so before).
   - **Friends, not a race.** Up to two riders come along ("we are friends on an adventure
     ride together"): they lead a little ahead by preference but let you pass ("if I send it and get in front for a bit that is fine"), follow you a few metres behind for about ten seconds, then drift gently back in front; they wait when you stop, come back to
     you when you fall, fall off now and then themselves, and if you do not wait they get
@@ -185,11 +209,16 @@ edits to code the tests cover. A hook failure message is real: fix it, don't wor
 - **Bridge planks** (the owner: "a sound effect for going over bridges that sounds like going over wood planks. Thump Thump Thump Thump Thump real fast"): `Sound._planks()` in `audio.js`: one synthesised thump (band-passed noise knock + falling sine) per plank joint, `PLANK_PITCH` 0.42 m, so about 14 a second at 13 mph; only while grounded on a deck (`onDeck(x, z)` in `land.js`: the deck proper, not the ramps), at most 3 per frame. A bridge deck is about 6.8 m long, so about a second of it. Nobody has heard it; `soundlevel.cjs` does not play it.
 - **Pushback beep and haptic buzz** (the owner: "When I hit pushback there should be a slight
   beep, then haptic feedback as it approaches nosedive territory. That is what the real onewheel
-  does"). `Sound._warn()`: one soft 1.76 kHz beep (one pip, quiet: the owner asked for "just one beep", twice "a bit quieter") when `sim.pushback` passes 0.15 (re-armed below
-  0.05), then a pulsing band-passed square-wave buzz once `sim.overload` (1 = nosedive) passes
-  0.15, pulsing 5 to 14 times a second as it climbs. `haptics()` in `main.js` vibrates the phone
-  (`navigator.vibrate`, Android only: iOS Safari has none) and rumbles a gamepad
-  (`vibrationActuator`) at the same level. Held full lean goes beep, buzz, nosedive in about 2 s.
+  does"). The board decides, `BoardSim` writes two fields every step and everything reads them:
+  `sim.beep` goes true as the speed passes 22 mph (or deep duty pushback on a climb) and false 1 mph
+  under it; `sim.haptic` (0..1) is 0 under 25 mph, rising linearly to 1 at the nosedive speed for
+  the grade (or with overload as it builds). `Sound._warn()`: one soft 1.76 kHz beep (one pip,
+  quiet: the owner asked for "just one beep", twice "a bit quieter") on the rising edge of
+  `sim.beep`, then a pulsing band-passed square-wave buzz at `sim.haptic`, pulsing 5 to 14 times a
+  second as it climbs. `haptics()` in `main.js` vibrates the phone (`navigator.vibrate`, Android
+  only: iOS Safari has none) and rumbles a gamepad (`vibrationActuator`) at the same level. The
+  HUD says Pushback over 22 mph and "Ease off — nosedive risk" once `sim.haptic` passes 0.5.
+  Pinned by `tests/physics.test.mjs`.
   Neither audio nor vibration can be checked in the cloud container.
 - **Voices** (the owner: "dialog voices for things like when people fall to make comments and
   such, or fun noises when people bonk etc. Use all the onewheel lingo"). Friends comment
@@ -241,7 +270,26 @@ edits to code the tests cover. A hook failure message is real: fix it, don't wor
   direction tag was spoken, and every word lies inside its line's cut. Rootbeer's "You first,
   buddy." and the Mannequin's "Bro, I grew a beard waiting!" carry the [chuckles] / [laughing]
   sound with them. Cost 2,053 characters for the takes and 661 for the checks; 125,906 of the
-  month's 128,620 were left, next refill about 2026-12-29. `tests/chatter.test.mjs` requires every
+  month's 128,620 were left, next refill about 2026-12-29.
+  **The strangers' shouts** (recorded 2026-11-29): two more sprites, `parkranger.mp3` (6 lines, event
+  `ranger`) and `karen.mp3` (7 lines, event `karen`), line i = variant i of `SHOUTS` in
+  `passersby.js`, which `tools/voices.mjs` imports as their script (`STRANGERS`), so subtitle and
+  recording cannot differ. One eleven_v4 take each with a direction tag per line: the park ranger is
+  "Declan Sage - Wise, Deliberate, Captivating" (deep, raspy American; [shouting sternly] etc.), the
+  Karen "Jen Frankie - Entitled & Spoiled" ([shrill, indignant shouting] etc.). Real transcriptions
+  (attached asset, `creative_transcribe_audio`): both said every line word for word, no tag spoken;
+  cut with `voices_align_el.mjs <id> <words.json> <out> 0 <take.mp3>` (no quiet-gap warnings) and
+  built with `node tools/voices.mjs <dir> parkranger karen`, which builds only the named speakers
+  and merges them into the voices.json there (the nine riders' entries were compared: identical).
+  A full run without names writes voices.json from scratch and drops any speaker whose take is not
+  in `<dir>` (the takes are not in the repo), so rebuild by name. Per-line loudness in the sprites:
+  ranger -15.6 to -17.2 dB, Karen -15.7 to -18.6 ("This is a hiking trail!" the quietest).
+  Sprites are normalised like the rest (`VOICE_RMS` / `VOICE_PEAK`, about -18 to -19 dB mean like
+  the riders' files): they read as shouts by delivery, not by level. They load on every ride, solo
+  included: `rideVoices()` in `chatter.js` adds the `STRANGER_VOICE` ids to what `main.js
+  syncVoices()` asks for; until a sprite has decoded (or if it fails: a warning) the shout falls back
+  to the synthesised stand-in. 672 characters for the takes, 153 for the transcriptions; 125,081 of
+  128,620 left. Nobody has heard them. `tests/chatter.test.mjs` requires every
   event of every character in the real `voices.json`.
 - **Control modes** (the owner: "add a simple control mode. You just go 13 mph and all you do is turn and jump. It is called Redwood (Easy) Mode. Current controls are Skyline (Advanced) mode"). `src/controls.js`: `redwoodThrottle(v)` is a proportional lean that holds 13 mph (`REDWOOD_SPEED`); `main.js` `drive()` gives the board the player's steer and jump with that throttle in place of the sticks / keys' own (Skyline, the default, passes `input` through untouched). The title screen's **Controls** row (`#controlsPick`, `data-c`) picks it, remembered in `tf-controls` (`?controls=redwood` forces it); `body.easy` hides the lean instructions (`.adv`) and a toast says so on starting. Friends keep their own pace (8 m/s, so they ride off and wait: see Friends). **Speed picker** (the owner: "For redwood mode have a speed selection on the left. 10.15.20 mph speeds to select"): `#speedPick`, (Bug once shipped: `Number(null)` is 0, which is Stop, so a fresh Redwood ride stood still and jump, which needs 1.2 m/s, did nothing: only parse a saved or `?mph=` value that exists.) four buttons on the left edge while riding in Redwood (`body.easy.riding`, all devices): 20 on top, 15, 10 at the bottom, then STOP (holds a standstill, not remembered; the owner: "10 mph in bottom and 20 on top and stop button at bottom"); keys 1 2 3 and 0, `REDWOOD_CHOICES` in `controls.js`, `redwoodThrottle(v, target)`; the pick is kept in `tf-redwood-mph` (`?mph=` forces it); 13 mph until one is picked. Pinned by `tests/redwood.test.mjs`. The LEAN tutorial sign still stands (it is the same trail for both).
 - **Pause / back to the menu** (the owner: "how can I get back to home screen/settings?": a phone had no way). Keyboard P or Esc, gamepad Start (button 9), and on touch screens `#pauseBtn` (top right, 48 px, `(pointer: coarse)` and riding only; the frame-rate readout moves left of it). It calls `pause()`: the title screen comes back with Ride to continue, and the rider / friends / detail rows work there (a detail change reloads).
@@ -285,6 +333,7 @@ src/
   quality.js         detail presets; everything expensive scales from these
   input.js camera.js hud.js audio.js post.js
   chatter.js         who says what: friends' comments and everyone's noises (no three.js; tested)
+  course.js          which ride: the endless trail, or the Sidewinder downhill first (tf-course; land.js setCourse)
   boardstyle.js      the Workshop's colour choices: palette, defaults, saved JSON, rail / bumper colours (no three.js; tested)
   workshop.js        the Workshop screen: its own scene (bench, pegboard, lamp, the board at rest) and the colour panel
   downloads.js       watches three's default loading manager: file counter, failed URLs
@@ -292,6 +341,7 @@ src/
   util.js            math, seeded noise, CellCache, deepestOverlap (no three.js)
   world/
     land.js          THE world: trail curve, height field, biome fields, berms, pump tracks and their circuits. Pure functions.
+    sidewinder.js    the Sierra Sidewinder's real elevation profile (from its GPX) and the numbers its zone is laid out with (no imports; land.js builds the ground)
     env.js           sun, sky (with three far ranges of hills), fog, shadow rig, global shader-chunk patches, shared GLSL
     terrain.js       quadtree ground tiles + 4-layer scanned ground material
     trees.js         tree prototypes (ez-tree) + shared foliage GLSL
@@ -302,7 +352,9 @@ src/
     lakeplan.js      what stands, floats and paddles at a great lake, where, and where each moving thing is at time t (no three.js; tested)
     greatlake.js     draws a great lake: one sheet of water, the sand, dock, boats, sails, birds, reeds, its cabin
     ruts.js          a long steep's ruts: a fine strip sampled from surfaceHeight over the tread, in the ground's own material (terrain.js terrainVariant)
-    signs.js         trail signs: the warnings before sharp bends, STEEP DROP before each steep drop, LONG STEEP before each long steep and the tutorial signs at the start and a pump track's (land.js trailSigns / trailSteepSigns / tutorialSigns / pumpSigns; canvas-painted faces, no downloads)
+    signs.js         trail signs: the warnings before sharp bends, STEEP DROP before each steep drop, LONG STEEP before each long steep and the tutorial signs at the start and a pump track's (land.js trailSigns / trailSteepSigns / trailLongSigns / tutorialSigns / pumpSigns; canvas-painted faces, no downloads)
+    skillplan.js     trail skills features beside the trail (seesaw, skinny, drop, log ride, wooden wave): where they stand, their shape, what the wheel rides on (no three.js; tested)
+    skills.js        draws them: timber boxes and logs per feature, a seesaw's plank on a pivot tipped by skillplan's own function
     landmarks.js     what shows from far off: TV tower, barn, power line, fire lookout, wind turbines, water tower (land.js trailLandmarks; baked boxes and cylinders, a far-draw fog of their own, no downloads)
     fauna.js         wildlife logic: who lives in each 40 m of trail, and each animal's state machine (no three.js; tested)
     critters.js      the animals' models (lofted tubes, vertex colours, a few bones) and their poses
@@ -328,7 +380,7 @@ public/assets/       ground/ props/ rider/ structures/ grass_card.webp  (generat
 ## Rules that keep it working
 
 **Headless-testable core.** `util.js`, `world/land.js`, `world/fauna.js`, `world/passersby.js`, `rider/physics.js`, `rider/buddy.js`,
-`rider/dims.js`, `rider/ragdoll.js`, `world/lakeplan.js`, `boardstyle.js` and `chatter.js` must not import three.js or touch the DOM. The
+`rider/dims.js`, `rider/ragdoll.js`, `world/lakeplan.js`, `world/sidewinder.js`, `world/skillplan.js`, `course.js`, `boardstyle.js` and `chatter.js` must not import three.js or touch the DOM. The
 tests and the autopilot depend on that.
 
 **One world function.** Physics, meshing and placement all sample `land.js`. Never give
@@ -337,7 +389,7 @@ everything is generated per cell from a seeded RNG and cached in a `CellCache`.
 
 **Places** (`land.js`: `placeAt`, `trailPlaces`, `PLACE_PERIOD`) are somewhere to arrive at
 every 520 m of trail, in a fixed rotation: meadow, mountain, stream, lake, cabin, river
-(`PLACE_ORDER`); every second meadow (slot 7, 19, ...) is a great lake instead (see "Great lakes"). A place is a small record of numbers that everything reads: the trail
+(`PLACE_ORDER`); every second meadow (slot 7, 19, ...) is a great lake instead (see "Great lakes"), and every fourth mountain with the stream after it (slots 8 and 9, 32 and 33, ...) is a Sidewinder, a downhill two slots long (see "Sidewinder"). A place is a small record of numbers that everything reads: the trail
 profile levels itself beside water (`flat`), a mountain's record carries its ridge and
 lookout, `groundHeight` cuts and fills the bed and
 builds the rim, `treeDensity` opens the meadow and clears the shore, `waterAt` gives the
@@ -434,6 +486,124 @@ record has `s0, k, side, half, top` (metres climbed), `level` (crest height), `x
      start just outside the rail.
   5. The first mountain is not enough of a test: `tests/mountain.test.mjs` checks the
      geometric rules on every mountain in the first 30 km.
+
+**Sidewinder** (the owner: recreate "the best onewheel trail", the Sierra Sidewinder Trail near
+South Lake Tahoe, from its GPX; then "Build it as a separate ride from the menu as well as a spot
+you come to?"; `world/sidewinder.js`, `land.js` "Sidewinder", `course.js`, pinned by
+`tests/sidewinder.test.mjs` and `tests/sidewinder-course.test.mjs`). A downhill: a zone of
+switchbacks that only goes down, every one a berm.
+- **What the GPX says** (`tools/data/sidewinder.json`, 79 points; `node tools/sidewinder_profile.mjs`
+  prints this): 1416 m of track, 2149.4 m down to 2058.5 m (90.9 m; the high point is 2153.9 m,
+  241 m in), mean grade 6.4%, running north-west (455 m north, 449 m west). Grade per 100 m of
+  track: +3.4, +0.5, -0.5, -8.6, -4.7, -4.9, -12.0, -6.7, -8.2, -11.6, -3.1, -3.4, -13.4, -14.5 (%):
+  all but level for 300 m, then down, a chute at 600 to 700 m and at 950 to 1000 m (16% over 50 m),
+  a level bench at 1050 to 1150 m, and 12 to 20% from 1200 m to the end. 28 turns of 90 degrees
+  or more in 11 groups (the points are 18 m apart, so a tight left-right-left is several
+  "turns"): one group every 118 m from the first at 143 m to the last at 1363 m. 5393 degrees of
+  heading change in all.
+- **What was copied and what was not.** The trail is `x = f(z)` and cannot double back, so the
+  plan is NOT the real one turn for turn, and it runs along +z, not north-west. Copied: the
+  elevation against distance along the track (`REAL` in `sidewinder.js`, every 20 m; `--table`
+  prints it), the length and how often it turns. Built (the first, s0 4420; three in 31 km):
+  1403 m of descent trail (1403 to 1424 over the three; the test holds it within 5% of 1416),
+  exactly 90.9 m of drop, 11 hairpins (11 to 14) one every 135 m of trail (94 to 192), radius
+  7.2 to 10.0 m at the apex (a real bermed switchback is nearer 4 to 6 m), legs up to 73
+  degrees off the z axis. Built grade per 100 m against the real figures above: +2.6, +0.6,
+  -0.7, -8.9, -5.0, -5.8, -12.1, -7.3, -8.7, -12.2, -3.5, -3.8, -14.1, -12.5: within 0.9 except the
+  last 100 m, where the built tread eases out to level over `SW_OUT` 70 m and the track ends on
+  a chute. The steepest metre is 20.4% (146 of 1404 m are over 15%); `SW_GRADE_MAX` 0.22 caps it
+  and is not reached (the 30 m smoothing of the GPX already tops out near 20%). **The real
+  grades were kept**, not eased: measured, the autopilot and two friends ride all of it at 3, 4,
+  7 and 10.5 m/s with no overload and at most 0.6 m off the centre line (friends 1.2 m), so
+  nothing needed lengthening. Where a hairpin falls on the profile is the geometry's doing, not
+  the track's: the real turns come in clusters, the built ones are evenly spaced.
+- **It is a mountain's zigzag with other numbers.** `mtnTrail`, `mtnLine`, `mtnBand`,
+  `nearestOnMountain` read their numbers from the record's `g` (`MTN_G` for a mountain, `SW_G`:
+  `SW_A` 58 m half width, `SW_P` 142 m a zig and a zag so hairpins are 71 m of z apart and
+  P^2 / (4 pi^2 A) = 8.8 m radius, whole inside +-300 m, gone by +-420 `SW_HALF`); `mountainAt(z)`
+  returns either kind of zone (`m.sw` marks a Sidewinder), so everything that already knew about
+  switchbacks (`wanderOnly`, `trailSpeed`, the hairpin signs, landmark siting, `relief`) works
+  unchanged. The zone is two slots of the place rotation long, its middle on the boundary
+  between them (`s0 = (k + 0.5) * 520`), and the descent is inside +-360 (`SW_CORE`); the ring
+  beyond is the level run-in and run-out. First tried at a mountain's own pitch stretched over
+  +-510: 1803 m of trail, so grades scaled to 0.79 of the real ones. Shortening the zone until
+  the trail was the real length was the better fit on every count.
+- **The face** is `m.H`: at each z, the real elevation at the same fraction of the way down
+  (`sidewinderProfile(length)`: the real grade smoothed over 30 m, eased in over 30 m of trail at
+  the top and out over 70 m at the bottom, capped, the rest scaled so the drop is exactly 90.9).
+  As on a mountain the ground across the band is the tread's own height at that z (`swGround`),
+  so the tread lies on the hillside: gentle benches along the rows of hairpins, steep faces
+  between.
+- **The land does not come back up** (`datum(z)`, part of `baseHeight`). Everything beyond a
+  Sidewinder lies lower by its `fall`: the drop, less what the hills do between its two ends
+  (-82.3, -99.0, -76.1 m for the first three). It is a function of z alone, constant outside
+  the zones, so every later place, pad and water level is simply built that much lower and
+  nothing else had to know; inside the zone, off the band, it is the tread's height low-passed
+  over 140 m of z, so the valley is one smooth hillside and the terraces are the trail's. A
+  seamless loop back to the top is not possible (it would be a step), which is why the
+  Sidewinder ride carries on into the endless trail instead of repeating. Nothing in the
+  renderer assumes a height near zero (checked: sky, fog, water, culling are all relative).
+- **Where.** On the endless trail: slots 8 and 9 (z 4000 to 4840; the trailhead 5.2 km of
+  trail in, straight after the first great lake), then 32 and 33, 56 and 57 (`SW_FIRST`,
+  `SW_EVERY` 24): it takes every fourth mountain and the stream after it. Slots 1 to 7 are
+  what they were. In 31 km: 7 mountains (10 before), 7 pump tracks, 52 landmarks (55), 3 fewer
+  TV towers, 81 warning signs (64), three fewer steep drops. (The counts "in the first 31 km"
+  in the sections on signs, landmarks, pump tracks and steep drops were measured before this
+  and are that much out.) **The Sidewinder ride** (`setCourse('sidewinder')`) is the
+  same world with one more in slots 1 and 2 (z 360 to 1200) and the rider started at its
+  trailhead (`place.head`, z 380); after its bottom the ordinary rotation carries on (stream,
+  lake, cabin, river, great lake, the endless trail's own Sidewinder at slot 8).
+- **The course** (`src/course.js`): the title screen's **Ride** pick (`#coursePick`,
+  `data-course`: Endless trail | Sidewinder (Downhill)), remembered in `tf-course`,
+  `?course=sidewinder` forces it. The world is laid out from it, so `main.js` calls
+  `setCourse` before anything samples the land and a change reloads the page, like a preset;
+  `setCourse` throws once the world has been sampled. The Ride and Controls picks share one
+  row (each in a `display: contents` span so `main.js` finds its own buttons): a row more did
+  not fit 844 x 390.
+- **The place record**: `type: 'sidewinder'`, `k` (the first slot; `placeAt(k + 1)` is the same
+  object and `trailPlaces` lists it once), `s0, half, side, xc, head` (the start line), `top` /
+  `bottom` (trail parameters of the descent's ends), `level` (tread at the top), `drop` 90.9,
+  `length` (m of trail, top to bottom), `fall`, `hairpins: [{ s, x, turn, radius, banked }]`.
+- **Berms**: every switchback has one (`bermHeightFor` returns `SW_BERM` 0.6 m inside a
+  Sidewinder's core, `bermAllowed` 1), the ordinary berm table and bank physics, nothing new: 11
+  walls on the first, 33 on the three. A mountain's hairpins still have none. **Lower than a
+  pump track's 0.85 m on purpose**: the hillside falls away beyond a hairpin, and a rider who
+  overshot one at 8 m/s (half a radian off the line, nobody steering) was thrown 1.6 m up off a
+  0.85 m crest and wiped out landing at 5 hairpins of 33; at 0.7 m 2 of 33; at 0.6 m none, 1.0 m
+  of air at most (a mountain's bermless hairpin: 0.13 m). Measured 1.8 m up the wall at 9 m/s:
+  6.5 to 12.2 m/s^2 against the flat tread's 6. The autopilot and friends keep to the centre
+  line and still slow to about 4.5 m/s for each hairpin (`trailSpeed` knows nothing of banks);
+  a player riding wide has the wall. The fastest a person can carry a hairpin on its wall was
+  not measured. `berms.test.mjs` sets a Sidewinder's zone aside like a mountain's (its own
+  rides assume level ground beyond the wall); `sidewinder.test.mjs` rides these.
+- **Signs**: the hairpin warning signs as on a mountain (11 on the first, the way the autopilot
+  turns: tested), and a trailhead sign `TRAILHEAD_LEAD` 25 m past `head` (`trailheadSigns`,
+  kind `trailhead`, a tutorial-sized brown panel: a switchback pictogram, SIERRA SIDEWINDER,
+  "DOWNHILL · 300 FT", "BERM SWITCHBACKS"; the sixth column of the atlas's top row, `ATLAS_W` is
+  seven cells now, with the LONG STEEP sign in the seventh; solid through `signCollide`). `main.js` toasts at the trailhead ("Sierra
+  Sidewinder · 298 ft down in 0.9 mi · 11 switchbacks") and at the bottom.
+- **Look: Tahoe.** `granite(x, z)` is 1 on a Sidewinder's hillside. `biome` goes to
+  `GRANITE_BIOME` -3 there (all pines; `terrain.js` reads a biome that low as granite and paints
+  the ground pale grey, leaving the tread its warm dirt a fifth brighter: with the first tint
+  the tread vanished into the grit), `treeDensity` is 0.4 of the forest's, `openness` stays low
+  (grit, not meadow grass), `groundcover.js` drops most ferns and grass and adds two rocks a
+  cell, nearly half of them boulders. No new assets. `relief` is the height above the bottom,
+  so the haze thins at the top as on a mountain. No lake at the bottom (not built).
+- **Nothing else on it**: no rocks, roots, kickers, drops (`ordinary`), steep drops (`makeSteep`),
+  pump track or landmark inside it. Wildlife needs nothing new (habitat `mountain` by `relief`).
+- **Cost** (Low, software GL, at 844 x 390). With two friends: trailhead 209 draw calls and
+  1.12M triangles, mid-switchbacks 197 and 1.02M, a bermed hairpin 203 and 0.96M, a chute 194 and
+  0.94M, the bottom 204 and 0.92M. Solo: 152 and 0.97M, 157 and 0.90M (a mountain: 139 to 176 and
+  0.60 to 0.92M). `groundHeight` in Node: 2.6 microseconds in the zone, 1.4 on ordinary trail.
+- In scripts with `?course=sidewinder` use `__tf.placeAt(1)` (and `__tf.course`): after an edit
+  the dev server can hand `import('/src/world/land.js')` a second copy of the module that is
+  still on the endless course.
+- Not checked: frame rate, feel and sound on a phone; a person riding the chutes (only the
+  autopilot has); whether a 20% chute into an 8 m hairpin is fun or cruel in Skyline mode.
+  Redwood riders, who only steer, were measured headless with the autopilot's steering and no
+  slowing for bends: the whole descent within 0.08 m of the centre line at 10 and 13 mph, 0.14 m
+  at 15, and at 20 mph 1.4 m off at the worst (on a wall; off the tread 2% of the time), no
+  wipe-out at any of them.
 
 **Great lakes** (the owner, of the small lake: "I didn't feel like it was a lake. I thought it
 was just a river for a short stretch. Leave that as it is and add a new large lake to go around
@@ -678,16 +848,16 @@ speed; `land.js` `trailBerms` / `bermStrength` / `trailPumps` / `pumpCircuitAt` 
   tighter than 45 m; like sign chunks, a list never depends on how it was asked for). Across
   the trail it is one profile of `nearestTrail`'s `d` (on the outside of a bend the nearest
   point is unique): nothing 0.3 m inside the centre line, a parabola up to the crest 2.7 m out
-  (`BERM_W`; 0.85 m high is 29.5 degrees at the lip), 2.6 m down the back. `groundHeight` adds
+  (`BERM_W`; the 0.97 m tallest is 26 degrees at the lip: the profile is 0.75 parabola + 0.25 smoothstep, so the crest is eased a little and a rider riding over it is not thrown; the pure parabola gave 1.2 to 1.8 m of air at 8 m/s at these heights (raised from 0.85 / 29.5 degrees at the owner's "a little higher")), 2.6 m down the back. `groundHeight` adds
   it, so the mesh, the physics and the plants have one shape; it also writes `out.q` (0 none,
   0..1 up the wall, 1..2 down the back) and `out.b` (its height here).
 - **Which bends** (`bermHeightFor`): on the ordinary trail a real corner (25 degrees and more,
-  tighter than 32 m): four in five of those under 24 m, a third of the wider ones, 0.5 to
-  0.85 m high by tightness. In the first 31 km of z: 131 berms on the ordinary trail (58 on
+  tighter than 32 m): four in five of those under 24 m, a third of the wider ones, 0.6 to
+  0.97 m high by tightness. In the first 31 km of z: 131 berms on the ordinary trail (58 on
   bends under 20 m, 40 at 20 to 24 m, 33 wider; 61 left, 70 right), one every 250 m of
   ordinary trail, the first at s 481, 582, 674 (156 before the great lakes ironed five zones
   and the steep drops took their footprints: the one at s 320 is now a steep drop's run-up). Every bend of a pump track has one
-  (0.85 m). None before `BERM_START` (130 m: the tutorial stretch is as it was), beside water,
+  (0.98 m). None before `BERM_START` (130 m: the tutorial stretch is as it was), beside water,
   on a bridge, in a cabin's yard or in a steep drop's footprint (`bermAllowed`, from the place records: never call
   `bridgeOf` or anything else that samples the ground while a table is being built).
 - **A mountain's hairpins have none.** Its tread is level across by rule
@@ -842,8 +1012,10 @@ and poses, `world/traffic.js` draws; pinned by `tests/passersby.test.mjs` with
   of trail (a ranger every 2 km). Set up 50 to 210 m ahead, out of sight, and not where a trunk is.
 - **Lanes and passing**: everyone is a point (s, d) on the trail moving `dir * v` metres of trail
   (`trailAhead`). Oncoming and overtaking traffic keeps to the player's LEFT (oncoming people keep
-  to their own right; overtakers pass on the left), a group being caught to the right; lanes 1.8 to
-  2.05 m off the centre line (the friends ride at 0.55 +- 0.2). A sideways solver (`_solve`, every
+  to their own right; overtakers pass on the left), a group being caught to the right; lanes right on the edge of the
+  tread (the owner: "the hikers and what not should be right on the edge of the trail"): hikers
+  1.25 m (the tread's half width is 0.8), bikers, kids and onewheelers 1.35 to 1.4, overtakers
+  1.9 so they clear the player, rangers and waiting hikers 1.9 to 2.3 (`POST_LANE`) (the friends ride at 0.55 +- 0.2). A sideways solver (`_solve`, every
   0.06 s) takes the free d nearest the lane: free of everyone it will meet within 3 s by `CLEAR`
   1.5 m, of water, sign posts, cabins, landmarks, lookout rails and (in the game) trunks, looked
   up 2 + 1.2 v metres ahead. It brakes if nothing is free; the last word is a sideways push to
@@ -866,15 +1038,18 @@ and poses, `world/traffic.js` draws; pinned by `tests/passersby.test.mjs` with
   friends, heard only within `HEAR_DIST` (measured when due), cooldowns 20 s (ranger) and 12 s
   (karen). **Every spoken line is in `SHOUTS` in passersby.js**: the recording step reads those
   exact words. A recording is looked up under its own voice id, `STRANGER_VOICE` (`parkranger.ranger[variant]`,
-  `karen.karen[variant]`: not `ranger`, which is a rider character); until one exists the line returns `synth: true` and `main.js shout()`
-  plays `Sound.passer('shout' | 'scold')` under the subtitle `Park ranger: "..."` / `Hiker: "..."`.
+  `karen.karen[variant]`: not `ranger`, which is a rider character). **They are recorded**
+  (`parkranger.mp3`, `karen.mp3`, loaded on every ride: see Voices) and `main.js shout()` plays them
+  with `Sound.say` under the subtitle `Park ranger: "..."` / `Hiker: "..."`; while a sprite is not
+  decoded (or failed) the line returns `synth: true` and `Sound.passer('shout' | 'scold')` stands in.
+  Change a line in `SHOUTS` and its take must be recorded again (`tests/chatter.test.mjs` compares the texts).
   The greetings, whoops and bells are not chatter lines: a subtitle only if none is showing
   (`hud.sayUntil`), and `Sound.passer` (`whoop`, `yeehaw`, `hey`, `call`, `kid`, `bell`): a
   sawtooth through two vowel band-passes with a rise-fall contour and vibrato, a Doppler ratio from
   the closing speed, panned, low-passed with distance, through `duckBus`, `PASSER_GAP` 1.1 s apart.
   `tools/soundlevel.cjs` (`passers`): from 8 m at 7 m/s every cue lifts the mix from -18.0 to at
   most -17.0 dBFS, peaks 0.42 to 0.52 (the mix alone 0.44); a bell lifts the part over 2 kHz by
-  about 4 dB for a moment. **Nobody has heard any of it.**
+  about 4 dB for a moment (`soundlevel.cjs` does not play the recorded shouts). **Nobody has heard any of it.**
 - **Models** (`folk.js`, a `FolkKit` on critters.js `Kit` that also records a part per vertex):
   hiker 876 triangles, 19 bones (three hats, a visor, pack, fanny pack, clipboard, pole: scaled
   to nothing when not worn), walk cycle by distance walked (1.45 m a stride), wave, point, arms
@@ -912,7 +1087,7 @@ ground, and `groundcover.js` stretches a scanned rock or root mat over each one.
 part of the trail profile (`rawProfile`, listed by `trailDrops`) and get a log on the lip.
 Change a shape in one place only: `land.js`.
 
-**Riding switch is just riding** (the owner: "you should be able to go just as fast backwards. That is just riding switch"). The board has no front, so `BoardSim.step` writes its speed laws for "the way I am travelling" (`sw = travelSign`, `sa = sw * v`, lean toward the way of travel drives, the other way brakes) and mirrors them: the same top speed (about 25 mph), pushback (from 22 mph) and nosedive in either direction. The old `V_REVERSE_MAX` of 3.2 m/s is gone. Pinned by `tests/physics.test.mjs` (a steered switch ride against the forward one).
+**Riding switch is just riding** (the owner: "you should be able to go just as fast backwards. That is just riding switch"). The board has no front, so `BoardSim.step` writes its speed laws for "the way I am travelling" (`sw = travelSign`, `sa = sw * v`, lean toward the way of travel drives, the other way brakes) and mirrors them: the same pushback (from 22 mph), buzz (from 25) and nosedive (30 mph, 32 downhill, 28 uphill, the grade taken along the way of travel) in either direction. The old `V_REVERSE_MAX` of 3.2 m/s is gone. Pinned by `tests/physics.test.mjs` (a steered switch ride against the forward one).
 
 **Steep drops** (the owner: "there should be some spots where the other riders come to a stop at
 and contemplate going forward because the drop is so steep. Always a fun time."; `land.js`
@@ -939,8 +1114,11 @@ chute / roll-in on the ordinary trail, part of the trail profile (`rawProfile` a
   rocks or roots there.
 - **How it rides** (all of them, `tests/steepdrop.test.mjs`): at 3 and 6 m/s the wheel never leaves the
   ground; from about 8 m/s the lip throws 0.45 to 0.6 s of air that lands on the transition, 4.4 to
-  5.2 m/s of impact at 10 m/s and at most 6.1 flat out (`CRASH_IMPACT` is 6.2: it was tuned to
-  land, just); **a hop off the lip at 10 m/s is a wipe-out on about three in four** (0.8 to 0.9 s
+  5.2 m/s of impact at 10 m/s and at most 6.1 at 11.2 m/s, 25 mph (`CRASH_IMPACT` is 6.2: it was
+  tuned to land, just, when that was flat out); since the board goes to 30 mph, faster is a gamble:
+  held at 28 mph to the lip, 8 of 28 drops are wipe-outs, at 30 mph 7 (gently, with `cruise`; with
+  full lean held over the lip 6 and 20, the rest of those nosedives on the face). Not retuned:
+  the sign says to roll in slow; **a hop off the lip at 10 m/s is a wipe-out on about three in four** (0.8 to 0.9 s
   of air onto the flat). The sign says to roll in slow.
 - **Followers brake for it**: `steepSpeed(s)` in `physics.js` (folded into `trailSpeed`) is `V_ROLL`
   3.2 m/s from 1.5 m before the lip to the bottom, rising with distance at 1.6 m/s^2, Infinity
@@ -968,7 +1146,7 @@ chute / roll-in on the ordinary trail, part of the trail profile (`rawProfile` a
 Like 25 meter long steeps with ruts. Leave the ones you have though. That first one is a good intro
 one."; `land.js` `trailLongSteeps` / `trailLongSigns` / `rutHeight` / `inLongSteep`, `physics.js`
 `RUT_PULL` / `RUT_ALIGN`, `world/ruts.js`, pinned by `tests/longsteep.test.mjs`). A second kind of
-steep beside the short ones, which do not read it and did not move (28 in 31 km, 353, 1712, 2447,
+steep beside the short ones, which do not read it and did not move (26 in 31 km since the Sidewinder took two slots: 353, 1712, 2447,
 3253...: the test pins them).
 - **Shape**, in metres of trail from the lip (`t`, through an arc-length table in the record, `d.S`:
   the footprint is 160 m and not quite straight): 32 m of gentle climb (`LONG_CLIMB`), 8 m of level
@@ -1006,7 +1184,8 @@ steep beside the short ones, which do not read it and did not move (28 in 31 km,
   from 9 (the rider's own `SLOPE_HOLD` and drag; nothing changed in the physics for it). The lip
   throws no air below about 10.7 m/s. A hop at 9 or 11 m/s flies 0.6 to 0.8 s and lands on the
   face at 2 to 3 m/s (the face falls away under you: no crash). The risk is leaning down it: held
-  full lean from 9 m/s is a nosedive on every one. `CRASH_IMPACT`, `BANK_E`, `SIDE_PULL` and
+  full lean from 9 m/s reaches about 12.7 m/s at the bottom, through pushback, and noses over on 4 of
+  the 11 (`noseSpeed`: 32 mph downhill). `CRASH_IMPACT`, `BANK_E`, `SIDE_PULL` and
   `SLOPE_HOLD` are untouched.
 - **Where** (`makeLong`, by arithmetic on the place records and `smoothBase` alone, never the ground
   nor a landmark): one candidate per slot, never before `LONG_START` (1000), `LONG_SPACING` (1000 m)
@@ -1028,10 +1207,11 @@ steep beside the short ones, which do not read it and did not move (28 in 31 km,
   lip to the bottom), buddy.js `_ponder` (friends stop at the lip and say the dropWait / dropGo /
   dropCheer lines), passersby.js `steepLimit` (traffic at 3.2 m/s on the face) and main.js's chatter
   need nothing new. `trailSteepDrops` / `trailSteepSigns` list only the short ones (their tests key
-  on them). No traffic post stands in one (`postSpotOk`), wildlife keeps 10 m off its tread
+  on them). No traffic post stands in one (`postSpotOk`), no skills feature or its sign is built
+  within 20 m of its footprint (`skillplan.js`; four beyond 31 km moved for it), wildlife keeps 10 m off its tread
   (`blocked`, `inLongSteep`), no berms, rocks, roots, kickers or ledges in the footprint, and the
-  log and stakes at its lip are the short ones'. The LONG STEEP sign (`kind: 'longsteep'`, sixth
-  column of the sign atlas, now 6 cells wide: LONG / STEEP, RUTS, ROLL IN SLOW and a pictogram of
+  log and stakes at its lip are the short ones'. The LONG STEEP sign (`kind: 'longsteep'`, seventh
+  column of the sign atlas's top row, now 7 cells wide (`TOP` in signs.js): LONG / STEEP, RUTS, ROLL IN SLOW and a pictogram of
   a long face with two ruts) stands `LONG_SIGN_LEAD` 35 m of trail before the lip, its post solid.
 - **Cost** (software GL, at the first one): the strip is 1 draw call and 24k triangles (Low: 148
   calls and 0.70M on the face against 147 and 0.68M with it hidden; High 188 and 1.78M), receives
@@ -1043,6 +1223,140 @@ steep beside the short ones, which do not read it and did not move (28 in 31 km,
   copies now, and `surfaceHeight` has its own scratch object.
 - Not checked on a phone: how the ruts feel with a thumb on the stick, frame rate. Not built: loose
   rocks you can hit, a separate sound for the ruts.
+
+**Trail skills features** (the owner: "Should add the occasional mountain bike obstacle near the
+side of the trail. Seesaw, balance beam, etc. they are fun on onewheels too."; `world/skillplan.js`
+decides and is what the wheel rides, `world/skills.js` draws, pinned by `tests/skills.test.mjs`).
+Timber obstacles standing BESIDE the trail, an optional line: stay on the tread and you never meet
+one, steer off toward it and you roll up a ramp, along it and off the far end.
+- **Five kinds**, coming round in turn (`SKILL_KINDS`; where the next one finds no ground to stand
+  on, the slot takes the one after):
+
+  | Kind | What | Long | Wheel's width | High |
+  | --- | --- | --- | --- | --- |
+  | `seesaw` | a plank on a pivot: up the low end, it tips as the wheel crosses the middle | 6 m | 0.88 m | pivot 0.45 m |
+  | `skinny` | a balance beam on trestles, a ramp at each end | 13 m | 0.62 m (the beam is 0.44) | 0.5 m |
+  | `drop` | a ladder ramp up to a level deck that just ends | 8.4 m | 1.16 m | 0.7 m of air off the end |
+  | `log` | a log ride: a hewn log on cradles, a smaller log leaning on each end | 12 m | 0.52 m (the hewn strip is 0.4) | 0.52 m |
+  | `wave` | a wooden roller coaster: boardwalk over two humps, pumped like dirt rollers | 13.6 m | 1.06 m | 0.56 m |
+
+  Not built: a wall ride (the board rides a height field and the physics counts no bank over
+  `BANK_MAX`, 35 degrees), a gap (at low speed it is a pit), a rock garden (the tread has those).
+- **Where** (`makeSkill` / `trySite`): at most one per 520 m slot, the middle of each at a seeded
+  spot, `SKILL_SPACING` 430 m of trail parameter apart at the least, never before `SKILL_START`
+  (300 m). Its near edge stands `SKILL_OFFSET` 3.7 m off the centre line at its middle, running
+  straight alongside; no timber is nearer the centre line than `SKILL_CLEAR` 3.4 m (the tread is
+  0.8 m, a friend pulls over to 2.4, a sign post stands at 1.8). Never in a mountain's, a great
+  lake's or a Sidewinder's zone, on the level tread beside water or a cabin, in a pump track, within a steep drop's
+  footprint, at a bridge, under a power line, beside a berm, a warning sign, a ranger's post
+  (`postsBetween`) or where an animal is spawned (`faunaBetween`; hawks excepted), within 8 m of
+  water, 16 of a cabin, 10 of a landmark. **Unlike the steep drops' picker this one may sample
+  the ground**, because nothing reads a feature back: a feature does not change `groundHeight`,
+  the trail profile, `treeDensity` or any other record (checked by hashing them with and without: the ranger posts and the
+  animals of the first 31 km are where they were). The ground must lie near a straight line
+  between the feature's two ends (a hump of 0.2 m at most, a hollow of 0.35), within 0.12 m of it at
+  the ends, under 9% along and 23% across. In the first 31 km (43.4 km of trail): 36 of them,
+  one every 1.21 km of trail (493 m at the least, 2.6 km at the most, where a mountain, a great
+  lake or a Sidewinder fills the slots between): 10 seesaws, 6 skinnies, 9 drops, 8 logs, 3 waves. The first: seesaw
+  s 421 (the first meadow, the barn behind it), skinny 1898, drop 2698, log 3329, wave 6576.
+- **What the wheel rides** (`skillSurface`, asked by `land.js` `surfaceHeight` for anything
+  further than `SKILL_NEAR` 2.5 m from the centre line; it also writes `out.deck`). The deck is
+  `max(ground, line)`: the line is a straight baseline between the ground at the two ends plus the
+  kind's profile `h(u)`, and it runs on `EXT` 1.25 m beyond each end, down under the ground. So
+  along a feature the surface never steps (a ramp comes up out of the ground wherever the ground
+  happens to be; the test samples every 3 cm), and across it the edge is an edge. A ramp is a
+  straight grade (0.13 to 0.23) eased out over 1.3 to 1.6 m at the top: the top is the convex part,
+  what would throw a fast board. **The one step is the end of a drop**, and it only goes down
+  (a face of any length is climbed a kerb at a time by the step rule, from below).
+- **The seesaw has no state.** The plank's slope is a function of where the wheel is along it
+  (`seesawSlope`): +`SEESAW_T` 0.15 (near end down) before the pivot, turning over within
+  `SEESAW_TURN` 0.9 m either side of it, -0.15 beyond. So what the wheel rides is one fixed curve
+  (up to the pivot, over it, down), it works from either end and riding switch, and stopping on
+  the pivot balances it level. `skills.js` turns the drawn plank by the same function of the
+  player's position, so the plank is always under the board (the test holds the profile to
+  `pivot + slope * (u - pivot)` within 4 mm). With nobody on it, it settles with the end nearer
+  the player down, if they are lined up with it (within 2.2 m of its line, 14 m of its ends);
+  that is the picture only. A friend's or a passer-by's board would ride the same curve without
+  the plank moving for them; none ever goes there.
+- **The physics on a deck** (`physics.js`: `sim.deck` is the feature under the wheel, `sim.under`
+  the one under it at the last move):
+  1. Timber rides as tread (`onTrail` 1). The slope along is the deck's own line as if it were
+     wide (`skillWide`) and the slope across is none: a skinny is narrower than the 0.3 and 0.45 m
+     the slopes are measured over, and measured past its edges it read as a 35 degree bank.
+  2. Only the wave is pumped (`f.pump`); a ramp's down slope is not a roller.
+  3. **Onto timber from beside it, any rise is its edge, however low**: over `STEP_MAX` a wall,
+     under it a kerb. Without this the foot of a ramp met from the side (3 to 7 cm) was taken for
+     a slope and threw the board a metre up (a few centimetres in one step is metres per second:
+     the lesson of the bridge decks again). A board in the air that meets the edge below its top
+     has hit it just the same (it was 40 m/s of launch), and one that crosses the edge above its
+     top simply has the deck under it now.
+  4. **A wall has a direction**: what counts is the speed into it (`skillWall`), as with a trunk.
+     Over `CRASH_TREE` 3.2 m/s into it is a wipe-out (`rock`), under `GRAZE` 1.2 the board slides
+     along and is turned away, between them it bounces. Before this, brushing the side of a
+     skinny while running alongside it (having just fallen off it) was a wipe-out at any speed.
+  The rest is the engine's own: off the side is a fall to the ground (under `MIN_AIR_SPEED`
+  2.2 m/s the board is simply put down there, as off a bridge's side).
+- **How they ride** (every feature of the 31 km, `tests/skills.test.mjs`): at 3, 5 and 7 m/s,
+  on the line and 40% of the way to either edge, all are ridden on, over and off with no fall
+  and no wipe-out, the wheel on the timber (at most 0.05 m of float at 5 m/s, 0.05 to 0.13 at 7 over the top of a
+  ramp or a hump, 0.1 to 0.3 at 9; the test allows 0.1, 0.2 and, flat out, 0.45); the drop gives
+  0.7 m of air and lands at 3.8 to 4.4 m/s (`CRASH_IMPACT` is 6.2; the test allows 5.4); flat out
+  nothing is a wipe-out. A hop half way along lands. Coming on askew, or turning off the top,
+  is a drop to the ground (under 5 m/s of landing). 2,520 boards sent at them from all round at
+  2.5 to 10.5 m/s: none thrown. The wave: a neutral rider entering at 6 m/s leaves over 0.5 m/s
+  faster pumping than not. The autopilot and two friends ride past every one at 8 m/s: nobody
+  touches timber, no friend is ever more than 3.0 m from the centre line.
+- **Everything else keeps off**, each through its own one line: `forest.js` (no trunk within
+  1.2 m of the timber or of the lanes kept clear 7 m before and 8 m after it, `skillDistance`; no
+  bush within 2), `groundcover.js` (nothing on them), `fauna.js` `noGo` (no fleeing step onto
+  timber, `skillTimber`), `passersby.js` (nobody steps aside onto timber: their lanes reach
+  4.2 m out; no post within 6 m, which `skillplan.js` already sees to by keeping 24 m from the
+  posts). The sign: a brown SKILLS panel with a seesaw on it ("SIDE LINE", "RIDE OR PASS"),
+  1.8 m off the centre line on the feature's own side, `SKILL_SIGN_LEAD` 15 m of trail before it:
+  the sixth column of the sign atlas's second row (the last of `TUT_KINDS`; the Sidewinder's
+  trailhead sign has the cell above it), listed by `skillSigns`,
+  not in `trailSigns`; its post is the `Skills`' own collider (`skillCollide`, cause `sign`),
+  not `signCollide`'s. `onDeck` is true on their planks (not a log), so the bridge thump sounds.
+- **The search is cheap, what it asks of the rest is not.** A slot is laid out the first time
+  anything asks about it (a forest cell, the surface under a wheel), in that frame. Every site is
+  tested every 2 m first and every quarter metre after (the same tests in another order, so the
+  same answer): a slot's whole search is under 10 ms in Node, where testing every quarter metre
+  from the start was 60 for a slot with no room. What is left (20 to 60 ms for some slots,
+  about 10 as a rule) is other records being made for the first time a little earlier than the
+  game would have made them: a bridge's span two slots on (36 ms), a ranger's post (30 to 40).
+  Not measured in a browser.
+- **A wipe-out at one.** The friends come back along the trail and stand by on the tread; they do
+  not go to a rider lying beyond the timber (tested at every feature: nobody crashes, nobody on
+  timber, both stopped within 14 m). **The ragdoll falls through the timber**: `ragdoll.js`
+  lands on `groundHeight` (as it does through a bridge's deck), so a rider who comes off on top
+  of a skinny ends up lying under it. Seen in a screenshot; not fixed.
+- **Module cycle.** `land.js` imports `skillplan.js`, which imports `land.js`, `passersby.js` and
+  `fauna.js` (which import `land.js`): all used at call time only. A top-level `const` in any of
+  them computed from another's export would fail on import, loudly, in every test.
+- **Look.** Fresh-sawn timber, a good deal paler than the bridges (`TIMBER` in `skills.js`;
+  the same material, tinted): a weathered plank under the trees was the colour of the forest
+  floor. A short peg with an orange top stands either side of each way on (looks only). Cost on
+  Low (software GL, solo, shadow pass included, with and without `skills.group`): seen from the trail 14 m before it, a seesaw +6 draw calls and +1.3k triangles, a skinny +4 and +1.9k, a drop +4 and +2.4k, a log ride +4 and +2.0k, a wave +4 and +4.3k (two instanced meshes, boxes and logs, each drawn again into the shadow map; a seesaw's plank is a third); its sign +3 or 4 calls and under 60 triangles. Nothing when none is within 230 m. Whole frames there: 126 to 194 calls, 0.54M to 0.95M triangles. `surfaceHeight` costs what it did (one comparison on the tread; beyond 2.5 m a slot lookup, 0.07 microseconds).
+- Lessons:
+  1. A `dip` under the baseline at each end of the profile (so the ramp starts under the ground)
+     put a 0.34 slope and back within 0.8 m: a kicker at the foot of every ramp. The line now
+     simply runs on past its ends at the grade it has.
+  2. A ramp shaped as a smoothstep throws a board at 5 m/s (curvature 6h / r^2); a straight grade
+     with only its top eased does not until 8.
+  3. The first seesaw of the search tested fine and the tenth did not: where the ground stands
+     high beside one, its side is a kerb, not a wall. Tests of "the side is a wall" must look at
+     how tall the side is THERE.
+  4. A test rider that steers at a point ahead drifts off a narrow line on a side slope, and one
+     with too stiff a correction weaves off it at 7 m/s. `rideOver` heads along the feature and
+     turns toward its line by `4.2 / v` radians per metre off it.
+  5. A landing that the engine catches within 0.5 mm of the ground reports an impact of 0 (about
+     one in sixty: `grounded` is tested before the body has sunk in). It was there before; a
+     test must not ask for a least impact.
+- Not checked on a phone: whether a 0.6 m line can be held with a thumb stick (the test rider
+  holds it; the drop and the wave are wide for that reason), frame rate, the plank thump. Not
+  built: a dirt spur painted from the tread to each (it needs `out.d` and the terrain shader;
+  the sign, the pegs and the bare lanes are what there is), a toast for riding one clean, the
+  friends or anybody else riding them, a ragdoll that lies on the timber.
 
 **Jumping** is specified in the header of `physics.js` and pinned by `tests/jump.test.mjs`:
 a press on plain ground is a small hop; a press from 0.14 s before to 0.1 s after the wheel
@@ -1101,8 +1415,9 @@ file downloaded once; friends' files start after the player's own). Things learn
 - A fallen rider is not where their board stopped. Friends go to `rider.root.position`
   (the `body` argument of `Buddy.step`) and pull up short of it; going to the board had
   them standing on the player.
-- A friend can go faster than the player's board (`V_MAX`, `ASSIST`) and its `overload` is
-  cleared every step, or it could never get back in front of a rider who did not wait.
+- A friend gets `ASSIST` on top of its motor up to `V_MAX` (12.2 m/s, 27 mph) and its `overload` is
+  cleared every step, or it could never get back in front of a rider who did not wait. The
+  player's board goes to 30 mph before the nose drops, so a player holding over 27 mph leaves them.
   Friends ignore tread rocks and roots (`sim.obstacles = false`) and their planned falls
   are a timer (`FALL_EVERY`), never near water; they still hit trees and cabins.
 - A friend gets up without a fade: `Rider.endFall(seconds)` eases every joint from where

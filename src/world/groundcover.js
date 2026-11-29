@@ -6,7 +6,8 @@
 // nothing pops.
 
 import * as THREE from 'three';
-import { groundHeight, nearestTrail, treeDensity, biome, trailObstacles, trailDrops, trailLongSteeps, trailSteepDrops, trailX, trailHeading, waterAt, cabinDistance, signDistance, landmarkDistance, dirtDistance, TRAIL_HALF_WIDTH } from './land.js';
+import { groundHeight, nearestTrail, treeDensity, biome, granite, trailObstacles, trailDrops, trailLongSteeps, trailSteepDrops, trailX, trailHeading, waterAt, cabinDistance, signDistance, landmarkDistance, dirtDistance, TRAIL_HALF_WIDTH } from './land.js';
+import { skillDistance } from './skillplan.js';
 import { clamp, hash2i, makeRng, smoothstep, CellCache, deepestOverlap } from '../util.js';
 import { shared } from './env.js';
 import { patchLeafLighting, PUSH_GLSL } from './trees.js';
@@ -418,7 +419,8 @@ export class GroundCover {
     const solids = []; // x, z, r triples
 
     const dens = treeDensity(x0 + CELL / 2, z0 + CELL / 2);
-    const open = 1 - dens;
+    const gran = granite(x0 + CELL / 2, z0 + CELL / 2); // a Sidewinder's hillside: grit and boulders, little that grows
+    const open = (1 - dens) * (1 - 0.85 * gran);
     const bio = biome(x0 + CELL / 2, z0 + CELL / 2);
 
     /** Random spot in the cell at least minTrail from the trail centre (or null). Leaves the trail query in _nt. */
@@ -429,6 +431,7 @@ export class GroundCover {
       if (dirtDistance(x, z, _nt) < minTrail || waterAt(x, z) < 0.6 || cabinDistance(x, z) < 5.5) return null; // nor in the water, nor indoors
       if (Math.abs(_nt.d) < 4 && signDistance(x, z) < 0.9) return null; // nor round the foot of a warning sign
       if (landmarkDistance(x, z) < 0.6) return null; // nor inside a landmark or on its pad
+      if (skillDistance(x, z) < 0.3) return null; // nor under a skills feature, or in the lanes on and off it
       return v.set(x, groundHeight(x, z), z);
     };
     const yawQ = (yaw) => q.setFromAxisAngle(UP, yaw);
@@ -467,7 +470,7 @@ export class GroundCover {
 
     if (V.fern) {
       // ferns love the shade
-      const nFern = Math.round((6 + dens * 26) * d * (bio < 0.3 ? 1 : 0.6));
+      const nFern = Math.round((6 + dens * 26) * d * (bio < 0.3 ? 1 : 0.6) * (1 - 0.85 * gran));
       for (let i = 0; i < nFern; i++) {
         if (!spot(TRAIL_HALF_WIDTH + 0.6)) continue;
         v.y -= 0.02;
@@ -492,9 +495,9 @@ export class GroundCover {
       }
 
       // rocks: mostly small, the odd boulder
-      const nRock = rng() < 0.75 ? Math.floor(rng() * 3.2) : 0;
+      const nRock = (rng() < 0.75 ? Math.floor(rng() * 3.2) : 0) + (gran > 0.5 ? 2 : 0);
       for (let i = 0; i < nRock; i++) {
-        const size = rng() < 0.18 ? 1.3 + rng() * 1.7 : 0.25 + rng() * 0.6;
+        const size = rng() < 0.18 + 0.27 * gran ? 1.3 + rng() * 1.7 : 0.25 + rng() * 0.6;
         if (!spot(TRAIL_HALF_WIDTH + 0.35 + size * 0.6)) continue;
         const k = Math.floor(rng() * V.rock);
         v.y -= size * 0.08;

@@ -6,7 +6,7 @@
 // their shape and how they ride over the first 130 km, so that more than one site is checked.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BoardSim, RUT_ALIGN, RUT_PULL, V_ROLL, steepSpeed, trailSpeed } from '../src/rider/physics.js';
+import { BoardSim, RUT_ALIGN, RUT_PULL, V_PUSHBACK, V_ROLL, steepSpeed, trailSpeed } from '../src/rider/physics.js';
 import { Buddy } from '../src/rider/buddy.js';
 import { blocked } from '../src/world/fauna.js';
 import { steepLimit } from '../src/world/passersby.js';
@@ -37,9 +37,9 @@ function at(d, t, q = 0) {
 
 test('the short steep drops are exactly where they were', () => {
   const shorts = trailSteepDrops(0, END);
-  assert.equal(shorts.length, 28);
+  assert.equal(shorts.length, 26); // (as main has them: the Sidewinder took two slots)
   assert.deepEqual(shorts.slice(0, 4).map((d) => d.s), [353, 1712, 2447, 3253]);
-  assert.equal(trailSteepSigns(0, END).length, 28);
+  assert.equal(trailSteepSigns(0, END).length, 26);
   assert.ok(shorts.every((d) => d.kind === undefined), 'trailSteepDrops lists only the short ones');
 });
 
@@ -247,7 +247,7 @@ test('rolled in at 3 to 6 m/s it is ridden to the bottom with the wheel on the g
   console.log(`  coasting from the lip, at the bottom: from 3 m/s ${span(bottoms[3])}, from 6 ${span(bottoms[6])}, from 9 ${span(bottoms[9])} m/s`);
 });
 
-test('at speed: a hop off the lip lands on the face, and leaning hard down it ends in a nosedive', () => {
+test('at speed: a hop off the lip lands on the face, and leaning hard down it runs into pushback and now and then a nosedive', () => {
   let dives = 0;
   for (const d of longs) {
     for (const speed of [9, 11]) {
@@ -255,9 +255,14 @@ test('at speed: a hop off the lip lands on the face, and leaning hard down it en
       assert.equal(r.sim.crashed, false, `long steep at ${d.s}, hop at ${speed}: ${r.sim.crashCause}`);
       assert.ok(r.air > 0.4 && r.impact < 4.5, `long steep at ${d.s}: ${r.air.toFixed(2)} s of air, landing at ${r.impact.toFixed(1)} m/s`);
     }
-    if (send(d, 9, { lean: 1 }).sim.crashCause === 'nosedive') dives++;
+    const hard = send(d, 9, { lean: 1 });
+    if (hard.sim.crashCause === 'nosedive') dives++;
+    else {
+      assert.equal(hard.sim.crashed, false, `long steep at ${d.s}, full lean: ${hard.sim.crashCause}`);
+      assert.ok(hard.vBottom > V_PUSHBACK, `long steep at ${d.s}: full lean down it, ${hard.vBottom.toFixed(1)} m/s at the bottom`);
+    }
   }
-  assert.ok(dives >= longs.length - 1, `${dives} of ${longs.length} nosedives leaning hard down the face`);
+  console.log(`  leaning hard down the face from 9 m/s: ${dives} of ${longs.length} nosedives`);
 });
 
 /** A board in rut `ri` 6 m down the face at `v`, steering `steer` from the start: how far before it is out. */

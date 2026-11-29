@@ -40,8 +40,8 @@ test('the first great lake is 3.6 km in, they come round every 6.2 km, and nothi
   assert.equal(first.s0, 7 * PLACE_PERIOD);
   assert.deepEqual(LAKES.map((l) => l.k).slice(0, 4), [7, 19, 31, 43]);
   assert.equal(LAKES.length, 13);
-  // slots 1 to 6 are what they always were (the first mountain is the second place)
-  assert.deepEqual([1, 2, 3, 4, 5, 6, 8, 13].map((k) => placeAt(k).type), ['meadow', 'mountain', 'stream', 'lake', 'cabin', 'river', 'mountain', 'meadow']);
+  // slots 1 to 6 are what they always were (the first mountain is the second place); slots 8 and 9 are the Sidewinder (tests/sidewinder.test.mjs)
+  assert.deepEqual([1, 2, 3, 4, 5, 6, 8, 9, 10, 13, 14].map((k) => placeAt(k).type), ['meadow', 'mountain', 'stream', 'lake', 'cabin', 'river', 'sidewinder', 'sidewinder', 'lake', 'meadow', 'mountain']);
   assert.equal(placeAt(2).s0, 1040);
   for (const l of LAKES) {
     for (const f of ['s0', 'xc', 'bulge', 'len', 'level', 'water', 'depth']) assert.ok(Number.isFinite(l[f]), `lake at ${l.s0}: ${f}`);

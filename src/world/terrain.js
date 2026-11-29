@@ -235,6 +235,12 @@ vec4 owHeightBlend(vec4 w, vec4 h) {
     // worn centre line of the tread is a touch paler and smoother
     float worn = ribbon * (1.0 - smoothstep(0.0, 0.5, td));
     col *= 1.0 + 0.12 * worn;
+    // a Sidewinder's hillside (land.js granite, carried as a biome far below the noise's range):
+    // pale decomposed granite, greyer and lighter than forest dirt, the tread palest of all
+    float granite = smoothstep(-1.3, -2.6, vLand.z);
+    // (off the tread only: the tread keeps its own warm dirt, a little brighter, so it still reads at a glance)
+    col = mix(col, vec3(dot(col, vec3(0.3333))) * vec3(1.02, 1.0, 0.95) + 0.02, granite * 0.66 * (1.0 - tread));
+    col *= 1.0 + 0.2 * granite * tread;
     diffuseColor.rgb *= col;
 
     vec3 nb = n0.xyz * b.x + n1.xyz * b.y + n2.xyz * b.z + n3.xyz * b.w;

@@ -35,6 +35,7 @@
 
 import { cabinDistance, groundHeight, landmarkDistance, landmarkOpen, nearestTrail, pumpCircuitAt, steepAhead, trailLongSteeps, trailPumps, trailSteepDrops, placeAt, PLACE_PERIOD, signDistance, surfaceHeight, trailAhead, trailBridges, trailCurvature, trailDX, trailHeight, trailLength, trailX, waterAt } from './land.js';
 import { RIDER_SPACE } from '../rider/buddy.js';
+import { skillDistance, skillTimber } from './skillplan.js';
 import { clamp, damp, hash2i, makeRng, smoothstep, wrapAngle } from '../util.js';
 
 export const START = 400; // m of trail from the start before anyone is met (the tutorial signs' stretch)
@@ -60,12 +61,12 @@ const NARROW = 1.4; // m: a lane narrower than this cannot be passed in: wait sh
  * (null: walking, no limit); weight: share of the encounters.
  */
 export const KINDS = {
-  hiker: { weight: 0.3, speed: [1.15, 1.5], group: [1, 3], gap: [1.9, 2.6], modes: ['oncoming', 'ahead'], lane: 1.8, aside: 2.5, latV: 1.1, accel: 1.2, brake: 3, grip: null, label: 'Hiker' },
-  biker: { weight: 0.3, speed: [5.5, 8.5], group: [1, 2], gap: [4.5, 6.5], modes: ['oncoming', 'ahead', 'overtake'], lane: 1.9, latV: 2, accel: 1.8, brake: 4, grip: [2.6, 6.2], label: 'Biker' },
-  onewheel: { weight: 0.25, speed: [11.2, 12.4], group: [1, 2], gap: [7, 10], modes: ['oncoming', 'overtake'], lane: 2.0, latV: 2.4, accel: 2.6, brake: 4.5, grip: [2.9, 7.5], label: 'Onewheeler' },
-  kids: { weight: 0.15, speed: [3.2, 5.5], group: [3, 5], gap: [1.7, 2.8], modes: ['oncoming', 'ahead', 'overtake'], lane: 2.05, latV: 1.4, accel: 1.5, brake: 3.5, grip: [1.9, 4.5], label: 'Kid' },
+  hiker: { weight: 0.3, speed: [1.15, 1.5], group: [1, 3], gap: [1.9, 2.6], modes: ['oncoming', 'ahead'], lane: 1.25, aside: 1.9, latV: 1.1, accel: 1.2, brake: 3, grip: null, label: 'Hiker' },
+  biker: { weight: 0.3, speed: [5.5, 8.5], group: [1, 2], gap: [4.5, 6.5], modes: ['oncoming', 'ahead', 'overtake'], lane: 1.35, latV: 2, accel: 1.8, brake: 4, grip: [2.6, 6.2], label: 'Biker' },
+  onewheel: { weight: 0.25, speed: [11.2, 12.4], group: [1, 2], gap: [7, 10], modes: ['oncoming', 'overtake'], lane: 1.4, latV: 2.4, accel: 2.6, brake: 4.5, grip: [2.9, 7.5], label: 'Onewheeler' },
+  kids: { weight: 0.15, speed: [3.2, 5.5], group: [3, 5], gap: [1.7, 2.8], modes: ['oncoming', 'ahead', 'overtake'], lane: 1.4, latV: 1.4, accel: 1.5, brake: 3.5, grip: [1.9, 4.5], label: 'Kid' },
   // a park ranger standing by the trail (not from the director: placed in the world, see postAt)
-  ranger: { weight: 0, speed: [0, 0], group: [1, 1], gap: [0, 0], modes: ['post'], lane: 2.9, latV: 0.8, accel: 1, brake: 3, grip: null, label: 'Park ranger' }, // (not 'Ranger': that is a rider)
+  ranger: { weight: 0, speed: [0, 0], group: [1, 1], gap: [0, 0], modes: ['post'], lane: 2.0, latV: 0.8, accel: 1, brake: 3, grip: null, label: 'Park ranger' }, // (not 'Ranger': that is a rider)
 };
 export const KIND_NAMES = Object.keys(KINDS);
 export const P_KAREN = 0.25; // of hiker groups, led by one who will tell you off
@@ -78,7 +79,7 @@ const P_RANGER = 0.55; // a ranger in a cell (most tries are turned down by the 
 const P_WAITING_KAREN = 0.12;
 const P_TRUCK = 0.5; // a ranger's truck parked on the shoulder, where there is room for it
 const POST_SEED = 60913;
-const POST_LANE = [3.5, 3.8]; // m off the centre line (2.7 to 3 m off the tread): far enough out for the traffic to pass between them and the riders
+const POST_LANE = [1.9, 2.3]; // m off the centre line (2.7 to 3 m off the tread): far enough out for the traffic to pass between them and the riders
 const POST_SPAWN = [50, 210]; // m of trail ahead of the player in which a post is set up (out of sight)
 
 // Shouting at the rider. Every spoken line of the strangers is here, by event key, in one table:
@@ -200,6 +201,7 @@ function spotFree(s, d, x, z, trees) {
   if (signDistance(x, z) < 0.55) return false;
   if (cabinDistance(x, z) < 7) return false;
   if (landmarkDistance(x, z) < 1.2) return false;
+  if (skillTimber(x, z) < 0.7) return false; // nor on a skills feature's timber (their lanes reach as far out as it stands)
   const p = placeAt(Math.round(z / PLACE_PERIOD));
   if (p && p.type === 'mountain' && Math.abs(d) > LOOKOUT_LANE && Math.hypot(x - p.lx, z - p.lz) < 24) return false;
   if (trees && trees.collide(x, z, 0.32, _hit)) return false;
@@ -256,6 +258,7 @@ function postSpotOk(s, d, clear = 0) {
   if (pumpCircuitAt(x, z, 6)) return false;
   if (landmarkDistance(x, z) < 8 + clear || landmarkOpen(x, z) < 0.6) return false;
   if (signDistance(x, z) < 2 + clear) return false;
+  if (skillDistance(x, z) < 6 + clear) return false; // (skillplan.js keeps its features 24 m from a post: this is for a rule that changes)
   const p = placeAt(Math.round(z / PLACE_PERIOD));
   if (p && p.type === 'mountain' && Math.hypot(x - p.lx, z - p.lz) < 40) return false;
   const h = groundHeight(x, z);
@@ -453,7 +456,7 @@ export class Passersby {
     }
     const n = mode === 'post' ? 1 : opts.count ?? Math.round(this._pick([K.group[0] - 0.49, K.group[1] + 0.49]));
     const side = post ? post.side : (mode === 'ahead' ? -1 : 1) * pdir; // the player's left (+x heading +s), or right for a group being caught
-    const lane = post ? Math.abs(post.d) : mode === 'post' ? (POST_LANE[0] + POST_LANE[1]) / 2 : K.lane;
+    const lane = post ? Math.abs(post.d) : mode === 'post' ? (POST_LANE[0] + POST_LANE[1]) / 2 : mode === 'overtake' ? Math.max(K.lane, 1.9) : K.lane; // (an overtaker goes round the player: wide enough to clear them)
     const e = { id: NEXT_ID++, kind, mode, side, pdir, lane, post, truck: null, members: [] };
     const v0 = mode === 'post' ? 0 : this._pick(K.speed);
     const karen = kind === 'hiker' && (mode === 'post' || (opts.karen ?? this.rng() < P_KAREN));

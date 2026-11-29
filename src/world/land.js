@@ -3,6 +3,8 @@
 // position so physics, meshing and object placement all agree and the world is endless.
 
 import { clamp, makeNoise2D, makeRng, hash2i, smoothstep } from '../util.js';
+import { SW_HALF, SW_CORE, SW_A, SW_P, SW_ZIG, SW_LINE, SW_DROP, sidewinderProfile, profileAt } from './sidewinder.js';
+import { skillSurface, skillDeckAt, SKILL_NEAR } from './skillplan.js'; // (a cycle: that file reads this one, at call time only)
 
 const SEED = 20261;
 const nA = makeNoise2D(SEED + 1);
@@ -64,9 +66,13 @@ const MTN_STEP = 0.5; // spacing of the height table
 const MTN_ZIG = [130, 250]; // the zigzag is whole inside the first radius and gone by the second
 const MTN_LINE = [150, 250]; // likewise the ironing of the line it swings about
 const MTN_WHOLE = Math.min(MTN_ZIG[0], MTN_LINE[0]); // inside this the trail is the plain zigzag
+// The numbers a zone's zigzag is laid out with, carried by its record as `g`: a mountain's, and
+// the Sidewinder's (a downhill of the same construction with a tighter pitch: see "Sidewinder" below).
+const MTN_G = { half: MTN_HALF, core: MTN_CORE, A: MTN_A, W: MTN_W, zig: MTN_ZIG, line: MTN_LINE, whole: MTN_WHOLE };
+const SW_G = { half: SW_HALF, core: SW_CORE, A: SW_A, W: (2 * Math.PI) / SW_P, zig: SW_ZIG, line: SW_LINE, whole: Math.min(SW_ZIG[0], SW_LINE[0]) };
 const mountains = new Map();
 // (PLACE_ORDER is declared with the places below; this is only called once the module has loaded)
-const isMountainSlot = (k) => k >= 1 && PLACE_ORDER[(k - 1) % PLACE_ORDER.length] === 'mountain';
+const isMountainSlot = (k) => k >= 1 && PLACE_ORDER[(k - 1) % PLACE_ORDER.length] === 'mountain' && swOfSlot(k) < 0;
 
 // 1 inside r = a, 0 beyond r = b, with no kink at either end (a kink in the trail's line is a
 // bend of a few metres' radius: the first version had one where the zigzag began)
@@ -90,25 +96,27 @@ const wiggleDX = (z) => TA[2] * TK[2] * Math.cos(z * TK[2] + TP[2]) + TA[3] * TK
  */
 function mtnLine(m, z) {
   const r = Math.abs(z - m.s0);
-  return r <= MTN_LINE[0] ? sweepX(z) : sweepX(z) + (1 - ease(MTN_LINE[0], MTN_LINE[1], r)) * wiggleX(z);
+  const line = m.g.line;
+  return r <= line[0] ? sweepX(z) : sweepX(z) + (1 - ease(line[0], line[1], r)) * wiggleX(z);
 }
 let _mdx = 0;
 /** The trail on a mountain: returns x and leaves dx/dz in _mdx (one pass: the hot path of nearestOnMountain). */
 function mtnTrail(m, z) {
+  const g = m.g;
   const dz = z - m.s0;
   const r = Math.abs(dz);
-  const c = Math.cos(MTN_W * dz);
-  const sn = Math.sin(MTN_W * dz);
-  if (r <= MTN_WHOLE) {
-    _mdx = sweepDX(z) - m.side * MTN_A * MTN_W * sn;
-    return sweepX(z) + m.side * MTN_A * c;
+  const c = Math.cos(g.W * dz);
+  const sn = Math.sin(g.W * dz);
+  if (r <= g.whole) {
+    _mdx = sweepDX(z) - m.side * g.A * g.W * sn;
+    return sweepX(z) + m.side * g.A * c;
   }
   const sg = dz < 0 ? -1 : 1;
-  const w1 = 1 - ease(MTN_LINE[0], MTN_LINE[1], r);
-  const ea = ease(MTN_ZIG[0], MTN_ZIG[1], r);
+  const w1 = 1 - ease(g.line[0], g.line[1], r);
+  const ea = ease(g.zig[0], g.zig[1], r);
   const wig = wiggleX(z);
-  _mdx = sweepDX(z) + w1 * wiggleDX(z) - easeD(MTN_LINE[0], MTN_LINE[1], r) * sg * wig + m.side * MTN_A * (easeD(MTN_ZIG[0], MTN_ZIG[1], r) * sg * c - ea * MTN_W * sn);
-  return sweepX(z) + w1 * wig + m.side * MTN_A * ea * c;
+  _mdx = sweepDX(z) + w1 * wiggleDX(z) - easeD(g.line[0], g.line[1], r) * sg * wig + m.side * g.A * (easeD(g.zig[0], g.zig[1], r) * sg * c - ea * g.W * sn);
+  return sweepX(z) + w1 * wig + m.side * g.A * ea * c;
 }
 const mtnTrailX = mtnTrail;
 function mtnTrailDX(m, z) {
@@ -120,7 +128,7 @@ function mountain(k) {
   let m = mountains.get(k);
   if (!m) {
     const s0 = k * PLACE_PERIOD;
-    m = { k, s0, xc: sweepX(s0), side: hash2i(k, 733, SEED) & 1 ? 1 : -1 };
+    m = { k, s0, g: MTN_G, xc: sweepX(s0), side: hash2i(k, 733, SEED) & 1 ? 1 : -1 };
     // the lookout: the hairpin on the crest (the line it swings about is seldom square to z, so not quite at s0)
     let lz = s0;
     for (let i = 0; i < 6; i++) {
@@ -162,11 +170,15 @@ function mountain(k) {
   }
   return m;
 }
-/** The mountain whose zone holds world z (or trail parameter s), or null. */
+/**
+ * The zone of switchbacks that holds world z (or trail parameter s), or null: a mountain, or a
+ * Sidewinder (`m.sw` is set on those). Both are laid out by the numbers in `m.g`.
+ */
 function mountainAt(z) {
   const k = Math.round(z / PLACE_PERIOD);
-  if (!isMountainSlot(k) || Math.abs(z - k * PLACE_PERIOD) >= MTN_HALF) return null;
-  return mountain(k);
+  if (isMountainSlot(k)) return Math.abs(z - k * PLACE_PERIOD) >= MTN_HALF ? null : mountain(k);
+  const n = swOfSlot(k);
+  return n < 0 || !inSidewinder(n, z) ? null : sidewinder(n);
 }
 /**
  * 1 across the width the trail uses, falling to 0 beyond the hairpins at either end of the
@@ -177,12 +189,12 @@ function mtnBand(m, x, z) {
   // (measured from the line the zigzag swings about, not from xc: toward the foot that line
   // bends away to meet the wander, and a band that stayed put left the outer hairpins hanging
   // off its edge, the hills showing through under them at 25% and more)
-  const t = (Math.abs(x - mtnLine(m, z)) - (MTN_A + MTN_SHOULDER)) / MTN_TAPER;
+  const t = (Math.abs(x - mtnLine(m, z)) - (m.g.A + MTN_SHOULDER)) / MTN_TAPER;
   return t <= 0 ? 1 : t >= 1 ? 0 : Math.pow(1 - t, 2.2);
 }
 /** Height of the face above the near foot at z. */
 function mtnFace(m, z) {
-  const u = (z - m.s0 + MTN_HALF) / MTN_STEP;
+  const u = (z - m.s0 + m.g.half) / MTN_STEP;
   const last = m.H.length - 1;
   if (u <= 0) return 0;
   if (u >= last) return m.H[last];
@@ -196,11 +208,162 @@ function mtnFace(m, z) {
  * `bumps` the part of it kept so the face is not a ruled surface.
  */
 function mtnGround(m, x, z, hills, bumps) {
+  if (m.sw) return swGround(m, x, z, hills, bumps);
   const band = mtnBand(m, x, z);
   if (band <= 0) return hills;
   const flat = ease(MTN_CORE, MTN_HALF, Math.abs(z - m.s0));
   const far = z > m.s0 ? m.drop : 0; // each side is measured from its own foot, so the face is back to nothing at both ends
   return hills + band * (flat * (m.foot + far + bumps - hills) + mtnFace(m, z) - far);
+}
+
+// --- Sidewinder: a real downhill (the Sierra Sidewinder Trail near South Lake Tahoe), rebuilt
+// from its GPX track as a zone of switchbacks that only goes down. See sidewinder.js for what is
+// taken from the track, and CLAUDE.md, "Sidewinder", before changing anything here.
+//
+// It is a mountain's zigzag with a tighter pitch (SW_G), two slots of the place rotation long,
+// its middle on the boundary between them. Its face is not a climb and a descent but the real
+// track's elevation against distance, stretched over the length of the trail through the zone:
+// level at the top, benches, chutes, 90.9 m lower at the bottom. The land does not come back up:
+// everything beyond the zone lies lower by `fall` (the datum, below), which is part of
+// baseHeight, so every place, pad and water level further on is simply built that much lower.
+//
+// Which ride it is (`course`): on the endless trail a Sidewinder takes slots 8 and 9, then 32
+// and 33, ... (every fourth mountain and the stream after it; the first is 4 km in). The Sidewinder
+// ride is the same world with one more at the very start, in slots 1 and 2.
+export const COURSES = ['endless', 'sidewinder'];
+let course = 'endless';
+const SW_FIRST = 8;
+const SW_EVERY = 24;
+/** Choose the ride. Call it before anything has sampled the world (boot does; a change of course reloads the page). */
+export function setCourse(name) {
+  if (!COURSES.includes(name)) name = 'endless';
+  if (name === course) return;
+  if (places.size || profileBlocks.size || sidewinders.size || mountains.size || landmarks.size || steeps.size || longs.size) throw new Error('setCourse: the world has already been sampled');
+  course = name;
+}
+export const getCourse = () => course;
+/** The first of the two slots of Sidewinder n (0, 1, 2 ...). */
+const swSlot = (n) => (course !== 'sidewinder' ? SW_FIRST + n * SW_EVERY : n === 0 ? 1 : SW_FIRST + (n - 1) * SW_EVERY);
+/** Which Sidewinder slot k belongs to, or -1. */
+function swOfSlot(k) {
+  const extra = course === 'sidewinder' ? 1 : 0;
+  if (extra && (k === 1 || k === 2)) return 0;
+  const r = k - SW_FIRST;
+  if (r < 0) return -1;
+  const i = r % SW_EVERY;
+  return i > 1 ? -1 : (r - i) / SW_EVERY + extra;
+}
+const swMiddle = (n) => (swSlot(n) + 0.5) * PLACE_PERIOD;
+const inSidewinder = (n, z) => Math.abs(z - swMiddle(n)) < SW_HALF;
+const sidewinders = new Map();
+const swFalls = [0]; // swFalls[n]: how far the land lies below where it began, before Sidewinder n
+function swBefore(n) {
+  while (swFalls.length <= n) swFalls.push(swFalls[swFalls.length - 1] + sidewinder(swFalls.length - 1).fall);
+  return swFalls[n];
+}
+/** Sidewinder n: where it stands, the height of its tread along z and the fall of the land it leaves behind it. */
+function sidewinder(n) {
+  let m = sidewinders.get(n);
+  if (m) return m;
+  const k = swSlot(n);
+  const s0 = (k + 0.5) * PLACE_PERIOD;
+  m = { k, n, s0, g: SW_G, sw: true, xc: sweepX(s0), side: hash2i(k, 739, SEED) & 1 ? 1 : -1 };
+  // the lie of the land at the top and at the bottom (the hills alone, low-passed as the tread's profile has them)
+  const foot = (s) => {
+    let h = 0;
+    for (let i = -4; i <= 4; i++) h += PROFILE_W[i + 4] * hills(mtnTrail(m, s + i * 10), s + i * 10);
+    return h;
+  };
+  m.foot = foot(s0 - (SW_CORE + SW_HALF) / 2);
+  // metres of trail from the top of the descent, against z
+  const cells = Math.round((2 * SW_HALF) / MTN_STEP);
+  const L = (m.L = new Float32Array(cells + 1));
+  for (let i = 0; i < cells; i++) {
+    const z = s0 - SW_HALF + (i + 0.5) * MTN_STEP;
+    const dx = mtnTrailDX(m, z);
+    L[i + 1] = L[i] + (Math.abs(z - s0) < SW_CORE ? Math.sqrt(1 + dx * dx) * MTN_STEP : 0);
+  }
+  m.length = L[cells];
+  // the tread: the real track's elevation at the same fraction of the way down
+  const prof = sidewinderProfile(m.length);
+  const H = (m.H = new Float32Array(cells + 1));
+  for (let i = 0; i <= cells; i++) H[i] = profileAt(prof, L[i] / m.length);
+  // The land either side of the zone falls by the same amount, but as one smooth hillside (the
+  // tread's height low-passed over 140 m of z): the terraces are the trail's, not the valley's.
+  // At the bottom it meets the lie of the land there, so the fall is the drop less what the
+  // hills do between the two ends.
+  m.fall = -SW_DROP + m.foot - foot(s0 + (SW_CORE + SW_HALF) / 2);
+  const S = (m.S = new Float32Array(cells + 1));
+  const W = Math.round(70 / MTN_STEP);
+  let sum = 0;
+  for (let j = -W; j <= W; j++) sum += H[Math.max(0, j)];
+  for (let i = 0; i <= cells; i++) {
+    S[i] = (sum / (2 * W + 1)) * (m.fall / -SW_DROP);
+    sum += H[Math.min(cells, i + W + 1)] - H[Math.max(0, i - W)];
+  }
+  S[cells] = m.fall;
+  sidewinders.set(n, m);
+  if (sidewinders.size > 4) sidewinders.delete(sidewinders.keys().next().value);
+  return m;
+}
+const swTable = (m, T, z) => {
+  const u = (z - m.s0 + SW_HALF) / MTN_STEP;
+  const last = T.length - 1;
+  if (u <= 0) return T[0];
+  if (u >= last) return T[last];
+  const i = Math.floor(u);
+  return T[i] + (T[i + 1] - T[i]) * (u - i);
+};
+/**
+ * How far the lie of the land at z is below where it began: the falls of every Sidewinder
+ * behind, and of the one z is in. A function of z alone, and 0 before the first.
+ */
+function datum(z) {
+  const first = (SW_FIRST + 0.5) * PLACE_PERIOD - SW_HALF;
+  let n;
+  if (course === 'sidewinder') {
+    if (z <= 1.5 * PLACE_PERIOD - SW_HALF) return 0;
+    n = z < first ? 0 : 1 + Math.floor((z - first) / (SW_EVERY * PLACE_PERIOD));
+  } else {
+    if (z <= first) return 0;
+    n = Math.floor((z - first) / (SW_EVERY * PLACE_PERIOD));
+  }
+  if (z >= swMiddle(n) + SW_HALF) return swBefore(n + 1);
+  return swBefore(n) + swTable(sidewinder(n), sidewinder(n).S, z);
+}
+/**
+ * The ground with a Sidewinder on it (as mtnGround): across the width the trail uses the hills
+ * are pressed flat and the ground is the tread's own height at that z, so the tread lies on the
+ * hillside; beyond the band it is the hills on the smooth hillside (`base`, datum and all).
+ */
+function swGround(m, x, z, base, bumps) {
+  const band = mtnBand(m, x, z);
+  if (band <= 0) return base;
+  const flat = ease(SW_CORE, SW_HALF, Math.abs(z - m.s0));
+  return base + band * flat * (m.foot + swBefore(m.n) + swTable(m, m.H, z) + bumps - base);
+}
+/** Each hairpin of a Sidewinder, top to bottom: { s, x, turn: 'left' | 'right' (as the rider turns), radius, banked }. */
+function swHairpins(m) {
+  const out = [];
+  let prev = mtnTrailDX(m, m.s0 - SW_HALF);
+  for (let z = m.s0 - SW_HALF + 0.5; z <= m.s0 + SW_HALF; z += 0.5) {
+    const dx = mtnTrailDX(m, z);
+    if (dx * prev < 0) {
+      let a = z - 0.5;
+      let b = z;
+      for (let i = 0; i < 24; i++) {
+        const c = (a + b) / 2;
+        if (mtnTrailDX(m, c) * prev > 0) a = c;
+        else b = c;
+      }
+      const radius = 1 / trailCurvature(a);
+      // (heading +z, +x is on the rider's left: dx going from + to - is a turn to the right)
+      // every one is a berm: `banked` is what a banked-turn builder reads (see CLAUDE.md "Sidewinder")
+      if (radius < 30) out.push({ s: a, x: mtnTrail(m, a), turn: prev > 0 ? 'right' : 'left', radius, banked: true });
+    }
+    if (dx !== 0) prev = dx;
+  }
+  return out;
 }
 
 // --- Great lakes: a large lake lying ACROSS the route, which the trail rides round the end of.
@@ -426,6 +589,8 @@ export function trailGreatLakes(s0, s1, out = []) {
 export function relief(x, z) {
   const m = mountainAt(z);
   if (!m) return 0;
+  // (a Sidewinder: how far above its bottom, so the haze thins at the top as on a mountain)
+  if (m.sw) return (swTable(m, m.H, z) + SW_DROP) * mtnBand(m, x, z) * ease(SW_CORE, SW_HALF, Math.abs(z - m.s0));
   return mtnFace(m, z) * mtnBand(m, x, z);
 }
 
@@ -667,7 +832,10 @@ export function wanderOnly(a, b) {
   for (let k = Math.round((a - MTN_HALF) / PLACE_PERIOD); k * PLACE_PERIOD - MTN_HALF <= b; k++) {
     if (isMountainSlot(k) && k * PLACE_PERIOD + MTN_HALF > a) return false;
   }
-  return true;
+  // (nor a Sidewinder's: a and b are tens of metres apart, so the ends will do)
+  const na = swOfSlot(Math.round(a / PLACE_PERIOD));
+  const nb = swOfSlot(Math.round(b / PLACE_PERIOD));
+  return !(na >= 0 && inSidewinder(na, a)) && !(nb >= 0 && inSidewinder(nb, b));
 }
 /** Curvature of the trail's centre line at parameter s (1/m: one over the radius of the bend). */
 export function trailCurvature(s) {
@@ -715,11 +883,13 @@ const _cand = [0, 0, 0, 0, 0];
  * hairpin if it never does) and each is refined; the nearer wins.
  */
 function nearestOnMountain(m, x, z, out) {
-  const lo = m.s0 - MTN_HALF;
-  const hi = m.s0 + MTN_HALF;
+  const g = m.g;
+  const MTN_W = g.W;
+  const lo = m.s0 - g.half;
+  const hi = m.s0 + g.half;
   let n = 0;
-  const amp = MTN_A * ease(MTN_ZIG[0], MTN_ZIG[1], Math.abs(z - m.s0));
-  if (amp > MTN_A * 0.6) {
+  const amp = g.A * ease(g.zig[0], g.zig[1], Math.abs(z - m.s0));
+  if (amp > g.A * 0.6) {
     const phi = MTN_W * (z - m.s0);
     const a = Math.acos(Math.max(-1, Math.min(1, ((x - mtnLine(m, z)) * m.side) / amp)));
     const turn = Math.round(phi / (2 * Math.PI)) * 2 * Math.PI;
@@ -728,7 +898,7 @@ function nearestOnMountain(m, x, z, out) {
     _cand[1] = m.s0 + (turn + a) / MTN_W;
     _cand[2] = m.s0 + (phi < turn ? turn - 2 * Math.PI + a : turn + 2 * Math.PI - a) / MTN_W;
     _cand[3] = z; // (the crossings are only exact for the whole zigzag about a straight line)
-    n = Math.abs(z - m.s0) <= MTN_WHOLE - 30 ? 3 : 4;
+    n = Math.abs(z - m.s0) <= g.whole - 30 ? 3 : 4;
   } else {
     // at the foot, where the zigzag is dying away: look along the trail either side
     const reach = Math.min(Math.abs(x - mtnTrailX(m, z)), 80);
@@ -776,6 +946,14 @@ const win = (s, s0, half, ramp) => 1 - smoothstep(half, half + ramp, Math.abs(s 
 
 function makePlace(k) {
   if (k < 1) return null; // nothing before the first slot: the start is plain forest
+  const sw = swOfSlot(k);
+  if (sw >= 0) {
+    // A Sidewinder: one record for both its slots (trailPlaces lists it once, under the first).
+    const m = sidewinder(sw);
+    if (k !== m.k) return placeAt(m.k);
+    const top = m.s0 - SW_CORE;
+    return { k, type: 'sidewinder', s0: m.s0, side: m.side, half: SW_HALF, xc: m.xc, seed: 0, head: m.s0 - SW_HALF + 20, top, bottom: m.s0 + SW_CORE, level: m.foot + swBefore(sw), drop: SW_DROP, length: m.length, fall: m.fall, hairpins: swHairpins(m) };
+  }
   const rng = makeRng(hash2i(k, 4517, SEED));
   const type = isGreatLakeSlot(k) ? 'greatlake' : PLACE_ORDER[(k - 1) % PLACE_ORDER.length]; // (a great lake takes a meadow's slot)
   const jitter = (rng() - 0.5) * 60;
@@ -879,7 +1057,7 @@ export function trailPlaces(s0, s1, out = []) {
     const p = placeAt(k);
     if (p && p.s0 >= s1) break;
     if (k * PLACE_PERIOD - 40 >= s1) break;
-    if (p && p.s0 >= s0) out.push(p);
+    if (p && p.s0 >= s0 && (p.type !== 'sidewinder' || p.k === k)) out.push(p);
   }
   return out;
 }
@@ -902,6 +1080,7 @@ function ordinary(s) {
   if (steep > 0) return 1 - steep; // a steep drop or a long steep has the tread to itself (see "Steep drops", "Long steeps")
   const p = placeNear(s);
   if (p && p.type === 'mountain') return 1 - win(s, p.s0, MTN_CORE + 10, 30); // a climb is feature enough
+  if (p && p.type === 'sidewinder') return 1 - win(s, p.s0, SW_HALF - 30, 30); // and so is a descent
   return p && p.flat ? 1 - win(s, p.s0, p.flat[0] + 10, 30) : 1;
 }
 
@@ -1009,16 +1188,22 @@ export function trailBridges(s0, s1, out = []) {
   return out;
 }
 const _snt = { s: 0, d: 0 };
-const _srf = { h: 0, s: 0, d: 0, q: 0, b: 0, r: 0, g: 0 }; // surfaceHeight's own (_snt is written by sign placement, which groundHeight can set off the first time it reaches a landmark)
+const _srf = { h: 0, s: 0, d: 0, q: 0, b: 0, r: 0, g: 0, deck: null }; // surfaceHeight's own (_snt is written by sign placement, which groundHeight can set off the first time it reaches a landmark)
 /**
- * What a wheel rides on: the ground, or a bridge deck where there is one. Same contract
- * as groundHeight (out.h, out.d, out.s). Meshes use groundHeight; only things that
+ * What a wheel rides on: the ground, a bridge deck where there is one, or a skills feature's
+ * timber beside the trail. Same contract as groundHeight (out.h, out.d, out.s), and out.deck:
+ * the skills feature under this spot, or null. Meshes use groundHeight; only things that
  * travel on the surface use this.
  */
 export function surfaceHeight(x, z, out) {
   const o = out || _srf;
+  o.deck = null;
+  o.r = o.g = 0; // (no ruts unless rutAt finds them)
+  const h0 = groundHeight(x, z, o);
+  // a skills feature beside the trail (skillplan.js): timber laid over the ground, never within SKILL_NEAR of the centre line
+  if (o.d > SKILL_NEAR || o.d < -SKILL_NEAR) return skillSurface(x, z, h0, o);
   // a long steep's ruts are in the riding surface, not the ground: far too narrow for the terrain mesh (see "Long steeps")
-  const h = groundHeight(x, z, o) + rutAt(o.s, o.d, out);
+  const h = h0 + rutAt(o.s, o.d, out);
   if (out) out.h = h;
   const p = placeNear(z);
   if (p && p.flat && p.type !== 'lake' && Math.abs(o.d) < BRIDGE_HALF_WIDTH) {
@@ -1041,6 +1226,8 @@ export function surfaceHeight(x, z, out) {
 
 /** True while a wheel at (x, z) is on a bridge deck proper (the ramps at either end are the ground's: no planks there). */
 export function onDeck(x, z) {
+  const sk = skillDeckAt(x, z);
+  if (sk) return sk.kind !== 'log'; // a skills feature's planks sound the same (a log does not)
   const p = placeNear(z);
   if (!p || !p.flat || p.type === 'lake') return false;
   const br = bridgeOf(p);
@@ -1096,7 +1283,7 @@ function makeSteep(k) {
   for (const p of [placeAt(k), placeAt(k + 1)]) {
     if (!p) continue;
     // (a meadow keeps its features, but its barn stands near the middle)
-    const r = p.type === 'mountain' ? MTN_HALF + 12 : p.flat ? p.flat[0] + p.flat[1] + 12 : 56;
+    const r = p.type === 'mountain' ? MTN_HALF + 12 : p.type === 'sidewinder' ? SW_HALF + 12 : p.flat ? p.flat[0] + p.flat[1] + 12 : 56;
     no.push([p.s0 - r - STEEP_AFTER, p.s0 + r + STEEP_BEFORE]);
   }
   // the gap after a mountain holds its pump track (rollers, berm turns, the circuit beside the run-in)
@@ -1240,6 +1427,38 @@ export function trailSteepSigns(s0, s1, out = []) {
 function steepSignNear(z) {
   const d = shortAhead(z - 3, STEEP_SIGN_LEAD + 16);
   const g = d ? steepSign(d) : null;
+  return g && Math.abs(g.z - z) < 8 ? g : trailheadNear(z);
+}
+// The trailhead sign of a Sidewinder ("SIERRA SIDEWINDER"): one post, 25 m of trail past the
+// place's `head`, on the level run-in. Drawn by signs.js (kind 'trailhead'), a post like any other.
+export const TRAILHEAD_LEAD = 25;
+function trailheadSign(p) {
+  if (p.sign === undefined) {
+    p.sign = null;
+    for (const side of [-1, 1]) {
+      // (heading +z, -x is on the rider's right: the sign stands there if it can)
+      for (const slide of [0, 3, -3, 6, -6]) {
+        const g = signSpot({ s0: trailAhead(p.head, TRAILHEAD_LEAD), dir: null, severity: 'trailhead' }, slide, side * SIGN_OFFSET);
+        if (!g) continue;
+        g.kind = 'trailhead';
+        g.place = p;
+        return (p.sign = g);
+      }
+    }
+  }
+  return p.sign;
+}
+/** The trailhead signs standing at trail parameters in [s0, s1), in order. */
+export function trailheadSigns(s0, s1, out = []) {
+  for (const p of trailPlaces(s0 - 2 * PLACE_PERIOD, s1 + 2 * PLACE_PERIOD)) {
+    const g = p.type === 'sidewinder' ? trailheadSign(p) : null;
+    if (g && g.s >= s0 && g.s < s1) out.push(g);
+  }
+  return out;
+}
+function trailheadNear(z) {
+  const p = placeNear(z);
+  const g = p && p.type === 'sidewinder' ? trailheadSign(p) : null;
   return g && Math.abs(g.z - z) < 8 ? g : null;
 }
 
@@ -1581,8 +1800,12 @@ function bigHills(x, z) {
   return 12 * nA(x / 430, z / 430) + 4.2 * nB(x / 175, z / 175);
 }
 /** Large rolling hills. Smooth enough for the trail to follow. */
-function baseHeight(x, z) {
+function hills(x, z) {
   return 12 * nA(x / 430, z / 430) + 4.2 * nB(x / 175, z / 175) + 1.3 * nC(x / 62, z / 62);
+}
+/** The lie of the land: the hills, on a datum that falls with every Sidewinder behind (see "Sidewinder"). */
+function baseHeight(x, z) {
+  return hills(x, z) + datum(z);
 }
 /** Natural ground roughness that the trail bed is cut through. */
 function detailHeight(x, z) {
@@ -2247,6 +2470,8 @@ function makeLandmark(j) {
   } else {
     const type = GAP_LANDMARK[(((k - 1) % 6) + 6) % 6];
     if (!type) return null;
+    const sw = swOfSlot(k);
+    if (sw >= 0 && Math.abs(j * LANDMARK_PERIOD - swMiddle(sw)) < SW_HALF - 60) return null; // a Sidewinder has its hillside to itself
     const s = (j * LANDMARK_PERIOD) + (rng() - 0.5) * 40;
     const side = rng() < 0.5 ? -1 : 1;
     if (type === 'powerline') lm = makePowerLine(s, side, rng);
@@ -2609,7 +2834,20 @@ export function landmarkCollide(x, z, radius, out) {
 
 /** -1..1: negative = conifer stands, positive = broadleaf / aspen groves. */
 export function biome(x, z) {
-  return nBiome(x / 310, z / 310) + 0.25 * nBiome(x / 90 + 50, z / 90);
+  const b = nBiome(x / 310, z / 310) + 0.25 * nBiome(x / 90 + 50, z / 90);
+  // (a Sidewinder's hillside is all conifers, and far below anything the noise reaches:
+  // terrain.js reads that as granite and paints the ground pale)
+  const g = granite(x, z);
+  return g > 0 ? b + (GRANITE_BIOME - b) * g : b;
+}
+export const GRANITE_BIOME = -3;
+/**
+ * 0..1: how much (x, z) is a Sidewinder's hillside (Tahoe: tall pines standing apart on pale
+ * decomposed granite, boulders, next to no undergrowth). 0 everywhere else.
+ */
+export function granite(x, z) {
+  const m = mountainAt(z);
+  return m && m.sw ? mtnBand(m, x, z) * ease(SW_CORE, SW_HALF, Math.abs(z - m.s0)) : 0;
 }
 /** 0..1 tree density; low values are sunny clearings / meadows. */
 export function treeDensity(x, z) {
@@ -2636,6 +2874,9 @@ function placeDensity(x, z) {
     }
   } else if (p.type === 'cabin') {
     dens *= smoothstep(13, 26, Math.hypot(x - p.cx, z - p.cz)); // the cabin's clearing
+  } else if (p.type === 'sidewinder') {
+    // Tahoe: tall pines standing well apart on open granite, all down the hillside
+    dens *= 1 - 0.6 * granite(x, z);
   } else if (p.type === 'mountain') {
     const m = mountainAt(z);
     if (m) {
@@ -2651,7 +2892,7 @@ function placeDensity(x, z) {
 }
 /** 0..1 how open (meadow-like) a spot is; drives grass + flowers. */
 export function openness(x, z) {
-  return 1 - treeDensity(x, z);
+  return (1 - treeDensity(x, z)) * (1 - 0.85 * granite(x, z)); // (open granite is not a meadow: grit, not grass)
 }
 
 // --- Berms and the pump track ----------------------------------------------------------
@@ -2673,6 +2914,10 @@ const BERM_W = 2.7; // m from the centre line to the crest of the wall
 const BERM_IN = 0.3; // the wall begins this far to the inside of the centre line
 const BERM_BACK = 2.6; // m from the crest down the back to the ground
 export const BERM_REACH = BERM_W + BERM_BACK; // nothing of a berm is further than this from the centre line
+// m: the wall on every switchback of a Sidewinder. Lower than a pump track's 0.85: the ground beyond a
+// hairpin falls away down the hillside, and a rider who overshot one at 8 m/s was thrown 1.6 m up off a
+// 0.85 m crest and wiped out landing at five hairpins of 33 (0.7 m: two; 0.6 m: none, 1.0 m of air at most)
+const SW_BERM = 0.6;
 export const BERM_START = 130; // no berm before this (the tutorial signs' stretch stays as it was)
 const BERM_K0 = 1 / 45; // a bend, for this purpose, is where the trail is tighter than 45 m
 // The wall grows over BERM_RAMP metres of trail, starting BERM_LEAD before the bend does, and
@@ -2695,7 +2940,7 @@ function bermProfile(dOut) {
   }
   if (dOut <= BERM_W) {
     _bq = (dOut + BERM_IN) / (BERM_W + BERM_IN);
-    return _bq * _bq;
+    return _bq * _bq * (0.75 + 0.25 * (3 - 2 * _bq)); // (mostly a parabola, eased a little at the crest: the lip does not throw a rider)
   }
   const t = (dOut - BERM_W) / BERM_BACK;
   _bq = 1 + t;
@@ -2709,21 +2954,23 @@ function signedCurvature(s) {
 function bermHeightFor(i, k, turn) {
   const s = i * BERM_STEP;
   if (s < BERM_START) return 0;
-  if (pumpAt(s)) return 0.85; // every bend of a pump track
-  if (mountainAt(s)) return 0; // a mountain's tread is level across by rule (tests/mountain.test.mjs), hairpins included
+  if (pumpAt(s)) return 0.98; // every bend of a pump track
+  const zone = mountainAt(s);
+  if (zone) return zone.sw && Math.abs(s - zone.s0) < SW_CORE ? SW_BERM : 0; // a mountain's tread is level across by rule (tests/mountain.test.mjs), hairpins included; a Sidewinder's switchbacks are all berms
   // The ordinary trail: a real corner (25 degrees and more) tighter than 32 m. Four in five of
   // those under 24 m get one, a third of the wider ones: a feature every couple of hundred
   // metres, not a wall on every curve.
   if (k < 1 / 32 || turn < 0.44) return 0;
   const chance = k > 1 / 24 ? 0.8 : 0.35;
   if (hash2i(i, 3391, SEED) / 4294967296 >= chance) return 0;
-  return 0.5 + 0.35 * smoothstep(1 / 32, 1 / 20, k);
+  return 0.6 + 0.37 * smoothstep(1 / 32, 1 / 20, k);
 }
 /** 0 where no berm may stand whatever the bend: beside water, at a cabin, on a lookout, by a pump track's circuit. */
 function bermAllowed(s) {
   const pz = pumpAt(s);
   if (pz) return smoothstep(PUMP_SPUR + 34, PUMP_SPUR + 46, pumpU(pz, s)); // (not beside the circuit)
-  if (mountainAt(s)) return 0;
+  const zone = mountainAt(s);
+  if (zone) return zone.sw ? 1 : 0;
   let a = 1;
   // ...fading out over the last metres before a mountain's zone or a pump track begins, so nothing is cut off square
   const k = Math.round(s / PLACE_PERIOD);

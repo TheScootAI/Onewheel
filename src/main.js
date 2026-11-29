@@ -3,7 +3,8 @@ import { pickQuality, saveQuality } from './quality.js';
 import { redwoodThrottle, REDWOOD_CHOICES, REDWOOD_STOP } from './controls.js';
 import { Environment, installShaderPatches, shared } from './world/env.js';
 import { Terrain, makeTerrainMaterial, GROUND_LAYERS } from './world/terrain.js';
-import { trailAhead, trailDX, trailX, nearestTrail, placeAt, PLACE_PERIOD } from './world/land.js';
+import { trailAhead, trailDX, trailX, nearestTrail, placeAt, setCourse, PLACE_PERIOD } from './world/land.js';
+import { pickCourse, saveCourse } from './course.js';
 import { buildPrototypes, texturesReady } from './world/trees.js';
 import { downloads, fileName } from './downloads.js';
 import { Water } from './world/water.js';
@@ -12,6 +13,7 @@ import { GreatLakes } from './world/greatlake.js';
 import { Signs } from './world/signs.js';
 import { Ruts } from './world/ruts.js';
 import { Landmarks } from './world/landmarks.js';
+import { Skills } from './world/skills.js';
 import { Wildlife } from './world/wildlife.js';
 import { Traffic } from './world/traffic.js';
 import { Adaptive, makeLadder } from './adapt.js';
@@ -30,12 +32,14 @@ import { Input } from './input.js';
 import { Hud } from './hud.js';
 import { Post } from './post.js';
 import { Sound } from './audio.js';
-import { Chatter } from './chatter.js';
+import { Chatter, rideVoices } from './chatter.js';
 import { clamp, damp, wrapAngle } from './util.js';
 import { registerServiceWorker } from './offline.js';
 
 const params = new URLSearchParams(location.search);
 const quality = pickQuality(params);
+const course = pickCourse(params); // the endless trail, or the Sidewinder downhill first (course.js)
+setCourse(course); // before anything samples the world
 const hud = new Hud();
 document.getElementById('build').textContent = 'build ' + __BUILD__;
 // keeps files on the device between visits (public/sw.js); never awaited, silent if refused
@@ -124,7 +128,8 @@ async function boot() {
   hud.progress(0.62, 'Laying the trail');
   await nextFrame();
   const terrain = new Terrain(scene, makeTerrainMaterial(await groundTextures, renderer, quality));
-  const startS = +(params.get('z') || 0);
+  // (the Sidewinder ride starts at its trailhead: the first place is the downhill itself)
+  const startS = +(params.get('z') || (course === 'sidewinder' ? placeAt(1).head : 0));
   terrain.update(trailX(startS), startS, true);
 
   hud.progress(0.85, 'Scattering ferns and stones');
@@ -147,7 +152,8 @@ async function boot() {
 
   // --- rider + board
   const landmarks = new Landmarks(scene, structures.material, quality, renderer); // TV towers, barns, pylons... (land.js trailLandmarks)
-  const sim = new BoardSim([forest, cover, structures, signs, landmarks, greatLakes], startS);
+  const skills = new Skills(scene, structures.material); // seesaws, skinnies, log rides... beside the trail (world/skillplan.js)
+  const sim = new BoardSim([forest, cover, structures, signs, landmarks, greatLakes, skills], startS);
   const board = makeBoard();
   scene.add(board);
   const rider = new Rider();
@@ -311,6 +317,7 @@ async function boot() {
   const controlButtons = [...document.querySelectorAll('#controlsPick button')];
   function setControls(c, save = true) {
     controls = c === 'redwood' ? 'redwood' : 'skyline';
+    input.steerOnly = controls === 'redwood'; // one stick, anywhere on the screen
     document.body.classList.toggle('easy', controls === 'redwood');
     for (const b of controlButtons) b.classList.toggle('sel', b.dataset.c === controls);
     if (!save) return;
@@ -334,10 +341,11 @@ async function boot() {
   input.onTouchStick = (i, t) => hud.stick(i, t);
   const sound = new Sound();
   // Voices: who says what is chatter.js; the recorded lines (assets/voices/, one mp3 sprite per
-  // character) download after the characters themselves, only for who is on this ride.
+  // character) download after the characters themselves, only for who is on this ride, plus the
+  // strangers' (a park ranger, a Karen: tools/voices.mjs STRANGERS), who can turn up on any ride.
   const chatter = new Chatter(sound.voiceLines, 0x7f1047);
   function syncVoices() {
-    sound.useVoices([riderChoice, ...friendNames]);
+    sound.useVoices(rideVoices([riderChoice, ...friendNames]));
   }
   syncVoices();
   Promise.all([riderDone, friendsDone])
@@ -490,6 +498,7 @@ async function boot() {
     if (state === 'riding' || state === 'workshop' || pendingRiders > 0) return;
     if (state === 'menu') {
       chatter.event({ type: 'start' });
+      hud.newRide();
       if (controls === 'redwood') hud.toast(`Redwood (Easy): ${Math.round(redwoodSpeed / 0.44704)} mph, just steer and jump · pick speed or stop on the left`, 3200);
     }
     state = 'riding';
@@ -587,6 +596,20 @@ async function boot() {
   }
   // (only the preset buttons: Sound, FPS and Full screen share the row, and treating them as
   // presets saved the preset "undefined" and reloaded the page on every tap)
+  // The ride: the world is laid out from it at boot, so a change reloads, like a preset.
+  for (const b of document.querySelectorAll('#coursePick button')) {
+    b.classList.toggle('sel', b.dataset.course === course);
+    b.addEventListener('click', () => {
+      if (b.dataset.course === course) return;
+      const stored = saveCourse(b.dataset.course);
+      const u = new URL(location.href);
+      if (stored && !u.searchParams.has('course')) location.reload();
+      else {
+        u.searchParams.set('course', b.dataset.course);
+        location.href = u.toString();
+      }
+    });
+  }
   for (const b of document.querySelectorAll('#quality button[data-q]')) {
     b.classList.toggle('sel', b.dataset.q === quality.name);
     b.addEventListener('click', () => {
@@ -652,6 +675,7 @@ async function boot() {
   /** Advance the sim and everything that follows it by dt seconds of game time. */
   let acc = 0;
   let summited = 0; // slot of the last mountain whose lookout the rider reached
+  let sidewound = 0; // the last Sidewinder toast shown (slot and stage)
   function tick(dt, inp) {
     acc += dt;
     while (acc >= FIXED_STEP) {
@@ -679,6 +703,16 @@ async function boot() {
     if (here && here.type === 'mountain' && here.k !== summited && Math.hypot(sim.x - here.lx, sim.z - here.lz) < 9) {
       summited = here.k;
       if (state === 'riding') hud.toast(`Summit · ${hud.metric ? Math.round(here.top) + ' m' : Math.round(here.top * 3.281) + ' ft'} up`, 2600);
+    }
+    // a Sidewinder: say what it is at the trailhead, and when the rider is down
+    if (here && here.type === 'sidewinder' && state === 'riding') {
+      const stage = sim.z > here.bottom ? 2 : sim.z > here.head + 4 && sim.z < here.top + 60 ? 1 : 0;
+      if (stage && sidewound !== here.k * 2 + stage) {
+        sidewound = here.k * 2 + stage;
+        const drop = hud.metric ? Math.round(here.drop) + ' m' : Math.round(here.drop * 3.281) + ' ft';
+        const len = hud.metric ? (here.length / 1000).toFixed(1) + ' km' : (here.length / 1609.34).toFixed(1) + ' mi';
+        hud.toast(stage === 1 ? `Sierra Sidewinder · ${drop} down in ${len} · ${here.hairpins.filter((h) => h.radius < 12).length} switchbacks` : `Bottom of the Sidewinder · ${drop} below the trailhead`, 3600);
+      }
     }
   }
 
@@ -737,10 +771,11 @@ async function boot() {
     signs.update(camera);
     ruts.update(camera);
     landmarks.update(camera);
+    skills.update(camera, sim, dt);
     wildlife.update(camera);
     traffic.update(camera);
     env.update(camera, dt, sync);
-    hud.update(sim, dt, debugInfo);
+    hud.update(sim, dt, debugInfo, state === 'riding');
   }
 
   function render(dt) {
@@ -783,7 +818,7 @@ async function boot() {
     }
     present(simDt);
     sound.update(sim, simDt);
-    haptics(state === 'riding' && !sim.crashed ? clamp((sim.overload - 0.15) / 0.75, 0, 1) : 0, dt);
+    haptics(state === 'riding' && !sim.crashed ? sim.haptic : 0, dt);
   }
 
   // The haptic buzz felt, not only heard (see Sound._warn): the phone's vibration motor where the
@@ -852,7 +887,7 @@ async function boot() {
 
   // test / debug hooks (see tools/shot.cjs)
   window.__tf = {
-    sim, rider, friends, chase, camera, sound, chatter, hud, forest, cover, water, signs, ruts, landmarks, greatLakes, renderer, auto, input, adaptive, applyLevel,
+    sim, rider, friends, chase, camera, sound, chatter, hud, forest, cover, water, signs, ruts, landmarks, skills, greatLakes, renderer, auto, input, adaptive, applyLevel,
     /** draw one frame from a free camera at `from` looking at `to` ([x, y, z] each) */
     view(from, to) {
       camera.position.fromArray(from);
@@ -921,6 +956,7 @@ async function boot() {
     },
   };
   window.__tf.wildlife = wildlife; // .fauna (who is where), .spawn(species, sim, ahead, off, opts), .clear(all), .stats
+  Object.assign(window.__tf, { course, placeAt }); // (the game's own land.js: a script that imports the module afresh may get a copy still on the endless course)
 
   if (params.has('play')) start();
   hud.progress(1, 'Ready');

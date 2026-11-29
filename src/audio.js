@@ -136,7 +136,7 @@ const PASSER_SOUNDS = {
   call: { vol: 0.07, range: 45, top: 3000, gap: 4 },
   kid: { vol: 0.06, range: 40, top: 4200, gap: 2 },
   bell: { vol: 0.045, range: 55, top: 6000, gap: 1.5 },
-  // stand-ins until the strangers' lines are recorded (chatter.js 'shout': a ranger, a hiker telling you off)
+  // stand-ins while the strangers' recordings are not decoded (chatter.js 'shout': a ranger, a hiker telling you off)
   shout: { vol: 0.08, range: 50, top: 3000, gap: 3 },
   scold: { vol: 0.075, range: 45, top: 3400, gap: 3 },
 };
@@ -449,9 +449,9 @@ export class Sound {
 
   /**
    * The board's own warnings, as a real Onewheel gives them: a short beep as pushback begins,
-   * then the "haptic buzz" - the motor buzzing in pulses under your feet - once you keep
-   * leaning through it towards a nosedive, quicker and stronger the closer you get
-   * (sim.overload: 1 is the nosedive). haptics() says how hard the device should vibrate.
+   * then the "haptic buzz" - the motor buzzing in pulses under your feet - from 25 mph on,
+   * quicker and stronger the closer you get to the nosedive (30 mph on the flat, 32 downhill,
+   * 28 uphill: sim.haptic, 1 at the nosedive speed). haptics() vibrates the device at the same level.
    */
   _warn(sim, t) {
     const ctx = this.ctx;
@@ -478,11 +478,14 @@ export class Sound {
       this.buzz = { o, g, lfo, depth };
       this.beepArmed = true;
     }
-    if ((sim.pushback || 0) > 0.15 && this.beepArmed && !sim.crashed) {
+    // sim.beep goes true as the speed passes 22 mph (V_PUSHBACK, or deep duty pushback on a climb)
+    // and false again 1 mph under it; the beep is its rising edge. sim.haptic is the buzz, 0 below
+    // 25 mph (V_BUZZ), rising to 1 at the nosedive speed (physics.js noseSpeed) or as overload builds.
+    if (sim.beep && this.beepArmed && !sim.crashed) {
       this.beepArmed = false;
       this.beep();
-    } else if (!(sim.pushback > 0.05)) this.beepArmed = true;
-    const level = sim.crashed ? 0 : clamp(((sim.overload || 0) - 0.15) / 0.75, 0, 1);
+    } else if (!sim.beep) this.beepArmed = true;
+    const level = sim.crashed ? 0 : clamp(sim.haptic || 0, 0, 1);
     this.hapticLevel = level;
     const v = level > 0 ? 0.055 + 0.085 * level : 0;
     const b = this.buzz;

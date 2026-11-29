@@ -22,7 +22,7 @@ const footprint = (lm) => [...lm.solids.map((o) => [o.x, o.z]), ...(lm.anchors |
 test('six kinds of landmark, one in every half slot that has room, about one in 520 m of route', () => {
   const count = Object.fromEntries(TYPES.map((t) => [t, of(t).length]));
   for (const t of TYPES) assert.ok(count[t] >= 5 && count[t] <= 10, `${count[t]} ${t} in ${KM} km`);
-  assert.ok(ALL.length >= 53, `${ALL.length} landmarks`);
+  assert.ok(ALL.length >= 50, `${ALL.length} landmarks`); // (a Sidewinder has none: three of them in 31 km)
   // in order along the trail, and never bunched: the gaps beside a mountain stay empty
   let lo = Infinity;
   let hi = 0;
@@ -36,7 +36,7 @@ test('six kinds of landmark, one in every half slot that has room, about one in 
   }
   const mean = total / (ALL.length - 1);
   assert.ok(lo > 150, `two landmarks ${lo.toFixed(0)} m of trail apart`);
-  assert.ok(hi < 1400, `${hi.toFixed(0)} m of trail with no landmark`);
+  assert.ok(hi < 2700, `${hi.toFixed(0)} m of trail with no landmark`); // (the longest has a great lake and then a Sidewinder in it: 1.6 km of trail by itself)
   assert.ok(mean > 450 && mean < 800, `one every ${mean.toFixed(0)} m of trail`);
   // every mountain has its tower, every meadow its barn
   for (const p of trailPlaces(0, KM * 1000)) {
@@ -116,7 +116,7 @@ test('the riding surface is untouched and the ground never steps round a pad', (
 
 test('the TV tower stands on the crest beside the tread, in the open, and shows from the meadow before', () => {
   const towers = of('tvtower');
-  assert.ok(towers.length >= 9);
+  assert.ok(towers.length >= 7); // (ten mountain slots, three of them Sidewinders)
   for (const lm of towers) {
     const m = placeAt(lm.j / 2);
     const where = `tower on the mountain at ${m.s0}`;
