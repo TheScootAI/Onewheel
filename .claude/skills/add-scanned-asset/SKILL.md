@@ -84,6 +84,24 @@ Build only that rider with `node tools/build_riders.mjs <src> public/assets/ride
 look at it from all sides (a helper that tiles front / back / side / face views is worth
 writing: the chase camera only ever shows the back).
 
+Bolt, Ranger and Pixie (`tools/rider_bolt.mjs`, `rider_ranger.mjs`, `rider_pixie.mjs`) use the
+shared helpers in `tools/rider_kit.mjs`; start a new one from those. Things learned making them:
+- Mixamo sources (Michelle, Xbot, Soldier) keep their vertices in metres but their inverse bind
+  matrices carry a scale of 100: get joint positions with `kit(doc).jointPos` (a full matrix
+  inverse), not Rootbeer's rigid shortcut, and give new gear the parent and transform of the
+  body mesh node (`addRigid(..., like)` does).
+- A character drawn as one mesh on one atlas (Michelle) is recoloured texel by texel: classify
+  each texel by its colour (hue, saturation, value) *and* by where on the body it shows
+  (`paintThrough`), or the cheeks' blush turns the colour of the glasses.
+- Place gear from the mesh, not guesses: `jointBox` (vertices weighted to a joint) and the
+  furthest vertex in a direction. A smooth sheet laid over a low-poly shell (Bolt's visor)
+  needs a weighted average of nearby vertices, not the maximum, or it comes out jagged.
+- `skin.js` scales the character by its full height, gear included: keep hats low.
+- Triangles count: two friends are budgeted at about 62k triangles on Low. `build_riders.mjs`
+  prints each rider's triangles; Xbot (49k) is simplified with meshoptimizer in its restyle.
+- `build_riders.mjs` disposes animation samplers and their keyframe accessors itself:
+  `prune()` left them behind, and Michelle shipped 1.4 MB of dead animation data until then.
+
 ## Timber for bridges and cabins
 
 `node tools/pack_structures.mjs <dir with the jpgs> public/assets/structures` packs one

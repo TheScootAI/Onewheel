@@ -10,62 +10,7 @@
 //
 // The model stands in an A-pose facing +z, y up, metres, soles at y = 0; its left is +x.
 import sharp from 'sharp';
-
-const srgb = (r, g, b) => [r, g, b].map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); // -> linear, as glTF wants
-const WHITE = [1, 1, 1];
-
-// --- small geometry helpers ---------------------------------------------------------------
-
-function vertexNormals(pos, idx) {
-  const n = new Float32Array(pos.length);
-  for (let i = 0; i < idx.length; i += 3) {
-    const [a, b, c] = [idx[i] * 3, idx[i + 1] * 3, idx[i + 2] * 3];
-    const ux = pos[b] - pos[a], uy = pos[b + 1] - pos[a + 1], uz = pos[b + 2] - pos[a + 2];
-    const vx = pos[c] - pos[a], vy = pos[c + 1] - pos[a + 1], vz = pos[c + 2] - pos[a + 2];
-    const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
-    for (const o of [a, b, c]) {
-      n[o] += nx;
-      n[o + 1] += ny;
-      n[o + 2] += nz;
-    }
-  }
-  for (let i = 0; i < n.length; i += 3) {
-    const l = Math.hypot(n[i], n[i + 1], n[i + 2]) || 1;
-    n[i] /= l;
-    n[i + 1] /= l;
-    n[i + 2] /= l;
-  }
-  return n;
-}
-
-/** A grid of `rows` x `cols` points from f(u, v) -> [x, y, z], u and v in 0..1. Winding: u x v points out. */
-function grid(rows, cols, f, flip = false) {
-  const pos = [];
-  const idx = [];
-  for (let r = 0; r <= rows; r++) for (let c = 0; c <= cols; c++) pos.push(...f(c / cols, r / rows));
-  for (let r = 0; r < rows; r++) {
-    for (let c = 0; c < cols; c++) {
-      const a = r * (cols + 1) + c;
-      const b = a + 1;
-      const d = a + cols + 1;
-      const e = d + 1;
-      if (flip) idx.push(a, d, b, b, d, e);
-      else idx.push(a, b, d, b, e, d);
-    }
-  }
-  return { pos, idx };
-}
-
-function merge(parts) {
-  const pos = [];
-  const idx = [];
-  for (const p of parts) {
-    const base = pos.length / 3;
-    pos.push(...p.pos);
-    for (const i of p.idx) idx.push(i + base);
-  }
-  return { pos: new Float32Array(pos), idx: new Uint16Array(idx) };
-}
+import { srgb, WHITE, vertexNormals, grid, merge } from './rider_kit.mjs';
 
 // --- the restyle --------------------------------------------------------------------------
 

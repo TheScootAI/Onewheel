@@ -47,7 +47,7 @@ const DEFAULT_RIDER = 'michelle';
 const RIDER_KEY = 'tf-rider-pick';
 const FRIENDS_KEY = 'tf-friends';
 const FRIENDS_LIFT = 0.45; // m the camera rides higher with friends along: they are seen over the rider, not hidden behind
-const FRIEND_ORDER = ['trooper', 'gent', 'rootbeer', 'michelle']; // who comes along unless the player says otherwise (lightest files first)
+const FRIEND_ORDER = ['trooper', 'gent', 'rootbeer', 'michelle', 'bolt', 'ranger', 'pixie']; // who comes along unless the player says otherwise (lightest files first)
 
 async function boot() {
   // Shader patches must be installed before any material compiles.

@@ -107,8 +107,8 @@ hear; what was said shows as a subtitle under the top of the screen.
 | Touch | Two on-screen sticks. Left thumb: up/down speed. Right thumb: left/right steer. A Jump button sits on the right edge |
 | Gamepad | Left stick: up/down speed. Right stick: left/right steer. Triggers also accelerate / brake. A or RB jumps. Sticks never move the camera |
 
-The title screen also picks the **rider** (Michelle by default, Rootbeer, Trooper, Gent, or the
-built-in mannequin), the **friends** who ride with you, and the **detail** preset (Low, Medium, High, Ultra; High unless you pick another). The title screen waits until every character on the ride has loaded, so nobody starts as a mannequin. Low turns off
+The title screen also picks the **rider** (Michelle by default, Rootbeer, Trooper, Gent, Bolt,
+Ranger, Pixie, or the built-in mannequin), the **friends** who ride with you, and the **detail** preset (Low, Medium, High, Ultra; High unless you pick another). The title screen waits until every character on the ride has loaded, so nobody starts as a mannequin. Low turns off
 anti-aliasing, bloom, light shafts and ground parallax. If the device cannot hold the
 chosen preset the game sheds load by itself, effects first and sharpness last, and
 remembers what worked.
@@ -235,11 +235,17 @@ and cabins is Poly Haven's `weathered_brown_planks` (CC0), packed by
 
 The rider characters are the sample characters from the
 [three.js repository](https://github.com/mrdoob/three.js/tree/dev/examples/models/gltf)
-(`Soldier.glb`, `Michelle.glb`, `readyplayer.me.glb`), prepared by `tools/build_riders.mjs`.
-Check their original licences (Mixamo, Ready Player Me) before redistributing them.
+(`Soldier.glb`, `Michelle.glb`, `readyplayer.me.glb`, `Xbot.glb`), prepared by `tools/build_riders.mjs`.
+Check their original licences (Mixamo, Ready Player Me) before redistributing them: the three.js
+examples credit `Xbot.glb` (Mixamo's X Bot) as "model from mixamo.com", like Soldier and Michelle.
 **Rootbeer** is the Ready Player Me character re-dressed by `tools/rider_rootbeer.mjs` in the
 owner's riding kit, from a photo: brimmed helmet, sunglasses, black hoodie, olive trousers
 with knee pads, wrist guards and blue shoes.
+Three more are made the same way (`tools/rider_<name>.mjs`, shared helpers in `tools/rider_kit.mjs`):
+**Bolt** is Mixamo's X Bot cut to two fifths of its triangles, a white shell, glowing blue joints and a
+visor; **Ranger** is the Ready Player Me character in a campaign hat, a red buffalo-check flannel
+shirt, khaki trousers and boots, with a day pack and bedroll; **Pixie** is Michelle with violet
+hair, a white top, hot pink trousers, mint glasses and headphones, and white knee pads.
 
 Tree generation and the bark and leaf photographs come
 from [ez-tree](https://github.com/dgreenheck/ez-tree) by Daniel Greenheck (MIT). Its
