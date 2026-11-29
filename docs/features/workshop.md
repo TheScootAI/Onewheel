@@ -5,7 +5,7 @@ The full text, moved verbatim from CLAUDE.md ("How the owner works", Decisions a
   - **Rail guards are coloured per character** (the owner: "have the different riders have different coloured rail guards"): `GUARD_COLORS` (now in `boardstyle.js`, re-exported by `rider/board.js`) / `setGuardColor(board, name)` (own `guardMat`, applied by `friends.js` `set`; the player's board goes through the Workshop style below). Not checked close up: from the chase camera the rails are a thin strip.
   - **The Workshop** (the owner: "Add a workshop from main menu where you can customize your board
     by picking the color of your railguards and bumpers for now. It should be it's own screen with
-    the board up on a workbench in the resting position"). A **Workshop** button beside Ride opens
+    the board up on a workbench in the resting position"). A **Workshop** button (title screen header) opens
     its own screen (`src/workshop.js`, state `'workshop'` in `main.js`, also reachable from pause;
     Back, Esc, P or gamepad Start return to where it came from; Enter / Space do nothing there).
     Its own scene and camera on the same renderer, drawn straight to the canvas (no post, no

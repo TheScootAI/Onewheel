@@ -69,25 +69,32 @@ title screen has a **Full screen** button instead.
 | Touch | Two on-screen sticks. Left thumb: up/down speed. Right thumb: left/right steer. A Jump button sits on the right edge. In Redwood mode every touch steers |
 | Gamepad | Left stick: up/down speed. Right stick: left/right steer. Triggers also accelerate / brake. A or RB jumps. Start pauses. Sticks never move the camera |
 
-**The title screen** picks:
+**The title screen** goes in four steps (tabs at the top jump to any of them; Back and Next walk
+them; a returning player opens on the last one, so riding is one tap; `?step=1..4` opens a step):
 
-- **Ride**: **Endless trail**, or **Sidewinder (Downhill)**, which starts you at the top of a real
-  downhill and carries on into the endless trail from its bottom (`?course=sidewinder`).
-- **Controls**: **Redwood (Easy)** is the default for a new game (a saved pick wins); **Skyline (Advanced)** is the full set: lean for speed, steer, jump. Redwood
-  holds the speed for you and all you do is steer and jump: buttons on the left edge pick
-  10, 15 or 20 mph while riding, and a STOP button holds you still (13 mph until you pick one).
-- **Rider**: Michelle by default, Rootbeer, Trooper, Gent, Bolt, Ranger, Pixie, HowLau, or the
-  built-in mannequin. Trooper and Ranger ride goofy (right foot forward).
-- **With**: up to two friends to ride along (none is a solo ride).
-- **Detail**: Low, Medium, High, Ultra (High unless you pick another; Low turns off anti-aliasing,
-  bloom, light shafts and ground parallax). If the device cannot hold the preset the game sheds
-  load by itself, effects first and sharpness last, and remembers what worked. The same row has
-  **Time**: **Day** or **Sunset** (golden hour: a low orange sun ahead, long shadows, a pink and
-  violet sky; `?time=sunset`), FPS and Full screen. A change of preset, time or ride reloads the page.
-- **Workshop**, beside Ride (or from the pause screen): your board up on a workbench, resting on its
-  tail bumper. Drag to look round it and pick the colour of the **rail guards** (Rider keeps your
-  character's own colour) and of the **bumpers** (black by default). Only your own board changes.
-  Back (or Esc) returns.
+1. **Rider**: Michelle by default, Rootbeer, Trooper, Gent, Bolt, Ranger, Pixie, HowLau, or the
+   built-in mannequin (arrows either side of the name, or tap a name). Trooper and Ranger ride goofy (right foot forward).
+2. **Friends**: up to two friends to ride along, or **Solo**.
+3. **Settings**:
+   - **Ride**: **Endless trail**, or **Sidewinder (Downhill)**, which starts you at the top of a real
+     downhill and carries on into the endless trail from its bottom (`?course=sidewinder`).
+   - **Controls**: **Redwood (Easy)** is the default for a new game (a saved pick wins); **Skyline (Advanced)** is the full set: lean for speed, steer, jump. Redwood
+     holds the speed for you and all you do is steer and jump: buttons on the left edge pick
+     10, 15 or 20 mph while riding, and a STOP button holds you still (13 mph until you pick one).
+     The help under the settings is the chosen mode's.
+   - **Detail**: Low, Medium, High, Ultra (High unless you pick another; Low turns off anti-aliasing,
+     bloom, light shafts and ground parallax). If the device cannot hold the preset the game sheds
+     load by itself, effects first and sharpness last, and remembers what worked.
+   - **Time**: **Day** or **Sunset** (golden hour: a low orange sun ahead, long shadows, a pink and
+     violet sky; `?time=sunset`), with FPS and Full screen. A change of preset, time or ride reloads
+     the page and comes back to this step.
+4. **Let's ride!**: a summary of the picks (tap one to change it) and the big button. Paused, the
+   same screen comes back with **Resume** on every step.
+
+**Workshop** (top right of the title screen, also when paused): your board up on a workbench, resting on its
+tail bumper. Drag to look round it and pick the colour of the **rail guards** (Rider keeps your
+character's own colour) and of the **bumpers** (black by default). Only your own board changes.
+Back (or Esc) returns.
 
 The picks are remembered on the device (not Redwood's STOP, nor the frame-rate readout). The title screen waits until every character on the ride
 has loaded, so nobody starts as a mannequin.
@@ -286,7 +293,7 @@ Workshop), `post.js`, `quality.js`, `adapt.js` (load shedding), `util.js`.
 - `node tools/popmeter.cjs q=high time=sunset z=660` measures pop-in: it rides the autopilot and
   draws each frame with the streamed sets as they were and again after each update, so whatever
   changes in between is pop (see `docs/features/pop-in.md`).
-- URL parameters: `?play` skips the menu, `?z=1600` starts further along, `?auto` rides on
+- URL parameters: `?play` skips the menu, `?step=1..4` opens the title screen on a step, `?z=1600` starts further along, `?auto` rides on
   autopilot, `?q=low|medium|high|ultra` forces a preset, `?rider=<name>` forces a rider,
   `?friends=trooper,gent` picks who rides along (`?friends=` for nobody), `?controls=redwood`,
   `?mph=15`, `?course=sidewinder`, `?time=sunset`, `?nopost` bypasses post-processing, `?nosw`
