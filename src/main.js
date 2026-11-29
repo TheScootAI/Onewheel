@@ -829,6 +829,7 @@ async function boot() {
   };
 
   window.__tf.wildlife = wildlife; // .fauna (who is where), .spawn(species, sim, ahead, off, opts), .clear(all), .stats
+  Object.assign(window.__tf, { course, placeAt }); // (the game's own land.js: a script that imports the module afresh may get a copy still on the endless course)
 
   if (params.has('play')) start();
   hud.progress(1, 'Ready');
