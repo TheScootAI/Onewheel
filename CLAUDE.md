@@ -499,7 +499,7 @@ Must not break: the shore is the trail's own line plus a gap, so the tread is ne
 Details: `docs/features/great-lakes.md`.
 
 ### Warning signs and tutorial signs
-("when there is a sharp corner add a trail sign so I know to slow down"; tutorial: "add signs at the start of the trail like that to intro the controls and then one by a rock to show how to bonk".) `land.js` `trailBends` / `trailSigns` / `tutorialSigns` / `signCollide`, `world/signs.js`; `tests/signs.test.mjs`.
+("when there is a sharp corner add a trail sign so I know to slow down"; tutorial: "add signs at the start of the trail like that to intro the controls and then one by a rock to show how to bonk", "have the signs be much further apart", then "spread out some more"; look: "make the trail signs look like hiking trail signs. Brown and white".) `land.js` `trailBends` / `trailSigns` / `tutorialSigns` / `signCollide`, `world/signs.js`; `tests/signs.test.mjs`.
 Must not break: `SIGN_RADIUS` 16.5 m follows the physics constants (the test holds it); left and right are tested by riding, not reasoned; a sign spot slides, it is never dropped.
 Details: `docs/features/signs.md`.
 
@@ -510,7 +510,7 @@ Details: `docs/features/landmarks.md`.
 
 ### Berms, pump tracks and circuits
 (the owner: "Add a pump track section and some berms to ride up on corners", then a closed circuit to lap; berms raised at "a little higher".) `land.js` `trailBerms` / `trailPumps` / `pumpCircuitAt` / `dirtDistance`, `physics.js` bank and `PUMP`; `tests/berms.test.mjs`.
-Must not break: berm tables are built on a fixed grid from place records only (never call `bridgeOf` or anything that samples the ground while building); a wall grows over `BERM_RAMP` or it is a kicker; no berms on a mountain's hairpins; check every zone (`trailPumps(0, 31200)`).
+Must not break: berm tables are built on a fixed grid from place records only (never call `bridgeOf` or anything that samples the ground while building); a wall grows over `BERM_RAMP` 9 m (`docs/lessons.md`) or it is a kicker; no berms on a mountain's hairpins; check every zone (`trailPumps(0, 31200)`).
 Details: `docs/features/berms-pump-tracks.md`.
 
 ### Steep drops
@@ -529,17 +529,17 @@ Must not break: they stand BESIDE the tread (stay on it and you never meet one);
 Details: `docs/features/skills.md`.
 
 ### Trail traffic
-(the owner: "Add mountain bikers randomly on the trail both coming and going. And then have other onewheelers just sending it full throttle on the track and hooting and hollering as they go by us. Both coming at us and passing us sometimes."; "the hikers and what not should be right on the edge of the trail".) `world/passersby.js` (logic), `world/folk.js`, `world/traffic.js`; `tests/passersby.test.mjs`, `tests/chatter.test.mjs`.
+(the owner: "Add mountain bikers randomly on the trail both coming and going. And then have other onewheelers just sending it full throttle on the track and hooting and hollering as they go by us. Both coming at us and passing us sometimes."; "Add hikers as well"; "the hikers and what not should be right on the edge of the trail".) `world/passersby.js` (logic), `world/folk.js`, `world/traffic.js`; `tests/passersby.test.mjs`, `tests/chatter.test.mjs`.
 Must not break: never solid, never in the way; lanes at the tread's edge, oncoming and overtaking on the player's LEFT; shouts go through `chatter.js` (one speaker at a time) from the `SHOUTS` / `LINES` text the recordings were made from.
 Details: `docs/features/traffic.md`.
 
 ### Friends
-Up to two riders on real `BoardSim`s (decision above; the owner: "the other riders should just slow a bit here and there to let me get in front", "Don't let riders clip through each other"). `rider/buddy.js` (lead, pace, wait, yield, ponder, pit, chase), `rider/friends.js`; `tests/buddy.test.mjs`.
+Up to two riders on real `BoardSim`s (decision above; the owner: "the other riders match my speed too well. If I slow down they should not slow right down. Fine for them to get ahead of me and then realize it and slow a bit for me to catch up. Or get way ahead and pull over and wait for slow poke ... and have a comment about it", "the other riders should just slow a bit here and there to let me get in front", "Don't let riders clip through each other"). `rider/buddy.js` (lead, pace, wait, yield, ponder, pit, chase), `rider/friends.js`; `tests/buddy.test.mjs`.
 Must not break: distances to people are metres on the ground / of trail (`trailLength`), never `s`; riders are solid (`separate`, `RIDER_SPACE` 1.25 m, the player never moved); go to the fallen body (`rider.root.position`), not the board; check the four-place friends screenshot before changing leads, sides or the lift.
 Details: `docs/features/friends.md`.
 
 ### Voices
-Recorded speech, one mp3 sprite per speaker (decision above; the owner: "Rootbeer has a catch phrase. 'I am Rootbeer...Rootbeer Float. Get it?'", "All the hikers and what not should have their lines recorded"). `chatter.js`, `audio.js` `Sound.say`, `hud.say`, `tools/voices.mjs`, the `voices` skill; `tests/chatter.test.mjs`.
+Recorded speech, one mp3 sprite per speaker (decision above; the owner: "Rootbeer has a catch phrase. 'I am Rootbeer...Rootbeer Float. Get it?'", "All the hikers and what not should have their lines recorded"; the Trooper and the Mannequin swapped voices: "I feel the mannequin voice and the trooper voices are reversed"). `chatter.js`, `audio.js` `Sound.say`, `hud.say`, `tools/voices.mjs`, the `voices` skill; `tests/chatter.test.mjs`.
 Must not break: lines change in `tools/voices.mjs` (or `SHOUTS` / `LINES` in `passersby.js`), never by hand in `voices.json`; one speaker at a time, priorities and cooldowns keep it sparse (the grit must not be buried); a character without a `voices.json` entry is silent.
 Details: `docs/features/voices.md`; recording log `docs/voices.md`.
 

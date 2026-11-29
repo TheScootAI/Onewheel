@@ -61,7 +61,13 @@ const quotes = new Set();
 const QUOTE = /"([^"\n]+?)"|“([^”]+?)”/g; // short ones too ("59"), or the pairs slip
 for (const m of squash(text.slice(a, b)).matchAll(QUOTE)) { const q = m[1] ?? m[2]; if (q.length >= 3) quotes.add(q); }
 for (const m of squash(text).matchAll(/the owner[^"“]{0,40}?["“]([^"”]{3,}?)["”]/gi)) quotes.add(m[1]);
-const lostQuotes = [...quotes].filter((q) => !claudeSq.includes(q));
+// The owner's words in the old Features sections that do not follow "the owner" (found by hand: the
+// quoted strings of 8+ characters there that are not UI text, signs or recorded lines).
+for (const q of ['have the signs be much further apart', 'spread out some more',
+  'make the trail signs look like hiking trail signs. Brown and white', 'Add hikers as well',
+  'the other riders match my speed too well. If I slow down they should not slow right down.',
+  'I feel the mannequin voice and the trooper voices are reversed']) quotes.add(q);
+const lostQuotes =[...quotes].filter((q) => !claudeSq.includes(q));
 
 console.log(`ref ${ref}: ${checked} lines checked, ${skipped} deliberately dropped, ${missing.length} missing`);
 for (const m of missing) console.log('  missing ' + m);
