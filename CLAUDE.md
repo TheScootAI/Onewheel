@@ -1080,7 +1080,7 @@ downloaded but their voices (eight sprites, about 0.9 MB, after the title screen
   before 420, within 25 m of trail of a bridge, within 6 m of water, 20 m of a cabin, 8 m of a
   landmark or in its cut, 2 m of a sign post, 40 m of a lookout, on a slope over 0.5, or where the
   trail bends tighter than 18 m within 25 m, from 45 m before a steep drop to 25 m after it, within 20 m of a pump track or 6 m of its circuit. 22 rangers and 11 waiting hikers in the first 44 km
-  of trail (a ranger every 2 km). Set up 50 to 210 m ahead, out of sight, and not where a trunk is.
+  of trail (a ranger every 3.8 km: the owner asked for a third fewer, `P_RANGER` 0.37; waiting Karens keep their old roll band, `KAREN_FROM`). Set up 50 to 210 m ahead, out of sight, and not where a trunk is.
 - **Lanes and passing**: everyone is a point (s, d) on the trail moving `dir * v` metres of trail
   (`trailAhead`). Oncoming and overtaking traffic keeps to the player's LEFT (oncoming people keep
   to their own right; overtakers pass on the left), a group being caught to the right; lanes right on the edge of the
