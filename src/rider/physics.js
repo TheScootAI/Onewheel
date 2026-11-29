@@ -44,7 +44,6 @@ const DRAG = 0.0115; // 1/m  (a = DRAG * v^2)
 const ROLL_TRAIL = 0.22; // m/s^2 rolling resistance on packed dirt
 const ROLL_OFF = 1.15; // ... in duff, grass and roots
 export const V_PUSHBACK = 9.83; // m/s (22 mph) where speed pushback begins on a GT-S
-const V_REVERSE_MAX = 3.2;
 export const A_LAT_TRAIL = 6.0; // m/s^2 available cornering grip on the tread
 const A_LAT_OFF = 4.2;
 const PIVOT_RATE = 2.3; // rad/s yaw authority near standstill
@@ -263,28 +262,37 @@ export class BoardSim {
 
     let ax = 0;
     if (this.grounded) {
+      // Riding switch is just riding: the board has no front, so every law below is written for
+      // "the way I am travelling" and mirrored when that is backwards (the owner: "you should be
+      // able to go just as fast backwards. That is just riding switch"). `sw` is +1 riding
+      // forward, -1 switch; lean toward the way of travel drives, lean the other way brakes,
+      // pushback and the nosedive come at the same speed.
+      const sw = this.travelSign;
+      const sa = sw * this.v; // speed along the way of travel (negative only while slowing to a stop)
+      const lean = sw * this.thr; // lean toward the way of travel
       // what the motor can deliver right now: torque-limited at low speed, power-limited above
       const motorMax = Math.min(A_PEAK, (POWER_PER_KG * (0.55 + 0.45 * this.battery)) / Math.max(speed, 0.5));
       // Standing "neutral" the rider unconsciously holds most of the slope, so only part
       // of gravity is felt as coasting; the motor still has to supply all of that hold.
-      const hold = SLOPE_HOLD * G * Math.sin(this.slope);
+      const hold = SLOPE_HOLD * G * Math.sin(this.slope); // along the nose
+      const holdT = sw * hold; // along the way of travel
 
-      // traction demanded by the lean
-      let demand = this.thr >= 0 ? this.thr * A_LEAN : this.thr * A_BRAKE;
+      // traction demanded by the lean (in the way-of-travel frame)
+      let demand = lean >= 0 ? lean * A_LEAN : lean * A_BRAKE;
 
       // pushback: the nose lifts as the motor nears its limit (speed or duty), rocking the rider back
-      const duty = (Math.max(0, demand) + Math.max(0, hold)) / motorMax;
-      const pbTarget = Math.max(smoothstep(V_PUSHBACK, V_PUSHBACK + 1.3, this.v), this.v > 3 ? smoothstep(1.6, 2.2, duty) * 0.7 : 0);
+      const duty = (Math.max(0, demand) + Math.max(0, holdT)) / motorMax;
+      const pbTarget = Math.max(smoothstep(V_PUSHBACK, V_PUSHBACK + 1.3, sa), sa > 3 ? smoothstep(1.6, 2.2, duty) * 0.7 : 0);
       this.pushback = damp(this.pushback, pbTarget, 5, dt);
       demand -= this.pushback * 1.2;
 
-      let traction = clamp(demand + hold, -A_PEAK, motorMax);
-      if (this.v < -V_REVERSE_MAX && traction < hold) traction = hold;
+      const traction = sw * clamp(demand + holdT, -A_PEAK, motorMax); // along the nose again
       this.traction = traction;
 
       // nosedive: keep leaning hard through pushback and the nose eventually drops
-      const pushing = input.thr > 0.8 && this.v > V_PUSHBACK + 0.45;
-      const overspeed = this.v > V_PUSHBACK + 2.2 && input.thr > 0.2;
+      const inLean = sw * input.thr;
+      const pushing = inLean > 0.8 && sa > V_PUSHBACK + 0.45;
+      const overspeed = sa > V_PUSHBACK + 2.2 && inLean > 0.2;
       if (pushing || overspeed) this.overload += dt * (overspeed ? 0.8 : 0.42);
       else this.overload -= dt * 0.9;
       this.overload = clamp(this.overload, 0, 1);

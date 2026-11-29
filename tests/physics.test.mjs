@@ -2,7 +2,9 @@
 // update the numbers here in the same change.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BoardSim, V_PUSHBACK } from '../src/rider/physics.js';
+import { BoardSim, V_PUSHBACK, steerToward } from '../src/rider/physics.js';
+import { nearestTrail, trailHeading, trailX } from '../src/world/land.js';
+import { wrapAngle } from '../src/util.js';
 import { ride, cruise, DT, MPH } from './helpers.mjs';
 
 test('pushback starts at 22 mph (GT-S)', () => {
@@ -77,4 +79,48 @@ test('hitting a solid obstacle at speed throws the rider and reports what was hi
   sim.onCrash = (c) => (cause = c);
   for (let t = 0; t < 10 && !sim.crashed; t += DT) sim.step(DT, { thr: 0.8, steer: 0 });
   assert.equal(cause, 'tree');
+});
+
+// Ride backwards along the trail: the nose points up the trail, we travel down it. A small steering
+// controller keeps the board on the tread (travel heading = yaw + PI).
+function rideSwitch(thr, seconds, start = 2100) {
+  const sim = new BoardSim([], start);
+  sim.yaw = trailHeading(start);
+  sim.obstacles = false;
+  const nt = { s: 0, d: 0 };
+  let top = 0;
+  let pushbackAt = null;
+  let t = 0;
+  for (; t < seconds && !sim.crashed; t += DT) {
+    nearestTrail(sim.x, sim.z, nt);
+    const tz = nt.s - (5 + Math.abs(sim.v) * 0.7);
+    const err = wrapAngle(Math.atan2(trailX(tz) - sim.x, tz - sim.z) - (sim.yaw + Math.PI));
+    sim.step(DT, { thr: typeof thr === 'function' ? thr(t, sim) : thr, steer: steerToward(err) });
+    top = Math.max(top, -sim.v);
+    if (pushbackAt === null && sim.pushback > 0.25) pushbackAt = -sim.v;
+  }
+  return { sim, top, pushbackAt, t };
+}
+
+test('riding switch is as fast as riding forward: same top speed, pushback and nosedive', () => {
+  const fwd = ride({ start: 1900, seconds: 40, throttle: () => 1, obstacles: false });
+  const back = rideSwitch(-1, 40);
+  assert.equal(back.sim.travelSign, -1);
+  assert.equal(back.sim.crashCause, 'nosedive', 'switch has the same limits: lean through pushback and the nose drops');
+  assert.ok(back.top > V_PUSHBACK, `switch top speed ${(back.top * MPH).toFixed(1)} mph`);
+  assert.ok(Math.abs(back.top - fwd.maxV) < 1, `forward ${(fwd.maxV * MPH).toFixed(1)} mph, switch ${(back.top * MPH).toFixed(1)} mph`);
+  assert.ok(Math.abs(back.pushbackAt * MPH - fwd.pushbackAt * MPH) < 2.5, `pushback felt at ${(fwd.pushbackAt * MPH).toFixed(1)} mph forward, ${(back.pushbackAt * MPH).toFixed(1)} mph switch`);
+});
+
+test('a moderate lean cruises just under pushback riding switch too', () => {
+  const back = rideSwitch(-0.45, 40);
+  assert.equal(back.sim.crashed, false);
+  assert.ok(back.pushbackAt === null, 'no pushback at a 45% lean');
+  assert.ok(back.top * MPH > 20 && back.top * MPH < 23.5, `switch cruise ${(back.top * MPH).toFixed(1)} mph`);
+});
+
+test('riding switch brakes by leaning the other way, then goes forward', () => {
+  const r = rideSwitch((t) => (t < 6 ? -0.6 : 1), 7.4);
+  assert.ok(r.top > 5, `reached ${r.top.toFixed(1)} m/s backwards`);
+  assert.ok(Math.abs(r.sim.v) < r.top * 0.5, `speed after braking ${r.sim.v.toFixed(1)} m/s`);
 });
