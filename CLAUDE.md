@@ -24,7 +24,7 @@ Brief each subagent fully, because it knows nothing else. Keep the conversation,
 | Command | What it does |
 | --- | --- |
 | `npm run dev` | Vite dev server on :5173 |
-| `npm test` | Headless tests (physics, jumping, places, world, mountains, landmarks, great lakes, wildlife, ragdoll, friends, voices, warning signs, input mapping, load shedding). About 5 to 8 seconds. |
+| `npm test` | Headless tests (physics, jumping, places, world, mountains, landmarks, steep drops, great lakes, wildlife, ragdoll, friends, voices, warning signs, input mapping, load shedding). About 15 seconds. |
 | `npm run build` | Production build into `dist/` (what GitHub Pages serves) |
 | `npm run build:artifact` | Build for the claude.ai artifact: body-only `dist/artifact.html` + `dist/artifact-files.json` |
 | `node tools/shot.cjs <url> <out.png> [waitMs] [w] [h] [js]` | Headless screenshot with software GL |
@@ -173,7 +173,7 @@ edits to code the tests cover. A hook failure message is real: fix it, don't wor
   to where the speaker is and quieter with distance, and `hud.say()` shows `Name: "line"` as a
   subtitle that the "Bonk!" / "X is down" notes cannot overwrite while it lasts. Rules, all for
   sparseness (the grit must not be buried): one speaker at a time; priority falls > water >
-  bonk / air > passed / chase / pushback / start, a higher one drops pending lower ones; quiet
+  bonk / air > passed / chase / pushback / start, a higher one drops pending lower ones (steep-drop talk sits between bonk / air and the chat: see below); quiet
   gaps and per-event cooldowns (a bonk is commented on about one time in three or four, never
   within 8 s of the last); never the same variant twice running; a friend further than 40 m, or
   lying down, says nothing; the player's own character only makes noises; solo rides only have
@@ -186,6 +186,15 @@ edits to code the tests cover. A hook failure message is real: fix it, don't wor
   a phone yet. `__tf.say(who, event, variant)` plays a line and shows its subtitle; `__tf.chatter`
   is the decider. In headless screenshots CSS transitions do not advance: set
   `style.transition = 'none'` on `#air` to see a subtitle.
+  **Steep-drop lines are not recorded yet.** Three more events, four lines a character:
+  `dropWait` x2 (a friend standing at the lip: one as they stop, the other variant 5 s after it
+  ends if they are still there, checked through `ctx.ponder`), `dropGo` x1 (rolling in alone),
+  `dropCheer` x1 (the player dropped in first; any friend). Priority `P_DROP` 1.5: above the chat,
+  below a trick or a fall. They must be recorded as a **continuation take** per character and
+  appended (see the note above `SCRIPTS` in `tools/voices.mjs`; do not change the 22-line
+  `EVENTS` / `SCRIPTS` before the take exists). Until then `Chatter._can` finds no line and the
+  friends stand there in silence, with no subtitle. `main.js` `listen()` raises the events from
+  `buddy.ponder`.
 - **Control modes** (the owner: "add a simple control mode. You just go 13 mph and all you do is turn and jump. It is called Redwood (Easy) Mode. Current controls are Skyline (Advanced) mode"). `src/controls.js`: `redwoodThrottle(v)` is a proportional lean that holds 13 mph (`REDWOOD_SPEED`); `main.js` `drive()` gives the board the player's steer and jump with that throttle in place of the sticks / keys' own (Skyline, the default, passes `input` through untouched). The title screen's **Controls** row (`#controlsPick`, `data-c`) picks it, remembered in `tf-controls` (`?controls=redwood` forces it); `body.easy` hides the lean instructions (`.adv`) and a toast says so on starting. Friends keep their own pace (8 m/s, so they ride off and wait: see Friends). **Speed picker** (the owner: "For redwood mode have a speed selection on the left. 10.15.20 mph speeds to select"): `#speedPick`, (Bug once shipped: `Number(null)` is 0, which is Stop, so a fresh Redwood ride stood still and jump, which needs 1.2 m/s, did nothing: only parse a saved or `?mph=` value that exists.) four buttons on the left edge while riding in Redwood (`body.easy.riding`, all devices): 20 on top, 15, 10 at the bottom, then STOP (holds a standstill, not remembered; the owner: "10 mph in bottom and 20 on top and stop button at bottom"); keys 1 2 3 and 0, `REDWOOD_CHOICES` in `controls.js`, `redwoodThrottle(v, target)`; the pick is kept in `tf-redwood-mph` (`?mph=` forces it); 13 mph until one is picked. Pinned by `tests/redwood.test.mjs`. The LEAN tutorial sign still stands (it is the same trail for both).
 - **Pause / back to the menu** (the owner: "how can I get back to home screen/settings?": a phone had no way). Keyboard P or Esc, gamepad Start (button 9), and on touch screens `#pauseBtn` (top right, 48 px, `(pointer: coarse)` and riding only; the frame-rate readout moves left of it). It calls `pause()`: the title screen comes back with Ride to continue, and the rider / friends / detail rows work there (a detail change reloads).
 - **Goofy riders** (the owner: "have Trooper and Ranger ride goofy"): right foot forward, chest facing the left of travel. `GOOFY` in `rider/rider.js` lists them; `Rider.goofy` is set from it by `main.js` (`setRider`) and `friends.js`. The pose solver only knows regular stance (left foot forward), so goofy is that stance seen in a mirror: `_pose` solves it for the mirrored board state (lean, steer and yaw rate negated, the board's tilt reflected), reflects every joint across the board's long plane and swaps left and right (and the two feet and their orientations), so a skinned character keeps its own anatomy. Ragdolls and getting up read the same joints, so nothing else changes. To make another rider goofy add the id to `GOOFY`.
@@ -242,14 +251,14 @@ src/
     structures.js    what people built at the places: bridges, log cabins, a mountain's lookout (instanced boxes and logs)
     lakeplan.js      what stands, floats and paddles at a great lake, where, and where each moving thing is at time t (no three.js; tested)
     greatlake.js     draws a great lake: one sheet of water, the sand, dock, boats, sails, birds, reeds, its cabin
-    signs.js         trail signs: the warnings before sharp bends and the tutorial signs at the start (land.js trailSigns / tutorialSigns; canvas-painted faces, no downloads)
+    signs.js         trail signs: the warnings before sharp bends, STEEP DROP before each steep drop and the tutorial signs at the start (land.js trailSigns / trailSteepSigns / tutorialSigns; canvas-painted faces, no downloads)
     landmarks.js     what shows from far off: TV tower, barn, power line, fire lookout, wind turbines, water tower (land.js trailLandmarks; baked boxes and cylinders, a far-draw fog of their own, no downloads)
     fauna.js         wildlife logic: who lives in each 40 m of trail, and each animal's state machine (no three.js; tested)
     critters.js      the animals' models (lofted tubes, vertex colours, a few bones) and their poses
     wildlife.js      draws them: an instanced mesh per species, bones in a texture, view culling
   rider/
     physics.js       BoardSim. Sign conventions are defined at the top of this file.
-    buddy.js         a friend's riding brain: lead, wait, return to a fallen player, fall, chase (no three.js; tested)
+    buddy.js         a friend's riding brain: lead, wait, return to a fallen player, fall, chase, stop and think at a steep drop (no three.js; tested)
     friends.js       the two friends' boards, bodies and characters around buddy.js
     dims.js          board dimensions shared by physics and models
     board.js         board model + poseBoard()
@@ -613,6 +622,56 @@ Change a shape in one place only: `land.js`.
 
 **Riding switch is just riding** (the owner: "you should be able to go just as fast backwards. That is just riding switch"). The board has no front, so `BoardSim.step` writes its speed laws for "the way I am travelling" (`sw = travelSign`, `sa = sw * v`, lean toward the way of travel drives, the other way brakes) and mirrors them: the same top speed (about 25 mph), pushback (from 22 mph) and nosedive in either direction. The old `V_REVERSE_MAX` of 3.2 m/s is gone. Pinned by `tests/physics.test.mjs` (a steered switch ride against the forward one).
 
+**Steep drops** (the owner: "there should be some spots where the other riders come to a stop at
+and contemplate going forward because the drop is so steep. Always a fun time."; `land.js`
+`trailSteepDrops` / `steepAhead` / `trailSteepSigns`, pinned by `tests/steepdrop.test.mjs`). A
+chute / roll-in on the ordinary trail, part of the trail profile (`rawProfile` adds `steepProfile`):
+- **Shape**, in metres of trail from the lip: a gentle 34 m climb (`STEEP_CLIMB`) of 45% of the
+  fall, 4 m of level run-up (`STEEP_LEVEL`: where friends stand), a lip that rolls over in 1.2 m
+  (`STEEP_LIP`), a face at `STEEP_GRADE` 0.6 (31 degrees), a 5.6 m transition (`STEEP_OUT`) easing
+  to nothing, then a hollow the tread climbs out of over 36 m. Half up, half down, so the tread is
+  never a causeway or a trench. The design fall `h` is 1.6 to 2.0 m over 6.1 to 6.7 m of trail;
+  with the lie of the land the measured lip-to-bottom fall is 1.2 to 2.5 m and the steepest half
+  metre 25 to 33 degrees. It is a smooth curve sampled into the 1 m profile, never a step (the
+  test samples the riding surface every 5 cm).
+- **Where**: one candidate per 520 m slot at a seeded spot (`makeSteep`), by arithmetic on the place
+  records and `smoothBase` alone. **The picker must never sample the ground** (`groundHeight`
+  reads the profile it shapes) nor call a landmark function (their siting samples the ground).
+  Never before `STEEP_START` (300 m), in a mountain's zone, where the tread is levelled for water,
+  a bridge or a cabin, within 70 m of a gap landmark's half-slot middle, within 56 m of a meadow's
+  middle (the barn), within `STEEP_SPACING` (560 m) of the last one, where the trail bends, or
+  where the land climbs beyond the lip (one on a 15% climb fell 1.1 m instead of 2). In the first
+  31 km: 30 of them, 561 to 2032 m apart (the long gaps have a mountain or a great lake in them), the first at
+  s 353 (the far end of the first water tower's clearing, dropping toward the first meadow), then
+  1345, 2447, 3253. `ordinary(s)` is 0 in the footprint (`steepZone`): no rollers, kickers, ledges,
+  rocks or roots there.
+- **How it rides** (all of them, `tests/steepdrop.test.mjs`): at 3 and 6 m/s the wheel never leaves the
+  ground; from about 8 m/s the lip throws 0.45 to 0.6 s of air that lands on the transition, 4.4 to
+  5.2 m/s of impact at 10 m/s and at most 6.1 flat out (`CRASH_IMPACT` is 6.2: it was tuned to
+  land, just); **a hop off the lip at 10 m/s is a wipe-out on about three in four** (0.8 to 0.9 s
+  of air onto the flat). The sign says to roll in slow.
+- **Followers brake for it**: `steepSpeed(s)` in `physics.js` (folded into `trailSpeed`) is `V_ROLL`
+  3.2 m/s from 1.5 m before the lip to the bottom, rising with distance at 1.6 m/s^2, Infinity
+  beyond 60 m: both autopilots and the friends roll every steep drop and nothing else changes.
+- **The sign**: `kind: 'steep'`, a tutorial-sized brown panel (a pictogram of the tread falling
+  away, STEEP, "DROP AHEAD", "ROLL IN SLOW") `STEEP_SIGN_LEAD` 26 m of trail before the lip, placed
+  by `signSpot`, a fifth column in the top row of the atlas (`ATLAS_W` is now five cells). Not in
+  `trailSigns`; `signCollide` and `signDistance` include it. A log (`groundcover.js`) lies across
+  the tread on the lip, a hand proud of it (looks only: a thin dark line from the run-up), and a
+  stout stake stands either side of the lip 1.7 m off the centre line (solid, like a sign post,
+  cause `rock`): the pair of stakes is what marks the edge from a distance.
+- **What it looks like**: from above the tread simply ends at a horizon 8 to 10 m ahead (it reads
+  as an edge, not obviously as "steep"); from the side and from below it is plainly a bank. No
+  special ground texture.
+- Checked in the browser with the real colliders (the headless friends have none): at nine drops
+  both friends pulled up, stood, rolled in alone and waited 4 to 5 m past the bottom, nobody
+  crashed, and no one stood further than 0.93 m from the centre line.
+- Lessons: (1) grade and length are per metre of TRAIL (`d.w` = metres of trail per metre of `s`
+  at the lip). (2) The landing decides whether speed is fun or lethal: impact is
+  `(groundVy - fvy) cos(slope)`, so the transition must still be falling where a fast rider comes
+  down (5 to 6.5 m out); 2.3 m of fall was a wipe-out flat out, 2.0 m is not. (3) Check all of
+  them, not the first: the hills under each differ.
+
 **Jumping** is specified in the header of `physics.js` and pinned by `tests/jump.test.mjs`:
 a press on plain ground is a small hop; a press from 0.14 s before to 0.1 s after the wheel
 meets a rock or root is a bonk (more air for a taller obstacle and better timing); a press
@@ -632,6 +691,27 @@ file downloaded once; friends' files start after the player's own). Things learn
   the four-place friends screenshot (`playtest`) before changing leads, sides or the lift.
 - **A friend has a pace of its own** ("the other riders match my speed too well. If I slow down they should not slow right down. Fine for them to get ahead of me and then realize it and slow a bit for me to catch up. Or get way ahead and pull over and wait for slow poke ... and have a comment about it"). `PACE` (8.4 and 7.6 m/s, wandering by `PACE_SWING` 1 m/s) is what a leading friend rides at: `want = max(pace, pv - err * 0.55)`, so a slower player is ridden away from and a faster one is kept up with. Once a friend is `EASE_GAP` (34 to 56 m) ahead of a player slower than its pace it either realises and eases off (`easing`: `max(0.8, 0.45 pv)` until the player is within `EASE_UNTIL` 20 m) or, with `P_OBLIVIOUS` 0.4, does not notice; at `WAIT_GAP` (100 to 150 m) it pulls over (`wait` state: stops `WAIT_SIDE` 2.4 m off the centre line) until the player is within `WAIT_UNTIL` 16 m, and when the player gets within 34 m of it `main.js` raises the chatter event `slowpoke` ("slow poke!"), heard because it is inside `HEAR_DIST`. `TOO_FAR` is now 420 m. The old rule that stopped a friend 22 m ahead is gone; a stopped player (under 0.4 m/s) still stops them. The `slowpoke` lines (two variants per character) are recorded as an extra take with the other new events (see Voices). Pinned by `tests/buddy.test.mjs`; the tests about the centre line skip a friend that was pulled over in the last 8 s (`waitedAt`).
 - **Friends ease off now and then** ("the other riders should just slow a bit here and there to let me get in front"). Every `YIELD_EVERY` (22 to 55 s of riding, seeded per buddy) a friend that is leading and ahead of a moving player (over 4 m/s) takes the `follow` behaviour on purpose for `YIELD_TIME` (3.2 to 4.8 s): it drops about 3 m/s behind and a few metres back, so you end up in front, and then stays behind and drifts forward after `FOLLOW_GRACE` as usual. About a fifth to a third of the time a friend is behind you. Pinned by `tests/buddy.test.mjs`; the tests that are about something else set `yieldIn = Infinity`.
+- **Friends stop at a steep drop to think about it** (`Buddy._ponder`, state `ponder`,
+  `buddy.ponder = { drop, phase: 'approach' | 'wait' | 'go', why, ... }`; pinned by
+  `tests/steepdrop.test.mjs`). Only a friend who is leading with the player behind: from 70 m of
+  `s` before the lip it gets up to `PONDER_AHEAD` 22 m further in front (at most 3 m/s faster, on
+  the straights), brakes at 2.4 m/s^2, and stops `PONDER_HOLD` 2.6 m short of the lip at its own
+  edge of the tread (`PONDER_SIDE` 0.9 m off the centre line: a solid rock can reach to 1.25 m from the line and a trunk to 1.35, and the headless tests have no colliders, so do not widen it); one who finds a friend already
+  there queues `PONDER_QUEUE` 3.6 m behind, on the other side (the queue is by who is in front,
+  not by index: the second friend leads by more and gets there first). Then: the player rides
+  between them and over the lip, and they follow 0.9 s and 2.3 s later (`why: 'after'`); or nobody
+  goes, and after `PONDER_TIME` 6 to 10 s (1.8 times that for the one in eight who loses their
+  nerve) the first rolls in alone at `V_ROLL` and waits at the bottom, the second moves up and goes
+  at least 2.2 s later (`why: 'alone'`). The player pulling up beside them changes nothing: everybody stands
+  and looks. The standing-about is only timed once the player is within `PONDER_SEEN` 25 m (a friend
+  with its own pace can be at the lip long before a slow player, and waits there for them); one
+  that has pulled over to `wait` for a slow player stays pulled over. Riders are solid
+  (`separate`, 1.25 m): riding between two standing friends nudges each about 0.35 m outward. A friend behind the player, chasing or returning never stops, it just rolls the drop.
+  No planned falls and no easing off while pondering; its own rng (`prng`) so the fall and yield
+  sequences did not move. A standing friend nods its head down the drop (`Rider.peer`). Measured:
+  a player at 7 m/s finds them standing 2 to 4 s before arriving; at 10.5 m/s the player catches
+  them still braking (they cannot get far enough ahead: `V_MAX`) and they simply follow. `buddy.thinks = false` switches it off
+  (the other buddy tests do). `buddy.mates` (set by `friends.js`) is who to queue behind.
 - **Behind has two reasons.** After the buddy's own fall (`mustChase`) it chases hard (`V_CHASE`)
   until back in front. If the player just passed it, it `follow`s 4 / 6 m behind at the
   player's speed and after `FOLLOW_GRACE` (10 s) creeps forward at most `V_DRIFT` (0.8 m/s)

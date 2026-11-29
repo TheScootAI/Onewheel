@@ -11,7 +11,7 @@ Play it: https://thescootai.github.io/Onewheel/ (once GitHub Pages is enabled, s
 ```bash
 npm install
 npm run dev      # http://localhost:5173
-npm test         # headless tests: ride feel, steering, jumps, ragdoll, friends, voices, world, mountains, landmarks, warning signs (5 to 8 seconds)
+npm test         # headless tests: ride feel, steering, jumps, steep drops, ragdoll, friends, voices, world, mountains, landmarks, warning signs (about 12 seconds)
 npm run build    # static site in dist/
 ```
 
@@ -95,6 +95,15 @@ Four signs in the same style by the start line teach the controls as you roll pa
 (up to go, down to brake), STEER, JUMP, and then BONK a few metres before the first rock on the
 trail: press jump just as the wheel meets a rock or root to pop over it.
 
+### Steep drops
+
+Every kilometre or so of ordinary trail (never on a mountain or beside water) the tread climbs
+gently, runs level for a few metres and then falls away down a steep chute: about 2 m in 6 m,
+30 degrees at its steepest, easing out into a hollow at the bottom. A brown STEEP DROP sign
+stands about 26 m before the lip, and a stake stands either side of the lip itself. Roll in slowly and the wheel stays on the ground all the way
+down. Carry speed and the lip throws you into the air: it lands, hard, even flat out, but hop
+off the lip at speed and you will most likely eat it. The first is about 350 m in.
+
 Leaves, boughs, bushes, ferns and grass bend out of the way as you ride through them and
 spring back behind you.
 
@@ -139,6 +148,12 @@ have got ahead they ease off for you to catch up, or pull over beside the trail 
 eases off by itself, a few metres, so you can get in front for a bit. They stop and wait when you
 stop, and ride back to you when you wipe out. Now and then one of them comes off too: wait
 for them, or carry on and they will get up, chase you hard and take the front again.
+
+At a steep drop the friends in front pull up at the lip, one behind the other at the edges of
+the trail, and stand there looking down it. Ride between them and drop in, and they follow
+you down. Stop with them and everybody stands there; after six to ten seconds one of them
+rolls in, then the other, and they wait for you at the bottom. (Their lines for this are
+written but not recorded yet, so for now they think in silence.)
 
 They talk, too, in Onewheel lingo: a "Yard sale!" or "Snail bail!" when you come off, "Send it!"
 after big air, "Nice bonk!" on a clean bonk, a warning when you are deep in pushback, and a
@@ -208,7 +223,8 @@ an Android phone or through a gamepad's rumble (iPhone Safari lets no web page v
   water tower) from stretched boxes and cylinders baked into a few meshes each, with a fog of
   their own so a TV tower shows over the trees from half a kilometre and more. `land.js` decides where
   they stand and what is solid (`trailLandmarks`, `landmarkCollide`).
-- `signs.js` draws the warning signs before sharp bends and the four tutorial signs by the
+- `signs.js` draws the warning signs before sharp bends, the STEEP DROP sign before each steep
+  drop (`trailSteepSigns`) and the four tutorial signs by the
   start line. `land.js` decides where they stand and which way they point (`trailSigns`,
   `tutorialSigns`); the faces are painted on a canvas.
 

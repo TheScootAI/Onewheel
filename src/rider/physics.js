@@ -31,7 +31,7 @@
 //   * lean > 0 tips toward board +X; latAccel is the acceleration along board +X.
 //   * v is signed along the nose; travelSign is +1 riding forward, -1 riding switch.
 
-import { surfaceHeight, nearestTrail, obstacleAt, waterAt, trailDX, trailX, trailHeading, wanderOnly, TRAIL_HALF_WIDTH } from '../world/land.js';
+import { surfaceHeight, nearestTrail, obstacleAt, waterAt, trailDX, trailX, trailHeading, trailLength, steepAhead, wanderOnly, TRAIL_HALF_WIDTH } from '../world/land.js';
 import { clamp, damp, smoothstep, wrapAngle } from '../util.js';
 import { WHEEL_R } from './dims.js';
 
@@ -124,7 +124,23 @@ function signedCurvature(s) {
  */
 export function trailSpeed(s) {
   const b = bendsAhead(s);
-  return b ? b.limit : Infinity;
+  return Math.min(b ? b.limit : Infinity, steepSpeed(s));
+}
+
+// --- Steep drops (land.js trailSteepDrops): followers roll them, they do not fly them.
+export const V_ROLL = 3.2; // m/s over the lip of a steep drop and down its face (the wheel stays on the ground under about 6)
+const STEEP_BRAKE = 1.6; // m/s^2 planned for, coming up to the lip
+const STEEP_SEARCH = 60; // m of trail parameter ahead that a lip is braked for (12 m/s down to V_ROLL takes 42 m)
+/**
+ * The fastest a rider who means to roll the steep drop ahead goes at trail parameter s: V_ROLL
+ * from a metre and a half before the lip to the bottom of the face, more the further back.
+ * Infinity wherever no steep drop is near, so the rest of the trail rides exactly as before.
+ */
+export function steepSpeed(s) {
+  const d = steepAhead(s, STEEP_SEARCH);
+  if (!d || s > d.end) return Infinity;
+  const dist = s < d.s ? trailLength(s, d.s) - 1.5 : 0;
+  return Math.sqrt(V_ROLL * V_ROLL + 2 * STEEP_BRAKE * Math.max(0, dist));
 }
 
 // What the bends ahead of s ask for, walked once per 0.1 m of s and kept: three riders query

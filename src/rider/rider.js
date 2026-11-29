@@ -209,6 +209,8 @@ export class Rider {
     this.crouch = 0.08;
     this.crouchV = 0;
     this.headLook = 1.2;
+    this.peer = 0; // 1 = standing at the lip of a steep drop, looking down it (friends.js sets it; eased into `peering`)
+    this.peering = 0;
     this.goofy = false; // right foot forward: the regular pose, mirrored (see _pose)
     this._ms = { lean: 0, steer: 0, yawRate: 0 };
     this.t = 0;
@@ -416,6 +418,9 @@ export class Rider {
     J.neck.copy(J.pelvis).addScaledVector(J.spine, D.neckLen);
     // head stays level-ish and looks down the trail
     J.tmp.copy(J.spine).multiplyScalar(0.4).add(Y).normalize();
+    // peering over the lip of a steep drop: the head nods down the way it is looking, a little more and a little less
+    this.peering = damp(this.peering, this.peer, 3, dt);
+    if (this.peering > 0.01) J.tmp.addScaledVector(J.fH, (0.42 + 0.12 * Math.sin(t * 0.7)) * this.peering).normalize();
     J.head.copy(J.neck).addScaledVector(J.tmp, D.headLen);
 
     // --- legs: hip joints in the pelvis frame (x left, y up the spine, z forward),
