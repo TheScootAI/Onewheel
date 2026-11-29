@@ -104,6 +104,15 @@ Pick **Controls** on the title screen. **Skyline (Advanced)** is the full set: l
 (left stick, W/S), steer, jump. **Redwood (Easy)** holds 13 mph for you and all you do is
 steer and jump; the speed controls go away. Your choice is remembered.
 
+### Workshop
+
+**Workshop**, beside Ride on the title screen (or from the pause screen), opens a garage with
+your board up on the workbench, resting on its tail bumper the way a Onewheel sits when nobody
+is on it. Drag to look round it. Pick the colour of the **rail guards** (Rider keeps your
+character's own colour, and follows a change of rider) and of the **bumpers** (black by
+default); the board changes as you tap, and the ride uses it. Reset puts both back. Only your
+own board changes: friends keep theirs. The choice is remembered. Back (or Esc) returns.
+
 ### Stance
 
 Most riders stand regular (left foot forward). **Trooper and Ranger ride goofy** (right foot
@@ -228,6 +237,13 @@ an Android phone or through a gamepad's rumble (iPhone Safari lets no web page v
   throttle and steering follow simple rules (lead, wait, go back to a fallen rider, fall
   off now and then, chase and retake the front). `friends.js` gives each one a board, a
   body and a character.
+
+**Workshop** (`src/workshop.js`, `src/boardstyle.js`)
+
+- Its own three.js scene on the game's renderer, drawn only while it is open: a bench,
+  pegboard, tools and a shop lamp built in code (nothing to download) around the player's
+  board at rest. `boardstyle.js` is the data: palette, defaults, the saved JSON and the
+  colours the board is given.
 - `ragdoll.js` takes over in a wipe-out: every joint becomes a Verlet particle held by
   bone, bracing and joint-limit constraints, colliding with terrain, trunks and rocks.
 - `board.js` and `dust.js` build the board and the tyre dust; `dims.js` holds the
