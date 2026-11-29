@@ -258,7 +258,7 @@ function restyleHair(K, prim, tex, S, neck) {
 
   // 3. the pixie cut
   const roots = [];
-  const ROOTS = 190;
+  const ROOTS = 175;
   for (let k = 0; k < ROOTS; k++) {
     // a Fibonacci sphere, kept where the scalp is (not the face, ears, cups or neck)
     const y = 1 - (2 * (k + 0.5)) / ROOTS;
@@ -336,7 +336,7 @@ function buildPixieCut({ roots, ctr, surface, skullX, cupTop, neck }) {
       const t = s / SEG;
       const lift = lift0 + 0.012 * t + flick * t * t * t;
       const p = onScalp(d, lift);
-      if (s > 1 && !scalpOk(p, d) && !(d[2] < 0 && p[1] < neck[1] + 0.05 && p[1] > neck[1] - 0.02)) break;
+      if (s > 1 && !scalpOk(p, d) && !(d[2] < 0 && Math.abs(p[0]) < skullX * 0.6 && p[1] < neck[1] + 0.05 && p[1] > neck[1] - 0.02)) break; // nape wisps may reach the neck
       pts.push({ p, d, t });
       // step along the surface
       const step = len / SEG / surface(d);
