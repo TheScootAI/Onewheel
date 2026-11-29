@@ -8,6 +8,7 @@ import { downloads, fileName } from './downloads.js';
 import { Water } from './world/water.js';
 import { Structures } from './world/structures.js';
 import { Signs } from './world/signs.js';
+import { Landmarks } from './world/landmarks.js';
 import { Adaptive, makeLadder } from './adapt.js';
 import { Forest } from './world/forest.js';
 import { GroundCover, loadProps } from './world/groundcover.js';
@@ -131,7 +132,8 @@ async function boot() {
     .catch((err) => console.warn('scanned props unavailable:', err));
 
   // --- rider + board
-  const sim = new BoardSim([forest, cover, structures, signs], startS);
+  const landmarks = new Landmarks(scene, structures.material, quality, renderer); // TV towers, barns, pylons... (land.js trailLandmarks)
+  const sim = new BoardSim([forest, cover, structures, signs, landmarks], startS);
   const board = makeBoard();
   scene.add(board);
   const rider = new Rider();
@@ -518,6 +520,7 @@ async function boot() {
     water.update(camera, sync);
     structures.update(camera);
     signs.update(camera);
+    landmarks.update(camera);
     env.update(camera, dt, sync);
     hud.update(sim, dt, debugInfo);
   }
@@ -626,7 +629,7 @@ async function boot() {
 
   // test / debug hooks (see tools/shot.cjs)
   window.__tf = {
-    sim, rider, friends, chase, camera, sound, chatter, hud, forest, cover, water, signs, renderer, auto, input, adaptive, applyLevel,
+    sim, rider, friends, chase, camera, sound, chatter, hud, forest, cover, water, signs, landmarks, renderer, auto, input, adaptive, applyLevel,
     /** draw one frame from a free camera at `from` looking at `to` ([x, y, z] each) */
     view(from, to) {
       camera.position.fromArray(from);
