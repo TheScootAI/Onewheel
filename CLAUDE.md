@@ -186,15 +186,27 @@ edits to code the tests cover. A hook failure message is real: fix it, don't wor
   a phone yet. `__tf.say(who, event, variant)` plays a line and shows its subtitle; `__tf.chatter`
   is the decider. In headless screenshots CSS transitions do not advance: set
   `style.transition = 'none'` on `#air` to see a subtitle.
-  **Steep-drop lines are not recorded yet.** Three more events, four lines a character:
-  `dropWait` x2 (a friend standing at the lip: one as they stop, the other variant 5 s after it
-  ends if they are still there, checked through `ctx.ponder`), `dropGo` x1 (rolling in alone),
-  `dropCheer` x1 (the player dropped in first; any friend). Priority `P_DROP` 1.5: above the chat,
-  below a trick or a fall. They must be recorded as a **continuation take** per character and
-  appended (see the note above `SCRIPTS` in `tools/voices.mjs`; do not change the 22-line
-  `EVENTS` / `SCRIPTS` before the take exists). Until then `Chatter._can` finds no line and the
-  friends stand there in silence, with no subtitle. `main.js` `listen()` raises the events from
-  `buddy.ponder`.
+  **Slow poke and steep drops** (recorded 2026-11-29): six more lines a character, lines 22 to 27
+  of the script (`MORE` in `tools/voices.mjs`): `slowpoke` x2 (a friend who pulled over a long way
+  ahead, when the player arrives), `dropWait` x2 (a friend standing at the lip: one as they stop,
+  the other variant 5 s after it ends if they are still there, checked through `ctx.ponder`),
+  `dropGo` x1 (rolling in alone), `dropCheer` x1 (the player dropped in first; any friend).
+  Priority `P_DROP` 1.5: above the chat, below a trick or a fall. `main.js` `listen()` raises the
+  drop events from `buddy.ponder`. They are a **continuation take** per character, appended after
+  the 22 lines so none of those moved in the sprite (`<take>.2.mp3`; the Trooper's is
+  `mannequin.3`, the Mannequin's `trooper.2`, because of `TAKES`). ElevenLabs `eleven_v4`, one
+  generation each with a direction tag per line, voices in `EL_VOICES`: Pixie, Ranger and HowLau
+  keep their own voice (Candy, Steven, Mike Deez); the other six were Suno takes and now speak
+  these lines in a different, similar voice (Michelle: Lana; Trooper: Sigma Centauri; Gent:
+  Timothy Pemberton Smythe; Rootbeer: Mason Reed; Bolt: Retro Robot; Mannequin: Jerry B. surfer
+  dude). Nobody has listened to whether the change of voice jars. **The cuts:** the "transcript"
+  the ElevenLabs connector returns for an eleven_v4 take is the prompt aligned to the audio (the
+  direction tags come back as words), so it times words but proves nothing about what was said,
+  and its times were 0.1 to 0.3 s out (clipped first and last sounds). `tools/voices_align_el.mjs
+  <id> <words.json> <out> 22 <take.mp3>` drops the tags and snaps each cut to the quietest moment
+  of the gap, then each line to its first and last sound. Cost 2,053 characters (the scribe
+  alignments are free); 126,567 of the month's 128,620 were left, next refill about 2026-12-29. `tests/chatter.test.mjs` requires every
+  event of every character in the real `voices.json`.
 - **Control modes** (the owner: "add a simple control mode. You just go 13 mph and all you do is turn and jump. It is called Redwood (Easy) Mode. Current controls are Skyline (Advanced) mode"). `src/controls.js`: `redwoodThrottle(v)` is a proportional lean that holds 13 mph (`REDWOOD_SPEED`); `main.js` `drive()` gives the board the player's steer and jump with that throttle in place of the sticks / keys' own (Skyline, the default, passes `input` through untouched). The title screen's **Controls** row (`#controlsPick`, `data-c`) picks it, remembered in `tf-controls` (`?controls=redwood` forces it); `body.easy` hides the lean instructions (`.adv`) and a toast says so on starting. Friends keep their own pace (8 m/s, so they ride off and wait: see Friends). **Speed picker** (the owner: "For redwood mode have a speed selection on the left. 10.15.20 mph speeds to select"): `#speedPick`, (Bug once shipped: `Number(null)` is 0, which is Stop, so a fresh Redwood ride stood still and jump, which needs 1.2 m/s, did nothing: only parse a saved or `?mph=` value that exists.) four buttons on the left edge while riding in Redwood (`body.easy.riding`, all devices): 20 on top, 15, 10 at the bottom, then STOP (holds a standstill, not remembered; the owner: "10 mph in bottom and 20 on top and stop button at bottom"); keys 1 2 3 and 0, `REDWOOD_CHOICES` in `controls.js`, `redwoodThrottle(v, target)`; the pick is kept in `tf-redwood-mph` (`?mph=` forces it); 13 mph until one is picked. Pinned by `tests/redwood.test.mjs`. The LEAN tutorial sign still stands (it is the same trail for both).
 - **Pause / back to the menu** (the owner: "how can I get back to home screen/settings?": a phone had no way). Keyboard P or Esc, gamepad Start (button 9), and on touch screens `#pauseBtn` (top right, 48 px, `(pointer: coarse)` and riding only; the frame-rate readout moves left of it). It calls `pause()`: the title screen comes back with Ride to continue, and the rider / friends / detail rows work there (a detail change reloads).
 - **Goofy riders** (the owner: "have Trooper and Ranger ride goofy"): right foot forward, chest facing the left of travel. `GOOFY` in `rider/rider.js` lists them; `Rider.goofy` is set from it by `main.js` (`setRider`) and `friends.js`. The pose solver only knows regular stance (left foot forward), so goofy is that stance seen in a mirror: `_pose` solves it for the mirrored board state (lean, steer and yaw rate negated, the board's tilt reflected), reflects every joint across the board's long plane and swaps left and right (and the two feet and their orientations), so a skinned character keeps its own anatomy. Ragdolls and getting up read the same joints, so nothing else changes. To make another rider goofy add the id to `GOOFY`.
