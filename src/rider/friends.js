@@ -2,9 +2,9 @@
 // a board, a body and a character of their own. They exist on the title screen too, waiting
 // a little way up the trail.
 
-import { Buddy } from './buddy.js';
-import { makeBoard, poseBoard } from './board.js';
-import { Rider } from './rider.js';
+import { Buddy, separate } from './buddy.js';
+import { makeBoard, poseBoard, setGuardColor } from './board.js';
+import { GOOFY, Rider } from './rider.js';
 
 const JACKETS = [0x2f7f96, 0x7d9a2e]; // mannequin stand-ins: teal and moss, never the player's orange
 const GET_UP = 0.8; // s a friend takes to get from the ground back onto the board
@@ -31,6 +31,8 @@ export class Friends {
       slot.buddy.onUp = () => slot.rider.endFall(GET_UP);
       return slot;
     });
+    // each knows the other, to queue behind at the lip of a steep drop (only the riding ones count: see step)
+    for (const slot of this.slots) slot.buddy.mates = this.slots.filter((o) => o !== slot).map((o) => o.buddy);
   }
 
   /** The riding ones. */
@@ -49,9 +51,12 @@ export class Friends {
         if (name === slot.name) return null;
         slot.name = name;
         slot.board.visible = slot.rider.root.visible = !!name;
+        slot.buddy.ponder = null; // (nobody queues behind an empty slot at a steep drop)
         if (!name) return null;
         slot.buddy.place(player);
         slot.rider.endFall();
+        slot.rider.goofy = GOOFY.has(name);
+        setGuardColor(slot.board, name);
         slot.rider.setSkin(null); // the mannequin rides until the character arrives
         if (name === 'mannequin') return null;
         return this.loadSkin(name, i).then(
@@ -73,6 +78,7 @@ export class Friends {
   /** One physics step. @param body where the player is: their board, or where they lie after a fall */
   step(dt, player, body) {
     for (const slot of this.slots) if (slot.name) slot.buddy.step(dt, player, body);
+    separate(player, this.active.map((s) => s.buddy.sim));
   }
 
   /** Once per frame, after the steps: pose boards and bodies. */
@@ -80,6 +86,7 @@ export class Friends {
     for (const slot of this.slots) {
       if (!slot.name) continue;
       poseBoard(slot.board, slot.buddy.sim);
+      slot.rider.peer = slot.buddy.ponder && slot.buddy.ponder.phase === 'wait' ? 1 : 0; // looking down a steep drop
       slot.rider.update(slot.buddy.sim, slot.board, dt, this.colliders);
     }
   }

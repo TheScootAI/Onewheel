@@ -791,6 +791,50 @@ test('friends wait on the trail by the spur while the player laps, and ride on w
   assert.ok(player.z > c.sJ + 60);
   for (const b of buddies) {
     assert.notEqual(b.state, 'pit');
-    assert.ok(Math.abs(b.gap) < 25, `a friend is ${b.gap.toFixed(0)} m away after the player rode on`);
+    assert.ok(Math.abs(b.gap) < 60, `a friend is ${b.gap.toFixed(0)} m away after the player rode on`); // (they have a pace of their own, and ride off)
+  }
+});
+
+// --- beside everything else on the trail ------------------------------------------------------
+
+test('pump tracks, circuits and berms keep clear of steep drops and great lakes, and the other way round', async () => {
+  const { trailSteepDrops } = await import('../src/world/land.js');
+  const steep = trailSteepDrops(0, END);
+  assert.ok(steep.length >= 26, `${steep.length} steep drops in 31 km`);
+  for (const d of steep) {
+    // a steep drop's footprint: 42 m of climb and run-up before the lip, 48 m after it
+    for (const p of pumps) assert.ok(d.s + 48 < p.a - 10 || d.s - 42 > p.b + 10, `the steep drop at ${d.s} is in the pump track at ${p.a}`);
+    for (let s = d.s - 42; s <= d.s + 48; s += 1) assert.equal(bermStrength(s), 0, `a berm at ${s}, in the steep drop at ${d.s}`);
+    assert.equal(pumpCircuitAt(d.x, d.z, 12), null);
+  }
+  const lakes = places.filter((p) => p.type === 'greatlake');
+  assert.ok(lakes.length >= 4, `${lakes.length} great lakes`);
+  for (const g of lakes) {
+    // a pump track follows a mountain and a great lake comes before one: never the same gap
+    for (const p of pumps) assert.ok(p.b < g.s0 - 300 || p.a > g.s0 + 300, `the pump track at ${p.a} against the great lake at ${g.s0}`);
+    for (const c of circuits) assert.ok(Math.abs(c.z - g.s0) > 300);
+  }
+  const pt = {};
+  for (const c of circuits) {
+    for (let t = 0; t < CIRCUIT_LAP; t += 3) {
+      circuitPoint(c, t, pt);
+      assert.ok(waterAt(pt.x, pt.z) > 10, 'water by a circuit');
+    }
+  }
+});
+
+test('no animal is put in a circuit, on its spur or on a berm wall', async () => {
+  const { blocked } = await import('../src/world/fauna.js');
+  const pt = {};
+  for (const c of circuits) {
+    assert.ok(blocked(c.x, c.z), 'the infield');
+    for (let t = 0; t < CIRCUIT_LAP; t += 4) {
+      circuitPoint(c, t, pt);
+      assert.ok(blocked(pt.x, pt.z) && blocked(pt.x + (pt.x - c.x) * 0.3, pt.z + (pt.z - c.z) * 0.3));
+    }
+    for (const f of [0.35, 0.5, 0.75]) assert.ok(blocked(c.xJ + (c.qx - c.xJ) * f, c.zJ + (c.qz - c.zJ) * f), 'the spur');
+  }
+  for (const b of big.slice(0, 12)) {
+    for (const d of [1, 2, 3]) assert.ok(blocked(...beside(b.apex, b.outside * d)), `the wall of the berm at ${b.apex}`);
   }
 });

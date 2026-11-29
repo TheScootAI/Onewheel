@@ -10,13 +10,15 @@ import { nearestTrail, trailHeading } from '../src/world/land.js';
 import { autopilotSteer, autopilotThrottle, cruise, DT } from './helpers.mjs';
 
 /** A player on autopilot with two buddies. `speed(t)` is the player's target speed. */
-function group(start, falls = false, yields = false) {
+function group(start, falls = false, yields = false, ponders = false) {
   const player = new BoardSim([], start);
   const buddies = [new Buddy(0), new Buddy(1)];
   for (const b of buddies) {
     b.place(player);
+    b.mates = buddies.filter((o) => o !== b);
     if (!falls) b.nextFall = Infinity;
     if (!yields) b.yieldIn = Infinity;
+    if (!ponders) b.thinks = false; // (stopping to look at a steep drop has its own tests, in steepdrop.test.mjs)
   }
   const run = (seconds, speed, each, body) => {
     for (let t = 0; t < seconds; t += DT) {
@@ -31,8 +33,9 @@ function group(start, falls = false, yields = false) {
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
 test('buddies ride a little ahead at any speed, one behind the other, and stay on the trail', () => {
+  // (a friend has a pace of its own, about 17 to 19 mph: a slower player is ridden away from, see below)
   for (const speed of [3, 7, 10.5]) {
-    const g = group(100);
+    const g = group(1770); // (a stretch with no steep drop in it: everybody slows right down for one. It was 1500 until the drop at 1345 moved to 1712 to make room for the pump track)
     g.run(8, speed);
     let minGap = Infinity;
     let maxGap = -Infinity;
@@ -41,13 +44,13 @@ test('buddies ride a little ahead at any speed, one behind the other, and stay o
       for (const b of g.buddies) {
         minGap = Math.min(minGap, b.gap);
         maxGap = Math.max(maxGap, b.gap);
-        off = Math.max(off, Math.abs(nearestTrail(b.sim.x, b.sim.z, {}).d));
+        if (b.age - b.waitedAt > 8) off = Math.max(off, Math.abs(nearestTrail(b.sim.x, b.sim.z, {}).d)); // (a friend pulled over stands off the tread)
         assert.equal(b.sim.crashed, false, `${speed} m/s: a buddy wiped out (${b.sim.crashCause})`);
       }
     });
-    assert.ok(minGap > 2.5 && maxGap < 18, `${speed} m/s: between ${minGap.toFixed(1)} and ${maxGap.toFixed(1)} m ahead`);
+    assert.ok(minGap > 2.5 && maxGap < (speed > 10 ? 18 : 170), `${speed} m/s: between ${minGap.toFixed(1)} and ${maxGap.toFixed(1)} m ahead`);
     assert.ok(off < 1.5, `${speed} m/s: a buddy strayed ${off.toFixed(2)} m from the centre line`);
-    assert.ok(g.buddies[1].gap > g.buddies[0].gap, 'in file, not on top of each other');
+    if (speed > 10) assert.ok(g.buddies[1].gap > g.buddies[0].gap, 'in file, not on top of each other');
   }
 });
 
@@ -57,7 +60,7 @@ test('when you stop, they stop a little way ahead and wait; when you go, they go
   g.run(14, 0);
   for (const b of g.buddies) {
     assert.ok(Math.abs(b.sim.v) < 0.3, `still rolling at ${b.sim.v.toFixed(2)} m/s`);
-    assert.ok(b.gap > 4 && b.gap < 30, `waiting ${b.gap.toFixed(1)} m ahead`);
+    assert.ok(b.gap > 4 && b.gap < 80, `waiting ${b.gap.toFixed(1)} m ahead`);
   }
   g.run(12, 7);
   for (const b of g.buddies) assert.ok(b.sim.v > 5 && b.gap > 3, 'off again, in front');
@@ -98,7 +101,7 @@ test('when you fall, they come back to you; when you are up, they lead again', (
     assert.ok(facing > 0.9 && Math.abs(b.sim.v) < 0.3 && b.gap > 2, `waiting ahead, facing up the trail (${facing.toFixed(2)}, ${b.gap.toFixed(1)} m)`);
   }
   g.run(18, 7);
-  for (const b of g.buddies) assert.ok(b.gap > 3 && b.gap < 24 && b.state === 'lead', `back in front (${b.gap.toFixed(1)} m, ${b.state})`);
+  for (const b of g.buddies) assert.ok(b.gap > 3 && b.gap < 80 && b.state === 'lead', `back in front (${b.gap.toFixed(1)} m, ${b.state})`);
 });
 
 test('a buddy who falls gets up, catches a rider who did not wait, and takes the front again', () => {
@@ -117,7 +120,7 @@ test('a buddy who falls gets up, catches a rider who did not wait, and takes the
       behind = Math.min(behind, b.gap);
       if (backInFront === null && b.state === 'lead' && b.gap > 4) backInFront = t;
     });
-    assert.ok(behind < -10, `${speed} m/s: the rider got ${(-behind).toFixed(0)} m ahead while the buddy was down`);
+    assert.ok(behind < -3, `${speed} m/s: the rider got ${(-behind).toFixed(0)} m ahead while the buddy was down`);
     assert.ok(backInFront !== null && backInFront < 60, `${speed} m/s: back in front after ${backInFront?.toFixed(0)} s`);
     assert.equal(b.sim.crashed, false);
   }
@@ -161,7 +164,7 @@ test('left to themselves they come off now and then, and the group still holds t
 });
 
 test('now and then a friend eases off so the player gets in front for a while, then comes back', () => {
-  for (const speed of [7, 10]) {
+  for (const speed of [10.5, 12]) {
     const g = group(100, false, true);
     g.run(6, speed);
     const behind = [0, 0]; // seconds spent behind the player, per buddy
@@ -183,5 +186,64 @@ test('now and then a friend eases off so the player gets in front for a while, t
     const share = (behind[0] + behind[1]) / 2 / 180;
     assert.ok(share > 0.1 && share < 0.6, `${speed} m/s: behind ${(share * 100).toFixed(0)}% of the time`);
     assert.ok(worst > -25, `${speed} m/s: dropped ${(-worst).toFixed(0)} m back`);
+  }
+});
+
+test('a friend does not slow right down when you do: it gets ahead, realises and eases off, or pulls over and waits', () => {
+  // the player cruises, then drops to a crawl for four minutes
+  let sawEase = false;
+  let sawWait = false;
+  let maxGap = 0;
+  let resumed = false;
+  const g = group(100, false, false);
+  g.run(10, 9);
+  // right after slowing, a friend keeps going at its own pace
+  g.run(4, 3);
+  const fast = g.buddies.filter((b) => b.sim.v > 5).length;
+  assert.ok(fast >= 1, 'a friend slowed right down with the player');
+  let waitedOffTread = 0;
+  g.run(240, 3, () => {
+    for (const b of g.buddies) {
+      maxGap = Math.max(maxGap, b.gap);
+      assert.equal(b.sim.crashed, false);
+      if (b.easing) sawEase = true;
+      if (b.state === 'wait') {
+        sawWait = true;
+        waitedOffTread = Math.max(waitedOffTread, Math.abs(nearestTrail(b.sim.x, b.sim.z, {}).d));
+      } else if (sawWait && b.gap < 20 && b.sim.v > 2) resumed = true;
+    }
+  });
+  assert.ok(maxGap > 34, `the friends never got ahead (${maxGap.toFixed(0)} m)`);
+  assert.ok(sawEase, 'a friend never realised and eased off');
+  assert.ok(sawWait, 'a friend never pulled over to wait');
+  assert.ok(waitedOffTread > 1.2, `a waiting friend stood ${waitedOffTread.toFixed(1)} m from the centre line`);
+  assert.ok(maxGap < 260, `got ${maxGap.toFixed(0)} m ahead: out of earshot for good`);
+  assert.ok(resumed, 'the friend never set off again once the player arrived');
+});
+
+test('riders are solid: a friend is never inside the player or the other friend', async () => {
+  const { separate, RIDER_SPACE } = await import('../src/rider/buddy.js');
+  // two boards on top of each other, and one nearly so
+  const player = { x: 0, z: 0 };
+  const a = { x: 0, z: 0.2, yaw: 0 };
+  const b = { x: 0.1, z: 0.1, yaw: 0 };
+  for (let i = 0; i < 30; i++) separate(player, [a, b]);
+  assert.ok(Math.hypot(a.x - player.x, a.z - player.z) >= RIDER_SPACE - 0.02, 'friend a inside the player');
+  assert.ok(Math.hypot(b.x - player.x, b.z - player.z) >= RIDER_SPACE - 0.02, 'friend b inside the player');
+  assert.ok(Math.hypot(a.x - b.x, a.z - b.z) >= RIDER_SPACE - 0.02, 'the friends are inside each other');
+  assert.deepEqual(player, { x: 0, z: 0 }, 'the player must never be moved');
+  // a faster player rides through a group: nobody is ever closer than the spacing (a little slack for one step)
+  for (const speed of [10.5, 12]) {
+    const g = group(100, false, true);
+    g.run(5, speed);
+    let closest = Infinity;
+    for (let t = 0; t < 120; t += DT) {
+      g.run(DT, speed);
+      for (const bd of g.buddies) {
+        separate(g.player, g.buddies.map((x) => x.sim));
+        closest = Math.min(closest, dist(bd.sim, g.player));
+      }
+    }
+    assert.ok(closest > RIDER_SPACE - 0.1, `${speed} m/s: a friend came ${closest.toFixed(2)} m from the player`);
   }
 });

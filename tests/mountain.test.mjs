@@ -152,7 +152,7 @@ test('the autopilot and the friends ride the whole mountain at any speed, slowin
       if (Math.abs(nt.s - first.s0) < first.half - 45) fastest = Math.max(fastest, player.v);
       n++;
       buddies.forEach((b, i) => {
-        friendOff[i] = Math.max(friendOff[i], Math.abs(nearestTrail(b.sim.x, b.sim.z, nt).d));
+        if (b.age - b.waitedAt > 8) friendOff[i] = Math.max(friendOff[i], Math.abs(nearestTrail(b.sim.x, b.sim.z, nt).d)); // (pulled over: beside the tread on purpose)
         if (b.gap > 1) ahead[i]++;
         furthest[i] = Math.max(furthest[i], b.gap);
       });
@@ -163,7 +163,8 @@ test('the autopilot and the friends ride the whole mountain at any speed, slowin
     buddies.forEach((b, i) => {
       assert.ok(friendOff[i] < limit, `${speed} m/s: a friend ran ${friendOff[i].toFixed(2)} m off the centre line`);
       assert.ok(ahead[i] / n > 0.8, `${speed} m/s: a friend was ahead only ${Math.round((100 * ahead[i]) / n)}% of the climb`);
-      assert.ok(furthest[i] < 25, `${speed} m/s: a friend got ${furthest[i].toFixed(0)} m of trail ahead`);
+      // (a friend has a pace of its own and may get well ahead of a slow player before it pulls over: buddy.js WAIT_GAP)
+      assert.ok(furthest[i] < 160, `${speed} m/s: a friend got ${furthest[i].toFixed(0)} m of trail ahead`);
     });
   }
 });

@@ -28,6 +28,8 @@ GT-S doesn't happen till 22 mph"). Take such numbers as the specification.
 | Jump, bonk, timing windows | same | `V_HOP`, `BONK_KICK`, `JUMP_EARLY`, `BONK_LATE`, `LIP_LATE`, `SCRUB`; `_jump()`, `_meet()`, `_pop()` |
 | Rocks and roots on the tread | `src/world/land.js` | `makeObstacle()` (density, sizes), `OB_SEG` |
 | Drops | same | `DROP_HEIGHT`, `DROP_PERIOD`, `DROP_CLIMB`, `dropGate()` |
+| Steep drops (fall, grade, lip, transition, how often) | same | `STEEP_GRADE`, `STEEP_LIP`, `STEEP_OUT`, `h` in `makeSteep`, `STEEP_SPACING`; followers' roll-in speed `V_ROLL` in `physics.js`; pinned by `tests/steepdrop.test.mjs` |
+| Friends at a steep drop (where they stop, how long they stand) | `src/rider/buddy.js` | `PONDER_HOLD`, `PONDER_QUEUE`, `PONDER_SIDE`, `PONDER_TIME`, `PONDER_AFTER`, `PONDER_AHEAD` |
 | Trail curves | `src/world/land.js` | `TA` / `TK` (amplitudes / wavenumbers of the centreline) |
 | Trail grade, rollers, kickers | same | `baseHeight`, `PROFILE_W`, `rawProfile()` |
 | Mountain (grade, zigzag width and period, crest) | `src/world/land.js` | `MTN_GRADE`, `MTN_A`, `MTN_P`, `MTN_TOP`; pinned by `tests/mountain.test.mjs` |

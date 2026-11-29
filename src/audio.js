@@ -18,6 +18,7 @@
 //     container: run tools/soundlevel.cjs when changing the mix.
 
 import { clamp } from './util.js';
+import { onDeck } from './world/land.js';
 
 const LEVEL = 2.4; // master gain
 const VOICE_RMS = 0.11; // speech loudness before the master gain (the owner: "the voices need to be louder"; the riding bed also ducks under a line)
@@ -107,6 +108,22 @@ function gritBuffer(ctx, seconds, perSecond, pebbles) {
   }
   return buf;
 }
+
+// The wildlife's sounds (Sound.animal): how loud at the source, how far it carries (m), where
+// its low-pass sits when it is near (Hz) and the least seconds between two of the same kind.
+// Pitched like the ambient birds (_bird: 0.02 to 0.065 at the same bus), so an aside that never
+// buries the tyre: measured with tools/soundlevel.cjs from 8 m, none lifts the mix at 7 m/s by more than 1.5 dB.
+const ANIMAL_GAP = 3; // s between any two animal sounds
+const ANIMAL_SOUNDS = {
+  snort: { vol: 0.085, range: 45, top: 2600, gap: 8 },
+  chatter: { vol: 0.07, range: 28, top: 2800, gap: 10 },
+  huff: { vol: 0.22, range: 60, top: 1400, gap: 12 },
+  cry: { vol: 0.05, range: 130, top: 3200, gap: 20 },
+  gobble: { vol: 0.08, range: 40, top: 2400, gap: 10 },
+  thump: { vol: 0.1, range: 25, top: 900, gap: 6 },
+};
+
+const PLANK_PITCH = 0.42; // m between plank joints on a bridge deck (sound only)
 
 export class Sound {
   constructor() {
@@ -403,6 +420,7 @@ export class Sound {
     set(this.bed.g.gain, 0.004 + 0.03 * gust * gust, 0.8);
 
     this._warn(sim, t);
+    this._planks(sim, dt, t);
 
     this.birdTimer -= dt;
     if (this.birdTimer <= 0) {
@@ -517,6 +535,150 @@ export class Sound {
     }
     o.start(t0);
     o.stop(t + 0.1);
+  }
+
+  /**
+   * An animal, heard from where it is (world/fauna.js says when): a deer's snort and stamp as it
+   * bolts ('snort'), a squirrel scolding from its tree ('chatter'), a bear's huff ('huff'), a
+   * hawk's cry overhead ('cry'), a turkey's gobble ('gobble'), a rabbit's thump ('thump').
+   * `pan` -1..1 left to right of the camera, `far` metres away. All of them are soft, low-passed
+   * and go through the bed's bus (so a spoken line ducks them, and pause and unlock apply), and
+   * they are sparse: never two within ANIMAL_GAP seconds, never the same kind twice in a row
+   * within its own gap. The tyre on the dirt is the sound that matters; these are an aside.
+   * @returns whether it was played
+   */
+  animal(type, pan = 0, far = 0) {
+    const ctx = this.ctx;
+    const def = ANIMAL_SOUNDS[type];
+    if (!def || !ctx || ctx.state !== 'running' || this.paused || far > def.range) return false;
+    const now = ctx.currentTime;
+    if (!this.animalAt) this.animalAt = {};
+    if (now < (this.animalAt.any || 0) + ANIMAL_GAP || now < (this.animalAt[type] || -1e9) + def.gap) return false;
+    this.animalAt.any = this.animalAt[type] = now;
+    const near = clamp(1 - far / def.range, 0, 1);
+    const vol = def.vol * (0.25 + 0.75 * near);
+    const out = ctx.createGain();
+    out.gain.value = 1;
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = def.top * (0.55 + 0.45 * near); // far off, the edge goes first
+    const panner = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
+    if (panner) {
+      panner.pan.value = clamp(pan, -1, 1) * 0.8;
+      out.connect(lp).connect(panner).connect(this.duckBus);
+    } else out.connect(lp).connect(this.duckBus);
+    const t0 = now + 0.02;
+    /** a puff of filtered noise: [start, length, band centre from -> to, level, attack] */
+    const puff = (at, dur, f0, f1, level, attack = 0.01, q = 1.2) => {
+      const src = ctx.createBufferSource();
+      src.buffer = this.noiseBuf;
+      const f = ctx.createBiquadFilter();
+      f.type = 'bandpass';
+      f.Q.value = q;
+      f.frequency.setValueAtTime(f0, t0 + at);
+      f.frequency.exponentialRampToValueAtTime(f1, t0 + at + dur);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t0 + at);
+      g.gain.exponentialRampToValueAtTime(level * vol, t0 + at + attack);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + at + dur);
+      src.connect(f).connect(g).connect(out);
+      src.start(t0 + at, Math.random() * 2, dur + 0.05);
+    };
+    /** a note that slides: [start, length, pitch from -> to, level, wave] */
+    const tone = (at, dur, f0, f1, level, wave = 'sine', attack = 0.2) => {
+      const o = ctx.createOscillator();
+      o.type = wave;
+      o.frequency.setValueAtTime(f0, t0 + at);
+      o.frequency.exponentialRampToValueAtTime(f1, t0 + at + dur);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t0 + at);
+      g.gain.exponentialRampToValueAtTime(level * vol, t0 + at + dur * attack);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + at + dur);
+      o.connect(g).connect(out);
+      o.start(t0 + at);
+      o.stop(t0 + at + dur + 0.05);
+      return o;
+    };
+    if (type === 'snort') {
+      // a sharp blow through the nose, then a hoof stamped
+      puff(0, 0.17, 1500, 650, 2.4, 0.012, 1.4);
+      tone(0.21, 0.11, 150, 60, 0.7, 'sine', 0.08);
+      puff(0.21, 0.06, 420, 260, 1.2, 0.004, 0.8);
+    } else if (type === 'chatter') {
+      // a run of quick dry notes, falling away
+      const n = 7 + Math.floor(Math.random() * 5);
+      for (let i = 0; i < n; i++) {
+        const f = 1750 + Math.random() * 350 - i * 25;
+        tone(i * 0.075 + Math.random() * 0.012, 0.045, f, f * 0.62, 1 - i * 0.06, 'triangle', 0.15);
+      }
+    } else if (type === 'huff') {
+      // two breaths blown out through loose lips
+      puff(0, 0.34, 520, 300, 1, 0.07, 0.7);
+      puff(0.5, 0.42, 480, 260, 0.8, 0.09, 0.7);
+      tone(0, 0.3, 95, 70, 0.5, 'sine', 0.3);
+    } else if (type === 'cry') {
+      // the red-tail's long hoarse scream, sliding down
+      const o = tone(0, 0.95, 2500, 1650, 1, 'sawtooth', 0.12);
+      const rasp = ctx.createOscillator();
+      rasp.frequency.value = 62;
+      const depth = ctx.createGain();
+      depth.gain.value = 55;
+      rasp.connect(depth).connect(o.frequency);
+      rasp.start(t0);
+      rasp.stop(t0 + 1.05);
+      puff(0, 0.9, 2300, 1700, 0.35, 0.1, 2.5);
+    } else if (type === 'gobble') {
+      // a quick descending warble
+      for (let i = 0; i < 9; i++) tone(i * 0.062, 0.05, 1150 - i * 55, 820 - i * 40, 1 - i * 0.07, 'triangle', 0.3);
+    } else if (type === 'thump') {
+      tone(0, 0.09, 170, 70, 1.5, 'sine', 0.06);
+      tone(0.16, 0.09, 160, 65, 1.2, 'sine', 0.06);
+      puff(0, 0.05, 380, 240, 0.5, 0.004, 0.8);
+    }
+    return true;
+  }
+
+  /**
+   * Going over a wooden bridge (the owner: "Thump Thump Thump Thump Thump real fast"): one hollow
+   * thump each time the wheel crosses a plank, so the rate follows the speed (a plank every 0.42 m:
+   * about 14 a second at 13 mph). Short lowpassed noise knock plus a quick falling sine for the
+   * hollow body, each a little different. Quiet under a grit that cuts out on the deck.
+   */
+  _planks(sim, dt, t) {
+    const sp = Math.abs(sim.v);
+    if (!sim.grounded || sim.crashed || sp < 0.8 || !onDeck(sim.x, sim.z)) {
+      this.plankPhase = 0;
+      return;
+    }
+    this.plankPhase = (this.plankPhase || 0) + (sp * dt) / PLANK_PITCH;
+    let n = Math.floor(this.plankPhase);
+    this.plankPhase -= n;
+    n = Math.min(n, 3); // a long frame must not burst
+    const ctx = this.ctx;
+    for (let i = 0; i < n; i++) {
+      const at = t + ((i + 1) / (n + 1)) * Math.min(dt, 0.05);
+      const vol = clamp(0.05 + sp * 0.006, 0.05, 0.13) * (0.8 + Math.random() * 0.4);
+      const src = ctx.createBufferSource();
+      src.buffer = this.noiseBuf;
+      const f = ctx.createBiquadFilter();
+      f.type = 'bandpass';
+      f.frequency.value = 520 + Math.random() * 260;
+      f.Q.value = 1.1;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(vol, at);
+      g.gain.exponentialRampToValueAtTime(0.0001, at + 0.06);
+      src.connect(f).connect(g).connect(this.master);
+      src.start(at, Math.random() * 2, 0.08);
+      const o = ctx.createOscillator();
+      const og = ctx.createGain();
+      o.frequency.setValueAtTime(150 + Math.random() * 40, at);
+      o.frequency.exponentialRampToValueAtTime(70, at + 0.07);
+      og.gain.setValueAtTime(vol * 0.9, at);
+      og.gain.exponentialRampToValueAtTime(0.0001, at + 0.09);
+      o.connect(og).connect(this.master);
+      o.start(at);
+      o.stop(at + 0.1);
+    }
   }
 
   _burst(freq, dur, vol, type = 'lowpass') {

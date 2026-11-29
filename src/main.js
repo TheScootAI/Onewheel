@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { pickQuality, saveQuality } from './quality.js';
+import { redwoodThrottle, REDWOOD_CHOICES, REDWOOD_STOP } from './controls.js';
 import { Environment, installShaderPatches, shared } from './world/env.js';
 import { Terrain, makeTerrainMaterial, GROUND_LAYERS } from './world/terrain.js';
 import { trailAhead, trailDX, trailX, nearestTrail, placeAt, PLACE_PERIOD } from './world/land.js';
@@ -7,14 +8,18 @@ import { buildPrototypes, texturesReady } from './world/trees.js';
 import { downloads, fileName } from './downloads.js';
 import { Water } from './world/water.js';
 import { Structures } from './world/structures.js';
+import { GreatLakes } from './world/greatlake.js';
 import { Signs } from './world/signs.js';
 import { Landmarks } from './world/landmarks.js';
+import { Wildlife } from './world/wildlife.js';
 import { Adaptive, makeLadder } from './adapt.js';
 import { Forest } from './world/forest.js';
 import { GroundCover, loadProps } from './world/groundcover.js';
 import { aimOffset, BoardSim, steerToward, trailAim, trailSpeed } from './rider/physics.js';
-import { makeBoard, poseBoard } from './rider/board.js';
-import { Rider } from './rider/rider.js';
+import { makeBoard, poseBoard, setBoardColors } from './rider/board.js';
+import { STYLE_KEY, bumperColor, parseStyle, railColor, serialiseStyle } from './boardstyle.js';
+import { Workshop } from './workshop.js';
+import { GOOFY, Rider } from './rider/rider.js';
 import { fetchSkinFile, parseSkin } from './rider/skin.js';
 import { Friends } from './rider/friends.js';
 import { Dust } from './rider/dust.js';
@@ -125,7 +130,10 @@ async function boot() {
   const cover = new GroundCover(scene, { grassCard: await grassCardTexture }, quality);
   const water = new Water(scene, quality);
   const structures = new Structures(scene);
+  const greatLakes = new GreatLakes(scene, structures.material); // the great lakes' water, boats, dock and birds
   const signs = new Signs(scene); // warning signs before the sharp bends (land.js trailSigns)
+  // deer, a bear, squirrels...: who is where is world/fauna.js; nothing to download, not colliders
+  const wildlife = new Wildlife(scene, forest, quality);
   // The scanned props are a nicety: they start downloading only now, so they do not
   // compete with the textures above, and the ride never waits for them or fails with them.
   const propsDone = loadProps(A + 'props/', loader)
@@ -134,7 +142,7 @@ async function boot() {
 
   // --- rider + board
   const landmarks = new Landmarks(scene, structures.material, quality, renderer); // TV towers, barns, pylons... (land.js trailLandmarks)
-  const sim = new BoardSim([forest, cover, structures, signs, landmarks], startS);
+  const sim = new BoardSim([forest, cover, structures, signs, landmarks, greatLakes], startS);
   const board = makeBoard();
   scene.add(board);
   const rider = new Rider();
@@ -143,6 +151,19 @@ async function boot() {
   // Rider character: a rigged model from assets/rider/, or the built-in mannequin.
   const riderButtons = [...document.querySelectorAll('#riderPick button')];
   let riderChoice = '';
+  // The player's board style from the Workshop (boardstyle.js): rail guards in the rider's own
+  // colour unless another was picked, and the bumpers. Friends' boards keep their characters' colours.
+  let boardStyle = parseStyle(null);
+  try {
+    boardStyle = parseStyle(localStorage.getItem(STYLE_KEY));
+  } catch {
+    /* storage may be unavailable */
+  }
+  let workshop = null; // built below, once the renderer and the rider exist
+  function applyBoardStyle() {
+    setBoardColors(board, railColor(boardStyle, riderChoice), bumperColor(boardStyle));
+    if (workshop && workshop.isOpen) workshop.show(boardStyle, riderChoice);
+  }
   // Riders on their way: the Ride button waits until every character on the ride has arrived, so
   // nobody starts with a mannequin standing in (the owner: "it is weird without them").
   let pendingRiders = 0;
@@ -161,6 +182,8 @@ async function boot() {
   }
   async function setRider(name) {
     riderChoice = name;
+    rider.goofy = GOOFY.has(name); // right foot forward for some of them
+    applyBoardStyle(); // a picked rail colour stays; 'Character' follows the rider
     for (const b of riderButtons) b.classList.toggle('sel', b.dataset.r === name);
     const skin = name === 'mannequin' ? null : await loadRiderSkin(name).catch((err) => console.warn('rider character unavailable, using the mannequin:', err));
     if (riderChoice === name) rider.setSkin(skin || null); // a later pick may have overtaken this download
@@ -234,6 +257,75 @@ async function boot() {
 
   const dust = new Dust(scene);
   const input = new Input(canvas);
+  // Control modes (the owner: "add a simple control mode. You just go 13 mph and all you do is turn
+  // and jump. It is called Redwood (Easy) Mode. Current controls are Skyline (Advanced) mode").
+  // Redwood holds 13 mph for you (the sticks' / keys' throttle is ignored) and keeps steering and jump.
+  const CONTROLS_KEY = 'tf-controls';
+  let controls = 'skyline';
+  const easyInput = { thr: 0, steer: 0, jump: false };
+  // Redwood's speed: 10, 15 or 20 mph from the buttons on the left (keys 1 2 3), remembered; 13 mph until picked
+  const MPH_KEY = 'tf-redwood-mph';
+  let redwoodSpeed = 13 * 0.44704;
+  const speedButtons = [...document.querySelectorAll('#speedPick button')];
+  function setRedwoodMph(mph, save = true) {
+    if (!REDWOOD_CHOICES.includes(mph) && mph !== REDWOOD_STOP) return;
+    redwoodSpeed = mph * 0.44704;
+    for (const b of speedButtons) b.classList.toggle('sel', Number(b.dataset.mph) === mph);
+    if (save && mph !== REDWOOD_STOP) {
+      try {
+        localStorage.setItem(MPH_KEY, String(mph));
+      } catch {
+        /* storage may be unavailable */
+      }
+    }
+  }
+  // pointerdown, not click: with another finger already steering, iOS does not send a click for a second touch
+  for (const b of speedButtons) {
+    b.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      setRedwoodMph(Number(b.dataset.mph));
+    });
+  }
+  addEventListener('keydown', (e) => {
+    if (controls === 'redwood' && state === 'riding' && !e.repeat && e.key >= '0' && e.key <= '3') setRedwoodMph(e.key === '0' ? REDWOOD_STOP : REDWOOD_CHOICES[Number(e.key) - 1]);
+  });
+  try {
+    const saved = params.get('mph') ?? localStorage.getItem(MPH_KEY); // (null is not 0: that would be Stop)
+    if (saved) setRedwoodMph(Number(saved), false);
+  } catch {
+    /* storage may be unavailable */
+  }
+  /** What the board is given this step: the player's input as it is (Skyline), or with the speed held (Redwood). */
+  function drive() {
+    if (controls !== 'redwood') return input;
+    easyInput.steer = input.steer;
+    easyInput.jump = input.jump;
+    easyInput.thr = redwoodThrottle(sim.v, redwoodSpeed);
+    return easyInput;
+  }
+  const controlButtons = [...document.querySelectorAll('#controlsPick button')];
+  function setControls(c, save = true) {
+    controls = c === 'redwood' ? 'redwood' : 'skyline';
+    document.body.classList.toggle('easy', controls === 'redwood');
+    for (const b of controlButtons) b.classList.toggle('sel', b.dataset.c === controls);
+    if (!save) return;
+    try {
+      localStorage.setItem(CONTROLS_KEY, controls);
+    } catch {
+      /* storage may be unavailable */
+    }
+  }
+  for (const b of controlButtons) {
+    b.addEventListener('click', () => {
+      setControls(b.dataset.c);
+      b.blur();
+    });
+  }
+  try {
+    setControls(params.get('controls') ?? localStorage.getItem(CONTROLS_KEY) ?? 'skyline', false);
+  } catch {
+    setControls('skyline', false);
+  }
   input.onTouchStick = (i, t) => hud.stick(i, t);
   const sound = new Sound();
   // Voices: who says what is chatter.js; the recorded lines (assets/voices/, one mp3 sprite per
@@ -252,7 +344,7 @@ async function boot() {
   const post = params.has('nopost') ? null : new Post(renderer, scene, camera, quality);
 
   const auto = { on: params.has('auto') };
-  let state = 'menu'; // 'menu' | 'riding' | 'paused'
+  let state = 'menu'; // 'menu' | 'riding' | 'paused' | 'workshop'
   let respawnTimer = -1; // seconds until an automatic reset after a wipe-out
   let respawning = false; // the fade-out / reset / fade-in is in progress
   const focus = new THREE.Vector3();
@@ -283,8 +375,10 @@ async function boot() {
   };
 
   // --- voices: what chatter.js hears about, and playing what it decides
-  const chatState = { riding: false, player: '', friends: ['', ''], dist: [Infinity, Infinity], down: [false, false] };
-  const said = [{ state: 'lead', chased: false }, { state: 'lead', chased: false }]; // per friend slot: what was last seen
+  const chatState = { riding: false, player: '', friends: ['', ''], dist: [Infinity, Infinity], down: [false, false], ponder: [false, false] };
+  const said = [{ state: 'lead', chased: false, ponder: '' }, { state: 'lead', chased: false, ponder: '' }]; // per friend slot: what was last seen
+  let lipDrop = null; // the steep drop the friends last stood (or were pulling up) at ...
+  let lipCheered = null; // ... and the one the player was last cheered down
   let pushbackSaid = false;
   const bodyOf = (r, s) => (r.fall.active ? r.root.position : s); // where a rider is: on the board, or lying where they fell
   function listen(dt) {
@@ -298,6 +392,15 @@ async function boot() {
       chatState.dist[i] = slot.name ? Math.hypot(p.x - pb.x, p.z - pb.z) : Infinity;
       chatState.down[i] = b.state === 'down';
       const was = said[i];
+      // steep drops (buddy.js _ponder): a word as they pull up at the lip, and as they roll in alone
+      const phase = slot.name && b.ponder ? b.ponder.phase + b.ponder.why : '';
+      chatState.ponder[i] = phase === 'wait';
+      if (phase !== was.ponder) {
+        if (phase === 'wait') chatter.event({ type: 'dropWait', who: i });
+        else if (phase === 'goalone') chatter.event({ type: 'dropGo', who: i });
+        was.ponder = phase;
+      }
+      if (phase && !phase.startsWith('go')) lipDrop = b.ponder.drop;
       if (!slot.name) return (was.state = 'lead');
       // got up from their own fall and the player had not waited: left well behind
       if (b.state === 'down') was.chased = false;
@@ -305,6 +408,13 @@ async function boot() {
         was.chased = true;
         chatter.event({ type: 'chase', who: i });
       }
+      // pulled over a long way ahead and waiting: the comment comes as the player arrives, in earshot
+      if (b.state === 'wait') {
+        if (!was.poked && chatState.dist[i] < 34) {
+          was.poked = true;
+          chatter.event({ type: 'slowpoke', who: i });
+        }
+      } else was.poked = false;
       // the player rode past: lead -> follow. The state flickers at the edge, so it counts once the
       // friend is a couple of metres behind; out of 'return' (the player fell) it does not count
       if (b.state === 'follow' && was.state === 'lead') {
@@ -314,6 +424,11 @@ async function boot() {
         }
       } else was.state = b.state;
     });
+    // the player dropped in while the friends stood looking at it (the trail parameter is world z)
+    if (lipDrop && lipDrop !== lipCheered && sim.z > lipDrop.s + 1 && sim.z < lipDrop.end + 30 && !sim.crashed) {
+      lipCheered = lipDrop;
+      chatter.event({ type: 'dropCheer' }); // (whether they are still standing up there, or went first and are waiting at the bottom)
+    }
     // deep in pushback near top speed: said again only after it has eased right off
     if (!sim.crashed && sim.pushback > 0.6 && !pushbackSaid) {
       pushbackSaid = true;
@@ -354,8 +469,11 @@ async function boot() {
 
   /** Start riding from the menu, or resume from pause. */
   function start() {
-    if (state === 'riding' || pendingRiders > 0) return;
-    if (state === 'menu') chatter.event({ type: 'start' });
+    if (state === 'riding' || state === 'workshop' || pendingRiders > 0) return;
+    if (state === 'menu') {
+      chatter.event({ type: 'start' });
+      if (controls === 'redwood') hud.toast(`Redwood (Easy): ${Math.round(redwoodSpeed / 0.44704)} mph, just steer and jump · pick speed or stop on the left`, 3200);
+    }
     state = 'riding';
     document.body.classList.add('riding'); // shows the touch jump button
     adaptive.hold(3); // the first seconds stutter while things arrive and shaders warm up
@@ -371,6 +489,39 @@ async function boot() {
     sound.setPaused(true);
   }
   document.getElementById('start').addEventListener('click', start);
+  // The Workshop: its own screen and scene (workshop.js), opened from the title screen (also when
+  // paused). While it is open the ride is neither stepped nor drawn; Back (or Esc) returns.
+  let workshopFrom = 'menu';
+  workshop = new Workshop(renderer, {
+    label: (n) => riderLabel(n),
+    onBack: () => closeWorkshop(),
+    onChange(style) {
+      boardStyle = style;
+      try {
+        localStorage.setItem(STYLE_KEY, serialiseStyle(style));
+      } catch {
+        /* storage may be unavailable */
+      }
+      applyBoardStyle();
+    },
+  });
+  function openWorkshop() {
+    if (state !== 'menu' && state !== 'paused') return;
+    workshopFrom = state;
+    state = 'workshop';
+    input.takeActions();
+    workshop.open(boardStyle, riderChoice);
+  }
+  function closeWorkshop() {
+    if (state !== 'workshop') return;
+    state = workshopFrom;
+    workshop.close();
+    input.takeActions();
+  }
+  document.getElementById('workshopBtn').addEventListener('click', (e) => {
+    e.currentTarget.blur();
+    openWorkshop();
+  });
   // touch screens have no P key: the pause button (top right) opens the menu again
   document.getElementById('pauseBtn').addEventListener('click', pause);
   // Full screen. Where the browser has the fullscreen API (Android, iPad, desktop) a
@@ -494,6 +645,7 @@ async function boot() {
     rider.update(sim, board, dt, sim.colliders);
     friends.update(dt);
     listen(dt);
+    animals(dt);
     dust.update(sim, dt);
     chase.update(sim, rider.focusPoint(sim, focus), input, dt);
     shared.uTime.value += dt;
@@ -512,6 +664,33 @@ async function boot() {
     }
   }
 
+  // Wildlife reacts to whoever is nearest: the player (where they lie, after a fall) and the
+  // friends, who ride a little ahead. What it says happened is played from where it happened.
+  const herd = [{ x: 0, z: 0, vx: 0, vz: 0 }, { x: 0, z: 0, vx: 0, vz: 0 }, { x: 0, z: 0, vx: 0, vz: 0 }];
+  const riders = [];
+  function animals(dt) {
+    riders.length = 0;
+    const put = (p, s) => {
+      const r = herd[riders.length];
+      const v = s.crashed ? 0 : s.v; // (signed along the nose)
+      r.x = p.x;
+      r.z = p.z;
+      r.vx = Math.sin(s.yaw) * v;
+      r.vz = Math.cos(s.yaw) * v;
+      riders.push(r);
+    };
+    put(bodyOf(rider, sim), sim);
+    for (const slot of friends.slots) if (slot.name) put(bodyOf(slot.rider, slot.buddy.sim), slot.buddy.sim);
+    for (const e of wildlife.step(dt, riders)) {
+      if (state !== 'riding') continue;
+      const dx = e.x - camera.position.x;
+      const dz = e.z - camera.position.z;
+      const far = Math.hypot(dx, dz);
+      const m = camera.matrixWorld.elements; // column 0: the camera's right
+      sound.animal(e.type, far > 0.5 ? (dx * m[0] + dz * m[2]) / far : 0, far);
+    }
+  }
+
   /** Bring the streamed world and the HUD up to date with the camera. */
   const debugInfo = () => `${quality.name}${adaptive.rung ? ' -' + adaptive.rung : ''}  ${renderer.domElement.width}x${renderer.domElement.height}  ${(renderer.info.render.triangles / 1e6).toFixed(2)}M tris  ${renderer.info.render.calls} calls`;
   function present(dt, sync = false) {
@@ -520,8 +699,10 @@ async function boot() {
     cover.update(camera, sync);
     water.update(camera, sync);
     structures.update(camera);
+    greatLakes.update(camera, shared.uTime.value, sim);
     signs.update(camera);
     landmarks.update(camera);
+    wildlife.update(camera);
     env.update(camera, dt, sync);
     hud.update(sim, dt, debugInfo);
   }
@@ -550,7 +731,7 @@ async function boot() {
     // game time stands still while paused; everything time-driven uses simDt
     const simDt = state === 'paused' ? 0 : dt;
     if (state === 'riding') {
-      tick(simDt, auto.on ? autopilot() : input);
+      tick(simDt, auto.on ? autopilot() : drive());
       if (respawnTimer > 0) {
         if (rider.settled) respawnTimer = Math.min(respawnTimer, SETTLED_DELAY);
         respawnTimer -= simDt;
@@ -614,9 +795,14 @@ async function boot() {
   function frame(time) {
     timer.update(time);
     const dt = Math.min(0.1, timer.getDelta());
-    update(dt);
+    if (state === 'workshop') {
+      input.poll();
+      for (const a of input.takeActions()) if (a === 'pause') closeWorkshop(); // Esc / P / gamepad Start: back
+      workshop.update(dt);
+    } else update(dt);
     renderer.info.reset(); // autoReset is off so the readout counts the whole frame, not just the last post pass
-    render(dt);
+    if (state === 'workshop') workshop.render();
+    else render(dt);
     if (!maxFrames && state === 'riding' && adaptive.update(dt)) applyLevel();
     frames++;
     if (frames === 2) {
@@ -630,7 +816,7 @@ async function boot() {
 
   // test / debug hooks (see tools/shot.cjs)
   window.__tf = {
-    sim, rider, friends, chase, camera, sound, chatter, hud, forest, cover, water, signs, landmarks, renderer, auto, input, adaptive, applyLevel,
+    sim, rider, friends, chase, camera, sound, chatter, hud, forest, cover, water, signs, landmarks, greatLakes, renderer, auto, input, adaptive, applyLevel,
     /** draw one frame from a free camera at `from` looking at `to` ([x, y, z] each) */
     view(from, to) {
       camera.position.fromArray(from);
@@ -665,6 +851,39 @@ async function boot() {
       return { x: sim.x, y: sim.y, z: sim.z, v: sim.v, crashed: sim.crashed, cause: sim.crashCause, onTrail: sim.onTrail, air: sim.airTime };
     },
   };
+
+  // the Workshop for screenshots: each call draws one frame, so it works with the loop stopped (?frames=N)
+  window.__tf.workshop = {
+    ws: workshop,
+    open() {
+      openWorkshop();
+      workshop.render();
+      return workshop.rest; // { angle, touches, gap }: the resting pose found
+    },
+    close: () => closeWorkshop(),
+    setRail(v) {
+      workshop.pick({ ...boardStyle, rail: v });
+      workshop.render();
+      return boardStyle;
+    },
+    setBumper(v) {
+      workshop.pick({ ...boardStyle, bumper: v });
+      workshop.render();
+      return boardStyle;
+    },
+    orbit(yaw, pitch) {
+      workshop.idle = false;
+      workshop.orbit(yaw, pitch);
+      workshop.render();
+    },
+    get style() {
+      return boardStyle;
+    },
+    get state() {
+      return state;
+    },
+  };
+  window.__tf.wildlife = wildlife; // .fauna (who is where), .spawn(species, sim, ahead, off, opts), .clear(all), .stats
 
   if (params.has('play')) start();
   hud.progress(1, 'Ready');

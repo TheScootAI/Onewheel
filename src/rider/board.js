@@ -6,6 +6,9 @@ import * as THREE from 'three';
 
 import { WHEEL_R, PAD_TOP } from './dims.js';
 import { mergeStatic } from './merge.js';
+import { GUARD_COLORS, GUARD_FALLBACK } from '../boardstyle.js';
+
+export { GUARD_COLORS };
 
 function treadTexture() {
   const c = document.createElement('canvas');
@@ -71,6 +74,16 @@ function roundedBox(w, h, d, r = 0.012, seg = 3) {
   return geo;
 }
 
+/** Colour a board's rail guards for a character (the colours are in boardstyle.js). */
+export function setGuardColor(board, name) {
+  board.userData.guardMat.color.setHex(GUARD_COLORS[name] ?? GUARD_FALLBACK);
+}
+/** Colour a board's rail guards and bumpers (0xRRGGBB each): the player's style from the Workshop. */
+export function setBoardColors(board, rail, bumper) {
+  board.userData.guardMat.color.setHex(rail);
+  board.userData.bumperMat.color.setHex(bumper);
+}
+
 export function makeBoard() {
   const board = new THREE.Group();
   board.name = 'board';
@@ -83,7 +96,11 @@ export function makeBoard() {
   const sidewall = new THREE.MeshStandardMaterial({ color: 0x181818, roughness: 0.8 });
   const hubMat = new THREE.MeshStandardMaterial({ color: 0x2a2c30, roughness: 0.45, metalness: 0.85 });
   const railMat = new THREE.MeshStandardMaterial({ color: 0x9aa0a6, roughness: 0.38, metalness: 0.9 });
+  // the rail guards (the owner: "have the different riders have different coloured rail guards"): a coloured rubber bumper per rider
+  const guardMat = new THREE.MeshStandardMaterial({ color: 0x9aa0a6, roughness: 0.55, metalness: 0.05 });
   const plastic = new THREE.MeshStandardMaterial({ color: 0x101113, roughness: 0.6, metalness: 0.1 });
+  // the nose and tail bumpers: their own material so the Workshop can colour them (one more draw call)
+  const bumperMat = new THREE.MeshStandardMaterial({ color: 0x141518, roughness: 0.7, metalness: 0.05 });
   const grip = new THREE.MeshStandardMaterial({ color: 0x1b1b1c, roughness: 1, bumpMap: gripTexture(), bumpScale: 0.6 });
   const accent = new THREE.MeshStandardMaterial({ color: 0x1fb6c4, roughness: 0.45, metalness: 0.2 });
 
@@ -139,7 +156,7 @@ export function makeBoard() {
   const railGeo = new THREE.ExtrudeGeometry(railShape, { depth: 0.012, bevelEnabled: true, bevelThickness: 0.002, bevelSize: 0.002, bevelSegments: 1 });
   railGeo.rotateY(-Math.PI / 2); // shape X -> board Z
   for (const sx of [-1, 1]) {
-    const rail = new THREE.Mesh(railGeo, railMat);
+    const rail = new THREE.Mesh(railGeo, guardMat);
     rail.position.set(sx * 0.112 + 0.006, 0.006, 0);
     tilt.add(rail);
     const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.003, 0.008, 0.5), accent);
@@ -164,9 +181,9 @@ export function makeBoard() {
     const box = new THREE.Mesh(boxGeo, plastic);
     box.position.set(0, -0.004, sz * 0.262);
     tilt.add(box);
-    // bumper
-    const bump = new THREE.Mesh(roundedBox(0.23, 0.04, 0.03, 0.012), plastic);
-    bump.position.set(0, 0.004, sz * 0.374);
+    // bumper: the rubbery end cap a board rests on when nobody stands on it
+    const bump = new THREE.Mesh(roundedBox(0.236, 0.046, 0.034, 0.014), bumperMat);
+    bump.position.set(0, -0.002, sz * 0.373);
     bump.rotation.x = sz * 0.5;
     tilt.add(bump);
     // light bar
@@ -178,17 +195,12 @@ export function makeBoard() {
     tilt.add(led);
   }
 
-  // fender arching over the tyre between the pads
-  const fenderGeo = new THREE.CylinderGeometry(WHEEL_R + 0.014, WHEEL_R + 0.014, 0.19, 24, 1, true, -Math.PI * 0.3, Math.PI * 0.6);
-  fenderGeo.rotateZ(Math.PI / 2);
-  fenderGeo.rotateX(-Math.PI / 2); // bring the arc from +Z up to +Y
-  const fender = new THREE.Mesh(fenderGeo, new THREE.MeshStandardMaterial({ color: 0x0f1012, roughness: 0.5, metalness: 0.1, side: THREE.DoubleSide }));
-  tilt.add(fender);
+  // (no fender: real riders don't run one, the owner said)
 
   // one mesh per material for the spinning wheel and for the rest of the deck
   mergeStatic(wheel);
   mergeStatic(tilt, [wheel]);
-  board.userData = { tilt, wheel };
+  board.userData = { tilt, wheel, guardMat, bumperMat };
   return board;
 }
 

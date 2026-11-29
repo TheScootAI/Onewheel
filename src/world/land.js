@@ -203,6 +203,225 @@ function mtnGround(m, x, z, hills, bumps) {
   return hills + band * (flat * (m.foot + far + bumps - hills) + mtnFace(m, z) - far);
 }
 
+// --- Great lakes: a large lake lying ACROSS the route, which the trail rides round the end of.
+//
+// The trail is x = f(z), so it cannot circle a lake. What it can do is what a shore path does
+// at the end of one: swing out to the side along the near shore (a leg about 60 degrees off the
+// z axis), sweep round the lake's end through about 120 degrees in one long wide arc, and come
+// back along the far shore to the line it left. The lake is on the inside of the turn all the
+// way, and its length runs off across the route into the haze.
+// Inside the zone the wander's long swings give way to a cubic that joins them at both ends
+// (position and slope: no kink) and its short wiggles are ironed out toward the middle, as on a
+// mountain; the detour is added to that line as a bulge to one side. The bulge is a table made by
+// integrating a curvature profile along the trail: entry bend, straight leg, main arc, leg,
+// exit bend, each eased into the next. See CLAUDE.md, "Great lakes", before changing a number.
+const GL_EVERY = 12; // one slot in twelve (the second meadow of every other round of PLACE_ORDER): the first is slot 7
+const GL_FIRST = 7;
+const GL_HALF = 250; // m either side of s0 that the trail is the lake's own line (inside its slot)
+const GL_LINE = [150, 250]; // the wander's short wiggles are ironed out inside the first radius and whole again by the second
+const GL_STEP = 0.5; // spacing of the bulge table
+const GL_RAMP = 30; // m of trail over which one curvature eases into the next
+const GL_CELL = 4; // spacing of the shore-distance grid (at 2 m a lake took 106 ms to work out; the shore is smooth at this scale)
+const GL_V = 250; // the grid's half extent along z ...
+const GL_U = [-370, 300]; // ... and its extent across the route (toward the bulge is +)
+const greatLakes = new Map();
+const isGreatLakeSlot = (k) => k >= GL_FIRST && (k - GL_FIRST) % GL_EVERY === 0;
+const sstep = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * t * (10 - 15 * t + 6 * t * t));
+
+/** The great lake of slot k: its trail (the joining cubic and the bulge table) and, when first asked, its shore grid. */
+function greatLake(k) {
+  let g = greatLakes.get(k);
+  if (g) return g;
+  const s0 = k * PLACE_PERIOD;
+  const rng = makeRng(hash2i(k, 9133, SEED));
+  g = { k, s0, side: rng() < 0.5 ? -1 : 1, R: 74 + rng() * 12, theta: ((57 + rng() * 5) * Math.PI) / 180, R2: 58 + rng() * 10, leg: 40 + rng() * 14, seed: rng() * 100, grid: null };
+  // the lake: how far it runs off across the route, its half width along it, and the island
+  g.len = 250 + rng() * 30;
+  g.w0 = 92 + rng() * 10;
+  g.iu = 34 + rng() * 22;
+  g.iv = (rng() - 0.5) * 36;
+  g.ir = 15 + rng() * 4;
+  // the line the bulge is added to: a cubic from the wander at one end of the zone to the wander at the other
+  g.za = s0 - GL_HALF;
+  g.xa = sweepX(g.za);
+  g.da = sweepDX(g.za);
+  g.xb = sweepX(s0 + GL_HALF);
+  g.db = sweepDX(s0 + GL_HALF);
+  // the bulge, apex outward: curvature along the trail, integrated to heading, then to (x, z)
+  const a = g.R * g.theta - GL_RAMP / 2; // the main arc holds its radius this far from the apex
+  const l1 = a + GL_RAMP + g.leg; // the bend back toward the route begins
+  const l2 = l1 + g.R2 * g.theta; // ... and begins to end
+  const le = l2 + GL_RAMP;
+  const H = 0.05;
+  const xs = [0];
+  const ds = [0];
+  let phi = 0;
+  let x = 0;
+  let z = 0;
+  let next = GL_STEP;
+  for (let l = 0; l < le + 1; l += H) {
+    const m = l + H / 2;
+    const kappa = -(1 - sstep((m - a) / GL_RAMP)) / g.R + (sstep((m - l1) / GL_RAMP) * (1 - sstep((m - l2) / GL_RAMP))) / g.R2;
+    const p0 = phi;
+    phi += kappa * H;
+    const x1 = x + Math.sin((p0 + phi) / 2) * H;
+    const z1 = z + Math.cos((p0 + phi) / 2) * H;
+    while (z1 >= next) {
+      const t = (next - z) / (z1 - z);
+      xs.push(x + (x1 - x) * t);
+      ds.push(Math.tan(p0 + (phi - p0) * t));
+      next += GL_STEP;
+    }
+    x = x1;
+    z = z1;
+  }
+  const n = xs.length - 1;
+  g.X = new Float32Array(n + 1);
+  g.D = new Float32Array(n + 1);
+  for (let i = 0; i <= n; i++) {
+    g.X[i] = xs[i] - xs[n];
+    g.D[i] = i === n ? 0 : ds[i];
+  }
+  g.reach = n * GL_STEP; // the bulge is nothing beyond this |z - s0|
+  g.bulge = g.X[0]; // how far out the apex stands
+  g.xc = glTrail(g, s0) - g.side * g.bulge; // the line at s0: the lake is laid out about (xc, s0)
+  greatLakes.set(k, g);
+  if (greatLakes.size > 4) greatLakes.delete(greatLakes.keys().next().value);
+  return g;
+}
+/** The great lake whose zone holds world z (or trail parameter s), or null. */
+function greatLakeAt(z) {
+  const k = Math.round(z / PLACE_PERIOD);
+  if (!isGreatLakeSlot(k) || Math.abs(z - k * PLACE_PERIOD) >= GL_HALF) return null;
+  return greatLake(k);
+}
+let _gdx = 0;
+/** The trail by a great lake: returns x and leaves dx/dz in _gdx. */
+function glTrail(g, z) {
+  // the joining cubic
+  const L = 2 * GL_HALF;
+  const t = (z - g.za) / L;
+  const t2 = t * t;
+  const t3 = t2 * t;
+  let x = (2 * t3 - 3 * t2 + 1) * g.xa + (t3 - 2 * t2 + t) * L * g.da + (-2 * t3 + 3 * t2) * g.xb + (t3 - t2) * L * g.db;
+  _gdx = ((6 * t2 - 6 * t) * (g.xa - g.xb)) / L + (3 * t2 - 4 * t + 1) * g.da + (3 * t2 - 2 * t) * g.db;
+  const v = Math.abs(z - g.s0);
+  if (v > GL_LINE[0]) {
+    const w = 1 - ease(GL_LINE[0], GL_LINE[1], v);
+    const wig = wiggleX(z);
+    x += w * wig;
+    _gdx += w * wiggleDX(z) - easeD(GL_LINE[0], GL_LINE[1], v) * (z < g.s0 ? -1 : 1) * wig;
+  }
+  // the bulge (a cubic through the table's values and slopes)
+  if (v < g.reach) {
+    const u = v / GL_STEP;
+    const i = Math.floor(u);
+    const f = u - i;
+    const f2 = f * f;
+    const f3 = f2 * f;
+    const m0 = g.D[i] * GL_STEP;
+    const m1 = g.D[i + 1] * GL_STEP;
+    x += g.side * ((2 * f3 - 3 * f2 + 1) * g.X[i] + (f3 - 2 * f2 + f) * m0 + (-2 * f3 + 3 * f2) * g.X[i + 1] + (f3 - f2) * m1);
+    _gdx += g.side * (z < g.s0 ? -1 : 1) * (((6 * f2 - 6 * f) * (g.X[i] - g.X[i + 1])) / GL_STEP + (3 * f2 - 4 * f + 1) * g.D[i] + (3 * f2 - 2 * f) * g.D[i + 1]);
+  }
+  return x;
+}
+
+// The lake itself is laid out in world space about (xc, s0): u across the route (+ toward the
+// bulge), v along it. Its shore is the trail's own line moved GL_GAP and more to the inside
+// round the end, a wavering bank either side further off, and a round far end; rounded where
+// they meet. The distance to it is worked out once per lake on a 2 m grid (the distance to the
+// trail is a search along it: far too slow for every terrain vertex) and read off bilinearly.
+const GL_GAP = 7; // trail centre to the water's edge at the nearest
+const rmax = (a, b, r) => Math.min(Math.max(a + r, b + r), 0) + Math.hypot(Math.max(a + r, 0), Math.max(b + r, 0)) - r; // max(a, b) with the corner rounded to radius r
+/** How far (u, v) is inside the island's shore (negative: outside it). */
+function glIsle(g, u, v) {
+  const du = u - g.iu;
+  const dv = v - g.iv;
+  const r = Math.hypot(du, dv);
+  if (r > g.ir * 1.4) return g.ir - r;
+  return g.ir * (1 + 0.16 * nC(du / 9 + g.seed, dv / 9)) - r;
+}
+function glGrid(g) {
+  if (g.grid) return g.grid;
+  const nu = Math.round((GL_U[1] - GL_U[0]) / GL_CELL) + 1;
+  const nv = Math.round((2 * GL_V) / GL_CELL) + 1;
+  const grid = new Float32Array(nu * nv);
+  // the trail through the zone as a polyline, in (u, v)
+  const SEG = 4;
+  const np = Math.round((2 * GL_HALF) / SEG) + 1;
+  const pu = new Float32Array(np);
+  const pv = new Float32Array(np);
+  for (let i = 0; i < np; i++) {
+    pv[i] = -GL_HALF + i * SEG;
+    pu[i] = g.side * (glTrail(g, g.s0 + pv[i]) - g.xc);
+  }
+  const LOOK = 112; // no further along the trail than this is searched: beyond WATER_REACH + the gap nothing depends on it
+  for (let j = 0; j < nv; j++) {
+    const v = -GL_V + j * GL_CELL;
+    const ut = g.side * (glTrail(g, g.s0 + Math.max(-GL_HALF, Math.min(GL_HALF, v))) - g.xc); // the trail at this v
+    const i0 = Math.max(0, Math.floor((v - LOOK + GL_HALF) / SEG));
+    const i1 = Math.min(np - 2, Math.ceil((v + LOOK + GL_HALF) / SEG));
+    for (let i = 0; i < nu; i++) {
+      const u = GL_U[0] + i * GL_CELL;
+      // the banks either side and the far end
+      const vc = 8 * nD(u / 110, g.seed + 3);
+      const wide = g.w0 + 22 * smoothstep(-20, 60, -u);
+      const wp = wide + 13 * nC(u / 48, g.seed + 11) + 5 * nC(u / 17, g.seed + 5);
+      const wm = wide + 13 * nC(u / 48, g.seed + 37) + 5 * nC(u / 17, g.seed + 23);
+      const body = rmax(Math.max(v - vc - wp, vc - v - wm) * 0.93, -(u + g.len), 70);
+      // the trail's side: the nearest point of the trail, and which side of it this is
+      let sd = body;
+      if (u - ut > -LOOK && body < WATER_REACH + 30) {
+        let best = Infinity;
+        let bv = v;
+        for (let q = i0; q <= i1; q++) {
+          const ex = pu[q + 1] - pu[q];
+          const t = Math.max(0, Math.min(1, ((u - pu[q]) * ex + (v - pv[q]) * SEG) / (ex * ex + SEG * SEG)));
+          const d2 = (u - pu[q] - ex * t) * (u - pu[q] - ex * t) + (v - pv[q] - SEG * t) * (v - pv[q] - SEG * t);
+          if (d2 < best) {
+            best = d2;
+            bv = pv[q] + SEG * t;
+          }
+        }
+        // (the gap wavers along the shore, except at the beach by the apex)
+        const gap = GL_GAP + 4.5 * (0.5 + 0.5 * nC(bv / 35, g.seed + 51)) * smoothstep(22, 55, Math.abs(bv));
+        const d = Math.sqrt(best);
+        sd = rmax(gap - (u < ut ? d : -d), body, 22);
+      }
+      const isle = glIsle(g, u, v);
+      grid[j * nu + i] = isle > -40 ? Math.max(sd, isle) : sd;
+    }
+  }
+  g.nu = nu;
+  g.nv = nv;
+  return (g.grid = grid);
+}
+/** Signed distance from (x, z) to the great lake's shore (negative in the water; Infinity outside the grid). */
+function glWater(g, x, z) {
+  const fu = (g.side * (x - g.xc) - GL_U[0]) / GL_CELL;
+  const fv = (z - g.s0 + GL_V) / GL_CELL;
+  const grid = glGrid(g);
+  if (!(fu >= 0 && fv >= 0 && fu < g.nu - 1 && fv < g.nv - 1)) return Infinity;
+  const i = Math.floor(fu);
+  const j = Math.floor(fv);
+  const a = fu - i;
+  const b = fv - j;
+  const k = j * g.nu + i;
+  return (grid[k] * (1 - a) + grid[k + 1] * a) * (1 - b) + (grid[k + g.nu] * (1 - a) + grid[k + g.nu + 1] * a) * b;
+}
+/** 0..1: how much open water lies about (x, z). The haze thins over a great lake (env.js), as it does up a mountain. */
+export function lakeOpen(x, z) {
+  const k = Math.round(z / PLACE_PERIOD);
+  if (!isGreatLakeSlot(k)) return 0;
+  return 1 - smoothstep(8, 60, glWater(greatLake(k), x, z));
+}
+/** The great lakes whose places lie in [s0, s1): the place records (see makePlace). */
+export function trailGreatLakes(s0, s1, out = []) {
+  for (const p of trailPlaces(s0, s1)) if (p.type === 'greatlake') out.push(p);
+  return out;
+}
+
 /** How far the ground at (x, z) has been raised above the lie of the land: 0 except on a mountain. */
 export function relief(x, z) {
   const m = mountainAt(z);
@@ -398,15 +617,22 @@ export function trailX(z) {
   const m = mountainAt(z);
   if (m) return mtnTrailX(m, z);
   const p = pumpAt(z);
-  return p ? pumpTrail(p, z) : wanderX(z);
+  if (p) return pumpTrail(p, z);
+  const g = greatLakeAt(z);
+  return g ? glTrail(g, z) : wanderX(z);
 }
 export function trailDX(z) {
   const m = mountainAt(z);
   if (m) return mtnTrailDX(m, z);
   const p = pumpAt(z);
-  if (!p) return wanderDX(z);
-  pumpTrail(p, z);
-  return _mdx;
+  if (p) {
+    pumpTrail(p, z);
+    return _mdx;
+  }
+  const g = greatLakeAt(z);
+  if (!g) return wanderDX(z);
+  glTrail(g, z);
+  return _gdx;
 }
 /**
  * The trail parameter `dist` metres further along the trail than s (negative: back).
@@ -551,9 +777,9 @@ const win = (s, s0, half, ramp) => 1 - smoothstep(half, half + ramp, Math.abs(s 
 function makePlace(k) {
   if (k < 1) return null; // nothing before the first slot: the start is plain forest
   const rng = makeRng(hash2i(k, 4517, SEED));
-  const type = PLACE_ORDER[(k - 1) % PLACE_ORDER.length];
+  const type = isGreatLakeSlot(k) ? 'greatlake' : PLACE_ORDER[(k - 1) % PLACE_ORDER.length]; // (a great lake takes a meadow's slot)
   const jitter = (rng() - 0.5) * 60;
-  const s0 = k * PLACE_PERIOD + (type === 'mountain' ? 0 : jitter); // a mountain fills its slot: no room to shift
+  const s0 = k * PLACE_PERIOD + (type === 'mountain' || type === 'greatlake' ? 0 : jitter); // a mountain fills its slot: no room to shift
   const p = { k, type, s0, side: rng() < 0.5 ? -1 : 1, level: smoothBase(s0), seed: rng() * 100 };
   if (type === 'mountain') {
     const m = mountain(k);
@@ -565,6 +791,39 @@ function makePlace(k) {
     // the lookout: the hairpin at the end of the crest, and which way is out over the edge
     p.lx = m.lx;
     p.lz = m.lz;
+  } else if (type === 'greatlake') {
+    // A large lake across the route, which the trail rides round the end of (see greatLake above).
+    const g = greatLake(k);
+    p.side = g.side; // the side the trail swings out to; the lake runs off to the other
+    p.half = 150;
+    p.xc = g.xc; // the lake is laid out about (xc, s0): u = side * (x - xc) across the route, v = z - s0 along it
+    p.bulge = g.bulge; // how far out the apex of the arc stands
+    p.len = g.len; // the far end of the lake is this far the other way
+    p.level = (smoothBase(s0 - 250) + smoothBase(s0 + 250)) / 2; // (midway between the land at the two ends of the zone, so neither ramp is steep)
+    p.flat = [120, 128];
+    p.water = p.level - 0.8;
+    p.depth = 2.4;
+    p.island = { x: g.xc + g.side * g.iu, z: s0 + g.iv, r: g.ir };
+    // the beach: where the arc's apex comes nearest the water
+    p.beach = { x: trailX(s0) - g.side * GL_GAP, z: s0, r: 16 };
+    // a cabin by the far shore, on the outside of the trail and facing the water across it
+    const cs = trailAhead(s0, 92);
+    const dx = trailDX(cs);
+    const inv = 1 / Math.sqrt(1 + dx * dx);
+    const off = g.side * (13 + rng() * 2);
+    p.cabin = { k, s0: cs, level: p.level, w: 6.2, d: 4.6, cx: trailX(cs) + inv * off, cz: cs - dx * inv * off, yaw: Math.atan2(-g.side * inv, g.side * dx * inv) };
+    // ... with a fire ring out in front of it, between the porch and the trail
+    p.fire = { x: p.cabin.cx + Math.sin(p.cabin.yaw) * 7.4, z: p.cabin.cz + Math.cos(p.cabin.yaw) * 7.4 };
+    // a dock on the way in: its foot on the bank, and the way it runs out over the water (square to the trail)
+    const ds = trailAhead(s0, -58);
+    const ddx = trailDX(ds);
+    const dinv = 1 / Math.sqrt(1 + ddx * ddx);
+    const ux = -g.side * dinv;
+    const uz = g.side * ddx * dinv;
+    let d = 3;
+    while (d < 20 && glWater(g, trailX(ds) + ux * d, ds + uz * d) > 1.5) d += 0.25;
+    p.dock = { s: ds, x: trailX(ds) + ux * d, z: ds + uz * d, ux, uz };
+    // (lakeplan.js lays out the rest: the boats, the birds, the benches)
   } else if (type === 'meadow') {
     p.half = 85 + rng() * 35; // along the trail
     p.radius = 55 + rng() * 30; // either side of it
@@ -639,6 +898,8 @@ function ordinary(s) {
       if (z && s < z.b + 14) return smoothstep(2, 14, s <= z.a ? z.a - s : s - z.b);
     }
   }
+  const steep = steepZone(s);
+  if (steep > 0) return 1 - steep; // a steep drop has the tread to itself (see "Steep drops")
   const p = placeNear(s);
   if (p && p.type === 'mountain') return 1 - win(s, p.s0, MTN_CORE + 10, 30); // a climb is feature enough
   return p && p.flat ? 1 - win(s, p.s0, p.flat[0] + 10, 30) : 1;
@@ -662,7 +923,20 @@ const BERM = 0.06; // the grade at which land starts to fall away from a shore
  */
 export function waterAt(x, z, out) {
   const p = placeNear(z);
+  if (out) out.shelf = out.isle = out.great = 0;
   if (!p || p.water === undefined) return Infinity;
+  if (p.type === 'greatlake') {
+    const sd = glWater(greatLake(p.k), x, z);
+    if (out) out.great = 1;
+    if (out && sd < WATER_REACH) {
+      out.level = p.water;
+      out.depth = p.depth;
+      // (what groundHeight shapes differently here: a beach shelves gently, the island is a mound)
+      out.shelf = 1 - smoothstep(p.beach.r, p.beach.r + 14, Math.hypot(x - p.beach.x, z - p.beach.z));
+      out.isle = sd > 0 && Math.hypot(x - p.island.x, z - p.island.z) < p.island.r * 1.4 ? 1 : 0;
+    }
+    return sd;
+  }
   if (p.type === 'lake') {
     if (Math.abs(z - p.s0) > p.half + WATER_REACH) return Infinity;
     if (out) {
@@ -694,6 +968,7 @@ export function waterAt(x, z, out) {
 /** Distance from (x, z) to the middle of the cabin of the place here, or Infinity. */
 export function cabinDistance(x, z) {
   const p = placeNear(z);
+  if (p && p.cabin) return Math.min(Math.hypot(x - p.cabin.cx, z - p.cabin.cz), Math.hypot(x - p.fire.x, z - p.fire.z) + 2.6); // (a great lake's cabin, and the fire ring in its yard)
   return p && p.type === 'cabin' ? Math.hypot(x - p.cx, z - p.cz) : Infinity;
 }
 /** Each cabin whose place lies in [s0, s1): the place record (cx, cz, yaw, w, d, level). */
@@ -759,6 +1034,200 @@ export function surfaceHeight(x, z, out) {
     }
   }
   return h;
+}
+
+/** True while a wheel at (x, z) is on a bridge deck proper (the ramps at either end are the ground's: no planks there). */
+export function onDeck(x, z) {
+  const p = placeNear(z);
+  if (!p || !p.flat || p.type === 'lake') return false;
+  const br = bridgeOf(p);
+  if (!br) return false;
+  const o = _snt;
+  groundHeight(x, z, o);
+  return Math.abs(o.d) < BRIDGE_HALF_WIDTH && o.s > br.sA && o.s < br.sB;
+}
+
+// --- Steep drops ----------------------------------------------------------------------
+// The owner: "there should be some spots where the other riders come to a stop at and
+// contemplate going forward because the drop is so steep. Always a fun time." A steep drop is a
+// chute / roll-in on the ordinary trail: the tread climbs gently for 40 m, runs level to a lip,
+// falls about 2 m down a face of about 30 degrees in 6 m of trail, and eases out through a
+// transition into a hollow it then climbs gently out of. It is part of the trail profile
+// (rawProfile adds steepProfile), so the ground, the physics and everything placed on it agree,
+// and it is a smooth curve, never a step: at walking pace the wheel stays on the ground all the
+// way down, at speed the lip throws a jump that comes down on the transition.
+//   * one candidate per PLACE_PERIOD slot at a seeded spot, by arithmetic on the place records
+//     alone (the picker must never sample the ground: groundHeight reads the profile it shapes);
+//   * never before STEEP_START, inside a mountain's zone, where the tread is levelled for water,
+//     a bridge or a cabin, beside a landmark's half slot, in a meadow's middle (its barn), nor
+//     where the trail is bending (the face runs straight down the fall line);
+//   * within its footprint (steepZone) there are no rollers, kickers, ledges, rocks or roots.
+// The same record is read by groundcover.js (the log on the lip), signs.js (the STEEP DROP
+// sign), physics.js (steepSpeed: followers brake for it) and buddy.js (friends stop to think).
+export const STEEP_START = 300; // no lip before this (the tutorial signs end at about 130 m)
+const STEEP_CLIMB = 34; // m of trail of gentle climb before the level run-up
+const STEEP_LEVEL = 4; // m of level tread before the lip: somewhere to stand and look down
+const STEEP_LIP = 1.2; // m of trail over which the lip rolls over to the full grade
+const STEEP_OUT = 5.6; // m of trail of transition at the bottom, the grade easing to nothing
+const STEEP_GRADE = 0.6; // the face at its steepest (rise over run: 31 degrees)
+const STEEP_CLIMB_OUT = 36; // m of trail to climb back out of the hollow
+const STEEP_BEFORE = STEEP_CLIMB + STEEP_LEVEL + 4; // footprint in trail parameter before the lip ...
+const STEEP_AFTER = 48; // ... and after it
+const STEEP_SPACING = 560; // m of trail parameter between one lip and the next, at the least
+const STEEP_KEEP = 1;// share of the slots with room for one that have one
+const steeps = new Map();
+
+function makeSteep(k) {
+  if (k < 0) return null;
+  const B = k * PLACE_PERIOD;
+  const rng = makeRng(hash2i(k, 6101, SEED));
+  const keep = rng() < STEEP_KEEP;
+  const at = rng();
+  const size = rng();
+  const side = rng() < 0.5 ? -1 : 1;
+  if (!keep) return null;
+  // where a lip may not be: [from, to] in trail parameter
+  const no = [[-Infinity, STEEP_START]];
+  const prev = steepSlot(k - 1) || steepSlot(k - 2);
+  if (prev) no.push([-Infinity, prev.s + STEEP_SPACING]);
+  for (const p of [placeAt(k), placeAt(k + 1)]) {
+    if (!p) continue;
+    // (a meadow keeps its features, but its barn stands near the middle)
+    const r = p.type === 'mountain' ? MTN_HALF + 12 : p.flat ? p.flat[0] + p.flat[1] + 12 : 56;
+    no.push([p.s0 - r - STEEP_AFTER, p.s0 + r + STEEP_BEFORE]);
+  }
+  // the gap after a mountain holds its pump track (rollers, berm turns, the circuit beside the run-in)
+  const pump = isMountainSlot(k) ? pumpZone(k) : null;
+  if (pump) no.push([pump.a - STEEP_AFTER - 14, pump.b + STEEP_BEFORE + 14]);
+  // the landmark of the gap after place k (if that gap has one) stands within 80 m of its middle
+  if (GAP_LANDMARK[(((k - 1) % 6) + 6) % 6]) no.push([B + LANDMARK_PERIOD - 70 - STEEP_AFTER * 0.5, B + LANDMARK_PERIOD + 70 + STEEP_BEFORE * 0.5]);
+  const free = (s) => no.every(([a, b]) => s < a || s > b);
+  const straight = (s) => {
+    for (let q = s - 10; q <= s + 14; q += 4) if (Math.abs(trailDX(q)) > 0.9) return false;
+    return Math.abs(trailDX(s + 5) - trailDX(s - 3)) < 0.3; // nor on a bend: the fall line is straight
+  };
+  // ... and the lie of the land (the hills as the tread follows them: smoothBase, which is not the
+  // profile) must suit it: all but level up to the lip, and not climbing beyond it, or the hill
+  // takes back what the face falls (one on a 15% climb fell 1.1 m, not 2)
+  const lies = (s) => {
+    const at = smoothBase(s);
+    const before = (at - smoothBase(s - 6)) / 6;
+    const after = (smoothBase(s + 8) - at) / 8;
+    return Math.abs(before) < 0.07 && after < 0.03 && after > -0.09;
+  };
+  const start = Math.floor(at * PLACE_PERIOD);
+  for (let i = 0; i < PLACE_PERIOD; i += 2) {
+    const s = B + ((start + i) % PLACE_PERIOD);
+    if (!free(s) || !straight(s) || !lies(s)) continue;
+    const dx = trailDX(s);
+    const w = Math.sqrt(1 + dx * dx); // metres of trail per metre of the parameter, here
+    const h = 1.6 + 0.4 * size; // how far the face falls
+    const run = h / STEEP_GRADE - STEEP_LIP / 2 - STEEP_OUT / 2; // m of trail at the full grade
+    const len = STEEP_LIP + run + STEEP_OUT; // m of trail from the lip to the bottom
+    return { k, s, x: trailX(s), z: s, h, len, run, w, up: h * 0.45, grade: STEEP_GRADE, side, end: s + len / w, heading: Math.atan(dx) };
+  }
+  return null;
+}
+function steepSlot(k) {
+  if (k < 0) return null;
+  let d = steeps.get(k);
+  if (d === undefined) {
+    // (each depends on the one before, for the spacing: fill from the nearest known slot up, not by recursion)
+    let k0 = k;
+    while (k0 > 0 && !steeps.has(k0 - 1)) k0--;
+    for (let i = k0; i <= k; i++) if (!steeps.has(i)) steeps.set(i, (d = makeSteep(i)));
+  }
+  return d;
+}
+/** The steep drop whose footprint (climb, face, hollow) covers trail parameter s, or null. */
+function steepNear(s) {
+  const k = Math.floor(s / PLACE_PERIOD);
+  for (let i = k + 1; i >= k - 1; i--) {
+    const d = steepSlot(i);
+    if (d && s > d.s - STEEP_BEFORE - 12 && s < d.s + STEEP_AFTER + 12) return d;
+  }
+  return null;
+}
+/** 1 inside a steep drop's footprint, 0 away from it, eased over the last 12 m at each end. */
+function steepZone(s) {
+  const d = steepNear(s);
+  return d ? 1 - smoothstep(0, 12, Math.max(d.s - STEEP_BEFORE - s, s - d.s - STEEP_AFTER)) : 0;
+}
+/** What a steep drop adds to the tread's height at trail parameter s (0 away from one). */
+function steepProfile(s) {
+  const d = steepNear(s);
+  if (!d) return 0;
+  const t = (s - d.s) * d.w; // metres of trail from the lip (the trail is all but straight here)
+  if (t <= 0) return d.up * smoothstep(-STEEP_LEVEL - STEEP_CLIMB, -STEEP_LEVEL, t);
+  // the face: the grade rolls on over the lip, holds, and eases off through the transition
+  let fall;
+  const a = STEEP_LIP;
+  const b = a + d.run;
+  if (t < a) fall = (t * t) / (2 * a);
+  else if (t < b) fall = a / 2 + (t - a);
+  else if (t < d.len) fall = a / 2 + d.run + (t - b) - ((t - b) * (t - b)) / (2 * STEEP_OUT);
+  else fall = a / 2 + d.run + STEEP_OUT / 2;
+  return d.up - d.grade * fall + (d.h - d.up) * smoothstep(d.len + 2, d.len + 2 + STEEP_CLIMB_OUT, t);
+}
+/**
+ * Each steep drop whose lip lies in [s0, s1): { s (the lip), x, z, h (m the face falls), len (m
+ * of trail from the lip to the bottom), end (trail parameter of the bottom), grade (the face at
+ * its steepest), w (metres of trail per metre of s there), side (+1: its sign stands on the +x
+ * side), heading }. Read-only objects, in order.
+ */
+export function trailSteepDrops(s0, s1, out = []) {
+  for (let k = Math.max(0, Math.floor(s0 / PLACE_PERIOD)); k * PLACE_PERIOD < s1; k++) {
+    const d = steepSlot(k);
+    if (d && d.s >= s0 && d.s < s1) out.push(d);
+  }
+  return out;
+}
+/** The steep drop a rider at trail parameter s is coming to or is on (lip within `ahead` m of s, bottom not yet behind), or null. */
+export function steepAhead(s, ahead = 90) {
+  const k = Math.floor(s / PLACE_PERIOD);
+  for (let i = k; i <= k + 1; i++) {
+    const d = steepSlot(i);
+    if (d && s < d.end + 3 && d.s - s < ahead) return d;
+  }
+  return null;
+}
+
+/**
+ * The STEEP DROP sign of a drop: the same record as a warning sign (signSpot), `kind: 'steep'`,
+ * standing STEEP_SIGN_LEAD metres of trail before the lip, 1.8 m off the centre line. Not in
+ * trailSigns (those warn of bends, and the tests hold them to the geometry); signCollide and
+ * signDistance include it.
+ */
+export const STEEP_SIGN_LEAD = 26;
+function steepSign(d) {
+  if (d.sign === undefined) {
+    d.sign = null;
+    for (const side of [d.side, -d.side]) {
+      for (const slide of [0, -3, 3, -6, 6]) {
+        const g = signSpot({ s0: d.s, dir: null, severity: 'steep' }, STEEP_SIGN_LEAD + slide, side * SIGN_OFFSET);
+        if (!g) continue;
+        g.kind = 'steep';
+        g.drop = d;
+        d.sign = g;
+        return g;
+      }
+    }
+  }
+  return d.sign;
+}
+/** The STEEP DROP signs standing at trail parameters in [s0, s1), in order. */
+export function trailSteepSigns(s0, s1, out = []) {
+  for (const d of trailSteepDrops(s0, s1 + STEEP_SIGN_LEAD + 12)) {
+    const g = steepSign(d);
+    if (g && g.s >= s0 && g.s < s1) out.push(g);
+  }
+  return out;
+}
+/** The STEEP DROP sign standing within a few metres of world z, or null (for signDistance / signCollide). */
+function steepSignNear(z) {
+  const d = steepAhead(z - 3, STEEP_SIGN_LEAD + 16);
+  const g = d ? steepSign(d) : null;
+  return g && Math.abs(g.z - z) < 8 ? g : null;
 }
 
 // --- Height field ---------------------------------------------------------------
@@ -841,7 +1310,7 @@ function rawProfile(s) {
     const dp = mod(s, DROP_PERIOD);
     h += dg * DROP_HEIGHT * (dp < DROP_CLIMB ? smoothstep(0, DROP_CLIMB, dp) : dp <= DROP_LIP ? 1 : Math.max(0, 1 - (dp - DROP_LIP)));
   }
-  return h;
+  return h + steepProfile(s); // a steep drop: see "Steep drops"
 }
 function profileBlock(bi) {
   let b = profileBlocks.get(bi);
@@ -939,8 +1408,9 @@ export function groundHeight(x, z, out) {
   const sd = waterAt(x, z, _wat);
   if (sd < WATER_REACH) {
     const rim = _wat.level + 0.15;
-    if (sd <= 0) h = Math.max(rim + 0.45 * sd, _wat.level - _wat.depth); // the bed, cut or filled
-    else h = Math.min(h, rim + 0.6 * sd);
+    if (sd <= 0) h = Math.max(rim + (0.45 - 0.36 * _wat.shelf) * sd, _wat.level - _wat.depth); // the bed, cut or filled
+    else h = Math.min(h, rim + (0.6 - 0.48 * _wat.shelf) * sd);
+    if (_wat.isle) h = rim + 2.3 * smoothstep(0, 11, sd) + 0.3 * detailHeight(x, z); // a great lake's island: a low mound, whatever the land would have been
     // (the land falls away from the rim gently at first, then faster: by WATER_REACH the
     // support is far below any real ground, so nothing steps where it ends)
     if (sd > 1.5) h = Math.max(h, rim - BERM * (sd - 1.5) - 0.004 * (sd - 1.5) * (sd - 1.5));
@@ -1233,6 +1703,8 @@ export function signDistance(x, z) {
   if (z < tutorialReach) for (const g of tutorial) best = Math.min(best, Math.hypot(g.x - x, g.z - z));
   const pz = pumpNear(z);
   if (pz && pumpSign(pz)) best = Math.min(best, Math.hypot(pz.sign.x - x, pz.sign.z - z));
+  const steep = steepSignNear(z);
+  if (steep) best = Math.min(best, Math.hypot(steep.x - x, steep.z - z));
   const c0 = Math.max(0, Math.floor((z - 4) / SIGN_CHUNK));
   for (let c = c0; c * SIGN_CHUNK < z + 4 + SIGN_BACK; c++) {
     for (const g of signChunk(c).signs) {
@@ -1248,9 +1720,11 @@ export function signDistance(x, z) {
 export function signCollide(x, z, radius, out) {
   if (tutorial === null) tutorialSigns();
   const pz = pumpNear(z);
-  if (pz && pumpSign(pz)) {
-    const ex = x - pz.sign.x;
-    const ez = z - pz.sign.z;
+  const steep = steepSignNear(z);
+  for (const post of [pz && pumpSign(pz), steep]) {
+    if (!post) continue;
+    const ex = x - post.x;
+    const ez = z - post.z;
     const rr = radius + SIGN_POST_RADIUS;
     const d2 = ex * ex + ez * ez;
     if (d2 < rr * rr) {
@@ -1799,6 +2273,11 @@ function placeDensity(x, z) {
   } else if (p.water !== undefined) {
     const sd = waterAt(x, z);
     if (sd < 14) dens *= smoothstep(2, 14, sd); // nothing grows in the water, little on the shore
+    if (p.type === 'greatlake') {
+      if (Math.hypot(x - p.island.x, z - p.island.z) < p.island.r) return sd > 4 ? 0.6 : 0; // the island always has its trees
+      dens *= smoothstep(13, 26, Math.hypot(x - p.cabin.cx, z - p.cabin.cz)); // the cabin's clearing
+      dens *= smoothstep(5, 9, Math.hypot(x - p.dock.x, z - p.dock.z)) * smoothstep(p.beach.r - 3, p.beach.r + 6, Math.hypot(x - p.beach.x, z - p.beach.z)); // nothing grows through the dock or on the sand
+    }
   } else if (p.type === 'cabin') {
     dens *= smoothstep(13, 26, Math.hypot(x - p.cx, z - p.cz)); // the cabin's clearing
   } else if (p.type === 'mountain') {
@@ -1895,6 +2374,7 @@ function bermAllowed(s) {
   if (isMountainSlot(k)) a = smoothstep(0, 12, Math.abs(s - k * PLACE_PERIOD) - MTN_HALF);
   const kp = Math.round((s - PUMP_OFF) / PLACE_PERIOD);
   if (isMountainSlot(kp) && pumpZone(kp)) a *= smoothstep(0, 12, Math.abs(kp * PLACE_PERIOD + PUMP_OFF - s));
+  a *= 1 - steepZone(s); // a steep drop has the tread to itself
   const p = placeNear(s);
   return p && p.flat ? a * (1 - win(s, p.s0, p.flat[0] + 10, 30)) : a;
 }
@@ -2220,7 +2700,7 @@ export function pumpSigns(s0, s1, out = []) {
 export const pumpDistance = (p, s) => pumpU(p, s);
 export const pumpParameter = (p, u) => pumpS(p, u);
 /**
- * The circuit (x, z) is in or beside (within `margin` metres outside its centre line), or null:
+ * The circuit (x, z) is in or beside (within `margin` metres outside its centre line, or on its spur), or null:
  * { x, z (its middle), sJ (where its spur leaves the trail), wait (where friends wait), level, lap }.
  */
 export function pumpCircuitAt(x, z, margin = 3) {
@@ -2231,7 +2711,9 @@ export function pumpCircuitAt(x, z, margin = 3) {
   const ez = z - c.z;
   if (ex * ex + ez * ez > c.reach * c.reach) return null;
   circuitEval(c, x, z);
-  return _ca < margin ? c : null;
+  if (_ca < margin) return c;
+  // ...or on its spur, clear of the trail's own tread
+  return segDistance(x, z, c.xJ, c.zJ, c.qx, c.qz) < Math.min(margin, 3) && Math.abs(nearestTrail(x, z, _cnt).d) > 2 ? c : null;
 }
 /** Where on circuit c the point (x, z) is: writes out.t (metres round the lap) and out.d (from its centre line, + outside). */
 export function circuitNearest(c, x, z, out = {}) {
