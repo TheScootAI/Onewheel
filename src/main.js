@@ -8,6 +8,7 @@ import { downloads, fileName } from './downloads.js';
 import { Water } from './world/water.js';
 import { Structures } from './world/structures.js';
 import { Signs } from './world/signs.js';
+import { Wildlife } from './world/wildlife.js';
 import { Adaptive, makeLadder } from './adapt.js';
 import { Forest } from './world/forest.js';
 import { GroundCover, loadProps } from './world/groundcover.js';
@@ -124,6 +125,8 @@ async function boot() {
   const water = new Water(scene, quality);
   const structures = new Structures(scene);
   const signs = new Signs(scene); // warning signs before the sharp bends (land.js trailSigns)
+  // deer, a bear, squirrels...: who is where is world/fauna.js; nothing to download, not colliders
+  const wildlife = new Wildlife(scene, forest, quality);
   // The scanned props are a nicety: they start downloading only now, so they do not
   // compete with the textures above, and the ride never waits for them or fails with them.
   const propsDone = loadProps(A + 'props/', loader)
@@ -491,6 +494,7 @@ async function boot() {
     rider.update(sim, board, dt, sim.colliders);
     friends.update(dt);
     listen(dt);
+    animals(dt);
     dust.update(sim, dt);
     chase.update(sim, rider.focusPoint(sim, focus), input, dt);
     shared.uTime.value += dt;
@@ -509,6 +513,33 @@ async function boot() {
     }
   }
 
+  // Wildlife reacts to whoever is nearest: the player (where they lie, after a fall) and the
+  // friends, who ride a little ahead. What it says happened is played from where it happened.
+  const herd = [{ x: 0, z: 0, vx: 0, vz: 0 }, { x: 0, z: 0, vx: 0, vz: 0 }, { x: 0, z: 0, vx: 0, vz: 0 }];
+  const riders = [];
+  function animals(dt) {
+    riders.length = 0;
+    const put = (p, s) => {
+      const r = herd[riders.length];
+      const v = s.crashed ? 0 : s.v; // (signed along the nose)
+      r.x = p.x;
+      r.z = p.z;
+      r.vx = Math.sin(s.yaw) * v;
+      r.vz = Math.cos(s.yaw) * v;
+      riders.push(r);
+    };
+    put(bodyOf(rider, sim), sim);
+    for (const slot of friends.slots) if (slot.name) put(bodyOf(slot.rider, slot.buddy.sim), slot.buddy.sim);
+    for (const e of wildlife.step(dt, riders)) {
+      if (state !== 'riding') continue;
+      const dx = e.x - camera.position.x;
+      const dz = e.z - camera.position.z;
+      const far = Math.hypot(dx, dz);
+      const m = camera.matrixWorld.elements; // column 0: the camera's right
+      sound.animal(e.type, far > 0.5 ? (dx * m[0] + dz * m[2]) / far : 0, far);
+    }
+  }
+
   /** Bring the streamed world and the HUD up to date with the camera. */
   const debugInfo = () => `${quality.name}${adaptive.rung ? ' -' + adaptive.rung : ''}  ${renderer.domElement.width}x${renderer.domElement.height}  ${(renderer.info.render.triangles / 1e6).toFixed(2)}M tris  ${renderer.info.render.calls} calls`;
   function present(dt, sync = false) {
@@ -518,6 +549,7 @@ async function boot() {
     water.update(camera, sync);
     structures.update(camera);
     signs.update(camera);
+    wildlife.update(camera);
     env.update(camera, dt, sync);
     hud.update(sim, dt, debugInfo);
   }
@@ -661,6 +693,8 @@ async function boot() {
       return { x: sim.x, y: sim.y, z: sim.z, v: sim.v, crashed: sim.crashed, cause: sim.crashCause, onTrail: sim.onTrail, air: sim.airTime };
     },
   };
+
+  window.__tf.wildlife = wildlife; // .fauna (who is where), .spawn(species, sim, ahead, off, opts), .clear(all), .stats
 
   if (params.has('play')) start();
   hud.progress(1, 'Ready');
