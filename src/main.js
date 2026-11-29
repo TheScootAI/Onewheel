@@ -14,7 +14,7 @@ import { Forest } from './world/forest.js';
 import { GroundCover, loadProps } from './world/groundcover.js';
 import { aimOffset, BoardSim, steerToward, trailAim, trailSpeed } from './rider/physics.js';
 import { makeBoard, poseBoard } from './rider/board.js';
-import { Rider } from './rider/rider.js';
+import { GOOFY, Rider } from './rider/rider.js';
 import { fetchSkinFile, parseSkin } from './rider/skin.js';
 import { Friends } from './rider/friends.js';
 import { Dust } from './rider/dust.js';
@@ -161,6 +161,7 @@ async function boot() {
   }
   async function setRider(name) {
     riderChoice = name;
+    rider.goofy = GOOFY.has(name); // right foot forward for some of them
     for (const b of riderButtons) b.classList.toggle('sel', b.dataset.r === name);
     const skin = name === 'mannequin' ? null : await loadRiderSkin(name).catch((err) => console.warn('rider character unavailable, using the mannequin:', err));
     if (riderChoice === name) rider.setSkin(skin || null); // a later pick may have overtaken this download

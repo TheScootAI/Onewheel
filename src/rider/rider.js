@@ -38,6 +38,13 @@ function limbGeo(r0, r1) {
   return g;
 }
 const _q = new THREE.Quaternion();
+const _MIRROR = new THREE.Matrix4().makeScale(-1, 1, 1); // reflection across the board's long plane
+const _bm = new THREE.Matrix4();
+const _mt = new THREE.Vector3();
+const MIRROR_PAIRS = [['hipL', 'hipR'], ['kneeL', 'kneeR'], ['ankL', 'ankR'], ['toeL', 'toeR'], ['shL', 'shR'], ['elL', 'elR'], ['haL', 'haR']];
+
+/** Riders who stand goofy (right foot forward, chest facing the left of travel). Regular is left foot forward. */
+export const GOOFY = new Set(['trooper', 'ranger']);
 const _d = v();
 function stretch(mesh, a, b) {
   _d.subVectors(b, a);
@@ -202,6 +209,8 @@ export class Rider {
     this.crouch = 0.08;
     this.crouchV = 0;
     this.headLook = 1.2;
+    this.goofy = false; // right foot forward: the regular pose, mirrored (see _pose)
+    this._ms = { lean: 0, steer: 0, yawRate: 0 };
     this.t = 0;
     this.armL = v();
     this.armR = v();
@@ -295,8 +304,65 @@ export class Rider {
     return this.fall.active && this.fall.calm > 0.9;
   }
 
-  /** Animated riding pose: solve every joint in the base frame from the sim state. */
+  /**
+   * Animated riding pose. Regular stance is solved directly (_solve); goofy is the same stance as
+   * seen in a mirror: solve it for the mirrored board state (lean, steer and yaw rate flipped, the
+   * board's tilt reflected), then reflect every joint across the board's long plane and swap left
+   * and right, so the right foot ends up forward and the skinned character keeps its own anatomy.
+   */
   _pose(sim, dt) {
+    if (!this.goofy) return this._solve(sim, dt);
+    const m = this._ms;
+    m.lean = -sim.lean;
+    m.steer = -sim.steer;
+    m.yawRate = -sim.yawRate;
+    m.thr = sim.thr;
+    m.pushback = sim.pushback;
+    m.grounded = sim.grounded;
+    m.landing = sim.landing;
+    m.tuck = sim.tuck;
+    m.rough = sim.rough;
+    m.travelSign = sim.travelSign;
+    m.v = sim.v;
+    _bm.copy(this.boardM);
+    this.boardM.premultiply(_MIRROR).multiply(_MIRROR);
+    this._solve(m, dt);
+    this.boardM.copy(_bm);
+    const J = this.j;
+    const M = this.m;
+    for (const [a, b] of MIRROR_PAIRS) {
+      _mt.copy(J[a]);
+      J[a].copy(J[b]);
+      J[b].copy(_mt);
+      J[a].x = -J[a].x;
+      J[b].x = -J[b].x;
+    }
+    for (const n of ['pelvis', 'chest', 'neck', 'head']) J[n].x = -J[n].x;
+    // the feet: swap the two, and reflect each (a reflected rotation: (x, y, z, w) -> (x, -y, -z, w))
+    const f0 = M.foot[0];
+    const f1 = M.foot[1];
+    _mt.copy(f0.position);
+    f0.position.copy(f1.position);
+    f1.position.copy(_mt);
+    _q.copy(f0.quaternion);
+    f0.quaternion.copy(f1.quaternion);
+    f1.quaternion.copy(_q);
+    for (const f of [f0, f1]) {
+      f.position.x = -f.position.x;
+      f.quaternion.set(f.quaternion.x, -f.quaternion.y, -f.quaternion.z, f.quaternion.w);
+    }
+    // frames derived from the joints, as _jointsFromWorld does
+    J.spine.subVectors(J.neck, J.pelvis).normalize();
+    J.rP.subVectors(J.hipR, J.hipL).normalize();
+    J.rC.subVectors(J.shR, J.shL).normalize();
+    J.hz.x = -J.hz.x;
+    J.hz.normalize();
+    J.hx.copy(Y).cross(J.hz).normalize();
+    J.hy.copy(J.hz).cross(J.hx).normalize();
+  }
+
+  /** The regular-stance pose: solve every joint in the base frame from the sim state. */
+  _solve(sim, dt) {
     const J = this.j;
     const M = this.m;
     const D = this.dims;

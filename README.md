@@ -89,6 +89,11 @@ trail: press jump just as the wheel meets a rock or root to pop over it.
 Leaves, boughs, bushes, ferns and grass bend out of the way as you ride through them and
 spring back behind you.
 
+### Stance
+
+Most riders stand regular (left foot forward). **Trooper and Ranger ride goofy** (right foot
+forward, chest facing the other way), as the player's rider and as friends.
+
 ### Friends
 
 Pick up to two riders to come along (the **With** row on the title screen; none selected is
