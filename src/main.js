@@ -273,7 +273,7 @@ async function boot() {
   // and jump. It is called Redwood (Easy) Mode. Current controls are Skyline (Advanced) mode").
   // Redwood holds 13 mph for you (the sticks' / keys' throttle is ignored) and keeps steering and jump.
   const CONTROLS_KEY = 'tf-controls';
-  let controls = 'skyline';
+  let controls = 'redwood'; // a new game starts in Redwood (Easy) ("Default a new game to Redwood controls"); a saved pick wins
   const easyInput = { thr: 0, steer: 0, jump: false, kick: 0 };
   // Redwood's speed: 10, 15 or 20 mph from the buttons on the left (keys 1 2 3), remembered; 13 mph until picked
   const MPH_KEY = 'tf-redwood-mph';
@@ -332,9 +332,9 @@ async function boot() {
     });
   }
   try {
-    setControls(params.get('controls') ?? localStorage.getItem(CONTROLS_KEY) ?? 'skyline', false);
+    setControls(params.get('controls') ?? localStorage.getItem(CONTROLS_KEY) ?? 'redwood', false);
   } catch {
-    setControls('skyline', false);
+    setControls('redwood', false);
   }
   input.onTouchStick = (i, t) => hud.stick(i, t);
   const sound = new Sound();
