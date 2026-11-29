@@ -78,7 +78,7 @@ test('none on a mountain, by water, at a bridge, a cabin, a pump track or a land
   const bridges = trailBridges(0, FAR + 1000);
   for (const d of longs) {
     for (const p of trailPlaces(d.s - 700, d.s + 700)) {
-      if (p.type === 'mountain') assert.ok(d.b < p.s0 - p.half || d.a > p.s0 + p.half, `long steep at ${d.s} is on the mountain at ${p.s0}`);
+      if (p.type === 'mountain' || p.type === 'sidewinder' || p.type === 'greatlake') assert.ok(d.b < p.s0 - (p.type === 'greatlake' ? 250 : p.half) || d.a > p.s0 + (p.type === 'greatlake' ? 250 : p.half), `long steep at ${d.s} is in the ${p.type} at ${p.s0}`);
       if (p.flat) assert.ok(d.b < p.s0 - p.flat[0] - p.flat[1] || d.a > p.s0 + p.flat[0] + p.flat[1], `long steep at ${d.s} is where the tread is levelled for the ${p.type} at ${p.s0.toFixed(0)}`);
     }
     for (const b of bridges) assert.ok(d.b < b.sA || d.a > b.sB, `long steep at ${d.s} is at a bridge`);
@@ -191,7 +191,7 @@ test('ruts: two or three grooves, a third of a metre wide and 10 to 18 cm deep, 
 function send(d, speed, { lean = null, hop = false, q = null } = {}) {
   const sim = new BoardSim([], trailAhead(d.s, -45));
   sim.obstacles = false;
-  const r = { sim, air: 0, impact: 0, vBottom: 0, off: 0 };
+  const r = { sim, air: 0, impact: 0, vBottom: 0, off: 0, face: 0, inRut: 0, faceFrom: trailAhead(d.s, 7) };
   let pressed = null;
   sim.onLand = (impact) => {
     if (sim.z < d.s) return;
@@ -207,6 +207,10 @@ function send(d, speed, { lean = null, hop = false, q = null } = {}) {
     sim.step(DT, { thr: past && lean !== null ? lean : cruise(speed)(sim), steer, jump: pressed !== null && t < pressed + 0.08 });
     if (past && !sim.grounded) r.off += DT;
     if (r.vBottom === 0 && sim.z >= d.end) r.vBottom = sim.v;
+    if (sim.z > r.faceFrom && sim.z < d.end) {
+      r.face++;
+      if (sim.rut > 0.3) r.inRut++; // (down a groove, not on a ridge)
+    }
   }
   return r;
 }
@@ -239,7 +243,7 @@ test('rolled in at 3 to 6 m/s it is ridden to the bottom with the wheel on the g
     const g = d.ruts[d.ruts.length - 1];
     const r = send(d, 4, { lean: 0, q: g.c });
     assert.equal(r.sim.crashed, false);
-    assert.ok(r.sim.rut > 0 || r.sim.z > d.end, 'in a rut');
+    assert.ok(r.face > 100 && r.inRut > 0.9 * r.face, `long steep at ${d.s}: down a groove for ${r.inRut} of ${r.face} steps on the face`);
   }
   const span = (a) => `${Math.min(...a).toFixed(1)} to ${Math.max(...a).toFixed(1)}`;
   for (const v of bottoms[3]) assert.ok(v > 3.5 && v < 5.5);
@@ -337,7 +341,7 @@ test('followers roll it at V_ROLL all the way down; traffic too; wildlife keeps 
     for (const t of [2, d.len / 2, d.len - 1]) assert.ok(Math.abs(steepSpeed(trailAhead(d.s, t)) - V_ROLL) < 1e-9, `${t} m down`);
     assert.equal(steepSpeed(d.end + 5), Infinity);
     assert.ok(trailSpeed(d.s - 5) <= steepSpeed(d.s - 5));
-    for (const t of [0, d.len / 2]) assert.equal(steepLimit(trailAhead(d.s, t), 1, 2), 3.2);
+    for (const t of [0, d.len / 2]) for (const dir of [1, -1]) assert.equal(steepLimit(trailAhead(d.s, t), dir, 2), 3.2, `traffic ${dir > 0 ? "down" : "up"} the long steep at ${d.s}`);
     for (const t of [-6, 3, d.len / 2, d.len + 10]) {
       const p = at(d, t, 4);
       assert.ok(blocked(p.x, p.z), `an animal could stand ${t} m from the lip of the long steep at ${d.s}`);
@@ -417,20 +421,28 @@ test('friends stop at the lip to think about it, then roll it at walking pace, a
 });
 
 test('the autopilot, two friends and the trail traffic ride down it together: no wipe-outs, no NaN, traffic slow on the face', () => {
+  let onFace = 0;
   for (const d of longs.slice(0, 2)) {
-    const w = world({ start: trailAhead(d.s, -160), seed: 11, every: 120 });
+    const w = world({ start: trailAhead(d.s, -160), seed: 11, every: [8, 20], startAt: 0 }); // (traffic every 8 to 20 m of s: plenty come by)
     let fast = 0;
+    let on = 0;
     let nan = false;
     w.run(70, 6, () => {
       for (const a of w.traffic.agents) {
         if (![a.x, a.y, a.z, a.v].every(Number.isFinite)) nan = true;
-        if (a.s > d.s + 1 && a.s < d.end - 1 && a.v > 3.6) fast++;
+        if (a.s > d.s + 1 && a.s < d.end - 1) {
+          on++;
+          if (a.v > 3.6) fast++;
+        }
       }
     });
     assert.equal(nan, false);
     assert.equal(fast, 0, `long steep at ${d.s}: traffic went down the face fast`);
+    onFace += on;
     assert.equal(w.player.crashed, false, `long steep at ${d.s}: the player wiped out (${w.player.crashCause})`);
     assert.ok(w.player.z > d.end + 20, `long steep at ${d.s}: the player got to ${w.player.z.toFixed(0)}`);
     for (const b of w.buddies) assert.equal(b.sim.crashed, false, `long steep at ${d.s}: a friend wiped out (${b.sim.crashCause})`);
   }
+  assert.ok(onFace > 0, 'nobody of the trail traffic came by a face (the test proved nothing)');
+  console.log(`  trail traffic on a face: ${onFace} frames, none of them faster than 3.6 m/s`);
 });

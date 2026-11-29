@@ -504,6 +504,7 @@ export class BoardSim {
       this.accel = 0;
       this.latAccel = 0;
       this.pump = 0;
+      this.rut = 0;
       this.overload = Math.max(0, this.overload - dt * 0.3); // (a hop at speed does not reset it: bumpy going at 32 mph is half in the air)
       this.haptic = Math.max(0, this.haptic - dt * 3);
     }

@@ -1467,15 +1467,15 @@ function trailheadNear(z) {
 // long steeps with ruts. Leave the ones you have though. That first one is a good intro one."
 // A long steep (a chute) is a second, rarer kind beside the short steep drops, which are
 // untouched (they never read this). In metres of trail from the lip (`t`, through an arc-length
-// table: the footprint is 180 m and not quite straight):
+// table: the footprint is about 125 m of trail and not quite straight):
 //   * a gentle climb of LONG_CLIMB m to a level run-up of LONG_LEVEL m (where friends stand),
-//   * a lip that rolls over in LONG_LIP m, a face held at `grade` (0.27 to 0.32: 15 to 18
-//     degrees) for most of `len` (24 to 30 m), a transition of LONG_OUT m at the bottom,
+//   * a lip that rolls over in LONG_LIP m, a face held at `grade` (0.27 to 0.32, 15 to 18 degrees, eased to no less than LONG_GRADE_MIN where the land climbs)
+//     for most of `len` (24 to 30 m), a transition of LONG_OUT m at the bottom,
 //   * LONG_FLAT m of level run-out and a long gentle climb (LONG_CLIMB_OUT) back to the land.
 // The tread is not the land with a shape added (6 m added to rolling hills would be a causeway
 // and a trench): inside the footprint it IS the design, an absolute height, blended into the
-// land over the two climbs. It is sited where the land itself falls across the face
-// (LONG_LAND), so the cut and fill stay a couple of metres.
+// land over the two climbs. It may not sit on land climbing hard across the face (LONG_LAND),
+// and the cut and fill are held to LONG_CUT by easing the grade where the land climbs.
 //   * Ruts (rutAt): two or three worn grooves along the fall line, 0.28 to 0.38 m wide, 0.10 to
 //     0.18 m deep, 0.6 to 0.8 m apart, wandering a little, deepest and steadiest on the face and
 //     fading out over the top of the face and down the run-out. They are far too narrow for the
@@ -1696,7 +1696,7 @@ const RUT_EDGE = 0.4; // m beyond the outer grooves' walls over which the spoil 
 /**
  * What the ruts add to the riding surface at (trail parameter s, signed distance d from the
  * centre line), in m: the grooves' floors lie at 0, the ridges between them and the spoil either
- * side stand proud. 0 away from a long steep. `out`, if given, gets `r`: the strength here (0..1).
+ * side stand proud. 0 away from a long steep. `out`, if given, gets `r`: the strength here (0..1), and `g`: how far down into a groove (1 on the floor of the deepest).
  */
 function rutAt(s, dd, out) {
   if (out) out.r = out.g = 0;

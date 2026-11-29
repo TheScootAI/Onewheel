@@ -161,13 +161,14 @@ function paintTutorial(g, kind) {
     g.lineTo(48, 26);
     g.stroke();
     // ... worn into ruts: two grooves running down it, under the line
-    g.lineWidth = 5;
-    for (const o of [13, 25]) {
-      const nx = 0.65 * o;
+    g.lineWidth = 7;
+    for (const o of [15, 28]) {
+      // (offset square to the face, down and to the left: under it)
+      const nx = -0.65 * o;
       const ny = 0.76 * o;
       g.beginPath();
-      g.moveTo(-30 - nx * 0.2 + nx, -31 + ny);
-      g.lineTo(30 + nx, 21 + ny);
+      g.moveTo(-26 + nx, -27 + ny);
+      g.lineTo(26 + nx, 17 + ny);
       g.stroke();
     }
   } else if (kind === SKILLS) {

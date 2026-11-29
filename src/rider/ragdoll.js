@@ -8,7 +8,7 @@
 // Rest lengths are captured from the pose the rider was in when thrown, so the hand-off
 // from the animated pose is seamless.
 
-import { groundHeight } from '../world/land.js';
+import { groundHeight, rutHeight } from '../world/land.js';
 
 export const JOINTS = ['pelvis', 'chest', 'neck', 'head', 'shL', 'shR', 'elL', 'elR', 'haL', 'haR', 'hipL', 'hipR', 'kneeL', 'kneeR', 'ankL', 'ankR', 'toeL', 'toeR'];
 const IDX = Object.fromEntries(JOINTS.map((n, i) => [n, i]));
@@ -188,7 +188,7 @@ export class Ragdoll {
         }
       }
       // ground
-      const floor = groundHeight(p[k], p[k + 2]) + rad;
+      const floor = groundHeight(p[k], p[k + 2]) + rutHeight(p[k], p[k + 2]) + rad; // (a long steep's ruts are in the riding surface, not the ground)
       if (p[k + 1] < floor) {
         p[k + 1] = floor;
         if (withFriction) {

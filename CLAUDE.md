@@ -1149,7 +1149,7 @@ one."; `land.js` `trailLongSteeps` / `trailLongSigns` / `rutHeight` / `inLongSte
 steep beside the short ones, which do not read it and did not move (26 in 31 km since the Sidewinder took two slots: 353, 1712, 2447,
 3253...: the test pins them).
 - **Shape**, in metres of trail from the lip (`t`, through an arc-length table in the record, `d.S`:
-  the footprint is 160 m and not quite straight): 32 m of gentle climb (`LONG_CLIMB`), 8 m of level
+  the footprint is about 125 m of trail, 40 + `len` + 60, and not quite straight): 32 m of gentle climb (`LONG_CLIMB`), 8 m of level
   run-up (`LONG_LEVEL`: friends stand 2.6 and 6.2 m back), a lip rolling over in 3.5 m, a face held
   at `grade` (0.27 to 0.32 seeded, eased to no less than 0.2 where the land climbs) for most of `len`
   (24 to 30 m), a 9 m transition, 10 m level, 50 m of climb back to the land (`LONG_CLIMB_OUT`).
@@ -1176,8 +1176,8 @@ steep beside the short ones, which do not read it and did not move (26 in 31 km 
   (`RUT_PULL` 0.32 of g * wall slope), and the floor turns it to run along it (`RUT_ALIGN` 3/s, by
   how far down it is, `_g.g`). Both fade with the steer (`1 - |steer|`, squared for the floor).
   Measured at 4 m/s: a wheel left alone stays in its groove (8 cm off and 0.05 rad, or 0.15 rad of
-  heading error, it settles back); steering 0.3 gets out in 5.6 m, 0.5 in 3.1 m; at 7 m/s 0.5 in
-  4.7 m (13.6 m on the worst of the 130 km, so the test asks 0.7 there). A 7 degree slant toward the
+  heading error, it settles back); steering 0.3 gets out in 4.1 m (or not at all, on the 2-rut one at 49542), 0.5 in 2.8 to 3.0 m; at 7 m/s 0.5 in
+  4.3 m (13.5 m on the worst of the 130 km, so the test asks 0.7 there). A 7 degree slant toward the
   outside climbs out of an outer rut over its spoil.
 - **How it rides** (all of them): held at 3 or 6 m/s the wheel never leaves the ground; let go at the
   lip it reaches 3.7 to 4.6 m/s at the bottom from 3, 5.1 to 5.8 from 6, and slows to 6.9 to 7.5
@@ -1213,10 +1213,14 @@ steep beside the short ones, which do not read it and did not move (26 in 31 km 
   log and stakes at its lip are the short ones'. The LONG STEEP sign (`kind: 'longsteep'`, seventh
   column of the sign atlas's top row, now 7 cells wide (`TOP` in signs.js): LONG / STEEP, RUTS, ROLL IN SLOW and a pictogram of
   a long face with two ruts) stands `LONG_SIGN_LEAD` 35 m of trail before the lip, its post solid.
-- **Cost** (software GL, at the first one): the strip is 1 draw call and 24k triangles (Low: 148
-  calls and 0.70M on the face against 147 and 0.68M with it hidden; High 188 and 1.78M), receives
+- **Cost** (software GL, at the first one): the strip is 1 draw call and 24k triangles (Low, solo: 170
+  calls and 0.74M on the face against 169 and 0.72M with it hidden; High 199 and 1.91M; Low with two
+  friends standing at the lip 215 and 0.87M), receives
   shadows and casts none; built within 650 m of z, dropped beyond 800. Building it samples
-  `surfaceHeight` 12k times (once per long steep).
+  `surfaceHeight` 12k times (once per long steep). In Node: `surfaceHeight` in a footprint 3.0 microseconds
+  a call against 2.0 (the ruts), `groundHeight` unchanged within noise (1.6 to 2.2 either way); each
+  new slot sites its long steep on first touch, about 4 ms. A wipe-out on the face lies on the ruts
+  (`ragdoll.js` adds `rutHeight` to its floor).
 - **A bug fixed on the way**: `groundHeight` kept `nearestTrail`'s answer in a shared object that
   the first look at a not-yet-sited landmark overwrote (siting samples the ground again), so that
   one call returned another point's `out.s` / `out.d` (and `out.q` / `out.b`). It keeps its own
