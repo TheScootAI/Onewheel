@@ -435,8 +435,12 @@ Everything under `public/assets/` is generated; edit the script's table and re-r
 ### Working with Claude Code
 
 `CLAUDE.md` is the developer guide (conventions, verification rules, gotchas).
-`.claude/skills/` has step-by-step skills: `playtest`, `publish`, `add-scanned-asset`
-and `tune-ride`. `.claude/settings.json` registers two hooks: one installs dependencies
+`.claude/skills/` has step-by-step skills: `playtest`, `publish`, `add-scanned-asset`,
+`tune-ride`, `voices`, `merge-branch` and `brief-helper`, each pointing at its scripts:
+`tools/testsum.mjs` (short test summary), `tools/shotset.cjs` (a set of screenshots),
+`tools/where.mjs` (where trail features are), `tools/wt-setup.sh` (ready a worktree),
+`tools/ship.mjs` (build and list what to publish), `tools/merge_branch.mjs` and
+`tools/voice_add.mjs` (new voice lines). Each takes `--help`. `.claude/settings.json` registers two hooks: one installs dependencies
 when a cloud session starts, the other syntax-checks each edited file and runs the tests
 after edits to code they cover.
 
