@@ -64,7 +64,7 @@ title screen has a **Full screen** button instead.
 | `R` | Reset onto the trail |
 | `P` / `Esc` | Pause: back to the title screen (a phone has a pause button, top right; a gamepad Start) |
 | `U` | mph ↔ km/h |
-| `F` | Frame-rate readout (also the **FPS** button on the title screen, for phones; it always starts off) |
+| `F` | Frame-rate readout (also the **FPS** button in the pause menu, for phones; it always starts off) |
 | `1` `2` `3` / `0` | Redwood mode only: 10, 15, 20 mph / stop |
 | Touch | Two on-screen sticks. Left thumb: up/down speed. Right thumb: left/right steer. A Jump button sits on the right edge. In Redwood mode every touch steers |
 | Gamepad | Left stick: up/down speed. Right stick: left/right steer. Triggers also accelerate / brake. A or RB jumps. Start pauses. Sticks never move the camera |

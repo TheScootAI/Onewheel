@@ -15,7 +15,7 @@ player's rider on a board, the friends behind, the camera orbiting):
    two; a third pick replaces the one chosen first, tapping one again drops it, Solo drops both
    (the same rule as the old With row, `toggleFriend`).
 3. **Settings**: Ride (Endless trail / Sidewinder (Downhill)), Controls (Redwood (Easy) /
-   Skyline (Advanced)), Detail (Low / Medium / High / Ultra), Time (Day / Sunset) with FPS and
+   Skyline (Advanced)), Detail (Low / Medium / High / Ultra), Time (Day / Sunset) with FPS (pause menu only: `body.paused`) and
    Full screen, and the help for the chosen controls only (touch help on a touch screen, keys on a
    desktop; `.adv` is Skyline's lines, `.easyonly` Redwood's). Dropped under 340 px of height.
 4. **Let's ride**: a summary (Rider, Friends, Settings: each a button back to its step), the
@@ -85,3 +85,12 @@ Screenshots: `window.__tf.menu.go(n)` (1 to 4) then `__tf.draw()`, with a touch 
 scroll, every visible button inside the viewport and at least 44 px, no two overlapping) at every
 size above, paused included. Not verifiable here: touch feel, iPhone safe-area insets (notch
 padding uses `env(safe-area-inset-*)`), and Safari's bars themselves.
+
+## Spacing rule
+
+Touch targets keep real padding between text and border: tabs 10 / 12 px (8 / 6 in the upright
+stacked layout, 56 px tall), chips, segmented picks, Workshop and Back / Next 10 to 14 px or more,
+a number-to-label gap of 8 px (4 stacked). The menu's top padding is `var(--sat)` (the iPhone's
+`safe-area-inset-top`, 0 elsewhere) plus 24 px; held sideways (max-height 480 / 340) plus 10 / 6 px.
+Left and right insets are kept too. The FPS button shows only while paused (`body.paused`, set in
+`pause()`, cleared in `start()`); F still toggles the readout while riding.
