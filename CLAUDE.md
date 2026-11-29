@@ -406,6 +406,108 @@ edits to code the tests cover. A hook failure message is real: fix it, don't wor
 
 ## Layout
 
+Every module, test, tool and skill is listed here; `tests/docs.test.mjs` fails when a file named
+in this tree is gone or a `src/` module is missing from it. **A new module goes into this tree in
+the same change.**
+
+```
+src/
+  main.js            boot, game state (menu | riding | paused | workshop), tick() / present(), debug hooks (window.__tf)
+  offline.js         registers the service worker (public/sw.js); ?nosw turns it off
+  quality.js         detail presets; everything expensive scales from these
+  input.js           keys, mouse, touch sticks, gamepad: one stick mapping (Input._sticks)
+  controls.js        Redwood (Easy) mode: the throttle that holds a picked speed (no three.js; tested)
+  camera.js          chase camera (third person only), calm in a wipe-out
+  hud.js             speed, battery, distance, TOP / BEST, toasts, subtitles
+  audio.js           all sound: synthesised mix, grit, planks, warnings, animals, passers-by; voice sprites
+  post.js            light shafts, bloom, grade (MSAA scene target only)
+  chatter.js         who says what: friends' comments and everyone's noises (no three.js; tested)
+  course.js          which ride: the endless trail, or the Sidewinder downhill first (tf-course; land.js setCourse)
+  timeofday.js       day or sunset: the light presets (TIME_PRESETS) and the remembered pick (tf-time); read once at boot by env.js (no three.js; tested)
+  boardstyle.js      the Workshop's colour choices: palette, defaults, saved JSON, rail / bumper colours (no three.js; tested)
+  workshop.js        the Workshop screen: its own scene (bench, pegboard, lamp, the board at rest) and the colour panel
+  downloads.js       watches three's default loading manager: file counter, failed URLs
+  adapt.js           load shedding when the GPU cannot hold the preset (no three.js; tested)
+  util.js            math, seeded noise, CellCache, deepestOverlap (no three.js)
+  world/
+    land.js          THE world: trail curve, height field, biome fields, places, berms, pump tracks and their circuits, steeps, signs, landmarks. Pure functions.
+    sidewinder.js    the Sierra Sidewinder's real elevation profile (from its GPX) and the numbers its zone is laid out with (no imports; land.js builds the ground)
+    env.js           sun, sky (with three far ranges of hills), fog, shadow rig, global shader-chunk patches, shared GLSL
+    terrain.js       quadtree ground tiles + 4-layer scanned ground material (terrainVariant for the ruts)
+    trees.js         tree prototypes (ez-tree) + shared foliage GLSL
+    forest.js        tree placement, 3 LODs, impostor atlas, trunk collision
+    groundcover.js   scanned props + grass / flower cards, per 12 m cell; rocks and logs on the tread
+    water.js         water surfaces laid over what land.js carves, per 32 m cell
+    structures.js    what people built at the places: bridges, log cabins, a mountain's lookout (instanced boxes and logs)
+    lakeplan.js      what stands, floats and paddles at a great lake, where, and where each moving thing is at time t (no three.js; tested)
+    greatlake.js     draws a great lake: one sheet of water, the sand, dock, boats, sails, birds, reeds, its cabin
+    ruts.js          a long steep's ruts: a fine strip sampled from surfaceHeight over the tread, in the ground's own material
+    signs.js         trail signs: warnings, STEEP DROP, LONG STEEP, trailhead, tutorial, PUMP TRACK, SKILLS (canvas-painted atlas, no downloads)
+    skillplan.js     trail skills features beside the trail (seesaw, skinny, drop, log ride, wooden wave): where, shape, what the wheel rides on (no three.js; tested)
+    skills.js        draws them: timber boxes and logs per feature, a seesaw's plank tipped by skillplan's own function
+    landmarks.js     what shows from far off: TV tower, barn, power line, fire lookout, wind turbines, water tower (baked boxes and cylinders, a far-draw fog of their own)
+    fauna.js         wildlife logic: who lives in each 40 m of trail, and each animal's state machine (no three.js; tested)
+    critters.js      the animals' models (lofted tubes, vertex colours, a few bones) and their poses
+    wildlife.js      draws them: an instanced mesh per species, bones in a texture, view culling
+    passersby.js     trail traffic: the encounter director, rangers placed by position, lanes, passing, shouts and greetings (no three.js; tested)
+    folk.js          the hiker, the bike (a kid's is the same, smaller), another onewheeler, a ranger's truck: lofted tubes, a few bones
+    traffic.js       draws them: four instanced meshes, bones and four clothes colours per person in a texture
+    blank.jpg        stand-in for unused ez-tree photos (vite.config.js alias)
+  rider/
+    physics.js       BoardSim. Sign conventions are defined at the top of this file.
+    buddy.js         a friend's riding brain: lead, pace, wait, yield, return to a fallen player, fall, chase, stop and think at a steep drop (no three.js; tested)
+    friends.js       the two friends' boards, bodies and characters around buddy.js
+    dims.js          board dimensions shared by physics and models
+    board.js         board model + poseBoard(); rail guard and bumper colours
+    rider.js         pose solver (IK), mannequin, goofy stance, hands joints to skin / ragdoll
+    skin.js          rigged character driven by the solved joints
+    ragdoll.js       Verlet ragdoll for wipe-outs
+    merge.js         collapses rigid parts into few draw calls
+    dust.js          tyre dust
+tests/
+  helpers.mjs                 autopilot ride and shared helpers (plain Node)
+  passersby-harness.mjs       player, two friends and the trail traffic, headless
+  adapt.test.mjs berms.test.mjs boardstyle.test.mjs buddy.test.mjs chatter.test.mjs
+  docs.test.mjs fauna.test.mjs greatlake.test.mjs input.test.mjs jump.test.mjs
+  landmarks.test.mjs longsteep.test.mjs mountain.test.mjs passersby.test.mjs physics.test.mjs
+  places.test.mjs ragdoll.test.mjs redwood.test.mjs sidewinder-course.test.mjs sidewinder.test.mjs
+  signs.test.mjs skills.test.mjs steepdrop.test.mjs timeofday.test.mjs tools.test.mjs world.test.mjs
+tools/
+  testsum.mjs                 the tests, a few lines out (failing files, names, first error)
+  where.mjs                   count, spacing and first positions of a trail feature
+  shot.cjs                    one headless screenshot (software GL)
+  shotset.cjs                 many screenshots with one Vite + browser of its own
+  soundlevel.cjs              loudness, brightness, peaks and crackle of the mix (dev server running)
+  cullcheck.cjs               nothing on screen missing from the culled instance buffers
+  ship.mjs                    test, build and list what to publish (publish skill)
+  merge_branch.mjs            merge a helper's branch, conflict ranges, test summary
+  wt-setup.sh                 ready a git worktree (node_modules link, free port)
+  make-artifact.mjs           the claude.ai artifact build (npm run build:artifact)
+  sw-manifest.mjs             the service worker's file list (path -> hash, bytes)
+  make_icons.mjs              home-screen icons
+  pack_ground.py              Poly Haven ground layers -> public/assets/ground
+  pack_structures.mjs         timber texture for bridges and cabins
+  build_props.mjs             scanned props to a triangle budget
+  build_riders.mjs            rider characters (strip animations, cap textures)
+  rider_kit.mjs               helpers shared by the rider restyle steps
+  rider_rootbeer.mjs rider_bolt.mjs rider_ranger.mjs rider_pixie.mjs rider_howlau.mjs
+  voices.mjs                  every spoken line's script; builds the voice sprites and voices.json
+  voice_add.mjs               new or redone lines for a speaker (voices skill)
+  voicelib.mjs                pure helpers for voice_add.mjs (tested)
+  voices_align_el.mjs         cut an ElevenLabs take by its aligned words
+  voices_cut_gaps.mjs         cut a take on its silences (hoots)
+  sidewinder_profile.mjs      what the Sierra Sidewinder GPX says
+  data/                       sidewinder.json (the GPX points), voice_takes/ (cuts and transcriptions)
+.claude/
+  settings.json               the two hooks
+  hooks/                      session-start.sh, check-edit.sh
+  skills/                     add-scanned-asset brief-helper merge-branch playtest publish tune-ride voices
+docs/
+  lessons.md                  lessons learned building each feature (history; the binding rules stay here)
+public/
+  sw.js                       the service worker
+  manifest.webmanifest        installable web app
+  assets/                     ground/ props/ rider/ structures/ voices/ grass_card.webp (generated; see tools/)
 ```
 src/
   main.js            boot, game state (menu | riding | paused), tick() / present(), debug hooks
