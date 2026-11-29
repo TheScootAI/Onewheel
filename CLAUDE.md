@@ -69,7 +69,15 @@ edits to code the tests cover. A hook failure message is real: fix it, don't wor
     no moustache, an ochre day pack and a blue bedroll rigid on `Spine2`. **Pixie** is
     Michelle recoloured texel by texel (classified by colour and by where on the body the
     texel shows): hot pink trousers, white top, violet hair, mint glasses and headphones,
-    white knee pads rigid on the shins. Each was chosen to read differently from behind (what
+    white knee pads rigid on the shins. Her hair is her own ("Pixie is just a clone of
+    Michelle. She needs a different hair style"): a spiky violet **pixie cut**, not Michelle's
+    two puffs. The puffs are pulled in just under the scalp (Michelle's hair surface is also
+    the back of her skull, so it is collapsed, not cut, and stays closed), and one mesh of
+    about 120 tapered, ridged locks (1.5k triangles, vertex coloured dark violet to lilac) is
+    laid over it, rigid on `Head`: combed out from a crown whorl, short at the back and sides,
+    choppy on top, a fringe swept to her left, wisps at the nape. The headphone band is lifted
+    2.4 cm to sit over it. Her crown is lower than Michelle's puffs, so `skin.js` (which scales
+    by full height) draws her about 3% larger. Each was chosen to read differently from behind (what
     the chase camera sees). They have no voices until `voices.json` has an entry for them: a
     character without one is silent (`useVoices` skips it, `Chatter._can` returns false).
   - **HowLau** (display name exactly "HowLau"; id and file `howlau`) is a friend of the owner's,

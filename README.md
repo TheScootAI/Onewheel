@@ -244,8 +244,9 @@ with knee pads, wrist guards and blue shoes.
 Three more are made the same way (`tools/rider_<name>.mjs`, shared helpers in `tools/rider_kit.mjs`):
 **Bolt** is Mixamo's X Bot cut to two fifths of its triangles, a white shell, glowing blue joints and a
 visor; **Ranger** is the Ready Player Me character in a campaign hat, a red buffalo-check flannel
-shirt, khaki trousers and boots, with a day pack and bedroll; **Pixie** is Michelle with violet
-hair, a white top, hot pink trousers, mint glasses and headphones, and white knee pads.
+shirt, khaki trousers and boots, with a day pack and bedroll; **Pixie** is Michelle with a spiky violet
+pixie cut in place of her puffs (swept fringe, lilac tips), a white top, hot pink trousers, mint glasses
+and headphones, and white knee pads.
 **HowLau** (`tools/rider_howlau.mjs`) is the Ready Player Me character in a friend's riding kit, from a
 photo: a blue skate helmet, a grey quarter-zip with a red roundel, navy cargo shorts with a race plate
 "59", knee and elbow pads, a watch, black socks and navy shoes.
