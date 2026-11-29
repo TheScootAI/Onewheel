@@ -62,6 +62,15 @@ const A_LEAN = 3.3; // m/s^2 traction at full forward lean
 const A_BRAKE = 4.2; // m/s^2 at full back lean
 const A_PEAK = 4.4; // torque-limited acceleration
 const POWER_PER_KG = 42; // W/kg -> power-limited acceleration = P/(m v): enough that full lean passes 30 mph on the flat down to about half charge
+// Battery range (the owner: "Just want to make it that on average we would get about 20 miles of range"):
+// charge used per metre = BATTERY_DRIVE * traction + BATTERY_IDLE (traction = m/s^2 of drive along the way
+// of travel); braking gives BATTERY_REGEN * traction back (about a third as efficiently). Tuned so cruising
+// 8 m/s (18 mph) over the real trail (z 0..31200, climbs and descents) takes 100% to the 3% floor in about
+// 20 miles. Measured with tools/battery_range.mjs: 5 m/s about 33 mi, 7 about 24, 8 about 20, 9 about 17,
+// 11 about 13 (faster is less range, as on a real board). Pinned by tests/physics.test.mjs.
+export const BATTERY_DRIVE = 2.8e-5;
+export const BATTERY_IDLE = 5.5e-6;
+export const BATTERY_REGEN = 9.2e-6;
 const DRAG = 0.0115; // 1/m  (a = DRAG * v^2)
 const ROLL_TRAIL = 0.22; // m/s^2 rolling resistance on packed dirt
 const ROLL_OFF = 1.15; // ... in duff, grass and roots
@@ -570,9 +579,10 @@ export class BoardSim {
     this.rough = (1 - this.onTrail) * Math.min(1, speed / 3.5);
     this.wheelAngle += (this.v * dt) / WHEEL_R;
     this.distance += speed * dt;
-    // battery: drive power drains, braking regenerates a little
-    const tr = this.grounded ? this.traction : 0;
-    this.battery = clamp(this.battery - (tr > 0 ? 6e-5 * tr * speed + 1.2e-5 * speed : 2e-5 * tr * speed) * dt, 0.03, 1);
+    // battery: drive power drains, braking regenerates a little. `tr` is the traction along the WAY OF
+    // TRAVEL (the nose's, times travelSign), so riding switch drains and recharges like riding regular.
+    const tr = this.grounded ? this.travelSign * this.traction : 0;
+    this.battery = clamp(this.battery - (tr > 0 ? BATTERY_DRIVE * tr * speed + BATTERY_IDLE * speed : BATTERY_REGEN * tr * speed) * dt, 0.03, 1);
   }
 
   _advance(dt, canCrash) {

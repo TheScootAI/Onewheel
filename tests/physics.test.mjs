@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { BoardSim, V_BUZZ, V_NOSE, V_NOSE_DOWN, V_NOSE_UP, V_PUSHBACK, noseSpeed, steerToward } from '../src/rider/physics.js';
 import { nearestTrail, surfaceHeight, trailHeading, trailX } from '../src/world/land.js';
 import { wrapAngle } from '../src/util.js';
-import { autopilotSteer, ride, cruise, DT, MPH } from './helpers.mjs';
+import { autopilotSteer, autopilotThrottle, ride, cruise, DT, MPH } from './helpers.mjs';
 
 // The owner's numbers: "Pushback beep at 22, haptic starts at 25, nosedive at 30, unless going down
 // hill where it could get to 32. Uphill maybe 28."
@@ -88,11 +88,12 @@ const spots = { flat: stretch('flat'), down: stretch('down'), up: stretch('up') 
  * Hold the board at `mph` with lean `thr` over the 40 m stretch at s (riding switch: travelling the
  * same way with the nose behind, or with `back` from its far end the other way). Returns the sim.
  */
-function hold(s, mph, { thr = 1, ride = 'forward', seconds = 2.4 } = {}) {
+function hold(s, mph, { thr = 1, ride = 'forward', seconds = 2.4, battery = 1 } = {}) {
   const back = ride === 'back';
   const sw = ride === 'forward' ? 1 : -1; // nose along the way of travel or not
   const from = back ? s + 40 : s;
   const sim = new BoardSim([], from);
+  sim.battery = battery;
   sim.obstacles = false;
   const way = back ? -1 : 1; // which way along z we travel
   sim.yaw = trailHeading(from) + (way * sw > 0 ? 0 : Math.PI);
@@ -168,6 +169,40 @@ test('cruising at 18 mph stays on the trail and gets air off the kickers', () =>
   assert.ok(r.jumps.length >= 2, `${r.jumps.length} jumps`);
   for (const j of r.jumps) assert.ok(j.air < 1 && j.impact < 6, `air ${j.air.toFixed(2)} s, impact ${j.impact.toFixed(1)} m/s`);
   assert.ok(r.sim.battery < 1 && r.sim.battery > 0.8);
+});
+
+// The owner: "Just want to make it that on average we would get about 20 miles of range."
+test('battery: riding switch drains like riding regular, braking downhill recharges in both', () => {
+  // the same flat stretch and speed, leaning into the way of travel: the same charge goes
+  const reg = hold(spots.flat, 18, { thr: 0.3, seconds: 3 });
+  const swi = hold(spots.flat, 18, { thr: 0.3, ride: 'switch', seconds: 3 });
+  assert.ok(reg.battery < 1 && swi.battery < 1, 'both drain');
+  assert.ok(Math.abs((1 - swi.battery) / (1 - reg.battery) - 1) < 0.1, `regular ${1 - reg.battery}, switch ${1 - swi.battery}`);
+  // leaning back down the descent holds the speed against the slope: charge comes back, either way
+  for (const ride of ['forward', 'switch']) {
+    const sim = hold(spots.down, 15, { thr: -0.5, ride, seconds: 2, battery: 0.5 });
+    assert.ok(sim.battery > 0.5, `${ride}: braking downhill should recharge, battery ${sim.battery}`);
+  }
+});
+
+test('battery range: the autopilot cruising 8 m/s over a long stretch of the real trail goes about 20 miles', () => {
+  const miles = (v, z0) => {
+    // reset the charge each step (0.5: never clamped) and sum what each step used
+    const sim = new BoardSim([], z0);
+    let used = 0;
+    for (let t = 0; sim.z < z0 + 6000 && t < 1500 && !sim.crashed; t += DT) {
+      sim.battery = 0.5;
+      sim.step(DT, { thr: autopilotThrottle(sim, cruise(v)(sim)), steer: autopilotSteer(sim), jump: false });
+      used += 0.5 - sim.battery;
+    }
+    return { range: (0.97 / used) * (sim.distance / 1609.344), crashed: sim.crashed };
+  };
+  const slow = miles(5, 8000);
+  const typical = miles(8, 8000);
+  const fast = miles(11, 8000);
+  assert.ok(!typical.crashed);
+  assert.ok(typical.range > 17 && typical.range < 23, `typical ride projects ${typical.range.toFixed(1)} miles`);
+  assert.ok(slow.range > typical.range && typical.range > fast.range, 'faster is less range');
 });
 
 test('a neutral rider stands still, and coasts to a stop', () => {

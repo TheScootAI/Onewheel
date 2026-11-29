@@ -32,3 +32,13 @@ The full text, moved verbatim from CLAUDE.md ("How the owner works", Decisions a
     Checked at 844 x 390 and 874 x 292: clear of subtitles, and in Redwood at 844 x 390 just clear
     of the speed picker (1 px); at heights under 340 px it is hidden in Redwood, where the picker
     reaches up to it (there the picker's top button already covers the battery icon: so before).
+
+## Battery range
+
+The owner: "Just want to make it that on average we would get about 20 miles of range." `BATTERY_DRIVE` /
+`BATTERY_IDLE` / `BATTERY_REGEN` in `physics.js`; drain is per metre of traction along the WAY OF TRAVEL (riding
+switch drains the same; it once used the nose's sign, so switch regenerated). Measured with
+`node tools/battery_range.mjs <m/s> 0 31200 [var]` (autopilot over the whole 25.5 mi of trail, 100% to the 3% floor):
+before the tune 5 m/s 15 mi, 7 11, 8 9.3, 9 7.9, 11 6.0; after 5 m/s 32.5 mi, 7 23.5, 8 19.9, 9 16.9, 11 13.0, and
+a ridden-with-speed-variation 8 m/s 19.1. Regeneration is about 2% of the drain (the trail is gently graded; 0.001
+of a battery per mile). Pinned by `tests/physics.test.mjs` (17 to 23 mi at 8 m/s over a 6 km stretch).
