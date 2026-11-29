@@ -90,7 +90,6 @@ export async function restyleAsPixie(doc) {
 
   // the pixie cut: one mesh, rigid on the head, vertex coloured
   const hairMat = K.material('pixieHair', [1, 1, 1], { rough: 0.72 });
-  if (process.env.PIXIE_NOHAIR) return; // TEMP
   const node = K.addRigid('PixieHair', hairCut.geo, hairMat, 'Head', 'Ch03');
   K.setColors(node.getMesh().listPrimitives()[0], (p, i) => hairCut.col[i]);
 }
