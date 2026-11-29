@@ -259,6 +259,19 @@ vec4 owHeightBlend(vec4 w, vec4 h) {
   return mat;
 }
 
+/**
+ * The same ground material with vertex colours multiplied in (the same shader patch, the same
+ * textures: a separate program only for the `vertexColors` define). world/ruts.js draws a long
+ * steep's ruts with it, darkening the grooves.
+ */
+export function terrainVariant(base, key) {
+  const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, vertexColors: true });
+  m.onBeforeCompile = base.onBeforeCompile;
+  m.defines = { ...base.defines };
+  m.customProgramCacheKey = () => base.customProgramCacheKey() + '-' + key;
+  return m;
+}
+
 class Tile {
   constructor(x, z, size) {
     this.x = x;

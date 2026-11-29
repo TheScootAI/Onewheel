@@ -12,6 +12,7 @@ import { Water } from './world/water.js';
 import { Structures } from './world/structures.js';
 import { GreatLakes } from './world/greatlake.js';
 import { Signs } from './world/signs.js';
+import { Ruts } from './world/ruts.js';
 import { Landmarks } from './world/landmarks.js';
 import { Skills } from './world/skills.js';
 import { Wildlife } from './world/wildlife.js';
@@ -139,6 +140,7 @@ async function boot() {
   const structures = new Structures(scene);
   const greatLakes = new GreatLakes(scene, structures.material); // the great lakes' water, boats, dock and birds
   const signs = new Signs(scene); // warning signs before the sharp bends (land.js trailSigns)
+  const ruts = new Ruts(scene, terrain.material); // a long steep's ruts, a fine strip over the tread (land.js "Long steeps")
   // deer, a bear, squirrels...: who is where is world/fauna.js; nothing to download, not colliders
   const wildlife = new Wildlife(scene, forest, quality);
   // hikers, bikers, kids on bikes and other onewheelers on the trail: world/passersby.js decides, not colliders
@@ -387,7 +389,7 @@ async function boot() {
   };
 
   // --- voices: what chatter.js hears about, and playing what it decides
-  const chatState = { riding: false, player: '', friends: ['', ''], dist: [Infinity, Infinity], down: [false, false], ponder: [false, false] };
+  const chatState = { riding: false, player: '', friends: ['', ''], dist: [Infinity, Infinity], down: [false, false], ponder: [false, false], speed: 0, crashed: false, gap: [0, 0] };
   const said = [{ state: 'lead', chased: false, ponder: '' }, { state: 'lead', chased: false, ponder: '' }]; // per friend slot: what was last seen
   let lipDrop = null; // the steep drop the friends last stood (or were pulling up) at ...
   let lipCheered = null; // ... and the one the player was last cheered down
@@ -397,10 +399,14 @@ async function boot() {
     const pb = bodyOf(rider, sim);
     chatState.riding = state === 'riding';
     chatState.player = riderChoice;
+    // (for the catch phrase: chatter.js CATCH)
+    chatState.speed = Math.abs(sim.v);
+    chatState.crashed = sim.crashed || rider.fall.active || respawning;
     friends.slots.forEach((slot, i) => {
       const b = slot.buddy;
       const p = bodyOf(slot.rider, b.sim);
       chatState.friends[i] = slot.name;
+      chatState.gap[i] = b.gap;
       chatState.dist[i] = slot.name ? Math.hypot(p.x - pb.x, p.z - pb.z) : Infinity;
       chatState.down[i] = b.state === 'down';
       const was = said[i];
@@ -789,6 +795,7 @@ async function boot() {
     structures.update(camera);
     greatLakes.update(camera, shared.uTime.value, sim);
     signs.update(camera);
+    ruts.update(camera);
     landmarks.update(camera);
     skills.update(camera, sim, dt);
     wildlife.update(camera);
@@ -906,7 +913,7 @@ async function boot() {
 
   // test / debug hooks (see tools/shot.cjs)
   window.__tf = {
-    sim, rider, friends, chase, camera, sound, chatter, hud, forest, cover, water, signs, landmarks, skills, greatLakes, renderer, auto, input, adaptive, applyLevel,
+    sim, rider, friends, chase, camera, sound, chatter, hud, forest, cover, water, signs, ruts, landmarks, skills, greatLakes, renderer, auto, input, adaptive, applyLevel,
     /** draw one frame from a free camera at `from` looking at `to` ([x, y, z] each) */
     view(from, to) {
       camera.position.fromArray(from);

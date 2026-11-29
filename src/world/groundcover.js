@@ -6,7 +6,7 @@
 // nothing pops.
 
 import * as THREE from 'three';
-import { groundHeight, nearestTrail, treeDensity, biome, granite, trailObstacles, trailDrops, trailSteepDrops, trailX, trailHeading, waterAt, cabinDistance, signDistance, landmarkDistance, dirtDistance, TRAIL_HALF_WIDTH } from './land.js';
+import { groundHeight, nearestTrail, treeDensity, biome, granite, trailObstacles, trailDrops, trailLongSteeps, trailSteepDrops, trailX, trailHeading, waterAt, cabinDistance, signDistance, landmarkDistance, dirtDistance, TRAIL_HALF_WIDTH } from './land.js';
 import { skillDistance } from './skillplan.js';
 import { clamp, hash2i, makeRng, smoothstep, CellCache, deepestOverlap } from '../util.js';
 import { shared } from './env.js';
@@ -597,7 +597,7 @@ export class GroundCover {
       // ... and a bigger one the lip of each steep drop (land.js trailSteepDrops), across the
       // tread where the face begins: it is what you see of the edge from above. (Looks only: it
       // is not in `solids` and the wheel does not feel it.)
-      for (const dr of trailSteepDrops(z0 - 2, z0 + CELL + 2)) {
+      for (const dr of [...trailSteepDrops(z0 - 2, z0 + CELL + 2), ...trailLongSteeps(z0 - 2, z0 + CELL + 2)]) { // (and of each long steep)
         if (dr.x < x0 || dr.x >= x0 + CELL || dr.s < z0 || dr.s >= z0 + CELL) continue;
         const sc = 3.8 / this.logLength; // (its ends lie out in the grass either side)
         const r = this.logRadius * sc;

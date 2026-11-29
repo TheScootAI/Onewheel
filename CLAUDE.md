@@ -24,7 +24,7 @@ Brief each subagent fully, because it knows nothing else. Keep the conversation,
 | Command | What it does |
 | --- | --- |
 | `npm run dev` | Vite dev server on :5173 |
-| `npm test` | Headless tests (physics, jumping, places, world, mountains, landmarks, berms and pump tracks, the Sidewinder, steep drops, great lakes, wildlife, trail traffic, ragdoll, friends, voices, warning signs, input mapping, load shedding, board style, skills features, time of day). About 25 seconds. |
+| `npm test` | Headless tests (physics, jumping, places, world, mountains, landmarks, berms and pump tracks, the Sidewinder, steep drops, long steeps, great lakes, wildlife, trail traffic, ragdoll, friends, voices, warning signs, input mapping, load shedding, board style, skills features, time of day). About 25 seconds. |
 | `npm run build` | Production build into `dist/` (what GitHub Pages serves) |
 | `npm run build:artifact` | Build for the claude.ai artifact: body-only `dist/artifact.html` + `dist/artifact-files.json` |
 | `node tools/shot.cjs <url> <out.png> [waitMs] [w] [h] [js]` | Headless screenshot with software GL |
@@ -244,8 +244,8 @@ edits to code the tests cover. A hook failure message is real: fix it, don't wor
   bonk / air > passed / chase / pushback / start, a higher one drops pending lower ones (steep-drop talk sits between bonk / air and the chat: see below); quiet
   gaps and per-event cooldowns (a bonk is commented on about one time in three or four, never
   within 8 s of the last); never the same variant twice running; a friend further than 40 m, or
-  lying down, says nothing; the player's own character only makes noises; solo rides only have
-  those noises; nothing in the menu or paused. Who speaks is decided when the line is due, not
+  lying down, says nothing; the player's own character only makes noises (and Rootbeer's catch phrase,
+  below); solo rides only have those; nothing in the menu or paused. Who speaks is decided when the line is due, not
   when the event happened. Pinned by `tests/chatter.test.mjs`. Sprites load after the title
   screen, only for the characters on this ride (again when the pick changes), decode once the
   Ride tap has made the audio context, and a failure is a warning and a silent ride. Each sprite
@@ -298,7 +298,39 @@ edits to code the tests cover. A hook failure message is real: fix it, don't wor
   included: `rideVoices()` in `chatter.js` adds the `STRANGER_VOICE` ids to what `main.js
   syncVoices()` asks for; until a sprite has decoded (or if it fails: a warning) the shout falls back
   to the synthesised stand-in. 672 characters for the takes, 153 for the transcriptions; 125,081 of
-  128,620 left. Nobody has heard them. `tests/chatter.test.mjs` requires every
+  128,620 left. Nobody has heard them.
+  **Rootbeer's catch phrase** (the owner: "Rootbeer has a catch phrase. 'I am Rootbeer...Rootbeer
+  Float. Get it?'"; recorded 2026-11-29). Chatter event `catchphrase`, ONE line, Rootbeer only:
+  `SIGNATURE` in `tools/voices.mjs` (line 28 of his script, its event list is `SCRIPTS.rootbeer.events`).
+  It is not in `EVENTS` (`SIGNATURE_EVENTS` in `chatter.js`), so the "every character has every event"
+  test does not ask it of anyone else, and a character without the line is silent. One eleven_v4 take
+  (Mason Reed, as his other ElevenLabs lines; `[warm, laid-back, proudly] I am Rootbeer... [short pause]
+  Rootbeer Float. [with a proud little grin] Get it?`), the take `rootbeer.3.mp3` appended after the 28
+  lines so none moved (voices.json diff: only the new entry; built with `node tools/voices.mjs <dir>
+  rootbeer`, and a rebuild from the old takes first came out byte for byte the same). The joke is the
+  beat after the first "Rootbeer" (about 0.5 s): `tighten()` would cut it to 0.22 s, so `SIGNATURE.keep`
+  (0.6 s) is that line's longest kept pause. Real transcription of the attached take: "I am Root Beer
+  Root Beer Float. Get it?", no tag spoken; cut first to last sound (0.20 to 4.06 s, `d` 4.08); cut and
+  words in `tools/data/voice_takes/rootbeer.3.*`; the take (87 kB) was only in the session scratchpad
+  and stays on the ElevenLabs flow `FNu11xqmAEMkZcs8HO6C`: put it back as `rootbeer.3.mp3` beside the
+  old takes to rebuild. rootbeer.mp3 341 to 371 kB. 108 credits for the take,
+  24 for the transcription (121,662 of 128,620 left). **Who says it, when** (`Chatter._catchphrase`, driven by `update()` from
+  riding time, `CATCH`; nothing raises it): as the PLAYER's character (the one exception to "noises
+  only", `_can`), once 4 to 7 s after the board first goes over 2 m/s on this ride (a `start` event is a
+  new ride; a respawn is not; never while `crashed`), then again after 6 to 10 minutes of riding; as a
+  FRIEND, when he first catches up (was over 2 m behind, now level or ahead within 15 m) or 20 to 40 s
+  into the ride, whichever is first (catching up says it early only before his first time that ride:
+  friends drop behind and catch up all the time), then every 5 to 8 minutes, within `HEAR_DIST` and not
+  lying down.
+  Priority `P_CHAT` with the usual quiet; anything higher (a stranger's shout, a fall) drops it, and one
+  not said is tried again 10 s later (`CATCH.retry`); `COOLDOWN.catchphrase` 90 s. `main.js` gives
+  chatter `speed`, `crashed` and per-friend `gap`. Checked in the real loop (headless, `__tf.run`, the
+  indexed lines copied into `sound.voiceLines` by hand since nothing decodes without a tap): Rootbeer
+  as the player with two friends said it at 10.8 s (it waits for the quiet after the friends' hello, so
+  with friends along it lands nearer 11 s than 4 to 7), subtitle "Rootbeer: ..."; as a friend at
+  67.8 s, the moment he was back within earshot (he had ridden ahead out of hearing from about 20 s).
+  Nobody has heard it, nor its loudness beside his other lines. `tests/chatter.test.mjs` pins the rules.
+  `tests/chatter.test.mjs` requires every
   event of every character in the real `voices.json`.
   **The trail traffic's greetings and hoots** (recorded 2026-11-29; the owner: "All the hikers and
   what not should have their lines recorded", plus lines they have heard people say: "Are you from the
@@ -389,7 +421,8 @@ src/
     structures.js    what people built at the places: bridges, log cabins, a mountain's lookout (instanced boxes and logs)
     lakeplan.js      what stands, floats and paddles at a great lake, where, and where each moving thing is at time t (no three.js; tested)
     greatlake.js     draws a great lake: one sheet of water, the sand, dock, boats, sails, birds, reeds, its cabin
-    signs.js         trail signs: the warnings before sharp bends, STEEP DROP before each steep drop and the tutorial signs at the start and a pump track's (land.js trailSigns / trailSteepSigns / tutorialSigns / pumpSigns; canvas-painted faces, no downloads)
+    ruts.js          a long steep's ruts: a fine strip sampled from surfaceHeight over the tread, in the ground's own material (terrain.js terrainVariant)
+    signs.js         trail signs: the warnings before sharp bends, STEEP DROP before each steep drop, LONG STEEP before each long steep and the tutorial signs at the start and a pump track's (land.js trailSigns / trailSteepSigns / trailLongSigns / tutorialSigns / pumpSigns; canvas-painted faces, no downloads)
     skillplan.js     trail skills features beside the trail (seesaw, skinny, drop, log ride, wooden wave): where they stand, their shape, what the wheel rides on (no three.js; tested)
     skills.js        draws them: timber boxes and logs per feature, a seesaw's plank on a pivot tipped by skillplan's own function
     landmarks.js     what shows from far off: TV tower, barn, power line, fire lookout, wind turbines, water tower (land.js trailLandmarks; baked boxes and cylinders, a far-draw fog of their own, no downloads)
@@ -617,7 +650,7 @@ switchbacks that only goes down, every one a berm.
   turns: tested), and a trailhead sign `TRAILHEAD_LEAD` 25 m past `head` (`trailheadSigns`,
   kind `trailhead`, a tutorial-sized brown panel: a switchback pictogram, SIERRA SIDEWINDER,
   "DOWNHILL · 300 FT", "BERM SWITCHBACKS"; the sixth column of the atlas's top row, `ATLAS_W` is
-  six cells now; solid through `signCollide`). `main.js` toasts at the trailhead ("Sierra
+  seven cells now, with the LONG STEEP sign in the seventh; solid through `signCollide`). `main.js` toasts at the trailhead ("Sierra
   Sidewinder · 298 ft down in 0.9 mi · 11 switchbacks") and at the bottom.
 - **Look: Tahoe.** `granite(x, z)` is 1 on a Sidewinder's hillside. `biome` goes to
   `GRANITE_BIOME` -3 there (all pines; `terrain.js` reads a biome that low as granite and paints
@@ -1197,6 +1230,97 @@ chute / roll-in on the ordinary trail, part of the trail profile (`rawProfile` a
   `(groundVy - fvy) cos(slope)`, so the transition must still be falling where a fast rider comes
   down (5 to 6.5 m out); 2.3 m of fall was a wipe-out flat out, 2.0 m is not. (3) Check all of
   them, not the first: the hills under each differ.
+
+**Long steeps** (the owner: "The steeps you have are ok, but i was thinking of much longer steeps.
+Like 25 meter long steeps with ruts. Leave the ones you have though. That first one is a good intro
+one."; `land.js` `trailLongSteeps` / `trailLongSigns` / `rutHeight` / `inLongSteep`, `physics.js`
+`RUT_PULL` / `RUT_ALIGN`, `world/ruts.js`, pinned by `tests/longsteep.test.mjs`). A second kind of
+steep beside the short ones, which do not read it and did not move (26 in 31 km since the Sidewinder took two slots: 353, 1712, 2447,
+3253...: the test pins them).
+- **Shape**, in metres of trail from the lip (`t`, through an arc-length table in the record, `d.S`:
+  the footprint is 40 + `len` + 60 m of trail, about 125 m, and not quite straight): 32 m of gentle
+  climb (`LONG_CLIMB`), 8 m of level run-up (`LONG_LEVEL`: friends stand 2.6 and 6.2 m back), a lip
+  rolling over in 3.5 m, a face held at `grade` for most of `len`, a 9 m transition, 10 m level, 50 m
+  of climb back to the land (`LONG_CLIMB_OUT`). The seeded face is 24 to 30 m at 0.27 to 0.32; where
+  the land will not take it the picker tries gentler faces (0.03 at a time, down to
+  `LONG_GRADE_MIN` 0.2), shorter ones (4 m less, then 22 m) and another split of cut and fill
+  (`fits` in `makeLong`). Inside the footprint the tread IS the design (an absolute height,
+  `longProfile`), blended into the land over the two climbs: added to the land the way a short one
+  is, 6 m would be a causeway and a trench. The run-up is raised `share` (0.4, else 0.25 or 0.55) of
+  what the face falls beyond the land's own fall, the bottom dug the rest (`dig` at most `LONG_CUT`
+  3.5 m). Measured over the first 65 km (19 of them): 22 to 29 m of face at 0.22 to 0.32 (12 to 18
+  degrees), falls 3.2 to 6.9 m, nothing else in the footprint over 19 % per metre (`LONG_EASY` 0.16,
+  checked on `smoothBase` every metre).
+- **Ruts** (`rutAt`): two (at +-0.38 m) or three (-0.62, 0, 0.62) grooves, 0.28 to 0.38 m wide
+  and 0.10 to 0.18 m deep, a cosine in section, wandering together (`ruts.sway`, 5 to 10 cm over
+  11 to 19 m) and a little each, steadier on the face; they start 0.5 m over the lip and fade out
+  18 m down the run-out. **They are in `surfaceHeight` (what a wheel rides on), not
+  `groundHeight`**: the finest terrain tile has a vertex every 0.5 m, which would alias a 0.3 m
+  groove. They are built UP: the grooves' floors lie at the tread and the ridges and the spoil
+  either side (out to 0.4 m past the outer walls) stand proud, so `world/ruts.js` can lay a fine
+  strip (0.06 m across, 0.2 m along, sampled from `surfaceHeight` itself, 2.5 cm proud) over a
+  ground that stays whole at every level of detail; nothing is cut out of the terrain. The strip
+  uses the ground's own material (`terrainVariant` in `terrain.js`: same shader patch and
+  textures, `vertexColors` on) with the grooves darkened, the ridges paler and a scatter of grit.
+  The shoulder's lumps are swept off the footprint (`groundHeight`).
+- **The rut physics** (`BoardSim.step`, only where `_g.r > 0`, so nothing else rides
+  differently): the bank (`cross`, measured over +-0.3 m) cannot see a 0.3 m groove, so the walls
+  are measured +-`RUT_E` 0.07 m and turn a free wheel back down into the groove like `SIDE_PULL`
+  (`RUT_PULL` 0.36 of g * wall slope), and the floor turns it to run along it (`RUT_ALIGN` 3.5/s, by
+  how far down it is, `_g.g`). Both fade with the steer (`1 - |steer|`, squared for the floor).
+  Measured at 4 m/s: a wheel left alone stays in its groove (8 cm off and 0.05 rad, or 0.15 rad of
+  heading error, it settles back); steering 0.3 gets out in 4.8 to 5.0 m, 0.5 in 2.5 to 2.9 m; at
+  7 m/s 0.5 in 3.2 to 4.6 m (the test asks 0.7 at 7 m/s, the worst site having taken 13.5 m with
+  0.5 before the pull was raised). A 7 degree slant toward the outside climbs out of an outer rut
+  over its spoil, and a wheel let go at the lip with some heading in it can drift across the
+  shallow tops of the ruts for 10 m before one takes it.
+- **How it rides** (all of them): held at 3 or 6 m/s the wheel never leaves the ground; let go at the
+  lip it reaches 3.5 to 4.6 m/s at the bottom from 3, 5.2 to 5.8 from 6, and slows to 7.0 to 7.4
+  from 9 (the rider's own `SLOPE_HOLD` and drag; nothing changed in the physics for it). The lip
+  throws no air below about 10.7 m/s. A hop at 9 or 11 m/s flies 0.4 to 0.8 s and lands on the
+  face (it falls away under you: no crash). The risk is leaning down it: held full lean from 9 m/s
+  reaches about 12.7 m/s at the bottom, through pushback, and noses over on 5 of the 19
+  (`noseSpeed`: 32 mph downhill). `CRASH_IMPACT`, `BANK_E`, `SIDE_PULL` and `SLOPE_HOLD` are untouched.
+- **Where** (`makeLong`, by arithmetic on the place records and `smoothBase` alone, never the ground
+  nor a landmark): one candidate per slot, searched every 2 m, never before `LONG_START` (1000),
+  `LONG_SPACING` (800 m) after the last, its footprint `LONG_CLEAR` (100 m of ordinary trail) from
+  every short steep drop's (which never move), never in a mountain's, Sidewinder's or great lake's
+  zone, a pump track, where the tread is levelled for water, a bridge or a cabin (with the whole
+  footprint clear), nor within the landmark margins the short ones use (the power line's with the
+  whole footprint); the face no tighter than 20 m, the footprint than 16 m; the land falling -0.08
+  to 0.22 across the face, near level before.
+- **How many**: eight in the first 31 km of z (43 km of trail), 36 in 130 km, about one every 5 km of trail (gaps 1.9 to 10.6 km). The first ten
+  lips: s 2702, 5828, 8932, 12601, 15222, 18335, 24573, 27914, 31292, 34462 (the first is about 3.4 km
+  of trail in: `?z=2640`). The first version kept 300 m between lips and found one in 31 km: a short
+  steep sits in almost every gap between the places (`STEEP_KEEP` is 1) and a +-300 m band was
+  wider than the windows the places and landmarks leave. The orchestrator relaxed that one rule to
+  footprints 100 m apart; every other rule stands. Several of the sites are the milder fallback
+  (22 m at 0.2 to 0.23, about 3.5 m of fall: 2702, 8932, 12601).
+- **Everybody else**: `steepAhead` returns a long steep too (same fields: `s`, `end`, `len`, `w`,
+  `side`, `heading`; `kind: 'long'`), so `steepSpeed` (followers at `V_ROLL` from 1.5 m before the
+  lip to the bottom), buddy.js `_ponder` (friends stop at the lip and say the dropWait / dropGo /
+  dropCheer lines), passersby.js `steepLimit` (traffic at 3.2 m/s on the face) and main.js's chatter
+  need nothing new. `trailSteepDrops` / `trailSteepSigns` list only the short ones (their tests key
+  on them). No traffic post stands in one (`postSpotOk`), no skills feature or its sign is built
+  within 20 m of its footprint (`skillplan.js`; four beyond 31 km moved for it), wildlife keeps 10 m off its tread
+  (`blocked`, `inLongSteep`), no berms, rocks, roots, kickers or ledges in the footprint, and the
+  log and stakes at its lip are the short ones'. The LONG STEEP sign (`kind: 'longsteep'`, seventh
+  column of the sign atlas's top row, now 7 cells wide (`TOP` in signs.js): LONG / STEEP, RUTS, ROLL IN SLOW and a pictogram of
+  a long face with two ruts) stands `LONG_SIGN_LEAD` 35 m of trail before the lip, its post solid.
+- **Cost** (software GL, at the long steep at s 18335): the strip is 1 draw call and 24k triangles (Low, solo: 170
+  calls and 0.74M on the face against 169 and 0.72M with it hidden; High 199 and 1.91M; Low with two
+  friends standing at the lip 215 and 0.87M), receives
+  shadows and casts none; built within 650 m of z, dropped beyond 800. Building it samples
+  `surfaceHeight` 12k times (once per long steep). In Node: `surfaceHeight` in a footprint 3.0 microseconds
+  a call against 2.0 (the ruts), `groundHeight` unchanged within noise (1.6 to 2.2 either way); each
+  new slot sites its long steep on first touch, about 4 ms. A wipe-out on the face lies on the ruts
+  (`ragdoll.js` adds `rutHeight` to its floor).
+- **A bug fixed on the way**: `groundHeight` kept `nearestTrail`'s answer in a shared object that
+  the first look at a not-yet-sited landmark overwrote (siting samples the ground again), so that
+  one call returned another point's `out.s` / `out.d` (and `out.q` / `out.b`). It keeps its own
+  copies now, and `surfaceHeight` has its own scratch object.
+- Not checked on a phone: how the ruts feel with a thumb on the stick, frame rate. Not built: loose
+  rocks you can hit, a separate sound for the ruts.
 
 **Trail skills features** (the owner: "Should add the occasional mountain bike obstacle near the
 side of the trail. Seesaw, balance beam, etc. they are fun on onewheels too."; `world/skillplan.js`

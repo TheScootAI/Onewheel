@@ -7,7 +7,7 @@ import { A_LAT_TRAIL, BANK_MAX, BoardSim, G, PUMP, V_PUSHBACK, steerToward, trai
 import { Buddy } from '../src/rider/buddy.js';
 import {
   BERM_REACH, BERM_START, CIRCUIT_LAP, SIGN_RADIUS, TRAIL_HALF_WIDTH,
-  bermStrength, cabinDistance, circuitNearest, circuitPoint, dirtDistance, groundHeight, nearestTrail, pumpCircuitAt, pumpDistance, pumpParameter, pumpSigns, signCollide,
+  bermStrength, cabinDistance, inLongSteep, circuitNearest, circuitPoint, dirtDistance, groundHeight, nearestTrail, pumpCircuitAt, pumpDistance, pumpParameter, pumpSigns, signCollide,
   surfaceHeight, trailAhead, trailBends, trailBerms, trailBridges, trailCurvature, trailDrops, trailDX, trailHeight, trailLandmarks, trailLength, trailObstacles, trailPlaces, trailPumps, trailSigns, trailX, treeDensity, tutorialSigns, waterAt,
 } from '../src/world/land.js';
 import { wrapAngle } from '../src/util.js';
@@ -49,13 +49,14 @@ test('berms stand on a good share of the real corners, never on a mountain or be
   let s = 200;
   while (s < END) {
     const k = trailCurvature(s);
-    if (k > 1 / 22 && !onMountain(s) && !inPump(s)) {
+    if (k > 1 / 22 && !onMountain(s) && !inPump(s) && !inLongSteep(s, 0)) { // (a long steep has the tread to itself: no berms)
       tight++;
       if (Math.abs(bermStrength(s)) > 0.2) tightWith++;
     }
     s += 2;
   }
-  assert.ok(tightWith / tight > 0.6 && tightWith / tight < 0.95, `${Math.round((100 * tightWith) / tight)}% of the trail tighter than 22 m is bermed`);
+  // (0.6 before the long steeps: what bends there are just beyond one fade out with it)
+  assert.ok(tightWith / tight > 0.57 && tightWith / tight < 0.95, `${Math.round((100 * tightWith) / tight)}% of the trail tighter than 22 m is bermed`);
 });
 
 test('the list and the table are the same however they are asked for', () => {

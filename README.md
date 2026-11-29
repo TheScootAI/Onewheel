@@ -11,7 +11,7 @@ Play it: https://thescootai.github.io/Onewheel/ (once GitHub Pages is enabled, s
 ```bash
 npm install
 npm run dev      # http://localhost:5173
-npm test         # headless tests: ride feel, steering, jumps, steep drops, ragdoll, friends, voices, world, mountains, the Sidewinder, landmarks, berms and pump tracks, warning signs, skills features, time of day (about 30 seconds)
+npm test         # headless tests: ride feel, steering, jumps, steep drops, long steeps, ragdoll, friends, voices, world, mountains, the Sidewinder, landmarks, berms and pump tracks, warning signs, skills features, time of day (about 30 seconds)
 npm run build    # static site in dist/
 ```
 
@@ -151,6 +151,21 @@ stands about 26 m before the lip, and a stake stands either side of the lip itse
 down. Carry speed and the lip throws you into the air: it lands, hard, even flat out, but hop
 off the lip at speed and you will most likely eat it. The first is about 350 m in.
 
+### Long steeps
+
+Rarer, and much longer: a chute of 22 to 30 m at 20 to 32 % (12 to 18 degrees), falling
+3 to 7 m, with two or three ruts worn down it. A brown LONG STEEP sign stands about 35 m before
+the lip (LONG STEEP, RUTS, ROLL IN SLOW), with a stake either side of the lip. Roll in at walking
+pace and hold it; let go and the board gathers a little speed (from 3 m/s it reaches about 4.5 at
+the bottom, from 9 it slows to about 7.3). Lean hard down the face and the board runs into
+pushback, and on some of them the nose drops. The ruts are real: a wheel in one is held along it and pulled back in
+if it wanders, and only a firm steer (half a stick or more) climbs out of it. A long run-out
+lets you scrub the speed off.
+
+They are rarer than the short steep drops, about one every 5 km of trail, and some are the
+milder kind (22 m at about 22 %). The first is about 3.4 km of trail in (`?z=2640` starts you 60 m
+before its lip), the next at about 8, 11.8, 17 and 19.6 km.
+
 Leaves, boughs, bushes, ferns and grass bend out of the way as you ride through them and
 spring back behind you.
 
@@ -243,13 +258,17 @@ the trail, and stand there looking down it. Ride between them and drop in, and t
 you down. Stop with them and everybody stands there; after six to ten seconds one of them
 rolls in, then the other, and they wait for you at the bottom. They have something to say
 about it ("Whoa. That's sketchy." "After you, partner." "Okay okay. Dropping in!"), and a cheer
-if you send it first.
+if you send it first. They do the same at the top of a long steep, and roll it at walking pace.
 
 They talk, too, in Onewheel lingo: a "Yard sale!" or "Snail bail!" when you come off, "Send it!"
 after big air, "Nice bonk!" on a clean bonk, a warning when you are deep in pushback, and a
 "Hey, wait up!" if you leave one behind. Everybody yelps when they crash, and you get a "hup!"
 or a "woohoo!" of your own even riding solo. It stays sparse so the trail is still what you
 hear; what was said shows as a subtitle under the top of the screen.
+Rootbeer has a catch phrase: "I am Rootbeer... Rootbeer Float. Get it?" Ride as him and he says it
+a few seconds after you get going, then again every six to ten minutes; bring him along as a friend
+and he says it when he first catches up with you (or about half a minute in), then every five to
+eight minutes. Nobody else says it.
 
 ## Controls
 
@@ -315,12 +334,14 @@ an Android phone or through a gamepad's rumble (iPhone Safari lets no web page v
   water tower) from stretched boxes and cylinders baked into a few meshes each, with a fog of
   their own so a TV tower shows over the trees from half a kilometre and more. `land.js` decides where
   they stand and what is solid (`trailLandmarks`, `landmarkCollide`).
+- `ruts.js` draws a long steep's ruts: a fine strip sampled from the riding surface, laid over
+  the tread in the ground's own material (`terrainVariant`), the grooves darkened.
 - `skillplan.js` decides where the skills features stand (seesaw, skinny, drop, log ride, wooden
   wave), their shape and what a wheel rides on (`trailSkills`, `skillSurface`: laid over
   `surfaceHeight` like a bridge deck, the ground itself untouched); `skills.js` draws them from
   the same timber as the bridges and tips each seesaw's plank under the board.
 - `signs.js` draws the warning signs before sharp bends, the STEEP DROP sign before each steep
-  drop (`trailSteepSigns`) and the four tutorial signs by the
+  drop (`trailSteepSigns`), the LONG STEEP sign before each long steep (`trailLongSigns`) and the four tutorial signs by the
   start line. `land.js` decides where they stand and which way they point (`trailSigns`,
   `tutorialSigns`); the faces are painted on a canvas.
 
