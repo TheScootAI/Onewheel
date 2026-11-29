@@ -30,6 +30,7 @@ Read this file, then ONLY the docs for the job in hand. Feature write-ups are in
 | skills features / trail traffic / wildlife | `skills.md` / `traffic.md` / `wildlife.md` |
 | friends (`buddy.js`) / voices and chatter | `friends.md` / `voices.md` (then `docs/voices.md`, `voices` skill) |
 | day and sunset / the Workshop, board colours | `time-of-day.md` / `workshop.md` |
+| the title screen's steps (`menuflow.js`) | `menu.md` |
 | speed numbers, pushback, TOP / BEST / sound / controls / goofy | `speed.md` / `sound.md` / `controls.md` / `goofy.md` |
 
 Elsewhere in `docs/`: `rules.md` and `gotchas.md` (long versions of the rules below), `measurements.md`
@@ -164,7 +165,7 @@ edits to code the tests cover. A hook failure message is real: fix it, don't wor
   - **Rail guards are coloured per character** (the owner: "have the different riders have different coloured rail guards"): `GUARD_COLORS` (now in `boardstyle.js`, re-exported by `rider/board.js`) / `setGuardColor(board, name)` (own `guardMat`, applied by `friends.js` `set`; the player's board goes through the Workshop style below). Not checked close up: from the chase camera the rails are a thin strip.
   - **The Workshop** (the owner: "Add a workshop from main menu where you can customize your board
     by picking the color of your railguards and bumpers for now. It should be it's own screen with
-    the board up on a workbench in the resting position"). A **Workshop** button beside Ride opens
+    the board up on a workbench in the resting position"). A **Workshop** button (title screen header) opens
     its own screen (`src/workshop.js`, state `'workshop'` in `main.js`, also reachable from pause;
     Back, Esc, P or gamepad Start return to where it came from; Enter / Space do nothing there).
     Its own scene and camera on the same renderer; while it is open the ride is neither stepped
@@ -199,7 +200,7 @@ edits to code the tests cover. A hook failure message is real: fix it, don't wor
     ride together"): they lead a little ahead by preference but let you pass ("if I send it and get in front for a bit that is fine"), follow you a few metres behind for about ten seconds, then drift gently back in front; they wait when you stop, come back to
     you when you fall, fall off now and then themselves, and if you do not wait they get
     up, catch up and take the front again ("the closest to a race we get"). No timer, no
-    positions, no score. Picked on the title screen (the "With" row; none = solo).
+    positions, no score. Picked on the title screen's Friends step (Solo = none).
 - The owner plays on a phone held sideways (about 844 x 390 CSS px). The game now defaults to **High** everywhere, a phone included
   ("default to high quality not low", 2026-11-29): `pickQuality` falls back to High, and the saved
   preset key is `tf-quality-v2` so an older save of Low is dropped (a pick made from now on is
@@ -239,8 +240,8 @@ edits to code the tests cover. A hook failure message is real: fix it, don't wor
 - **Voices** (the owner: "dialog voices for things like when people fall to make comments and
   such, or fun noises when people bonk etc. Use all the onewheel lingo"): see Features, "Voices";
   the recording history is `docs/voices.md`.
-- **Control modes** (the owner: "add a simple control mode. You just go 13 mph and all you do is turn and jump. It is called Redwood (Easy) Mode. Current controls are Skyline (Advanced) mode"). `src/controls.js` `redwoodThrottle(v, target)` holds the speed; `main.js` `drive()` swaps it in for the sticks' throttle (Skyline passes `input` through). Picked on the title screen's **Controls** row, kept in `tf-controls` (`?controls=redwood`); a new game defaults to Redwood (the owner: "Default a new game to Redwood controls"), a saved pick wins. **Speed picker** (the owner: "For redwood mode have a speed selection on the left. 10.15.20 mph speeds to select"; "10 mph in bottom and 20 on top and stop button at bottom"): `#speedPick`, 20 / 15 / 10 / STOP, keys 1 2 3 and 0, kept in `tf-redwood-mph` (`?mph=`); 13 mph until one is picked. Only parse a saved or `?mph=` value that exists (`Number(null)` is 0, which is Stop). Pinned by `tests/redwood.test.mjs`. Details: `docs/features/controls.md`.
-- **Pause / back to the menu** (the owner: "how can I get back to home screen/settings?": a phone had no way). Keyboard P or Esc, gamepad Start (button 9), and on touch screens `#pauseBtn` (top right, 48 px, `(pointer: coarse)` and riding only; the frame-rate readout moves left of it). It calls `pause()`: the title screen comes back with Ride to continue, and the rider / friends / detail rows work there (a detail change reloads).
+- **Control modes** (the owner: "add a simple control mode. You just go 13 mph and all you do is turn and jump. It is called Redwood (Easy) Mode. Current controls are Skyline (Advanced) mode"). `src/controls.js` `redwoodThrottle(v, target)` holds the speed; `main.js` `drive()` swaps it in for the sticks' throttle (Skyline passes `input` through). Picked in the title screen's settings step, kept in `tf-controls` (`?controls=redwood`); a new game defaults to Redwood (the owner: "Default a new game to Redwood controls"), a saved pick wins. **Speed picker** (the owner: "For redwood mode have a speed selection on the left. 10.15.20 mph speeds to select"; "10 mph in bottom and 20 on top and stop button at bottom"): `#speedPick`, 20 / 15 / 10 / STOP, keys 1 2 3 and 0, kept in `tf-redwood-mph` (`?mph=`); 13 mph until one is picked. Only parse a saved or `?mph=` value that exists (`Number(null)` is 0, which is Stop). Pinned by `tests/redwood.test.mjs`. Details: `docs/features/controls.md`.
+- **Pause / back to the menu** (the owner: "how can I get back to home screen/settings?": a phone had no way). Keyboard P or Esc, gamepad Start (button 9), and on touch screens `#pauseBtn` (top right, 48 px, `(pointer: coarse)` and riding only; the frame-rate readout moves left of it). It calls `pause()`: the title screen comes back on its last step with Resume (shown on every step), and every step works there (a detail change reloads).
 - **Goofy riders** (the owner: "have Trooper and Ranger ride goofy"): right foot forward. `GOOFY` in `rider/rider.js` lists them; the pose solver solves the mirrored board state and reflects the joints, so ragdolls and getting up need nothing else. To make another rider goofy add the id to `GOOFY`. Details: `docs/features/goofy.md`.
 - **Full screen.** iPhone Safari has no fullscreen API, and in landscape its bars leave a
   viewport only about 874 x 292 CSS px. The page is an installable web app
@@ -287,6 +288,7 @@ src/
   quality.js         detail presets; everything expensive scales from these
   input.js           keys, mouse, touch sticks, gamepad: one stick mapping (Input._sticks)
   controls.js        Redwood (Easy) mode: the throttle that holds a picked speed (no three.js; tested)
+  menuflow.js        the title screen's steps: order, Back / Next, friends, where it opens (no DOM; tested)
   camera.js          chase camera (third person only), calm in a wipe-out
   hud.js             speed, battery, distance, TOP / BEST, toasts, subtitles
   audio.js           all sound: synthesised mix, grit, planks, warnings, animals, passers-by; voice sprites
@@ -339,7 +341,7 @@ tests/
   passersby-harness.mjs       player, two friends and the trail traffic, headless
   adapt.test.mjs berms.test.mjs boardstyle.test.mjs buddy.test.mjs chatter.test.mjs
   docs.test.mjs fauna.test.mjs greatlake.test.mjs input.test.mjs jump.test.mjs
-  landmarks.test.mjs longsteep.test.mjs mountain.test.mjs passersby.test.mjs physics.test.mjs
+  landmarks.test.mjs longsteep.test.mjs menuflow.test.mjs mountain.test.mjs passersby.test.mjs physics.test.mjs
   places.test.mjs ragdoll.test.mjs redwood.test.mjs sidewinder-course.test.mjs sidewinder.test.mjs
   signs.test.mjs skills.test.mjs steepdrop.test.mjs timeofday.test.mjs tools.test.mjs world.test.mjs
 tools/
@@ -391,7 +393,7 @@ public/
 ## Rules that keep it working
 
 **Headless-testable core.** `util.js`, `controls.js`, `adapt.js`, `world/land.js`, `world/fauna.js`, `world/passersby.js`, `rider/physics.js`, `rider/buddy.js`,
-`rider/dims.js`, `rider/ragdoll.js`, `world/lakeplan.js`, `world/sidewinder.js`, `world/skillplan.js`, `course.js`, `timeofday.js`, `boardstyle.js` and `chatter.js` must not import three.js or touch the DOM. The
+`rider/dims.js`, `rider/ragdoll.js`, `world/lakeplan.js`, `world/sidewinder.js`, `world/skillplan.js`, `course.js`, `timeofday.js`, `boardstyle.js`, `menuflow.js` and `chatter.js` must not import three.js or touch the DOM. The
 tests and the autopilot depend on that.
 
 **One world function.** Physics, meshing and placement all sample `land.js`. Never give
@@ -573,6 +575,11 @@ Details: `docs/features/wildlife.md`.
 Must not break: casters are picked by where their shadow falls (up-sun), and enter beyond the end of the shadow-to-dapple fade; no hard LOD swap; the light stands far enough up-sun for every caster (`sunDistance`). No density was thinned for it.
 Details: `docs/features/pop-in.md`.
 
+### Title screen steps
+(the owner: "We need to rethink the selection process here. I am fine with it being the rider selection step, the friends selection step, the ride settings step and then Let's Ride!") `src/menuflow.js`, `index.html`, `main.js` `goStep`; `tests/menuflow.test.mjs`.
+Must not break: no scrolling at 390 x 664, 844 x 390, 874 x 292; 44 px targets; returning players open on step 4; paused, Resume on every step.
+Details: `docs/features/menu.md`.
+
 ### Time of day
 (the owner: "The ride should be at sunset time too".) Day (default, unchanged) or Sunset. `src/timeofday.js`, `env.js`, `post.js`; `tests/timeofday.test.mjs`.
 Must not break: the light is baked into shader text at boot, so a change reloads like a preset; judge the palette with post on (sky values are linear and dark on purpose).
@@ -657,10 +664,8 @@ be a rewrite) are in `docs/threejs.md`: read it before touching shadows, instanc
   camera has turned or moved past a margin (`_viewMoved`): whatever rebuilds for another reason
   must record the view it used. `tools/cullcheck.cjs` proves nothing on screen is missing
   (details: `docs/gotchas.md`).
-- The Detail row on the title screen also holds the Time pick, FPS and Full screen (the Sound
-  button is gone, 2026-11-29). Its preset
-  handler must select `button[data-q]` only: bound to every button, it saved the preset
-  "undefined" and reloaded the page whenever FPS was tapped.
+- Title-screen picks are bound by their data attribute only (`button[data-q]`, `[data-r]`, `[data-f]`, ...): bound to
+  every button, the preset handler saved "undefined" and reloaded the page whenever FPS was tapped.
 - Terrain tile attributes free their CPU arrays after upload (`onUpload`); don't read
   them back.
 - `prune()` does not remove disposed animations' samplers and keyframe accessors:

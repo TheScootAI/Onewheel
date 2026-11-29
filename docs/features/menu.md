@@ -1,0 +1,87 @@
+# The title screen in steps
+
+The owner, 2026-11-29, with a screenshot of the old one-screen title (portrait iPhone, Safari's
+bars showing): "We need to rethink the selection process here. I am fine with it being the rider
+selection step, the friends selection step, the ride settings step and then Let's Ride!"
+
+## What it is
+
+The title screen (`#menu` in `index.html`) shows one step at a time over the 3D backdrop (the
+player's rider on a board, the friends behind, the camera orbiting):
+
+1. **Rider**: the rider's name, big, with ‹ › arrows either side (they wrap round), and the nine
+   riders as chips. The character changes behind as you pick.
+2. **Friends**: "With Trooper and Gent" / "Solo ride" and the chips: Solo, then the nine. Up to
+   two; a third pick replaces the one chosen first, tapping one again drops it, Solo drops both
+   (the same rule as the old With row, `toggleFriend`).
+3. **Settings**: Ride (Endless trail / Sidewinder (Downhill)), Controls (Redwood (Easy) /
+   Skyline (Advanced)), Detail (Low / Medium / High / Ultra), Time (Day / Sunset) with FPS and
+   Full screen, and the help for the chosen controls only (touch help on a touch screen, keys on a
+   desktop; `.adv` is Skyline's lines, `.easyonly` Redwood's). Dropped under 340 px of height.
+4. **Let's ride**: a summary (Rider, Friends, Settings: each a button back to its step), the
+   tagline or the pause message, the iPhone add-to-home-screen hint, and the big **Let's ride!**
+   button (`#start`).
+
+**The rider shows above or beside the picks.** On the title screen (and paused) the scene is drawn
+with a view offset (`camera.setViewOffset`, `menuView()` / `liftView()` in `main.js`; nothing in
+the world moves): 16% of the height higher, so the rider stands above the chips held upright; held
+sideways (width at least 1.4 times the height) the rider and friends steps put their picks in the
+right 60% (`@media (min-aspect-ratio: 7/5)` in `index.html`, the same ratio) and draw the scene 20%
+of the width to the left. Riding, and in `__tf.view()`, there is no offset. The frame the offset
+changes, `present()` streams with `sync` on (`restream`): the culled instance sets only rebuild when
+the camera moves or turns, and the offset moves the frustum without either. It snaps (no easing) on
+Let's ride and on pause, under the menu's fade.
+
+The header holds the title, four step tabs (`1 Rider`, `2 Friends`, `3 Settings`, `4 Ride`; tap
+to jump, the current one ringed in the accent colour) and **Workshop**. The footer holds Back
+(not on step 1), Next (not on step 4) and `#start` (on step 4; on every step while paused). The
+build id sits under the footer.
+
+## Where it opens
+
+`firstStep` in `src/menuflow.js`:
+
+- `?step=1..4` or `?step=rider|friends|settings|ride` wins (for screenshots and tools);
+- then the step a reload came back to: a Detail, Time or Ride change reloads the page by design,
+  and `backToSettings()` leaves `tf-menu-step` = `settings` in **sessionStorage** (read once and
+  removed at boot), so you land where you were;
+- then step 4 for a returning player (any of `tf-rode`, `tf-rider-pick`, `tf-friends`,
+  `tf-controls` saved; `tf-rode` is set when a ride starts from the title screen): one tap rides;
+- else step 1.
+
+Pause (`pause()`) shows the same screen on step 4 with `#start` reading **Resume** on every step;
+a rider or friends change there works as before, a detail / time / ride change reloads.
+
+## The Ride button
+
+One function owns its words and state, `syncStart()` in `main.js` via `startLabel`: "Loading
+riders" (disabled) while any character on the ride downloads (`track()` / `pendingRiders`), else
+"Resume" when paused, else "Let's ride!". Enter / Space (`input.js` 'start') still start the ride
+from any step; every button in `#menu` is blurred after a click so Space never presses it again.
+
+## Rules
+
+- Picks are bound by their data attribute only (`#riderPick button[data-r]`, `#friendPick
+  button[data-f]`, `#controlsPick button[data-c]`, `#coursePick button[data-course]`, `#timePick
+  button[data-time]`, `#quality button[data-q]`): the arrows, Solo, FPS and Full screen sit in or
+  beside those containers. Bound to every button, the preset handler once saved "undefined".
+- Inactive steps are hidden by `#menu[data-step=…]` CSS, not the `hidden` attribute.
+- Every persistence key and URL parameter is unchanged (`tf-controls`, `tf-quality-v2`, `tf-time`,
+  `tf-course`, `tf-redwood-mph`, `tf-rider-pick`, `tf-friends`; `?rider= ?friends= ?controls=
+  ?course= ?time= ?q= ?play ?frames=`). New: `tf-rode`, `tf-menu-step` (session), `?step=`.
+- `refreshMenu` is a no-op until it is set up (it is called from `setRider` / `setFriends`, which
+  run before most of `boot()` is declared).
+- Must fit, with no scrolling and 44 px tap targets: 390 x 664 (portrait iPhone with Safari's
+  bars), 844 x 390, 874 x 292 (landscape with bars), 750 x 340, and a desktop. At 700 px wide and
+  up the header is one line and the summary three cards in a row; under 520 px the tabs put the
+  number over the name.
+
+## Checking it
+
+`tests/menuflow.test.mjs` pins the order, Back / Next clamping, `?step=` parsing, where it opens,
+the friends rule (against the old expression), the button's words and which navigation shows.
+Screenshots: `window.__tf.menu.go(n)` (1 to 4) then `__tf.draw()`, with a touch context
+(`hasTouch`, `isMobile`) so the touch help shows; the layout was checked numerically (no menu
+scroll, every visible button inside the viewport and at least 44 px, no two overlapping) at every
+size above, paused included. Not verifiable here: touch feel, iPhone safe-area insets (notch
+padding uses `env(safe-area-inset-*)`), and Safari's bars themselves.

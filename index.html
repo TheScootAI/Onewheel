@@ -75,54 +75,107 @@
       #loading { background: #0c100c; }
       h1 { margin: 0; font-size: clamp(40px, 8.5vw, 104px); font-weight: 700; letter-spacing: -0.045em; line-height: 0.92; text-shadow: 0 4px 40px rgba(0, 0, 0, 0.5); }
       h1 em { font-style: normal; color: var(--accent); }
-      .sub { margin: 14px 0 30px; font-size: clamp(14px, 1.8vw, 18px); color: var(--dim); letter-spacing: 0.02em; max-width: 34em; }
+      .sub { margin: 0; font-size: clamp(14px, 1.8vw, 18px); color: var(--dim); letter-spacing: 0.02em; max-width: 34em; }
       button.go { pointer-events: auto; cursor: pointer; font: inherit; font-size: 16px; font-weight: 650; letter-spacing: 0.12em; text-transform: uppercase; color: #1a1408; background: var(--accent); border: 0; border-radius: 999px; padding: 15px 44px; box-shadow: 0 8px 30px rgba(0, 0, 0, 0.4); transition: transform 0.15s, filter 0.15s; }
-      /* Redwood (Easy) controls: no throttle, so the lean instructions go */
-      body.easy .adv { display: none; }
-      /* the Workshop (workshop.js) sits beside Ride: no extra height on a phone */
-      .goRow { display: flex; gap: 12px; align-items: center; justify-content: center; flex-wrap: wrap; }
-      button.go.alt { color: var(--ink); background: rgba(255, 255, 255, 0.08); box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.45), 0 8px 30px rgba(0, 0, 0, 0.3); padding-left: 30px; padding-right: 30px; }
       button.go:disabled { opacity: 0.55; cursor: default; filter: none; transform: none; }
       button.go:hover { transform: translateY(-1px) scale(1.02); filter: brightness(1.08); }
-      .keys { margin-top: 30px; display: grid; grid-template-columns: auto auto; gap: 7px 18px; font-size: 13px; color: var(--dim); text-align: left; }
-      .keys span:nth-child(odd) { text-align: right; }
-      .row { margin-top: 26px; flex-wrap: wrap; justify-content: center; display: flex; gap: 6px; align-items: center; font-size: 12px; color: var(--dim); letter-spacing: 0.08em; text-transform: uppercase; }
-      .row button { pointer-events: auto; cursor: pointer; font: inherit; color: var(--dim); background: transparent; border: 1px solid rgba(255, 255, 255, 0.22); border-radius: 999px; padding: 5px 12px; }
-      .row + .row { margin-top: 10px; }
-      .row .gap { width: 10px; }
-      .row .pick { display: contents; }
-      .row button[hidden] { display: none; }
-      #a2hs { margin: 12px 0 0; font-size: 12px; color: var(--dim); }
+      button.go.alt { color: var(--ink); background: rgba(255, 255, 255, 0.08); box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.45), 0 8px 30px rgba(0, 0, 0, 0.3); padding-left: 26px; padding-right: 26px; }
+      /* the help for the chosen controls only: Redwood (Easy) has no throttle, Skyline no speed buttons */
+      body.easy .adv, body:not(.easy) .easyonly { display: none; }
+      .keys { display: grid; grid-template-columns: auto auto; gap: 5px 16px; font-size: 13px; color: var(--dim); text-align: left; padding: 8px 14px; border-radius: 14px; background: var(--glass); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+      .keys > span:nth-child(odd) { text-align: right; white-space: nowrap; }
+      #a2hs { margin: 0; font-size: 12px; color: var(--dim); }
       #a2hs b { color: var(--ink); font-weight: 600; }
-      /* a phone held sideways is only about 390 px tall: the whole title screen has to fit */
+
+      /* ---------- title screen: four steps (menuflow.js, docs/features/menu.md) ----------
+         Has to fit a phone either way up with Safari's bars (390 x 664, 844 x 390, 874 x 292): no scrolling. */
+      #menu { justify-content: space-between; align-items: stretch; gap: 8px; padding: max(10px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); }
+      #menu > * { width: 100%; max-width: 940px; margin-left: auto; margin-right: auto; }
+      #menu button { pointer-events: auto; cursor: pointer; font: inherit; -webkit-tap-highlight-color: transparent; }
+      #menu button[hidden] { display: none; }
+      .mhead { display: grid; grid-template-columns: 1fr auto; grid-template-areas: 'title shop' 'steps steps'; align-items: center; gap: 8px 12px; }
+      .mhead h1 { grid-area: title; }
+      .mhead .steps { grid-area: steps; }
+      .mhead #workshopBtn { grid-area: shop; }
+      #menu h1 { font-size: clamp(30px, 5vw, 52px); text-align: left; white-space: nowrap; }
+      #menu .mhead .go { min-height: 44px; padding: 0 20px; font-size: 14px; }
+      .steps { display: flex; gap: 6px; justify-content: center; }
+      .steps button { flex: 1 1 0; max-width: 150px; min-height: 44px; padding: 0 6px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.2); background: var(--glass); color: var(--dim); font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; white-space: nowrap; }
+      .steps button b { display: inline-block; width: 20px; height: 20px; margin-right: 6px; border-radius: 50%; border: 1px solid currentColor; font-size: 11px; line-height: 18px; letter-spacing: 0; }
+      .steps button.sel { color: var(--ink); border-color: var(--accent); }
+      .steps button.sel b { background: var(--accent); border-color: var(--accent); color: #1a1408; }
+      @media (min-width: 700px) { .mhead { grid-template-columns: auto 1fr auto; grid-template-areas: 'title steps shop'; } }
+      /* a phone held upright: the number over the name */
+      @media (max-width: 520px) { .steps button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-width: 0; padding: 0 2px; font-size: 10px; letter-spacing: 0.02em; } .steps button b { margin: 0; } }
+      .mbody { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; }
+      #menu .step { display: none; flex-direction: column; align-items: center; gap: 12px; width: 100%; }
+      #menu[data-step='rider'] #stepRider, #menu[data-step='friends'] #stepFriends, #menu[data-step='settings'] #stepSettings, #menu[data-step='ride'] #stepRide { display: flex; }
+      #menu[data-step='settings'] .mbody, #menu[data-step='ride'] .mbody { justify-content: center; }
+      .who { display: flex; align-items: center; gap: 14px; }
+      .who .name { min-width: 8em; text-shadow: 0 2px 18px rgba(0, 0, 0, 0.7); }
+      .who small, .steph small, .lbl, .summary small { display: block; font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--dim); }
+      .who b { display: block; font-size: 30px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.1; }
+      button.arrow { width: 48px; height: 48px; border-radius: 50%; border: 1.5px solid rgba(255, 255, 255, 0.4); background: var(--glass); color: var(--ink); font-size: 30px; line-height: 1; padding: 0 0 4px; }
+      .steph { margin: 0; text-shadow: 0 2px 18px rgba(0, 0, 0, 0.7); }
+      .steph b { display: block; font-size: 24px; font-weight: 700; letter-spacing: -0.01em; margin-bottom: 2px; }
+      .steph small { letter-spacing: 0.04em; text-transform: none; font-size: 12px; }
+      .chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; max-width: 840px; }
+      .chips button, .seg button, .summary button { color: var(--ink); background: var(--glass); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); border: 1.5px solid rgba(255, 255, 255, 0.25); border-radius: 14px; min-height: 44px; font-weight: 600; }
+      .chips button { flex: 0 1 108px; min-width: 96px; padding: 0 10px; font-size: 15px; }
+      .chips button.sel, .seg button.sel { background: var(--ink); border-color: var(--ink); color: #1a1408; }
+      #soloBtn { border-style: dashed; }
+      .groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr)); gap: 8px 18px; width: 100%; }
+      .grp { display: flex; flex-direction: column; gap: 3px; text-align: left; }
+      .lbl { padding-left: 4px; }
+      .seg { display: flex; gap: 6px; }
+      .seg .pick { display: contents; }
+      .seg button { flex: 1 1 auto; padding: 0 8px; font-size: 14px; white-space: nowrap; }
+      .seg button.aux { flex: 0 0 auto; font-size: 12px; letter-spacing: 0.06em; color: var(--dim); }
+      .seg button.aux.sel { color: #1a1408; }
+      .summary { display: flex; flex-direction: column; gap: 8px; width: min(100%, 460px); }
+      .summary button { display: flex; align-items: center; gap: 12px; padding: 4px 14px; text-align: left; }
+      .summary button small { flex: 0 0 5.6em; }
+      .summary button b { flex: 1; font-size: 15px; font-weight: 600; line-height: 1.25; }
+      .summary button::after { content: '\203a'; font-size: 22px; color: var(--dim); }
+      @media (min-width: 700px) { .summary { flex-direction: row; width: 100%; } .summary button { flex: 1 1 0; flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; padding: 8px 14px; } .summary button small { flex: none; } .summary button::after { display: none; } }
+      /* held sideways: the rider and friends picks on the right, the rider drawn on the left (main.js MENU_VIEW_SIDE, same aspect) */
+      @media (min-aspect-ratio: 7/5) {
+        #menu[data-step='rider'] .mbody, #menu[data-step='friends'] .mbody { align-items: flex-end; justify-content: center; }
+        #stepRider, #stepFriends { width: 60% !important; }
+        #stepRider .chips button, #stepFriends .chips button { flex-basis: 96px; min-width: 88px; padding: 0 8px; font-size: 14px; }
+        #stepRider .chips, #stepFriends .chips { gap: 6px; }
+      }
+      .mfoot { display: flex; gap: 10px; justify-content: flex-end; align-items: center; }
+      .mfoot .go { min-height: 48px; padding-top: 0; padding-bottom: 0; }
+      #backBtn { margin-right: auto; }
+      #start { padding: 0 34px; }
+      #menu[data-step='ride'] #start { flex: 1 1 auto; max-width: 380px; min-height: 56px; font-size: 20px; }
+      #build { margin: 0; text-align: center; font-size: 10px; letter-spacing: 0.08em; color: var(--dim); opacity: 0.7; }
+      /* a phone held sideways is only about 390 px tall */
       @media (max-height: 480px) {
-        h1 { font-size: clamp(34px, 13vh, 60px); }
-        .sub { margin: 6px 0 12px; font-size: 13px; }
-        button.go { padding: 11px 38px; }
-        .keys { margin-top: 12px; gap: 3px 16px; font-size: 12px; }
-        .row { margin-top: 12px; }
-        .row + .row { margin-top: 7px; }
-        #a2hs { margin-top: 8px; }
-        /* the Detail row (with Time in it) reaches the bottom right corner: the build id goes up there */
-        #build { top: 8px; bottom: auto; }
+        #menu { gap: 6px; }
+        #menu h1 { font-size: 30px; }
+        .sub { margin: 0; font-size: 13px; }
+        .who b { font-size: 26px; }
+        .steph b { font-size: 20px; }
+        #menu .step { gap: 8px; }
+        .keys { gap: 2px 14px; font-size: 12px; }
       }
       /* ... and in a phone browser with its bars showing there are under 300 px: drop the control help */
       @media (max-height: 340px) {
         body.easy .meta .top { display: none; } /* iPhone Safari's bars: the Redwood speed picker reaches up to it */
-        h1 { font-size: 30px; }
-        .sub, .keys { display: none; }
-        button.go { margin-top: 10px; padding: 9px 34px; }
-        .row { margin-top: 10px; }
-        .row button { padding: 4px 10px; }
+        #menu { padding-top: max(6px, env(safe-area-inset-top)); gap: 4px; }
+        #menu h1 { font-size: 26px; }
+        .keys, .steph small, .who small { display: none; }
+        .mfoot .go { min-height: 44px; }
+        #menu[data-step='ride'] #start { min-height: 48px; }
       }
-      .row button.sel { color: #1a1408; background: var(--ink); border-color: var(--ink); }
       .bar { width: min(280px, 60vw); height: 3px; background: rgba(255, 255, 255, 0.14); border-radius: 2px; overflow: hidden; margin-top: 22px; }
       .bar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width 0.25s; }
       #loading p { font-size: 13px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--dim); }
       #loading #loadHelp { margin-top: 26px; max-width: 30em; font-size: 14px; line-height: 1.6; letter-spacing: 0; text-transform: none; }
       #loadHelp b { color: var(--ink); }
       #loading #loadDetail { margin-top: 14px; min-height: 1.4em; font-size: 12px; letter-spacing: 0.08em; text-transform: none; font-variant-numeric: tabular-nums; }
-      #build { position: absolute; right: 14px; bottom: 10px; font-size: 11px; letter-spacing: 0.08em; color: var(--dim); opacity: 0.7; }
       #retry { margin-top: 18px; }
       #retry[hidden] { display: none; }
       #fade { position: fixed; inset: 0; background: #0a0d0a; opacity: 0; pointer-events: none; transition: opacity 0.35s; }
@@ -161,54 +214,76 @@
     <div id="speedPick"><button data-mph="20">20<small>MPH</small></button><button data-mph="15">15<small>MPH</small></button><button data-mph="10">10<small>MPH</small></button><button data-mph="0" class="stop">STOP</button></div>
     <div id="sticks"><div id="stickL"><i></i></div><div id="stickR"><i></i></div></div>
 
-    <div id="menu" class="overlay hidden">
-      <h1>Trail <em>Float</em></h1>
-      <p class="sub" id="menuSub">A onewheel ride on endless singletrack through the forest.</p>
-      <div class="goRow"><button class="go" id="start">Ride</button><button class="go alt" id="workshopBtn" title="Pick your board's rail guard and bumper colours">Workshop</button></div>
-      <div class="keys desk">
-        <span class="adv"><kbd>W</kbd> / <kbd>↑</kbd></span><span class="adv">lean forward — accelerate</span>
-        <span class="adv"><kbd>S</kbd> / <kbd>↓</kbd></span><span class="adv">lean back — brake, then ride switch</span>
-        <span><kbd>A</kbd> <kbd>D</kbd> / <kbd>←</kbd> <kbd>→</kbd></span><span>carve left / right</span>
-        <span><kbd>Space</kbd></span><span>jump — hold to load, let go as you hit a rock to bonk</span>
-        <span class="adv"><kbd>Shift</kbd></span><span class="adv">gentle lean</span>
-        <span>drag / wheel</span><span>look around / zoom</span>
+    <!-- The title screen in four steps (menuflow.js; docs/features/menu.md): rider, friends, ride settings, then ride.
+         main.js binds each pick's own buttons by their data attribute (button[data-r], [data-f], [data-c], [data-q], ...),
+         so the arrows, the Solo chip, FPS and Full screen sharing those containers are never taken for picks. -->
+    <div id="menu" class="overlay hidden" data-step="rider">
+      <header class="mhead">
+        <h1>Trail <em>Float</em></h1>
+        <nav class="steps" id="steps" aria-label="Steps">
+          <button data-go="0"><b>1</b>Rider</button><button data-go="1"><b>2</b>Friends</button><button data-go="2"><b>3</b>Settings</button><button data-go="3"><b>4</b>Ride</button>
+        </nav>
+        <button class="go alt" id="workshopBtn" title="Pick your board's rail guard and bumper colours">Workshop</button>
+      </header>
+      <div class="mbody">
+        <section class="step" id="stepRider">
+          <div class="who">
+            <button class="arrow" id="riderPrev" aria-label="Previous rider">&lsaquo;</button>
+            <div class="name"><small>Your rider</small><b id="riderName">Michelle</b></div>
+            <button class="arrow" id="riderNext" aria-label="Next rider">&rsaquo;</button>
+          </div>
+          <div class="chips" id="riderPick">
+            <button data-r="michelle">Michelle</button><button data-r="rootbeer">Rootbeer</button><button data-r="trooper">Trooper</button><button data-r="gent">Gent</button><button data-r="bolt">Bolt</button><button data-r="ranger">Ranger</button><button data-r="pixie">Pixie</button><button data-r="howlau">HowLau</button><button data-r="mannequin">Mannequin</button>
+          </div>
+        </section>
+        <section class="step" id="stepFriends">
+          <p class="steph"><b id="friendsName">Solo ride</b><small>Up to two friends ride with you. Tap to add or drop one.</small></p>
+          <div class="chips" id="friendPick">
+            <button id="soloBtn" title="Nobody else: a solo ride">Solo</button><button data-f="michelle">Michelle</button><button data-f="rootbeer">Rootbeer</button><button data-f="trooper">Trooper</button><button data-f="gent">Gent</button><button data-f="bolt">Bolt</button><button data-f="ranger">Ranger</button><button data-f="pixie">Pixie</button><button data-f="howlau">HowLau</button><button data-f="mannequin">Mannequin</button>
+          </div>
+        </section>
+        <section class="step" id="stepSettings">
+          <div class="groups">
+            <div class="grp"><span class="lbl">Ride</span><div class="seg" id="coursePick"><button data-course="endless" title="The forest ride: endless singletrack.">Endless trail</button><button data-course="sidewinder" title="Start at the top of a real downhill (Sierra Sidewinder, South Lake Tahoe); the endless trail carries on from the bottom.">Sidewinder (Downhill)</button></div></div>
+            <div class="grp"><span class="lbl">Controls</span><div class="seg" id="controlsPick"><button data-c="redwood" title="You roll at 13 mph and only steer and jump.">Redwood (Easy)</button><button data-c="skyline" title="Full control of speed too.">Skyline (Advanced)</button></div></div>
+            <div class="grp"><span class="lbl">Detail</span><div class="seg" id="quality"><button data-q="low">Low</button><button data-q="medium">Medium</button><button data-q="high">High</button><button data-q="ultra">Ultra</button></div></div>
+            <!-- time of day (timeofday.js); FPS and Full screen share its line -->
+            <div class="grp"><span class="lbl">Time</span><div class="seg"><span class="pick" id="timePick"><button data-time="day" title="The forest by day.">Day</button><button data-time="sunset" title="Golden hour: a low sun, long shadows, a glowing sky.">Sunset</button></span><button id="fpsBtn" class="aux" title="Show the frame rate while riding">FPS</button><button id="fsBtn" class="aux" hidden>Full screen</button></div></div>
+          </div>
+          <!-- the help for the chosen controls only: .adv is Skyline's, .easyonly Redwood's -->
+          <div class="keys desk">
+            <span class="adv"><kbd>W</kbd> / <kbd>↑</kbd></span><span class="adv">lean forward — accelerate</span>
+            <span class="adv"><kbd>S</kbd> / <kbd>↓</kbd></span><span class="adv">lean back — brake, then ride switch</span>
+            <span><kbd>A</kbd> <kbd>D</kbd> / <kbd>←</kbd> <kbd>→</kbd></span><span>carve left / right</span>
+            <span><kbd>Space</kbd></span><span>jump — hold to load, let go as you hit a rock to bonk</span>
+            <span class="easyonly"><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> / <kbd>0</kbd></span><span class="easyonly">10, 15, 20 mph / stop</span>
+            <span class="adv"><kbd>Shift</kbd></span><span class="adv">gentle lean</span>
+            <span>drag / wheel</span><span>look around / zoom</span>
+          </div>
+          <div class="keys touch">
+            <span class="adv">left thumb</span><span class="adv">up to go, down to brake</span>
+            <span class="adv">right thumb</span><span class="adv">left / right to steer</span>
+            <span class="easyonly">any thumb</span><span class="easyonly">left / right to steer, anywhere on the screen</span>
+            <span>jump button</span><span>hold to load, let go as you hit a rock to bonk</span>
+            <span class="easyonly">left edge</span><span class="easyonly">10, 15, 20 mph or STOP</span>
+            <span>gamepad</span><span><span class="adv">same two sticks</span><span class="easyonly">right stick steers</span> · A or RB jumps</span>
+          </div>
+        </section>
+        <section class="step" id="stepRide">
+          <p class="sub" id="menuSub">A onewheel ride on endless singletrack through the forest.</p>
+          <div class="summary">
+            <button data-go="0"><small>Rider</small><b id="sumRider"></b></button>
+            <button data-go="1"><small>Friends</small><b id="sumFriends"></b></button>
+            <button data-go="2"><small>Settings</small><b id="sumSettings"></b></button>
+          </div>
+          <p id="a2hs" hidden>For full screen: tap <b>Share</b>, then <b>Add to Home Screen</b>, and open it from there.</p>
+        </section>
       </div>
-      <div class="keys touch">
-        <span class="adv">left thumb</span><span class="adv">up to go, down to brake</span>
-        <span>right thumb</span><span>left / right to steer</span>
-        <span>jump button</span><span>hold to load, let go as you hit a rock to bonk</span>
-        <span>gamepad</span><span>same two sticks · A or RB jumps</span>
-      </div>
-      <!-- two picks in one row (each in a display: contents span, so main.js finds its own buttons): a row more did not fit a phone held sideways -->
-      <div class="row">
-        <span class="pick" id="coursePick">
-          <span>Ride</span>
-          <button data-course="endless" title="The forest ride: endless singletrack.">Endless trail</button><button data-course="sidewinder" title="Start at the top of a real downhill (Sierra Sidewinder, South Lake Tahoe); the endless trail carries on from the bottom.">Sidewinder (Downhill)</button>
-        </span>
-        <span class="gap"></span>
-        <span class="pick" id="controlsPick">
-          <span>Controls</span>
-          <button data-c="redwood" title="You roll at 13 mph and only steer and jump.">Redwood (Easy)</button><button data-c="skyline" title="Full control of speed too.">Skyline (Advanced)</button>
-        </span>
-      </div>
-      <div class="row" id="riderPick">
-        <span>Rider</span>
-        <button data-r="michelle">Michelle</button><button data-r="rootbeer">Rootbeer</button><button data-r="trooper">Trooper</button><button data-r="gent">Gent</button><button data-r="bolt">Bolt</button><button data-r="ranger">Ranger</button><button data-r="pixie">Pixie</button><button data-r="howlau">HowLau</button><button data-r="mannequin">Mannequin</button>
-      </div>
-      <div class="row" id="friendPick" title="Up to two friends ride with you. Tap to add or drop one.">
-        <span>With</span>
-        <button data-f="michelle">Michelle</button><button data-f="rootbeer">Rootbeer</button><button data-f="trooper">Trooper</button><button data-f="gent">Gent</button><button data-f="bolt">Bolt</button><button data-f="ranger">Ranger</button><button data-f="pixie">Pixie</button><button data-f="howlau">HowLau</button><button data-f="mannequin">Mannequin</button>
-      </div>
-      <div class="row" id="quality">
-        <span>Detail</span>
-        <button data-q="low">Low</button><button data-q="medium">Medium</button><button data-q="high">High</button><button data-q="ultra">Ultra</button>
-        <span class="gap"></span>
-        <!-- time of day (timeofday.js): shares the Detail row, as a row more does not fit a phone held sideways -->
-        <span class="pick" id="timePick"><span>Time</span><button data-time="day" title="The forest by day.">Day</button><button data-time="sunset" title="Golden hour: a low sun, long shadows, a glowing sky.">Sunset</button></span>
-        <span class="gap"></span><button id="fpsBtn" title="Show the frame rate while riding">FPS</button>
-        <button id="fsBtn" hidden>Full screen</button>
-      </div>
-      <p id="a2hs" hidden>For full screen: tap <b>Share</b>, then <b>Add to Home Screen</b>, and open it from there.</p>
+      <footer class="mfoot">
+        <button class="go alt" id="backBtn">Back</button>
+        <button class="go alt" id="nextBtn">Next</button>
+        <button class="go" id="start">Let's ride!</button>
+      </footer>
       <p id="build"></p>
     </div>
 

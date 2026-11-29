@@ -45,6 +45,7 @@ URL parameters:
 | --- | --- |
 | `frames=N` | Stop the render loop after N frames. Required, or the screenshot times out. |
 | `play` | Skip the menu |
+| `step=1..4` | Open the title screen on a step (rider, friends, settings, ride); `t.menu.go(n)` switches step, then `t.draw()` |
 | `z=1600` | Start that far along the trail |
 | `q=low\|medium\|high\|ultra` | Force a detail preset |
 | `rider=michelle\|rootbeer\|trooper\|gent\|bolt\|ranger\|pixie\|howlau\|mannequin` | Force a rider |

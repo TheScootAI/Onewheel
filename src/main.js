@@ -36,6 +36,7 @@ import { Sound } from './audio.js';
 import { Chatter, HEAR_DIST, rideVoices } from './chatter.js';
 import { clamp, damp, wrapAngle } from './util.js';
 import { registerServiceWorker } from './offline.js';
+import { STEPS, nextStep, backStep, firstStep, toggleFriend, friendsText, startLabel, navFor, cycle } from './menuflow.js';
 
 const params = new URLSearchParams(location.search);
 const quality = pickQuality(params);
@@ -59,6 +60,7 @@ const FADE_MS = 380; // must outlast the #fade CSS transition (0.35 s)
 const DEFAULT_RIDER = 'michelle';
 const RIDER_KEY = 'tf-rider-pick';
 const FRIENDS_KEY = 'tf-friends';
+const RODE_KEY = 'tf-rode'; // set once a ride has started: the title screen then opens on its last step
 const FRIENDS_LIFT = 0.45; // m the camera rides higher with friends along: they are seen over the rider, not hidden behind
 const RIDER_NAMES = { howlau: 'HowLau' }; // display names that are not the id with a capital first letter
 const FRIEND_ORDER = ['trooper', 'gent', 'rootbeer', 'michelle', 'bolt', 'ranger', 'pixie', 'howlau']; // who comes along unless the player says otherwise (lightest files first)
@@ -101,6 +103,7 @@ async function boot() {
   }
   if (firstRider === 'you') firstRider = 'rootbeer'; // the owner's rider was first called "You"; honour a saved pick
   if (!document.querySelector(`#riderPick button[data-r="${firstRider}"]`)) firstRider = DEFAULT_RIDER;
+  // (picks are bound by their data attribute only: the arrows, the Solo chip, FPS and Full screen share their containers)
   const loader = new THREE.TextureLoader();
   const A = import.meta.env.BASE_URL + 'assets/';
   const grassCardTexture = loader.loadAsync(A + 'grass_card.webp');
@@ -161,7 +164,7 @@ async function boot() {
   scene.add(rider.root);
 
   // Rider character: a rigged model from assets/rider/, or the built-in mannequin.
-  const riderButtons = [...document.querySelectorAll('#riderPick button')];
+  const riderButtons = [...document.querySelectorAll('#riderPick button[data-r]')];
   let riderChoice = '';
   // The player's board style from the Workshop (boardstyle.js): rail guards in the rider's own
   // colour unless another was picked, and the bumpers. Friends' boards keep their characters' colours.
@@ -180,14 +183,19 @@ async function boot() {
   // nobody starts with a mannequin standing in (the owner: "it is weird without them").
   let pendingRiders = 0;
   const startBtn = document.getElementById('start');
+  // The title screen in steps (menuflow.js): the same screen is the pause screen, where Ride resumes.
+  let menuPaused = false;
+  let refreshMenu = () => {}; // the steps' names and summary: set up below, once everything it reads exists
+  function syncStart() {
+    startBtn.disabled = pendingRiders > 0;
+    startBtn.textContent = startLabel({ pending: pendingRiders, paused: menuPaused });
+  }
   function track(promise) {
     pendingRiders++;
-    startBtn.disabled = true;
-    startBtn.textContent = 'Loading riders';
+    syncStart();
     const done = () => {
-      if (--pendingRiders > 0) return;
-      startBtn.disabled = false;
-      startBtn.textContent = 'Ride';
+      pendingRiders = Math.max(0, pendingRiders - 1);
+      syncStart();
     };
     Promise.resolve(promise).then(done, done);
     return promise;
@@ -197,6 +205,7 @@ async function boot() {
     rider.goofy = GOOFY.has(name); // right foot forward for some of them
     applyBoardStyle(); // a picked rail colour stays; 'Character' follows the rider
     for (const b of riderButtons) b.classList.toggle('sel', b.dataset.r === name);
+    refreshMenu();
     const skin = name === 'mannequin' ? null : await loadRiderSkin(name).catch((err) => console.warn('rider character unavailable, using the mannequin:', err));
     if (riderChoice === name) rider.setSkin(skin || null); // a later pick may have overtaken this download
   }
@@ -221,7 +230,7 @@ async function boot() {
   // replaces the one chosen first. None selected is a solo ride.
   // Their characters download after the player's own.
   const friends = new Friends(scene, sim.colliders, (name, slot) => riderDone.then(() => loadRiderSkin(name, 'friend' + slot)));
-  const friendButtons = [...document.querySelectorAll('#friendPick button')];
+  const friendButtons = [...document.querySelectorAll('#friendPick button[data-f]')];
   const isFriend = (n) => friendButtons.some((b) => b.dataset.f === n);
   let friendNames = null;
   try {
@@ -234,22 +243,23 @@ async function boot() {
   function setFriends(names) {
     friendNames = names;
     for (const b of friendButtons) b.classList.toggle('sel', names.includes(b.dataset.f));
+    document.getElementById('soloBtn').classList.toggle('sel', !names.length);
     chase.lift = names.length ? FRIENDS_LIFT : 0;
+    refreshMenu();
     return friends.set(names, sim);
   }
-  for (const b of friendButtons) {
-    b.addEventListener('click', () => {
-      const n = b.dataset.f;
-      track(setFriends(friendNames.includes(n) ? friendNames.filter((x) => x !== n) : [...friendNames, n].slice(-2)));
-      syncVoices();
-      try {
-        localStorage.setItem(FRIENDS_KEY, friendNames.join(','));
-      } catch {
-        /* storage may be unavailable */
-      }
-      b.blur();
-    });
+  /** Tap a friend to add or drop them (a third replaces the first chosen); `null` is Solo. */
+  function pickFriend(n) {
+    track(setFriends(toggleFriend(friendNames, n)));
+    syncVoices();
+    try {
+      localStorage.setItem(FRIENDS_KEY, friendNames.join(','));
+    } catch {
+      /* storage may be unavailable */
+    }
   }
+  for (const b of friendButtons) b.addEventListener('click', () => pickFriend(b.dataset.f));
+  document.getElementById('soloBtn').addEventListener('click', () => pickFriend(null));
   const friendsDone = track(setFriends(friendNames));
   const riderLabel = (n) => RIDER_NAMES[n] || n[0].toUpperCase() + n.slice(1);
   friends.onFall = (name, fsim, cause, slot) => {
@@ -312,12 +322,13 @@ async function boot() {
     if (controls !== 'redwood') return input;
     return redwoodInput(easyInput, input, sim.v, redwoodSpeed);
   }
-  const controlButtons = [...document.querySelectorAll('#controlsPick button')];
+  const controlButtons = [...document.querySelectorAll('#controlsPick button[data-c]')];
   function setControls(c, save = true) {
     controls = c === 'redwood' ? 'redwood' : 'skyline';
     input.steerOnly = controls === 'redwood'; // one stick, anywhere on the screen
     document.body.classList.toggle('easy', controls === 'redwood');
     for (const b of controlButtons) b.classList.toggle('sel', b.dataset.c === controls);
+    refreshMenu();
     if (!save) return;
     try {
       localStorage.setItem(CONTROLS_KEY, controls);
@@ -504,8 +515,15 @@ async function boot() {
       chatter.event({ type: 'start' });
       hud.newRide();
       if (controls === 'redwood') hud.toast(`Redwood (Easy): ${Math.round(redwoodSpeed / 0.44704)} mph, just steer and jump · pick speed or stop on the left`, 3200);
+      try {
+        localStorage.setItem(RODE_KEY, '1'); // next time the title screen opens on its last step: one tap to ride
+      } catch {
+        /* storage may be unavailable */
+      }
     }
     state = 'riding';
+    menuPaused = false;
+    syncStart();
     document.body.classList.add('riding'); // shows the touch jump button
     adaptive.hold(3); // the first seconds stutter while things arrive and shaders warm up
     hud.showMenu(false);
@@ -515,11 +533,78 @@ async function boot() {
   function pause() {
     if (state !== 'riding') return;
     state = 'paused';
+    menuPaused = true;
+    syncStart(); // "Resume", on every step
+    goStep(STEPS.length - 1);
     document.body.classList.remove('riding');
-    hud.showMenu(true, 'Paused — tap Ride (or press P) to continue.');
+    hud.showMenu(true, 'Paused — tap Resume (or press P) to continue.');
     sound.setPaused(true);
   }
   document.getElementById('start').addEventListener('click', start);
+
+  // --- the title screen's steps (menuflow.js; docs/features/menu.md): rider, friends, ride settings,
+  // then Let's ride. Tabs and the summary jump to a step; Back and Next walk them.
+  const menuEl = document.getElementById('menu');
+  const RETURN_KEY = 'tf-menu-step'; // (sessionStorage, read once) the step a reload for detail, time or ride comes back to
+  const tabButtons = [...document.querySelectorAll('#steps button')];
+  const nav = { back: document.getElementById('backBtn'), next: document.getElementById('nextBtn') };
+  let step = 0;
+  {
+    let returning = false;
+    let back = null;
+    try {
+      returning = [RODE_KEY, RIDER_KEY, FRIENDS_KEY, CONTROLS_KEY].some((k) => localStorage.getItem(k) != null);
+      back = sessionStorage.getItem(RETURN_KEY);
+      sessionStorage.removeItem(RETURN_KEY);
+    } catch {
+      /* storage may be unavailable */
+    }
+    step = firstStep({ param: params.get('step'), back, returning });
+  }
+  const selText = (sel) => (document.querySelector(sel + ' button.sel') || {}).textContent || '';
+  refreshMenu = () => {
+    const who = riderLabel(riderChoice);
+    const withWho = friendsText(friendNames, riderLabel);
+    document.getElementById('riderName').textContent = who;
+    document.getElementById('friendsName').textContent = withWho;
+    document.getElementById('sumRider').textContent = who;
+    document.getElementById('sumFriends').textContent = withWho;
+    document.getElementById('sumSettings').textContent = [selText('#coursePick'), selText('#controlsPick'), selText('#quality') + ' detail', selText('#timePick')].join(' · ');
+  };
+  function goStep(i) {
+    step = Math.max(0, Math.min(STEPS.length - 1, i));
+    menuEl.dataset.step = STEPS[step];
+    tabButtons.forEach((b, k) => {
+      b.classList.toggle('sel', k === step);
+      if (k === step) b.setAttribute('aria-current', 'step');
+      else b.removeAttribute('aria-current');
+    });
+    const show = navFor(step, menuPaused);
+    nav.back.hidden = !show.back;
+    nav.next.hidden = !show.next;
+    startBtn.hidden = !show.ride;
+    refreshMenu();
+  }
+  for (const b of menuEl.querySelectorAll('[data-go]')) b.addEventListener('click', () => goStep(Number(b.dataset.go)));
+  nav.back.addEventListener('click', () => goStep(backStep(step)));
+  nav.next.addEventListener('click', () => goStep(nextStep(step)));
+  const riderIds = riderButtons.map((b) => b.dataset.r);
+  const stepRider = (dir) => riderButtons[riderIds.indexOf(cycle(riderIds, riderChoice, dir))].click();
+  document.getElementById('riderPrev').addEventListener('click', () => stepRider(-1));
+  document.getElementById('riderNext').addEventListener('click', () => stepRider(1));
+  // so Enter / Space (input.js: start the ride) never press the last button tapped again
+  menuEl.addEventListener('click', (e) => {
+    const b = e.target.closest && e.target.closest('button');
+    if (b) b.blur();
+  });
+  /** A change that reloads the page (detail, time, ride) comes back to the settings step. */
+  const backToSettings = () => {
+    try {
+      sessionStorage.setItem(RETURN_KEY, 'settings');
+    } catch {
+      /* storage may be unavailable */
+    }
+  };
   // The Workshop: its own screen and scene (workshop.js), opened from the title screen (also when
   // paused). While it is open the ride is neither stepped nor drawn; Back (or Esc) returns.
   let workshopFrom = 'menu';
@@ -598,13 +683,14 @@ async function boot() {
   } catch {
     /* storage may be unavailable */
   }
-  // (only the preset buttons: Sound, FPS and Full screen share the row, and treating them as
+  // (only the preset buttons: FPS and Full screen once shared their row, and treating them as
   // presets saved the preset "undefined" and reloaded the page on every tap)
   // The ride: the world is laid out from it at boot, so a change reloads, like a preset.
-  for (const b of document.querySelectorAll('#coursePick button')) {
+  for (const b of document.querySelectorAll('#coursePick button[data-course]')) {
     b.classList.toggle('sel', b.dataset.course === course);
     b.addEventListener('click', () => {
       if (b.dataset.course === course) return;
+      backToSettings();
       const stored = saveCourse(b.dataset.course);
       const u = new URL(location.href);
       if (stored && !u.searchParams.has('course')) location.reload();
@@ -615,10 +701,11 @@ async function boot() {
     });
   }
   // The time of day: the light is built into the shaders at boot (timeofday.js), so a change reloads.
-  for (const b of document.querySelectorAll('#timePick button')) {
+  for (const b of document.querySelectorAll('#timePick button[data-time]')) {
     b.classList.toggle('sel', b.dataset.time === TIME_NAME);
     b.addEventListener('click', () => {
       if (b.dataset.time === TIME_NAME) return;
+      backToSettings();
       const stored = saveTime(b.dataset.time);
       const u = new URL(location.href);
       if (stored && !u.searchParams.has('time')) location.reload();
@@ -632,6 +719,7 @@ async function boot() {
     b.classList.toggle('sel', b.dataset.q === quality.name);
     b.addEventListener('click', () => {
       // a preset sizes buffers, render targets and shader text, so switching reloads
+      backToSettings();
       const stored = saveQuality(b.dataset.q);
       const u = new URL(location.href);
       if (stored && !u.searchParams.has('q')) location.reload();
@@ -641,6 +729,7 @@ async function boot() {
       }
     });
   }
+  goStep(step); // (after every pick above has its selection: the summary reads them)
 
   // What the GPU can hold: a rung on the load-shedding ladder (adapt.js), remembered per
   // preset so a phone does not have to rediscover it on every visit.
@@ -654,12 +743,30 @@ async function boot() {
   const adaptive = new Adaptive(makeLadder(quality), savedRung);
   const maxPixelRatio = () => Math.min(devicePixelRatio || 1, quality.maxPixelRatio);
   let pixelRatio = maxPixelRatio() * adaptive.level.scale;
+  // On the title screen the picks sit over the lower middle, where the rider stands: the scene is
+  // drawn a little higher there (a view offset, nothing moves), so the character shows above them.
+  // Held sideways the rider and friends steps put their picks on the right and the rider on the left.
+  const MENU_VIEW_LIFT = 0.16; // of the screen's height
+  const MENU_VIEW_SIDE = 0.2; // of its width, sideways, on the rider and friends steps (index.html, same aspect)
+  const viewLift = { x: 0, y: 0 };
+  let restream = false;
+  function liftView(x, y) {
+    viewLift.x = x;
+    viewLift.y = y;
+    if (x || y) camera.setViewOffset(innerWidth, innerHeight, x * innerWidth, y * innerHeight, innerWidth, innerHeight);
+    else camera.clearViewOffset();
+  }
+  function menuView() {
+    if (state !== 'menu' && state !== 'paused') return [0, 0];
+    const side = innerWidth >= innerHeight * 1.4 && step < 2;
+    return side ? [MENU_VIEW_SIDE, 0.06] : [0, MENU_VIEW_LIFT];
+  }
   function resize() {
     renderer.setPixelRatio(pixelRatio);
     renderer.setSize(innerWidth, innerHeight, false);
     if (post) post.setSize(innerWidth, innerHeight, pixelRatio);
     camera.aspect = innerWidth / innerHeight;
-    camera.updateProjectionMatrix();
+    liftView(viewLift.x, viewLift.y); // (updates the projection)
     adaptive.hold(1); // resizing buffers stutters
   }
   /** Put the current rung into effect: resolution and which post effects run. */
@@ -841,7 +948,8 @@ async function boot() {
       }
       tick(simDt, autopilot(0));
     }
-    present(simDt);
+    present(simDt, restream); // (a changed view offset culls afresh: the culled sets only watch the camera move and turn)
+    restream = false;
     sound.update(sim, simDt);
     haptics(state === 'riding' && !sim.crashed ? sim.haptic : 0, dt);
   }
@@ -895,7 +1003,15 @@ async function boot() {
       input.poll();
       for (const a of input.takeActions()) if (a === 'pause') closeWorkshop(); // Esc / P / gamepad Start: back
       workshop.update(dt);
-    } else update(dt);
+    } else {
+      // the title screen's view offset: set before the world streams, which re-culls for it at once
+      const [lx, ly] = menuView();
+      if (lx !== viewLift.x || ly !== viewLift.y) {
+        liftView(lx, ly);
+        restream = true;
+      }
+      update(dt);
+    }
     renderer.info.reset(); // autoReset is off so the readout counts the whole frame, not just the last post pass
     if (state === 'workshop') workshop.render();
     else render(dt);
@@ -915,6 +1031,7 @@ async function boot() {
     sim, rider, friends, chase, camera, sound, chatter, hud, forest, cover, water, signs, ruts, landmarks, skills, greatLakes, renderer, auto, input, adaptive, applyLevel,
     /** draw one frame from a free camera at `from` looking at `to` ([x, y, z] each) */
     view(from, to) {
+      liftView(0, 0); // (the title screen's offset is for the menu backdrop only)
       camera.position.fromArray(from);
       camera.lookAt(to[0], to[1], to[2]);
       camera.updateMatrixWorld();
@@ -948,6 +1065,18 @@ async function boot() {
     },
   };
 
+  // the title screen's steps for screenshots: go(1..4 or a name, as ?step=), then draw a frame
+  window.__tf.menu = {
+    go(i) {
+      goStep(typeof i === 'number' ? i - 1 : STEPS.indexOf(i));
+      liftView(...menuView()); // (the loop may be stopped: frame() would do this ...)
+      present(0, true); // (... and cull for it)
+      return STEPS[step];
+    },
+    get step() {
+      return STEPS[step];
+    },
+  };
   window.__tf.passersby = traffic; // .passersby (the logic: agents, encounters), .force(kind, mode, dist), .clear(), .stats
   // the Workshop for screenshots: each call draws one frame, so it works with the loop stopped (?frames=N)
   window.__tf.workshop = {

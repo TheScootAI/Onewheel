@@ -21,7 +21,7 @@ into the hills when they are high there; its glow is drawn in front), orange clo
   desaturates them. `?nopost` happens to show the sky shader's raw linear values (it has no
   tone mapping chunk), which is a quick preview of how much richer darker values look. Judge
   the palette with post on.
-- **How.** The title screen's **Time** pick shares the Detail row (`#timePick`, `data-time`),
+- **How.** The title screen's **Time** pick sits under Detail in the settings step (`#timePick`, `data-time`),
   is remembered in `tf-time`, and `?time=sunset` / `?time=day` force it. The light is baked into
   shader text at boot (`env.js` builds `sunDir`, `COLORS`, `SUN_INTENSITY`, `HEMI_INTENSITY` and
   `ATMOSPHERE_GLSL` from `TIME`), so a change reloads like a preset. `timeofday.js` decides
