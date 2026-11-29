@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { pickQuality, saveQuality } from './quality.js';
-import { redwoodThrottle } from './controls.js';
+import { redwoodThrottle, REDWOOD_CHOICES } from './controls.js';
 import { Environment, installShaderPatches, shared } from './world/env.js';
 import { Terrain, makeTerrainMaterial, GROUND_LAYERS } from './world/terrain.js';
 import { trailAhead, trailDX, trailX, nearestTrail, placeAt, PLACE_PERIOD } from './world/land.js';
@@ -245,12 +245,37 @@ async function boot() {
   const CONTROLS_KEY = 'tf-controls';
   let controls = 'skyline';
   const easyInput = { thr: 0, steer: 0, jump: false };
+  // Redwood's speed: 10, 15 or 20 mph from the buttons on the left (keys 1 2 3), remembered; 13 mph until picked
+  const MPH_KEY = 'tf-redwood-mph';
+  let redwoodSpeed = 13 * 0.44704;
+  const speedButtons = [...document.querySelectorAll('#speedPick button')];
+  function setRedwoodMph(mph, save = true) {
+    if (!REDWOOD_CHOICES.includes(mph)) return;
+    redwoodSpeed = mph * 0.44704;
+    for (const b of speedButtons) b.classList.toggle('sel', Number(b.dataset.mph) === mph);
+    if (save) {
+      try {
+        localStorage.setItem(MPH_KEY, String(mph));
+      } catch {
+        /* storage may be unavailable */
+      }
+    }
+  }
+  for (const b of speedButtons) b.addEventListener('click', () => (setRedwoodMph(Number(b.dataset.mph)), b.blur()));
+  addEventListener('keydown', (e) => {
+    if (controls === 'redwood' && state === 'riding' && !e.repeat && e.key >= '1' && e.key <= '3') setRedwoodMph(REDWOOD_CHOICES[Number(e.key) - 1]);
+  });
+  try {
+    setRedwoodMph(Number(params.get('mph') ?? localStorage.getItem(MPH_KEY)), false);
+  } catch {
+    /* storage may be unavailable */
+  }
   /** What the board is given this step: the player's input as it is (Skyline), or with the speed held (Redwood). */
   function drive() {
     if (controls !== 'redwood') return input;
     easyInput.steer = input.steer;
     easyInput.jump = input.jump;
-    easyInput.thr = redwoodThrottle(sim.v);
+    easyInput.thr = redwoodThrottle(sim.v, redwoodSpeed);
     return easyInput;
   }
   const controlButtons = [...document.querySelectorAll('#controlsPick button')];
@@ -406,7 +431,7 @@ async function boot() {
     if (state === 'riding' || pendingRiders > 0) return;
     if (state === 'menu') {
       chatter.event({ type: 'start' });
-      if (controls === 'redwood') hud.toast('Redwood (Easy): 13 mph, just steer and jump', 2800);
+      if (controls === 'redwood') hud.toast(`Redwood (Easy): ${Math.round(redwoodSpeed / 0.44704)} mph, just steer and jump · pick 10 / 15 / 20 on the left`, 3200);
     }
     state = 'riding';
     document.body.classList.add('riding'); // shows the touch jump button

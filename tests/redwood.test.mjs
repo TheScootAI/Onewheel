@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { BoardSim } from '../src/rider/physics.js';
-import { REDWOOD_MPH, REDWOOD_SPEED, redwoodThrottle } from '../src/controls.js';
+import { REDWOOD_MPH, REDWOOD_SPEED, REDWOOD_CHOICES, redwoodThrottle } from '../src/controls.js';
 import { autopilotSteer, DT, MPH } from './helpers.mjs';
 
 test('Redwood is 13 mph, well under pushback', () => {
@@ -31,5 +31,16 @@ test('from a standstill it reaches 13 mph and holds it over hills, with steering
     assert.equal(sim.crashed, false, `start ${start}: crashed (${sim.crashCause})`);
     assert.ok(reached !== null && reached < 8, `start ${start}: reached 13 mph after ${reached}`);
     assert.ok(worst * MPH < 3, `start ${start}: strayed ${(worst * MPH).toFixed(1)} mph from 13`);
+  }
+});
+
+test('the picker speeds 10, 15 and 20 mph are held, 20 still under pushback', () => {
+  for (const mph of REDWOOD_CHOICES) {
+    const target = mph * 0.44704;
+    const sim = new BoardSim([], 100);
+    sim.obstacles = false;
+    for (let t = 0; t < 40 && !sim.crashed; t += DT) sim.step(DT, { thr: redwoodThrottle(sim.v, target), steer: autopilotSteer(sim), jump: false });
+    assert.equal(sim.crashed, false, `${mph} mph: crashed (${sim.crashCause})`);
+    assert.ok(Math.abs(sim.v - target) * MPH < 2, `${mph} mph: held ${(sim.v * MPH).toFixed(1)}`);
   }
 });

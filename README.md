@@ -316,3 +316,5 @@ Tree generation and the bark and leaf photographs come
 from [ez-tree](https://github.com/dgreenheck/ez-tree) by Daniel Greenheck (MIT). Its
 bark textures are from TextureCan and Poly Haven; see
 `node_modules/@dgreenheck/ez-tree/src/lib/assets/bark/README.md`.
+
+In Redwood (Easy) mode, buttons on the left edge pick 10, 15 or 20 mph while riding (keys 1, 2, 3).
