@@ -11,7 +11,7 @@ Play it: https://thescootai.github.io/Onewheel/ (once GitHub Pages is enabled, s
 ```bash
 npm install
 npm run dev      # http://localhost:5173
-npm test         # headless tests: ride feel, steering, jumps, ragdoll, friends, voices, world, mountains, landmarks, warning signs (5 to 8 seconds)
+npm test         # headless tests: ride feel, steering, jumps, steep drops, ragdoll, friends, voices, world, mountains, landmarks, warning signs (about 12 seconds)
 npm run build    # static site in dist/
 ```
 
@@ -95,6 +95,15 @@ Four signs in the same style by the start line teach the controls as you roll pa
 (up to go, down to brake), STEER, JUMP, and then BONK a few metres before the first rock on the
 trail: press jump just as the wheel meets a rock or root to pop over it.
 
+### Steep drops
+
+Every kilometre or so of ordinary trail (never on a mountain or beside water) the tread climbs
+gently, runs level for a few metres and then falls away down a steep chute: about 2 m in 6 m,
+30 degrees at its steepest, easing out into a hollow at the bottom. A brown STEEP DROP sign
+stands about 26 m before the lip, and a stake stands either side of the lip itself. Roll in slowly and the wheel stays on the ground all the way
+down. Carry speed and the lip throws you into the air: it lands, hard, even flat out, but hop
+off the lip at speed and you will most likely eat it. The first is about 350 m in.
+
 Leaves, boughs, bushes, ferns and grass bend out of the way as you ride through them and
 spring back behind you.
 
@@ -103,6 +112,15 @@ spring back behind you.
 Pick **Controls** on the title screen. **Skyline (Advanced)** is the full set: lean for speed
 (left stick, W/S), steer, jump. **Redwood (Easy)** holds 13 mph for you and all you do is
 steer and jump; the speed controls go away. Your choice is remembered.
+
+### Workshop
+
+**Workshop**, beside Ride on the title screen (or from the pause screen), opens a garage with
+your board up on the workbench, resting on its tail bumper the way a Onewheel sits when nobody
+is on it. Drag to look round it. Pick the colour of the **rail guards** (Rider keeps your
+character's own colour, and follows a change of rider) and of the **bumpers** (black by
+default); the board changes as you tap, and the ride uses it. Reset puts both back. Only your
+own board changes: friends keep theirs. The choice is remembered. Back (or Esc) returns.
 
 ### Stance
 
@@ -162,6 +180,13 @@ have got ahead they ease off for you to catch up, or pull over beside the trail 
 eases off by itself, a few metres, so you can get in front for a bit. They stop and wait when you
 stop, and ride back to you when you wipe out. Now and then one of them comes off too: wait
 for them, or carry on and they will get up, chase you hard and take the front again.
+
+At a steep drop the friends in front pull up at the lip, one behind the other at the edges of
+the trail, and stand there looking down it. Ride between them and drop in, and they follow
+you down. Stop with them and everybody stands there; after six to ten seconds one of them
+rolls in, then the other, and they wait for you at the bottom. They have something to say
+about it ("Whoa. That's sketchy." "After you, partner." "Okay okay. Dropping in!"), and a cheer
+if you send it first.
 
 They talk, too, in Onewheel lingo: a "Yard sale!" or "Snail bail!" when you come off, "Send it!"
 after big air, "Nice bonk!" on a clean bonk, a warning when you are deep in pushback, and a
@@ -231,7 +256,8 @@ an Android phone or through a gamepad's rumble (iPhone Safari lets no web page v
   water tower) from stretched boxes and cylinders baked into a few meshes each, with a fog of
   their own so a TV tower shows over the trees from half a kilometre and more. `land.js` decides where
   they stand and what is solid (`trailLandmarks`, `landmarkCollide`).
-- `signs.js` draws the warning signs before sharp bends and the four tutorial signs by the
+- `signs.js` draws the warning signs before sharp bends, the STEEP DROP sign before each steep
+  drop (`trailSteepSigns`) and the four tutorial signs by the
   start line. `land.js` decides where they stand and which way they point (`trailSigns`,
   `tutorialSigns`); the faces are painted on a canvas.
 
@@ -251,6 +277,13 @@ an Android phone or through a gamepad's rumble (iPhone Safari lets no web page v
   throttle and steering follow simple rules (lead, wait, go back to a fallen rider, fall
   off now and then, chase and retake the front). `friends.js` gives each one a board, a
   body and a character.
+
+**Workshop** (`src/workshop.js`, `src/boardstyle.js`)
+
+- Its own three.js scene on the game's renderer, drawn only while it is open: a bench,
+  pegboard, tools and a shop lamp built in code (nothing to download) around the player's
+  board at rest. `boardstyle.js` is the data: palette, defaults, the saved JSON and the
+  colours the board is given.
 - `ragdoll.js` takes over in a wipe-out: every joint becomes a Verlet particle held by
   bone, bracing and joint-limit constraints, colliding with terrain, trunks and rocks.
 - `board.js` and `dust.js` build the board and the tyre dust; `dims.js` holds the
@@ -264,7 +297,7 @@ Sign conventions (which way yaw, lean and steering go) are defined once, at the 
 camera that avoids trunks and terrain), `input.js`, `hud.js`, `audio.js` (all sound is
 synthesised: motor, wind, birdsong, and the tyre's grit on the dirt made grain by grain;
 the one recording is the riders' voices), `chatter.js` (who says what, and when: friends'
-comments and everyone's noises, kept sparse; lines are Suno takes cut into one sprite per
+comments and everyone's noises, kept sparse; lines are Suno and ElevenLabs takes cut into one sprite per
 character by `tools/voices.mjs`; the animals' few sounds are synthesised there too), `post.js` (light shafts, bloom, grade), `quality.js` (presets), `util.js`
 (maths, seeded noise, the world-cell cache).
 

@@ -65,7 +65,7 @@ export const KINDS = {
   onewheel: { weight: 0.25, speed: [11.2, 12.4], group: [1, 2], gap: [7, 10], modes: ['oncoming', 'overtake'], lane: 2.0, latV: 2.4, accel: 2.6, brake: 4.5, grip: [2.9, 7.5], label: 'Onewheeler' },
   kids: { weight: 0.15, speed: [3.2, 5.5], group: [3, 5], gap: [1.7, 2.8], modes: ['oncoming', 'ahead', 'overtake'], lane: 2.05, latV: 1.4, accel: 1.5, brake: 3.5, grip: [1.9, 4.5], label: 'Kid' },
   // a park ranger standing by the trail (not from the director: placed in the world, see postAt)
-  ranger: { weight: 0, speed: [0, 0], group: [1, 1], gap: [0, 0], modes: ['post'], lane: 2.9, latV: 0.8, accel: 1, brake: 3, grip: null, label: 'Ranger' },
+  ranger: { weight: 0, speed: [0, 0], group: [1, 1], gap: [0, 0], modes: ['post'], lane: 2.9, latV: 0.8, accel: 1, brake: 3, grip: null, label: 'Park ranger' }, // (not 'Ranger': that is a rider)
 };
 export const KIND_NAMES = Object.keys(KINDS);
 export const P_KAREN = 0.25; // of hiker groups, led by one who will tell you off
@@ -321,7 +321,7 @@ export class Passersby {
       R[i] = { x: r.x, z: r.z, s: _a.s, d: _a.d, vs: (r.vx * dx + r.vz) * inv, player: i === 0 };
     }
     // the director
-    if (riding && this.enabled) {
+    if (riding && this.enabled && R[0].s >= this.start) { // (the clock starts once the tutorial stretch is behind)
       this.timer -= dt;
       if (this.timer <= 0) {
         if (this.moving < MAX_ALIVE && this._spawn(R)) this.timer = this._next();

@@ -20,9 +20,11 @@
 //   return   the player is down: turn round, ride back along the trail, stop beside them
 //   wait     a long way ahead of a slow player: pulled over beside the tread, waiting for them
 //   down     wiped out; stays down DOWN_TIME, then gets back on where it fell
+//   ponder   out in front and coming to a steep drop (land.js trailSteepDrops): pull up short of
+//            the lip, to one side of the tread, and stand there thinking about it (see _ponder)
 
-import { aimOffset, BoardSim, steerToward, trailAim, trailSpeed } from './physics.js';
-import { nearestTrail, trailAhead, trailCurvature, trailDX, trailLength, trailX, waterAt } from '../world/land.js';
+import { aimOffset, BoardSim, steerToward, trailAim, trailSpeed, V_ROLL } from './physics.js';
+import { nearestTrail, steepAhead, trailAhead, trailCurvature, trailDX, trailLength, trailX, waterAt } from '../world/land.js';
 import { clamp, makeRng, smoothstep, wrapAngle } from '../util.js';
 
 const DOWN_TIME = 3.6; // s on the ground after a fall
@@ -49,6 +51,22 @@ const WAIT_GAP = [100, 150]; // m ahead at which a friend pulls over to wait
 const WAIT_UNTIL = 16; // m: the player has arrived, off we go
 const WAIT_SIDE = 2.4; // m off the centre line a waiting friend stands
 const TOO_FAR = 420; // m of trail from the player: put the buddy back where it belongs, out of sight
+// --- steep drops: stopping at the lip to think about it (the owner: "there should be some spots
+// where the other riders come to a stop at and contemplate going forward because the drop is so
+// steep. Always a fun time.")
+const PONDER_SEARCH = 70; // m of trail parameter before a lip that a leading friend starts to think about it
+const PONDER_AHEAD = 22; // m further ahead of the player than usual it gets on the way there, to be standing when they arrive
+const PONDER_BOOST = 3; // m/s faster than the player at most, getting there
+const PONDER_HOLD = 2.6; // m of trail short of the lip that the first one stops
+const PONDER_QUEUE = 3.6; // m behind that for one who finds a friend already standing there
+const PONDER_SIDE = 0.9; // m off the centre line, on its own side: the player can ride between and past. (No further: a solid rock may
+// reach to 1.25 m from the line and a trunk to 1.35, and a board is 0.2 m of collider)
+const PONDER_BRAKE = 2.4; // m/s^2 pulling up
+const PONDER_TIME = [6, 10]; // s of standing at the front before rolling in alone
+const PONDER_FRONT = 2.2; // s at the front at the least (one who queued does not go the moment the other has)
+const PONDER_AFTER = [0.9, 2.3]; // s after the player has dropped in that the first, and the second, follow
+const PONDER_SEEN = 25; // m: the player is this close before the standing-about is timed
+const P_BAIL = 0.12; // now and then one loses their nerve and stands there about twice as long
 
 const _b = { s: 0, d: 0 };
 const _p = { s: 0, d: 0 };
@@ -84,6 +102,13 @@ export class Buddy {
     this.rng = makeRng(977 + index * 131);
     this.nextFall = this._fallIn();
     this.yieldIn = this._yieldEvery();
+    // steep drops (see _ponder): null, or { drop, phase: 'approach' | 'wait' | 'go', t, why, ... }
+    this.ponder = null;
+    this.thinks = true; // false: rides every steep drop without stopping (tests of other things)
+    this.mates = []; // the other buddies on the ride, to queue behind at a lip (friends.js sets it)
+    this.index = index;
+    this.s = 0; // trail parameter, as of the last step
+    this.prng = makeRng(4441 + index * 77); // its own stream: thinking must not move the falls and the easing off
     this.easeGap = this._pick(EASE_GAP);
     this.waitGap = this._pick(WAIT_GAP);
     this.input = { thr: 0, steer: 0, jump: false };
@@ -120,6 +145,7 @@ export class Buddy {
     this.oblivious = false;
     this.waiting = false;
     this.gap = this.lead;
+    this.ponder = null;
     if (this.onUp) this.onUp();
   }
 
@@ -132,6 +158,7 @@ export class Buddy {
     const sim = this.sim;
     const inp = this.input;
     if (this.state === 'down') {
+      this.ponder = null;
       inp.thr = inp.steer = 0;
       sim.step(dt, inp);
       this.down -= dt;
@@ -146,6 +173,7 @@ export class Buddy {
     this.age += dt;
     nearestTrail(sim.x, sim.z, _b);
     nearestTrail(player.x, player.z, _p);
+    this.s = _b.s;
     const gap = (this.gap = trailLength(_p.s, _b.s));
     if (Math.abs(gap) > TOO_FAR) return this.place(player);
     const pv = Math.abs(player.v);
@@ -156,6 +184,7 @@ export class Buddy {
     if (player.crashed) {
       // come to them: back down the trail (or up it, if we were behind) and stop alongside
       this.state = 'return';
+      this.ponder = null;
       // (measured in metres on the ground: the trail parameter is z, which under-reads on a diagonal)
       // The fallen rider is rarely where the board stopped: go to the rider, and never over them.
       const far = Math.hypot(sim.x - body.x, sim.z - body.z);
@@ -173,7 +202,7 @@ export class Buddy {
       // other riders should just slow a bit here and there to let me get in front"): it is the follow
       // behaviour below, started on purpose while still ahead.
       if (this.yieldT > 0) this.yieldT -= dt;
-      else if (this.state === 'lead' && pv > 4 && gap > 1 && gap < 25) {
+      else if (this.state === 'lead' && pv > 4 && gap > 1 && gap < 25 && !this.ponder) {
         this.yieldIn -= dt;
         if (this.yieldIn <= 0) {
           this.yieldIn = this._yieldEvery();
@@ -224,12 +253,15 @@ export class Buddy {
         if (pv < 0.4 && gap > -this.follow - 1.5) want = 0; // they stopped: so do we
       } else if (pv < 0.4 && err > -1.5) want = 0; // a stopped player is waited for
       want = clamp(Math.min(want, trailSpeed(_b.s)), 0, V_MAX); // slow for the hairpins ahead
+      want = this._ponder(dt, gap, pv, want); // ... and stop to look at a steep drop
     }
     // steer at the aim point, keeping to our side of the tread
     const dx = trailDX(aimS);
     const inv = 1 / Math.sqrt(1 + dx * dx);
     // (in a hairpin they close in on the centre line: the tread is narrow and the bend is tight)
-    const side = this.state === 'wait' ? Math.sign(this.side) * WAIT_SIDE : (this.side + 0.2 * Math.sin(aimS / 7 + this.phase)) * (1 - 0.7 * smoothstep(1 / 22, 1 / 9, Math.max(trailCurvature(_b.s), trailCurvature(aimS))));
+    let side = this.state === 'wait' ? Math.sign(this.side) * WAIT_SIDE : (this.side + 0.2 * Math.sin(aimS / 7 + this.phase)) * (1 - 0.7 * smoothstep(1 / 22, 1 / 9, Math.max(trailCurvature(_b.s), trailCurvature(aimS))));
+    // pulling up at a steep drop: over to our own edge of the tread, out of the player's way
+    if (this.ponder && this.ponder.phase !== 'go') side += (Math.sign(this.side) * PONDER_SIDE - side) * this.ponder.aside;
     const ax = trailX(aimS) + inv * (side + cut);
     const az = aimS - dx * inv * (side + cut);
     const yawErr = wrapAngle(Math.atan2(ax - sim.x, az - sim.z) - sim.yaw);
@@ -242,13 +274,84 @@ export class Buddy {
     this._drive(dt, want);
 
     // everybody comes off sometimes
-    if (this.state !== 'return' && sim.grounded && sim.v > 4.5) {
+    if (this.state !== 'return' && !this.ponder && sim.grounded && sim.v > 4.5) {
       this.nextFall -= dt;
       if (this.nextFall <= 0) {
         this.nextFall = this._fallIn();
         if (waterAt(sim.x, sim.z) > 8) sim.crash(this.rng() < 0.5 ? 'nosedive' : 'rock');
       }
     }
+  }
+
+  /**
+   * Steep drops. A friend who is leading (the player is behind and coming) does not just ride
+   * off one: from PONDER_SEARCH back it gets a little further ahead, pulls up PONDER_HOLD short
+   * of the lip at its own edge of the tread, and stands there (state 'ponder', phase 'wait').
+   * One who arrives to find a friend already standing queues PONDER_QUEUE behind. Then:
+   *   * the player rides past and over the lip: they follow, the first after PONDER_AFTER[0] s,
+   *     the second after PONDER_AFTER[1] (why = 'after');
+   *   * nobody goes: after PONDER_TIME s at the front (about twice that for one in P_BAIL who
+   *     has lost their nerve) it rolls in alone at V_ROLL and waits at the bottom as it would
+   *     anywhere (why = 'alone'); the one behind moves up and does the same;
+   *   * the player pulls up beside them: nothing changes, everybody stands and looks at it.
+   * A friend who is behind the player, chasing, or coming back to them never stops: it rolls
+   * the drop at V_ROLL like the autopilot (physics.js steepSpeed). No planned falls and no
+   * easing off while any of this is going on. Returns the speed to ride at.
+   */
+  _ponder(dt, gap, pv, want) {
+    let p = this.ponder;
+    const d = this.thinks ? steepAhead(_b.s, PONDER_SEARCH) : null;
+    if (!d || (p && p.drop !== d)) p = this.ponder = null;
+    if (!d) return want;
+    const toLip = _b.s <= d.s ? trailLength(_b.s, d.s) : -trailLength(d.s, _b.s);
+    if (!p) {
+      // only one who is out in front of a rider who is coming, and still short of the lip
+      if (!(this.state === 'lead' && gap > 0 && toLip > PONDER_HOLD + 4)) return want;
+      const r = this.prng;
+      p = this.ponder = { drop: d, phase: 'approach', t: 0, front: 0, after: 0, aside: 0, straight: 0, second: false, why: '', bail: r() < P_BAIL, wait: PONDER_TIME[0] + r() * (PONDER_TIME[1] - PONDER_TIME[0]) };
+      if (p.bail) p.wait *= 1.8;
+    }
+    // (one that has pulled over to wait for a slow player, far behind, stays pulled over: `wait` wins until they arrive)
+    if (this.waiting && p.phase === 'approach') return want;
+    this.state = 'ponder';
+    if (p.phase === 'go') {
+      if (toLip < -(d.len + 5)) this.ponder = null; // down and clear of the landing: an ordinary friend again
+      return Math.max(Math.min(want, V_ROLL + 1), V_ROLL);
+    }
+    // a friend already thinking about it, further on than us: queue behind
+    const queued = this.mates.some((m) => m.ponder && m.ponder.drop === d && m.ponder.phase !== 'go' && m.s > _b.s);
+    const toStop = toLip - PONDER_HOLD - (queued ? PONDER_QUEUE : 0);
+    p.aside = 1 - smoothstep(4, 22, toStop);
+    const playerPast = _p.s > d.s;
+    if (p.phase === 'approach') {
+      // the player came by before we had even stopped: no scene, just follow them down
+      if (gap < 0) {
+        this.ponder = null;
+        this.state = 'follow';
+        return want;
+      }
+      // (on the straights only: faster through a bend, or out of one, runs wide)
+      p.straight = trailCurvature(_b.s) < 1 / 18 ? p.straight + dt : 0;
+      if (pv > 1 && p.straight > 1) want = Math.max(want, Math.min(V_MAX, trailSpeed(_b.s), pv + clamp((this.lead + PONDER_AHEAD - gap) * 0.55, 0, PONDER_BOOST)));
+      want = Math.min(want, Math.sqrt(2 * PONDER_BRAKE * Math.max(0, toStop - 0.25)));
+      if (toStop < 0.6 && Math.abs(this.sim.v) < 0.5) p.phase = 'wait';
+      return want;
+    }
+    // standing there. (Creep up if the one in front has gone.)
+    // (the clock runs only once the player is near enough to see it: a friend with a pace of its own
+    // may be standing here long before a slow player comes round the bend, and waits for them)
+    if (gap < PONDER_SEEN || playerPast) p.t += dt;
+    if (!queued && toStop < 1) p.front += dt;
+    if (queued) p.second = true; // (it stays the second to go after the one in front has gone)
+    if (playerPast) {
+      p.after += dt;
+      if (p.after > PONDER_AFTER[p.second ? 1 : 0]) p.why = 'after';
+    } else if (!queued && p.front > PONDER_FRONT && p.t > p.wait) p.why = 'alone';
+    if (p.why) {
+      p.phase = 'go';
+      return V_ROLL;
+    }
+    return toStop > 0.5 ? Math.min(1.6, Math.sqrt(2 * PONDER_BRAKE * (toStop - 0.25))) : 0;
   }
 
   /** Lean for a target speed, and step. */

@@ -18,6 +18,7 @@
 //     container: run tools/soundlevel.cjs when changing the mix.
 
 import { clamp } from './util.js';
+import { onDeck } from './world/land.js';
 
 const LEVEL = 2.4; // master gain
 const VOICE_RMS = 0.11; // speech loudness before the master gain (the owner: "the voices need to be louder"; the riding bed also ducks under a line)
@@ -139,6 +140,8 @@ const PASSER_SOUNDS = {
   shout: { vol: 0.08, range: 50, top: 3000, gap: 3 },
   scold: { vol: 0.075, range: 45, top: 3400, gap: 3 },
 };
+
+const PLANK_PITCH = 0.42; // m between plank joints on a bridge deck (sound only)
 
 export class Sound {
   constructor() {
@@ -435,6 +438,7 @@ export class Sound {
     set(this.bed.g.gain, 0.004 + 0.03 * gust * gust, 0.8);
 
     this._warn(sim, t);
+    this._planks(sim, dt, t);
 
     this.birdTimer -= dt;
     if (this.birdTimer <= 0) {
@@ -786,6 +790,49 @@ export class Sound {
       ding(0.16, f, 0.8);
     }
     return true;
+  }
+
+  /**
+   * Going over a wooden bridge (the owner: "Thump Thump Thump Thump Thump real fast"): one hollow
+   * thump each time the wheel crosses a plank, so the rate follows the speed (a plank every 0.42 m:
+   * about 14 a second at 13 mph). Short lowpassed noise knock plus a quick falling sine for the
+   * hollow body, each a little different. Quiet under a grit that cuts out on the deck.
+   */
+  _planks(sim, dt, t) {
+    const sp = Math.abs(sim.v);
+    if (!sim.grounded || sim.crashed || sp < 0.8 || !onDeck(sim.x, sim.z)) {
+      this.plankPhase = 0;
+      return;
+    }
+    this.plankPhase = (this.plankPhase || 0) + (sp * dt) / PLANK_PITCH;
+    let n = Math.floor(this.plankPhase);
+    this.plankPhase -= n;
+    n = Math.min(n, 3); // a long frame must not burst
+    const ctx = this.ctx;
+    for (let i = 0; i < n; i++) {
+      const at = t + ((i + 1) / (n + 1)) * Math.min(dt, 0.05);
+      const vol = clamp(0.05 + sp * 0.006, 0.05, 0.13) * (0.8 + Math.random() * 0.4);
+      const src = ctx.createBufferSource();
+      src.buffer = this.noiseBuf;
+      const f = ctx.createBiquadFilter();
+      f.type = 'bandpass';
+      f.frequency.value = 520 + Math.random() * 260;
+      f.Q.value = 1.1;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(vol, at);
+      g.gain.exponentialRampToValueAtTime(0.0001, at + 0.06);
+      src.connect(f).connect(g).connect(this.master);
+      src.start(at, Math.random() * 2, 0.08);
+      const o = ctx.createOscillator();
+      const og = ctx.createGain();
+      o.frequency.setValueAtTime(150 + Math.random() * 40, at);
+      o.frequency.exponentialRampToValueAtTime(70, at + 0.07);
+      og.gain.setValueAtTime(vol * 0.9, at);
+      og.gain.exponentialRampToValueAtTime(0.0001, at + 0.09);
+      o.connect(og).connect(this.master);
+      o.start(at);
+      o.stop(at + 0.1);
+    }
   }
 
   _burst(freq, dur, vol, type = 'lowpass') {

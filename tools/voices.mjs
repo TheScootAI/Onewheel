@@ -13,6 +13,9 @@
 // (the alignment's `words` array, the whole alignment response, or a [start, end] pair per line
 // taken from it: a line starts at the token that holds its first word and ends with its last).
 // Needs ffmpeg.
+// Later takes are ElevenLabs (eleven_v4): Pixie, Ranger and HowLau throughout, and every character's
+// continuation take (lines 22 on, MORE below). Their [start, end] pairs come from
+// tools/voices_align_el.mjs, which snaps the cuts to the audio.
 // To change a line: edit SCRIPTS, generate that character's take again, download it, save its
 // alignment, and run this. The order of lines must stay the order of EVENTS.
 
@@ -34,7 +37,42 @@ export const EVENTS = [
   'ouch', 'ouch',
   'hup', 'hup',
   'whoo',
+  // --- a continuation take (2026-11-29, ElevenLabs eleven_v4): one generation per character with
+  // these six lines, appended after the 22 above so their offsets in the sprite do not move
+  'slowpoke', 'slowpoke', // a friend pulled over a long way ahead, and the player has caught up
+  'dropWait', 'dropWait', // standing at the lip of a steep drop (the second about 5 s later)
+  'dropGo', // rolling in at last, alone
+  'dropCheer', // the player dropped in first
 ];
+
+// ElevenLabs voice of each character's continuation take (lines 22 on). The first 22 lines of
+// michelle, trooper, gent, rootbeer, bolt and mannequin are Suno takes, so for them this is a
+// different voice picked to suit (Suno downloads had run out); pixie, ranger and howlau are the
+// same voice throughout.
+export const EL_VOICES = {
+  michelle: 'Lana - Young & Lively (0zj1iWvloMkAXydIFsJR)',
+  trooper: 'Sigma Centauri - AI Robot (bAq8AI9QURijOtmeFFqT)',
+  gent: 'Timothy Pemberton Smythe - British Posh (qkG6pQFWpZTnYnoQZGFs)',
+  rootbeer: 'Mason Reed - Warm, Deep, Grounded and Smooth (8PwhAQYisogJcn6egCE6)',
+  bolt: 'Retro Robot (ZEcx3Wdpj4EvM8PltzHY)',
+  ranger: 'Steven - Calm & Confident (jfFeCDuL9WXiM0ttVy4l)',
+  pixie: 'Candy - Girly and Sweet (Nggzl2QAXh3OijoXD116)',
+  howlau: 'Mike Deez (Rg4XV3qXKlY47ziGnBjL)',
+  mannequin: 'Jerry B. - California Surfer Dude (rHWSYoq8UlV0YIBKMryp)',
+};
+
+/** The six continuation lines of each character, in EVENTS order (slowpoke x2, dropWait x2, dropGo, dropCheer). */
+const MORE = {
+  michelle: ['Finally! Took you long enough!', 'Hey, I waited forever!', 'Whoa. That is steep.', 'You go first?', 'Okay. Dropping in!', 'Yes! You sent it!'],
+  trooper: ['Slow rider detected. Finally.', 'Waiting complete. Resuming ride.', 'Steep drop. Calculating.', 'Calculation says you go first.', 'Dropping in. Goodbye.', 'You sent it. Impressive.'],
+  gent: ['Ah, there you are at last!', 'Dawdling again, old sport?', 'Good heavens, that is steep.', 'After you, old bean.', 'Right then. Dropping in!', 'Bravo! Full send, old chap!'],
+  rootbeer: ['There you are! Took your time!', 'Hey, nice of you to show up!', "Whoa. That's sketchy.", 'You first, buddy.', 'Okay. Here goes nothing!', 'Yeah! Full send!'],
+  bolt: ['Slow rider located! Hello!', "Waiting mode complete! Let's roll!", 'Whoa! Steepness off the charts!', 'You first, friend?', 'Dropping in! Here I go!', 'You sent it! Amazing!'],
+  ranger: ['Well, look who finally showed up.', 'Took your sweet time, partner.', "Whoa. That's a steep one.", 'After you, partner.', 'Alright. Here I go.', "Now that's a full send!"],
+  pixie: ['Finally! Hi, speedy!', "I've been waiting forever!", "Yikes! That's so steep!", 'You go first? Please?', 'Okay okay. Dropping in!', 'Yay! You sent it!'],
+  howlau: ['There you are, my man!', 'Took your time, huh?', "Whoa. That's kinda sketchy.", 'After you, buddy.', 'Alright. Dropping in!', 'Yeah! Full send, my man!'],
+  mannequin: ['Dude, finally! You made it!', 'Bro, I grew a beard waiting!', "Whoa. That's gnarly steep.", 'You first, bro.', 'Okay okay. Dropping in!', 'Sick! You sent it, dude!'],
+};
 
 /** What each character says, and the style the take was generated with. */
 export const SCRIPTS = {
@@ -59,11 +97,11 @@ export const SCRIPTS = {
     lines: ['Whoa! Nosedive detected! Are you okay?', 'Yard sale! Parts everywhere!', 'Recalibrate and float on, friend!', 'Snail bail! Velocity was insufficient!', 'Splash! Water is not rated for this board!', "Ow! Sensors say I'm fine!", 'Ate it! Ran with the devil, and lost!', 'Bonk detected! Excellent!', 'Bollie! Perfect execution!', 'Bonk!', 'Send it!', 'Maximum float achieved!', "You're sending it! Go, go, go!", 'You lead! I will follow!', 'Wait for me! Rolling!', 'Pushback! Ease off the nose!', "Let's float!", 'Oof!', 'Bzzt!', 'Hup!', 'Hah!', 'Woo-hoo!'],
   },
   ranger: {
-    style: 'gravelly weathered older man, calm western drawl, park ranger (not yet recorded: Suno ran out of downloads)',
+    style: 'gravelly weathered older man, calm western drawl, park ranger (ElevenLabs "Steven - Calm & Confident", eleven_v4)',
     lines: ['Whoa there, nosedive! You alright, partner?', "That's a yard sale if I ever saw one.", 'Dust yourself off. Float on.', 'Snail bail. Happens to the best of us.', "Well, that's a swim. Trail's over thataway.", "Ow. I'm alright, I'm alright.", "Ate it. Should've seen that coming.", 'Nice bonk.', 'Clean bollie, partner.', 'Bonk!', 'Send it.', "Now that's some air.", 'Look at you go. Send it, partner.', "Go on ahead, I'll follow.", "Hold up, I'm coming!", 'Feel that pushback? Ease off.', "Let's ride.", 'Oof.', 'Ugh.', 'Hup!', 'Hah!', 'Yee-haw!'],
   },
   pixie: {
-    style: 'bubbly excitable young girl, high pitched, sparkly, giggly (ElevenLabs "Candy - Girly and Sweet", eleven_v4; not yet cut)',
+    style: 'bubbly excitable young girl, high pitched, sparkly, giggly (ElevenLabs "Candy - Girly and Sweet", eleven_v4)',
     lines: ['Oh no, nosedive! Are you okay?!', 'Yard sale! Whoopsie!', "Shake it off, float on, you've got this!", 'Snail bail! It happens to everyone!', "Splash! That's not the trail, silly!", "Ow! I'm okay, I'm okay!", 'Ate it! On purpose, totally!', 'Nice bonk!', 'Ooh, so clean! Bollie!', 'Bonk!', 'Send it!', 'So much air! So floaty!', 'Look at you! Go, go, go!', 'Okay, you lead, speedy!', 'Wait for me!', 'Pushback, pushback! Ease off!', "Let's float!", 'Eep!', 'Ow!', 'Hup!', 'Hehe!', 'Wheee!'],
   },
   howlau: {
@@ -75,6 +113,7 @@ export const SCRIPTS = {
     lines: ['Nosedive! Dude, you okay?', 'Total yard sale, bro!', "Ooh, that's gonna leave a mark.", 'Snail bail! Classic.', "Splash! Swimming's not on the menu, man.", "Ugh! I'm good, I'm good!", "Ate it! Fangs would've saved me.", 'Nice bonk, dude!', 'Sick bollie!', 'Bonk!', 'Send it!', 'Huge air, bro!', "Oh, you're sending it! Go!", 'Okay okay, you lead, hotshot!', "Hold up! I'm coming!", 'Pushback, man! Ease off the nose!', "Let's shred!", 'Oof!', 'Agh!', 'Hup!', 'Hyah!', 'Yeeehaw!'],
   },
 };
+for (const [name, more] of Object.entries(MORE)) SCRIPTS[name].lines.push(...more);
 
 // The owner: "I feel the mannequin voice and the trooper voices are reversed. Switch them." The
 // takes were recorded under the other name, so the Trooper now speaks the deadpan robot's lines (take

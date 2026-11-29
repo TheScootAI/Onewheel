@@ -114,6 +114,23 @@ Recipes:
 - **Tutorial signs**: `L.tutorialSigns()` (LEAN, STEER, JUMP, BONK, 32 m of trail apart: see `L.tutorialSigns()[i].s`); start a run
   about 8 m before a sign (`?z=<s - 8>`) and `t.run(0.6, { speed: 2.5 })` to see it from the chase
   camera. `L.tutorialRock()` is the rock the BONK sign is for (the fourth on the tread, s 114.9).
+- **Workshop**: `t.workshop.open()` switches to it and draws one frame (it returns the resting
+  pose found: `{ angle, touches, gap }`, expect the bumper touching at about 0.31 rad);
+  `t.workshop.setRail('#8fdc2a')` (or `'character'`), `t.workshop.setBumper('#ff7a1a')` and
+  `t.workshop.orbit(yaw, pitch)` (yaw 0 is straight in front, +-1.2 at most) each draw a frame
+  too, so they work with the loop stopped by `?frames=3`. Colours must be palette hexes
+  (`PALETTE` in `boardstyle.js`). `t.workshop.style` and `.state` read back; `.close()` returns.
+  These save to `tf-board` like a real pick: clear it afterwards
+  (`localStorage.removeItem('tf-board')`) if other shots should show the default board.
+  Check 844 x 390 and 874 x 292: the panel must not clip.
+- **Steep drops**: `L.trailSteepDrops(z0, z1)` lists them (`s` the lip, `h`, `len`, `end`, `heading`):
+  s 353, 1345, 2447, 3253. Friends at the lip: `const d = L.trailSteepDrops(0, 2000)[0];
+  t.sim.reset(d.s - 75); t.friends.place(t.sim); t.chase.snap(t.sim);` then step
+  `t.run(0.1, { speed: 6, render: false })` until `t.sim.z > d.s - 16` and `t.run(3, { speed: 0 })`:
+  both should be standing (`slot.buddy.ponder.phase === 'wait'`), 2.4 and 6 m short of the lip,
+  about 0.9 m either side of the centre line. Leave the player stopped for 12 s more and they roll in
+  one after the other. From below: `t.view` from 13 m beyond the lip looking back at it. The
+  autopilot (`speed:`) brakes for the lip like the friends; use `input: { thr, steer: 0 }` to send it.
 - **Wildlife**: `t.wildlife.fauna.active` is who is awake (`species`, `state`, `sub`, `x`, `z`,
   `dr` = metres to the nearest rider); `t.wildlife.stats` is `{ awake, shown }`. The world's own
   are listed by `(await import('/src/world/fauna.js')).faunaBetween(z0, z1, density)` (Low keeps

@@ -10,13 +10,15 @@ import { nearestTrail, trailHeading } from '../src/world/land.js';
 import { autopilotSteer, autopilotThrottle, cruise, DT } from './helpers.mjs';
 
 /** A player on autopilot with two buddies. `speed(t)` is the player's target speed. */
-function group(start, falls = false, yields = false) {
+function group(start, falls = false, yields = false, ponders = false) {
   const player = new BoardSim([], start);
   const buddies = [new Buddy(0), new Buddy(1)];
   for (const b of buddies) {
     b.place(player);
+    b.mates = buddies.filter((o) => o !== b);
     if (!falls) b.nextFall = Infinity;
     if (!yields) b.yieldIn = Infinity;
+    if (!ponders) b.thinks = false; // (stopping to look at a steep drop has its own tests, in steepdrop.test.mjs)
   }
   const run = (seconds, speed, each, body) => {
     for (let t = 0; t < seconds; t += DT) {
@@ -33,7 +35,7 @@ const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 test('buddies ride a little ahead at any speed, one behind the other, and stay on the trail', () => {
   // (a friend has a pace of its own, about 17 to 19 mph: a slower player is ridden away from, see below)
   for (const speed of [3, 7, 10.5]) {
-    const g = group(100);
+    const g = group(1500); // (a stretch with no steep drop in it: everybody slows right down for one)
     g.run(8, speed);
     let minGap = Infinity;
     let maxGap = -Infinity;
