@@ -52,8 +52,8 @@ export const SCRIPTS = {
     lines: ['Whoa, nosedive! You good?', 'Yard sale!', 'Ooh. Shake it off, float on.', 'Snail bail! Happens to everybody.', "Splash! The trail's that way!", "Ow! I'm good, I'm good!", 'Ate it! Totally meant to do that.', 'Nice bonk!', 'Ooh, clean bollie!', 'Bonk!', 'Send it!', 'Huge! So floaty!', 'Okay, I see you! Go, go!', 'Look at you sending it!', 'Hey, wait up!', 'Feel that pushback? Ease off!', "Let's float!", 'Oof!', 'Ow!', 'Hup!', 'Hah!', 'Woohoo!'],
   },
   trooper: {
-    style: 'energetic young man, laid-back skater dude, friendly (vocal_gender male)',
-    lines: ['Nosedive! Dude, you okay?', 'Total yard sale, bro!', "Ooh, that's gonna leave a mark.", 'Snail bail! Classic.', "Splash! Swimming's not on the menu, man.", "Ugh! I'm good, I'm good!", "Ate it! Fangs would've saved me.", 'Nice bonk, dude!', 'Sick bollie!', 'Bonk!', 'Send it!', 'Huge air, bro!', "Oh, you're sending it! Go!", 'Okay okay, you lead, hotshot!', "Hold up! I'm coming!", 'Pushback, man! Ease off the nose!', "Let's shred!", 'Oof!', 'Agh!', 'Hup!', 'Hyah!', 'Yeeehaw!'],
+    style: 'deadpan robotic monotone voice, dry, funny',
+    lines: ['Nosedive detected. Are you functional?', 'Yard sale. Parts everywhere.', 'Recalibrating. Float on.', 'Snail bail. Velocity insufficient.', 'Splash. Water is not a trail.', 'Ow. Systems nominal.', 'I ate it. This unit is fine.', 'Bonk. Excellent.', 'Bollie. Impressive.', 'Bonk.', 'Send it.', 'Maximum float achieved.', 'You are sending it. Go.', 'You may lead. Following.', 'Please wait. I am catching up.', 'Warning. Pushback.', 'Let us float.', 'Oof.', 'Ow.', 'Hup.', 'Hah.', 'Woo. Hoo.'],
   },
   gent: {
     style: 'posh older british gentleman, cheerful, theatrical (vocal_gender male)',
@@ -80,10 +80,15 @@ export const SCRIPTS = {
     lines: ['Whoa, nosedive! You good, buddy?', 'Ha! Yard sale!', 'Shake it off, float on.', "Snail bail! We've all done it.", "Splash! Trail's that way, my friend.", 'Ow! All good, all good!', 'Ate it. Totally meant to do that.', 'Nice bonk!', 'Clean bollie, my man!', 'Bonk!', 'Send it!', "Now that's some air!", 'Look at you go! Send it!', 'Alright, you lead for a bit.', "Hold up, I'm coming!", 'Pushback! Ease off the nose.', "Let's float!", 'Oof!', 'Ugh!', 'Hup!', 'Hah!', 'Woo-hoo!'],
   },
   mannequin: {
-    style: 'deadpan robotic monotone voice, dry, funny',
-    lines: ['Nosedive detected. Are you functional?', 'Yard sale. Parts everywhere.', 'Recalibrating. Float on.', 'Snail bail. Velocity insufficient.', 'Splash. Water is not a trail.', 'Ow. Systems nominal.', 'I ate it. This unit is fine.', 'Bonk. Excellent.', 'Bollie. Impressive.', 'Bonk.', 'Send it.', 'Maximum float achieved.', 'You are sending it. Go.', 'You may lead. Following.', 'Please wait. I am catching up.', 'Warning. Pushback.', 'Let us float.', 'Oof.', 'Ow.', 'Hup.', 'Hah.', 'Woo. Hoo.'],
+    style: 'energetic young man, laid-back skater dude, friendly (vocal_gender male)',
+    lines: ['Nosedive! Dude, you okay?', 'Total yard sale, bro!', "Ooh, that's gonna leave a mark.", 'Snail bail! Classic.', "Splash! Swimming's not on the menu, man.", "Ugh! I'm good, I'm good!", "Ate it! Fangs would've saved me.", 'Nice bonk, dude!', 'Sick bollie!', 'Bonk!', 'Send it!', 'Huge air, bro!', "Oh, you're sending it! Go!", 'Okay okay, you lead, hotshot!', "Hold up! I'm coming!", 'Pushback, man! Ease off the nose!', "Let's shred!", 'Oof!', 'Agh!', 'Hup!', 'Hyah!', 'Yeeehaw!'],
   },
 };
+
+// The owner: "I feel the mannequin voice and the trooper voices are reversed. Switch them." The
+// takes were recorded under the other name, so the Trooper now speaks the deadpan robot's lines (take
+// files mannequin.*) and the Mannequin the skater's (take files trooper.*).
+const TAKES = { trooper: 'mannequin', mannequin: 'trooper' };
 
 const SR = 44100;
 const GAP = 0.2; // s of silence between lines in the sprite
@@ -156,10 +161,11 @@ function decode(file) {
 
 function build(dir, name, out) {
   const s = SCRIPTS[name];
+  const take = TAKES[name] ?? name; // the take files' prefix
   // A character's lines may come from several takes, in order: <name>.mp3, <name>.2.mp3, ...
   // (a slow voice can run past the length Suno allows, and the rest is generated again)
   const lines = [];
-  for (let k = 1, base = name; existsSync(join(dir, base + '.mp3')); base = `${name}.${++k}`) {
+  for (let k = 1, base = take; existsSync(join(dir, base + '.mp3')); base = `${take}.${++k}`) {
     let align = JSON.parse(readFileSync(join(dir, base + '.align.json'), 'utf8'));
     if (!Array.isArray(align)) align = align.words;
     const pcm = decode(join(dir, base + '.mp3'));
@@ -175,7 +181,7 @@ function build(dir, name, out) {
   // A single line can be redone without touching the rest: <name>.patch<i>.mp3 and
   // <name>.patch<i>.align.json (a [start, end] pair, or word tokens) replace line i of the script.
   for (let i = 0; i < lines.length; i++) {
-    const pf = join(dir, `${name}.patch${i}`);
+    const pf = join(dir, `${take}.patch${i}`);
     if (!existsSync(pf + '.mp3')) continue;
     let align = JSON.parse(readFileSync(pf + '.align.json', 'utf8'));
     if (!Array.isArray(align)) align = align.words;
@@ -226,7 +232,7 @@ if (dir) {
   mkdirSync(out, { recursive: true });
   const all = {};
   for (const name of Object.keys(SCRIPTS)) {
-    if (!existsSync(join(dir, name + '.mp3'))) {
+    if (!existsSync(join(dir, (TAKES[name] ?? name) + '.mp3'))) {
       console.warn(`${name}: no take in ${dir}, skipped`);
       continue;
     }

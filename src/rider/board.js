@@ -71,6 +71,16 @@ function roundedBox(w, h, d, r = 0.012, seg = 3) {
   return geo;
 }
 
+/** Rail guard colour of each character (tuned to read from behind against the dirt, and apart from each other). */
+export const GUARD_COLORS = {
+  michelle: 0xd6336c, rootbeer: 0xc0392b, trooper: 0x3f6b3a, gent: 0x7a4b21, bolt: 0x1e90ff,
+  ranger: 0xe0a100, pixie: 0x9b59ff, howlau: 0xf2f2f2, mannequin: 0x9aa0a6,
+};
+/** Colour a board's rail guards for a character. */
+export function setGuardColor(board, name) {
+  board.userData.guardMat.color.setHex(GUARD_COLORS[name] ?? 0x9aa0a6);
+}
+
 export function makeBoard() {
   const board = new THREE.Group();
   board.name = 'board';
@@ -83,6 +93,8 @@ export function makeBoard() {
   const sidewall = new THREE.MeshStandardMaterial({ color: 0x181818, roughness: 0.8 });
   const hubMat = new THREE.MeshStandardMaterial({ color: 0x2a2c30, roughness: 0.45, metalness: 0.85 });
   const railMat = new THREE.MeshStandardMaterial({ color: 0x9aa0a6, roughness: 0.38, metalness: 0.9 });
+  // the rail guards (the owner: "have the different riders have different coloured rail guards"): a coloured rubber bumper per rider
+  const guardMat = new THREE.MeshStandardMaterial({ color: 0x9aa0a6, roughness: 0.55, metalness: 0.05 });
   const plastic = new THREE.MeshStandardMaterial({ color: 0x101113, roughness: 0.6, metalness: 0.1 });
   const grip = new THREE.MeshStandardMaterial({ color: 0x1b1b1c, roughness: 1, bumpMap: gripTexture(), bumpScale: 0.6 });
   const accent = new THREE.MeshStandardMaterial({ color: 0x1fb6c4, roughness: 0.45, metalness: 0.2 });
@@ -139,7 +151,7 @@ export function makeBoard() {
   const railGeo = new THREE.ExtrudeGeometry(railShape, { depth: 0.012, bevelEnabled: true, bevelThickness: 0.002, bevelSize: 0.002, bevelSegments: 1 });
   railGeo.rotateY(-Math.PI / 2); // shape X -> board Z
   for (const sx of [-1, 1]) {
-    const rail = new THREE.Mesh(railGeo, railMat);
+    const rail = new THREE.Mesh(railGeo, guardMat);
     rail.position.set(sx * 0.112 + 0.006, 0.006, 0);
     tilt.add(rail);
     const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.003, 0.008, 0.5), accent);
@@ -188,7 +200,7 @@ export function makeBoard() {
   // one mesh per material for the spinning wheel and for the rest of the deck
   mergeStatic(wheel);
   mergeStatic(tilt, [wheel]);
-  board.userData = { tilt, wheel };
+  board.userData = { tilt, wheel, guardMat };
   return board;
 }
 

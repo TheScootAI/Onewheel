@@ -55,6 +55,14 @@
       /* touch only: pause / back to the menu (a keyboard has P or Esc, a gamepad Start). Top right, a corner nothing else uses; the frame-rate readout moves left of it. */
       #pauseBtn { position: fixed; right: max(12px, env(safe-area-inset-right)); top: max(10px, env(safe-area-inset-top)); width: 48px; height: 48px; border-radius: 50%; border: 1.5px solid rgba(255, 255, 255, 0.4); background: rgba(255, 255, 255, 0.1); color: var(--ink); font: inherit; font-size: 20px; line-height: 1; display: none; touch-action: manipulation; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
       @media (pointer: coarse) { body.riding #pauseBtn { display: block; } body.riding #fps { right: calc(max(12px, env(safe-area-inset-right)) + 58px); } }
+      /* Redwood (Easy) only: pick 20, 15 or 10 mph (top to bottom) or STOP, on the left edge (the left stick has no job in Redwood). Keys 1 2 3 too. */
+      #speedPick { position: fixed; left: max(14px, env(safe-area-inset-left)); top: 58%; transform: translateY(-50%); display: none; flex-direction: column; gap: 8px; }
+      #speedPick button { width: 66px; height: 44px; border-radius: 14px; border: 1.5px solid rgba(255, 255, 255, 0.4); background: rgba(255, 255, 255, 0.1); color: var(--ink); font: inherit; font-size: 17px; font-weight: 650; line-height: 1.05; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; cursor: pointer; }
+      #speedPick button small { display: block; font-size: 10px; font-weight: 500; letter-spacing: 0.1em; opacity: 0.75; }
+      #speedPick button.sel { background: var(--accent); color: #1a1408; border-color: transparent; }
+      #speedPick button.stop { font-size: 14px; letter-spacing: 0.1em; border-color: rgba(255, 120, 100, 0.7); }
+      #speedPick button.stop.sel { background: #e8573f; color: #fff; }
+      body.easy.riding #speedPick { display: flex; }
       #sticks div { position: fixed; width: 140px; height: 140px; margin: -70px 0 0 -70px; border-radius: 50%; border: 1.5px solid rgba(255, 255, 255, 0.28); background: rgba(255, 255, 255, 0.05); display: none; pointer-events: none; }
       #sticks i { position: absolute; left: 50%; top: 50%; width: 54px; height: 54px; margin: -27px 0 0 -27px; border-radius: 50%; background: rgba(255, 255, 255, 0.3); }
 
@@ -67,6 +75,8 @@
       h1 em { font-style: normal; color: var(--accent); }
       .sub { margin: 14px 0 30px; font-size: clamp(14px, 1.8vw, 18px); color: var(--dim); letter-spacing: 0.02em; max-width: 34em; }
       button.go { pointer-events: auto; cursor: pointer; font: inherit; font-size: 16px; font-weight: 650; letter-spacing: 0.12em; text-transform: uppercase; color: #1a1408; background: var(--accent); border: 0; border-radius: 999px; padding: 15px 44px; box-shadow: 0 8px 30px rgba(0, 0, 0, 0.4); transition: transform 0.15s, filter 0.15s; }
+      /* Redwood (Easy) controls: no throttle, so the lean instructions go */
+      body.easy .adv { display: none; }
       button.go:disabled { opacity: 0.55; cursor: default; filter: none; transform: none; }
       button.go:hover { transform: translateY(-1px) scale(1.02); filter: brightness(1.08); }
       .keys { margin-top: 30px; display: grid; grid-template-columns: auto auto; gap: 7px 18px; font-size: 13px; color: var(--dim); text-align: left; }
@@ -132,12 +142,13 @@
       </div>
       <div class="lean"><i id="leanDot"></i></div>
       <div id="hint">
-        <kbd>W</kbd><kbd>S</kbd> lean &nbsp; <kbd>A</kbd><kbd>D</kbd> carve &nbsp; <kbd>Space</kbd> jump<br />
+        <span class="adv"><kbd>W</kbd><kbd>S</kbd> lean &nbsp; </span><kbd>A</kbd><kbd>D</kbd> carve &nbsp; <kbd>Space</kbd> jump<br />
         <kbd>R</kbd> reset &nbsp; <kbd>C</kbd> camera &nbsp; <kbd>P</kbd> pause
       </div>
     </div>
     <button id="jumpBtn" aria-label="Jump">Jump</button>
     <button id="pauseBtn" aria-label="Pause and menu">&#10074;&#10074;</button>
+    <div id="speedPick"><button data-mph="20">20<small>MPH</small></button><button data-mph="15">15<small>MPH</small></button><button data-mph="10">10<small>MPH</small></button><button data-mph="0" class="stop">STOP</button></div>
     <div id="sticks"><div id="stickL"><i></i></div><div id="stickR"><i></i></div></div>
 
     <div id="menu" class="overlay hidden">
@@ -145,18 +156,22 @@
       <p class="sub" id="menuSub">A onewheel ride on endless singletrack through the forest.</p>
       <button class="go" id="start">Ride</button>
       <div class="keys desk">
-        <span><kbd>W</kbd> / <kbd>↑</kbd></span><span>lean forward — accelerate</span>
-        <span><kbd>S</kbd> / <kbd>↓</kbd></span><span>lean back — brake, then ride switch</span>
+        <span class="adv"><kbd>W</kbd> / <kbd>↑</kbd></span><span class="adv">lean forward — accelerate</span>
+        <span class="adv"><kbd>S</kbd> / <kbd>↓</kbd></span><span class="adv">lean back — brake, then ride switch</span>
         <span><kbd>A</kbd> <kbd>D</kbd> / <kbd>←</kbd> <kbd>→</kbd></span><span>carve left / right</span>
         <span><kbd>Space</kbd></span><span>jump — press it as you hit a rock or root to bonk off it</span>
-        <span><kbd>Shift</kbd></span><span>gentle lean</span>
+        <span class="adv"><kbd>Shift</kbd></span><span class="adv">gentle lean</span>
         <span>drag / wheel</span><span>look around / zoom</span>
       </div>
       <div class="keys touch">
-        <span>left thumb</span><span>up to go, down to brake</span>
+        <span class="adv">left thumb</span><span class="adv">up to go, down to brake</span>
         <span>right thumb</span><span>left / right to steer</span>
         <span>jump button</span><span>press it as you hit a rock or root to bonk off it</span>
         <span>gamepad</span><span>same two sticks · A or RB jumps</span>
+      </div>
+      <div class="row" id="controlsPick" title="Redwood: you roll at 13 mph and only steer and jump. Skyline: full control of speed too.">
+        <span>Controls</span>
+        <button data-c="redwood">Redwood (Easy)</button><button data-c="skyline">Skyline (Advanced)</button>
       </div>
       <div class="row" id="riderPick">
         <span>Rider</span>

@@ -82,10 +82,16 @@ Recipes:
 - **Find a prop**: scan `t.cover.cells.map` for an instance (`cell.rock0.mats[i*16+12..14]`
   is its position) and aim `t.view` at it.
 - **Places** come every 520 m in rotation: meadow `z=496`, mountain `1040`, stream `1558`,
-  lake `2063`, cabin `2590`, river `3092`, then meadow `3648`, mountain `4160`, stream `4692`,
+  lake `2063`, cabin `2590`, river `3092`, then the great lake `3640`, mountain `4160`, stream `4692`,
   lake `5194`, cabin `5716`. Bridges at s 1555-1562, 3085-3099, 4690-4695. `L.trailPlaces(z0, z1)`
   lists them, `L.trailBridges` / `L.trailCabins` the built things; `L.waterAt(x, z)` is
   the distance to a shore.
+- **Great lake** (`s0` 3640, then every 6240): `const p = L.trailGreatLakes(3000, 4000)[0]` has
+  `side`, `xc`, `water`, `level`, `island`, `beach`, `dock`, `cabin`, `fire`. `?z=3545` is the
+  first sight of it, `3575` passes the dock, `3640` is the apex and the beach, `3690` the cabin.
+  From the beach: `const x = L.trailX(3640); t.view([x - p.side * 3, p.level + 1.7, 3640],
+  [x - p.side * 200, p.level - 3, 3650])`. `t.greatLakes.built.get(7)` has `plan` (lakeplan.js:
+  boats, flocks, solids) and `meshes`. Aerial views from over about 90 m are haze.
 - **Mountain**: `const m = L.trailPlaces(900, 1200)[0]` has `lx`, `lz`, `level`, `top`,
   `side` (the lookout is at `lx, lz`). `?z=930` is a climbing leg, `?z=1030` the crest just
   before the lookout, `?z=1120` the descent. Useful views: from the bench,
@@ -116,6 +122,24 @@ Recipes:
   about 0.9 m either side of the centre line. Leave the player stopped for 12 s more and they roll in
   one after the other. From below: `t.view` from 13 m beyond the lip looking back at it. The
   autopilot (`speed:`) brakes for the lip like the friends; use `input: { thr, steer: 0 }` to send it.
+- **Wildlife**: `t.wildlife.fauna.active` is who is awake (`species`, `state`, `sub`, `x`, `z`,
+  `dr` = metres to the nearest rider); `t.wildlife.stats` is `{ awake, shown }`. The world's own
+  are listed by `(await import('/src/world/fauna.js')).faunaBetween(z0, z1, density)` (Low keeps
+  density 0.6: the first are a buck at `z=185`, a squirrel at `232`, two deer in the meadow at
+  `572` and a bear on the mountain at `983`; High adds three deer at `392`). To see one as the
+  player would, ride up to it: step `t.run(0.1, { speed: 6.5, render: false })` until
+  `t.wildlife.fauna.active.find((a) => a.species === 'deer').state === 'flee'`, then draw a frame.
+  Animals react to the player's distance (`a.dr`), not the friends'.
+  For a picture put one down yourself: `t.wildlife.clear(true)` sends the world's own away, then
+  `t.wildlife.spawn('deer', t.sim, 15, 5, { state: 'graze', buck: true })` stands one 15 m of
+  trail ahead and 5 m to the +x side (the LEFT of the screen heading +z), pinned in that state
+  (`graze | look | walk`, bear `amble | sniff | rear`, squirrel `sit | scamper | dig`, rabbit
+  `sit | nibble | hop`, fox `trot | look | sniff`, turkey `peck | walk | look`, or `alert` /
+  `flee` for any); `{ pin: false }` lets it live (step with `t.run` and watch `state`).
+  `t.wildlife.fauna.place(species, x, z, opts)` takes world coordinates (a hawk: `{ r, alt }`).
+  At 844 x 390 a deer 15 m from the camera is about 40 px tall and a squirrel 15 px: crop and
+  enlarge the PNG (`sharp(...).extract(...).resize(...)`) before judging a silhouette, and use
+  `t.view` from 5 m for the model itself. The chase camera hides whatever is straight ahead.
 - **Trail features**: first root mat `z=26`, rocks on the tread at `z=36.3` (13 cm, the first),
   `61` and `73.5` (17 cm), drops at `z=86`
   (0.5 m), `192` and `298` (0.8 m), a rock garden from `z=510`. In the dev server

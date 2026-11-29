@@ -76,7 +76,7 @@ const _e = new THREE.Euler();
 const _w = new THREE.Matrix4();
 
 /** A log cabin: stacked log walls with crossed corners, a pitched roof, a door, a lit window, a chimney, a porch and a wood pile. */
-function buildCabin(c, material) {
+export function buildCabin(c, material) {
   const boxes = [];
   const logs = [];
   const rng = makeRng(Math.round(c.s0) + 7);

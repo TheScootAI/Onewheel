@@ -2,9 +2,9 @@
 // a board, a body and a character of their own. They exist on the title screen too, waiting
 // a little way up the trail.
 
-import { Buddy } from './buddy.js';
-import { makeBoard, poseBoard } from './board.js';
-import { Rider } from './rider.js';
+import { Buddy, separate } from './buddy.js';
+import { makeBoard, poseBoard, setGuardColor } from './board.js';
+import { GOOFY, Rider } from './rider.js';
 
 const JACKETS = [0x2f7f96, 0x7d9a2e]; // mannequin stand-ins: teal and moss, never the player's orange
 const GET_UP = 0.8; // s a friend takes to get from the ground back onto the board
@@ -55,6 +55,8 @@ export class Friends {
         if (!name) return null;
         slot.buddy.place(player);
         slot.rider.endFall();
+        slot.rider.goofy = GOOFY.has(name);
+        setGuardColor(slot.board, name);
         slot.rider.setSkin(null); // the mannequin rides until the character arrives
         if (name === 'mannequin') return null;
         return this.loadSkin(name, i).then(
@@ -76,6 +78,7 @@ export class Friends {
   /** One physics step. @param body where the player is: their board, or where they lie after a fall */
   step(dt, player, body) {
     for (const slot of this.slots) if (slot.name) slot.buddy.step(dt, player, body);
+    separate(player, this.active.map((s) => s.buddy.sim));
   }
 
   /** Once per frame, after the steps: pose boards and bodies. */

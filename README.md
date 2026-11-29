@@ -50,6 +50,15 @@ title screen has a **Full screen** button instead.
 
 ### Places
 
+About 3.6 km in (and every 6 km after) the trail comes to a **great lake**: eight hectares of
+water lying across the route, with an island. The trail swings out along the shore and rides
+round the lake's end in one long wide arc, the water on the inside the whole way: past a dock
+with a rowboat tied to it, reeds and lily pads, ducks and geese that paddle off as you pass, a
+sand beach with a boat pulled up, a sailboat going round the island, somebody fishing, and a
+log cabin with a fire ring and a canoe rack. Ride into the water and you swim. (The trail
+never doubles back, so it goes round the end of the lake, about a third of a circle, not all
+the way round it.)
+
 Every half a kilometre or so the trail arrives somewhere: an open meadow to ride out
 into, a stream to cross on a plank bridge, a lake it skirts along the shore, a river
 past a log cabin in its clearing, a river under a long wooden bridge. Ride into the water
@@ -98,11 +107,44 @@ off the lip at speed and you will most likely eat it. The first is about 350 m i
 Leaves, boughs, bushes, ferns and grass bend out of the way as you ride through them and
 spring back behind you.
 
+### Control modes
+
+Pick **Controls** on the title screen. **Skyline (Advanced)** is the full set: lean for speed
+(left stick, W/S), steer, jump. **Redwood (Easy)** holds 13 mph for you and all you do is
+steer and jump; the speed controls go away. Your choice is remembered.
+
+### Stance
+
+Most riders stand regular (left foot forward). **Trooper and Ranger ride goofy** (right foot
+forward, chest facing the other way), as the player's rider and as friends.
+### Wildlife
+
+The forest is lived in. Every couple of hundred metres or so there is somebody about:
+
+- **Deer** in the meadows and at the edge of the trees, alone or two or three together, the
+  odd buck with antlers among the does. They graze, look up, and when you come close they
+  bolt, white tails up, and settle again further off.
+- **A bear**, rarely (one every few kilometres), well back from the trail or up on a
+  hillside: ambling, nosing at the ground. If it notices you it stands up on its hind legs
+  for a look, huffs, and ambles away. It never comes toward you.
+- **Squirrels** working the edge of the tread, sitting up, scampering; ride up and they
+  run for the nearest tree and spiral up the trunk, and scold you from there.
+- **Rabbits** by the tread, which sometimes dash across in front of you (always with time
+  to spare), **foxes** trotting along beside the trail, **wild turkeys** in twos, threes and
+  fours, and a **hawk** circling over the meadows and the mountains, with a cry now and then.
+
+They keep clear of the water, the cabins and the lookouts, and there are none before the
+tutorial signs are behind you. You cannot hit one: they are never in your line when you
+arrive and they are not solid. Lower detail presets have fewer of them. Nothing is
+downloaded for them: the models, the movement and their few soft sounds are all made in code.
+
 ### Friends
 
 Pick up to two riders to come along (the **With** row on the title screen; none selected is
 a solo ride). It is not a race. They like to ride a little ahead of you, but if you pass them
-they follow for a while and then drift back in front. Every half minute or so one of them
+they follow for a while and then drift back in front. They ride at a pace of their own: if you slow down they carry on, and when they notice they
+have got ahead they ease off for you to catch up, or pull over beside the trail to wait for you
+(and tease you for being a slow poke). Every half minute or so one of them
 eases off by itself, a few metres, so you can get in front for a bit. They stop and wait when you
 stop, and ride back to you when you wipe out. Now and then one of them comes off too: wait
 for them, or carry on and they will get up, chase you hard and take the front again.
@@ -216,8 +258,16 @@ camera that avoids trunks and terrain), `input.js`, `hud.js`, `audio.js` (all so
 synthesised: motor, wind, birdsong, and the tyre's grit on the dirt made grain by grain;
 the one recording is the riders' voices), `chatter.js` (who says what, and when: friends'
 comments and everyone's noises, kept sparse; lines are Suno takes cut into one sprite per
-character by `tools/voices.mjs`), `post.js` (light shafts, bloom, grade), `quality.js` (presets), `util.js`
+character by `tools/voices.mjs`; the animals' few sounds are synthesised there too), `post.js` (light shafts, bloom, grade), `quality.js` (presets), `util.js`
 (maths, seeded noise, the world-cell cache).
+
+**Wildlife** (`src/world/fauna.js`, `critters.js`, `wildlife.js`). `fauna.js` is pure logic
+with no three.js: which animals live in each 40 m of trail (a seeded choice by what the land
+is like there) and a small state machine for each (idle, alert, flee, settle; a squirrel's
+tree, a rabbit's dash across, a bear's look round). `critters.js` builds each species as one
+vertex-coloured mesh of lofted tubes with a few bones, and poses it: walk, bound, graze,
+rear up, climb, soar. `wildlife.js` draws one instanced mesh per species, the bones of each
+animal in view written to a small texture that the vertex shader reads.
 
 Shaders share one copy of the atmosphere (fog, sun scatter, canopy dapple in `env.js`)
 and of the foliage code (wind sway, leaf lighting, LOD fade in `trees.js`), so tree
@@ -284,7 +334,12 @@ and headphones, and white knee pads.
 photo: a blue skate helmet, a grey quarter-zip with a red roundel, navy cargo shorts with a race plate
 "59", knee and elbow pads, a watch, black socks and navy shoes.
 
+The animals are made in code (`src/world/critters.js`): no model or sound of them is
+downloaded or borrowed.
+
 Tree generation and the bark and leaf photographs come
 from [ez-tree](https://github.com/dgreenheck/ez-tree) by Daniel Greenheck (MIT). Its
 bark textures are from TextureCan and Poly Haven; see
 `node_modules/@dgreenheck/ez-tree/src/lib/assets/bark/README.md`.
+
+In Redwood (Easy) mode, buttons on the left edge pick 10, 15 or 20 mph while riding (keys 1, 2, 3) and a STOP button.

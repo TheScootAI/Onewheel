@@ -25,7 +25,7 @@ test('there is one every 600 to 1200 m of ordinary trail, the first soon after t
     assert.ok(gap >= 550, `two steep drops ${gap} m apart at ${drops[i].s}`);
     worst = Math.max(worst, gap);
   }
-  assert.ok(worst < 1700, `${worst} m without one`); // (the longest gaps have a mountain in them: half a kilometre with none)
+  assert.ok(worst < 2100, `${worst} m without one`); // (the longest gaps have a mountain or a great lake in them)
   for (const d of drops) assert.ok(d.h >= 1.6 && d.h <= 2.0 && d.len > 5.5 && d.len < 7.5, `drop at ${d.s}: ${d.h.toFixed(2)} m in ${d.len.toFixed(1)} m`);
 });
 

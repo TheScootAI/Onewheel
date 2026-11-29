@@ -24,11 +24,11 @@ Brief each subagent fully, because it knows nothing else. Keep the conversation,
 | Command | What it does |
 | --- | --- |
 | `npm run dev` | Vite dev server on :5173 |
-| `npm test` | Headless tests (physics, jumping, steep drops, places, world, mountains, landmarks, ragdoll, friends, voices, warning signs, input mapping, load shedding). About 12 seconds. |
+| `npm test` | Headless tests (physics, jumping, places, world, mountains, landmarks, steep drops, great lakes, wildlife, ragdoll, friends, voices, warning signs, input mapping, load shedding). About 15 seconds. |
 | `npm run build` | Production build into `dist/` (what GitHub Pages serves) |
 | `npm run build:artifact` | Build for the claude.ai artifact: body-only `dist/artifact.html` + `dist/artifact-files.json` |
 | `node tools/shot.cjs <url> <out.png> [waitMs] [w] [h] [js]` | Headless screenshot with software GL |
-| `node tools/soundlevel.cjs` | With the dev server running: loudness, brightness, peak and crackle of the mix at five speeds. The only check on sound there is here |
+| `node tools/soundlevel.cjs [url]` | With the dev server running: loudness, brightness, peak and crackle of the mix at five speeds, then each of the wildlife's sounds over the mix at 7 m/s. The only check on sound there is here |
 | `node tools/cullcheck.cjs [preset] [z]` | With the dev server running: nothing on screen is missing from the culled instance buffers, and none is full |
 
 Skills in `.claude/skills/`: `playtest` (verify a change), `publish` (ship a build and
@@ -104,6 +104,7 @@ edits to code the tests cover. A hook failure message is real: fix it, don't wor
     button on touch screens (right edge, centred a little below mid-screen: the owner
     asked for it there). Stick steering is curved (`STEER_EXPO`) because the linear
     stick was "a tad too sensitive".
+  - **Rail guards are coloured per character** (the owner: "have the different riders have different coloured rail guards"): `GUARD_COLORS` / `setGuardColor(board, name)` in `rider/board.js` (own `guardMat`, applied by `main.js` `setRider` and `friends.js` `set`). Not checked close up: from the chase camera the rails are a thin strip.
   - Wipe-outs use the full-body ragdoll, never a canned animation.
   - **A mountain to climb** ("How about adding in going up a mountain, a spot to enjoy the
     view and then coming back down. Maybe a switchback or two along the way?"). It is the
@@ -165,7 +166,7 @@ edits to code the tests cover. A hook failure message is real: fix it, don't wor
   a wipe-out, hup on a bonk, whoo after big air). The lines are Suno speech takes cut by
   `tools/voices.mjs` into one mono mp3 sprite per character, `public/assets/voices/<id>.mp3`,
   indexed by `voices.json`: `{ id: { file: 'voices/<id>.mp3', lines: { event: [{ t, d, text }] } } }`
-  (`t`, `d` seconds into the sprite; `d` is also how long the speaker is busy). Change a line in
+  (`t`, `d` seconds into the sprite; `d` is also how long the speaker is busy). The Trooper and the Mannequin swapped voices on request ("I feel the mannequin voice and the trooper voices are reversed"): `TAKES` in `tools/voices.mjs` builds the Trooper from the deadpan-robot takes and the Mannequin from the skater-dude takes. Change a line in
   `tools/voices.mjs`, not by hand (one line can be redone alone with a `<id>.patch<i>.mp3` + `.align.json` beside the takes: line i of the script is replaced; Gent's "Chin up, old sport! Float on!" is such a patch, tightened to a natural flow). `chatter.js` decides, `Sound.say()` plays a segment through
   the same graph as everything else (so mute, pause, `unlock()` and the silent switch apply), panned
   to where the speaker is and quieter with distance, and `hud.say()` shows `Name: "line"` as a
@@ -193,7 +194,9 @@ edits to code the tests cover. A hook failure message is real: fix it, don't wor
   `EVENTS` / `SCRIPTS` before the take exists). Until then `Chatter._can` finds no line and the
   friends stand there in silence, with no subtitle. `main.js` `listen()` raises the events from
   `buddy.ponder`.
+- **Control modes** (the owner: "add a simple control mode. You just go 13 mph and all you do is turn and jump. It is called Redwood (Easy) Mode. Current controls are Skyline (Advanced) mode"). `src/controls.js`: `redwoodThrottle(v)` is a proportional lean that holds 13 mph (`REDWOOD_SPEED`); `main.js` `drive()` gives the board the player's steer and jump with that throttle in place of the sticks / keys' own (Skyline, the default, passes `input` through untouched). The title screen's **Controls** row (`#controlsPick`, `data-c`) picks it, remembered in `tf-controls` (`?controls=redwood` forces it); `body.easy` hides the lean instructions (`.adv`) and a toast says so on starting. Friends keep their own pace (8 m/s, so they ride off and wait: see Friends). **Speed picker** (the owner: "For redwood mode have a speed selection on the left. 10.15.20 mph speeds to select"): `#speedPick`, (Bug once shipped: `Number(null)` is 0, which is Stop, so a fresh Redwood ride stood still and jump, which needs 1.2 m/s, did nothing: only parse a saved or `?mph=` value that exists.) four buttons on the left edge while riding in Redwood (`body.easy.riding`, all devices): 20 on top, 15, 10 at the bottom, then STOP (holds a standstill, not remembered; the owner: "10 mph in bottom and 20 on top and stop button at bottom"); keys 1 2 3 and 0, `REDWOOD_CHOICES` in `controls.js`, `redwoodThrottle(v, target)`; the pick is kept in `tf-redwood-mph` (`?mph=` forces it); 13 mph until one is picked. Pinned by `tests/redwood.test.mjs`. The LEAN tutorial sign still stands (it is the same trail for both).
 - **Pause / back to the menu** (the owner: "how can I get back to home screen/settings?": a phone had no way). Keyboard P or Esc, gamepad Start (button 9), and on touch screens `#pauseBtn` (top right, 48 px, `(pointer: coarse)` and riding only; the frame-rate readout moves left of it). It calls `pause()`: the title screen comes back with Ride to continue, and the rider / friends / detail rows work there (a detail change reloads).
+- **Goofy riders** (the owner: "have Trooper and Ranger ride goofy"): right foot forward, chest facing the left of travel. `GOOFY` in `rider/rider.js` lists them; `Rider.goofy` is set from it by `main.js` (`setRider`) and `friends.js`. The pose solver only knows regular stance (left foot forward), so goofy is that stance seen in a mirror: `_pose` solves it for the mirrored board state (lean, steer and yaw rate negated, the board's tilt reflected), reflects every joint across the board's long plane and swaps left and right (and the two feet and their orientations), so a skinned character keeps its own anatomy. Ragdolls and getting up read the same joints, so nothing else changes. To make another rider goofy add the id to `GOOFY`.
 - **Full screen.** iPhone Safari has no fullscreen API, and in landscape its bars leave a
   viewport only about 874 x 292 CSS px. The page is an installable web app
   (`public/manifest.webmanifest`, `apple-*` meta tags, icons from `tools/make_icons.mjs`):
@@ -245,8 +248,13 @@ src/
     groundcover.js   scanned props + grass / flower cards, per 12 m cell
     water.js         water surfaces laid over what land.js carves, per 32 m cell
     structures.js    what people built at the places: bridges, log cabins, a mountain's lookout (instanced boxes and logs)
+    lakeplan.js      what stands, floats and paddles at a great lake, where, and where each moving thing is at time t (no three.js; tested)
+    greatlake.js     draws a great lake: one sheet of water, the sand, dock, boats, sails, birds, reeds, its cabin
     signs.js         trail signs: the warnings before sharp bends, STEEP DROP before each steep drop and the tutorial signs at the start (land.js trailSigns / trailSteepSigns / tutorialSigns; canvas-painted faces, no downloads)
     landmarks.js     what shows from far off: TV tower, barn, power line, fire lookout, wind turbines, water tower (land.js trailLandmarks; baked boxes and cylinders, a far-draw fog of their own, no downloads)
+    fauna.js         wildlife logic: who lives in each 40 m of trail, and each animal's state machine (no three.js; tested)
+    critters.js      the animals' models (lofted tubes, vertex colours, a few bones) and their poses
+    wildlife.js      draws them: an instanced mesh per species, bones in a texture, view culling
   rider/
     physics.js       BoardSim. Sign conventions are defined at the top of this file.
     buddy.js         a friend's riding brain: lead, wait, return to a fallen player, fall, chase, stop and think at a steep drop (no three.js; tested)
@@ -264,8 +272,8 @@ public/assets/       ground/ props/ rider/ structures/ grass_card.webp  (generat
 
 ## Rules that keep it working
 
-**Headless-testable core.** `util.js`, `world/land.js`, `rider/physics.js`, `rider/buddy.js`,
-`rider/dims.js`, `rider/ragdoll.js` and `chatter.js` must not import three.js or touch the DOM. The
+**Headless-testable core.** `util.js`, `world/land.js`, `world/fauna.js`, `rider/physics.js`, `rider/buddy.js`,
+`rider/dims.js`, `rider/ragdoll.js`, `world/lakeplan.js` and `chatter.js` must not import three.js or touch the DOM. The
 tests and the autopilot depend on that.
 
 **One world function.** Physics, meshing and placement all sample `land.js`. Never give
@@ -274,7 +282,7 @@ everything is generated per cell from a seeded RNG and cached in a `CellCache`.
 
 **Places** (`land.js`: `placeAt`, `trailPlaces`, `PLACE_PERIOD`) are somewhere to arrive at
 every 520 m of trail, in a fixed rotation: meadow, mountain, stream, lake, cabin, river
-(`PLACE_ORDER`). A place is a small record of numbers that everything reads: the trail
+(`PLACE_ORDER`); every second meadow (slot 7, 19, ...) is a great lake instead (see "Great lakes"). A place is a small record of numbers that everything reads: the trail
 profile levels itself beside water (`flat`), a mountain's record carries its ridge and
 lookout, `groundHeight` cuts and fills the bed and
 builds the rim, `treeDensity` opens the meadow and clears the shore, `waterAt` gives the
@@ -372,6 +380,95 @@ record has `s0, k, side, half, top` (metres climbed), `level` (crest height), `x
   5. The first mountain is not enough of a test: `tests/mountain.test.mjs` checks the
      geometric rules on every mountain in the first 30 km.
 
+**Great lakes** (the owner, of the small lake: "I didn't feel like it was a lake. I thought it
+was just a river for a short stretch. Leave that as it is and add a new large lake to go around
+with the items"; `land.js` `greatLake(k)` / `trailGreatLakes`, `world/lakeplan.js`,
+`world/greatlake.js`, pinned by `tests/greatlake.test.mjs`). The small `lake` place is untouched.
+- **The honest limit.** The trail is `x = f(z)`: it cannot circle anything. What it does is
+  what a shore path does at the END of a lake. The lake lies ACROSS the route (7.5 to 8.1 ha:
+  about 390 m across the route by 200 to 250 m along it, so it fits one 520 m slot); the trail
+  swings out to one side along the near shore (a leg 57 to 62 degrees off the z axis by design,
+  under 70 measured), sweeps round the lake's end in one wide arc and comes back along the far
+  shore. Measured on the 13 lakes of the first 80 km, on the composed trail, not the design:
+  the arc (the stretch that keeps turning one way) turns 113 to 122 degrees and is 171 to 257 m
+  of trail; its tightest point is 43 to 65 m radius depending on the lake (74 to 86 m by design;
+  the line it is added to bends too); the tread follows the shore 7 to 12 m from the water for
+  223 to 300 m with the lake on the inside all the way. The first (s0 3640): 115 degrees, 249 m,
+  60 m radius at the tightest, 223 m along the shore, 7.7 ha, swinging out 135 m to the -x side;
+  625 m of trail in its 500 m of z. (The test's bounds are a little wider than these.) It reads
+  as riding round the end of a big lake, not as a lap of it.
+- **Where.** Slot 7 and every twelfth after (`GL_FIRST`, `GL_EVERY`): `s0` = 3640, 9880,
+  16120... exactly (no jitter), one every 6.24 km. It takes every second meadow's slot; slots
+  1 to 6 are what they were, and the slot after a great lake is always a mountain.
+- **The trail in the zone** (`s0 ± 250`, `GL_HALF`): the wander's two long swings give way to a
+  cubic joining them at both ends (position and slope), its short wiggles are ironed out inside
+  ±150 as on a mountain, and the detour is a bulge added to that line: a table (`g.X`, `g.D`,
+  0.5 m) made by integrating a curvature profile along the trail (entry bend, leg, main arc,
+  leg, exit bend, each eased into the next over `GL_RAMP` 30 m), read with a cubic so `trailDX`
+  is the exact slope of `trailX`. Per lake (seeded): side, arc radius, leg angle and length,
+  lake length and width, island. Plain `nearestTrail` holds there (worst 0.1 m within 8 m).
+  No bend is sharp enough for a sign; `wanderOnly` still calls it wander, which the minimum
+  radius test keeps true, so riders do not slow.
+- **The shore** is laid out in world space about `(xc, s0)` (`u` across the route, + toward the
+  bulge; `v` along it): the trail's own line moved `GL_GAP` 7 m (to 11.5, wavering) to the
+  inside, a wavering bank either side, a round far end, corners rounded (`rmax`), minus an
+  island 60 to 115 m from the arc's apex. **The distance to the trail is a search along it, far
+  too slow for `groundHeight`**: the signed distance is worked out once per lake on a 4 m grid
+  (`glGrid`, about 46 ms in Node, once, when the lake first comes within range of the terrain;
+  at 2 m it was 106 ms) and read bilinearly (`glWater`). `groundHeight` in the zone costs 1.0
+  microseconds a call against 0.7 to 0.8 outside. Because the shore is built from the trail's
+  line plus a gap, the tread can never be in the water.
+- The tread is level along the shore, 0.8 m over the water (`flat` = [120, 128]); the level is
+  midway between the land at the two ends of the zone, or a ramp was 22%. The place record has
+  `side, xc, bulge, len, level, water, depth, island {x, z, r}, beach {x, z, r}, dock {s, x, z,
+  ux, uz}, cabin {cx, cz, yaw, w, d, level}, fire {x, z}`. `waterAt` also writes `out.shelf`
+  (the beach: bank and bed shelve at about 0.1 instead of 0.6 / 0.45, so a board can ride the
+  wet edge), `out.isle` (the island is a mound whatever the land was) and `out.great`.
+  `cabinDistance` covers the lake's cabin and its fire ring; `treeDensity` puts trees on the
+  island and none on the sand or through the dock. The cabin is not in `trailCabins`.
+- **The far-range rule for water.** `water.js` is a mesh per 32 m cell at 1 m a vertex: eighty
+  draws and 160k triangles for a lake this size. A great lake is ONE sheet (`buildSheet`): 8 m
+  blocks of two triangles where it is deep on every side, 2 m quads only in blocks the shore
+  runs through. `Water.buildCell` skips cells where `out.great` is set.
+  The two must never overlap (the material is transparent with no depth write). The sheet uses
+  `makeWaterMaterial(true)`: calmer normals, a thin dark bank line instead of a broad one, sun
+  glitter. **Fog decides what is seen**: on Low the haze has 80% of anything at 150 m, so the
+  island and the opposite bay shore are kept inside about 115 and 180 m and the lake's length
+  is left to vanish. `env.js` thins the haze by `LAKE_LIFT` 0.36 where `lakeOpen(x, z)` says
+  open water is near (as `HAZE_LIFT` up a mountain, and no more, for the same reason).
+- **The items** (`lakePlan(place)`, drawn by `GreatLakes`): a 17 m dock with a T head on posts
+  to the bed and a lifebuoy at its foot, on the way in (58 m of trail before the apex); three
+  rowboats (tied alongside, adrift, pulled up on the sand), a canoe adrift and two on a rack,
+  a fishing boat at anchor with an angler, a sailboat going round the island; ducks and geese
+  (19: four flocks paddling, three geese on the sand; they swim off or take to the water when
+  the rider comes within 11 to 15 m, a nudge, nothing simulated); reeds and lily pads in the
+  shallows away from the beach; a sand patch on the beach; a log cabin 13 to 15 m back on the
+  outside of the trail on the way out, facing the water, with a fire ring, log benches and the
+  canoe rack. `boatAt(b, t)` / `birdAt(f, i, t)` are pure functions of game time. Solids
+  (`plan.solids`: dock posts and its landward end, the buoy post, the beached boat, benches,
+  the fire ring, rack posts; plus the cabin's walls) are in `lakeCollide`, crash cause `cabin`;
+  nothing solid is within 2 m of the centre line. Nobody rides the dock (no riding surface).
+- **Drawing**: per lake the sheet, the sand, timber boxes and logs (the shared timber material),
+  painted boxes, lily discs, hulls, sails, birds, and the cabin's meshes,
+  each with a bounding sphere, built within 520 m of z and dropped beyond 600; what moves is
+  about 60 matrices a frame, only within 330 m. One hull shape is stretched into every boat.
+  Measured on Low (software GL, solo, shadow pass included) by hiding `greatLakes.group` and
+  drawing the same frame again, coming up to the beach with the dock behind: +14 draw calls and
+  +21k triangles (166 calls and 0.80M with, 152 and 0.77M without). Whole frames: mid-arc solo
+  160 and 0.69M; with two friends arriving 217 and 1.10M; High with friends 256 and 2.07M.
+- Lessons: (1) adding the bulge to the whole wander gave arcs of 32 m radius where 80 was
+  designed, and a bridge cubic fitted to the wander WITH its wiggles took their slope (up to
+  1.5) into the zone: bridge the long swings only, iron the wiggles. **Scan every lake, not the
+  first.** (2) `offTrail` is no distance inside a bulge (the same-z point of a 60 degree leg is
+  far along it): the shore uses the true distance to the trail, baked. (3) The record cache
+  evicts: compare records by `k`, not identity. (4) A patch drawn proud of the ground
+  (polygon offset) also draws over anything lying within a few cm of it: the beached boat sits
+  10 cm up. (5) A pale boat on sand is a ring of gunwale. (6) Fixed offsets for things afloat
+  landed one boat on a shore on the lake at 34.8 km: `afloat()` finds the nearest deep water.
+- Not verified here: frame rate on a phone; how the glitter and the haze read on a real screen.
+  The chase camera looks along the trail, so the open water is to one side of the picture; the
+  widest views are from the beach at the apex and on the way out past the cabin.
+
 **Warning signs** ("when there is a sharp corner add a trail sign so I know to slow down";
 `land.js` `trailBends` / `trailSigns` / `signCollide`, drawn by `world/signs.js`, pinned by
 `tests/signs.test.mjs`). One shape, in `land.js`: where the bends are, where each sign stands,
@@ -384,7 +481,7 @@ only draws the ones within 170 m.
   `SIGN_RADIUS` to the two physics constants.
 - **Where they are.** Every mountain hairpin (five or six a mountain) and only the very
   tightest bends of the ordinary trail, whose bends are 15 m and wider: in the first 31 km,
-  56 signs on ten mountains (5.3 per km of trail there) and 9 on everything else (0.3 per km,
+  56 signs on ten mountains (5.3 per km of trail there) and 8 on everything else (9 before the great lakes ironed the wiggles in five zones; 0.3 per km,
   one in 3.3 km; the first at 645 m, then 790 m at the foot of the first mountain). Measured:
   the autopilot holds every ordinary bend flat out within 0.7 m of the centre line. `trailSpeed` (what the autopilot and friends slow for) was not
   used as the definition: it is infinite on all ordinary trail and has braking distance
@@ -446,7 +543,7 @@ room (`LANDMARK_PERIOD` = 260 m; even slots are the place itself, odd ones the g
 | Where | What | How far from the tread |
 | --- | --- | --- |
 | a mountain's crest | **TV tower** (the showpiece): a 140 m guyed lattice mast in orange and white bands with a 14 m antenna, panel antennas, microwave drums, red lights; a fenced gravel compound with a gate and an equipment hut | 17 to 19 m (the fence 9 m) |
-| a meadow | red gambrel **barn** with white trim, a silo and a rail paddock | 28 to 34 m |
+| a meadow (every second meadow is a great lake now, so about half as many barns: five in 31 km) | red gambrel **barn** with white trim, a silo and a rail paddock | 28 to 34 m |
 | gap after a stream | **power line**: four lattice pylons 125 m apart, five sagging wires, a cut through the forest | the pylon ahead 21 to 26 m |
 | gap after a lake | **fire lookout**: a glazed cab with a green roof on timber legs, stairs zigzagging up inside | 19 to 23 m |
 | gap after a cabin | three **wind turbines** (46 m hub, 22 m blades, turning) on an open hillside | 46 to 84 m |
@@ -543,11 +640,11 @@ chute / roll-in on the ordinary trail, part of the trail profile (`rawProfile` a
   a bridge or a cabin, within 70 m of a gap landmark's half-slot middle, within 56 m of a meadow's
   middle (the barn), within `STEEP_SPACING` (560 m) of the last one, where the trail bends, or
   where the land climbs beyond the lip (one on a 15% climb fell 1.1 m instead of 2). In the first
-  31 km: 32 of them, 561 to 1616 m apart (the long gaps have a mountain in them), the first at
+  31 km: 30 of them, 561 to 2032 m apart (the long gaps have a mountain or a great lake in them), the first at
   s 353 (the far end of the first water tower's clearing, dropping toward the first meadow), then
   1345, 2447, 3253. `ordinary(s)` is 0 in the footprint (`steepZone`): no rollers, kickers, ledges,
   rocks or roots there.
-- **How it rides** (all 32, `tests/steepdrop.test.mjs`): at 3 and 6 m/s the wheel never leaves the
+- **How it rides** (all of them, `tests/steepdrop.test.mjs`): at 3 and 6 m/s the wheel never leaves the
   ground; from about 8 m/s the lip throws 0.45 to 0.6 s of air that lands on the transition, 4.4 to
   5.2 m/s of impact at 10 m/s and at most 6.1 flat out (`CRASH_IMPACT` is 6.2: it was tuned to
   land, just); **a hop off the lip at 10 m/s is a wipe-out on about three in four** (0.8 to 0.9 s
@@ -591,6 +688,7 @@ file downloaded once; friends' files start after the player's own). Things learn
   slow carve, and the camera rides 0.45 m higher while anyone is along (`chase.lift`,
   `FRIENDS_LIFT` in `main.js`) so they show over the rider's head. Check
   the four-place friends screenshot (`playtest`) before changing leads, sides or the lift.
+- **A friend has a pace of its own** ("the other riders match my speed too well. If I slow down they should not slow right down. Fine for them to get ahead of me and then realize it and slow a bit for me to catch up. Or get way ahead and pull over and wait for slow poke ... and have a comment about it"). `PACE` (8.4 and 7.6 m/s, wandering by `PACE_SWING` 1 m/s) is what a leading friend rides at: `want = max(pace, pv - err * 0.55)`, so a slower player is ridden away from and a faster one is kept up with. Once a friend is `EASE_GAP` (34 to 56 m) ahead of a player slower than its pace it either realises and eases off (`easing`: `max(0.8, 0.45 pv)` until the player is within `EASE_UNTIL` 20 m) or, with `P_OBLIVIOUS` 0.4, does not notice; at `WAIT_GAP` (100 to 150 m) it pulls over (`wait` state: stops `WAIT_SIDE` 2.4 m off the centre line) until the player is within `WAIT_UNTIL` 16 m, and when the player gets within 34 m of it `main.js` raises the chatter event `slowpoke` ("slow poke!"), heard because it is inside `HEAR_DIST`. `TOO_FAR` is now 420 m. The old rule that stopped a friend 22 m ahead is gone; a stopped player (under 0.4 m/s) still stops them. The `slowpoke` lines (two variants per character) are recorded as an extra take with the other new events (see Voices). Pinned by `tests/buddy.test.mjs`; the tests about the centre line skip a friend that was pulled over in the last 8 s (`waitedAt`).
 - **Friends ease off now and then** ("the other riders should just slow a bit here and there to let me get in front"). Every `YIELD_EVERY` (22 to 55 s of riding, seeded per buddy) a friend that is leading and ahead of a moving player (over 4 m/s) takes the `follow` behaviour on purpose for `YIELD_TIME` (3.2 to 4.8 s): it drops about 3 m/s behind and a few metres back, so you end up in front, and then stays behind and drifts forward after `FOLLOW_GRACE` as usual. About a fifth to a third of the time a friend is behind you. Pinned by `tests/buddy.test.mjs`; the tests that are about something else set `yieldIn = Infinity`.
 - **Friends stop at a steep drop to think about it** (`Buddy._ponder`, state `ponder`,
   `buddy.ponder = { drop, phase: 'approach' | 'wait' | 'go', why, ... }`; pinned by
@@ -604,7 +702,10 @@ file downloaded once; friends' files start after the player's own). Things learn
   goes, and after `PONDER_TIME` 6 to 10 s (1.8 times that for the one in eight who loses their
   nerve) the first rolls in alone at `V_ROLL` and waits at the bottom, the second moves up and goes
   at least 2.2 s later (`why: 'alone'`). The player pulling up beside them changes nothing: everybody stands
-  and looks. A friend behind the player, chasing or returning never stops, it just rolls the drop.
+  and looks. The standing-about is only timed once the player is within `PONDER_SEEN` 25 m (a friend
+  with its own pace can be at the lip long before a slow player, and waits there for them); one
+  that has pulled over to `wait` for a slow player stays pulled over. Riders are solid
+  (`separate`, 1.25 m): riding between two standing friends nudges each about 0.35 m outward. A friend behind the player, chasing or returning never stops, it just rolls the drop.
   No planned falls and no easing off while pondering; its own rng (`prng`) so the fall and yield
   sequences did not move. A standing friend nods its head down the drop (`Rider.peer`). Measured:
   a player at 7 m/s finds them standing 2 to 4 s before arriving; at 10.5 m/s the player catches
@@ -623,6 +724,7 @@ file downloaded once; friends' files start after the player's own). Things learn
   `trailSpeed(s)` (speed limit from the bends in the next 40 m; Infinity on ordinary trail,
   so ordinary trail rides exactly as before). In tight bends a friend moves toward the
   centre line.
+- **Riders are solid to each other** (the owner: "Don't let riders clip through each other"): `separate()` in `buddy.js`, called by `Friends.step` after the friends' steps, pushes a friend's board out to `RIDER_SPACE` (1.25 m on the ground) from the player and from the other friend, at most 0.2 m a step. The player is never moved. A friend pushed sideways is not steered round: it just slides clear. Anything new that rides the trail (trail traffic) must use it too. Not covered: ragdolls against other riders.
 - A fallen rider is not where their board stopped. Friends go to `rider.root.position`
   (the `body` argument of `Buddy.step`) and pull up short of it; going to the board had
   them standing on the player.
@@ -638,6 +740,120 @@ file downloaded once; friends' files start after the player's own). Things learn
   bend's curvature calls for; friends and both autopilots use it.
 - Friends' boards cast no shadows (11 draws each saved). Two friends cost about 48 draw
   calls and 62k triangles on Low.
+
+**Wildlife** (the owner: "Add some animals. Deer, a bear, squirrels, etc."; `world/fauna.js`
+decides, `world/critters.js` is the models and poses, `world/wildlife.js` draws; pinned by
+`tests/fauna.test.mjs`). Nothing is downloaded: every animal is made in code.
+- **Who.** Deer (does, about three in ten encounters led by a buck: antlers are a bone scaled to
+  nothing on a doe), a bear, squirrels, rabbits, foxes, wild turkeys, and a hawk circling.
+- **Where they come from.** The trail is cut into `SPAWN_CELL` = 40 m of z; `faunaCell(k)` is a
+  pure function of the cell (three seeded streams: the ordinary encounter, a bear, a hawk, so
+  tuning one does not move the others). `habitat(z)` says what the land is like where the trail
+  passes (`meadow | open | edge | forest | mountain`, from the place record, `relief` and
+  `treeDensity` 12 m either side) and `WHO` weights the species by it: deer in meadows and at
+  edges, squirrels among trees (and only where `treeDensity` >= 0.3), a bear 15 to 30 m off the
+  trail on the most open or highest of six tries, a hawk only over meadow, open ground or a
+  mountain, circling 9 to 15 m up. Meadows get 1.7 times the encounters (`MEADOW_MORE`).
+- **Where nobody is put**: `blocked(x, z)`, ONE predicate: the first `START_CLEAR` = 140 m (the
+  tutorial signs' stretch), within 3 m of water, 14 m of a cabin's middle, 16 m of a lookout.
+  **Add a landmark's footprint there and nowhere else.** A spot must also be `minOff` from the
+  centre line by `nearestTrail` (on a mountain another leg passes at the same z), no steeper
+  than `SLOPE_MAX` 0.5, and off any sign post.
+- **Density** (43 km of trail, the first 31 km of z): High / Ultra keep everything: a sighting
+  every 155 m of trail, 20 bears (one in 2.2 km). Medium keeps the spawns with `rank` < 0.8:
+  every 210 m, 16 bears. Low 0.6: every 277 m, 13 bears (one in 3.3 km). A lower preset's animals
+  are a subset of a higher one's (`quality.fauna`: `density`, `range` 95 to 160 m of z in which
+  they are awake and drawn, `shadows`). `SEED` was picked from 120 tried so the ride starts
+  well on every preset: a buck at z 185 (the first thing after the tutorial signs), a squirrel
+  at 232, a hawk, a fox and a rabbit coming into the first meadow, two deer in it (z 572), and
+  a bear on the first mountain's climb (z 983). High adds three deer at z 392. Changing
+  `ENCOUNTER`, `BEAR` or `HAWK` keeps who is where and only thins or thickens them; changing
+  `SEED`, a species' `minOff` / `maxOff` or `WHO` moves everybody: look at the start again.
+- **Behaviour** (`Fauna.step(dt, riders)`, riders = the player, then the friends; distances are
+  to the PLAYER, see below): `idle` (the
+  species' own loop: `IDLE`), `alert` inside `alert` metres (stop, head up, watch), `flee`
+  inside `spook` metres (wider the faster the rider: x0.72 standing to x1.35 at 10 m/s) or when
+  one of its group bolts, `settle` (look back; that spot is home now). Fleeing is away from the
+  rider AND away from the trail, trying nine headings for one that is not `noGo` (water, cabin,
+  lookout), not into the tread's corridor (`keep`), not nearer the rider, not into a trunk
+  (`forest.collide`). A bear `alert`s (inside 37 m: wider than the 30 m it can stand from the trail, so every bear you pass does) by rearing up once (`up`), huffs, and ambles
+  off at 2.3 m/s (5.5 only if you ride to within 10 m); it also stands up now and then by itself. A squirrel takes `forest.nearestTrunk` if it
+  is on its own side and away from the rider: `flee` to it, `climb` (3.2 m/s up, spiralling),
+  `perch`, `descend` head first when the rider is 16 m off. A rabbit may `cross` the tread
+  ahead of you, only if every rider is over 6 m away and cannot arrive before it is over
+  (`_mayCross`). A hawk just circles (`soar`).
+- **Not colliders, never in the way.** Nothing in the physics knows about animals. The tests
+  ride a point down the centre line for 12 km with a friend 7 m ahead and require: nobody
+  within 1.5 m of a rider, nobody on the tread within 5 m of the player, no step into water or
+  a cabin, no fleeing step that brings an animal nearer the rider, no NaN.
+- **Animals mind the player, not whoever is nearest** (`_threat` reads `riders[0]`). The friends
+  ride 5 and 8.5 m ahead: keyed on the nearest rider, a rabbit crossed 22 m from the player (8 px
+  tall, behind two riders) and a bear stood up 60 m from the camera. Measured on High with two
+  friends over 3 km (`__tf.run` unrendered, logging state changes): deer look up about 36 m from
+  the camera and bolt at 20 to 27; a bear stands up at 38 to 40 (about 23 px tall standing);
+  squirrels go at 13 to 16 (all seven found a tree to climb, once the forest was asked for the
+  nearest trunk that SUITS, `nearestTrunk(..., accept)`, instead of the nearest: before, none of
+  six did on this seed), foxes at 16, turkeys at 14 to 30, rabbits cross at 18 to 20. The
+  friends still count where it is about getting out of the way (`_mayCross`), and nothing was
+  ever stuck fleeing.
+- **Size on screen is arithmetic**: pixels = 350 x metres / distance at 844 x 390 (fov 58). A
+  deer (1.9 m to the ears as drawn) is 40 px at 15 m and 17 px at 35 m; a bear the same; a
+  squirrel (drawn 1.7 times life size, tail up 0.65 m) is 15 px at 15 m and a smudge at 35 m.
+  So: big animals read at 15 to 40 m by silhouette and by value contrast (white rump and
+  throat on a deer, pale muzzle on a bear, white bib and tail tip on a fox, red head on a
+  turkey), small ones live at the tread's edge (`minOff` 1.7 to 4.5 m) and are seen from 5 to
+  15 m. Deer and bear are drawn 1.12 times life size, fox 1.25, rabbit 1.8, hawk 1.7.
+- **Models** (`critters.js`): each species is one merged vertex-coloured mesh of lofted tubes
+  (`Kit.tube`: sections of centre, half width, half depth, bone, colour; `belly` recolours the
+  underside), 250 to 850 triangles, with 6 to 14 rigid bones (`aSkin` = bone a, bone b, weight:
+  the ring at a joint is half and half). Bind pose has no rotations, so a skinning matrix is
+  world x translate(-pivot). `quadruped()` is the shared gait: a four-beat walk blending into a
+  bound as `a.gallop` rises, body bob, back flex, neck down to graze, head turned by `a.look`;
+  each species adds its own (tail flag, rear up, sit up, ears, wattle, wing beats). Gait phase
+  advances with distance covered, so feet do not slide. Rotation signs are at the top of the
+  file: about +X a positive angle tips +Y toward +Z, so a leg swings FORWARD with a negative one.
+- **Drawing** (`wildlife.js`): one `InstancedMesh` per species and one for the soft blob of
+  shade under each animal; `count` is managed there (frustum test per animal), so a species
+  with nobody in view costs nothing. Bones go to the GPU as a float texture, a row per animal
+  on screen (`MAX_SLOTS` 48), written on the CPU each frame and read with `texelFetch`. The
+  material is a patched `MeshLambertMaterial` (so the fog and shadow chunks apply) with the
+  same patch on a `customDepthMaterial`; the patch warns if three's chunks change. A coat also
+  keeps `SHADE_GLOW` (0.16) of its own colour unlit: under dense pines a deer at 25 m was a dark
+  shape on dark ground.
+  `Wildlife.update(camera)` runs in `present()`, so `t.view` shows animals; `step` in `tick()`.
+- **Cost** (Low, software GL, two friends, shadow pass included; measured by hiding
+  `wildlife.group` and drawing the same frame again): the first meadow with four animals of
+  four species in view, 7 draw calls and 5k triangles; twelve animals of all seven species at
+  once (put there by hand: it never happens by itself), 13 draw calls and 24k triangles.
+  Nothing when nobody is in view.
+- **Sounds** (`Sound.animal(type, pan, far)`, synthesised): `snort` (deer bolting), `chatter`
+  (squirrel reaching its perch), `huff` (bear), `cry` (hawk, every 22 to 52 s when one is
+  within 110 m), `gobble`, `thump` (rabbit). Through `duckBus` like the birds, low-passed,
+  quieter and duller with distance, never two within 3 s and each kind with its own gap; only
+  while riding. `tools/soundlevel.cjs` plays each over the mix at 7 m/s: none lifts it by more
+  than 1 dB. Nobody has heard them.
+- Lessons:
+  1. Shade a tube's underside by the direction round the ring, not weighted by the radii: a
+     flat wing's underside never passed the weighted test and the hawk was brown from below.
+  2. A soaring bird seen from the ground a way off is a thin line with a kink, whatever its
+     underside looks like. It is recognised by how it moves.
+  3. Measuring a sound cue right after the 11 m/s row reads the mix still falling: the tool
+     now lets the mix settle first. A short cue hardly moves a 0.34 s RMS window anyway; the
+     levels were set beside `_bird()`'s (0.02 to 0.065 at the same bus).
+  4. Test set-up by "22 m of `s` before the animal" was 29 m on the ground and never
+     alerted it: bring the rider up until the real distance is right (`comeWithin`).
+  5. A squirrel making for its tree must not treat that tree as an obstacle (`_bad` skips
+     the collide test near `a.trunk`), or it circles it for ever.
+  6. The first squirrel was orange above, white below, with pointed ears: at fifteen pixels it
+     was the fox. It is now grizzled grey-brown above and rusty below with next to no ears and a
+     pale tail (in dark pines a climbing squirrel is still easily lost against the bark, or
+     behind the trunk it is going round).
+     Species that share a world need different VALUE patterns, not only different shapes.
+  7. The chase camera sees about 20 degrees above level: a hawk 13 to 22 m up was out of the
+     top of the frame whenever it was near enough to matter. Low and wide is what gets seen.
+  8. Every close-up of a placed, pinned animal looked right long before the ride did. Ride up
+     to the world's own animals with the default friends (`playtest`, "Wildlife") and log how
+     far from the camera each thing happens before believing a radius.
 
 **Sign conventions live in one place**, the header of `physics.js`: heading =
 `(sin yaw, 0, cos yaw)`, increasing yaw turns *left* as seen from behind, board +X is the
