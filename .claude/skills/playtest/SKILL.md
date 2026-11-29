@@ -82,10 +82,16 @@ Recipes:
 - **Find a prop**: scan `t.cover.cells.map` for an instance (`cell.rock0.mats[i*16+12..14]`
   is its position) and aim `t.view` at it.
 - **Places** come every 520 m in rotation: meadow `z=496`, mountain `1040`, stream `1558`,
-  lake `2063`, cabin `2590`, river `3092`, then meadow `3648`, mountain `4160`, stream `4692`,
+  lake `2063`, cabin `2590`, river `3092`, then the great lake `3640`, mountain `4160`, stream `4692`,
   lake `5194`, cabin `5716`. Bridges at s 1555-1562, 3085-3099, 4690-4695. `L.trailPlaces(z0, z1)`
   lists them, `L.trailBridges` / `L.trailCabins` the built things; `L.waterAt(x, z)` is
   the distance to a shore.
+- **Great lake** (`s0` 3640, then every 6240): `const p = L.trailGreatLakes(3000, 4000)[0]` has
+  `side`, `xc`, `water`, `level`, `island`, `beach`, `dock`, `cabin`, `fire`. `?z=3545` is the
+  first sight of it, `3575` passes the dock, `3640` is the apex and the beach, `3690` the cabin.
+  From the beach: `const x = L.trailX(3640); t.view([x - p.side * 3, p.level + 1.7, 3640],
+  [x - p.side * 200, p.level - 3, 3650])`. `t.greatLakes.built.get(7)` has `plan` (lakeplan.js:
+  boats, flocks, solids) and `meshes`. Aerial views from over about 90 m are haze.
 - **Mountain**: `const m = L.trailPlaces(900, 1200)[0]` has `lx`, `lz`, `level`, `top`,
   `side` (the lookout is at `lx, lz`). `?z=930` is a climbing leg, `?z=1030` the crest just
   before the lookout, `?z=1120` the descent. Useful views: from the bench,
