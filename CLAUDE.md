@@ -128,7 +128,7 @@ edits to code the tests cover. A hook failure message is real: fix it, don't wor
     (anything unknown falls back part by part). Only the player's board takes it
     (`applyBoardStyle()` in `main.js`, called by `setRider`); friends keep their character
     colours and black bumpers. The bumpers are their own mesh and material (`bumperMat`,
-    `setBoardColors(board, rail, bumper)`): +1 draw call per board, +1 more for the player's
+    `setBoardColors(board, rail, bumper)` (the bumper colour covers the end caps AND the housing under each footpad)): +1 draw call per board, +1 more for the player's
     in the shadow pass (+4 with two friends, measured). Touch dragging and phone frame rate in
     the workshop were not checked (software GL only).
   - Wipe-outs use the full-body ragdoll, never a canned animation.
