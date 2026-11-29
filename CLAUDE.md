@@ -24,11 +24,12 @@ Brief each subagent fully, because it knows nothing else. Keep the conversation,
 | Command | What it does |
 | --- | --- |
 | `npm run dev` | Vite dev server on :5173 |
-| `npm test` | Headless tests (physics, jumping, places, world, mountains, landmarks, berms and pump tracks, steep drops, great lakes, wildlife, ragdoll, friends, voices, warning signs, input mapping, load shedding, board style). About 15 seconds. |
+| `npm test` | Headless tests (physics, jumping, places, world, mountains, landmarks, berms and pump tracks, the Sidewinder, steep drops, great lakes, wildlife, ragdoll, friends, voices, warning signs, input mapping, load shedding, board style). About 15 seconds. |
 | `npm run build` | Production build into `dist/` (what GitHub Pages serves) |
 | `npm run build:artifact` | Build for the claude.ai artifact: body-only `dist/artifact.html` + `dist/artifact-files.json` |
 | `node tools/shot.cjs <url> <out.png> [waitMs] [w] [h] [js]` | Headless screenshot with software GL |
 | `node tools/soundlevel.cjs [url]` | With the dev server running: loudness, brightness, peak and crackle of the mix at five speeds, then each of the wildlife's sounds over the mix at 7 m/s. The only check on sound there is here |
+| `node tools/sidewinder_profile.mjs [--table]` | What the Sierra Sidewinder GPX says (length, grades, turns); `--table` prints the elevation table `src/world/sidewinder.js` carries |
 | `node tools/cullcheck.cjs [preset] [z]` | With the dev server running: nothing on screen is missing from the culled instance buffers, and none is full |
 
 Skills in `.claude/skills/`: `playtest` (verify a change), `publish` (ship a build and
@@ -281,6 +282,7 @@ src/
   quality.js         detail presets; everything expensive scales from these
   input.js camera.js hud.js audio.js post.js
   chatter.js         who says what: friends' comments and everyone's noises (no three.js; tested)
+  course.js          which ride: the endless trail, or the Sidewinder downhill first (tf-course; land.js setCourse)
   boardstyle.js      the Workshop's colour choices: palette, defaults, saved JSON, rail / bumper colours (no three.js; tested)
   workshop.js        the Workshop screen: its own scene (bench, pegboard, lamp, the board at rest) and the colour panel
   downloads.js       watches three's default loading manager: file counter, failed URLs
@@ -288,6 +290,7 @@ src/
   util.js            math, seeded noise, CellCache, deepestOverlap (no three.js)
   world/
     land.js          THE world: trail curve, height field, biome fields, berms, pump tracks and their circuits. Pure functions.
+    sidewinder.js    the Sierra Sidewinder's real elevation profile (from its GPX) and the numbers its zone is laid out with (no imports; land.js builds the ground)
     env.js           sun, sky (with three far ranges of hills), fog, shadow rig, global shader-chunk patches, shared GLSL
     terrain.js       quadtree ground tiles + 4-layer scanned ground material
     trees.js         tree prototypes (ez-tree) + shared foliage GLSL
@@ -320,7 +323,7 @@ public/assets/       ground/ props/ rider/ structures/ grass_card.webp  (generat
 ## Rules that keep it working
 
 **Headless-testable core.** `util.js`, `world/land.js`, `world/fauna.js`, `rider/physics.js`, `rider/buddy.js`,
-`rider/dims.js`, `rider/ragdoll.js`, `world/lakeplan.js`, `boardstyle.js` and `chatter.js` must not import three.js or touch the DOM. The
+`rider/dims.js`, `rider/ragdoll.js`, `world/lakeplan.js`, `world/sidewinder.js`, `course.js`, `boardstyle.js` and `chatter.js` must not import three.js or touch the DOM. The
 tests and the autopilot depend on that.
 
 **One world function.** Physics, meshing and placement all sample `land.js`. Never give
@@ -329,7 +332,7 @@ everything is generated per cell from a seeded RNG and cached in a `CellCache`.
 
 **Places** (`land.js`: `placeAt`, `trailPlaces`, `PLACE_PERIOD`) are somewhere to arrive at
 every 520 m of trail, in a fixed rotation: meadow, mountain, stream, lake, cabin, river
-(`PLACE_ORDER`); every second meadow (slot 7, 19, ...) is a great lake instead (see "Great lakes"). A place is a small record of numbers that everything reads: the trail
+(`PLACE_ORDER`); every second meadow (slot 7, 19, ...) is a great lake instead (see "Great lakes"), and every fourth mountain with the stream after it (slots 8 and 9, 32 and 33, ...) is a Sidewinder, a downhill two slots long (see "Sidewinder"). A place is a small record of numbers that everything reads: the trail
 profile levels itself beside water (`flat`), a mountain's record carries its ridge and
 lookout, `groundHeight` cuts and fills the bed and
 builds the rim, `treeDensity` opens the meadow and clears the shore, `waterAt` gives the
@@ -426,6 +429,115 @@ record has `s0, k, side, half, top` (metres climbed), `level` (crest height), `x
      start just outside the rail.
   5. The first mountain is not enough of a test: `tests/mountain.test.mjs` checks the
      geometric rules on every mountain in the first 30 km.
+
+**Sidewinder** (the owner: recreate "the best onewheel trail", the Sierra Sidewinder Trail near
+South Lake Tahoe, from its GPX; then "Build it as a separate ride from the menu as well as a spot
+you come to?"; `world/sidewinder.js`, `land.js` "Sidewinder", `course.js`, pinned by
+`tests/sidewinder.test.mjs` and `tests/sidewinder-course.test.mjs`). A downhill: a zone of
+switchbacks that only goes down, every one a berm.
+- **What the GPX says** (`tools/data/sidewinder.json`, 79 points; `node tools/sidewinder_profile.mjs`
+  prints this): 1416 m of track, 2149.4 m down to 2058.5 m (90.9 m; the high point is 2153.9 m,
+  241 m in), mean grade 6.4%, running north-west (455 m north, 449 m west). Grade per 100 m of
+  track: +3.4, +0.5, -0.5, -8.6, -4.7, -4.9, -12.0, -6.7, -8.2, -11.6, -3.1, -3.4, -13.4, -14.5 (%):
+  all but level for 300 m, then down, a chute at 600 to 700 m and at 950 to 1000 m (16% over 50 m),
+  a level bench at 1050 to 1150 m, and 12 to 20% from 1200 m to the end. 28 turns of 90 degrees
+  or more in 11 groups (the points are 18 m apart, so a tight left-right-left is several
+  "turns"): one group every 118 m from the first at 143 m to the last at 1363 m. 5393 degrees of
+  heading change in all.
+- **What was copied and what was not.** The trail is `x = f(z)` and cannot double back, so the
+  plan is NOT the real one turn for turn, and it runs along +z, not north-west. Copied: the
+  elevation against distance along the track (`REAL` in `sidewinder.js`, every 20 m; `--table`
+  prints it), the length and how often it turns. Built (the first, s0 4420; three in 31 km):
+  1403 m of descent trail (1403 to 1424 over the three; the test holds it within 5% of 1416),
+  exactly 90.9 m of drop, 11 hairpins (11 to 14) one every 135 m of trail (94 to 192), radius
+  7.2 to 10.0 m at the apex (a real bermed switchback is nearer 4 to 6 m), legs up to 73
+  degrees off the z axis. Built grade per 100 m against the real figures above: +2.6, +0.6,
+  -0.7, -8.9, -5.0, -5.8, -12.1, -7.3, -8.7, -12.2, -3.5, -3.8, -14.1, -12.5: within 0.9 except the
+  last 100 m, where the built tread eases out to level over `SW_OUT` 70 m and the track ends on
+  a chute. The steepest metre is 20.4% (146 of 1404 m are over 15%); `SW_GRADE_MAX` 0.22 caps it
+  and is not reached (the 30 m smoothing of the GPX already tops out near 20%). **The real
+  grades were kept**, not eased: measured, the autopilot and two friends ride all of it at 3, 4,
+  7 and 10.5 m/s with no overload and at most 0.6 m off the centre line (friends 1.2 m), so
+  nothing needed lengthening. Where a hairpin falls on the profile is the geometry's doing, not
+  the track's: the real turns come in clusters, the built ones are evenly spaced.
+- **It is a mountain's zigzag with other numbers.** `mtnTrail`, `mtnLine`, `mtnBand`,
+  `nearestOnMountain` read their numbers from the record's `g` (`MTN_G` for a mountain, `SW_G`:
+  `SW_A` 58 m half width, `SW_P` 142 m a zig and a zag so hairpins are 71 m of z apart and
+  P^2 / (4 pi^2 A) = 8.8 m radius, whole inside +-300 m, gone by +-420 `SW_HALF`); `mountainAt(z)`
+  returns either kind of zone (`m.sw` marks a Sidewinder), so everything that already knew about
+  switchbacks (`wanderOnly`, `trailSpeed`, the hairpin signs, landmark siting, `relief`) works
+  unchanged. The zone is two slots of the place rotation long, its middle on the boundary
+  between them (`s0 = (k + 0.5) * 520`), and the descent is inside +-360 (`SW_CORE`); the ring
+  beyond is the level run-in and run-out. First tried at a mountain's own pitch stretched over
+  +-510: 1803 m of trail, so grades scaled to 0.79 of the real ones. Shortening the zone until
+  the trail was the real length was the better fit on every count.
+- **The face** is `m.H`: at each z, the real elevation at the same fraction of the way down
+  (`sidewinderProfile(length)`: the real grade smoothed over 30 m, eased in over 30 m of trail at
+  the top and out over 70 m at the bottom, capped, the rest scaled so the drop is exactly 90.9).
+  As on a mountain the ground across the band is the tread's own height at that z (`swGround`),
+  so the tread lies on the hillside: gentle benches along the rows of hairpins, steep faces
+  between.
+- **The land does not come back up** (`datum(z)`, part of `baseHeight`). Everything beyond a
+  Sidewinder lies lower by its `fall`: the drop, less what the hills do between its two ends
+  (-82.3, -99.0, -76.1 m for the first three). It is a function of z alone, constant outside
+  the zones, so every later place, pad and water level is simply built that much lower and
+  nothing else had to know; inside the zone, off the band, it is the tread's height low-passed
+  over 140 m of z, so the valley is one smooth hillside and the terraces are the trail's. A
+  seamless loop back to the top is not possible (it would be a step), which is why the
+  Sidewinder ride carries on into the endless trail instead of repeating. Nothing in the
+  renderer assumes a height near zero (checked: sky, fog, water, culling are all relative).
+- **Where.** On the endless trail: slots 8 and 9 (z 4000 to 4840; the trailhead about 5.5 km of
+  trail in, straight after the first great lake), then 32 and 33, 56 and 57 (`SW_FIRST`,
+  `SW_EVERY` 24): it takes every fourth mountain and the stream after it. Slots 1 to 7 are
+  what they were. In 31 km: 7 mountains (10 before), 7 pump tracks, 52 landmarks (55), 3 fewer
+  TV towers, 81 warning signs (64), three fewer steep drops. (The counts "in the first 31 km"
+  in the sections on signs, landmarks, pump tracks and steep drops were measured before this
+  and are that much out.) **The Sidewinder ride** (`setCourse('sidewinder')`) is the
+  same world with one more in slots 1 and 2 (z 360 to 1200) and the rider started at its
+  trailhead (`place.head`, z 380); after its bottom the ordinary rotation carries on (stream,
+  lake, cabin, river, great lake, the endless trail's own Sidewinder at slot 8).
+- **The course** (`src/course.js`): the title screen's **Ride** pick (`#coursePick`,
+  `data-course`: Endless trail | Sidewinder (Downhill)), remembered in `tf-course`,
+  `?course=sidewinder` forces it. The world is laid out from it, so `main.js` calls
+  `setCourse` before anything samples the land and a change reloads the page, like a preset;
+  `setCourse` throws once the world has been sampled. The Ride and Controls picks share one
+  row (each in a `display: contents` span so `main.js` finds its own buttons): a row more did
+  not fit 844 x 390.
+- **The place record**: `type: 'sidewinder'`, `k` (the first slot; `placeAt(k + 1)` is the same
+  object and `trailPlaces` lists it once), `s0, half, side, xc, head` (the start line), `top` /
+  `bottom` (trail parameters of the descent's ends), `level` (tread at the top), `drop` 90.9,
+  `length` (m of trail, top to bottom), `fall`, `hairpins: [{ s, x, turn, radius, banked }]`.
+- **Berms**: every switchback has one (`bermHeightFor` returns `SW_BERM` 0.85 m inside a
+  Sidewinder's core, `bermAllowed` 1), the ordinary berm table and bank physics, nothing new: 11
+  walls on the first. A mountain's hairpins still have none. The autopilot and friends keep to
+  the centre line and still slow to about 4.5 m/s for each hairpin (`trailSpeed` knows nothing
+  of banks); a player riding wide has the wall. How fast a hairpin can be carried on its wall
+  was not measured.
+- **Signs**: the hairpin warning signs as on a mountain (11 on the first, the way the autopilot
+  turns: tested), and a trailhead sign `TRAILHEAD_LEAD` 25 m past `head` (`trailheadSigns`,
+  kind `trailhead`, a tutorial-sized brown panel: a switchback pictogram, SIERRA SIDEWINDER,
+  "DOWNHILL · 300 FT", "11 SWITCHBACKS"; the sixth column of the atlas's top row, `ATLAS_W` is
+  six cells now; solid through `signCollide`). `main.js` toasts at the trailhead ("Sierra
+  Sidewinder · 298 ft down in 0.9 mi · 11 switchbacks") and at the bottom.
+- **Look: Tahoe.** `granite(x, z)` is 1 on a Sidewinder's hillside. `biome` goes to
+  `GRANITE_BIOME` -3 there (all pines; `terrain.js` reads a biome that low as granite and paints
+  the ground pale grey, leaving the tread its warm dirt a fifth brighter: with the first tint
+  the tread vanished into the grit), `treeDensity` is 0.4 of the forest's, `openness` stays low
+  (grit, not meadow grass), `groundcover.js` drops most ferns and grass and adds two rocks a
+  cell, nearly half of them boulders. No new assets. `relief` is the height above the bottom,
+  so the haze thins at the top as on a mountain. No lake at the bottom (not built).
+- **Nothing else on it**: no rocks, roots, kickers, drops (`ordinary`), steep drops (`makeSteep`),
+  pump track or landmark inside it. Wildlife needs nothing new (habitat `mountain` by `relief`).
+- **Cost** (Low, software GL, at 844 x 390). With two friends: trailhead 209 draw calls and
+  1.12M triangles, mid-switchbacks 197 and 1.02M, a bermed hairpin 203 and 0.96M, a chute 194 and
+  0.94M, the bottom 204 and 0.92M. Solo: 152 and 0.97M, 157 and 0.90M (a mountain: 139 to 176 and
+  0.60 to 0.92M). `groundHeight` in Node: 2.6 microseconds in the zone, 1.4 on ordinary trail.
+- In scripts with `?course=sidewinder` use `__tf.placeAt(1)` (and `__tf.course`): after an edit
+  the dev server can hand `import('/src/world/land.js')` a second copy of the module that is
+  still on the endless course.
+- Not checked: frame rate, feel and sound on a phone; a person riding the chutes (only the
+  autopilot has); whether a 20% chute into an 8 m hairpin is fun or cruel in Skyline mode (in
+  Redwood at 13 mph the centre line of a hairpin cannot be held: ride the wall or pick 10).
 
 **Great lakes** (the owner, of the small lake: "I didn't feel like it was a lake. I thought it
 was just a river for a short stretch. Leave that as it is and add a new large lake to go around

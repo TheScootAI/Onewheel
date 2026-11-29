@@ -11,7 +11,7 @@ Play it: https://thescootai.github.io/Onewheel/ (once GitHub Pages is enabled, s
 ```bash
 npm install
 npm run dev      # http://localhost:5173
-npm test         # headless tests: ride feel, steering, jumps, steep drops, ragdoll, friends, voices, world, mountains, landmarks, berms and pump tracks, warning signs (about 30 seconds)
+npm test         # headless tests: ride feel, steering, jumps, steep drops, ragdoll, friends, voices, world, mountains, the Sidewinder, landmarks, berms and pump tracks, warning signs (about 30 seconds)
 npm run build    # static site in dist/
 ```
 
@@ -83,6 +83,22 @@ a cut in the forest, a timber **fire lookout** with stairs up to its cab, three 
 **wind turbines** on an open hillside, and an old **water tower** on stilts (the first of those
 is 290 m from the start). They are solid: ride into a fence, a wall or a pylon's leg and you
 are off.
+
+### Sidewinder (a real downhill)
+
+The Sierra Sidewinder Trail near South Lake Tahoe, rebuilt from its GPS track: 1.4 km of trail
+falling the real 91 m (298 ft) through eleven bermed switchbacks, level at the top, with the
+real benches and its 20% chutes, among tall pines and granite boulders. The elevation against
+distance is the real trail's, 100 m by 100 m; the turns are not copied one for one (the game's
+trail always makes headway, so it cannot double back the way the real one does), but there are
+as many and they come as often. Every switchback has a berm to ride up on and a hairpin sign
+before it; a brown SIERRA SIDEWINDER sign stands at the trailhead.
+
+There are two ways to ride it. Pick **Ride: Sidewinder (Downhill)** on the title screen and you
+start at its trailhead, and the endless trail carries on from the bottom (`?course=sidewinder`
+does the same). Or stay on the **Endless trail** and you come to it about 5.5 km in, just after
+the first great lake, in place of the second mountain. The land does not climb back up
+afterwards: everything beyond lies that much lower.
 
 ### Berms and pump tracks
 
