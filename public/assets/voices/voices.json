@@ -135,6 +135,44 @@
      "d": 1.263,
      "text": "Woohoo!"
     }
+   ],
+   "slowpoke": [
+    {
+     "t": 33.149,
+     "d": 2.12,
+     "text": "Finally! Took you long enough!"
+    },
+    {
+     "t": 35.469,
+     "d": 2.08,
+     "text": "Hey, I waited forever!"
+    }
+   ],
+   "dropWait": [
+    {
+     "t": 37.75,
+     "d": 2.33,
+     "text": "Whoa. That is steep."
+    },
+    {
+     "t": 40.28,
+     "d": 1.335,
+     "text": "You go first?"
+    }
+   ],
+   "dropGo": [
+    {
+     "t": 41.815,
+     "d": 1.525,
+     "text": "Okay. Dropping in!"
+    }
+   ],
+   "dropCheer": [
+    {
+     "t": 43.54,
+     "d": 1.93,
+     "text": "Yes! You sent it!"
+    }
    ]
   }
  },
@@ -273,6 +311,44 @@
      "t": 38.172,
      "d": 1.002,
      "text": "Woo. Hoo."
+    }
+   ],
+   "slowpoke": [
+    {
+     "t": 39.374,
+     "d": 2.26,
+     "text": "Slow rider detected. Finally."
+    },
+    {
+     "t": 41.834,
+     "d": 2.16,
+     "text": "Waiting complete. Resuming ride."
+    }
+   ],
+   "dropWait": [
+    {
+     "t": 44.194,
+     "d": 1.92,
+     "text": "Steep drop. Calculating."
+    },
+    {
+     "t": 46.314,
+     "d": 2.25,
+     "text": "Calculation says you go first."
+    }
+   ],
+   "dropGo": [
+    {
+     "t": 48.764,
+     "d": 1.59,
+     "text": "Dropping in. Goodbye."
+    }
+   ],
+   "dropCheer": [
+    {
+     "t": 50.554,
+     "d": 1.75,
+     "text": "You sent it. Impressive."
     }
    ]
   }
@@ -413,6 +489,44 @@
      "d": 1.451,
      "text": "Tally ho!"
     }
+   ],
+   "slowpoke": [
+    {
+     "t": 42.649,
+     "d": 2.34,
+     "text": "Ah, there you are at last!"
+    },
+    {
+     "t": 45.189,
+     "d": 1.81,
+     "text": "Dawdling again, old sport?"
+    }
+   ],
+   "dropWait": [
+    {
+     "t": 47.199,
+     "d": 2.155,
+     "text": "Good heavens, that is steep."
+    },
+    {
+     "t": 49.554,
+     "d": 1.4,
+     "text": "After you, old bean."
+    }
+   ],
+   "dropGo": [
+    {
+     "t": 51.154,
+     "d": 1.76,
+     "text": "Right then. Dropping in!"
+    }
+   ],
+   "dropCheer": [
+    {
+     "t": 53.114,
+     "d": 2.53,
+     "text": "Bravo! Full send, old chap!"
+    }
    ]
   }
  },
@@ -551,6 +665,44 @@
      "t": 34.976,
      "d": 0.918,
      "text": "Woo-hoo!"
+    }
+   ],
+   "slowpoke": [
+    {
+     "t": 36.094,
+     "d": 2.57,
+     "text": "There you are! Took your time!"
+    },
+    {
+     "t": 38.864,
+     "d": 1.7,
+     "text": "Hey, nice of you to show up!"
+    }
+   ],
+   "dropWait": [
+    {
+     "t": 40.764,
+     "d": 1.82,
+     "text": "Whoa. That's sketchy."
+    },
+    {
+     "t": 42.784,
+     "d": 1.48,
+     "text": "You first, buddy."
+    }
+   ],
+   "dropGo": [
+    {
+     "t": 44.464,
+     "d": 1.89,
+     "text": "Okay. Here goes nothing!"
+    }
+   ],
+   "dropCheer": [
+    {
+     "t": 46.554,
+     "d": 1.94,
+     "text": "Yeah! Full send!"
     }
    ]
   }
@@ -691,6 +843,44 @@
      "d": 0.47,
      "text": "Woo-hoo!"
     }
+   ],
+   "slowpoke": [
+    {
+     "t": 36.896,
+     "d": 2.32,
+     "text": "Slow rider located! Hello!"
+    },
+    {
+     "t": 39.416,
+     "d": 2.47,
+     "text": "Waiting mode complete! Let's roll!"
+    }
+   ],
+   "dropWait": [
+    {
+     "t": 42.086,
+     "d": 2.6,
+     "text": "Whoa! Steepness off the charts!"
+    },
+    {
+     "t": 44.886,
+     "d": 1.45,
+     "text": "You first, friend?"
+    }
+   ],
+   "dropGo": [
+    {
+     "t": 46.536,
+     "d": 1.75,
+     "text": "Dropping in! Here I go!"
+    }
+   ],
+   "dropCheer": [
+    {
+     "t": 48.486,
+     "d": 2.11,
+     "text": "You sent it! Amazing!"
+    }
    ]
   }
  },
@@ -829,6 +1019,44 @@
      "t": 38.64,
      "d": 1.1,
      "text": "Yee-haw!"
+    }
+   ],
+   "slowpoke": [
+    {
+     "t": 39.94,
+     "d": 2.765,
+     "text": "Well, look who finally showed up."
+    },
+    {
+     "t": 42.905,
+     "d": 1.85,
+     "text": "Took your sweet time, partner."
+    }
+   ],
+   "dropWait": [
+    {
+     "t": 44.955,
+     "d": 1.91,
+     "text": "Whoa. That's a steep one."
+    },
+    {
+     "t": 47.065,
+     "d": 1.23,
+     "text": "After you, partner."
+    }
+   ],
+   "dropGo": [
+    {
+     "t": 48.495,
+     "d": 1.44,
+     "text": "Alright. Here I go."
+    }
+   ],
+   "dropCheer": [
+    {
+     "t": 50.135,
+     "d": 2,
+     "text": "Now that's a full send!"
     }
    ]
   }
@@ -969,6 +1197,44 @@
      "d": 1.02,
      "text": "Wheee!"
     }
+   ],
+   "slowpoke": [
+    {
+     "t": 45.44,
+     "d": 2.5,
+     "text": "Finally! Hi, speedy!"
+    },
+    {
+     "t": 48.14,
+     "d": 2.05,
+     "text": "I've been waiting forever!"
+    }
+   ],
+   "dropWait": [
+    {
+     "t": 50.39,
+     "d": 2.52,
+     "text": "Yikes! That's so steep!"
+    },
+    {
+     "t": 53.11,
+     "d": 1.835,
+     "text": "You go first? Please?"
+    }
+   ],
+   "dropGo": [
+    {
+     "t": 55.145,
+     "d": 1.885,
+     "text": "Okay okay. Dropping in!"
+    }
+   ],
+   "dropCheer": [
+    {
+     "t": 57.23,
+     "d": 2.03,
+     "text": "Yay! You sent it!"
+    }
    ]
   }
  },
@@ -1108,6 +1374,44 @@
      "d": 0.94,
      "text": "Woo-hoo!"
     }
+   ],
+   "slowpoke": [
+    {
+     "t": 36.61,
+     "d": 1.53,
+     "text": "There you are, my man!"
+    },
+    {
+     "t": 38.34,
+     "d": 1.39,
+     "text": "Took your time, huh?"
+    }
+   ],
+   "dropWait": [
+    {
+     "t": 39.93,
+     "d": 2.21,
+     "text": "Whoa. That's kinda sketchy."
+    },
+    {
+     "t": 42.34,
+     "d": 1.075,
+     "text": "After you, buddy."
+    }
+   ],
+   "dropGo": [
+    {
+     "t": 43.615,
+     "d": 1.805,
+     "text": "Alright. Dropping in!"
+    }
+   ],
+   "dropCheer": [
+    {
+     "t": 45.62,
+     "d": 2.33,
+     "text": "Yeah! Full send, my man!"
+    }
    ]
   }
  },
@@ -1246,6 +1550,44 @@
      "t": 29.914,
      "d": 2.157,
      "text": "Yeeehaw!"
+    }
+   ],
+   "slowpoke": [
+    {
+     "t": 32.271,
+     "d": 2.505,
+     "text": "Dude, finally! You made it!"
+    },
+    {
+     "t": 34.976,
+     "d": 2.77,
+     "text": "Bro, I grew a beard waiting!"
+    }
+   ],
+   "dropWait": [
+    {
+     "t": 37.946,
+     "d": 2.545,
+     "text": "Whoa. That's gnarly steep."
+    },
+    {
+     "t": 40.691,
+     "d": 1.055,
+     "text": "You first, bro."
+    }
+   ],
+   "dropGo": [
+    {
+     "t": 41.946,
+     "d": 2.155,
+     "text": "Okay okay. Dropping in!"
+    }
+   ],
+   "dropCheer": [
+    {
+     "t": 44.301,
+     "d": 2.43,
+     "text": "Sick! You sent it, dude!"
     }
    ]
   }

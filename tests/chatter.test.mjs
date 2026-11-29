@@ -2,6 +2,7 @@
 // fun noises on a bonk, but the tyre on dirt is the sound they love: chatter has to stay sparse.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { Chatter, EVENTS, HEAR_DIST, NONVERBAL } from '../src/chatter.js';
 
 const CHARS = ['michelle', 'trooper', 'gent', 'rootbeer', 'mannequin'];
@@ -313,4 +314,28 @@ test('a friend who waited a long way ahead says something when the player arrive
   const far = new Chatter(bank(), 5);
   far.event({ type: 'slowpoke', who: 0 });
   assert.equal(run(far, 5, riding({ dist: [HEAR_DIST + 5, 9] })).length, 0);
+});
+
+test('the recorded voices: every character has lines for every event, slow poke and steep drops included', () => {
+  const voices = JSON.parse(readFileSync(new URL('../public/assets/voices/voices.json', import.meta.url), 'utf8'));
+  const ALL = ['michelle', 'trooper', 'gent', 'rootbeer', 'bolt', 'ranger', 'pixie', 'howlau', 'mannequin'];
+  // how many variants chatter.js uses (dropWait: one as they stop, the other about 5 s later)
+  const AT_LEAST = { slowpoke: 2, dropWait: 2 };
+  for (const id of ALL) {
+    const v = voices[id];
+    assert.ok(v, `${id} has voices`);
+    const seen = [];
+    for (const e of EVENTS) {
+      const list = v.lines[e];
+      assert.ok(Array.isArray(list) && list.length >= (AT_LEAST[e] ?? 1), `${id}: ${e}`);
+      for (const l of list) {
+        assert.ok(l.t > 0 && l.d > 0.15 && l.d < 4, `${id} ${e}: t ${l.t} d ${l.d}`);
+        if (!NONVERBAL.has(e)) assert.ok(l.text, `${id} ${e}: a subtitle`);
+        seen.push([l.t, l.t + l.d]);
+      }
+    }
+    // the lines do not overlap in the sprite
+    seen.sort((a, b) => a[0] - b[0]);
+    for (let i = 1; i < seen.length; i++) assert.ok(seen[i][0] >= seen[i - 1][1], `${id}: lines overlap at ${seen[i][0]}`);
+  }
 });

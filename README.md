@@ -152,8 +152,9 @@ for them, or carry on and they will get up, chase you hard and take the front ag
 At a steep drop the friends in front pull up at the lip, one behind the other at the edges of
 the trail, and stand there looking down it. Ride between them and drop in, and they follow
 you down. Stop with them and everybody stands there; after six to ten seconds one of them
-rolls in, then the other, and they wait for you at the bottom. (Their lines for this are
-written but not recorded yet, so for now they think in silence.)
+rolls in, then the other, and they wait for you at the bottom. They have something to say
+about it ("Whoa. That's sketchy." "After you, partner." "Okay okay. Dropping in!"), and a cheer
+if you send it first.
 
 They talk, too, in Onewheel lingo: a "Yard sale!" or "Snail bail!" when you come off, "Send it!"
 after big air, "Nice bonk!" on a clean bonk, a warning when you are deep in pushback, and a
@@ -257,7 +258,7 @@ Sign conventions (which way yaw, lean and steering go) are defined once, at the 
 camera that avoids trunks and terrain), `input.js`, `hud.js`, `audio.js` (all sound is
 synthesised: motor, wind, birdsong, and the tyre's grit on the dirt made grain by grain;
 the one recording is the riders' voices), `chatter.js` (who says what, and when: friends'
-comments and everyone's noises, kept sparse; lines are Suno takes cut into one sprite per
+comments and everyone's noises, kept sparse; lines are Suno and ElevenLabs takes cut into one sprite per
 character by `tools/voices.mjs`; the animals' few sounds are synthesised there too), `post.js` (light shafts, bloom, grade), `quality.js` (presets), `util.js`
 (maths, seeded noise, the world-cell cache).
 
