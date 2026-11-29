@@ -99,7 +99,8 @@ a few seconds and on to 30 only with a long stretch of it. Ease off when it buzz
 and feel it on an Android phone or through a gamepad's rumble (iPhone Safari lets no web page vibrate).
 
 **The HUD**, top left: speed, battery and distance, and under them your top speed this ride and
-your best ever on this device (TOP / BEST); a new best gets a note on screen. What people say shows
+your best ever on this device (TOP / BEST); a new best gets a note on screen. The battery is tuned to
+about 20 miles of range cruising at 18 mph (faster is less). What people say shows
 as a subtitle near the top.
 
 ## What is on the trail
