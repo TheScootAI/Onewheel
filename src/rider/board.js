@@ -195,12 +195,7 @@ export function makeBoard() {
     tilt.add(led);
   }
 
-  // fender arching over the tyre between the pads
-  const fenderGeo = new THREE.CylinderGeometry(WHEEL_R + 0.014, WHEEL_R + 0.014, 0.19, 24, 1, true, -Math.PI * 0.3, Math.PI * 0.6);
-  fenderGeo.rotateZ(Math.PI / 2);
-  fenderGeo.rotateX(-Math.PI / 2); // bring the arc from +Z up to +Y
-  const fender = new THREE.Mesh(fenderGeo, new THREE.MeshStandardMaterial({ color: 0x0f1012, roughness: 0.5, metalness: 0.1, side: THREE.DoubleSide }));
-  tilt.add(fender);
+  // (no fender: real riders don't run one, the owner said)
 
   // one mesh per material for the spinning wheel and for the rest of the deck
   mergeStatic(wheel);
