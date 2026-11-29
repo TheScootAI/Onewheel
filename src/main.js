@@ -262,7 +262,13 @@ async function boot() {
       }
     }
   }
-  for (const b of speedButtons) b.addEventListener('click', () => (setRedwoodMph(Number(b.dataset.mph)), b.blur()));
+  // pointerdown, not click: with another finger already steering, iOS does not send a click for a second touch
+  for (const b of speedButtons) {
+    b.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      setRedwoodMph(Number(b.dataset.mph));
+    });
+  }
   addEventListener('keydown', (e) => {
     if (controls === 'redwood' && state === 'riding' && !e.repeat && e.key >= '0' && e.key <= '3') setRedwoodMph(e.key === '0' ? REDWOOD_STOP : REDWOOD_CHOICES[Number(e.key) - 1]);
   });
