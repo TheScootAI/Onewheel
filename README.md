@@ -11,7 +11,7 @@ Play it: https://thescootai.github.io/Onewheel/ (once GitHub Pages is enabled, s
 ```bash
 npm install
 npm run dev      # http://localhost:5173
-npm test         # headless tests: ride feel, steering, jumps, steep drops, ragdoll, friends, voices, world, mountains, the Sidewinder, landmarks, berms and pump tracks, warning signs (about 30 seconds)
+npm test         # headless tests: ride feel, steering, jumps, steep drops, ragdoll, friends, voices, world, mountains, the Sidewinder, landmarks, berms and pump tracks, warning signs, skills features (about 30 seconds)
 npm run build    # static site in dist/
 ```
 
@@ -129,6 +129,18 @@ one, and so do the few tightest bends of the ordinary trail. The post is solid.
 Four signs in the same style by the start line teach the controls as you roll past them: LEAN
 (up to go, down to brake), STEER, JUMP, and then BONK a few metres before the first rock on the
 trail: press jump just as the wheel meets a rock or root to pop over it.
+
+### Skills features
+
+Every kilometre or so, beside the trail and never on it, stands a bit of bike-park timber: a
+**seesaw** (ride up the low end and it tips under you as you cross the middle), a **skinny**
+(a balance beam half a metre up, 0.44 m wide), a **ladder drop** (a ramp up to a deck that just
+ends: 0.7 m of air), a **log ride** and a **wooden wave** (two humps of boardwalk you can pump).
+A brown SKILLS sign stands 15 m before each one, on its side of the trail, and an orange-topped
+peg marks each way on. They are an optional line: stay on the tread and you never meet one;
+steer off toward it, line up, and roll on. Fall off the side and you just drop to the ground.
+Ride into the side of one at speed and it is what riding into a beam is. The first is a seesaw
+in the first meadow, about 420 m in, on the left.
 
 ### Steep drops
 
@@ -294,6 +306,10 @@ an Android phone or through a gamepad's rumble (iPhone Safari lets no web page v
   water tower) from stretched boxes and cylinders baked into a few meshes each, with a fog of
   their own so a TV tower shows over the trees from half a kilometre and more. `land.js` decides where
   they stand and what is solid (`trailLandmarks`, `landmarkCollide`).
+- `skillplan.js` decides where the skills features stand (seesaw, skinny, drop, log ride, wooden
+  wave), their shape and what a wheel rides on (`trailSkills`, `skillSurface`: laid over
+  `surfaceHeight` like a bridge deck, the ground itself untouched); `skills.js` draws them from
+  the same timber as the bridges and tips each seesaw's plank under the board.
 - `signs.js` draws the warning signs before sharp bends, the STEEP DROP sign before each steep
   drop (`trailSteepSigns`) and the four tutorial signs by the
   start line. `land.js` decides where they stand and which way they point (`trailSigns`,
