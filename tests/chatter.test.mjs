@@ -316,6 +316,41 @@ test('a friend who waited a long way ahead says something when the player arrive
   assert.equal(run(far, 5, riding({ dist: [HEAR_DIST + 5, 9] })).length, 0);
 });
 
+test('a stranger telling you off (ranger, karen): in earshot only, one at a time, now and then', () => {
+  const shout = (ch, event, dist = 12) => ch.event({ type: 'shout', event, variant: 1, text: `${event} line`, label: 'Ranger', from: { x: 0, z: 0 }, dist: () => dist });
+  // nobody has recorded it yet: the subtitle's text and a stand-in
+  const ch = new Chatter(bank(), 7);
+  shout(ch, 'ranger');
+  let said = run(ch, 3);
+  assert.equal(said.length, 1);
+  assert.equal(said[0].who, 'stranger');
+  assert.equal(said[0].text, 'ranger line');
+  assert.equal(said[0].synth, true);
+  // ... and again within its cooldown: dropped
+  shout(ch, 'ranger');
+  assert.equal(run(ch, 3).length, 0);
+  // out of earshot when it is due: dropped
+  const far = new Chatter(bank(), 7);
+  shout(far, 'karen', HEAR_DIST + 1);
+  assert.equal(run(far, 3).length, 0);
+  // never over somebody else's line: the friend's comment first, the shout after it
+  const busy = new Chatter(bank(2), 7);
+  busy.event({ type: 'crash', who: 0, cause: 'rock' });
+  run(busy, 0.1);
+  shout(busy, 'karen');
+  said = run(busy, 6);
+  const k = said.find((l) => l.event === 'karen');
+  assert.ok(!k || said.every((l) => l === k || l.at + l.d <= k.at || l.at >= k.at + k.d), 'two at once');
+  // a recording, once there is one, is used by variant
+  const b = bank();
+  b.parkranger = { ranger: [0, 1, 2].map((v) => ({ t: v * 3, d: 1.5, text: 'x' })) };
+  const rec = new Chatter(b, 7);
+  shout(rec, 'ranger');
+  said = run(rec, 3);
+  assert.equal(said[0].synth, false);
+  assert.equal(said[0].t, 3);
+});
+
 test('the recorded voices: every character has lines for every event, slow poke and steep drops included', () => {
   const voices = JSON.parse(readFileSync(new URL('../public/assets/voices/voices.json', import.meta.url), 'utf8'));
   const ALL = ['michelle', 'trooper', 'gent', 'rootbeer', 'bolt', 'ranger', 'pixie', 'howlau', 'mannequin'];
