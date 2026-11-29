@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { pickQuality, saveQuality } from './quality.js';
+import { redwoodThrottle } from './controls.js';
 import { Environment, installShaderPatches, shared } from './world/env.js';
 import { Terrain, makeTerrainMaterial, GROUND_LAYERS } from './world/terrain.js';
 import { trailAhead, trailDX, trailX, nearestTrail, placeAt, PLACE_PERIOD } from './world/land.js';
@@ -235,6 +236,43 @@ async function boot() {
 
   const dust = new Dust(scene);
   const input = new Input(canvas);
+  // Control modes (the owner: "add a simple control mode. You just go 13 mph and all you do is turn
+  // and jump. It is called Redwood (Easy) Mode. Current controls are Skyline (Advanced) mode").
+  // Redwood holds 13 mph for you (the sticks' / keys' throttle is ignored) and keeps steering and jump.
+  const CONTROLS_KEY = 'tf-controls';
+  let controls = 'skyline';
+  const easyInput = { thr: 0, steer: 0, jump: false };
+  /** What the board is given this step: the player's input as it is (Skyline), or with the speed held (Redwood). */
+  function drive() {
+    if (controls !== 'redwood') return input;
+    easyInput.steer = input.steer;
+    easyInput.jump = input.jump;
+    easyInput.thr = redwoodThrottle(sim.v);
+    return easyInput;
+  }
+  const controlButtons = [...document.querySelectorAll('#controlsPick button')];
+  function setControls(c, save = true) {
+    controls = c === 'redwood' ? 'redwood' : 'skyline';
+    document.body.classList.toggle('easy', controls === 'redwood');
+    for (const b of controlButtons) b.classList.toggle('sel', b.dataset.c === controls);
+    if (!save) return;
+    try {
+      localStorage.setItem(CONTROLS_KEY, controls);
+    } catch {
+      /* storage may be unavailable */
+    }
+  }
+  for (const b of controlButtons) {
+    b.addEventListener('click', () => {
+      setControls(b.dataset.c);
+      b.blur();
+    });
+  }
+  try {
+    setControls(params.get('controls') ?? localStorage.getItem(CONTROLS_KEY) ?? 'skyline', false);
+  } catch {
+    setControls('skyline', false);
+  }
   input.onTouchStick = (i, t) => hud.stick(i, t);
   const sound = new Sound();
   // Voices: who says what is chatter.js; the recorded lines (assets/voices/, one mp3 sprite per
@@ -363,7 +401,10 @@ async function boot() {
   /** Start riding from the menu, or resume from pause. */
   function start() {
     if (state === 'riding' || pendingRiders > 0) return;
-    if (state === 'menu') chatter.event({ type: 'start' });
+    if (state === 'menu') {
+      chatter.event({ type: 'start' });
+      if (controls === 'redwood') hud.toast('Redwood (Easy): 13 mph, just steer and jump', 2800);
+    }
     state = 'riding';
     document.body.classList.add('riding'); // shows the touch jump button
     adaptive.hold(3); // the first seconds stutter while things arrive and shaders warm up
@@ -558,7 +599,7 @@ async function boot() {
     // game time stands still while paused; everything time-driven uses simDt
     const simDt = state === 'paused' ? 0 : dt;
     if (state === 'riding') {
-      tick(simDt, auto.on ? autopilot() : input);
+      tick(simDt, auto.on ? autopilot() : drive());
       if (respawnTimer > 0) {
         if (rider.settled) respawnTimer = Math.min(respawnTimer, SETTLED_DELAY);
         respawnTimer -= simDt;

@@ -89,6 +89,12 @@ trail: press jump just as the wheel meets a rock or root to pop over it.
 Leaves, boughs, bushes, ferns and grass bend out of the way as you ride through them and
 spring back behind you.
 
+### Control modes
+
+Pick **Controls** on the title screen. **Skyline (Advanced)** is the full set: lean for speed
+(left stick, W/S), steer, jump. **Redwood (Easy)** holds 13 mph for you and all you do is
+steer and jump; the speed controls go away. Your choice is remembered.
+
 ### Stance
 
 Most riders stand regular (left foot forward). **Trooper and Ranger ride goofy** (right foot
