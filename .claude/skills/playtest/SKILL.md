@@ -143,6 +143,13 @@ Recipes:
   about 0.9 m either side of the centre line. Leave the player stopped for 12 s more and they roll in
   one after the other. From below: `t.view` from 13 m beyond the lip looking back at it. The
   autopilot (`speed:`) brakes for the lip like the friends; use `input: { thr, steer: 0 }` to send it.
+- **Long steeps**: `L.trailLongSteeps(z0, z1)` lists them (`s` the lip, `len`, `end`, `grade`, `ruts`,
+  `a` / `b` the footprint); the first is at s 18337 (`?z=18275`), then 31292, 46939. On the face:
+  `t.sim.reset(L.trailAhead(d.s, 1)); t.chase.snap(t.sim); t.run(2.2, { speed: 3.2 })` (`t.sim.rut`
+  is how far down a groove the wheel is). From below, looking up the ruts: `t.view` from
+  `L.trailAhead(d.s, d.len + 6)` at 1.7 m toward `L.trailAhead(d.s, 2)`. `t.ruts.built` is the strip
+  being drawn (`t.ruts.group.visible = false` for a before / after). The LONG STEEP sign:
+  `L.trailLongSigns(z0, z1)`. Friends at the lip: as for steep drops.
 - **Wildlife**: `t.wildlife.fauna.active` is who is awake (`species`, `state`, `sub`, `x`, `z`,
   `dr` = metres to the nearest rider); `t.wildlife.stats` is `{ awake, shown }`. The world's own
   are listed by `(await import('/src/world/fauna.js')).faunaBetween(z0, z1, density)` (Low keeps

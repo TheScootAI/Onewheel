@@ -1009,13 +1009,14 @@ export function trailBridges(s0, s1, out = []) {
   return out;
 }
 const _snt = { s: 0, d: 0 };
+const _srf = { h: 0, s: 0, d: 0, q: 0, b: 0, r: 0, g: 0 }; // surfaceHeight's own (_snt is written by sign placement, which groundHeight can set off the first time it reaches a landmark)
 /**
  * What a wheel rides on: the ground, or a bridge deck where there is one. Same contract
  * as groundHeight (out.h, out.d, out.s). Meshes use groundHeight; only things that
  * travel on the surface use this.
  */
 export function surfaceHeight(x, z, out) {
-  const o = out || _snt;
+  const o = out || _srf;
   // a long steep's ruts are in the riding surface, not the ground: far too narrow for the terrain mesh (see "Long steeps")
   const h = groundHeight(x, z, o) + rutAt(o.s, o.d, out);
   if (out) out.h = h;
@@ -1298,20 +1299,23 @@ function makeLong(k) {
   const side = rng() < 0.5 ? -1 : 1;
   const ruts = [];
   const three = rng() < 0.45;
-  const centres = three ? [-0.6, 0, 0.6] : [-0.38, 0.38];
+  const centres = three ? [-0.62, 0, 0.62] : [-0.38, 0.38];
+  // the ruts wander together (the line the wheels took), each a little on its own as well
+  const sway = { amp: 0.05 + 0.05 * rng(), lam: 11 + 8 * rng(), ph: rng() * Math.PI * 2 };
   for (const c of centres) {
     ruts.push({
-      c: c + (rng() - 0.5) * 0.08, // where across the tread (m, + toward +x)
+      c: c + (rng() - 0.5) * 0.05, // where across the tread (m, + toward +x)
       hw: 0.14 + 0.05 * rng(), // half its width
       dep: (three && c === 0 ? 0.13 : 0.1) + 0.05 * rng(), // how deep on the face
-      amp: 0.04 + 0.05 * rng(), // how far it wanders ...
-      lam: 9 + 8 * rng(), // ... over how many metres of trail
+      amp: 0.01 + 0.015 * rng(), // how far it wanders by itself ...
+      lam: 6 + 6 * rng(), // ... over how many metres of trail
       ph: rng() * Math.PI * 2,
-      amp2: 0.02 + 0.03 * rng(), // (and a shorter wobble, off the face)
+      amp2: 0.02 + 0.02 * rng(), // (and a shorter wobble, off the face)
       lam2: 3.5 + 2.5 * rng(),
       ph2: rng() * Math.PI * 2,
     });
   }
+  ruts.sway = sway;
   if (!keep || B + PLACE_PERIOD <= LONG_START) return null;
   // the footprint in trail parameter (a metre of trail is never more than a metre of s), with a margin
   const fb = LONG_BEFORE + 6;
@@ -1488,9 +1492,11 @@ function rutAt(s, dd, out) {
   let top = 0;
   let cut = 0;
   let outer = 0;
+  const wob = 1.6 - 0.8 * face;
+  const sw = d.ruts.sway;
+  const shift = sw.amp * Math.sin((t * Math.PI * 2) / sw.lam + sw.ph);
   for (const r of d.ruts) {
-    const wob = 1.6 - 0.8 * face;
-    const c = r.c + wob * (r.amp * Math.sin((t * Math.PI * 2) / r.lam + r.ph) + r.amp2 * Math.sin((t * Math.PI * 2) / r.lam2 + r.ph2) * (1 - face));
+    const c = r.c + wob * (shift + r.amp * Math.sin((t * Math.PI * 2) / r.lam + r.ph) + r.amp2 * Math.sin((t * Math.PI * 2) / r.lam2 + r.ph2) * (1 - face));
     const dep = r.dep * (0.75 + 0.25 * face) * (1 + 0.12 * Math.sin(t * 0.9 + r.ph2));
     top = Math.max(top, dep);
     outer = Math.max(outer, Math.abs(c) + r.hw);
@@ -1507,9 +1513,10 @@ export function inLongSteep(s, d, reach = 10) {
 }
 /** What the ruts add to the riding surface at (x, z) (land.js nearestTrail picks the trail point), for world/ruts.js. */
 export function rutHeight(x, z, out) {
-  const nt = nearestTrail(x, z, _s);
+  const nt = nearestTrail(x, z, _rnt);
   return rutAt(nt.s, nt.d, out);
 }
+const _rnt = { s: 0, d: 0 };
 /** The long steep a rider at trail parameter s is coming to or is on (lip within `ahead` m, bottom not yet behind), or null. */
 function longAhead(s, ahead) {
   if (s < LONG_START - 400) return null;
@@ -1686,6 +1693,9 @@ const _wat = { level: 0, depth: 0 };
  */
 export function groundHeight(x, z, out) {
   const nt = nearestTrail(x, z, _s);
+  // (kept: the first look at a landmark below sites it, which samples the ground again with the same _s)
+  const ns = nt.s;
+  const nd = nt.d;
   const ad = Math.abs(nt.d);
   const mtn = mountainAt(z);
   const wild = (mtn ? mtnGround(mtn, x, z, baseHeight(x, z), 1.3 * nC(x / 62, z / 62)) : baseHeight(x, z)) + detailHeight(x, z);
@@ -1727,7 +1737,7 @@ export function groundHeight(x, z, out) {
   }
   h += berm;
   // a pump track's circuit beside the trail
-  let td = nt.d; // signed distance to the nearest tread: the trail's, or the circuit's
+  let td = nd; // signed distance to the nearest tread: the trail's, or the circuit's
   const pz = pumpNear(z);
   if (pz) {
     const c = circuitOf(pz);
@@ -1741,7 +1751,11 @@ export function groundHeight(x, z, out) {
   // a cabin stands on a level pad at the height of the tread
   const cd = cabinDistance(x, z);
   if (cd < 11) h += (placeNear(z).level - h) * (1 - smoothstep(5.5, 11, cd));
+  const bq = _bq;
+  const bh = _bh;
   h = landmarkPad(x, z, h); // and so does a landmark, at the height of its own ground
+  _bq = bq; // (siting one samples the ground: put back what this sample found)
+  _bh = bh;
   // water: the bed slopes down from the shore and the bank up from it; ground that would
   // lie below the surface nearby is built up into a rim the land falls away from gently,
   // so the water always sits in a basin
@@ -1759,7 +1773,7 @@ export function groundHeight(x, z, out) {
   if (out) {
     out.h = h;
     out.d = td;
-    out.s = nt.s;
+    out.s = ns;
     out.q = _bq; // where across a berm this is: 0 none, 0..1 up the wall, 1..2 down its back
     out.b = _bh; // ...and how high the berm stands here (m)
   }

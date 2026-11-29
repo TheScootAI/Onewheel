@@ -11,7 +11,7 @@ Play it: https://thescootai.github.io/Onewheel/ (once GitHub Pages is enabled, s
 ```bash
 npm install
 npm run dev      # http://localhost:5173
-npm test         # headless tests: ride feel, steering, jumps, steep drops, ragdoll, friends, voices, world, mountains, landmarks, berms and pump tracks, warning signs (about 30 seconds)
+npm test         # headless tests: ride feel, steering, jumps, steep drops, long steeps, ragdoll, friends, voices, world, mountains, landmarks, berms and pump tracks, warning signs (about 30 seconds)
 npm run build    # static site in dist/
 ```
 
@@ -123,6 +123,20 @@ stands about 26 m before the lip, and a stake stands either side of the lip itse
 down. Carry speed and the lip throws you into the air: it lands, hard, even flat out, but hop
 off the lip at speed and you will most likely eat it. The first is about 350 m in.
 
+### Long steeps
+
+Much rarer, and much longer: a chute of 24 to 30 m at 22 to 32 % (13 to 18 degrees), falling
+5 to 7 m, with two or three ruts worn down it. A brown LONG STEEP sign stands about 35 m before
+the lip (LONG STEEP, RUTS, ROLL IN SLOW), with a stake either side of the lip. Roll in at walking
+pace and hold it; let go and the board gathers a little speed (from 3 m/s it reaches about 4.5 at
+the bottom, from 9 it slows to about 7.3). Lean hard down the face and the board runs into
+pushback and noses over. The ruts are real: a wheel in one is held along it and pulled back in
+if it wanders, and only a firm steer (half a stick or more) climbs out of it. A long run-out
+lets you scrub the speed off.
+
+There are not many of them: the short steep drops, the places and the landmarks leave little
+room. The first is about 22.6 km of trail in (`?z=18275` starts you 60 m before its lip).
+
 Leaves, boughs, bushes, ferns and grass bend out of the way as you ride through them and
 spring back behind you.
 
@@ -205,7 +219,7 @@ the trail, and stand there looking down it. Ride between them and drop in, and t
 you down. Stop with them and everybody stands there; after six to ten seconds one of them
 rolls in, then the other, and they wait for you at the bottom. They have something to say
 about it ("Whoa. That's sketchy." "After you, partner." "Okay okay. Dropping in!"), and a cheer
-if you send it first.
+if you send it first. They do the same at the top of a long steep, and roll it at walking pace.
 
 They talk, too, in Onewheel lingo: a "Yard sale!" or "Snail bail!" when you come off, "Send it!"
 after big air, "Nice bonk!" on a clean bonk, a warning when you are deep in pushback, and a
@@ -275,8 +289,10 @@ an Android phone or through a gamepad's rumble (iPhone Safari lets no web page v
   water tower) from stretched boxes and cylinders baked into a few meshes each, with a fog of
   their own so a TV tower shows over the trees from half a kilometre and more. `land.js` decides where
   they stand and what is solid (`trailLandmarks`, `landmarkCollide`).
+- `ruts.js` draws a long steep's ruts: a fine strip sampled from the riding surface, laid over
+  the tread in the ground's own material (`terrainVariant`), the grooves darkened.
 - `signs.js` draws the warning signs before sharp bends, the STEEP DROP sign before each steep
-  drop (`trailSteepSigns`) and the four tutorial signs by the
+  drop (`trailSteepSigns`), the LONG STEEP sign before each long steep (`trailLongSigns`) and the four tutorial signs by the
   start line. `land.js` decides where they stand and which way they point (`trailSigns`,
   `tutorialSigns`); the faces are painted on a canvas.
 

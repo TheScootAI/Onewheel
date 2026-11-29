@@ -16,6 +16,8 @@
 //
 // A fifth cell on the top row is the STEEP DROP sign (land.js trailSteepSigns): painted and sized
 // like a tutorial sign (a pictogram of the tread falling away, the word STEEP, two short lines).
+// A sixth column on the top row is the LONG STEEP sign (land.js trailLongSigns): LONG over STEEP,
+// RUTS, ROLL IN SLOW, and a long face with two ruts down it.
 
 import * as THREE from 'three';
 import { groundHeight, pumpSigns, signCollide, trailLongSigns, trailSigns, trailSteepSigns, tutorialSigns } from './land.js';
