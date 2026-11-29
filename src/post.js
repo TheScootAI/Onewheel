@@ -10,7 +10,8 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
-import { sunDir, NOISE_GLSL } from './world/env.js';
+import { sunDir, NOISE_GLSL, glcs } from './world/env.js';
+import { TIME } from './timeofday.js';
 
 const QUAD_VERT = /* glsl */ `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
 
@@ -37,7 +38,7 @@ const RAYS_FRAG = /* glsl */ `
       w *= 0.955;
       uv += delta;
     }
-    gl_FragColor = vec4(acc / float(RAY_SAMPLES) * vec3(1.0, 0.9, 0.72), 1.0);
+    gl_FragColor = vec4(acc / float(RAY_SAMPLES) * ${glcs(TIME.rayTint)}, 1.0);
   }`;
 
 const MIX_FRAG = /* glsl */ `
@@ -99,7 +100,7 @@ class ScenePass extends Pass {
     if (this.rays && this.raysOn) {
       const cam = this.camera;
       const facing = cam.getWorldDirection(this._v).dot(sunDir);
-      amount = facing > 0.05 ? Math.min(1, (facing - 0.05) * 2.2) * 1.5 : 0;
+      amount = facing > 0.05 ? Math.min(1, (facing - 0.05) * 2.2) * TIME.rays : 0;
       if (amount > 0) {
         const u = this.rays.material.uniforms;
         this._v.copy(cam.position).addScaledVector(sunDir, 1000).project(cam); // the sun on screen
@@ -146,7 +147,7 @@ export class Post {
     this.msaa = quality.msaa;
     this.scenePass = new ScenePass(scene, camera, quality, size.x, size.y);
     this.composer.addPass(this.scenePass);
-    this.bloom = quality.bloom ? new UnrealBloomPass(new THREE.Vector2(size.x / 2, size.y / 2), 0.22, 0.7, 0.92) : null;
+    this.bloom = quality.bloom ? new UnrealBloomPass(new THREE.Vector2(size.x / 2, size.y / 2), TIME.bloom, 0.7, 0.92) : null;
     if (this.bloom) this.composer.addPass(this.bloom);
     this.grade = new ShaderPass(GradeShader);
     this.composer.addPass(this.grade);

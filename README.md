@@ -11,7 +11,7 @@ Play it: https://thescootai.github.io/Onewheel/ (once GitHub Pages is enabled, s
 ```bash
 npm install
 npm run dev      # http://localhost:5173
-npm test         # headless tests: ride feel, steering, jumps, steep drops, ragdoll, friends, voices, world, mountains, the Sidewinder, landmarks, berms and pump tracks, warning signs (about 30 seconds)
+npm test         # headless tests: ride feel, steering, jumps, steep drops, ragdoll, friends, voices, world, mountains, the Sidewinder, landmarks, berms and pump tracks, warning signs, time of day (about 30 seconds)
 npm run build    # static site in dist/
 ```
 
@@ -147,6 +147,12 @@ spring back behind you.
 Pick **Controls** on the title screen. **Skyline (Advanced)** is the full set: lean for speed
 (left stick, W/S), steer, jump. **Redwood (Easy)** holds 13 mph for you and all you do is
 steer and jump; the speed controls go away. Your choice is remembered.
+
+### Time of day
+
+Pick **Time** on the title screen (in the Detail row): **Day**, or **Sunset**, golden hour with
+a low orange sun ahead of you, long shadows, a pink and violet sky and the far hills turning
+purple. The choice is remembered (the page reloads to change the light); `?time=sunset` forces it.
 
 ### Workshop
 

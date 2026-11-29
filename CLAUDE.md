@@ -24,7 +24,7 @@ Brief each subagent fully, because it knows nothing else. Keep the conversation,
 | Command | What it does |
 | --- | --- |
 | `npm run dev` | Vite dev server on :5173 |
-| `npm test` | Headless tests (physics, jumping, places, world, mountains, landmarks, berms and pump tracks, the Sidewinder, steep drops, great lakes, wildlife, trail traffic, ragdoll, friends, voices, warning signs, input mapping, load shedding, board style). About 25 seconds. |
+| `npm test` | Headless tests (physics, jumping, places, world, mountains, landmarks, berms and pump tracks, the Sidewinder, steep drops, great lakes, wildlife, trail traffic, ragdoll, friends, voices, warning signs, input mapping, load shedding, board style, time of day). About 25 seconds. |
 | `npm run build` | Production build into `dist/` (what GitHub Pages serves) |
 | `npm run build:artifact` | Build for the claude.ai artifact: body-only `dist/artifact.html` + `dist/artifact-files.json` |
 | `node tools/shot.cjs <url> <out.png> [waitMs] [w] [h] [js]` | Headless screenshot with software GL |
@@ -306,6 +306,7 @@ src/
   input.js camera.js hud.js audio.js post.js
   chatter.js         who says what: friends' comments and everyone's noises (no three.js; tested)
   course.js          which ride: the endless trail, or the Sidewinder downhill first (tf-course; land.js setCourse)
+  timeofday.js       day or sunset: the light presets (TIME_PRESETS) and the remembered pick (tf-time); read once at boot by env.js (no three.js; tested)
   boardstyle.js      the Workshop's colour choices: palette, defaults, saved JSON, rail / bumper colours (no three.js; tested)
   workshop.js        the Workshop screen: its own scene (bench, pegboard, lamp, the board at rest) and the colour panel
   downloads.js       watches three's default loading manager: file counter, failed URLs
@@ -349,7 +350,7 @@ public/assets/       ground/ props/ rider/ structures/ grass_card.webp  (generat
 ## Rules that keep it working
 
 **Headless-testable core.** `util.js`, `world/land.js`, `world/fauna.js`, `world/passersby.js`, `rider/physics.js`, `rider/buddy.js`,
-`rider/dims.js`, `rider/ragdoll.js`, `world/lakeplan.js`, `world/sidewinder.js`, `course.js`, `boardstyle.js` and `chatter.js` must not import three.js or touch the DOM. The
+`rider/dims.js`, `rider/ragdoll.js`, `world/lakeplan.js`, `world/sidewinder.js`, `course.js`, `timeofday.js`, `boardstyle.js` and `chatter.js` must not import three.js or touch the DOM. The
 tests and the autopilot depend on that.
 
 **One world function.** Physics, meshing and placement all sample `land.js`. Never give
@@ -1345,6 +1346,46 @@ shader text at boot. Switching preset reloads the page by design.
 **Game time vs wall time.** `update()` computes `simDt` (0 while paused) and passes it to
 everything time-driven. `tick()` advances the sim; `present()` streams the world. The
 debug hook `__tf.run()` calls the same two functions, so tests exercise the real loop.
+
+**Time of day** (the owner: "The ride should be at sunset time too"; `src/timeofday.js`, pinned by
+`tests/timeofday.test.mjs`). **Day** is the default and is exactly what it was: the `day` preset
+holds the old numbers (the test writes them out), every sunset-only line of GLSL is left out of
+the text rather than set to nothing, and a check of every compiled program's source and of the
+lights, fog and exposure at four views (meadow and great lake on High, the TV tower, Low) found
+day unchanged. **Sunset** is golden hour: the sun 8.5 degrees up at azimuth 35 (ahead and to the
+LEFT of a rider heading +z, so the ride heads into the glow), orange light (`sun`), blue-violet
+shade (`hemiSky`), a mauve haze turning orange toward the sun (`fog`, `fogSun`, a wider and
+stronger `scatter` lobe), a deep blue zenith, a rose band above the horizon (`band`), dusky
+purple far ranges with the disc drawn behind them (`discBehindHills`: it sets into the hills
+when they are high there; its glow is drawn in front), orange cloud tops.
+- **How.** The title screen's **Time** pick shares the Detail row (`#timePick`, `data-time`),
+  is remembered in `tf-time`, and `?time=sunset` / `?time=day` force it. The light is baked into
+  shader text at boot (`env.js` builds `sunDir`, `COLORS`, `SUN_INTENSITY`, `HEMI_INTENSITY` and
+  `ATMOSPHERE_GLSL` from `TIME`), so a change reloads like a preset. `timeofday.js` decides
+  `TIME` when the module loads (imports are evaluated before `main.js` runs a line), from
+  `location` and `localStorage`; in Node it is day. Everything that already took its light from
+  `env.js` follows by itself: fog, sky, the PMREM environment made from the sky, water and the
+  great lake's glitter (`skyBandGlsl` is the one copy of the band, used by the sky and the
+  water's reflection), the impostors' light uniforms (the atlas is baked unlit, so near and far
+  trees still agree), landmarks' far fog, the sun shafts' direction. The rest reads `TIME`
+  directly: exposure (`main.js`), bloom strength, shaft strength (`rays`: the whole low sky is
+  bright, and at full strength the shafts washed the picture white) and tint (`post.js`), shadow
+  bias (`env.js`), the board's light bars (`led`, `makeBoard`; the Workshop's bench board passes
+  1, and the Workshop draws at exposure 1), and the share of their own colour wildlife and
+  passers-by keep unlit (`shadeGlow`, so a deer against the low sun is not a black shape).
+- **To add another time** (dawn, night): a preset in `TIME_PRESETS` with every field of `day`
+  (the test checks), a button in `#timePick`. A night would need lights that do not exist.
+- **Cost**: the same draw calls and triangles (179 calls and 0.60M at z 420 on Low, either time);
+  the sky shader has one more mix and the water one more. The low sun's long shadows come from
+  the same casters (trees within the near LOD ring); trees further toward the sun cast nothing,
+  so the forest floor is sunnier than a real one at dusk. No acne seen at 8.5 degrees with the
+  sunset's bias (-0.0004, normal 0.09).
+- **Checked** in screenshots (software GL, 844 x 390, Low and High): the meadow with friends,
+  forest, looking into the sun, the rider close up, the lookout, the great lake's beach, deer,
+  fox and bear, the title screen at 844 x 390 and 874 x 292 (the build id moves to the top right
+  under 480 px of height: the Detail row reaches the bottom right corner), the Workshop. **Not
+  checked**: colour on a phone's screen, how the haze balances at distance while riding, frame
+  rate. Into the sun on High the bloom and shafts still bleach the glow; Low has neither.
 
 ## Performance budgets (measured in software, not on a GPU)
 

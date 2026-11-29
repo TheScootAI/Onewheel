@@ -5,6 +5,7 @@ import { Environment, installShaderPatches, shared } from './world/env.js';
 import { Terrain, makeTerrainMaterial, GROUND_LAYERS } from './world/terrain.js';
 import { trailAhead, trailDX, trailX, nearestTrail, placeAt, setCourse, PLACE_PERIOD } from './world/land.js';
 import { pickCourse, saveCourse } from './course.js';
+import { TIME, TIME_NAME, saveTime } from './timeofday.js';
 import { buildPrototypes, texturesReady } from './world/trees.js';
 import { downloads, fileName } from './downloads.js';
 import { Water } from './world/water.js';
@@ -70,7 +71,7 @@ async function boot() {
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.0;
+  renderer.toneMappingExposure = TIME.exposure; // 1 by day (timeofday.js)
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, 0.12, 1600);
@@ -604,6 +605,20 @@ async function boot() {
       }
     });
   }
+  // The time of day: the light is built into the shaders at boot (timeofday.js), so a change reloads.
+  for (const b of document.querySelectorAll('#timePick button')) {
+    b.classList.toggle('sel', b.dataset.time === TIME_NAME);
+    b.addEventListener('click', () => {
+      if (b.dataset.time === TIME_NAME) return;
+      const stored = saveTime(b.dataset.time);
+      const u = new URL(location.href);
+      if (stored && !u.searchParams.has('time')) location.reload();
+      else {
+        u.searchParams.set('time', b.dataset.time);
+        location.href = u.toString();
+      }
+    });
+  }
   for (const b of document.querySelectorAll('#quality button[data-q]')) {
     b.classList.toggle('sel', b.dataset.q === quality.name);
     b.addEventListener('click', () => {
@@ -948,7 +963,7 @@ async function boot() {
     },
   };
   window.__tf.wildlife = wildlife; // .fauna (who is where), .spawn(species, sim, ahead, off, opts), .clear(all), .stats
-  Object.assign(window.__tf, { course, placeAt }); // (the game's own land.js: a script that imports the module afresh may get a copy still on the endless course)
+  Object.assign(window.__tf, { course, placeAt, time: TIME_NAME }); // (the game's own land.js: a script that imports the module afresh may get a copy still on the endless course)
 
   if (params.has('play')) start();
   hud.progress(1, 'Ready');
