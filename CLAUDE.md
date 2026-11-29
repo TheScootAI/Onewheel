@@ -195,7 +195,7 @@ src/
     groundcover.js   scanned props + grass / flower cards, per 12 m cell
     water.js         water surfaces laid over what land.js carves, per 32 m cell
     structures.js    what people built at the places: bridges, log cabins, a mountain's lookout (instanced boxes and logs)
-    signs.js         warning signs before the sharp bends: draws what land.js trailSigns lists (canvas-painted faces, no downloads)
+    signs.js         trail signs: the warnings before sharp bends and the tutorial signs at the start (land.js trailSigns / tutorialSigns; canvas-painted faces, no downloads)
   rider/
     physics.js       BoardSim. Sign conventions are defined at the top of this file.
     buddy.js         a friend's riding brain: lead, wait, return to a fallen player, fall, chase (no three.js; tested)
@@ -351,12 +351,23 @@ only draws the ones within 170 m.
   (Heading +z, +x is on the rider's LEFT.) The painted arrow was checked in screenshots.
 - Bends are found a 520 m chunk at a time on a fixed grid of the trail parameter and a bend
   belongs to the chunk it begins in, so a list never depends on how it was asked for.
-- **Showcase signs** ("add some signs at the start to test with so I can see them"): four signs by
-  the start line, at s = 16, 30, 46 and 62 (right sharp, left sharp, right hairpin, left hairpin),
-  `SHOWCASE_SIGNS` / `showcaseSigns()` in `land.js`. They warn of no bend, are not in `trailSigns` /
-  `trailBends` (which the tests hold to the geometry), but are drawn, are posts a board can hit and
-  keep plants clear. Empty the list to remove them; `tests/signs.test.mjs` checks they stand beside
-  the tread.
+- **Tutorial signs** (the owner: "add signs at the start of the trail like that to intro the
+  controls and then one by a rock to show how to bonk"; they replaced four showcase signs).
+  `TUTORIAL_SIGNS` / `tutorialSigns()` / `firstTreadRock()` in `land.js`: LEAN ("UP = GO",
+  "DOWN = BRAKE", "L STICK · W S"), STEER ("LEFT / RIGHT", "R STICK · A D"), JUMP ("TAP TO HOP",
+  "BUTTON · SPACE") and BONK ("PRESS JUMP", "AS YOU HIT", "A ROCK OR ROOT"), alternating sides
+  (LEAN on the rider's right). Each is placed by metres of trail *before the first rock on the
+  tread* (`before` 30, 23.5, 17, 11), so they follow the obstacles if those change: today the rock
+  is at s 36.3 (13 cm; the root mat at 25.8 is not a rock) and the signs stand at s 6.7, 13.2,
+  19.6 and 25.6. Placed through `signSpot` like the warnings, 1.8 m off the centre line; not in
+  `trailSigns` / `trailBends`; posts are hittable (`signCollide`) and plants keep clear
+  (`signDistance`), both behind a cheap `z < tutorialReach` test. Drawn from the second row of
+  the same atlas (never mirrored) on a panel `TUT_SCALE` 1.2 times the warning signs' (1.2 x
+  1.68 m, 1.0 to 2.68 m up) so the lettering reads; title in an 800-weight system sans,
+  captions shrunk to fit. Legibility at 844 x 390 (software GL, Low): the title word reads from
+  about 10 m, the caption lines only from about 5 to 6 m (as the chase camera passes). Keep
+  captions to about 12 characters. `tests/signs.test.mjs` checks order, spots, posts and that
+  BONK stands 8 to 16 m of trail before a real rock on the tread with no rock before it.
 - **Look** ("make the trail signs look like hiking trail signs. Brown and white"): a US
   park-service panel, 1.0 x 1.4 m portrait (first 0.75 x 1.05, enlarged because brown is hard to see at 28 m), chocolate brown (`BROWN` #633f20) with a bold
   white (`WHITE` #f4f1e8) rounded border, a white rounded-square frame and a fat white arrow in

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { A_LAT_TRAIL, BoardSim, V_PUSHBACK, trailSpeed } from '../src/rider/physics.js';
 import {
   HAIRPIN_RADIUS, SIGN_LEAD, SIGN_OFFSET, SIGN_RADIUS, TRAIL_HALF_WIDTH,
-  SHOWCASE_SIGNS, showcaseSigns, cabinDistance, nearestTrail, signCollide, signDistance, trailAhead, trailBends, trailBridges, trailDX, trailLength, trailPlaces, trailSigns, trailX, waterAt,
+  TUTORIAL_SIGNS, tutorialSigns, firstTreadRock, obstacleAt, trailObstacles, cabinDistance, nearestTrail, signCollide, signDistance, trailAhead, trailBends, trailBridges, trailDX, trailLength, trailPlaces, trailSigns, trailX, waterAt,
 } from '../src/world/land.js';
 import { autopilotSteer, autopilotThrottle, DT } from './helpers.mjs';
 
@@ -177,16 +177,36 @@ test('riding into a post is a crash, and the tread beside it is clear', () => {
   }
 });
 
-test('showcase signs by the start line: all four stand beside the tread, apart from the real ones', () => {
-  const show = showcaseSigns();
-  assert.equal(show.length, SHOWCASE_SIGNS.length, 'a showcase sign found no spot');
-  assert.deepEqual(show.map((g) => g.dir + '-' + g.severity), ['right-sharp', 'left-sharp', 'right-hairpin', 'left-hairpin']);
+test('tutorial signs by the start line: LEAN, STEER, JUMP, then BONK just before the first rock', () => {
+  const tut = tutorialSigns();
+  assert.equal(tut.length, TUTORIAL_SIGNS.length, 'a tutorial sign found no spot');
+  assert.deepEqual(tut.map((g) => g.kind), ['tut-lean', 'tut-steer', 'tut-jump', 'tut-bonk']);
   const t = { s: 0, d: 0 };
-  for (const g of show) {
+  for (let i = 0; i < tut.length; i++) {
+    const g = tut[i];
     nearestTrail(g.x, g.z, t);
-    assert.ok(Math.abs(Math.abs(t.d) - 1.8) < 0.2, `showcase sign at ${g.s} stands ${t.d.toFixed(2)} m from the trail`);
-    assert.ok(!signs.includes(g), 'a showcase sign is not one of the real ones');
-    const hit = signCollide(g.x, g.z, 0.3, {});
-    assert.ok(hit, 'the post can be hit');
+    assert.ok(Math.abs(Math.abs(t.d) - SIGN_OFFSET) < 0.2, `${g.kind} stands ${t.d.toFixed(2)} m from the trail`);
+    assert.ok(Math.abs(t.d) > TRAIL_HALF_WIDTH + 0.8, `${g.kind} is on the tread`);
+    assert.ok(!signs.includes(g), 'a tutorial sign is not one of the real ones');
+    assert.ok(signCollide(g.x, g.z, 0.3, {}), `${g.kind}: the post can be hit`);
+    assert.ok(signDistance(g.x + 0.5, g.z) < 0.6, `${g.kind}: plants see the post`);
+    assert.ok(g.s > 2, `${g.kind} is behind the start line`);
+    if (i) assert.ok(trailLength(tut[i - 1].s, g.s) > 4, `${tut[i - 1].kind} and ${g.kind} crowd each other`);
   }
+  // the rock: a real one, on the tread, and the first the rider meets (a root mat may come before it)
+  const rock = firstTreadRock();
+  assert.ok(rock && rock.type === 'rock' && rock.h >= 0.09, 'no rock to bonk');
+  assert.ok(obstacleAt(rock.x, rock.z) > 0.08, 'the rock is not there for the wheel');
+  nearestTrail(rock.x, rock.z, t);
+  assert.ok(Math.abs(t.d) < TRAIL_HALF_WIDTH, 'the rock is off the tread');
+  for (const o of trailObstacles(0, rock.s)) {
+    nearestTrail(o.x, o.z, t);
+    assert.ok(o.type !== 'rock' || Math.abs(t.d) >= TRAIL_HALF_WIDTH, `a rock at ${o.s.toFixed(1)} comes before the one the sign is for`);
+  }
+  const bonk = tut[3];
+  assert.equal(bonk.rock, rock);
+  const lead = trailLength(bonk.s, rock.s);
+  assert.ok(lead >= 8 && lead <= 16, `the BONK sign is ${lead.toFixed(1)} m of trail before the rock`);
+  // the controls come first, and well before the rock
+  for (const g of tut.slice(0, 3)) assert.ok(g.s < bonk.s, `${g.kind} is after the BONK sign`);
 });

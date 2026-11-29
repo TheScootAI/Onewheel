@@ -6,11 +6,16 @@
 // land.js owns where they stand and what they say (trailSigns: one shape, one place; the
 // physics runs into the same posts through signCollide). This only draws the ones near the
 // camera. The faces are painted once on a canvas, so there is nothing to download, and
-// each kind of sign is two triangles with its own cell of that one picture: five
+// each kind of sign is two triangles with its own cell of that one picture: nine
 // instanced meshes share two materials, and a mesh with nothing to show is not drawn at all.
+//
+// The second row of the picture is the tutorial signs by the start line (land.js
+// tutorialSigns): LEAN, STEER, JUMP and BONK, each a white pictogram in the white frame over a
+// bold white word and two or three short lines naming the control on a pad / touch and on keys.
+// Never mirrored. Their panel is TUT_SCALE times the warning signs' so the lettering reads.
 
 import * as THREE from 'three';
-import { groundHeight, showcaseSigns, signCollide, trailSigns } from './land.js';
+import { groundHeight, signCollide, trailSigns, tutorialSigns } from './land.js';
 
 const AHEAD = 170; // m of world z either side of the camera that signs are drawn in
 const REBUILD = 8; // m the camera travels between looks at the list
@@ -24,14 +29,29 @@ const POST_TOP = 2.55;
 const POST = 0.09;
 const FACE_Z = POST / 2 + 0.012;
 
-// The picture: four panels side by side (a cell is 256 x 358 design units, painted at SCALE),
-// and a patch of weathered wood for the backs. A cell's aspect equals the panel's (0.715).
+// The tutorial signs: the same panel, larger, and a little lower so the top stays near the warning signs'.
+const TUT_SCALE = 1.2;
+const TUT_CENTRE = 1.84; // 1.0 m to 2.68 m
+
+// The picture: two rows of four panels (a cell is 256 x 358 design units, painted at SCALE),
+// the warning signs on top and the tutorial signs under them, with a strip of weathered wood
+// between the rows that also serves as the backs. A cell's aspect equals the panel's (0.715).
 const SCALE = 2;
 const CELL_W = 256 * SCALE;
 const CELL_H = 358 * SCALE;
+const ROW2 = 768; // top of the second row (the gap keeps mipmaps of one row out of the other)
 const ATLAS_W = 4 * CELL_W;
-const ATLAS_H = 1024;
+const ATLAS_H = 1536;
 const KINDS = ['sharp-right', 'sharp-left', 'hairpin-right', 'hairpin-left'];
+const TUT_KINDS = ['tut-lean', 'tut-steer', 'tut-jump', 'tut-bonk'];
+const FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif';
+// what each tutorial sign says: a word, then short lines (each is shrunk to fit if it must)
+const TUT_TEXT = {
+  'tut-lean': ['LEAN', 'UP = GO', 'DOWN = BRAKE', 'L STICK \u00b7 W S'],
+  'tut-steer': ['STEER', 'LEFT / RIGHT', 'R STICK \u00b7 A D'],
+  'tut-jump': ['JUMP', 'TAP TO HOP', 'BUTTON \u00b7 SPACE'],
+  'tut-bonk': ['BONK', 'PRESS JUMP', 'AS YOU HIT', 'A ROCK OR ROOT'],
+};
 const BROWN = '#633f20';
 const WHITE = '#f4f1e8';
 const WOOD = '#4a3019';
@@ -44,6 +64,113 @@ function roundRect(g, x, y, w, h, r) {
   g.arcTo(x, y + h, x, y, r);
   g.arcTo(x, y, x + w, y, r);
   g.closePath();
+}
+
+/** Filled triangle arrowhead with its tip at (x, y), pointing along `ang`. */
+function arrowHead(g, x, y, ang, sz) {
+  g.save();
+  g.translate(x, y);
+  g.rotate(ang);
+  g.beginPath();
+  g.moveTo(0, 0);
+  g.lineTo(-sz * 1.4, -sz);
+  g.lineTo(-sz * 1.4, sz);
+  g.closePath();
+  g.fill();
+  g.restore();
+}
+
+/** One tutorial panel, in design units (256 x 358), never mirrored. */
+function paintTutorial(g, kind) {
+  g.fillStyle = BROWN;
+  g.fillRect(0, 0, 256, 358);
+  g.strokeStyle = WHITE;
+  g.fillStyle = WHITE;
+  g.lineJoin = 'round';
+  g.lineCap = 'butt';
+  g.lineWidth = 10;
+  roundRect(g, 13, 13, 230, 332, 24);
+  g.stroke();
+  // the frame: smaller than a warning sign's, to leave room for the words
+  const size = 118;
+  const cy = 32 + size / 2;
+  g.lineWidth = 7;
+  roundRect(g, 128 - size / 2, cy - size / 2, size, size, 20);
+  g.stroke();
+  g.save();
+  g.translate(128, cy);
+  g.lineWidth = 18;
+  if (kind === 'tut-lean') {
+    // up and down: go and brake
+    g.beginPath();
+    g.moveTo(0, -22);
+    g.lineTo(0, 22);
+    g.stroke();
+    arrowHead(g, 0, -48, -Math.PI / 2, 20);
+    arrowHead(g, 0, 48, Math.PI / 2, 20);
+  } else if (kind === 'tut-steer') {
+    // left and right
+    g.beginPath();
+    g.moveTo(-22, 0);
+    g.lineTo(22, 0);
+    g.stroke();
+    arrowHead(g, -48, 0, Math.PI, 20);
+    arrowHead(g, 48, 0, 0, 20);
+  } else {
+    // the board seen from the side (deck and wheel) and the hop it makes: over a rock for a bonk
+    const bonk = kind === 'tut-bonk';
+    g.lineCap = 'round';
+    if (bonk) {
+      // the rock, on the ground line
+      g.beginPath();
+      g.moveTo(-14, 40);
+      g.quadraticCurveTo(-12, 16, 4, 14);
+      g.quadraticCurveTo(18, 14, 20, 40);
+      g.closePath();
+      g.fill();
+      g.lineWidth = 5;
+      g.beginPath();
+      g.moveTo(-46, 41);
+      g.lineTo(46, 41);
+      g.stroke();
+    } else {
+      // the board, on the ground
+      g.lineWidth = 7;
+      g.beginPath();
+      g.moveTo(-34, 32);
+      g.lineTo(34, 32);
+      g.stroke();
+      g.beginPath();
+      g.arc(0, 34, 11, 0, Math.PI * 2);
+      g.fill();
+    }
+    // the hop: up from the left and down on the right
+    g.lineWidth = 9;
+    g.lineCap = 'butt';
+    const [x0, y0, cx, cy2, x1, y1] = bonk ? [-44, 30, -4, -64, 30, 6] : [-40, 14, 0, -66, 32, -4];
+    g.beginPath();
+    g.moveTo(x0, y0);
+    g.quadraticCurveTo(cx, cy2, x1, y1);
+    g.stroke();
+    const ang = Math.atan2(y1 - cy2, x1 - cx); // the curve's direction where it ends
+    arrowHead(g, x1 + 15 * Math.cos(ang), y1 + 15 * Math.sin(ang), ang, 11);
+  }
+  g.restore();
+  // the words: a bold title nearly the width of the panel, then the lines under it
+  const [title, ...lines] = TUT_TEXT[kind];
+  g.textAlign = 'center';
+  g.textBaseline = 'alphabetic';
+  const fit = (text, px, y, maxW) => {
+    g.font = `800 ${px}px ${FONT}`;
+    const w = g.measureText(text).width;
+    if (w > maxW) g.font = `800 ${Math.floor((px * maxW) / w)}px ${FONT}`;
+    g.fillText(text, 128, y);
+  };
+  fit(title, 60, 222, 200);
+  const n = lines.length;
+  const lh = n > 2 ? 33 : 40;
+  const y0 = n > 2 ? 260 : 268;
+  lines.forEach((line, k) => fit(line, n > 2 ? 27 : 30, y0 + k * lh, 194));
 }
 
 function paintAtlas() {
@@ -135,6 +262,13 @@ function paintAtlas() {
     }
     g.restore();
   });
+  TUT_KINDS.forEach((kind, i) => {
+    g.save();
+    g.translate(i * CELL_W, ROW2);
+    g.scale(SCALE, SCALE);
+    paintTutorial(g, kind);
+    g.restore();
+  });
   const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 4;
@@ -143,6 +277,7 @@ function paintAtlas() {
 
 /** The face of one kind of sign: the panel and its back. */
 function faceGeometry(kind) {
+  const tut = TUT_KINDS.includes(kind);
   const pos = [];
   const nrm = [];
   const uv = [];
@@ -159,13 +294,15 @@ function faceGeometry(kind) {
     });
     idx.push(...(back ? [0, 2, 1, 0, 3, 2] : [0, 1, 2, 0, 2, 3]).map((k) => base + k));
   };
-  const BACK = [[700, 800], [760, 800], [760, 860], [700, 860]];
+  const BACK = [[700, 728], [760, 728], [760, 756], [700, 756]]; // (the wood between the rows)
   // bottom left, bottom right, top right, top left (the viewer's left is -x)
-  const w = PANEL_W / 2;
-  const h = PANEL_H / 2;
-  const d = [[-w, CENTRE - h], [w, CENTRE - h], [w, CENTRE + h], [-w, CENTRE + h]];
-  const tx = KINDS.indexOf(kind) * CELL_W;
-  quad(d, [[tx, CELL_H], [tx + CELL_W, CELL_H], [tx + CELL_W, 0], [tx, 0]], false);
+  const w = (PANEL_W / 2) * (tut ? TUT_SCALE : 1);
+  const h = (PANEL_H / 2) * (tut ? TUT_SCALE : 1);
+  const c = tut ? TUT_CENTRE : CENTRE;
+  const d = [[-w, c - h], [w, c - h], [w, c + h], [-w, c + h]];
+  const tx = (tut ? TUT_KINDS : KINDS).indexOf(kind) * CELL_W;
+  const ty = tut ? ROW2 : 0;
+  quad(d, [[tx, ty + CELL_H], [tx + CELL_W, ty + CELL_H], [tx + CELL_W, ty], [tx, ty]], false);
   quad(d, BACK, true);
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
@@ -202,7 +339,7 @@ export class Signs {
     };
     this.posts = instanced(new THREE.BoxGeometry(POST, POST_TOP + 0.5, POST).translate(0, (POST_TOP - 0.5) / 2, 0), this.postMaterial, true);
     this.faces = {};
-    for (const kind of KINDS) this.faces[kind] = instanced(faceGeometry(kind), this.faceMaterial, false);
+    for (const kind of [...KINDS, ...TUT_KINDS]) this.faces[kind] = instanced(faceGeometry(kind), this.faceMaterial, false);
     this.near = []; // the signs being drawn
     this.at = null; // camera z of the last look
   }
@@ -213,11 +350,11 @@ export class Signs {
     this.at = z;
     this.near.length = 0;
     trailSigns(z - AHEAD, z + AHEAD, this.near);
-    for (const g of showcaseSigns()) if (g.s >= z - AHEAD && g.s < z + AHEAD) this.near.push(g); // the ones by the start line
+    if (z - AHEAD < 200) for (const g of tutorialSigns()) if (g.s >= z - AHEAD && g.s < z + AHEAD) this.near.push(g); // the ones by the start line
     const meshes = [this.posts, ...Object.values(this.faces)];
     for (const mesh of meshes) mesh.count = 0;
     for (const g of this.near) {
-      const face = this.faces[g.severity + '-' + g.dir];
+      const face = this.faces[g.kind ?? g.severity + '-' + g.dir];
       if (this.posts.count >= CAPACITY || face.count >= CAPACITY) break;
       _m.compose(_p.set(g.x, groundHeight(g.x, g.z), g.z), _q.setFromAxisAngle(UP, g.yaw), _s);
       this.posts.setMatrixAt(this.posts.count++, _m);

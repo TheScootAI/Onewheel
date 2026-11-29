@@ -907,29 +907,48 @@ function makeSignChunk(c) {
   return chunk;
 }
 /**
- * Showcase signs by the start line (the owner: "add some signs at the start to test with so I can
- * see them"): one of each kind, left and right, standing where the trail is straight. They warn of
- * no bend; they are here to be looked at and ridden past. Delete the list to remove them. They are
- * not in trailSigns / trailBends (those are the real ones the tests hold to the geometry); the
- * drawing, the post and the plants' clearance include them.
+ * Tutorial signs by the start line (the owner: "add signs at the start of the trail like that to
+ * intro the controls and then one by a rock to show how to bonk"): the same brown and white park
+ * signs, saying LEAN, STEER and JUMP, then BONK a few metres before the first rock on the tread.
+ * `before` is metres of trail before that rock, so they follow it if the obstacles change; `side`
+ * is which side of the tread (+1: the +x side, the rider's LEFT heading +z). They warn of no bend
+ * and are not in trailSigns / trailBends (the real ones the tests hold to the geometry); the
+ * drawing, the posts and the plants' clearance include them.
  */
-export const SHOWCASE_SIGNS = [
-  { s: 16, dir: 'right', severity: 'sharp' },
-  { s: 30, dir: 'left', severity: 'sharp' },
-  { s: 46, dir: 'right', severity: 'hairpin' },
-  { s: 62, dir: 'left', severity: 'hairpin' },
+export const TUTORIAL_SIGNS = [
+  { kind: 'tut-lean', before: 30, side: -1 },
+  { kind: 'tut-steer', before: 23.5, side: 1 },
+  { kind: 'tut-jump', before: 17, side: -1 },
+  { kind: 'tut-bonk', before: 11, side: 1 },
 ];
-let showcase = null;
-export function showcaseSigns() {
-  if (!showcase) {
-    showcase = [];
-    for (const f of SHOWCASE_SIGNS) {
-      const outside = f.dir === 'left' ? -SIGN_OFFSET : SIGN_OFFSET;
-      const g = signSpot({ s0: f.s, s1: f.s, apex: f.s, radius: 0, dir: f.dir, severity: f.severity }, 0, outside);
-      if (g) showcase.push(g);
+/** The first rock (not a root mat) lying on the tread, the one the BONK sign stands before. */
+export function firstTreadRock() {
+  const t = { s: 0, d: 0 };
+  for (const o of trailObstacles(0, 400)) {
+    if (o.type !== 'rock') continue;
+    nearestTrail(o.x, o.z, t);
+    if (Math.abs(t.d) < TRAIL_HALF_WIDTH) return o;
+  }
+  return null;
+}
+let tutorial = null;
+let tutorialReach = -Infinity; // world z beyond which no tutorial post stands (with a margin)
+export function tutorialSigns() {
+  if (!tutorial) {
+    tutorial = [];
+    const rock = firstTreadRock();
+    for (const f of rock ? TUTORIAL_SIGNS : []) {
+      const s = alongTrail(rock.s, -f.before);
+      let g = null;
+      for (const slide of [0, 1, -1, 2, -2, 3]) if ((g = signSpot({ s0: s, dir: null, severity: 'tutorial' }, slide, f.side * SIGN_OFFSET))) break;
+      if (!g) continue;
+      g.kind = f.kind;
+      g.rock = rock;
+      tutorial.push(g);
+      tutorialReach = Math.max(tutorialReach, g.z + 8);
     }
   }
-  return showcase;
+  return tutorial;
 }
 function signChunk(c) {
   let chunk = signChunks.get(c);
@@ -966,7 +985,8 @@ export function trailSigns(s0, s1, out = []) {
 /** Distance from (x, z) to the nearest sign post (Infinity if none is within a few metres). */
 export function signDistance(x, z) {
   let best = Infinity;
-  if (z < 90) for (const g of showcaseSigns()) best = Math.min(best, Math.hypot(g.x - x, g.z - z));
+  if (tutorial === null) tutorialSigns();
+  if (z < tutorialReach) for (const g of tutorial) best = Math.min(best, Math.hypot(g.x - x, g.z - z));
   const c0 = Math.max(0, Math.floor((z - 4) / SIGN_CHUNK));
   for (let c = c0; c * SIGN_CHUNK < z + 4 + SIGN_BACK; c++) {
     for (const g of signChunk(c).signs) {
@@ -980,8 +1000,9 @@ export function signDistance(x, z) {
  * with the outward normal and depth for a circle at (x, z)).
  */
 export function signCollide(x, z, radius, out) {
-  if (z < 90) {
-    for (const g of showcaseSigns()) {
+  if (tutorial === null) tutorialSigns();
+  if (z < tutorialReach) {
+    for (const g of tutorial) {
       const ex = x - g.x;
       const ez = z - g.z;
       const rr = radius + SIGN_POST_RADIUS;
