@@ -30,6 +30,7 @@ const _c = new THREE.Color();
 const _e = new THREE.Euler();
 const _pt = [0, 0];
 const _loc = { u: 0, w: 0 };
+const PEG_W = 1.75; // m either side of a feature's line its marker pegs stand (the friends go round it nearer than this)
 
 /** Collects the pieces of one feature in its own frame (u along, w across, y world height). */
 class Parts {
@@ -76,12 +77,13 @@ class Parts {
   }
   /**
    * A marker peg either side of each way on: a short stake with an orange top, what shows from
-   * the trail (and round the rider, from the chase camera) where the thing starts. Looks only.
+   * the trail (and round the rider, from the chase camera) where the thing starts. Looks only, so
+   * they stand at the edge of the tread, out beyond where the friends ride round the timber.
    */
   pegs() {
     const f = this.f;
     for (const u of f.oneWay ? [-0.9] : [-0.9, f.L + 0.9]) {
-      for (const w of [-f.plank - 0.5, f.plank + 0.5]) {
+      for (const w of [-PEG_W, PEG_W]) {
         const g = this.ground(u, w);
         this.post(u, w, g + 0.5, 0.09, 0.75);
         skillPoint(f, u, w, _pt);
@@ -124,17 +126,17 @@ class Parts {
 // A balance beam: one thick board up a ramp, along and down, on trestles.
 function buildSkinny(P, f) {
   P.run(-0.9, f.L + 0.9, 0.7, 0, f.plank * 2, 0.13, 0, () => P.shade());
-  for (let u = 2.4; u <= f.L - 2.3; u += (f.L - 4.8) / 4) {
+  for (let u = 2.4; u <= f.L - 2.3; u += (f.L - 4.8) / 3) {
     const y = P.top(u) - 0.13;
-    for (const w of [-0.17, 0.17]) P.post(u, w, y, 0.13, P.shade(0.7));
-    P.box(u, 0, y - 0.05, 0.62, 0.1, 0.14, P.shade(0.75));
+    for (const w of [-f.plank + 0.08, f.plank - 0.08]) P.post(u, w, y, 0.13, P.shade(0.7));
+    P.box(u, 0, y - 0.05, f.plank * 2 + 0.18, 0.1, 0.14, P.shade(0.75));
   }
 }
 
 // A log ride: a big log on cradles with a hewn top, a smaller one leaning on each end as the way up.
 function buildLog(P, f) {
   const R = 3; // the ramps (skillplan.js SPECS.log)
-  const DIA = 0.44;
+  const DIA = 0.5;
   P.logAlong(f.L / 2, 0, P.top(f.L / 2) - DIA / 2 - 0.01, f.L - 2 * R + 1.5, DIA, P.shade(0.8), f.grade);
   for (const end of [0, 1]) {
     // from under the ground up to where the big log's top begins

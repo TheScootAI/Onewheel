@@ -99,7 +99,10 @@ test('the riding surface is untouched and the ground never steps round a pad', (
         const x = trailX(s) + d;
         assert.ok(Math.hypot(x - lm.x, s - lm.z) > lm.pad[1], `${where}: the pad reaches the tread`);
       }
-      assert.ok(Math.abs(surfaceHeight(trailX(s), s) - (trailHeight(s) - 0.05)) < 0.02, `${where}: the tread moved at ${s}`);
+      const o = {};
+      const y = surfaceHeight(trailX(s), s, o);
+      if (o.deck) continue; // (a skills feature's timber on the tread: world/skillplan.js, tests/skills.test.mjs)
+      assert.ok(Math.abs(y - (trailHeight(s) - 0.05)) < 0.02, `${where}: the tread moved at ${s}`);
     }
     // level under the thing, and no step anywhere out to beyond its edge
     for (let a = 0; a < 6.28; a += 0.4) {

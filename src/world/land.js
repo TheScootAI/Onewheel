@@ -4,7 +4,7 @@
 
 import { clamp, makeNoise2D, makeRng, hash2i, smoothstep } from '../util.js';
 import { SW_HALF, SW_CORE, SW_A, SW_P, SW_ZIG, SW_LINE, SW_DROP, sidewinderProfile, profileAt } from './sidewinder.js';
-import { skillSurface, skillDeckAt, SKILL_NEAR } from './skillplan.js'; // (a cycle: that file reads this one, at call time only)
+import { skillSurface, skillDeckAt } from './skillplan.js'; // (a cycle: that file reads this one, at call time only)
 
 const SEED = 20261;
 const nA = makeNoise2D(SEED + 1);
@@ -1188,23 +1188,25 @@ export function trailBridges(s0, s1, out = []) {
   return out;
 }
 const _snt = { s: 0, d: 0 };
-const _srf = { h: 0, s: 0, d: 0, q: 0, b: 0, r: 0, g: 0, deck: null }; // surfaceHeight's own (_snt is written by sign placement, which groundHeight can set off the first time it reaches a landmark)
+const _srf = { h: 0, s: 0, d: 0, q: 0, b: 0, r: 0, g: 0, deck: null, under: 0 }; // surfaceHeight's own (_snt is written by sign placement, which groundHeight can set off the first time it reaches a landmark)
 /**
  * What a wheel rides on: the ground, a bridge deck where there is one, or a skills feature's
- * timber beside the trail. Same contract as groundHeight (out.h, out.d, out.s), and out.deck:
- * the skills feature under this spot, or null. Meshes use groundHeight; only things that
- * travel on the surface use this.
+ * timber on the tread. Same contract as groundHeight (out.h, out.d, out.s), and out.deck:
+ * the skills feature under this spot, or null, and out.under: the surface there without it. Meshes
+ * use groundHeight; only things that travel on the surface use this.
  */
 export function surfaceHeight(x, z, out) {
   const o = out || _srf;
   o.deck = null;
   o.r = o.g = 0; // (no ruts unless rutAt finds them)
   const h0 = groundHeight(x, z, o);
-  // a skills feature beside the trail (skillplan.js): timber laid over the ground, never within SKILL_NEAR of the centre line
-  if (o.d > SKILL_NEAR || o.d < -SKILL_NEAR) return skillSurface(x, z, h0, o);
   // a long steep's ruts are in the riding surface, not the ground: far too narrow for the terrain mesh (see "Long steeps")
   const h = h0 + rutAt(o.s, o.d, out);
   if (out) out.h = h;
+  // a skills feature on the tread (skillplan.js): timber laid over the ground, never at a bridge or a long steep
+  o.under = h; // (what is under the timber, if this is on it: a board beside one measures its bank on this)
+  const sk = skillSurface(x, z, h, o);
+  if (o.deck) return sk;
   const p = placeNear(z);
   if (p && p.flat && p.type !== 'lake' && Math.abs(o.d) < BRIDGE_HALF_WIDTH) {
     const br = bridgeOf(p);
@@ -1845,6 +1847,8 @@ const DROP_HEIGHT = 0.8;
 const mod = (s, m) => ((s % m) + m) % m;
 const rollerGate = (s) => smoothstep(0.35, 0.6, nB(s / 140, 77.7)) * ordinary(s);
 const kickerGate = (s) => smoothstep(0.38, 0.52, nC(s / 95, 12.3)) * (1 - rollerGate(s)) * ordinary(s);
+/** False on a kicker's ramp (the tread's own, from its foot to its lip): skillplan.js keeps its features and their run-ins off them. */
+export const treadPlain = (s) => !(kickerGate(s) > 0 && mod(s, KICKER_PERIOD) < KICKER_LENGTH);
 // the gate is read at the lip, so one whole climb + ledge shares a single height
 const dropGate = (s) => {
   const lip = Math.floor(s / DROP_PERIOD) * DROP_PERIOD + DROP_LIP;

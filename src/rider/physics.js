@@ -117,6 +117,12 @@ export const RUT_PULL = 0.36; // fraction of g * wall slope that turns a free wh
 export const RUT_ALIGN = 3.5; // 1/s: how fast the floor of a groove turns a free wheel to run along it
 
 const _g = { h: 0, d: 0, s: 0, q: 0, b: 0, r: 0, g: 0, deck: null };
+const _bs = { h: 0, d: 0, s: 0, q: 0, b: 0, r: 0, g: 0, deck: null, under: 0 };
+/** The riding surface at (x, z) with any skills feature's timber left out: the ground beside it. */
+function besideH(x, z) {
+  const y = surfaceHeight(x, z, _bs);
+  return _bs.deck ? _bs.under : y;
+}
 const _hit = { nx: 0, nz: 0, depth: 0 };
 const _ob = { ob: null };
 const _water = { level: 0, depth: 0 };
@@ -367,8 +373,9 @@ export class BoardSim {
       hB = skillWide(deck, this.x - sn * e, this.z - cs * e, hB);
     }
     this.slope = Math.atan2(hF - hB, 2 * e);
-    // ... and across the board (board +X is (cs, -sn))
-    const crossNow = deck ? 0 : this.grounded ? clamp((surfaceHeight(this.x + cs * BANK_E, this.z - sn * BANK_E) - surfaceHeight(this.x - cs * BANK_E, this.z + sn * BANK_E)) / (2 * BANK_E), -BANK_MAX, BANK_MAX) : 0;
+    // ... and across the board (board +X is (cs, -sn)); beside a skills feature's timber, on the
+    // ground, the bank is the ground's (the timber is its edge, not a slope: physics of _advance)
+    const crossNow = deck ? 0 : this.grounded ? clamp((besideH(this.x + cs * BANK_E, this.z - sn * BANK_E) - besideH(this.x - cs * BANK_E, this.z + sn * BANK_E)) / (2 * BANK_E), -BANK_MAX, BANK_MAX) : 0;
     this.cross = damp(this.cross, crossNow, 14, dt);
     this.bank = Math.atan(this.cross);
 
