@@ -1,0 +1,52 @@
+---
+name: brief-helper
+description: Write the brief an orchestrating Trail Float session sends to a helper subagent, pick its model, and the follow-up messages (resume after a usage limit, merge main). Use whenever you are about to hand work to a subagent in this repo.
+---
+
+# Brief a helper
+
+Model by job (CLAUDE.md "Working with subagents"): `fable` design, creative work, hard
+debugging, judgment reviews; `opus` substantial implementation of an agreed design, multi-file
+refactors, careful review; `sonnet` small adjustments, tuning numbers, small fixes, tests,
+docs, routine publishing; `haiku` mechanical lookups. Run independent jobs in parallel.
+
+## Template (fill the <...>; drop lines that do not apply)
+
+```
+Task: <one sentence goal> in "Trail Float" (your working directory is a git worktree on main).
+The owner asked, verbatim: "<owner's words>".
+READ CLAUDE.md first (at least: <sections that matter>), and the skills <playtest / voices / ...>.
+Setup: bash tools/wt-setup.sh (links node_modules, prints a free dev-server port).
+Design / scope: <what to build; what is decided already; what NOT to change>.
+Hard rules: headless core (util, land, fauna, physics, buddy, dims, ragdoll, lakeplan, boardstyle,
+chatter: no three.js, no DOM); one world function (meshes, physics, placement all sample land.js);
+pickers never sample the ground (groundHeight reads what they shape); "metres of trail" use
+trailAhead / trailLength, never s + d; check every instance (all mountains, lakes, drops), not the
+first; never put a time limit on a download; the owner's decisions in CLAUDE.md stand.
+Other helpers are editing <files>: avoid them / keep changes there minimal.
+Verify: node tools/testsum.mjs (all green); screenshots with node tools/shotset.cjs '<views>'
+--out <scratchpad>/shots, and LOOK at them; say what cannot be checked here (frame rate, audio,
+touch, gamepad).
+Docs: update CLAUDE.md and README.md in the same change (short; measured numbers, not guesses).
+Process: commit in your worktree; messages end with the two trailer lines
+"Co-Authored-By: <your model> <noreply@anthropic.com>" and "Claude-Session: <session url>".
+Do NOT push, publish or merge into main. Before reporting: git fetch origin main && git merge
+origin/main, then node tools/testsum.mjs again.
+Report: branch; what was built and why (design); measurements; test counts; screenshot paths
+(full paths in the scratchpad); limits / not checked; shared files touched (CLAUDE.md, land.js...).
+```
+
+## Follow-up messages
+
+- **Resume after a usage limit**: "You stopped at the usage limit. Continue where you left off:
+  run git status and git log -5 in your worktree, finish <remaining items>, then do the
+  'Before reporting' steps of your brief and report in the same format."
+- **Merge main in its own worktree**: "main has moved (<what landed>). In your worktree:
+  git fetch origin main && git merge origin/main; resolve conflicts keeping both sides' docs
+  and features; node tools/testsum.mjs; commit; report the new head and any conflict you
+  resolved by choice."
+- **Fix after review**: "Review found: <numbered list, file:line>. Fix each, test, commit,
+  report what changed per item."
+
+Keep the conversation, decisions and final report in the orchestrator; merge with the
+`merge-branch` skill and ship with `publish`. Say in the final report which model did which job.
