@@ -348,12 +348,18 @@ only draws the ones within 170 m.
   (Heading +z, +x is on the rider's LEFT.) The painted arrow was checked in screenshots.
 - Bends are found a 520 m chunk at a time on a fixed grid of the trail parameter and a bend
   belongs to the chunk it begins in, so a list never depends on how it was asked for.
-- The diamond is 1.2 m across, a road sign more than a trail sign, and glows a little
-  (`emissive`): at 844 x 390 it is a yellow diamond about 13 px across at 25 to 30 m where the
-  view is open (seen on the mountain) and the arrow reads from about 13 m. The friends
-  riding ahead and low boughs can hide it until then: at the first sign (645 m) it could
-  not be seen at 33 m and only in part at 24 m. `DIAMOND`, `CENTRE` and `SIGN_OFFSET` are
-  the knobs.
+- **Look** ("make the trail signs look like hiking trail signs. Brown and white"): a US
+  park-service panel, 1.0 x 1.4 m portrait (first 0.75 x 1.05, enlarged because brown is hard to see at 28 m), chocolate brown (`BROWN` #633f20) with a bold
+  white (`WHITE` #f4f1e8) rounded border, a white rounded-square frame and a fat white arrow in
+  it (hairpin: U-turn arrow plus three white chevrons in the lower panel instead of lettering).
+  No yellow, no black. One atlas cell per kind (256 x 358 units at `SCALE` 2, the same aspect as
+  the quad, so nothing stretches); left is the right drawn mirrored. Panel centre `CENTRE`
+  2.0 m, top 2.7 m, post top 2.55 m. It glows a little (`emissive` 0.45). Seen at 844 x 390 (Low,
+  software GL): about 12 x 17 px with the white glyph clear at 18 to 20 m; at 27 to 33 m it is a
+  hazy 8 px brown rectangle and the arrow does not read. Brown on dark forest is less visible
+  at a distance than the yellow diamond was (the haze takes it); the arrow reads from about 15 m.
+  The friends riding ahead and low boughs can also hide it. `PANEL_W/H`, `CENTRE`, `BROWN` and
+  `SIGN_OFFSET` are the knobs.
 - Cost: nothing where no sign is near (a mesh with no instances is not drawn). A sharp
   sign is 4 triangles and a hairpin's 8, plus a 12-triangle post that also goes in the
   shadow map; faces cast no shadow. Measured on Low with three signs about (a mountain):

@@ -17,10 +17,10 @@ const REBUILD = 8; // m the camera travels between looks at the list
 const CAPACITY = 16; // signs of one kind at once (a mountain has six in 300 m)
 
 // The sign, in metres, standing on the origin and facing +z.
-const PANEL_W = 0.75; // a portrait panel, bigger than a real trail marker so that it is something at 30 m on a phone
-const PANEL_H = 1.05;
-const CENTRE = 1.8; // height of the panel's centre: its top is at 2.33 m
-const POST_TOP = 2.3;
+const PANEL_W = 1.0; // a portrait panel, bigger than a real trail marker so that it is something at 30 m on a phone
+const PANEL_H = 1.4; // (same 0.715 aspect as the atlas cell)
+const CENTRE = 2.0; // height of the panel's centre: its top is at 2.7 m
+const POST_TOP = 2.55;
 const POST = 0.09;
 const FACE_Z = POST / 2 + 0.012;
 
@@ -189,7 +189,7 @@ export class Signs {
     scene.add(this.group);
     const map = paintAtlas();
     // The paint also glows a little by itself: a sign that goes dark under the canopy cannot be read.
-    this.faceMaterial = new THREE.MeshLambertMaterial({ map, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.3 });
+    this.faceMaterial = new THREE.MeshLambertMaterial({ map, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.45 });
     this.postMaterial = new THREE.MeshLambertMaterial({ color: 0x5e4527 });
     const instanced = (geometry, material, castShadow) => {
       const mesh = new THREE.InstancedMesh(geometry, material, CAPACITY);

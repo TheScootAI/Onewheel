@@ -65,9 +65,9 @@ the same way. Take the hairpins slowly: they are tight.
 
 ### Warning signs
 
-A yellow diamond on a post stands about 30 m before every sharp corner, with an arrow the
-way the bend goes. A curved arrow is a bend too tight to hold at full speed; a U-turn arrow
-over a board of chevrons is a hairpin: slow right down. Every hairpin on a mountain has
+A brown park-style trail sign on a post (white border, white arrow in a white frame) stands
+about 30 m before every sharp corner, its arrow pointing the way the bend goes. A curved arrow is a bend too tight to hold at full speed; a U-turn arrow
+over a strip of three chevrons is a hairpin: slow right down. Every hairpin on a mountain has
 one, and so do the few tightest bends of the ordinary trail. The post is solid.
 
 Leaves, boughs, bushes, ferns and grass bend out of the way as you ride through them and
