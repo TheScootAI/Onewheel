@@ -1,0 +1,95 @@
+# Wildlife
+
+The full write-up, moved verbatim from CLAUDE.md (its "Features" entry there keeps the rules that must not break). Paths are from the repository root.
+
+Deer, bears, squirrels, rabbits, foxes, turkeys and a hawk, seeded per 40 m of trail, reacting to the player; never solid, nothing downloaded.
+Code: `world/fauna.js` (logic), `world/critters.js` (models), `world/wildlife.js` (drawing); `tests/fauna.test.mjs`.
+
+**Wildlife** (the owner: "Add some animals. Deer, a bear, squirrels, etc."; `world/fauna.js`
+decides, `world/critters.js` is the models and poses, `world/wildlife.js` draws; pinned by
+`tests/fauna.test.mjs`). Nothing is downloaded: every animal is made in code.
+- **Who.** Deer (does, about three in ten encounters led by a buck: antlers are a bone scaled to
+  nothing on a doe), a bear, squirrels, rabbits, foxes, wild turkeys, and a hawk circling.
+- **Where they come from.** The trail is cut into `SPAWN_CELL` = 40 m of z; `faunaCell(k)` is a
+  pure function of the cell (three seeded streams: the ordinary encounter, a bear, a hawk, so
+  tuning one does not move the others). `habitat(z)` says what the land is like where the trail
+  passes (`meadow | open | edge | forest | mountain`, from the place record, `relief` and
+  `treeDensity` 12 m either side) and `WHO` weights the species by it: deer in meadows and at
+  edges, squirrels among trees (and only where `treeDensity` >= 0.3), a bear 15 to 30 m off the
+  trail on the most open or highest of six tries, a hawk only over meadow, open ground or a
+  mountain, circling 9 to 15 m up. Meadows get 1.7 times the encounters (`MEADOW_MORE`).
+- **Where nobody is put**: `blocked(x, z)`, ONE predicate: the first `START_CLEAR` = 140 m (the
+  tutorial signs' stretch), within 3 m of water, 14 m of a cabin's middle, 16 m of a lookout.
+  **Add a landmark's footprint there and nowhere else.** A spot must also be `minOff` from the
+  centre line by `nearestTrail` (on a mountain another leg passes at the same z), no steeper
+  than `SLOPE_MAX` 0.5, and off any sign post.
+- **Density** (43 km of trail, the first 31 km of z): High / Ultra keep everything: a sighting
+  every 155 m of trail, 20 bears (one in 2.2 km). Medium keeps the spawns with `rank` < 0.8:
+  every 210 m, 16 bears. Low 0.6: every 277 m, 13 bears (one in 3.3 km). A lower preset's animals
+  are a subset of a higher one's (`quality.fauna`: `density`, `range` 95 to 160 m of z in which
+  they are awake and drawn, `shadows`). `SEED` was picked from 120 tried so the ride starts
+  well on every preset: a buck at z 185 (the first thing after the tutorial signs), a squirrel
+  at 232, a hawk, a fox and a rabbit coming into the first meadow, two deer in it (z 572), and
+  a bear on the first mountain's climb (z 983). High adds three deer at z 392. Changing
+  `ENCOUNTER`, `BEAR` or `HAWK` keeps who is where and only thins or thickens them; changing
+  `SEED`, a species' `minOff` / `maxOff` or `WHO` moves everybody: look at the start again.
+- **Behaviour** (`Fauna.step(dt, riders)`, riders = the player, then the friends; distances are
+  to the PLAYER, see below): `idle` (the
+  species' own loop: `IDLE`), `alert` inside `alert` metres (stop, head up, watch), `flee`
+  inside `spook` metres (wider the faster the rider: x0.72 standing to x1.35 at 10 m/s) or when
+  one of its group bolts, `settle` (look back; that spot is home now). Fleeing is away from the
+  rider AND away from the trail, trying nine headings for one that is not `noGo` (water, cabin,
+  lookout), not into the tread's corridor (`keep`), not nearer the rider, not into a trunk
+  (`forest.collide`). A bear `alert`s (inside 37 m: wider than the 30 m it can stand from the trail, so every bear you pass does) by rearing up once (`up`), huffs, and ambles
+  off at 2.3 m/s (5.5 only if you ride to within 10 m); it also stands up now and then by itself. A squirrel takes `forest.nearestTrunk` if it
+  is on its own side and away from the rider: `flee` to it, `climb` (3.2 m/s up, spiralling),
+  `perch`, `descend` head first when the rider is 16 m off. A rabbit may `cross` the tread
+  ahead of you, only if every rider is over 6 m away and cannot arrive before it is over
+  (`_mayCross`). A hawk just circles (`soar`).
+- **Not colliders, never in the way.** Nothing in the physics knows about animals. The tests
+  ride a point down the centre line for 12 km with a friend 7 m ahead and require: nobody
+  within 1.5 m of a rider, nobody on the tread within 5 m of the player, no step into water or
+  a cabin, no fleeing step that brings an animal nearer the rider, no NaN.
+- **Animals mind the player, not whoever is nearest** (`_threat` reads `riders[0]`). The friends
+  ride 5 and 8.5 m ahead: keyed on the nearest rider, a rabbit crossed 22 m from the player (8 px
+  tall, behind two riders) and a bear stood up 60 m from the camera. Measured on High with two
+  friends over 3 km (`__tf.run` unrendered, logging state changes): deer look up about 36 m from
+  the camera and bolt at 20 to 27; a bear stands up at 38 to 40 (about 23 px tall standing);
+  squirrels go at 13 to 16 (all seven found a tree to climb, once the forest was asked for the
+  nearest trunk that SUITS, `nearestTrunk(..., accept)`, instead of the nearest: before, none of
+  six did on this seed), foxes at 16, turkeys at 14 to 30, rabbits cross at 18 to 20. The
+  friends still count where it is about getting out of the way (`_mayCross`), and nothing was
+  ever stuck fleeing.
+- **Size on screen is arithmetic**: pixels = 350 x metres / distance at 844 x 390 (fov 58). A
+  deer (1.9 m to the ears as drawn) is 40 px at 15 m and 17 px at 35 m; a bear the same; a
+  squirrel (drawn 1.7 times life size, tail up 0.65 m) is 15 px at 15 m and a smudge at 35 m.
+  So: big animals read at 15 to 40 m by silhouette and by value contrast (white rump and
+  throat on a deer, pale muzzle on a bear, white bib and tail tip on a fox, red head on a
+  turkey), small ones live at the tread's edge (`minOff` 1.7 to 4.5 m) and are seen from 5 to
+  15 m. Deer and bear are drawn 1.12 times life size, fox 1.25, rabbit 1.8, hawk 1.7.
+- **Models** (`critters.js`): each species is one merged vertex-coloured mesh of lofted tubes
+  (`Kit.tube`: sections of centre, half width, half depth, bone, colour; `belly` recolours the
+  underside), 250 to 850 triangles, with 6 to 14 rigid bones (`aSkin` = bone a, bone b, weight:
+  the ring at a joint is half and half). Bind pose has no rotations, so a skinning matrix is
+  world x translate(-pivot). `quadruped()` is the shared gait: a four-beat walk blending into a
+  bound as `a.gallop` rises, body bob, back flex, neck down to graze, head turned by `a.look`;
+  each species adds its own (tail flag, rear up, sit up, ears, wattle, wing beats). Gait phase
+  advances with distance covered, so feet do not slide. Rotation signs are at the top of the
+  file: about +X a positive angle tips +Y toward +Z, so a leg swings FORWARD with a negative one.
+- **Drawing** (`wildlife.js`): one `InstancedMesh` per species and one for the soft blob of
+  shade under each animal; `count` is managed there (frustum test per animal), so a species
+  with nobody in view costs nothing. Bones go to the GPU as a float texture, a row per animal
+  on screen (`MAX_SLOTS` 48), written on the CPU each frame and read with `texelFetch`. The
+  material is a patched `MeshLambertMaterial` (so the fog and shadow chunks apply) with the
+  same patch on a `customDepthMaterial`; the patch warns if three's chunks change. A coat also
+  keeps `SHADE_GLOW` (0.16) of its own colour unlit: under dense pines a deer at 25 m was a dark
+  shape on dark ground.
+  `Wildlife.update(camera)` runs in `present()`, so `t.view` shows animals; `step` in `tick()`.
+- Cost (draw calls, triangles, microseconds; software GL): `docs/measurements.md`, "Wildlife".
+- **Sounds** (`Sound.animal(type, pan, far)`, synthesised): `snort` (deer bolting), `chatter`
+  (squirrel reaching its perch), `huff` (bear), `cry` (hawk, every 22 to 52 s when one is
+  within 110 m), `gobble`, `thump` (rabbit). Through `duckBus` like the birds, low-passed,
+  quieter and duller with distance, never two within 3 s and each kind with its own gap; only
+  while riding. `tools/soundlevel.cjs` plays each over the mix at 7 m/s: none lifts it by more
+  than 1 dB. Nobody has heard them.
+- Ride up to the world's own animals with the default friends (`playtest`, "Wildlife") and log distances from the camera before believing a radius. Lessons from building it (history): `docs/lessons.md`, "Wildlife".

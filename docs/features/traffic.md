@@ -1,0 +1,102 @@
+# Trail traffic
+
+The full write-up, moved verbatim from CLAUDE.md (its "Features" entry there keeps the rules that must not break). Paths are from the repository root.
+
+Hikers, mountain bikers, kids, other onewheelers, rangers and a Karen: sparse, seeded encounters, never solid, keeping to their lanes; their lines are recorded.
+Code: `world/passersby.js` (logic), `world/folk.js` (models), `world/traffic.js` (drawing); `tests/passersby.test.mjs`, `tests/chatter.test.mjs`.
+
+**Trail traffic** (the owner: "Add mountain bikers randomly on the trail both coming and going.
+And then have other onewheelers just sending it full throttle on the track and hooting and hollering
+as they go by us. Both coming at us and passing us sometimes." / "Add hikers as well", then kids on
+bikes, park rangers and a "Karen" hiker; `world/passersby.js` decides, `world/folk.js` is the models
+and poses, `world/traffic.js` draws; pinned by `tests/passersby.test.mjs` with
+`tests/passersby-harness.mjs`, and the shouts and greetings by `tests/chatter.test.mjs`). Nothing is
+downloaded but their voices (eight sprites, about 0.9 MB, after the title screen: see Voices).
+- **Who** (`KINDS`): hikers (1.15 to 1.5 m/s, 1 to 3, packs, three hats, a pole sometimes; a
+  quarter of the groups led by a **Karen**, `P_KAREN`: visor or sun hat, fanny pack, arms crossed,
+  scolds instead of greeting), mountain bikers (5.5 to 8.5 m/s, 1 or 2), **kids on bikes** (3.2 to
+  5.5 m/s, 3 to 5 in a loose bunch with one lagging, drawn at 0.6 to 0.7 the size), other
+  **onewheelers** (11.2 to 12.4 m/s, 1 or 2, flat out), and **rangers** standing by the trail.
+  Director weights: hikers 0.3, bikers 0.3, onewheelers 0.25, kids 0.15.
+- **The director**: every `ENCOUNTER_EVERY` 20 to 70 s of riding (seeded: the same ride gives the
+  same traffic), at most `MAX_ALIVE` 2 at once, and its clock only runs once the player is past `START`
+  400 m of z. `oncoming` starts 140 m of trail up the trail, `ahead` (a group going your way, only
+  if you are 2 m/s faster than it) the same, `overtake` (only if you are 1.5 m/s slower) 85 m
+  behind; walked further while within 75 m on the ground of any rider (a switchback's other leg);
+  refused if the next 260 m of its way has a bridge or water within 2.6 m of the centre line.
+  Removed 150 m of trail past the player and 70 m away on the ground, or 320 m away whatever.
+  A jump of the player of more than 40 m (respawn, teleport) clears everybody.
+- **Standing by the trail** (`postAt(k)`, pure, one per `POST_CELL` 600 m of z at most): a ranger
+  (`P_RANGER`, a park truck beside one about half the time, where there is room) or a hiker waiting
+  to tell you off (`P_WAITING_KAREN`). 3.5 to 3.8 m off the centre line, facing the trail; never
+  before 420, within 25 m of trail of a bridge, within 6 m of water, 20 m of a cabin, 8 m of a
+  landmark or in its cut, 2 m of a sign post, 40 m of a lookout, on a slope over 0.5, or where the
+  trail bends tighter than 18 m within 25 m, from 45 m before a steep drop to 25 m after it, within 20 m of a pump track or 6 m of its circuit. The owner asked for a third fewer rangers: `P_RANGER` 0.37
+  (was 0.55; the code comment says one per 3.8 km); waiting Karens keep their old roll band,
+  `KAREN_FROM`. Counted 2026-11-29 with `postsBetween`: in z 0 to 31200 (43.4 km of trail) 10
+  rangers (one every 4.3 km, 4 with a truck) and 11 waiting hikers; in z 0 to 100000 (151 km)
+  51 rangers, one every 3.0 km. (The earlier "22 rangers in 44 km" was before the cut.) Set up 50 to 210 m ahead, out of sight, and not where a trunk is.
+- **Lanes and passing**: everyone is a point (s, d) on the trail moving `dir * v` metres of trail
+  (`trailAhead`). Oncoming and overtaking traffic keeps to the player's LEFT (oncoming people keep
+  to their own right; overtakers pass on the left), a group being caught to the right; lanes right on the edge of the
+  tread (the owner: "the hikers and what not should be right on the edge of the trail"): hikers
+  1.25 m (the tread's half width is 0.8), bikers, kids and onewheelers 1.35 to 1.4, overtakers
+  1.9 so they clear the player, rangers and waiting hikers 1.9 to 2.3 (`POST_LANE`) (the friends ride at 0.55 +- 0.2). A sideways solver (`_solve`, every
+  0.06 s) takes the free d nearest the lane: free of everyone it will meet within 3 s by `CLEAR`
+  1.5 m, of water, sign posts, cabins, landmarks, lookout rails and (in the game) trunks, looked
+  up 2 + 1.2 v metres ahead. It brakes if nothing is free; the last word is a sideways push to
+  `RIDER_SPACE` (buddy.js). Passers-by met earlier have the way (later ones dodge them, never the
+  reverse, so nobody dodges in circles). Kids follow their leader's line loosely and close up when
+  anyone is within 45 m. On a busy trail one may go round on the other side (measured: a few per
+  cent of passes); never closer.
+- **Bridges are one at a time**: within 1.5 m of a deck only |d| <= 0.95 is free; anyone moving
+  brakes to a stop short of a bridge while any rider is within 70 m (`bridgeAhead`), then crosses
+  in the middle. **Bends**: `bendLimit(s, dir, grip, brake)` looks 36 m of trail the way it is
+  going (physics.js `trailSpeed` only looks toward +s); a bike is under 6 m/s at every hairpin
+  apex, kids slower, onewheelers about 6. **Steep drops** (`steepLimit`): everyone on wheels rolls the face at 3.2 m/s, down it or up it, braking in time (`steepAhead`). Bikes slow uphill (to 0.45) and ease to 0.8 passing people.
+- **Reactions**: a hiker steps out to 2.5 m and stops, facing you, when a rider is within 26 m and
+  closing, waves, and walks on when everyone is 8 m past (or 7 s). Greetings at 14 to 22 m (one
+  subtitle per encounter, the leader's), a bike bell at 26 m behind you before "On your left!",
+  whoops from onewheelers at 22 m. A ranger shouts once within 25 m, a Karen within 16 m (re-armed
+  45 m away), points and jabs at you, and turns to watch you go by; nobody chases.
+- **Shouts go through chatter.js** (`{ type: 'shout', event: 'ranger' | 'karen', variant, text,
+  label, from, dist }`, `STRANGER_EVENTS`, speaker `'stranger'`): one speaker at a time with the
+  friends, heard only within `HEAR_DIST` (measured when due), cooldowns 20 s (ranger) and 12 s
+  (karen). **Every spoken line is in `SHOUTS` in passersby.js**: the recording step reads those
+  exact words. A recording is looked up under its own voice id, `STRANGER_VOICE` (`parkranger.ranger[variant]`,
+  `karen.karen[variant]`: not `ranger`, which is a rider character). **They are recorded**
+  (`parkranger.mp3`, `karen.mp3`, loaded on every ride: see Voices) and `main.js shout()` plays them
+  with `Sound.say` under the subtitle `Park ranger: "..."` / `Hiker: "..."`; while a sprite is not
+  decoded (or failed) the line returns `synth: true` and `Sound.passer('shout' | 'scold')` stands in.
+  Change a line in `SHOUTS` and its take must be recorded again (`tests/chatter.test.mjs` compares the texts).
+  **The greetings and hoots are recorded too** (`LINES` in passersby.js, who says what below; the
+  voices in Voices). One line an encounter, the leader's: the `cue` event carries `voice` (one of
+  `PASSER_VOICE[kind]`, picked by the leader's `look0`, so no extra rng draw and one voice for the
+  group: hikers a woman or a man, kids a girl or a boy), `mode` (the list it came from: a mode with no
+  list of its own reads `oncoming`) and `variant`. They cannot wait their turn (gone in a second), so
+  they are not queued: `chatter.greet(cue)` returns the recording if that voice has decoded, the
+  variant's text matches and nobody is talking, and marks the speaker busy (friends wait, then the
+  usual quiet gap); `main.js` plays it with `Sound.say` (within `HEAR_DIST`) under `Hiker: "..."`.
+  Otherwise, as before: the synthesised cue and a subtitle only if none is showing. Followers' noises
+  and the biker's bell stay synthesised. Who says what is `LINES` in `passersby.js` (a copy in `docs/voices.md`). Change a line in `LINES`
+  and both of its kind's voices must be recorded again (`tests/chatter.test.mjs` compares every list).
+  The synthesised stand-ins: `Sound.passer` (`whoop`, `yeehaw`, `hey`, `call`, `kid`, `bell`): a
+  sawtooth through two vowel band-passes with a rise-fall contour and vibrato, a Doppler ratio from
+  the closing speed, panned, low-passed with distance, through `duckBus`, `PASSER_GAP` 1.1 s apart.
+  `tools/soundlevel.cjs` (`passers`): from 8 m at 7 m/s every cue lifts the mix from -18.0 to at
+  most -17.0 dBFS, peaks 0.42 to 0.52 (the mix alone 0.44); a bell lifts the part over 2 kHz by
+  about 4 dB for a moment (`soundlevel.cjs` does not play the recorded shouts). **Nobody has heard any of it.**
+- **Models** (`folk.js`, a `FolkKit` on critters.js `Kit` that also records a part per vertex):
+  hiker 876 triangles, 19 bones (three hats, a visor, pack, fanny pack, clipboard, pole: scaled
+  to nothing when not worn), walk cycle by distance walked (1.45 m a stride), wave, point, arms
+  crossed; bike 1416 triangles, wheels and cranks turning by distance, legs solved onto the pedals
+  (two-bone IK in the bike's plane, `legTo`); onewheeler 828 triangles: board and a rider in a low
+  regular stance, arms out (the friends' full rider is 28 meshes, 7k triangles and 67 draw calls
+  with board and shadows: tried first, far too heavy); truck 268 (flat-shaded boxes). Clothes are
+  four colours per person written after the bones in the texture row (`aPart` 1 to 4: shirt,
+  trousers, hat or helmet, pack or frame). Rangers khaki and green; Karens pastel.
+- Cost (draw calls, triangles, microseconds; software GL): `docs/measurements.md`, "Trail traffic".
+- `traffic.update` must call `camera.updateMatrixWorld()` before culling (after an unrendered `__tf.run` the camera matrix is stale). Lessons from building it (history): `docs/lessons.md`, "Trail traffic".
+- Not verified: anything heard, frame rate on a phone. Screenshots: hikers, bikers and kids both
+  ways, onewheelers both ways at the moment of passing, a biker below a mountain hairpin, a ranger
+  with his truck, a Karen (see the playtest skill, "Trail traffic").
