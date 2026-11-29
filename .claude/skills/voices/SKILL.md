@@ -12,9 +12,10 @@ in order), `EL_VOICES` ("Name (voice id)"), `STRANGERS`, `PASSERS`. Everything e
 ## Steps
 
 1. **Edit the table.** New lines go at the END of a speaker's script (a continuation take);
-   never reorder or change old lines without re-recording that take. No voice yet: pick one
+   never reorder or change old lines without re-recording that take. A continuation is take K,
+   one more than the highest in use (friends 22-27 are `.2`, Rootbeer's catch phrase `.3`). No voice yet: pick one
    with `creative_list_voices` and add `id: 'Name (voice_id)'` to `EL_VOICES`.
-2. `node tools/voice_add.mjs prompt <id> [--from N] [--tag "..."]` prints the exact
+2. `node tools/voice_add.mjs prompt <id> [--from N --take K] [--tag "..."]` prints the exact
    `creative_generate_speech` arguments and the take file name. Check the budget first
    (`account_get_usage`; a take costs about its character count).
 3. ElevenLabs: `creative_generate_speech` (`model_id` eleven_v4, the printed `voice_id`,
@@ -27,7 +28,7 @@ in order), `EL_VOICES` ("Name (voice id)"), `STRANGERS`, `PASSERS`. Everything e
    (`model_id` eleven_scribe_v1, `flow_id`, `connect_from` [the node_id]); poll
    `creative_get_flow_run_status`; save `transcripts[0].words` (or curl `words_download_url`)
    as `<dir>/<take>.words.json`. About 70 to 80 characters a take.
-6. `node tools/voice_add.mjs build <id> --dir <dir> [--cut words --from N] --dry-run`, then
+6. `node tools/voice_add.mjs build <id> --dir <dir> [--cut words --from N --take K] --dry-run`, then
    without `--dry-run`. It cuts (gaps or words), builds the sprite, merges voices.json, copies
    the align / words files to `tools/data/voice_takes/`, and reports: other speakers unchanged,
    old lines not moved, sizes, `testsum chatter`. Commit the mp3, voices.json and those files.
@@ -52,7 +53,8 @@ in order), `EL_VOICES` ("Name (voice id)"), `STRANGERS`, `PASSERS`. Everything e
 - Continuation takes append after existing lines so their sprite offsets do not move;
   `voices.mjs` rebuilds the whole sprite, so EVERY earlier take (`<take>.mp3`, `.align.json`)
   must be in `<dir>` too. Only the align / words files are kept in the repo (the mp3s are not):
-  re-download earlier takes from their flow, or the build stops.
+  re-download earlier takes from their flow (note each new take's flow id in CLAUDE.md), or the build stops.
+- Hand-placed tags or pauses inside a line (`[short pause]`): edit the printed prompt before sending.
 - Take prefixes: the Trooper's takes are named `mannequin.*` and the Mannequin's `trooper.*` (`TAKES`).
 - Hoots ("Whooo!") do not transcribe as words: cut those on the pauses (`--cut gaps`, the default).
 - A line can be redone alone: `<take>.patch<i>.mp3` + `.align.json` replaces line i.

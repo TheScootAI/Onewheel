@@ -13,7 +13,7 @@
 //       to tools/data/voice_takes/, then check: every other speaker's entry unchanged, the speaker's old
 //       lines not moved, sizes, and node tools/testsum.mjs chatter.
 //       --dry-run prints all of that plan and the checks without running anything or spending credit.
-import { readFileSync, writeFileSync, existsSync, mkdirSync, copyFileSync, statSync } from 'node:fs';
+import { readFileSync, existsSync, mkdirSync, copyFileSync, statSync, readdirSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -29,6 +29,15 @@ function takePrefix(id) {
   const m = /const TAKES = (\{[^}]*\})/.exec(readFileSync(join(root, 'tools/voices.mjs'), 'utf8'));
   const map = m ? Function(`return ${m[1]}`)() : {};
   return map[id] ?? id;
+}
+
+/** Which take a line range is: 1 for a whole script; a continuation (--from N) must say --take K. */
+function takeNumber(id, from, take) {
+  if (take) return +take;
+  if (!from) return 1;
+  const have = readdirSync(SAVED).filter((f) => f.startsWith(takePrefix(id) + '.') && f.endsWith('.align.json'));
+  throw new Error(`--from ${from} is a continuation take: say which with --take K (one more than the highest take of ${takePrefix(id)}; ` +
+    `the friends' 22-27 are .2, Rootbeer's catch phrase .3; saved here: ${have.join(', ') || 'none'})`);
 }
 
 function opts(argv) {
@@ -57,7 +66,7 @@ function prompt(o) {
   const voice = parseVoice(EL_VOICES[id]);
   const tag = o.tag ?? defaultTag(s.style);
   const text = buildPrompt(lines, { tag, pause: o['no-pause'] ? '' : '[long pause]' });
-  const k = +(o.take || (from ? 2 : 1));
+  const k = takeNumber(id, from, o.take);
   const prefix = takePrefix(id);
   console.log(`speaker ${id}: lines ${from}..${to - 1} of ${s.lines.length}${PASSERS[id] ? ` (passer-by: ${PASSERS[id]})` : STRANGERS[id] ? ` (stranger: ${STRANGERS[id]})` : ''}`);
   if (!voice.id) console.log(`WARNING no ElevenLabs voice for ${id} in EL_VOICES: pick one with creative_list_voices, add "Name (id)" there`);
@@ -99,7 +108,7 @@ function build(o) {
   const from = +(o.from || 0);
   const cut = o.cut || (from ? 'words' : 'gaps');
   const prefix = takePrefix(id);
-  const k = +(o.take || (from ? 2 : 1));
+  const k = takeNumber(id, from, o.take);
   const take = join(dir, takeName(prefix, k));
   if (cut === 'gaps' && from) throw new Error('--cut gaps cuts the whole script; a continuation take (--from) needs --cut words and a transcription');
   const words = o.words || (existsSync(take + '.words.json') ? take + '.words.json' : null);

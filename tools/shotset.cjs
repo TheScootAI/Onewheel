@@ -7,7 +7,7 @@
 //   title     true: the title screen (no `play`); otherwise `play` is added
 //   size      [w, h], default [844, 390] (the owner's phone held sideways)
 //   frames    default 3 (the loop must stop or the screenshot times out)
-//   workshop  true: open the Workshop (t.workshop.open()); orbit: [yaw, pitch]
+//   workshop  true: open the Workshop from the title screen (t.workshop.open()); orbit: [yaw, pitch]
 //   view      { "from": [x, y, z], "to": [x, y, z] }: one frame from a free camera (t.view)
 //   js        script run after ready, before the view: an async function body with t = window.__tf
 //             (e.g. "t.run(3, { speed: 7 }); return t.sim.v"); its return value is printed
@@ -15,7 +15,6 @@
 // Without --base it starts Vite itself on a free port (and stops it); --base http://localhost:5173/
 // uses a running server. Prints only console errors / warnings, page errors, script results
 // and the PNG paths. Default --out is ./shots (relative to the current directory).
-const { chromium } = require('playwright');
 const { spawn } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -28,7 +27,7 @@ const ARGS = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swif
 /** The page URL for a view (pure; tests/shotset.test.mjs). */
 function viewUrl(base, v) {
   const p = new URLSearchParams(typeof v.q === 'string' ? v.q : Object.entries(v.q || {}).map(([k, x]) => [k, x === true ? '' : String(x)]));
-  if (!v.title && !p.has('play')) p.set('play', '');
+  if (!v.title && !v.workshop && !p.has('play')) p.set('play', ''); // (the Workshop opens from the title screen, not mid-ride)
   if (!p.has('frames')) p.set('frames', String(v.frames || 3));
   return base.replace(/\/?$/, '/') + '?' + p.toString().replace(/=(&|$)/g, '$1');
 }
@@ -130,15 +129,17 @@ async function main() {
     vite = await startVite();
     base = vite.base;
   }
-  const browser = await chromium.launch({ args: ARGS });
+  let browser = null;
   try {
+    const { chromium } = require('playwright'); // (here, not at the top: the tests require this file for its pure parts)
+    browser = await chromium.launch({ args: ARGS });
     const queue = [...views];
     const jobs = Math.max(1, +opt('--jobs', 1));
     await Promise.all(Array.from({ length: jobs }, async () => {
       while (queue.length) await shoot(browser, base, queue.shift(), out, argv.includes('--verbose'));
     }));
   } finally {
-    await browser.close();
+    if (browser) await browser.close();
     if (vite) vite.proc.kill();
   }
 }
