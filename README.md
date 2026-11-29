@@ -99,6 +99,26 @@ steer and jump; the speed controls go away. Your choice is remembered.
 
 Most riders stand regular (left foot forward). **Trooper and Ranger ride goofy** (right foot
 forward, chest facing the other way), as the player's rider and as friends.
+### Wildlife
+
+The forest is lived in. Every couple of hundred metres or so there is somebody about:
+
+- **Deer** in the meadows and at the edge of the trees, alone or two or three together, the
+  odd buck with antlers among the does. They graze, look up, and when you come close they
+  bolt, white tails up, and settle again further off.
+- **A bear**, rarely (one every few kilometres), well back from the trail or up on a
+  hillside: ambling, nosing at the ground. If it notices you it stands up on its hind legs
+  for a look, huffs, and ambles away. It never comes toward you.
+- **Squirrels** working the edge of the tread, sitting up, scampering; ride up and they
+  run for the nearest tree and spiral up the trunk, and scold you from there.
+- **Rabbits** by the tread, which sometimes dash across in front of you (always with time
+  to spare), **foxes** trotting along beside the trail, **wild turkeys** in twos, threes and
+  fours, and a **hawk** circling over the meadows and the mountains, with a cry now and then.
+
+They keep clear of the water, the cabins and the lookouts, and there are none before the
+tutorial signs are behind you. You cannot hit one: they are never in your line when you
+arrive and they are not solid. Lower detail presets have fewer of them. Nothing is
+downloaded for them: the models, the movement and their few soft sounds are all made in code.
 
 ### Friends
 
@@ -213,8 +233,16 @@ camera that avoids trunks and terrain), `input.js`, `hud.js`, `audio.js` (all so
 synthesised: motor, wind, birdsong, and the tyre's grit on the dirt made grain by grain;
 the one recording is the riders' voices), `chatter.js` (who says what, and when: friends'
 comments and everyone's noises, kept sparse; lines are Suno takes cut into one sprite per
-character by `tools/voices.mjs`), `post.js` (light shafts, bloom, grade), `quality.js` (presets), `util.js`
+character by `tools/voices.mjs`; the animals' few sounds are synthesised there too), `post.js` (light shafts, bloom, grade), `quality.js` (presets), `util.js`
 (maths, seeded noise, the world-cell cache).
+
+**Wildlife** (`src/world/fauna.js`, `critters.js`, `wildlife.js`). `fauna.js` is pure logic
+with no three.js: which animals live in each 40 m of trail (a seeded choice by what the land
+is like there) and a small state machine for each (idle, alert, flee, settle; a squirrel's
+tree, a rabbit's dash across, a bear's look round). `critters.js` builds each species as one
+vertex-coloured mesh of lofted tubes with a few bones, and poses it: walk, bound, graze,
+rear up, climb, soar. `wildlife.js` draws one instanced mesh per species, the bones of each
+animal in view written to a small texture that the vertex shader reads.
 
 Shaders share one copy of the atmosphere (fog, sun scatter, canopy dapple in `env.js`)
 and of the foliage code (wind sway, leaf lighting, LOD fade in `trees.js`), so tree
@@ -280,6 +308,9 @@ and headphones, and white knee pads.
 **HowLau** (`tools/rider_howlau.mjs`) is the Ready Player Me character in a friend's riding kit, from a
 photo: a blue skate helmet, a grey quarter-zip with a red roundel, navy cargo shorts with a race plate
 "59", knee and elbow pads, a watch, black socks and navy shoes.
+
+The animals are made in code (`src/world/critters.js`): no model or sound of them is
+downloaded or borrowed.
 
 Tree generation and the bark and leaf photographs come
 from [ez-tree](https://github.com/dgreenheck/ez-tree) by Daniel Greenheck (MIT). Its
