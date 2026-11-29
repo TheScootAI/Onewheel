@@ -35,6 +35,7 @@
 
 import { cabinDistance, groundHeight, landmarkDistance, landmarkOpen, nearestTrail, pumpCircuitAt, steepAhead, trailPumps, trailSteepDrops, placeAt, PLACE_PERIOD, signDistance, surfaceHeight, trailAhead, trailBridges, trailCurvature, trailDX, trailHeight, trailLength, trailX, waterAt } from './land.js';
 import { RIDER_SPACE } from '../rider/buddy.js';
+import { skillDistance, skillTimber } from './skillplan.js';
 import { clamp, damp, hash2i, makeRng, smoothstep, wrapAngle } from '../util.js';
 
 export const START = 400; // m of trail from the start before anyone is met (the tutorial signs' stretch)
@@ -200,6 +201,7 @@ function spotFree(s, d, x, z, trees) {
   if (signDistance(x, z) < 0.55) return false;
   if (cabinDistance(x, z) < 7) return false;
   if (landmarkDistance(x, z) < 1.2) return false;
+  if (skillTimber(x, z) < 0.7) return false; // nor on a skills feature's timber (their lanes reach as far out as it stands)
   const p = placeAt(Math.round(z / PLACE_PERIOD));
   if (p && p.type === 'mountain' && Math.abs(d) > LOOKOUT_LANE && Math.hypot(x - p.lx, z - p.lz) < 24) return false;
   if (trees && trees.collide(x, z, 0.32, _hit)) return false;
@@ -255,6 +257,7 @@ function postSpotOk(s, d, clear = 0) {
   if (pumpCircuitAt(x, z, 6)) return false;
   if (landmarkDistance(x, z) < 8 + clear || landmarkOpen(x, z) < 0.6) return false;
   if (signDistance(x, z) < 2 + clear) return false;
+  if (skillDistance(x, z) < 6 + clear) return false; // (skillplan.js keeps its features 24 m from a post: this is for a rule that changes)
   const p = placeAt(Math.round(z / PLACE_PERIOD));
   if (p && p.type === 'mountain' && Math.hypot(x - p.lx, z - p.lz) < 40) return false;
   const h = groundHeight(x, z);

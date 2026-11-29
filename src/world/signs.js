@@ -19,6 +19,7 @@
 
 import * as THREE from 'three';
 import { groundHeight, pumpSigns, signCollide, trailheadSigns, trailSigns, trailSteepSigns, tutorialSigns } from './land.js';
+import { skillSigns } from './skillplan.js';
 
 const AHEAD = 170; // m of world z either side of the camera that signs are drawn in
 const REBUILD = 8; // m the camera travels between looks at the list
@@ -43,10 +44,11 @@ const SCALE = 2;
 const CELL_W = 256 * SCALE;
 const CELL_H = 358 * SCALE;
 const ROW2 = 768; // top of the second row (the gap keeps mipmaps of one row out of the other)
-const ATLAS_W = 6 * CELL_W; // (four to a row; in the fifth column the STEEP DROP sign on the top row and the pump track's on the second; in the sixth a Sidewinder's trailhead sign)
+const ATLAS_W = 6 * CELL_W; // (four to a row; in the fifth column the STEEP DROP sign on the top row and the pump track's on the second; in the sixth a Sidewinder's trailhead sign on the top row and the SKILLS sign on the second)
 const ATLAS_H = 1536;
 const KINDS = ['sharp-right', 'sharp-left', 'hairpin-right', 'hairpin-left'];
-const TUT_KINDS = ['tut-lean', 'tut-steer', 'tut-jump', 'tut-bonk', 'pump'];
+const SKILLS = 'skills'; // before a skills feature beside the trail (world/skillplan.js): the sixth column of the second row
+const TUT_KINDS = ['tut-lean', 'tut-steer', 'tut-jump', 'tut-bonk', 'pump', SKILLS];
 const STEEP = 'steep';
 const TRAILHEAD = 'trailhead'; // a Sidewinder's (land.js trailheadSigns): the sixth column of the top row
 const FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif';
@@ -58,6 +60,7 @@ const TUT_TEXT = {
   'tut-bonk': ['BONK', 'PRESS JUMP', 'AS YOU HIT', 'A ROCK OR ROOT'],
   pump: ['PUMP', 'TRACK', 'ROLLERS \u00b7 BERMS', 'LAP THE LOOP'],
   [STEEP]: ['STEEP', 'DROP AHEAD', 'ROLL IN SLOW'],
+  [SKILLS]: ['SKILLS', 'SIDE LINE', 'RIDE OR PASS'],
   [TRAILHEAD]: ['SIDEWINDER', 'DOWNHILL \u00b7 300 FT', 'BERM SWITCHBACKS'],
 };
 const BROWN = '#633f20';
@@ -142,6 +145,26 @@ function paintTutorial(g, kind) {
     g.lineTo(31, -2);
     g.stroke();
     arrowHead(g, 40, 13, Math.atan2(58, 36), 12);
+  } else if (kind === SKILLS) {
+    // a seesaw seen from the side: the plank tipped on its trestle, and the ground
+    g.lineCap = 'round';
+    g.lineWidth = 10;
+    g.beginPath();
+    g.moveTo(-46, 22);
+    g.lineTo(46, -24);
+    g.stroke();
+    g.beginPath();
+    g.moveTo(0, -4);
+    g.lineTo(-17, 36);
+    g.lineTo(17, 36);
+    g.closePath();
+    g.fill();
+    g.lineWidth = 5;
+    g.beginPath();
+    g.moveTo(-48, 40);
+    g.lineTo(48, 40);
+    g.stroke();
+    g.lineCap = 'butt';
   } else if (kind === 'tut-lean') {
     // up and down: go and brake
     g.beginPath();
@@ -437,6 +460,7 @@ export class Signs {
     if (z - AHEAD < 200) for (const g of tutorialSigns()) if (g.s >= z - AHEAD && g.s < z + AHEAD) this.near.push(g); // the ones by the start line
     pumpSigns(z - AHEAD, z + AHEAD, this.near); // a pump track's, at its run-in
     trailSteepSigns(z - AHEAD, z + AHEAD, this.near); // STEEP DROP, before the lip of each steep drop
+    skillSigns(z - AHEAD, z + AHEAD, this.near); // SKILLS, before each feature beside the trail (its post is the Skills' collider)
     trailheadSigns(z - AHEAD, z + AHEAD, this.near); // SIERRA SIDEWINDER, at the top of each
     const meshes = [this.posts, ...Object.values(this.faces)];
     for (const mesh of meshes) mesh.count = 0;
