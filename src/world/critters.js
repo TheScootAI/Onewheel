@@ -20,9 +20,9 @@ const Z = new THREE.Vector3(0, 0, 1);
 const sat = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
 
 /** A section of a tube: centre, half width, half depth, bone (index name, or [a, b, weight of a]), colour. */
-const s = (x, y, z, rx, ry, bone, color) => ({ x, y, z, rx, ry, bone, color });
+export const s = (x, y, z, rx, ry, bone, color) => ({ x, y, z, rx, ry, bone, color });
 
-class Kit {
+export class Kit {
   /** bones: [name, parent name | null, x, y, z] with parents first. */
   constructor(bones) {
     this.ix = {};

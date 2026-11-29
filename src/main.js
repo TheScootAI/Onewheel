@@ -12,6 +12,7 @@ import { GreatLakes } from './world/greatlake.js';
 import { Signs } from './world/signs.js';
 import { Landmarks } from './world/landmarks.js';
 import { Wildlife } from './world/wildlife.js';
+import { Traffic } from './world/traffic.js';
 import { Adaptive, makeLadder } from './adapt.js';
 import { Forest } from './world/forest.js';
 import { GroundCover, loadProps } from './world/groundcover.js';
@@ -132,6 +133,8 @@ async function boot() {
   const signs = new Signs(scene); // warning signs before the sharp bends (land.js trailSigns)
   // deer, a bear, squirrels...: who is where is world/fauna.js; nothing to download, not colliders
   const wildlife = new Wildlife(scene, forest, quality);
+  // hikers, bikers, kids on bikes and other onewheelers on the trail: world/passersby.js decides, not colliders
+  const traffic = new Traffic(scene, forest, quality);
   // The scanned props are a nicety: they start downloading only now, so they do not
   // compete with the textures above, and the ride never waits for them or fails with them.
   const propsDone = loadProps(A + 'props/', loader)
@@ -624,6 +627,16 @@ async function boot() {
       const m = camera.matrixWorld.elements; // column 0: the camera's right
       sound.animal(e.type, far > 0.5 ? (dx * m[0] + dz * m[2]) / far : 0, far);
     }
+    // the trail traffic: a whoop, a bell or a hello, and what was said (never over a friend's line)
+    for (const e of traffic.step(dt, riders, state === 'riding')) {
+      if (state !== 'riding') continue;
+      const dx = e.x - camera.position.x;
+      const dz = e.z - camera.position.z;
+      const far = Math.hypot(dx, dz);
+      const m = camera.matrixWorld.elements;
+      sound.passer(e.sound, far > 0.5 ? (dx * m[0] + dz * m[2]) / far : 0, far, e.closing, e.kind === 'kids');
+      if (e.text && performance.now() >= (hud.sayUntil || 0)) hud.say(`${e.label}: \u201c${e.text}\u201d`, 1900);
+    }
   }
 
   /** Bring the streamed world and the HUD up to date with the camera. */
@@ -638,6 +651,7 @@ async function boot() {
     signs.update(camera);
     landmarks.update(camera);
     wildlife.update(camera);
+    traffic.update(camera, dt);
     env.update(camera, dt, sync);
     hud.update(sim, dt, debugInfo);
   }
@@ -782,6 +796,7 @@ async function boot() {
     },
   };
 
+  window.__tf.passersby = traffic; // .passersby (the logic: agents, encounters), .force(kind, mode, dist), .clear(), .stats
   window.__tf.wildlife = wildlife; // .fauna (who is where), .spawn(species, sim, ahead, off, opts), .clear(all), .stats
 
   if (params.has('play')) start();

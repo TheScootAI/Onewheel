@@ -122,6 +122,21 @@ const ANIMAL_SOUNDS = {
   thump: { vol: 0.1, range: 25, top: 900, gap: 6 },
 };
 
+// The trail traffic's sounds (Sound.passer, world/passersby.js says when): a whoop or a yeehaw
+// from a onewheeler sending it, a "hey" from a hiker or a biker, "on your left" from one coming
+// past, a kid's high "hi!", and a bicycle bell. The voices are synthesised (no recordings): a
+// buzzing source through two vowel formants, with a rise-fall contour, vibrato, and a pitch
+// shifted by how fast the speaker is closing (Doppler). Levels beside the animals' cues.
+const PASSER_GAP = 1.1; // s between any two
+const PASSER_SOUNDS = {
+  whoop: { vol: 0.075, range: 70, top: 3200, gap: 2.5 },
+  yeehaw: { vol: 0.075, range: 70, top: 3200, gap: 2.5 },
+  hey: { vol: 0.07, range: 40, top: 3000, gap: 3 },
+  call: { vol: 0.07, range: 45, top: 3000, gap: 4 },
+  kid: { vol: 0.06, range: 40, top: 4200, gap: 2 },
+  bell: { vol: 0.045, range: 55, top: 6000, gap: 1.5 },
+};
+
 export class Sound {
   constructor() {
     this.ctx = null;
@@ -630,6 +645,131 @@ export class Sound {
       tone(0, 0.09, 170, 70, 1.5, 'sine', 0.06);
       tone(0.16, 0.09, 160, 65, 1.2, 'sine', 0.06);
       puff(0, 0.05, 380, 240, 0.5, 0.004, 0.8);
+    }
+    return true;
+  }
+
+  /**
+   * Someone on the trail, heard from where they are: `type` one of PASSER_SOUNDS, `pan` -1..1
+   * left to right of the camera, `far` metres away, `closing` m/s toward the listener (the pitch
+   * rises coming, falls going), `kid` a child's voice (higher) and a little bell.
+   * Through the bed's bus like the animals, sparse (PASSER_GAP), never loud. @returns whether it played
+   */
+  passer(type, pan = 0, far = 0, closing = 0, kid = false) {
+    const ctx = this.ctx;
+    const def = PASSER_SOUNDS[type];
+    if (!def || !ctx || ctx.state !== 'running' || this.paused || far > def.range) return false;
+    const now = ctx.currentTime;
+    if (!this.passerAt) this.passerAt = {};
+    if (now < (this.passerAt.any || 0) + PASSER_GAP || now < (this.passerAt[type] || -1e9) + def.gap) return false;
+    this.passerAt.any = this.passerAt[type] = now;
+    const near = clamp(1 - far / def.range, 0, 1);
+    const vol = def.vol * (0.25 + 0.75 * near);
+    const dop = clamp(343 / (343 - clamp(closing, -40, 40)), 0.88, 1.13); // a simple Doppler ratio
+    const out = ctx.createGain();
+    out.gain.value = 1;
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = def.top * (0.5 + 0.5 * near);
+    const panner = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
+    if (panner) {
+      panner.pan.value = clamp(pan, -1, 1) * 0.8;
+      out.connect(lp).connect(panner).connect(this.duckBus);
+    } else out.connect(lp).connect(this.duckBus);
+    const t0 = now + 0.02;
+    /**
+     * A voiced syllable: pitch contour f0 [start, peak, end] (Hz), formants [F1, F2] from -> to,
+     * starting `at` s for `dur` s, with vibrato. A sawtooth through two band-passes is a vowel.
+     */
+    const voice = (at, dur, f0, fa, fb, level = 1) => {
+      const o = ctx.createOscillator();
+      o.type = 'sawtooth';
+      const k = kid ? 1.75 : 1;
+      const f = o.frequency;
+      f.setValueAtTime(f0[0] * k * dop, t0 + at);
+      f.linearRampToValueAtTime(f0[1] * k * dop, t0 + at + dur * 0.35);
+      f.linearRampToValueAtTime(f0[2] * k * dop, t0 + at + dur);
+      const vib = ctx.createOscillator();
+      vib.frequency.value = 5.5 + Math.random();
+      const depth = ctx.createGain();
+      depth.gain.value = f0[1] * k * 0.025;
+      vib.connect(depth).connect(f);
+      const env = ctx.createGain();
+      env.gain.setValueAtTime(0.0001, t0 + at);
+      env.gain.exponentialRampToValueAtTime(level * vol, t0 + at + Math.min(0.05, dur * 0.2));
+      env.gain.setValueAtTime(level * vol, t0 + at + dur * 0.7);
+      env.gain.exponentialRampToValueAtTime(0.0001, t0 + at + dur);
+      const fk = kid ? 1.2 : 1;
+      for (let i = 0; i < 2; i++) {
+        const bp = ctx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.Q.value = i ? 9 : 6;
+        bp.frequency.setValueAtTime(fa[i] * fk * dop, t0 + at);
+        bp.frequency.linearRampToValueAtTime(fb[i] * fk * dop, t0 + at + dur);
+        const g = ctx.createGain();
+        g.gain.value = i ? 0.5 : 1;
+        o.connect(bp).connect(g).connect(env);
+      }
+      env.connect(out);
+      o.start(t0 + at);
+      vib.start(t0 + at);
+      o.stop(t0 + at + dur + 0.05);
+      vib.stop(t0 + at + dur + 0.05);
+    };
+    /** breath before a vowel ("h"), or a consonant's hiss */
+    const breath = (at, dur, freq, level) => {
+      const src = ctx.createBufferSource();
+      src.buffer = this.noiseBuf;
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = freq * dop;
+      bp.Q.value = 1.5;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t0 + at);
+      g.gain.exponentialRampToValueAtTime(level * vol, t0 + at + dur * 0.4);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + at + dur);
+      src.connect(bp).connect(g).connect(out);
+      src.start(t0 + at, Math.random() * 2, dur + 0.05);
+    };
+    /** a bell: inharmonic partials ringing down. */
+    const ding = (at, f, level) => {
+      for (const [m, l, d] of [[1, 1, 0.9], [2.76, 0.45, 0.5], [5.4, 0.2, 0.25]]) {
+        const o = ctx.createOscillator();
+        o.type = 'sine';
+        o.frequency.value = f * m * dop;
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.0001, t0 + at);
+        g.gain.exponentialRampToValueAtTime(level * l * vol, t0 + at + 0.004);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + at + d);
+        o.connect(g).connect(out);
+        o.start(t0 + at);
+        o.stop(t0 + at + d + 0.05);
+      }
+    };
+    if (type === 'whoop') {
+      // "whooo!": an "oo" opening to "oh" as the pitch climbs and falls away
+      breath(0, 0.1, 900, 0.4);
+      voice(0.04, 0.75, [230, 430, 300], [330, 750], [620, 1050], 1);
+    } else if (type === 'yeehaw') {
+      voice(0, 0.26, [290, 380, 360], [300, 2300], [320, 2200], 0.9); // "yee"
+      breath(0.25, 0.08, 1400, 0.5);
+      voice(0.3, 0.55, [380, 360, 230], [750, 1150], [700, 1100], 1); // "haw"
+    } else if (type === 'hey') {
+      breath(0, 0.07, 1500, 0.4);
+      voice(0.04, 0.32, [170, 215, 165], [580, 1850], [420, 2200], 1); // "hey"
+    } else if (type === 'call') {
+      // "on your left!": four quick syllables
+      voice(0, 0.14, [180, 190, 185], [600, 950], [550, 900], 0.9);
+      voice(0.15, 0.12, [190, 200, 195], [350, 1800], [400, 1100], 0.8);
+      voice(0.28, 0.24, [220, 245, 200], [500, 1800], [550, 1700], 1);
+      breath(0.48, 0.05, 3500, 0.25);
+    } else if (type === 'kid') {
+      // "hiii!" / "wheee!": high, sliding up and down
+      voice(0, 0.5, [260, 330, 280], [700, 1800], [320, 2500], 1);
+    } else if (type === 'bell') {
+      const f = kid ? 3300 : 2500;
+      ding(0, f, 1);
+      ding(0.16, f, 0.8);
     }
     return true;
   }
