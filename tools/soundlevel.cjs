@@ -7,6 +7,7 @@
 // Usage: node tools/soundlevel.cjs [url]
 // It then plays each of the wildlife's sounds (Sound.animal) over the mix at 7 m/s, from 8 m
 // away, and prints the same numbers for the second in which it sounds: `animals` in the output.
+// Then the trail traffic's cues (Sound.passer: whoops, hellos, bells, the stand-ins for the shouts): `passers`.
 // A cue should lift all_dBFS by a few dB at most and must not push the peak toward 1.
 const { chromium } = require('playwright');
 (async () => {
@@ -41,6 +42,17 @@ const { chromium } = require('playwright');
       while (performance.now() - t0 < 1100) { s.update(sim, 0.016); s.birdTimer = 9; await new Promise((r) => setTimeout(r, 50)); all.push(rms(an)); hi.push(rms(an2)); }
       const avg = (a) => +(10 * Math.log10(a.reduce((x, y) => x + 10 ** (y / 10), 0) / a.length)).toFixed(1);
       res.animals[type] = { played, all_dBFS: avg(all), over2kHz_dBFS: avg(hi), loudest_dBFS: +Math.max(...all).toFixed(1), peak: +peakAll.toFixed(2) };
+      await new Promise((r) => setTimeout(r, 400));
+    }
+    // the trail traffic's cues (Sound.passer), the same way, from 8 m, closing at 10 m/s
+    res.passers = {};
+    for (const [type, kid] of [['whoop'], ['yeehaw'], ['hey'], ['call'], ['kid', true], ['bell'], ['bell', true], ['shout'], ['scold']]) {
+      s.passerAt = {};
+      peakAll = 0; const t0 = performance.now(); const all = []; const hi = [];
+      const played = s.passer(type, 0, 8, 10, !!kid);
+      while (performance.now() - t0 < 1300) { s.update(sim, 0.016); s.birdTimer = 9; await new Promise((r) => setTimeout(r, 50)); all.push(rms(an)); hi.push(rms(an2)); }
+      const avg = (a) => +(10 * Math.log10(a.reduce((x, y) => x + 10 ** (y / 10), 0) / a.length)).toFixed(1);
+      res.passers[type + (kid ? ' (kid)' : '')] = { played, all_dBFS: avg(all), over2kHz_dBFS: avg(hi), loudest_dBFS: +Math.max(...all).toFixed(1), peak: +peakAll.toFixed(2) };
       await new Promise((r) => setTimeout(r, 400));
     }
     return res;

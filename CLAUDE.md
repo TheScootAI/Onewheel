@@ -24,11 +24,11 @@ Brief each subagent fully, because it knows nothing else. Keep the conversation,
 | Command | What it does |
 | --- | --- |
 | `npm run dev` | Vite dev server on :5173 |
-| `npm test` | Headless tests (physics, jumping, places, world, mountains, landmarks, great lakes, wildlife, ragdoll, friends, voices, warning signs, input mapping, load shedding). About 5 to 8 seconds. |
+| `npm test` | Headless tests (physics, jumping, places, world, mountains, landmarks, great lakes, wildlife, trail traffic, ragdoll, friends, voices, warning signs, input mapping, load shedding). About 5 to 8 seconds. |
 | `npm run build` | Production build into `dist/` (what GitHub Pages serves) |
 | `npm run build:artifact` | Build for the claude.ai artifact: body-only `dist/artifact.html` + `dist/artifact-files.json` |
 | `node tools/shot.cjs <url> <out.png> [waitMs] [w] [h] [js]` | Headless screenshot with software GL |
-| `node tools/soundlevel.cjs [url]` | With the dev server running: loudness, brightness, peak and crackle of the mix at five speeds, then each of the wildlife's sounds over the mix at 7 m/s. The only check on sound there is here |
+| `node tools/soundlevel.cjs [url]` | With the dev server running: loudness, brightness, peak and crackle of the mix at five speeds, then each of the wildlife's sounds and the trail traffic's cues (`passers`) over the mix at 7 m/s. The only check on sound there is here |
 | `node tools/cullcheck.cjs [preset] [z]` | With the dev server running: nothing on screen is missing from the culled instance buffers, and none is full |
 
 Skills in `.claude/skills/`: `playtest` (verify a change), `publish` (ship a build and
@@ -106,6 +106,10 @@ edits to code the tests cover. A hook failure message is real: fix it, don't wor
     stick was "a tad too sensitive".
   - **Rail guards are coloured per character** (the owner: "have the different riders have different coloured rail guards"): `GUARD_COLORS` / `setGuardColor(board, name)` in `rider/board.js` (own `guardMat`, applied by `main.js` `setRider` and `friends.js` `set`). Not checked close up: from the chase camera the rails are a thin strip.
   - Wipe-outs use the full-body ragdoll, never a canned animation.
+  - **Other people on the trail** (hikers, mountain bikers, kids on bikes, other onewheelers both
+    ways; rangers and a "Karen" hiker who tell you off): sparse, random, never solid, never in the
+    way. See "Trail traffic". Their spoken lines are one table (`SHOUTS` in `passersby.js`) because
+    the owner will record them from the exact text.
   - **A mountain to climb** ("How about adding in going up a mountain, a spot to enjoy the
     view and then coming back down. Maybe a switchback or two along the way?"). It is the
     second place in the rotation so it is reached early (about 800 m in), the trail has two
@@ -246,6 +250,9 @@ src/
     fauna.js         wildlife logic: who lives in each 40 m of trail, and each animal's state machine (no three.js; tested)
     critters.js      the animals' models (lofted tubes, vertex colours, a few bones) and their poses
     wildlife.js      draws them: an instanced mesh per species, bones in a texture, view culling
+    passersby.js     trail traffic: the encounter director, rangers placed by position, lanes, passing, shouts (no three.js; tested)
+    folk.js          the hiker, the bike (a kid's is the same, smaller), another onewheeler, a ranger's truck: lofted tubes, a few bones
+    traffic.js       draws them: four instanced meshes, bones and four clothes colours per person in a texture
   rider/
     physics.js       BoardSim. Sign conventions are defined at the top of this file.
     buddy.js         a friend's riding brain: lead, wait, return to a fallen player, fall, chase (no three.js; tested)
@@ -263,7 +270,7 @@ public/assets/       ground/ props/ rider/ structures/ grass_card.webp  (generat
 
 ## Rules that keep it working
 
-**Headless-testable core.** `util.js`, `world/land.js`, `world/fauna.js`, `rider/physics.js`, `rider/buddy.js`,
+**Headless-testable core.** `util.js`, `world/land.js`, `world/fauna.js`, `world/passersby.js`, `rider/physics.js`, `rider/buddy.js`,
 `rider/dims.js`, `rider/ragdoll.js`, `world/lakeplan.js` and `chatter.js` must not import three.js or touch the DOM. The
 tests and the autopilot depend on that.
 
@@ -602,6 +609,98 @@ compound; `?z=985`), power line 1835, fire lookout 2336, turbines 2850.
 - Checked in screenshots, not on a phone: `t.landmarks.near` is what is drawn,
   `t.landmarks.group.visible = false` gives the before picture, and `t.sim.reset(s);
   t.chase.snap(t.sim)` moves the rider (see `playtest`).
+
+**Trail traffic** (the owner: "Add mountain bikers randomly on the trail both coming and going.
+And then have other onewheelers just sending it full throttle on the track and hooting and hollering
+as they go by us. Both coming at us and passing us sometimes." / "Add hikers as well", then kids on
+bikes, park rangers and a "Karen" hiker; `world/passersby.js` decides, `world/folk.js` is the models
+and poses, `world/traffic.js` draws; pinned by `tests/passersby.test.mjs` with
+`tests/passersby-harness.mjs`, and the shouts by `tests/chatter.test.mjs`). Nothing is downloaded.
+- **Who** (`KINDS`): hikers (1.15 to 1.5 m/s, 1 to 3, packs, three hats, a pole sometimes; a
+  quarter of the groups led by a **Karen**, `P_KAREN`: visor or sun hat, fanny pack, arms crossed,
+  scolds instead of greeting), mountain bikers (5.5 to 8.5 m/s, 1 or 2), **kids on bikes** (3.2 to
+  5.5 m/s, 3 to 5 in a loose bunch with one lagging, drawn at 0.6 to 0.7 the size), other
+  **onewheelers** (11.2 to 12.4 m/s, 1 or 2, flat out), and **rangers** standing by the trail.
+  Director weights: hikers 0.3, bikers 0.3, onewheelers 0.25, kids 0.15.
+- **The director**: every `ENCOUNTER_EVERY` 20 to 70 s of riding (seeded: the same ride gives the
+  same traffic), at most `MAX_ALIVE` 2 at once, nothing while the player is in the first `START`
+  400 m of z. `oncoming` starts 140 m of trail up the trail, `ahead` (a group going your way, only
+  if you are 2 m/s faster than it) the same, `overtake` (only if you are 1.5 m/s slower) 85 m
+  behind; walked further while within 75 m on the ground of any rider (a switchback's other leg);
+  refused if the next 260 m of its way has a bridge or water within 2.6 m of the centre line.
+  Removed 150 m of trail past the player and 70 m away on the ground, or 320 m away whatever.
+  A jump of the player of more than 40 m (respawn, teleport) clears everybody.
+- **Standing by the trail** (`postAt(k)`, pure, one per `POST_CELL` 600 m of z at most): a ranger
+  (`P_RANGER`, a park truck beside one about half the time, where there is room) or a hiker waiting
+  to tell you off (`P_WAITING_KAREN`). 3.5 to 3.8 m off the centre line, facing the trail; never
+  before 420, within 25 m of trail of a bridge, within 6 m of water, 20 m of a cabin, 8 m of a
+  landmark or in its cut, 2 m of a sign post, 40 m of a lookout, on a slope over 0.5, or where the
+  trail bends tighter than 18 m within 25 m. 22 rangers and 11 waiting hikers in the first 44 km
+  of trail (a ranger every 2 km). Set up 50 to 210 m ahead, out of sight, and not where a trunk is.
+- **Lanes and passing**: everyone is a point (s, d) on the trail moving `dir * v` metres of trail
+  (`trailAhead`). Oncoming and overtaking traffic keeps to the player's LEFT (oncoming people keep
+  to their own right; overtakers pass on the left), a group being caught to the right; lanes 1.8 to
+  2.05 m off the centre line (the friends ride at 0.55 +- 0.2). A sideways solver (`_solve`, every
+  0.06 s) takes the free d nearest the lane: free of everyone it will meet within 3 s by `CLEAR`
+  1.5 m, of water, sign posts, cabins, landmarks, lookout rails and (in the game) trunks, looked
+  up 2 + 1.2 v metres ahead. It brakes if nothing is free; the last word is a sideways push to
+  `RIDER_SPACE` (buddy.js). Passers-by met earlier have the way (later ones dodge them, never the
+  reverse, so nobody dodges in circles). Kids follow their leader's line loosely and close up when
+  anyone is within 45 m. On a busy trail one may go round on the other side (measured: a few per
+  cent of passes); never closer.
+- **Bridges are one at a time**: within 1.5 m of a deck only |d| <= 0.95 is free; anyone moving
+  brakes to a stop short of a bridge while any rider is within 70 m (`bridgeAhead`), then crosses
+  in the middle. **Bends**: `bendLimit(s, dir, grip, brake)` looks 36 m of trail the way it is
+  going (physics.js `trailSpeed` only looks toward +s); a bike is under 6 m/s at every hairpin
+  apex, kids slower, onewheelers about 6. Bikes slow uphill (to 0.45) and ease to 0.8 passing people.
+- **Reactions**: a hiker steps out to 2.5 m and stops, facing you, when a rider is within 26 m and
+  closing, waves, and walks on when everyone is 8 m past (or 7 s). Greetings at 14 to 22 m (one
+  subtitle per encounter, the leader's), a bike bell at 26 m behind you before "On your left!",
+  whoops from onewheelers at 22 m. A ranger shouts once within 25 m, a Karen within 16 m (re-armed
+  45 m away), points and jabs at you, and turns to watch you go by; nobody chases.
+- **Shouts go through chatter.js** (`{ type: 'shout', event: 'ranger' | 'karen', variant, text,
+  label, from, dist }`, `STRANGER_EVENTS`, speaker `'stranger'`): one speaker at a time with the
+  friends, heard only within `HEAR_DIST` (measured when due), cooldowns 20 s (ranger) and 12 s
+  (karen). **Every spoken line is in `SHOUTS` in passersby.js**: the recording step reads those
+  exact words. A recording is looked up as `voices.json` character = event (`ranger.ranger[variant]`,
+  `karen.karen[variant]`); until one exists the line returns `synth: true` and `main.js shout()`
+  plays `Sound.passer('shout' | 'scold')` under the subtitle `Ranger: "..."` / `Hiker: "..."`.
+  The greetings, whoops and bells are not chatter lines: a subtitle only if none is showing
+  (`hud.sayUntil`), and `Sound.passer` (`whoop`, `yeehaw`, `hey`, `call`, `kid`, `bell`): a
+  sawtooth through two vowel band-passes with a rise-fall contour and vibrato, a Doppler ratio from
+  the closing speed, panned, low-passed with distance, through `duckBus`, `PASSER_GAP` 1.1 s apart.
+  `tools/soundlevel.cjs` (`passers`): from 8 m at 7 m/s every cue lifts the mix from -18.0 to at
+  most -17.0 dBFS, peaks 0.42 to 0.52 (the mix alone 0.44); a bell lifts the part over 2 kHz by
+  about 4 dB for a moment. **Nobody has heard any of it.**
+- **Models** (`folk.js`, a `FolkKit` on critters.js `Kit` that also records a part per vertex):
+  hiker 876 triangles, 19 bones (three hats, a visor, pack, fanny pack, clipboard, pole: scaled
+  to nothing when not worn), walk cycle by distance walked (1.45 m a stride), wave, point, arms
+  crossed; bike 1416 triangles, wheels and cranks turning by distance, legs solved onto the pedals
+  (two-bone IK in the bike's plane, `legTo`); onewheeler 828 triangles: board and a rider in a low
+  regular stance, arms out (the friends' full rider is 28 meshes, 7k triangles and 67 draw calls
+  with board and shadows: tried first, far too heavy); truck 268 (flat-shaded boxes). Clothes are
+  four colours per person written after the bones in the texture row (`aPart` 1 to 4: shirt,
+  trousers, hat or helmet, pack or frame). Rangers khaki and green; Karens pastel.
+- **Cost** (Low, software GL, measured by hiding `traffic.group` and drawing the same frame): 13
+  people and a truck in view at once (hikers 3, kids 5, bikers 2, onewheelers 2, a ranger and his
+  truck: more than the director ever puts out) +8 draw calls and +30.7k triangles, half of them
+  shadows (15.3k drawn). The logic costs about 60 microseconds a frame in Node with two encounters
+  about (`tests/passersby` long ride).
+- Lessons:
+  1. Before the first `render` after `t.run(..., { render: false })` the camera's `matrixWorld` is
+     the last drawn one: `traffic.update` calls `camera.updateMatrixWorld()` before culling or a
+     person 10 m ahead was culled by the frustum of a camera 40 m back.
+  2. A wide lane beside a bridge is not wet until well after the deck starts (the stream crosses at
+     an angle): "free" on and near a deck has to be the deck's width, not the water test.
+  3. A bike planning its braking for a hairpin with its full brake arrived too fast: `bendLimit`
+     plans at 0.6 of it, and a forced spawn starts no faster than the limit where it stands.
+  4. Kids each solving their own line split round an obstacle (2 m spread): followers solve
+     toward the leader's d, not the lane.
+  5. A post at 2.6 to 3.4 m left no room between it and the riders for traffic on its side: posts
+     stand 3.5 to 3.8 m out.
+- Not verified: anything heard, frame rate on a phone. Screenshots: hikers, bikers and kids both
+  ways, onewheelers both ways at the moment of passing, a biker below a mountain hairpin, a ranger
+  with his truck, a Karen (see the playtest skill, "Trail traffic").
 
 **Things on the tread have two halves that must agree.** Rocks and root mats are too small
 for the terrain mesh (1 m vertices), so they are *not* in `groundHeight()`. `land.js`
