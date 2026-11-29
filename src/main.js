@@ -313,6 +313,7 @@ async function boot() {
   const controlButtons = [...document.querySelectorAll('#controlsPick button')];
   function setControls(c, save = true) {
     controls = c === 'redwood' ? 'redwood' : 'skyline';
+    input.steerOnly = controls === 'redwood'; // one stick, anywhere on the screen
     document.body.classList.toggle('easy', controls === 'redwood');
     for (const b of controlButtons) b.classList.toggle('sel', b.dataset.c === controls);
     if (!save) return;

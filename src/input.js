@@ -29,6 +29,7 @@ export class Input {
     this.steer = 0;
     this.jump = false;
     this.touchJump = false;
+    this.steerOnly = false; // set by Redwood (Easy): every touch steers
     this.orbitX = 0; // accumulated camera yaw offset request (rad)
     this.orbitY = 0;
     this.zoom = 0;
@@ -89,7 +90,8 @@ export class Input {
 
   _touchStart(e) {
     this.canvas.setPointerCapture(e.pointerId);
-    const i = e.clientX < innerWidth * 0.5 ? 0 : 1;
+    // Redwood (Easy) has no speed lean: any touch, wherever it lands, is the one steering stick
+    const i = this.steerOnly || e.clientX >= innerWidth * 0.5 ? 1 : 0;
     const t = this.touchSticks[i];
     if (t.id !== null) return;
     Object.assign(t, { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, active: true });

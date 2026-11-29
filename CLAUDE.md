@@ -109,6 +109,7 @@ edits to code the tests cover. A hook failure message is real: fix it, don't wor
     body texture's own colour, normal map flattened there) and sock. The "59" and the roundel
     are SVG paths rendered by sharp (no fonts). Ids whose label is not the id with a capital
     first letter go in `RIDER_NAMES` in `main.js` (`riderLabel`: toasts and subtitles).
+  - **Redwood (Easy) steers from anywhere on the touch screen** (the owner: "When in redwood mode there should only be the right stick for turning no matter where i touch. On the phone i tend to grab in the middle and sometimes it is the left stick and i can't turn"): `Input.steerOnly` (set by `setControls`) makes every touch the steering stick; Skyline still splits the screen at the middle. Pinned by `tests/input.test.mjs`.
   - Sticks (gamepad AND the two on-screen touch sticks, one mapping in
     `Input._sticks()`): left stick up/down = speed, right stick left/right = steer,
     and **nothing else**. Sticks moving the camera was tried and rejected ("nuts").
