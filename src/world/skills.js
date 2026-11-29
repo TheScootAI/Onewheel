@@ -19,6 +19,9 @@ const RANGE = 230; // m of z: built inside this, dropped beyond it
 const BOX = new THREE.BoxGeometry(1, 1, 1);
 const LOG = new THREE.CylinderGeometry(0.5, 0.5, 1, 9).rotateZ(Math.PI / 2); // a unit log lying along x
 const UPRIGHT = Math.PI / 2;
+// Tints multiply the timber texture (a mid brown), so they run well over 1.
+const TIMBER = [1.8, 1.55, 1.18];
+const PAINT = [3.6, 1.35, 0.22]; // trail-marker orange, on the pegs at each end
 const _m = new THREE.Matrix4();
 const _q = new THREE.Quaternion();
 const _p = new THREE.Vector3();
@@ -71,6 +74,21 @@ class Parts {
     skillPoint(this.f, u, w, _pt);
     this.logs.push([_pt[0], (y + g) / 2, _pt[1], y - g, dia, dia, shade, 0, 0, UPRIGHT]);
   }
+  /**
+   * A marker peg either side of each way on: a short stake with an orange top, what shows from
+   * the trail (and round the rider, from the chase camera) where the thing starts. Looks only.
+   */
+  pegs() {
+    const f = this.f;
+    for (const u of f.oneWay ? [-0.9] : [-0.9, f.L + 0.9]) {
+      for (const w of [-f.plank - 0.5, f.plank + 0.5]) {
+        const g = this.ground(u, w);
+        this.post(u, w, g + 0.5, 0.09, 0.75);
+        skillPoint(f, u, w, _pt);
+        this.logs.push([_pt[0], g + 0.56, _pt[1], 0.16, 0.105, 0.105, PAINT, 0, 0, UPRIGHT]);
+      }
+    }
+  }
   /** Something `across` wide and `thick` deep following the riding line from u0 to u1 in pieces of about `piece` metres, its top `under` below the line. */
   run(u0, u1, piece, w, across, thick, under, shade) {
     const n = Math.max(1, Math.round((u1 - u0) / piece));
@@ -88,7 +106,10 @@ class Parts {
       const mesh = new THREE.InstancedMesh(geometry, material, list.length);
       list.forEach(([x, y, z, sx, sy, sz, shade, rx, ry, rz], i) => {
         mesh.setMatrixAt(i, _m.compose(_p.set(x, y, z), _q.setFromEuler(_e.set(rx, ry, rz, 'YXZ')), _s.set(sx, sy, sz)));
-        mesh.setColorAt(i, _c.setRGB(1.3 * shade, 1.14 * shade, 0.92 * shade)); // weathered timber, as the bridges
+        // fresh-sawn timber, a good deal paler than the bridges: under the trees a weathered plank is
+        // the colour of the forest floor, and the feature is not seen until the wheel is on it
+        if (Array.isArray(shade)) mesh.setColorAt(i, _c.setRGB(shade[0], shade[1], shade[2]));
+        else mesh.setColorAt(i, _c.setRGB(TIMBER[0] * shade, TIMBER[1] * shade, TIMBER[2] * shade));
       });
       mesh.castShadow = mesh.receiveShadow = true;
       mesh.computeBoundingSphere();
@@ -180,7 +201,7 @@ function plankMesh(f, material) {
   const mesh = new THREE.InstancedMesh(BOX, material, parts.length);
   parts.forEach(([x, y, z, sx, sy, sz, shade], i) => {
     mesh.setMatrixAt(i, _m.compose(_p.set(x, y, z), _q.identity(), _s.set(sx, sy, sz)));
-    mesh.setColorAt(i, _c.setRGB(1.3 * shade, 1.14 * shade, 0.92 * shade));
+    mesh.setColorAt(i, _c.setRGB(TIMBER[0] * shade, TIMBER[1] * shade, TIMBER[2] * shade));
   });
   mesh.castShadow = mesh.receiveShadow = true;
   mesh.computeBoundingSphere();
@@ -204,6 +225,7 @@ export class Skills {
   _build(f) {
     const P = new Parts(f);
     BUILD[f.kind](P, f);
+    P.pegs();
     const object = P.meshes(this.material);
     const entry = { f, object, pivot: null, slope: SEESAW_T };
     if (f.kind === 'seesaw') {

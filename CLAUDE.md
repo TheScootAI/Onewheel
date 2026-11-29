@@ -24,7 +24,7 @@ Brief each subagent fully, because it knows nothing else. Keep the conversation,
 | Command | What it does |
 | --- | --- |
 | `npm run dev` | Vite dev server on :5173 |
-| `npm test` | Headless tests (physics, jumping, places, world, mountains, landmarks, berms and pump tracks, steep drops, great lakes, wildlife, trail traffic, ragdoll, friends, voices, warning signs, input mapping, load shedding, board style). About 25 seconds. |
+| `npm test` | Headless tests (physics, jumping, places, world, mountains, landmarks, berms and pump tracks, steep drops, great lakes, wildlife, trail traffic, ragdoll, friends, voices, warning signs, input mapping, load shedding, board style, skills features). About 25 seconds. |
 | `npm run build` | Production build into `dist/` (what GitHub Pages serves) |
 | `npm run build:artifact` | Build for the claude.ai artifact: body-only `dist/artifact.html` + `dist/artifact-files.json` |
 | `node tools/shot.cjs <url> <out.png> [waitMs] [w] [h] [js]` | Headless screenshot with software GL |
@@ -302,6 +302,8 @@ src/
     lakeplan.js      what stands, floats and paddles at a great lake, where, and where each moving thing is at time t (no three.js; tested)
     greatlake.js     draws a great lake: one sheet of water, the sand, dock, boats, sails, birds, reeds, its cabin
     signs.js         trail signs: the warnings before sharp bends, STEEP DROP before each steep drop and the tutorial signs at the start and a pump track's (land.js trailSigns / trailSteepSigns / tutorialSigns / pumpSigns; canvas-painted faces, no downloads)
+    skillplan.js     trail skills features beside the trail (seesaw, skinny, drop, log ride, wooden wave): where they stand, their shape, what the wheel rides on (no three.js; tested)
+    skills.js        draws them: timber boxes and logs per feature, a seesaw's plank on a pivot tipped by skillplan's own function
     landmarks.js     what shows from far off: TV tower, barn, power line, fire lookout, wind turbines, water tower (land.js trailLandmarks; baked boxes and cylinders, a far-draw fog of their own, no downloads)
     fauna.js         wildlife logic: who lives in each 40 m of trail, and each animal's state machine (no three.js; tested)
     critters.js      the animals' models (lofted tubes, vertex colours, a few bones) and their poses
@@ -327,7 +329,7 @@ public/assets/       ground/ props/ rider/ structures/ grass_card.webp  (generat
 ## Rules that keep it working
 
 **Headless-testable core.** `util.js`, `world/land.js`, `world/fauna.js`, `world/passersby.js`, `rider/physics.js`, `rider/buddy.js`,
-`rider/dims.js`, `rider/ragdoll.js`, `world/lakeplan.js`, `boardstyle.js` and `chatter.js` must not import three.js or touch the DOM. The
+`rider/dims.js`, `rider/ragdoll.js`, `world/lakeplan.js`, `world/skillplan.js`, `boardstyle.js` and `chatter.js` must not import three.js or touch the DOM. The
 tests and the autopilot depend on that.
 
 **One world function.** Physics, meshing and placement all sample `land.js`. Never give
@@ -962,6 +964,126 @@ chute / roll-in on the ordinary trail, part of the trail profile (`rawProfile` a
   `(groundVy - fvy) cos(slope)`, so the transition must still be falling where a fast rider comes
   down (5 to 6.5 m out); 2.3 m of fall was a wipe-out flat out, 2.0 m is not. (3) Check all of
   them, not the first: the hills under each differ.
+
+**Trail skills features** (the owner: "Should add the occasional mountain bike obstacle near the
+side of the trail. Seesaw, balance beam, etc. they are fun on onewheels too."; `world/skillplan.js`
+decides and is what the wheel rides, `world/skills.js` draws, pinned by `tests/skills.test.mjs`).
+Timber obstacles standing BESIDE the trail, an optional line: stay on the tread and you never meet
+one, steer off toward it and you roll up a ramp, along it and off the far end.
+- **Five kinds**, coming round in turn (`SKILL_KINDS`; where the next one finds no ground to stand
+  on, the slot takes the one after):
+
+  | Kind | What | Long | Wheel's width | High |
+  | --- | --- | --- | --- | --- |
+  | `seesaw` | a plank on a pivot: up the low end, it tips as the wheel crosses the middle | 6 m | 0.88 m | pivot 0.45 m |
+  | `skinny` | a balance beam on trestles, a ramp at each end | 13 m | 0.62 m (the beam is 0.44) | 0.5 m |
+  | `drop` | a ladder ramp up to a level deck that just ends | 8.4 m | 1.16 m | 0.7 m of air off the end |
+  | `log` | a log ride: a hewn log on cradles, a smaller log leaning on each end | 12 m | 0.52 m (the hewn strip is 0.4) | 0.52 m |
+  | `wave` | a wooden roller coaster: boardwalk over two humps, pumped like dirt rollers | 13.6 m | 1.06 m | 0.56 m |
+
+  Not built: a wall ride (the board rides a height field and the physics counts no bank over
+  `BANK_MAX`, 35 degrees), a gap (at low speed it is a pit), a rock garden (the tread has those).
+- **Where** (`makeSkill` / `trySite`): at most one per 520 m slot, the middle of each at a seeded
+  spot, `SKILL_SPACING` 430 m of trail parameter apart at the least, never before `SKILL_START`
+  (300 m). Its near edge stands `SKILL_OFFSET` 3.7 m off the centre line at its middle, running
+  straight alongside; no timber is nearer the centre line than `SKILL_CLEAR` 3.4 m (the tread is
+  0.8 m, a friend pulls over to 2.4, a sign post stands at 1.8). Never in a mountain's or a great
+  lake's zone, on the level tread beside water or a cabin, in a pump track, within a steep drop's
+  footprint, at a bridge, under a power line, beside a berm, a warning sign, a ranger's post
+  (`postsBetween`) or where an animal is spawned (`faunaBetween`; hawks excepted), within 8 m of
+  water, 16 of a cabin, 10 of a landmark. **Unlike the steep drops' picker this one may sample
+  the ground**, because nothing reads a feature back: a feature does not change `groundHeight`,
+  the trail profile, `treeDensity` or any other record (checked: the 33 ranger posts and the 358
+  animals of the first 31 km are where they were). The ground must lie near a straight line
+  between the feature's two ends (a hump of 0.2 m at most, a hollow of 0.35), within 0.12 m of it at
+  the ends, under 9% along and 23% across. In the first 31 km (44.1 km of trail): 35 of them,
+  one every 1.26 km of trail (493 m at the least, 3.1 km at the most, where a mountain or a great
+  lake fills the slots between): 10 seesaws, 6 skinnies, 8 drops, 8 logs, 3 waves. The first: seesaw
+  s 421 (the first meadow, the barn behind it), skinny 1898, drop 2698, log 3329, wave 6576.
+- **What the wheel rides** (`skillSurface`, asked by `land.js` `surfaceHeight` for anything
+  further than `SKILL_NEAR` 2.5 m from the centre line; it also writes `out.deck`). The deck is
+  `max(ground, line)`: the line is a straight baseline between the ground at the two ends plus the
+  kind's profile `h(u)`, and it runs on `EXT` 1.25 m beyond each end, down under the ground. So
+  along a feature the surface never steps (a ramp comes up out of the ground wherever the ground
+  happens to be; the test samples every 3 cm), and across it the edge is an edge. A ramp is a
+  straight grade (0.13 to 0.23) eased out over 1.3 to 1.6 m at the top: the top is the convex part,
+  what would throw a fast board. **The one step is the end of a drop**, and it only goes down
+  (a face of any length is climbed a kerb at a time by the step rule, from below).
+- **The seesaw has no state.** The plank's slope is a function of where the wheel is along it
+  (`seesawSlope`): +`SEESAW_T` 0.15 (near end down) before the pivot, turning over within
+  `SEESAW_TURN` 0.9 m either side of it, -0.15 beyond. So what the wheel rides is one fixed curve
+  (up to the pivot, over it, down), it works from either end and riding switch, and stopping on
+  the pivot balances it level. `skills.js` turns the drawn plank by the same function of the
+  player's position, so the plank is always under the board (the test holds the profile to
+  `pivot + slope * (u - pivot)` within 4 mm). With nobody on it, it settles with the end nearer
+  the player down, if they are lined up with it (within 2.2 m of its line, 14 m of its ends);
+  that is the picture only. A friend's or a passer-by's board would ride the same curve without
+  the plank moving for them; none ever goes there.
+- **The physics on a deck** (`physics.js`: `sim.deck` is the feature under the wheel, `sim.under`
+  the one under it at the last move):
+  1. Timber rides as tread (`onTrail` 1). The slope along is the deck's own line as if it were
+     wide (`skillWide`) and the slope across is none: a skinny is narrower than the 0.3 and 0.45 m
+     the slopes are measured over, and measured past its edges it read as a 35 degree bank.
+  2. Only the wave is pumped (`f.pump`); a ramp's down slope is not a roller.
+  3. **Onto timber from beside it, any rise is its edge, however low**: over `STEP_MAX` a wall,
+     under it a kerb. Without this the foot of a ramp met from the side (3 to 7 cm) was taken for
+     a slope and threw the board a metre up (a few centimetres in one step is metres per second:
+     the lesson of the bridge decks again). A board in the air that meets the edge below its top
+     has hit it just the same (it was 40 m/s of launch), and one that crosses the edge above its
+     top simply has the deck under it now.
+  4. **A wall has a direction**: what counts is the speed into it (`skillWall`), as with a trunk.
+     Over `CRASH_TREE` 3.2 m/s into it is a wipe-out (`rock`), under `GRAZE` 1.2 the board slides
+     along and is turned away, between them it bounces. Before this, brushing the side of a
+     skinny while running alongside it (having just fallen off it) was a wipe-out at any speed.
+  The rest is the engine's own: off the side is a fall to the ground (under `MIN_AIR_SPEED`
+  2.2 m/s the board is simply put down there, as off a bridge's side).
+- **How they ride** (every feature of the 31 km, `tests/skills.test.mjs`): at 3, 5 and 7 m/s,
+  on the line and 40% of the way to either edge, all are ridden on, over and off with no fall
+  and no wipe-out, the wheel on the timber (at most 0.05 m of float at 5 m/s, 0.05 to 0.13 at 7 over the top of a
+  ramp or a hump, 0.1 to 0.3 at 9; the test allows 0.1, 0.2 and, flat out, 0.45); the drop gives
+  0.7 m of air and lands at 3.8 to 4.4 m/s (`CRASH_IMPACT` is 6.2; the test allows 5.4); flat out
+  nothing is a wipe-out. A hop half way along lands. Coming on askew, or turning off the top,
+  is a drop to the ground (under 5 m/s of landing). 2,450 boards sent at them from all round at
+  2.5 to 10.5 m/s: none thrown. The wave: a neutral rider entering at 6 m/s leaves over 0.5 m/s
+  faster pumping than not. The autopilot and two friends ride past every one at 8 m/s: nobody
+  touches timber, no friend is ever more than 3.0 m from the centre line.
+- **Everything else keeps off**, each through its own one line: `forest.js` (no trunk within
+  1.2 m of the timber or of the lanes kept clear 7 m before and 8 m after it, `skillDistance`; no
+  bush within 2), `groundcover.js` (nothing on them), `fauna.js` `noGo` (no fleeing step onto
+  timber, `skillTimber`), `passersby.js` (nobody steps aside onto timber: their lanes reach
+  4.2 m out; no post within 6 m, which `skillplan.js` already sees to by keeping 24 m from the
+  posts). The sign: a brown SKILLS panel with a seesaw on it ("SIDE LINE", "RIDE OR PASS"),
+  1.8 m off the centre line on the feature's own side, `SKILL_SIGN_LEAD` 15 m of trail before it:
+  the sixth column of the sign atlas's top row (`ATLAS_W` is six cells), listed by `skillSigns`,
+  not in `trailSigns`; its post is the `Skills`' own collider (`skillCollide`, cause `sign`),
+  not `signCollide`'s. `onDeck` is true on their planks (not a log), so the bridge thump sounds.
+- **Module cycle.** `land.js` imports `skillplan.js`, which imports `land.js`, `passersby.js` and
+  `fauna.js` (which import `land.js`): all used at call time only. A top-level `const` in any of
+  them computed from another's export would fail on import, loudly, in every test.
+- **Look.** Fresh-sawn timber, a good deal paler than the bridges (`TIMBER` in `skills.js`;
+  the same material, tinted): a weathered plank under the trees was the colour of the forest
+  floor. A short peg with an orange top stands either side of each way on (looks only). Cost on
+  Low (software GL, solo, shadow pass included, with and without `skills.group`): seen from the trail 14 m before it, a seesaw +6 draw calls and +1.3k triangles, a skinny +4 and +1.9k, a drop +4 and +2.4k, a log ride +4 and +2.0k, a wave +4 and +4.3k (two instanced meshes, boxes and logs, each drawn again into the shadow map; a seesaw's plank is a third); its sign +3 or 4 calls and under 60 triangles. Nothing when none is within 230 m. Whole frames there: 126 to 194 calls, 0.54M to 0.95M triangles. `surfaceHeight` costs what it did (one comparison on the tread; beyond 2.5 m a slot lookup, 0.07 microseconds).
+- Lessons:
+  1. A `dip` under the baseline at each end of the profile (so the ramp starts under the ground)
+     put a 0.34 slope and back within 0.8 m: a kicker at the foot of every ramp. The line now
+     simply runs on past its ends at the grade it has.
+  2. A ramp shaped as a smoothstep throws a board at 5 m/s (curvature 6h / r^2); a straight grade
+     with only its top eased does not until 8.
+  3. The first seesaw of the search tested fine and the tenth did not: where the ground stands
+     high beside one, its side is a kerb, not a wall. Tests of "the side is a wall" must look at
+     how tall the side is THERE.
+  4. A test rider that steers at a point ahead drifts off a narrow line on a side slope, and one
+     with too stiff a correction weaves off it at 7 m/s. `rideOver` heads along the feature and
+     turns toward its line by `4.2 / v` radians per metre off it.
+  5. A landing that the engine catches within 0.5 mm of the ground reports an impact of 0 (about
+     one in sixty: `grounded` is tested before the body has sunk in). It was there before; a
+     test must not ask for a least impact.
+- Not checked on a phone: whether a 0.6 m line can be held with a thumb stick (the test rider
+  holds it; the drop and the wave are wide for that reason), frame rate, the plank thump. Not
+  built: a dirt spur painted from the tread to each (it needs `out.d` and the terrain shader;
+  the sign, the pegs and the bare lanes are what there is), a toast for riding one clean, the
+  friends or anybody else riding them.
 
 **Jumping** is specified in the header of `physics.js` and pinned by `tests/jump.test.mjs`:
 a press on plain ground is a small hop; a press from 0.14 s before to 0.1 s after the wheel

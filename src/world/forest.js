@@ -302,7 +302,7 @@ export class Forest {
     const tryPlace = (x, z, understory) => {
       if (waterAt(x, z) < 2.5 || cabinDistance(x, z) < 8) return; // not in the water, on the beach, or through a cabin
       if (landmarkDistance(x, z) < 1.5) return; // nor through a landmark or on its pad
-      if (skillDistance(x, z) < 1.2) return; // nor on a skills feature, or in the lanes on and off it (world/skillplan.js)
+      if (skillDistance(x, z) < (understory ? 2 : 1.2)) return; // nor on a skills feature, or in the lanes on and off it (world/skillplan.js); a bush's crown reaches further than a trunk
       if (pumpCircuitAt(x, z, 4)) return; // nor in a pump track's circuit: its infield is clear to ride across
       const dens = treeDensity(x, z);
       const b = biome(x, z);
