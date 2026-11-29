@@ -60,7 +60,7 @@ title screen has a **Full screen** button instead.
 | `Shift` | Gentle lean |
 | Mouse drag / wheel | Look around / zoom |
 | `C` | Cycle camera distance |
-| `Space` | Jump. Press it as the wheel meets a rock or root to bonk off it for real air; press it at the lip of a kicker or drop for more |
+| `Space` | Jump: letting go is the jump. Hold it to preload (the rider sinks lower and lower) and let go as the wheel meets a rock or root to bonk off it for real air, more the longer you held (full at 0.6 s); push forward (W, the left stick) as you let go for a boosted bonk. Let go at the lip of a kicker or drop for more air. A tap is a small hop |
 | `R` | Reset onto the trail |
 | `P` / `Esc` | Pause: back to the title screen (a phone has a pause button, top right; a gamepad Start) |
 | `U` | mph ↔ km/h |
@@ -183,7 +183,7 @@ runs into pushback, and on some of them the nose drops. The first is about 3.4 k
 **Signs.** A brown park-style trail sign stands about 30 m before every sharp corner, its arrow
 pointing the way the bend goes; a U-turn arrow over three chevrons is a hairpin: slow right down.
 Four signs by the start line teach the controls as you roll past: LEAN, STEER, JUMP, and BONK a few
-metres before the first rock (press jump just as the wheel meets a rock or root). Every post is solid.
+metres before the first rock (hold jump, let go just as the wheel meets a rock or root). Every post is solid.
 
 Leaves, boughs, bushes, ferns and grass bend out of the way as you ride through them and spring
 back behind you.

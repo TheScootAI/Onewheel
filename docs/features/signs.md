@@ -42,7 +42,7 @@ only draws the ones within 170 m.
   controls and then one by a rock to show how to bonk"; they replaced four showcase signs).
   `TUTORIAL_SIGNS` / `tutorialSigns()` / `tutorialRock()` in `land.js`: LEAN ("UP = GO",
   "DOWN = BRAKE", "L STICK · W S"), STEER ("LEFT / RIGHT", "R STICK · A D"), JUMP ("TAP TO HOP",
-  "BUTTON · SPACE") and BONK ("PRESS JUMP", "AS YOU HIT", "A ROCK OR ROOT"), alternating sides
+  "BUTTON · SPACE") and BONK ("HOLD JUMP", "LET GO AS YOU", "HIT A ROCK": it said "PRESS JUMP" until the release became the jump, see `controls.md`), alternating sides
   (LEAN on the rider's right). Each is placed by metres of trail *before the fourth rock on the
   tread* (`TUTORIAL_ROCK`; `before` 109.5, 77.5, 45.5, 13.5: 32 m apart. The owner: "have the signs
   be much further apart", then "spread out some more": the first version was 6.5 m apart, then

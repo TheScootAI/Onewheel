@@ -28,6 +28,7 @@ const MANNEQUIN_DIMS = {
   sh: [0.178, -0.075, 0], // left shoulder joint from the neck, in the chest's frame
 };
 const CHEST_H = 1.12; // where the chase camera looks while riding
+const PRELOAD_CROUCH = 0.2; // how much deeper the crouch is at a full preload (sim.preload 1; the crouch tops out at 0.36)
 const Y = new THREE.Vector3(0, 1, 0);
 
 const v = () => new THREE.Vector3();
@@ -323,6 +324,7 @@ export class Rider {
     m.grounded = sim.grounded;
     m.landing = sim.landing;
     m.tuck = sim.tuck;
+    m.preload = sim.preload;
     m.rough = sim.rough;
     m.travelSign = sim.travelSign;
     m.v = sim.v;
@@ -372,7 +374,7 @@ export class Rider {
     const speed = Math.abs(sim.v);
 
     // --- crouch: a damped spring driven by vertical load, landings and carving
-    const loadTarget = 0.07 + Math.min(0.06, speed * 0.007) + Math.abs(sim.lean) * 0.22 + sim.landing * 0.2 + (sim.grounded ? 0 : -0.05) + Math.abs(sim.thr) * 0.03 + sim.tuck * 0.15; // knees come up after a jump
+    const loadTarget = 0.07 + Math.min(0.06, speed * 0.007) + Math.abs(sim.lean) * 0.22 + sim.landing * 0.2 + (sim.grounded ? 0 : -0.05) + Math.abs(sim.thr) * 0.03 + sim.tuck * 0.15 + (sim.preload || 0) * PRELOAD_CROUCH; // knees come up after a jump; a held jump button loads the legs lower and lower (physics.js "Jumping")
     const k = 90;
     const c = 14;
     this.crouchV += (k * (loadTarget - this.crouch) - c * this.crouchV) * dt;

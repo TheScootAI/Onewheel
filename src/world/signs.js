@@ -61,7 +61,7 @@ const TUT_TEXT = {
   'tut-lean': ['LEAN', 'UP = GO', 'DOWN = BRAKE', 'L STICK \u00b7 W S'],
   'tut-steer': ['STEER', 'LEFT / RIGHT', 'R STICK \u00b7 A D'],
   'tut-jump': ['JUMP', 'TAP TO HOP', 'BUTTON \u00b7 SPACE'],
-  'tut-bonk': ['BONK', 'PRESS JUMP', 'AS YOU HIT', 'A ROCK OR ROOT'],
+  'tut-bonk': ['BONK', 'HOLD JUMP', 'LET GO AS YOU', 'HIT A ROCK'],
   pump: ['PUMP', 'TRACK', 'ROLLERS \u00b7 BERMS', 'LAP THE LOOP'],
   [STEEP]: ['STEEP', 'DROP AHEAD', 'ROLL IN SLOW'],
   [LONG]: ['LONG STEEP', 'RUTS', 'ROLL IN SLOW'],

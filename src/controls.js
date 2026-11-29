@@ -13,3 +13,16 @@ export const REDWOOD_STOP = 0;
 export function redwoodThrottle(v, target = REDWOOD_SPEED) {
   return Math.max(-1, Math.min(0.9, (target - v) * 0.9));
 }
+
+/**
+ * What the board is given in Redwood: the player's steering and jump button as they are, the throttle
+ * that holds `target`, and no forward push for the bonk boost (`kick` 0: Redwood has no throttle stick,
+ * and its own throttle leans forward whenever the board is under the picked speed). Writes into `out`.
+ */
+export function redwoodInput(out, input, v, target = REDWOOD_SPEED) {
+  out.steer = input.steer;
+  out.jump = input.jump;
+  out.thr = redwoodThrottle(v, target);
+  out.kick = 0;
+  return out;
+}

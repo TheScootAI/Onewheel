@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { pickQuality, saveQuality } from './quality.js';
-import { redwoodThrottle, REDWOOD_CHOICES, REDWOOD_STOP } from './controls.js';
+import { redwoodInput, REDWOOD_CHOICES, REDWOOD_STOP } from './controls.js';
 import { Environment, installShaderPatches, shared } from './world/env.js';
 import { Terrain, makeTerrainMaterial, GROUND_LAYERS } from './world/terrain.js';
 import { trailAhead, trailDX, trailX, nearestTrail, placeAt, setCourse, PLACE_PERIOD } from './world/land.js';
@@ -274,7 +274,7 @@ async function boot() {
   // Redwood holds 13 mph for you (the sticks' / keys' throttle is ignored) and keeps steering and jump.
   const CONTROLS_KEY = 'tf-controls';
   let controls = 'skyline';
-  const easyInput = { thr: 0, steer: 0, jump: false };
+  const easyInput = { thr: 0, steer: 0, jump: false, kick: 0 };
   // Redwood's speed: 10, 15 or 20 mph from the buttons on the left (keys 1 2 3), remembered; 13 mph until picked
   const MPH_KEY = 'tf-redwood-mph';
   let redwoodSpeed = 13 * 0.44704;
@@ -310,10 +310,7 @@ async function boot() {
   /** What the board is given this step: the player's input as it is (Skyline), or with the speed held (Redwood). */
   function drive() {
     if (controls !== 'redwood') return input;
-    easyInput.steer = input.steer;
-    easyInput.jump = input.jump;
-    easyInput.thr = redwoodThrottle(sim.v, redwoodSpeed);
-    return easyInput;
+    return redwoodInput(easyInput, input, sim.v, redwoodSpeed);
   }
   const controlButtons = [...document.querySelectorAll('#controlsPick button')];
   function setControls(c, save = true) {
@@ -381,12 +378,14 @@ async function boot() {
     chase.shake = Math.max(chase.shake, Math.min(0.06, h * 0.3));
     sound.thump(1.5 + h * 14);
   };
-  sim.onPop = (up, bonk) => {
+  // (the release of a held jump button is the jump: physics.js "Jumping")
+  sim.onPop = (up, bonk, charge) => {
     if (bonk > 0.3) {
-      hud.toast(bonk > 0.75 ? 'Bonk!' : 'Bonk', 700);
+      hud.toast(bonk > 0.75 && charge > 0.9 ? 'Max bonk!' : bonk > 0.75 ? 'Bonk!' : 'Bonk', 700);
       chatter.event({ type: 'bonk', who: 'player' });
     }
   };
+  sim.onBoost = () => hud.toast('Boosted bonk!', 800); // the stick pushed forward as the button was let go
 
   // --- voices: what chatter.js hears about, and playing what it decides
   const chatState = { riding: false, player: '', friends: ['', ''], dist: [Infinity, Infinity], down: [false, false], ponder: [false, false], speed: 0, crashed: false, gap: [0, 0] };

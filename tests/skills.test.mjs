@@ -282,9 +282,9 @@ test('flat out is survivable too, and so is jumping on one', () => {
     const r = rideOver(f, 10.5);
     assert.equal(r.crashed, null, `${name(f)} flat out: ${r.crashed}`);
     assert.ok(r.maxAir < (f.kind === 'drop' ? 1.2 : 0.5), `${name(f)} flat out: ${r.maxAir.toFixed(2)} m of air`);
-    // a hop half way along at 5 m/s: back down on the timber or on the ground beside it, riding either way
+    // a hop half way along at 5 m/s (a tap let go there: the release is the jump): back down on the timber or on the ground beside it, riding either way
     let pressed = 0;
-    const j = rideOver(f, 5, { jump: (sim, loc) => loc.u > f.L * 0.45 && pressed++ < 8 });
+    const j = rideOver(f, 5, { jump: (sim, loc) => loc.u > f.L * 0.45 - 0.4 && pressed++ < 8 });
     assert.equal(j.crashed, null, `${name(f)} with a hop: ${j.crashed}`);
     assert.ok(j.air > 0.25, `${name(f)}: the hop was ${j.air.toFixed(2)} s`);
   }

@@ -16,7 +16,7 @@
 //     faster than gravity alone would leave them (see PUMP below),
 //   * ground following with launch/landing when the ground falls away faster than gravity,
 //   * rocks and root mats on the tread: ride over them for a jolt and lost speed, or
-//     press jump as the wheel meets one to bonk off it (see "Jumping" below),
+//     release jump as the wheel meets one to bonk off it (see "Jumping" below),
 //   * steps in the surface (a bridge deck from the side): a wall if tall, a kerb if low,
 //   * skills features on the trail (world/skillplan.js): timber decks, some of them narrower
 //     than the board is long. On one the surface counts as tread, level across, and its slope is
@@ -24,14 +24,25 @@
 //   * water: the shallows drag, and riding in past WADE_DEPTH is a wipe-out ('water'),
 //   * trunk collisions and wipe-outs.
 //
-// Jumping. input.jump is the held state of the jump button; the press is what counts.
-//   * a press on plain ground is a small hop (V_HOP);
-//   * a press as the wheel meets a rock or root, from JUMP_EARLY before contact to
-//     BONK_LATE after it, is a bonk: the obstacle throws the board up, more for a taller
-//     obstacle and more the closer the press is to the moment of contact;
-//   * a press on a kicker lip or the edge of a drop adds the hop to the launch the
-//     ground already gives, and still counts up to LIP_LATE after the wheel has left it.
-//
+// Jumping. input.jump is the held state of the jump button; the RELEASE is the jump (the owner:
+// "When i bonk, it should be, hold down jump to preload (the rider goes lower and lower) and then
+// release jump right as i hit the rock for maximum bonk. If i also push the stick forward right at
+// that moment I get an extra bonk boost.").
+//   * holding the button on the ground charges `preload` 0..1: nothing for a tap (PRELOAD_TAP),
+//     then full by PRELOAD_TIME; the rider crouches lower and lower (rider.js), the board does not
+//     move. A full charge makes the whole launch PRELOAD_GAIN bigger, hop or bonk;
+//   * a release on plain ground is a small hop (V_HOP, a tap exactly that);
+//   * a release as the wheel meets a rock or root, from JUMP_EARLY before contact to BONK_LATE
+//     after it, is a bonk: the obstacle throws the board up, more for a taller obstacle and more
+//     the closer the release is to the moment of contact. Still holding when the wheel gets there
+//     is riding into it unprepared;
+//   * a release on a kicker lip or the edge of a drop adds the hop to the launch the ground
+//     already gives, and still counts up to LIP_LATE after the wheel has left it;
+//   * a bonk with the stick pushed forward (input.kick > KICK_FWD along the way of travel) within
+//     BOOST_WINDOW either side of the release gets BOOST_UP more lift and BOOST_V more speed (gone
+//     by pushback speed). input.kick is the throttle stick itself (input.js); Redwood (Easy) has
+//     no throttle stick and sends 0 (controls.js redwoodInput). What the jump itself gives (hop,
+//     bonk and boost together, on top of whatever the ground's own rise gives) never exceeds UP_MAX.
 // Conventions (the one place they are defined; other modules refer here):
 //   * heading = (sin yaw, 0, cos yaw); yaw 0 points down +z. With y up this frame is
 //     right-handed, so INCREASING yaw turns LEFT as seen from behind the rider.
@@ -74,6 +85,7 @@ export const A_LAT_TRAIL = 6.0; // m/s^2 available cornering grip on the tread
 const A_LAT_OFF = 4.2;
 const PIVOT_RATE = 2.3; // rad/s yaw authority near standstill
 const CRASH_IMPACT = 6.2; // m/s landing speed normal to ground that throws the rider
+export const LAND_READY = 0.8; // m/s more a rider takes on landing from a preloaded or boosted bonk: they meant it and land with their legs ready (`ready`)
 const SLOPE_HOLD = 0.72; // fraction of the slope a neutral rider holds without thinking
 const CRASH_TREE = 3.2; // m/s into a trunk
 const MIN_AIR_SPEED = 2.2; // m/s below which the board cannot take off
@@ -84,6 +96,14 @@ export const JUMP_EARLY = 0.14; // s a press may come before the wheel reaches t
 export const BONK_LATE = 0.1; // s after contact that a press still counts, fading to 40%
 export const LIP_LATE = 0.12; // s after rolling off a lip that a press still adds the hop
 const JUMP_MIN_SPEED = 1.2; // m/s: no hopping on the spot
+export const PRELOAD_TAP = 0.12; // s held before the preload begins: a tap is a plain hop (the suite's taps are 0.08 to 0.1 s)
+export const PRELOAD_TIME = 0.6; // s held (on the ground) for a full preload
+export const PRELOAD_GAIN = 0.15; // a full preload makes the launch this much bigger (hop and bonk alike)
+export const KICK_FWD = 0.5; // the throttle stick past this toward the way of travel is "pushed forward"
+export const BOOST_WINDOW = 0.15; // s either side of the release the push counts for the bonk boost
+export const BOOST_UP = 0.3; // m/s more lift from a boosted bonk (times its timing quality)
+export const BOOST_V = 0.8; // m/s more speed along the way of travel, fading out by V_PUSHBACK
+export const UP_MAX = 5.15; // m/s: the most a jump gives, boost included (about 1.35 m of air over level ground); a kicker's own launch comes on top
 const STEP_MAX = 0.3; // m: the tallest step in the surface the wheel will climb
 const GRAZE = 1.2; // m/s into the side of a skills feature's timber below which the board slides along it
 const WADE_DEPTH = 0.22; // m of water the wheel can push through before the rider goes in
@@ -254,7 +274,8 @@ export class BoardSim {
     this.pumping = true; // false = a rider who does not pump the rollers (for measuring what it gives)
     this.onLand = null; // (impactSpeed)
     this.onBonk = null; // (obstacle height): rode over a rock or root without jumping
-    this.onPop = null; // (upward speed, bonk quality 0..1): a jump left the ground
+    this.onPop = null; // (upward speed, bonk quality 0..1, preload 0..1): a jump left the ground
+    this.onBoost = null; // (bonk quality): a bonk got the forward-stick boost
     this.reset(s);
   }
 
@@ -298,6 +319,17 @@ export class BoardSim {
     this.contactH = 0; // ... and how tall it was
     this.tuck = 0; // 1 right after a jump, back to 0 on landing (rider pose)
     this.lastPop = 0; // bonk quality 0..1 of the jump in progress (0 = plain hop)
+    this.jumpHold = 0; // s the jump button has been held on the ground
+    this.preload = 0; // 0..1 the charge of the held button (rider pose; kept while a release waits for its rock)
+    this.charge = 0; // the preload the waiting release was let go with
+    this.lastCharge = 0; // ... and that of the jump in progress
+    this.fwdAge = Infinity; // s since the throttle stick was last pushed forward (input.kick)
+    this.releaseAge = Infinity; // s since the button was let go
+    this.boostArm = false; // the stick was forward within BOOST_WINDOW of that release
+    this.boostDue = 0; // bonk quality of a pop still waiting (up to BOOST_WINDOW) for the push
+    this.boosted = false; // the jump in progress got the boost
+    this.lastUp = 0; // m/s the jump in progress gave (hop, bonk, boost), within UP_MAX
+    this.ready = 0; // 0..1: how ready the legs are for this flight's landing (a preloaded or boosted bonk); LAND_READY
     this.measureGrade();
   }
 
@@ -341,14 +373,20 @@ export class BoardSim {
       this.landing = damp(this.landing, 0, 6, dt);
       this.jumpHeld = false;
       this.jumpWait = 0;
+      this.jumpHold = this.preload = this.boostDue = 0;
       return;
     }
 
     // --- rider input is a body lean, which takes time to develop
     this.thr = damp(this.thr, input.thr, Math.abs(input.thr) > Math.abs(this.thr) ? 4.5 : 7, dt);
     this.steer = damp(this.steer, input.steer, Math.abs(input.steer) > Math.abs(this.steer) ? 6 : 8, dt);
-    const jumpPressed = !!input.jump && !this.jumpHeld;
+    const jumpReleased = !input.jump && this.jumpHeld;
     this.jumpHeld = !!input.jump;
+    if (this.jumpHeld) {
+      if (this.grounded) this.jumpHold += dt; // (in the air the charge holds where it was)
+      this.preload = clamp((this.jumpHold - PRELOAD_TAP) / (PRELOAD_TIME - PRELOAD_TAP), 0, 1);
+    }
+    this.fwdAge = (input.kick || 0) * this.travelSign > KICK_FWD ? 0 : this.fwdAge + dt;
 
     // --- surface
     surfaceHeight(this.x, this.z, _g);
@@ -518,7 +556,7 @@ export class BoardSim {
 
     this._advance(dt, true);
     if (this.crashed) return;
-    this._jump(dt, jumpPressed);
+    this._jump(dt, jumpReleased);
 
     // --- attitude
     const targetLean = clamp(Math.atan2(this.latAccel, G), -0.62, 0.62) - this.steer * this.travelSign * 0.05 * (1 - Math.min(1, speed / 2));
@@ -651,7 +689,9 @@ export class BoardSim {
         impact *= Math.cos(this.slope);
         this.landing = Math.min(1.5, impact / 4);
         if (this.onLand) this.onLand(impact);
-        if (canCrash && impact > CRASH_IMPACT) this.crash('landing');
+        const limit = CRASH_IMPACT + LAND_READY * this.ready;
+        this.ready = 0;
+        if (canCrash && impact > limit) this.crash('landing');
         else this.v *= 1 - Math.min(0.25, impact * 0.02);
       }
     } else {
@@ -681,48 +721,76 @@ export class BoardSim {
     if (this.onBonk) this.onBonk(ob.h);
   }
 
-  /** Jump button. Called every step after the board has moved. */
-  _jump(dt, pressed) {
+  /** Jump button. Called every step after the board has moved; `released` is the button let go this step. */
+  _jump(dt, released) {
+    this.releaseAge += dt;
+    if (this.releaseAge <= BOOST_WINDOW && this.fwdAge === 0) this.boostArm = true;
+    if (this.boostDue > 0) {
+      // the bonk went off before the push: it still counts inside the window
+      if (this.boostArm && !this.grounded) this._boost(this.boostDue);
+      else if (this.releaseAge > BOOST_WINDOW || this.grounded) this.boostDue = 0;
+    }
     if (this.jumpWait > 0) {
       this.jumpWait -= dt;
       // nothing turned up in time (steered round it, or it was further than it looked): just hop
-      if (this.jumpWait <= 0 && this.grounded) this._pop(0);
+      if (this.jumpWait <= 0) {
+        if (this.grounded) this._pop(0);
+        else this.preload = this.charge = 0; // (in the air by then: the chance has gone, and the rider stands up)
+      }
     }
-    if (!pressed || Math.abs(this.v) < JUMP_MIN_SPEED) return;
+    if (!released) return;
+    const charge = this.preload;
+    this.jumpHold = 0;
+    this.preload = 0;
+    this.releaseAge = 0;
+    this.boostArm = this.fwdAge <= BOOST_WINDOW;
+    this.boostDue = 0;
+    if (Math.abs(this.v) < JUMP_MIN_SPEED) return;
     if (!this.grounded) {
-      // just rolled off a lip: a slightly late press still gets its hop, once
+      // just rolled off a lip: a slightly late release still gets its hop, once
       if (this.airTime <= LIP_LATE && this.tuck === 0) {
-        this.fvy += V_HOP;
+        const up = V_HOP * (1 + PRELOAD_GAIN * charge);
+        this.fvy += up;
+        this.lastUp = up;
         this.vy = this.fvy;
         this.tuck = 1;
         this.lastPop = 0;
-        if (this.onPop) this.onPop(V_HOP, 0);
+        this.lastCharge = charge;
+        this.boosted = false;
+        this.ready = 0;
+        if (this.onPop) this.onPop(up, 0, charge);
       }
       return;
     }
-    // pressed just after meeting an obstacle: still a bonk, weaker the later it is
+    this.charge = charge;
+    // let go just after meeting an obstacle: still a bonk, weaker the later it is
     if (this.contactAge <= BONK_LATE) return this._pop(1 - 0.6 * (this.contactAge / BONK_LATE));
-    // pressed just before one: hold the jump until the wheel gets there
+    // let go just before one: the jump waits for the wheel to get there (the rider stays loaded)
     const sn = Math.sin(this.yaw);
     const cs = Math.cos(this.yaw);
     const reach = this.v * JUMP_EARLY;
     for (let i = 1; i <= 6; i++) {
       if (this.obstacles && obstacleAt(this.x + sn * reach * (i / 6), this.z + cs * reach * (i / 6)) > 0) {
         this.jumpWait = JUMP_EARLY * (i / 6) + 0.03;
+        this.preload = charge;
         return;
       }
     }
     this._pop(0);
   }
 
-  /** Leave the ground. `bonk` 0..1 is how well the press was timed against an obstacle. */
+  /** Leave the ground. `bonk` 0..1 is how well the release was timed against an obstacle; the charge is this.charge. */
   _pop(bonk) {
     const speed = Math.abs(this.v);
+    const charge = this.charge;
     const kick = bonk * BONK_KICK * (this.contactH / BONK_REF_H) * smoothstep(1.5, 5, speed);
-    const up = V_HOP + kick;
+    const up = Math.min(UP_MAX, (V_HOP + kick) * (1 + PRELOAD_GAIN * charge));
     this.jumpWait = 0;
     this.contactAge = Infinity;
+    this.charge = 0;
+    this.preload = 0;
     this.fvy = Math.max(this.fvy, 0) + up;
+    this.lastUp = up;
     this.fy = this.groundY + this.bump + 0.04; // clear of the leg-compression band: airborne now
     this.grounded = false;
     this.airTime = 0;
@@ -731,7 +799,29 @@ export class BoardSim {
     this.bump = 0;
     this.tuck = 1;
     this.lastPop = bonk > 0 ? kick / BONK_KICK : 0;
-    if (this.onPop) this.onPop(up, this.lastPop);
+    this.lastCharge = charge;
+    this.boosted = false;
+    this.ready = bonk > 0 ? charge : 0;
+    if (this.onPop) this.onPop(up, this.lastPop, charge);
+    if (bonk > 0) {
+      if (this.boostArm) this._boost(bonk);
+      else if (this.releaseAge <= BOOST_WINDOW) this.boostDue = bonk;
+    }
+  }
+
+  /** The bonk boost: the stick pushed forward as the button was let go (see the header). `q` is the bonk's timing quality. */
+  _boost(q) {
+    this.boostDue = 0;
+    this.boostArm = false;
+    this.boosted = true;
+    this.ready = 1;
+    const more = Math.max(0, Math.min(BOOST_UP * q, UP_MAX - this.lastUp)); // (the jump's own lift stays within UP_MAX)
+    this.lastUp += more;
+    this.fvy += more;
+    this.vy = this.fvy;
+    const dir = this.v >= 0 ? 1 : -1;
+    this.v += dir * BOOST_V * q * (1 - smoothstep(PUMP_FAST, V_PUSHBACK, Math.abs(this.v)));
+    if (this.onBoost) this.onBoost(q);
   }
 
   get speedMph() {
