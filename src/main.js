@@ -30,7 +30,7 @@ import { Input } from './input.js';
 import { Hud } from './hud.js';
 import { Post } from './post.js';
 import { Sound } from './audio.js';
-import { Chatter, rideVoices } from './chatter.js';
+import { Chatter, HEAR_DIST, rideVoices } from './chatter.js';
 import { clamp, damp, wrapAngle } from './util.js';
 import { registerServiceWorker } from './offline.js';
 
@@ -750,8 +750,15 @@ async function boot() {
       const dz = e.z - camera.position.z;
       const far = Math.hypot(dx, dz);
       const m = camera.matrixWorld.elements;
-      sound.passer(e.sound, far > 0.5 ? (dx * m[0] + dz * m[2]) / far : 0, far, e.closing, e.kind === 'kids');
-      if (e.text && performance.now() >= (hud.sayUntil || 0)) hud.say(`${e.label}: \u201c${e.text}\u201d`, 1900);
+      const pan = far > 0.5 ? (dx * m[0] + dz * m[2]) / far : 0;
+      // the leader's line in its recorded voice when there is one and nobody is talking (chatter.greet),
+      // else the synthesised stand-in; a bell is always synthesised
+      const rec = e.text && far < HEAR_DIST ? chatter.greet(e) : null;
+      if (rec && sound.say(rec, pan, clamp(1 - (far - 6) / 40, 0, 1))) hud.say(`${e.label}: \u201c${rec.text}\u201d`, rec.d * 1000 + 1200);
+      else {
+        sound.passer(e.sound, pan, far, e.closing, e.kind === 'kids');
+        if (e.text && performance.now() >= (hud.sayUntil || 0)) hud.say(`${e.label}: \u201c${e.text}\u201d`, 1900);
+      }
     }
   }
 
