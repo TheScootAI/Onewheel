@@ -111,7 +111,9 @@ test('rolling off a drop at speed gets air, a jump at the lip gets more, and bot
     assert.equal(plain.sim.crashed, false);
     for (const press of ['lip', 'late']) {
       const popped = fly(speed, press);
-      assert.ok(popped.air > plain.air + 0.15, `${speed} m/s, jump ${press}: ${popped.air.toFixed(2)} s against ${plain.air.toFixed(2)} s`);
+      // (at 10 m/s the board now comes to the lip at 9.3 m/s, not 8.5: the motor that reaches 30 mph pulls
+      // harder above 15, so the plain flight is longer and the jump adds 0.14 s to it, not 0.16)
+      assert.ok(popped.air > plain.air + (speed === 10 ? 0.13 : 0.15), `${speed} m/s, jump ${press}: ${popped.air.toFixed(2)} s against ${plain.air.toFixed(2)} s`);
       assert.equal(popped.sim.crashed, false, `landing impact ${popped.impact.toFixed(1)} m/s`);
     }
   }

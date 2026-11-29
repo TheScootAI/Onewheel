@@ -51,7 +51,18 @@ edits to code the tests cover. A hook failure message is real: fix it, don't wor
   screenshot, then fix.
 - Decisions already made, don't revisit without being asked:
   - Camera is third person only.
-  - Board is tuned to a Onewheel **GT-S**: pushback at 22 mph, ~25 mph flat out.
+  - Board is tuned to a Onewheel **GT-S**, with the owner's own speed numbers (2026-11-29: "Pushback
+    beep at 22, haptic starts at 25, nosedive at 30, unless going down hill where it could get to
+    32. Uphill maybe 28"): pushback and its one beep from 22 mph (`V_PUSHBACK`), the haptic buzz
+    from 25 (`V_BUZZ`), the nosedive past 30 mph on the flat, 32 down a 10% descent, 28 up a 10%
+    climb (`noseSpeed(grade)` in `physics.js`: linear in the grade along the way of travel, 4 m
+    baseline, smoothed; full beyond 10%; riding switch the same). Full lean reaches 25 mph in 4 to
+    5 s, and from 25 to 30 on level going (a great lake's shore, six of them) takes 5.5 to 6.5 s; a
+    climb on the way stretches that (from s 4800 it took 30 s, mostly a 9 to 19% climb). The nose
+    drops about 1 s after passing the nosedive speed while still leaning forward (easing off to
+    neutral or back drains it). Measured: 0 to 22 mph at full lean 3.5 to
+    3.8 s. Under about half charge the flat tops out at 28 to 29.6 mph (only a descent dives).
+    Friends' `V_MAX` stays 12.2 m/s (27 mph): a player holding more than that leaves them.
   - Default rider is **Michelle**. Shoe soles on the mannequin are dark, not white.
   - The rider **Rootbeer** is the owner (their name for it; it was first labelled
     "You"), built from a photo they sent (dark brimmed helmet,
@@ -98,6 +109,7 @@ edits to code the tests cover. A hook failure message is real: fix it, don't wor
     body texture's own colour, normal map flattened there) and sock. The "59" and the roundel
     are SVG paths rendered by sharp (no fonts). Ids whose label is not the id with a capital
     first letter go in `RIDER_NAMES` in `main.js` (`riderLabel`: toasts and subtitles).
+  - **Redwood (Easy) steers from anywhere on the touch screen** (the owner: "When in redwood mode there should only be the right stick for turning no matter where i touch. On the phone i tend to grab in the middle and sometimes it is the left stick and i can't turn"): `Input.steerOnly` (set by `setControls`) makes every touch the steering stick; Skyline still splits the screen at the middle. Pinned by `tests/input.test.mjs`.
   - Sticks (gamepad AND the two on-screen touch sticks, one mapping in
     `Input._sticks()`): left stick up/down = speed, right stick left/right = steer,
     and **nothing else**. Sticks moving the camera was tried and rejected ("nuts").
@@ -148,6 +160,17 @@ edits to code the tests cover. A hook failure message is real: fix it, don't wor
     went from 8 mm (173 mm worst) to under 1 mm, its aim from 1.15 degrees worst to 0.08.
   - **Speed, battery and distance are in the top left corner.** On a phone the left thumb
     covers the bottom left. The frame-rate readout moved to the top right to make room.
+    Under them, `#top`: "TOP 26.0 mph · BEST 27.4" (the owner: "we should record your
+    top speed in the upper left"): this ride's top (the largest |v| while riding, on the ground
+    and not crashed; it starts again when Ride is tapped on the title screen, not on a respawn,
+    `hud.newRide()`) and the best ever, kept in `tf-top-speed` (m/s). A new best is saved and
+    toasted ("New top speed 26.0 mph") once the peak is over (1 mph under it, or a crash); never
+    on the very first ride on a device (no saved best when the ride began), and a later toast in
+    the same ride needs half a mph more than the last one. It is a line of its own under the battery and the
+    distance (`.meta` wraps): beside them, a subtitle (`#air`, centred at 92 px down) ran into it.
+    Checked at 844 x 390 and 874 x 292: clear of subtitles, and in Redwood at 844 x 390 just clear
+    of the speed picker (1 px); at heights under 340 px it is hidden in Redwood, where the picker
+    reaches up to it (there the picker's top button already covers the battery icon: so before).
   - **Friends, not a race.** Up to two riders come along ("we are friends on an adventure
     ride together"): they lead a little ahead by preference but let you pass ("if I send it and get in front for a bit that is fine"), follow you a few metres behind for about ten seconds, then drift gently back in front; they wait when you stop, come back to
     you when you fall, fall off now and then themselves, and if you do not wait they get
@@ -186,11 +209,16 @@ edits to code the tests cover. A hook failure message is real: fix it, don't wor
 - **Bridge planks** (the owner: "a sound effect for going over bridges that sounds like going over wood planks. Thump Thump Thump Thump Thump real fast"): `Sound._planks()` in `audio.js`: one synthesised thump (band-passed noise knock + falling sine) per plank joint, `PLANK_PITCH` 0.42 m, so about 14 a second at 13 mph; only while grounded on a deck (`onDeck(x, z)` in `land.js`: the deck proper, not the ramps), at most 3 per frame. A bridge deck is about 6.8 m long, so about a second of it. Nobody has heard it; `soundlevel.cjs` does not play it.
 - **Pushback beep and haptic buzz** (the owner: "When I hit pushback there should be a slight
   beep, then haptic feedback as it approaches nosedive territory. That is what the real onewheel
-  does"). `Sound._warn()`: one soft 1.76 kHz beep (one pip, quiet: the owner asked for "just one beep", twice "a bit quieter") when `sim.pushback` passes 0.15 (re-armed below
-  0.05), then a pulsing band-passed square-wave buzz once `sim.overload` (1 = nosedive) passes
-  0.15, pulsing 5 to 14 times a second as it climbs. `haptics()` in `main.js` vibrates the phone
-  (`navigator.vibrate`, Android only: iOS Safari has none) and rumbles a gamepad
-  (`vibrationActuator`) at the same level. Held full lean goes beep, buzz, nosedive in about 2 s.
+  does"). The board decides, `BoardSim` writes two fields every step and everything reads them:
+  `sim.beep` goes true as the speed passes 22 mph (or deep duty pushback on a climb) and false 1 mph
+  under it; `sim.haptic` (0..1) is 0 under 25 mph, rising linearly to 1 at the nosedive speed for
+  the grade (or with overload as it builds). `Sound._warn()`: one soft 1.76 kHz beep (one pip,
+  quiet: the owner asked for "just one beep", twice "a bit quieter") on the rising edge of
+  `sim.beep`, then a pulsing band-passed square-wave buzz at `sim.haptic`, pulsing 5 to 14 times a
+  second as it climbs. `haptics()` in `main.js` vibrates the phone (`navigator.vibrate`, Android
+  only: iOS Safari has none) and rumbles a gamepad (`vibrationActuator`) at the same level. The
+  HUD says Pushback over 22 mph and "Ease off — nosedive risk" once `sim.haptic` passes 0.5.
+  Pinned by `tests/physics.test.mjs`.
   Neither audio nor vibration can be checked in the cloud container.
 - **Voices** (the owner: "dialog voices for things like when people fall to make comments and
   such, or fun noises when people bonk etc. Use all the onewheel lingo"). Friends comment
@@ -982,8 +1010,10 @@ and poses, `world/traffic.js` draws; pinned by `tests/passersby.test.mjs` with
   of trail (a ranger every 2 km). Set up 50 to 210 m ahead, out of sight, and not where a trunk is.
 - **Lanes and passing**: everyone is a point (s, d) on the trail moving `dir * v` metres of trail
   (`trailAhead`). Oncoming and overtaking traffic keeps to the player's LEFT (oncoming people keep
-  to their own right; overtakers pass on the left), a group being caught to the right; lanes 1.8 to
-  2.05 m off the centre line (the friends ride at 0.55 +- 0.2). A sideways solver (`_solve`, every
+  to their own right; overtakers pass on the left), a group being caught to the right; lanes right on the edge of the
+  tread (the owner: "the hikers and what not should be right on the edge of the trail"): hikers
+  1.25 m (the tread's half width is 0.8), bikers, kids and onewheelers 1.35 to 1.4, overtakers
+  1.9 so they clear the player, rangers and waiting hikers 1.9 to 2.3 (`POST_LANE`) (the friends ride at 0.55 +- 0.2). A sideways solver (`_solve`, every
   0.06 s) takes the free d nearest the lane: free of everyone it will meet within 3 s by `CLEAR`
   1.5 m, of water, sign posts, cabins, landmarks, lookout rails and (in the game) trunks, looked
   up 2 + 1.2 v metres ahead. It brakes if nothing is free; the last word is a sideways push to
@@ -1055,7 +1085,7 @@ ground, and `groundcover.js` stretches a scanned rock or root mat over each one.
 part of the trail profile (`rawProfile`, listed by `trailDrops`) and get a log on the lip.
 Change a shape in one place only: `land.js`.
 
-**Riding switch is just riding** (the owner: "you should be able to go just as fast backwards. That is just riding switch"). The board has no front, so `BoardSim.step` writes its speed laws for "the way I am travelling" (`sw = travelSign`, `sa = sw * v`, lean toward the way of travel drives, the other way brakes) and mirrors them: the same top speed (about 25 mph), pushback (from 22 mph) and nosedive in either direction. The old `V_REVERSE_MAX` of 3.2 m/s is gone. Pinned by `tests/physics.test.mjs` (a steered switch ride against the forward one).
+**Riding switch is just riding** (the owner: "you should be able to go just as fast backwards. That is just riding switch"). The board has no front, so `BoardSim.step` writes its speed laws for "the way I am travelling" (`sw = travelSign`, `sa = sw * v`, lean toward the way of travel drives, the other way brakes) and mirrors them: the same pushback (from 22 mph), buzz (from 25) and nosedive (30 mph, 32 downhill, 28 uphill, the grade taken along the way of travel) in either direction. The old `V_REVERSE_MAX` of 3.2 m/s is gone. Pinned by `tests/physics.test.mjs` (a steered switch ride against the forward one).
 
 **Steep drops** (the owner: "there should be some spots where the other riders come to a stop at
 and contemplate going forward because the drop is so steep. Always a fun time."; `land.js`
@@ -1082,8 +1112,11 @@ chute / roll-in on the ordinary trail, part of the trail profile (`rawProfile` a
   rocks or roots there.
 - **How it rides** (all of them, `tests/steepdrop.test.mjs`): at 3 and 6 m/s the wheel never leaves the
   ground; from about 8 m/s the lip throws 0.45 to 0.6 s of air that lands on the transition, 4.4 to
-  5.2 m/s of impact at 10 m/s and at most 6.1 flat out (`CRASH_IMPACT` is 6.2: it was tuned to
-  land, just); **a hop off the lip at 10 m/s is a wipe-out on about three in four** (0.8 to 0.9 s
+  5.2 m/s of impact at 10 m/s and at most 6.1 at 11.2 m/s, 25 mph (`CRASH_IMPACT` is 6.2: it was
+  tuned to land, just, when that was flat out); since the board goes to 30 mph, faster is a gamble:
+  held at 28 mph to the lip, 8 of 28 drops are wipe-outs, at 30 mph 7 (gently, with `cruise`; with
+  full lean held over the lip 6 and 20, the rest of those nosedives on the face). Not retuned:
+  the sign says to roll in slow; **a hop off the lip at 10 m/s is a wipe-out on about three in four** (0.8 to 0.9 s
   of air onto the flat). The sign says to roll in slow.
 - **Followers brake for it**: `steepSpeed(s)` in `physics.js` (folded into `trailSpeed`) is `V_ROLL`
   3.2 m/s from 1.5 m before the lip to the bottom, rising with distance at 1.6 m/s^2, Infinity
@@ -1164,8 +1197,9 @@ file downloaded once; friends' files start after the player's own). Things learn
 - A fallen rider is not where their board stopped. Friends go to `rider.root.position`
   (the `body` argument of `Buddy.step`) and pull up short of it; going to the board had
   them standing on the player.
-- A friend can go faster than the player's board (`V_MAX`, `ASSIST`) and its `overload` is
-  cleared every step, or it could never get back in front of a rider who did not wait.
+- A friend gets `ASSIST` on top of its motor up to `V_MAX` (12.2 m/s, 27 mph) and its `overload` is
+  cleared every step, or it could never get back in front of a rider who did not wait. The
+  player's board goes to 30 mph before the nose drops, so a player holding over 27 mph leaves them.
   Friends ignore tread rocks and roots (`sim.obstacles = false`) and their planned falls
   are a timer (`FALL_EVERY`), never near water; they still hit trees and cabins.
 - A friend gets up without a fade: `Rider.endFall(seconds)` eases every joint from where

@@ -28,7 +28,7 @@ import { nearestTrail, pumpCircuitAt, steepAhead, trailAhead, trailCurvature, tr
 import { clamp, makeRng, smoothstep, wrapAngle } from '../util.js';
 
 const DOWN_TIME = 3.6; // s on the ground after a fall
-const V_MAX = 12.2; // m/s: a touch quicker than the player can go, or they could never catch up
+const V_MAX = 12.2; // m/s (27 mph): a friend's ceiling. The player's board goes to 30 mph before it nosedives, so a player holding 27 or more (deep in the haptic buzz) leaves them until they ease off
 const V_CHASE = 2.6; // m/s faster than the player while catching up
 const V_RETURN = 3.6; // m/s riding back to a fallen player
 const V_TURN = 1.3; // m/s while turning round on the spot
@@ -371,8 +371,8 @@ export class Buddy {
     inp.thr = clamp((want - sim.v) * 0.7, -1, 0.85);
     sim.step(dt, inp);
     if (sim.crashed) return;
-    // A buddy is a better rider than its motor: it may run past the speed the player's board
-    // tops out at (or it could never get back in front), and it does not nosedive doing it.
+    // A buddy is a better rider than its motor: it gets ASSIST on top of what the motor gives (or it
+    // could never get back in front of a fast player), and it never nosedives.
     sim.overload = 0;
     if (sim.grounded && want > sim.v + 0.4) sim.v += Math.min(want - sim.v, ASSIST * dt);
   }

@@ -103,3 +103,20 @@ test('touch: left thumb is speed, right thumb steers, nothing moves the camera',
   input.poll();
   assert.deepEqual(state(input), [0, 0, 0, 0]);
 });
+
+test('Redwood: a touch anywhere, left half included, is the steering stick', () => {
+  const { input, touch } = makeInput();
+  input.steerOnly = true;
+  touch('pointerdown', 1, 100, 200); // left half
+  touch('pointermove', 1, 100 + 60, 200);
+  input.poll();
+  assert.ok(input.steer > 0.3, `steer ${input.steer}`);
+  assert.equal(input.thr, 0);
+  touch('pointerup', 1, 160, 200);
+  // and in Skyline the left half is still the speed stick
+  const b = makeInput();
+  b.touch('pointerdown', 2, 100, 200);
+  b.touch('pointermove', 2, 100, 140);
+  b.input.poll();
+  assert.ok(b.input.thr > 0.3 && b.input.steer === 0);
+});

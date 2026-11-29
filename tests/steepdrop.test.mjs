@@ -121,6 +121,8 @@ function send(d, speed, hop = false) {
   return r;
 }
 
+// ("flat out" here is 11.5 m/s, 25.7 mph, where the board topped out when the drops were tuned. It now
+// goes to 30 mph before the nose drops, and above 25 mph a steep drop is a gamble: see CLAUDE.md.)
 test('rolled at 3 or 6 m/s the wheel stays on the ground; at 10 m/s it is a big jump that lands; flat out it still lands', () => {
   const air = [];
   const some = drops.filter((d, i) => i % 3 === 0 || d.h > 1.95); // a third of them, and all the biggest
