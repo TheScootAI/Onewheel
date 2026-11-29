@@ -467,8 +467,8 @@ export class Sound {
       o.frequency.value = f;
       const g = ctx.createGain();
       g.gain.setValueAtTime(0, t);
-      g.gain.linearRampToValueAtTime(0.14, t + 0.006);
-      g.gain.setValueAtTime(0.14, t + 0.07);
+      g.gain.linearRampToValueAtTime(0.1, t + 0.006);
+      g.gain.setValueAtTime(0.1, t + 0.07);
       g.gain.linearRampToValueAtTime(0, t + 0.09);
       o.connect(g).connect(this.master);
       o.start(t);
