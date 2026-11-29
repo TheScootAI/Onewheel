@@ -208,8 +208,8 @@ const URL = `${BASE}?play&frames=3&friends=&q=${Q}&time=${TIME}&z=${Z}`;
   events.sort((a, b) => b.px - a.px);
   console.log('  worst events:', JSON.stringify(events.slice(0, 8)));
   for (const [i, s] of shots.entries()) {
-    for (const k of ['before', 'after']) fs.writeFileSync(path.join(OUT, `pop_${Q}_${TIME}_${i}_${k}.png`), Buffer.from(s[k].split(',')[1], 'base64'));
-    console.log(`  shot ${i}: ${s.stage} ${s.worst} px at z ${s.z.toFixed(1)} -> ${path.join(OUT, `pop_${Q}_${TIME}_${i}_{before,after}.png`)}`);
+    for (const k of ['before', 'after']) fs.writeFileSync(path.join(OUT, `pop_${Q}_${TIME}_${Z}_${i}_${k}.png`), Buffer.from(s[k].split(',')[1], 'base64'));
+    console.log(`  shot ${i}: ${s.stage} ${s.worst} px at z ${s.z.toFixed(1)} -> ${path.join(OUT, `pop_${Q}_${TIME}_${Z}_${i}_{before,after}.png`)}`);
   }
   if (arg.json) fs.writeFileSync(arg.json, JSON.stringify({ q: Q, time: TIME, metres, tot, events, calls: calls / n, tris: tris / n }));
   await browser.close();
