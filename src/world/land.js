@@ -708,10 +708,11 @@ const BERM = 0.06; // the grade at which land starts to fall away from a shore
  */
 export function waterAt(x, z, out) {
   const p = placeNear(z);
-  if (out) out.shelf = out.isle = 0;
+  if (out) out.shelf = out.isle = out.great = 0;
   if (!p || p.water === undefined) return Infinity;
   if (p.type === 'greatlake') {
     const sd = glWater(greatLake(p.k), x, z);
+    if (out) out.great = 1;
     if (out && sd < WATER_REACH) {
       out.level = p.water;
       out.depth = p.depth;

@@ -5,10 +5,11 @@
 //     beyond the shadow map's reach, so the distant forest floor doesn't glow.
 
 import * as THREE from 'three';
-import { relief } from './land.js';
+import { lakeOpen, relief } from './land.js';
 import { damp, smoothstep } from '../util.js';
 
 const HAZE_LIFT = 0.42; // how much of the haze is left behind at the top of a mountain
+const LAKE_LIFT = 0.36; // ... and beside a great lake: open water is what there is to see there, 150 m and more of it
 
 export const glv = (v) => `vec3(${v.x.toFixed(5)}, ${v.y.toFixed(5)}, ${v.z.toFixed(5)})`;
 export const glc = (c) => `vec3(${c.r.toFixed(5)}, ${c.g.toFixed(5)}, ${c.b.toFixed(5)})`;
@@ -251,7 +252,7 @@ export class Environment {
     // something to see from the top. Not by much: trees are only drawn out to q.treeRange,
     // and haze is what hides where they stop.
     const high = smoothstep(4, 40, relief(camera.position.x, camera.position.z));
-    const haze = q.fogDensity * (1 - HAZE_LIFT * high);
+    const haze = q.fogDensity * (1 - Math.max(HAZE_LIFT * high, LAKE_LIFT * lakeOpen(camera.position.x, camera.position.z)));
     this.scene.fog.density = snap ? haze : damp(this.scene.fog.density, haze, 1.5, dt);
     camera.getWorldDirection(this._f);
     this._f.y = 0;
