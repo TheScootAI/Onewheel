@@ -127,6 +127,7 @@ test('the autopilot and the friends ride the whole mountain at any speed, slowin
     for (const b of buddies) {
       b.place(player);
       b.nextFall = Infinity;
+      b.yieldIn = Infinity; // (this test is about the hairpins: nobody eases off)
     }
     let off = 0;
     const friendOff = [0, 0];

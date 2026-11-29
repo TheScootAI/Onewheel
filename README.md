@@ -93,7 +93,8 @@ spring back behind you.
 
 Pick up to two riders to come along (the **With** row on the title screen; none selected is
 a solo ride). It is not a race. They like to ride a little ahead of you, but if you pass them
-they follow for a while and then drift back in front. They stop and wait when you
+they follow for a while and then drift back in front. Every half minute or so one of them
+eases off by itself, a few metres, so you can get in front for a bit. They stop and wait when you
 stop, and ride back to you when you wipe out. Now and then one of them comes off too: wait
 for them, or carry on and they will get up, chase you hard and take the front again.
 

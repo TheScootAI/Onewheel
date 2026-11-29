@@ -532,6 +532,7 @@ file downloaded once; friends' files start after the player's own). Things learn
   slow carve, and the camera rides 0.45 m higher while anyone is along (`chase.lift`,
   `FRIENDS_LIFT` in `main.js`) so they show over the rider's head. Check
   the four-place friends screenshot (`playtest`) before changing leads, sides or the lift.
+- **Friends ease off now and then** ("the other riders should just slow a bit here and there to let me get in front"). Every `YIELD_EVERY` (22 to 55 s of riding, seeded per buddy) a friend that is leading and ahead of a moving player (over 4 m/s) takes the `follow` behaviour on purpose for `YIELD_TIME` (3.2 to 4.8 s): it drops about 3 m/s behind and a few metres back, so you end up in front, and then stays behind and drifts forward after `FOLLOW_GRACE` as usual. About a fifth to a third of the time a friend is behind you. Pinned by `tests/buddy.test.mjs`; the tests that are about something else set `yieldIn = Infinity`.
 - **Behind has two reasons.** After the buddy's own fall (`mustChase`) it chases hard (`V_CHASE`)
   until back in front. If the player just passed it, it `follow`s 4 / 6 m behind at the
   player's speed and after `FOLLOW_GRACE` (10 s) creeps forward at most `V_DRIFT` (0.8 m/s)

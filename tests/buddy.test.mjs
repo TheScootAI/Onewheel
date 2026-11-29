@@ -10,12 +10,13 @@ import { nearestTrail, trailHeading } from '../src/world/land.js';
 import { autopilotSteer, autopilotThrottle, cruise, DT } from './helpers.mjs';
 
 /** A player on autopilot with two buddies. `speed(t)` is the player's target speed. */
-function group(start, falls = false) {
+function group(start, falls = false, yields = false) {
   const player = new BoardSim([], start);
   const buddies = [new Buddy(0), new Buddy(1)];
   for (const b of buddies) {
     b.place(player);
     if (!falls) b.nextFall = Infinity;
+    if (!yields) b.yieldIn = Infinity;
   }
   const run = (seconds, speed, each, body) => {
     for (let t = 0; t < seconds; t += DT) {
@@ -157,4 +158,30 @@ test('left to themselves they come off now and then, and the group still holds t
   g.run(600, 7.5);
   assert.ok(falls >= 2 && falls <= 16, `${falls} buddy wipe-outs in ten minutes`);
   for (const b of g.buddies) assert.ok(Math.abs(b.gap) < 60, `a buddy is ${b.gap.toFixed(0)} m away after ten minutes`);
+});
+
+test('now and then a friend eases off so the player gets in front for a while, then comes back', () => {
+  for (const speed of [7, 10]) {
+    const g = group(100, false, true);
+    g.run(6, speed);
+    const behind = [0, 0]; // seconds spent behind the player, per buddy
+    let eased = [false, false];
+    let backAhead = [false, false];
+    let worst = Infinity;
+    g.run(180, speed, () => {
+      g.buddies.forEach((b, i) => {
+        assert.equal(b.sim.crashed, false);
+        worst = Math.min(worst, b.gap);
+        if (b.gap < 0) {
+          behind[i] += DT;
+          eased[i] = true;
+        } else if (eased[i] && b.gap > 2) backAhead[i] = true;
+      });
+    });
+    assert.ok(eased[0] && eased[1], `${speed} m/s: both friends should ease off at least once in three minutes`);
+    assert.ok(backAhead[0] && backAhead[1], `${speed} m/s: and take the front again`);
+    const share = (behind[0] + behind[1]) / 2 / 180;
+    assert.ok(share > 0.1 && share < 0.6, `${speed} m/s: behind ${(share * 100).toFixed(0)}% of the time`);
+    assert.ok(worst > -25, `${speed} m/s: dropped ${(-worst).toFixed(0)} m back`);
+  }
 });

@@ -31,6 +31,8 @@ const V_RETURN = 3.6; // m/s riding back to a fallen player
 const V_TURN = 1.3; // m/s while turning round on the spot
 const ASSIST = 3.2; // m/s^2 the buddy can add beyond what its motor gives (see _drive)
 const FALL_EVERY = [80, 210]; // s of riding between a buddy's own wipe-outs
+const YIELD_EVERY = [22, 55]; // s of riding between a buddy easing off to let the player take the front
+const YIELD_TIME = [3.2, 4.8]; // s it eases off for (it drops about 3 m/s behind, a few metres back)
 const FOLLOW_GRACE = 10; // s behind a rider who passed us before we start drifting forward
 const V_DRIFT = 0.8; // m/s faster than the player at most, when drifting back to the front
 const V_CATCH = 1.5; // m/s faster than the player at most, when rejoining the follow spot
@@ -54,11 +56,14 @@ export class Buddy {
     this.follow = index === 0 ? 4 : 6; // m behind the player when following
     this.mustChase = false; // true from our own fall until we are back in front
     this.behindT = 0; // s spent following
+    this.yieldT = 0; // s left of easing off on purpose, to let the player get in front
+    this.yieldIn = 0; // s of riding until the next time (set below, once the rng exists)
     this.state = 'lead';
     this.down = 0;
     this.gap = this.lead; // metres ahead of the player along the trail (negative = behind)
     this.rng = makeRng(977 + index * 131);
     this.nextFall = this._fallIn();
+    this.yieldIn = this._yieldEvery();
     this.input = { thr: 0, steer: 0, jump: false };
     this.onFall = null; // (cause): the body should ragdoll
     this.onUp = null; // back on the board
@@ -67,6 +72,9 @@ export class Buddy {
       this.down = DOWN_TIME;
       if (this.onFall) this.onFall(cause);
     };
+  }
+  _yieldEvery() {
+    return YIELD_EVERY[0] + this.rng() * (YIELD_EVERY[1] - YIELD_EVERY[0]);
   }
   _fallIn() {
     return FALL_EVERY[0] + this.rng() * (FALL_EVERY[1] - FALL_EVERY[0]);
@@ -128,7 +136,18 @@ export class Buddy {
         this.mustChase = false;
         this.behindT = 0;
       }
-      this.state = gap >= 1 ? 'lead' : this.mustChase ? 'chase' : 'follow';
+      // Now and then a friend just eases off, a few metres, so you can get in front for a while ("the
+      // other riders should just slow a bit here and there to let me get in front"): it is the follow
+      // behaviour below, started on purpose while still ahead.
+      if (this.yieldT > 0) this.yieldT -= dt;
+      else if (this.state === 'lead' && pv > 4 && gap > 1) {
+        this.yieldIn -= dt;
+        if (this.yieldIn <= 0) {
+          this.yieldIn = this._yieldEvery();
+          this.yieldT = YIELD_TIME[0] + this.rng() * (YIELD_TIME[1] - YIELD_TIME[0]);
+        }
+      }
+      this.state = gap >= 1 && this.yieldT <= 0 ? 'lead' : this.mustChase ? 'chase' : 'follow';
       const aim = trailAim(_b.s, sim.v);
       aimS = trailAhead(_b.s, aim);
       cut = aimOffset(_b.s, aimS, sim.v, aim);
