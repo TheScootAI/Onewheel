@@ -65,8 +65,10 @@ each driven bone parented directly to another driven bone. Any bind pose works.
 1. Add the source file to `RIDERS` in `tools/build_riders.mjs` and run
    `node tools/build_riders.mjs <source dir> public/assets/rider` (strips animations,
    caps textures at 1K WebP).
-2. Add a button to `#riderPick` in `index.html` with `data-r="<name>"`.
-3. Nothing else: `src/rider/skin.js` measures the character's proportions and
+2. Add a button to `#riderPick` (`data-r="<name>"`) and to `#friendPick` (`data-f="<name>"`) in
+   `index.html`, append the name to `FRIEND_ORDER` in `src/main.js`, and to the `rider=` row of the
+   `playtest` skill's table. Both rows must still fit the title screen at 844 x 390 and 874 x 292.
+3. Nothing else in code: `src/rider/skin.js` measures the character's proportions and
    `rider.js` and `ragdoll.js` drive it. Test riding (`?rider=<name>`) and a crash.
 4. Note the model's licence in the README credits.
 

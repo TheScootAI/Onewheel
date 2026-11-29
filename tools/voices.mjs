@@ -54,6 +54,18 @@ export const SCRIPTS = {
     style: 'warm laid-back middle-aged man, easygoing, friendly chuckle (vocal_gender male)',
     lines: ['Whoa, nosedive! You all right?', 'Ha! Yard sale!', 'Shake it off, buddy. Float on.', "Snail bail! We've all been there.", 'Splash! Little wet, huh?', "Oof! I'm okay, I'm okay!", 'Ate it! Ran with the devil and lost.', 'Nice bonk!', 'Clean bollie, buddy!', 'Bonk!', 'Send it!', 'Big air! So floaty!', 'Look at you go! Send it!', 'All right, you lead for a bit!', "Wait up, I'm coming!", 'Feel that pushback? Ease off.', "Let's float.", 'Oof!', 'Ugh!', 'Hup!', 'Hah!', 'Woo-hoo!'],
   },
+  bolt: {
+    style: 'cheerful enthusiastic robot sidekick, bright synthetic voice, brisk short lines with short pauses (Suno)',
+    lines: ['Whoa! Nosedive detected! Are you okay?', 'Yard sale! Parts everywhere!', 'Recalibrate and float on, friend!', 'Snail bail! Velocity was insufficient!', 'Splash! Water is not rated for this board!', "Ow! Sensors say I'm fine!", 'Ate it! Ran with the devil, and lost!', 'Bonk detected! Excellent!', 'Bollie! Perfect execution!', 'Bonk!', 'Send it!', 'Maximum float achieved!', "You're sending it! Go, go, go!", 'You lead! I will follow!', 'Wait for me! Rolling!', 'Pushback! Ease off the nose!', "Let's float!", 'Oof!', 'Bzzt!', 'Hup!', 'Hah!', 'Woo-hoo!'],
+  },
+  ranger: {
+    style: 'gravelly weathered older man, calm western drawl, park ranger (not yet recorded: Suno ran out of downloads)',
+    lines: ['Whoa there, nosedive! You alright, partner?', "That's a yard sale if I ever saw one.", 'Dust yourself off. Float on.', 'Snail bail. Happens to the best of us.', "Well, that's a swim. Trail's over thataway.", "Ow. I'm alright, I'm alright.", "Ate it. Should've seen that coming.", 'Nice bonk.', 'Clean bollie, partner.', 'Bonk!', 'Send it.', "Now that's some air.", 'Look at you go. Send it, partner.', "Go on ahead, I'll follow.", "Hold up, I'm coming!", 'Feel that pushback? Ease off.', "Let's ride.", 'Oof.', 'Ugh.', 'Hup!', 'Hah!', 'Yee-haw!'],
+  },
+  pixie: {
+    style: 'bubbly excitable young girl, high pitched, sparkly, giggly (ElevenLabs "Candy - Girly and Sweet", eleven_v4; not yet cut)',
+    lines: ['Oh no, nosedive! Are you okay?!', 'Yard sale! Whoopsie!', "Shake it off, float on, you've got this!", 'Snail bail! It happens to everyone!', "Splash! That's not the trail, silly!", "Ow! I'm okay, I'm okay!", 'Ate it! On purpose, totally!', 'Nice bonk!', 'Ooh, so clean! Bollie!', 'Bonk!', 'Send it!', 'So much air! So floaty!', 'Look at you! Go, go, go!', 'Okay, you lead, speedy!', 'Wait for me!', 'Pushback, pushback! Ease off!', "Let's float!", 'Eep!', 'Ow!', 'Hup!', 'Hehe!', 'Wheee!'],
+  },
   mannequin: {
     style: 'deadpan robotic monotone voice, dry, funny',
     lines: ['Nosedive detected. Are you functional?', 'Yard sale. Parts everywhere.', 'Recalibrating. Float on.', 'Snail bail. Velocity insufficient.', 'Splash. Water is not a trail.', 'Ow. Systems nominal.', 'I ate it. This unit is fine.', 'Bonk. Excellent.', 'Bollie. Impressive.', 'Bonk.', 'Send it.', 'Maximum float achieved.', 'You are sending it. Go.', 'You may lead. Following.', 'Please wait. I am catching up.', 'Warning. Pushback.', 'Let us float.', 'Oof.', 'Ow.', 'Hup.', 'Hah.', 'Woo. Hoo.'],

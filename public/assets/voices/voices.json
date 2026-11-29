@@ -555,6 +555,145 @@
    ]
   }
  },
+ "bolt": {
+  "file": "voices/bolt.mp3",
+  "lines": {
+   "otherFall": [
+    {
+     "t": 0.2,
+     "d": 3.125,
+     "text": "Whoa! Nosedive detected! Are you okay?"
+    },
+    {
+     "t": 3.525,
+     "d": 2.404,
+     "text": "Yard sale! Parts everywhere!"
+    },
+    {
+     "t": 6.129,
+     "d": 1.982,
+     "text": "Recalibrate and float on, friend!"
+    },
+    {
+     "t": 8.311,
+     "d": 2.532,
+     "text": "Snail bail! Velocity was insufficient!"
+    }
+   ],
+   "otherWater": [
+    {
+     "t": 11.043,
+     "d": 2.706,
+     "text": "Splash! Water is not rated for this board!"
+    }
+   ],
+   "selfFall": [
+    {
+     "t": 13.949,
+     "d": 2.089,
+     "text": "Ow! Sensors say I'm fine!"
+    },
+    {
+     "t": 16.237,
+     "d": 1.841,
+     "text": "Ate it! Ran with the devil, and lost!"
+    }
+   ],
+   "otherBonk": [
+    {
+     "t": 18.278,
+     "d": 1.388,
+     "text": "Bonk detected! Excellent!"
+    },
+    {
+     "t": 19.865,
+     "d": 1.868,
+     "text": "Bollie! Perfect execution!"
+    },
+    {
+     "t": 21.933,
+     "d": 0.39,
+     "text": "Bonk!"
+    }
+   ],
+   "otherAir": [
+    {
+     "t": 22.523,
+     "d": 0.749,
+     "text": "Send it!"
+    },
+    {
+     "t": 23.472,
+     "d": 1.347,
+     "text": "Maximum float achieved!"
+    }
+   ],
+   "passed": [
+    {
+     "t": 25.019,
+     "d": 1.524,
+     "text": "You're sending it! Go, go, go!"
+    },
+    {
+     "t": 26.743,
+     "d": 2.053,
+     "text": "You lead! I will follow!"
+    }
+   ],
+   "chase": [
+    {
+     "t": 28.996,
+     "d": 1.634,
+     "text": "Wait for me! Rolling!"
+    }
+   ],
+   "pushback": [
+    {
+     "t": 30.83,
+     "d": 1.366,
+     "text": "Pushback! Ease off the nose!"
+    }
+   ],
+   "start": [
+    {
+     "t": 32.396,
+     "d": 0.646,
+     "text": "Let's float!"
+    }
+   ],
+   "ouch": [
+    {
+     "t": 33.241,
+     "d": 0.328,
+     "text": "Oof!"
+    },
+    {
+     "t": 33.769,
+     "d": 0.442,
+     "text": "Bzzt!"
+    }
+   ],
+   "hup": [
+    {
+     "t": 34.411,
+     "d": 0.4,
+     "text": "Hup!"
+    },
+    {
+     "t": 35.011,
+     "d": 1.015,
+     "text": "Hah!"
+    }
+   ],
+   "whoo": [
+    {
+     "t": 36.226,
+     "d": 0.47,
+     "text": "Woo-hoo!"
+    }
+   ]
+  }
+ },
  "mannequin": {
   "file": "voices/mannequin.mp3",
   "lines": {
