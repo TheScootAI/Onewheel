@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { world } from './passersby-harness.mjs';
 import { bendLimit, KINDS, MAX_ALIVE, Passersby, postsBetween, SHOUTS, START } from '../src/world/passersby.js';
 import { RIDER_SPACE } from '../src/rider/buddy.js';
-import { BRIDGE_HALF_WIDTH, cabinDistance, landmarkDistance, nearestTrail, trailAhead, trailBridges, trailCurvature, trailLength, trailPlaces, trailX, waterAt } from '../src/world/land.js';
+import { BRIDGE_HALF_WIDTH, cabinDistance, landmarkDistance, nearestTrail, pumpCircuitAt, trailPumps, trailSteepDrops, trailAhead, trailBridges, trailCurvature, trailLength, trailPlaces, trailX, waterAt } from '../src/world/land.js';
 
 /** Watches a world (tests/passersby-harness.mjs) every frame (`r.each`) and writes what it sees into `r`. */
 function observer(w, r = { near: [], group: Infinity, other: Infinity, nan: false, wet: [], fast: [], passes: [], kinds: new Set(), modes: new Set(), alive: 0, spread: 0 }) {
@@ -39,6 +39,9 @@ function observer(w, r = { near: [], group: Infinity, other: Infinity, nan: fals
       // slow in the hairpins
       const k = trailCurvature(a.s);
       if (k > 1 / 11 && ((a.kind === 'biker' && a.v > 6) || (a.kind === 'onewheel' && a.v > 7) || (a.kind === 'kids' && a.v > 5))) r.fast.push({ kind: a.kind, v: a.v.toFixed(1), R: (1 / k).toFixed(1) });
+      // and rolled slowly down (or up) a steep drop's face
+      if (a.v > 3.6 && trailSteepDrops(a.s - 10, a.s + 10).some((q) => a.s > q.s - 1 && a.s < q.end + 1)) r.fast.push({ kind: a.kind, v: a.v.toFixed(1), steep: a.s.toFixed(0) });
+      r.steep = (r.steep || 0) + (trailSteepDrops(a.s - 10, a.s + 10).some((q) => a.s > q.s - 1 && a.s < q.end + 1) ? 1 : 0);
       // passing the player: which side, in the player's own frame (+ is their left)
       const ahead = (a.x - P.x) * hx + (a.z - P.z) * hz;
       const was = prev.get(a);
@@ -124,7 +127,8 @@ test("oncoming traffic and overtakers pass on the player's left, a group being c
   for (const [kind, K] of Object.entries(KINDS)) for (const mode of K.modes) assert.ok(r.passes.some((p) => p.kind === kind && p.mode === mode), `never passed a ${kind} met ${mode}`);
 });
 
-test('never in the water, slow in the hairpins, kids in a tight bunch', () => {
+test('never in the water, slow in the hairpins and down steep drops, kids in a tight bunch', () => {
+  assert.ok(ride().steep > 0, 'the long ride met nobody on a steep drop');
   for (const r of [ride(), forced()]) {
     assert.deepEqual(r.wet, []);
     assert.deepEqual(r.fast, []);
@@ -197,6 +201,8 @@ test('rangers and waiting hikers stand by the trail: sparse, and never anywhere 
     assert.ok(cabinDistance(p.x, p.z) > 15 && landmarkDistance(p.x, p.z) > 5, `in a yard at ${p.s.toFixed(0)}`);
     assert.ok(!trailBridges(p.s - 40, p.s + 40).some((b) => p.s > b.sA - 20 && p.s < b.sB + 20), `by a bridge at ${p.s.toFixed(0)}`);
     for (let q = -20; q <= 20; q += 4) assert.ok(trailCurvature(trailAhead(p.s, q)) < 1 / 15, `at a hairpin at ${p.s.toFixed(0)}`);
+    assert.ok(!trailSteepDrops(p.s - 60, p.s + 60).some((q) => p.s > q.s - 40 && p.s < q.end + 20), `at a steep drop at ${p.s.toFixed(0)}`);
+    assert.ok(!trailPumps(p.s - 300, p.s + 300).some((q) => p.s > q.a - 15 && p.s < q.b + 15) && !pumpCircuitAt(p.x, p.z), `at a pump track at ${p.s.toFixed(0)}`);
     const m = trailPlaces(p.s - 300, p.s + 300).find((pl) => pl.type === 'mountain');
     if (m) assert.ok(Math.hypot(p.x - m.lx, p.z - m.lz) > 30, `at a lookout at ${p.s.toFixed(0)}`);
   }

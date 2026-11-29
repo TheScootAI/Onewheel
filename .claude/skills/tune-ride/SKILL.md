@@ -19,6 +19,10 @@ GT-S doesn't happen till 22 mph"). Take such numbers as the specification.
 | Carving | same | `A_LAT_TRAIL`, `A_LAT_OFF`, `PIVOT_RATE` |
 | How twitchy the steering stick is | `src/input.js` | `STEER_EXPO` (response curve), `TOUCH_R_STEER` (thumb travel for full lock) |
 | Riding switch | same | `V_REVERSE_MAX`, `travelSign` hysteresis |
+| Berms: what a banked wall gives, the pull down a side slope | same | `BANK_MAX`, `BANK_DEAD`, `BANK_MIN_GRIP`, `SIDE_PULL`; pinned by `tests/berms.test.mjs` |
+| Pumping rollers (speed from the down faces) | same | `PUMP`, `PUMP_FAST`, `PUMP_CAP`, `PUMP_GRADE`; `sim.pumping = false` to measure without |
+| Berm shape and which bends get one | `src/world/land.js` | `BERM_W`, `BERM_BACK`, `BERM_RAMP`, `bermHeightFor()` |
+| Pump track (rollers, table-top, the S, the circuit) | same | `makePump()`, `pumpBuilt()`, `PUMP_RADIUS`, `CIRC_R`, `CIRC_STRAIGHT`, `CIRC_BERM` |
 | Jumps and landings | same | `MIN_AIR_SPEED`, `CRASH_IMPACT`, the gap logic in `_advance()` |
 | Hitting things | same | `CRASH_TREE` |
 | Jump, bonk, timing windows | same | `V_HOP`, `BONK_KICK`, `JUMP_EARLY`, `BONK_LATE`, `LIP_LATE`, `SCRUB`; `_jump()`, `_meet()`, `_pop()` |

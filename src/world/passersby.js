@@ -33,7 +33,7 @@
 //
 // Conventions as in physics.js: heading = (sin yaw, 0, cos yaw). Heading +z, +x is on the LEFT.
 
-import { cabinDistance, groundHeight, landmarkDistance, landmarkOpen, nearestTrail, placeAt, PLACE_PERIOD, signDistance, surfaceHeight, trailAhead, trailBridges, trailCurvature, trailDX, trailHeight, trailLength, trailX, waterAt } from './land.js';
+import { cabinDistance, groundHeight, landmarkDistance, landmarkOpen, nearestTrail, pumpCircuitAt, steepAhead, trailPumps, trailSteepDrops, placeAt, PLACE_PERIOD, signDistance, surfaceHeight, trailAhead, trailBridges, trailCurvature, trailDX, trailHeight, trailLength, trailX, waterAt } from './land.js';
 import { RIDER_SPACE } from '../rider/buddy.js';
 import { clamp, damp, hash2i, makeRng, smoothstep, wrapAngle } from '../util.js';
 
@@ -178,6 +178,21 @@ export function bendLimit(s, dir, grip, brake) {
   return lim;
 }
 
+/**
+ * A steep drop (land.js steepAhead) is rolled at STEEP_ROLL whichever way you meet it: down the
+ * face like the friends, or up it (a 31 degree face is a walk for a bike): braking at `brake` in time.
+ */
+const STEEP_ROLL = 3.2;
+export function steepLimit(s, dir, brake) {
+  const d = steepAhead(dir > 0 ? s : s - 60, 120);
+  if (!d) return Infinity;
+  const a = d.s - 3;
+  const b = d.end + 3;
+  if (s >= a && s <= b) return STEEP_ROLL;
+  const dist = dir > 0 ? (s < a ? trailLength(s, a) : Infinity) : s > b ? trailLength(b, s) : Infinity;
+  return Math.sqrt(STEEP_ROLL * STEEP_ROLL + 2 * brake * 0.6 * dist);
+}
+
 /** True where a passer-by may stand: off water, sign posts, a cabin, a landmark, out of a lookout's rail. */
 function spotFree(s, d, x, z, trees) {
   if (onBridge(s, 1.5)) return Math.abs(d) <= 0.95; // a bridge deck: only its middle, and from a little before it
@@ -228,12 +243,16 @@ export function postAt(k) {
 }
 function postSpotOk(s, d, clear = 0) {
   if (onBridge(s, 25)) return false;
+  // not at a steep drop (its run-up, lip and face) nor at a pump track or its circuit
+  if (trailSteepDrops(s - 60, s + 60).some((q) => s > q.s - 45 && s < q.end + 25)) return false;
+  if (trailPumps(s - 300, s + 300).some((q) => s > q.a - 20 && s < q.b + 20)) return false;
   for (let q = -25; q <= 25; q += 5) if (trailCurvature(trailAhead(s, q)) > 1 / 18) return false; // not at a hairpin or a sharp bend
   trailPoint(s, d, _p);
   const x = _p[0];
   const z = _p[1];
   if (waterAt(x, z) < 6 + clear) return false;
   if (cabinDistance(x, z) < 20) return false;
+  if (pumpCircuitAt(x, z, 6)) return false;
   if (landmarkDistance(x, z) < 8 + clear || landmarkOpen(x, z) < 0.6) return false;
   if (signDistance(x, z) < 2 + clear) return false;
   const p = placeAt(Math.round(z / PLACE_PERIOD));
@@ -567,7 +586,7 @@ export class Passersby {
       if (a.kind !== 'onewheel') want *= clamp(1 - grade * 3.5, 0.45, 1.2);
       // and ease off a little passing people (not the onewheelers: they are sending it)
       if (a.kind !== 'onewheel' && nearest < 16) want *= 0.8;
-      limit = bendLimit(a.s, a.dir, K.grip, K.brake); // whatever else: the bends ahead
+      limit = Math.min(bendLimit(a.s, a.dir, K.grip, K.brake), steepLimit(a.s, a.dir, K.brake)); // whatever else: the bends and steep drops ahead
     }
     if (!a.leader) {
       // keep our place in the group: gapWant metres of trail behind the one in front
