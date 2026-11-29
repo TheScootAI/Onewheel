@@ -40,7 +40,7 @@
 //   * v is signed along the nose; travelSign is +1 riding forward, -1 riding switch.
 
 import { surfaceHeight, nearestTrail, obstacleAt, waterAt, trailDX, trailX, trailHeading, trailLength, steepAhead, wanderOnly, TRAIL_HALF_WIDTH } from '../world/land.js';
-import { skillWide } from '../world/skillplan.js';
+import { skillWide, skillWall } from '../world/skillplan.js';
 import { clamp, damp, smoothstep, wrapAngle } from '../util.js';
 import { WHEEL_R } from './dims.js';
 
@@ -68,6 +68,7 @@ export const BONK_LATE = 0.1; // s after contact that a press still counts, fadi
 export const LIP_LATE = 0.12; // s after rolling off a lip that a press still adds the hop
 const JUMP_MIN_SPEED = 1.2; // m/s: no hopping on the spot
 const STEP_MAX = 0.3; // m: the tallest step in the surface the wheel will climb
+const GRAZE = 1.2; // m/s into the side of a skills feature's timber below which the board slides along it
 const WADE_DEPTH = 0.22; // m of water the wheel can push through before the rider goes in
 const SCRUB = 0.7; // fraction of speed lost per metre of obstacle height ridden over unprepared
 // Banks. `cross` is the tangent of the surface's slope across the board, + where it rises toward
@@ -94,6 +95,8 @@ const _g = { h: 0, d: 0, s: 0, q: 0, b: 0, deck: null };
 const _hit = { nx: 0, nz: 0, depth: 0 };
 const _ob = { ob: null };
 const _water = { level: 0, depth: 0 };
+const _adv = { h: 0, d: 0, s: 0, q: 0, b: 0, deck: null };
+const _wall = { nx: 0, nz: 0 };
 
 /** Steering input that turns the board toward a heading `yawError` radians away. */
 export const steerToward = (yawError) => clamp(-yawError * 2.6, -1, 1);
@@ -246,6 +249,7 @@ export class BoardSim {
     this.bank = 0; // ...as an angle (rad): what the board sits on
     this.pump = 0; // m/s^2 the rider is getting from pumping right now
     this.deck = null; // the skills feature whose timber the wheel is on (world/skillplan.js), or null
+    this.under = null; // ...as of the last move (_advance)
     this.pushback = 0; // 0..1
     this.overload = 0; // 0..1 -> nosedive at 1
     this.landing = 0; // decaying landing impulse for animation / camera
@@ -479,20 +483,53 @@ export class BoardSim {
     // while it would sink into the ground the board is simply pressed onto the trail;
     // when the ground falls away faster than gravity a gap opens. The rider's legs
     // absorb the first few centimetres, beyond that the board is airborne.
-    const hNew = surfaceHeight(nx, nz);
+    let hNew = surfaceHeight(nx, nz, _adv);
     // A step in the surface (the side of a bridge deck, a bank the water has cut) is not a
     // slope. Followed blindly it reads as the ground rising at 100 m/s and throws the board
     // into the sky, so: a tall one is a wall, a low one is a kerb the wheel climbs.
     const rise = hNew - this.groundY;
-    if (this.grounded && rise > Math.max(0.03, Math.abs(horiz) * dt * 1.3)) {
+    // (Onto a skills feature's timber from the ground beside it, any rise is its edge, however
+    // low: the foot of a ramp met from the side is a few centimetres of kerb, and a few
+    // centimetres taken for a slope is a launch.)
+    const edge = _adv.deck !== null && _adv.deck !== this.under && rise > 0.004;
+    // (...and a board in the air that meets that edge below its top has hit it just the same: taken
+    // for ground coming up under it, a 0.3 m side in one step is 40 m/s of launch)
+    const hits = this.grounded || (edge && this.fy + this.fvy * dt < hNew);
+    if (hits && (edge || rise > Math.max(0.03, Math.abs(horiz) * dt * 1.3))) {
+      let slid = false;
       if (rise > STEP_MAX) {
-        if (canCrash && Math.abs(this.v) > CRASH_TREE) return this.crash('rock');
-        this.v *= -0.25; // bounced back; the board stays where it was
-        return;
+        // The side of a skills feature's timber (world/skillplan.js) is a wall with a direction:
+        // what counts is the speed INTO it, as with a trunk. A board running alongside a skinny
+        // that brushes it (having just fallen off it, say) slides along and is turned away.
+        let into = Math.abs(this.v);
+        if (_adv.deck) {
+          skillWall(_adv.deck, this.x, this.z, _wall);
+          into = -(sn * _wall.nx + cs * _wall.nz) * this.v;
+        }
+        if (canCrash && into > CRASH_TREE) return this.crash('rock');
+        if (!_adv.deck || into > GRAZE) {
+          this.v *= -0.25; // bounced back; the board stays where it was
+          return;
+        }
+        // along the wall: the step less its part into the wall, a touch of speed lost, the nose turned off it
+        const push = (nx - this.x) * _wall.nx + (nz - this.z) * _wall.nz;
+        nx -= push * _wall.nx;
+        nz -= push * _wall.nz;
+        const dir = this.v >= 0 ? 1 : -1;
+        const hx = sn * dir + _wall.nx * 0.06;
+        const hz = cs * dir + _wall.nz * 0.06;
+        this.yaw = Math.atan2(hx * dir, hz * dir);
+        this.v *= 0.985;
+        hNew = surfaceHeight(nx, nz, _adv);
+        slid = !_adv.deck && hNew - this.groundY <= STEP_MAX;
+        if (!slid) return; // (a corner: stay put this step)
       }
-      this.groundY = hNew;
-      this.v *= 0.92;
-    }
+      if (!slid) {
+        this.groundY = hNew;
+        this.v *= rise > 0.03 ? 0.92 : 0.985;
+      }
+    } else if (edge) this.groundY = hNew; // over the edge in the air: the deck is simply what is under the board now, it did not rise there
+    this.under = _adv.deck;
     const groundVy = (hNew - this.groundY) / dt;
     this.fvy -= G * dt;
     this.fy += this.fvy * dt;

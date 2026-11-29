@@ -10,7 +10,7 @@
 //   skinny  a balance beam, 0.44 m wide and half a metre up, a ramp at each end
 //   drop    a ladder ramp up to a level deck that simply ends: 0.7 m of air to the ground
 //   log     a log ride: narrower and lower than the skinny, and round
-//   wave    a wooden roller coaster: three humps of boardwalk, pumped like dirt rollers
+//   wave    a wooden roller coaster: two humps of boardwalk, pumped like dirt rollers
 // (Not built: a wall ride. The board rides a height field and the physics counts no bank steeper
 // than BANK_MAX, 35 degrees; a wall ride is 60 and more. Nor a gap: at low speed it is a pit.)
 //
@@ -39,9 +39,10 @@
 
 import {
   groundHeight, nearestTrail, trailX, trailDX, trailAhead, trailCurvature, placeAt, PLACE_PERIOD, waterAt, cabinDistance, landmarkDistance,
-  trailSteepDrops, trailSteepSigns, trailPumps, pumpSigns, pumpCircuitAt, bermStrength, trailSigns, signDistance, trailDrops, trailBridges,
+  trailSteepDrops, trailSteepSigns, trailLandmarks, trailPumps, pumpSigns, pumpCircuitAt, bermStrength, trailSigns, signDistance, trailDrops, trailBridges,
 } from './land.js';
 import { postsBetween } from './passersby.js'; // (the rangers and the hikers who stand by the trail: read at call time only, as land.js is)
+import { faunaBetween } from './fauna.js'; // (the animals, likewise)
 import { hash2i, makeRng } from '../util.js';
 
 const SEED = 77123;
@@ -55,7 +56,6 @@ export const SKILL_SIGN_LEAD = 15; // m of trail from the sign to the start of t
 const SIGN_OFFSET = 1.8; // as the other signs (land.js)
 const POST_RADIUS = 0.06;
 const EXT = 1.25; // m beyond each end that a feature's line runs on, down under the ground
-const DIP = 0.15; // ...to about this far under the baseline (a drop's face goes this far under)
 const STEP = 0.05; // spacing of a profile table
 const LANE = [7, 8]; // m before and after a feature kept clear of plants: the way in and the way out
 const LANE_HALF = 1.5; // ...this far either side of its centre line (plus its own half width)
@@ -89,18 +89,20 @@ const SPECS = {
     h: (u) => ramp(Math.min(u, 13 - u), 3.4, 0.5, 1.5),
   },
   drop: {
-    L: 8.8, plank: 0.5, hw: 0.58, top: 0.7, oneWay: true, face: 0.4,
-    // up the ladder, along the deck, and off the end (the last 0.4 m is the fall: a slow board rolls down it, a fast one is in the air)
-    h: (u) => (u < 8.4 ? ramp(u, 6, 0.7, 1.6) : 0.7 - (0.7 + DIP) * ((u - 8.4) / 0.4)),
+    L: 8.4, plank: 0.5, hw: 0.58, top: 0.7, oneWay: true,
+    // Up the ladder, along the deck, and off the end, which is just that: an end. The one step in
+    // any of these surfaces, and it only goes down: from below it is a wall (a face of any length
+    // is climbed a kerb at a time by the physics' step rule, which is no way up a ladder drop).
+    h: (u) => ramp(u, 6, 0.7, 1.6),
   },
   log: {
-    L: 12, plank: 0.2, hw: 0.26, top: 0.42,
-    h: (u) => ramp(Math.min(u, 12 - u), 2.8, 0.42, 1.3),
+    L: 12, plank: 0.2, hw: 0.26, top: 0.52,
+    h: (u) => ramp(Math.min(u, 12 - u), 3, 0.52, 1.4),
   },
   wave: {
-    L: 17.8, plank: 0.45, hw: 0.53, top: 0.56, pump: true,
+    L: 13.6, plank: 0.45, hw: 0.53, top: 0.56, pump: true,
     h: (u) => {
-      const m = Math.min(u, 17.8 - u);
+      const m = Math.min(u, 13.6 - u);
       if (m < 2.6) return ramp(m, 2.6, 0.3, 1.3);
       return 0.3 + 0.13 * (1 - Math.cos(((u - 2.6) * 2 * Math.PI) / 4.2));
     },
@@ -111,7 +113,7 @@ function table(kind) {
   let t = tables[kind];
   if (!t) {
     const sp = SPECS[kind];
-    const n = Math.round((sp.L + (sp.face ? EXT : 2 * EXT)) / STEP);
+    const n = Math.round((sp.L + (sp.oneWay ? EXT : 2 * EXT)) / STEP);
     t = tables[kind] = new Float32Array(n + 1);
     for (let i = 0; i <= n; i++) t[i] = sp.h(i * STEP - EXT);
   }
@@ -141,7 +143,7 @@ let building = false;
 const _nt = { s: 0, d: 0 };
 const _pt = [0, 0];
 
-function trySite(kind, s, side, k) {
+function trySite(kind, s, side, k, animals) {
   const sp = SPECS[kind];
   const L = sp.L;
   const dx = trailDX(s);
@@ -155,16 +157,23 @@ function trySite(kind, s, side, k) {
   const f = { k, kind, s, side, L, hw: sp.hw, plank: sp.plank, top: sp.top, pump: !!sp.pump, oneWay: !!sp.oneWay, x0: cx - (ux * L) / 2, z0: cz - (uz * L) / 2, ux, uz, yaw: Math.atan2(ux, uz), xc: cx, zc: cz, P: table(kind) };
   f.reach = L / 2 + SKILL_SIGN_LEAD + 12; // (its sign stands furthest out)
   f.u0 = -EXT; // the line runs from here ...
-  f.u1 = sp.face ? L : L + EXT; // ... to here
+  f.u1 = sp.oneWay ? L : L + EXT; // ... to here (a drop's deck just ends)
   // really beside this stretch of trail, all along: the timber never nearer than 3.4 m to the
   // centre line (the trail may bend away from it, or a little toward it), on its own side
-  for (let u = -EXT; u <= L + EXT; u += 0.75) {
+  for (let u = -EXT; u <= L + EXT + 0.01; u += 0.25) {
     for (const w of [-sp.hw, sp.hw]) {
       skillPoint(f, u, w, _pt);
       nearestTrail(_pt[0], _pt[1], _nt);
       const d = _nt.d * side;
-      if (d < SKILL_CLEAR || d > 6.8 || Math.abs(_nt.s - (s + (u - L / 2) * uz)) > 4) return null;
+      if (d < SKILL_CLEAR + 0.02 || d > 6.8 || Math.abs(_nt.s - (s + (u - L / 2) * uz)) > 4) return null;
     }
+  }
+  // no animal lives where it would stand (a hawk circles overhead and does not mind)
+  for (const a of animals) {
+    const ex = a.x - f.x0;
+    const ez = a.z - f.z0;
+    const u = ex * ux + ez * uz;
+    if (u > -LANE[0] - 4 && u < L + LANE[1] + 4 && Math.abs(ex * uz - ez * ux) < sp.plank + LANE_HALF + 4) return null;
   }
   // the ground it stands on: a straight line from one end to the other, and the ground near it
   f.y0 = groundHeight(f.x0, f.z0);
@@ -179,14 +188,23 @@ function trySite(kind, s, side, k) {
       const dev = g - (f.y0 + f.grade * u);
       if (!on) {
         if (Math.abs(dev) > 0.4) return null; // the way in and the landing are easy ground
+        if (u > -5 && u < L + 5 && Math.abs(dev) > 0.3) return null;
       } else {
         // a hump may bury the foot of a ramp but not the deck; a hollow only makes the fall off the side longer
         if (dev > 0.2 || dev < -0.35) return null;
         const end = Math.min(u - f.u0, f.u1 - u);
         if (end < 1.5 && Math.abs(dev) > 0.12) return null; // the ends come up out of the ground where they are drawn to
-        if (end < 0.3 && g < f.y0 + f.grade * u + skillProfile(f, u) + 0.02) return null; // ...and the line starts under it: no step
+        if (end < 0.3 && !(sp.oneWay && u > L / 2) && g < f.y0 + f.grade * u + skillProfile(f, u) + 0.02) return null; // ...and the line starts under it: no step
       }
       if (w !== 0) continue;
+      // ...and not across a slope: a board coming at a skinny along a 1 in 4 bank is carried off its line before it gets there
+      if (u > -5 && u < L + 5) {
+        skillPoint(f, u, 0.5, _pt);
+        const gl = groundHeight(_pt[0], _pt[1]);
+        skillPoint(f, u, -0.5, _pt);
+        if (Math.abs(gl - groundHeight(_pt[0], _pt[1])) > 0.23) return null;
+        skillPoint(f, u, 0, _pt);
+      }
       if (waterAt(_pt[0], _pt[1]) < 8 || cabinDistance(_pt[0], _pt[1]) < 16) return null;
       if (landmarkDistance(_pt[0], _pt[1]) < 10) return null;
       if (pumpCircuitAt(_pt[0], _pt[1], 8)) return null;
@@ -231,8 +249,11 @@ function makeSkill(k, prev, ordinal) {
   for (const p of postsBetween(B - 100, B + PLACE_PERIOD + 100)) no.push([p.s - 24, p.s + 24]);
   for (const g of [...trailSigns(B - 100, B + PLACE_PERIOD + 100), ...trailSteepSigns(B - 100, B + PLACE_PERIOD + 100), ...pumpSigns(B - 100, B + PLACE_PERIOD + 100)]) no.push([g.s - 20, g.s + 20]);
   for (const br of trailBridges(B - PLACE_PERIOD, B + 2 * PLACE_PERIOD)) no.push([br.sA - 32, br.sB + 32]);
+  // a power line's cut: nothing is built under the wires
+  for (const lm of trailLandmarks(B - 200, B + PLACE_PERIOD + 200)) if (lm.type === 'powerline') no.push([lm.s - 45, lm.s + 45]);
   // the tread's own ledges: the ground beside one steps with it (trySite's test of the ground finds the rest)
   for (const d of trailDrops(B - 60, B + PLACE_PERIOD + 60)) no.push([d.s - 2, d.s + 3]);
+  const animals = faunaBetween(B - 60, B + PLACE_PERIOD + 60, 1).filter((a) => a.species !== 'hawk');
   // The kinds come round in order; a slot where the next one finds no ground to stand on (the
   // long ones are harder to place) takes the one after, so one hard kind never holds up the rest.
   for (let j = 0; j < SKILL_KINDS.length; j++) {
@@ -250,7 +271,7 @@ function makeSkill(k, prev, ordinal) {
       const s = B + ((start + i) % PLACE_PERIOD);
       if (!free(s) || !straight(s)) continue;
       for (const side of [firstSide, -firstSide]) {
-        const f = trySite(kind, s, side, k);
+        const f = trySite(kind, s, side, k, animals);
         if (!f) continue;
         f.i = ordinal;
         f.sign = makeSign(f);
@@ -349,6 +370,27 @@ export function skillSurface(x, z, h, o) {
 export function skillWide(f, x, z, h) {
   const u = (x - f.x0) * f.ux + (z - f.z0) * f.uz;
   return u <= f.u0 || u >= f.u1 ? h : Math.max(h, skillLineY(f, u));
+}
+/**
+ * The side of f's timber that a wheel at (x, z), on the ground beside it, is up against: writes
+ * the wall's outward normal (out.nx, out.nz). Its long sides face across it; the end of a drop
+ * faces along it. (physics.js: a glancing touch slides along the wall instead of stopping dead.)
+ */
+export function skillWall(f, x, z, out) {
+  const ex = x - f.x0;
+  const ez = z - f.z0;
+  const u = ex * f.ux + ez * f.uz;
+  const w = ex * f.uz - ez * f.ux;
+  if (Math.abs(w) < f.hw && (u <= f.u0 || u >= f.u1)) {
+    const e = u >= f.u1 ? 1 : -1;
+    out.nx = e * f.ux;
+    out.nz = e * f.uz;
+  } else {
+    const e = w >= 0 ? 1 : -1;
+    out.nx = e * f.uz;
+    out.nz = -e * f.ux;
+  }
+  return out;
 }
 /** Where (x, z) is in f's frame: writes out.u, out.w. */
 export function skillLocal(f, x, z, out = {}) {

@@ -29,7 +29,7 @@
 // from nearestTrail (on a mountain another leg of the trail can pass at the same z).
 
 import { nearestTrail, trailX, trailDX, groundHeight, waterAt, cabinDistance, treeDensity, relief, placeAt, PLACE_PERIOD, signDistance, landmarkDistance, landmarkOpen, dirtDistance, pumpCircuitAt } from './land.js';
-import { skillDistance, skillTimber } from './skillplan.js';
+import { skillTimber } from './skillplan.js'; // (no animal is spawned at a skills feature: skillplan.js keeps its features off them)
 import { clamp, damp, hash2i, makeRng, wrapAngle, CellCache } from '../util.js';
 
 export const SPAWN_CELL = 40; // m of z per spawn cell
@@ -163,7 +163,6 @@ function spotAt(x, z, sp, species, out) {
   if (species !== 'hawk') {
     if (slopeAt(x, z) > SLOPE_MAX) return null;
     if (signDistance(x, z) < 1.6) return null;
-    if (skillDistance(x, z) < 3) return null; // nor on a skills feature, its lanes or its sign (a hawk circles over one freely)
     if (species === 'squirrel' && treeDensity(x, z) < 0.3) return null; // a squirrel wants a tree to go up
   }
   out.x = x;

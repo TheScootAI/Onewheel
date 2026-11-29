@@ -11,6 +11,7 @@ import { Structures } from './world/structures.js';
 import { GreatLakes } from './world/greatlake.js';
 import { Signs } from './world/signs.js';
 import { Landmarks } from './world/landmarks.js';
+import { Skills } from './world/skills.js';
 import { Wildlife } from './world/wildlife.js';
 import { Traffic } from './world/traffic.js';
 import { Adaptive, makeLadder } from './adapt.js';
@@ -145,7 +146,8 @@ async function boot() {
 
   // --- rider + board
   const landmarks = new Landmarks(scene, structures.material, quality, renderer); // TV towers, barns, pylons... (land.js trailLandmarks)
-  const sim = new BoardSim([forest, cover, structures, signs, landmarks, greatLakes], startS);
+  const skills = new Skills(scene, structures.material); // seesaws, skinnies, log rides... beside the trail (world/skillplan.js)
+  const sim = new BoardSim([forest, cover, structures, signs, landmarks, greatLakes, skills], startS);
   const board = makeBoard();
   scene.add(board);
   const rider = new Rider();
@@ -734,6 +736,7 @@ async function boot() {
     greatLakes.update(camera, shared.uTime.value, sim);
     signs.update(camera);
     landmarks.update(camera);
+    skills.update(camera, sim, dt);
     wildlife.update(camera);
     traffic.update(camera);
     env.update(camera, dt, sync);
@@ -849,7 +852,7 @@ async function boot() {
 
   // test / debug hooks (see tools/shot.cjs)
   window.__tf = {
-    sim, rider, friends, chase, camera, sound, chatter, hud, forest, cover, water, signs, landmarks, greatLakes, renderer, auto, input, adaptive, applyLevel,
+    sim, rider, friends, chase, camera, sound, chatter, hud, forest, cover, water, signs, landmarks, skills, greatLakes, renderer, auto, input, adaptive, applyLevel,
     /** draw one frame from a free camera at `from` looking at `to` ([x, y, z] each) */
     view(from, to) {
       camera.position.fromArray(from);
