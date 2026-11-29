@@ -218,3 +218,30 @@ test('a friend does not slow right down when you do: it gets ahead, realises and
   assert.ok(maxGap < 260, `got ${maxGap.toFixed(0)} m ahead: out of earshot for good`);
   assert.ok(resumed, 'the friend never set off again once the player arrived');
 });
+
+test('riders are solid: a friend is never inside the player or the other friend', async () => {
+  const { separate, RIDER_SPACE } = await import('../src/rider/buddy.js');
+  // two boards on top of each other, and one nearly so
+  const player = { x: 0, z: 0 };
+  const a = { x: 0, z: 0.2, yaw: 0 };
+  const b = { x: 0.1, z: 0.1, yaw: 0 };
+  for (let i = 0; i < 30; i++) separate(player, [a, b]);
+  assert.ok(Math.hypot(a.x - player.x, a.z - player.z) >= RIDER_SPACE - 0.02, 'friend a inside the player');
+  assert.ok(Math.hypot(b.x - player.x, b.z - player.z) >= RIDER_SPACE - 0.02, 'friend b inside the player');
+  assert.ok(Math.hypot(a.x - b.x, a.z - b.z) >= RIDER_SPACE - 0.02, 'the friends are inside each other');
+  assert.deepEqual(player, { x: 0, z: 0 }, 'the player must never be moved');
+  // a faster player rides through a group: nobody is ever closer than the spacing (a little slack for one step)
+  for (const speed of [10.5, 12]) {
+    const g = group(100, false, true);
+    g.run(5, speed);
+    let closest = Infinity;
+    for (let t = 0; t < 120; t += DT) {
+      g.run(DT, speed);
+      for (const bd of g.buddies) {
+        separate(g.player, g.buddies.map((x) => x.sim));
+        closest = Math.min(closest, dist(bd.sim, g.player));
+      }
+    }
+    assert.ok(closest > RIDER_SPACE - 0.1, `${speed} m/s: a friend came ${closest.toFixed(2)} m from the player`);
+  }
+});

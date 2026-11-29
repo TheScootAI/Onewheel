@@ -2,7 +2,7 @@
 // a board, a body and a character of their own. They exist on the title screen too, waiting
 // a little way up the trail.
 
-import { Buddy } from './buddy.js';
+import { Buddy, separate } from './buddy.js';
 import { makeBoard, poseBoard, setGuardColor } from './board.js';
 import { GOOFY, Rider } from './rider.js';
 
@@ -75,6 +75,7 @@ export class Friends {
   /** One physics step. @param body where the player is: their board, or where they lie after a fall */
   step(dt, player, body) {
     for (const slot of this.slots) if (slot.name) slot.buddy.step(dt, player, body);
+    separate(player, this.active.map((s) => s.buddy.sim));
   }
 
   /** Once per frame, after the steps: pose boards and bodies. */

@@ -264,3 +264,37 @@ export class Buddy {
     if (sim.grounded && want > sim.v + 0.4) sim.v += Math.min(want - sim.v, ASSIST * dt);
   }
 }
+
+/** Riders are solid to each other (the owner: "Don't let riders clip through each other"). */
+export const RIDER_SPACE = 1.25; // m between two riders' centres, on the ground
+const SPACE_STEP = 0.2; // the most a friend is moved in one step (m): a pass at 12 m/s closing is 0.2 m a 60 Hz step
+
+/**
+ * Push friends' boards apart from the player (who is never moved: their physics is theirs) and from
+ * each other, when they are closer than `min`. Ground distance only, so a rider jumping over is still "there".
+ * @param player a BoardSim (or {x, z}); @param sims friends' BoardSims
+ */
+export function separate(player, sims, min = RIDER_SPACE) {
+  const push = (a, b, share) => {
+    // moves a away from b by `share` of the overlap (a is a BoardSim; b only needs x, z)
+    let dx = a.x - b.x;
+    let dz = a.z - b.z;
+    let d = Math.hypot(dx, dz);
+    if (d >= min) return;
+    if (d < 1e-4) {
+      dx = Math.cos(a.yaw ?? 0); // exactly on top: sideways of the way it faces
+      dz = -Math.sin(a.yaw ?? 0);
+      d = 1;
+    }
+    const m = Math.min(SPACE_STEP, (min - (d === 1 ? 0 : d)) * share);
+    a.x += (dx / d) * m;
+    a.z += (dz / d) * m;
+  };
+  for (let i = 0; i < sims.length; i++) {
+    push(sims[i], player, 1);
+    for (let j = i + 1; j < sims.length; j++) {
+      push(sims[i], sims[j], 0.5);
+      push(sims[j], sims[i], 0.5);
+    }
+  }
+}
