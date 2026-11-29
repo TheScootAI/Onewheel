@@ -85,7 +85,9 @@ test('a berm is on the outside of its bend, rises and falls with it, and never s
     assert.equal(Math.sign(T), b.outside);
     const [xi, zi] = beside(b.apex, -b.outside * 1.5);
     groundHeight(xi, zi, sample);
-    assert.equal(sample.b, 0, `berm at ${b.apex}: dirt on the inside of the bend`);
+    // (on a pump track the inside has the sides of the rollers: marked q = 0.5, never a wall's crest)
+    if (inPump(b.apex)) assert.ok(sample.b === 0 || sample.q === 0.5);
+    else assert.equal(sample.b, 0, `berm at ${b.apex}: dirt on the inside of the bend`);
     let steepest = 0;
     let top = 0;
     let prev = null;
@@ -145,7 +147,7 @@ test('plants keep off the berms: dirtDistance is 0 on a wall, and the trail dist
     assert.equal(dirtDistance(x, z, nearestTrail(x, z, nt)), 0);
     walls++;
     const [xi, zi] = beside(b.apex, -b.outside * 2);
-    assert.ok(Math.abs(dirtDistance(xi, zi, nearestTrail(xi, zi, nt)) - 2) < 0.05);
+    if (!inPump(b.apex)) assert.ok(Math.abs(dirtDistance(xi, zi, nearestTrail(xi, zi, nt)) - 2) < 0.05);
   }
   assert.ok(walls > 20);
 });

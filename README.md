@@ -11,7 +11,7 @@ Play it: https://thescootai.github.io/Onewheel/ (once GitHub Pages is enabled, s
 ```bash
 npm install
 npm run dev      # http://localhost:5173
-npm test         # headless tests: ride feel, steering, jumps, ragdoll, friends, voices, world, mountains, landmarks, warning signs (5 to 8 seconds)
+npm test         # headless tests: ride feel, steering, jumps, ragdoll, friends, voices, world, mountains, landmarks, berms and pump tracks, warning signs (about 20 seconds)
 npm run build    # static site in dist/
 ```
 
@@ -74,6 +74,25 @@ a cut in the forest, a timber **fire lookout** with stairs up to its cab, three 
 **wind turbines** on an open hillside, and an old **water tower** on stilts (the first of those
 is 290 m from the start). They are solid: ride into a fence, a wall or a pylon's leg and you
 are off.
+
+### Berms and pump tracks
+
+Many of the trail's real corners have a berm: a banked wall of packed dirt on the outside of
+the bend, up to 0.85 m high. Ride up it. The wall carries part of the turn, so you hold a
+line and a speed there that the flat tread cannot (the board and the rider bank with it), and
+if you drift wide it catches you instead of the bushes. Signed sharp bends keep their signs.
+
+After each mountain (the first about 1.9 km in) the trail runs through a pump track: a brown
+PUMP TRACK sign, then 180 to 200 m of rollers, a table-top and an S of berm turns. Rollers are
+for pumping: your rider drives the board down the back of each one, so a light lean comes out
+far faster than on the flat and you can ride the whole section without leaning at all. Lean
+back and it stops. Flat out the crests give a little air.
+
+Beside the run-in, a short spur leads to the circuit: a closed oval, 86 m round, of two
+straights of rollers and two tall berm turns. Ride in and lap it as long as you like.
+Standing neutral, pumping alone settles you at about 11 mph (an 18 second lap); a little lean
+takes you up the walls of the turns at 16 or 17 mph. Too much and you go over the top. Your
+friends wait on the trail by the spur until you come back out.
 
 ### Warning signs
 

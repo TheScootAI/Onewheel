@@ -105,6 +105,18 @@ Recipes:
   tall ones only fit in the picture from 40 m and more back. The TV tower from afar: `?z=400`
   (the first meadow, 620 m off). `t.landmarks.near` is what is drawn now; `t.landmarks.group.visible = false`
   for a before / after of draw calls. The red lights blink on game time (`t.run` advances it).
+- **Berms and pump tracks**: `L.trailBerms(z0, z1)` lists bermed bends (`s0`, `s1`, `apex`, `radius`,
+  `dir`, `outside`, `height`): the first at s 320 (16 m, left), 481, 582, 674, a full one on a
+  right-hander at 2306. `L.trailPumps(0, 5000)[0]` is the first pump track (`a` 1298, `b` 1468,
+  `circuit`, `sign`); `L.pumpParameter(p, u)` is the trail parameter u metres of trail into it
+  (sign 23, spur 30, first roller 36, table-top about the middle). On the wall: put the board
+  there (`t.sim.x`, `.z`, `.y = .fy = .groundY = L.surfaceHeight(x, z)`, `t.chase.snap(t.sim)`) and
+  `t.run(0.3, { input: { thr: 0.3, steer: 1 } })`; `t.sim.bank` is the surface's roll under it,
+  `t.sim.pump` what pumping is giving. The circuit: `L.circuitPoint(c, t)` is its centre line t
+  metres round (`x`, `z`, `yaw`); from above,
+  `t.view([c.x - c.tx * 30, c.level + 26, c.z - c.tz * 30], [c.x, c.level, c.z])`. With friends
+  along and the player on the circuit their `buddy.state` is `pit`. Rollers hardly show from the
+  chase camera on a flat-lit day: look at them from above or along a low sun.
 - **Tutorial signs**: `L.tutorialSigns()` (LEAN, STEER, JUMP, BONK, 32 m of trail apart: see `L.tutorialSigns()[i].s`); start a run
   about 8 m before a sign (`?z=<s - 8>`) and `t.run(0.6, { speed: 2.5 })` to see it from the chase
   camera. `L.tutorialRock()` is the rock the BONK sign is for (the fourth on the tread, s 114.9).

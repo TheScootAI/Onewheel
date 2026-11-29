@@ -194,7 +194,7 @@ vec4 owHeightBlend(vec4 w, vec4 h) {
     // a berm (x: 0..1 up its wall, 1..2 down its back; y: its height here) is packed dirt
     // like the tread, a shade darker, with a pale worn lip along its crest
     float wall = smoothstep(0.03, 0.13, vBerm.y + (nzS.r - 0.5) * 0.04);
-    float lip = wall * (1.0 - smoothstep(0.03, 0.15, abs(vBerm.x - 1.0)));
+    float lip = wall * (1.0 - smoothstep(0.04, 0.2, abs(vBerm.x - 1.0)));
     float ribbon = tread;
     tread = max(tread, wall);
     float verge = (1.0 - smoothstep(1.0, 4.0, td)) * 0.22;
@@ -231,7 +231,7 @@ vec4 owHeightBlend(vec4 w, vec4 h) {
     // ... and a darker, damper shoulder just outside it, where feet and wheels never go
     float shoulder = smoothstep(edge - 0.1, edge + 0.25, td) * (1.0 - smoothstep(edge + 0.5, edge + 1.7, td)) * (1.0 - wall);
     col *= 1.0 - 0.22 * shoulder;
-    col *= 1.0 - 0.2 * wall * (1.0 - ribbon) + 0.34 * lip;
+    col *= mix(vec3(1.0), vec3(0.7, 0.66, 0.62), wall * (1.0 - ribbon) * (1.0 - lip)) * (1.0 + 0.3 * lip);
     // worn centre line of the tread is a touch paler and smoother
     float worn = ribbon * (1.0 - smoothstep(0.0, 0.5, td));
     col *= 1.0 + 0.12 * worn;
@@ -249,7 +249,7 @@ vec4 owHeightBlend(vec4 w, vec4 h) {
       .replace('#include <normal_fragment_maps>', `normal = normalize(mat3(viewMatrix) * owGroundN);`);
   };
   if (quality.parallax) mat.defines = { ...mat.defines, OW_PARALLAX: '' };
-  mat.customProgramCacheKey = () => 'ow-terrain3' + (quality.parallax ? '-p' : '');
+  mat.customProgramCacheKey = () => 'ow-terrain4' + (quality.parallax ? '-p' : '');
   return mat;
 }
 

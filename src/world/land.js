@@ -342,6 +342,7 @@ function pumpBase(p, s) {
   const i = Math.floor(f);
   return p.B[i] + (p.B[i + 1] - p.B[i]) * (f - i);
 }
+const ROLLER_SIDE = [1.2, 2.6]; // a roller is whole out to the first (m from the centre line) and gone by the second
 const PUMP_LEAD = PUMP_SPUR + 6; // m of trail before the first roller: the run-in, and the spur's junction
 const PUMP_TABLE = 11; // m of trail the table-top takes: 3.5 up, 4 across, 3.5 down
 /** Metres of trail from the start of pump zone p to parameter s. */
@@ -889,7 +890,22 @@ export function groundHeight(x, z, out) {
   } else {
     const th = trailHeight(nt.s);
     // slightly dished tread with a soft shoulder (lumpy, except where a berm's wall has been built on it)
-    const tread = th - TREAD_DISH * (1 - smoothstep(0.0, TRAIL_HALF_WIDTH, ad)) + 0.035 * nD(x / 0.9, z / 0.9) * smoothstep(0.5, 1.4, ad) * (1 - smoothstep(0.02, 0.12, berm));
+    let tread = th - TREAD_DISH * (1 - smoothstep(0.0, TRAIL_HALF_WIDTH, ad)) + 0.035 * nD(x / 0.9, z / 0.9) * smoothstep(0.5, 1.4, ad) * (1 - smoothstep(0.02, 0.12, berm));
+    // A pump track's rollers and table-top are mounds of dirt across the tread, not waves in the
+    // whole hillside: beyond the shoulder the ground stays as it would lie without them, so each
+    // one stands up to be seen. Their sides are packed dirt like a berm's wall.
+    const pz = ad > ROLLER_SIDE[0] ? pumpAt(nt.s) : null;
+    if (pz) {
+      const built = pumpBuilt(pz, pumpU(pz, nt.s));
+      if (built > 0) {
+        const off = smoothstep(ROLLER_SIDE[0], ROLLER_SIDE[1], ad);
+        tread -= built * off;
+        if (_bq === 0 && off < 1) {
+          _bq = 0.5;
+          _bh = built * (1 - off);
+        }
+      }
+    }
     if (ad <= TRAIL_HALF_WIDTH + 0.15) {
       h = tread;
     } else {
@@ -2097,12 +2113,15 @@ function circuitBuilt() {
   let y = 0;
   if (_cs >= 0) {
     const L = CIRC_STRAIGHT / CIRC_ROLLERS;
-    y = (CIRC_ROLLER_H / 2) * (1 - Math.cos((_cs * 2 * Math.PI) / L)) * (1 - smoothstep(1.3, 3.2, Math.abs(_ca)));
+    y = (CIRC_ROLLER_H / 2) * (1 - Math.cos((_cs * 2 * Math.PI) / L)) * (1 - smoothstep(ROLLER_SIDE[0], ROLLER_SIDE[1] + 0.4, Math.abs(_ca)));
   }
-  if (_cturn <= 0) return y;
-  const w = CIRC_BERM * _cturn * bermProfile(_ca);
+  const w = _cturn > 0 ? CIRC_BERM * _cturn * bermProfile(_ca) : 0;
   if (w > 0) _bh = w;
-  else _bq = 0;
+  else if (y > 0) {
+    // (a roller's sides are packed dirt, as on the trail's)
+    _bq = 0.5;
+    _bh = y;
+  } else _bq = 0;
   return y + w;
 }
 /** The ground with circuit c built into it. `ad` is the distance to the trail's centre line, whose tread is left alone. Leaves _cd. */
@@ -2215,6 +2234,10 @@ export function circuitNearest(c, x, z, out = {}) {
 export function dirtDistance(x, z, nt) {
   let d = Math.abs(nt.d);
   if (d < BERM_REACH && bermAt(nt.s, nt.d) > 0.03) return 0;
+  if (d < ROLLER_SIDE[1] - 0.5) {
+    const pz = pumpAt(nt.s);
+    if (pz && pumpBuilt(pz, pumpU(pz, nt.s)) > 0.1) return 0; // the sides of a roller
+  }
   const p = pumpNear(z);
   const c = p && circuitOf(p);
   if (c) {
