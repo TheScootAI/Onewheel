@@ -56,10 +56,11 @@ edits to code the tests cover. A hook failure message is real: fix it, don't wor
     32. Uphill maybe 28"): pushback and its one beep from 22 mph (`V_PUSHBACK`), the haptic buzz
     from 25 (`V_BUZZ`), the nosedive past 30 mph on the flat, 32 down a 10% descent, 28 up a 10%
     climb (`noseSpeed(grade)` in `physics.js`: linear in the grade along the way of travel, 4 m
-    baseline, smoothed; full beyond 10%; riding switch the same). Full lean on the flat reaches 25
-    mph in 4 to 8 s and creeps on to 30 in a further 5 to 30 s (it is near its limit there, about
-    31 mph), and the nose drops about 0.8 s after passing the nosedive speed while still leaning
-    forward (easing off to neutral or back drains it). Measured: 0 to 22 mph at full lean 3.5 to
+    baseline, smoothed; full beyond 10%; riding switch the same). Full lean reaches 25 mph in 4 to
+    5 s, and from 25 to 30 on level going (a great lake's shore, six of them) takes 5.5 to 6.5 s; a
+    climb on the way stretches that (from s 4800 it took 30 s, mostly a 9 to 19% climb). The nose
+    drops about 1 s after passing the nosedive speed while still leaning forward (easing off to
+    neutral or back drains it). Measured: 0 to 22 mph at full lean 3.5 to
     3.8 s. Under about half charge the flat tops out at 28 to 29.6 mph (only a descent dives).
     Friends' `V_MAX` stays 12.2 m/s (27 mph): a player holding more than that leaves them.
   - Default rider is **Michelle**. Shoe soles on the mannequin are dark, not white.
@@ -158,14 +159,17 @@ edits to code the tests cover. A hook failure message is real: fix it, don't wor
     went from 8 mm (173 mm worst) to under 1 mm, its aim from 1.15 degrees worst to 0.08.
   - **Speed, battery and distance are in the top left corner.** On a phone the left thumb
     covers the bottom left. The frame-rate readout moved to the top right to make room.
-    After the distance, `#top`: "TOP 26.0 mph · BEST 27.4" (the owner: "we should record your
+    Under them, `#top`: "TOP 26.0 mph · BEST 27.4" (the owner: "we should record your
     top speed in the upper left"): this ride's top (the largest |v| while riding, on the ground
     and not crashed; it starts again when Ride is tapped on the title screen, not on a respawn,
     `hud.newRide()`) and the best ever, kept in `tf-top-speed` (m/s). A new best is saved and
-    toasted ("New top speed 26.0 mph") once the peak is over (1 mph under it, or a crash), never
-    on the very first ride on a device. It sits on the meta row, not under it, because the
-    Redwood speed picker on the left edge reaches up to it on a short screen (at 874 x 292 the
-    picker's top button already covers the battery icon: that was so before).
+    toasted ("New top speed 26.0 mph") once the peak is over (1 mph under it, or a crash); never
+    on the very first ride on a device (no saved best when the ride began), and a later toast in
+    the same ride needs half a mph more than the last one. It is a line of its own under the battery and the
+    distance (`.meta` wraps): beside them, a subtitle (`#air`, centred at 92 px down) ran into it.
+    Checked at 844 x 390 and 874 x 292: clear of subtitles, and in Redwood at 844 x 390 just clear
+    of the speed picker (1 px); at heights under 340 px it is hidden in Redwood, where the picker
+    reaches up to it (there the picker's top button already covers the battery icon: so before).
   - **Friends, not a race.** Up to two riders come along ("we are friends on an adventure
     ride together"): they lead a little ahead by preference but let you pass ("if I send it and get in front for a bit that is fine"), follow you a few metres behind for about ten seconds, then drift gently back in front; they wait when you stop, come back to
     you when you fall, fall off now and then themselves, and if you do not wait they get
@@ -1077,7 +1081,7 @@ ground, and `groundcover.js` stretches a scanned rock or root mat over each one.
 part of the trail profile (`rawProfile`, listed by `trailDrops`) and get a log on the lip.
 Change a shape in one place only: `land.js`.
 
-**Riding switch is just riding** (the owner: "you should be able to go just as fast backwards. That is just riding switch"). The board has no front, so `BoardSim.step` writes its speed laws for "the way I am travelling" (`sw = travelSign`, `sa = sw * v`, lean toward the way of travel drives, the other way brakes) and mirrors them: the same top speed (about 25 mph), pushback (from 22 mph) and nosedive in either direction. The old `V_REVERSE_MAX` of 3.2 m/s is gone. Pinned by `tests/physics.test.mjs` (a steered switch ride against the forward one).
+**Riding switch is just riding** (the owner: "you should be able to go just as fast backwards. That is just riding switch"). The board has no front, so `BoardSim.step` writes its speed laws for "the way I am travelling" (`sw = travelSign`, `sa = sw * v`, lean toward the way of travel drives, the other way brakes) and mirrors them: the same pushback (from 22 mph), buzz (from 25) and nosedive (30 mph, 32 downhill, 28 uphill, the grade taken along the way of travel) in either direction. The old `V_REVERSE_MAX` of 3.2 m/s is gone. Pinned by `tests/physics.test.mjs` (a steered switch ride against the forward one).
 
 **Steep drops** (the owner: "there should be some spots where the other riders come to a stop at
 and contemplate going forward because the drop is so steep. Always a fun time."; `land.js`
@@ -1189,8 +1193,9 @@ file downloaded once; friends' files start after the player's own). Things learn
 - A fallen rider is not where their board stopped. Friends go to `rider.root.position`
   (the `body` argument of `Buddy.step`) and pull up short of it; going to the board had
   them standing on the player.
-- A friend can go faster than the player's board (`V_MAX`, `ASSIST`) and its `overload` is
-  cleared every step, or it could never get back in front of a rider who did not wait.
+- A friend gets `ASSIST` on top of its motor up to `V_MAX` (12.2 m/s, 27 mph) and its `overload` is
+  cleared every step, or it could never get back in front of a rider who did not wait. The
+  player's board goes to 30 mph before the nose drops, so a player holding over 27 mph leaves them.
   Friends ignore tread rocks and roots (`sim.obstacles = false`) and their planned falls
   are a timer (`FALL_EVERY`), never near water; they still hit trees and cabins.
 - A friend gets up without a fade: `Rider.endFall(seconds)` eases every joint from where

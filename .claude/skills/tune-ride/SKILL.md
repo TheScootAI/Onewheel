@@ -77,8 +77,8 @@ never crashes. `tests/helpers.mjs` has `hitObstacle(ob, speed, pressOffset)` for
 
 The owner's numbers (2026-11-29): beep and pushback from 22 mph, haptic buzz from 25, nosedive
 at 30 on the flat, 32 down a 10% descent, 28 up a 10% climb. Full lean: 22 mph in about 3.7 s,
-25 in 4 to 8 s, 30 after a further 5 s (on a slight climb) to 30 s (dead flat: the board's limit
-there is about 31), then the nose drops 0.5 to 1 s past the nosedive speed. 45% lean cruises at
+25 in 4 to 5 s, 25 to 30 in 5.5 to 6.5 s on level going (seeded at 25 mph on six great-lake
+shores; climbs stretch it), then the nose drops about 1 s past the nosedive speed. 45% lean cruises at
 22.4 to 22.7 mph with a touch of pushback (under 0.2). Battery hardly matters: full lean is
 demand-limited (A_LEAN less PUSHBACK_CUT), not power-limited, down to about half charge; below that
 the flat tops out at 28 to 29.6 mph and only a descent takes the board to its nosedive.

@@ -24,6 +24,8 @@ export class Hud {
       this.best = Math.max(0, Number(localStorage.getItem('tf-top-speed')) || 0);
     } catch { /* ignore */ }
     this.bestPending = false; // this ride's top is over the saved best: saved (and toasted) once the peak is over
+    this.rideFrom = this.best; // the best when this ride began: no toasts at all if there was none (a first ride sets records all the time)
+    this.announced = this.best; // the last best toasted: a new toast needs half a mph more
     this.warnText = '';
     this.hintTimer = 14;
     this.showFps = false;
@@ -69,6 +71,7 @@ export class Hud {
   newRide() {
     this._commitBest();
     this.top = 0;
+    this.rideFrom = this.announced = this.best;
   }
   _speedText(v) {
     return (this.metric ? v * 3.6 : v * 2.23694).toFixed(1) + (this.metric ? ' km/h' : ' mph');
@@ -76,9 +79,12 @@ export class Hud {
   _commitBest() {
     if (!this.bestPending) return;
     this.bestPending = false;
-    // (no toast for the very first ride on this device: everything would be a record)
-    if (this.best >= 5) this.toast(`New top speed ${this._speedText(this.top)}`, 2200);
     this.best = this.top;
+    // (no toast on the very first ride on this device, where everything is a record, nor for every small gain)
+    if (this.rideFrom >= 5 && this.best >= this.announced + 0.22) {
+      this.announced = this.best;
+      this.toast(`New top speed ${this._speedText(this.best)}`, 2200);
+    }
     try {
       localStorage.setItem('tf-top-speed', this.best.toFixed(2));
     } catch { /* ignore */ }
@@ -89,7 +95,7 @@ export class Hud {
       this.top = v;
       if (v > this.best + 0.02) this.bestPending = true;
     }
-    if (this.bestPending && (sim.crashed || v < this.top - 0.9)) this._commitBest();
+    if (this.bestPending && (sim.crashed || v < this.top - 0.45)) this._commitBest();
   }
 
   /** Brief centre-screen note ("Bonk!", "0.7 s air"). */
