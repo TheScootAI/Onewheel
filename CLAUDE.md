@@ -1013,7 +1013,8 @@ And then have other onewheelers just sending it full throttle on the track and h
 as they go by us. Both coming at us and passing us sometimes." / "Add hikers as well", then kids on
 bikes, park rangers and a "Karen" hiker; `world/passersby.js` decides, `world/folk.js` is the models
 and poses, `world/traffic.js` draws; pinned by `tests/passersby.test.mjs` with
-`tests/passersby-harness.mjs`, and the shouts by `tests/chatter.test.mjs`). Nothing is downloaded.
+`tests/passersby-harness.mjs`, and the shouts and greetings by `tests/chatter.test.mjs`). Nothing is
+downloaded but their voices (eight sprites, about 0.9 MB, after the title screen: see Voices).
 - **Who** (`KINDS`): hikers (1.15 to 1.5 m/s, 1 to 3, packs, three hats, a pole sometimes; a
   quarter of the groups led by a **Karen**, `P_KAREN`: visor or sun hat, fanny pack, arms crossed,
   scolds instead of greeting), mountain bikers (5.5 to 8.5 m/s, 1 or 2), **kids on bikes** (3.2 to
