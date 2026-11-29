@@ -1,7 +1,9 @@
 // Unified rider input: keyboard, gamepad and touch all resolve to
 //   thr   -1..1  lean back .. lean forward
 //   steer -1..1  carve left .. carve right
-//   jump  true while the jump button is held (Space, gamepad A or RB, the on-screen button)
+//   jump  true while the jump button is held (Space, gamepad A or RB, the on-screen button):
+//         holding it preloads, letting go jumps (physics.js "Jumping")
+//   kick  the same throttle as thr, read by the board for the bonk boost (Redwood sends 0)
 // plus camera orbit / zoom deltas and a few one-shot actions.
 //
 // Gamepad sticks and the two on-screen touch sticks share ONE mapping, in _sticks():
@@ -170,6 +172,11 @@ export class Input {
     this.thr = clamp(o.thr, -1, 1);
     this.steer = clamp(o.steer, -1, 1);
     this.jump = jump;
+  }
+
+  /** The throttle stick's forward push for the bonk boost (physics.js "Jumping"): the throttle itself, nothing else. */
+  get kick() {
+    return this.thr;
   }
 
   takeActions() {

@@ -2,8 +2,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { BoardSim } from '../src/rider/physics.js';
-import { REDWOOD_MPH, REDWOOD_SPEED, REDWOOD_CHOICES, redwoodThrottle } from '../src/controls.js';
-import { autopilotSteer, DT, MPH } from './helpers.mjs';
+import { REDWOOD_MPH, REDWOOD_SPEED, REDWOOD_CHOICES, redwoodThrottle, redwoodInput } from '../src/controls.js';
+import { trailObstacles } from '../src/world/land.js';
+import { autopilotSteer, hitObstacle, DT, MPH } from './helpers.mjs';
 
 test('Redwood is 13 mph, well under pushback', () => {
   assert.equal(REDWOOD_MPH, 13);
@@ -52,4 +53,26 @@ test('Stop brings the board to a standstill from any picked speed', () => {
   for (let t = 0; t < 12 && !sim.crashed; t += DT) sim.step(DT, { thr: redwoodThrottle(sim.v, 0), steer: autopilotSteer(sim), jump: false });
   assert.equal(sim.crashed, false, sim.crashCause);
   assert.ok(Math.abs(sim.v) < 0.5, `still rolling at ${sim.v.toFixed(2)} m/s`);
+});
+
+test('Redwood passes steering and the jump button through, holds the speed, and never sends the bonk boost', () => {
+  const out = {};
+  // well under the picked speed its own throttle leans far forward (what the boost would read as a push) ...
+  redwoodInput(out, { thr: 1, kick: 1, steer: -0.4, jump: true }, 1, REDWOOD_SPEED);
+  assert.ok(out.thr > 0.8, `throttle ${out.thr}`);
+  assert.equal(out.kick, 0, '... but the forward push for the boost is always 0');
+  assert.equal(out.steer, -0.4);
+  assert.equal(out.jump, true);
+  assert.equal(redwoodInput(out, { thr: -1, kick: -1, steer: 0, jump: false }, REDWOOD_SPEED, REDWOOD_SPEED).thr, 0, 'the stick does not touch the speed');
+});
+
+test('in Redwood the preload and the timing of the release still make the bonk, the stick never boosts it', () => {
+  const rock = trailObstacles(0, 3000).find((o) => o.type === 'rock' && o.h > 0.15);
+  const tap = hitObstacle(rock, REDWOOD_SPEED, -0.03, { ride: 'redwood' });
+  const max = hitObstacle(rock, REDWOOD_SPEED, -0.03, { ride: 'redwood', hold: 0.7, push: 0 });
+  const late = hitObstacle(rock, REDWOOD_SPEED, 0.09, { ride: 'redwood', hold: 0.7, push: 0 });
+  assert.ok(tap.bonk > 0.8 && max.bonk > 0.8 && max.charge === 1, 'a timed release bonks, a held one is preloaded');
+  assert.ok(max.up > tap.up * 1.12 && late.up < max.up, `${tap.up.toFixed(2)} / ${max.up.toFixed(2)} / late ${late.up.toFixed(2)} m/s`);
+  assert.equal(max.boosted, false, 'pushing the stick forward does nothing in Redwood');
+  assert.equal(max.sim.crashed, false);
 });

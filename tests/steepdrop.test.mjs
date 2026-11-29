@@ -102,7 +102,7 @@ test('the profile: a level run-up, a lip, about 30 degrees for a few metres, a t
   console.log(`  steepest face ${((Math.atan(steepest) * 180) / Math.PI).toFixed(0)} degrees, gentlest ${((Math.atan(gentlest) * 180) / Math.PI).toFixed(0)}`);
 });
 
-/** Ride at `speed` straight down the trail and over the drop; `hop` presses jump at the lip. */
+/** Ride at `speed` straight down the trail and over the drop; `hop` taps jump at the lip (let go 0.3 m before it: the release is the jump). */
 function send(d, speed, hop = false) {
   const sim = new BoardSim([], d.s - 45);
   sim.obstacles = false;
@@ -114,7 +114,7 @@ function send(d, speed, hop = false) {
     r.impact = Math.max(r.impact, impact);
   };
   for (let t = 0; t < 40 && sim.z < d.end + 15 && !sim.crashed; t += DT) {
-    if (hop && pressed === null && sim.z > d.s - 0.3) pressed = t;
+    if (hop && pressed === null && sim.z > d.s - 0.3 - sim.v * 0.08) pressed = t;
     sim.step(DT, { thr: cruise(speed)(sim), steer: autopilotSteer(sim), jump: pressed !== null && t < pressed + 0.08 });
     if (sim.z > d.s && !sim.grounded) r.offGround += DT;
   }

@@ -201,7 +201,7 @@ function send(d, speed, { lean = null, hop = false, q = null } = {}) {
   };
   for (let t = 0; t < 60 && sim.z < d.end + 40 && !sim.crashed; t += DT) {
     const past = sim.z > d.s;
-    if (hop && pressed === null && sim.z > d.s - 0.3) pressed = t;
+    if (hop && pressed === null && sim.z > d.s - 0.3 - sim.v * 0.08) pressed = t; // (a tap let go 0.3 m before the lip: the release is the jump)
     // (in a rut: ride the run-up toward it, and then leave the steering alone)
     let steer = autopilotSteer(sim);
     if (q !== null) steer = past ? 0 : steerAt(sim, d, q);

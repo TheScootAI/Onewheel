@@ -427,11 +427,18 @@ Change a shape in one place only: `land.js`.
 
 **Riding switch is just riding** (the owner: "you should be able to go just as fast backwards. That is just riding switch"). `BoardSim.step` writes its speed laws for the way of travel (`sw = travelSign`) and mirrors them: the same pushback, buzz and nosedive either way. Pinned by `tests/physics.test.mjs`.
 
-**Jumping** is specified in the header of `physics.js` and pinned by `tests/jump.test.mjs`:
-a press on plain ground is a small hop; a press from 0.14 s before to 0.1 s after the wheel
-meets a rock or root is a bonk (more air for a taller obstacle and better timing); a press
-at a kicker or drop lip adds the hop, up to 0.12 s late. `input.jump` is the button's held
-state; the sim finds the press. Motor tests ride with `sim.obstacles = false`.
+**Jumping** is specified in the header of `physics.js` and pinned by `tests/jump.test.mjs`. The
+owner: "When i bonk, it should be, hold down jump to preload (the rider goes lower and lower) and then
+release jump right as i hit the rock for maximum bonk. If i also push the stick forward right at that
+moment I get an extra bonk boost." `input.jump` is the button's held state and the RELEASE is the
+jump: held on the ground it charges `sim.preload` (nothing for a tap under `PRELOAD_TAP` 0.12 s, full
+at `PRELOAD_TIME` 0.6 s; the rider crouches, `rider.js`, the board does not move), a full charge
+makes the launch `PRELOAD_GAIN` 15% bigger. A release on plain ground is a hop; from 0.14 s before
+to 0.1 s after the wheel meets a rock or root a bonk (more for a taller one and better timing; held
+through it is a knock); at a kicker or drop lip it adds the hop, up to 0.12 s late. The stick past
+`KICK_FWD` along the way of travel within `BOOST_WINDOW` 0.15 s of the release boosts a bonk
+(`input.kick`; Redwood sends 0, `redwoodInput`). `UP_MAX` caps the jump's own lift; a loaded bonk lands with
+`LAND_READY` more tolerance. Details: `docs/features/controls.md`. Motor tests ride with `sim.obstacles = false`.
 
 **Sign conventions live in one place**, the header of `physics.js`: heading =
 `(sin yaw, 0, cos yaw)`, increasing yaw turns *left* as seen from behind, board +X is the

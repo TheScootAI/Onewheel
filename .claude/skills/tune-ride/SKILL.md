@@ -25,7 +25,7 @@ GT-S doesn't happen till 22 mph"). Take such numbers as the specification.
 | Pump track (rollers, table-top, the S, the circuit) | same | `makePump()`, `pumpBuilt()`, `PUMP_RADIUS`, `CIRC_R`, `CIRC_STRAIGHT`, `CIRC_BERM` |
 | Jumps and landings | same | `MIN_AIR_SPEED`, `CRASH_IMPACT`, the gap logic in `_advance()` |
 | Hitting things | same | `CRASH_TREE` |
-| Jump, bonk, timing windows | same | `V_HOP`, `BONK_KICK`, `JUMP_EARLY`, `BONK_LATE`, `LIP_LATE`, `SCRUB`; `_jump()`, `_meet()`, `_pop()` |
+| Jump, bonk, timing windows (the release is the jump) | same | `V_HOP`, `BONK_KICK`, `JUMP_EARLY`, `BONK_LATE`, `LIP_LATE`, `SCRUB`; preload `PRELOAD_TAP`, `PRELOAD_TIME`, `PRELOAD_GAIN`; boost `KICK_FWD`, `BOOST_WINDOW`, `BOOST_UP`, `BOOST_V`; `UP_MAX`, `LAND_READY`; `_jump()`, `_meet()`, `_pop()`, `_boost()` |
 | Rocks and roots on the tread | `src/world/land.js` | `makeObstacle()` (density, sizes), `OB_SEG` |
 | Drops | same | `DROP_HEIGHT`, `DROP_PERIOD`, `DROP_CLIMB`, `dropGate()` |
 | Steep drops (fall, grade, lip, transition, how often) | same | `STEEP_GRADE`, `STEEP_LIP`, `STEEP_OUT`, `h` in `makeSteep`, `STEEP_SPACING`; followers' roll-in speed `V_ROLL` in `physics.js`; pinned by `tests/steepdrop.test.mjs` |
@@ -71,7 +71,9 @@ Units are SI (m, s, m/s). 1 m/s = 2.237 mph. Sign conventions are at the top of
 Plain hop: 1.9 m/s up, about 0.2 m and 0.35 s. Timed bonk off a 15 cm rock at 15 mph:
 3.8 m/s up, about 0.65 m and 0.65 s. A 0.8 m drop at 15 mph: 0.4 s of air by itself,
 0.65 s with a jump at the lip. Riding over a rock unprepared costs 7-12% of speed and
-never crashes. `tests/helpers.mjs` has `hitObstacle(ob, speed, pressOffset)` for measuring.
+never crashes. A full preload (held 0.6 s) makes any launch 15% bigger; a boosted bonk adds 0.3 m/s
+up and 0.8 m/s along (see `docs/features/controls.md`). `tests/helpers.mjs` has
+`hitObstacle(ob, speed, releaseOffset, { hold, push, ride })` for measuring.
 
 ## Reference: current GT-S tune
 
