@@ -188,12 +188,111 @@ export function kit(doc) {
     (ref.getParentNode() || root.listScenes()[0]).addChild(node);
     return node;
   };
+  /**
+   * Add gear that bends with the body under it (a patch on cloth, a decal): a new mesh whose
+   * every vertex takes the joints and weights of the nearest vertex of `like` (a skinned mesh
+   * node). `uv` (optional) is a flat array of texture coordinates.
+   */
+  const addLike = (name, { pos, idx, uv }, material, like) => {
+    const ref = nodeOf(like);
+    const src = ref.getMesh().listPrimitives()[0];
+    const RP = src.getAttribute('POSITION').getArray();
+    const RJ = src.getAttribute('JOINTS_0');
+    const RW = src.getAttribute('WEIGHTS_0');
+    const n = pos.length / 3;
+    const J = new Uint16Array(n * 4);
+    const W = new Float32Array(n * 4);
+    const j = [];
+    const w = [];
+    for (let i = 0; i < n; i++) {
+      let best = 0;
+      let bd = Infinity;
+      for (let k = 0; k < RP.length; k += 3) {
+        const d = (RP[k] - pos[i * 3]) ** 2 + (RP[k + 1] - pos[i * 3 + 1]) ** 2 + (RP[k + 2] - pos[i * 3 + 2]) ** 2;
+        if (d < bd) {
+          bd = d;
+          best = k / 3;
+        }
+      }
+      J.set(RJ.getElement(best, j), i * 4);
+      W.set(RW.getElement(best, w), i * 4);
+    }
+    const prim = doc
+      .createPrimitive()
+      .setAttribute('POSITION', accessor('VEC3', pos instanceof Float32Array ? pos : new Float32Array(pos)))
+      .setAttribute('NORMAL', accessor('VEC3', vertexNormals(pos, idx)))
+      .setAttribute('JOINTS_0', accessor('VEC4', J))
+      .setAttribute('WEIGHTS_0', accessor('VEC4', W))
+      .setIndices(accessor('SCALAR', idx instanceof Uint16Array ? idx : new Uint16Array(idx)))
+      .setMaterial(material);
+    if (uv) prim.setAttribute('TEXCOORD_0', accessor('VEC2', new Float32Array(uv)));
+    const node = doc.createNode(name).setMesh(doc.createMesh(name).addPrimitive(prim)).setSkin(skin);
+    node.setTranslation(ref.getTranslation()).setRotation(ref.getRotation()).setScale(ref.getScale());
+    (ref.getParentNode() || root.listScenes()[0]).addChild(node);
+    return node;
+  };
   const material = (name, rgb, { rough = 0.6, metal = 0, emissive = null, doubleSided = true } = {}) => {
     const m = doc.createMaterial(name).setBaseColorFactor([...srgb(...rgb), 1]).setRoughnessFactor(rough).setMetallicFactor(metal).setDoubleSided(doubleSided);
     if (emissive) m.setEmissiveFactor(srgb(...emissive));
     return m;
   };
-  return { root, buffer, skin, joints, jointIndex, jointPos, nodeOf, primOf, accessor, setColors, texture, jointBox, addRigid, material };
+  return { root, buffer, skin, joints, jointIndex, jointPos, nodeOf, primOf, accessor, setColors, texture, jointBox, addRigid, addLike, material };
+}
+
+/**
+ * The surface of a primitive, smoothed: near(p) gives the point and normal of the surface
+ * closest to p, a Gaussian-weighted average (width `sigma` metres) of the vertices around the
+ * nearest one. For laying straps and patches over a body without the jaggies of single vertices.
+ */
+export function surfaceOf(prim, sigma = 0.012) {
+  const P = prim.getAttribute('POSITION').getArray();
+  const N = prim.getAttribute('NORMAL').getArray();
+  return (p) => {
+    let bd = Infinity;
+    let best = 0;
+    for (let k = 0; k < P.length; k += 3) {
+      const d = (P[k] - p[0]) ** 2 + (P[k + 1] - p[1]) ** 2 + (P[k + 2] - p[2]) ** 2;
+      if (d < bd) {
+        bd = d;
+        best = k;
+      }
+    }
+    const c = [P[best], P[best + 1], P[best + 2]];
+    const sp = [0, 0, 0];
+    const sn = [0, 0, 0];
+    let sw = 0;
+    for (let k = 0; k < P.length; k += 3) {
+      const d2 = (P[k] - c[0]) ** 2 + (P[k + 1] - c[1]) ** 2 + (P[k + 2] - c[2]) ** 2;
+      if (d2 > 9 * sigma * sigma) continue;
+      const w = Math.exp(-d2 / (2 * sigma * sigma));
+      for (let i = 0; i < 3; i++) {
+        sp[i] += w * P[k + i];
+        sn[i] += w * N[k + i];
+      }
+      sw += w;
+    }
+    const l = Math.hypot(...sn) || 1;
+    return { p: sp.map((v) => v / sw), n: sn.map((v) => v / l) };
+  };
+}
+
+/** A ribbon `width` wide along `pts` (surface points) lifted `lift` along their normals `nrm`. */
+export function ribbon(pts, nrm, width, lift = 0.003) {
+  const pos = [];
+  const idx = [];
+  for (let i = 0; i < pts.length; i++) {
+    const a = pts[Math.max(0, i - 1)];
+    const b = pts[Math.min(pts.length - 1, i + 1)];
+    const t = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+    const n = nrm[i];
+    let s = [t[1] * n[2] - t[2] * n[1], t[2] * n[0] - t[0] * n[2], t[0] * n[1] - t[1] * n[0]];
+    const l = Math.hypot(...s) || 1;
+    s = s.map((v) => (v / l) * width * 0.5);
+    const c = pts[i].map((v, k) => v + n[k] * lift);
+    pos.push(...c.map((v, k) => v - s[k]), ...c.map((v, k) => v + s[k]));
+    if (i) idx.push((i - 1) * 2, i * 2, (i - 1) * 2 + 1, (i - 1) * 2 + 1, i * 2, i * 2 + 1);
+  }
+  return { pos, idx };
 }
 
 /** A texture as neutral cloth: greyscale, mean brightness `mean` (0..255). Returns raw RGB. */

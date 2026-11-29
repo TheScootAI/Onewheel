@@ -8,7 +8,8 @@
 // A rider can name a `restyle(doc)` step that changes the model before it is packed:
 // "rootbeer" is the Ready Player Me character re-dressed as the owner (tools/rider_rootbeer.mjs);
 // "bolt" is Mixamo's X Bot (Xbot.glb) repainted, "ranger" the Ready Player Me character and
-// "pixie" Michelle re-dressed (tools/rider_<name>.mjs; shared helpers in tools/rider_kit.mjs).
+// "pixie" Michelle re-dressed, "howlau" the Ready Player Me character in a friend's kit from a
+// photo (tools/rider_<name>.mjs; shared helpers in tools/rider_kit.mjs).
 // Pass rider names after the two directories to build only those.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -20,6 +21,7 @@ import { restyleAsOwner } from './rider_rootbeer.mjs';
 import { restyleAsBolt } from './rider_bolt.mjs';
 import { restyleAsRanger } from './rider_ranger.mjs';
 import { restyleAsPixie } from './rider_pixie.mjs';
+import { restyleAsHowLau } from './rider_howlau.mjs';
 
 const [src, out, ...only] = process.argv.slice(2);
 const RIDERS = {
@@ -30,6 +32,7 @@ const RIDERS = {
   bolt: { file: 'Xbot.glb', restyle: restyleAsBolt },
   ranger: { file: 'readyplayer.me.glb', restyle: restyleAsRanger },
   pixie: { file: 'Michelle.glb', restyle: restyleAsPixie },
+  howlau: { file: 'readyplayer.me.glb', restyle: restyleAsHowLau },
 };
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS);
 fs.mkdirSync(out, { recursive: true });
