@@ -694,6 +694,284 @@
    ]
   }
  },
+ "ranger": {
+  "file": "voices/ranger.mp3",
+  "lines": {
+   "otherFall": [
+    {
+     "t": 0.2,
+     "d": 2.88,
+     "text": "Whoa there, nosedive! You alright, partner?"
+    },
+    {
+     "t": 3.28,
+     "d": 2.38,
+     "text": "That's a yard sale if I ever saw one."
+    },
+    {
+     "t": 5.86,
+     "d": 1.84,
+     "text": "Dust yourself off. Float on."
+    },
+    {
+     "t": 7.9,
+     "d": 2.54,
+     "text": "Snail bail. Happens to the best of us."
+    }
+   ],
+   "otherWater": [
+    {
+     "t": 10.64,
+     "d": 2.78,
+     "text": "Well, that's a swim. Trail's over thataway."
+    }
+   ],
+   "selfFall": [
+    {
+     "t": 13.62,
+     "d": 2.26,
+     "text": "Ow. I'm alright, I'm alright."
+    },
+    {
+     "t": 16.08,
+     "d": 2.1,
+     "text": "Ate it. Should've seen that coming."
+    }
+   ],
+   "otherBonk": [
+    {
+     "t": 18.38,
+     "d": 1.24,
+     "text": "Nice bonk."
+    },
+    {
+     "t": 19.82,
+     "d": 1.54,
+     "text": "Clean bollie, partner."
+    },
+    {
+     "t": 21.56,
+     "d": 0.76,
+     "text": "Bonk!"
+    }
+   ],
+   "otherAir": [
+    {
+     "t": 22.52,
+     "d": 0.92,
+     "text": "Send it."
+    },
+    {
+     "t": 23.64,
+     "d": 1.64,
+     "text": "Now that's some air."
+    }
+   ],
+   "passed": [
+    {
+     "t": 25.48,
+     "d": 2.35,
+     "text": "Look at you go. Send it, partner."
+    },
+    {
+     "t": 28.03,
+     "d": 1.61,
+     "text": "Go on ahead, I'll follow."
+    }
+   ],
+   "chase": [
+    {
+     "t": 29.84,
+     "d": 1.54,
+     "text": "Hold up, I'm coming!"
+    }
+   ],
+   "pushback": [
+    {
+     "t": 31.58,
+     "d": 2.1,
+     "text": "Feel that pushback? Ease off."
+    }
+   ],
+   "start": [
+    {
+     "t": 33.88,
+     "d": 1.08,
+     "text": "Let's ride."
+    }
+   ],
+   "ouch": [
+    {
+     "t": 35.16,
+     "d": 0.74,
+     "text": "Oof."
+    },
+    {
+     "t": 36.1,
+     "d": 0.74,
+     "text": "Ugh."
+    }
+   ],
+   "hup": [
+    {
+     "t": 37.04,
+     "d": 0.5,
+     "text": "Hup!"
+    },
+    {
+     "t": 37.74,
+     "d": 0.7,
+     "text": "Hah!"
+    }
+   ],
+   "whoo": [
+    {
+     "t": 38.64,
+     "d": 1.1,
+     "text": "Yee-haw!"
+    }
+   ]
+  }
+ },
+ "pixie": {
+  "file": "voices/pixie.mp3",
+  "lines": {
+   "otherFall": [
+    {
+     "t": 0.2,
+     "d": 3.23,
+     "text": "Oh no, nosedive! Are you okay?!"
+    },
+    {
+     "t": 3.63,
+     "d": 2.15,
+     "text": "Yard sale! Whoopsie!"
+    },
+    {
+     "t": 5.98,
+     "d": 2.86,
+     "text": "Shake it off, float on, you've got this!"
+    },
+    {
+     "t": 9.04,
+     "d": 2.8,
+     "text": "Snail bail! It happens to everyone!"
+    }
+   ],
+   "otherWater": [
+    {
+     "t": 12.04,
+     "d": 3.02,
+     "text": "Splash! That's not the trail, silly!"
+    }
+   ],
+   "selfFall": [
+    {
+     "t": 15.26,
+     "d": 2.27,
+     "text": "Ow! I'm okay, I'm okay!"
+    },
+    {
+     "t": 17.73,
+     "d": 2.67,
+     "text": "Ate it! On purpose, totally!"
+    }
+   ],
+   "otherBonk": [
+    {
+     "t": 20.6,
+     "d": 1.32,
+     "text": "Nice bonk!"
+    },
+    {
+     "t": 22.12,
+     "d": 2.93,
+     "text": "Ooh, so clean! Bollie!"
+    },
+    {
+     "t": 25.25,
+     "d": 0.76,
+     "text": "Bonk!"
+    }
+   ],
+   "otherAir": [
+    {
+     "t": 26.21,
+     "d": 0.99,
+     "text": "Send it!"
+    },
+    {
+     "t": 27.4,
+     "d": 2.97,
+     "text": "So much air! So floaty!"
+    }
+   ],
+   "passed": [
+    {
+     "t": 30.57,
+     "d": 2.57,
+     "text": "Look at you! Go, go, go!"
+    },
+    {
+     "t": 33.34,
+     "d": 1.93,
+     "text": "Okay, you lead, speedy!"
+    }
+   ],
+   "chase": [
+    {
+     "t": 35.47,
+     "d": 1.02,
+     "text": "Wait for me!"
+    }
+   ],
+   "pushback": [
+    {
+     "t": 36.69,
+     "d": 2.43,
+     "text": "Pushback, pushback! Ease off!"
+    }
+   ],
+   "start": [
+    {
+     "t": 39.32,
+     "d": 1.22,
+     "text": "Let's float!"
+    }
+   ],
+   "ouch": [
+    {
+     "t": 40.74,
+     "d": 0.58,
+     "text": "Eep!"
+    },
+    {
+     "t": 41.52,
+     "d": 0.84,
+     "text": "Ow!"
+    }
+   ],
+   "hup": [
+    {
+     "t": 42.56,
+     "d": 0.5,
+     "text": "Hup!"
+    },
+    {
+     "t": 43.26,
+     "d": 0.76,
+     "text": "Hehe!"
+    }
+   ],
+   "whoo": [
+    {
+     "t": 44.22,
+     "d": 1.02,
+     "text": "Wheee!"
+    }
+   ]
+  }
+ },
  "mannequin": {
   "file": "voices/mannequin.mp3",
   "lines": {

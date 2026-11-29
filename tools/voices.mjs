@@ -206,7 +206,8 @@ function build(dir, name, out) {
   return { file: `voices/${name}.mp3`, lines: index };
 }
 
-const dir = process.argv[2];
+// (importing this file for SCRIPTS / EVENTS must not build anything)
+const dir = process.argv[1]?.endsWith('voices.mjs') ? process.argv[2] : null;
 if (dir) {
   const out = 'public/assets/voices';
   mkdirSync(out, { recursive: true });
