@@ -972,6 +972,145 @@
    ]
   }
  },
+ "howlau": {
+  "file": "voices/howlau.mp3",
+  "lines": {
+   "otherFall": [
+    {
+     "t": 0.2,
+     "d": 2.58,
+     "text": "Whoa, nosedive! You good, buddy?"
+    },
+    {
+     "t": 2.98,
+     "d": 1.61,
+     "text": "Ha! Yard sale!"
+    },
+    {
+     "t": 4.79,
+     "d": 1.78,
+     "text": "Shake it off, float on."
+    },
+    {
+     "t": 6.77,
+     "d": 2.16,
+     "text": "Snail bail! We've all done it."
+    }
+   ],
+   "otherWater": [
+    {
+     "t": 9.13,
+     "d": 2.41,
+     "text": "Splash! Trail's that way, my friend."
+    }
+   ],
+   "selfFall": [
+    {
+     "t": 11.74,
+     "d": 1.88,
+     "text": "Ow! All good, all good!"
+    },
+    {
+     "t": 13.82,
+     "d": 2.24,
+     "text": "Ate it. Totally meant to do that."
+    }
+   ],
+   "otherBonk": [
+    {
+     "t": 16.26,
+     "d": 1.14,
+     "text": "Nice bonk!"
+    },
+    {
+     "t": 17.6,
+     "d": 1.74,
+     "text": "Clean bollie, my man!"
+    },
+    {
+     "t": 19.54,
+     "d": 0.76,
+     "text": "Bonk!"
+    }
+   ],
+   "otherAir": [
+    {
+     "t": 20.5,
+     "d": 0.82,
+     "text": "Send it!"
+    },
+    {
+     "t": 21.52,
+     "d": 1.74,
+     "text": "Now that's some air!"
+    }
+   ],
+   "passed": [
+    {
+     "t": 23.46,
+     "d": 2.11,
+     "text": "Look at you go! Send it!"
+    },
+    {
+     "t": 25.77,
+     "d": 1.5,
+     "text": "Alright, you lead for a bit."
+    }
+   ],
+   "chase": [
+    {
+     "t": 27.47,
+     "d": 1.18,
+     "text": "Hold up, I'm coming!"
+    }
+   ],
+   "pushback": [
+    {
+     "t": 28.85,
+     "d": 2.04,
+     "text": "Pushback! Ease off the nose."
+    }
+   ],
+   "start": [
+    {
+     "t": 31.09,
+     "d": 0.94,
+     "text": "Let's float!"
+    }
+   ],
+   "ouch": [
+    {
+     "t": 32.23,
+     "d": 0.7,
+     "text": "Oof!"
+    },
+    {
+     "t": 33.13,
+     "d": 0.7,
+     "text": "Ugh!"
+    }
+   ],
+   "hup": [
+    {
+     "t": 34.03,
+     "d": 0.5,
+     "text": "Hup!"
+    },
+    {
+     "t": 34.73,
+     "d": 0.54,
+     "text": "Hah!"
+    }
+   ],
+   "whoo": [
+    {
+     "t": 35.47,
+     "d": 0.94,
+     "text": "Woo-hoo!"
+    }
+   ]
+  }
+ },
  "mannequin": {
   "file": "voices/mannequin.mp3",
   "lines": {
