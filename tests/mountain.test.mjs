@@ -147,7 +147,9 @@ test('the autopilot and the friends ride the whole mountain at any speed, slowin
       nearestTrail(player.x, player.z, nt);
       if (!zone(nt.s)) continue;
       off = Math.max(off, Math.abs(nt.d));
-      fastest = Math.max(fastest, player.v);
+      // (on the climb itself: the last 45 m at either end of the zone are ordinary trail again, whose
+      // rollers a rider now pumps for half a metre a second: see physics.js PUMP)
+      if (Math.abs(nt.s - first.s0) < first.half - 45) fastest = Math.max(fastest, player.v);
       n++;
       buddies.forEach((b, i) => {
         friendOff[i] = Math.max(friendOff[i], Math.abs(nearestTrail(b.sim.x, b.sim.z, nt).d));

@@ -75,17 +75,18 @@ const BANK_MIN_GRIP = 0.5; // turning up a slope never has less than this fracti
 const SIDE_PULL = 0.25; // fraction of g * cross that draws a rider who is not steering downhill
 // Pumping. On the down face of a roller-sized bump (its slope measured against the grade over
 // PUMP_SPAN either way, so a long descent is not one) the board gains PUMP * g * slope beyond
-// what coasting gives: with rollers 0.4 m high every 8 m that is about 0.6 m/s^2 on average,
-// which is what rolling resistance and drag take at 6 m/s. Only on tread, only on slopes a
+// what coasting gives: with rollers 0.4 m high every 7 to 8 m that is about 1.1 m/s^2 averaged over the
+// rollers, so a rider standing neutral on a circuit that is half rollers settles near 5 m/s. Not while braking (lean back). Only on tread, only on slopes a
 // roller has (a kicker's back and a drop's face are steeper), and gone by pushback speed.
-export const PUMP = 1.25;
+export const PUMP = 2.4;
 const PUMP_SPAN = 4; // m
 const PUMP_SLOPE = [0.24, 0.42]; // sine of the slope: whole below the first, nothing above the second
-const PUMP_CAP = 0.12; // the face counts for no more than this (a kicker's short back is not a long push)
-const PUMP_GRADE = [0.05, 0.1]; // ...and only on fairly level going: nothing on a grade steeper than the second (a mountain's is 0.115)
-const PUMP_FAST = 8.2; // m/s above which it fades, to nothing at V_PUSHBACK
+const PUMP_FACE = 1.2; // m either side of the wheel the face's own slope is measured over: a kicker's 1.2 m back hardly registers
+const PUMP_CAP = 0.16; // the face counts for no more than this (a kicker's short back is not a long push)
+const PUMP_GRADE = [0.09, 0.13]; // ...and not on a steep grade: fading from the first, nothing on one steeper than the second
+const PUMP_FAST = 6.8; // m/s above which it fades, to nothing at V_PUSHBACK
 
-const _g = { h: 0, d: 0, s: 0 };
+const _g = { h: 0, d: 0, s: 0, q: 0, b: 0 };
 const _hit = { nx: 0, nz: 0, depth: 0 };
 const _ob = { ob: null };
 const _water = { level: 0, depth: 0 };
@@ -274,6 +275,8 @@ export class BoardSim {
     surfaceHeight(this.x, this.z, _g);
     const ad = Math.abs(_g.d);
     this.onTrail = 1 - smoothstep(TRAIL_HALF_WIDTH - 0.05, TRAIL_HALF_WIDTH + 0.7, ad);
+    // a berm's wall is packed dirt too, up to its crest (land.js groundHeight: q is where across the berm, b its height here)
+    if (_g.q > 0 && _g.q < 1.2) this.onTrail = Math.max(this.onTrail, smoothstep(0.02, 0.1, _g.b) * (1 - smoothstep(1.05, 1.2, _g.q)));
     const sn = Math.sin(this.yaw);
     const cs = Math.cos(this.yaw);
     const e = 0.45;
@@ -336,13 +339,16 @@ export class BoardSim {
       ax = traction - G * Math.sin(this.slope);
       // pumping the down face of a roller
       this.pump = 0;
-      const down = -sw * Math.sin(this.slope); // > 0 going downhill
-      if (this.pumping && down > 0.01 && this.onTrail > 0 && sa > 1 && sa < V_PUSHBACK) {
-        const long = (surfaceHeight(this.x + sn * PUMP_SPAN, this.z + cs * PUMP_SPAN) - surfaceHeight(this.x - sn * PUMP_SPAN, this.z - cs * PUMP_SPAN)) / (2 * PUMP_SPAN);
-        const face = Math.min(down, down + sw * long); // steeper than the grade it is on, and really downhill
-        if (face > 0 && Math.abs(long) < PUMP_GRADE[1]) {
-          this.pump = PUMP * G * Math.min(face, PUMP_CAP) * (1 - smoothstep(PUMP_SLOPE[0], PUMP_SLOPE[1], face)) * (1 - smoothstep(PUMP_GRADE[0], PUMP_GRADE[1], Math.abs(long))) * this.onTrail * smoothstep(1, 2.5, sa) * (1 - smoothstep(PUMP_FAST, V_PUSHBACK, sa));
-          ax += sw * this.pump;
+      // (looked into only where the board is on a slope at all: four more samples of the ground)
+      if (this.pumping && this.onTrail > 0 && sa > 1 && sa < V_PUSHBACK && lean > -0.3 && Math.abs(hF - hB) > 0.012) {
+        const down = (-sw * (surfaceHeight(this.x + sn * PUMP_FACE, this.z + cs * PUMP_FACE) - surfaceHeight(this.x - sn * PUMP_FACE, this.z - cs * PUMP_FACE))) / (2 * PUMP_FACE); // > 0 going downhill
+        if (down > -0.1) {
+          const long = (surfaceHeight(this.x + sn * PUMP_SPAN, this.z + cs * PUMP_SPAN) - surfaceHeight(this.x - sn * PUMP_SPAN, this.z - cs * PUMP_SPAN)) / (2 * PUMP_SPAN);
+          const face = down + sw * long; // how much steeper than the grade it is on
+          if (face > 0 && Math.abs(long) < PUMP_GRADE[1]) {
+            this.pump = PUMP * G * Math.min(face, PUMP_CAP) * (1 - smoothstep(PUMP_SLOPE[0], PUMP_SLOPE[1], face)) * (1 - smoothstep(PUMP_GRADE[0], PUMP_GRADE[1], Math.abs(long))) * this.onTrail * smoothstep(-0.3, -0.05, lean) * smoothstep(1, 2.5, sa) * (1 - smoothstep(PUMP_FAST, V_PUSHBACK, sa));
+            ax += sw * this.pump;
+          }
         }
       }
       const coastG = Math.abs((1 - SLOPE_HOLD) * G * Math.sin(this.slope));

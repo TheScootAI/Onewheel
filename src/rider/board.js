@@ -198,7 +198,10 @@ export function poseBoard(board, sim) {
   board.position.set(sim.x, sim.y, sim.z);
   board.rotation.y = sim.yaw;
   // the tyre's round profile lets the deck roll a little less than the rider leans
-  tilt.rotation.set(-sim.pitch, 0, -sim.lean * 0.62, 'ZXY');
+  // ... and the board sits on the surface: on a berm's wall it is banked with it (sim.bank, +
+  // where the ground rises toward board +X, which rolls the deck the way a lean toward -X does)
+  const bank = sim.bank || 0;
+  tilt.rotation.set(-sim.pitch, 0, bank - (sim.lean + bank) * 0.62, 'ZXY');
   tilt.updateMatrix();
   wheel.rotation.x = sim.wheelAngle;
 }

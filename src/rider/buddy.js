@@ -21,7 +21,7 @@
 //   down     wiped out; stays down DOWN_TIME, then gets back on where it fell
 
 import { aimOffset, BoardSim, steerToward, trailAim, trailSpeed } from './physics.js';
-import { nearestTrail, trailAhead, trailCurvature, trailDX, trailLength, trailX, waterAt } from '../world/land.js';
+import { nearestTrail, pumpCircuitAt, trailAhead, trailCurvature, trailDX, trailLength, trailX, waterAt } from '../world/land.js';
 import { clamp, makeRng, smoothstep, wrapAngle } from '../util.js';
 
 const DOWN_TIME = 3.6; // s on the ground after a fall
@@ -40,6 +40,7 @@ const TOO_FAR = 140; // m of trail from the player: put the buddy back where it 
 
 const _b = { s: 0, d: 0 };
 const _p = { s: 0, d: 0 };
+const _w = { x: 0, z: 0 }; // where to wait while the player is in a pump circuit
 
 export class Buddy {
   /** @param index 0 or 1: sets how far ahead and which side of the tread this buddy keeps */
@@ -120,16 +121,25 @@ export class Buddy {
     let aimS; // the trail parameter to steer at
     let cut = 0; // ... and how far outward of our line to put it, so as not to cut a bend (aimOffset)
     let want; // target speed
-    if (player.crashed) {
+    // The player has ridden off into a pump track's circuit: a friend cannot follow there (it rides
+    // the trail), so it pulls up on the trail by the spur and waits until they come back out.
+    const circuit = !player.crashed && Math.abs(_p.d) > 4 ? pumpCircuitAt(player.x, player.z) : null;
+    if (circuit) {
+      _w.z = trailAhead(circuit.wait, this.lead - 5);
+      _w.x = trailX(_w.z);
+      body = _w;
+    }
+    if (player.crashed || circuit) {
       // come to them: back down the trail (or up it, if we were behind) and stop alongside
-      this.state = 'return';
+      this.state = circuit ? 'pit' : 'return';
       // (measured in metres on the ground: the trail parameter is z, which under-reads on a diagonal)
       // The fallen rider is rarely where the board stopped: go to the rider, and never over them.
       const far = Math.hypot(sim.x - body.x, sim.z - body.z);
       const along = trailLength(nearestTrail(body.x, body.z, _p).s, _b.s);
       const dir = along > 0 ? -1 : 1;
       aimS = trailAhead(_b.s, dir * 4);
-      want = far > this.stand && Math.abs(along) > 1.5 ? Math.min(V_RETURN, 0.8 + (far - this.stand) * 0.8) : 0;
+      const stand = circuit ? 0.8 : this.stand;
+      want = far > stand && Math.abs(along) > 1.5 ? Math.min(V_RETURN, 0.8 + (far - stand) * 0.8) : 0;
     } else {
       const err = gap - this.lead; // > 0: further ahead than we mean to be
       if (gap >= 1) {
@@ -175,7 +185,7 @@ export class Buddy {
     const az = aimS - dx * inv * (side + cut);
     const yawErr = wrapAngle(Math.atan2(ax - sim.x, az - sim.z) - sim.yaw);
     // waiting, but facing back down the trail (they came to help): roll round to face the way on
-    if (want === 0 && this.state !== 'return' && Math.abs(yawErr) > 0.5) want = V_TURN;
+    if (want === 0 && this.state !== 'return' && this.state !== 'pit' && Math.abs(yawErr) > 0.5) want = V_TURN;
     inp.steer = want > 0.05 || Math.abs(sim.v) > 0.3 ? steerToward(yawErr) : 0;
     // turning round is done slowly, and never carried into the water beside the trail
     want = Math.max(Math.min(want, V_TURN), want * clamp(1.35 - Math.abs(yawErr), 0.12, 1));
@@ -183,7 +193,7 @@ export class Buddy {
     this._drive(dt, want);
 
     // everybody comes off sometimes
-    if (this.state !== 'return' && sim.grounded && sim.v > 4.5) {
+    if (this.state !== 'return' && this.state !== 'pit' && sim.grounded && sim.v > 4.5) {
       this.nextFall -= dt;
       if (this.nextFall <= 0) {
         this.nextFall = this._fallIn();

@@ -15,7 +15,7 @@
 // Never mirrored. Their panel is TUT_SCALE times the warning signs' so the lettering reads.
 
 import * as THREE from 'three';
-import { groundHeight, signCollide, trailSigns, tutorialSigns } from './land.js';
+import { groundHeight, pumpSigns, signCollide, trailSigns, tutorialSigns } from './land.js';
 
 const AHEAD = 170; // m of world z either side of the camera that signs are drawn in
 const REBUILD = 8; // m the camera travels between looks at the list
@@ -40,10 +40,10 @@ const SCALE = 2;
 const CELL_W = 256 * SCALE;
 const CELL_H = 358 * SCALE;
 const ROW2 = 768; // top of the second row (the gap keeps mipmaps of one row out of the other)
-const ATLAS_W = 4 * CELL_W;
+const ATLAS_W = 5 * CELL_W; // (the fifth column holds the pump track's sign, in the second row)
 const ATLAS_H = 1536;
 const KINDS = ['sharp-right', 'sharp-left', 'hairpin-right', 'hairpin-left'];
-const TUT_KINDS = ['tut-lean', 'tut-steer', 'tut-jump', 'tut-bonk'];
+const TUT_KINDS = ['tut-lean', 'tut-steer', 'tut-jump', 'tut-bonk', 'pump'];
 const FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif';
 // what each tutorial sign says: a word, then short lines (each is shrunk to fit if it must)
 const TUT_TEXT = {
@@ -51,6 +51,7 @@ const TUT_TEXT = {
   'tut-steer': ['STEER', 'LEFT / RIGHT', 'R STICK \u00b7 A D'],
   'tut-jump': ['JUMP', 'TAP TO HOP', 'BUTTON \u00b7 SPACE'],
   'tut-bonk': ['BONK', 'PRESS JUMP', 'AS YOU HIT', 'A ROCK OR ROOT'],
+  pump: ['PUMP', 'TRACK', 'ROLLERS \u00b7 BERMS', 'LAP THE LOOP'],
 };
 const BROWN = '#633f20';
 const WHITE = '#f4f1e8';
@@ -108,6 +109,23 @@ function paintTutorial(g, kind) {
     g.stroke();
     arrowHead(g, 0, -48, -Math.PI / 2, 20);
     arrowHead(g, 0, 48, Math.PI / 2, 20);
+  } else if (kind === 'pump') {
+    // three rollers and the line a rider takes over them
+    g.lineCap = 'round';
+    g.lineWidth = 9;
+    g.beginPath();
+    g.moveTo(-48, 26);
+    for (let x = -48; x <= 48; x += 4) g.lineTo(x, 26 - 17 * (1 - Math.cos(((x + 48) / 32) * 2 * Math.PI)));
+    g.stroke();
+    g.lineWidth = 5;
+    g.beginPath();
+    g.moveTo(-48, 42);
+    g.lineTo(48, 42);
+    g.stroke();
+    g.beginPath();
+    g.arc(-14, -30, 8, 0, Math.PI * 2);
+    g.fill();
+    g.lineCap = 'butt';
   } else if (kind === 'tut-steer') {
     // left and right
     g.beginPath();
@@ -157,7 +175,19 @@ function paintTutorial(g, kind) {
   }
   g.restore();
   // the words: a bold title nearly the width of the panel, then the lines under it
-  const [title, ...lines] = TUT_TEXT[kind];
+  let [title, ...lines] = TUT_TEXT[kind];
+  if (kind === 'pump') {
+    // two words of title: PUMP over TRACK
+    g.textAlign = 'center';
+    g.textBaseline = 'alphabetic';
+    g.font = `800 52px ${FONT}`;
+    g.fillText('PUMP', 128, 208);
+    g.fillText('TRACK', 128, 256);
+    g.font = `800 22px ${FONT}`;
+    g.fillText(lines[1], 128, 290);
+    g.fillText(lines[2], 128, 318);
+    return;
+  }
   g.textAlign = 'center';
   g.textBaseline = 'alphabetic';
   const fit = (text, px, y, maxW) => {
@@ -351,6 +381,7 @@ export class Signs {
     this.near.length = 0;
     trailSigns(z - AHEAD, z + AHEAD, this.near);
     if (z - AHEAD < 200) for (const g of tutorialSigns()) if (g.s >= z - AHEAD && g.s < z + AHEAD) this.near.push(g); // the ones by the start line
+    pumpSigns(z - AHEAD, z + AHEAD, this.near); // a pump track's, at its run-in
     const meshes = [this.posts, ...Object.values(this.faces)];
     for (const mesh of meshes) mesh.count = 0;
     for (const g of this.near) {
