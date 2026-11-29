@@ -98,6 +98,13 @@ Recipes:
   sharp right-hander's at `s=645`, hairpins' at `851` (right) and `928` (left). `?z=632` and
   `?z=845` put the rider about 13 m before one (`t.run(1.2, { speed: 6 })`); `t.signs.near`
   is what is being drawn. A metre of `z` is 2.5 m of trail on the mountain.
+- **Landmarks**: `L.trailLandmarks(z0, z1)` lists them (`type`, `s`, `x`, `z`, `y`, `dist`); `L.landmarkAt(j)`
+  is the one in half slot j (1 water tower s 269, 2 barn 508, 4 TV tower 1003, 7 power line 1835,
+  9 fire lookout 2336, 11 turbines 2850). Ride up to one with
+  `const lm = L.landmarkAt(4); t.sim.reset(L.trailAhead(lm.s, -60)); t.chase.snap(t.sim); t.run(1.5, { speed: 6 })`:
+  tall ones only fit in the picture from 40 m and more back. The TV tower from afar: `?z=400`
+  (the first meadow, 620 m off). `t.landmarks.near` is what is drawn now; `t.landmarks.group.visible = false`
+  for a before / after of draw calls. The red lights blink on game time (`t.run` advances it).
 - **Tutorial signs**: `L.tutorialSigns()` (LEAN, STEER, JUMP, BONK, 32 m of trail apart: see `L.tutorialSigns()[i].s`); start a run
   about 8 m before a sign (`?z=<s - 8>`) and `t.run(0.6, { speed: 2.5 })` to see it from the chase
   camera. `L.tutorialRock()` is the rock the BONK sign is for (the fourth on the tread, s 114.9).
@@ -107,7 +114,7 @@ Recipes:
   `const L = await import('/src/world/land.js')` gives `L.trailObstacles(z0, z1)` and
   `L.trailDrops(z0, z1)`. `t.run(s, { input: { thr, steer, jump } })` or
   `{ jump: (sim, t) => bool }` presses the jump button.
-- **Useful places**: `z=0` aspen grove, `z=300` aspens in a carve, `z=700` leaf litter,
+- **Useful places**: `z=0` aspen grove, `z=300` the first water tower's clearing (open ground from about 175 to 365), `z=700` leaf litter,
   `z=1560` pine stand, `z=1600` meadow with flowers.
 - **Culling and buffer sizes** (after touching `forest.js` / `groundcover.js` update code or
   draw ranges): `node tools/cullcheck.cjs high` must report `missingOnScreen: 0` and no

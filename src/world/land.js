@@ -696,6 +696,7 @@ export function groundHeight(x, z, out) {
   // a cabin stands on a level pad at the height of the tread
   const cd = cabinDistance(x, z);
   if (cd < 11) h += (placeNear(z).level - h) * (1 - smoothstep(5.5, 11, cd));
+  h = landmarkPad(x, z, h); // and so does a landmark, at the height of its own ground
   // water: the bed slopes down from the shore and the bank up from it; ground that would
   // lie below the surface nearby is built up into a rim the land falls away from gently,
   // so the water always sits in a basin
@@ -1038,6 +1039,488 @@ export function signCollide(x, z, radius, out) {
   return null;
 }
 
+// --- Landmarks -------------------------------------------------------------------------
+// Things people built that you can see from a long way off (the owner: "Some more things like
+// a tv tower, etc as well"). One stands in every half slot of the place rotation that has
+// room for it:
+//   on a mountain's crest          a TV tower (the showpiece: a guyed lattice mast in a fenced compound)
+//   in a meadow                    a red barn with a silo and a paddock
+//   between stream and lake        a power line crossing the trail (lattice pylons, a cut through the forest)
+//   between lake and cabin         a fire lookout (a cab on timber legs, stairs up through them)
+//   between cabin and river        wind turbines on the higher ground to one side
+//   between river and meadow       an old water tower on stilts (also at 260 m, before the first meadow)
+// The two gaps beside a mountain stay empty: its zone fills its slot. Like a place, a landmark
+// is a record of numbers that everything reads: groundHeight levels its pad, treeDensity
+// clears round it, landmarkCollide is what a board runs into, world/landmarks.js draws it.
+// Rules: nothing nearer the centre line than LANDMARK_CLEAR, a pad's influence ends before the
+// tread (the riding surface is untouched), never in water, a cabin's yard, a lookout or the
+// first LANDMARK_START metres (the tutorial signs).
+export const LANDMARK_PERIOD = PLACE_PERIOD / 2; // half slots: even = the place itself, odd = the gap after it
+export const LANDMARK_START = 150; // world z before which no part of a landmark stands
+export const LANDMARK_CLEAR = 3; // m from the centre line to the nearest solid part of any landmark
+const GAP_LANDMARK = [null, null, 'powerline', 'firetower', 'turbines', 'watertower']; // by the place before the gap (PLACE_ORDER)
+export const TV_HEIGHT = 154; // mast and antenna, above its pad
+const landmarks = new Map();
+const _lnt = { s: 0, d: 0 };
+let siting = 0;
+
+/** How much the ground varies over a disc of radius r about (x, z). */
+function groundSpread(x, z, r) {
+  let lo = Infinity;
+  let hi = -Infinity;
+  for (const k of [0.5, 1]) {
+    for (let a = 0; a < 8; a++) {
+      const h = groundHeight(x + Math.cos(a * 0.7854 + k) * r * k, z + Math.sin(a * 0.7854 + k) * r * k);
+      lo = Math.min(lo, h);
+      hi = Math.max(hi, h);
+    }
+  }
+  return hi - lo;
+}
+/** May something of radius r stand at (x, z)? Not near water, a cabin, a mountain (unless told) or the start. */
+function landmarkRoom(x, z, r, onMountain = false) {
+  if (z - r < LANDMARK_START) return false;
+  if (waterAt(x, z) < r + 5 || cabinDistance(x, z) < r + 16) return false;
+  return onMountain || (!mountainAt(z - r) && !mountainAt(z + r));
+}
+/** A spot `d` metres to the +x side of the trail at parameter s, facing the trail; or null if it will not do. */
+function landmarkSite(s, d, r, spread) {
+  const dx = trailDX(s);
+  const inv = 1 / Math.sqrt(1 + dx * dx);
+  const x = trailX(s) + inv * d;
+  const z = s - dx * inv * d;
+  nearestTrail(x, z, _lnt);
+  if (Math.abs(Math.abs(_lnt.d) - Math.abs(d)) > 1.5) return null; // the trail comes closer somewhere else
+  if (!landmarkRoom(x, z, r) || groundSpread(x, z, r) > spread) return null;
+  return { s: _lnt.s, x, z, y: groundHeight(x, z), yaw: Math.atan2(trailX(_lnt.s) - x, _lnt.s - z), side: Math.sign(d), dist: Math.abs(_lnt.d) };
+}
+/** Local (lx to the right, lz toward the trail) to world, for a record with x, z, yaw. */
+export function landmarkPoint(lm, lx, lz, out = [0, 0]) {
+  const c = Math.cos(lm.yaw);
+  const s = Math.sin(lm.yaw);
+  out[0] = lm.x + lx * c + lz * s;
+  out[1] = lm.z - lx * s + lz * c;
+  return out;
+}
+const lmCircle = (lm, lx, lz, r) => {
+  const [x, z] = landmarkPoint(lm, lx, lz);
+  lm.solids.push({ x, z, r });
+};
+const lmBox = (lm, lx, lz, hw, hd) => {
+  const [x, z] = landmarkPoint(lm, lx, lz);
+  lm.solids.push({ x, z, hw, hd, yaw: lm.yaw });
+};
+
+/** How far a solid (a circle, or a box sampled along its edges) stands from the trail's centre line. */
+export function solidClearance(o) {
+  if (o.r !== undefined) return Math.abs(nearestTrail(o.x, o.z, _lnt).d) - o.r;
+  const sn = Math.sin(o.yaw);
+  const cs = Math.cos(o.yaw);
+  let best = Infinity;
+  for (let a = -1; a <= 1; a += 0.25) {
+    for (const [lx, lz] of [[a * o.hw, -o.hd], [a * o.hw, o.hd], [-o.hw, a * o.hd], [o.hw, a * o.hd]]) {
+      best = Math.min(best, Math.abs(nearestTrail(o.x + lx * cs + lz * sn, o.z - lx * sn + lz * cs, _lnt).d));
+    }
+  }
+  return best;
+}
+
+function makeLandmark(j) {
+  if (j < 1) return null;
+  const k = j >> 1;
+  const rng = makeRng(hash2i(j, 9151, SEED));
+  const place = placeAt(k);
+  let lm = null;
+  if (j % 2 === 0) {
+    if (!place) return null;
+    if (place.type === 'mountain') lm = makeTvTower(place, rng);
+    else if (place.type === 'meadow') {
+      // a barn out in the field, its doors toward the trail
+      const side = rng() < 0.5 ? -1 : 1;
+      const along = (rng() - 0.5) * place.half * 0.5;
+      const off = 27 + rng() * 7;
+      for (const [sd, sl] of [[side, 0], [-side, 0], [side, 20], [-side, 20], [side, -20], [-side, -20]]) {
+        if ((lm = landmarkSite(place.s0 + along + sl, sd * off, 13, 3))) break;
+      }
+      if (lm) {
+        lm.type = 'barn';
+        lm.height = 9.4;
+        lm.w = 8; // across the front
+        lm.d = 12; // front to back
+        lm.silo = { lx: -(lm.w / 2 + 2.3), lz: -2.5, r: 1.7, h: 11.5 };
+        lm.paddock = { x0: lm.w / 2, x1: lm.w / 2 + 11, z0: -lm.d / 2, z1: lm.d / 2 - 1 }; // a rail fence on three sides, the barn's wall the fourth
+        lm.pad = [10, 17];
+        lm.clear = [{ x: lm.x, z: lm.z, r: 15, soft: 8 }];
+        lm.solids = [];
+        lmBox(lm, 0, 0, lm.w / 2 + 0.1, lm.d / 2 + 0.1);
+        lmCircle(lm, lm.silo.lx, lm.silo.lz, lm.silo.r);
+        const p = lm.paddock;
+        lmBox(lm, (p.x0 + p.x1) / 2, p.z0, (p.x1 - p.x0) / 2, 0.08);
+        lmBox(lm, (p.x0 + p.x1) / 2, p.z1, (p.x1 - p.x0) / 2, 0.08);
+        lmBox(lm, p.x1, (p.z0 + p.z1) / 2, 0.08, (p.z1 - p.z0) / 2);
+      }
+    }
+  } else {
+    const type = GAP_LANDMARK[(((k - 1) % 6) + 6) % 6];
+    if (!type) return null;
+    const s = (j * LANDMARK_PERIOD) + (rng() - 0.5) * 40;
+    const side = rng() < 0.5 ? -1 : 1;
+    if (type === 'powerline') lm = makePowerLine(s, side, rng);
+    else if (type === 'turbines') lm = makeTurbines(s, rng);
+    else {
+      const off = 19 + rng() * 4;
+      for (const sl of [0, 15, -15, 30, -30, 45, -45, 60, -60]) {
+        for (const sd of [side, -side]) if ((lm = landmarkSite(s + sl, sd * off, 8, 2.2))) break;
+        if (lm) break;
+      }
+      if (lm) {
+        lm.type = type;
+        lm.pad = [4.6, 8];
+        lm.clear = [{ x: lm.x, z: lm.z, r: 14, soft: 10 }];
+        // ...and open ground along the trail either way: a tower 18 m tall fits in the picture
+        // from 60 m back, not from beside it, and the forest would hide it until then
+        lm.field = { s: lm.s, side: lm.side, half: 60, ramp: 35, d0: -7, d1: lm.dist + 12 };
+        lm.reach = 110;
+        lm.solids = [];
+        if (type === 'firetower') {
+          lm.height = 19.5;
+          lm.floor = 13; // the cab's floor
+          lm.foot = 2.8; // half the spacing of the legs at the ground...
+          lm.neck = 1.9; // ...and under the cab
+          for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) lmCircle(lm, a * lm.foot, b * lm.foot, 0.2);
+        } else {
+          lm.height = 17.5;
+          lm.floor = 10.5; // the underside of the tank
+          lm.ring = 2.5; // radius of the ring of six legs
+          lm.tank = 2.9; // radius of the tank
+          for (let i = 0; i < 6; i++) lmCircle(lm, Math.cos((i * Math.PI) / 3) * lm.ring, Math.sin((i * Math.PI) / 3) * lm.ring, 0.18);
+          lmCircle(lm, 0, 0, 0.2);
+        }
+      }
+    }
+  }
+  if (!lm) return null;
+  lm.j = j;
+  lm.reach = lm.reach || 26; // nothing of it (pad, clearing, solids) lies further than this from (x, z)
+  // nothing solid may stand on or beside the tread, whatever the layout did
+  for (const o of lm.solids) if (solidClearance(o) < LANDMARK_CLEAR) return null;
+  return lm;
+}
+
+/** The TV tower on a mountain: on the level crest, beside the tread, well away from the lookout. */
+function makeTvTower(p, rng) {
+  // the flattest spot on the crest that is 17 to 19 m from the tread and out of the lookout's way
+  let best = null;
+  for (let dz = -24; dz <= 24; dz += 3) {
+    for (let x = p.xc - 111; x <= p.xc + 111; x += 3) {
+      const z = p.s0 + dz;
+      const d = Math.abs(nearestTrail(x, z, _lnt).d);
+      if (d < 17 || d > 19 || Math.hypot(x - p.lx, z - p.lz) < 55) continue;
+      const spread = groundSpread(x, z, 13);
+      if (!best || spread < best.spread) best = { x, z, spread, s: _lnt.s, dist: d };
+    }
+  }
+  if (!best || best.spread > 2.5) return null;
+  const lm = { type: 'tvtower', s: best.s, x: best.x, z: best.z, y: groundHeight(best.x, best.z), dist: best.dist, side: Math.sign(best.x - trailX(best.s)) || 1 };
+  lm.yaw = Math.atan2(trailX(lm.s) - lm.x, lm.s - lm.z);
+  lm.height = TV_HEIGHT;
+  lm.mast = 140; // the lattice; the antenna stands on it
+  lm.half = 8; // the fenced compound, a square about the mast
+  lm.hut = { lx: 4.3, lz: -3.6, hw: 1.7, hd: 2.3, h: 2.7 };
+  lm.pad = [11.6, 14.6];
+  lm.clear = [{ x: lm.x, z: lm.z, r: 13, soft: 5 }];
+  lm.solids = [];
+  lmBox(lm, 0, lm.half, lm.half, 0.08);
+  lmBox(lm, 0, -lm.half, lm.half, 0.08);
+  lmBox(lm, lm.half, 0, 0.08, lm.half);
+  lmBox(lm, -lm.half, 0, 0.08, lm.half);
+  lmCircle(lm, 0, 0, 1.6);
+  lmBox(lm, lm.hut.lx, lm.hut.lz, lm.hut.hw, lm.hut.hd);
+  // Guy wires: three levels to three anchors 120 degrees apart, turned so that no anchor
+  // stands near a leg of the trail (the switchbacks pass on several sides).
+  lm.guyLevels = [45, 90, 132];
+  let room = -1;
+  for (let i = 0; i < 12; i++) {
+    const t = (i * Math.PI) / 18;
+    const set = [];
+    let near = Infinity;
+    for (let g = 0; g < 3; g++) {
+      // each anchor may step a little aside or in or out to find room
+      let pick = null;
+      for (const R of [52, 45, 59]) {
+        for (const w of [0, 0.2, -0.2]) {
+          const a = t + w + (g * 2 * Math.PI) / 3;
+          const x = lm.x + Math.cos(a) * R;
+          const z = lm.z + Math.sin(a) * R;
+          const d = Math.min(8, Math.abs(nearestTrail(x, z, _lnt).d));
+          if (!pick || d > pick.d) pick = { x, z, d };
+        }
+      }
+      near = Math.min(near, pick.d);
+      set.push(pick);
+    }
+    if (near > room) {
+      room = near;
+      lm.anchors = set;
+    }
+  }
+  for (const a of lm.anchors) {
+    a.y = groundHeight(a.x, a.z);
+    lm.solids.push({ x: a.x, z: a.z, r: 0.7 });
+  }
+  lm.reach = 62;
+  return lm;
+}
+
+const PYLON_SPAN = 125;
+/**
+ * A power line crossing the trail: four pylons on a straight line and the cut through the
+ * forest under it. The line is laid through two points: where it crosses the tread, and a
+ * pylon standing `off` metres beside the trail `ahead` metres further on. So it crosses at a
+ * slant, the tread runs in the cut for 60 m or so, and a rider looks along the cut at a pylon
+ * beside the trail ahead with the wires swooping over. (Square on, the cut was a gap passed
+ * in two seconds with the pylons out of the picture; laid at a set angle to the trail's
+ * bearing at the crossing it was no better, because that bearing swings 20 degrees either
+ * way with the trail's wiggles.)
+ */
+function makePowerLine(s, side, rng) {
+  const off0 = 21 + rng() * 5;
+  for (const [sd, ahead, off, sl] of [[side, 40, off0, 0], [-side, 40, off0, 0], [side, 40, off0, 30], [-side, 40, off0, 30], [side, 40, off0, -30], [-side, 40, off0, -30], [side, 30, 30, 0], [-side, 30, 30, 0], [side, 25, 38, 0], [-side, 25, 38, 0], [side, 25, 38, 30], [-side, 25, 38, -30]]) {
+    const cx = trailX(s + sl);
+    const cz = s + sl;
+    const sp = alongTrail(cz, ahead);
+    const dxp = trailDX(sp);
+    const inv = 1 / Math.sqrt(1 + dxp * dxp);
+    const px = trailX(sp) + inv * sd * off;
+    const pz = sp - dxp * inv * sd * off;
+    const near = Math.hypot(px - cx, pz - cz); // along the line from the crossing to the pylon ahead
+    const h = Math.atan2(px - cx, pz - cz);
+    const ux = Math.sin(h);
+    const uz = Math.cos(h);
+    const pylons = [];
+    let ok = true;
+    for (let i = -2; i <= 1 && ok; i++) {
+      const t = near + i * PYLON_SPAN;
+      const x = cx + ux * t;
+      const z = cz + uz * t;
+      ok = landmarkRoom(x, z, 5) && Math.abs(nearestTrail(x, z, _lnt).d) > 14;
+      pylons.push({ x, z, y: groundHeight(x, z), t });
+    }
+    if (!ok) continue;
+    const lm = { type: 'powerline', s: cz, x: cx, z: cz, y: groundHeight(cx, cz), yaw: h, side: sd, height: 31 };
+    lm.dist = Math.abs(nearestTrail(pylons[2].x, pylons[2].z, _lnt).d); // the pylon just ahead of the crossing
+    lm.pylons = pylons;
+    lm.line = { x: cx, z: cz, ux, uz, t0: pylons[0].t, t1: pylons[pylons.length - 1].t };
+    // each span sags as far as the ground under it allows
+    lm.arms = [[20.5, 6.4], [25, 5]]; // cross-arms: height above the pylon's foot, half length
+    lm.hang = 1.3; // the insulators hang this far below an arm
+    lm.sags = [];
+    for (let i = 0; i + 1 < pylons.length; i++) {
+      const p = pylons[i];
+      const q = pylons[i + 1];
+      let sag = 6.5;
+      for (let u = 0.1; u < 0.95; u += 0.1) {
+        const top = p.y + (q.y - p.y) * u + lm.arms[0][0] - lm.hang;
+        const room = top - groundHeight(p.x + (q.x - p.x) * u, p.z + (q.z - p.z) * u) - 9; // keep 9 m clear
+        sag = Math.min(sag, Math.max(1, room / (4 * u * (1 - u))));
+      }
+      lm.sags.push(sag);
+    }
+    lm.clear = pylons.map((p) => ({ x: p.x, z: p.z, r: 5, soft: 4 }));
+    lm.cut = [14, 24]; // the cut through the forest under the line: bare within the first, whole forest beyond the second
+    lm.solids = [];
+    for (const p of pylons) for (const [e, f] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) lm.solids.push({ x: p.x + (uz * e + ux * f) * 2.9, z: p.z + (-ux * e + uz * f) * 2.9, r: 0.25 });
+    lm.reach = 2 * PYLON_SPAN + near + 25;
+    return lm;
+  }
+  return null;
+}
+/** Height of a conductor above the foot line of span i at fraction u along it: arm is an entry of lm.arms. */
+export function powerLineHeight(lm, i, u, arm = lm.arms[0]) {
+  const p = lm.pylons[i];
+  const q = lm.pylons[i + 1];
+  return p.y + (q.y - p.y) * u + arm[0] - lm.hang - 4 * lm.sags[i] * u * (1 - u);
+}
+
+/**
+ * Three wind turbines in a row along the trail, on the higher ground to one side of it, and
+ * the open hillside they stand on: the forest is cleared from the trail out past the masts
+ * (lm.field), or nobody riding by would ever see them.
+ */
+function makeTurbines(s, rng) {
+  const mean = (sd) => baseHeight(trailX(s) + sd * 75, s) + baseHeight(trailX(s - 80) + sd * 75, s - 80) + baseHeight(trailX(s + 80) + sd * 75, s + 80);
+  const side = mean(1) >= mean(-1) ? 1 : -1;
+  const masts = [];
+  let far = 0;
+  for (const dz of [-92, 0, 92]) {
+    const z = s + dz + (rng() - 0.5) * 16;
+    const off = 52 + rng() * 20;
+    const x = trailX(z) + side * off * Math.sqrt(1 + trailDX(z) * trailDX(z));
+    const spin = 0.5 + rng() * 0.25; // radians a second
+    const phase = rng() * 6.283;
+    const turn = (rng() - 0.5) * 0.3; // each faces the wind a little differently
+    if (!landmarkRoom(x, z, 8) || Math.abs(nearestTrail(x, z, _lnt).d) < 40) continue;
+    far = Math.max(far, off);
+    masts.push({ x, z, y: groundHeight(x, z), spin, phase, turn });
+  }
+  if (masts.length < 2) return null;
+  const mid = masts[masts.length >> 1];
+  const lm = { type: 'turbines', s, x: mid.x, z: mid.z, y: mid.y, yaw: 0, side, dist: Math.abs(nearestTrail(mid.x, mid.z, _lnt).d), height: 68 };
+  lm.masts = masts;
+  lm.hub = 46;
+  lm.blade = 22;
+  lm.clear = masts.map((m) => ({ x: m.x, z: m.z, r: 6, soft: 6 }));
+  lm.field = { s, side, half: 125, ramp: 40, d0: -16, d1: far + 26 }; // open ground: along the trail, and from a little across it out past the masts
+  lm.solids = masts.map((m) => ({ x: m.x, z: m.z, r: 1.9 }));
+  lm.reach = 215;
+  return lm;
+}
+
+/** The landmark of half slot j (see LANDMARK_PERIOD), or null. Read-only. */
+export function landmarkAt(j) {
+  let lm = landmarks.get(j);
+  if (lm === undefined) {
+    landmarks.set(j, null); // (while it is being sited the ground is the ground without it)
+    siting++;
+    lm = makeLandmark(j);
+    siting--;
+    landmarks.set(j, lm);
+    if (landmarks.size > 48) landmarks.delete(landmarks.keys().next().value);
+  }
+  return lm;
+}
+/**
+ * Every landmark standing at trail parameters in [s0, s1), in order: { j, type ('tvtower' |
+ * 'barn' | 'powerline' | 'firetower' | 'turbines' | 'watertower'), s (the trail parameter it
+ * stands beside), x, z, y (its foot), yaw (its front looks along (sin yaw, cos yaw), at the
+ * trail), side, dist (m from the centre line), height, solids, ... }.
+ */
+export function trailLandmarks(s0, s1, out = []) {
+  for (let j = Math.max(1, Math.floor(s0 / LANDMARK_PERIOD) - 1); (j - 1) * LANDMARK_PERIOD < s1; j++) {
+    const lm = landmarkAt(j);
+    if (lm && lm.s >= s0 && lm.s < s1) out.push(lm);
+  }
+  return out;
+}
+/** The ground with a landmark's pad levelled into it (called by groundHeight). */
+function landmarkPad(x, z, h) {
+  const j = Math.floor(z / LANDMARK_PERIOD);
+  for (let i = j; i <= j + 1; i++) {
+    // (while one is being sited no other is: siting samples the ground, and each would site the
+    // next for ever. Pads are far too far apart for one to lie under another's samples.)
+    let lm = landmarks.get(i);
+    if (lm === undefined && !siting) lm = landmarkAt(i);
+    if (!lm || !lm.pad) continue;
+    const ex = x - lm.x;
+    const ez = z - lm.z;
+    const r1 = lm.pad[1];
+    if (ex > r1 || ex < -r1 || ez > r1 || ez < -r1) continue;
+    h += (lm.y - h) * (1 - smoothstep(lm.pad[0], r1, Math.sqrt(ex * ex + ez * ez)));
+  }
+  return h;
+}
+/** 0 where a landmark keeps the ground clear of trees (its yard, a power line's cut), 1 away from them all. */
+export function landmarkOpen(x, z) {
+  let open = 1;
+  if (z < LANDMARK_START) return 1; // the start is as it was
+  const j = Math.floor(z / LANDMARK_PERIOD);
+  for (let i = j; i <= j + 1; i++) {
+    const lm = landmarkAt(i);
+    if (!lm) continue;
+    const ex = x - lm.x;
+    const ez = z - lm.z;
+    if (ex * ex + ez * ez > (lm.reach + 20) * (lm.reach + 20)) continue;
+    for (const c of lm.clear) open = Math.min(open, smoothstep(c.r, c.r + c.soft, Math.hypot(x - c.x, z - c.z)));
+    if (lm.cut) {
+      const l = lm.line;
+      const t = (x - l.x) * l.ux + (z - l.z) * l.uz;
+      if (t > l.t0 - 10 && t < l.t1 + 10) open = Math.min(open, smoothstep(lm.cut[0], lm.cut[1], Math.abs((x - l.x) * l.uz - (z - l.z) * l.ux)));
+    }
+    if (lm.field) {
+      const f = lm.field;
+      const along = win(z, f.s, f.half, f.ramp);
+      if (along > 0) {
+        const d = offTrail(x, z) * f.side;
+        open = Math.min(open, 1 - along * smoothstep(f.d0 - 14, f.d0, d) * (1 - smoothstep(f.d1, f.d1 + 22, d)));
+      }
+    }
+  }
+  return open;
+}
+/** Distance from (x, z) to the nearest solid part of a landmark (negative inside one; Infinity if none is about). */
+export function landmarkDistance(x, z) {
+  let best = Infinity;
+  const j = Math.floor(z / LANDMARK_PERIOD);
+  for (let i = j; i <= j + 1; i++) {
+    const lm = landmarkAt(i);
+    if (!lm) continue;
+    const ex = x - lm.x;
+    const ez = z - lm.z;
+    if (ex * ex + ez * ez > (lm.reach + 20) * (lm.reach + 20)) continue;
+    if (lm.pad) best = Math.min(best, Math.sqrt(ex * ex + ez * ez) - lm.pad[0]); // nothing grows on a pad
+    for (const o of lm.solids) {
+      if (o.r !== undefined) best = Math.min(best, Math.hypot(x - o.x, z - o.z) - o.r);
+      else {
+        const sn = Math.sin(o.yaw);
+        const cs = Math.cos(o.yaw);
+        const lx = Math.abs((x - o.x) * cs - (z - o.z) * sn) - o.hw;
+        const lz = Math.abs((x - o.x) * sn + (z - o.z) * cs) - o.hd;
+        best = Math.min(best, lx > 0 && lz > 0 ? Math.hypot(lx, lz) : Math.max(lx, lz));
+      }
+    }
+  }
+  return best;
+}
+/**
+ * A landmark's solid parts (walls, fences, legs, masts) as something to run into: same
+ * contract as Forest.collide (null, or `out` filled with the outward normal and depth of the
+ * deepest hit for a circle at (x, z)).
+ */
+export function landmarkCollide(x, z, radius, out) {
+  let hit = null;
+  const j = Math.floor(z / LANDMARK_PERIOD);
+  for (let i = j; i <= j + 1; i++) {
+    const lm = landmarkAt(i);
+    if (!lm) continue;
+    const ex = x - lm.x;
+    const ez = z - lm.z;
+    if (ex * ex + ez * ez > (lm.reach + 2) * (lm.reach + 2)) continue;
+    for (const o of lm.solids) {
+      const dx = x - o.x;
+      const dz = z - o.z;
+      if (o.r !== undefined) {
+        const rr = radius + o.r;
+        const d2 = dx * dx + dz * dz;
+        if (d2 >= rr * rr) continue;
+        const d = Math.sqrt(d2) || 1e-6;
+        if (hit && rr - d <= out.depth) continue;
+        out.nx = dx / d;
+        out.nz = dz / d;
+        out.depth = rr - d;
+        hit = out;
+      } else {
+        // into the box's frame, and out through its nearest wall (as a cabin's)
+        const sn = Math.sin(o.yaw);
+        const cs = Math.cos(o.yaw);
+        const lx = dx * cs - dz * sn;
+        const lz = dx * sn + dz * cs;
+        const px = o.hw + radius - Math.abs(lx);
+        const pz = o.hd + radius - Math.abs(lz);
+        if (px <= 0 || pz <= 0) continue;
+        const depth = Math.min(px, pz);
+        if (hit && depth <= out.depth) continue;
+        const nxl = px < pz ? Math.sign(lx) || 1 : 0;
+        const nzl = px < pz ? 0 : Math.sign(lz) || 1;
+        out.nx = nxl * cs + nzl * sn;
+        out.nz = -nxl * sn + nzl * cs;
+        out.depth = depth;
+        hit = out;
+      }
+    }
+  }
+  return hit;
+}
+
 // --- Vegetation fields ------------------------------------------------------------
 
 /** -1..1: negative = conifer stands, positive = broadleaf / aspen groves. */
@@ -1046,6 +1529,10 @@ export function biome(x, z) {
 }
 /** 0..1 tree density; low values are sunny clearings / meadows. */
 export function treeDensity(x, z) {
+  const open = landmarkOpen(x, z); // a landmark's yard, a power line's cut
+  return open > 0 ? placeDensity(x, z) * open : 0;
+}
+function placeDensity(x, z) {
   const v = nDens(x / 120, z / 120) * 0.8 + nDens(x / 37 + 11, z / 37) * 0.2;
   let dens = 1 - smoothstep(0.42, 0.72, v);
   const p = placeNear(z);

@@ -6,7 +6,7 @@
 // nothing pops.
 
 import * as THREE from 'three';
-import { groundHeight, nearestTrail, treeDensity, biome, trailObstacles, trailDrops, trailX, trailHeading, waterAt, cabinDistance, signDistance, TRAIL_HALF_WIDTH } from './land.js';
+import { groundHeight, nearestTrail, treeDensity, biome, trailObstacles, trailDrops, trailX, trailHeading, waterAt, cabinDistance, signDistance, landmarkDistance, TRAIL_HALF_WIDTH } from './land.js';
 import { clamp, hash2i, makeRng, smoothstep, CellCache, deepestOverlap } from '../util.js';
 import { shared } from './env.js';
 import { patchLeafLighting, PUSH_GLSL } from './trees.js';
@@ -428,6 +428,7 @@ export class GroundCover {
       nearestTrail(x, z, _nt);
       if (Math.abs(_nt.d) < minTrail || waterAt(x, z) < 0.6 || cabinDistance(x, z) < 5.5) return null; // nor in the water, nor indoors
       if (Math.abs(_nt.d) < 4 && signDistance(x, z) < 0.9) return null; // nor round the foot of a warning sign
+      if (landmarkDistance(x, z) < 0.6) return null; // nor inside a landmark or on its pad
       return v.set(x, groundHeight(x, z), z);
     };
     const yawQ = (yaw) => q.setFromAxisAngle(UP, yaw);
