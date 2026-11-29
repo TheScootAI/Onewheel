@@ -14,7 +14,7 @@ GT-S doesn't happen till 22 mph"). Take such numbers as the specification.
 | --- | --- | --- |
 | Acceleration / braking from lean | `src/rider/physics.js` | `A_LEAN`, `A_BRAKE`, `A_PEAK` |
 | Top speed (power limit) | same | `POWER_PER_KG`, `DRAG`, `ROLL_TRAIL`, `ROLL_OFF` |
-| Pushback and nosedive | same | `V_PUSHBACK` (m/s), the `pushing` / `overspeed` block in `step()` |
+| Pushback, buzz and nosedive | same | `V_PUSHBACK` (beep), `PUSHBACK_CUT`, `V_BUZZ`, `V_NOSE` / `V_NOSE_DOWN` / `V_NOSE_UP` / `NOSE_GRADE` (`noseSpeed`), `NOSE_RATE`; `sim.beep` / `sim.haptic` are what the sound, vibration and HUD read |
 | Hills when standing neutral | same | `SLOPE_HOLD` |
 | Carving | same | `A_LAT_TRAIL`, `A_LAT_OFF`, `PIVOT_RATE` |
 | How twitchy the steering stick is | `src/input.js` | `STEER_EXPO` (response curve), `TOUCH_R_STEER` (thumb travel for full lock) |
@@ -54,8 +54,9 @@ Units are SI (m, s, m/s). 1 m/s = 2.237 mph. Sign conventions are at the top of
 
 ## Things that interact
 
-- Top speed is where `POWER_PER_KG / v` equals drag + rolling resistance, then pushback
-  reduces the lean. Raising `V_PUSHBACK` without more power just moves the warning past a
+- Top speed is where the traction (full lean less the pushback cut, or `POWER_PER_KG / v`,
+  whichever is less) equals drag + rolling resistance. The nosedive speed must sit just under it
+  or a rider at full lean can never nosedive on the flat, and just under means a long creep. Raising `V_PUSHBACK` without more power just moves the warning past a
   speed the board can't reach.
 - The trail's tightest curves need about 6 m/s^2 of grip at 18 mph. Raising top speed
   without raising grip means the autopilot (menu backdrop, tests) runs wide.
@@ -74,5 +75,10 @@ never crashes. `tests/helpers.mjs` has `hitObstacle(ob, speed, pressOffset)` for
 
 ## Reference: current GT-S tune
 
-Pushback from 22 mph, clearly felt by 23. Full lean tops out near 25 mph and nosedives
-about 2.5 s after passing 23. 45% lean cruises just under 22 with no pushback.
+The owner's numbers (2026-11-29): beep and pushback from 22 mph, haptic buzz from 25, nosedive
+at 30 on the flat, 32 down a 10% descent, 28 up a 10% climb. Full lean: 22 mph in about 3.7 s,
+25 in 4 to 8 s, 30 after a further 5 s (on a slight climb) to 30 s (dead flat: the board's limit
+there is about 31), then the nose drops 0.5 to 1 s past the nosedive speed. 45% lean cruises at
+22.4 to 22.7 mph with a touch of pushback (under 0.2). Battery hardly matters: full lean is
+demand-limited (A_LEAN less PUSHBACK_CUT), not power-limited, down to about half charge; below that
+the flat tops out at 28 to 29.6 mph and only a descent takes the board to its nosedive.

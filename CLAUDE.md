@@ -50,7 +50,17 @@ edits to code the tests cover. A hook failure message is real: fix it, don't wor
   screenshot, then fix.
 - Decisions already made, don't revisit without being asked:
   - Camera is third person only.
-  - Board is tuned to a Onewheel **GT-S**: pushback at 22 mph, ~25 mph flat out.
+  - Board is tuned to a Onewheel **GT-S**, with the owner's own speed numbers (2026-11-29: "Pushback
+    beep at 22, haptic starts at 25, nosedive at 30, unless going down hill where it could get to
+    32. Uphill maybe 28"): pushback and its one beep from 22 mph (`V_PUSHBACK`), the haptic buzz
+    from 25 (`V_BUZZ`), the nosedive past 30 mph on the flat, 32 down a 10% descent, 28 up a 10%
+    climb (`noseSpeed(grade)` in `physics.js`: linear in the grade along the way of travel, 4 m
+    baseline, smoothed; full beyond 10%; riding switch the same). Full lean on the flat reaches 25
+    mph in 4 to 8 s and creeps on to 30 in a further 5 to 30 s (it is near its limit there, about
+    31 mph), and the nose drops about 0.8 s after passing the nosedive speed while still leaning
+    forward (easing off to neutral or back drains it). Measured: 0 to 22 mph at full lean 3.5 to
+    3.8 s. Under about half charge the flat tops out at 28 to 29.6 mph (only a descent dives).
+    Friends' `V_MAX` stays 12.2 m/s (27 mph): a player holding more than that leaves them.
   - Default rider is **Michelle**. Shoe soles on the mannequin are dark, not white.
   - The rider **Rootbeer** is the owner (their name for it; it was first labelled
     "You"), built from a photo they sent (dark brimmed helmet,
@@ -147,6 +157,14 @@ edits to code the tests cover. A hook failure message is real: fix it, don't wor
     went from 8 mm (173 mm worst) to under 1 mm, its aim from 1.15 degrees worst to 0.08.
   - **Speed, battery and distance are in the top left corner.** On a phone the left thumb
     covers the bottom left. The frame-rate readout moved to the top right to make room.
+    After the distance, `#top`: "TOP 26.0 mph · BEST 27.4" (the owner: "we should record your
+    top speed in the upper left"): this ride's top (the largest |v| while riding, on the ground
+    and not crashed; it starts again when Ride is tapped on the title screen, not on a respawn,
+    `hud.newRide()`) and the best ever, kept in `tf-top-speed` (m/s). A new best is saved and
+    toasted ("New top speed 26.0 mph") once the peak is over (1 mph under it, or a crash), never
+    on the very first ride on a device. It sits on the meta row, not under it, because the
+    Redwood speed picker on the left edge reaches up to it on a short screen (at 874 x 292 the
+    picker's top button already covers the battery icon: that was so before).
   - **Friends, not a race.** Up to two riders come along ("we are friends on an adventure
     ride together"): they lead a little ahead by preference but let you pass ("if I send it and get in front for a bit that is fine"), follow you a few metres behind for about ten seconds, then drift gently back in front; they wait when you stop, come back to
     you when you fall, fall off now and then themselves, and if you do not wait they get
@@ -185,11 +203,16 @@ edits to code the tests cover. A hook failure message is real: fix it, don't wor
 - **Bridge planks** (the owner: "a sound effect for going over bridges that sounds like going over wood planks. Thump Thump Thump Thump Thump real fast"): `Sound._planks()` in `audio.js`: one synthesised thump (band-passed noise knock + falling sine) per plank joint, `PLANK_PITCH` 0.42 m, so about 14 a second at 13 mph; only while grounded on a deck (`onDeck(x, z)` in `land.js`: the deck proper, not the ramps), at most 3 per frame. A bridge deck is about 6.8 m long, so about a second of it. Nobody has heard it; `soundlevel.cjs` does not play it.
 - **Pushback beep and haptic buzz** (the owner: "When I hit pushback there should be a slight
   beep, then haptic feedback as it approaches nosedive territory. That is what the real onewheel
-  does"). `Sound._warn()`: one soft 1.76 kHz beep (one pip, quiet: the owner asked for "just one beep", twice "a bit quieter") when `sim.pushback` passes 0.15 (re-armed below
-  0.05), then a pulsing band-passed square-wave buzz once `sim.overload` (1 = nosedive) passes
-  0.15, pulsing 5 to 14 times a second as it climbs. `haptics()` in `main.js` vibrates the phone
-  (`navigator.vibrate`, Android only: iOS Safari has none) and rumbles a gamepad
-  (`vibrationActuator`) at the same level. Held full lean goes beep, buzz, nosedive in about 2 s.
+  does"). The board decides, `BoardSim` writes two fields every step and everything reads them:
+  `sim.beep` goes true as the speed passes 22 mph (or deep duty pushback on a climb) and false 1 mph
+  under it; `sim.haptic` (0..1) is 0 under 25 mph, rising linearly to 1 at the nosedive speed for
+  the grade (or with overload as it builds). `Sound._warn()`: one soft 1.76 kHz beep (one pip,
+  quiet: the owner asked for "just one beep", twice "a bit quieter") on the rising edge of
+  `sim.beep`, then a pulsing band-passed square-wave buzz at `sim.haptic`, pulsing 5 to 14 times a
+  second as it climbs. `haptics()` in `main.js` vibrates the phone (`navigator.vibrate`, Android
+  only: iOS Safari has none) and rumbles a gamepad (`vibrationActuator`) at the same level. The
+  HUD says Pushback over 22 mph and "Ease off — nosedive risk" once `sim.haptic` passes 0.5.
+  Pinned by `tests/physics.test.mjs`.
   Neither audio nor vibration can be checked in the cloud container.
 - **Voices** (the owner: "dialog voices for things like when people fall to make comments and
   such, or fun noises when people bonk etc. Use all the onewheel lingo"). Friends comment
@@ -938,8 +961,11 @@ chute / roll-in on the ordinary trail, part of the trail profile (`rawProfile` a
   rocks or roots there.
 - **How it rides** (all of them, `tests/steepdrop.test.mjs`): at 3 and 6 m/s the wheel never leaves the
   ground; from about 8 m/s the lip throws 0.45 to 0.6 s of air that lands on the transition, 4.4 to
-  5.2 m/s of impact at 10 m/s and at most 6.1 flat out (`CRASH_IMPACT` is 6.2: it was tuned to
-  land, just); **a hop off the lip at 10 m/s is a wipe-out on about three in four** (0.8 to 0.9 s
+  5.2 m/s of impact at 10 m/s and at most 6.1 at 11.2 m/s, 25 mph (`CRASH_IMPACT` is 6.2: it was
+  tuned to land, just, when that was flat out); since the board goes to 30 mph, faster is a gamble:
+  held at 28 mph to the lip, 8 of 28 drops are wipe-outs, at 30 mph 7 (gently, with `cruise`; with
+  full lean held over the lip 6 and 20, the rest of those nosedives on the face). Not retuned:
+  the sign says to roll in slow; **a hop off the lip at 10 m/s is a wipe-out on about three in four** (0.8 to 0.9 s
   of air onto the flat). The sign says to roll in slow.
 - **Followers brake for it**: `steepSpeed(s)` in `physics.js` (folded into `trailSpeed`) is `V_ROLL`
   3.2 m/s from 1.5 m before the lip to the bottom, rising with distance at 1.6 m/s^2, Infinity

@@ -488,6 +488,7 @@ async function boot() {
     if (state === 'riding' || state === 'workshop' || pendingRiders > 0) return;
     if (state === 'menu') {
       chatter.event({ type: 'start' });
+      hud.newRide();
       if (controls === 'redwood') hud.toast(`Redwood (Easy): ${Math.round(redwoodSpeed / 0.44704)} mph, just steer and jump · pick speed or stop on the left`, 3200);
     }
     state = 'riding';
@@ -737,7 +738,7 @@ async function boot() {
     wildlife.update(camera);
     traffic.update(camera);
     env.update(camera, dt, sync);
-    hud.update(sim, dt, debugInfo);
+    hud.update(sim, dt, debugInfo, state === 'riding');
   }
 
   function render(dt) {
@@ -780,7 +781,7 @@ async function boot() {
     }
     present(simDt);
     sound.update(sim, simDt);
-    haptics(state === 'riding' && !sim.crashed ? clamp((sim.overload - 0.15) / 0.75, 0, 1) : 0, dt);
+    haptics(state === 'riding' && !sim.crashed ? sim.haptic : 0, dt);
   }
 
   // The haptic buzz felt, not only heard (see Sound._warn): the phone's vibration motor where the
