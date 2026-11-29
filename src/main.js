@@ -12,6 +12,7 @@ import { Water } from './world/water.js';
 import { Structures } from './world/structures.js';
 import { GreatLakes } from './world/greatlake.js';
 import { Signs } from './world/signs.js';
+import { Ruts } from './world/ruts.js';
 import { Landmarks } from './world/landmarks.js';
 import { Skills } from './world/skills.js';
 import { Wildlife } from './world/wildlife.js';
@@ -139,6 +140,7 @@ async function boot() {
   const structures = new Structures(scene);
   const greatLakes = new GreatLakes(scene, structures.material); // the great lakes' water, boats, dock and birds
   const signs = new Signs(scene); // warning signs before the sharp bends (land.js trailSigns)
+  const ruts = new Ruts(scene, terrain.material); // a long steep's ruts, a fine strip over the tread (land.js "Long steeps")
   // deer, a bear, squirrels...: who is where is world/fauna.js; nothing to download, not colliders
   const wildlife = new Wildlife(scene, forest, quality);
   // hikers, bikers, kids on bikes and other onewheelers on the trail: world/passersby.js decides, not colliders
@@ -793,6 +795,7 @@ async function boot() {
     structures.update(camera);
     greatLakes.update(camera, shared.uTime.value, sim);
     signs.update(camera);
+    ruts.update(camera);
     landmarks.update(camera);
     skills.update(camera, sim, dt);
     wildlife.update(camera);
@@ -910,7 +913,7 @@ async function boot() {
 
   // test / debug hooks (see tools/shot.cjs)
   window.__tf = {
-    sim, rider, friends, chase, camera, sound, chatter, hud, forest, cover, water, signs, landmarks, skills, greatLakes, renderer, auto, input, adaptive, applyLevel,
+    sim, rider, friends, chase, camera, sound, chatter, hud, forest, cover, water, signs, ruts, landmarks, skills, greatLakes, renderer, auto, input, adaptive, applyLevel,
     /** draw one frame from a free camera at `from` looking at `to` ([x, y, z] each) */
     view(from, to) {
       camera.position.fromArray(from);

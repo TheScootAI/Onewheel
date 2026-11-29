@@ -26,7 +26,7 @@ test('rocks and roots lie on the tread, and the height the wheel feels matches t
 
 test('drops are real ledges in the ground', () => {
   const drops = trailDrops(0, 3000);
-  assert.ok(drops.length >= 7, `${drops.length} drops in 3 km`); // (8 until the steep drop that stood in the first pump track's zone moved to 1712, where a ledge was)
+  assert.ok(drops.length >= 6, `${drops.length} drops in 3 km`); // (8 until the steep drop that stood in the first pump track's zone moved to 1712, where a ledge was; 6 since the first long steep, at 2702, took one)
   assert.ok(drops[0].s < 150, 'one near the start to play on');
   for (const d of drops.filter((d) => d.h > 0.3)) {
     const lip = groundHeight(trailX(d.s), d.s);
