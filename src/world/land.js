@@ -1016,7 +1016,9 @@ const _snt = { s: 0, d: 0 };
  */
 export function surfaceHeight(x, z, out) {
   const o = out || _snt;
-  const h = groundHeight(x, z, o);
+  // a long steep's ruts are in the riding surface, not the ground: far too narrow for the terrain mesh (see "Long steeps")
+  const h = groundHeight(x, z, o) + rutAt(o.s, o.d, out);
+  if (out) out.h = h;
   const p = placeNear(z);
   if (p && p.flat && p.type !== 'lake' && Math.abs(o.d) < BRIDGE_HALF_WIDTH) {
     const br = bridgeOf(p);
@@ -1333,7 +1335,7 @@ function makeLong(k) {
     const lm = GAP_LANDMARK[(((j - 1) % 6) + 6) % 6];
     const m = j * PLACE_PERIOD + LANDMARK_PERIOD;
     if (lm === 'powerline') no.push([m - 80 - fa, m + 80 + fb]);
-    else if (lm) no.push([m - 40, m + 40]);
+    else if (lm) no.push([m - 70 - fa * 0.5, m + 70 + fb * 0.5]);
   }
   // the short steep drops stay exactly where they are: keep LONG_GAP from every lip
   for (let i = k - 2; i <= k + 2; i++) {
@@ -1474,7 +1476,7 @@ const RUT_EDGE = 0.4; // m beyond the outer grooves' walls over which the spoil 
  * side stand proud. 0 away from a long steep. `out`, if given, gets `r`: the strength here (0..1).
  */
 function rutAt(s, dd, out) {
-  if (out) out.r = 0;
+  if (out) out.r = out.g = 0;
   if (Math.abs(dd) > 1.6) return 0;
   const d = longNear(s);
   if (!d) return 0;
@@ -1496,7 +1498,12 @@ function rutAt(s, dd, out) {
     if (u > -1 && u < 1) cut = Math.max(cut, dep * (0.5 + 0.5 * Math.cos(Math.PI * u)));
   }
   const edge = 1 - smoothstep(outer, outer + RUT_EDGE, Math.abs(dd));
+  if (out) out.g = top > 0 ? st * Math.min(1, cut / top) : 0; // how far down into a groove: 1 on the floor of the deepest
   return st * Math.max(0, top * edge - cut);
+}
+/** True at trail parameter s and `d` m from the centre line if that is within `reach` of the tread in a long steep's footprint (fauna.js blocked). */
+export function inLongSteep(s, d, reach = 10) {
+  return Math.abs(d) < reach && !!longNear(s, 10);
 }
 /** What the ruts add to the riding surface at (x, z) (land.js nearestTrail picks the trail point), for world/ruts.js. */
 export function rutHeight(x, z, out) {
@@ -1693,7 +1700,7 @@ export function groundHeight(x, z, out) {
   } else {
     const th = trailHeight(nt.s);
     // slightly dished tread with a soft shoulder (lumpy, except where a berm's wall has been built on it)
-    lumps = 0.035 * nD(x / 0.9, z / 0.9) * smoothstep(0.5, 1.4, ad) * (1 - smoothstep(0.02, 0.12, berm));
+    lumps = 0.035 * nD(x / 0.9, z / 0.9) * smoothstep(0.5, 1.4, ad) * (1 - smoothstep(0.02, 0.12, berm)) * (1 - longZone(nt.s)); // (and swept off a long steep: its ruts are its roughness)
     let tread = th - TREAD_DISH * (1 - smoothstep(0.0, TRAIL_HALF_WIDTH, ad)) + lumps;
     // A pump track's rollers and table-top are mounds of dirt across the tread, not waves in the
     // whole hillside: beyond the shoulder the ground stays as it would lie without them, so each

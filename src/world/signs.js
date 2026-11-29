@@ -18,7 +18,7 @@
 // like a tutorial sign (a pictogram of the tread falling away, the word STEEP, two short lines).
 
 import * as THREE from 'three';
-import { groundHeight, pumpSigns, signCollide, trailSigns, trailSteepSigns, tutorialSigns } from './land.js';
+import { groundHeight, pumpSigns, signCollide, trailLongSigns, trailSigns, trailSteepSigns, tutorialSigns } from './land.js';
 
 const AHEAD = 170; // m of world z either side of the camera that signs are drawn in
 const REBUILD = 8; // m the camera travels between looks at the list
@@ -43,11 +43,13 @@ const SCALE = 2;
 const CELL_W = 256 * SCALE;
 const CELL_H = 358 * SCALE;
 const ROW2 = 768; // top of the second row (the gap keeps mipmaps of one row out of the other)
-const ATLAS_W = 5 * CELL_W; // (four to a row; in the fifth column the STEEP DROP sign on the top row and the pump track's on the second)
+const ATLAS_W = 6 * CELL_W; // (four to a row; in the fifth column the STEEP DROP sign on the top row and the pump track's on the second, in the sixth the LONG STEEP sign)
 const ATLAS_H = 1536;
 const KINDS = ['sharp-right', 'sharp-left', 'hairpin-right', 'hairpin-left'];
 const TUT_KINDS = ['tut-lean', 'tut-steer', 'tut-jump', 'tut-bonk', 'pump'];
 const STEEP = 'steep';
+const LONG = 'longsteep'; // a long steep (land.js trailLongSigns)
+const STEEPS = [STEEP, LONG]; // the top row's tutorial-sized panels, in columns 4 and 5
 const FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif';
 // what each tutorial sign says: a word, then short lines (each is shrunk to fit if it must)
 const TUT_TEXT = {
@@ -57,6 +59,7 @@ const TUT_TEXT = {
   'tut-bonk': ['BONK', 'PRESS JUMP', 'AS YOU HIT', 'A ROCK OR ROOT'],
   pump: ['PUMP', 'TRACK', 'ROLLERS \u00b7 BERMS', 'LAP THE LOOP'],
   [STEEP]: ['STEEP', 'DROP AHEAD', 'ROLL IN SLOW'],
+  [LONG]: ['LONG STEEP', 'RUTS', 'ROLL IN SLOW'],
 };
 const BROWN = '#633f20';
 const WHITE = '#f4f1e8';
@@ -124,6 +127,26 @@ function paintTutorial(g, kind) {
     g.lineTo(31, -2);
     g.stroke();
     arrowHead(g, 40, 13, Math.atan2(58, 36), 12);
+  } else if (kind === LONG) {
+    // a long face, not a lip: a short level, then down and down at a steady slant ...
+    g.lineWidth = 11;
+    g.lineCap = 'round';
+    g.beginPath();
+    g.moveTo(-48, -36);
+    g.lineTo(-36, -36);
+    g.lineTo(36, 26);
+    g.lineTo(48, 26);
+    g.stroke();
+    // ... worn into ruts: two grooves running down it, under the line
+    g.lineWidth = 5;
+    for (const o of [13, 25]) {
+      const nx = 0.65 * o;
+      const ny = 0.76 * o;
+      g.beginPath();
+      g.moveTo(-30 - nx * 0.2 + nx, -31 + ny);
+      g.lineTo(30 + nx, 21 + ny);
+      g.stroke();
+    }
   } else if (kind === 'tut-lean') {
     // up and down: go and brake
     g.beginPath();
@@ -199,13 +222,21 @@ function paintTutorial(g, kind) {
   g.restore();
   // the words: a bold title nearly the width of the panel, then the lines under it
   let [title, ...lines] = TUT_TEXT[kind];
-  if (kind === 'pump') {
-    // two words of title: PUMP over TRACK
+  if (kind === 'pump' || kind === LONG) {
+    // two words of title: PUMP over TRACK, LONG over STEEP
     g.textAlign = 'center';
     g.textBaseline = 'alphabetic';
     g.font = `800 52px ${FONT}`;
-    g.fillText('PUMP', 128, 208);
-    g.fillText('TRACK', 128, 256);
+    const [w1, w2] = kind === LONG ? ['LONG', 'STEEP'] : ['PUMP', 'TRACK'];
+    g.fillText(w1, 128, 208);
+    g.fillText(w2, 128, 256);
+    if (kind === LONG) {
+      // (two lines of caption, a little larger: RUTS, ROLL IN SLOW)
+      g.font = `800 24px ${FONT}`;
+      g.fillText(lines[0], 128, 290);
+      g.fillText(lines[1], 128, 320);
+      return;
+    }
     g.font = `800 22px ${FONT}`;
     g.fillText(lines[1], 128, 290);
     g.fillText(lines[2], 128, 318);
@@ -322,11 +353,13 @@ function paintAtlas() {
     paintTutorial(g, kind);
     g.restore();
   });
-  g.save();
-  g.translate(4 * CELL_W, 0);
-  g.scale(SCALE, SCALE);
-  paintTutorial(g, STEEP);
-  g.restore();
+  STEEPS.forEach((kind, i) => {
+    g.save();
+    g.translate((4 + i) * CELL_W, 0);
+    g.scale(SCALE, SCALE);
+    paintTutorial(g, kind);
+    g.restore();
+  });
   const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 4;
@@ -335,8 +368,8 @@ function paintAtlas() {
 
 /** The face of one kind of sign: the panel and its back. */
 function faceGeometry(kind) {
-  const steep = kind === STEEP;
-  const tut = steep || TUT_KINDS.includes(kind); // (the STEEP DROP sign is a tutorial-sized panel)
+  const steep = STEEPS.includes(kind);
+  const tut = steep || TUT_KINDS.includes(kind); // (the STEEP DROP and LONG STEEP signs are tutorial-sized panels)
   const pos = [];
   const nrm = [];
   const uv = [];
@@ -359,7 +392,7 @@ function faceGeometry(kind) {
   const h = (PANEL_H / 2) * (tut ? TUT_SCALE : 1);
   const c = tut ? TUT_CENTRE : CENTRE;
   const d = [[-w, c - h], [w, c - h], [w, c + h], [-w, c + h]];
-  const tx = (steep ? 4 : (tut ? TUT_KINDS : KINDS).indexOf(kind)) * CELL_W;
+  const tx = (steep ? 4 + STEEPS.indexOf(kind) : (tut ? TUT_KINDS : KINDS).indexOf(kind)) * CELL_W;
   const ty = tut && !steep ? ROW2 : 0;
   quad(d, [[tx, ty + CELL_H], [tx + CELL_W, ty + CELL_H], [tx + CELL_W, ty], [tx, ty]], false);
   quad(d, BACK, true);
@@ -398,7 +431,7 @@ export class Signs {
     };
     this.posts = instanced(new THREE.BoxGeometry(POST, POST_TOP + 0.5, POST).translate(0, (POST_TOP - 0.5) / 2, 0), this.postMaterial, true);
     this.faces = {};
-    for (const kind of [...KINDS, ...TUT_KINDS, STEEP]) this.faces[kind] = instanced(faceGeometry(kind), this.faceMaterial, false);
+    for (const kind of [...KINDS, ...TUT_KINDS, ...STEEPS]) this.faces[kind] = instanced(faceGeometry(kind), this.faceMaterial, false);
     this.near = []; // the signs being drawn
     this.at = null; // camera z of the last look
   }
@@ -412,6 +445,7 @@ export class Signs {
     if (z - AHEAD < 200) for (const g of tutorialSigns()) if (g.s >= z - AHEAD && g.s < z + AHEAD) this.near.push(g); // the ones by the start line
     pumpSigns(z - AHEAD, z + AHEAD, this.near); // a pump track's, at its run-in
     trailSteepSigns(z - AHEAD, z + AHEAD, this.near); // STEEP DROP, before the lip of each steep drop
+    trailLongSigns(z - AHEAD, z + AHEAD, this.near); // LONG STEEP, before the lip of each long steep
     const meshes = [this.posts, ...Object.values(this.faces)];
     for (const mesh of meshes) mesh.count = 0;
     for (const g of this.near) {

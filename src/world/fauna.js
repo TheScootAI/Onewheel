@@ -28,7 +28,7 @@
 // Conventions as in physics.js: heading = (sin yaw, 0, cos yaw). Distances to the trail come
 // from nearestTrail (on a mountain another leg of the trail can pass at the same z).
 
-import { nearestTrail, trailX, trailDX, groundHeight, waterAt, cabinDistance, treeDensity, relief, placeAt, PLACE_PERIOD, signDistance, landmarkDistance, landmarkOpen, dirtDistance, pumpCircuitAt } from './land.js';
+import { nearestTrail, trailX, trailDX, groundHeight, waterAt, cabinDistance, treeDensity, relief, placeAt, PLACE_PERIOD, signDistance, landmarkDistance, landmarkOpen, dirtDistance, pumpCircuitAt, inLongSteep } from './land.js';
 import { clamp, damp, hash2i, makeRng, wrapAngle, CellCache } from '../util.js';
 
 export const SPAWN_CELL = 40; // m of z per spawn cell
@@ -93,6 +93,7 @@ export function blocked(x, z) {
   if (landmarkDistance(x, z) < 5 || landmarkOpen(x, z) < 0.6) return true; // not in a landmark's yard, nor under a power line's cut
   // nor in or beside a pump track's circuit (its oval, its infield, its spur), nor on a berm's wall
   if (pumpCircuitAt(x, z, 8) || dirtDistance(x, z, nearestTrail(x, z, _blk)) < 0.05) return true;
+  if (inLongSteep(_blk.s, _blk.d, 10)) return true; // nor in a long steep's gully (its run-up, face and run-out)
   const p = placeNear(z);
   if (p && p.type === 'mountain' && Math.hypot(x - p.lx, z - p.lz) < LOOKOUT_CLEAR) return true;
   return false;

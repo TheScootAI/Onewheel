@@ -86,7 +86,14 @@ const PUMP_CAP = 0.16; // the face counts for no more than this (a kicker's shor
 const PUMP_GRADE = [0.09, 0.13]; // ...and not on a steep grade: fading from the first, nothing on one steeper than the second
 const PUMP_FAST = 6.8; // m/s above which it fades, to nothing at V_PUSHBACK
 
-const _g = { h: 0, d: 0, s: 0, q: 0, b: 0 };
+// Ruts (land.js "Long steeps"): grooves along the fall line, a third of a metre wide. Their walls are
+// measured RUT_E either side of the wheel (the bank above is measured over BANK_E, wider than a groove).
+const RUT_E = 0.07; // m
+const RUT_WALL = 1.5; // the steepest wall slope that counts
+export const RUT_PULL = 0.32; // fraction of g * wall slope that turns a free wheel back down into the groove (SIDE_PULL is the same law on a hillside)
+export const RUT_ALIGN = 3; // 1/s: how fast the floor of a groove turns a free wheel to run along it
+
+const _g = { h: 0, d: 0, s: 0, q: 0, b: 0, r: 0, g: 0 };
 const _hit = { nx: 0, nz: 0, depth: 0 };
 const _ob = { ob: null };
 const _water = { level: 0, depth: 0 };
@@ -241,6 +248,7 @@ export class BoardSim {
     this.cross = 0; // tangent of the surface's cross slope, + where it rises toward board +X (smoothed)
     this.bank = 0; // ...as an angle (rad): what the board sits on
     this.pump = 0; // m/s^2 the rider is getting from pumping right now
+    this.rut = 0; // 0..1: how far down into a rut the wheel is (land.js "Long steeps")
     this.pushback = 0; // 0..1
     this.overload = 0; // 0..1 -> nosedive at 1
     this.landing = 0; // decaying landing impulse for animation / camera
@@ -399,6 +407,21 @@ export class BoardSim {
       this.yawRate = -this.steer * rate;
       // a rider who is not steering is drawn a little way downhill (never much: SIDE_PULL)
       if (tb !== 0) this.yawRate -= (SIDE_PULL * tb * (1 - Math.abs(this.steer)) * this.v) / Math.max(this.v * this.v, 4);
+      // a rut (land.js "Long steeps"): its walls turn a wheel that is not being steered back down into
+      // it, and its floor holds the wheel along it. Steering is how you get out: the more you steer,
+      // the less of either.
+      this.rut = 0;
+      if (_g.r > 0) {
+        const wall = clamp((surfaceHeight(this.x + cs * RUT_E, this.z - sn * RUT_E) - surfaceHeight(this.x - cs * RUT_E, this.z + sn * RUT_E)) / (2 * RUT_E), -RUT_WALL, RUT_WALL); // + rising toward board +X
+        const free = 1 - Math.abs(this.steer);
+        this.yawRate -= (RUT_PULL * G * wall * free * this.v) / Math.max(this.v * this.v, 4);
+        if (_g.g > 0) {
+          let e = wrapAngle(trailHeading(_g.s) - this.yaw);
+          if (Math.abs(e) > Math.PI / 2) e = wrapAngle(e + Math.PI); // (riding it switch)
+          this.yawRate += RUT_ALIGN * _g.g * free * free * e;
+        }
+        this.rut = _g.g;
+      }
       this.yaw = wrapAngle(this.yaw + this.yawRate * dt);
       this.latAccel = this.yawRate * this.v;
       // carving scrubs a little speed: the part of the turn the tyre makes, not the part the bank carries
