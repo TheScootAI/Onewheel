@@ -293,123 +293,123 @@
     },
     {
      "t": 6.059,
-     "d": 2.274,
-     "text": "Chin up, old sport. Float on."
+     "d": 2.88,
+     "text": "Chin up, old sport! Float on!"
     },
     {
-     "t": 8.533,
+     "t": 9.139,
      "d": 2.586,
      "text": "A snail bail. Most undignified."
     }
    ],
    "otherWater": [
     {
-     "t": 11.319,
+     "t": 11.925,
      "d": 2.747,
      "text": "Splash! One does not ride the lake."
     }
    ],
    "selfFall": [
     {
-     "t": 14.266,
+     "t": 14.872,
      "d": 2.673,
      "text": "Oof! Quite all right, quite all right!"
     },
     {
-     "t": 17.139,
+     "t": 17.745,
      "d": 2.25,
      "text": "Ate it, I'm afraid. Carry on."
     }
    ],
    "otherBonk": [
     {
-     "t": 19.589,
+     "t": 20.195,
      "d": 1.331,
      "text": "Splendid bonk!"
     },
     {
-     "t": 21.12,
+     "t": 21.726,
      "d": 0.936,
      "text": "What a bollie!"
     },
     {
-     "t": 22.256,
+     "t": 22.862,
      "d": 0.621,
      "text": "Bonk!"
     }
    ],
    "otherAir": [
     {
-     "t": 23.077,
+     "t": 23.683,
      "d": 1.383,
      "text": "Send it, old chap!"
     },
     {
-     "t": 24.66,
+     "t": 25.266,
      "d": 1.387,
      "text": "Magnificent float!"
     }
    ],
    "passed": [
     {
-     "t": 26.247,
+     "t": 26.853,
      "d": 3.259,
      "text": "Oh, overtaking, are we? Jolly good!"
     },
     {
-     "t": 29.706,
+     "t": 30.312,
      "d": 2.104,
      "text": "After you, then. Do lead on."
     }
    ],
    "chase": [
     {
-     "t": 32.01,
+     "t": 32.616,
      "d": 2,
      "text": "I say, do wait for me!"
     }
    ],
    "pushback": [
     {
-     "t": 34.21,
+     "t": 34.816,
      "d": 1.558,
      "text": "Mind the pushback, old bean!"
     }
    ],
    "start": [
     {
-     "t": 35.968,
+     "t": 36.574,
      "d": 1.06,
      "text": "Shall we float?"
     }
    ],
    "ouch": [
     {
-     "t": 37.228,
+     "t": 37.834,
      "d": 0.725,
      "text": "Oof!"
     },
     {
-     "t": 38.153,
+     "t": 38.759,
      "d": 0.559,
      "text": "Ooh!"
     }
    ],
    "hup": [
     {
-     "t": 38.912,
+     "t": 39.518,
      "d": 0.533,
      "text": "Hup!"
     },
     {
-     "t": 39.645,
+     "t": 40.251,
      "d": 0.547,
      "text": "Ha!"
     }
    ],
    "whoo": [
     {
-     "t": 40.392,
+     "t": 40.998,
      "d": 1.451,
      "text": "Tally ho!"
     }

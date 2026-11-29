@@ -48,7 +48,7 @@ export const SCRIPTS = {
   },
   gent: {
     style: 'posh older british gentleman, cheerful, theatrical (vocal_gender male)',
-    lines: ['Good heavens, a nosedive! Are you quite all right?', 'I say, a proper yard sale!', 'Chin up, old sport. Float on.', 'A snail bail. Most undignified.', 'Splash! One does not ride the lake.', 'Oof! Quite all right, quite all right!', "Ate it, I'm afraid. Carry on.", 'Splendid bonk!', 'What a bollie!', 'Bonk!', 'Send it, old chap!', 'Magnificent float!', 'Oh, overtaking, are we? Jolly good!', 'After you, then. Do lead on.', 'I say, do wait for me!', 'Mind the pushback, old bean!', 'Shall we float?', 'Oof!', 'Ooh!', 'Hup!', 'Ha!', 'Tally ho!'],
+    lines: ['Good heavens, a nosedive! Are you quite all right?', 'I say, a proper yard sale!', 'Chin up, old sport! Float on!', 'A snail bail. Most undignified.', 'Splash! One does not ride the lake.', 'Oof! Quite all right, quite all right!', "Ate it, I'm afraid. Carry on.", 'Splendid bonk!', 'What a bollie!', 'Bonk!', 'Send it, old chap!', 'Magnificent float!', 'Oh, overtaking, are we? Jolly good!', 'After you, then. Do lead on.', 'I say, do wait for me!', 'Mind the pushback, old bean!', 'Shall we float?', 'Oof!', 'Ooh!', 'Hup!', 'Ha!', 'Tally ho!'],
   },
   rootbeer: {
     style: 'warm laid-back middle-aged man, easygoing, friendly chuckle (vocal_gender male)',
@@ -146,6 +146,17 @@ function build(dir, name, out) {
       const hi = Math.min(l.end + POST, i < got.length - 1 ? (l.end + got[i + 1].start) / 2 : pcm.length / SR);
       lines.push(tighten(pcm.slice(Math.floor(lo * SR), Math.ceil(hi * SR))));
     });
+  }
+  // A single line can be redone without touching the rest: <name>.patch<i>.mp3 and
+  // <name>.patch<i>.align.json (a [start, end] pair, or word tokens) replace line i of the script.
+  for (let i = 0; i < lines.length; i++) {
+    const pf = join(dir, `${name}.patch${i}`);
+    if (!existsSync(pf + '.mp3')) continue;
+    let align = JSON.parse(readFileSync(pf + '.align.json', 'utf8'));
+    if (!Array.isArray(align)) align = align.words;
+    const l = Array.isArray(align[0]) ? { start: align[0][0], end: align[0][1] } : splitLines(align)[0];
+    const pcm = decode(pf + '.mp3');
+    lines[i] = tighten(pcm.slice(Math.floor(Math.max(0, l.start - PRE) * SR), Math.ceil(Math.min(pcm.length / SR, l.end + POST) * SR)));
   }
   if (lines.length !== s.lines.length) throw new Error(`${name}: the takes have ${lines.length} lines, the script ${s.lines.length}`);
   const pieces = [];

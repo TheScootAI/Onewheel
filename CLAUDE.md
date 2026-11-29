@@ -123,7 +123,7 @@ edits to code the tests cover. A hook failure message is real: fix it, don't wor
   `tools/voices.mjs` into one mono mp3 sprite per character, `public/assets/voices/<id>.mp3`,
   indexed by `voices.json`: `{ id: { file: 'voices/<id>.mp3', lines: { event: [{ t, d, text }] } } }`
   (`t`, `d` seconds into the sprite; `d` is also how long the speaker is busy). Change a line in
-  `tools/voices.mjs`, not by hand. `chatter.js` decides, `Sound.say()` plays a segment through
+  `tools/voices.mjs`, not by hand (one line can be redone alone with a `<id>.patch<i>.mp3` + `.align.json` beside the takes: line i of the script is replaced; Gent's "Chin up, old sport! Float on!" is such a patch, tightened to a natural flow). `chatter.js` decides, `Sound.say()` plays a segment through
   the same graph as everything else (so mute, pause, `unlock()` and the silent switch apply), panned
   to where the speaker is and quieter with distance, and `hud.say()` shows `Name: "line"` as a
   subtitle that the "Bonk!" / "X is down" notes cannot overwrite while it lasts. Rules, all for
