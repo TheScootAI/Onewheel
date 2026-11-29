@@ -1670,5 +1670,485 @@
     }
    ]
   }
+ },
+ "hikerf": {
+  "file": "voices/hikerf.mp3",
+  "lines": {
+   "oncoming": [
+    {
+     "t": 0.2,
+     "d": 0.93,
+     "text": "Morning!"
+    },
+    {
+     "t": 1.33,
+     "d": 0.96,
+     "text": "Hi there!"
+    },
+    {
+     "t": 2.49,
+     "d": 1.16,
+     "text": "Nice ride!"
+    },
+    {
+     "t": 3.85,
+     "d": 1.14,
+     "text": "Have a good one!"
+    },
+    {
+     "t": 5.19,
+     "d": 1.42,
+     "text": "Cool board!"
+    },
+    {
+     "t": 6.81,
+     "d": 1.7,
+     "text": "Are you from the future?"
+    },
+    {
+     "t": 8.71,
+     "d": 1.93,
+     "text": "That looks so fun!"
+    },
+    {
+     "t": 10.84,
+     "d": 2.02,
+     "text": "How are you controlling that?"
+    },
+    {
+     "t": 13.06,
+     "d": 1.38,
+     "text": "What is that thing?"
+    },
+    {
+     "t": 14.64,
+     "d": 1.21,
+     "text": "Is that electric?"
+    }
+   ],
+   "ahead": [
+    {
+     "t": 16.05,
+     "d": 0.99,
+     "text": "Go for it!"
+    },
+    {
+     "t": 17.24,
+     "d": 0.96,
+     "text": "Have fun!"
+    },
+    {
+     "t": 18.4,
+     "d": 1.09,
+     "text": "Nice one!"
+    },
+    {
+     "t": 19.69,
+     "d": 0.93,
+     "text": "Enjoy!"
+    },
+    {
+     "t": 8.71,
+     "d": 1.93,
+     "text": "That looks so fun!"
+    },
+    {
+     "t": 10.84,
+     "d": 2.02,
+     "text": "How are you controlling that?"
+    },
+    {
+     "t": 14.64,
+     "d": 1.21,
+     "text": "Is that electric?"
+    }
+   ]
+  }
+ },
+ "hikerm": {
+  "file": "voices/hikerm.mp3",
+  "lines": {
+   "oncoming": [
+    {
+     "t": 0.2,
+     "d": 0.79,
+     "text": "Morning!"
+    },
+    {
+     "t": 1.19,
+     "d": 0.77,
+     "text": "Hi there!"
+    },
+    {
+     "t": 2.16,
+     "d": 1.07,
+     "text": "Nice ride!"
+    },
+    {
+     "t": 3.43,
+     "d": 1.01,
+     "text": "Have a good one!"
+    },
+    {
+     "t": 4.64,
+     "d": 1.33,
+     "text": "Cool board!"
+    },
+    {
+     "t": 6.17,
+     "d": 1.53,
+     "text": "Are you from the future?"
+    },
+    {
+     "t": 7.9,
+     "d": 1.76,
+     "text": "That looks so fun!"
+    },
+    {
+     "t": 9.86,
+     "d": 1.77,
+     "text": "How are you controlling that?"
+    },
+    {
+     "t": 11.83,
+     "d": 1.25,
+     "text": "What is that thing?"
+    },
+    {
+     "t": 13.28,
+     "d": 1.12,
+     "text": "Is that electric?"
+    }
+   ],
+   "ahead": [
+    {
+     "t": 14.6,
+     "d": 0.83,
+     "text": "Go for it!"
+    },
+    {
+     "t": 15.63,
+     "d": 0.87,
+     "text": "Have fun!"
+    },
+    {
+     "t": 16.7,
+     "d": 1.05,
+     "text": "Nice one!"
+    },
+    {
+     "t": 17.95,
+     "d": 0.78,
+     "text": "Enjoy!"
+    },
+    {
+     "t": 7.9,
+     "d": 1.76,
+     "text": "That looks so fun!"
+    },
+    {
+     "t": 9.86,
+     "d": 1.77,
+     "text": "How are you controlling that?"
+    },
+    {
+     "t": 13.28,
+     "d": 1.12,
+     "text": "Is that electric?"
+    }
+   ]
+  }
+ },
+ "biker": {
+  "file": "voices/biker.mp3",
+  "lines": {
+   "oncoming": [
+    {
+     "t": 0.2,
+     "d": 0.66,
+     "text": "Hey!"
+    },
+    {
+     "t": 1.06,
+     "d": 1.12,
+     "text": "Nice!"
+    },
+    {
+     "t": 2.38,
+     "d": 0.62,
+     "text": "Howdy!"
+    },
+    {
+     "t": 3.2,
+     "d": 1.47,
+     "text": "Rad board!"
+    },
+    {
+     "t": 4.87,
+     "d": 1.66,
+     "text": "That looks so fun!"
+    }
+   ],
+   "ahead": [
+    {
+     "t": 6.73,
+     "d": 1.03,
+     "text": "All yours!"
+    },
+    {
+     "t": 7.96,
+     "d": 0.81,
+     "text": "Go get it!"
+    },
+    {
+     "t": 8.97,
+     "d": 1.56,
+     "text": "How fast does that go?"
+    }
+   ],
+   "overtake": [
+    {
+     "t": 10.73,
+     "d": 1.01,
+     "text": "On your left!"
+    },
+    {
+     "t": 11.94,
+     "d": 1.42,
+     "text": "On your left, thanks!"
+    }
+   ]
+  }
+ },
+ "kidgirl": {
+  "file": "voices/kidgirl.mp3",
+  "lines": {
+   "oncoming": [
+    {
+     "t": 0.2,
+     "d": 0.9,
+     "text": "Hi!"
+    },
+    {
+     "t": 1.3,
+     "d": 1.26,
+     "text": "Wheee!"
+    },
+    {
+     "t": 2.76,
+     "d": 1.39,
+     "text": "Cool board!"
+    },
+    {
+     "t": 4.35,
+     "d": 0.92,
+     "text": "Hiii!"
+    },
+    {
+     "t": 5.47,
+     "d": 1.84,
+     "text": "Are you from the future?"
+    },
+    {
+     "t": 7.51,
+     "d": 1.94,
+     "text": "That looks so fun!"
+    },
+    {
+     "t": 9.65,
+     "d": 1.28,
+     "text": "I want one!"
+    }
+   ],
+   "ahead": [
+    {
+     "t": 1.3,
+     "d": 1.26,
+     "text": "Wheee!"
+    },
+    {
+     "t": 11.13,
+     "d": 2.15,
+     "text": "Whoa, cool board!"
+    },
+    {
+     "t": 7.51,
+     "d": 1.94,
+     "text": "That looks so fun!"
+    },
+    {
+     "t": 13.48,
+     "d": 1.67,
+     "text": "How fast does that go?"
+    },
+    {
+     "t": 9.65,
+     "d": 1.28,
+     "text": "I want one!"
+    }
+   ],
+   "overtake": [
+    {
+     "t": 15.35,
+     "d": 0.95,
+     "text": "Look out!"
+    },
+    {
+     "t": 1.3,
+     "d": 1.26,
+     "text": "Wheee!"
+    },
+    {
+     "t": 16.5,
+     "d": 1.18,
+     "text": "Coming through!"
+    }
+   ]
+  }
+ },
+ "kidboy": {
+  "file": "voices/kidboy.mp3",
+  "lines": {
+   "oncoming": [
+    {
+     "t": 0.2,
+     "d": 0.84,
+     "text": "Hi!"
+    },
+    {
+     "t": 1.24,
+     "d": 1.3,
+     "text": "Wheee!"
+    },
+    {
+     "t": 2.74,
+     "d": 1.43,
+     "text": "Cool board!"
+    },
+    {
+     "t": 4.37,
+     "d": 1.06,
+     "text": "Hiii!"
+    },
+    {
+     "t": 5.63,
+     "d": 1.76,
+     "text": "Are you from the future?"
+    },
+    {
+     "t": 7.59,
+     "d": 1.88,
+     "text": "That looks so fun!"
+    },
+    {
+     "t": 9.67,
+     "d": 1.27,
+     "text": "I want one!"
+    }
+   ],
+   "ahead": [
+    {
+     "t": 1.24,
+     "d": 1.3,
+     "text": "Wheee!"
+    },
+    {
+     "t": 11.14,
+     "d": 2.24,
+     "text": "Whoa, cool board!"
+    },
+    {
+     "t": 7.59,
+     "d": 1.88,
+     "text": "That looks so fun!"
+    },
+    {
+     "t": 13.58,
+     "d": 1.6,
+     "text": "How fast does that go?"
+    },
+    {
+     "t": 9.67,
+     "d": 1.27,
+     "text": "I want one!"
+    }
+   ],
+   "overtake": [
+    {
+     "t": 15.38,
+     "d": 1.16,
+     "text": "Look out!"
+    },
+    {
+     "t": 1.24,
+     "d": 1.3,
+     "text": "Wheee!"
+    },
+    {
+     "t": 16.74,
+     "d": 1.13,
+     "text": "Coming through!"
+    }
+   ]
+  }
+ },
+ "wheeler": {
+  "file": "voices/wheeler.mp3",
+  "lines": {
+   "oncoming": [
+    {
+     "t": 0.2,
+     "d": 1.18,
+     "text": "Whooo!"
+    },
+    {
+     "t": 1.58,
+     "d": 1.52,
+     "text": "Yeehaw!"
+    },
+    {
+     "t": 3.3,
+     "d": 1.01,
+     "text": "Send it!"
+    },
+    {
+     "t": 4.51,
+     "d": 1.17,
+     "text": "Woo hoo!"
+    },
+    {
+     "t": 5.88,
+     "d": 1.25,
+     "text": "Nice board!"
+    }
+   ],
+   "overtake": [
+    {
+     "t": 0.2,
+     "d": 1.18,
+     "text": "Whooo!"
+    },
+    {
+     "t": 3.3,
+     "d": 1.01,
+     "text": "Send it!"
+    },
+    {
+     "t": 1.58,
+     "d": 1.52,
+     "text": "Yeehaw!"
+    },
+    {
+     "t": 4.51,
+     "d": 1.17,
+     "text": "Woo hoo!"
+    },
+    {
+     "t": 7.33,
+     "d": 1.14,
+     "text": "Float on!"
+    }
+   ]
+  }
  }
 }

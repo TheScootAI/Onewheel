@@ -3,8 +3,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { Chatter, EVENTS, HEAR_DIST, NONVERBAL, STRANGER_VOICE, rideVoices } from '../src/chatter.js';
-import { SHOUTS } from '../src/world/passersby.js';
+import { Chatter, EVENTS, HEAR_DIST, NONVERBAL, PASSER_VOICE, STRANGER_VOICE, rideVoices } from '../src/chatter.js';
+import { LINES, passerScript, SHOUTS } from '../src/world/passersby.js';
 import { Sound } from '../src/audio.js';
 
 const CHARS = ['michelle', 'trooper', 'gent', 'rootbeer', 'mannequin'];
@@ -403,8 +403,9 @@ test('the strangers are recorded: every SHOUTS variant has its line, in its own 
     assert.equal(said[0].t, list[2].t);
     assert.equal(said[0].d, list[2].d);
   }
-  // the loader: a ride wants its characters' sprites and the strangers', even solo
-  assert.deepEqual(rideVoices(['michelle', null]), ['michelle', 'parkranger', 'karen']);
+  // the loader: a ride wants its characters' sprites, the strangers' and the passers-by's, even solo
+  const PASSERS = Object.values(PASSER_VOICE).flat();
+  assert.deepEqual(rideVoices(['michelle', null]), ['michelle', 'parkranger', 'karen', ...PASSERS]);
   const fetched = [];
   const realFetch = globalThis.fetch;
   globalThis.fetch = async (url) => {
@@ -416,8 +417,8 @@ test('the strangers are recorded: every SHOUTS variant has its line, in its own 
     const sound = new Sound();
     sound.useVoices(rideVoices(['michelle']));
     await sound.loadVoices('/a/');
-    for (const id of ['michelle', 'parkranger', 'karen']) assert.ok(fetched.includes(`/a/voices/${id}.mp3`), `${id} fetched`);
-    assert.equal(fetched.length, 4, 'nobody else fetched');
+    for (const id of ['michelle', 'parkranger', 'karen', ...PASSERS]) assert.ok(fetched.includes(`/a/voices/${id}.mp3`), `${id} fetched`);
+    assert.equal(fetched.length, 4 + PASSERS.length, 'nobody else fetched');
     // once there is a context they decode, and their lines become playable
     const buf = { duration: 15, getChannelData: () => Float32Array.from({ length: 1000 }, (_, i) => Math.sin(i) * 0.3) };
     sound.ctx = { decodeAudioData: (ab, ok) => ok(buf) };
@@ -430,4 +431,74 @@ test('the strangers are recorded: every SHOUTS variant has its line, in its own 
   } finally {
     globalThis.fetch = realFetch;
   }
+});
+
+test('the trail traffic is recorded: every LINES variant of every kind, in each of its voices, word for word', () => {
+  const voices = JSON.parse(readFileSync(new URL('../public/assets/voices/voices.json', import.meta.url), 'utf8'));
+  let bytes = 0;
+  for (const [kind, ids] of Object.entries(PASSER_VOICE)) {
+    assert.ok(LINES[kind], kind);
+    for (const id of ids) {
+      const v = voices[id];
+      assert.ok(v, `${id} has voices`);
+      assert.equal(v.file, `voices/${id}.mp3`);
+      const size = readFileSync(new URL('../public/assets/' + v.file, import.meta.url)).length;
+      assert.ok(size > 20000, `${v.file} exists`);
+      bytes += size;
+      assert.deepEqual(Object.keys(v.lines).sort(), Object.keys(LINES[kind]).sort(), `${id}: one list per mode`);
+      for (const [mode, list] of Object.entries(LINES[kind])) {
+        // item i is variant i, with the subtitle's exact text
+        assert.deepEqual(v.lines[mode].map((l) => l.text), list, `${id} ${mode}`);
+        for (const l of v.lines[mode]) assert.ok(l.t > 0 && l.d > 0.3 && l.d < 3.5, `${id} ${mode} "${l.text}": t ${l.t} d ${l.d}`);
+      }
+      // the segments, one per line of the script, do not overlap
+      const segs = [...new Map(Object.values(v.lines).flat().map((l) => [l.text, l])).values()].sort((a, b) => a.t - b.t);
+      assert.equal(segs.length, passerScript(kind).length, `${id}: every line once`);
+      for (let i = 1; i < segs.length; i++) assert.ok(segs[i].t >= segs[i - 1].t + segs[i - 1].d, `${id}: overlap at ${segs[i].t}`);
+    }
+  }
+  assert.ok(bytes < 720e3, `the passers-by's sprites are ${(bytes / 1e3).toFixed(0)} kB`);
+  // the onlookers' comments the owner has heard: hikers all three, kids two, bikers one; other onewheelers none
+  const said = (kind) => passerScript(kind);
+  for (const l of ['Are you from the future?', 'That looks so fun!', 'How are you controlling that?']) assert.ok(said('hiker').includes(l), `hiker: ${l}`);
+  for (const l of ['Are you from the future?', 'That looks so fun!']) assert.ok(said('kids').includes(l), `kids: ${l}`);
+  assert.ok(said('biker').includes('That looks so fun!'));
+  for (const l of said('onewheel')) assert.ok(!/future|controlling|fun|electric|what is/i.test(l), `onewheeler: ${l}`);
+  for (const kind of Object.keys(LINES)) for (const l of said(kind)) assert.ok(l.split(/\s+/).length <= 8, `${kind}: "${l}" is short`);
+});
+
+test('a passer-by greeting: its recording when there is one and nobody is talking, else the stand-in', () => {
+  const b = bank();
+  b.hikerf = { oncoming: LINES.hiker.oncoming.map((text, i) => ({ t: 1 + i * 2, d: 1.1, text })), ahead: [] };
+  const g = { voice: 'hikerf', mode: 'oncoming', variant: 5, text: LINES.hiker.oncoming[5] };
+  const ch = new Chatter(b, 9);
+  assert.equal(ch.greet(g), null, 'not riding yet: nothing');
+  run(ch, 0.1);
+  const at = ch.now;
+  const line = ch.greet(g);
+  assert.ok(line);
+  assert.equal(line.character, 'hikerf');
+  assert.equal(line.t, 11);
+  assert.equal(line.d, 1.1);
+  assert.equal(line.text, 'Are you from the future?');
+  assert.ok(ch.speaking, 'the friends wait for it');
+  assert.equal(ch.greet(g), null, 'one at a time');
+  // a friend's comment that was due waits until the hello is over
+  ch.event({ type: 'crash', who: 'player', cause: 'rock' });
+  const after = run(ch, 6);
+  assert.ok(after.length && after.every((l) => l.at >= at + 1.1), 'nothing over the hello');
+  // and a hello never starts over a friend's line
+  const busy = new Chatter(b, 9);
+  busy.event({ type: 'passed', who: 0 });
+  run(busy, 0.2);
+  assert.ok(busy.speaking);
+  assert.equal(busy.greet(g), null);
+  // no recording (not decoded, wrong text, no such variant): null, and main.js plays the synthesised cue
+  const bare = new Chatter(bank(), 9);
+  run(bare, 0.1);
+  assert.equal(bare.greet(g), null);
+  const wrong = new Chatter(b, 9);
+  run(wrong, 0.1);
+  assert.equal(wrong.greet({ ...g, text: 'Something else' }), null);
+  assert.equal(wrong.greet({ ...g, variant: 99 }), null);
 });

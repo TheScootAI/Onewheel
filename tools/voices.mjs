@@ -22,7 +22,7 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { SHOUTS } from '../src/world/passersby.js';
+import { LINES, passerScript, SHOUTS } from '../src/world/passersby.js';
 
 /** Event of each line, in script order (chatter.js picks among an event's lines). */
 export const EVENTS = [
@@ -63,6 +63,13 @@ export const EL_VOICES = {
   // strangers on the trail (one take each, 2026-11-29)
   parkranger: 'Declan Sage - Wise, Deliberate, Captivating (kqVT88a5QfII1HNAEPTJ)',
   karen: 'Jen Frankie - Entitled & Spoiled (a5zfmqTslZJBP0jutmVY)',
+  // the trail traffic (one take each, 2026-11-29): PASSERS below
+  hikerf: 'Juliet - Natural Conversations (tsbhFO2bJJJOVV5mYQis)',
+  hikerm: 'Mike Mathison - Friendly, Conversational & Engaged (99Lj6J4QCMq84LNHM0Iz)',
+  biker: 'Alex - Young American Male (yl2ZDV1MzN4HbQJbMihG)',
+  kidgirl: 'Fena (BlgEcC0TfWpBak7FmvHW)',
+  kidboy: 'Teddy Twinkle - Cute Cartoon Boy (XjGYkUkzth8BPs29fmcV)',
+  wheeler: 'Jeffery S - Cool, Expressive & Excited (xsYWBkbz4Rx81JLaT6yH)',
 };
 
 // Strangers on the trail telling the rider off (chatter.js STRANGER_VOICE: voice id -> its one event).
@@ -70,6 +77,13 @@ export const EL_VOICES = {
 // can never differ; line i of the take is variant i. One ElevenLabs eleven_v4 take each, every line
 // preceded by a direction tag ([shouting sternly], [shrill, indignant shouting], ...).
 export const STRANGERS = { parkranger: 'ranger', karen: 'karen' };
+
+// The trail traffic's greetings and hoots (2026-11-29): voice id -> its kind in LINES (src/world/passersby.js).
+// Each voice's take speaks passerScript(kind) (every line of the kind once), each line preceded by a direction
+// tag and followed by [long pause]; cut on the silence (tools/voices_cut_gaps.mjs, hoots do not transcribe as
+// words). Its voices.json entry lists, per mode, LINES[kind][mode] with each text's segment, so item i is
+// variant i (a line said in two modes points at the same segment twice).
+export const PASSERS = { hikerf: 'hiker', hikerm: 'hiker', biker: 'biker', kidgirl: 'kids', kidboy: 'kids', wheeler: 'onewheel' };
 
 /** The six continuation lines of each character, in EVENTS order (slowpoke x2, dropWait x2, dropGo, dropCheer). */
 const MORE = {
@@ -126,6 +140,15 @@ export const SCRIPTS = {
 for (const [name, more] of Object.entries(MORE)) SCRIPTS[name].lines.push(...more);
 SCRIPTS.parkranger = { style: 'stern American park ranger shouting at a rider, firm, not cruel (ElevenLabs "Declan Sage", eleven_v4)', lines: SHOUTS.ranger };
 SCRIPTS.karen = { style: 'shrill indignant entitled hiker, comedic, over the top (ElevenLabs "Jen Frankie - Entitled & Spoiled", eleven_v4)', lines: SHOUTS.karen };
+const PASSER_STYLE = {
+  hikerf: 'friendly woman hiker, normal speaking voice, warm',
+  hikerm: 'friendly man hiker, normal speaking voice, easygoing',
+  biker: 'sporty young mountain biker, upbeat, called out in passing',
+  kidgirl: 'excited little girl on a bike, bright (the youngest-sounding voice on offer)',
+  kidboy: 'excited little boy on a bike, bright, cartoonish',
+  wheeler: 'hyped onewheeler flying past, whooping and hollering',
+};
+for (const [id, kind] of Object.entries(PASSERS)) SCRIPTS[id] = { style: `${PASSER_STYLE[id]} (ElevenLabs "${EL_VOICES[id]}", eleven_v4)`, lines: passerScript(kind) };
 
 // The owner: "I feel the mannequin voice and the trooper voices are reversed. Switch them." The
 // takes were recorded under the other name, so the Trooper now speaks the deadpan robot's lines (take
@@ -234,6 +257,7 @@ function build(dir, name, out) {
   if (lines.length !== s.lines.length) throw new Error(`${name}: the takes have ${lines.length} lines, the script ${s.lines.length}`);
   const pieces = [];
   const index = {};
+  const segs = {};
   let at = GAP;
   lines.forEach((seg, i) => {
     let sum = 0;
@@ -250,10 +274,13 @@ function build(dir, name, out) {
       seg[k] *= g * e;
     }
     pieces.push(new Float32Array(Math.floor(GAP * SR)), seg);
-    const ev = STRANGERS[name] ?? EVENTS[i];
-    (index[ev] ||= []).push({ t: +at.toFixed(3), d: +(seg.length / SR).toFixed(3), text: s.lines[i] });
+    const entry = { t: +at.toFixed(3), d: +(seg.length / SR).toFixed(3), text: s.lines[i] };
+    if (PASSERS[name]) segs[s.lines[i]] = entry;
+    else (index[STRANGERS[name] ?? EVENTS[i]] ||= []).push(entry);
     at += seg.length / SR + GAP;
   });
+  // a passer-by's lines, per mode in LINES order (item i is variant i)
+  if (PASSERS[name]) for (const [mode, list] of Object.entries(LINES[PASSERS[name]])) index[mode] = list.map((text) => ({ ...segs[text] }));
   pieces.push(new Float32Array(Math.floor(GAP * SR)));
   const total = pieces.reduce((n, p) => n + p.length, 0);
   const all = new Float32Array(total);

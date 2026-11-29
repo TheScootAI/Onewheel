@@ -220,9 +220,12 @@ first 400 m) you meet somebody, coming toward you or going your way:
 
 Oncoming people keep to their right, which is your left, and anyone overtaking passes you on the
 left; people you catch up keep to the right. Nobody comes within a metre and a quarter of you or
-your friends, and nobody is solid. What they say shows as a subtitle. The ranger's and the
-Karen's shouts are recorded (ElevenLabs takes, `public/assets/voices/parkranger.mp3` and
-`karen.mp3`); everyone else's greetings and whoops are made in code, more whoop and buzz than words.
+your friends, and nobody is solid. What they say shows as a subtitle, and every line is recorded
+(ElevenLabs takes in `public/assets/voices/`): the ranger's and the Karen's shouts, and everyone
+else's greetings and hoots in a voice for their kind (hikers a woman or a man, a mountain biker, kids
+a girl or a boy, other onewheelers whooping). Onlookers also say what real people say to onewheel
+riders: "Are you from the future?", "That looks so fun!", "How are you controlling that?", "Is that
+electric?", "I want one!". Until a recording has loaded, a little synthesised call stands in.
 
 ### Friends
 

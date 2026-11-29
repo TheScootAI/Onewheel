@@ -6,7 +6,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { world } from './passersby-harness.mjs';
-import { bendLimit, KINDS, MAX_ALIVE, Passersby, postsBetween, SHOUTS, START } from '../src/world/passersby.js';
+import { bendLimit, KINDS, LINES, MAX_ALIVE, Passersby, postsBetween, SHOUTS, START } from '../src/world/passersby.js';
+import { PASSER_VOICE } from '../src/chatter.js';
 import { RIDER_SPACE } from '../src/rider/buddy.js';
 import { BRIDGE_HALF_WIDTH, cabinDistance, landmarkDistance, nearestTrail, pumpCircuitAt, trailPumps, trailSteepDrops, trailAhead, trailBridges, trailCurvature, trailLength, trailPlaces, trailX, waterAt } from '../src/world/land.js';
 
@@ -207,6 +208,31 @@ test('rangers and waiting hikers stand by the trail: sparse, and never anywhere 
     if (m) assert.ok(Math.hypot(p.x - m.lx, p.z - m.lz) > 30, `at a lookout at ${p.s.toFixed(0)}`);
   }
   assert.deepEqual(postsBetween(0, 31000), posts, 'the same every time');
+});
+
+test("greetings and hoots: the leader's line from its mode's list, by variant, in one of the kind's voices", () => {
+  for (const [kind, mode, speed] of [
+    ['hiker', 'oncoming', 6], ['hiker', 'ahead', 6],
+    ['biker', 'oncoming', 6], ['biker', 'ahead', 10.5], ['biker', 'overtake', 2.5],
+    ['kids', 'oncoming', 6], ['kids', 'ahead', 7.5], ['kids', 'overtake', 2],
+    ['onewheel', 'oncoming', 6], ['onewheel', 'overtake', 6],
+  ]) {
+    const w = world({ start: 2600, every: [1e9, 1e9] });
+    w.traffic.postsOn = false;
+    w.run(2, speed);
+    const e = w.traffic.force(kind, mode, mode === 'overtake' ? 50 : 70, { karen: false, count: kind === 'kids' ? 3 : 1 });
+    assert.ok(e, `${kind} ${mode}`);
+    const cues = [];
+    w.run(40, speed, () => {
+      for (const ev of w.traffic.events) if (ev.type === 'cue' && ev.text) cues.push(ev);
+    });
+    assert.equal(cues.length, 1, `${kind} ${mode}: one line an encounter (${cues.length})`);
+    const c = cues[0];
+    assert.equal(c.mode, mode);
+    assert.equal(c.text, LINES[kind][mode][c.variant], `${kind} ${mode}: variant ${c.variant}`);
+    const leader = e.members.find((a) => a.leader);
+    assert.equal(c.voice, PASSER_VOICE[kind][leader.look0 % PASSER_VOICE[kind].length], `${kind} ${mode}: the group's voice`);
+  }
 });
 
 test('a ranger shouts once as you come by, within 25 m; a Karen hiker within 16 m; nobody else does', () => {
