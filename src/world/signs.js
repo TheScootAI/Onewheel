@@ -49,7 +49,7 @@ const ROW2 = 768; // top of the second row (the gap keeps mipmaps of one row out
 const ATLAS_W = 7 * CELL_W; // (four to a row; in the fifth column the STEEP DROP sign on the top row and the pump track's on the second; in the sixth a Sidewinder's trailhead sign on the top row and the SKILLS sign on the second; in the seventh the LONG STEEP sign on the top row)
 const ATLAS_H = 1536;
 const KINDS = ['sharp-right', 'sharp-left', 'hairpin-right', 'hairpin-left'];
-const SKILLS = 'skills'; // before a skills feature beside the trail (world/skillplan.js): the sixth column of the second row
+const SKILLS = 'skills'; // before a skills feature in the trail (world/skillplan.js): the sixth column of the second row
 const TUT_KINDS = ['tut-lean', 'tut-steer', 'tut-jump', 'tut-bonk', 'pump', SKILLS];
 const STEEP = 'steep';
 const TRAILHEAD = 'trailhead'; // a Sidewinder's (land.js trailheadSigns): the sixth column of the top row
@@ -65,7 +65,7 @@ const TUT_TEXT = {
   pump: ['PUMP', 'TRACK', 'ROLLERS \u00b7 BERMS', 'LAP THE LOOP'],
   [STEEP]: ['STEEP', 'DROP AHEAD', 'ROLL IN SLOW'],
   [LONG]: ['LONG STEEP', 'RUTS', 'ROLL IN SLOW'],
-  [SKILLS]: ['SKILLS', 'SIDE LINE', 'RIDE OR PASS'],
+  [SKILLS]: ['SKILLS', 'IN THE TRAIL', 'RIDE OR GO ROUND'],
   [TRAILHEAD]: ['SIDEWINDER', 'DOWNHILL \u00b7 300 FT', 'BERM SWITCHBACKS'],
 };
 const BROWN = '#633f20';
@@ -491,7 +491,7 @@ export class Signs {
     pumpSigns(z - AHEAD, z + AHEAD, this.near); // a pump track's, at its run-in
     trailSteepSigns(z - AHEAD, z + AHEAD, this.near); // STEEP DROP, before the lip of each steep drop
     trailLongSigns(z - AHEAD, z + AHEAD, this.near); // LONG STEEP, before the lip of each long steep
-    skillSigns(z - AHEAD, z + AHEAD, this.near); // SKILLS, before each feature beside the trail (its post is the Skills' collider)
+    skillSigns(z - AHEAD, z + AHEAD, this.near); // SKILLS, before each feature in the trail (its post is the Skills' collider)
     trailheadSigns(z - AHEAD, z + AHEAD, this.near); // SIERRA SIDEWINDER, at the top of each
     const meshes = [this.posts, ...Object.values(this.faces)];
     for (const mesh of meshes) mesh.count = 0;

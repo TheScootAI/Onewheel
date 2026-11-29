@@ -159,12 +159,14 @@ straights of rollers and two tall berm turns. Lap it as long as you like (pumpin
 at about 11 mph; a little lean takes you up the walls at 16 or 17 mph; too much and you go over the
 top). Your friends wait on the trail by the spur.
 
-**Skills features.** Every kilometre or so, beside the trail and never on it, stands a bit of
-bike-park timber: a **seesaw** (it tips under you as you cross the middle), a **skinny** (a balance
-beam half a metre up), a **ladder drop** (a ramp up to a deck that just ends: 0.7 m of air), a
-**log ride** and a **wooden wave** (two humps of boardwalk you can pump). A brown SKILLS sign stands
-15 m before each one, and an orange-topped peg marks each way on. Stay on the tread and you never
-meet one; steer off, line up and roll on. The first is a seesaw in the first meadow, about 420 m in.
+**Skills features.** Every kilometre or so, right in the middle of the trail on a straight
+stretch, stands a bit of bike-park timber: a **seesaw** (it tips under you as you cross the
+middle), a **skinny** (a 0.6 m balance beam half a metre up), a **ladder drop** (a ramp up to a
+deck that just ends: 0.7 m of air), a **log ride** and a **wooden wave** (two humps of boardwalk you
+can pump). A brown SKILLS sign stands 15 m before each one ("IN THE TRAIL, RIDE OR GO ROUND"), and
+orange-topped pegs mark the way on. Hold the middle of the tread and you roll up and over it; steer
+to the edge of the tread to ride round it, as your friends do. The first is a seesaw in the first
+meadow, about 450 m in.
 
 **Steep drops.** Every couple of kilometres of ordinary trail the tread climbs gently, runs level
 for a few metres and then falls away down a steep chute: about 2 m in 6 m, 30 degrees at its

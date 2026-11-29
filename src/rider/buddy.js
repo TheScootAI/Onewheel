@@ -25,6 +25,7 @@
 
 import { aimOffset, BoardSim, steerToward, trailAim, trailSpeed, V_ROLL } from './physics.js';
 import { nearestTrail, pumpCircuitAt, steepAhead, trailAhead, trailCurvature, trailDX, trailLength, trailX, waterAt } from '../world/land.js';
+import { skillNear } from '../world/skillplan.js';
 import { clamp, makeRng, smoothstep, wrapAngle } from '../util.js';
 
 const DOWN_TIME = 3.6; // s on the ground after a fall
@@ -61,6 +62,11 @@ const PONDER_HOLD = 2.6; // m of trail short of the lip that the first one stops
 const PONDER_QUEUE = 3.6; // m behind that for one who finds a friend already standing there
 const PONDER_SIDE = 0.9; // m off the centre line, on its own side: the player can ride between and past. (No further: a solid rock may
 // reach to 1.25 m from the line and a trunk to 1.35, and a board is 0.2 m of collider)
+// A skills feature on the tread (world/skillplan.js) is the player's to ride: a friend rides round
+// it on its own side, this far clear of the timber's edge (what the trail wanders off the timber's
+// line added on), from SKIRT_FROM metres of trail before it to as far after it.
+const SKIRT = 0.42;
+const SKIRT_FROM = [8, 16];
 const PONDER_BRAKE = 2.4; // m/s^2 pulling up
 const PONDER_TIME = [6, 10]; // s of standing at the front before rolling in alone
 const PONDER_FRONT = 2.2; // s at the front at the least (one who queued does not go the moment the other has)
@@ -272,6 +278,14 @@ export class Buddy {
     let side = this.state === 'wait' ? Math.sign(this.side) * WAIT_SIDE : (this.side + 0.2 * Math.sin(aimS / 7 + this.phase)) * (1 - 0.7 * smoothstep(1 / 22, 1 / 9, Math.max(trailCurvature(_b.s), trailCurvature(aimS))));
     // pulling up at a steep drop: over to our own edge of the tread, out of the player's way
     if (this.ponder && this.ponder.phase !== 'go') side += (Math.sign(this.side) * PONDER_SIDE - side) * this.ponder.aside;
+    // a skills feature on the tread: round it, beside the timber (either way along the trail)
+    const sk = this.state !== 'wait' && (skillNear(_b.s) || skillNear(aimS));
+    if (sk) {
+      const along = Math.min(Math.abs(trailLength(sk.s, _b.s)), Math.abs(trailLength(sk.s, aimS)));
+      const k = 1 - smoothstep(sk.L / 2 + SKIRT_FROM[0], sk.L / 2 + SKIRT_FROM[1], along);
+      const sg = Math.sign(this.side);
+      if (k > 0) side += (sg * Math.max(sg * side, sk.hw + sk.dev + SKIRT) - side) * k;
+    }
     const ax = trailX(aimS) + inv * (side + cut);
     const az = aimS - dx * inv * (side + cut);
     const yawErr = wrapAngle(Math.atan2(ax - sim.x, az - sim.z) - sim.yaw);

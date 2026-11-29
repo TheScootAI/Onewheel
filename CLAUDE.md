@@ -313,8 +313,8 @@ src/
     greatlake.js     draws a great lake: one sheet of water, the sand, dock, boats, sails, birds, reeds, its cabin
     ruts.js          a long steep's ruts: a fine strip sampled from surfaceHeight over the tread, in the ground's own material
     signs.js         trail signs: warnings, STEEP DROP, LONG STEEP, trailhead, tutorial, PUMP TRACK, SKILLS (canvas-painted atlas, no downloads)
-    skillplan.js     trail skills features beside the trail (seesaw, skinny, drop, log ride, wooden wave): where, shape, what the wheel rides on (no three.js; tested)
-    skills.js        draws them: timber boxes and logs per feature, a seesaw's plank tipped by skillplan's own function
+    skillplan.js     skills features on the tread (seesaw, skinny, drop, log, wave): where, shape, what the wheel rides (no three.js; tested)
+    skills.js        draws them: timber boxes and logs, a seesaw's plank tipped by skillplan's own function
     landmarks.js     what shows from far off: TV tower, barn, power line, fire lookout, wind turbines, water tower (baked boxes and cylinders, a far-draw fog of their own)
     fauna.js         wildlife logic: who lives in each 40 m of trail, and each animal's state machine (no three.js; tested)
     critters.js      the animals' models (lofted tubes, vertex colours, a few bones) and their poses
@@ -536,8 +536,8 @@ Must not break: the picker works on place records and `smoothBase` alone and nev
 Details: `docs/features/long-steeps.md`.
 
 ### Trail skills features
-(the owner: "Should add the occasional mountain bike obstacle near the side of the trail. Seesaw, balance beam, etc. they are fun on onewheels too.") `world/skillplan.js` (where, shape, `skillSurface`), `world/skills.js` (drawing); `tests/skills.test.mjs`.
-Must not break: they stand BESIDE the tread (stay on it and you never meet one); along a feature the surface never steps (the one step is a drop's end, going down); the seesaw has no state (slope is a function of where the wheel is); the `land.js` / `skillplan.js` import cycle allows no top-level value computed from another's export.
+(the owner: "Should add the occasional mountain bike obstacle near the side of the trail. Seesaw, balance beam, etc. they are fun on onewheels too."; then "Put the mountain bike skill things right in the middle of the path actually because they are hard to see.") `world/skillplan.js`, `world/skills.js`; `tests/skills.test.mjs`.
+Must not break: each stands ON the centre line (the trail within its `wander`; no rock, ledge or kicker); its surface never steps (but a drop's end, down); friends ride round it (`buddy.js` `SKIRT`); the seesaw has no state; no top-level value across the `land.js` / `skillplan.js` cycle.
 Details: `docs/features/skills.md`.
 
 ### Trail traffic

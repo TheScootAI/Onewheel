@@ -153,7 +153,7 @@ async function boot() {
 
   // --- rider + board
   const landmarks = new Landmarks(scene, structures.material, quality, renderer); // TV towers, barns, pylons... (land.js trailLandmarks)
-  const skills = new Skills(scene, structures.material); // seesaws, skinnies, log rides... beside the trail (world/skillplan.js)
+  const skills = new Skills(scene, structures.material); // seesaws, skinnies, log rides... in the middle of the trail (world/skillplan.js)
   const sim = new BoardSim([forest, cover, structures, signs, landmarks, greatLakes, skills], startS);
   const board = makeBoard();
   scene.add(board);

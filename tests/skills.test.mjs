@@ -1,5 +1,7 @@
 // Trail skills features (src/world/skillplan.js). The owner: "Should add the occasional mountain
 // bike obstacle near the side of the trail. Seesaw, balance beam, etc. they are fun on onewheels too."
+// Then: "Put the mountain bike skill things right in the middle of the path actually because they
+// are hard to see." So each stands ON the centre line: whoever rides the trail rides it.
 //
 // Everything here is checked on EVERY feature of the first 31 km, not the first of each kind:
 // the ground under each is different (the lesson of the mountains, the lakes and the drops).
@@ -9,11 +11,11 @@ import { BoardSim, steerToward } from '../src/rider/physics.js';
 import { Buddy } from '../src/rider/buddy.js';
 import {
   groundHeight, surfaceHeight, nearestTrail, trailLength, trailAhead, placeAt, PLACE_PERIOD, waterAt, cabinDistance, landmarkDistance, trailSteepDrops, trailPumps,
-  pumpCircuitAt, bermStrength, trailSigns, trailSteepSigns, pumpSigns, trailBridges, signDistance, onDeck, trailLandmarks,
+  pumpCircuitAt, bermStrength, trailSigns, trailSteepSigns, pumpSigns, trailBridges, signDistance, onDeck, trailLandmarks, trailObstacles, trailDrops, treadPlain, trailX, trailDX,
 } from '../src/world/land.js';
 import {
   trailSkills, skillSigns, skillSurface, skillDistance, skillTimber, skillCollide, skillPoint, skillLocal, skillProfile, skillLineY, seesawSlope, skillDeckAt,
-  SKILL_KINDS, SKILL_NEAR, SKILL_CLEAR, SKILL_START, SKILL_SPACING, SKILL_SIGN_LEAD, SEESAW_T, SEESAW_TURN,
+  SKILL_KINDS, SKILL_START, SKILL_SPACING, SKILL_SIGN_LEAD, SEESAW_T, SEESAW_TURN,
 } from '../src/world/skillplan.js';
 import { postsBetween } from '../src/world/passersby.js';
 import { faunaBetween } from '../src/world/fauna.js';
@@ -107,7 +109,7 @@ test('there is one every kilometre or so of trail, of every kind, the same howev
   });
   // they come round in turn; where only the kind before will fit, it is that one again
   assert.ok(twice <= 3, `${twice} times the same kind twice running`);
-  assert.ok(longest < 3400, `${longest.toFixed(0)} m of trail without one`);
+  assert.ok(longest < 3800, `${longest.toFixed(0)} m of trail without one`); // (3.6 km since they stand on the tread: a straight stretch with no rock, ledge or kicker is rarer than room beside one)
   // windows give the same records
   const part = trailSkills(9000, 14000);
   assert.deepEqual(part.map((f) => f.s), all.filter((f) => f.s >= 9000 && f.s < 14000).map((f) => f.s));
@@ -118,7 +120,7 @@ test('there is one every kilometre or so of trail, of every kind, the same howev
   assert.deepEqual(fresh.trailSkills(0, FAR).map(key), all.map(key));
 });
 
-test('each stands beside the trail, clear of the tread and of everything else that is built or placed', () => {
+test('each stands on the centre line of a straight stretch, clear of everything else that is built or placed', () => {
   const steeps = trailSteepDrops(0, FAR + 600);
   const pumps = trailPumps(0, FAR + 600);
   const bridges = trailBridges(0, FAR + 600);
@@ -133,22 +135,35 @@ test('each stands beside the trail, clear of the tread and of everything else th
     for (const z of pumps) assert.ok(f.s + f.L / 2 < z.a - 20 || f.s - f.L / 2 > z.b + 20, `${name(f)} is in the pump track at ${z.a.toFixed(0)}`);
     for (const b of bridges) assert.ok(f.s + f.L / 2 < b.sA - 20 || f.s - f.L / 2 > b.sB + 20, `${name(f)} is at a bridge`);
     assert.ok(Math.abs(f.grade) <= 0.09);
+    // the trail's own ledges, rocks, roots and kickers: none under the timber nor on the way on
+    for (const d of trailDrops(f.s - 30, f.s + 30)) assert.ok(d.s > f.s + f.L / 2 + 3 || d.s < f.s - f.L / 2 - 12, `${name(f)}: the tread's ledge at ${d.s.toFixed(0)} is under it`);
+    for (const o of trailObstacles(f.s - 30, f.s + 30)) {
+      const u = skillLocal(f, o.x, o.z).u;
+      assert.ok(u < -5.25 || u > f.L + (f.oneWay ? 6 : 2.75), `${name(f)}: a ${o.type} at u ${u.toFixed(1)}`);
+    }
+    for (let s = f.s - f.L / 2 - 10; s <= f.s + f.L / 2 + 2; s += 0.25) assert.ok(treadPlain(s), `${name(f)}: a kicker at ${s.toFixed(1)}`);
     for (let u = -1.25; u <= f.L + 1.25; u += 0.25) {
+      // ON the centre line, all along it: the trail strays off the timber's line by no more than its kind allows
+      const [cx, cz] = skillPoint(f, u, 0);
+      nearestTrail(cx, cz, nt);
+      assert.ok(Math.abs(nt.d) <= f.wander + 1e-9 && f.wander <= f.hw - 0.15, `${name(f)}: the centre line is ${nt.d.toFixed(2)} m off it at u ${u.toFixed(2)}`);
+      if (u <= f.u1) assert.ok(Math.abs(nt.d) <= f.dev + 0.01, `${name(f)}: dev ${f.dev.toFixed(3)} under-reads ${nt.d.toFixed(3)}`);
       for (const w of [-f.hw, 0, f.hw]) {
         const [x, z] = skillPoint(f, u, w);
         nearestTrail(x, z, nt);
-        // on its own side, never nearer the centre line than SKILL_CLEAR (the tread is 0.8 m, friends pull over to 2.4)
-        assert.ok(nt.d * f.side >= SKILL_CLEAR - 1e-6 && nt.d * f.side < 7, `${name(f)}: timber ${(nt.d * f.side).toFixed(2)} m from the centre line`);
         assert.ok(waterAt(x, z) >= 8, `${name(f)} is ${waterAt(x, z).toFixed(1)} m from water`);
         assert.ok(cabinDistance(x, z) >= 14, `${name(f)} is in a cabin's yard`);
         assert.ok(landmarkDistance(x, z) >= 9, `${name(f)} is on a landmark`);
         assert.equal(pumpCircuitAt(x, z, 6), null, `${name(f)} is in a pump circuit`);
-        assert.equal(bermStrength(nt.s), 0, `${name(f)} is beside a berm`);
+        assert.equal(bermStrength(nt.s), 0, `${name(f)} is in a berm`);
         assert.ok(signDistance(x, z) > 2.5, `${name(f)} has a sign post in it`);
       }
     }
     for (const g of signs) assert.ok(Math.abs(g.s - f.s) > f.L / 2 + 12, `${name(f)} crowds the sign at ${g.s.toFixed(0)}`);
   }
+  // the narrow ones were made wider for the middle of the trail (0.6 m beam, 0.5 m hewn log)
+  for (const f of byKind('skinny')) assert.ok(f.plank >= 0.3);
+  for (const f of byKind('log')) assert.ok(f.plank >= 0.25);
   // nobody was standing where one went: the rangers and hikers by the trail, the animals (a hawk circles overhead)
   for (const p of postsBetween(0, FAR)) assert.ok(skillDistance(p.x, p.z) > 10, `the ${p.kind} at ${p.s.toFixed(0)} stands at a feature`);
   for (const a of faunaBetween(0, FAR, 1)) if (a.species !== 'hawk') assert.ok(skillDistance(a.x, a.z) >= 3, `a ${a.species} at ${a.z.toFixed(0)} stands on a feature`);
@@ -156,29 +171,36 @@ test('each stands beside the trail, clear of the tread and of everything else th
   for (const lm of trailLandmarks(0, FAR)) assert.ok(skillDistance(lm.x, lm.z) > 9, `the ${lm.type} at ${lm.s.toFixed(0)}`);
 });
 
-test('the tread and its shoulders are untouched: no feature has any part within SKILL_NEAR of the centre line', () => {
+test('the tread is the ground everywhere but under the timber, and beside the timber too', () => {
   const o = {};
+  const loc = {};
   let checked = 0;
+  let on = 0;
   for (let s = 0; s < FAR; s += 1.5) {
-    for (const d of [-SKILL_NEAR, -1.2, 0, 1.2, SKILL_NEAR]) {
-      const s2 = s + d * 0.01;
+    for (const d of [-1.2, -0.4, 0, 0.4, 1.2]) {
       const dxz = [0, 0];
-      // (a point d metres to the side of the trail at s)
-      const x = nearestOffset(s2, d, dxz);
+      const x = nearestOffset(s, d, dxz);
       surfaceHeight(x, dxz[1], o);
-      assert.equal(o.deck, null, `a deck ${d} m from the centre line at s ${s}`);
       checked++;
+      if (!o.deck) continue;
+      on++;
+      skillLocal(o.deck, x, dxz[1], loc);
+      assert.ok(Math.abs(loc.w) <= o.deck.hw && loc.u >= o.deck.u0 && loc.u <= o.deck.u1, `a deck ${d} m from the centre line at s ${s}`);
     }
   }
-  assert.ok(checked > 100000);
-  // ...and the ground itself is what it was: a feature is laid over the surface, it shapes nothing
+  assert.ok(checked > 100000 && on > all.length * 6, `${on} of ${checked} on timber`);
   for (const f of all) {
+    // a feature is laid over the surface, it shapes nothing: the ground is what it was, and beside the timber it is what is ridden
     const [x, z] = skillPoint(f, f.L / 2, 0);
     assert.ok(surfaceHeight(x, z) > groundHeight(x, z) + 0.2, `${name(f)}: nothing to ride on at its middle`);
     assert.equal(skillSurface(x, z, groundHeight(x, z), null), surfaceHeight(x, z));
+    for (const w of [-1.2, -(f.hw + 0.02), f.hw + 0.02, 1.2]) {
+      const [bx, bz] = skillPoint(f, f.L / 2, w);
+      surfaceHeight(bx, bz, o);
+      assert.equal(o.deck, null);
+    }
   }
 });
-import { trailX, trailDX } from '../src/world/land.js';
 function nearestOffset(s, d, out) {
   const dx = trailDX(s);
   const inv = 1 / Math.sqrt(1 + dx * dx);
@@ -214,6 +236,19 @@ test('the riding surface never steps along a feature: every ramp comes up out of
     // across it the edge is an edge: timber inside hw, the ground outside
     const [x, z] = skillPoint(f, f.L / 2, f.hw + 0.02);
     assert.equal(surfaceHeight(x, z), groundHeight(x, z));
+    // ...and along the trail's own centre line (what the autopilot follows) the same: up and over, never a step
+    let prev = null;
+    const a = trailAhead(f.s, -f.L / 2 - 8);
+    const b = trailAhead(f.s, f.L / 2 + 8);
+    for (let s = a; s <= b; s += 0.03) {
+      const h = surfaceHeight(trailX(s), s);
+      if (prev !== null) {
+        const u = skillLocal(f, trailX(s), s).u;
+        assert.ok(h - prev < 0.03 * 0.6, `${name(f)}: the trail steps up ${((h - prev) * 100).toFixed(1)} cm at s ${s.toFixed(2)}`);
+        if (!(f.kind === 'drop' && Math.abs(u - f.L) < 0.1)) assert.ok(h - prev > -0.03 * 0.6, `${name(f)}: the trail steps down ${((prev - h) * 100).toFixed(1)} cm at s ${s.toFixed(2)}`);
+      }
+      prev = h;
+    }
   }
 });
 
@@ -246,7 +281,7 @@ test('flat out is survivable too, and so is jumping on one', () => {
   for (const f of all) {
     const r = rideOver(f, 10.5);
     assert.equal(r.crashed, null, `${name(f)} flat out: ${r.crashed}`);
-    assert.ok(r.maxAir < (f.kind === 'drop' ? 1.2 : 0.45), `${name(f)} flat out: ${r.maxAir.toFixed(2)} m of air`);
+    assert.ok(r.maxAir < (f.kind === 'drop' ? 1.2 : 0.5), `${name(f)} flat out: ${r.maxAir.toFixed(2)} m of air`);
     // a hop half way along at 5 m/s: back down on the timber or on the ground beside it, riding either way
     let pressed = 0;
     const j = rideOver(f, 5, { jump: (sim, loc) => loc.u > f.L * 0.45 && pressed++ < 8 });
@@ -339,8 +374,15 @@ test('its side is a wall: slowly it turns a board back, at speed it is what ridi
   // ...but brushing it while running alongside is not riding into it: the board slides along and is turned away
   for (const f of [...byKind('skinny'), ...byKind('log'), ...byKind('wave')]) {
     for (const speed of [4, 7, 10]) {
-      const side = f.side; // (the side away from the trail)
-      const sim = boardAt(f, f.L / 2 - 2.5, side * (f.hw + 0.25), speed, side * 0.09); // closing on it at 5 degrees
+      const side = f.side;
+      // from where its side first stands taller than a kerb, closing on it at 5 degrees
+      const tall = (u) => {
+        const [ex, ez] = skillPoint(f, u, side * (f.hw + 0.05));
+        return skillLineY(f, u) - groundHeight(ex, ez) >= 0.34;
+      };
+      let u0 = 0;
+      while (u0 < f.L / 2 && !tall(u0)) u0 += 0.1;
+      const sim = boardAt(f, u0, side * (f.hw + 0.15), speed, -side * 0.09);
       const loc = {};
       let touched = false;
       for (let t = 0; t < 1.2; t += DT) {
@@ -348,6 +390,8 @@ test('its side is a wall: slowly it turns a board back, at speed it is what ridi
         sim.step(DT, { thr: 0, steer: 0 });
         touched = touched || Math.abs(wrapAngle(sim.yaw - yaw)) > 1e-4;
         skillLocal(f, sim.x, sim.z, loc);
+        // (only where its side is tall: a wave's troughs and a ramp's lower half are a kerb, climbed)
+        if (!tall(loc.u)) break;
         assert.equal(sim.deck, null);
         assert.ok(Math.abs(loc.w) >= f.hw - 1e-6, `${name(f)}: went through its side`);
       }
@@ -442,7 +486,38 @@ test('the wooden wave is pumped like dirt rollers; a skinny and a log are not', 
   }
 });
 
-test('whoever stays on the trail never meets one: the autopilot and two friends ride past every feature', () => {
+test('whoever follows the trail rides over it: the autopilot at 3 to 9 m/s, and flat out it never wipes out', () => {
+  const loc = {};
+  for (const f of all) {
+    for (const v of [3, 5, 7, 9, 0]) {
+      const sim = new BoardSim([], trailAhead(f.s, -45));
+      let onT = 0;
+      let wasOn = false;
+      let fell = null;
+      for (let t = 0; t < 30 && !sim.crashed; t += DT) {
+        sim.step(DT, { thr: autopilotThrottle(sim, v ? cruise(v)(sim) : 1), steer: autopilotSteer(sim) });
+        skillLocal(f, sim.x, sim.z, loc);
+        if (sim.deck === f) {
+          onT += DT;
+          wasOn = true;
+        } else if (wasOn && fell === null && loc.u > 0 && loc.u < f.L - 0.1 && sim.grounded) fell = loc.u;
+        assert.ok(sim.y - groundHeight(sim.x, sim.z) < 2, `${name(f)}: the autopilot thrown up at ${v} m/s`);
+        if (loc.u > f.L + 8) break;
+      }
+      const what = `${name(f)}, the autopilot at ${v || 'full throttle'}${v ? ' m/s' : ''}`;
+      assert.equal(sim.crashed, false, `${what}: ${sim.crashCause}`);
+      assert.ok(loc.u > f.L + 7, `${what}: stopped at u ${loc.u.toFixed(1)}`);
+      // (flat out it may come off a narrow one: a drop to the tread, not a wipe-out)
+      if (v) {
+        assert.equal(fell, null, `${what}: came off it at u ${fell}`);
+        assert.ok(onT > (f.L * 0.8) / (v + 1.5), `${what}: on the timber for only ${onT.toFixed(2)} s`);
+      }
+    }
+  }
+});
+
+test('the friends ride round it on their own side of the tread, and so does anybody riding past beside it', () => {
+  const loc = {};
   for (const f of all) {
     const player = new BoardSim([], trailAhead(f.s, -70));
     const buddies = [new Buddy(0), new Buddy(1)];
@@ -451,19 +526,57 @@ test('whoever stays on the trail never meets one: the autopilot and two friends 
       b.mates = buddies.filter((o) => o !== b);
       b.nextFall = Infinity;
     }
-    const nt = {};
+    let rode = 0;
     for (let t = 0; t < 24; t += DT) {
       player.step(DT, { thr: autopilotThrottle(player, cruise(8)(player)), steer: autopilotSteer(player) });
       for (const b of buddies) b.step(DT, player);
-      for (const sim of [player, ...buddies.map((b) => b.sim)]) {
-        assert.equal(sim.deck, null, `${name(f)}: somebody following the trail rode onto it`);
-        assert.equal(sim.crashed, false, `${name(f)}: ${sim.crashCause}`);
+      if (player.deck === f) rode++;
+      assert.equal(player.crashed, false, `${name(f)}: ${player.crashCause}`);
+      for (const b of buddies) {
+        assert.equal(b.sim.crashed, false, `${name(f)}: a friend ${b.sim.crashCause}`);
+        assert.equal(b.sim.deck, null, `${name(f)}: a friend rode onto it`);
+        skillLocal(f, b.sim.x, b.sim.z, loc);
+        if (loc.u > 0 && loc.u < f.L) assert.ok(Math.abs(loc.w) > f.hw + 0.12 && Math.abs(loc.w) < 2, `${name(f)}: a friend ${loc.w.toFixed(2)} m off its line`);
       }
-      // the player on the tread; a friend may pull over (2.4 m), never as far out as the timber
-      assert.ok(Math.abs(nearestTrail(player.x, player.z, nt).d) < 1.2);
-      for (const b of buddies) assert.ok(Math.abs(nearestTrail(b.sim.x, b.sim.z, nt).d) < SKILL_CLEAR - 0.4, `${name(f)}: a friend ${Math.abs(nt.d).toFixed(1)} m off the centre line`);
     }
+    assert.ok(rode > 0, `${name(f)}: the player never got on it`);
     assert.ok(player.z > f.s + 20, `${name(f)}: the ride past it stopped at ${player.z.toFixed(0)}`);
+    // a friend put back on the trail (after a fall, or a long way behind) on top of it rolls off its side, upright
+    for (const u of [0.5, f.L / 2, f.L - 0.5]) {
+      const b = new Buddy(u > f.L / 2 ? 1 : 0);
+      const p = new BoardSim([], trailAhead(f.s, -f.L / 2 - 6));
+      b.place(p);
+      const [x, z] = skillPoint(f, u, 0);
+      b.sim.reset(z);
+      b.sim.x = x;
+      b.sim.y = b.sim.fy = b.sim.groundY = surfaceHeight(x, z);
+      b.nextFall = Infinity;
+      for (let t = 0; t < 4; t += DT) {
+        p.step(DT, { thr: cruise(3)(p), steer: autopilotSteer(p) });
+        b.step(DT, p);
+        assert.equal(b.sim.crashed, false, `${name(f)}: a friend set down on it at u ${u} (${b.sim.crashCause})`);
+      }
+    }
+  }
+  // hands off, running past alongside its edge (the line of somebody riding round it): never thrown, never banked off
+  for (const f of all) {
+    for (const w of [f.hw + 0.06, f.hw + 0.3, 0.9, 1.2]) {
+      for (const sgn of [-1, 1]) {
+        for (const speed of [4, 7, 10]) {
+          const sim = boardAt(f, -6, sgn * w, speed);
+          let maxCross = 0;
+          for (let t = 0; t < (f.L + 10) / speed; t += DT) {
+            sim.step(DT, { thr: 0.1, steer: 0 });
+            // (drifting onto it up the side of a ramp, where that is low, is a kerb: the deck is under the board then)
+            // (the first steps are the board settling onto where it was put)
+            assert.ok(sim.y - surfaceHeight(sim.x, sim.z) < f.top + 0.2 && (t < 0.25 || sim.vy < 5), `${name(f)}: thrown up running past at ${(sgn * w).toFixed(2)} (${sim.vy.toFixed(1)} m/s up)`);
+            if (sim.grounded && !sim.deck) maxCross = Math.max(maxCross, Math.abs(sim.cross));
+          }
+          assert.equal(sim.crashed, false, `${name(f)}: running past it ${(sgn * w).toFixed(2)} m off its line at ${speed} m/s: ${sim.crashCause}`);
+          assert.ok(maxCross < 0.3, `${name(f)}: banked ${maxCross.toFixed(2)} running past it`);
+        }
+      }
+    }
   }
 });
 
@@ -486,7 +599,7 @@ test('a wipe-out at a feature: the friends come back along the trail and stand b
       }
     };
     step(3); // the friends are out in front by now, past the feature or beside it
-    const [bx, bz] = skillPoint(f, f.L / 2, f.side * (f.hw + 1.2));
+    const [bx, bz] = skillPoint(f, f.L / 2, f.side * (f.hw + 1.2)); // (beside it, on the shoulder of the tread)
     player.x = bx;
     player.z = bz;
     player.y = player.fy = player.groundY = surfaceHeight(bx, bz);
@@ -498,7 +611,7 @@ test('a wipe-out at a feature: the friends come back along the trail and stand b
       for (const b of buddies) {
         assert.equal(b.sim.crashed, false, `${name(f)}: a friend coming back wiped out (${b.sim.crashCause})`);
         assert.equal(b.sim.deck, null, `${name(f)}: a friend coming back rode onto it`);
-        assert.ok(Math.abs(nearestTrail(b.sim.x, b.sim.z, nt).d) < SKILL_CLEAR - 0.4, `${name(f)}: a friend coming back is ${Math.abs(nt.d).toFixed(1)} m off the centre line`);
+        assert.ok(Math.abs(nearestTrail(b.sim.x, b.sim.z, nt).d) < 3, `${name(f)}: a friend coming back is ${Math.abs(nt.d).toFixed(1)} m off the centre line`);
       }
     }
     for (const b of buddies) {
@@ -509,7 +622,7 @@ test('a wipe-out at a feature: the friends come back along the trail and stand b
   }
 });
 
-test('its sign stands before it on its own side, plants and animals keep off it, and the planks sound', () => {
+test('its sign stands before it beside the tread, plants and animals keep off it, and the planks sound', () => {
   const signs = skillSigns(0, FAR);
   assert.equal(signs.length, all.length, 'a feature without a sign');
   const hit = { nx: 0, nz: 0, depth: 0 };
