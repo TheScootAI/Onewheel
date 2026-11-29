@@ -104,6 +104,7 @@ edits to code the tests cover. A hook failure message is real: fix it, don't wor
     button on touch screens (right edge, centred a little below mid-screen: the owner
     asked for it there). Stick steering is curved (`STEER_EXPO`) because the linear
     stick was "a tad too sensitive".
+  - **Rail guards are coloured per character** (the owner: "have the different riders have different coloured rail guards"): `GUARD_COLORS` / `setGuardColor(board, name)` in `rider/board.js` (own `guardMat`, applied by `main.js` `setRider` and `friends.js` `set`). Not checked close up: from the chase camera the rails are a thin strip.
   - Wipe-outs use the full-body ragdoll, never a canned animation.
   - **A mountain to climb** ("How about adding in going up a mountain, a spot to enjoy the
     view and then coming back down. Maybe a switchback or two along the way?"). It is the

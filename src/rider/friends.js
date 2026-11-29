@@ -3,7 +3,7 @@
 // a little way up the trail.
 
 import { Buddy } from './buddy.js';
-import { makeBoard, poseBoard } from './board.js';
+import { makeBoard, poseBoard, setGuardColor } from './board.js';
 import { GOOFY, Rider } from './rider.js';
 
 const JACKETS = [0x2f7f96, 0x7d9a2e]; // mannequin stand-ins: teal and moss, never the player's orange
@@ -53,6 +53,7 @@ export class Friends {
         slot.buddy.place(player);
         slot.rider.endFall();
         slot.rider.goofy = GOOFY.has(name);
+        setGuardColor(slot.board, name);
         slot.rider.setSkin(null); // the mannequin rides until the character arrives
         if (name === 'mannequin') return null;
         return this.loadSkin(name, i).then(
