@@ -833,6 +833,17 @@ export function surfaceHeight(x, z, out) {
   return h;
 }
 
+/** True while a wheel at (x, z) is on a bridge deck proper (the ramps at either end are the ground's: no planks there). */
+export function onDeck(x, z) {
+  const p = placeNear(z);
+  if (!p || !p.flat || p.type === 'lake') return false;
+  const br = bridgeOf(p);
+  if (!br) return false;
+  const o = _snt;
+  groundHeight(x, z, o);
+  return Math.abs(o.d) < BRIDGE_HALF_WIDTH && o.s > br.sA && o.s < br.sB;
+}
+
 // --- Height field ---------------------------------------------------------------
 
 /** Only the biggest shapes of the land (what a river would follow). */

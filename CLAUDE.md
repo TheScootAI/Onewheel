@@ -152,6 +152,7 @@ edits to code the tests cover. A hook failure message is real: fix it, don't wor
   against 11 for the old hiss. It has since been made sandier on request (very short, soft, closely matched grains, loose resonance,
   almost no pebbles): "less gravel and more sandy"; then "still hard on the ears": `GRIT_LEVEL` 0.12 (a smidge lower again), the grit's low-pass 800 to 2700 Hz, the tyre roll and the wind about 3 dB lower. At 7 m/s the mix went from -16.3 to -17.9 dBFS and its part above 2 kHz from -26 to -30. Tune it by the owner's ear; the tool only says it did not
   clip or vanish.
+- **Bridge planks** (the owner: "a sound effect for going over bridges that sounds like going over wood planks. Thump Thump Thump Thump Thump real fast"): `Sound._planks()` in `audio.js`: one synthesised thump (band-passed noise knock + falling sine) per plank joint, `PLANK_PITCH` 0.42 m, so about 14 a second at 13 mph; only while grounded on a deck (`onDeck(x, z)` in `land.js`: the deck proper, not the ramps), at most 3 per frame. A bridge deck is about 6.8 m long, so about a second of it. Nobody has heard it; `soundlevel.cjs` does not play it.
 - **Pushback beep and haptic buzz** (the owner: "When I hit pushback there should be a slight
   beep, then haptic feedback as it approaches nosedive territory. That is what the real onewheel
   does"). `Sound._warn()`: one soft 1.76 kHz beep (one pip, quiet: the owner asked for "just one beep", twice "a bit quieter") when `sim.pushback` passes 0.15 (re-armed below
