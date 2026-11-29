@@ -165,7 +165,7 @@ edits to code the tests cover. A hook failure message is real: fix it, don't wor
   a wipe-out, hup on a bonk, whoo after big air). The lines are Suno speech takes cut by
   `tools/voices.mjs` into one mono mp3 sprite per character, `public/assets/voices/<id>.mp3`,
   indexed by `voices.json`: `{ id: { file: 'voices/<id>.mp3', lines: { event: [{ t, d, text }] } } }`
-  (`t`, `d` seconds into the sprite; `d` is also how long the speaker is busy). Change a line in
+  (`t`, `d` seconds into the sprite; `d` is also how long the speaker is busy). The Trooper and the Mannequin swapped voices on request ("I feel the mannequin voice and the trooper voices are reversed"): `TAKES` in `tools/voices.mjs` builds the Trooper from the deadpan-robot takes and the Mannequin from the skater-dude takes. Change a line in
   `tools/voices.mjs`, not by hand (one line can be redone alone with a `<id>.patch<i>.mp3` + `.align.json` beside the takes: line i of the script is replaced; Gent's "Chin up, old sport! Float on!" is such a patch, tightened to a natural flow). `chatter.js` decides, `Sound.say()` plays a segment through
   the same graph as everything else (so mute, pause, `unlock()` and the silent switch apply), panned
   to where the speaker is and quieter with distance, and `hud.say()` shows `Name: "line"` as a

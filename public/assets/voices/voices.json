@@ -144,135 +144,135 @@
    "otherFall": [
     {
      "t": 0.2,
-     "d": 1.63,
-     "text": "Nosedive! Dude, you okay?"
+     "d": 2.886,
+     "text": "Nosedive detected. Are you functional?"
     },
     {
-     "t": 2.03,
-     "d": 1.396,
-     "text": "Total yard sale, bro!"
+     "t": 3.286,
+     "d": 2.274,
+     "text": "Yard sale. Parts everywhere."
     },
     {
-     "t": 3.626,
-     "d": 1.497,
-     "text": "Ooh, that's gonna leave a mark."
+     "t": 5.76,
+     "d": 1.918,
+     "text": "Recalibrating. Float on."
     },
     {
-     "t": 5.323,
-     "d": 1.554,
-     "text": "Snail bail! Classic."
+     "t": 7.878,
+     "d": 2.39,
+     "text": "Snail bail. Velocity insufficient."
     }
    ],
    "otherWater": [
     {
-     "t": 7.077,
-     "d": 2.23,
-     "text": "Splash! Swimming's not on the menu, man."
+     "t": 10.468,
+     "d": 2.057,
+     "text": "Splash. Water is not a trail."
     }
    ],
    "selfFall": [
     {
-     "t": 9.507,
-     "d": 1.557,
-     "text": "Ugh! I'm good, I'm good!"
+     "t": 12.725,
+     "d": 1.781,
+     "text": "Ow. Systems nominal."
     },
     {
-     "t": 11.264,
-     "d": 1.509,
-     "text": "Ate it! Fangs would've saved me."
+     "t": 14.706,
+     "d": 2.632,
+     "text": "I ate it. This unit is fine."
     }
    ],
    "otherBonk": [
     {
-     "t": 12.973,
-     "d": 1.054,
-     "text": "Nice bonk, dude!"
+     "t": 17.538,
+     "d": 1.163,
+     "text": "Bonk. Excellent."
     },
     {
-     "t": 14.227,
-     "d": 1.024,
-     "text": "Sick bollie!"
+     "t": 18.901,
+     "d": 1.159,
+     "text": "Bollie. Impressive."
     },
     {
-     "t": 15.451,
-     "d": 0.592,
-     "text": "Bonk!"
+     "t": 20.26,
+     "d": 0.546,
+     "text": "Bonk."
     }
    ],
    "otherAir": [
     {
-     "t": 16.243,
-     "d": 0.751,
-     "text": "Send it!"
+     "t": 21.006,
+     "d": 1.04,
+     "text": "Send it."
     },
     {
-     "t": 17.194,
-     "d": 1.079,
-     "text": "Huge air, bro!"
+     "t": 22.246,
+     "d": 1.853,
+     "text": "Maximum float achieved."
     }
    ],
    "passed": [
     {
-     "t": 18.473,
-     "d": 1.549,
-     "text": "Oh, you're sending it! Go!"
+     "t": 24.299,
+     "d": 1.465,
+     "text": "You are sending it. Go."
     },
     {
-     "t": 20.222,
-     "d": 1.765,
-     "text": "Okay okay, you lead, hotshot!"
+     "t": 25.964,
+     "d": 1.958,
+     "text": "You may lead. Following."
     }
    ],
    "chase": [
     {
-     "t": 22.187,
-     "d": 1.047,
-     "text": "Hold up! I'm coming!"
+     "t": 28.122,
+     "d": 2.585,
+     "text": "Please wait. I am catching up."
     }
    ],
    "pushback": [
     {
-     "t": 23.434,
-     "d": 1.579,
-     "text": "Pushback, man! Ease off the nose!"
+     "t": 30.907,
+     "d": 1.73,
+     "text": "Warning. Pushback."
     }
    ],
    "start": [
     {
-     "t": 25.213,
-     "d": 0.772,
-     "text": "Let's shred!"
+     "t": 32.837,
+     "d": 1.052,
+     "text": "Let us float."
     }
    ],
    "ouch": [
     {
-     "t": 26.185,
-     "d": 0.707,
-     "text": "Oof!"
+     "t": 34.089,
+     "d": 0.791,
+     "text": "Oof."
     },
     {
-     "t": 27.092,
-     "d": 0.73,
-     "text": "Agh!"
+     "t": 35.08,
+     "d": 0.781,
+     "text": "Ow."
     }
    ],
    "hup": [
     {
-     "t": 28.022,
-     "d": 0.644,
-     "text": "Hup!"
+     "t": 36.061,
+     "d": 1.077,
+     "text": "Hup."
     },
     {
-     "t": 28.866,
-     "d": 0.848,
-     "text": "Hyah!"
+     "t": 37.338,
+     "d": 0.634,
+     "text": "Hah."
     }
    ],
    "whoo": [
     {
-     "t": 29.914,
-     "d": 2.157,
-     "text": "Yeeehaw!"
+     "t": 38.172,
+     "d": 1.002,
+     "text": "Woo. Hoo."
     }
    ]
   }
@@ -1117,135 +1117,135 @@
    "otherFall": [
     {
      "t": 0.2,
-     "d": 2.886,
-     "text": "Nosedive detected. Are you functional?"
+     "d": 1.63,
+     "text": "Nosedive! Dude, you okay?"
     },
     {
-     "t": 3.286,
-     "d": 2.274,
-     "text": "Yard sale. Parts everywhere."
+     "t": 2.03,
+     "d": 1.396,
+     "text": "Total yard sale, bro!"
     },
     {
-     "t": 5.76,
-     "d": 1.918,
-     "text": "Recalibrating. Float on."
+     "t": 3.626,
+     "d": 1.497,
+     "text": "Ooh, that's gonna leave a mark."
     },
     {
-     "t": 7.878,
-     "d": 2.39,
-     "text": "Snail bail. Velocity insufficient."
+     "t": 5.323,
+     "d": 1.554,
+     "text": "Snail bail! Classic."
     }
    ],
    "otherWater": [
     {
-     "t": 10.468,
-     "d": 2.057,
-     "text": "Splash. Water is not a trail."
+     "t": 7.077,
+     "d": 2.23,
+     "text": "Splash! Swimming's not on the menu, man."
     }
    ],
    "selfFall": [
     {
-     "t": 12.725,
-     "d": 1.781,
-     "text": "Ow. Systems nominal."
+     "t": 9.507,
+     "d": 1.557,
+     "text": "Ugh! I'm good, I'm good!"
     },
     {
-     "t": 14.706,
-     "d": 2.632,
-     "text": "I ate it. This unit is fine."
+     "t": 11.264,
+     "d": 1.509,
+     "text": "Ate it! Fangs would've saved me."
     }
    ],
    "otherBonk": [
     {
-     "t": 17.538,
-     "d": 1.163,
-     "text": "Bonk. Excellent."
+     "t": 12.973,
+     "d": 1.054,
+     "text": "Nice bonk, dude!"
     },
     {
-     "t": 18.901,
-     "d": 1.159,
-     "text": "Bollie. Impressive."
+     "t": 14.227,
+     "d": 1.024,
+     "text": "Sick bollie!"
     },
     {
-     "t": 20.26,
-     "d": 0.546,
-     "text": "Bonk."
+     "t": 15.451,
+     "d": 0.592,
+     "text": "Bonk!"
     }
    ],
    "otherAir": [
     {
-     "t": 21.006,
-     "d": 1.04,
-     "text": "Send it."
+     "t": 16.243,
+     "d": 0.751,
+     "text": "Send it!"
     },
     {
-     "t": 22.246,
-     "d": 1.853,
-     "text": "Maximum float achieved."
+     "t": 17.194,
+     "d": 1.079,
+     "text": "Huge air, bro!"
     }
    ],
    "passed": [
     {
-     "t": 24.299,
-     "d": 1.465,
-     "text": "You are sending it. Go."
+     "t": 18.473,
+     "d": 1.549,
+     "text": "Oh, you're sending it! Go!"
     },
     {
-     "t": 25.964,
-     "d": 1.958,
-     "text": "You may lead. Following."
+     "t": 20.222,
+     "d": 1.765,
+     "text": "Okay okay, you lead, hotshot!"
     }
    ],
    "chase": [
     {
-     "t": 28.122,
-     "d": 2.585,
-     "text": "Please wait. I am catching up."
+     "t": 22.187,
+     "d": 1.047,
+     "text": "Hold up! I'm coming!"
     }
    ],
    "pushback": [
     {
-     "t": 30.907,
-     "d": 1.73,
-     "text": "Warning. Pushback."
+     "t": 23.434,
+     "d": 1.579,
+     "text": "Pushback, man! Ease off the nose!"
     }
    ],
    "start": [
     {
-     "t": 32.837,
-     "d": 1.052,
-     "text": "Let us float."
+     "t": 25.213,
+     "d": 0.772,
+     "text": "Let's shred!"
     }
    ],
    "ouch": [
     {
-     "t": 34.089,
-     "d": 0.791,
-     "text": "Oof."
+     "t": 26.185,
+     "d": 0.707,
+     "text": "Oof!"
     },
     {
-     "t": 35.08,
-     "d": 0.781,
-     "text": "Ow."
+     "t": 27.092,
+     "d": 0.73,
+     "text": "Agh!"
     }
    ],
    "hup": [
     {
-     "t": 36.061,
-     "d": 1.077,
-     "text": "Hup."
+     "t": 28.022,
+     "d": 0.644,
+     "text": "Hup!"
     },
     {
-     "t": 37.338,
-     "d": 0.634,
-     "text": "Hah."
+     "t": 28.866,
+     "d": 0.848,
+     "text": "Hyah!"
     }
    ],
    "whoo": [
     {
-     "t": 38.172,
-     "d": 1.002,
-     "text": "Woo. Hoo."
+     "t": 29.914,
+     "d": 2.157,
+     "text": "Yeeehaw!"
     }
    ]
   }
