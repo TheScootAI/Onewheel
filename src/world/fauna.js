@@ -28,7 +28,7 @@
 // Conventions as in physics.js: heading = (sin yaw, 0, cos yaw). Distances to the trail come
 // from nearestTrail (on a mountain another leg of the trail can pass at the same z).
 
-import { nearestTrail, trailX, trailDX, groundHeight, waterAt, cabinDistance, treeDensity, relief, placeAt, PLACE_PERIOD, signDistance, landmarkDistance, landmarkOpen } from './land.js';
+import { nearestTrail, trailX, trailDX, groundHeight, waterAt, cabinDistance, treeDensity, relief, placeAt, PLACE_PERIOD, signDistance, landmarkDistance, landmarkOpen, dirtDistance, pumpCircuitAt } from './land.js';
 import { clamp, damp, hash2i, makeRng, wrapAngle, CellCache } from '../util.js';
 
 export const SPAWN_CELL = 40; // m of z per spawn cell
@@ -76,6 +76,7 @@ const IDLE_KIND = {
 };
 
 const _nt = { s: 0, d: 0 };
+const _blk = { s: 0, d: 0 };
 const _hit = { nx: 0, nz: 0, depth: 0 };
 const _trunk = { x: 0, z: 0, r: 0 };
 const placeNear = (z) => placeAt(Math.round(z / PLACE_PERIOD));
@@ -90,6 +91,8 @@ export function blocked(x, z) {
   if (waterAt(x, z) < WATER_CLEAR) return true;
   if (cabinDistance(x, z) < CABIN_CLEAR) return true;
   if (landmarkDistance(x, z) < 5 || landmarkOpen(x, z) < 0.6) return true; // not in a landmark's yard, nor under a power line's cut
+  // nor in or beside a pump track's circuit (its oval, its infield, its spur), nor on a berm's wall
+  if (pumpCircuitAt(x, z, 8) || dirtDistance(x, z, nearestTrail(x, z, _blk)) < 0.05) return true;
   const p = placeNear(z);
   if (p && p.type === 'mountain' && Math.hypot(x - p.lx, z - p.lz) < LOOKOUT_CLEAR) return true;
   return false;
@@ -99,6 +102,7 @@ function noGo(x, z) {
   if (waterAt(x, z) < 1.4) return true;
   if (cabinDistance(x, z) < 8.5) return true;
   if (landmarkDistance(x, z) < 2.5) return true;
+  if (pumpCircuitAt(x, z, 2)) return true; // people are lapping in there
   const p = placeNear(z);
   if (p && p.type === 'mountain' && Math.hypot(x - p.lx, z - p.lz) < 9) return true;
   return false;

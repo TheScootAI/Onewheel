@@ -6,7 +6,7 @@
 // nothing pops.
 
 import * as THREE from 'three';
-import { groundHeight, nearestTrail, treeDensity, biome, trailObstacles, trailDrops, trailSteepDrops, trailX, trailHeading, waterAt, cabinDistance, signDistance, landmarkDistance, TRAIL_HALF_WIDTH } from './land.js';
+import { groundHeight, nearestTrail, treeDensity, biome, trailObstacles, trailDrops, trailSteepDrops, trailX, trailHeading, waterAt, cabinDistance, signDistance, landmarkDistance, dirtDistance, TRAIL_HALF_WIDTH } from './land.js';
 import { clamp, hash2i, makeRng, smoothstep, CellCache, deepestOverlap } from '../util.js';
 import { shared } from './env.js';
 import { patchLeafLighting, PUSH_GLSL } from './trees.js';
@@ -426,7 +426,7 @@ export class GroundCover {
       const x = x0 + rng() * CELL;
       const z = z0 + rng() * CELL;
       nearestTrail(x, z, _nt);
-      if (Math.abs(_nt.d) < minTrail || waterAt(x, z) < 0.6 || cabinDistance(x, z) < 5.5) return null; // nor in the water, nor indoors
+      if (dirtDistance(x, z, _nt) < minTrail || waterAt(x, z) < 0.6 || cabinDistance(x, z) < 5.5) return null; // nor in the water, nor indoors
       if (Math.abs(_nt.d) < 4 && signDistance(x, z) < 0.9) return null; // nor round the foot of a warning sign
       if (landmarkDistance(x, z) < 0.6) return null; // nor inside a landmark or on its pad
       return v.set(x, groundHeight(x, z), z);
@@ -554,7 +554,7 @@ export class GroundCover {
         const z = z0 + rng() * CELL;
         nearestTrail(x, z, _nt);
         const ad = Math.abs(_nt.d);
-        if (ad > 0.5 && ad < 2.2) {
+        if (ad > 0.5 && ad < 2.2 && dirtDistance(x, z, _nt) > 0.5) {
           v.set(x, groundHeight(x, z) - 0.07, z);
           yawQ(rng() * 6.283);
           s.setScalar(0.8 + rng() * 0.5);

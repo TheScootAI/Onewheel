@@ -429,15 +429,206 @@ export function relief(x, z) {
   return mtnFace(m, z) * mtnBand(m, x, z);
 }
 
+// --- Pump tracks: the line of the trail through one (the rest is in "Berms and the pump track" below)
+// A pump track fills the gap after each mountain: the half slot the landmarks leave empty.
+// Inside its zone the wander's short wiggles give way to an S of banked bends,
+//     x = sweep(z) + (1 - e) * wiggle(z) + e * amp * sin(W * (z - zc)),
+// with e easing in and out over PUMP_RAMP at the ends. The S's period and hand are searched
+// for, per zone, so that no bend in the zone is tighter than PUMP_RADIUS: nothing there needs a
+// warning sign, and friends and autopilots ride it like ordinary trail (wanderOnly stays true).
+const PUMP_OFF = MTN_HALF + 8; // the zone begins this far beyond the mountain's s0
+const PUMP_LEN = 170; // ...and is this long (in s) if the next place leaves room
+const PUMP_MIN = 130; // shorter than this and there is no pump track
+const PUMP_RAMP = 40; // m of s over which the S takes over from the wiggles at each end
+const PUMP_RADIUS = 17.6; // m: the tightest bend allowed (SIGN_RADIUS is 16.5)
+const PUMP_STEP = 0.5; // spacing of the zone's arc-length table
+const pumps = new Map();
+function pumpEnv(p, z) {
+  return 1 - ease(0, PUMP_RAMP, Math.min(z - p.a, p.b - z));
+}
+/** The trail in a pump zone: returns x and leaves dx/dz in _mdx. */
+function pumpTrail(p, z) {
+  const near = z - p.a < p.b - z;
+  const r = near ? z - p.a : p.b - z;
+  const e = 1 - ease(0, PUMP_RAMP, r);
+  const ed = -easeD(0, PUMP_RAMP, r) * (near ? 1 : -1);
+  const ph = p.W * (z - p.zc);
+  const S = p.amp * Math.sin(ph);
+  const wig = wiggleX(z);
+  _mdx = sweepDX(z) + (1 - e) * wiggleDX(z) - ed * wig + e * p.amp * p.W * Math.cos(ph) + ed * S;
+  return sweepX(z) + (1 - e) * wig + e * S;
+}
+function makePump(k) {
+  const a = k * PLACE_PERIOD + PUMP_OFF;
+  // room: up to where the next place begins to shape the tread or the ground
+  const next = placeAt(k + 1);
+  let b = a + PUMP_LEN;
+  if (next) {
+    const reach = next.type === 'mountain' ? MTN_HALF : next.flat ? next.flat[0] + Math.max(next.flat[1], 40) : (next.half || 100) + 50;
+    b = Math.min(b, next.s0 - reach - 6);
+  }
+  if (b - a < PUMP_MIN) return null;
+  const rng = makeRng(hash2i(k, 6271, SEED));
+  const p = { k, a, b, zc: (a + b) / 2, amp: 0, W: 1, P: 0, dir: 1, radius: Infinity };
+  // the S: the first period and hand (in a seeded order) that keep every bend wider than PUMP_RADIUS
+  const first = Math.floor(rng() * 22);
+  // (where the wander itself turns tighter than that inside the zone, under the ramps at its ends,
+  // the zone is held to being no tighter than the wander was)
+  let limit = 1 / PUMP_RADIUS;
+  for (let z = a + 0.25; z < b; z += 0.5) {
+    const dx = wanderDX(z);
+    limit = Math.max(limit, (1.02 * Math.abs(wanderDX(z + 0.05) - wanderDX(z - 0.05))) / 0.1 / Math.pow(1 + dx * dx, 1.5));
+  }
+  let best = null;
+  search: for (const kS of [1 / 21, 1 / 23, 1 / 25, 1 / 28, 1 / 32, 1 / 40]) {
+    for (let c = 0; c < 22; c++) {
+      const i = (first + c) % 22;
+      p.P = 52 + (i >> 1) * 2;
+      p.dir = i & 1 ? 1 : -1;
+      p.W = (2 * Math.PI) / p.P;
+      p.amp = (p.dir * kS) / (p.W * p.W);
+      let worst = 0;
+      for (let z = a + 0.25; z < b && (!best || worst < best.worst); z += 0.5) {
+        pumpTrail(p, z + 0.05);
+        const d1 = _mdx;
+        pumpTrail(p, z - 0.05);
+        const d0 = _mdx;
+        const dx = (d0 + d1) / 2;
+        worst = Math.max(worst, Math.abs(d1 - d0) / 0.1 / Math.pow(1 + dx * dx, 1.5));
+      }
+      if (!best || worst < best.worst) best = { worst, P: p.P, dir: p.dir, W: p.W, amp: p.amp };
+      if (worst <= limit) break search;
+    }
+  }
+  // (if nothing kept to the limit, the gentlest that was found: the list of zones says how tight)
+  Object.assign(p, best);
+  p.radius = 1 / best.worst;
+  // metres of trail from the start of the zone, every PUMP_STEP of s
+  const n = Math.ceil((b - a) / PUMP_STEP);
+  const U = (p.U = new Float32Array(n + 1));
+  for (let i = 0; i < n; i++) {
+    pumpTrail(p, a + (i + 0.5) * PUMP_STEP);
+    U[i + 1] = U[i] + Math.sqrt(1 + _mdx * _mdx) * PUMP_STEP;
+  }
+  p.length = U[n]; // metres of trail in the zone
+  // What is built on the tread, in metres of trail: a level run-in (the circuit's spur leaves
+  // it), rollers, a table-top where the S runs straight through the middle, rollers, a run-out.
+  const uc = pumpU(p, p.zc);
+  const want = 7.7 + rng() * 1.2;
+  p.rollerH = 0.36 + rng() * 0.08;
+  p.tableH = 0.5;
+  p.table = uc - PUMP_TABLE / 2;
+  p.runs = [[PUMP_LEAD, p.table - 1], [p.table + PUMP_TABLE + 1, p.length - 12]].map(([u0, u1]) => {
+    const count = Math.max(1, Math.round((u1 - u0) / want));
+    return { u0, u1, count, L: (u1 - u0) / count };
+  });
+  p.rollers = p.runs[0].count + p.runs[1].count;
+  // The tread's own grade through the zone: the lie of the land evened out over PUMP_EVEN * 3
+  // either way (ordinary trail evens it over 40 m), taking over and giving back over
+  // PUMP_GRADE_RAMP at each end. A mountain's foot is anything but level, and rollers on a 12%
+  // climb stop a rider dead. (One straight line from end to end was tried: it left the tread
+  // in cuttings with banks steeper than 1 in 1.) The circuit's ground is this same profile.
+  const B = (p.B = new Float32Array(n + 1));
+  const W = [1, 2, 3, 4, 3, 2, 1];
+  for (let i = 0; i <= n; i++) {
+    const z = Math.min(a + i * PUMP_STEP, b);
+    const nat = pumpNatural(p, z);
+    let even = 0;
+    for (let q = -3; q <= 3; q++) even += (W[q + 3] / 16) * pumpNatural(p, z + q * PUMP_EVEN);
+    B[i] = nat + smoothstep(0, PUMP_GRADE_RAMP, z - a) * smoothstep(0, PUMP_GRADE_RAMP, b - z) * (even - nat);
+  }
+  p.grade = (B[n] - B[0]) / p.length; // rise per metre of trail, end to end
+  p.side = rng() < 0.5 ? -1 : 1; // which side of the trail the circuit is tried on first
+  p.seed = rng();
+  return p;
+}
+const PUMP_GRADE_RAMP = 25;
+const PUMP_EVEN = 22;
+const PUMP_SPUR = 30; // m of trail into the zone where the circuit's spur leaves
+const PUMP_CIRCUIT = [12, 78]; // the circuit's centre line lies between these (m of z into the zone)
+/** The hills low-passed along the trail (as smoothBase) at parameter s in or beside zone p, which is still being made. */
+function pumpNatural(p, s) {
+  let h = 0;
+  for (let i = -4; i <= 4; i++) {
+    const q = s + i * 10;
+    h += PROFILE_W[i + 4] * baseHeight(q > p.a && q < p.b ? pumpTrail(p, q) : trailX(q), q);
+  }
+  return h;
+}
+/** The tread's height through zone p with nothing built on it, at parameter s (or world z, for the circuit's ground). */
+function pumpBase(p, s) {
+  const f = clamp((s - p.a) / PUMP_STEP, 0, p.B.length - 1.001);
+  const i = Math.floor(f);
+  return p.B[i] + (p.B[i + 1] - p.B[i]) * (f - i);
+}
+const ROLLER_SIDE = [1.2, 2.6]; // a roller is whole out to the first (m from the centre line) and gone by the second
+const PUMP_LEAD = PUMP_SPUR + 6; // m of trail before the first roller: the run-in, and the spur's junction
+const PUMP_TABLE = 11; // m of trail the table-top takes: 3.5 up, 4 across, 3.5 down
+/** Metres of trail from the start of pump zone p to parameter s. */
+function pumpU(p, s) {
+  const f = (s - p.a) / PUMP_STEP;
+  const last = p.U.length - 1;
+  if (f <= 0) return 0;
+  if (f >= last) return p.U[last];
+  const i = Math.floor(f);
+  return p.U[i] + (p.U[i + 1] - p.U[i]) * (f - i);
+}
+/** ...and the parameter s that is u metres of trail into the zone. */
+function pumpS(p, u) {
+  let lo = 0;
+  let hi = p.U.length - 1;
+  while (hi - lo > 1) {
+    const mid = (lo + hi) >> 1;
+    if (p.U[mid] <= u) lo = mid;
+    else hi = mid;
+  }
+  return p.a + (lo + clamp((u - p.U[lo]) / (p.U[hi] - p.U[lo]), 0, 1)) * PUMP_STEP;
+}
+/** Height of what is built on the tread u metres of trail into zone p: rollers and the table-top. */
+function pumpBuilt(p, u) {
+  for (const r of p.runs) if (u > r.u0 && u < r.u1) return (p.rollerH / 2) * (1 - Math.cos(((u - r.u0) * 2 * Math.PI) / r.L));
+  const v = u - p.table;
+  if (v <= 0 || v >= PUMP_TABLE) return 0;
+  if (v < 3.5) return (p.tableH / 2) * (1 - Math.cos((v * Math.PI) / 3.5));
+  if (v > PUMP_TABLE - 3.5) return (p.tableH / 2) * (1 - Math.cos(((PUMP_TABLE - v) * Math.PI) / 3.5));
+  return p.tableH;
+}
+/** The pump zone after mountain slot k, or null if the next place leaves no room. */
+function pumpZone(k) {
+  let p = pumps.get(k);
+  if (p === undefined) {
+    p = makePump(k);
+    pumps.set(k, p);
+    if (pumps.size > 16) pumps.delete(pumps.keys().next().value);
+  }
+  return p;
+}
+/** The pump zone that holds world z (or trail parameter s), or null. */
+function pumpAt(z) {
+  const k = Math.round((z - PUMP_OFF - PUMP_LEN / 2) / PLACE_PERIOD);
+  if (!isMountainSlot(k)) return null;
+  const a = k * PLACE_PERIOD + PUMP_OFF;
+  if (z <= a || z >= a + PUMP_LEN) return null;
+  const p = pumpZone(k);
+  return p && z < p.b ? p : null;
+}
+
 export function trailX(z) {
   const m = mountainAt(z);
   if (m) return mtnTrailX(m, z);
+  const p = pumpAt(z);
+  if (p) return pumpTrail(p, z);
   const g = greatLakeAt(z);
   return g ? glTrail(g, z) : wanderX(z);
 }
 export function trailDX(z) {
   const m = mountainAt(z);
   if (m) return mtnTrailDX(m, z);
+  const p = pumpAt(z);
+  if (p) {
+    pumpTrail(p, z);
+    return _mdx;
+  }
   const g = greatLakeAt(z);
   if (!g) return wanderDX(z);
   glTrail(g, z);
@@ -697,6 +888,16 @@ export function trailPlaces(s0, s1, out = []) {
  * no rollers, kickers, drops, rocks or roots there. A meadow keeps them all.
  */
 function ordinary(s) {
+  const pz = pumpAt(s); // a pump track has its own rollers, and nothing to trip over
+  if (pz) return 0;
+  const k = Math.round((s - PUMP_OFF - PUMP_LEN / 2) / PLACE_PERIOD);
+  if (isMountainSlot(k)) {
+    const a = k * PLACE_PERIOD + PUMP_OFF;
+    if (s > a - 14 && s < a + PUMP_LEN + 14) {
+      const z = pumpZone(k);
+      if (z && s < z.b + 14) return smoothstep(2, 14, s <= z.a ? z.a - s : s - z.b);
+    }
+  }
   const steep = steepZone(s);
   if (steep > 0) return 1 - steep; // a steep drop has the tread to itself (see "Steep drops")
   const p = placeNear(s);
@@ -895,6 +1096,9 @@ function makeSteep(k) {
     const r = p.type === 'mountain' ? MTN_HALF + 12 : p.flat ? p.flat[0] + p.flat[1] + 12 : 56;
     no.push([p.s0 - r - STEEP_AFTER, p.s0 + r + STEEP_BEFORE]);
   }
+  // the gap after a mountain holds its pump track (rollers, berm turns, the circuit beside the run-in)
+  const pump = isMountainSlot(k) ? pumpZone(k) : null;
+  if (pump) no.push([pump.a - STEEP_AFTER - 14, pump.b + STEEP_BEFORE + 14]);
   // the landmark of the gap after place k (if that gap has one) stands within 80 m of its middle
   if (GAP_LANDMARK[(((k - 1) % 6) + 6) % 6]) no.push([B + LANDMARK_PERIOD - 70 - STEEP_AFTER * 0.5, B + LANDMARK_PERIOD + 70 + STEEP_BEFORE * 0.5]);
   const free = (s) => no.every(([a, b]) => s < a || s > b);
@@ -1089,6 +1293,9 @@ function rawProfile(s) {
   // smoothing: low-passed along z, the terraces would smear into one ramp far too steep at the hairpins)
   const mtn = mountainAt(s);
   if (mtn) h = mtnGround(mtn, trailX(s), s, h, 0);
+  // a pump track's rollers and table-top, laid out in metres of trail
+  const pump = pumpAt(s);
+  if (pump) h = pumpBase(pump, s) + pumpBuilt(pump, pumpU(pump, s));
   // Rollers: sections of rhythmic bumps you can pump or pop off at speed.
   const gate = rollerGate(s);
   h += gate * 0.26 * (0.5 - 0.5 * Math.cos((s * Math.PI * 2) / ROLLER_LENGTH));
@@ -1143,21 +1350,54 @@ export function groundHeight(x, z, out) {
   const mtn = mountainAt(z);
   const wild = (mtn ? mtnGround(mtn, x, z, baseHeight(x, z), 1.3 * nC(x / 62, z / 62)) : baseHeight(x, z)) + detailHeight(x, z);
   let h;
+  let lumps = 0; // what the shoulder's roughness adds to h here
+  // a berm on the outside of a bend: a wall of packed dirt, as smooth as the tread
+  _bq = 0;
+  _bh = 0;
+  const berm = ad < BERM_REACH ? bermAt(nt.s, nt.d) : 0;
   if (ad >= TRAIL_BLEND) {
     h = wild;
   } else {
     const th = trailHeight(nt.s);
-    // slightly dished tread with a soft shoulder
-    const tread = th - TREAD_DISH * (1 - smoothstep(0.0, TRAIL_HALF_WIDTH, ad)) + 0.035 * nD(x / 0.9, z / 0.9) * smoothstep(0.5, 1.4, ad);
+    // slightly dished tread with a soft shoulder (lumpy, except where a berm's wall has been built on it)
+    lumps = 0.035 * nD(x / 0.9, z / 0.9) * smoothstep(0.5, 1.4, ad) * (1 - smoothstep(0.02, 0.12, berm));
+    let tread = th - TREAD_DISH * (1 - smoothstep(0.0, TRAIL_HALF_WIDTH, ad)) + lumps;
+    // A pump track's rollers and table-top are mounds of dirt across the tread, not waves in the
+    // whole hillside: beyond the shoulder the ground stays as it would lie without them, so each
+    // one stands up to be seen. Their sides are packed dirt like a berm's wall.
+    const pz = ad > ROLLER_SIDE[0] ? pumpAt(nt.s) : null;
+    if (pz) {
+      const built = pumpBuilt(pz, pumpU(pz, nt.s));
+      if (built > 0) {
+        const off = smoothstep(ROLLER_SIDE[0], ROLLER_SIDE[1], ad);
+        tread -= built * off;
+        if (_bq === 0 && off < 1) {
+          _bq = 0.5;
+          _bh = built * (1 - off);
+        }
+      }
+    }
     if (ad <= TRAIL_HALF_WIDTH + 0.15) {
       h = tread;
     } else {
       const w = smoothstep(TRAIL_HALF_WIDTH + 0.15, TRAIL_BLEND, ad);
       h = tread + (wild - tread) * w;
+      lumps *= 1 - w;
     }
   }
-  // water: the bed slopes down from the shore, the bank slopes up from it, and low ground
-  // around it is raised to a lip so the surface never floats above its surroundings
+  h += berm;
+  // a pump track's circuit beside the trail
+  let td = nt.d; // signed distance to the nearest tread: the trail's, or the circuit's
+  const pz = pumpNear(z);
+  if (pz) {
+    const c = circuitOf(pz);
+    if (c) {
+      h = circuitGround(c, x, z, h, ad);
+      if (_cd < ad) td = _cd;
+      // the spur is tread from the trail's edge on: the shoulder's lumps (a washboard at speed) are swept off it
+      if (_cspur < 1.8 && lumps !== 0) h -= lumps * (1 - _cw) * (1 - smoothstep(0.8, 1.8, _cspur));
+    }
+  }
   // a cabin stands on a level pad at the height of the tread
   const cd = cabinDistance(x, z);
   if (cd < 11) h += (placeNear(z).level - h) * (1 - smoothstep(5.5, 11, cd));
@@ -1178,8 +1418,10 @@ export function groundHeight(x, z, out) {
   }
   if (out) {
     out.h = h;
-    out.d = nt.d;
+    out.d = td;
     out.s = nt.s;
+    out.q = _bq; // where across a berm this is: 0 none, 0..1 up the wall, 1..2 down its back
+    out.b = _bh; // ...and how high the berm stands here (m)
   }
   return h;
 }
@@ -1459,6 +1701,8 @@ export function signDistance(x, z) {
   let best = Infinity;
   if (tutorial === null) tutorialSigns();
   if (z < tutorialReach) for (const g of tutorial) best = Math.min(best, Math.hypot(g.x - x, g.z - z));
+  const pz = pumpNear(z);
+  if (pz && pumpSign(pz)) best = Math.min(best, Math.hypot(pz.sign.x - x, pz.sign.z - z));
   const steep = steepSignNear(z);
   if (steep) best = Math.min(best, Math.hypot(steep.x - x, steep.z - z));
   const c0 = Math.max(0, Math.floor((z - 4) / SIGN_CHUNK));
@@ -1475,10 +1719,12 @@ export function signDistance(x, z) {
  */
 export function signCollide(x, z, radius, out) {
   if (tutorial === null) tutorialSigns();
+  const pz = pumpNear(z);
   const steep = steepSignNear(z);
-  if (steep) {
-    const ex = x - steep.x;
-    const ez = z - steep.z;
+  for (const post of [pz && pumpSign(pz), steep]) {
+    if (!post) continue;
+    const ex = x - post.x;
+    const ez = z - post.z;
     const rr = radius + SIGN_POST_RADIUS;
     const d2 = ex * ex + ez * ez;
     if (d2 < rr * rr) {
@@ -2011,7 +2257,7 @@ export function biome(x, z) {
 }
 /** 0..1 tree density; low values are sunny clearings / meadows. */
 export function treeDensity(x, z) {
-  const open = landmarkOpen(x, z); // a landmark's yard, a power line's cut
+  const open = landmarkOpen(x, z) * pumpOpen(x, z); // a landmark's yard, a power line's cut, a pump track's clearing
   return open > 0 ? placeDensity(x, z) * open : 0;
 }
 function placeDensity(x, z) {
@@ -2050,4 +2296,455 @@ function placeDensity(x, z) {
 /** 0..1 how open (meadow-like) a spot is; drives grass + flowers. */
 export function openness(x, z) {
   return 1 - treeDensity(x, z);
+}
+
+// --- Berms and the pump track ----------------------------------------------------------
+// (the owner: "Add a pump track section and some berms to ride up on corners", and then: a
+// real BMX pump track is a closed circuit you lap over and over, pumping for speed.)
+//
+// A BERM is a banked wall of packed dirt on the outside of a bend. Its strength along the
+// trail is a table of the trail parameter (signed: which side is the outside), built a chunk
+// at a time from the trail's own curvature, so it rises and falls with the bend and cannot
+// step; across the trail it is one profile of the distance from the centre line (nearestTrail's
+// d: on the outside of a bend the nearest point is unique). groundHeight adds it, so the mesh,
+// the physics (physics.js: the bank carries part of the turn) and the plants all have it.
+//
+// A PUMP TRACK is a zone after each mountain (see pumpTrail above for its line): rollers and a
+// table-top on the tread, a berm on every bend, and beside its run-in a CIRCUIT, a closed
+// oval of rollers and two berm turns that is tread like the trail's (groundHeight's out.d is
+// the distance to the nearest tread of either).
+const BERM_W = 2.7; // m from the centre line to the crest of the wall
+const BERM_IN = 0.3; // the wall begins this far to the inside of the centre line
+const BERM_BACK = 2.6; // m from the crest down the back to the ground
+export const BERM_REACH = BERM_W + BERM_BACK; // nothing of a berm is further than this from the centre line
+export const BERM_START = 130; // no berm before this (the tutorial signs' stretch stays as it was)
+const BERM_K0 = 1 / 45; // a bend, for this purpose, is where the trail is tighter than 45 m
+// The wall grows over BERM_RAMP metres of trail, starting BERM_LEAD before the bend does, and
+// goes the same way after it. (It first rose with the curvature itself: a bend that tightens
+// in 5 m then raised its wall in 5 m, and at 10 m/s that is a kicker: boards flew off it.)
+const BERM_RAMP = 9;
+const BERM_LEAD = 3;
+const BERM_STEP = 0.5;
+const BERM_CHUNK = 256; // m of the trail parameter per table
+const BERM_MARGIN = 120; // ...scanned this far beyond both ends, so a bend on a boundary is whole from either side
+const bermChunks = new Map();
+let _bq = 0;
+let _bh = 0;
+
+/** The wall's cross-section: 0..1 of its height at dOut metres to the outside of the centre line. Leaves _bq. */
+function bermProfile(dOut) {
+  if (dOut <= -BERM_IN || dOut >= BERM_REACH) {
+    _bq = 0;
+    return 0;
+  }
+  if (dOut <= BERM_W) {
+    _bq = (dOut + BERM_IN) / (BERM_W + BERM_IN);
+    return _bq * _bq;
+  }
+  const t = (dOut - BERM_W) / BERM_BACK;
+  _bq = 1 + t;
+  return 1 - t * t * (3 - 2 * t);
+}
+function signedCurvature(s) {
+  const dx = trailDX(s);
+  return (trailDX(s + 0.1) - trailDX(s - 0.1)) / 0.2 / Math.pow(1 + dx * dx, 1.5);
+}
+/** How high a bend's berm is built (0: none). `i` is the grid index of its apex, k its tightest curvature, turn its angle. */
+function bermHeightFor(i, k, turn) {
+  const s = i * BERM_STEP;
+  if (s < BERM_START) return 0;
+  if (pumpAt(s)) return 0.85; // every bend of a pump track
+  if (mountainAt(s)) return 0; // a mountain's tread is level across by rule (tests/mountain.test.mjs), hairpins included
+  // The ordinary trail: a real corner (25 degrees and more) tighter than 32 m. Four in five of
+  // those under 24 m get one, a third of the wider ones: a feature every couple of hundred
+  // metres, not a wall on every curve.
+  if (k < 1 / 32 || turn < 0.44) return 0;
+  const chance = k > 1 / 24 ? 0.8 : 0.35;
+  if (hash2i(i, 3391, SEED) / 4294967296 >= chance) return 0;
+  return 0.5 + 0.35 * smoothstep(1 / 32, 1 / 20, k);
+}
+/** 0 where no berm may stand whatever the bend: beside water, at a cabin, on a lookout, by a pump track's circuit. */
+function bermAllowed(s) {
+  const pz = pumpAt(s);
+  if (pz) return smoothstep(PUMP_SPUR + 34, PUMP_SPUR + 46, pumpU(pz, s)); // (not beside the circuit)
+  if (mountainAt(s)) return 0;
+  let a = 1;
+  // ...fading out over the last metres before a mountain's zone or a pump track begins, so nothing is cut off square
+  const k = Math.round(s / PLACE_PERIOD);
+  if (isMountainSlot(k)) a = smoothstep(0, 12, Math.abs(s - k * PLACE_PERIOD) - MTN_HALF);
+  const kp = Math.round((s - PUMP_OFF) / PLACE_PERIOD);
+  if (isMountainSlot(kp) && pumpZone(kp)) a *= smoothstep(0, 12, Math.abs(kp * PLACE_PERIOD + PUMP_OFF - s));
+  a *= 1 - steepZone(s); // a steep drop has the tread to itself
+  const p = placeNear(s);
+  return p && p.flat ? a * (1 - win(s, p.s0, p.flat[0] + 10, 30)) : a;
+}
+function makeBermChunk(c) {
+  const n = BERM_CHUNK / BERM_STEP;
+  const m = BERM_MARGIN / BERM_STEP;
+  const i0 = c * n - m;
+  const count = n + 2 * m + 1;
+  const K = new Float32Array(count);
+  const D = new Float32Array(count);
+  for (let j = 0; j < count; j++) {
+    const s = (i0 + j) * BERM_STEP;
+    K[j] = signedCurvature(s);
+    const dx = trailDX(s);
+    D[j] = BERM_STEP * Math.sqrt(1 + dx * dx);
+  }
+  const chunk = { T: new Float32Array(n + 1), bends: [] };
+  const U = new Float32Array(count); // metres of trail from the start of the scan
+  for (let q = 1; q < count; q++) U[q] = U[q - 1] + (D[q - 1] + D[q]) / 2;
+  let j = 0;
+  while (j < count) {
+    if (Math.abs(K[j]) <= BERM_K0) {
+      j++;
+      continue;
+    }
+    const sg = Math.sign(K[j]);
+    let e = j;
+    let peak = j;
+    let turn = 0;
+    while (e < count && K[e] * sg > BERM_K0) {
+      if (K[e] * sg > K[peak] * sg) peak = e;
+      turn += K[e] * sg * D[e];
+      e++;
+    }
+    // (a run cut off by the edge of the scan is 120 m from this chunk: it has nothing to say here)
+    if (j > 0 && e < count) {
+      const k = Math.abs(K[peak]);
+      const H = bermHeightFor(i0 + peak, k, turn);
+      if (H > 0) {
+        const u0 = U[j] - BERM_LEAD;
+        const u1 = U[e - 1] + BERM_LEAD;
+        let top = 0;
+        for (let q = Math.max(0, j - 40); q < Math.min(count, e + 40); q++) {
+          if (U[q] <= u0 || U[q] >= u1) continue;
+          const t = q - m;
+          const v = H * smoothstep(0, BERM_RAMP, U[q] - u0) * smoothstep(0, BERM_RAMP, u1 - U[q]) * bermAllowed((i0 + q) * BERM_STEP);
+          // (added, not set: where an S turns the other way within a few metres the two walls' feet overlap)
+          if (t >= 0 && t <= n) chunk.T[t] += -sg * v; // a bend toward +x has its outside on the -x side
+          top = Math.max(top, v);
+        }
+        // +x is the rider's LEFT heading +z (physics.js), so a bend toward +x is a left-hander
+        if (peak - m >= 0 && peak - m < n && top > 0.05) chunk.bends.push({ s0: (i0 + j) * BERM_STEP, s1: (i0 + e - 1) * BERM_STEP, apex: (i0 + peak) * BERM_STEP, radius: 1 / k, turn, dir: sg > 0 ? 'left' : 'right', outside: -sg, height: top });
+      }
+    }
+    j = e;
+  }
+  return chunk;
+}
+function bermChunk(c) {
+  let chunk = bermChunks.get(c);
+  if (!chunk) {
+    chunk = makeBermChunk(c);
+    bermChunks.set(c, chunk);
+    if (bermChunks.size > 24) bermChunks.delete(bermChunks.keys().next().value);
+  }
+  return chunk;
+}
+/** The berm at trail parameter s: its height in metres, signed by the side its wall stands on (+: the +x side). */
+export function bermStrength(s) {
+  const c = Math.floor(s / BERM_CHUNK);
+  if (c < 0) return 0;
+  const T = bermChunk(c).T;
+  const f = (s - c * BERM_CHUNK) / BERM_STEP;
+  const i = Math.min(Math.floor(f), T.length - 2);
+  return T[i] + (T[i + 1] - T[i]) * (f - i);
+}
+/** Height of the berm at d metres from the centre line (nearestTrail's d) at parameter s. Leaves _bq, _bh. */
+function bermAt(s, d) {
+  const T = bermStrength(s);
+  if (T === 0) return 0;
+  const y = Math.abs(T) * bermProfile(T > 0 ? d : -d);
+  if (y > 0) _bh = y;
+  else _bq = 0;
+  return y;
+}
+/**
+ * Every bend with a berm whose apex lies in [s0, s1): { s0, s1 (where the bend begins and
+ * ends), apex, radius (the tightest, m), turn (radians), dir: 'left' | 'right', outside (+1:
+ * the wall is on the +x side), height (m at the crest) }.
+ */
+export function trailBerms(s0, s1, out = []) {
+  for (let c = Math.max(0, Math.floor(s0 / BERM_CHUNK)); c * BERM_CHUNK < s1; c++) {
+    for (const b of bermChunk(c).bends) if (b.apex >= s0 && b.apex < s1) out.push(b);
+  }
+  return out;
+}
+
+// The circuit: a stadium (two straights, two half circles) lying beside the pump track's run-in.
+const CIRC_R = 7; // radius of the two berm turns (centre line)
+const CIRC_STRAIGHT = 21; // length of each straight
+const CIRC_ROLLERS = 3; // rollers on each straight
+const CIRC_ROLLER_H = 0.4;
+const CIRC_BERM = 1.0; // height of the turns' walls
+const CIRC_RAMP = 9; // m over which a turn's wall grows, starting CIRC_LEAD before the turn does (see BERM_RAMP)
+const CIRC_LEAD = 3.5;
+const CIRC_PAD = 5.5; // the ground is the circuit's own out to this far outside the centre line...
+const CIRC_BLEND = 10; // ...and back to the lie of the land over this
+const CIRC_CLEAR = 9.5; // m the circuit's centre line keeps from the trail's
+export const CIRCUIT_LAP = 2 * CIRC_STRAIGHT + 2 * Math.PI * CIRC_R; // metres round
+const _cnt = { s: 0, d: 0 };
+let _cd = Infinity; // distance to the circuit's tread (or its spur) at the last point looked at
+let _cspur = Infinity; // ...to the spur alone
+let _cw = 0; // ...and how much of the ground there is the circuit's (0..1)
+let _ca = 0; // (circuitEval) signed distance from the centre line, + outside the loop
+let _ct = 0; // ...metres round the lap
+let _cturn = 0; // ...0 on a straight, rising to 1 in a turn
+let _cs = -1; // ...metres along the straight, or -1 in a turn
+function circuitEval(c, x, z) {
+  const ex = x - c.x;
+  const ez = z - c.z;
+  const a = ex * c.tx + ez * c.tz;
+  const b = ex * c.nx + ez * c.nz;
+  const hs = CIRC_STRAIGHT / 2;
+  if (a >= -hs && a <= hs) {
+    _ca = Math.abs(b) - CIRC_R;
+    _cturn = smoothstep(-CIRC_LEAD, CIRC_RAMP - CIRC_LEAD, -Math.min(hs - a, hs + a)); // (the walls begin on the straights' last metres)
+    if (b < 0) {
+      _cs = a + hs;
+      _ct = _cs;
+    } else {
+      _cs = hs - a;
+      _ct = CIRC_STRAIGHT + Math.PI * CIRC_R + _cs;
+    }
+    return;
+  }
+  const end = a > 0 ? 1 : -1;
+  const ea = Math.abs(a) - hs;
+  _ca = Math.hypot(ea, b) - CIRC_R;
+  const arc = CIRC_R * (Math.atan2(end * b, ea) + Math.PI / 2); // from the straight it leaves
+  _cs = -1;
+  _ct = (end > 0 ? CIRC_STRAIGHT : 2 * CIRC_STRAIGHT + Math.PI * CIRC_R) + arc;
+  _cturn = smoothstep(-CIRC_LEAD, CIRC_RAMP - CIRC_LEAD, arc) * smoothstep(-CIRC_LEAD, CIRC_RAMP - CIRC_LEAD, Math.PI * CIRC_R - arc);
+}
+/** The point on the circuit's centre line t metres round the lap: writes out.x, out.z, out.yaw (the way the lap goes). */
+export function circuitPoint(c, t, out = {}) {
+  t = mod(t, CIRCUIT_LAP);
+  const hs = CIRC_STRAIGHT / 2;
+  const turn = Math.PI * CIRC_R;
+  let a;
+  let b;
+  let ha; // heading in the circuit's own frame: components along a and b
+  let hb;
+  if (t < CIRC_STRAIGHT) [a, b, ha, hb] = [t - hs, -CIRC_R, 1, 0];
+  else if (t < CIRC_STRAIGHT + turn) {
+    const f = (t - CIRC_STRAIGHT) / CIRC_R - Math.PI / 2;
+    [a, b, ha, hb] = [hs + CIRC_R * Math.cos(f), CIRC_R * Math.sin(f), -Math.sin(f), Math.cos(f)];
+  } else if (t < 2 * CIRC_STRAIGHT + turn) [a, b, ha, hb] = [hs - (t - CIRC_STRAIGHT - turn), CIRC_R, -1, 0];
+  else {
+    const f = (t - 2 * CIRC_STRAIGHT - turn) / CIRC_R - Math.PI / 2;
+    [a, b, ha, hb] = [-hs - CIRC_R * Math.cos(f), -CIRC_R * Math.sin(f), Math.sin(f), -Math.cos(f)];
+  }
+  out.x = c.x + a * c.tx + b * c.nx;
+  out.z = c.z + a * c.tz + b * c.nz;
+  out.yaw = Math.atan2(ha * c.tx + hb * c.nx, ha * c.tz + hb * c.nz);
+  return out;
+}
+/** The circuit of pump zone p (sited the first time it is asked for), or null if there is no room for one. */
+function circuitOf(p) {
+  if (p.circuit !== undefined) return p.circuit;
+  p.circuit = null; // (while it is sited the ground is the ground without it)
+  const sJ = pumpS(p, PUMP_SPUR); // the spur leaves the run-in here
+  const dx = trailDX(sJ);
+  const inv = 1 / Math.sqrt(1 + dx * dx);
+  const tx = dx * inv; // along the trail
+  const tz = inv;
+  const xJ = trailX(sJ);
+  const hs = CIRC_STRAIGHT / 2;
+  // every way it could lie (either side, three distances off, four along): the one that needs the least earth moved
+  let best = null;
+  const pt = {};
+  for (const side of [p.side, -p.side]) {
+    for (const off of [CIRC_CLEAR + CIRC_R, CIRC_CLEAR + CIRC_R + 3, CIRC_CLEAR + CIRC_R + 6]) {
+      next: for (const fwd of [16, 20, 12, 24]) {
+        // The +x side normal of the trail is (inv, -dx * inv). The circuit's own cross axis points
+        // away from the trail, so its near straight (b = -R) is lapped the way the trail runs.
+        const c = { p, sJ, xJ, zJ: sJ, side, tx, tz, nx: side * inv, nz: -side * dx * inv, x: xJ + tx * fwd + inv * side * off, z: sJ + tz * fwd - dx * inv * side * off };
+        // Its ground is level (lapping a tilted oval is no fun: a neutral rider stalled on the uphill
+        // straight and one with a little lean flew off the downhill turn), at the height of the tread
+        // where the spur leaves it, so the spur is level too; the trail goes on at its own grade and
+        // the ground between the two eases. (At the height of the tread abreast of its middle the
+        // spur was a ramp of up to 2 m in 5.)
+        const level = (c.level = pumpBase(p, sJ));
+        let cut = Math.abs(groundHeight(c.x, c.z) - level);
+        for (let t = 0; t < CIRCUIT_LAP; t += 2) {
+          circuitPoint(c, t, pt);
+          if (pt.z < p.a + PUMP_CIRCUIT[0] || pt.z > p.a + PUMP_CIRCUIT[1]) continue next;
+          if (Math.abs(nearestTrail(pt.x, pt.z, _cnt).d) < CIRC_CLEAR) continue next;
+          // (and a little way outside the lap, where the walls and the pad's edge are)
+          cut = Math.max(cut, Math.abs(groundHeight(pt.x, pt.z) - level), Math.abs(groundHeight(pt.x + (pt.x - c.x) * 0.4, pt.z + (pt.z - c.z) * 0.4) - level));
+        }
+        if (best && cut >= best.cut - (side === p.side ? 0 : 0.25)) continue; // (the seeded side unless the other is clearly better)
+        c.cut = cut;
+        // the spur: from the trail to the near straight, slanting forward so it merges into the lap,
+        // and meeting it in the trough after the first roller (clear of the turn's wall, which
+        // begins on the straight's last metres: it first came in across that, a 0.3 m bank)
+        const aJ = CIRC_STRAIGHT / CIRC_ROLLERS - hs;
+        c.qx = c.x + aJ * tx - CIRC_R * c.nx;
+        c.qz = c.z + aJ * tz - CIRC_R * c.nz;
+        c.reach = hs + CIRC_R + CIRC_PAD + CIRC_BLEND + 1;
+        c.lap = CIRCUIT_LAP;
+        // where a friend waits while the player is in the circuit: on the trail, just past the spur
+        c.wait = pumpS(p, PUMP_SPUR + 6);
+        best = c;
+      }
+    }
+  }
+  return (p.circuit = best);
+}
+const segDistance = (x, z, x0, z0, x1, z1) => {
+  const ux = x1 - x0;
+  const uz = z1 - z0;
+  const t = clamp(((x - x0) * ux + (z - z0) * uz) / (ux * ux + uz * uz), 0, 1);
+  return Math.hypot(x - x0 - ux * t, z - z0 - uz * t);
+};
+/** What the circuit builds at the point circuitEval last looked at, above its level: rollers and berm walls. */
+function circuitBuilt() {
+  _bq = 0;
+  let y = 0;
+  if (_cs >= 0) {
+    const L = CIRC_STRAIGHT / CIRC_ROLLERS;
+    y = (CIRC_ROLLER_H / 2) * (1 - Math.cos((_cs * 2 * Math.PI) / L)) * (1 - smoothstep(ROLLER_SIDE[0], ROLLER_SIDE[1] + 0.4, Math.abs(_ca)));
+  }
+  const w = _cturn > 0 ? CIRC_BERM * _cturn * bermProfile(_ca) : 0;
+  if (w > 0) _bh = w;
+  else if (y > 0) {
+    // (a roller's sides are packed dirt, as on the trail's)
+    _bq = 0.5;
+    _bh = y;
+  } else _bq = 0;
+  return y + w;
+}
+/** The ground with circuit c built into it. `ad` is the distance to the trail's centre line, whose tread is left alone. Leaves _cd. */
+function circuitGround(c, x, z, h, ad) {
+  _cd = _cspur = Infinity;
+  _cw = 0;
+  const ex = x - c.x;
+  const ez = z - c.z;
+  if (ex * ex + ez * ez > c.reach * c.reach) return h;
+  circuitEval(c, x, z);
+  const w = (_cw = (1 - smoothstep(CIRC_PAD, CIRC_PAD + CIRC_BLEND, _ca)) * smoothstep(2, 7.5, ad));
+  _cspur = segDistance(x, z, c.xJ, c.zJ, c.qx, c.qz);
+  _cd = Math.min(Math.abs(_ca), _cspur);
+  if (w <= 0) return h;
+  const q = _bq; // (the trail's own berm, if this is on one: kept where the circuit builds nothing)
+  const b = _bh;
+  const built = circuitBuilt();
+  if (_bq === 0) {
+    _bq = q;
+    _bh = b * (1 - w);
+  } else _bh *= w;
+  return h + (c.level + built - h) * w;
+}
+/** The pump zone whose circuit, sign or clearing might reach world z, or null. */
+function pumpNear(z) {
+  const k = Math.round((z - PUMP_OFF - PUMP_LEN / 2) / PLACE_PERIOD);
+  if (!isMountainSlot(k)) return null;
+  const a = k * PLACE_PERIOD + PUMP_OFF;
+  if (z <= a - 30 || z >= a + PUMP_LEN + 30) return null;
+  return pumpZone(k);
+}
+/** 0 where a pump track keeps the ground clear of trees (along its tread, and its circuit), 1 away from it. */
+function pumpOpen(x, z) {
+  const p = pumpNear(z);
+  if (!p) return 1;
+  const along = 1 - smoothstep(0, 20, z < p.a ? p.a - z : z > p.b ? z - p.b : 0);
+  let open = along > 0 ? 1 - along * (1 - smoothstep(7, 18, Math.abs(offTrail(x, z)))) : 1;
+  const c = circuitOf(p);
+  if (c) {
+    const ex = x - c.x;
+    const ez = z - c.z;
+    if (ex * ex + ez * ez < (c.reach + 12) * (c.reach + 12)) {
+      circuitEval(c, x, z);
+      open = Math.min(open, smoothstep(8, 17, _ca));
+    }
+  }
+  return open;
+}
+/** The PUMP TRACK sign of zone p: by the run-in, just before the spur, on the circuit's side. Same record as a warning sign's. */
+function pumpSign(p) {
+  if (p.sign === undefined) {
+    const c = circuitOf(p);
+    const side = c ? c.side : p.side;
+    const s = pumpS(p, PUMP_SPUR - 7);
+    const dx = trailDX(s);
+    const inv = 1 / Math.sqrt(1 + dx * dx);
+    const d = side * 2.1;
+    p.sign = { s, x: trailX(s) + inv * d, z: s - dx * inv * d, yaw: Math.atan(dx) + Math.PI + 0.2 * side, kind: 'pump', side, zone: p };
+  }
+  return p.sign;
+}
+/**
+ * Every pump track whose zone begins in [s0, s1): { k, a, b (trail parameters where it begins
+ * and ends), length (metres of trail), radius (its tightest bend), rollers (how many), rollerH,
+ * runs, table (metres of trail to the table-top), tableH, circuit (or null), sign }.
+ */
+export function trailPumps(s0, s1, out = []) {
+  for (let k = Math.max(1, Math.floor((s0 - PUMP_OFF) / PLACE_PERIOD)); k * PLACE_PERIOD + PUMP_OFF < s1; k++) {
+    if (!isMountainSlot(k)) continue;
+    const p = pumpZone(k);
+    if (!p || p.a < s0) continue;
+    circuitOf(p);
+    pumpSign(p);
+    out.push(p);
+  }
+  return out;
+}
+/** The PUMP TRACK signs standing at trail parameters in [s0, s1) (for signs.js: drawn like the tutorial signs). */
+export function pumpSigns(s0, s1, out = []) {
+  for (const p of trailPumps(s0 - 20, s1)) if (p.sign.s >= s0 && p.sign.s < s1) out.push(p.sign);
+  return out;
+}
+/** Metres of trail from the start of pump track p to parameter s, and back (for tests and tools). */
+export const pumpDistance = (p, s) => pumpU(p, s);
+export const pumpParameter = (p, u) => pumpS(p, u);
+/**
+ * The circuit (x, z) is in or beside (within `margin` metres outside its centre line, or on its spur), or null:
+ * { x, z (its middle), sJ (where its spur leaves the trail), wait (where friends wait), level, lap }.
+ */
+export function pumpCircuitAt(x, z, margin = 3) {
+  const p = pumpNear(z);
+  const c = p && circuitOf(p);
+  if (!c) return null;
+  const ex = x - c.x;
+  const ez = z - c.z;
+  if (ex * ex + ez * ez > c.reach * c.reach) return null;
+  circuitEval(c, x, z);
+  if (_ca < margin) return c;
+  // ...or on its spur, clear of the trail's own tread
+  return segDistance(x, z, c.xJ, c.zJ, c.qx, c.qz) < Math.min(margin, 3) && Math.abs(nearestTrail(x, z, _cnt).d) > 2 ? c : null;
+}
+/** Where on circuit c the point (x, z) is: writes out.t (metres round the lap) and out.d (from its centre line, + outside). */
+export function circuitNearest(c, x, z, out = {}) {
+  circuitEval(c, x, z);
+  out.t = _ct;
+  out.d = _ca;
+  return out;
+}
+/**
+ * How far (x, z) is from built dirt, for whatever grows or lies about: the distance to the
+ * nearest tread (the trail's, a circuit's or its spur's), and 0 anywhere on a berm.
+ * `nt` is nearestTrail(x, z)'s result, which every caller already has.
+ */
+export function dirtDistance(x, z, nt) {
+  let d = Math.abs(nt.d);
+  if (d < BERM_REACH && bermAt(nt.s, nt.d) > 0.03) return 0;
+  if (d < ROLLER_SIDE[1] - 0.5) {
+    const pz = pumpAt(nt.s);
+    if (pz && pumpBuilt(pz, pumpU(pz, nt.s)) > 0.1) return 0; // the sides of a roller
+  }
+  const p = pumpNear(z);
+  const c = p && circuitOf(p);
+  if (c) {
+    const ex = x - c.x;
+    const ez = z - c.z;
+    if (ex * ex + ez * ez < c.reach * c.reach) {
+      circuitEval(c, x, z);
+      _bh = 0;
+      if (circuitBuilt() > 0.03 && _bq > 0 && _bh > 0.03) return 0;
+      d = Math.min(d, Math.abs(_ca), segDistance(x, z, c.xJ, c.zJ, c.qx, c.qz));
+    }
+  }
+  return d;
 }
