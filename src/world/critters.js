@@ -539,11 +539,13 @@ const SPECIES = {};
 
 // --- squirrel ------------------------------------------------------------------------
 {
-  const COAT = 0xb9642a;
-  const BACK = 0x9c5220;
-  const CREAM = 0xfbeed2;
-  const TAIL = 0xc9783a;
-  const TIP = 0xdb9a60;
+  // a fox squirrel: grizzled grey-brown above, rusty underneath (NOT the fox's orange above
+  // and white below: at fifteen pixels the two were the same animal), tail frosted at the edge
+  const COAT = 0xa08a70;
+  const BACK = 0x87725b;
+  const CREAM = 0xe0934c;
+  const TAIL = 0xcdb48c; // (pale: on dark bark the tail is what you see going up the trunk)
+  const TIP = 0xf3ead6;
   const NOSE = 0x1a120d;
   const k = new Kit([
     ['root', null, 0, 0.1, -0.09],

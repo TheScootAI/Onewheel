@@ -99,7 +99,7 @@ test('who lives where: deer in the open and at the edges, squirrels among trees,
   assert.equal(count(by.meadow || [], 'squirrel'), 0, 'no squirrels out in a meadow');
   for (const a of all) {
     if (a.species === 'squirrel') assert.ok(treeDensity(a.x, a.z) >= 0.3);
-    if (a.species === 'bear') assert.ok(offTrail(a) >= 17, 'a bear ' + offTrail(a).toFixed(1) + ' m from the trail');
+    if (a.species === 'bear') assert.ok(offTrail(a) >= 13.5, 'a bear ' + offTrail(a).toFixed(1) + ' m from the trail');
     if (a.species === 'hawk') assert.ok(['meadow', 'open', 'mountain'].includes(habitat(a.cz)));
   }
   // every species turns up
@@ -175,7 +175,7 @@ test('a group goes together', () => {
 
 test('a bear stands up for a look, then ambles off: never toward the rider, never fast', () => {
   const f = new Fauna({ density: 0 });
-  const at = beside(300, 26);
+  const at = beside(300, 22);
   const bear = f.place('bear', at.x, at.z, { yaw: 1 });
   const rider = glide(240, 3);
   let reared = 0;
@@ -198,7 +198,7 @@ test('a bear stands up for a look, then ambles off: never toward the rider, neve
   assert.ok(reared > 0.9, 'it reared up');
   assert.equal(heard, 1);
   assert.ok(maxV < 3, `it ambled (${maxV.toFixed(1)} m/s)`);
-  assert.ok(nearest > 20, 'it kept its distance');
+  assert.ok(nearest > 18, 'it kept its distance');
   assert.ok(Math.hypot(bear.x - rider.x, bear.z - rider.z) > 40, 'and left');
 });
 

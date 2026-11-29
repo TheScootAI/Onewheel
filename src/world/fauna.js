@@ -12,7 +12,7 @@
 // BEHAVIOUR is a small state machine per animal:
 //   idle    the species' own loop (a deer grazes, looks up, walks a few steps; a squirrel
 //           scampers and freezes; a bear ambles and sniffs; a hawk circles)
-//   alert   a rider is within the species' alert radius: stop, head up, watch them
+//   alert   the player is within the species' alert radius: stop, head up, watch them
 //   flee    within the spook radius (wider the faster the rider comes): away from the rider
 //           AND away from the trail, steering round water, cabins and trunks
 //   settle  far enough: slow down, look back, and that spot is home from now on
@@ -39,21 +39,20 @@ const LOOKOUT_CLEAR = 16; // m from a mountain's lookout
 const SLOPE_MAX = 0.5; // nobody is put to stand on anything steeper (rise over run)
 const ENCOUNTER = 0.26; // chance of an encounter per cell at full density
 const MEADOW_MORE = 1.7; // a meadow is where you look up and see deer: more goes on there
-const BEAR = 0.036; // chance per cell that a bear is tried for (most tries find no good hillside)
+const BEAR = 0.032; // chance per cell that a bear is tried for (most tries find no good hillside)
 const HAWK = 0.3; // chance per cell of open country that a bird of prey circles over it
-const SEED = 48617;
+const SEED = 48698;
 
 /**
  * minOff / maxOff: metres from the centre line an animal may be put. keep: the corridor it
- * will not step into. own: it minds the player only (the small ones by the tread: reacting to
- * a friend riding ahead, they would be gone before you were near enough to see them). alert / spook: radii (m). walk / run: m/s. stride: metres per gait
+ * will not step into. alert / spook: radii (m) from the PLAYER (see _threat). walk / run: m/s. stride: metres per gait
  * cycle [walking, running]. turn: rad/s when frightened. safe: how far from the rider it runs.
  */
 export const SPECIES = {
-  deer: { minOff: 7, maxOff: 26, keep: 3.2, alert: 32, spook: 15, walk: 1.0, run: 9.5, stride: [1.5, 4.2], turn: 6, safe: 46, radius: 0.45, group: [1, 3], spread: 5, wander: 9 },
-  bear: { minOff: 19, maxOff: 40, keep: 9, alert: 48, spook: 17, walk: 0.8, run: 2.3, stride: [1.7, 2.3], turn: 2.2, safe: 60, radius: 0.7, group: [1, 1], spread: 0, wander: 10 },
-  squirrel: { own: true, minOff: 1.7, maxOff: 4.5, keep: 1.4, alert: 16, spook: 9.5, walk: 2.4, run: 5.4, stride: [0.5, 0.7], turn: 14, safe: 16, radius: 0.12, group: [1, 2], spread: 3, wander: 5 },
-  rabbit: { own: true, minOff: 1.9, maxOff: 4.2, keep: 1.5, alert: 24, spook: 15, walk: 1.2, run: 7.2, stride: [0.7, 1.5], turn: 14, safe: 14, radius: 0.15, group: [1, 1], spread: 0, wander: 3 },
+  deer: { minOff: 6, maxOff: 21, keep: 3.2, alert: 34, spook: 17, walk: 1.0, run: 9.5, stride: [1.5, 4.2], turn: 6, safe: 46, radius: 0.45, group: [1, 3], spread: 5, wander: 9 },
+  bear: { minOff: 15, maxOff: 30, keep: 9, alert: 37, spook: 12, walk: 0.8, run: 2.3, stride: [1.7, 2.3], turn: 2.2, safe: 60, radius: 0.7, group: [1, 1], spread: 0, wander: 10 },
+  squirrel: { minOff: 1.7, maxOff: 4.5, keep: 1.4, alert: 16, spook: 9.5, walk: 2.4, run: 5.4, stride: [0.5, 0.7], turn: 14, safe: 16, radius: 0.12, group: [1, 2], spread: 3, wander: 5 },
+  rabbit: { minOff: 1.9, maxOff: 4.2, keep: 1.5, alert: 24, spook: 15, walk: 1.2, run: 7.2, stride: [0.7, 1.5], turn: 14, safe: 14, radius: 0.15, group: [1, 1], spread: 0, wander: 3 },
   fox: { minOff: 5, maxOff: 14, keep: 2.6, alert: 30, spook: 13, walk: 2.3, run: 8.2, stride: [1.0, 2.2], turn: 8, safe: 38, radius: 0.25, group: [1, 1], spread: 0, wander: 20 },
   turkey: { minOff: 4.5, maxOff: 14, keep: 2.4, alert: 24, spook: 11.5, walk: 0.7, run: 5.6, stride: [0.55, 1.1], turn: 8, safe: 26, radius: 0.3, group: [2, 4], spread: 3.2, wander: 7 },
   hawk: { minOff: 0, maxOff: 24, keep: 0, alert: 0, spook: 0, walk: 9, run: 9, stride: [1, 1], turn: 1, safe: 0, radius: 0.5, group: [1, 1], spread: 0, wander: 0 },
@@ -137,9 +136,9 @@ export function habitat(z) {
 const WHO = {
   meadow: ['deer', 7, 'turkey', 2, 'rabbit', 2.5, 'fox', 2],
   open: ['deer', 4, 'rabbit', 3, 'turkey', 2, 'fox', 2],
-  edge: ['deer', 5, 'squirrel', 3, 'rabbit', 2.5, 'fox', 2, 'turkey', 1.3],
-  forest: ['squirrel', 6, 'deer', 1.6, 'rabbit', 2.5, 'fox', 1.7, 'turkey', 0.8],
-  mountain: ['deer', 3, 'rabbit', 2.5, 'fox', 2, 'squirrel', 1],
+  edge: ['deer', 6, 'squirrel', 3, 'rabbit', 2.5, 'fox', 2, 'turkey', 1.3],
+  forest: ['squirrel', 6, 'deer', 2.6, 'rabbit', 2.5, 'fox', 1.7, 'turkey', 0.8],
+  mountain: ['deer', 4, 'rabbit', 2.5, 'fox', 2, 'squirrel', 1],
 };
 
 /** A spot `off` metres to one side of the trail at parameter s, or null if nobody may stand there. */
@@ -246,14 +245,15 @@ export function faunaCell(k) {
   const hroll = rng() / HAWK;
   const hz = z0 + rng() * SPAWN_CELL;
   if (hroll < 1) {
-    const r = 14 + rng() * 10;
+    const r = 18 + rng() * 10;
     const off = (rng() - 0.5) * 30;
     const dx = trailDX(hz);
     const inv = 1 / Math.sqrt(1 + dx * dx);
     const cx = trailX(hz) + inv * off;
     const cz = hz - dx * inv * off;
     const hab = habitat(cz);
-    if (cz > START_CLEAR + 30 && (hab === 'meadow' || hab === 'open' || hab === 'mountain')) add('hawk', { x: cx + r, z: cz, side: 1 }, hroll, 2, { cx, cz, r, alt: 13 + rng() * 9, dir: rng() < 0.5 ? -1 : 1 });
+    // (low enough to be in the frame from 40 m off: the chase camera sees about 20 degrees above level)
+    if (cz > START_CLEAR + 30 && (hab === 'meadow' || hab === 'open' || hab === 'mountain')) add('hawk', { x: cx + r, z: cz, side: 1 }, hroll, 2, { cx, cz, r, alt: 9 + rng() * 6, dir: rng() < 0.5 ? -1 : 1 });
   }
   return list;
 }
@@ -273,7 +273,7 @@ export class Fauna {
   /**
    * @param density 0..1 of the spawns kept (quality.js)
    * @param range   metres of z either side of the rider in which animals are awake
-   * @param trees   optional { collide(x, z, radius, out), nearestTrunk(x, z, reach, out) }: the forest
+   * @param trees   optional { collide(x, z, radius, out), nearestTrunk(x, z, reach, out, accept) }: the forest
    */
   constructor({ density = 1, range = 120, trees = null } = {}) {
     this.density = density;
@@ -370,23 +370,23 @@ export class Fauna {
     }
   }
 
-  /** The nearest rider: how far, which way (rider -> animal), how fast, and how fast they are closing. */
+  /**
+   * The rider an animal minds is the PLAYER: how far, which way (rider -> animal), how fast, and
+   * how fast they are closing. Friends ride 5 and 8.5 m ahead: keyed on whoever is nearest, a deer
+   * bolted and a bear stood up a good 10 m further from the camera, too small to enjoy. The
+   * friends still count where it is about getting out of the way (_mayCross).
+   */
   _threat(a, riders) {
-    let best = Infinity;
-    for (const r of riders) {
-      if (a.sp.own && r !== riders[0]) break;
-      const ex = a.x - r.x;
-      const ez = a.z - r.z;
-      const d = Math.hypot(ex, ez);
-      if (d >= best) continue;
-      best = d;
-      const inv = 1 / (d || 1e-6);
-      a.rx = ex * inv;
-      a.rz = ez * inv;
-      a.rv = Math.hypot(r.vx || 0, r.vz || 0);
-      a.closing = (r.vx || 0) * a.rx + (r.vz || 0) * a.rz;
-    }
-    a.dr = best;
+    const r = riders[0];
+    const ex = a.x - r.x;
+    const ez = a.z - r.z;
+    const d = Math.hypot(ex, ez);
+    const inv = 1 / (d || 1e-6);
+    a.rx = ex * inv;
+    a.rz = ez * inv;
+    a.rv = Math.hypot(r.vx || 0, r.vz || 0);
+    a.closing = (r.vx || 0) * a.rx + (r.vz || 0) * a.rz;
+    a.dr = d;
   }
 
   _set(a, state) {
@@ -562,17 +562,18 @@ export class Fauna {
     }
     a.trunk = null;
     if (a.species === 'squirrel' && this.trees && this.trees.nearestTrunk) {
-      // the nearest trunk on its own side of the trail, and not past the rider
-      const t = this.trees.nearestTrunk(a.x, a.z, 13, _trunk);
-      if (t) {
-        nearestTrail(t.x, t.z, _nt);
-        const mine = (_nt.d < 0 ? -1 : 1) === (this._side(a) < 0 ? -1 : 1) && Math.abs(_nt.d) > sp.keep;
-        const ex = t.x - a.x;
-        const ez = t.z - a.z;
+      // the nearest trunk that is on its own side of the trail and not back toward the rider
+      const side = this._side(a) < 0 ? -1 : 1;
+      const ok = (tx, tz) => {
+        nearestTrail(tx, tz, _nt);
+        if ((_nt.d < 0 ? -1 : 1) !== side || Math.abs(_nt.d) <= sp.keep) return false;
+        const ex = tx - a.x;
+        const ez = tz - a.z;
         const d = Math.hypot(ex, ez) || 1e-6;
-        const away = (ex * a.rx + ez * a.rz) / d; // 1: straight away from the rider
-        if (mine && (away > 0.15 || d < 0.8) && !noGo(t.x, t.z)) a.trunk = { x: t.x, z: t.z, r: t.r };
-      }
+        return ((ex * a.rx + ez * a.rz) / d > 0.15 || d < 0.8) && !noGo(tx, tz); // (1: straight away from the rider)
+      };
+      const t = this.trees.nearestTrunk(a.x, a.z, 16, _trunk, ok);
+      if (t && ok(t.x, t.z)) a.trunk = { x: t.x, z: t.z, r: t.r };
     }
     if (a.species === 'rabbit' && this._mayCross(a)) {
       this._set(a, 'cross');

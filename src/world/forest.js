@@ -532,10 +532,11 @@ export class Forest {
   }
 
   /**
-   * The nearest real trunk (at least `minR` thick) within `reach` metres of (x, z): fills
-   * out.x, out.z, out.r and returns it, or null. For the wildlife (a squirrel's tree).
+   * The nearest real trunk (at least `minR` thick) within `reach` metres of (x, z) that
+   * `accept(tx, tz, r)` does not turn down: fills out.x, out.z, out.r and returns it, or null.
+   * For the wildlife (a squirrel's tree).
    */
-  nearestTrunk(x, z, reach, out, minR = 0.1) {
+  nearestTrunk(x, z, reach, out, accept = null, minR = 0.1) {
     let best = reach * reach;
     let found = null;
     for (let cz = Math.floor((z - reach) / CELL); cz <= Math.floor((z + reach) / CELL); cz++) {
@@ -544,7 +545,7 @@ export class Forest {
         for (let i = 0; i < S.length; i += 3) {
           if (S[i + 2] < minR) continue;
           const d2 = (S[i] - x) * (S[i] - x) + (S[i + 1] - z) * (S[i + 1] - z);
-          if (d2 >= best) continue;
+          if (d2 >= best || (accept && !accept(S[i], S[i + 1], S[i + 2]))) continue;
           best = d2;
           found = out;
           out.x = S[i];

@@ -17,6 +17,7 @@ import { nearestTrail, trailAhead, trailDX, trailX } from './land.js';
 const MAX_SLOTS = 48; // animals on screen at once, all species together
 const CAP = { deer: 12, bear: 4, squirrel: 8, rabbit: 6, fox: 4, turkey: 12, hawk: 6 };
 const TILT = 0.75; // how much of the ground's slope a standing animal leans with
+const SHADE_GLOW = 0.16; // of its own colour, unlit
 const BLOB_RANGE = 70; // m: beyond this the soft shadow is not worth its pixels
 
 const SKIN_GLSL = /* glsl */ `
@@ -40,6 +41,13 @@ function skinned(material, bones, depth) {
     if (!depth) v = v.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal = mat3(owSkinMat()) * objectNormal;');
     if (v === shader.vertexShader || !v.includes('owSkinMat() * vec4')) console.warn('wildlife skinning patch did not apply (three.js chunk changed?)');
     shader.vertexShader = v;
+    if (!depth) {
+      // A coat keeps a little of its own colour in deep shade: under the pines a deer at 25 m
+      // was a dark shape on dark ground. (The signs do the same with their paint.)
+      const f = shader.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * ' + SHADE_GLOW.toFixed(2) + ';');
+      if (f === shader.fragmentShader) console.warn('wildlife shade patch did not apply (three.js chunk changed?)');
+      shader.fragmentShader = f;
+    }
   };
   material.customProgramCacheKey = () => 'ow-critter-' + (depth ? 'depth' : 'colour');
   return material;
@@ -78,7 +86,7 @@ export class Wildlife {
     this.fauna = new Fauna({
       density: q.density,
       range: q.range,
-      trees: forest ? { collide: (x, z, r, out) => forest.collide(x, z, r, out), nearestTrunk: (x, z, reach, out) => forest.nearestTrunk(x, z, reach, out) } : null,
+      trees: forest ? { collide: (x, z, r, out) => forest.collide(x, z, r, out), nearestTrunk: (x, z, reach, out, accept) => forest.nearestTrunk(x, z, reach, out, accept) } : null,
     });
     this.group = new THREE.Group();
     this.group.name = 'wildlife';

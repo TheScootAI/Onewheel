@@ -104,7 +104,11 @@ Recipes:
 - **Wildlife**: `t.wildlife.fauna.active` is who is awake (`species`, `state`, `sub`, `x`, `z`,
   `dr` = metres to the nearest rider); `t.wildlife.stats` is `{ awake, shown }`. The world's own
   are listed by `(await import('/src/world/fauna.js')).faunaBetween(z0, z1, density)` (Low keeps
-  density 0.6: the first are a fox at `z=215`, a squirrel at `242`, a deer at `383`).
+  density 0.6: the first are a buck at `z=185`, a squirrel at `232`, two deer in the meadow at
+  `572` and a bear on the mountain at `983`; High adds three deer at `392`). To see one as the
+  player would, ride up to it: step `t.run(0.1, { speed: 6.5, render: false })` until
+  `t.wildlife.fauna.active.find((a) => a.species === 'deer').state === 'flee'`, then draw a frame.
+  Animals react to the player's distance (`a.dr`), not the friends'.
   For a picture put one down yourself: `t.wildlife.clear(true)` sends the world's own away, then
   `t.wildlife.spawn('deer', t.sim, 15, 5, { state: 'graze', buck: true })` stands one 15 m of
   trail ahead and 5 m to the +x side (the LEFT of the screen heading +z), pinned in that state
