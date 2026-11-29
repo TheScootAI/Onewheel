@@ -1011,8 +1011,10 @@ and poses, `world/traffic.js` draws; pinned by `tests/passersby.test.mjs` with
   of trail (a ranger every 2 km). Set up 50 to 210 m ahead, out of sight, and not where a trunk is.
 - **Lanes and passing**: everyone is a point (s, d) on the trail moving `dir * v` metres of trail
   (`trailAhead`). Oncoming and overtaking traffic keeps to the player's LEFT (oncoming people keep
-  to their own right; overtakers pass on the left), a group being caught to the right; lanes 1.8 to
-  2.05 m off the centre line (the friends ride at 0.55 +- 0.2). A sideways solver (`_solve`, every
+  to their own right; overtakers pass on the left), a group being caught to the right; lanes right on the edge of the
+  tread (the owner: "the hikers and what not should be right on the edge of the trail"): hikers
+  1.25 m (the tread's half width is 0.8), bikers, kids and onewheelers 1.35 to 1.4, overtakers
+  1.9 so they clear the player, rangers and waiting hikers 1.9 to 2.3 (`POST_LANE`) (the friends ride at 0.55 +- 0.2). A sideways solver (`_solve`, every
   0.06 s) takes the free d nearest the lane: free of everyone it will meet within 3 s by `CLEAR`
   1.5 m, of water, sign posts, cabins, landmarks, lookout rails and (in the game) trunks, looked
   up 2 + 1.2 v metres ahead. It brakes if nothing is free; the last word is a sideways push to
