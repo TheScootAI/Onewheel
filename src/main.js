@@ -29,7 +29,7 @@ import { Input } from './input.js';
 import { Hud } from './hud.js';
 import { Post } from './post.js';
 import { Sound } from './audio.js';
-import { Chatter } from './chatter.js';
+import { Chatter, rideVoices } from './chatter.js';
 import { clamp, damp, wrapAngle } from './util.js';
 import { registerServiceWorker } from './offline.js';
 
@@ -332,10 +332,11 @@ async function boot() {
   input.onTouchStick = (i, t) => hud.stick(i, t);
   const sound = new Sound();
   // Voices: who says what is chatter.js; the recorded lines (assets/voices/, one mp3 sprite per
-  // character) download after the characters themselves, only for who is on this ride.
+  // character) download after the characters themselves, only for who is on this ride, plus the
+  // strangers' (a park ranger, a Karen: tools/voices.mjs STRANGERS), who can turn up on any ride.
   const chatter = new Chatter(sound.voiceLines, 0x7f1047);
   function syncVoices() {
-    sound.useVoices([riderChoice, ...friendNames]);
+    sound.useVoices(rideVoices([riderChoice, ...friendNames]));
   }
   syncVoices();
   Promise.all([riderDone, friendsDone])
