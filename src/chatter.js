@@ -14,7 +14,8 @@
 //   * priority: falls > water > bonk / air > steep drops > passed / chase / pushback / start. A new
 //     event drops pending ones of lower priority, and is itself dropped if something higher is waiting
 //   * a quiet gap after every spoken line, longer for the small stuff, and a cooldown per event
-//   * the player's own character only makes noises (ouch / hup / whoo); the friends talk
+//   * the player's own character only makes noises (ouch / hup / whoo), and its catch phrase if it has one
+//     (Rootbeer: see CATCH below); the friends talk
 //   * a friend more than HEAR_DIST metres away, or lying on the ground, says nothing
 //     (except their own ouch and selfFall)
 //   * never the same variant twice in a row for one character and event
@@ -48,6 +49,20 @@ export const EVENTS = ['otherFall', 'otherWater', 'selfFall', 'otherBonk', 'othe
 //   dropGo     (one)           "Okay okay. Dropping in!"
 //   dropCheer  (one)           "Yeah! You sent it!"
 // A character with no such lines says nothing (as for any event).
+// --- a character's catch phrase (the owner: "Rootbeer has a catch phrase. 'I am Rootbeer...Rootbeer Float.
+// Get it?'"). Not in EVENTS: only a character whose bank has a 'catchphrase' line says one (today only
+// Rootbeer: tools/voices.mjs SIGNATURE), and nobody raises it: update() schedules it itself, by riding time.
+//   * the player's character: once near the start of each ride, CATCH.first s after the board first goes
+//     faster than CATCH.go (not on a respawn, not while down), then again after CATCH.againPlayer s of riding.
+//     This is the one line the player's own character speaks.
+//   * a friend: when he first catches up (after being behind, beside or ahead within CATCH.catchUp m), or
+//     CATCH.friendFirst s into the ride, whichever comes first; then again after CATCH.againFriend s. Within
+//     HEAR_DIST and not lying down, like every friend's line.
+// It is chat (P_CHAT): it waits for a quiet moment, anything higher drops it, and one that could not be said
+// is tried again CATCH.retry s later.
+export const SIGNATURE_EVENTS = ['catchphrase'];
+export const CATCH = { go: 2, first: [4, 7], againPlayer: [360, 600], friendFirst: [20, 40], againFriend: [300, 480], catchUp: 15, retry: 10, wait: 8 };
+
 const P_DROP = 1.5; // above the chat, below a trick: a bonk or big air is commented on first
 const DROP_AGAIN = 5; // s after a dropWait line that the same friend, still standing there, says the other one
 
@@ -67,7 +82,7 @@ const P_WHOO = 0.55;
 const P_OTHER_AIR = 0.5;
 const P_SELF_FALL = 0.45; // a fallen friend comments on it themselves...
 const P_NOBODY = 0.2; // ... or nobody does
-const COOLDOWN = { ranger: 20, karen: 12, hup: 5, otherBonk: 8, whoo: 5, otherAir: 10, passed: 30, chase: 25, slowpoke: 40, pushback: 45, start: 0, ouch: 0, selfFall: 0, otherFall: 0, otherWater: 0, dropWait: 3.5, dropGo: 4, dropCheer: 15 };
+const COOLDOWN = { ranger: 20, karen: 12, hup: 5, otherBonk: 8, whoo: 5, otherAir: 10, passed: 30, chase: 25, slowpoke: 40, pushback: 45, start: 0, ouch: 0, selfFall: 0, otherFall: 0, otherWater: 0, dropWait: 3.5, dropGo: 4, dropCheer: 15, catchphrase: 90 };
 
 export class Chatter {
   /**
@@ -84,6 +99,14 @@ export class Chatter {
     this.last = new Map(); // character:event -> last variant
     this.said = new Map(); // event -> time last said (cooldowns)
     this.ctx = null;
+    this.crng = makeRng((seed ^ 0x5eed) >>> 0 || 1); // the catch phrase's own draws (the other sequences do not move)
+    this._newRide();
+  }
+
+  _newRide() {
+    this.rideTime = 0; // s of riding this ride (not menu, not paused)
+    this.moved = false; // the player has got going this ride
+    this.catch = new Map(); // 'who:character' -> { due } (s of rideTime)
   }
 
   /**
@@ -145,6 +168,7 @@ export class Chatter {
         this._add({ at: t + 0.7, until: t + 3.2, prio: P_DROP, speaker: 'friend', event: 'dropCheer', about: 'player' });
         break;
       case 'start':
+        this._newRide();
         // late enough for the sprite to have decoded after the Ride tap
         this._add({ at: t + 2.5, until: t + 8, prio: P_CHAT, speaker: 'friend', event: 'start' });
         break;
@@ -154,7 +178,9 @@ export class Chatter {
   /**
    * Advance by dt seconds of game time and return the line to play now, or null.
    * @param s { riding, player: character id, friends: [id or ''] per slot, dist: [m] per slot, down: [bool] per slot,
-   *   ponder: [bool] per slot (standing at the lip of a steep drop; optional) }
+   *   ponder: [bool] per slot (standing at the lip of a steep drop; optional),
+   *   speed: the player's m/s, crashed: the player is down, gap: [m ahead of the player along the trail] per slot
+   *   (the last three for the catch phrase; optional) }
    * @returns { character, event, variant, who, t, d, text } or null
    */
   update(dt, s) {
@@ -165,6 +191,8 @@ export class Chatter {
       return null;
     }
     const now = this.now;
+    this.rideTime += dt;
+    this._catchphrase(s);
     this.queue = this.queue.filter((q) => q.until >= now);
     if (now < this.busyUntil) return null;
     for (let i = 0; i < this.queue.length; i++) {
@@ -192,9 +220,50 @@ export class Chatter {
       this.busyUntil = now + d + 0.25;
       if (verbal) this.quietFrom = now + d;
       if (q.again) this._add({ ...q, at: now + d + q.again, until: now + d + q.again + 2.5, again: 0 });
+      if (q.event === 'catchphrase') {
+        const st = this.catch.get(who + ':' + character);
+        const [a, b] = who === 'player' ? CATCH.againPlayer : CATCH.againFriend;
+        if (st) st.due = this.rideTime + a + (b - a) * this.crng();
+      }
       return { character, event: q.event, variant, who, t: +line.t || 0, d, text: verbal ? line.text || '' : '' };
     }
     return null;
+  }
+
+  /** Schedule the catch phrase for whoever on this ride has one (see CATCH). */
+  _catchphrase(s) {
+    const T = this.rideTime;
+    const has = (c) => !!(c && this.bank[c] && Array.isArray(this.bank[c].catchphrase) && this.bank[c].catchphrase.length);
+    const range = ([a, b]) => a + (b - a) * this.crng();
+    const due = (who, st) => {
+      if (T < st.due) return;
+      st.due = T + CATCH.retry; // (put back to its long wait once it is said)
+      this._add({ at: this.now, until: this.now + CATCH.wait, prio: P_CHAT, speaker: who, event: 'catchphrase' });
+    };
+    if (has(s.player)) {
+      const key = 'player:' + s.player;
+      if (!this.catch.has(key)) this.catch.set(key, { due: Infinity });
+      const st = this.catch.get(key);
+      if (!this.moved && (s.speed ?? 0) > CATCH.go && !s.crashed) {
+        this.moved = true;
+        st.due = T + range(CATCH.first);
+      }
+      due('player', st);
+    }
+    (s.friends || []).forEach((c, i) => {
+      if (!has(c)) return;
+      const key = i + ':' + c;
+      if (!this.catch.has(key)) this.catch.set(key, { due: T + range(CATCH.friendFirst), behind: false, caught: false });
+      const st = this.catch.get(key);
+      const gap = s.gap ? s.gap[i] : NaN;
+      if (gap < -2) st.behind = true;
+      // first catching up with the player after being behind: say it now
+      else if (st.behind && !st.caught && gap >= 0 && (s.dist && s.dist[i]) <= CATCH.catchUp) {
+        st.caught = true;
+        st.due = Math.min(st.due, T);
+      }
+      due(i, st);
+    });
   }
 
   /** A stranger's line: their recording if there is one, or the text for a synthesised stand-in. */
@@ -255,7 +324,8 @@ export class Chatter {
     const character = this._character(who);
     const list = character && this.bank[character] && this.bank[character][event];
     if (!Array.isArray(list) || !list.length) return false;
-    if (who === 'player') return NONVERBAL.has(event); // the player's own character only makes noises
+    // the player's own character only makes noises, and says its catch phrase (not while down)
+    if (who === 'player') return NONVERBAL.has(event) || (event === 'catchphrase' && !s.crashed);
     if (!((s.dist && s.dist[who]) <= HEAR_DIST)) return false;
     if (event === 'dropWait' && !(s.ponder && s.ponder[who])) return false; // only while still standing at the lip
     return event === 'ouch' || event === 'selfFall' || !(s.down && s.down[who]);

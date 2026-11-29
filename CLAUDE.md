@@ -289,7 +289,31 @@ edits to code the tests cover. A hook failure message is real: fix it, don't wor
   included: `rideVoices()` in `chatter.js` adds the `STRANGER_VOICE` ids to what `main.js
   syncVoices()` asks for; until a sprite has decoded (or if it fails: a warning) the shout falls back
   to the synthesised stand-in. 672 characters for the takes, 153 for the transcriptions; 125,081 of
-  128,620 left. Nobody has heard them. `tests/chatter.test.mjs` requires every
+  128,620 left. Nobody has heard them.
+  **Rootbeer's catch phrase** (the owner: "Rootbeer has a catch phrase. 'I am Rootbeer...Rootbeer
+  Float. Get it?'"; recorded 2026-11-29). Chatter event `catchphrase`, ONE line, Rootbeer only:
+  `SIGNATURE` in `tools/voices.mjs` (line 28 of his script, its event list is `SCRIPTS.rootbeer.events`).
+  It is not in `EVENTS` (`SIGNATURE_EVENTS` in `chatter.js`), so the "every character has every event"
+  test does not ask it of anyone else, and a character without the line is silent. One eleven_v4 take
+  (Mason Reed, as his other ElevenLabs lines; `[warm, laid-back, proudly] I am Rootbeer... [short pause]
+  Rootbeer Float. [with a proud little grin] Get it?`), the take `rootbeer.3.mp3` appended after the 28
+  lines so none moved (voices.json diff: only the new entry; built with `node tools/voices.mjs <dir>
+  rootbeer`, and a rebuild from the old takes first came out byte for byte the same). The joke is the
+  beat after the first "Rootbeer" (about 0.5 s): `tighten()` would cut it to 0.22 s, so `SIGNATURE.keep`
+  (0.6 s) is that line's longest kept pause. Real transcription of the attached take: "I am Root Beer
+  Root Beer Float. Get it?", no tag spoken; cut first to last sound (0.20 to 4.06 s, `d` 4.08); cut and
+  words in `tools/data/voice_takes/rootbeer.3.*`. rootbeer.mp3 341 to 371 kB. 108 credits for the take,
+  24 for the transcription (121,662 of 128,620 left). **Who says it, when** (`Chatter._catchphrase`, driven by `update()` from
+  riding time, `CATCH`; nothing raises it): as the PLAYER's character (the one exception to "noises
+  only", `_can`), once 4 to 7 s after the board first goes over 2 m/s on this ride (a `start` event is a
+  new ride; a respawn is not; never while `crashed`), then again after 6 to 10 minutes of riding; as a
+  FRIEND, when he first catches up (was over 2 m behind, now level or ahead within 15 m) or 20 to 40 s
+  into the ride, whichever is first, then every 5 to 8 minutes, within `HEAR_DIST` and not lying down.
+  Priority `P_CHAT` with the usual quiet; anything higher (a stranger's shout, a fall) drops it, and one
+  not said is tried again 10 s later (`CATCH.retry`); `COOLDOWN.catchphrase` 90 s. `main.js` gives
+  chatter `speed`, `crashed` and per-friend `gap`. Nobody has heard it, nor seen it in the browser (the
+  dev server could not run in that worktree); `tests/chatter.test.mjs` pins all of the above.
+  `tests/chatter.test.mjs` requires every
   event of every character in the real `voices.json`.
   **The trail traffic's greetings and hoots** (recorded 2026-11-29; the owner: "All the hikers and
   what not should have their lines recorded", plus lines they have heard people say: "Are you from the
