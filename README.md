@@ -252,10 +252,12 @@ anti-aliasing, bloom, light shafts and ground parallax. If the device cannot hol
 chosen preset the game sheds load by itself, effects first and sharpness last, and
 remembers what worked.
 
-The board is tuned to a Onewheel GT-S: pushback from 22 mph, about 25 mph flat out, and
-a nosedive if you hold full lean through the pushback for a couple of seconds. Like the real
-board it warns you: a short beep as pushback begins, then the haptic buzz, a pulsing motor buzz
-that gets quicker and stronger as you lean on towards the nosedive. You hear it, and feel it on
+The board is tuned to a Onewheel GT-S: a short beep as pushback begins at 22 mph, then from
+25 mph the haptic buzz, a pulsing motor buzz that gets quicker and stronger as you lean on, and
+a nosedive past 30 mph on the flat (32 going downhill, 28 uphill). Full lean gets you to 25 mph in
+a few seconds and on to 30 only with a long stretch of it. Ease off when it buzzes. Under the
+speed, the battery and the distance in the top left corner is your top speed this ride and
+your best ever on this device (TOP / BEST); a new best gets a note on screen. You hear it, and feel it on
 an Android phone or through a gamepad's rumble (iPhone Safari lets no web page vibrate).
 
 ## How it works
