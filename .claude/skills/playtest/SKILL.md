@@ -12,7 +12,7 @@ watching it run.
 ## 1. Headless tests (always)
 
 ```bash
-npm test
+node tools/testsum.mjs            # all files, a few lines out (npm test prints thousands); a pattern runs some: buddy steep
 ```
 
 Covers ride feel (top speed, pushback, nosedive, coasting), steering direction forward
@@ -22,12 +22,20 @@ behaviour on purpose, update the expectation in `tests/` in the same change.
 
 ## 2. Screenshots (anything you can see)
 
-Start the dev server once, in the background, then take shots:
+`tools/shotset.cjs` starts Vite on a free port, takes every view, stops it, and prints only
+console errors / warnings, script results and the PNG paths (`--help` lists the view fields:
+`q`, `title`, `size`, `js`, `view`, `workshop`, `orbit`, `wait`). In a fresh worktree run
+`bash tools/wt-setup.sh` first (links node_modules).
 
 ```bash
-(npx vite --port 5173 --strictPort > /dev/null 2>&1 &) ; sleep 3
-node tools/shot.cjs "http://localhost:5173/?play&frames=3&z=300" out.png 300 1280 720 "<js>"
+node tools/shotset.cjs '[{"name":"title","title":true},
+  {"name":"z300","q":{"z":300,"q":"low"},"js":"t.run(2, { speed: 7 }); return t.sim.v"},
+  {"name":"bench","workshop":true,"orbit":[0.6,0.2]}]' --out <scratchpad>/shots
 ```
+
+Views can also be a JSON file. `js` is an async function body with `t = window.__tf`; `view` is
+`{ "from": [x,y,z], "to": [x,y,z] }`. Default size 844 x 390 (the owner's phone). For a
+running server pass `--base http://localhost:5173/`; `tools/shot.cjs` is the one-shot version.
 
 Then **open the PNG with the Read tool and look at it.**
 
@@ -44,8 +52,7 @@ URL parameters:
 | `auto` | Autopilot rides the trail |
 | `nopost` | Bypass post-processing |
 
-`<js>` is evaluated after the page is ready; its return value is printed. Drive the game
-with `window.__tf`:
+Drive the game with `window.__tf` (in a view's `js`, it is `t`):
 
 ```js
 const t = window.__tf;
@@ -63,7 +70,7 @@ t.chatter, t.sound.voiceLines            // who says what (chatter.js); the char
 t.input                                  // Input: call t.input.poll() to read sticks held via CDP touch events
 ```
 
-Recipes:
+Recipes (where a feature is: `node tools/where.mjs <kind>`, e.g. `steep`, `pump`, `landmark`, `skill`; `kinds` lists them):
 
 - **Crash frames**: step until `t.sim.crashed` with `render: false`, then `t.run(0.4, { thr: 0 })`.
   Take separate shots at 0.3 s, 0.8 s and 2 s to see the tumble and the rest pose.
@@ -209,7 +216,7 @@ Recipes:
   `fill` near 1.
 - **Draw calls / triangles**: `const i = t.renderer.info; i.autoReset = false; i.reset(); t.run(0.05); [i.render.calls, i.render.triangles]`.
 
-## 3. Read the console lines `shot.cjs` prints
+## 3. Read the console lines `shotset.cjs` / `shot.cjs` print
 
 Shader compile errors and `[pageerror]` lines appear there. A patch that silently failed
 logs "… patch did not apply".
