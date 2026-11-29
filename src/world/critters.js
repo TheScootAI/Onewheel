@@ -823,8 +823,8 @@ const SPECIES = {};
       // tail a little raised at ease, straight out when it runs; wings beating in a run
       P.r('tail', 0.3 * (1 - run) - lean * 0.6);
       const flap = run * (0.55 + 0.4 * Math.sin(time * 16 + a.id));
-      P.r('wingl', 0, 0, -flap);
-      P.r('wingr', 0, 0, flap);
+      P.r('wingl', 0, 0, flap); // (about +Z a positive angle swings what hangs below a pivot out toward +X)
+      P.r('wingr', 0, 0, -flap);
     },
   };
 }
