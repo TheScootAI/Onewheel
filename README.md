@@ -11,7 +11,7 @@ Play it: https://thescootai.github.io/Onewheel/ (once GitHub Pages is enabled, s
 ```bash
 npm install
 npm run dev      # http://localhost:5173
-npm test         # headless tests: ride feel, steering, jumps, ragdoll, friends, voices, world, mountains, warning signs (5 to 8 seconds)
+npm test         # headless tests: ride feel, steering, jumps, ragdoll, friends, voices, world, mountains, landmarks, warning signs (5 to 8 seconds)
 npm run build    # static site in dist/
 ```
 
@@ -62,6 +62,18 @@ hairpins on the way up), levels out along the crest and ends at a lookout with a
 log rail, a signpost and a cairn. The trees thin out as you climb, the haze lifts a little
 and ranges of far hills show beyond the forest. Then the trail goes down the other side
 the same way. Take the hairpins slowly: they are tight.
+
+### Landmarks
+
+Things people built show along the way. A red-and-white **TV tower** stands on the crest of
+every mountain, 150 m of guyed lattice mast with dishes and slow red warning lights: you first
+see it over the treetops from the meadow before the mountain, half a kilometre off, and the
+climb takes you past its fenced compound. A red **barn** with a silo sits out in each meadow.
+Between the places there is a **power line** striding across the trail on lattice pylons through
+a cut in the forest, a timber **fire lookout** with stairs up to its cab, three slowly turning
+**wind turbines** on an open hillside, and an old **water tower** on stilts (the first of those
+is 290 m from the start). They are solid: ride into a fence, a wall or a pylon's leg and you
+are off.
 
 ### Warning signs
 
@@ -149,6 +161,10 @@ an Android phone or through a gamepad's rumble (iPhone Safari lets no web page v
   sky draws three far ranges of hills, and the haze thins as you climb a mountain.
 - `structures.js` builds what people made at the places from instanced boxes and logs:
   bridges, log cabins and a mountain's lookout (bench, rail fence, signpost, cairn).
+- `landmarks.js` draws the landmarks (TV tower, barn, power line, fire lookout, wind turbines,
+  water tower) from stretched boxes and cylinders baked into a few meshes each, with a fog of
+  their own so tall steel shows over the trees from 800 m and more. `land.js` decides where
+  they stand and what is solid (`trailLandmarks`, `landmarkCollide`).
 - `signs.js` draws the warning signs before sharp bends and the four tutorial signs by the
   start line. `land.js` decides where they stand and which way they point (`trailSigns`,
   `tutorialSigns`); the faces are painted on a canvas.

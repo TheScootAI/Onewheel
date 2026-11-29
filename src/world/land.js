@@ -1273,25 +1273,34 @@ function makeTvTower(p, rng) {
 }
 
 const PYLON_SPAN = 125;
-const PYLON_NEAR = 60; // along the line from where it crosses the trail to the nearest pylon ahead
 /**
  * A power line crossing the trail: four pylons on a straight line and the cut through the
- * forest under it. It crosses at a slant (about 30 degrees off the trail), so the tread runs
- * in the cut for 70 m and a rider looks along it at the pylon ahead, the wires swooping
- * over; square on, the cut was a gap passed in two seconds with the pylons out of the picture.
+ * forest under it. The line is laid through two points: where it crosses the tread, and a
+ * pylon standing `off` metres beside the trail `ahead` metres further on. So it crosses at a
+ * slant, the tread runs in the cut for 60 m or so, and a rider looks along the cut at a pylon
+ * beside the trail ahead with the wires swooping over. (Square on, the cut was a gap passed
+ * in two seconds with the pylons out of the picture; laid at a set angle to the trail's
+ * bearing at the crossing it was no better, because that bearing swings 20 degrees either
+ * way with the trail's wiggles.)
  */
 function makePowerLine(s, side, rng) {
-  const a0 = 0.52 + (rng() - 0.5) * 0.16;
-  for (const [sd, a, sl] of [[side, a0, 0], [-side, a0, 0], [side, a0, 30], [-side, a0, 30], [side, a0, -30], [-side, a0, -30], [side, 0.8, 0], [-side, 0.8, 0], [side, 1.1, 0], [-side, 1.1, 0], [side, 1.1, 30], [-side, 1.1, -30]]) {
+  const off0 = 21 + rng() * 5;
+  for (const [sd, ahead, off, sl] of [[side, 40, off0, 0], [-side, 40, off0, 0], [side, 40, off0, 30], [-side, 40, off0, 30], [side, 40, off0, -30], [-side, 40, off0, -30], [side, 30, 30, 0], [-side, 30, 30, 0], [side, 25, 38, 0], [-side, 25, 38, 0], [side, 25, 38, 30], [-side, 25, 38, -30]]) {
     const cx = trailX(s + sl);
     const cz = s + sl;
-    const h = Math.atan(trailDX(cz)) + sd * a; // the line's bearing: the trail's, turned toward `sd`
+    const sp = alongTrail(cz, ahead);
+    const dxp = trailDX(sp);
+    const inv = 1 / Math.sqrt(1 + dxp * dxp);
+    const px = trailX(sp) + inv * sd * off;
+    const pz = sp - dxp * inv * sd * off;
+    const near = Math.hypot(px - cx, pz - cz); // along the line from the crossing to the pylon ahead
+    const h = Math.atan2(px - cx, pz - cz);
     const ux = Math.sin(h);
     const uz = Math.cos(h);
     const pylons = [];
     let ok = true;
     for (let i = -2; i <= 1 && ok; i++) {
-      const t = PYLON_NEAR + i * PYLON_SPAN;
+      const t = near + i * PYLON_SPAN;
       const x = cx + ux * t;
       const z = cz + uz * t;
       ok = landmarkRoom(x, z, 5) && Math.abs(nearestTrail(x, z, _lnt).d) > 14;
@@ -1318,10 +1327,10 @@ function makePowerLine(s, side, rng) {
       lm.sags.push(sag);
     }
     lm.clear = pylons.map((p) => ({ x: p.x, z: p.z, r: 5, soft: 4 }));
-    lm.cut = [10, 18]; // the cut through the forest under the line: bare within the first, whole forest beyond the second
+    lm.cut = [14, 24]; // the cut through the forest under the line: bare within the first, whole forest beyond the second
     lm.solids = [];
     for (const p of pylons) for (const [e, f] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) lm.solids.push({ x: p.x + (uz * e + ux * f) * 2.9, z: p.z + (-ux * e + uz * f) * 2.9, r: 0.25 });
-    lm.reach = 2 * PYLON_SPAN + PYLON_NEAR + 25;
+    lm.reach = 2 * PYLON_SPAN + near + 25;
     return lm;
   }
   return null;

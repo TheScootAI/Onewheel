@@ -24,7 +24,7 @@ Brief each subagent fully, because it knows nothing else. Keep the conversation,
 | Command | What it does |
 | --- | --- |
 | `npm run dev` | Vite dev server on :5173 |
-| `npm test` | Headless tests (physics, jumping, places, world, mountains, ragdoll, friends, voices, warning signs, input mapping, load shedding). About 5 to 8 seconds. |
+| `npm test` | Headless tests (physics, jumping, places, world, mountains, landmarks, ragdoll, friends, voices, warning signs, input mapping, load shedding). About 5 to 8 seconds. |
 | `npm run build` | Production build into `dist/` (what GitHub Pages serves) |
 | `npm run build:artifact` | Build for the claude.ai artifact: body-only `dist/artifact.html` + `dist/artifact-files.json` |
 | `node tools/shot.cjs <url> <out.png> [waitMs] [w] [h] [js]` | Headless screenshot with software GL |
@@ -212,6 +212,7 @@ src/
     water.js         water surfaces laid over what land.js carves, per 32 m cell
     structures.js    what people built at the places: bridges, log cabins, a mountain's lookout (instanced boxes and logs)
     signs.js         trail signs: the warnings before sharp bends and the tutorial signs at the start (land.js trailSigns / tutorialSigns; canvas-painted faces, no downloads)
+    landmarks.js     what shows from far off: TV tower, barn, power line, fire lookout, wind turbines, water tower (land.js trailLandmarks; baked boxes and cylinders, a far-draw fog of their own, no downloads)
   rider/
     physics.js       BoardSim. Sign conventions are defined at the top of this file.
     buddy.js         a friend's riding brain: lead, wait, return to a fallen player, fall, chase (no three.js; tested)
@@ -402,6 +403,80 @@ only draws the ones within 170 m.
   sign is 4 triangles and a hairpin's 8, plus a 12-triangle post that also goes in the
   shadow map; faces cast no shadow. Measured on Low with three signs about (a mountain):
   5 draw calls more. Hitting a post is a crash (`kind = 'sign'`).
+
+**Landmarks** (the owner: "Some more things like a tv tower, etc as well"; `land.js`
+`trailLandmarks` / `landmarkAt` / `landmarkCollide`, drawn by `world/landmarks.js`, pinned by
+`tests/landmarks.test.mjs`). Six kinds, one in every half slot of the place rotation that has
+room (`LANDMARK_PERIOD` = 260 m; even slots are the place itself, odd ones the gap after it):
+
+| Where | What | How far from the tread |
+| --- | --- | --- |
+| a mountain's crest | **TV tower** (the showpiece): a 140 m guyed lattice mast in orange and white bands with a 14 m antenna, panel antennas, microwave drums, red lights; a fenced gravel compound with a gate and an equipment hut | 17 to 19 m (the fence 9 m) |
+| a meadow | red gambrel **barn** with white trim, a silo and a rail paddock | 28 to 34 m |
+| gap after a stream | **power line**: four lattice pylons 125 m apart, five sagging wires, a cut through the forest | the pylon ahead 21 to 26 m |
+| gap after a lake | **fire lookout**: a glazed cab with a green roof on timber legs, stairs zigzagging up inside | 19 to 23 m |
+| gap after a cabin | three **wind turbines** (46 m hub, 22 m blades, turning) on an open hillside | 46 to 84 m |
+| gap after a river, and at 260 m | old timber **water tower** on six stilts | 19 to 23 m |
+
+The two gaps beside a mountain stay empty (its zone fills its slot). In the first 31 km (43.6 km
+of trail): 60 landmarks, ten of each, one every 672 m of trail on average (249 m at the
+least, 1228 m at the most). The first of each: water tower s 269, barn 508, TV tower 1003 (its
+compound; `?z=985`), power line 1835, fire lookout 2336, turbines 2850.
+- **A landmark is a record like a place.** `groundHeight` levels its pad (`lm.pad` = [level
+  inside, gone beyond]; the pad ends before the tread, so the riding surface is untouched),
+  `treeDensity` clears its yard (`lm.clear`), a power line's cut (`lm.cut`) and the open ground
+  toward a tower or the turbines (`lm.field`); `landmarkDistance` keeps trees and ground cover
+  off pads and out of walls (`forest.js`, `groundcover.js`); `lm.solids` (circles and turned
+  boxes: walls, fences, legs, masts, guy anchors) is what `landmarkCollide` hits, crash cause
+  `landmark`. Nothing solid is nearer the centre line than `LANDMARK_CLEAR` (3 m), nothing stands
+  in water, a cabin's yard, a lookout or before `LANDMARK_START` (z 150: the tutorial stretch is
+  untouched, and `landmarkOpen` is 1 there).
+- **Siting samples the ground, and the ground reads the landmarks.** While one is being sited
+  no other is (`siting` in `land.js`), or each would site the next for ever; its own entry is
+  `null` meanwhile, so it is sited on the ground without it. No sited point comes within 180 m of another landmark's pad,
+  so the order they are built in cannot matter: the test builds the list backwards in a fresh
+  copy of the module and compares.
+- **The far-draw rule.** Scene fog has everything by 300 m, so tall steel has its own
+  (`farFog` in `landmarks.js`, a `fog_fragment` replacement with a `customProgramCacheKey`): the
+  usual haze up to 4 m above the camera's height, easing by 42 m above it to a far thinner one
+  (`1 - exp(-(1.25 d / range)^4)`: clear, then gone, nine tenths at `quality.landmarkRange`,
+  which is 800 m on Low, 900, 1000, 1100 on Ultra). A mast rises out of the haze over the
+  treetops; its foot and anything short fade as the forest does. TV towers and turbines are
+  kept to that range, a power line to 600 m, the rest to 330 m.
+- **Levels of detail.** Lattice member by member inside 95 m (`LOD_LATTICE`: at 150 m a 24 cm
+  angle is half a pixel and the white bands vanished against the sky); fences, huts, dishes,
+  stairs and guy wires inside 240 m; beyond 95 m solid boxes of the same outline. Beyond 170 m
+  (`FAT`) the far mast is drawn wider in proportion to distance, so it holds about 4 px at
+  844 x 390 all the way out: a real 2.8 m mast is one pixel at 500 m, which is no landmark.
+  Its far white bands are grey (`FAR_WHITE`): lit white is the colour of the haze and the mast
+  read as dashes. Wires are GL lines (a pixel wide at any distance).
+- **Lights** are points that never shrink below 5 px (1/80 of the picture's height), never
+  quite go out (so a still frame shows them) and dim with distance by themselves. The beacon on
+  the antenna flashes every 2.4 s; the pairs down the mast are nearly steady.
+- **Where the tower is seen from.** It stands 17 m off the tread near the crest of every
+  mountain. From the meadow before (the first: s 400 to 600, 620 to 470 m away) it stands over
+  the treetops dead ahead; in the forest between there are only glimpses up the trail; on the
+  climb it shows over the open hillside from about 120 m, guys and all. **The forest hides
+  anything beside the trail until you are under it**: a 19 m tower 12 m off the tread was legs
+  only, the cab out of the top of the picture. That is why the fire lookout and the water tower
+  stand 20 m back in open ground running 60 m up and down the trail (`lm.field`), the turbines
+  on a cleared hillside, and the power line crosses at a slant (the line is laid through the
+  crossing and a pylon standing beside the trail 40 m further on).
+- **Drawing.** `Kit` collects stretched unit shapes; `bake` turns them into one mesh per
+  material and level of detail (they were instanced meshes per shape first: a water tower was
+  seven draws, fourteen with shadows). Timber is a copy of the Structures' material with vertex
+  colours (same texture objects, so the planks arrive in both); steel and paint are one
+  Lambert material with the far fog. Lattices cast no shadows. The rotors are one instanced
+  mesh of three, the only thing updated per frame (three matrices).
+- **Cost**, measured on Low (software GL, solo) with and without the group: riding past the TV
+  compound +5 draw calls and +10.9k triangles (140 calls, 0.54M in all); the tower at 300 m +5
+  and +2.0k; a power line +4 and +6.0k; the fire lookout +7 and +4.0k; the water tower with the
+  barn and the far tower also in range +9 and +7.2k; the barn +4 and +1.0k; turbines +3 and
+  under 1k. `treeDensity` costs 0.36 microseconds a call in Node, up from 0.29 (two record
+  lookups); `groundHeight` is unchanged within noise (about 1.0).
+- Checked in screenshots, not on a phone: `t.landmarks.near` is what is drawn,
+  `t.landmarks.group.visible = false` gives the before picture, and `t.sim.reset(s);
+  t.chase.snap(t.sim)` moves the rider (see `playtest`).
 
 **Things on the tread have two halves that must agree.** Rocks and root mats are too small
 for the terrain mesh (1 m vertices), so they are *not* in `groundHeight()`. `land.js`

@@ -3,9 +3,11 @@
 // power line crossing the trail, a fire lookout, wind turbines and an old water tower.
 //
 // land.js owns where each stands and what is solid (trailLandmarks, landmarkCollide); this
-// draws them. Everything is stretched unit shapes in a few instanced meshes per landmark,
-// built when it comes within range and dropped behind you; nothing is drawn, and nothing
-// runs, when none is about.
+// draws them. Everything is stretched unit shapes (boxes, cylinders, cones), baked into one
+// mesh per material and level of detail when a landmark comes within range and dropped
+// behind you: two to five draw calls a landmark, and nothing drawn or run when none is about.
+// (They were instanced meshes first, one per shape: a water tower was seven draws, fourteen
+// with its shadows.)
 //
 // THE FAR-DRAW RULE. The scene's fog hides everything by about 300 m, so a tower 100 m tall
 // would never be seen from further than a tree. Tall steel is therefore drawn with its own
@@ -13,9 +15,10 @@
 // far lighter one 40 m above it ("the haze lies in the valleys", as env.js has it for
 // the camera on a mountain). So a mast rises out of the haze over the treetops while its
 // foot, and anything short, fades exactly as the forest does: there is nothing to pop.
-// Each landmark has two levels of detail: the lattice and the furniture (LOD_NEAR), and beyond
-// that a few solid boxes of the same outline, because a 20 cm steel angle 500 m away is a
-// tenth of a pixel and a lattice of them is a flicker.
+// Tall steel has three levels of detail: the lattice itself (inside LOD_LATTICE), the furniture
+// round it (fences, huts, dishes, guys: inside LOD_NEAR), and beyond the lattice's range a few
+// solid boxes of the same outline, because a 24 cm steel angle 150 m away is half a pixel and
+// a lattice of them is a flicker: the white bands of the mast vanished against the sky.
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -23,13 +26,15 @@ import { groundHeight, landmarkAt, landmarkCollide, powerLineHeight, LANDMARK_PE
 import { shared } from './env.js';
 import { makeRng } from '../util.js';
 
-const LOD_NEAR = 240; // m: the lattice, fences, stairs and wires are drawn inside this
+const LOD_LATTICE = 95; // m: steel lattice is drawn member by member inside this, as solid boxes beyond
+const LOD_NEAR = 240; // m: fences, huts, stairs, dishes and guy wires are drawn inside this
 const SHORT_RANGE = 330; // m: how far the landmarks no taller than a tree are kept (the fog has them by then)
 // A mast 2.8 m wide is one pixel of a phone's screen at 500 m: no landmark at all. Beyond FAT
-// the far mast is drawn wider in proportion to its distance, so it holds the width it has on
-// screen at FAT (about 4 px at 844 x 390) all the way out. Nothing stands beside it to give
-// the trick away, and where the lattice takes over (LOD_NEAR) the two are the same width.
-const FAT = LOD_NEAR;
+// the far mast (FAR_MAST wide, a little slimmer than the lattice: solid, it weighs more) is
+// drawn wider in proportion to its distance, so it holds the width it has on screen at FAT
+// (about 4 px at 844 x 390) all the way out. Nothing stands beside it to give the trick away.
+const FAT = 170;
+const FAR_MAST = 2.0;
 const KEEP = 50; // m of hysteresis before one is dropped again
 
 const BOX = new THREE.BoxGeometry(1, 1, 1);
@@ -41,7 +46,9 @@ const GEOMETRY = { box: BOX, cyl: CYL, cone: CONE, taper: TAPER, pyramid: PYRAMI
 // three blades in the xy plane about the origin, each one unit long: the root broad, the tip fine
 const ROTOR = (() => {
   const blade = () => new THREE.CylinderGeometry(0.012, 0.045, 1, 4).scale(1, 1, 0.3).translate(0, 0.5, 0);
-  return mergeGeometries([blade(), blade().rotateZ((2 * Math.PI) / 3), blade().rotateZ((4 * Math.PI) / 3)]);
+  const g = mergeGeometries([blade(), blade().rotateZ((2 * Math.PI) / 3), blade().rotateZ((4 * Math.PI) / 3)]);
+  g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 3).fill(0.8), 3));
+  return g;
 })();
 
 const UP = new THREE.Vector3(0, 1, 0);
@@ -53,7 +60,8 @@ const _p = new THREE.Vector3();
 const _s = new THREE.Vector3();
 const _d = new THREE.Vector3();
 const _e = new THREE.Euler();
-const _c = new THREE.Color();
+const _n = new THREE.Matrix3();
+const _v = new THREE.Vector3();
 
 // paint, as linear colour
 const ORANGE = [0.86, 0.13, 0.03]; // aviation orange
@@ -114,7 +122,7 @@ void main() {
   float dist = -mv.z;
   float t = fract(uTime / aBlink.x + aBlink.y);
   float on = smoothstep(0.0, 0.06, t) * (1.0 - smoothstep(aBlink.z, aBlink.z + 0.12, t));
-  vLit = 0.22 + 0.78 * on;
+  vLit = 0.3 + 0.7 * on;
   float k = dist * FAR_DENSITY;
   vFade = exp(-k * k);
   gl_PointSize = max(uMinPx * (0.75 + 0.25 * on), aSize * uScale / dist) ;
@@ -132,10 +140,10 @@ void main() {
   gl_FragColor = vec4(mix(vec3(0.9, 0.03, 0.01), vec3(1.9, 0.14, 0.07), core * vLit), min(a, 1.0));
 }`;
 
-/** Collects the parts of one landmark, in buckets by shape, material and level of detail. */
+/** Collects the parts of one landmark, in buckets by material and level of detail. */
 class Kit {
   constructor() {
-    this.buckets = new Map(); // "geometry:material:lod" -> { mats: [], cols: [] }
+    this.buckets = new Map(); // "material:lod" -> [{ shape, m (16 numbers), rgb }]
     this.lines = { near: [], all: [] }; // world xyz pairs
     this.lights = []; // [x, y, z, period, phase, lit, size]
     this.frame(0, 0, 0, 0);
@@ -144,17 +152,15 @@ class Kit {
   frame(x, y, z, yaw) {
     this.world = new THREE.Matrix4().compose(_p.set(x, y, z), _q.setFromAxisAngle(UP, yaw), _s.set(1, 1, 1));
   }
-  _push(key, rgb) {
-    let b = this.buckets.get(key);
-    if (!b) this.buckets.set(key, (b = { mats: [], cols: [] }));
-    _w.multiplyMatrices(this.world, _m);
-    for (let i = 0; i < 16; i++) b.mats.push(_w.elements[i]);
-    b.cols.push(rgb[0], rgb[1], rgb[2]);
+  _push(to, shape, rgb) {
+    let b = this.buckets.get(to);
+    if (!b) this.buckets.set(to, (b = []));
+    b.push({ shape, m: _w.multiplyMatrices(this.world, _m).toArray(), rgb });
   }
   /** A shape centred at (x, y, z), sized (sx, sy, sz), turned by yaw then tilted (rx, rz). `to` is "material:lod". */
   put(to, shape, x, y, z, sx, sy, sz, rgb, yaw = 0, rx = 0, rz = 0) {
     _m.compose(_p.set(x, y, z), _q.setFromEuler(_e.set(rx, yaw, rz, 'YXZ')), _s.set(sx, sy, sz));
-    this._push(shape + ':' + to, rgb);
+    this._push(to, shape, rgb);
   }
   /** A shape stretched from a to b (its y axis along the way), tx by tz thick. */
   beam(to, shape, ax, ay, az, bx, by, bz, tx, tz, rgb, twist = 0) {
@@ -163,7 +169,7 @@ class Kit {
     _q.setFromUnitVectors(UP, _d.divideScalar(len));
     if (twist) _q.multiply(_q2.setFromAxisAngle(UP, twist));
     _m.compose(_p.set((ax + bx) / 2, (ay + by) / 2, (az + bz) / 2), _q, _s.set(tx, len, tz));
-    this._push(shape + ':' + to, rgb);
+    this._push(to, shape, rgb);
   }
   /** A straight wire between two points given in the current frame. */
   wire(lod, ax, ay, az, bx, by, bz) {
@@ -209,10 +215,9 @@ function buildTvTower(lm, kit) {
   const BANDS = 9;
   const band = (y) => (Math.floor((y / H) * BANDS) % 2 === 0 ? ORANGE : WHITE);
   // near: the lattice, 28 sections of 5 m
-  kit.lattice('steel:near', 0.5, H, 28, () => HW, 0.24, (i, y) => band(y));
-  // far: one solid box a band, as wide as the lattice (Landmarks.update fattens them with
-  // distance: see FAT)
-  for (let i = 0; i < BANDS; i++) kit.put('steel:far', 'box', 0, ((i + 0.5) * H) / BANDS, 0, HW * 2, H / BANDS, HW * 2, i % 2 ? FAR_WHITE : ORANGE);
+  kit.lattice('steel:lattice', 0.5, H, 28, () => HW, 0.24, (i, y) => band(y));
+  // far: one solid box a band (Landmarks.update fattens them with distance: see FAT)
+  for (let i = 0; i < BANDS; i++) kit.put('steel:far', 'box', 0, ((i + 0.5) * H) / BANDS, 0, FAR_MAST, H / BANDS, FAR_MAST, i % 2 ? FAR_WHITE : ORANGE);
   // the antenna: a pole in four bands, with a top hat
   for (let i = 0; i < 4; i++) {
     kit.put('steel:near', 'box', 0, H + 1.5 + i * 3, 0, 0.55, 3, 0.55, i % 2 ? ORANGE : WHITE);
@@ -237,10 +242,10 @@ function buildTvTower(lm, kit) {
     kit.beam('steel:near', 'cyl', sx * (HW + 1.1), y, sz * (HW + 1.1), sx * (HW + 1.16), y, sz * (HW + 1.16), dia * 0.86, dia * 0.86, shade(WHITE, 0.6));
   }
   // red lights: a flashing beacon on the antenna, steady pairs down the mast
-  kit.light(0, lm.height + 0.4, 0, 2.4, 0, 0.3, 3.2);
-  for (const [y, ph] of [[H, 0.5], [(H * 2) / 3, 0.5], [H / 3, 0.5]]) {
-    kit.light(HW + 0.3, y, HW + 0.3, 2.4, ph, 0.62, 1.7);
-    kit.light(-HW - 0.3, y, -HW - 0.3, 2.4, ph, 0.62, 1.7);
+  kit.light(0, lm.height + 0.4, 0, 2.4, 0, 0.3, 4.5);
+  for (const y of [H, (H * 2) / 3, H / 3]) {
+    kit.light(HW + 0.3, y, HW + 0.3, 2.4, 0.5, 0.8, 2.6);
+    kit.light(-HW - 0.3, y, -HW - 0.3, 2.4, 0.5, 0.8, 2.6);
   }
   // the compound: a gravel pad, a plinth, a wire fence with a gate, an equipment hut
   const F = lm.half;
@@ -482,14 +487,14 @@ function buildPowerLine(lm, kit) {
   for (const p of lm.pylons) {
     kit.frame(p.x, p.y, p.z, lm.yaw); // local z along the line, x out along the arms
     // near: the lattice body, the arms as trusses, the strings of insulators
-    kit.lattice('steel:near', -0.8, A1[0], 4, (y) => hw(Math.max(y, 0)), 0.24, () => GALV);
-    kit.lattice('steel:near', A1[0], PEAK - 2, 2, hw, 0.18, () => GALV);
-    for (const [ex, ez] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) kit.beam('steel:near', 'box', ex * hw(PEAK - 2), PEAK - 2, ez * hw(PEAK - 2), 0, PEAK, 0, 0.14, 0.14, GALV);
+    kit.lattice('steel:lattice', -0.8, A1[0], 4, (y) => hw(Math.max(y, 0)), 0.24, () => GALV);
+    kit.lattice('steel:lattice', A1[0], PEAK - 2, 2, hw, 0.18, () => GALV);
+    for (const [ex, ez] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) kit.beam('steel:lattice', 'box', ex * hw(PEAK - 2), PEAK - 2, ez * hw(PEAK - 2), 0, PEAK, 0, 0.14, 0.14, GALV);
     for (const [y, a] of lm.arms) {
       for (const e of [-1, 1]) {
-        for (const f of [-1, 1]) kit.beam('steel:near', 'box', e * hw(y), y - 0.7, f * hw(y), e * a, y, 0, 0.13, 0.13, GALV);
-        kit.beam('steel:near', 'box', e * hw(y), y + 1.5, 0, e * a, y + 0.1, 0, 0.11, 0.11, GALV);
-        kit.beam('steel:near', 'box', e * (hw(y) + a) * 0.5, y - 0.35, 0, e * (hw(y) + a) * 0.5, y + 0.85, 0, 0.08, 0.08, GALV);
+        for (const f of [-1, 1]) kit.beam('steel:lattice', 'box', e * hw(y), y - 0.7, f * hw(y), e * a, y, 0, 0.13, 0.13, GALV);
+        kit.beam('steel:lattice', 'box', e * hw(y), y + 1.5, 0, e * a, y + 0.1, 0, 0.11, 0.11, GALV);
+        kit.beam('steel:lattice', 'box', e * (hw(y) + a) * 0.5, y - 0.35, 0, e * (hw(y) + a) * 0.5, y + 0.85, 0, 0.08, 0.08, GALV);
         kit.put('steel:near', 'cyl', e * a, y - lm.hang / 2, 0, 0.2, lm.hang, 0.2, GLASS);
       }
     }
@@ -527,13 +532,61 @@ function buildTurbines(lm, kit) {
     kit.put('steel:all', 'taper', 0, (HUB - 3) / 2, 0, 3.9, HUB + 3, 3.9, WHITE);
     kit.put('steel:all', 'box', 0, HUB + 0.5, -1.2, 2.5, 2.5, 7.4, shade(WHITE, 0.94));
     kit.beam('steel:all', 'cone', 0, HUB + 0.5, 2.5, 0, HUB + 0.5, 5.3, 2.3, 2.3, WHITE);
-    kit.light(0, HUB + 2.1, -3, 3, m.phase / 6.283, 0.5, 1.8);
+    kit.light(0, HUB + 2.1, -3, 3, m.phase / 6.283, 0.5, 2.6);
     rotors.push({ x: m.x + Math.sin(yaw) * 3.7, y: m.y + HUB + 0.5, z: m.z + Math.cos(yaw) * 3.7, yaw, spin: m.spin, phase: m.phase });
   }
   return rotors;
 }
 
 const BUILD = { tvtower: buildTvTower, firetower: buildFireTower, watertower: buildWaterTower, barn: buildBarn, powerline: buildPowerLine, turbines: buildTurbines };
+
+/** One geometry from many stretched unit shapes: positions, normals, uvs and a colour per vertex. */
+function bake(parts, ox = 0, oz = 0) {
+  let nv = 0;
+  let ni = 0;
+  for (const p of parts) {
+    nv += GEOMETRY[p.shape].attributes.position.count;
+    ni += GEOMETRY[p.shape].index.count;
+  }
+  const pos = new Float32Array(nv * 3);
+  const nor = new Float32Array(nv * 3);
+  const col = new Float32Array(nv * 3);
+  const uv = new Float32Array(nv * 2);
+  const idx = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni);
+  let v = 0;
+  let k = 0;
+  for (const p of parts) {
+    const g = GEOMETRY[p.shape];
+    const gp = g.attributes.position;
+    const gn = g.attributes.normal;
+    _m.fromArray(p.m);
+    _n.getNormalMatrix(_m);
+    for (let i = 0; i < gp.count; i++) {
+      _v.fromBufferAttribute(gp, i).applyMatrix4(_m);
+      pos[(v + i) * 3] = _v.x - ox;
+      pos[(v + i) * 3 + 1] = _v.y;
+      pos[(v + i) * 3 + 2] = _v.z - oz;
+      _v.fromBufferAttribute(gn, i).applyMatrix3(_n).normalize();
+      nor[(v + i) * 3] = _v.x;
+      nor[(v + i) * 3 + 1] = _v.y;
+      nor[(v + i) * 3 + 2] = _v.z;
+      col.set(p.rgb, (v + i) * 3);
+    }
+    uv.set(g.attributes.uv.array, v * 2);
+    const gi = g.index.array;
+    for (let i = 0; i < gi.length; i++) idx[k + i] = gi[i] + v;
+    v += gp.count;
+    k += gi.length;
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  geo.setIndex(new THREE.BufferAttribute(idx, 1));
+  geo.computeBoundingSphere();
+  return geo;
+}
 
 /** Horizontal distance from (x, z) to the nearest part of a landmark that matters for range. */
 function distanceTo(lm, x, z) {
@@ -557,9 +610,13 @@ export class Landmarks {
     this.range = quality.landmarkRange;
     // the haze high up is set so that a tower is nine tenths gone where it is first drawn (1 - exp(-1.25^4))
     const far = 1.25 / this.range;
+    // (a copy of the timber that takes its tint from the vertices; the textures are the same
+    // objects, so the planks arrive in both when Structures.loadTextures swaps them in)
+    const wood = timber.clone();
+    wood.vertexColors = true;
     this.materials = {
-      timber,
-      steel: patchFarFog(new THREE.MeshLambertMaterial({ color: 0xffffff }), far),
+      timber: wood,
+      steel: patchFarFog(new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true }), far),
     };
     this.lineMaterial = patchFarFog(new THREE.LineBasicMaterial({ color: new THREE.Color(0.07, 0.075, 0.08) }), far);
     this.rotorMaterial = this.materials.steel;
@@ -572,7 +629,7 @@ export class Landmarks {
       depthWrite: false,
       fog: false,
     });
-    this.built = new Map(); // j -> { lm, object, near: [], far: [], rotors, rotorMesh }
+    this.built = new Map(); // j -> { lm, object, lattice: [], near: [], far: [], fat, rotors, rotorMesh }
     this.near = []; // the landmarks drawn now (records), for the debug hook
   }
 
@@ -585,27 +642,26 @@ export class Landmarks {
   _build(lm) {
     const kit = new Kit();
     const rotors = BUILD[lm.type](lm, kit);
-    const entry = { lm, object: new THREE.Group(), near: [], far: [], rotors: null, rotorMesh: null };
-    for (const [key, b] of kit.buckets) {
-      const [shape, material, lod] = key.split(':');
-      const n = b.cols.length / 3;
-      const mesh = new THREE.InstancedMesh(GEOMETRY[shape], this.materials[material], n);
-      mesh.instanceMatrix.array.set(b.mats);
-      mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(b.cols), 3);
-      mesh.castShadow = lod !== 'far';
+    const entry = { lm, object: new THREE.Group(), lattice: [], near: [], far: [], fat: null, rotors: null, rotorMesh: null };
+    // the short ones are never far enough off to need a second level of detail: one mesh a material
+    const short = this._range(lm) === SHORT_RANGE;
+    const merged = new Map(); // "material:lod" -> parts
+    for (const [key, parts] of kit.buckets) {
+      const to = short ? key.split(':')[0] + ':all' : key;
+      if (merged.has(to)) merged.get(to).push(...parts);
+      else merged.set(to, parts.slice());
+    }
+    for (const [key, parts] of merged) {
+      const [material, lod] = key.split(':');
+      const fat = lod === 'far' && lm.type === 'tvtower'; // about the mast's own axis, so it can be scaled sideways (FAT)
+      const mesh = new THREE.Mesh(bake(parts, fat ? lm.x : 0, fat ? lm.z : 0), this.materials[material]);
+      // lattices cast no shadow: every member would be drawn again for a few stripes on the ground
+      mesh.castShadow = lod === 'near' || (lod === 'all' && short);
       mesh.receiveShadow = lod !== 'far';
-      mesh.computeBoundingSphere();
       entry.object.add(mesh);
       if (lod !== 'all') entry[lod].push(mesh);
-      if (lod === 'far' && lm.type === 'tvtower') {
-        // about the mast's own axis, so the whole thing can be scaled sideways (FAT)
-        const a = mesh.instanceMatrix.array;
-        for (let i = 0; i < n; i++) {
-          a[i * 16 + 12] -= lm.x;
-          a[i * 16 + 14] -= lm.z;
-        }
+      if (fat) {
         mesh.position.set(lm.x, 0, lm.z);
-        mesh.computeBoundingSphere();
         entry.fat = mesh;
       }
     }
@@ -639,7 +695,6 @@ export class Landmarks {
     if (rotors) {
       entry.rotors = rotors;
       entry.rotorMesh = new THREE.InstancedMesh(ROTOR, this.rotorMaterial, rotors.length);
-      for (let i = 0; i < rotors.length; i++) entry.rotorMesh.setColorAt(i, _c.setRGB(WHITE[0], WHITE[1], WHITE[2]));
       entry.rotorMesh.frustumCulled = false; // three of them, turning: not worth a sphere that has to follow
       entry.object.add(entry.rotorMesh);
     }
@@ -651,7 +706,7 @@ export class Landmarks {
     this.group.remove(e.object);
     e.object.traverse((o) => {
       if (o.isInstancedMesh) o.dispose();
-      else if (o.geometry) o.geometry.dispose();
+      else if (o.geometry) o.geometry.dispose(); // (the rotor's geometry is shared: an instanced mesh, above)
     });
     this.built.delete(j);
   }
@@ -676,9 +731,9 @@ export class Landmarks {
         this.group.add(e.object);
       }
       this.near.push(lm);
-      const close = d < LOD_NEAR;
-      for (const o of e.near) o.visible = close;
-      for (const o of e.far) o.visible = !close;
+      for (const o of e.near) o.visible = d < LOD_NEAR;
+      for (const o of e.lattice) o.visible = d < LOD_LATTICE;
+      for (const o of e.far) o.visible = d >= LOD_LATTICE;
       if (e.fat) e.fat.scale.set(Math.max(1, d / FAT), 1, Math.max(1, d / FAT));
       if (e.rotors) {
         const t = shared.uTime.value;
@@ -689,10 +744,10 @@ export class Landmarks {
         e.rotorMesh.instanceMatrix.needsUpdate = true;
       }
     }
-    // a light is its size in metres, but never under a few pixels (1/130 of the picture's height)
+    // a light is its size in metres, but never under a few pixels (1/80 of the picture's height)
     const h = this.renderer.domElement.height;
     this.lightMaterial.uniforms.uScale.value = camera.projectionMatrix.elements[5] * 0.5 * h;
-    this.lightMaterial.uniforms.uMinPx.value = Math.max(3, h / 130);
+    this.lightMaterial.uniforms.uMinPx.value = Math.max(5, h / 80);
   }
 
   /** Walls, fences, legs and masts: same contract as Forest.collide. */
