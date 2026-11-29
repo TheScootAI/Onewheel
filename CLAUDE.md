@@ -72,6 +72,23 @@ edits to code the tests cover. A hook failure message is real: fix it, don't wor
     white knee pads rigid on the shins. Each was chosen to read differently from behind (what
     the chase camera sees). They have no voices until `voices.json` has an entry for them: a
     character without one is silent (`useVoices` skips it, `Chatter._can` returns false).
+  - **HowLau** (display name exactly "HowLau"; id and file `howlau`) is a friend of the owner's,
+    dressed from a photo the owner sent ("Make a character called HowLau for him"). Only the
+    outfit comes from the photo: face, skin tone and proportions are the Ready Player Me base's.
+    `tools/rider_howlau.mjs`: a round blue skate helmet (shell with a lip, six vents, a small
+    red three-dot emblem, a red chin strap laid on the head with `surfaceOf` + `ribbon`), a
+    blue-grey heather quarter-zip (dark collar and zip, black elbow-pad sleeves painted round
+    both elbows, hard caps rigid on the forearms), a red roundel on the left chest (a flat
+    textured patch placed with `rayHit` and skinned with `addLike`: the coat's halves share
+    texture space and its chest is a few big triangles), navy cargo shorts with a yellow and
+    black checkered race plate "59" painted on the **left** thigh (the photo has it on the
+    same side as his watch; the trouser legs have their own texture space), black hard-cap
+    knee pads, a black watch on the left cuff, black crew socks, navy shoes with pale soles,
+    short black hair, no moustache. The base has no legs under its trousers, so below the
+    shorts the trouser legs are narrowed to a calf and repainted as pad sleeve, skin (the
+    body texture's own colour, normal map flattened there) and sock. The "59" and the roundel
+    are SVG paths rendered by sharp (no fonts). Ids whose label is not the id with a capital
+    first letter go in `RIDER_NAMES` in `main.js` (`riderLabel`: toasts and subtitles).
   - Sticks (gamepad AND the two on-screen touch sticks, one mapping in
     `Input._sticks()`): left stick up/down = speed, right stick left/right = steer,
     and **nothing else**. Sticks moving the camera was tried and rejected ("nuts").

@@ -276,6 +276,35 @@ export function surfaceOf(prim, sigma = 0.012) {
   };
 }
 
+/**
+ * Where a ray from `o` along unit `d` first meets a primitive's triangles: the distance, or
+ * Infinity. For laying a flat patch on a coarse mesh, where averaging vertices sinks it.
+ */
+export function rayHit(prim, o, d) {
+  const P = prim.getAttribute('POSITION').getArray();
+  const idx = prim.getIndices().getArray();
+  let best = Infinity;
+  for (let t = 0; t < idx.length; t += 3) {
+    const a = idx[t] * 3;
+    const b = idx[t + 1] * 3;
+    const c = idx[t + 2] * 3;
+    const e1 = [P[b] - P[a], P[b + 1] - P[a + 1], P[b + 2] - P[a + 2]];
+    const e2 = [P[c] - P[a], P[c + 1] - P[a + 1], P[c + 2] - P[a + 2]];
+    const p = [d[1] * e2[2] - d[2] * e2[1], d[2] * e2[0] - d[0] * e2[2], d[0] * e2[1] - d[1] * e2[0]];
+    const det = e1[0] * p[0] + e1[1] * p[1] + e1[2] * p[2];
+    if (Math.abs(det) < 1e-12) continue;
+    const s = [o[0] - P[a], o[1] - P[a + 1], o[2] - P[a + 2]];
+    const u = (s[0] * p[0] + s[1] * p[1] + s[2] * p[2]) / det;
+    if (u < 0 || u > 1) continue;
+    const q = [s[1] * e1[2] - s[2] * e1[1], s[2] * e1[0] - s[0] * e1[2], s[0] * e1[1] - s[1] * e1[0]];
+    const v = (d[0] * q[0] + d[1] * q[1] + d[2] * q[2]) / det;
+    if (v < 0 || u + v > 1) continue;
+    const dist = (e2[0] * q[0] + e2[1] * q[1] + e2[2] * q[2]) / det;
+    if (dist > 0 && dist < best) best = dist;
+  }
+  return best;
+}
+
 /** A ribbon `width` wide along `pts` (surface points) lifted `lift` along their normals `nrm`. */
 export function ribbon(pts, nrm, width, lift = 0.003) {
   const pos = [];

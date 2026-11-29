@@ -39,7 +39,7 @@ URL parameters:
 | `play` | Skip the menu |
 | `z=1600` | Start that far along the trail |
 | `q=low\|medium\|high\|ultra` | Force a detail preset |
-| `rider=michelle\|rootbeer\|trooper\|gent\|bolt\|ranger\|pixie\|mannequin` | Force a rider |
+| `rider=michelle\|rootbeer\|trooper\|gent\|bolt\|ranger\|pixie\|howlau\|mannequin` | Force a rider |
 | `friends=trooper,gent` | Who rides along (up to two; `friends=` for a solo ride). Default: two who are not the rider |
 | `auto` | Autopilot rides the trail |
 | `nopost` | Bypass post-processing |

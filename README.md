@@ -108,7 +108,7 @@ hear; what was said shows as a subtitle under the top of the screen.
 | Gamepad | Left stick: up/down speed. Right stick: left/right steer. Triggers also accelerate / brake. A or RB jumps. Sticks never move the camera |
 
 The title screen also picks the **rider** (Michelle by default, Rootbeer, Trooper, Gent, Bolt,
-Ranger, Pixie, or the built-in mannequin), the **friends** who ride with you, and the **detail** preset (Low, Medium, High, Ultra; High unless you pick another). The title screen waits until every character on the ride has loaded, so nobody starts as a mannequin. Low turns off
+Ranger, Pixie, HowLau, or the built-in mannequin), the **friends** who ride with you, and the **detail** preset (Low, Medium, High, Ultra; High unless you pick another). The title screen waits until every character on the ride has loaded, so nobody starts as a mannequin. Low turns off
 anti-aliasing, bloom, light shafts and ground parallax. If the device cannot hold the
 chosen preset the game sheds load by itself, effects first and sharpness last, and
 remembers what worked.
@@ -246,6 +246,9 @@ Three more are made the same way (`tools/rider_<name>.mjs`, shared helpers in `t
 visor; **Ranger** is the Ready Player Me character in a campaign hat, a red buffalo-check flannel
 shirt, khaki trousers and boots, with a day pack and bedroll; **Pixie** is Michelle with violet
 hair, a white top, hot pink trousers, mint glasses and headphones, and white knee pads.
+**HowLau** (`tools/rider_howlau.mjs`) is the Ready Player Me character in a friend's riding kit, from a
+photo: a blue skate helmet, a grey quarter-zip with a red roundel, navy cargo shorts with a race plate
+"59", knee and elbow pads, a watch, black socks and navy shoes.
 
 Tree generation and the bark and leaf photographs come
 from [ez-tree](https://github.com/dgreenheck/ez-tree) by Daniel Greenheck (MIT). Its

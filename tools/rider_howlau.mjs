@@ -17,7 +17,7 @@
 //
 // The model stands in an A-pose facing +z, y up, metres, soles at y = 0; its left is +x.
 import sharp from 'sharp';
-import { kit, neutral, paintThrough, grid, merge, blob, srgb, surfaceOf, ribbon } from './rider_kit.mjs';
+import { kit, neutral, paintThrough, grid, merge, blob, srgb, surfaceOf, ribbon, rayHit } from './rider_kit.mjs';
 
 const PLATE_SIDE = 1; // +1: the left thigh (as in the photo), -1: the right
 const HEM = 0.645; // shorts hem (the knee joint is at 0.567)
@@ -358,7 +358,7 @@ export async function restyleAsHowLau(doc) {
       const k = 1 - v * 0.13;
       return [C[0] + (p[0] - C[0]) * k, p[1] + v * 0.004, C[2] + (p[2] - C[2]) * k];
     });
-    K.addRigid('Helmet', merge([shell, lip]), K.material('helmet', [0.2, 0.32, 0.47], { rough: 0.75 }), 'Head', 'Wolf3D_Head');
+    K.addRigid('Helmet', merge([shell, lip]), K.material('helmet', [0.23, 0.34, 0.47], { rough: 0.75 }), 'Head', 'Wolf3D_Head');
 
     // vents: dark ovals on the shell, a pair at the front, a pair on top, a pair at the back
     const vent = (phi0, theta0, a = 0.012, b = 0.01) =>
@@ -417,22 +417,27 @@ export async function restyleAsHowLau(doc) {
   // 7. the red roundel on the left chest: a patch laid on the pullover (off-centre, so not
   //    painted: the coat's halves share texture space), bending with it
   {
-    const chest = surfaceOf(K.primOf('Wolf3D_Outfit_Top'), 0.015);
-    const centre = chest([0.085, 1.385, 0.2]);
-    const n = centre.n;
+    const top = K.primOf('Wolf3D_Outfit_Top');
+    const nl = Math.hypot(0.12, 0.05, 1);
+    const n = [0.12 / nl, 0.05 / nl, 1 / nl]; // facing out of the chest, a little to his left and up
     const ex = [n[2], 0, -n[0]].map((v, _, a) => v / Math.hypot(a[0], a[2])); // across, to the viewer's right
     const ey = [n[1] * ex[2] - n[2] * ex[1], n[2] * ex[0] - n[0] * ex[2], n[0] * ex[1] - n[1] * ex[0]]; // up
     const RAD = 0.034;
+    const c0 = [0.088, 1.415, 0.35];
+    // the coat here is a few big triangles with a lapel step: lay the patch flat, on the
+    // frontmost point the cloth reaches under it, so no part of it sinks in
+    let near = Infinity;
+    for (let a = 0; a < 6.28; a += 0.5) {
+      for (const r of [0, RAD * 0.5, RAD]) {
+        const g = c0.map((c, k) => c + (ex[k] * Math.cos(a) + ey[k] * Math.sin(a)) * r);
+        near = Math.min(near, rayHit(top, g, n.map((v) => -v)));
+      }
+    }
     const uv = [];
-    const disc = grid(4, 20, (u, v) => {
+    const disc = grid(1, 24, (u, v) => {
       const a = u * Math.PI * 2;
-      const r = v * RAD;
-      const g = centre.p.map((c, k) => c + (ex[k] * Math.cos(a) + ey[k] * Math.sin(a)) * r + n[k] * 0.02);
-      const s = chest(g.map((c, k) => c - n[k] * 0.02));
       uv.push(0.5 + 0.5 * v * Math.cos(a), 0.5 - 0.5 * v * Math.sin(a));
-      // keep the patch flat-ish: the point on the surface, but never behind the plane at the centre
-      const lift = Math.max(0, -((s.p[0] - centre.p[0]) * n[0] + (s.p[1] - centre.p[1]) * n[1] + (s.p[2] - centre.p[2]) * n[2]));
-      return s.p.map((c, k) => c + n[k] * (0.006 + lift * 0.5));
+      return c0.map((c, k) => c + (ex[k] * Math.cos(a) + ey[k] * Math.sin(a)) * v * RAD - n[k] * (near - 0.004));
     });
     const tex = await K.texture('roundel', await svgPixels(roundelSvg(), 128, 128), 128);
     const m = K.material('roundel', [1, 1, 1], { rough: 0.8 }).setBaseColorTexture(tex);
@@ -496,15 +501,17 @@ export async function restyleAsHowLau(doc) {
     const al = Math.hypot(...ax);
     const up = ax.map((v) => v / al);
     const at = h.map((v, k) => v - up[k] * 0.035);
-    let r = 0;
+    // snug on the cuff: the sleeve's typical radius there (its largest is the cuff's flare)
+    const rs = [];
     for (let i = 0; i < T.length; i += 3) {
       const d = [T[i] - at[0], T[i + 1] - at[1], T[i + 2] - at[2]];
       const a = d[0] * up[0] + d[1] * up[1] + d[2] * up[2];
-      if (Math.abs(a) > 0.012) continue;
+      if (Math.abs(a) > 0.015) continue;
       const rr = Math.hypot(d[0] - a * up[0], d[1] - a * up[1], d[2] - a * up[2]);
-      if (rr < 0.09) r = Math.max(r, rr);
+      if (rr < 0.09) rs.push(rr);
     }
-    r += 0.003;
+    rs.sort((p, q) => p - q);
+    const r = rs[Math.floor(rs.length * 0.7)] + 0.002;
     // a frame around the forearm: out = the back of the wrist (+x, away from the body)
     let out = [1, 0, 0].map((v, k) => v - up[0] * up[k]);
     const ol = Math.hypot(...out);
@@ -512,7 +519,7 @@ export async function restyleAsHowLau(doc) {
     const side = [up[1] * out[2] - up[2] * out[1], up[2] * out[0] - up[0] * out[2], up[0] * out[1] - up[1] * out[0]];
     const band = grid(1, 20, (u, v) => {
       const a = u * Math.PI * 2;
-      const w = (v - 0.5) * 0.022;
+      const w = (v - 0.5) * 0.018;
       return at.map((c, k) => c + (out[k] * Math.cos(a) + side[k] * Math.sin(a)) * r + up[k] * w);
     });
     const face = blob([0, 0, 0], [0.02, 0.019, 0.007], 0.5);
