@@ -83,7 +83,7 @@ edits to code the tests cover. A hook failure message is real: fix it, don't wor
     positions, no score. Picked on the title screen (the "With" row; none = solo).
 - The owner plays on a phone held sideways (about 844 x 390 CSS px, the Low preset). The
   whole title screen must fit that height (`@media (max-height: 480px)` in `index.html`),
-  and the FPS button there is how they can report real frame rates: ask for the readout
+  and the FPS button there is how they can report real frame rates (the readout always starts off, by the owner's request, and is not remembered): ask for the readout
   (`60 fps  low  844x390  1.06M tris  155 calls`) when performance comes up. Their first
   readout was `60 fps  high  524x175  2.48M tris  194 calls`: they had picked High.
 - **Sound has to be heard on the phone's own speaker** ("I am not hearing sound"). Three

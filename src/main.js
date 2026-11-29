@@ -374,24 +374,19 @@ async function boot() {
     }
   }
 
-  // Frame-rate readout: F on a keyboard, or this button (the only way on a phone). It is
-  // remembered, so the owner can leave it on and report numbers.
+  // Frame-rate readout: F on a keyboard, or this button (the only way on a phone). It always
+  // starts off (the owner asked for that); switching it on lasts until the page is reloaded.
   const fpsBtn = document.getElementById('fpsBtn');
   const showFps = (on) => {
     if (on !== hud.showFps) hud.toggleFps();
     fpsBtn.classList.toggle('sel', hud.showFps);
-    try {
-      localStorage.setItem('tf-fps', hud.showFps ? '1' : '');
-    } catch {
-      /* storage may be unavailable */
-    }
   };
   fpsBtn.addEventListener('click', () => {
     showFps(!hud.showFps);
     fpsBtn.blur();
   });
   try {
-    if (localStorage.getItem('tf-fps')) showFps(true);
+    localStorage.removeItem('tf-fps'); // an older build remembered the readout being on
   } catch {
     /* storage may be unavailable */
   }
