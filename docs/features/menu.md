@@ -55,7 +55,8 @@ a rider or friends change there works as before, a detail / time / ride change r
 ## The Ride button
 
 One function owns its words and state, `syncStart()` in `main.js` via `startLabel`: "Loading
-riders" (disabled) while any character on the ride downloads (`track()` / `pendingRiders`), else
+riders" (disabled) while a character the ride is waiting for downloads (`picks.pending`: the
+current picks only; a stand-in shows meanwhile, `docs/features/rider-loading.md`), else
 "Resume" when paused, else "Let's ride!". Enter / Space (`input.js` 'start') still start the ride
 from any step; every button in `#menu` is blurred after a click so Space never presses it again.
 

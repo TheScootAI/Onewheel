@@ -4,6 +4,8 @@
 
 import { Buddy, separate } from './buddy.js';
 import { makeBoard, poseBoard, setGuardColor } from './board.js';
+import { GUARD_COLORS, GUARD_FALLBACK } from '../boardstyle.js';
+import { keepSlots } from '../riderload.js';
 import { GOOFY, Rider } from './rider.js';
 
 const JACKETS = [0x2f7f96, 0x7d9a2e]; // mannequin stand-ins: teal and moss, never the player's orange
@@ -12,7 +14,7 @@ const GET_UP = 0.8; // s a friend takes to get from the ground back onto the boa
 export class Friends {
   /**
    * @param colliders what a board or a tumbling body can hit (the player's list)
-   * @param loadSkin (name, slot) => Promise<Skin>: a character instance for that slot alone
+   * @param loadSkin (name, slot) => a character instance for that slot alone (see set)
    */
   constructor(scene, colliders, loadSkin) {
     this.loadSkin = loadSkin;
@@ -42,25 +44,43 @@ export class Friends {
 
   /**
    * Choose who rides along: up to two rider ids ('' or missing = nobody in that slot).
+   * `loadSkin(name, slot)` is asked for every slot whose rider changes (an empty one too, as '') and
+   * answers with a built character (or null for the mannequin) at once, or a promise of
+   * `{ skin }`, or of null when a later pick for that slot overtook it (riderload.js `Picks`).
+   * While a character downloads the mannequin stands in, in that character's colour (setLoading).
    * @returns a promise that settles when their characters have arrived
    */
   set(names, player) {
+    const who = keepSlots(
+      this.slots.map((s) => s.name),
+      names,
+    ); // (a friend who stays keeps their slot and character)
     return Promise.all(
       this.slots.map((slot, i) => {
-        const name = names[i] || '';
+        const name = who[i];
         if (name === slot.name) return null;
         slot.name = name;
         slot.board.visible = slot.rider.root.visible = !!name;
         slot.buddy.ponder = null; // (nobody queues behind an empty slot at a steep drop)
+        slot.rider.setSkin(null);
+        const got = this.loadSkin(name, i);
         if (!name) return null;
         slot.buddy.place(player);
         slot.rider.endFall();
         slot.rider.goofy = GOOFY.has(name);
         setGuardColor(slot.board, name);
-        slot.rider.setSkin(null); // the mannequin rides until the character arrives
-        if (name === 'mannequin') return null;
-        return this.loadSkin(name, i).then(
-          (skin) => slot.name === name && slot.rider.setSkin(skin), // a later pick may have overtaken this download
+        if (!got || typeof got.then !== 'function') {
+          slot.rider.setLoading(null);
+          slot.rider.setSkin(got || null); // built already (or the mannequin itself): no stand-in
+          return null;
+        }
+        slot.rider.setLoading(GUARD_COLORS[name] ?? GUARD_FALLBACK); // the mannequin rides until the character arrives
+        return got.then(
+          (r) => {
+            if (!r || slot.name !== name) return; // a later pick has overtaken this download
+            if (r.skin) slot.rider.setSkin(r.skin, true);
+            else slot.rider.setLoading(null); // unavailable: the mannequin in its own colours
+          },
           (err) => console.warn('friend character unavailable, using the mannequin:', err),
         );
       }),

@@ -97,7 +97,8 @@ character's own colour) and of the **bumpers** (black by default). Only your own
 Back (or Esc) returns.
 
 The picks are remembered on the device (not Redwood's STOP, nor the frame-rate readout). The title screen waits until every character on the ride
-has loaded, so nobody starts as a mannequin.
+has loaded, so nobody starts as a mannequin. Switching is quick: a stand-in in the character's colour
+shows at once, and the other characters download in the background while you choose.
 
 **The board** is tuned to a Onewheel GT-S: a short beep as pushback begins at 22 mph, then from
 25 mph the haptic buzz, a pulsing motor buzz that gets quicker and stronger as you lean on, and
