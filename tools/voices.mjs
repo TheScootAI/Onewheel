@@ -36,6 +36,15 @@ export const EVENTS = [
   'whoo',
 ];
 
+// NOT YET RECORDED (steep drops, src/chatter.js): three more events, four more lines a character,
+// to be made as a CONTINUATION take (<character>.2.mp3 + .2.align.json) and appended here. Do not
+// add them to EVENTS / SCRIPTS before that take exists: the sprites are cut from fixed 22-line takes.
+//   'dropWait', 'dropWait'   standing at the lip of a steep drop, thinking about it (two variants,
+//                            said about 5 s apart): "Whoa. That is steep."  "Uh... after you?"
+//   'dropGo'                 rolling in at last, alone: "Okay okay. Dropping in!"
+//   'dropCheer'              the player dropped in first: "Yeah! You sent it!"
+// Until then chatter.js finds no such lines and says nothing.
+
 /** What each character says, and the style the take was generated with. */
 export const SCRIPTS = {
   michelle: {

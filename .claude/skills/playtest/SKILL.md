@@ -108,6 +108,14 @@ Recipes:
 - **Tutorial signs**: `L.tutorialSigns()` (LEAN, STEER, JUMP, BONK, 32 m of trail apart: see `L.tutorialSigns()[i].s`); start a run
   about 8 m before a sign (`?z=<s - 8>`) and `t.run(0.6, { speed: 2.5 })` to see it from the chase
   camera. `L.tutorialRock()` is the rock the BONK sign is for (the fourth on the tread, s 114.9).
+- **Steep drops**: `L.trailSteepDrops(z0, z1)` lists them (`s` the lip, `h`, `len`, `end`, `heading`):
+  s 353, 1345, 2447, 3253. Friends at the lip: `const d = L.trailSteepDrops(0, 2000)[0];
+  t.sim.reset(d.s - 75); t.friends.place(t.sim); t.chase.snap(t.sim);` then step
+  `t.run(0.1, { speed: 6, render: false })` until `t.sim.z > d.s - 16` and `t.run(3, { speed: 0 })`:
+  both should be standing (`slot.buddy.ponder.phase === 'wait'`), 2.4 and 6 m short of the lip,
+  about 1 m either side of the centre line. Leave the player stopped for 12 s more and they roll in
+  one after the other. From below: `t.view` from 13 m beyond the lip looking back at it. The
+  autopilot (`speed:`) brakes for the lip like the friends; use `input: { thr, steer: 0 }` to send it.
 - **Trail features**: first root mat `z=26`, rocks on the tread at `z=36.3` (13 cm, the first),
   `61` and `73.5` (17 cm), drops at `z=86`
   (0.5 m), `192` and `298` (0.8 m), a rock garden from `z=510`. In the dev server
