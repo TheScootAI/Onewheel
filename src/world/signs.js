@@ -1,10 +1,12 @@
-// Warning signs before the sharp bends: a yellow diamond on a timber post with an arrow the
-// way the bend goes, and for a hairpin a U-turn arrow and a board of chevrons under it.
+// Warning signs before the sharp bends: a park-service style trail sign, a chocolate-brown
+// portrait panel with a white rounded border, a white rounded-square frame holding a bold white
+// arrow the way the bend goes, and for a hairpin a U-turn arrow with a strip of three chevrons
+// under it where a park sign would have its lettering. Brown and white only.
 //
 // land.js owns where they stand and what they say (trailSigns: one shape, one place; the
 // physics runs into the same posts through signCollide). This only draws the ones near the
 // camera. The faces are painted once on a canvas, so there is nothing to download, and
-// each kind of sign is a few triangles with its own corner of that one picture: five
+// each kind of sign is two triangles with its own cell of that one picture: five
 // instanced meshes share two materials, and a mesh with nothing to show is not drawn at all.
 
 import * as THREE from 'three';
@@ -15,108 +17,121 @@ const REBUILD = 8; // m the camera travels between looks at the list
 const CAPACITY = 16; // signs of one kind at once (a mountain has six in 300 m)
 
 // The sign, in metres, standing on the origin and facing +z.
-const DIAMOND = 0.6; // centre to corner: 1.2 m across, a road sign more than a trail sign, so that it is something at 30 m on a phone
-const CENTRE = 1.8; // height of the diamond's centre
-const PLAQUE_W = 0.84;
-const PLAQUE_H = 0.3;
-const PLAQUE_Y = CENTRE - DIAMOND - 0.08 - PLAQUE_H / 2;
-const POST_TOP = CENTRE + 0.32;
+const PANEL_W = 0.75; // a portrait panel, bigger than a real trail marker so that it is something at 30 m on a phone
+const PANEL_H = 1.05;
+const CENTRE = 1.8; // height of the panel's centre: its top is at 2.33 m
+const POST_TOP = 2.3;
 const POST = 0.09;
 const FACE_Z = POST / 2 + 0.012;
 
-// The picture: four diamonds along the top (256 px tiles), two chevron boards under them,
-// and a patch of bare metal for the backs.
-const ATLAS_W = 1024;
-const ATLAS_H = 512;
-const TILE = 256;
-const PLAQUE_PX = [240, 86];
+// The picture: four panels side by side (a cell is 256 x 358 design units, painted at SCALE),
+// and a patch of weathered wood for the backs. A cell's aspect equals the panel's (0.715).
+const SCALE = 2;
+const CELL_W = 256 * SCALE;
+const CELL_H = 358 * SCALE;
+const ATLAS_W = 4 * CELL_W;
+const ATLAS_H = 1024;
 const KINDS = ['sharp-right', 'sharp-left', 'hairpin-right', 'hairpin-left'];
-const YELLOW = '#ffcf14';
-const BLACK = '#16130f';
+const BROWN = '#633f20';
+const WHITE = '#f4f1e8';
+const WOOD = '#4a3019';
+
+function roundRect(g, x, y, w, h, r) {
+  g.beginPath();
+  g.moveTo(x + r, y);
+  g.arcTo(x + w, y, x + w, y + h, r);
+  g.arcTo(x + w, y + h, x, y + h, r);
+  g.arcTo(x, y + h, x, y, r);
+  g.arcTo(x, y, x + w, y, r);
+  g.closePath();
+}
 
 function paintAtlas() {
   const cv = document.createElement('canvas');
   cv.width = ATLAS_W;
   cv.height = ATLAS_H;
   const g = cv.getContext('2d');
-  g.fillStyle = '#8d9094'; // the backs
+  g.fillStyle = WOOD; // the backs
   g.fillRect(0, 0, ATLAS_W, ATLAS_H);
   g.lineCap = 'butt';
   g.lineJoin = 'round';
   KINDS.forEach((kind, i) => {
     const [severity, dir] = kind.split('-');
     g.save();
-    g.translate(i * TILE, 0);
-    g.fillStyle = YELLOW; // the whole tile, so nothing but yellow bleeds in when it is drawn small
-    g.fillRect(0, 0, TILE, TILE);
-    g.translate(TILE / 2, TILE / 2);
-    // black border just inside the edge of the diamond
-    g.strokeStyle = BLACK;
-    g.lineWidth = 9;
-    g.beginPath();
-    const r = TILE / 2 - 17;
-    g.moveTo(0, -r);
-    g.lineTo(r, 0);
-    g.lineTo(0, r);
-    g.lineTo(-r, 0);
-    g.closePath();
-    g.stroke();
+    g.translate(i * CELL_W, 0);
+    g.scale(SCALE, SCALE);
+    g.fillStyle = BROWN; // the whole cell, so nothing else bleeds in when it is drawn small
+    g.fillRect(0, 0, 256, 358);
     // everything below is drawn for a right-hander and mirrored for a left-hander
-    if (dir === 'left') g.scale(-1, 1);
-    g.fillStyle = BLACK;
-    g.lineWidth = 24;
-    const head = (x, y, ang, size) => {
+    if (dir === 'left') {
+      g.translate(256, 0);
+      g.scale(-1, 1);
+    }
+    // the bold border, inset from the edge
+    g.strokeStyle = WHITE;
+    g.lineWidth = 10;
+    roundRect(g, 13, 13, 230, 332, 24);
+    g.stroke();
+    // the frame, and the arrow in it
+    g.fillStyle = WHITE;
+    g.lineWidth = 8;
+    const hairpin = severity === 'hairpin';
+    const size = hairpin ? 156 : 184;
+    const cy = hairpin ? 46 + size / 2 : 179;
+    roundRect(g, 128 - size / 2, cy - size / 2, size, size, 26);
+    g.stroke();
+    g.save();
+    g.translate(128, cy);
+    g.strokeStyle = WHITE;
+    g.lineWidth = hairpin ? 28 : 32;
+    const head = (x, y, ang, sz) => {
       g.save();
       g.translate(x, y);
       g.rotate(ang);
       g.beginPath();
-      g.moveTo(size, 0);
-      g.lineTo(-size * 0.55, -size * 0.95);
-      g.lineTo(-size * 0.55, size * 0.95);
+      g.moveTo(sz, 0);
+      g.lineTo(-sz * 0.55, -sz * 0.95);
+      g.lineTo(-sz * 0.55, sz * 0.95);
       g.closePath();
       g.fill();
       g.restore();
     };
-    if (severity === 'sharp') {
+    if (!hairpin) {
       // up from the bottom, then round to the right
+      g.translate(-8, 2);
       g.beginPath();
-      g.moveTo(-26, 66);
-      g.lineTo(-26, 8);
-      g.arcTo(-26, -30, 12, -30, 34);
-      g.lineTo(30, -30);
+      g.moveTo(-26, 62);
+      g.lineTo(-26, 12);
+      g.arcTo(-26, -30, 14, -30, 40);
+      g.lineTo(26, -30);
       g.stroke();
-      head(52, -30, 0, 30);
+      head(48, -30, 0, 34);
     } else {
       // up, right round, and back down the way it came: a hairpin
+      g.translate(0, -2);
       g.beginPath();
-      g.moveTo(-34, 70);
-      g.lineTo(-34, -14);
-      g.arc(0, -14, 34, Math.PI, 0);
-      g.lineTo(34, 12);
+      g.moveTo(-36, 50);
+      g.lineTo(-36, -12);
+      g.arc(0, -12, 36, Math.PI, 0);
+      g.lineTo(36, 14);
       g.stroke();
-      head(34, 36, Math.PI / 2, 30);
+      head(36, 34, Math.PI / 2, 32);
     }
     g.restore();
-  });
-  ['right', 'left'].forEach((dir, i) => {
-    const [w, h] = PLAQUE_PX;
-    g.save();
-    g.translate(i * TILE, TILE);
-    g.fillStyle = BLACK;
-    g.fillRect(0, 0, TILE, 128);
-    g.translate(TILE / 2, 8 + h / 2);
-    g.fillStyle = YELLOW;
-    g.fillRect(-w / 2 + 5, -h / 2 + 5, w - 10, h - 10);
-    if (dir === 'left') g.scale(-1, 1);
-    g.strokeStyle = BLACK;
-    g.lineWidth = 15;
-    g.lineJoin = 'miter';
-    for (let k = -1; k <= 1; k++) {
-      g.beginPath();
-      g.moveTo(k * 62 - 15, -25);
-      g.lineTo(k * 62 + 15, 0);
-      g.lineTo(k * 62 - 15, 25);
-      g.stroke();
+    if (hairpin) {
+      // three chevrons where the lettering would be
+      g.strokeStyle = WHITE;
+      g.lineWidth = 17;
+      g.lineJoin = 'miter';
+      g.lineCap = 'butt';
+      for (let k = -1; k <= 1; k++) {
+        const x = 128 + k * 54;
+        g.beginPath();
+        g.moveTo(x - 17, 252);
+        g.lineTo(x + 17, 288);
+        g.lineTo(x - 17, 324);
+        g.stroke();
+      }
     }
     g.restore();
   });
@@ -126,9 +141,8 @@ function paintAtlas() {
   return tex;
 }
 
-/** The face of one kind of sign: the diamond, the chevron board for a hairpin, and their backs. */
+/** The face of one kind of sign: the panel and its back. */
 function faceGeometry(kind) {
-  const [severity, dir] = kind.split('-');
   const pos = [];
   const nrm = [];
   const uv = [];
@@ -145,21 +159,14 @@ function faceGeometry(kind) {
     });
     idx.push(...(back ? [0, 2, 1, 0, 3, 2] : [0, 1, 2, 0, 2, 3]).map((k) => base + k));
   };
-  const BACK = [[700, 400], [760, 400], [760, 460], [700, 460]];
-  // diamond: left, bottom, right, top (anticlockwise from the front; the viewer's left is -x)
-  const d = [[-DIAMOND, CENTRE], [0, CENTRE - DIAMOND], [DIAMOND, CENTRE], [0, CENTRE + DIAMOND]];
-  const tx = KINDS.indexOf(kind) * TILE;
-  quad(d, [[tx, TILE / 2], [tx + TILE / 2, TILE], [tx + TILE, TILE / 2], [tx + TILE / 2, 0]], false);
+  const BACK = [[700, 800], [760, 800], [760, 860], [700, 860]];
+  // bottom left, bottom right, top right, top left (the viewer's left is -x)
+  const w = PANEL_W / 2;
+  const h = PANEL_H / 2;
+  const d = [[-w, CENTRE - h], [w, CENTRE - h], [w, CENTRE + h], [-w, CENTRE + h]];
+  const tx = KINDS.indexOf(kind) * CELL_W;
+  quad(d, [[tx, CELL_H], [tx + CELL_W, CELL_H], [tx + CELL_W, 0], [tx, 0]], false);
   quad(d, BACK, true);
-  if (severity === 'hairpin') {
-    const w = PLAQUE_W / 2;
-    const h = PLAQUE_H / 2;
-    const p = [[-w, PLAQUE_Y - h], [w, PLAQUE_Y - h], [w, PLAQUE_Y + h], [-w, PLAQUE_Y + h]];
-    const px = (dir === 'left' ? TILE : 0) + (TILE - PLAQUE_PX[0]) / 2;
-    const py = TILE + 8;
-    quad(p, [[px, py + PLAQUE_PX[1]], [px + PLAQUE_PX[0], py + PLAQUE_PX[1]], [px + PLAQUE_PX[0], py], [px, py]], false);
-    quad(p, BACK, true);
-  }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   geo.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
@@ -181,14 +188,14 @@ export class Signs {
     this.group.name = 'signs';
     scene.add(this.group);
     const map = paintAtlas();
-    // The paint also glows a little by itself: a warning that goes dark under the canopy is no warning.
-    this.faceMaterial = new THREE.MeshLambertMaterial({ map, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.4 });
-    this.postMaterial = new THREE.MeshLambertMaterial({ color: 0x74583c });
+    // The paint also glows a little by itself: a sign that goes dark under the canopy cannot be read.
+    this.faceMaterial = new THREE.MeshLambertMaterial({ map, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.3 });
+    this.postMaterial = new THREE.MeshLambertMaterial({ color: 0x5e4527 });
     const instanced = (geometry, material, castShadow) => {
       const mesh = new THREE.InstancedMesh(geometry, material, CAPACITY);
       mesh.count = 0;
       mesh.frustumCulled = false; // (count is managed here: only the few signs about are in the buffer)
-      mesh.castShadow = castShadow; // the post only: a shadow draw for each kind of face is not worth its diamond on the ground
+      mesh.castShadow = castShadow; // the post only: a shadow draw for each kind of face is not worth its panel on the ground
       mesh.receiveShadow = true;
       this.group.add(mesh);
       return mesh;
