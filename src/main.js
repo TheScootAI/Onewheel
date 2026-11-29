@@ -140,6 +140,22 @@ async function boot() {
   // Rider character: a rigged model from assets/rider/, or the built-in mannequin.
   const riderButtons = [...document.querySelectorAll('#riderPick button')];
   let riderChoice = '';
+  // Riders on their way: the Ride button waits until every character on the ride has arrived, so
+  // nobody starts with a mannequin standing in (the owner: "it is weird without them").
+  let pendingRiders = 0;
+  const startBtn = document.getElementById('start');
+  function track(promise) {
+    pendingRiders++;
+    startBtn.disabled = true;
+    startBtn.textContent = 'Loading riders';
+    const done = () => {
+      if (--pendingRiders > 0) return;
+      startBtn.disabled = false;
+      startBtn.textContent = 'Ride';
+    };
+    Promise.resolve(promise).then(done, done);
+    return promise;
+  }
   async function setRider(name) {
     riderChoice = name;
     for (const b of riderButtons) b.classList.toggle('sel', b.dataset.r === name);
@@ -148,7 +164,7 @@ async function boot() {
   }
   for (const b of riderButtons) {
     b.addEventListener('click', () => {
-      setRider(b.dataset.r);
+      track(setRider(b.dataset.r));
       syncVoices();
       try {
         localStorage.setItem(RIDER_KEY, b.dataset.r); // remember only what the player picked
@@ -160,7 +176,7 @@ async function boot() {
   }
   // timber for the bridges and cabins: they are built plain and take their texture when it lands
   const timberDone = structures.loadTextures(A + 'structures/', loader).catch((err) => console.warn('timber textures unavailable:', err));
-  const riderDone = setRider(firstRider); // the mannequin stands in until the character arrives
+  const riderDone = track(setRider(firstRider)); // the mannequin stands in until the character arrives
   const chase = new ChaseCamera(camera, forest);
   chase.snap(sim);
   // Friends: up to two riders who come along (rider/buddy.js). Tap to add or drop one; a third pick
@@ -186,7 +202,7 @@ async function boot() {
   for (const b of friendButtons) {
     b.addEventListener('click', () => {
       const n = b.dataset.f;
-      setFriends(friendNames.includes(n) ? friendNames.filter((x) => x !== n) : [...friendNames, n].slice(-2));
+      track(setFriends(friendNames.includes(n) ? friendNames.filter((x) => x !== n) : [...friendNames, n].slice(-2)));
       syncVoices();
       try {
         localStorage.setItem(FRIENDS_KEY, friendNames.join(','));
@@ -196,7 +212,7 @@ async function boot() {
       b.blur();
     });
   }
-  const friendsDone = setFriends(friendNames);
+  const friendsDone = track(setFriends(friendNames));
   const riderLabel = (n) => n[0].toUpperCase() + n.slice(1);
   friends.onFall = (name, fsim, cause, slot) => {
     const far = Math.hypot(fsim.x - sim.x, fsim.z - sim.z);
@@ -205,6 +221,11 @@ async function boot() {
     sound.crash(Math.abs(fsim.v) * clamp(1 - far / 40, 0.1, 0.6));
     chatter.event({ type: 'crash', who: slot, cause });
   };
+  // The characters come before the title screen does (the owner: "the characters need to all be
+  // loaded before it starts"). No time limit: a character that fails to download is a warning and
+  // the mannequin, never a hang.
+  hud.progress(1, 'Meeting the riders');
+  await Promise.all([riderDone, friendsDone]).catch((err) => console.warn('riders:', err));
   // headless screenshots (?frames=N) stop the loop after N frames, so they need the complete scene first
   if (params.has('frames')) await Promise.all([propsDone, riderDone, timberDone, friendsDone]);
 
@@ -330,7 +351,7 @@ async function boot() {
 
   /** Start riding from the menu, or resume from pause. */
   function start() {
-    if (state === 'riding') return;
+    if (state === 'riding' || pendingRiders > 0) return;
     if (state === 'menu') chatter.event({ type: 'start' });
     state = 'riding';
     document.body.classList.add('riding'); // shows the touch jump button

@@ -104,7 +104,7 @@ hear; what was said shows as a subtitle under the top of the screen.
 | Gamepad | Left stick: up/down speed. Right stick: left/right steer. Triggers also accelerate / brake. A or RB jumps. Sticks never move the camera |
 
 The title screen also picks the **rider** (Michelle by default, Rootbeer, Trooper, Gent, or the
-built-in mannequin), the **friends** who ride with you, and the **detail** preset (Low, Medium, High, Ultra). Low turns off
+built-in mannequin), the **friends** who ride with you, and the **detail** preset (Low, Medium, High, Ultra; High unless you pick another). The title screen waits until every character on the ride has loaded, so nobody starts as a mannequin. Low turns off
 anti-aliasing, bloom, light shafts and ground parallax. If the device cannot hold the
 chosen preset the game sheds load by itself, effects first and sharpness last, and
 remembers what worked.

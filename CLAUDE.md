@@ -81,7 +81,10 @@ edits to code the tests cover. A hook failure message is real: fix it, don't wor
     you when you fall, fall off now and then themselves, and if you do not wait they get
     up, catch up and take the front again ("the closest to a race we get"). No timer, no
     positions, no score. Picked on the title screen (the "With" row; none = solo).
-- The owner plays on a phone held sideways (about 844 x 390 CSS px, the Low preset). The
+- The owner plays on a phone held sideways (about 844 x 390 CSS px). The game now defaults to **High** everywhere, a phone included
+  ("default to high quality not low", 2026-11-29): `pickQuality` falls back to High, and the saved
+  preset key is `tf-quality-v2` so an older save of Low is dropped (a pick made from now on is
+  kept); `adapt.js` sheds load on a phone that cannot hold it. The
   whole title screen must fit that height (`@media (max-height: 480px)` in `index.html`),
   and the FPS button there is how they can report real frame rates (the readout always starts off, by the owner's request, and is not remembered): ask for the readout
   (`60 fps  low  844x390  1.06M tris  155 calls`) when performance comes up. Their first
@@ -552,10 +555,14 @@ and the manual is in the three.js GitHub repo (`manual/en/*.html` at tag r180 vi
   that id when you hand over a link, and ask for it when the owner reports that a change
   "is not there". Other assets keep plain names: without the service worker a
   regenerated texture can be stale for up to ten minutes (the worker revalidates misses).
-- **Load order is a feature.** Only tree photos and ground textures block the title
-  screen; the rider character and the scanned props start downloading after those and
-  arrive while the menu is up (`propsDone` / `riderDone` in `main.js`; with `?frames=N`
-  boot waits for them so screenshots show the whole scene). Low and Medium load
+- **Load order is a feature.** Tree photos, ground textures and **the characters** (the
+  player's and the friends') block the title screen: the owner said "the characters need to all
+  be loaded before it starts. It is weird without them", so `main.js` awaits `riderDone` and
+  `friendsDone` (no time limit; a character that fails is a warning and the mannequin) before the
+  first frame, and while a changed pick is downloading on the title screen the Ride button reads
+  "Loading riders" and is disabled (`track()`, `pendingRiders`). The scanned props and the
+  voices still arrive while the menu is up (`propsDone`; with `?frames=N` boot also waits for
+  them so screenshots show the whole scene). Low and Medium load
   `ground/lite/` (1024 px, 2.9 MB) instead of `ground/` (10.8 MB); `quality.ground`
   picks. Unused ez-tree photos (willow bark, AO maps) are aliased to `src/world/blank.jpg`
   in `vite.config.js`. Measured at 4 Mbps on a phone-sized Low session: menu after 17 s
