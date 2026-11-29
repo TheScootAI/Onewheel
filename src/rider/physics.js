@@ -16,6 +16,9 @@
 //   * rocks and root mats on the tread: ride over them for a jolt and lost speed, or
 //     press jump as the wheel meets one to bonk off it (see "Jumping" below),
 //   * steps in the surface (a bridge deck from the side): a wall if tall, a kerb if low,
+//   * skills features beside the trail (world/skillplan.js): timber decks, some of them narrower
+//     than the board is long. On one the surface counts as tread, level across, and its slope is
+//     the deck's own (see `deck` in step),
 //   * water: the shallows drag, and riding in past WADE_DEPTH is a wipe-out ('water'),
 //   * trunk collisions and wipe-outs.
 //
@@ -37,6 +40,7 @@
 //   * v is signed along the nose; travelSign is +1 riding forward, -1 riding switch.
 
 import { surfaceHeight, nearestTrail, obstacleAt, waterAt, trailDX, trailX, trailHeading, trailLength, steepAhead, wanderOnly, TRAIL_HALF_WIDTH } from '../world/land.js';
+import { skillWide } from '../world/skillplan.js';
 import { clamp, damp, smoothstep, wrapAngle } from '../util.js';
 import { WHEEL_R } from './dims.js';
 
@@ -86,7 +90,7 @@ const PUMP_CAP = 0.16; // the face counts for no more than this (a kicker's shor
 const PUMP_GRADE = [0.09, 0.13]; // ...and not on a steep grade: fading from the first, nothing on one steeper than the second
 const PUMP_FAST = 6.8; // m/s above which it fades, to nothing at V_PUSHBACK
 
-const _g = { h: 0, d: 0, s: 0, q: 0, b: 0 };
+const _g = { h: 0, d: 0, s: 0, q: 0, b: 0, deck: null };
 const _hit = { nx: 0, nz: 0, depth: 0 };
 const _ob = { ob: null };
 const _water = { level: 0, depth: 0 };
@@ -241,6 +245,7 @@ export class BoardSim {
     this.cross = 0; // tangent of the surface's cross slope, + where it rises toward board +X (smoothed)
     this.bank = 0; // ...as an angle (rad): what the board sits on
     this.pump = 0; // m/s^2 the rider is getting from pumping right now
+    this.deck = null; // the skills feature whose timber the wheel is on (world/skillplan.js), or null
     this.pushback = 0; // 0..1
     this.overload = 0; // 0..1 -> nosedive at 1
     this.landing = 0; // decaying landing impulse for animation / camera
@@ -293,14 +298,25 @@ export class BoardSim {
     this.onTrail = 1 - smoothstep(TRAIL_HALF_WIDTH - 0.05, TRAIL_HALF_WIDTH + 0.7, ad);
     // a berm's wall is packed dirt too, up to its crest (land.js groundHeight: q is where across the berm, b its height here)
     if (_g.q > 0 && _g.q < 1.2) this.onTrail = Math.max(this.onTrail, smoothstep(0.02, 0.1, _g.b) * (1 - smoothstep(1.05, 1.2, _g.q)));
+    // A skills feature's deck under the wheel (world/skillplan.js): timber rides as tread. A skinny
+    // is narrower than the distances the slopes are measured over, so on a deck the slope along
+    // is the deck's own line (as if it were wide) and the slope across is none: measured past
+    // its edges it would read as a 35 degree bank and pull the board off.
+    const deck = _g.deck;
+    this.deck = deck;
+    if (deck) this.onTrail = 1;
     const sn = Math.sin(this.yaw);
     const cs = Math.cos(this.yaw);
     const e = 0.45;
-    const hF = surfaceHeight(this.x + sn * e, this.z + cs * e);
-    const hB = surfaceHeight(this.x - sn * e, this.z - cs * e);
+    let hF = surfaceHeight(this.x + sn * e, this.z + cs * e);
+    let hB = surfaceHeight(this.x - sn * e, this.z - cs * e);
+    if (deck) {
+      hF = skillWide(deck, this.x + sn * e, this.z + cs * e, hF);
+      hB = skillWide(deck, this.x - sn * e, this.z - cs * e, hB);
+    }
     this.slope = Math.atan2(hF - hB, 2 * e);
     // ... and across the board (board +X is (cs, -sn))
-    const crossNow = this.grounded ? clamp((surfaceHeight(this.x + cs * BANK_E, this.z - sn * BANK_E) - surfaceHeight(this.x - cs * BANK_E, this.z + sn * BANK_E)) / (2 * BANK_E), -BANK_MAX, BANK_MAX) : 0;
+    const crossNow = deck ? 0 : this.grounded ? clamp((surfaceHeight(this.x + cs * BANK_E, this.z - sn * BANK_E) - surfaceHeight(this.x - cs * BANK_E, this.z + sn * BANK_E)) / (2 * BANK_E), -BANK_MAX, BANK_MAX) : 0;
     this.cross = damp(this.cross, crossNow, 14, dt);
     this.bank = Math.atan(this.cross);
 
@@ -356,7 +372,7 @@ export class BoardSim {
       // pumping the down face of a roller
       this.pump = 0;
       // (looked into only where the board is on a slope at all: four more samples of the ground)
-      if (this.pumping && this.onTrail > 0 && sa > 1 && sa < V_PUSHBACK && lean > -0.3 && Math.abs(hF - hB) > 0.012) {
+      if (this.pumping && (!deck || deck.pump) && this.onTrail > 0 && sa > 1 && sa < V_PUSHBACK && lean > -0.3 && Math.abs(hF - hB) > 0.012) {
         const down = (-sw * (surfaceHeight(this.x + sn * PUMP_FACE, this.z + cs * PUMP_FACE) - surfaceHeight(this.x - sn * PUMP_FACE, this.z - cs * PUMP_FACE))) / (2 * PUMP_FACE); // > 0 going downhill
         if (down > -0.1) {
           const long = (surfaceHeight(this.x + sn * PUMP_SPAN, this.z + cs * PUMP_SPAN) - surfaceHeight(this.x - sn * PUMP_SPAN, this.z - cs * PUMP_SPAN)) / (2 * PUMP_SPAN);

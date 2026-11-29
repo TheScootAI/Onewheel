@@ -3,6 +3,7 @@
 // position so physics, meshing and object placement all agree and the world is endless.
 
 import { clamp, makeNoise2D, makeRng, hash2i, smoothstep } from '../util.js';
+import { skillSurface, skillDeckAt, SKILL_NEAR } from './skillplan.js'; // (a cycle: that file reads this one, at call time only)
 
 const SEED = 20261;
 const nA = makeNoise2D(SEED + 1);
@@ -1010,13 +1011,17 @@ export function trailBridges(s0, s1, out = []) {
 }
 const _snt = { s: 0, d: 0 };
 /**
- * What a wheel rides on: the ground, or a bridge deck where there is one. Same contract
- * as groundHeight (out.h, out.d, out.s). Meshes use groundHeight; only things that
+ * What a wheel rides on: the ground, a bridge deck where there is one, or a skills feature's
+ * timber beside the trail. Same contract as groundHeight (out.h, out.d, out.s), and out.deck:
+ * the skills feature under this spot, or null. Meshes use groundHeight; only things that
  * travel on the surface use this.
  */
 export function surfaceHeight(x, z, out) {
   const o = out || _snt;
+  o.deck = null;
   const h = groundHeight(x, z, o);
+  // a skills feature beside the trail (skillplan.js): timber laid over the ground, never within SKILL_NEAR of the centre line
+  if (o.d > SKILL_NEAR || o.d < -SKILL_NEAR) return skillSurface(x, z, h, o);
   const p = placeNear(z);
   if (p && p.flat && p.type !== 'lake' && Math.abs(o.d) < BRIDGE_HALF_WIDTH) {
     const br = bridgeOf(p);
@@ -1038,6 +1043,8 @@ export function surfaceHeight(x, z, out) {
 
 /** True while a wheel at (x, z) is on a bridge deck proper (the ramps at either end are the ground's: no planks there). */
 export function onDeck(x, z) {
+  const sk = skillDeckAt(x, z);
+  if (sk) return sk.kind !== 'log'; // a skills feature's planks sound the same (a log does not)
   const p = placeNear(z);
   if (!p || !p.flat || p.type === 'lake') return false;
   const br = bridgeOf(p);

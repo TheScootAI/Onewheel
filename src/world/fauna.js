@@ -29,6 +29,7 @@
 // from nearestTrail (on a mountain another leg of the trail can pass at the same z).
 
 import { nearestTrail, trailX, trailDX, groundHeight, waterAt, cabinDistance, treeDensity, relief, placeAt, PLACE_PERIOD, signDistance, landmarkDistance, landmarkOpen, dirtDistance, pumpCircuitAt } from './land.js';
+import { skillDistance, skillTimber } from './skillplan.js';
 import { clamp, damp, hash2i, makeRng, wrapAngle, CellCache } from '../util.js';
 
 export const SPAWN_CELL = 40; // m of z per spawn cell
@@ -102,6 +103,7 @@ function noGo(x, z) {
   if (waterAt(x, z) < 1.4) return true;
   if (cabinDistance(x, z) < 8.5) return true;
   if (landmarkDistance(x, z) < 2.5) return true;
+  if (skillTimber(x, z) < 1.5) return true; // nor onto a skills feature's timber
   if (pumpCircuitAt(x, z, 2)) return true; // people are lapping in there
   const p = placeNear(z);
   if (p && p.type === 'mountain' && Math.hypot(x - p.lx, z - p.lz) < 9) return true;
@@ -161,6 +163,7 @@ function spotAt(x, z, sp, species, out) {
   if (species !== 'hawk') {
     if (slopeAt(x, z) > SLOPE_MAX) return null;
     if (signDistance(x, z) < 1.6) return null;
+    if (skillDistance(x, z) < 3) return null; // nor on a skills feature, its lanes or its sign (a hawk circles over one freely)
     if (species === 'squirrel' && treeDensity(x, z) < 0.3) return null; // a squirrel wants a tree to go up
   }
   out.x = x;
