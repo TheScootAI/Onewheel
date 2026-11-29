@@ -275,7 +275,8 @@ async function boot() {
     if (controls === 'redwood' && state === 'riding' && !e.repeat && e.key >= '0' && e.key <= '3') setRedwoodMph(e.key === '0' ? REDWOOD_STOP : REDWOOD_CHOICES[Number(e.key) - 1]);
   });
   try {
-    setRedwoodMph(Number(params.get('mph') ?? localStorage.getItem(MPH_KEY)), false);
+    const saved = params.get('mph') ?? localStorage.getItem(MPH_KEY); // (null is not 0: that would be Stop)
+    if (saved) setRedwoodMph(Number(saved), false);
   } catch {
     /* storage may be unavailable */
   }
