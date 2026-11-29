@@ -6,7 +6,7 @@
 // for the character. Suno's lyric alignment for the take gives each word's start and end, and a
 // word token that holds a blank line ("!\n\nSend") is where one line ends and the next begins.
 //
-//   node tools/voices.mjs <dir>
+//   node tools/voices.mjs <dir> [speaker ...]   (named speakers only: merged into the voices.json there)
 //
 // <dir> holds, per character, <character>.mp3 (the downloaded take) and <character>.align.json
 // (further takes, if the lines were split over several: <character>.2.mp3 and .2.align.json, ...)
@@ -22,6 +22,7 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
+import { SHOUTS } from '../src/world/passersby.js';
 
 /** Event of each line, in script order (chatter.js picks among an event's lines). */
 export const EVENTS = [
@@ -59,7 +60,16 @@ export const EL_VOICES = {
   pixie: 'Candy - Girly and Sweet (Nggzl2QAXh3OijoXD116)',
   howlau: 'Mike Deez (Rg4XV3qXKlY47ziGnBjL)',
   mannequin: 'Jerry B. - California Surfer Dude (rHWSYoq8UlV0YIBKMryp)',
+  // strangers on the trail (one take each, 2026-11-29)
+  parkranger: 'Declan Sage - Wise, Deliberate, Captivating (kqVT88a5QfII1HNAEPTJ)',
+  karen: 'Jen Frankie - Entitled & Spoiled (a5zfmqTslZJBP0jutmVY)',
 };
+
+// Strangers on the trail telling the rider off (chatter.js STRANGER_VOICE: voice id -> its one event).
+// Their words are SHOUTS in src/world/passersby.js, read from there so the subtitle and the recording
+// can never differ; line i of the take is variant i. One ElevenLabs eleven_v4 take each, every line
+// preceded by a direction tag ([shouting sternly], [shrill, indignant shouting], ...).
+export const STRANGERS = { parkranger: 'ranger', karen: 'karen' };
 
 /** The six continuation lines of each character, in EVENTS order (slowpoke x2, dropWait x2, dropGo, dropCheer). */
 const MORE = {
@@ -114,6 +124,8 @@ export const SCRIPTS = {
   },
 };
 for (const [name, more] of Object.entries(MORE)) SCRIPTS[name].lines.push(...more);
+SCRIPTS.parkranger = { style: 'stern American park ranger shouting at a rider, firm, not cruel (ElevenLabs "Declan Sage", eleven_v4)', lines: SHOUTS.ranger };
+SCRIPTS.karen = { style: 'shrill indignant entitled hiker, comedic, over the top (ElevenLabs "Jen Frankie - Entitled & Spoiled", eleven_v4)', lines: SHOUTS.karen };
 
 // The owner: "I feel the mannequin voice and the trooper voices are reversed. Switch them." The
 // takes were recorded under the other name, so the Trooper now speaks the deadpan robot's lines (take
@@ -238,7 +250,7 @@ function build(dir, name, out) {
       seg[k] *= g * e;
     }
     pieces.push(new Float32Array(Math.floor(GAP * SR)), seg);
-    const ev = EVENTS[i];
+    const ev = STRANGERS[name] ?? EVENTS[i];
     (index[ev] ||= []).push({ t: +at.toFixed(3), d: +(seg.length / SR).toFixed(3), text: s.lines[i] });
     at += seg.length / SR + GAP;
   });
@@ -260,8 +272,14 @@ const dir = process.argv[1]?.endsWith('voices.mjs') ? process.argv[2] : null;
 if (dir) {
   const out = 'public/assets/voices';
   mkdirSync(out, { recursive: true });
-  const all = {};
-  for (const name of Object.keys(SCRIPTS)) {
+  // Named speakers only (node tools/voices.mjs <dir> parkranger karen): those are built and merged into
+  // the voices.json already there, so the others' entries stay byte for byte as they were (their takes
+  // need not be in <dir>).
+  const only = process.argv.slice(3);
+  const index = join(out, 'voices.json');
+  const all = only.length && existsSync(index) ? JSON.parse(readFileSync(index, 'utf8')) : {};
+  for (const name of only.length ? only : Object.keys(SCRIPTS)) {
+    if (!SCRIPTS[name]) throw new Error(`${name}: no such speaker`);
     if (!existsSync(join(dir, (TAKES[name] ?? name) + '.mp3'))) {
       console.warn(`${name}: no take in ${dir}, skipped`);
       continue;

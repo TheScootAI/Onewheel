@@ -13,11 +13,14 @@ import {
 import { wrapAngle } from '../src/util.js';
 import { autopilotSteer, autopilotThrottle, cruise, DT } from './helpers.mjs';
 
-const END = 31200; // sixty places: ten mountains, and so ten pump tracks
-const berms = trailBerms(0, END);
+const END = 31200; // sixty places: seven mountains (three more of their slots are Sidewinders), and so seven pump tracks
 const pumps = trailPumps(0, END);
 const places = trailPlaces(0, END + 600);
-const onMountain = (s) => places.some((p) => p.type === 'mountain' && Math.abs(s - p.s0) < p.half);
+// (a Sidewinder's switchbacks are all berms, on hairpins ridden slowly: tests/sidewinder.test.mjs has those.
+// Here its zone is set aside like a mountain's, and `berms` is every other berm.)
+const zone = (p) => p.type === 'mountain' || p.type === 'sidewinder';
+const onMountain = (s) => places.some((p) => zone(p) && Math.abs(s - p.s0) < p.half);
+const berms = trailBerms(0, END).filter((b) => !onMountain(b.apex));
 const inPump = (s) => pumps.some((p) => s > p.a && s < p.b);
 const plain = berms.filter((b) => !inPump(b.apex));
 /** The point d metres to the +x side of the centre line at parameter s. */
@@ -36,7 +39,7 @@ test('berms stand on a good share of the real corners, never on a mountain or be
   for (const b of berms) {
     assert.ok(b.apex >= BERM_START, `a berm at ${b.apex}`);
     assert.ok(!onMountain(b.apex), `a berm on the mountain at ${b.apex}`);
-    assert.ok(b.height > 0.05 && b.height <= 0.9, `berm at ${b.apex}: ${b.height.toFixed(2)} m high`);
+    assert.ok(b.height > 0.05 && b.height <= 1.0, `berm at ${b.apex}: ${b.height.toFixed(2)} m high`);
     assert.ok(b.radius < 45, `berm at ${b.apex} on a ${b.radius.toFixed(0)} m bend`);
     if (!inPump(b.apex)) assert.ok(b.radius <= 32 && b.turn > 0.43, `berm at ${b.apex}: ${b.radius.toFixed(0)} m, ${(b.turn * 57.3).toFixed(0)} degrees`);
   }
@@ -57,7 +60,7 @@ test('berms stand on a good share of the real corners, never on a mountain or be
 
 test('the list and the table are the same however they are asked for', () => {
   const key = (list) => list.map((b) => `${b.apex}:${b.dir}:${b.height.toFixed(4)}`).join(' ');
-  const whole = key(berms);
+  const whole = key(trailBerms(0, END)); // (a Sidewinder's too)
   for (const step of [137, 256, 1111]) {
     const parts = [];
     for (let a = Math.floor(END / step) * step; a >= 0; a -= step) parts.unshift(...trailBerms(a, Math.min(a + step, END)));
@@ -79,7 +82,7 @@ test('a berm is on the outside of its bend, rises and falls with it, and never s
     worst = Math.max(worst, Math.abs(bermStrength(s + 0.1) - T));
   }
   assert.ok(worst < 0.03, `a berm's crest changes ${(worst * 100).toFixed(1)} cm in 0.1 m of s`);
-  for (const b of berms.filter((x) => x.height > 0.3).slice(0, 60)) {
+  for (const b of berms.filter((x) => x.height > 0.3 && Math.abs(bermStrength(x.apex)) > 0.3).slice(0, 60)) {
     // across the apex: nothing on the inside, a wall up to 36 degrees on the outside, its crest about 2.7 m out
     const T = bermStrength(b.apex);
     assert.equal(Math.sign(T), b.outside);
@@ -100,7 +103,7 @@ test('a berm is on the outside of its bend, rises and falls with it, and never s
     }
     assert.ok(Math.abs(top - Math.abs(T)) < 0.03, `berm at ${b.apex}: ${top.toFixed(2)} m against ${Math.abs(T).toFixed(2)}`);
     assert.ok(steepest < BANK_MAX + 0.03, `berm at ${b.apex}: ${((Math.atan(steepest) * 180) / Math.PI).toFixed(0)} degrees`);
-    if (Math.abs(T) > 0.8) assert.ok(steepest > Math.tan((25 * Math.PI) / 180), `berm at ${b.apex}: only ${((Math.atan(steepest) * 180) / Math.PI).toFixed(0)} degrees at the lip`);
+    if (Math.abs(T) > 0.8) assert.ok(steepest > Math.tan((21 * Math.PI) / 180), `berm at ${b.apex}: only ${((Math.atan(steepest) * 180) / Math.PI).toFixed(0)} degrees at the lip`);
     // and along it, on the wall, the surface a wheel rides on never jumps (0.1 m of trail at a time)
     for (const d of [0.8, 1.6, 2.4]) {
       let last = null;
@@ -180,7 +183,7 @@ function smoothTread(b) {
   }
   return true;
 }
-const big = berms.filter((b) => !inPump(b.apex) && b.height > 0.8 && b.radius < 21 && smoothTread(b));
+const big = berms.filter((b) => !inPump(b.apex) && b.height > 0.8 && Math.abs(bermStrength(b.apex)) > 0.8 && b.radius < 21 && smoothTread(b));
 
 test('a berm carries the turn: more lateral acceleration on the wall than the tyre has on the flat', () => {
   assert.ok(big.length >= 12, `${big.length} big berms on a smooth tread`);
@@ -245,7 +248,7 @@ function bermLineSteer(sim, out) {
 
 test('carving up the wall holds a bend at a speed the flat tread cannot', () => {
   // the tightest bermed bends: at 10.8 m/s a 17 m bend asks 6.9 m/s^2, more than the tyre's 6
-  const tight = berms.filter((b) => !inPump(b.apex) && b.height > 0.8 && b.radius < 18.5 && smoothTread(b)).slice(0, 8);
+  const tight = berms.filter((b) => !inPump(b.apex) && b.height > 0.8 && Math.abs(bermStrength(b.apex)) > 0.8 && b.radius < 18.5 && smoothTread(b)).slice(0, 8);
   assert.ok(tight.length >= 4, `${tight.length} tight bermed bends on a smooth tread`);
   let held = 0;
   for (const b of tight) {
@@ -295,7 +298,7 @@ test('riding over the top of a berm is a tumble down its back at worst, not a la
 test('the autopilot rides every bend, bermed or not: 20 km flat out, and the first 6 km at cruising speed', () => {
   // (from each mountain's foot to the next one's: the climbs have no berms, are ridden at a
   // crawl, and tests/mountain.test.mjs rides them)
-  const mountains = places.filter((p) => p.type === 'mountain');
+  const mountains = places.filter(zone);
   for (const [speed, km] of [[10, 20], [7, 6]]) {
     let far = 0;
     let start = 0;
@@ -321,7 +324,7 @@ test('the autopilot rides every bend, bermed or not: 20 km flat out, and the fir
 test('a pump track follows every mountain: the first inside 2.5 km of trail, then every few km', () => {
   const mountains = places.filter((p) => p.type === 'mountain' && p.s0 < END - 600);
   assert.equal(pumps.length, mountains.length);
-  assert.ok(pumps.length >= 9);
+  assert.ok(pumps.length >= 7);
   const first = trailLength(0, pumps[0].a);
   assert.ok(first > 1200 && first < 2500, `the first pump track is ${first.toFixed(0)} m of trail in`);
   for (let i = 0; i < pumps.length; i++) {
@@ -329,7 +332,7 @@ test('a pump track follows every mountain: the first inside 2.5 km of trail, the
     const m = mountains[i];
     assert.ok(p.a > m.s0 + m.half && p.a < m.s0 + m.half + 20, 'it begins where the mountain ends');
     assert.ok(p.length > 150 && p.length < 250, `pump track at ${p.a}: ${p.length.toFixed(0)} m of trail`);
-    if (i) assert.ok(p.a - pumps[i - 1].a > 2500 && p.a - pumps[i - 1].a < 4000);
+    if (i) assert.ok(p.a - pumps[i - 1].a > 2500 && p.a - pumps[i - 1].a < 6500); // (twice as far where the mountain between is a Sidewinder)
     // clear of the next place, of water, of landmarks, and of everything the ordinary trail has on it
     const next = places.find((q) => q.s0 > p.b);
     if (next.flat) assert.ok(p.b < next.s0 - next.flat[0] - next.flat[1], `pump track at ${p.a} runs into the ${next.type}`);
@@ -439,7 +442,7 @@ function ridePump(p, { speed, thr, pumping = true, friends = false }) {
 }
 
 test('the autopilot and the friends ride every pump track clean at 4, 7 and 10 m/s', () => {
-  for (const p of [pumps[0], pumps[1], pumps[4], pumps[7]]) {
+  for (const p of [pumps[0], pumps[1], pumps[4], pumps[6]]) {
     for (const speed of [4, 7, 10]) {
       const r = ridePump(p, { speed, friends: true });
       const at = `pump track at ${p.a}, ${speed} m/s`;

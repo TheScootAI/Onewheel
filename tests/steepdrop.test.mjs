@@ -17,7 +17,7 @@ const drops = trailSteepDrops(0, END);
 const key = (list) => list.map((d) => `${d.s}:${d.h.toFixed(3)}:${d.side}`).join(' ');
 
 test('there is one every 600 to 1200 m of ordinary trail, the first soon after the tutorial signs', () => {
-  assert.ok(drops.length >= 26 && drops.length <= 45, `${drops.length} steep drops in 31 km`);
+  assert.ok(drops.length >= 24 && drops.length <= 45, `${drops.length} steep drops in 31 km`);
   assert.ok(drops[0].s >= STEEP_START && drops[0].s < 600, `the first is at ${drops[0].s}`);
   let worst = 0;
   for (let i = 1; i < drops.length; i++) {
@@ -26,8 +26,9 @@ test('there is one every 600 to 1200 m of ordinary trail, the first soon after t
     worst = Math.max(worst, gap);
   }
   // (the longest gaps have a mountain or a great lake in them; and the gap after a mountain, where a third
-  // of them used to be, now holds its pump track: berms.test.mjs holds the two apart)
-  assert.ok(worst < 2600, `${worst} m without one`);
+  // of them used to be, now holds its pump track: berms.test.mjs holds the two apart. The very longest has a
+  // great lake and then a Sidewinder in it)
+  assert.ok(worst < 3100, `${worst} m without one`);
   for (const d of drops) assert.ok(d.h >= 1.6 && d.h <= 2.0 && d.len > 5.5 && d.len < 7.5, `drop at ${d.s}: ${d.h.toFixed(2)} m in ${d.len.toFixed(1)} m`);
 });
 
@@ -161,7 +162,7 @@ test('followers brake for it (steepSpeed) and nowhere else', () => {
   // away from steep drops and mountains the trail is not slowed at all
   let slowed = 0;
   for (let s = 100; s < 12000; s += 5) {
-    const mtn = trailPlaces(s - 400, s + 400).some((p) => p.type === 'mountain' && Math.abs(s - p.s0) < p.half + 45);
+    const mtn = trailPlaces(s - 600, s + 600).some((p) => (p.type === 'mountain' || p.type === 'sidewinder') && Math.abs(s - p.s0) < p.half + 45);
     if (!mtn && !steepAhead(s, 65) && trailSpeed(s) < Infinity) slowed++;
   }
   assert.equal(slowed, 0);

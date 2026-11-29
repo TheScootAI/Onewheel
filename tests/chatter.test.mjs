@@ -3,7 +3,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { Chatter, EVENTS, HEAR_DIST, NONVERBAL } from '../src/chatter.js';
+import { Chatter, EVENTS, HEAR_DIST, NONVERBAL, STRANGER_VOICE, rideVoices } from '../src/chatter.js';
+import { SHOUTS } from '../src/world/passersby.js';
+import { Sound } from '../src/audio.js';
 
 const CHARS = ['michelle', 'trooper', 'gent', 'rootbeer', 'mannequin'];
 /** Every character has every event, three variants each, `d` seconds long. */
@@ -318,7 +320,7 @@ test('a friend who waited a long way ahead says something when the player arrive
 
 test('a stranger telling you off (ranger, karen): in earshot only, one at a time, now and then', () => {
   const shout = (ch, event, dist = 12) => ch.event({ type: 'shout', event, variant: 1, text: `${event} line`, label: 'Ranger', from: { x: 0, z: 0 }, dist: () => dist });
-  // nobody has recorded it yet: the subtitle's text and a stand-in
+  // no recording loaded (not decoded yet, or failed): the subtitle's text and a stand-in
   const ch = new Chatter(bank(), 7);
   shout(ch, 'ranger');
   let said = run(ch, 3);
@@ -372,5 +374,60 @@ test('the recorded voices: every character has lines for every event, slow poke 
     // the lines do not overlap in the sprite
     seen.sort((a, b) => a[0] - b[0]);
     for (let i = 1; i < seen.length; i++) assert.ok(seen[i][0] >= seen[i - 1][1], `${id}: lines overlap at ${seen[i][0]}`);
+  }
+});
+
+test('the strangers are recorded: every SHOUTS variant has its line, in its own voice, and the sprites load on any ride', async () => {
+  const voices = JSON.parse(readFileSync(new URL('../public/assets/voices/voices.json', import.meta.url), 'utf8'));
+  for (const [event, id] of Object.entries(STRANGER_VOICE)) {
+    const v = voices[id];
+    assert.ok(v, `${id} has voices`);
+    assert.equal(v.file, `voices/${id}.mp3`);
+    assert.ok(readFileSync(new URL('../public/assets/' + v.file, import.meta.url)).length > 20000, `${v.file} exists`);
+    assert.deepEqual(Object.keys(v.lines), [event]);
+    const list = v.lines[event];
+    // line i is variant i, word for word the subtitle's text
+    assert.deepEqual(list.map((l) => l.text), SHOUTS[event]);
+    let end = 0;
+    for (const l of list) {
+      assert.ok(l.t >= end && l.d > 0.5 && l.d < 4, `${id}: t ${l.t} d ${l.d}`);
+      end = l.t + l.d;
+    }
+    // chatter plays the recording by variant, not the stand-in
+    const ch = new Chatter({ [id]: v.lines }, 3);
+    ch.event({ type: 'shout', event, variant: 2, text: SHOUTS[event][2], label: 'x', from: { x: 0, z: 0 }, dist: () => 10 });
+    const said = run(ch, 3);
+    assert.equal(said.length, 1);
+    assert.equal(said[0].synth, false);
+    assert.equal(said[0].character, id);
+    assert.equal(said[0].t, list[2].t);
+    assert.equal(said[0].d, list[2].d);
+  }
+  // the loader: a ride wants its characters' sprites and the strangers', even solo
+  assert.deepEqual(rideVoices(['michelle', null]), ['michelle', 'parkranger', 'karen']);
+  const fetched = [];
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    fetched.push(url);
+    if (url.endsWith('voices.json')) return { ok: true, json: async () => voices };
+    return { ok: true, arrayBuffer: async () => new ArrayBuffer(8) };
+  };
+  try {
+    const sound = new Sound();
+    sound.useVoices(rideVoices(['michelle']));
+    await sound.loadVoices('/a/');
+    for (const id of ['michelle', 'parkranger', 'karen']) assert.ok(fetched.includes(`/a/voices/${id}.mp3`), `${id} fetched`);
+    assert.equal(fetched.length, 4, 'nobody else fetched');
+    // once there is a context they decode, and their lines become playable
+    const buf = { duration: 15, getChannelData: () => Float32Array.from({ length: 1000 }, (_, i) => Math.sin(i) * 0.3) };
+    sound.ctx = { decodeAudioData: (ab, ok) => ok(buf) };
+    await new Promise((r) => setTimeout(r, 10));
+    sound._decodeVoices();
+    await new Promise((r) => setTimeout(r, 20));
+    assert.equal(sound.voiceLines.parkranger.ranger.length, SHOUTS.ranger.length);
+    assert.equal(sound.voiceLines.karen.karen.length, SHOUTS.karen.length);
+    assert.ok(sound.voiceBufs.get('karen').gain > 0);
+  } finally {
+    globalThis.fetch = realFetch;
   }
 });

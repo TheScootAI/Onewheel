@@ -136,7 +136,7 @@ const PASSER_SOUNDS = {
   call: { vol: 0.07, range: 45, top: 3000, gap: 4 },
   kid: { vol: 0.06, range: 40, top: 4200, gap: 2 },
   bell: { vol: 0.045, range: 55, top: 6000, gap: 1.5 },
-  // stand-ins until the strangers' lines are recorded (chatter.js 'shout': a ranger, a hiker telling you off)
+  // stand-ins while the strangers' recordings are not decoded (chatter.js 'shout': a ranger, a hiker telling you off)
   shout: { vol: 0.08, range: 50, top: 3000, gap: 3 },
   scold: { vol: 0.075, range: 45, top: 3400, gap: 3 },
 };
