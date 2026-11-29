@@ -110,15 +110,16 @@ function gritBuffer(ctx, seconds, perSecond, pebbles) {
 
 // The wildlife's sounds (Sound.animal): how loud at the source, how far it carries (m), where
 // its low-pass sits when it is near (Hz) and the least seconds between two of the same kind.
-// All well under the riding mix (the grit is about 0.12 at the same bus).
+// Pitched like the ambient birds (_bird: 0.02 to 0.065 at the same bus), so an aside that never
+// buries the tyre: measured with tools/soundlevel.cjs from 8 m, none lifts the mix at 7 m/s by more than 1.5 dB.
 const ANIMAL_GAP = 3; // s between any two animal sounds
 const ANIMAL_SOUNDS = {
-  snort: { vol: 0.075, range: 45, top: 2600, gap: 8 },
-  chatter: { vol: 0.03, range: 28, top: 2800, gap: 10 },
-  huff: { vol: 0.1, range: 60, top: 1400, gap: 12 },
-  cry: { vol: 0.02, range: 130, top: 3200, gap: 20 },
-  gobble: { vol: 0.04, range: 40, top: 2400, gap: 10 },
-  thump: { vol: 0.06, range: 25, top: 900, gap: 6 },
+  snort: { vol: 0.085, range: 45, top: 2600, gap: 8 },
+  chatter: { vol: 0.07, range: 28, top: 2800, gap: 10 },
+  huff: { vol: 0.22, range: 60, top: 1400, gap: 12 },
+  cry: { vol: 0.05, range: 130, top: 3200, gap: 20 },
+  gobble: { vol: 0.08, range: 40, top: 2400, gap: 10 },
+  thump: { vol: 0.1, range: 25, top: 900, gap: 6 },
 };
 
 export class Sound {
@@ -596,9 +597,9 @@ export class Sound {
     };
     if (type === 'snort') {
       // a sharp blow through the nose, then a hoof stamped
-      puff(0, 0.17, 1500, 650, 1, 0.012, 1.4);
-      tone(0.21, 0.11, 150, 60, 1.6, 'sine', 0.08);
-      puff(0.21, 0.06, 420, 260, 0.6, 0.004, 0.8);
+      puff(0, 0.17, 1500, 650, 2.4, 0.012, 1.4);
+      tone(0.21, 0.11, 150, 60, 0.7, 'sine', 0.08);
+      puff(0.21, 0.06, 420, 260, 1.2, 0.004, 0.8);
     } else if (type === 'chatter') {
       // a run of quick dry notes, falling away
       const n = 7 + Math.floor(Math.random() * 5);

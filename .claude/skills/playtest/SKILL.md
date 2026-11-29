@@ -101,6 +101,20 @@ Recipes:
 - **Tutorial signs**: `L.tutorialSigns()` (LEAN, STEER, JUMP, BONK, 32 m of trail apart: see `L.tutorialSigns()[i].s`); start a run
   about 8 m before a sign (`?z=<s - 8>`) and `t.run(0.6, { speed: 2.5 })` to see it from the chase
   camera. `L.tutorialRock()` is the rock the BONK sign is for (the fourth on the tread, s 114.9).
+- **Wildlife**: `t.wildlife.fauna.active` is who is awake (`species`, `state`, `sub`, `x`, `z`,
+  `dr` = metres to the nearest rider); `t.wildlife.stats` is `{ awake, shown }`. The world's own
+  are listed by `(await import('/src/world/fauna.js')).faunaBetween(z0, z1, density)` (Low keeps
+  density 0.6: the first are a fox at `z=215`, a squirrel at `242`, a deer at `383`).
+  For a picture put one down yourself: `t.wildlife.clear(true)` sends the world's own away, then
+  `t.wildlife.spawn('deer', t.sim, 15, 5, { state: 'graze', buck: true })` stands one 15 m of
+  trail ahead and 5 m to the +x side (the LEFT of the screen heading +z), pinned in that state
+  (`graze | look | walk`, bear `amble | sniff | rear`, squirrel `sit | scamper | dig`, rabbit
+  `sit | nibble | hop`, fox `trot | look | sniff`, turkey `peck | walk | look`, or `alert` /
+  `flee` for any); `{ pin: false }` lets it live (step with `t.run` and watch `state`).
+  `t.wildlife.fauna.place(species, x, z, opts)` takes world coordinates (a hawk: `{ r, alt }`).
+  At 844 x 390 a deer 15 m from the camera is about 40 px tall and a squirrel 15 px: crop and
+  enlarge the PNG (`sharp(...).extract(...).resize(...)`) before judging a silhouette, and use
+  `t.view` from 5 m for the model itself. The chase camera hides whatever is straight ahead.
 - **Trail features**: first root mat `z=26`, rocks on the tread at `z=36.3` (13 cm, the first),
   `61` and `73.5` (17 cm), drops at `z=86`
   (0.5 m), `192` and `298` (0.8 m), a rock garden from `z=510`. In the dev server

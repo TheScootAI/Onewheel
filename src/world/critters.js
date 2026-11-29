@@ -574,7 +574,7 @@ const SPECIES = {};
     { sides: 6, belly: CREAM },
   );
   k.pair((sx) => [
-    [s(sx * 0.024, 0.198, 0.135, 0.013, 0.007, 'head', COAT), s(sx * 0.03, 0.222, 0.13, 0.008, 0.005, 'head', BACK)],
+    [s(sx * 0.026, 0.196, 0.135, 0.011, 0.007, 'head', COAT), s(sx * 0.03, 0.212, 0.132, 0.007, 0.005, 'head', BACK)],
     { sides: 4, side: [1, 0, 0] },
   ]);
   // the tail: as big as the animal, carried up over the back in a question mark

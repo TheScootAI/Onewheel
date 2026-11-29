@@ -169,9 +169,8 @@ export class Wildlife {
         _q.setFromEuler(_e.set(-a.pitch * TILT, a.yaw, a.roll * TILT, 'YXZ'));
         _m.compose(_p.set(a.x, y, a.z), _q, _s.setScalar(size));
         if (model.blob && this.blobs.count < this.blobs.instanceMatrix.count && camera.position.distanceToSquared(_p) < BLOB_RANGE * BLOB_RANGE) {
-          const up = 1 + (model.tall / model.height - 1) * a.up * 0.3;
           _p.y += 0.05;
-          _m.compose(_p, _q, _s.set(model.blob[0] * size * 1.5 * up, 1, model.blob[1] * size * 1.35));
+          _m.compose(_p, _q, _s.set(model.blob[0] * size * 1.5, 1, model.blob[1] * size * 1.35));
           this.blobs.setMatrixAt(this.blobs.count++, _m);
           _p.y -= 0.05;
           _m.compose(_p, _q, _s.setScalar(size));

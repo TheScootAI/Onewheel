@@ -5,6 +5,9 @@
 //   peak           must stay under 1 (clipping)
 //   crest_dB       peak over RMS: about 12 is a steady hiss, 17 and up crackles
 // Usage: node tools/soundlevel.cjs [url]
+// It then plays each of the wildlife's sounds (Sound.animal) over the mix at 7 m/s, from 8 m
+// away, and prints the same numbers for the second in which it sounds: `animals` in the output.
+// A cue should lift all_dBFS by a few dB at most and must not push the peak toward 1.
 const { chromium } = require('playwright');
 (async () => {
   const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
@@ -26,6 +29,19 @@ const { chromium } = require('playwright');
       while (performance.now() - t0 < 2500) { s.update(sim, 0.016); s.birdTimer = 9; await new Promise((r) => setTimeout(r, 50)); if (performance.now() - t0 > 1000) { all.push(rms(an)); hi.push(rms(an2)); } }
       const avg = (a) => +(10 * Math.log10(a.reduce((x, y) => x + 10 ** (y / 10), 0) / a.length)).toFixed(1);
       res[v + ' m/s'] = { all_dBFS: avg(all), over2kHz_dBFS: avg(hi), peak: +peakAll.toFixed(2), crest_dB: +(20 * Math.log10(peakAll) - avg(all)).toFixed(1) };
+    }
+    // the wildlife's cues, one at a time, over the riding mix
+    res.animals = {};
+    const sim = { v: 7, grounded: true, crashed: false, onTrail: 1, steer: 0, accel: 0.6, thr: 0.4 };
+    for (let t0 = performance.now(); performance.now() - t0 < 1500; ) { s.update(sim, 0.016); await new Promise((r) => setTimeout(r, 50)); } // (the mix settles at 7 m/s first)
+    for (const type of ['snort', 'chatter', 'huff', 'cry', 'gobble', 'thump']) {
+      s.animalAt = {};
+      peakAll = 0; const t0 = performance.now(); const all = []; const hi = [];
+      const played = s.animal(type, 0, 8);
+      while (performance.now() - t0 < 1100) { s.update(sim, 0.016); s.birdTimer = 9; await new Promise((r) => setTimeout(r, 50)); all.push(rms(an)); hi.push(rms(an2)); }
+      const avg = (a) => +(10 * Math.log10(a.reduce((x, y) => x + 10 ** (y / 10), 0) / a.length)).toFixed(1);
+      res.animals[type] = { played, all_dBFS: avg(all), over2kHz_dBFS: avg(hi), loudest_dBFS: +Math.max(...all).toFixed(1), peak: +peakAll.toFixed(2) };
+      await new Promise((r) => setTimeout(r, 400));
     }
     return res;
   });
