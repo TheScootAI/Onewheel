@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { A_LAT_TRAIL, BoardSim, V_PUSHBACK, trailSpeed } from '../src/rider/physics.js';
 import {
   HAIRPIN_RADIUS, SIGN_LEAD, SIGN_OFFSET, SIGN_RADIUS, TRAIL_HALF_WIDTH,
-  cabinDistance, nearestTrail, signCollide, signDistance, trailAhead, trailBends, trailBridges, trailDX, trailLength, trailPlaces, trailSigns, trailX, waterAt,
+  SHOWCASE_SIGNS, showcaseSigns, cabinDistance, nearestTrail, signCollide, signDistance, trailAhead, trailBends, trailBridges, trailDX, trailLength, trailPlaces, trailSigns, trailX, waterAt,
 } from '../src/world/land.js';
 import { autopilotSteer, autopilotThrottle, DT } from './helpers.mjs';
 
@@ -174,5 +174,19 @@ test('riding into a post is a crash, and the tread beside it is clear', () => {
         assert.equal(signCollide(trailX(q) + inv * off, q - k * inv * off, 0.2, hit), null);
       }
     }
+  }
+});
+
+test('showcase signs by the start line: all four stand beside the tread, apart from the real ones', () => {
+  const show = showcaseSigns();
+  assert.equal(show.length, SHOWCASE_SIGNS.length, 'a showcase sign found no spot');
+  assert.deepEqual(show.map((g) => g.dir + '-' + g.severity), ['right-sharp', 'left-sharp', 'right-hairpin', 'left-hairpin']);
+  const t = { s: 0, d: 0 };
+  for (const g of show) {
+    nearestTrail(g.x, g.z, t);
+    assert.ok(Math.abs(Math.abs(t.d) - 1.8) < 0.2, `showcase sign at ${g.s} stands ${t.d.toFixed(2)} m from the trail`);
+    assert.ok(!signs.includes(g), 'a showcase sign is not one of the real ones');
+    const hit = signCollide(g.x, g.z, 0.3, {});
+    assert.ok(hit, 'the post can be hit');
   }
 });

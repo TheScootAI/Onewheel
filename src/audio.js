@@ -22,7 +22,7 @@ import { clamp } from './util.js';
 const LEVEL = 2.4; // master gain
 const VOICE_RMS = 0.11; // speech loudness before the master gain (the owner: "the voices need to be louder"; the riding bed also ducks under a line)
 const VOICE_PEAK = 0.41; // ... and its loudest sample (x LEVEL: just under full scale, the same headroom as the grit)
-const GRIT_LEVEL = 0.15; // the owner: the gravel was "annoying, not ASMR" (10 dB down), "a smidge lower" (2 dB), then "still hard on the ears" (4 dB more, and rounder)
+const GRIT_LEVEL = 0.12; // the owner: the gravel was "annoying, not ASMR" (10 dB down), "a smidge lower" (2 dB), then "still hard on the ears" (4 dB more, and rounder)
 const DUCK = 0.4; // the riding bed (tyre, grit, wind, motor, birds) under a spoken line
 const GRIT_CAP = 0.4; // the loudest a grain of grit may be before the master gain (0.4 x LEVEL is just under full scale)
 
@@ -456,19 +456,19 @@ export class Sound {
     b.o.frequency.setTargetAtTime(260 + 80 * level, t, 0.1);
   }
 
-  /** The pushback warning: two short, clear pips (loud enough to cut through the ride on a phone). */
+  /** The pushback warning: one short, clear pip (loud enough to cut through the ride on a phone). */
   beep() {
     const ctx = this.ctx;
     if (!ctx) return;
-    for (const [dt, f] of [[0, 1760], [0.13, 2093]]) {
+    for (const [dt, f] of [[0, 1760]]) {
       const t = ctx.currentTime + dt;
       const o = ctx.createOscillator();
       o.type = 'triangle';
       o.frequency.value = f;
       const g = ctx.createGain();
       g.gain.setValueAtTime(0, t);
-      g.gain.linearRampToValueAtTime(0.1, t + 0.006);
-      g.gain.setValueAtTime(0.1, t + 0.07);
+      g.gain.linearRampToValueAtTime(0.07, t + 0.006);
+      g.gain.setValueAtTime(0.07, t + 0.07);
       g.gain.linearRampToValueAtTime(0, t + 0.09);
       o.connect(g).connect(this.master);
       o.start(t);

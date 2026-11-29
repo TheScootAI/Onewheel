@@ -109,11 +109,11 @@ edits to code the tests cover. A hook failure message is real: fix it, don't wor
   the tread, silent in the air. What makes it crackle is the spread of grain loudness (a few
   loud, most quiet): `tools/soundlevel.cjs` shows that as `crest_dB`, 19 at walking pace
   against 11 for the old hiss. It has since been made sandier on request (very short, soft, closely matched grains, loose resonance,
-  almost no pebbles): "less gravel and more sandy"; then "still hard on the ears": `GRIT_LEVEL` 0.15, the grit's low-pass 800 to 2700 Hz, the tyre roll and the wind about 3 dB lower. At 7 m/s the mix went from -16.3 to -17.9 dBFS and its part above 2 kHz from -26 to -30. Tune it by the owner's ear; the tool only says it did not
+  almost no pebbles): "less gravel and more sandy"; then "still hard on the ears": `GRIT_LEVEL` 0.12 (a smidge lower again), the grit's low-pass 800 to 2700 Hz, the tyre roll and the wind about 3 dB lower. At 7 m/s the mix went from -16.3 to -17.9 dBFS and its part above 2 kHz from -26 to -30. Tune it by the owner's ear; the tool only says it did not
   clip or vanish.
 - **Pushback beep and haptic buzz** (the owner: "When I hit pushback there should be a slight
   beep, then haptic feedback as it approaches nosedive territory. That is what the real onewheel
-  does"). `Sound._warn()`: one soft 1.76 kHz beep when `sim.pushback` passes 0.15 (re-armed below
+  does"). `Sound._warn()`: one soft 1.76 kHz beep (one pip, quiet: the owner asked for "just one beep", twice "a bit quieter") when `sim.pushback` passes 0.15 (re-armed below
   0.05), then a pulsing band-passed square-wave buzz once `sim.overload` (1 = nosedive) passes
   0.15, pulsing 5 to 14 times a second as it climbs. `haptics()` in `main.js` vibrates the phone
   (`navigator.vibrate`, Android only: iOS Safari has none) and rumbles a gamepad
@@ -351,6 +351,12 @@ only draws the ones within 170 m.
   (Heading +z, +x is on the rider's LEFT.) The painted arrow was checked in screenshots.
 - Bends are found a 520 m chunk at a time on a fixed grid of the trail parameter and a bend
   belongs to the chunk it begins in, so a list never depends on how it was asked for.
+- **Showcase signs** ("add some signs at the start to test with so I can see them"): four signs by
+  the start line, at s = 16, 30, 46 and 62 (right sharp, left sharp, right hairpin, left hairpin),
+  `SHOWCASE_SIGNS` / `showcaseSigns()` in `land.js`. They warn of no bend, are not in `trailSigns` /
+  `trailBends` (which the tests hold to the geometry), but are drawn, are posts a board can hit and
+  keep plants clear. Empty the list to remove them; `tests/signs.test.mjs` checks they stand beside
+  the tread.
 - **Look** ("make the trail signs look like hiking trail signs. Brown and white"): a US
   park-service panel, 1.0 x 1.4 m portrait (first 0.75 x 1.05, enlarged because brown is hard to see at 28 m), chocolate brown (`BROWN` #633f20) with a bold
   white (`WHITE` #f4f1e8) rounded border, a white rounded-square frame and a fat white arrow in

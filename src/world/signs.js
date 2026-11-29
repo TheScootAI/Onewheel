@@ -10,7 +10,7 @@
 // instanced meshes share two materials, and a mesh with nothing to show is not drawn at all.
 
 import * as THREE from 'three';
-import { groundHeight, signCollide, trailSigns } from './land.js';
+import { groundHeight, showcaseSigns, signCollide, trailSigns } from './land.js';
 
 const AHEAD = 170; // m of world z either side of the camera that signs are drawn in
 const REBUILD = 8; // m the camera travels between looks at the list
@@ -213,6 +213,7 @@ export class Signs {
     this.at = z;
     this.near.length = 0;
     trailSigns(z - AHEAD, z + AHEAD, this.near);
+    for (const g of showcaseSigns()) if (g.s >= z - AHEAD && g.s < z + AHEAD) this.near.push(g); // the ones by the start line
     const meshes = [this.posts, ...Object.values(this.faces)];
     for (const mesh of meshes) mesh.count = 0;
     for (const g of this.near) {
