@@ -18,6 +18,7 @@
 //   follow   behind because the player passed them: ride `follow` metres behind at the player's
 //            speed; after FOLLOW_GRACE s creep forward (a small capped surplus) to retake the front
 //   return   the player is down: turn round, ride back along the trail, stop beside them
+//   wait     a long way ahead of a slow player: pulled over beside the tread, waiting for them
 //   down     wiped out; stays down DOWN_TIME, then gets back on where it fell
 
 import { aimOffset, BoardSim, steerToward, trailAim, trailSpeed } from './physics.js';
@@ -36,7 +37,18 @@ const YIELD_TIME = [3.2, 4.8]; // s it eases off for (it drops about 3 m/s behin
 const FOLLOW_GRACE = 10; // s behind a rider who passed us before we start drifting forward
 const V_DRIFT = 0.8; // m/s faster than the player at most, when drifting back to the front
 const V_CATCH = 1.5; // m/s faster than the player at most, when rejoining the follow spot
-const TOO_FAR = 140; // m of trail from the player: put the buddy back where it belongs, out of sight
+// A friend has a pace of its own (the owner: "the other riders match my speed too well. If I slow
+// down they should not slow right down. Fine for them to get ahead of me and then realize it and
+// slow a bit for me to catch up. Or get way ahead and pull over and wait for slow poke"):
+const PACE = [8.4, 7.6]; // m/s each friend likes to ride at when the player is slower (about 18 and 17 mph)
+const PACE_SWING = 1.0; // m/s the pace wanders by, slowly
+const EASE_GAP = [34, 56]; // m ahead of the player at which a friend realises it has got ahead and eases off
+const EASE_UNTIL = 20; // m: the player has caught up enough, back to its own pace
+const P_OBLIVIOUS = 0.4; // chance it does not notice at all until it is far ahead, and then pulls over
+const WAIT_GAP = [100, 150]; // m ahead at which a friend pulls over to wait
+const WAIT_UNTIL = 16; // m: the player has arrived, off we go
+const WAIT_SIDE = 2.4; // m off the centre line a waiting friend stands
+const TOO_FAR = 420; // m of trail from the player: put the buddy back where it belongs, out of sight
 
 const _b = { s: 0, d: 0 };
 const _p = { s: 0, d: 0 };
@@ -47,6 +59,7 @@ export class Buddy {
     // Close enough, and far enough to either side of the tread, to be seen past the player's own
     // rider: the chase camera looks straight up the trail, so anything further ahead on the centre
     // line is hidden behind them.
+    this.index = index;
     this.lead = index === 0 ? 5 : 8.5;
     this.side = index === 0 ? -0.55 : 0.55;
     this.phase = index * 2.4; // they carve a little, out of step with each other
@@ -57,6 +70,13 @@ export class Buddy {
     this.mustChase = false; // true from our own fall until we are back in front
     this.behindT = 0; // s spent following
     this.yieldT = 0; // s left of easing off on purpose, to let the player get in front
+    this.age = 0; // s of riding (the pace wanders with it)
+    this.easing = false; // got ahead of a slow player: slowing for them
+    this.oblivious = false; // got ahead and has not noticed (yet)
+    this.waitedAt = -Infinity; // when it was last pulled over (it rejoins the tread for a few seconds after)
+    this.waiting = false; // pulled over a long way ahead
+    this.easeGap = EASE_GAP[0]; // (re-picked below, once the rng exists)
+    this.waitGap = WAIT_GAP[0];
     this.yieldIn = 0; // s of riding until the next time (set below, once the rng exists)
     this.state = 'lead';
     this.down = 0;
@@ -64,6 +84,8 @@ export class Buddy {
     this.rng = makeRng(977 + index * 131);
     this.nextFall = this._fallIn();
     this.yieldIn = this._yieldEvery();
+    this.easeGap = this._pick(EASE_GAP);
+    this.waitGap = this._pick(WAIT_GAP);
     this.input = { thr: 0, steer: 0, jump: false };
     this.onFall = null; // (cause): the body should ragdoll
     this.onUp = null; // back on the board
@@ -72,6 +94,13 @@ export class Buddy {
       this.down = DOWN_TIME;
       if (this.onFall) this.onFall(cause);
     };
+  }
+  _pick([a, b]) {
+    return a + this.rng() * (b - a);
+  }
+  /** The speed this friend likes to ride at. */
+  pace() {
+    return PACE[this.index] + PACE_SWING * Math.sin(this.age / (this.index ? 37 : 29) + this.phase);
   }
   _yieldEvery() {
     return YIELD_EVERY[0] + this.rng() * (YIELD_EVERY[1] - YIELD_EVERY[0]);
@@ -87,6 +116,9 @@ export class Buddy {
     this.state = 'lead';
     this.mustChase = false;
     this.behindT = 0;
+    this.easing = false;
+    this.oblivious = false;
+    this.waiting = false;
     this.gap = this.lead;
     if (this.onUp) this.onUp();
   }
@@ -111,6 +143,7 @@ export class Buddy {
       }
       return;
     }
+    this.age += dt;
     nearestTrail(sim.x, sim.z, _b);
     nearestTrail(player.x, player.z, _p);
     const gap = (this.gap = trailLength(_p.s, _b.s));
@@ -140,7 +173,7 @@ export class Buddy {
       // other riders should just slow a bit here and there to let me get in front"): it is the follow
       // behaviour below, started on purpose while still ahead.
       if (this.yieldT > 0) this.yieldT -= dt;
-      else if (this.state === 'lead' && pv > 4 && gap > 1) {
+      else if (this.state === 'lead' && pv > 4 && gap > 1 && gap < 25) {
         this.yieldIn -= dt;
         if (this.yieldIn <= 0) {
           this.yieldIn = this._yieldEvery();
@@ -148,10 +181,37 @@ export class Buddy {
         }
       }
       this.state = gap >= 1 && this.yieldT <= 0 ? 'lead' : this.mustChase ? 'chase' : 'follow';
+      if (this.state !== 'lead') this.easing = this.waiting = this.oblivious = false;
+      // far ahead of a slower player: pull over and wait; a little ahead: realise it and ease off
+      const own = this.pace();
+      if (this.state === 'lead') {
+        if (this.waiting) {
+          if (gap < WAIT_UNTIL) this.waiting = false;
+        } else if (gap > this.waitGap && pv < own - 1) {
+          this.waiting = true;
+          this.waitGap = this._pick(WAIT_GAP);
+        }
+        if (this.easing) {
+          if (gap < EASE_UNTIL || pv >= own) this.easing = false;
+        } else if (!this.waiting && !this.oblivious && gap > this.easeGap && pv < own - 0.5) {
+          if (this.rng() < P_OBLIVIOUS) this.oblivious = true;
+          else this.easing = true;
+          this.easeGap = this._pick(EASE_GAP);
+        }
+        if (this.oblivious && (gap < EASE_UNTIL || pv >= own)) this.oblivious = false;
+        if (this.waiting) {
+          this.state = 'wait';
+          this.waitedAt = this.age;
+        }
+      }
       const aim = trailAim(_b.s, sim.v);
       aimS = trailAhead(_b.s, aim);
       cut = aimOffset(_b.s, aimS, sim.v, aim);
-      want = pv - err * 0.55;
+      // its own pace unless the player is quicker (then keep station a little ahead); slowing for
+      // them when it has got ahead; stopped when pulled over
+      want = Math.max(own, pv - err * 0.55);
+      if (this.easing) want = Math.max(0.8, pv * 0.45);
+      if (this.state === 'wait') want = 0;
       if (this.state === 'chase') want = Math.max(want, pv + V_CHASE);
       if (this.state === 'follow') {
         // Passed, not left: keep station behind at their speed, and only once we have been there
@@ -162,15 +222,14 @@ export class Buddy {
         const e = drifting ? err : gap + this.follow; // metres ahead of where we mean to be
         want = pv + clamp(-e * 0.55, -3, drifting ? V_DRIFT : V_CATCH);
         if (pv < 0.4 && gap > -this.follow - 1.5) want = 0; // they stopped: so do we
-      } else if ((pv < 0.4 && err > -1.5) || err > 22) want = 0; // a stopped or distant player is waited for
-      if (err > 22) want = 0;
+      } else if (pv < 0.4 && err > -1.5) want = 0; // a stopped player is waited for
       want = clamp(Math.min(want, trailSpeed(_b.s)), 0, V_MAX); // slow for the hairpins ahead
     }
     // steer at the aim point, keeping to our side of the tread
     const dx = trailDX(aimS);
     const inv = 1 / Math.sqrt(1 + dx * dx);
     // (in a hairpin they close in on the centre line: the tread is narrow and the bend is tight)
-    const side = (this.side + 0.2 * Math.sin(aimS / 7 + this.phase)) * (1 - 0.7 * smoothstep(1 / 22, 1 / 9, Math.max(trailCurvature(_b.s), trailCurvature(aimS))));
+    const side = this.state === 'wait' ? Math.sign(this.side) * WAIT_SIDE : (this.side + 0.2 * Math.sin(aimS / 7 + this.phase)) * (1 - 0.7 * smoothstep(1 / 22, 1 / 9, Math.max(trailCurvature(_b.s), trailCurvature(aimS))));
     const ax = trailX(aimS) + inv * (side + cut);
     const az = aimS - dx * inv * (side + cut);
     const yawErr = wrapAngle(Math.atan2(ax - sim.x, az - sim.z) - sim.yaw);

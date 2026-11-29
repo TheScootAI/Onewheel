@@ -26,7 +26,7 @@ import { makeRng } from './util.js';
 
 export const HEAR_DIST = 40; // m: a friend further away than this does not comment
 export const NONVERBAL = new Set(['ouch', 'hup', 'whoo']);
-export const EVENTS = ['otherFall', 'otherWater', 'selfFall', 'otherBonk', 'otherAir', 'passed', 'chase', 'pushback', 'start', 'ouch', 'hup', 'whoo'];
+export const EVENTS = ['otherFall', 'otherWater', 'selfFall', 'otherBonk', 'otherAir', 'passed', 'chase', 'slowpoke', 'pushback', 'start', 'ouch', 'hup', 'whoo'];
 
 const P_FALL = 4;
 const P_WATER = 3;
@@ -44,7 +44,7 @@ const P_WHOO = 0.55;
 const P_OTHER_AIR = 0.5;
 const P_SELF_FALL = 0.45; // a fallen friend comments on it themselves...
 const P_NOBODY = 0.2; // ... or nobody does
-const COOLDOWN = { hup: 5, otherBonk: 8, whoo: 5, otherAir: 10, passed: 30, chase: 25, pushback: 45, start: 0, ouch: 0, selfFall: 0, otherFall: 0, otherWater: 0 };
+const COOLDOWN = { hup: 5, otherBonk: 8, whoo: 5, otherAir: 10, passed: 30, chase: 25, slowpoke: 40, pushback: 45, start: 0, ouch: 0, selfFall: 0, otherFall: 0, otherWater: 0 };
 
 export class Chatter {
   /**
@@ -96,6 +96,7 @@ export class Chatter {
         break;
       case 'passed':
       case 'chase':
+      case 'slowpoke': // a friend pulled over a long way ahead, and the player has just arrived
         this._add({ at: t, until: t + 3, prio: P_CHAT, speaker: ev.who, event: ev.type });
         break;
       case 'pushback':

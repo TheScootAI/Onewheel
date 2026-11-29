@@ -213,3 +213,17 @@ test('gaps in the voice file mean silence, never a throw', () => {
   empty.event({ type: 'bonk', who: 'player' });
   assert.equal(run(empty, 5).length, 0);
 });
+
+test('a friend who waited a long way ahead says something when the player arrives, once', () => {
+  const ch = new Chatter(bank(), 5);
+  ch.event({ type: 'slowpoke', who: 1 });
+  const said = run(ch, 5);
+  assert.equal(said.length, 1);
+  assert.equal(said[0].event, 'slowpoke');
+  assert.equal(said[0].who, 1);
+  assert.equal(said[0].character, 'gent');
+  // too far to hear: nothing
+  const far = new Chatter(bank(), 5);
+  far.event({ type: 'slowpoke', who: 0 });
+  assert.equal(run(far, 5, riding({ dist: [HEAR_DIST + 5, 9] })).length, 0);
+});

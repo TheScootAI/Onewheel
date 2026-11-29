@@ -98,7 +98,9 @@ forward, chest facing the other way), as the player's rider and as friends.
 
 Pick up to two riders to come along (the **With** row on the title screen; none selected is
 a solo ride). It is not a race. They like to ride a little ahead of you, but if you pass them
-they follow for a while and then drift back in front. Every half minute or so one of them
+they follow for a while and then drift back in front. They ride at a pace of their own: if you slow down they carry on, and when they notice they
+have got ahead they ease off for you to catch up, or pull over beside the trail to wait for you
+(and tease you for being a slow poke). Every half minute or so one of them
 eases off by itself, a few metres, so you can get in front for a bit. They stop and wait when you
 stop, and ride back to you when you wipe out. Now and then one of them comes off too: wait
 for them, or carry on and they will get up, chase you hard and take the front again.

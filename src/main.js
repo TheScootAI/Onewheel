@@ -306,6 +306,13 @@ async function boot() {
         was.chased = true;
         chatter.event({ type: 'chase', who: i });
       }
+      // pulled over a long way ahead and waiting: the comment comes as the player arrives, in earshot
+      if (b.state === 'wait') {
+        if (!was.poked && chatState.dist[i] < 34) {
+          was.poked = true;
+          chatter.event({ type: 'slowpoke', who: i });
+        }
+      } else was.poked = false;
       // the player rode past: lead -> follow. The state flickers at the edge, so it counts once the
       // friend is a couple of metres behind; out of 'return' (the player fell) it does not count
       if (b.state === 'follow' && was.state === 'lead') {
