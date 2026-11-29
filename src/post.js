@@ -34,11 +34,11 @@ const RAYS_FRAG = /* glsl */ `
       vec3 s = texture2D(tScene, clamp(uv, 0.001, 0.999)).rgb;
       float l = dot(s, vec3(0.2126, 0.7152, 0.0722));
       // only very bright pixels (sun glow / lit sky) feed the shafts
-      acc += s * smoothstep(1.15, 2.6, l) * w * step(0.0, uv.y) * step(uv.y, 1.0) * step(0.0, uv.x) * step(uv.x, 1.0);
+      acc += s * smoothstep(${TIME.rayLum[0].toFixed(2)}, ${TIME.rayLum[1].toFixed(1)}, l) * w * step(0.0, uv.y) * step(uv.y, 1.0) * step(0.0, uv.x) * step(uv.x, 1.0);
       w *= 0.955;
       uv += delta;
     }
-    gl_FragColor = vec4(acc / float(RAY_SAMPLES) * ${glcs(TIME.rayTint)}, 1.0);
+    gl_FragColor = vec4(acc / float(RAY_SAMPLES) * ${glcs(TIME.rayTint)}${TIME.rayFade ? ' * (1.0 - smoothstep(0.4, 0.85, dist))' : ''}, 1.0);
   }`;
 
 const MIX_FRAG = /* glsl */ `

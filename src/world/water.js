@@ -10,6 +10,7 @@
 import * as THREE from 'three';
 import { waterAt } from './land.js';
 import { COLORS, glc, shared, makeNoiseTexture, skyBandGlsl } from './env.js';
+import { TIME } from '../timeofday.js';
 
 const CELL = 32;
 const STEP = 1; // metres between vertices: the shore is only as smooth as the ground mesh anyway
@@ -65,11 +66,11 @@ export function makeWaterMaterial(big = false) {
         vec3 sky = mix(${glc(COLORS.fog)}, ${glc(COLORS.zenith)}, pow(up, 0.55));${skyBandGlsl('sky', 'up')}
         sky = mix(sky, OW_FOG_SUN, owSunScatter(r) * (1.0 - pow(up, 0.7) * 0.6));
         vec3 mirrored = mix(vec3(0.035, 0.07, 0.04), sky, smoothstep(BANK.x, BANK.y, r.y + (a.x - 0.5) * BANK.y * 0.27));
-        float glint = pow(max(dot(r, OW_SUN), 0.0), 260.0) * 9.0;
+        float glint = pow(max(dot(r, OW_SUN), 0.0), 260.0) * ${TIME.glint[0].toFixed(1)};
         #ifdef BIG_LAKE
         // glitter: wavelets catching the sun in a broad path toward it
         float spark = texture2D(tNoise, p * 0.31 + vec2(uTime * 0.05, -uTime * 0.035)).a * texture2D(tNoise, p * 0.83 - vec2(uTime * 0.07, uTime * 0.04)).r;
-        glint += pow(max(dot(r, OW_SUN), 0.0), 24.0) * smoothstep(0.3, 0.5, spark) * 2.2;
+        glint += pow(max(dot(r, OW_SUN), 0.0), 24.0) * smoothstep(0.3, 0.5, spark) * ${TIME.glint[1].toFixed(1)};
         #endif
         // the water itself: clear and green over the shallows, dark where it is deep
         float depth = max(-vShore, 0.0) * 0.45;
