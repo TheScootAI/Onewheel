@@ -111,7 +111,7 @@ test('there is one every kilometre or so of trail, of every kind, the same howev
   });
   // they come round in turn; where only the kind before will fit, it is that one again
   assert.ok(twice <= 3, `${twice} times the same kind twice running`);
-  assert.ok(longest < 3800, `${longest.toFixed(0)} m of trail without one`); // (3.6 km since they stand on the tread: a straight stretch with no rock, ledge or kicker is rarer than room beside one)
+  assert.ok(longest < 4000, `${longest.toFixed(0)} m of trail without one`); // (3.6 km since they stand on the tread: a straight stretch with no rock, ledge or kicker is rarer than room beside one; 3.9 since the rut sections and the longer long steeps took some)
   // windows give the same records
   const part = trailSkills(9000, 14000);
   assert.deepEqual(part.map((f) => f.s), all.filter((f) => f.s >= 9000 && f.s < 14000).map((f) => f.s));

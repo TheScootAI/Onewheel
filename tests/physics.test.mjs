@@ -46,7 +46,7 @@ function fullLean(start, seconds = 60) {
 }
 
 test('holding full lean: the beep at 22 mph, the buzz from 25, past 30 in a stretch, then the nose drops', () => {
-  for (const start of [3800, 4800]) {
+  for (const start of [3150, 4800]) { // (clear of the rut sections: they would scrub the speed)
     const r = fullLean(start);
     const at = `from ${start}`;
     assert.ok(r.beepAt >= 22 && r.beepAt < 22.3, `${at}: beep at ${r.beepAt?.toFixed(2)} mph`);

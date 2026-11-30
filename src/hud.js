@@ -1,6 +1,6 @@
 // DOM heads-up display + menus.
 
-import { V_PUSHBACK } from './rider/physics.js';
+import { RUT_SAFE, V_PUSHBACK } from './rider/physics.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -158,7 +158,7 @@ export class Hud {
     let warn = '';
     let bad = false;
     if (sim.crashed) {
-      warn = { nosedive: 'Nosedive — you out-leaned the motor', tree: 'Tree.', rock: 'Clipped an obstacle', landing: 'Hard landing', sideways: 'Landed sideways', water: 'Splash!', cabin: 'Somebody lives there', sign: 'That sign was the warning', landmark: 'That was built to last', brush: 'Swallowed by the bushes', wobble: 'Speed wobble — you held it on' }[sim.crashCause] || 'Wipe-out';
+      warn = { nosedive: 'Nosedive — you out-leaned the motor', tree: 'Tree.', rock: 'Clipped an obstacle', landing: 'Hard landing', sideways: 'Landed sideways', rut: 'Rutted! Slow down and ride one groove', water: 'Splash!', cabin: 'Somebody lives there', sign: 'That sign was the warning', landmark: 'That was built to last', brush: 'Swallowed by the bushes', wobble: 'Speed wobble — you held it on' }[sim.crashCause] || 'Wipe-out';
       bad = true;
     } else if (sim.speedWobble > 0) {
       warn = 'Wobble: ease off!'; // (a glancing rock above 22 mph: physics.js "Consequence")
@@ -167,6 +167,7 @@ export class Hud {
       warn = 'Ease off — nosedive risk';
       bad = true;
     } else if (sim.pushback > 0.25 || Math.abs(sim.v) > V_PUSHBACK) warn = 'Pushback';
+    else if (sim.inRuts && Math.abs(sim.v) > RUT_SAFE + 0.4) warn = 'Ruts: slow down, pick a line'; // (physics.js "Ruts": slower than 8 mph they cannot throw you)
     else if (sim.onTrail < 0.2 && Math.abs(sim.v) > 1.5) warn = 'Off trail';
     if (warn !== this.warnText) {
       this.warnText = warn;

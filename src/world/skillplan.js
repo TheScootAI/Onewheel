@@ -44,7 +44,7 @@
 
 import {
   groundHeight, nearestTrail, trailX, trailDX, trailAhead, trailCurvature, placeAt, PLACE_PERIOD, waterAt, cabinDistance, landmarkDistance,
-  trailSteepDrops, trailSteepSigns, trailLongSteeps, trailLongSigns, trailLandmarks, trailPumps, pumpSigns, pumpCircuitAt, bermStrength, trailSigns, signDistance, trailDrops, trailBridges, trailObstacles, treadPlain,
+  trailSteepDrops, trailSteepSigns, trailLongSteeps, trailLongSigns, trailRutSections, trailLandmarks, trailPumps, pumpSigns, pumpCircuitAt, bermStrength, trailSigns, signDistance, trailDrops, trailBridges, trailObstacles, treadPlain,
 } from './land.js';
 import { postsBetween } from './passersby.js'; // (the rangers and the hikers who stand by the trail: read at call time only, as land.js is)
 import { faunaBetween } from './fauna.js'; // (the animals, likewise)
@@ -273,6 +273,7 @@ function makeSkill(k, prev, ordinal, counts) {
   for (const p of trailPumps(B - 2 * PLACE_PERIOD, B + 2 * PLACE_PERIOD)) no.push([p.a - 36, p.b + 36]);
   for (const d of trailSteepDrops(B - PLACE_PERIOD, B + 2 * PLACE_PERIOD)) no.push([d.s - 56, d.s + 62]);
   for (const d of trailLongSteeps(B - PLACE_PERIOD, B + 2 * PLACE_PERIOD)) no.push([d.a - 20, d.b + 20]); // (and a long steep, its run-up to the end of its run-out)
+  for (const d of trailRutSections(B - PLACE_PERIOD, B + 2 * PLACE_PERIOD)) no.push([d.a - 10, d.b + 10]); // (and a rut section: the ruts are its feature)
   // the warning signs keep their stretch, and so does whoever stands by the trail (a ranger, a truck on the shoulder)
   for (const p of postsBetween(B - 100, B + PLACE_PERIOD + 100)) no.push([p.s - 24, p.s + 24]);
   for (const g of [...trailSigns(B - 100, B + PLACE_PERIOD + 100), ...trailSteepSigns(B - 100, B + PLACE_PERIOD + 100), ...trailLongSigns(B - 100, B + PLACE_PERIOD + 100), ...pumpSigns(B - 100, B + PLACE_PERIOD + 100)]) no.push([g.s - 20, g.s + 20]);

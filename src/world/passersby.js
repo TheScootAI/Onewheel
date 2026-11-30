@@ -271,7 +271,7 @@ function postSpotOk(s, d, clear = 0) {
   if (brushZone(s, 30)) return false; // nor in a brush run (brushplan.js): nobody stands in the bushes
   // not at a steep drop (its run-up, lip and face) nor at a pump track or its circuit
   if (trailSteepDrops(s - 60, s + 60).some((q) => s > q.s - 45 && s < q.end + 25)) return false;
-  if (trailLongSteeps(s - 80, s + 60).some((q) => s > q.s - 55 && s < q.end + 30)) return false; // (nor at a long steep)
+  if (trailLongSteeps(s - 260, s + 120).some((q) => s > q.a - 5 && s < q.b + 5)) return false; // (nor in a long steep's gully, from the foot of its climb to the top of the one out)
   if (trailPumps(s - 300, s + 300).some((q) => s > q.a - 20 && s < q.b + 20)) return false;
   for (let q = -25; q <= 25; q += 5) if (trailCurvature(trailAhead(s, q)) > 1 / 18) return false; // not at a hairpin or a sharp bend
   trailPoint(s, d, _p);
@@ -511,7 +511,7 @@ export class Passersby {
         s: at,
         d: side * lane,
         dir,
-        v: Math.min(v0 * (forced ? 1 : 0.95), K.grip ? bendLimit(at, dir, K.grip, K.brake) : Infinity),
+        v: Math.min(v0 * (forced ? 1 : 0.95), K.grip ? Math.min(bendLimit(at, dir, K.grip, K.brake), steepLimit(at, dir, K.brake)) : Infinity),
         v0: v0 * (1 + (i ? (this.rng() - 0.5) * 0.04 : 0)),
         gapWant: gap,
         offset: kind === 'kids' ? (this.rng() - 0.5) * 1.1 : 0, // across the lane (loose when nobody is near)
