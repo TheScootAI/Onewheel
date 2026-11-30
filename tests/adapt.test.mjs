@@ -13,12 +13,14 @@ const run = (a, fps, seconds) => {
 };
 
 test('effects are given up before sharpness', () => {
+  // (changed deliberately with the speed edge blur: it is the FIRST rung, before any resolution is lost)
   const rungs = makeLadder(HIGH);
-  assert.deepEqual(rungs.map((r) => r.shed), [0, 0, 0, 1, 2, 3, 3, 3], 'shafts, then bloom, then anti-aliasing');
-  assert.deepEqual(rungs.map((r) => r.scale), [1, 0.92, 0.85, 0.85, 0.85, 0.85, 0.77, 0.7]);
+  assert.deepEqual(rungs.map((r) => r.shed), [0, 1, 1, 1, 2, 3, 4, 4, 4], 'edge blur, then shafts, then bloom, then anti-aliasing');
+  assert.deepEqual(rungs.map((r) => r.scale), [1, 1, 0.92, 0.85, 0.85, 0.85, 0.85, 0.77, 0.7]);
+  assert.equal(rungs[1].scale, 1, 'the blur goes before any resolution does');
   assert.ok(Math.min(...rungs.map((r) => r.scale)) >= 0.7, 'never the 60% picture that looked so blocky');
-  // a preset with no effects only has resolution to give
-  assert.deepEqual(makeLadder(LOW).map((r) => [r.scale, r.shed]), [[1, 0], [0.92, 0], [0.85, 0], [0.77, 0], [0.7, 0]]);
+  // a preset with no post effects only has the blur and resolution to give
+  assert.deepEqual(makeLadder(LOW).map((r) => [r.scale, r.shed]), [[1, 0], [1, 1], [0.92, 1], [0.85, 1], [0.77, 1], [0.7, 1]]);
 });
 
 test('a slow GPU walks down the ladder and stops at the floor', () => {
@@ -26,9 +28,9 @@ test('a slow GPU walks down the ladder and stops at the floor', () => {
   const seen = [];
   let t = 0;
   for (; t < 60; t += 1 / 30) if (a.update(1 / 30)) seen.push([a.rung, +t.toFixed(1)]);
-  assert.deepEqual(seen.map((s) => s[0]), [1, 2, 3, 4, 5, 6, 7], 'one rung at a time, to the last and no further');
+  assert.deepEqual(seen.map((s) => s[0]), [1, 2, 3, 4, 5, 6, 7, 8], 'one rung at a time, to the last and no further');
   assert.ok(seen[0][1] >= 1.4 && seen[0][1] <= 1.7, `first step after ${seen[0][1]} s of slow frames`);
-  assert.ok(seen[6][1] < 16, `settled after ${seen[6][1]} s`);
+  assert.ok(seen[7][1] < 18, `settled after ${seen[7][1]} s`);
 });
 
 test('a GPU with room climbs back, a rung at a time', () => {
