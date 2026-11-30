@@ -842,7 +842,7 @@ export class Sound {
     const ctx = this.ctx;
     for (let i = 0; i < n; i++) {
       const at = t + ((i + 1) / (n + 1)) * Math.min(dt, 0.05);
-      const vol = clamp(0.14 + sp * 0.014, 0.14, 0.3) * (0.8 + Math.random() * 0.4); // (the owner: 'hardly heard it over the motor': about 9 dB up)
+      const vol = clamp(0.28 + sp * 0.028, 0.28, 0.6) * (0.8 + Math.random() * 0.4); // (the owner: 'hardly heard it over the motor' (9 dB up), then 'double the loudness': x2 again)
       const src = ctx.createBufferSource();
       src.buffer = this.noiseBuf;
       const f = ctx.createBiquadFilter();
