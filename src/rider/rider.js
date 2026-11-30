@@ -398,7 +398,7 @@ export class Rider {
     m.grounded = sim.grounded;
     m.landing = sim.landing;
     m.tuck = sim.tuck;
-    m.preload = sim.preload;
+    m.preload = Math.max(sim.preload, (sim.absorb || 0) * 0.8); // (a stuck landing crouches through the same channel: physics.js "Jumping")
     m.rough = sim.rough;
     m.travelSign = sim.travelSign;
     m.v = sim.v;

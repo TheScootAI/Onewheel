@@ -517,6 +517,7 @@ async function boot() {
       chatter.event({ type: 'bonk', who: 'player' });
     }
   };
+  sim.onStick = () => hud.toast('Stuck it!', 900); // a hard landing saved by pulling back on the speed stick (physics.js LAND_PULL)
   sim.onBoost = () => hud.toast('Boosted bonk!', 800); // the stick pushed forward as the button was let go
 
   // --- voices: what chatter.js hears about, and playing what it decides
