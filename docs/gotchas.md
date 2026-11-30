@@ -107,7 +107,15 @@ Moved verbatim from CLAUDE.md ("Gotchas learned the hard way"), which keeps a ti
   `tools/build_riders.mjs` disposes them itself (Michelle carried 1.4 MB of dead animation data
   and Trooper 0.24 MB until it did; the two files went from 2.57 to 1.11 MB and 1.10 to 0.76 MB).
 
-## GitHub Pages (moved from CLAUDE.md, "Publishing targets")
+## Instanced meshes (the short version that was in CLAUDE.md)
+
+- Instanced meshes here set `frustumCulled = false` and manage their own `count`; shadows come
+  from separate shadow-only instances raised in `onBeforeShadow`. Buffers are rebuilt when the
+  camera has turned or moved past a margin (`_viewMoved`): whatever rebuilds for another reason
+  must record the view it used. `tools/cullcheck.cjs` proves nothing on screen is missing
+  (details: `docs/gotchas.md`).
+
+## GitHub Pages (the long version that was in CLAUDE.md)
 
 - **GitHub Pages**: `.github/workflows/pages.yml` builds and deploys on every push to
   `main`. Site: https://thescootai.github.io/Onewheel/ (Pages source must be "GitHub

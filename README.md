@@ -112,6 +112,11 @@ a few seconds and on to 30 only with a long stretch of it. Ease off when it buzz
 and an ambulance comes, lights and siren, and the ride is over (Ride again, or back to the menu). You hear it,
 and feel it on an Android phone or through a gamepad's rumble (iPhone Safari lets no web page vibrate).
 
+**Health**: the heart under the battery starts every ride at 100%. Every fall costs some, more the faster you
+were going (a splash or the bushes hardly any, a hard landing by how hard you hit); ride clean and it slowly comes
+back. Run out and the ambulance carts you off: the ride is over. Five to seven falls at 15 to 20 mph will do it.
+`?health=off` turns the damage off.
+
 **Speed edge blur**: past 16 mph the edges of the picture blur outward a little (light at 20 mph, full by 30); the middle stays sharp. `?speedblur=0` turns it off. It is the first thing the game gives up when frames are slow.
 
 **The HUD**, top left: speed, battery and distance, and under them your top speed this ride and
@@ -318,8 +323,8 @@ a few seconds after you get going and every six to ten minutes; as a friend when
   dust, shared dimensions and draw-call merging.
 
 **Everything else**: `main.js` (boot, game state, the frame loop), `camera.js` (chase camera),
-`input.js` and `controls.js` (Redwood mode), `hud.js`, `ambulance.js` / `rideover.js` / `world/rescue.js` (the
-ambulance after a 30 mph+ nosedive, and the Ride over screen), `audio.js` (everything you hear is
+`input.js` and `controls.js` (Redwood mode), `hud.js`, `health.js` (the health meter's numbers), `ambulance.js` / `rideover.js` / `world/rescue.js` (the
+ambulance after a 30 mph+ nosedive or when health runs out, and the Ride over screen), `audio.js` (everything you hear is
 synthesised, the tyre's grit on the dirt grain by grain, except the recorded voices), `chatter.js`
 (who says what, and when), `course.js` (which ride), `workshop.js` and `boardstyle.js` (the
 Workshop), `post.js`, `quality.js`, `adapt.js` (load shedding), `util.js`.

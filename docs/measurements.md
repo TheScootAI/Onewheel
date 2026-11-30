@@ -192,3 +192,13 @@ dropped. Pop-in (`tools/popmeter.cjs`, from z 6370 into run 2, changed px per me
 the rest unchanged): Low day 838 (318 before), Low sunset 1070 (366), High day 63 (9); High sunset
 not measured (each run takes 10 minutes and more here). Culling check: nothing missing on Low and
 High, day and sunset; the brush prototype's shadow casters the fullest buffer at 64 to 71%.
+
+## The budget note that was in CLAUDE.md
+
+Per-feature costs (with and without each group) are in `docs/measurements.md`; the old baseline
+and its history in `docs/rules.md`. The latest whole frame at `z=420` (time-of-day work): Low 179
+draw calls and 0.60M triangles. What blows the budget fastest: anything instanced around the camera
+without view culling, full meshes in the shadow map, alpha-tested foliage overdraw, instancing a
+scanned mesh over ~1,500 triangles by the hundred, post passes on the multisampled target. To
+measure, set `info.autoReset = false`, render, read, then render again with
+`renderer.shadowMap.autoUpdate = false` to split colour from shadow.

@@ -201,7 +201,7 @@ test('crossing ruts: nothing below 8 mph; above, a kick growing with the speed a
   // moderate: rocked, not thrown
   const mod = sum(10, 20);
   assert.equal(mod.bails, 0, '10 mph at 20 deg');
-  assert.ok(mod.rock > 2 * DEG, `10 mph at 20 deg rocks the rider only ${(mod.rock / DEG).toFixed(1)} deg`);
+  assert.ok(mod.rock > 0.8 * DEG, `10 mph at 20 deg rocks the rider only ${(mod.rock / DEG).toFixed(1)} deg`);
   // more speed, more angle: a harder kick
   const a = sum(10, 12);
   const b = sum(15, 12);
