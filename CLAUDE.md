@@ -44,7 +44,7 @@ Elsewhere in `docs/`: `rules.md` and `gotchas.md` (long versions of the rules be
 
 ## Quick facts
 
-- Run: `npm run dev` (:5173; `bash tools/wt-setup.sh` in a worktree) · test: `node tools/testsum.mjs [pattern]` (whole suite about 5 minutes) · ship: `publish` skill, `node tools/ship.mjs`.
+- Run: `npm run dev` (:5173; `bash tools/wt-setup.sh` in a worktree) · test: `node tools/testsum.mjs [pattern]` · ship: `publish` skill, `node tools/ship.mjs`.
 - Where things are: `tools/where.mjs <kind>` (trail features), `src/world/land.js` (the world), `src/rider/physics.js` (the board, sign conventions in its header), `src/main.js` (loop, `window.__tf`).
 - Screenshots only with `?frames=3` and `tools/shot.cjs` / `tools/shotset.cjs`; no GPU here, so frame rate, sound, touch and gamepad cannot be verified: say so.
 - The rules that bite most: one world function (`land.js`); headless core; pickers never sample
@@ -69,7 +69,7 @@ Brief each subagent fully, because it knows nothing else. Keep the conversation,
 | Command | What it does |
 | --- | --- |
 | `npm run dev` | Vite dev server on :5173 |
-| `npm test` | Headless tests, every `tests/*.test.mjs` (what they cover: `docs/measurements.md`). About 5 minutes (288 s, 2026-11-30). |
+| `npm test` | Headless tests, every `tests/*.test.mjs` (what they cover: `docs/measurements.md`). About 5 minutes. |
 | `npm run build` | Production build into `dist/` (what GitHub Pages serves) |
 | `npm run build:artifact` | Build for the claude.ai artifact: body-only `dist/artifact.html` + `dist/artifact-files.json` |
 | `node tools/shot.cjs <url> <out.png> [waitMs] [w] [h] [js]` | Headless screenshot with software GL |
@@ -135,7 +135,7 @@ edits to code the tests cover. A hook failure message is real: fix it, don't wor
     button on touch screens (right edge, centred a little below mid-screen: the owner
     asked for it there). Stick steering is curved (`STEER_EXPO`) because the linear
     stick was "a tad too sensitive".
-  - **Rail guards are coloured per character** (the owner: "have the different riders have different coloured rail guards"): `GUARD_COLORS` (now in `boardstyle.js`, re-exported by `rider/board.js`) / `setGuardColor(board, name)` (own `guardMat`, applied by `friends.js` `set`; the player's board goes through the Workshop style below). Not checked close up: from the chase camera the rails are a thin strip.
+  - **Rail guards are coloured per character** (the owner: "have the different riders have different coloured rail guards"): `GUARD_COLORS` (now in `boardstyle.js`, re-exported by `rider/board.js`) / `setGuardColor(board, name)` (own `guardMat`, applied by `friends.js` `set`; the player's board goes through the Workshop style below).
   - **The Workshop** (the owner: "Add a workshop from main menu where you can customize your board
     by picking the color of your railguards and bumpers for now. It should be it's own screen with
     the board up on a workbench in the resting position"). A **Workshop** button (title screen header,
@@ -193,7 +193,7 @@ edits to code the tests cover. A hook failure message is real: fix it, don't wor
   the gravel was "annoying, not ASMR" (10 dB down), "a smidge lower" (2 dB); then "still hard
   on the ears": `GRIT_LEVEL` 0.12. Tune it by the owner's ear; `tools/soundlevel.cjs` only says
   it did not clip or vanish. Details: `docs/features/sound.md`.
-- **Bridge planks** (the owner: "a sound effect for going over bridges that sounds like going over wood planks. Thump Thump Thump Thump Thump real fast"): `Sound._planks()` in `audio.js`, a thump per `PLANK_PITCH` 0.42 m, only while grounded on a deck (`onDeck(x, z)` in `land.js`). Nobody has heard it.
+- **Bridge planks** (the owner: "a sound effect for going over bridges that sounds like going over wood planks. Thump Thump Thump Thump Thump real fast"): `Sound._planks()` in `audio.js`, a thump per `PLANK_PITCH` 0.42 m, only while grounded on a deck (`onDeck(x, z)` in `land.js`).
 - **Pushback beep and haptic buzz** (the owner: "When I hit pushback there should be a slight
   beep, then haptic feedback as it approaches nosedive territory. That is what the real onewheel
   does"). The board decides: `sim.beep` (from 22 mph) and `sim.haptic` (0..1, from 25 mph to the
@@ -503,8 +503,8 @@ Must not break: the picker never samples the ground nor calls a landmark functio
 Details: `docs/features/steep-drops.md`.
 
 ### Long steeps and rut sections
-(the owner: "The steeps you have are ok, but i was thinking of much longer steeps. Like 25 meter long steeps with ruts. Leave the ones you have though. That first one is a good intro one."; then "The long steep is not steep at all. It needs to be really steep and long. The ruts were nice. I would actually add those in some more places and we need to slow through them and they can rock your board sideways if you don't pick the right lines.") 36-52 m at 33-44 % (4 in z 0-31200); rut sections (13). `land.js`, `physics.js` "Ruts", `world/ruts.js`; tests `longsteep`, `ruts`.
-Must not break: pickers read place records, `smoothBase`, curvature only (not `ordinary()`, ground, landmarks), never move a short drop; rut physics only where `_g.r > 0`; under `RUT_SAFE` (8 mph) no kick; followers ride ruts at `V_RUT`, friends never bail.
+(the owner: "The steeps you have are ok, but i was thinking of much longer steeps. Like 25 meter long steeps with ruts. Leave the ones you have though. That first one is a good intro one."; then "The long steep is not steep at all. It needs to be really steep and long. The ruts were nice. I would actually add those in some more places and we need to slow through them and they can rock your board sideways if you don't pick the right lines."; then "The rutty section looks good, but that is where if I go into the rut that should cause me to fall.") 36-52 m at 33-44 % (4 in z 0-31200); rut sections (13). `land.js`, `physics.js` "Ruts", `world/ruts.js`; tests `longsteep`, `ruts`.
+Must not break: pickers read place records, `smoothBase`, curvature only (not `ordinary()`, ground, landmarks), never move a short drop; rut physics only where `_g.r > 0`; under `RUT_SAFE` no kick, from 8 mph a wall climbed across a groove throws; followers ride ruts at `V_RUT`, friends never bail.
 Details: `docs/features/long-steeps.md`.
 
 ### Trail skills features
