@@ -1,0 +1,64 @@
+# Rootbeer: the owner's character
+
+Rootbeer is the owner (their name for it; it was first labelled "You"). The owner sent a photo of
+themselves on the trail and asked: "Use this photo as reference and try the new technique", then
+"Replace the old Rootbeer with this look". The id, file name (`public/assets/rider/rootbeer.glb`),
+voice, catch phrase, rail-guard colour and place in the pickers did not change: only the look.
+The previous look (black hoodie with a red roundel, olive trousers, blue shoes) is in git history.
+
+Made by `tools/rider_rootbeer.mjs` (`restyleAsOwner`), a restyle step that
+`tools/build_riders.mjs` runs on the Ready Player Me sample character (`readyplayer.me.glb`, the
+same base as Gent, Ranger and HowLau). Change the look there, never in the `.glb`:
+
+```
+node tools/build_riders.mjs <dir with readyplayer.me.glb> public/assets/rider rootbeer
+```
+
+As with HowLau only the outfit comes from the photo; the face, skin tone and proportions are the
+base's, with greying salt-and-pepper hair painted on the scalp, the base's moustache in grey and
+light grey stubble painted on the jaw (the photo has short grey stubble).
+
+## What he wears, and how each part is made
+
+| Part | How |
+| --- | --- |
+| Black skate helmet with a short visor lip | HowLau's round shell, lip and a brim strip, rigid on `Head` (all rigid gear is one mesh: see Budget) |
+| Vents, about 20 stickers, an action camera on the front | vertex-coloured: oval and rounded-square patches on the shell, some two-tone; the camera a mount, body, lens and glass made of `blob`s, kept under the shell's top (`skin.js` scales by full height) |
+| Black chin strap | `surfaceOf` + `ribbon`, as HowLau's |
+| Dark wrap-around sunglasses | the old Rootbeer's band and arms |
+| Black short-sleeved T-shirt, crew neck | the coat cut at the hip (`TEE_HEM`); its high collar and bow tie dropped above a neckline and the edge levelled; its button dropped (its texels are shared with the forearms); painted black cotton |
+| Big grey italic "XR" on the chest | an SVG drawn with paths (no fonts), rendered by sharp to an RGBA texture, on a 6 x 16 patch whose every vertex is dropped onto the chest with `rayHit` (frontmost cloth within 1 cm, so it never sinks into a fold); `addLike` skins it like the cloth; alpha MASK |
+| Bare arms below the sleeve, black elbow-pad sleeves, wrist guards with a red strap | the body has no arms under the coat, so the coat's sleeve IS the arm: painted by distance along the arm bones (`alongArm` in `rider_kit.mjs`: `SLEEVE`, `ELBOW`, `GUARD`, `STRAP`), narrowed below the sleeve (pads and guards less), normal map flattened there; hard elbow caps rigid on the forearms; the hands painted as guards with vertex colours |
+| Light grey cargo shorts to the knee, pockets, rolled hem | the trousers' texture as neutral grey; pockets and seams painted through the mesh by angle round each thigh |
+| Race plate "51" on the **left** thigh | SVG (yellow, checkered border, white panel, black 51) painted through the trouser texture on the left leg only (`PLATE_SIDE` 1). In the photo the plate is on the leg on the right of the picture (his left; the photo is not mirrored: the XR and 51 read correctly), and sheet B agrees |
+| Black knee pads, skin, white ankle socks, navy high-top collar | the trouser legs below the hem ARE the shins (the base has no legs there): painted in bands (`PAD_LOW`, `SOCK`, `COLLAR`), narrowed to a calf and widened again at the shoe collar, normal map flattened; hard knee caps rigid on the shins |
+| Navy high-tops, yellow side stripe, white soles, toe band and laces | painted through the shoe texture by position on each foot |
+
+The coat's halves share texture space, so everything painted on the T-shirt is symmetric in x
+(both arms alike); anything off-centre or wider than the centre strip is a patch mesh.
+
+## Budget
+
+The owner on spending: "If there is one thing to up the budget on slightly i would say it is the
+character models if need be".
+
+| | triangles | meshes | `.glb` | the rider in a Low frame (z 120, solo, colour + shadow) |
+| --- | --- | --- | --- | --- |
+| old Rootbeer | 14,017 | 11 | 1.10 MB | 22 draw calls, 28k triangles |
+| HowLau (for comparison) | 18,431 | 18 | 1.21 MB | |
+| new Rootbeer | 19,367 | 11 | 1.41 MB | 22 draw calls, 38.7k triangles |
+
+All the rigid gear (helmet, stickers, camera, chin strap, sunglasses, elbow and knee caps) is ONE
+vertex-coloured mesh with per-vertex joints (`addRigidParts` in `rider_kit.mjs`); as separate
+meshes it cost 14 more draw calls (36). Measured in software rendering; frame time on a phone not
+measured.
+
+## Checking it
+
+Free-camera views round the standing rider (`?rider=rootbeer&friends=&z=120&nopost`, aim `t.view`
+from the shoulder bones), the chase camera at 844 x 390 and 390 x 664, and a crash. The test suite
+covers the ragdoll and rider logic; nothing tests the look.
+
+Not like the photo (known): the face is the base's (with its big moustache, greyed); the elbow and
+knee pads are simple caps; the stickers are plain shapes, not real logos; the chin strap is buckled
+rather than hanging loose.

@@ -95,6 +95,10 @@ shared helpers in `tools/rider_kit.mjs`; start a new one from those. Things lear
   is a patch mesh: `rayHit` finds the cloth under it, `addLike` copies the nearest vertex's
   skin weights so it bends with the body. `surfaceOf` + `ribbon` lay a strap over a body.
 - (HowLau) Lettering and numbers: draw them as SVG paths and render with sharp (no fonts).
+- (Rootbeer, the XR tee) Short sleeves on the Ready Player Me model: it has no arms under the coat,
+  so the sleeve below the hem is painted as the arm by `alongArm` (metres along the arm bones) and
+  narrowed. A big chest print is a grid patch with each vertex dropped onto the cloth by `rayHit`,
+  textured RGBA with alpha MASK. Drop the coat's collar, bow tie and button for a crew neck.
 - A display name that is not the id with a capital first letter goes in `RIDER_NAMES` in `src/main.js`.
 - Mixamo sources (Michelle, Xbot, Soldier) keep their vertices in metres but their inverse bind
   matrices carry a scale of 100: get joint positions with `kit(doc).jointPos` (a full matrix

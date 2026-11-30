@@ -1,316 +1,645 @@
-// "Rootbeer": the owner's riding kit, built from the Ready Player Me sample character.
+// "Rootbeer": the owner's riding kit, built from the Ready Player Me sample character
+// (examples/models/gltf/readyplayer.me.glb in the three.js repository, the same source as Gent,
+// Ranger and HowLau). Used by tools/build_riders.mjs; docs/features/rootbeer.md has the recipe.
 //
-// Used by tools/build_riders.mjs. The source model is a man in a long wedding coat and a
-// cowboy hat; this turns it into what the owner wears on the trail (from a photo):
-//   dark brimmed skate helmet, wrap-around sunglasses, black hoodie with a chest roundel,
-//   olive trousers with black knee pads, fingerless wrist guards, blue canvas shoes with
-//   white soles, greying moustache.
-// Everything is done on the glTF document, so the result is an ordinary rigged character
-// that skin.js / rider.js / ragdoll.js drive like any other (see add-scanned-asset).
+// Only the outfit comes from the owner's photo; face, skin tone and proportions are the base's
+// (with greying hair, a grey moustache and stubble). What he wears:
+//   a black brimmed skate helmet with vents, a few colourful stickers, a small black action
+//   camera on the front and a black chin strap; dark wrap-around sunglasses;
+//   a black short-sleeved T-shirt with a big grey italic "XR" across the chest, plain back;
+//   black elbow pads, black fingerless wrist guards with a red strap;
+//   light grey cargo shorts to the knee with a yellow and black checkered race plate "51" on
+//   the LEFT thigh (where it is in the photo: on the leg on the right of the picture);
+//   black hard-cap knee pads, white ankle socks, navy high-top skate shoes with a yellow side
+//   stripe and white soles.
+//
+// The model has no arms under its sleeves and no legs under its trousers (the body mesh is
+// head, hands, hips and feet), so below the T-shirt's sleeves the coat sleeves ARE the arms
+// and below the shorts the trouser legs ARE the shins: narrowed and repainted as pads, bare
+// skin (the base's own skin colour, normal map flattened there) and socks.
 //
 // The model stands in an A-pose facing +z, y up, metres, soles at y = 0; its left is +x.
 import sharp from 'sharp';
-import { srgb, WHITE, vertexNormals, grid, merge } from './rider_kit.mjs';
+import { kit, neutral, paintThrough, grid, merge, blob, srgb, surfaceOf, ribbon, rayHit, svgPixels, lcg, noise2, alongArm } from './rider_kit.mjs';
 
-// --- the restyle --------------------------------------------------------------------------
+const PLATE_SIDE = 1; // +1: the left thigh (as in the photo), -1: the right
+const TEE_HEM = 0.9; // the T-shirt's hem (height)
+const NECK_FRONT = 1.54; // the crew neck's height at the front
+const HEM = 0.655; // shorts hem (the knee joint is at 0.567)
+const PAD_LOW = 0.465; // knee-pad sleeve from here up to the hem
+const SOCK = 0.205; // white ankle socks up to here
+const COLLAR = 0.152; // the high-tops' collar up to here
+// along the arm, metres from the shoulder joint (elbow at 0.285, wrist at 0.537)
+const SLEEVE = 0.135; // the T-shirt's sleeve ends here
+const ELBOW = [0.225, 0.365]; // elbow-pad sleeve
+const GUARD = 0.455; // wrist guard from here to the hand
+const STRAP = [0.478, 0.502]; // its red strap
+
+const mix = (a, b, t) => a.map((v, k) => v + (b[k] - v) * t);
+const smooth = (e0, e1, x) => {
+  const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0)));
+  return t * t * (3 - 2 * t);
+};
+
+// The race plate: yellow with a checkered border, a white panel, a big black 51.
+const PW = 256;
+const PH = 240;
+function plateSvg() {
+  const Y = '#f2d21c';
+  let checks = '';
+  const q = 16;
+  for (let y = 0; y < PH; y += q) {
+    for (let x = 0; x < PW; x += q) {
+      const edge = x < 2 * q || x >= PW - 2 * q || y < 2 * q || y >= PH - 2 * q;
+      if (edge && ((x / q + y / q) & 1)) checks += `<rect x="${x}" y="${y}" width="${q}" height="${q}" fill="#141414"/>`;
+    }
+  }
+  const five = 'M58 6 L14 6 L10 48 C22 40 38 39 48 45 C64 54 66 82 56 94 C45 106 20 106 7 94';
+  const one = 'M14 24 L36 6 L36 102';
+  const digit = (d, x) => `<g transform="translate(${x} 66) scale(1.05)"><path d="${d}" fill="none" stroke="#ffffff" stroke-width="30" stroke-linecap="round" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="#141414" stroke-width="17" stroke-linecap="round" stroke-linejoin="round"/></g>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${PW}" height="${PH}" viewBox="0 0 ${PW} ${PH}">
+    <rect width="${PW}" height="${PH}" fill="${Y}"/>${checks}
+    <rect x="${2 * q + 3}" y="${2 * q + 3}" width="${PW - 4 * q - 6}" height="${PH - 4 * q - 6}" rx="10" fill="${Y}" stroke="#141414" stroke-width="5"/>
+    <rect x="${2 * q + 18}" y="${2 * q + 12}" width="${PW - 4 * q - 36}" height="10" rx="4" fill="#141414"/>
+    <rect x="${2 * q + 30}" y="${2 * q + 30}" width="${PW - 4 * q - 60}" height="${PH - 4 * q - 70}" rx="8" fill="#f4f4f0"/>
+    <rect x="${2 * q + 18}" y="${PH - 2 * q - 22}" width="${PW - 4 * q - 36}" height="10" rx="4" fill="#141414"/>
+    ${digit(five, 58)}${digit(one, 150)}
+  </svg>`;
+}
+
+// The chest logo: a sporty italic "XR" in grey, drawn with paths (no fonts), on transparent.
+const LW = 512;
+const LH = 200;
+function logoSvg() {
+  const g = '#6a6a6e';
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${LW}" height="${LH}" viewBox="0 0 240 94">
+    <g fill="${g}">
+      <polygon points="40,8 70,8 112,86 82,86"/>
+      <polygon points="6,86 38,86 132,8 100,8"/>
+      <polygon points="118,86 146,86 166,8 138,8"/>
+      <path d="M138 8 L206 8 C238 8 236 54 200 56 L150 56 L154 40 L198 40 C212 40 212 24 200 24 L142 24 Z"/>
+      <polygon points="172,56 202,56 230,86 198,86"/>
+    </g>
+  </svg>`;
+}
 
 export async function restyleAsOwner(doc) {
-  const root = doc.getRoot();
-  const buffer = root.listBuffers()[0];
-  const skin = root.listSkins()[0];
-  const joints = skin.listJoints();
-  const jointIndex = (name) => {
-    const i = joints.findIndex((j) => j.getName() === name);
-    if (i < 0) throw new Error(`no joint ${name}`);
-    return i;
-  };
-  // joint positions in the bind pose, from the inverse bind matrices (column-major)
-  const ibm = skin.getInverseBindMatrices().getArray();
-  const jointPos = (name) => {
-    const m = ibm.subarray(jointIndex(name) * 16, jointIndex(name) * 16 + 16);
-    // inverse of a rigid-ish matrix: p = -R^T t (scale is uniform 1 for this model)
-    const [tx, ty, tz] = [m[12], m[13], m[14]];
-    return [-(m[0] * tx + m[1] * ty + m[2] * tz), -(m[4] * tx + m[5] * ty + m[6] * tz), -(m[8] * tx + m[9] * ty + m[10] * tz)];
-  };
-  const nodeOf = (name) => {
-    const n = root.listNodes().find((x) => x.getName() === name);
-    if (!n) throw new Error(`no mesh node ${name}`);
-    return n;
-  };
-  const primOf = (name) => nodeOf(name).getMesh().listPrimitives()[0];
-  const accessor = (type, array) => doc.createAccessor().setType(type).setArray(array).setBuffer(buffer);
-  const setColors = (prim, fn) => {
-    const pos = prim.getAttribute('POSITION');
-    const col = new Float32Array(pos.getCount() * 3);
-    const p = [];
-    for (let i = 0; i < pos.getCount(); i++) col.set(fn(pos.getElement(i, p), i), i * 3);
-    prim.setAttribute('COLOR_0', accessor('VEC3', col));
-  };
-  const texture = async (name, raw, size) => doc.createTexture(name).setMimeType('image/png').setImage(await sharp(raw, { raw: { width: size, height: size, channels: 3 } }).png().toBuffer());
-  /** The model's own texture as neutral cloth: greyscale, mean brightness `mean` (0..255). */
-  const neutral = async (tex, mean) => {
-    const { data, info } = await sharp(Buffer.from(tex.getImage())).greyscale().raw().toBuffer({ resolveWithObject: true });
-    let sum = 0;
-    for (const v of data) sum += v;
-    const k = mean / (sum / data.length);
-    const out = Buffer.alloc(info.width * info.height * 3);
-    for (let i = 0; i < data.length; i++) out.fill(Math.min(255, Math.round(data[i] * k)), i * 3, i * 3 + 3);
-    return { out, size: info.width };
+  const K = kit(doc);
+  const rnd = lcg(51);
+  // all the rigid gear (helmet, stickers, camera, strap, sunglasses, elbow and knee caps) goes
+  // into one vertex-coloured mesh at the end: one draw call instead of eight
+  const gear = [];
+  const addGear = (g, joint, color) => gear.push({ pos: g.pos, idx: g.idx, joint, color });
+
+  // the hat goes (it carried the hair too; the helmet covers the head)
+  K.nodeOf('Wolf3D_Headwear').dispose();
+
+  const eyeL = K.primOf('EyeLeft').getAttribute('POSITION').getArray();
+  let eyeY = 0;
+  let eyeZ = -Infinity;
+  for (let i = 0; i < eyeL.length; i += 3) {
+    eyeY += eyeL[i + 1] / (eyeL.length / 3);
+    eyeZ = Math.max(eyeZ, eyeL[i + 2]);
+  }
+  const headP = K.primOf('Wolf3D_Head').getAttribute('POSITION').getArray();
+  let top = -Infinity;
+  for (let i = 1; i < headP.length; i += 3) top = Math.max(top, headP[i]);
+
+  // the base's own skin colour (its body texture is one flat colour), for bare arms and shins
+  const bodyMat = K.primOf('Wolf3D_Body').getMaterial();
+  const skinRGB = await (async () => {
+    const { data } = await sharp(Buffer.from(bodyMat.getBaseColorTexture().getImage())).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+    const f = bodyMat.getBaseColorFactor();
+    const m = [0, 0, 0];
+    for (let i = 0; i < data.length; i += 3) for (let k = 0; k < 3; k++) m[k] += data[i + k] / (data.length / 3);
+    return m.map((v, k) => v * f[k]);
+  })();
+  const flatNormals = async (mat, prim, where) => {
+    const nt = mat.getNormalTexture();
+    if (!nt) return;
+    const { data, info } = await sharp(Buffer.from(nt.getImage())).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+    paintThrough(prim, info.width, () => true, (x, y, z, o) => {
+      if (where(x, y, z)) data.set([128, 128, 255], o * 3);
+    }, 0.03);
+    mat.setNormalTexture(await K.texture(nt.getName() + '_flat', data, info.width));
   };
 
-  // 1. hat off (it carried the hair too; the helmet covers the head)
-  nodeOf('Wolf3D_Headwear').dispose();
-
-  // 2. hoodie: the coat cut off at the hip, in black, with a chest emblem
+  // 1. the T-shirt: the coat cut off at the hip, plain black cotton. Its sleeves end halfway
+  //    down the upper arm; below that the sleeve is the arm: bare skin, a black elbow-pad sleeve,
+  //    skin again, then the wrist guard (black, red strap). The coat's halves share texture
+  //    space, so everything painted on it is symmetric in x (both arms alike).
+  const arm = [K.jointPos('LeftArm'), K.jointPos('LeftForeArm'), K.jointPos('LeftHand')];
+  const onArm = (x, y, z) => {
+    const a = alongArm([Math.abs(x), y, z], ...arm);
+    return a.r < 0.16 && a.s > SLEEVE - 0.03 ? a : null;
+  };
   {
-    const prim = primOf('Wolf3D_Outfit_Top');
+    const prim = K.primOf('Wolf3D_Outfit_Top');
     const pos = prim.getAttribute('POSITION');
     const P = pos.getArray();
     const idx = prim.getIndices().getArray();
-    const HEM = 0.9;
+    // a crew neck: the coat's high collar and bow tie go (above a line low at the front of the
+    // neck, higher at the back), the neck under them is the head mesh's own
+    const neckline = (z) => NECK_FRONT + smooth(0.06, -0.02, z) * 0.05;
     const kept = [];
     for (let i = 0; i < idx.length; i += 3) {
-      if (P[idx[i] * 3 + 1] >= HEM || P[idx[i + 1] * 3 + 1] >= HEM || P[idx[i + 2] * 3 + 1] >= HEM) kept.push(idx[i], idx[i + 1], idx[i + 2]);
+      const v = [idx[i], idx[i + 1], idx[i + 2]];
+      if (!v.some((j) => P[j * 3 + 1] >= TEE_HEM)) continue;
+      if (v.every((j) => P[j * 3 + 1] > neckline(P[j * 3 + 2]))) continue;
+      // the coat's button (its texels are shared with the forearms)
+      if (v.every((j) => Math.abs(P[j * 3]) < 0.025 && Math.abs(P[j * 3 + 1] - 1.32) < 0.025 && P[j * 3 + 2] > 0.145)) continue;
+      kept.push(...v);
     }
-    for (let i = 1; i < P.length; i += 3) if (P[i] < HEM - 0.03) P[i] = HEM - 0.03; // a level hem
-    pos.setArray(P);
-    prim.setIndices(accessor('SCALAR', new Uint16Array(kept)));
+    for (let i = 1; i < P.length; i += 3) if (P[i] < TEE_HEM - 0.03) P[i] = TEE_HEM - 0.03;
+    for (const j of kept) P[j * 3 + 1] = Math.min(P[j * 3 + 1], neckline(P[j * 3 + 2])); // a level neckline
+    prim.setIndices(K.accessor('SCALAR', new Uint16Array(kept)));
 
-    // black cotton with a little weave noise
     const S = 1024;
     const img = Buffer.alloc(S * S * 3);
-    let seed = 7;
-    const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
-    for (let i = 0; i < S * S; i++) img.fill(22 + Math.floor(rnd() * 10), i * 3, i * 3 + 3);
-    // One chest emblem, painted through the mesh: every texel of every front-facing chest
-    // triangle is coloured by where it sits on the chest, so it survives the UV seams.
-    // It is a plain roundel (red disc, white ring), centred, because this jacket's left
-    // and right halves share texture space: anything off-centre shows up mirrored. Texels
-    // that other parts of the garment also use are left alone.
-    const emblem = { x: 0, y: 1.335, r: 0.045, paint: (d) => (d < 0.62 ? [176, 30, 34] : d < 0.78 ? [20, 20, 20] : d < 1 ? [226, 226, 226] : null) };
-    const uv = prim.getAttribute('TEXCOORD_0').getArray();
-    const inZone = (X, Y, Z) => Math.min(...Z) > 0.02 && Math.max(...X) > emblem.x - emblem.r && Math.min(...X) < emblem.x + emblem.r && Math.max(...Y) > emblem.y - emblem.r && Math.min(...Y) < emblem.y + emblem.r;
-    const taken = new Uint8Array(S * S); // texels used by triangles away from the emblem
-    for (const pass of ['mask', 'paint']) {
-      for (let t = 0; t < kept.length; t += 3) {
-        const v = [kept[t], kept[t + 1], kept[t + 2]];
-        const X = v.map((i) => P[i * 3]);
-        const Y = v.map((i) => P[i * 3 + 1]);
-        const Z = v.map((i) => P[i * 3 + 2]);
-        if (inZone(X, Y, Z) !== (pass === 'paint')) continue;
-        const U = v.map((i) => uv[i * 2] * S);
-        const V = v.map((i) => uv[i * 2 + 1] * S);
-        const den = (V[1] - V[2]) * (U[0] - U[2]) + (U[2] - U[1]) * (V[0] - V[2]);
-        if (Math.abs(den) < 1e-9) continue;
-        for (let py = Math.floor(Math.min(...V)); py <= Math.ceil(Math.max(...V)); py++) {
-          for (let px = Math.floor(Math.min(...U)); px <= Math.ceil(Math.max(...U)); px++) {
-            const a = ((V[1] - V[2]) * (px + 0.5 - U[2]) + (U[2] - U[1]) * (py + 0.5 - V[2])) / den;
-            const b = ((V[2] - V[0]) * (px + 0.5 - U[2]) + (U[0] - U[2]) * (py + 0.5 - V[2])) / den;
-            const c = 1 - a - b;
-            if (a < -0.02 || b < -0.02 || c < -0.02 || px < 0 || py < 0 || px >= S || py >= S) continue;
-            if (pass === 'mask') {
-              taken[py * S + px] = 1;
-              continue;
+    for (let i = 0; i < S * S; i++) img.fill(24, i * 3, i * 3 + 3);
+    const neckY = K.jointPos('Neck')[1];
+    // the arms first, the body last: a few texels are shared between them, and a fleck of skin
+    // on the chest shows more than a fleck of black on an arm
+    const armTri = (X, Y, Z) => {
+      const a = onArm((X[0] + X[1] + X[2]) / 3, (Y[0] + Y[1] + Y[2]) / 3, (Z[0] + Z[1] + Z[2]) / 3);
+      return !!a && a.s >= SLEEVE;
+    };
+    for (const arms of [true, false]) paintThrough(
+      prim,
+      S,
+      (X, Y, Z) => armTri(X, Y, Z) === arms,
+      (x, y, z, o) => {
+        const a = onArm(x, y, z);
+        let c;
+        if (!a || a.s < SLEEVE) {
+          // black cotton with a little weave; a ribbed collar and a sleeve hem a shade darker
+          const n = 0.6 * noise2(x * 900, y * 900) + 0.4 * rnd();
+          c = [22, 22, 24].map((v) => v + n * 9);
+          if (y > neckY + 0.012 && Math.hypot(x, z) < 0.09) c = c.map((v) => v * 0.7);
+          if (a && a.s > SLEEVE - 0.012) c = c.map((v) => v * 0.65);
+        } else if (a.s < ELBOW[0] || (a.s > ELBOW[1] && a.s < GUARD)) c = skinRGB;
+        else if (a.s <= ELBOW[1]) {
+          // elbow-pad sleeve: black neoprene, a grey strap line near each end
+          const strap = Math.abs(a.s - ELBOW[0] - 0.018) < 0.007 || Math.abs(a.s - ELBOW[1] + 0.018) < 0.007;
+          c = strap ? [62, 62, 66] : [18, 18, 20].map((v) => v + rnd() * 6);
+        } else if (a.s > STRAP[0] && a.s < STRAP[1]) c = [178, 26, 30].map((v) => v * (0.92 + rnd() * 0.08));
+        else c = [16, 16, 18].map((v) => v + rnd() * 6); // the guard's black sleeve
+        img[o * 3] = Math.min(255, Math.round(c[0]));
+        img[o * 3 + 1] = Math.min(255, Math.round(c[1]));
+        img[o * 3 + 2] = Math.min(255, Math.round(c[2]));
+      },
+      0.03,
+    );
+    const mat = prim.getMaterial();
+    mat.setBaseColorTexture(await K.texture('tee', img, S)).setMetallicRoughnessTexture(null).setMetallicFactor(0).setRoughnessFactor(0.92).setDoubleSided(true);
+    await flatNormals(mat, prim, (x, y, z) => {
+      const a = onArm(x, y, z);
+      return a && a.s > SLEEVE + 0.005;
+    });
+
+    // below the sleeve the arm is narrower than the coat's sleeve (the pads a little less so)
+    const Q = Float32Array.from(P);
+    for (let i = 0; i < P.length; i += 3) {
+      const side = Math.sign(P[i]) || 1;
+      const p = [Math.abs(P[i]), P[i + 1], P[i + 2]];
+      const a = alongArm(p, ...arm);
+      if (a.r > 0.16 || a.s < SLEEVE) continue;
+      const pad = Math.min(smooth(ELBOW[0] - 0.02, ELBOW[0], a.s), 1 - smooth(ELBOW[1], ELBOW[1] + 0.02, a.s));
+      const guard = smooth(GUARD - 0.02, GUARD, a.s);
+      const bare = a.fore ? 0.7 : 0.78;
+      const k = 1 - smooth(SLEEVE, SLEEVE + 0.02, a.s) * (1 - Math.max(bare, pad * 0.9, guard * 0.86));
+      Q[i] = side * (a.c[0] + (p[0] - a.c[0]) * k);
+      Q[i + 1] = a.c[1] + (p[1] - a.c[1]) * k;
+      Q[i + 2] = a.c[2] + (p[2] - a.c[2]) * k;
+    }
+    pos.setArray(Q);
+  }
+
+  // 2. the shorts, and below them the shins: light grey cargo shorts to the knee, a black
+  //    knee-pad sleeve, bare skin, white ankle socks, the navy collar of the high-tops. The race
+  //    plate is painted on the left thigh (the trouser legs have texture space of their own,
+  //    apart from a few seam texels).
+  {
+    const prim = K.primOf('Wolf3D_Outfit_Bottom');
+    const mat = prim.getMaterial();
+    const { out, size: S } = await neutral(mat.getBaseColorTexture(), 215);
+    const grey = [0.57, 0.57, 0.565];
+    for (let i = 0; i < out.length; i += 3) for (let k = 0; k < 3; k++) out[i + k] = Math.round(out[i + k] * grey[k]);
+    const plate = await svgPixels(plateSvg(), PW, PH);
+    const hip = [K.jointPos('LeftUpLeg'), K.jointPos('RightUpLeg')];
+    const knee = [K.jointPos('LeftLeg'), K.jointPos('RightLeg')];
+    const axisAt = (side, y) => {
+      const a = hip[side > 0 ? 0 : 1];
+      const b = knee[side > 0 ? 0 : 1];
+      const t = (y - a[1]) / (b[1] - a[1]);
+      return [a[0] + (b[0] - a[0]) * t, a[2] + (b[2] - a[2]) * t];
+    };
+    const other = new Uint8Array(S * S); // texels the other leg also uses (seams)
+    paintThrough(prim, S, (X) => Math.min(...X) * PLATE_SIDE < 0, (x, y, z, o) => (other[o] = 1), 0.02);
+    const PLATE = { y: 0.745, h: 0.13, w: 0.14, phi: 0.62 };
+    let plateTexels = 0;
+    paintThrough(
+      prim,
+      S,
+      () => true,
+      (x, y, z, o) => {
+        const side = x >= 0 ? 1 : -1;
+        let c = null;
+        if (y < COLLAR) c = [26, 34, 70].map((v) => v + rnd() * 5); // the high-tops' padded collar
+        else if (y < SOCK) c = y > SOCK - 0.012 ? [222, 222, 218] : [238, 238, 234].map((v) => v - rnd() * 10);
+        else if (y < PAD_LOW) c = skinRGB;
+        else if (y < HEM - 0.012) {
+          const strap = Math.abs(y - (PAD_LOW + 0.028)) < 0.008 || Math.abs(y - (HEM - 0.04)) < 0.007;
+          c = strap ? [58, 58, 62] : [18, 18, 20].map((v) => v + rnd() * 5);
+        } else if (y < HEM) c = skinRGB;
+        else if (y < 0.98) {
+          const [cx, cz] = axisAt(side, y);
+          const phi = Math.atan2((x - cx) * side, z - cz); // 0 at the front, +pi/2 on the outside
+          const r = Math.hypot(x - cx, z - cz);
+          const base = [out[o * 3], out[o * 3 + 1], out[o * 3 + 2]];
+          if (y < HEM + 0.016) c = base.map((v) => v * 0.78); // the rolled hem
+          // a big cargo pocket on the outside of each thigh, a flap over it and a seam down the side
+          const pu = (phi - 1.75) * r;
+          if (Math.abs(pu) < 0.065 && y > 0.69 && y < 0.87) {
+            c = base.map((v) => v * 0.94);
+            if (Math.abs(pu) > 0.058 || Math.abs(y - 0.69) < 0.006) c = base.map((v) => v * 0.62);
+            if (y > 0.82) c = base.map((v) => v * (Math.abs(y - 0.82) < 0.006 ? 0.55 : 1.04));
+            if (Math.abs(pu) < 0.004 && y > 0.7 && y < 0.81) c = base.map((v) => v * 0.8); // the box pleat
+          }
+          if (Math.abs(phi - 1.75) * r > 0.065 && Math.abs(phi - 1.55) < 0.025) c = base.map((v) => v * 0.7);
+          if (side === PLATE_SIDE && !other[o]) {
+            const u = (phi - PLATE.phi) * r;
+            const v = y - PLATE.y;
+            if (Math.abs(u) < PLATE.w / 2 && Math.abs(v) < PLATE.h / 2) {
+              // u grows toward the outside, which is to the right as you face the left thigh
+              const px = Math.min(PW - 1, Math.floor((u / PLATE.w + 0.5) * PW));
+              const py = Math.min(PH - 1, Math.floor((0.5 - v / PLATE.h) * PH));
+              const k = (py * PW + px) * 3;
+              c = [plate[k], plate[k + 1], plate[k + 2]];
+              plateTexels++;
             }
-            if (taken[py * S + px]) continue;
-            const dx = (a * X[0] + b * X[1] + c * X[2] - emblem.x) / emblem.r;
-            const dy = (a * Y[0] + b * Y[1] + c * Y[2] - emblem.y) / emblem.r;
-            const rgb = emblem.paint(Math.hypot(dx, dy));
-            if (rgb) img.set(rgb, (py * S + px) * 3);
           }
         }
-      }
-    }
-    const mat = prim.getMaterial();
-    mat.setBaseColorTexture(await texture('hoodie', img, S)).setMetallicRoughnessTexture(null).setMetallicFactor(0).setRoughnessFactor(0.92).setDoubleSided(true);
-  }
+        if (!c) return;
+        out[o * 3] = Math.min(255, Math.round(c[0]));
+        out[o * 3 + 1] = Math.min(255, Math.round(c[1]));
+        out[o * 3 + 2] = Math.min(255, Math.round(c[2]));
+      },
+      0.03,
+    );
+    if (plateTexels < 3000) console.warn('rootbeer: the race plate has only', plateTexels, 'texels');
+    mat.setBaseColorTexture(await K.texture('shorts', out, S)).setMetallicRoughnessTexture(null).setMetallicFactor(0).setRoughnessFactor(0.9);
+    await flatNormals(mat, prim, (x, y) => y < HEM);
 
-  // 3. olive trousers with black knee pads
-  {
-    const prim = primOf('Wolf3D_Outfit_Bottom');
-    const mat = prim.getMaterial();
-    const { out, size } = await neutral(mat.getBaseColorTexture(), 215);
-    const olive = [0.47, 0.46, 0.33];
-    for (let i = 0; i < out.length; i += 3) for (let k = 0; k < 3; k++) out[i + k] = Math.round(out[i + k] * olive[k]);
-    mat.setBaseColorTexture(await texture('trousers', out, size)).setMetallicRoughnessTexture(null).setMetallicFactor(0).setRoughnessFactor(0.9);
-    const knees = [jointPos('LeftLeg'), jointPos('RightLeg')];
-    const pad = srgb(0.07, 0.07, 0.075);
+    // the legs below the knee pad narrowed from baggy trouser to a calf, the collar of the shoe
+    // a little fuller again
     const pos = prim.getAttribute('POSITION');
     const P = pos.getArray();
-    const N = prim.getAttribute('NORMAL').getArray();
-    const isPad = (p) => knees.some((k) => Math.abs(p[0] - k[0]) < 0.085 && p[1] > k[1] - 0.085 && p[1] < k[1] + 0.075 && p[2] > k[2] - 0.005);
-    setColors(prim, (p, i) => {
-      if (!isPad(p)) return WHITE;
-      for (let k = 0; k < 3; k++) P[i * 3 + k] += N[i * 3 + k] * 0.013; // pads stand proud of the cloth
-      return pad;
-    });
-    pos.setArray(P);
+    const Q = Float32Array.from(P);
+    const k = (y) => {
+      const t = smooth(PAD_LOW + 0.01, PAD_LOW - 0.05, y);
+      const calf = y < 0.2 ? 0.34 : 0.27;
+      return 1 - t * calf + smooth(SOCK, COLLAR - 0.01, y) * 0.12;
+    };
+    for (let i = 0; i < P.length; i += 3) {
+      const y = P[i + 1];
+      if (y > PAD_LOW + 0.01) continue;
+      const side = Math.sign(P[i]);
+      let cx = 0;
+      let cz = 0;
+      let n = 0;
+      for (let j = 0; j < P.length; j += 3) {
+        if (Math.sign(P[j]) !== side || Math.abs(P[j + 1] - y) > 0.03) continue;
+        cx += P[j];
+        cz += P[j + 2];
+        n++;
+      }
+      cx /= n;
+      cz /= n;
+      Q[i] = cx + (P[i] - cx) * k(y);
+      Q[i + 2] = cz + (P[i + 2] - cz) * k(y);
+    }
+    pos.setArray(Q);
   }
 
-  // 4. blue canvas shoes, white rubber soles
+  // 3. the body: hands in fingerless wrist guards (black, the red strap at the wrist, fingers
+  //    bare); ankles in white sock over the navy collar
   {
-    const prim = primOf('Wolf3D_Outfit_Footwear');
-    const mat = prim.getMaterial();
-    const { out, size } = await neutral(mat.getBaseColorTexture(), 200);
-    mat.setBaseColorTexture(await texture('shoes', out, size)).setRoughnessFactor(0.85);
-    const canvas = srgb(0.2, 0.33, 0.6);
-    const rubber = srgb(1, 1, 0.97);
-    setColors(prim, (p) => (p[1] < 0.03 ? rubber : canvas));
-  }
-
-  // 5. fingerless wrist guards: the hand in black, a red strap at the wrist, fingers bare
-  {
-    const prim = primOf('Wolf3D_Body');
-    const wrists = [jointPos('LeftHand'), jointPos('RightHand')];
-    const knuckles = [jointPos('LeftHandMiddle1'), jointPos('RightHandMiddle1')];
+    const prim = K.primOf('Wolf3D_Body');
+    const wrists = [K.jointPos('LeftHand'), K.jointPos('RightHand')];
+    const knuckles = [K.jointPos('LeftHandMiddle1'), K.jointPos('RightHandMiddle1')];
+    const palm = Math.hypot(...knuckles[0].map((v, k) => v - wrists[0][k]));
     const guard = srgb(0.07, 0.07, 0.075);
-    const strap = srgb(0.85, 0.1, 0.1);
-    // the source tints a small skin texture with its colour factor: replace both with one skin tone
-    prim.getMaterial().setBaseColorTexture(null).setBaseColorFactor([...srgb(0.84, 0.66, 0.57), 1]).setRoughnessFactor(0.75);
-    const palm = Math.hypot(...knuckles[0].map((v, k) => v - wrists[0][k])); // wrist to knuckles
-    setColors(prim, (p) => {
+    const strap = srgb(0.7, 0.1, 0.12);
+    const sock = srgb(0.92, 0.92, 0.9);
+    const collar = srgb(0.1, 0.13, 0.27);
+    // vertex colours multiply the skin texture: lift dark gear to the colour wanted
+    const skinLin = srgb(...skinRGB.map((v) => v / 255));
+    const tint = (c) => c.map((v, k) => Math.min(1, v / Math.max(0.05, skinLin[k])));
+    console.log('rootbeer: skin', skinRGB.map(Math.round).join(','), 'sock tint', tint(sock).map((v) => v.toFixed(2)).join(','));
+    K.setColors(prim, (p) => {
+      if (p[1] < 0.4) return p[1] < COLLAR ? tint(collar) : p[1] < SOCK ? tint(sock) : [1, 1, 1];
       const d = Math.min(...wrists.map((w) => Math.hypot(p[0] - w[0], p[1] - w[1], p[2] - w[2])));
-      if (d > palm * 1.05) return WHITE; // fingers, and the ankles further down
-      return d < palm * 0.3 ? strap : guard;
+      if (d > palm * 1.05) return [1, 1, 1];
+      return tint(d < palm * 0.3 ? strap : guard);
     });
   }
 
-  // 5b. short greying hair on the scalp (the hat took the hair with it), painted through the mesh
+  // 4. navy high-top skate shoes: white rubber soles and toe band, a yellow stripe along each
+  //    side, white laces, painted through the shoe's texture
   {
-    const prim = primOf('Wolf3D_Head');
+    const prim = K.primOf('Wolf3D_Outfit_Footwear');
+    const mat = prim.getMaterial();
+    const { out, size: S } = await neutral(mat.getBaseColorTexture(), 200);
+    const foot = [K.jointPos('LeftFoot'), K.jointPos('RightFoot')];
+    const NAVY = [30, 40, 82];
+    const YEL = [228, 186, 40];
+    const WHT = [236, 236, 230];
+    paintThrough(
+      prim,
+      S,
+      () => true,
+      (x, y, z, o) => {
+        const f = foot[x >= 0 ? 0 : 1];
+        const lat = Math.abs(x - f[0]); // from the middle of the shoe
+        const g = out[o * 3] / 200;
+        let c = NAVY;
+        // the side stripe: low at the heel, sweeping up to the laces
+        const t = (z + 0.1) / 0.2;
+        const sy = 0.032 + 0.062 * Math.max(0, Math.min(1, t)) ** 1.4;
+        if (t > 0 && t < 1.02 && lat > 0.028 && Math.abs(y - sy) < 0.0075 + 0.003 * t) c = YEL;
+        if (y < 0.03 || (z > 0.17 && y < 0.04)) c = WHT; // sole and toe band
+        if (lat < 0.024 && z > 0.02 && z < 0.17 && y > 0.055 && Math.sin(z * 260) > 0.1) c = WHT; // laces
+        out.set(c.map((v) => Math.min(255, Math.round(v * (0.85 + 0.15 * g)))), o * 3);
+      },
+      0.03,
+    );
+    mat.setBaseColorTexture(await K.texture('shoes', out, S)).setMetallicRoughnessTexture(null).setMetallicFactor(0).setRoughnessFactor(0.85);
+  }
+
+  // 5. short greying hair on the scalp and grey stubble on the jaw, painted through the mesh
+  {
+    const prim = K.primOf('Wolf3D_Head');
     const mat = prim.getMaterial();
     const { data, info } = await sharp(Buffer.from(mat.getBaseColorTexture().getImage())).removeAlpha().raw().toBuffer({ resolveWithObject: true });
-    const S = info.width;
-    const P = prim.getAttribute('POSITION').getArray();
-    const uv = prim.getAttribute('TEXCOORD_0').getArray();
-    const idx = prim.getIndices().getArray();
-    const eye = primOf('EyeLeft').getAttribute('POSITION').getArray();
-    let eyeY = 0;
-    for (let i = 1; i < eye.length; i += 3) eyeY += eye[i] / (eye.length / 3);
-    // 0..1 how much hair at a point of the head: the crown, the back, and down in front of the ears
     const hair = (x, y, z) => {
       const crown = (y - (eyeY + 0.045 - Math.max(0, z) * 0.1)) / 0.012;
       const back = Math.min((-0.005 - z) / 0.012, (y - (eyeY - 0.075)) / 0.012);
       const sideburn = Math.min((0.035 - z) / 0.01, (Math.abs(x) - 0.068) / 0.006, (y - (eyeY - 0.045)) / 0.01);
       return Math.max(0, Math.min(1, Math.max(crown, back, sideburn)));
     };
-    let seed = 3;
-    const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
-    for (let t = 0; t < idx.length; t += 3) {
-      const v = [idx[t], idx[t + 1], idx[t + 2]];
-      const X = v.map((i) => P[i * 3]);
-      const Y = v.map((i) => P[i * 3 + 1]);
-      const Z = v.map((i) => P[i * 3 + 2]);
-      if (!v.some((_, k) => hair(X[k], Y[k], Z[k]) > 0)) continue;
-      const U = v.map((i) => uv[i * 2] * S);
-      const V = v.map((i) => uv[i * 2 + 1] * S);
-      const den = (V[1] - V[2]) * (U[0] - U[2]) + (U[2] - U[1]) * (V[0] - V[2]);
-      if (Math.abs(den) < 1e-9) continue;
-      for (let py = Math.floor(Math.min(...V)); py <= Math.ceil(Math.max(...V)); py++) {
-        for (let px = Math.floor(Math.min(...U)); px <= Math.ceil(Math.max(...U)); px++) {
-          const a = ((V[1] - V[2]) * (px + 0.5 - U[2]) + (U[2] - U[1]) * (py + 0.5 - V[2])) / den;
-          const b = ((V[2] - V[0]) * (px + 0.5 - U[2]) + (U[0] - U[2]) * (py + 0.5 - V[2])) / den;
-          const c = 1 - a - b;
-          if (a < -0.03 || b < -0.03 || c < -0.03 || px < 0 || py < 0 || px >= S || py >= S) continue;
-          const h = hair(a * X[0] + b * X[1] + c * X[2], a * Y[0] + b * Y[1] + c * Y[2], a * Z[0] + b * Z[1] + c * Z[2]);
-          if (h <= 0) continue;
-          const o = (py * S + px) * 3;
+    // stubble: the jaw and chin below the cheekbones, not the lips
+    const stubble = (x, y, z) => {
+      const below = (eyeY - 0.05 - y) / 0.015;
+      const front = (z + 0.01) / 0.02;
+      const lips = Math.abs(x) < 0.03 && z > 0.1 && y > eyeY - 0.085 && y < eyeY - 0.055;
+      return lips ? 0 : Math.max(0, Math.min(1, below, front));
+    };
+    paintThrough(
+      prim,
+      info.width,
+      (X, Y, Z) => [0, 1, 2].some((k) => hair(X[k], Y[k], Z[k]) > 0 || stubble(X[k], Y[k], Z[k]) > 0),
+      (x, y, z, o) => {
+        const h = hair(x, y, z);
+        const s = stubble(x, y, z);
+        if (h > 0) {
           const g = 70 + rnd() * 50; // salt and pepper
           const k = h * 0.92;
-          data[o] = data[o] * (1 - k) + g * 1.02 * k;
-          data[o + 1] = data[o + 1] * (1 - k) + g * 0.97 * k;
-          data[o + 2] = data[o + 2] * (1 - k) + g * 0.93 * k;
+          data[o * 3] = data[o * 3] * (1 - k) + g * 1.02 * k;
+          data[o * 3 + 1] = data[o * 3 + 1] * (1 - k) + g * 0.97 * k;
+          data[o * 3 + 2] = data[o * 3 + 2] * (1 - k) + g * 0.93 * k;
+        } else if (s > 0) {
+          const g = 120 + rnd() * 70;
+          const k = s * (0.22 + 0.25 * rnd());
+          for (let i = 0; i < 3; i++) data[o * 3 + i] = data[o * 3 + i] * (1 - k) + g * k;
         }
-      }
-    }
-    mat.setBaseColorTexture(await texture('head', data, S));
+      },
+      0.03,
+    );
+    mat.setBaseColorTexture(await K.texture('head', data, info.width));
   }
 
-  // 6. moustache going grey
-  primOf('Wolf3D_Beard').getMaterial().setBaseColorTexture(null).setBaseColorFactor([...srgb(0.34, 0.31, 0.29), 1]).setMetallicFactor(0).setRoughnessFactor(0.8);
+  // 6. the moustache going grey
+  K.primOf('Wolf3D_Beard').getMaterial().setBaseColorTexture(null).setBaseColorFactor([...srgb(0.4, 0.38, 0.36), 1]).setMetallicFactor(0).setRoughnessFactor(0.8);
 
-  // 7. helmet and sunglasses, skinned rigidly to the head
+  // 7. the helmet: a round black skate shell rigid on the head, with a lip at the rim, a short
+  //    brim, vents, stickers, an action camera on the front and a black chin strap
   {
-    const head = primOf('Wolf3D_Head').getAttribute('POSITION').getArray();
-    let top = -Infinity;
-    for (let i = 1; i < head.length; i += 3) top = Math.max(top, head[i]);
-    const eyeL = primOf('EyeLeft').getAttribute('POSITION').getArray();
-    let eyeY = 0;
-    let eyeZ = -Infinity;
-    for (let i = 0; i < eyeL.length; i += 3) {
-      eyeY += eyeL[i + 1] / (eyeL.length / 3);
-      eyeZ = Math.max(eyeZ, eyeL[i + 2]);
-    }
-    const headJoint = jointIndex('Head');
-    const parent = nodeOf('Wolf3D_Head').getParentNode();
-    const addRigid = (name, { pos, idx }, material) => {
-      const n = pos.length / 3;
-      const J = new Uint16Array(n * 4);
-      const W = new Float32Array(n * 4);
-      for (let i = 0; i < n; i++) {
-        J[i * 4] = headJoint;
-        W[i * 4] = 1;
-      }
-      const prim = doc
-        .createPrimitive()
-        .setAttribute('POSITION', accessor('VEC3', pos))
-        .setAttribute('NORMAL', accessor('VEC3', vertexNormals(pos, idx)))
-        .setAttribute('JOINTS_0', accessor('VEC4', J))
-        .setAttribute('WEIGHTS_0', accessor('VEC4', W))
-        .setIndices(accessor('SCALAR', idx))
-        .setMaterial(material);
-      const node = doc.createNode(name).setMesh(doc.createMesh(name).addPrimitive(prim)).setSkin(skin);
-      (parent || root.listScenes()[0]).addChild(node);
+    const C = [0, top - 0.094, 0.006];
+    const R = [0.128, 0.128, 0.147];
+    const rimY = (phi) => eyeY + 0.046 - 0.1 * ((1 - Math.cos(phi)) / 2) ** 1.2;
+    const at = (phi, theta, grow = 1) => [C[0] + R[0] * grow * Math.sin(theta) * Math.sin(phi), C[1] + R[1] * grow * Math.cos(theta), C[2] + R[2] * grow * Math.sin(theta) * Math.cos(phi)];
+    const normalAt = (phi, theta) => {
+      const p = at(phi, theta);
+      const n = [(p[0] - C[0]) / R[0] ** 2, (p[1] - C[1]) / R[1] ** 2, (p[2] - C[2]) / R[2] ** 2];
+      const l = Math.hypot(...n);
+      return n.map((v) => v / l);
     };
-
-    // Skate helmet: an ellipsoid shell over the skull, cut along a plane that sits above the
-    // brow and drops to the nape, with a short brim like a cap's.
-    const C = [0, top - 0.1, 0.008]; // centre of the skull
-    const R = [0.122, 0.132, 0.146];
-    const rimY = (z) => eyeY + 0.05 - (0.14 - z) * 0.42; // the cut plane: above the brow, down to the nape
-    const shellPoint = (phi, theta) => [C[0] + R[0] * Math.sin(theta) * Math.sin(phi), C[1] + R[1] * Math.cos(theta), C[2] + R[2] * Math.sin(theta) * Math.cos(phi)];
     const thetaMax = (phi) => {
-      let lo = 0.3;
-      let hi = Math.PI * 0.8;
+      let lo = 0.2;
+      let hi = Math.PI * 0.85;
       for (let k = 0; k < 30; k++) {
         const mid = (lo + hi) / 2;
-        const p = shellPoint(phi, mid);
-        if (p[1] > rimY(p[2])) lo = mid;
+        if (at(phi, mid)[1] > rimY(phi)) lo = mid;
         else hi = mid;
       }
       return lo;
     };
-    const shell = grid(10, 28, (u, v) => {
+    const shell = grid(12, 36, (u, v) => {
       const phi = u * Math.PI * 2;
-      return shellPoint(phi, 0.001 + v * (thetaMax(phi) - 0.001));
+      return at(phi, 0.001 + v * (thetaMax(phi) - 0.001));
     }, true);
-    const brim = grid(1, 10, (u, v) => {
-      const phi = (u - 0.5) * 1.35; // about 39 degrees either side of straight ahead
-      const p = shellPoint(phi, thetaMax(phi));
-      const reach = 0.04 * Math.cos((u - 0.5) * Math.PI) * v;
-      return [p[0] + Math.sin(phi) * reach, p[1] - reach * 0.3, p[2] + Math.cos(phi) * reach];
+    const lip = grid(1, 36, (u, v) => {
+      const phi = u * Math.PI * 2;
+      const p = at(phi, thetaMax(phi));
+      const k = 1 - v * 0.13;
+      return [C[0] + (p[0] - C[0]) * k, p[1] + v * 0.004, C[2] + (p[2] - C[2]) * k];
     });
-    const helmetMat = doc.createMaterial('helmet').setBaseColorFactor([...srgb(0.075, 0.09, 0.13), 1]).setRoughnessFactor(0.55).setMetallicFactor(0).setDoubleSided(true);
-    addRigid('Helmet', merge([shell, brim]), helmetMat);
+    // a short visor lip over the brow
+    const brim = grid(1, 12, (u, v) => {
+      const phi = (u - 0.5) * 1.2;
+      const p = at(phi, thetaMax(phi));
+      const reach = 0.026 * Math.cos((u - 0.5) * Math.PI) * v;
+      return [p[0] + Math.sin(phi) * reach, p[1] - reach * 0.25, p[2] + Math.cos(phi) * reach];
+    });
+    addGear(merge([shell, lip, brim]), 'Head', [0.045, 0.048, 0.055]);
 
-    // Wrap-around sunglasses: one curved band across the eyes, notched for the nose, and two arms.
+    // vents (dark ovals) and stickers (bright patches, some with a second colour in the middle)
+    const add = (g, c) => addGear(g, 'Head', c);
+    const patch = (phi0, theta0, a, b, grow, square = 0) =>
+      grid(1, 16, (u, v) => {
+        const ang = u * Math.PI * 2;
+        // a rounded square when `square` > 0
+        const sq = 1 + square * (Math.max(Math.abs(Math.cos(ang)), Math.abs(Math.sin(ang))) ** -1 - 1);
+        return at(phi0 + (v * sq * b * Math.sin(ang)) / (R[0] * Math.sin(theta0)), theta0 + (v * sq * a * Math.cos(ang)) / R[1], grow);
+      }, true);
+    for (const s of [1, -1]) {
+      add(patch(s * 0.42, 0.62, 0.011, 0.009, 1.008), [0.012, 0.012, 0.014]);
+      add(patch(s * 0.35, 0.26, 0.012, 0.009, 1.008), [0.012, 0.012, 0.014]);
+      add(patch(Math.PI + s * 0.45, 0.8, 0.011, 0.009, 1.008), [0.012, 0.012, 0.014]);
+    }
+    const sticker = (phi, theta, a, b, c1, c2, square = 0) => {
+      add(patch(phi, theta, a, b, 1.01, square), c1);
+      if (c2) add(patch(phi, theta, a * 0.55, b * 0.55, 1.013, square), c2);
+    };
+    // the wearer's left side (+x, phi > 0)
+    sticker(1.25, 0.95, 0.016, 0.022, [0.92, 0.92, 0.9], [0.12, 0.3, 0.75], 0.8);
+    sticker(1.75, 0.62, 0.013, 0.013, [0.85, 0.15, 0.15], [0.95, 0.95, 0.92]);
+    sticker(0.9, 0.5, 0.01, 0.016, [0.98, 0.82, 0.12], null, 0.7);
+    sticker(2.25, 1.05, 0.012, 0.012, [0.2, 0.65, 0.35], [0.95, 0.95, 0.92]);
+    // his right side
+    sticker(-1.2, 0.9, 0.014, 0.024, [0.95, 0.95, 0.92], [0.85, 0.15, 0.2], 0.85);
+    sticker(-1.8, 0.55, 0.013, 0.013, [0.15, 0.4, 0.85], [0.98, 0.82, 0.12]);
+    sticker(-0.85, 0.42, 0.012, 0.012, [0.95, 0.5, 0.12], null);
+    sticker(-2.3, 1.0, 0.011, 0.017, [0.6, 0.25, 0.7], null, 0.7);
+    // the back
+    sticker(Math.PI - 0.38, 0.72, 0.015, 0.015, [0.98, 0.84, 0.1], [0.15, 0.15, 0.15]);
+    sticker(Math.PI + 0.3, 0.6, 0.012, 0.018, [0.2, 0.45, 0.9], [0.95, 0.95, 0.92], 0.8);
+    sticker(Math.PI + 0.05, 1.08, 0.01, 0.026, [0.92, 0.92, 0.9], null, 0.9);
+    // the front, either side of the camera
+    sticker(0.5, 0.95, 0.011, 0.015, [0.95, 0.95, 0.92], [0.1, 0.1, 0.1], 0.8);
+    sticker(-0.45, 0.88, 0.012, 0.02, [0.95, 0.95, 0.92], [0.15, 0.35, 0.8], 0.85);
+    // a few more, crowding the sides as on a well-used lid
+    sticker(1.45, 0.38, 0.012, 0.016, [0.1, 0.7, 0.85], null, 0.6);
+    sticker(2.0, 0.85, 0.011, 0.011, [0.98, 0.95, 0.9], [0.9, 0.3, 0.1]);
+    sticker(-1.5, 0.35, 0.013, 0.013, [0.9, 0.2, 0.5], [0.98, 0.95, 0.9]);
+    sticker(-2.05, 0.8, 0.012, 0.018, [0.98, 0.82, 0.12], [0.1, 0.1, 0.1], 0.8);
+    sticker(Math.PI - 0.1, 0.35, 0.012, 0.012, [0.85, 0.15, 0.15], null);
+
+    // the action camera: a small black box on a mount at the front of the crown, lens forward
+    {
+      const th = 0.6;
+      const base = at(0, th);
+      const n = normalAt(0, th);
+      const fwd = [0, 0, 1];
+      const up = [0, 1, 0];
+      const place = (g, o) => {
+        for (let i = 0; i < g.pos.length; i += 3) for (let k = 0; k < 3; k++) g.pos[i + k] += o[k];
+        return g;
+      };
+      const mount = place(blob([0, 0, 0], [0.014, 0.004, 0.016], 0.5, 4), base.map((v, k) => v + n[k] * 0.003));
+      const cpos = base.map((v, k) => v + n[k] * 0.006 + up[k] * 0.017 + fwd[k] * 0.004);
+      const body = place(blob([0, 0, 0], [0.02, 0.016, 0.014], 0.35, 4), cpos);
+      const lens = place(blob([0, 0, 0], [0.0075, 0.0075, 0.004], 0.9, 4), cpos.map((v, k) => v + fwd[k] * 0.014 + [0.006, 0.002, 0][k]));
+      const glass = place(blob([0, 0, 0], [0.005, 0.005, 0.0015], 0.9, 3), cpos.map((v, k) => v + fwd[k] * 0.018 + [0.006, 0.002, 0][k]));
+      add(mount, [0.05, 0.05, 0.055]);
+      add(body, [0.03, 0.03, 0.034]);
+      add(lens, [0.22, 0.22, 0.24]);
+      add(glass, [0.02, 0.03, 0.06]);
+    }
+
+    // the black chin strap: in front of and behind each ear, meeting below it, under the chin
+    const head = surfaceOf(K.primOf('Wolf3D_Head'), 0.01);
+    const strapParts = [];
+    const onHead = (guides) => {
+      const pts = [];
+      for (let i = 0; i < guides.length - 1; i++) {
+        for (let t = 0; t < 1; t += 0.1) pts.push(guides[i].map((v, k) => v + (guides[i + 1][k] - v) * t));
+      }
+      pts.push(guides[guides.length - 1]);
+      let o = pts.map((p) => head(p));
+      for (let pass = 0; pass < 3; pass++) {
+        o = o.map((q, i) => {
+          if (i === 0 || i === o.length - 1) return q;
+          const avg = (f) => [0, 1, 2].map((k) => (f(o[i - 1])[k] + 2 * f(q)[k] + f(o[i + 1])[k]) / 4);
+          return { p: avg((w) => w.p), n: avg((w) => w.n) };
+        });
+      }
+      return ribbon(o.map((q) => q.p), o.map((q) => q.n.map((v, _, a) => v / Math.hypot(...a))), 0.012, 0.005);
+    };
+    for (const s of [1, -1]) {
+      const below = [s * 0.07, eyeY - 0.06, 0.03];
+      strapParts.push(onHead([[s * 0.076, eyeY + 0.02, 0.05], [s * 0.072, eyeY - 0.02, 0.045], below]));
+      strapParts.push(onHead([[s * 0.078, eyeY + 0.01, -0.035], [s * 0.074, eyeY - 0.04, -0.005], below]));
+      strapParts.push(onHead([below, [s * 0.055, eyeY - 0.09, 0.06], [s * 0.03, eyeY - 0.112, 0.088], [0, eyeY - 0.118, 0.092]]));
+    }
+    addGear(merge(strapParts), 'Head', [0.05, 0.05, 0.055]);
+
+    // wrap-around sunglasses: one curved band across the eyes and two arms
     const lensPoint = (phi, y) => [0.086 * Math.sin(phi), y, eyeZ - 0.074 + 0.094 * Math.cos(phi)];
     const span = 0.98;
-    const eyePhi = 0.36; // where the eyes sit on that curve
-    const lens = grid(4, 24, (u, v) => {
+    const eyePhi = 0.36;
+    const band = grid(4, 24, (u, v) => {
       const phi = (u - 0.5) * 2 * span;
-      // each lens is tallest over its eye; the frame narrows over the nose and toward the temples
       const over = Math.exp(-(((Math.abs(phi) - eyePhi) / 0.34) ** 2));
       const high = eyeY + 0.012 + 0.008 * over;
       const low = eyeY - 0.006 - 0.02 * over;
       return lensPoint(phi, high + (low - high) * v);
     });
-    const arm = (side) =>
+    const armOf = (side) =>
       grid(1, 4, (u, v) => {
         const a = lensPoint(side * span, eyeY + 0.014 - v * 0.007);
         return [a[0] + side * 0.016 * u, a[1] + 0.004 * u, a[2] - 0.075 * u];
       }, side > 0);
-    const glassMat = doc.createMaterial('sunglasses').setBaseColorFactor([...srgb(0.03, 0.03, 0.035), 1]).setRoughnessFactor(0.22).setMetallicFactor(0.4).setDoubleSided(true);
-    addRigid('Sunglasses', merge([lens, arm(1), arm(-1)]), glassMat);
+    addGear(merge([band, armOf(1), armOf(-1)]), 'Head', [0.03, 0.03, 0.035]);
   }
+
+  // 8. the XR logo: a patch laid over the T-shirt's chest (wider than the centre strip the
+  //    coat's mirrored halves allow), every vertex dropped onto the cloth under it, so it
+  //    follows the chest; skinned like the cloth beneath. Cut out by its alpha.
+  {
+    const tee = K.primOf('Wolf3D_Outfit_Top');
+    const W = 0.235;
+    const H = (W * 94) / 240;
+    const cy = 1.39;
+    const uv = [];
+    const pts = grid(6, 16, (u, v) => {
+      const x = (u - 0.5) * W;
+      const y = cy + (0.5 - v) * H;
+      uv.push(u, v);
+      // the frontmost cloth within a centimetre, so the patch never sinks into a fold
+      let near = Infinity;
+      for (const [dx, dy] of [[0, 0], [0.01, 0], [-0.01, 0], [0, 0.01], [0, -0.01]]) near = Math.min(near, rayHit(tee, [x + dx, y + dy, 0.5], [0, 0, -1]));
+      return [x, y, 0.5 - near + 0.004];
+    });
+    const { data } = await sharp(Buffer.from(logoSvg())).resize(LW, LH).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+    const tex = doc.createTexture('xr').setMimeType('image/png').setImage(await sharp(data, { raw: { width: LW, height: LH, channels: 4 } }).png().toBuffer());
+    const m = K.material('xr', [1, 1, 1], { rough: 0.85 }).setBaseColorTexture(tex).setAlphaMode('MASK').setAlphaCutoff(0.5);
+    K.addLike('ChestLogo', { ...pts, uv }, m, 'Wolf3D_Outfit_Top');
+  }
+
+  // 9. knee pads: hard black caps rigid on the shins, over the painted sleeves
+  {
+    const P = K.primOf('Wolf3D_Outfit_Bottom').getAttribute('POSITION').getArray();
+    for (const side of ['Left', 'Right']) {
+      const k = K.jointPos(side + 'Leg');
+      let front = -Infinity;
+      for (let i = 0; i < P.length; i += 3) if (Math.abs(P[i] - k[0]) < 0.05 && Math.abs(P[i + 1] - k[1]) < 0.05) front = Math.max(front, P[i + 2]);
+      addGear(blob([k[0], k[1] - 0.012, front - 0.012], [0.072, 0.09, 0.04], 0.72), side + 'Leg', [0.06, 0.06, 0.065]);
+    }
+  }
+
+  // 10. elbow pads: hard caps on the point of each elbow, over the painted pad sleeves
+  {
+    const T = K.primOf('Wolf3D_Outfit_Top').getAttribute('POSITION').getArray();
+    for (const side of ['Left', 'Right']) {
+      const e = K.jointPos(side + 'ForeArm');
+      const h = K.jointPos(side + 'Hand');
+      const ax = h.map((v, k) => v - e[k]);
+      const al = Math.hypot(...ax);
+      const up = ax.map((v) => v / al);
+      let bk = [0, 0, -1].map((v, k) => v - -up[2] * up[k]);
+      const bl = Math.hypot(...bk);
+      bk = bk.map((v) => v / bl);
+      const across = [up[1] * bk[2] - up[2] * bk[1], up[2] * bk[0] - up[0] * bk[2], up[0] * bk[1] - up[1] * bk[0]];
+      let depth = 0;
+      for (let i = 0; i < T.length; i += 3) {
+        const d = [T[i] - e[0], T[i + 1] - e[1], T[i + 2] - e[2]];
+        if (Math.abs(d[0] * up[0] + d[1] * up[1] + d[2] * up[2]) > 0.03) continue;
+        if (Math.hypot(...d) > 0.12) continue;
+        depth = Math.max(depth, d[0] * bk[0] + d[1] * bk[1] + d[2] * bk[2]);
+      }
+      const c = e.map((v, k) => v + up[k] * 0.012 + bk[k] * (depth - 0.008));
+      const cap = blob([0, 0, 0], [0.044, 0.064, 0.026], 0.72);
+      const pos = [];
+      for (let i = 0; i < cap.pos.length; i += 3) {
+        const [x, y, z] = [cap.pos[i], cap.pos[i + 1], cap.pos[i + 2]];
+        for (let k = 0; k < 3; k++) pos.push(c[k] + across[k] * x + up[k] * y + bk[k] * z);
+      }
+      addGear({ pos, idx: cap.idx }, side + 'ForeArm', [0.06, 0.06, 0.065]);
+    }
+  }
+
+  // every node here shares the Head mesh's parent and transform (the identity for this model)
+  K.addRigidParts('Gear', gear, K.material('gear', [1, 1, 1], { rough: 0.42 }), 'Wolf3D_Head');
 }

@@ -6,7 +6,7 @@
 // capped at 1K WebP and unused data is pruned.
 //
 // A rider can name a `restyle(doc)` step that changes the model before it is packed:
-// "rootbeer" is the Ready Player Me character re-dressed as the owner (tools/rider_rootbeer.mjs);
+// "rootbeer" is the Ready Player Me character re-dressed as the owner from a photo (tools/rider_rootbeer.mjs);
 // "bolt" is Mixamo's X Bot (Xbot.glb) repainted, "ranger" the Ready Player Me character and
 // "pixie" Michelle re-dressed, "howlau" the Ready Player Me character in a friend's kit from a
 // photo (tools/rider_<name>.mjs; shared helpers in tools/rider_kit.mjs).
