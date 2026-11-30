@@ -1,6 +1,7 @@
 // DOM heads-up display + menus.
 
 import { RUT_SAFE, V_PUSHBACK } from './rider/physics.js';
+import { LOW, MID } from './health.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -10,7 +11,9 @@ export class Hud {
       hud: $('hud'), spd: $('spd'), unit: $('unit'), batt: $('batt'), battPct: $('battPct'), dist: $('dist'), top: $('top'), warn: $('warn'),
       lean: $('leanDot'), hint: $('hint'), fps: $('fps'), menu: $('menu'), loading: $('loading'), loadBar: $('loadBar'), loadText: $('loadText'), loadDetail: $('loadDetail'), retry: $('retry'), air: $('air'),
       fade: $('fade'), sticks: [$('stickL'), $('stickR')], menuSub: $('menuSub'),
+      hp: $('hp'), hpFill: $('hpFill'), hpPct: $('hpPct'), hpDmg: $('hpDmg'),
     };
+    this.crashDamage = 0; // the last fall's health damage, added to the crash line ('Hard landing  -23')
     this.metric = false;
     try {
       this.metric = localStorage.getItem('tf-units') === 'metric';
@@ -98,6 +101,35 @@ export class Hud {
     if (this.bestPending && (sim.crashed || v < this.top - 0.45)) this._commitBest();
   }
 
+  // --- health (health.js): the meter under the battery, a pulse and a floating '-18' on each fall
+  /** ?health=off: no meter. */
+  healthOff(off) {
+    this.el.hp.hidden = off;
+  }
+  /** Every frame: the meter's fill, percent and colour (green, amber under MID, red and a slow pulse under LOW). */
+  health(h) {
+    const e = this.el;
+    this.set('hp', h.shown, (v) => {
+      e.hpFill.style.width = v + '%';
+      e.hpPct.textContent = v + '%';
+      e.hp.classList.toggle('mid', v < MID && v >= LOW);
+      e.hp.classList.toggle('low', v < LOW);
+    });
+  }
+  /** A fall cost `damage` points: the meter pulses once and the number floats up beside it for about 1.2 s. */
+  hurt(damage) {
+    this.crashDamage = damage;
+    if (!(damage > 0)) return;
+    const e = this.el;
+    e.hpDmg.textContent = '\u2212' + damage;
+    for (const el of [e.hp, e.hpDmg]) {
+      el.classList.remove('hit');
+      void el.offsetWidth; // (restart the animation)
+      el.classList.add('hit');
+    }
+    this.warnText = null; // (the crash line picks up the number)
+  }
+
   /** Brief centre-screen note ("Bonk!", "0.7 s air"). */
   toast(text, ms = 1100) {
     if (performance.now() < (this.sayUntil || 0)) return; // a spoken line's subtitle is showing: let it finish
@@ -157,8 +189,9 @@ export class Hud {
 
     let warn = '';
     let bad = false;
+    if (!sim.crashed && this.crashDamage && !sim.crashCause) this.crashDamage = 0;
     if (sim.crashed) {
-      warn = { nosedive: 'Nosedive — you out-leaned the motor', tree: 'Tree.', rock: 'Clipped an obstacle', landing: 'Hard landing', sideways: 'Landed sideways', rut: 'Rutted! Slow down and ride one groove', water: 'Splash!', cabin: 'Somebody lives there', sign: 'That sign was the warning', landmark: 'That was built to last', brush: 'Swallowed by the bushes', wobble: 'Speed wobble — you held it on' }[sim.crashCause] || 'Wipe-out';
+      warn = ({ nosedive: 'Nosedive — you out-leaned the motor', tree: 'Tree.', rock: 'Clipped an obstacle', landing: 'Hard landing', sideways: 'Landed sideways', rut: 'Rutted! Slow down and ride one groove', water: 'Splash!', cabin: 'Somebody lives there', sign: 'That sign was the warning', landmark: 'That was built to last', brush: 'Swallowed by the bushes', wobble: 'Speed wobble — you held it on' }[sim.crashCause] || 'Wipe-out') + (this.crashDamage > 0 ? '  \u2212' + this.crashDamage : '');
       bad = true;
     } else if (sim.speedWobble > 0) {
       warn = 'Wobble: ease off!'; // (a glancing rock above 22 mph: physics.js "Consequence")
