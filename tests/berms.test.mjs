@@ -11,6 +11,7 @@ import {
   surfaceHeight, trailAhead, trailBends, trailBerms, trailBridges, trailCurvature, trailDrops, trailDX, trailHeight, trailLandmarks, trailLength, trailObstacles, trailPlaces, trailPumps, trailSigns, trailX, treeDensity, tutorialSigns, waterAt,
 } from '../src/world/land.js';
 import { wrapAngle } from '../src/util.js';
+import { brushZone } from '../src/world/brushplan.js';
 import { autopilotSteer, autopilotThrottle, cruise, DT } from './helpers.mjs';
 
 const END = 31200; // sixty places: seven mountains (three more of their slots are Sidewinders), and so seven pump tracks
@@ -50,7 +51,7 @@ test('berms stand on a good share of the real corners, never on a mountain or be
   let s = 200;
   while (s < END) {
     const k = trailCurvature(s);
-    if (k > 1 / 22 && !onMountain(s) && !inPump(s) && !inLongSteep(s, 0)) { // (a long steep has the tread to itself: no berms)
+    if (k > 1 / 22 && !onMountain(s) && !inPump(s) && !inLongSteep(s, 0) && !brushZone(s, 30)) { // (a long steep or a brush run has the tread to itself: no berms)
       tight++;
       if (Math.abs(bermStrength(s)) > 0.2) tightWith++;
     }

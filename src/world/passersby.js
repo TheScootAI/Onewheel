@@ -49,7 +49,7 @@ const DESPAWN_FAR = 320; // m of trail away, whichever way: removed whatever it 
 const SPAWN_AHEAD = 140; // m of trail up the trail for oncoming and going-our-way groups
 const SPAWN_BEHIND = 85; // m of trail behind for overtakers
 const SPAWN_GROUND = 75; // m on the ground from every rider at least (switchback legs pass close)
-const BRUSH_HOLD = 700; // m of trail parameter either side of a brush run (world/brushplan.js) in which no encounter begins
+const BRUSH_HOLD = [320, 700]; // m of trail parameter before a brush run (world/brushplan.js) in which no oncoming encounter begins, and no other (one caught up with or overtaking can take a minute to pass)
 const PATH_CHECK = 260; // m of the way an encounter will go that must be dry and bridge-free
 export const CLEAR = 1.5; // m of d kept from anyone it is passing (RIDER_SPACE plus a margin)
 const MEET_TIME = 3; // s ahead (or behind, if they are closing) that someone counts as being met
@@ -473,8 +473,9 @@ export class Passersby {
       while (!far(s) && tries++ < 12) s = trailWalk(s, (behind ? -1 : 1) * pdir * 20);
       if (!far(s)) return null;
       if (s < this.start) return null;
-      // nobody is met in a brush run (no room to pass) nor on the way to one: whoever is met then has gone by before it
-      if (brushZone(p.s, BRUSH_HOLD) || brushZone(s, BRUSH_HOLD)) return null;
+      // nobody is met in a brush run (no room to pass) nor on the way to one, BRUSH_HOLD ahead: whoever is met then has gone by before it
+      const hold = mode === 'oncoming' ? BRUSH_HOLD[0] : BRUSH_HOLD[1];
+      if (brushZone(p.s + (pdir * hold) / 2, hold / 2) || brushZone(s, 40)) return null; // (one behind the player is no matter, unless it starts in it)
       // the way it will go must be dry and have no bridge: from where it starts, past the player, to beyond
       if (!this._pathOk(s, dir)) return null;
     }

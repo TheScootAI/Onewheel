@@ -26,20 +26,26 @@ const CULL_SLACK = (0.5 * Math.PI) / 180; // float error and wind
 const FOV_TO_TURN = Math.PI / 180; // a degree of extra field of view counts as a degree of turn: the wide axis grows faster than the vertical one
 const CULL_TURN_SIN = Math.sin(CULL_TURN);
 const CULL_MOVE = 1.5;
+const BRUSH_LOD0 = 0.75; // the brush prototype's full mesh hands over this much sooner than other bushes'
 
 // A brush run's rows of bushes (see Forest._brushRun), nearest the tread first. `edge`: metres from
 // the centre line to where its leaves begin (the stem stands back by the crown's reach); `step`: m of
-// trail parameter between one and the next; `keep`: the share kept; `scale` of the prototype
-// (bushB is 1.7 m tall, so 0.72 to 0.85 is 1.2 to 1.45 m: chest high; bushA 2.3 m).
+// trail parameter between one and the next (every other row starts half a step on); `keep`: the
+// share kept; `scale` of the `brush` prototype (1.4 m tall: 0.88 to 1.02 is 1.23 to 1.43 m, chest
+// high; the rows behind stand a little taller, so what is beyond is hidden too).
 const BRUSH_ROWS = [
-  { proto: 'bushB', edge: BRUSH_EDGE, step: 1.0, keep: 1, scale: [0.72, 0.85], jitter: 0.25 },
-  { proto: 'bushB', edge: 2.1, step: 1.5, keep: 0.9, scale: [0.75, 0.95], jitter: 0.5 },
-  { proto: 'bushA', edge: 3.3, step: 2.3, keep: 0.8, scale: [0.52, 0.62], jitter: 0.7 },
+  { edge: BRUSH_EDGE, step: 0.9, keep: 1, scale: [0.88, 1.02], jitter: 0.2 },
+  { edge: 1.8, step: 1.2, keep: 1, scale: [0.92, 1.1], jitter: 0.35 },
+  { edge: 3.0, step: 1.7, keep: 0.95, scale: [0.95, 1.2], jitter: 0.6 },
+  { edge: 4.6, step: 2.2, keep: 0.85, scale: [1.0, 1.3], jitter: 0.8 },
+  { edge: 6.0, step: 2.6, keep: 0.7, scale: [1.0, 1.35], jitter: 0.8 },
 ];
-// Low: sparser behind the wall, which stays whole
+// Low: as thick at the tread (the wall is the point), sparser behind it
 const BRUSH_ROWS_LOW = [
-  { ...BRUSH_ROWS[0], step: 1.2 },
-  { ...BRUSH_ROWS[1], step: 2.0, keep: 0.8 },
+  { ...BRUSH_ROWS[0], step: 1.0 },
+  { ...BRUSH_ROWS[1], step: 1.5 },
+  { ...BRUSH_ROWS[2], step: 2.4, keep: 0.85 },
+  { ...BRUSH_ROWS[3], step: 3.2, keep: 0.7 },
 ];
 
 function pick(rng, list) {
@@ -78,7 +84,7 @@ export class Forest {
     const band = quality.lodBand;
     protos.forEach((p) => {
       const f = clamp(p.height / 16, 0.45, 1); // small plants hand over to impostors sooner
-      p.lod0 = quality.lod0 * f;
+      p.lod0 = quality.lod0 * f * (p.name === 'brush' ? BRUSH_LOD0 : 1); // (a brush run's bushes stand by the thousand: the full mesh only close by)
       p.lod1 = quality.lod1 * f; // impostor fully in by here
       // the full mesh dithers into the mid LOD across band0 (a hard swap of a near tree's
       // leaves was the biggest single pop the meter found), the mid LOD into the impostor across band
@@ -425,14 +431,15 @@ export class Forest {
     const rows = this.q.treeDensity < 0.55 ? BRUSH_ROWS_LOW : BRUSH_ROWS;
     for (let r = 0; r < rows.length; r++) {
       const row = rows[r];
-      const p = this.protos[B[row.proto]];
+      const pi = B.brush;
+      const p = this.protos[pi];
       const reach = p.crownRadius * 0.55; // how far in from its stem a bush's leaves come (as the clear rule above)
       const k0 = Math.ceil((Math.max(zone.ra, z0 - BRUSH_WIDTH - 2) - 0) / row.step);
       const k1 = Math.floor(Math.min(zone.rb, z0 + CELL + BRUSH_WIDTH + 2) / row.step);
       for (let k = k0; k <= k1; k++) {
         for (const side of [-1, 1]) {
           const h = (n) => hash2i(k * 8 + r * 2 + (side > 0 ? 1 : 0), n, 70117) / 4294967296;
-          const s = (k + (h(1) - 0.5) * 0.6) * row.step;
+          const s = (k + 0.5 * (r % 2) + (h(1) - 0.5) * 0.6) * row.step;
           const w = brushStrength(s);
           if (w <= 0 || h(2) > w * row.keep) continue; // (thinning in over the ramps at each end)
           const scale = row.scale[0] + h(3) * (row.scale[1] - row.scale[0]);
@@ -445,7 +452,7 @@ export class Forest {
           if (x < x0 || x >= x0 + CELL || z < z0 || z >= z0 + CELL) continue;
           // (inside a bend the centre line can come nearer than it is at s: never on the tread)
           if (Math.abs(nearestTrail(x, z, _nt).d) < BRUSH_EDGE - 0.3 + reach * sc * 0.5) continue;
-          trees.push({ x, y: groundHeight(x, z) - 0.08 * sc, z, rot: h(5) * Math.PI * 2, scale: sc, pi: B[row.proto], tint: 0.72 + h(6) * 0.5, hue: h(7) });
+          trees.push({ x, y: groundHeight(x, z) - 0.08 * sc, z, rot: h(5) * Math.PI * 2, scale: sc, pi, tint: 0.72 + h(6) * 0.5, hue: h(7) });
         }
       }
     }
