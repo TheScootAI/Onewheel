@@ -283,9 +283,18 @@ export const RUT_ALIGN = 3.5; // 1/s: how fast the floor of a groove turns a fre
 // RUT_STACK (they fade at RUT_DECAY per second), throws the rider: a wipe-out, cause 'rut'. At RUT_BAIL
 // on a 12 cm ridge that is about 18 degrees across at 12 mph, 13 at 15 mph, 10 at 20 mph; at 10 mph it
 // takes 37. A sim with `rutFalls` false (the friends) is rocked but never thrown.
+// Going INTO a rut is a fall (the owner: "The rutty section looks good, but that is where if I go into the
+// rut that should cause me to fall."): a crossing whose wheel went up a real wall (RUT_CROSS_CLIMB), with the
+// nose at least RUT_CROSS_SIN across the groove's line (about 10 degrees), at RUT_CROSS_V (7.8 mph) or more
+// at any moment on the way up, throws the rider whatever its kick: it does not need the speed that kick
+// asks for. A wheel thrown off a wall clean across the strip counts too (the climb ends where the ruts do).
+// Following a groove (the nose within a few degrees of its line) and shallower lines cost the kick only.
 export const RUT_SAFE = 3.4; // m/s (7.6 mph): slower than this a crossing does nothing ...
 export const RUT_HARD = 5.4; // ... and from this (12 mph) it counts in full
 const RUT_CLIMB = 0.02; // m/s: the rate the surface under the wheel must rise (or fall) to count as climbing (or past the crest)
+export const RUT_CROSS_V = 3.5; // m/s (7.8 mph): from this speed (just over RUT_SAFE) a wall climbed across the groove throws the rider ...
+export const RUT_CROSS_SIN = 0.17; // ... with the nose this far across its line (sine; 9.8 degrees) ...
+export const RUT_CROSS_CLIMB = 0.06; // ... up a wall of this height (m): the grooves are 6 to 16 cm deep
 export const RUT_KICK_MIN = 0.02; // m^2/s: smaller crossings are not felt
 export const RUT_BAIL = 0.2; // one crossing this hard throws the rider
 export const RUT_STACK = 0.32; // ... and so do kicks piling up to this
@@ -530,6 +539,7 @@ export class BoardSim {
     this.rutH = 0; // m: the ruts' height under the wheel last step
     this.rutUp = false; // the wheel is climbing over a ridge: since rutBase, up to rutPeak, at most rutVa across the groove's line
     this.rutBase = this.rutPeak = this.rutVa = 0;
+    this.rutSp = this.rutSin = 0; // ...the fastest it went and the widest the nose was across the groove's line (sine) on the way up
     this.rutSide = 0; // +1: crossing toward board +X (the side the rider is rocked toward)
     this.rutTurn = 0; // the sign of the nose's angle off the groove's line, during that climb
     this.rutStress = 0; // kicks piling up (RUT_STACK), fading at RUT_DECAY
@@ -614,6 +624,13 @@ export class BoardSim {
     const rate = (rh - this.rutH) / dt;
     this.rutH = rh;
     if (_g.r <= 0) {
+      // (thrown clear across the strip off a wall: the climb ends where the ruts do)
+      if (this.rutUp && this._rutCrossed()) {
+        this.rutUp = false;
+        this.rutKick = Math.max(this.rutKick, RUT_BAIL);
+        this.crash('rut');
+        return;
+      }
       this.rutUp = false;
       return;
     }
@@ -622,6 +639,7 @@ export class BoardSim {
       this.rutBase = rh - rate * dt;
       this.rutPeak = rh;
       this.rutVa = 0;
+      this.rutSp = this.rutSin = 0;
     }
     if (!this.rutUp) return;
     this.rutPeak = Math.max(this.rutPeak, rh);
@@ -630,6 +648,8 @@ export class BoardSim {
     if (e > Math.PI / 2) e -= Math.PI;
     else if (e < -Math.PI / 2) e += Math.PI;
     const va = Math.abs(this.v * Math.sin(e));
+    this.rutSp = Math.max(this.rutSp, Math.abs(this.v));
+    this.rutSin = Math.max(this.rutSin, Math.abs(Math.sin(e)));
     if (va >= this.rutVa) {
       this.rutVa = va;
       this.rutTurn = Math.sign(e);
@@ -639,7 +659,8 @@ export class BoardSim {
     // past the crest: score the crossing
     this.rutUp = false;
     const kick = this.rutVa * (this.rutPeak - this.rutBase) * smoothstep(RUT_SAFE, RUT_HARD, speed);
-    if (kick < RUT_KICK_MIN) return;
+    const crossed = this._rutCrossed();
+    if (kick < RUT_KICK_MIN && !crossed) return;
     this.rutKick = kick;
     this.rutStress += kick;
     if (this.swA === 0 && RUT_WOB * kick >= this.wob) {
@@ -651,7 +672,12 @@ export class BoardSim {
     this.yaw = wrapAngle(this.yaw - this.rutTurn * RUT_YAW * kick);
     this.v *= 1 - Math.min(0.5, RUT_SCRUB * kick);
     if (this.onRut) this.onRut(kick);
-    if (this.rutFalls && (kick > RUT_BAIL || this.rutStress > RUT_STACK)) this.crash('rut');
+    if (this.rutFalls && (crossed || kick > RUT_BAIL || this.rutStress > RUT_STACK)) this.crash('rut');
+  }
+
+  /** The climb just made was a crossing hard enough to throw the rider (RUT_CROSS_*; never a friend). */
+  _rutCrossed() {
+    return this.rutFalls && this.rutSp >= RUT_CROSS_V && this.rutSin >= RUT_CROSS_SIN && this.rutPeak - this.rutBase >= RUT_CROSS_CLIMB;
   }
 
   crash(cause) {

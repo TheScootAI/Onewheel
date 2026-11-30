@@ -14,7 +14,7 @@ The short steep drops (`docs/features/steep-drops.md`) are untouched: 26 in 31 k
 2447, 3253... (the test pins them).
 
 Code: `land.js` `trailLongSteeps` / `trailLongSigns` / `trailRutSections` / `rutAhead` / `rutHeight` /
-`inLongSteep` / `longCut`, `physics.js` "Ruts" (`RUT_PULL`, `RUT_ALIGN`, `RUT_SAFE`, `RUT_BAIL`, ...,
+`inLongSteep` / `longCut`, `physics.js` "Ruts" (`RUT_PULL`, `RUT_ALIGN`, `RUT_SAFE`, `RUT_BAIL`, `RUT_CROSS_V` / `_SIN` / `_CLIMB`, ...,
 `rutSpeed`, `RUT_HOLD`), `world/ruts.js`, `world/signs.js` (LONG STEEP); tests
 `tests/longsteep.test.mjs`, `tests/ruts.test.mjs`.
 
@@ -136,13 +136,40 @@ Code: `land.js` `trailLongSteeps` / `trailLongSigns` / `trailRutSections` / `rut
   toast and the HUD's "Rutted! Slow down and ride one groove". Riding faster than 8 mph in ruts the HUD
   says "Ruts: slow down, pick a line". Riding switch is the same (the angle is taken either way along
   the groove); the verdict does not depend on the time step (a rate, and one score per crest).
+- **Going INTO a rut is a fall** (2026-11-30; the owner, of the rut sections: "The rutty section looks good,
+  but that is where if I go into the rut that should cause me to fall."). The kick alone threw a rider
+  only at a hard angle and speed, so crossing a groove at an ordinary pace just rocked or slowed.
+  Now a crossing is also a throw (cause `rut`, damage by speed as for any rut fall) when the climb was
+  over a real wall and across the groove, at ordinary speed, whatever its kick: on the way up the wheel
+  went at least `RUT_CROSS_V` 3.5 m/s (7.8 mph), the nose got at least `RUT_CROSS_SIN` 0.17 across
+  the groove's line (9.8 degrees) and the wall was at least `RUT_CROSS_CLIMB` 0.06 m. The speed and
+  angle are the largest on the way up (a wheel slows and is turned back down climbing a wall, so
+  the crest's own values undercount). A wheel thrown off a wall clean across the strip counts too (the
+  climb is scored where the ruts end, `_rutCrossed`). The kick, its rock, `RUT_BAIL` and `RUT_STACK` are
+  unchanged and still apply. Friends (`rutFalls` false) never bail.
+  Measured over the 9 crossable (not fork) sections in 31 km, three starting lines across, both
+  ways across, three places along (162 crossings a cell; share thrown, before to after): at 8 mph
+  (3.6 m/s) 12 degrees 0 to 91 %, 15 degrees 0 to 98 %, 20 degrees 0 to 100 %; at 10 mph (4.5 m/s) 12 degrees
+  0 to 96 %, 20 degrees 0 to 100 %; at 16 mph 12 degrees 19 to 96 %, 20 degrees 88 to 100 %; at
+  25 mph 12 degrees 86 to 98 %, 30 degrees 64 to 96 %. Shallower, after: 10 degrees across 75 to 93 %
+  by speed, 8 degrees 22 to 70 %, 5 degrees 5 to 23 % (a gentle line is rocked,
+  the groove turns the wheel; the nearer it is to following the groove the less it throws). At 3.3 m/s
+  (7.4 mph) 0 to 2 %, and those are boards a downhill section carried past 3.5 m/s on the way. A
+  wheel following its groove from the start of a section at 6 m/s is never thrown (0 of 27); at 9 m/s
+  1 of 27; at 13 m/s (29 mph) 8 of 27 where it was 6 (a wander section's groove wanders faster than a fast wheel
+  follows it: it climbs its own wall at 5 to 11 degrees; this is the unavoidable overlap with a
+  crossing: no wall size or angle separates them). Redwood at 10 mph changing lines every 1.5 s
+  crosses the grooves 8 to 16 degrees across (median 12): now thrown in 34 of 34 sections in 65 km
+  (was 0), at 20 mph in 22 of 34 (was 5). Redwood holding a line: 0 at 10 and 20 mph. (A Redwood rider
+  who wants to pass a rut section picks a line and keeps it, or slows to 7 mph.)
 - **What that gives** (every crossable section, `tests/ruts.test.mjs`, a 12 cm ridge for the angles):
   7 mph at any angle up to 45 degrees: nothing; 10 mph at 20 degrees: rocked about 4 degrees,
-  never thrown (it takes about 37 degrees); 12 mph at 25 degrees: thrown at every site; 20 mph at
+  never thrown by the kick alone (it takes about 37 degrees; since 2026-11-30 from 8 mph a wheel
+  that climbs a groove wall 10 degrees or more across is thrown anyway, see above); 12 mph at 25 degrees: thrown at every site; 20 mph at
   15 degrees: thrown at every site. Riding straight down the middle at 25 mph rocks the board in most
-  sections and throws nobody; weaving through at 25 mph throws 2 of 34, at 7 mph none. Redwood:
-  changing from one side of the tread to the other every 1.5 s throws nobody at 10 mph, 5 of 34 at
-  20 mph (intended: the speed picker is the way to slow through them). A long steep's face held at
+  sections and throws nobody; weaving through at 25 mph throws 2 of 34 (10 of 34 since 2026-11-30), at 7 mph none. Redwood
+  (before 2026-11-30; see above for now): changing from one side of the tread to the other every 1.5 s
+  threw nobody at 10 mph, 5 of 34 at 20 mph. A long steep's face held at
   4 m/s keeps the wheel in its groove; climbing out at 7 m/s (16 mph) with a steer of 0.7 throws the
   rider at 4 of the 28 grooves in 65 km.
 - **Everybody else**: followers (the autopilot, the menu backdrop, the friends) slow to `V_RUT`
