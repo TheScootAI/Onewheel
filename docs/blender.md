@@ -42,6 +42,25 @@ Tested over stdio with the python `mcp` client (2026-11-30): `get_addon_status` 
 `bpy.ops.export_scene.gltf`), `look` (returned an EEVEE image in 7 s on software GL). Draco is not available
 in Blender 4.0.2's glTF exporter here (it logs an error and exports uncompressed).
 
+## What bit (2026-11-30, the first real use: Rootbeer's pads)
+
+- `bpy.ops.wm.read_factory_settings()` is refused by the addon (it would disable the addon and close the
+  connection for good). For an empty scene: `bpy.ops.wm.read_homefile(use_empty=True)`.
+- In the live Blender, `bpy.ops.import_scene.gltf` (and the exporter) fail with `'Context' object has no
+  attribute 'object'`: the addon runs code from a timer, where there is no window context. Wrap them in
+  `with bpy.context.temp_override(window=win, area=area, scene=..., view_layer=...)` (`tools/rootbeer_pads.py`
+  does). In `blender -b` they work as they are.
+- Nothing survives from one `execute_blender_code` call to the next but the scene (not variables, not
+  `bpy.app.driver_namespace`): keep helpers in a file and `exec(open(path).read())` it each time.
+- The importer adds an `Icosphere` (its bone shape) to the scene: delete it before framing or exporting.
+- `look` with `mode="angles"`, `shading="material"` and a `target` gives four close views in about a second:
+  much faster than a game screenshot for judging a face texture or a part's shape. Its sun can draw a hard
+  light / dark line along an edge loop of a low-polygon part that the game does not show: check in the game.
+- Author with the live Blender, but produce the committed file with `blender -b --python script.py -- args`,
+  so it does not depend on the session's state.
+- Never use `generate_3d`, `generate_image`, `search_assets` or `import_asset` with an owner's photo: they send
+  data to outside services.
+
 ## Without the MCP
 
 Scripting works on its own and needs no server: `blender -b --python script.py`, or

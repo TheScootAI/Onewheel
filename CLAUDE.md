@@ -342,7 +342,7 @@ tools/
   build_props.mjs             scanned props to a triangle budget
   build_riders.mjs            rider characters (strip animations, cap textures)
   rider_kit.mjs               helpers shared by the rider restyle steps
-  rider_rootbeer.mjs rider_bolt.mjs rider_ranger.mjs rider_pixie.mjs rider_howlau.mjs
+  rider_rootbeer.mjs rider_bolt.mjs rider_ranger.mjs rider_pixie.mjs rider_howlau.mjs rootbeer_pads.py
   voices.mjs                  every spoken line's script; builds the voice sprites and voices.json
   voice_add.mjs               new or redone lines for a speaker (voices skill)
   voicelib.mjs                pure helpers for voice_add.mjs (tested)
