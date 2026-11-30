@@ -6,13 +6,14 @@
 // nothing pops.
 
 import * as THREE from 'three';
-import { groundHeight, nearestTrail, treeDensity, biome, granite, trailObstacles, trailDrops, trailLongSteeps, trailSteepDrops, trailX, trailHeading, waterAt, cabinDistance, signDistance, landmarkDistance, dirtDistance, TRAIL_HALF_WIDTH } from './land.js';
+import { groundHeight, nearestTrail, treeDensity, biome, granite, trailObstacles, trailDrops, trailLongSteeps, trailSteepDrops, trailX, trailDX, trailHeading, waterAt, cabinDistance, signDistance, landmarkDistance, dirtDistance, TRAIL_HALF_WIDTH } from './land.js';
 import { skillDistance } from './skillplan.js';
 import { clamp, hash2i, makeRng, smoothstep, CellCache, deepestOverlap } from '../util.js';
 import { shared } from './env.js';
 import { patchLeafLighting, PUSH_GLSL } from './trees.js';
 
 const CELL = 12;
+const VERGE_BAND = 1.3; // m: how wide the band beside the tread is that ?speedfx=1 moves plants into
 const _nt = { s: 0, d: 0 };
 const _pm = new THREE.Matrix4();
 const _sphere = new THREE.Sphere();
@@ -424,9 +425,19 @@ export class GroundCover {
     const bio = biome(x0 + CELL / 2, z0 + CELL / 2);
 
     /** Random spot in the cell at least minTrail from the trail centre (or null). Leaves the trail query in _nt. */
-    const spot = (minTrail) => {
-      const x = x0 + rng() * CELL;
+    // `verge` (the ?speedfx=1 trial, off by default: quality.vergeBias 0 draws no extra random number, so the
+    // world is exactly as it was): that share of a plant kind's spots is moved into the band beside the
+    // tread, from its own clear margin out to VERGE_BAND more. Nothing is added, so no buffer grows; what
+    // passes close is what gives the sense of speed (docs/features/speed-feel.md).
+    const bias = this.q.vergeBias || 0;
+    const spot = (minTrail, verge = false) => {
+      let x = x0 + rng() * CELL;
       const z = z0 + rng() * CELL;
+      if (verge && bias > 0 && rng() < bias) {
+        const dx = trailDX(z);
+        const xv = trailX(z) + (rng() < 0.5 ? -1 : 1) * (minTrail + 0.05 + rng() * VERGE_BAND) * Math.sqrt(1 + dx * dx);
+        if (xv >= x0 && xv < x0 + CELL) x = xv; // (the trail is not in this cell: the spot stays where it fell)
+      }
       nearestTrail(x, z, _nt);
       if (dirtDistance(x, z, _nt) < minTrail || waterAt(x, z) < 0.6 || cabinDistance(x, z) < 5.5) return null; // nor in the water, nor indoors
       if (Math.abs(_nt.d) < 4 && signDistance(x, z) < 0.9) return null; // nor round the foot of a warning sign
@@ -444,7 +455,7 @@ export class GroundCover {
     const nGrass = Math.round((26 + open * 300) * d);
     for (let i = 0; i < nGrass; i++) {
       // a clear margin beside the tread: blades leaning over the edge hid the trail
-      if (!spot(TRAIL_HALF_WIDTH + 0.45)) continue;
+      if (!spot(TRAIL_HALF_WIDTH + 0.45, true)) continue;
       const ad = Math.abs(_nt.d);
       const verge = 1 - smoothstep(1.3, 3.5, ad);
       if (rng() > 0.25 + open * 0.75 + verge * 0.3) continue;
@@ -472,7 +483,7 @@ export class GroundCover {
       // ferns love the shade
       const nFern = Math.round((6 + dens * 26) * d * (bio < 0.3 ? 1 : 0.6) * (1 - 0.85 * gran));
       for (let i = 0; i < nFern; i++) {
-        if (!spot(TRAIL_HALF_WIDTH + 0.6)) continue;
+        if (!spot(TRAIL_HALF_WIDTH + 0.6, true)) continue;
         v.y -= 0.02;
         yawQ(rng() * 6.283);
         const sc = 1.0 + rng() * 1.1;
@@ -484,7 +495,7 @@ export class GroundCover {
       // scanned grass clumps close up, wherever the cards say there is grass
       const nClump = Math.round((10 + open * 70) * d);
       for (let i = 0; i < nClump; i++) {
-        if (!spot(TRAIL_HALF_WIDTH + 0.4)) continue;
+        if (!spot(TRAIL_HALF_WIDTH + 0.4, true)) continue;
         const verge = 1 - smoothstep(1.3, 3.5, Math.abs(_nt.d));
         if (rng() > 0.2 + open * 0.8 + verge * 0.35) continue;
         v.y -= 0.01;
