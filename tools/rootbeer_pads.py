@@ -214,16 +214,20 @@ shell('knee_body', knee, D(112), (-0.086, 0.1), 8, 0.006, 0.018, square=0.72, ta
 shell('knee_cap', knee, D(56), (-0.03, 0.088), 8, 0.024, 0.014, square=0.45, taper=0.22, wall=0.006, power=2.4, base=0.016, ridge=0.004)
 studs('knee_rivets', knee, [(D(-33), -0.002), (D(33), -0.002), (D(-25), 0.062), (D(25), 0.062)], 0.0055, 0.0345)
 strap('knee_strap_low', knee, 0.07, 0.036, 0.006)
-strap('knee_strap_top', knee, -0.06, 0.03, 0.007, front=0.012)
+# the strap above the knee is the thigh's: fitted square to the thigh's own axis (the knee is a
+# little bent even standing, and a ring square to the shin sat askew on the thigh)
+thigh = Limb(joint('LeftLeg'), joint('LeftLeg') * 2 - joint('LeftUpLeg'), FWD, leg)
+strap('knee_strap_top', thigh, -0.06, 0.03, 0.007, front=0.012)
 # the label: a short piece of band on top of the strap, front and a little to the outside
-strap('knee_logo', knee, -0.06, 0.017, 0.0215, thick=0.002, seg=3, span=(D(-44), D(-12)))
+strap('knee_logo', thigh, -0.06, 0.017, 0.0215, thick=0.002, seg=3, span=(D(-44), D(-12)))
 
 # the elbow: h runs down the forearm from the elbow joint, theta 0 is the back of the arm
 top = tree_of('Wolf3D_Outfit_Top')
 elbow = Limb(joint('LeftForeArm'), joint('LeftHand'), BACK, top)
 shell('elbow_cap', elbow, D(80), (-0.058, 0.06), 7, 0.008, 0.02, square=0.4, wall=0.006, power=2.2, ridge=0.003)
 shell('elbow_guard', elbow, D(66), (0.066, 0.168), 6, 0.007, 0.01, square=0.75, taper=0.18, wall=0.005, power=3.0)
-strap('elbow_strap_up', elbow, -0.04, 0.03, 0.006, seg=14)
+upper = Limb(joint('LeftForeArm'), joint('LeftForeArm') * 2 - joint('LeftArm'), BACK, top)  # the upper arm's own axis
+strap('elbow_strap_up', upper, -0.045, 0.03, 0.005, seg=14)
 strap('elbow_strap_mid', elbow, 0.08, 0.026, 0.005, seg=14)
 strap('elbow_strap_low', elbow, 0.152, 0.026, 0.005, seg=14)
 

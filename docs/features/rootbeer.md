@@ -89,7 +89,9 @@ The export is reproducible (the same reference gives the same bytes). Re-run it 
 how the arms or shins are narrowed (`ELBOW`, `GUARD`, `PAD_LOW`, the calf factors): the parts are
 fitted to those surfaces. What wraps and bends with the limb (the sleeves, the bands) stays painted
 on the skinned cloth; only hard parts and straps are rigid, each on one bone, so a part must not
-reach far past its joint (the knee's upper strap is on the thigh for that reason).
+reach far past its joint (the knee's upper strap is on the thigh for that reason). The two upper
+straps are fitted square to the thigh's and the upper arm's own axes: fitted to the shin's and the
+forearm's they sat askew once the joint bent (seen in the riding pose).
 In the game's lighting near-black parts merge: the shells are `SHELL` 0.14 and the straps `WEB`
 0.23 (sRGB) over `FABRIC` 0.05, which still reads as black.
 
@@ -115,7 +117,8 @@ Not like the photo (known): the face's shape and the pale skin are the base's (o
 his); the sunglasses are a wrap-around band, the photo's are square-framed; the pads' logos are one
 plain red label on each knee's upper strap; the stickers are plain shapes, not real logos; the chin
 strap is buckled rather than hanging loose. The beard and the pads were checked in Blender renders
-and in the game's free-camera, title, crouch and crash views; not on a phone.
+and in the game: free-camera close views standing, in a preload crouch and mid-carve, the title
+screen, the chase camera and a crash (wide); not on a phone, and not as a friend up close.
 
 ## Moved out of CLAUDE.md (2026-11-30)
 

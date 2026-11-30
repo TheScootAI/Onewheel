@@ -350,7 +350,7 @@ tools/
   voices_cut_gaps.mjs         cut a take on its silences (hoots)
   sidewinder_profile.mjs      what the Sierra Sidewinder GPX says
   docs_diff.mjs               proves a reshuffle of CLAUDE.md into docs/ lost no line and no owner quote
-  data/                       sidewinder.json (the GPX points), voice_takes/ (cuts and transcriptions)
+  data/                       sidewinder.json (the GPX points), voice_takes/ (cuts and transcriptions), rootbeer_pads.glb
 .claude/
   settings.json               the two hooks
   hooks/                      session-start.sh, check-edit.sh

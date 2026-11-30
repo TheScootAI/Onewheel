@@ -400,7 +400,8 @@ The rider characters are the sample characters from the
 redistributing them: the three.js examples credit `Xbot.glb` (Mixamo's X Bot) as "model from
 mixamo.com", like Soldier and Michelle. **Rootbeer** (`tools/rider_rootbeer.mjs`) is the Ready
 Player Me character re-dressed in the owner's riding kit from a photo (stickered helmet with a camera,
-black "XR" tee, grey cargo shorts with race plate 51, pads, navy high-tops; `docs/features/rootbeer.md`); **Bolt**, **Ranger** and
+black "XR" tee, grey cargo shorts with race plate 51, a short grey-white beard, navy high-tops; his knee pads and
+elbow guards are modelled in Blender by `tools/rootbeer_pads.py` into `tools/data/rootbeer_pads.glb`; `docs/features/rootbeer.md`); **Bolt**, **Ranger** and
 **Pixie** are made the same way (`tools/rider_<name>.mjs`, helpers in `tools/rider_kit.mjs`): Bolt is
 the X Bot in a white shell with glowing joints, Ranger the Ready Player Me character in a campaign
 hat and buffalo-check flannel, Pixie is Michelle with a violet pixie cut; **HowLau**
