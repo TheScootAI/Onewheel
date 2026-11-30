@@ -67,7 +67,7 @@ const PONDER_SIDE = 0.9; // m off the centre line, on its own side: the player c
 // it on its own side, this far clear of the timber's edge (what the trail wanders off the timber's
 // line added on), from SKIRT_FROM metres of trail before it to as far after it.
 const SKIRT = 0.42;
-const BRUSH_LANE = 0.3; // m off the centre line at the most in a brush run (the bushes' leaves begin at 0.95) ...
+const BRUSH_LANE = 0.05; // m off the centre line at the most in a brush run, single file (the bushes' leaves begin at 0.95; at 20 mph a friend's line strays up to 0.75 m in a 35 m bend) ...
 const BRUSH_AHEAD = 9; // ... and a quicker player this close behind (m of trail) is kept behind: nobody passes in there
 const SKIRT_FROM = [8, 16];
 const PONDER_BRAKE = 2.4; // m/s^2 pulling up
@@ -322,9 +322,10 @@ export class Buddy {
       if (k > 0) side += (sg * Math.max(sg * side, sk.hw + sk.dev + SKIRT) - side) * k;
     }
     // a brush run (world/brushplan.js): single file down the middle of the tread, never out into the bushes
-    let lat = side + cut;
+    // (the side only: `cut` is what keeps the board from cutting the inside of a bend, so it stays)
     const br = Math.max(brushStrength(_b.s), brushStrength(aimS));
-    if (br > 0) lat += (clamp(lat, -BRUSH_LANE, BRUSH_LANE) - lat) * br;
+    if (br > 0) side += (clamp(side, -BRUSH_LANE, BRUSH_LANE) - side) * br;
+    const lat = side + cut;
     const ax = trailX(aimS) + inv * lat;
     const az = aimS - dx * inv * lat;
     const yawErr = wrapAngle(Math.atan2(ax - sim.x, az - sim.z) - sim.yaw);
