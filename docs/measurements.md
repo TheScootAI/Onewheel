@@ -158,3 +158,23 @@ To measure: hide the feature's group, draw the same frame again, compare `render
 - The dead trunk (`log_a`, the fallen logs and the logs on drop lips and steep-drop lips) gets its
   albedo lifted 1.9 times (`ALBEDO_LIFT`): it sampled 3.5% and read as a black line across the tread.
   A modest change in the screenshots; the scan stays.
+
+## Brush runs (2026-11-30)
+
+Software GL, solo, `?frames=3`, `renderer.info` reset before the measured frame, 2 s of autopilot at
+6 m/s from the given z; "before" is origin/main without the brush runs, "after" this branch. Triangles
+include the shadow pass.
+
+| Where | Preset | Before | After |
+| --- | --- | --- | --- |
+| z 9170 (run 3, its middle) | High | 1.73M, 249 calls | 2.02M, 242 calls |
+| z 9170 | Low | 0.76M, 212 | 0.89M, 205 |
+| z 2880 (run 1) | High | 1.81M, 246 | 2.17M, 242 |
+| z 2880 | Low | 0.76M, 210 | 0.96M, 206 |
+
+The `brush` prototype: LOD0 3.0k triangles, LOD1 0.74k, shadow caster 0.26k. Forest stats at z 9170
+High: LOD0 72 instances (all prototypes; 4 before), LOD1 203 (37), shadow casters 652 (135), none
+dropped. Pop-in (`tools/popmeter.cjs`, from z 6370 into run 2, changed px per metre, forest stage;
+the rest unchanged): Low day 838 (318 before), Low sunset 1070 (366), High day 63 (9); High sunset
+not measured (each run takes 10 minutes and more here). Culling check: nothing missing on Low and
+High, day and sunset; the brush prototype's shadow casters the fullest buffer at 64 to 71%.

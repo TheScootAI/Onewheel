@@ -104,7 +104,7 @@ bushes), `src/world/trees.js` (the `brush` prototype), `src/rider/physics.js` (`
 - A prototype of its own, `brush`: ez-tree's Bush 1 (green ash leaves; Bush 2's are autumn yellow,
   and an impostor carries only a scalar tint, so recolouring would have gone yellow beyond the mid
   LOD) grown 1.4 m tall with fewer, coarser twigs and fewer, bigger cards (`brushTweak`). Full mesh
-  about 2k triangles (it was 5k with the first tweak), mid LOD about 0.6k. It is drawn like every
+  3.0k triangles (5.0k with the first tweak), mid LOD 0.74k, shadow caster 0.26k; crown radius 1.2 m. It is drawn like every
   bush: wind sway, the rider's push, LOD0 / LOD1 / impostor cross-fades, shadows by where they fall.
 - Five rows a side (`BRUSH_ROWS`), on a grid of the trail parameter hashed per bush (whichever cell
   asks, a bush is where it is; the cell's own random numbers are untouched): leaves from 0.95, 1.8,
@@ -112,12 +112,16 @@ bushes), `src/world/trees.js` (the `brush` prototype), `src/rider/physics.js` (`
   what is beyond is hidden too). Low: four rows, sparser behind the wall, the wall as thick.
   Over the ramps bushes are kept with the brush's strength and grow from 65% of their size.
 - Tried and dropped: handing the brush prototype to its mid LOD sooner (0.75 of a bush's LOD0
-  distance) cut 0.15M triangles on High but quadrupled the pop-in through a run on Low (popmeter
-  forest 2199 px/m against 605 on the same 3 s).
+  distance) cut 0.15M triangles on High but tripled the pop-in through a run on Low (popmeter
+  forest 2199 px/m against 605 on the same 3 s): a small LOD0 range made the LOD0 / LOD1 band
+  narrower than the camera's room between rebuilds.
 
 ## Measured (software GL, `?frames=3`, `renderer.info` reset before the frame; solo)
 
-See `docs/measurements.md`, "Brush runs". Culling (`tools/cullcheck.cjs`, a copy pointed at its own
+See `docs/measurements.md`, "Brush runs": about +17 to +27% triangles in a run (High 1.73M to 2.02M,
+Low 0.76M to 0.89M at its middle), 5 to 7 fewer draw calls (no ground cover in the field); pop-in
+through a run's entry 2.5 to 5 times the plain trail's, still a third of a percent of the screen per
+metre at worst. Culling (`tools/cullcheck.cjs`, a copy pointed at its own
 port): nothing missing on screen on Low and High, day and sunset, at z 6450 and 21580; the fullest
 buffer the brush prototype's shadow casters, 64 to 71%.
 
