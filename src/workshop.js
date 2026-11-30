@@ -530,7 +530,7 @@ export class Workshop {
     this.label = label;
     this.isOpen = false;
     this.style = { ...DEFAULT_STYLE };
-    this.rider = 'michelle';
+    this.rider = 'rootbeer';
     this.scene = null;
     this.camera = new THREE.PerspectiveCamera(36, 1, 0.05, 30);
     this.yaw = 0.5;

@@ -18,7 +18,7 @@ test('friends: whoever stays keeps their slot, newcomers take the free one', () 
   assert.deepEqual(keepSlots(['gent', ''], ['a', 'b', 'c']), ['a', 'b']);
 });
 
-const IDS = ['michelle', 'rootbeer', 'trooper', 'gent', 'bolt', 'ranger', 'pixie', 'howlau', 'mannequin'];
+const IDS = ['rootbeer', 'howlau', 'michelle', 'trooper', 'gent', 'bolt', 'ranger', 'pixie', 'mannequin'];
 
 test('the chips in index.html are the ids these tests use', () => {
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
@@ -27,10 +27,10 @@ test('the chips in index.html are the ids these tests use', () => {
 });
 
 test('prefetch: the arrows’ neighbours first (next, then previous), then outwards', () => {
-  assert.deepEqual(prefetchOrder(IDS, 'gent'), ['bolt', 'trooper', 'ranger', 'rootbeer', 'pixie', 'michelle', 'howlau']);
+  assert.deepEqual(prefetchOrder(IDS, 'gent'), ['bolt', 'trooper', 'ranger', 'michelle', 'pixie', 'howlau', 'rootbeer']);
   // wraps round like the arrows do; the mannequin has nothing to fetch
-  assert.deepEqual(prefetchOrder(IDS, 'michelle').slice(0, 3), ['rootbeer', 'trooper', 'howlau']); // (its previous is the mannequin)
-  assert.deepEqual(prefetchOrder(IDS, 'mannequin').slice(0, 2), ['michelle', 'howlau']);
+  assert.deepEqual(prefetchOrder(IDS, 'michelle').slice(0, 3), ['trooper', 'howlau', 'gent']);
+  assert.deepEqual(prefetchOrder(IDS, 'mannequin').slice(0, 2), ['rootbeer', 'pixie']);
   assert.ok(BUILT_IN.has('mannequin'));
 });
 
@@ -42,9 +42,9 @@ test('prefetch: never the current pick, nothing twice, nothing already fetched',
     assert.equal(new Set(order).size, order.length, cur);
     assert.equal(order.length, IDS.length - 1 - (cur === 'mannequin' ? 0 : 1), cur);
   }
-  assert.deepEqual(prefetchOrder(IDS, 'gent', new Set(['bolt', 'trooper', 'michelle'])), ['ranger', 'rootbeer', 'pixie', 'howlau']);
+  assert.deepEqual(prefetchOrder(IDS, 'gent', new Set(['bolt', 'trooper', 'michelle'])), ['ranger', 'pixie', 'howlau', 'rootbeer']);
   assert.deepEqual(prefetchOrder(IDS, 'gent', new Set(IDS)), []);
-  assert.deepEqual(prefetchOrder(IDS, 'nobody').slice(0, 2), ['michelle', 'rootbeer']); // an unknown pick counts as the first chip, which is fetched too
+  assert.deepEqual(prefetchOrder(IDS, 'nobody').slice(0, 2), ['rootbeer', 'howlau']); // an unknown pick counts as the first chip, which is fetched too
 });
 
 test('prefetch is allowed unless the browser says Save-Data or 2G; no API (iPhone Safari) is a yes', () => {

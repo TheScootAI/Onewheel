@@ -111,7 +111,7 @@ edits to code the tests cover. A hook failure message is real: fix it, don't wor
     baseline, smoothed; full beyond 10%; riding switch the same).
     Friends' `V_MAX` stays 12.2 m/s (27 mph): a player holding more than that leaves them.
     Timings: `docs/features/speed.md`.
-  - Default rider is **Michelle**. Shoe soles on the mannequin are dark, not white.
+  - Default rider is **Rootbeer**, HowLau second (the owner: "Make rootbeer the first and default character.  Make howlau the second"; `DEFAULT_RIDER`, chip order in `index.html`). Shoe soles on the mannequin are dark, not white.
   - The rider **Rootbeer** is the owner (their name for it; it was first labelled
     "You"), dressed from their photo ("Use this photo as reference and try the new technique",
     "Replace the old Rootbeer with this look"): `docs/features/rootbeer.md`. Change the look in
