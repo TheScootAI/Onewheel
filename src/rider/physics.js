@@ -65,7 +65,7 @@
 
 import { surfaceHeight, nearestTrail, obstacleAt, waterAt, trailDX, trailX, trailHeading, trailLength, steepAhead, wanderOnly, TRAIL_HALF_WIDTH } from '../world/land.js';
 import { skillWide, skillWall } from '../world/skillplan.js';
-import { brushDepth } from '../world/brushplan.js';
+import { brushDepth, brushStrength } from '../world/brushplan.js';
 import { clamp, damp, smoothstep, wrapAngle } from '../util.js';
 import { WHEEL_R } from './dims.js';
 
@@ -302,6 +302,8 @@ export class BoardSim {
     this.yawRate = 0;
     this.onTrail = 1; // 0..1
     this.rough = 0; // 0..1 surface roughness felt by the rider
+    this.brush = 0; // m into a brush run's bushes (world/brushplan.js)
+    this.brushRun = 0; // 0..1: how whole the brush run here is
     this.wheelAngle = 0;
     this.distance = 0;
     this.battery = 1;
@@ -448,6 +450,7 @@ export class BoardSim {
     if (deck) this.onTrail = 1;
     // a brush run's bushes either side of the tread (world/brushplan.js): how far into them the wheel is
     this.brush = brushDepth(_g.s, _g.d);
+    this.brushRun = brushStrength(_g.s); // (0..1: in a run at all, for the sound of the leaves)
     const sn = Math.sin(this.yaw);
     const cs = Math.cos(this.yaw);
     const e = 0.45;

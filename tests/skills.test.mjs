@@ -87,9 +87,10 @@ function rideOver(f, speed, o = {}) {
 
 test('there is one every kilometre or so of trail, of every kind, the same however the list is asked for', async () => {
   const km = trailLength(0, FAR) / 1000;
-  assert.ok(all.length >= 30 && all.length <= 44, `${all.length} features in ${km.toFixed(1)} km of trail`);
+  // (34 until the brush runs came: each has the tread to itself, and a slot with one in it found no other site)
+  assert.ok(all.length >= 27 && all.length <= 44, `${all.length} features in ${km.toFixed(1)} km of trail`);
   const each = km / all.length;
-  assert.ok(each > 0.95 && each < 1.5, `one every ${each.toFixed(2)} km of trail`);
+  assert.ok(each > 0.95 && each < 1.65, `one every ${each.toFixed(2)} km of trail`);
   for (const kind of SKILL_KINDS) assert.ok(byKind(kind).length >= 3, `only ${byKind(kind).length} of ${kind}`);
   // the first is the one the owner named first, early, and after the tutorial stretch
   assert.equal(all[0].kind, 'seesaw');

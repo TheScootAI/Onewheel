@@ -49,6 +49,7 @@ const DESPAWN_FAR = 320; // m of trail away, whichever way: removed whatever it 
 const SPAWN_AHEAD = 140; // m of trail up the trail for oncoming and going-our-way groups
 const SPAWN_BEHIND = 85; // m of trail behind for overtakers
 const SPAWN_GROUND = 75; // m on the ground from every rider at least (switchback legs pass close)
+const BRUSH_HOLD = 700; // m of trail parameter either side of a brush run (world/brushplan.js) in which no encounter begins
 const PATH_CHECK = 260; // m of the way an encounter will go that must be dry and bridge-free
 export const CLEAR = 1.5; // m of d kept from anyone it is passing (RIDER_SPACE plus a margin)
 const MEET_TIME = 3; // s ahead (or behind, if they are closing) that someone counts as being met
@@ -216,6 +217,7 @@ export function steepLimit(s, dir, brake) {
 /** True where a passer-by may stand: off water, sign posts, a cabin, a landmark, out of a lookout's rail. */
 function spotFree(s, d, x, z, trees) {
   if (onBridge(s, 1.5)) return Math.abs(d) <= 0.95; // a bridge deck: only its middle, and from a little before it
+  if (brushStrength(s) > 0 && Math.abs(d) > 0.9) return false; // a brush run: only the tread (world/brushplan.js)
   if (waterAt(x, z) < 0.9) return false;
   if (signDistance(x, z) < 0.55) return false;
   if (cabinDistance(x, z) < 7) return false;
@@ -471,6 +473,8 @@ export class Passersby {
       while (!far(s) && tries++ < 12) s = trailWalk(s, (behind ? -1 : 1) * pdir * 20);
       if (!far(s)) return null;
       if (s < this.start) return null;
+      // nobody is met in a brush run (no room to pass) nor on the way to one: whoever is met then has gone by before it
+      if (brushZone(p.s, BRUSH_HOLD) || brushZone(s, BRUSH_HOLD)) return null;
       // the way it will go must be dry and have no bridge: from where it starts, past the player, to beyond
       if (!this._pathOk(s, dir)) return null;
     }
@@ -554,7 +558,7 @@ export class Passersby {
   _pathOk(s, dir) {
     let t = s;
     for (let m = 0; m <= PATH_CHECK; m += 6) {
-      if (onBridge(t, 8)) return false;
+      if (onBridge(t, 8) || brushZone(t, 20)) return false; // (nor through a brush run: there is no room beside the tread for anybody to pass)
       for (const d of [-2.6, 0, 2.6]) {
         trailPoint(t, d, _p);
         if (waterAt(_p[0], _p[1]) < 1.5) return false;
@@ -564,7 +568,7 @@ export class Passersby {
     // and the stretch it walks into beyond its start (it keeps coming while you ride toward it)
     t = s;
     for (let m = 0; m <= 60; m += 6) {
-      if (onBridge(t, 8)) return false;
+      if (onBridge(t, 8) || brushZone(t, 20)) return false;
       trailPoint(t, 0, _p);
       if (waterAt(_p[0], _p[1]) < 1.5) return false;
       t = trailAhead(t, dir * 6);

@@ -33,8 +33,9 @@ const signed = (s) => (trailDX(s + 0.1) - trailDX(s - 0.1)) / 0.2 / Math.pow(1 +
 const sample = { h: 0, d: 0, s: 0, q: 0, b: 0 };
 
 test('berms stand on a good share of the real corners, never on a mountain or before the tutorial is over', () => {
-  // about one every 200 m of the ordinary trail, plus every bend of every pump track
-  assert.ok(plain.length >= 110 && plain.length <= 220, `${plain.length} berms on the ordinary trail in ${END} m`);
+  // about one every 200 m of the ordinary trail, plus every bend of every pump track (a brush run has
+  // the tread to itself: 13 fewer since they came, measured 2026-11-30)
+  assert.ok(plain.length >= 100 && plain.length <= 220, `${plain.length} berms on the ordinary trail in ${END} m`);
   assert.ok(berms.length - plain.length >= 3 * pumps.length, `${berms.length - plain.length} berms on ${pumps.length} pump tracks`);
   for (const b of berms) {
     assert.ok(b.apex >= BERM_START, `a berm at ${b.apex}`);

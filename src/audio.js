@@ -25,6 +25,8 @@ const VOICE_RMS = 0.11; // speech loudness before the master gain (the owner: "t
 const VOICE_PEAK = 0.41; // ... and its loudest sample (x LEVEL: just under full scale, the same headroom as the grit)
 const GRIT_LEVEL = 0.12; // the owner: the gravel was "annoying, not ASMR" (10 dB down), "a smidge lower" (2 dB), then "still hard on the ears" (4 dB more, and rounder)
 const DUCK = 0.4; // the riding bed (tyre, grit, wind, motor, birds) under a spoken line
+const BRUSH_SOFT = 0.014; // leaves swishing past on the tread of a brush run (the roll's band is 0.03 to 0.09) ...
+const BRUSH_LOUD = 0.07; // ... and with the wheel in the bushes
 const GRIT_CAP = 0.4; // the loudest a grain of grit may be before the master gain (0.4 x LEVEL is just under full scale)
 
 /** Half a second of silence as a WAV file (see unlock). */
@@ -370,6 +372,8 @@ export class Sound {
     // noise, always on, which the owner heard as "a constant hissing sound"
     this.bed = noise('lowpass', 520, 0.5);
     this.bed.g.gain.value = 0;
+    // leaves swishing past in a brush run (world/brushplan.js; see _brush)
+    this.leaves = noise('bandpass', 2600, 0.7);
 
     // motor: two detuned oscillators through a resonant low-pass
     const mg = (this.motorGain = ctx.createGain());
@@ -439,6 +443,7 @@ export class Sound {
 
     this._warn(sim, t);
     this._planks(sim, dt, t);
+    this._brush(sim, t, sp, moving);
 
     this.birdTimer -= dt;
     if (this.birdTimer <= 0) {
@@ -793,6 +798,20 @@ export class Sound {
       ding(0.16, f, 0.8);
     }
     return true;
+  }
+
+  /**
+   * A brush run (world/brushplan.js): leaves brushing the rider's legs and arms, a soft band of
+   * noise that swishes in and out with speed. Faint on the tread (the bushes lean in either side,
+   * sim.brushRun), up to BRUSH_LOUD with the wheel in them (sim.brush, metres in); well under the
+   * grit, which stays the sound of the ride. Nobody has heard it.
+   */
+  _brush(sim, t, sp, moving) {
+    const into = clamp((sim.brush || 0) / 0.4, 0, 1);
+    const swish = 0.5 + 0.5 * Math.abs(Math.sin(t * (1.7 + sp * 0.8)) * Math.sin(t * 0.63 + 2.1));
+    const g = moving * (sim.brushRun || 0) * clamp(sp / 6, 0, 1) * (BRUSH_SOFT + (BRUSH_LOUD - BRUSH_SOFT) * into) * swish;
+    this.leaves.g.gain.setTargetAtTime(g, t, 0.05);
+    this.leaves.f.frequency.setTargetAtTime(2200 + sp * 110 + 1200 * into, t, 0.1);
   }
 
   /**
