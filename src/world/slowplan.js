@@ -57,9 +57,9 @@ const STRAIGHT = 6; // m of trail either side of a footprint that is held to BEN
 
 // Boulder gardens
 export const BOULDER_LEN = [40, 90]; // m of trail
-export const BOULDER_LEG = [9.5, 12]; // m of trail from one swing of the corridor to the next (half its wavelength): at 7 m/s the worst asks 4.6 m/s^2 of the 6 the tread grips with, at 9 m/s 7.5 (too much)
-export const BOULDER_AMP = [0.7, 0.85]; // m the corridor's centre line swings either side of the trail's: more than BOULDER_HALF + the board's 0.2, so a gate boulder stands across the centre line
-export const BOULDER_HALF = 0.6; // m from the corridor's centre line to the nearest boulder, at the least: a line 1.2 m wide
+export const BOULDER_LEG = [10, 12.5]; // m of trail from one swing of the corridor to the next (half its wavelength): at 7 m/s the worst asks 4.6 m/s^2 of the 6 the tread grips with, at 9 m/s 7.6 (too much)
+export const BOULDER_AMP = [0.8, 0.95]; // m the corridor's centre line swings either side of the trail's (1.6 to 1.9 m from swing to swing): a gate boulder stands 0.25 to 0.4 m across the centre line
+export const BOULDER_HALF = 0.55; // m from the corridor's centre line to the nearest boulder, at the least: a line 1.1 m wide
 export const BOULDER_R = [0.35, 0.7]; // m: a boulder's radius (0.7 to 1.4 m across)
 export const BOULDER_GAP = 0.9; // m between two boulders, at the least: no walls
 export const BOULDER_REACH = 2.7; // m from the centre line that no boulder reaches past (a landmark's solids keep 3 m)
@@ -147,13 +147,13 @@ export function excluded(lo, top, extra) {
     else if (p.type === 'sidewinder') r = p.half + 40;
     else if (p.type === 'meadow') r = p.half * 0.6; // open land: its barn stands within a quarter of that of the middle, its yard 23 m across
     else if (p.type === 'stream') r = p.flat[0] + p.flat[1] + 12; // a ford: its riffle and its sign
-    else if (p.type === 'cabin') r = 0; // (its yard: cabinDistance below)
+    else if (p.type === 'cabin' || p.type === 'lake') r = 0; // (a cabin's yard: cabinDistance below; a lake's shore keeps 5.5 m from the centre line, and the water test below keeps 7)
     else if (p.flat) r = p.flat[0] + 30; // water's level tread and its bridge
     if (r) no.push([p.s0 - r, p.s0 + Math.max(r, r1)]);
     // a stream's gap holds a power line: its pylons stand 14 m out and more, so only the wires' crossing is kept clear
     if (p.type === 'stream') no.push([(2 * k + 1) * (PLACE_PERIOD / 2) - 40, (2 * k + 1) * (PLACE_PERIOD / 2) + 40]);
   }
-  for (const d of trailSteepDrops(lo - PLACE_PERIOD, top + PLACE_PERIOD)) no.push([d.s - 54, d.s + 60]); // (a steep drop's footprint and sign)
+  for (const d of trailSteepDrops(lo - PLACE_PERIOD, top + PLACE_PERIOD)) no.push([d.s - 112, d.s + 60]); // (a steep drop's footprint and sign, and the approach on which friends lead up to its lip to stop and look: buddy.js _ponder)
   for (const d of trailLongSteeps(lo - PLACE_PERIOD, top + PLACE_PERIOD)) no.push([d.a - 20, d.b + 20]);
   for (const d of trailRutSections(lo - PLACE_PERIOD, top + PLACE_PERIOD)) no.push([d.a - 20, d.b + 20]);
   for (const z of trailBrush(lo - 2 * PLACE_PERIOD, top + PLACE_PERIOD)) no.push([z.a0 - 20, z.b0 + 20]);
@@ -183,7 +183,7 @@ function pickSite(g, kind, lo, hi, top, no) {
     bendOk[i] = k <= SIGN_BEND ? 1 : 0;
     if (k > BEND_MAX || Math.abs(lie[i + 4] - lie[i]) / (4 * STEP * per) > GRADE_MAX || !free(s)) continue;
     const x = trailX(s);
-    if (waterAt(x, s) < 25 || cabinDistance(x, s) < 30) continue;
+    if (waterAt(x, s) < 5 || cabinDistance(x, s) < 30) continue; // (the shore at least 5 m from the centre line: a boulder or a path reaches 2.8)
     ok[i] = 1;
   }
   // metres of trail -> index
@@ -297,7 +297,7 @@ function buildBoulders(g, site, rng) {
     for (let tries = 0; tries < 6; tries++) {
       const r = BOULDER_R[0] + (BOULDER_R[1] - BOULDER_R[0]) * rng();
       const dt = (rng() - 0.5) * 1.2;
-      if (tryRock(t + dt, c - sg * (H + r + 0.02 + 0.08 * rng()), r, 'gate')) break;
+      if (tryRock(t + dt, c - sg * (H + r + 0.01 + 0.04 * rng()), r, 'gate')) break;
     }
     for (let tries = 0; tries < 6; tries++) {
       const r = BOULDER_R[0] + (BOULDER_R[1] - BOULDER_R[0]) * 0.8 * rng();
@@ -530,6 +530,11 @@ export function slowHold(s) {
   return z ? 1 - smoothstep(0, SLOW_EASE, Math.max(z.a0 - s, s - z.b0)) : 0;
 }
 
+/** 1 on a garden's or a split's footprint, easing to 0 over STRAIGHT beyond it: no berm there (land.js bermAllowed; within STRAIGHT of it the trail bends no tighter than BEND_MAX anyway). */
+export function slowCore(s) {
+  const z = slowZone(s, STRAIGHT);
+  return z ? 1 - smoothstep(0, STRAIGHT, Math.max(z.a0 - s, s - z.b0)) : 0;
+}
 /**
  * Where across the trail (m, + toward +x, as nearestTrail's d) somebody following it should ride at
  * trail parameter s: the corridor's centre line in a boulder garden, the middle of one path of a
@@ -571,6 +576,17 @@ export function boulderCollide(x, z, radius, out) {
     return out;
   }
   return null;
+}
+/** How far (x, z) is from the nearest boulder's surface (a garden's, a split island's), Infinity where there is none near. Nothing grows inside one. */
+export function rockDistance(x, z) {
+  const zn = slowZone(z, 6);
+  if (!zn) return Infinity;
+  let best = Infinity;
+  for (const q of zn.rocks) {
+    if (Math.abs(z - q.z) > 6) continue;
+    best = Math.min(best, Math.hypot(x - q.x, z - q.z) - q.r);
+  }
+  return best;
 }
 /** A collider for lists of them (main.js: the ragdoll's). physics.js runs every board into the boulders itself, so it skips this one (`board: false`). */
 export const BOULDERS = { kind: 'rock', board: false, collide: boulderCollide };

@@ -29,6 +29,7 @@ Read this file, then ONLY the docs for the job in hand. Feature write-ups are in
 | berms, bank physics, pump tracks / steep drops / long steeps | `berms-pump-tracks.md` / `steep-drops.md` / `long-steeps.md` |
 | skills features / trail traffic / wildlife | `skills.md` / `traffic.md` / `wildlife.md` |
 | brush runs (`brushplan.js`) | `brush.md` |
+| boulder gardens, trail splits, fords (`slowplan.js`) | `slowareas.md` |
 | friends (`buddy.js`) / voices and chatter | `friends.md` / `voices.md` (then `docs/voices.md`, `voices` skill) |
 | day and sunset / the Workshop, board colours | `time-of-day.md` / `workshop.md` |
 | the title screen's steps (`menuflow.js`) / rider switching | `menu.md` / `rider-loading.md` |
@@ -292,6 +293,7 @@ src/
     ruts.js          ruts (long steeps, rut sections): a fine strip sampled from surfaceHeight over the tread, in the ground's own material
     signs.js         trail signs: warnings, STEEP DROP, LONG STEEP, trailhead, tutorial, PUMP TRACK, SKILLS (canvas-painted atlas, no downloads)
     brushplan.js     brush runs: where the trail runs between chest-high bushes, how deep in a wheel is (no three.js; tested)
+    slowplan.js      slow areas: boulder gardens, trail splits, fords and their slabs: where, shape, lanes, what the wheel meets (no three.js; tested)
     skillplan.js     skills features on the tread (seesaw, skinny, drop, log, wave): where, shape, what the wheel rides (no three.js; tested)
     skills.js        draws them: timber boxes and logs, a seesaw's plank tipped by skillplan's own function
     landmarks.js     what shows from far off: TV tower, barn, power line, fire lookout, wind turbines, water tower (baked boxes and cylinders, a far-draw fog of their own)
@@ -322,7 +324,7 @@ tests/
   docs.test.mjs fauna.test.mjs greatlake.test.mjs input.test.mjs jump.test.mjs
   landmarks.test.mjs longsteep.test.mjs menuflow.test.mjs mountain.test.mjs passersby.test.mjs physics.test.mjs riderload.test.mjs
   places.test.mjs ragdoll.test.mjs redwood.test.mjs ruts.test.mjs sidewinder-course.test.mjs sidewinder.test.mjs
-  signs.test.mjs skills.test.mjs speedblur.test.mjs steepdrop.test.mjs timeofday.test.mjs tools.test.mjs world.test.mjs
+  signs.test.mjs skills.test.mjs slowareas.test.mjs speedblur.test.mjs steepdrop.test.mjs timeofday.test.mjs tools.test.mjs world.test.mjs
 tools/
   testsum.mjs                 the tests, a few lines out (failing files, names, first error)
   where.mjs                   count, spacing and first positions of a trail feature
@@ -372,7 +374,7 @@ public/
 ## Rules that keep it working
 
 **Headless-testable core.** `util.js`, `controls.js`, `adapt.js`, `ambulance.js`, `world/land.js`, `world/fauna.js`, `world/passersby.js`, `rider/physics.js`, `rider/buddy.js`, `rider/idle.js`,
-`rider/dims.js`, `rider/ragdoll.js`, `world/lakeplan.js`, `world/sidewinder.js`, `world/skillplan.js`, `world/brushplan.js`, `course.js`, `timeofday.js`, `boardstyle.js`, `menuflow.js`, `riderload.js` and `chatter.js` must not import three.js or touch the DOM. The
+`rider/dims.js`, `rider/ragdoll.js`, `world/lakeplan.js`, `world/sidewinder.js`, `world/skillplan.js`, `world/brushplan.js`, `world/slowplan.js`, `course.js`, `timeofday.js`, `boardstyle.js`, `menuflow.js`, `riderload.js` and `chatter.js` must not import three.js or touch the DOM. The
 tests and the autopilot depend on that.
 
 **One world function.** Physics, meshing and placement all sample `land.js`. Never give
@@ -558,6 +560,11 @@ Details: `docs/features/menu.md`.
 (the owner: "We should have a section of trail that runs through bushes that are chest high. This happens. A longish section too so we feel lost in it. Hard to tell what is coming up and not a lot of room for error. Can just be smooth sailing through it through, no logs or rocks.") 200 to 300 m of trail between walls of bushes 1.2 to 1.6 m tall, leaves from 0.95 m off the centre line. `world/brushplan.js`, `forest.js` `_brushRun`, `physics.js` `BRUSH_*`; `tests/brush.test.mjs`.
 Must not break: the picker never samples the ground (a run holds the tread through `ordinary`); skills, posts, animals and traffic keep off it in their own files; within 0.7 m of the centre line it costs nothing.
 Details: `docs/features/brush.md`.
+
+### Slow areas: boulder gardens, trail splits, fords
+(the owner: "Need more areas to force a slowdown. Some stream crossings with large flat rocks to go over. Some sections with boulders to work around, etc. trail splits but each side is only half as wide.") Boulder gardens (a weaving corridor 1.1 m wide between solid boulders), splits (two 0.8 m paths round an island), fords (every stream: a shallow riffle with stepping slabs; rivers keep bridges). `world/slowplan.js`, `land.js` (`out.t`, the riffle), `physics.js` (`BOULDERS`, `slabAt`, `ISLAND_DRAG`, `slowSpeed`, `laneOffset`), `groundcover.js`, `signs.js`; `tests/slowareas.test.mjs`.
+Must not break: pickers read records only (like brush); `out.d` stays the true offset, `out.t` is tread distance; anything that puts a body on the trail goes through `trailLane` (centre line is a boulder or an island there); followers' left path is `pick` +1 (tested by riding).
+Details: `docs/features/slowareas.md`.
 
 ### The ambulance
 (the owner: "If you crash from a 30mph+ nosedive there should be an ambulance and the ride is over.") `src/ambulance.js`, `world/rescue.js`, `rideover.js`, `audio.js` `siren`, `main.js` state `'over'`; `tests/ambulance.test.mjs`.

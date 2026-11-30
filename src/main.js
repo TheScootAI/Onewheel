@@ -4,7 +4,6 @@ import { redwoodInput, REDWOOD_CHOICES, REDWOOD_STOP } from './controls.js';
 import { Environment, installShaderPatches, shared } from './world/env.js';
 import { Terrain, makeTerrainMaterial, GROUND_LAYERS } from './world/terrain.js';
 import { trailAhead, trailDX, trailX, nearestTrail, placeAt, setCourse, PLACE_PERIOD } from './world/land.js';
-import { BOULDERS } from './world/slowplan.js';
 import { pickCourse, saveCourse } from './course.js';
 import { TIME, TIME_NAME, saveTime } from './timeofday.js';
 import { buildPrototypes, texturesReady } from './world/trees.js';

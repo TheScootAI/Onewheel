@@ -6,7 +6,7 @@ import { clamp, makeNoise2D, makeRng, hash2i, smoothstep } from '../util.js';
 import { SW_HALF, SW_CORE, SW_A, SW_P, SW_ZIG, SW_LINE, SW_DROP, sidewinderProfile, profileAt } from './sidewinder.js';
 import { skillSurface, skillDeckAt } from './skillplan.js'; // (a cycle: that file reads this one, at call time only)
 import { brushHold, trailBrush } from './brushplan.js'; // (likewise: a brush run keeps the tread to itself, see ordinary)
-import { slowHold, splitShape, fordOf, FORD_LOW, FORD_DEEP, FORD_BANK, FORD_WIDE, TREAD } from './slowplan.js'; // (likewise: a boulder garden or a split, and a stream's ford)
+import { slowHold, slowCore, splitShape, fordOf, fordNear, slowZone, trailFords, trailBoulders, trailSplits, FORD_LOW, FORD_DEEP, FORD_BANK, FORD_WIDE, TREAD, SLOW_SIGN_LEAD, SLOW_LEAD } from './slowplan.js'; // (likewise: a boulder garden or a split, and a stream's ford)
 
 const SEED = 20261;
 const nA = makeNoise2D(SEED + 1);
@@ -1928,6 +1928,56 @@ function longSignNear(z) {
   return g && Math.abs(g.z - z) < 8 ? g : null;
 }
 
+// --- Slow areas' signs ---------------------------------------------------------------------
+// A FORD / SLOW, BOULDERS / SLOW or SPLIT / NARROW sign (signs.js) SLOW_SIGN_LEAD m of trail before
+// each ford's water, boulder garden and trail split (world/slowplan.js), on a side of its own seed;
+// its post is solid (signCollide) like a STEEP DROP sign's.
+function slowSign(z) {
+  if (z.sign === undefined) {
+    z.sign = null;
+    const kind = z.kind || 'ford';
+    const at = kind === 'ford' ? z.s0 - z.half : z.a;
+    const side0 = hash2i(Math.round(at), 3301, SEED) & 1 ? 1 : -1;
+    for (const side of [side0, -side0]) {
+      for (const slide of [0, -3, 3, -6, 6]) {
+        const g = signSpot({ s0: at, dir: null, severity: kind }, SLOW_SIGN_LEAD + slide, side * SIGN_OFFSET);
+        if (!g) continue;
+        g.kind = kind;
+        g.area = z;
+        z.sign = g;
+        return g;
+      }
+    }
+  }
+  return z.sign;
+}
+/** The FORD, BOULDERS and SPLIT signs standing at trail parameters in [s0, s1), in order. */
+export function trailSlowSigns(s0, s1, out = []) {
+  const list = [...trailFords(s0 - 20, s1 + SLOW_SIGN_LEAD + 30), ...trailBoulders(s0 - 200, s1 + 200), ...trailSplits(s0 - 200, s1 + 200)];
+  const got = [];
+  for (const z of list) {
+    const g = slowSign(z);
+    if (g && g.s >= s0 && g.s < s1) got.push(g);
+  }
+  got.sort((a, b) => a.s - b.s);
+  for (const g of got) out.push(g);
+  return out;
+}
+/** The slow area sign standing within a few metres of world z, or null (for signDistance / signCollide). */
+function slowSignNear(z) {
+  const f = fordNear(z + SLOW_SIGN_LEAD, 12);
+  if (f) {
+    const g = slowSign(f);
+    if (g && Math.abs(g.z - z) < 8) return g;
+  }
+  const a = slowZone(z, SLOW_LEAD + 10);
+  if (a) {
+    const g = slowSign(a);
+    if (g && Math.abs(g.z - z) < 8) return g;
+  }
+  return null;
+}
+
 // --- Rut sections ---------------------------------------------------------------------------
 // The owner, of the long steeps: "The ruts were nice. I would actually add those in some more
 // places and we need to slow through them and they can rock your board sideways if you don't pick
@@ -2621,6 +2671,8 @@ export function signDistance(x, z) {
   if (steep) best = Math.min(best, Math.hypot(steep.x - x, steep.z - z));
   const long = longSignNear(z);
   if (long) best = Math.min(best, Math.hypot(long.x - x, long.z - z));
+  const slow = slowSignNear(z);
+  if (slow) best = Math.min(best, Math.hypot(slow.x - x, slow.z - z));
   const c0 = Math.max(0, Math.floor((z - 4) / SIGN_CHUNK));
   for (let c = c0; c * SIGN_CHUNK < z + 4 + SIGN_BACK; c++) {
     for (const g of signChunk(c).signs) {
@@ -2637,7 +2689,7 @@ export function signCollide(x, z, radius, out) {
   if (tutorial === null) tutorialSigns();
   const pz = pumpNear(z);
   const steep = steepSignNear(z);
-  for (const post of [pz && pumpSign(pz), steep, longSignNear(z)]) {
+  for (const post of [pz && pumpSign(pz), steep, longSignNear(z), slowSignNear(z)]) {
     if (!post) continue;
     const ex = x - post.x;
     const ez = z - post.z;
@@ -3314,7 +3366,7 @@ function bermAllowed(s) {
   if (isMountainSlot(k)) a = smoothstep(0, 12, Math.abs(s - k * PLACE_PERIOD) - MTN_HALF);
   const kp = Math.round((s - PUMP_OFF) / PLACE_PERIOD);
   if (isMountainSlot(kp) && pumpZone(kp)) a *= smoothstep(0, 12, Math.abs(kp * PLACE_PERIOD + PUMP_OFF - s));
-  a *= 1 - Math.max(steepZone(s), longZone(s), rutZone(s), brushHold(s), slowHold(s)); // a steep drop, a long steep, a rut section, a brush run, a boulder garden or a split has the tread to itself
+  a *= 1 - Math.max(steepZone(s), longZone(s), rutZone(s), brushHold(s), slowCore(s)); // a steep drop, a long steep, a rut section, a brush run, a boulder garden or a split has the tread to itself
   const p = placeNear(s);
   return p && p.flat ? a * (1 - win(s, p.s0, p.flat[0] + 10, 30)) : a;
 }
