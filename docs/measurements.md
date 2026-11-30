@@ -67,6 +67,13 @@ To measure: hide the feature's group, draw the same frame again, compare `render
   normal 0.09), checked on flat forest ground on High only: not on a mountain slope, not close
   up on Low.
 
+- **Golden hour** (2026-11-30, the sunset made dramatic: `docs/features/time-of-day.md`, "Golden
+  hour", has the table). Sunset against the old sunset, software GL: Low 204 calls and 1.342M
+  triangles -> 207 and 1.420M in forest (z 700), 179 and 0.634M -> 182 and 0.644M in the open
+  (z 420); High 226 and 3.027M -> 230 and 3.158M, 213 and 1.397M -> 215 and 1.502M. Pop-in at
+  sunset (z 663 to 709): Low 113 -> 146 px/m, High 37 -> 66. Day: every program's source identical.
+  The caster cap is now 1.5 times `shadowCap` at sunset; the fans' overdraw is not in these counts.
+
 ## Sidewinder: what the GPX says
 
 - **What the GPX says** (`tools/data/sidewinder.json`, 79 points; `node tools/sidewinder_profile.mjs`

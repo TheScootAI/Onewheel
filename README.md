@@ -86,8 +86,10 @@ them; a returning player opens on the last one, so riding is one tap; `?step=1..
    - **Detail**: Low, Medium, High, Ultra (High unless you pick another; Low turns off anti-aliasing,
      bloom, light shafts and ground parallax). If the device cannot hold the preset the game sheds
      load by itself, effects first and sharpness last, and remembers what worked.
-   - **Time**: **Day** or **Sunset** (golden hour: a low orange sun ahead, long shadows, a pink and
-     violet sky; `?time=sunset`), with FPS and Full screen. A change of preset, time or ride reloads
+   - **Time**: **Day** or **Sunset** (golden hour through the trees: a low orange sun ahead and a
+     little to the left, shafts of lit haze between the trunks, long shadow stripes with warm light
+     between them across the trail, leaves glowing gold against the light, a rim of light on
+     riders and trunks, dust motes, a pink and violet sky; `?time=sunset`), with FPS and Full screen. A change of preset, time or ride reloads
      the page and comes back to this step.
 4. **Let's ride!**: a summary of the picks (tap one to change it) and the big button. Paused, the
    same screen comes back with **Resume** on every step.

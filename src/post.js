@@ -18,6 +18,20 @@ const QUAD_VERT = /* glsl */ `varying vec2 vUv; void main() { vUv = uv; gl_Posit
 
 // Crepuscular rays: bright sky seen through the canopy is smeared away from the sun's
 // screen position, so shafts of light appear between the trunks when riding sunward.
+// At a sunset the whole low sky is bright enough to feed the shafts, which washed the picture
+// out; there only the sky within TIME.raySun (screen heights) of the sun is a source, so the
+// shafts stream from the sun between the trunks and nothing else glows. Nothing by day.
+const RAY_SUN = TIME.raySun > 0 ? ` * (1.0 - smoothstep(0.0, ${TIME.raySun.toFixed(2)}, length((uv - uSun) * vec2(uAspect, 1.0))))` : '';
+
+// The grade's split tone. By day the gentle one the game has always had; a sunset's (TIME.grade)
+// is stronger: blue-teal shade, gold highlights, more colour, and darks pushed down a little.
+const SPLIT_TONE = TIME.grade
+  ? /* glsl */ `c = mix(c * ${glcs(TIME.grade[0])}, c * ${glcs(TIME.grade[1])}, smoothstep(0.02, 0.55, l));
+      c = mix(vec3(l), c, ${TIME.grade[2].toFixed(2)});
+      c *= mix(${(1 - TIME.grade[3]).toFixed(2)}, ${(1 + TIME.grade[3]).toFixed(2)}, smoothstep(0.0, 0.45, l));`
+  : /* glsl */ `c = mix(c * vec3(0.96, 1.0, 1.05), c * vec3(1.04, 1.0, 0.95), smoothstep(0.05, 0.9, l));
+      c = mix(vec3(l), c, 1.07);`;
+
 const RAYS_FRAG = /* glsl */ `
   uniform sampler2D tScene;
   uniform vec2 uSun;
@@ -35,7 +49,7 @@ const RAYS_FRAG = /* glsl */ `
       vec3 s = texture2D(tScene, clamp(uv, 0.001, 0.999)).rgb;
       float l = dot(s, vec3(0.2126, 0.7152, 0.0722));
       // only very bright pixels (sun glow / lit sky) feed the shafts
-      acc += s * smoothstep(${TIME.rayLum[0].toFixed(2)}, ${TIME.rayLum[1].toFixed(1)}, l) * w * step(0.0, uv.y) * step(uv.y, 1.0) * step(0.0, uv.x) * step(uv.x, 1.0);
+      acc += s * smoothstep(${TIME.rayLum[0].toFixed(2)}, ${TIME.rayLum[1].toFixed(1)}, l) * w * step(0.0, uv.y) * step(uv.y, 1.0) * step(0.0, uv.x) * step(uv.x, 1.0)${RAY_SUN};
       w *= 0.955;
       uv += delta;
     }
@@ -154,8 +168,7 @@ const GradeShader = {
       c *= 1.0 - (uVignette + uSpeed * 0.18) * smoothstep(0.12, 0.62, dot(p, p));
       // gentle split tone: cool shadows, warm highlights
       float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
-      c = mix(c * vec3(0.96, 1.0, 1.05), c * vec3(1.04, 1.0, 0.95), smoothstep(0.05, 0.9, l));
-      c = mix(vec3(l), c, 1.07);
+      ${SPLIT_TONE}
       gl_FragColor = vec4(max(c, 0.0), 1.0);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>

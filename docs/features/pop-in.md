@@ -48,7 +48,9 @@ pair of the five worst. Software GL: 3 to 25 s a step, so 12 s of riding is 4 to
      can come and go. Cells beyond the near ring that can cast are looked at tree by tree
      (`ring` in `Forest.update`).
   2. **The cap, never a hard cut.** At sunset that reaches 200 m up-sun, so casters are kept to
-     `quality.shadowCap` (120, 150, 180, 220 m) and over its last 30% a caster thins to a line
+     `quality.shadowCap` (120, 150, 180, 220 m; since the golden-hour work 1.5 times that at a
+     sunset, `casterCap(quality)` in `env.js`: with sun between the trees the thinning showed, see
+     `time-of-day.md`, "Golden hour") and over its last 30% a caster thins to a line
      about its trunk in the depth pass (`uShadowCap`, `uEye` in `trees.js`), so its shadow
      narrows away. The thinning is continuous, but it is still change the camera did not
      cause, and the meter counts it under "shadow box" (where `uEye` moves). **The cap decides
