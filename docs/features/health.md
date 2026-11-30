@@ -81,8 +81,9 @@ clean five minutes heals about 19. Nothing heals once the meter is empty.
   taken (points lost this ride; healing does not give them back).
 - Friends say nothing new: their existing `otherFall` lines follow each fall as before. No line
   suits a "you look rough" (no new lines were recorded), so there is no low-health comment.
-- No new sounds. `sim.onDamage(damage, cause, value)` is called after each fall's damage: the hook
-  for a controller rumble ('damage', scaled by the damage) once `rumble.js` exists; nothing sets it yet.
+- No new sounds. `sim.onDamage(damage, cause, value)` is called after each fall's damage: `main.js`
+  plays the controller rumble `damage` there, scaled by the damage (`rumble.js` `fallFeel`), in place
+  of the crash thump (one rumble per fall; `docs/features/controller.md`).
 
 ## Testing it
 

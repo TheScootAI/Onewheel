@@ -209,3 +209,147 @@ test('document touchend with no finger left clears everything', () => {
     globalThis.addEventListener = () => {};
   }
 });
+
+// --- gamepads: connecting, losing one, two of them, drift, presses (docs/features/controller.md)
+const NB = 17;
+const full = (axes = [0, 0, 0, 0], down = [], id = 'Xbox Wireless Controller') => ({
+  id,
+  mapping: 'standard',
+  connected: true,
+  axes,
+  buttons: Array.from({ length: NB }, (_, j) => ({ pressed: down.includes(j), value: down.includes(j) ? 1 : 0 })),
+});
+
+test('a stick resting off centre (drift up to 0.12 both ways) does nothing; the triggers have a dead zone', () => {
+  const { input } = makeInput();
+  for (const a of [[0.12, 0.12, 0.12, 0.12], [-0.12, 0.12, 0.12, -0.12], [0.1, -0.1, -0.12, 0.05]]) {
+    pads = [full(a)];
+    input.poll();
+    assert.deepEqual([input.thr, input.steer], [0, 0], `axes ${a}`);
+  }
+  const p = full();
+  p.buttons[7].value = 0.04; // a trigger resting not quite at 0
+  pads = [p];
+  input.poll();
+  assert.equal(input.thr, 0);
+  pads = [];
+  input.poll();
+});
+
+test('a pad arriving, its presses as actions, a held button at arrival is no press', () => {
+  const { input } = makeInput();
+  pads = [];
+  input.poll();
+  assert.deepEqual(input.takeActions(), []);
+  pads = [full([0, 0, 0, 0], [0])]; // the press that woke it (the Gamepad API needs one) is still held
+  input.poll();
+  assert.deepEqual(input.takeActions(), ['padfound']);
+  assert.ok(input.pad);
+  pads = [full([0, 0, 0, 0], [0, 9])]; // Start pressed
+  input.poll();
+  assert.deepEqual(input.takeActions(), ['pad:start']);
+  pads = [full([0, 0, 0, 0], [12, 1])]; // D-pad up and B
+  input.poll();
+  assert.deepEqual(input.takeActions().sort(), ['pad:b', 'pad:up']);
+  assert.equal(input.padDir, 'up');
+  pads = [full([0, 0.9, 0, 0])]; // left stick down: a menu direction, and nothing pressed
+  input.poll();
+  assert.equal(input.padDir, 'down');
+  assert.deepEqual(input.takeActions(), []);
+  pads = [];
+  input.poll();
+});
+
+test('the pad listened to goes away: padlost once, nothing of it left steering, the jump held off', () => {
+  const { input } = makeInput();
+  pads = [full([0, 0, 1, 0], [0])];
+  input.poll();
+  input.takeActions();
+  pads = [full([0, 0, 1, 0], [0])];
+  input.poll();
+  assert.equal(input.steer, 1);
+  pads = [null]; // unplugged (Chrome leaves a null in its slot)
+  input.poll();
+  assert.deepEqual(input.takeActions(), ['padlost']);
+  assert.deepEqual([input.thr, input.steer, input.jump, input.pad], [0, 0, false, null]);
+  input.poll();
+  assert.deepEqual(input.takeActions(), [], 'said once');
+  // it comes back, A still held: no jump until A has been let go
+  pads = [full([0, 0, 0, 0], [0])];
+  input.poll();
+  assert.deepEqual(input.takeActions(), ['padfound']);
+  assert.equal(input.jump, false);
+  pads = [full()];
+  input.poll();
+  pads = [full([0, 0, 0, 0], [0])];
+  input.poll();
+  assert.equal(input.jump, true);
+  const p = full();
+  p.connected = false; // and a pad that says it is disconnected counts as gone
+  pads = [p];
+  input.poll();
+  assert.deepEqual(input.takeActions(), ['pad:a', 'padlost']);
+  pads = [];
+  input.poll();
+});
+
+test('two pads: the first in use is listened to, the other takes over when it is used', () => {
+  const { input } = makeInput();
+  pads = [full([0, 0, 0, 0], [], 'DualSense Wireless Controller'), full([0, 0, 0, 0], [])];
+  input.poll();
+  assert.equal(input.padIndex, 0);
+  assert.equal(input.padFamily, 'ps');
+  assert.deepEqual(input.takeActions(), ['padfound']);
+  pads = [full([0, 0, 0, 0], [], 'DualSense Wireless Controller'), full([0, 0, -1, 0], [3])]; // the second steers and presses Y
+  input.poll();
+  assert.equal(input.padIndex, 1);
+  assert.equal(input.padFamily, 'xbox');
+  assert.equal(input.steer, -1);
+  assert.deepEqual(input.takeActions(), [], 'what it held as it took over is not a press');
+  pads = [full([0, 0, 0, 0], [], 'DualSense Wireless Controller'), full([0, 0, 0, 0], [])];
+  input.poll();
+  assert.equal(input.padIndex, 1, 'both idle: it stays');
+  // a pad without the standard layout is not used at all
+  const odd = full([0, -1, 0, 0]);
+  odd.mapping = '';
+  pads = [odd];
+  const b = makeInput().input;
+  b.poll();
+  assert.deepEqual([b.thr, b.pad], [0, null]);
+  pads = [];
+  input.poll();
+});
+
+test('after reset() (Ride, Resume) a jump button still held from the menu does not jump until let go', () => {
+  const { input } = makeInput();
+  pads = [full([0, 0, 0, 0], [0])];
+  input.poll();
+  input.takeActions();
+  input.reset(); // start(): A pressed Ride
+  input.poll();
+  assert.equal(input.jump, false);
+  pads = [full()];
+  input.poll();
+  pads = [full([0, 0, 0, 0], [5])]; // RB: the other jump button
+  input.poll();
+  assert.equal(input.jump, true);
+  pads = [];
+  input.poll();
+});
+
+test('arrow keys and Backspace are menu moves (repeats too); the held arrows still lean and carve', () => {
+  const win = {};
+  globalThis.addEventListener = (t, f) => (win[t] = f);
+  try {
+    const { input } = makeInput();
+    const key = (code, repeat = false) => win.keydown({ code, repeat, preventDefault() {} });
+    key('ArrowDown');
+    key('ArrowDown', true);
+    key('Backspace');
+    assert.deepEqual(input.takeActions(), ['key:down', 'key:down', 'key:back']);
+    input.poll();
+    assert.equal(input.thr, -1);
+  } finally {
+    globalThis.addEventListener = () => {};
+  }
+});

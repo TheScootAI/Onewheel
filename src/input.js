@@ -12,20 +12,39 @@
 // The other two axes do nothing. They moved the camera for one build and the owner
 // called it "nuts": sticks must never move the camera. tests/input.test.mjs pins this.
 // The camera is only moved by mouse drag / wheel.
+//
+// Gamepads (docs/features/controller.md): the standard layout only; the first pad someone uses is
+// the one listened to (padnav.js pickPad), and `pad` is its snapshot this frame (for the rumble and
+// the Workshop's look-around). Every button press is an action 'pad:<name>' (padnav.js BUTTONS) that
+// main.js maps per screen (padnav.js actionFor); A and RB are also the held jump. 'padfound' and
+// 'padlost' say a pad came or went. Arrow keys and Backspace are 'key:up' ... 'key:back' for the
+// menus (they keep their riding job: the held keys above). After reset() (start, resume, pause, blur)
+// the jump counts only once it has been let go: A presses Ride / Resume, and its release would jump.
 
 import { clamp } from './util.js';
+import { BUTTONS, family, pickPad, pointing, usable } from './padnav.js';
 
 const TOUCH_R = 70; // px of thumb travel for full lean (speed stick)
 const TOUCH_R_STEER = 90; // the steering stick needs a longer throw: 70 px was twitchy
 const STEER_EXPO = 1.6; // steer = stick ^ 1.6: fine control near the centre, full lock still there
-const DEADZONE = 0.12;
+// A stick's dead zone is round (the distance from centre, not each axis alone), scaled so the throw
+// past it is the full range, then each axis clamped: a stick resting at 0.12 both ways does nothing.
+const STICK_DZ = 0.18;
+const TRIGGER_DZ = 0.06;
 // A touch whose end event never arrived (iOS cancels touches for system gestures, a finger lifted
 // over another element, a lost capture) would hold its stick forever. A live finger on a real
 // screen jitters, so a stick whose pointer has said nothing for this long is taken as dead.
 const STALE_MS = 1200;
 const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
 
-const deadzone = (v) => (Math.abs(v) < DEADZONE ? 0 : (v - Math.sign(v) * DEADZONE) / (1 - DEADZONE));
+function radial(x, y) {
+  const m = Math.hypot(x, y);
+  if (m < STICK_DZ) return [0, 0];
+  const k = (m - STICK_DZ) / (1 - STICK_DZ) / m;
+  return [clamp(x * k, -1, 1), clamp(y * k, -1, 1)];
+}
+const KEY_NAV = { ArrowUp: 'key:up', ArrowDown: 'key:down', ArrowLeft: 'key:left', ArrowRight: 'key:right', Backspace: 'key:back' };
+const NO_STICKS = { lx: 0, ly: 0, rx: 0, ry: 0, lt: 0, rt: 0 };
 const newTouchStick = () => ({ id: null, x0: 0, y0: 0, x: 0, y: 0, active: false, seen: 0 });
 
 export class Input {
@@ -44,8 +63,20 @@ export class Input {
     // on-screen sticks: [0] under the left thumb, [1] under the right
     this.touchSticks = [newTouchStick(), newTouchStick()];
     this.onTouchStick = null; // (index, stick) => void, for the HUD
+    // the gamepad listened to (see the header)
+    this.pad = null;
+    this.padIndex = -1;
+    this.padFamily = 'xbox';
+    this.padPrev = [];
+    this.padSticks = NO_STICKS; // {lx, ly, rx, ry, lt, rt} after the dead zone (y grows downward)
+    this.padDir = null; // the way the D-pad or left stick points (menus)
+    this.jumpLatch = false;
 
     addEventListener('keydown', (e) => {
+      if (KEY_NAV[e.code]) {
+        this.actions.push(KEY_NAV[e.code]); // (repeats too: holding an arrow walks a menu)
+        if (e.code === 'Backspace') e.preventDefault();
+      }
       if (e.repeat) return;
       this.keys.add(e.code);
       const map = { KeyR: 'respawn', KeyC: 'camera', KeyP: 'pause', Escape: 'pause', KeyU: 'units', KeyF: 'fps', Enter: 'start', Space: 'start' };
@@ -120,6 +151,7 @@ export class Input {
   reset() {
     this.touchJump = false;
     this.jump = false;
+    this.jumpLatch = true; // (a button still held from the menu must be let go before it can jump)
     if (this._jumpBtn) this._jumpBtn.classList.remove('down');
     this.touchSticks.forEach((t, i) => {
       if (t.id === null && !t.active) return;
@@ -200,26 +232,50 @@ export class Input {
 
     let jump = k.has('Space') || this.touchJump;
     const pads = navigator.getGamepads ? navigator.getGamepads() : [];
-    for (const gp of pads) {
-      if (!gp) continue;
-      // standard layout: axis 1 = left stick y (grows downward), axis 2 = right stick x
-      const ax = (i) => deadzone(gp.axes[i] || 0);
-      this._sticks(-ax(1), ax(2), o);
+    const list = pads ? Array.from(pads) : [];
+    // the pad listened to went away (unplugged, flat, asleep): say so once (main.js pauses). It held
+    // nothing of its own: its sticks and buttons are read afresh every poll, so none can stay stuck.
+    if (this.padIndex >= 0 && !usable(list[this.padIndex])) {
+      this.padIndex = -1;
+      this.pad = null;
+      this.jumpLatch = true;
+      this.actions.push('padlost');
+    }
+    const i = pickPad(list, this.padIndex);
+    const gp = i >= 0 ? list[i] : null; // (re-read every poll: a Gamepad object is a snapshot in some browsers)
+    if (gp && i !== this.padIndex) {
+      // a pad arrives, or another takes over: whatever it already holds is not a press
+      if (this.padIndex < 0) this.actions.push('padfound');
+      this.padIndex = i;
+      this.jumpLatch = true;
+      this.padFamily = family(gp.id);
+      this.padPrev = BUTTONS.map((_, j) => !!(gp.buttons[j] && gp.buttons[j].pressed));
+    }
+    this.pad = gp;
+    this.padSticks = NO_STICKS;
+    if (gp) {
+      // standard layout: axes 0, 1 = left stick x, y (y grows downward); 2, 3 = the right stick
+      const [lx, ly] = radial(gp.axes[0] || 0, gp.axes[1] || 0);
+      const [rx, ry] = radial(gp.axes[2] || 0, gp.axes[3] || 0);
+      this._sticks(-ly, rx, o);
       // triggers as throttle / brake too
-      const rt = gp.buttons[7] ? gp.buttons[7].value : 0;
-      const lt = gp.buttons[6] ? gp.buttons[6].value : 0;
+      const trig = (j) => (gp.buttons[j] && gp.buttons[j].value > TRIGGER_DZ ? gp.buttons[j].value : 0);
+      const lt = trig(6);
+      const rt = trig(7);
       o.thr += rt - lt;
-      const pressed = (i) => gp.buttons[i] && gp.buttons[i].pressed;
-      jump = jump || !!pressed(0) || !!pressed(5); // A (cross) or the right bumper
-      const edge = (i, name) => {
-        const key = 'gp' + i;
-        if (pressed(i) && !this[key]) this.actions.push(name);
-        this[key] = pressed(i);
-      };
-      edge(0, 'start');
-      edge(3, 'respawn');
-      edge(9, 'pause');
-      break;
+      const pressed = (j) => !!(gp.buttons[j] && gp.buttons[j].pressed);
+      jump = jump || pressed(0) || pressed(5); // A (cross) or the right bumper
+      BUTTONS.forEach((name, j) => {
+        const p = pressed(j);
+        if (p && !this.padPrev[j]) this.actions.push('pad:' + name);
+        this.padPrev[j] = p;
+      });
+      this.padSticks = { lx, ly, rx, ry, lt, rt };
+      this.padDir = pointing({ up: pressed(12), down: pressed(13), left: pressed(14), right: pressed(15) }, lx, ly, this.padDir);
+    } else this.padDir = null;
+    if (this.jumpLatch) {
+      if (!jump) this.jumpLatch = false;
+      jump = false;
     }
     this.thr = clamp(o.thr, -1, 1);
     this.steer = clamp(o.steer, -1, 1);
