@@ -1531,6 +1531,25 @@ async function boot() {
       return state;
     },
   };
+  // the controller for headless drives (?frames=N stops the loop, so nothing polls a faked
+  // navigator.getGamepads): step() is one frame of the controller's work; reach() which buttons the
+  // four directions cannot get to from the first on this screen (each should be none)
+  window.__tf.pad = {
+    input,
+    rumble,
+    padui,
+    step(dt = 1 / 60) {
+      input.poll();
+      handleActions();
+      padFrame(dt);
+      const f = padui.focus;
+      return { state, step: STEPS[step], ring: padui.ring, focus: f ? f.id || f.dataset.r || f.dataset.f || f.dataset.v || f.textContent.trim() : null };
+    },
+    reach() {
+      const s = navScreen();
+      return s && s !== 'riding' ? padui.unreachable(navRoot(s)) : null;
+    },
+  };
   window.__tf.passersby = traffic; // .passersby (the logic: agents, encounters), .force(kind, mode, dist), .clear(), .stats
   // the Workshop for screenshots: each call draws one frame, so it works with the loop stopped (?frames=N)
   window.__tf.workshop = {

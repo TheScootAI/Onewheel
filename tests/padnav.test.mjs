@@ -94,6 +94,10 @@ test('spatial navigation: rows, columns, the nearest that way, nothing past the 
   assert.equal(nearest(S, 0, 'right'), 1);
   assert.equal(nearest(S, 0, 'down'), 2);
   assert.equal(nearest(S, 1, 'left'), 0, 'the one in its row, not the nearer one below');
+  // a corner button outside every cone (Back, bottom left, under chips on the right) is still reached
+  const C = [{ x: 400, y: 100, w: 100, h: 44 }, { x: 510, y: 100, w: 100, h: 44 }, { x: 10, y: 330, w: 90, h: 48 }];
+  assert.equal(nearest(C, 0, 'left'), 2);
+  assert.equal(nearest(C, 1, 'left'), 0, 'the chip in the cone first');
   // hidden (zero-size) buttons are never picked
   assert.equal(nearest([{ x: 0, y: 0, w: 10, h: 10 }, { x: 20, y: 0, w: 0, h: 0 }], 0, 'right'), -1);
 });

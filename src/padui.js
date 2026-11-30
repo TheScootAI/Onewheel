@@ -40,12 +40,12 @@ export class PadUI {
     if (el.closest('#wsPanel') && el.scrollIntoView) el.scrollIntoView({ block: 'nearest' });
   }
 
-  /** Keep the ring on something in `root`: the current button if still shown, else `preferred()` or the first. */
+  /** Keep the ring on something in `root`: the current button if still shown, else the first shown of `preferred()` (a button or a list), else the first. */
   ensure(root, preferred) {
     const list = shown(root);
     if (this.focus && list.includes(this.focus)) return this.focus;
-    const p = preferred && preferred();
-    this.setFocus(p && list.includes(p) ? p : list[0]);
+    const want = [].concat(preferred ? preferred() : []);
+    this.setFocus(want.find((b) => b && list.includes(b)) || list[0]);
     return this.focus;
   }
 
@@ -91,8 +91,25 @@ export class PadUI {
     }
   }
 
-  /** The buttons on screen in `root` (for the test hook: which are reachable). */
-  buttons(root) {
-    return shown(root);
+  /** For the headless drive (__tf.pad.reach): the buttons in `root` that the four directions cannot reach from the first. */
+  unreachable(root) {
+    const list = shown(root);
+    const rects = list.map((b) => {
+      const r = b.getBoundingClientRect();
+      return { x: r.left, y: r.top, w: r.width, h: r.height };
+    });
+    const seen = new Set([0]);
+    const queue = [0];
+    while (queue.length) {
+      const i = queue.shift();
+      for (const d of ['up', 'down', 'left', 'right']) {
+        const j = nearest(rects, i, d);
+        if (j >= 0 && !seen.has(j)) {
+          seen.add(j);
+          queue.push(j);
+        }
+      }
+    }
+    return { count: list.length, missing: list.filter((_, i) => !seen.has(i)).map((b) => b.id || b.title || b.textContent.trim()) };
   }
 }

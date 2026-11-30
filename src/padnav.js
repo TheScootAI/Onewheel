@@ -102,7 +102,8 @@ export class Repeat {
 /**
  * Spatial navigation: the index in `rects` ({x, y, w, h}, screen pixels, y down) to move to from
  * `rects[from]` going `dir`, or -1 when nothing lies that way. A candidate must lie that way (its
- * centre past the current one's, and its edge no further off to the side than it is ahead); the nearest wins, the distance along the way counting once and
+ * centre past the current one's) and is taken first from those whose edge is no further off to the
+ * side than it is ahead (a 45 degree cone; only when none is, from the rest); the nearest wins, the distance along the way counting once and
  * the offset across it twice (none when the two overlap across it), so the ring keeps to its row or
  * column and only jumps to another when that one is clearly nearer.
  */
@@ -114,6 +115,8 @@ export function nearest(rects, from, dir) {
   const sign = dir === 'right' || dir === 'down' ? 1 : -1;
   let best = -1;
   let bestScore = Infinity;
+  let wide = -1; // nothing in the cone: the nearest anywhere that way (a corner button off to the side)
+  let wideScore = Infinity;
   rects.forEach((b, i) => {
     if (i === from || !b || b.w <= 0 || b.h <= 0) return;
     const bc = { x: b.x + b.w / 2, y: b.y + b.h / 2 };
@@ -123,14 +126,21 @@ export function nearest(rects, from, dir) {
     const gap = horiz ? Math.max(0, sign > 0 ? b.x - (a.x + a.w) : a.x - (b.x + b.w)) : Math.max(0, sign > 0 ? b.y - (a.y + a.h) : a.y - (b.y + b.h));
     const overlap = horiz ? Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) : Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x);
     const across = overlap > 0 ? 0 : horiz ? Math.abs(bc.y - ac.y) : Math.abs(bc.x - ac.x);
-    if (overlap < 0 && -overlap > ahead) return; // more off to the side than ahead: not that way (a 45 degree cone)
     const score = gap + ahead * 0.1 + across * 2;
+    if (overlap < 0 && -overlap > ahead) {
+      // more off to the side than ahead: not that way, unless nothing else is
+      if (score < wideScore) {
+        wideScore = score;
+        wide = i;
+      }
+      return;
+    }
     if (score < bestScore) {
       bestScore = score;
       best = i;
     }
   });
-  return best;
+  return best >= 0 ? best : wide;
 }
 
 /**
