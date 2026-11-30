@@ -409,7 +409,7 @@ moment I get an extra bonk boost." `input.jump` is the button's held state and t
 jump: held on the ground it charges `sim.preload` (from `PRELOAD_TAP` 0.12 s, full at 0.6 s; the rider
 crouches, the board stays), a full charge
 makes the launch `PRELOAD_GAIN` 15% bigger. A release on plain ground is a hop; from 0.14 s before
-to 0.1 s after the wheel meets a rock or root a bonk (held through: a knock); at a kicker or drop lip it adds the hop, up to 0.12 s late. The stick past
+to 0.1 s after the wheel meets a rock or root a bonk (held through: a knock, harsher over 15 mph, a speed wobble glancing over 22: "Consequence" in `physics.js`); at a kicker or drop lip it adds the hop, up to 0.12 s late. The stick past
 `KICK_FWD` along the way of travel within `BOOST_WINDOW` 0.15 s of the release boosts a bonk
 (`input.kick`; Redwood sends 0). `UP_MAX` caps the jump's own lift; a loaded bonk lands with
 `LAND_READY` more tolerance. Pulling the stick back at touchdown sticks a hard landing (`LAND_PULL`). Landing crooked bails ("When i land at an angle i should bail. The faster i am going the less the angle needs to be"): air steering past the takeoff carve twists the nose; over `landAngle(speed)` is cause `sideways`. Details: `docs/features/controls.md`. Motor tests: `sim.obstacles = false`.

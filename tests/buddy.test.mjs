@@ -13,6 +13,7 @@ import { autopilotSteer, autopilotThrottle, cruise, DT } from './helpers.mjs';
 /** A player on autopilot with two buddies. `speed(t)` is the player's target speed. */
 function group(start, falls = false, yields = false, ponders = false) {
   const player = new BoardSim([], start);
+  player.wobbleFalls = false; // (a scripted player holding 10.5 m/s through a speed wobble would go down: the group is what this tests; physics.js "Consequence")
   const buddies = [new Buddy(0), new Buddy(1)];
   for (const b of buddies) {
     b.place(player);

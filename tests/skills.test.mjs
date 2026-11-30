@@ -30,6 +30,7 @@ const name = (f) => `${f.kind} at s ${f.s.toFixed(0)}`;
 /** Stand a board on feature f's frame at (u, w), heading along it (or back down it), at speed v. */
 function boardAt(f, u, w, v, yawOff = 0) {
   const sim = new BoardSim([], f.s);
+  sim.wobbleFalls = false; // (a glancing rock on the way in is not what this tests: physics.js "Consequence", tests/jump.test.mjs)
   const p = skillPoint(f, u, w);
   sim.x = p[0];
   sim.z = p[1];
@@ -491,6 +492,7 @@ test('whoever follows the trail rides over it: the autopilot at 3 to 9 m/s, and 
   for (const f of all) {
     for (const v of [3, 5, 7, 9, 0]) {
       const sim = new BoardSim([], trailAhead(f.s, -45));
+      sim.wobbleFalls = false; // (a glancing rock on the way in is not what this tests: physics.js "Consequence", tests/jump.test.mjs)
       let onT = 0;
       let wasOn = false;
       let fell = null;
