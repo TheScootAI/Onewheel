@@ -34,19 +34,43 @@ Blender itself in `docs/blender.md`. To drop a base's moustache: `K.nodeOf('Wolf
     character without one is silent (`useVoices` skips it, `Chatter._can` returns false).
 
   - **HowLau** (display name exactly "HowLau"; id and file `howlau`) is a friend of the owner's,
-    dressed from a photo the owner sent ("Make a character called HowLau for him"). Only the
-    outfit comes from the photo: face, skin tone and proportions are the Ready Player Me base's.
-    `tools/rider_howlau.mjs`: a round blue skate helmet (shell with a lip, six vents, a small
-    red three-dot emblem, a red chin strap laid on the head with `surfaceOf` + `ribbon`), a
-    blue-grey heather quarter-zip (dark collar and zip, black elbow-pad sleeves painted round
-    both elbows, hard caps rigid on the forearms), a red roundel on the left chest (a flat
-    textured patch placed with `rayHit` and skinned with `addLike`: the coat's halves share
-    texture space and its chest is a few big triangles), navy cargo shorts with a yellow and
-    black checkered race plate "59" painted on the **left** thigh (the photo has it on the
-    same side as his watch; the trouser legs have their own texture space), black hard-cap
-    knee pads, a black watch on the left cuff, black crew socks, navy shoes with pale soles,
-    short black hair, no moustache. The base has no legs under its trousers, so below the
-    shorts the trouser legs are narrowed to a calf and repainted as pad sleeve, skin (the
-    body texture's own colour, normal map flattened there) and sock. The "59" and the roundel
-    are SVG paths rendered by sharp (no fonts). Ids whose label is not the id with a capital
-    first letter go in `RIDER_NAMES` in `main.js` (`riderLabel`: toasts and subtitles).
+    dressed from a photo the owner sent ("Make a character called HowLau for him"), and redone
+    on 2026-11-30 from a second photo ("Here is Howlau") with Blender, as the owner had asked
+    ("redo the Howlau model"). The photos are not in the repo (a private likeness; nothing of
+    them is projected into a texture). Outfit, gear and build come from the photo; the face is the
+    Ready Player Me base's with its own `mouthSmile` shape baked in (the morph targets are then
+    dropped: the game never drives them), rounder cheeks, a warmer skin (`TAN`), black brows and hair.
+    - **What was wrong before** (seen side by side with the photo): the helmet was bright blue
+      and sat high like a bowl; the top was the base's blazer, waistcoat and bow tie repainted
+      blue-grey (lapels, buttons and a tail showed) with a plain roundel; the pads were small
+      rounded caps with grey painted strap lines; half the race plate was round the side of the thigh.
+    - **Two files.** `tools/rider_howlau_blender.py` (run with `blender -b --python ... --
+      <readyplayer.me.glb> tools/data/howlau_parts.json`; a third argument under `xvfb-run` writes
+      preview renders) models, in Blender 4.0: the **pullover** (the blazer's outline sampled,
+      convex slabs of the torso and of each arm split by skin weight, a stand collar, all
+      voxel-remeshed into one shell, smoothed, cut open at hem, cuffs and neck, decimated to 3.6k
+      triangles, 6% wider and 13% deeper in the body, lifted clear of the shorts, weights from the
+      blazer's nearest vertices, smart-projected UVs with nothing mirrored) and the **gear**, each
+      part rigid on one joint with a colour: a skate helmet (solidified ellipsoid, eight vent
+      holes cut with a boolean, a dark liner, the rim just over the brows, a three-dot emblem),
+      elbow guards and knee pads (a pad, a hard cap, a strap above on the upper bone and one below;
+      three rivets on a knee cap), a watch with a pale face, a gold ring. `Limb` lays these on a
+      limb by casting from its axis outwards (never inwards: a ray from outside hits the body
+      beside the arm). The output `tools/data/howlau_parts.json` is committed, so the build needs
+      no Blender (a rerun gives the same shapes but not the same bytes: the remesh and the decimation
+      are not repeatable to the vertex, so commit the file only when a shape was meant to change). `tools/rider_howlau.mjs` swaps the shell in for the blazer, paints it (charcoal
+      heather, zip, black elbow-guard sleeves chosen by `armWeight`, not by distance: the body's
+      side is as near the arm bone), adds all the gear plus the red chin strap as ONE mesh with
+      vertex colours (`addRigidParts`), and lays a small alpha-masked patch on the left chest: a
+      red crest (a plain roundel and shield outline, nobody's real arms) over the wordmark
+      "JOHNSON" drawn as strokes. The shorts are as before: navy cargo shorts, the checkered
+      race plate "59" on the **left** thigh (now on its front), a black knee sleeve, the trouser
+      legs narrowed to bare shins, black crew socks with a grey cuff, dark navy shoes.
+    - **Numbers**: 18 meshes and 18,431 triangles before, **10 meshes and 16,748 triangles**
+      after (pullover 3,600, gear 3,412, crest 72); the file 1.21 MB -> 1.15 MB. The helmet's top
+      is where the old one's was, so `skin.js` draws him the same size.
+    - If the pullover's shape changes, the gear must be rebuilt with it (the same script does
+      both). The other Blender user of the day kept the MCP's scene; this script runs in its own
+      background Blender and names everything `howlau_*`.
+    Ids whose label is not the id with a capital first letter go in `RIDER_NAMES` in `main.js`
+    (`riderLabel`: toasts and subtitles).

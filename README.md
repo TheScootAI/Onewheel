@@ -407,7 +407,7 @@ elbow guards are modelled in Blender by `tools/rootbeer_pads.py` into `tools/dat
 **Pixie** are made the same way (`tools/rider_<name>.mjs`, helpers in `tools/rider_kit.mjs`): Bolt is
 the X Bot in a white shell with glowing joints, Ranger the Ready Player Me character in a campaign
 hat and buffalo-check flannel, Pixie is Michelle with a violet pixie cut; **HowLau**
-(`tools/rider_howlau.mjs`) is the Ready Player Me character in a friend's riding kit from a photo.
+(`tools/rider_howlau.mjs`) is the Ready Player Me character in a friend's riding kit from a photo; his pullover, helmet and pads are modelled in Blender (`tools/rider_howlau_blender.py` writes `tools/data/howlau_parts.json`).
 
 The voices are recorded speech: six of the riders' first lines are Suno speech takes; Pixie, Ranger and
 HowLau, every rider's later lines and every stranger's and passer-by's voice are ElevenLabs takes, cut into sprites by `tools/voices.mjs`.
