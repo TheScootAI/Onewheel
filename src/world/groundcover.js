@@ -1,6 +1,6 @@
 // Understory detail near the camera. Photoscanned props from Poly Haven's pine-forest
-// collection (ferns, grass clumps, mossy rocks, stumps, a dead trunk, dry branches,
-// roots; see tools/build_props.mjs) plus light-weight grass and wildflower cards that
+// collection (ferns, grass clumps, mossy rocks, stumps, a dead trunk, dry branches; see
+// tools/build_props.mjs), lofted bark roots (rootGeometry) plus light-weight grass and wildflower cards that
 // carry the meadows out to the draw distance. Placement is deterministic per 12 m cell;
 // everything is instanced and shrinks into the ground at the edge of its draw range so
 // nothing pops.
@@ -24,6 +24,8 @@ const FOV_TO_TURN = Math.PI / 180; // a degree of extra field of view counts as 
 const CULL_TURN_SIN = Math.sin(CULL_TURN);
 const CULL_MOVE = 2.5;
 const UP = new THREE.Vector3(0, 1, 0);
+const X_AXIS = new THREE.Vector3(1, 0, 0);
+const Z_AXIS = new THREE.Vector3(0, 0, 1);
 
 // --- procedural texture -------------------------------------------------------------------
 
@@ -94,6 +96,90 @@ function crossCardGeometry(planes = 3) {
   g.setAttribute('normal', new THREE.Float32BufferAttribute(new Array(pos.length / 3).fill([0, 1, 0]).flat(), 3));
   g.setIndex(idx);
   return g;
+}
+
+// Roots across the tread. The scanned root mat (Poly Haven pine_roots_a) was a photo of dark,
+// damp forest floor: 2% linear albedo where the tread is ten times paler, laid flat with a hard
+// edge, it read as a black stain ("It just looks like poop on the ground. Just a log would be
+// better than this"). These are lofted tubes in the trees' own oak bark instead, nothing to
+// download. In metres for an obstacle of the typical size (ROOT_B across, ROOT_A along, top
+// ROOT_TOP); the instance scale stretches it to each one. Mesh +x runs across the trail, +z
+// along it. Each root's top follows land.js obstacleAt's root profile across the tread,
+// h * (1 - w^4), and dives under the soil past the edge of it (w > 1).
+const ROOT_B = 0.95;
+const ROOT_A = 0.41;
+const ROOT_TOP = 0.08;
+const ROOT_TILE = 0.7; // metres of bark per texture repeat
+function rootGeometry() {
+  const pos = [];
+  const nrm = [];
+  const uv = [];
+  const colr = [];
+  const idx = [];
+  const rng = makeRng(77);
+  // [z along the trail, its drift across, top above the ground, radius, x from, x to, radial segments, rings]
+  const ROOTS = [
+    // stout and half sunk (a thick root shows a broad back, not a stick lying on the dirt)
+    [0, 0.05, ROOT_TOP, 0.11, -1.2, 1.2, 10, 26],
+    [0.22, -0.07, 0.05, 0.065, -0.62, 1.14, 8, 16],
+    [-0.23, 0.05, 0.04, 0.055, -1.12, 0.42, 7, 14],
+  ];
+  for (const [z0, drift, top, r0, xa, xb, seg, rings] of ROOTS) {
+    const ph = rng() * 6.283;
+    const base = pos.length / 3;
+    for (let i = 0; i <= rings; i++) {
+      const f = i / rings;
+      const x = xa + (xb - xa) * f;
+      const w = Math.abs(x) / ROOT_B;
+      // its own ends (short roots end on the tread) taper and turn down into the soil
+      const end = Math.min(f, 1 - f) * (xb - xa);
+      const tip = smoothstep(0, 0.3, end);
+      const r = r0 * (0.55 + 0.45 * tip) * (1 + 0.12 * Math.sin(x * 9 + ph));
+      const lift = top * (1 - w * w * w * w) - (1 - tip) * r0 * 1.6;
+      const cy = lift - r + 0.006 * Math.sin(x * 13 + ph);
+      const cz = z0 + drift * x + 0.025 * Math.sin(x * 4.3 + ph);
+      for (let j = 0; j <= seg; j++) {
+        // angle 0 at the bottom, so the texture seam is underneath, in the soil
+        const a = (j / seg) * Math.PI * 2;
+        const ny = -Math.cos(a);
+        const nz = Math.sin(a);
+        pos.push(x, cy + ny * r, cz + nz * r);
+        nrm.push(0, ny, nz);
+        uv.push(((j / seg) * 2 * Math.PI * r0) / ROOT_TILE, x / ROOT_TILE + z0);
+        // worn pale on top where tyres pass, darker down the sides and where it meets the soil
+        const k = (0.5 + 0.5 * smoothstep(-0.6, 0.9, ny) + 0.35 * smoothstep(0.55, 1, ny) * (1 - w * w)) * (0.6 + 0.4 * smoothstep(-0.02, 0.03, cy + ny * r));
+        colr.push(k * 1.05, k, k * 0.92);
+      }
+    }
+    for (let i = 0; i < rings; i++) {
+      for (let j = 0; j < seg; j++) {
+        const a = base + i * (seg + 1) + j;
+        const b = a + seg + 1;
+        idx.push(a, b, b + 1, a, b + 1, a + 1);
+      }
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(colr, 3));
+  g.setIndex(idx);
+  g.computeBoundingSphere();
+  return g;
+}
+
+/** The roots' material: the trees' bark photos (already downloaded), shrinking at range like the props. */
+function rootMaterial(bark, range) {
+  const mat = new THREE.MeshStandardMaterial({ map: bark?.map || null, normalMap: bark?.normalMap || null, roughnessMap: bark?.roughnessMap || null, roughness: 1, metalness: 0, vertexColors: true, color: bark?.map ? 0xffffff : 0x6b5a45 });
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uRange = range;
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', `#include <common>\n${SHRINK_PARS}`)
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n  transformed *= owShrink(instanceMatrix[3].xyz);');
+  };
+  mat.customProgramCacheKey = () => 'ow-root';
+  return mat;
 }
 
 // --- materials ---------------------------------------------------------------------------
@@ -281,9 +367,13 @@ const b64 = (text, Type) => {
  */
 export async function loadProps(base, loader) {
   const manifest = await fetch(base + 'props.json').then((r) => r.json());
+  // only what PROP_KINDS draws (props.json still holds the old root mat, which is not downloaded)
+  const used = new Set(Object.values(PROP_KINDS).flatMap((k) => k.meshes));
+  for (const name of Object.keys(manifest.meshes)) if (!used.has(name)) delete manifest.meshes[name];
+  const usedMats = new Set(Object.values(manifest.meshes).map((m) => m.material));
   const materials = {};
   await Promise.all(
-    Object.entries(manifest.materials).map(async ([name, files]) => {
+    Object.entries(manifest.materials).filter(([name]) => usedMats.has(name)).map(async ([name, files]) => {
       const [col, nrm] = await Promise.all([loader.loadAsync(base + files.col), loader.loadAsync(base + files.nrm)]);
       col.colorSpace = THREE.SRGBColorSpace;
       nrm.colorSpace = THREE.NoColorSpace;
@@ -316,8 +406,13 @@ const PROP_KINDS = {
   stump: { meshes: ['stump_a', 'stump_b'], reach: [1.5, 110], cap: 80, shadow: true },
   log: { meshes: ['log_a'], reach: [1.5, 110], cap: 160, shadow: true },
   branch: { meshes: ['branch_a', 'branch_b', 'branch_c'], reach: [0.7, 50], cap: 500 },
-  roots: { meshes: ['roots_a'], reach: [0.85, 60], cap: 120 },
 };
+// A scan photographed in deep shade is too dark for this light: the dead trunk samples 3.5%
+// linear albedo (stumps and rocks 8%), and across the pale tread at a drop's lip it read as a
+// black line. Lifted towards the stumps.
+const ALBEDO_LIFT = { dead_tree_trunk: 1.9 };
+// (roots are not a scan any more: see rootGeometry; drawn as far as the old root mat was)
+const ROOT_REACH = [0.85, 60];
 
 export class GroundCover {
   constructor(scene, textures, quality) {
@@ -345,6 +440,8 @@ export class GroundCover {
     const range = { value: quality.coverRange };
     this._addLayer('grass', new Layer(crossCardGeometry(3), cardMaterial(textures.grassCard, { alphaTest: 0.32, sway: 1, range }), Math.round(26000 * d)), range.value);
     this._addLayer('flowers', new Layer(crossCardGeometry(2), cardMaterial(flowerTexture(), { alphaTest: 0.45, sway: 0.8, range }), Math.round(5000 * d)), range.value);
+    const rootRange = { value: Math.min(ROOT_REACH[1], quality.coverRange * ROOT_REACH[0]) };
+    this._addLayer('roots0', new Layer(rootGeometry(), rootMaterial(textures.bark, rootRange), 128, { colors: false }), rootRange.value);
   }
 
   /**
@@ -376,7 +473,11 @@ export class GroundCover {
       spec.meshes.forEach((name, i) => {
         const m = meshes[name];
         const key = m.material + (spec.plant ? ':plant' : '') + ':' + reach;
-        if (!built.has(key)) built.set(key, propMaterial(materials[m.material], range, !!spec.plant));
+        if (!built.has(key)) {
+          const mat = propMaterial(materials[m.material], range, !!spec.plant);
+          mat.color.setScalar(ALBEDO_LIFT[m.material] || 1);
+          built.set(key, mat);
+        }
         const cap = Math.round((spec.cap * (spec.plant ? this.q.coverDensity : 1)) / spec.meshes.length) + 8;
         this._addLayer(`${kind}${i}`, new Layer(m.geometry, built.get(key), cap, { castShadow: !!spec.shadow, colors: !!spec.plant }), reach);
       });
@@ -388,7 +489,6 @@ export class GroundCover {
     this.logRadius = meshes.log_a.size[1] / 2;
     // full extents (x, y, z; origin at the bottom centre) for fitting meshes to the trail obstacles
     this.rockSize = PROP_KINDS.rock.meshes.map((n) => meshes[n].size);
-    this.rootSize = meshes.roots_a.size;
     this.cells.clear(); // cells generated before the props arrived have none in them
     this.lastX = NaN;
   }
@@ -557,28 +657,45 @@ export class GroundCover {
         const z = z0 + rng() * CELL;
         nearestTrail(x, z, _nt);
         const ad = Math.abs(_nt.d);
-        if (ad > 0.5 && ad < 2.2 && dirtDistance(x, z, _nt) > 0.5) {
-          v.set(x, groundHeight(x, z) - 0.07, z);
-          yawQ(rng() * 6.283);
-          s.setScalar(0.8 + rng() * 0.5);
+        // (this was `ad > 0.5`, and dirtDistance is from the centre line: a scanned mat could
+        // lie on the tread, where the wheel did not feel it)
+        if (ad > TRAIL_HALF_WIDTH + 0.3 && ad < 2.4 && dirtDistance(x, z, _nt) > TRAIL_HALF_WIDTH + 0.3) {
+          // lying along the edge (the bundle is only ~0.5 m deep across it), so none reaches the
+          // tread, where a root the wheel does not feel would break the two halves' agreement
+          v.set(x, groundHeight(x, z) - 0.015, z);
+          yawQ(trailHeading(_nt.s) + Math.PI / 2 + (rng() - 0.5) * 0.4);
+          s.set(0.5 + rng() * 0.3, 0.6 + rng() * 0.4, 0.7);
           put('roots0');
         }
       }
 
       // Rocks and root mats ON the tread, exactly where land.js says the wheel meets them
-      // (obstacleAt). Each scan is stretched to the obstacle's footprint and sunk until its
-      // top is the obstacle's height. They are ridden over, so they are not in `solids`.
+      // (obstacleAt). A rock scan is stretched to the obstacle's footprint and sunk until its
+      // top is the obstacle's height; a root is rootGeometry, fitted the same way. They are ridden over, so they are not in `solids`.
       for (const o of trailObstacles(z0 - 2, z0 + CELL + 2)) {
         if (o.x < x0 || o.x >= x0 + CELL || o.z < z0 || o.z >= z0 + CELL) continue;
-        const rock = o.type === 'rock';
-        const k = rock ? Math.floor(o.variant * V.rock) : 0;
-        const size = rock ? this.rockSize[k] : this.rootSize;
+        if (o.type !== 'rock') {
+          // roots (rootGeometry): the top of the main one is o.h over the centre, and the bundle
+          // is rolled and pitched to the ground under its ends so neither end floats
+          const ax = o.cos;
+          const az = -o.sin;
+          const g = (along, across) => groundHeight(o.x + o.sin * along + ax * across, o.z + o.cos * along + az * across);
+          yawQ(o.yaw)
+            .multiply(q2.setFromAxisAngle(Z_AXIS, Math.atan2(g(0, o.b) - g(0, -o.b), 2 * o.b)))
+            .multiply(q2.setFromAxisAngle(X_AXIS, -Math.atan2(g(o.a, 0) - g(-o.a, 0), 2 * o.a)));
+          v.set(o.x, g(0, 0), o.z);
+          s.set(o.b / ROOT_B, o.h / ROOT_TOP, o.a / ROOT_A);
+          put('roots0');
+          continue;
+        }
+        const k = Math.floor(o.variant * V.rock);
+        const size = this.rockSize[k];
         // mesh +z runs along the obstacle (o.yaw), mesh +x across it
-        const sy = Math.max((o.h * (rock ? 1.5 : 1.2)) / size[1], rock ? (2.2 * o.b) / size[0] : 0);
+        const sy = Math.max((o.h * 1.5) / size[1], (2.2 * o.b) / size[0]);
         s.set((2.2 * o.b) / size[0], sy, (2.2 * o.a) / size[2]);
         v.set(o.x, groundHeight(o.x, o.z) + o.h - size[1] * sy, o.z);
         yawQ(o.yaw);
-        put(rock ? `rock${k}` : 'roots0');
+        put(`rock${k}`);
       }
 
       // a log holds the lip of each drop

@@ -185,7 +185,8 @@ async function boot() {
 
   hud.progress(0.85, 'Scattering ferns and stones');
   await nextFrame();
-  const cover = new GroundCover(scene, { grassCard: await grassCardTexture }, quality);
+  // (the roots across the tread wear the oaks' bark: already downloaded, see groundcover.js rootGeometry)
+  const cover = new GroundCover(scene, { grassCard: await grassCardTexture, bark: protos.find((p) => p.name === 'oakA')?.barkMat }, quality);
   const water = new Water(scene, quality);
   const structures = new Structures(scene);
   const greatLakes = new GreatLakes(scene, structures.material); // the great lakes' water, boats, dock and birds

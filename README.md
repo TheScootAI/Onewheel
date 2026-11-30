@@ -254,7 +254,8 @@ a few seconds after you get going and every six to ten minutes; as a friend when
   `forest.js` scatters them and draws them at three levels of detail (full mesh, simplified mesh,
   baked billboard) with dithered cross-fades between each; shadow casters are picked by where
   their shadow falls (far up-sun at sunset), so shadows do not pop in. `groundcover.js` scatters photoscanned ferns, grass,
-  rocks, stumps, logs and roots, plus grass and flower cards.
+  rocks, stumps and logs, plus grass and flower cards, and draws the roots across the tread as
+  lofted tubes in the oaks' bark (the scanned root mat read as a black stain on the pale dirt).
 - `env.js` owns the sun, sky (day or sunset, `src/timeofday.js`), fog and shadow rig, and patches
   three.js shader chunks so every material fades from real shadows to a canopy dapple at distance.
 - `structures.js` (bridges, cabins, lookouts), `greatlake.js` with `lakeplan.js` (a great lake and
@@ -341,7 +342,7 @@ Everything under `public/assets/` is generated; edit the script's table and re-r
 ## Credits
 
 The ground materials and the undergrowth (ferns, grass clumps, mossy rocks, stumps, dead trunk,
-branches, roots) are photoscans from [Poly Haven](https://polyhaven.com) (CC0), prepared by
+branches) are photoscans from [Poly Haven](https://polyhaven.com) (CC0), prepared by
 `tools/pack_ground.py` and `tools/build_props.mjs`. The timber of the bridges and cabins is Poly
 Haven's `weathered_brown_planks` (CC0), packed by `tools/pack_structures.mjs`.
 

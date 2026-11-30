@@ -425,7 +425,7 @@ it a Sidewinder. A place is a small record of numbers that everything reads (`gr
 **Things on the tread have two halves that must agree.** Rocks and root mats are too small
 for the terrain mesh (1 m vertices), so they are *not* in `groundHeight()`. `land.js`
 owns the list (`trailObstacles`, `obstacleAt`), physics adds `obstacleAt()` on top of the
-ground, and `groundcover.js` stretches a scanned rock or root mat over each one. Drops are
+ground, and `groundcover.js` draws a scanned rock or bark roots on each one. Drops are
 part of the trail profile (`rawProfile`, listed by `trailDrops`) and get a log on the lip.
 Change a shape in one place only: `land.js`.
 
