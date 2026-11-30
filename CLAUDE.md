@@ -517,8 +517,8 @@ Must not break: the picker never samples the ground nor calls a landmark functio
 Details: `docs/features/steep-drops.md`.
 
 ### Long steeps and rut sections
-(the owner: "The steeps you have are ok, but i was thinking of much longer steeps. Like 25 meter long steeps with ruts. Leave the ones you have though. That first one is a good intro one."; then "The long steep is not steep at all. It needs to be really steep and long. The ruts were nice. I would actually add those in some more places and we need to slow through them and they can rock your board sideways if you don't pick the right lines.") Faces 36 to 52 m at 33 to 44 % (4 in z 0 to 31200); rut sections 25 to 60 m (17). `land.js` `trailLongSteeps` / `trailRutSections`, `physics.js` "Ruts", `world/ruts.js`; `tests/longsteep.test.mjs`, `tests/ruts.test.mjs`.
-Must not break: pickers read place records, `smoothBase`, curvature only (never `ordinary()`, ground, landmarks), never move a short drop; rut physics only where `_g.r > 0`; under `RUT_SAFE` (8 mph) no kick, followers ride ruts at `V_RUT`, friends never bail (`rutFalls`); `steepAhead` finds long ones.
+(the owner: "The steeps you have are ok, but i was thinking of much longer steeps. Like 25 meter long steeps with ruts. Leave the ones you have though. That first one is a good intro one."; then "The long steep is not steep at all. It needs to be really steep and long. The ruts were nice. I would actually add those in some more places and we need to slow through them and they can rock your board sideways if you don't pick the right lines.") 36-52 m at 33-44 % (4 in z 0-31200); rut sections (17). `land.js`, `physics.js` "Ruts", `world/ruts.js`; tests `longsteep`, `ruts`.
+Must not break: pickers read place records, `smoothBase`, curvature only (not `ordinary()`, ground, landmarks), never move a short drop; rut physics only where `_g.r > 0`; under `RUT_SAFE` (8 mph) no kick; followers ride ruts at `V_RUT`; friends never bail (`rutFalls`).
 Details: `docs/features/long-steeps.md`.
 
 ### Trail skills features
