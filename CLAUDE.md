@@ -578,32 +578,20 @@ Details: `docs/features/rider-motion.md`.
 
 Per-feature costs (with and without each group) are in `docs/measurements.md`; the old baseline
 and its history in `docs/rules.md`. The latest whole frame at `z=420` (time-of-day work): Low 179
-draw calls and 0.60M triangles. What blows the budget fastest: anything instanced around the camera
-without view culling, full meshes in the shadow map, alpha-tested foliage overdraw, instancing a
-scanned mesh over ~1,500 triangles by the hundred, post passes on the multisampled target. To
-measure, set `info.autoReset = false`, render, read, then render again with
-`renderer.shadowMap.autoUpdate = false` to split colour from shadow.
+draw calls and 0.60M triangles. What blows the budget, and how to measure a frame: `docs/gotchas.md`.
 
 ## What the three.js documentation says that matters here
 
-threejs.org is not reachable from the cloud environment: read the JSDoc in `node_modules/three/src` and
-`examples/jsm` (exactly our version). The findings of a review of r187 (shadows, InstancedMesh and
-BatchedMesh, `compileAsync`, Standard vs Lambert cost, `alphaToCoverage`, bloom, KTX2, why WebGPU would
-be a rewrite) are in `docs/threejs.md`: read it before touching shadows, instancing or materials.
+threejs.org is not reachable here: read `node_modules/three` (our version) and `docs/threejs.md` before
+touching shadows, instancing or materials.
 
 ## Publishing targets
 
 - **claude.ai artifact** (what the owner plays while working):
   https://claude.ai/artifact/SiWtMoF7RhGQQYa3fYfs9R. It only serves certain file types:
   no `.glb` (rider characters ship as `.glb.wasm`), which is why geometry is JSON.
-- **GitHub Pages**: `.github/workflows/pages.yml` builds and deploys on every push to
-  `main`. Site: https://thescootai.github.io/Onewheel/ (Pages source must be "GitHub
-  Actions"). With the source set to "Deploy from a branch" Pages serves the unbuilt
-  repository: `/src/main.js` 404s and the page never leaves the loading screen. The inline
-  script in `index.html` catches that and shows "Could not load the game" with the fix. Any
-  other script that fails (a dropped connection, a page caught mid-deploy: the owner hit this
-  on an iPhone right after a deploy that had succeeded) gets "did not download" and a Try
-  again button instead: the Pages-settings advice was wrong for that case.
+- **GitHub Pages**: `.github/workflows/pages.yml` deploys every push to `main`: https://thescootai.github.io/Onewheel/
+  (Pages source must be "GitHub Actions"; what fails otherwise: `docs/gotchas.md`).
 
 ## Gotchas learned the hard way
 
@@ -634,17 +622,7 @@ be a rewrite) are in `docs/threejs.md`: read it before touching shadows, instanc
   fails only when `downloads.idle` is true and something is missing. Test loading changes with a
   throttled connection (CDP `Network.emulateNetworkConditions`), not just on localhost.
 - three r187: `PCFSoftShadowMap` is deprecated (use `PCFShadowMap`); use `THREE.Timer`, not `THREE.Clock`.
-- ez-tree is imported from its source through a Vite alias (`vite.config.js`) so its
-  textures stay separate files. It shares bark textures between trees and stores tiling
-  in `texture.repeat`; `trees.js` bakes that into UVs instead.
-- ez-tree leaf PNGs are premultiplied: un-premultiply (`UNPREMULTIPLY_GLSL`) or cut-out
-  edges go dark.
-- Node's `fetch` ignores the session proxy. Download with `curl`.
-- Asset hosts are allow-listed per cloud environment (`dl.polyhaven.org`,
-  `api.polyhaven.com`, `raw.githubusercontent.com` on the "Onewheel" environment). A 403
-  on CONNECT means the host is not on the list.
-- `playwright` is preinstalled globally and only resolves with `require`, hence
-  `tools/shot.cjs` is CommonJS.
+- More (ez-tree's imports and leaf PNGs, Node's `fetch`, asset hosts, `playwright`, terrain arrays, `prune()`): `docs/gotchas.md`.
 - Instanced meshes here set `frustumCulled = false` and manage their own `count`; shadows come
   from separate shadow-only instances raised in `onBeforeShadow`. Buffers are rebuilt when the
   camera has turned or moved past a margin (`_viewMoved`): whatever rebuilds for another reason
@@ -652,8 +630,3 @@ be a rewrite) are in `docs/threejs.md`: read it before touching shadows, instanc
   (details: `docs/gotchas.md`).
 - Title-screen picks are bound by their data attribute only (`button[data-q]`, `[data-r]`, `[data-f]`, ...): bound to
   every button, the preset handler saved "undefined" and reloaded the page whenever FPS was tapped.
-- Terrain tile attributes free their CPU arrays after upload (`onUpload`); don't read
-  them back.
-- `prune()` does not remove disposed animations' samplers and keyframe accessors:
-  `tools/build_riders.mjs` disposes them itself (Michelle carried 1.4 MB of dead animation data
-  and Trooper 0.24 MB until it did; the two files went from 2.57 to 1.11 MB and 1.10 to 0.76 MB).
