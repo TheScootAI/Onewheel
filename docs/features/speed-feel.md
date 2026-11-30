@@ -1,0 +1,224 @@
+# Does the speed feel right? (a review, 2026-11-30)
+
+The owner asked "Is the speed accurate?" and, told the HUD number is physically right, replied:
+"20mph is scary on a trail to me, so it feels a little slow. But i also don't worry about falling so i
+don't know. Do a review and see". This is that review. Nothing was changed by default; one trial sits
+behind `?speedfx=1` (below). Everything was measured in the cloud container (software GL, no phone,
+no sound): what 20 mph feels like in the hand could not be checked here.
+
+**Short answer.** The number is right and the world is to scale (with two exceptions: the tread is
+two to four times as wide as singletrack, and the big trees are very big). It feels slow for four
+reasons, in this order: (1) a chase camera 2.1 m up shows about half the ground flow of an
+eye-level view, so 20 mph looks like 11 to 13 mph first person; (2) very little passes close: nothing
+at all stands within 1.1 m of the centre line and a trunk within 2 m goes by once every 5.6 s in
+forest; (3) the tread is 1.6 m wide with a bare shoulder, so there is nothing to thread; (4) nothing
+on the tread can make you fall: a rider who stays on it never falls at any speed. The camera already
+does most of what a camera can (it widens 9.4 degrees by 20 mph); more of that buys about 10%.
+
+## 1. World scale (measured in the running game, High preset)
+
+| Thing | Ours | Real | Verdict |
+| --- | --- | --- | --- |
+| Tyre | 0.292 m (`WHEEL_R` 0.146) | GT-S 11.5 in = 0.292 m | exact |
+| Board | 0.80 long, 0.25 wide, 0.31 high (mesh box) | GT-S about 0.74 x 0.24 x 0.29 | 8% long, fine |
+| Rider | head top 1.74 m above the ground, riding (knees bent, on 0.2 m pads) | 1.7 to 1.8 m standing on a board | fine |
+| Tread | 1.6 m (`TRAIL_HALF_WIDTH` 0.8), plus a bare shoulder to about 1.25 m each side | singletrack 0.4 to 1 m | **2 to 4 times too wide** |
+| Bridge deck | 2.5 m (`BRIDGE_HALF_WIDTH` 1.25) | 0.6 to 1.5 m | wide |
+| Trunks (diameter x the 0.78 to 1.28 size spread) | pines 0.53 to 1.38 m, ash to 1.8 m, oaks 0.5 to 1.4 m, aspens 0.11 to 0.53 m | trailside forest mostly 0.2 to 0.6 m | **big: old growth** |
+| Tree heights | 14 to 31 m x 0.78 to 1.28 (to 40 m) | 15 to 35 m | fine, tall end |
+| Trunk spacing in forest | 13.6 trunks with their bark within 5 m of the centre line per 100 m of trail: about one per 75 m2, 8.6 m apart | 3 to 6 m apart | **sparse near the trail** |
+| Nearest trunk | never under 1.4 m from the centre line (bark; `forest.js` `clear`) | 0.3 to 1 m from the rider | far |
+| Rocks on the tread | 9 to 18 cm tall, 0.44 to 0.67 m long | the same | right |
+| Root mats | 6 to 10 cm, right across | the same | right |
+| Drops | 0.5 to 0.8 m | 0.3 to 1 m is "a drop" on a onewheel | right, even big |
+| Trail signs | 1.0 x 1.4 m panel, top at 2.7 m | 0.3 x 0.45 m | 3 times too big, on purpose (readable at 30 m on a phone) |
+| Ground texture | tread 2.3 m per repeat, needles 2.4, leaves 1.9, grass 2.8 (`GROUND_LAYERS`) | pebbles and litter at true size | fine (3.9 repeats a second at 20 mph) |
+
+Census of what stands near the trail, per 100 m of trail, z 100 to 3100 (script in the review's
+scratch files; `t.forest.cells`, `t.cover.cells`):
+
+| | forest (12 stretches) | open (16 stretches) |
+| --- | --- | --- |
+| trunks, bark within 2 m of the centre line | 2.0 | 0.3 |
+| ... within 3 m | 6.0 | 1.3 |
+| ... within 5 m | 13.6 | 4.1 |
+| bushes within 3 m | 1.3 | 0.8 |
+| ferns, grass, flowers within 1.5 m | 39 | 134 |
+| ... within 3 m | 271 | 859 |
+| rocks, logs, stumps, branches within 3 m | 7.0 | 4.3 |
+| the nearest plant to the centre line | 1.1 to 1.3 m | 1.1 m |
+
+At 20 mph in forest a trunk within 2 m passes every 5.6 s and one within 3 m every 1.9 s; in the
+open, every 37 s and 8.6 s. On a real forest singletrack several things pass inside arm's reach every
+second. The big trunks make it worse: a 1.2 m trunk 4 m away fills the same angle as a 0.3 m
+trunk 1 m away but moves a quarter as fast across the eye.
+
+## 2. Optical flow (844 x 390, the camera as measured, level ground)
+
+The chase camera at 20 mph, measured: 2.09 m above its ground with two friends along (the default:
+`FRIENDS_LIFT` 0.45), 1.64 m solo; 4.13 m behind the rider; looking down 12 degrees (7.5 solo);
+field of view 67.4 degrees high, 111 across. The rider is 115 px tall (of 390) and stands still in
+the middle of the picture. The nearest ground in the picture is 2.0 m ahead of the camera.
+Reference: an action camera at chest height (1.2 m, 10 degrees down, 118 degrees across) shown on
+the same screen. Flow in px/s (and degrees per second at the camera):
+
+| at 20 mph | chase, friends | chase, solo | first person 1.2 m |
+| --- | --- | --- | --- |
+| mean over all the ground in the picture | 533 | 603 | 957 |
+| tread edge level with the rider | 292 (52) | 257 (46) | 689 (122) |
+| the tread 3 m ahead of the rider | 100 (19) | 81 (16) | 273 (59) |
+| a plant 1.5 m off the line, level with the rider | 334 (56) | 312 (52) | 914 (128) |
+| a trunk 3 m off, 1 m up, level with the rider | 451 (60) | 457 (59) | 1679 (118) |
+| a 1 m tall plant 1.5 m off as it leaves the picture | 2923 | 3834 | 4024 |
+| a trunk 3 m off as it leaves the picture | 1818 | 1806 | 2045 |
+
+Mean ground flow against the first-person view, and the first-person speed that looks the same:
+
+| HUD | chase, friends | chase, solo |
+| --- | --- | --- |
+| 10 mph | 257 px/s = 5.4 mph | 287 = 6.0 mph |
+| 15 mph | 391 = 8.2 mph | 446 = 9.4 mph |
+| 20 mph | 533 = 11.2 mph | 603 = 12.6 mph |
+| 25 mph | 652 = 13.7 mph | 739 = 15.5 mph |
+
+So the picture carries 0.56 (friends) to 0.63 (solo) of the motion an eye-level view would. Around
+the rider it is worse (0.37 to 0.42: the camera is 4 m behind and 2 m up, so the ground beside the
+rider is 4.6 m from the lens, not 1.2 m). Only at the very edge of the picture, as something close
+slides out, does the chase view come near first person (0.7 to 0.95), and that is where our world is
+empty: nothing within 1.1 m.
+
+Not fixable in the game: a phone at 35 cm shows that 111 degree view inside about 23 degrees of the
+eye, so every angular speed is a fifth of the rendered one. Every phone game has that; compare with
+a GoPro clip watched on the same phone, not with memory of riding.
+
+What each camera lever would buy at 20 mph with friends (mean ground flow; 533 now):
+
+| change | px/s | of first person | cost |
+| --- | --- | --- | --- |
+| now | 533 | 0.56 | |
+| field of view 5 degrees wider | 555 | 0.58 | rider 114 -> 104 px, edges stretch |
+| 8 degrees wider | 593 | 0.62 | rider 99 px, 119 degrees across: fisheye |
+| camera 0.3 m lower | 555 | 0.58 | less trail seen past the rider and the friends |
+| no friends lift (0.45 m lower) | 603 | 0.63 | friends hidden behind the rider (a decision already made) |
+| 0.3 m lower and 5 degrees wider | 611 | 0.64 | both of the above |
+
+**The camera is nearly spent.** It already widens with speed (below), and every further step costs
+something the owner asked for (seeing the trail past the rider, seeing the friends) for about 10%.
+
+## 3. What speed already does to the picture and the sound
+
+| Cue | Where | 10 / 15 / 20 / 25 mph | Verdict |
+| --- | --- | --- | --- |
+| Field of view | `camera.js` `baseFov + min(11, speed * 1.1)` | 62.9 / 65.1 / 67.4 / 69.0 (58 at rest); flat from 22.4 mph | exists, well used |
+| Arm lengthens | `wantDist = distBase + speed * 0.05` | 3.92 / 4.02 / 4.13 / 4.22 m | works *against* speed: the rider shrinks 133 -> 115 px and the ground beside it moves away |
+| Look-ahead | `lead = min(2.2, speed * 0.22)` | 0.98 / 1.47 / 1.97 / 2.2 m | fine |
+| Speed shake | `max(0, speed - 6) * 0.0012` m | 0 / 0.8 / 3.5 / 6.2 mm | too small to see; not while crashed (owner's rule kept) |
+| Roll into a carve | `sim.lean * 0.12` | by steering, not speed | fine |
+| Wind | `audio.js` gain `speed^2 / 110 * 0.11`, lowpass `300 + 85 * speed` Hz | 0.020 / 0.045 / 0.080 / 0.11; full from 23.5 mph | exists; level against the grit (0.12) cannot be judged here |
+| Tyre grit | rate `0.82 + 0.035 * speed` (to 1.25), crunch gain full at 15.7 mph | 0.98 / 1.05 / 1.13 / 1.21 | hardly changes above 15 mph (tuned by the owner's ear: leave) |
+| Motor | `55 + 34 * speed` Hz | 207 / 283 / 359 / 435 Hz | exists, quiet |
+| Dust | `dust.js`: by effort (accelerating, carving, landing, duff) | none when cruising | no speed cue |
+| Foliage gives way | `PUSH_GLSL`, within 1.5 m of the board | nothing stands within 1.1 m | almost never seen from the tread |
+
+Missing: anything passing close (see 1), speed particles (dust or leaves off the tyre when cruising
+fast, motes or leaves drifting past the lens), edge blur or streaks, a wind sound that keeps growing
+past 23 mph, any camera response above 22 mph (the field of view is flat exactly where pushback starts).
+
+## 4. The other half: "i also don't worry about falling"
+
+The owner is right, and it is measurable. A rider holding a Redwood speed over the real trail (z 0 to
+6000, 7.9 km), never jumping, with the game's real colliders (trees, boulders, logs, signs); 25 mph
+is Skyline held at 25 (pushback and climbs bring the mean to 21.6). "Casual" steers 0.15 s late with
+15% stick noise; "sloppy" 0.25 s late with 30%.
+
+| rider | speed | falls | per km | per minute | time off the tread | what they hit |
+| --- | --- | --- | --- | --- | --- | --- |
+| clean | 10 | 0 | 0 | 0 | 0% | |
+| clean | 15 | 0 | 0 | 0 | 0% | |
+| clean | 20 | 2 | 0.25 | 0.13 | 1.3% | a tree and a boulder, both 4 to 6 m off the line out of a mountain hairpin |
+| clean | 25 | 6 | 0.76 | 0.44 | 9.7% | 4 boulders, 2 trees |
+| casual | 10 | 0 | 0 | 0 | 0.1% | |
+| casual | 15 | 0 | 0 | 0 | 1.4% | |
+| casual | 20 | 1 | 0.13 | 0.06 | 8% | a boulder 7.7 m off the line |
+| casual | 25 | 13 | 1.66 | 0.96 | 14.8% | 6 trees, 6 boulders, 1 landing |
+| sloppy | 10 | 4 | 0.49 | 0.13 | 16% | 2 trees, a sign, a boulder |
+| sloppy | 15 | 9 | 1.13 | 0.42 | 31% | 5 trees, 3 boulders, 1 landing |
+| sloppy | 20 | 19 | 2.43 | 1.15 | 41% | 9 trees, 8 boulders, 2 signs |
+| sloppy | 25 | 25 | 3.2 | 1.66 | 45% | 13 trees, 9 boulders, 1 sign, 2 landings |
+
+Without the trees (plain Node, 15.8 km): nobody who stays near the trail falls at all at any speed; the
+sloppy rider falls 2 to 3 times in 16 km (water, a landing).
+
+What that says:
+
+- **Nothing on the tread can make you fall.** A rock ridden into unprepared takes `SCRUB` 0.7 per
+  metre of its height off the speed (an 18 cm rock: 13%) and jolts the rider. The clean rider met about 85
+  rocks and roots per 8 km at 20 mph and fell on none. In life an 18 cm rock at 20 mph on an
+  11.5 inch tyre is a nosedive unless you lift over it.
+- **The drops do not hurt.** The biggest (0.8 m) at 20 mph: 0.88 m of air, 0.48 s, landing at 4.2 m/s
+  against `CRASH_IMPACT` 6.2. At 25 mph 5.6 at worst. No drop on the trail can throw a rider who rolls it straight.
+- **Falls come only from leaving the tread by metres**, mostly out of a mountain's hairpins at 20+.
+  A casual rider at Redwood 20 falls once in 16 minutes; at 10 and 15 never.
+- **The margin is wide.** Trunks start 1.4 m from the centre line and the tread is 1.6 m wide: at
+  20 mph the casual rider is off the tread 8% of the time and it costs nothing but rolling drag.
+- **No near misses.** Nothing passes within reach, nothing wobbles, no "that was close" (the camera
+  shake at 20 mph is 3.5 mm, the board never speed-wobbles, friends and traffic are never solid or in the way).
+- **A fall costs nothing**: a ragdoll, a comment from a friend, back on the board. That is right for
+  this game ("friends, not a race"), but it is why 20 mph is not scary.
+- Redwood tops out at 20, under pushback (22): the beep, the buzz and the nosedive, which are the
+  board's own way of being scary, never happen in the mode the owner plays.
+
+## 5. Recommendations, ranked (speed numbers untouched: they are the owner's)
+
+1. **More passing close to the tread** (biggest effect per cost). Move part of the ferns and grass
+   into the band right beside the tread: tried behind `?speedfx=1` (below), no extra instances. Then
+   thin things that stand up: saplings and small aspens (trunk radius 0.07 to 0.1 m) allowed from
+   1.1 m instead of 1.4 m, and a sapling / stake / fern row in forests. Expected: plants within 1.5 m
+   double (measured), the edge-of-picture flow (the 2900 px/s row) gets something to show. Where:
+   `groundcover.js` `spot()`, `forest.js` `clear`. Could break: "the trail has to read at a glance"
+   (keep each kind's own clear margin: the trial does), the wildlife's `blocked()`, the four-place phone screenshot.
+2. **Wind that keeps rising, by ear.** Level `0.11` and the 23.5 mph ceiling in `audio.js`: try
+   `speed^2 / 160` with a ceiling of 0.16 so 20 mph is where it starts to roar and 25 is louder still.
+   Could break: the grit the owner tuned ("VERY ASMR") must stay on top at 10 to 15 mph; cannot be
+   heard here; the owner tunes it.
+3. **Stop the arm growing with speed** (`speed * 0.05` -> 0, or slightly negative): the rider stays
+   133 px instead of 115 and the ground beside it stays nearer. Flow gain small (a few %), but it is
+   free and it stops working against the field of view. Could break: the friends shot (they lead
+   ahead: check `docs/features/friends.md`'s four-place screenshot).
+4. **A cue above 22 mph.** The field of view is flat from 22.4 mph. Let it run on to +14 at 30 mph,
+   and let the existing speed shake start at pushback (it is 3.5 mm at 20: make it 1 to 1.5 cm at
+   25+, zero while crashed as now). Skyline only in practice. Could break: the calm-camera rule (keep
+   `sim.crashed ? 0`), motion sickness: small steps.
+5. **Speed dust / leaves** when cruising over about 15 mph: `dust.js` already has the pool (90
+   sprites); add emission by speed on the tread, and a few leaves lifting behind the board. Cost: no
+   new draw call. Could break: the picture's calm; overdraw is tiny.
+6. **A narrower-looking tread without narrowing the ride**: let the pale ribbon be 1.1 to 1.2 m and
+   the darker shoulder take the rest (`terrain.js` only; physics keeps 0.8 m). The owner once could
+   not see the trail, so this needs their eye on the four-place screenshot first. Not low risk; ask.
+7. **Consequence (ask the owner first: it changes difficulty).** Options, mildest first: a visible
+   wobble and a bigger jolt for an unprepared rock above 15 mph (no fall); a near-miss whoosh and a
+   friend's comment when a trunk passes within 0.6 m; rocks over 14 cm throw an unprepared rider
+   above 18 mph (Skyline only, Redwood stays safe); a 25 mph pick in Redwood so pushback can be met there.
+8. Leave alone: the speed numbers, the camera's height with friends, a first-person view (decided), the sticks.
+
+## The trial: `?speedfx=1` (off by default)
+
+`quality.vergeBias = 0.45` (`main.js`), read by `groundcover.js` `spot(minTrail, verge)`: 45% of the
+spots of grass cards, ferns and grass clumps are moved into a 1.3 m band beside the tread, starting at
+each kind's own clear margin (so nothing is nearer the tread than before). No instance is added, no
+buffer grows, and with the flag off no extra random number is drawn: the default world is unchanged
+(the suite passes, 294 tests).
+
+Measured with the flag on: plants within 1.5 m of the centre line per 100 m of trail 39 -> 77 in
+forest, 134 -> 225 in the open; within 3 m 271 -> 533 and 859 -> 1477. Frame at z 2617, High: 244 ->
+243 draw calls, 2.90M -> 2.79M triangles (forest); meadow 1.655M -> 1.664M. Screenshots at 19 mph
+(forest z 2617, meadow z 2784) show the tread reading as before with ferns lining it. The cost is
+further out: the same plants are taken from the rest of the cell, so the far floor is a little barer.
+Not checked: `tools/cullcheck.cjs` with the flag, the Low preset, mountains (there `trailX(z)` is not
+the tread: the existing distance check still rejects a spot on it), and above all whether it feels faster.
+
+## What could not be verified
+
+Motion itself (stills only: flow is computed from the measured camera, not watched), frame rate, the
+sound (wind, grit), the phone's real viewing angle, touch. The rider models are a guess at a person
+(steering lag and noise), not the owner. The flow figures assume level ground and a straight trail.
