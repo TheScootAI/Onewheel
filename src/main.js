@@ -496,6 +496,7 @@ async function boot() {
 
   const auto = { on: params.has('auto') };
   let state = 'menu'; // 'menu' | 'riding' | 'paused' | 'workshop' | 'over' (the Ride over screen, after the ambulance)
+  let workshopPrebuild = 'waiting'; // the Workshop's idle build: 'waiting' | 'running' | 'held' (riding) | 'done'
   let respawnTimer = -1; // seconds until an automatic reset after a wipe-out
   let respawning = false; // the fade-out / reset / fade-in is in progress
   const focus = new THREE.Vector3();
@@ -688,6 +689,7 @@ async function boot() {
     document.body.classList.remove('riding');
     hud.showMenu(true, 'Paused — tap Resume (or press P) to continue.');
     sound.setPaused(true);
+    if (workshopPrebuild === 'held') prebuildWorkshop();
   }
   document.getElementById('start').addEventListener('click', start);
 
@@ -831,6 +833,25 @@ async function boot() {
     workshop.close();
     input.takeActions();
   }
+  // The Workshop's scene and its hero board are built a stage at a time (workshop.prebuildStep) in
+  // idle callbacks while the title screen or the pause menu is up, after the game's own downloads,
+  // so that opening it does not stall; never while riding (a pause picks it up again). Where there is
+  // no requestIdleCallback (possibly iPhone Safari), a timer.
+  function prebuildWorkshop() {
+    if (workshopPrebuild === 'running' || workshopPrebuild === 'done') return;
+    workshopPrebuild = 'running';
+    const later = (f) => (window.requestIdleCallback ? requestIdleCallback(f, { timeout: 4000 }) : setTimeout(f, 500));
+    const step = () => {
+      if (workshop.rest) workshopPrebuild = 'done'; // (open() may have built it)
+      else if (state !== 'menu' && state !== 'paused') workshopPrebuild = 'held';
+      else if (workshop.prebuildStep()) workshopPrebuild = 'done';
+      else later(step);
+    };
+    later(step);
+  }
+  Promise.all([propsDone, voicesDone, timberDone])
+    .catch(() => {})
+    .then(() => prebuildWorkshop());
   document.getElementById('workshopBtn').addEventListener('click', (e) => {
     e.currentTarget.blur();
     openWorkshop();
@@ -1343,9 +1364,10 @@ async function boot() {
       workshop.render();
       return boardStyle;
     },
-    orbit(yaw, pitch) {
+    orbit(yaw, pitch, zoom) {
       workshop.idle = false;
       workshop.orbit(yaw, pitch);
+      if (zoom !== undefined) workshop.setZoom(zoom);
       workshop.render();
     },
     get style() {

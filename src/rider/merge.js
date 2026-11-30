@@ -8,9 +8,10 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 /**
  * Replace every mesh under `group` with one merged mesh per material, baking each
  * mesh's transform relative to `group`. Children listed in `keep` (and their subtrees)
- * are left alone so they can still move independently.
+ * are left alone so they can still move independently. With `colors`, a vertex `color` attribute is
+ * kept for the materials whose meshes all carry one (the Workshop's hero board: dirt on the tyre).
  */
-export function mergeStatic(group, keep = []) {
+export function mergeStatic(group, keep = [], { colors = false } = {}) {
   group.updateMatrixWorld(true);
   const inv = new THREE.Matrix4().copy(group.matrixWorld).invert();
   const m = new THREE.Matrix4();
@@ -20,7 +21,7 @@ export function mergeStatic(group, keep = []) {
     if (keep.includes(o)) return;
     if (o.isMesh) {
       const g = (o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone()).applyMatrix4(m.multiplyMatrices(inv, o.matrixWorld));
-      for (const name of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(name)) g.deleteAttribute(name);
+      for (const name of Object.keys(g.attributes)) if (!['position', 'normal', 'uv', ...(colors ? ['color'] : [])].includes(name)) g.deleteAttribute(name);
       if (!buckets.has(o.material)) buckets.set(o.material, []);
       buckets.get(o.material).push(g);
       merged.push(o);
@@ -35,6 +36,7 @@ export function mergeStatic(group, keep = []) {
   // drop wrapper groups that are now empty
   for (const c of [...group.children]) if (!keep.includes(c) && !c.isMesh && c.children.length === 0) group.remove(c);
   for (const [material, geos] of buckets) {
+    if (colors && !geos.every((g) => g.attributes.color)) for (const g of geos) if (g.attributes.color) g.deleteAttribute('color');
     const mesh = new THREE.Mesh(mergeGeometries(geos), material);
     mesh.castShadow = mesh.receiveShadow = true;
     group.add(mesh);
