@@ -3,14 +3,16 @@
 // Ranger and HowLau). Used by tools/build_riders.mjs; docs/features/rootbeer.md has the recipe.
 //
 // Only the outfit comes from the owner's photo; face, skin tone and proportions are the base's
-// (with greying hair, a grey moustache and stubble). What he wears:
+// (with greying hair and a short grey-white beard; the base's big moustache is removed). What he wears:
 //   a black brimmed skate helmet with vents, a few colourful stickers, a small black action
 //   camera on the front and a black chin strap; dark wrap-around sunglasses;
 //   a black short-sleeved T-shirt with a big grey italic "XR" across the chest, plain back;
-//   black elbow pads, black fingerless wrist guards with a red strap;
+//   black elbow guards (a hard cup, a forearm shell, straps), black fingerless wrist guards with a
+//   red strap;
 //   light grey cargo shorts to the knee with a yellow and black checkered race plate "51" on
 //   the LEFT thigh (where it is in the photo: on the leg on the right of the picture);
-//   black hard-cap knee pads, white ankle socks, navy high-top skate shoes with a yellow side
+//   black knee pads (a padded body, a hard cap, straps, a red label), white ankle socks, navy
+//   high-top skate shoes with a yellow side
 //   stripe and white soles.
 //
 // The model has no arms under its sleeves and no legs under its trousers (the body mesh is
@@ -20,6 +22,7 @@
 //
 // The model stands in an A-pose facing +z, y up, metres, soles at y = 0; its left is +x.
 import sharp from 'sharp';
+import { NodeIO } from '@gltf-transform/core';
 import { kit, neutral, paintThrough, grid, merge, blob, srgb, surfaceOf, ribbon, rayHit, svgPixels, lcg, noise2, alongArm, armWeight } from './rider_kit.mjs';
 
 const PLATE_SIDE = 1; // +1: the left thigh (as in the photo), -1: the right
@@ -31,9 +34,27 @@ const SOCK = 0.205; // white ankle socks up to here
 const COLLAR = 0.152; // the high-tops' collar up to here
 // along the arm, metres from the shoulder joint (elbow at 0.285, wrist at 0.537)
 const SLEEVE = 0.208; // the T-shirt's sleeve ends here: past the armpit's crease (s 0.19), or the underarm shows skin
-const ELBOW = [0.238, 0.37]; // elbow-pad sleeve
+const ELBOW = [0.238, 0.456]; // the elbow guard's sleeve: from above the elbow down the forearm to the wrist guard (as in the photo)
 const GUARD = 0.455; // wrist guard from here to the hand
 const STRAP = [0.478, 0.502]; // its red strap
+
+// the Blender-made pad parts (tools/data/rootbeer_pads.glb): the bone each is rigid on, its colour (sRGB)
+const FABRIC = [0.05, 0.05, 0.056];
+const SHELL = [0.14, 0.14, 0.155];
+const WEB = [0.23, 0.23, 0.245];
+const PAD_PARTS = {
+  knee_body: { joint: 'Leg', color: FABRIC },
+  knee_cap: { joint: 'Leg', color: SHELL },
+  knee_rivets: { joint: 'Leg', color: [0.5, 0.5, 0.52] },
+  knee_strap_low: { joint: 'Leg', color: WEB },
+  knee_strap_top: { joint: 'UpLeg', color: WEB },
+  knee_logo: { joint: 'UpLeg', color: [0.8, 0.1, 0.1] },
+  elbow_cap: { joint: 'ForeArm', color: SHELL },
+  elbow_guard: { joint: 'ForeArm', color: SHELL },
+  elbow_strap_mid: { joint: 'ForeArm', color: WEB },
+  elbow_strap_low: { joint: 'ForeArm', color: WEB },
+  elbow_strap_up: { joint: 'Arm', color: WEB },
+};
 
 const mix = (a, b, t) => a.map((v, k) => v + (b[k] - v) * t);
 const smooth = (e0, e1, x) => {
@@ -86,7 +107,7 @@ function logoSvg() {
 export async function restyleAsOwner(doc) {
   const K = kit(doc);
   const rnd = lcg(51);
-  // all the rigid gear (helmet, stickers, camera, strap, sunglasses, elbow and knee caps) goes
+  // all the rigid gear (helmet, stickers, camera, strap, sunglasses, the pads) goes
   // into one vertex-coloured mesh at the end: one draw call instead of eight
   const gear = [];
   const addGear = (g, joint, color) => gear.push({ pos: g.pos, idx: g.idx, joint, color });
@@ -407,41 +428,60 @@ export async function restyleAsOwner(doc) {
     mat.setBaseColorTexture(await K.texture('shoes', out, S)).setMetallicRoughnessTexture(null).setMetallicFactor(0).setRoughnessFactor(0.85);
   }
 
-  // 5. short greying hair on the scalp and grey stubble on the jaw, painted through the mesh
+  // 5. short greying hair on the scalp and a short grey-white beard, painted through the mesh
   {
     const prim = K.primOf('Wolf3D_Head');
     const mat = prim.getMaterial();
     const { data, info } = await sharp(Buffer.from(mat.getBaseColorTexture().getImage())).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+    // blend from the untouched texture: a texel under two triangles is painted twice, and
+    // blending the blend drew every triangle's edge as a paler line
+    const skin0 = Buffer.from(data);
     const hair = (x, y, z) => {
       const crown = (y - (eyeY + 0.045 - Math.max(0, z) * 0.1)) / 0.012;
       const back = Math.min((-0.005 - z) / 0.012, (y - (eyeY - 0.075)) / 0.012);
       const sideburn = Math.min((0.035 - z) / 0.01, (Math.abs(x) - 0.068) / 0.006, (y - (eyeY - 0.045)) / 0.01);
       return Math.max(0, Math.min(1, Math.max(crown, back, sideburn)));
     };
-    // stubble: the jaw and chin below the cheekbones, not the lips
+    // a short grey-white beard (the photo: close-cropped, whitest on the chin and the upper lip,
+    // thinner up the cheeks to the sideburns): everything from the nose's base down to the
+    // jaw line, but the lips. Returns [cover, heavy]: how much of the skin it hides, and how
+    // much of that is the dense chin / moustache part. (Mouth line at eyeY - 0.07, nose base
+    // at eyeY - 0.048, chin's underside at eyeY - 0.122: measured in Blender.)
     const stubble = (x, y, z) => {
-      const below = (eyeY - 0.05 - y) / 0.015;
-      const front = (z + 0.01) / 0.02;
-      const lips = Math.abs(x) < 0.03 && z > 0.1 && y > eyeY - 0.085 && y < eyeY - 0.055;
-      return lips ? 0 : Math.max(0, Math.min(1, below, front));
+      const ax = Math.abs(x);
+      const cheekTop = eyeY - 0.032 - 0.3 * Math.min(0.1, Math.max(0, z - 0.02));
+      const tache = smooth(0.05, 0.03, ax) * smooth(eyeY - 0.046, eyeY - 0.053, y) * smooth(eyeY - 0.082, eyeY - 0.07, y);
+      const below = Math.max(smooth(cheekTop, cheekTop - 0.014, y), tache);
+      const jaw = eyeY - 0.124 + 0.25 * Math.max(0, 0.11 - z); // the jaw line, rising to the ear
+      const above = smooth(jaw - 0.012, jaw + 0.004, y);
+      const front = smooth(-0.015, 0.012, z);
+      const lips = smooth(1, 0.72, Math.hypot(ax / 0.029, (y - (eyeY - 0.07)) / 0.0125)) * smooth(0.09, 0.1, z);
+      const cover = Math.min(below, above, front) * (1 - lips);
+      const chin = smooth(0.06, 0.03, ax) * smooth(eyeY - 0.07, eyeY - 0.088, y);
+      return [cover, Math.max(tache, chin)];
     };
     paintThrough(
       prim,
       info.width,
-      (X, Y, Z) => [0, 1, 2].some((k) => hair(X[k], Y[k], Z[k]) > 0 || stubble(X[k], Y[k], Z[k]) > 0),
+      (X, Y, Z) => [0, 1, 2].some((k) => hair(X[k], Y[k], Z[k]) > 0 || stubble(X[k], Y[k], Z[k])[0] > 0),
       (x, y, z, o) => {
         const h = hair(x, y, z);
-        const s = stubble(x, y, z);
+        const [s, heavy] = stubble(x, y, z);
         if (h > 0) {
           const g = 70 + rnd() * 50; // salt and pepper
           const k = h * 0.92;
-          data[o * 3] = data[o * 3] * (1 - k) + g * 1.02 * k;
-          data[o * 3 + 1] = data[o * 3 + 1] * (1 - k) + g * 0.97 * k;
-          data[o * 3 + 2] = data[o * 3 + 2] * (1 - k) + g * 0.93 * k;
+          data[o * 3] = skin0[o * 3] * (1 - k) + g * 1.02 * k;
+          data[o * 3 + 1] = skin0[o * 3 + 1] * (1 - k) + g * 0.97 * k;
+          data[o * 3 + 2] = skin0[o * 3 + 2] * (1 - k) + g * 0.93 * k;
         } else if (s > 0) {
-          const g = 120 + rnd() * 70;
-          const k = s * (0.22 + 0.25 * rnd());
-          for (let i = 0; i < 3; i++) data[o * 3 + i] = data[o * 3 + i] * (1 - k) + g * k;
+          // patchy at the scale of a few millimetres (per-texel speckle alone is lost in the
+          // 1K WebP), whiter and denser where it is heavy
+          const patch = 0.55 * noise2(x * 420 + 7, y * 420 + z * 300) + 0.45 * noise2(x * 1100, y * 1100 + z * 800);
+          const g = 116 + 34 * heavy + 30 * patch + rnd() * 14;
+          const k = s * (0.44 + 0.2 * heavy) * (0.6 + 0.4 * patch) * (0.88 + 0.12 * rnd());
+          data[o * 3] = skin0[o * 3] * (1 - k) + g * 1.01 * k;
+          data[o * 3 + 1] = skin0[o * 3 + 1] * (1 - k) + g * k;
+          data[o * 3 + 2] = skin0[o * 3 + 2] * (1 - k) + g * 0.985 * k;
         }
       },
       0.03,
@@ -449,8 +489,8 @@ export async function restyleAsOwner(doc) {
     mat.setBaseColorTexture(await K.texture('head', data, info.width));
   }
 
-  // 6. the moustache going grey
-  K.primOf('Wolf3D_Beard').getMaterial().setBaseColorTexture(null).setBaseColorFactor([...srgb(0.4, 0.38, 0.36), 1]).setMetallicFactor(0).setRoughnessFactor(0.8);
+  // 6. the base's handlebar moustache goes (a mesh of its own): the photo has only the short beard
+  K.nodeOf('Wolf3D_Beard').dispose();
 
   // 7. the helmet: a round black skate shell rigid on the head, with a lip at the rim, a short
   //    brim, vents, stickers, an action camera on the front and a black chin strap
@@ -628,45 +668,27 @@ export async function restyleAsOwner(doc) {
     K.addLike('ChestLogo', { ...pts, uv }, m, 'Wolf3D_Outfit_Top');
   }
 
-  // 9. knee pads: hard black caps rigid on the shins, over the painted sleeves
-  {
-    const P = K.primOf('Wolf3D_Outfit_Bottom').getAttribute('POSITION').getArray();
-    for (const side of ['Left', 'Right']) {
-      const k = K.jointPos(side + 'Leg');
-      let front = -Infinity;
-      for (let i = 0; i < P.length; i += 3) if (Math.abs(P[i] - k[0]) < 0.05 && Math.abs(P[i + 1] - k[1]) < 0.05) front = Math.max(front, P[i + 2]);
-      addGear(blob([k[0], k[1] - 0.012, front - 0.012], [0.072, 0.09, 0.04], 0.72, 5), side + 'Leg', [0.06, 0.06, 0.065]);
-    }
-  }
-
-  // 10. elbow pads: hard caps on the point of each elbow, over the painted pad sleeves
-  {
-    const T = K.primOf('Wolf3D_Outfit_Top').getAttribute('POSITION').getArray();
-    for (const side of ['Left', 'Right']) {
-      const e = K.jointPos(side + 'ForeArm');
-      const h = K.jointPos(side + 'Hand');
-      const ax = h.map((v, k) => v - e[k]);
-      const al = Math.hypot(...ax);
-      const up = ax.map((v) => v / al);
-      let bk = [0, 0, -1].map((v, k) => v - -up[2] * up[k]);
-      const bl = Math.hypot(...bk);
-      bk = bk.map((v) => v / bl);
-      const across = [up[1] * bk[2] - up[2] * bk[1], up[2] * bk[0] - up[0] * bk[2], up[0] * bk[1] - up[1] * bk[0]];
-      let depth = 0;
-      for (let i = 0; i < T.length; i += 3) {
-        const d = [T[i] - e[0], T[i + 1] - e[1], T[i + 2] - e[2]];
-        if (Math.abs(d[0] * up[0] + d[1] * up[1] + d[2] * up[2]) > 0.03) continue;
-        if (Math.hypot(...d) > 0.12) continue;
-        depth = Math.max(depth, d[0] * bk[0] + d[1] * bk[1] + d[2] * bk[2]);
-      }
-      const c = e.map((v, k) => v + up[k] * 0.012 + bk[k] * (depth - 0.008));
-      const cap = blob([0, 0, 0], [0.044, 0.064, 0.026], 0.72, 5);
-      const pos = [];
-      for (let i = 0; i < cap.pos.length; i += 3) {
-        const [x, y, z] = [cap.pos[i], cap.pos[i + 1], cap.pos[i + 2]];
-        for (let k = 0; k < 3; k++) pos.push(c[k] + across[k] * x + up[k] * y + bk[k] * z);
-      }
-      addGear({ pos, idx: cap.idx }, side + 'ForeArm', [0.06, 0.06, 0.065]);
+  // 9. the pads' hard parts, modelled in Blender (tools/rootbeer_pads.py -> tools/data/rootbeer_pads.glb,
+  //    fitted there to this model's own limbs): on each knee a padded body, a hard cap with
+  //    rivets, a strap above (on the thigh, with a small red logo) and below; on each elbow a cap,
+  //    a forearm shell and three straps. The file holds the LEFT side; the right is its mirror.
+  //    Each part is rigid on the bone named here; what wraps the limb is painted (steps 1 and 2).
+  if (!process.env.ROOTBEER_NO_PADS) {
+    const io = new NodeIO();
+    const pads = await io.read(new URL('./data/rootbeer_pads.glb', import.meta.url).pathname);
+    for (const node of pads.getRoot().listNodes()) {
+      const part = PAD_PARTS[node.getName()];
+      if (!node.getMesh()) continue;
+      if (!part) throw new Error('rootbeer_pads.glb: no entry in PAD_PARTS for ' + node.getName());
+      const prim = node.getMesh().listPrimitives()[0];
+      const pos = Float32Array.from(prim.getAttribute('POSITION').getArray());
+      const idx = Uint16Array.from(prim.getIndices().getArray());
+      addGear({ pos, idx }, 'Left' + part.joint, part.color);
+      const mp = Float32Array.from(pos);
+      for (let k = 0; k < mp.length; k += 3) mp[k] = -mp[k];
+      const mi = Uint16Array.from(idx);
+      for (let k = 0; k < mi.length; k += 3) [mi[k + 1], mi[k + 2]] = [mi[k + 2], mi[k + 1]];
+      addGear({ pos: mp, idx: mi }, 'Right' + part.joint, part.color);
     }
   }
 

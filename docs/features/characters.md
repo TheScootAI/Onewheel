@@ -2,6 +2,14 @@
 
 Moved verbatim from CLAUDE.md (its 'Decisions already made' keeps a short entry with the owner's quotes). Paths are from the repository root. Rootbeer is in `docs/features/rootbeer.md`.
 
+**Parts made in Blender (2026-11-30, first used for Rootbeer's pads).** A restyle step can take
+hard gear from a small `.glb` that a Blender script fitted to the character's own limbs:
+`tools/rootbeer_pads.py` -> `tools/data/rootbeer_pads.glb`, read by `tools/rider_rootbeer.mjs`
+(its step 9), which mirrors it, colours it and hangs each part on a bone through `addRigidParts`.
+The look stays defined by the `.mjs`; the `.glb` in `public/` is still never edited by hand, and a
+build needs no Blender. The recipe and its limits are in `docs/features/rootbeer.md`, "The pads";
+Blender itself in `docs/blender.md`. To drop a base's moustache: `K.nodeOf('Wolf3D_Beard').dispose()`.
+
   - **Bolt, Ranger and Pixie** (the owner: "Add three more characters", 2026-11-29) are made
     the same way, each by its own `tools/rider_<name>.mjs` restyle step, with the helpers they
     share (`kit(doc)`, `addRigid`, `addLike`, `paintThrough`, ...) in
