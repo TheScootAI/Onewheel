@@ -114,3 +114,18 @@ as you approach. `GroundCover.update` leaves out the plants a cell cannot show y
 cell's list order is the rank), so long ranges are cheap. A single shared range made them
 sprout a few metres ahead, which the owner called disappointing. Rocks, stumps and logs
 keep one range: they are drawn far enough out not to matter.
+
+## LOD cross-fade and the adapt ladder (moved from CLAUDE.md, 2026-11-30)
+
+**LOD cross-fade** uses one metric everywhere (horizontal distance from the camera to
+the object's base) and complementary dither: meshes keep `hash <= fade`, impostors keep
+the rest. Between the full tree mesh (LOD0) and the mid LOD (LOD1) the same: LOD0 fades out
+across `p.band0` ending `CULL_MOVE` inside `p.lod0` (`uniforms0.uFade`), LOD1 keeps the
+complementary pixels there (`uFadeIn`), and the CPU puts a tree in both meshes across that
+band. The two LODs share a program but not uniforms (`barkMat0`/`leafMat0` are LOD0's).
+
+**Sharpness is the last thing given up.** When frames are slow, `adapt.js` walks down a
+ladder: a little resolution (to 85%), then light shafts, bloom and anti-aliasing one at a
+time (`Post.setShed`), then resolution to a floor of 70%; it climbs back when frames are
+fast, and the rung is remembered per preset. The readout shows the rung (`high -5`).
+`tests/adapt.test.mjs` pins the order. History: `docs/rules.md`.

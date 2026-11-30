@@ -5,6 +5,7 @@
 import { clamp, makeNoise2D, makeRng, hash2i, smoothstep } from '../util.js';
 import { SW_HALF, SW_CORE, SW_A, SW_P, SW_ZIG, SW_LINE, SW_DROP, sidewinderProfile, profileAt } from './sidewinder.js';
 import { skillSurface, skillDeckAt } from './skillplan.js'; // (a cycle: that file reads this one, at call time only)
+import { brushHold } from './brushplan.js'; // (likewise: a brush run keeps the tread to itself, see ordinary)
 
 const SEED = 20261;
 const nA = makeNoise2D(SEED + 1);
@@ -1066,6 +1067,11 @@ export function trailPlaces(s0, s1, out = []) {
  * no rollers, kickers, drops, rocks or roots there. A meadow keeps them all.
  */
 function ordinary(s) {
+  // (a brush run has the tread to itself as well: smooth sailing, brushplan.js. Taken as the least of
+  // the two, so where its ease overlaps another's nothing jumps)
+  return Math.min(ordinaryOwn(s), 1 - brushHold(s));
+}
+function ordinaryOwn(s) {
   const pz = pumpAt(s); // a pump track has its own rollers, and nothing to trip over
   if (pz) return 0;
   const k = Math.round((s - PUMP_OFF - PUMP_LEN / 2) / PLACE_PERIOD);
@@ -1857,6 +1863,7 @@ const dropGate = (s) => {
 };
 
 /** The hills low-passed along the trail (+-40 m): what the tread would be with nothing built on it. */
+export const landLie = (s) => smoothBase(s); // (brushplan.js: a brush run's tread is exactly this)
 function smoothBase(s) {
   let h = 0;
   for (let i = -4; i <= 4; i++) {
@@ -2994,7 +3001,7 @@ function bermAllowed(s) {
   if (isMountainSlot(k)) a = smoothstep(0, 12, Math.abs(s - k * PLACE_PERIOD) - MTN_HALF);
   const kp = Math.round((s - PUMP_OFF) / PLACE_PERIOD);
   if (isMountainSlot(kp) && pumpZone(kp)) a *= smoothstep(0, 12, Math.abs(kp * PLACE_PERIOD + PUMP_OFF - s));
-  a *= 1 - Math.max(steepZone(s), longZone(s)); // a steep drop or a long steep has the tread to itself
+  a *= 1 - Math.max(steepZone(s), longZone(s), brushHold(s)); // a steep drop, a long steep or a brush run has the tread to itself
   const p = placeNear(s);
   return p && p.flat ? a * (1 - win(s, p.s0, p.flat[0] + 10, 30)) : a;
 }

@@ -106,6 +106,7 @@
 
 import { surfaceHeight, nearestTrail, obstacleAt, waterAt, trailDX, trailX, trailHeading, trailLength, steepAhead, wanderOnly, TRAIL_HALF_WIDTH } from '../world/land.js';
 import { skillWide, skillWall } from '../world/skillplan.js';
+import { brushDepth, brushStrength } from '../world/brushplan.js';
 import { clamp, damp, smoothstep, wrapAngle } from '../util.js';
 import { WHEEL_R } from './dims.js';
 
@@ -210,6 +211,15 @@ const SW_YAW = 1.5; // rad/s of yaw per rad of roll in a speed wobble (kept smal
 export const NEAR_R = 0.9; // m from the board's centre to a solid's surface that counts as a near miss
 export const NEAR_V = 5.4; // m/s (12 mph): slower than this it is not one
 export const NEAR_COOL = 6; // s between two
+// A brush run (world/brushplan.js): the bushes stand from 1 m off the centre line (the tread's edge
+// is at 0.8) and the wheel is in them past BRUSH_FACE (0.95). `brush` is how far past that. They
+// are soft (nothing solid, the leaves give way): a drag BRUSH_DRAG * speed once the wheel is
+// BRUSH_FULL in, and a wipe-out (cause 'brush') ploughing in deeper than BRUSH_DEEP faster than
+// BRUSH_CRASH. Within 0.7 m of the centre line nothing happens at all.
+export const BRUSH_FULL = 0.4; // m into the bushes where the drag is whole
+export const BRUSH_DRAG = 0.9; // 1/s: at 9 m/s that is 8 m/s^2 of braking, at 3 m/s under the motor's full lean
+export const BRUSH_DEEP = 0.5; // m into the bushes ...
+export const BRUSH_CRASH = 6.7; // ... faster than this (15 mph) and the bushes take the rider's legs
 // Banks. `cross` is the tangent of the surface's slope across the board, + where it rises toward
 // board +X. The tread's own dish (5 cm) and ordinary roughness are inside the dead band.
 const BANK_E = 0.3; // m either side of the wheel the cross slope is measured over
@@ -369,6 +379,8 @@ export class BoardSim {
     this.yawRate = 0;
     this.onTrail = 1; // 0..1
     this.rough = 0; // 0..1 surface roughness felt by the rider
+    this.brush = 0; // m into a brush run's bushes (world/brushplan.js)
+    this.brushRun = 0; // 0..1: how whole the brush run here is
     this.wheelAngle = 0;
     this.distance = 0;
     this.battery = 1;
@@ -534,6 +546,9 @@ export class BoardSim {
     const deck = _g.deck;
     this.deck = deck;
     if (deck) this.onTrail = 1;
+    // a brush run's bushes either side of the tread (world/brushplan.js): how far into them the wheel is
+    this.brush = brushDepth(_g.s, _g.d);
+    this.brushRun = brushStrength(_g.s); // (0..1: in a run at all, for the sound of the leaves)
     const sn = Math.sin(this.yaw);
     const cs = Math.cos(this.yaw);
     const e = 0.45;
@@ -625,7 +640,13 @@ export class BoardSim {
       }
       const coastG = Math.abs((1 - SLOPE_HOLD) * G * Math.sin(this.slope));
       // resistances oppose motion
-      const resist = roll + DRAG * speed * speed;
+      // (in a brush run's bushes, a drag that grows with speed: wading through them. Ploughed into deep at speed, they throw the rider)
+      const inBrush = smoothstep(0, BRUSH_FULL, this.brush);
+      const resist = roll + DRAG * speed * speed + BRUSH_DRAG * inBrush * speed;
+      if (this.brush > BRUSH_DEEP && speed > BRUSH_CRASH) {
+        this.crash('brush');
+        return;
+      }
       if (speed > 0.05) ax -= dir * resist;
       else if (coastG < resist + 0.35 && Math.abs(this.thr) < 0.08) {
         // balanced at a standstill: the rider just holds the board there
@@ -710,7 +731,7 @@ export class BoardSim {
     this.landing = damp(this.landing, 0, 5, dt);
 
     // --- surface feel + bookkeeping
-    this.rough = (1 - this.onTrail) * Math.min(1, speed / 3.5);
+    this.rough = Math.max((1 - this.onTrail) * Math.min(1, speed / 3.5), smoothstep(0, BRUSH_FULL, this.brush) * Math.min(1, speed / 2)); // (the brush shakes you about sooner)
     this.wheelAngle += (this.v * dt) / WHEEL_R;
     this.distance += speed * dt;
     // battery: drive power drains, braking regenerates a little. `tr` is the traction along the WAY OF

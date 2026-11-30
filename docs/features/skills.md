@@ -55,7 +55,11 @@ they stood 3.7 m off the centre line, an optional side line, and were easy to mi
   1.28 km of trail (348 m of trail parameter apart at the least; 3.6 km of trail at the most, past
   a mountain): 7 seesaws, 7 skinnies, 7 drops, 6 logs, 7 waves. The first of each: seesaw s 452 (the
   first meadow), skinny 2521, drop 2877, wave 5394, log 5943. (Beside the trail there were 35, the
-  longest gap 2.6 km.)
+  longest gap 2.6 km.) **Since the brush runs** (2026-11-30; `docs/features/brush.md`), which have
+  the tread to themselves and are kept off here (`no` in `makeSkill`): 29, one every 1.5 km of trail
+  (the five slots that hold a run found no other site, and the kinds came round differently after
+  them): 6 seesaws, 6 skinnies, 7 drops, 5 logs, 5 waves; the first of each: seesaw 452, skinny
+  2521, drop 5392, log 5943, wave 9464; at most 2601 m of trail parameter apart.
 - **What the wheel rides** (`skillSurface`, asked by `land.js` `surfaceHeight` everywhere, after
   the ruts and before the bridges; it writes `out.deck`, and `out.under` is the surface without the
   timber). The deck is `max(ground, line)`: the line is a straight baseline between the ground at

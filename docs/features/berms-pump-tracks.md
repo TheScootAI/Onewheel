@@ -23,7 +23,8 @@ speed; `land.js` `trailBerms` / `bermStrength` / `trailPumps` / `pumpCircuitAt` 
   0.97 m high by tightness. In z 0 to 31200 (measured 2026-11-29): 180 berms, 121 on the
   ordinary trail (52 on bends under 20 m, 39 at 20 to 24 m, 30 wider; 55 left, 66 right), about
   one every 250 m of ordinary trail, the first at s 481, 582, 674; 26 in the seven pump tracks and
-  33 on the three Sidewinders. (131 before the Sidewinder took two slots, 156 before the great
+  33 on the three Sidewinders. Since the brush runs (2026-11-30), which have the tread to themselves
+  (`bermAllowed` reads `brushHold`): 167, 108 on the ordinary trail. (131 before the Sidewinder took two slots, 156 before the great
   lakes ironed five zones and the steep drops took their footprints: the one at s 320 is now a
   steep drop's run-up.) Every bend of a pump track has one (up to 0.98 m). None before `BERM_START` (130 m: the tutorial stretch is as it was), beside water,
   on a bridge, in a cabin's yard or in a steep drop's footprint (`bermAllowed`, from the place records: never call
