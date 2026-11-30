@@ -68,6 +68,33 @@
 //     by pushback speed). input.kick is the throttle stick itself (input.js); Redwood (Easy) has
 //     no throttle stick and sends 0 (controls.js redwoodInput). What the jump itself gives (hop,
 //     bonk and boost together, on top of whatever the ground's own rise gives) never exceeds UP_MAX.
+//   * a hard landing wipes you out (impact over CRASH_IMPACT, 6.2 m/s, plus LAND_READY for a loaded
+//     bonk), and the owner likes that ("When i go off jumps, the hard landing is good. If i pull
+//     back on the left stick though i should be able to land it"). Pulling the throttle stick BACK
+//     (input.kick past LAND_PULL_MIN, 0.4, against the way of travel) at any time from LAND_PULL_BEFORE
+//     (0.35 s) before touchdown to LAND_PULL_AFTER (0.15 s) after it sticks the landing: the crash
+//     limit rises by up to LAND_PULL (2.5 m/s, scaled 20% at 0.4 of the stick to 100% at full), added
+//     to LAND_READY's and capped together at LAND_EXTRA_MAX (3.0 m/s), so a full pull gives a limit of
+//     9.2. A landing over the plain limit that the pull saves loses half the usual speed, crouches the
+//     rider (`absorb`) and calls onStick(impact); one it cannot save crashes as before (up to
+//     LAND_PULL_AFTER late when a later pull could still save it). Landings under the plain limit are
+//     unchanged. Only the player's raw stick counts (input.kick: Redwood and the friends send none).
+//   * landing crooked bails (the owner: "When i land at an angle i should bail. The faster i am going
+//     the less the angle needs to be"). In the air the board travels along `moveYaw` and its nose
+//     points along `yaw`. Steering in the air turns the flight path a little, AIR_CARVE (0.5 rad/s)
+//     at full lean, as it always did, and the nose with it. Up to the steer held as the wheel left
+//     the ground (`steer0`: the carve the rider took off in) that is all. Steering HARDER than that,
+//     or the other way, by more than AIR_TWIST_DEAD (0.15 of full lean: the small corrections of riding
+//     a line), also twists the nose against its path, so the nose turns at up to AIR_TWIST (1.6 rad/s,
+//     about 90 deg/s) at full lean; easing off twists nothing. So carving through a hop
+//     lands straight (the autopilot and the friends only ever steer about as much as they took off
+//     with), and a crooked landing is a twist the rider made in the air. At touchdown the slip angle between the two
+//     is checked against landAngle(speed): the angle at which the wheel would be thrown sideways at
+//     more than LAND_SLIDE_V (2.3 m/s) across it, asin(LAND_SLIDE_V / speed), clamped to
+//     LAND_ANGLE_MIN..LAND_ANGLE_MAX (10..50 deg): 50 deg at 3 m/s, 23 at 13 mph, 15 at 20 mph, 12 at
+//     25 mph, 10 from 30 mph. Over it is a crash, cause 'sideways'; pulling back (LAND_PULL) and
+//     LAND_READY do nothing for it. Under it the tyre takes the new heading and loses speed with
+//     the slip (nothing under LAND_SLIP_FREE, 4 deg).
 // Conventions (the one place they are defined; other modules refer here):
 //   * heading = (sin yaw, 0, cos yaw); yaw 0 points down +z. With y up this frame is
 //     right-handed, so INCREASING yaw turns LEFT as seen from behind the rider.
@@ -137,6 +164,24 @@ export const KICK_FWD = 0.5; // the throttle stick past this toward the way of t
 export const BOOST_WINDOW = 0.15; // s either side of the release the push counts for the bonk boost
 export const BOOST_UP = 0.3; // m/s more lift from a boosted bonk (times its timing quality)
 export const BOOST_V = 0.8; // m/s more speed along the way of travel, fading out by V_PUSHBACK
+export const LAND_PULL = 2.5; // m/s more landing a full pull back on the throttle stick takes (see the header)
+export const LAND_PULL_MIN = 0.4; // the stick pulled back past this (of full) is a deliberate pull; it gives LAND_PULL_FLOOR of LAND_PULL
+export const LAND_PULL_FLOOR = 0.2;
+export const LAND_PULL_BEFORE = 0.35; // s before touchdown a pull still counts ...
+export const LAND_PULL_AFTER = 0.15; // ... and s after it (the verdict waits that long when a pull could still save it)
+export const LAND_EXTRA_MAX = 3.0; // m/s: LAND_READY and the pull together never give more than this
+export const AIR_TWIST = 1.6; // rad/s the nose twists in the air at full lean beyond the takeoff carve (see the header)
+const AIR_TWIST_DEAD = 0.15; // of full lean past the takeoff carve before the nose twists at all
+const AIR_CARVE = 0.5; // rad/s per unit of steer that steering turns the flight path (and the nose with it) in the air
+export const LAND_SLIDE_V = 2.3; // m/s across the wheel at touchdown that throws the rider: landAngle
+export const LAND_ANGLE_MIN = (10 * Math.PI) / 180; // the limit never falls below this (a tiny twist at any speed is fine) ...
+export const LAND_ANGLE_MAX = (50 * Math.PI) / 180; // ... nor rises above this (slow, crooked is still crooked)
+const LAND_SLIP_FREE = (4 * Math.PI) / 180; // rad of slip a landing takes for free; past it speed goes with (1 - cos)
+/** The largest slip angle (rad) between the nose and the way of travel a landing at `speed` (m/s) survives. */
+export function landAngle(speed) {
+  return clamp(Math.asin(Math.min(1, LAND_SLIDE_V / Math.max(speed, 1e-6))), LAND_ANGLE_MIN, LAND_ANGLE_MAX);
+}
+const LAND_ABSORB_TIME = 0.25; // s the absorbing crouch takes to come up again
 export const UP_MAX = 5.15; // m/s: the most a jump gives, boost included (about 1.35 m of air over level ground); a kicker's own launch comes on top
 const STEP_MAX = 0.3; // m: the tallest step in the surface the wheel will climb
 const GRAZE = 1.2; // m/s into the side of a skills feature's timber below which the board slides along it
@@ -340,6 +385,7 @@ export class BoardSim {
     this.onWobble = null; // ('start' | 'saved'): a speed wobble began, or the rider saved it
     this.onNearMiss = null; // (speed, side +1 left / -1 right of the way of travel, dirX, dirZ toward the solid)
     this.nearCool = 0; // s until the next near miss may fire
+    this.onStick = null; // (impactSpeed): a landing that would have crashed was saved by pulling back (LAND_PULL)
     this.reset(s);
   }
 
@@ -352,6 +398,9 @@ export class BoardSim {
     this.fy = this.groundY = this.y;
     this.fvy = 0;
     this.yaw = trailHeading(s);
+    this.steer0 = 0; // the steer held as the wheel left the ground: the carve that carries on in the air
+    this.moveYaw = this.yaw; // the way the board travels over the ground: the nose's on the ground, its own in the air
+    this.slip = 0; // rad: the slip angle of the last touchdown (|nose - way of travel|)
     this.v = 0; // signed speed along the nose (m/s)
     this.vy = 0;
     this.travelSign = 1;
@@ -405,6 +454,10 @@ export class BoardSim {
     this.swSign = 1;
     this.speedWobble = 0; // 0..1: how near the speed wobble is to throwing the rider (0 once saved)
     this.nearArmed = false; // a solid in range was ahead: it passing abeam is a near miss
+    this.pullAmt = 0; // the deepest pull back on the throttle stick (0..1) within LAND_PULL_BEFORE, and ...
+    this.pullAge = Infinity; // ... how long ago it was
+    this.landWait = null; // a landing over its limit still waiting out LAND_PULL_AFTER for a pull: {impact, limit, age}
+    this.absorb = 0; // 1..0 after a stuck landing: the crouch that absorbed it (rider pose)
     this.measureGrade();
   }
 
@@ -451,6 +504,8 @@ export class BoardSim {
       this.jumpHold = this.preload = this.boostDue = 0;
       this.wobbleRoll = damp(this.wobbleRoll, 0, 6, dt);
       this.wob = this.swA = this.speedWobble = 0;
+      this.landWait = null;
+      this.absorb = 0;
       return;
     }
 
@@ -464,6 +519,7 @@ export class BoardSim {
       this.preload = clamp((this.jumpHold - PRELOAD_TAP) / (PRELOAD_TIME - PRELOAD_TAP), 0, 1);
     }
     this.fwdAge = (input.kick || 0) * this.travelSign > KICK_FWD ? 0 : this.fwdAge + dt;
+    this._pull(dt, -(input.kick || 0) * this.travelSign);
 
     // --- surface
     surfaceHeight(this.x, this.z, _g);
@@ -616,14 +672,21 @@ export class BoardSim {
       }
       this.latAccel = this.yawRate * this.v; // (the wobble's own yaw is left out: it rocks the deck, not the rider's lean or the camera)
       this.yaw = wrapAngle(this.yaw + (this.yawRate + this._wobble(dt, input)) * dt);
+      this.moveYaw = this.yaw;
+      this.steer0 = this.steer;
       if (this.crashed) return;
       // carving scrubs a little speed: the part of the turn the tyre makes, not the part the bank carries
       this.v -= dir * Math.min(Math.abs(this.latAccel), Math.abs(this.latAccel + tb)) * 0.035 * dt * Math.min(1, speed);
     } else {
-      this._wobble(dt, input); // (in the air it goes on dying away, or growing)
+      this._wobble(dt, input); // (in the air it goes on dying away, or growing; its yaw is not applied: the wheel has nothing to wobble on)
       if (this.crashed) return;
-      // in the air: no drive, a touch of body-english yaw
-      this.yawRate = -this.steer * 0.5;
+      // in the air: no drive; steering turns the path a touch, and past the takeoff carve twists the nose (see the header)
+      const s0 = this.steer0;
+      const carve = Math.sign(this.steer) === Math.sign(s0) ? Math.sign(s0) * Math.min(Math.abs(this.steer), Math.abs(s0)) : 0;
+      this.moveYaw = wrapAngle(this.moveYaw - this.steer * AIR_CARVE * dt);
+      const over = this.steer - carve; // (less a dead band: the small corrections of riding a line are not a twist)
+      const twist = Math.sign(over) * Math.max(0, Math.abs(over) - AIR_TWIST_DEAD) / (1 - AIR_TWIST_DEAD);
+      this.yawRate = -this.steer * AIR_CARVE - twist * (AIR_TWIST - AIR_CARVE);
       this.yaw = wrapAngle(this.yaw + this.yawRate * dt);
       this.v -= dir * DRAG * speed * speed * dt;
       this.accel = 0;
@@ -657,8 +720,9 @@ export class BoardSim {
   }
 
   _advance(dt, canCrash) {
-    const sn = Math.sin(this.yaw);
-    const cs = Math.cos(this.yaw);
+    const my = this.grounded ? this.yaw : this.moveYaw; // (in the air the board flies along its path, not its nose)
+    const sn = Math.sin(my);
+    const cs = Math.cos(my);
     const horiz = this.v * (this.grounded ? Math.cos(this.slope) : 1);
     let nx = this.x + sn * horiz * dt;
     let nz = this.z + cs * horiz * dt;
@@ -720,7 +784,7 @@ export class BoardSim {
         const dir = this.v >= 0 ? 1 : -1;
         const hx = sn * dir + _wall.nx * 0.06;
         const hz = cs * dir + _wall.nz * 0.06;
-        this.yaw = Math.atan2(hx * dir, hz * dir);
+        this.yaw = this.moveYaw = Math.atan2(hx * dir, hz * dir);
         this.v *= 0.985;
         hNew = surfaceHeight(nx, nz, _adv);
         slid = !_adv.deck && hNew - this.groundY <= STEP_MAX;
@@ -770,10 +834,24 @@ export class BoardSim {
         // touchdown: closing speed along the ground normal
         impact *= Math.cos(this.slope);
         this.landing = Math.min(1.5, impact / 4);
+        // ... and the slip angle between the nose and the way it was flying (see the header)
+        const slip = Math.abs(wrapAngle(this.yaw - this.moveYaw));
+        this.slip = slip;
         if (this.onLand) this.onLand(impact);
         const limit = CRASH_IMPACT + LAND_READY * this.ready;
+        const ready = this.ready;
         this.ready = 0;
-        if (canCrash && impact > limit) this.crash('landing');
+        if (canCrash && slip > landAngle(Math.abs(this.v))) {
+          this.x = nx;
+          this.z = nz;
+          this.y = this.groundY = hNew;
+          this.crash('sideways'); // (moveYaw still holds the way the rider carries on: rider.js startFall)
+          this.v *= 0.5;
+          return;
+        }
+        this.moveYaw = this.yaw;
+        if (slip > LAND_SLIP_FREE) this.v *= Math.cos(slip - LAND_SLIP_FREE);
+        if (canCrash && impact > limit) this._hardLanding(impact, limit, ready);
         else this.v *= 1 - Math.min(0.25, impact * 0.02);
       }
     } else {
@@ -789,6 +867,49 @@ export class BoardSim {
     this.groundY = hNew;
     this.x = nx;
     this.z = nz;
+  }
+
+  /** Track the deepest pull back on the throttle stick (`back` 0..1 along the way of travel) of the last LAND_PULL_BEFORE seconds. */
+  _pull(dt, back) {
+    const pulled = back >= LAND_PULL_MIN;
+    if (pulled && (back >= this.pullAmt || this.pullAge > LAND_PULL_BEFORE)) {
+      this.pullAmt = Math.min(1, back);
+      this.pullAge = 0;
+    } else this.pullAge += dt;
+    if (this.pullAge > LAND_PULL_BEFORE) this.pullAmt = 0;
+    if (this.absorb > 0) this.absorb = Math.max(0, this.absorb - dt / LAND_ABSORB_TIME);
+    const w = this.landWait;
+    if (w) {
+      w.age += dt;
+      if (w.impact <= w.limit + this._pullExtra(w.ready)) this._stick(w.impact);
+      else if (w.age >= LAND_PULL_AFTER) {
+        this.landWait = null;
+        this.crash('landing');
+      }
+    }
+  }
+
+  /** m/s of landing the pull in the history adds to the crash limit, with LAND_READY's (`ready`) already counted: LAND_EXTRA_MAX together. */
+  _pullExtra(ready) {
+    const k = this.pullAmt < LAND_PULL_MIN ? 0 : LAND_PULL_FLOOR + (1 - LAND_PULL_FLOOR) * ((this.pullAmt - LAND_PULL_MIN) / (1 - LAND_PULL_MIN));
+    return Math.min(LAND_EXTRA_MAX, LAND_READY * ready + LAND_PULL * k) - LAND_READY * ready;
+  }
+
+  /** Touchdown over the plain limit: stuck if the pull in the history covers it, a crash if nothing could, else wait for a late pull. */
+  _hardLanding(impact, limit, ready) {
+    if (impact <= limit + this._pullExtra(ready)) return this._stick(impact);
+    if (impact <= CRASH_IMPACT + LAND_EXTRA_MAX) {
+      this.landWait = { impact, limit, ready, age: 0 }; // a stronger pull inside LAND_PULL_AFTER could still save it
+      return;
+    }
+    this.crash('landing');
+  }
+
+  _stick(impact) {
+    this.landWait = null;
+    this.v *= 1 - Math.min(0.25, impact * 0.02) * 0.5;
+    this.absorb = 1;
+    if (this.onStick) this.onStick(impact);
   }
 
   /** The wheel has just rolled onto a rock or root. */
@@ -820,7 +941,7 @@ export class BoardSim {
     const away = (Math.abs(off) > 0.02 ? -Math.sign(off) : ob.variant < 0.5 ? 1 : -1) * this.travelSign;
     if (over > 0) {
       const sev = (ob.h / WOB_REF_H) * Math.min(2.5, over / WOB_REF_V);
-      this.yaw = wrapAngle(this.yaw + away * WOB_KICK * sev * (side ? 1.5 : 1));
+      this.yaw = this.moveYaw = wrapAngle(this.yaw + away * WOB_KICK * sev * (side ? 1.5 : 1)); // (the path turns with the nose: no slip angle to land on)
       if (this.swA === 0) {
         this.wob = sev;
         this.wobT = 0;
@@ -893,8 +1014,9 @@ export class BoardSim {
       this.nearArmed = false;
       return;
     }
-    const sn = Math.sin(this.yaw) * this.travelSign;
-    const cs = Math.cos(this.yaw) * this.travelSign;
+    const my = this.grounded ? this.yaw : this.moveYaw; // (the way the board is going: in the air its path, not its nose)
+    const sn = Math.sin(my) * this.travelSign;
+    const cs = Math.cos(my) * this.travelSign;
     // the normal points from the solid to the board: while the solid is ahead it opposes the way of travel
     if (sn * _nearBest.nx + cs * _nearBest.nz < 0) this.nearArmed = true;
     else if (this.nearArmed) {

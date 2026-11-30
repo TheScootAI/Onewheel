@@ -315,8 +315,9 @@ export class Rider {
    * the board's velocity; what happens next depends on what stopped the board.
    */
   startFall(sim, cause) {
-    const sn = Math.sin(sim.yaw);
-    const cs = Math.cos(sim.yaw);
+    // (the body carries on the way the board was travelling: after a crooked landing, 'sideways', that is not where the nose points)
+    const sn = Math.sin(sim.moveYaw ?? sim.yaw);
+    const cs = Math.cos(sim.moveYaw ?? sim.yaw);
     const J = this.j;
     const root = this.root;
     root.updateMatrix();
@@ -335,7 +336,7 @@ export class Rider {
       Object.assign(lower, { ankL: 0.55, ankR: 0.55, toeL: 0.55, toeR: 0.55, kneeL: 0.75, kneeR: 0.75 });
       side = Math.sign(sim.wobbleRoll || 1) * 1.6;
       pitch = 0.05;
-    } else if (cause === 'landing') {
+    } else if (cause === 'landing' || cause === 'sideways') {
       Object.assign(lower, { ankL: 0.7, ankR: 0.7, toeL: 0.7, toeR: 0.7 });
       drop = -3.2;
     } else {
@@ -407,7 +408,7 @@ export class Rider {
     m.grounded = sim.grounded;
     m.landing = sim.landing;
     m.tuck = sim.tuck;
-    m.preload = sim.preload;
+    m.preload = Math.max(sim.preload, (sim.absorb || 0) * 0.8); // (a stuck landing crouches through the same channel: physics.js "Jumping")
     m.rough = sim.rough;
     m.travelSign = sim.travelSign;
     m.v = sim.v;

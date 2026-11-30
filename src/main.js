@@ -33,6 +33,7 @@ import { ChaseCamera } from './camera.js';
 import { Input } from './input.js';
 import { Hud } from './hud.js';
 import { Post } from './post.js';
+import { speedBlurTarget, BlurFollower } from './speedblur.js';
 import { Sound } from './audio.js';
 import { Chatter, HEAR_DIST, rideVoices } from './chatter.js';
 import { clamp, damp, wrapAngle } from './util.js';
@@ -526,6 +527,7 @@ async function boot() {
       chatter.event({ type: 'bonk', who: 'player' });
     }
   };
+  sim.onStick = () => hud.toast('Stuck it!', 900); // a hard landing saved by pulling back on the speed stick (physics.js LAND_PULL)
   sim.onBoost = () => hud.toast('Boosted bonk!', 800); // the stick pushed forward as the button was let go
 
   // --- voices: what chatter.js hears about, and playing what it decides
@@ -1044,8 +1046,14 @@ async function boot() {
     hud.update(sim, dt, debugInfo, state === 'riding');
   }
 
+  // Speed edge blur (speedblur.js): only while riding and not in a fall; eases in and out. ?speedblur=0 off, 2 doubles it.
+  const blurFollow = new BlurFollower();
+  const blurScale = params.has('speedblur') ? Math.max(0, +params.get('speedblur') || 0) : 1;
+  const blurDbg = { force: null }; // test hook (__tf.blurDbg.force = 0.5): skips the follow
   function render(dt) {
-    if (post) post.render(dt, clamp((Math.abs(sim.v) - 5) / 6, 0, 1));
+    const target = state === 'riding' && !sim.crashed && !rider.fall.active && !respawning ? Math.min(1, speedBlurTarget(sim.v) * blurScale) : 0;
+    const blur = blurDbg.force ?? blurFollow.update(target, dt);
+    if (post) post.render(dt, clamp((Math.abs(sim.v) - 5) / 6, 0, 1), blur);
     else renderer.render(scene, camera);
   }
 
@@ -1162,7 +1170,7 @@ async function boot() {
 
   // test / debug hooks (see tools/shot.cjs)
   window.__tf = {
-    sim, rider, friends, chase, camera, sound, chatter, hud, forest, cover, water, signs, ruts, landmarks, skills, greatLakes, renderer, auto, input, adaptive, applyLevel,
+    sim, rider, friends, chase, camera, sound, chatter, hud, forest, cover, water, signs, ruts, landmarks, skills, greatLakes, renderer, auto, input, adaptive, applyLevel, blurDbg, post,
     /** draw one frame from a free camera at `from` looking at `to` ([x, y, z] each) */
     view(from, to) {
       liftView(0, 0); // (the title screen's offset is for the menu backdrop only)

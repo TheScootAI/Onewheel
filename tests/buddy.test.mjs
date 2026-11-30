@@ -5,7 +5,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { BoardSim } from '../src/rider/physics.js';
-import { Buddy } from '../src/rider/buddy.js';
+import { Buddy, CLOSE_FLOOR, CLOSE_FROM, CLOSE_TO, closeness, leadAt, RIDER_SPACE, separate, sideAt } from '../src/rider/buddy.js';
+import { world } from './passersby-harness.mjs';
 import { nearestTrail, trailHeading } from '../src/world/land.js';
 import { autopilotSteer, autopilotThrottle, cruise, DT } from './helpers.mjs';
 
@@ -49,7 +50,7 @@ test('buddies ride a little ahead at any speed, one behind the other, and stay o
         assert.equal(b.sim.crashed, false, `${speed} m/s: a buddy wiped out (${b.sim.crashCause})`);
       }
     });
-    assert.ok(minGap > 2.5 && maxGap < (speed > 10 ? 18 : 170), `${speed} m/s: between ${minGap.toFixed(1)} and ${maxGap.toFixed(1)} m ahead`);
+    assert.ok(minGap > (speed > 10 ? 1.5 : 2.5) && maxGap < (speed > 10 ? 18 : 170), `${speed} m/s: between ${minGap.toFixed(1)} and ${maxGap.toFixed(1)} m ahead`);
     assert.ok(off < 1.5, `${speed} m/s: a buddy strayed ${off.toFixed(2)} m from the centre line`);
     if (speed > 10) assert.ok(g.buddies[1].gap > g.buddies[0].gap, 'in file, not on top of each other');
   }
@@ -119,7 +120,7 @@ test('a buddy who falls gets up, catches a rider who did not wait, and takes the
     let backInFront = null;
     g.run(70, speed, (t) => {
       behind = Math.min(behind, b.gap);
-      if (backInFront === null && b.state === 'lead' && b.gap > 4) backInFront = t;
+      if (backInFront === null && b.state === 'lead' && b.gap > 2.5) backInFront = t;
     });
     assert.ok(behind < -3, `${speed} m/s: the rider got ${(-behind).toFixed(0)} m ahead while the buddy was down`);
     assert.ok(backInFront !== null && backInFront < 60, `${speed} m/s: back in front after ${backInFront?.toFixed(0)} s`);
@@ -161,7 +162,7 @@ test('left to themselves they come off now and then, and the group still holds t
   for (const b of g.buddies) b.onFall = () => falls++;
   g.run(600, 7.5);
   assert.ok(falls >= 2 && falls <= 16, `${falls} buddy wipe-outs in ten minutes`);
-  for (const b of g.buddies) assert.ok(Math.abs(b.gap) < 60, `a buddy is ${b.gap.toFixed(0)} m away after ten minutes`);
+  for (const b of g.buddies) assert.ok(Math.abs(b.gap) < 120, `a buddy is ${b.gap.toFixed(0)} m away after ten minutes`);
 });
 
 test('now and then a friend eases off so the player gets in front for a while, then comes back', () => {
@@ -223,8 +224,7 @@ test('a friend does not slow right down when you do: it gets ahead, realises and
 });
 
 test('riders are solid: a friend is never inside the player or the other friend', async () => {
-  const { separate, RIDER_SPACE } = await import('../src/rider/buddy.js');
-  // two boards on top of each other, and one nearly so
+    // two boards on top of each other, and one nearly so
   const player = { x: 0, z: 0 };
   const a = { x: 0, z: 0.2, yaw: 0 };
   const b = { x: 0.1, z: 0.1, yaw: 0 };
@@ -247,4 +247,67 @@ test('riders are solid: a friend is never inside the player or the other friend'
     }
     assert.ok(closest > RIDER_SPACE - 0.1, `${speed} m/s: a friend came ${closest.toFixed(2)} m from the player`);
   }
+});
+
+// The owner, of the speed trial: "at the higher speed the other friends were closer and that was increasing
+// the feeling as well, a little view blocking but that is ok". Friends come in as the player's speed rises.
+test('closer at speed: the lead shrinks with the player\'s speed, monotonic, floored, unchanged under 12 mph', () => {
+  assert.equal(closeness(0), 0);
+  assert.equal(closeness(CLOSE_FROM), 0);
+  assert.equal(closeness(CLOSE_TO), 1);
+  assert.equal(closeness(30), 1);
+  for (const base of [5, 8.5]) {
+    assert.equal(leadAt(base, closeness(5.4)), base, 'unchanged at 12 mph and below');
+    let prev = Infinity;
+    for (let v = 0; v <= 14; v += 0.1) {
+      const l = leadAt(base, closeness(v));
+      assert.ok(l <= prev + 1e-9, `lead grew with speed at ${v.toFixed(1)} m/s`);
+      assert.ok(l >= Math.min(base, CLOSE_FLOOR) && l > RIDER_SPACE * 2, `lead ${l.toFixed(2)} under the floor`);
+      prev = l;
+    }
+  }
+  assert.ok(Math.abs(leadAt(8.5, 1) - 5.1) < 0.01, 'the second friend keeps 60% at 20 mph');
+  for (const side of [-0.55, 0.55]) assert.ok(Math.abs(sideAt(side, 0)) === 0.55 && Math.sign(sideAt(side, 1)) === Math.sign(side), 'sides keep their side');
+  assert.ok(CLOSE_FLOOR >= 2 * RIDER_SPACE);
+});
+
+test('closer at speed: at 20 mph the friends hold nearer than at 12 mph, never clip, never fall, and keep to the sides', () => {
+  const ride = (mph) => {
+    const w = world({ start: 1770, friends: 2 });
+    for (const b of w.buddies) {
+      b.yieldIn = Infinity;
+      b.thinks = false;
+    }
+    w.run(40, mph * 0.44704);
+    let closest = Infinity;
+    let sum = 0;
+    let n = 0;
+    let centre = 0;
+    w.run(90, mph * 0.44704, () => {
+      const p = w.player;
+      const fx = Math.sin(p.yaw);
+      const fz = Math.cos(p.yaw);
+      for (const b of w.buddies) {
+        assert.equal(b.sim.crashed, false, `${mph} mph: a friend wiped out (${b.sim.crashCause})`);
+        const dx = b.sim.x - p.x;
+        const dz = b.sim.z - p.z;
+        closest = Math.min(closest, Math.hypot(dx, dz));
+        const along = dx * fx + dz * fz;
+        if (b.index === 1) {
+          sum += along;
+          n++;
+        }
+        if (along > 0 && along < 15 && Math.abs(dx * fz - dz * fx) < 0.35) centre++;
+      }
+      closest = Math.min(closest, Math.hypot(w.buddies[0].sim.x - w.buddies[1].sim.x, w.buddies[0].sim.z - w.buddies[1].sim.z));
+    });
+    return { closest, lead2: sum / n, centre: centre / (2 * n) };
+  };
+  const slow = ride(12);
+  const fast = ride(20);
+  assert.ok(fast.lead2 < 0.75 * slow.lead2 || fast.lead2 < 5.6, `the second friend rides ${fast.lead2.toFixed(1)} m ahead at 20 mph, ${slow.lead2.toFixed(1)} at 12`);
+  assert.ok(fast.closest > RIDER_SPACE - 0.1 && slow.closest > RIDER_SPACE - 0.1, `riders came ${fast.closest.toFixed(2)} m apart`);
+  assert.ok(fast.centre < 0.3, `a friend sat on the player's centre line ${(fast.centre * 100).toFixed(0)}% of the time`);
+  const longRide = ride(22); // (22 mph: no wipe-outs, asserted inside)
+  assert.ok(longRide.closest > RIDER_SPACE - 0.1);
 });

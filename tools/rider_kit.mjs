@@ -189,6 +189,41 @@ export function kit(doc) {
     return node;
   };
   /**
+   * Rigid gear on several joints in ONE mesh (one draw call): `parts` is a list of
+   * { pos, idx, joint, color } (color: sRGB 0..1, becomes a vertex colour over `material`).
+   */
+  const addRigidParts = (name, parts, material, like) => {
+    const g = merge(parts);
+    const n = g.pos.length / 3;
+    const J = new Uint16Array(n * 4);
+    const W = new Float32Array(n * 4);
+    const C = new Float32Array(n * 3);
+    let v = 0;
+    for (const p of parts) {
+      const ji = jointIndex(p.joint);
+      const c = srgb(...(p.color || [1, 1, 1]));
+      for (let i = 0; i < p.pos.length / 3; i++, v++) {
+        J[v * 4] = ji;
+        W[v * 4] = 1;
+        C.set(c, v * 3);
+      }
+    }
+    const prim = doc
+      .createPrimitive()
+      .setAttribute('POSITION', accessor('VEC3', g.pos))
+      .setAttribute('NORMAL', accessor('VEC3', vertexNormals(g.pos, g.idx)))
+      .setAttribute('JOINTS_0', accessor('VEC4', J))
+      .setAttribute('WEIGHTS_0', accessor('VEC4', W))
+      .setAttribute('COLOR_0', accessor('VEC3', C))
+      .setIndices(accessor('SCALAR', g.idx))
+      .setMaterial(material);
+    const ref = nodeOf(like);
+    const node = doc.createNode(name).setMesh(doc.createMesh(name).addPrimitive(prim)).setSkin(skin);
+    node.setTranslation(ref.getTranslation()).setRotation(ref.getRotation()).setScale(ref.getScale());
+    (ref.getParentNode() || root.listScenes()[0]).addChild(node);
+    return node;
+  };
+  /**
    * Add gear that bends with the body under it (a patch on cloth, a decal): a new mesh whose
    * every vertex takes the joints and weights of the nearest vertex of `like` (a skinned mesh
    * node). `uv` (optional) is a flat array of texture coordinates.
@@ -236,7 +271,7 @@ export function kit(doc) {
     if (emissive) m.setEmissiveFactor(srgb(...emissive));
     return m;
   };
-  return { root, buffer, skin, joints, jointIndex, jointPos, nodeOf, primOf, accessor, setColors, texture, jointBox, addRigid, addLike, material };
+  return { root, buffer, skin, joints, jointIndex, jointPos, nodeOf, primOf, accessor, setColors, texture, jointBox, addRigid, addRigidParts, addLike, material };
 }
 
 /**
@@ -322,6 +357,57 @@ export function ribbon(pts, nrm, width, lift = 0.003) {
     if (i) idx.push((i - 1) * 2, i * 2, (i - 1) * 2 + 1, (i - 1) * 2 + 1, i * 2, i * 2 + 1);
   }
   return { pos, idx };
+}
+
+/** Raw pixels of an SVG drawing (paths only: no fonts, so it renders the same anywhere); RGB, or RGBA with `alpha`. */
+export async function svgPixels(svg, w, h, alpha = false) {
+  let img = sharp(Buffer.from(svg)).resize(w, h);
+  img = alpha ? img.ensureAlpha() : img.removeAlpha();
+  const { data } = await img.raw().toBuffer({ resolveWithObject: true });
+  return data;
+}
+
+/** Seeded random numbers, 0..1 (a small LCG: the same sequence on every build). */
+export function lcg(seed = 1) {
+  let s = seed >>> 0;
+  return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
+}
+
+/** Smooth 2D value noise, 0..1. */
+export function noise2(x, y) {
+  const hash = (a, b) => {
+    let h = (Math.imul(a | 0, 374761393) + Math.imul(b | 0, 668265263)) >>> 0;
+    h = Math.imul(h ^ (h >>> 13), 1274126177) >>> 0;
+    return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+  };
+  const xi = Math.floor(x);
+  const yi = Math.floor(y);
+  const sx = (x - xi) ** 2 * (3 - 2 * (x - xi));
+  const sy = (y - yi) ** 2 * (3 - 2 * (y - yi));
+  const a = hash(xi, yi) + (hash(xi + 1, yi) - hash(xi, yi)) * sx;
+  const b = hash(xi, yi + 1) + (hash(xi + 1, yi + 1) - hash(xi, yi + 1)) * sx;
+  return a + (b - a) * sy;
+}
+
+/**
+ * Where a point sits along an arm (shoulder joint `a`, elbow `e`, wrist `h`): `s` metres from the
+ * shoulder along the bones, `r` from the bone, and the closest point on the bone (`c`).
+ */
+export function alongArm(p, a, e, h) {
+  const onSeg = (p0, p1) => {
+    const d = p1.map((v, k) => v - p0[k]);
+    const L = Math.hypot(...d);
+    const u = d.map((v) => v / L);
+    const q = p.map((v, k) => v - p0[k]);
+    const t = q[0] * u[0] + q[1] * u[1] + q[2] * u[2];
+    const tc = Math.max(0, t);
+    const c = p0.map((v, k) => v + u[k] * tc);
+    return { t, L, c, r: Math.hypot(...p.map((v, k) => v - c[k])) };
+  };
+  const up = onSeg(a, e);
+  const fore = onSeg(e, h);
+  if (fore.t > 0) return { s: up.L + fore.t, r: fore.r, c: fore.c, fore: true };
+  return { s: up.t, r: up.r, c: up.c, fore: false };
 }
 
 /** A texture as neutral cloth: greyscale, mean brightness `mean` (0..255). Returns raw RGB. */

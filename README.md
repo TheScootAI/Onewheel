@@ -56,11 +56,11 @@ title screen has a **Full screen** button instead.
 | --- | --- |
 | `W` / `↑` | Lean forward: accelerate |
 | `S` / `↓` | Lean back: brake, then ride switch (just as fast backwards) |
-| `A` `D` / `←` `→` | Carve left / right |
+| `A` `D` / `←` `→` | Carve left / right. In the air, steering harder than you took off with twists the board: land crooked and you bail (the faster you go, the smaller the angle that does it) |
 | `Shift` | Gentle lean |
 | Mouse drag / wheel | Look around / zoom |
 | `C` | Cycle camera distance |
-| `Space` | Jump: letting go is the jump. Hold it to preload (the rider sinks lower and lower) and let go as the wheel meets a rock or root to bonk off it for real air, more the longer you held (full at 0.6 s); push forward (W, the left stick) as you let go for a boosted bonk. Let go at the lip of a kicker or drop for more air. A tap is a small hop |
+| `Space` | Jump: letting go is the jump. Pull back on the left stick (S) as you land to stick a hard landing. Hold it to preload (the rider sinks lower and lower) and let go as the wheel meets a rock or root to bonk off it for real air, more the longer you held (full at 0.6 s); push forward (W, the left stick) as you let go for a boosted bonk. Let go at the lip of a kicker or drop for more air. A tap is a small hop |
 | `R` | Reset onto the trail |
 | `P` / `Esc` | Pause: back to the title screen (a phone has a pause button, top right; a gamepad Start) |
 | `U` | mph ↔ km/h |
@@ -94,6 +94,8 @@ them; a returning player opens on the last one, so riding is one tap; `?step=1..
 **Workshop** (top right of the title screen, also when paused): your board up on a workbench, resting on its
 tail bumper. Drag to look round it and pick the colour of the **rail guards** (Rider keeps your
 character's own colour) and of the **bumpers** (black by default). Only your own board changes.
+The board itself is modelled on a real one: a knobby tyre with a herringbone tread, a dark rim with vents,
+slim rails that taper to rounded bumper tips, and dished, grip-taped footpads that kick up toward the ends.
 Back (or Esc) returns.
 
 The picks are remembered on the device (not Redwood's STOP, nor the frame-rate readout). The title screen waits until every character on the ride
@@ -105,6 +107,8 @@ shows at once, and the other characters download in the background while you cho
 a nosedive past 30 mph on the flat (32 going downhill, 28 uphill). Full lean gets you to 25 mph in
 a few seconds and on to 30 only with a long stretch of it. Ease off when it buzzes. You hear it,
 and feel it on an Android phone or through a gamepad's rumble (iPhone Safari lets no web page vibrate).
+
+**Speed edge blur**: past 16 mph the edges of the picture blur outward a little (light at 20 mph, full by 30); the middle stays sharp. `?speedblur=0` turns it off. It is the first thing the game gives up when frames are slow.
 
 **The HUD**, top left: speed, battery and distance, and under them your top speed this ride and
 your best ever on this device (TOP / BEST); a new best gets a note on screen. The battery is tuned to
@@ -356,7 +360,8 @@ The rider characters are the sample characters from the
 `tools/build_riders.mjs`. Check their original licences (Mixamo, Ready Player Me) before
 redistributing them: the three.js examples credit `Xbot.glb` (Mixamo's X Bot) as "model from
 mixamo.com", like Soldier and Michelle. **Rootbeer** (`tools/rider_rootbeer.mjs`) is the Ready
-Player Me character re-dressed in the owner's riding kit from a photo; **Bolt**, **Ranger** and
+Player Me character re-dressed in the owner's riding kit from a photo (stickered helmet with a camera,
+black "XR" tee, grey cargo shorts with race plate 51, pads, navy high-tops; `docs/features/rootbeer.md`); **Bolt**, **Ranger** and
 **Pixie** are made the same way (`tools/rider_<name>.mjs`, helpers in `tools/rider_kit.mjs`): Bolt is
 the X Bot in a white shell with glowing joints, Ranger the Ready Player Me character in a campaign
 hat and buffalo-check flannel, Pixie is Michelle with a violet pixie cut; **HowLau**

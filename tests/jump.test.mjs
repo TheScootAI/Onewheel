@@ -6,8 +6,8 @@
 // it 0.08 s). Numbers here are the tune that shipped; retune physics.js / land.js and these together.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BoardSim, V_KNOCK, V_PUSHBACK, SW_CRASH, NEAR_COOL, V_HOP, JUMP_EARLY, BONK_LATE, LIP_LATE, PRELOAD_TAP, PRELOAD_TIME, PRELOAD_GAIN, BOOST_WINDOW, UP_MAX, G } from '../src/rider/physics.js';
-import { groundHeight, nearestTrail, obstacleAt, trailDrops, trailObstacles, trailX, TRAIL_HALF_WIDTH } from '../src/world/land.js';
+import { BoardSim, V_KNOCK, V_PUSHBACK, SW_CRASH, NEAR_COOL, V_HOP, JUMP_EARLY, BONK_LATE, LIP_LATE, PRELOAD_TAP, PRELOAD_TIME, PRELOAD_GAIN, BOOST_WINDOW, UP_MAX, G, LAND_PULL, LAND_PULL_MIN, LAND_PULL_BEFORE, LAND_PULL_AFTER, LAND_EXTRA_MAX, LAND_READY, landAngle, LAND_ANGLE_MIN, LAND_ANGLE_MAX } from '../src/rider/physics.js';
+import { groundHeight, nearestTrail, obstacleAt, trailDrops, trailSteepDrops, trailObstacles, trailX, TRAIL_HALF_WIDTH } from '../src/world/land.js';
 import { autopilotSteer, autopilotThrottle, cruise, hitObstacle, ride, DT, MPH } from './helpers.mjs';
 import { redwoodInput } from '../src/controls.js';
 import { Buddy } from '../src/rider/buddy.js';
@@ -461,4 +461,272 @@ test('the long ride: a steady rider at Redwood 20 or Skyline 22 does not fall to
     assert.ok(st.off < 0.8, `off the centre line ${st.off.toFixed(2)} m after a knock (the tread is 0.8 m either side)`);
     if (redwood) assert.equal(st.wobbles, 0, 'Redwood never meets a speed wobble');
   }
+});
+
+// ---- pulling back on the speed stick sticks a hard landing (physics.js "Jumping": LAND_PULL) ----
+// A board thrown straight up from the tread at `up` m/s comes back down at about that speed, so
+// the impact is the one under test; `pull(t)` (t = seconds from touchdown) is the stick's kick.
+const CRASH = 6.2;
+function landing(up, { pull = () => 0, thr = 0, sw = 1, ready = 0, before = null } = {}) {
+  const run = (T) => {
+    const sim = new BoardSim([], 100);
+    sim.obstacles = false;
+    sim.v = 6 * sw;
+    sim.travelSign = sw;
+    sim.grounded = false;
+    sim.fy = sim.groundY + 0.05;
+    sim.fvy = up;
+    sim.ready = ready;
+    if (before) before(sim); // (e.g. a knock just before the board left the ground)
+    const r = { sim, impact: 0, touch: null, stuck: 0, vBefore: 0, vAfter: 0 };
+    sim.onLand = (i) => ((r.impact = i), (r.touch = t), (r.vAfter = null));
+    sim.onStick = () => r.stuck++;
+    let t = 0;
+    for (; t < 3; t += DT) {
+      r.vBefore = sim.v;
+      const rel = T == null ? -1 : t - T;
+      sim.step(DT, { thr, kick: pull(rel), steer: 0, jump: false });
+      if (r.touch === t && r.vAfter === null) r.vAfter = sim.v;
+    }
+    return r;
+  };
+  const dry = run(null);
+  return Object.assign(run(dry.touch), { T: dry.touch });
+}
+const FULL = (a, b) => (t) => (t >= a && t <= b ? -1 : 0);
+
+test('a hard landing still wipes you out, and pulling back on the speed stick around touchdown sticks it', () => {
+  const plain = landing(6.8);
+  assert.ok(plain.impact > CRASH + 0.4, `impact ${plain.impact.toFixed(2)}`);
+  assert.equal(plain.sim.crashCause, 'landing');
+  const pulled = landing(6.8, { pull: FULL(-0.2, 0.05) });
+  assert.equal(pulled.sim.crashed, false, 'a full pull around touchdown lands it');
+  assert.equal(pulled.stuck, 1, 'and says so once');
+  // under the plain limit nothing changes: same speed with or without the pull, no "stuck"
+  const soft = landing(4), softPulled = landing(4, { pull: FULL(-0.2, 0.05) });
+  assert.equal(softPulled.stuck, 0);
+  assert.equal(softPulled.vAfter, soft.vAfter, 'a small landing loses what it always did');
+  // a stuck landing loses half the usual speed
+  assert.ok(Math.abs(pulled.vAfter) > 6 * (1 - Math.min(0.25, pulled.impact * 0.02)) - 0.2);
+});
+
+test('the pull scales with the stick, and the limit is capped: 9.2 m/s with a full pull', () => {
+  const half = (a, b) => (t) => (t >= a && t <= b ? -0.5 : 0);
+  const extra = (k) => LAND_PULL * (0.2 + 0.8 * ((k - LAND_PULL_MIN) / (1 - LAND_PULL_MIN)));
+  assert.ok(extra(0.5) > 0.5 && extra(0.5) < 1.2);
+  assert.equal(landing(6.6, { pull: half(-0.2, 0.05) }).sim.crashed, false, 'half a pull saves a little over');
+  assert.equal(landing(7.6, { pull: half(-0.2, 0.05) }).sim.crashed, true, 'but not much over');
+  assert.equal(landing(6.8, { pull: (t) => (t >= -0.2 && t <= 0.05 ? -0.3 : 0) }).sim.crashed, true, 'a nudge under 0.4 is no pull');
+  const limit = CRASH + LAND_PULL;
+  assert.equal(landing(limit - 0.3, { pull: FULL(-0.2, 0.05) }).sim.crashed, false);
+  assert.equal(landing(limit + 0.5, { pull: FULL(-0.2, 0.05) }).sim.crashed, true, 'a drop too big to stick still crashes');
+  // a loaded bonk adds LAND_READY, and together they cap at LAND_EXTRA_MAX
+  assert.ok(LAND_READY + LAND_PULL > LAND_EXTRA_MAX);
+  assert.equal(landing(CRASH + LAND_EXTRA_MAX + 0.4, { pull: FULL(-0.2, 0.05), ready: 1 }).sim.crashed, true);
+  assert.equal(landing(CRASH + LAND_EXTRA_MAX - 0.4, { pull: FULL(-0.2, 0.05), ready: 1 }).sim.crashed, false);
+  assert.equal(landing(CRASH + 1.2, { ready: 1 }).sim.crashed, true, 'the readiness alone is 0.8');
+});
+
+test('the pull counts from 0.35 s before touchdown to 0.15 s after it, not outside', () => {
+  const pre = landing(6.8, { pull: FULL(-0.34 - 0.1, -0.34) });
+  assert.equal(pre.sim.crashed, false, `a pull ending ${LAND_PULL_BEFORE} s before touchdown counts`);
+  assert.equal(landing(6.8, { pull: FULL(-0.8, -0.5) }).sim.crashed, true, 'too early');
+  assert.equal(landing(6.8, { pull: FULL(0.05, 0.3) }).sim.crashed, false, 'just after touchdown still counts');
+  assert.equal(landing(6.8, { pull: FULL(LAND_PULL_AFTER + 0.05, 0.6) }).sim.crashed, true, 'too late');
+  assert.equal(landing(6.8, { pull: (t) => (t >= -2 ? -1 : 0) }).sim.crashed, false, 'held the whole way down');
+  const late = landing(6.8, { pull: FULL(0.1, 0.4) });
+  assert.equal(late.stuck, 1);
+  const none = landing(6.8);
+  assert.ok(none.sim.crashed && none.sim.crashCause === 'landing');
+});
+
+test('only the player\'s stick counts: Redwood and the friends send no kick, and riding switch mirrors', () => {
+  assert.equal(landing(6.8, { thr: -1 }).sim.crashed, true, 'a negative throttle with no kick (Redwood, friends, the autopilot) gets nothing');
+  assert.equal(landing(6.8, { thr: -1, sw: -1 }).sim.crashed, true);
+  assert.equal(landing(6.8, { sw: -1, pull: FULL(-0.2, 0.05) }).sim.crashed, true, 'riding switch: the stick forward is not back');
+  const sw = landing(6.8, { sw: -1, pull: (t) => (t >= -0.2 && t <= 0.05 ? 1 : 0) });
+  assert.equal(sw.sim.crashed, false, 'riding switch: the stick forward is back');
+  assert.equal(sw.stuck, 1);
+});
+
+test('real steep drops jumped at the lip: a hard landing crashes, a full pull sticks it', () => {
+  const drops = trailSteepDrops(0, 31200);
+  let crashed = 0;
+  let saved = 0;
+  for (const d of drops.slice(0, 10)) {
+    const fly = (pull) => {
+      const sim = new BoardSim([], d.s - 30);
+      let touch = null;
+      let t = 0;
+      sim.onLand = () => touch === null && sim.airTime > 0.15 && sim.z > d.s - 2 && (touch = t);
+      for (; t < 14 && sim.z < d.s + 40 && !sim.crashed; t += DT) {
+        const back = pull && (touch !== null || !sim.grounded);
+        sim.step(DT, { thr: back ? -1 : cruise(11.18)(sim), kick: back ? -1 : 0, steer: autopilotSteer(sim), jump: sim.z > d.s - 1.2 - sim.v * 0.8 && sim.z < d.s - 1.2 });
+      }
+      return sim.crashed && sim.crashCause === 'landing';
+    };
+    if (fly(false)) {
+      crashed++;
+      if (!fly(true)) saved++;
+    }
+  }
+  assert.ok(crashed >= 5, `${crashed} of 10 crash on a preloaded lip jump at 25 mph`);
+  assert.equal(saved, crashed, 'every one is stuck by pulling back');
+});
+
+// ---- landing crooked bails (physics.js "Jumping": landAngle, AIR_TWIST) ----
+// The owner: "When i land at an angle i should bail. The faster i am going the less the angle needs
+// to be." In the air the board flies along moveYaw; steering past the carve it took off with twists
+// the nose. At touchdown the slip angle between nose and path is held against landAngle(speed).
+const DEG = Math.PI / 180;
+const MPH20 = 20 * 0.44704;
+
+/** A board thrown up from the tread at `v` (m/s along the nose, sw -1 riding switch) with its nose twisted `twist` rad off its path once airborne. */
+function crooked(v, twist, { sw = 1, pull = 0, up = 2.5 } = {}) {
+  const sim = new BoardSim([], 100);
+  sim.obstacles = false;
+  sim.v = v * sw;
+  sim.travelSign = sw;
+  sim.grounded = false;
+  sim.fy = sim.groundY + 0.05;
+  sim.fvy = up;
+  sim.yaw += twist; // (moveYaw, the path, stays where it was)
+  let landed = false;
+  sim.onLand = () => (landed = true);
+  const input = { thr: 0, kick: -pull * sw, steer: 0, jump: false };
+  for (let t = 0; t < 2 && !landed; t += DT) sim.step(DT, input);
+  for (let t = 0; t < 0.3; t += DT) sim.step(DT, input);
+  return sim;
+}
+
+test('the landing angle limit shrinks with speed, between a ceiling and a floor', () => {
+  let prev = Infinity;
+  for (let v = 0; v <= 20; v += 0.25) {
+    const a = landAngle(v);
+    assert.ok(a <= prev + 1e-12, `not smaller at ${v} m/s`);
+    assert.ok(a >= LAND_ANGLE_MIN - 1e-12 && a <= LAND_ANGLE_MAX + 1e-12);
+    prev = a;
+  }
+  assert.equal(landAngle(1), LAND_ANGLE_MAX, 'slow: the ceiling (50 deg)');
+  assert.equal(landAngle(15), LAND_ANGLE_MIN, 'flat out: the floor (10 deg)');
+  assert.ok(landAngle(3) > 45 * DEG, `${(landAngle(3) / DEG).toFixed(1)} deg at 3 m/s`);
+  assert.ok(landAngle(MPH20) > 12 * DEG && landAngle(MPH20) < 17 * DEG, `${(landAngle(MPH20) / DEG).toFixed(1)} deg at 20 mph`);
+  assert.ok(landAngle(12) < 13 * DEG, `${(landAngle(12) / DEG).toFixed(1)} deg at 27 mph`);
+});
+
+test('landing crooked bails: at 20 mph a 20 degree twist is a crash, 8 is not; slow, 30 is fine; riding switch the same', () => {
+  for (const sw of [1, -1]) {
+    for (const sign of [1, -1]) {
+      const straight = crooked(MPH20, 0, { sw });
+      assert.equal(straight.crashed, false, 'a straight landing');
+      const small = crooked(MPH20, sign * 8 * DEG, { sw });
+      assert.equal(small.crashed, false, `8 deg at 20 mph (sw ${sw}): ${small.crashCause}`);
+      assert.ok(Math.abs(small.v) > Math.abs(straight.v) * 0.99, `and it loses little more speed than a straight one: ${small.v.toFixed(2)} against ${straight.v.toFixed(2)}`);
+      const big = crooked(MPH20, sign * 20 * DEG, { sw });
+      assert.equal(big.crashCause, 'sideways', `20 deg at 20 mph (sw ${sw})`);
+      assert.equal(crooked(3, sign * 30 * DEG, { sw }).crashed, false, '30 deg rolling at 3 m/s');
+      assert.equal(crooked(3, sign * 55 * DEG, { sw }).crashCause, 'sideways', '55 deg even slow');
+      assert.equal(crooked(12, sign * 13 * DEG, { sw }).crashCause, 'sideways', '13 deg at 27 mph');
+    }
+  }
+});
+
+test('pulling back does not save a crooked landing; a small twist with the pull still lands', () => {
+  assert.equal(crooked(MPH20, 20 * DEG, { pull: 1 }).crashCause, 'sideways', 'sticking the landing is for impact, not angle');
+  assert.equal(crooked(MPH20, 5 * DEG, { pull: 1 }).crashed, false);
+});
+
+/** Hop on the straight at `v` m/s (a tap); `steer(t, air)` is the stick. Returns the sim after touchdown (slip in sim.slip). */
+function hopSteering(v, steer) {
+  const sim = new BoardSim([], 100);
+  sim.obstacles = false;
+  sim.v = v;
+  let landed = false;
+  let flew = false;
+  sim.onLand = () => flew && (landed = true);
+  for (let t = 0; t < 3 && !landed && !sim.crashed; t += DT) {
+    if (!sim.grounded) flew = true;
+    sim.step(DT, { thr: cruise(v)(sim), kick: 0, steer: steer(t, !sim.grounded), jump: t > 0.4 && t < 0.48 });
+  }
+  return sim;
+}
+
+test('steering in the air twists the nose; carving through a hop does not', () => {
+  // full lean from neutral once airborne: a deliberate twist, and at 20 mph a bail
+  const twisted = hopSteering(MPH20, (t, air) => (air ? 1 : 0));
+  assert.equal(twisted.crashCause, 'sideways', `slip ${(twisted.slip / DEG).toFixed(1)} deg`);
+  assert.equal(hopSteering(MPH20, (t, air) => (air ? -1 : 0)).crashCause, 'sideways', 'either way');
+  // the same at walking pace lands
+  const slow = hopSteering(3, (t, air) => (air ? 1 : 0));
+  assert.equal(slow.crashed, false, `slip ${(slow.slip / DEG).toFixed(1)} deg at 3 m/s`);
+  assert.ok(slow.slip > 10 * DEG, `the nose did twist: ${(slow.slip / DEG).toFixed(1)} deg`);
+  // a carve held from before the takeoff through the air, or let go in the air: lands straight (or
+  // nearly: a lean still building as the wheel leaves twists by what it builds in the air)
+  for (const s of [0.3, 0.6, 1]) {
+    const held = hopSteering(MPH20, () => s);
+    assert.equal(held.crashed, false, `carving at ${s}: ${held.crashCause}`);
+    assert.ok(held.slip < 3 * DEG, `carving at ${s}: slip ${(held.slip / DEG).toFixed(2)} deg`);
+    const eased = hopSteering(MPH20, (t, air) => (air ? 0 : s));
+    assert.ok(eased.slip < 1 * DEG && !eased.crashed, `easing off a ${s} carve in the air: ${(eased.slip / DEG).toFixed(2)} deg`);
+  }
+  // a little more lean in the air than at takeoff is a small twist, and lands at 20 mph
+  const nudge = hopSteering(MPH20, (t, air) => (air ? 0.55 : 0.3));
+  assert.equal(nudge.crashed, false, `slip ${(nudge.slip / DEG).toFixed(1)} deg`);
+  assert.ok(nudge.slip > 0.5 * DEG, `slip ${(nudge.slip / DEG).toFixed(2)} deg`);
+});
+
+test('ordinary riding never lands crooked: Redwood at 20 mph and Skyline at 25, hopping every rock and root, steering on the ground', () => {
+  // (tools measure of the whole trail, z 0..31200, at 10 / 15 / 20 mph Redwood and 10..25 Skyline: the worst
+  // landing used 49% of its limit, 8.5 deg at 7.8 m/s; here the first 4 km, which has every kind of air)
+  for (const mode of ['redwood', 'skyline']) {
+    const target = (mode === 'redwood' ? 20 : 25) * 0.44704;
+    const sim = new BoardSim([], 0);
+    sim.wobbleFalls = false; // (its taps sometimes meet the rock still held: a knock, and at 25 mph a glancing one is a speed wobble, physics.js "Consequence"; landings are what this tests)
+    const easy = { thr: 0, steer: 0, jump: false, kick: 0 };
+    let worst = 0;
+    let lands = 0;
+    let hold = 0;
+    for (let t = 0; sim.z < 4000 && t < 900 && !sim.crashed; t += DT) {
+      if (sim.grounded && hold <= 0 && obstacleAt(sim.x + Math.sin(sim.yaw) * sim.v * 0.1, sim.z + Math.cos(sim.yaw) * sim.v * 0.1) > 0) hold = 0.1;
+      const input = { thr: autopilotThrottle(sim, cruise(target)(sim)), steer: autopilotSteer(sim), jump: hold > 0, kick: 0 };
+      hold -= DT;
+      const wasGrounded = sim.grounded;
+      sim.step(DT, mode === 'redwood' ? redwoodInput(easy, input, sim.v, target) : input);
+      if (!wasGrounded && sim.grounded) {
+        lands++;
+        worst = Math.max(worst, sim.slip / landAngle(Math.abs(sim.v)));
+      }
+    }
+    assert.equal(sim.crashed, false, `${mode}: ${sim.crashCause} at z ${sim.z.toFixed(0)}`);
+    assert.ok(lands > 50, `${mode}: ${lands} landings`);
+    assert.ok(worst < 0.65, `${mode}: the worst landing used ${(worst * 100).toFixed(0)}% of its angle limit`);
+  }
+});
+
+// ---- consequence with the landing rules (the pull-back and the crooked-landing bail) ----
+test('a knock or a speed wobble never makes a crooked landing, and a hard landing after a knock can still be stuck', () => {
+  // a glancing rock at 24 mph starts a speed wobble and kicks the heading; a hop straight after it, the
+  // throttle eased: the path turned with the nose, so it lands straight and the wobble dies away
+  for (const ease of [true, false]) {
+    const { sim } = knockAt(24, 0.16, 0.6);
+    assert.ok(sim.swA > 0);
+    assert.equal(sim.moveYaw, sim.yaw, 'the kick turns the path with the nose');
+    let worst = 0;
+    sim.onLand = () => (worst = Math.max(worst, sim.slip / landAngle(Math.abs(sim.v))));
+    // (steering for the trail on the ground only: nothing past the takeoff carve in the air)
+    for (let t = 0; t < 3 && !sim.crashed; t += DT) sim.step(DT, { thr: ease ? 0 : 0.8, steer: sim.grounded ? autopilotSteer(sim) : sim.steer0, jump: t > 0.02 && t < 0.1, kick: 0 });
+    assert.ok(worst < 0.3, `the landing used ${(worst * 100).toFixed(0)}% of its angle limit`);
+    if (ease) assert.equal(sim.crashed, false, `eased: ${sim.crashCause}`);
+    else assert.equal(sim.crashCause, 'wobble', 'held: the wobble throws the rider, not the landing');
+  }
+  // a knock at 20 mph just before a hard landing: it still crashes plain, and a full pull still sticks it
+  const knock = (sim) => {
+    const cs = Math.cos(sim.yaw), sn = Math.sin(sim.yaw);
+    sim.v = 9;
+    sim._meet({ type: 'rock', x: sim.x + cs * 0.05, z: sim.z - sn * 0.05, a: 0.28, b: 0.3, sin: sn, cos: cs, h: 0.18, variant: 0.3 }, true);
+  };
+  assert.equal(landing(6.8, { before: knock }).sim.crashCause, 'landing');
+  const pulled = landing(6.8, { before: knock, pull: FULL(-0.2, 0.05) });
+  assert.equal(pulled.sim.crashed, false, `pulled: ${pulled.sim.crashCause}`);
+  assert.equal(pulled.stuck, 1);
 });

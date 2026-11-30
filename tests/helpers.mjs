@@ -54,8 +54,17 @@ export function ride({ start = 0, seconds, throttle, jump = () => false, obstacl
 /** Hold a target speed (m/s), as a rider feathering the lean would. */
 export const cruise = (target) => (sim) => Math.max(-1, Math.min(0.85, (target - sim.v) * 0.7));
 
-/** Steer straight at an obstacle until the board is on it, then follow the trail again (riding switch: on at a point down the trail). */
+/**
+ * Steer straight at an obstacle until the board is on it, then follow the trail again (riding switch: on at a point down the trail).
+ * In the air it waits to land before turning back to the line: it never steers past the carve it took off with
+ * (`steer0`), which would twist the nose off its path and land it sideways (physics.js "Jumping").
+ */
 function aimAt(sim, ob, sw = 1) {
+  const s = aimSteer(sim, ob, sw);
+  if (sim.grounded) return s;
+  return Math.sign(s) === Math.sign(sim.steer0) ? Math.sign(s) * Math.min(Math.abs(s), Math.abs(sim.steer0)) : 0;
+}
+function aimSteer(sim, ob, sw) {
   if (sim.z > ob.z - 0.5 && sw > 0) return autopilotSteer(sim);
   const tz = sim.z > ob.z - 0.5 ? ob.z + 25 : ob.z;
   const tx = sim.z > ob.z - 0.5 ? trailX(tz) : ob.x;

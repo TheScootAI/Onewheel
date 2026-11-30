@@ -233,6 +233,9 @@ test('steering right still turns right relative to travel when riding switch', (
   const sim = new BoardSim([], 0);
   sim.yaw = 0;
   for (let t = 0; t < 4; t += DT) sim.step(DT, { thr: -1, steer: 0 });
+  // (on the ground: off the end of the trail here the board is airborne for half a second, and full
+  // lean in the air twists the nose off its path and lands it sideways: physics.js "Jumping")
+  for (let t = 0; t < 2 && !sim.grounded; t += DT) sim.step(DT, { thr: -1, steer: 0 });
   assert.equal(sim.travelSign, -1);
   const x0 = sim.x;
   for (let t = 0; t < 1; t += DT) sim.step(DT, { thr: -0.3, steer: 1 });
