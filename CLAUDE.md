@@ -35,6 +35,8 @@ Read this file, then ONLY the docs for the job in hand. Feature write-ups are in
 | speed numbers, pushback, TOP / BEST / sound / controls / goofy / the ambulance / health | `speed.md` / `sound.md` / `controls.md` / `goofy.md` / `ambulance.md` / `health.md` |
 | how characters are built / motion on a straight | `characters.md` / `rider-motion.md` |
 
+**Open to-do from the owner: `docs/next.md`** (read it first).
+
 Elsewhere in `docs/`: `rules.md` and `gotchas.md` (long versions of the rules below), `measurements.md`
 (costs, ride figures), `threejs.md` (read before shadows, instancing, materials), `lessons.md` (history).
 
