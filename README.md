@@ -94,6 +94,8 @@ them; a returning player opens on the last one, so riding is one tap; `?step=1..
 **Workshop** (top right of the title screen, also when paused): your board up on a workbench, resting on its
 tail bumper. Drag to look round it and pick the colour of the **rail guards** (Rider keeps your
 character's own colour) and of the **bumpers** (black by default). Only your own board changes.
+The board itself is modelled on a real one: a knobby tyre with a herringbone tread, a dark rim with vents,
+slim rails that taper to rounded bumper tips, and dished, grip-taped footpads that kick up toward the ends.
 Back (or Esc) returns.
 
 The picks are remembered on the device (not Redwood's STOP, nor the frame-rate readout). The title screen waits until every character on the ride
