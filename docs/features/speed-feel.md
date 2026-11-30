@@ -2,8 +2,8 @@
 
 The owner asked "Is the speed accurate?" and, told the HUD number is physically right, replied:
 "20mph is scary on a trail to me, so it feels a little slow. But i also don't worry about falling so i
-don't know. Do a review and see". This is that review. Nothing was changed by default; one trial sits
-behind `?speedfx=1` (below). Everything was measured in the cloud container (software GL, no phone,
+don't know. Do a review and see". This is that review. The review changed nothing by default; its
+trial (`?speedfx=1`, below) is now the default, and item 7 of its list was built: see "What came of it". Everything was measured in the cloud container (software GL, no phone,
 no sound): what 20 mph feels like in the hand could not be checked here.
 
 **Short answer.** The number is right and the world is to scale (with two exceptions: the tread is
@@ -218,7 +218,107 @@ What that says:
    above 18 mph (Skyline only, Redwood stays safe); a 25 mph pick in Redwood so pushback can be met there.
 8. Leave alone: the speed numbers, the camera's height with friends, a first-person view (decided), the sticks.
 
-## The trial: `?speedfx=1` (off by default)
+## What came of it (2026-11-30)
+
+The owner tried the trial artifact (plants in the band beside the tread) and said: **"That is better and
+i think 7 is worth a shot"** (7 is "Consequence" in the list above). Then, of the strongest option:
+**"Hitting a rock on the side after 22mph would send you wobbling and if you don't release or slow the
+throttle you just go down hard."** Built (the spec is "Consequence" in the header of `src/rider/physics.js`;
+pinned by `tests/jump.test.mjs`; `?consequence=0` turns all of it off, for comparing):
+
+- **The plant band is the default** (`quality.vergeBias` 0.45 in `main.js`; `?speedfx=0` turns it off,
+  and so does a page global `__TF_SPEEDFX = 0`). Its draws now come from a random stream of their own
+  (`vrng` in `groundcover.js`), so no boulder, log, stump or other spot moves: the solids, and so every
+  fall figure below, are the same with the band on or off. Measured: see "Pop-in with the band" below.
+- **Harder knocks** (tier 1). An unprepared rock or root above 15 mph (`V_KNOCK`) takes `KNOCK_FAST`
+  0.36 more of the speed per metre of height per m/s over 15 mph, on top of the old `SCRUB` (capped at 45%).
+  At or below 15 mph nothing changed (tested to the bit). A glancing hit (below) pays only the old scrub.
+
+  | speed lost by a knock | 10 cm | 14 cm | 18 cm (glancing: the old figure at every speed) |
+  | --- | --- | --- | --- |
+  | 15 mph | 7% | 10% | 13% |
+  | 18 mph | 12% | 17% | 21% |
+  | 20 mph | 15% | 21% | 27% |
+  | 22 mph | 18% | 26% | 33% |
+  | 25 mph | 23% | 32% | 42% |
+
+  (Before: 7%, 10% and 13% at every speed. Roots are 6 to 10 cm, rocks 9 to 18.)
+- **The wobble** (tier 1): above 15 mph a knock also rocks the board and the rider (`wobbleRoll`, 2.6 Hz,
+  0.16 rad at an 18 cm rock at 20 mph, gone in half a second) and kicks the heading 2 degrees off the line
+  (3 on a glancing hit; more the faster and the taller), away from the side the rock was on. The pose
+  (`rider.js`, `board.js`) reads `wobbleRoll`; the camera does not (it rolls with `sim.lean` only), and the
+  wobble's own yaw is kept out of `latAccel`. It never throws a rider by itself.
+- **The speed wobble** (the owner's "on the side after 22mph"): an unprepared hit above 22 mph
+  (`V_PUSHBACK`, along the way of travel, so riding switch the same) where the wheel meets the obstacle
+  more than a third of its half-extent across the way of travel from its centre (a root mat, which spans the
+  tread, only on its outer third) starts a growing oscillation, 5 Hz, from 0.1 rad (more for a taller rock and
+  a faster rider). It grows while the rider keeps the lean on (more than `SW_EASE` 0.3 of full toward the
+  way of travel) and the board stays over 18 mph; at 0.6 rad the rider goes down hard: cause `wobble`, the
+  full-body ragdoll thrown sideways, the camera calm as in any fall. A 16 cm rock at 24 mph throws a rider
+  who holds on after 1.5 s. Easing off (or slowing under 18 mph) at any moment before that saves it: it dies
+  away in half a second ("Wobble!", then "Saved it"). While it is live the HUD says "Wobble: ease off!" and
+  the haptic buzz runs at its level (`sim.speedWobble`; `Sound._warn`, `haptics()`). A dead-centre hit
+  above 22 is only the harder knock; a timed bonk avoids all of it.
+  Why 18 and not 22 for "slow": the knock itself takes a glancing hit at 22.5 mph down to about 20 (the old
+  scrub), so "under 22" would have saved every speed wobble before it began. The throttle is the save.
+- **Near misses** (tier 2): a solid (any collider: trunk, boulder, log, stump, sign post, landmark, cabin
+  wall) whose surface passes within 0.9 m of the board's centre above 12 mph fires `sim.onNearMiss` as it
+  comes abeam, at most once in 6 s. `main.js` plays `Sound.whoosh` (band-passed noise swept down,
+  panned to the side of the solid, louder and quicker the faster) and tells `chatter.js` (`nearMiss`): a
+  friend in earshot whoops (their recorded `whoo`; nothing new recorded) 40% of the time, no more than once
+  in 40 s, and only in a quiet moment.
+- **Friends** ride with `obstacles` off (they always did), so none of this touches them; `buddy.js` also sets
+  `wobbleFalls` false. Tests that ride a scripted player flat out past rocks for some other feature (skills
+  features, bridges, the friends' group) set `wobbleFalls` false, `obstacles` false or `consequence` false.
+
+### The numbers
+
+Riders as in section 4 but my own models (the review's script is not in the repository): "clean" is the
+autopilot; "casual" steers 0.15 s late with 15% stick noise, "sloppy" 0.25 s late with 30% (the noise held
+for a quarter of a second at a time). No jumps, every rock and root ridden into.
+
+With the game's colliders (trees and all, Low, in the browser), z 0 to 6000 (7.96 km), Redwood 20:
+
+| rider | falls before | falls after | near misses after |
+| --- | --- | --- | --- |
+| clean | 2 (a tree at z 888, a boulder at 1225, both out of a mountain hairpin) | 1 (the same tree) and stuck once against the boulder at 1225, arriving slower | 2 |
+| casual | 0 | 0 | 2 |
+| sloppy | 1 (a boulder) | 1 (the same) | 3 |
+
+Skyline held at 24 mph (the same 7.95 km): before 0 falls; after, 19 speed wobbles (26 glancing hits):
+holding the lean on through them 17 falls (2 saved by the speed falling under 18 on a climb), easing off
+every time 0 falls. Plain Node over the whole trail (z 0 to 31200, 41 km, no trees):
+
+| ride | knocks | glancing | speed wobbles | falls before | falls after | furthest off the line within 2 s of a knock, before / after |
+| --- | --- | --- | --- | --- | --- | --- |
+| Redwood 20 | 474 | 162 | 0 | 0 | 0 | 0.45 / 0.45 m |
+| Skyline 22 | 460 | 158 | 0 | 0 | 0 | 0.56 / 0.64 m |
+| Skyline 24, held | 440 | 144 | 83 | 0 | 75 (8 saved by slowing) | 0.83 / 0.95 m |
+| Skyline 24, eased | 443 | 147 | 85 | 0 | 0 | 0.83 / 0.89 m |
+| Redwood 10, 15 (8 km) | 92, 93 | | 0 | 0 | 0 | |
+
+`tests/jump.test.mjs` rides the 41 km at Redwood 20 and Skyline 22 (about 50 s of the suite) and holds:
+no more than one fall, nobody further than 0.8 m off the line after a knock, no speed wobble in Redwood.
+
+Camera (Low, z 2610, the second difference of its position frame to frame at 60 fps): riding at 24 mph
+6.8 mm mean, 13 mm worst; a knock at 20 mph 7.6 mean and 55 worst (the frame of the knock itself: the speed
+lost at once, as any knock always did, 13% before); a held speed wobble 9.6 mean (174 worst: the frame the
+rider goes down, as in any fall); eased 8.2 mean, 48 worst. The aim's worst step 0.28 degrees riding,
+0.43 to 0.57 through a wobble.
+
+The whoosh (`tools/soundlevel.cjs`, `whoosh`): at 12, 18 and 25 mph over the 7 m/s mix (-17.8 dBFS,
+over 2 kHz -31.1) the loudest moment is -17.1 to -17.4 dBFS, over 2 kHz -29.6 to -30.4, peak 0.43 to 0.52.
+That is the level of the passers-by's cues (a whoop -17.1 / -31.4, a bell -17.3 / -27.3): the output's
+compressor (`Sound.out`) holds every cue to within a dB of the mix, so these say "audible, no clip", not how
+loud. At the source it is about 11 dB under a voice line at 25 mph and 16 dB under at 12. Nobody has heard it.
+
+### Not verified
+
+How any of it feels in the hand on a phone (the wobble's size, the speed wobble's 1.5 s, whether "ease
+off" is enough warning), the whoosh and the buzz by ear, the near miss's 0.9 m (2 to 3 in 8 km at 20 mph for
+every rider model: rare, since trunks start 1.4 m from the centre line).
+
+## The trial: `?speedfx=1` (the default since 2026-11-30; `?speedfx=0` off)
 
 `quality.vergeBias = 0.45` (`main.js`), read by `groundcover.js` `spot(minTrail, verge)`: 45% of the
 spots of grass cards, ferns and grass clumps are moved into a 1.3 m band beside the tread, starting at

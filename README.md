@@ -193,9 +193,13 @@ runs into pushback, and on some of them the nose drops. The first is about 3.4 k
 pointing the way the bend goes; a U-turn arrow over three chevrons is a hairpin: slow right down.
 Four signs by the start line teach the controls as you roll past: LEAN, STEER, JUMP, and BONK a few
 metres before the first rock (hold jump, let go just as the wheel meets a rock or root). Every post is solid.
+Rocks bite back above 15 mph: ridden into without a bonk they cost more speed and rock the board, and one
+clipped on its side above 22 mph starts a speed wobble that throws you unless you ease off ("Wobble: ease off!").
+A trunk or boulder shaved past above 12 mph whooshes by (and a friend may whoop). `?consequence=0` turns all of that off.
 
 Leaves, boughs, bushes, ferns and grass bend out of the way as you ride through them and spring
-back behind you.
+back behind you. Nearly half the grass and ferns stand in a band right beside the tread, so the edge of the
+picture streams past at speed (`?speedfx=0` puts them back where they were).
 
 ### Wildlife
 

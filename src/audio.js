@@ -143,9 +143,9 @@ const PASSER_SOUNDS = {
 
 const PLANK_PITCH = 0.42; // m between plank joints on a bridge deck (sound only)
 // A near miss (physics.js onNearMiss: a trunk, boulder or post passing within 0.9 m above 12 mph): a
-// short whoosh from that side. WHOOSH_VOL at 12 mph, rising to twice that by 25; tuned with
+// short whoosh from that side: WHOOSH_VOL at 25 mph, 55% of it at 12; tuned with
 // tools/soundlevel.cjs to sit a few dB over the riding mix, under the voices, never clipping.
-const WHOOSH_VOL = 0.05;
+const WHOOSH_VOL = 0.5;
 
 export class Sound {
   constructor() {
@@ -876,7 +876,7 @@ export class Sound {
     const ctx = this.ctx;
     if (!ctx || ctx.state !== 'running' || this.paused || !this.noiseBuf) return false;
     const fast = clamp((speed - 5.4) / (11.2 - 5.4), 0, 1);
-    const vol = WHOOSH_VOL * (1 + fast);
+    const vol = WHOOSH_VOL * (0.55 + 0.45 * fast);
     const dur = 0.42 - 0.14 * fast;
     const t = ctx.currentTime + 0.01;
     const src = ctx.createBufferSource();

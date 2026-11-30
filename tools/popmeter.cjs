@@ -5,7 +5,7 @@
 // shadow map), not because the camera moved: that is pop. Fades done in the shaders by
 // distance are the same in both pictures and do not count.
 //
-//   node tools/popmeter.cjs [q=high] [time=day] [z=180] [seconds=12] [step=0.2] [speed=7] [shots]
+//   node tools/popmeter.cjs [q=high] [time=day] [z=180] [seconds=12] [step=0.2] [speed=7] [shots] [extra=speedfx=0]
 //
 // Needs the dev server (npx vite --port 5173). Prints, per stage, the pixels that changed
 // (any channel over 10/255) per metre ridden and their summed brightness change, and the
@@ -15,7 +15,7 @@ const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
 
-const arg = Object.fromEntries(process.argv.slice(2).map((a) => (a.includes('=') ? a.split('=') : [a, '1'])));
+const arg = Object.fromEntries(process.argv.slice(2).map((a) => (a.includes('=') ? [a.slice(0, a.indexOf('=')), a.slice(a.indexOf('=') + 1)] : [a, '1'])));
 const Q = arg.q || 'high';
 const TIME = arg.time || 'day';
 const Z = +(arg.z || 180);
@@ -26,7 +26,7 @@ const W = +(arg.w || 844);
 const H = +(arg.h || 390);
 const OUT = process.env.POPDIR || '/tmp';
 const BASE = process.env.POPURL || 'http://localhost:5173/';
-const URL = `${BASE}?play&frames=3&friends=&q=${Q}&time=${TIME}&z=${Z}`;
+const URL = `${BASE}?play&frames=3&friends=&q=${Q}&time=${TIME}&z=${Z}${arg.extra ? '&' + arg.extra : ''}`; // extra=speedfx=0 (say) adds to the query
 
 (async () => {
   const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });

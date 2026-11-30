@@ -653,3 +653,27 @@ test('the catch phrase gives way: a stranger or a fall drops it, one speaker at 
   for (let i = 1; i < said2.length; i++) assert.ok(said2[i].at >= said2[i - 1].at + said2[i - 1].d, `${said2[i].event} over ${said2[i - 1].event}`);
   for (let i = 1; i < said.length; i++) assert.ok(said[i].at >= said[i - 1].at + said[i - 1].d, `${said[i].event} over ${said[i - 1].event}`);
 });
+
+test("a near miss: now and then a friend whoops (their own 'whoo'), never the player, never often", () => {
+  const ch = new Chatter(bank(), 11);
+  const said = [];
+  // a near miss every 6 s (physics.js NEAR_COOL) for three minutes
+  for (let i = 0; i < 30; i++) {
+    ch.event({ type: 'nearMiss', who: 'player' });
+    run(ch, 6, riding(), said);
+  }
+  assert.ok(said.length >= 2, `${said.length} whoops in three minutes`);
+  for (const l of said) {
+    assert.equal(l.event, 'whoo');
+    assert.ok(l.who === 0 || l.who === 1, 'a friend');
+  }
+  for (let i = 1; i < said.length; i++) assert.ok(said[i].at - said[i - 1].at >= 40, 'at most one in 40 s');
+  // nobody near, nobody says it
+  const far = new Chatter(bank(), 11);
+  const none = [];
+  for (let i = 0; i < 10; i++) {
+    far.event({ type: 'nearMiss', who: 'player' });
+    run(far, 6, riding({ dist: [80, 90] }), none);
+  }
+  assert.equal(none.length, 0);
+});
