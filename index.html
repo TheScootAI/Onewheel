@@ -93,6 +93,9 @@
       #menu > * { width: 100%; max-width: 940px; margin-left: auto; margin-right: auto; }
       #menu button { pointer-events: auto; cursor: pointer; font: inherit; -webkit-tap-highlight-color: transparent; }
       #menu button[hidden] { display: none; }
+      /* a hidden menu must not catch touches: `#menu button` above outranks `.overlay.hidden button`, so its invisible
+         buttons sat over the ride and swallowed the steering touch (the owner: the stick sometimes does not appear) */
+      #menu.hidden, #menu.hidden * { pointer-events: none; }
       .mhead { display: grid; grid-template-columns: 1fr auto; grid-template-areas: 'title shop' 'steps steps'; align-items: center; gap: 8px 12px; }
       .mhead h1 { grid-area: title; }
       .mhead .steps { grid-area: steps; }
