@@ -50,7 +50,7 @@ export const TIME_PRESETS = {
     leaf: [0.6, 0.75, [0.95, 1.05, 0.42]], // light through a leaf: from a back-lit face, straight at the sun, its colour
     rim: 0, // a back-light edge on everything but the ground (riders, boards, trunks, rocks), times the sun
     crownShadow: 1, // how wide a crown is to the sun in the shadow pass (under 1 lets light between the trees)
-    casterCap: 0, // the least a preset's shadowCap may be (m): with light between the trees, far casters thinning away show
+    casterCap: 1, // times the preset's shadowCap: with light between the trees, far casters thinning away show
     dappleSun: 0, // how much sunnier the dapple beyond the real shadows is (it must match them)
     grade: null, // the final grade: [shadow tint, highlight tint, saturation, contrast]
     raySun: 0, // light shafts fed only from near the sun on screen: the reach (0 = any bright pixel feeds them)
@@ -97,7 +97,7 @@ export const TIME_PRESETS = {
     leaf: [0.75, 1.15, [1.0, 0.8, 0.25]],
     rim: 0.9,
     crownShadow: 0.42,
-    casterCap: 150,
+    casterCap: 1.5,
     dappleSun: 0.1,
     grade: [[0.88, 0.98, 1.14], [1.1, 1.0, 0.86], 1.14, 0.05],
     raySun: 0.4,

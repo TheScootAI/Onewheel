@@ -154,13 +154,14 @@ const SHADOW_FADE = [0.7, 0.95];
  * x, z) and `tanElev` the sun's slope, so a top h metres above the ground throws h / tanElev.
  */
 /**
- * How far up-sun trees may cast (m): the preset's shadowCap, but no less than the time of day asks.
- * At a sunset the crowns let light between the trees (TIME.crownShadow), so the ground is patched
- * with sun, and a far caster thinning away at the cap moves the edge of a patch near the camera:
- * on Low (cap 120 m) the pop-in meter went from 113 to 1573 px/m. With 150 m the trees that thin
- * are those whose shadows fall short of the camera (docs/features/time-of-day.md, "Golden hour").
+ * How far up-sun trees may cast (m): the preset's shadowCap times what the time of day asks (1 by
+ * day). At a sunset the crowns let light between the trees (TIME.crownShadow), so the ground is
+ * patched with sun, and a far caster thinning away at the cap moves the edge of a lit patch near
+ * the camera: the pop-in meter went from 16 to 642 px/m on High with the cap at 180 m, and to 58
+ * with it at 270 (docs/features/time-of-day.md, "Golden hour"). Only trees tall enough for their
+ * shadow to reach are casters out there, so the longer reach costs about 4% more triangles.
  */
-export const casterCap = (quality) => Math.max(quality.shadowCap, TIME.casterCap);
+export const casterCap = (quality) => quality.shadowCap * TIME.casterCap;
 
 export function shadowPlan(quality) {
   const h = Math.hypot(sunDir.x, sunDir.z) || 1e-6;
