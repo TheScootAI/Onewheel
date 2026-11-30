@@ -19,7 +19,7 @@ function makeInput() {
   const canvas = { addEventListener: (type, fn) => (handlers[type] = fn), setPointerCapture() {} };
   const input = new Input(canvas);
   const touch = (type, pointerId, clientX, clientY) => handlers[type]({ pointerType: 'touch', pointerId, clientX, clientY });
-  return { input, touch };
+  return { input, touch, handlers };
 }
 
 const pad = (axes, buttons = []) => ({ axes, buttons });
@@ -119,4 +119,93 @@ test('Redwood: a touch anywhere, left half included, is the steering stick', () 
   b.touch('pointermove', 2, 100, 140);
   b.input.poll();
   assert.ok(b.input.thr > 0.3 && b.input.steer === 0);
+});
+
+const realNow = performance.now.bind(performance);
+const later = (ms) => {
+  const t0 = realNow();
+  performance.now = () => t0 + ms;
+};
+const restore = () => (performance.now = realNow);
+
+test('Redwood: a stale steering pointer (its up never came) does not block the next touch', () => {
+  const { input, touch } = makeInput();
+  input.steerOnly = true;
+  touch('pointerdown', 1, 100, 200); // never ended
+  touch('pointerdown', 7, 300, 200); // the next finger, a different id
+  touch('pointermove', 7, 360, 200);
+  input.poll();
+  assert.ok(input.steer > 0.3, `steer ${input.steer}`);
+  touch('pointermove', 1, 100, 100); // the old, dead id does nothing
+  touch('pointerup', 7, 360, 200);
+  input.poll();
+  assert.equal(input.steer, 0);
+});
+
+test('Skyline: a stale occupant is replaced after the stale time, a live second finger is not', () => {
+  const { input, touch } = makeInput();
+  touch('pointerdown', 1, 700, 300);
+  touch('pointerdown', 2, 750, 300); // same half, quickly: ignored (a live finger holds it)
+  assert.equal(input.touchSticks[1].id, 1);
+  touch('pointerdown', 3, 100, 300); // other half: its own stick, still works
+  assert.equal(input.touchSticks[0].id, 3);
+  later(2000);
+  try {
+    touch('pointerdown', 4, 720, 300); // pointer 1 has been silent for 2 s: dead
+    assert.equal(input.touchSticks[1].id, 4);
+    assert.equal(input.touchSticks[0].id, 3, 'the other stick is untouched');
+  } finally {
+    restore();
+  }
+});
+
+test('reset() lets go of both sticks and the jump, and tells the HUD', () => {
+  const { input, touch } = makeInput();
+  const told = [];
+  input.onTouchStick = (i, t) => told.push([i, t.active]);
+  touch('pointerdown', 1, 100, 300);
+  touch('pointerdown', 2, 700, 300);
+  touch('pointermove', 2, 790, 300);
+  input.touchJump = true;
+  input.reset();
+  input.poll();
+  assert.deepEqual(state(input), [0, 0, 0, 0]);
+  assert.equal(input.jump, false);
+  assert.equal(input.touchJump, false);
+  assert.deepEqual(told.slice(-2), [[0, false], [1, false]]);
+  touch('pointerdown', 3, 700, 300); // and a new touch works at once
+  assert.equal(input.touchSticks[1].id, 3);
+});
+
+test('lostpointercapture ends a stick', () => {
+  const { input, touch } = makeInput();
+  touch('pointerdown', 1, 700, 300);
+  touch('lostpointercapture', 1, 700, 300);
+  assert.equal(input.touchSticks[1].active, false);
+});
+
+test('document touchend with no finger left clears everything', () => {
+  const docHandlers = {};
+  globalThis.document = { addEventListener: (t, f) => (docHandlers[t] = f), getElementById: () => null };
+  const winHandlers = {};
+  globalThis.addEventListener = (t, f) => (winHandlers[t] = f);
+  try {
+    const { input, touch } = makeInput();
+    touch('pointerdown', 1, 700, 300);
+    input.touchJump = true;
+    docHandlers.touchend({ touches: [{}] }); // another finger is still down: nothing happens
+    assert.equal(input.touchSticks[1].active, true);
+    docHandlers.touchend({ touches: [] });
+    assert.equal(input.touchSticks[1].active, false);
+    assert.equal(input.touchJump, false);
+    touch('pointerdown', 2, 700, 300);
+    winHandlers.blur();
+    assert.equal(input.touchSticks[1].active, false);
+    touch('pointerdown', 3, 700, 300);
+    winHandlers.pagehide();
+    assert.equal(input.touchSticks[1].active, false);
+  } finally {
+    delete globalThis.document;
+    globalThis.addEventListener = () => {};
+  }
 });
