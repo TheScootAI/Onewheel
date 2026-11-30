@@ -44,7 +44,7 @@ const params = new URLSearchParams(location.search);
 const quality = pickQuality(params);
 // ?speedfx=1 (a trial, off by default; docs/features/speed-feel.md): more of the ferns and grass stand right beside the tread
 if (params.get('speedfx') === '1' || globalThis.__TF_SPEEDFX) quality.vergeBias = 0.45; // (the trial artifact's page sets __TF_SPEEDFX, since it has no query string)
-const course = pickCourse(params); // the endless trail, or the Sidewinder downhill first (course.js)
+const course = pickCourse(params); // the endless trail, the Sidewinder downhill first, or Redwood Shores first (course.js)
 setCourse(course); // before anything samples the world
 const hud = new Hud();
 document.getElementById('build').textContent = 'build ' + __BUILD__;
@@ -182,8 +182,8 @@ async function boot() {
   hud.progress(0.62, 'Laying the trail');
   await nextFrame();
   const terrain = new Terrain(scene, makeTerrainMaterial(await groundTextures, renderer, quality));
-  // (the Sidewinder ride starts at its trailhead: the first place is the downhill itself)
-  const startS = +(params.get('z') || (course === 'sidewinder' ? placeAt(1).head : 0));
+  // (the Sidewinder and Redwood Shores rides start at their trailheads: the first place is the ride itself)
+  const startS = +(params.get('z') || (course === 'sidewinder' || course === 'redwood' ? placeAt(1).head : 0));
   terrain.update(trailX(startS), startS, true);
 
   hud.progress(0.85, 'Scattering ferns and stones');
@@ -928,6 +928,7 @@ async function boot() {
   let acc = 0;
   let summited = 0; // slot of the last mountain whose lookout the rider reached
   let sidewound = 0; // the last Sidewinder toast shown (slot and stage)
+  let shored = 0; // the last Redwood Shores segment toasted (slot)
   function tick(dt, inp) {
     acc += dt;
     while (acc >= FIXED_STEP) {
@@ -965,6 +966,11 @@ async function boot() {
         const len = hud.metric ? (here.length / 1000).toFixed(1) + ' km' : (here.length / 1609.34).toFixed(1) + ' mi';
         hud.toast(stage === 1 ? `Sierra Sidewinder · ${drop} down in ${len} · ${here.hairpins.filter((h) => h.radius < 12).length} switchbacks` : `Bottom of the Sidewinder · ${drop} below the trailhead`, 3600);
       }
+    }
+    // a Redwood Shores segment: name each stretch of shore as the rider comes to it
+    if (here && here.type === 'redwood' && state === 'riding' && shored !== here.k) {
+      shored = here.k;
+      hud.toast(here.head !== undefined ? `Redwood Shores · ${here.seg} — Bay Trail loop, 7.1 mi, flat all the way` : `Redwood Shores · ${here.seg}`, 3600);
     }
   }
 

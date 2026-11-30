@@ -4,6 +4,7 @@
 
 import { clamp, makeNoise2D, makeRng, hash2i, smoothstep } from '../util.js';
 import { SW_HALF, SW_CORE, SW_A, SW_P, SW_ZIG, SW_LINE, SW_DROP, sidewinderProfile, profileAt } from './sidewinder.js';
+import { RW_FIRST, RW_SLOTS, RW_SEGMENTS } from './redwood.js';
 import { skillSurface, skillDeckAt } from './skillplan.js'; // (a cycle: that file reads this one, at call time only)
 
 const SEED = 20261;
@@ -72,7 +73,7 @@ const MTN_G = { half: MTN_HALF, core: MTN_CORE, A: MTN_A, W: MTN_W, zig: MTN_ZIG
 const SW_G = { half: SW_HALF, core: SW_CORE, A: SW_A, W: (2 * Math.PI) / SW_P, zig: SW_ZIG, line: SW_LINE, whole: Math.min(SW_ZIG[0], SW_LINE[0]) };
 const mountains = new Map();
 // (PLACE_ORDER is declared with the places below; this is only called once the module has loaded)
-const isMountainSlot = (k) => k >= 1 && PLACE_ORDER[(k - 1) % PLACE_ORDER.length] === 'mountain' && swOfSlot(k) < 0;
+const isMountainSlot = (k) => k >= 1 && PLACE_ORDER[(k - 1) % PLACE_ORDER.length] === 'mountain' && swOfSlot(k) < 0 && rwOfSlot(k) < 0;
 
 // 1 inside r = a, 0 beyond r = b, with no kink at either end (a kink in the trail's line is a
 // bend of a few metres' radius: the first version had one where the zigzag began)
@@ -229,8 +230,10 @@ function mtnGround(m, x, z, hills, bumps) {
 //
 // Which ride it is (`course`): on the endless trail a Sidewinder takes slots 8 and 9, then 32
 // and 33, ... (every fourth mountain and the stream after it; the first is 4 km in). The Sidewinder
-// ride is the same world with one more at the very start, in slots 1 and 2.
-export const COURSES = ['endless', 'sidewinder'];
+// ride is the same world with one more at the very start, in slots 1 and 2. On the Redwood
+// Shores ride the first of them is skipped (slots 8 and 9 are that ride's last segment and
+// the ordinary rotation again); the rest stand where they do.
+export const COURSES = ['endless', 'sidewinder', 'redwood'];
 let course = 'endless';
 const SW_FIRST = 8;
 const SW_EVERY = 24;
@@ -243,9 +246,22 @@ export function setCourse(name) {
 }
 export const getCourse = () => course;
 /** The first of the two slots of Sidewinder n (0, 1, 2 ...). */
-const swSlot = (n) => (course !== 'sidewinder' ? SW_FIRST + n * SW_EVERY : n === 0 ? 1 : SW_FIRST + (n - 1) * SW_EVERY);
+const swSlot = (n) => (course === 'redwood' ? SW_FIRST + (n + 1) * SW_EVERY : course !== 'sidewinder' ? SW_FIRST + n * SW_EVERY : n === 0 ? 1 : SW_FIRST + (n - 1) * SW_EVERY);
+/** Which Redwood Shores segment slot k is (0-based into RW_SEGMENTS), or -1: the Redwood Shores ride's eight slots only (see "Redwood Shores" below). */
+function rwOfSlot(k) {
+  return course === 'redwood' && k >= RW_FIRST && k < RW_FIRST + RW_SLOTS ? k - RW_FIRST : -1;
+}
 /** Which Sidewinder slot k belongs to, or -1. */
 function swOfSlot(k) {
+  if (course === 'redwood') {
+    // (the first endless Sidewinder would take slots 8 and 9: slot 8 is a Redwood Shores
+    // segment and slot 9 is back in the ordinary rotation, so on this course it is skipped
+    // and the later ones stand where they do, one numbering lower)
+    const r = k - (SW_FIRST + SW_EVERY);
+    if (r < 0) return -1;
+    const i = r % SW_EVERY;
+    return i > 1 ? -1 : (r - i) / SW_EVERY;
+  }
   const extra = course === 'sidewinder' ? 1 : 0;
   if (extra && (k === 1 || k === 2)) return 0;
   const r = k - SW_FIRST;
@@ -319,7 +335,7 @@ const swTable = (m, T, z) => {
  * behind, and of the one z is in. A function of z alone, and 0 before the first.
  */
 function datum(z) {
-  const first = (SW_FIRST + 0.5) * PLACE_PERIOD - SW_HALF;
+  const first = (swSlot(course === 'sidewinder' ? 1 : 0) + 0.5) * PLACE_PERIOD - SW_HALF; // the first Sidewinder of the endless rotation on this course
   let n;
   if (course === 'sidewinder') {
     if (z <= 1.5 * PLACE_PERIOD - SW_HALF) return 0;
@@ -366,6 +382,14 @@ function swHairpins(m) {
   return out;
 }
 
+// --- Redwood Shores: the Bay Trail round the sloughs and the lagoon at Redwood City, as its
+// own ride (redwood.js has what was taken from the real loop). It needs no ground of its own:
+// on that course slots RW_FIRST .. RW_FIRST + RW_SLOTS - 1 are 'redwood' places (makePlace),
+// each a long lens of water beside the tread in the lake's shape (waterAt), the tread level
+// along the shore (the record's `flat`), the shore open marsh (placeDensity) and nothing on
+// the tread (ordinary). No mountain zigzag and no great-lake arc may take those slots
+// (isMountainSlot, isGreatLakeSlot), and after the last segment the endless trail carries on.
+
 // --- Great lakes: a large lake lying ACROSS the route, which the trail rides round the end of.
 //
 // The trail is x = f(z), so it cannot circle a lake. What it can do is what a shore path does
@@ -388,7 +412,7 @@ const GL_CELL = 4; // spacing of the shore-distance grid (at 2 m a lake took 106
 const GL_V = 250; // the grid's half extent along z ...
 const GL_U = [-370, 300]; // ... and its extent across the route (toward the bulge is +)
 const greatLakes = new Map();
-const isGreatLakeSlot = (k) => k >= GL_FIRST && (k - GL_FIRST) % GL_EVERY === 0;
+const isGreatLakeSlot = (k) => k >= GL_FIRST && (k - GL_FIRST) % GL_EVERY === 0 && rwOfSlot(k) < 0;
 const sstep = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * t * (10 - 15 * t + 6 * t * t));
 
 /** The great lake of slot k: its trail (the joining cubic and the bulge table) and, when first asked, its shore grid. */
@@ -946,6 +970,21 @@ const win = (s, s0, half, ramp) => 1 - smoothstep(half, half + ramp, Math.abs(s 
 
 function makePlace(k) {
   if (k < 1) return null; // nothing before the first slot: the start is plain forest
+  const rw = rwOfSlot(k);
+  if (rw >= 0) {
+    // A Redwood Shores segment: one slot each, no jitter (the segments join end to end), a
+    // long lens of water beside the tread on the segment's side (waterAt, as a lake).
+    const seg = RW_SEGMENTS[rw];
+    const s0 = k * PLACE_PERIOD;
+    // (one level for the whole zone, the lie of the land at its middle: the sloughs, the
+    // lagoon and the Bay are one tidal water, and a tread that stepped from one segment's
+    // level to the next at each slot boundary would throw a rider — measured 17 m of rise
+    // in a metre of trail at the worst boundary with a level per segment)
+    const level = smoothBase((RW_FIRST + RW_SLOTS / 2) * PLACE_PERIOD);
+    const p = { k, type: 'redwood', s0, side: seg.side, half: 260, seg: seg.name, waterName: seg.water, gap: 5.5, width: seg.width, depth: seg.depth, flat: [240, 90], level, water: level - 0.8, seed: 100 + k };
+    if (k === RW_FIRST) p.head = s0 - 240; // the start line, on the run-in before the first shore
+    return p;
+  }
   const sw = swOfSlot(k);
   if (sw >= 0) {
     // A Sidewinder: one record for both its slots (trailPlaces lists it once, under the first).
@@ -1081,6 +1120,7 @@ function ordinary(s) {
   const p = placeNear(s);
   if (p && p.type === 'mountain') return 1 - win(s, p.s0, MTN_CORE + 10, 30); // a climb is feature enough
   if (p && p.type === 'sidewinder') return 1 - win(s, p.s0, SW_HALF - 30, 30); // and so is a descent
+  if (p && p.type === 'redwood') return 1 - win(s, p.s0, p.half + 20, 30); // a levee shore: nothing on the tread across the whole slot
   return p && p.flat ? 1 - win(s, p.s0, p.flat[0] + 10, 30) : 1;
 }
 
@@ -1116,7 +1156,7 @@ export function waterAt(x, z, out) {
     }
     return sd;
   }
-  if (p.type === 'lake') {
+  if (p.type === 'lake' || p.type === 'redwood') {
     if (Math.abs(z - p.s0) > p.half + WATER_REACH) return Infinity;
     if (out) {
       out.level = p.water;
@@ -1872,7 +1912,17 @@ function rawProfile(s) {
   let h = smoothBase(s);
   // beside water the tread runs level
   const place = placeNear(s);
-  if (place && place.flat) h += (place.level - h) * win(s, place.s0, place.flat[0], place.flat[1]);
+  if (place && place.flat && place.type !== 'redwood') h += (place.level - h) * win(s, place.s0, place.flat[0], place.flat[1]);
+  // Redwood Shores: the whole zone's tread is one level (see makePlace), taken over over
+  // 90 m at each end of the zone. A segment's own flat window cannot do it: its reach
+  // (flat[0] + flat[1] = 330 m) runs past the slot's midpoint, where placeNear changes
+  // place, and the tread stepped there (5 m in a metre of trail at the zone's end).
+  if (course === 'redwood') {
+    const a = RW_FIRST * PLACE_PERIOD - 240;
+    const b = (RW_FIRST + RW_SLOTS - 1) * PLACE_PERIOD + 260;
+    const w = win(s, (a + b) / 2, (b - a) / 2, 90);
+    if (w > 0) h += (placeAt(RW_FIRST).level - h) * w;
+  }
   // a mountain lifts the tread exactly as it lifts the ground under it (added after the
   // smoothing: low-passed along z, the terraces would smear into one ramp far too steep at the hairpins)
   const mtn = mountainAt(s);
@@ -2884,6 +2934,7 @@ function placeDensity(x, z) {
   } else if (p.water !== undefined) {
     const sd = waterAt(x, z);
     if (sd < 14) dens *= smoothstep(2, 14, sd); // nothing grows in the water, little on the shore
+    if (p.type === 'redwood') dens *= 0.22; // a Redwood Shores shore is open marsh, not forest
     if (p.type === 'greatlake') {
       if (Math.hypot(x - p.island.x, z - p.island.z) < p.island.r) return sd > 4 ? 0.6 : 0; // the island always has its trees
       dens *= smoothstep(13, 26, Math.hypot(x - p.cabin.cx, z - p.cabin.cz)); // the cabin's clearing

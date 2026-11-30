@@ -24,7 +24,7 @@ Read this file, then ONLY the docs for the job in hand. Feature write-ups are in
 
 | Working on | Read |
 | --- | --- |
-| mountains / the Sidewinder downhill, `course.js` | `mountains.md` / `sidewinder.md` |
+| mountains / the Sidewinder downhill / Redwood Shores, `course.js` | `mountains.md` / `sidewinder.md` / `redwood-shores.md` |
 | great lakes / landmarks / trail signs | `great-lakes.md` / `landmarks.md` / `signs.md` |
 | berms, bank physics, pump tracks / steep drops / long steeps | `berms-pump-tracks.md` / `steep-drops.md` / `long-steeps.md` |
 | skills features / trail traffic / wildlife | `skills.md` / `traffic.md` / `wildlife.md` |
@@ -265,7 +265,7 @@ src/
   audio.js           all sound: synthesised mix, grit, planks, warnings, animals, passers-by; voice sprites
   post.js            light shafts, bloom, grade (MSAA scene target only)
   chatter.js         who says what: friends' comments and everyone's noises (no three.js; tested)
-  course.js          which ride: the endless trail, or the Sidewinder downhill first (tf-course; land.js setCourse)
+  course.js          which ride: the endless trail, the Sidewinder downhill first, or Redwood Shores first (tf-course; land.js setCourse)
   timeofday.js       day or sunset: the light presets (TIME_PRESETS) and the remembered pick (tf-time); read once at boot by env.js (no three.js; tested)
   boardstyle.js      the Workshop's colour choices: palette, defaults, saved JSON, rail / bumper colours (no three.js; tested)
   workshop.js        the Workshop screen: its own scene (bench, pegboard, lamp, the board at rest) and the colour panel
@@ -276,6 +276,7 @@ src/
   world/
     land.js          THE world: trail curve, height field, biome fields, places, berms, pump tracks and their circuits, steeps, signs, landmarks. Pure functions.
     sidewinder.js    the Sierra Sidewinder's real elevation profile (from its GPX) and the numbers its zone is laid out with (no imports; land.js builds the ground)
+    redwood.js       the Redwood Shores Loop's stretches in order (the waters, their sides and widths) and the real loop's numbers (no imports; land.js builds the ground)
     env.js           sun, sky (with three far ranges of hills), fog, shadow rig, global shader-chunk patches, shared GLSL
     terrain.js       quadtree ground tiles + 4-layer scanned ground material (terrainVariant for the ruts)
     trees.js         tree prototypes (ez-tree) + shared foliage GLSL
@@ -314,7 +315,7 @@ tests/
   adapt.test.mjs berms.test.mjs boardstyle.test.mjs buddy.test.mjs chatter.test.mjs
   docs.test.mjs fauna.test.mjs greatlake.test.mjs input.test.mjs jump.test.mjs
   landmarks.test.mjs longsteep.test.mjs menuflow.test.mjs mountain.test.mjs passersby.test.mjs physics.test.mjs riderload.test.mjs
-  places.test.mjs ragdoll.test.mjs redwood.test.mjs sidewinder-course.test.mjs sidewinder.test.mjs
+  places.test.mjs ragdoll.test.mjs redwood-course.test.mjs redwood.test.mjs sidewinder-course.test.mjs sidewinder.test.mjs
   signs.test.mjs skills.test.mjs speedblur.test.mjs steepdrop.test.mjs timeofday.test.mjs tools.test.mjs world.test.mjs
 tools/
   testsum.mjs                 the tests, a few lines out (failing files, names, first error)
@@ -485,6 +486,11 @@ Details: `docs/features/mountains.md`.
 The Sierra Sidewinder downhill (the owner: recreate "the best onewheel trail" from its GPX; then "Build it as a separate ride from the menu as well as a spot you come to?"): a two-slot zone of bermed switchbacks that only goes down. `world/sidewinder.js`, `land.js`, `course.js`; `tests/sidewinder.test.mjs`, `tests/sidewinder-course.test.mjs`.
 Must not break: it is a mountain's zigzag with other numbers (`SW_G`); the land beyond lies lower by its `fall` (`datum(z)`, z alone); `setCourse` runs before anything samples the land (a change reloads).
 Details: `docs/features/sidewinder.md`.
+
+### Redwood Shores
+The Redwood Shores Loop on the Bay Trail (the owner: "I would like you to do a map of redwood shores. Or at least the trail that goes around it."): its own ride, eight shoreline segments over slots 1 to 8, flat all the way, then the endless trail. `world/redwood.js`, `land.js`, `course.js`; `tests/redwood-course.test.mjs`.
+Must not break: the loop cannot close (the trail is `x = f(z)`), so the stretches run in order, each a lake-shaped lens in its slot; one level and one water level for the whole zone, taken over by a zone window in `rawProfile` (a level or a flat window per segment steps at a slot boundary); on this course only, no mountain or great lake takes slots 1 to 8 and the first Sidewinder is skipped.
+Details: `docs/features/redwood-shores.md`.
 
 ### Great lakes
 (the owner, of the small lake: "I didn't feel like it was a lake. I thought it was just a river for a short stretch. Leave that as it is and add a new large lake to go around with the items".) `land.js` `greatLake(k)`, `world/lakeplan.js`, `world/greatlake.js`; `tests/greatlake.test.mjs`.
