@@ -4,7 +4,7 @@
 
 import * as THREE from 'three';
 import { groundHeight, biome, openness, TRAIL_HALF_WIDTH } from './land.js';
-import { makeNoiseTexture, DAPPLE_DEEPEN } from './env.js';
+import { makeNoiseTexture, DAPPLE_DEEPEN, LOW_SUN } from './env.js';
 
 const N = 32; // segments per tile side
 const ROOT = 256;
@@ -247,7 +247,7 @@ vec4 owHeightBlend(vec4 w, vec4 h) {
     vec2 nxy = (nb.xy * 2.0 - 1.0) * 1.25;
     // texture u runs along world +x and v along world +z
     owGroundN = normalize(normalize(vOwN) + vec3(nxy.x, 0.0, nxy.y));
-    owGroundRough = clamp(nb.z * (1.0 - 0.12 * worn), 0.35, 1.0);${DAPPLE_DEEPEN > 0 ? '\n    owOpen = vLand.y; // forest ground keeps less sun in the dapple at a low sun (env.js)' : ''}
+    owGroundRough = clamp(nb.z * (1.0 - 0.12 * worn), 0.35, 1.0);${DAPPLE_DEEPEN > 0 ? '\n    owOpen = vLand.y; // forest ground keeps less sun in the dapple at a low sun (env.js)' : ''}${LOW_SUN ? '\n    owGround = 1.0; // level ground takes more of a grazing sun (env.js LOW_SUN_GLSL)\n    owRim = 0.0;' : ''}
   }
 `,
       )

@@ -5,7 +5,7 @@
 //     beyond the shadow map's reach, so the distant forest floor doesn't glow.
 
 import * as THREE from 'three';
-import { lakeOpen, relief } from './land.js';
+import { lakeOpen, relief, groundHeight, openness } from './land.js';
 import { damp, smoothstep } from '../util.js';
 import { TIME } from '../timeofday.js';
 
@@ -92,7 +92,9 @@ float owNoise(vec2 p) {
  * camera; a dapple as sunny as the day's then showed as a lit ring where real shadows end.
  * Only the terrain says how open it is (owOpen), so meadows keep the day's dapple.
  */
-export const DAPPLE_DEEPEN = 0.2 * Math.min(1, Math.max(0, (35 - TIME.sunElevation) / 26.5));
+export const DAPPLE_DEEPEN = Math.max(0, 0.2 * Math.min(1, Math.max(0, (35 - TIME.sunElevation) / 26.5)) - TIME.dappleSun);
+/** True at a low sun: the terrain then says it is the ground (owGround), for LOW_SUN_GLSL below. */
+export const LOW_SUN = TIME.groundLift > 0 || TIME.rim > 0;
 
 export const ATMOSPHERE_GLSL =
   NOISE_GLSL +
@@ -102,12 +104,40 @@ const vec3 OW_FOG_SUN = ${glc(COLORS.fogSun)};
 float owSunScatter(vec3 dir) {
   return pow(max(dot(dir, OW_SUN), 0.0), ${TIME.scatter[0].toFixed(1)}) * ${TIME.scatter[1].toFixed(2)};
 }
-${DAPPLE_DEEPEN > 0 ? 'float owOpen = 1.0; // how open the ground being lit is (the terrain sets it; anything else counts as open)\n' : ''}float owCanopyShade(vec3 p) {
+${DAPPLE_DEEPEN > 0 ? 'float owOpen = 1.0; // how open the ground being lit is (the terrain sets it; anything else counts as open)\n' : ''}${LOW_SUN ? 'float owGround = 0.0; // 1 on the terrain: level ground takes more of a grazing sun (LOW_SUN_GLSL below)\nfloat owRim = 1.0; // 0 on the terrain and on foliage, which has its own light from behind: no back-light edge\n' : ''}float owCanopyShade(vec3 p) {
   vec2 q = (p.xz - OW_SUN.xz / OW_SUN.y * p.y) * 0.13; // slide along the sun ray to the ground
   float n = owNoise(q) * 0.62 + owNoise(q * 2.9 + 7.3) * 0.38;
   return ${DAPPLE_DEEPEN > 0 ? `smoothstep(0.5 + ${DAPPLE_DEEPEN.toFixed(3)} * (1.0 - owOpen), 0.74 + ${(DAPPLE_DEEPEN * 0.7).toFixed(3)} * (1.0 - owOpen), n)` : 'smoothstep(0.5, 0.74, n)'};
 }
 `;
+
+/**
+ * The haze is thicker toward a low sun (forward scatter): a factor on the fog's exponent, for the
+ * scene's fog chunk and the landmarks' far fog (the one copy). Nothing by day. The sky needs no
+ * change: at the horizon it is the colour full fog has.
+ */
+export const FOG_HAZE_GLSL = TIME.hazeSun > 0 ? ` * (1.0 + ${TIME.hazeSun.toFixed(1)} * owSunScatter(normalize(vWPos - cameraPosition)))` : '';
+
+/**
+ * A low sun, after the shadow term (sunset only; the day's text has none of it).
+ * Level ground: Lambert gives ground under a sun 10 degrees up a sixth of the light a trunk
+ * gets, so the sunlit strips between the long shadows were as dim as the shade. The terrain
+ * (owGround 1) takes more, most at grazing angles and nothing new on faces turned away.
+ * Everything else: a back-light edge, where the surface turns away from the eye and the eye
+ * looks toward the sun (riders, boards, trunks, rocks, crowns), in the sun's own colour.
+ */
+const LOW_SUN_GLSL =
+  (TIME.groundLift > 0
+    ? /* glsl */ `
+      { float owNL = dot( geometryNormal, directLight.direction );
+        directLight.color *= 1.0 + owGround * ${TIME.groundLift.toFixed(1)} * smoothstep( 0.0, 0.08, owNL ) * exp( -5.0 * owNL ); }`
+    : '') +
+  (TIME.rim > 0
+    ? /* glsl */ `
+      { float owEdge = 1.0 - saturate( dot( geometryNormal, geometryViewDir ) );
+        float owToSun = saturate( dot( -geometryViewDir, directLight.direction ) * 0.6 + 0.4 );
+        reflectedLight.directDiffuse += directLight.color * ( material.diffuseColor * 0.6 + 0.4 ) * ( owRim * ${TIME.rim.toFixed(2)} * RECIPROCAL_PI * owEdge * owEdge * owEdge * owToSun * owToSun ); }`
+    : '');
 
 // The shadow box is centred SHADOW_LEAD radii ahead of the camera (see Environment.update)
 // and real shadows hand over to the canopy dapple across SHADOW_FADE (in radii from the
@@ -149,7 +179,7 @@ export function installShaderPatches(quality) {
   C.fog_fragment = /* glsl */ `
 #ifdef USE_FOG
   {
-    float owFog = 1.0 - exp(-fogDensity * fogDensity * vFogDepth * vFogDepth);
+    float owFog = 1.0 - exp(-fogDensity * fogDensity * vFogDepth * vFogDepth${FOG_HAZE_GLSL});
     vec3 owFogCol = mix(fogColor, OW_FOG_SUN, owSunScatter(normalize(vWPos - cameraPosition)));
     gl_FragColor.rgb = mix(gl_FragColor.rgb, owFogCol, owFog);
   }
@@ -165,7 +195,7 @@ export function installShaderPatches(quality) {
       float owReal = getShadow( directionalShadowMap[ i ],${args});
       float owFade = smoothstep(${fadeStart}, ${fadeEnd}, distance(vWPos, cameraPosition));
       float owSh = owFade > 0.0 ? mix(owReal, owCanopyShade(vWPos), owFade) : owReal;
-      directLight.color *= ( directLight.visible && receiveShadow ) ? owSh : 1.0;
+      directLight.color *= ( directLight.visible && receiveShadow ) ? owSh : 1.0;${LOW_SUN_GLSL}
     }`,
   );
   if (before === C.lights_fragment_begin) console.warn('shadow fade patch did not apply (three.js chunk changed?)');
@@ -231,6 +261,96 @@ ${TIME.discBehindHills ? SUN_DISC + '\n' : ''}  for (int i = 0; i < 3; i++) {
   gl_FragColor = vec4(col, 1.0);
 }`;
 
+// --- Golden hour only: sun fans and dust motes (TIME.beams, TIME.motes; neither exists by day) ---
+//
+// A sun fan is a sheet of lit haze hung across the way to the sun, a fixed distance from the
+// camera: shafts radiating from the sun's place in the sky (an angular noise about the sun's
+// direction, so the pattern is fixed in the world and does not swim as the camera turns), added
+// to the picture. It is drawn with the depth test, so trunks nearer than the sheet stand dark
+// against it and the forest beyond glows through it; two or three sheets at different distances
+// give the layers. It fades out toward the ground under it (uBase: the sheet would otherwise
+// end in a line where it meets the ground) and toward its own edges. No depth texture, no
+// extra pass: two triangles a sheet. Low gets fewer sheets.
+const FAN_DIST = [9, 22, 48]; // m from the camera toward the sun
+const FAN_GAIN = [0.5, 0.75, 1.0];
+const FAN_OPEN = 0.75; // how much of a sheet's light is taken away in the open
+const sunSide = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), sunDir).normalize();
+const sunUp = new THREE.Vector3().crossVectors(sunDir, sunSide).normalize();
+const sunFlat = new THREE.Vector3(sunDir.x, 0, sunDir.z).normalize();
+const FAN_VERT = /* glsl */ `
+uniform float uDist;
+varying vec3 vW;
+varying vec2 vQ;
+void main() {
+  vQ = position.xy;
+  // across the way to the sun, uDist from the eye: 1.7 times as wide as it is far, and from below the eye to well above the sun
+  vW = vec3(cameraPosition.x, cameraPosition.y, cameraPosition.z) + ${glv(sunFlat)} * uDist + ${glv(sunSide)} * (position.x * uDist * 1.7) + vec3(0.0, mix(-6.0, uDist * 0.75 + 5.0, position.y * 0.5 + 0.5), 0.0);
+  gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.0);
+}`;
+const FAN_FRAG = /* glsl */ `
+uniform float uTime;
+uniform float uBase;
+uniform float uSeed;
+uniform float uGain;
+varying vec3 vW;
+varying vec2 vQ;
+#include <common>
+${NOISE_GLSL}
+void main() {
+  vec3 dir = normalize(vW - cameraPosition);
+  float cs = dot(dir, ${glv(sunDir)});
+  float u = dot(dir, ${glv(sunSide)});
+  float v = dot(dir, ${glv(sunUp)});
+  float r = sqrt(max(1.0 - cs * cs, 0.0));
+  vec2 ring = vec2(u, v) / max(r, 1e-4); // the bearing round the sun as a point on a circle: noise along it has no seam
+  float t = uTime * 0.035;
+  float n = owNoise(ring * 2.6 + vec2(uSeed + t, uSeed - t)) * 0.6 + owNoise(ring * 7.0 + vec2(-uSeed, uSeed + t * 1.6)) * 0.4;
+  float shaft = smoothstep(0.42, 0.75, n);
+  // strongest round the sun, nothing at its very centre (the pattern converges there), and gone 55 degrees
+  // from it, inside the sheet's own edge (every sheet's edge is at the same bearing: they would add up to a line)
+  float fall = pow(max(cs, 0.0), 2.5) * smoothstep(0.03, 0.2, r) * smoothstep(0.56, 0.8, cs);
+  float a = (0.12 + shaft) * fall * uGain;
+  a *= smoothstep(uBase + 0.3, uBase + 3.5, vW.y); // nothing where the sheet meets the ground
+  a *= 1.0 - smoothstep(0.75, 1.0, vQ.y);
+  gl_FragColor = vec4(${glc(COLORS.fogSun)} * a, 1.0);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}`;
+
+// Motes: dust and pollen in the low light. One Points draw; every mote lives in a box that
+// wraps round the camera (so there is no pool to manage), drifts slowly, and shows only where
+// the canopy dapple says sun comes through (owCanopyShade slides along the sun's ray, so the
+// lit motes line up as shafts) and most when looked at against the light.
+const MOTE_BOX = [26, 9, 26];
+const MOTE_VERT = /* glsl */ `
+uniform float uTime;
+uniform float uScale;
+attribute vec3 aSeed;
+varying float vA;
+${ATMOSPHERE_GLSL}
+void main() {
+  vec3 box = vec3(${MOTE_BOX.map((n) => n.toFixed(1)).join(', ')});
+  vec3 drift = vec3(0.11, 0.05 * sin(uTime * 0.3 + aSeed.x * 40.0) - 0.02, 0.07) * uTime + 0.25 * sin(uTime * (0.2 + aSeed.yzx) + aSeed * 50.0);
+  vec3 eye = cameraPosition + vec3(0.0, 1.5, 0.0);
+  vec3 p = (fract(aSeed + (drift - eye) / box) - 0.5) * box + eye;
+  vec4 mv = viewMatrix * vec4(p, 1.0);
+  gl_Position = projectionMatrix * mv;
+  float d = -mv.z;
+  vec3 dir = normalize(p - cameraPosition);
+  float toSun = max(dot(dir, OW_SUN), 0.0);
+  vA = owCanopyShade(p) * (0.12 + 0.88 * toSun * toSun * toSun) * smoothstep(1.5, 3.5, d) * (1.0 - smoothstep(9.0, 13.0, d)) * (0.5 + 0.5 * sin(uTime * (1.0 + aSeed.z * 2.0) + aSeed.x * 90.0));
+  gl_PointSize = vA > 0.01 ? clamp(uScale * (0.6 + aSeed.y) / d, 1.5, 6.0) : 0.0;
+}`;
+const MOTE_FRAG = /* glsl */ `
+varying float vA;
+void main() {
+  vec2 q = gl_PointCoord - 0.5;
+  float a = vA * (1.0 - smoothstep(0.1, 0.5, length(q)));
+  gl_FragColor = vec4(${glc(COLORS.sun)} * (a * 3.0), 1.0);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}`;
+
 export class Environment {
   constructor(scene, renderer, quality) {
     this.scene = scene;
@@ -290,6 +410,56 @@ export class Environment {
     scene.add(this.sun);
     scene.add(this.sun.target);
 
+    // Golden hour: sun fans and motes (see above). By day neither is built.
+    this.fans = [];
+    const fans = TIME.beams > 0 ? Math.min(FAN_DIST.length, quality.rays ? TIME.beams : TIME.beams - 1) : 0;
+    if (fans > 0) {
+      const quad = new THREE.PlaneGeometry(2, 2);
+      for (let i = FAN_DIST.length - fans; i < FAN_DIST.length; i++) {
+        const mat = new THREE.ShaderMaterial({
+          vertexShader: FAN_VERT,
+          fragmentShader: FAN_FRAG,
+          uniforms: { uTime: shared.uTime, uDist: { value: FAN_DIST[i] }, uBase: { value: 0 }, uSeed: { value: 3.7 + i * 11.3 }, uGain: { value: FAN_GAIN[i] } },
+          blending: THREE.AdditiveBlending,
+          transparent: true,
+          depthWrite: false,
+          side: THREE.DoubleSide,
+          fog: false,
+        });
+        const mesh = new THREE.Mesh(quad, mat);
+        mesh.frustumCulled = false;
+        mesh.renderOrder = 1001 + (FAN_DIST.length - i); // after the sky, far sheet first
+        mesh.name = 'sunfan';
+        mesh.userData.gain = FAN_GAIN[i];
+        scene.add(mesh);
+        this.fans.push(mesh);
+      }
+    }
+    this.motes = null;
+    if (TIME.motes > 0) {
+      const n = Math.round(TIME.motes * (quality.rays ? 1 : 0.5));
+      const seed = new Float32Array(n * 3);
+      let h = 12345;
+      for (let i = 0; i < seed.length; i++) {
+        h = (Math.imul(h, 1664525) + 1013904223) | 0; // (seeded: a screenshot of the same place is the same picture)
+        seed[i] = (h >>> 8) / 16777216;
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3));
+      geo.setAttribute('aSeed', new THREE.BufferAttribute(seed, 3));
+      this.moteScale = { value: 30 };
+      this.motes = new THREE.Points(
+        geo,
+        new THREE.ShaderMaterial({ vertexShader: MOTE_VERT, fragmentShader: MOTE_FRAG, uniforms: { uTime: shared.uTime, uScale: this.moteScale }, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false }),
+      );
+      this.motes.frustumCulled = false;
+      this.motes.renderOrder = 1005;
+      this.motes.name = 'motes';
+      scene.add(this.motes);
+      this._size = new THREE.Vector2();
+      this.renderer = renderer;
+    }
+
     this._m = new THREE.Matrix4();
     this._mi = new THREE.Matrix4();
     this._v = new THREE.Vector3();
@@ -323,6 +493,25 @@ export class Environment {
     this.sun.position.copy(v).addScaledVector(sunDir, this.sunDistance);
     shared.uEye.value.copy(camera.position);
     this.sun.target.updateMatrixWorld();
+    // sun fans: the ground under each sheet (the highest of three points across it), so it fades out before it meets it
+    for (const fan of this.fans) {
+      const u = fan.material.uniforms;
+      const d = u.uDist.value;
+      const cx = camera.position.x + sunFlat.x * d;
+      const cz = camera.position.z + sunFlat.z * d;
+      let base = groundHeight(cx, cz);
+      for (const k of [-0.8, 0.8]) base = Math.max(base, groundHeight(cx + sunSide.x * d * k, cz + sunSide.z * d * k));
+      u.uBase.value = snap ? base : damp(u.uBase.value, base, 6, dt);
+    }
+    // ... and they belong to the forest: in the open (a meadow, a lookout, a lake shore) there is nothing
+    // to stand dark against them and the low sky is bright already, so most of the sheet goes
+    if (this.fans.length) {
+      const open = 1 - FAN_OPEN * openness(camera.position.x, camera.position.z);
+      this.fanOpen = snap || this.fanOpen === undefined ? open : damp(this.fanOpen, open, 1.2, dt);
+      for (const fan of this.fans) fan.material.uniforms.uGain.value = fan.userData.gain * this.fanOpen;
+    }
+    // motes: a constant size in metres, so in pixels it follows the drawing buffer's height and the lens
+    if (this.motes) this.moteScale.value = (0.035 * this.renderer.getDrawingBufferSize(this._size).y) / (2 * Math.tan((camera.fov * Math.PI) / 360));
   }
 }
 

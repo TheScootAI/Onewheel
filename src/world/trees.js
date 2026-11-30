@@ -6,7 +6,8 @@
 import * as THREE from 'three';
 import { Tree, TreePreset } from 'ez-tree';
 import { downloads, fileName } from '../downloads.js';
-import { shared } from './env.js';
+import { shared, glcs } from './env.js';
+import { TIME } from '../timeofday.js';
 import { smoothstep } from '../util.js';
 
 // Fewer, larger leaf cards and thinner twigs: shrubs are everywhere, so they must be cheap.
@@ -93,7 +94,7 @@ export const LEAF_LIGHT_GLSL = /* glsl */ `
 vec3 owLeafLight(float nl, float vl) { // nl = N.L, vl = (-V).L
   float front = clamp(nl * 0.75 + 0.25, 0.0, 1.0);
   float back = clamp(-nl * 0.7 + 0.15, 0.0, 1.0);
-  return vec3(front) + vec3(0.95, 1.05, 0.42) * (back * 0.6 + pow(clamp(vl, 0.0, 1.0), 3.0) * 0.75);
+  return vec3(front) + ${glcs(TIME.leaf[2])} * (back * ${TIME.leaf[0]} + pow(clamp(vl, 0.0, 1.0), 3.0) * ${TIME.leaf[1]});
 }
 `;
 
@@ -125,7 +126,7 @@ if (!LEAF_LIGHTING.includes('owLeaf =')) console.warn('leaf lighting patch did n
 export function patchLeafLighting(shader) {
   shader.fragmentShader = shader.fragmentShader
     .replace('#include <lights_lambert_pars_fragment>', LEAF_LIGHTING)
-    .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>\n#ifdef DOUBLE_SIDED\n normal *= faceDirection;\n#endif`);
+    .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>\n#ifdef DOUBLE_SIDED\n normal *= faceDirection;\n#endif${TIME.rim > 0 ? '\n owRim = 0.0; // (a low sun: foliage has its own light from behind, no back-light edge; env.js)' : ''}`);
 }
 
 const TREE_VERT_PARS = /* glsl */ `
@@ -195,7 +196,10 @@ function patchTree(shader, uniforms, leaf, lit) {
     // ground instead makes a 150 m low-sun shadow draw back several metres for every metre
     // ridden; thinning moves its edges by centimetres. How much moves at all is set by the
     // cap: keep quality.shadowCap at 120 m or more, see docs/features/pop-in.md.)
-    shader.vertexShader = shader.vertexShader.replace('#include <project_vertex>', `transformed.xz *= 1.0 - smoothstep(uShadowCap.x, uShadowCap.y, distance(owOriginW.xz, uEye.xz));\n#include <project_vertex>`);
+    // (At a low sun a crown is also narrower to the light, TIME.crownShadow: whole crowns shade the
+    // entire forest floor at 10 degrees; narrowed, their shadows are long stripes with sun between.)
+    const crown = leaf && TIME.crownShadow !== 1 ? `\ntransformed.xz *= ${TIME.crownShadow.toFixed(2)};` : '';
+    shader.vertexShader = shader.vertexShader.replace('#include <project_vertex>', `transformed.xz *= 1.0 - smoothstep(uShadowCap.x, uShadowCap.y, distance(owOriginW.xz, uEye.xz));${crown}\n#include <project_vertex>`);
     return;
   }
   shader.vertexShader = shader.vertexShader.replace('#include <fog_vertex>', `#include <fog_vertex>\nvOwFade = owLodFade(owOriginW, uFade);\nvOwFadeIn = owLodFade(owOriginW, uFadeIn);\nvOwBaseY = owOriginW.y;`);

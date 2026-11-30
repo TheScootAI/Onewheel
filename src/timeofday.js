@@ -43,14 +43,26 @@ export const TIME_PRESETS = {
     shadowNormalBias: 0.05,
     led: 1, // board LED bar brightness, times
     shadeGlow: 1, // wildlife's and passers-by's unlit share of their own colour, times
+    // What makes a low sun dramatic (docs/features/time-of-day.md, "Golden hour"). All nothing by
+    // day: each line of GLSL they stand for is left out of the day's shader text.
+    groundLift: 0, // how much more of a grazing sun level ground takes than Lambert gives it (terrain only)
+    hazeSun: 0, // how much thicker the haze is toward the sun (it glows there: trunks stand in it in layers)
+    leaf: [0.6, 0.75, [0.95, 1.05, 0.42]], // light through a leaf: from a back-lit face, straight at the sun, its colour
+    rim: 0, // a back-light edge on everything but the ground (riders, boards, trunks, rocks), times the sun
+    crownShadow: 1, // how wide a crown is to the sun in the shadow pass (under 1 lets light between the trees)
+    dappleSun: 0, // how much sunnier the dapple beyond the real shadows is (it must match them)
+    grade: null, // the final grade: [shadow tint, highlight tint, saturation, contrast]
+    raySun: 0, // light shafts fed only from near the sun on screen: the reach (0 = any bright pixel feeds them)
+    motes: 0, // dust in the low light: how many
+    beams: 0, // sun fans: sheets of lit haze hung between the camera and the sun, how many
   },
   // Golden hour: a low sun ahead and to the left of the way the trail runs, so the ride heads
   // into the glow. Warm light, long shadows, blue-violet shade, peach haze, dusky far hills.
   sunset: {
-    sunElevation: 8.5,
-    sunAzimuth: 35,
-    sun: [1.0, 0.56, 0.27],
-    sunIntensity: 3.7,
+    sunElevation: 10,
+    sunAzimuth: 25,
+    sun: [1.0, 0.5, 0.2],
+    sunIntensity: 5.6,
     fog: [0.22, 0.14, 0.24],
     fogSun: [1.0, 0.36, 0.1],
     scatter: [4, 0.7],
@@ -63,15 +75,15 @@ export const TIME_PRESETS = {
     ],
     disc: [9, 2.4, 0.5],
     discBehindHills: true,
-    hemiSky: [0.4, 0.42, 0.7],
-    hemiGround: [0.3, 0.2, 0.15],
-    hemiIntensity: 1.7,
-    envIntensity: 0.55,
+    hemiSky: [0.3, 0.38, 0.75],
+    hemiGround: [0.26, 0.17, 0.14],
+    hemiIntensity: 1.65,
+    envIntensity: 0.4,
     fogScale: 1.08,
     exposure: 1.05,
     bloom: 0.24,
-    rays: 0.6,
-    rayLum: [2.2, 4.2], // the whole low sky is bright: only the sun's own glow feeds the shafts, or they wash the picture out
+    rays: 0.85,
+    rayLum: [1.5, 3.2], // (the whole low sky is bright: raySun keeps the shafts' source to the sky round the sun, or they wash the picture out)
     glint: [3, 1.1], // lower, so the orange sun stays orange on the water instead of clipping to white
     rayTint: [1.0, 0.7, 0.4],
     rayFade: true, // a low sun is on screen at the edge of the picture: the ring showed
@@ -79,6 +91,16 @@ export const TIME_PRESETS = {
     shadowNormalBias: 0.09,
     led: 1.6,
     shadeGlow: 1.4,
+    groundLift: 4,
+    hazeSun: 5,
+    leaf: [0.75, 1.15, [1.0, 0.8, 0.25]],
+    rim: 0.9,
+    crownShadow: 0.42,
+    dappleSun: 0.1,
+    grade: [[0.88, 0.98, 1.14], [1.1, 1.0, 0.86], 1.14, 0.05],
+    raySun: 0.4,
+    motes: 260,
+    beams: 3,
   },
 };
 

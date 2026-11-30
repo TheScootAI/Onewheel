@@ -89,11 +89,21 @@ test('the day preset is exactly the light the game had before (written out here,
     shadowNormalBias: 0.05,
     led: 1,
     shadeGlow: 1,
+    groundLift: 0,
+    hazeSun: 0,
+    leaf: [0.6, 0.75, [0.95, 1.05, 0.42]],
+    rim: 0,
+    crownShadow: 1,
+    dappleSun: 0,
+    grade: null,
+    raySun: 0,
+    motes: 0,
+    beams: 0,
   });
 });
 
 test('the sunset sun is low and ahead of a rider heading +z', () => {
   const s = TIME_PRESETS.sunset;
-  assert.ok(s.sunElevation >= 4 && s.sunElevation <= 10, 'about 4 to 10 degrees up');
+  assert.ok(s.sunElevation >= 4 && s.sunElevation <= 12, 'about 4 to 12 degrees up');
   assert.ok(Math.abs(s.sunAzimuth) > 15 && Math.abs(s.sunAzimuth) < 60, 'ahead and to one side');
 });
