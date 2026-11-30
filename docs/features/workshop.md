@@ -12,11 +12,11 @@ The full text, moved verbatim from CLAUDE.md ("How the owner works", Decisions a
     MSAA: edges are a little jagged): a plank-top bench on a steel frame, pegboard with hung
     tools, a hanging shop lamp (the only shadow-casting light, a spot, so the globally patched
     directional-shadow chunk is not involved), all built in code and merged by material
-    (`mergeStatic`): 49 draw calls and 18k triangles a frame with its shadow pass. While it is
+    (`mergeStatic`): 49 draw calls and 18k triangles a frame with its shadow pass (41 and 25k since the board model, `board-model.md`). While it is
     open the ride is neither stepped nor drawn; the scene is built on first open and kept.
     The board is a separate `makeBoard()` resting **tail down**: `restAngle()` tips it about the
     axle (the round tyre stays on the bench) until the frame first touches; it is the bumper that
-    touches, at 0.313 rad (18 degrees). The view swings slowly until the player drags it (yaw
+    touches, at 0.357 rad (20 degrees; 0.313 before the board model of `board-model.md`). The view swings slowly until the player drags it (yaw
     within +-1.2 rad of the front, the wall is behind; no zoom). The panel sits on the right and
     the camera's view offset centres the board in what is left.
     Choices: rail guards **Rider** (the character's own colour, follows a rider change) or one

@@ -144,7 +144,7 @@ Recipes (where a feature is: `node tools/where.mjs <kind>`, e.g. `steep`, `pump`
   about 8 m before a sign (`?z=<s - 8>`) and `t.run(0.6, { speed: 2.5 })` to see it from the chase
   camera. `L.tutorialRock()` is the rock the BONK sign is for (the fourth on the tread, s 114.9).
 - **Workshop**: `t.workshop.open()` switches to it and draws one frame (it returns the resting
-  pose found: `{ angle, touches, gap }`, expect the bumper touching at about 0.31 rad);
+  pose found: `{ angle, touches, gap }`, expect the bumper touching at about 0.36 rad);
   `t.workshop.setRail('#8fdc2a')` (or `'character'`), `t.workshop.setBumper('#ff7a1a')` and
   `t.workshop.orbit(yaw, pitch)` (yaw 0 is straight in front, +-1.2 at most) each draw a frame
   too, so they work with the loop stopped by `?frames=3`. Colours must be palette hexes
