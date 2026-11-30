@@ -42,7 +42,7 @@ import { STEPS, nextStep, backStep, firstStep, toggleFriend, friendsText, startL
 const params = new URLSearchParams(location.search);
 const quality = pickQuality(params);
 // ?speedfx=1 (a trial, off by default; docs/features/speed-feel.md): more of the ferns and grass stand right beside the tread
-if (params.get('speedfx') === '1') quality.vergeBias = 0.45;
+if (params.get('speedfx') === '1' || globalThis.__TF_SPEEDFX) quality.vergeBias = 0.45; // (the trial artifact's page sets __TF_SPEEDFX, since it has no query string)
 const course = pickCourse(params); // the endless trail, or the Sidewinder downhill first (course.js)
 setCourse(course); // before anything samples the world
 const hud = new Hud();
