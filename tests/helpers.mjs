@@ -27,12 +27,13 @@ export function autopilotThrottle(sim, thr) {
 /**
  * Ride the trail on autopilot. `throttle(sim, t)` returns the lean (-1..1) and
  * `jump(sim, t)` whether the jump button is held. `obstacles: false` sweeps the rocks and
- * roots off the trail, for tests of the motor alone. Like the menu's autopilot it slows for a
+ * roots off the trail, for tests of the motor alone (`wobbleFalls: false` keeps them but never starts a speed wobble). Like the menu's autopilot it slows for a
  * mountain's hairpins whatever `throttle` says. Returns stats; stops early on a crash.
  */
-export function ride({ start = 0, seconds, throttle, jump = () => false, obstacles = true }) {
+export function ride({ start = 0, seconds, throttle, jump = () => false, obstacles = true, wobbleFalls = true }) {
   const sim = new BoardSim([], start);
   sim.obstacles = obstacles;
+  sim.wobbleFalls = wobbleFalls; // (false: no speed wobble, physics.js "Consequence", for a test of something else ridden flat out)
   const stats = { sim, maxV: 0, maxOffTrail: 0, maxAir: 0, jumps: [], bonks: [], pushbackAt: null, crashedAt: null };
   sim.onBonk = (h) => stats.bonks.push({ z: sim.z, h });
   sim.onLand = (impact) => stats.jumps.push({ z: sim.z, air: sim.airTime, impact });

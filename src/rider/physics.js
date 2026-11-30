@@ -41,7 +41,7 @@
 //   * the speed wobble: a glancing hit taken faster than V_PUSHBACK (22 mph) along the way of travel
 //     starts a growing oscillation (SW_HZ, from SW_A0) that grows while the rider keeps leaning toward
 //     the way of travel more than SW_EASE of full and the board stays over SW_SAVE_V; at SW_CRASH the
-//     rider goes down hard (cause 'wobble', about 1.5 to 2 s after the hit). Easing off (or slowing)
+//     rider goes down hard (cause 'wobble', 1.6 to 2.3 s after the hit: SW_A0_RANGE). Easing off (or slowing)
 //     saves it: from then it dies away in about half a second. `wobbleFalls` false (the friends) never
 //     starts one. `speedWobble` 0..1 is how close it is to throwing the rider (HUD, haptics).
 //   * "on its side": the wheel meets the obstacle more than a third of its half-extent across the way of
@@ -154,13 +154,14 @@ const WOB_HZ = 2.6; // ... rocking this many times a second ...
 const WOB_TAU = 0.17; // ... dying away with this time constant (5% left after half a second)
 const WOB_YAW = 0.25; // rad/s of yaw rocking with it at severity 1
 export const SW_HZ = 5; // the speed wobble's frequency
-export const SW_A0 = 0.1; // rad of roll a speed wobble starts at (a glancing 18 cm rock at 22 mph; more the faster)
-export const SW_GROW = 0.95; // 1/s it grows at while the throttle stays on (more the faster)
+export const SW_A0 = 0.1; // rad of roll a speed wobble starts at (a glancing 18 cm rock at 22 mph; more the taller and the faster ...)
+export const SW_A0_RANGE = [0.07, 0.13]; // ... but within this: it throws a rider who holds on after 1.6 to 2.3 s, never sooner
+export const SW_GROW = 0.95; // 1/s it grows at while the throttle stays on
 export const SW_CRASH = 0.6; // rad of roll that throws the rider
 export const SW_EASE = 0.3; // lean toward the way of travel at or under this eases off and saves it
 export const SW_SAVE_V = 8.05; // m/s (18 mph): slowed below this it dies away too (not 22: the knock alone takes a glancing hit at 22 to 20)
 const SW_TAU = 0.15; // s: how fast a saved wobble dies away
-const SW_YAW = 4; // rad/s of yaw per rad of roll in a speed wobble
+const SW_YAW = 1.5; // rad/s of yaw per rad of roll in a speed wobble (kept small: the chase camera aims along the heading)
 export const NEAR_R = 0.9; // m from the board's centre to a solid's surface that counts as a near miss
 export const NEAR_V = 5.4; // m/s (12 mph): slower than this it is not one
 export const NEAR_COOL = 6; // s between two
@@ -827,7 +828,7 @@ export class BoardSim {
       }
     }
     if (side && this.wobbleFalls && sa > V_PUSHBACK && this.swA === 0) {
-      this.swA = SW_A0 * (ob.h / WOB_REF_H) * (1 + 0.6 * Math.min(2, (sa - V_PUSHBACK) / 1.34));
+      this.swA = clamp(SW_A0 * (ob.h / WOB_REF_H) * (1 + 0.3 * (sa - V_PUSHBACK) / 1.34), SW_A0_RANGE[0], SW_A0_RANGE[1]);
       this.swT = 0;
       this.swSaved = false;
       this.swSign = -away;
@@ -859,7 +860,7 @@ export class BoardSim {
         if (this.onWobble) this.onWobble('saved');
       }
       if (this.swSaved) this.swA *= Math.exp(-dt / SW_TAU);
-      else this.swA *= Math.exp(dt * SW_GROW * (1 + 0.3 * clamp((sa - V_PUSHBACK) / 1.34, 0, 2)));
+      else this.swA *= Math.exp(dt * SW_GROW);
       const w = 2 * Math.PI * SW_HZ * this.swT;
       roll += this.swSign * this.swA * Math.sin(w);
       yaw += this.swSign * SW_YAW * this.swA * Math.cos(w);

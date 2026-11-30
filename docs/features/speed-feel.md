@@ -251,11 +251,12 @@ pinned by `tests/jump.test.mjs`; `?consequence=0` turns all of it off, for compa
 - **The speed wobble** (the owner's "on the side after 22mph"): an unprepared hit above 22 mph
   (`V_PUSHBACK`, along the way of travel, so riding switch the same) where the wheel meets the obstacle
   more than a third of its half-extent across the way of travel from its centre (a root mat, which spans the
-  tread, only on its outer third) starts a growing oscillation, 5 Hz, from 0.1 rad (more for a taller rock and
-  a faster rider). It grows while the rider keeps the lean on (more than `SW_EASE` 0.3 of full toward the
+  tread, only on its outer third) starts a growing oscillation, 5 Hz, from 0.07 to 0.13 rad (more for a taller rock
+  and a faster rider: `SW_A0_RANGE`). It grows while the rider keeps the lean on (more than `SW_EASE` 0.3 of full toward the
   way of travel) and the board stays over 18 mph; at 0.6 rad the rider goes down hard: cause `wobble`, the
-  full-body ragdoll thrown sideways, the camera calm as in any fall. A 16 cm rock at 24 mph throws a rider
-  who holds on after 1.5 s. Easing off (or slowing under 18 mph) at any moment before that saves it: it dies
+  full-body ragdoll thrown sideways, the camera calm as in any fall. Held on, a glancing rock throws the
+  rider after 1.6 to 2.3 s (10 cm at 22.5 mph 2.3 s; 18 cm at 24 mph 1.7 s; 18 cm at 26 or 29 mph 1.6 s,
+  pinned at 1.55 s at the least). Easing off (or slowing under 18 mph) at any moment before that saves it: it dies
   away in half a second ("Wobble!", then "Saved it"). While it is live the HUD says "Wobble: ease off!" and
   the haptic buzz runs at its level (`sim.speedWobble`; `Sound._warn`, `haptics()`). A dead-centre hit
   above 22 is only the harder knock; a timed bonk avoids all of it.
@@ -273,50 +274,70 @@ pinned by `tests/jump.test.mjs`; `?consequence=0` turns all of it off, for compa
 
 ### The numbers
 
-Riders as in section 4 but my own models (the review's script is not in the repository): "clean" is the
-autopilot; "casual" steers 0.15 s late with 15% stick noise, "sloppy" 0.25 s late with 30% (the noise held
-for a quarter of a second at a time). No jumps, every rock and root ridden into.
+Riders as in section 4, but the review's script is not in the repository, so these are new models,
+matched to the review's time off the tread at Redwood 20 with consequence off: "clean" is the autopilot;
+"casual" steers 0.15 s late with 28% stick noise (held a second at a time; off the tread 9.8%, the review
+8%); "sloppy" 0.25 s late with 40% (37%, the review 41%). No jumps, every rock and root ridden into. The
+same seeds before and after, but a rider's line diverges at the first knock, so single falls move about.
 
-With the game's colliders (trees and all, Low, in the browser), z 0 to 6000 (7.96 km), Redwood 20:
+With the game's colliders (trees and all, Low, in the browser), z 0 to 6000 (8 km), Redwood 20:
 
 | rider | falls before | falls after | near misses after |
 | --- | --- | --- | --- |
-| clean | 2 (a tree at z 888, a boulder at 1225, both out of a mountain hairpin) | 1 (the same tree) and stuck once against the boulder at 1225, arriving slower | 2 |
-| casual | 0 | 0 | 2 |
-| sloppy | 1 (a boulder) | 1 (the same) | 3 |
+| clean | 2 (a tree at z 888, a boulder at 1225, both out of a mountain hairpin) | 1 (the same tree), and stuck once against the boulder at 1225, arriving slower (the autopilot cannot back out; a player can) | 2 |
+| casual | 1 (a boulder) | 2 (a tree, a boulder) | 8 |
+| sloppy | 14 (7 boulders, 5 trees, a sign, a landing) | 10 (7 boulders, 3 trees) | 36 |
 
-Skyline held at 24 mph (the same 7.95 km): before 0 falls; after, 19 speed wobbles (26 glancing hits):
-holding the lean on through them 17 falls (2 saved by the speed falling under 18 on a climb), easing off
-every time 0 falls. Plain Node over the whole trail (z 0 to 31200, 41 km, no trees):
+So the harder knocks and the wobble do not change how often a rider at Redwood 20 falls: what throws them is
+still leaving the tread. Skyline held at 24 mph (the clean rider, the same 8 km): before 0 falls; after, 19
+speed wobbles from 26 glancing hits: holding the lean on through them 17 falls (2 saved by the speed falling
+under 18 mph), easing off every time 0 falls. (Measured with `SW_A0` growing with speed, before the
+`SW_A0_RANGE` cap; the cap only makes the fast ones slower to throw.) Plain Node over the whole trail (z 0 to 31200, 41 km, no trees):
 
 | ride | knocks | glancing | speed wobbles | falls before | falls after | furthest off the line within 2 s of a knock, before / after |
 | --- | --- | --- | --- | --- | --- | --- |
 | Redwood 20 | 474 | 162 | 0 | 0 | 0 | 0.45 / 0.45 m |
 | Skyline 22 | 460 | 158 | 0 | 0 | 0 | 0.56 / 0.64 m |
-| Skyline 24, held | 440 | 144 | 83 | 0 | 75 (8 saved by slowing) | 0.83 / 0.95 m |
+| Skyline 24, held | 440 | 144 | 83 | 0 | 75 (8 saved by slowing; about 1.8 a km) | 0.83 / 0.95 m |
 | Skyline 24, eased | 443 | 147 | 85 | 0 | 0 | 0.83 / 0.89 m |
 | Redwood 10, 15 (8 km) | 92, 93 | | 0 | 0 | 0 | |
 
 `tests/jump.test.mjs` rides the 41 km at Redwood 20 and Skyline 22 (about 50 s of the suite) and holds:
 no more than one fall, nobody further than 0.8 m off the line after a knock, no speed wobble in Redwood.
 
-Camera (Low, z 2610, the second difference of its position frame to frame at 60 fps): riding at 24 mph
-6.8 mm mean, 13 mm worst; a knock at 20 mph 7.6 mean and 55 worst (the frame of the knock itself: the speed
-lost at once, as any knock always did, 13% before); a held speed wobble 9.6 mean (174 worst: the frame the
-rider goes down, as in any fall); eased 8.2 mean, 48 worst. The aim's worst step 0.28 degrees riding,
-0.43 to 0.57 through a wobble.
+Camera (Low, z 2610, the second difference of its position frame to frame at 60 fps, and the largest
+change of its aim in one frame):
+
+| | first 3 frames: mean / worst | after: mean / worst, aim step | the fall's first 4 frames, worst |
+| --- | --- | --- | --- |
+| riding at 24 mph | 6.5 / 10 mm | 6.7 / 14 mm, 0.27 deg | |
+| a knock at 20 mph, consequence off | 53 / 78 mm | 7.6 / 57 mm, 0.72 deg | |
+| the same knock, on | 54 / 72 mm | 6.6 / 45 mm, 0.6 deg | |
+| speed wobble at 24, held | 39 / 61 mm | 10.2 / 47 mm, 0.61 deg | 176 mm |
+| speed wobble at 24, eased | 30 / 48 mm | 7.0 / 50 mm, 0.65 deg | |
+| a plain crash ('rock') at 24 | | 6.4 / 11 mm, 0.22 deg | 175 mm |
+
+The jolt in the first frames is `main.js`'s own knock shake (`onBonk`, unchanged): it is the same with
+consequence off. The wobble adds about 3.5 mm of mean jerk while it lasts (the board's few centimetres of
+sideways motion); its yaw (`SW_YAW`) was cut from 4 to 1.5 rad/s per rad, which took the aim's worst step
+through a held wobble from 0.86 to 0.61 degrees (the rest is the knock shake). The fall itself is exactly a
+plain crash's: 176 against 175 mm in its first frames, then under 2 mm.
 
 The whoosh (`tools/soundlevel.cjs`, `whoosh`): at 12, 18 and 25 mph over the 7 m/s mix (-17.8 dBFS,
 over 2 kHz -31.1) the loudest moment is -17.1 to -17.4 dBFS, over 2 kHz -29.6 to -30.4, peak 0.43 to 0.52.
 That is the level of the passers-by's cues (a whoop -17.1 / -31.4, a bell -17.3 / -27.3): the output's
-compressor (`Sound.out`) holds every cue to within a dB of the mix, so these say "audible, no clip", not how
-loud. At the source it is about 11 dB under a voice line at 25 mph and 16 dB under at 12. Nobody has heard it.
+compressor (`Sound.out`, threshold -24 dB) holds every cue to within a dB of the mix, so those numbers say
+"audible, no clip", not how loud. Before the compressor (on `Sound.master`, loudest 43 ms window): the whoosh
+alone -23.7 dBFS at 12 mph, -21.7 at 18, -21.0 at 25; the riding bed at 7 m/s -19.7 (mostly below 2 kHz,
+where the whoosh is not); a voice line is normalised to -11.6 RMS (`VOICE_RMS` x `LEVEL`). So it sits about
+10 to 12 dB under a voice and a little under the bed, in the band above it. Nobody has heard it.
 
 ### Not verified
 
-How any of it feels in the hand on a phone (the wobble's size, the speed wobble's 1.5 s, whether "ease
-off" is enough warning), the whoosh and the buzz by ear, the near miss's 0.9 m (2 to 3 in 8 km at 20 mph for
-every rider model: rare, since trunks start 1.4 m from the centre line).
+How any of it feels in the hand on a phone (the wobble's size, the speed wobble's 1.6 to 2.3 s, whether
+"ease off" is enough warning), the whoosh and the buzz by ear. The near miss's 0.9 m: at Redwood 20 the
+clean rider gets 2 in 8 km, the casual 8, the sloppy 36 (trunks start 1.4 m from the centre line, so a rider
+who holds the line rarely gets one; 1.1 to 1.2 m would bring more).
 
 ## The trial: `?speedfx=1` (the default since 2026-11-30; `?speedfx=0` off)
 

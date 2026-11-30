@@ -10,6 +10,7 @@ import { BoardSim, V_KNOCK, V_PUSHBACK, SW_CRASH, NEAR_COOL, V_HOP, JUMP_EARLY, 
 import { groundHeight, nearestTrail, obstacleAt, trailDrops, trailObstacles, trailX, TRAIL_HALF_WIDTH } from '../src/world/land.js';
 import { autopilotSteer, autopilotThrottle, cruise, hitObstacle, ride, DT, MPH } from './helpers.mjs';
 import { redwoodInput } from '../src/controls.js';
+import { Buddy } from '../src/rider/buddy.js';
 
 const OBSTACLES = trailObstacles(0, 3000);
 const bigRock = OBSTACLES.find((o) => o.type === 'rock' && o.h > 0.15);
@@ -354,7 +355,7 @@ test('a speed wobble: only from a glancing hit above 22 mph; hold the throttle a
     assert.ok(held.sim.swA > 0, 'a glancing hit at 24 mph starts one');
     const h = rideOn(held.sim, 4, () => 0.8);
     assert.equal(held.sim.crashCause, 'wobble', `held on (${sw > 0 ? 'forward' : 'switch'})`);
-    assert.ok(h.crashedAt > 1.2 && h.crashedAt < 2.3, `down after ${h.crashedAt.toFixed(2)} s`);
+    assert.ok(h.crashedAt > 1.55 && h.crashedAt < 2.35, `down after ${h.crashedAt.toFixed(2)} s`);
     assert.ok(h.maxWobble > 0.9);
     const eased = knockAt(24, 0.16, 0.6, { sw });
     const e = rideOn(eased.sim, 4, (t) => (t < 0.7 ? 0.8 : 0.1));
@@ -363,13 +364,23 @@ test('a speed wobble: only from a glancing hit above 22 mph; hold the throttle a
     assert.equal(eased.sim.swA, 0);
     assert.equal(eased.sim.speedWobble, 0);
   }
+  // never sooner than about 1.6 s, however fast and however tall the rock: time to ease off
+  for (const [mph, h] of [[29, 0.18], [26, 0.18], [22.5, 0.1]]) {
+    const k = knockAt(mph, h, 0.6);
+    const r = rideOn(k.sim, 4, () => 0.8);
+    assert.equal(k.sim.crashCause, 'wobble');
+    assert.ok(r.crashedAt > 1.55 && r.crashedAt < 2.35, `${h} m at ${mph} mph: down after ${r.crashedAt.toFixed(2)} s`);
+  }
   // easing off at once, or a timed bonk, and nothing happens at all
   assert.equal(rideOn(knockAt(26, 0.18, 0.7).sim, 3, () => 0).crashedAt, null);
   const bonk = knockAt(26, 0.18, 0.7, { prepared: true }).sim;
   assert.equal(bonk.swA, 0, 'a prepared bonk has no wobble');
   assert.equal(bonk.wob, 0);
   assert.ok(!bonk.grounded, 'it bonked');
-  // the friends never have one, and ?consequence=0 none at all
+  // the friends never have one (they float over rocks and roots, and could not start one anyway), and ?consequence=0 none at all
+  const buddy = new Buddy(0);
+  assert.equal(buddy.sim.obstacles, false);
+  assert.equal(buddy.sim.wobbleFalls, false);
   const friend = new BoardSim([], FLAT);
   friend.wobbleFalls = false;
   friend.v = 11;
