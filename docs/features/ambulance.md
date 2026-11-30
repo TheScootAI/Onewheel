@@ -26,8 +26,9 @@ The owner (2026-11-30): "If you crash from a 30mph+ nosedive there should be an 
    top speed this ride (`hud.top`), the nosedive speed, and **Ride again** (behind the fade: back
    to the ride's start `startS`, distance and battery reset, friends placed, then `start()` from
    `'menu'` exactly as Ride on the title screen, so `hud.newRide()`) or **Menu** (the same reset,
-   then the title screen on its last step). Esc / P / gamepad Start there is Menu; Enter and Space
-   do nothing. While it is up (`main.js` state `'over'`) the stick and the jump do nothing, the
+   then the title screen on its last step). Esc / P / gamepad B there is Menu, gamepad Start is Ride again,
+   A presses the ringed button (`docs/features/controller.md`); Enter and Space do nothing unless the
+   arrow keys have put the focus ring on a button, and then they press it. While it is up (`main.js` state `'over'`) the stick and the jump do nothing, the
    friends stay with the fallen rider (`buddy.js` 'return' while `sim.crashed`), the traffic
    director stops, and the world keeps drawing behind.
 

@@ -45,6 +45,7 @@ export class Hud {
     this.progress(0, 'Could not start: ' + message);
     this.loadDetail('');
     this.el.retry.hidden = false;
+    if (typeof padRetry === 'function') padRetry(); // (index.html: a controller can press Try again too)
   }
   doneLoading() {
     this.el.loading.classList.add('hidden');

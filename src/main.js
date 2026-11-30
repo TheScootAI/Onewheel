@@ -20,7 +20,7 @@ import { Traffic } from './world/traffic.js';
 import { Adaptive, makeLadder } from './adapt.js';
 import { Forest } from './world/forest.js';
 import { GroundCover, loadProps } from './world/groundcover.js';
-import { aimOffset, BoardSim, steerToward, trailAim, trailSpeed } from './rider/physics.js';
+import { aimOffset, BoardSim, steerToward, trailAim, trailSpeed, SW_HZ } from './rider/physics.js';
 import { makeBoard, poseBoard, setBoardColors } from './rider/board.js';
 import { GUARD_COLORS, GUARD_FALLBACK, STYLE_KEY, bumperColor, parseStyle, railColor, serialiseStyle } from './boardstyle.js';
 import { Workshop } from './workshop.js';
@@ -31,6 +31,9 @@ import { Friends } from './rider/friends.js';
 import { Dust } from './rider/dust.js';
 import { ChaseCamera } from './camera.js';
 import { Input } from './input.js';
+import { Rumble } from './rumble.js';
+import { PadUI } from './padui.js';
+import { Repeat, actionFor, stepSpeed } from './padnav.js';
 import { Hud } from './hud.js';
 import { Post } from './post.js';
 import { speedBlurTarget, BlurFollower } from './speedblur.js';
@@ -385,6 +388,35 @@ async function boot() {
 
   const dust = new Dust(scene);
   const input = new Input(canvas);
+  // --- haptics (rumble.js; docs/features/controller.md): one table of effects for a gamepad's rumble
+  // and, with no gamepad, a phone's vibration motor (Android; iPhone Safari gives a page none: from
+  // iOS 18 toggling a <input type="checkbox" switch> gives a haptic tick, unofficial and best effort,
+  // used for the pushback buzz only). Always on; `?nohaptics` turns it off for testing.
+  const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  let iosSwitch = null;
+  function iosTick() {
+    if (!iosSwitch) {
+      const label = document.createElement('label');
+      label.setAttribute('aria-hidden', 'true');
+      label.style.cssText = 'position:fixed;left:-99px;top:0;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none';
+      const box = document.createElement('input');
+      box.type = 'checkbox';
+      box.setAttribute('switch', '');
+      box.tabIndex = -1;
+      label.appendChild(box);
+      document.body.appendChild(label);
+      iosSwitch = label;
+    }
+    iosSwitch.click();
+  }
+  const rumble = new Rumble({
+    enabled: !params.has('nohaptics'),
+    vibrate(ms, kind) {
+      if (navigator.vibrate) navigator.vibrate(ms);
+      else if (IS_IOS && kind === 'buzz') iosTick();
+    },
+  });
+  const padui = new PadUI(); // the focus ring and the button hints (menus by controller or arrow keys)
   // Control modes (the owner: "add a simple control mode. You just go 13 mph and all you do is turn
   // and jump. It is called Redwood (Easy) Mode. Current controls are Skyline (Advanced) mode").
   // Redwood holds 13 mph for you (the sticks' / keys' throttle is ignored) and keeps steering and jump.
@@ -506,6 +538,7 @@ async function boot() {
     chase.shake = 0.12;
     sound.crash(Math.abs(v));
     chatter.event({ type: 'crash', who: 'player', cause });
+    rumble.play('crash', clamp(0.55 + Math.abs(v) / 12, 0.55, 1)); // (a 30 mph nosedive: the full thump)
     respawnTimer = MAX_DOWN_TIME;
     // a nosedive at 30 mph or more: the ambulance comes and the ride is over (ambulance.js). No getting up.
     const sw = sim.travelSign;
@@ -517,13 +550,15 @@ async function boot() {
   sim.onLand = (impact) => {
     chase.shake = Math.max(chase.shake, Math.min(0.08, impact * 0.012));
     sound.thump(impact);
+    if (impact > 1.5) rumble.play('land', clamp((impact - 1.5) / 4.5, 0.15, 1)); // 6 m/s: full
     if (sim.airTime >= 0.45) hud.toast(`${sim.airTime.toFixed(1)} s air`);
     chatter.event({ type: 'air', who: 'player', airTime: sim.airTime }); // (a landing that crashes drops it again)
   };
   // Consequence (physics.js header; ?consequence=0 turns it off): a speed wobble's start and save, and a near miss
   if (params.get('consequence') === '0') sim.consequence = false;
-  sim.onWobble = (phase) => hud.toast(phase === 'start' ? 'Wobble!' : 'Saved it', 900);
+  sim.onWobble = (phase) => hud.toast(phase === 'start' ? 'Wobble!' : 'Saved it', 900); // (felt: the 'wobble' channel, feel())
   sim.onNearMiss = (speed, side, dx, dz) => {
+    rumble.play('nearMiss', clamp(speed / 8, 0.5, 1));
     const m = camera.matrixWorld.elements; // column 0: the camera's right
     sound.whoosh(speed, dx * m[0] + dz * m[2]);
     chatter.event({ type: 'nearMiss', who: 'player' });
@@ -532,16 +567,26 @@ async function boot() {
   sim.onBonk = (h) => {
     chase.shake = Math.max(chase.shake, Math.min(0.06, h * 0.3));
     sound.thump(1.5 + h * 14);
+    rumble.play('knock', clamp((feltSpeed - Math.abs(sim.v)) / 1.5 + h * 2, 0.25, 1)); // by the speed it cost (feltSpeed: last frame's)
   };
   // (the release of a held jump button is the jump: physics.js "Jumping")
   sim.onPop = (up, bonk, charge) => {
+    if (bonk > 0.75 && charge > 0.9) rumble.play('maxBonk');
+    else if (bonk > 0.3) rumble.play('bonk', 0.4 + 0.6 * bonk);
+    else rumble.play('hop', 0.6 + 0.4 * charge);
     if (bonk > 0.3) {
       hud.toast(bonk > 0.75 && charge > 0.9 ? 'Max bonk!' : bonk > 0.75 ? 'Bonk!' : 'Bonk', 700);
       chatter.event({ type: 'bonk', who: 'player' });
     }
   };
-  sim.onStick = () => hud.toast('Stuck it!', 900); // a hard landing saved by pulling back on the speed stick (physics.js LAND_PULL)
-  sim.onBoost = () => hud.toast('Boosted bonk!', 800); // the stick pushed forward as the button was let go
+  sim.onStick = () => {
+    hud.toast('Stuck it!', 900); // a hard landing saved by pulling back on the speed stick (physics.js LAND_PULL)
+    rumble.play('stuck');
+  };
+  sim.onBoost = () => {
+    hud.toast('Boosted bonk!', 800); // the stick pushed forward as the button was let go
+    rumble.play('boost');
+  };
 
   // --- voices: what chatter.js hears about, and playing what it decides
   const chatState = { riding: false, player: '', friends: ['', ''], dist: [Infinity, Infinity], down: [false, false], ponder: [false, false], speed: 0, crashed: false, gap: [0, 0] };
@@ -641,6 +686,7 @@ async function boot() {
     if (respawning || ambulance.holds) return; // (the ambulance has the ride: the Ride over screen ends it)
     respawning = true;
     respawnTimer = -1;
+    rumble.stop(); // (the fall is over)
     adaptive.hold(1.5);
     hud.fade(true);
     setTimeout(() => {
@@ -660,7 +706,7 @@ async function boot() {
       chatter.event({ type: 'start' });
       hud.newRide();
       rideTime = 0;
-      if (controls === 'redwood') hud.toast(`Redwood (Easy): ${Math.round(redwoodSpeed / 0.44704)} mph, just steer and jump · pick speed or stop on the left`, 3200);
+      if (controls === 'redwood') hud.toast(`Redwood (Easy): ${Math.round(redwoodSpeed / 0.44704)} mph, just steer and jump · ${input.pad ? 'D-pad up / down for speed' : 'pick speed or stop on the left'}`, 3200);
       try {
         localStorage.setItem(RODE_KEY, '1'); // next time the title screen opens on its last step: one tap to ride
       } catch {
@@ -682,6 +728,7 @@ async function boot() {
     if (state !== 'riding') return;
     state = 'paused';
     input.reset();
+    rumble.stop();
     document.body.classList.add('paused'); // shows the FPS button (index.html)
     menuPaused = true;
     syncStart(); // "Resume", on every step
@@ -701,6 +748,8 @@ async function boot() {
     if (state !== 'riding') return;
     state = 'over';
     input.reset();
+    rumble.stop();
+    rumble.play('over');
     document.body.classList.remove('riding'); // (no jump or pause button)
     hud.el.hud.classList.remove('on');
     rideOver.show(rideStats({ distance: sim.distance, time: rideTime, top: hud.top, nose: ambulance.speed, metric: hud.metric }));
@@ -712,6 +761,7 @@ async function boot() {
     hud.fade(true);
     setTimeout(() => {
       rideOver.hide();
+      rumble.stop();
       ambulance.reset();
       rescue.clear();
       sound.siren(0);
@@ -824,6 +874,7 @@ async function boot() {
     if (state !== 'menu' && state !== 'paused') return;
     workshopFrom = state;
     state = 'workshop';
+    rumble.stop();
     input.takeActions();
     workshop.open(boardStyle, riderChoice);
   }
@@ -1148,6 +1199,11 @@ async function boot() {
 
   function handleActions() {
     for (const a of input.takeActions()) {
+      if (padAct(a)) continue; // a gamepad press, an arrow key, Enter on a ringed button (padAct below)
+      if (state === 'workshop') {
+        if (a === 'pause') closeWorkshop(); // Esc / P: back (Enter / Space do nothing there)
+        continue;
+      }
       if (a === 'start') start();
       else if (a === 'pause') {
         if (state === 'over') freshRide(false);
@@ -1185,7 +1241,6 @@ async function boot() {
     restream = false;
     sound.update(sim, simDt);
     siren();
-    haptics(state === 'riding' && !sim.crashed ? Math.max(sim.haptic, sim.speedWobble) : 0, dt);
   }
 
   /** The ambulance's siren, heard from where it is (Sound.siren); it dies away as the Ride over screen comes up. */
@@ -1199,44 +1254,175 @@ async function boot() {
     sound.siren(ambulance.siren, pan, far, ambulance.v * (ambulance.state === 'arriving' ? 1 : 0), ambulance.state !== 'arriving');
   }
 
-  // The haptic buzz felt, not only heard (see Sound._warn): the phone's vibration motor where the
-  // browser has one (Android; iPhone Safari gives a page none) and a gamepad's rumble.
-  let buzzWait = 0;
-  // iPhone Safari has no vibration API, but from iOS 18 toggling a <input type="checkbox" switch>
-  // gives a haptic tick. Unofficial, and it may need the toggle to come from a touch: best effort.
-  const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-  let iosSwitch = null;
-  function iosTick() {
-    if (!iosSwitch) {
-      const label = document.createElement('label');
-      label.setAttribute('aria-hidden', 'true');
-      label.style.cssText = 'position:fixed;left:-99px;top:0;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none';
-      const box = document.createElement('input');
-      box.type = 'checkbox';
-      box.setAttribute('switch', '');
-      box.tabIndex = -1;
-      label.appendChild(box);
-      document.body.appendChild(label);
-      iosSwitch = label;
-    }
-    iosSwitch.click();
+  // --- a controller from the title screen to the end of a ride (docs/features/controller.md; the
+  // owner: "Make sure you can use a controller from the opening menu all the way through the game with
+  // haptic feedback"). padnav.js decides (which button does what on which screen, where the ring goes),
+  // padui.js draws the ring and the hints, rumble.js is what is felt. Riding keeps the sticks as they
+  // were (input.js); the menus get a focus ring the D-pad / left stick (or the arrow keys) move.
+  /** Which screen a press is for: 'menu' (title or pause), 'workshop', 'over', 'riding', or null (a fade). */
+  function navScreen() {
+    if (respawning) return null;
+    if (state === 'menu' || state === 'paused') return 'menu';
+    return state === 'workshop' || state === 'over' || state === 'riding' ? state : null;
   }
-  function haptics(level, dt) {
-    buzzWait -= dt;
-    if (level <= 0 || buzzWait > 0) return;
-    const on = Math.round(40 + 50 * level);
-    const off = Math.round(140 - 90 * level);
-    buzzWait = (on + off) / 1000;
-    try {
-      if (navigator.vibrate) navigator.vibrate(on);
-      else if (IS_IOS) iosTick();
-      for (const gp of navigator.getGamepads ? navigator.getGamepads() : []) {
-        if (gp && gp.vibrationActuator) gp.vibrationActuator.playEffect('dual-rumble', { duration: on, strongMagnitude: 0.3 + 0.6 * level, weakMagnitude: 0.5 + 0.5 * level });
+  const navRoot = (s) => (s === 'menu' ? menuEl : s === 'workshop' ? workshop.el : s === 'over' ? rideOver.el : null);
+  /** Where the ring starts: the step's own pick, else Ride / Next; Ride again; the rail guards' colour. */
+  function navPreferred(s) {
+    if (s === 'menu') return () => [...menuEl.querySelectorAll('.mbody button.sel'), startBtn, nav.next];
+    if (s === 'over') return () => [document.getElementById('roAgain')];
+    if (s === 'workshop') return () => [...workshop.el.querySelectorAll('#wsRail button.sel'), workshop.el.querySelector('#wsBack')];
+    return null;
+  }
+  function navMove(s, dir) {
+    const root = navRoot(s);
+    if (!root) return;
+    const was = padui.ring;
+    padui.showRing(true);
+    if (padui.move(root, dir, navPreferred(s)) || !was) rumble.play('focus');
+  }
+  let padLost = false; // the menu says the controller went away until it comes back
+  /** An action from input.js; true when it was a controller / arrow-key one (handled here). */
+  function padAct(a) {
+    if (a === 'padfound' || a === 'padlost') {
+      padConnected(a === 'padfound');
+      return true;
+    }
+    const s = navScreen();
+    let what = null;
+    if (a.startsWith('pad:')) what = actionFor(s, a.slice(4));
+    else if (a.startsWith('key:')) {
+      if (s !== 'menu' && s !== 'over') return true; // (riding, the held arrows lean and carve; the Workshop takes only Esc / P)
+      if (a !== 'key:back') {
+        navMove(s, a.slice(4));
+        return true;
       }
-    } catch {
-      // haptics are a nicety: never let them stop the frame
+      what = s === 'menu' ? 'back' : 'menu';
+    } else if (a === 'start' && padui.ring && (s === 'menu' || s === 'over')) what = 'activate'; // Enter / Space press the ringed button
+    else return false;
+    if (what) doNav(s, what);
+    return true;
+  }
+  function doNav(s, what) {
+    const root = navRoot(s);
+    const tap = () => rumble.play('select');
+    switch (what) {
+      case 'activate':
+        if (!padui.ring) {
+          // the first press shows where the ring is; the next one presses
+          padui.showRing(true);
+          padui.ensure(root, navPreferred(s));
+          rumble.play('focus');
+        } else if (padui.ensure(root, navPreferred(s)) && padui.activate(root)) tap();
+        return;
+      case 'back':
+        tap();
+        if (step > 0) goStep(backStep(step));
+        else if (menuPaused) start(); // (step 1 of the pause screen: back to the ride)
+        return;
+      case 'ride':
+        tap();
+        if (navFor(step, menuPaused).ride) start();
+        else goStep(STEPS.length - 1); // (the Ride step first: a second Start rides)
+        return;
+      case 'prevStep':
+      case 'nextStep':
+        goStep(what === 'prevStep' ? backStep(step) : nextStep(step));
+        rumble.play('focus');
+        return;
+      case 'workshop':
+        tap();
+        openWorkshop();
+        return;
+      case 'close':
+        tap();
+        closeWorkshop();
+        return;
+      case 'menu':
+      case 'again':
+        if (!rideOver.open) return;
+        tap();
+        freshRide(what === 'again');
+        return;
+      case 'pause':
+        pause();
+        return;
+      case 'respawn':
+        respawn();
+        return;
+      case 'faster':
+      case 'slower':
+      case 'stop': // Redwood's speed picker: D-pad up / down a step, X stops (Skyline: nothing)
+        if (controls !== 'redwood') return;
+        setRedwoodMph(what === 'stop' ? REDWOOD_STOP : stepSpeed(REDWOOD_CHOICES, REDWOOD_STOP, Math.round(redwoodSpeed / 0.44704), what === 'faster' ? 'up' : 'down'));
+        rumble.play('focus');
+        return;
     }
   }
+  /** A controller came or went. Gone while riding: pause, and say so on the pause screen. */
+  function padConnected(on) {
+    hintKey = ''; // (the hints follow next frame)
+    if (on) {
+      if (state === 'riding') hud.toast('Controller connected', 1600);
+      if (padLost && (state === 'menu' || state === 'paused')) hud.showMenu(true, state === 'paused' ? 'Paused — tap Resume (or press P) to continue.' : MENU_SUB);
+      padLost = false;
+      return;
+    }
+    rumble.stop();
+    if (state === 'riding') pause();
+    if (state === 'menu' || state === 'paused') {
+      padLost = true;
+      hud.showMenu(true, 'Controller disconnected. Press a button on it to carry on, or tap Resume.');
+    }
+  }
+  let hintKey = '';
+  const navRepeat = new Repeat();
+  /** Every frame, every state: the ring follows the D-pad / left stick, the Workshop's look and zoom, and the rumble. */
+  function padFrame(dt) {
+    const key = `${!!input.pad} ${input.padFamily} ${menuPaused}`;
+    if (key !== hintKey) {
+      hintKey = key;
+      padui.hints(input.padFamily, !!input.pad, { paused: menuPaused });
+    }
+    const s = navScreen();
+    const menus = s && s !== 'riding';
+    const dir = navRepeat.update(menus && input.pad ? input.padDir : null, dt);
+    if (dir) navMove(s, dir);
+    else if (menus && padui.ring) padui.ensure(navRoot(s), navPreferred(s)); // (a step change hid the ringed button)
+    if (s === 'workshop' && input.pad) {
+      // the right stick looks round the board as a drag does, the triggers zoom (RT in): the Workshop only, never the ride's camera
+      const { rx, ry, lt, rt } = input.padSticks;
+      if (rx || ry) {
+        workshop.idle = false;
+        workshop.orbit(workshop.yaw - rx * dt * 1.8, workshop.pitch + ry * dt * 1.2);
+      }
+      if (lt || rt) {
+        workshop.idle = false;
+        workshop.setZoom(workshop.zoom * Math.exp((lt - rt) * dt * 1.4));
+      }
+    }
+    feel();
+  }
+  // What the ride feels like (rumble.js): the board's buzz from 25 mph, its one beep at 22, the preload
+  // charging, a speed wobble at its own rate, the ambulance coming; one-shots come from sim's callbacks.
+  let beepWas = false;
+  let feltSpeed = 0; // |v| at the end of the last frame (a knock is felt by the speed it cost)
+  function feel() {
+    rumble.pad = input.pad;
+    const live = state === 'riding' && !sim.crashed && !respawning;
+    rumble.set('buzz', live ? sim.haptic : 0);
+    rumble.set('wobble', live ? sim.speedWobble : 0, sim.swT * SW_HZ);
+    rumble.set('preload', live && sim.grounded && input.jump ? sim.preload : 0);
+    if (live && sim.beep && !beepWas) rumble.play('beep');
+    beepWas = live && sim.beep;
+    const near = ambulance.state === 'arriving' ? clamp(1 - Math.hypot(ambulance.x - sim.x, ambulance.z - sim.z) / 150, 0.2, 1) : 0;
+    rumble.set('siren', state === 'riding' ? near : 0);
+    rumble.update();
+    feltSpeed = Math.abs(sim.v);
+  }
+  addEventListener('blur', () => rumble.stop());
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) rumble.stop();
+  });
 
   const timer = new THREE.Timer();
   let frames = 0;
@@ -1246,7 +1432,7 @@ async function boot() {
     const dt = Math.min(0.1, timer.getDelta());
     if (state === 'workshop') {
       input.poll();
-      for (const a of input.takeActions()) if (a === 'pause') closeWorkshop(); // Esc / P / gamepad Start: back
+      handleActions(); // Esc / P / gamepad B or Start: back
       workshop.update(dt);
     } else {
       // the title screen's view offset: set before the world streams, which re-culls for it at once
@@ -1257,6 +1443,7 @@ async function boot() {
       }
       update(dt);
     }
+    padFrame(dt);
     renderer.info.reset(); // autoReset is off so the readout counts the whole frame, not just the last post pass
     if (state === 'workshop') workshop.render();
     else render(dt);

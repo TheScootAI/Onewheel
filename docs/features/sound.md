@@ -47,7 +47,7 @@ The full text, moved verbatim from CLAUDE.md ("How the owner works"). The owner'
   the grade (or with overload as it builds). `Sound._warn()`: one soft 1.76 kHz beep (one pip,
   quiet: the owner asked for "just one beep", twice "a bit quieter") on the rising edge of
   `sim.beep`, then a pulsing band-passed square-wave buzz at `sim.haptic`, pulsing 5 to 14 times a
-  second as it climbs. `haptics()` in `main.js` vibrates the phone (`navigator.vibrate`, Android
+  second as it climbs. `rumble.js` (`feel()` in `main.js`; formerly `haptics()`) vibrates the phone (`navigator.vibrate`, Android
   only: iOS Safari has none) and rumbles a gamepad (`vibrationActuator`) at the same level. The
   HUD says Pushback over 22 mph and "Ease off — nosedive risk" once `sim.haptic` passes 0.5.
   Pinned by `tests/physics.test.mjs`.

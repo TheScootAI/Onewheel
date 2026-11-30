@@ -460,7 +460,7 @@ export class Sound {
    * The board's own warnings, as a real Onewheel gives them: a short beep as pushback begins,
    * then the "haptic buzz" - the motor buzzing in pulses under your feet - from 25 mph on,
    * quicker and stronger the closer you get to the nosedive (30 mph on the flat, 32 downhill,
-   * 28 uphill: sim.haptic, 1 at the nosedive speed). haptics() vibrates the device at the same level.
+   * 28 uphill: sim.haptic, 1 at the nosedive speed). rumble.js (main.js feel()) vibrates the device at the same level.
    */
   _warn(sim, t) {
     const ctx = this.ctx;

@@ -59,6 +59,11 @@ riders" (disabled) while a character the ride is waiting for downloads (`picks.p
 current picks only; a stand-in shows meanwhile, `docs/features/rider-loading.md`), else
 "Resume" when paused, else "Let's ride!". Enter / Space (`input.js` 'start') still start the ride
 from any step; every button in `#menu` is blurred after a click so Space never presses it again.
+Once the arrow keys or a controller have shown the focus ring, Enter / Space press the ringed button
+instead (a tap or click hides the ring again). A controller: D-pad / left stick move the ring, A
+selects, B goes back a step, LB / RB change steps, Y opens the Workshop, Start rides (from a step
+without the Ride button it goes to step 4 first); a hint bar shares the build line while a gamepad
+is connected. All of it: `docs/features/controller.md`.
 
 ## Rules
 

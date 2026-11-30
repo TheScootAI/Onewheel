@@ -1,0 +1,149 @@
+# A controller from the title screen to the end of a ride, with haptics
+
+The owner, 2026-11-30: "Make sure you can use a controller from the opening menu all the way through
+the game with haptic feedback."
+
+Modules: `src/padnav.js` (the logic: which pad, which way, spatial focus, what each button does,
+button names; no DOM, `tests/padnav.test.mjs`), `src/padui.js` (the focus ring and the hint bars),
+`src/rumble.js` (every haptic: one effect table and one mixer; no DOM, `tests/rumble.test.mjs`),
+`src/input.js` (reading the pad; `tests/input.test.mjs`), `main.js` (`padAct`, `doNav`, `padFrame`,
+`feel`: one delimited block, plus `rumble.play` lines in the sim's callbacks).
+
+## Before this change (the audit)
+
+| Screen / action | Gamepad before |
+| --- | --- |
+| Loading screens, "Meeting the riders" | nothing to do (no input needed) |
+| Error screen, Try again | no (touch / click only) |
+| Title steps 1 to 4: rider chips and arrows, friend chips, Ride / Controls / Detail / Time / FPS / Full screen, summary buttons | no: no way to move between buttons |
+| Next / Back / step tabs | no |
+| Ride / Resume | yes, by accident: A pushed `'start'`, which started the ride from any step; Start resumed when paused |
+| Workshop button and Workshop (swatches, Reset, Back, orbit, zoom) | no way in; once in, Start left it |
+| Riding: sticks, triggers, jump hold / release, pull-back | yes (left stick y speed, right stick x steer, triggers, A or RB) |
+| Redwood speed picker 20 / 15 / 10 / STOP | no (touch or keys 1 2 3 0) |
+| Pause | yes, Start |
+| Reset onto the trail (R) | yes, Y |
+| Ride over: Ride again / Menu | Start = Menu only; no Ride again |
+| Ambulance sequence | nothing to do (it plays out) |
+| "Loading riders" (Ride disabled) | Start / A did nothing, correctly |
+| Camera (C), FPS (F), units (U) | no; C cycles distance, third person only; F has the FPS button in the pause menu (now reachable) |
+| Connect / disconnect | first pad in the list, whatever it was; unplugging mid-ride left the ride running; no hints |
+| Haptics | the pushback buzz only (`haptics()`: phone vibrate, iOS switch tick, gamepad dual-rumble at up to 1.0) |
+
+## The mapping now
+
+Names are Xbox's; a PlayStation pad (`gamepad.id` with PLAYSTATION, DualSense, DualShock or Sony's
+vendor 054c) shows Cross / Circle / Square / Triangle (✕ ○ □ △), L1 R1 L2 R2, Options; a Nintendo
+pad (Pro Controller, Joy-Con, vendor 057e) its own letters (its bottom face button, index 0, is B).
+Only the W3C "standard" layout is used (a pad with another `mapping` is ignored; a fake with no
+`mapping` field counts as standard).
+
+| Screen | D-pad / left stick | A | B | X | Y | LB / RB | LT / RT | Right stick | Start |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Title / pause steps | move the ring (spatial) | press the ringed button (the first press only shows the ring) | back a step (step 1 while paused: resume) | | Workshop | previous / next step | | | Ride (Resume when paused); on a step without the Ride button, go to step 4 |
+| Workshop | move the ring over Back, Reset, the rail and bumper swatches | pick | back | | | | zoom out / in | look round the board (as dragging) | back |
+| Riding | Redwood: up faster, down slower (STOP, 10, 15, 20; 13 before a pick goes to 15 / 10); Skyline: nothing | jump (hold to preload, let go to jump) | | Redwood: STOP | reset onto the trail | RB jump | brake / accelerate (as before) | steer (x only) | pause |
+| Ride over | move the ring between Menu and Ride again | press it | Menu | | | | | | Ride again |
+| Error screen (Try again) | any fresh press of any button reloads (inline script in `index.html`, also from `hud.loadFailed`) |
+
+Left stick y is speed and right stick x is steer, and nothing else, while riding (the owner's
+decision). The right stick moving the Workshop's view is the Workshop's own little camera, never the
+ride's (`input.orbitX/Y` are untouched).
+
+Keyboard: arrow keys move the same ring in the title / pause steps and on Ride over (with OS key
+repeat), Enter / Space press the ringed button once the ring shows (else they start the ride, as
+before), Backspace is back (Menu on Ride over). In the Workshop the keyboard keeps Esc / P only
+(Enter / Space do nothing there, as documented). Riding, the arrows keep leaning and carving.
+
+**The ring** is a class (`.nf`) shown only while `body.navring` is set: a pad press or an arrow key
+sets it, any pointer press clears it, so touch and mouse never see it. It starts on the step's own
+selected chip, else Ride / Next (title), Ride again (Ride over), the rail guards' colour (Workshop),
+and is put back there whenever the ringed button disappears (a step change). Moving: the nearest
+button that way whose edge is no further off to the side than it is ahead (a 45 degree cone); the
+distance along counts once, the offset across twice (none if they overlap across); no wrapping.
+Holding a direction repeats after 0.4 s, then every 0.12 s. The stick engages at 0.5, lets go
+under 0.35.
+
+**Hint bars** (only while a gamepad is connected, `body.gamepad`): on the title screen
+`A Select · B Back · LB RB Steps · Y Workshop · Start Ride` (Resume when paused) shares the build
+line (`.mtail`; under 560 px wide the build id hides to make room); on Ride over
+`A Select · B Menu · Start Ride again`; the Workshop's help line becomes
+`A Pick · B Back · RS Look · LT RT Zoom` (shown on short landscape screens too).
+
+## Connecting, losing, two pads
+
+- Browsers expose a pad only after a button press on it: that press is not taken as a press (a
+  pad's held buttons are seeded when it arrives) and the jump is held off until A and RB are let go.
+- `Input.pad` is the pad listened to: the current one while nobody uses another, else the first
+  in use (a button down or a stick past 0.5). It is re-read by index every poll.
+- The pad listened to disappears (null slot or `connected` false): `'padlost'` once; riding, the
+  game pauses and the pause screen says "Controller disconnected. Press a button on it to carry on,
+  or tap Resume."; its rumble stops. Nothing of it can steer on: pad values are read afresh each poll.
+- After `reset()` (Ride, Resume, pause, blur) a held jump button must be let go before it jumps:
+  A presses Ride, and its release would otherwise jump.
+- Dead zone: round, 0.18 of the stick's throw, rescaled, each axis then clamped (full diagonals
+  still reach 1); a stick resting at 0.12 both ways does nothing. Triggers: 0.06. Steering keeps its
+  curve (`STEER_EXPO` 1.6).
+
+## Haptics (`src/rumble.js`)
+
+Strengths are the two motors (strong: the big low one, weak: the small fast one), 0..1, summed and
+capped at **0.9** each. Every send is a dual-rumble of at most 120 ms, refreshed while it lasts:
+a stopped loop or hidden tab cannot leave a motor running. `stop()` zeros it at once and runs on
+pause, the Workshop, the end of a fall (respawn), the Ride over screen's start, a fresh ride, a lost
+pad, `blur` and a hidden page. Cruising rumbles nothing. `?nohaptics` turns all of it off.
+
+One-shots (`play(name, scale)`; segments are ms, strong, weak):
+
+| Effect | When | Segments (at scale 1) | Scale | Phone ms |
+| --- | --- | --- | --- | --- |
+| focus | the ring moves, a step tab, a Redwood speed change | 22: 0 / 0.14 | | — |
+| select | a button pressed (A, B, Start, Y) | 40: 0.18 / 0.32 | | — |
+| beep | the board's pushback beep (22 mph, `sim.beep` rising) | 70: 0.12 / 0.5 | | 30 |
+| hop | a jump off plain ground | 60: 0.15 / 0.25 | 0.6 + 0.4 × preload | 15 |
+| bonk | a bonk ("Bonk", "Bonk!") | 90: 0.62 / 0.55, 60: 0.2 / 0.15 | 0.4 + 0.6 × quality | 35 |
+| maxBonk | "Max bonk!" | 110: 0.8 / 0.7, 80: 0.3 / 0.2 | | 45 |
+| boost | "Boosted bonk!" | 70: 0.4 / 0.75 | | 25 |
+| land | a landing over 1.5 m/s | 80: 0.7 / 0.45, 90: 0.25 / 0.12 | (impact − 1.5) / 4.5, 0.15..1 | 40 |
+| stuck | "Stuck it!" | 45: 0.55 / 0.75, 55: off, 40: 0.3 / 0.45 | | 30 |
+| knock | a rock or root ridden into | 70: 0.65 / 0.5, 60: 0.2 / 0.12 | speed lost / 1.5 m/s + 2 × height, 0.25..1 | 30 |
+| rut | a rut's sideways kick (ready; wire it where the kick lands) | 60: 0.35 / 0.3 | by the kick | 15 |
+| nearMiss | a near miss | 40: 0 / 0.1, 50: 0.05 / 0.25, 60: 0.12 / 0.35, 70: 0 / 0.12 | speed / 8, 0.5..1 | — |
+| crash | any wipe-out | 100: 0.9 / 0.85, 160: 0.5 / 0.4, 220: 0.25 / 0.18, 280: 0.1 / 0.06 | 0.55 + v / 12 (a 30 mph nosedive: 1) | 120 |
+| over | the Ride over screen | 300: 0.25 / 0.2, 450: 0.15 / 0.12, 600: 0.06 / 0.05 | | — |
+
+Each has a cooldown (focus 40 ms ... over 2 s). Channels (`set(name, level)` every frame, `feel()`):
+
+| Channel | Level | Motors |
+| --- | --- | --- |
+| buzz | `sim.haptic` (25 mph to the nosedive) | pulsed: on 40 + 50 L ms, off 140 − 90 L ms; 0.3 + 0.5 L / 0.45 + 0.45 L |
+| preload | `sim.preload` while the jump is held on the ground | 0.04 + 0.22 L / 0 (a low rumble rising) |
+| wobble | `sim.speedWobble`, phase `sim.swT × SW_HZ` (5 Hz) | the motors take turns: 0.35 + 0.45 L / 0.08, then 0.08 / 0.3 + 0.4 L |
+| siren | the ambulance arriving, nearer is more (150 m to 0) | a 0.8 Hz pulse up to 0.1 / 0.22 |
+
+Friends' whoops and falls do not rumble. Phones (no gamepad): one-shots with a phone time call
+`navigator.vibrate` (at most one every 120 ms); the buzz (and a speed wobble) pulse it with the
+cadence the old `haptics()` had; iPhone gets only the old iOS 18 switch tick for the buzz.
+
+## Platforms (not verified on hardware)
+
+- Rumble uses `gamepad.vibrationActuator.playEffect('dual-rumble', …)` (Chrome, Edge, Chromium
+  browsers on Android and desktop), falling back to `gamepad.hapticActuators[0].pulse()` (older
+  Firefox builds) when there is no `playEffect`. Promises it returns are caught (a preempted effect rejects).
+- Safari / iOS: whether `playEffect` exists for MFi, Xbox or PlayStation pads was not established:
+  MDN marks the API as not Baseline and caniuse lists iOS Safari without `canPlayEffectType` through
+  26.5. The code feature-detects and does nothing where it is missing. `navigator.vibrate` does not
+  exist on iPhone Safari, so a phone without a controller there feels only the switch tick.
+- Pads are found by polling `navigator.getGamepads()` every frame (no `gamepadconnected` listener is
+  needed); a browser shows a pad only after a button press on it.
+
+## How it was checked
+
+Unit tests: `tests/padnav.test.mjs`, `tests/rumble.test.mjs` (fake clock and actuator: magnitudes,
+the 0.9 cap, cooldowns, short sends, `stop()`, the old `pulse()`, rejected promises, phones,
+`?nohaptics`), `tests/input.test.mjs` (drift, arriving, lost, two pads, the jump latch, arrow keys).
+In headless Chromium with a scripted fake `navigator.getGamepads` (see the report of the change):
+every screen driven by D-pad / A / B / Start / LB / RB / Y, every button reachable from every other
+by the four directions at 390 x 664, 844 x 390 and 874 x 292, no scrolling with the hint bar, and
+the fake actuator's calls logged. Not verifiable here: a real controller's feel, rumble strength on
+hardware, Safari / iOS behaviour, phone vibration.

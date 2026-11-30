@@ -7,7 +7,9 @@ The full text, moved verbatim from CLAUDE.md ("How the owner works", Decisions a
     by picking the color of your railguards and bumpers for now. It should be it's own screen with
     the board up on a workbench in the resting position"). A **Workshop** button (title screen header) opens
     its own screen (`src/workshop.js`, state `'workshop'` in `main.js`, also reachable from pause;
-    Back, Esc, P or gamepad Start return to where it came from; Enter / Space do nothing there).
+    Back, Esc, P or gamepad B / Start return to where it came from; Enter / Space do nothing there;
+    a controller moves a focus ring over the swatches, Reset and Back with the D-pad or left stick, A picks,
+    the right stick looks round and LT / RT zoom: `docs/features/controller.md`).
     Its own scene and camera on the same renderer, drawn straight to the canvas (no post, no
     MSAA: edges are a little jagged): a plank-top bench on a steel frame, pegboard with hung
     tools, a hanging shop lamp (the only shadow-casting light, a spot, so the globally patched

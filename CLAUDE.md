@@ -33,6 +33,7 @@ Read this file, then ONLY the docs for the job in hand. Feature write-ups are in
 | the title screen's steps (`menuflow.js`) / rider switching | `menu.md` / `rider-loading.md` |
 | speed numbers, pushback, TOP / BEST / sound / controls / goofy / the ambulance | `speed.md` / `sound.md` / `controls.md` / `goofy.md` / `ambulance.md` |
 | how characters are built / motion on a straight | `characters.md` / `rider-motion.md` |
+| a controller in the menus, rumble / haptics | `controller.md` |
 
 Elsewhere in `docs/`: `rules.md` and `gotchas.md` (long versions of the rules below), `measurements.md`
 (costs, ride figures), `threejs.md` (read before shadows, instancing, materials), `lessons.md` (history).
@@ -204,7 +205,7 @@ edits to code the tests cover. A hook failure message is real: fix it, don't wor
   beep, then haptic feedback as it approaches nosedive territory. That is what the real onewheel
   does"). The board decides: `sim.beep` (from 22 mph) and `sim.haptic` (0..1, from 25 mph to the
   nosedive speed); `Sound._warn()` plays one soft beep (the owner asked for "just one beep", twice
-  "a bit quieter") and a pulsing buzz, `haptics()` in `main.js` vibrates (Android only) and rumbles
+  "a bit quieter") and a pulsing buzz, `rumble.js` (`feel()` in `main.js`) vibrates (Android only) and rumbles
   a gamepad; the HUD says "Ease off — nosedive risk" once `sim.haptic` passes 0.5. Pinned by
   `tests/physics.test.mjs`. Neither audio nor vibration can be checked in the
   cloud container. Details: `docs/features/sound.md`.
@@ -259,6 +260,9 @@ src/
   quality.js         detail presets; everything expensive scales from these
   input.js           keys, mouse, touch sticks, gamepad: one stick mapping (Input._sticks)
   controls.js        Redwood (Easy) mode: the throttle that holds a picked speed (no three.js; tested)
+  padnav.js          menus by controller: which pad, which way, spatial focus, button actions and names (no DOM; tested)
+  padui.js           the focus ring and the button hints on the menus (DOM side of padnav.js)
+  rumble.js          haptics: the effect table and mixer for gamepad rumble and phone vibration (no DOM; tested)
   ambulance.js       a 30 mph+ nosedive: the ambulance's state machine, route, medics; the Ride over numbers (no three.js; tested)
   rideover.js        the Ride over screen (index.html #rideOver): stats, Ride again, Menu
   menuflow.js        the title screen's steps: order, Back / Next, friends, where it opens (no DOM; tested)
@@ -318,7 +322,7 @@ tests/
   passersby-harness.mjs       player, two friends and the trail traffic, headless
   adapt.test.mjs ambulance.test.mjs berms.test.mjs boardstyle.test.mjs buddy.test.mjs chatter.test.mjs idle.test.mjs
   docs.test.mjs fauna.test.mjs greatlake.test.mjs input.test.mjs jump.test.mjs
-  landmarks.test.mjs longsteep.test.mjs menuflow.test.mjs mountain.test.mjs passersby.test.mjs physics.test.mjs riderload.test.mjs
+  landmarks.test.mjs longsteep.test.mjs menuflow.test.mjs mountain.test.mjs padnav.test.mjs passersby.test.mjs physics.test.mjs riderload.test.mjs rumble.test.mjs
   places.test.mjs ragdoll.test.mjs redwood.test.mjs sidewinder-course.test.mjs sidewinder.test.mjs
   signs.test.mjs skills.test.mjs speedblur.test.mjs steepdrop.test.mjs timeofday.test.mjs tools.test.mjs world.test.mjs
 tools/
@@ -370,7 +374,7 @@ public/
 ## Rules that keep it working
 
 **Headless-testable core.** `util.js`, `controls.js`, `adapt.js`, `ambulance.js`, `world/land.js`, `world/fauna.js`, `world/passersby.js`, `rider/physics.js`, `rider/buddy.js`, `rider/idle.js`,
-`rider/dims.js`, `rider/ragdoll.js`, `world/lakeplan.js`, `world/sidewinder.js`, `world/skillplan.js`, `course.js`, `timeofday.js`, `boardstyle.js`, `menuflow.js`, `riderload.js` and `chatter.js` must not import three.js or touch the DOM. The
+`rider/dims.js`, `rider/ragdoll.js`, `world/lakeplan.js`, `world/sidewinder.js`, `world/skillplan.js`, `course.js`, `timeofday.js`, `boardstyle.js`, `menuflow.js`, `riderload.js`, `padnav.js`, `rumble.js` and `chatter.js` must not import three.js or touch the DOM. The
 tests and the autopilot depend on that.
 
 **One world function.** Physics, meshing and placement all sample `land.js`. Never give
@@ -565,6 +569,11 @@ Details: `docs/features/ambulance.md`.
 (the owner: "The ride should be at sunset time too".) Day (default, unchanged) or Sunset. `src/timeofday.js`, `env.js`, `post.js`; `tests/timeofday.test.mjs`.
 Must not break: the light is baked into shader text at boot, so a change reloads like a preset; judge the palette with post on (sky values are linear and dark on purpose).
 Details: `docs/features/time-of-day.md`.
+
+### Controller
+(the owner: "Make sure you can use a controller from the opening menu all the way through the game with haptic feedback".) Menus: a focus ring the D-pad / left stick / arrow keys move (A select, B back, LB RB steps, Y Workshop, Start ride); Redwood speed on the D-pad; rumble for events. `padnav.js`, `padui.js`, `rumble.js`, `input.js`; `tests/padnav.test.mjs`, `tests/rumble.test.mjs`, `tests/input.test.mjs`.
+Must not break: riding sticks unchanged (the right stick looks round only in the Workshop); every send is short and `stop()` runs on pause, crash end, disconnect, a hidden page; no rumble while cruising; the menus still fit with the hint bar.
+Details: `docs/features/controller.md`.
 
 ### Riding-straight motion
 (the owner: "The riders need a bit of animation when they are riding straight. If they are turning it is ok, but when i have a straight line we are all so stiff. Just a little bending of the knees and raising and lowering a bit of the elbows would work. Maybe even a head turn back towards the camera as if they were checking what is behind them. Like i do.") `rider/idle.js`; `tests/idle.test.mjs`.

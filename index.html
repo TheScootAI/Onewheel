@@ -206,6 +206,20 @@
       }
       @media (pointer: fine) { .keys.touch { display: none; } }
     </style>
+    <style id="controller">
+      /* A controller (or the arrow keys) in the menus (padui.js, docs/features/controller.md): the focus ring shows
+         only while one drives (body.navring; any tap or click clears it), the button hints only while a gamepad is
+         connected (body.gamepad). The hints share the build line, so the title screen still fits without scrolling. */
+      body.navring .nf { outline: 3px solid var(--accent); outline-offset: 3px; }
+      body.navring .wsGrid button.nf { outline-offset: 2px; }
+      .mtail { display: flex; justify-content: center; align-items: center; gap: 14px; min-width: 0; }
+      .padhints { display: none; margin: 0; gap: 12px; justify-content: center; font-size: 11px; line-height: 16px; color: var(--dim); white-space: nowrap; }
+      body.gamepad .padhints { display: flex; }
+      .padhints b { display: inline-block; min-width: 18px; margin-right: 4px; padding: 0 4px; border-radius: 4px; background: rgba(255, 255, 255, 0.14); border: 1px solid rgba(255, 255, 255, 0.25); color: var(--ink); font-weight: 650; text-align: center; line-height: 14px; }
+      @media (max-width: 560px) { body.gamepad #build { display: none; } .padhints { gap: 7px; font-size: 10px; } }
+      /* the Workshop's help line: the controller's buttons in place of "drag / pinch", even on a short landscape screen */
+      @media (max-height: 340px) and (min-aspect-ratio: 1/1) { body.gamepad #wsHint { display: block; } }
+    </style>
     <style id="rider-loading">
       /* A character on its way (main.js syncStart; docs/features/rider-loading.md): its chip carries a
          sweeping bar along the bottom and the rider's name pulses, while the board shows a stand-in. */
@@ -299,7 +313,7 @@
             <span class="easyonly">any thumb</span><span class="easyonly">left / right to steer, anywhere on the screen</span>
             <span>jump button</span><span>hold to load, let go as you hit a rock to bonk</span>
             <span class="easyonly">left edge</span><span class="easyonly">10, 15, 20 mph or STOP</span>
-            <span>gamepad</span><span><span class="adv">same two sticks</span><span class="easyonly">right stick steers</span> · A or RB jumps</span>
+            <span>gamepad</span><span><span class="adv">same two sticks</span><span class="easyonly">right stick steers, D-pad speed</span> · A or RB jumps · Start pauses</span>
           </div>
         </section>
         <section class="step" id="stepRide">
@@ -317,7 +331,7 @@
         <button class="go alt" id="nextBtn">Next</button>
         <button class="go" id="start">Let's ride!</button>
       </footer>
-      <p id="build"></p>
+      <div class="mtail"><p id="padHints" class="padhints"></p><p id="build"></p></div>
     </div>
 
     <!-- Ride over (rideover.js): a 30 mph+ nosedive brought the ambulance; the ride's numbers, then Ride again or Menu -->
@@ -326,6 +340,7 @@
       <p class="sub" id="roSub">A big nosedive. The paramedics have you.</p>
       <dl class="rostats" id="roStats"></dl>
       <div class="rofoot"><button class="go alt" id="roMenu">Menu</button><button class="go" id="roAgain">Ride again</button></div>
+      <p id="roHints" class="padhints"></p>
     </div>
 
     <div id="loading" class="overlay">
@@ -341,6 +356,18 @@
     <div id="fade"></div>
 
     <script>
+      // On a screen with Try again a controller can press it too: any fresh press of any button reloads
+      // (hud.js loadFailed calls this as well). The game's own code may be what failed to load, hence here.
+      function padRetry() {
+        if (window.__padRetry || !navigator.getGamepads) return;
+        let was = null;
+        window.__padRetry = setInterval(() => {
+          let down = false;
+          for (const g of navigator.getGamepads()) if (g && g.buttons.some((b) => b.pressed)) down = true;
+          if (was === false && down) location.reload();
+          was = down;
+        }, 150);
+      }
       // If the game code cannot be fetched, say so instead of sitting on the loading bar. Only an
       // unbuilt copy asks for /src/main.js: anything else is a download that failed (a dropped
       // connection, or the page caught mid-deploy), and trying again is the fix.
@@ -354,6 +381,7 @@
           else {
             document.getElementById('loadDetail').textContent = 'The game code did not download (' + src.replace(/\?.*/, '') + '). Check the connection and try again.';
             document.getElementById('retry').hidden = false;
+            padRetry();
           }
         },
         true,
