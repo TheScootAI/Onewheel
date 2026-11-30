@@ -5,7 +5,7 @@
 import { clamp, makeNoise2D, makeRng, hash2i, smoothstep } from '../util.js';
 import { SW_HALF, SW_CORE, SW_A, SW_P, SW_ZIG, SW_LINE, SW_DROP, sidewinderProfile, profileAt } from './sidewinder.js';
 import { skillSurface, skillDeckAt } from './skillplan.js'; // (a cycle: that file reads this one, at call time only)
-import { brushHold } from './brushplan.js'; // (likewise: a brush run keeps the tread to itself, see ordinary)
+import { brushHold, trailBrush } from './brushplan.js'; // (likewise: a brush run keeps the tread to itself, see ordinary)
 
 const SEED = 20261;
 const nA = makeNoise2D(SEED + 1);
@@ -1999,6 +1999,8 @@ function makeRutSec(k) {
     const q = longSlot(i);
     if (q) no.push([q.a - RUT_CLEAR, q.b + RUT_CLEAR]);
   }
+  // a brush run (brushplan.js, which never reads this: it is picked first) keeps its smooth tread and its approaches
+  for (const z of trailBrush(B - 2 * PLACE_PERIOD, B + 2 * PLACE_PERIOD)) no.push([z.a0 - RUT_CLEAR, z.b0 + RUT_CLEAR]);
   const prev = rutSecSlot(k - 1) || rutSecSlot(k - 2) || rutSecSlot(k - 3);
   const first = Math.max(RUT_START, prev ? prev.end + RUT_SPACING : -Infinity);
   // straight (no berm on it: those begin at bends tighter than 45 m) and on level ground
