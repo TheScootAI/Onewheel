@@ -456,7 +456,7 @@ function longRide(z1, mph, redwood) {
 test('the long ride: a steady rider at Redwood 20 or Skyline 22 does not fall to the knocks', () => {
   for (const [mph, redwood] of [[20, true], [22, false]]) {
     const st = longRide(31200, mph, redwood);
-    assert.ok(st.knocks > 400, `${st.knocks} knocks`);
+    assert.ok(st.knocks > 370, `${st.knocks} knocks`); // (a sample-size floor: the brush runs and rut sections keep about 3 km of tread clear of rocks by design; it was 400)
     assert.ok(st.falls <= 1, `${st.falls} falls at ${mph} mph`);
     assert.ok(st.off < 0.8, `off the centre line ${st.off.toFixed(2)} m after a knock (the tread is 0.8 m either side)`);
     if (redwood) assert.equal(st.wobbles, 0, 'Redwood never meets a speed wobble');

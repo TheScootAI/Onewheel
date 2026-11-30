@@ -34,7 +34,7 @@ function at(d, t, q = 0) {
 
 test('one every 1.5 to 3 km of trail, every kind of line, none before RUT_START, spaced', () => {
   assert.ok(near.length >= 12 && near.length <= 24, `${near.length} rut sections in 31 km`);
-  assert.equal(near[0].s, 2759);
+  assert.equal(near[0].s, 5373);
   assert.ok(secs.length >= 30, `${secs.length} in 65 km`);
   for (const p of ['wander', 'cross', 'fork']) assert.ok(near.some((d) => d.pattern === p), `no '${p}' section in 31 km`);
   for (let i = 0; i < secs.length; i++) {

@@ -24,7 +24,7 @@
 //            the lip, to one side of the tread, and stand there thinking about it (see _ponder)
 
 import { aimOffset, BoardSim, steerToward, trailAim, trailSpeed, V_ROLL } from './physics.js';
-import { nearestTrail, pumpCircuitAt, steepAhead, trailAhead, trailCurvature, trailDX, trailLength, trailX, waterAt } from '../world/land.js';
+import { nearestTrail, pumpCircuitAt, steepAhead, trailAhead, trailBridges, trailCurvature, trailDX, trailLength, trailX, waterAt } from '../world/land.js';
 import { skillNear } from '../world/skillplan.js';
 import { brushZone, brushStrength } from '../world/brushplan.js';
 import { clamp, makeRng, smoothstep, wrapAngle } from '../util.js';
@@ -106,6 +106,12 @@ export function sideAt(side, k) {
 const _b = { s: 0, d: 0 };
 const _p = { s: 0, d: 0 };
 const _w = { x: 0, z: 0 }; // where to wait while the player is in a pump circuit
+
+/** No bridge from just behind s to 40 m of trail ahead: somewhere a friend can pull over and stop (not out at the side of a deck, over the river). */
+function dryAhead(s) {
+  const e = trailAhead(s, 40);
+  return !trailBridges(s - 600, s + 600).some((b) => b.sB > s - 8 && b.sA < e);
+}
 
 export class Buddy {
   /** @param index 0 or 1: sets how far ahead and which side of the tread this buddy keeps */
@@ -277,8 +283,9 @@ export class Buddy {
           this.easeGap = this._pick(EASE_GAP);
         }
         if (this.oblivious && (gap < EASE_UNTIL || pv >= own)) this.oblivious = false;
-        if (this.waiting && !brushZone(_b.s)) {
-          // (not in a brush run: there is nowhere to pull over, so ride on out of it first)
+        if (this.waiting && !brushZone(_b.s) && dryAhead(_b.s)) {
+          // (not in a brush run: there is nowhere to pull over, so ride on out of it first; nor where
+          // it would roll to a stop on a bridge, out at the side over the river: past it first)
           this.state = 'wait';
           this.waitedAt = this.age;
         }
