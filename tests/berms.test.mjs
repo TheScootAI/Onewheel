@@ -332,6 +332,7 @@ test('a rider can carve the wall from entry to exit and ride out of the corner',
   for (const b of tight) {
     const sim = new BoardSim([], trailAhead(b.w0, -30));
     sim.obstacles = false;
+    sim.slowFalls = false; // (the run-up may cross a boulder garden: 9 m/s there is its own crash)
     sim.v = 9;
     const nt = {};
     let upEntry = 0;
