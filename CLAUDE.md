@@ -32,7 +32,7 @@ Read this file, then ONLY the docs for the job in hand. Feature write-ups are in
 | friends (`buddy.js`) / voices and chatter | `friends.md` / `voices.md` (then `docs/voices.md`, `voices` skill) |
 | day and sunset / the Workshop, board colours | `time-of-day.md` / `workshop.md` |
 | the title screen's steps (`menuflow.js`) / rider switching | `menu.md` / `rider-loading.md` |
-| speed numbers, pushback, TOP / BEST / sound / controls / goofy / the ambulance | `speed.md` / `sound.md` / `controls.md` / `goofy.md` / `ambulance.md` |
+| speed numbers, pushback, TOP / BEST / sound / controls / goofy / the ambulance / health | `speed.md` / `sound.md` / `controls.md` / `goofy.md` / `ambulance.md` / `health.md` |
 | how characters are built / motion on a straight | `characters.md` / `rider-motion.md` |
 
 Elsewhere in `docs/`: `rules.md` and `gotchas.md` (long versions of the rules below), `measurements.md`
@@ -65,7 +65,7 @@ Brief each subagent fully, because it knows nothing else. Keep the conversation,
 | Command | What it does |
 | --- | --- |
 | `npm run dev` | Vite dev server on :5173 |
-| `npm test` | Headless tests (physics, jumping, places, world, mountains, landmarks, berms and pump tracks, the Sidewinder, steep drops, long steeps, ruts, great lakes, wildlife, trail traffic, ragdoll, friends, voices, warning signs, input mapping, load shedding, board style, skills features, brush runs, time of day, the dev tools, the docs). About 2 minutes (measured 2026-11-29: 132 s; it was 15 s once). |
+| `npm test` | Headless tests (physics, jumping, places, world, mountains, landmarks, berms and pump tracks, the Sidewinder, steep drops, long steeps, ruts, great lakes, wildlife, trail traffic, ragdoll, friends, voices, warning signs, input mapping, load shedding, board style, skills features, brush runs, time of day, health, the dev tools, the docs). About 2 minutes (measured 2026-11-29: 132 s; it was 15 s once). |
 | `npm run build` | Production build into `dist/` (what GitHub Pages serves) |
 | `npm run build:artifact` | Build for the claude.ai artifact: body-only `dist/artifact.html` + `dist/artifact-files.json` |
 | `node tools/shot.cjs <url> <out.png> [waitMs] [w] [h] [js]` | Headless screenshot with software GL |
@@ -260,7 +260,8 @@ src/
   quality.js         detail presets; everything expensive scales from these
   input.js           keys, mouse, touch sticks, gamepad: one stick mapping (Input._sticks)
   controls.js        Redwood (Easy) mode: the throttle that holds a picked speed (no three.js; tested)
-  ambulance.js       a 30 mph+ nosedive: the ambulance's state machine, route, medics; the Ride over numbers (no three.js; tested)
+  ambulance.js       a 30 mph+ nosedive or no health left: the ambulance's state machine, route, medics; the Ride over numbers (no three.js; tested)
+  health.js          health per ride: each fall's damage by speed and cause, slow healing, the knockout (no three.js; tested)
   rideover.js        the Ride over screen (index.html #rideOver): stats, Ride again, Menu
   menuflow.js        the title screen's steps: order, Back / Next, friends, where it opens (no DOM; tested)
   riderload.js       rider switching: prefetch order, last pick wins, builds kept (no DOM; tested)
@@ -318,7 +319,7 @@ src/
 tests/
   helpers.mjs                 autopilot ride and shared helpers (plain Node)
   passersby-harness.mjs       player, two friends and the trail traffic, headless
-  adapt.test.mjs ambulance.test.mjs berms.test.mjs boardstyle.test.mjs brush.test.mjs buddy.test.mjs chatter.test.mjs idle.test.mjs
+  adapt.test.mjs ambulance.test.mjs berms.test.mjs health.test.mjs boardstyle.test.mjs brush.test.mjs buddy.test.mjs chatter.test.mjs idle.test.mjs
   docs.test.mjs fauna.test.mjs greatlake.test.mjs input.test.mjs jump.test.mjs
   landmarks.test.mjs longsteep.test.mjs menuflow.test.mjs mountain.test.mjs passersby.test.mjs physics.test.mjs riderload.test.mjs
   places.test.mjs ragdoll.test.mjs redwood.test.mjs ruts.test.mjs sidewinder-course.test.mjs sidewinder.test.mjs
@@ -371,7 +372,7 @@ public/
 
 ## Rules that keep it working
 
-**Headless-testable core.** `util.js`, `controls.js`, `adapt.js`, `ambulance.js`, `world/land.js`, `world/fauna.js`, `world/passersby.js`, `rider/physics.js`, `rider/buddy.js`, `rider/idle.js`,
+**Headless-testable core.** `util.js`, `controls.js`, `adapt.js`, `ambulance.js`, `health.js`, `world/land.js`, `world/fauna.js`, `world/passersby.js`, `rider/physics.js`, `rider/buddy.js`, `rider/idle.js`,
 `rider/dims.js`, `rider/ragdoll.js`, `world/lakeplan.js`, `world/sidewinder.js`, `world/skillplan.js`, `world/brushplan.js`, `course.js`, `timeofday.js`, `boardstyle.js`, `menuflow.js`, `riderload.js` and `chatter.js` must not import three.js or touch the DOM. The
 tests and the autopilot depend on that.
 
@@ -454,13 +455,8 @@ base) and complementary dither, LOD0 into LOD1 as LOD1 into the impostor: `docs/
 (half to all of its layer's), so the ground fills in as you approach; a single shared range made
 them sprout a few metres ahead, which the owner called disappointing.
 
-**Pop-in: never hard-cut what shows, and pick shadow casters by where their shadow falls.**
-Anything entering or leaving a drawn set must dither or thin across a band, with the CPU's set
-change outside it. A tree casts if its shadow can reach the disc where shadows are drawn
-(`castsInto` in `util.js`, `shadowPlan()` in `env.js`): at sunset that is 6.7 times its height
-up-sun, so casters are capped at `quality.shadowCap` and thin away over its last 30% in the
-depth pass. Measure with `tools/popmeter.cjs`, day AND sunset, Low AND High. Details:
-`docs/features/pop-in.md`.
+**Pop-in: never hard-cut what shows, and pick shadow casters by where their shadow falls**
+(`docs/features/pop-in.md`; measure with `tools/popmeter.cjs`, day AND sunset, Low AND High).
 
 **Sharpness is the last thing given up.** When frames are slow, `adapt.js` walks down a
 ladder: the speed edge blur, a little resolution (85%), then shafts, bloom and anti-aliasing
@@ -561,8 +557,13 @@ Details: `docs/features/brush.md`.
 
 ### The ambulance
 (the owner: "If you crash from a 30mph+ nosedive there should be an ambulance and the ride is over.") `src/ambulance.js`, `world/rescue.js`, `rideover.js`, `audio.js` `siren`, `main.js` state `'over'`; `tests/ambulance.test.mjs`.
-Must not break: only `nosedive` at |v| >= `AMBULANCE_V` (30 mph, the speed as the nose drops) sends it; other falls get up as before; `respawn()` refuses while `ambulance.holds`; it is stepped in `tick()` (so `__tf.ambulance.send()` + `__tf.run` play it out), is not solid, and costs nothing until sent.
+Must not break: only `nosedive` at |v| >= `AMBULANCE_V` (30 mph, the speed as the nose drops), or a fall that empties the health meter, sends it; other falls get up as before; `respawn()` refuses while `ambulance.holds`; it is stepped in `tick()` (so `__tf.ambulance.send()` + `__tf.run` play it out), is not solid, and costs nothing until sent.
 Details: `docs/features/ambulance.md`.
+
+### Health
+(the owner: "And i think we have a "health" meter. The more you fall the more damage you take. Falls at different speeds take more damage. And then the ambulance carts you off when you run out.") 100 per ride; a fall costs `damageFor(cause, speed)` (15 mph 18, 20 mph 24; a hard landing by its impact); healing ours: 1 per 15 s riding, from 15 s after a fall. `src/health.js`, `hud.js` meter, `main.js` `onCrash`; `tests/health.test.mjs`.
+Must not break: damage only in `onCrash`, the player's, while riding with no ambulance (the same gate as the dispatch: 0 always sends it, as reason `'health'`); a 30 mph+ nosedive is 100; whole points; 5 to 7 falls at 15 to 20 mph (the test); reset on a new ride, not on Resume; `?health=off`.
+Details: `docs/features/health.md`.
 
 ### Time of day
 (the owner: "The ride should be at sunset time too".) Day (default, unchanged) or Sunset. `src/timeofday.js`, `env.js`, `post.js`; `tests/timeofday.test.mjs`.
@@ -576,13 +577,7 @@ Details: `docs/features/rider-motion.md`.
 
 ## Performance budgets (measured in software, not on a GPU)
 
-Per-feature costs (with and without each group) are in `docs/measurements.md`; the old baseline
-and its history in `docs/rules.md`. The latest whole frame at `z=420` (time-of-day work): Low 179
-draw calls and 0.60M triangles. What blows the budget fastest: anything instanced around the camera
-without view culling, full meshes in the shadow map, alpha-tested foliage overdraw, instancing a
-scanned mesh over ~1,500 triangles by the hundred, post passes on the multisampled target. To
-measure, set `info.autoReset = false`, render, read, then render again with
-`renderer.shadowMap.autoUpdate = false` to split colour from shadow.
+Per-feature costs, the latest whole frame, what blows the budget fastest and how to measure: `docs/measurements.md`.
 
 ## What the three.js documentation says that matters here
 
@@ -596,14 +591,8 @@ be a rewrite) are in `docs/threejs.md`: read it before touching shadows, instanc
 - **claude.ai artifact** (what the owner plays while working):
   https://claude.ai/artifact/SiWtMoF7RhGQQYa3fYfs9R. It only serves certain file types:
   no `.glb` (rider characters ship as `.glb.wasm`), which is why geometry is JSON.
-- **GitHub Pages**: `.github/workflows/pages.yml` builds and deploys on every push to
-  `main`. Site: https://thescootai.github.io/Onewheel/ (Pages source must be "GitHub
-  Actions"). With the source set to "Deploy from a branch" Pages serves the unbuilt
-  repository: `/src/main.js` 404s and the page never leaves the loading screen. The inline
-  script in `index.html` catches that and shows "Could not load the game" with the fix. Any
-  other script that fails (a dropped connection, a page caught mid-deploy: the owner hit this
-  on an iPhone right after a deploy that had succeeded) gets "did not download" and a Try
-  again button instead: the Pages-settings advice was wrong for that case.
+- **GitHub Pages**: `.github/workflows/pages.yml` deploys every push to `main`:
+  https://thescootai.github.io/Onewheel/ (Pages source "GitHub Actions"; the load-failure screens: `docs/gotchas.md`).
 
 ## Gotchas learned the hard way
 
@@ -645,15 +634,9 @@ be a rewrite) are in `docs/threejs.md`: read it before touching shadows, instanc
   on CONNECT means the host is not on the list.
 - `playwright` is preinstalled globally and only resolves with `require`, hence
   `tools/shot.cjs` is CommonJS.
-- Instanced meshes here set `frustumCulled = false` and manage their own `count`; shadows come
-  from separate shadow-only instances raised in `onBeforeShadow`. Buffers are rebuilt when the
-  camera has turned or moved past a margin (`_viewMoved`): whatever rebuilds for another reason
-  must record the view it used. `tools/cullcheck.cjs` proves nothing on screen is missing
-  (details: `docs/gotchas.md`).
+- Instanced meshes manage their own culled `count` (`frustumCulled = false`): `docs/gotchas.md`, `tools/cullcheck.cjs`.
 - Title-screen picks are bound by their data attribute only (`button[data-q]`, `[data-r]`, `[data-f]`, ...): bound to
   every button, the preset handler saved "undefined" and reloaded the page whenever FPS was tapped.
 - Terrain tile attributes free their CPU arrays after upload (`onUpload`); don't read
   them back.
-- `prune()` does not remove disposed animations' samplers and keyframe accessors:
-  `tools/build_riders.mjs` disposes them itself (Michelle carried 1.4 MB of dead animation data
-  and Trooper 0.24 MB until it did; the two files went from 2.57 to 1.11 MB and 1.10 to 0.76 MB).
+- `prune()` leaves disposed animations' data: `tools/build_riders.mjs` disposes it (`docs/gotchas.md`).
