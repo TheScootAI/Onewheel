@@ -283,7 +283,7 @@ function makeSkill(k, prev, ordinal, counts) {
   for (const lm of trailLandmarks(B - 200, B + PLACE_PERIOD + 200)) if (lm.type === 'powerline') no.push([lm.s - 45, lm.s + 45]);
   for (const z of trailBrush(B - PLACE_PERIOD - 700, B + 2 * PLACE_PERIOD + 700)) no.push([z.a0 - 30, z.b0 + 30]); // a brush run has the tread to itself (brushplan.js)
   // so does a boulder garden or a trail split, and a ford with its sign (slowplan.js: picked before this, and never reads it)
-  for (const z of [...trailBoulders(B - PLACE_PERIOD - 300, B + 2 * PLACE_PERIOD + 300), ...trailSplits(B - PLACE_PERIOD - 300, B + 2 * PLACE_PERIOD + 300)]) no.push([z.a0 - 30, z.b0 + 30]);
+  for (const z of [...trailBoulders(B - PLACE_PERIOD - 300, B + 2 * PLACE_PERIOD + 300), ...trailSplits(B - PLACE_PERIOD - 300, B + 2 * PLACE_PERIOD + 300)]) no.push([z.a0 - 12, z.b0 + 12]);
   for (const f of trailFords(B - PLACE_PERIOD, B + 2 * PLACE_PERIOD)) no.push([f.s0 - f.half - 40, f.s0 + f.half + 30]);
   // The tread's own ledges, rocks and roots: the timber stands on the tread, so none of those
   // under it, nor on the way in or the landing (a kicker: see straight, below)

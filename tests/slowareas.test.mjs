@@ -16,7 +16,7 @@ import { trailBrush } from '../src/world/brushplan.js';
 import { blocked } from '../src/world/fauna.js';
 import {
   trailBoulders, trailSplits, trailFords, slowZone, slowHold, trailLane, corridorAt, boulderCollide, slabAt, splitShape, fordNear, SLOW_SPAN, SLOW_SPACING, SLOW_SIGN_LEAD,
-  BOULDER_LEN, BOULDER_HALF, BOULDER_GAP, BOULDER_R, SPLIT_LEN, SPLIT_TAPER, SPLIT_ISLAND, FORD_DEEP,
+  BOULDER_LEN, BOULDER_HALF, BOULDER_GAP, BOULDER_R, SPLIT_LEN, SPLIT_TAPER, SPLIT_ISLAND, FORD_DEEP, SLAB_PROUD,
 } from '../src/world/slowplan.js';
 import { autopilotSteer, autopilotThrottle, cruise, offLine, DT } from './helpers.mjs';
 import { world } from './passersby-harness.mjs';
@@ -180,8 +180,9 @@ test('a boulder garden always leaves a clear line at least 1 m wide, its boulder
     }
     assert.ok(narrowest >= 1.0, `${name(z)}: the clear line narrows to ${narrowest.toFixed(2)} m`);
     assert.ok(narrowest >= 2 * BOULDER_HALF - 0.1);
-    // and the boulders stand in the way of the centre line: a slalom, not a fence beside the trail
-    assert.ok(blocking > 8, `${name(z)}: the centre line is blocked at only ${blocking} samples`);
+    // and the boulders stand in the way of the centre line: a slalom, not a fence beside the trail (at least two of them across it)
+    const across = z.rocks.filter((q) => { const nt = nearestTrail(q.x, q.z, {}); return Math.abs(nt.d) < q.r - 0.15; });
+    assert.ok(across.length >= 2 && blocking >= 4, `${name(z)}: ${across.length} boulders across the centre line, blocking it at ${blocking} samples`);
   }
 });
 
@@ -230,7 +231,7 @@ test('a ford: shallow over the whole riffle, 6 to 14 flat slabs 0.9 to 1.6 m acr
     assert.ok(2 * f.half >= 8 && 2 * f.half <= 16);
     for (const q of f.slabs) {
       assert.ok(2 * q.b >= 0.9 - 1e-9 && 2 * q.b <= 1.6 + 1e-9, `${name(f)}: a slab ${(2 * q.b).toFixed(2)} m across`);
-      assert.ok(Math.abs(q.top - f.water - 0.04) < 1e-9);
+      assert.ok(Math.abs(q.top - f.water - SLAB_PROUD) < 1e-9);
     }
     // the line crosses: slabs along the whole bed, staggered either side
     const line = f.slabs.filter((q) => q.role === 'line');

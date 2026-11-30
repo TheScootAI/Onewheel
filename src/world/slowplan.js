@@ -38,7 +38,7 @@ import { trailBrush } from './brushplan.js';
 import { hash2i, makeRng, smoothstep } from '../util.js';
 
 const SEED = 51677;
-export const SLOW_START = 1500; // no garden or split before this (m of trail parameter)
+export const SLOW_START = 2400; // no garden or split before this (m of trail parameter): the first stretches stay plain (the tutorial, the first pump track, the stretches the oldest tests ride)
 const SLOW_GROUP = 4; // place slots per group
 export const SLOW_SPAN = SLOW_GROUP * 520; // m of trail parameter per group (PLACE_PERIOD slots: no top-level value may be read from land.js, the imports are a cycle; the test holds the two equal)
 export const SLOW_SPACING = 250; // m of trail parameter between the footprints of any two slow areas, at the least
@@ -77,7 +77,7 @@ export const FORD_LOW = 0.25; // m the water lies below the tread's level at a f
 export const FORD_DEEP = 0.08; // m of water over the gravel where the trail crosses (WADE_DEPTH is 0.22)
 export const FORD_BANK = 0.12; // the grade the tread eases down into the water at
 export const FORD_WIDE = [3, 6]; // m off the trail: the riffle and its gentle bank are whole to the first, the stream's own channel by the second
-export const SLAB_PROUD = 0.04; // m a slab's flat top stands above the water
+export const SLAB_PROUD = 0.08; // m a slab's flat top stands above the water
 const SLAB_EDGE = 0.25; // m over which a slab's rim rounds off to the bed
 
 function frame(s, out) {
@@ -306,9 +306,9 @@ function buildBoulders(g, site, rng) {
     }
   }
   // and a scatter further out, either side
-  const fill = Math.round(len / 7);
-  for (let i = 0, made = 0; i < fill * 6 && made < fill; i++) {
-    const r = BOULDER_R[0] * 0.8 + (BOULDER_R[1] - BOULDER_R[0] * 0.8) * rng() * rng();
+  const fill = Math.round(len / 3.5);
+  for (let i = 0, made = 0; i < fill * 8 && made < fill; i++) {
+    const r = BOULDER_R[0] * 0.8 + (BOULDER_R[1] - BOULDER_R[0] * 0.8) * rng();
     const t = 1 + rng() * (len - 2);
     const d = (rng() < 0.5 ? -1 : 1) * (1.4 + rng() * 1.3);
     if (tryRock(t, d, r, 'fill')) made++;
@@ -420,7 +420,7 @@ export function fordOf(p) {
     const dx = trailDX(s);
     const inv = 1 / Math.sqrt(1 + dx * dx);
     const yaw = Math.atan(dx) + (rng() - 0.5) * 0.5;
-    slabs.push({ type: 'slab', role, s, t, d, x: trailX(s) + inv * d, z: s - dx * inv * d, a, b, yaw, sin: Math.sin(yaw), cos: Math.cos(yaw), top, h: 0.12, seed: rng(), variant: rng() });
+    slabs.push({ type: 'slab', role, s, t, d, x: trailX(s) + inv * d, z: s - dx * inv * d, a, b, yaw, sin: Math.sin(yaw), cos: Math.cos(yaw), top, h: FORD_DEEP + SLAB_PROUD, seed: rng(), variant: rng() }); // (h: what it stands over the gravel, as a rock's height: physics.js _meet)
   };
   // the line: slab after slab across, staggered either side of the centre line, gaps of wet gravel between
   let side = rng() < 0.5 ? -1 : 1;

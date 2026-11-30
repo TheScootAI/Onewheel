@@ -722,7 +722,7 @@ export class GroundCover {
           if (b.x < x0 || b.x >= x0 + CELL || b.z < z0 || b.z >= z0 + CELL) continue;
           const k = Math.floor(((b.seed * 7.31) % 1) * V.rock);
           const size = this.rockSize[k];
-          const tall = b.r * (1.1 + 0.4 * ((b.seed * 3.7) % 1)) * (b.role === 'island' ? 0.7 : 1);
+          const tall = b.r * (1.3 + 0.5 * ((b.seed * 3.7) % 1)) * (b.role === 'island' ? 0.7 : 1);
           const sy = (tall + 0.25 * b.r) / size[1];
           s.set((2.1 * b.r) / size[0], sy, (2.1 * b.r) / size[2]);
           v.set(b.x, groundHeight(b.x, b.z) + tall - size[1] * sy, b.z);
@@ -737,9 +737,9 @@ export class GroundCover {
           if (q.x < x0 || q.x >= x0 + CELL || q.z < z0 || q.z >= z0 + CELL) continue;
           const k = Math.floor(q.variant * V.rock);
           const size = this.rockSize[k];
-          const sy = (q.top - groundHeight(q.x, q.z) + 0.12) / size[1];
+          const sy = (q.top - groundHeight(q.x, q.z) + 0.16) / size[1];
           s.set((2.1 * q.b) / size[0], sy, (2.1 * q.a) / size[2]);
-          v.set(q.x, q.top - size[1] * sy, q.z);
+          v.set(q.x, q.top + 0.04 - size[1] * sy, q.z); // (a scan's top is a dome: its crown a little over the flat the wheel rides, its shoulders under it)
           yawQ(q.yaw);
           put(`rock${k}`);
         }
