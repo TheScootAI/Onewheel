@@ -153,11 +153,20 @@ const SHADOW_FADE = [0.7, 0.95];
  * last 30% of that, see trees.js); `down` is the way shadows fall on the ground (unit
  * x, z) and `tanElev` the sun's slope, so a top h metres above the ground throws h / tanElev.
  */
+/**
+ * How far up-sun trees may cast (m): the preset's shadowCap, but no less than the time of day asks.
+ * At a sunset the crowns let light between the trees (TIME.crownShadow), so the ground is patched
+ * with sun, and a far caster thinning away at the cap moves the edge of a patch near the camera:
+ * on Low (cap 120 m) the pop-in meter went from 113 to 1573 px/m. With 150 m the trees that thin
+ * are those whose shadows fall short of the camera (docs/features/time-of-day.md, "Golden hour").
+ */
+export const casterCap = (quality) => Math.max(quality.shadowCap, TIME.casterCap);
+
 export function shadowPlan(quality) {
   const h = Math.hypot(sunDir.x, sunDir.z) || 1e-6;
   return {
     fade: SHADOW_FADE.map((f) => quality.shadowRadius * f),
-    cap: quality.shadowCap,
+    cap: casterCap(quality),
     down: [-sunDir.x / h, -sunDir.z / h],
     tanElev: sunDir.y / h,
   };
@@ -400,7 +409,7 @@ export class Environment {
     // up-sun, see shadowPlan) is behind its near plane, and sees down-sun past the shadow box.
     // The bias is a fraction of that depth range: scaled to keep it the same in metres as when
     // the range was 419 m, which is what it was tuned for.
-    this.sunDistance = quality.shadowCap + R + 40;
+    this.sunDistance = casterCap(quality) + R + 40;
     sh.camera.near = 1;
     sh.camera.far = this.sunDistance + 2 * R + 20;
     sh.bias = (TIME.shadowBias * 419) / (sh.camera.far - sh.camera.near);
@@ -430,7 +439,24 @@ export class Environment {
         mesh.frustumCulled = false;
         mesh.renderOrder = 1001 + (FAN_DIST.length - i); // after the sky, far sheet first
         mesh.name = 'sunfan';
-        mesh.userData.gain = FAN_GAIN[i];
+        // Where the sheet stops and how strong it is are functions of where the camera is and nothing
+        // else, worked out as it is drawn (no state, no easing: like a fade by distance in a shader,
+        // they cannot lag the camera or pop). The ground under the sheet is the highest of three
+        // points across it, so it fades out before it meets it. And the sheets belong to the forest:
+        // in the open (a meadow, a lookout, a lake shore) there is nothing to stand dark against them
+        // and the low sky is bright already, so most of the light goes.
+        const gain = FAN_GAIN[i];
+        const d = FAN_DIST[i];
+        mesh.onBeforeRender = (_r, _s, camera) => {
+          const u = mat.uniforms;
+          const cx = camera.position.x + sunFlat.x * d;
+          const cz = camera.position.z + sunFlat.z * d;
+          let base = groundHeight(cx, cz);
+          for (const k of [-0.8, 0.8]) base = Math.max(base, groundHeight(cx + sunSide.x * d * k, cz + sunSide.z * d * k));
+          u.uBase.value = base;
+          u.uGain.value = gain * (1 - FAN_OPEN * openness(camera.position.x, camera.position.z));
+          mat.uniformsNeedUpdate = true;
+        };
         scene.add(mesh);
         this.fans.push(mesh);
       }
@@ -493,23 +519,6 @@ export class Environment {
     this.sun.position.copy(v).addScaledVector(sunDir, this.sunDistance);
     shared.uEye.value.copy(camera.position);
     this.sun.target.updateMatrixWorld();
-    // sun fans: the ground under each sheet (the highest of three points across it), so it fades out before it meets it
-    for (const fan of this.fans) {
-      const u = fan.material.uniforms;
-      const d = u.uDist.value;
-      const cx = camera.position.x + sunFlat.x * d;
-      const cz = camera.position.z + sunFlat.z * d;
-      let base = groundHeight(cx, cz);
-      for (const k of [-0.8, 0.8]) base = Math.max(base, groundHeight(cx + sunSide.x * d * k, cz + sunSide.z * d * k));
-      u.uBase.value = snap ? base : damp(u.uBase.value, base, 6, dt);
-    }
-    // ... and they belong to the forest: in the open (a meadow, a lookout, a lake shore) there is nothing
-    // to stand dark against them and the low sky is bright already, so most of the sheet goes
-    if (this.fans.length) {
-      const open = 1 - FAN_OPEN * openness(camera.position.x, camera.position.z);
-      this.fanOpen = snap || this.fanOpen === undefined ? open : damp(this.fanOpen, open, 1.2, dt);
-      for (const fan of this.fans) fan.material.uniforms.uGain.value = fan.userData.gain * this.fanOpen;
-    }
     // motes: a constant size in metres, so in pixels it follows the drawing buffer's height and the lens
     if (this.motes) this.moteScale.value = (0.035 * this.renderer.getDrawingBufferSize(this._size).y) / (2 * Math.tan((camera.fov * Math.PI) / 360));
   }

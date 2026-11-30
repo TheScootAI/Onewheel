@@ -10,7 +10,7 @@ Code: `src/timeofday.js`, `env.js`, `post.js`; `tests/timeofday.test.mjs`.
 holds the old numbers (the test writes them out), every sunset-only line of GLSL is left out of
 the text rather than set to nothing, and a check of every compiled program's source and of the
 lights, fog and exposure at four views (meadow and great lake on High, the TV tower, Low) found
-day unchanged. **Sunset** is golden hour: the sun 8.5 degrees up at azimuth 35 (ahead and to the
+day unchanged. **Sunset** is golden hour: the sun 10 degrees up at azimuth 25 (it was 8.5 and 35 until "Golden hour" below; ahead and to the
 LEFT of a rider heading +z, so the ride heads into the glow), orange light (`sun`), blue-violet
 shade (`hemiSky`), a dusky mauve haze turning deep orange toward the sun (`fog`, `fogSun`, a
 wider and stronger `scatter` lobe), a deep blue zenith, an orange-rose band above the horizon
