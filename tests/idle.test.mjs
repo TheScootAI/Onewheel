@@ -98,9 +98,9 @@ test('smooth: no output jumps from one frame to the next, whatever the state doe
     if (t > 0) for (const k of OUT) worst[k] = Math.max(worst[k], Math.abs(m[k] - prev[k]) / F);
     for (const k of OUT) prev[k] = m[k];
   });
-  // per second: the hips at most ~0.25 m/s, the hands ~0.2 m/s, the head check's 0..1 at most ~5/s (a cut-short ease-out)
-  assert.ok(worst.hip < 0.3, `hip ${worst.hip} m/s`);
-  for (const k of ['elL', 'elR', 'foreL', 'foreR']) assert.ok(worst[k] < 0.25, `${k} ${worst[k]} m/s`);
+  // per second: the hips at most ~0.4 m/s, the hands ~0.3 m/s (both at their fastest while the gate fades), the head check's 0..1 at most ~5/s (a cut-short ease-out)
+  assert.ok(worst.hip < 0.45, `hip ${worst.hip} m/s`);
+  for (const k of ['elL', 'elR', 'foreL', 'foreR']) assert.ok(worst[k] < 0.35, `${k} ${worst[k]} m/s`);
   assert.ok(worst.look <= 3 / MOTION.FADE, `look ${worst.look} /s`); // (the gate and a cut-short check ease out together)
   assert.ok(worst.w <= 1.5 / MOTION.FADE + 0.05, `w ${worst.w} /s`);
 });

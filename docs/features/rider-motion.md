@@ -34,8 +34,8 @@ are untouched and add on top as before.
 
 | What | Value |
 | --- | --- |
-| knee bob | two sines, 0.47 and 0.71 Hz, per-rider phases; hip drop 0 to `BOB` 2.2 cm, 60% deeper at speed (3 to 11 m/s), + `BOB_ROUGH` 2 cm on rough tread |
-| elbows | lift / lower +-`EL` 3 cm (0.31 and 0.53 Hz), left and right out of phase; forearm sway +-`SWAY` 2 cm (0.23 Hz) |
+| knee bob | two sines, 0.47 and 0.71 Hz, per-rider phases; hip drop 0 to `BOB` 3.5 cm, 50% deeper at speed (3 to 11 m/s), + `BOB_ROUGH` 1.5 cm on rough tread (at most about 6.8 cm) |
+| elbows | lift / lower +-`EL` 4.5 cm (0.31 and 0.53 Hz), left and right out of phase; forearm sway +-`SWAY` 2 cm (0.23 Hz) |
 | standing still | everything at `STILL` 25% (so the title screen's rider barely moves); no head checks under `CHECK_V` 2 m/s |
 | head check | every `GAP` 6 to 14 s of steady riding (the first 3 to 11 s in); `IN` 0.45 s, `HOLD` 0.6 s, `OUT` 0.55 s |
 | where it looks | `HEAD_BACK` 0.95 rad past square across the board toward behind; at most `NECK` 1.45 rad from the chest; chest `TWIST` 0.22 rad (13 degrees) |
@@ -59,7 +59,11 @@ whippy for that sweep, so it is 0.45 s.
   faces the way behind, so the head turns the other way to it. For the player behind is where the chase
   camera is; friends ahead of the player look back toward the player.
 - Measured on the autopilot (tests/idle.test.mjs and a 5 minute harness ride): the layer is open
-  about 75 to 95% of a cruise, the head checks come 3 to 5 times a minute.
+  about 90 to 95% of a 5 m/s cruise and 65 to 75% at 8 m/s (more steering), friends 75 to 85%; the head
+  checks come 3 to 5 times a minute.
+- From the chase camera at 844 x 390 the rider is about 73 px tall and the bob moves the hips about
+  4 px, the elbows about 3.5 px (measured at 6 m/s): small on purpose ("a little"). The first tune
+  (2.2 cm / 3 cm) was 3 px and was raised once.
 
 ## Tests
 

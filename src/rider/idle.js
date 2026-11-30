@@ -31,11 +31,11 @@ export const MOTION = {
   STILL: 0.25, // standing still, everything is this fraction of its riding size
   // knee bob: two sines with incommensurate frequencies, so it never quite repeats
   BOB_HZ: [0.47, 0.71],
-  BOB: 0.022, // m of hip drop at its deepest, cruising
-  BOB_FAST: 0.6, // ... this much deeper at speed (smoothstep 3 to 11 m/s)
-  BOB_ROUGH: 0.02, // m more on rough tread (sim.rough 1)
+  BOB: 0.035, // m of hip drop at its deepest, cruising
+  BOB_FAST: 0.5, // ... this much deeper at speed (smoothstep 3 to 11 m/s)
+  BOB_ROUGH: 0.015, // m more on rough tread (sim.rough 1)
   EL_HZ: [0.31, 0.53],
-  EL: 0.03, // m the hands (and elbows) lift and lower
+  EL: 0.045, // m the hands (and elbows) lift and lower
   SWAY_HZ: 0.23,
   SWAY: 0.02, // m of fore / aft forearm sway
   // head checks
@@ -131,8 +131,7 @@ export class RiderMotion {
     // head check: idle -> in -> hold -> out -> idle; the gate closing cuts it short (out over FADE)
     const steady = target > 0.9;
     if (this.phase === 'idle') {
-      if (w > 0.95 && v > M.CHECK_V) this.next -= dt;
-      if (this.next <= 0) {
+      if (w > 0.95 && v > M.CHECK_V && (this.next -= dt) <= 0) {
         this.phase = 'in';
         this.checks++;
       }
