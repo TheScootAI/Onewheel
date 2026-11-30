@@ -842,7 +842,7 @@ export class Sound {
     const ctx = this.ctx;
     for (let i = 0; i < n; i++) {
       const at = t + ((i + 1) / (n + 1)) * Math.min(dt, 0.05);
-      const vol = clamp(0.05 + sp * 0.006, 0.05, 0.13) * (0.8 + Math.random() * 0.4);
+      const vol = clamp(0.14 + sp * 0.014, 0.14, 0.3) * (0.8 + Math.random() * 0.4); // (the owner: 'hardly heard it over the motor': about 9 dB up)
       const src = ctx.createBufferSource();
       src.buffer = this.noiseBuf;
       const f = ctx.createBiquadFilter();
@@ -851,7 +851,7 @@ export class Sound {
       f.Q.value = 1.1;
       const g = ctx.createGain();
       g.gain.setValueAtTime(vol, at);
-      g.gain.exponentialRampToValueAtTime(0.0001, at + 0.06);
+      g.gain.exponentialRampToValueAtTime(0.0001, at + 0.075);
       src.connect(f).connect(g).connect(this.master);
       src.start(at, Math.random() * 2, 0.08);
       const o = ctx.createOscillator();
@@ -859,7 +859,7 @@ export class Sound {
       o.frequency.setValueAtTime(150 + Math.random() * 40, at);
       o.frequency.exponentialRampToValueAtTime(70, at + 0.07);
       og.gain.setValueAtTime(vol * 0.9, at);
-      og.gain.exponentialRampToValueAtTime(0.0001, at + 0.09);
+      og.gain.exponentialRampToValueAtTime(0.0001, at + 0.11);
       o.connect(og).connect(this.master);
       o.start(at);
       o.stop(at + 0.1);
