@@ -4,6 +4,7 @@ import { redwoodInput, REDWOOD_CHOICES, REDWOOD_STOP } from './controls.js';
 import { Environment, installShaderPatches, shared } from './world/env.js';
 import { Terrain, makeTerrainMaterial, GROUND_LAYERS } from './world/terrain.js';
 import { trailAhead, trailDX, trailX, nearestTrail, placeAt, setCourse, PLACE_PERIOD } from './world/land.js';
+import { BOULDERS } from './world/slowplan.js';
 import { pickCourse, saveCourse } from './course.js';
 import { TIME, TIME_NAME, saveTime } from './timeofday.js';
 import { buildPrototypes, texturesReady } from './world/trees.js';
@@ -20,7 +21,7 @@ import { Traffic } from './world/traffic.js';
 import { Adaptive, makeLadder } from './adapt.js';
 import { Forest } from './world/forest.js';
 import { GroundCover, loadProps } from './world/groundcover.js';
-import { aimOffset, BoardSim, steerToward, trailAim, trailSpeed } from './rider/physics.js';
+import { aimOffset, BoardSim, laneOffset, steerToward, trailAim, trailSpeed } from './rider/physics.js';
 import { makeBoard, poseBoard, setBoardColors } from './rider/board.js';
 import { GUARD_COLORS, GUARD_FALLBACK, STYLE_KEY, bumperColor, parseStyle, railColor, serialiseStyle } from './boardstyle.js';
 import { Workshop } from './workshop.js';
@@ -1015,7 +1016,7 @@ async function boot() {
     const aim = trailAim(_nt.s, sim.v); // look-ahead, in metres of trail
     const tz = trailAhead(_nt.s, aim);
     const dx = trailDX(tz);
-    const off = aimOffset(_nt.s, tz, sim.v, aim) / Math.sqrt(1 + dx * dx); // (outward in a bend, or it cuts the inside)
+    const off = (aimOffset(_nt.s, tz, sim.v, aim) + laneOffset(_nt.s, tz, sim.v, aim)) / Math.sqrt(1 + dx * dx); // (outward in a bend, or it cuts the inside; a boulder garden's corridor, a split's path: slowplan.js)
     autoInput.steer = steerToward(wrapAngle(Math.atan2(trailX(tz) + off - sim.x, tz - dx * off - sim.z) - sim.yaw));
     autoInput.thr = clamp((Math.min(target, trailSpeed(_nt.s)) - sim.v) * 0.7, -1, 0.85); // slow for a mountain's hairpins
     return autoInput;

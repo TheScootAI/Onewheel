@@ -1,6 +1,6 @@
 // Shared helpers for the headless tests: everything here runs in plain Node, with no
 // browser and no three.js, because physics / land / ragdoll / util are kept free of both.
-import { aimOffset, BoardSim, steerToward, trailAim, trailSpeed } from '../src/rider/physics.js';
+import { aimOffset, BoardSim, laneOffset, steerToward, trailAim, trailSpeed } from '../src/rider/physics.js';
 import { trailAhead, trailDX, trailX, nearestTrail, groundHeight } from '../src/world/land.js';
 import { wrapAngle } from '../src/util.js';
 import { redwoodInput } from '../src/controls.js';
@@ -14,9 +14,11 @@ export function autopilotSteer(sim) {
   const aim = trailAim(nt.s, sim.v); // look-ahead in metres of trail
   const tz = trailAhead(nt.s, aim);
   const dx = trailDX(tz);
-  const off = aimOffset(nt.s, tz, sim.v, aim) / Math.sqrt(1 + dx * dx); // (outward in a bend, or it cuts the inside)
+  const off = (aimOffset(nt.s, tz, sim.v, aim) + laneOffset(nt.s, tz, sim.v, aim, autopilotSteer.pick)) / Math.sqrt(1 + dx * dx); // (outward in a bend, or it cuts the inside; a boulder garden's corridor, a split's path)
   return steerToward(wrapAngle(Math.atan2(trailX(tz) + off - sim.x, tz - dx * off - sim.z) - sim.yaw));
 }
+
+autopilotSteer.pick = 1; // which path of a split it takes (slowplan.js trailLane: > 0 the +x one)
 
 /** ... and its throttle: whatever lean `thr` asks for, but never faster than the bends ahead allow (trailSpeed). */
 export function autopilotThrottle(sim, thr) {
