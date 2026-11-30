@@ -142,6 +142,10 @@ const PASSER_SOUNDS = {
 };
 
 const PLANK_PITCH = 0.42; // m between plank joints on a bridge deck (sound only)
+// A near miss (physics.js onNearMiss: a trunk, boulder or post passing within 0.9 m above 12 mph): a
+// short whoosh from that side. WHOOSH_VOL at 12 mph, rising to twice that by 25; tuned with
+// tools/soundlevel.cjs to sit a few dB over the riding mix, under the voices, never clipping.
+const WHOOSH_VOL = 0.05;
 
 export class Sound {
   constructor() {
@@ -485,7 +489,7 @@ export class Sound {
       this.beepArmed = false;
       this.beep();
     } else if (!sim.beep) this.beepArmed = true;
-    const level = sim.crashed ? 0 : clamp(sim.haptic || 0, 0, 1);
+    const level = sim.crashed ? 0 : clamp(Math.max(sim.haptic || 0, sim.speedWobble || 0), 0, 1); // (a speed wobble buzzes too: physics.js "Consequence")
     this.hapticLevel = level;
     const v = level > 0 ? 0.055 + 0.085 * level : 0;
     const b = this.buzz;
@@ -862,6 +866,37 @@ export class Sound {
     o.connect(og).connect(this.master);
     o.start(t);
     o.stop(t + dur + 0.05);
+  }
+  /**
+   * A near miss: band-passed noise swept down (the solid going by, a touch of Doppler), panned to its
+   * side (`pan` -1 left .. 1 right of the camera), louder and quicker the faster (`speed` m/s).
+   * Through the bed's bus, so it ducks under a spoken line. @returns whether it played
+   */
+  whoosh(speed, pan = 0) {
+    const ctx = this.ctx;
+    if (!ctx || ctx.state !== 'running' || this.paused || !this.noiseBuf) return false;
+    const fast = clamp((speed - 5.4) / (11.2 - 5.4), 0, 1);
+    const vol = WHOOSH_VOL * (1 + fast);
+    const dur = 0.42 - 0.14 * fast;
+    const t = ctx.currentTime + 0.01;
+    const src = ctx.createBufferSource();
+    src.buffer = this.noiseBuf;
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.Q.value = 1.4;
+    bp.frequency.setValueAtTime(2400 + 1200 * fast, t);
+    bp.frequency.exponentialRampToValueAtTime(700, t + dur);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol, t + dur * 0.35);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    const panner = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
+    if (panner) {
+      panner.pan.value = clamp(pan, -1, 1) * 0.85;
+      src.connect(bp).connect(g).connect(panner).connect(this.duckBus);
+    } else src.connect(bp).connect(g).connect(this.duckBus);
+    src.start(t, Math.random() * 2, dur + 0.05);
+    return true;
   }
   thump(impact) {
     if (impact > 0.8) this._burst(500, 0.18, clamp(impact * 0.02, 0.012, 0.15));

@@ -41,8 +41,9 @@ import { STEPS, nextStep, backStep, firstStep, toggleFriend, friendsText, startL
 
 const params = new URLSearchParams(location.search);
 const quality = pickQuality(params);
-// ?speedfx=1 (a trial, off by default; docs/features/speed-feel.md): more of the ferns and grass stand right beside the tread
-if (params.get('speedfx') === '1' || globalThis.__TF_SPEEDFX) quality.vergeBias = 0.45; // (the trial artifact's page sets __TF_SPEEDFX, since it has no query string)
+// More of the ferns and grass stand right beside the tread (the owner, of the trial: "That is better"; docs/features/speed-feel.md).
+// On by default; ?speedfx=0 turns it off for comparing (a page global __TF_SPEEDFX === 0 too; any other value leaves it on).
+quality.vergeBias = params.get('speedfx') === '0' || globalThis.__TF_SPEEDFX === 0 ? 0 : 0.45;
 const course = pickCourse(params); // the endless trail, or the Sidewinder downhill first (course.js)
 setCourse(course); // before anything samples the world
 const hud = new Hud();
@@ -504,6 +505,14 @@ async function boot() {
     sound.thump(impact);
     if (sim.airTime >= 0.45) hud.toast(`${sim.airTime.toFixed(1)} s air`);
     chatter.event({ type: 'air', who: 'player', airTime: sim.airTime }); // (a landing that crashes drops it again)
+  };
+  // Consequence (physics.js header; ?consequence=0 turns it off): a speed wobble's start and save, and a near miss
+  if (params.get('consequence') === '0') sim.consequence = false;
+  sim.onWobble = (phase) => hud.toast(phase === 'start' ? 'Wobble!' : 'Saved it', 900);
+  sim.onNearMiss = (speed, side, dx, dz) => {
+    const m = camera.matrixWorld.elements; // column 0: the camera's right
+    sound.whoosh(speed, dx * m[0] + dz * m[2]);
+    chatter.event({ type: 'nearMiss', who: 'player' });
   };
   // rode over a rock or root without jumping: a knock, not a crash
   sim.onBonk = (h) => {
@@ -1076,7 +1085,7 @@ async function boot() {
     present(simDt, restream); // (a changed view offset culls afresh: the culled sets only watch the camera move and turn)
     restream = false;
     sound.update(sim, simDt);
-    haptics(state === 'riding' && !sim.crashed ? sim.haptic : 0, dt);
+    haptics(state === 'riding' && !sim.crashed ? Math.max(sim.haptic, sim.speedWobble) : 0, dt);
   }
 
   // The haptic buzz felt, not only heard (see Sound._warn): the phone's vibration motor where the

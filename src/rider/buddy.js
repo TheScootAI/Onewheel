@@ -90,7 +90,8 @@ export class Buddy {
     this.phase = index * 2.4; // they carve a little, out of step with each other
     this.stand = index === 0 ? 2.6 : 4.2; // m from a fallen player to pull up at
     this.sim = new BoardSim(colliders, 0);
-    this.sim.obstacles = false; // friends float over the small stuff: it keeps the group together
+    this.sim.obstacles = false; // friends float over the small stuff: it keeps the group together (so no knock, wobble or speed wobble either: physics.js "Consequence")
+    this.sim.wobbleFalls = false; // (and should they ever meet one, never a speed wobble)
     this.follow = index === 0 ? 4 : 6; // m behind the player when following
     this.mustChase = false; // true from our own fall until we are back in front
     this.behindT = 0; // s spent following

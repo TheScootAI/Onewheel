@@ -216,7 +216,7 @@ export function poseBoard(board, sim) {
   // ... and the board sits on the surface: on a berm's wall it is banked with it (sim.bank, +
   // where the ground rises toward board +X, which rolls the deck the way a lean toward -X does)
   const bank = sim.bank || 0;
-  tilt.rotation.set(-sim.pitch, 0, bank - (sim.lean + bank) * 0.62, 'ZXY');
+  tilt.rotation.set(-sim.pitch, 0, bank - (sim.lean + (sim.wobbleRoll || 0) + bank) * 0.62, 'ZXY'); // (wobbleRoll: a knock's wobble, physics.js "Consequence")
   tilt.updateMatrix();
   wheel.rotation.x = sim.wheelAngle;
 }

@@ -324,10 +324,17 @@ export class Rider {
     const lower = { ankL: 1, ankR: 1, toeL: 1, toeR: 1, kneeL: 1, kneeR: 1, hipL: 1, hipR: 1, pelvis: 1 };
     let drop = 0;
     let pitch = 0;
+    let side = 0; // m/s toward board +X for the upper body (a speed wobble)
     if (cause === 'nosedive') {
       // the nose digs in: the feet stop with the board and the body goes over the front
       Object.assign(lower, { ankL: 0.12, ankR: 0.12, toeL: 0.12, toeR: 0.12, kneeL: 0.5, kneeR: 0.5, hipL: 0.82, hipR: 0.82, pelvis: 0.9 });
       pitch = 0.12;
+    } else if (cause === 'wobble') {
+      // a speed wobble (physics.js "Consequence"): the board goes out from under the rider at speed,
+      // the feet go with it and the body is thrown sideways, the way the last rock of the wobble went
+      Object.assign(lower, { ankL: 0.55, ankR: 0.55, toeL: 0.55, toeR: 0.55, kneeL: 0.75, kneeR: 0.75 });
+      side = Math.sign(sim.wobbleRoll || 1) * 1.6;
+      pitch = 0.05;
     } else if (cause === 'landing') {
       Object.assign(lower, { ankL: 0.7, ankR: 0.7, toeL: 0.7, toeR: 0.7 });
       drop = -3.2;
@@ -345,9 +352,10 @@ export class Rider {
       },
       (name, out) => {
         const k = (lower[name] ?? 1 + pitch) * sim.v;
-        out.x = sn * k + (Math.random() - 0.5) * 0.5;
+        const up = lower[name] === undefined ? side : 0; // (board +X is (cs, -sn))
+        out.x = sn * k + cs * up + (Math.random() - 0.5) * 0.5;
         out.y = vy0 + drop + (lower[name] === undefined ? -pitch * 4 : 0) + (Math.random() - 0.5) * 0.4;
-        out.z = cs * k + (Math.random() - 0.5) * 0.5;
+        out.z = cs * k - sn * up + (Math.random() - 0.5) * 0.5;
       },
     );
     this.fall.active = true;
@@ -390,7 +398,8 @@ export class Rider {
   _pose(sim, dt) {
     if (!this.goofy) return this._solve(sim, dt);
     const m = this._ms;
-    m.lean = -sim.lean;
+    m.lean = -sim.lean - (sim.wobbleRoll || 0);
+    m.wobbleRoll = 0; // (folded into the mirrored lean)
     m.steer = -sim.steer;
     m.yawRate = -sim.yawRate;
     m.thr = sim.thr;
@@ -462,7 +471,7 @@ export class Rider {
     J.ankR.set(0.005, footY + D.ankleH, -PAD_Z).applyMatrix4(this.boardM);
 
     // --- body axes. `lean` tips the legs into the turn; the spine angulates back upright.
-    const lean = sim.lean;
+    const lean = sim.lean + (sim.wobbleRoll || 0); // (a knock's wobble rocks the rider and the deck, physics.js "Consequence"; the camera reads sim.lean alone)
     J.up.set(Math.sin(lean), Math.cos(lean), 0);
     // Hip joints start a full leg length above the ankles and the crouch bends the knees
     // from there. D.hip[1] is where the hip joints sit relative to the pelvis (negative =
