@@ -2023,7 +2023,7 @@ export function groundHeight(x, z, out) {
 // --- Things on the tread ------------------------------------------------------------
 // Rocks and root mats lying on the trail. They are far too small for the terrain mesh
 // (1 m vertices) so they are NOT part of groundHeight(): physics adds obstacleAt() on top
-// of it and groundcover.js places a scanned rock or root mat on each one. Both read the
+// of it and groundcover.js draws a scanned rock or bark roots on each one. Both read the
 // same list, so what you see is what the wheel hits.
 
 const OB_SEG = 7; // at most one obstacle per 7 m of trail

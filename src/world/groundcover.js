@@ -1,6 +1,6 @@
 // Understory detail near the camera. Photoscanned props from Poly Haven's pine-forest
-// collection (ferns, grass clumps, mossy rocks, stumps, a dead trunk, dry branches,
-// roots; see tools/build_props.mjs) plus light-weight grass and wildflower cards that
+// collection (ferns, grass clumps, mossy rocks, stumps, a dead trunk, dry branches; see
+// tools/build_props.mjs), lofted bark roots (rootGeometry) plus light-weight grass and wildflower cards that
 // carry the meadows out to the draw distance. Placement is deterministic per 12 m cell;
 // everything is instanced and shrinks into the ground at the edge of its draw range so
 // nothing pops.
@@ -407,6 +407,10 @@ const PROP_KINDS = {
   log: { meshes: ['log_a'], reach: [1.5, 110], cap: 160, shadow: true },
   branch: { meshes: ['branch_a', 'branch_b', 'branch_c'], reach: [0.7, 50], cap: 500 },
 };
+// A scan photographed in deep shade is too dark for this light: the dead trunk samples 3.5%
+// linear albedo (stumps and rocks 8%), and across the pale tread at a drop's lip it read as a
+// black line. Lifted towards the stumps.
+const ALBEDO_LIFT = { dead_tree_trunk: 1.9 };
 // (roots are not a scan any more: see rootGeometry; drawn as far as the old root mat was)
 const ROOT_REACH = [0.85, 60];
 
@@ -469,7 +473,11 @@ export class GroundCover {
       spec.meshes.forEach((name, i) => {
         const m = meshes[name];
         const key = m.material + (spec.plant ? ':plant' : '') + ':' + reach;
-        if (!built.has(key)) built.set(key, propMaterial(materials[m.material], range, !!spec.plant));
+        if (!built.has(key)) {
+          const mat = propMaterial(materials[m.material], range, !!spec.plant);
+          mat.color.setScalar(ALBEDO_LIFT[m.material] || 1);
+          built.set(key, mat);
+        }
         const cap = Math.round((spec.cap * (spec.plant ? this.q.coverDensity : 1)) / spec.meshes.length) + 8;
         this._addLayer(`${kind}${i}`, new Layer(m.geometry, built.get(key), cap, { castShadow: !!spec.shadow, colors: !!spec.plant }), reach);
       });
@@ -649,8 +657,8 @@ export class GroundCover {
         const z = z0 + rng() * CELL;
         nearestTrail(x, z, _nt);
         const ad = Math.abs(_nt.d);
-        // (this was `ad > 0.5`, and dirtDistance is from the centre line: half the old scanned
-        // mats lay on the tread, where the wheel did not feel them)
+        // (this was `ad > 0.5`, and dirtDistance is from the centre line: a scanned mat could
+        // lie on the tread, where the wheel did not feel it)
         if (ad > TRAIL_HALF_WIDTH + 0.3 && ad < 2.4 && dirtDistance(x, z, _nt) > TRAIL_HALF_WIDTH + 0.3) {
           // lying along the edge (the bundle is only ~0.5 m deep across it), so none reaches the
           // tread, where a root the wheel does not feel would break the two halves' agreement
@@ -662,8 +670,8 @@ export class GroundCover {
       }
 
       // Rocks and root mats ON the tread, exactly where land.js says the wheel meets them
-      // (obstacleAt). Each scan is stretched to the obstacle's footprint and sunk until its
-      // top is the obstacle's height. They are ridden over, so they are not in `solids`.
+      // (obstacleAt). A rock scan is stretched to the obstacle's footprint and sunk until its
+      // top is the obstacle's height; a root is rootGeometry, fitted the same way. They are ridden over, so they are not in `solids`.
       for (const o of trailObstacles(z0 - 2, z0 + CELL + 2)) {
         if (o.x < x0 || o.x >= x0 + CELL || o.z < z0 || o.z >= z0 + CELL) continue;
         if (o.type !== 'rock') {

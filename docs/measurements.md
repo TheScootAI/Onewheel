@@ -142,11 +142,11 @@ To measure: hide the feature's group, draw the same frame again, compare `render
 - The owner: "And these models need to be better. It just looks like poop on the ground. Just a log
   would be better than this." The thing was the scanned root mat (Poly Haven `pine_roots_a`) drawn on
   every root obstacle (`land.js` `trailObstacles`, type `root`, e.g. s 25.8). Lighting was fine (with a
-  white albedo it lit brightly, sun and shade): the scan's texture, as its UVs sample it, averages 2.1%
+  white albedo the same mat lit brightly in sun; not tried in shade): the scan's texture, as its UVs sample it, averages 2.1%
   linear albedo (the dead trunk 3.5%, stumps and rocks 8%) against a pale tread, so a flat, hard-edged
   mat of damp black forest floor sat on dry dirt. Also, the decorative "roots at the edge of the tread"
-  used `dirtDistance > 0.5`, which is measured from the centre line, so many lay on the tread
-  where the wheel did not feel them; they now keep 0.3 m off it and lie along the edge.
+  needed only `dirtDistance > 0.5`, which is measured from the centre line (the tread's half width is
+  0.8), so their centres could lie on the tread where the wheel did not feel them (one did at s 101.6); they now keep 0.3 m off it and lie along the edge.
 - Now `groundcover.js` `rootGeometry()`: three lofted, tapering, half-sunk roots in the oak bark the
   trees already downloaded (no new file; `pine_roots_a` is no longer downloaded, though still in
   `props.json` until the props are rebuilt). The main one's top is `o.h` over the centre and follows
@@ -155,3 +155,6 @@ To measure: hide the feature's group, draw the same frame again, compare `render
 - Cost: 972 triangles a root instead of 2,598; same one draw call (High, z 20: 411 calls and 4.765M
   -> 4.762M triangles; Low 362 calls, 1.920M -> 1.917M), two fewer texture downloads (pine_roots_a
   col + nrm, 0.69 MB).
+- The dead trunk (`log_a`, the fallen logs and the logs on drop lips and steep-drop lips) gets its
+  albedo lifted 1.9 times (`ALBEDO_LIFT`): it sampled 3.5% and read as a black line across the tread.
+  A modest change in the screenshots; the scan stays.
