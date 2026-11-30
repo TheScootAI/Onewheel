@@ -454,13 +454,8 @@ base) and complementary dither, LOD0 into LOD1 as LOD1 into the impostor: `docs/
 (half to all of its layer's), so the ground fills in as you approach; a single shared range made
 them sprout a few metres ahead, which the owner called disappointing.
 
-**Pop-in: never hard-cut what shows, and pick shadow casters by where their shadow falls.**
-Anything entering or leaving a drawn set must dither or thin across a band, with the CPU's set
-change outside it. A tree casts if its shadow can reach the disc where shadows are drawn
-(`castsInto` in `util.js`, `shadowPlan()` in `env.js`): at sunset that is 6.7 times its height
-up-sun, so casters are capped at `quality.shadowCap` and thin away over its last 30% in the
-depth pass. Measure with `tools/popmeter.cjs`, day AND sunset, Low AND High. Details:
-`docs/features/pop-in.md`.
+**Pop-in: never hard-cut what shows, and pick shadow casters by where their shadow falls**
+(`docs/features/pop-in.md`; measure with `tools/popmeter.cjs`, day AND sunset, Low AND High).
 
 **Sharpness is the last thing given up.** When frames are slow, `adapt.js` walks down a
 ladder: the speed edge blur, a little resolution (85%), then shafts, bloom and anti-aliasing
@@ -576,13 +571,7 @@ Details: `docs/features/rider-motion.md`.
 
 ## Performance budgets (measured in software, not on a GPU)
 
-Per-feature costs (with and without each group) are in `docs/measurements.md`; the old baseline
-and its history in `docs/rules.md`. The latest whole frame at `z=420` (time-of-day work): Low 179
-draw calls and 0.60M triangles. What blows the budget fastest: anything instanced around the camera
-without view culling, full meshes in the shadow map, alpha-tested foliage overdraw, instancing a
-scanned mesh over ~1,500 triangles by the hundred, post passes on the multisampled target. To
-measure, set `info.autoReset = false`, render, read, then render again with
-`renderer.shadowMap.autoUpdate = false` to split colour from shadow.
+Per-feature costs, the latest whole frame, what blows the budget fastest and how to measure: `docs/measurements.md`.
 
 ## What the three.js documentation says that matters here
 
@@ -596,14 +585,8 @@ be a rewrite) are in `docs/threejs.md`: read it before touching shadows, instanc
 - **claude.ai artifact** (what the owner plays while working):
   https://claude.ai/artifact/SiWtMoF7RhGQQYa3fYfs9R. It only serves certain file types:
   no `.glb` (rider characters ship as `.glb.wasm`), which is why geometry is JSON.
-- **GitHub Pages**: `.github/workflows/pages.yml` builds and deploys on every push to
-  `main`. Site: https://thescootai.github.io/Onewheel/ (Pages source must be "GitHub
-  Actions"). With the source set to "Deploy from a branch" Pages serves the unbuilt
-  repository: `/src/main.js` 404s and the page never leaves the loading screen. The inline
-  script in `index.html` catches that and shows "Could not load the game" with the fix. Any
-  other script that fails (a dropped connection, a page caught mid-deploy: the owner hit this
-  on an iPhone right after a deploy that had succeeded) gets "did not download" and a Try
-  again button instead: the Pages-settings advice was wrong for that case.
+- **GitHub Pages**: `.github/workflows/pages.yml` deploys every push to `main`:
+  https://thescootai.github.io/Onewheel/ (Pages source "GitHub Actions"; the load-failure screens: `docs/gotchas.md`).
 
 ## Gotchas learned the hard way
 
@@ -645,15 +628,9 @@ be a rewrite) are in `docs/threejs.md`: read it before touching shadows, instanc
   on CONNECT means the host is not on the list.
 - `playwright` is preinstalled globally and only resolves with `require`, hence
   `tools/shot.cjs` is CommonJS.
-- Instanced meshes here set `frustumCulled = false` and manage their own `count`; shadows come
-  from separate shadow-only instances raised in `onBeforeShadow`. Buffers are rebuilt when the
-  camera has turned or moved past a margin (`_viewMoved`): whatever rebuilds for another reason
-  must record the view it used. `tools/cullcheck.cjs` proves nothing on screen is missing
-  (details: `docs/gotchas.md`).
+- Instanced meshes manage their own culled `count` (`frustumCulled = false`): `docs/gotchas.md`, `tools/cullcheck.cjs`.
 - Title-screen picks are bound by their data attribute only (`button[data-q]`, `[data-r]`, `[data-f]`, ...): bound to
   every button, the preset handler saved "undefined" and reloaded the page whenever FPS was tapped.
 - Terrain tile attributes free their CPU arrays after upload (`onUpload`); don't read
   them back.
-- `prune()` does not remove disposed animations' samplers and keyframe accessors:
-  `tools/build_riders.mjs` disposes them itself (Michelle carried 1.4 MB of dead animation data
-  and Trooper 0.24 MB until it did; the two files went from 2.57 to 1.11 MB and 1.10 to 0.76 MB).
+- `prune()` leaves disposed animations' data: `tools/build_riders.mjs` disposes it (`docs/gotchas.md`).
