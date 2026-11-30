@@ -32,6 +32,7 @@ Read this file, then ONLY the docs for the job in hand. Feature write-ups are in
 | day and sunset / the Workshop, board colours | `time-of-day.md` / `workshop.md` |
 | the title screen's steps (`menuflow.js`) / rider switching | `menu.md` / `rider-loading.md` |
 | speed numbers, pushback, TOP / BEST / sound / controls / goofy / the ambulance | `speed.md` / `sound.md` / `controls.md` / `goofy.md` / `ambulance.md` |
+| how characters are built / motion on a straight | `characters.md` / `rider-motion.md` |
 
 Elsewhere in `docs/`: `rules.md` and `gotchas.md` (long versions of the rules below), `measurements.md`
 (costs, ride figures), `threejs.md` (read before shadows, instancing, materials), `lessons.md` (history).
@@ -307,6 +308,7 @@ src/
     dims.js          board dimensions shared by physics and models
     board.js         board model + poseBoard(); rail guard and bumper colours
     rider.js         pose solver (IK), mannequin, goofy stance, hands joints to skin / ragdoll
+    idle.js          riding-straight motion: knee bob, elbows, head checks (no three.js; tested)
     skin.js          rigged character driven by the solved joints
     ragdoll.js       Verlet ragdoll for wipe-outs
     merge.js         collapses rigid parts into few draw calls
@@ -314,7 +316,7 @@ src/
 tests/
   helpers.mjs                 autopilot ride and shared helpers (plain Node)
   passersby-harness.mjs       player, two friends and the trail traffic, headless
-  adapt.test.mjs ambulance.test.mjs berms.test.mjs boardstyle.test.mjs buddy.test.mjs chatter.test.mjs
+  adapt.test.mjs ambulance.test.mjs berms.test.mjs boardstyle.test.mjs buddy.test.mjs chatter.test.mjs idle.test.mjs
   docs.test.mjs fauna.test.mjs greatlake.test.mjs input.test.mjs jump.test.mjs
   landmarks.test.mjs longsteep.test.mjs menuflow.test.mjs mountain.test.mjs passersby.test.mjs physics.test.mjs riderload.test.mjs
   places.test.mjs ragdoll.test.mjs redwood.test.mjs sidewinder-course.test.mjs sidewinder.test.mjs
@@ -367,7 +369,7 @@ public/
 
 ## Rules that keep it working
 
-**Headless-testable core.** `util.js`, `controls.js`, `adapt.js`, `ambulance.js`, `world/land.js`, `world/fauna.js`, `world/passersby.js`, `rider/physics.js`, `rider/buddy.js`,
+**Headless-testable core.** `util.js`, `controls.js`, `adapt.js`, `ambulance.js`, `world/land.js`, `world/fauna.js`, `world/passersby.js`, `rider/physics.js`, `rider/buddy.js`, `rider/idle.js`,
 `rider/dims.js`, `rider/ragdoll.js`, `world/lakeplan.js`, `world/sidewinder.js`, `world/skillplan.js`, `course.js`, `timeofday.js`, `boardstyle.js`, `menuflow.js`, `riderload.js` and `chatter.js` must not import three.js or touch the DOM. The
 tests and the autopilot depend on that.
 
@@ -563,6 +565,11 @@ Details: `docs/features/ambulance.md`.
 (the owner: "The ride should be at sunset time too".) Day (default, unchanged) or Sunset. `src/timeofday.js`, `env.js`, `post.js`; `tests/timeofday.test.mjs`.
 Must not break: the light is baked into shader text at boot, so a change reloads like a preset; judge the palette with post on (sky values are linear and dark on purpose).
 Details: `docs/features/time-of-day.md`.
+
+### Riding-straight motion
+(the owner: "The riders need a bit of animation when they are riding straight. If they are turning it is ok, but when i have a straight line we are all so stiff. Just a little bending of the knees and raising and lowering a bit of the elbows would work. Maybe even a head turn back towards the camera as if they were checking what is behind them. Like i do.") `rider/idle.js`; `tests/idle.test.mjs`.
+Must not break: visual only; hips only drop; off in turns, air, falls, preload.
+Details: `docs/features/rider-motion.md`.
 
 ## Performance budgets (measured in software, not on a GPU)
 

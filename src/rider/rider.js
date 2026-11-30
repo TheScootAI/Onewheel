@@ -12,6 +12,7 @@ import { WHEEL_R, PAD_TOP, PAD_Z } from './dims.js';
 import { clamp, damp, smoothstep } from '../util.js';
 import { Ragdoll, JOINTS } from './ragdoll.js';
 import { mergeStatic } from './merge.js';
+import { MOTION, RiderMotion } from './idle.js';
 
 // Proportions of the built-in mannequin. A rigged character (skin.js) brings its own,
 // in the same shape, so the pose solver works for either.
@@ -224,6 +225,10 @@ export class Rider {
     this.t = 0;
     this.armL = v();
     this.armR = v();
+    // riding straight: knee bob, elbows, now and then a look back (idle.js); motionScale 0 turns it off
+    this.motion = new RiderMotion(look.seed);
+    this.motionScale = 1;
+    this._mi = { v: 0, steer: 0, latAccel: 0, grounded: true, landing: 0, preload: 0, absorb: 0, jumpHeld: false, rough: 0, busy: false };
 
     // wipe-out state: the joints are handed to a ragdoll (see ragdoll.js)
     this.ragdoll = new Ragdoll();
@@ -361,6 +366,7 @@ export class Rider {
     );
     this.fall.active = true;
     this.fall.calm = 0;
+    this.motion.reset();
   }
 
   /**
@@ -373,12 +379,25 @@ export class Rider {
     this.boardM.copy(board.userData.tilt.matrix); // base frame -> foot pads (see poseBoard)
 
     if (this.fall.active) {
+      this.motion.reset();
       this.ragdoll.step(dt, colliders);
       this.fall.calm = this.ragdoll.energy < 0.06 ? this.fall.calm + dt : 0;
       this._jointsFromRagdoll();
     } else {
       this.root.position.set(sim.x, sim.y, sim.z);
       this.root.rotation.set(0, sim.yaw, 0);
+      const mi = this._mi;
+      mi.v = sim.v;
+      mi.steer = sim.steer;
+      mi.latAccel = sim.latAccel;
+      mi.grounded = sim.grounded;
+      mi.landing = sim.landing;
+      mi.preload = sim.preload;
+      mi.absorb = sim.absorb;
+      mi.jumpHeld = sim.jumpHeld;
+      mi.rough = sim.rough;
+      mi.busy = !!sim.crashed || this.rise > 0 || this.peer > 0 || this.peering > 0.05;
+      this.motion.step(dt, mi);
       this._pose(sim, dt);
       if (this.rise > 0) this._rise(dt);
     }
@@ -464,7 +483,9 @@ export class Rider {
     this.crouchV += (k * (loadTarget - this.crouch) - c * this.crouchV) * dt;
     this.crouch = clamp(this.crouch + this.crouchV * dt, 0, 0.36);
     const jitter = sim.rough * (Math.sin(t * 31) * 0.012 + Math.sin(t * 47.3) * 0.008);
-    const crouch = this.crouch + jitter;
+    const mo = this.motion;
+    const ms = this.motionScale;
+    const crouch = this.crouch + jitter + (mo.hip * ms) / 1.15; // the riding-straight knee bob lowers the hips only (idle.js)
 
     // --- feet on the pads
     const footY = PAD_TOP - WHEEL_R + 0.002;
@@ -493,8 +514,13 @@ export class Rider {
     // look where we're going, over the other shoulder when riding switch
     this.headLook = damp(this.headLook, sim.travelSign < 0 ? -1.15 : 1.22, 5, dt);
     facing(0.32 - sim.steer * 0.1, J.fP, J.rP);
-    facing(0.62 - sim.steer * 0.22 + sim.yawRate * 0.12, J.fC, J.rC);
-    facing(this.headLook + sim.yawRate * 0.25, J.fH);
+    // a head check (idle.js) swings the head round the chest's side to look behind, and twists the chest a little with it
+    const look = mo.look * ms;
+    const back = sim.travelSign < 0 ? -1 : 1; // behind is -Z riding forward, +Z riding switch
+    const chestB = 0.62 - sim.steer * 0.22 + sim.yawRate * 0.12 - back * MOTION.TWIST * look;
+    facing(chestB, J.fC, J.rC);
+    const headB = this.headLook + sim.yawRate * 0.25;
+    facing(headB + (clamp(-back * MOTION.HEAD_BACK, chestB - MOTION.NECK, chestB + MOTION.NECK) - headB) * look, J.fH);
 
     // spine direction
     const bend = 0.1 + crouch * 0.8 + speed * 0.007;
@@ -526,15 +552,17 @@ export class Rider {
     J.shR.copy(J.neck).addScaledVector(J.rC, D.sh[0]).addScaledVector(J.spine, D.sh[1]).addScaledVector(J.fC, D.sh[2]);
     const sway = Math.sin(t * 1.7) * 0.02;
     const lift = Math.min(0.2, speed * 0.012) + Math.abs(lean) * 0.35 + (sim.grounded ? 0 : 0.25) + sim.landing * 0.1;
-    J.tmp.copy(J.shL).addScaledVector(J.rC, -0.1 - lift * 0.6).addScaledVector(J.fC, 0.2).add(J.tmp2.set(0, -0.43 + lift * 0.8 + sway, 0.1 + sim.thr * 0.06));
+    const eL = mo.elL * ms;
+    const eR = mo.elR * ms;
+    J.tmp.copy(J.shL).addScaledVector(J.rC, -0.1 - lift * 0.6 - eL * 0.5).addScaledVector(J.fC, 0.2 + mo.foreL * ms).add(J.tmp2.set(0, -0.43 + lift * 0.8 + sway + eL, 0.1 + sim.thr * 0.06));
     this.armL.lerp(J.tmp, this.armL.lengthSq() === 0 ? 1 : 1 - Math.exp(-12 * dt));
-    J.tmp.copy(J.shR).addScaledVector(J.rC, 0.1 + lift * 0.6).addScaledVector(J.fC, 0.16).add(J.tmp2.set(0, -0.44 + lift * 0.8 - sway, -0.08 + sim.thr * 0.06));
+    J.tmp.copy(J.shR).addScaledVector(J.rC, 0.1 + lift * 0.6 + eR * 0.5).addScaledVector(J.fC, 0.16 + mo.foreR * ms).add(J.tmp2.set(0, -0.44 + lift * 0.8 - sway + eR, -0.08 + sim.thr * 0.06));
     this.armR.lerp(J.tmp, this.armR.lengthSq() === 0 ? 1 : 1 - Math.exp(-12 * dt));
     J.haL.copy(this.armL);
     J.haR.copy(this.armR);
-    J.pole.copy(J.fC).multiplyScalar(-0.6).add(J.tmp.set(0, -1, 0)).addScaledVector(J.rC, -0.5);
+    J.pole.copy(J.fC).multiplyScalar(-0.6).add(J.tmp.set(0, -1, 0)).addScaledVector(J.rC, -0.5 - eL * 4); // (a lifted elbow flares out a little)
     solveIK(J.shL, J.haL, D.upper, D.fore, J.pole, J.elL);
-    J.pole.copy(J.fC).multiplyScalar(-0.6).add(J.tmp.set(0, -1, 0)).addScaledVector(J.rC, 0.5);
+    J.pole.copy(J.fC).multiplyScalar(-0.6).add(J.tmp.set(0, -1, 0)).addScaledVector(J.rC, 0.5 + eR * 4);
     solveIK(J.shR, J.haR, D.upper, D.fore, J.pole, J.elR);
     // IK clamps reach; keep the hands on the end of the forearm
     for (const side of ['L', 'R']) {
@@ -656,5 +684,6 @@ export class Rider {
     this.armR.set(0, 0, 0);
     this.crouch = 0.08;
     this.crouchV = 0;
+    this.motion.reset();
   }
 }
