@@ -36,3 +36,13 @@ and the manual is in the three.js GitHub repo (`manual/en/*.html` at tag r180 vi
 - **WebGPURenderer** ignores `onBeforeCompile` and `ShaderChunk` edits: moving this project
   is a rewrite of every shader patch in TSL, not a switch.
 
+## renderer.info (moved from CLAUDE.md "Verifying changes")
+
+4. `renderer.info.autoReset` is off and `frame()` resets it once per frame, so the
+   frame-rate readout (F, or the FPS button in the pause menu) counts the whole frame.
+   In `__tf` scripts call `info.reset()` yourself before the frame you measure.
+
+## Where to read (moved from CLAUDE.md)
+
+threejs.org is not reachable here: read `node_modules/three` (our version) and `docs/threejs.md` before
+touching shadows, instancing or materials.

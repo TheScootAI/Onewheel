@@ -90,9 +90,10 @@ test('there is one every kilometre or so of trail, of every kind, the same howev
   const km = trailLength(0, FAR) / 1000;
   // (34 until the brush runs came: each has the tread to itself, and a slot with one in it found no other site;
   // 27 until the boulder gardens and trail splits came, which have it to themselves as well: 26 since, slowplan.js)
-  assert.ok(all.length >= 25 && all.length <= 44, `${all.length} features in ${km.toFixed(1)} km of trail`);
+  // (23 since the berms cover the whole curve, 2026-11-30: a skills feature keeps to a bermless plain)
+  assert.ok(all.length >= 22 && all.length <= 44, `${all.length} features in ${km.toFixed(1)} km of trail`);
   const each = km / all.length;
-  assert.ok(each > 0.95 && each < 1.75, `one every ${each.toFixed(2)} km of trail`);
+  assert.ok(each > 0.95 && each < 2.0, `one every ${each.toFixed(2)} km of trail`);
   for (const kind of SKILL_KINDS) assert.ok(byKind(kind).length >= 3, `only ${byKind(kind).length} of ${kind}`);
   // the first is the one the owner named first, early, and after the tutorial stretch
   assert.equal(all[0].kind, 'seesaw');
@@ -111,7 +112,8 @@ test('there is one every kilometre or so of trail, of every kind, the same howev
     prev = f;
   });
   // they come round in turn; where only the kind before will fit, it is that one again
-  assert.ok(twice <= 3, `${twice} times the same kind twice running`);
+  // (4 since the berms cover the whole curve, 2026-11-30: fewer bermless plains, so fewer kinds fit some slots)
+  assert.ok(twice <= 4, `${twice} times the same kind twice running`);
   assert.ok(longest < 4400, `${longest.toFixed(0)} m of trail without one`); // (3.6 km since they stand on the tread: a straight stretch with no rock, ledge or kicker is rarer than room beside one; 3.9 since the rut sections and the longer long steeps took some; 4.3 since a brush run took the straight between the cabin and the river at s 18267)
   // windows give the same records
   const part = trailSkills(9000, 14000);

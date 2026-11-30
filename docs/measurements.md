@@ -5,6 +5,15 @@ Moved out of `CLAUDE.md` (each feature there points here). All measured in softw
 the early whole-frame budget and the latest figures are in `CLAUDE.md`, "Performance budgets".
 To measure: hide the feature's group, draw the same frame again, compare `renderer.info`.
 
+## Measuring tools (moved from the CLAUDE.md Commands table)
+
+| Command | What it does |
+| --- | --- |
+| `node tools/soundlevel.cjs [url]` | With the dev server running: loudness, brightness, peak and crackle of the mix at five speeds, then each of the wildlife's sounds and the trail traffic's cues (`passers`) over the mix at 7 m/s. The only check on sound there is here |
+| `node tools/sidewinder_profile.mjs [--table]` | What the Sierra Sidewinder GPX says (length, grades, turns); `--table` prints the elevation table `src/world/sidewinder.js` carries |
+| `node tools/popmeter.cjs [q=high] [time=day] [z=180] [seconds=12] [shots]` | With the dev server running (`POPURL` if not on :5173): pop-in per metre ridden, by what caused it (shadow box, terrain, forest, forest shadow casters, ground cover, places and signs, animals). See `docs/features/pop-in.md` |
+| `node tools/cullcheck.cjs [preset] [z]` | With the dev server running: nothing on screen is missing from the culled instance buffers, and none is full |
+
 ## Sidewinder
 
 - **Cost** (Low, software GL, at 844 x 390). With two friends: trailhead 209 draw calls and

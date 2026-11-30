@@ -32,7 +32,7 @@ Read this file, then ONLY the docs for the job in hand. Feature write-ups are in
 | boulder gardens, trail splits, fords (`slowplan.js`) | `slowareas.md` |
 | friends (`buddy.js`) / voices and chatter | `friends.md` / `voices.md` (then `docs/voices.md`, `voices` skill) |
 | day and sunset / the Workshop, board colours | `time-of-day.md` / `workshop.md` |
-| the title screen's steps (`menuflow.js`) / rider switching | `menu.md` / `rider-loading.md` |
+| the title screen's steps (`menuflow.js`) / rider switching / Start at (`checkpoints.js`) | `menu.md` / `rider-loading.md` / `checkpoints.md` |
 | speed numbers, pushback, TOP / BEST / sound / controls / goofy / the ambulance / health | `speed.md` / `sound.md` / `controls.md` / `goofy.md` / `ambulance.md` / `health.md` |
 | how characters are built / motion on a straight | `characters.md` / `rider-motion.md` |
 | a controller in the menus, rumble / haptics | `controller.md` |
@@ -40,7 +40,7 @@ Read this file, then ONLY the docs for the job in hand. Feature write-ups are in
 **Open to-do from the owner: `docs/next.md`** (read it first).
 
 Elsewhere in `docs/`: `rules.md` and `gotchas.md` (long versions of the rules below), `measurements.md`
-(costs, ride figures), `threejs.md` (read before shadows, instancing, materials), `lessons.md` (history).
+(costs, ride figures), `threejs.md` (read before shadows, instancing, materials; threejs.org is not reachable: read `node_modules/three`), `lessons.md` (history).
 
 ## Quick facts
 
@@ -73,10 +73,7 @@ Brief each subagent fully, because it knows nothing else. Keep the conversation,
 | `npm run build` | Production build into `dist/` (what GitHub Pages serves) |
 | `npm run build:artifact` | Build for the claude.ai artifact: body-only `dist/artifact.html` + `dist/artifact-files.json` |
 | `node tools/shot.cjs <url> <out.png> [waitMs] [w] [h] [js]` | Headless screenshot with software GL |
-| `node tools/soundlevel.cjs [url]` | With the dev server running: loudness, brightness, peak and crackle of the mix at five speeds, then each of the wildlife's sounds and the trail traffic's cues (`passers`) over the mix at 7 m/s. The only check on sound there is here |
-| `node tools/sidewinder_profile.mjs [--table]` | What the Sierra Sidewinder GPX says (length, grades, turns); `--table` prints the elevation table `src/world/sidewinder.js` carries |
-| `node tools/popmeter.cjs [q=high] [time=day] [z=180] [seconds=12] [shots]` | With the dev server running (`POPURL` if not on :5173): pop-in per metre ridden, by what caused it (shadow box, terrain, forest, forest shadow casters, ground cover, places and signs, animals). See `docs/features/pop-in.md` |
-| `node tools/cullcheck.cjs [preset] [z]` | With the dev server running: nothing on screen is missing from the culled instance buffers, and none is full |
+| more | Sound levels, pop-in, culling, the Sidewinder GPX: the tool table in `docs/measurements.md` |
 | `node tools/testsum.mjs [pattern]` | The tests, a few lines out: failing files, test names, first error line (full log saved). Use it instead of reading `npm test` output |
 | `node tools/shotset.cjs '<views json>' --out DIR` | Many screenshots with one Vite + browser of its own (`playtest`) |
 | `node tools/where.mjs <kind>` | Count, spacing and first positions of a trail feature (`steep`, `pump`, `landmark`, `berm`, `skill`, any `trail*` export) |
@@ -238,9 +235,7 @@ edits to code the tests cover. A hook failure message is real: fix it, don't wor
    - **frame rate, audio, touch and gamepad cannot be verified here.** Say so.
 3. Check the console output `shot.cjs` prints: shader compile errors show up there and
    otherwise just render black or pink.
-4. `renderer.info.autoReset` is off and `frame()` resets it once per frame, so the
-   frame-rate readout (F, or the FPS button in the pause menu) counts the whole frame.
-   In `__tf` scripts call `info.reset()` yourself before the frame you measure.
+4. Frame counts in `__tf` scripts: `docs/threejs.md` ("renderer.info").
 
 ## Layout
 
@@ -262,6 +257,7 @@ src/
   health.js          health per ride: each fall's damage by speed and cause, slow healing, the knockout (no three.js; tested)
   rideover.js        the Ride over screen (index.html #rideOver): stats, Ride again, Menu
   menuflow.js        the title screen's steps: order, Back / Next, friends, where it opens (no DOM; tested)
+  checkpoints.js     Start at: each feature kind's n-th checkpoint, from the pickers (no three.js; tested)
   riderload.js       rider switching: prefetch order, last pick wins, builds kept (no DOM; tested)
   camera.js          chase camera (third person only), calm in a wipe-out
   hud.js             speed, battery, distance, TOP / BEST, toasts, subtitles
@@ -320,7 +316,7 @@ tests/
   passersby-harness.mjs       player, two friends and the trail traffic, headless
   adapt.test.mjs ambulance.test.mjs berms.test.mjs health.test.mjs boardstyle.test.mjs brush.test.mjs buddy.test.mjs chatter.test.mjs idle.test.mjs
   docs.test.mjs fauna.test.mjs greatlake.test.mjs input.test.mjs jump.test.mjs
-  landmarks.test.mjs longsteep.test.mjs menuflow.test.mjs mountain.test.mjs padnav.test.mjs passersby.test.mjs physics.test.mjs riderload.test.mjs rumble.test.mjs
+  landmarks.test.mjs longsteep.test.mjs menuflow.test.mjs checkpoints.test.mjs mountain.test.mjs padnav.test.mjs passersby.test.mjs physics.test.mjs riderload.test.mjs rumble.test.mjs
   places.test.mjs ragdoll.test.mjs redwood.test.mjs ruts.test.mjs sidewinder-course.test.mjs sidewinder.test.mjs
   signs.test.mjs skills.test.mjs slowareas.test.mjs speedblur.test.mjs steepdrop.test.mjs timeofday.test.mjs tools.test.mjs world.test.mjs
 tools/
@@ -500,8 +496,8 @@ Must not break: a landmark is a record like a place (pad, clearing, solids); whi
 Details: `docs/features/landmarks.md`.
 
 ### Berms, pump tracks and circuits
-(the owner: "Add a pump track section and some berms to ride up on corners", then a closed circuit to lap; berms raised at "a little higher".) `land.js` `trailBerms` / `trailPumps` / `pumpCircuitAt` / `dirtDistance`, `physics.js` bank and `PUMP`; `tests/berms.test.mjs`.
-Must not break: berm tables are built on a fixed grid from place records only (never call `bridgeOf` or anything that samples the ground while building); a wall grows over `BERM_RAMP` 9 m (`docs/lessons.md`) or it is a kicker; no berms on a mountain's hairpins; check every zone (`trailPumps(0, 31200)`).
+(the owner: "Add a pump track section and some berms to ride up on corners", then a closed circuit to lap; berms raised at "a little higher"; then "The berms still need to be a bit taller and they do not go through the curve far enough. You need to be able to ride the berm through and out of the corners": 0.75 to 1.21 m, full height from before the bend to after its exit.) `land.js` `trailBerms` / `trailPumps` / `pumpCircuitAt` / `dirtDistance`, `physics.js` bank and `PUMP`; `tests/berms.test.mjs`.
+Must not break: berm tables are built on a fixed grid from place records only (never call `bridgeOf` or anything that samples the ground while building); a wall grows over 9 m at least and no faster than `BERM_RATE` (`docs/lessons.md`) or it is a kicker; an S's two walls end where the trail really bends the other way (both stand in the crossover: `bermSide`); no berms on a mountain's hairpins; check every zone (`trailPumps(0, 31200)`).
 Details: `docs/features/berms-pump-tracks.md`.
 
 ### Steep drops
@@ -549,6 +545,11 @@ Details: `docs/features/pop-in.md`.
 Must not break: no scrolling at 390 x 664, 844 x 390, 874 x 292; 44 px targets; returning players open on step 4; paused, Resume on every step.
 Details: `docs/features/menu.md`.
 
+### Start at (checkpoints)
+(the owner: "I need a way to start at different checkpoints so i can test different areas. I did not even get to any ruts that time.") Settings step: Start, or ‹ kind › and Next (n-th one); `?start=ruts:2`, `?z=`. `src/checkpoints.js`, `main.js` `pickStart` / `resetTo`; `tests/checkpoints.test.mjs`.
+Must not break: places come from the pickers only (no ground sampling); start `LEAD` 80 m of trail before, slid back off skills, fords, steeps, ruts; never in localStorage (sessionStorage across a reload only); a pick is a fresh ride (health, TOP, distance from there).
+Details: `docs/features/checkpoints.md`.
+
 ### Brush runs
 (the owner: "We should have a section of trail that runs through bushes that are chest high. This happens. A longish section too so we feel lost in it. Hard to tell what is coming up and not a lot of room for error. Can just be smooth sailing through it through, no logs or rocks.") 200 to 300 m of trail between walls of bushes 1.2 to 1.6 m tall, leaves from 0.95 m off the centre line. `world/brushplan.js`, `forest.js` `_brushRun`, `physics.js` `BRUSH_*`; `tests/brush.test.mjs`.
 Must not break: the picker never samples the ground (a run holds the tread through `ordinary`); skills, posts, animals and traffic keep off it in their own files; within 0.7 m of the centre line it costs nothing.
@@ -583,15 +584,6 @@ Details: `docs/features/controller.md`.
 (the owner: "The riders need a bit of animation when they are riding straight. If they are turning it is ok, but when i have a straight line we are all so stiff. Just a little bending of the knees and raising and lowering a bit of the elbows would work. Maybe even a head turn back towards the camera as if they were checking what is behind them. Like i do.") `rider/idle.js`; `tests/idle.test.mjs`.
 Must not break: visual only; hips only drop; off in turns, air, falls, preload.
 Details: `docs/features/rider-motion.md`.
-
-## Performance budgets (measured in software, not on a GPU)
-
-Per-feature costs, the latest whole frame, what blows the budget fastest and how to measure: `docs/measurements.md`.
-
-## What the three.js documentation says that matters here
-
-threejs.org is not reachable here: read `node_modules/three` (our version) and `docs/threejs.md` before
-touching shadows, instancing or materials.
 
 ## Publishing targets
 

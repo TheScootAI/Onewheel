@@ -18,6 +18,27 @@ speed; `land.js` `trailBerms` / `bermStrength` / `trailPumps` / `pumpCircuitAt` 
   (`BERM_W`; the 0.97 m tallest is 26 degrees at the lip: the profile is 0.75 parabola + 0.25 smoothstep, so the crest is eased a little and a rider riding over it is not thrown; the pure parabola gave 1.2 to 1.8 m of air at 8 m/s at these heights (raised from 0.85 / 29.5 degrees at the owner's "a little higher")), 2.6 m down the back. `groundHeight` adds
   it, so the mesh, the physics and the plants have one shape; it also writes `out.q` (0 none,
   0..1 up the wall, 1..2 down the back) and `out.b` (its height here).
+- **Taller, and through the whole curve** (2026-11-30; the owner: "The berms still need to be a bit taller
+  and they do not go through the curve far enough. You need to be able to ride the berm through and out of
+  the corners"). Heights went up 25%: the ordinary trail 0.6-0.97 m to 0.75-1.21 m, a pump track's bends
+  0.98 to 1.22 m (the circuit's 1.0 m and a Sidewinder's 0.6 m are unchanged: pinned by measured lap times
+  and wipe-outs). The crest is eased more (0.6 parabola + 0.4 smoothstep, was 0.75 + 0.25), which keeps
+  the lip at 26 degrees: the old profile at 1.21 m was 31 and threw a rider 1.24 m off the top. The back
+  is 3.3 m (was 2.6), so `BERM_REACH` is 6.0 m. Along the trail the wall now stands at full height from
+  where the trail starts to bend (tighter than `BERM_EASE` 1/90 m, up to `BERM_EXT` 22 m before the tight
+  part, at least `BERM_LEAD` 2 m) to where it is straight again after it, and grows over `BERM_RAMP` 11 m
+  before that (never under 9 m, never faster than `BERM_RATE`, 0.97 m in 9 m: a 1.21 m wall takes 11.2 m)
+  and dies away as long after. Before, it was full height only from 6 m into the bend to 6 m before its
+  end. Measured over z 0 to 31200 (`trailBerms`): 165 to 155 berms (10 dropped were remnants of 5 to 43 cm
+  standing just before or after a bend whose own tight part had no room for a wall), mean height 0.75 to
+  0.99 m, full-height stretch 11.4 to 28.5 m per berm, wall 24 to 45 m long, 47% to 79% of the tight part at
+  full height (94% where nothing has the tread to itself within 12 m), 0.4 / 0.6 m before / after the
+  bend at full height to 5.7 / 5.8 m. A wall ends where the trail really bends the other way (an S) and
+  half way into the fade of a stretch that has the tread to itself (`bermAllowed`), with its full ramp
+  before that, never cut off by that stretch's quicker fade. Same-side walls overlapping take the taller
+  (max), and the table keeps the two sides apart (`bermSide(s, side)`; `bermStrength` is the +x wall less
+  the -x one), so in an S's nearly straight crossover both walls stand and a rider carves off one onto the
+  next. Skills features, which keep to bermless plains, went from 26 to 23 in z 0 to 31200.
 - **Which bends** (`bermHeightFor`): on the ordinary trail a real corner (25 degrees and more,
   tighter than 32 m): four in five of those under 24 m, a third of the wider ones, 0.6 to
   0.97 m high by tightness. In z 0 to 31200 (measured 2026-11-29): 180 berms, 121 on the

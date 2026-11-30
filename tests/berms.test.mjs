@@ -7,7 +7,7 @@ import { A_LAT_TRAIL, BANK_MAX, BoardSim, G, PUMP, V_PUSHBACK, steerToward, trai
 import { Buddy } from '../src/rider/buddy.js';
 import {
   BERM_REACH, BERM_START, CIRCUIT_LAP, SIGN_RADIUS, TRAIL_HALF_WIDTH,
-  bermStrength, cabinDistance, inLongSteep, circuitNearest, circuitPoint, dirtDistance, groundHeight, nearestTrail, pumpCircuitAt, pumpDistance, pumpParameter, pumpSigns, signCollide,
+  bermSide, bermStrength, cabinDistance, inLongSteep, circuitNearest, circuitPoint, dirtDistance, groundHeight, nearestTrail, pumpCircuitAt, pumpDistance, pumpParameter, pumpSigns, signCollide,
   surfaceHeight, trailAhead, trailBends, trailBerms, trailBridges, trailCurvature, trailDrops, trailDX, trailHeight, trailLandmarks, trailLength, trailObstacles, trailPlaces, trailPumps, trailSigns, trailX, treeDensity, tutorialSigns, waterAt,
 } from '../src/world/land.js';
 import { wrapAngle } from '../src/util.js';
@@ -36,12 +36,14 @@ const sample = { h: 0, d: 0, s: 0, q: 0, b: 0 };
 test('berms stand on a good share of the real corners, never on a mountain or before the tutorial is over', () => {
   // about one every 200 m of the ordinary trail, plus every bend of every pump track (a brush run has
   // the tread to itself: 13 fewer since they came, measured 2026-11-30)
-  assert.ok(plain.length >= 100 && plain.length <= 220, `${plain.length} berms on the ordinary trail in ${END} m`);
+  // (97 since the walls cover the whole curve, 2026-11-30: a bend whose own tight part has no room for a
+  // wall no longer keeps the remnant that stood just before or after it, 10 of 5 to 43 cm)
+  assert.ok(plain.length >= 90 && plain.length <= 220, `${plain.length} berms on the ordinary trail in ${END} m`);
   assert.ok(berms.length - plain.length >= 3 * pumps.length, `${berms.length - plain.length} berms on ${pumps.length} pump tracks`);
   for (const b of berms) {
     assert.ok(b.apex >= BERM_START, `a berm at ${b.apex}`);
     assert.ok(!onMountain(b.apex), `a berm on the mountain at ${b.apex}`);
-    assert.ok(b.height > 0.05 && b.height <= 1.0, `berm at ${b.apex}: ${b.height.toFixed(2)} m high`);
+    assert.ok(b.height > 0.05 && b.height <= 1.25, `berm at ${b.apex}: ${b.height.toFixed(2)} m high`);
     assert.ok(b.radius < 45, `berm at ${b.apex} on a ${b.radius.toFixed(0)} m bend`);
     if (!inPump(b.apex)) assert.ok(b.radius <= 32 && b.turn > 0.43, `berm at ${b.apex}: ${b.radius.toFixed(0)} m, ${(b.turn * 57.3).toFixed(0)} degrees`);
   }
@@ -57,8 +59,10 @@ test('berms stand on a good share of the real corners, never on a mountain or be
     }
     s += 2;
   }
-  // (0.6 before the long steeps: what bends there are just beyond one fade out with it)
-  assert.ok(tightWith / tight > 0.57 && tightWith / tight < 0.95, `${Math.round((100 * tightWith) / tight)}% of the trail tighter than 22 m is bermed`);
+  // (0.6 before the long steeps: what bends there are just beyond one fade out with it; 0.54 since a wall
+  // ends with a full-length ramp before a stretch that has the tread to itself, not cut off by that stretch's
+  // quicker fade, 2026-11-30)
+  assert.ok(tightWith / tight > 0.5 && tightWith / tight < 0.95, `${Math.round((100 * tightWith) / tight)}% of the trail tighter than 22 m is bermed`);
 });
 
 test('the list and the table are the same however they are asked for', () => {
@@ -81,8 +85,10 @@ test('a berm is on the outside of its bend, rises and falls with it, and never s
     const T = bermStrength(s);
     if (T === 0) continue;
     // the wall is on the side the trail turns away from
-    if (Math.abs(T) > 0.02) assert.ok(T * signed(s) < 0, `the berm at ${s} is on the inside of its bend`);
-    worst = Math.max(worst, Math.abs(bermStrength(s + 0.1) - T));
+    // (where it bends: in an S's nearly straight crossover, under 1/90, one wall is dying away as the next grows)
+    if (Math.abs(T) > 0.02 && Math.abs(signed(s)) > 1 / 90) assert.ok(T * signed(s) < 0, `the berm at ${s} is on the inside of its bend`);
+    // (each side's wall: in an S's crossover one dies away as the next grows, and both stand)
+    for (const side of [1, -1]) worst = Math.max(worst, Math.abs(bermSide(s + 0.1, side) - bermSide(s, side)));
   }
   assert.ok(worst < 0.03, `a berm's crest changes ${(worst * 100).toFixed(1)} cm in 0.1 m of s`);
   for (const b of berms.filter((x) => x.height > 0.3 && Math.abs(bermStrength(x.apex)) > 0.3).slice(0, 60)) {
@@ -106,7 +112,8 @@ test('a berm is on the outside of its bend, rises and falls with it, and never s
     }
     assert.ok(Math.abs(top - Math.abs(T)) < 0.03, `berm at ${b.apex}: ${top.toFixed(2)} m against ${Math.abs(T).toFixed(2)}`);
     assert.ok(steepest < BANK_MAX + 0.03, `berm at ${b.apex}: ${((Math.atan(steepest) * 180) / Math.PI).toFixed(0)} degrees`);
-    if (Math.abs(T) > 0.8) assert.ok(steepest > Math.tan((21 * Math.PI) / 180), `berm at ${b.apex}: only ${((Math.atan(steepest) * 180) / Math.PI).toFixed(0)} degrees at the lip`);
+    // (the tall ones: over 1 m since the walls went up 25% and their crest was eased to keep the lip at 26 degrees)
+    if (Math.abs(T) > 1.0) assert.ok(steepest > Math.tan((21 * Math.PI) / 180), `berm at ${b.apex}: only ${((Math.atan(steepest) * 180) / Math.PI).toFixed(0)} degrees at the lip`);
     // and along it, on the wall, the surface a wheel rides on never jumps (0.1 m of trail at a time)
     for (const d of [0.8, 1.6, 2.4]) {
       let last = null;
@@ -277,9 +284,77 @@ test('carving up the wall holds a bend at a speed the flat tread cannot', () => 
     }
     assert.equal(sim.crashed, false, `berm at ${b.apex}: ${sim.crashCause}`);
     assert.ok(wide < 2.7, `berm at ${b.apex}: went ${wide.toFixed(2)} m out, over the crest`);
-    if (most > A_LAT_TRAIL + 0.5) held++;
+    // carried: turning harder than the flat tread allows, or (since the walls begin before the bend, 2026-11-30:
+    // the rider is already 1.2 m up the wall where it starts, on a wider line that asks about the tyre's own 6)
+    // riding the wall beyond the tread's edge through the bend, under the crest
+    if (most > A_LAT_TRAIL + 0.5 || (wide > TRAIL_HALF_WIDTH + 0.3 && most > A_LAT_TRAIL - 0.5)) held++;
   }
   assert.ok(held >= tight.length - 1, `only ${held} of ${tight.length} bends were carried by their berm`);
+});
+
+// The owner: "The berms still need to be a bit taller and they do not go through the curve far enough. You
+// need to be able to ride the berm through and out of the corners." (2026-11-30)
+test('a wall covers the whole curve: full height from before the bend to after its exit', () => {
+  // (before: full height only from 6 m into the bend to 6 m before its end, 47% of the bend on average)
+  let n = 0;
+  let cover = 0;
+  let whole = 0;
+  let pre = 0;
+  let past = 0;
+  for (const b of plain) {
+    const H = b.height;
+    if (H < 1.0) continue; // (a lower wall is a wide bend's, or one cut short by a stretch that has the tread to itself)
+    n++;
+    let full = 0;
+    let len = 0;
+    for (let s = b.s0; s <= b.s1; s += 0.25, len++) if (bermSide(s, b.outside) > 0.95 * H) full++;
+    cover += full / len;
+    if (full / len > 0.97) whole++;
+    let s = b.s1;
+    while (bermSide(s, b.outside) > 0.95 * H) s += 0.25;
+    past += trailLength(b.s1, s);
+    s = b.s0;
+    while (bermSide(s, b.outside) > 0.95 * H) s -= 0.25;
+    pre += trailLength(s, b.s0);
+  }
+  assert.ok(n >= 50, `${n} tall berms`);
+  // (the rest: an S whose next bend is a few metres on, or a stretch with the tread to itself close by)
+  assert.ok(cover / n > 0.72, `${Math.round((100 * cover) / n)}% of a bend at full height on average (${whole} of ${n} through the whole bend)`);
+  assert.ok(whole / n > 0.4, `${whole} of ${n} stand full height through the whole bend`);
+  // (before: 0.4 and 0.6)
+  assert.ok(pre / n > 2.5 && past / n > 2.5, `full height ${(pre / n).toFixed(1)} m before the bend and ${(past / n).toFixed(1)} m after it on average`);
+});
+
+test('a rider can carve the wall from entry to exit and ride out of the corner', () => {
+  const tight = berms.filter((b) => !inPump(b.apex) && b.height > 1 && Math.abs(bermStrength(b.apex)) > 1 && smoothTread(b)).slice(0, 10);
+  assert.ok(tight.length >= 6, `${tight.length} tall berms on a smooth tread`);
+  let whole = 0;
+  for (const b of tight) {
+    const sim = new BoardSim([], trailAhead(b.w0, -30));
+    sim.obstacles = false;
+    sim.v = 9;
+    const nt = {};
+    let upEntry = 0;
+    let upExit = 0;
+    let air = 0;
+    while (sim.z < b.w1 + 10 && !sim.crashed) {
+      sim.step(DT, { thr: 0.4, steer: bermLineSteer(sim, 1.5) });
+      sim.v = Math.min(Math.max(sim.v, 8), 9);
+      nearestTrail(sim.x, sim.z, nt);
+      const out = nt.d * b.outside;
+      if (nt.s > b.s0 && nt.s < b.s0 + 3 && out > 0.9) upEntry++;
+      if (nt.s > b.s1 - 3 && nt.s < b.s1 && out > 0.9) upExit++;
+      if (!sim.grounded && bermSide(nt.s, b.outside) > 0.1) air += DT; // (on the wall: the tread before and after has kickers of its own)
+    }
+    assert.equal(sim.crashed, false, `berm at ${b.apex}: ${sim.crashCause}`);
+    // (where the wall stands full there: an S a few metres on ends it sooner)
+    const full = (s) => bermSide(s, b.outside) > 0.9 * b.height;
+    if (full(b.s0 + 1.5)) assert.ok(upEntry > 0, `berm at ${b.apex}: not up the wall at the entry`);
+    if (full(b.s1 - 1.5)) assert.ok(upExit > 0, `berm at ${b.apex}: not up the wall at the exit`);
+    if (full(b.s0 + 1.5) && full(b.s1 - 1.5)) whole++;
+    assert.ok(air < 0.15, `berm at ${b.apex}: ${air.toFixed(2)} s in the air`);
+  }
+  assert.ok(whole >= tight.length / 2, `${whole} of ${tight.length} ridden on the wall from entry to exit`);
 });
 
 test('riding over the top of a berm is a tumble down its back at worst, not a launch', () => {

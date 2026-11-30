@@ -86,6 +86,11 @@ them; a returning player opens on the last one, so riding is one tap; `?step=1..
    - **Detail**: Low, Medium, High, Ultra (High unless you pick another; Low turns off anti-aliasing,
      bloom, light shafts and ground parallax). If the device cannot hold the preset the game sheds
      load by itself, effects first and sharpness last, and remembers what worked.
+   - **Start at**: **Start** (the trailhead), or a checkpoint a little before a trail feature, to try
+     that part of the trail: ruts, a long steep, a steep drop, a berm, a pump track, a ford, boulders, a
+     trail split, a brush run, skills, a mountain, the Sidewinder, a great lake or a landmark (arrows pick
+     the kind, **Next** the next one along the trail; `?start=ruts` or `?start=ruts:2`, `?z=` metres). Not
+     remembered next visit: a new visit starts at the trailhead.
    - **Time**: **Day** or **Sunset** (golden hour through the trees: a low orange sun ahead and a
      little to the left, shafts of lit haze between the trunks, long shadow stripes with warm light
      between them across the trail, leaves glowing gold against the light, a rim of light on
@@ -172,7 +177,8 @@ with stairs up to its cab, three slowly turning **wind turbines** on an open hil
 fence, a wall or a pylon's leg and you are off.
 
 **Berms.** Many of the trail's real corners have a berm: a banked wall of packed dirt on the outside
-of the bend, up to 0.97 m high. Ride up it. The wall carries part of the turn, so you hold a line
+of the bend, up to 1.21 m high, standing from before the bend begins until the trail is straight
+again after it, so you can carve it from entry to exit. Ride up it. The wall carries part of the turn, so you hold a line
 and a speed there that the flat tread cannot, and if you drift wide it catches you.
 
 **Pump tracks.** After each mountain (the first about 1.9 km in) the trail runs through a pump

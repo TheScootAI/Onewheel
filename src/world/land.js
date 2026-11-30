@@ -3301,7 +3301,7 @@ export function openness(x, z) {
 // the distance to the nearest tread of either).
 const BERM_W = 2.7; // m from the centre line to the crest of the wall
 const BERM_IN = 0.3; // the wall begins this far to the inside of the centre line
-const BERM_BACK = 2.6; // m from the crest down the back to the ground
+const BERM_BACK = 3.3; // m from the crest down the back to the ground (2.6 until the walls went up 25%: a rider over the top fell further)
 export const BERM_REACH = BERM_W + BERM_BACK; // nothing of a berm is further than this from the centre line
 // m: the wall on every switchback of a Sidewinder. Lower than a pump track's 0.85: the ground beyond a
 // hairpin falls away down the hillside, and a rider who overshot one at 8 m/s was thrown 1.6 m up off a
@@ -3309,14 +3309,24 @@ export const BERM_REACH = BERM_W + BERM_BACK; // nothing of a berm is further th
 const SW_BERM = 0.6;
 export const BERM_START = 130; // no berm before this (the tutorial signs' stretch stays as it was)
 const BERM_K0 = 1 / 45; // a bend, for this purpose, is where the trail is tighter than 45 m
-// The wall grows over BERM_RAMP metres of trail, starting BERM_LEAD before the bend does, and
-// goes the same way after it. (It first rose with the curvature itself: a bend that tightens
-// in 5 m then raised its wall in 5 m, and at 10 m/s that is a kicker: boards flew off it.)
-const BERM_RAMP = 9;
-const BERM_LEAD = 3;
+// The wall covers the WHOLE curve (the owner: "they do not go through the curve far enough. You need
+// to be able to ride the berm through and out of the corners"): it stands at full height from where
+// the trail starts to bend (tighter than BERM_EASE, at most BERM_EXT before the tight part, and at
+// least BERM_LEAD before it) until it is straight again after the exit, and grows over BERM_RAMP
+// metres of trail before that and dies away over as many after. (It first rose with the curvature
+// itself: a bend that tightens in 5 m then raised its wall in 5 m, and at 10 m/s that is a kicker:
+// boards flew off it. Never under BERM_RAMP_MIN 9 m, nor steeper than BERM_RATE: when the walls went
+// up 25% the ramp went to 11 m and more, so a wall rises no faster along the trail than the old ones did.) A ramp never crosses the
+// point where the trail turns the other way: an S's two walls each end there, and do not eat each other.
+const BERM_RAMP = 11;
+const BERM_RAMP_MIN = 9;
+const BERM_RATE = 0.97 / 9; // m of wall per metre of trail at most: the old tallest wall over its 9 m ramp (a taller wall grows longer)
+const BERM_LEAD = 2;
+const BERM_EASE = 1 / 90; // m^-1: the trail is "straight again" below this curvature
+const BERM_EXT = 22; // m: the most the full-height wall reaches beyond the tight part, either end
 const BERM_STEP = 0.5;
 const BERM_CHUNK = 256; // m of the trail parameter per table
-const BERM_MARGIN = 120; // ...scanned this far beyond both ends, so a bend on a boundary is whole from either side
+const BERM_MARGIN = 160; // ...scanned this far beyond both ends, so a bend on a boundary is whole from either side
 const bermChunks = new Map();
 let _bq = 0;
 let _bh = 0;
@@ -3329,7 +3339,9 @@ function bermProfile(dOut) {
   }
   if (dOut <= BERM_W) {
     _bq = (dOut + BERM_IN) / (BERM_W + BERM_IN);
-    return _bq * _bq * (0.75 + 0.25 * (3 - 2 * _bq)); // (mostly a parabola, eased a little at the crest: the lip does not throw a rider)
+    // (mostly a parabola, eased at the crest: the lip does not throw a rider. 0.75 parabola + 0.25 smoothstep until the
+    // walls went up 25%: at 1.21 m that lip was 31 degrees and threw a rider 1.24 m; 0.6 + 0.4 keeps it at 26, as the old 0.97 m wall's)
+    return _bq * _bq * (0.6 + 0.4 * (3 - 2 * _bq));
   }
   const t = (dOut - BERM_W) / BERM_BACK;
   _bq = 1 + t;
@@ -3343,7 +3355,7 @@ function signedCurvature(s) {
 function bermHeightFor(i, k, turn) {
   const s = i * BERM_STEP;
   if (s < BERM_START) return 0;
-  if (pumpAt(s)) return 0.98; // every bend of a pump track
+  if (pumpAt(s)) return 1.22; // every bend of a pump track (0.98 until the owner's "The berms still need to be a bit taller")
   const zone = mountainAt(s);
   if (zone) return zone.sw && Math.abs(s - zone.s0) < SW_CORE ? SW_BERM : 0; // a mountain's tread is level across by rule (tests/mountain.test.mjs), hairpins included; a Sidewinder's switchbacks are all berms
   // The ordinary trail: a real corner (25 degrees and more) tighter than 32 m. Four in five of
@@ -3352,7 +3364,7 @@ function bermHeightFor(i, k, turn) {
   if (k < 1 / 32 || turn < 0.44) return 0;
   const chance = k > 1 / 24 ? 0.8 : 0.35;
   if (hash2i(i, 3391, SEED) / 4294967296 >= chance) return 0;
-  return 0.6 + 0.37 * smoothstep(1 / 32, 1 / 20, k);
+  return 0.75 + 0.46 * smoothstep(1 / 32, 1 / 20, k); // 0.75 to 1.21 m (0.6 to 0.97 until "a bit taller", 2026-11-30)
 }
 /** 0 where no berm may stand whatever the bend: beside water, at a cabin, on a lookout, by a pump track's circuit. */
 function bermAllowed(s) {
@@ -3384,8 +3396,13 @@ function makeBermChunk(c) {
     D[j] = BERM_STEP * Math.sqrt(1 + dx * dx);
   }
   const chunk = { T: new Float32Array(n + 1), bends: [] };
+  // each side's walls apart (+x, -x): where two bends the same way share a stretch the wall is the
+  // taller of the two there, never their sum; walls on opposite sides add as before
+  const P = new Float32Array(n + 1);
+  const N = new Float32Array(n + 1);
   const U = new Float32Array(count); // metres of trail from the start of the scan
   for (let q = 1; q < count; q++) U[q] = U[q - 1] + (D[q - 1] + D[q]) / 2;
+  const sAt = (q) => (i0 + q) * BERM_STEP;
   let j = 0;
   while (j < count) {
     if (Math.abs(K[j]) <= BERM_K0) {
@@ -3405,24 +3422,61 @@ function makeBermChunk(c) {
     if (j > 0 && e < count) {
       const k = Math.abs(K[peak]);
       const H = bermHeightFor(i0 + peak, k, turn);
-      if (H > 0) {
-        const u0 = U[j] - BERM_LEAD;
-        const u1 = U[e - 1] + BERM_LEAD;
+      if (H > 0 && bermAllowed(sAt(peak)) > 0.05) { // (not a wall left standing before a bend whose own stretch has none)
+        // the whole curve: back from the tight part while the trail still bends this way (and
+        // forward the same after it), to where it is straight again or BERM_EXT at most...
+        let a = j;
+        while (a > 0 && K[a - 1] * sg > BERM_EASE && U[j] - U[a - 1] <= BERM_EXT) a--;
+        let b = e - 1;
+        while (b < count - 1 && K[b + 1] * sg > BERM_EASE && U[b + 1] - U[e - 1] <= BERM_EXT) b++;
+        // ...and where the trail really bends the other way (an S): no part of this wall beyond that.
+        // Through the nearly straight crossover between them both walls stand, one each side (the
+        // table keeps the two sides apart), so a rider carves off one and onto the next.
+        const reach = BERM_EXT + BERM_RAMP + BERM_LEAD + 6;
+        let za = a;
+        while (za > 0 && K[za - 1] * sg > -BERM_EASE && U[a] - U[za - 1] <= reach) za--;
+        let zb = b;
+        while (zb < count - 1 && K[zb + 1] * sg > -BERM_EASE && U[zb + 1] - U[b] <= reach) zb++;
+        let lo = K[Math.max(0, za - 1)] * sg <= -BERM_EASE ? U[za] : -Infinity;
+        let hi = K[Math.min(count - 1, zb + 1)] * sg <= -BERM_EASE ? U[zb] : Infinity;
+        // ...nor into a stretch that has the tread to itself (a zone's own fade can be quicker than a
+        // wall may grow): the wall ends half way into its fade (half of what it is at the apex)
+        const half = 0.5 * bermAllowed(sAt(peak));
+        for (let q = peak; q >= za; q--) if (bermAllowed(sAt(q)) < half) { lo = Math.max(lo, U[q]); break; }
+        for (let q = peak; q <= zb; q++) if (bermAllowed(sAt(q)) < half) { hi = Math.min(hi, U[q]); break; }
+        let wA = Math.min(U[a], U[j] - BERM_LEAD); // full height from here...
+        let wB = Math.max(U[b], U[e - 1] + BERM_LEAD); // ...to here
+        const least = Math.max(BERM_RAMP_MIN, H / BERM_RATE);
+        const u0 = Math.max(wA - Math.max(BERM_RAMP, least), lo);
+        const u1 = Math.min(wB + Math.max(BERM_RAMP, least), hi);
+        wA = Math.max(wA, u0 + least); // (a short run-up: full height a little later, never a steeper rise)
+        wB = Math.min(wB, u1 - least);
         let top = 0;
-        for (let q = Math.max(0, j - 40); q < Math.min(count, e + 40); q++) {
+        let q0 = -1;
+        let q1 = -1;
+        for (let q = za; q <= zb; q++) {
           if (U[q] <= u0 || U[q] >= u1) continue;
           const t = q - m;
-          const v = H * smoothstep(0, BERM_RAMP, U[q] - u0) * smoothstep(0, BERM_RAMP, u1 - U[q]) * bermAllowed((i0 + q) * BERM_STEP);
-          // (added, not set: where an S turns the other way within a few metres the two walls' feet overlap)
-          if (t >= 0 && t <= n) chunk.T[t] += -sg * v; // a bend toward +x has its outside on the -x side
+          const v = H * smoothstep(u0, wA, U[q]) * smoothstep(u1, wB, U[q]) * bermAllowed(sAt(q));
+          if (v <= 0) continue;
+          if (q0 < 0) q0 = q;
+          q1 = q;
+          if (t >= 0 && t <= n) {
+            if (sg < 0) P[t] = Math.max(P[t], v); // a bend toward +x has its outside on the -x side
+            else N[t] = Math.max(N[t], v);
+          }
           top = Math.max(top, v);
         }
-        // +x is the rider's LEFT heading +z (physics.js), so a bend toward +x is a left-hander
-        if (peak - m >= 0 && peak - m < n && top > 0.05) chunk.bends.push({ s0: (i0 + j) * BERM_STEP, s1: (i0 + e - 1) * BERM_STEP, apex: (i0 + peak) * BERM_STEP, radius: 1 / k, turn, dir: sg > 0 ? 'left' : 'right', outside: -sg, height: top });
+        // +x is the rider's LEFT heading +z (physics.js), so a bend toward +x is a left-hander.
+        // s0 / s1: the tight part (tighter than 45 m); w0 / w1: where the wall begins and ends.
+        if (peak - m >= 0 && peak - m < n && top > 0.05) chunk.bends.push({ s0: sAt(j), s1: sAt(e - 1), apex: sAt(peak), radius: 1 / k, turn, dir: sg > 0 ? 'left' : 'right', outside: -sg, height: top, w0: sAt(q0), w1: sAt(q1) });
       }
     }
     j = e;
   }
+  for (let t = 0; t <= n; t++) chunk.T[t] = P[t] - N[t];
+  chunk.P = P;
+  chunk.N = N;
   return chunk;
 }
 function bermChunk(c) {
@@ -3434,7 +3488,19 @@ function bermChunk(c) {
   }
   return chunk;
 }
-/** The berm at trail parameter s: its height in metres, signed by the side its wall stands on (+: the +x side). */
+/** The wall on one side at trail parameter s (side +1: the +x side, -1: the -x side), metres; 0 if none. */
+export function bermSide(s, side) {
+  const c = Math.floor(s / BERM_CHUNK);
+  if (c < 0) return 0;
+  const W = side > 0 ? bermChunk(c).P : bermChunk(c).N;
+  const f = (s - c * BERM_CHUNK) / BERM_STEP;
+  const i = Math.min(Math.floor(f), W.length - 2);
+  return W[i] + (W[i + 1] - W[i]) * (f - i);
+}
+/**
+ * The berm at trail parameter s: its height in metres, signed by the side its wall stands on (+: the
+ * +x side). In an S's crossover, where a wall stands each side, the +x one less the -x one (bermSide has each).
+ */
 export function bermStrength(s) {
   const c = Math.floor(s / BERM_CHUNK);
   if (c < 0) return 0;
@@ -3443,12 +3509,26 @@ export function bermStrength(s) {
   const i = Math.min(Math.floor(f), T.length - 2);
   return T[i] + (T[i + 1] - T[i]) * (f - i);
 }
-/** Height of the berm at d metres from the centre line (nearestTrail's d) at parameter s. Leaves _bq, _bh. */
+/**
+ * Height of the berm at d metres from the centre line (nearestTrail's d) at parameter s: the wall on
+ * each side (both stand only in an S's crossover). Leaves _bq, _bh (of the taller of the two here).
+ */
 function bermAt(s, d) {
-  const T = bermStrength(s);
-  if (T === 0) return 0;
-  const y = Math.abs(T) * bermProfile(T > 0 ? d : -d);
-  if (y > 0) _bh = y;
+  const c = Math.floor(s / BERM_CHUNK);
+  if (c < 0) return 0;
+  const { P, N } = bermChunk(c);
+  const f = (s - c * BERM_CHUNK) / BERM_STEP;
+  const i = Math.min(Math.floor(f), P.length - 2);
+  const p = P[i] + (P[i + 1] - P[i]) * (f - i);
+  const m = N[i] + (N[i + 1] - N[i]) * (f - i);
+  if (p === 0 && m === 0) return 0;
+  const yp = p > 0 ? p * bermProfile(d) : 0;
+  const qp = p > 0 ? _bq : 0;
+  const ym = m > 0 ? m * bermProfile(-d) : 0;
+  const qm = m > 0 ? _bq : 0;
+  const y = yp + ym;
+  _bq = yp >= ym ? qp : qm;
+  if (y > 0) _bh = Math.max(yp, ym);
   else _bq = 0;
   return y;
 }
