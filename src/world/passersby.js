@@ -36,6 +36,7 @@
 import { cabinDistance, groundHeight, landmarkDistance, landmarkOpen, nearestTrail, pumpCircuitAt, steepAhead, trailLongSteeps, trailPumps, trailSteepDrops, placeAt, PLACE_PERIOD, signDistance, surfaceHeight, trailAhead, trailBridges, trailCurvature, trailDX, trailHeight, trailLength, trailX, waterAt } from './land.js';
 import { RIDER_SPACE } from '../rider/buddy.js';
 import { skillDistance, skillTimber } from './skillplan.js';
+import { brushZone, brushStrength } from './brushplan.js';
 import { clamp, damp, hash2i, makeRng, smoothstep, wrapAngle } from '../util.js';
 import { PASSER_VOICE } from '../chatter.js';
 
@@ -263,6 +264,7 @@ export function postAt(k) {
 }
 function postSpotOk(s, d, clear = 0) {
   if (onBridge(s, 25)) return false;
+  if (brushZone(s, 30)) return false; // nor in a brush run (brushplan.js): nobody stands in the bushes
   // not at a steep drop (its run-up, lip and face) nor at a pump track or its circuit
   if (trailSteepDrops(s - 60, s + 60).some((q) => s > q.s - 45 && s < q.end + 25)) return false;
   if (trailLongSteeps(s - 80, s + 60).some((q) => s > q.s - 55 && s < q.end + 30)) return false; // (nor at a long steep)
