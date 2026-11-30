@@ -167,7 +167,7 @@ function cross(d, v, ang, { q0 = -0.9, t0 = 12, sw = 1, dt = DT, sim = null } = 
   sim.onRut = (k) => r.kicks.push(k);
   for (let t = 0; t < 1.2 && !sim.crashed; t += dt) {
     sim.step(dt, { thr: cruise(v * sw)(sim), steer: 0, jump: false });
-    r.rock = Math.max(r.rock, Math.abs(sim.rock));
+    r.rock = Math.max(r.rock, Math.abs(sim.wobbleRoll));
   }
   r.max = Math.max(0, ...r.kicks);
   return r;

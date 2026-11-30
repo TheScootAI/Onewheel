@@ -49,3 +49,81 @@ test('bumper colour and names', () => {
   assert.equal(colorName('#FF7A1A'), 'Orange');
   assert.equal(colorName('#000001'), '');
 });
+
+// --- the board model itself (rider/board.js imports three.js; a stand-in canvas is enough for its textures)
+
+async function boards() {
+  globalThis.document ??= {
+    createElement: () => ({ width: 0, height: 0, getContext: () => ({ createImageData: (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }), putImageData() {} }) }),
+  };
+  const THREE = await import('three');
+  const { makeBoard, setBoardColors, setGuardColor } = await import('../src/rider/board.js');
+  const { WHEEL_R } = await import('../src/rider/dims.js');
+  const count = (b) => {
+    let tris = 0;
+    let meshes = 0;
+    b.traverse((o) => {
+      if (!o.isMesh) return;
+      meshes++;
+      const g = o.geometry;
+      tris += (g.index ? g.index.count : g.attributes.position.count) / 3;
+    });
+    return { meshes, tris };
+  };
+  const frameBox = (b) => {
+    const box = new THREE.Box3();
+    for (const m of b.userData.tilt.children) if (m.isMesh) box.expandByObject(m);
+    return box;
+  };
+  return { THREE, makeBoard, setBoardColors, setGuardColor, WHEEL_R, count, frameBox };
+}
+
+test('the Workshop hero board: the riding board unchanged, same outline, tyre within WHEEL_R, colours on both', async () => {
+  const { makeBoard, setBoardColors, setGuardColor, WHEEL_R, count, frameBox } = await boards();
+  const ride = makeBoard();
+  const t0 = performance.now();
+  const hero = makeBoard({ detail: 'hero' });
+  const ms = performance.now() - t0;
+  const r = count(ride);
+  const h = count(hero);
+  assert.deepEqual(r, { meshes: 8, tris: 7240 }, 'the riding board is exactly what it was');
+  assert.ok(h.tris >= 30000 && h.tris <= 80000, `hero triangles ${h.tris}`);
+  assert.ok(h.meshes <= 12, `hero meshes ${h.meshes}`);
+  // the same outline: the frame's box agrees within 2 mm on every side (small fittings stand a little prouder)
+  const a = frameBox(ride);
+  const b = frameBox(hero);
+  for (const k of ['x', 'y', 'z']) {
+    assert.ok(Math.abs(a.min[k] - b.min[k]) < 0.002, `min ${k}: ${a.min[k]} vs ${b.min[k]}`);
+    assert.ok(Math.abs(a.max[k] - b.max[k]) < 0.002, `max ${k}: ${a.max[k]} vs ${b.max[k]}`);
+  }
+  // no part of the hero wheel reaches past the tyre's radius (the lug tops are WHEEL_R on the crown)
+  let rmax = 0;
+  hero.userData.wheel.traverse((o) => {
+    if (!o.isMesh) return;
+    const p = o.geometry.attributes.position;
+    for (let i = 0; i < p.count; i++) rmax = Math.max(rmax, Math.hypot(p.getY(i), p.getZ(i)));
+  });
+  assert.ok(rmax <= WHEEL_R + 1e-6 && rmax > WHEEL_R - 0.0005, `hero tyre radius ${rmax}`);
+  // both colour hooks work on both boards
+  for (const board of [ride, hero]) {
+    setBoardColors(board, 0x123456, 0xabcdef);
+    assert.equal(board.userData.guardMat.color.getHex(), 0x123456);
+    assert.equal(board.userData.bumperMat.color.getHex(), 0xabcdef);
+    setGuardColor(board, 'bolt');
+    assert.equal(board.userData.guardMat.color.getHex(), GUARD_COLORS.bolt);
+  }
+  // the Workshop rests either board tail down on its bumper at about the same angle (0.357 rad measured
+  // with the riding board before the hero board existed)
+  const { restAngle } = await import('../src/workshop.js');
+  const t1 = performance.now();
+  const rr = restAngle(ride);
+  const rh = restAngle(hero);
+  const restMs = performance.now() - t1;
+  assert.equal(rr.touches, 'bumper');
+  assert.equal(rh.touches, 'bumper');
+  assert.ok(Math.abs(rr.angle - 0.3567) < 0.001, `riding board rests at ${rr.angle}`);
+  assert.ok(Math.abs(rh.angle - rr.angle) < 0.01, `hero board rests at ${rh.angle}`);
+  assert.ok(Math.abs(rh.gap) < 1e-6);
+  console.log(`# rest angles: ride ${rr.angle.toFixed(4)}, hero ${rh.angle.toFixed(4)} (${restMs.toFixed(0)} ms for both)`);
+  console.log(`# hero board:${h.meshes} meshes, ${h.tris} triangles, built in ${ms.toFixed(0)} ms (riding board ${r.meshes} / ${r.tris})`);
+});

@@ -121,7 +121,8 @@ test('streams and rivers cross the trail under a bridge that is flush with the t
 test('every bridge can be ridden at any speed; riding off its side ends in the water', () => {
   for (const br of BRIDGES.slice(0, 6)) {
     for (const speed of [4, 7, 10.5]) {
-      const r = ride({ start: br.sA - 60, seconds: 26, throttle: cruise(speed) });
+      // (at 10.5 m/s a glancing rock on the way in would start a speed wobble with the throttle held: physics.js "Consequence")
+      const r = ride({ start: br.sA - 60, seconds: 26, throttle: cruise(speed), wobbleFalls: false });
       assert.equal(r.crashedAt, null, `${br.place.type} at ${speed} m/s: ${r.sim.crashCause}`);
       const air = r.jumps.filter((j) => j.z > br.sA - 3 && j.z < br.sB + 8);
       assert.equal(air.length, 0, `${br.place.type} at ${speed} m/s left the ground on the bridge`);

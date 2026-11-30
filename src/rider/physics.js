@@ -23,9 +23,34 @@
 //     the deck's own (see `deck` in step),
 //   * water: the shallows drag, and riding in past WADE_DEPTH is a wipe-out ('water'),
 //   * ruts (a long steep's, a rut section's: land.js rutAt): their walls and floor hold a wheel that
-//     is left alone in its groove; crossing them at speed rocks the board, and hard, a wipe-out ('rut'):
-//     see "Ruts" below,
-//   * trunk collisions and wipe-outs.
+//     is left alone in its groove; crossing them at speed rocks the board (the knock's wobble, below),
+//     and hard, a wipe-out ('rut'): see "Ruts" below,
+//   * trunk collisions and wipe-outs,
+//   * consequence (see "Consequence" below): a knock costs more above 15 mph and wobbles the
+//     board; a glancing knock above 22 mph starts a speed wobble that throws a rider who keeps
+//     the throttle on; a solid passing close is a near miss (onNearMiss).
+//
+// Consequence (the owner, of the speed-feel review's list: "That is better and i think 7 is worth a
+// shot"; then "Hitting a rock on the side after 22mph would send you wobbling and if you don't release
+// or slow the throttle you just go down hard"). `consequence` false (main.js ?consequence=0) turns it
+// all off, and the ride is as it was. All of it is for an UNPREPARED hit (a 'knock': no timed bonk).
+//   * the knock: SCRUB per metre of height as always, and above V_KNOCK (15 mph) KNOCK_FAST more per
+//     metre of height per m/s over it (an 18 cm rock: 13% at 15 mph, 27% at 20, 42% at 25; nothing
+//     changes at or below 15). A glancing hit (`side`, below) pays only the base scrub.
+//   * the wobble: above V_KNOCK a knock rocks the board (wobbleRoll, a damped roll of the deck and the
+//     rider, WOB_HZ, gone in about half a second) and kicks the heading off the line (WOB_KICK, away
+//     from the side the rock was on), scaled by height and speed over V_KNOCK. It never throws a rider
+//     by itself; a steering error on top of it can put a sloppy rider into the trees.
+//   * the speed wobble: a glancing hit taken faster than V_PUSHBACK (22 mph) along the way of travel
+//     starts a growing oscillation (SW_HZ, from SW_A0) that grows while the rider keeps leaning toward
+//     the way of travel more than SW_EASE of full and the board stays over SW_SAVE_V; at SW_CRASH the
+//     rider goes down hard (cause 'wobble', 1.6 to 2.3 s after the hit: SW_A0_RANGE). Easing off (or slowing)
+//     saves it: from then it dies away in about half a second. `wobbleFalls` false (the friends) never
+//     starts one. `speedWobble` 0..1 is how close it is to throwing the rider (HUD, haptics).
+//   * "on its side": the wheel meets the obstacle more than a third of its half-extent across the way of
+//     travel from its centre (a root mat, which spans the tread, only on its outer third, where it tapers).
+//   * a near miss: a solid (any collider) passing within NEAR_R of the board's centre, faster than
+//     NEAR_V, fires onNearMiss(speed, side, dirX, dirZ) as it comes abeam, at most once per NEAR_COOL.
 //
 // Jumping. input.jump is the held state of the jump button; the RELEASE is the jump (the owner:
 // "When i bonk, it should be, hold down jump to preload (the rider goes lower and lower) and then
@@ -165,6 +190,29 @@ const STEP_MAX = 0.3; // m: the tallest step in the surface the wheel will climb
 const GRAZE = 1.2; // m/s into the side of a skills feature's timber below which the board slides along it
 const WADE_DEPTH = 0.22; // m of water the wheel can push through before the rider goes in
 const SCRUB = 0.7; // fraction of speed lost per metre of obstacle height ridden over unprepared
+// Consequence (see the header). Severity 1 is an 18 cm rock at 20 mph.
+export const V_KNOCK = 6.7056; // m/s (15 mph): above this a knock costs more and wobbles the board
+export const KNOCK_FAST = 0.36; // more of the speed lost per metre of height per m/s over V_KNOCK
+const KNOCK_CAP = 0.45; // the most a knock takes
+const WOB_REF_H = 0.18;
+const WOB_REF_V = 2.24; // m/s over V_KNOCK at severity 1 (20 mph)
+export const WOB_KICK = 0.035; // rad the heading is knocked off at severity 1 (half as much again on a glancing hit)
+export const WOB_ROLL = 0.16; // rad of roll at severity 1 ...
+const WOB_HZ = 2.6; // ... rocking this many times a second ...
+const WOB_TAU = 0.17; // ... dying away with this time constant (5% left after half a second)
+const WOB_YAW = 0.25; // rad/s of yaw rocking with it at severity 1
+export const SW_HZ = 5; // the speed wobble's frequency
+export const SW_A0 = 0.1; // rad of roll a speed wobble starts at (a glancing 18 cm rock at 22 mph; more the taller and the faster ...)
+export const SW_A0_RANGE = [0.07, 0.13]; // ... but within this: it throws a rider who holds on after 1.6 to 2.3 s, never sooner
+export const SW_GROW = 0.95; // 1/s it grows at while the throttle stays on
+export const SW_CRASH = 0.6; // rad of roll that throws the rider
+export const SW_EASE = 0.3; // lean toward the way of travel at or under this eases off and saves it
+export const SW_SAVE_V = 8.05; // m/s (18 mph): slowed below this it dies away too (not 22: the knock alone takes a glancing hit at 22 to 20)
+const SW_TAU = 0.15; // s: how fast a saved wobble dies away
+const SW_YAW = 1.5; // rad/s of yaw per rad of roll in a speed wobble (kept small: the chase camera aims along the heading)
+export const NEAR_R = 0.9; // m from the board's centre to a solid's surface that counts as a near miss
+export const NEAR_V = 5.4; // m/s (12 mph): slower than this it is not one
+export const NEAR_COOL = 6; // s between two
 // Banks. `cross` is the tangent of the surface's slope across the board, + where it rises toward
 // board +X. The tread's own dish (5 cm) and ordinary roughness are inside the dead band.
 const BANK_E = 0.3; // m either side of the wheel the cross slope is measured over
@@ -197,8 +245,9 @@ export const RUT_ALIGN = 3.5; // 1/s: how fast the floor of a groove turns a fre
 // (or the spoil at the edge) the climb is one crossing, scored when the crest is passed:
 //   kick = (speed across the groove's line, the most it was on the way up) * (height climbed) * smoothstep(RUT_SAFE, RUT_HARD, speed),
 // so it grows with speed, the crossing angle and the ridge, and is nothing below about 8 mph: slowing
-// down is the answer. A kick over RUT_KICK_MIN rocks the board and rider (`rock`, a damped roll added
-// to the lean, gone in about half a second), turns the nose RUT_YAW per unit back toward the groove's
+// down is the answer. A kick over RUT_KICK_MIN rocks the board and rider (the knock's wobble of
+// "Consequence": wobbleRoll, RUT_WOB of its severity per unit of kick, gone in about half a second;
+// toward the side the wheel was crossing to), turns the nose RUT_YAW per unit back toward the groove's
 // line and scrubs RUT_SCRUB of the speed per unit. One kick over RUT_BAIL, or kicks piling up past
 // RUT_STACK (they fade at RUT_DECAY per second), throws the rider: a wipe-out, cause 'rut'. At RUT_BAIL
 // on a 12 cm ridge that is about 18 degrees across at 12 mph, 13 at 15 mph, 10 at 20 mph; at 10 mph it
@@ -210,11 +259,9 @@ export const RUT_KICK_MIN = 0.02; // m^2/s: smaller crossings are not felt
 export const RUT_BAIL = 0.2; // one crossing this hard throws the rider
 export const RUT_STACK = 0.32; // ... and so do kicks piling up to this
 const RUT_DECAY = 2.2; // 1/s: how fast the pile goes down
-const RUT_ROCK = 14; // rad/s of roll rate per unit of kick (a 0.15 kick rocks the rider about 6 degrees)
+const RUT_WOB = 4.3; // severity of the wobble per unit of kick (a 0.15 kick rocks the board and rider about 6 degrees)
 const RUT_YAW = 0.5; // rad per unit of kick the nose is turned back toward the groove's line
 const RUT_SCRUB = 0.5; // share of the speed lost per unit of kick
-const ROCK_W = 13; // rad/s: the rock's own frequency ...
-const ROCK_Z = 0.35; // ... and damping (down to a tenth in about half a second)
 // On a long steep's face the rider no longer holds the slope without thinking: the unconscious hold
 // (SLOPE_HOLD) is held to what a grade of 0.22 would ask, so beyond that the face pulls the board on
 // unless the rider leans back and brakes (only where there are ruts, so nowhere else rides differently).
@@ -232,6 +279,8 @@ const _ob = { ob: null };
 const _water = { level: 0, depth: 0 };
 const _adv = { h: 0, d: 0, s: 0, q: 0, b: 0, deck: null };
 const _wall = { nx: 0, nz: 0 };
+const _near = { nx: 0, nz: 0, depth: 0 };
+const _nearBest = { nx: 0, nz: 0, depth: 0 };
 
 /** Steering input that turns the board toward a heading `yawError` radians away. */
 export const steerToward = (yawError) => clamp(-yawError * 2.6, -1, 1);
@@ -371,6 +420,11 @@ export class BoardSim {
     this.onBonk = null; // (obstacle height): rode over a rock or root without jumping
     this.onPop = null; // (upward speed, bonk quality 0..1, preload 0..1): a jump left the ground
     this.onBoost = null; // (bonk quality): a bonk got the forward-stick boost
+    this.consequence = true; // false: knocks as before 2026-11-30, no wobble, no speed wobble, no near misses (see the header)
+    this.wobbleFalls = true; // false: never a speed wobble (the friends)
+    this.onWobble = null; // ('start' | 'saved'): a speed wobble began, or the rider saved it
+    this.onNearMiss = null; // (speed, side +1 left / -1 right of the way of travel, dirX, dirZ toward the solid)
+    this.nearCool = 0; // s until the next near miss may fire
     this.onStick = null; // (impactSpeed): a landing that would have crashed was saved by pulling back (LAND_PULL)
     this.onRut = null; // (kick): a rut crossing rocked the board (see "Ruts")
     this.rutFalls = true; // false: rut crossings rock this board but never throw its rider (the friends)
@@ -402,8 +456,6 @@ export class BoardSim {
     this.bank = 0; // ...as an angle (rad): what the board sits on
     this.pump = 0; // m/s^2 the rider is getting from pumping right now
     this.rut = 0; // 0..1: how far down into a rut the wheel is (land.js "Long steeps")
-    this.rock = 0; // rad: the roll a rut crossing has given the board and rider (on top of the lean), and ...
-    this.rockV = 0; // ... how fast it is changing
     this.rutH = 0; // m: the ruts' height under the wheel last step
     this.rutUp = false; // the wheel is climbing over a ridge: since rutBase, up to rutPeak, at most rutVa across the groove's line
     this.rutBase = this.rutPeak = this.rutVa = 0;
@@ -441,6 +493,17 @@ export class BoardSim {
     this.boosted = false; // the jump in progress got the boost
     this.lastUp = 0; // m/s the jump in progress gave (hop, bonk, boost), within UP_MAX
     this.ready = 0; // 0..1: how ready the legs are for this flight's landing (a preloaded or boosted bonk); LAND_READY
+    // consequence (see the header)
+    this.wobbleRoll = 0; // rad of roll the board and rider rock by right now (the pose reads it; the camera does not)
+    this.wob = 0; // severity of the knock's wobble ...
+    this.wobT = Infinity; // ... s since it began ...
+    this.wobSign = 1; // ... and which way it rocked first
+    this.swA = 0; // rad: the speed wobble's amplitude (0: none)
+    this.swT = 0; // s since it began
+    this.swSaved = false; // the rider has eased off: it only dies away now
+    this.swSign = 1;
+    this.speedWobble = 0; // 0..1: how near the speed wobble is to throwing the rider (0 once saved)
+    this.nearArmed = false; // a solid in range was ahead: it passing abeam is a near miss
     this.pullAmt = 0; // the deepest pull back on the throttle stick (0..1) within LAND_PULL_BEFORE, and ...
     this.pullAge = Infinity; // ... how long ago it was
     this.landWait = null; // a landing over its limit still waiting out LAND_PULL_AFTER for a pull: {impact, limit, age}
@@ -505,7 +568,12 @@ export class BoardSim {
     if (kick < RUT_KICK_MIN) return;
     this.rutKick = kick;
     this.rutStress += kick;
-    this.rockV += this.rutSide * RUT_ROCK * kick;
+    if (this.swA === 0 && RUT_WOB * kick >= this.wob) {
+      // (the knock's wobble, "Consequence": it rocks the deck and the rider, and dies away by itself)
+      this.wob = RUT_WOB * kick;
+      this.wobT = 0;
+      this.wobSign = this.rutSide;
+    }
     this.yaw = wrapAngle(this.yaw - this.rutTurn * RUT_YAW * kick);
     this.v *= 1 - Math.min(0.5, RUT_SCRUB * kick);
     if (this.onRut) this.onRut(kick);
@@ -532,6 +600,8 @@ export class BoardSim {
       this.jumpHeld = false;
       this.jumpWait = 0;
       this.jumpHold = this.preload = this.boostDue = 0;
+      this.wobbleRoll = damp(this.wobbleRoll, 0, 6, dt);
+      this.wob = this.swA = this.speedWobble = 0;
       this.landWait = null;
       this.absorb = 0;
       return;
@@ -700,13 +770,16 @@ export class BoardSim {
       }
       this._ruts(dt, speed);
       if (this.crashed) return;
-      this.yaw = wrapAngle(this.yaw + this.yawRate * dt);
+      this.latAccel = this.yawRate * this.v; // (the wobble's own yaw is left out: it rocks the deck, not the rider's lean or the camera)
+      this.yaw = wrapAngle(this.yaw + (this.yawRate + this._wobble(dt, input)) * dt);
       this.moveYaw = this.yaw;
       this.steer0 = this.steer;
-      this.latAccel = this.yawRate * this.v;
+      if (this.crashed) return;
       // carving scrubs a little speed: the part of the turn the tyre makes, not the part the bank carries
       this.v -= dir * Math.min(Math.abs(this.latAccel), Math.abs(this.latAccel + tb)) * 0.035 * dt * Math.min(1, speed);
     } else {
+      this._wobble(dt, input); // (in the air it goes on dying away, or growing; its yaw is not applied: the wheel has nothing to wobble on)
+      if (this.crashed) return;
       // in the air: no drive; steering turns the path a touch, and past the takeoff carve twists the nose (see the header)
       const s0 = this.steer0;
       const carve = Math.sign(this.steer) === Math.sign(s0) ? Math.sign(s0) * Math.min(Math.abs(this.steer), Math.abs(s0)) : 0;
@@ -730,11 +803,7 @@ export class BoardSim {
 
     // --- attitude
     const targetLean = clamp(Math.atan2(this.latAccel, G), -0.62, 0.62) - this.steer * this.travelSign * 0.05 * (1 - Math.min(1, speed / 2));
-    // (the rock of a rut crossing rides on top of the lean: see "Ruts")
-    this.lean = damp(this.lean - this.rock, targetLean, 9, dt);
-    this.rockV += (-ROCK_W * ROCK_W * this.rock - 2 * ROCK_Z * ROCK_W * this.rockV) * dt;
-    this.rock += this.rockV * dt;
-    this.lean += this.rock;
+    this.lean = damp(this.lean, targetLean, 9, dt);
     let targetPitch = -this.thr * 0.085 + this.pushback * 0.11 + this.slope * 0.45 - this.overload * this.overload * 0.2;
     if (!this.grounded) targetPitch = clamp(this.vy * -0.03, -0.25, 0.2);
     this.pitch = damp(this.pitch, targetPitch, 10, dt);
@@ -758,6 +827,7 @@ export class BoardSim {
     let nx = this.x + sn * horiz * dt;
     let nz = this.z + cs * horiz * dt;
 
+    if (canCrash && this.onNearMiss) this._nearMiss(dt);
     // trunks, boulders and logs
     for (const c of this.colliders) {
       const hit = c.collide(nx, nz, 0.2, _hit);
@@ -949,9 +1019,116 @@ export class BoardSim {
     if (!canCrash) return;
     if (this.jumpWait > 0) return this._pop(1); // the press came first: a clean bonk
     // unprepared: it knocks speed off and jolts the rider
-    this.v *= 1 - Math.min(0.4, SCRUB * ob.h);
     this.landing = Math.max(this.landing, Math.min(1, ob.h * 5));
+    if (!this.consequence) {
+      this.v *= 1 - Math.min(0.4, SCRUB * ob.h);
+      if (this.onBonk) this.onBonk(ob.h);
+      return;
+    }
+    // where across the way of travel the wheel met it: the obstacle's centre on board +X ((cs, -sn)),
+    // against the obstacle's half-extent that way (an ellipse, a along (sin, cos), b across it)
+    const cs = Math.cos(this.yaw);
+    const sn = Math.sin(this.yaw);
+    const off = (ob.x - this.x) * cs - (ob.z - this.z) * sn;
+    const ext = Math.hypot(ob.a * (cs * ob.sin - sn * ob.cos), ob.b * (cs * ob.cos + sn * ob.sin)) || 1;
+    const side = Math.abs(off) / ext > (ob.type === 'root' ? 2 / 3 : 1 / 3);
+    this.lastSide = side;
+    const sa = this.travelSign * this.v; // along the way of travel, as it met it
+    const over = Math.max(0, sa - V_KNOCK);
+    this.v *= 1 - Math.min(KNOCK_CAP, SCRUB * ob.h + (side ? 0 : KNOCK_FAST * ob.h * over));
+    // the way of travel is pushed away from the side it was on (dead centre: whichever way the rock's own shape says).
+    // d(travel)/d(yaw) is travelSign * board +X, so yaw that way times -sign(off) turns it away.
+    const away = (Math.abs(off) > 0.02 ? -Math.sign(off) : ob.variant < 0.5 ? 1 : -1) * this.travelSign;
+    if (over > 0) {
+      const sev = (ob.h / WOB_REF_H) * Math.min(2.5, over / WOB_REF_V);
+      this.yaw = this.moveYaw = wrapAngle(this.yaw + away * WOB_KICK * sev * (side ? 1.5 : 1)); // (the path turns with the nose: no slip angle to land on)
+      if (this.swA === 0) {
+        this.wob = sev;
+        this.wobT = 0;
+        this.wobSign = -away;
+      }
+    }
+    if (side && this.wobbleFalls && sa > V_PUSHBACK && this.swA === 0) {
+      this.swA = clamp(SW_A0 * (ob.h / WOB_REF_H) * (1 + 0.3 * (sa - V_PUSHBACK) / 1.34), SW_A0_RANGE[0], SW_A0_RANGE[1]);
+      this.swT = 0;
+      this.swSaved = false;
+      this.swSign = -away;
+      this.wob = 0; // (the speed wobble takes over from the knock's)
+      if (this.onWobble) this.onWobble('start');
+    }
     if (this.onBonk) this.onBonk(ob.h);
+  }
+
+  /** The knock's wobble and the speed wobble (see the header): sets wobbleRoll, returns the yaw rate they add. Can crash ('wobble'). */
+  _wobble(dt, input) {
+    let roll = 0;
+    let yaw = 0;
+    if (this.wob > 0) {
+      this.wobT += dt;
+      const t = this.wobT;
+      const env = Math.exp(-t / WOB_TAU);
+      const w = 2 * Math.PI * WOB_HZ * t;
+      roll += this.wobSign * WOB_ROLL * this.wob * env * Math.sin(w);
+      yaw += this.wobSign * WOB_YAW * this.wob * env * Math.cos(w);
+      if (t > 6 * WOB_TAU) this.wob = 0;
+    }
+    if (this.swA > 0) {
+      this.swT += dt;
+      const sa = this.travelSign * this.v;
+      const lean = this.travelSign * input.thr;
+      if (!this.swSaved && (lean <= SW_EASE || sa < SW_SAVE_V)) {
+        this.swSaved = true;
+        if (this.onWobble) this.onWobble('saved');
+      }
+      if (this.swSaved) this.swA *= Math.exp(-dt / SW_TAU);
+      else this.swA *= Math.exp(dt * SW_GROW);
+      const w = 2 * Math.PI * SW_HZ * this.swT;
+      roll += this.swSign * this.swA * Math.sin(w);
+      yaw += this.swSign * SW_YAW * this.swA * Math.cos(w);
+      this.speedWobble = this.swSaved ? 0 : clamp(this.swA / SW_CRASH, 0, 1);
+      if (!this.swSaved && this.swA >= SW_CRASH) {
+        this.wobbleRoll = roll;
+        this.swA = 0;
+        this.speedWobble = 0;
+        this.crash('wobble');
+        return 0;
+      }
+      if (this.swSaved && this.swA < 0.005) this.swA = 0;
+    } else this.speedWobble = 0;
+    this.wobbleRoll = roll;
+    return yaw;
+  }
+
+  /** A solid passing close (see the header): fires onNearMiss as it comes abeam. */
+  _nearMiss(dt) {
+    this.nearCool -= dt;
+    let best = false;
+    _nearBest.depth = -1;
+    for (const c of this.colliders) {
+      if (c.collide(this.x, this.z, NEAR_R, _near) && _near.depth > _nearBest.depth) {
+        Object.assign(_nearBest, _near);
+        best = true;
+      }
+    }
+    if (!best) {
+      this.nearArmed = false;
+      return;
+    }
+    const my = this.grounded ? this.yaw : this.moveYaw; // (the way the board is going: in the air its path, not its nose)
+    const sn = Math.sin(my) * this.travelSign;
+    const cs = Math.cos(my) * this.travelSign;
+    // the normal points from the solid to the board: while the solid is ahead it opposes the way of travel
+    if (sn * _nearBest.nx + cs * _nearBest.nz < 0) this.nearArmed = true;
+    else if (this.nearArmed) {
+      this.nearArmed = false;
+      const sa = this.travelSign * this.v;
+      if (this.consequence && !this.crashed && sa > NEAR_V && this.nearCool <= 0) {
+        this.nearCool = NEAR_COOL;
+        // left of the way of travel (sn, cs) is (cs, -sn); the solid lies along -normal
+        const side = -(_nearBest.nx * cs - _nearBest.nz * sn) > 0 ? 1 : -1;
+        this.onNearMiss(sa, side, -_nearBest.nx, -_nearBest.nz);
+      }
+    }
   }
 
   /** Jump button. Called every step after the board has moved; `released` is the button let go this step. */

@@ -96,7 +96,10 @@ tail bumper. Drag to look round it and pick the colour of the **rail guards** (R
 character's own colour) and of the **bumpers** (black by default). Only your own board changes.
 The board itself is modelled on a real one: a knobby tyre with a herringbone tread, a dark rim with vents,
 slim rails that taper to rounded bumper tips, and dished, grip-taped footpads that kick up toward the ends.
-Back (or Esc) returns.
+The bench board is a high-detail version of it (about seven times the triangles of the one you ride):
+siped tread blocks and shoulder lugs with a little trail dust, a rim with a lip, a finned motor cap with
+bolts, vent pockets, screws in the rail guards, ringed sensor buttons, a covered charge port, a diamond grip
+pattern and light bars behind a lens. Pinch or scroll to zoom in. Back (or Esc) returns.
 
 The picks are remembered on the device (not Redwood's STOP, nor the frame-rate readout). The title screen waits until every character on the ride
 has loaded, so nobody starts as a mannequin. Switching is quick: a stand-in in the character's colour
@@ -105,7 +108,8 @@ shows at once, and the other characters download in the background while you cho
 **The board** is tuned to a Onewheel GT-S: a short beep as pushback begins at 22 mph, then from
 25 mph the haptic buzz, a pulsing motor buzz that gets quicker and stronger as you lean on, and
 a nosedive past 30 mph on the flat (32 going downhill, 28 uphill). Full lean gets you to 25 mph in
-a few seconds and on to 30 only with a long stretch of it. Ease off when it buzzes. You hear it,
+a few seconds and on to 30 only with a long stretch of it. Ease off when it buzzes. Nosedive at 30 mph or more
+and an ambulance comes, lights and siren, and the ride is over (Ride again, or back to the menu). You hear it,
 and feel it on an Android phone or through a gamepad's rumble (iPhone Safari lets no web page vibrate).
 
 **Speed edge blur**: past 16 mph the edges of the picture blur outward a little (light at 20 mph, full by 30); the middle stays sharp. `?speedblur=0` turns it off. It is the first thing the game gives up when frames are slow.
@@ -203,9 +207,13 @@ and the board is rocked sideways, and crossing hard (say 25 degrees at 12 mph, o
 pointing the way the bend goes; a U-turn arrow over three chevrons is a hairpin: slow right down.
 Four signs by the start line teach the controls as you roll past: LEAN, STEER, JUMP, and BONK a few
 metres before the first rock (hold jump, let go just as the wheel meets a rock or root). Every post is solid.
+Rocks bite back above 15 mph: ridden into without a bonk they cost more speed and rock the board, and one
+clipped on its side above 22 mph starts a speed wobble that throws you unless you ease off ("Wobble: ease off!").
+A trunk or boulder shaved past above 12 mph whooshes by (and a friend may whoop). `?consequence=0` turns all of that off.
 
 Leaves, boughs, bushes, ferns and grass bend out of the way as you ride through them and spring
-back behind you.
+back behind you. Nearly half the grass and ferns stand in a band right beside the tread, so the edge of the
+picture streams past at speed (`?speedfx=0` puts them back where they were).
 
 ### Wildlife
 
@@ -242,6 +250,10 @@ you hard and take the front again.
 At a steep drop (or the top of a long steep) the friends in front pull up at the lip and stand there
 looking down it. Ride between them and drop in, and they follow you; stop with them and after six to
 ten seconds one rolls in, then the other, and they wait for you at the bottom.
+
+On a straight nobody stands stiff: everyone (you too) bobs a little at the knees, lifts and drops the
+elbows, and every so often turns to look back over the shoulder at who is behind. It fades away in a
+turn, in the air and when you stop.
 
 They talk, in Onewheel lingo: a "Yard sale!" or "Snail bail!" when you come off, "Send it!" after
 big air, "Nice bonk!", a warning when you are deep in pushback. Everybody yelps when they crash, and
@@ -282,14 +294,16 @@ a few seconds after you get going and every six to ten minutes; as a friend when
   a coordinated turn limited by grip and helped by a berm's bank. Sign conventions (which way yaw,
   lean and steering go) are defined once, at its top.
 - `rider.js` solves the rider's joints every frame (IK legs, a spine that angulates into carves, arms
-  that balance; goofy riders are the same stance mirrored); `skin.js` drives a rigged character from
+  that balance; goofy riders are the same stance mirrored); `idle.js` adds the riding-straight motion
+  (a slow knee bob, the elbows, now and then a look back); `skin.js` drives a rigged character from
   them; `ragdoll.js` takes over in a wipe-out.
 - `buddy.js` is a friend's riding brain (a second `BoardSim` with rules); `friends.js` gives each one
   a board, a body and a character. `board.js`, `dust.js`, `dims.js`, `merge.js` are the board, the
   dust, shared dimensions and draw-call merging.
 
 **Everything else**: `main.js` (boot, game state, the frame loop), `camera.js` (chase camera),
-`input.js` and `controls.js` (Redwood mode), `hud.js`, `audio.js` (everything you hear is
+`input.js` and `controls.js` (Redwood mode), `hud.js`, `ambulance.js` / `rideover.js` / `world/rescue.js` (the
+ambulance after a 30 mph+ nosedive, and the Ride over screen), `audio.js` (everything you hear is
 synthesised, the tyre's grit on the dirt grain by grain, except the recorded voices), `chatter.js`
 (who says what, and when), `course.js` (which ride), `workshop.js` and `boardstyle.js` (the
 Workshop), `post.js`, `quality.js`, `adapt.js` (load shedding), `util.js`.
