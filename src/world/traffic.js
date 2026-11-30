@@ -56,6 +56,7 @@ const KAREN_PANTS = [0xf1ede4, 0xd9cdb4, 0x9bb3c9]; // white or khaki capris
 const KAREN_HATS = [0xffffff, 0xf4b6c8, 0xe9e2c8];
 const KAREN_PACKS = [0x2a2a2e, 0xb04a6a, 0x5a7aa0];
 const RANGER = [0xbfa978, 0x46553a, 0x8a6e45, 0x46553a]; // khaki shirt, green trousers, the flat hat
+const MEDIC = [0xeef0f2, 0x22305a, 0x22305a, 0xc4262a]; // white shirt, navy trousers and cap, a red bag
 const JERSEYS = [0x1f7ec2, 0xd8442b, 0x2fa36b, 0xf2c230, 0x8b3fb8, 0x202326, 0xe86a1c];
 const SHORTS = [0x232629, 0x3a3f46, 0x4b4033, 0x2a3442];
 const HELMETS = [0xf4f4f0, 0x1e1f22, 0xd23b2b, 0x2b78c8, 0x6fa83a];
@@ -89,6 +90,7 @@ export class Traffic {
     this.frustum = new THREE.Frustum();
     this.time = 0;
     this.stats = { shown: 0, alive: 0 };
+    this.extra = []; // walkers drawn here but not the director's: the ambulance's medics (world/rescue.js, src/ambulance.js)
     this.boneData = new Float32Array(ROW * 4 * MAX_SLOTS);
     this.boneTex = new THREE.DataTexture(this.boneData, ROW, MAX_SLOTS, THREE.RGBAFormat, THREE.FloatType);
     this.boneTex.minFilter = this.boneTex.magFilter = THREE.NearestFilter;
@@ -128,7 +130,7 @@ export class Traffic {
     for (const mesh of Object.values(this.meshes)) mesh.count = 0;
     this.stats.alive = agents.length;
     this.stats.shown = 0;
-    if (!agents.length) return;
+    if (!agents.length && !this.extra.length) return;
     camera.updateMatrixWorld(); // (the chase camera may have moved since it was last drawn)
     this.frustum.setFromProjectionMatrix(_pm.multiplyMatrices(camera.projectionMatrix, _m.copy(camera.matrixWorld).invert()));
     let slot = 0;
@@ -154,6 +156,7 @@ export class Traffic {
       const name = a.kind === 'hiker' || a.kind === 'ranger' ? 'hiker' : a.kind === 'onewheel' ? 'onewheel' : 'biker';
       put(name, a, name === 'hiker' ? 0 : a.pitch, name === 'hiker' ? 0 : a.lean);
     }
+    for (const a of this.extra) put('hiker', a, 0, 0);
     for (const e of this.passersby.encounters) {
       if (!e.truck) continue;
       Object.assign(TRUCK_LOOK, e.truck);
@@ -177,6 +180,7 @@ export class Traffic {
     let cols;
     if (name === 'truck') cols = [0xffffff, 0xffffff, 0xffffff, 0xffffff];
     else if (a.kind === 'ranger') cols = RANGER;
+    else if (a.kind === 'medic') cols = MEDIC;
     else if (a.karen) cols = [pickOf(KAREN_TOPS, h, 1), pickOf(KAREN_PANTS, h, 7), pickOf(KAREN_HATS, h, 41), pickOf(KAREN_PACKS, h, 233)];
     else if (a.kind === 'hiker') cols = [pickOf(HIKER_SHIRTS, h, 1), pickOf(HIKER_PANTS, h, 7), pickOf(HIKER_HATS, h, 41), pickOf(PACKS, h, 233)];
     else if (a.kind === 'kids') cols = [pickOf(KID_JERSEYS, h, 1), pickOf(SHORTS, h, 7), pickOf(KID_HELMETS, h, 41), pickOf(KID_FRAMES, h, 233)];

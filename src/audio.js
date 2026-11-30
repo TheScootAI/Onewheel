@@ -24,6 +24,11 @@ const LEVEL = 2.4; // master gain
 const VOICE_RMS = 0.11; // speech loudness before the master gain (the owner: "the voices need to be louder"; the riding bed also ducks under a line)
 const VOICE_PEAK = 0.41; // ... and its loudest sample (x LEVEL: just under full scale, the same headroom as the grit)
 const GRIT_LEVEL = 0.12; // the owner: the gravel was "annoying, not ASMR" (10 dB down), "a smidge lower" (2 dB), then "still hard on the ears" (4 dB more, and rounder)
+const SIREN_HZ = 1000; // the ambulance's siren (siren()): the middle of its sweep ...
+const SIREN_WAIL = [0.24, 420]; // ... the wail: sweeps per second, Hz either side
+const SIREN_HILO = [0.85, 130]; // ... stopped, hi-lo: changes per second (two notes a cycle), Hz either side
+const SIREN_VOL = 0.065; // at the stop, before the master gain (the voices are VOICE_RMS 0.11)
+const SIREN_DUCK = 0.6; // the riding bed under it
 const DUCK = 0.4; // the riding bed (tyre, grit, wind, motor, birds) under a spoken line
 const GRIT_CAP = 0.4; // the loudest a grain of grit may be before the master gain (0.4 x LEVEL is just under full scale)
 
@@ -897,6 +902,79 @@ export class Sound {
     } else src.connect(bp).connect(g).connect(this.duckBus);
     src.start(t, Math.random() * 2, dur + 0.05);
     return true;
+  }
+  /**
+   * The ambulance's siren (src/ambulance.js; docs/features/ambulance.md), synthesised: a wail sweeping
+   * up and down while it drives in, the two-tone hi-lo once it has stopped. Call every frame: `level`
+   * 0..1 (0 lets it die away), `pan` -1..1 and `far` metres from the camera, `closing` m/s toward it
+   * (Doppler), `hilo` stopped. Straight to the master (not the bed's bus); the bed steps back under it
+   * once as it starts and comes back once as it ends, so it never fights a spoken line's duck.
+   */
+  siren(level, pan = 0, far = 0, closing = 0, hilo = false) {
+    const ctx = this.ctx;
+    if (!ctx || ctx.state !== 'running') return;
+    const t = ctx.currentTime;
+    const s = this.sir;
+    if (!(level > 0.001)) {
+      if (!s) return;
+      s.g.gain.setTargetAtTime(0, t, 0.15);
+      for (const o of s.osc) o.stop(t + 1);
+      this.duckBus.gain.setTargetAtTime(1, t, 0.4);
+      this.sir = null;
+      return;
+    }
+    if (!s) {
+      const o = ctx.createOscillator();
+      o.type = 'sawtooth';
+      o.frequency.value = SIREN_HZ;
+      const o2 = ctx.createOscillator(); // a softer tone an octave down gives it body
+      o2.type = 'triangle';
+      o2.frequency.value = SIREN_HZ / 2;
+      const lfo = ctx.createOscillator();
+      lfo.type = 'triangle';
+      lfo.frequency.value = SIREN_WAIL[0];
+      const depth = ctx.createGain();
+      depth.gain.value = SIREN_WAIL[1];
+      const depth2 = ctx.createGain();
+      depth2.gain.value = SIREN_WAIL[1] / 2;
+      lfo.connect(depth).connect(o.frequency);
+      lfo.connect(depth2).connect(o2.frequency);
+      const mix = ctx.createGain();
+      mix.gain.value = 0.55;
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = 2400;
+      lp.Q.value = 0.6;
+      const g = ctx.createGain();
+      g.gain.value = 0;
+      const pn = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
+      o.connect(lp);
+      o2.connect(mix).connect(lp);
+      lp.connect(g);
+      if (pn) g.connect(pn).connect(this.master);
+      else g.connect(this.master);
+      for (const x of [o, o2, lfo]) x.start(t);
+      this.sir = { o, o2, lfo, depth, depth2, lp, g, pn, hilo: false, osc: [o, o2, lfo] };
+      this.duckBus.gain.setTargetAtTime(SIREN_DUCK, t, 0.3);
+    }
+    const r = this.sir;
+    if (hilo !== r.hilo) {
+      // stopped: hi-lo, two notes in turn, rather than the sweep
+      r.hilo = hilo;
+      r.lfo.type = hilo ? 'square' : 'triangle';
+      const [hz, depth] = hilo ? SIREN_HILO : SIREN_WAIL;
+      r.lfo.frequency.setValueAtTime(hz, t);
+      r.depth.gain.setTargetAtTime(depth, t, 0.05);
+      r.depth2.gain.setTargetAtTime(depth / 2, t, 0.05);
+    }
+    const near = clamp(1 - far / 160, 0, 1);
+    r.g.gain.setTargetAtTime(SIREN_VOL * level * (0.08 + 0.92 * near * near), t, 0.12);
+    r.lp.frequency.setTargetAtTime(900 + 2600 * near, t, 0.2); // far off it is muffled by the trees
+    const dop = clamp(343 / (343 - clamp(closing, -40, 40)), 0.9, 1.1);
+    const cents = 1200 * Math.log2(dop);
+    r.o.detune.setTargetAtTime(cents, t, 0.1);
+    r.o2.detune.setTargetAtTime(cents, t, 0.1);
+    if (r.pn) r.pn.pan.setTargetAtTime(clamp(pan, -1, 1) * 0.7, t, 0.1);
   }
   thump(impact) {
     if (impact > 0.8) this._burst(500, 0.18, clamp(impact * 0.02, 0.012, 0.15));

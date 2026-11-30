@@ -31,7 +31,7 @@ Read this file, then ONLY the docs for the job in hand. Feature write-ups are in
 | friends (`buddy.js`) / voices and chatter | `friends.md` / `voices.md` (then `docs/voices.md`, `voices` skill) |
 | day and sunset / the Workshop, board colours | `time-of-day.md` / `workshop.md` |
 | the title screen's steps (`menuflow.js`) / rider switching | `menu.md` / `rider-loading.md` |
-| speed numbers, pushback, TOP / BEST / sound / controls / goofy | `speed.md` / `sound.md` / `controls.md` / `goofy.md` |
+| speed numbers, pushback, TOP / BEST / sound / controls / goofy / the ambulance | `speed.md` / `sound.md` / `controls.md` / `goofy.md` / `ambulance.md` |
 
 Elsewhere in `docs/`: `rules.md` and `gotchas.md` (long versions of the rules below), `measurements.md`
 (costs, ride figures), `threejs.md` (read before shadows, instancing, materials), `lessons.md` (history).
@@ -253,11 +253,13 @@ the same change.**
 
 ```
 src/
-  main.js            boot, game state (menu | riding | paused | workshop), tick() / present(), debug hooks (window.__tf)
+  main.js            boot, game state (menu | riding | paused | workshop | over), tick() / present(), debug hooks (window.__tf)
   offline.js         registers the service worker (public/sw.js); ?nosw turns it off
   quality.js         detail presets; everything expensive scales from these
   input.js           keys, mouse, touch sticks, gamepad: one stick mapping (Input._sticks)
   controls.js        Redwood (Easy) mode: the throttle that holds a picked speed (no three.js; tested)
+  ambulance.js       a 30 mph+ nosedive: the ambulance's state machine, route, medics; the Ride over numbers (no three.js; tested)
+  rideover.js        the Ride over screen (index.html #rideOver): stats, Ride again, Menu
   menuflow.js        the title screen's steps: order, Back / Next, friends, where it opens (no DOM; tested)
   riderload.js       rider switching: prefetch order, last pick wins, builds kept (no DOM; tested)
   camera.js          chase camera (third person only), calm in a wipe-out
@@ -295,6 +297,7 @@ src/
     wildlife.js      draws them: an instanced mesh per species, bones in a texture, view culling
     passersby.js     trail traffic: the encounter director, rangers placed by position, lanes, passing, shouts and greetings (no three.js; tested)
     folk.js          the hiker, the bike (a kid's is the same, smaller), another onewheeler, a ranger's truck: lofted tubes, a few bones
+    rescue.js        draws the ambulance (built on first use): van, flashing light bar, ground wash; medics via traffic.js
     traffic.js       draws them: four instanced meshes, bones and four clothes colours per person in a texture
     blank.jpg        stand-in for unused ez-tree photos (vite.config.js alias)
   rider/
@@ -311,7 +314,7 @@ src/
 tests/
   helpers.mjs                 autopilot ride and shared helpers (plain Node)
   passersby-harness.mjs       player, two friends and the trail traffic, headless
-  adapt.test.mjs berms.test.mjs boardstyle.test.mjs buddy.test.mjs chatter.test.mjs
+  adapt.test.mjs ambulance.test.mjs berms.test.mjs boardstyle.test.mjs buddy.test.mjs chatter.test.mjs
   docs.test.mjs fauna.test.mjs greatlake.test.mjs input.test.mjs jump.test.mjs
   landmarks.test.mjs longsteep.test.mjs menuflow.test.mjs mountain.test.mjs passersby.test.mjs physics.test.mjs riderload.test.mjs
   places.test.mjs ragdoll.test.mjs redwood.test.mjs sidewinder-course.test.mjs sidewinder.test.mjs
@@ -364,7 +367,7 @@ public/
 
 ## Rules that keep it working
 
-**Headless-testable core.** `util.js`, `controls.js`, `adapt.js`, `world/land.js`, `world/fauna.js`, `world/passersby.js`, `rider/physics.js`, `rider/buddy.js`,
+**Headless-testable core.** `util.js`, `controls.js`, `adapt.js`, `ambulance.js`, `world/land.js`, `world/fauna.js`, `world/passersby.js`, `rider/physics.js`, `rider/buddy.js`,
 `rider/dims.js`, `rider/ragdoll.js`, `world/lakeplan.js`, `world/sidewinder.js`, `world/skillplan.js`, `course.js`, `timeofday.js`, `boardstyle.js`, `menuflow.js`, `riderload.js` and `chatter.js` must not import three.js or touch the DOM. The
 tests and the autopilot depend on that.
 
@@ -550,6 +553,11 @@ Details: `docs/features/pop-in.md`.
 (the owner: "We need to rethink the selection process here. I am fine with it being the rider selection step, the friends selection step, the ride settings step and then Let's Ride!") `src/menuflow.js`, `index.html`, `main.js` `goStep`; `tests/menuflow.test.mjs`.
 Must not break: no scrolling at 390 x 664, 844 x 390, 874 x 292; 44 px targets; returning players open on step 4; paused, Resume on every step.
 Details: `docs/features/menu.md`.
+
+### The ambulance
+(the owner: "If you crash from a 30mph+ nosedive there should be an ambulance and the ride is over.") `src/ambulance.js`, `world/rescue.js`, `rideover.js`, `audio.js` `siren`, `main.js` state `'over'`; `tests/ambulance.test.mjs`.
+Must not break: only `nosedive` at |v| >= `AMBULANCE_V` (30 mph, the speed as the nose drops) sends it; other falls get up as before; `respawn()` refuses while `ambulance.holds`; it is stepped in `tick()` (so `__tf.ambulance.send()` + `__tf.run` play it out), is not solid, and costs nothing until sent.
+Details: `docs/features/ambulance.md`.
 
 ### Time of day
 (the owner: "The ride should be at sunset time too".) Day (default, unchanged) or Sunset. `src/timeofday.js`, `env.js`, `post.js`; `tests/timeofday.test.mjs`.
