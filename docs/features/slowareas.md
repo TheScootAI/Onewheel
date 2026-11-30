@@ -24,6 +24,7 @@ require slowdown, not force slowdown. Same for any other areas you added for slo
   overshoots); 12 mph cruising peaks at 5.7; 15 mph (6.7) is down every time. The ford and boulder signs say 12 MPH MAX.
 - Measured (`tests/slowareas.test.mjs`, every area of z 0 to 31200, both paths of every split): 12 mph
   cruise and Redwood 10 / 13 pass all runs; 15 and 20 mph, cruising or Redwood, fall in every ford and garden.
+- **A boulder garden has no speed limit either** (the owner, 2026-11-30: "again, the boulders are forcing me to slow down.  Just let me go through there.  The boulders will make me crash if I can't control myself"): the boulders are solid (run into faster than `CRASH_TREE` is a fall, 'rock') and that is all; its sign says WEAVE THROUGH. Only a ford keeps `SLOW_CRASH`.
 - **A split has no speed limit** (the owner, 2026-11-30: "the split is good, but that should not limit me to 12 mph.  it is not even rutty or anything.  it is just making me fall for no reason."): its two narrow paths ride clean at any speed (tested at 15 and 20 mph, both paths); its sign says PICK A SIDE.
 - `sim.respawn()` after a fall in one starts `SLOW_BACK` 12 m of trail before it (from a standstill a
   Redwood 15 or 20 would run past the limit inside the area and fall again and again).

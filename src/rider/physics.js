@@ -235,8 +235,7 @@ export const BRUSH_CRASH = 6.7; // ... faster than this (15 mph) and the bushes 
 // is what I meant. They are areas that require slowdown, not force slowdown."). Nothing in them drags a
 // board: a split's island is off-tread ground like any other (ROLL_OFF), a ford's slabs ride flat with no
 // knock and its riffle holds no wade drag. Instead, on the ground in one faster than SLOW_CRASH is a
-// wipe-out, cause 'rock' (the full-body ragdoll; health.js by speed): in a boulder garden (a to b) the wheel
-// clips a boulder (a split has no limit: the owner said it made them fall for no reason), in a ford (on a
+// wipe-out, cause 'rock' (the full-body ragdoll; health.js by speed): in a ford (on a
 // slab, or in its water) it catches a slab's lip. `slowFalls` false (the friends, who take them at V_FORD,
 // V_BOULDER, V_SPLIT) never. The boulders stay solid too: run into faster than CRASH_TREE, cause 'rock'.
 export const SLOW_CRASH = 6.3; // m/s (14.1 mph): 12 mph rides through (peaks 5.7), so does Redwood's 13 mph (it peaks at 6.1 down a ford's bank); 15 mph is down every time
@@ -1025,7 +1024,7 @@ export class BoardSim {
       if (deep > 0 && _water.ford <= 0.5) this.v *= 1 - Math.min(1, deep / WADE_DEPTH) * 3 * dt; // (a ford's riffle has no drag: too fast there is a fall, below)
     }
     // a slow area taken too fast (see SLOW_CRASH)
-    if (canCrash && this.slowFalls && this.grounded && Math.abs(this.v) > SLOW_CRASH && (ford || this._inSlow(_adv.s, _adv.d))) {
+    if (canCrash && this.slowFalls && this.grounded && Math.abs(this.v) > SLOW_CRASH && ford) {
       this.x = nx;
       this.z = nz;
       this.y = this.groundY = hNew + bump;
@@ -1119,13 +1118,6 @@ export class BoardSim {
     this.v *= 1 - Math.min(0.25, impact * 0.02) * 0.5;
     this.absorb = 1;
     if (this.onStick) this.onStick(impact);
-  }
-
-  /** True at trail parameter s, d m off the centre line, in a boulder garden (a to b): SLOW_CRASH holds there. A split is no speed limit (the owner: "the split is good, but that should not limit me to 12 mph"). */
-  _inSlow(s, d) {
-    if (Math.abs(d) > BOULDER_REACH + 1) return false;
-    const z = slowZone(s);
-    return !!z && z.kind === 'boulders' && s > z.a && s < z.b;
   }
 
   /** The wheel has just rolled onto a rock or root. */

@@ -150,13 +150,11 @@ edits to code the tests cover. A hook failure message is real: fix it, don't wor
     way. See "Trail traffic". Their spoken lines are one table (`SHOUTS` in `passersby.js`), and the
     recordings of the ranger's and the Karen's shouts are made from that exact text (see Voices).
   - **A mountain to climb** ("How about adding in going up a mountain, a spot to enjoy the
-    view and then coming back down. Maybe a switchback or two along the way?"). It is the
-    second place in the rotation so it is reached early (about 800 m in), the trail has two
-    switchbacks on each side, and the crest ends at a lookout with a bench.
+    view and then coming back down. Maybe a switchback or two along the way?"): second place in
+    the rotation (about 800 m in), two switchbacks each side, a lookout with a bench at the crest.
   - **The camera stays calm in a wipe-out** ("when I fall the camera does a lot of jiggling.
-    It should not"). While `sim.crashed` there is no shake at all and the arm hangs from a
-    point that drifts after the tumbling body (`FALL_FOLLOW` in `camera.js`), not from the
-    ragdoll's pelvis itself (measured: `docs/measurements.md`).
+    It should not"): no shake while `sim.crashed`, and the arm hangs from a point that drifts
+    after the body (`FALL_FOLLOW` in `camera.js`; `docs/measurements.md`).
   - **Speed, battery and distance are in the top left corner.** On a phone the left thumb
     covers the bottom left. The frame-rate readout moved to the top right to make room.
     Under them, `#top`: "TOP 26.0 mph · BEST 27.4" (the owner: "we should record your
@@ -553,10 +551,11 @@ Must not break: the picker never samples the ground (a run holds the tread throu
 Details: `docs/features/brush.md`.
 
 ### Slow areas: boulder gardens, trail splits, fords
-(the owner: "Need more areas to force a slowdown. Some stream crossings with large flat rocks to go over. Some sections with boulders to work around, etc. trail splits but each side is only half as wide.") Boulder gardens (a weaving corridor 1.1 m wide between solid boulders), splits (two 0.8 m paths round an island), fords (every stream: a shallow riffle with stepping slabs; rivers keep bridges). `world/slowplan.js`, `land.js` (`out.t`, the riffle), `physics.js` (`BOULDERS`, `slabAt`, `SLOW_CRASH`, `slowSpeed`, `laneOffset`), `groundcover.js`, `signs.js`; `tests/slowareas.test.mjs`.
+(the owner: "Need more areas to force a slowdown. Some stream crossings with large flat rocks to go over. Some sections with boulders to work around, etc. trail splits but each side is only half as wide.") Boulder gardens (a weaving corridor 1.1 m wide between solid boulders), splits (two 0.8 m paths round an island), fords (every stream: stepping slabs; rivers keep bridges). `world/slowplan.js`, `land.js` (`out.t`, the riffle), `physics.js` (`BOULDERS`, `slabAt`, `SLOW_CRASH`, `slowSpeed`, `laneOffset`), `groundcover.js`, `signs.js`; `tests/slowareas.test.mjs`.
 Then: "For the stream crossing the rocks need to be closer together all the way across like you could actually ride over them. And I can drive full throttle into them and i just slow down, but i should crash if I don't go like 12mph or less through it is what I meant. They are areas that require slowdown, not force slowdown. Same for any other areas you added for slow down spots."
 Then: "the split is good, but that should not limit me to 12 mph.  it is not even rutty or anything.  it is just making me fall for no reason."
-Must not break: nothing in them drags; over `SLOW_CRASH` (14 mph; signs say 12) in a ford or boulder garden (NOT a split) is a fall ('rock'), never for friends (`slowFalls`); a ford's slabs overlap bank to bank (wheel dry); pickers read records only (like brush); `out.d` stays the true offset, `out.t` is tread distance; anything that puts a body on the trail goes through `trailLane` (centre line is a boulder or an island there); followers' left path is `pick` +1 (tested by riding).
+Then: "again, the boulders are forcing me to slow down.  Just let me go through there.  The boulders will make me crash if I can't control myself"
+Must not break: nothing in them drags; over `SLOW_CRASH` (14 mph; sign says 12) in a ford only (a split or garden is no limit; boulders are solid) is a fall ('rock'), never for friends (`slowFalls`); a ford's slabs overlap bank to bank (wheel dry); pickers read records only (like brush); `out.d` stays the true offset, `out.t` is tread distance; anything that puts a body on the trail goes through `trailLane` (centre line is a boulder or an island there); followers' left path is `pick` +1 (tested by riding).
 Details: `docs/features/slowareas.md`.
 
 ### The ambulance
