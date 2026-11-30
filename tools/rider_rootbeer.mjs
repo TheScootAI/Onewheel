@@ -20,7 +20,7 @@
 //
 // The model stands in an A-pose facing +z, y up, metres, soles at y = 0; its left is +x.
 import sharp from 'sharp';
-import { kit, neutral, paintThrough, grid, merge, blob, srgb, surfaceOf, ribbon, rayHit, svgPixels, lcg, noise2, alongArm } from './rider_kit.mjs';
+import { kit, neutral, paintThrough, grid, merge, blob, srgb, surfaceOf, ribbon, rayHit, svgPixels, lcg, noise2, alongArm, armWeight } from './rider_kit.mjs';
 
 const PLATE_SIDE = 1; // +1: the left thigh (as in the photo), -1: the right
 const TEE_HEM = 0.9; // the T-shirt's hem (height)
@@ -30,8 +30,8 @@ const PAD_LOW = 0.465; // knee-pad sleeve from here up to the hem
 const SOCK = 0.205; // white ankle socks up to here
 const COLLAR = 0.152; // the high-tops' collar up to here
 // along the arm, metres from the shoulder joint (elbow at 0.285, wrist at 0.537)
-const SLEEVE = 0.135; // the T-shirt's sleeve ends here
-const ELBOW = [0.225, 0.365]; // elbow-pad sleeve
+const SLEEVE = 0.208; // the T-shirt's sleeve ends here: past the armpit's crease (s 0.19), or the underarm shows skin
+const ELBOW = [0.238, 0.37]; // elbow-pad sleeve
 const GUARD = 0.455; // wrist guard from here to the hand
 const STRAP = [0.478, 0.502]; // its red strap
 
@@ -114,13 +114,13 @@ export async function restyleAsOwner(doc) {
     for (let i = 0; i < data.length; i += 3) for (let k = 0; k < 3; k++) m[k] += data[i + k] / (data.length / 3);
     return m.map((v, k) => v * f[k]);
   })();
-  const flatNormals = async (mat, prim, where) => {
+  const flatNormals = async (mat, prim, where, attr = null) => {
     const nt = mat.getNormalTexture();
     if (!nt) return;
     const { data, info } = await sharp(Buffer.from(nt.getImage())).removeAlpha().raw().toBuffer({ resolveWithObject: true });
-    paintThrough(prim, info.width, () => true, (x, y, z, o) => {
-      if (where(x, y, z)) data.set([128, 128, 255], o * 3);
-    }, 0.03);
+    paintThrough(prim, info.width, () => true, (x, y, z, o, e) => {
+      if (where(x, y, z, e)) data.set([128, 128, 255], o * 3);
+    }, 0.03, attr);
     mat.setNormalTexture(await K.texture(nt.getName() + '_flat', data, info.width));
   };
 
@@ -128,13 +128,30 @@ export async function restyleAsOwner(doc) {
   //    down the upper arm; below that the sleeve is the arm: bare skin, a black elbow-pad sleeve,
   //    skin again, then the wrist guard (black, red strap). The coat's halves share texture
   //    space, so everything painted on it is symmetric in x (both arms alike).
+  //    What is arm and what is torso is decided by the skin weights (`armWeight`), not by the
+  //    distance from the arm's axis: near the armpit the torso's side panel is as close to the
+  //    axis as the sleeve, and painting / narrowing it as arm cut the shirt away under the arms.
   const arm = [K.jointPos('LeftArm'), K.jointPos('LeftForeArm'), K.jointPos('LeftHand')];
-  const onArm = (x, y, z) => {
+  const ARM_W = 0.5; // interpolated arm weight from which a point is arm, not torso
+  const onArm = (x, y, z, w) => {
+    if (!(w > ARM_W)) return null;
     const a = alongArm([Math.abs(x), y, z], ...arm);
     return a.r < 0.16 && a.s > SLEEVE - 0.03 ? a : null;
   };
   {
     const prim = K.primOf('Wolf3D_Outfit_Top');
+    const armW = armWeight(doc, prim);
+    {
+      // the armpit's crease: the farthest point along the arm where the cloth is still part torso
+      const P0 = prim.getAttribute('POSITION').getArray();
+      let crease = 0;
+      for (let i = 0; i < armW.length; i++) {
+        if (armW[i] < 0.2 || armW[i] > 0.9) continue;
+        const a = alongArm([Math.abs(P0[i * 3]), P0[i * 3 + 1], P0[i * 3 + 2]], ...arm);
+        if (a.r < 0.16) crease = Math.max(crease, a.s);
+      }
+      if (crease > SLEEVE - 0.01) console.warn('rootbeer: the sleeve ends at', SLEEVE, 'but the armpit crease reaches', crease.toFixed(3));
+    }
     const pos = prim.getAttribute('POSITION');
     const P = pos.getArray();
     const idx = prim.getIndices().getArray();
@@ -160,16 +177,18 @@ export async function restyleAsOwner(doc) {
     const neckY = K.jointPos('Neck')[1];
     // the arms first, the body last: a few texels are shared between them, and a fleck of skin
     // on the chest shows more than a fleck of black on an arm
-    const armTri = (X, Y, Z) => {
-      const a = onArm((X[0] + X[1] + X[2]) / 3, (Y[0] + Y[1] + Y[2]) / 3, (Z[0] + Z[1] + Z[2]) / 3);
+    const armTri = (X, Y, Z, E) => {
+      const a = onArm((X[0] + X[1] + X[2]) / 3, (Y[0] + Y[1] + Y[2]) / 3, (Z[0] + Z[1] + Z[2]) / 3, (E[0] + E[1] + E[2]) / 3);
       return !!a && a.s >= SLEEVE;
     };
+    let torsoSkin = 0; // skin painted where the cloth follows the torso: must stay 0
     for (const arms of [true, false]) paintThrough(
       prim,
       S,
-      (X, Y, Z) => armTri(X, Y, Z) === arms,
-      (x, y, z, o) => {
-        const a = onArm(x, y, z);
+      (X, Y, Z, E) => armTri(X, Y, Z, E) === arms,
+      (x, y, z, o, w) => {
+        const a = onArm(x, y, z, w);
+        if (a && a.s >= SLEEVE && a.s < ELBOW[0] && w < 0.85) torsoSkin++;
         let c;
         if (!a || a.s < SLEEVE) {
           // black cotton with a little weave; a ribbed collar and a sleeve hem a shade darker
@@ -189,29 +208,40 @@ export async function restyleAsOwner(doc) {
         img[o * 3 + 2] = Math.min(255, Math.round(c[2]));
       },
       0.03,
+      armW,
     );
+    if (torsoSkin) console.warn('rootbeer: skin painted on', torsoSkin, 'texels that follow the torso (the armpit)');
     const mat = prim.getMaterial();
     mat.setBaseColorTexture(await K.texture('tee', img, S)).setMetallicRoughnessTexture(null).setMetallicFactor(0).setRoughnessFactor(0.92).setDoubleSided(true);
-    await flatNormals(mat, prim, (x, y, z) => {
-      const a = onArm(x, y, z);
+    await flatNormals(mat, prim, (x, y, z, w) => {
+      const a = onArm(x, y, z, w);
       return a && a.s > SLEEVE + 0.005;
-    });
+    }, armW);
 
-    // below the sleeve the arm is narrower than the coat's sleeve (the pads a little less so)
+    // below the sleeve the arm is narrower than the coat's sleeve (the pads a little less so);
+    // just above the hem the sleeve flares a little and then drops to the arm: a cuff with an
+    // edge, not a flat cut. Only vertices that follow the arm move (blended ones at the armpit
+    // fade out), so the torso's side panel stays where it is and the seam stays closed.
     const Q = Float32Array.from(P);
+    let torsoMoved = 0;
     for (let i = 0; i < P.length; i += 3) {
       const side = Math.sign(P[i]) || 1;
       const p = [Math.abs(P[i]), P[i + 1], P[i + 2]];
       const a = alongArm(p, ...arm);
-      if (a.r > 0.16 || a.s < SLEEVE) continue;
+      const w = armW[i / 3];
+      if (a.r > 0.16 || a.s < SLEEVE - 0.02 || w < 0.85) continue;
       const pad = Math.min(smooth(ELBOW[0] - 0.02, ELBOW[0], a.s), 1 - smooth(ELBOW[1], ELBOW[1] + 0.02, a.s));
       const guard = smooth(GUARD - 0.02, GUARD, a.s);
       const bare = a.fore ? 0.7 : 0.78;
-      const k = 1 - smooth(SLEEVE, SLEEVE + 0.02, a.s) * (1 - Math.max(bare, pad * 0.9, guard * 0.86));
+      const cuff = smooth(SLEEVE - 0.02, SLEEVE - 0.008, a.s) * (1 - smooth(SLEEVE + 0.001, SLEEVE + 0.01, a.s));
+      const k0 = (1 + 0.05 * cuff) * (1 - smooth(SLEEVE + 0.001, SLEEVE + 0.016, a.s) * (1 - Math.max(bare, pad * 0.9, guard * 0.86)));
+      const k = 1 + (k0 - 1) * smooth(0.85, 0.95, w);
+      if (k !== 1 && w < 0.9) torsoMoved++;
       Q[i] = side * (a.c[0] + (p[0] - a.c[0]) * k);
       Q[i + 1] = a.c[1] + (p[1] - a.c[1]) * k;
       Q[i + 2] = a.c[2] + (p[2] - a.c[2]) * k;
     }
+    if (torsoMoved) console.warn('rootbeer:', torsoMoved, 'vertices that partly follow the torso were narrowed');
     pos.setArray(Q);
   }
 
