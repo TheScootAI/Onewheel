@@ -139,6 +139,13 @@ in `day` and its GLSL is left out of the day's text):
   | High, z 420 | 213, 1.397M -> 215, 1.502M (+7.6%) | |
   | High, z 700 | 226, 3.027M -> 230, 3.158M (+4.3%) | 37 -> 66 (shadow box 2 -> 26, forest 35 -> 39); worst event 586 -> 1309 px (a forest LOD step, not shadows) |
 
+  On the mountain climb (Low, z 931 to 957, the place `pop-in.md` names as the worst for far
+  casters): 557 -> 653 px/m (shadow box 457 -> 520, animals 78 -> 106; worst event 2472 -> 2620 px).
+  So pop-in is a little up everywhere measured, not level: there is sunlit ground for a shadow's
+  edge to move on now. No caster buffer filled (`forest.stats.shadowFull` 0 over 56 m at z 150,
+  700 and 1540, Low and High). CPU: the fans' `onBeforeRender` (nine `groundHeight` and three
+  `openness` calls on High) 0.025 ms a frame; `Forest.update` 1.7 ms on Low either way and 1.9
+  against 1.45 ms on High (30 calls on a loaded machine: rough).
   The colour pass has three more draw calls on Low (two fans, the motes) and four on High, and six
   or eight more triangles; the rest of the triangles are the longer caster reach. What the counts
   do not show: the fans are two (Low) or three sheets of additive blending over the part of the
@@ -151,9 +158,14 @@ in `day` and its GLSL is left out of the day's text):
 - **Checked** in screenshots, High and Low at 844 x 390 and the forest at 390 x 664, before and
   after: aspen forest (z 700), pine forest with the sun ahead (z 150), the first meadow, a
   mountain leg with the sun behind (z 930), the lookout, the Sidewinder's start, the great lake's
-  shore; from eye level into the sun; the dapple hand-over from 6 m up. The tread reads in every
+  shore; from eye level into the sun; the dapple hand-over from 6 m up (High, toward the sun,
+  across it and away: no ring seen; not looked at on Low after the cap changed). The tread reads in every
   one of them; in High's densest shade it is dim but paler than the floor. **Not checked**: any of
   it on a phone's screen or GPU; frame rate; anything that moves (the shafts drifting, the motes,
-  the light patches while riding; the meter says they do not pop, not how they look); the lookout
+  the light patches while riding; the meter says how much changes, not how it looks); trunks
+  crossing a fan (a trunk goes from glowed-over to dark as it comes nearer than a sheet, at 48, 22
+  and 9 m: if that shows, turn down the near sheet, `FAN_GAIN[0]`); the motes are specks in a
+  still (a picture with and without them differs by scattered single points: they were never
+  judged as an effect); animals, passers-by and the ambulance under the new light; the lookout
   on High still glares white round the sun (bloom plus shafts), about as it did before; Medium
   and Ultra were not shot; the title screen and the Workshop at sunset were not looked at again.
