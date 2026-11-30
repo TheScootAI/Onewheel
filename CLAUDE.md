@@ -44,7 +44,7 @@ Elsewhere in `docs/`: `rules.md` and `gotchas.md` (long versions of the rules be
 
 ## Quick facts
 
-- Run: `npm run dev` (:5173; `bash tools/wt-setup.sh` in a worktree) · test: `node tools/testsum.mjs [pattern]` (whole suite about 2 minutes) · ship: `publish` skill, `node tools/ship.mjs`.
+- Run: `npm run dev` (:5173; `bash tools/wt-setup.sh` in a worktree) · test: `node tools/testsum.mjs [pattern]` (whole suite about 5 minutes) · ship: `publish` skill, `node tools/ship.mjs`.
 - Where things are: `tools/where.mjs <kind>` (trail features), `src/world/land.js` (the world), `src/rider/physics.js` (the board, sign conventions in its header), `src/main.js` (loop, `window.__tf`).
 - Screenshots only with `?frames=3` and `tools/shot.cjs` / `tools/shotset.cjs`; no GPU here, so frame rate, sound, touch and gamepad cannot be verified: say so.
 - The rules that bite most: one world function (`land.js`); headless core; pickers never sample
@@ -204,6 +204,7 @@ edits to code the tests cover. A hook failure message is real: fix it, don't wor
   nosedive speed); `Sound._warn()` plays one soft beep (the owner asked for "just one beep", twice
   "a bit quieter") and a pulsing buzz, `rumble.js` vibrates (Android) and rumbles a gamepad; the HUD
   says "Ease off — nosedive risk" past `sim.haptic` 0.5. `tests/physics.test.mjs`; unheard here. Details: `sound.md`.
+  Then "Also there is no haptic feedback in the controller when I hit pushback": made firmer (`rumble.js`).
 - **Voices** (the owner: "dialog voices for things like when people fall to make comments and
   such, or fun noises when people bonk etc. Use all the onewheel lingo"): see Features, "Voices";
   the recording history is `docs/voices.md`.
@@ -226,10 +227,7 @@ edits to code the tests cover. A hook failure message is real: fix it, don't wor
 
 ## Verifying changes (read this before claiming something works)
 
-1. `npm test` covers the headless core (physics, land and every trail feature, ragdoll, util,
-   friends, wildlife and traffic logic, chatter, presets) and the stick mapping in `input.js`
-   (with faked browser globals); about 2 minutes. `node tools/testsum.mjs [pattern]` is the
-   cheap way to read it. It cannot see anything visual.
+1. `npm test`: the headless core and the stick mapping; read it with `node tools/testsum.mjs`. It cannot see anything visual.
 2. Anything visual needs a screenshot you actually look at. This container has no GPU:
    Chromium renders with SwiftShader at well under 1 fps, so
    - always add `?frames=3` (the render loop stops after N frames) and drive the game
@@ -414,7 +412,7 @@ moment I get an extra bonk boost." `input.jump` is the button's held state and t
 jump: held on the ground it charges `sim.preload` (from `PRELOAD_TAP` 0.12 s, full at 0.6 s; the rider
 crouches, the board stays), a full charge
 makes the launch `PRELOAD_GAIN` 15% bigger. A release on plain ground is a hop; from 0.14 s before
-to 0.1 s after the wheel meets a rock or root a bonk (held through: a knock, harsher over 15 mph, a speed wobble glancing over 22: "Consequence" in `physics.js`); at a kicker or drop lip it adds the hop, up to 0.12 s late. The stick past
+to 0.1 s after the wheel meets a rock or root a bonk (held through: a knock, harsher over 15 mph, a speed wobble glancing over 22: "Consequence" in `physics.js`; "I am also not having any issues with hitting rocks or logs when going over 20mph like we talked about"); at a kicker or drop lip it adds the hop, up to 0.12 s late. The stick past
 `KICK_FWD` along the way of travel within `BOOST_WINDOW` 0.15 s of the release boosts a bonk
 (`input.kick`; Redwood sends 0). `UP_MAX` caps the jump's own lift; a loaded bonk lands with
 `LAND_READY` more tolerance. Pulling the stick back at touchdown sticks a hard landing (`LAND_PULL`). Landing crooked bails ("When i land at an angle i should bail. The faster i am going the less the angle needs to be"): air steering past the takeoff carve twists the nose; over `landAngle(speed)` is cause `sideways`. Details: `docs/features/controls.md`. Motor tests: `sim.obstacles = false`.

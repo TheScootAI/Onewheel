@@ -43,8 +43,9 @@ const range = (a, b, step) => {
   return out;
 };
 /** Ride from `from` to `to` with the autopilot (on `pick`'s path of a split) at `v`; follow: capped by trailSpeed like every follower; redwood: Redwood's own throttle holding v (controls.js). */
-function rideThrough(from, to, v, { pick = 1, follow = false, steer = null, seconds = 90, redwood = false } = {}) {
+function rideThrough(from, to, v, { pick = 1, follow = false, steer = null, seconds = 90, redwood = false, slowFalls = true } = {}) {
   const sim = new BoardSim([], from);
+  sim.slowFalls = slowFalls;
   autopilotSteer.pick = pick;
   const r = { sim, crashed: null, vmin: Infinity, vmax: 0, vIn: 0, bonks: 0, bumps: 0 };
   sim.onBonk = () => r.bonks++;
@@ -404,7 +405,7 @@ test('a boulder is solid: ridden into fast it is a wipe-out (rock); brushed slow
     return steerToward(wrapAngle(Math.atan2(trailX(tz) + off - sim.x, tz - dx * off - sim.z) - sim.yaw));
   };
   for (const z of gardens) {
-    const fast = rideThrough(z.a - 30, z.b + 5, 7, { steer: centre, seconds: 30 });
+    const fast = rideThrough(z.a - 30, z.b + 5, 7, { steer: centre, seconds: 30, slowFalls: false }); // (SLOW_CRASH off: it is the boulder that throws the rider here)
     assert.equal(fast.crashed, 'rock', `${name(z)}: down the centre line at 7 m/s: ${fast.crashed}`);
     const slow = rideThrough(z.a - 10, z.b + 5, 1.3, { steer: centre, seconds: 40 });
     assert.equal(slow.crashed, null, `${name(z)}: down the centre line at 1.3 m/s: ${slow.crashed}`);

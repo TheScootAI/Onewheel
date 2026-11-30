@@ -475,4 +475,9 @@ ordinary rider meets 10 to 11 rocks and root mats a km at 20 to 25 mph, every on
 16 cm rock: 0 at 20 and at 23 (pushback holds that rider near 22), 0.39 a km at 24, 0.32 at 25. `SW_MIN_H`
 went to 0.13 m and root mats count too from `SW_MIN_ROOT` 0.08 m (on their tapering outer third): 0.78 a
 km at 24, 0.84 at 25 (about one every 1.2 km). The amplitude (`SW_SHOW`, `WOB_ROLL`) is unchanged. Under 22
-mph (all of Redwood, whose top pick is 20) there is still never a speed wobble: only the knock.
+mph (all of Redwood, whose top pick is 20) there is still never a speed wobble: only the knock. At 20 mph:
+0 a km before and after; at 23: 0 before, 0.10 after.
+
+CLAUDE.md's Jumping line before the owner's quote went in (kept verbatim):
+
+to 0.1 s after the wheel meets a rock or root a bonk (held through: a knock, harsher over 15 mph, a speed wobble glancing over 22: "Consequence" in `physics.js`); at a kicker or drop lip it adds the hop, up to 0.12 s late. The stick past

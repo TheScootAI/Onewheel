@@ -4,7 +4,14 @@
 
 | `npm test` | Headless tests (physics, jumping, places, world, mountains, landmarks, berms and pump tracks, the Sidewinder, steep drops, long steeps, ruts, great lakes, wildlife, trail traffic, ragdoll, friends, voices, warning signs, input mapping, load shedding, board style, skills features, brush runs, time of day, health, the dev tools, the docs). About 2 minutes (measured 2026-11-29: 132 s; it was 15 s once). |
 
-Since then: the whole suite took 515 s on 2026-11-30 in a cloud container (slow areas, the controller and more).
+Since then: the whole suite took 177 to 288 s on 2026-11-30 in a cloud container (515 s with other heavy jobs running beside it). CLAUDE.md's Quick facts said:
+
+- Run: `npm run dev` (:5173; `bash tools/wt-setup.sh` in a worktree) · test: `node tools/testsum.mjs [pattern]` (whole suite about 2 minutes) · ship: `publish` skill, `node tools/ship.mjs`.
+
+1. `npm test` covers the headless core (physics, land and every trail feature, ragdoll, util,
+   friends, wildlife and traffic logic, chatter, presets) and the stick mapping in `input.js`
+   (with faked browser globals); about 2 minutes. `node tools/testsum.mjs [pattern]` is the
+   cheap way to read it. It cannot see anything visual.
 
 4. `renderer.info.autoReset` is off and `frame()` resets it once per frame, so the
    frame-rate readout (F, or the FPS button in the pause menu) counts the whole frame.
