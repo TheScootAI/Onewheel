@@ -499,7 +499,7 @@ export class Passersby {
         s: at,
         d: side * lane,
         dir,
-        v: Math.min(v0 * (forced ? 1 : 0.95), K.grip ? bendLimit(at, dir, K.grip, K.brake) : Infinity),
+        v: Math.min(v0 * (forced ? 1 : 0.95), K.grip ? Math.min(bendLimit(at, dir, K.grip, K.brake), steepLimit(at, dir, K.brake)) : Infinity),
         v0: v0 * (1 + (i ? (this.rng() - 0.5) * 0.04 : 0)),
         gapWant: gap,
         offset: kind === 'kids' ? (this.rng() - 0.5) * 1.1 : 0, // across the lane (loose when nobody is near)

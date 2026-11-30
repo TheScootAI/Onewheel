@@ -314,7 +314,7 @@ tests/
   adapt.test.mjs berms.test.mjs boardstyle.test.mjs buddy.test.mjs chatter.test.mjs
   docs.test.mjs fauna.test.mjs greatlake.test.mjs input.test.mjs jump.test.mjs
   landmarks.test.mjs longsteep.test.mjs menuflow.test.mjs mountain.test.mjs passersby.test.mjs physics.test.mjs riderload.test.mjs
-  places.test.mjs ragdoll.test.mjs redwood.test.mjs sidewinder-course.test.mjs sidewinder.test.mjs
+  places.test.mjs ragdoll.test.mjs redwood.test.mjs ruts.test.mjs sidewinder-course.test.mjs sidewinder.test.mjs
   signs.test.mjs skills.test.mjs speedblur.test.mjs steepdrop.test.mjs timeofday.test.mjs tools.test.mjs world.test.mjs
 tools/
   testsum.mjs                 the tests, a few lines out (failing files, names, first error)
