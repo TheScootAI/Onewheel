@@ -1428,10 +1428,11 @@ async function boot() {
   const navRepeat = new Repeat();
   /** Every frame, every state: the ring follows the D-pad / left stick, the Workshop's look and zoom, and the rumble. */
   function padFrame(dt) {
-    const key = `${!!input.pad} ${input.padFamily} ${menuPaused}`;
+    const unfocused = !input.pad && !document.hasFocus();
+    const key = `${!!input.pad} ${input.padFamily} ${menuPaused} ${unfocused}`;
     if (key !== hintKey) {
       hintKey = key;
-      padui.hints(input.padFamily, !!input.pad, { paused: menuPaused });
+      padui.hints(input.padFamily, !!input.pad, { paused: menuPaused, unfocused });
     }
     const s = navScreen();
     const menus = s && s !== 'riding';
@@ -1469,7 +1470,8 @@ async function boot() {
     rumble.update();
     feltSpeed = Math.abs(sim.v);
   }
-  addEventListener('blur', () => rumble.stop());
+  addEventListener('blur', () => { rumble.stop(); hintKey = ''; });
+  addEventListener('focus', () => { hintKey = ''; });
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) rumble.stop();
   });

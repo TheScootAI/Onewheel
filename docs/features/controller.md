@@ -179,3 +179,7 @@ hardware, Safari / iOS behaviour, phone vibration.
 - The HUD health meter (top left) is only shown while riding; the hint bars only on the menus, the
   Workshop and Ride over (the HUD is off there). Checked at 844 x 390, 390 x 664 and 874 x 292: no
   overlap, no scrolling; Ride over reached both by a 31 mph nosedive and by a health knockout.
+
+## First run: the pad does nothing on the title screen (2026-11-30)
+
+The owner: "when i first start the game the controller does not control the menu. Once i start a ride it works and it works to navigate from the pause menu." Cause (not reproducible here; headless with a faked pad the menu works): a browser gives gamepads only to a page that has focus, and in the claude.ai frame the page has none until the first click or tap (starting a ride is that tap). Fix: while no pad is seen and `!document.hasFocus()` the title screen's hint bar says "Using a controller? Click or tap the game once, then press a button." (`padui.hints` ctx.unfocused, `body.padask`); it goes away on focus. Unverified on a real pad.

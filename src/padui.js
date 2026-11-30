@@ -80,7 +80,10 @@ export class PadUI {
       hints(screen, fam, ctx)
         .map(([b, what]) => `<span><b>${b}</b>${what}</span>`)
         .join('');
-    for (const [screen, el] of Object.entries(this.bar)) if (el) el.innerHTML = on ? html(screen) : '';
+    // (a browser hands out gamepads only to a page that has focus: in the claude.ai frame that is after the first click or tap)
+    const ask = !on && ctx.unfocused ? '<span>Using a controller? Click or tap the game once, then press a button.</span>' : '';
+    document.body.classList.toggle('padask', !!ask);
+    for (const [screen, el] of Object.entries(this.bar)) if (el) el.innerHTML = on ? html(screen) : screen === 'menu' ? ask : '';
     if (!this.shopHint) {
       this.shopHint = document.getElementById('wsHint');
       if (this.shopHint) this.shopWords = this.shopHint.textContent;
