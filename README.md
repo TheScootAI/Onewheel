@@ -56,7 +56,7 @@ title screen has a **Full screen** button instead.
 | --- | --- |
 | `W` / `↑` | Lean forward: accelerate |
 | `S` / `↓` | Lean back: brake, then ride switch (just as fast backwards) |
-| `A` `D` / `←` `→` | Carve left / right |
+| `A` `D` / `←` `→` | Carve left / right. In the air, steering harder than you took off with twists the board: land crooked and you bail (the faster you go, the smaller the angle that does it) |
 | `Shift` | Gentle lean |
 | Mouse drag / wheel | Look around / zoom |
 | `C` | Cycle camera distance |

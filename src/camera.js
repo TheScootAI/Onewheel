@@ -69,7 +69,9 @@ export class ChaseCamera {
     }
 
     // follow the direction of travel (so riding switch keeps the trail in view)
-    const travelYaw = sim.travelSign < 0 ? sim.yaw + Math.PI : sim.yaw;
+    // (in the air that is the flight path, moveYaw, so a twist of the nose does not swing the view)
+    const my = sim.moveYaw ?? sim.yaw;
+    const travelYaw = sim.travelSign < 0 ? my + Math.PI : my;
     const rate = sim.crashed ? 0.6 : 2.4 + Math.min(2.5, speed * 0.3);
     this.yaw += wrapAngle(travelYaw - this.yaw) * (1 - Math.exp(-rate * dt));
     const yaw = this.yaw + this.orbit;
