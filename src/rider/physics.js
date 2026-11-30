@@ -478,6 +478,7 @@ export class BoardSim {
     this.pumping = true; // false = a rider who does not pump the rollers (for measuring what it gives)
     this.onLand = null; // (impactSpeed)
     this.onBonk = null; // (obstacle height): rode over a rock or root without jumping
+    this.onBump = null; // (closing speed, collider kind): bounced off a trunk, log or boulder below CRASH_TREE
     this.onPop = null; // (upward speed, bonk quality 0..1, preload 0..1): a jump left the ground
     this.onBoost = null; // (bonk quality): a bonk got the forward-stick boost
     this.consequence = true; // false: knocks as before 2026-11-30, no wobble, no speed wobble, no near misses (see the header)
@@ -920,6 +921,7 @@ export class BoardSim {
         this.v *= -0.15;
         return;
       }
+      if (vn > 1 && this.onBump) this.onBump(vn, c.kind); // bounced off it below crash speed (once: the bounce turns it away)
       if (vn > 0) this.v *= vn > 1 ? -0.25 : 0.6;
     }
 

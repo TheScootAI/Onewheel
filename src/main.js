@@ -591,6 +591,8 @@ async function boot() {
     sound.thump(1.5 + h * 14);
     rumble.play('knock', clamp((feltSpeed - Math.abs(sim.v)) / 1.5 + h * 2, 0.25, 1)); // by the speed it cost (feltSpeed: last frame's)
   };
+  // bounced off a trunk or a boulder garden's boulder too slowly to fall: a knock on the controller
+  sim.onBump = (vn) => rumble.play('knock', clamp(vn / 3.2, 0.3, 1)); // (CRASH_TREE 3.2 m/s and more is a fall)
   // (the release of a held jump button is the jump: physics.js "Jumping")
   sim.onPop = (up, bonk, charge) => {
     if (bonk > 0.75 && charge > 0.9) rumble.play('maxBonk');

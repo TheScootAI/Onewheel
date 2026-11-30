@@ -110,7 +110,7 @@ One-shots (`play(name, scale)`; segments are ms, strong, weak):
 | boost | "Boosted bonk!" | 70: 0.4 / 0.75 | | 25 |
 | land | a landing over 1.5 m/s | 80: 0.7 / 0.45, 90: 0.25 / 0.12 | (impact − 1.5) / 4.5, 0.15..1 | 40 |
 | stuck | "Stuck it!" | 45: 0.55 / 0.75, 55: off, 40: 0.3 / 0.45 | | 30 |
-| knock | a rock or root ridden into | 70: 0.65 / 0.5, 60: 0.2 / 0.12 | speed lost / 1.5 m/s + 2 × height, 0.25..1 | 30 |
+| knock | a rock, root or fast slab ridden into (`sim.onBonk`); a bounce off a trunk or boulder (`sim.onBump`) | 70: 0.65 / 0.5, 60: 0.2 / 0.12 | speed lost / 1.5 m/s + 2 × height, 0.25..1 | 30 |
 | rut | a rut's sideways kick (`sim.onRut`; a kick that throws the rider is a fall, below) | 60: 0.35 / 0.3 | `rutScale`: kick / 0.15, 0.3..1 (felt from 0.02, thrown past 0.2) | 15 |
 | nearMiss | a near miss | 40: 0 / 0.1, 50: 0.05 / 0.25, 60: 0.12 / 0.35, 70: 0 / 0.12 | speed / 8, 0.5..1 | — |
 | damage | a fall that cost health (`sim.onDamage`, health.js), in place of `crash` | 110: 0.95 / 0.85, 180: 0.55 / 0.42, 260: 0.28 / 0.2, 340: 0.1 / 0.06 | `damageScale`: 0.45 + damage / 60, ..1 (18 at 15 mph: 0.75; 33 or more: 1) | 140 |
@@ -170,7 +170,10 @@ hardware, Safari / iOS behaviour, phone vibration.
 - Ruts: `sim.onRut(kick)` plays `rut` scaled by `rutScale(kick)`; a kick that throws the rider is a
   fall (cause `rut`) and is felt as one.
 - Fords, boulder gardens, splits: a slab met fast knocks through `sim.onBonk` (`knock`), a slab bonked
-  through `sim.onPop` (`bonk`), a boulder is a crash (cause `rock`, felt as a fall). Nothing new to wire.
+  through `sim.onPop` (`bonk`). A boulder (or a trunk) met at `CRASH_TREE` 3.2 m/s or more is a fall
+  (cause `rock`, felt as one); slower, the board bounces off and `physics.js` now calls
+  `sim.onBump(closing speed, kind)` once per bounce (over 1 m/s): `main.js` plays `knock`, vn / 3.2,
+  0.3..1 (`tests/slowareas.test.mjs`: every garden at 2.6 m/s bumps without a fall).
 - The speed wobble's look was toned down on main; the `wobble` channel still follows `sim.speedWobble`
   and alternates its motors at `sim.swT * SW_HZ`.
 - The HUD health meter (top left) is only shown while riding; the hint bars only on the menus, the
