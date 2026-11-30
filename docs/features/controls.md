@@ -4,7 +4,7 @@ The full text, moved verbatim from CLAUDE.md ("How the owner works"). The owner'
 
 ## Sticks and touch
 
-  - **Redwood (Easy) steers from anywhere on the touch screen** (the owner: "When in redwood mode there should only be the right stick for turning no matter where i touch. On the phone i tend to grab in the middle and sometimes it is the left stick and i can't turn"): `Input.steerOnly` (set by `setControls`) makes every touch the steering stick; Skyline still splits the screen at the middle. Pinned by `tests/input.test.mjs`.
+  - **Redwood (Easy) steers from anywhere on the touch screen** (the owner: "When in redwood mode there should only be the right stick for turning no matter where i touch. On the phone i tend to grab in the middle and sometimes it is the left stick and i can't turn"): `Input.steerOnly` (set by `setControls`) makes every touch the steering stick; Skyline still splits the screen at the middle. Pinned by `tests/input.test.mjs`. **A touch can never stick** (the owner: "Sometime the stick won't appear and i can't turn"): a lost pointerup left a stale id in the stick's slot and every later touch was ignored; now a new touch replaces the occupant in Redwood (one stick) or one silent for 1.2 s in Skyline, and `Input.reset()` (pause, start, blur, pagehide, hidden page, `lostpointercapture`, no finger left on the document) frees both sticks and the jump button.
   - Sticks (gamepad AND the two on-screen touch sticks, one mapping in
     `Input._sticks()`): left stick up/down = speed, right stick left/right = steer,
     and **nothing else**. Sticks moving the camera was tried and rejected ("nuts").

@@ -19,9 +19,14 @@ const TOUCH_R = 70; // px of thumb travel for full lean (speed stick)
 const TOUCH_R_STEER = 90; // the steering stick needs a longer throw: 70 px was twitchy
 const STEER_EXPO = 1.6; // steer = stick ^ 1.6: fine control near the centre, full lock still there
 const DEADZONE = 0.12;
+// A touch whose end event never arrived (iOS cancels touches for system gestures, a finger lifted
+// over another element, a lost capture) would hold its stick forever. A live finger on a real
+// screen jitters, so a stick whose pointer has said nothing for this long is taken as dead.
+const STALE_MS = 1200;
+const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
 
 const deadzone = (v) => (Math.abs(v) < DEADZONE ? 0 : (v - Math.sign(v) * DEADZONE) / (1 - DEADZONE));
-const newTouchStick = () => ({ id: null, x0: 0, y0: 0, x: 0, y: 0, active: false });
+const newTouchStick = () => ({ id: null, x0: 0, y0: 0, x: 0, y: 0, active: false, seen: 0 });
 
 export class Input {
   constructor(canvas) {
@@ -48,7 +53,22 @@ export class Input {
       if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
     });
     addEventListener('keyup', (e) => this.keys.delete(e.code));
-    addEventListener('blur', () => this.keys.clear());
+    addEventListener('blur', () => {
+      this.keys.clear();
+      this.reset();
+    });
+    addEventListener('pagehide', () => this.reset());
+    if (typeof document !== 'undefined' && document.addEventListener) {
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) this.reset();
+      });
+      // no finger left on the screen: whatever we still think is held is stale
+      const noTouches = (e) => {
+        if (!e.touches || e.touches.length === 0) this.reset();
+      };
+      document.addEventListener('touchend', noTouches, { passive: true });
+      document.addEventListener('touchcancel', noTouches, { passive: true });
+    }
 
     // mouse: drag to look around, wheel to zoom
     let dragging = false;
@@ -69,6 +89,7 @@ export class Input {
     };
     canvas.addEventListener('pointerup', up);
     canvas.addEventListener('pointercancel', up);
+    canvas.addEventListener('lostpointercapture', up);
     canvas.addEventListener('wheel', (e) => {
       this.zoom += Math.sign(e.deltaY) * 0.6;
       e.preventDefault();
@@ -87,7 +108,25 @@ export class Input {
       jumpBtn.addEventListener('pointerup', set(false));
       jumpBtn.addEventListener('pointercancel', set(false));
       jumpBtn.addEventListener('pointerleave', set(false));
+      jumpBtn.addEventListener('lostpointercapture', set(false));
+      jumpBtn.addEventListener('touchend', (e) => {
+        if (e.touches && e.touches.length === 0) set(false)(e);
+      });
+      this._jumpBtn = jumpBtn;
     }
+  }
+
+  /** Let go of everything held by touch: both sticks and the jump button (pause, resume, blur, hidden page, no finger left). */
+  reset() {
+    this.touchJump = false;
+    this.jump = false;
+    if (this._jumpBtn) this._jumpBtn.classList.remove('down');
+    this.touchSticks.forEach((t, i) => {
+      if (t.id === null && !t.active) return;
+      t.id = null;
+      t.active = false;
+      if (this.onTouchStick) this.onTouchStick(i, t);
+    });
   }
 
   _touchStart(e) {
@@ -95,8 +134,20 @@ export class Input {
     // Redwood (Easy) has no speed lean: any touch, wherever it lands, is the one steering stick
     const i = this.steerOnly || e.clientX >= innerWidth * 0.5 ? 1 : 0;
     const t = this.touchSticks[i];
-    if (t.id !== null) return;
-    Object.assign(t, { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, active: true });
+    const at = now();
+    // A new finger always wins in Redwood (one stick, so one stale id must not kill steering) and
+    // wins over an occupant that is the same pointer or has gone quiet; two live fingers share the sticks.
+    if (t.id !== null && t.id !== e.pointerId && !this.steerOnly && at - t.seen < STALE_MS) return;
+    if (this.steerOnly) {
+      // the other slot cannot be in use in Redwood: free it so no stale id lingers there
+      const o = this.touchSticks[1 - i];
+      if (o.id !== null) {
+        o.id = null;
+        o.active = false;
+        if (this.onTouchStick) this.onTouchStick(1 - i, o);
+      }
+    }
+    Object.assign(t, { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, active: true, seen: at });
     if (this.onTouchStick) this.onTouchStick(i, t);
   }
   _touchMove(e) {
@@ -105,6 +156,7 @@ export class Input {
     const t = this.touchSticks[i];
     t.x = e.clientX;
     t.y = e.clientY;
+    t.seen = now();
     if (this.onTouchStick) this.onTouchStick(i, t);
   }
   _touchEnd(e) {

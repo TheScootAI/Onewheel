@@ -640,6 +640,7 @@ async function boot() {
       }
     }
     state = 'riding';
+    input.reset(); // no stuck stick or jump from before the menu
     document.body.classList.remove('paused');
     menuPaused = false;
     syncStart();
@@ -652,6 +653,7 @@ async function boot() {
   function pause() {
     if (state !== 'riding') return;
     state = 'paused';
+    input.reset();
     document.body.classList.add('paused'); // shows the FPS button (index.html)
     menuPaused = true;
     syncStart(); // "Resume", on every step
