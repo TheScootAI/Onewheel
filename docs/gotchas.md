@@ -97,3 +97,13 @@ Moved verbatim from CLAUDE.md ("Gotchas learned the hard way"), which keeps a ti
   on an iPhone right after a deploy that had succeeded) gets "did not download" and a Try
   again button instead: the Pages-settings advice was wrong for that case.
 
+## The service worker (the short version that was in CLAUDE.md)
+
+- **The service worker keeps the files on the phone** (`public/sw.js`, registered by
+  `src/offline.js`, `PROD` only, never awaited, silent when refused). Both builds write
+  `dist/sw-manifest.json` (`tools/sw-manifest.mjs`: path -> hash, bytes); a listed file is served
+  from Cache Storage keyed by path + hash, so only changed files download; the manifest is
+  fetched (no-store) on every page load; pages are network-first; no fetch has a time limit.
+  `?nosw` unregisters it. **Publishing the artifact must always send `sw-manifest.json`** (and
+  `sw.js` when it changed): a stale manifest there would keep serving the old files. How it works,
+  how it was measured and how to test it: `docs/gotchas.md`.

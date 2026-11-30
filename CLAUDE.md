@@ -28,6 +28,7 @@ Read this file, then ONLY the docs for the job in hand. Feature write-ups are in
 | great lakes / landmarks / trail signs | `great-lakes.md` / `landmarks.md` / `signs.md` |
 | berms, bank physics, pump tracks / steep drops / long steeps | `berms-pump-tracks.md` / `steep-drops.md` / `long-steeps.md` |
 | skills features / trail traffic / wildlife | `skills.md` / `traffic.md` / `wildlife.md` |
+| brush runs (`brushplan.js`) | `brush.md` |
 | friends (`buddy.js`) / voices and chatter | `friends.md` / `voices.md` (then `docs/voices.md`, `voices` skill) |
 | day and sunset / the Workshop, board colours | `time-of-day.md` / `workshop.md` |
 | the title screen's steps (`menuflow.js`) / rider switching | `menu.md` / `rider-loading.md` |
@@ -65,7 +66,7 @@ Brief each subagent fully, because it knows nothing else. Keep the conversation,
 | Command | What it does |
 | --- | --- |
 | `npm run dev` | Vite dev server on :5173 |
-| `npm test` | Headless tests (physics, jumping, places, world, mountains, landmarks, berms and pump tracks, the Sidewinder, steep drops, long steeps, great lakes, wildlife, trail traffic, ragdoll, friends, voices, warning signs, input mapping, load shedding, board style, skills features, time of day, the dev tools, the docs). About 2 minutes (measured 2026-11-29: 132 s; it was 15 s once). |
+| `npm test` | Headless tests (physics, jumping, places, world, mountains, landmarks, berms and pump tracks, the Sidewinder, steep drops, long steeps, great lakes, wildlife, trail traffic, ragdoll, friends, voices, warning signs, input mapping, load shedding, board style, skills features, brush runs, time of day, the dev tools, the docs). About 2 minutes (measured 2026-11-29: 132 s; it was 15 s once). |
 | `npm run build` | Production build into `dist/` (what GitHub Pages serves) |
 | `npm run build:artifact` | Build for the claude.ai artifact: body-only `dist/artifact.html` + `dist/artifact-files.json` |
 | `node tools/shot.cjs <url> <out.png> [waitMs] [w] [h] [js]` | Headless screenshot with software GL |
@@ -294,6 +295,7 @@ src/
     greatlake.js     draws a great lake: one sheet of water, the sand, dock, boats, sails, birds, reeds, its cabin
     ruts.js          a long steep's ruts: a fine strip sampled from surfaceHeight over the tread, in the ground's own material
     signs.js         trail signs: warnings, STEEP DROP, LONG STEEP, trailhead, tutorial, PUMP TRACK, SKILLS (canvas-painted atlas, no downloads)
+    brushplan.js     brush runs: where the trail runs between chest-high bushes, how deep in a wheel is (no three.js; tested)
     skillplan.js     skills features on the tread (seesaw, skinny, drop, log, wave): where, shape, what the wheel rides (no three.js; tested)
     skills.js        draws them: timber boxes and logs, a seesaw's plank tipped by skillplan's own function
     landmarks.js     what shows from far off: TV tower, barn, power line, fire lookout, wind turbines, water tower (baked boxes and cylinders, a far-draw fog of their own)
@@ -320,7 +322,7 @@ src/
 tests/
   helpers.mjs                 autopilot ride and shared helpers (plain Node)
   passersby-harness.mjs       player, two friends and the trail traffic, headless
-  adapt.test.mjs ambulance.test.mjs berms.test.mjs boardstyle.test.mjs buddy.test.mjs chatter.test.mjs idle.test.mjs
+  adapt.test.mjs ambulance.test.mjs berms.test.mjs boardstyle.test.mjs brush.test.mjs buddy.test.mjs chatter.test.mjs idle.test.mjs
   docs.test.mjs fauna.test.mjs greatlake.test.mjs input.test.mjs jump.test.mjs
   landmarks.test.mjs longsteep.test.mjs menuflow.test.mjs mountain.test.mjs padnav.test.mjs passersby.test.mjs physics.test.mjs riderload.test.mjs rumble.test.mjs
   places.test.mjs ragdoll.test.mjs redwood.test.mjs sidewinder-course.test.mjs sidewinder.test.mjs
@@ -374,7 +376,7 @@ public/
 ## Rules that keep it working
 
 **Headless-testable core.** `util.js`, `controls.js`, `adapt.js`, `ambulance.js`, `world/land.js`, `world/fauna.js`, `world/passersby.js`, `rider/physics.js`, `rider/buddy.js`, `rider/idle.js`,
-`rider/dims.js`, `rider/ragdoll.js`, `world/lakeplan.js`, `world/sidewinder.js`, `world/skillplan.js`, `course.js`, `timeofday.js`, `boardstyle.js`, `menuflow.js`, `riderload.js`, `padnav.js`, `rumble.js` and `chatter.js` must not import three.js or touch the DOM. The
+`rider/dims.js`, `rider/ragdoll.js`, `world/lakeplan.js`, `world/sidewinder.js`, `world/skillplan.js`, `world/brushplan.js`, `course.js`, `timeofday.js`, `boardstyle.js`, `menuflow.js`, `riderload.js`, `padnav.js`, `rumble.js` and `chatter.js` must not import three.js or touch the DOM. The
 tests and the autopilot depend on that.
 
 **One world function.** Physics, meshing and placement all sample `land.js`. Never give
@@ -449,12 +451,8 @@ console first.
 **Material patches use `onBeforeCompile` + a `customProgramCacheKey`.** Without the key
 three may reuse a program compiled for a different patch.
 
-**LOD cross-fade** uses one metric everywhere (horizontal distance from the camera to
-the object's base) and complementary dither: meshes keep `hash <= fade`, impostors keep
-the rest. Between the full tree mesh (LOD0) and the mid LOD (LOD1) the same: LOD0 fades out
-across `p.band0` ending `CULL_MOVE` inside `p.lod0` (`uniforms0.uFade`), LOD1 keeps the
-complementary pixels there (`uFadeIn`), and the CPU puts a tree in both meshes across that
-band. The two LODs share a program but not uniforms (`barkMat0`/`leafMat0` are LOD0's).
+**LOD cross-fade** uses one metric everywhere (horizontal distance from the camera to the object's
+base) and complementary dither, LOD0 into LOD1 as LOD1 into the impostor: `docs/rules.md`.
 
 **Plants never appear in a wave.** Each plant instance has a rank and its own draw range
 (half to all of its layer's), so the ground fills in as you approach; a single shared range made
@@ -560,6 +558,11 @@ Details: `docs/features/pop-in.md`.
 Must not break: no scrolling at 390 x 664, 844 x 390, 874 x 292; 44 px targets; returning players open on step 4; paused, Resume on every step.
 Details: `docs/features/menu.md`.
 
+### Brush runs
+(the owner: "We should have a section of trail that runs through bushes that are chest high. This happens. A longish section too so we feel lost in it. Hard to tell what is coming up and not a lot of room for error. Can just be smooth sailing through it through, no logs or rocks.") 200 to 300 m of trail between walls of bushes 1.2 to 1.6 m tall, leaves from 0.95 m off the centre line. `world/brushplan.js`, `forest.js` `_brushRun`, `physics.js` `BRUSH_*`; `tests/brush.test.mjs`.
+Must not break: the picker never samples the ground (a run holds the tread through `ordinary`); skills, posts, animals and traffic keep off it in their own files; within 0.7 m of the centre line it costs nothing.
+Details: `docs/features/brush.md`.
+
 ### The ambulance
 (the owner: "If you crash from a 30mph+ nosedive there should be an ambulance and the ride is over.") `src/ambulance.js`, `world/rescue.js`, `rideover.js`, `audio.js` `siren`, `main.js` state `'over'`; `tests/ambulance.test.mjs`.
 Must not break: only `nosedive` at |v| >= `AMBULANCE_V` (30 mph, the speed as the nose drops) sends it; other falls get up as before; `respawn()` refuses while `ambulance.holds`; it is stepped in `tick()` (so `__tf.ambulance.send()` + `__tf.run` play it out), is not solid, and costs nothing until sent.
@@ -616,14 +619,9 @@ touching shadows, instancing or materials).
   them so screenshots show the whole scene). Low and Medium load `ground/lite/` instead of
   `ground/` (`quality.ground`). Re-measure throttled before adding to the blocking set
   (`docs/gotchas.md`).
-- **The service worker keeps the files on the phone** (`public/sw.js`, registered by
-  `src/offline.js`, `PROD` only, never awaited, silent when refused). Both builds write
-  `dist/sw-manifest.json` (`tools/sw-manifest.mjs`: path -> hash, bytes); a listed file is served
-  from Cache Storage keyed by path + hash, so only changed files download; the manifest is
-  fetched (no-store) on every page load; pages are network-first; no fetch has a time limit.
-  `?nosw` unregisters it. **Publishing the artifact must always send `sw-manifest.json`** (and
-  `sw.js` when it changed): a stale manifest there would keep serving the old files. How it works,
-  how it was measured and how to test it: `docs/gotchas.md`.
+- **The service worker keeps the files on the phone** (`public/sw.js`, `src/offline.js`; `?nosw` turns
+  it off). **Publishing the artifact must always send `sw-manifest.json`** (and `sw.js` when it
+  changed): a stale manifest there would keep serving the old files. Details: `docs/gotchas.md`.
 - **Never put a time limit on a download.** The boot once gave up on tree textures after 30 s
   and the GitHub page died on a phone. `texturesReady()` waits as long as files are arriving and
   fails only when `downloads.idle` is true and something is missing. Test loading changes with a
