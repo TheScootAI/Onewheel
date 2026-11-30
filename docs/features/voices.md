@@ -71,3 +71,9 @@ How each batch was recorded, cut and checked (voices, takes, flows, transcriptio
 - **Testing in a browser**: `__tf.say(who, event, variant)` plays a line and shows its subtitle;
   `__tf.chatter` is the decider. In headless screenshots CSS transitions do not advance: set
   `style.transition = 'none'` on `#air` to see a subtitle.
+- **Pushback comments are rare** (the owner: "The friends mention minding the pushback too much. First
+  time is fine on a ride. And maybe after a fall."): `Chatter.pushbackArmed`. The friends say it once per
+  ride (armed again by `{ type: 'start' }`, the same place `newRide` is signalled) and once more after
+  each fall of the player's (a friend's fall does not count); it is used up only when a friend actually
+  says it (nobody near enough: still armed). The old 45 s repeat is gone; `COOLDOWN.pushback` is 10 s, a
+  safety only. `tests/chatter.test.mjs`.

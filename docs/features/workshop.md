@@ -13,11 +13,12 @@ The full text, moved verbatim from CLAUDE.md ("How the owner works", Decisions a
     tools, a hanging shop lamp (the only shadow-casting light, a spot, so the globally patched
     directional-shadow chunk is not involved), all built in code and merged by material
     (`mergeStatic`): 49 draw calls and 18k triangles a frame with its shadow pass (41 and 25k since the board model, `board-model.md`). While it is
-    open the ride is neither stepped nor drawn; the scene is built on first open and kept.
-    The board is a separate `makeBoard()` resting **tail down**: `restAngle()` tips it about the
+    open the ride is neither stepped nor drawn; the scene is built at idle while the title screen is up (or at the latest on first open) and kept.
+    The board is a separate high-detail `makeBoard({ detail: 'hero' })` (the owner: "I think for the board couldn't you have one with more triangle in the workshop than what we see when riding?"; see `board-model.md`, The hero board), built at idle while the title screen is up (`prebuildStep()`), resting **tail down**: `restAngle()` tips it about the
     axle (the round tyre stays on the bench) until the frame first touches; it is the bumper that
     touches, at 0.357 rad (20 degrees; 0.313 before the board model of `board-model.md`). The view swings slowly until the player drags it (yaw
-    within +-1.2 rad of the front, the wall is behind; no zoom). The panel sits on the right and
+    within +-1.2 rad of the front, the wall is behind). Pinch (two fingers) or a mouse wheel zooms in to
+    40% of the standing-back distance (`ZOOM_MIN`; about 0.56 m: the wheel fills the view), reset on each open. The panel sits on the right and
     the camera's view offset centres the board in what is left.
     Choices: rail guards **Rider** (the character's own colour, follows a rider change) or one
     of 12 palette colours; bumpers one of the same 12, black by default. `src/boardstyle.js` (no

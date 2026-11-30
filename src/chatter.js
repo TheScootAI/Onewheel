@@ -82,7 +82,9 @@ const P_WHOO = 0.55;
 const P_OTHER_AIR = 0.5;
 const P_SELF_FALL = 0.45; // a fallen friend comments on it themselves...
 const P_NOBODY = 0.2; // ... or nobody does
-const COOLDOWN = { ranger: 20, karen: 12, hup: 5, otherBonk: 8, whoo: 5, otherAir: 10, passed: 30, chase: 25, slowpoke: 40, pushback: 45, start: 0, ouch: 0, selfFall: 0, otherFall: 0, otherWater: 0, dropWait: 3.5, dropGo: 4, dropCheer: 15, catchphrase: 90 };
+const P_NEAR = 0.4; // a friend whoops at the player's near miss ...
+const NEAR_COOL = 40; // ... at most once in this many seconds (the whoo's own cooldown is shared too)
+const COOLDOWN = { ranger: 20, karen: 12, hup: 5, otherBonk: 8, whoo: 5, otherAir: 10, passed: 30, chase: 25, slowpoke: 40, pushback: 10, start: 0, ouch: 0, selfFall: 0, otherFall: 0, otherWater: 0, dropWait: 3.5, dropGo: 4, dropCheer: 15, catchphrase: 90 };
 
 export class Chatter {
   /**
@@ -107,6 +109,7 @@ export class Chatter {
     this.rideTime = 0; // s of riding this ride (not menu, not paused)
     this.moved = false; // the player has got going this ride
     this.catch = new Map(); // 'who:character' -> { due } (s of rideTime)
+    this.pushbackArmed = true; // the friends mind the pushback once a ride, and once more after each fall of the player's
   }
 
   /**
@@ -116,12 +119,14 @@ export class Chatter {
    *   { type: 'dropWait', who }  a friend has pulled up at the lip of a steep drop
    *   { type: 'dropGo', who }    that friend rolls in at last, alone
    *   { type: 'dropCheer' }      the player dropped in while friends stood looking at it
+   *   { type: 'nearMiss', who }  the player shaved past a trunk or a boulder (a friend's own 'whoo', sometimes)
    */
   event(ev) {
     const r = this.rng;
     const t = this.now;
     switch (ev.type) {
       case 'crash': {
+        if (ev.who === 'player') this.pushbackArmed = true;
         const water = ev.cause === 'water';
         const prio = water ? P_WATER : P_FALL;
         this._drop(P_TRICK + 1); // whatever trick was about to be cheered no longer happened
@@ -143,12 +148,19 @@ export class Chatter {
         if (r() < P_WHOO) this._add({ at: t, until: t + 0.5, prio: P_TRICK, speaker: ev.who, event: 'whoo' });
         if (r() < P_OTHER_AIR) this._add({ at: t + 0.5, until: t + 2.5, prio: P_TRICK, speaker: 'friend', event: 'otherAir', about: ev.who });
         break;
+      case 'nearMiss':
+        // { type: 'nearMiss', who: 'player' } (physics.js onNearMiss): a friend's own hoot (their 'whoo'), now and then,
+        // and only in a quiet moment (like chat): it is a cheer, it must not crowd the grit
+        if (this.now - (this.said.get('nearMiss') ?? -Infinity) < NEAR_COOL || r() >= P_NEAR) break;
+        this._add({ at: t + 0.3, until: t + 1.5, prio: P_TRICK, speaker: 'friend', event: 'whoo', about: ev.who, quiet: true, tag: 'nearMiss' });
+        break;
       case 'passed':
       case 'chase':
       case 'slowpoke': // a friend pulled over a long way ahead, and the player has just arrived
         this._add({ at: t, until: t + 3, prio: P_CHAT, speaker: ev.who, event: ev.type });
         break;
       case 'pushback':
+        if (!this.pushbackArmed) break;
         this._add({ at: t, until: t + 3, prio: P_CHAT, speaker: 'friend', event: 'pushback', about: 'player' });
         break;
       case 'shout':
@@ -199,7 +211,7 @@ export class Chatter {
       const q = this.queue[i];
       if (q.at > now) continue;
       const verbal = !NONVERBAL.has(q.event);
-      if (verbal && now - this.quietFrom < QUIET[q.prio]) continue;
+      if ((verbal || q.quiet) && now - this.quietFrom < QUIET[q.prio]) continue;
       if (now - (this.said.get(q.event) ?? -Infinity) < COOLDOWN[q.event]) {
         this.queue.splice(i--, 1);
         continue;
@@ -217,6 +229,8 @@ export class Chatter {
       const line = list[variant];
       const d = Math.max(0.2, +line.d || 1);
       this.said.set(q.event, now);
+      if (q.tag) this.said.set(q.tag, now);
+      if (q.event === 'pushback') this.pushbackArmed = false;
       this.busyUntil = now + d + 0.25;
       if (verbal) this.quietFrom = now + d;
       if (q.again) this._add({ ...q, at: now + d + q.again, until: now + d + q.again + 2.5, again: 0 });

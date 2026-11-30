@@ -97,7 +97,10 @@ shared helpers in `tools/rider_kit.mjs`; start a new one from those. Things lear
 - (HowLau) Lettering and numbers: draw them as SVG paths and render with sharp (no fonts).
 - (Rootbeer, the XR tee) Short sleeves on the Ready Player Me model: it has no arms under the coat,
   so the sleeve below the hem is painted as the arm by `alongArm` (metres along the arm bones) and
-  narrowed. A big chest print is a grid patch with each vertex dropped onto the cloth by `rayHit`,
+  narrowed. Decide what is arm by the cloth's skin weights (`armWeight`, passed to `paintThrough`
+  as `attr`), never by distance from the arm's axis: near the armpit the torso's side is as close,
+  and painting it as arm cut the shirt away under the arms. End the sleeve past the armpit's
+  crease (s about 0.19 on this model). A big chest print is a grid patch with each vertex dropped onto the cloth by `rayHit`,
   textured RGBA with alpha MASK. Drop the coat's collar, bow tie and button for a crew neck.
 - A display name that is not the id with a capital first letter goes in `RIDER_NAMES` in `src/main.js`.
 - Mixamo sources (Michelle, Xbot, Soldier) keep their vertices in metres but their inverse bind

@@ -28,7 +28,7 @@ light grey stubble painted on the jaw (the photo has short grey stubble).
 | Dark wrap-around sunglasses | the old Rootbeer's band and arms |
 | Black short-sleeved T-shirt, crew neck | the coat cut at the hip (`TEE_HEM`); its high collar and bow tie dropped above a neckline and the edge levelled; its button dropped (its texels are shared with the forearms); painted black cotton |
 | Big grey italic "XR" on the chest | an SVG drawn with paths (no fonts), rendered by sharp to an RGBA texture, on a 6 x 16 patch whose every vertex is dropped onto the chest with `rayHit` (frontmost cloth within 1 cm, so it never sinks into a fold); `addLike` skins it like the cloth; alpha MASK |
-| Bare arms below the sleeve, black elbow-pad sleeves, wrist guards with a red strap | the body has no arms under the coat, so the coat's sleeve IS the arm: painted by distance along the arm bones (`alongArm` in `rider_kit.mjs`: `SLEEVE`, `ELBOW`, `GUARD`, `STRAP`), narrowed below the sleeve (pads and guards less), normal map flattened there; hard elbow caps rigid on the forearms; the hands painted as guards with vertex colours |
+| Bare arms below the sleeve, black elbow-pad sleeves, wrist guards with a red strap | the body has no arms under the coat, so the coat's sleeve IS the arm: painted by distance along the arm bones (`alongArm` in `rider_kit.mjs`: `SLEEVE`, `ELBOW`, `GUARD`, `STRAP`), but only where the cloth follows the arm bones (`armWeight`: skin weight on the arm joints above 0.5); narrowed below the sleeve (pads and guards less; only vertices with arm weight 0.85 and up move), a slight flare and a darker band just above the hem make a cuff, normal map flattened below it; hard elbow caps rigid on the forearms; the hands painted as guards with vertex colours |
 | Light grey cargo shorts to the knee, pockets, rolled hem | the trousers' texture as neutral grey; pockets and seams painted through the mesh by angle round each thigh |
 | Race plate "51" on the **left** thigh | SVG (yellow, checkered border, white panel, black 51) painted through the trouser texture on the left leg only (`PLATE_SIDE` 1). In the photo the plate is on the leg on the right of the picture (his left; the photo is not mirrored: the XR and 51 read correctly), and sheet B agrees |
 | Black knee pads, skin, white ankle socks, navy high-top collar | the trouser legs below the hem ARE the shins (the base has no legs there): painted in bands (`PAD_LOW`, `SOCK`, `COLLAR`), narrowed to a calf and widened again at the shoe collar, normal map flattened; hard knee caps rigid on the shins |
@@ -60,6 +60,18 @@ Free-camera views round the standing rider (`?rider=rootbeer&friends=&z=120&nopo
 from the shoulder bones), the chase camera at 844 x 390 and 390 x 664, and a crash. The test suite
 covers the ragdoll and rider logic; nothing tests the look.
 
+**The armpit seam (fixed 2026-11-30).** The owner: "Need to fix my shirt. Looks like i cut out
+under the arms." The arm test was only geometric (within 16 cm of the arm's axis and past
+`SLEEVE` along it), and near the armpit the torso's side and back panel is as close to the axis as
+the sleeve's underside. So a wedge of the torso under each arm was painted skin and pulled in
+toward the arm axis with the sleeve, and the sleeve (which ended at s 0.135, above the armpit's
+crease at about s 0.19) read as a separate flap with skin and background under it. Now the skin
+weights decide what is arm (`armWeight` in `rider_kit.mjs`; `paintThrough` interpolates it per
+texel), the sleeve runs to `SLEEVE` 0.208, past the crease, and the elbow-pad sleeve starts at
+0.238. The build warns if skin is painted on cloth that partly follows the torso, if such a vertex
+is narrowed, or if the crease (the farthest vertex with arm weight 0.2 to 0.9) passes the hem.
+Lesson: tell arm from torso by what the cloth is skinned to, never by distance from a bone.
+
 Not like the photo (known): the face is the base's (with its big moustache, greyed); the elbow and
 knee pads are simple caps; the stickers are plain shapes, not real logos; the chin strap is buckled
 rather than hanging loose.
@@ -78,4 +90,4 @@ The helpers in `tools/rider_kit.mjs`, as the Bolt, Ranger and Pixie entry listed
 share (`kit(doc)`: prefix-tolerant joint lookup, joint positions from the inverse bind
 matrices, `jointBox`, `addRigid` gear; `paintThrough`, `neutral`, `blob`, `grid`) in
 `tools/rider_kit.mjs`. Added for this look: `addRigidParts` (several joints, one mesh, vertex
-colours), `alongArm`, `svgPixels`, `lcg`, `noise2`.
+colours), `alongArm`, `armWeight`, `svgPixels`, `lcg`, `noise2`.

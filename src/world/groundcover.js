@@ -13,7 +13,7 @@ import { shared } from './env.js';
 import { patchLeafLighting, PUSH_GLSL } from './trees.js';
 
 const CELL = 12;
-const VERGE_BAND = 1.3; // m: how wide the band beside the tread is that ?speedfx=1 moves plants into
+const VERGE_BAND = 1.3; // m: how wide the band beside the tread is that quality.vergeBias moves plants into (on by default; ?speedfx=0 off)
 const _nt = { s: 0, d: 0 };
 const _pm = new THREE.Matrix4();
 const _sphere = new THREE.Sphere();
@@ -496,6 +496,7 @@ export class GroundCover {
 
   _genCell(cx, cz) {
     const rng = makeRng(hash2i(cx, cz, 4242));
+    const vrng = makeRng(hash2i(cx, cz, 5151)); // the verge band's own draws: moving plants into it never moves a boulder, log or stump (they share rng)
     const x0 = cx * CELL;
     const z0 = cz * CELL;
     const d = this.q.coverDensity;
@@ -525,17 +526,17 @@ export class GroundCover {
     const bio = biome(x0 + CELL / 2, z0 + CELL / 2);
 
     /** Random spot in the cell at least minTrail from the trail centre (or null). Leaves the trail query in _nt. */
-    // `verge` (the ?speedfx=1 trial, off by default: quality.vergeBias 0 draws no extra random number, so the
-    // world is exactly as it was): that share of a plant kind's spots is moved into the band beside the
-    // tread, from its own clear margin out to VERGE_BAND more. Nothing is added, so no buffer grows; what
+    // `verge` (the default since the owner tried it: "That is better"; ?speedfx=0, quality.vergeBias 0, turns it
+    // off): that share of a plant kind's spots is moved into the band beside the tread, from its own clear
+    // margin out to VERGE_BAND more. Its draws come from vrng, so every solid (and every other spot) stays where it was. Nothing is added, so no buffer grows; what
     // passes close is what gives the sense of speed (docs/features/speed-feel.md).
     const bias = this.q.vergeBias || 0;
     const spot = (minTrail, verge = false) => {
       let x = x0 + rng() * CELL;
       const z = z0 + rng() * CELL;
-      if (verge && bias > 0 && rng() < bias) {
+      if (verge && bias > 0 && vrng() < bias) {
         const dx = trailDX(z);
-        const xv = trailX(z) + (rng() < 0.5 ? -1 : 1) * (minTrail + 0.05 + rng() * VERGE_BAND) * Math.sqrt(1 + dx * dx);
+        const xv = trailX(z) + (vrng() < 0.5 ? -1 : 1) * (minTrail + 0.05 + vrng() * VERGE_BAND) * Math.sqrt(1 + dx * dx);
         if (xv >= x0 && xv < x0 + CELL) x = xv; // (the trail is not in this cell: the spot stays where it fell)
       }
       nearestTrail(x, z, _nt);
