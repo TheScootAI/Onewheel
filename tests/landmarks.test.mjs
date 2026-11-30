@@ -105,6 +105,7 @@ test('the riding surface is untouched and the ground never steps round a pad', (
       if (o.deck) continue; // (a skills feature's timber on the tread: world/skillplan.js, tests/skills.test.mjs)
       if (o.r > 0) continue; // (ruts in the riding surface: a rut section, tests/ruts.test.mjs)
       if (splitShape(s).w > 0) continue; // (a trail split's island is on the centre line: tests/slowareas.test.mjs)
+      if (L.bermSide(s, 1) > 0 || L.bermSide(s, -1) > 0) continue; // (a berm's wall starts 0.3 m inside the centre line, 2 cm of it there since the walls went to 1.21 m: tests/berms.test.mjs)
       assert.ok(Math.abs(y - (trailHeight(s) - 0.05)) < 0.02, `${where}: the tread moved at ${s}`);
     }
     // level under the thing, and no step anywhere out to beyond its edge

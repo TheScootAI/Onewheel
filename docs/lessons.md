@@ -56,6 +56,13 @@ From the Berms, pump tracks and circuits section of CLAUDE.md (the rules they ta
   6. The spur first came in square across the end of a straight: over the foot of the turn's
      wall (a 0.3 m bank) and the shoulder's lumps, a hop each. It now slants into a roller's
      trough, and the lumps are swept off it.
+  7. (2026-11-30, walls 25% taller and through the whole curve) A taller wall at the same lip
+     profile is a steeper lip: 31 degrees at 1.21 m threw a rider 1.24 m off the top. Ease the
+     crest more and lengthen the back rather than loosen the test. The ramp rule is a rate, not a
+     length: a taller wall needs a longer ramp (`BERM_RATE`). Multiplying the wall by a zone's own
+     fade (`bermAllowed`) lets that fade set the rate (3.5 cm per 0.1 m of s): end the wall half way
+     into the fade with its own full ramp before it. An S's two walls cannot share one signed
+     number: keep each side's wall apart (`bermSide`).
   7. `mountain.test.mjs` now measures "ran away" on the climb itself (the zone less its last
      45 m at either end, which are ordinary trail whose rollers are pumped).
 

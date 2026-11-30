@@ -253,7 +253,8 @@ test('the walls carry a turn, and overshooting one is not a launch', () => {
       for (let t = 0; t < 0.25; t += DT) sim.step(DT, { thr: 0.3, steer: b.dir === 'right' ? 1 : -1 });
       const onWall = Math.abs(sim.latAccel / sim.steer);
       assert.ok(sim.grounded && !sim.crashed, where);
-      assert.ok(onWall > A_LAT_TRAIL + 0.3, `${where}: ${onWall.toFixed(1)} m/s^2 on the wall`);
+      // (+0.1: the crest was eased more when the ordinary walls went up 25%, 2026-11-30: 1.8 m up a 0.6 m wall the bank is 0.123, was 0.128)
+      assert.ok(onWall > A_LAT_TRAIL + 0.1, `${where}: ${onWall.toFixed(1)} m/s^2 on the wall`);
       if (onWall > A_LAT_TRAIL + 2) strong++;
       n++;
       // half a radian off the line and straight over the crest, with nobody steering: the hillside falls

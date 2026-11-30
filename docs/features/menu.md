@@ -100,3 +100,5 @@ a number-to-label gap of 8 px (4 stacked). The menu's top padding is `var(--sat)
 `safe-area-inset-top`, 0 elsewhere) plus 24 px; held sideways (max-height 480 / 340) plus 10 / 6 px.
 Left and right insets are kept too. The FPS button shows only while paused (`body.paused`, set in
 `pause()`, cleared in `start()`); F still toggles the readout while riding.
+
+The Settings step also has **Start at** (checkpoints): `docs/features/checkpoints.md`.

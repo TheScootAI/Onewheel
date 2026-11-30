@@ -1,0 +1,59 @@
+# Start at: checkpoints
+
+The owner (2026-11-30): "Also I need a way to start at different checkpoints so i can test different areas. I did not even get to any ruts that time."
+
+Code: `src/checkpoints.js` (pure: no three.js, no DOM), `main.js` (`homeS`, `startPick`, `pickStart`, `resetTo`), `index.html` (`#startPick` in the Settings step); `tests/checkpoints.test.mjs`.
+
+## What the player sees
+
+The title screen's step 3 (Settings) has a **Start at** row: `‹ Start ›`, and once a kind is picked a
+**Next** button. The arrows (or tapping the label) walk the kinds: Start, Ruts, Long steep, Steep drop,
+Berm, Pump track, Ford, Boulders, Trail split, Brush run, Skills, Mountain, Sidewinder, Great lake,
+Landmark, and round again. **Next** goes to the next one of that kind along the trail ("Ruts 2", ...),
+and wraps round to the first after the last one found within 80 km. The step 4 summary adds "from Ruts 2".
+They are all buttons, so the controller's focus ring reaches them (padnav collects every shown button).
+
+A pick moves the board at once, behind the usual fade: on the title screen the backdrop is the new
+place; while paused it is a fresh ride there (health back to 100, TOP restarts, distance from 0).
+"Ride again" on the Ride over screen restarts at the same checkpoint. A respawn after a fall is where
+the rider fell, as always.
+
+URL: `?start=ruts` (the first), `?start=ruts:2` (the second; 1-based, as the label says). `?z=<metres
+of trail parameter>` still works and wins.
+
+## Where a checkpoint is
+
+`featureAt(kind, n)` lists each kind with the world's own pickers (`trailRutSections`, `trailLongSteeps`,
+`trailSteepDrops`, `trailBerms`, `trailPumps`, `trailFords`, `trailBoulders`, `trailSplits`, `trailBrush`,
+`trailSkills`, `trailPlaces` for mountains and Sidewinders, `trailGreatLakes`, `trailLandmarks`), lazily
+in 2 km windows; none of them samples the ground. Where a feature begins: a zone's run-up (`a`, `a0`), a
+berm's wall (`w0`), a ford's bank (`s0 - half`), a mountain's or lake's slot (`s0 - half`), a Sidewinder's
+head. The start is `LEAD` 80 m of trail before it (`trailAhead`, never `s - 80`), slid back 10 m at a
+time while `clearAt` says no (a skills feature within 14 m, a ford within 30 m, a steep drop's face, a
+long steep or a rut section). Boulder gardens and splits need nothing: `BoardSim.reset` puts the board in
+their corridor (`trailLane`). The board faces along the trail and stands still, like the normal start;
+friends are placed with `friends.place(sim)`; the trail traffic is cleared.
+
+On the Sidewinder ride (`?course=sidewinder`) "Start" is the Sidewinder's head, and the n-th checkpoint
+counts only features beyond it.
+
+First of each in z 0 to 31200 (2026-11-30): ruts 5371, long steep 5782, steep drop 353, berm 462, pump
+track 1298, ford 1551, boulders 4890, split 5255, brush 2716, skills 452 (start 309: slid back past the
+steep drop at 353), mountain 790, Sidewinder 4020, great lake 3490, landmark 269. The first lookup of the
+ruts takes about 2 s on a laptop (it builds the rut tables); later ones are instant.
+
+## Not remembered
+
+The owner should never land mid-trail by accident, so a pick is never stored in localStorage (an old
+`tf-start` there is removed at boot). A change of detail, time or ride reloads the page; just before that
+reload the pick is written to sessionStorage `tf-start`, read once at boot and removed (the same pattern
+as `tf-menu-step`). A new visit starts at the trailhead.
+
+## Tests
+
+`tests/checkpoints.test.mjs`: the stepper and the saved form; every kind's first two checkpoints exist,
+in order, 77 to 220 m of trail before the feature and clear; the ruts match `trailRutSections`; the
+autopilot rides from each kind's first checkpoint (and the second and third ruts) into the feature
+without a fall.
+
+Not verified here: how it feels on a phone or with a gamepad (no touch, no GPU).

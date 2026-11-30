@@ -45,6 +45,7 @@ import { Ambulance, rideOverLine, rideStats } from './ambulance.js';
 import { FALL_NAME, Health, REGEN_MIN_V, damageFor } from './health.js';
 import { Rescue } from './world/rescue.js';
 import { RideOver } from './rideover.js';
+import { formatStart, nextOccurrence, parseStart, startFor, startLabel as checkpointLabel, stepKind } from './checkpoints.js';
 import { STEPS, nextStep, backStep, firstStep, toggleFriend, friendsText, startLabel, navFor, cycle } from './menuflow.js';
 
 const params = new URLSearchParams(location.search);
@@ -72,6 +73,7 @@ const FADE_MS = 380; // must outlast the #fade CSS transition (0.35 s)
 const DEFAULT_RIDER = 'michelle';
 const RIDER_KEY = 'tf-rider-pick';
 const FRIENDS_KEY = 'tf-friends';
+const START_KEY = 'tf-start'; // (sessionStorage only, across a reload: a checkpoint is never the default next visit)
 const RODE_KEY = 'tf-rode'; // set once a ride has started: the title screen then opens on its last step
 const FRIENDS_LIFT = 0.45; // m the camera rides higher with friends along: they are seen over the rider, not hidden behind
 const RIDER_NAMES = { howlau: 'HowLau' }; // display names that are not the id with a capital first letter
@@ -191,7 +193,28 @@ async function boot() {
   await nextFrame();
   const terrain = new Terrain(scene, makeTerrainMaterial(await groundTextures, renderer, quality));
   // (the Sidewinder ride starts at its trailhead: the first place is the downhill itself)
-  const startS = +(params.get('z') || (course === 'sidewinder' ? placeAt(1).head : 0));
+  const homeS = course === 'sidewinder' ? placeAt(1).head : 0;
+  // Start at a checkpoint (checkpoints.js, docs/features/checkpoints.md): `?start=ruts` / `ruts:2`, or a pick
+  // carried over a reload for detail, time or ride (sessionStorage, read once). Never kept in localStorage,
+  // so the next visit starts at the trailhead again. `?z=` (metres of trail) still wins.
+  let startPick = { kind: 'start', n: 0 };
+  {
+    let carried = null;
+    try {
+      carried = sessionStorage.getItem(START_KEY);
+      sessionStorage.removeItem(START_KEY);
+      localStorage.removeItem(START_KEY);
+    } catch {
+      /* storage may be unavailable */
+    }
+    startPick = parseStart(params.get('start')) || parseStart(carried) || startPick;
+  }
+  let startS = +(params.get('z') || homeS);
+  if (startPick.kind !== 'start' && !params.get('z')) {
+    const st = startFor(startPick.kind, startPick.n, homeS);
+    if (st) startS = st.s;
+    else startPick = { kind: 'start', n: 0 };
+  }
   terrain.update(trailX(startS), startS, true);
 
   hud.progress(0.85, 'Scattering ferns and stones');
@@ -790,6 +813,26 @@ async function boot() {
       rideOverLine(ambulance.reason, lastFall),
     );
   }
+  /** Everything back to trail parameter s (the start, or a checkpoint): no ambulance, full health, distance from here. */
+  function resetTo(s) {
+    rumble.stop();
+    ambulance.reset();
+    health.reset();
+    rescue.clear();
+    sound.siren(0);
+    startS = s;
+    sim.reset(s);
+    sim.distance = 0;
+    sim.battery = 1;
+    sim.crashCause = '';
+    rider.endFall();
+    friends.place(sim);
+    traffic.clear();
+    chase.snap(sim);
+    respawnTimer = -1;
+    rideTime = 0;
+    present(0, true);
+  }
   /** Behind the fade: everything back to the start, no ambulance; then ride again (as if Ride was tapped) or the title screen. */
   function freshRide(again) {
     if (respawning) return;
@@ -797,22 +840,7 @@ async function boot() {
     hud.fade(true);
     setTimeout(() => {
       rideOver.hide();
-      rumble.stop();
-      ambulance.reset();
-      health.reset();
-      rescue.clear();
-      sound.siren(0);
-      sim.reset(startS);
-      sim.distance = 0;
-      sim.battery = 1;
-      sim.crashCause = '';
-      rider.endFall();
-      friends.place(sim);
-      traffic.clear();
-      chase.snap(sim);
-      respawnTimer = -1;
-      rideTime = 0;
-      present(0, true);
+      resetTo(startS);
       respawning = false;
       state = 'menu';
       menuPaused = false;
@@ -855,7 +883,9 @@ async function boot() {
     document.getElementById('friendsName').textContent = withWho;
     document.getElementById('sumRider').textContent = who;
     document.getElementById('sumFriends').textContent = withWho;
-    document.getElementById('sumSettings').textContent = [selText('#coursePick'), selText('#controlsPick'), selText('#quality') + ' detail', selText('#timePick')].join(' · ');
+    document.getElementById('sumSettings').textContent = [selText('#coursePick'), selText('#controlsPick'), selText('#quality') + ' detail', selText('#timePick'), startPick.kind !== 'start' ? 'from ' + checkpointLabel(startPick) : ''].filter(Boolean).join(' · ');
+    document.getElementById('startKind').textContent = checkpointLabel(startPick);
+    document.getElementById('startMore').hidden = startPick.kind === 'start';
   };
   function goStep(i) {
     step = Math.max(0, Math.min(STEPS.length - 1, i));
@@ -887,6 +917,7 @@ async function boot() {
   const backToSettings = () => {
     try {
       sessionStorage.setItem(RETURN_KEY, 'settings');
+      if (startPick.kind !== 'start') sessionStorage.setItem(START_KEY, formatStart(startPick)); // (a checkpoint survives the reload, not the visit)
     } catch {
       /* storage may be unavailable */
     }
@@ -992,6 +1023,33 @@ async function boot() {
   // (only the preset buttons: FPS and Full screen once shared their row, and treating them as
   // presets saved the preset "undefined" and reloaded the page on every tap)
   // The ride: the world is laid out from it at boot, so a change reloads, like a preset.
+  // Start at: a checkpoint a little before a trail feature (checkpoints.js). The board is moved there at
+  // once behind a fade, on the title screen or paused; paused, it is a fresh ride (health, TOP, distance).
+  function pickStart(pick) {
+    if (respawning || (state !== 'menu' && state !== 'paused')) return;
+    const st = pick.kind === 'start' ? { s: homeS } : startFor(pick.kind, pick.n, homeS);
+    if (!st) {
+      hud.toast(`No ${checkpointLabel({ kind: pick.kind, n: 0 }).replace(/ 1$/, '').toLowerCase()} on this ride`, 2200);
+      return;
+    }
+    startPick = pick;
+    refreshMenu();
+    respawning = true;
+    hud.fade(true);
+    setTimeout(() => {
+      resetTo(st.s);
+      if (state === 'paused') {
+        hud.newRide();
+        lowPending = false;
+      }
+      respawning = false;
+      hud.fade(false);
+    }, FADE_MS);
+  }
+  document.getElementById('startPrev').addEventListener('click', () => pickStart({ kind: stepKind(startPick.kind, -1), n: 0 }));
+  document.getElementById('startNext').addEventListener('click', () => pickStart({ kind: stepKind(startPick.kind, 1), n: 0 }));
+  document.getElementById('startKind').addEventListener('click', () => pickStart({ kind: stepKind(startPick.kind, 1), n: 0 }));
+  document.getElementById('startMore').addEventListener('click', () => pickStart({ kind: startPick.kind, n: nextOccurrence(startPick.kind, startPick.n, homeS) }));
   for (const b of document.querySelectorAll('#coursePick button[data-course]')) {
     b.classList.toggle('sel', b.dataset.course === course);
     b.addEventListener('click', () => {
