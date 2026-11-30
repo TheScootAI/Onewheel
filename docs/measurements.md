@@ -173,6 +173,25 @@ To measure: hide the feature's group, draw the same frame again, compare `render
   albedo lifted 1.9 times (`ALBEDO_LIFT`): it sampled 3.5% and read as a black line across the tread.
   A modest change in the screenshots; the scan stays.
 
+## Moved from CLAUDE.md (verbatim)
+
+## Performance budgets (measured in software, not on a GPU)
+
+Per-feature costs (with and without each group) are in `docs/measurements.md`; the old baseline
+and its history in `docs/rules.md`. The latest whole frame at `z=420` (time-of-day work): Low 179
+draw calls and 0.60M triangles. What blows the budget fastest: anything instanced around the camera
+without view culling, full meshes in the shadow map, alpha-tested foliage overdraw, instancing a
+scanned mesh over ~1,500 triangles by the hundred, post passes on the multisampled target. To
+measure, set `info.autoReset = false`, render, read, then render again with
+`renderer.shadowMap.autoUpdate = false` to split colour from shadow.
+
+## What the three.js documentation says that matters here
+
+threejs.org is not reachable from the cloud environment: read the JSDoc in `node_modules/three/src` and
+`examples/jsm` (exactly our version). The findings of a review of r187 (shadows, InstancedMesh and
+BatchedMesh, `compileAsync`, Standard vs Lambert cost, `alphaToCoverage`, bloom, KTX2, why WebGPU would
+be a rewrite) are in `docs/threejs.md`: read it before touching shadows, instancing or materials.
+
 ## Brush runs (2026-11-30)
 
 Software GL, solo, `?frames=3`, `renderer.info` reset before the measured frame, 2 s of autopilot at
@@ -202,3 +221,8 @@ without view culling, full meshes in the shadow map, alpha-tested foliage overdr
 scanned mesh over ~1,500 triangles by the hundred, post passes on the multisampled target. To
 measure, set `info.autoReset = false`, render, read, then render again with
 `renderer.shadowMap.autoUpdate = false` to split colour from shadow.
+
+## The camera in a wipe-out (moved from CLAUDE.md)
+
+    ragdoll's pelvis itself. Measured over 3 s of a fall: the camera's frame-to-frame jerk
+    went from 8 mm (173 mm worst) to under 1 mm, its aim from 1.15 degrees worst to 0.08.

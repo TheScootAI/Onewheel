@@ -41,8 +41,9 @@ const range = (a, b, step) => {
 function rideThrough(from, to, v, { pick = 1, follow = false, steer = null, seconds = 90 } = {}) {
   const sim = new BoardSim([], from);
   autopilotSteer.pick = pick;
-  const r = { sim, crashed: null, vmin: Infinity, vmax: 0, vIn: 0, bonks: 0 };
+  const r = { sim, crashed: null, vmin: Infinity, vmax: 0, vIn: 0, bonks: 0, bumps: 0 };
   sim.onBonk = () => r.bonks++;
+  sim.onBump = () => r.bumps++; // (a bounce off a boulder below crash speed: the controller's knock)
   for (let t = 0; t < seconds && sim.z < to; t += DT) {
     const thr = cruise(v)(sim);
     sim.step(DT, { thr: follow ? autopilotThrottle(sim, thr) : thr, steer: steer ? steer(sim) : autopilotSteer(sim), jump: false });
@@ -342,6 +343,10 @@ test('a boulder is solid: ridden into fast it is a wipe-out (rock); brushed slow
     const slow = rideThrough(z.a - 10, z.b + 5, 1.3, { steer: centre, seconds: 40 });
     assert.equal(slow.crashed, null, `${name(z)}: down the centre line at 1.3 m/s: ${slow.crashed}`);
     assert.ok(slow.sim.z < z.b, `${name(z)}: rode straight through at 1.3 m/s`);
+    // between the two: a bounce, felt (sim.onBump: main.js plays the knock rumble), not a fall
+    const mid = rideThrough(z.a - 10, z.b + 5, 2.6, { steer: centre, seconds: 30 });
+    assert.equal(mid.crashed, null, `${name(z)}: down the centre line at 2.6 m/s: ${mid.crashed}`);
+    assert.ok(mid.bumps >= 1, `${name(z)}: no bump reported at 2.6 m/s`);
   }
 });
 

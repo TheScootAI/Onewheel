@@ -34,8 +34,9 @@ paramedics have you.") and its fourth tile is the last fall instead of the nosed
    Damage taken (`health.js`), in three columns (two on a narrow screen), and **Ride again** (behind the fade: back
    to the ride's start `startS`, distance and battery reset, friends placed, then `start()` from
    `'menu'` exactly as Ride on the title screen, so `hud.newRide()`) or **Menu** (the same reset,
-   then the title screen on its last step). Esc / P / gamepad Start there is Menu; Enter and Space
-   do nothing. While it is up (`main.js` state `'over'`) the stick and the jump do nothing, the
+   then the title screen on its last step). Esc / P / gamepad B there is Menu, gamepad Start is Ride again,
+   A presses the ringed button (`docs/features/controller.md`); Enter and Space do nothing unless the
+   arrow keys have put the focus ring on a button, and then they press it. While it is up (`main.js` state `'over'`) the stick and the jump do nothing, the
    friends stay with the fallen rider (`buddy.js` 'return' while `sim.crashed`), the traffic
    director stops, and the world keeps drawing behind.
 

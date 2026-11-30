@@ -35,6 +35,7 @@ Read this file, then ONLY the docs for the job in hand. Feature write-ups are in
 | the title screen's steps (`menuflow.js`) / rider switching | `menu.md` / `rider-loading.md` |
 | speed numbers, pushback, TOP / BEST / sound / controls / goofy / the ambulance / health | `speed.md` / `sound.md` / `controls.md` / `goofy.md` / `ambulance.md` / `health.md` |
 | how characters are built / motion on a straight | `characters.md` / `rider-motion.md` |
+| a controller in the menus, rumble / haptics | `controller.md` |
 
 **Open to-do from the owner: `docs/next.md`** (read it first).
 
@@ -140,15 +141,11 @@ edits to code the tests cover. A hook failure message is real: fix it, don't wor
   - **Rail guards are coloured per character** (the owner: "have the different riders have different coloured rail guards"): `GUARD_COLORS` (now in `boardstyle.js`, re-exported by `rider/board.js`) / `setGuardColor(board, name)` (own `guardMat`, applied by `friends.js` `set`; the player's board goes through the Workshop style below). Not checked close up: from the chase camera the rails are a thin strip.
   - **The Workshop** (the owner: "Add a workshop from main menu where you can customize your board
     by picking the color of your railguards and bumpers for now. It should be it's own screen with
-    the board up on a workbench in the resting position"). A **Workshop** button (title screen header) opens
-    its own screen (`src/workshop.js`, state `'workshop'` in `main.js`, also reachable from pause;
-    Back, Esc, P or gamepad Start return to where it came from; Enter / Space do nothing there).
-    Its own scene and camera on the same renderer; while it is open the ride is neither stepped
-    nor drawn. The board rests **tail down** on the bench.
-    Choices: rail guards **Rider** (the character's own colour, follows a rider change) or one
-    of 12 palette colours; bumpers one of the same 12, black by default. `src/boardstyle.js` (no
-    three.js, no DOM; `tests/boardstyle.test.mjs`); the style is saved as JSON in `tf-board`.
-    Only the player's board takes it; friends keep their character colours and black bumpers.
+    the board up on a workbench in the resting position"). A **Workshop** button (title screen header,
+    also from pause) opens its own screen (`src/workshop.js`, state `'workshop'`; Back, Esc, P, Start or
+    B return; Enter / Space do nothing there): its own scene, the ride neither stepped nor drawn, the
+    board **tail down** on the bench. Rail guards **Rider** or one of 12 colours, bumpers one of the 12
+    (black by default); `src/boardstyle.js`, saved in `tf-board`; friends keep theirs.
     Details: `docs/features/workshop.md`.
   - Wipe-outs use the full-body ragdoll, never a canned animation.
   - **Other people on the trail** (hikers, mountain bikers, kids on bikes, other onewheelers both
@@ -162,8 +159,7 @@ edits to code the tests cover. A hook failure message is real: fix it, don't wor
   - **The camera stays calm in a wipe-out** ("when I fall the camera does a lot of jiggling.
     It should not"). While `sim.crashed` there is no shake at all and the arm hangs from a
     point that drifts after the tumbling body (`FALL_FOLLOW` in `camera.js`), not from the
-    ragdoll's pelvis itself. Measured over 3 s of a fall: the camera's frame-to-frame jerk
-    went from 8 mm (173 mm worst) to under 1 mm, its aim from 1.15 degrees worst to 0.08.
+    ragdoll's pelvis itself (measured: `docs/measurements.md`).
   - **Speed, battery and distance are in the top left corner.** On a phone the left thumb
     covers the bottom left. The frame-rate readout moved to the top right to make room.
     Under them, `#top`: "TOP 26.0 mph · BEST 27.4" (the owner: "we should record your
@@ -184,12 +180,10 @@ edits to code the tests cover. A hook failure message is real: fix it, don't wor
   and the pause menu's FPS button is how they can report real frame rates (the readout always starts off, by the owner's request, and is not remembered): ask for the readout
   (`60 fps  low  844x390  1.06M tris  155 calls`) when performance comes up. Their first
   readout was `60 fps  high  524x175  2.48M tris  194 calls`: they had picked High.
-- **Sound has to be heard on the phone's own speaker** ("I am not hearing sound"). Three
-  things stood in the way and none can be checked in the cloud container, so keep all three
-  (the header of `audio.js` has the detail): sound may only start inside a tap, and iOS
-  parks it again whenever the page is hidden, so `sound.unlock()` runs on every gesture;
-  the iPhone ring/silent switch silences a web page unless it declares media playback
-  (`navigator.audioSession.type = 'playback'`, or a looping silent `<audio>` on older iOS);
+- **Sound has to be heard on the phone's own speaker** ("I am not hearing sound"). Three things
+  stood in the way, none checkable here; keep all three (`audio.js` header, `docs/features/sound.md`):
+  sound starts only inside a tap (`sound.unlock()` on every gesture, iOS parks it when hidden); the
+  ring/silent switch needs `navigator.audioSession.type = 'playback'` (or a silent looping `<audio>`);
   and the mix was far too quiet (-28 dBFS riding, -47 standing still): `LEVEL` in `audio.js`. The
   owner then said "the voices need to be louder": `VOICE_RMS` 0.11 / `VOICE_PEAK` 0.41, and the riding bed
   ducks to `DUCK` 0.4 under a spoken line. **There is no sound on / off
@@ -208,10 +202,8 @@ edits to code the tests cover. A hook failure message is real: fix it, don't wor
   beep, then haptic feedback as it approaches nosedive territory. That is what the real onewheel
   does"). The board decides: `sim.beep` (from 22 mph) and `sim.haptic` (0..1, from 25 mph to the
   nosedive speed); `Sound._warn()` plays one soft beep (the owner asked for "just one beep", twice
-  "a bit quieter") and a pulsing buzz, `haptics()` in `main.js` vibrates (Android only) and rumbles
-  a gamepad; the HUD says "Ease off — nosedive risk" once `sim.haptic` passes 0.5. Pinned by
-  `tests/physics.test.mjs`. Neither audio nor vibration can be checked in the
-  cloud container. Details: `docs/features/sound.md`.
+  "a bit quieter") and a pulsing buzz, `rumble.js` vibrates (Android) and rumbles a gamepad; the HUD
+  says "Ease off — nosedive risk" past `sim.haptic` 0.5. `tests/physics.test.mjs`; unheard here. Details: `sound.md`.
 - **Voices** (the owner: "dialog voices for things like when people fall to make comments and
   such, or fun noises when people bonk etc. Use all the onewheel lingo"): see Features, "Voices";
   the recording history is `docs/voices.md`.
@@ -263,6 +255,9 @@ src/
   quality.js         detail presets; everything expensive scales from these
   input.js           keys, mouse, touch sticks, gamepad: one stick mapping (Input._sticks)
   controls.js        Redwood (Easy) mode: the throttle that holds a picked speed (no three.js; tested)
+  padnav.js          menus by controller: which pad, which way, spatial focus, button actions and names (no DOM; tested)
+  padui.js           the focus ring and the button hints on the menus (DOM side of padnav.js)
+  rumble.js          haptics: the effect table and mixer for gamepad rumble and phone vibration (no DOM; tested)
   ambulance.js       a 30 mph+ nosedive or no health left: the ambulance's state machine, route, medics; the Ride over numbers (no three.js; tested)
   health.js          health per ride: each fall's damage by speed and cause, slow healing, the knockout (no three.js; tested)
   rideover.js        the Ride over screen (index.html #rideOver): stats, Ride again, Menu
@@ -325,7 +320,7 @@ tests/
   passersby-harness.mjs       player, two friends and the trail traffic, headless
   adapt.test.mjs ambulance.test.mjs berms.test.mjs health.test.mjs boardstyle.test.mjs brush.test.mjs buddy.test.mjs chatter.test.mjs idle.test.mjs
   docs.test.mjs fauna.test.mjs greatlake.test.mjs input.test.mjs jump.test.mjs
-  landmarks.test.mjs longsteep.test.mjs menuflow.test.mjs mountain.test.mjs passersby.test.mjs physics.test.mjs riderload.test.mjs
+  landmarks.test.mjs longsteep.test.mjs menuflow.test.mjs mountain.test.mjs padnav.test.mjs passersby.test.mjs physics.test.mjs riderload.test.mjs rumble.test.mjs
   places.test.mjs ragdoll.test.mjs redwood.test.mjs ruts.test.mjs sidewinder-course.test.mjs sidewinder.test.mjs
   signs.test.mjs skills.test.mjs slowareas.test.mjs speedblur.test.mjs steepdrop.test.mjs timeofday.test.mjs tools.test.mjs world.test.mjs
 tools/
@@ -377,7 +372,7 @@ public/
 ## Rules that keep it working
 
 **Headless-testable core.** `util.js`, `controls.js`, `adapt.js`, `ambulance.js`, `health.js`, `world/land.js`, `world/fauna.js`, `world/passersby.js`, `rider/physics.js`, `rider/buddy.js`, `rider/idle.js`,
-`rider/dims.js`, `rider/ragdoll.js`, `world/lakeplan.js`, `world/sidewinder.js`, `world/skillplan.js`, `world/brushplan.js`, `world/slowplan.js`, `course.js`, `timeofday.js`, `boardstyle.js`, `menuflow.js`, `riderload.js` and `chatter.js` must not import three.js or touch the DOM. The
+`rider/dims.js`, `rider/ragdoll.js`, `world/lakeplan.js`, `world/sidewinder.js`, `world/skillplan.js`, `world/brushplan.js`, `world/slowplan.js`, `course.js`, `timeofday.js`, `boardstyle.js`, `menuflow.js`, `riderload.js`, `padnav.js`, `rumble.js` and `chatter.js` must not import three.js or touch the DOM. The
 tests and the autopilot depend on that.
 
 **One world function.** Physics, meshing and placement all sample `land.js`. Never give
@@ -578,6 +573,11 @@ Details: `docs/features/health.md`.
 (the owner: "The ride should be at sunset time too".) Day (default, unchanged) or Sunset. `src/timeofday.js`, `env.js`, `post.js`; `tests/timeofday.test.mjs`.
 Must not break: the light is baked into shader text at boot, so a change reloads like a preset; judge the palette with post on (sky values are linear and dark on purpose).
 Details: `docs/features/time-of-day.md`.
+
+### Controller
+(the owner: "Make sure you can use a controller from the opening menu all the way through the game with haptic feedback".) Menus: a focus ring the D-pad / left stick / arrow keys move (A select, B back, LB RB steps, Y Workshop, Start ride); Redwood speed on the D-pad; rumble for events (a fall once: by its health damage, else speed; ruts by the kick). `padnav.js`, `padui.js`, `rumble.js`, `input.js`; `tests/padnav.test.mjs`, `tests/rumble.test.mjs`, `tests/input.test.mjs`.
+Must not break: riding sticks unchanged (the right stick looks round only in the Workshop); every send is short and `stop()` runs on pause, crash end, disconnect, a hidden page; no rumble while cruising; the menus still fit with the hint bar.
+Details: `docs/features/controller.md`.
 
 ### Riding-straight motion
 (the owner: "The riders need a bit of animation when they are riding straight. If they are turning it is ok, but when i have a straight line we are all so stiff. Just a little bending of the knees and raising and lowering a bit of the elbows would work. Maybe even a head turn back towards the camera as if they were checking what is behind them. Like i do.") `rider/idle.js`; `tests/idle.test.mjs`.

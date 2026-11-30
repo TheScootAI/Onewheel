@@ -37,3 +37,7 @@ The full text, moved verbatim from CLAUDE.md ("How the owner works"). The owner'
 ## Pause / back to the menu
 
 - **Pause / back to the menu** (the owner: "how can I get back to home screen/settings?": a phone had no way). Keyboard P or Esc, gamepad Start (button 9), and on touch screens `#pauseBtn` (top right, 48 px, `(pointer: coarse)` and riding only; the frame-rate readout moves left of it). It calls `pause()`: the title screen comes back with Ride to continue, and the rider / friends / detail rows work there (a detail change reloads).
+
+## Controller
+
+Gamepad in the menus, Redwood speed on the D-pad (up faster, down slower, X STOP), disconnects and rumble: `docs/features/controller.md`.

@@ -258,7 +258,7 @@ pinned by `tests/jump.test.mjs`; `?consequence=0` turns all of it off, for compa
   rider after 1.6 to 2.3 s (10 cm at 22.5 mph 2.3 s; 18 cm at 24 mph 1.7 s; 18 cm at 26 or 29 mph 1.6 s,
   pinned at 1.55 s at the least). Easing off (or slowing under 18 mph) at any moment before that saves it: it dies
   away in half a second ("Wobble!", then "Saved it"). While it is live the HUD says "Wobble: ease off!" and
-  the haptic buzz runs at its level (`sim.speedWobble`; `Sound._warn`, `haptics()`). A dead-centre hit
+  the haptic buzz runs at its level (`sim.speedWobble`; `Sound._warn`, the rumble's `wobble` channel in `rumble.js`). A dead-centre hit
   above 22 is only the harder knock; a timed bonk avoids all of it.
   Why 18 and not 22 for "slow": the knock itself takes a glancing hit at 22.5 mph down to about 20 (the old
   scrub), so "under 22" would have saved every speed wobble before it began. The throttle is the save.

@@ -7,7 +7,9 @@ The full text, moved verbatim from CLAUDE.md ("How the owner works", Decisions a
     by picking the color of your railguards and bumpers for now. It should be it's own screen with
     the board up on a workbench in the resting position"). A **Workshop** button (title screen header) opens
     its own screen (`src/workshop.js`, state `'workshop'` in `main.js`, also reachable from pause;
-    Back, Esc, P or gamepad Start return to where it came from; Enter / Space do nothing there).
+    Back, Esc, P or gamepad B / Start return to where it came from; Enter / Space do nothing there;
+    a controller moves a focus ring over the swatches, Reset and Back with the D-pad or left stick, A picks,
+    the right stick looks round and LT / RT zoom: `docs/features/controller.md`).
     Its own scene and camera on the same renderer, drawn straight to the canvas (no post, no
     MSAA: edges are a little jagged): a plank-top bench on a steel frame, pegboard with hung
     tools, a hanging shop lamp (the only shadow-casting light, a spot, so the globally patched
@@ -30,3 +32,11 @@ The full text, moved verbatim from CLAUDE.md ("How the owner works", Decisions a
     `setBoardColors(board, rail, bumper)` (the bumper colour covers the end caps AND the housing under each footpad)): +1 draw call per board, +1 more for the player's
     in the shadow pass (+4 with two friends, measured). Touch dragging and phone frame rate in
     the workshop were not checked (software GL only).
+
+## CLAUDE.md's short version before the controller (kept verbatim)
+
+    Back, Esc, P or gamepad Start return to where it came from; Enter / Space do nothing there).
+    Its own scene and camera on the same renderer; while it is open the ride is neither stepped
+    nor drawn. The board rests **tail down** on the bench.
+    three.js, no DOM; `tests/boardstyle.test.mjs`); the style is saved as JSON in `tf-board`.
+    Only the player's board takes it; friends keep their character colours and black bumpers.

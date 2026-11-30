@@ -47,8 +47,19 @@ The full text, moved verbatim from CLAUDE.md ("How the owner works"). The owner'
   the grade (or with overload as it builds). `Sound._warn()`: one soft 1.76 kHz beep (one pip,
   quiet: the owner asked for "just one beep", twice "a bit quieter") on the rising edge of
   `sim.beep`, then a pulsing band-passed square-wave buzz at `sim.haptic`, pulsing 5 to 14 times a
-  second as it climbs. `haptics()` in `main.js` vibrates the phone (`navigator.vibrate`, Android
+  second as it climbs. `rumble.js` (`feel()` in `main.js`; formerly `haptics()`) vibrates the phone (`navigator.vibrate`, Android
   only: iOS Safari has none) and rumbles a gamepad (`vibrationActuator`) at the same level. The
   HUD says Pushback over 22 mph and "Ease off — nosedive risk" once `sim.haptic` passes 0.5.
   Pinned by `tests/physics.test.mjs`.
   Neither audio nor vibration can be checked in the cloud container.
+
+## CLAUDE.md's short version of the pushback warning, before the controller (kept verbatim; `haptics()` is now `rumble.js`)
+
+- **Pushback beep and haptic buzz** (the owner: "When I hit pushback there should be a slight
+  beep, then haptic feedback as it approaches nosedive territory. That is what the real onewheel
+  does"). The board decides: `sim.beep` (from 22 mph) and `sim.haptic` (0..1, from 25 mph to the
+  nosedive speed); `Sound._warn()` plays one soft beep (the owner asked for "just one beep", twice
+  "a bit quieter") and a pulsing buzz, `haptics()` in `main.js` vibrates (Android only) and rumbles
+  a gamepad; the HUD says "Ease off — nosedive risk" once `sim.haptic` passes 0.5. Pinned by
+  `tests/physics.test.mjs`. Neither audio nor vibration can be checked in the
+  cloud container. Details: `docs/features/sound.md`.
