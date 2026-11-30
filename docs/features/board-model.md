@@ -30,8 +30,8 @@ All positions are in the `tilt` frame, with the axle at the origin.
   rectangle, built in rings from the centre so that the dish is geometry. The edges sit 2 mm above
   the centre line. The pad kicks up 2.6 degrees (`KICK`) toward its end, with a 5 mm lip at the
   end and a rounded top edge.
-- **Details.** Two sensor buttons by the axle toward the nose, a charge port toward the tail and an
-  axle cover on each rail, all in dark plastic. There is a pinline along each pad's side, and light
+- **Details.** Two sensor holes either side of the axle and a round charge port toward the tail on each
+  rail (the owner, from a GT photo, 2026-11-30: "There is no one big bolt in the middle. There are two in the middle and then then charge port. And those other four bolts you have are not needed." so no axle cover, no rail screws), all in dark plastic. There is a pinline along each pad's side, and light
   bars sit in the bumper ends (white at the nose, red at the tail).
 
 The photo's fixed blue accent is gone. The rail colour is the accent, and the pinline shares
@@ -92,8 +92,7 @@ What it adds (all built in code, no downloads; the helpers are the `hero*` funct
   cooling fins round it, six bolts, a washer and the axle nut; the nine vents are pockets (a dark slot with
   a raised frame).
 - **Frame.** Rounder bevels and smoother curves on the same rail, spar, housing and bumper profiles;
-  four pan-head screws in each rail guard; a steel ring round each sensor button; the charge port under a
-  rubber cover with a pull tab; a domed axle cover with a hex nut and three screws; the pinline is a
+  a steel ring round each sensor hole and the charge port (no screws, no axle cover); the pinline is a
   rounded bead. Fasteners are a brushed steel material (dark metal read as holes).
 - **Pads.** The same dished pad with more rings and a rounder top edge, and a raised **diamond grip
   pattern** as a 512 px normal map made on a canvas (`gripNormalTex`; mipmapped, which should keep it from crawling; not checked in motion).

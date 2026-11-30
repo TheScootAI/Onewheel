@@ -99,7 +99,7 @@ The board itself is modelled on a real one: a knobby tyre with a herringbone tre
 slim rails that taper to rounded bumper tips, and dished, grip-taped footpads that kick up toward the ends.
 The bench board is a high-detail version of it (about seven times the triangles of the one you ride):
 siped tread blocks and shoulder lugs with a little trail dust, a rim with a lip, a finned motor cap with
-bolts, vent pockets, screws in the rail guards, ringed sensor buttons, a covered charge port, a diamond grip
+bolts, vent pockets, ringed sensor holes and a charge port, a diamond grip
 pattern and light bars behind a lens. Pinch or scroll to zoom in. Back (or Esc) returns.
 
 The picks are remembered on the device (not Redwood's STOP, nor the frame-rate readout). The title screen waits until every character on the ride

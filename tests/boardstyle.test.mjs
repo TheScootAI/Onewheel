@@ -86,7 +86,7 @@ test('the Workshop hero board: the riding board unchanged, same outline, tyre wi
   const ms = performance.now() - t0;
   const r = count(ride);
   const h = count(hero);
-  assert.deepEqual(r, { meshes: 8, tris: 7240 }, 'the riding board is exactly what it was');
+  assert.deepEqual(r, { meshes: 8, tris: 7112 }, 'the riding board is what it was, less its axle cap (the owner: no big bolt in the middle)');
   assert.ok(h.tris >= 30000 && h.tris <= 80000, `hero triangles ${h.tris}`);
   assert.ok(h.meshes <= 12, `hero meshes ${h.meshes}`);
   // the same outline: the frame's box agrees within 2 mm on every side (small fittings stand a little prouder)

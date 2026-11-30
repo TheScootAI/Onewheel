@@ -558,18 +558,6 @@ function railBottom(az, lift) {
   return -0.034 + 0.03 * t * t + lift;
 }
 
-/** A pan-head screw facing +x, its base at x = 0: a domed head and a dark hex socket. */
-function screwParts(r = 0.0026) {
-  const cap = Math.PI * 0.42;
-  const head = new THREE.SphereGeometry(r, 14, 5, 0, Math.PI * 2, 0, cap);
-  head.rotateZ(-Math.PI / 2); // the cap's top (+y) -> +x
-  head.translate(-r * Math.cos(cap), 0, 0);
-  const socket = new THREE.CylinderGeometry(r * 0.42, r * 0.42, 0.0006, 6);
-  socket.rotateZ(-Math.PI / 2);
-  socket.translate(r * (1 - Math.cos(cap)) - 0.0002, 0, 0);
-  return { head, socket };
-}
-
 /** A grip pattern for the pads: raised diamonds with grit, as a normal map (a canvas, no download). */
 function gripNormalTex(size = 512, cells = 10, seed = 23) {
   const h = new Float32Array(size * size);
@@ -652,35 +640,10 @@ function heroWheelDetails(wheel, { hubMat, plastic, steel }) {
   }
 }
 
-/** What the hero frame has beyond the riding board's: screws, button rings, port cover, axle cover, pinline. */
+/** What the hero frame has beyond the riding board's: button rings, charge port ring, pinline. */
 function heroFrameDetails(tilt, { steel, plastic, guardMat }) {
-  const { head, socket } = screwParts();
   const ring = new THREE.TorusGeometry(0.0075, 0.0011, 8, 28);
   ring.rotateY(Math.PI / 2); // facing +x
-  const r = 0.004;
-  const w = 0.011;
-  const hh = 0.0082;
-  const s = new THREE.Shape();
-  s.moveTo(-w + r, -hh);
-  s.lineTo(w - r, -hh);
-  s.quadraticCurveTo(w, -hh, w, -hh + r);
-  s.lineTo(w, hh - r);
-  s.quadraticCurveTo(w, hh, w - r, hh);
-  s.lineTo(-w + r, hh);
-  s.quadraticCurveTo(-w, hh, -w, hh - r);
-  s.lineTo(-w, -hh + r);
-  s.quadraticCurveTo(-w, -hh, -w + r, -hh);
-  const cover = new THREE.ExtrudeGeometry(s, { depth: 0.0014, bevelEnabled: true, bevelThickness: 0.0007, bevelSize: 0.0007, bevelSegments: 2, curveSegments: 4 });
-  cover.rotateY(Math.PI / 2); // extrusion -> +x, shape x -> -z
-  const tab = flat(new THREE.BoxGeometry(0.0022, 0.004, 0.005));
-  const dome = []; // from the rim up to the top (that order makes the lathe's faces point out)
-  for (let i = 8; i >= 0; i--) {
-    const a = (i / 8) * (Math.PI / 2);
-    dome.push(new THREE.Vector2(0.0001 + 0.017 * Math.sin(a), 0.0034 * Math.cos(a)));
-  }
-  const axleCover = new THREE.LatheGeometry(dome, 32);
-  axleCover.rotateZ(-Math.PI / 2); // lathe axis (y) -> +x
-  const nut = flat(button(0.0052, 0.003, 6));
   for (const sx of [-1, 1]) {
     const put = (geo, mat, out, y, z) => {
       const m = new THREE.Mesh(geo, mat);
@@ -688,25 +651,11 @@ function heroFrameDetails(tilt, { steel, plastic, guardMat }) {
       if (sx < 0) m.rotation.y = Math.PI; // facing -x
       tilt.add(m);
     };
-    // screws along each rail guard, half way down its face
-    for (const z of [-0.33, -0.21, 0.21, 0.33]) {
-      const y = (RAIL_TOP + kickY(Math.abs(z)) + railBottom(Math.abs(z), 0.009)) / 2;
-      put(head, steel, 0, y, z);
-      put(socket, plastic, 0, y, z);
-    }
-    // a metal ring round each sensor button
-    put(ring, steel, 0.0008, 0.011, 0.052);
-    put(ring, steel, 0.0008, 0.011, 0.077);
-    // the charge port under its rubber cover, with a pull tab
-    put(cover, plastic, 0.0012, 0.009, -0.122);
-    put(tab, plastic, 0.0032, 0.009, -0.1355);
-    // the axle cover: a domed cap, a hex nut, three screws round it
-    put(axleCover, plastic, 0.0004, 0.002, 0);
-    put(nut, steel, 0.004, 0.002, 0);
-    for (let i = 0; i < 3; i++) {
-      const a = (i / 3) * Math.PI * 2 + 0.5;
-      put(head, steel, 0.0022, 0.002 + Math.cos(a) * 0.0128, Math.sin(a) * 0.0128);
-    }
+    // a metal ring round each of the two sensor holes
+    put(ring, steel, 0.0008, 0.010, -0.0135);
+    put(ring, steel, 0.0008, 0.010, 0.0135);
+    // the charge port: one round socket in a metal ring (no pull tab, no cover)
+    put(ring, steel, 0.0008, 0.010, -0.118);
   }
   // the pinline as a rounded bead instead of a box
   const bead = new THREE.CapsuleGeometry(0.0011, PAD_OUT - PAD_IN - 0.072, 3, 8);
@@ -836,7 +785,6 @@ export function makeBoard(opts = {}) {
   const port = hero ? button(0.0085, 0.004, 24) : flat(button(0.0085, 0.004, 12));
   const portCap = flat(button(0.0055, 0.006));
   const pin = new THREE.BoxGeometry(0.0015, 0.0025, PAD_OUT - PAD_IN - 0.07);
-  const axleCap = flat(button(0.017, 0.004, 16));
   for (const sx of [-1, 1]) {
     // (built on each side rather than mirrored: a mirror would turn the faces inside out when merged)
     tilt.add(new THREE.Mesh(sx > 0 ? sideExtrude(rail, RAIL_X0, RAIL_X1, 0.0025, rbs, rcs) : sideExtrude(rail, -RAIL_X1, -RAIL_X0, 0.0025, rbs, rcs), guardMat));
@@ -846,11 +794,11 @@ export function makeBoard(opts = {}) {
     // sensor buttons by the axle (toward the nose), the charge port toward the tail, the axle's cover
     // (the hero board puts a cover over the port and a domed cover on the axle: heroFrameDetails)
     const bits = [
-      [knob, 0.052, 0.011, 0.0015],
-      [knob, 0.077, 0.011, 0.0015],
-      [port, -0.122, 0.009, 0.001],
+      [knob, -0.0135, 0.010, 0.0015],
+      [knob, 0.0135, 0.010, 0.0015],
+      [port, -0.118, 0.010, 0.001],
     ];
-    if (!hero) bits.push([portCap, -0.122, 0.009, 0.002], [axleCap, 0, 0.002, 0.001]);
+    if (!hero) bits.push([portCap, -0.118, 0.010, 0.002]);
     for (const [g, z, y, out] of bits) {
       const b = new THREE.Mesh(g, plastic);
       b.position.set(sx * (RAIL_X1 + out), y, z);
