@@ -82,7 +82,7 @@ const P_WHOO = 0.55;
 const P_OTHER_AIR = 0.5;
 const P_SELF_FALL = 0.45; // a fallen friend comments on it themselves...
 const P_NOBODY = 0.2; // ... or nobody does
-const COOLDOWN = { ranger: 20, karen: 12, hup: 5, otherBonk: 8, whoo: 5, otherAir: 10, passed: 30, chase: 25, slowpoke: 40, pushback: 45, start: 0, ouch: 0, selfFall: 0, otherFall: 0, otherWater: 0, dropWait: 3.5, dropGo: 4, dropCheer: 15, catchphrase: 90 };
+const COOLDOWN = { ranger: 20, karen: 12, hup: 5, otherBonk: 8, whoo: 5, otherAir: 10, passed: 30, chase: 25, slowpoke: 40, pushback: 10, start: 0, ouch: 0, selfFall: 0, otherFall: 0, otherWater: 0, dropWait: 3.5, dropGo: 4, dropCheer: 15, catchphrase: 90 };
 
 export class Chatter {
   /**
@@ -107,6 +107,7 @@ export class Chatter {
     this.rideTime = 0; // s of riding this ride (not menu, not paused)
     this.moved = false; // the player has got going this ride
     this.catch = new Map(); // 'who:character' -> { due } (s of rideTime)
+    this.pushbackArmed = true; // the friends mind the pushback once a ride, and once more after each fall of the player's
   }
 
   /**
@@ -122,6 +123,7 @@ export class Chatter {
     const t = this.now;
     switch (ev.type) {
       case 'crash': {
+        if (ev.who === 'player') this.pushbackArmed = true;
         const water = ev.cause === 'water';
         const prio = water ? P_WATER : P_FALL;
         this._drop(P_TRICK + 1); // whatever trick was about to be cheered no longer happened
@@ -149,6 +151,7 @@ export class Chatter {
         this._add({ at: t, until: t + 3, prio: P_CHAT, speaker: ev.who, event: ev.type });
         break;
       case 'pushback':
+        if (!this.pushbackArmed) break;
         this._add({ at: t, until: t + 3, prio: P_CHAT, speaker: 'friend', event: 'pushback', about: 'player' });
         break;
       case 'shout':
@@ -217,6 +220,7 @@ export class Chatter {
       const line = list[variant];
       const d = Math.max(0.2, +line.d || 1);
       this.said.set(q.event, now);
+      if (q.event === 'pushback') this.pushbackArmed = false;
       this.busyUntil = now + d + 0.25;
       if (verbal) this.quietFrom = now + d;
       if (q.again) this._add({ ...q, at: now + d + q.again, until: now + d + q.again + 2.5, again: 0 });

@@ -6,7 +6,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { world } from './passersby-harness.mjs';
-import { bendLimit, KINDS, LINES, MAX_ALIVE, Passersby, postsBetween, SHOUTS, START } from '../src/world/passersby.js';
+import { bendLimit, KINDS, LINES, MAX_ALIVE, PASSER_GAP, PASSER_SPEAK_CHANCE, Passersby, postsBetween, SHOUTS, START } from '../src/world/passersby.js';
 import { PASSER_VOICE } from '../src/chatter.js';
 import { RIDER_SPACE } from '../src/rider/buddy.js';
 import { BRIDGE_HALF_WIDTH, cabinDistance, landmarkDistance, nearestTrail, pumpCircuitAt, trailPumps, trailSteepDrops, trailAhead, trailBridges, trailCurvature, trailLength, trailPlaces, trailX, waterAt } from '../src/world/land.js';
@@ -262,4 +262,31 @@ test('a ranger shouts once as you come by, within 25 m; a Karen hiker within 16 
     assert.equal(shouts[0].event, kind === 'ranger' ? 'ranger' : 'karen');
     if (kind === 'ranger') assert.ok(e.truck, 'with the truck');
   }
+});
+
+test('only some passers-by greet: about one encounter in four, never two within PASSER_GAP, the same every time', () => {
+  const once = () => {
+    const w = world({ start: 420, every: [4, 10], seed: 11 });
+    const speakers = [];
+    w.run(900, (t) => (t % 100 < 12 ? 2 : 6.5), (t) => {
+      for (const ev of w.traffic.events) if (ev.type === 'cue' && ev.text) speakers.push(+t.toFixed(2));
+    });
+    return { speakers, spawned: w.traffic.stats.spawned };
+  };
+  const a = once();
+  assert.ok(a.spawned > 30, `${a.spawned} encounters`);
+  const rate = a.speakers.length / a.spawned;
+  assert.ok(rate > 0.08 && rate < 0.36, `${a.speakers.length} of ${a.spawned} encounters spoke (${(rate * 100).toFixed(0)}%, wanted about ${PASSER_SPEAK_CHANCE * 100}%)`);
+  for (let i = 1; i < a.speakers.length; i++) assert.ok(a.speakers[i] - a.speakers[i - 1] >= PASSER_GAP - 0.1, `greetings ${a.speakers[i - 1]} and ${a.speakers[i]} s`);
+  assert.deepEqual(once().speakers, a.speakers, 'deterministic');
+});
+
+test('a passer-by who does not speak makes no voice cue', () => {
+  const w = world({ start: 2600, every: [1e9, 1e9] });
+  w.traffic.postsOn = false;
+  w.run(2, 6);
+  w.traffic.force('hiker', 'oncoming', 70, { karen: false, speak: false });
+  const cues = [];
+  w.run(40, 6, () => { for (const ev of w.traffic.events) if (ev.type === 'cue') cues.push(ev); });
+  assert.deepEqual(cues, [], 'a hiker who does not speak is silent');
 });

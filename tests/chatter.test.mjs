@@ -653,3 +653,39 @@ test('the catch phrase gives way: a stranger or a fall drops it, one speaker at 
   for (let i = 1; i < said2.length; i++) assert.ok(said2[i].at >= said2[i - 1].at + said2[i - 1].d, `${said2[i].event} over ${said2[i - 1].event}`);
   for (let i = 1; i < said.length; i++) assert.ok(said[i].at >= said[i - 1].at + said[i - 1].d, `${said[i].event} over ${said[i - 1].event}`);
 });
+
+test('pushback: the friends mention it the first time on a ride, then not again until after a fall; a new ride re-arms it', () => {
+  const ch = new Chatter(bank(), 4);
+  const pb = () => run(ch, 20).filter((l) => l.event === 'pushback').length;
+  ch.event({ type: 'pushback' });
+  assert.equal(pb(), 1, 'the first one of a ride speaks');
+  for (let k = 0; k < 4; k++) {
+    run(ch, 100);
+    ch.event({ type: 'pushback' });
+    assert.equal(pb(), 0, `pushback ${k + 2} is not commented on, however long since`);
+  }
+  ch.event({ type: 'crash', who: 'player', cause: 'rock' });
+  run(ch, 20);
+  ch.event({ type: 'pushback' });
+  assert.equal(pb(), 1, 'after a fall, once more');
+  run(ch, 60);
+  ch.event({ type: 'pushback' });
+  assert.equal(pb(), 0, 'and then not again');
+  // a friend falling does not re-arm it; a new ride does
+  ch.event({ type: 'crash', who: 0, cause: 'nosedive' });
+  run(ch, 20);
+  ch.event({ type: 'pushback' });
+  assert.equal(pb(), 0, "a friend's fall is not the player's");
+  ch.event({ type: 'start' });
+  run(ch, 20);
+  ch.event({ type: 'pushback' });
+  assert.equal(pb(), 1, 'a new ride');
+});
+
+test('pushback with nobody near enough to say it is not used up', () => {
+  const ch = new Chatter(bank(), 4);
+  ch.event({ type: 'pushback' });
+  assert.equal(run(ch, 6, riding({ dist: [90, 90] })).filter((l) => l.event === 'pushback').length, 0);
+  ch.event({ type: 'pushback' });
+  assert.equal(run(ch, 6).filter((l) => l.event === 'pushback').length, 1);
+});
