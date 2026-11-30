@@ -561,6 +561,29 @@ async function boot() {
   const auto = { on: params.has('auto') };
   let soundWait = 0;
   let soundHinted = false;
+  // The launch screen: a title and a Let's Float! button. The tap is the browser's gesture for sound (a controller button is not one);
+  // not shown for `?frames` / `?play` (screenshots and tests), nor again after a reload the game itself asked for (sessionStorage).
+  const launchEl = document.getElementById('launch');
+  let launched = true;
+  try {
+    launched = !launchEl || (!params.has('launch') && (params.has('play') || params.has('nolaunch') || +(params.get('frames') || 0) > 0 || sessionStorage.getItem('tf-launched') === '1'));
+  } catch {
+    launched = !launchEl;
+  }
+  if (!launched) launchEl.classList.remove('hidden');
+  function dismissLaunch() {
+    if (launched) return;
+    launched = true;
+    launchEl.classList.add('hidden');
+    try {
+      sessionStorage.setItem('tf-launched', '1');
+    } catch {
+      /* storage may be unavailable */
+    }
+    sound.ctx ? sound.unlock() : sound.start();
+    hud.showMenu(state === 'menu');
+  }
+  document.getElementById('launchBtn')?.addEventListener('click', dismissLaunch);
   let state = 'menu'; // 'menu' | 'riding' | 'paused' | 'workshop' | 'over' (the Ride over screen, after the ambulance)
   let workshopPrebuild = 'waiting'; // the Workshop's idle build: 'waiting' | 'running' | 'held' (riding) | 'done'
   let respawnTimer = -1; // seconds until an automatic reset after a wipe-out
@@ -1299,6 +1322,10 @@ async function boot() {
 
   function handleActions() {
     for (const a of input.takeActions()) {
+      if (!launched) {
+        if (a === 'start' || a === 'pad:a' || a === 'pad:start') dismissLaunch(); // (a controller press: sound still waits for a tap, the toast says so)
+        continue;
+      }
       if (padAct(a)) continue; // a gamepad press, an arrow key, Enter on a ringed button (padAct below)
       if (state === 'workshop') {
         if (a === 'pause') closeWorkshop(); // Esc / P: back (Enter / Space do nothing there)
@@ -1371,7 +1398,7 @@ async function boot() {
   // were (input.js); the menus get a focus ring the D-pad / left stick (or the arrow keys) move.
   /** Which screen a press is for: 'menu' (title or pause), 'workshop', 'over', 'riding', or null (a fade). */
   function navScreen() {
-    if (respawning) return null;
+    if (respawning || !launched) return null;
     if (state === 'menu' || state === 'paused') return 'menu';
     return state === 'workshop' || state === 'over' || state === 'riding' ? state : null;
   }
@@ -1572,7 +1599,7 @@ async function boot() {
     frames++;
     if (frames === 2) {
       hud.doneLoading();
-      hud.showMenu(state === 'menu');
+      if (launched) hud.showMenu(state === 'menu');
     }
     const done = maxFrames && frames >= maxFrames;
     if (!maxFrames || done) window.__ready = true;
