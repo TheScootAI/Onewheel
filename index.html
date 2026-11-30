@@ -175,6 +175,21 @@
         .mfoot .go { min-height: 44px; }
         #menu[data-step='ride'] #start { min-height: 48px; }
       }
+      /* ---------- Ride over: after a 30 mph+ nosedive and the ambulance (rideover.js, docs/features/ambulance.md) ----------
+         Fits 390 x 664, 844 x 390 and 874 x 292 with no scrolling. */
+      #rideOver { gap: 16px; padding: max(14px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); background: radial-gradient(ellipse at 50% 55%, rgba(8, 12, 9, 0.35), rgba(8, 12, 9, 0.82)); }
+      #rideOver.hidden, #rideOver.hidden * { pointer-events: none; }
+      #rideOver h2 { margin: 0; font-size: clamp(40px, 8vw, 76px); font-weight: 700; letter-spacing: -0.045em; line-height: 0.95; text-shadow: 0 4px 40px rgba(0, 0, 0, 0.5); }
+      #rideOver h2 em { font-style: normal; color: var(--accent); }
+      .rostats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; width: min(100%, 680px); margin: 0; }
+      .rostats div { padding: 10px 8px; border-radius: 14px; background: var(--glass); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); border: 1px solid rgba(255, 255, 255, 0.16); }
+      .rostats dt { font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--dim); white-space: nowrap; }
+      .rostats dd { margin: 3px 0 0; font-size: 22px; font-weight: 700; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+      .rofoot { display: flex; gap: 10px; justify-content: center; }
+      .rofoot .go { min-height: 48px; padding: 12px 30px; }
+      @media (max-width: 560px) { .rostats { grid-template-columns: repeat(2, minmax(0, 1fr)); width: min(100%, 360px); } .rofoot { width: min(100%, 360px); } .rofoot .go { flex: 1 1 0; padding: 12px 10px; } }
+      @media (max-height: 480px) { #rideOver { gap: 10px; } #rideOver h2 { font-size: 44px; } }
+      @media (max-height: 340px) { #rideOver { gap: 8px; } #rideOver h2 { font-size: 34px; } #rideOver .sub { font-size: 12px; } .rostats div { padding: 6px 8px; } .rostats dd { font-size: 18px; } .rofoot .go { min-height: 44px; padding: 10px 26px; } }
       .bar { width: min(280px, 60vw); height: 3px; background: rgba(255, 255, 255, 0.14); border-radius: 2px; overflow: hidden; margin-top: 22px; }
       .bar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width 0.25s; }
       #loading p { font-size: 13px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--dim); }
@@ -303,6 +318,14 @@
         <button class="go" id="start">Let's ride!</button>
       </footer>
       <p id="build"></p>
+    </div>
+
+    <!-- Ride over (rideover.js): a 30 mph+ nosedive brought the ambulance; the ride's numbers, then Ride again or Menu -->
+    <div id="rideOver" class="overlay hidden" role="dialog" aria-labelledby="roTitle">
+      <h2 id="roTitle">Ride <em>over</em></h2>
+      <p class="sub" id="roSub">A big nosedive. The paramedics have you.</p>
+      <dl class="rostats" id="roStats"></dl>
+      <div class="rofoot"><button class="go alt" id="roMenu">Menu</button><button class="go" id="roAgain">Ride again</button></div>
     </div>
 
     <div id="loading" class="overlay">

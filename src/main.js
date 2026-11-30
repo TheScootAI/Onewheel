@@ -38,6 +38,9 @@ import { Sound } from './audio.js';
 import { Chatter, HEAR_DIST, rideVoices } from './chatter.js';
 import { clamp, damp, wrapAngle } from './util.js';
 import { registerServiceWorker } from './offline.js';
+import { Ambulance, rideStats } from './ambulance.js';
+import { Rescue } from './world/rescue.js';
+import { RideOver } from './rideover.js';
 import { STEPS, nextStep, backStep, firstStep, toggleFriend, friendsText, startLabel, navFor, cycle } from './menuflow.js';
 
 const params = new URLSearchParams(location.search);
@@ -199,6 +202,9 @@ async function boot() {
   const wildlife = new Wildlife(scene, forest, quality);
   // hikers, bikers, kids on bikes and other onewheelers on the trail: world/passersby.js decides, not colliders
   const traffic = new Traffic(scene, forest);
+  // a 30 mph+ nosedive: the ambulance and the end of the ride (ambulance.js; drawn by world/rescue.js, built only when needed)
+  const ambulance = new Ambulance();
+  const rescue = new Rescue(scene, traffic);
   // The scanned props are a nicety: they start downloading only now, so they do not
   // compete with the textures above, and the ride never waits for them or fails with them.
   const propsDone = loadProps(A + 'props/', loader)
@@ -488,7 +494,7 @@ async function boot() {
   const post = params.has('nopost') ? null : new Post(renderer, scene, camera, quality);
 
   const auto = { on: params.has('auto') };
-  let state = 'menu'; // 'menu' | 'riding' | 'paused' | 'workshop'
+  let state = 'menu'; // 'menu' | 'riding' | 'paused' | 'workshop' | 'over' (the Ride over screen, after the ambulance)
   let respawnTimer = -1; // seconds until an automatic reset after a wipe-out
   let respawning = false; // the fade-out / reset / fade-in is in progress
   const focus = new THREE.Vector3();
@@ -499,6 +505,12 @@ async function boot() {
     sound.crash(Math.abs(v));
     chatter.event({ type: 'crash', who: 'player', cause });
     respawnTimer = MAX_DOWN_TIME;
+    // a nosedive at 30 mph or more: the ambulance comes and the ride is over (ambulance.js). No getting up.
+    const sw = sim.travelSign;
+    if (state === 'riding' && ambulance.crash(cause, v, { x: Math.sin(sim.yaw) * sw, z: Math.cos(sim.yaw) * sw })) {
+      respawnTimer = -1;
+      hud.toast('Ambulance on the way', 2600);
+    }
   };
   sim.onLand = (impact) => {
     chase.shake = Math.max(chase.shake, Math.min(0.08, impact * 0.012));
@@ -616,7 +628,7 @@ async function boot() {
   }
 
   function respawn() {
-    if (respawning) return;
+    if (respawning || ambulance.holds) return; // (the ambulance has the ride: the Ride over screen ends it)
     respawning = true;
     respawnTimer = -1;
     adaptive.hold(1.5);
@@ -633,10 +645,11 @@ async function boot() {
 
   /** Start riding from the menu, or resume from pause. */
   function start() {
-    if (state === 'riding' || state === 'workshop' || picks.pending > 0) return;
+    if (state === 'riding' || state === 'workshop' || state === 'over' || picks.pending > 0) return;
     if (state === 'menu') {
       chatter.event({ type: 'start' });
       hud.newRide();
+      rideTime = 0;
       if (controls === 'redwood') hud.toast(`Redwood (Easy): ${Math.round(redwoodSpeed / 0.44704)} mph, just steer and jump · pick speed or stop on the left`, 3200);
       try {
         localStorage.setItem(RODE_KEY, '1'); // next time the title screen opens on its last step: one tap to ride
@@ -668,6 +681,54 @@ async function boot() {
     sound.setPaused(true);
   }
   document.getElementById('start').addEventListener('click', start);
+
+  // --- the end of a ride: the ambulance has stopped and shown its lights (ambulance.js 'over')
+  let rideTime = 0; // s riding this ride (from Ride on the title screen; not paused, not after a nosedive's ambulance)
+  const MENU_SUB = document.getElementById('menuSub').textContent;
+  const rideOver = new RideOver({ again: () => freshRide(true), menu: () => freshRide(false) });
+  function endRide() {
+    if (state !== 'riding') return;
+    state = 'over';
+    input.reset();
+    document.body.classList.remove('riding'); // (no jump or pause button)
+    hud.el.hud.classList.remove('on');
+    rideOver.show(rideStats({ distance: sim.distance, time: rideTime, top: hud.top, nose: ambulance.speed, metric: hud.metric }));
+  }
+  /** Behind the fade: everything back to the start, no ambulance; then ride again (as if Ride was tapped) or the title screen. */
+  function freshRide(again) {
+    if (respawning) return;
+    respawning = true;
+    hud.fade(true);
+    setTimeout(() => {
+      rideOver.hide();
+      ambulance.reset();
+      rescue.clear();
+      sound.siren(0);
+      sim.reset(startS);
+      sim.distance = 0;
+      sim.battery = 1;
+      sim.crashCause = '';
+      rider.endFall();
+      friends.place(sim);
+      traffic.clear();
+      chase.snap(sim);
+      respawnTimer = -1;
+      rideTime = 0;
+      present(0, true);
+      respawning = false;
+      state = 'menu';
+      menuPaused = false;
+      if (again) start();
+      if (state !== 'riding') {
+        syncStart();
+        goStep(STEPS.length - 1);
+        document.body.classList.remove('riding', 'paused');
+        hud.showMenu(true, MENU_SUB);
+        sound.setPaused(true);
+      }
+      hud.fade(false);
+    }, FADE_MS);
+  }
 
   // --- the title screen's steps (menuflow.js; docs/features/menu.md): rider, friends, ride settings,
   // then Let's ride. Tabs and the summary jump to a step; Back and Next walk them.
@@ -939,6 +1000,12 @@ async function boot() {
     rider.update(sim, board, dt, sim.colliders);
     friends.update(dt);
     listen(dt);
+    if (ambulance.holds) {
+      const st = ambulance.state;
+      ambulance.step(dt, bodyOf(rider, sim));
+      if (st === 'dispatched' && ambulance.state === 'arriving') hud.toast('Ambulance on the way', 2600); // (again, if a friend's line hid it)
+      if (ambulance.over) endRide();
+    }
     animals(dt);
     dust.update(sim, dt);
     chase.update(sim, rider.focusPoint(sim, focus), input, dt);
@@ -1032,6 +1099,7 @@ async function boot() {
     landmarks.update(camera);
     skills.update(camera, sim, dt);
     wildlife.update(camera);
+    rescue.update(ambulance, dt); // (before traffic: the medics are drawn with the walkers)
     traffic.update(camera);
     env.update(camera, dt, sync);
     hud.update(sim, dt, debugInfo, state === 'riding');
@@ -1052,7 +1120,8 @@ async function boot() {
     for (const a of input.takeActions()) {
       if (a === 'start') start();
       else if (a === 'pause') {
-        if (state === 'paused') start();
+        if (state === 'over') freshRide(false);
+        else if (state === 'paused') start();
         else pause();
       } else if (a === 'respawn' && state === 'riding') respawn();
       else if (a === 'camera') chase.cycleDistance();
@@ -1067,6 +1136,7 @@ async function boot() {
     // game time stands still while paused; everything time-driven uses simDt
     const simDt = state === 'paused' ? 0 : dt;
     if (state === 'riding') {
+      if (!ambulance.holds) rideTime += simDt;
       tick(simDt, auto.on ? autopilot() : drive());
       if (respawnTimer > 0) {
         if (rider.settled) respawnTimer = Math.min(respawnTimer, SETTLED_DELAY);
@@ -1084,7 +1154,19 @@ async function boot() {
     present(simDt, restream); // (a changed view offset culls afresh: the culled sets only watch the camera move and turn)
     restream = false;
     sound.update(sim, simDt);
+    siren();
     haptics(state === 'riding' && !sim.crashed ? sim.haptic : 0, dt);
+  }
+
+  /** The ambulance's siren, heard from where it is (Sound.siren); it dies away as the Ride over screen comes up. */
+  function siren() {
+    if (!ambulance.shown) return sound.siren(0);
+    const dx = ambulance.x - camera.position.x;
+    const dz = ambulance.z - camera.position.z;
+    const far = Math.hypot(dx, dz);
+    const m = camera.matrixWorld.elements; // column 0: the camera's right
+    const pan = far > 0.5 ? (dx * m[0] + dz * m[2]) / far : 0;
+    sound.siren(ambulance.siren, pan, far, ambulance.v * (ambulance.state === 'arriving' ? 1 : 0), ambulance.state !== 'arriving');
   }
 
   // The haptic buzz felt, not only heard (see Sound._warn): the phone's vibration motor where the
@@ -1211,6 +1293,23 @@ async function boot() {
     },
     pause: () => pause(),
     start: () => start(), // (Ride / Resume: does nothing while a character is on its way)
+    get state() {
+      return state;
+    },
+  };
+  // the ambulance for screenshots and tests: send(mph) starts a ride if need be and nosedives at that speed;
+  // then __tf.run(seconds) plays it out (the Ride over screen comes when it is over); again() / menu() as the buttons
+  window.__tf.ambulance = {
+    amb: ambulance,
+    rescue,
+    send(mph = 31) {
+      if (state !== 'riding') start();
+      sim.v = (mph / 2.23694) * sim.travelSign;
+      sim.crash('nosedive');
+      return ambulance.state;
+    },
+    again: () => freshRide(true),
+    menu: () => freshRide(false),
     get state() {
       return state;
     },

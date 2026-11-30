@@ -105,7 +105,8 @@ shows at once, and the other characters download in the background while you cho
 **The board** is tuned to a Onewheel GT-S: a short beep as pushback begins at 22 mph, then from
 25 mph the haptic buzz, a pulsing motor buzz that gets quicker and stronger as you lean on, and
 a nosedive past 30 mph on the flat (32 going downhill, 28 uphill). Full lean gets you to 25 mph in
-a few seconds and on to 30 only with a long stretch of it. Ease off when it buzzes. You hear it,
+a few seconds and on to 30 only with a long stretch of it. Ease off when it buzzes. Nosedive at 30 mph or more
+and an ambulance comes, lights and siren, and the ride is over (Ride again, or back to the menu). You hear it,
 and feel it on an Android phone or through a gamepad's rumble (iPhone Safari lets no web page vibrate).
 
 **Speed edge blur**: past 16 mph the edges of the picture blur outward a little (light at 20 mph, full by 30); the middle stays sharp. `?speedblur=0` turns it off. It is the first thing the game gives up when frames are slow.
@@ -283,7 +284,8 @@ a few seconds after you get going and every six to ten minutes; as a friend when
   dust, shared dimensions and draw-call merging.
 
 **Everything else**: `main.js` (boot, game state, the frame loop), `camera.js` (chase camera),
-`input.js` and `controls.js` (Redwood mode), `hud.js`, `audio.js` (everything you hear is
+`input.js` and `controls.js` (Redwood mode), `hud.js`, `ambulance.js` / `rideover.js` / `world/rescue.js` (the
+ambulance after a 30 mph+ nosedive, and the Ride over screen), `audio.js` (everything you hear is
 synthesised, the tyre's grit on the dirt grain by grain, except the recorded voices), `chatter.js`
 (who says what, and when), `course.js` (which ride), `workshop.js` and `boardstyle.js` (the
 Workshop), `post.js`, `quality.js`, `adapt.js` (load shedding), `util.js`.
