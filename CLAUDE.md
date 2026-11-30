@@ -488,7 +488,7 @@ Must not break: it is a mountain's zigzag with other numbers (`SW_G`); the land 
 Details: `docs/features/sidewinder.md`.
 
 ### Redwood Shores
-The Redwood Shores Loop on the Bay Trail (the owner: "I would like you to do a map of redwood shores. Or at least the trail that goes around it."): its own ride, eight shoreline segments over slots 1 to 8, flat all the way, then the endless trail. `world/redwood.js`, `land.js`, `course.js`; `tests/redwood-course.test.mjs`.
+The Redwood Shores Loop on the Bay Trail (the owner: "I would like you to do a map of redwood shores. Or at least the trail that goes around it."): its own ride, eight shoreline segments over slots 1 to 8, flat all the way, then the endless trail, with the satellite view's buildings placed where they belong (the Oracle towers, houses, the library, masts, the hotel). `world/redwood.js`, `land.js` (`redwoodBuildings`), `course.js`, `structures.js` (`buildCity`); `tests/redwood-course.test.mjs`, `tests/redwood-buildings.test.mjs`.
 Must not break: the loop cannot close (the trail is `x = f(z)`), so the stretches run in order, each a lake-shaped lens in its slot; one level and one water level for the whole zone, taken over by a zone window in `rawProfile` (a level or a flat window per segment steps at a slot boundary); on this course only, no mountain or great lake takes slots 1 to 8 and the first Sidewinder is skipped.
 Details: `docs/features/redwood-shores.md`.
 

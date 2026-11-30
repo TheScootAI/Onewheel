@@ -34,6 +34,7 @@ export const RW_SEGMENTS = [
   // (Radio Point: by Preserve Park and the Shore Dogs Park, on the landward side)
   { name: 'Radio Point', water: 'Steinberger Slough', side: 1, width: 40, depth: 1.5 },
   { name: 'Steinberger Slough', water: 'Steinberger Slough', side: 1, width: 36, depth: 1.5 },
-  // (the Oracle campus across Marine Parkway: its glass towers are not built, only the lagoon)
+  // (the Oracle campus across Marine Parkway: its glass towers ring the lagoon — land.js
+  // redwoodBuildings places them, and the library, houses, masts and hotel of the other slots)
   { name: 'Oracle Campus', water: 'Oracle Lagoon', side: -1, width: 46, depth: 1.8 },
 ];

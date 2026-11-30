@@ -1,5 +1,5 @@
 // Things people built at the places along the trail: the bridges that carry the tread over
-// streams and rivers, and log cabins in their clearings.
+// streams and rivers, log cabins in their clearings, and the Redwood Shores buildings.
 //
 // land.js owns where they are (trailBridges, trailCabins) and what the wheel rides on
 // (surfaceHeight); this builds what you see when a place comes within range and drops it
@@ -11,7 +11,7 @@
 // shader recompile (the material has a map from the start).
 
 import * as THREE from 'three';
-import { groundHeight, nearestTrail, trailBridges, trailCabins, trailDX, trailHeight, trailHeading, trailPlaces, trailX, BRIDGE_HALF_WIDTH, PLACE_PERIOD } from './land.js';
+import { groundHeight, nearestTrail, trailBridges, trailBuildings, trailCabins, trailDX, trailHeight, trailHeading, trailPlaces, trailX, BRIDGE_HALF_WIDTH, PLACE_PERIOD } from './land.js';
 import { makeRng } from '../util.js';
 
 const RANGE = 300;
@@ -69,6 +69,7 @@ function buildBridge(br, material) {
 
 const BOX = new THREE.BoxGeometry(1, 1, 1);
 const LOG = new THREE.CylinderGeometry(0.5, 0.5, 1, 9).rotateZ(Math.PI / 2); // a unit log lying along x
+const CYL = new THREE.CylinderGeometry(0.5, 0.5, 1, 20); // a unit column standing along y
 // Tints multiply the timber texture (a mid brown), so they are pale: near white shows the wood as it is.
 const TIMBER = [1.0, 0.86, 0.7];
 const ROOF = [0.42, 0.4, 0.4];
@@ -149,6 +150,88 @@ export function buildCabin(c, material) {
   glass.position.set(1.55, 1.22, front - 0.03).applyMatrix4(world);
   glass.rotation.y = c.yaw;
   group.add(glass);
+  return group;
+}
+
+/**
+ * A Redwood Shores segment's buildings (land.js redwoodBuildings owns where they stand):
+ * glass towers, houses, the library, offices, a hotel, radio masts, a dog-park fence and
+ * lagoon docks, all from the same instanced box and column in three materials — plain,
+ * glass, and lit windows (brighter than white, so they bloom where bloom is on). Each
+ * building is laid out in its own frame (+z the front, facing the trail) on its pad:
+ * groundHeight at its centre, which land.js levels for it (a dock rides its `base`).
+ */
+function buildCity(p, buildings, mats) {
+  const lists = { plainB: [], glassB: [], litB: [], plainC: [], glassC: [] };
+  const shade = (rgb, k) => rgb.map((v) => v * k);
+  for (const b of buildings) {
+    const base = b.base !== undefined ? b.base : groundHeight(b.x, b.z) - (b.kind === 'tower' ? 0.5 : 0.3);
+    const world = new THREE.Matrix4().compose(_p.set(b.x, base, b.z), _q.setFromAxisAngle(UP, b.yaw), _s.set(1, 1, 1));
+    const add = (list, x, y, z, sx, sy, sz, rgb, rx = 0, ry = 0) => {
+      _m.compose(_p.set(x, y, z), _q.setFromEuler(_e.set(rx, ry, 0, 'YXZ')), _s.set(sx, sy, sz));
+      list.push({ m: new THREE.Matrix4().multiplyMatrices(world, _m), rgb });
+    };
+    if (b.kind === 'tower') {
+      add(lists.glassC, 0, b.h / 2, 0, b.r * 2, b.h, b.r * 2, b.tint);
+      add(lists.plainC, 0, b.h + 0.15, 0, b.r * 2.08, 0.3, b.r * 2.08, [0.3, 0.35, 0.36]); // the cap
+      add(lists.plainC, 0, 0.7, 0, b.r * 2.06, 1.4, b.r * 2.06, shade(b.tint, 0.55)); // the podium band
+    } else if (b.kind === 'house') {
+      add(lists.plainB, 0, 1.55, 0, b.w, 3.1, b.d, b.tint);
+      // a pitched roof: a box turned 45 degrees about its long axis, its lower point sunk in the walls
+      add(lists.plainB, 0, 3.1 + (b.d + 0.9) * 0.19, 0, b.w + 0.7, (b.d + 0.9) * 0.62, b.d + 0.9, shade(b.tint, 0.52), Math.PI / 4);
+      add(lists.plainB, 0, 1.0, b.d / 2 + 0.05, 0.9, 2.0, 0.1, shade(b.tint, 0.6)); // the door
+      if (b.shore === 'far') add(lists.litB, 1.6, 1.7, b.d / 2 + 0.05, 1.1, 0.8, 0.08, [2.2, 1.4, 0.55]); // a lit window over the lagoon
+    } else if (b.kind === 'library') {
+      add(lists.plainB, 0, b.h / 2, 0, b.w, b.h, b.d, b.tint);
+      add(lists.glassB, 0, b.h * 0.52, b.d / 2 + 0.06, b.w * 0.92, b.h * 0.7, 0.12, [0.5, 0.68, 0.7]); // the glass front, looking at the slough
+      add(lists.plainB, 0, b.h + 0.15, 0, b.w + 1.2, 0.3, b.d + 1.2, shade(b.tint, 0.6));
+    } else if (b.kind === 'office') {
+      add(lists.glassB, 0, b.h / 2, 0, b.w, b.h, b.d, b.tint);
+      add(lists.plainB, 0, 0.5, 0, b.w + 0.2, 1.0, b.d + 0.2, shade(b.tint, 0.7));
+      add(lists.plainB, 0, b.h + 0.17, 0, b.w + 0.8, 0.35, b.d + 0.8, shade(b.tint, 0.55));
+    } else if (b.kind === 'hotel') {
+      add(lists.plainB, 0, b.h / 2, 0, b.w, b.h, b.d, b.tint);
+      for (let y = 2.8; y < b.h - 1.2; y += 3) for (const f of [1, -1]) add(lists.litB, 0, y, f * (b.d / 2 + 0.06), b.w * 0.9, 0.55, 0.1, [2.0, 1.3, 0.55]); // lit windows, both faces
+      add(lists.plainB, 0, b.h + 0.2, 0, b.w + 1, 0.4, b.d + 1, shade(b.tint, 0.65));
+    } else if (b.kind === 'mast') {
+      add(lists.plainC, 0, b.h / 2, 0, 0.8, b.h, 0.8, b.tint);
+      for (const [fy, len] of [[0.55, 6], [0.75, 4.5], [0.92, 3]]) {
+        add(lists.plainB, 0, b.h * fy, 0, len, 0.18, 0.18, shade(b.tint, 0.85));
+        add(lists.plainB, 0, b.h * fy, 0, len * 0.7, 0.18, 0.18, shade(b.tint, 0.85), 0, Math.PI / 2);
+      }
+    } else if (b.kind === 'fence') {
+      // Shore Dogs Park: posts and two rails round a flat rectangle
+      const post = (x, z) => add(lists.plainB, x, 0.55, z, 0.12, 1.1, 0.12, b.tint);
+      for (let x = -b.w / 2; x <= b.w / 2; x += 3.2) { post(x, -b.d / 2); post(x, b.d / 2); }
+      for (let z = -b.d / 2 + 3.2; z < b.d / 2; z += 3.2) { post(-b.w / 2, z); post(b.w / 2, z); }
+      for (const y of [0.35, 0.85]) {
+        add(lists.plainB, 0, y, -b.d / 2, b.w, 0.07, 0.05, shade(b.tint, 1.1));
+        add(lists.plainB, 0, y, b.d / 2, b.w, 0.07, 0.05, shade(b.tint, 1.1));
+        add(lists.plainB, -b.w / 2, y, 0, 0.05, 0.07, b.d, shade(b.tint, 1.1));
+        add(lists.plainB, b.w / 2, y, 0, 0.05, 0.07, b.d, shade(b.tint, 1.1));
+      }
+    } else if (b.kind === 'dock') {
+      add(lists.plainB, 0, 0, 0, b.w, 0.18, b.d, b.tint);
+      for (const xs of [-1, 1]) for (const zs of [-1, 1]) add(lists.plainB, xs * (b.w / 2 - 0.2), -0.55, zs * (b.d / 2 - 0.4), 0.14, 1.1, 0.14, shade(b.tint, 0.7));
+    }
+  }
+  const group = new THREE.Group();
+  const instance = (geometry, material, list) => {
+    if (!list.length) return;
+    const mesh = new THREE.InstancedMesh(geometry, material, list.length);
+    list.forEach(({ m, rgb }, i) => {
+      mesh.setMatrixAt(i, m);
+      mesh.setColorAt(i, _c.setRGB(rgb[0], rgb[1], rgb[2]));
+    });
+    mesh.castShadow = mesh.receiveShadow = true;
+    mesh.computeBoundingSphere();
+    group.add(mesh);
+  };
+  instance(BOX, mats.plain, lists.plainB);
+  instance(BOX, mats.glass, lists.glassB);
+  instance(BOX, mats.lit, lists.litB);
+  instance(CYL, mats.plain, lists.plainC);
+  instance(CYL, mats.glass, lists.glassC);
   return group;
 }
 
@@ -292,7 +375,13 @@ export class Structures {
     this.map = standIn(96, 75, 57, true); // the average colour of the planks, so the swap changes detail, not tone
     this.normalMap = standIn(128, 128, 255, false);
     this.material = new THREE.MeshStandardMaterial({ roughness: 0.92, metalness: 0, map: this.map, normalMap: this.normalMap });
-    this.built = new Map(); // "b<slot>" / "c<slot>" -> { object, cabin? }
+    // the Redwood Shores buildings' materials: plain walls, glass, and lit windows
+    this.cityMats = {
+      plain: new THREE.MeshStandardMaterial({ roughness: 0.85, metalness: 0.05 }),
+      glass: new THREE.MeshStandardMaterial({ roughness: 0.16, metalness: 0.55 }),
+      lit: new THREE.MeshBasicMaterial({}),
+    };
+    this.built = new Map(); // "b<slot>" / "c<slot>" / "m<slot>" / "r<slot>" -> { object, cabin?, buildings? }
   }
 
   /** Fetch the timber textures and swap them in. Safe to call any time; the ride never waits for it. */
@@ -324,11 +413,35 @@ export class Structures {
     for (const br of trailBridges(z0, z1)) sync('b' + br.place.k, Math.abs(br.place.s0 - z) < RANGE, () => ({ object: buildBridge(br, this.material) }));
     for (const c of trailCabins(z0, z1)) sync('c' + c.k, Math.abs(c.s0 - z) < RANGE, () => ({ object: buildCabin(c, this.material), cabin: c }));
     for (const m of trailMountains(z0, z1)) sync('m' + m.k, Math.abs(m.s0 - z) < RANGE, () => ({ object: buildLookout(m, this.material) }));
+    for (const p of trailPlaces(z0, z1)) if (p.type === 'redwood') sync('r' + p.k, Math.abs(p.s0 - z) < RANGE, () => { const bs = trailBuildings(p.s0 - 1, p.s0 + 1); return { object: buildCity(p, bs, this.cityMats), buildings: bs }; });
   }
 
-  /** Cabin walls; same contract as Forest.collide (writes the deepest hit's outward normal and depth). */
+  /** Cabin and Redwood Shores building walls; same contract as Forest.collide (writes the deepest hit's outward normal and depth). */
   collide(x, z, radius, out) {
     let hit = null;
+    for (const entry of this.built.values()) if (entry.buildings) {
+      for (const c of entry.buildings) {
+        if (c.kind === 'dock' || c.kind === 'fence') continue; // a deck you can step to, a fence you can hop: neither is a wall
+        if (Math.abs(x - c.x) > 32 || Math.abs(z - c.z) > 32) continue;
+        const sn = Math.sin(c.yaw);
+        const cs = Math.cos(c.yaw);
+        const lx = (x - c.x) * cs - (z - c.z) * sn;
+        const lz = (x - c.x) * sn + (z - c.z) * cs;
+        const hx = c.w / 2 + 0.2 + radius;
+        const hz = c.d / 2 + 0.2 + radius;
+        if (Math.abs(lx) >= hx || Math.abs(lz) >= hz) continue;
+        const px = hx - Math.abs(lx);
+        const pz = hz - Math.abs(lz);
+        const depth = Math.min(px, pz);
+        if (hit && depth <= out.depth) continue;
+        const nxl = px < pz ? Math.sign(lx) || 1 : 0;
+        const nzl = px < pz ? 0 : Math.sign(lz) || 1;
+        out.nx = nxl * cs + nzl * sn;
+        out.nz = -nxl * sn + nzl * cs;
+        out.depth = depth;
+        hit = out;
+      }
+    }
     for (const { cabin: c } of this.built.values()) {
       if (!c || Math.abs(x - c.cx) > 8 || Math.abs(z - c.cz) > 8) continue;
       // into the cabin's frame: +z out of the front, +x to its right

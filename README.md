@@ -158,7 +158,9 @@ one shoreline ride, at reduced scale (about 2.9 miles): from the Oracle Parkway 
 Belmont Slough's north shore, out beside the open Bay, back along the south shore past the library,
 round the Redwood Shores Lagoon, and out to Radio Point and Steinberger Slough, finishing past the
 Oracle campus — the water beside you the whole way, on the side the real water lies, and flat all
-the way, through open marsh instead of forest. Pick it as the ride on the title screen
+the way, through open marsh instead of forest. The satellite view comes with it: the Oracle
+campus's glass towers across the lagoon, houses behind the slough shores, the library, the Radio
+Point masts and the Twin Dolphin hotel, each where it belongs. Pick it as the ride on the title screen
 (`?course=redwood`); the endless trail carries on from the end of the last stretch.
 
 ### Things built along the way
