@@ -21,7 +21,7 @@ The download was the whole wait. Two things made it worse than one file's bytes:
 
 - **Every pick counted.** `track()` counted every pick, so tapping through three riders kept Ride
   disabled until all three downloads were in, and the stale downloads shared the link with the
-  wanted one (four quick taps at 1.6 Mbps: 26.3 s).
+  wanted one (five quick taps at 1.6 Mbps, Bolt, Pixie, Ranger, Trooper, Bolt: 27.2 s).
 - **The voices raced the character.** Each pick started that character's voice sprite (about
   350 KB) at once, alongside the character (one switch at 1.6 Mbps: 8.4 s, 6.3 s without it).
 
@@ -51,7 +51,8 @@ The download was the whole wait. Two things made it worse than one file's bytes:
   service worker also stores them in PROD, they are in `sw-manifest.json` like every built file); a
   character is built when it is picked. Not with Save-Data or on 2G (`prefetchAllowed`; a browser
   without `navigator.connection` is allowed). A failed prefetch is not retried in the background;
-  a pick retries it (`riderFiles` forgets a failed or aborted file).
+  a pick retries it (`riderFiles` forgets a failed or aborted file). It carries on while riding
+  (bytes only; nothing is built until a pick).
 - **Built characters are kept, a few.** Each body keeps its built characters in an LRU (`Built`):
   the player 3, each friend slot 2, the worn one included and never evicted; an evicted one is
   disposed (`disposeSkin` in `skin.js`: geometry, materials, textures and their ImageBitmaps,
@@ -70,9 +71,9 @@ The download was the whole wait. Two things made it worse than one file's bytes:
 | not yet fetched, 1.6 Mbps | 1 to 2 ms | 6.3 s (8.4 s before) |
 | not yet fetched, 9 Mbps | 1 to 2 ms | 1.2 s (1.6 s before) |
 | not yet fetched, unthrottled | 1 to 2 ms | 80 to 100 ms (150 ms before) |
-| four quick taps, 1.6 Mbps, none fetched | 1 to 2 ms each | 4.3 s after the first tap (26.3 s before) |
-| prefetch reach at 1.6 Mbps | | the two neighbours in about 12 s of idle title screen |
-| prefetch reach at 9 Mbps | | all seven in about 15 s |
+| the same five quick taps, 1.6 Mbps, none fetched | 1 to 2 ms each | 4.3 s after the first tap (27.2 s before) |
+| prefetch reach at 1.6 Mbps (from Michelle) | | three (Rootbeer, Trooper, HowLau) after 12 s of idle title screen, Gent on its way |
+| prefetch reach at 9 Mbps | | all seven after 15 s |
 
 ## Test hooks
 
@@ -80,7 +81,8 @@ The download was the whole wait. Two things made it worse than one file's bytes:
   itself is not delayed). With `?frames=3` the loop is stopped: click a chip, then
   `__tf.run(0.05, { speed: 0 })` draws a frame with the stand-in.
 - `?noprefetch`: no background fetching (to measure a cold switch).
-- `__tf.riders`: `{ built, picks, files }`.
+- `__tf.riders`: `{ built, picks, files }`; `__tf.menu.pause()` / `.start()` / `.state` (the pause
+  screen: a pick there disables Resume the same way).
 - The measuring scripts were throwaway (CDP `Network.emulateNetworkConditions`, click a chip, wait for
   `#start` to enable); see `docs/gotchas.md` for how to throttle.
 

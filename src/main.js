@@ -105,7 +105,11 @@ async function boot() {
       // (aborted, not timed out: they are fetched again later, in the background or on a pick)
       const wanted = new Set(['player', 'friend0', 'friend1'].map((b) => picks.waiting(b)));
       for (const [n, o] of riderFiles) {
-        if (o.done || (!o.low && wanted.has(n))) continue;
+        if (o.done) continue;
+        if (wanted.has(n)) {
+          o.low = false; // (another body is waiting for this one)
+          continue;
+        }
         riderFiles.delete(n); // (at once: picking it again right away starts afresh)
         o.ctrl.abort();
       }
@@ -1189,6 +1193,11 @@ async function boot() {
     },
     get step() {
       return STEPS[step];
+    },
+    pause: () => pause(),
+    start: () => start(), // (Ride / Resume: does nothing while a character is on its way)
+    get state() {
+      return state;
     },
   };
   window.__tf.passersby = traffic; // .passersby (the logic: agents, encounters), .force(kind, mode, dist), .clear(), .stats
