@@ -40,9 +40,11 @@
 //   * the wobble: above V_KNOCK a knock rocks the board (wobbleRoll, a damped roll of the deck and the
 //     rider, WOB_HZ, gone in about half a second) and kicks the heading off the line (WOB_KICK, away
 //     from the side the rock was on), scaled by height and speed over V_KNOCK. It never throws a rider
-//     by itself; a steering error on top of it can put a sloppy rider into the trees.
+//     by itself; a steering error on top of it can put a sloppy rider into the trees. The owner: "There is
+//     WAAAAAAY to much wobble when going fast. ... Just a little is needed": a few degrees at most (WOB_ROLL).
 //   * the speed wobble: a glancing hit taken faster than V_PUSHBACK (22 mph) along the way of travel
-//     starts a growing oscillation (SW_HZ, from SW_A0) that grows while the rider keeps leaning toward
+//     (only on a rock of SW_MIN_H or taller, SW_SIDE off centre or more: about 0.5 a km at 24 mph) starts
+//     a growing oscillation (SW_HZ, from SW_A0; only a SW_SHOW fifth of its roll and yaw is shown) that grows while the rider keeps leaning toward
 //     the way of travel more than SW_EASE of full and the board stays over SW_SAVE_V; at SW_CRASH the
 //     rider goes down hard (cause 'wobble', 1.6 to 2.3 s after the hit: SW_A0_RANGE). Easing off (or slowing)
 //     saves it: from then it dies away in about half a second. `wobbleFalls` false (the friends) never
@@ -197,11 +199,11 @@ export const KNOCK_FAST = 0.36; // more of the speed lost per metre of height pe
 const KNOCK_CAP = 0.45; // the most a knock takes
 const WOB_REF_H = 0.18;
 const WOB_REF_V = 2.24; // m/s over V_KNOCK at severity 1 (20 mph)
-export const WOB_KICK = 0.035; // rad the heading is knocked off at severity 1 (half as much again on a glancing hit)
-export const WOB_ROLL = 0.16; // rad of roll at severity 1 ...
+export const WOB_KICK = 0.02; // rad the heading is knocked off at severity 1 (half as much again on a glancing hit)
+export const WOB_ROLL = 0.08; // rad of roll at severity 1 ...
 const WOB_HZ = 2.6; // ... rocking this many times a second ...
 const WOB_TAU = 0.17; // ... dying away with this time constant (5% left after half a second)
-const WOB_YAW = 0.25; // rad/s of yaw rocking with it at severity 1
+const WOB_YAW = 0.09; // rad/s of yaw rocking with it at severity 1
 export const SW_HZ = 5; // the speed wobble's frequency
 export const SW_A0 = 0.1; // rad of roll a speed wobble starts at (a glancing 18 cm rock at 22 mph; more the taller and the faster ...)
 export const SW_A0_RANGE = [0.07, 0.13]; // ... but within this: it throws a rider who holds on after 1.6 to 2.3 s, never sooner
@@ -210,6 +212,9 @@ export const SW_CRASH = 0.6; // rad of roll that throws the rider
 export const SW_EASE = 0.3; // lean toward the way of travel at or under this eases off and saves it
 export const SW_SAVE_V = 8.05; // m/s (18 mph): slowed below this it dies away too (not 22: the knock alone takes a glancing hit at 22 to 20)
 const SW_TAU = 0.15; // s: how fast a saved wobble dies away
+export const SW_SHOW = 0.2; // what is SHOWN of the speed wobble's roll and yaw (the owner: "WAAAAAAY to much wobble ... Just a little is needed"): swA and SW_CRASH stay the logic, the board, rider and heading show a fifth; the HUD and the haptics carry the warning
+export const SW_MIN_H = 0.16; // m: only a rock this tall starts one ...
+export const SW_SIDE = 0.55; // ... and only where the wheel meets it more than this fraction of its half-extent off centre (a clearly glancing hit)
 const SW_YAW = 1.5; // rad/s of yaw per rad of roll in a speed wobble (kept small: the chase camera aims along the heading)
 export const NEAR_R = 0.9; // m from the board's centre to a solid's surface that counts as a near miss
 export const NEAR_V = 5.4; // m/s (12 mph): slower than this it is not one
@@ -269,7 +274,7 @@ export const RUT_KICK_MIN = 0.02; // m^2/s: smaller crossings are not felt
 export const RUT_BAIL = 0.2; // one crossing this hard throws the rider
 export const RUT_STACK = 0.32; // ... and so do kicks piling up to this
 const RUT_DECAY = 2.2; // 1/s: how fast the pile goes down
-const RUT_WOB = 6; // severity of the wobble per unit of kick (a 0.15 kick rocks the board and rider about 8 degrees)
+const RUT_WOB = 6; // severity of the wobble per unit of kick (a 0.15 kick rocks the board and rider about 4 degrees)
 const RUT_YAW = 0.5; // rad per unit of kick the nose is turned back toward the groove's line
 const RUT_SCRUB = 0.5; // share of the speed lost per unit of kick
 // On a long steep's face the rider no longer holds the slope without thinking: the unconscious hold
@@ -1052,7 +1057,8 @@ export class BoardSim {
     const sn = Math.sin(this.yaw);
     const off = (ob.x - this.x) * cs - (ob.z - this.z) * sn;
     const ext = Math.hypot(ob.a * (cs * ob.sin - sn * ob.cos), ob.b * (cs * ob.cos + sn * ob.sin)) || 1;
-    const side = Math.abs(off) / ext > (ob.type === 'root' ? 2 / 3 : 1 / 3);
+    const offFrac = Math.abs(off) / ext;
+    const side = offFrac > (ob.type === 'root' ? 2 / 3 : 1 / 3);
     this.lastSide = side;
     const sa = this.travelSign * this.v; // along the way of travel, as it met it
     const over = Math.max(0, sa - V_KNOCK);
@@ -1069,7 +1075,7 @@ export class BoardSim {
         this.wobSign = -away;
       }
     }
-    if (side && this.wobbleFalls && sa > V_PUSHBACK && this.swA === 0) {
+    if (side && offFrac > SW_SIDE && ob.h >= SW_MIN_H && this.wobbleFalls && sa > V_PUSHBACK && this.swA === 0) {
       this.swA = clamp(SW_A0 * (ob.h / WOB_REF_H) * (1 + 0.3 * (sa - V_PUSHBACK) / 1.34), SW_A0_RANGE[0], SW_A0_RANGE[1]);
       this.swT = 0;
       this.swSaved = false;
@@ -1104,8 +1110,8 @@ export class BoardSim {
       if (this.swSaved) this.swA *= Math.exp(-dt / SW_TAU);
       else this.swA *= Math.exp(dt * SW_GROW);
       const w = 2 * Math.PI * SW_HZ * this.swT;
-      roll += this.swSign * this.swA * Math.sin(w);
-      yaw += this.swSign * SW_YAW * this.swA * Math.cos(w);
+      roll += this.swSign * this.swA * SW_SHOW * Math.sin(w);
+      yaw += this.swSign * SW_YAW * this.swA * SW_SHOW * Math.cos(w);
       this.speedWobble = this.swSaved ? 0 : clamp(this.swA / SW_CRASH, 0, 1);
       if (!this.swSaved && this.swA >= SW_CRASH) {
         this.wobbleRoll = roll;
