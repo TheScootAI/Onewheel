@@ -136,3 +136,22 @@ To measure: hide the feature's group, draw the same frame again, compare `render
   Workshop. **Not checked**: colour on a phone's screen, how the haze balances at distance while
   riding, frame rate. Into the sun on High the bloom still makes a white glare round the disc;
   Low has no bloom and shows the orange disc on the hills.
+
+## Roots across the tread (2026-11-30)
+
+- The owner: "And these models need to be better. It just looks like poop on the ground. Just a log
+  would be better than this." The thing was the scanned root mat (Poly Haven `pine_roots_a`) drawn on
+  every root obstacle (`land.js` `trailObstacles`, type `root`, e.g. s 25.8). Lighting was fine (with a
+  white albedo it lit brightly, sun and shade): the scan's texture, as its UVs sample it, averages 2.1%
+  linear albedo (the dead trunk 3.5%, stumps and rocks 8%) against a pale tread, so a flat, hard-edged
+  mat of damp black forest floor sat on dry dirt. Also, the decorative "roots at the edge of the tread"
+  used `dirtDistance > 0.5`, which is measured from the centre line, so many lay on the tread
+  where the wheel did not feel them; they now keep 0.3 m off it and lie along the edge.
+- Now `groundcover.js` `rootGeometry()`: three lofted, tapering, half-sunk roots in the oak bark the
+  trees already downloaded (no new file; `pine_roots_a` is no longer downloaded, though still in
+  `props.json` until the props are rebuilt). The main one's top is `o.h` over the centre and follows
+  obstacleAt's `h(1 - w^4)` across, diving under the soil past the tread's edge; the bundle is rolled
+  and pitched to the ground under its ends. Not a shadow caster (neither was the mat).
+- Cost: 972 triangles a root instead of 2,598; same one draw call (High, z 20: 411 calls and 4.765M
+  -> 4.762M triangles; Low 362 calls, 1.920M -> 1.917M), two fewer texture downloads (pine_roots_a
+  col + nrm, 0.69 MB).
