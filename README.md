@@ -76,8 +76,11 @@ them; a returning player opens on the last one, so riding is one tap; `?step=1..
    built-in mannequin (arrows either side of the name, or tap a name). Trooper and Ranger ride goofy (right foot forward).
 2. **Friends**: up to two friends to ride along, or **Solo**.
 3. **Settings**:
-   - **Ride**: **Endless trail**, or **Sidewinder (Downhill)**, which starts you at the top of a real
-     downhill and carries on into the endless trail from its bottom (`?course=sidewinder`).
+   - **Ride**: **Endless trail**, **Sidewinder (Downhill)**, which starts you at the top of a real
+     downhill and carries on into the endless trail from its bottom (`?course=sidewinder`), or
+     **Redwood Shores (Bay Trail)**, which starts you at the Oracle Parkway trailhead for a flat
+     ride round the sloughs and the lagoon, and carries on into the endless trail after
+     (`?course=redwood`).
    - **Controls**: **Redwood (Easy)** is the default for a new game (a saved pick wins); **Skyline (Advanced)** is the full set: lean for speed, steer, jump. Redwood
      holds the speed for you and all you do is steer and jump: buttons on the left edge pick
      10, 15 or 20 mph while riding, and a STOP button holds you still (13 mph until you pick one).
@@ -147,6 +150,18 @@ but there are as many and they come as often. A brown SIERRA SIDEWINDER sign sta
 trailhead. Pick it as the ride on the title screen, or stay on the endless trail and you come to it
 about 5.2 km in, just after the first great lake, in place of the second mountain (and every fourth
 mountain after). The land does not climb back up afterwards: everything beyond lies that much lower.
+
+**Redwood Shores** (a real shoreline). The Redwood Shores Loop in Redwood City, a segment of the
+San Francisco Bay Trail: 7.1 miles round the sloughs and the lagoon with only 61 ft of climbing in
+all of it. The game's trail cannot close a loop, so the ride runs the loop's stretches in order as
+one shoreline ride, at reduced scale (about 2.9 miles): from the Oracle Parkway trailhead along
+Belmont Slough's north shore, out beside the open Bay, back along the south shore past the library,
+round the Redwood Shores Lagoon, and out to Radio Point and Steinberger Slough, finishing past the
+Oracle campus — the water beside you the whole way, on the side the real water lies, and flat all
+the way, through open marsh instead of forest. The satellite view comes with it: the Oracle
+campus's glass towers across the lagoon, houses behind the slough shores, the library, the Radio
+Point masts and the Twin Dolphin hotel, each where it belongs. Pick it as the ride on the title screen
+(`?course=redwood`); the endless trail carries on from the end of the last stretch.
 
 ### Things built along the way
 
@@ -264,7 +279,8 @@ a few seconds after you get going and every six to ten minutes; as a friend when
   three.js shader chunks so every material fades from real shadows to a canopy dapple at distance.
 - `structures.js` (bridges, cabins, lookouts), `greatlake.js` with `lakeplan.js` (a great lake and
   what is on it), `landmarks.js`, `signs.js`, `skills.js` with `skillplan.js` (the skills features),
-  `ruts.js` (a long steep's ruts), `water.js`, `sidewinder.js` (the real trail's profile).
+  `ruts.js` (a long steep's ruts), `water.js`, `sidewinder.js` (the real trail's profile),
+  `redwood.js` (the Redwood Shores Loop's stretches, in order).
 - Wildlife: `fauna.js` is pure logic (who lives where, a small state machine each), `critters.js`
   builds and poses the animals, `wildlife.js` draws them. Trail traffic: `passersby.js` is pure
   logic (a seeded director, lanes, passing), `folk.js` the people and bikes, `traffic.js` draws them.

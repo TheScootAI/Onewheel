@@ -93,3 +93,7 @@ test('the autopilot and two friends ride it from the start line to the bottom an
     assert.ok(trailAhead(player.z, 0) > first.bottom);
   }
 });
+
+test('no Redwood Shores buildings on the Sidewinder ride either', () => {
+  assert.deepEqual(L.trailBuildings(0, 20000), []);
+});

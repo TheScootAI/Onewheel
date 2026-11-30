@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { BoardSim } from '../src/rider/physics.js';
-import { cabinDistance, groundHeight, nearestTrail, placeAt, surfaceHeight, trailCabins, trailBridges, trailDX, trailHeight, trailHeading, trailPlaces, trailX, treeDensity, waterAt, BRIDGE_HALF_WIDTH, PLACE_PERIOD } from '../src/world/land.js';
+import { cabinDistance, groundHeight, nearestTrail, placeAt, surfaceHeight, trailBuildings, trailCabins, trailBridges, trailDX, trailHeight, trailHeading, trailPlaces, trailX, treeDensity, waterAt, BRIDGE_HALF_WIDTH, PLACE_PERIOD } from '../src/world/land.js';
 import { cruise, ride, DT } from './helpers.mjs';
 
 const PLACES = trailPlaces(0, 12000);
@@ -192,4 +192,8 @@ test('a cabin stands in a clearing beside the trail, on level ground, facing it'
     assert.equal(treeDensity(c.cx, c.cz), 0);
     assert.ok(cabinDistance(c.cx + 2, c.cz + 1) < 3);
   }
+});
+
+test('no Redwood Shores buildings on the endless trail: they belong to that course only', () => {
+  assert.deepEqual(trailBuildings(0, 20000), []);
 });

@@ -4,6 +4,7 @@
 
 import { clamp, makeNoise2D, makeRng, hash2i, smoothstep } from '../util.js';
 import { SW_HALF, SW_CORE, SW_A, SW_P, SW_ZIG, SW_LINE, SW_DROP, sidewinderProfile, profileAt } from './sidewinder.js';
+import { RW_FIRST, RW_SLOTS, RW_SEGMENTS } from './redwood.js';
 import { skillSurface, skillDeckAt } from './skillplan.js'; // (a cycle: that file reads this one, at call time only)
 
 const SEED = 20261;
@@ -72,7 +73,7 @@ const MTN_G = { half: MTN_HALF, core: MTN_CORE, A: MTN_A, W: MTN_W, zig: MTN_ZIG
 const SW_G = { half: SW_HALF, core: SW_CORE, A: SW_A, W: (2 * Math.PI) / SW_P, zig: SW_ZIG, line: SW_LINE, whole: Math.min(SW_ZIG[0], SW_LINE[0]) };
 const mountains = new Map();
 // (PLACE_ORDER is declared with the places below; this is only called once the module has loaded)
-const isMountainSlot = (k) => k >= 1 && PLACE_ORDER[(k - 1) % PLACE_ORDER.length] === 'mountain' && swOfSlot(k) < 0;
+const isMountainSlot = (k) => k >= 1 && PLACE_ORDER[(k - 1) % PLACE_ORDER.length] === 'mountain' && swOfSlot(k) < 0 && rwOfSlot(k) < 0;
 
 // 1 inside r = a, 0 beyond r = b, with no kink at either end (a kink in the trail's line is a
 // bend of a few metres' radius: the first version had one where the zigzag began)
@@ -229,8 +230,10 @@ function mtnGround(m, x, z, hills, bumps) {
 //
 // Which ride it is (`course`): on the endless trail a Sidewinder takes slots 8 and 9, then 32
 // and 33, ... (every fourth mountain and the stream after it; the first is 4 km in). The Sidewinder
-// ride is the same world with one more at the very start, in slots 1 and 2.
-export const COURSES = ['endless', 'sidewinder'];
+// ride is the same world with one more at the very start, in slots 1 and 2. On the Redwood
+// Shores ride the first of them is skipped (slots 8 and 9 are that ride's last segment and
+// the ordinary rotation again); the rest stand where they do.
+export const COURSES = ['endless', 'sidewinder', 'redwood'];
 let course = 'endless';
 const SW_FIRST = 8;
 const SW_EVERY = 24;
@@ -243,9 +246,22 @@ export function setCourse(name) {
 }
 export const getCourse = () => course;
 /** The first of the two slots of Sidewinder n (0, 1, 2 ...). */
-const swSlot = (n) => (course !== 'sidewinder' ? SW_FIRST + n * SW_EVERY : n === 0 ? 1 : SW_FIRST + (n - 1) * SW_EVERY);
+const swSlot = (n) => (course === 'redwood' ? SW_FIRST + (n + 1) * SW_EVERY : course !== 'sidewinder' ? SW_FIRST + n * SW_EVERY : n === 0 ? 1 : SW_FIRST + (n - 1) * SW_EVERY);
+/** Which Redwood Shores segment slot k is (0-based into RW_SEGMENTS), or -1: the Redwood Shores ride's eight slots only (see "Redwood Shores" below). */
+function rwOfSlot(k) {
+  return course === 'redwood' && k >= RW_FIRST && k < RW_FIRST + RW_SLOTS ? k - RW_FIRST : -1;
+}
 /** Which Sidewinder slot k belongs to, or -1. */
 function swOfSlot(k) {
+  if (course === 'redwood') {
+    // (the first endless Sidewinder would take slots 8 and 9: slot 8 is a Redwood Shores
+    // segment and slot 9 is back in the ordinary rotation, so on this course it is skipped
+    // and the later ones stand where they do, one numbering lower)
+    const r = k - (SW_FIRST + SW_EVERY);
+    if (r < 0) return -1;
+    const i = r % SW_EVERY;
+    return i > 1 ? -1 : (r - i) / SW_EVERY;
+  }
   const extra = course === 'sidewinder' ? 1 : 0;
   if (extra && (k === 1 || k === 2)) return 0;
   const r = k - SW_FIRST;
@@ -319,7 +335,7 @@ const swTable = (m, T, z) => {
  * behind, and of the one z is in. A function of z alone, and 0 before the first.
  */
 function datum(z) {
-  const first = (SW_FIRST + 0.5) * PLACE_PERIOD - SW_HALF;
+  const first = (swSlot(course === 'sidewinder' ? 1 : 0) + 0.5) * PLACE_PERIOD - SW_HALF; // the first Sidewinder of the endless rotation on this course
   let n;
   if (course === 'sidewinder') {
     if (z <= 1.5 * PLACE_PERIOD - SW_HALF) return 0;
@@ -366,6 +382,14 @@ function swHairpins(m) {
   return out;
 }
 
+// --- Redwood Shores: the Bay Trail round the sloughs and the lagoon at Redwood City, as its
+// own ride (redwood.js has what was taken from the real loop). It needs no ground of its own:
+// on that course slots RW_FIRST .. RW_FIRST + RW_SLOTS - 1 are 'redwood' places (makePlace),
+// each a long lens of water beside the tread in the lake's shape (waterAt), the tread level
+// along the shore (the record's `flat`), the shore open marsh (placeDensity) and nothing on
+// the tread (ordinary). No mountain zigzag and no great-lake arc may take those slots
+// (isMountainSlot, isGreatLakeSlot), and after the last segment the endless trail carries on.
+
 // --- Great lakes: a large lake lying ACROSS the route, which the trail rides round the end of.
 //
 // The trail is x = f(z), so it cannot circle a lake. What it can do is what a shore path does
@@ -388,7 +412,7 @@ const GL_CELL = 4; // spacing of the shore-distance grid (at 2 m a lake took 106
 const GL_V = 250; // the grid's half extent along z ...
 const GL_U = [-370, 300]; // ... and its extent across the route (toward the bulge is +)
 const greatLakes = new Map();
-const isGreatLakeSlot = (k) => k >= GL_FIRST && (k - GL_FIRST) % GL_EVERY === 0;
+const isGreatLakeSlot = (k) => k >= GL_FIRST && (k - GL_FIRST) % GL_EVERY === 0 && rwOfSlot(k) < 0;
 const sstep = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * t * (10 - 15 * t + 6 * t * t));
 
 /** The great lake of slot k: its trail (the joining cubic and the bulge table) and, when first asked, its shore grid. */
@@ -946,6 +970,21 @@ const win = (s, s0, half, ramp) => 1 - smoothstep(half, half + ramp, Math.abs(s 
 
 function makePlace(k) {
   if (k < 1) return null; // nothing before the first slot: the start is plain forest
+  const rw = rwOfSlot(k);
+  if (rw >= 0) {
+    // A Redwood Shores segment: one slot each, no jitter (the segments join end to end), a
+    // long lens of water beside the tread on the segment's side (waterAt, as a lake).
+    const seg = RW_SEGMENTS[rw];
+    const s0 = k * PLACE_PERIOD;
+    // (one level for the whole zone, the lie of the land at its middle: the sloughs, the
+    // lagoon and the Bay are one tidal water, and a tread that stepped from one segment's
+    // level to the next at each slot boundary would throw a rider — measured 17 m of rise
+    // in a metre of trail at the worst boundary with a level per segment)
+    const level = smoothBase((RW_FIRST + RW_SLOTS / 2) * PLACE_PERIOD);
+    const p = { k, type: 'redwood', s0, side: seg.side, half: 260, seg: seg.name, waterName: seg.water, gap: 5.5, width: seg.width, depth: seg.depth, flat: [240, 90], level, water: level - 0.8, seed: 100 + k };
+    if (k === RW_FIRST) p.head = s0 - 240; // the start line, on the run-in before the first shore
+    return p;
+  }
   const sw = swOfSlot(k);
   if (sw >= 0) {
     // A Sidewinder: one record for both its slots (trailPlaces lists it once, under the first).
@@ -1081,6 +1120,7 @@ function ordinary(s) {
   const p = placeNear(s);
   if (p && p.type === 'mountain') return 1 - win(s, p.s0, MTN_CORE + 10, 30); // a climb is feature enough
   if (p && p.type === 'sidewinder') return 1 - win(s, p.s0, SW_HALF - 30, 30); // and so is a descent
+  if (p && p.type === 'redwood') return 1 - win(s, p.s0, p.half + 20, 30); // a levee shore: nothing on the tread across the whole slot
   return p && p.flat ? 1 - win(s, p.s0, p.flat[0] + 10, 30) : 1;
 }
 
@@ -1116,7 +1156,7 @@ export function waterAt(x, z, out) {
     }
     return sd;
   }
-  if (p.type === 'lake') {
+  if (p.type === 'lake' || p.type === 'redwood') {
     if (Math.abs(z - p.s0) > p.half + WATER_REACH) return Infinity;
     if (out) {
       out.level = p.water;
@@ -1154,6 +1194,131 @@ export function cabinDistance(x, z) {
 export function trailCabins(s0, s1, out = []) {
   for (const p of trailPlaces(s0, s1)) if (p.type === 'cabin') out.push(p);
   return out;
+}
+
+// --- Redwood Shores buildings -------------------------------------------------------
+// What the satellite view shows along the real loop, placed where it belongs: the Oracle
+// campus's glass towers across the lagoon (slots 1 and 8), houses behind the trail on the
+// slough shores (2, 4), the library (4), waterfront houses and the EA offices (5), the
+// Radio Point masts and the Shore Dogs Park fence (6), the Twin Dolphin hotel and the
+// Pacific Shores offices across the slough (7). Slot 3 is the open Bay levee: nothing.
+// land.js owns where they stand (structures.js builds them), each record
+// { kind, k, shore ('far' across the water / 'land' behind the trail), x, z, yaw, w, d, h,
+// r (round kinds), tint, glass } with the front (+z of the building) facing the trail.
+// Every spot is worked out from the lens geometry itself (farAt is waterAt's own far
+// shore), so a footprint never reaches the tread or the water; the test holds it to that.
+const HOUSE_TINTS = [[0.93, 0.89, 0.81], [0.86, 0.79, 0.71], [0.79, 0.83, 0.87], [0.89, 0.81, 0.75], [0.81, 0.86, 0.79], [0.91, 0.85, 0.78]];
+const GLASS_TINT = [0.5, 0.68, 0.7]; // the Oracle towers' blue-green glass
+const OFFICE_TINT = [0.66, 0.74, 0.75]; // paler low-rise glass
+function redwoodBuildings(p) {
+  if (p.buildings === undefined) {
+    p.buildings = [];
+    const rng = makeRng(hash2i(p.k, 9021, SEED));
+    const out = p.buildings;
+    // the point at trail parameter s, o metres across the trail (o > 0 toward +x, as offTrail)
+    const point = (s, o) => {
+      const dx = trailDX(s);
+      const inv = 1 / Math.sqrt(1 + dx * dx);
+      return [trailX(s) + inv * o, s - dx * inv * o];
+    };
+    // yaw whose local +z (the front) looks back at the trail from offset o
+    const facing = (s, o) => {
+      const dx = trailDX(s);
+      const inv = 1 / Math.sqrt(1 + dx * dx);
+      const f = o >= 0 ? -1 : 1;
+      return Math.atan2(f * inv, -f * dx * inv);
+    };
+    // waterAt's far shore at s: gap + the lens's bulge there
+    const farAt = (s) => {
+      const a = clamp((s - p.s0) / p.half, -1, 1);
+      return p.gap + p.width * Math.sqrt(1 - a * a) * (0.8 + 0.2 * nC(s / 31, p.seed));
+    };
+    const put = (kind, s, o, shore, o2) => {
+      const b = { kind, k: p.k, shore, yaw: 0, ...o2 };
+      if (b.r !== undefined) b.w = b.d = b.r * 2;
+      const fr = b.r !== undefined ? b.r : Math.hypot(b.w, b.d) / 2; // the footprint's radius
+      // Slide outward (away from the tread, along the offset) until the whole footprint is
+      // clear of the tread and out of the water: the lens's true shore (waterAt, at the
+      // point's own z) wanders from farAt's estimate where the trail bends. A dock slides
+      // the other way: its deck belongs over the water.
+      const dir = Math.sign(o) || 1;
+      let tries = 0;
+      if (kind === 'dock') {
+        while (tries++ < 80) {
+          const [x, z] = point(s, o);
+          if (waterAt(x, z) < -1.5) break;
+          o -= dir * 0.5;
+        }
+      } else {
+        const nt = { s: 0, d: 0 };
+        while (tries++ < 100) {
+          const [x, z] = point(s, o);
+          if (waterAt(x, z) >= fr + 2.5 && Math.abs(nearestTrail(x, z, nt).d) >= fr + TRAIL_HALF_WIDTH + 1.5) break;
+          o += dir * 0.5;
+        }
+      }
+      const [x, z] = point(s, o);
+      b.x = x;
+      b.z = z;
+      b.yaw = facing(s, o);
+      out.push(b);
+      return b;
+    };
+    const land = (dist) => -p.side * dist; // an offset on the land side, dist metres back from the tread
+    const far = (s, past) => p.side * (farAt(s) + past); // an offset past the far shore
+    const tower = (s, o, shore) => put('tower', s, o, shore, { r: 11 + rng() * 3, h: 28 + rng() * 20, tint: GLASS_TINT, glass: 1 });
+    const house = (s, o, shore) => put('house', s, o, shore, { w: 7.5, d: 6.5, h: 6.4 + rng() * 0.8, tint: HOUSE_TINTS[Math.floor(rng() * HOUSE_TINTS.length)] });
+    if (p.k === 1 || p.k === 8) {
+      // the Oracle campus: six glass towers ring the lagoon's far shore, three seen on the
+      // way out (slot 1) and three on the way back (slot 8), and one more stands behind
+      // the trail at the campus itself (slot 8, across Marine Parkway)
+      for (const off of [-130, -15, 105]) tower(p.s0 + off + (rng() - 0.5) * 16, far(p.s0 + off, 13 + 9), 'far');
+      if (p.k === 8) tower(p.s0 + 40, land(32), 'land');
+    } else if (p.k === 2) {
+      // Governors Bay Drive: a row of houses behind the trail, the slough marsh in front
+      for (let i = 0; i < 6; i++) house(p.s0 - 190 + i * 62 + (rng() - 0.5) * 14, land(16 + rng() * 5), 'land');
+    } else if (p.k === 4) {
+      // the Redwood Shores Branch Library (399 Marine Pkwy): one low, wide glass front
+      put('library', p.s0 - 30, land(25), 'land', { w: 40, d: 15, h: 8, tint: [0.82, 0.84, 0.82], glass: 1 });
+      for (const off of [-195, -135, 65, 130, 190]) house(p.s0 + off + (rng() - 0.5) * 12, land(16 + rng() * 5), 'land');
+    } else if (p.k === 5) {
+      // waterfront houses line the lagoon's far shore, each with a little dock reaching
+      // back over the water; the EA campus's low glass slabs stand behind the trail
+      for (let i = 0; i < 6; i++) {
+        const s = p.s0 - 190 + i * 64 + (rng() - 0.5) * 12;
+        house(s, far(s, 5 + 8), 'far');
+        const d = put('dock', s, p.side * (farAt(s) - 4), 'far', { w: 2.2, d: 9, h: 0.3, tint: [0.62, 0.55, 0.45] });
+        d.base = p.water + 0.35; // the deck rides just over the water, not on the ground
+        d.yaw = Math.atan2(1 / Math.sqrt(1 + trailDX(s) * trailDX(s)), -trailDX(s) / Math.sqrt(1 + trailDX(s) * trailDX(s))); // its length runs across the water
+      }
+      for (const off of [-130, 0, 130]) put('office', p.s0 + off, land(31), 'land', { w: 36, d: 17, h: 10.5, tint: OFFICE_TINT, glass: 1 });
+    } else if (p.k === 6) {
+      // Radio Point's masts behind the trail, and Shore Dogs Park: a fenced flat at the
+      // lagoon end of the slot (the low end, toward slot 5)
+      for (const [off, h] of [[-150, 62], [-10, 74], [140, 80]]) put('mast', p.s0 + off, land(24), 'land', { r: 0.4, h, tint: [0.75, 0.76, 0.78] });
+      put('fence', p.s0 - 185, land(23), 'land', { w: 38, d: 26, h: 1.1, tint: [0.55, 0.5, 0.44] });
+    } else if (p.k === 7) {
+      // the hotel at the end of Twin Dolphin Drive (223), where the trail finishes, and
+      // the Pacific Shores Center's low offices across Steinberger Slough
+      put('hotel', p.s0 + 150, land(35), 'land', { w: 56, d: 19, h: 27, tint: [0.88, 0.8, 0.68], glass: 0 });
+      for (const off of [-180, -70, 40, 150]) put('office', p.s0 + off + (rng() - 0.5) * 14, far(p.s0 + off, 17 + 10), 'far', { w: 30, d: 16, h: 10 + rng() * 2, tint: OFFICE_TINT, glass: 1 });
+    }
+    // (slot 3, the Bay, gets none: the real levee there is open marsh and water)
+  }
+  return p.buildings;
+}
+/** Every Redwood Shores building whose place lies in [s0, s1) (see redwoodBuildings). */
+export function trailBuildings(s0, s1, out = []) {
+  for (const p of trailPlaces(s0, s1)) if (p.type === 'redwood') out.push(...redwoodBuildings(p));
+  return out;
+}
+/** Distance from (x, z) to the nearest Redwood Shores building's footprint edge, or Infinity. */
+export function buildingDistance(x, z) {
+  const p = placeNear(z);
+  if (!p || p.type !== 'redwood') return Infinity;
+  let best = Infinity;
+  for (const b of redwoodBuildings(p)) best = Math.min(best, Math.hypot(x - b.x, z - b.z) - (b.r !== undefined ? b.r : Math.hypot(b.w, b.d) / 2));
+  return best;
 }
 
 // A bridge carries the tread over running water: the span is wherever the water has cut
@@ -1872,7 +2037,17 @@ function rawProfile(s) {
   let h = smoothBase(s);
   // beside water the tread runs level
   const place = placeNear(s);
-  if (place && place.flat) h += (place.level - h) * win(s, place.s0, place.flat[0], place.flat[1]);
+  if (place && place.flat && place.type !== 'redwood') h += (place.level - h) * win(s, place.s0, place.flat[0], place.flat[1]);
+  // Redwood Shores: the whole zone's tread is one level (see makePlace), taken over over
+  // 90 m at each end of the zone. A segment's own flat window cannot do it: its reach
+  // (flat[0] + flat[1] = 330 m) runs past the slot's midpoint, where placeNear changes
+  // place, and the tread stepped there (5 m in a metre of trail at the zone's end).
+  if (course === 'redwood') {
+    const a = RW_FIRST * PLACE_PERIOD - 240;
+    const b = (RW_FIRST + RW_SLOTS - 1) * PLACE_PERIOD + 260;
+    const w = win(s, (a + b) / 2, (b - a) / 2, 90);
+    if (w > 0) h += (placeAt(RW_FIRST).level - h) * w;
+  }
   // a mountain lifts the tread exactly as it lifts the ground under it (added after the
   // smoothing: low-passed along z, the terraces would smear into one ramp far too steep at the hairpins)
   const mtn = mountainAt(s);
@@ -1991,6 +2166,9 @@ export function groundHeight(x, z, out) {
   // a cabin stands on a level pad at the height of the tread
   const cd = cabinDistance(x, z);
   if (cd < 11) h += (placeNear(z).level - h) * (1 - smoothstep(5.5, 11, cd));
+  // and so does a Redwood Shores building (buildingDistance is the distance to its footprint's edge)
+  const bd = buildingDistance(x, z);
+  if (bd < 9) h += (placeNear(z).level - h) * (1 - smoothstep(1.5, 9, bd));
   const bq = _bq;
   const bh = _bh;
   h = landmarkPad(x, z, h); // and so does a landmark, at the height of its own ground
@@ -2884,6 +3062,10 @@ function placeDensity(x, z) {
   } else if (p.water !== undefined) {
     const sd = waterAt(x, z);
     if (sd < 14) dens *= smoothstep(2, 14, sd); // nothing grows in the water, little on the shore
+    if (p.type === 'redwood') {
+      dens *= 0.22; // a Redwood Shores shore is open marsh, not forest
+      dens *= smoothstep(2, 9, buildingDistance(x, z)); // and nothing grows through its buildings
+    }
     if (p.type === 'greatlake') {
       if (Math.hypot(x - p.island.x, z - p.island.z) < p.island.r) return sd > 4 ? 0.6 : 0; // the island always has its trees
       dens *= smoothstep(13, 26, Math.hypot(x - p.cabin.cx, z - p.cabin.cz)); // the cabin's clearing
