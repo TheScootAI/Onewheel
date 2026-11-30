@@ -325,6 +325,7 @@ export class Rider {
     const lower = { ankL: 1, ankR: 1, toeL: 1, toeR: 1, kneeL: 1, kneeR: 1, hipL: 1, hipR: 1, pelvis: 1 };
     let drop = 0;
     let pitch = 0;
+    let side = 0; // m/s toward board +X (cs, -sn) the upper body is thrown
     if (cause === 'nosedive') {
       // the nose digs in: the feet stop with the board and the body goes over the front
       Object.assign(lower, { ankL: 0.12, ankR: 0.12, toeL: 0.12, toeR: 0.12, kneeL: 0.5, kneeR: 0.5, hipL: 0.82, hipR: 0.82, pelvis: 0.9 });
@@ -332,6 +333,11 @@ export class Rider {
     } else if (cause === 'landing' || cause === 'sideways') {
       Object.assign(lower, { ankL: 0.7, ankR: 0.7, toeL: 0.7, toeR: 0.7 });
       drop = -3.2;
+    } else if (cause === 'rut') {
+      // a rut threw the wheel sideways: the feet go with the board, the body carries on and over the side it was rocked to
+      Object.assign(lower, { ankL: 0.6, ankR: 0.6, toeL: 0.6, toeR: 0.6, kneeL: 0.8, kneeR: 0.8 });
+      side = (sim.rutSide || 1) * 1.8;
+      drop = -1.2;
     } else {
       // hit something solid: the board stops dead, the rider carries on into it
       Object.assign(lower, { ankL: 0.2, ankR: 0.2, toeL: 0.2, toeR: 0.2, kneeL: 0.55, kneeR: 0.55 });
@@ -346,9 +352,10 @@ export class Rider {
       },
       (name, out) => {
         const k = (lower[name] ?? 1 + pitch) * sim.v;
-        out.x = sn * k + (Math.random() - 0.5) * 0.5;
+        const sd = lower[name] === undefined ? side : side * 0.3;
+        out.x = sn * k + cs * sd + (Math.random() - 0.5) * 0.5;
         out.y = vy0 + drop + (lower[name] === undefined ? -pitch * 4 : 0) + (Math.random() - 0.5) * 0.4;
-        out.z = cs * k + (Math.random() - 0.5) * 0.5;
+        out.z = cs * k - sn * sd + (Math.random() - 0.5) * 0.5;
       },
     );
     this.fall.active = true;

@@ -265,7 +265,7 @@ function postSpotOk(s, d, clear = 0) {
   if (onBridge(s, 25)) return false;
   // not at a steep drop (its run-up, lip and face) nor at a pump track or its circuit
   if (trailSteepDrops(s - 60, s + 60).some((q) => s > q.s - 45 && s < q.end + 25)) return false;
-  if (trailLongSteeps(s - 80, s + 60).some((q) => s > q.s - 55 && s < q.end + 30)) return false; // (nor at a long steep)
+  if (trailLongSteeps(s - 260, s + 120).some((q) => s > q.a - 5 && s < q.b + 5)) return false; // (nor in a long steep's gully, from the foot of its climb to the top of the one out)
   if (trailPumps(s - 300, s + 300).some((q) => s > q.a - 20 && s < q.b + 20)) return false;
   for (let q = -25; q <= 25; q += 5) if (trailCurvature(trailAhead(s, q)) > 1 / 18) return false; // not at a hairpin or a sharp bend
   trailPoint(s, d, _p);

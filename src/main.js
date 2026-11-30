@@ -495,6 +495,7 @@ async function boot() {
 
   sim.onCrash = (cause, v) => {
     rider.startFall(sim, cause);
+    if (cause === 'rut') hud.toast('Rutted!', 1400);
     chase.shake = 0.12;
     sound.crash(Math.abs(v));
     chatter.event({ type: 'crash', who: 'player', cause });
@@ -517,6 +518,11 @@ async function boot() {
       hud.toast(bonk > 0.75 && charge > 0.9 ? 'Max bonk!' : bonk > 0.75 ? 'Bonk!' : 'Bonk', 700);
       chatter.event({ type: 'bonk', who: 'player' });
     }
+  };
+  // a rut crossing rocked the board (physics.js "Ruts"): a jolt the camera feels, and a thump
+  sim.onRut = (kick) => {
+    chase.shake = Math.max(chase.shake, Math.min(0.07, kick * 0.3));
+    sound.thump(1.2 + kick * 12);
   };
   sim.onStick = () => hud.toast('Stuck it!', 900); // a hard landing saved by pulling back on the speed stick (physics.js LAND_PULL)
   sim.onBoost = () => hud.toast('Boosted bonk!', 800); // the stick pushed forward as the button was let go

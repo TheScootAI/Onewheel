@@ -17,7 +17,7 @@
 // A fifth cell on the top row is the STEEP DROP sign (land.js trailSteepSigns): painted and sized
 // like a tutorial sign (a pictogram of the tread falling away, the word STEEP, two short lines).
 // A sixth column on the top row is the LONG STEEP sign (land.js trailLongSigns): LONG over STEEP,
-// RUTS, ROLL IN SLOW, and a long face with two ruts down it.
+// BRAKE!, RUTS · GO SLOW, and a steep face with two ruts down it.
 
 import * as THREE from 'three';
 import { groundHeight, pumpSigns, signCollide, trailheadSigns, trailLongSigns, trailSigns, trailSteepSigns, tutorialSigns } from './land.js';
@@ -64,7 +64,7 @@ const TUT_TEXT = {
   'tut-bonk': ['BONK', 'HOLD JUMP', 'LET GO AS YOU', 'HIT A ROCK'],
   pump: ['PUMP', 'TRACK', 'ROLLERS \u00b7 BERMS', 'LAP THE LOOP'],
   [STEEP]: ['STEEP', 'DROP AHEAD', 'ROLL IN SLOW'],
-  [LONG]: ['LONG STEEP', 'RUTS', 'ROLL IN SLOW'],
+  [LONG]: ['LONG STEEP', 'BRAKE!', 'RUTS \u00b7 GO SLOW'],
   [SKILLS]: ['SKILLS', 'IN THE TRAIL', 'RIDE OR GO ROUND'],
   [TRAILHEAD]: ['SIDEWINDER', 'DOWNHILL \u00b7 300 FT', 'BERM SWITCHBACKS'],
 };
@@ -151,24 +151,24 @@ function paintTutorial(g, kind) {
     g.stroke();
     arrowHead(g, 40, 13, Math.atan2(58, 36), 12);
   } else if (kind === LONG) {
-    // a long face, not a lip: a short level, then down and down at a steady slant ...
+    // a long face, not a lip: a short level, then down and down at a steep slant ...
     g.lineWidth = 11;
     g.lineCap = 'round';
     g.beginPath();
-    g.moveTo(-48, -36);
-    g.lineTo(-36, -36);
-    g.lineTo(36, 26);
-    g.lineTo(48, 26);
+    g.moveTo(-50, -42);
+    g.lineTo(-38, -42);
+    g.lineTo(28, 34);
+    g.lineTo(46, 34);
     g.stroke();
     // ... worn into ruts: two grooves running down it, under the line
     g.lineWidth = 7;
     for (const o of [15, 28]) {
       // (offset square to the face, down and to the left: under it)
-      const nx = -0.65 * o;
-      const ny = 0.76 * o;
+      const nx = -0.75 * o;
+      const ny = 0.66 * o;
       g.beginPath();
-      g.moveTo(-26 + nx, -27 + ny);
-      g.lineTo(26 + nx, 17 + ny);
+      g.moveTo(-30 + nx, -33 + ny);
+      g.lineTo(18 + nx, 22 + ny);
       g.stroke();
     }
   } else if (kind === SKILLS) {
@@ -275,10 +275,11 @@ function paintTutorial(g, kind) {
     g.fillText(w1, 128, 208);
     g.fillText(w2, 128, 256);
     if (kind === LONG) {
-      // (two lines of caption, a little larger: RUTS, ROLL IN SLOW)
-      g.font = `800 24px ${FONT}`;
-      g.fillText(lines[0], 128, 290);
-      g.fillText(lines[1], 128, 320);
+      // (two lines of caption: BRAKE! large, then RUTS · GO SLOW)
+      g.font = `800 32px ${FONT}`;
+      g.fillText(lines[0], 128, 294);
+      g.font = `800 21px ${FONT}`;
+      g.fillText(lines[1], 128, 322);
       return;
     }
     g.font = `800 22px ${FONT}`;

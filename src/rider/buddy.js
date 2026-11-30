@@ -117,6 +117,7 @@ export class Buddy {
     this.stand = index === 0 ? 2.6 : 4.2; // m from a fallen player to pull up at
     this.sim = new BoardSim(colliders, 0);
     this.sim.obstacles = false; // friends float over the small stuff: it keeps the group together
+    this.sim.rutFalls = false; // and ride ruts slowly (trailSpeed: V_RUT); a crossing may rock them, never throw them
     this.close = 0; // 0..1, closeness(player speed) smoothed: how far in the friend has come for the player's speed
     this.follow = index === 0 ? 4 : 6; // m behind the player when following
     this.mustChase = false; // true from our own fall until we are back in front

@@ -22,6 +22,9 @@
 //     than the board is long. On one the surface counts as tread, level across, and its slope is
 //     the deck's own (see `deck` in step),
 //   * water: the shallows drag, and riding in past WADE_DEPTH is a wipe-out ('water'),
+//   * ruts (a long steep's, a rut section's: land.js rutAt): their walls and floor hold a wheel that
+//     is left alone in its groove; crossing them at speed rocks the board, and hard, a wipe-out ('rut'):
+//     see "Ruts" below,
 //   * trunk collisions and wipe-outs.
 //
 // Jumping. input.jump is the held state of the jump button; the RELEASE is the jump (the owner:
@@ -79,7 +82,7 @@
 //   * lean > 0 tips toward board +X; latAccel is the acceleration along board +X.
 //   * v is signed along the nose; travelSign is +1 riding forward, -1 riding switch.
 
-import { surfaceHeight, nearestTrail, obstacleAt, waterAt, trailDX, trailX, trailHeading, trailLength, steepAhead, wanderOnly, TRAIL_HALF_WIDTH } from '../world/land.js';
+import { surfaceHeight, nearestTrail, obstacleAt, waterAt, trailDX, trailX, trailHeading, trailLength, steepAhead, rutAhead, wanderOnly, TRAIL_HALF_WIDTH } from '../world/land.js';
 import { skillWide, skillWall } from '../world/skillplan.js';
 import { clamp, damp, smoothstep, wrapAngle } from '../util.js';
 import { WHEEL_R } from './dims.js';
@@ -189,6 +192,33 @@ const RUT_E = 0.07; // m
 const RUT_WALL = 1.5; // the steepest wall slope that counts
 export const RUT_PULL = 0.36; // fraction of g * wall slope that turns a free wheel back down into the groove (SIDE_PULL is the same law on a hillside)
 export const RUT_ALIGN = 3.5; // 1/s: how fast the floor of a groove turns a free wheel to run along it
+// Ruts, crossed (the owner: "we need to slow through them and they can rock your board sideways if you
+// don't pick the right lines"). Riding along a groove is smooth. Each time the wheel climbs over a ridge
+// (or the spoil at the edge) the climb is one crossing, scored when the crest is passed:
+//   kick = (speed across the groove's line, the most it was on the way up) * (height climbed) * smoothstep(RUT_SAFE, RUT_HARD, speed),
+// so it grows with speed, the crossing angle and the ridge, and is nothing below about 8 mph: slowing
+// down is the answer. A kick over RUT_KICK_MIN rocks the board and rider (`rock`, a damped roll added
+// to the lean, gone in about half a second), turns the nose RUT_YAW per unit back toward the groove's
+// line and scrubs RUT_SCRUB of the speed per unit. One kick over RUT_BAIL, or kicks piling up past
+// RUT_STACK (they fade at RUT_DECAY per second), throws the rider: a wipe-out, cause 'rut'. At RUT_BAIL
+// on a 12 cm ridge that is about 18 degrees across at 12 mph, 13 at 15 mph, 10 at 20 mph; at 10 mph it
+// takes 37. A sim with `rutFalls` false (the friends) is rocked but never thrown.
+export const RUT_SAFE = 3.4; // m/s (7.6 mph): slower than this a crossing does nothing ...
+export const RUT_HARD = 5.4; // ... and from this (12 mph) it counts in full
+const RUT_CLIMB = 0.02; // m/s: the rate the surface under the wheel must rise (or fall) to count as climbing (or past the crest)
+export const RUT_KICK_MIN = 0.02; // m^2/s: smaller crossings are not felt
+export const RUT_BAIL = 0.2; // one crossing this hard throws the rider
+export const RUT_STACK = 0.32; // ... and so do kicks piling up to this
+const RUT_DECAY = 2.2; // 1/s: how fast the pile goes down
+const RUT_ROCK = 14; // rad/s of roll rate per unit of kick (a 0.15 kick rocks the rider about 6 degrees)
+const RUT_YAW = 0.5; // rad per unit of kick the nose is turned back toward the groove's line
+const RUT_SCRUB = 0.5; // share of the speed lost per unit of kick
+const ROCK_W = 13; // rad/s: the rock's own frequency ...
+const ROCK_Z = 0.35; // ... and damping (down to a tenth in about half a second)
+// On a long steep's face the rider no longer holds the slope without thinking: the unconscious hold
+// (SLOPE_HOLD) is held to what a grade of 0.22 would ask, so beyond that the face pulls the board on
+// unless the rider leans back and brakes (only where there are ruts, so nowhere else rides differently).
+const RUT_HOLD = Math.sin(Math.atan(0.22));
 
 const _g = { h: 0, d: 0, s: 0, q: 0, b: 0, r: 0, g: 0, deck: null };
 const _bs = { h: 0, d: 0, s: 0, q: 0, b: 0, r: 0, g: 0, deck: null, under: 0 };
@@ -260,7 +290,18 @@ function signedCurvature(s) {
  */
 export function trailSpeed(s) {
   const b = bendsAhead(s);
-  return Math.min(b ? b.limit : Infinity, steepSpeed(s));
+  return Math.min(b ? b.limit : Infinity, steepSpeed(s), rutSpeed(s));
+}
+
+// --- Ruts (land.js rutAhead: a rut section, a long steep's face and run-out): followers slow through them.
+export const V_RUT = 3.2; // m/s through ruts: under RUT_SAFE, so a crossing never kicks
+const RUT_SEARCH = 40; // m of trail parameter ahead that ruts are braked for
+/** The fastest a rider who means to ride the ruts ahead smoothly goes at trail parameter s: V_RUT in them, more the further back; Infinity where there are none. */
+export function rutSpeed(s) {
+  const d = rutAhead(s, RUT_SEARCH);
+  if (!d) return Infinity;
+  const dist = s < d.s ? trailLength(s, d.s) - 1 : 0;
+  return Math.sqrt(V_RUT * V_RUT + 2 * STEEP_BRAKE * Math.max(0, dist));
 }
 
 // --- Steep drops (land.js trailSteepDrops): followers roll them, they do not fly them.
@@ -331,6 +372,8 @@ export class BoardSim {
     this.onPop = null; // (upward speed, bonk quality 0..1, preload 0..1): a jump left the ground
     this.onBoost = null; // (bonk quality): a bonk got the forward-stick boost
     this.onStick = null; // (impactSpeed): a landing that would have crashed was saved by pulling back (LAND_PULL)
+    this.onRut = null; // (kick): a rut crossing rocked the board (see "Ruts")
+    this.rutFalls = true; // false: rut crossings rock this board but never throw its rider (the friends)
     this.reset(s);
   }
 
@@ -359,6 +402,16 @@ export class BoardSim {
     this.bank = 0; // ...as an angle (rad): what the board sits on
     this.pump = 0; // m/s^2 the rider is getting from pumping right now
     this.rut = 0; // 0..1: how far down into a rut the wheel is (land.js "Long steeps")
+    this.rock = 0; // rad: the roll a rut crossing has given the board and rider (on top of the lean), and ...
+    this.rockV = 0; // ... how fast it is changing
+    this.rutH = 0; // m: the ruts' height under the wheel last step
+    this.rutUp = false; // the wheel is climbing over a ridge: since rutBase, up to rutPeak, at most rutVa across the groove's line
+    this.rutBase = this.rutPeak = this.rutVa = 0;
+    this.rutSide = 0; // +1: crossing toward board +X (the side the rider is rocked toward)
+    this.rutTurn = 0; // the sign of the nose's angle off the groove's line, during that climb
+    this.rutStress = 0; // kicks piling up (RUT_STACK), fading at RUT_DECAY
+    this.rutKick = 0; // the last kick (for the camera and the tests)
+    this.inRuts = false; // the wheel is in ruts (the HUD's warning)
     this.deck = null; // the skills feature whose timber the wheel is on (world/skillplan.js), or null
     this.under = null; // ...as of the last move (_advance)
     this.pushback = 0; // 0..1
@@ -414,6 +467,49 @@ export class BoardSim {
   respawn() {
     nearestTrail(this.x, this.z, _g);
     this.reset(_g.s);
+  }
+
+  /** Rut crossings (see "Ruts" at the top): called on the ground every step, after the steering. */
+  _ruts(dt, speed) {
+    this.rutStress *= Math.exp(-RUT_DECAY * dt);
+    this.inRuts = _g.r > 0.3;
+    const rh = _g.r > 0 ? _g.rh : 0;
+    const rate = (rh - this.rutH) / dt;
+    this.rutH = rh;
+    if (_g.r <= 0) {
+      this.rutUp = false;
+      return;
+    }
+    if (rate > RUT_CLIMB && !this.rutUp) {
+      this.rutUp = true;
+      this.rutBase = rh - rate * dt;
+      this.rutPeak = rh;
+      this.rutVa = 0;
+    }
+    if (!this.rutUp) return;
+    this.rutPeak = Math.max(this.rutPeak, rh);
+    // the nose's angle off the groove's line (either way along it: riding switch is the same)
+    let e = wrapAngle(this.yaw - trailHeading(_g.s) - _g.ra);
+    if (e > Math.PI / 2) e -= Math.PI;
+    else if (e < -Math.PI / 2) e += Math.PI;
+    const va = Math.abs(this.v * Math.sin(e));
+    if (va >= this.rutVa) {
+      this.rutVa = va;
+      this.rutTurn = Math.sign(e);
+      this.rutSide = Math.sign(e) * (this.v >= 0 ? 1 : -1); // (moving toward the left of the line: board +X)
+    }
+    if (rate >= -RUT_CLIMB) return;
+    // past the crest: score the crossing
+    this.rutUp = false;
+    const kick = this.rutVa * (this.rutPeak - this.rutBase) * smoothstep(RUT_SAFE, RUT_HARD, speed);
+    if (kick < RUT_KICK_MIN) return;
+    this.rutKick = kick;
+    this.rutStress += kick;
+    this.rockV += this.rutSide * RUT_ROCK * kick;
+    this.yaw = wrapAngle(this.yaw - this.rutTurn * RUT_YAW * kick);
+    this.v *= 1 - Math.min(0.5, RUT_SCRUB * kick);
+    if (this.onRut) this.onRut(kick);
+    if (this.rutFalls && (kick > RUT_BAIL || this.rutStress > RUT_STACK)) this.crash('rut');
   }
 
   crash(cause) {
@@ -502,7 +598,7 @@ export class BoardSim {
       const motorMax = Math.min(A_PEAK, (POWER_PER_KG * (0.55 + 0.45 * this.battery)) / Math.max(speed, 0.5));
       // Standing "neutral" the rider unconsciously holds most of the slope, so only part
       // of gravity is felt as coasting; the motor still has to supply all of that hold.
-      const hold = SLOPE_HOLD * G * Math.sin(this.slope); // along the nose
+      const hold = SLOPE_HOLD * G * (_g.r > 0 ? clamp(Math.sin(this.slope), -RUT_HOLD, RUT_HOLD) : Math.sin(this.slope)); // along the nose (see RUT_HOLD)
       const holdT = sw * hold; // along the way of travel
 
       // traction demanded by the lean (in the way-of-travel frame)
@@ -596,12 +692,14 @@ export class BoardSim {
         const free = 1 - Math.abs(this.steer);
         this.yawRate -= (RUT_PULL * G * wall * free * this.v) / Math.max(this.v * this.v, 4);
         if (_g.g > 0) {
-          let e = wrapAngle(trailHeading(_g.s) - this.yaw);
+          let e = wrapAngle(trailHeading(_g.s) + _g.ra - this.yaw); // (the groove's own line: it may run across the tread)
           if (Math.abs(e) > Math.PI / 2) e = wrapAngle(e + Math.PI); // (riding it switch)
           this.yawRate += RUT_ALIGN * _g.g * free * free * e;
         }
         this.rut = _g.g;
       }
+      this._ruts(dt, speed);
+      if (this.crashed) return;
       this.yaw = wrapAngle(this.yaw + this.yawRate * dt);
       this.moveYaw = this.yaw;
       this.steer0 = this.steer;
@@ -632,7 +730,11 @@ export class BoardSim {
 
     // --- attitude
     const targetLean = clamp(Math.atan2(this.latAccel, G), -0.62, 0.62) - this.steer * this.travelSign * 0.05 * (1 - Math.min(1, speed / 2));
-    this.lean = damp(this.lean, targetLean, 9, dt);
+    // (the rock of a rut crossing rides on top of the lean: see "Ruts")
+    this.lean = damp(this.lean - this.rock, targetLean, 9, dt);
+    this.rockV += (-ROCK_W * ROCK_W * this.rock - 2 * ROCK_Z * ROCK_W * this.rockV) * dt;
+    this.rock += this.rockV * dt;
+    this.lean += this.rock;
     let targetPitch = -this.thr * 0.085 + this.pushback * 0.11 + this.slope * 0.45 - this.overload * this.overload * 0.2;
     if (!this.grounded) targetPitch = clamp(this.vy * -0.03, -0.25, 0.2);
     this.pitch = damp(this.pitch, targetPitch, 10, dt);
