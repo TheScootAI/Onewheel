@@ -14,6 +14,7 @@ export class Hud {
       hp: $('hp'), hpFill: $('hpFill'), hpPct: $('hpPct'), hpDmg: $('hpDmg'),
     };
     this.crashDamage = 0; // the last fall's health damage, added to the crash line ('Hard landing  -23')
+    this.hitTimers = [0, 0];
     this.metric = false;
     try {
       this.metric = localStorage.getItem('tf-units') === 'metric';
@@ -122,18 +123,22 @@ export class Hud {
     if (!(damage > 0)) return;
     const e = this.el;
     e.hpDmg.textContent = '\u2212' + damage;
-    for (const el of [e.hp, e.hpDmg]) {
+    // the one-shot pulse (0.5 s) and the number (1.2 s), then .hit goes so the low-health pulse (index.html .hp.low:not(.hit)) comes back
+    [e.hp, e.hpDmg].forEach((el, i) => {
       el.classList.remove('hit');
       void el.offsetWidth; // (restart the animation)
       el.classList.add('hit');
-    }
+      clearTimeout(this.hitTimers[i]);
+      this.hitTimers[i] = setTimeout(() => el.classList.remove('hit'), i ? 1250 : 550);
+    });
     this.warnText = null; // (the crash line picks up the number)
   }
 
-  /** Brief centre-screen note ("Bonk!", "0.7 s air"). */
+  /** Brief centre-screen note ("Bonk!", "0.7 s air"). @returns false if a subtitle held it back */
   toast(text, ms = 1100) {
-    if (performance.now() < (this.sayUntil || 0)) return; // a spoken line's subtitle is showing: let it finish
+    if (performance.now() < (this.sayUntil || 0)) return false; // a spoken line's subtitle is showing: let it finish
     this._show(text, ms, false);
+    return true;
   }
   /** Subtitle for a spoken line (`Michelle: "Yard sale!"`): replaces any note and is not overwritten by one while it lasts. */
   say(text, ms) {

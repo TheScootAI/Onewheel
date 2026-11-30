@@ -166,7 +166,7 @@ export class Health {
     if (this.value < 0.5) this.value = 0;
     this.taken += damage;
     this.lastDamage = damage;
-    const low = !this.out && this.value <= LOW && !this.lowSaid;
+    const low = !this.out && this.shown < LOW && !this.lowSaid; // (the bar turns red under LOW too)
     if (low) this.lowSaid = true;
     return { damage, out: this.out, low };
   }

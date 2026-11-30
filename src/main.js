@@ -673,8 +673,6 @@ async function boot() {
       hud.fade(false);
       respawnTimer = -1;
       respawning = false;
-      if (lowPending) hud.toast(`Take it easy · ${health.shown}% health`, 2600); // (health.js LOW, once per dip)
-      lowPending = false;
     }, FADE_MS);
   }
 
@@ -1202,6 +1200,8 @@ async function boot() {
       if (!ambulance.holds) rideTime += simDt;
       tick(simDt, auto.on ? autopilot() : drive());
       health.step(simDt, !ambulance.holds && !sim.crashed && !rider.fall.active && !respawning && Math.abs(sim.v) > REGEN_MIN_V); // (heals slowly while riding clean)
+      // "Take it easy" once the rider is back up after the fall that took health under LOW (held while a subtitle shows)
+      if (lowPending && !sim.crashed && !rider.fall.active && !respawning && !ambulance.holds && hud.toast(`Take it easy · ${health.shown}% health`, 2600)) lowPending = false;
       if (respawnTimer > 0) {
         if (rider.settled) respawnTimer = Math.min(respawnTimer, SETTLED_DELAY);
         respawnTimer -= simDt;

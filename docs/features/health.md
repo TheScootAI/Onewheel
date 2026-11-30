@@ -56,13 +56,25 @@ clean five minutes heals about 19. Nothing heals once the meter is empty.
 
 - **The meter** (`index.html` `#hp`, `hud.health(h)` every frame): a heart, a 72 px bar and the
   percent, in the top-left stack. Green, amber (`--accent`) under 50%, red with a slow pulse under
-  25%. On a short screen (height 480 px or less: a phone held sideways) it sits on the battery's
-  line, because a row of its own runs into the Redwood speed picker at 844 x 390; with more height
-  (390 x 664) it has its own row under the battery. Hidden with the rest of the HUD in the menus.
+  25%. Hidden with the rest of the HUD in the menus. Where it goes was measured (element rects
+  against `#speedPick`, `#pauseBtn`, `#fps`, `#warn` and `#air` with a toast and a long subtitle up,
+  and the same views with `?health=off` as the baseline):
+  - held sideways (844 x 390): its own row under the battery, ending at x 168 (the "−18" at 164 to
+    about 200), left of where a centred subtitle starts (x 211). To keep the stack above the Redwood
+    speed picker (it starts at y 126) the speed digits are a little smaller on a short landscape
+    screen (`clamp(48px, 7.6vw, 66px)`, was 76 px at 844) and the rows a little tighter: TOP ends
+    at y 122.
+  - held upright (390 x 664): on the TOP line (a row of its own pushed TOP into the toast row at
+    y 113), its bar 56 px. A crash line there is 11 px so the longest with its figure ("Rutted! Slow
+    down and ride one groove −16") stays on one line. As before, the crash pill lies over the
+    battery line.
+  - 874 x 292 (Safari's bars showing): the speed picker already covered the left of the stack
+    (speed digits and battery) before this; it covers the heart and the bar's left end too. Not fixed here.
 - **A fall**: `hud.hurt(damage)` pulses the bar once and floats "−18" beside the percent for 1.2 s;
   the crash line adds the number ("Clipped an obstacle  −18").
 - **"Take it easy · 22% health"**: a toast once the rider is back up after the fall that took the
-  meter under 25%; again only after healing above 35%.
+  meter under 25% (held, not dropped, while a friend's subtitle is showing: `hud.toast` returns
+  false then); again only after healing above 35%.
 - **The knockout**: "Ambulance on the way" (the existing toast), the ambulance as for a big
   nosedive, then the Ride over screen: "Out of health after a hard landing. The paramedics have
   you." and six tiles: Distance, Ride time, Top speed, Last fall (or Nosedive at), Falls, Damage
@@ -85,7 +97,11 @@ clean five minutes heals about 19. Nothing heals once the meter is empty.
   sends the ambulance), `set(v)`, `reset()`. `?health=off`: falls cost nothing and the meter is
   hidden (a 30 mph+ nosedive still brings the ambulance).
 - Screenshots: the bar's pulse and the floating number are CSS animations on real time; in a
-  `?frames=N` shot pause the number with `animation-delay: -0.4s; animation-play-state: paused`.
+  `?frames=N` shot `clearTimeout(t.hud.hitTimers[1])` (it drops `.hit` after 1.25 s, which a
+  software-rendered shot outlasts) and pause the number with `animation-delay: -0.4s;
+  animation-play-state: paused`. `hud.hurt` drops `.hit` by timers (0.55 s, 1.25 s), so the low pulse
+  (`.hp.low:not(.hit)`) comes back after a fall: checked with `getComputedStyle(...).animationName`
+  after a real fall to 17%.
 
 Not checked: how it feels over a real ride on the phone, and the animations' timing at frame rate
 (no GPU here).
