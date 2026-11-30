@@ -54,6 +54,9 @@ triangle count, or to author a new look, then export `.glb`. The look of a shipp
 `tools/rider_<name>.mjs` step (CLAUDE.md), so author in Blender, then reproduce it in the step or feed the result
 to `tools/build_riders.mjs`. The claude.ai artifact host cannot serve `.glb`: rider files ship as `.glb.wasm`.
 
+First use (2026-11-30): HowLau's pullover and gear, `tools/rider_howlau_blender.py` -> `tools/data/howlau_parts.json`
+(`docs/features/characters.md`): a background `blender -b` script, previews with the workbench engine under `xvfb-run`.
+
 ## Security
 
 `execute_blender_code` runs arbitrary Python in Blender, as the user running it. Keep the port on

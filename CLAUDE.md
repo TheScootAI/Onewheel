@@ -126,8 +126,8 @@ edits to code the tests cover. A hook failure message is real: fix it, don't wor
     Michelle. She needs a different hair style", so a spiky violet pixie cut). No voices until
     `voices.json` has an entry: a character without one is silent. Recipes: `docs/features/characters.md`.
   - **HowLau** (display name exactly "HowLau"; id and file `howlau`) is a friend of the owner's,
-    dressed from a photo the owner sent ("Make a character called HowLau for him"): only the outfit
-    comes from the photo, face and proportions are the Ready Player Me base's (`tools/rider_howlau.mjs`;
+    dressed from a photo the owner sent ("Make a character called HowLau for him"): outfit, gear and
+    build from the photo, the base's face; Blender-made top and gear (`tools/rider_howlau.mjs`;
     race plate "59" on the **left** thigh). Ids whose label is not the id with a capital first letter go
     in `RIDER_NAMES` in `main.js`. Recipe: `docs/features/characters.md`.
   - **Redwood (Easy) steers from anywhere on the touch screen** (the owner: "When in redwood mode there should only be the right stick for turning no matter where i touch. On the phone i tend to grab in the middle and sometimes it is the left stick and i can't turn"): `Input.steerOnly` (set by `setControls`) makes every touch the steering stick; Skyline still splits the screen at the middle. Pinned by `tests/input.test.mjs`.
@@ -342,7 +342,7 @@ tools/
   build_props.mjs             scanned props to a triangle budget
   build_riders.mjs            rider characters (strip animations, cap textures)
   rider_kit.mjs               helpers shared by the rider restyle steps
-  rider_rootbeer.mjs rider_bolt.mjs rider_ranger.mjs rider_pixie.mjs rider_howlau.mjs
+  rider_rootbeer.mjs rider_bolt.mjs rider_ranger.mjs rider_pixie.mjs rider_howlau.mjs rider_howlau_blender.py
   voices.mjs                  every spoken line's script; builds the voice sprites and voices.json
   voice_add.mjs               new or redone lines for a speaker (voices skill)
   voicelib.mjs                pure helpers for voice_add.mjs (tested)
@@ -350,7 +350,7 @@ tools/
   voices_cut_gaps.mjs         cut a take on its silences (hoots)
   sidewinder_profile.mjs      what the Sierra Sidewinder GPX says
   docs_diff.mjs               proves a reshuffle of CLAUDE.md into docs/ lost no line and no owner quote
-  data/                       sidewinder.json (the GPX points), voice_takes/ (cuts and transcriptions)
+  data/                       sidewinder.json (GPX), voice_takes/ (cuts, transcriptions), howlau_parts.json
 .claude/
   settings.json               the two hooks
   hooks/                      session-start.sh, check-edit.sh
