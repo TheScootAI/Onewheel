@@ -197,6 +197,15 @@ but drift off it and the bushes grab the wheel and slow you hard; plough in deep
 15 mph and they take your legs ("Swallowed by the bushes"). Your friends ride through in single file
 and nobody comes the other way. The first is about 3.7 km in.
 
+**Slow areas.** Every couple of kilometres something makes you slow down, each behind a brown
+sign of its own. A **boulder garden** (BOULDERS / SLOW): 40 to 90 m where
+boulders stand in and beside the tread in a slalom; one line about a metre wide always weaves
+through, but hit a boulder at speed and you are down. A **trail split** (SPLIT / NARROW): the tread
+forks round an island of ferns and grass into two paths half as wide, and joins again; pick a side
+(friends usually take the left, two of them one each). A **ford** (FORD / SLOW): every stream is now
+crossed through the water on a riffle of wet gravel with a staggered line of flat stepping slabs;
+the water drags at the wheel, and a slab met fast knocks like a rock. Rivers keep their bridges.
+
 **Steep drops.** Every couple of kilometres of ordinary trail the tread climbs gently, runs level
 for a few metres and then falls away down a steep chute: about 2 m in 6 m, 30 degrees at its
 steepest. A brown STEEP DROP sign stands about 26 m before the lip, and a stake either side of the
@@ -293,7 +302,7 @@ a few seconds after you get going and every six to ten minutes; as a friend when
 - `env.js` owns the sun, sky (day or sunset, `src/timeofday.js`), fog and shadow rig, and patches
   three.js shader chunks so every material fades from real shadows to a canopy dapple at distance.
 - `structures.js` (bridges, cabins, lookouts), `greatlake.js` with `lakeplan.js` (a great lake and
-  what is on it), `landmarks.js`, `signs.js`, `skills.js` with `skillplan.js` (the skills features), `brushplan.js` (the brush runs, whose bushes `forest.js` plants),
+  what is on it), `landmarks.js`, `signs.js`, `skills.js` with `skillplan.js` (the skills features), `brushplan.js` (the brush runs, whose bushes `forest.js` plants), `slowplan.js` (boulder gardens, trail splits, fords: drawn by `groundcover.js`),
   `ruts.js` (ruts: long steeps, rut sections), `water.js`, `sidewinder.js` (the real trail's profile).
 - Wildlife: `fauna.js` is pure logic (who lives where, a small state machine each), `critters.js`
   builds and poses the animals, `wildlife.js` draws them. Trail traffic: `passersby.js` is pure

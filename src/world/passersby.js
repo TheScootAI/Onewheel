@@ -37,6 +37,7 @@ import { cabinDistance, groundHeight, landmarkDistance, landmarkOpen, nearestTra
 import { RIDER_SPACE } from '../rider/buddy.js';
 import { skillDistance, skillTimber } from './skillplan.js';
 import { brushZone, brushStrength } from './brushplan.js';
+import { slowZone, fordNear } from './slowplan.js';
 import { clamp, damp, hash2i, makeRng, smoothstep, wrapAngle } from '../util.js';
 import { PASSER_VOICE } from '../chatter.js';
 
@@ -49,6 +50,7 @@ const DESPAWN_FAR = 320; // m of trail away, whichever way: removed whatever it 
 const SPAWN_AHEAD = 140; // m of trail up the trail for oncoming and going-our-way groups
 const SPAWN_BEHIND = 85; // m of trail behind for overtakers
 const SPAWN_GROUND = 75; // m on the ground from every rider at least (switchback legs pass close)
+const SLOW_HOLD = [240, 500]; // ... and likewise before a boulder garden, a trail split or a ford (world/slowplan.js): nobody is met in one
 const BRUSH_HOLD = [320, 700]; // m of trail parameter before a brush run (world/brushplan.js) in which no oncoming encounter begins, and no other (one caught up with or overtaking can take a minute to pass)
 const PATH_CHECK = 260; // m of the way an encounter will go that must be dry and bridge-free
 export const CLEAR = 1.5; // m of d kept from anyone it is passing (RIDER_SPACE plus a margin)
@@ -216,6 +218,11 @@ export function steepLimit(s, dir, brake) {
   return Math.sqrt(STEEP_ROLL * STEEP_ROLL + 2 * brake * 0.6 * dist);
 }
 
+/** A boulder garden, a trail split or a ford (world/slowplan.js) within `margin` m of trail parameter of s: the traffic keeps out of them. */
+function slowAround(s, margin) {
+  return !!(slowZone(s, margin) || fordNear(s, margin));
+}
+
 /** True where a passer-by may stand: off water, sign posts, a cabin, a landmark, out of a lookout's rail. */
 function spotFree(s, d, x, z, trees) {
   if (onBridge(s, 1.5)) return Math.abs(d) <= 0.95; // a bridge deck: only its middle, and from a little before it
@@ -269,6 +276,7 @@ export function postAt(k) {
 function postSpotOk(s, d, clear = 0) {
   if (onBridge(s, 25)) return false;
   if (brushZone(s, 30)) return false; // nor in a brush run (brushplan.js): nobody stands in the bushes
+  if (slowAround(s, 30)) return false; // nor at a boulder garden, a split or a ford (slowplan.js)
   // not at a steep drop (its run-up, lip and face) nor at a pump track or its circuit
   if (trailSteepDrops(s - 60, s + 60).some((q) => s > q.s - 45 && s < q.end + 25)) return false;
   if (trailLongSteeps(s - 260, s + 120).some((q) => s > q.a - 5 && s < q.b + 5)) return false; // (nor in a long steep's gully, from the foot of its climb to the top of the one out)
@@ -480,6 +488,8 @@ export class Passersby {
       // nobody is met in a brush run (no room to pass) nor on the way to one, BRUSH_HOLD ahead: whoever is met then has gone by before it
       const hold = mode === 'oncoming' ? BRUSH_HOLD[0] : BRUSH_HOLD[1];
       if (brushZone(p.s + (pdir * hold) / 2, hold / 2) || brushZone(s, 40)) return null; // (one behind the player is no matter, unless it starts in it)
+      const sh = mode === 'oncoming' ? SLOW_HOLD[0] : SLOW_HOLD[1];
+      if (slowAround(p.s + (pdir * sh) / 2, sh / 2) || slowAround(s, 40)) return null;
       // the way it will go must be dry and have no bridge: from where it starts, past the player, to beyond
       if (!this._pathOk(s, dir)) return null;
     }
@@ -564,7 +574,7 @@ export class Passersby {
   _pathOk(s, dir) {
     let t = s;
     for (let m = 0; m <= PATH_CHECK; m += 6) {
-      if (onBridge(t, 8) || brushZone(t, 20)) return false; // (nor through a brush run: there is no room beside the tread for anybody to pass)
+      if (onBridge(t, 8) || brushZone(t, 20) || slowAround(t, 20)) return false; // (nor through a brush run: there is no room beside the tread for anybody to pass; nor a boulder garden, a split or a ford)
       for (const d of [-2.6, 0, 2.6]) {
         trailPoint(t, d, _p);
         if (waterAt(_p[0], _p[1]) < 1.5) return false;
@@ -574,7 +584,7 @@ export class Passersby {
     // and the stretch it walks into beyond its start (it keeps coming while you ride toward it)
     t = s;
     for (let m = 0; m <= 60; m += 6) {
-      if (onBridge(t, 8) || brushZone(t, 20)) return false;
+      if (onBridge(t, 8) || brushZone(t, 20) || slowAround(t, 20)) return false;
       trailPoint(t, 0, _p);
       if (waterAt(_p[0], _p[1]) < 1.5) return false;
       t = trailAhead(t, dir * 6);

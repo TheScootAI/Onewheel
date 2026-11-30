@@ -6,6 +6,7 @@ import { clamp, makeNoise2D, makeRng, hash2i, smoothstep } from '../util.js';
 import { SW_HALF, SW_CORE, SW_A, SW_P, SW_ZIG, SW_LINE, SW_DROP, sidewinderProfile, profileAt } from './sidewinder.js';
 import { skillSurface, skillDeckAt } from './skillplan.js'; // (a cycle: that file reads this one, at call time only)
 import { brushHold, trailBrush } from './brushplan.js'; // (likewise: a brush run keeps the tread to itself, see ordinary)
+import { slowHold, slowCore, splitShape, fordOf, fordNear, slowZone, trailFords, trailBoulders, trailSplits, FORD_LOW, FORD_DEEP, FORD_BANK, FORD_WIDE, TREAD, SLOW_SIGN_LEAD, SLOW_LEAD } from './slowplan.js'; // (likewise: a boulder garden or a split, and a stream's ford)
 
 const SEED = 20261;
 const nA = makeNoise2D(SEED + 1);
@@ -1023,7 +1024,7 @@ function makePlace(k) {
     p.wave = river ? 65 + rng() * 25 : 24 + rng() * 10;
     p.flat = [river ? 16 : 9, 45];
     p.half = p.flat[0];
-    p.water = p.level - (river ? 1.3 : 0.7); // at the crossing; further off it follows the lie of the land
+    p.water = p.level - (river ? 1.3 : FORD_LOW); // at the crossing; further off it follows the lie of the land (a stream is forded: slowplan.js fordOf)
     p.depth = river ? 1.4 : 0.45;
   } else if (type === 'cabin') {
     // A log cabin in a clearing, set back from the trail and facing it, on a levelled pad.
@@ -1069,7 +1070,8 @@ export function trailPlaces(s0, s1, out = []) {
 function ordinary(s) {
   // (a brush run has the tread to itself as well: smooth sailing, brushplan.js. Taken as the least of
   // the two, so where its ease overlaps another's nothing jumps)
-  return Math.min(ordinaryOwn(s), 1 - brushHold(s));
+  // (and so does a boulder garden or a trail split, slowplan.js)
+  return Math.min(ordinaryOwn(s), 1 - brushHold(s), 1 - slowHold(s));
 }
 function ordinaryOwn(s) {
   const pz = pumpAt(s); // a pump track has its own rollers, and nothing to trip over
@@ -1108,7 +1110,7 @@ const BERM = 0.06; // the grade at which land starts to fall away from a shore
  */
 export function waterAt(x, z, out) {
   const p = placeNear(z);
-  if (out) out.shelf = out.isle = out.great = 0;
+  if (out) out.shelf = out.isle = out.great = out.ford = 0;
   if (!p || p.water === undefined) return Infinity;
   if (p.type === 'greatlake') {
     const sd = glWater(greatLake(p.k), x, z);
@@ -1138,7 +1140,19 @@ export function waterAt(x, z, out) {
   }
   // stream or river
   const zc = p.s0 + p.amp * Math.sin((x - p.x0) / p.wave);
-  const sd = Math.abs(z - zc) - p.w;
+  let sd = Math.abs(z - zc) - p.w;
+  if (p.type === 'stream' && sd < WATER_REACH + 30) {
+    // a ford (slowplan.js): where the trail crosses, the stream spreads out into a shallow riffle along it
+    const f = fordOf(p);
+    const off = Math.abs(offTrail(x, z));
+    const k = 1 - smoothstep(FORD_WIDE[0] + 1, FORD_WIDE[1] + 8, off);
+    if (k > 0) {
+      const dx = trailDX(z);
+      const riffle = Math.abs(z - zc) * Math.sqrt(1 + dx * dx) - f.half; // (in metres of trail)
+      sd += (Math.min(sd, riffle) - sd) * k;
+    }
+    if (out) out.ford = 1 - smoothstep(FORD_WIDE[0], FORD_WIDE[1], off);
+  }
   if (sd > WATER_REACH) return Infinity;
   if (out) {
     // level where the trail crosses, then following the big shapes of the land so the
@@ -1169,7 +1183,7 @@ const BRIDGE_RAMP = 1;
 function bridgeOf(p) {
   if (p.bridge === undefined) {
     p.bridge = null;
-    if (p.type === 'stream' || p.type === 'river') {
+    if (p.type === 'river') { // (a stream is forded: slowplan.js)
       let a = Infinity;
       let b = -Infinity;
       // the water crosses at an angle, so look across the whole width of the deck
@@ -1194,7 +1208,7 @@ export function trailBridges(s0, s1, out = []) {
   return out;
 }
 const _snt = { s: 0, d: 0 };
-const _srf = { h: 0, s: 0, d: 0, q: 0, b: 0, r: 0, g: 0, rh: 0, ra: 0, deck: null, under: 0 }; // surfaceHeight's own (_snt is written by sign placement, which groundHeight can set off the first time it reaches a landmark)
+const _srf = { h: 0, s: 0, d: 0, t: 0, q: 0, b: 0, r: 0, g: 0, rh: 0, ra: 0, deck: null, under: 0 }; // surfaceHeight's own (_snt is written by sign placement, which groundHeight can set off the first time it reaches a landmark)
 /**
  * What a wheel rides on: the ground, a bridge deck where there is one, or a skills feature's
  * timber on the tread. Same contract as groundHeight (out.h, out.d, out.s), and out.deck:
@@ -1914,6 +1928,56 @@ function longSignNear(z) {
   return g && Math.abs(g.z - z) < 8 ? g : null;
 }
 
+// --- Slow areas' signs ---------------------------------------------------------------------
+// A FORD / SLOW, BOULDERS / SLOW or SPLIT / NARROW sign (signs.js) SLOW_SIGN_LEAD m of trail before
+// each ford's water, boulder garden and trail split (world/slowplan.js), on a side of its own seed;
+// its post is solid (signCollide) like a STEEP DROP sign's.
+function slowSign(z) {
+  if (z.sign === undefined) {
+    z.sign = null;
+    const kind = z.kind || 'ford';
+    const at = kind === 'ford' ? z.s0 - z.half : z.a;
+    const side0 = hash2i(Math.round(at), 3301, SEED) & 1 ? 1 : -1;
+    for (const side of [side0, -side0]) {
+      for (const slide of [0, -3, 3, -6, 6]) {
+        const g = signSpot({ s0: at, dir: null, severity: kind }, SLOW_SIGN_LEAD + slide, side * SIGN_OFFSET);
+        if (!g) continue;
+        g.kind = kind;
+        g.area = z;
+        z.sign = g;
+        return g;
+      }
+    }
+  }
+  return z.sign;
+}
+/** The FORD, BOULDERS and SPLIT signs standing at trail parameters in [s0, s1), in order. */
+export function trailSlowSigns(s0, s1, out = []) {
+  const list = [...trailFords(s0 - 20, s1 + SLOW_SIGN_LEAD + 30), ...trailBoulders(s0 - 200, s1 + 200), ...trailSplits(s0 - 200, s1 + 200)];
+  const got = [];
+  for (const z of list) {
+    const g = slowSign(z);
+    if (g && g.s >= s0 && g.s < s1) got.push(g);
+  }
+  got.sort((a, b) => a.s - b.s);
+  for (const g of got) out.push(g);
+  return out;
+}
+/** The slow area sign standing within a few metres of world z, or null (for signDistance / signCollide). */
+function slowSignNear(z) {
+  const f = fordNear(z + SLOW_SIGN_LEAD, 12);
+  if (f) {
+    const g = slowSign(f);
+    if (g && Math.abs(g.z - z) < 8) return g;
+  }
+  const a = slowZone(z, SLOW_LEAD + 10);
+  if (a) {
+    const g = slowSign(a);
+    if (g && Math.abs(g.z - z) < 8) return g;
+  }
+  return null;
+}
+
 // --- Rut sections ---------------------------------------------------------------------------
 // The owner, of the long steeps: "The ruts were nice. I would actually add those in some more
 // places and we need to slow through them and they can rock your board sideways if you don't pick
@@ -2211,7 +2275,9 @@ export function trailHeight(s) {
 }
 
 const _s = { s: 0, d: 0 };
-const _wat = { level: 0, depth: 0 };
+const _wat = { level: 0, depth: 0, shelf: 0, isle: 0, great: 0, ford: 0 };
+const _spl = { w: 0, c: 0, rw: 0.8, island: 0 };
+const ISLAND_RISE = 0.07; // m a split's island stands above its two paths, in the middle (a smooth mound: no kerb)
 /**
  * Sample the ground. Returns height; if `out` is given also writes
  * out.h, out.d (signed distance to trail centre), out.s (trail parameter).
@@ -2230,13 +2296,24 @@ export function groundHeight(x, z, out) {
   _bq = 0;
   _bh = 0;
   const berm = ad < BERM_REACH ? bermAt(nt.s, nt.d) : 0;
-  if (ad >= TRAIL_BLEND) {
+  // a trail split (slowplan.js): two paths half as wide round an island. `tad` is how far from the
+  // nearer path this is, as |d| reads on the ordinary trail (0.8 the edge); the bench is widened to
+  // take the outer path (`bad`)
+  splitShape(ns, _spl);
+  let tad = ad;
+  let bad = ad;
+  if (_spl.w > 0) {
+    tad = Math.max(0, TREAD + Math.abs(ad - _spl.c) - _spl.rw);
+    bad = Math.max(0, ad - _spl.w * _spl.island);
+  }
+  if (bad >= TRAIL_BLEND) {
     h = wild;
   } else {
     const th = trailHeight(nt.s);
     // slightly dished tread with a soft shoulder (lumpy, except where a berm's wall has been built on it)
-    lumps = 0.035 * nD(x / 0.9, z / 0.9) * smoothstep(0.5, 1.4, ad) * (1 - smoothstep(0.02, 0.12, berm)) * (1 - Math.max(longZone(nt.s), rutZone(nt.s))); // (and swept off a long steep or a rut section: the ruts are its roughness)
-    let tread = th - TREAD_DISH * (1 - smoothstep(0.0, TRAIL_HALF_WIDTH, ad)) + lumps;
+    lumps = 0.035 * nD(x / 0.9, z / 0.9) * smoothstep(0.5, 1.4, tad) * (1 - smoothstep(0.02, 0.12, berm)) * (1 - Math.max(longZone(nt.s), rutZone(nt.s))); // (and swept off a long steep or a rut section: the ruts are its roughness)
+    let tread = th - TREAD_DISH * (1 - smoothstep(0.0, TRAIL_HALF_WIDTH, tad)) + lumps;
+    if (_spl.w > 0 && ad < _spl.c) tread += ISLAND_RISE * smoothstep(0.9, 1.7, tad); // (a split's island: a low mound between the paths)
     // A pump track's rollers and table-top are mounds of dirt across the tread, not waves in the
     // whole hillside: beyond the shoulder the ground stays as it would lie without them, so each
     // one stands up to be seen. Their sides are packed dirt like a berm's wall.
@@ -2252,10 +2329,10 @@ export function groundHeight(x, z, out) {
         }
       }
     }
-    if (ad <= TRAIL_HALF_WIDTH + 0.15) {
+    if (bad <= TRAIL_HALF_WIDTH + 0.15) {
       h = tread;
     } else {
-      const w = smoothstep(TRAIL_HALF_WIDTH + 0.15, TRAIL_BLEND, ad);
+      const w = smoothstep(TRAIL_HALF_WIDTH + 0.15, TRAIL_BLEND, bad);
       h = tread + (wild - tread) * w;
       lumps *= 1 - w;
     }
@@ -2287,8 +2364,15 @@ export function groundHeight(x, z, out) {
   const sd = waterAt(x, z, _wat);
   if (sd < WATER_REACH) {
     const rim = _wat.level + 0.15;
-    if (sd <= 0) h = Math.max(rim + (0.45 - 0.36 * _wat.shelf) * sd, _wat.level - _wat.depth); // the bed, cut or filled
-    else h = Math.min(h, rim + (0.6 - 0.48 * _wat.shelf) * sd);
+    // (at a ford, slowplan.js, the tread itself eases down into a shallow riffle and out again: no bank is cut beside it)
+    const fd = _wat.ford;
+    if (sd <= 0) {
+      const bed = Math.max(rim + (0.45 - 0.36 * _wat.shelf) * sd, _wat.level - _wat.depth); // the bed, cut or filled
+      h = fd > 0 ? bed + (Math.max(h + FORD_BANK * sd, _wat.level - FORD_DEEP) - bed) * fd : bed;
+    } else {
+      const bank = Math.min(h, rim + (0.6 - 0.48 * _wat.shelf) * sd);
+      h = bank + (h - bank) * fd;
+    }
     if (_wat.isle) h = rim + 2.3 * smoothstep(0, 11, sd) + 0.3 * detailHeight(x, z); // a great lake's island: a low mound, whatever the land would have been
     // (the land falls away from the rim gently at first, then faster: by WATER_REACH the
     // support is far below any real ground, so nothing steps where it ends)
@@ -2298,6 +2382,7 @@ export function groundHeight(x, z, out) {
   if (out) {
     out.h = h;
     out.d = td;
+    out.t = td !== nd ? Math.abs(td) : tad; // how far from the tread, as |d| reads on the ordinary trail (a split's paths, a circuit's)
     out.s = ns;
     out.q = _bq; // where across a berm this is: 0 none, 0..1 up the wall, 1..2 down its back
     out.b = _bh; // ...and how high the berm stands here (m)
@@ -2586,6 +2671,8 @@ export function signDistance(x, z) {
   if (steep) best = Math.min(best, Math.hypot(steep.x - x, steep.z - z));
   const long = longSignNear(z);
   if (long) best = Math.min(best, Math.hypot(long.x - x, long.z - z));
+  const slow = slowSignNear(z);
+  if (slow) best = Math.min(best, Math.hypot(slow.x - x, slow.z - z));
   const c0 = Math.max(0, Math.floor((z - 4) / SIGN_CHUNK));
   for (let c = c0; c * SIGN_CHUNK < z + 4 + SIGN_BACK; c++) {
     for (const g of signChunk(c).signs) {
@@ -2602,7 +2689,7 @@ export function signCollide(x, z, radius, out) {
   if (tutorial === null) tutorialSigns();
   const pz = pumpNear(z);
   const steep = steepSignNear(z);
-  for (const post of [pz && pumpSign(pz), steep, longSignNear(z)]) {
+  for (const post of [pz && pumpSign(pz), steep, longSignNear(z), slowSignNear(z)]) {
     if (!post) continue;
     const ex = x - post.x;
     const ez = z - post.z;
@@ -3279,7 +3366,7 @@ function bermAllowed(s) {
   if (isMountainSlot(k)) a = smoothstep(0, 12, Math.abs(s - k * PLACE_PERIOD) - MTN_HALF);
   const kp = Math.round((s - PUMP_OFF) / PLACE_PERIOD);
   if (isMountainSlot(kp) && pumpZone(kp)) a *= smoothstep(0, 12, Math.abs(kp * PLACE_PERIOD + PUMP_OFF - s));
-  a *= 1 - Math.max(steepZone(s), longZone(s), rutZone(s), brushHold(s)); // a steep drop, a long steep, a rut section or a brush run has the tread to itself
+  a *= 1 - Math.max(steepZone(s), longZone(s), rutZone(s), brushHold(s), slowCore(s)); // a steep drop, a long steep, a rut section, a brush run, a boulder garden or a split has the tread to itself
   const p = placeNear(s);
   return p && p.flat ? a * (1 - win(s, p.s0, p.flat[0] + 10, 30)) : a;
 }
@@ -3634,6 +3721,8 @@ export function circuitNearest(c, x, z, out = {}) {
  */
 export function dirtDistance(x, z, nt) {
   let d = Math.abs(nt.d);
+  splitShape(nt.s, _spl);
+  if (_spl.w > 0) return Math.max(0, TREAD + Math.abs(d - _spl.c) - _spl.rw); // a split's two paths (slowplan.js)
   if (d < BERM_REACH && bermAt(nt.s, nt.d) > 0.03) return 0;
   if (d < ROLLER_SIDE[1] - 0.5) {
     const pz = pumpAt(nt.s);

@@ -8,7 +8,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { BoardSim, SW_SHOW, SW_MIN_H, V_KNOCK, V_PUSHBACK, SW_CRASH, NEAR_COOL, V_HOP, JUMP_EARLY, BONK_LATE, LIP_LATE, PRELOAD_TAP, PRELOAD_TIME, PRELOAD_GAIN, BOOST_WINDOW, UP_MAX, G, LAND_PULL, LAND_PULL_MIN, LAND_PULL_BEFORE, LAND_PULL_AFTER, LAND_EXTRA_MAX, LAND_READY, landAngle, LAND_ANGLE_MIN, LAND_ANGLE_MAX } from '../src/rider/physics.js';
 import { groundHeight, nearestTrail, obstacleAt, trailDrops, trailSteepDrops, trailObstacles, trailX, TRAIL_HALF_WIDTH } from '../src/world/land.js';
-import { autopilotSteer, autopilotThrottle, cruise, hitObstacle, ride, DT, MPH } from './helpers.mjs';
+import { autopilotSteer, autopilotThrottle, cruise, hitObstacle, offLine, ride, DT, MPH } from './helpers.mjs';
 import { redwoodInput } from '../src/controls.js';
 import { Buddy } from '../src/rider/buddy.js';
 
@@ -17,7 +17,7 @@ const bigRock = OBSTACLES.find((o) => o.type === 'rock' && o.h > 0.15);
 const root = OBSTACLES.find((o) => o.type === 'root');
 
 test('rocks and roots lie on the tread, and the height the wheel feels matches the list', () => {
-  assert.ok(OBSTACLES.length > 60 && OBSTACLES.length < 250, `${OBSTACLES.length} obstacles in 3 km`);
+  assert.ok(OBSTACLES.length > 50 && OBSTACLES.length < 250, `${OBSTACLES.length} obstacles in 3 km`); // (a sample-size floor: it was 60 until the first boulder garden, at 2341, kept its footprint clear of rocks by design)
   assert.ok(OBSTACLES.some((o) => o.type === 'rock') && OBSTACLES.some((o) => o.type === 'root'));
   for (const o of OBSTACLES) {
     assert.ok(Math.abs(nearestTrail(o.x, o.z, {}).d) < TRAIL_HALF_WIDTH, `${o.type} at ${o.s.toFixed(0)} is off the tread`);
@@ -31,7 +31,7 @@ test('rocks and roots lie on the tread, and the height the wheel feels matches t
 
 test('drops are real ledges in the ground', () => {
   const drops = trailDrops(0, 3000);
-  assert.ok(drops.length >= 6, `${drops.length} drops in 3 km`); // (8 until the steep drop that stood in the first pump track's zone moved to 1712, where a ledge was; 6 since the first long steep, at 2702, took one)
+  assert.ok(drops.length >= 5, `${drops.length} drops in 3 km`); // (6 until the first boulder garden, at 2341, took one) // (8 until the steep drop that stood in the first pump track's zone moved to 1712, where a ledge was; 6 since the first long steep, at 2702, took one)
   assert.ok(drops[0].s < 150, 'one near the start to play on');
   for (const d of drops.filter((d) => d.h > 0.3)) {
     const lip = groundHeight(trailX(d.s), d.s);
@@ -480,7 +480,7 @@ function longRide(z1, mph, redwood) {
     const input = redwood ? redwoodInput(easy, { thr: 0, steer, jump: false, kick: 0 }, sim.v, target) : { thr: autopilotThrottle(sim, cruise(target)(sim)), steer, jump: false, kick: 0 };
     sim.step(DT, input);
     st.t += DT;
-    if (st.t - knockT < 2) st.off = Math.max(st.off, Math.abs(nearestTrail(sim.x, sim.z, {}).d));
+    if (st.t - knockT < 2) st.off = Math.max(st.off, offLine(sim.x, sim.z)); // (off the line it rides: a slow area's lane, slowplan.js)
     if (sim.crashed) {
       st.falls++;
       sim.respawn();
@@ -491,7 +491,7 @@ function longRide(z1, mph, redwood) {
 test('the long ride: a steady rider at Redwood 20 or Skyline 22 does not fall to the knocks', () => {
   for (const [mph, redwood] of [[20, true], [22, false]]) {
     const st = longRide(31200, mph, redwood);
-    assert.ok(st.knocks > 370, `${st.knocks} knocks`); // (a sample-size floor: the brush runs and rut sections keep about 3 km of tread clear of rocks by design; it was 400)
+    assert.ok(st.knocks > 280, `${st.knocks} knocks`); // (it was 370 until the boulder gardens and trail splits kept their footprints clear of rocks too, and the rider slows for them and the fords) // (a sample-size floor: the brush runs and rut sections keep about 3 km of tread clear of rocks by design; it was 400)
     assert.ok(st.falls <= 1, `${st.falls} falls at ${mph} mph`);
     assert.ok(st.off < 0.8, `off the centre line ${st.off.toFixed(2)} m after a knock (the tread is 0.8 m either side)`);
     if (redwood) assert.equal(st.wobbles, 0, 'Redwood never meets a speed wobble');

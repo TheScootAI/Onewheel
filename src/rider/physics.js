@@ -109,9 +109,10 @@
 //   * lean > 0 tips toward board +X; latAccel is the acceleration along board +X.
 //   * v is signed along the nose; travelSign is +1 riding forward, -1 riding switch.
 
-import { surfaceHeight, nearestTrail, obstacleAt, waterAt, trailDX, trailX, trailHeading, trailLength, steepAhead, rutAhead, wanderOnly, TRAIL_HALF_WIDTH } from '../world/land.js';
+import { surfaceHeight, nearestTrail, obstacleAt, waterAt, trailAhead, trailDX, trailX, trailHeading, trailLength, steepAhead, rutAhead, wanderOnly, TRAIL_HALF_WIDTH } from '../world/land.js';
 import { skillWide, skillWall } from '../world/skillplan.js';
 import { brushDepth, brushStrength } from '../world/brushplan.js';
+import { BOULDERS, laneBend, slabAt, slowAhead, splitShape, trailLane } from '../world/slowplan.js';
 import { clamp, damp, smoothstep, wrapAngle } from '../util.js';
 import { WHEEL_R } from './dims.js';
 
@@ -228,6 +229,16 @@ export const BRUSH_FULL = 0.4; // m into the bushes where the drag is whole
 export const BRUSH_DRAG = 0.9; // 1/s: at 9 m/s that is 8 m/s^2 of braking, at 3 m/s under the motor's full lean
 export const BRUSH_DEEP = 0.5; // m into the bushes ...
 export const BRUSH_CRASH = 6.7; // ... faster than this (15 mph) and the bushes take the rider's legs
+// Slow areas (world/slowplan.js). A boulder garden's boulders are solid: run into like a trunk (CRASH_TREE,
+// cause 'rock'), checked by every board itself. A split's island is ferns and grass: ISLAND_DRAG * speed
+// once the wheel is well onto it, on top of the off-tread roll. A ford: the water's own drag (WADE_DEPTH),
+// and its slabs ride as a rock does (a bump on the surface), but a wheel rolling onto one under SLAB_SAFE
+// just rolls up its rounded rim: the knock is for meeting one fast.
+export const ISLAND_DRAG = 0.6; // 1/s: at 7 m/s 4.2 m/s^2 of braking, with the off-tread roll 5.4
+export const SLAB_SAFE = 3.4; // m/s: slower onto a slab and it knocks nothing
+export const V_FORD = 2.6; // m/s: followers through a ford (slab to gravel and back)
+export const V_BOULDER = 3.6; // m/s: ... through a boulder garden's slalom
+export const V_SPLIT = 5.0; // m/s: ... down one path of a split (0.8 m wide)
 // Banks. `cross` is the tangent of the surface's slope across the board, + where it rises toward
 // board +X. The tread's own dish (5 cm) and ordinary roughness are inside the dead band.
 const BANK_E = 0.3; // m either side of the wheel the cross slope is measured over
@@ -292,6 +303,8 @@ function besideH(x, z) {
 const _hit = { nx: 0, nz: 0, depth: 0 };
 const _ob = { ob: null };
 const _water = { level: 0, depth: 0 };
+const _sp = { w: 0, c: 0, rw: 0.8, island: 0 };
+const _slab = { ob: null };
 const _adv = { h: 0, d: 0, s: 0, q: 0, b: 0, deck: null };
 const _wall = { nx: 0, nz: 0 };
 const _near = { nx: 0, nz: 0, depth: 0 };
@@ -306,6 +319,7 @@ export const steerToward = (yawError) => clamp(-yawError * 2.6, -1, 1);
 // switchbacks a metre of the parameter is up to 3.5 metres of trail.
 const AIM_MIN = 1.6; // m: the shortest look-ahead
 const AIM_BEND = 0.32; // look no further than this fraction of the radius of the bend ahead (aiming further cuts it)
+const AIM_LANE = 0.2; // ... and of a slow area's lane (world/slowplan.js laneBend: a boulder garden's weave turns the other way within a few metres)
 const BEND_LOOK = 7; // m of trail ahead searched for the tightest bend, for the look-ahead
 const BEND_SEARCH = 40; // m of trail ahead searched for bends to slow for
 const BEND_TIGHT = 15; // m: bends this wide and wider (all of the ordinary trail's) are not slowed for
@@ -318,7 +332,10 @@ const bendGrip = (R) => 2.9 + 6.5 * smoothstep(9, BEND_TIGHT, R);
  * faster, but never so far that the line cuts the inside of a tight bend just ahead.
  */
 export function trailAim(s, v) {
-  const want = 3.5 + Math.abs(v) * 0.75;
+  let want = 3.5 + Math.abs(v) * 0.75;
+  // (a boulder garden's corridor or a split's fork weaves like a bend: world/slowplan.js laneBend)
+  const kl = laneBend(s);
+  if (kl > 0) want = Math.max(AIM_MIN, Math.min(want, AIM_LANE / kl));
   const b = bendsAhead(s);
   if (!b) return want;
   // (in the ordinary trail's bends, 15 m and wider, the look-ahead is never cut: a short one weaves at speed)
@@ -341,6 +358,22 @@ export function aimOffset(s, aimS, v, aim) {
   const kappa = 0.5 * (signedCurvature(s) + signedCurvature(aimS));
   return clamp(-kappa * (0.5 * aim * aim - (speed * aim) / gain), -1.5, 1.5);
 }
+/**
+ * aimOffset for a lane that is not the centre line (world/slowplan.js trailLane: a boulder garden's
+ * corridor, one path of a split): the lane's offset at the aim point, moved outward by the lane's own
+ * curvature the way aimOffset moves it for the trail's, so the board holds the lane through the weave
+ * instead of cutting it. Add it to aimOffset (the trail's bends). `pick` chooses a split's path.
+ */
+export function laneOffset(s, aimS, v, aim, pick = 1) {
+  const lane = trailLane(aimS, pick);
+  const z0 = trailLane(s, pick);
+  if (lane === 0 && z0 === 0) return 0;
+  const speed = Math.max(Math.abs(v), 0.5);
+  const gain = 2.6 * Math.min(PIVOT_RATE, A_LAT_TRAIL / speed);
+  const curv = (q) => trailLane(trailAhead(q, 1), pick) - 2 * trailLane(q, pick) + trailLane(trailAhead(q, -1), pick); // (per metre of trail, squared)
+  const kappa = 0.5 * (curv(s) + curv(aimS));
+  return lane + clamp(-kappa * (0.5 * aim * aim - (speed * aim) / gain), -1, 1);
+}
 function signedCurvature(s) {
   const dx = trailDX(s);
   return (trailDX(s + 0.1) - trailDX(s - 0.1)) / 0.2 / Math.pow(1 + dx * dx, 1.5);
@@ -354,7 +387,15 @@ function signedCurvature(s) {
  */
 export function trailSpeed(s) {
   const b = bendsAhead(s);
-  return Math.min(b ? b.limit : Infinity, steepSpeed(s), rutSpeed(s));
+  return Math.min(b ? b.limit : Infinity, steepSpeed(s), rutSpeed(s), slowSpeed(s));
+}
+/** The fastest a follower goes at s for the ford, boulder garden or split ahead (world/slowplan.js); Infinity where there is none. */
+export function slowSpeed(s) {
+  const z = slowAhead(s, RUT_SEARCH);
+  if (!z) return Infinity;
+  const v = z.kind === 'ford' ? V_FORD : z.kind === 'boulders' ? V_BOULDER : V_SPLIT;
+  const dist = s < z.a ? trailLength(s, z.a) - 1 : 0;
+  return Math.sqrt(v * v + 2 * STEEP_BRAKE * Math.max(0, dist));
 }
 
 // --- Ruts (land.js rutAhead: a rut section, a long steep's face and run-out): followers slow through them.
@@ -426,6 +467,8 @@ export class BoardSim {
     this.rough = 0; // 0..1 surface roughness felt by the rider
     this.brush = 0; // m into a brush run's bushes (world/brushplan.js)
     this.brushRun = 0; // 0..1: how whole the brush run here is
+    this.island = 0; // 0..1: how far onto a split's island the wheel is (world/slowplan.js)
+    this.wet = 0; // 1 while the wheel is in water (a ford's gravel)
     this.wheelAngle = 0;
     this.distance = 0;
     this.battery = 1;
@@ -450,8 +493,12 @@ export class BoardSim {
 
   /** Stand the board on the trail at parameter s, stationary and upright. */
   reset(s) {
-    this.x = trailX(s);
-    this.z = s;
+    // on the trail's centre line, or in a boulder garden's corridor / on a split's path (world/slowplan.js trailLane)
+    const lane = trailLane(s);
+    const ldx = trailDX(s);
+    const linv = 1 / Math.sqrt(1 + ldx * ldx);
+    this.x = trailX(s) + linv * lane;
+    this.z = s - ldx * linv * lane;
     this.y = surfaceHeight(this.x, this.z);
     // free-fall body tracked alongside the ground (see _advance)
     this.fy = this.groundY = this.y;
@@ -638,8 +685,11 @@ export class BoardSim {
 
     // --- surface
     surfaceHeight(this.x, this.z, _g);
-    const ad = Math.abs(_g.d);
-    this.onTrail = 1 - smoothstep(TRAIL_HALF_WIDTH - 0.05, TRAIL_HALF_WIDTH + 0.7, ad);
+    // (_g.t: how far from the tread as |d| reads on the ordinary trail: in a split, from the nearer path)
+    this.onTrail = 1 - smoothstep(TRAIL_HALF_WIDTH - 0.05, TRAIL_HALF_WIDTH + 0.7, _g.t);
+    // a split's island (world/slowplan.js): ferns and grass between the paths
+    const sp = splitShape(_g.s, _sp);
+    this.island = sp.w > 0 && Math.abs(_g.d) < sp.c ? smoothstep(0.95, 1.4, _g.t) : 0;
     // a berm's wall is packed dirt too, up to its crest (land.js groundHeight: q is where across the berm, b its height here)
     if (_g.q > 0 && _g.q < 1.2) this.onTrail = Math.max(this.onTrail, smoothstep(0.02, 0.1, _g.b) * (1 - smoothstep(1.05, 1.2, _g.q)));
     // A skills feature's deck under the wheel (world/skillplan.js): timber rides as tread. A skinny
@@ -745,7 +795,7 @@ export class BoardSim {
       // resistances oppose motion
       // (in a brush run's bushes, a drag that grows with speed: wading through them. Ploughed into deep at speed, they throw the rider)
       const inBrush = smoothstep(0, BRUSH_FULL, this.brush);
-      const resist = roll + DRAG * speed * speed + BRUSH_DRAG * inBrush * speed;
+      const resist = roll + DRAG * speed * speed + BRUSH_DRAG * inBrush * speed + ISLAND_DRAG * this.island * speed;
       if (this.brush > BRUSH_DEEP && speed > BRUSH_CRASH) {
         this.crash('brush');
         return;
@@ -836,7 +886,7 @@ export class BoardSim {
     this.landing = damp(this.landing, 0, 5, dt);
 
     // --- surface feel + bookkeeping
-    this.rough = Math.max((1 - this.onTrail) * Math.min(1, speed / 3.5), smoothstep(0, BRUSH_FULL, this.brush) * Math.min(1, speed / 2)); // (the brush shakes you about sooner)
+    this.rough = Math.max((1 - this.onTrail) * Math.min(1, speed / 3.5), smoothstep(0, BRUSH_FULL, Math.max(this.brush, this.island)) * Math.min(1, speed / 2), this.wet * Math.min(1, speed / 2.5)); // (the brush and a split's island shake you about sooner; so does a ford's gravel)
     this.wheelAngle += (this.v * dt) / WHEEL_R;
     this.distance += speed * dt;
     // battery: drive power drains, braking regenerates a little. `tr` is the traction along the WAY OF
@@ -854,8 +904,10 @@ export class BoardSim {
     let nz = this.z + cs * horiz * dt;
 
     if (canCrash && this.onNearMiss) this._nearMiss(dt);
-    // trunks, boulders and logs
-    for (const c of this.colliders) {
+    // trunks, boulders and logs (a boulder garden's are every board's own: world/slowplan.js, after the list)
+    for (let i = 0, n = this.colliders.length; i <= n; i++) {
+      const c = i < n ? this.colliders[i] : BOULDERS;
+      if (i < n && c.board === false) continue; // (the copy of BOULDERS in a list is for the ragdoll: the board has already been run into them)
       const hit = c.collide(nx, nz, 0.2, _hit);
       if (!hit) continue;
       const vn = -(sn * hit.nx + cs * hit.nz) * this.v; // closing speed
@@ -934,9 +986,19 @@ export class BoardSim {
       this.fvy = groundVy;
     }
     this.grounded = this.fy - hNew < (wasGrounded ? 0.035 : 0.0005);
-    // water: wheel-deep is heavy going, deeper is a swim
+    // rocks and roots sit on top of the ground; the wheel rolls up and over them (and a ford's slabs: world/slowplan.js)
+    _ob.ob = null;
+    let bump = this.obstacles ? obstacleAt(nx, nz, _ob) : 0;
+    const slab = slabAt(nx, nz, hNew, _slab);
+    if (slab > bump) {
+      bump = slab;
+      _ob.ob = _slab.ob;
+    }
+    // water: wheel-deep is heavy going, deeper is a swim (on a slab's top the wheel is out of it)
+    this.wet = 0;
     if (this.grounded && waterAt(nx, nz, _water) < 0) {
-      const deep = _water.level - hNew;
+      const deep = _water.level - hNew - bump;
+      this.wet = deep > 0 ? 1 : 0;
       if (deep > WADE_DEPTH && canCrash) {
         this.x = nx;
         this.z = nz;
@@ -948,8 +1010,6 @@ export class BoardSim {
       }
       if (deep > 0) this.v *= 1 - Math.min(1, deep / WADE_DEPTH) * 3 * dt;
     }
-    // rocks and roots sit on top of the ground; the wheel rolls up and over them
-    const bump = this.obstacles ? obstacleAt(nx, nz, _ob) : 0;
     this.contactAge += dt;
     if (this.grounded) {
       if (bump > 0 && this.bump === 0 && wasGrounded) this._meet(_ob.ob, canCrash);
@@ -1043,6 +1103,7 @@ export class BoardSim {
     this.contactAge = 0;
     this.contactH = ob.h;
     if (!canCrash) return;
+    if (ob.type === 'slab' && Math.abs(this.v) < SLAB_SAFE && this.jumpWait <= 0) return; // (rolled onto at walking pace: up its rounded rim, nothing to it)
     if (this.jumpWait > 0) return this._pop(1); // the press came first: a clean bonk
     // unprepared: it knocks speed off and jolts the rider
     this.landing = Math.max(this.landing, Math.min(1, ob.h * 5));
