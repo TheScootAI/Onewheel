@@ -343,21 +343,41 @@ who holds the line rarely gets one; 1.1 to 1.2 m would bring more).
 
 `quality.vergeBias = 0.45` (`main.js`), read by `groundcover.js` `spot(minTrail, verge)`: 45% of the
 spots of grass cards, ferns and grass clumps are moved into a 1.3 m band beside the tread, starting at
-each kind's own clear margin (so nothing is nearer the tread than before). No instance is added, no
-buffer grows, and with the flag off no extra random number is drawn (`verge && bias > 0 && rng()`
-stops before the draw), so the default world is unchanged: the off screenshots after the change
-match the ones taken before it. (The headless suite passes, 294 tests, but it never runs
-`groundcover.js`.)
+each kind's own clear margin (so nothing is nearer the tread than before). No instance is added and no
+buffer grows. The band's random draws come from a stream of its own (`vrng`), so with it on or off every
+other spot, and every solid (boulders, logs, stumps: the cover's colliders), is where it was; with it off
+(`?speedfx=0`) the world is exactly the one before the trial. (While it was a trial its draws came from the
+cell's shared `rng`, which moved the solids too: the artifact the owner tried had boulders in other places.)
 
-Measured with the flag on: plants within 1.5 m of the centre line per 100 m of trail 39 -> 77 in
+Measured on the trial: plants within 1.5 m of the centre line per 100 m of trail 39 -> 77 in
 forest, 134 -> 225 in the open; within 3 m 271 -> 533 and 859 -> 1477. Frame at z 2617, High: 244 ->
-243 draw calls, 2.90M -> 2.79M triangles (forest); meadow 1.655M -> 1.664M. Screenshots at 19 mph
-(forest z 2617, meadow z 2784) show the tread reading as before with ferns lining it. The cost is
-further out: the same plants are taken from the rest of the cell, so the far floor is a little barer.
-Not checked: `tools/cullcheck.cjs` and `tools/popmeter.cjs` with the flag (the trial puts plants
-exactly where pop-in shows most, and the owner has complained of pop-in: measure before it becomes a
-default), the Low preset, mountains (there `trailX(z)` is not
-the tread: the existing distance check still rejects a spot on it), and above all whether it feels faster.
+243 draw calls, 2.90M -> 2.79M triangles (forest); meadow 1.655M -> 1.664M. The cost is further out: the
+same plants are taken from the rest of the cell, so the far floor is a little barer.
+
+### Pop-in with the band (as the default, 2026-11-30)
+
+`tools/popmeter.cjs` (now with `extra=speedfx=0` to add to the query), 5 s at 7 m/s (about 34 m), the
+changed pixels per metre ridden, off -> on. The `cover` stage (grass, ferns, clumps, props) is what the
+band moves; it is 0 -> 0 in every run. The rest is the forest's LOD and caster changes, which the band does
+not touch: their spread between two runs is the meter's own noise (one big LOD swap more or less).
+
+| run | cover | forest | all | frame (calls, triangles) |
+| --- | --- | --- | --- | --- |
+| Low, day, forest (z 660) | 0 -> 0 | 377 -> 55 | 380 -> 59 | 188, 1.20M -> 188, 1.19M |
+| Low, sunset, forest (z 660) | 0 -> 0 | 42 -> 70 | 46 -> 73 | 188, 1.32M -> 188, 1.31M |
+| Low, day, meadow (z 380) | 0 -> 0 | 84 -> 84 | 106 -> 106 | 158, 0.59M -> 158, 0.60M |
+| High, day, forest (z 660) | 0 -> 0 | 22 -> 27 | 26 -> 30 | 214, 2.82M -> 214, 2.87M |
+| High, sunset, meadow (z 380) | 0 -> 0 | 2 -> 2 | 36 -> 32 | 189, 1.44M -> 189, 1.48M |
+
+Not run (each High run takes 15 to 25 minutes in software GL): Low sunset meadow, High sunset forest, High
+day meadow. `tools/cullcheck.cjs` with the band: Low z 660 and High z 2617, nothing on screen missing from
+the culled buffers, none full (the ferns' at High 57 to 62%). Low frames with the band (`shotset`, 3 s at
+19 mph): z 660 187 calls, 1.17M triangles (off 187, 1.19M); z 420 144 calls, 0.58M (off 143, 0.57M). The
+four places on the phone's screen (High, 844 x 390, z 120 forest, 496 meadow, 1040 mountain, 1558 stream,
+13 to 16 mph): the pale tread reads at a glance in all four, the band lines both shoulders with ferns or
+grass and nothing stands on the tread.
+
+Still not checked: whether it feels faster on the phone.
 
 ## The screenshots (844 x 390, High, chase camera at 19 mph on the HUD, two friends ahead)
 

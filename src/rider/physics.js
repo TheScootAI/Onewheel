@@ -32,7 +32,7 @@
 // or slow the throttle you just go down hard"). `consequence` false (main.js ?consequence=0) turns it
 // all off, and the ride is as it was. All of it is for an UNPREPARED hit (a 'knock': no timed bonk).
 //   * the knock: SCRUB per metre of height as always, and above V_KNOCK (15 mph) KNOCK_FAST more per
-//     metre of height per m/s over it (an 18 cm rock: 13% at 15 mph, 27% at 20, 40% at 25; nothing
+//     metre of height per m/s over it (an 18 cm rock: 13% at 15 mph, 27% at 20, 42% at 25; nothing
 //     changes at or below 15). A glancing hit (`side`, below) pays only the base scrub.
 //   * the wobble: above V_KNOCK a knock rocks the board (wobbleRoll, a damped roll of the deck and the
 //     rider, WOB_HZ, gone in about half a second) and kicks the heading off the line (WOB_KICK, away
