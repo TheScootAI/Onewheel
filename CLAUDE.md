@@ -155,18 +155,15 @@ edits to code the tests cover. A hook failure message is real: fix it, don't wor
   - **The camera stays calm in a wipe-out** ("when I fall the camera does a lot of jiggling.
     It should not"): no shake while `sim.crashed`, and the arm hangs from a point that drifts
     after the body (`FALL_FOLLOW` in `camera.js`; `docs/measurements.md`).
-  - **Speed, battery and distance are in the top left corner.** On a phone the left thumb
-    covers the bottom left. The frame-rate readout moved to the top right to make room.
+  - **Speed, battery and distance are in the top left corner** (the left thumb covers the
+    bottom left); the frame-rate readout is top right.
     Under them, `#top`: "TOP 26.0 mph · BEST 27.4" (the owner: "we should record your
     top speed in the upper left"): this ride's top (the largest |v| while riding, on the ground
     and not crashed; it starts again when Ride is tapped on the title screen, not on a respawn,
     `hud.newRide()`) and the best ever, kept in `tf-top-speed` (m/s); a new best is toasted ("New top speed 26.0 mph"). Toast rules
     and layout checks: `docs/features/speed.md`.
   - **Friends, not a race.** Up to two riders come along ("we are friends on an adventure
-    ride together"): they lead a little ahead by preference but let you pass ("if I send it and get in front for a bit that is fine"), follow you a few metres behind for about ten seconds, then drift gently back in front; they wait when you stop, come back to
-    you when you fall, fall off now and then themselves, and if you do not wait they get
-    up, catch up and take the front again ("the closest to a race we get"). No timer, no
-    positions, no score. Picked on the title screen's Friends step (Solo = none).
+    ride together"): they lead a little ahead but let you pass ("if I send it and get in front for a bit that is fine"), follow a few metres behind for ten seconds, then drift back in front; they wait when you stop, come back when you fall, fall off now and then, and if you do not wait they catch up and take the front again ("the closest to a race we get"). No timer, positions or score. Picked on the Friends step (Solo = none).
 - The owner plays on a phone held sideways (about 844 x 390 CSS px). The game now defaults to **High** everywhere, a phone included
   ("default to high quality not low", 2026-11-29): `pickQuality` falls back to High, and the saved
   preset key is `tf-quality-v2` so an older save of Low is dropped (a pick made from now on is
@@ -180,7 +177,7 @@ edits to code the tests cover. A hook failure message is real: fix it, don't wor
   ring/silent switch needs `navigator.audioSession.type = 'playback'` (or a silent looping `<audio>`);
   and the mix was far too quiet (-28 dBFS riding, -47 standing still): `LEVEL` in `audio.js`. The
   owner then said "the voices need to be louder": `VOICE_RMS` 0.11 / `VOICE_PEAK` 0.41, and the riding bed
-  ducks to `DUCK` 0.4 under a spoken line. **There is no sound on / off
+  ducks to `DUCK` 0.4 under a spoken line. Later: "sound is not working from the start, i have to go in and adjust the sound to get it to work" (a controller ride start is no gesture: `sound.start()` on the first tap anywhere). **There is no sound on / off
   control** (the owner asked for it removed, 2026-11-29: the Sound button and the M key are
   gone, and an old saved `tf-mute` is ignored). If the owner still hears nothing, ask where
   they are playing (Claude app, Safari, home-screen icon) and about the phone's volume and
@@ -205,12 +202,11 @@ edits to code the tests cover. A hook failure message is real: fix it, don't wor
 - **Control modes** (the owner: "add a simple control mode. You just go 13 mph and all you do is turn and jump. It is called Redwood (Easy) Mode. Current controls are Skyline (Advanced) mode"). `src/controls.js` `redwoodThrottle(v, target)` holds the speed; `main.js` `drive()` swaps it in for the sticks' throttle (Skyline passes `input` through). Picked in the title screen's settings step, kept in `tf-controls` (`?controls=redwood`); a new game defaults to Redwood (the owner: "Default a new game to Redwood controls"), a saved pick wins. **Speed picker** (the owner: "For redwood mode have a speed selection on the left. 10.15.20 mph speeds to select"; "10 mph in bottom and 20 on top and stop button at bottom"): `#speedPick`, 20 / 15 / 10 / STOP, keys 1 2 3 and 0, kept in `tf-redwood-mph` (`?mph=`); 13 mph until one is picked. `tests/redwood.test.mjs`; details (parse only a value that exists: `Number(null)` is Stop): `docs/features/controls.md`.
 - **Pause / back to the menu** (the owner: "how can I get back to home screen/settings?": a phone had no way). Keyboard P or Esc, gamepad Start, and on touch screens `#pauseBtn` (top right, 48 px, riding only). `pause()` brings the title screen back on its last step with Resume on every step; every step works there (a detail change reloads).
 - **Goofy riders** (the owner: "have Trooper and Ranger ride goofy"): right foot forward. `GOOFY` in `rider/rider.js` lists them; the pose solver mirrors the board state and reflects the joints. Add an id to `GOOFY` to make a rider goofy. Details: `docs/features/goofy.md`.
-- **Full screen.** iPhone Safari has no fullscreen API, and in landscape its bars leave a
-  viewport only about 874 x 292 CSS px. The page is an installable web app
-  (`public/manifest.webmanifest`, `apple-*` meta tags, icons from `tools/make_icons.mjs`):
-  opened from the home screen it has no browser bars. The title screen shows a hint for
-  that on iPhone and a Full screen button where the API exists, and must fit 292 px of
-  height (`@media (max-height: 340px)` drops the control help).
+- **Full screen.** iPhone Safari has no fullscreen API; in landscape its bars leave about
+  874 x 292 CSS px. The page is an installable web app (`public/manifest.webmanifest`, `apple-*`
+  meta tags, icons from `tools/make_icons.mjs`): from the home screen it has no bars. The title
+  screen hints at that on iPhone, has a Full screen button where the API exists, and must fit
+  292 px of height (`@media (max-height: 340px)` drops the control help).
 - **The trail has to read at a glance.** The owner could not see it when the tread was
   only slightly paler than the forest floor. It is now a pale dirt ribbon with a darker
   shoulder (`terrain.js`), grass keeps 0.4 m clear of the edge (`groundcover.js`) and
@@ -619,7 +615,7 @@ Details: `docs/features/rider-motion.md`.
   and the GitHub page died on a phone. `texturesReady()` waits as long as files are arriving and
   fails only when `downloads.idle` is true and something is missing. Test loading changes with a
   throttled connection (CDP `Network.emulateNetworkConditions`), not just on localhost.
-- three r187: `PCFSoftShadowMap` is deprecated (use `PCFShadowMap`); use `THREE.Timer`, not `THREE.Clock`.
+- three r187: use `PCFShadowMap` (not `PCFSoftShadowMap`) and `THREE.Timer` (not `Clock`).
 - More (ez-tree's imports and leaf PNGs, Node's `fetch`, asset hosts, `playwright`, terrain arrays, `prune()`): `docs/gotchas.md`.
 - Instanced meshes manage their own culled `count` (`frustumCulled = false`): `docs/gotchas.md`, `tools/cullcheck.cjs`.
 - Title-screen picks are bound by their data attribute only (`button[data-q]`, `[data-r]`, `[data-f]`, ...): bound to

@@ -553,10 +553,14 @@ async function boot() {
   prefetchRiders();
   // Browsers hold sound back until a tap or a key press, and iOS parks it again whenever the
   // page is hidden: every gesture gives it another chance (see audio.js).
-  for (const ev of ['pointerup', 'touchend', 'click', 'keydown']) window.addEventListener(ev, () => sound.unlock(), true);
+  // The first gesture anywhere (a chip on the title screen counts) builds and wakes the audio context, so a
+  // ride started by a controller button (not a gesture to a browser) finds sound already running.
+  for (const ev of ['pointerup', 'touchend', 'click', 'keydown']) window.addEventListener(ev, () => (sound.ctx ? sound.unlock() : sound.start()), true);
   const post = params.has('nopost') ? null : new Post(renderer, scene, camera, quality);
 
   const auto = { on: params.has('auto') };
+  let soundWait = 0;
+  let soundHinted = false;
   let state = 'menu'; // 'menu' | 'riding' | 'paused' | 'workshop' | 'over' (the Ride over screen, after the ambulance)
   let workshopPrebuild = 'waiting'; // the Workshop's idle build: 'waiting' | 'running' | 'held' (riding) | 'done'
   let respawnTimer = -1; // seconds until an automatic reset after a wipe-out
@@ -1338,7 +1342,14 @@ async function boot() {
     }
     present(simDt, restream); // (a changed view offset culls afresh: the culled sets only watch the camera move and turn)
     restream = false;
-    sound.update(sim, simDt);
+    if (state !== 'menu') sound.update(sim, simDt); // (the context may be awake in the menu already: the idling backdrop board stays silent)
+    // sound the browser is still holding back (a ride begun by a controller button, no tap yet): say so once
+    if (state === 'riding' && sound.ctx && sound.ctx.state !== 'running' && !sound.paused) {
+      if ((soundWait += simDt) > 2 && !soundHinted) {
+        soundHinted = true;
+        hud.toast('No sound yet: tap the screen or press a key once', 3600);
+      }
+    } else soundWait = 0;
     siren();
   }
 
