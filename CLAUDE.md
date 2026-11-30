@@ -299,6 +299,7 @@ src/
   workshop.js        the Workshop screen: its own scene (bench, pegboard, lamp, the board at rest) and the colour panel
   downloads.js       watches three's default loading manager: file counter, failed URLs
   adapt.js           load shedding when the GPU cannot hold the preset (no three.js; tested)
+  speedblur.js       speed edge blur strength (no three.js; tested; shader in post.js)
   util.js            math, seeded noise, CellCache, deepestOverlap (no three.js)
   world/
     land.js          THE world: trail curve, height field, biome fields, places, berms, pump tracks and their circuits, steeps, signs, landmarks. Pure functions.
@@ -342,7 +343,7 @@ tests/
   docs.test.mjs fauna.test.mjs greatlake.test.mjs input.test.mjs jump.test.mjs
   landmarks.test.mjs longsteep.test.mjs menuflow.test.mjs mountain.test.mjs passersby.test.mjs physics.test.mjs riderload.test.mjs
   places.test.mjs ragdoll.test.mjs redwood.test.mjs sidewinder-course.test.mjs sidewinder.test.mjs
-  signs.test.mjs skills.test.mjs steepdrop.test.mjs timeofday.test.mjs tools.test.mjs world.test.mjs
+  signs.test.mjs skills.test.mjs speedblur.test.mjs steepdrop.test.mjs timeofday.test.mjs tools.test.mjs world.test.mjs
 tools/
   testsum.mjs                 the tests, a few lines out (failing files, names, first error)
   where.mjs                   count, spacing and first positions of a trail feature
@@ -487,10 +488,10 @@ depth pass. Measure with `tools/popmeter.cjs`, day AND sunset, Low AND High. Det
 `docs/features/pop-in.md`.
 
 **Sharpness is the last thing given up.** When frames are slow, `adapt.js` walks down a
-ladder: a little resolution (to 85%), then light shafts, bloom and anti-aliasing one at a
-time (`Post.setShed`), then resolution to a floor of 70%; it climbs back when frames are
-fast, and the rung is remembered per preset. The readout shows the rung (`high -5`).
-`tests/adapt.test.mjs` pins the order. History: `docs/rules.md`.
+ladder: the speed edge blur, a little resolution (85%), then shafts, bloom and anti-aliasing
+(`Post.setShed`), then resolution to a floor of 70%; it climbs back when frames are fast, and
+the rung is remembered per preset (the readout shows it, `high -5`). `tests/adapt.test.mjs`
+pins the order. History: `docs/rules.md`.
 
 **Presets need a reload.** `quality.js` values size instance buffers, render targets and
 shader text at boot. Switching preset reloads the page by design.
