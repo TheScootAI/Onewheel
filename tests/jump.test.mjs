@@ -6,10 +6,11 @@
 // it 0.08 s). Numbers here are the tune that shipped; retune physics.js / land.js and these together.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BoardSim, V_HOP, JUMP_EARLY, BONK_LATE, LIP_LATE, PRELOAD_TAP, PRELOAD_TIME, PRELOAD_GAIN, BOOST_WINDOW, UP_MAX, G, LAND_PULL, LAND_PULL_MIN, LAND_PULL_BEFORE, LAND_PULL_AFTER, LAND_EXTRA_MAX, LAND_READY, landAngle, LAND_ANGLE_MIN, LAND_ANGLE_MAX } from '../src/rider/physics.js';
+import { BoardSim, V_KNOCK, V_PUSHBACK, SW_CRASH, NEAR_COOL, V_HOP, JUMP_EARLY, BONK_LATE, LIP_LATE, PRELOAD_TAP, PRELOAD_TIME, PRELOAD_GAIN, BOOST_WINDOW, UP_MAX, G, LAND_PULL, LAND_PULL_MIN, LAND_PULL_BEFORE, LAND_PULL_AFTER, LAND_EXTRA_MAX, LAND_READY, landAngle, LAND_ANGLE_MIN, LAND_ANGLE_MAX } from '../src/rider/physics.js';
 import { groundHeight, nearestTrail, obstacleAt, trailDrops, trailSteepDrops, trailObstacles, trailX, TRAIL_HALF_WIDTH } from '../src/world/land.js';
-import { autopilotSteer, autopilotThrottle, cruise, hitObstacle, ride, DT } from './helpers.mjs';
+import { autopilotSteer, autopilotThrottle, cruise, hitObstacle, ride, DT, MPH } from './helpers.mjs';
 import { redwoodInput } from '../src/controls.js';
+import { Buddy } from '../src/rider/buddy.js';
 
 const OBSTACLES = trailObstacles(0, 3000);
 const bigRock = OBSTACLES.find((o) => o.type === 'rock' && o.h > 0.15);
@@ -58,12 +59,13 @@ test('a jump on plain ground is a small hop', () => {
 });
 
 test('riding over a rock without jumping knocks speed off but never crashes', () => {
-  for (const speed of [4, 7, 10]) {
+  // (above 15 mph a knock costs more: physics.js "Consequence"; 10 m/s is 22 mph, and a dead-centre hit is no speed wobble)
+  for (const [speed, lo] of [[4, 0.8], [7, 0.75], [10, 0.6]]) {
     const r = hitObstacle(bigRock, speed, null);
     assert.ok(r.bonked, 'the rider felt it');
     assert.equal(r.sim.crashed, false);
     assert.equal(r.up, 0, 'no jump happened');
-    assert.ok(r.vAfter < r.vBefore * 0.93 && r.vAfter > r.vBefore * 0.8, `${r.vBefore.toFixed(1)} -> ${r.vAfter.toFixed(1)} m/s`);
+    assert.ok(r.vAfter < r.vBefore * 0.93 && r.vAfter > r.vBefore * lo, `${r.vBefore.toFixed(1)} -> ${r.vAfter.toFixed(1)} m/s`);
   }
 });
 
@@ -271,11 +273,201 @@ test('a release that waits for a rock that never comes, with the board in the ai
   assert.equal(sim.charge, 0);
 });
 
+// --- Consequence (physics.js header; the owner: "That is better and i think 7 is worth a shot", then "Hitting a
+// rock on the side after 22mph would send you wobbling and if you don't release or slow the throttle you just
+// go down hard"). Knocks are met directly (sim._meet) on a made-up rock lying along the trail, so the speed,
+// height and where across it the wheel meets it are exact.
+const FLAT = 2617; // a level, straight stretch of forest trail
+function knockAt(mph, h, offFrac, { consequence = true, sw = 1, prepared = false } = {}) {
+  const sim = new BoardSim([], FLAT);
+  sim.obstacles = false;
+  sim.consequence = consequence;
+  if (sw < 0) sim.yaw += Math.PI;
+  sim.v = (sw * mph) / MPH;
+  sim.travelSign = sw;
+  const cs = Math.cos(sim.yaw);
+  const sn = Math.sin(sim.yaw);
+  const b = 0.3;
+  // centred `offFrac` of its half-width toward board +X, its long axis along the heading
+  const ob = { type: 'rock', x: sim.x + cs * offFrac * b, z: sim.z - sn * offFrac * b, a: 0.28, b, sin: sn, cos: cs, h, variant: 0.3 };
+  if (prepared) sim.jumpWait = 0.05;
+  const v0 = sim.v;
+  sim._meet(ob, true);
+  return { sim, loss: 1 - sim.v / v0 };
+}
+/** Ride on from a knock for `seconds` along the trail; `thr(t)` is the lean toward the way of travel. */
+function rideOn(sim, seconds, thr) {
+  const sw = sim.travelSign;
+  const r = { crashedAt: null, maxRoll: 0, rollLate: 0, maxWobble: 0, savedAt: null };
+  sim.onWobble = (p) => p === 'saved' && r.savedAt === null && (r.savedAt = t);
+  let t = 0;
+  for (; t < seconds; t += DT) {
+    // (switch: steer for the trail as if forward, with the heading turned round)
+    const steer = sw > 0 ? autopilotSteer(sim) : 0;
+    sim.step(DT, { thr: sw * thr(t), steer, jump: false, kick: 0 });
+    r.maxRoll = Math.max(r.maxRoll, Math.abs(sim.wobbleRoll));
+    if (t > 0.6) r.rollLate = Math.max(r.rollLate, Math.abs(sim.wobbleRoll));
+    r.maxWobble = Math.max(r.maxWobble, sim.speedWobble);
+    if (sim.crashed) {
+      r.crashedAt = t;
+      break;
+    }
+  }
+  return r;
+}
+
+test('a knock at or below 15 mph is exactly what it was; above, it costs more the faster and the taller', () => {
+  for (const h of [0.1, 0.14, 0.18])
+    for (const mph of [8, 12, 15]) {
+      const on = knockAt(mph, h, 0);
+      const off = knockAt(mph, h, 0, { consequence: false });
+      assert.equal(on.loss, off.loss, `${h} m at ${mph} mph`);
+      assert.equal(on.sim.wob, 0, 'no wobble');
+      assert.equal(on.sim.yaw, new BoardSim([], FLAT).yaw, 'no kick');
+    }
+  assert.ok(V_KNOCK * MPH > 14.9 && V_KNOCK * MPH < 15.1);
+  const tall20 = knockAt(20, 0.18, 0).loss;
+  assert.ok(tall20 > 0.25 && tall20 < 0.3, `18 cm at 20 mph: ${(tall20 * 100).toFixed(0)}%`);
+  assert.ok(knockAt(20, 0.1, 0).loss < 0.17, 'a low rock or a root costs less');
+  assert.ok(knockAt(18, 0.14, 0).loss > knockAt(16, 0.14, 0).loss);
+  assert.ok(knockAt(25, 0.18, 0).loss <= 0.45, 'capped');
+  // a glancing hit pays only the base scrub
+  assert.equal(knockAt(20, 0.18, 0.6).loss, knockAt(20, 0.18, 0.6, { consequence: false }).loss);
+});
+
+test('above 15 mph a knock rocks the board for about half a second and never throws the rider by itself', () => {
+  const { sim } = knockAt(20, 0.18, 0.2);
+  const yaw0 = new BoardSim([], FLAT).yaw;
+  assert.ok(Math.abs(sim.yaw - yaw0) > 0.02, 'the heading is knocked off the line');
+  const r = rideOn(sim, 3, () => 0.3);
+  assert.equal(r.crashedAt, null);
+  assert.ok(r.maxRoll > 0.08, `rocks ${r.maxRoll.toFixed(3)} rad`);
+  assert.ok(r.rollLate < 0.01, `and has died away after 0.6 s (${r.rollLate.toFixed(4)})`);
+  assert.equal(sim.swA, 0, 'a centre hit is no speed wobble, even at 25 mph');
+  assert.equal(knockAt(25, 0.18, 0).sim.swA, 0);
+});
+
+test('a speed wobble: only from a glancing hit above 22 mph; hold the throttle and you go down hard, ease off and it dies away', () => {
+  assert.equal(knockAt(21.5, 0.18, 0.6).sim.swA, 0, 'under 22 mph: none');
+  assert.equal(knockAt(24, 0.18, 0.1).sim.swA, 0, 'near the middle: none');
+  for (const sw of [1, -1]) {
+    const held = knockAt(24, 0.16, 0.6, { sw });
+    assert.ok(held.sim.swA > 0, 'a glancing hit at 24 mph starts one');
+    const h = rideOn(held.sim, 4, () => 0.8);
+    assert.equal(held.sim.crashCause, 'wobble', `held on (${sw > 0 ? 'forward' : 'switch'})`);
+    assert.ok(h.crashedAt > 1.55 && h.crashedAt < 2.35, `down after ${h.crashedAt.toFixed(2)} s`);
+    assert.ok(h.maxWobble > 0.9);
+    const eased = knockAt(24, 0.16, 0.6, { sw });
+    const e = rideOn(eased.sim, 4, (t) => (t < 0.7 ? 0.8 : 0.1));
+    assert.equal(e.crashedAt, null, 'eased off at 0.7 s: saved');
+    assert.ok(e.savedAt > 0.69 && e.savedAt < 0.75);
+    assert.equal(eased.sim.swA, 0);
+    assert.equal(eased.sim.speedWobble, 0);
+  }
+  // never sooner than about 1.6 s, however fast and however tall the rock: time to ease off
+  for (const [mph, h] of [[29, 0.18], [26, 0.18], [22.5, 0.1]]) {
+    const k = knockAt(mph, h, 0.6);
+    const r = rideOn(k.sim, 4, () => 0.8);
+    assert.equal(k.sim.crashCause, 'wobble');
+    assert.ok(r.crashedAt > 1.55 && r.crashedAt < 2.35, `${h} m at ${mph} mph: down after ${r.crashedAt.toFixed(2)} s`);
+  }
+  // easing off at once, or a timed bonk, and nothing happens at all
+  assert.equal(rideOn(knockAt(26, 0.18, 0.7).sim, 3, () => 0).crashedAt, null);
+  const bonk = knockAt(26, 0.18, 0.7, { prepared: true }).sim;
+  assert.equal(bonk.swA, 0, 'a prepared bonk has no wobble');
+  assert.equal(bonk.wob, 0);
+  assert.ok(!bonk.grounded, 'it bonked');
+  // the friends never have one (they float over rocks and roots, and could not start one anyway), and ?consequence=0 none at all
+  const buddy = new Buddy(0);
+  assert.equal(buddy.sim.obstacles, false);
+  assert.equal(buddy.sim.wobbleFalls, false);
+  const friend = new BoardSim([], FLAT);
+  friend.wobbleFalls = false;
+  friend.v = 11;
+  friend._meet({ type: 'rock', x: friend.x + 0.2, z: friend.z, a: 0.28, b: 0.3, sin: 0, cos: 1, h: 0.18, variant: 0.3 }, true);
+  assert.equal(friend.swA, 0);
+  assert.equal(knockAt(26, 0.18, 0.7, { consequence: false }).sim.swA, 0);
+  assert.equal(SW_CRASH, 0.6);
+});
+
+test('a near miss: a solid passing within 0.9 m above 12 mph, once per pass and then not for a while', () => {
+  // two made-up trunks beside a straight: 1 m and 1.4 m off the centre line (radius 0.25: 0.75 m and 1.15 m from the board)
+  const trunks = [FLAT + 30, 0.25, 1.0, FLAT + 33, 0.25, 1.4, FLAT + 40, 0.25, -1.0, FLAT + 95, 0.25, -1.0];
+  const forest = {
+    kind: 'tree',
+    collide(x, z, radius, out) {
+      let hit = null;
+      for (let i = 0; i < trunks.length; i += 3) {
+        const tz = trunks[i];
+        const tx = trailX(tz) + trunks[i + 2];
+        const d = Math.hypot(x - tx, z - tz);
+        const rr = trunks[i + 1] + radius;
+        if (d < rr && (!hit || rr - d > hit.depth)) hit = Object.assign(out, { nx: (x - tx) / d, nz: (z - tz) / d, depth: rr - d });
+      }
+      return hit;
+    },
+  };
+  const run = (speed) => {
+    const sim = new BoardSim([forest], FLAT);
+    sim.obstacles = false;
+    const fired = [];
+    sim.onNearMiss = (v, side) => fired.push({ z: sim.z, v, side });
+    sim.v = speed;
+    for (let t = 0; t < 20 && sim.z < FLAT + 110; t += DT) sim.step(DT, { thr: cruise(speed)(sim), steer: autopilotSteer(sim), jump: false, kick: 0 });
+    assert.equal(sim.crashed, false);
+    return fired;
+  };
+  const fast = run(9);
+  // the first (1 m off, on the left: +x is the left of travel down +z) fires as it comes abeam; the one 1.4 m off
+  // does not count, the one at 40 is inside the cooldown, the one at 95 (more than NEAR_COOL later) fires again
+  assert.equal(fast.length, 2, JSON.stringify(fast));
+  assert.ok(Math.abs(fast[0].z - (FLAT + 30)) < 0.6, `abeam: ${fast[0].z.toFixed(2)}`);
+  assert.equal(fast[0].side, 1);
+  assert.equal(fast[1].side, -1);
+  assert.ok((fast[1].z - fast[0].z) / fast[0].v > NEAR_COOL);
+  assert.equal(run(5).length, 0, 'not at 11 mph');
+});
+
+// The long ride (no trees in plain Node: those are the browser's; tools in docs/features/speed-feel.md):
+// Redwood 20 and Skyline held at 22 over the real trail, every rock and root ridden into unprepared.
+// Before consequence: no falls at all. Now: still none (a tier-1 wobble never throws a steady rider),
+// nobody leaves the tread by more than half a metre after a knock, and Redwood never meets a speed wobble.
+function longRide(z1, mph, redwood) {
+  const sim = new BoardSim([], 0);
+  const st = { falls: 0, wobbles: 0, knocks: 0, off: 0, t: 0 };
+  let knockT = -9;
+  sim.onBonk = () => ((knockT = st.t), st.knocks++);
+  sim.onWobble = (p) => p === 'start' && st.wobbles++;
+  const easy = { thr: 0, steer: 0, jump: false, kick: 0 };
+  const target = mph / MPH;
+  while (sim.z < z1 && st.t < 6000) {
+    const steer = autopilotSteer(sim);
+    const input = redwood ? redwoodInput(easy, { thr: 0, steer, jump: false, kick: 0 }, sim.v, target) : { thr: autopilotThrottle(sim, cruise(target)(sim)), steer, jump: false, kick: 0 };
+    sim.step(DT, input);
+    st.t += DT;
+    if (st.t - knockT < 2) st.off = Math.max(st.off, Math.abs(nearestTrail(sim.x, sim.z, {}).d));
+    if (sim.crashed) {
+      st.falls++;
+      sim.respawn();
+    }
+  }
+  return st;
+}
+test('the long ride: a steady rider at Redwood 20 or Skyline 22 does not fall to the knocks', () => {
+  for (const [mph, redwood] of [[20, true], [22, false]]) {
+    const st = longRide(31200, mph, redwood);
+    assert.ok(st.knocks > 400, `${st.knocks} knocks`);
+    assert.ok(st.falls <= 1, `${st.falls} falls at ${mph} mph`);
+    assert.ok(st.off < 0.8, `off the centre line ${st.off.toFixed(2)} m after a knock (the tread is 0.8 m either side)`);
+    if (redwood) assert.equal(st.wobbles, 0, 'Redwood never meets a speed wobble');
+  }
+});
+
 // ---- pulling back on the speed stick sticks a hard landing (physics.js "Jumping": LAND_PULL) ----
 // A board thrown straight up from the tread at `up` m/s comes back down at about that speed, so
 // the impact is the one under test; `pull(t)` (t = seconds from touchdown) is the stick's kick.
 const CRASH = 6.2;
-function landing(up, { pull = () => 0, thr = 0, sw = 1, ready = 0 } = {}) {
+function landing(up, { pull = () => 0, thr = 0, sw = 1, ready = 0, before = null } = {}) {
   const run = (T) => {
     const sim = new BoardSim([], 100);
     sim.obstacles = false;
@@ -285,6 +477,7 @@ function landing(up, { pull = () => 0, thr = 0, sw = 1, ready = 0 } = {}) {
     sim.fy = sim.groundY + 0.05;
     sim.fvy = up;
     sim.ready = ready;
+    if (before) before(sim); // (e.g. a knock just before the board left the ground)
     const r = { sim, impact: 0, touch: null, stuck: 0, vBefore: 0, vAfter: 0 };
     sim.onLand = (i) => ((r.impact = i), (r.touch = t), (r.vAfter = null));
     sim.onStick = () => r.stuck++;
@@ -488,6 +681,7 @@ test('ordinary riding never lands crooked: Redwood at 20 mph and Skyline at 25, 
   for (const mode of ['redwood', 'skyline']) {
     const target = (mode === 'redwood' ? 20 : 25) * 0.44704;
     const sim = new BoardSim([], 0);
+    sim.wobbleFalls = false; // (its taps sometimes meet the rock still held: a knock, and at 25 mph a glancing one is a speed wobble, physics.js "Consequence"; landings are what this tests)
     const easy = { thr: 0, steer: 0, jump: false, kick: 0 };
     let worst = 0;
     let lands = 0;
@@ -507,4 +701,32 @@ test('ordinary riding never lands crooked: Redwood at 20 mph and Skyline at 25, 
     assert.ok(lands > 50, `${mode}: ${lands} landings`);
     assert.ok(worst < 0.65, `${mode}: the worst landing used ${(worst * 100).toFixed(0)}% of its angle limit`);
   }
+});
+
+// ---- consequence with the landing rules (the pull-back and the crooked-landing bail) ----
+test('a knock or a speed wobble never makes a crooked landing, and a hard landing after a knock can still be stuck', () => {
+  // a glancing rock at 24 mph starts a speed wobble and kicks the heading; a hop straight after it, the
+  // throttle eased: the path turned with the nose, so it lands straight and the wobble dies away
+  for (const ease of [true, false]) {
+    const { sim } = knockAt(24, 0.16, 0.6);
+    assert.ok(sim.swA > 0);
+    assert.equal(sim.moveYaw, sim.yaw, 'the kick turns the path with the nose');
+    let worst = 0;
+    sim.onLand = () => (worst = Math.max(worst, sim.slip / landAngle(Math.abs(sim.v))));
+    // (steering for the trail on the ground only: nothing past the takeoff carve in the air)
+    for (let t = 0; t < 3 && !sim.crashed; t += DT) sim.step(DT, { thr: ease ? 0 : 0.8, steer: sim.grounded ? autopilotSteer(sim) : sim.steer0, jump: t > 0.02 && t < 0.1, kick: 0 });
+    assert.ok(worst < 0.3, `the landing used ${(worst * 100).toFixed(0)}% of its angle limit`);
+    if (ease) assert.equal(sim.crashed, false, `eased: ${sim.crashCause}`);
+    else assert.equal(sim.crashCause, 'wobble', 'held: the wobble throws the rider, not the landing');
+  }
+  // a knock at 20 mph just before a hard landing: it still crashes plain, and a full pull still sticks it
+  const knock = (sim) => {
+    const cs = Math.cos(sim.yaw), sn = Math.sin(sim.yaw);
+    sim.v = 9;
+    sim._meet({ type: 'rock', x: sim.x + cs * 0.05, z: sim.z - sn * 0.05, a: 0.28, b: 0.3, sin: sn, cos: cs, h: 0.18, variant: 0.3 }, true);
+  };
+  assert.equal(landing(6.8, { before: knock }).sim.crashCause, 'landing');
+  const pulled = landing(6.8, { before: knock, pull: FULL(-0.2, 0.05) });
+  assert.equal(pulled.sim.crashed, false, `pulled: ${pulled.sim.crashCause}`);
+  assert.equal(pulled.stuck, 1);
 });

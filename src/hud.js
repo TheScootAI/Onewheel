@@ -158,7 +158,10 @@ export class Hud {
     let warn = '';
     let bad = false;
     if (sim.crashed) {
-      warn = { nosedive: 'Nosedive — you out-leaned the motor', tree: 'Tree.', rock: 'Clipped an obstacle', landing: 'Hard landing', sideways: 'Landed sideways', water: 'Splash!', cabin: 'Somebody lives there', sign: 'That sign was the warning', landmark: 'That was built to last', brush: 'Swallowed by the bushes' }[sim.crashCause] || 'Wipe-out';
+      warn = { nosedive: 'Nosedive — you out-leaned the motor', tree: 'Tree.', rock: 'Clipped an obstacle', landing: 'Hard landing', sideways: 'Landed sideways', water: 'Splash!', cabin: 'Somebody lives there', sign: 'That sign was the warning', landmark: 'That was built to last', brush: 'Swallowed by the bushes', wobble: 'Speed wobble — you held it on' }[sim.crashCause] || 'Wipe-out';
+      bad = true;
+    } else if (sim.speedWobble > 0) {
+      warn = 'Wobble: ease off!'; // (a glancing rock above 22 mph: physics.js "Consequence")
       bad = true;
     } else if (sim.overload > 0.35 || sim.haptic > 0.5) {
       warn = 'Ease off — nosedive risk';

@@ -21,7 +21,7 @@ export class Friends {
     this.colliders = colliders;
     this.onFall = null; // (name, sim, cause, slot index)
     this.slots = [0, 1].map((i) => {
-      const slot = { name: '', buddy: new Buddy(i, colliders), board: makeBoard(), rider: new Rider({ jacket: JACKETS[i] }) };
+      const slot = { name: '', buddy: new Buddy(i, colliders), board: makeBoard(), rider: new Rider({ jacket: JACKETS[i], seed: 7 + i * 6 }) };
       slot.board.visible = slot.rider.root.visible = false;
       // a friend's board is small on screen and sits in its rider's shadow: eleven shadow draws saved each
       slot.board.traverse((o) => (o.castShadow = false));

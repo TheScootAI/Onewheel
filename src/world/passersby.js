@@ -72,6 +72,8 @@ export const KINDS = {
   ranger: { weight: 0, speed: [0, 0], group: [1, 1], gap: [0, 0], modes: ['post'], lane: 2.0, latV: 0.8, accel: 1, brake: 3, grip: null, label: 'Park ranger' }, // (not 'Ranger': that is a rider)
 };
 export const KIND_NAMES = Object.keys(KINDS);
+export const PASSER_SPEAK_CHANCE = 0.25; // of encounters, the people in them say something as they pass (the owner: "No need for everyone who we pass to say something")
+export const PASSER_GAP = 25; // s of riding at least between two different encounters' greetings (a bell is not a greeting)
 export const P_KAREN = 0.25; // of hiker groups, led by one who will tell you off
 
 // Standing by the trail: rangers ("Hey! You can't ride that here!") and now and then a hiker
@@ -314,6 +316,8 @@ export class Passersby {
     this.events = []; // what happened this step: { type: 'cue', kind, sound, text, x, z, closing, label }
     this.timer = this._next();
     this.time = 0;
+    this.srng = makeRng(((opts.seed ?? 0x51ed) ^ 0x5a1d) >>> 0 || 1); // which encounters speak (its own stream: nothing else moves)
+    this.lastSpoke = -Infinity; // when the last encounter that spoke began to
     this.enabled = true; // the director (the encounters that come and go)
     this.postsOn = opts.posts ?? true; // the people standing by the trail (postAt)
     this.postAlive = new Set(); // cells whose post is set up now
@@ -482,7 +486,8 @@ export class Passersby {
     const n = mode === 'post' ? 1 : opts.count ?? Math.round(this._pick([K.group[0] - 0.49, K.group[1] + 0.49]));
     const side = post ? post.side : (mode === 'ahead' ? -1 : 1) * pdir; // the player's left (+x heading +s), or right for a group being caught
     const lane = post ? Math.abs(post.d) : mode === 'post' ? (POST_LANE[0] + POST_LANE[1]) / 2 : mode === 'overtake' ? Math.max(K.lane, 1.9) : K.lane; // (an overtaker goes round the player: wide enough to clear them)
-    const e = { id: NEXT_ID++, kind, mode, side, pdir, lane, post, truck: null, members: [] };
+    const speak = opts.speak ?? this.srng() < PASSER_SPEAK_CHANCE;
+    const e = { id: NEXT_ID++, speak, forced: opts.speak === true, spoken: false, kind, mode, side, pdir, lane, post, truck: null, members: [] };
     const v0 = mode === 'post' ? 0 : this._pick(K.speed);
     const karen = kind === 'hiker' && (mode === 'post' || (opts.karen ?? this.rng() < P_KAREN));
     // a ranger's truck, parked on the shoulder
@@ -815,11 +820,20 @@ export class Passersby {
 
   _cue(a, pl, R) {
     const K = KINDS[a.kind];
+    const sound0 = a.kind === 'kids' && a.index % 2;
+    // only some encounters greet, and not two within PASSER_GAP; the rest ride by quietly (a kid's bell still rings)
+    const e = a.enc;
+    if (!e.spoken && e.speak && (e.forced || this.time - this.lastSpoke >= PASSER_GAP)) {
+      e.spoken = true;
+      this.lastSpoke = this.time;
+    }
+    if (!e.spoken && !sound0) return;
+    const quiet = !e.spoken;
     const mode = LINES[a.kind][a.mode] ? a.mode : 'oncoming'; // the list the line comes from (and its recording)
     const lines = LINES[a.kind][mode];
-    const sound = a.kind === 'onewheel' ? (this.rng() < 0.5 ? 'whoop' : 'yeehaw') : a.kind === 'kids' ? (a.index % 2 ? 'bell' : 'kid') : a.kind === 'biker' ? (a.mode === 'overtake' ? 'call' : 'hey') : 'hey';
-    const variant = a.leader ? Math.floor(this.rng() * lines.length) : -1;
-    const text = a.leader ? lines[variant] : '';
+    const sound = quiet ? 'bell' : a.kind === 'onewheel' ? (this.rng() < 0.5 ? 'whoop' : 'yeehaw') : a.kind === 'kids' ? (a.index % 2 ? 'bell' : 'kid') : a.kind === 'biker' ? (a.mode === 'overtake' ? 'call' : 'hey') : 'hey';
+    const variant = a.leader && !quiet ? Math.floor(this.rng() * lines.length) : -1;
+    const text = a.leader && !quiet ? lines[variant] : '';
     // whose voice: one of the kind's, the same for the whole encounter (from the leader's looks: no extra rng draw)
     const voices = PASSER_VOICE[a.kind];
     const voice = text && voices ? voices[a.look0 % voices.length] : '';
@@ -833,6 +847,6 @@ export class Passersby {
   /** Start an encounter now, `dist` metres of trail from the player (see begin). */
   force(kind, mode = 'oncoming', dist = 60, opts = {}) {
     if (!this._riders.length) return null;
-    return this.begin(kind, mode, dist, this._riders, opts);
+    return this.begin(kind, mode, dist, this._riders, { speak: true, ...opts });
   }
 }

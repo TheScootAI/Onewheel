@@ -410,6 +410,22 @@ export function alongArm(p, a, e, h) {
   return { s: up.t, r: up.r, c: up.c, fore: false };
 }
 
+/**
+ * How much each vertex of `prim` follows the arm bones (upper arm, forearm, hand and fingers,
+ * either side), 0..1 from its skin weights. Use it, not the distance from the arm's axis, to
+ * tell a sleeve from the side of the torso: near the armpit the torso's side panel is as close
+ * to the axis as the sleeve's underside (Rootbeer's tee was painted skin there).
+ */
+export function armWeight(doc, prim) {
+  const names = doc.getRoot().listSkins()[0].listJoints().map((j) => j.getName());
+  const isArm = names.map((n) => /(Left|Right)(Arm|ForeArm|Hand)/.test(n));
+  const J = prim.getAttribute('JOINTS_0').getArray();
+  const W = prim.getAttribute('WEIGHTS_0').getArray();
+  const out = new Float32Array(J.length / 4);
+  for (let i = 0; i < out.length; i++) for (let k = 0; k < 4; k++) if (isArm[J[i * 4 + k]]) out[i] += W[i * 4 + k];
+  return out;
+}
+
 /** A texture as neutral cloth: greyscale, mean brightness `mean` (0..255). Returns raw RGB. */
 export async function neutral(tex, mean) {
   const { data, info } = await sharp(Buffer.from(tex.getImage())).greyscale().raw().toBuffer({ resolveWithObject: true });
@@ -426,8 +442,10 @@ export async function neutral(tex, mean) {
  * space, size S), call texel(x, y, z, offset) with the 3D point it shows. `want(X, Y, Z)`
  * (the three corners' coordinates) skips triangles early. Shared or mirrored UVs mean a
  * texel can be visited from several places on the body: the last call wins.
+ * `attr` (optional, one number per vertex, e.g. `armWeight`) is interpolated too: want gets
+ * the corners' values as a fourth argument, texel the texel's as a fifth.
  */
-export function paintThrough(prim, S, want, texel, slack = 0.02) {
+export function paintThrough(prim, S, want, texel, slack = 0.02, attr = null) {
   const P = prim.getAttribute('POSITION').getArray();
   const uv = prim.getAttribute('TEXCOORD_0').getArray();
   const idx = prim.getIndices().getArray();
@@ -436,7 +454,8 @@ export function paintThrough(prim, S, want, texel, slack = 0.02) {
     const X = v.map((i) => P[i * 3]);
     const Y = v.map((i) => P[i * 3 + 1]);
     const Z = v.map((i) => P[i * 3 + 2]);
-    if (!want(X, Y, Z)) continue;
+    const E = attr ? v.map((i) => attr[i]) : null;
+    if (!want(X, Y, Z, E)) continue;
     const U = v.map((i) => uv[i * 2] * S);
     const V = v.map((i) => uv[i * 2 + 1] * S);
     const den = (V[1] - V[2]) * (U[0] - U[2]) + (U[2] - U[1]) * (V[0] - V[2]);
@@ -447,7 +466,7 @@ export function paintThrough(prim, S, want, texel, slack = 0.02) {
         const b = ((V[2] - V[0]) * (px + 0.5 - U[2]) + (U[0] - U[2]) * (py + 0.5 - V[2])) / den;
         const c = 1 - a - b;
         if (a < -slack || b < -slack || c < -slack || px < 0 || py < 0 || px >= S || py >= S) continue;
-        texel(a * X[0] + b * X[1] + c * X[2], a * Y[0] + b * Y[1] + c * Y[2], a * Z[0] + b * Z[1] + c * Z[2], py * S + px);
+        texel(a * X[0] + b * X[1] + c * X[2], a * Y[0] + b * Y[1] + c * Y[2], a * Z[0] + b * Z[1] + c * Z[2], py * S + px, E && a * E[0] + b * E[1] + c * E[2]);
       }
     }
   }

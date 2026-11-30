@@ -100,3 +100,11 @@ downloaded but their voices (eight sprites, about 0.9 MB, after the title screen
 - Not verified: anything heard, frame rate on a phone. Screenshots: hikers, bikers and kids both
   ways, onewheelers both ways at the moment of passing, a biker below a mountain hairpin, a ranger
   with his truck, a Karen (see the playtest skill, "Trail traffic").
+- **Only some passers-by greet** (the owner: "No need for everyone who we pass to say something."):
+  `PASSER_SPEAK_CHANCE` 0.25 of encounters speak (decided at `begin` from `Passersby.srng`, its own
+  seeded stream, so nothing else moves and the same ride gives the same speakers), never two different
+  encounters within `PASSER_GAP` 25 s of riding, and each person greets once (`a.said`). A quiet
+  encounter makes no cue at all, except a kid's bell. `force()` (debug hook) speaks unless `speak: false`.
+  The rangers' and Karens' scolding shouts are a separate system with their own cooldowns and are
+  unchanged. Measured over a 900 s autopilot ride with an encounter every 4 to 10 s: 10 greetings in
+  84 encounters (12%; before, every encounter greeted). `tests/passersby.test.mjs`.
