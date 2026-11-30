@@ -1497,7 +1497,7 @@ function trailheadNear(z) {
 export const LONG_START = 1000; // no lip before this (the first short one, at 353, is the intro)
 const LONG_LEVEL = 8; // m of level run-up before the lip: friends stand 2.6 and 6.2 m back
 const LONG_LIP_R = 11; // m: the radius the lip rolls over on (its length is grade * this): no air below about 10.7 m/s
-const LONG_OUT = 10; // m of trail of transition at the bottom (a 30 m radius at 0.4)
+const LONG_OUT = 10; // m of trail of transition at the bottom (a 25 m radius at 0.4)
 const LONG_FLAT = 12; // m of level run-out
 // The two climbs, up to the run-up and back up out of the bottom, are as long as what they climb needs:
 // straight at LONG_RAMP between eases over LONG_EASE of their length at each end (ramp), LONG_CLIMB m at the least and LONG_CLIMB_MAX at the most.
@@ -1739,6 +1739,20 @@ function longCut(x, z) {
   const [w0, per, wmax] = LONG_SIDE;
   return across <= w0 ? off : off * (1 - smoothstep(w0, w0 + Math.min(wmax, 4 + per * Math.abs(off)), across));
 }
+/**
+ * 0..1 how much forest a long steep leaves at (x, z): its gully is open from the run-up to the
+ * run-out, LONG_OPEN m either side of the centre line and thinning over as many again (on offTrail),
+ * so the face can be seen falling away and no bough hangs in the chase camera's face. 1 elsewhere.
+ */
+const LONG_OPEN = 11;
+function longOpen(x, z) {
+  const d = longNear(z, 0);
+  if (!d) return 1;
+  const t = longT(d, z);
+  const along = smoothstep(-LONG_LEVEL - 14, -LONG_LEVEL - 2, t) * (1 - smoothstep(d.len + LONG_FLAT, d.len + LONG_FLAT + 14, t));
+  if (along <= 0) return 1;
+  return 1 - along * (1 - smoothstep(LONG_OPEN, 2 * LONG_OPEN, Math.abs(offTrail(x, z))));
+}
 /** The tread's height at trail parameter s in a long steep's footprint, `land` being what it would be without it. */
 function longProfile(d, s, land) {
   const t = longT(d, s);
@@ -1963,7 +1977,7 @@ function makeRutSec(k) {
   const no = [];
   for (const p of [placeAt(k - 1), placeAt(k), placeAt(k + 1)]) {
     if (!p) continue;
-    const r = Math.max(56, p.type === 'mountain' ? MTN_HALF + 12 : 0, p.type === 'sidewinder' ? SW_HALF + 12 : 0, p.flat ? p.flat[0] + p.flat[1] + 12 : 0, p.half ? p.half + 12 : 0);
+    const r = Math.max(56, p.type === 'mountain' ? MTN_HALF + 12 : 0, p.type === 'sidewinder' ? SW_HALF + 12 : 0, p.type === 'greatlake' ? 300 : 0, p.flat ? p.flat[0] + p.flat[1] + 12 : 0, p.half ? p.half + 12 : 0);
     no.push([p.s0 - r, p.s0 + r]);
   }
   for (const j of [k - 1, k, k + 1]) {
@@ -3130,7 +3144,7 @@ export function granite(x, z) {
 }
 /** 0..1 tree density; low values are sunny clearings / meadows. */
 export function treeDensity(x, z) {
-  const open = landmarkOpen(x, z) * pumpOpen(x, z); // a landmark's yard, a power line's cut, a pump track's clearing
+  const open = landmarkOpen(x, z) * pumpOpen(x, z) * longOpen(x, z); // a landmark's yard, a power line's cut, a pump track's clearing, a long steep's gully
   return open > 0 ? placeDensity(x, z) * open : 0;
 }
 function placeDensity(x, z) {
@@ -3256,7 +3270,7 @@ function bermAllowed(s) {
   if (isMountainSlot(k)) a = smoothstep(0, 12, Math.abs(s - k * PLACE_PERIOD) - MTN_HALF);
   const kp = Math.round((s - PUMP_OFF) / PLACE_PERIOD);
   if (isMountainSlot(kp) && pumpZone(kp)) a *= smoothstep(0, 12, Math.abs(kp * PLACE_PERIOD + PUMP_OFF - s));
-  a *= 1 - Math.max(steepZone(s), longZone(s)); // a steep drop or a long steep has the tread to itself
+  a *= 1 - Math.max(steepZone(s), longZone(s), rutZone(s)); // a steep drop, a long steep or a rut section has the tread to itself
   const p = placeNear(s);
   return p && p.flat ? a * (1 - win(s, p.s0, p.flat[0] + 10, 30)) : a;
 }

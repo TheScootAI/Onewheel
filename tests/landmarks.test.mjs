@@ -102,6 +102,7 @@ test('the riding surface is untouched and the ground never steps round a pad', (
       const o = {};
       const y = surfaceHeight(trailX(s), s, o);
       if (o.deck) continue; // (a skills feature's timber on the tread: world/skillplan.js, tests/skills.test.mjs)
+      if (o.r > 0) continue; // (ruts in the riding surface: a rut section, tests/ruts.test.mjs)
       assert.ok(Math.abs(y - (trailHeight(s) - 0.05)) < 0.02, `${where}: the tread moved at ${s}`);
     }
     // level under the thing, and no step anywhere out to beyond its edge

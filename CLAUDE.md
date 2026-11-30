@@ -63,7 +63,7 @@ Brief each subagent fully, because it knows nothing else. Keep the conversation,
 | Command | What it does |
 | --- | --- |
 | `npm run dev` | Vite dev server on :5173 |
-| `npm test` | Headless tests (physics, jumping, places, world, mountains, landmarks, berms and pump tracks, the Sidewinder, steep drops, long steeps, great lakes, wildlife, trail traffic, ragdoll, friends, voices, warning signs, input mapping, load shedding, board style, skills features, time of day, the dev tools, the docs). About 2 minutes (measured 2026-11-29: 132 s; it was 15 s once). |
+| `npm test` | Headless tests (physics, jumping, places, world, mountains, landmarks, berms and pump tracks, the Sidewinder, steep drops, long steeps, ruts, great lakes, wildlife, trail traffic, ragdoll, friends, voices, warning signs, input mapping, load shedding, board style, skills features, time of day, the dev tools, the docs). About 2 minutes (measured 2026-11-29: 132 s; it was 15 s once). |
 | `npm run build` | Production build into `dist/` (what GitHub Pages serves) |
 | `npm run build:artifact` | Build for the claude.ai artifact: body-only `dist/artifact.html` + `dist/artifact-files.json` |
 | `node tools/shot.cjs <url> <out.png> [waitMs] [w] [h] [js]` | Headless screenshot with software GL |
@@ -285,7 +285,7 @@ src/
     structures.js    what people built at the places: bridges, log cabins, a mountain's lookout (instanced boxes and logs)
     lakeplan.js      what stands, floats and paddles at a great lake, where, and where each moving thing is at time t (no three.js; tested)
     greatlake.js     draws a great lake: one sheet of water, the sand, dock, boats, sails, birds, reeds, its cabin
-    ruts.js          a long steep's ruts: a fine strip sampled from surfaceHeight over the tread, in the ground's own material
+    ruts.js          ruts (long steeps, rut sections): a fine strip sampled from surfaceHeight over the tread, in the ground's own material
     signs.js         trail signs: warnings, STEEP DROP, LONG STEEP, trailhead, tutorial, PUMP TRACK, SKILLS (canvas-painted atlas, no downloads)
     skillplan.js     skills features on the tread (seesaw, skinny, drop, log, wave): where, shape, what the wheel rides (no three.js; tested)
     skills.js        draws them: timber boxes and logs, a seesaw's plank tipped by skillplan's own function
@@ -511,9 +511,9 @@ Details: `docs/features/berms-pump-tracks.md`.
 Must not break: the picker never samples the ground nor calls a landmark function (place records and `smoothBase` only); the face is a smooth curve, never a step; the landing transition must still be falling where a fast rider comes down.
 Details: `docs/features/steep-drops.md`.
 
-### Long steeps
-(the owner: "The steeps you have are ok, but i was thinking of much longer steeps. Like 25 meter long steeps with ruts. Leave the ones you have though. That first one is a good intro one.") `land.js` `trailLongSteeps` / `rutHeight`, `physics.js` `RUT_PULL` / `RUT_ALIGN`, `world/ruts.js`; `tests/longsteep.test.mjs`.
-Must not break: the picker works on place records and `smoothBase` alone and never moves a short steep drop; the rut physics runs only where `_g.r > 0`; `steepAhead` returns long steeps too, so followers, friends and traffic treat them like drops.
+### Long steeps and rut sections
+(the owner: "The steeps you have are ok, but i was thinking of much longer steeps. Like 25 meter long steeps with ruts. Leave the ones you have though. That first one is a good intro one."; then "The long steep is not steep at all. It needs to be really steep and long. The ruts were nice. I would actually add those in some more places and we need to slow through them and they can rock your board sideways if you don't pick the right lines.") Faces 36 to 52 m at 33 to 44 % (4 in z 0 to 31200); rut sections 25 to 60 m (17). `land.js` `trailLongSteeps` / `trailRutSections`, `physics.js` "Ruts", `world/ruts.js`; `tests/longsteep.test.mjs`, `tests/ruts.test.mjs`.
+Must not break: pickers read place records, `smoothBase`, curvature only (never `ordinary()`, ground, landmarks), never move a short drop; rut physics only where `_g.r > 0`; under `RUT_SAFE` (8 mph) no kick, followers ride ruts at `V_RUT`, friends never bail (`rutFalls`); `steepAhead` finds long ones.
 Details: `docs/features/long-steeps.md`.
 
 ### Trail skills features
