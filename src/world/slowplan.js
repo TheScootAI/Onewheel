@@ -78,7 +78,7 @@ export const FORD_DEEP = 0.08; // m of water over the gravel where the trail cro
 export const FORD_BANK = 0.12; // the grade the tread eases down into the water at
 export const FORD_WIDE = [3, 6]; // m off the trail: the riffle and its gentle bank are whole to the first, the stream's own channel by the second
 export const SLAB_PROUD = 0.08; // m a slab's flat top stands above the water
-const SLAB_EDGE = 0.25; // m over which a slab's rim rounds off to the bed
+const SLAB_EDGE = 0.3; // m over which a slab's rim rounds off to the bed
 
 function frame(s, out) {
   const dx = trailDX(s);
@@ -283,7 +283,7 @@ function buildBoulders(g, site, rng) {
     if (t0 - r < 1 || t0 + r > len - 1) return false;
     if (Math.abs(d0) + r > BOULDER_REACH) return false;
     if (clearance(t0, d0, r) < H) return false;
-    for (const q of rocks) if (Math.hypot(q.t - t0, q.d - d0) < q.r + r + BOULDER_GAP) return false;
+    for (const q of rocks) if (Math.hypot(q.t - t0, q.d - d0) < q.r + r + BOULDER_GAP + 0.2) return false; // (+0.2: measured along the trail's own frame, which a bend squeezes on its inside)
     rocks.push({ t: t0, d: d0, r, role });
     return true;
   };

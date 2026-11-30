@@ -289,7 +289,7 @@ test('riding switch is as fast as riding forward: same top speed, pushback and n
   for (let t = 0; t < 60 && !back.sim.crashed; t += DT) {
     const sim = back.sim;
     Object.assign(travel, { x: sim.x, z: sim.z, v: -sim.v, yaw: sim.yaw + Math.PI });
-    sim.step(DT, { thr: -1, steer: autopilotSteer(travel) });
+    sim.step(DT, { thr: -autopilotThrottle(travel, 1), steer: autopilotSteer(travel) }); // (slowing for what the forward ride slows for, as ride() does: the boulder garden at 4914, slowplan.js)
     back.top = Math.max(back.top, -sim.v);
     if (back.pushbackAt === null && sim.pushback > 0.25) back.pushbackAt = -sim.v;
   }

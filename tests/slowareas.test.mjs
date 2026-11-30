@@ -9,7 +9,7 @@ import { BoardSim, steerToward, trailAim, aimOffset, laneOffset, V_FORD, V_BOULD
 import { wrapAngle } from '../src/util.js';
 import {
   surfaceHeight, groundHeight, nearestTrail, trailLength, trailAhead, trailX, trailDX, placeAt, PLACE_PERIOD, waterAt, landmarkCollide, trailPlaces, trailSteepDrops,
-  trailLongSteeps, trailRutSections, trailPumps, trailBerms, trailSigns, trailSlowSigns, signCollide, trailObstacles, trailBridges, trailDrops, SIGN_OFFSET, TRAIL_HALF_WIDTH,
+  trailLongSteeps, trailRutSections, trailPumps, bermStrength, trailSigns, trailSlowSigns, signCollide, trailObstacles, trailBridges, trailDrops, SIGN_OFFSET, TRAIL_HALF_WIDTH,
 } from '../src/world/land.js';
 import { trailSkills } from '../src/world/skillplan.js';
 import { trailBrush } from '../src/world/brushplan.js';
@@ -93,14 +93,14 @@ test('no area overlaps another feature: places, steeps, long steeps, ruts, brush
     for (const d of ruts) assert.ok(apart(z.a0, z.b0, d.a, d.b, 12), `${name(z)} and the ruts at ${d.s.toFixed(0)}`);
     for (const d of brush) assert.ok(apart(z.a0, z.b0, d.a0, d.b0, 12), `${name(z)} and the brush run at ${d.a.toFixed(0)}`);
     for (const d of pumps) assert.ok(apart(z.a0, z.b0, d.a, d.b, 20), `${name(z)} and the pump track at ${d.a.toFixed(0)}`);
-    for (const d of skills) assert.ok(Math.abs(d.s - z.s) > (z.b0 - z.a0) / 2 + 20, `${name(z)} and the ${d.kind} at ${d.s.toFixed(0)}`);
+    for (const d of skills) assert.ok(apart(z.a0, z.b0, d.s - d.L / 2, d.s + d.L / 2, 10), `${name(z)} and the ${d.kind} at ${d.s.toFixed(0)}`); // (skillplan.js keeps 12 m of parameter)
     for (const d of bridges) assert.ok(apart(z.a0, z.b0, d.sA, d.sB, 30), `${name(z)} and the bridge at ${d.sA.toFixed(0)}`);
     for (const p of trailPlaces(z.a0 - 600, z.b0 + 600)) {
       if (p.type === 'mountain' || p.type === 'greatlake') assert.ok(apart(z.a0, z.b0, p.s0 - 250, p.s0 + 250, 20), `${name(z)} in the ${p.type} at ${p.s0.toFixed(0)}`);
       if (p.type === 'sidewinder') assert.ok(apart(z.a0, z.b0, p.s0 - p.half, p.s0 + p.half, 20), `${name(z)} in a Sidewinder`);
       if (p.type === 'stream') assert.ok(apart(z.a0, z.b0, p.s0 - 20, p.s0 + 20, 20), `${name(z)} at a ford`);
     }
-    for (const b of trailBerms(z.a0 - 20, z.b0 + 20)) assert.ok(b.apex < z.a0 || b.apex > z.b0, `${name(z)}: a berm at ${b.apex.toFixed(0)}`);
+    for (const s of range(z.a0, z.b0, 1)) assert.equal(bermStrength(s), 0, `${name(z)}: a berm at ${s.toFixed(0)}`);
     for (const g of trailSigns(z.a0 - 80, z.b0 + 80)) assert.ok(g.s < z.a0 || g.s > z.b0, `${name(z)}: a warning sign at ${g.s.toFixed(0)}`);
     // the tread has itself: no rock, root or ledge in the footprint
     for (const o of trailObstacles(z.a0, z.b0)) assert.fail(`${name(z)}: a ${o.type} at ${o.s.toFixed(1)}`);
