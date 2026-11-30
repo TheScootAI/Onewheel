@@ -271,6 +271,7 @@ test('followers slow to V_RUT through every section and ride it without a kick; 
     for (const [target, capped] of [[8, true], [11.2, false]]) {
       const sim = new BoardSim([], trailAhead(d.s, -60));
       sim.obstacles = false;
+      sim.slowFalls = false; // (the run-up to the one at 5373 is a trail split: at 25 mph over SLOW_CRASH, a fall that is not what this tests)
       let max = 0;
       sim.onRut = (k) => (max = Math.max(max, k));
       const nt = {};

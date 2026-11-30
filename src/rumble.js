@@ -26,6 +26,8 @@ const REFRESH_MS = 80; // ms: a lasting mix is sent again this often (before SEN
 const MIN_GAP = 30; // ms between two sends of a changing mix (a new one-shot goes at once)
 const CHANGE = 0.04; // a change of mix smaller than this is not worth a send
 const PHONE_GAP = 120; // ms between two phone vibrations of one-shots
+export const BUZZ_ON = 70; // ms: the pushback buzz's shortest pulse (a motor needs about 50 to spin up) ...
+export const BUZZ_MIN = [0.4, 0.55]; // ... and its strengths (strong, weak) the moment it begins, just over 25 mph
 
 /**
  * One-shot effects: `seg` is a list of [ms, strong, weak] (strong: the big low motor, weak: the small
@@ -35,7 +37,10 @@ const PHONE_GAP = 120; // ms between two phone vibrations of one-shots
 export const EFFECTS = {
   focus: { seg: [[22, 0, 0.14]], cool: 40, phone: 0 }, // menu: the focus ring moved
   select: { seg: [[40, 0.18, 0.32]], cool: 60, phone: 0 }, // menu: a button pressed
-  beep: { seg: [[70, 0.12, 0.5]], cool: 400, phone: 30 }, // the pushback beep (22 mph): one short pulse
+  // the pushback beep (22 mph): one short, firm pulse on both motors (it was 70 ms at 0.12 / 0.5, and the owner
+  // felt nothing: "there is no haptic feedback in the controller when I hit pushback"). Well over the
+  // motors' floor (a strong motor barely turns under about 0.2) and long enough for one to spin up.
+  beep: { seg: [[150, 0.5, 0.75]], cool: 400, phone: 70 },
   hop: { seg: [[60, 0.15, 0.25]], cool: 100, phone: 15 }, // a jump off plain ground
   bonk: { seg: [[90, 0.62, 0.55], [60, 0.2, 0.15]], cool: 100, phone: 35 }, // scale: the bonk's quality
   maxBonk: { seg: [[110, 0.8, 0.7], [80, 0.3, 0.2]], cool: 100, phone: 45 }, // "Max bonk!"
@@ -54,14 +59,15 @@ export const EFFECTS = {
 /** Lasting channels: what each motor gets at `level` (0..1), `t` ms on the rumble's clock, `x` the caller's extra. */
 const CHANNELS = {
   // the board's haptic buzz from 25 mph (sim.haptic): pulsed with the cadence the phone always had
+  // (from its first moment clearly felt: BUZZ_ON ms at BUZZ_MIN, never ramping up from nothing)
   buzz(level, t, x, ch) {
-    const on = 40 + 50 * level;
-    const off = 140 - 90 * level;
+    const on = BUZZ_ON + 30 * level;
+    const off = 150 - 100 * level;
     if (t >= ch.next) {
       ch.next = t + on + off;
       ch.until = t + on;
     }
-    return t < ch.until ? [0.3 + 0.5 * level, 0.45 + 0.45 * level] : [0, 0];
+    return t < ch.until ? [BUZZ_MIN[0] + (0.85 - BUZZ_MIN[0]) * level, BUZZ_MIN[1] + (0.9 - BUZZ_MIN[1]) * level] : [0, 0];
   },
   // the jump held on the ground (sim.preload): a low rumble rising with the charge
   preload: (level) => [0.04 + 0.22 * level, 0],
@@ -180,7 +186,10 @@ export class Rumble {
     }
     const lasting = Object.keys(this.levels).length > 0;
     const changed = Math.abs(strong - this.sent[0]) > CHANGE || Math.abs(weak - this.sent[1]) > CHANGE || !was;
-    const due = t >= this.sentUntil - (lasting ? SEND_MS - REFRESH_MS : 0); // (about to run out)
+    // (about to run out: a channel, or a one-shot whose segment goes on past what was sent, as one longer
+    // than SEND_MS does, is sent again before the last send ends, so the motor never drops for a frame)
+    const runsOn = lasting || next > this.sentUntil + 1;
+    const due = t >= this.sentUntil - (runsOn ? SEND_MS - REFRESH_MS : 0);
     if (!force && !due && !(changed && t - this.sentAt >= MIN_GAP)) return;
     // only one-shots: send exactly until the next change; a channel: a short slice, refreshed
     const ms = lasting ? SEND_MS : Math.max(16, Math.min(SEND_MS, next - t));
@@ -192,8 +201,8 @@ export class Rumble {
     if (this.pad || !this.vibrate) return;
     const level = Math.max(this.levels.buzz ? this.levels.buzz.level : 0, this.levels.wobble ? this.levels.wobble.level : 0);
     if (level <= 0 || t < this.phoneBuzz) return;
-    const on = Math.round(40 + 50 * level);
-    this.phoneBuzz = t + on + Math.round(140 - 90 * level);
+    const on = Math.round(BUZZ_ON + 30 * level);
+    this.phoneBuzz = t + on + Math.round(150 - 100 * level);
     this._vibrate(on, 'buzz');
   }
 

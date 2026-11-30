@@ -6,10 +6,14 @@
 // it 0.08 s). Numbers here are the tune that shipped; retune physics.js / land.js and these together.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BoardSim, SW_SHOW, SW_MIN_H, V_KNOCK, V_PUSHBACK, SW_CRASH, NEAR_COOL, V_HOP, JUMP_EARLY, BONK_LATE, LIP_LATE, PRELOAD_TAP, PRELOAD_TIME, PRELOAD_GAIN, BOOST_WINDOW, UP_MAX, G, LAND_PULL, LAND_PULL_MIN, LAND_PULL_BEFORE, LAND_PULL_AFTER, LAND_EXTRA_MAX, LAND_READY, landAngle, LAND_ANGLE_MIN, LAND_ANGLE_MAX } from '../src/rider/physics.js';
+import { BoardSim, SW_SHOW, SW_MIN_H, SW_MIN_ROOT, V_KNOCK, V_PUSHBACK, SW_CRASH, NEAR_COOL, V_HOP, JUMP_EARLY, BONK_LATE, LIP_LATE, PRELOAD_TAP, PRELOAD_TIME, PRELOAD_GAIN, BOOST_WINDOW, UP_MAX, G, LAND_PULL, LAND_PULL_MIN, LAND_PULL_BEFORE, LAND_PULL_AFTER, LAND_EXTRA_MAX, LAND_READY, landAngle, LAND_ANGLE_MIN, LAND_ANGLE_MAX } from '../src/rider/physics.js';
 import { groundHeight, nearestTrail, obstacleAt, trailDrops, trailSteepDrops, trailObstacles, trailX, TRAIL_HALF_WIDTH } from '../src/world/land.js';
 import { autopilotSteer, autopilotThrottle, cruise, hitObstacle, offLine, ride, DT, MPH } from './helpers.mjs';
 import { redwoodInput } from '../src/controls.js';
+import { slowAhead } from '../src/world/slowplan.js';
+const _rw = { s: 0, d: 0 };
+/** A Redwood rider picks 10 mph for a ford, boulder garden or split ahead (over SLOW_CRASH there is a fall, physics.js), `mph` elsewhere. */
+const redwoodPick = (sim, mph) => (slowAhead(nearestTrail(sim.x, sim.z, _rw).s, 40) ? 10 : mph) / MPH;
 import { Buddy } from '../src/rider/buddy.js';
 
 const OBSTACLES = trailObstacles(0, 3000);
@@ -278,7 +282,7 @@ test('a release that waits for a rock that never comes, with the board in the ai
 // go down hard"). Knocks are met directly (sim._meet) on a made-up rock lying along the trail, so the speed,
 // height and where across it the wheel meets it are exact.
 const FLAT = 2617; // a level, straight stretch of forest trail
-function knockAt(mph, h, offFrac, { consequence = true, sw = 1, prepared = false } = {}) {
+function knockAt(mph, h, offFrac, { consequence = true, sw = 1, prepared = false, type = 'rock' } = {}) {
   const sim = new BoardSim([], FLAT);
   sim.obstacles = false;
   sim.consequence = consequence;
@@ -289,7 +293,7 @@ function knockAt(mph, h, offFrac, { consequence = true, sw = 1, prepared = false
   const sn = Math.sin(sim.yaw);
   const b = 0.3;
   // centred `offFrac` of its half-width toward board +X, its long axis along the heading
-  const ob = { type: 'rock', x: sim.x + cs * offFrac * b, z: sim.z - sn * offFrac * b, a: 0.28, b, sin: sn, cos: cs, h, variant: 0.3 };
+  const ob = { type, x: sim.x + cs * offFrac * b, z: sim.z - sn * offFrac * b, a: 0.28, b, sin: sn, cos: cs, h, variant: 0.3 };
   if (prepared) sim.jumpWait = 0.05;
   const v0 = sim.v;
   sim._meet(ob, true);
@@ -380,6 +384,13 @@ test('the wobble is only a little (the owner: "WAAAAAAY to much wobble when goin
   // only a tall rock hit well off centre starts one
   assert.equal(knockAt(25, SW_MIN_H - 0.02, 0.8).sim.swA, 0, 'a low rock: none');
   assert.equal(knockAt(25, 0.18, 0.4).sim.swA, 0, 'not clearly glancing: none');
+  // (the owner: "I am also not having any issues with hitting rocks or logs when going over 20mph": a 13 cm
+  // rock starts one, and so does a root mat of SW_MIN_ROOT met on its tapering outer third; never under 22 mph)
+  assert.ok(knockAt(25, SW_MIN_H, 0.8).sim.swA > 0, 'a 13 cm rock, glancing at 25 mph');
+  assert.ok(knockAt(25, SW_MIN_ROOT, 0.8, { type: 'root' }).sim.swA > 0, 'a root mat on its end at 25 mph');
+  assert.equal(knockAt(25, SW_MIN_ROOT - 0.01, 0.8, { type: 'root' }).sim.swA, 0, 'a low root mat: none');
+  assert.equal(knockAt(25, SW_MIN_ROOT, 0.5, { type: 'root' }).sim.swA, 0, 'a root mat met across its middle: none');
+  assert.equal(knockAt(21, 0.18, 0.8).sim.swA, 0, 'under 22 mph: none');
 });
 
 test('a speed wobble: only from a glancing hit above 22 mph; hold the throttle and you go down hard, ease off and it dies away', () => {
@@ -477,7 +488,7 @@ function longRide(z1, mph, redwood) {
   const target = mph / MPH;
   while (sim.z < z1 && st.t < 6000) {
     const steer = autopilotSteer(sim);
-    const input = redwood ? redwoodInput(easy, { thr: 0, steer, jump: false, kick: 0 }, sim.v, target) : { thr: autopilotThrottle(sim, cruise(target)(sim)), steer, jump: false, kick: 0 };
+    const input = redwood ? redwoodInput(easy, { thr: 0, steer, jump: false, kick: 0 }, sim.v, redwoodPick(sim, mph)) : { thr: autopilotThrottle(sim, cruise(target)(sim)), steer, jump: false, kick: 0 };
     sim.step(DT, input);
     st.t += DT;
     if (st.t - knockT < 2) st.off = Math.max(st.off, offLine(sim.x, sim.z)); // (off the line it rides: a slow area's lane, slowplan.js)
@@ -726,7 +737,7 @@ test('ordinary riding never lands crooked: Redwood at 20 mph and Skyline at 25, 
       const input = { thr: autopilotThrottle(sim, cruise(target)(sim)), steer: autopilotSteer(sim), jump: hold > 0, kick: 0 };
       hold -= DT;
       const wasGrounded = sim.grounded;
-      sim.step(DT, mode === 'redwood' ? redwoodInput(easy, input, sim.v, target) : input);
+      sim.step(DT, mode === 'redwood' ? redwoodInput(easy, input, sim.v, redwoodPick(sim, 20)) : input);
       if (!wasGrounded && sim.grounded) {
         lands++;
         worst = Math.max(worst, sim.slip / landAngle(Math.abs(sim.v)));

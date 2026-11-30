@@ -467,3 +467,17 @@ it adds are scaled by it. A speed wobble now needs a rock of `SW_MIN_H` 0.16 m o
 `SW_SIDE` 0.55 of its half-extent off centre (it was any glancing hit on any height). The HUD's "Wobble:
 ease off!" and the haptics (`speedWobble`) are now the main signal. The idle bob in `idle.js` is not part of it
 (hips only, centimetres). Pinned by `tests/jump.test.mjs` ("the wobble is only a little").
+
+2026-11-30, the owner: "I am also not having any issues with hitting rocks or logs when going over 20mph
+like we talked about." Measured (autopilot, z 0 to 31200, holding the line, speed wobbles let throw): an
+ordinary rider meets 10 to 11 rocks and root mats a km at 20 to 25 mph, every one a knock (more scrub over
+15 mph, the small rock of the deck), but a speed wobble needs over 22 mph (the owner's own rule) and a
+16 cm rock: 0 at 20 and at 23 (pushback holds that rider near 22), 0.39 a km at 24, 0.32 at 25. `SW_MIN_H`
+went to 0.13 m and root mats count too from `SW_MIN_ROOT` 0.08 m (on their tapering outer third): 0.78 a
+km at 24, 0.84 at 25 (about one every 1.2 km). The amplitude (`SW_SHOW`, `WOB_ROLL`) is unchanged. Under 22
+mph (all of Redwood, whose top pick is 20) there is still never a speed wobble: only the knock. At 20 mph:
+0 a km before and after; at 23: 0 before, 0.10 after.
+
+CLAUDE.md's Jumping line before the owner's quote went in (kept verbatim):
+
+to 0.1 s after the wheel meets a rock or root a bonk (held through: a knock, harsher over 15 mph, a speed wobble glancing over 22: "Consequence" in `physics.js`); at a kicker or drop lip it adds the hop, up to 0.12 s late. The stick past

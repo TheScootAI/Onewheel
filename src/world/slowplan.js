@@ -15,9 +15,11 @@
 //     nearest tread a point is, measured as the ordinary trail's |d| would be (0.8 is the edge):
 //     land.js groundHeight writes it as out.t, which the terrain paints and physics.js rides (onTrail).
 //   * A FORD (`fordOf(p)`): every stream place is crossed through the water, not on a bridge: a riffle
-//     FORD_HALF either way along the trail, shallow over a gravel bed, with a staggered line of flat
-//     stepping slabs (`slabAt`, a bump on the surface the way a rock is: physics.js). land.js waterAt and
+//     FORD_HALF either way along the trail, shallow over a gravel bed, with an unbroken line of flat
+//     stepping slabs from bank to bank (`slabAt`, on top of the surface: physics.js). land.js waterAt and
 //     groundHeight shape the water from the same record.
+//   * None of them slows a board by itself: they REQUIRE slowing (the owner: "They are areas that require
+//     slowdown, not force slowdown"): physics.js SLOW_CRASH, about 12 mph, is a fall in any of them.
 //
 // How it fits the world (the rules of brushplan.js, which this copies):
 //   * No three.js, no DOM: the tests ride it. world/slowareas.js draws it.
@@ -78,7 +80,12 @@ export const FORD_DEEP = 0.08; // m of water over the gravel where the trail cro
 export const FORD_BANK = 0.12; // the grade the tread eases down into the water at
 export const FORD_WIDE = [3, 6]; // m off the trail: the riffle and its gentle bank are whole to the first, the stream's own channel by the second
 export const SLAB_PROUD = 0.08; // m a slab's flat top stands above the water
-const SLAB_EDGE = 0.3; // m over which a slab's rim rounds off to the bed
+export const SLAB_EDGE = 0.3; // m over which a slab's rim rounds off to the bed
+export const SLAB_LEN = [0.45, 0.7]; // m: half a line slab's length along the trail (0.9 to 1.4 m long)
+export const SLAB_WIDE = [0.6, 0.85]; // m: half its width across (1.2 to 1.7 m)
+export const SLAB_OVERLAP = [0.45, 0.55]; // m each line slab overlaps the last (two rims make 0.6: where they meet the top dips 2.5 cm at most)
+export const SLAB_STAGGER = 0.1; // m: the most a line slab's middle is off the centre line (under b - SLAB_EDGE: the centre line rides flat tops)
+export const SLAB_IN = 0.6; // m inside the riffle's end where the line begins (the bank comes down to the slabs' tops 1 to 1.4 m in)
 
 function frame(s, out) {
   const dx = trailDX(s);
@@ -415,23 +422,37 @@ export function fordOf(p) {
   const top = p.water + SLAB_PROUD;
   const flat = half - (FORD_LOW + FORD_DEEP) / FORD_BANK; // the bed is flat within this of the crossing
   const slabs = [];
-  const add = (t, d, a, b, role) => {
+  const add = (t, d, a, b, role, turn = 0.5) => {
     const s = sOf(S, tc + t);
     const dx = trailDX(s);
     const inv = 1 / Math.sqrt(1 + dx * dx);
-    const yaw = Math.atan(dx) + (rng() - 0.5) * 0.5;
+    const yaw = Math.atan(dx) + (rng() - 0.5) * turn;
     slabs.push({ type: 'slab', role, s, t, d, x: trailX(s) + inv * d, z: s - dx * inv * d, a, b, yaw, sin: Math.sin(yaw), cos: Math.cos(yaw), top, h: FORD_DEEP + SLAB_PROUD, seed: rng(), variant: rng() }); // (h: what it stands over the gravel, as a rock's height: physics.js _meet)
   };
-  // the line: slab after slab across, staggered either side of the centre line, gaps of wet gravel between
-  let side = rng() < 0.5 ? -1 : 1;
-  let a = 0.32 + 0.22 * rng();
-  let t = -flat + a + 0.1;
-  while (t + a <= flat - 0.1) {
-    const b = 0.45 + 0.35 * rng(); // half its width: 0.9 to 1.6 m across
-    add(t, side * (0.12 + 0.3 * rng()), a, b, 'line');
-    side = -side;
-    const a1 = 0.32 + 0.22 * rng();
-    t += a + 0.25 + 0.3 * rng() + a1;
+  // the line (the owner: "the rocks need to be closer together all the way across like you could actually
+  // ride over them"): slab after slab from bank to bank, each overlapping the last by SLAB_OVERLAP so their
+  // rims meet high (the top dips a centimetre or two between two, never down to the gravel), staggered only
+  // a little either side of the centre line. It begins SLAB_IN inside the riffle's end, where the bank is
+  // still above the slabs' tops, so the first slab's flat meets the bank coming down to it: nothing to roll onto.
+  // (The riffle is centred on the stream's own line, which wanders: land.js waterAt measures it as below,
+  // from the record and the trail curve alone, so its two ends are found the same way here.)
+  const riffle = (tt) => {
+    const s = sOf(S, tc + tt);
+    const dx = trailDX(s);
+    return Math.abs(s - p.s0 - p.amp * Math.sin((trailX(s) - p.x0) / p.wave)) * Math.sqrt(1 + dx * dx) - half;
+  };
+  let tA = 0;
+  while (tA > -half - 6 && riffle(tA) < -SLAB_IN) tA -= 0.05;
+  let tB = 0;
+  while (tB < half + 6 && riffle(tB) < -SLAB_IN) tB += 0.05;
+  let a = SLAB_LEN[0] + (SLAB_LEN[1] - SLAB_LEN[0]) * rng();
+  let t = tA + a;
+  for (;;) {
+    const b = SLAB_WIDE[0] + (SLAB_WIDE[1] - SLAB_WIDE[0]) * rng();
+    add(t, (rng() * 2 - 1) * SLAB_STAGGER, a, b, 'line', 0.24);
+    if (t + a >= tB) break;
+    const a1 = SLAB_LEN[0] + (SLAB_LEN[1] - SLAB_LEN[0]) * rng();
+    t += a + a1 - (SLAB_OVERLAP[0] + (SLAB_OVERLAP[1] - SLAB_OVERLAP[0]) * rng());
     a = a1;
   }
   // and some beside the line, further out in the riffle
@@ -440,7 +461,7 @@ export function fordOf(p) {
     const ea = 0.35 + 0.25 * rng();
     const eb = 0.45 + 0.3 * rng();
     const et = (rng() * 2 - 1) * (flat - ea - 0.2);
-    const ed = (rng() < 0.5 ? -1 : 1) * (1.5 + rng() * 0.9);
+    const ed = (rng() < 0.5 ? -1 : 1) * (1.9 + rng() * 0.6); // (clear of the line's wider slabs)
     if (slabs.some((q) => Math.abs(q.t - et) < q.a + ea + 0.3 && Math.abs(q.d - ed) < q.b + eb + 0.3)) continue;
     add(et, ed, ea, eb, 'side');
     i++;

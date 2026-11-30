@@ -52,6 +52,11 @@ The full text, moved verbatim from CLAUDE.md ("How the owner works"). The owner'
   HUD says Pushback over 22 mph and "Ease off — nosedive risk" once `sim.haptic` passes 0.5.
   Pinned by `tests/physics.test.mjs`.
   Neither audio nor vibration can be checked in the cloud container.
+- The owner, 2026-11-30: "Also there is no haptic feedback in the controller when I hit pushback." The
+  pad's beep was 70 ms at 0.12 / 0.5 (under what a pad's motors make you feel) and a moderate lean is held
+  near 22 mph, short of the 25 mph buzz. Now the beep is 150 ms at 0.5 / 0.75 (sent in two slices with no
+  gap) and the buzz begins at `BUZZ_MIN` 0.4 / 0.55 for `BUZZ_ON` 70 ms pulses: `docs/features/controller.md`,
+  `tests/rumble.test.mjs`. Still unfelt here.
 
 ## CLAUDE.md's short version of the pushback warning, before the controller (kept verbatim; `haptics()` is now `rumble.js`)
 

@@ -5,7 +5,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Rumble, EFFECTS, MAX, SEND_MS } from '../src/rumble.js';
+import { Rumble, EFFECTS, MAX, SEND_MS, BUZZ_ON, BUZZ_MIN } from '../src/rumble.js';
 
 function rig(opts = {}) {
   let t = 1000;
@@ -176,7 +176,43 @@ test('phones: one-shots with a phone time vibrate (rate limited) only when no ga
   r.set('buzz', 1);
   advance(400, 10);
   assert.ok(vib.filter((v) => v[1] === 'buzz').length >= 2, 'the buzz pulses the phone');
-  assert.ok(vib.filter((v) => v[1] === 'buzz').every((v) => v[0] >= 40 && v[0] <= 90));
+  assert.ok(vib.filter((v) => v[1] === 'buzz').every((v) => v[0] >= BUZZ_ON && v[0] <= BUZZ_ON + 30));
+});
+
+// The owner: "Also there is no haptic feedback in the controller when I hit pushback." The beep was 70 ms
+// at 0.12 / 0.5 and the buzz began with 40 ms pulses: both under what a real pad's motors make you feel.
+test('pushback is felt on a pad: the beep is a firm pulse of 120 ms or more, held without a gap; the buzz is clear from its first moment', () => {
+  const [[ms, strong, weak]] = EFFECTS.beep.seg;
+  assert.ok(EFFECTS.beep.seg.reduce((a, s) => a + s[0], 0) >= 120, 'long enough for a motor to spin up and be felt');
+  assert.ok(strong >= 0.4 && weak >= 0.6, `well over the motors' floor (${strong} / ${weak})`);
+  // a one-shot longer than SEND_MS is sent again before its first send runs out: the motors never stop in it
+  const { r, calls, advance, at } = rig();
+  const t0 = at();
+  r.play('beep');
+  let covered = t0;
+  const sends = [];
+  for (let i = 0; i < 20; i++) {
+    for (const c of calls.slice(sends.length)) sends.push({ ...c, at: at() });
+    advance(16);
+  }
+  for (const c of sends) {
+    if (c.type !== 'dual-rumble') break;
+    assert.ok(c.at <= covered + 1, `a gap before the send at ${c.at - t0} ms`);
+    assert.ok(c.duration <= SEND_MS);
+    covered = c.at + c.duration;
+  }
+  assert.ok(covered - t0 >= ms, `the beep held ${covered - t0} ms of its ${ms}`);
+  assert.equal(calls.at(-1).type, 'reset', 'and it lets go when it is over');
+  // the buzz just over 25 mph (sim.haptic a hair over 0): BUZZ_ON ms at BUZZ_MIN, not a ramp from nothing
+  const b = rig();
+  b.r.set('buzz', 0.01);
+  b.r.update();
+  const first = b.calls[0];
+  assert.ok(first.strongMagnitude >= BUZZ_MIN[0] - 1e-9 && first.weakMagnitude >= BUZZ_MIN[1] - 1e-9, JSON.stringify(first));
+  assert.ok(BUZZ_MIN[0] >= 0.35 && BUZZ_MIN[1] >= 0.5 && BUZZ_ON >= 60);
+  let on = 0;
+  for (let t = 0; t < 400; t += 5) if (b.r.mix(b.at() + t).strong > 0) on += 5;
+  assert.ok(on >= BUZZ_ON, `on ${on} ms of the first 400`);
 });
 
 test('?nohaptics: a disabled rumble does nothing at all', () => {

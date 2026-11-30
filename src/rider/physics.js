@@ -43,7 +43,7 @@
 //     by itself; a steering error on top of it can put a sloppy rider into the trees. The owner: "There is
 //     WAAAAAAY to much wobble when going fast. ... Just a little is needed": a few degrees at most (WOB_ROLL).
 //   * the speed wobble: a glancing hit taken faster than V_PUSHBACK (22 mph) along the way of travel
-//     (only on a rock of SW_MIN_H or taller, SW_SIDE off centre or more: about 0.5 a km at 24 mph) starts
+//     (only on a rock of SW_MIN_H or taller or a root mat of SW_MIN_ROOT, SW_SIDE off centre or more: about 0.8 a km at 24 mph) starts
 //     a growing oscillation (SW_HZ, from SW_A0; only a SW_SHOW fifth of its roll and yaw is shown) that grows while the rider keeps leaning toward
 //     the way of travel more than SW_EASE of full and the board stays over SW_SAVE_V; at SW_CRASH the
 //     rider goes down hard (cause 'wobble', 1.6 to 2.3 s after the hit: SW_A0_RANGE). Easing off (or slowing)
@@ -112,7 +112,7 @@
 import { surfaceHeight, nearestTrail, obstacleAt, waterAt, trailAhead, trailDX, trailX, trailHeading, trailLength, steepAhead, rutAhead, wanderOnly, TRAIL_HALF_WIDTH } from '../world/land.js';
 import { skillWide, skillWall } from '../world/skillplan.js';
 import { brushDepth, brushStrength } from '../world/brushplan.js';
-import { BOULDERS, laneBend, slabAt, slowAhead, splitShape, trailLane } from '../world/slowplan.js';
+import { BOULDERS, BOULDER_REACH, laneBend, slabAt, slowAhead, slowZone, splitShape, trailLane } from '../world/slowplan.js';
 import { clamp, damp, smoothstep, wrapAngle } from '../util.js';
 import { WHEEL_R } from './dims.js';
 
@@ -214,7 +214,8 @@ export const SW_EASE = 0.3; // lean toward the way of travel at or under this ea
 export const SW_SAVE_V = 8.05; // m/s (18 mph): slowed below this it dies away too (not 22: the knock alone takes a glancing hit at 22 to 20)
 const SW_TAU = 0.15; // s: how fast a saved wobble dies away
 export const SW_SHOW = 0.2; // what is SHOWN of the speed wobble's roll and yaw (the owner: "WAAAAAAY to much wobble ... Just a little is needed"): swA and SW_CRASH stay the logic, the board, rider and heading show a fifth; the HUD and the haptics carry the warning
-export const SW_MIN_H = 0.16; // m: only a rock this tall starts one ...
+export const SW_MIN_H = 0.13; // m: only a rock this tall starts one (0.16 until the owner: "I am also not having any issues with hitting rocks or logs when going over 20mph like we talked about") ...
+export const SW_MIN_ROOT = 0.08; // m: ... or a root mat this tall, met on its tapering end (roots are 6 to 10 cm)
 export const SW_SIDE = 0.55; // ... and only where the wheel meets it more than this fraction of its half-extent off centre (a clearly glancing hit)
 const SW_YAW = 1.5; // rad/s of yaw per rad of roll in a speed wobble (kept small: the chase camera aims along the heading)
 export const NEAR_R = 0.9; // m from the board's centre to a solid's surface that counts as a near miss
@@ -229,13 +230,18 @@ export const BRUSH_FULL = 0.4; // m into the bushes where the drag is whole
 export const BRUSH_DRAG = 0.9; // 1/s: at 9 m/s that is 8 m/s^2 of braking, at 3 m/s under the motor's full lean
 export const BRUSH_DEEP = 0.5; // m into the bushes ...
 export const BRUSH_CRASH = 6.7; // ... faster than this (15 mph) and the bushes take the rider's legs
-// Slow areas (world/slowplan.js). A boulder garden's boulders are solid: run into like a trunk (CRASH_TREE,
-// cause 'rock'), checked by every board itself. A split's island is ferns and grass: ISLAND_DRAG * speed
-// once the wheel is well onto it, on top of the off-tread roll. A ford: the water's own drag (WADE_DEPTH),
-// and its slabs ride as a rock does (a bump on the surface), but a wheel rolling onto one under SLAB_SAFE
-// just rolls up its rounded rim: the knock is for meeting one fast.
-export const ISLAND_DRAG = 0.6; // 1/s: at 7 m/s 4.2 m/s^2 of braking, with the off-tread roll 5.4
-export const SLAB_SAFE = 3.4; // m/s: slower onto a slab and it knocks nothing
+// Slow areas (world/slowplan.js). They REQUIRE slowing, they do not force it (the owner: "I can drive full
+// throttle into them and i just slow down, but i should crash if I don't go like 12mph or less through it
+// is what I meant. They are areas that require slowdown, not force slowdown."). Nothing in them drags a
+// board: a split's island is off-tread ground like any other (ROLL_OFF), a ford's slabs ride flat with no
+// knock and its riffle holds no wade drag. Instead, on the ground in one faster than SLOW_CRASH is a
+// wipe-out, cause 'rock' (the full-body ragdoll; health.js by speed): in a boulder garden (a to b) the wheel
+// clips a boulder, on a split's narrow path (forked past SLOW_FORK) it catches the edge, in a ford (on a
+// slab, or in its water) it catches a slab's lip. `slowFalls` false (the friends, who take them at V_FORD,
+// V_BOULDER, V_SPLIT) never. The boulders stay solid too: run into faster than CRASH_TREE, cause 'rock'.
+export const SLOW_CRASH = 6.3; // m/s (14.1 mph): 12 mph rides through (peaks 5.7), so does Redwood's 13 mph (it peaks at 6.1 down a ford's bank); 15 mph is down every time
+export const SLOW_FORK = 0.5; // a split counts once its fork is this far open (splitShape w)
+export const SLOW_BACK = 12; // m of trail before a slow area that a fall in it starts again (respawn)
 export const V_FORD = 2.6; // m/s: followers through a ford (slab to gravel and back)
 export const V_BOULDER = 3.6; // m/s: ... through a boulder garden's slalom
 export const V_SPLIT = 5.0; // m/s: ... down one path of a split (0.8 m wide)
@@ -483,6 +489,7 @@ export class BoardSim {
     this.onBoost = null; // (bonk quality): a bonk got the forward-stick boost
     this.consequence = true; // false: knocks as before 2026-11-30, no wobble, no speed wobble, no near misses (see the header)
     this.wobbleFalls = true; // false: never a speed wobble (the friends)
+    this.slowFalls = true; // false: a slow area taken over SLOW_CRASH is no fall (the friends, who take them slowly anyway)
     this.onWobble = null; // ('start' | 'saved'): a speed wobble began, or the rider saved it
     this.onNearMiss = null; // (speed, side +1 left / -1 right of the way of travel, dirX, dirZ toward the solid)
     this.nearCool = 0; // s until the next near miss may fire
@@ -594,7 +601,10 @@ export class BoardSim {
   /** Respawn on the trail next to wherever the rider ended up. */
   respawn() {
     nearestTrail(this.x, this.z, _g);
-    this.reset(_g.s);
+    // (a fall in a slow area starts again SLOW_BACK of trail before it, not in it: from a standstill a
+    // Redwood 15 or 20 mph would run up past SLOW_CRASH in it and fall again, and again)
+    const z = slowAhead(_g.s, 0);
+    this.reset(z && _g.s > z.a - SLOW_BACK && _g.s < z.b ? trailAhead(z.a, -SLOW_BACK) : _g.s);
   }
 
   /** Rut crossings (see "Ruts" at the top): called on the ground every step, after the steering. */
@@ -796,7 +806,7 @@ export class BoardSim {
       // resistances oppose motion
       // (in a brush run's bushes, a drag that grows with speed: wading through them. Ploughed into deep at speed, they throw the rider)
       const inBrush = smoothstep(0, BRUSH_FULL, this.brush);
-      const resist = roll + DRAG * speed * speed + BRUSH_DRAG * inBrush * speed + ISLAND_DRAG * this.island * speed;
+      const resist = roll + DRAG * speed * speed + BRUSH_DRAG * inBrush * speed; // (a split's island has no drag of its own: too fast there is a fall, below)
       if (this.brush > BRUSH_DEEP && speed > BRUSH_CRASH) {
         this.crash('brush');
         return;
@@ -998,6 +1008,7 @@ export class BoardSim {
     }
     // water: wheel-deep is heavy going, deeper is a swim (on a slab's top the wheel is out of it)
     this.wet = 0;
+    let ford = slab > 0;
     if (this.grounded && waterAt(nx, nz, _water) < 0) {
       const deep = _water.level - hNew - bump;
       this.wet = deep > 0 ? 1 : 0;
@@ -1010,7 +1021,17 @@ export class BoardSim {
         this.v *= 0.3;
         return;
       }
-      if (deep > 0) this.v *= 1 - Math.min(1, deep / WADE_DEPTH) * 3 * dt;
+      ford = ford || (deep > 0 && _water.ford > 0.5);
+      if (deep > 0 && _water.ford <= 0.5) this.v *= 1 - Math.min(1, deep / WADE_DEPTH) * 3 * dt; // (a ford's riffle has no drag: too fast there is a fall, below)
+    }
+    // a slow area taken too fast (see SLOW_CRASH)
+    if (canCrash && this.slowFalls && this.grounded && Math.abs(this.v) > SLOW_CRASH && (ford || this._inSlow(_adv.s, _adv.d))) {
+      this.x = nx;
+      this.z = nz;
+      this.y = this.groundY = hNew + bump;
+      this.crash('rock');
+      this.v *= 0.2;
+      return;
     }
     this.contactAge += dt;
     if (this.grounded) {
@@ -1100,12 +1121,20 @@ export class BoardSim {
     if (this.onStick) this.onStick(impact);
   }
 
+  /** True at trail parameter s, d m off the centre line, in a boulder garden (a to b) or on a split's forked paths: SLOW_CRASH holds there. */
+  _inSlow(s, d) {
+    if (Math.abs(d) > BOULDER_REACH + 1) return false;
+    const z = slowZone(s);
+    if (!z || s <= z.a || s >= z.b) return false;
+    return z.kind === 'boulders' || splitShape(s, _sp).w > SLOW_FORK;
+  }
+
   /** The wheel has just rolled onto a rock or root. */
   _meet(ob, canCrash) {
     this.contactAge = 0;
     this.contactH = ob.h;
     if (!canCrash) return;
-    if (ob.type === 'slab' && Math.abs(this.v) < SLAB_SAFE && this.jumpWait <= 0) return; // (rolled onto at walking pace: up its rounded rim, nothing to it)
+    if (ob.type === 'slab' && this.jumpWait <= 0) return; // (a ford's line rides flat, its first slab met flush off the bank: nothing to knock. Too fast in a ford is a fall: SLOW_CRASH)
     if (this.jumpWait > 0) return this._pop(1); // the press came first: a clean bonk
     // unprepared: it knocks speed off and jolts the rider
     this.landing = Math.max(this.landing, Math.min(1, ob.h * 5));
@@ -1138,7 +1167,7 @@ export class BoardSim {
         this.wobSign = -away;
       }
     }
-    if (side && offFrac > SW_SIDE && ob.h >= SW_MIN_H && this.wobbleFalls && sa > V_PUSHBACK && this.swA === 0) {
+    if (side && offFrac > SW_SIDE && ob.h >= (ob.type === 'root' ? SW_MIN_ROOT : SW_MIN_H) && this.wobbleFalls && sa > V_PUSHBACK && this.swA === 0) {
       this.swA = clamp(SW_A0 * (ob.h / WOB_REF_H) * (1 + 0.3 * (sa - V_PUSHBACK) / 1.34), SW_A0_RANGE[0], SW_A0_RANGE[1]);
       this.swT = 0;
       this.swSaved = false;
