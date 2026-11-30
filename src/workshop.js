@@ -5,8 +5,11 @@
 // Its own scene and camera on the game's renderer: a garage workbench built in code (no downloads),
 // the player's board resting on it, a colour panel on the right. main.js switches to it (state
 // 'workshop'): while it is open the ride is neither stepped nor drawn, and when it closes nothing of
-// it is drawn. The scene is built on first open and kept. What the colours mean, and what is saved,
-// is boardstyle.js.
+// it is drawn. The scene is built at idle while the title screen is up (prebuildStep(), a stage per
+// idle callback) or, at the latest, on first open, and kept. The board on the bench is the hero board
+// (makeBoard({ detail: 'hero' }): the riding board's outline with about seven times the triangles, see
+// docs/features/board-model.md); the view can zoom in to it. What the colours mean, and what is
+// saved, is boardstyle.js.
 //
 // Resting position: a onewheel with nobody on it sits on its tyre with one end tipped down onto its
 // bumper. restAngle() finds that angle from the board's own geometry (tipping about the axle, which
@@ -25,6 +28,7 @@ const YAW_MAX = 1.2; // rad either side of straight in front (the wall is behind
 const PITCH_MIN = 0.06;
 const PITCH_MAX = 0.8;
 const DIST = 1.4;
+const ZOOM_MIN = 0.4; // pinch or scroll in to 40% of the distance (about 0.56 m: the wheel fills the view)
 const TAIL_DOWN = -1; // which end rests on the bench: the tail (board -Z)
 
 // ---------------------------------------------------------------------------------- textures
@@ -408,21 +412,40 @@ function buildShop(renderer) {
 export function restAngle(board, sign = TAIL_DOWN) {
   const { tilt, wheel, bumperMat } = board.userData;
   const parts = tilt.children.filter((c) => c.isMesh && c !== wheel);
-  const box = new THREE.Box3();
+  // every frame vertex's (y, z) in the tilt frame, once: tipping is a turn about the axle (x), so the
+  // lowest point at any angle is one of them (the hero board has some 150k: no Box3 per step)
+  const n = parts.reduce((k, m) => k + m.geometry.attributes.position.count, 0);
+  const ys = new Float32Array(n);
+  const zs = new Float32Array(n);
+  const owner = new Uint16Array(n);
+  const v = new THREE.Vector3();
+  let k = 0;
+  parts.forEach((m, j) => {
+    m.updateMatrix();
+    const p = m.geometry.attributes.position;
+    for (let i = 0; i < p.count; i++, k++) {
+      v.fromBufferAttribute(p, i).applyMatrix4(m.matrix);
+      ys[k] = v.y;
+      zs[k] = v.z;
+      owner[k] = j;
+    }
+  });
   const lowest = (theta) => {
-    tilt.rotation.set(sign * theta, 0, 0); // rotation.x > 0 puts the nose (+Z) down
-    tilt.updateMatrix();
-    board.updateMatrixWorld(true);
+    const a = sign * theta; // rotation.x > 0 puts the nose (+Z) down: y' = y cos a - z sin a
+    const c = Math.cos(a);
+    const s = Math.sin(a);
     let y = Infinity;
-    let who = null;
-    for (const m of parts) {
-      box.setFromObject(m, true);
-      if (box.min.y < y) {
-        y = box.min.y;
-        who = m.material === bumperMat ? 'bumper' : m.material.color ? '#' + m.material.color.getHexString() : 'part';
+    let at = 0;
+    for (let i = 0; i < n; i++) {
+      const yy = ys[i] * c - zs[i] * s;
+      if (yy < y) {
+        y = yy;
+        at = i;
       }
     }
-    return { y: y - board.position.y, who };
+    const m = parts[owner[at]];
+    const who = m.material === bumperMat ? 'bumper' : m.material.color ? '#' + m.material.color.getHexString() : 'part';
+    return { y: y + tilt.position.y, who };
   };
   let a = 0;
   let b = 0.7;
@@ -432,6 +455,9 @@ export function restAngle(board, sign = TAIL_DOWN) {
     else b = m;
   }
   const res = lowest(b);
+  tilt.rotation.set(sign * b, 0, 0); // (the board is left resting at that angle)
+  tilt.updateMatrix();
+  board.updateMatrixWorld(true);
   return { angle: b, touches: res.who, gap: res.y };
 }
 
@@ -482,7 +508,7 @@ function buildUI() {
   el.innerHTML = `
     <div id="wsView" aria-label="Drag to look around the board"></div>
     <button id="wsBack" aria-label="Back to the title screen">&#8249; Back</button>
-    <div id="wsHint">Drag to look around</div>
+    <div id="wsHint">Drag to look around · pinch or scroll to zoom</div>
     <div id="wsPanel">
       <header><h2>The <em>Workshop</em></h2><button id="wsReset" title="Rail guards in your rider's colour, black bumpers">Reset</button></header>
       <div class="wsLabel"><span>Rail guards</span><b id="wsRailName"></b></div>
@@ -510,6 +536,8 @@ export class Workshop {
     this.yaw = 0.5;
     this.pitch = 0.3;
     this.idle = true; // the view swings slowly by itself until the player drags it
+    this.zoom = 1; // times the standing-back distance (ZOOM_MIN .. 1): pinch or scroll
+    this.buildMs = {}; // what each stage of building the scene took (ms): shop, board, rest
     this.t = 0;
     this.el = buildUI();
     const $ = (id) => this.el.querySelector('#' + id);
@@ -543,50 +571,101 @@ export class Workshop {
     swatch(this.railGrid, 'rail', CHARACTER, 'Character');
     for (const p of PALETTE) swatch(this.railGrid, 'rail', p.hex, p.name);
     for (const p of PALETTE) swatch(this.bumperGrid, 'bumper', p.hex, p.name);
-    // drag to orbit
+    // drag to orbit; two fingers pinch to zoom, as does a mouse wheel
     const view = $('wsView');
-    let drag = null;
+    const pts = new Map(); // pointer id -> { x, y }
+    let pinch = 0; // the distance between two fingers last time
+    const spread = () => {
+      const [a, b] = [...pts.values()];
+      return Math.hypot(a.x - b.x, a.y - b.y);
+    };
     view.addEventListener('pointerdown', (e) => {
-      drag = { id: e.pointerId, x: e.clientX, y: e.clientY };
+      pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
       view.setPointerCapture(e.pointerId);
       view.classList.add('drag');
       this.idle = false;
+      if (pts.size === 2) pinch = spread();
     });
     view.addEventListener('pointermove', (e) => {
-      if (!drag || drag.id !== e.pointerId) return;
+      const p = pts.get(e.pointerId);
+      if (!p) return;
+      const dx = e.clientX - p.x;
+      const dy = e.clientY - p.y;
+      p.x = e.clientX;
+      p.y = e.clientY;
+      if (pts.size >= 2) {
+        const d = spread();
+        if (pinch > 0 && d > 0) this.setZoom((this.zoom * pinch) / d);
+        pinch = d;
+        return;
+      }
       const k = 3.2 / Math.max(320, innerHeight);
-      this.orbit(this.yaw - (e.clientX - drag.x) * k, this.pitch + (e.clientY - drag.y) * k);
-      drag.x = e.clientX;
-      drag.y = e.clientY;
+      this.orbit(this.yaw - dx * k, this.pitch + dy * k);
     });
     const up = (e) => {
-      if (drag && drag.id === e.pointerId) drag = null;
-      view.classList.remove('drag');
+      pts.delete(e.pointerId);
+      if (pts.size < 2) pinch = 0;
+      if (!pts.size) view.classList.remove('drag');
     };
     view.addEventListener('pointerup', up);
     view.addEventListener('pointercancel', up);
+    view.addEventListener(
+      'wheel',
+      (e) => {
+        e.preventDefault();
+        this.idle = false;
+        this.setZoom(this.zoom * Math.exp(Math.max(-100, Math.min(100, e.deltaY)) * 0.002));
+      },
+      { passive: false },
+    );
   }
 
-  /** Build the shop and the board on first use. */
+  /**
+   * Build the next missing part of the scene (the shop, the hero board, its resting pose) and say
+   * whether everything is built. main.js calls it from idle callbacks while the title screen is up,
+   * one stage each, so the first open does not stall; open() finishes whatever is left at once.
+   */
+  prebuildStep() {
+    const t0 = performance.now();
+    if (!this.scene) {
+      this.scene = buildShop(this.renderer);
+      this.buildMs.shop = Math.round(performance.now() - t0);
+    } else if (!this.board) {
+      // the hero board (indoor light: not the sunset's brighter light bar)
+      this.board = makeBoard({ led: 1, detail: 'hero' });
+      this.buildMs.board = Math.round(performance.now() - t0);
+    } else if (!this.rest) {
+      this.rest = restAngle(this.board, TAIL_DOWN);
+      this.board.position.set(0.03, TOP + MAT_T, 0.02);
+      this.board.rotation.y = Math.PI / 2 + 0.12; // nose toward +x, a little toward the viewer
+      this.board.updateMatrixWorld(true);
+      this.scene.add(this.board);
+      if (this.style) setBoardColors(this.board, railColor(this.style, this.rider), bumperColor(this.style));
+      this.buildMs.rest = Math.round(performance.now() - t0);
+    }
+    return !!this.rest;
+  }
+
+  /** Build the shop and the board now if the idle build has not finished. */
   _build() {
-    if (this.scene) return;
-    this.scene = buildShop(this.renderer);
-    this.board = makeBoard({ led: 1 }); // indoor light: not the sunset's brighter light bar
-    const rest = restAngle(this.board, TAIL_DOWN);
-    this.rest = rest;
-    this.board.position.set(0.03, TOP + MAT_T, 0.02);
-    this.board.rotation.y = Math.PI / 2 + 0.12; // nose toward +x, a little toward the viewer
-    this.board.updateMatrixWorld(true);
-    this.scene.add(this.board);
+    while (!this.prebuildStep());
+  }
+
+  /** Set the zoom (ZOOM_MIN .. 1 of the standing-back distance). */
+  setZoom(z) {
+    this.zoom = Math.max(ZOOM_MIN, Math.min(1, z));
   }
 
   open(style, rider) {
+    const t0 = performance.now();
     this._build();
+    this.buildMs.open = Math.round(performance.now() - t0);
     this.isOpen = true;
     this.idle = true;
     this.t = 0;
     this.yaw = 0.5;
     this.pitch = 0.3;
+    this.zoom = 1;
     document.body.classList.add('workshop');
     this.show(style, rider);
   }
@@ -648,7 +727,7 @@ export class Workshop {
     const side = p.width > 0 && p.top <= ch * 0.3;
     const free = side ? Math.max(0.25, (p.left - 12) / cw) : 1;
     const tanV = Math.tan(THREE.MathUtils.degToRad(cam.fov / 2));
-    const d = Math.min(4.2, Math.max(DIST, 0.6 / (tanV * cam.aspect * free), 0.4 / tanV));
+    const d = this.zoom * Math.min(4.2, Math.max(DIST, 0.6 / (tanV * cam.aspect * free), 0.4 / tanV));
     const cp = Math.cos(this.pitch);
     cam.position.set(TARGET.x + d * Math.sin(this.yaw) * cp, TARGET.y + d * Math.sin(this.pitch), TARGET.z + d * Math.cos(this.yaw) * cp);
     cam.lookAt(TARGET);

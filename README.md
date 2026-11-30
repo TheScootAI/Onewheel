@@ -96,7 +96,10 @@ tail bumper. Drag to look round it and pick the colour of the **rail guards** (R
 character's own colour) and of the **bumpers** (black by default). Only your own board changes.
 The board itself is modelled on a real one: a knobby tyre with a herringbone tread, a dark rim with vents,
 slim rails that taper to rounded bumper tips, and dished, grip-taped footpads that kick up toward the ends.
-Back (or Esc) returns.
+The bench board is a high-detail version of it (about seven times the triangles of the one you ride):
+siped tread blocks and shoulder lugs with a little trail dust, a rim with a lip, a finned motor cap with
+bolts, vent pockets, screws in the rail guards, ringed sensor buttons, a covered charge port, a diamond grip
+pattern and light bars behind a lens. Pinch or scroll to zoom in. Back (or Esc) returns.
 
 The picks are remembered on the device (not Redwood's STOP, nor the frame-rate readout). The title screen waits until every character on the ride
 has loaded, so nobody starts as a mannequin. Switching is quick: a stand-in in the character's colour

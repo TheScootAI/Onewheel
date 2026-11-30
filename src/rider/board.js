@@ -240,7 +240,7 @@ function housingShape() {
  * profile: the underside dips to the tip's lowest point (what a resting board stands on) and rises
  * round the end.
  */
-function bumperGeo() {
+function bumperGeo(curveSegments = 6, bevelSegments = 3) {
   const z0 = 0.344;
   const z1 = 0.398; // (+ the rounded edge: the tip is at 0.4045)
   const hw = 0.126;
@@ -255,7 +255,7 @@ function bumperGeo() {
   s.closePath();
   const D = 0.05;
   const B = 0.007;
-  const geo = new THREE.ExtrudeGeometry(s, { depth: D, bevelEnabled: true, bevelThickness: B, bevelSize: B - 0.0005, bevelSegments: 3, curveSegments: 6 });
+  const geo = new THREE.ExtrudeGeometry(s, { depth: D, bevelEnabled: true, bevelThickness: B, bevelSize: B - 0.0005, bevelSegments, curveSegments });
   geo.rotateX(-Math.PI / 2); // extrusion -> +y, shape y (-z) -> +z
   const bottom = (z) => {
     const t = (z - z0) / (z1 - z0);
@@ -284,7 +284,7 @@ function smooth(geo) {
  * up toward the end with a small lip there, a rounded top edge, sides down to the frame. Built in
  * rings from the centre out so the dish is real geometry; the underside is never seen and not built.
  */
-function padGeo() {
+function padGeo(hero = false) {
   const z0 = PAD_IN + 0.002;
   const z1 = PAD_OUT;
   const cz = (z0 + z1) / 2;
@@ -292,9 +292,11 @@ function padGeo() {
   const hl = (z1 - z0) / 2;
   // outline (x, z) with outward normals: four corners (bigger at the end), points along the straight runs
   const out = [];
+  const CS = hero ? 8 : 4; // steps round a corner
+  const RS = hero ? 12 : 5; // points along a straight run
   const corner = (cx, czz, r, a0) => {
-    for (let i = 0; i <= 4; i++) {
-      const a = a0 + (i / 4) * (Math.PI / 2);
+    for (let i = 0; i <= CS; i++) {
+      const a = a0 + (i / CS) * (Math.PI / 2);
       out.push({ x: cx + Math.cos(a) * r, z: czz + Math.sin(a) * r, nx: Math.cos(a), nz: Math.sin(a) });
     }
   };
@@ -307,22 +309,25 @@ function padGeo() {
   const rE = 0.045; // end corners
   const rI = 0.014; // corners by the wheel
   corner(hw - rE, cz + hl - rE, rE, 0); // +x, end
-  run(hw - rE, cz + hl, -hw + rE, cz + hl, 0, 1, 5);
+  run(hw - rE, cz + hl, -hw + rE, cz + hl, 0, 1, RS);
   corner(-hw + rE, cz + hl - rE, rE, Math.PI / 2);
-  run(-hw, cz + hl - rE, -hw, cz - hl + rI, -1, 0, 5);
+  run(-hw, cz + hl - rE, -hw, cz - hl + rI, -1, 0, RS);
   corner(-hw + rI, cz - hl + rI, rI, Math.PI);
-  run(-hw + rI, cz - hl, hw - rI, cz - hl, 0, -1, 5);
+  run(-hw + rI, cz - hl, hw - rI, cz - hl, 0, -1, RS);
   corner(hw - rI, cz - hl + rI, rI, -Math.PI / 2);
-  run(hw, cz - hl + rI, hw, cz + hl - rE, 1, 0, 5);
+  run(hw, cz - hl + rI, hw, cz + hl - rE, 1, 0, RS);
   const N = out.length;
   const topY = (x, z) => FOOT_Y + (z - PAD_Z) * KICK + 0.002 * (x / hw) ** 2 + 0.005 * THREE.MathUtils.smoothstep(z, z1 - 0.05, z1);
   const bottomY = (z) => RAIL_TOP + kickY(z) + 0.001;
   const E = 0.004; // edge rounding
   const rings = [];
-  const K = 4;
+  const K = hero ? 10 : 4; // rings across the dish
   for (let k = 1; k <= K; k++) rings.push({ s: k / K, inset: E, drop: 0 });
-  rings.push({ s: 1, inset: E * (1 - Math.SQRT1_2), drop: E * (1 - Math.SQRT1_2) });
-  rings.push({ s: 1, inset: 0, drop: E });
+  const ES = hero ? 5 : 2; // steps round the rounded top edge
+  for (let j = 1; j <= ES; j++) {
+    const f = (j / ES) * (Math.PI / 2);
+    rings.push({ s: 1, inset: E * (1 - Math.sin(f)), drop: E * (1 - Math.cos(f)) });
+  }
   rings.push({ s: 1, inset: 0, bottom: true });
   const pos = [];
   const uv = [];
@@ -366,6 +371,376 @@ function button(r, depth, seg = 10) {
   return g;
 }
 
+// --- the Workshop's hero board (makeBoard({ detail: 'hero' })) ----------------------------
+// The owner: "I think for the board couldn't you have one with more triangle in the workshop than
+// what we see when riding?" Only one exists, close up on the bench, so it can spend what a riding
+// board cannot. It has the riding board's outline and heights (dims.js; the same rail, housing,
+// bumper and pad shapes, only finer) and on top of them: a siped, chamfered tread with shoulder lugs
+// and trail dust in vertex colour, a rim with a lip, a finned motor cap with bolts and an axle nut,
+// vent pockets, screws in the rail guards, ringed sensor buttons, a charge port under a cover, a
+// domed axle cover, a raised grip pattern (a normal map), rubber texture on the bumpers, light bars
+// of LED cells behind a lens. See docs/features/board-model.md.
+
+const LIN = (hex) => new THREE.Color().setHex(hex); // (setHex converts sRGB to the linear working space)
+const C_RUBBER = LIN(0x161616);
+const C_WORN = LIN(0x262524); // scuffed lug tops
+const C_DUST = LIN(0x4a3e30); // a little trail dust in the grooves and on the shoulders
+
+/** A deterministic smooth-ish noise in about 0..1 round the tyre (angle, axial offset). */
+const tyreNoise = (th, x) => 0.5 + 0.28 * Math.sin(th * 7 + 1.3 + Math.sin(th * 3) * 1.7) * Math.cos(x * 90 + th * 2) + 0.22 * Math.sin(th * 23 + x * 140);
+
+/** Colour of the tyre at a point (tilt frame, axle at the origin): dust low down, worn grey on lug tops. */
+function tyreColor(x, y, z, out) {
+  const th = Math.atan2(y, z);
+  const c = carcass(x);
+  const lift = Math.max(0, Math.min(1, (Math.hypot(y, z) - c.r) / (LUG * Math.max(0.3, c.nr))));
+  const n = Math.max(0, Math.min(1, tyreNoise(th, x)));
+  const shoulder = THREE.MathUtils.smoothstep(Math.abs(x), CROWN - 0.01, TW);
+  out.copy(C_RUBBER).lerp(C_DUST, (0.05 + 0.2 * shoulder) * n * (1 - lift * 0.9));
+  if (lift > 0.8) out.lerp(C_WORN, 0.45 * (0.4 + 0.6 * n) * (1 - shoulder * 0.7));
+  return out;
+}
+
+/** Give a geometry a vertex colour from tyreColor (merged with { colors: true }). */
+function dust(geo) {
+  const p = geo.attributes.position;
+  const col = new Float32Array(p.count * 3);
+  const c = new THREE.Color();
+  for (let i = 0; i < p.count; i++) {
+    tyreColor(p.getX(i), p.getY(i), p.getZ(i), c);
+    col[i * 3] = c.r;
+    col[i * 3 + 1] = c.g;
+    col[i * 3 + 2] = c.b;
+  }
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  return geo;
+}
+
+/** The carcass, finer: more shoulder steps, a moulded rib on each sidewall, 128 segments round. */
+function heroCarcass() {
+  const half = []; // (radius, axial) on the -x side, from the bead to the middle of the crown
+  const R1 = RC - RHO - 0.008;
+  for (let i = 0; i <= 8; i++) {
+    const t = i / 8;
+    const r = BEAD + (R1 - BEAD) * t;
+    const rib = 0.0012 * Math.exp(-(((r - 0.0885) / 0.0011) ** 2)); // a thin ring moulded in the sidewall
+    half.push([r, -TW + 0.007 - 0.0065 * t - rib]);
+  }
+  const S = 12;
+  for (let i = 0; i <= S; i++) {
+    const a = (Math.PI / 2) * (1 - i / S);
+    half.push([RC - RHO + RHO * Math.cos(a), -CROWN - RHO * Math.sin(a)]);
+  }
+  for (let i = 1; i <= 4; i++) half.push([RC, -CROWN + (CROWN * i) / 4]);
+  const pts = [...half, ...half.slice(0, -1).reverse().map(([r, x]) => [r, -x])].map(([r, x]) => new THREE.Vector2(r, x));
+  const geo = new THREE.LatheGeometry(pts, 128);
+  geo.rotateZ(Math.PI / 2); // lathe axis (y) -> the axle (x)
+  return dust(geo);
+}
+
+/**
+ * The tread: per pitch one herringbone lug each side, slanted back and wrapping the shoulder (the
+ * riding board's layout), but each lug is two chamfered blocks with a sipe between them, and a
+ * smaller shoulder lug sits between neighbouring lugs. Tops are exactly WHEEL_R on the crown.
+ */
+function heroLugs() {
+  const pos = [];
+  const v = new THREE.Vector3();
+  const w = new THREE.Vector3();
+  // a triangle wound to face away from `inside`
+  const tri = (a, b, c, inside) => {
+    v.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]).cross(w.set(c[0] - a[0], c[1] - a[1], c[2] - a[2]));
+    let dot = 0;
+    for (let k = 0; k < 3; k++) dot += v.getComponent(k) * ((a[k] + b[k] + c[k]) / 3 - inside[k]);
+    if (dot < 0) pos.push(...a, ...c, ...b);
+    else pos.push(...a, ...b, ...c);
+  };
+  const quad = (a, b, c, d, inside) => {
+    tri(a, b, c, inside);
+    tri(a, c, d, inside);
+  };
+  /**
+   * One chamfered block along a lug from u0 to u1 (u: 0 at X0 by the centre line, 1 at X1 on the
+   * shoulder): `along(u)` is how far back along the tread its middle sits, `half` its half width,
+   * `height(u)` its height, `ch` the chamfer on its two long top edges.
+   */
+  const block = (side, th0, X0, X1, u0, u1, M, along, half, height, ch) => {
+    const st = [];
+    const axis = [];
+    for (let m = 0; m <= M; m++) {
+      const u = u0 + ((u1 - u0) * m) / M;
+      const x = side * (X0 + (X1 - X0) * u);
+      const c = carcass(x);
+      const s = along(u);
+      const h = height(u);
+      const at = (o, lift) => {
+        const th = th0 + (s + o) / RC;
+        const r = c.r + c.nr * lift;
+        return [x + c.nx * lift, Math.sin(th) * r, Math.cos(th) * r];
+      };
+      const k = Math.min(ch, h * 0.4);
+      st.push([at(-half, -0.001), at(-half, h - k), at(-half + k, h), at(half - k, h), at(half, h - k), at(half, -0.001)]);
+      axis.push(at(0, h * 0.45));
+    }
+    for (let m = 0; m < M; m++) {
+      const inside = axis[m].map((q, i) => (q + axis[m + 1][i]) / 2);
+      for (let j = 0; j < 5; j++) quad(st[m][j], st[m + 1][j], st[m + 1][j + 1], st[m][j + 1], inside);
+    }
+    for (const [m, n] of [
+      [0, 1],
+      [M, M - 1],
+    ]) {
+      const P = st[m];
+      const cen = [0, 1, 2].map((i) => P.reduce((sum, q) => sum + q[i], 0) / 6);
+      for (let j = 0; j < 6; j++) tri(cen, P[j], P[(j + 1) % 6], axis[n]);
+    }
+  };
+  const X0 = 0.006;
+  const X1 = TW + 0.002;
+  const SLANT = 0.03;
+  const along = (u) => SLANT * u * u * 0.6 + SLANT * u * 0.4;
+  const height = (u) => LUG * (1 - 0.35 * u * u);
+  const pitch = (Math.PI * 2 * RC) / PITCHES; // metres of tread per pitch
+  const shAlong = (u) => SLANT * 0.62 + pitch * 0.5 + 0.01 * u;
+  const shHeight = (u) => LUG * (0.72 - 0.3 * u);
+  for (let i = 0; i < PITCHES; i++) {
+    for (const side of [-1, 1]) {
+      const th0 = ((i + (side > 0 ? 0 : 0.5)) / PITCHES) * Math.PI * 2;
+      block(side, th0, X0, X1, 0, 0.4, 3, along, 0.0058, height, 0.0012); // the inner block, ...
+      block(side, th0, X0, X1, 0.47, 1, 4, along, 0.0058, height, 0.0012); // ... the sipe, the outer block
+      // a shoulder lug half a pitch on, between this lug's outer end and the next one's
+      block(side, th0, CROWN + 0.014, TW + 0.001, 0, 1, 3, shAlong, 0.0034, shHeight, 0.0009);
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array((pos.length / 3) * 2), 2));
+  geo.computeVertexNormals(); // (non-indexed: flat faces, crisp moulded edges)
+  return dust(geo);
+}
+
+/** The rim, finer and with a lip proud of the tyre's bead; a stepped motor cap in the middle. */
+function heroRimGeo() {
+  const half = [
+    [0.0001, 0.0805],
+    [0.0135, 0.0805],
+    [0.0145, 0.0798],
+    [0.021, 0.0794],
+    [0.023, 0.0786],
+    [0.032, 0.0735],
+    [0.036, 0.0705],
+    [0.038, 0.069],
+    [0.074, 0.069],
+    [0.0775, 0.0702],
+    [0.0795, 0.0735],
+    [0.0812, 0.0748],
+    [0.0836, 0.0748],
+    [0.0846, 0.0738],
+    [BEAD + 0.001, TW - 0.009],
+    [BEAD + 0.001, TW - 0.02],
+  ];
+  const pts = [...half.map(([r, x]) => new THREE.Vector2(r, -x)), ...half.reverse().map(([r, x]) => new THREE.Vector2(r, x))];
+  const geo = new THREE.LatheGeometry(pts, 96);
+  geo.rotateZ(Math.PI / 2);
+  return geo;
+}
+
+/** Height of the rail guard's underside at |z| (railShape(lift)'s lower edge). */
+function railBottom(az, lift) {
+  if (az <= 0.1) return -0.034 + lift;
+  // the quadratic from (0.1, -0.034) with control (0.22, -0.034) to (0.352, -0.004): solve z(t) = az
+  let t = 0.5;
+  for (let i = 0; i < 20; i++) {
+    const z = (1 - t) * (1 - t) * 0.1 + 2 * t * (1 - t) * 0.22 + t * t * 0.352;
+    const dz = 2 * (1 - t) * (0.22 - 0.1) + 2 * t * (0.352 - 0.22);
+    t = Math.max(0, Math.min(1, t - (z - az) / dz));
+  }
+  return -0.034 + 0.03 * t * t + lift;
+}
+
+/** A pan-head screw facing +x, its base at x = 0: a domed head and a dark hex socket. */
+function screwParts(r = 0.0026) {
+  const cap = Math.PI * 0.42;
+  const head = new THREE.SphereGeometry(r, 14, 5, 0, Math.PI * 2, 0, cap);
+  head.rotateZ(-Math.PI / 2); // the cap's top (+y) -> +x
+  head.translate(-r * Math.cos(cap), 0, 0);
+  const socket = new THREE.CylinderGeometry(r * 0.42, r * 0.42, 0.0006, 6);
+  socket.rotateZ(-Math.PI / 2);
+  socket.translate(r * (1 - Math.cos(cap)) - 0.0002, 0, 0);
+  return { head, socket };
+}
+
+/** A grip pattern for the pads: raised diamonds with grit, as a normal map (a canvas, no download). */
+function gripNormalTex(size = 512, cells = 10, seed = 23) {
+  const h = new Float32Array(size * size);
+  const rnd = makeRng(seed);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const a = ((x + y) / size) * cells;
+      const b = ((x - y) / size) * cells;
+      const d = Math.max(Math.abs(a - Math.floor(a) - 0.5), Math.abs(b - Math.floor(b) - 0.5));
+      h[y * size + x] = THREE.MathUtils.smoothstep(d, 0.45, 0.36) + rnd() * 0.16;
+    }
+  }
+  const c = document.createElement('canvas');
+  c.width = c.height = size;
+  const g = c.getContext('2d');
+  const img = g.createImageData(size, size);
+  const K = 2.4;
+  const at = (xx, yy) => h[((yy + size) % size) * size + ((xx + size) % size)];
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const nx = (at(x - 1, y) - at(x + 1, y)) * K;
+      const ny = (at(x, y + 1) - at(x, y - 1)) * K;
+      const l = Math.hypot(nx, ny, 1);
+      const i = (y * size + x) * 4;
+      img.data[i] = (nx / l) * 127.5 + 127.5;
+      img.data[i + 1] = (ny / l) * 127.5 + 127.5;
+      img.data[i + 2] = (1 / l) * 127.5 + 127.5;
+      img.data[i + 3] = 255;
+    }
+  }
+  g.putImageData(img, 0, 0);
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
+}
+
+/** What the hero wheel has beyond its tyre and rim: fins, bolts and nut on the motor cap, vent pockets. */
+function heroWheelDetails(wheel, { hubMat, plastic, steel }) {
+  const fin = flat(new THREE.BoxGeometry(0.0035, 0.009, 0.0011)); // (y: radial once turned into place)
+  const bolt = flat(button(0.0024, 0.0024, 6));
+  const washer = button(0.0078, 0.0014, 24);
+  const nut = flat(button(0.0052, 0.0045, 6));
+  const slot = flat(new THREE.BoxGeometry(0.0008, 0.019, 0.0085));
+  const frameLong = flat(new THREE.BoxGeometry(0.0024, 0.0212, 0.0012));
+  const frameShort = flat(new THREE.BoxGeometry(0.0024, 0.0012, 0.0086));
+  const add = (parent, geo, mat, x, y, z, rx = 0) => {
+    const m = new THREE.Mesh(geo, mat);
+    m.position.set(x, y, z);
+    m.rotation.x = rx;
+    parent.add(m);
+  };
+  // each side built at +x, the other turned half round (a rotation, never a mirror)
+  for (const turn of [0, Math.PI]) {
+    const side = new THREE.Group();
+    side.rotation.y = turn;
+    wheel.add(side);
+    for (let i = 0; i < 18; i++) {
+      const a = (i / 18) * Math.PI * 2;
+      add(side, fin, hubMat, 0.0758, Math.cos(a) * 0.0275, Math.sin(a) * 0.0275, a);
+    }
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2 + 0.3;
+      add(side, bolt, steel, 0.0815, Math.cos(a) * 0.0105, Math.sin(a) * 0.0105);
+    }
+    add(side, washer, steel, 0.0811, 0, 0);
+    add(side, nut, plastic, 0.0828, 0, 0);
+    // vent pockets in the dish: a dark slot nearly flush, a frame standing round it
+    for (let i = 0; i < 9; i++) {
+      const a = ((i + 0.5) / 9) * Math.PI * 2;
+      const g = new THREE.Group();
+      g.position.set(0.0694, Math.cos(a) * 0.056, Math.sin(a) * 0.056);
+      g.rotation.x = a;
+      side.add(g);
+      add(g, slot, plastic, 0, 0, 0);
+      add(g, frameLong, hubMat, 0.0009, 0, 0.0049);
+      add(g, frameLong, hubMat, 0.0009, 0, -0.0049);
+      add(g, frameShort, hubMat, 0.0009, 0.0101, 0);
+      add(g, frameShort, hubMat, 0.0009, -0.0101, 0);
+    }
+  }
+}
+
+/** What the hero frame has beyond the riding board's: screws, button rings, port cover, axle cover, pinline. */
+function heroFrameDetails(tilt, { steel, plastic, guardMat }) {
+  const { head, socket } = screwParts();
+  const ring = new THREE.TorusGeometry(0.0075, 0.0011, 8, 28);
+  ring.rotateY(Math.PI / 2); // facing +x
+  const r = 0.004;
+  const w = 0.011;
+  const hh = 0.0082;
+  const s = new THREE.Shape();
+  s.moveTo(-w + r, -hh);
+  s.lineTo(w - r, -hh);
+  s.quadraticCurveTo(w, -hh, w, -hh + r);
+  s.lineTo(w, hh - r);
+  s.quadraticCurveTo(w, hh, w - r, hh);
+  s.lineTo(-w + r, hh);
+  s.quadraticCurveTo(-w, hh, -w, hh - r);
+  s.lineTo(-w, -hh + r);
+  s.quadraticCurveTo(-w, -hh, -w + r, -hh);
+  const cover = new THREE.ExtrudeGeometry(s, { depth: 0.0014, bevelEnabled: true, bevelThickness: 0.0007, bevelSize: 0.0007, bevelSegments: 2, curveSegments: 4 });
+  cover.rotateY(Math.PI / 2); // extrusion -> +x, shape x -> -z
+  const tab = flat(new THREE.BoxGeometry(0.0022, 0.004, 0.005));
+  const dome = []; // from the rim up to the top (that order makes the lathe's faces point out)
+  for (let i = 8; i >= 0; i--) {
+    const a = (i / 8) * (Math.PI / 2);
+    dome.push(new THREE.Vector2(0.0001 + 0.017 * Math.sin(a), 0.0034 * Math.cos(a)));
+  }
+  const axleCover = new THREE.LatheGeometry(dome, 32);
+  axleCover.rotateZ(-Math.PI / 2); // lathe axis (y) -> +x
+  const nut = flat(button(0.0052, 0.003, 6));
+  for (const sx of [-1, 1]) {
+    const put = (geo, mat, out, y, z) => {
+      const m = new THREE.Mesh(geo, mat);
+      m.position.set(sx * (RAIL_X1 + out), y, z);
+      if (sx < 0) m.rotation.y = Math.PI; // facing -x
+      tilt.add(m);
+    };
+    // screws along each rail guard, half way down its face
+    for (const z of [-0.33, -0.21, 0.21, 0.33]) {
+      const y = (RAIL_TOP + kickY(Math.abs(z)) + railBottom(Math.abs(z), 0.009)) / 2;
+      put(head, steel, 0, y, z);
+      put(socket, plastic, 0, y, z);
+    }
+    // a metal ring round each sensor button
+    put(ring, steel, 0.0008, 0.011, 0.052);
+    put(ring, steel, 0.0008, 0.011, 0.077);
+    // the charge port under its rubber cover, with a pull tab
+    put(cover, plastic, 0.0012, 0.009, -0.122);
+    put(tab, plastic, 0.0032, 0.009, -0.1355);
+    // the axle cover: a domed cap, a hex nut, three screws round it
+    put(axleCover, plastic, 0.0004, 0.002, 0);
+    put(nut, steel, 0.004, 0.002, 0);
+    for (let i = 0; i < 3; i++) {
+      const a = (i / 3) * Math.PI * 2 + 0.5;
+      put(head, steel, 0.0022, 0.002 + Math.cos(a) * 0.0128, Math.sin(a) * 0.0128);
+    }
+  }
+  // the pinline as a rounded bead instead of a box
+  const bead = new THREE.CapsuleGeometry(0.0011, PAD_OUT - PAD_IN - 0.072, 3, 8);
+  bead.rotateX(Math.PI / 2); // along z
+  const zc = (PAD_IN + PAD_OUT) / 2 + 0.01;
+  for (const sz of [-1, 1]) {
+    for (const sx of [-1, 1]) {
+      const l = new THREE.Mesh(bead, guardMat);
+      l.position.set(sx * (PAD_HW + 0.0004), RAIL_TOP + kickY(zc) + 0.0052, sz * zc);
+      l.rotation.x = -sz * KICK;
+      tilt.add(l);
+    }
+  }
+}
+
+/** A hero light bar in a bumper's end (nose for sz > 0): a bezel, twelve LED cells, a clear lens. */
+function heroLightBar(tilt, sz, ledMat, plastic, lensMat) {
+  const g = new THREE.Group();
+  g.rotation.y = sz > 0 ? 0 : Math.PI; // the tail's is the nose's turned round
+  tilt.add(g);
+  const bez = new THREE.Mesh(new THREE.BoxGeometry(0.158, 0.0155, 0.004), plastic);
+  bez.position.set(0, 0.021, 0.4045);
+  g.add(bez);
+  const cell = new THREE.BoxGeometry(0.0108, 0.0085, 0.002);
+  for (let i = 0; i < 12; i++) {
+    const c = new THREE.Mesh(cell, ledMat);
+    c.position.set(-0.0687 + i * 0.01249, 0.021, 0.4063);
+    g.add(c);
+  }
+  const lens = new THREE.Mesh(new THREE.BoxGeometry(0.152, 0.0112, 0.0012), lensMat);
+  lens.position.set(0, 0.021, 0.4077);
+  g.add(lens);
+}
+
 /** Colour a board's rail guards for a character (the colours are in boardstyle.js). */
 export function setGuardColor(board, name) {
   board.userData.guardMat.color.setHex(GUARD_COLORS[name] ?? GUARD_FALLBACK);
@@ -376,9 +751,14 @@ export function setBoardColors(board, rail, bumper) {
   board.userData.bumperMat.color.setHex(bumper);
 }
 
-/** @param opts.led how bright the light bars are, times (default: the time of day's; the Workshop's bench board passes 1) */
+/**
+ * @param opts.led how bright the light bars are, times (default: the time of day's; the Workshop's bench board passes 1)
+ * @param opts.detail 'ride' (default: the player's and the friends' boards) or 'hero' (the Workshop's
+ *   bench board only: the same outline, heights, materials and colour hooks, about seven times the triangles)
+ */
 export function makeBoard(opts = {}) {
   const ledK = opts.led ?? TIME.led;
+  const hero = opts.detail === 'hero';
   const board = new THREE.Group();
   board.name = 'board';
   // `tilt` carries pitch/roll about the axle; the wheel spins inside it.
@@ -400,57 +780,85 @@ export function makeBoard(opts = {}) {
   const gripTex = noiseCanvas(128, 11, 175, 235, 0.04);
   gripTex.repeat.set(2.5, 2.5);
   const grip = new THREE.MeshStandardMaterial({ color: 0x2a2a2c, roughness: 1, map: gripTex, bumpMap: gripTex, bumpScale: 0.9 });
+  // fasteners on the hero board: brushed steel, so screws read as screws and not as holes
+  const steel = hero ? new THREE.MeshStandardMaterial({ color: 0x9a9da2, roughness: 0.32, metalness: 0.85 }) : null;
+  if (hero) {
+    // close up: rubber grain on the tyre and bumpers, a raised diamond pattern under the grit
+    rubber.vertexColors = true; // the tyre's colour and dust are in its vertices
+    rubber.color.setHex(0xffffff);
+    rubberTex.repeat.set(36, 3);
+    const bumperTex = noiseCanvas(128, 5, 140, 220);
+    bumperTex.repeat.set(24, 24);
+    bumperMat.bumpMap = bumperTex;
+    bumperMat.bumpScale = 0.5;
+    grip.bumpMap = null;
+    grip.normalMap = gripNormalTex();
+    grip.normalMap.repeat.set(1.6, 1.6);
+    grip.normalScale.set(1.6, 1.6);
+    hubMat.color.setHex(0x3a3d43); // a shade lighter: the rim's lip, fins and vent frames read on a dark tyre
+  }
 
   // --- wheel -----------------------------------------------------------------
   const wheel = new THREE.Group();
-  wheel.add(new THREE.Mesh(tyreCarcass(), rubber));
-  wheel.add(new THREE.Mesh(tyreLugs(), rubber));
-  wheel.add(new THREE.Mesh(rimGeo(), hubMat));
-  // a ring of vents in the rim's dish each side, so the spin reads
-  const vent = flat(new THREE.BoxGeometry(0.003, 0.017, 0.008));
-  for (const sx of [-1, 1]) {
-    for (let i = 0; i < 9; i++) {
-      const a = ((i + 0.5) / 9) * Math.PI * 2;
-      const v = new THREE.Mesh(vent, rubber);
-      v.position.set(sx * 0.069, Math.cos(a) * 0.056, Math.sin(a) * 0.056);
-      v.rotation.x = a;
-      wheel.add(v);
+  if (hero) {
+    wheel.add(new THREE.Mesh(heroCarcass(), rubber));
+    wheel.add(new THREE.Mesh(heroLugs(), rubber));
+    wheel.add(new THREE.Mesh(heroRimGeo(), hubMat));
+    heroWheelDetails(wheel, { hubMat, plastic, steel });
+  } else {
+    wheel.add(new THREE.Mesh(tyreCarcass(), rubber));
+    wheel.add(new THREE.Mesh(tyreLugs(), rubber));
+    wheel.add(new THREE.Mesh(rimGeo(), hubMat));
+    // a ring of vents in the rim's dish each side, so the spin reads
+    const vent = flat(new THREE.BoxGeometry(0.003, 0.017, 0.008));
+    for (const sx of [-1, 1]) {
+      for (let i = 0; i < 9; i++) {
+        const a = ((i + 0.5) / 9) * Math.PI * 2;
+        const v = new THREE.Mesh(vent, rubber);
+        v.position.set(sx * 0.069, Math.cos(a) * 0.056, Math.sin(a) * 0.056);
+        v.rotation.x = a;
+        wheel.add(v);
+      }
     }
   }
   tilt.add(wheel);
 
   // --- frame -----------------------------------------------------------------
   // the rail: a dark spar (the frame itself, its lower edge shows) with the coloured guard over it
+  // (the hero board: the same profiles with rounder bevels and smoother curves, so the same outline)
   const rail = railShape(0.009);
   const spar = railShape();
-  const housingGeo = sideExtrude(housingShape(), -0.11, 0.11, 0.002, 1, 4);
-  const bumper = bumperGeo();
-  const pad = padGeo();
-  const knob = flat(button(0.0062, 0.005));
-  const port = flat(button(0.0085, 0.004, 12));
+  const [rbs, rcs, sbs, scs] = hero ? [5, 16, 3, 12] : [2, 4, 1, 3];
+  const housingGeo = sideExtrude(housingShape(), -0.11, 0.11, 0.002, hero ? 3 : 1, hero ? 12 : 4);
+  const bumper = hero ? bumperGeo(16, 5) : bumperGeo();
+  const pad = padGeo(hero);
+  const knob = hero ? button(0.0062, 0.005, 24) : flat(button(0.0062, 0.005));
+  const port = hero ? button(0.0085, 0.004, 24) : flat(button(0.0085, 0.004, 12));
   const portCap = flat(button(0.0055, 0.006));
   const pin = new THREE.BoxGeometry(0.0015, 0.0025, PAD_OUT - PAD_IN - 0.07);
   const axleCap = flat(button(0.017, 0.004, 16));
   for (const sx of [-1, 1]) {
     // (built on each side rather than mirrored: a mirror would turn the faces inside out when merged)
-    tilt.add(new THREE.Mesh(sx > 0 ? sideExtrude(rail, RAIL_X0, RAIL_X1, 0.0025) : sideExtrude(rail, -RAIL_X1, -RAIL_X0, 0.0025), guardMat));
+    tilt.add(new THREE.Mesh(sx > 0 ? sideExtrude(rail, RAIL_X0, RAIL_X1, 0.0025, rbs, rcs) : sideExtrude(rail, -RAIL_X1, -RAIL_X0, 0.0025, rbs, rcs), guardMat));
     const s0 = RAIL_X0 + 0.0015;
     const s1 = RAIL_X1 - 0.0012;
-    tilt.add(new THREE.Mesh(sx > 0 ? sideExtrude(spar, s0, s1, 0.002, 1, 3) : sideExtrude(spar, -s1, -s0, 0.002, 1, 3), plastic));
+    tilt.add(new THREE.Mesh(sx > 0 ? sideExtrude(spar, s0, s1, 0.002, sbs, scs) : sideExtrude(spar, -s1, -s0, 0.002, sbs, scs), plastic));
     // sensor buttons by the axle (toward the nose), the charge port toward the tail, the axle's cover
-    for (const [g, z, y, out] of [
+    // (the hero board puts a cover over the port and a domed cover on the axle: heroFrameDetails)
+    const bits = [
       [knob, 0.052, 0.011, 0.0015],
       [knob, 0.077, 0.011, 0.0015],
       [port, -0.122, 0.009, 0.001],
-      [portCap, -0.122, 0.009, 0.002],
-      [axleCap, 0, 0.002, 0.001],
-    ]) {
+    ];
+    if (!hero) bits.push([portCap, -0.122, 0.009, 0.002], [axleCap, 0, 0.002, 0.001]);
+    for (const [g, z, y, out] of bits) {
       const b = new THREE.Mesh(g, plastic);
       b.position.set(sx * (RAIL_X1 + out), y, z);
       if (sx < 0) b.rotation.y = Math.PI; // facing -x
       tilt.add(b);
     }
   }
+  const lensMat = hero ? new THREE.MeshStandardMaterial({ color: 0x2a2d33, roughness: 0.05, metalness: 0, transparent: true, opacity: 0.16, depthWrite: false }) : null;
   for (const sz of [-1, 1]) {
     const rot = sz > 0 ? 0 : Math.PI; // the tail is the nose turned round
     const p = new THREE.Mesh(pad, grip);
@@ -464,26 +872,31 @@ export function makeBoard(opts = {}) {
     const b = new THREE.Mesh(bumper, bumperMat);
     b.rotation.y = rot;
     tilt.add(b);
-    // a pinline in the rail colour along each side of the pad
-    for (const sx of [-1, 1]) {
-      const l = new THREE.Mesh(pin, guardMat);
-      const zc = (PAD_IN + PAD_OUT) / 2 + 0.01;
-      l.position.set(sx * (PAD_HW + 0.0004), RAIL_TOP + kickY(zc) + 0.0052, sz * zc);
-      l.rotation.x = -sz * KICK;
-      tilt.add(l);
+    // a pinline in the rail colour along each side of the pad (the hero's: heroFrameDetails)
+    if (!hero) {
+      for (const sx of [-1, 1]) {
+        const l = new THREE.Mesh(pin, guardMat);
+        const zc = (PAD_IN + PAD_OUT) / 2 + 0.01;
+        l.position.set(sx * (PAD_HW + 0.0004), RAIL_TOP + kickY(zc) + 0.0052, sz * zc);
+        l.rotation.x = -sz * KICK;
+        tilt.add(l);
+      }
     }
     // light bar in the bumper's end
-    const led = new THREE.Mesh(
-      new THREE.BoxGeometry(0.15, 0.011, 0.004),
-      new THREE.MeshStandardMaterial({ color: 0x111111, emissive: sz > 0 ? 0xfff4d8 : 0xff1505, emissiveIntensity: (sz > 0 ? 3.0 : 2.2) * ledK }),
-    );
-    led.position.set(0, 0.021, sz * 0.4055);
-    tilt.add(led);
+    const ledMat = new THREE.MeshStandardMaterial({ color: 0x111111, emissive: sz > 0 ? 0xfff4d8 : 0xff1505, emissiveIntensity: (sz > 0 ? 3.0 : 2.2) * ledK });
+    if (hero) heroLightBar(tilt, sz, ledMat, plastic, lensMat);
+    else {
+      const led = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.011, 0.004), ledMat);
+      led.position.set(0, 0.021, sz * 0.4055);
+      tilt.add(led);
+    }
   }
+  if (hero) heroFrameDetails(tilt, { steel, plastic, guardMat });
 
   // one mesh per material for the spinning wheel and for the rest of the deck
-  mergeStatic(wheel);
+  mergeStatic(wheel, [], { colors: hero });
   mergeStatic(tilt, [wheel]);
+  if (hero) for (const m of tilt.children) if (m.material === lensMat) m.castShadow = false;
   board.userData = { tilt, wheel, guardMat, bumperMat };
   return board;
 }
