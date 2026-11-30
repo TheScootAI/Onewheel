@@ -60,7 +60,7 @@ title screen has a **Full screen** button instead.
 | `Shift` | Gentle lean |
 | Mouse drag / wheel | Look around / zoom |
 | `C` | Cycle camera distance |
-| `Space` | Jump: letting go is the jump. Hold it to preload (the rider sinks lower and lower) and let go as the wheel meets a rock or root to bonk off it for real air, more the longer you held (full at 0.6 s); push forward (W, the left stick) as you let go for a boosted bonk. Let go at the lip of a kicker or drop for more air. A tap is a small hop |
+| `Space` | Jump: letting go is the jump. Pull back on the left stick (S) as you land to stick a hard landing. Hold it to preload (the rider sinks lower and lower) and let go as the wheel meets a rock or root to bonk off it for real air, more the longer you held (full at 0.6 s); push forward (W, the left stick) as you let go for a boosted bonk. Let go at the lip of a kicker or drop for more air. A tap is a small hop |
 | `R` | Reset onto the trail |
 | `P` / `Esc` | Pause: back to the title screen (a phone has a pause button, top right; a gamepad Start) |
 | `U` | mph ↔ km/h |

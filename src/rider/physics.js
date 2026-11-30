@@ -43,6 +43,17 @@
 //     by pushback speed). input.kick is the throttle stick itself (input.js); Redwood (Easy) has
 //     no throttle stick and sends 0 (controls.js redwoodInput). What the jump itself gives (hop,
 //     bonk and boost together, on top of whatever the ground's own rise gives) never exceeds UP_MAX.
+//   * a hard landing wipes you out (impact over CRASH_IMPACT, 6.2 m/s, plus LAND_READY for a loaded
+//     bonk), and the owner likes that ("When i go off jumps, the hard landing is good. If i pull
+//     back on the left stick though i should be able to land it"). Pulling the throttle stick BACK
+//     (input.kick past LAND_PULL_MIN, 0.4, against the way of travel) at any time from LAND_PULL_BEFORE
+//     (0.35 s) before touchdown to LAND_PULL_AFTER (0.15 s) after it sticks the landing: the crash
+//     limit rises by up to LAND_PULL (2.5 m/s, scaled 20% at 0.4 of the stick to 100% at full), added
+//     to LAND_READY's and capped together at LAND_EXTRA_MAX (3.0 m/s), so a full pull gives a limit of
+//     9.2. A landing over the plain limit that the pull saves loses half the usual speed, crouches the
+//     rider (`absorb`) and calls onStick(impact); one it cannot save crashes as before (up to
+//     LAND_PULL_AFTER late when a later pull could still save it). Landings under the plain limit are
+//     unchanged. Only the player's raw stick counts (input.kick: Redwood and the friends send none).
 // Conventions (the one place they are defined; other modules refer here):
 //   * heading = (sin yaw, 0, cos yaw); yaw 0 points down +z. With y up this frame is
 //     right-handed, so INCREASING yaw turns LEFT as seen from behind the rider.
@@ -112,6 +123,13 @@ export const KICK_FWD = 0.5; // the throttle stick past this toward the way of t
 export const BOOST_WINDOW = 0.15; // s either side of the release the push counts for the bonk boost
 export const BOOST_UP = 0.3; // m/s more lift from a boosted bonk (times its timing quality)
 export const BOOST_V = 0.8; // m/s more speed along the way of travel, fading out by V_PUSHBACK
+export const LAND_PULL = 2.5; // m/s more landing a full pull back on the throttle stick takes (see the header)
+export const LAND_PULL_MIN = 0.4; // the stick pulled back past this (of full) is a deliberate pull; it gives LAND_PULL_FLOOR of LAND_PULL
+export const LAND_PULL_FLOOR = 0.2;
+export const LAND_PULL_BEFORE = 0.35; // s before touchdown a pull still counts ...
+export const LAND_PULL_AFTER = 0.15; // ... and s after it (the verdict waits that long when a pull could still save it)
+export const LAND_EXTRA_MAX = 3.0; // m/s: LAND_READY and the pull together never give more than this
+const LAND_ABSORB_TIME = 0.25; // s the absorbing crouch takes to come up again
 export const UP_MAX = 5.15; // m/s: the most a jump gives, boost included (about 1.35 m of air over level ground); a kicker's own launch comes on top
 const STEP_MAX = 0.3; // m: the tallest step in the surface the wheel will climb
 const GRAZE = 1.2; // m/s into the side of a skills feature's timber below which the board slides along it
@@ -285,6 +303,7 @@ export class BoardSim {
     this.onBonk = null; // (obstacle height): rode over a rock or root without jumping
     this.onPop = null; // (upward speed, bonk quality 0..1, preload 0..1): a jump left the ground
     this.onBoost = null; // (bonk quality): a bonk got the forward-stick boost
+    this.onStick = null; // (impactSpeed): a landing that would have crashed was saved by pulling back (LAND_PULL)
     this.reset(s);
   }
 
@@ -339,6 +358,10 @@ export class BoardSim {
     this.boosted = false; // the jump in progress got the boost
     this.lastUp = 0; // m/s the jump in progress gave (hop, bonk, boost), within UP_MAX
     this.ready = 0; // 0..1: how ready the legs are for this flight's landing (a preloaded or boosted bonk); LAND_READY
+    this.pullAmt = 0; // the deepest pull back on the throttle stick (0..1) within LAND_PULL_BEFORE, and ...
+    this.pullAge = Infinity; // ... how long ago it was
+    this.landWait = null; // a landing over its limit still waiting out LAND_PULL_AFTER for a pull: {impact, limit, age}
+    this.absorb = 0; // 1..0 after a stuck landing: the crouch that absorbed it (rider pose)
     this.measureGrade();
   }
 
@@ -383,6 +406,8 @@ export class BoardSim {
       this.jumpHeld = false;
       this.jumpWait = 0;
       this.jumpHold = this.preload = this.boostDue = 0;
+      this.landWait = null;
+      this.absorb = 0;
       return;
     }
 
@@ -396,6 +421,7 @@ export class BoardSim {
       this.preload = clamp((this.jumpHold - PRELOAD_TAP) / (PRELOAD_TIME - PRELOAD_TAP), 0, 1);
     }
     this.fwdAge = (input.kick || 0) * this.travelSign > KICK_FWD ? 0 : this.fwdAge + dt;
+    this._pull(dt, -(input.kick || 0) * this.travelSign);
 
     // --- surface
     surfaceHeight(this.x, this.z, _g);
@@ -700,8 +726,9 @@ export class BoardSim {
         this.landing = Math.min(1.5, impact / 4);
         if (this.onLand) this.onLand(impact);
         const limit = CRASH_IMPACT + LAND_READY * this.ready;
+        const ready = this.ready;
         this.ready = 0;
-        if (canCrash && impact > limit) this.crash('landing');
+        if (canCrash && impact > limit) this._hardLanding(impact, limit, ready);
         else this.v *= 1 - Math.min(0.25, impact * 0.02);
       }
     } else {
@@ -717,6 +744,49 @@ export class BoardSim {
     this.groundY = hNew;
     this.x = nx;
     this.z = nz;
+  }
+
+  /** Track the deepest pull back on the throttle stick (`back` 0..1 along the way of travel) of the last LAND_PULL_BEFORE seconds. */
+  _pull(dt, back) {
+    const pulled = back >= LAND_PULL_MIN;
+    if (pulled && (back >= this.pullAmt || this.pullAge > LAND_PULL_BEFORE)) {
+      this.pullAmt = Math.min(1, back);
+      this.pullAge = 0;
+    } else this.pullAge += dt;
+    if (this.pullAge > LAND_PULL_BEFORE) this.pullAmt = 0;
+    if (this.absorb > 0) this.absorb = Math.max(0, this.absorb - dt / LAND_ABSORB_TIME);
+    const w = this.landWait;
+    if (w) {
+      w.age += dt;
+      if (w.impact <= w.limit + this._pullExtra(w.ready)) this._stick(w.impact);
+      else if (w.age >= LAND_PULL_AFTER) {
+        this.landWait = null;
+        this.crash('landing');
+      }
+    }
+  }
+
+  /** m/s of landing the pull in the history adds to the crash limit, with LAND_READY's (`ready`) already counted: LAND_EXTRA_MAX together. */
+  _pullExtra(ready) {
+    const k = this.pullAmt < LAND_PULL_MIN ? 0 : LAND_PULL_FLOOR + (1 - LAND_PULL_FLOOR) * ((this.pullAmt - LAND_PULL_MIN) / (1 - LAND_PULL_MIN));
+    return Math.min(LAND_EXTRA_MAX, LAND_READY * ready + LAND_PULL * k) - LAND_READY * ready;
+  }
+
+  /** Touchdown over the plain limit: stuck if the pull in the history covers it, a crash if nothing could, else wait for a late pull. */
+  _hardLanding(impact, limit, ready) {
+    if (impact <= limit + this._pullExtra(ready)) return this._stick(impact);
+    if (impact <= CRASH_IMPACT + LAND_EXTRA_MAX) {
+      this.landWait = { impact, limit, ready, age: 0 }; // a stronger pull inside LAND_PULL_AFTER could still save it
+      return;
+    }
+    this.crash('landing');
+  }
+
+  _stick(impact) {
+    this.landWait = null;
+    this.v *= 1 - Math.min(0.25, impact * 0.02) * 0.5;
+    this.absorb = 1;
+    if (this.onStick) this.onStick(impact);
   }
 
   /** The wheel has just rolled onto a rock or root. */

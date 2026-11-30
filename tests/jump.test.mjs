@@ -6,8 +6,8 @@
 // it 0.08 s). Numbers here are the tune that shipped; retune physics.js / land.js and these together.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BoardSim, V_HOP, JUMP_EARLY, BONK_LATE, LIP_LATE, PRELOAD_TAP, PRELOAD_TIME, PRELOAD_GAIN, BOOST_WINDOW, UP_MAX, G } from '../src/rider/physics.js';
-import { groundHeight, nearestTrail, obstacleAt, trailDrops, trailObstacles, trailX, TRAIL_HALF_WIDTH } from '../src/world/land.js';
+import { BoardSim, V_HOP, JUMP_EARLY, BONK_LATE, LIP_LATE, PRELOAD_TAP, PRELOAD_TIME, PRELOAD_GAIN, BOOST_WINDOW, UP_MAX, G, LAND_PULL, LAND_PULL_MIN, LAND_PULL_BEFORE, LAND_PULL_AFTER, LAND_EXTRA_MAX, LAND_READY } from '../src/rider/physics.js';
+import { groundHeight, nearestTrail, obstacleAt, trailDrops, trailSteepDrops, trailObstacles, trailX, TRAIL_HALF_WIDTH } from '../src/world/land.js';
 import { autopilotSteer, cruise, hitObstacle, ride, DT } from './helpers.mjs';
 
 const OBSTACLES = trailObstacles(0, 3000);
@@ -268,4 +268,114 @@ test('a release that waits for a rock that never comes, with the board in the ai
   assert.equal(pops, 0);
   assert.equal(sim.preload, 0, 'the crouch does not stick');
   assert.equal(sim.charge, 0);
+});
+
+// ---- pulling back on the speed stick sticks a hard landing (physics.js "Jumping": LAND_PULL) ----
+// A board thrown straight up from the tread at `up` m/s comes back down at about that speed, so
+// the impact is the one under test; `pull(t)` (t = seconds from touchdown) is the stick's kick.
+const CRASH = 6.2;
+function landing(up, { pull = () => 0, thr = 0, sw = 1, ready = 0 } = {}) {
+  const run = (T) => {
+    const sim = new BoardSim([], 100);
+    sim.obstacles = false;
+    sim.v = 6 * sw;
+    sim.travelSign = sw;
+    sim.grounded = false;
+    sim.fy = sim.groundY + 0.05;
+    sim.fvy = up;
+    sim.ready = ready;
+    const r = { sim, impact: 0, touch: null, stuck: 0, vBefore: 0, vAfter: 0 };
+    sim.onLand = (i) => ((r.impact = i), (r.touch = t), (r.vAfter = null));
+    sim.onStick = () => r.stuck++;
+    let t = 0;
+    for (; t < 3; t += DT) {
+      r.vBefore = sim.v;
+      const rel = T == null ? -1 : t - T;
+      sim.step(DT, { thr, kick: pull(rel), steer: 0, jump: false });
+      if (r.touch === t && r.vAfter === null) r.vAfter = sim.v;
+    }
+    return r;
+  };
+  const dry = run(null);
+  return Object.assign(run(dry.touch), { T: dry.touch });
+}
+const FULL = (a, b) => (t) => (t >= a && t <= b ? -1 : 0);
+
+test('a hard landing still wipes you out, and pulling back on the speed stick around touchdown sticks it', () => {
+  const plain = landing(6.8);
+  assert.ok(plain.impact > CRASH + 0.4, `impact ${plain.impact.toFixed(2)}`);
+  assert.equal(plain.sim.crashCause, 'landing');
+  const pulled = landing(6.8, { pull: FULL(-0.2, 0.05) });
+  assert.equal(pulled.sim.crashed, false, 'a full pull around touchdown lands it');
+  assert.equal(pulled.stuck, 1, 'and says so once');
+  // under the plain limit nothing changes: same speed with or without the pull, no "stuck"
+  const soft = landing(4), softPulled = landing(4, { pull: FULL(-0.2, 0.05) });
+  assert.equal(softPulled.stuck, 0);
+  assert.equal(softPulled.vAfter, soft.vAfter, 'a small landing loses what it always did');
+  // a stuck landing loses half the usual speed
+  assert.ok(Math.abs(pulled.vAfter) > 6 * (1 - Math.min(0.25, pulled.impact * 0.02)) - 0.2);
+});
+
+test('the pull scales with the stick, and the limit is capped: 9.2 m/s with a full pull', () => {
+  const half = (a, b) => (t) => (t >= a && t <= b ? -0.5 : 0);
+  const extra = (k) => LAND_PULL * (0.2 + 0.8 * ((k - LAND_PULL_MIN) / (1 - LAND_PULL_MIN)));
+  assert.ok(extra(0.5) > 0.5 && extra(0.5) < 1.2);
+  assert.equal(landing(6.6, { pull: half(-0.2, 0.05) }).sim.crashed, false, 'half a pull saves a little over');
+  assert.equal(landing(7.6, { pull: half(-0.2, 0.05) }).sim.crashed, true, 'but not much over');
+  assert.equal(landing(6.8, { pull: (t) => (t >= -0.2 && t <= 0.05 ? -0.3 : 0) }).sim.crashed, true, 'a nudge under 0.4 is no pull');
+  const limit = CRASH + LAND_PULL;
+  assert.equal(landing(limit - 0.3, { pull: FULL(-0.2, 0.05) }).sim.crashed, false);
+  assert.equal(landing(limit + 0.5, { pull: FULL(-0.2, 0.05) }).sim.crashed, true, 'a drop too big to stick still crashes');
+  // a loaded bonk adds LAND_READY, and together they cap at LAND_EXTRA_MAX
+  assert.ok(LAND_READY + LAND_PULL > LAND_EXTRA_MAX);
+  assert.equal(landing(CRASH + LAND_EXTRA_MAX + 0.4, { pull: FULL(-0.2, 0.05), ready: 1 }).sim.crashed, true);
+  assert.equal(landing(CRASH + LAND_EXTRA_MAX - 0.4, { pull: FULL(-0.2, 0.05), ready: 1 }).sim.crashed, false);
+  assert.equal(landing(CRASH + 1.2, { ready: 1 }).sim.crashed, true, 'the readiness alone is 0.8');
+});
+
+test('the pull counts from 0.35 s before touchdown to 0.15 s after it, not outside', () => {
+  const pre = landing(6.8, { pull: FULL(-0.34 - 0.1, -0.34) });
+  assert.equal(pre.sim.crashed, false, `a pull ending ${LAND_PULL_BEFORE} s before touchdown counts`);
+  assert.equal(landing(6.8, { pull: FULL(-0.8, -0.5) }).sim.crashed, true, 'too early');
+  assert.equal(landing(6.8, { pull: FULL(0.05, 0.3) }).sim.crashed, false, 'just after touchdown still counts');
+  assert.equal(landing(6.8, { pull: FULL(LAND_PULL_AFTER + 0.05, 0.6) }).sim.crashed, true, 'too late');
+  assert.equal(landing(6.8, { pull: (t) => (t >= -2 ? -1 : 0) }).sim.crashed, false, 'held the whole way down');
+  const late = landing(6.8, { pull: FULL(0.1, 0.4) });
+  assert.equal(late.stuck, 1);
+  const none = landing(6.8);
+  assert.ok(none.sim.crashed && none.sim.crashCause === 'landing');
+});
+
+test('only the player\'s stick counts: Redwood and the friends send no kick, and riding switch mirrors', () => {
+  assert.equal(landing(6.8, { thr: -1 }).sim.crashed, true, 'a negative throttle with no kick (Redwood, friends, the autopilot) gets nothing');
+  assert.equal(landing(6.8, { thr: -1, sw: -1 }).sim.crashed, true);
+  assert.equal(landing(6.8, { sw: -1, pull: FULL(-0.2, 0.05) }).sim.crashed, true, 'riding switch: the stick forward is not back');
+  const sw = landing(6.8, { sw: -1, pull: (t) => (t >= -0.2 && t <= 0.05 ? 1 : 0) });
+  assert.equal(sw.sim.crashed, false, 'riding switch: the stick forward is back');
+  assert.equal(sw.stuck, 1);
+});
+
+test('real steep drops jumped at the lip: a hard landing crashes, a full pull sticks it', () => {
+  const drops = trailSteepDrops(0, 31200);
+  let crashed = 0;
+  let saved = 0;
+  for (const d of drops.slice(0, 10)) {
+    const fly = (pull) => {
+      const sim = new BoardSim([], d.s - 30);
+      let touch = null;
+      let t = 0;
+      sim.onLand = () => touch === null && sim.airTime > 0.15 && sim.z > d.s - 2 && (touch = t);
+      for (; t < 14 && sim.z < d.s + 40 && !sim.crashed; t += DT) {
+        const back = pull && (touch !== null || !sim.grounded);
+        sim.step(DT, { thr: back ? -1 : cruise(11.18)(sim), kick: back ? -1 : 0, steer: autopilotSteer(sim), jump: sim.z > d.s - 1.2 - sim.v * 0.8 && sim.z < d.s - 1.2 });
+      }
+      return sim.crashed && sim.crashCause === 'landing';
+    };
+    if (fly(false)) {
+      crashed++;
+      if (!fly(true)) saved++;
+    }
+  }
+  assert.ok(crashed >= 5, `${crashed} of 10 crash on a preloaded lip jump at 25 mph`);
+  assert.equal(saved, crashed, 'every one is stuck by pulling back');
 });

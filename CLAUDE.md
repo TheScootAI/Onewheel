@@ -442,7 +442,7 @@ to 0.1 s after the wheel meets a rock or root a bonk (more for a taller one and 
 through it is a knock); at a kicker or drop lip it adds the hop, up to 0.12 s late. The stick past
 `KICK_FWD` along the way of travel within `BOOST_WINDOW` 0.15 s of the release boosts a bonk
 (`input.kick`; Redwood sends 0, `redwoodInput`). `UP_MAX` caps the jump's own lift; a loaded bonk lands with
-`LAND_READY` more tolerance. Details: `docs/features/controls.md`. Motor tests ride with `sim.obstacles = false`.
+`LAND_READY` more tolerance. Pulling the speed stick back at touchdown sticks a hard landing (`LAND_PULL`). Details: `docs/features/controls.md`. Motor tests: `sim.obstacles = false`.
 
 **Sign conventions live in one place**, the header of `physics.js`: heading =
 `(sin yaw, 0, cos yaw)`, increasing yaw turns *left* as seen from behind, board +X is the
