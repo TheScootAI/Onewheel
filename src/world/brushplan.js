@@ -32,7 +32,7 @@
 //     trail parameter after the end of the one before: the free site that is longest, then bends
 //     the most and climbs the least (a seeded nudge among near ties).
 
-import { placeAt, PLACE_PERIOD, trailSteepDrops, trailLongSteeps, cabinDistance, waterAt, landLie, trailCurvature, trailLength, trailAhead, trailX, nearestTrail } from './land.js';
+import { placeAt, PLACE_PERIOD, trailSteepDrops, trailLongSteeps, cabinDistance, waterAt, landLie, trailCurvature, trailLength, trailAhead, trailX, trailDX, nearestTrail } from './land.js';
 import { hash2i, smoothstep } from '../util.js';
 
 const SEED = 40213;
@@ -86,14 +86,18 @@ function makeGroup(g, prev) {
   const bendOk = new Uint8Array(n);
   const turn = new Float32Array(n + 1); // running totals: how much the trail turns (radians) ...
   const climb = new Float32Array(n + 1); // ... and how much it climbs or falls (m), for the score
+  const lie = new Float32Array(n + 4); // the lie of the land at each metre (lie[i + 2] is at lo + i)
+  for (let i = 0; i < n + 4; i++) lie[i] = landLie(lo + (i - 2) * STEP);
   for (let i = 0; i < n; i++) {
     const s = lo + i * STEP;
     const k = trailCurvature(s);
+    const dx = trailDX(s);
+    const per = Math.sqrt(1 + dx * dx); // metres of trail per metre of parameter, here
     bendOk[i] = k <= BEND_MAX ? 1 : 0;
-    turn[i + 1] = turn[i] + k * trailLength(s, s + STEP);
-    const grade = Math.abs(landLie(s + 2) - landLie(s - 2)) / trailLength(s - 2, s + 2);
-    climb[i + 1] = climb[i] + grade * STEP;
-    if (!bendOk[i] || !free(s) || grade > GRADE_MAX) continue;
+    turn[i + 1] = turn[i] + k * per * STEP;
+    const grade = Math.abs(lie[i + 4] - lie[i]) / (4 * STEP * per);
+    climb[i + 1] = climb[i] + grade * per * STEP;
+    if (!bendOk[i] || grade > GRADE_MAX || !free(s)) continue;
     const x = trailX(s);
     if (waterAt(x, s) < 25 || cabinDistance(x, s) < 30) continue;
     ok[i] = 1;
@@ -131,7 +135,7 @@ function makeGroup(g, prev) {
   const { a0, a, b, b0, len } = best;
   const ra = trailAhead(a0, BRUSH_CLEAR);
   const rb = trailAhead(b, BRUSH_RAMP);
-  return { g, a0, ra, a, b, rb, b0, s: (a + b) / 2, len, turn: turn[idx(b)] - turn[idx(a)], grade: (climb[idx(b)] - climb[idx(a)]) / (b - a) };
+  return { g, a0, ra, a, b, rb, b0, s: (a + b) / 2, len, turn: turn[idx(b)] - turn[idx(a)], grade: (climb[idx(b)] - climb[idx(a)]) / len }; // (grade: its mean steepness, up or down)
 }
 
 const groups = [];
