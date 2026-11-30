@@ -74,6 +74,32 @@ const PONDER_AFTER = [0.9, 2.3]; // s after the player has dropped in that the f
 const PONDER_SEEN = 25; // m: the player is this close before the standing-about is timed
 const P_BAIL = 0.12; // now and then one loses their nerve and stands there about twice as long
 
+// --- closer at speed (the owner, of the speed trial: "at the higher speed the other friends were closer and
+// that was increasing the feeling as well, a little view blocking but that is ok"). Near things passing
+// close are what makes speed felt (docs/features/speed-feel.md), so as the player's speed rises the leading
+// friends come in: `closeness(v)` is 0 up to CLOSE_FROM and 1 from CLOSE_TO, and at 1 a friend keeps
+// CLOSE_LEAD (60%) of its usual lead (never under CLOSE_FLOOR m), rides CLOSE_SIDE (35%) further out from
+// the centre line (nearer in the frame but toward its edges, not behind the player's own rider), and does
+// not ride faster than the player (its own pace, 17 to 19 mph, would carry it away at 20 mph).
+export const CLOSE_FROM = 5.4; // m/s (12 mph): at or below, nothing changes
+export const CLOSE_TO = 8.94; // m/s (20 mph): fully close
+export const CLOSE_LEAD = 0.6;
+export const CLOSE_FLOOR = 4.0; // m of trail: never closer than this (RIDER_SPACE is 1.25 on the ground)
+export const CLOSE_SIDE = 0; // (a wider side was tried: 0.35 put a friend into a river at a bridge's edge at 25 mph, 0.15 too; the tread is 1.6 m and a deck 2.5 m)
+const CLOSE_RATE = 0.5; // 1/s the friend follows the player's speed with (no lurch when the speed changes)
+/** 0 (player at or under 12 mph) .. 1 (20 mph or more), smooth and monotonic in the player's speed. */
+export function closeness(v) {
+  return smoothstep(CLOSE_FROM, CLOSE_TO, Math.abs(v));
+}
+/** A friend's lead (m of trail ahead of the player) at closeness k. */
+export function leadAt(lead, k) {
+  return Math.max(Math.min(lead, CLOSE_FLOOR), lead * (1 - (1 - CLOSE_LEAD) * k));
+}
+/** A friend's side offset from the centre line at closeness k (same sign, a little further out). */
+export function sideAt(side, k) {
+  return side * (1 + CLOSE_SIDE * k);
+}
+
 const _b = { s: 0, d: 0 };
 const _p = { s: 0, d: 0 };
 const _w = { x: 0, z: 0 }; // where to wait while the player is in a pump circuit
@@ -91,6 +117,7 @@ export class Buddy {
     this.stand = index === 0 ? 2.6 : 4.2; // m from a fallen player to pull up at
     this.sim = new BoardSim(colliders, 0);
     this.sim.obstacles = false; // friends float over the small stuff: it keeps the group together
+    this.close = 0; // 0..1, closeness(player speed) smoothed: how far in the friend has come for the player's speed
     this.follow = index === 0 ? 4 : 6; // m behind the player when following
     this.mustChase = false; // true from our own fall until we are back in front
     this.behindT = 0; // s spent following
@@ -184,6 +211,7 @@ export class Buddy {
     const gap = (this.gap = trailLength(_p.s, _b.s));
     if (Math.abs(gap) > TOO_FAR) return this.place(player);
     const pv = Math.abs(player.v);
+    this.close += (closeness(pv) - this.close) * Math.min(1, dt * CLOSE_RATE);
 
     let aimS; // the trail parameter to steer at
     let cut = 0; // ... and how far outward of our line to put it, so as not to cut a bend (aimOffset)
@@ -209,7 +237,7 @@ export class Buddy {
       const stand = circuit ? 0.8 : this.stand;
       want = far > stand && Math.abs(along) > 1.5 ? Math.min(V_RETURN, 0.8 + (far - stand) * 0.8) : 0;
     } else {
-      const err = gap - this.lead; // > 0: further ahead than we mean to be
+      const err = gap - leadAt(this.lead, this.close); // > 0: further ahead than we mean to be
       if (gap >= 1) {
         this.mustChase = false;
         this.behindT = 0;
@@ -254,7 +282,8 @@ export class Buddy {
       cut = aimOffset(_b.s, aimS, sim.v, aim);
       // its own pace unless the player is quicker (then keep station a little ahead); slowing for
       // them when it has got ahead; stopped when pulled over
-      want = Math.max(own, pv - err * 0.55);
+      // (at speed it does not out-ride the player: its pace is capped toward theirs as `close` rises)
+      want = Math.max(own + this.close * (Math.min(own, pv) - own), pv - err * 0.55);
       if (this.easing) want = Math.max(0.8, pv * 0.45);
       if (this.state === 'wait') want = 0;
       if (this.state === 'chase') want = Math.max(want, pv + V_CHASE);
@@ -275,7 +304,7 @@ export class Buddy {
     const dx = trailDX(aimS);
     const inv = 1 / Math.sqrt(1 + dx * dx);
     // (in a hairpin they close in on the centre line: the tread is narrow and the bend is tight)
-    let side = this.state === 'wait' ? Math.sign(this.side) * WAIT_SIDE : (this.side + 0.2 * Math.sin(aimS / 7 + this.phase)) * (1 - 0.7 * smoothstep(1 / 22, 1 / 9, Math.max(trailCurvature(_b.s), trailCurvature(aimS))));
+    let side = this.state === 'wait' ? Math.sign(this.side) * WAIT_SIDE : (sideAt(this.side, this.close) + 0.2 * Math.sin(aimS / 7 + this.phase)) * (1 - 0.7 * smoothstep(1 / 22, 1 / 9, Math.max(trailCurvature(_b.s), trailCurvature(aimS))));
     // pulling up at a steep drop: over to our own edge of the tread, out of the player's way
     if (this.ponder && this.ponder.phase !== 'go') side += (Math.sign(this.side) * PONDER_SIDE - side) * this.ponder.aside;
     // a skills feature on the tread: round it, beside the timber (either way along the trail)

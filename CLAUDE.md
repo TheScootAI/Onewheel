@@ -114,44 +114,16 @@ edits to code the tests cover. A hook failure message is real: fix it, don't wor
     "Replace the old Rootbeer with this look"): `docs/features/rootbeer.md`. Change the look in
     `tools/rider_rootbeer.mjs`, not in the `.glb`. Race plate "51" on his **left** thigh.
   - **Bolt, Ranger and Pixie** (the owner: "Add three more characters", 2026-11-29) are made
-    the same way, each by its own `tools/rider_<name>.mjs` restyle step, with the helpers they
-    share (`kit(doc)`, `addRigid`, `addLike`, `paintThrough`, ...) in
-    `tools/rider_kit.mjs`. **Bolt** is Mixamo's X Bot (`Xbot.glb`): simplified from 49k to 20k
-    triangles, white shell, emissive blue joints, a glowing visor that follows the shell.
-    **Ranger** is the Ready Player Me model (like Gent and Rootbeer): campaign hat with a
-    pinched crown, red buffalo-check flannel painted through the mesh (symmetric in x, since
-    the coat's halves share texture space), khaki trousers, brown boots, painted brown hair,
-    no moustache, an ochre day pack and a blue bedroll rigid on `Spine2`. **Pixie** is
-    Michelle recoloured texel by texel (classified by colour and by where on the body the
-    texel shows): hot pink trousers, white top, violet hair, mint glasses and headphones,
-    white knee pads rigid on the shins. Her hair is her own ("Pixie is just a clone of
-    Michelle. She needs a different hair style"): a spiky violet **pixie cut**, not Michelle's
-    two puffs. The puffs are pulled in just under the scalp (Michelle's hair surface is also
-    the back of her skull, so it is collapsed, not cut, and stays closed), and one mesh of
-    about 120 tapered, ridged locks (1.5k triangles, vertex coloured dark violet to lilac) is
-    laid over it, rigid on `Head`: combed out from a crown whorl, short at the back and sides,
-    choppy on top, a fringe swept to her left, wisps at the nape. The headphone band is lifted
-    2.4 cm to sit over it. Her crown is lower than Michelle's puffs, so `skin.js` (which scales
-    by full height) draws her about 3% larger. Each was chosen to read differently from behind (what
-    the chase camera sees). They have no voices until `voices.json` has an entry for them: a
-    character without one is silent (`useVoices` skips it, `Chatter._can` returns false).
+    the same way, each by its own `tools/rider_<name>.mjs` restyle step with the helpers in
+    `tools/rider_kit.mjs`: Bolt (Mixamo X Bot, white shell, glowing visor), Ranger (campaign hat,
+    red flannel, day pack), Pixie (Michelle recoloured; her own hair: "Pixie is just a clone of
+    Michelle. She needs a different hair style", so a spiky violet pixie cut). No voices until
+    `voices.json` has an entry: a character without one is silent. Recipes: `docs/features/characters.md`.
   - **HowLau** (display name exactly "HowLau"; id and file `howlau`) is a friend of the owner's,
-    dressed from a photo the owner sent ("Make a character called HowLau for him"). Only the
-    outfit comes from the photo: face, skin tone and proportions are the Ready Player Me base's.
-    `tools/rider_howlau.mjs`: a round blue skate helmet (shell with a lip, six vents, a small
-    red three-dot emblem, a red chin strap laid on the head with `surfaceOf` + `ribbon`), a
-    blue-grey heather quarter-zip (dark collar and zip, black elbow-pad sleeves painted round
-    both elbows, hard caps rigid on the forearms), a red roundel on the left chest (a flat
-    textured patch placed with `rayHit` and skinned with `addLike`: the coat's halves share
-    texture space and its chest is a few big triangles), navy cargo shorts with a yellow and
-    black checkered race plate "59" painted on the **left** thigh (the photo has it on the
-    same side as his watch; the trouser legs have their own texture space), black hard-cap
-    knee pads, a black watch on the left cuff, black crew socks, navy shoes with pale soles,
-    short black hair, no moustache. The base has no legs under its trousers, so below the
-    shorts the trouser legs are narrowed to a calf and repainted as pad sleeve, skin (the
-    body texture's own colour, normal map flattened there) and sock. The "59" and the roundel
-    are SVG paths rendered by sharp (no fonts). Ids whose label is not the id with a capital
-    first letter go in `RIDER_NAMES` in `main.js` (`riderLabel`: toasts and subtitles).
+    dressed from a photo the owner sent ("Make a character called HowLau for him"): only the outfit
+    comes from the photo, face and proportions are the Ready Player Me base's (`tools/rider_howlau.mjs`;
+    race plate "59" on the **left** thigh). Ids whose label is not the id with a capital first letter go
+    in `RIDER_NAMES` in `main.js`. Recipe: `docs/features/characters.md`.
   - **Redwood (Easy) steers from anywhere on the touch screen** (the owner: "When in redwood mode there should only be the right stick for turning no matter where i touch. On the phone i tend to grab in the middle and sometimes it is the left stick and i can't turn"): `Input.steerOnly` (set by `setControls`) makes every touch the steering stick; Skyline still splits the screen at the middle. Pinned by `tests/input.test.mjs`.
   - Sticks (gamepad AND the two on-screen touch sticks, one mapping in
     `Input._sticks()`): left stick up/down = speed, right stick left/right = steer,
@@ -299,6 +271,7 @@ src/
   workshop.js        the Workshop screen: its own scene (bench, pegboard, lamp, the board at rest) and the colour panel
   downloads.js       watches three's default loading manager: file counter, failed URLs
   adapt.js           load shedding when the GPU cannot hold the preset (no three.js; tested)
+  speedblur.js       speed edge blur strength (no three.js; tested; shader in post.js)
   util.js            math, seeded noise, CellCache, deepestOverlap (no three.js)
   world/
     land.js          THE world: trail curve, height field, biome fields, places, berms, pump tracks and their circuits, steeps, signs, landmarks. Pure functions.
@@ -342,7 +315,7 @@ tests/
   docs.test.mjs fauna.test.mjs greatlake.test.mjs input.test.mjs jump.test.mjs
   landmarks.test.mjs longsteep.test.mjs menuflow.test.mjs mountain.test.mjs passersby.test.mjs physics.test.mjs riderload.test.mjs
   places.test.mjs ragdoll.test.mjs redwood.test.mjs sidewinder-course.test.mjs sidewinder.test.mjs
-  signs.test.mjs skills.test.mjs steepdrop.test.mjs timeofday.test.mjs tools.test.mjs world.test.mjs
+  signs.test.mjs skills.test.mjs speedblur.test.mjs steepdrop.test.mjs timeofday.test.mjs tools.test.mjs world.test.mjs
 tools/
   testsum.mjs                 the tests, a few lines out (failing files, names, first error)
   where.mjs                   count, spacing and first positions of a trail feature
@@ -433,14 +406,13 @@ Change a shape in one place only: `land.js`.
 owner: "When i bonk, it should be, hold down jump to preload (the rider goes lower and lower) and then
 release jump right as i hit the rock for maximum bonk. If i also push the stick forward right at that
 moment I get an extra bonk boost." `input.jump` is the button's held state and the RELEASE is the
-jump: held on the ground it charges `sim.preload` (nothing for a tap under `PRELOAD_TAP` 0.12 s, full
-at `PRELOAD_TIME` 0.6 s; the rider crouches, `rider.js`, the board does not move), a full charge
+jump: held on the ground it charges `sim.preload` (from `PRELOAD_TAP` 0.12 s, full at 0.6 s; the rider
+crouches, the board stays), a full charge
 makes the launch `PRELOAD_GAIN` 15% bigger. A release on plain ground is a hop; from 0.14 s before
-to 0.1 s after the wheel meets a rock or root a bonk (more for a taller one and better timing; held
-through it is a knock); at a kicker or drop lip it adds the hop, up to 0.12 s late. The stick past
+to 0.1 s after the wheel meets a rock or root a bonk (held through: a knock); at a kicker or drop lip it adds the hop, up to 0.12 s late. The stick past
 `KICK_FWD` along the way of travel within `BOOST_WINDOW` 0.15 s of the release boosts a bonk
-(`input.kick`; Redwood sends 0, `redwoodInput`). `UP_MAX` caps the jump's own lift; a loaded bonk lands with
-`LAND_READY` more tolerance. Pulling the speed stick back at touchdown sticks a hard landing (`LAND_PULL`). Details: `docs/features/controls.md`. Motor tests: `sim.obstacles = false`.
+(`input.kick`; Redwood sends 0). `UP_MAX` caps the jump's own lift; a loaded bonk lands with
+`LAND_READY` more tolerance. Pulling the stick back at touchdown sticks a hard landing (`LAND_PULL`). Landing crooked bails ("When i land at an angle i should bail. The faster i am going the less the angle needs to be"): air steering past the takeoff carve twists the nose; over `landAngle(speed)` is cause `sideways`. Details: `docs/features/controls.md`. Motor tests: `sim.obstacles = false`.
 
 **Sign conventions live in one place**, the header of `physics.js`: heading =
 `(sin yaw, 0, cos yaw)`, increasing yaw turns *left* as seen from behind, board +X is the
@@ -488,10 +460,10 @@ depth pass. Measure with `tools/popmeter.cjs`, day AND sunset, Low AND High. Det
 `docs/features/pop-in.md`.
 
 **Sharpness is the last thing given up.** When frames are slow, `adapt.js` walks down a
-ladder: a little resolution (to 85%), then light shafts, bloom and anti-aliasing one at a
-time (`Post.setShed`), then resolution to a floor of 70%; it climbs back when frames are
-fast, and the rung is remembered per preset. The readout shows the rung (`high -5`).
-`tests/adapt.test.mjs` pins the order. History: `docs/rules.md`.
+ladder: the speed edge blur, a little resolution (85%), then shafts, bloom and anti-aliasing
+(`Post.setShed`), then resolution to a floor of 70%; it climbs back when frames are fast, and
+the rung is remembered per preset (the readout shows it, `high -5`). `tests/adapt.test.mjs`
+pins the order. History: `docs/rules.md`.
 
 **Presets need a reload.** `quality.js` values size instance buffers, render targets and
 shader text at boot. Switching preset reloads the page by design.
