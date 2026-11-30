@@ -260,3 +260,43 @@ Taken with `tools/shotset.cjs`; they were looked at, not kept in the repository.
 Motion itself (stills only: flow is computed from the measured camera, not watched), frame rate, the
 sound (wind, grit), the phone's real viewing angle, touch. The rider models are a guess at a person
 (steering lag and noise), not the owner. The flow figures assume level ground and a straight trail.
+
+## Speed edge blur (2026-11-30)
+
+The owner: "Could we add a little blurring at the edges of the screen when going over 20mph and it
+increases some the faster we go or is that gpu intensive?" Built, on by default, `?speedblur=0` off,
+`?speedblur=2` doubles it. Answer to the second half: it is cheap, but not free on a weak GPU, so it is
+the first thing `adapt.js` gives up.
+
+- `src/speedblur.js` (no three.js, `tests/speedblur.test.mjs`): `speedBlurTarget(v)` is 0 up to 16 mph
+  (`BLUR_ONSET` 7.2 m/s), 0.25 at 20 mph (Redwood's top: a light touch), 1.0 at 30 mph (`BLUR_FULL` 13.4
+  m/s), smoothstep on both legs, |v| so riding switch is the same. `BlurFollower` eases it with a 0.3 s time
+  constant. `BLUR_CLEAR` 0.35 and `BLUR_REACH` 0.1 are the shader's numbers.
+- `post.js`: inside the existing grade pass (no new pass, the MSAA scene target and its single resolve are
+  untouched). `uSpeedBlur` 0 skips everything (one uniform branch). Otherwise a pixel whose radius is under 0.35
+  of the half-diagonal (aspect corrected) does nothing; outside it, 6 extra taps along the line to the centre,
+  weights 1.0 falling to 0.3, reach `0.1 * strength * mask` of the way to the centre (mask: smoothstep 0.35 to
+  1.0), tap offsets jittered per pixel (interleaved gradient noise) so the strongest setting is grain, not
+  banding steps. It runs on the linear HDR colour before vignette, grade and tone mapping.
+- `main.js` `render()`: target is 0 unless riding and not crashed / in a fall / respawning (so pause, title,
+  Workshop and a wipe-out ease to 0). `__tf.blurDbg.force = x` pins the strength for screenshots.
+- `adapt.js`: `SHED` is now `['blur', 'rays', 'bloom', 'msaa']` and the blur is the first rung, before any
+  resolution is lost (High rungs: shed 0,1,1,1,2,3,4,4,4; Low: 0,1,1,1,1,1). `tests/adapt.test.mjs` was
+  changed deliberately for it. Saved rungs from before shift by one rung (harmless).
+
+Cost (software GL, so a proxy only; no GPU here): extra texture taps per pixel 0 inside the clear zone (the
+base tap is the old one), 6 outside it; 22 to 25% of the pixels are in the clear zone (844 x 390: 25%,
+390 x 664: 22%), so the edge region is 75 to 78% of the picture, but the weight near the boundary is tiny.
+Strength 0.25 and 1.0 cost the same (taps do not depend on it). With strength 0 the grade pass output is
+byte-identical to the old shader (full-frame readback of both, 0 differing bytes at 844 x 390 and 390 x 664).
+Grade pass alone in SwiftShader: about 5 to 6 ms at strength 0 and 9 to 11 ms with the blur, at 844 x 390
+and 390 x 664, High and Low alike, so +4 to 5 ms of CPU raster time on 0.33M pixels; the whole frame
+there costs seconds. `renderer.info`: draw calls and triangles identical with the blur on and off (High
+226 calls at 844 x 390, Low 193). On a phone GPU 6 taps of a half-float texture over three quarters of the
+picture is a small fraction of a frame, but memory bandwidth bound mobile GPUs are exactly where it
+could matter, hence the first rung.
+
+Not verified: how it feels in motion on a phone (the stills show edge streaks with the centre crisp, no
+black corners, no seam; the per-pixel jitter is faint grain in motion), real GPU time, a pixel diff of
+blur against no blur (the scene differs frame to frame in this container, so only the grade pass was
+compared against itself).

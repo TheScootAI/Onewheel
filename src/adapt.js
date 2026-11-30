@@ -4,20 +4,21 @@
 // version only lowered the resolution, and on the owner's phone the High preset ended up
 // at 60 fps on a 524 x 175 picture, which looked far worse than losing the effects would.
 //   rung 0      everything the preset has, full resolution
+//   then        the speed edge blur (cosmetic, and the costliest per pixel of the grade pass on a weak GPU)
 //   then        a little resolution (to 85%)
 //   then        light shafts, bloom, anti-aliasing (whichever the preset has), one at a time
 //   then        resolution again, down to a floor of 70%
 // No three.js and no DOM here, so tests/adapt.test.mjs can drive it.
 
 /** Post effects that can be switched off at run time, in the order they are given up. */
-export const SHED = ['rays', 'bloom', 'msaa'];
+export const SHED = ['blur', 'rays', 'bloom', 'msaa'];
 
 /** @returns the rungs for a preset: [{ scale (of the preset's pixel ratio), shed (how many of SHED are off) }] */
 export function makeLadder(quality) {
-  const has = { rays: quality.rays > 0, bloom: !!quality.bloom, msaa: quality.msaa > 0 };
-  const rungs = [{ scale: 1, shed: 0 }, { scale: 0.92, shed: 0 }, { scale: 0.85, shed: 0 }];
+  const has = { blur: true, rays: quality.rays > 0, bloom: !!quality.bloom, msaa: quality.msaa > 0 };
+  const rungs = [{ scale: 1, shed: 0 }, { scale: 1, shed: 1 }, { scale: 0.92, shed: 1 }, { scale: 0.85, shed: 1 }];
   SHED.forEach((effect, i) => {
-    if (has[effect]) rungs.push({ scale: 0.85, shed: i + 1 });
+    if (i > 0 && has[effect]) rungs.push({ scale: 0.85, shed: i + 1 });
   });
   const shed = rungs[rungs.length - 1].shed;
   rungs.push({ scale: 0.77, shed }, { scale: 0.7, shed });

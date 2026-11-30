@@ -12,6 +12,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { sunDir, NOISE_GLSL, glcs } from './world/env.js';
 import { TIME } from './timeofday.js';
+import { BLUR_CLEAR, BLUR_REACH } from './speedblur.js';
 
 const QUAD_VERT = /* glsl */ `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
 
@@ -119,16 +120,37 @@ class ScenePass extends Pass {
 // Final pass, drawn to the screen: three applies the renderer's tone mapping and output
 // colour space through the two chunks at the end.
 const GradeShader = {
-  uniforms: { tDiffuse: { value: null }, uVignette: { value: 0.34 }, uSpeed: { value: 0 } },
+  uniforms: { tDiffuse: { value: null }, uVignette: { value: 0.34 }, uSpeed: { value: 0 }, uSpeedBlur: { value: 0 }, uAspect: { value: 1 } },
   vertexShader: QUAD_VERT,
   fragmentShader: /* glsl */ `
     uniform sampler2D tDiffuse;
     uniform float uVignette;
     uniform float uSpeed;
+    uniform float uSpeedBlur; // 0..1 (speedblur.js); exactly 0 skips every extra tap
+    uniform float uAspect;
     varying vec2 vUv;
     void main() {
       vec2 p = vUv - 0.5;
       vec3 c = texture2D(tDiffuse, vUv).rgb;
+      if (uSpeedBlur > 0.0) {
+        // zoom blur: taps along the line to the centre, jittered per pixel (no banding), none in the clear middle
+        vec2 q = p * vec2(uAspect, 1.0);
+        float r = length(q) / (0.5 * length(vec2(uAspect, 1.0))); // 0 centre .. 1 corner
+        float m = smoothstep(${BLUR_CLEAR.toFixed(2)}, 1.0, r);
+        if (m > 0.0) {
+          float j = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+          vec2 stp = -p * (${BLUR_REACH.toFixed(3)} * uSpeedBlur * m);
+          vec3 acc = c;
+          float wsum = 1.0;
+          for (int i = 1; i <= 6; i++) {
+            float t = (float(i) - j) / 6.0;
+            float w = 1.0 - 0.7 * t;
+            acc += texture2D(tDiffuse, vUv + stp * t).rgb * w;
+            wsum += w;
+          }
+          c = acc / wsum;
+        }
+      }
       c *= 1.0 - (uVignette + uSpeed * 0.18) * smoothstep(0.12, 0.62, dot(p, p));
       // gentle split tone: cool shadows, warm highlights
       float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
@@ -151,23 +173,28 @@ export class Post {
     if (this.bloom) this.composer.addPass(this.bloom);
     this.grade = new ShaderPass(GradeShader);
     this.composer.addPass(this.grade);
+    this.blurOn = true;
+    this.grade.uniforms.uAspect.value = size.x / Math.max(1, size.y);
   }
   setSize(w, h, pixelRatio) {
+    this.grade.uniforms.uAspect.value = w / Math.max(1, h);
     this.composer.setPixelRatio(pixelRatio);
     this.composer.setSize(w, h);
   }
   /**
    * Give up effects to keep the frame rate (see adapt.js): `shed` counts how many of
-   * light shafts, bloom and anti-aliasing, in that order, are switched off. 0 restores all.
+   * speed edge blur, light shafts, bloom and anti-aliasing, in that order, are switched off. 0 restores all.
    */
   setShed(shed) {
-    this.scenePass.raysOn = shed < 1;
-    if (this.bloom) this.bloom.enabled = shed < 2;
-    this.scenePass.setSamples(shed < 3 ? this.msaa : 0);
+    this.blurOn = shed < 1;
+    this.scenePass.raysOn = shed < 2;
+    if (this.bloom) this.bloom.enabled = shed < 3;
+    this.scenePass.setSamples(shed < 4 ? this.msaa : 0);
   }
-  /** @param speedFactor 0..1, tightens the vignette at speed */
-  render(dt, speedFactor) {
+  /** @param speedFactor 0..1, tightens the vignette at speed   @param speedBlur 0..1, the edge blur (speedblur.js) */
+  render(dt, speedFactor, speedBlur = 0) {
     this.grade.uniforms.uSpeed.value = speedFactor;
+    this.grade.uniforms.uSpeedBlur.value = this.blurOn ? speedBlur : 0;
     this.composer.render(dt);
   }
 }

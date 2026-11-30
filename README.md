@@ -56,7 +56,7 @@ title screen has a **Full screen** button instead.
 | --- | --- |
 | `W` / `↑` | Lean forward: accelerate |
 | `S` / `↓` | Lean back: brake, then ride switch (just as fast backwards) |
-| `A` `D` / `←` `→` | Carve left / right |
+| `A` `D` / `←` `→` | Carve left / right. In the air, steering harder than you took off with twists the board: land crooked and you bail (the faster you go, the smaller the angle that does it) |
 | `Shift` | Gentle lean |
 | Mouse drag / wheel | Look around / zoom |
 | `C` | Cycle camera distance |
@@ -107,6 +107,8 @@ shows at once, and the other characters download in the background while you cho
 a nosedive past 30 mph on the flat (32 going downhill, 28 uphill). Full lean gets you to 25 mph in
 a few seconds and on to 30 only with a long stretch of it. Ease off when it buzzes. You hear it,
 and feel it on an Android phone or through a gamepad's rumble (iPhone Safari lets no web page vibrate).
+
+**Speed edge blur**: past 16 mph the edges of the picture blur outward a little (light at 20 mph, full by 30); the middle stays sharp. `?speedblur=0` turns it off. It is the first thing the game gives up when frames are slow.
 
 **The HUD**, top left: speed, battery and distance, and under them your top speed this ride and
 your best ever on this device (TOP / BEST); a new best gets a note on screen. The battery is tuned to

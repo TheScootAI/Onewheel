@@ -315,8 +315,9 @@ export class Rider {
    * the board's velocity; what happens next depends on what stopped the board.
    */
   startFall(sim, cause) {
-    const sn = Math.sin(sim.yaw);
-    const cs = Math.cos(sim.yaw);
+    // (the body carries on the way the board was travelling: after a crooked landing, 'sideways', that is not where the nose points)
+    const sn = Math.sin(sim.moveYaw ?? sim.yaw);
+    const cs = Math.cos(sim.moveYaw ?? sim.yaw);
     const J = this.j;
     const root = this.root;
     root.updateMatrix();
@@ -328,7 +329,7 @@ export class Rider {
       // the nose digs in: the feet stop with the board and the body goes over the front
       Object.assign(lower, { ankL: 0.12, ankR: 0.12, toeL: 0.12, toeR: 0.12, kneeL: 0.5, kneeR: 0.5, hipL: 0.82, hipR: 0.82, pelvis: 0.9 });
       pitch = 0.12;
-    } else if (cause === 'landing') {
+    } else if (cause === 'landing' || cause === 'sideways') {
       Object.assign(lower, { ankL: 0.7, ankR: 0.7, toeL: 0.7, toeR: 0.7 });
       drop = -3.2;
     } else {

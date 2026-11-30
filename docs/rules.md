@@ -42,7 +42,8 @@ deeper than `WADE_DEPTH` is a wipe-out, cause `water`). Rules learned building t
 ## Sharpness is the last thing given up
 
 **Sharpness is the last thing given up.** When frames are slow, `adapt.js` walks down a
-ladder: a little resolution (to 85%), then light shafts, bloom and anti-aliasing one at a
+ladder: the speed edge blur first (cosmetic, per-pixel cost on a weak GPU), then a little
+resolution (to 85%), then light shafts, bloom and anti-aliasing one at a
 time (`Post.setShed`), then resolution to a floor of 70%; it climbs back when frames are
 fast, and the rung is remembered per preset. The first version only lowered resolution,
 to 60%, and backed off for up to two minutes: the owner's phone sat on High at 60 fps

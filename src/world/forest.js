@@ -26,7 +26,6 @@ const CULL_SLACK = (0.5 * Math.PI) / 180; // float error and wind
 const FOV_TO_TURN = Math.PI / 180; // a degree of extra field of view counts as a degree of turn: the wide axis grows faster than the vertical one
 const CULL_TURN_SIN = Math.sin(CULL_TURN);
 const CULL_MOVE = 1.5;
-const BRUSH_LOD0 = 0.75; // the brush prototype's full mesh hands over this much sooner than other bushes'
 
 // A brush run's rows of bushes (see Forest._brushRun), nearest the tread first. `edge`: metres from
 // the centre line to where its leaves begin (the stem stands back by the crown's reach); `step`: m of
@@ -84,7 +83,7 @@ export class Forest {
     const band = quality.lodBand;
     protos.forEach((p) => {
       const f = clamp(p.height / 16, 0.45, 1); // small plants hand over to impostors sooner
-      p.lod0 = quality.lod0 * f * (p.name === 'brush' ? BRUSH_LOD0 : 1); // (a brush run's bushes stand by the thousand: the full mesh only close by)
+      p.lod0 = quality.lod0 * f; // (the brush prototype's too: handing it over sooner, 0.75 of this, quadrupled the pop-in through a brush run on Low)
       p.lod1 = quality.lod1 * f; // impostor fully in by here
       // the full mesh dithers into the mid LOD across band0 (a hard swap of a near tree's
       // leaves was the biggest single pop the meter found), the mid LOD into the impostor across band
