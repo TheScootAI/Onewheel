@@ -236,7 +236,7 @@ export const BRUSH_CRASH = 6.7; // ... faster than this (15 mph) and the bushes 
 // board: a split's island is off-tread ground like any other (ROLL_OFF), a ford's slabs ride flat with no
 // knock and its riffle holds no wade drag. Instead, on the ground in one faster than SLOW_CRASH is a
 // wipe-out, cause 'rock' (the full-body ragdoll; health.js by speed): in a boulder garden (a to b) the wheel
-// clips a boulder, on a split's narrow path (forked past SLOW_FORK) it catches the edge, in a ford (on a
+// clips a boulder (a split has no limit: the owner said it made them fall for no reason), in a ford (on a
 // slab, or in its water) it catches a slab's lip. `slowFalls` false (the friends, who take them at V_FORD,
 // V_BOULDER, V_SPLIT) never. The boulders stay solid too: run into faster than CRASH_TREE, cause 'rock'.
 export const SLOW_CRASH = 6.3; // m/s (14.1 mph): 12 mph rides through (peaks 5.7), so does Redwood's 13 mph (it peaks at 6.1 down a ford's bank); 15 mph is down every time
@@ -1121,12 +1121,11 @@ export class BoardSim {
     if (this.onStick) this.onStick(impact);
   }
 
-  /** True at trail parameter s, d m off the centre line, in a boulder garden (a to b) or on a split's forked paths: SLOW_CRASH holds there. */
+  /** True at trail parameter s, d m off the centre line, in a boulder garden (a to b): SLOW_CRASH holds there. A split is no speed limit (the owner: "the split is good, but that should not limit me to 12 mph"). */
   _inSlow(s, d) {
     if (Math.abs(d) > BOULDER_REACH + 1) return false;
     const z = slowZone(s);
-    if (!z || s <= z.a || s >= z.b) return false;
-    return z.kind === 'boulders' || splitShape(s, _sp).w > SLOW_FORK;
+    return !!z && z.kind === 'boulders' && s > z.a && s < z.b;
   }
 
   /** The wheel has just rolled onto a rock or root. */

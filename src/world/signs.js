@@ -20,7 +20,7 @@
 // BRAKE!, RUTS · GO SLOW, and a steep face with two ruts down it.
 // A third row holds the slow areas' signs (land.js trailSlowSigns, world/slowplan.js): FORD / 12 MPH MAX
 // (stepping slabs over wavy water), BOULDERS / 12 MPH MAX (rocks either side of a weaving line) and SPLIT /
-// 12 MPH MAX (the tread forking round an island).
+// PICK A SIDE (the tread forking round an island: no speed limit).
 
 import * as THREE from 'three';
 import { groundHeight, pumpSigns, signCollide, trailheadSigns, trailLongSigns, trailSigns, trailSlowSigns, trailSteepSigns, tutorialSigns } from './land.js';
@@ -75,7 +75,7 @@ const TUT_TEXT = {
   // (the speed they ask for, not "SLOW": over it is a fall, physics.js SLOW_CRASH)
   ford: ['FORD', '12 MPH MAX', 'STEP STONES \u00b7 WATER'],
   boulders: ['BOULDERS', '12 MPH MAX', 'WEAVE THROUGH'],
-  split: ['SPLIT', '12 MPH MAX', 'NARROW \u00b7 PICK A SIDE'],
+  split: ['SPLIT', 'PICK A SIDE', 'TWO NARROW PATHS'],
 };
 const BROWN = '#633f20';
 const WHITE = '#f4f1e8';

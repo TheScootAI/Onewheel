@@ -342,17 +342,19 @@ test('the autopilot rides every area at 3, 5 m/s and 12 mph without a wipe-out (
 });
 
 // "They are areas that require slowdown, not force slowdown."
-test('too fast is a fall, not a slowdown: at 15 and 20 mph, held, every ford, garden and both paths of every split is a wipe-out (rock); a fall there starts again before it', () => {
+test('too fast is a fall, not a slowdown: at 15 and 20 mph, held, every ford and garden is a wipe-out (rock), a fall there starts again before it, and a split is no limit at all (both paths ride clean)', () => {
   const all = [...areas.map((z) => ({ z, from: z.a0 - 30, to: z.b0 + 10 })), ...fords.map((f) => ({ z: f, from: f.s0 - f.half - 40, to: f.s0 + f.half + 10 }))];
   for (const { z, from, to } of all) {
     for (const mph of [15, 20]) {
       for (const pick of z.kind === 'split' ? [1, -1] : [1]) {
         for (const redwood of [false, true]) {
           const r = rideThrough(from, to, mph / 2.23694, { pick, redwood });
-          assert.equal(r.crashed, 'rock', `${name(z)} at ${mph} mph${redwood ? ' (Redwood)' : ''}, path ${pick}: ${r.crashed}`);
+          if (z.kind === 'split') assert.ok(!r.crashed, `${name(z)} at ${mph} mph${redwood ? ' (Redwood)' : ''}, path ${pick}: ${r.crashed}`);
+          else assert.equal(r.crashed, 'rock', `${name(z)} at ${mph} mph${redwood ? ' (Redwood)' : ''}, path ${pick}: ${r.crashed}`);
         }
       }
     }
+    if (z.kind === 'split') continue;
     // the fall is the full wipe-out; respawn() puts the rider SLOW_BACK before the area, at a standstill
     const r = rideThrough(from, to, 20 / 2.23694);
     const a = z.kind ? z.a : z.s0 - z.half - 1;

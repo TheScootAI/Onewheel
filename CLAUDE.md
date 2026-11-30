@@ -135,7 +135,7 @@ edits to code the tests cover. A hook failure message is real: fix it, don't wor
     button on touch screens (right edge, centred a little below mid-screen: the owner
     asked for it there). Stick steering is curved (`STEER_EXPO`) because the linear
     stick was "a tad too sensitive".
-  - **Rail guards are coloured per character** (the owner: "have the different riders have different coloured rail guards"): `GUARD_COLORS` (now in `boardstyle.js`, re-exported by `rider/board.js`) / `setGuardColor(board, name)` (own `guardMat`, applied by `friends.js` `set`; the player's board goes through the Workshop style below). Not checked close up: from the chase camera the rails are a thin strip.
+  - **Rail guards are coloured per character** (the owner: "have the different riders have different coloured rail guards"): `GUARD_COLORS` (in `boardstyle.js`) / `setGuardColor(board, name)` (friends' boards; the player's goes through the Workshop style below).
   - **The Workshop** (the owner: "Add a workshop from main menu where you can customize your board
     by picking the color of your railguards and bumpers for now. It should be it's own screen with
     the board up on a workbench in the resting position"). A **Workshop** button (title screen header,
@@ -555,7 +555,8 @@ Details: `docs/features/brush.md`.
 ### Slow areas: boulder gardens, trail splits, fords
 (the owner: "Need more areas to force a slowdown. Some stream crossings with large flat rocks to go over. Some sections with boulders to work around, etc. trail splits but each side is only half as wide.") Boulder gardens (a weaving corridor 1.1 m wide between solid boulders), splits (two 0.8 m paths round an island), fords (every stream: a shallow riffle with stepping slabs; rivers keep bridges). `world/slowplan.js`, `land.js` (`out.t`, the riffle), `physics.js` (`BOULDERS`, `slabAt`, `SLOW_CRASH`, `slowSpeed`, `laneOffset`), `groundcover.js`, `signs.js`; `tests/slowareas.test.mjs`.
 Then: "For the stream crossing the rocks need to be closer together all the way across like you could actually ride over them. And I can drive full throttle into them and i just slow down, but i should crash if I don't go like 12mph or less through it is what I meant. They are areas that require slowdown, not force slowdown. Same for any other areas you added for slow down spots."
-Must not break: nothing in them drags; over `SLOW_CRASH` (14 mph; signs say 12) is a fall ('rock'), never for friends (`slowFalls`); a ford's slabs overlap bank to bank (wheel dry); pickers read records only (like brush); `out.d` stays the true offset, `out.t` is tread distance; anything that puts a body on the trail goes through `trailLane` (centre line is a boulder or an island there); followers' left path is `pick` +1 (tested by riding).
+Then: "the split is good, but that should not limit me to 12 mph.  it is not even rutty or anything.  it is just making me fall for no reason."
+Must not break: nothing in them drags; over `SLOW_CRASH` (14 mph; signs say 12) in a ford or boulder garden (NOT a split) is a fall ('rock'), never for friends (`slowFalls`); a ford's slabs overlap bank to bank (wheel dry); pickers read records only (like brush); `out.d` stays the true offset, `out.t` is tread distance; anything that puts a body on the trail goes through `trailLane` (centre line is a boulder or an island there); followers' left path is `pick` +1 (tested by riding).
 Details: `docs/features/slowareas.md`.
 
 ### The ambulance

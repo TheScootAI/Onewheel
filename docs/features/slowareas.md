@@ -18,13 +18,13 @@ require slowdown, not force slowdown. Same for any other areas you added for slo
   never knocks (`_meet` returns for a slab unless the jump is held: a bonk).
 - Instead `physics.js` `SLOW_CRASH` 6.3 m/s (14.1 mph): on the ground faster than that is a wipe-out,
   cause `'rock'` (the full-body ragdoll, `health.js` damage by speed, factor 1), in a boulder garden (a to
-  b, within `BOULDER_REACH` + 1 m of the centre line), on a split's paths (fork `splitShape(s).w` past
-  `SLOW_FORK` 0.5) and in a ford (the wheel on a slab, or in its water). `'water'` was not used: its
+  b, within `BOULDER_REACH` + 1 m of the centre line) and in a ford (the wheel on a slab, or in its water). `'water'` was not used: its
   damage factor is 0.3.
 - Why 6.3 and not 5.4: Redwood's default 13 mph peaks at 6.1 m/s down a ford's 12% bank (its throttle
-  overshoots); 12 mph cruising peaks at 5.7; 15 mph (6.7) is down every time. The signs say 12 MPH MAX.
+  overshoots); 12 mph cruising peaks at 5.7; 15 mph (6.7) is down every time. The ford and boulder signs say 12 MPH MAX.
 - Measured (`tests/slowareas.test.mjs`, every area of z 0 to 31200, both paths of every split): 12 mph
-  cruise and Redwood 10 / 13 pass all 31 runs; 15 and 20 mph, cruising or Redwood, fall in all 31.
+  cruise and Redwood 10 / 13 pass all runs; 15 and 20 mph, cruising or Redwood, fall in every ford and garden.
+- **A split has no speed limit** (the owner, 2026-11-30: "the split is good, but that should not limit me to 12 mph.  it is not even rutty or anything.  it is just making me fall for no reason."): its two narrow paths ride clean at any speed (tested at 15 and 20 mph, both paths); its sign says PICK A SIDE.
 - `sim.respawn()` after a fall in one starts `SLOW_BACK` 12 m of trail before it (from a standstill a
   Redwood 15 or 20 would run past the limit inside the area and fall again and again).
 - `slowFalls` false (`buddy.js`): the friends are never thrown by it (they ride `V_FORD`, `V_BOULDER`,
