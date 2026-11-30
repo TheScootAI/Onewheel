@@ -32,6 +32,7 @@ Read this file, then ONLY the docs for the job in hand. Feature write-ups are in
 | day and sunset / the Workshop, board colours | `time-of-day.md` / `workshop.md` |
 | the title screen's steps (`menuflow.js`) / rider switching | `menu.md` / `rider-loading.md` |
 | speed numbers, pushback, TOP / BEST / sound / controls / goofy | `speed.md` / `sound.md` / `controls.md` / `goofy.md` |
+| how characters are built / motion on a straight | `characters.md` / `rider-motion.md` |
 
 Elsewhere in `docs/`: `rules.md` and `gotchas.md` (long versions of the rules below), `measurements.md`
 (costs, ride figures), `threejs.md` (read before shadows, instancing, materials), `lessons.md` (history).
@@ -126,12 +127,7 @@ edits to code the tests cover. A hook failure message is real: fix it, don't wor
     texel shows): hot pink trousers, white top, violet hair, mint glasses and headphones,
     white knee pads rigid on the shins. Her hair is her own ("Pixie is just a clone of
     Michelle. She needs a different hair style"): a spiky violet **pixie cut**, not Michelle's
-    two puffs. The puffs are pulled in just under the scalp (Michelle's hair surface is also
-    the back of her skull, so it is collapsed, not cut, and stays closed), and one mesh of
-    about 120 tapered, ridged locks (1.5k triangles, vertex coloured dark violet to lilac) is
-    laid over it, rigid on `Head`: combed out from a crown whorl, short at the back and sides,
-    choppy on top, a fringe swept to her left, wisps at the nape. The headphone band is lifted
-    2.4 cm to sit over it. Her crown is lower than Michelle's puffs, so `skin.js` (which scales
+    two puffs (how it is built: `docs/features/characters.md`). Her crown is lower than Michelle's puffs, so `skin.js` (which scales
     by full height) draws her about 3% larger. Each was chosen to read differently from behind (what
     the chase camera sees). They have no voices until `voices.json` has an entry for them: a
     character without one is silent (`useVoices` skips it, `Chatter._can` returns false).
@@ -141,16 +137,11 @@ edits to code the tests cover. A hook failure message is real: fix it, don't wor
     `tools/rider_howlau.mjs`: a round blue skate helmet (shell with a lip, six vents, a small
     red three-dot emblem, a red chin strap laid on the head with `surfaceOf` + `ribbon`), a
     blue-grey heather quarter-zip (dark collar and zip, black elbow-pad sleeves painted round
-    both elbows, hard caps rigid on the forearms), a red roundel on the left chest (a flat
-    textured patch placed with `rayHit` and skinned with `addLike`: the coat's halves share
-    texture space and its chest is a few big triangles), navy cargo shorts with a yellow and
+    both elbows, hard caps rigid on the forearms), a red roundel on the left chest, navy cargo shorts with a yellow and
     black checkered race plate "59" painted on the **left** thigh (the photo has it on the
     same side as his watch; the trouser legs have their own texture space), black hard-cap
     knee pads, a black watch on the left cuff, black crew socks, navy shoes with pale soles,
-    short black hair, no moustache. The base has no legs under its trousers, so below the
-    shorts the trouser legs are narrowed to a calf and repainted as pad sleeve, skin (the
-    body texture's own colour, normal map flattened there) and sock. The "59" and the roundel
-    are SVG paths rendered by sharp (no fonts). Ids whose label is not the id with a capital
+    short black hair, no moustache (the bare calves: `docs/features/characters.md`). Ids whose label is not the id with a capital
     first letter go in `RIDER_NAMES` in `main.js` (`riderLabel`: toasts and subtitles).
   - **Redwood (Easy) steers from anywhere on the touch screen** (the owner: "When in redwood mode there should only be the right stick for turning no matter where i touch. On the phone i tend to grab in the middle and sometimes it is the left stick and i can't turn"): `Input.steerOnly` (set by `setControls`) makes every touch the steering stick; Skyline still splits the screen at the middle. Pinned by `tests/input.test.mjs`.
   - Sticks (gamepad AND the two on-screen touch sticks, one mapping in
@@ -331,6 +322,7 @@ src/
     dims.js          board dimensions shared by physics and models
     board.js         board model + poseBoard(); rail guard and bumper colours
     rider.js         pose solver (IK), mannequin, goofy stance, hands joints to skin / ragdoll
+    idle.js          riding-straight motion: knee bob, elbows, head checks (no three.js; tested)
     skin.js          rigged character driven by the solved joints
     ragdoll.js       Verlet ragdoll for wipe-outs
     merge.js         collapses rigid parts into few draw calls
@@ -338,7 +330,7 @@ src/
 tests/
   helpers.mjs                 autopilot ride and shared helpers (plain Node)
   passersby-harness.mjs       player, two friends and the trail traffic, headless
-  adapt.test.mjs berms.test.mjs boardstyle.test.mjs buddy.test.mjs chatter.test.mjs
+  adapt.test.mjs berms.test.mjs boardstyle.test.mjs buddy.test.mjs chatter.test.mjs idle.test.mjs
   docs.test.mjs fauna.test.mjs greatlake.test.mjs input.test.mjs jump.test.mjs
   landmarks.test.mjs longsteep.test.mjs menuflow.test.mjs mountain.test.mjs passersby.test.mjs physics.test.mjs riderload.test.mjs
   places.test.mjs ragdoll.test.mjs redwood.test.mjs sidewinder-course.test.mjs sidewinder.test.mjs
@@ -391,7 +383,7 @@ public/
 
 ## Rules that keep it working
 
-**Headless-testable core.** `util.js`, `controls.js`, `adapt.js`, `world/land.js`, `world/fauna.js`, `world/passersby.js`, `rider/physics.js`, `rider/buddy.js`,
+**Headless-testable core.** `util.js`, `controls.js`, `adapt.js`, `world/land.js`, `world/fauna.js`, `world/passersby.js`, `rider/physics.js`, `rider/buddy.js`, `rider/idle.js`,
 `rider/dims.js`, `rider/ragdoll.js`, `world/lakeplan.js`, `world/sidewinder.js`, `world/skillplan.js`, `course.js`, `timeofday.js`, `boardstyle.js`, `menuflow.js`, `riderload.js` and `chatter.js` must not import three.js or touch the DOM. The
 tests and the autopilot depend on that.
 
@@ -583,6 +575,11 @@ Details: `docs/features/menu.md`.
 (the owner: "The ride should be at sunset time too".) Day (default, unchanged) or Sunset. `src/timeofday.js`, `env.js`, `post.js`; `tests/timeofday.test.mjs`.
 Must not break: the light is baked into shader text at boot, so a change reloads like a preset; judge the palette with post on (sky values are linear and dark on purpose).
 Details: `docs/features/time-of-day.md`.
+
+### Riding-straight motion
+(the owner: "The riders need a bit of animation when they are riding straight. If they are turning it is ok, but when i have a straight line we are all so stiff. Just a little bending of the knees and raising and lowering a bit of the elbows would work. Maybe even a head turn back towards the camera as if they were checking what is behind them. Like i do.") `rider/idle.js`; `tests/idle.test.mjs`.
+Must not break: visual only; hips only drop; off in turns, air, falls, preload.
+Details: `docs/features/rider-motion.md`.
 
 ## Performance budgets (measured in software, not on a GPU)
 

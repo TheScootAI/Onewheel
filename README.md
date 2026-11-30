@@ -235,6 +235,10 @@ At a steep drop (or the top of a long steep) the friends in front pull up at the
 looking down it. Ride between them and drop in, and they follow you; stop with them and after six to
 ten seconds one rolls in, then the other, and they wait for you at the bottom.
 
+On a straight nobody stands stiff: everyone (you too) bobs a little at the knees, lifts and drops the
+elbows, and every so often turns to look back over the shoulder at who is behind. It fades away in a
+turn, in the air and when you stop.
+
 They talk, in Onewheel lingo: a "Yard sale!" or "Snail bail!" when you come off, "Send it!" after
 big air, "Nice bonk!", a warning when you are deep in pushback. Everybody yelps when they crash, and
 you get a "hup!" or a "woohoo!" of your own even riding solo. It stays sparse so the trail is still
@@ -274,7 +278,8 @@ a few seconds after you get going and every six to ten minutes; as a friend when
   a coordinated turn limited by grip and helped by a berm's bank. Sign conventions (which way yaw,
   lean and steering go) are defined once, at its top.
 - `rider.js` solves the rider's joints every frame (IK legs, a spine that angulates into carves, arms
-  that balance; goofy riders are the same stance mirrored); `skin.js` drives a rigged character from
+  that balance; goofy riders are the same stance mirrored); `idle.js` adds the riding-straight motion
+  (a slow knee bob, the elbows, now and then a look back); `skin.js` drives a rigged character from
   them; `ragdoll.js` takes over in a wipe-out.
 - `buddy.js` is a friend's riding brain (a second `BoardSim` with rules); `friends.js` gives each one
   a board, a body and a character. `board.js`, `dust.js`, `dims.js`, `merge.js` are the board, the
