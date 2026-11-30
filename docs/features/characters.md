@@ -58,8 +58,8 @@ Moved verbatim from CLAUDE.md (its 'Decisions already made' keeps a short entry 
       "JOHNSON" drawn as strokes. The shorts are as before: navy cargo shorts, the checkered
       race plate "59" on the **left** thigh (now on its front), a black knee sleeve, the trouser
       legs narrowed to bare shins, black crew socks with a grey cuff, dark navy shoes.
-    - **Numbers**: 18 meshes and 18,431 triangles before, **10 meshes and 16,747 triangles**
-      after (pullover 3,599, gear 3,412, crest 72); the file 1.21 MB -> 1.14 MB. The helmet's top
+    - **Numbers**: 18 meshes and 18,431 triangles before, **10 meshes and 16,748 triangles**
+      after (pullover 3,600, gear 3,412, crest 72); the file 1.21 MB -> 1.15 MB. The helmet's top
       is where the old one's was, so `skin.js` draws him the same size.
     - If the pullover's shape changes, the gear must be rebuilt with it (the same script does
       both). The other Blender user of the day kept the MCP's scene; this script runs in its own

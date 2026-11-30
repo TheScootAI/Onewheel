@@ -312,7 +312,7 @@ top, top_weights = build_top()
 # --- the gear ---------------------------------------------------------------------------------
 
 GEAR = []  # (object, joint, colour)
-SHELL = (0.25, 0.27, 0.3)  # the helmet: matte charcoal
+SHELL = (0.25, 0.258, 0.27)  # the helmet: matte charcoal
 LINER = (0.03, 0.03, 0.035)
 RED = (0.74, 0.1, 0.14)
 PAD = (0.045, 0.045, 0.05)  # padded cloth

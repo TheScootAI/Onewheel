@@ -223,8 +223,8 @@ export async function restyleAsHowLau(doc) {
 
     const S = 1024;
     const img = Buffer.alloc(S * S * 3);
-    const DARK = [44, 46, 52]; // the charcoal fibre
-    const LIGHT = [138, 140, 146]; // the pale grey fibre
+    const DARK = [47, 47, 49]; // the charcoal fibre (neutral: the forest's light already blues it)
+    const LIGHT = [142, 142, 143]; // the pale grey fibre
     for (let i = 0; i < S * S; i++) img.set(mix(DARK, LIGHT, 0.4).map(Math.round), i * 3);
     const neckY = K.jointPos('Neck')[1];
     const [sh, el, wr] = ['LeftArm', 'LeftForeArm', 'LeftHand'].map((j) => K.jointPos(j));
