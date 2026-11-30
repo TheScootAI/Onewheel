@@ -6,6 +6,7 @@ import { BoardSim, V_BUZZ, V_NOSE, V_NOSE_DOWN, V_NOSE_UP, V_PUSHBACK, noseSpeed
 import { nearestTrail, surfaceHeight, trailHeading, trailX } from '../src/world/land.js';
 import { wrapAngle } from '../src/util.js';
 import { brushZone } from '../src/world/brushplan.js';
+import { slowZone, fordNear } from '../src/world/slowplan.js';
 import { autopilotSteer, autopilotThrottle, ride, cruise, DT, MPH } from './helpers.mjs';
 
 // The owner's numbers: "Pushback beep at 22, haptic starts at 25, nosedive at 30, unless going down
@@ -77,6 +78,7 @@ function stretch(kind) {
     for (let t = s - 20; t < s + 50; t += 2) st = Math.max(st, Math.abs(trailX(t + 1) - trailX(t - 1)) / 2);
     if (st > 0.5) continue;
     if (brushZone(s, 60)) continue; // (not in a brush run: at 31 mph the board strays half a metre off the line, and the bushes would end the test)
+    if (slowZone(s, 60) || fordNear(s, 60)) continue; // (nor in a slow area: over SLOW_CRASH there is a fall, physics.js)
     const g = [gradeOver(s, 40), gradeOver(s, 20), gradeOver(s + 20, 20)];
     if (kind === 'flat' && Math.abs(g[0]) < 0.006 && Math.abs(g[1]) < 0.012 && Math.abs(g[2]) < 0.012) return s;
     if (kind === 'down' && g.every((x) => x < -0.105)) return s;

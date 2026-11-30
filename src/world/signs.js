@@ -18,9 +18,9 @@
 // like a tutorial sign (a pictogram of the tread falling away, the word STEEP, two short lines).
 // A sixth column on the top row is the LONG STEEP sign (land.js trailLongSigns): LONG over STEEP,
 // BRAKE!, RUTS · GO SLOW, and a steep face with two ruts down it.
-// A third row holds the slow areas' signs (land.js trailSlowSigns, world/slowplan.js): FORD / SLOW
-// (stepping slabs over wavy water), BOULDERS / SLOW (rocks either side of a weaving line) and SPLIT /
-// NARROW (the tread forking round an island).
+// A third row holds the slow areas' signs (land.js trailSlowSigns, world/slowplan.js): FORD / 12 MPH MAX
+// (stepping slabs over wavy water), BOULDERS / 12 MPH MAX (rocks either side of a weaving line) and SPLIT /
+// 12 MPH MAX (the tread forking round an island).
 
 import * as THREE from 'three';
 import { groundHeight, pumpSigns, signCollide, trailheadSigns, trailLongSigns, trailSigns, trailSlowSigns, trailSteepSigns, tutorialSigns } from './land.js';
@@ -72,9 +72,10 @@ const TUT_TEXT = {
   [LONG]: ['LONG STEEP', 'BRAKE!', 'RUTS \u00b7 GO SLOW'],
   [SKILLS]: ['SKILLS', 'IN THE TRAIL', 'RIDE OR GO ROUND'],
   [TRAILHEAD]: ['SIDEWINDER', 'DOWNHILL \u00b7 300 FT', 'BERM SWITCHBACKS'],
-  ford: ['FORD', 'SLOW', 'STEP STONES \u00b7 WATER'],
-  boulders: ['BOULDERS', 'SLOW', 'WEAVE THROUGH'],
-  split: ['SPLIT', 'NARROW', 'PICK A SIDE'],
+  // (the speed they ask for, not "SLOW": over it is a fall, physics.js SLOW_CRASH)
+  ford: ['FORD', '12 MPH MAX', 'STEP STONES \u00b7 WATER'],
+  boulders: ['BOULDERS', '12 MPH MAX', 'WEAVE THROUGH'],
+  split: ['SPLIT', '12 MPH MAX', 'NARROW \u00b7 PICK A SIDE'],
 };
 const BROWN = '#633f20';
 const WHITE = '#f4f1e8';
@@ -354,7 +355,7 @@ function paintTutorial(g, kind) {
     g.fillText(text, 128, y);
   };
   if (SLOW.includes(kind)) {
-    // (the slow areas': the word, then SLOW / NARROW large, then a short line)
+    // (the slow areas': the word, then 12 MPH MAX large, then a short line)
     fit(title, 56, 222, 204);
     fit(lines[0], 40, 270, 200);
     fit(lines[1], 22, 312, 200);

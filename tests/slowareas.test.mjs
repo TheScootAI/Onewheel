@@ -1,11 +1,16 @@
 // Slow areas (src/world/slowplan.js): boulder gardens, trail splits and fords. The owner: "Need more
 // areas to force a slowdown. Some stream crossings with large flat rocks to go over. Some sections with
 // boulders to work around, etc. trail splits but each side is only half as wide."
+// Then: "For the stream crossing the rocks need to be closer together all the way across like you could
+// actually ride over them. And I can drive full throttle into them and i just slow down, but i should crash
+// if I don't go like 12mph or less through it is what I meant. They are areas that require slowdown, not
+// force slowdown. Same for any other areas you added for slow down spots."
 //
 // Everything here is checked on EVERY area of the first 31 km (z 0 to 31200), not the first.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BoardSim, steerToward, trailAim, aimOffset, laneOffset, V_FORD, V_BOULDER, SLAB_SAFE, slowSpeed, trailSpeed } from '../src/rider/physics.js';
+import { BoardSim, steerToward, trailAim, aimOffset, laneOffset, V_FORD, V_BOULDER, V_SPLIT, SLOW_CRASH, SLOW_BACK, slowSpeed, trailSpeed } from '../src/rider/physics.js';
+import { redwoodThrottle } from '../src/controls.js';
 import { wrapAngle } from '../src/util.js';
 import {
   surfaceHeight, groundHeight, nearestTrail, trailLength, trailAhead, trailX, trailDX, placeAt, PLACE_PERIOD, waterAt, landmarkCollide, trailPlaces, trailSteepDrops,
@@ -16,7 +21,7 @@ import { trailBrush } from '../src/world/brushplan.js';
 import { blocked } from '../src/world/fauna.js';
 import {
   trailBoulders, trailSplits, trailFords, slowZone, slowHold, trailLane, corridorAt, boulderCollide, slabAt, splitShape, fordNear, SLOW_SPAN, SLOW_SPACING, SLOW_SIGN_LEAD,
-  BOULDER_LEN, BOULDER_HALF, BOULDER_GAP, BOULDER_R, SPLIT_LEN, SPLIT_TAPER, SPLIT_ISLAND, FORD_DEEP, SLAB_PROUD,
+  BOULDER_LEN, BOULDER_HALF, BOULDER_GAP, BOULDER_R, SPLIT_LEN, SPLIT_TAPER, SPLIT_ISLAND, FORD_DEEP, SLAB_PROUD, SLAB_STAGGER,
 } from '../src/world/slowplan.js';
 import { autopilotSteer, autopilotThrottle, cruise, offLine, DT } from './helpers.mjs';
 import { world } from './passersby-harness.mjs';
@@ -37,15 +42,15 @@ const range = (a, b, step) => {
   for (let s = a; s <= b; s += step) out.push(s);
   return out;
 };
-/** Ride from `from` to `to` with the autopilot (on `pick`'s path of a split) at `v`; follow: capped by trailSpeed like every follower. */
-function rideThrough(from, to, v, { pick = 1, follow = false, steer = null, seconds = 90 } = {}) {
+/** Ride from `from` to `to` with the autopilot (on `pick`'s path of a split) at `v`; follow: capped by trailSpeed like every follower; redwood: Redwood's own throttle holding v (controls.js). */
+function rideThrough(from, to, v, { pick = 1, follow = false, steer = null, seconds = 90, redwood = false } = {}) {
   const sim = new BoardSim([], from);
   autopilotSteer.pick = pick;
   const r = { sim, crashed: null, vmin: Infinity, vmax: 0, vIn: 0, bonks: 0, bumps: 0 };
   sim.onBonk = () => r.bonks++;
   sim.onBump = () => r.bumps++; // (a bounce off a boulder below crash speed: the controller's knock)
   for (let t = 0; t < seconds && sim.z < to; t += DT) {
-    const thr = cruise(v)(sim);
+    const thr = redwood ? redwoodThrottle(sim.v, v) : cruise(v)(sim);
     sim.step(DT, { thr: follow ? autopilotThrottle(sim, thr) : thr, steer: steer ? steer(sim) : autopilotSteer(sim), jump: false });
     if (sim.crashed) {
       r.crashed = sim.crashCause;
@@ -225,18 +230,18 @@ test('a split is two paths half as wide as the tread round an island 2 to 4 m wi
   }
 });
 
-test('a ford: shallow over the whole riffle, 6 to 14 flat slabs 0.9 to 1.6 m across, their tops just above the water', () => {
+test('a ford: shallow over the whole riffle, 10 to 28 flat slabs 0.9 to 1.7 m across, their tops just above the water', () => {
   const w = {};
   for (const f of fords) {
-    assert.ok(f.slabs.length >= 6 && f.slabs.length <= 14, `${name(f)}: ${f.slabs.length} slabs`);
+    assert.ok(f.slabs.length >= 10 && f.slabs.length <= 28, `${name(f)}: ${f.slabs.length} slabs`);
     assert.ok(2 * f.half >= 8 && 2 * f.half <= 16);
     for (const q of f.slabs) {
-      assert.ok(2 * q.b >= 0.9 - 1e-9 && 2 * q.b <= 1.6 + 1e-9, `${name(f)}: a slab ${(2 * q.b).toFixed(2)} m across`);
+      assert.ok(2 * q.b >= 0.9 - 1e-9 && 2 * q.b <= 1.7 + 1e-9, `${name(f)}: a slab ${(2 * q.b).toFixed(2)} m across`);
       assert.ok(Math.abs(q.top - f.water - SLAB_PROUD) < 1e-9);
     }
-    // the line crosses: slabs along the whole bed, staggered either side
+    // the line crosses: slabs along the whole bed, close to the centre line
     const line = f.slabs.filter((q) => q.role === 'line');
-    assert.ok(line.length >= 3 && line.some((q) => q.d > 0) && line.some((q) => q.d < 0));
+    assert.ok(line.length >= 8 && line.every((q) => Math.abs(q.d) <= SLAB_STAGGER + 1e-9), `${name(f)}: ${line.length} slabs in its line`);
     // wherever a wheel can be in the riffle, the water is under WADE_DEPTH (0.22): no swim
     let wet = 0;
     for (const s of range(f.s0 - f.half - 2, f.s0 + f.half + 2, 0.2)) {
@@ -255,6 +260,39 @@ test('a ford: shallow over the whole riffle, 6 to 14 flat slabs 0.9 to 1.6 m acr
   }
 });
 
+// "the rocks need to be closer together all the way across like you could actually ride over them"
+test('a ford\'s slabs make one path from bank to bank: on and 20 cm either side of the centre line the wheel is never in the water, never back down on the gravel', () => {
+  const w = {};
+  for (const f of fords) {
+    for (const d of [-0.2, 0, 0.2]) {
+      let on = null; // where the wheel is first held up by a slab
+      let off = null; // ... and last
+      let wet = 0;
+      let dip = 0;
+      for (let s = f.s0 - f.half - 3; s <= f.s0 + f.half + 3; s += 0.03) {
+        const [x, z] = point(s, d);
+        const g = surfaceHeight(x, z);
+        const b = slabAt(x, z, g);
+        if (waterAt(x, z, w) < 0 && w.level > g + b) wet++;
+        if (b > 0) {
+          on ??= s;
+          off = s;
+          dip = Math.max(dip, f.top - g - b);
+        }
+      }
+      assert.equal(wet, 0, `${name(f)}, d ${d}: the wheel in the water at ${wet} samples`);
+      assert.ok(on !== null, `${name(f)}, d ${d}: no slab`);
+      // between the first slab and the last, the slabs hold it all the way: their tops meet, a couple of centimetres at most between two
+      for (let s = on; s <= off; s += 0.03) {
+        const [x, z] = point(s, d);
+        const g = surfaceHeight(x, z);
+        assert.ok(slabAt(x, z, g) > 0 || g >= f.top - 0.005, `${name(f)}, d ${d}: back on the gravel at ${(s - f.s0).toFixed(2)}`);
+      }
+      assert.ok(dip < 0.04, `${name(f)}, d ${d}: the slabs' tops dip ${dip.toFixed(3)} m between two`);
+    }
+  }
+});
+
 test('which path is the left one is found by riding it: pick +1 rides on the rider\'s left', () => {
   for (const z of splits) {
     const sim = new BoardSim([], z.a - 30);
@@ -268,62 +306,90 @@ test('which path is the left one is found by riding it: pick +1 rides on the rid
   }
 });
 
-test('the autopilot rides every area at 3, 5 and 7 m/s without a wipe-out (both paths of a split), and its followers slow for them', () => {
+test('the autopilot rides every area at 3, 5 m/s and 12 mph without a wipe-out (both paths of a split), Redwood at 10 and 13 mph too, and its followers slow for them', () => {
   for (const z of areas) {
-    for (const v of [3, 5, 7]) {
+    for (const v of [3, 5, 12 / 2.23694]) {
       for (const pick of z.kind === 'split' ? [1, -1] : [1]) {
         const r = rideThrough(z.a0 - 30, z.b0 + 10, v, { pick });
         assert.equal(r.crashed, null, `${name(z)} at ${v} m/s (path ${pick}): ${r.crashed}`);
         assert.ok(r.sim.z >= z.b0 + 10, `${name(z)} at ${v} m/s: stuck at ${r.sim.z.toFixed(0)}`);
       }
     }
+    for (const mph of [10, 13]) {
+      const r = rideThrough(z.a0 - 30, z.b0 + 10, mph / 2.23694, { redwood: true });
+      assert.equal(r.crashed, null, `${name(z)}, Redwood at ${mph} mph: ${r.crashed}`);
+    }
     // a follower (the friends, the menu backdrop) slows for it
     assert.ok(slowSpeed((z.a + z.b) / 2) <= 5.01 && trailSpeed((z.a + z.b) / 2) <= 5.01);
     assert.equal(slowSpeed(z.a0 - 200), Infinity);
   }
   for (const f of fords) {
-    for (const v of [3, 5, 7]) {
+    for (const v of [3, 5, 12 / 2.23694]) {
       const r = rideThrough(f.s0 - f.half - 40, f.s0 + f.half + 10, v);
       assert.equal(r.crashed, null, `${name(f)} at ${v} m/s: ${r.crashed}`);
+      assert.equal(r.bonks, 0, `${name(f)} at ${v} m/s: a slab knocked the board`);
+    }
+    for (const mph of [10, 13]) {
+      const r = rideThrough(f.s0 - f.half - 40, f.s0 + f.half + 10, mph / 2.23694, { redwood: true });
+      assert.equal(r.crashed, null, `${name(f)}, Redwood at ${mph} mph: ${r.crashed}`);
     }
     assert.ok(Math.abs(slowSpeed(f.s0) - V_FORD) < 1e-9);
-  }
-});
-
-test('a ford is heavy going: speed bleeds off in the water, and a follower at V_FORD crosses without stalling', () => {
-  for (const f of fords) {
-    // ridden in at 7 m/s and let go at the water's edge: the gravel takes most of it within the riffle
-    const sim = new BoardSim([], f.s0 - f.half - 30);
-    let vEdge = null;
-    let vMid = null;
-    for (let t = 0; t < 30 && sim.z < f.s0 + 1; t += DT) {
-      const inWater = sim.z > f.s0 - f.half;
-      if (inWater && vEdge === null) vEdge = sim.v;
-      sim.step(DT, { thr: inWater ? 0 : cruise(7)(sim), steer: autopilotSteer(sim) });
-    }
-    vMid = sim.v;
-    assert.ok(vEdge > 6.5 && vMid < vEdge - 2, `${name(f)}: ${vEdge?.toFixed(1)} m/s at the edge, ${vMid.toFixed(1)} in the middle`);
-    // a follower
     const r = rideThrough(f.s0 - f.half - 40, f.s0 + f.half + 10, 6, { follow: true });
     assert.equal(r.crashed, null);
     assert.ok(r.sim.z >= f.s0 + f.half + 10, `${name(f)}: a follower stalled at ${(r.sim.z - f.s0).toFixed(1)}`);
   }
 });
 
-test('a slab met fast knocks like a rock; rolled onto slowly it does not', () => {
+// "They are areas that require slowdown, not force slowdown."
+test('too fast is a fall, not a slowdown: at 15 and 20 mph, held, every ford, garden and both paths of every split is a wipe-out (rock); a fall there starts again before it', () => {
+  const all = [...areas.map((z) => ({ z, from: z.a0 - 30, to: z.b0 + 10 })), ...fords.map((f) => ({ z: f, from: f.s0 - f.half - 40, to: f.s0 + f.half + 10 }))];
+  for (const { z, from, to } of all) {
+    for (const mph of [15, 20]) {
+      for (const pick of z.kind === 'split' ? [1, -1] : [1]) {
+        for (const redwood of [false, true]) {
+          const r = rideThrough(from, to, mph / 2.23694, { pick, redwood });
+          assert.equal(r.crashed, 'rock', `${name(z)} at ${mph} mph${redwood ? ' (Redwood)' : ''}, path ${pick}: ${r.crashed}`);
+        }
+      }
+    }
+    // the fall is the full wipe-out; respawn() puts the rider SLOW_BACK before the area, at a standstill
+    const r = rideThrough(from, to, 20 / 2.23694);
+    const a = z.kind ? z.a : z.s0 - z.half - 1;
+    r.sim.respawn();
+    const back = trailLength(nearestTrail(r.sim.x, r.sim.z, {}).s, a);
+    assert.ok(Math.abs(back - SLOW_BACK) < 1 && r.sim.v === 0, `${name(z)}: started again ${back.toFixed(1)} m of trail before it`);
+  }
+  // friends never are: SLOW_CRASH holds only for a sim with slowFalls
+  const f = fords[0];
+  const sim = new BoardSim([], f.s0 - f.half - 40);
+  sim.slowFalls = false;
+  for (let t = 0; t < 20 && sim.z < f.s0 + f.half + 5; t += DT) sim.step(DT, { thr: cruise(8)(sim), steer: autopilotSteer(sim) });
+  assert.equal(sim.crashed, false, `slowFalls false: ${sim.crashCause}`);
+  assert.ok(V_FORD < SLOW_CRASH && V_BOULDER < SLOW_CRASH && V_SPLIT < SLOW_CRASH);
+});
+
+test('nothing in a ford drags: coasting in at 13 mph the board crosses losing about what plain tread takes', () => {
   for (const f of fords) {
-    const q = f.slabs.filter((s) => s.role === 'line')[0];
-    // straight at its middle from 25 m back along the trail
-    const at = (v) => {
-      const sim = new BoardSim([], trailAhead(q.s, -25));
-      let knocks = 0;
-      sim.onBonk = () => sim.z > q.z - 3 && knocks++;
-      const steer = (s) => (s.z < q.z - 0.6 ? steerToward(wrapAngle(Math.atan2(q.x - s.x, q.z - s.z) - s.yaw)) : 0);
-      for (let t = 0; t < 20 && sim.z < q.z + 1; t += DT) sim.step(DT, { thr: cruise(v)(sim), steer: steer(sim) });
-      return knocks;
-    };
-    assert.ok(at(7.5) >= 1, `${name(f)}: no knock at 7.5 m/s`);
-    assert.equal(at(SLAB_SAFE - 1.2), 0, `${name(f)}: a knock at walking pace`);
+    const sim = new BoardSim([], f.s0 - f.half - 30);
+    sim.slowFalls = false;
+    let vIn = null;
+    let worst = 0; // the hardest slowing on the slabs' flat tops (m/s^2)
+    let wet = 0;
+    let bonks = 0;
+    sim.onBonk = () => bonks++;
+    for (let t = 0; t < 30 && sim.z < f.s0 + f.half + 1; t += DT) {
+      const inside = sim.z > f.s0 - f.half - 1;
+      if (inside && vIn === null) vIn = sim.v;
+      const v0 = sim.v;
+      sim.step(DT, { thr: inside ? 0 : cruise(5.8)(sim), steer: autopilotSteer(sim) });
+      if (sim.bump > 0.15 && Math.abs(sim.slope) < 0.01) worst = Math.max(worst, (v0 - sim.v) / DT);
+      wet += sim.wet;
+    }
+    // on the flat tops only plain tread's rolling resistance and air (0.22 + about 0.3 at 5.5 m/s); it was a knock of 11% and the water's drag
+    assert.ok(worst < 0.75, `${name(f)}: slowing at ${worst.toFixed(2)} m/s^2 on the slabs`);
+    assert.equal(wet, 0, `${name(f)}: in the water`);
+    assert.equal(bonks, 0, `${name(f)}: a slab knocked`);
+    assert.ok(sim.v > vIn - 2.2, `${name(f)}: ${vIn.toFixed(2)} m/s in, ${sim.v.toFixed(2)} out`);
   }
 });
 
@@ -350,7 +416,8 @@ test('a boulder is solid: ridden into fast it is a wipe-out (rock); brushed slow
   }
 });
 
-test('a split\'s island is heavy going and off the tread; either path rides as tread', () => {
+test('a split\'s island is off the tread like any other ground (no drag of its own); either path rides as tread', () => {
+  let rocks = 0;
   for (const z of splits) {
     const mid = (z.a + z.b) / 2;
     const v = {};
@@ -361,8 +428,10 @@ test('a split\'s island is heavy going and off the tread; either path rides as t
       const [x, zz] = point(s0, lane(s0));
       sim.x = x;
       sim.z = zz;
-      sim.v = 6;
+      sim.v = 5.5; // (under SLOW_CRASH)
       let onTrail = 1;
+      let rock = false;
+      sim.onBump = () => (rock = true); // (the island's own low rocks stand in its middle: met, they stop the board, which is not the ground's doing)
       for (let t = 0; t < 1.5; t += DT) {
         const nt = nearestTrail(sim.x, sim.z, {});
         const aimS = trailAhead(nt.s, 4);
@@ -371,11 +440,18 @@ test('a split\'s island is heavy going and off the tread; either path rides as t
         onTrail = Math.min(onTrail, sim.onTrail);
         if (sim.crashed) break;
       }
-      v[what] = { v: sim.v, onTrail, crashed: sim.crashed };
+      v[what] = { v: sim.v, onTrail, crashed: sim.crashed, rock: rock || sim.crashCause === 'rock' };
+    }
+    if (v.island.rock) {
+      rocks++;
+      continue;
     }
     assert.ok(v.path.onTrail > 0.95 && v.island.onTrail < 0.05, `${name(z)}: onTrail ${v.path.onTrail.toFixed(2)} on a path, ${v.island.onTrail.toFixed(2)} on the island`);
-    assert.ok(v.island.v < v.path.v - 2, `${name(z)}: ${v.island.v.toFixed(1)} m/s after 1.5 s on the island, ${v.path.v.toFixed(1)} on a path`);
+    // off-tread rolling only (ROLL_OFF 1.15 m/s^2 against the tread's 0.22): about 1.4 m/s more over 1.5 s and the bump onto it (ISLAND_DRAG added 0.6/s * speed on top)
+    assert.ok(!v.island.crashed && !v.path.crashed, `${name(z)}: a fall at 5.5 m/s`);
+    assert.ok(v.island.v < v.path.v && v.island.v > v.path.v - 2.0, `${name(z)}: ${v.island.v.toFixed(1)} m/s after 1.5 s on the island, ${v.path.v.toFixed(1)} on a path`);
   }
+  assert.ok(rocks <= splits.length / 2, `${rocks} of ${splits.length} island runs met a rock`);
 });
 
 test('friends ride every area at 10 and 15 mph: nobody falls, nobody is left behind; in a split two friends take a path each', () => {

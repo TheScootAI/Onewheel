@@ -1929,7 +1929,7 @@ function longSignNear(z) {
 }
 
 // --- Slow areas' signs ---------------------------------------------------------------------
-// A FORD / SLOW, BOULDERS / SLOW or SPLIT / NARROW sign (signs.js) SLOW_SIGN_LEAD m of trail before
+// A FORD, BOULDERS or SPLIT sign, "12 MPH MAX" (signs.js), SLOW_SIGN_LEAD m of trail before
 // each ford's water, boulder garden and trail split (world/slowplan.js), on a side of its own seed;
 // its post is solid (signCollide) like a STEEP DROP sign's.
 function slowSign(z) {

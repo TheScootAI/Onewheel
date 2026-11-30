@@ -108,7 +108,7 @@ The picks are remembered on the device (not Redwood's STOP, nor the frame-rate r
 has loaded, so nobody starts as a mannequin. Switching is quick: a stand-in in the character's colour
 shows at once, and the other characters download in the background while you choose.
 
-**The board** is tuned to a Onewheel GT-S: a short beep as pushback begins at 22 mph, then from
+**The board** is tuned to a Onewheel GT-S: a short beep (and a firm pulse on a gamepad) as pushback begins at 22 mph, then from
 25 mph the haptic buzz, a pulsing motor buzz that gets quicker and stronger as you lean on, and
 a nosedive past 30 mph on the flat (32 going downhill, 28 uphill). Full lean gets you to 25 mph in
 a few seconds and on to 30 only with a long stretch of it. Ease off when it buzzes. Nosedive at 30 mph or more
@@ -200,14 +200,16 @@ but drift off it and the bushes grab the wheel and slow you hard; plough in deep
 15 mph and they take your legs ("Swallowed by the bushes"). Your friends ride through in single file
 and nobody comes the other way. The first is about 3.7 km in.
 
-**Slow areas.** Every couple of kilometres something makes you slow down, each behind a brown
-sign of its own. A **boulder garden** (BOULDERS / SLOW): 40 to 90 m where
+**Slow areas.** Every couple of kilometres something you must slow down for, each behind a brown
+sign of its own saying 12 MPH MAX. Nothing in them slows you: go through faster than about 12 mph
+(over 14) and you are down, a full wipe-out that costs health by speed; you start again just before it.
+In Redwood pick 10 mph for them (13 just passes). A **boulder garden** (BOULDERS): 40 to 90 m where
 boulders stand in and beside the tread in a slalom; one line about a metre wide always weaves
-through, but hit a boulder at speed and you are down. A **trail split** (SPLIT / NARROW): the tread
+through, and a boulder hit at speed is a fall too. A **trail split** (SPLIT): the tread
 forks round an island of ferns and grass into two paths half as wide, and joins again; pick a side
-(friends usually take the left, two of them one each). A **ford** (FORD / SLOW): every stream is now
-crossed through the water on a riffle of wet gravel with a staggered line of flat stepping slabs;
-the water drags at the wheel, and a slab met fast knocks like a rock. Rivers keep their bridges.
+(friends usually take the left, two of them one each). A **ford** (FORD): every stream is now
+crossed on an unbroken line of flat stepping slabs, overlapping from bank to bank just above a riffle of
+wet gravel, so the wheel stays dry all the way across. Rivers keep their bridges.
 
 **Steep drops.** Every couple of kilometres of ordinary trail the tread climbs gently, runs level
 for a few metres and then falls away down a steep chute: about 2 m in 6 m, 30 degrees at its

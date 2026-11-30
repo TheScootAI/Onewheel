@@ -92,7 +92,9 @@ line (`.mtail`; under 560 px wide the build id hides to make room); on Ride over
 ## Haptics (`src/rumble.js`)
 
 Strengths are the two motors (strong: the big low one, weak: the small fast one), 0..1, summed and
-capped at **0.9** each. Every send is a dual-rumble of at most 120 ms, refreshed while it lasts:
+capped at **0.9** each. Every send is a dual-rumble of at most 120 ms, refreshed while it lasts
+(a channel, and since 2026-11-30 a one-shot segment longer than 120 ms too: before that the beep's,
+the crash's and the damage's long segments lapsed for up to a frame after 120 ms):
 a stopped loop or hidden tab cannot leave a motor running. `stop()` zeros it at once and runs on
 pause, the Workshop, the end of a fall (respawn), the Ride over screen's start, a fresh ride, a lost
 pad, `blur` and a hidden page. Cruising rumbles nothing. `?nohaptics` turns all of it off.
@@ -103,7 +105,7 @@ One-shots (`play(name, scale)`; segments are ms, strong, weak):
 | --- | --- | --- | --- | --- |
 | focus | the ring moves, a step tab, a Redwood speed change | 22: 0 / 0.14 | | — |
 | select | a button pressed (A, B, Start, Y) | 40: 0.18 / 0.32 | | — |
-| beep | the board's pushback beep (22 mph, `sim.beep` rising) | 70: 0.12 / 0.5 | | 30 |
+| beep | the board's pushback beep (22 mph, `sim.beep` rising); was 70: 0.12 / 0.5, which the owner did not feel ("there is no haptic feedback in the controller when I hit pushback") | 150: 0.5 / 0.75 | | 70 |
 | hop | a jump off plain ground | 60: 0.15 / 0.25 | 0.6 + 0.4 × preload | 15 |
 | bonk | a bonk ("Bonk", "Bonk!") | 90: 0.62 / 0.55, 60: 0.2 / 0.15 | 0.4 + 0.6 × quality | 35 |
 | maxBonk | "Max bonk!" | 110: 0.8 / 0.7, 80: 0.3 / 0.2 | | 45 |
@@ -121,7 +123,7 @@ Each has a cooldown (focus 40 ms ... over 2 s). Channels (`set(name, level)` eve
 
 | Channel | Level | Motors |
 | --- | --- | --- |
-| buzz | `sim.haptic` (25 mph to the nosedive) | pulsed: on 40 + 50 L ms, off 140 − 90 L ms; 0.3 + 0.5 L / 0.45 + 0.45 L |
+| buzz | `sim.haptic` (25 mph to the nosedive) | pulsed: on `BUZZ_ON` 70 + 30 L ms, off 150 − 100 L ms; from `BUZZ_MIN` 0.4 / 0.55 at its first moment (no ramp from nothing) to 0.85 / 0.9 |
 | preload | `sim.preload` while the jump is held on the ground | 0.04 + 0.22 L / 0 (a low rumble rising) |
 | wobble | `sim.speedWobble`, phase `sim.swT × SW_HZ` (5 Hz) | the motors take turns: 0.35 + 0.45 L / 0.08, then 0.08 / 0.3 + 0.4 L |
 | siren | the ambulance arriving, nearer is more (150 m to 0) | a 0.8 Hz pulse up to 0.1 / 0.22 |

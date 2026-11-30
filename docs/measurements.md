@@ -1,5 +1,15 @@
 # Measured costs, by feature
 
+## The test suite and the frame counters (moved from CLAUDE.md, kept verbatim)
+
+| `npm test` | Headless tests (physics, jumping, places, world, mountains, landmarks, berms and pump tracks, the Sidewinder, steep drops, long steeps, ruts, great lakes, wildlife, trail traffic, ragdoll, friends, voices, warning signs, input mapping, load shedding, board style, skills features, brush runs, time of day, health, the dev tools, the docs). About 2 minutes (measured 2026-11-29: 132 s; it was 15 s once). |
+
+Since then: the whole suite took 515 s on 2026-11-30 in a cloud container (slow areas, the controller and more).
+
+4. `renderer.info.autoReset` is off and `frame()` resets it once per frame, so the
+   frame-rate readout (F, or the FPS button in the pause menu) counts the whole frame.
+   In `__tf` scripts call `info.reset()` yourself before the frame you measure.
+
 Moved out of `CLAUDE.md` (each feature there points here). All measured in software GL
 (SwiftShader) in the cloud container, on the dates the features were built, not on a phone or a GPU;
 the early whole-frame budget and the latest figures are in `CLAUDE.md`, "Performance budgets".

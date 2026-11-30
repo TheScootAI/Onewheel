@@ -10,6 +10,10 @@ import { BoardSim, SW_SHOW, SW_MIN_H, V_KNOCK, V_PUSHBACK, SW_CRASH, NEAR_COOL, 
 import { groundHeight, nearestTrail, obstacleAt, trailDrops, trailSteepDrops, trailObstacles, trailX, TRAIL_HALF_WIDTH } from '../src/world/land.js';
 import { autopilotSteer, autopilotThrottle, cruise, hitObstacle, offLine, ride, DT, MPH } from './helpers.mjs';
 import { redwoodInput } from '../src/controls.js';
+import { slowAhead } from '../src/world/slowplan.js';
+const _rw = { s: 0, d: 0 };
+/** A Redwood rider picks 10 mph for a ford, boulder garden or split ahead (over SLOW_CRASH there is a fall, physics.js), `mph` elsewhere. */
+const redwoodPick = (sim, mph) => (slowAhead(nearestTrail(sim.x, sim.z, _rw).s, 40) ? 10 : mph) / MPH;
 import { Buddy } from '../src/rider/buddy.js';
 
 const OBSTACLES = trailObstacles(0, 3000);
@@ -477,7 +481,7 @@ function longRide(z1, mph, redwood) {
   const target = mph / MPH;
   while (sim.z < z1 && st.t < 6000) {
     const steer = autopilotSteer(sim);
-    const input = redwood ? redwoodInput(easy, { thr: 0, steer, jump: false, kick: 0 }, sim.v, target) : { thr: autopilotThrottle(sim, cruise(target)(sim)), steer, jump: false, kick: 0 };
+    const input = redwood ? redwoodInput(easy, { thr: 0, steer, jump: false, kick: 0 }, sim.v, redwoodPick(sim, mph)) : { thr: autopilotThrottle(sim, cruise(target)(sim)), steer, jump: false, kick: 0 };
     sim.step(DT, input);
     st.t += DT;
     if (st.t - knockT < 2) st.off = Math.max(st.off, offLine(sim.x, sim.z)); // (off the line it rides: a slow area's lane, slowplan.js)
@@ -726,7 +730,7 @@ test('ordinary riding never lands crooked: Redwood at 20 mph and Skyline at 25, 
       const input = { thr: autopilotThrottle(sim, cruise(target)(sim)), steer: autopilotSteer(sim), jump: hold > 0, kick: 0 };
       hold -= DT;
       const wasGrounded = sim.grounded;
-      sim.step(DT, mode === 'redwood' ? redwoodInput(easy, input, sim.v, target) : input);
+      sim.step(DT, mode === 'redwood' ? redwoodInput(easy, input, sim.v, redwoodPick(sim, 20)) : input);
       if (!wasGrounded && sim.grounded) {
         lands++;
         worst = Math.max(worst, sim.slip / landAngle(Math.abs(sim.v)));
