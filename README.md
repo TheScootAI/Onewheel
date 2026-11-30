@@ -201,7 +201,7 @@ next at about 17, 25 and 37 km.
 **Ruts.** Every couple of km a stretch of tread (25 to 60 m) is worn into two or three ruts that sway
 across the tread, cross or fork. Ride a groove and it is smooth; cross them faster than about 8 mph
 and the board is rocked sideways, and crossing hard (say 25 degrees at 12 mph, or a line change at
-20) throws you: "Rutted!". Slow down and pick a line. The first is about 3.6 km in (`?z=2725`).
+20) throws you: "Rutted!". Slow down and pick a line. The first is about 3.6 km in (`?z=2730`).
 
 **Signs.** A brown park-style trail sign stands about 30 m before every sharp corner, its arrow
 pointing the way the bend goes; a U-turn arrow over three chevrons is a hairpin: slow right down.

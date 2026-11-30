@@ -112,10 +112,10 @@ To measure: hide the feature's group, draw the same frame again, compare `render
 ## Ruts: how they ride
 
 - Crossing (every crossable rut section in 65 km, `tests/ruts.test.mjs`): 7 mph at up to 45 degrees,
-  no kick; 10 mph at 20 degrees, kicks up to 0.11 (`RUT_BAIL` 0.2), a rock of about 4 degrees, never
+  no kick; 10 mph at 20 degrees, kicks up to 0.12 (`RUT_BAIL` 0.2), a rock of a few degrees, never
   thrown; 12 mph at 25 degrees and 20 mph at 15 degrees, thrown at every site. Straight down the
   middle at 25 mph: rocked in most sections, thrown in none; weaving (steer 0.8 at 1.2 s) at 25 mph,
-  7 of 40 thrown, at 7 mph none. Redwood changing sides every 1.5 s: 10 mph none, 20 mph 9 of 40
+  3 of 42 thrown, at 7 mph none. Redwood changing sides every 1.5 s: 10 mph none, 20 mph 9 of 42
   (15 mph about 4). Followers at `V_RUT` 3.2 m/s: no kick anywhere.
 - Cost: a section's strip is 15 to 30k triangles and one draw call within 650 m (the long steep's
   about 30k); building one samples `surfaceHeight` 6 to 13k times. Not measured on a GPU.

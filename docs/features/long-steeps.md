@@ -84,24 +84,25 @@ Code: `land.js` `trailLongSteeps` / `trailLongSigns` / `trailRutSections` / `rut
 
 - **What**: 25 to 60 m of ordinary tread worn into two or three grooves (8 to 14 cm deep, 0.28 to
   0.38 m wide), the same `rutAt`, strip (`world/ruts.js`) and physics as a long steep's. The lines
-  are not straight: in a **wander** section (6 of 17) they sway across the tread together (0.18 to
-  0.28 m for two, 0.1 to 0.15 for three, over 18 to 30 m), in a **cross** (8) two grooves swap sides
+  are not straight: in a **wander** section (7 of 17) they sway across the tread together (0.18 to
+  0.28 m for two, 0.1 to 0.15 for three, over 18 to 30 m), in a **cross** (7) two grooves swap sides
   on a long diagonal (0.8 m over 14 to 20 m), in a **fork** (3) one groove splits, the branch heads
   for the middle and the old line peters out. Riding a groove is smooth; riding straight down the
   middle, or changing grooves, crosses ridges.
-- **Measured** (z 0 to 31200): 17, the first at s 2755 (3.6 km of trail in, `?z=2725`), then 3905,
-  5373, 6588, 8552, 9226, 11598...; 0.7 to 7.7 km of trail apart, 2.3 on average (40 in 65 km).
+- **Measured** (z 0 to 31200): 17, the first at s 2759 (3.6 km of trail in, `?z=2730`), then
+  5373, 6432, 8890, 9517, 11598, 12135...; 0.6 to 9.1 km of trail apart, 2.3 on average (42 in 65 km).
   Re-measure with `node tools/where.mjs ruts`.
 - **Where** (`makeRutSec`, by arithmetic on place records, `smoothBase`, the curvature and the long
   and short steeps' records; never the ground, a landmark or anything that reads `ordinary()`): one
   per slot at most (`RUT_KEEP` 0.85), never before `RUT_START` (1400: past the tutorial signs and the
-  bonk sign's rock), `RUT_SPACING` (650 m of s) from the end of the last, clear of every place's
-  zone (as a long steep), a pump track (20 m), a power line (80 m), a short steep drop's or long
-  steep's footprint (`RUT_CLEAR` 20 m); no bend on it or 12 m either side tighter than 18 m; level
+  bonk sign's rock), `RUT_SPACING` (450 m of s) from the end of the last, clear of every place's
+  zone (as a long steep; a great lake 300 m either side of its middle), a pump track (20 m), a power line (80 m), a short steep drop's or long
+  steep's footprint (`RUT_CLEAR` 20 m); no bend on it or 12 m either side tighter than 24 m (so no
+  berm of a real corner is lost: berms are not built in a rut section); level
   (the land within 0.08 across it). Other landmarks do not matter: ruts change only the tread.
 - **Inside** (`rutZone`, eased over 12 m): `ordinary()` is 0, so no rollers, kickers, ledges, rocks
   or roots; the shoulder's lumps are swept off. Skills features keep 10 m clear (`skillplan.js`).
-  Berms may stand on a gentle bend in one.
+  No berms either (`bermStrength` reads `rutZone`).
 
 ## The ruts themselves
 
@@ -125,8 +126,8 @@ Code: `land.js` `trailLongSteeps` / `trailLongSigns` / `trailRutSections` / `rut
   spoil is one crossing, scored as the crest is passed: kick = (the most the wheel moved across the
   groove's line on the way up, m/s) * (the height climbed, m) * smoothstep(`RUT_SAFE` 3.4 m/s,
   `RUT_HARD` 5.4 m/s, speed). Under about 8 mph nothing happens: slowing down is the answer. Over
-  `RUT_KICK_MIN` 0.02 a kick rocks the board and rider (`rock`: a damped roll, `ROCK_W` 13 rad/s,
-  `ROCK_Z` 0.35, added to `lean`, which the board's deck follows; `RUT_ROCK` 14 rad/s per unit), turns
+  `RUT_KICK_MIN` 0.02 a kick rocks the board and rider (the knock's wobble of "Consequence":
+  `wobbleRoll`, `RUT_WOB` 6 of its severity per unit, toward the side the wheel was crossing to), turns
   the nose `RUT_YAW` 0.5 rad per unit back toward the groove's line, scrubs `RUT_SCRUB` 0.5 of the
   speed per unit, shakes the camera and thumps (`sim.onRut`). One kick over `RUT_BAIL` 0.2, or kicks
   piling up past `RUT_STACK` 0.32 (they fade at 2.2/s), throws the rider: cause `rut`, the full-body
@@ -135,11 +136,11 @@ Code: `land.js` `trailLongSteeps` / `trailLongSigns` / `trailRutSections` / `rut
   says "Ruts: slow down, pick a line". Riding switch is the same (the angle is taken either way along
   the groove); the verdict does not depend on the time step (a rate, and one score per crest).
 - **What that gives** (every crossable section, `tests/ruts.test.mjs`, a 12 cm ridge for the angles):
-  7 mph at any angle up to 45 degrees: nothing; 10 mph at 20 degrees: rocked about 4 degrees,
+  7 mph at any angle up to 45 degrees: nothing; 10 mph at 20 degrees: rocked a few degrees,
   never thrown (it takes about 37 degrees); 12 mph at 25 degrees: thrown at every site; 20 mph at
   15 degrees: thrown at every site. Riding straight down the middle at 25 mph rocks the board in most
-  sections and throws nobody; weaving through at 25 mph throws 7 of 40, at 7 mph none. Redwood:
-  changing from one side of the tread to the other every 1.5 s throws nobody at 10 mph, 9 of 40 at
+  sections and throws nobody; weaving through at 25 mph throws 3 of 42, at 7 mph none. Redwood:
+  changing from one side of the tread to the other every 1.5 s throws nobody at 10 mph, 9 of 42 at
   20 mph (intended: the speed picker is the way to slow through them). A long steep's face held at
   4 m/s keeps the wheel in its groove; climbing out at 7 m/s (16 mph) with a steer of 0.7 throws the
   rider at 4 of the 28 grooves in 65 km.

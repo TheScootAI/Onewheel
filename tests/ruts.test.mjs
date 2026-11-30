@@ -34,7 +34,7 @@ function at(d, t, q = 0) {
 
 test('one every 1.5 to 3 km of trail, every kind of line, none before RUT_START, spaced', () => {
   assert.ok(near.length >= 12 && near.length <= 24, `${near.length} rut sections in 31 km`);
-  assert.equal(near[0].s, 2755);
+  assert.equal(near[0].s, 2759);
   assert.ok(secs.length >= 30, `${secs.length} in 65 km`);
   for (const p of ['wander', 'cross', 'fork']) assert.ok(near.some((d) => d.pattern === p), `no '${p}' section in 31 km`);
   for (let i = 0; i < secs.length; i++) {
@@ -42,7 +42,7 @@ test('one every 1.5 to 3 km of trail, every kind of line, none before RUT_START,
     assert.equal(d.kind, 'ruts');
     assert.ok(d.s >= RUT_START);
     assert.ok(d.len >= 25 && d.len <= 60);
-    if (i) assert.ok(d.s - secs[i - 1].end >= 650, `two rut sections ${(d.s - secs[i - 1].end).toFixed(0)} m apart at ${d.s}`);
+    if (i) assert.ok(d.s - secs[i - 1].end >= 450, `two rut sections ${(d.s - secs[i - 1].end).toFixed(0)} m apart at ${d.s}`);
   }
   // the same however it is asked for
   const whole = key(secs.filter((d) => d.s < 40000));

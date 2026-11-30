@@ -259,7 +259,7 @@ export const RUT_KICK_MIN = 0.02; // m^2/s: smaller crossings are not felt
 export const RUT_BAIL = 0.2; // one crossing this hard throws the rider
 export const RUT_STACK = 0.32; // ... and so do kicks piling up to this
 const RUT_DECAY = 2.2; // 1/s: how fast the pile goes down
-const RUT_WOB = 4.3; // severity of the wobble per unit of kick (a 0.15 kick rocks the board and rider about 6 degrees)
+const RUT_WOB = 6; // severity of the wobble per unit of kick (a 0.15 kick rocks the board and rider about 8 degrees)
 const RUT_YAW = 0.5; // rad per unit of kick the nose is turned back toward the groove's line
 const RUT_SCRUB = 0.5; // share of the speed lost per unit of kick
 // On a long steep's face the rider no longer holds the slope without thinking: the unconscious hold

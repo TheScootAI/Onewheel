@@ -1922,7 +1922,7 @@ function longSignNear(z) {
 // clear of every place's zone, pump track, landmark, short steep and long steep, on straight trail.
 // Inside it (rutZone) no rollers, kickers, ledges, rocks or roots: the ruts are the feature.
 export const RUT_START = 1400; // m: none before this (past the tutorial signs and the bonk sign's rock)
-const RUT_SPACING = 650; // m of trail parameter from the end of one to the start of the next, at the least
+const RUT_SPACING = 450; // m of trail parameter from the end of one to the start of the next, at the least
 const RUT_KEEP = 0.85; // share of the slots with room for one that have one
 const RUT_LEN = [25, 60]; // m of trail
 const RUT_CLEAR = 20; // m kept from a steep drop's or a long steep's footprint
@@ -1999,7 +1999,7 @@ function makeRutSec(k) {
   const ok = (s) => {
     if (s < first) return false;
     if (!no.every(([a, b]) => s + len + 4 < a || s - 4 > b)) return false;
-    for (let q = s - 12; q <= s + len + 12; q += 2) if (trailCurvature(q) > 1 / 18 || Math.abs(trailDX(q)) > 1.1) return false;
+    for (let q = s - 12; q <= s + len + 12; q += 2) if (trailCurvature(q) > 1 / 24 || Math.abs(trailDX(q)) > 1.1) return false;
     return Math.abs(smoothBase(s + len) - smoothBase(s)) / len < 0.08;
   };
   const start = Math.floor(at * PLACE_PERIOD);
