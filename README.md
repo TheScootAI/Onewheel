@@ -356,6 +356,7 @@ scripts they use, each with `--help`:
 | `tools/shotset.cjs` | a set of screenshots with its own Vite and browser |
 | `tools/ship.mjs` | test, build and list what to publish |
 | `tools/merge_branch.mjs` | merge a helper's branch, conflicts by line, test summary |
+| `tools/blender_up.sh` / `blender_down.sh` | start / stop headless Blender with the Blender MCP server (`docs/blender.md`) |
 | `tools/wt-setup.sh` | ready a git worktree (node_modules, a free port) |
 | `tools/voice_add.mjs`, `tools/voices.mjs` | record and build voice lines |
 
