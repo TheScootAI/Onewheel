@@ -91,25 +91,29 @@ export class PadUI {
     }
   }
 
-  /** For the headless drive (__tf.pad.reach): the buttons in `root` that the four directions cannot reach from the first. */
+  /** For the headless drive (__tf.pad.reach): the buttons in `root` from which the four directions cannot reach every other one (none: no trap, nothing out of reach). */
   unreachable(root) {
     const list = shown(root);
     const rects = list.map((b) => {
       const r = b.getBoundingClientRect();
       return { x: r.left, y: r.top, w: r.width, h: r.height };
     });
-    const seen = new Set([0]);
-    const queue = [0];
-    while (queue.length) {
-      const i = queue.shift();
-      for (const d of ['up', 'down', 'left', 'right']) {
-        const j = nearest(rects, i, d);
-        if (j >= 0 && !seen.has(j)) {
-          seen.add(j);
-          queue.push(j);
+    const from = (start) => {
+      const seen = new Set([start]);
+      const queue = [start];
+      while (queue.length) {
+        const i = queue.shift();
+        for (const d of ['up', 'down', 'left', 'right']) {
+          const j = nearest(rects, i, d);
+          if (j >= 0 && !seen.has(j)) {
+            seen.add(j);
+            queue.push(j);
+          }
         }
       }
-    }
-    return { count: list.length, missing: list.filter((_, i) => !seen.has(i)).map((b) => b.id || b.title || b.textContent.trim()) };
+      return seen.size;
+    };
+    const name = (b) => b.id || b.title || b.textContent.trim();
+    return { count: list.length, missing: list.filter((_, i) => from(i) < list.length).map(name) };
   }
 }

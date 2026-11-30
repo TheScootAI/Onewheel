@@ -40,7 +40,7 @@ Only the W3C "standard" layout is used (a pad with another `mapping` is ignored;
 
 | Screen | D-pad / left stick | A | B | X | Y | LB / RB | LT / RT | Right stick | Start |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Title / pause steps | move the ring (spatial) | press the ringed button (the first press only shows the ring) | back a step (step 1 while paused: resume) | | Workshop | previous / next step | | | Ride (Resume when paused); on a step without the Ride button, go to step 4 |
+| Title / pause steps | move the ring (spatial) | press the ringed button (if the ring is hidden, the first press only shows it) | back a step (step 1 while paused: resume) | | Workshop | previous / next step | | | Ride (Resume when paused); on a step without the Ride button, go to step 4 |
 | Workshop | move the ring over Back, Reset, the rail and bumper swatches | pick | back | | | | zoom out / in | look round the board (as dragging) | back |
 | Riding | Redwood: up faster, down slower (STOP, 10, 15, 20; 13 before a pick goes to 15 / 10); Skyline: nothing | jump (hold to preload, let go to jump) | | Redwood: STOP | reset onto the trail | RB jump | brake / accelerate (as before) | steer (x only) | pause |
 | Ride over | move the ring between Menu and Ride again | press it | Menu | | | | | | Ride again |
@@ -74,6 +74,10 @@ line (`.mtail`; under 560 px wide the build id hides to make room); on Ride over
 
 - Browsers expose a pad only after a button press on it: that press is not taken as a press (a
   pad's held buttons are seeded when it arrives) and the jump is held off until A and RB are let go.
+  On a menu the ring appears at once on the default button, so the next A acts (a cold start rides
+  with any button, then Start, Start; or A on the ringed Ride).
+- Every pad press also calls `sound.unlock()`: whether a gamepad press counts as a user gesture for
+  Web Audio (and for the Full screen button pressed by A) varies by browser and is unverified.
 - `Input.pad` is the pad listened to: the current one while nobody uses another, else the first
   in use (a button down or a stick past 0.5). It is re-read by index every poll.
 - The pad listened to disappears (null slot or `connected` false): `'padlost'` once; riding, the
@@ -127,9 +131,12 @@ cadence the old `haptics()` had; iPhone gets only the old iOS 18 switch tick for
 
 ## Platforms (not verified on hardware)
 
-- Rumble uses `gamepad.vibrationActuator.playEffect('dual-rumble', …)` (Chrome, Edge, Chromium
-  browsers on Android and desktop), falling back to `gamepad.hapticActuators[0].pulse()` (older
-  Firefox builds) when there is no `playEffect`. Promises it returns are caught (a preempted effect rejects).
+- Rumble uses `gamepad.vibrationActuator.playEffect('dual-rumble', …)` (believed: Chrome, Edge and
+  other Chromium browsers), falling back to `gamepad.hapticActuators[0].pulse()` (believed: some
+  Firefox builds) when there is no `playEffect`; both from memory, not checked against a compat
+  table. Promises they return are caught (a preempted effect rejects).
+- Not checked: whether the Gamepad API (and its rumble) works inside the claude.ai artifact's
+  iframe, where the owner plays; the GitHub Pages site is a plain page.
 - Safari / iOS: whether `playEffect` exists for MFi, Xbox or PlayStation pads was not established:
   MDN marks the API as not Baseline and caniuse lists iOS Safari without `canPlayEffectType` through
   26.5. The code feature-detects and does nothing where it is missing. `navigator.vibrate` does not
@@ -142,8 +149,14 @@ cadence the old `haptics()` had; iPhone gets only the old iOS 18 switch tick for
 Unit tests: `tests/padnav.test.mjs`, `tests/rumble.test.mjs` (fake clock and actuator: magnitudes,
 the 0.9 cap, cooldowns, short sends, `stop()`, the old `pulse()`, rejected promises, phones,
 `?nohaptics`), `tests/input.test.mjs` (drift, arriving, lost, two pads, the jump latch, arrow keys).
-In headless Chromium with a scripted fake `navigator.getGamepads` (see the report of the change):
-every screen driven by D-pad / A / B / Start / LB / RB / Y, every button reachable from every other
-by the four directions at 390 x 664, 844 x 390 and 874 x 292, no scrolling with the hint bar, and
-the fake actuator's calls logged. Not verifiable here: a real controller's feel, rumble strength on
+In headless Chromium with a scripted fake `navigator.getGamepads` (an init script returning a pad
+object whose `vibrationActuator` logs its calls), `?frames=3`, and `window.__tf.pad`:
+`step(dt)` polls the pad and runs one frame of the controller's work (the stopped loop polls
+nothing), `reach()` lists the buttons on the current screen from which the four directions cannot
+reach every other one (should be none). Every screen was driven by D-pad / A / B / Start / LB / RB /
+Y at 390 x 664, 844 x 390 and 874 x 292: every button reachable from every button on all four
+steps, the Workshop and Ride over; no scrolling with the hint bar; a pick on each step, a Workshop
+colour, orbit and zoom, ride, Redwood speeds, pause / resume, disconnect / reconnect, the ambulance
+to Ride over and Ride again; rumble never over 0.9 nor a send over 120 ms, a reset after pause. Once
+also through the real loop (no `?frames`): wake, Start, Start rides, Start pauses. Not verifiable here: a real controller's feel, rumble strength on
 hardware, Safari / iOS behaviour, phone vibration.

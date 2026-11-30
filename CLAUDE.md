@@ -639,6 +639,8 @@ touching shadows, instancing or materials).
 - `playwright` is preinstalled globally and only resolves with `require`, hence
   `tools/shot.cjs` is CommonJS.
 - Instanced meshes cull themselves (`frustumCulled = false`, own `count`, `_viewMoved`): `tools/cullcheck.cjs`; details `docs/gotchas.md`.
+- Title-screen picks are bound by their data attribute only (`button[data-q]`, `[data-r]`, `[data-f]`, ...): bound to
+  every button, the preset handler saved "undefined" and reloaded the page whenever FPS was tapped.
 - Terrain tile attributes free their CPU arrays after upload (`onUpload`); don't read
   them back.
 - `prune()` keeps disposed animations' data: `tools/build_riders.mjs` disposes it itself (`docs/gotchas.md`).

@@ -1289,7 +1289,10 @@ async function boot() {
     }
     const s = navScreen();
     let what = null;
-    if (a.startsWith('pad:')) what = actionFor(s, a.slice(4));
+    if (a.startsWith('pad:')) {
+      sound.unlock(); // (whether a gamepad press counts as a user gesture for audio varies by browser: try every time)
+      what = actionFor(s, a.slice(4));
+    }
     else if (a.startsWith('key:')) {
       if (s !== 'menu' && s !== 'over') return true; // (riding, the held arrows lean and carve; the Workshop takes only Esc / P)
       if (a !== 'key:back') {
@@ -1361,6 +1364,12 @@ async function boot() {
   /** A controller came or went. Gone while riding: pause, and say so on the pause screen. */
   function padConnected(on) {
     hintKey = ''; // (the hints follow next frame)
+    const s = navScreen();
+    if (on && s && s !== 'riding') {
+      // the press that woke the pad is not taken: show the ring at once, so the next A presses something
+      padui.showRing(true);
+      padui.ensure(navRoot(s), navPreferred(s));
+    }
     if (on) {
       if (state === 'riding') hud.toast('Controller connected', 1600);
       if (padLost && (state === 'menu' || state === 'paused')) hud.showMenu(true, state === 'paused' ? 'Paused — tap Resume (or press P) to continue.' : MENU_SUB);

@@ -87,8 +87,8 @@ Moved verbatim from CLAUDE.md ("Gotchas learned the hard way"), which keeps a ti
   camera has turned or moved past a margin (`_viewMoved`): whatever rebuilds for another reason
   must record the view it used. `tools/cullcheck.cjs` proves nothing on screen is missing
   (details: `docs/gotchas.md`).
-- Title-screen picks are bound by their data attribute only (`button[data-q]`, `[data-r]`, `[data-f]`, ...): bound to
-  every button, the preset handler saved "undefined" and reloaded the page whenever FPS was tapped.
+
+GitHub Pages (from "Publishing targets"): `.github/workflows/pages.yml` builds and deploys on every push to
   `main`. Site: https://thescootai.github.io/Onewheel/ (Pages source must be "GitHub
   Actions"). With the source set to "Deploy from a branch" Pages serves the unbuilt
   repository: `/src/main.js` 404s and the page never leaves the loading screen. The inline
