@@ -110,9 +110,9 @@ edits to code the tests cover. A hook failure message is real: fix it, don't wor
     Timings: `docs/features/speed.md`.
   - Default rider is **Michelle**. Shoe soles on the mannequin are dark, not white.
   - The rider **Rootbeer** is the owner (their name for it; it was first labelled
-    "You"), dressed from their photo ("Replace the old Rootbeer with this look"; was a hoodie):
-    stickered helmet, camera, black "XR" tee, grey cargo shorts, "51" plate on the **left**
-    thigh, pads, navy high-tops. Look: `tools/rider_rootbeer.mjs` (never the `.glb`), `docs/features/rootbeer.md`.
+    "You"), dressed from their photo ("Use this photo as reference and try the new technique",
+    "Replace the old Rootbeer with this look"): `docs/features/rootbeer.md`. Change the look in
+    `tools/rider_rootbeer.mjs`, not in the `.glb`. Race plate "51" on his **left** thigh.
   - **Bolt, Ranger and Pixie** (the owner: "Add three more characters", 2026-11-29) are made
     the same way, each by its own `tools/rider_<name>.mjs` restyle step, with the helpers they
     share (`kit(doc)`, `addRigid`, `addLike`, `paintThrough`, ...) in
@@ -252,8 +252,8 @@ edits to code the tests cover. A hook failure message is real: fix it, don't wor
   shoulder (`terrain.js`), grass keeps 0.4 m clear of the edge (`groundcover.js`) and
   the camera sits high enough to see the trail past the rider (`camera.js` `rise`).
   Check the four-place phone-preset screenshot before changing ground colours.
-- "Much better graphics" is a standing goal (`add-scanned-asset`); spend extra on
-  characters: "If there is one thing to up the budget on slightly i would say it is the character models if need be".
+- "Much better graphics" is a standing goal. Real scanned assets beat procedural
+  stand-ins; see `add-scanned-asset`. Characters first: "If there is one thing to up the budget on slightly i would say it is the character models if need be".
 
 ## Verifying changes (read this before claiming something works)
 

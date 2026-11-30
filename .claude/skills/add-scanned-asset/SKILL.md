@@ -76,12 +76,12 @@ each driven bone parented directly to another driven bone. Any bind pose works.
 entry in `RIDERS` a `restyle(doc)` step. `tools/rider_rootbeer.mjs` is the worked example and
 its tricks are reusable:
 - recolour by replacing a base-colour texture with a neutral greyscale of the original and
-  adding `COLOR_0` vertex colours (knee pads, shoe soles, gloves are just vertex colours);
+  adding `COLOR_0` vertex colours (the wrist guards on the hands are just vertex colours);
 - cut a garment shorter by dropping triangles below a height and levelling the hem;
-- add rigid gear (helmet, glasses) as new meshes skinned 100% to one joint;
+- add rigid gear (helmet, glasses) as new meshes skinned 100% to one joint (or all of it as ONE mesh, one draw call: `addRigidParts`);
 - paint *through the mesh* (rasterise each triangle's UVs and colour texels by their 3D
   position) for anything that must land at a place on the body. Check for mirrored or
-  shared UVs first: this jacket's halves share texture space, so only a centred emblem works.
+  shared UVs first: this jacket's halves share texture space, so only a centred emblem can be painted (anything else is a patch mesh, below).
 Build only that rider with `node tools/build_riders.mjs <src> public/assets/rider rootbeer`, and
 look at it from all sides (a helper that tiles front / back / side / face views is worth
 writing: the chase camera only ever shows the back).
@@ -102,7 +102,7 @@ shared helpers in `tools/rider_kit.mjs`; start a new one from those. Things lear
 - A display name that is not the id with a capital first letter goes in `RIDER_NAMES` in `src/main.js`.
 - Mixamo sources (Michelle, Xbot, Soldier) keep their vertices in metres but their inverse bind
   matrices carry a scale of 100: get joint positions with `kit(doc).jointPos` (a full matrix
-  inverse), not Rootbeer's rigid shortcut, and give new gear the parent and transform of the
+  inverse), not the old Rootbeer script's rigid shortcut (gone), and give new gear the parent and transform of the
   body mesh node (`addRigid(..., like)` does).
 - A character drawn as one mesh on one atlas (Michelle) is recoloured texel by texel: classify
   each texel by its colour (hue, saturation, value) *and* by where on the body it shows

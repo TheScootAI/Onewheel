@@ -323,7 +323,7 @@ export async function restyleAsOwner(doc) {
   }
 
   // 3. the body: hands in fingerless wrist guards (black, the red strap at the wrist, fingers
-  //    bare); ankles in white sock over the navy collar
+  //    bare); the ankles the navy of the shoe collar
   {
     const prim = K.primOf('Wolf3D_Body');
     const wrists = [K.jointPos('LeftHand'), K.jointPos('RightHand')];
@@ -331,14 +331,14 @@ export async function restyleAsOwner(doc) {
     const palm = Math.hypot(...knuckles[0].map((v, k) => v - wrists[0][k]));
     const guard = srgb(0.07, 0.07, 0.075);
     const strap = srgb(0.7, 0.1, 0.12);
-    const sock = srgb(0.92, 0.92, 0.9);
     const collar = srgb(0.1, 0.13, 0.27);
     // vertex colours multiply the skin texture: lift dark gear to the colour wanted
     const skinLin = srgb(...skinRGB.map((v) => v / 255));
     const tint = (c) => c.map((v, k) => Math.min(1, v / Math.max(0.05, skinLin[k])));
-    console.log('rootbeer: skin', skinRGB.map(Math.round).join(','), 'sock tint', tint(sock).map((v) => v.toFixed(2)).join(','));
     K.setColors(prim, (p) => {
-      if (p[1] < 0.4) return p[1] < COLLAR ? tint(collar) : p[1] < SOCK ? tint(sock) : [1, 1, 1];
+      // (the sock band stays the skin texture: white is out of reach of a multiplier, and the
+      // trouser leg painted as sock covers it)
+      if (p[1] < 0.4) return p[1] < COLLAR ? tint(collar) : [1, 1, 1];
       const d = Math.min(...wrists.map((w) => Math.hypot(p[0] - w[0], p[1] - w[1], p[2] - w[2])));
       if (d > palm * 1.05) return [1, 1, 1];
       return tint(d < palm * 0.3 ? strap : guard);
@@ -508,7 +508,7 @@ export async function restyleAsOwner(doc) {
 
     // the action camera: a small black box on a mount at the front of the crown, lens forward
     {
-      const th = 0.6;
+      const th = 0.8; // far enough forward that its top stays under the shell's (skin.js scales by full height)
       const base = at(0, th);
       const n = normalAt(0, th);
       const fwd = [0, 0, 1];
@@ -605,7 +605,7 @@ export async function restyleAsOwner(doc) {
       const k = K.jointPos(side + 'Leg');
       let front = -Infinity;
       for (let i = 0; i < P.length; i += 3) if (Math.abs(P[i] - k[0]) < 0.05 && Math.abs(P[i + 1] - k[1]) < 0.05) front = Math.max(front, P[i + 2]);
-      addGear(blob([k[0], k[1] - 0.012, front - 0.012], [0.072, 0.09, 0.04], 0.72), side + 'Leg', [0.06, 0.06, 0.065]);
+      addGear(blob([k[0], k[1] - 0.012, front - 0.012], [0.072, 0.09, 0.04], 0.72, 5), side + 'Leg', [0.06, 0.06, 0.065]);
     }
   }
 
@@ -630,7 +630,7 @@ export async function restyleAsOwner(doc) {
         depth = Math.max(depth, d[0] * bk[0] + d[1] * bk[1] + d[2] * bk[2]);
       }
       const c = e.map((v, k) => v + up[k] * 0.012 + bk[k] * (depth - 0.008));
-      const cap = blob([0, 0, 0], [0.044, 0.064, 0.026], 0.72);
+      const cap = blob([0, 0, 0], [0.044, 0.064, 0.026], 0.72, 5);
       const pos = [];
       for (let i = 0; i < cap.pos.length; i += 3) {
         const [x, y, z] = [cap.pos[i], cap.pos[i + 1], cap.pos[i + 2]];
