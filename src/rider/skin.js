@@ -182,9 +182,12 @@ export class Skin {
   }
 }
 
-/** Download a rider character's file. `url` may use any extension; the file is a binary glTF. */
-export async function fetchSkinFile(url) {
-  const res = await fetch(url);
+/**
+ * Download a rider character's file. `url` may use any extension; the file is a binary glTF.
+ * @param init fetch options (riderload.js: a background fetch is low priority and can be aborted)
+ */
+export async function fetchSkinFile(url, init = undefined) {
+  const res = await fetch(url, init);
   if (!res.ok) throw new Error(`rider model ${url}: ${res.status}`);
   return res.arrayBuffer();
 }
@@ -193,4 +196,26 @@ export async function fetchSkinFile(url) {
 export async function parseSkin(buffer) {
   const gltf = await new GLTFLoader().parseAsync(buffer, '');
   return new Skin(gltf.scene);
+}
+
+/** Free a character for good: geometry, materials, textures (and their decoded images), bone textures. */
+export function disposeSkin(skin) {
+  if (!skin) return;
+  skin.object.removeFromParent();
+  const mats = new Set();
+  skin.object.traverse((o) => {
+    if (o.isSkinnedMesh && o.skeleton) o.skeleton.dispose();
+    if (!o.isMesh) return;
+    o.geometry.dispose();
+    for (const m of [].concat(o.material)) mats.add(m);
+  });
+  const texs = new Set();
+  for (const m of mats) {
+    for (const v of Object.values(m)) if (v && v.isTexture) texs.add(v);
+    m.dispose();
+  }
+  for (const t of texs) {
+    t.dispose();
+    if (t.image && typeof t.image.close === 'function') t.image.close(); // an ImageBitmap
+  }
 }

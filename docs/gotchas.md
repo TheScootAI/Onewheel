@@ -44,7 +44,10 @@ Moved verbatim from CLAUDE.md ("Gotchas learned the hard way"), which keeps a ti
   be loaded before it starts. It is weird without them", so `main.js` awaits `riderDone` and
   `friendsDone` (no time limit; a character that fails is a warning and the mannequin) before the
   first frame, and while a changed pick is downloading on the title screen the Ride button reads
-  "Loading riders" and is disabled (`track()`, `pendingRiders`). The scanned props and the
+  "Loading riders" and is disabled until the current picks arrive (`picks.pending`; the preview
+  shows a stand-in meanwhile and the other characters are prefetched once the menu is up:
+  `docs/features/rider-loading.md`, which has the switch times: a cold switch at 1.6 Mbps 6.3 s,
+  a prefetched one 44 to 110 ms). The scanned props and the
   voices still arrive while the menu is up (`propsDone`; with `?frames=N` boot also waits for
   them so screenshots show the whole scene). Low and Medium load
   `ground/lite/` (1024 px, 2.9 MB) instead of `ground/` (10.8 MB); `quality.ground`

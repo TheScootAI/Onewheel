@@ -30,7 +30,7 @@ Read this file, then ONLY the docs for the job in hand. Feature write-ups are in
 | skills features / trail traffic / wildlife | `skills.md` / `traffic.md` / `wildlife.md` |
 | friends (`buddy.js`) / voices and chatter | `friends.md` / `voices.md` (then `docs/voices.md`, `voices` skill) |
 | day and sunset / the Workshop, board colours | `time-of-day.md` / `workshop.md` |
-| the title screen's steps (`menuflow.js`) | `menu.md` |
+| the title screen's steps (`menuflow.js`) / rider switching | `menu.md` / `rider-loading.md` |
 | speed numbers, pushback, TOP / BEST / sound / controls / goofy | `speed.md` / `sound.md` / `controls.md` / `goofy.md` |
 
 Elsewhere in `docs/`: `rules.md` and `gotchas.md` (long versions of the rules below), `measurements.md`
@@ -289,6 +289,7 @@ src/
   input.js           keys, mouse, touch sticks, gamepad: one stick mapping (Input._sticks)
   controls.js        Redwood (Easy) mode: the throttle that holds a picked speed (no three.js; tested)
   menuflow.js        the title screen's steps: order, Back / Next, friends, where it opens (no DOM; tested)
+  riderload.js       rider switching: prefetch order, last pick wins, builds kept (no DOM; tested)
   camera.js          chase camera (third person only), calm in a wipe-out
   hud.js             speed, battery, distance, TOP / BEST, toasts, subtitles
   audio.js           all sound: synthesised mix, grit, planks, warnings, animals, passers-by; voice sprites
@@ -341,7 +342,7 @@ tests/
   passersby-harness.mjs       player, two friends and the trail traffic, headless
   adapt.test.mjs berms.test.mjs boardstyle.test.mjs buddy.test.mjs chatter.test.mjs
   docs.test.mjs fauna.test.mjs greatlake.test.mjs input.test.mjs jump.test.mjs
-  landmarks.test.mjs longsteep.test.mjs menuflow.test.mjs mountain.test.mjs passersby.test.mjs physics.test.mjs
+  landmarks.test.mjs longsteep.test.mjs menuflow.test.mjs mountain.test.mjs passersby.test.mjs physics.test.mjs riderload.test.mjs
   places.test.mjs ragdoll.test.mjs redwood.test.mjs sidewinder-course.test.mjs sidewinder.test.mjs
   signs.test.mjs skills.test.mjs steepdrop.test.mjs timeofday.test.mjs tools.test.mjs world.test.mjs
 tools/
@@ -393,7 +394,7 @@ public/
 ## Rules that keep it working
 
 **Headless-testable core.** `util.js`, `controls.js`, `adapt.js`, `world/land.js`, `world/fauna.js`, `world/passersby.js`, `rider/physics.js`, `rider/buddy.js`,
-`rider/dims.js`, `rider/ragdoll.js`, `world/lakeplan.js`, `world/sidewinder.js`, `world/skillplan.js`, `course.js`, `timeofday.js`, `boardstyle.js`, `menuflow.js` and `chatter.js` must not import three.js or touch the DOM. The
+`rider/dims.js`, `rider/ragdoll.js`, `world/lakeplan.js`, `world/sidewinder.js`, `world/skillplan.js`, `course.js`, `timeofday.js`, `boardstyle.js`, `menuflow.js`, `riderload.js` and `chatter.js` must not import three.js or touch the DOM. The
 tests and the autopilot depend on that.
 
 **One world function.** Physics, meshing and placement all sample `land.js`. Never give
@@ -629,12 +630,14 @@ be a rewrite) are in `docs/threejs.md`: read it before touching shadows, instanc
   player's and the friends') block the title screen: the owner said "the characters need to all
   be loaded before it starts. It is weird without them", so `main.js` awaits `riderDone` and
   `friendsDone` (no time limit; a character that fails is a warning and the mannequin) before the
-  first frame, and while a changed pick is downloading on the title screen the Ride button reads
-  "Loading riders" and is disabled (`track()`, `pendingRiders`). The scanned props and the
+  first frame. A switch on the title screen (the owner: "The characters take to long to load when
+  switching. Need to have a placeholder that goes there or something else") shows the mannequin in
+  the character's colour at once; Ride waits ("Loading riders") for the current picks only; the rest
+  are prefetched (`riderload.js`, `docs/features/rider-loading.md`). The scanned props and the
   voices still arrive while the menu is up (`propsDone`; with `?frames=N` boot also waits for
   them so screenshots show the whole scene). Low and Medium load `ground/lite/` instead of
-  `ground/` (`quality.ground`). Re-measure with a throttled connection before adding anything to
-  the blocking set (figures: `docs/gotchas.md`).
+  `ground/` (`quality.ground`). Re-measure throttled before adding to the blocking set
+  (`docs/gotchas.md`).
 - **The service worker keeps the files on the phone** (`public/sw.js`, registered by
   `src/offline.js`, `PROD` only, never awaited, silent when refused). Both builds write
   `dist/sw-manifest.json` (`tools/sw-manifest.mjs`: path -> hash, bytes); a listed file is served

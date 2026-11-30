@@ -22,10 +22,11 @@ import { Forest } from './world/forest.js';
 import { GroundCover, loadProps } from './world/groundcover.js';
 import { aimOffset, BoardSim, steerToward, trailAim, trailSpeed } from './rider/physics.js';
 import { makeBoard, poseBoard, setBoardColors } from './rider/board.js';
-import { STYLE_KEY, bumperColor, parseStyle, railColor, serialiseStyle } from './boardstyle.js';
+import { GUARD_COLORS, GUARD_FALLBACK, STYLE_KEY, bumperColor, parseStyle, railColor, serialiseStyle } from './boardstyle.js';
 import { Workshop } from './workshop.js';
 import { GOOFY, Rider } from './rider/rider.js';
-import { fetchSkinFile, parseSkin } from './rider/skin.js';
+import { disposeSkin, fetchSkinFile, parseSkin } from './rider/skin.js';
+import { BUILT_IN, Built, Picks, prefetchAllowed, prefetchOrder } from './riderload.js';
 import { Friends } from './rider/friends.js';
 import { Dust } from './rider/dust.js';
 import { ChaseCamera } from './camera.js';
@@ -84,17 +85,63 @@ async function boot() {
   // Downloads are ordered so the title screen appears as early as possible: tree and
   // ground textures first (the scene cannot be drawn without them), then the rider
   // character and the scanned props, which arrive while the menu is already up.
-  // Rider characters: each file is downloaded at most once, and each body (the player, each
-  // friend) builds its own instance from it at most once: `who` says whose.
+  // Rider characters (riderload.js; docs/features/rider-loading.md): each file is downloaded once and
+  // its bytes kept (a failed one is forgotten, so a later pick tries again); each body (the player,
+  // each friend) builds its own instances from them and keeps its last few (`built`, the rest are
+  // disposed). The other characters' files are fetched in the background once the title screen is
+  // up (prefetchRiders), so a switch finds them here.
   // (Some static hosts refuse to serve .glb, so builds may give the files a suffix.)
-  const riderFiles = new Map();
-  const riderSkins = new Map();
-  const loadRiderSkin = (name, who = 'player') => {
-    if (!riderFiles.has(name)) riderFiles.set(name, fetchSkinFile(`${import.meta.env.BASE_URL}assets/rider/${name}.glb${import.meta.env.VITE_GLB_SUFFIX || ''}`));
-    const key = who + ':' + name;
-    if (!riderSkins.has(key)) riderSkins.set(key, riderFiles.get(name).then(parseSkin));
-    return riderSkins.get(key);
-  };
+  const riderFiles = new Map(); // name -> { p: Promise<ArrayBuffer>, ctrl, low }
+  let bootDone = false;
+  const slowRiders = +(params.get('slowriders') || 0); // test hook: a pick's download after boot takes this many ms longer
+  function riderFile(name, low = false) {
+    let f = riderFiles.get(name);
+    if (f) {
+      if (!low) f.low = false; // a pick needs it now: never abort it
+      return f;
+    }
+    if (!low) {
+      // a pick has the line to itself: background fetches, and picks already overtaken, give way
+      // (aborted, not timed out: they are fetched again later, in the background or on a pick)
+      const wanted = new Set(['player', 'friend0', 'friend1'].map((b) => picks.waiting(b)));
+      for (const [n, o] of riderFiles) {
+        if (o.done) continue;
+        if (wanted.has(n)) {
+          o.low = false; // (another body is waiting for this one)
+          continue;
+        }
+        riderFiles.delete(n); // (at once: picking it again right away starts afresh)
+        o.ctrl.abort();
+      }
+    }
+    const ctrl = new AbortController();
+    const slow = bootDone ? slowRiders : 0;
+    f = { ctrl, low, done: false };
+    f.p = fetchSkinFile(`${import.meta.env.BASE_URL}assets/rider/${name}.glb${import.meta.env.VITE_GLB_SUFFIX || ''}`, { signal: ctrl.signal, priority: low ? 'low' : 'auto' })
+      .then((buf) => (slow ? new Promise((r) => setTimeout(() => r(buf), slow)) : buf))
+      .finally(() => (f.done = true));
+    f.p.catch(() => riderFiles.get(name) === f && riderFiles.delete(name));
+    riderFiles.set(name, f);
+    return f;
+  }
+  const picks = new Picks(); // the current pick of each body: the last pick wins, and the Ride button waits for those only
+  const built = { player: new Built(3, disposeSkin), friend0: new Built(2, disposeSkin), friend1: new Built(2, disposeSkin) };
+  const building = new Map(); // body:name -> Promise<Skin>
+  /** The character `name` for `body`, built from its file; null when `ticket` was overtaken before it arrived. */
+  async function skinFor(body, name, ticket) {
+    if (built[body].has(name)) return built[body].get(name);
+    await riderFile(name).p;
+    if (!picks.current(ticket)) return null; // keep the bytes, skip the build
+    const key = body + ':' + name;
+    if (!building.has(key)) {
+      const p = riderFile(name)
+        .p.then(parseSkin)
+        .then((s) => (built[body].put(name, s), s))
+        .finally(() => building.delete(key));
+      building.set(key, p);
+    }
+    return building.get(key);
+  }
   let firstRider = params.get('rider');
   try {
     firstRider = firstRider || localStorage.getItem(RIDER_KEY);
@@ -180,39 +227,62 @@ async function boot() {
     if (workshop && workshop.isOpen) workshop.show(boardStyle, riderChoice);
   }
   // Riders on their way: the Ride button waits until every character on the ride has arrived, so
-  // nobody starts with a mannequin standing in (the owner: "it is weird without them").
-  let pendingRiders = 0;
+  // nobody starts with a mannequin standing in (the owner: "it is weird without them"). Only the
+  // current picks count (`picks`): tapping through three riders waits for the last one alone.
+  // Meanwhile the preview shows the mannequin in the character's colour, pulsing, and the chip pulses.
   const startBtn = document.getElementById('start');
   // The title screen in steps (menuflow.js): the same screen is the pause screen, where Ride resumes.
   let menuPaused = false;
   let refreshMenu = () => {}; // the steps' names and summary: set up below, once everything it reads exists
+  const friendChips = () => document.querySelectorAll('#friendPick button[data-f]');
+  let ridersReady = () => {}; // (set below, once the sound exists: see syncVoices)
   function syncStart() {
-    startBtn.disabled = pendingRiders > 0;
-    startBtn.textContent = startLabel({ pending: pendingRiders, paused: menuPaused });
+    if (!picks.pending) ridersReady();
+    startBtn.disabled = picks.pending > 0;
+    startBtn.textContent = startLabel({ pending: picks.pending, paused: menuPaused });
+    const mine = picks.waiting('player');
+    const theirs = [picks.waiting('friend0'), picks.waiting('friend1')];
+    for (const b of riderButtons) b.classList.toggle('loading', b.dataset.r === mine);
+    for (const b of friendChips()) b.classList.toggle('loading', theirs.includes(b.dataset.f));
+    document.getElementById('riderName').classList.toggle('loading', !!mine);
   }
-  function track(promise) {
-    pendingRiders++;
-    syncStart();
-    const done = () => {
-      pendingRiders = Math.max(0, pendingRiders - 1);
-      syncStart();
-    };
-    Promise.resolve(promise).then(done, done);
-    return promise;
-  }
-  async function setRider(name) {
+  function setRider(name) {
     riderChoice = name;
     rider.goofy = GOOFY.has(name); // right foot forward for some of them
     applyBoardStyle(); // a picked rail colour stays; 'Character' follows the rider
     for (const b of riderButtons) b.classList.toggle('sel', b.dataset.r === name);
     refreshMenu();
-    const skin = name === 'mannequin' ? null : await loadRiderSkin(name).catch((err) => console.warn('rider character unavailable, using the mannequin:', err));
-    if (riderChoice === name) rider.setSkin(skin || null); // a later pick may have overtaken this download
+    const ready = BUILT_IN.has(name) ? null : built.player.get(name);
+    if (ready || BUILT_IN.has(name)) {
+      picks.none('player', name);
+      rider.setLoading(null);
+      rider.setSkin(ready); // built already: no stand-in at all
+      built.player.wear(ready ? name : '');
+      syncStart();
+      return Promise.resolve();
+    }
+    const ticket = picks.begin('player', name);
+    rider.setSkin(null);
+    built.player.wear('');
+    rider.setLoading(GUARD_COLORS[name] ?? GUARD_FALLBACK);
+    syncStart();
+    return skinFor('player', name, ticket)
+      .catch((err) => {
+        if (!err || err.name !== 'AbortError') console.warn('rider character unavailable, using the mannequin:', err);
+        return null; // (aborted: overtaken by a later pick)
+      })
+      .then((skin) => {
+        if (!picks.settle(ticket)) return; // a later pick has overtaken this download
+        if (skin) {
+          rider.setSkin(skin, true);
+          built.player.wear(name);
+        } else rider.setLoading(null); // unavailable: the mannequin in its own colours
+        syncStart();
+      });
   }
   for (const b of riderButtons) {
     b.addEventListener('click', () => {
-      track(setRider(b.dataset.r));
-      syncVoices();
+      setRider(b.dataset.r);
       try {
         localStorage.setItem(RIDER_KEY, b.dataset.r); // remember only what the player picked
       } catch {
@@ -223,13 +293,36 @@ async function boot() {
   }
   // timber for the bridges and cabins: they are built plain and take their texture when it lands
   const timberDone = structures.loadTextures(A + 'structures/', loader).catch((err) => console.warn('timber textures unavailable:', err));
-  const riderDone = track(setRider(firstRider)); // the mannequin stands in until the character arrives
+  const riderDone = setRider(firstRider); // the mannequin stands in until the character arrives
   const chase = new ChaseCamera(camera, forest);
   chase.snap(sim);
   // Friends: up to two riders who come along (rider/buddy.js). Tap to add or drop one; a third pick
   // replaces the one chosen first. None selected is a solo ride.
   // Their characters download after the player's own.
-  const friends = new Friends(scene, sim.colliders, (name, slot) => riderDone.then(() => loadRiderSkin(name, 'friend' + slot)));
+  // (a built character comes back at once; else a promise of { skin }, or null when overtaken: friends.js set)
+  const friends = new Friends(scene, sim.colliders, (name, slot) => {
+    const body = 'friend' + slot;
+    const ready = name && !BUILT_IN.has(name) ? built[body].get(name) : null;
+    if (ready || !name || BUILT_IN.has(name)) {
+      picks.none(body, name);
+      built[body].wear(ready ? name : '');
+      return ready;
+    }
+    const ticket = picks.begin(body, name);
+    built[body].wear('');
+    return riderDone
+      .then(() => skinFor(body, name, ticket))
+      .catch((err) => {
+        if (!err || err.name !== 'AbortError') console.warn('friend character unavailable, using the mannequin:', err);
+        return null;
+      })
+      .then((skin) => {
+        const now = picks.settle(ticket);
+        if (now) built[body].wear(skin ? name : '');
+        syncStart();
+        return now ? { skin: skin || null } : null;
+      });
+  });
   const friendButtons = [...document.querySelectorAll('#friendPick button[data-f]')];
   const isFriend = (n) => friendButtons.some((b) => b.dataset.f === n);
   let friendNames = null;
@@ -246,12 +339,13 @@ async function boot() {
     document.getElementById('soloBtn').classList.toggle('sel', !names.length);
     chase.lift = names.length ? FRIENDS_LIFT : 0;
     refreshMenu();
-    return friends.set(names, sim);
+    const done = friends.set(names, sim);
+    syncStart(); // (who is on their way shows on the chips at once)
+    return done;
   }
   /** Tap a friend to add or drop them (a third replaces the first chosen); `null` is Solo. */
   function pickFriend(n) {
-    track(setFriends(toggleFriend(friendNames, n)));
-    syncVoices();
+    setFriends(toggleFriend(friendNames, n));
     try {
       localStorage.setItem(FRIENDS_KEY, friendNames.join(','));
     } catch {
@@ -260,7 +354,7 @@ async function boot() {
   }
   for (const b of friendButtons) b.addEventListener('click', () => pickFriend(b.dataset.f));
   document.getElementById('soloBtn').addEventListener('click', () => pickFriend(null));
-  const friendsDone = track(setFriends(friendNames));
+  const friendsDone = setFriends(friendNames);
   const riderLabel = (n) => RIDER_NAMES[n] || n[0].toUpperCase() + n.slice(1);
   friends.onFall = (name, fsim, cause, slot) => {
     const far = Math.hypot(fsim.x - sim.x, fsim.z - sim.z);
@@ -276,6 +370,7 @@ async function boot() {
   await Promise.all([riderDone, friendsDone]).catch((err) => console.warn('riders:', err));
   // headless screenshots (?frames=N) stop the loop after N frames, so they need the complete scene first
   if (params.has('frames')) await Promise.all([propsDone, riderDone, timberDone, friendsDone]);
+  bootDone = true; // (?slowriders delays only the picks made from here on)
 
   const dust = new Dust(scene);
   const input = new Input(canvas);
@@ -357,9 +452,32 @@ async function boot() {
     sound.useVoices(rideVoices([riderChoice, ...friendNames]));
   }
   syncVoices();
-  Promise.all([riderDone, friendsDone])
+  ridersReady = syncVoices; // a picked character's voice downloads once the character itself is in (never alongside it)
+  const voicesDone = Promise.all([riderDone, friendsDone])
     .catch(() => {})
     .then(() => sound.loadVoices(A));
+  // The other characters, fetched in the background so that switching finds them here (riderload.js):
+  // after everything the game itself wants, one file at a time, when the page is idle, the current
+  // pick's neighbours first. Bytes only: a character is built when it is picked (25 to 45 ms).
+  // Not with Save-Data or on 2G; ?noprefetch turns it off. No time limit; a failure is left to a pick.
+  async function prefetchRiders() {
+    if (params.has('noprefetch') || !prefetchAllowed(navigator.connection)) return;
+    await Promise.all([propsDone, voicesDone, timberDone]).catch(() => {});
+    const idle = () => new Promise((r) => (window.requestIdleCallback ? requestIdleCallback(() => r(), { timeout: 3000 }) : setTimeout(r, 400)));
+    const failed = new Set();
+    for (;;) {
+      await idle();
+      if (picks.pending) continue; // a pick is downloading: it has the line to itself
+      const next = prefetchOrder(riderButtons.map((b) => b.dataset.r), riderChoice, new Set([...riderFiles.keys(), ...failed]))[0];
+      if (!next) return;
+      try {
+        await riderFile(next, true).p;
+      } catch (err) {
+        if (err && err.name !== 'AbortError') failed.add(next); // (an aborted one gave way to a pick: it comes round again)
+      }
+    }
+  }
+  prefetchRiders();
   // Browsers hold sound back until a tap or a key press, and iOS parks it again whenever the
   // page is hidden: every gesture gives it another chance (see audio.js).
   for (const ev of ['pointerup', 'touchend', 'click', 'keydown']) window.addEventListener(ev, () => sound.unlock(), true);
@@ -510,7 +628,7 @@ async function boot() {
 
   /** Start riding from the menu, or resume from pause. */
   function start() {
-    if (state === 'riding' || state === 'workshop' || pendingRiders > 0) return;
+    if (state === 'riding' || state === 'workshop' || picks.pending > 0) return;
     if (state === 'menu') {
       chatter.event({ type: 'start' });
       hud.newRide();
@@ -1078,6 +1196,11 @@ async function boot() {
     get step() {
       return STEPS[step];
     },
+    pause: () => pause(),
+    start: () => start(), // (Ride / Resume: does nothing while a character is on its way)
+    get state() {
+      return state;
+    },
   };
   window.__tf.passersby = traffic; // .passersby (the logic: agents, encounters), .force(kind, mode, dist), .clear(), .stats
   // the Workshop for screenshots: each call draws one frame, so it works with the loop stopped (?frames=N)
@@ -1114,6 +1237,7 @@ async function boot() {
   // the pop-in meter (tools/popmeter.cjs) runs present()'s steps one at a time and draws between them
   Object.assign(window.__tf, { env, terrain, structures, traffic, draw: (dt = 0) => render(dt) });
   window.__tf.wildlife = wildlife; // .fauna (who is where), .spawn(species, sim, ahead, off, opts), .clear(all), .stats
+  window.__tf.riders = { built, picks, files: riderFiles }; // rider loading (riderload.js): built characters per body, current picks, fetched files
   Object.assign(window.__tf, { course, placeAt, time: TIME_NAME }); // (the game's own land.js: a script that imports the module afresh may get a copy still on the endless course)
 
   if (params.has('play')) start();

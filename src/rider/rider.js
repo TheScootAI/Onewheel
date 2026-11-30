@@ -78,6 +78,8 @@ function solveIK(root, end, a, b, pole, out) {
   return out.copy(root).addScaledVector(_ik1, x).addScaledVector(_ik2, h);
 }
 
+const GLOW_TIME = 0.5; // s: a character that has just arrived fades in from its stand-in's colour
+
 export class Rider {
   /** @param look optional mannequin colours ({ jacket }), so friends do not all wear the same hoodie */
   constructor(look = {}) {
@@ -200,6 +202,11 @@ export class Rider {
     for (const f of this.m.foot) mergeStatic(f);
 
     this.dims = MANNEQUIN_DIMS;
+    // the mannequin's materials, and their own colours: tinted as a character's stand-in (setLoading)
+    this.mats = { skin, jacket, pants, shoe, sole, glove, helmet, pack };
+    this._base = Object.fromEntries(Object.entries(this.mats).map(([k, m]) => [k, m.color.clone()]));
+    this.loading = null; // the colour of the character on its way (the mannequin stands in, pulsing)
+    this._glow = null; // a character that just arrived, its glow fading (see _shimmer)
     this.skin = null; // rigged character, once one has been attached
     this.parts = [...this.root.children]; // the mannequin's own meshes
 
@@ -228,13 +235,79 @@ export class Rider {
     this.to = Object.fromEntries(JOINTS.map((n) => [n, v()]));
   }
 
-  /** Replace the mannequin with a rigged character (see skin.js). */
-  setSkin(skin) {
+  /**
+   * Replace the mannequin with a rigged character (see skin.js).
+   * @param glow fade in from the stand-in's colour (riderload.js: the swap after a download)
+   */
+  setSkin(skin, glow = false) {
+    if (this._glow) this._endGlow();
     if (this.skin) this.root.remove(this.skin.object);
+    if (skin && glow && this.loading) this._startGlow(skin, this.loading);
+    if (skin) this.setLoading(null);
     this.skin = skin;
     this.dims = skin ? skin.dims : MANNEQUIN_DIMS;
     for (const p of this.parts) p.visible = !skin;
     if (skin) this.root.add(skin.object);
+  }
+
+  /**
+   * The mannequin as a stand-in for a character still downloading: dressed in that character's
+   * colour (GUARD_COLORS) and pulsing softly. Colours and emissive only (uniforms: no recompile).
+   * @param color 0xRRGGBB, or null for the mannequin's own look
+   */
+  setLoading(color) {
+    const M = this.mats;
+    const B = this._base;
+    for (const k in M) {
+      M[k].color.copy(B[k]);
+      M[k].emissive.setRGB(0, 0, 0);
+    }
+    if (color == null) {
+      this.loading = null;
+      return;
+    }
+    const c = (this.loading = new THREE.Color(color));
+    M.jacket.color.copy(c);
+    M.pants.color.lerp(c, 0.35).multiplyScalar(0.75);
+    M.helmet.color.lerp(c, 0.55);
+    M.pack.color.lerp(c, 0.3);
+    this._shimmer();
+  }
+
+  _startGlow(skin, color) {
+    const mats = new Map();
+    skin.object.traverse((o) => {
+      if (!o.isMesh) return;
+      for (const m of [].concat(o.material)) if (m.emissive && !mats.has(m)) mats.set(m, { e: m.emissive.clone(), i: m.emissiveIntensity });
+    });
+    this._glow = { mats, col: color.clone(), t0: performance.now() / 1000 };
+  }
+
+  _endGlow() {
+    for (const [m, o] of this._glow.mats) {
+      m.emissive.copy(o.e);
+      m.emissiveIntensity = o.i;
+    }
+    this._glow = null;
+  }
+
+  /** The stand-in's pulse and a new character's fade-in, on wall time (they run while paused too). */
+  _shimmer() {
+    const now = performance.now() / 1000;
+    if (this.loading) {
+      const k = 0.08 + 0.14 * (0.5 + 0.5 * Math.sin((now * Math.PI * 2) / 1.3));
+      for (const m of Object.values(this.mats)) m.emissive.copy(this.loading).multiplyScalar(k);
+    }
+    const g = this._glow;
+    if (g) {
+      const f = clamp((now - g.t0) / GLOW_TIME, 0, 1);
+      if (f >= 1) return this._endGlow();
+      const w = 0.35 * (1 - f) * (1 - f);
+      for (const [m, o] of g.mats) {
+        m.emissiveIntensity = 1;
+        m.emissive.copy(o.e).multiplyScalar(o.i).lerp(g.col, w);
+      }
+    }
   }
 
   /**
@@ -287,6 +360,7 @@ export class Rider {
    */
   update(sim, board, dt, colliders) {
     this.t += dt;
+    if (this.loading || this._glow) this._shimmer();
     this.boardM.copy(board.userData.tilt.matrix); // base frame -> foot pads (see poseBoard)
 
     if (this.fall.active) {
