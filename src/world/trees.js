@@ -20,6 +20,20 @@ const bushTweak = (o) => {
   o.branch.sections[3] = 3;
 };
 
+// The brush of a brush run (world/brushplan.js, planted by forest.js): Bush 1's green ash leaves on
+// fewer, coarser twigs and fewer, bigger cards. Thousands stand shoulder to shoulder along a run, so a
+// wall of them must cost about what a third as many ordinary bushes do.
+const brushTweak = (o) => {
+  o.leaves.count = Math.ceil(o.leaves.count * 0.3);
+  o.leaves.size *= 1.85;
+  o.branch.children[0] = 5;
+  for (const l of [0, 1, 2, 3]) o.branch.segments[l] = 3;
+  o.branch.sections[0] = 3;
+  o.branch.sections[1] = 3;
+  o.branch.sections[2] = 3;
+  o.branch.sections[3] = 2;
+};
+
 /**
  * kind: conifer | broadleaf | aspen | bush
  * height: target height in metres; keepLevels: branch levels kept in the mid LOD
@@ -39,6 +53,7 @@ const TREE_DEFS = [
   { name: 'bushA', preset: 'Bush 1', seed: 311, height: 2.3, kind: 'bush', keepLevels: 0, tweak: bushTweak },
   { name: 'bushB', preset: 'Bush 2', seed: 2718, height: 1.7, kind: 'bush', keepLevels: 0, tweak: bushTweak },
   { name: 'bushC', preset: 'Bush 3', seed: 6283, height: 2.8, kind: 'bush', keepLevels: 0, tweak: bushTweak },
+  { name: 'brush', preset: 'Bush 1', seed: 4127, height: 1.4, kind: 'bush', keepLevels: 0, tweak: brushTweak }, // (only in a brush run: forest.js _brushRun)
 ];
 
 // --- GLSL shared by the tree meshes, their impostors (forest.js) and the ground cover.

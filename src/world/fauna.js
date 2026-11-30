@@ -30,6 +30,7 @@
 
 import { nearestTrail, trailX, trailDX, groundHeight, waterAt, cabinDistance, treeDensity, relief, placeAt, PLACE_PERIOD, signDistance, landmarkDistance, landmarkOpen, dirtDistance, pumpCircuitAt, inLongSteep } from './land.js';
 import { skillTimber } from './skillplan.js'; // (no animal is spawned at a skills feature: skillplan.js keeps its features off them)
+import { inBrush } from './brushplan.js';
 import { clamp, damp, hash2i, makeRng, wrapAngle, CellCache } from '../util.js';
 
 export const SPAWN_CELL = 40; // m of z per spawn cell
@@ -95,6 +96,7 @@ export function blocked(x, z) {
   // nor in or beside a pump track's circuit (its oval, its infield, its spur), nor on a berm's wall
   if (pumpCircuitAt(x, z, 8) || dirtDistance(x, z, nearestTrail(x, z, _blk)) < 0.05) return true;
   if (inLongSteep(_blk.s, _blk.d, 10)) return true; // nor in a long steep's gully (its run-up, face and run-out)
+  if (inBrush(x, z, 4)) return true; // nor in a brush run's bushes (brushplan.js)
   const p = placeNear(z);
   if (p && p.type === 'mountain' && Math.hypot(x - p.lx, z - p.lz) < LOOKOUT_CLEAR) return true;
   return false;

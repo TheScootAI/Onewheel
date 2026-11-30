@@ -5,8 +5,9 @@
 // LOD1 dithers out while the impostor dithers in, so there is no visible pop.
 
 import * as THREE from 'three';
-import { groundHeight, nearestTrail, biome, treeDensity, waterAt, cabinDistance, signDistance, landmarkDistance, dirtDistance, pumpCircuitAt, TRAIL_HALF_WIDTH } from './land.js';
+import { groundHeight, nearestTrail, trailX, trailDX, biome, treeDensity, waterAt, cabinDistance, signDistance, landmarkDistance, dirtDistance, pumpCircuitAt, TRAIL_HALF_WIDTH } from './land.js';
 import { skillDistance } from './skillplan.js';
+import { brushZone, brushStrength, inBrush, BRUSH_EDGE, BRUSH_WIDTH } from './brushplan.js';
 import { hash2i, makeRng, clamp, CellCache, deepestOverlap, castsInto } from '../util.js';
 import { shared, COLORS, SUN_INTENSITY, HEMI_INTENSITY, shadowPlan } from './env.js';
 import { SWAY_GLSL, LEAF_LIGHT_GLSL, LOD_FADE_GLSL, UNPREMULTIPLY_GLSL } from './trees.js';
@@ -25,6 +26,26 @@ const CULL_SLACK = (0.5 * Math.PI) / 180; // float error and wind
 const FOV_TO_TURN = Math.PI / 180; // a degree of extra field of view counts as a degree of turn: the wide axis grows faster than the vertical one
 const CULL_TURN_SIN = Math.sin(CULL_TURN);
 const CULL_MOVE = 1.5;
+
+// A brush run's rows of bushes (see Forest._brushRun), nearest the tread first. `edge`: metres from
+// the centre line to where its leaves begin (the stem stands back by the crown's reach); `step`: m of
+// trail parameter between one and the next (every other row starts half a step on); `keep`: the
+// share kept; `scale` of the `brush` prototype (1.4 m tall: 0.88 to 1.02 is 1.23 to 1.43 m, chest
+// high; the rows behind stand a little taller, so what is beyond is hidden too).
+const BRUSH_ROWS = [
+  { edge: BRUSH_EDGE, step: 0.9, keep: 1, scale: [0.88, 1.02], jitter: 0.2 },
+  { edge: 1.8, step: 1.2, keep: 1, scale: [0.92, 1.1], jitter: 0.35 },
+  { edge: 3.0, step: 1.7, keep: 0.95, scale: [0.95, 1.2], jitter: 0.6 },
+  { edge: 4.6, step: 2.2, keep: 0.85, scale: [1.0, 1.3], jitter: 0.8 },
+  { edge: 6.0, step: 2.6, keep: 0.7, scale: [1.0, 1.35], jitter: 0.8 },
+];
+// Low: as thick at the tread (the wall is the point), sparser behind it
+const BRUSH_ROWS_LOW = [
+  { ...BRUSH_ROWS[0], step: 1.0 },
+  { ...BRUSH_ROWS[1], step: 1.5 },
+  { ...BRUSH_ROWS[2], step: 2.4, keep: 0.85 },
+  { ...BRUSH_ROWS[3], step: 3.2, keep: 0.7 },
+];
 
 function pick(rng, list) {
   let total = 0;
@@ -62,7 +83,7 @@ export class Forest {
     const band = quality.lodBand;
     protos.forEach((p) => {
       const f = clamp(p.height / 16, 0.45, 1); // small plants hand over to impostors sooner
-      p.lod0 = quality.lod0 * f;
+      p.lod0 = quality.lod0 * f; // (the brush prototype's too: handing it over sooner, 0.75 of this, quadrupled the pop-in through a brush run on Low)
       p.lod1 = quality.lod1 * f; // impostor fully in by here
       // the full mesh dithers into the mid LOD across band0 (a hard swap of a near tree's
       // leaves was the biggest single pop the meter found), the mid LOD into the impostor across band
@@ -311,6 +332,7 @@ export class Forest {
     const B = this.byName;
 
     const tryPlace = (x, z, understory) => {
+      if (inBrush(x, z)) return; // a brush run's field is all bushes (_brushRun): the trees stand back beyond it
       if (waterAt(x, z) < 2.5 || cabinDistance(x, z) < 8) return; // not in the water, on the beach, or through a cabin
       if (landmarkDistance(x, z) < 1.5) return; // nor through a landmark or on its pad
       if (skillDistance(x, z) < (understory ? 2 : 1.2)) return; // nor on a skills feature, or in the lanes on and off it (world/skillplan.js); a bush's crown reaches further than a trunk
@@ -344,6 +366,7 @@ export class Forest {
     for (let j = 0; j < G1; j++) for (let i = 0; i < G1; i++) tryPlace(x0 + ((i + 0.15 + rng() * 0.7) / G1) * CELL, z0 + ((j + 0.15 + rng() * 0.7) / G1) * CELL, false);
     const G2 = 5; // understory
     for (let j = 0; j < G2; j++) for (let i = 0; i < G2; i++) tryPlace(x0 + ((i + rng()) / G2) * CELL, z0 + ((j + rng()) / G2) * CELL, true);
+    this._brushRun(x0, z0, trees);
 
     const n = trees.length;
     const cell = {
@@ -391,6 +414,47 @@ export class Forest {
     cell.cy = n ? ySum / n : groundHeight(cell.cx, cell.cz);
     cell.solids = new Float32Array(solids);
     return cell;
+  }
+
+  /**
+   * A brush run (world/brushplan.js) through this cell: rows of chest-high bushes either side of the
+   * tread, the inner one a wall whose leaves begin BRUSH_EDGE from the centre line. Laid on a grid of
+   * the trail parameter (not the cell's random numbers), so a bush is where it is whichever cell asks.
+   * They are the forest's own bush prototypes, scaled down: the same sway, push, levels of detail,
+   * impostors and shadows as every other bush, and soft (no trunk in `solids`).
+   */
+  _brushRun(x0, z0, trees) {
+    const zone = brushZone(z0 + CELL / 2, CELL / 2 + BRUSH_WIDTH + 2);
+    if (!zone) return;
+    const B = this.byName;
+    const rows = this.q.treeDensity < 0.55 ? BRUSH_ROWS_LOW : BRUSH_ROWS;
+    for (let r = 0; r < rows.length; r++) {
+      const row = rows[r];
+      const pi = B.brush;
+      const p = this.protos[pi];
+      const reach = p.crownRadius * 0.55; // how far in from its stem a bush's leaves come (as the clear rule above)
+      const k0 = Math.ceil((Math.max(zone.ra, z0 - BRUSH_WIDTH - 2) - 0) / row.step);
+      const k1 = Math.floor(Math.min(zone.rb, z0 + CELL + BRUSH_WIDTH + 2) / row.step);
+      for (let k = k0; k <= k1; k++) {
+        for (const side of [-1, 1]) {
+          const h = (n) => hash2i(k * 8 + r * 2 + (side > 0 ? 1 : 0), n, 70117) / 4294967296;
+          const s = (k + 0.5 * (r % 2) + (h(1) - 0.5) * 0.6) * row.step;
+          const w = brushStrength(s);
+          if (w <= 0 || h(2) > w * row.keep) continue; // (thinning in over the ramps at each end)
+          const scale = row.scale[0] + h(3) * (row.scale[1] - row.scale[0]);
+          const sc = scale * (0.65 + 0.35 * w);
+          const d = side * (row.edge + reach * sc + (h(4) - 0.3) * row.jitter);
+          const dx = trailDX(s);
+          const inv = 1 / Math.sqrt(1 + dx * dx);
+          const x = trailX(s) + inv * d;
+          const z = s - dx * inv * d;
+          if (x < x0 || x >= x0 + CELL || z < z0 || z >= z0 + CELL) continue;
+          // (inside a bend the centre line can come nearer than it is at s: never on the tread)
+          if (Math.abs(nearestTrail(x, z, _nt).d) < BRUSH_EDGE - 0.3 + reach * sc * 0.5) continue;
+          trees.push({ x, y: groundHeight(x, z) - 0.08 * sc, z, rot: h(5) * Math.PI * 2, scale: sc, pi, tint: 0.72 + h(6) * 0.5, hue: h(7) });
+        }
+      }
+    }
   }
 
   /** Copy tree i of a cell into the next free instance slot of an LOD mesh pair. */

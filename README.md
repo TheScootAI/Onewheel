@@ -187,6 +187,13 @@ orange-topped pegs mark the way on. Hold the middle of the tread and you roll up
 to the edge of the tread to ride round it, as your friends do. The first is a seesaw in the first
 meadow, about 450 m in.
 
+**Brush runs.** Every seven kilometres or so the trail winds for 200 to 300 m between walls of
+chest-high bushes that begin a hand's width off the tread: you cannot see far round the bends, and
+there is no room for error. The tread itself is smooth sailing (no rocks, roots, ledges or kickers),
+but drift off it and the bushes grab the wheel and slow you hard; plough in deep faster than about
+15 mph and they take your legs ("Swallowed by the bushes"). Your friends ride through in single file
+and nobody comes the other way. The first is about 3.7 km in.
+
 **Steep drops.** Every couple of kilometres of ordinary trail the tread climbs gently, runs level
 for a few metres and then falls away down a steep chute: about 2 m in 6 m, 30 degrees at its
 steepest. A brown STEEP DROP sign stands about 26 m before the lip, and a stake either side of the
@@ -277,7 +284,7 @@ a few seconds after you get going and every six to ten minutes; as a friend when
 - `env.js` owns the sun, sky (day or sunset, `src/timeofday.js`), fog and shadow rig, and patches
   three.js shader chunks so every material fades from real shadows to a canopy dapple at distance.
 - `structures.js` (bridges, cabins, lookouts), `greatlake.js` with `lakeplan.js` (a great lake and
-  what is on it), `landmarks.js`, `signs.js`, `skills.js` with `skillplan.js` (the skills features),
+  what is on it), `landmarks.js`, `signs.js`, `skills.js` with `skillplan.js` (the skills features), `brushplan.js` (the brush runs, whose bushes `forest.js` plants),
   `ruts.js` (a long steep's ruts), `water.js`, `sidewinder.js` (the real trail's profile).
 - Wildlife: `fauna.js` is pure logic (who lives where, a small state machine each), `critters.js`
   builds and poses the animals, `wildlife.js` draws them. Trail traffic: `passersby.js` is pure

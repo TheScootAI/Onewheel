@@ -26,6 +26,7 @@
 import { aimOffset, BoardSim, steerToward, trailAim, trailSpeed, V_ROLL } from './physics.js';
 import { nearestTrail, pumpCircuitAt, steepAhead, trailAhead, trailCurvature, trailDX, trailLength, trailX, waterAt } from '../world/land.js';
 import { skillNear } from '../world/skillplan.js';
+import { brushZone, brushStrength } from '../world/brushplan.js';
 import { clamp, makeRng, smoothstep, wrapAngle } from '../util.js';
 
 const DOWN_TIME = 3.6; // s on the ground after a fall
@@ -66,6 +67,8 @@ const PONDER_SIDE = 0.9; // m off the centre line, on its own side: the player c
 // it on its own side, this far clear of the timber's edge (what the trail wanders off the timber's
 // line added on), from SKIRT_FROM metres of trail before it to as far after it.
 const SKIRT = 0.42;
+const BRUSH_LANE = 0.05; // m off the centre line at the most in a brush run, single file (the bushes' leaves begin at 0.95; at 20 mph a friend's line strays up to 0.75 m in a 35 m bend) ...
+const BRUSH_AHEAD = 9; // ... and a quicker player this close behind (m of trail) is kept behind: nobody passes in there
 const SKIRT_FROM = [8, 16];
 const PONDER_BRAKE = 2.4; // m/s^2 pulling up
 const PONDER_TIME = [6, 10]; // s of standing at the front before rolling in alone
@@ -273,7 +276,8 @@ export class Buddy {
           this.easeGap = this._pick(EASE_GAP);
         }
         if (this.oblivious && (gap < EASE_UNTIL || pv >= own)) this.oblivious = false;
-        if (this.waiting) {
+        if (this.waiting && !brushZone(_b.s)) {
+          // (not in a brush run: there is nowhere to pull over, so ride on out of it first)
           this.state = 'wait';
           this.waitedAt = this.age;
         }
@@ -298,6 +302,8 @@ export class Buddy {
         want = pv + clamp(-e * 0.55, -3, drifting ? V_DRIFT : V_CATCH);
         if (pv < 0.4 && gap > -this.follow - 1.5) want = 0; // they stopped: so do we
       } else if (pv < 0.4 && err > -1.5) want = 0; // a stopped player is waited for
+      // in a brush run there is no room to pass: a friend just ahead of a quicker player keeps ahead of them
+      if (gap > 0 && gap < BRUSH_AHEAD && pv > want && brushStrength(trailAhead(_b.s, -gap)) + brushStrength(_b.s) > 0) want = pv + 0.5;
       want = clamp(Math.min(want, trailSpeed(_b.s)), 0, V_MAX); // slow for the hairpins ahead
       want = this._ponder(dt, gap, pv, want); // ... and stop to look at a steep drop
     }
@@ -316,8 +322,13 @@ export class Buddy {
       const sg = Math.sign(this.side);
       if (k > 0) side += (sg * Math.max(sg * side, sk.hw + sk.dev + SKIRT) - side) * k;
     }
-    const ax = trailX(aimS) + inv * (side + cut);
-    const az = aimS - dx * inv * (side + cut);
+    // a brush run (world/brushplan.js): single file down the middle of the tread, never out into the bushes
+    // (the side only: `cut` is what keeps the board from cutting the inside of a bend, so it stays)
+    const br = Math.max(brushStrength(_b.s), brushStrength(aimS));
+    if (br > 0) side += (clamp(side, -BRUSH_LANE, BRUSH_LANE) - side) * br;
+    const lat = side + cut;
+    const ax = trailX(aimS) + inv * lat;
+    const az = aimS - dx * inv * lat;
     const yawErr = wrapAngle(Math.atan2(ax - sim.x, az - sim.z) - sim.yaw);
     // waiting, but facing back down the trail (they came to help): roll round to face the way on
     if (want === 0 && this.state !== 'return' && this.state !== 'pit' && Math.abs(yawErr) > 0.5) want = V_TURN;

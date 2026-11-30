@@ -8,6 +8,7 @@
 import * as THREE from 'three';
 import { groundHeight, nearestTrail, treeDensity, biome, granite, trailObstacles, trailDrops, trailLongSteeps, trailSteepDrops, trailX, trailDX, trailHeading, waterAt, cabinDistance, signDistance, landmarkDistance, dirtDistance, TRAIL_HALF_WIDTH } from './land.js';
 import { skillDistance } from './skillplan.js';
+import { inBrush } from './brushplan.js';
 import { clamp, hash2i, makeRng, smoothstep, CellCache, deepestOverlap } from '../util.js';
 import { shared } from './env.js';
 import { patchLeafLighting, PUSH_GLSL } from './trees.js';
@@ -544,6 +545,7 @@ export class GroundCover {
       if (Math.abs(_nt.d) < 4 && signDistance(x, z) < 0.9) return null; // nor round the foot of a warning sign
       if (landmarkDistance(x, z) < 0.6) return null; // nor inside a landmark or on its pad
       if (skillDistance(x, z) < 0.3) return null; // nor under a skills feature, or in the lanes on and off it
+      if (inBrush(x, z)) return null; // nor in a brush run's field: the bushes are all there is (forest.js), no double planting
       return v.set(x, groundHeight(x, z), z);
     };
     const yawQ = (yaw) => q.setFromAxisAngle(UP, yaw);
