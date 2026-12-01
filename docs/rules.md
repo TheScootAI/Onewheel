@@ -213,3 +213,14 @@ board **tail down** on the bench. Rail guards **Rider** or one of 12 colours, bu
 ## Moved from CLAUDE.md's Places rules (2026-12-01, verbatim)
 
 - A cabin is a place too (levelled pad, clearing, `cabinDistance` footprint, collider `kind = 'cabin'`).
+
+## Verifying changes (moved from CLAUDE.md, 2026-12-01, verbatim)
+
+1. `npm test`: the headless core and the stick mapping; read it with `node tools/testsum.mjs`. It cannot see anything visual.
+2. Anything visual needs a screenshot you actually look at. No GPU here (SwiftShader, under 1 fps), so
+   - always add `?frames=3` (the render loop stops after N frames) and drive the game
+     through `window.__tf` (see `playtest`);
+   - a continuously running loop makes `page.screenshot` time out;
+   - **frame rate, audio, touch and gamepad cannot be verified here.** Say so.
+3. Check the console output `shot.cjs` prints: shader compile errors show up there and
+   otherwise just render black or pink.

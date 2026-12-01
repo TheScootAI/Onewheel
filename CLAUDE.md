@@ -32,6 +32,7 @@ Read this file, then ONLY the docs for the job in hand (`docs/features/`):
 | skills features / trail traffic / wildlife | `skills.md` / `traffic.md` / `wildlife.md` |
 | brush runs (`brushplan.js`) / long bridges | `brush.md` / `long-bridges.md` |
 | burnt forest | `burnt-forest.md` |
+| vistas, how far the trail is seen | `vista.md` |
 | boulder gardens, trail splits, fords (`slowplan.js`) | `slowareas.md` |
 | friends (`buddy.js`) / voices and chatter | `friends.md` / `voices.md` (then `docs/voices.md`, `voices` skill) |
 | day and sunset / the Workshop, board colours | `time-of-day.md` / `workshop.md` |
@@ -151,10 +152,7 @@ sessions; `check-edit.sh` syntax-checks edited JS and runs `npm test` after edit
   and the pause menu's FPS button is how they can report real frame rates (the readout always starts off, by the owner's request): ask for the readout
   (`60 fps  low  844x390  1.06M tris  155 calls`) when performance comes up.
 - **Sound has to be heard on the phone's own speaker** ("I am not hearing sound"). Three things
-  stood in the way, none checkable here; keep all three (`audio.js` header, `docs/features/sound.md`):
-  sound starts only inside a tap (`sound.unlock()` on every gesture, iOS parks it when hidden); the
-  ring/silent switch needs `navigator.audioSession.type = 'playback'` (or a silent looping `<audio>`);
-  and the mix was far too quiet (-28 dBFS riding, -47 standing still): `LEVEL` in `audio.js`. The
+  stood in the way, none checkable here; keep all three (a tap, the silent switch, `LEVEL`: `docs/features/sound.md`). The
   owner then said "the voices need to be louder": `VOICE_RMS` 0.11 / `VOICE_PEAK` 0.41, and the riding bed
   ducks to `DUCK` 0.4 under a spoken line. Later: "sound is not working from the start, i have to go in and adjust the sound to get it to work" (a controller ride start is no gesture: `sound.start()` on the first tap anywhere). **There is no sound on / off
   control** (removed at the owner's request, 2026-11-29: no Sound button or M key, an old `tf-mute` ignored).
@@ -182,14 +180,7 @@ sessions; `check-edit.sh` syntax-checks edited JS and runs `npm test` after edit
 
 ## Verifying changes (read this before claiming something works)
 
-1. `npm test`: the headless core and the stick mapping; read it with `node tools/testsum.mjs`. It cannot see anything visual.
-2. Anything visual needs a screenshot you actually look at. No GPU here (SwiftShader, under 1 fps), so
-   - always add `?frames=3` (the render loop stops after N frames) and drive the game
-     through `window.__tf` (see `playtest`);
-   - a continuously running loop makes `page.screenshot` time out;
-   - **frame rate, audio, touch and gamepad cannot be verified here.** Say so.
-3. Check the console output `shot.cjs` prints: shader compile errors show up there and
-   otherwise just render black or pink.
+Tests cannot see pictures: look at a screenshot and its console (`playtest`). Full version: `docs/rules.md`.
 
 ## Layout
 
@@ -244,6 +235,7 @@ src/
     brushplan.js     brush runs: where the trail runs between chest-high bushes, how deep in a wheel is (no three.js; tested)
     bermjumps.js     berm jumps: where, what shape (no three.js; tested)
     burnplan.js      burnt forest: where, how burnt (no three.js; tested)
+    vistaplan.js     vistas: where, how open (no three.js; tested)
     slowplan.js      slow areas: boulder gardens, trail splits, fords and their slabs: where, shape, lanes, what the wheel meets (no three.js; tested)
     skillplan.js     skills features (seesaw, skinny, drop, log, wave) and a split's beams: where, shape, what the wheel rides (no three.js; tested)
     skills.js        draws them: timber boxes and logs, a seesaw's plank tipped by skillplan's own function
@@ -277,7 +269,7 @@ tests/
   landmarks.test.mjs longsteep.test.mjs menuflow.test.mjs checkpoints.test.mjs mountain.test.mjs padnav.test.mjs passersby.test.mjs physics.test.mjs riderload.test.mjs rumble.test.mjs
   places.test.mjs segments.test.mjs ragdoll.test.mjs redwood.test.mjs ruts.test.mjs sidewinder-course.test.mjs sidewinder.test.mjs grandhill.test.mjs
   signs.test.mjs skills.test.mjs slowareas.test.mjs longbridge.test.mjs speedblur.test.mjs steepdrop.test.mjs timeofday.test.mjs tools.test.mjs world.test.mjs
-  bermjump.test.mjs burn.test.mjs
+  bermjump.test.mjs burn.test.mjs vista.test.mjs
 tools/
   testsum.mjs                 the tests, a few lines out (failing files, names, first error)
   where.mjs                   count, spacing and first positions of a trail feature
@@ -329,7 +321,7 @@ public/
 
 **Headless-testable core.** `util.js`, `controls.js`, `adapt.js`, `ambulance.js`, `health.js`, `world/land.js`, `world/fauna.js`, `world/passersby.js`, `rider/physics.js`, `rider/buddy.js`, `rider/idle.js`,
 `rider/dims.js`, `rider/ragdoll.js`, `world/lakeplan.js`, `world/sidewinder.js`, `world/skillplan.js`, `world/brushplan.js`, `world/slowplan.js`, `course.js`, `timeofday.js`, `boardstyle.js`, `menuflow.js`, `riderload.js`, `padnav.js`, `rumble.js`, `segments.js` and `chatter.js` must not import three.js or touch the DOM. The
-tests and the autopilot depend on that. So must `bermjumps.js`.
+tests and the autopilot depend on that. So must `bermjumps.js` and `vistaplan.js`.
 
 **One world function.** Physics, meshing and placement all sample `land.js`. Never give
 a mesh its own idea of the ground. The world is endless: no global arrays of objects,
@@ -547,6 +539,11 @@ Details: `docs/features/segments.md`.
 (the owner: "Dis you ever do a burnt forrest section?" then "Ok, if you just use the trees we have with no texture or leaves they look burnt.  Try that first.  Try 400m") 400 m of trail (60 m fades) of leafless charcoal trees on char and ash, one per 12 slots, the first at z 1932. `world/burnplan.js`, drawn by `forest.js`, `trees.js`, `terrain.js`, `groundcover.js`; `tests/burn.test.mjs`.
 Must not break: only pictures, checkpoints and segments import burnplan.js; its picker reads records only; charred trees go last in a buffer (leaves draw `green`); the tread keeps its dirt.
 Details: `docs/features/burnt-forest.md`.
+
+### Vistas
+(the owner, with a photo: "I want to make a spot like this.  Where you can see the trail curving way off into the distance.  Would we need a bit less trees and such to increase the draw distance this far?") Every third mountain's way down: no forest over it and the valley, pines, less haze. `world/vistaplan.js`; `tests/vista.test.mjs`.
+Must not break: a look only (tested with and without); terrain's signed trail distance (`aLand.w`) keeps the far tread.
+Details: `docs/features/vista.md`.
 
 ## Publishing targets
 

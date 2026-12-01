@@ -8,7 +8,7 @@ Code: `src/checkpoints.js` (pure: no three.js, no DOM), `main.js` (`homeS`, `sta
 
 The title screen's step 3 (Settings) has a **Start at** row: `‹ Start ›`, and once a kind is picked a
 **Next** button. The arrows (or tapping the label) walk the kinds: Start, Ruts, Long steep, Grand hill, Steep drop,
-Berm, Berm jump (before its berm; one facing the other way: before the boulder, so ride through, turn round and come back), Pump track, Ford, Boulders, Trail split, Brush run, Burnt forest (where it begins to fade in), Skills, Mountain, Sidewinder, Great lake,
+Berm, Berm jump (before its berm; one facing the other way: before the boulder, so ride through, turn round and come back), Pump track, Ford, Boulders, Trail split, Brush run, Burnt forest (where it begins to fade in), Skills, Mountain, Vista (its lookout: LEAD before it is on the crest), Sidewinder, Great lake,
 Long bridge, Landmark, and round again. **Next** goes to the next one of that kind along the trail ("Ruts 2", ...),
 and wraps round to the first after the last one found within 80 km. The step 4 summary adds "from Ruts 2".
 They are all buttons, so the controller's focus ring reaches them (padnav collects every shown button).
@@ -24,7 +24,7 @@ of trail parameter>` still works and wins.
 ## Where a checkpoint is
 
 `featureAt(kind, n)` lists each kind with the world's own pickers (`trailRutSections`, `trailLongSteeps`,
-`trailSteepDrops`, `trailBerms`, `trailPumps`, `trailFords`, `trailBoulders`, `trailSplits`, `trailBrush`, `trailBurns`,
+`trailSteepDrops`, `trailBerms`, `trailPumps`, `trailFords`, `trailBoulders`, `trailSplits`, `trailBrush`, `trailBurns`, `trailVistas`,
 `trailSkills`, `trailPlaces` for mountains and Sidewinders, `trailGreatLakes`, `trailLongBridges`, `trailLandmarks`), lazily
 in 2 km windows; none of them samples the ground. Where a feature begins: a zone's run-up (`a`, `a0`), a
 berm's wall (`w0`), a ford's bank (`s0 - half`), a long bridge's deck (`a`, from the place record), a mountain's or lake's slot (`s0 - half`), a Sidewinder's

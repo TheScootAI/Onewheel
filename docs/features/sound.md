@@ -83,3 +83,10 @@ The owner: "lower the volume of the pushback "haptics"". The sound of the haptic
 
 
 Then: "make pushback haptic sound a SMIDGE louder": the buzz's gain factor is 0.65 of the original (was 0.5).
+
+## Moved from CLAUDE.md (2026-12-01, verbatim): the three things that stood in the way of sound on the phone
+
+Three things stood in the way, none checkable here; keep all three (`audio.js` header, `docs/features/sound.md`):
+  sound starts only inside a tap (`sound.unlock()` on every gesture, iOS parks it when hidden); the
+  ring/silent switch needs `navigator.audioSession.type = 'playback'` (or a silent looping `<audio>`);
+  and the mix was far too quiet (-28 dBFS riding, -47 standing still): `LEVEL` in `audio.js`.
