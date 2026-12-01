@@ -1,10 +1,11 @@
 // Vistas (src/world/vistaplan.js). The owner: "I want to make a spot like this.  Where you can see the
 // trail curving way off into the distance.  Would we need a bit less trees and such to increase the
 // draw distance this far?" A vista is a mountain's far side opened up: no forest over a corridor down
-// the face and across the valley below, a few tall pines framing it, the haze thinner. It is a look:
+// the face and across the valley below, the haze thinner. It is a look:
 // nothing on the tread or in the ground changes.
 //
-// Everything here is checked on EVERY vista of the first 31 km (both courses), not the first.
+// Everything here is checked on EVERY vista of the first 31 km, not the first; the world with and without vistas on both
+// courses (the vistas themselves are the same on both but the first: slot 2 is the Sidewinder ride's own Sidewinder).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
@@ -110,10 +111,9 @@ test('from the first legs down you see the trail far below, over the land and pa
   }
 });
 
-test('the pines: uphill of the first leg down, clear of every leg and of the lookout; planted once', () => {
+test('the pines (none for now: they popped, docs/features/vista.md): any planted is uphill of the first leg down, clear of every leg and of the lookout', () => {
   const nt = { s: 0, d: 0 };
   for (const v of all) {
-    assert.ok(v.trees.length >= 5, `${name(v)}: ${v.trees.length} pines`);
     for (const t of v.trees) {
       assert.ok(Math.abs(nearestTrail(t.x, t.z, nt).d) >= 7, `${name(v)}: a pine ${Math.abs(nt.d).toFixed(1)} m from the trail`);
       assert.ok(Math.hypot(t.x - v.lx, t.z - v.lz) >= 16, `${name(v)}: a pine by the lookout`);

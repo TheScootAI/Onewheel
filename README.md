@@ -225,8 +225,7 @@ black and ash-grey ground, fading in and out over 60 m at each end. It is only a
 the trail around it. The first is about 2.6 km in, by the first fire lookout.
 
 **Vistas.** On the way down from every third mountain (the first, about 1.4 km in, then at 13.7 and
-27.4 km) the forest is gone from the face and the valley below: open green meadow, a few tall pines
-by the trail at the top, thinner haze, and the trail itself winding away across the valley, a pale
+27.4 km) the forest is gone from the face and the valley below: open green meadow, thinner haze, and the trail itself winding away across the valley, a pale
 line 150 to 550 m below and ahead. Far off the trail now shows on the ground everywhere (it used to
 break up past about 100 m).
 

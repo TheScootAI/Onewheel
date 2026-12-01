@@ -91,10 +91,11 @@ switchbacks and the valley trail beyond are what you look down on.
   **the stream after the mountain with its ford** (so that stream runs through open meadow: the
   stream reference view at z 1558, `tools/gpucost.cjs`, changed too), and a steep drop at its far end
   (s0 + 615 to 672); the second also a seesaw. No burn and no brush run (tested).
-- **Pines framing the view**: 6 to 9 tall pines (`VISTA_PINES`, scale 1.12 to 1.42) just uphill of the
-  first leg down (the side away from the valley), 9 to 22 m off the centre line, at least 7 m from any
-  leg and 16 m from the lookout; `forest.js` plants them like the grand hills' trees (fades, solid
-  trunks), skipping any by a landmark's pad or a sign. Measured: 6, 7 and 9.
+- **Pines framing the view: none for now** (`VISTA_PINES` [0, 0]; Pop-in below). The code is there:
+  6 to 9 tall pines (scale 1.12 to 1.42) just uphill of the first leg down (the side away from the
+  valley), 9 to 22 m off the centre line, at least 7 m from any leg and 16 m from the lookout,
+  `forest.js` planting them like the grand hills' trees and skipping any by a landmark's pad or a sign.
+  They framed the shot as in the photo, but one of them popped every time.
 - **The ground** (`terrain.js`, `aBerm.w` = how much in a vista's corridor): off the tread the grass
   layer is greener and evener (`* (0.8, 1.05, 0.62)`, a large slow variation instead of the patchy
   one), and no canopy dapple is drawn on it past the shadow map (`owNoCanopy`, env.js: there are no
@@ -139,24 +140,27 @@ switchbacks and the valley trail beyond are what you look down on.
   A vista is cheaper than the same mountain without one, by a fifth to a half: the forest it removes
   costs more than anything it adds. The terrain shader's vista branch is skipped outside a vista (the
   distance for the verge is only worked out inside one). Nothing is drawn or added outside the corridor.
-- **Pop-in** (`tools/popmeter.cjs`, High, day, solo, 12 s at 7 m/s): the first leg down (z 1053 to 1093)
-  202 changed px per metre, against 75 on the same stretch of a mountain that is not a vista (z 7290,
-  k 14). Nearly all of it is **one event: at z 1088 one of the vista's tall pines** (28.9, 1063.2;
-  scale 1.42), at the right edge of the chase view about 24 m from the camera, **drops out of the LOD
-  and caster sets together** (`forest.stats` lod0 2 to 1, lod1 5 to 4, shadow 21 to 20 in one rebuild),
-  7121 px (2% of the screen) relit at once. Without the planted pines the same stretch measures 68 px
-  per metre over z 1085 to 1092 (588 with them); a smaller scale (0.95 to 1.2) did not help (745). The
-  rest of the vista pops less than the reference (fewer trees). Not fixed: the cause is in
-  `forest.js`'s set rebuild for a tree that close to the frustum's edge (the planted trees take the
-  same path as the grand hills' trees, which may show the same), and it wants its own look; a
-  follow-up, or drop the pines (`VISTA_PINES`).
+- **Pop-in** (`tools/popmeter.cjs`, High, day, solo, 7 m/s). With the pines, the first leg down (z 1053
+  to 1093) measured 202 changed px per metre against 75 on the same stretch of a mountain that is not a
+  vista (z 7290, k 14), nearly all of it one event: at z 1088, 7121 px (2% of the screen) relit at once
+  on and around a pine near the camera's right edge, in the forest stage and the caster stage alike
+  (the trunk stays drawn; its light and a strip of ground beside it change: a shadow, not the tree
+  vanishing). Planted 14 to 26 m out instead it came back at z 1096 (7702 px); a smaller scale did not
+  help either. The grand hills' planted trees (the same `forest.js` path) show nothing of the kind over
+  the first hill's crest (z 6683 to 6734: 53 px per metre, worst 348), so it is this placement, not
+  the planting code; the cause was not found. So the pines are off: without them the stretch measures
+  52 changed px per metre from z 1056 down to the hairpin (z 1139), worst single event 664 px: less than the
+  plain mountain's 75. Sunset and vistas 2 and 3 were not run through the meter. Left to a follow-up (put the pines back once a pine standing there no longer pops).
 
 ## Screenshots (software GL, `?frames=3`, 844 x 390, High; solo)
 
 The first leg down (`?z=1085`, `?z=1120`, 1.5 s at 5 m/s), from the eye on the brow (`t.view` from 2.5 m
-above the tread at z 1080 toward the valley), from 95 m up over the crest, by day and at sunset, the
-second leg, vistas 2 and 3. **Against the photo**: the pines near the camera, the long grass at the
-edge, the slope falling away to one side and the far ridges in blue haze are there; the trail is seen
+above the tread at z 1080 toward the valley), from 75 m up over the first leg (`t.view([60, 75, 1075],
+[-10, 2, 1400])`), by day and at sunset, the second leg, vistas 2 and 3. **Against the photo**: from 75 m
+up it is the photo's picture: the trail winding away in S-curves down an open green valley between
+forest edges into blue haze and far ridges. From the rider's view: the long grass at the edge, the
+slope falling away to one side and the far ridges in haze are there; the pines near the camera were,
+until they were taken out (Pop-in); the trail is seen
 below as a pale thread winding across a green valley: the leg below crossing the slope on the
 right-hand side of the shot on the second leg, and from the brow and the first legs the valley trail 160 to 540 m off, about 2 px
 wide (vista 2 from its first leg shows it best: a pale thread winding down the middle of the valley). **What is missing**: the legs just below

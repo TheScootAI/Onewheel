@@ -541,7 +541,7 @@ Must not break: only pictures, checkpoints and segments import burnplan.js; its 
 Details: `docs/features/burnt-forest.md`.
 
 ### Vistas
-(the owner, with a photo: "I want to make a spot like this.  Where you can see the trail curving way off into the distance.  Would we need a bit less trees and such to increase the draw distance this far?") Every third mountain's way down: no forest over it and the valley, pines, less haze. `world/vistaplan.js`; `tests/vista.test.mjs`.
+(the owner, with a photo: "I want to make a spot like this.  Where you can see the trail curving way off into the distance.  Would we need a bit less trees and such to increase the draw distance this far?") Every third mountain's way down: no forest over it and the valley, less haze. `world/vistaplan.js`; `tests/vista.test.mjs`.
 Must not break: a look only (tested with and without); terrain's signed trail distance (`aLand.w`) keeps the far tread.
 Details: `docs/features/vista.md`.
 
