@@ -12,7 +12,7 @@ import { inBrush } from './brushplan.js';
 import { rockDistance, trailBoulders, trailSplits, trailFords } from './slowplan.js';
 import { trailBermJumps, jumpPoint, BOULDER_AT, BOULDER_L, BOULDER_W, BOULDER_UP, BOULDER_SINK } from './bermjumps.js';
 import { clamp, hash2i, makeRng, smoothstep, CellCache, deepestOverlap } from '../util.js';
-import { shared } from './env.js';
+import { shared, shadowPlan } from './env.js';
 import { patchLeafLighting, PUSH_GLSL } from './trees.js';
 
 const CELL = 12;
@@ -306,7 +306,7 @@ class Layer {
     }
     this.mesh.count = 0;
     this.mesh.frustumCulled = false;
-    this.mesh.castShadow = castShadow;
+    this.mesh.castShadow = false; // (casters are this.shadow, below)
     this.mesh.receiveShadow = true;
     this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.cap = cap;
@@ -316,15 +316,34 @@ class Layer {
     }
     this.n = 0;
     this.nVisible = 0;
-    // Instances are ordered [in view | out of view but casting into it]: the colour pass
-    // draws the first group, the shadow pass both (same scheme as forest.js).
+    // What the sun sees is a second instanced mesh on the same geometry and material (as forest.js
+    // does): the cells whose shadows can land where real shadows are drawn, in view or not. The visible
+    // mesh casts nothing. (It used to cast for every rock, log and stump in view out to 140 m, most of
+    // them throwing shadows nobody sees: 0.27M to 0.38M triangles a frame, a third of the shadow pass.)
+    this.shadow = null;
     if (castShadow) {
-      this.mesh.onBeforeShadow = () => (this.mesh.count = this.n);
-      this.mesh.onAfterShadow = () => (this.mesh.count = this.nVisible);
+      const sm = new THREE.InstancedMesh(geometry, material, cap);
+      sm.count = 0;
+      sm.frustumCulled = false;
+      sm.castShadow = true;
+      sm.receiveShadow = false;
+      sm.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      sm.onBeforeShadow = () => (sm.count = this.ns);
+      sm.onAfterShadow = () => (sm.count = 0);
+      this.shadow = sm;
+      this.ns = 0;
     }
   }
   begin() {
     this.n = this.nVisible = 0;
+    if (this.shadow) this.ns = 0;
+  }
+  /** Append a cell's instances to the shadow casters. */
+  pushShadow(part) {
+    const room = Math.min(part.n, this.cap - this.ns);
+    if (room <= 0) return;
+    this.shadow.instanceMatrix.array.set(room === part.n ? part.mats : part.mats.subarray(0, room * 16), this.ns * 16);
+    this.ns += room;
   }
   /** Everything pushed so far is in view; what follows only casts shadows. */
   endVisible() {
@@ -354,6 +373,15 @@ class Layer {
       a.clearUpdateRanges();
       a.addUpdateRange(0, this.n * a.itemSize);
       a.needsUpdate = true;
+    }
+    if (this.shadow) {
+      const a = this.shadow.instanceMatrix;
+      this.shadow.visible = this.ns > 0;
+      if (this.ns) {
+        a.clearUpdateRanges();
+        a.addUpdateRange(0, this.ns * 16);
+        a.needsUpdate = true;
+      }
     }
   }
 }
@@ -466,6 +494,7 @@ export class GroundCover {
     this.layers.push({ key, layer, reach });
     this.reach = Math.max(this.reach, reach);
     this.group.add(layer.mesh);
+    if (layer.shadow) this.group.add(layer.shadow);
   }
 
   /** Add the scanned props once they have downloaded (see loadProps). */
@@ -843,8 +872,12 @@ export class GroundCover {
     // the camera has turned or travelled that far.
     if (!this._viewMoved(camera, rebuild)) return;
     this.frustum.setFromProjectionMatrix(_pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
-    const shadowReach = this.q.shadowRadius * 1.5 + CELL; // the shadow box is centred half a radius ahead
-
+    // Shadow casters (rocks, stumps, logs): the cells whose props can throw a shadow where real shadows
+    // are drawn, the disc of plan.fade[1] round the camera (beyond it the terrain shows the dapple, env.js),
+    // as forest.js picks its casters: the disc, the cell's own reach, the longest shadow a prop throws
+    // (2.5 m of height at this sun) and the room the camera has before the next rebuild.
+    const plan = this.plan || (this.plan = shadowPlan(this.q));
+    const shadowReach = plan.fade[1] + CULL_MOVE + CELL * 0.71 + Math.min(30, 2.5 / plan.tanElev) + 2;
     for (const l of this.layers) l.layer.begin();
     for (let pass = 0; pass < 2; pass++) {
       for (let dz = -R; dz <= R; dz++) {
@@ -867,7 +900,10 @@ export class GroundCover {
             if (l.layer.ranked) {
               // plants whose own range (RANK_NEAR..1 of the layer's, by rank) is shorter than that cannot show
               if (visible) l.layer.push(part, clamp(1 - (nearest / l.reach - RANK_NEAR) / (1 - RANK_NEAR), 0, 1));
-            } else if (visible || (l.layer.mesh.castShadow && dist < shadowReach)) l.layer.push(part);
+            } else {
+              if (visible) l.layer.push(part);
+              if (l.layer.shadow && dist < shadowReach) l.layer.pushShadow(part);
+            }
           }
         }
       }
