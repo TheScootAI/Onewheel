@@ -19,7 +19,7 @@ button names; no DOM, `tests/padnav.test.mjs`), `src/padui.js` (the focus ring a
 | Next / Back / step tabs | no |
 | Ride / Resume | yes, by accident: A pushed `'start'`, which started the ride from any step; Start resumed when paused |
 | Workshop button and Workshop (swatches, Reset, Back, orbit, zoom) | no way in; once in, Start left it |
-| Riding: sticks, triggers, jump hold / release, pull-back | yes (left stick y speed, right stick x steer, triggers, A or RB) |
+| Riding: sticks, jump hold / release, pull-back | yes (left stick y speed, right stick x steer, A or RB; the triggers are NOT speed since 2026-12-01: "Remove the use of R2 trigger for speed", "and L2") |
 | Redwood speed picker 20 / 15 / 10 / STOP | no (touch or keys 1 2 3 0) |
 | Pause | yes, Start |
 | Reset onto the trail (R) | yes, Y |
@@ -42,7 +42,7 @@ Only the W3C "standard" layout is used (a pad with another `mapping` is ignored;
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Title / pause steps | move the ring (spatial) | press the ringed button (if the ring is hidden, the first press only shows it) | back a step (step 1 while paused: resume) | | Workshop | previous / next step | | | Ride (Resume when paused); on a step without the Ride button, go to step 4 |
 | Workshop | move the ring over Back, Reset, the rail and bumper swatches | pick | back | | | | zoom out / in | look round the board (as dragging) | back |
-| Riding | Redwood: up faster, down slower (STOP, 10, 15, 20; 13 before a pick goes to 15 / 10); Skyline: nothing | jump (hold to preload, let go to jump) | | Redwood: STOP | reset onto the trail | RB jump | brake / accelerate (as before) | steer (x only) | pause |
+| Riding | Redwood: up faster, down slower (STOP, 10, 15, 20; 13 before a pick goes to 15 / 10); Skyline: nothing | jump (hold to preload, let go to jump) | | Redwood: STOP | reset onto the trail | RB jump | (not speed any more; the Workshop's zoom only) | steer (x only) | pause |
 | Ride over (any reason: a nosedive or no health left; six tiles, two buttons) | move the ring between Menu and Ride again | press it | Menu | | | | | | Ride again |
 | Error screen (Try again) | any fresh press of any button reloads (inline script in `index.html`, also from `hud.loadFailed`) |
 

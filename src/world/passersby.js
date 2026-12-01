@@ -69,7 +69,7 @@ const NARROW = 1.4; // m: a lane narrower than this cannot be passed in: wait sh
 export const KINDS = {
   hiker: { weight: 0.3, speed: [1.15, 1.5], group: [1, 3], gap: [1.9, 2.6], modes: ['oncoming', 'ahead'], lane: 1.25, aside: 1.9, latV: 1.1, accel: 1.2, brake: 3, grip: null, label: 'Hiker' },
   biker: { weight: 0.3, speed: [5.5, 8.5], group: [1, 2], gap: [4.5, 6.5], modes: ['oncoming', 'ahead', 'overtake'], lane: 1.35, latV: 2, accel: 1.8, brake: 4, grip: [2.6, 6.2], label: 'Biker' },
-  onewheel: { weight: 0.25, speed: [11.2, 12.4], group: [1, 2], gap: [7, 10], modes: ['oncoming', 'overtake'], lane: 1.4, latV: 2.4, accel: 2.6, brake: 4.5, grip: [2.9, 7.5], label: 'Onewheeler' },
+  onewheel: { weight: 0.25, speed: [11.2, 12.4], group: [1, 2], gap: [7, 10], modes: ['oncoming', 'overtake'], lane: 0.9, clear: 0.95, narrow: 0.5, latV: 2.4, accel: 2.6, brake: 4.5, grip: [2.9, 7.5], label: 'Onewheeler' },
   kids: { weight: 0.15, speed: [3.2, 5.5], group: [3, 5], gap: [1.7, 2.8], modes: ['oncoming', 'ahead', 'overtake'], lane: 1.4, latV: 1.4, accel: 1.5, brake: 3.5, grip: [1.9, 4.5], label: 'Kid' },
   // a park ranger standing by the trail (not from the director: placed in the world, see postAt)
   ranger: { weight: 0, speed: [0, 0], group: [1, 1], gap: [0, 0], modes: ['post'], lane: 2.0, latV: 0.8, accel: 1, brake: 3, grip: null, label: 'Park ranger' }, // (not 'Ranger': that is a rider)
@@ -498,7 +498,7 @@ export class Passersby {
     }
     const n = mode === 'post' ? 1 : opts.count ?? Math.round(this._pick([K.group[0] - 0.49, K.group[1] + 0.49]));
     const side = post ? post.side : (mode === 'ahead' ? -1 : 1) * pdir; // the player's left (+x heading +s), or right for a group being caught
-    const lane = post ? Math.abs(post.d) : mode === 'post' ? (POST_LANE[0] + POST_LANE[1]) / 2 : mode === 'overtake' ? Math.max(K.lane, 1.9) : K.lane; // (an overtaker goes round the player: wide enough to clear them)
+    const lane = post ? Math.abs(post.d) : mode === 'post' ? (POST_LANE[0] + POST_LANE[1]) / 2 : mode === 'overtake' ? (kind === 'onewheel' ? 1.0 : Math.max(K.lane, 1.9)) : K.lane; // (an overtaker goes round the player: wide enough to clear them)
     const speak = opts.speak ?? this.srng() < PASSER_SPEAK_CHANCE;
     const e = { id: NEXT_ID++, speak, forced: opts.speak === true, spoken: false, kind, mode, side, pdir, lane, post, truck: null, members: [] };
     const v0 = mode === 'post' ? 0 : this._pick(K.speed);
@@ -671,7 +671,7 @@ export class Passersby {
     const best = a.best;
     let target = Number.isNaN(best) ? a.d : best;
     // too narrow to pass someone ahead (a bridge deck): wait short of it while a rider is near
-    const narrow = !(Math.abs(target) >= NARROW) && nearest < 70 && !onBridge(a.s, 0.5);
+    const narrow = !(Math.abs(target) >= (K.narrow ?? NARROW)) && nearest < 70 && !onBridge(a.s, 0.5);
     if (Number.isNaN(best) || narrow) want = 0;
     if (a.state === 'hold' && !narrow && !Number.isNaN(best)) a.state = 'go';
     if (narrow && a.state === 'go') a.state = 'hold';
@@ -687,7 +687,7 @@ export class Passersby {
     // brake for anyone in our way just ahead whom we cannot get round in time
     for (let i = 0; i < obs.length; i += 4) {
       const ahead = obs[i] * a.dir;
-      if (ahead > 0 && ahead < 2 + a.v * 0.9 && Math.abs(target - obs[i + 1]) < CLEAR && Math.abs(a.d - obs[i + 1]) < CLEAR) want = 0;
+      if (ahead > 0 && ahead < 2 + a.v * 0.9 && Math.abs(target - obs[i + 1]) < (K.clear ?? CLEAR) && Math.abs(a.d - obs[i + 1]) < (K.clear ?? CLEAR)) want = 0;
     }
     const dd = clamp(target - a.d, -K.latV * dt, K.latV * dt);
     a.d += dd;
@@ -786,6 +786,7 @@ export class Passersby {
   /** The free d nearest `pref` for agent a, given who it is meeting (obs); NaN if there is none. */
   _solve(a, pref, obs) {
     const e = a.enc;
+    const clr = KINDS[a.kind].clear ?? CLEAR; // (a onewheeler passes on the tread: the owner)
     const look = trailAhead(a.s, a.dir * Math.min(8, 2 + a.v * 1.2)); // where we will be in a moment (time to move across)
     const mid = trailAhead(a.s, a.dir * Math.min(4, 1 + a.v * 0.6));
     let nc = 0;
@@ -793,8 +794,8 @@ export class Passersby {
     for (const m of [0.6, 1.0, 1.4, 1.8, 2.4, 3.0, 3.6]) _cand[nc++] = e.side * m;
     for (let i = 0; i < obs.length; i += 4) {
       if (!this._meets(obs, i) || nc > 60) continue;
-      _cand[nc++] = obs[i + 1] + CLEAR + 0.05;
-      _cand[nc++] = obs[i + 1] - CLEAR - 0.05;
+      _cand[nc++] = obs[i + 1] + clr + 0.05;
+      _cand[nc++] = obs[i + 1] - clr - 0.05;
     }
     // score the ones nobody is in the way of, then take the best that is free ground
     let n = 0;
@@ -802,7 +803,7 @@ export class Passersby {
       const d = _cand[c];
       if (Math.abs(d) > LANE_MAX) continue;
       let blocked = false;
-      for (let i = 0; i < obs.length && !blocked; i += 4) if (this._meets(obs, i) && Math.abs(d - obs[i + 1]) < CLEAR) blocked = true;
+      for (let i = 0; i < obs.length && !blocked; i += 4) if (this._meets(obs, i) && Math.abs(d - obs[i + 1]) < clr) blocked = true;
       if (blocked) continue;
       _cand[n] = d;
       _score[n++] = Math.abs(d - pref) + (Math.sign(d) !== Math.sign(e.side) ? 2.5 : 0) + 0.25 * Math.abs(d - a.d);

@@ -258,11 +258,10 @@ export class Input {
       const [lx, ly] = radial(gp.axes[0] || 0, gp.axes[1] || 0);
       const [rx, ry] = radial(gp.axes[2] || 0, gp.axes[3] || 0);
       this._sticks(-ly, rx, o);
-      // triggers as throttle / brake too
+      // the triggers are not speed (the owner: "Remove the use of R2 trigger for speed", "and L2"): the stick only
       const trig = (j) => (gp.buttons[j] && gp.buttons[j].value > TRIGGER_DZ ? gp.buttons[j].value : 0);
       const lt = trig(6);
       const rt = trig(7);
-      o.thr += rt - lt;
       const pressed = (j) => !!(gp.buttons[j] && gp.buttons[j].pressed);
       jump = jump || pressed(0) || pressed(5); // A (cross) or the right bumper
       BUTTONS.forEach((name, j) => {

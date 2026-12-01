@@ -508,3 +508,8 @@ Measured (autopilot holding a speed, z 0 to 31200, `sim.obstacles` on, `/tmp` sc
 
 The held-full-stick rider (tests): falls 1.2 to 2.3 s after the hit; shown roll under 15 degrees at the throw.
 Pinned by `tests/jump.test.mjs` ("the speed wobble starts over 18 mph", "the wobble is only a little"). Not felt on a phone.
+
+
+## Calmer wobble (2026-12-01)
+
+The owner: "it is too wobbly just for hitting pushback.  I am on smooth ground.  Should only happen when I am go over rocks, logs, etc.."; then "the wobble is to fast back and forth.  It is like a spaz". Root mats (flat bark, 6 to 10 cm) no longer start a speed wobble (`SW_MIN_ROOT` 0.2) and a rock must be 13 cm (`SW_MIN_H` 0.13, was 10); the wobble swings slowly, `SW_HZ` 2.2 (was 5), with `SW_YAW` 0.66 so the heading swing stays small.

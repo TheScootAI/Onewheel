@@ -188,7 +188,7 @@ test('force() puts an encounter where it was asked, in its lane', () => {
   assert.equal(e.members.length, 2);
   for (const a of e.members) {
     assert.equal(a.dir, -1);
-    assert.ok(a.d > 1.0 && a.d < 2.3, `lane ${a.d}`);
+    assert.ok(a.d > 0.3 && a.d < 1.0, `lane ${a.d}`); // (a onewheeler rides ON the tread, 0.8 m half width: the owner)
   }
 });
 

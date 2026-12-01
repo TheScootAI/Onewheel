@@ -236,6 +236,20 @@ test('a stick resting off centre (drift up to 0.12 both ways) does nothing; the 
   input.poll();
 });
 
+test('the triggers are not speed: R2 or L2 held all the way down leave the throttle at 0 (the owner)', () => {
+  const { input } = makeInput();
+  for (const j of [6, 7]) {
+    const p = full();
+    p.buttons[j].value = 1;
+    p.buttons[j].pressed = true;
+    pads = [p];
+    input.poll();
+    assert.equal(input.thr, 0, `trigger ${j}`);
+  }
+  pads = [];
+  input.poll();
+});
+
 test('a pad arriving, its presses as actions, a held button at arrival is no press', () => {
   const { input } = makeInput();
   pads = [];
