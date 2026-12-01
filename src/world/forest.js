@@ -9,7 +9,8 @@ import { hillBare, hillTreesIn, groundHeight, nearestTrail, trailX, trailDX, bio
 import { skillDistance } from './skillplan.js';
 import { brushZone, brushStrength, inBrush, BRUSH_EDGE, BRUSH_WIDTH } from './brushplan.js';
 import { inSlow, rockDistance } from './slowplan.js';
-import { hash2i, makeRng, clamp, CellCache, deepestOverlap, castsInto } from '../util.js';
+import { burnAt } from './burnplan.js';
+import { hash2i, makeRng, clamp, smoothstep, CellCache, deepestOverlap, castsInto } from '../util.js';
 import { shared, COLORS, SUN_INTENSITY, HEMI_INTENSITY, shadowPlan } from './env.js';
 import { SWAY_GLSL, LEAF_LIGHT_GLSL, LOD_FADE_GLSL, UNPREMULTIPLY_GLSL } from './trees.js';
 
@@ -140,7 +141,7 @@ export class Forest {
         leaves.instanceColor.setUsage(THREE.DynamicDrawUsage);
         leaves.instanceMatrix = bark.instanceMatrix; // one buffer, uploaded once, for both
         bark.receiveShadow = leaves.receiveShadow = true;
-        return { bark, leaves, cap, n: 0 };
+        return { bark, leaves, cap, n: 0, green: 0, later: [] }; // (green, later: a burnt forest's charred trees, _instance)
       });
       // What the sun sees: every tree whose shadow can reach the shadowed disc round the
       // camera, in view or not (see update), as thinned foliage on the mid-LOD trunk. It has no instances in the
@@ -152,10 +153,10 @@ export class Forest {
         leaves.instanceMatrix = bark.instanceMatrix;
         bark.customDepthMaterial = p.barkDepth;
         leaves.customDepthMaterial = p.leafDepth;
-        const sm = { bark, leaves, cap, n: 0 };
+        const sm = { bark, leaves, cap, n: 0, green: 0, later: [] };
         for (const m of [bark, leaves]) {
           m.castShadow = true;
-          m.onBeforeShadow = () => (m.count = sm.n);
+          m.onBeforeShadow = () => (m.count = m === leaves ? sm.green : sm.n); // (charred trees, last in the buffer, have no leaves)
           m.onAfterShadow = () => (m.count = 0);
         }
         p.shadow = sm;
@@ -169,7 +170,8 @@ export class Forest {
   // --- impostor atlas ---------------------------------------------------------------
   _bakeImpostors(renderer) {
     const rows = Math.ceil(this.protos.length / ATLAS_COLS);
-    const rt = new THREE.WebGLRenderTarget(TILE_W * ATLAS_COLS, TILE_H * rows, {
+    // and a row of half-size tiles below them: each prototype charred (a burnt forest, burnplan.js), bark only
+    const rt = new THREE.WebGLRenderTarget(TILE_W * ATLAS_COLS, TILE_H * rows + (TILE_H / 2) * Math.ceil(this.protos.length / (ATLAS_COLS * 2)), {
       type: THREE.UnsignedByteType,
       colorSpace: THREE.SRGBColorSpace,
       generateMipmaps: true,
@@ -191,9 +193,34 @@ export class Forest {
     const cam = new THREE.OrthographicCamera();
     const bakeScene = new THREE.Scene();
     this.tileInfo = [];
-    this.protos.forEach((p, i) => {
+    [...this.protos, ...this.protos.map((p) => ({ ...p, charred: true }))].forEach((p, i) => {
       const w = Math.max(p.crownRadius * 2.15, p.trunkRadius * 4);
       const h = p.height * 1.04;
+      if (p.charred) {
+        // (its mid LOD's bark, as the trees nearer than the impostors show it; charcoal as trees.js draws it)
+        const char = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.042, 0.038, 0.034) });
+        const a = new THREE.Mesh(p.bark[1], char);
+        bakeScene.add(a);
+        Object.assign(cam, { left: -w / 2, right: w / 2, bottom: -h * 0.01, top: h * 0.99, near: 0.1, far: 200 });
+        cam.position.set(0, 0, 100);
+        cam.lookAt(0, 0, 0);
+        cam.updateProjectionMatrix();
+        cam.updateMatrixWorld();
+        const j = i - this.protos.length;
+        const tw = TILE_W / 2;
+        const th = TILE_H / 2;
+        const x = (j % (ATLAS_COLS * 2)) * tw;
+        const y = rows * TILE_H + Math.floor(j / (ATLAS_COLS * 2)) * th;
+        rt.viewport.set(x + 1, y + 1, tw - 2, th - 2);
+        rt.scissor.copy(rt.viewport);
+        rt.scissorTest = true;
+        renderer.setRenderTarget(rt);
+        renderer.render(bakeScene, cam);
+        bakeScene.remove(a);
+        char.dispose();
+        this.tileInfo.push({ w, h, u0: (x + 1) / rt.width, v0: (y + 1) / rt.height, du: (tw - 2) / rt.width, dv: (th - 2) / rt.height });
+        return;
+      }
       const leafMat = new THREE.MeshBasicMaterial({ map: p.leafMat.map, alphaTest: 0.35, side: THREE.DoubleSide, vertexColors: true });
       leafMat.onBeforeCompile = (s) => {
         s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>\n${UNPREMULTIPLY_GLSL}`);
@@ -245,12 +272,13 @@ export class Forest {
     geo.instanceCount = 0;
     this.impCap = cap;
 
-    const n = this.protos.length;
+    const n = this.tileInfo.length; // every prototype, then every prototype charred
     const tiles = [];
     const sizes = [];
     this.tileInfo.forEach((t, i) => {
+      const p = this.protos[i % this.protos.length];
       tiles.push(new THREE.Vector4(t.u0, t.v0, t.du, t.dv));
-      sizes.push(new THREE.Vector4(t.w, t.h, this.protos[i].lod1 - this.q.lodBand, this.protos[i].kind === 'conifer' ? 0.3 : 0.5));
+      sizes.push(new THREE.Vector4(t.w, t.h, p.lod1 - this.q.lodBand, p.kind === 'conifer' ? 0.3 : 0.5));
     });
     // The impostor is lit, shaded and fogged with the same shared GLSL as the meshes it
     // replaces (fog chunks from env.js, leaf lighting / sway / LOD fade from trees.js).
@@ -393,8 +421,16 @@ export class Forest {
       const hue = rng();
       // thinner away from the trail (after every draw from rng, so the trees that stay are the same trees)
       if (this.thin && ad > THIN[0][0] && hash2i(Math.floor(x * 16), Math.floor(z * 16), 6113) / 4294967296 > thinKeep(ad)) return;
+      // a burnt forest (burnplan.js): the undergrowth is gone, the trees stand charred (by a hash of where they stand, after every draw from rng)
+      let burnt = false;
+      const burn = burnAt(x, z);
+      if (burn > 0) {
+        const u = hash2i(Math.floor(x * 16), Math.floor(z * 16), 7717) / 4294967296;
+        if (understory && u < burn) return;
+        burnt = !understory && u < smoothstep(0.1, 0.8, burn);
+      }
       const y = groundHeight(x, z) - 0.12 * scale;
-      trees.push({ x, y, z, rot, scale, pi, tint, hue });
+      trees.push({ x, y, z, rot, scale, pi, tint, hue, burnt });
     };
 
     const G1 = 6; // canopy trees: jittered 6x6 grid
@@ -418,6 +454,7 @@ export class Forest {
       cols: new Float32Array(n * 3),
       imp: new Float32Array(n * IMP_STRIDE),
       pi: new Uint8Array(n),
+      burnt: null, // 1 for a charred tree (bark only, drawn after the living ones: update)
       xs: new Float32Array(n),
       zs: new Float32Array(n),
       solids: null, // trunks as [x, z, r] triples; shrubs are soft
@@ -443,8 +480,9 @@ export class Forest {
       c.r *= 0.9 + t.hue * 0.3;
       c.b *= 0.85 + (1 - t.hue) * 0.3;
       c.toArray(cell.cols, i * 3);
-      cell.imp.set([t.x, t.y, t.z, t.scale, t.pi, t.tint * (0.9 + t.hue * 0.2)], i * IMP_STRIDE);
+      cell.imp.set([t.x, t.y, t.z, t.scale, t.burnt ? this.protos.length + t.pi : t.pi, t.tint * (0.9 + t.hue * 0.2)], i * IMP_STRIDE); // (a charred tree's impostor: its prototype's burnt tile)
       cell.pi[i] = t.pi;
+      if (t.burnt) (cell.burnt || (cell.burnt = new Uint8Array(n)))[i] = 1;
       cell.xs[i] = t.x;
       cell.zs[i] = t.z;
       if (p.kind !== 'bush') solids.push(t.x, t.z, p.trunkRadius * t.scale);
@@ -497,6 +535,13 @@ export class Forest {
     }
   }
 
+  /** The charred trees (burnplan.js, held back by _instance) go after the living ones: the leaves draw only the first `green`, the bark all, charcoal from uBurnFrom (trees.js). */
+  _charred(lm) {
+    lm.green = lm.n;
+    const L = lm.later;
+    for (let k = 0; k < L.length; k += 2) this._copy(lm, L[k], L[k + 1]);
+  }
+
   /** Copy tree i of a cell into the next free instance slot of an LOD mesh pair. */
   /**
    * Has the camera turned (any axis, roll included), zoomed or travelled past the culling
@@ -513,6 +558,11 @@ export class Forest {
   }
 
   _instance(lm, cell, i) {
+    if (cell.burnt && cell.burnt[i]) lm.later.push(cell, i); // (a charred tree: after the living ones, _charred)
+    else this._copy(lm, cell, i);
+  }
+
+  _copy(lm, cell, i) {
     if (lm.n >= lm.cap) return;
     const mats = lm.bark.instanceMatrix.array;
     const o = lm.n * 16;
@@ -548,7 +598,7 @@ export class Forest {
     this.cells.tick++;
     const far = q.treeRange;
     const protos = this.protos;
-    for (const p of protos) p.meshes[0].n = p.meshes[1].n = p.shadow.n = 0;
+    for (const p of protos) for (const lm of [p.meshes[0], p.meshes[1], p.shadow]) lm.n = lm.later.length = 0;
     let ni = 0;
     const imp = this.impData;
     const impCap = this.impCap;
@@ -645,20 +695,23 @@ export class Forest {
       a.needsUpdate = true;
     };
     for (const p of protos) {
+      for (const lm of [p.meshes[0], p.meshes[1], p.shadow]) this._charred(lm);
       for (let l = 0; l < 2; l++) {
         const lm = p.meshes[l];
-        lm.bark.count = lm.leaves.count = lm.n;
-        lm.bark.visible = lm.leaves.visible = lm.n > 0;
-        if (lm.n) {
-          upload(lm.bark.instanceMatrix, lm.n);
-          upload(lm.leaves.instanceColor, lm.n);
-        }
+        lm.bark.count = lm.n;
+        lm.leaves.count = lm.green;
+        lm.bark.visible = lm.n > 0;
+        lm.leaves.visible = lm.green > 0;
+        (l === 0 ? p.barkMat0 : p.barkMat).userData.burnFrom.value = lm.green;
+        if (lm.n) upload(lm.bark.instanceMatrix, lm.n);
+        if (lm.green) upload(lm.leaves.instanceColor, lm.green);
         if (l === 0) stats.lod0 += lm.n;
         else stats.lod1 += lm.n;
       }
       const sm = p.shadow;
       stats.shadow += sm.n;
-      sm.bark.visible = sm.leaves.visible = sm.n > 0;
+      sm.bark.visible = sm.n > 0;
+      sm.leaves.visible = sm.green > 0;
       if (sm.n) upload(sm.bark.instanceMatrix, sm.n);
     }
     this.impMesh.geometry.instanceCount = ni;
