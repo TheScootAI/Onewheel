@@ -836,7 +836,9 @@ async function boot() {
     document.body.classList.add('riding'); // shows the touch jump button
     adaptive.hold(3); // the first seconds stutter while things arrive and shaders warm up
     hud.showMenu(false);
-    sound.start();
+    sound.start(); // (un-mutes; inside a tap it also resumes a held-back context, from a controller it may not)
+    soundWait = 0;
+    soundHinted = false; // ("No sound yet": once per ride or Resume, not once per page)
     canvas.focus();
   }
   function pause() {
@@ -1433,11 +1435,15 @@ async function boot() {
     present(simDt, restream); // (a changed view offset culls afresh: the culled sets only watch the camera move and turn)
     restream = false;
     if (state !== 'menu') sound.update(sim, simDt); // (the context may be awake in the menu already: the idling backdrop board stays silent)
-    // sound the browser is still holding back (a ride begun by a controller button, no tap yet): say so once
-    if (state === 'riding' && sound.ctx && sound.ctx.state !== 'running' && !sound.paused) {
-      if ((soundWait += simDt) > 2 && !soundHinted) {
+    // sound the browser is still holding back (a ride begun by a controller button, no tap yet): ask it
+    // again every second (no gesture: it may say no) and say so once per ride; the next tap anywhere wakes it
+    if (state === 'riding' && sound.ctx && !sound.running && !sound.paused) {
+      const before = soundWait;
+      soundWait += dt;
+      if (Math.floor(soundWait) > Math.floor(before)) sound.wake();
+      if (soundWait > 1 && !soundHinted) {
         soundHinted = true;
-        hud.toast('No sound yet: tap the screen or press a key once', 3600);
+        hud.toast('No sound yet: tap the screen once for sound', 4000);
       }
     } else soundWait = 0;
     siren();

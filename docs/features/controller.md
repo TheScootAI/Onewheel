@@ -78,6 +78,7 @@ line (`.mtail`; under 560 px wide the build id hides to make room); on Ride over
   with any button, then Start, Start; or A on the ringed Ride).
 - Every pad press also calls `sound.unlock()`: whether a gamepad press counts as a user gesture for
   Web Audio (and for the Full screen button pressed by A) varies by browser and is unverified.
+  So the pause never suspends the audio context (a muted gain): Resume or Ride by pad needs no gesture once sound has run (`sound.md`).
 - `Input.pad` is the pad listened to: the current one while nobody uses another, else the first
   in use (a button down or a stick past 0.5). It is re-read by index every poll.
 - The pad listened to disappears (null slot or `connected` false): `'padlost'` once; riding, the

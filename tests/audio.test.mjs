@@ -1,0 +1,180 @@
+// src/audio.js against a fake AudioContext that behaves like the strictest phone browser: resume()
+// only works inside a gesture. What must hold (the owner: "when i start a ride the sound is gone
+// until i touch the screen again"): once sound runs, a pause and a Resume or Ride pressed on a
+// controller (no gesture) leave it running; the pause is a muted gain, never ctx.suspend(); one
+// context for the whole visit and its looping sources started once; a tap on the paused menu wakes a
+// context iOS has parked ('interrupted'); and a parked context is asked again on its statechange.
+// (This pins the code's behaviour under that assumption; how a real iPhone behaves is untestable here.)
+
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+let gesture = false; // inside a tap?
+const made = [];
+
+function param(v = 0) {
+  return {
+    value: v,
+    setTargetAtTime(x) {
+      this.value = x; // (the target is what matters here)
+    },
+    setValueAtTime(x) {
+      this.value = x;
+    },
+    linearRampToValueAtTime(x) {
+      this.value = x;
+    },
+    cancelScheduledValues() {},
+  };
+}
+function node(kind) {
+  const n = {
+    kind,
+    started: 0,
+    connect: (to) => to,
+    start() {
+      n.started++;
+    },
+    stop() {},
+  };
+  for (const p of ['gain', 'frequency', 'Q', 'detune', 'playbackRate', 'pan']) n[p] = param(1);
+  return n;
+}
+class FakeContext {
+  constructor() {
+    this.state = 'suspended';
+    this.sampleRate = 8000;
+    this.currentTime = 0;
+    this.destination = node('destination');
+    this.nodes = [];
+    this.suspends = 0;
+    made.push(this);
+  }
+  _set(s) {
+    if (this.state === s) return;
+    this.state = s;
+    if (this.onstatechange) this.onstatechange();
+  }
+  resume() {
+    if (gesture) this._set('running');
+    return Promise.resolve();
+  }
+  suspend() {
+    this.suspends++;
+    this._set('suspended');
+    return Promise.resolve();
+  }
+  _n(kind) {
+    const n = node(kind);
+    this.nodes.push(n);
+    return n;
+  }
+  createGain() {
+    return this._n('gain');
+  }
+  createDynamicsCompressor() {
+    return this._n('comp');
+  }
+  createBiquadFilter() {
+    return this._n('filter');
+  }
+  createWaveShaper() {
+    return this._n('shaper');
+  }
+  createOscillator() {
+    return this._n('osc');
+  }
+  createBufferSource() {
+    return this._n('source');
+  }
+  createStereoPanner() {
+    return this._n('panner');
+  }
+  createBuffer(ch, len) {
+    const data = Array.from({ length: ch }, () => new Float32Array(len));
+    return { duration: len / this.sampleRate, getChannelData: (i) => data[i] };
+  }
+  decodeAudioData() {}
+}
+globalThis.window = { AudioContext: FakeContext, addEventListener() {} };
+
+const { Sound } = await import('../src/audio.js');
+
+function tap(fn) {
+  gesture = true;
+  try {
+    fn();
+  } finally {
+    gesture = false;
+  }
+}
+
+test('a pause and a controller Resume keep sound running, muted in between', () => {
+  const s = new Sound();
+  tap(() => s.start()); // the launch tap
+  const ctx = s.ctx;
+  assert.equal(ctx.state, 'running');
+  const loops = ctx.nodes.filter((n) => n.kind === 'source' || n.kind === 'osc').map((n) => n.started);
+  assert.ok(loops.length > 0 && loops.every((k) => k === 1), 'every looping source started once');
+
+  s.setPaused(true); // P, or the pad's Start
+  assert.equal(ctx.suspends, 0, 'the pause never suspends the context');
+  assert.equal(ctx.state, 'running');
+  assert.equal(s.mute.gain.value, 0, 'the pause mutes');
+
+  s.start(); // Resume or Ride by controller: no gesture
+  assert.equal(s.ctx, ctx, 'one context for the visit');
+  assert.equal(ctx.state, 'running', 'sound is still there after a controller start');
+  assert.equal(s.mute.gain.value, 1, 'un-muted');
+  assert.equal(s.paused, false);
+});
+
+test('the Ride over screen then the menu then Ride by controller: still running', () => {
+  const s = new Sound();
+  tap(() => s.start());
+  s.setPaused(true); // freshRide(false): the title screen
+  s.start();
+  assert.equal(s.ctx.state, 'running');
+  assert.equal(s.ctx.suspends, 0);
+});
+
+test('a tap on the paused menu wakes a context iOS parked', () => {
+  const s = new Sound();
+  tap(() => s.start());
+  s.setPaused(true);
+  s.ctx._set('interrupted'); // a call, the page hidden: iOS parks it
+  assert.equal(s.ctx.state, 'interrupted', 'no gesture: the retry is refused');
+  tap(() => s.unlock()); // any tap on the pause menu (main.js's capture listener)
+  assert.equal(s.ctx.state, 'running', 'unlock works while paused');
+  s.start();
+  assert.equal(s.ctx.state, 'running');
+  assert.equal(s.mute.gain.value, 1);
+});
+
+test('a parked context is asked again on its statechange, and wake() alone never throws', () => {
+  const s = new Sound();
+  tap(() => s.start());
+  let asked = 0;
+  const resume = s.ctx.resume.bind(s.ctx);
+  s.ctx.resume = () => {
+    asked++;
+    return resume();
+  };
+  s.ctx._set('interrupted');
+  assert.ok(asked >= 1, 'statechange asks to resume');
+  clearTimeout(s.wakeTimer);
+  s.ctx.resume = () => {
+    throw new Error('NotAllowedError');
+  };
+  assert.doesNotThrow(() => s.wake());
+});
+
+test('a context built outside a gesture (a controller dismissed the launch screen) runs on the first tap', () => {
+  const s = new Sound();
+  s.start(); // no gesture
+  assert.equal(s.ctx.state, 'suspended');
+  assert.equal(s.running, false);
+  tap(() => s.unlock());
+  assert.equal(s.running, true);
+  assert.equal(made.filter((c) => c === s.ctx).length, 1);
+});

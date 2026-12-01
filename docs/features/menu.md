@@ -118,3 +118,5 @@ The owner: "do you do lower triangle trees and such in the distance to make the 
 
 
 Ultra Lite was REMOVED the same day (the owner: "ultra lite is still unplayable.  So no need for it."): the preset, its Detail button and the tighter button padding are gone; the labels are Low, Medium, High, Ultra again.
+
+**Pause** (moved from CLAUDE.md): `pause()` shows the title screen on its last step with Resume everywhere.
