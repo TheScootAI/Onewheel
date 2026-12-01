@@ -235,21 +235,26 @@ forest and stream views 0.9 to 2.5 (luminance within 1 of 255); the meadow 2.7 (
 treeline from 6 m up 2.6 at sunset (114.9 -> 117.1: its left-hand horizon has fewer trees); the lookout
 3.1 by day; into the sun in the forest 5.2 by day and 6.5 at sunset (71 -> 75: more sun between the
 trunks off the trail); the great lake's far shore and the wooded approach to the first grand hill's lip (added for the thinning; the open face itself was not shot)
-0.7 to 2.5, nothing missing. Low at z 120 and 496: 0.2 to 1.8. The adapt ladder's rungs 1 to 8 (blur,
+0.7 to 2.5, nothing missing. Low at z 120 and 496: 0.2 to 1.8. The four places from the riding chase camera (3 s at 7 m/s, two friends ahead, the view `docs/rules.md` asks for), day and sunset, side by side: the same pictures, the pale tread reading at a glance in all eight (a riding run is not repeatable, so not diffed). The adapt ladder's rungs 1 to 8 (blur,
 85% and 70% resolution, shafts, bloom and MSAA off) and Medium (MSAA 2) were drawn with the new post
 chain: no console errors, nothing black.
 
 ## Pop-in
 
-| run | before | after | where it changed |
+| run | before | after | after, `?thin=0` |
 | --- | --- | --- | --- |
-| High, sunset | 94 | 65 | forest stage 74 -> 46 (fewer far casters thinning, fewer trees at the LOD bands) |
-| High, day | 62 | 70 | forest stage 58 -> 66 (LOD swaps; another set of trees stands in the bands; worst single event 1463 -> 1262 px) |
-| Low, sunset | 327 | 131 | shadow box 146 -> 101, forest 173 -> 22 (worst event 9199 -> 2021 px) |
+| High, sunset | 94 | 65 | |
+| High, day | 62 | 70 | 40 |
+| Low, sunset | 327 | 131 | |
+| Low, day | 108, 147 | 168, 148 | 28 |
 
-(changed pixels per metre ridden, `tools/popmeter.cjs`, z 663 to 731, 12 s; Low by day was not run.
-High by day is a little up, within what a different set of trees in the bands can do; no new kind of
-pop and no stage other than the forest's moved.)
+(changed pixels per metre ridden, `tools/popmeter.cjs`, z 663 to 731, 12 s.) **The meter's own spread is
+large**: the same baseline build measured 108 and 147 on Low by day, the difference one forest event at
+z 719.7 (a tree crossing the LOD band) of 4,600 px in one run and 10,500 in the other; with the trees
+unchanged (`?thin=0`) the after build measured 28 and 40. So High by day 62 -> 70 and Low by day are
+within that spread; at sunset, where the long shadows made most of the pop, both presets went down
+(High 94 -> 65: the forest stage 74 -> 46; Low 327 -> 131: shadow box 146 -> 101, forest 173 -> 22). No
+new kind of pop, and no stage but the forest's and the shadow box's moved.
 
 ## Other checks
 

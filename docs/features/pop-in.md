@@ -134,12 +134,17 @@ real shadows (`shadowPlan().fade[1]` round the camera, plus the cell, 2.5 m of p
 slope, and `CULL_MOVE`); before, every one in view out to 140 m was drawn into the shadow map. The set
 changes beyond where its shadows could show, so it adds no pop. The forest is also thinned beyond 22 m
 from the trail (`forest.js` `THIN`). Popmeter, z 663 to 731, before (`ecddb61`) -> after:
-| run | before | after | where it changed |
+| run | before | after | after, `?thin=0` |
 | --- | --- | --- | --- |
-| High, sunset | 94 | 65 | forest stage 74 -> 46 (fewer far casters thinning, fewer trees at the LOD bands) |
-| High, day | 62 | 70 | forest stage 58 -> 66 (LOD swaps; another set of trees stands in the bands; worst single event 1463 -> 1262 px) |
-| Low, sunset | 327 | 131 | shadow box 146 -> 101, forest 173 -> 22 (worst event 9199 -> 2021 px) |
+| High, sunset | 94 | 65 | |
+| High, day | 62 | 70 | 40 |
+| Low, sunset | 327 | 131 | |
+| Low, day | 108, 147 | 168, 148 | 28 |
 
-(changed pixels per metre ridden, `tools/popmeter.cjs`, z 663 to 731, 12 s; Low by day was not run.
-High by day is a little up, within what a different set of trees in the bands can do; no new kind of
-pop and no stage other than the forest's moved.)
+(changed pixels per metre ridden, `tools/popmeter.cjs`, z 663 to 731, 12 s.) **The meter's own spread is
+large**: the same baseline build measured 108 and 147 on Low by day, the difference one forest event at
+z 719.7 (a tree crossing the LOD band) of 4,600 px in one run and 10,500 in the other; with the trees
+unchanged (`?thin=0`) the after build measured 28 and 40. So High by day 62 -> 70 and Low by day are
+within that spread; at sunset, where the long shadows made most of the pop, both presets went down
+(High 94 -> 65: the forest stage 74 -> 46; Low 327 -> 131: shadow box 146 -> 101, forest 173 -> 22). No
+new kind of pop, and no stage but the forest's and the shadow box's moved.

@@ -327,4 +327,5 @@ the board 7k; the ground cover's rocks, stumps and logs were 0.27M (meadow) and 
 0.64 ms, ground cover 0.46 to 0.64 ms (cell generation the most of it; worst frame 20 -> 11 ms after
 the one-a-frame budget), terrain tiles 0.35 to 0.44 ms, forest 0.05 to 0.07 ms.
 Pop-in (`tools/popmeter.cjs`, z 663 to 731, changed px per metre ridden): High sunset 94 -> 65, High day
-62 -> 70, Low sunset 327 -> 131; Low by day not run (`docs/features/pop-in.md`).
+62 -> 70 (40 with `?thin=0`), Low sunset 327 -> 131, Low day 108 and 147 -> 168 and 148 (two runs each; the
+meter's spread is one LOD event of 4,600 to 10,500 px; `docs/features/pop-in.md`).
