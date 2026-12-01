@@ -294,7 +294,8 @@ They talk, in Onewheel lingo: a "Yard sale!" or "Snail bail!" when you come off,
 big air, "Nice bonk!", a warning when you are deep in pushback. Everybody yelps when they crash, and
 you get a "hup!" or a "woohoo!" of your own even riding solo. It stays sparse so the trail is still
 what you hear. Rootbeer has a catch phrase: "I am Rootbeer... Rootbeer Float. Get it?" (as your rider
-a few seconds after you get going and every six to ten minutes; as a friend when he first catches up).
+a few seconds after you get going and every six to ten minutes; as a friend when he first catches up). As your rider he also sings a made-up song about the rut
+once in each rut section.
 
 ## How it works
 

@@ -152,6 +152,17 @@ for (const [name, sig] of Object.entries(SIGNATURE)) {
   SCRIPTS[name].keep = { [SCRIPTS[name].lines.length]: sig.keep };
   SCRIPTS[name].lines.push(sig.line);
 }
+// Rootbeer's rut song (the owner: "Rootbeer is also known for singing a song in the ruts.  I forget how it
+// goes but it is something about the rut itself."): one more line after the catch phrase (take
+// rootbeer.4.mp3, a sung eleven_v4 take). `keep` is the longest pause kept inside it (the song breathes).
+export const SONGS = {
+  rootbeer: { event: 'rutsong', line: "Rut, rut, rutting down the trail! I'm in a rut and I love it! Rootbeer, Rootbeer Float, in the rut!", keep: 0.6 },
+};
+for (const [name, song] of Object.entries(SONGS)) {
+  SCRIPTS[name].events = [...SCRIPTS[name].events, song.event];
+  SCRIPTS[name].keep = { ...SCRIPTS[name].keep, [SCRIPTS[name].lines.length]: song.keep };
+  SCRIPTS[name].lines.push(song.line);
+}
 SCRIPTS.parkranger = { style: 'stern American park ranger shouting at a rider, firm, not cruel (ElevenLabs "Declan Sage", eleven_v4)', lines: SHOUTS.ranger };
 SCRIPTS.karen = { style: 'shrill indignant entitled hiker, comedic, over the top (ElevenLabs "Jen Frankie - Entitled & Spoiled", eleven_v4)', lines: SHOUTS.karen };
 const PASSER_STYLE = {
@@ -169,12 +180,12 @@ for (const [id, kind] of Object.entries(PASSERS)) SCRIPTS[id] = { style: `${PASS
 // files mannequin.*) and the Mannequin the skater's (take files trooper.*).
 const TAKES = { trooper: 'mannequin', mannequin: 'trooper' };
 
-const SR = 44100;
-const GAP = 0.2; // s of silence between lines in the sprite
-const PRE = 0.06; // s kept before a line's first word
-const POST = 0.22; // ... and after its last (the tail of a shout rings on)
-const TARGET_RMS = 0.16; // every line about as loud as the others...
-const PEAK = 0.89; // ...but never over -1 dBFS
+export const SR = 44100;
+export const GAP = 0.2; // s of silence between lines in the sprite
+export const PRE = 0.06; // s kept before a line's first word
+export const POST = 0.22; // ... and after its last (the tail of a shout rings on)
+export const TARGET_RMS = 0.16; // every line about as loud as the others...
+export const PEAK = 0.89; // ...but never over -1 dBFS
 
 const PAUSE_MAX = 0.22; // s: Suno leaves a second or more between a line's phrases; shorten that
 

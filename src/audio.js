@@ -264,12 +264,26 @@ export class Sound {
       src.connect(g).connect(panner).connect(this.master);
     } else src.connect(g).connect(this.master);
     src.start(t0, line.t, d + 0.01);
+    if (line.event === 'rutsong') this.song = { src, g };
     // the bed steps back while someone talks
     const duck = this.duckBus.gain;
     duck.cancelScheduledValues(t0);
     duck.setTargetAtTime(DUCK, t0, 0.04);
     duck.setTargetAtTime(1, t0 + d, 0.25);
     return true;
+  }
+
+  /** Cut the rut song off with a short fade (a fall). */
+  stopSong() {
+    const s = this.song;
+    this.song = null;
+    if (!s || !this.ctx) return;
+    const t = this.ctx.currentTime;
+    s.g.gain.cancelScheduledValues(t);
+    s.g.gain.setTargetAtTime(0, t, 0.03);
+    try {
+      s.src.stop(t + 0.2);
+    } catch (e) {}
   }
 
   /**
