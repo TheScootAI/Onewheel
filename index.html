@@ -35,6 +35,11 @@
       .meta { display: flex; gap: 14px; align-items: center; margin-top: 8px; font-size: 13px; letter-spacing: 0.06em; color: var(--dim); font-variant-numeric: tabular-nums; }
       .meta { flex-wrap: wrap; row-gap: 3px; }
       .meta .top { flex-basis: 100%; font-size: 11px; letter-spacing: 0.1em; white-space: nowrap; } /* this ride's top speed and the best, a line of its own under the battery and distance (subtitles come down to that row, centred) */
+      /* the segment running now and its time (segments.js, docs/features/segments.md): a line of its own under TOP; in Redwood
+         on a short landscape screen the speed picker stands right under TOP, so there it moves to the top right, under the pause button */
+      .meta .seg { flex-basis: 100%; order: 4; font-size: 11px; letter-spacing: 0.1em; white-space: nowrap; color: var(--ink); }
+      .meta .seg[hidden] { display: none; }
+      @media (max-height: 480px) { body.easy .meta .seg { position: fixed; right: max(14px, env(safe-area-inset-right)); top: calc(max(10px, env(safe-area-inset-top)) + 56px); text-align: right; } }
       .batt { width: 46px; height: 12px; border: 1.5px solid var(--dim); border-radius: 3px; padding: 1.5px; position: relative; }
       .batt::after { content: ''; position: absolute; right: -4.5px; top: 2.5px; width: 2px; height: 4px; background: var(--dim); border-radius: 0 1px 1px 0; }
       .batt i { display: block; height: 100%; width: 100%; background: var(--ink); border-radius: 1px; }
@@ -226,6 +231,21 @@
       @media (max-width: 560px) { .rostats { grid-template-columns: repeat(2, minmax(0, 1fr)); width: min(100%, 360px); } .rofoot { width: min(100%, 360px); } .rofoot .go { flex: 1 1 0; padding: 12px 10px; } }
       @media (max-height: 480px) { #rideOver { gap: 10px; } #rideOver h2 { font-size: 44px; } }
       @media (max-height: 340px) { #rideOver { gap: 8px; } #rideOver h2 { font-size: 34px; } #rideOver .sub { font-size: 12px; } .rostats div { padding: 6px 8px; } .rostats dd { font-size: 18px; } .rofoot .go { min-height: 44px; padding: 10px 26px; } }
+      /* ---------- Segment times (times.js, docs/features/segments.md): the list scrolls inside; fits 390 x 664, 844 x 390, 874 x 292 ---------- */
+      #times { gap: 12px; padding: max(14px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); background: radial-gradient(ellipse at 50% 55%, rgba(8, 12, 9, 0.55), rgba(8, 12, 9, 0.88)); }
+      #times.hidden, #times.hidden * { pointer-events: none; }
+      #times h2 { margin: 0; font-size: clamp(30px, 6vw, 52px); font-weight: 700; letter-spacing: -0.04em; line-height: 1; }
+      #times h2 em { font-style: normal; color: var(--accent); }
+      .tmlist { flex: 0 1 auto; min-height: 0; width: min(100%, 560px); overflow-y: auto; overscroll-behavior: contain; display: grid; grid-template-columns: 1fr auto auto; align-content: start; gap: 2px 18px; padding: 8px 14px; border-radius: 14px; background: rgba(14, 19, 15, 0.94); border: 1px solid rgba(255, 255, 255, 0.16); text-align: left; font-size: 14px; font-variant-numeric: tabular-nums; }
+      .tmlist span { padding: 5px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.08); white-space: nowrap; }
+      .tmlist .h { font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--dim); }
+      .tmlist .best { font-weight: 700; text-align: right; }
+      .tmlist .last { color: var(--dim); text-align: right; }
+      .tmlist .group { grid-column: 1 / -1; padding-top: 12px; }
+      .tmlist .none { grid-column: 1 / -1; white-space: normal; color: var(--dim); line-height: 1.5; border: 0; }
+      #times .rofoot .go { min-width: 160px; }
+      @media (max-height: 480px) { #times { gap: 8px; } #times h2 { font-size: 30px; } .tmlist { font-size: 13px; } .tmlist span { padding: 3px 0; } }
+      @media (max-height: 340px) { #times { gap: 6px; } #times h2 { font-size: 24px; } #times .rofoot .go { min-height: 44px; padding: 10px 26px; } }
       .bar { width: min(280px, 60vw); height: 3px; background: rgba(255, 255, 255, 0.14); border-radius: 2px; overflow: hidden; margin-top: 22px; }
       .bar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width 0.25s; }
       #loading p { font-size: 13px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--dim); }
@@ -286,6 +306,7 @@
           <i class="brk"></i>
           <div id="hp" class="hp" aria-label="Health"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21.2 10.6 20C5.4 15.3 2 12.3 2 8.5 2 5.4 4.4 3 7.5 3c1.7 0 3.4.8 4.5 2.1C13.1 3.8 14.8 3 16.5 3 19.6 3 22 5.4 22 8.5c0 3.8-3.4 6.8-8.6 11.5L12 21.2z"/></svg><div class="hpbar"><i id="hpFill"></i></div><span id="hpPct">100%</span><span id="hpDmg" class="dmg"></span></div>
           <div id="top" class="top"></div>
+          <div id="seg" class="seg" hidden></div>
         </div>
       </div>
       <div class="lean"><i id="leanDot"></i></div>
@@ -362,6 +383,7 @@
             <button data-go="0"><small>Rider</small><b id="sumRider"></b></button>
             <button data-go="1"><small>Friends</small><b id="sumFriends"></b></button>
             <button data-go="2"><small>Settings</small><b id="sumSettings"></b></button>
+            <button id="timesBtn" title="Your best and last times through each stretch of trail"><small>Times</small><b id="sumTimes">No times yet</b></button>
           </div>
           <p id="a2hs" hidden>For full screen: tap <b>Share</b>, then <b>Add to Home Screen</b>, and open it from there.</p>
         </section>
@@ -381,6 +403,14 @@
       <dl class="rostats" id="roStats"></dl>
       <div class="rofoot"><button class="go alt" id="roMenu">Menu</button><button class="go" id="roAgain">Ride again</button></div>
       <p id="roHints" class="padhints"></p>
+    </div>
+
+    <!-- Segment times (times.js, segments.js): the best and the last time through each stretch ridden start to finish; from the Ride step (and paused) -->
+    <div id="times" class="overlay hidden" role="dialog" aria-labelledby="tmTitle">
+      <h2 id="tmTitle">Segment <em>times</em></h2>
+      <div id="tmList" class="tmlist"></div>
+      <div class="rofoot"><button class="go" id="tmBack">Back</button></div>
+      <p id="tmHints" class="padhints"></p>
     </div>
 
     <!-- The launch screen (the owner: "Make a launch screen like we had to do with Swarmfall. Just a title screen with a Let's Float! button"):

@@ -152,6 +152,7 @@ const ACTIONS = {
   menu: { a: 'activate', b: 'back', start: 'ride', lb: 'prevStep', rb: 'nextStep', y: 'workshop' },
   workshop: { a: 'activate', b: 'close', start: 'close' },
   over: { a: 'activate', b: 'menu', start: 'again' },
+  times: { a: 'activate', b: 'closeTimes', start: 'closeTimes' },
   riding: { start: 'pause', y: 'respawn', up: 'faster', down: 'slower', x: 'stop' },
 };
 export const actionFor = (screen, btn) => (ACTIONS[screen] && ACTIONS[screen][btn]) || null;
@@ -183,6 +184,11 @@ export function hints(screen, fam = 'xbox', { paused = false } = {}) {
       [L('b'), 'Back'],
       [L('rs'), 'Look'],
       [L('lt/rt'), 'Zoom'],
+    ];
+  if (screen === 'times')
+    return [
+      [L('dpad'), 'Scroll'],
+      [L('b'), 'Back'],
     ];
   if (screen === 'over')
     return [

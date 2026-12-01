@@ -369,3 +369,7 @@ Must not break: nothing drags; over `SLOW_CRASH` (14 mph) in a ford only is a fa
 
 (the owner: "Need more areas to force a slowdown. Some stream crossings with large flat rocks to go over. Some sections with boulders to work around, etc. trail splits but each side is only half as wide.") Gardens (a corridor 1.1 m wide between boulders, more scattered 3 to 15 m out both sides), splits (two 0.8 m paths round an island, 150 m+, balance beams on the right path, a boulder on each), fords (stepping slabs). `world/slowplan.js`, `skillplan.js` `splitBeams`, `land.js`, `physics.js`, `groundcover.js`, `signs.js`; `tests/slowareas.test.mjs`.
 Then: "make the rock boulder sections twice as long, they are great".
+
+## Summary moved from CLAUDE.md (2026-12-01, verbatim)
+
+Gardens (a 1.1 m corridor, boulders 3 to 15 m out), splits (two 0.8 m paths round an island, 150 m+, beams on the right path, a boulder on each), fords (stepping slabs).

@@ -109,3 +109,7 @@ clean five minutes heals about 19. Nothing heals once the meter is empty.
 
 Not checked: how it feels over a real ride on the phone, and the animations' timing at frame rate
 (no GPU here).
+
+## Summary moved from CLAUDE.md (2026-12-01, verbatim)
+
+100 per ride; a fall costs `damageFor(cause, speed)` (15 mph 18, 20 mph 24; a hard landing by its impact); healing ours: 1 per 15 s riding, from 15 s after a fall.

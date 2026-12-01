@@ -19,7 +19,7 @@ export class PadUI {
   constructor() {
     this.focus = null;
     this.ring = false;
-    this.bar = { menu: document.getElementById('padHints'), over: document.getElementById('roHints') };
+    this.bar = { menu: document.getElementById('padHints'), over: document.getElementById('roHints'), times: document.getElementById('tmHints') };
     this.shopHint = null; // the Workshop's line (built by workshop.js), and its touch / mouse words
     this.shopWords = '';
     addEventListener('pointerdown', () => this.showRing(false), true);

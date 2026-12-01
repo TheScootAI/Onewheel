@@ -253,3 +253,7 @@ Must not break: `HILL_DEFS` bounds are numbers (`datum` reads them; they read no
 
 (the owner: "And you still are not getting what i mean my a long steep hill.   Leave what you have, add two more spots though that are like THIS.", with two photos; then "the grand hill is actually a bit too long.  It still does not feel steep at the top.  It needs a drop into it I think.  I was not sure why HowLau stopped there.  maybe a few trees near the top to show the angle a bit more?  and the ruts are straght some and should be curvy, not criss crossing curve, but not just straing down.  Water does not take a path straight down.  There should be a clean line down though, even if it turns a bit.") Two (lips z 6728, 31708): a 27 m plunge at 45 %, then 198 / 195 m of trail at 26 %; a meandering line, ruts beside it, a few trees at the top. `land.js` "Grand hills", `ruts.js`, `forest.js`, `V_HILL`; `tests/grandhill.test.mjs`.
 Must not break: `HILL_LIST` bounds are numbers (`datum` reads them); the land falls with the tread; displaced features stay counted; crown 0.8 m clear of grooves; traffic off it.
+
+## Summary moved from CLAUDE.md (2026-12-01, verbatim)
+
+Two (lips z 6728, 31708).

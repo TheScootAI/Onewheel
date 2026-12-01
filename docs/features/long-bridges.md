@@ -148,3 +148,7 @@ right line between a scrape and a fall.
 ## Measured (High, 844 x 390, chase camera; `renderer.info` after `info.reset()`)
 
 See `docs/measurements.md` ("Long bridges").
+
+## Summary moved from CLAUDE.md (2026-12-01, verbatim)
+
+A broad river every 24 slots from slot 36 (z 18720, 31200, ...), crossed on a railed timber trestle, 199 to 240 m of trail of plank thumps.
