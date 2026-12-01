@@ -102,7 +102,7 @@ them; a returning player opens on the last one, so riding is one tap; `?step=1..
 **Segment times**: every stretch of trail is timed as you ride it start to finish: each place on the
 trail ("Mountain 2", "Great lake 1", 520 m of map each) and the long steeps, grand hills, ruts,
 boulder gardens, trail splits, long bridges and the Sidewinder (top to bottom). The one you are in and
-its time so far show under TOP (in Redwood on a phone held sideways, top right); at its end a toast
+its time so far show at the top centre (the time big, its name and your best under it, where the old lean bar was); at its end a toast
 gives the time and your best (a place only speaks up for a new best). Falls cost time; a restart
 inside a stretch, riding back over its start or the ambulance means no time. Bests and last times are
 kept on the device (`tf-segment-bests`); the **Times** screen lists them.

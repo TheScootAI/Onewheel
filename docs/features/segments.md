@@ -74,11 +74,10 @@ next finish. There is no reset control (none was asked for); clearing site data 
 
 ## On screen
 
-- **HUD** (`#seg`, `hud.segment`): "Trail split · km 5.1  0:12.4  ·  best 0:31.4" while a run is going. A
-  line of its own under TOP (11 px, like it). In Redwood on a screen under 480 px tall the speed picker
-  stands right under TOP (it clears it by 1 px at 844 x 390), so there the line moves to the top right,
-  under the pause button (`top: 56 px + inset`, right-aligned), clear of the picker, the centred toasts and
-  subtitles, and the frame-rate readout. Hidden when nothing is running.
+- **HUD** (`#seg.segbox`, `hud.segment`): the owner (2026-12-01): "get rid of that control thing at the top for left and right and put the timer up in there with a bigger font for the time and then in smaller text the section under it with the best time to beat as well."
+  So the old lean bar (`.lean` / `#leanDot`, the left / right steer dot) is gone and the timer takes its place, top centre: the time big (`#segTime`, 26 px), and under it in 11 px (10 px under 480 px wide) the name and the best to beat
+  ("Trail split · km 5.1  ·  best 0:31.4"; no best yet, the name alone). The name is `#segName` and shrinks with an ellipsis on a narrow screen (its box is `100vw - 230px` wide, clear of the speed digits and the pause button);
+  `#segBest` never does. Hidden when nothing is running. `#warn` stands lower (top `max(8vh, 56px)`) so the pill clears the two lines; toasts and subtitles (`#air`, `max(17vh, 92px)`) are below both.
 - **Toasts** (`finishText`): a feature always: "Ruts · km 5.4  0:04.3" the first time, "Ruts · km 5.4  0:04.3
   (best 0:04.1)", or "New best Ruts · km 5.4  0:03.9". A place slot (a minute or so of riding, all the time)
   only for a new best that beat an earlier one. A first time anywhere is never "New best" (as TOP's toast).
