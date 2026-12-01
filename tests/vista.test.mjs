@@ -13,6 +13,7 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { groundHeight, nearestTrail, trailX, trailDX, trailLength, trailPlaces, treeDensity, sweepLine, PLACE_PERIOD } from '../src/world/land.js';
 import { trailVistas, vistaOpen, vistaView, vistaNear, vistaTreesIn, VISTA_FIRST, VISTA_EVERY, VISTA_FACE, VISTA_VALLEY } from '../src/world/vistaplan.js';
+import { trailRollVistas, rollNear, rollView, rollFar, ROLL_FIRST, ROLL_EVERY, ROLL_FACE, ROLL_WIDE, ROLL_AFTER } from '../src/world/vistaplan.js';
 import { trailBurns } from '../src/world/burnplan.js';
 import { trailBrush } from '../src/world/brushplan.js';
 import { countOf, startFor } from '../src/checkpoints.js';
@@ -53,6 +54,7 @@ test('the vista changes nothing in the world: every list and the ground, with an
     const out = lists.map((f) => f(0, 21000, []).map(flat));
     const surf = [];
     for (const v of [1040, 10400, 19760]) for (let z = v - 80; z < v + 720; z += 3.7) { const x = L.trailX(z); surf.push(L.surfaceHeight(x, z), L.groundHeight(x + 30, z), L.groundHeight(x - 70, z)); }
+    for (const v of [13520, 22880]) for (let z = v - 80; z < v + 1250; z += 5.3) { const x = L.trailX(z); surf.push(L.surfaceHeight(x, z), L.groundHeight(x + 45, z), L.groundHeight(x - 160, z)); } // (the long views)
     process.stdout.write(JSON.stringify([out, surf]));`;
   const run = (course, on) => execFileSync(process.execPath, ['--input-type=module', '-e', script, course, on], { cwd: ROOT, maxBuffer: 1 << 28 }).toString();
   for (const course of ['endless', 'sidewinder']) assert.ok(run(course, 'on') === run(course, 'off'), `${course}: the world differs with vistas`);
@@ -162,10 +164,134 @@ test('nothing that lays the world out reads a vista: only treeDensity / hillBare
       if (readFileSync(new URL(`../${dir}/${f}`, import.meta.url), 'utf8').includes('vistaplan.js')) users.push(f);
     }
   }
-  assert.deepEqual(users.sort(), ['checkpoints.js', 'env.js', 'forest.js', 'land.js', 'ruts.js', 'segments.js', 'terrain.js']);
+  assert.deepEqual(users.sort(), ['checkpoints.js', 'env.js', 'forest.js', 'land.js', 'ruts.js', 'segments.js', 'terrain.js', 'water.js']);
   const land = readFileSync(new URL('../src/world/land.js', import.meta.url), 'utf8');
   assert.equal(land.match(/vistaOpen\(/g).length, 2, 'land.js: treeDensity and hillBare only');
   const plan = readFileSync(new URL('../src/world/vistaplan.js', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
   for (const w of ['groundHeight', 'surfaceHeight', 'landmark', 'signDistance', 'treeDensity']) assert.ok(!plan.includes(w), `vistaplan.js reads ${w}`);
   assert.equal(PLACE_PERIOD, 520);
+});
+
+// --- Long views (the second kind): the owner, "Try another one where you can see it going for a long distance in front of you
+// curling and rolling over the hills like the photo I sent." Every one of the first 31 km, both courses alike.
+const longs = trailRollVistas(0, FAR);
+const lname = (v) => `the long view at s ${v.s}`;
+
+test('a long view is the mountain of slot 26, 44, ... (never a first-kind vista or a Sidewinder), the same on both courses', () => {
+  assert.equal(ROLL_FIRST, 26);
+  assert.equal(ROLL_EVERY, 18);
+  assert.deepEqual(longs.map((v) => v.k), [26, 44]);
+  for (const v of longs) {
+    const p = trailPlaces(v.s - 1, v.s + 1)[0];
+    assert.equal(p.type, 'mountain', lname(v));
+    assert.equal(v.s, p.s0);
+    assert.ok(!all.some((w) => w.k === v.k), lname(v));
+    assert.equal(v.b - v.s, ROLL_AFTER);
+  }
+  const script = `const L = await import('./src/world/land.js'); L.setCourse('sidewinder'); const V = await import('./src/world/vistaplan.js');
+    process.stdout.write(JSON.stringify(V.trailRollVistas(0, ${FAR}).map((v) => [v.k, v.s, v.b])));`;
+  const sw = JSON.parse(execFileSync(process.execPath, ['--input-type=module', '-e', script], { cwd: ROOT }).toString());
+  assert.deepEqual(sw, longs.map((v) => [v.k, v.s, v.b]), 'the Sidewinder course has the same long views');
+});
+
+test('a long view is open: no forest down the face and across the land beyond, ragged edges, whole forest well outside', () => {
+  for (const v of longs) {
+    for (let z = v.s - 5; z < v.b; z += 9) {
+      const c = sweepLine(z);
+      const w = z < v.foot + 150 ? ROLL_FACE : ROLL_WIDE;
+      assert.ok(Math.abs(trailX(z) - c) < ROLL_FACE - 60, `${lname(v)}: the trail at z ${z.toFixed(0)} is near the corridor's edge`);
+      for (const off of [-0.8, -0.4, 0, 0.4, 0.8]) assert.ok(vistaOpen(c + off * (w - 30), z) < 0.01, `${lname(v)}: forest at ${off}, z ${z.toFixed(0)}`);
+      assert.equal(vistaOpen(c + ROLL_WIDE + 90, z), 1, `${lname(v)}: no forest far outside`);
+    }
+    assert.equal(vistaOpen(sweepLine(v.a - 40), v.a - 40), 1);
+    assert.equal(vistaOpen(sweepLine(v.b + 90), v.b + 90), 1);
+    // it fades: no jump of more than 0.13 across a metre (a share of trees, not ground)
+    for (let z = v.a - 40; z < v.b + 90; z += 4) {
+      const c = sweepLine(z);
+      for (let x = c - 420; x < c + 420; x += 3.5) {
+        const o = vistaOpen(x, z);
+        assert.ok(Math.abs(vistaOpen(x + 1, z) - o) < 0.13 && Math.abs(vistaOpen(x, z + 1) - o) < 0.13, `${lname(v)}: a step at ${x.toFixed(0)}, ${z.toFixed(0)}`);
+      }
+    }
+  }
+});
+
+// (trees are drawn out to 340 m on High: within that no sight line may pass through forest; beyond it the ground is open meadow, terrain.js)
+test('from the way down a long view shows the trail rising and falling over the land out past a kilometre, past no trees', () => {
+  for (const v of longs) {
+    let best = 0;
+    let runs = 0;
+    let far = 0;
+    for (let ez = v.s + 40; ez <= v.s + 200; ez += 20) {
+      const ex = trailX(ez);
+      const ey = groundHeight(ex, ez) + 2.3;
+      let seen = 0;
+      let run = 0;
+      let prev = false;
+      let reach = 0;
+      for (let z = ez + 150; z <= ez + 1400; z += 20) {
+        const x = trailX(z);
+        const h = groundHeight(x, z) + 0.1;
+        const D = Math.hypot(x - ex, z - ez);
+        const n = Math.ceil(D / 6);
+        let ok = true;
+        for (let i = 1; i < n && ok; i++) {
+          const t = i / n;
+          const px = ex + (x - ex) * t;
+          const pz = ez + (z - ez) * t;
+          const above = ey + (h - ey) * t - groundHeight(px, pz);
+          if (above < 0) ok = false;
+          else if (above < 25 && D * t > 30 && D * t < 340) assert.ok(treeDensity(px, pz) < 0.02, `${lname(v)}: forest on the sight line from ${ez} to ${z} at ${px.toFixed(0)}, ${pz.toFixed(0)}`);
+        }
+        if (ok) {
+          seen++;
+          reach = Math.max(reach, D);
+          if (!prev) run++;
+        }
+        prev = ok;
+      }
+      if (seen > best) [best, runs] = [seen, run];
+      far = Math.max(far, reach);
+    }
+    console.log(`${lname(v)}: ${best} points in sight in ${runs} runs, the farthest ${far.toFixed(0)} m off`);
+    assert.ok(best >= 15, `${lname(v)}: at best ${best} points of the trail 150 to 1400 m ahead in sight`);
+    assert.ok(runs >= 2, `${lname(v)}: the trail seen in ${runs} stretches (it should rise and fall from view)`);
+    assert.ok(far >= 1000, `${lname(v)}: the farthest point in sight is ${far.toFixed(0)} m off`);
+  }
+});
+
+test('the haze thins and the ground is drawn far out only in a long view, and the ground reaches out before the haze thins', () => {
+  for (const v of longs) {
+    for (const z of [v.s, v.s + 100, v.foot + 100, v.b - 200]) {
+      assert.equal(rollView(trailX(z), z), 1, `${lname(v)}: haze at z ${z}`);
+      assert.equal(rollFar(z), 1, `${lname(v)}: far ground at z ${z}`);
+    }
+    assert.equal(rollView(trailX(v.s - 100), v.s - 100), 0);
+    assert.equal(rollView(trailX(v.b + 10), v.b + 10), 0);
+    assert.equal(rollFar(v.s - 300), 0);
+    assert.equal(rollFar(v.b + 240), 0);
+    // wherever the haze is thinned at all, the ground is (all but) fully out
+    for (let z = v.s - 300; z < v.b + 300; z += 2) assert.ok(rollView(trailX(z), z) < 0.05 || rollFar(z) > 0.99, `${lname(v)}: thin haze, near ground at z ${z}`);
+    assert.ok(rollNear(v.s) === v);
+  }
+  assert.equal(rollNear(3000), null);
+  assert.equal(rollFar(3000), 0);
+});
+
+test('long views are clear of the burns and the brush runs', () => {
+  for (const v of longs) {
+    for (const b of trailBurns(v.a - 2000, v.b + 2000)) assert.ok(b.b0 < v.a - 60 || b.a0 > v.b + 120, `${lname(v)}: a burn`);
+    for (const b of trailBrush(v.a - 2000, v.b + 2000)) assert.ok(b.b0 < v.a - 30 || b.a0 > v.b + 90, `${lname(v)}: a brush run`);
+  }
+});
+
+test("Start at: Long view n starts LEAD before its lookout; a segment from the lookout to the corridor's end", () => {
+  assert.ok(countOf('longview') >= 2);
+  const s = startFor('longview', 0);
+  assert.equal(s.at, longs[0].s);
+  assert.ok(s.s < s.at && s.s > s.at - 80);
+  for (const v of longs) {
+    const seg = segmentsIn(v.s - 1, v.s + 1).find((g) => g.kind === 'longview');
+    assert.ok(seg && seg.a === v.s && seg.b === v.b, `${lname(v)}: its segment`);
+  }
 });

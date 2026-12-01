@@ -167,7 +167,7 @@ export const ROLL_EVERY = 18; // slots from one to the next (every third mountai
 export const ROLL_BEFORE = 40; // m of z before the lookout that the corridor begins
 export const ROLL_AFTER = 1150; // m of z past the lookout that it reaches
 export const ROLL_FADE = [30, 80]; // m of z over which it fades in before `a` and out after `b`
-export const ROLL_FACE = 150; // m either side of the line that the face is open ...
+export const ROLL_FACE = 200; // m either side of the line that the face is open ...
 export const ROLL_WIDE = 300; // ... and the land beyond its foot
 const ROLL_EDGE = 60; // m over which the forest comes back beyond that (its edge wanders ROLL_WOBBLE m in and out)
 const ROLL_WOBBLE = 25;
@@ -177,13 +177,13 @@ const rolls = new Map();
 export function isRollSlot(k) {
   return on && k >= ROLL_FIRST && (k - ROLL_FIRST) % ROLL_EVERY === 0 && slotType(k) === 'mountain';
 }
-/** The long view of slot k, or null: { kind: 'rolling', k, s (the lookout), a / b (the corridor's z range), foot, side, top, level, lx / lz }. */
+/** The long view of slot k, or null: { kind: 'longview', k, s (the lookout), a / b (the corridor's z range), foot, side, top, level, lx / lz }. */
 export function rollAt(k) {
   if (rolls.has(k)) return rolls.get(k);
   let v = null;
   if (isRollSlot(k)) {
     const p = placeAt(k);
-    v = { kind: 'rolling', k, s: p.s0, a: p.s0 - ROLL_BEFORE, b: p.s0 + ROLL_AFTER, foot: p.s0 + MTN_HALF, side: p.side, top: p.top, level: p.level, lx: p.lx, lz: p.lz };
+    v = { kind: 'longview', k, s: p.s0, a: p.s0 - ROLL_BEFORE, b: p.s0 + ROLL_AFTER, foot: p.s0 + MTN_HALF, side: p.side, top: p.top, level: p.level, lx: p.lx, lz: p.lz };
   }
   rolls.set(k, v);
   if (rolls.size > 64) rolls.delete(rolls.keys().next().value);

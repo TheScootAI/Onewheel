@@ -4,17 +4,19 @@
 
 import * as THREE from 'three';
 import { groundHeight, biome, openness, TRAIL_HALF_WIDTH } from './land.js';
-import { makeNoiseTexture, DAPPLE_DEEPEN, LOW_SUN, shared } from './env.js';
+import { makeNoiseTexture, DAPPLE_DEEPEN, LOW_SUN, shared, sunDir, glv } from './env.js';
 import { burnAt } from './burnplan.js';
 import { vistaOpen, rollFar } from './vistaplan.js';
 
 const N = 32; // segments per tile side
-const ROOT = 256;
+const ROOT = 512; // (a 512 m tile, 16 m vertices, is only ever drawn beyond SPLIT[512]: in a long view, past 640 m)
 const MIN = 16;
 // A tile of size S is split when the camera is closer than SPLIT[S] to it.
-const SPLIT = { 32: 30, 64: 70, 128: 160, 256: 330 };
+const SPLIT = { 32: 30, 64: 70, 128: 160, 256: 330, 512: 640 };
 const VIEW = 520;
-const FAR_VIEW = 1150; // ... and in a long view (vistaplan.js rollFar), out to where the trail is still seen (docs/features/vista.md, "Long views")
+const glvSun = glv(sunDir);
+const sunY = sunDir.y.toFixed(5);
+const FAR_VIEW = 1500; // ... and in a long view (vistaplan.js rollFar), out to where the trail is still seen (docs/features/vista.md, "Long views")
 
 const _sample = { h: 0, d: 0, t: 0, s: 0, q: 0, b: 0 };
 
@@ -208,11 +210,13 @@ vec4 owHeightBlend(vec4 w, vec4 h) {
     // a vista's valley (world/vistaplan.js): far off, the tread's worn verge reads as part of it, so it holds its width in pixels
     // a little longer (1.6 m is 2 px at 300 m on the phone held sideways); nothing changes within 150 m
     float owVista = vBerm.w;
-    // and in a long view on out to a kilometre and more, where it widens with distance (3 m either side at 1 km: about 2 px)
-    if (owVista > 0.0) {
-      float owFar = distance(vWPos, cameraPosition);
-      edge += owVista * (0.9 * smoothstep(150.0, 450.0, owFar) + uFar * min(2.2, 0.0026 * max(owFar - 400.0, 0.0)));
-    }
+    // In a long view (uFar) the ground out past where trees are drawn (340 m on High) is all open meadow, like the corridor:
+    // beyond its edges there would be bare forest floor otherwise. And the tread widens with distance on out to a kilometre
+    // and more (3 m either side at 1 km: about 2 px), and is paler.
+    float owFar = distance(vWPos, cameraPosition);
+    float owLong = uFar * smoothstep(300.0, 450.0, owFar);
+    owVista = max(owVista, owLong);
+    if (owVista > 0.0) edge += owVista * (0.9 * smoothstep(150.0, 450.0, owFar) + uFar * min(2.2, 0.0026 * max(owFar - 400.0, 0.0)));
     float tread = 1.0 - smoothstep(edge - 0.16, edge + 0.2, td);
     // a berm (x: 0..1 up its wall, 1..2 down its back; y: its height here) is packed dirt
     // like the tread, a shade darker, with a pale worn lip along its crest
@@ -221,7 +225,7 @@ vec4 owHeightBlend(vec4 w, vec4 h) {
     float ribbon = tread;
     tread = max(tread, wall);
     float verge = (1.0 - smoothstep(1.0, 4.0, td)) * 0.22;
-    float grassy = smoothstep(0.42, 0.62, nzM.g * 0.55 + nzL.r * 0.35 + nzS.g * 0.25 + vLand.y * 0.55 - 0.08 + verge);
+    float grassy = max(smoothstep(0.42, 0.62, nzM.g * 0.55 + nzL.r * 0.35 + nzS.g * 0.25 + vLand.y * 0.55 - 0.08 + verge), owLong);
     float leafy = smoothstep(0.05, 0.4, vLand.z + (nzM.b - 0.5) * 0.5);
     vec4 w = vec4((1.0 - leafy) * (1.0 - grassy), leafy * (1.0 - grassy), grassy, 0.0) * (1.0 - tread);
     w.w = tread;
@@ -280,6 +284,11 @@ vec4 owHeightBlend(vec4 w, vec4 h) {
       float owSward = owVista * b.z * (1.0 - tread);
       col = mix(col, col * vec3(0.8, 1.05, 0.62) * (1.06 - 0.24 * nzL.g), owSward * 0.85);
       col *= 1.0 + 0.14 * owVista * tread;
+      // a long view: the folds of the land shaded harder (the slope's lean to the sun, so far hills read as hills), the far tread paler
+      if (uFar > 0.0) {
+        float owLean = clamp(dot(normalize(vOwN), ${glvSun}) - ${sunY}, -0.15, 0.15);
+        col *= 1.0 + uFar * owVista * (2.2 * owLean * (1.0 - tread) + 0.3 * tread * smoothstep(200.0, 600.0, owFar));
+      }
     }
     diffuseColor.rgb *= col;
 

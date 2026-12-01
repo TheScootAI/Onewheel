@@ -163,7 +163,7 @@ function buildCell(cx, cz, nx = 1, nz = 1, step = STEP) {
 export class Water {
   constructor(scene, quality) {
     this.range = Math.min(quality.treeRange, 320);
-    this.far = 1150; // ... and in a long view (vistaplan.js rollFar), as far as the ground is drawn: the lake a kilometre off is no dry hole
+    this.far = 1500; // ... and in a long view (vistaplan.js rollFar), as far as the ground is drawn: the lake a kilometre off is no dry hole
     this.material = makeWaterMaterial();
     this.group = new THREE.Group();
     this.group.name = 'water';

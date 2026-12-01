@@ -13,7 +13,7 @@ import { TIME } from '../timeofday.js';
 const HAZE_LIFT = 0.42; // how much of the haze is left behind at the top of a mountain
 const LAKE_LIFT = 0.36; // ... and beside a great lake: open water is what there is to see there, 150 m and more of it
 const VISTA_LIFT = 0.55; // ... and up on a vista (vistaplan.js): the trail in the valley below is 200 to 500 m off (docs/features/vista.md)
-const ROLL_LIFT = 0.8; // ... and in a long view (vistaplan.js rollView): the trail is seen out to a kilometre and more, the ground drawn to 1150 m (docs/features/vista.md, "Long views")
+const ROLL_LIFT = 0.85; // ... and in a long view (vistaplan.js rollView): the trail is seen out to a kilometre and more, the ground drawn to 1500 m (docs/features/vista.md, "Long views")
 const HILL_LIFT = HAZE_LIFT; // ... and out on a grand hill (land.js hillView), as on a mountain top: its face is 250 m long, and the haze had all but hidden its far end
 
 export const glv = (v) => `vec3(${v.x.toFixed(5)}, ${v.y.toFixed(5)}, ${v.z.toFixed(5)})`;

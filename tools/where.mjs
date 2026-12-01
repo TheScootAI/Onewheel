@@ -43,6 +43,7 @@ const KINDS = {
   bermjump: [J, 'trailBermJumps', 'lip'],
   burn: [U, 'trailBurns', 'a'],
   vista: [V, 'trailVistas', 's'],
+  longview: [V, 'trailRollVistas', 's'],
 };
 
 function resolve(kind) {

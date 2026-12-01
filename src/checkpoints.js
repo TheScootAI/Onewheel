@@ -7,7 +7,7 @@ import { trailAhead, trailGrandHills, trailGreatLakes, trailLandmarks, trailLong
 import { trailSkills } from './world/skillplan.js';
 import { trailBrush } from './world/brushplan.js';
 import { trailBurns } from './world/burnplan.js';
-import { trailVistas } from './world/vistaplan.js';
+import { trailVistas, trailRollVistas } from './world/vistaplan.js';
 import { trailBoulders, trailFords, trailSplits } from './world/slowplan.js';
 import { trailBermJumps } from './world/bermjumps.js';
 
@@ -41,6 +41,7 @@ export const KINDS = [
   { id: 'skill', label: 'Skills', list: trailSkills, at: (k) => k.s },
   { id: 'mountain', label: 'Mountain', list: places('mountain'), at: (p) => p.s0 - p.half },
   { id: 'vista', label: 'Vista', list: trailVistas, at: (v) => v.s }, // (the lookout: LEAD before it is the crest, and then the way down with the view)
+  { id: 'longview', label: 'Long view', list: trailRollVistas, at: (v) => v.s }, // (likewise: the second kind of vista, docs/features/vista.md)
   { id: 'sidewinder', label: 'Sidewinder', list: places('sidewinder'), at: (p) => p.head },
   { id: 'lake', label: 'Great lake', list: trailGreatLakes, at: (p) => p.s0 - p.half },
   { id: 'bridge', label: 'Long bridge', list: trailLongBridges, at: (b) => b.a },
