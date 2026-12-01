@@ -60,7 +60,6 @@ export const SPECIES = {
   turkey: { minOff: 4.5, maxOff: 14, keep: 2.4, alert: 24, spook: 11.5, walk: 0.7, run: 5.6, stride: [0.55, 1.1], turn: 8, safe: 26, radius: 0.3, group: [2, 4], spread: 3.2, wander: 7 },
   hawk: { minOff: 0, maxOff: 24, keep: 0, alert: 0, spook: 0, walk: 9, run: 9, stride: [1, 1], turn: 1, safe: 0, radius: 0.5, group: [1, 1], spread: 0, wander: 0 },
 };
-export const SPECIES_NAMES = Object.keys(SPECIES);
 
 // The idle loop of each species: [state, least seconds, most seconds, weight]. What a state
 // means (head down, walking, upright) is in IDLE_KIND.

@@ -15,7 +15,7 @@ export function pickCourse(params) {
       /* storage may be unavailable */
     }
   }
-  return name in COURSE_NAMES ? name : 'endless';
+  return name && Object.hasOwn(COURSE_NAMES, name) ? name : 'endless'; // (own keys only: `in` takes ?course=constructor)
 }
 
 /** Remember the pick. Returns false if it could not be stored (the caller then puts it in the URL). */
