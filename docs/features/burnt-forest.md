@@ -139,3 +139,27 @@ Physics is unchanged but for one thing: the saplings (`pineD`, `aspenC` in the u
 away inside a burn take their trunk colliders and a squirrel's trees with them. Not built (extras): charred
 logs and stumps off the tread, a faint ash dust from the tyre, a BURN AREA sign at each end, a
 different sound.
+
+## Signs of hope (2026-12-01)
+
+The owner: "Add just a couple of flowers in the burnt forrest as signs of hope.  Just a couple."
+
+- **Where** (`burnplan.js` `hopeFlowers(zone)`, pure, records only): 2 to 4 clusters of 1 to 3 plants in
+  the burn's whole part (never in its first or last 30 m), one cluster per share of it, each plant
+  `HOPE_OFF` 1.7 to 3.2 m off the centre line on one side (the tread is 0.8 m either side), slid out by
+  half metres (to 5.5 m) while `dirtDistance` says it is on built dirt (a berm, a split's other path).
+  Chosen from the burn's own seed (`hash2i` of its start): the same ones every ride. On the first
+  31 km: 4, 5, 2, 6 and 8 flowers in the five burns.
+- **What** (`groundcover.js`, before the scanned props): each is a flower card with no draw from the
+  cell's random numbers (nothing else moves) and exempt from the burn's suppression (`put(..., hope)`).
+  The scanned Valley plants' heads were too fine to find on the char from the chase camera (the first
+  try, knapweed, was a few purple pixels), so they are the bold daisy card (the atlas's daisy tile,
+  or the old procedural one with `?cards=old`) tinted by the species picked (`HOPE_SPECIES`, `HOPE_TINT`:
+  red-clover pink, knapweed purple, ox-eye white, scabious lilac, campion pink-white), 1.1 to 1.4 m
+  wide, brighter than a meadow's, held to the overhang rule of the meadow cards (never more than 0.1 m
+  over the tread).
+- `tests/burn.test.mjs`: every burn of the first 31 km has 2 to 12 in 2 to 4 clusters, in its whole part,
+  in the char (`burnAt` > 0.9), at least 1.3 m of dirt distance from the centre line, deterministic.
+- Screenshots (`?z=2113` and `2219`, solo, day and sunset): the lilac cluster by the lake at s 2121 reads
+  as a bright clump on the char in both lights as you ride up to it; the single campion at s 2228 was not
+  in the chase camera's frame from z 2219. With friends ahead they can hide a cluster for a moment.

@@ -31,7 +31,7 @@ Read this file, then ONLY the docs for the job in hand (`docs/features/`):
 | berm jumps | `berm-jumps.md` |
 | skills features / trail traffic / wildlife | `skills.md` / `traffic.md` / `wildlife.md` |
 | brush runs (`brushplan.js`) / long bridges | `brush.md` / `long-bridges.md` |
-| burnt forest | `burnt-forest.md` |
+| burnt forest / meadow flower cards (`meadowcards.js`) | `burnt-forest.md` / `valley-cards.md` |
 | boulder gardens, trail splits, fords (`slowplan.js`) | `slowareas.md` |
 | friends (`buddy.js`) / voices and chatter | `friends.md` / `voices.md` (then `docs/voices.md`, `voices` skill) |
 | day and sunset / the Workshop, board colours | `time-of-day.md` / `workshop.md` |
@@ -180,16 +180,9 @@ sessions; `check-edit.sh` syntax-checks edited JS and runs `npm test` after edit
 - "Much better graphics" is a standing goal. Real scanned assets beat procedural
   stand-ins; see `add-scanned-asset`. Characters first: "If there is one thing to up the budget on slightly i would say it is the character models if need be".
 
-## Verifying changes (read this before claiming something works)
+## Verifying changes
 
-1. `npm test`: the headless core and the stick mapping; read it with `node tools/testsum.mjs`. It cannot see anything visual.
-2. Anything visual needs a screenshot you actually look at. No GPU here (SwiftShader, under 1 fps), so
-   - always add `?frames=3` (the render loop stops after N frames) and drive the game
-     through `window.__tf` (see `playtest`);
-   - a continuously running loop makes `page.screenshot` time out;
-   - **frame rate, audio, touch and gamepad cannot be verified here.** Say so.
-3. Check the console output `shot.cjs` prints: shader compile errors show up there and
-   otherwise just render black or pink.
+Read `docs/rules.md` ("Verifying changes") before claiming something works (`playtest` skill).
 
 ## Layout
 
@@ -235,6 +228,7 @@ src/
     trees.js         tree prototypes (ez-tree) + shared foliage GLSL
     forest.js        tree placement, 3 LODs, impostor atlas, trunk collision
     groundcover.js   scanned props + grass / flower cards, per 12 m cell; rocks and logs on the tread
+    meadowcards.js   Valley meadow cards: tiles, picks (no three.js; tested)
     water.js         water surfaces laid over what land.js carves, per 32 m cell
     structures.js    what people built at the places: bridges, log cabins, a mountain's lookout (instanced boxes and logs)
     lakeplan.js      a great lake's things, and where each moving one is at time t (no three.js; tested)
@@ -275,7 +269,7 @@ tests/
   adapt.test.mjs ambulance.test.mjs audio.test.mjs berms.test.mjs health.test.mjs boardstyle.test.mjs brush.test.mjs buddy.test.mjs chatter.test.mjs idle.test.mjs
   docs.test.mjs fauna.test.mjs greatlake.test.mjs input.test.mjs jump.test.mjs
   landmarks.test.mjs longsteep.test.mjs menuflow.test.mjs checkpoints.test.mjs mountain.test.mjs padnav.test.mjs passersby.test.mjs physics.test.mjs riderload.test.mjs rumble.test.mjs
-  places.test.mjs segments.test.mjs ragdoll.test.mjs redwood.test.mjs ruts.test.mjs sidewinder-course.test.mjs sidewinder.test.mjs grandhill.test.mjs
+  places.test.mjs segments.test.mjs ragdoll.test.mjs redwood.test.mjs ruts.test.mjs sidewinder-course.test.mjs sidewinder.test.mjs grandhill.test.mjs meadowcards.test.mjs
   signs.test.mjs skills.test.mjs slowareas.test.mjs longbridge.test.mjs speedblur.test.mjs steepdrop.test.mjs timeofday.test.mjs tools.test.mjs world.test.mjs
   bermjump.test.mjs burn.test.mjs
 tools/
@@ -296,6 +290,7 @@ tools/
   pack_ground.py              Poly Haven ground layers -> public/assets/ground
   pack_structures.mjs         timber texture for bridges and cabins
   build_props.mjs             scanned props to a triangle budget
+  bake_valley_cards.mjs       Valley plants -> meadow card atlas
   build_riders.mjs            rider characters (strip animations, cap textures)
   rider_kit.mjs               helpers shared by the rider restyle steps
   rider_rootbeer.mjs rider_bolt.mjs rider_ranger.mjs rider_pixie.mjs rider_howlau.mjs rootbeer_pads.py rider_howlau_blender.py
@@ -329,7 +324,7 @@ public/
 
 **Headless-testable core.** `util.js`, `controls.js`, `adapt.js`, `ambulance.js`, `health.js`, `world/land.js`, `world/fauna.js`, `world/passersby.js`, `rider/physics.js`, `rider/buddy.js`, `rider/idle.js`,
 `rider/dims.js`, `rider/ragdoll.js`, `world/lakeplan.js`, `world/sidewinder.js`, `world/skillplan.js`, `world/brushplan.js`, `world/slowplan.js`, `course.js`, `timeofday.js`, `boardstyle.js`, `menuflow.js`, `riderload.js`, `padnav.js`, `rumble.js`, `segments.js` and `chatter.js` must not import three.js or touch the DOM. The
-tests and the autopilot depend on that. So must `bermjumps.js`.
+tests and the autopilot depend on that. So must `bermjumps.js`, `burnplan.js` and `meadowcards.js`.
 
 **One world function.** Physics, meshing and placement all sample `land.js`. Never give
 a mesh its own idea of the ground. The world is endless: no global arrays of objects,
@@ -546,15 +541,17 @@ Details: `docs/features/segments.md`.
 ### Burnt forest
 (the owner: "Dis you ever do a burnt forrest section?" then "Ok, if you just use the trees we have with no texture or leaves they look burnt.  Try that first.  Try 400m") 400 m of trail (60 m fades) of leafless charcoal trees on char and ash, one per 12 slots, the first at z 1932. `world/burnplan.js`, drawn by `forest.js`, `trees.js`, `terrain.js`, `groundcover.js`; `tests/burn.test.mjs`.
 Must not break: only pictures, checkpoints and segments import burnplan.js; its picker reads records only; charred trees go last in a buffer (leaves draw `green`); the tread keeps its dirt.
+Then "Add just a couple of flowers in the burnt forrest as signs of hope.  Just a couple.": `hopeFlowers` (2 to 12 a burn, off the tread).
 Details: `docs/features/burnt-forest.md`.
+
+### Valley meadow cards
+The flower cards show 28 meadow species baked from the Valley catalog's plants, 20 to 30% still the old daisies (the owner: "The new plants look great"; "and do what you want with the plants"). `tools/bake_valley_cards.mjs`, `meadowcards.js`, `groundcover.js`; `tests/meadowcards.test.mjs`.
+Must not break: one layer and draw call (`aTile`); species from the cell's own stream, never `rng`; no card over the tread; `?cards=old`.
+Details: `docs/features/valley-cards.md`.
 
 ## Publishing targets
 
-- **claude.ai artifact** (what the owner plays while working):
-  https://claude.ai/artifact/SiWtMoF7RhGQQYa3fYfs9R. It only serves certain file types:
-  no `.glb` (rider characters ship as `.glb.wasm`), which is why geometry is JSON.
-- **GitHub Pages**: `.github/workflows/pages.yml` deploys every push to `main`:
-  https://thescootai.github.io/Onewheel/ (Pages source "GitHub Actions"; the load-failure screens: `docs/gotchas.md`).
+The claude.ai artifact and GitHub Pages: `docs/rules.md` ("Publishing targets"), `publish` skill.
 
 ## Gotchas learned the hard way
 

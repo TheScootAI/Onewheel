@@ -13,7 +13,8 @@ import { trailBrush } from '../src/world/brushplan.js';
 import { trailBoulders, trailSplits, trailFords } from '../src/world/slowplan.js';
 import { trailBermJumps } from '../src/world/bermjumps.js';
 import { trailSkills } from '../src/world/skillplan.js';
-import { trailBurns, burnAt, burnStrength, burnZone, BURN_LEN, BURN_RAMP, BURN_WIDE, BURN_EDGE, BURN_SPAN, BURN_START } from '../src/world/burnplan.js';
+import { trailBurns, burnAt, burnStrength, burnZone, hopeFlowers, HOPE_OFF, BURN_LEN, BURN_RAMP, BURN_WIDE, BURN_EDGE, BURN_SPAN, BURN_START } from '../src/world/burnplan.js';
+import { nearestTrail, dirtDistance, TRAIL_HALF_WIDTH } from '../src/world/land.js';
 
 const FAR = 31200;
 const all = trailBurns(0, FAR);
@@ -138,5 +139,26 @@ test('the Sidewinder course: its burns keep off the Sidewinder too, and are as l
   for (const z of out) {
     assert.ok(Math.abs(z.len - BURN_LEN) < 2, `${z.a0}: ${z.len}`);
     assert.deepEqual(z.hit, [], `the burn at ${z.a0.toFixed(0)}`);
+  }
+});
+
+// The owner: "Add just a couple of flowers in the burnt forrest as signs of hope.  Just a couple."
+test('every burn has a few signs of hope (2 to 12 flowers in 2 to 4 clusters), none on the tread, the same every time', () => {
+  const nt = { s: 0, d: 0 };
+  for (const z of all) {
+    const f = hopeFlowers(z);
+    assert.ok(f.length >= 2 && f.length <= 12, `${name(z)}: ${f.length} hope flowers`);
+    assert.deepEqual(hopeFlowers(z), f, 'deterministic');
+    const clusters = new Set(f.map((p) => Math.round(p.s / 50)));
+    assert.ok(clusters.size >= 2 && clusters.size <= 4, `${name(z)}: ${clusters.size} clusters`);
+    for (const p of f) {
+      assert.ok(p.s >= z.a && p.s <= z.b, `${name(z)}: a flower in the burn's whole part`);
+      nearestTrail(p.x, p.z, nt);
+      const d = dirtDistance(p.x, p.z, nt);
+      // (a card is at most 0.8 m wide here: groundcover.js holds its half width to the room off the tread)
+      assert.ok(d >= TRAIL_HALF_WIDTH + 0.5, `${name(z)}: a flower ${d.toFixed(2)} m from the centre line is on or at the tread`);
+      assert.ok(Math.abs(nt.d) >= HOPE_OFF[0] - 0.3 && Math.abs(nt.d) <= 6, `${name(z)}: ${nt.d.toFixed(2)} m off the line`);
+      assert.ok(burnAt(p.x, p.z) > 0.9, `${name(z)}: a hope flower stands in the char`);
+    }
   }
 });
