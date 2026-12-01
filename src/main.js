@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { pickQuality, saveQuality } from './quality.js';
+import { VrDiorama } from './vr.js';
 import { redwoodInput, REDWOOD_CHOICES, REDWOOD_STOP } from './controls.js';
 import { Environment, installShaderPatches, shared } from './world/env.js';
 import { Terrain, makeTerrainMaterial, GROUND_LAYERS } from './world/terrain.js';
@@ -99,6 +100,8 @@ async function boot() {
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, 0.12, 1600);
   const env = new Environment(scene, renderer, quality);
+  const vr = new VrDiorama(renderer, scene, params); // VR diorama prototype (vr.js)
+  renderer.xr.addEventListener('sessionend', () => resize());
 
   // Downloads are ordered so the title screen appears as early as possible: tree and
   // ground textures first (the scene cannot be drawn without them), then the rider
@@ -1218,6 +1221,7 @@ async function boot() {
     return side ? [MENU_VIEW_SIDE, 0.06] : [0, MENU_VIEW_LIFT];
   }
   function resize() {
+    if (renderer.xr.isPresenting) return; // (the headset owns the buffers)
     renderer.setPixelRatio(pixelRatio);
     renderer.setSize(innerWidth, innerHeight, false);
     if (post) post.setSize(innerWidth, innerHeight, pixelRatio);
@@ -1383,7 +1387,8 @@ async function boot() {
   function render(dt) {
     const target = state === 'riding' && !sim.crashed && !rider.fall.active && !respawning ? Math.min(1, speedBlurTarget(sim.v) * blurScale) : 0;
     const blur = blurDbg.force ?? blurFollow.update(target, dt);
-    if (post) post.render(dt, clamp((Math.abs(sim.v) - 5) / 6, 0, 1), blur);
+    if (vr.active) vr.render(scene); // (no post chain in VR)
+    else if (post) post.render(dt, clamp((Math.abs(sim.v) - 5) / 6, 0, 1), blur);
     else renderer.render(scene, camera);
   }
 
@@ -1438,6 +1443,7 @@ async function boot() {
       }
       tick(simDt, autopilot(0));
     }
+    if (vr.active) vr.update(sim, health, dt, camera);
     present(simDt, restream); // (a changed view offset culls afresh: the culled sets only watch the camera move and turn)
     restream = false;
     if (state !== 'menu') sound.update(sim, simDt); // (the context may be awake in the menu already: the idling backdrop board stays silent)
@@ -1658,6 +1664,7 @@ async function boot() {
   let frames = 0;
   const maxFrames = +(params.get('frames') || 0); // test hook: stop the loop after N frames
   function frame(time) {
+    input.xrPad = vr.pad();
     timer.update(time);
     const dt = Math.min(0.1, timer.getDelta());
     if (state === 'workshop') {
@@ -1677,7 +1684,7 @@ async function boot() {
     renderer.info.reset(); // autoReset is off so the readout counts the whole frame, not just the last post pass
     if (state === 'workshop') workshop.render();
     else render(dt);
-    if (!maxFrames && state === 'riding' && adaptive.update(dt)) applyLevel();
+    if (!maxFrames && state === 'riding' && !vr.on && adaptive.update(dt)) applyLevel();
     frames++;
     if (frames === 2) {
       hud.doneLoading();
@@ -1685,7 +1692,7 @@ async function boot() {
     }
     const done = maxFrames && frames >= maxFrames;
     if (!maxFrames || done) window.__ready = true;
-    if (!done) requestAnimationFrame(frame);
+    if (done) renderer.setAnimationLoop(null);
   }
 
   // test / debug hooks (see tools/shot.cjs)
@@ -1720,6 +1727,7 @@ async function boot() {
         tick(step, inp);
       }
       if (opts.render !== false) {
+        if (vr.active) vr.update(sim, health, 1, camera); // (1 s: the table settles)
         present(step, true);
         render(step);
       }
@@ -1865,7 +1873,7 @@ async function boot() {
 
   if (params.has('play')) start();
   hud.progress(1, 'Ready');
-  requestAnimationFrame(frame);
+  renderer.setAnimationLoop(frame); // (not requestAnimationFrame: a WebXR session drives this loop)
 }
 
 boot().catch((err) => {

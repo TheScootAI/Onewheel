@@ -218,6 +218,7 @@ src/
   adapt.js           load shedding when the GPU cannot hold the preset (no three.js; tested)
   speedblur.js       speed edge blur strength (no three.js; tested)
   util.js            math, seeded noise, CellCache, deepestOverlap (no three.js)
+  vr.js              VR tabletop test (README)
   world/
     land.js          THE world: trail curve, height field, biome fields, places, berms, pump tracks and their circuits, steeps, signs, landmarks. Pure functions.
     sidewinder.js    the Sierra Sidewinder's real elevation profile (from its GPX) and the numbers its zone is laid out with (no imports; land.js builds the ground)

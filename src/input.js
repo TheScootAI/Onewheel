@@ -65,6 +65,7 @@ export class Input {
     this.onTouchStick = null; // (index, stick) => void, for the HUD
     // the gamepad listened to (see the header)
     this.pad = null;
+    this.xrPad = null; // vr.js: the Quest controllers as one gamepad, while in VR
     this.padIndex = -1;
     this.padFamily = 'xbox';
     this.padPrev = [];
@@ -232,7 +233,7 @@ export class Input {
 
     let jump = k.has('Space') || this.touchJump;
     const pads = navigator.getGamepads ? navigator.getGamepads() : [];
-    const list = pads ? Array.from(pads) : [];
+    const list = this.xrPad ? [this.xrPad] : pads ? Array.from(pads) : []; // (in VR the Quest's controllers, vr.js pad())
     // the pad listened to went away (unplugged, flat, asleep): say so once (main.js pauses). It held
     // nothing of its own: its sticks and buttons are read afresh every poll, so none can stay stuck.
     if (this.padIndex >= 0 && !usable(list[this.padIndex])) {

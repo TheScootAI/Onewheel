@@ -78,7 +78,20 @@ vec3 owSway(vec3 p, vec3 origin, float treeH) {
  * wake trailing behind) has moved on. One copy, used by the trees and the ground cover.
  * `flex` is how loose the vertex is, 0 (a trunk) .. 1 (a leaf).
  */
+/** VR diorama (vr.js): trees between the viewer and the rider shrink away to their bases (off unless uCutSize.y > 0). */
+export const CUT_GLSL = /* glsl */ `
+uniform vec4 uCut; // rider x, z; toward the viewer x, z (unit)
+uniform vec2 uCutSize; // the cleared capsule's length toward the viewer, its radius (m)
+float owCut(vec3 w) {
+  if (uCutSize.y <= 0.0) return 1.0;
+  vec2 rel = w.xz - uCut.xy;
+  float t = clamp(dot(rel, uCut.zw), -uCutSize.y * 0.4, uCutSize.x);
+  return smoothstep(uCutSize.y * 0.55, uCutSize.y, length(rel - uCut.zw * t));
+}
+`;
+
 export const PUSH_GLSL = /* glsl */ `
+${CUT_GLSL}
 uniform vec4 uRider;
 uniform vec4 uWake;
 uniform vec3 uRiderDir;
@@ -184,6 +197,7 @@ transformed = owSway(transformed, owOrigin, uTreeH);
 // thin stems bend with their leaves; the higher up a stem, the more it gives
 if (uBarkFlex > 0.0) transformed += owPushLocal(transformed, uBarkFlex * clamp(position.y / uTreeH * 1.6, 0.0, 1.0));
 #endif
+transformed *= owCut(owOriginW);
 `;
 const LEAF_VERT = /* glsl */ `
 #include <begin_vertex>
@@ -198,6 +212,7 @@ ${ORIGIN_GLSL}
 #ifdef USE_INSTANCING
   transformed += owPushLocal(transformed, 1.0);
 #endif
+  transformed *= owCut(owOriginW);
 }
 `;
 
@@ -432,6 +447,8 @@ function buildPrototype(def) {
     uFlutter: { value: def.kind === 'conifer' ? 0.5 : 1.0 },
     uBarkFlex: { value: def.kind === 'bush' ? 0.8 : def.height < 10 ? 0.35 : 0 },
     uRider: shared.uRider,
+    uCut: shared.uCut,
+    uCutSize: shared.uCutSize,
     uWake: shared.uWake,
     uRiderDir: shared.uRiderDir,
     uFade: { value: new THREE.Vector2(1e5, 1e5 + 1) },

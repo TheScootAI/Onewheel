@@ -13,7 +13,7 @@ import { burnAt } from './burnplan.js';
 import { vistaTreesIn } from './vistaplan.js';
 import { hash2i, makeRng, clamp, smoothstep, CellCache, deepestOverlap, castsInto } from '../util.js';
 import { shared, COLORS, SUN_INTENSITY, HEMI_INTENSITY, shadowPlan } from './env.js';
-import { SWAY_GLSL, LEAF_LIGHT_GLSL, LOD_FADE_GLSL, UNPREMULTIPLY_GLSL } from './trees.js';
+import { SWAY_GLSL, LEAF_LIGHT_GLSL, LOD_FADE_GLSL, UNPREMULTIPLY_GLSL, CUT_GLSL } from './trees.js';
 
 const CELL = 32;
 const TILE_W = 256;
@@ -285,8 +285,11 @@ export class Forest {
     // replaces (fog chunks from env.js, leaf lighting / sway / LOD fade from trees.js).
     const mat = new THREE.ShaderMaterial({
       fog: true,
+      clipping: true, // (the VR diorama's table edges, vr.js)
       uniforms: {
         ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),
+        uCut: shared.uCut,
+        uCutSize: shared.uCutSize,
         tAtlas: { value: this.atlas.texture },
         uTiles: { value: tiles },
         uSizes: { value: sizes },
@@ -313,8 +316,10 @@ export class Forest {
         varying float vTint;
         varying float vCy;
         #include <fog_pars_vertex>
+        #include <clipping_planes_pars_vertex>
         ${SWAY_GLSL}
         ${LOD_FADE_GLSL}
+        ${CUT_GLSL}
         void main() {
           int idx = int(iData.x + 0.5);
           vec4 tile = uTiles[idx];
@@ -326,7 +331,7 @@ export class Forest {
           vec3 right = vec3(toCam.z, 0.0, -toCam.x);
           float w = size.x * iPos.w;
           float h = size.y * iPos.w;
-          vec3 local = owSway(right * (position.x * w) + vec3(0.0, position.y * h - h * 0.01, 0.0), base, h);
+          vec3 local = owSway(right * (position.x * w) + vec3(0.0, position.y * h - h * 0.01, 0.0), base, h) * owCut(base);
           vUv = tile.xy + vec2(position.x + 0.5, position.y) * tile.zw;
           vQuad = vec2(position.x * 2.0, position.y);
           vRight = right;
@@ -336,6 +341,7 @@ export class Forest {
           vCy = size.w;
           vec4 mvPosition = viewMatrix * vec4(base + local, 1.0);
           gl_Position = projectionMatrix * mvPosition;
+          #include <clipping_planes_vertex>
           #include <fog_vertex>
         }`,
       fragmentShader: /* glsl */ `
@@ -352,8 +358,10 @@ export class Forest {
         varying float vCy;
         #include <common>
         #include <fog_pars_fragment>
+        #include <clipping_planes_pars_fragment>
         ${LEAF_LIGHT_GLSL}
         void main() {
+          #include <clipping_planes_fragment>
           vec4 tex = texture2D(tAtlas, vUv);
           if (tex.a < 0.42) discard;
           // complementary to the mesh's dither (see LOD_FADE_GLSL)

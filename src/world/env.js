@@ -61,6 +61,8 @@ export const shared = {
   // w = how hard (0 nobody there .. 1 at speed); uWake trails a moment behind so plants
   // stay bent after the rider has passed; uRiderDir is the direction of travel.
   uRider: { value: new THREE.Vector4(0, -1e4, 0, 0) },
+  uCut: { value: new THREE.Vector4(0, 0, 0, 1) }, // VR diorama cutaway (vr.js, trees.js CUT_GLSL)
+  uCutSize: { value: new THREE.Vector2(0, 0) },
   uWake: { value: new THREE.Vector4(0, -1e4, 0, 0) },
   uRiderDir: { value: new THREE.Vector3(0, 0, 1) },
   // where the main camera is, for shaders that run in the shadow pass (where cameraPosition is the light's)

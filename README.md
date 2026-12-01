@@ -483,3 +483,5 @@ downloaded or borrowed.
 Tree generation and the bark and leaf photographs come from
 [ez-tree](https://github.com/dgreenheck/ez-tree) by Daniel Greenheck (MIT). Its bark textures are
 from TextureCan and Poly Haven; see `node_modules/@dgreenheck/ez-tree/src/lib/assets/bark/README.md`.
+
+**VR diorama (prototype, branch `claude/vr-diorama`).** On a Meta Quest, press Enter VR while riding: the trail becomes a miniature on a table in front of you. Left stick speed, right stick steer, right trigger or A jump; hold a grip to zoom (left out, right in). `?vrsim` shows the view on a flat screen; `?vrscale=`, `?vrturn=0`, `?vrclip=0`, `?vrcut=0`, `?vrres=` to try variations.
