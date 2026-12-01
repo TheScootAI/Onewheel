@@ -156,7 +156,7 @@ for (const [name, sig] of Object.entries(SIGNATURE)) {
 // goes but it is something about the rut itself."): one more line after the catch phrase (take
 // rootbeer.4.mp3, a sung eleven_v4 take). `keep` is the longest pause kept inside it (the song breathes).
 export const SONGS = {
-  rootbeer: { event: 'rutsong', line: "Rut, rut, rutting down the trail! I'm in a rut and I love it! Rootbeer, Rootbeer Float, in the rut!", keep: 0.6 },
+  rootbeer: { event: 'rutsong', line: "Rut, rut, rutting down the trail! I'm in a rut and I love it!", keep: 0.6 },
 };
 for (const [name, song] of Object.entries(SONGS)) {
   SCRIPTS[name].events = [...SCRIPTS[name].events, song.event];

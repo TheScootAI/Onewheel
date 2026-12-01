@@ -715,7 +715,7 @@ test('pushback with nobody near enough to say it is not used up', () => {
 });
 
 // --- Rootbeer's rut song (the owner: "Rootbeer is also known for singing a song in the ruts.  I forget how it goes but it is something about the rut itself.")
-const SONG_TEXT = "Rut, rut, rutting down the trail! I'm in a rut and I love it! Rootbeer, Rootbeer Float, in the rut!";
+const SONG_TEXT = "Rut, rut, rutting down the trail! I'm in a rut and I love it!";
 function songBank() {
   const b = bank();
   b.rootbeer.rutsong = [{ t: 70, d: 9, text: SONG_TEXT }];
@@ -749,9 +749,12 @@ test('Rootbeer sings once per rut section, with the lyrics as the subtitle', () 
   // leaves the ruts for a short while and is back (the same section, a bump out of the grooves): silent
   run(ch, 5, rutting({ inRut: false }));
   assert.equal(songs(run(ch, 40, rutting())).length, 0, 'not twice in one section');
-  // a long way on, another section: sings again (after its cooldown)
+  // another section a minute on: still silent (at most once every 10 minutes: the owner)
   run(ch, 70, rutting({ inRut: false }));
-  assert.equal(songs(run(ch, 40, rutting())).length, 1, 'once in the next section');
+  assert.equal(songs(run(ch, 40, rutting())).length, 0, 'not within 10 minutes');
+  // ten minutes on, another section: sings again
+  run(ch, 600, rutting({ inRut: false }));
+  assert.equal(songs(run(ch, 40, rutting())).length, 1, 'once in the next section, 10 minutes later');
 });
 
 test('only Rootbeer, and only the player, sings; not while down, not over another speaker, higher lines win', () => {

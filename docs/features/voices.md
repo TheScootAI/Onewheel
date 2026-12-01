@@ -80,8 +80,8 @@ How each batch was recorded, cut and checked (voices, takes, flows, transcriptio
 - **Rootbeer's rut song** (the owner: "Rootbeer is also known for singing a song in the ruts.  I forget how
   it goes but it is something about the rut itself."). Chatter event `rutsong`, one line, Rootbeer only
   (`SONGS` in `tools/voices.mjs`, in `SIGNATURE_EVENTS`, not in `EVENTS`). The lyrics (made up: the owner
-  forgot them) are also the subtitle: "Rut, rut, rutting down the trail! I'm in a rut and I love it!
-  Rootbeer, Rootbeer Float, in the rut!" (about 9 s). Only as the PLAYER's character (a Rootbeer friend
+  forgot them) are also the subtitle: "Rut, rut, rutting down the trail! I'm in a rut and I love it!"
+  (about 6 s since 2026-12-01: "Cut out the whole last part from the Rootbeer part"). Only as the PLAYER's character (a Rootbeer friend
   never sings), when `main.js` hands chatter `inRut` (`sim.inRuts`, the wheel in a rut section's or a
   long steep's grooves, `_g.r > 0.3`): `Chatter._rutsong` queues it at `P_CHAT` (waits `RUT.wait` 6 s for
   the quiet, a fall or shout drops it, never while `crashed`), ONCE per section: it is armed again only
