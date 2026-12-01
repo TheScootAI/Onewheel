@@ -286,7 +286,8 @@ function makeSkill(k, prev, ordinal, counts) {
   // so does a boulder garden or a trail split, and a ford with its sign (slowplan.js: picked before this, and never reads it)
   for (const z of [...trailBoulders(B - PLACE_PERIOD - 300, B + 2 * PLACE_PERIOD + 300), ...trailSplits(B - PLACE_PERIOD - 300, B + 2 * PLACE_PERIOD + 300)]) no.push([z.a0 - 12, z.b0 + 12]);
   for (const f of trailFords(B - PLACE_PERIOD, B + 2 * PLACE_PERIOD)) no.push([f.s0 - f.half - 40, f.s0 + f.half + 30]);
-  for (const j of trailBermJumps(B - 200, B + PLACE_PERIOD + 200)) no.push([j.lo0 - 4, j.hi0 + 4 + SKILL_SIGN_LEAD]); // a berm jump's run-up and landing (bermjumps.js), and its sign's spot clear of it
+  // a berm jump (bermjumps.js): no timber beside its ramp and boulder (a friend skirting it would ride up the ramp's side), no sign on its line
+  for (const j of trailBermJumps(B - 200, B + PLACE_PERIOD + 200)) no.push([Math.min(j.foot, j.back) - 8, Math.max(j.foot, j.back) + 8], [j.lo0 + SKILL_SIGN_LEAD, j.hi0 + SKILL_SIGN_LEAD]);
   // The tread's own ledges, rocks and roots: the timber stands on the tread, so none of those
   // under it, nor on the way in or the landing (a kicker: see straight, below)
   for (const d of trailDrops(B - 60, B + PLACE_PERIOD + 60)) no.push([d.s - 3, d.s + 12]);

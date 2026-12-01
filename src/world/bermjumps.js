@@ -128,6 +128,7 @@ function makeJump(bend, dir, H, variant) {
   }
   return {
     lip, dir, side, H, L, m, foot, start, end, lo, hi,
+    back: lip + (dir * JUMP_BACK) / m, // where the far side has fallen to nothing
     c: side * JUMP_C,
     lo0: lo - FADE / m, hi0: hi + FADE / m, // with the fades
     apex: bend.apex, w0: bend.w0, w1: bend.w1, bendS0: bend.s0, bendS1: bend.s1,

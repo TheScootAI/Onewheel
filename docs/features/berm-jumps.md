@@ -67,13 +67,13 @@ preferred end, then the other. The ramp's foot is where that end's wall has died
 **The picker never samples the ground or the trail profile** (both read it back), nor calls a sign,
 a bridge, a landmark, a skills feature or anybody's spot: berm tables, curvature, `landLie`,
 `treadFree`, water and cabins only. `chunkAt` throws if anything asks for a jump while a chunk is
-being laid out. The others keep off by reading the jumps: `skillplan.js` (a feature and its sign
-keep out of the zone and its fades), `passersby.js` (no post within 30 m, nobody steps onto the
+being laid out. The others keep off by reading the jumps: `skillplan.js` (no timber within 8 m of the
+ramp and boulder, no skills sign on the line), `passersby.js` (no post within 30 m, nobody steps onto the
 dirt line), `fauna.js` `blocked` and `forest.js` / `groundcover.js` through `dirtDistance` (0 on
 the dirt line: no trees, grass, props or animals).
 
 What moved (z 0 to 31200): skills features 23 to 20 (a seesaw, a drop and a log could not keep off
-the jumps; kinds 5 / 4 / 5 / 3 / 3), rocks and roots 416 to 431 (kicker ramps removed beside the
+the jumps; kinds 5 / 4 / 5 / 3 / 3; the longest stretch without one 4.4 to 4.8 km: `tests/skills.test.mjs` bounds loosened to match), rocks and roots 416 to 431 (kicker ramps removed beside the
 jumps left room for more), the warning signs, berms, steeps, ruts, brush runs, slow areas and
 landmark sites unchanged (two power lines' recorded heights moved a few decimetres: the kickers
 under their crossings went).

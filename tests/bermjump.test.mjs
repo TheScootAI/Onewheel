@@ -219,7 +219,10 @@ test('the landing is clear: no rock, root, ledge, kicker, sign, skills feature, 
       const nt = nearestTrail(o.x, o.z, {});
       assert.ok(Math.abs(nt.d) + Math.max(o.a, o.b) < JUMP_C - 0.5, `${name(j)}: a ${o.type} reaches its ramp's top`);
     }
-    for (const f of trailSkills(lo - 300, hi + 300)) assert.ok(f.s + f.L < lo - 2 || f.s - f.L > hi + 2, `${name(j)}: a ${f.kind} at s ${f.s.toFixed(0)}`);
+    // a skills feature keeps off the ramp and the boulder (it may stand on the tread beside the run-up or the landing), its sign off the line
+    const r0 = Math.min(j.foot, j.back);
+    const r1 = Math.max(j.foot, j.back);
+    for (const f of trailSkills(lo - 300, hi + 300)) assert.ok(f.s + f.L / 2 < r0 - 2 || f.s - f.L / 2 > r1 + 2, `${name(j)}: a ${f.kind} at s ${f.s.toFixed(0)}`);
     for (const g of skillSigns(lo - 300, hi + 300)) assert.ok(g.s < lo - 2 || g.s > hi + 2, `${name(j)}: a skills sign`);
     for (const p of postsBetween(lo - 60, hi + 60)) assert.ok(p.s < lo - 20 || p.s > hi + 20, `${name(j)}: a ${p.kind} stands at s ${p.s.toFixed(0)}`);
     for (const a of faunaBetween(lo - 20, hi + 20, 1)) {
