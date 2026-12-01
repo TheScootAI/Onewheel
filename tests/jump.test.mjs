@@ -7,13 +7,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { BoardSim, SW_SHOW, SW_MIN_H, SW_MIN_ROOT, SW_START_V, SW_SAVE_V, SW_HOLD, V_KNOCK, V_PUSHBACK, SW_CRASH, NEAR_COOL, V_HOP, JUMP_EARLY, BONK_LATE, LIP_LATE, PRELOAD_TAP, PRELOAD_TIME, PRELOAD_GAIN, BOOST_WINDOW, UP_MAX, G, LAND_PULL, LAND_PULL_MIN, LAND_PULL_BEFORE, LAND_PULL_AFTER, LAND_EXTRA_MAX, LAND_READY, landAngle, LAND_ANGLE_MIN, LAND_ANGLE_MAX } from '../src/rider/physics.js';
-import { groundHeight, nearestTrail, obstacleAt, trailDrops, trailSteepDrops, trailObstacles, trailX, TRAIL_HALF_WIDTH } from '../src/world/land.js';
+import { groundHeight, nearestTrail, obstacleAt, rutAhead, trailDrops, trailSteepDrops, trailObstacles, trailX, TRAIL_HALF_WIDTH } from '../src/world/land.js';
 import { autopilotSteer, autopilotThrottle, cruise, hitObstacle, offLine, ride, DT, MPH } from './helpers.mjs';
 import { redwoodInput } from '../src/controls.js';
 import { slowAhead } from '../src/world/slowplan.js';
 const _rw = { s: 0, d: 0 };
 /** A Redwood rider picks 10 mph for a ford, boulder garden or split ahead (over SLOW_CRASH there is a fall, physics.js), `mph` elsewhere. */
-const redwoodPick = (sim, mph) => (slowAhead(nearestTrail(sim.x, sim.z, _rw).s, 40) ? 10 : mph) / MPH;
+// (a steady rider picks 10 mph for a slow area and for ruts: over 15 mph in a groove is a fall, physics.js RUT_RIDE_V)
+const redwoodPick = (sim, mph) => {
+  const s = nearestTrail(sim.x, sim.z, _rw).s;
+  return (slowAhead(s, 40) || rutAhead(s, 40) ? 10 : mph) / MPH;
+};
 import { Buddy } from '../src/rider/buddy.js';
 
 const OBSTACLES = trailObstacles(0, 3000);

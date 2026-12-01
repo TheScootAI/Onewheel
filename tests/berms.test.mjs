@@ -333,6 +333,7 @@ test('a rider can carve the wall from entry to exit and ride out of the corner',
     const sim = new BoardSim([], trailAhead(b.w0, -30));
     sim.obstacles = false;
     sim.slowFalls = false; // (the run-up may cross a boulder garden: 9 m/s there is its own crash)
+    sim.rutFalls = false; // (... or the end of a rut section, at 12782: 20 mph in a groove is its own crash, physics.js RUT_RIDE_V)
     sim.v = 9;
     const nt = {};
     let upEntry = 0;
