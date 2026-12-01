@@ -206,14 +206,17 @@ but drift off it and the bushes grab the wheel and slow you hard; plough in deep
 15 mph and they take your legs ("Swallowed by the bushes"). Your friends ride through in single file
 and nobody comes the other way. The first is about 3.7 km in.
 
-**Slow areas.** Every couple of kilometres something you must slow down for, each behind a brown
-sign of its own saying 12 MPH MAX. Nothing in them slows you: go through faster than about 12 mph
-(over 14) and you are down, a full wipe-out that costs health by speed; you start again just before it.
-In Redwood pick 10 mph for them (13 just passes). A **boulder garden** (BOULDERS): 40 to 90 m where
+**Slow areas.** Every couple of kilometres something to pick your way through, each behind a brown
+sign of its own. Nothing in them slows you. Only a ford has a limit (its sign says 12 MPH MAX): go
+through faster than about 12 mph (over 14) and you are down, a full wipe-out that costs health by
+speed; you start again just before it. In Redwood pick 10 mph for fords (13 just passes). A **boulder garden** (BOULDERS): 40 to 90 m where
 boulders stand in and beside the tread in a slalom; one line about a metre wide always weaves
-through, and a boulder hit at speed is a fall too. A **trail split** (SPLIT): the tread
-forks round an island of ferns and grass into two paths half as wide, and joins again; pick a side
-(friends usually take the left, two of them one each). A **ford** (FORD): every stream is now
+through, and a boulder hit at speed is a fall too; both sides are walled with boulders closer
+together than a board can get between, so there is no cutting round. A **trail split** (SPLIT, BEAMS
+ON THE RIGHT): for 150 to 230 m the tread forks round an island of ferns and grass into two paths half
+as wide, and joins again; the right path carries raised timber balance beams with brick-red edges
+(0.5 m wide, 0.3 m up), the left is plain dirt, and each path has a boulder to steer round. No speed
+limit: ride either at whatever speed you can hold. Friends take the plain path, single file. A **ford** (FORD): every stream is now
 crossed on an unbroken line of flat stepping slabs, overlapping from bank to bank just above a riffle of
 wet gravel, so the wheel stays dry all the way across. Rivers keep their bridges.
 

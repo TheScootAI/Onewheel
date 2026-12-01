@@ -12,7 +12,7 @@
 
 import * as THREE from 'three';
 import { groundHeight } from './land.js';
-import { trailSkills, skillLineY, skillPoint, skillLocal, skillCollide, seesawSlope, SEESAW_T } from './skillplan.js';
+import { trailSkills, trailBeams, skillLineY, skillPoint, skillLocal, skillCollide, seesawSlope, SEESAW_T } from './skillplan.js';
 import { damp, makeRng } from '../util.js';
 
 const RANGE = 230; // m of z: built inside this, dropped beyond it
@@ -22,6 +22,7 @@ const UPRIGHT = Math.PI / 2;
 // Tints multiply the timber texture (a mid brown), so they run well over 1.
 const TIMBER = [1.8, 1.55, 1.18];
 const PAINT = [3.6, 1.35, 0.22]; // trail-marker orange, on the pegs at each end
+const BRICK = [2.3, 0.95, 0.62]; // a split beam's cap (the owner's photo: a timber skinny capped with brick)
 const _m = new THREE.Matrix4();
 const _q = new THREE.Quaternion();
 const _p = new THREE.Vector3();
@@ -82,6 +83,7 @@ class Parts {
    */
   pegs() {
     const f = this.f;
+    if (f.beam) return; // (a split's beam: the path is 0.8 m wide, the island and the other path beside it)
     for (const u of f.oneWay ? [-0.9] : [-0.9, f.L + 0.9]) {
       for (const w of [-PEG_W, PEG_W]) {
         const g = this.ground(u, w);
@@ -130,6 +132,23 @@ function buildSkinny(P, f) {
     const y = P.top(u) - 0.13;
     for (const w of [-f.plank + 0.08, f.plank - 0.08]) P.post(u, w, y, 0.13, P.shade(0.7));
     P.box(u, 0, y - 0.05, f.plank * 2 + 0.18, 0.1, 0.14, P.shade(0.75));
+  }
+}
+
+// A split's balance beam (the owner's photo): a timber box on posts, a deck capped with a course of
+// brick-red pavers along its top (the riding line), dark fascia boards down both sides.
+function buildBeam(P, f) {
+  // the deck: a pale sawn board the riding line's height, a hair under the cap ...
+  P.run(-0.9, f.L + 0.9, 0.7, 0, f.plank * 2 - 0.16, 0.08, 0.006, () => P.shade(1.1));
+  // ... and a course of brick-red pavers along each edge, 0.25 m long, alternately lighter and darker
+  for (const w of [-f.plank + 0.045, f.plank - 0.045]) {
+    let k = 0;
+    P.run(-0.9, f.L + 0.9, 0.25, w, 0.09, 0.07, 0, () => (k++ % 2 ? BRICK : BRICK.map((c) => c * 0.84)));
+  }
+  // a timber box under it: fascia down both sides, posts at the ends and every 1.6 m
+  for (const w of [-f.plank + 0.03, f.plank - 0.03]) P.run(-0.6, f.L + 0.6, 0.9, w, 0.06, 0.22, 0.06, 0.55);
+  for (let u = 1.2; u <= f.L - 1.1; u += (f.L - 2.3) / Math.max(1, Math.round((f.L - 2.3) / 1.6))) {
+    for (const w of [-f.plank + 0.07, f.plank - 0.07]) P.post(u, w, P.top(u) - 0.06, 0.1, P.shade(0.62));
   }
 }
 
@@ -210,7 +229,7 @@ function plankMesh(f, material) {
   return mesh;
 }
 
-const BUILD = { skinny: buildSkinny, log: buildLog, drop: buildDrop, wave: buildWave, seesaw: buildSeesaw };
+const BUILD = { beam: buildBeam, beamShort: buildBeam, skinny: buildSkinny, log: buildLog, drop: buildDrop, wave: buildWave, seesaw: buildSeesaw };
 
 export class Skills {
   /** @param material the Structures' timber material (its texture arrives while riding) */
@@ -254,6 +273,7 @@ export class Skills {
     const z = camera.position.z;
     this.near.length = 0;
     trailSkills(z - RANGE - 60, z + RANGE + 60, this.near);
+    trailBeams(z - RANGE - 60, z + RANGE + 60, this.near); // (a split's balance beams: skillplan.js splitBeams)
     for (const f of this.near) {
       if (Math.abs(f.zc - z) < RANGE && !this.built.has(f.k)) {
         const entry = this._build(f);

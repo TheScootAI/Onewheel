@@ -14,7 +14,7 @@ import {
   pumpCircuitAt, bermStrength, trailSigns, trailSteepSigns, pumpSigns, trailBridges, signDistance, onDeck, trailLandmarks, trailObstacles, trailDrops, treadPlain, trailX, trailDX,
 } from '../src/world/land.js';
 import {
-  trailSkills, skillSigns, skillSurface, skillDistance, skillTimber, skillCollide, skillPoint, skillLocal, skillProfile, skillLineY, seesawSlope, skillDeckAt,
+  trailSkills, trailBeams, skillSigns, skillSurface, skillDistance, skillTimber, skillCollide, skillPoint, skillLocal, skillProfile, skillLineY, seesawSlope, skillDeckAt,
   SKILL_KINDS, SKILL_START, SKILL_SPACING, SKILL_SIGN_LEAD, SEESAW_T, SEESAW_TURN,
 } from '../src/world/skillplan.js';
 import { postsBetween } from '../src/world/passersby.js';
@@ -113,7 +113,8 @@ test('there is one every kilometre or so of trail, of every kind, the same howev
   });
   // they come round in turn; where only the kind before will fit, it is that one again
   // (4 since the berms cover the whole curve, 2026-11-30: fewer bermless plains, so fewer kinds fit some slots)
-  assert.ok(twice <= 4, `${twice} times the same kind twice running`);
+  // (5 since the splits went long, 2026-11-30: 22 features, the long splits have the tread of a slot or two to themselves)
+  assert.ok(twice <= 5, `${twice} times the same kind twice running`);
   assert.ok(longest < 4400, `${longest.toFixed(0)} m of trail without one`); // (3.6 km since they stand on the tread: a straight stretch with no rock, ledge or kicker is rarer than room beside one; 3.9 since the rut sections and the longer long steeps took some; 4.3 since a brush run took the straight between the cabin and the river at s 18267)
   // windows give the same records
   const part = trailSkills(9000, 14000);
@@ -663,5 +664,60 @@ test('its sign stands before it beside the tread, plants and animals keep off it
     assert.equal(skillDeckAt(off[0], off[1]), null);
     assert.equal(onDeck(off[0], off[1]), false);
     assert.ok(Math.abs(skillLineY(f, f.L / 2) - surfaceHeight(mid[0], mid[1])) < 1e-9);
+  }
+});
+
+// A split's balance beams (skillplan.js splitBeams; the owner: "have one side have a skills obsticle like
+// this. again, i can go as fast as I can control, don't force me to go slow through those"). The same
+// records and physics as the features; tests/slowareas.test.mjs holds where they stand and that the surface
+// never steps. Here: how they ride, at speed, on and off the line, with no speed rule of any kind.
+const beams = trailBeams(0, FAR);
+/** Ride beam f from 12 m before it along its line moved w across (w2 from u = switchU on), steering 3 m ahead, at v. */
+function rideBeam(f, v, w = 0, w2 = w, switchU = Infinity) {
+  const [x0, z0] = skillPoint(f, -12, 0);
+  const sim = new BoardSim([], nearestTrail(x0, z0, {}).s);
+  sim.x = x0;
+  sim.z = z0;
+  sim.y = sim.fy = sim.groundY = surfaceHeight(x0, z0);
+  sim.yaw = sim.moveYaw = f.yaw;
+  sim.v = v;
+  let on = 0;
+  let n = 0;
+  let leftAt = null;
+  const loc = {};
+  for (let t = 0; t < 10; t += DT) {
+    skillLocal(f, sim.x, sim.z, loc);
+    if (loc.u > f.L + 4) break;
+    const [ax, az] = skillPoint(f, loc.u + Math.max(3, v * 0.5), loc.u < switchU ? w : w2);
+    sim.step(DT, { thr: cruise(v)(sim), steer: steerToward(wrapAngle(Math.atan2(ax - sim.x, az - sim.z) - sim.yaw)), jump: false });
+    if (loc.u > 0.5 && loc.u < f.L - 0.5) {
+      n++;
+      if (sim.deck === f) on++;
+      else leftAt ??= loc.u;
+    }
+    if (sim.crashed) break;
+  }
+  return { crashed: sim.crashed ? sim.crashCause : null, on: on / Math.max(1, n), leftAt, past: loc.u > f.L + 4 };
+}
+test('a split\'s balance beams: held on its line at 8 and 12 m/s (27 mph) the board rides the whole beam; 0.4 m off it rides beside; drifting off it comes down beside it', () => {
+  assert.ok(beams.length >= 15, `${beams.length} beams`);
+  for (const f of beams) {
+    assert.ok(f.beam && (f.kind === 'beam' || f.kind === 'beamShort'));
+    assert.ok(f.plank * 2 >= 0.45 && f.plank * 2 <= 0.55 && f.top >= 0.24 && f.top <= 0.4, 'a beam 0.5 m wide, 0.25 to 0.3 m up');
+    for (const v of [8, 12]) {
+      const r = rideBeam(f, v);
+      assert.equal(r.crashed, null, `the ${name(f)} at ${v} m/s: ${r.crashed}`);
+      assert.ok(r.on > 0.99 && r.past, `the ${name(f)} at ${v} m/s: on the deck ${(100 * r.on).toFixed(0)}% of it`);
+      const off = rideBeam(f, v, 0.4);
+      assert.ok(off.on < 0.2 && off.past, `the ${name(f)} at ${v} m/s, 0.4 m off its line: on the deck ${(100 * off.on).toFixed(0)}% of it`);
+      assert.equal(off.crashed, null, `the ${name(f)} at ${v} m/s, 0.4 m off its line: ${off.crashed}`); // (the beam's end ramp is brushed, nothing more)
+    }
+    // steering off it at 8 m/s: the wheel leaves the deck partway and the board comes down on the ground beside it.
+    // Not a wipe-out: a 0.3 m drop is no fall in the engine, and no rule was added for the beam (no speed rule, no drag).
+    if (f.L > 10) {
+      const d = rideBeam(f, 8, 0, 0.6, 2.5);
+      assert.ok(d.leftAt !== null && d.leftAt < f.L - 1, `the ${name(f)}: never came off it`);
+      assert.equal(d.crashed, null);
+    }
   }
 });

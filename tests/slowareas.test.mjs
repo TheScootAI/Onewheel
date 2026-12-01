@@ -20,9 +20,10 @@ import { trailSkills } from '../src/world/skillplan.js';
 import { trailBrush } from '../src/world/brushplan.js';
 import { blocked } from '../src/world/fauna.js';
 import {
-  trailBoulders, trailSplits, trailFords, slowZone, slowHold, trailLane, corridorAt, boulderCollide, slabAt, splitShape, fordNear, SLOW_SPAN, SLOW_SPACING, SLOW_SIGN_LEAD,
-  BOULDER_LEN, BOULDER_HALF, BOULDER_GAP, BOULDER_R, SPLIT_LEN, SPLIT_TAPER, SPLIT_ISLAND, FORD_DEEP, SLAB_PROUD, SLAB_STAGGER,
+  trailBoulders, trailSplits, trailFords, slowZone, slowHold, trailLane, corridorAt, boulderCollide, slabAt, splitShape, fordNear, SLOW_SPAN, SLOW_SIGN_LEAD, areaSpacing,
+  BOULDER_LEN, BOULDER_HALF, BOULDER_GAP, BOULDER_R, SPLIT_LEN, SPLIT_TAPER, SPLIT_ISLAND, SPLIT_HALF, FORD_DEEP, SLAB_PROUD, SLAB_STAGGER, FLANK_GAP, FLANK_REACH, SKILLS_PICK, PATH_SWERVE_HALF, PATH_ROCK_CLEAR,
 } from '../src/world/slowplan.js';
+import { splitBeams, skillPoint, skillLocal, skillLineY, skillDeckAt } from '../src/world/skillplan.js';
 import { autopilotSteer, autopilotThrottle, cruise, offLine, DT } from './helpers.mjs';
 import { world } from './passersby-harness.mjs';
 
@@ -71,7 +72,7 @@ test('the cycle of imports holds no top-level value: a group is SLOW_SPAN = 4 pl
 test('there are boulder gardens, splits and fords every few km, the same however the list is asked for', () => {
   const km = trailLength(0, FAR) / 1000;
   assert.ok(gardens.length >= 7, `${gardens.length} boulder gardens in ${km.toFixed(1)} km of trail`);
-  assert.ok(splits.length >= 7, `${splits.length} splits`);
+  assert.ok(splits.length >= 10, `${splits.length} splits`); // (11 since "add more trail splits ... make the split last WAY longer", 2026-11-30: room for 150 m and more is the limit)
   // every stream is forded (its bridge is gone); a river keeps its bridge
   const streams = trailPlaces(0, FAR).filter((p) => p.type === 'stream');
   assert.equal(fords.length, streams.length);
@@ -82,7 +83,7 @@ test('there are boulder gardens, splits and fords every few km, the same however
   assert.deepEqual(pieces.map((z) => z.a).sort((p, q) => p - q), areas.map((z) => z.a));
   for (const z of gardens) assert.ok(z.len >= BOULDER_LEN[0] - 0.5 && z.len <= BOULDER_LEN[1] + 0.5, `${name(z)}: ${z.len.toFixed(0)} m`);
   for (const z of splits) assert.ok(z.len >= SPLIT_LEN[0] - 0.5 && z.len <= SPLIT_LEN[1] + 0.5, `${name(z)}: ${z.len.toFixed(0)} m`);
-  for (let i = 1; i < areas.length; i++) assert.ok(areas[i].a0 - areas[i - 1].b0 >= SLOW_SPACING, `${name(areas[i])}: ${(areas[i].a0 - areas[i - 1].b0).toFixed(0)} m after the last`);
+  for (let i = 1; i < areas.length; i++) assert.ok(areas[i].a0 - areas[i - 1].b0 >= areaSpacing(areas[i].kind, areas[i - 1].kind), `${name(areas[i])}: ${(areas[i].a0 - areas[i - 1].b0).toFixed(0)} m after the last`);
 });
 
 test('no area overlaps another feature: places, steeps, long steeps, ruts, brush, pump tracks, skills, bridges, berms, warning signs', () => {
@@ -168,7 +169,8 @@ test('a boulder garden always leaves a clear line at least 1 m wide, its boulder
       for (let j = i + 1; j < z.rocks.length; j++) {
         const p = z.rocks[i];
         const q = z.rocks[j];
-        assert.ok(Math.hypot(p.x - q.x, p.z - q.z) - p.r - q.r >= BOULDER_GAP - 0.05, `${name(z)}: two boulders ${(Math.hypot(p.x - q.x, p.z - q.z) - p.r - q.r).toFixed(2)} m apart`);
+        const flank = p.role === 'flank' || q.role === 'flank'; // (the flanks are a wall on purpose: "so you can't just go around them")
+        assert.ok(Math.hypot(p.x - q.x, p.z - q.z) - p.r - q.r >= (flank ? -0.1 : BOULDER_GAP - 0.05), `${name(z)}: two boulders ${(Math.hypot(p.x - q.x, p.z - q.z) - p.r - q.r).toFixed(2)} m apart`);
       }
     }
     // the clear width across the trail through the corridor's centre line, every 25 cm of trail parameter
@@ -311,18 +313,18 @@ test('the autopilot rides every area at 3, 5 m/s and 12 mph without a wipe-out (
   for (const z of areas) {
     for (const v of [3, 5, 12 / 2.23694]) {
       for (const pick of z.kind === 'split' ? [1, -1] : [1]) {
-        const r = rideThrough(z.a0 - 30, z.b0 + 10, v, { pick });
+        const r = rideThrough(z.a0 - 30, z.b0 + 10, v, { pick, seconds: 200 });
         assert.equal(r.crashed, null, `${name(z)} at ${v} m/s (path ${pick}): ${r.crashed}`);
         assert.ok(r.sim.z >= z.b0 + 10, `${name(z)} at ${v} m/s: stuck at ${r.sim.z.toFixed(0)}`);
       }
     }
     for (const mph of [10, 13]) {
-      const r = rideThrough(z.a0 - 30, z.b0 + 10, mph / 2.23694, { redwood: true });
+      const r = rideThrough(z.a0 - 30, z.b0 + 10, mph / 2.23694, { redwood: true, seconds: 200 });
       assert.equal(r.crashed, null, `${name(z)}, Redwood at ${mph} mph: ${r.crashed}`);
     }
     // a follower (the friends, the menu backdrop) slows for it
     assert.ok(slowSpeed((z.a + z.b) / 2) <= 5.01 && trailSpeed((z.a + z.b) / 2) <= 5.01);
-    assert.equal(slowSpeed(z.a0 - 200), Infinity);
+    if (!areas.some((q) => q !== z && q.b0 > z.a0 - 260 && q.a0 < z.a0 - 140)) assert.equal(slowSpeed(z.a0 - 200), Infinity); // (a split may stand SPLIT_SPACING from another area)
   }
   for (const f of fords) {
     for (const v of [3, 5, 12 / 2.23694]) {
@@ -423,7 +425,10 @@ test('a boulder is solid: ridden into fast it is a wipe-out (rock); brushed slow
 test('a split\'s island is off the tread like any other ground (no drag of its own); either path rides as tread', () => {
   let rocks = 0;
   for (const z of splits) {
-    const mid = (z.a + z.b) / 2;
+    // (somewhere along the whole part away from the paths' boulders and the lanes' swerves round them)
+    let t = SPLIT_TAPER + 20;
+    while (z.swerves.some((q) => Math.abs(q.t - t) < PATH_SWERVE_HALF + 12) || z.rocks.some((q) => q.role === 'island' && Math.abs(q.t - t) < 2)) t += 1;
+    const mid = trailAhead(z.a, t);
     const v = {};
     for (const [what, lane] of [['island', () => 0], ['path', (s) => trailLane(s, 1)]]) {
       const sim = new BoardSim([], trailAhead(mid, -12));
@@ -458,7 +463,7 @@ test('a split\'s island is off the tread like any other ground (no drag of its o
   assert.ok(rocks <= splits.length / 2, `${rocks} of ${splits.length} island runs met a rock`);
 });
 
-test('friends ride every area at 10 and 15 mph: nobody falls, nobody is left behind; in a split two friends take a path each', () => {
+test('friends ride every area at 10 and 15 mph: nobody falls, nobody is left behind; in a split both take the plain path, never the beams', () => {
   for (const z of [...areas, ...fords.map((f) => ({ ...f, kind: 'ford', a: f.s0 - f.half, b: f.s0 + f.half, a0: f.s0 - f.half - 30, b0: f.s0 + f.half + 10 }))]) {
     for (const mph of [10, 15]) {
       const w = world({ start: z.a0 - 90, friends: 2, every: [1e9, 1e9] });
@@ -469,8 +474,9 @@ test('friends ride every area at 10 and 15 mph: nobody falls, nobody is left beh
           const [p, q] = w.buddies.map((b) => nearestTrail(b.sim.x, b.sim.z, {}));
           if (p.s > z.a + SPLIT_TAPER + 3 && p.s < z.b - SPLIT_TAPER - 3 && q.s > z.a + SPLIT_TAPER + 3 && q.s < z.b - SPLIT_TAPER - 3) {
             both++;
-            assert.ok(Math.sign(p.d) !== Math.sign(q.d), `${name(z)} at ${mph} mph: both friends on one path`);
+            for (const n of [p, q]) assert.ok(Math.sign(n.d) === -SKILLS_PICK, `${name(z)} at ${mph} mph: a friend on the beams' path (d ${n.d.toFixed(2)})`);
           }
+          for (const b of w.buddies) assert.equal(b.sim.deck, null, `${name(z)} at ${mph} mph: a friend on a beam`);
         }
       };
       for (let i = 0; i < 200 && w.player.z < z.b0 + 40; i++) w.run(1, mph / 2.23694, check);
@@ -505,4 +511,110 @@ test('each area has its sign before it, beside the tread, its post solid; animal
   const [x, zz] = point((z.a + z.b) / 2, trailLane((z.a + z.b) / 2, -1));
   assert.ok(offLine(x, zz) < 1e-6);
   assert.ok(Math.abs(corridorAt(gardens[0], 0)) < 1e-9);
+});
+
+// The owner, 2026-11-30: "and add more trail splits and have one side have a skills obsticle like this.
+// again, i can go as fast as I can control, don't force me to go slow through those.  And make the split
+// last WAY longer." Then: "put a boulder or two in the middle of splits to make it harder. Put more
+// boulders to the sides of the boulder sections so you can't just go around them."
+test('every split is long (150 m and more whole), its beams on one path, the other path plain', () => {
+  let withBeams = 0;
+  for (const z of splits) {
+    assert.ok(z.len >= 150 - 0.5, `${name(z)}: ${z.len.toFixed(0)} m`);
+    assert.ok(trailLength(z.a, z.b) >= 150 + 2 * SPLIT_TAPER - 2);
+    const beams = splitBeams(z);
+    if (beams.length) withBeams++;
+    for (const f of beams) {
+      // on the skills path's lane: the lane keeps within the beam's wander of its line, all along it
+      for (let u = 0; u <= f.L; u += 0.25) {
+        const [x, zz] = skillPoint(f, u, 0);
+        const nt = nearestTrail(x, zz, {});
+        assert.ok(Math.abs(nt.d - trailLane(nt.s, SKILLS_PICK)) < f.wander + 0.02, `${name(z)}: a beam ${Math.abs(nt.d - trailLane(nt.s, SKILLS_PICK)).toFixed(2)} m off its path's lane`);
+        assert.ok(Math.abs(nt.d - trailLane(nt.s, -SKILLS_PICK)) > 1.5, `${name(z)}: a beam by the plain path`);
+      }
+      // its surface never steps along its line or along the lane, every 3 cm
+      for (const lane of [false, true]) {
+        let last = null;
+        for (let u = -3; u <= f.L + 3; u += 0.03) {
+          let x;
+          let zz;
+          if (lane) {
+            const s = trailAhead(f.s, u - f.L / 2);
+            [x, zz] = point(s, trailLane(s, SKILLS_PICK));
+          } else [x, zz] = skillPoint(f, u, 0);
+          const y = surfaceHeight(x, zz);
+          if (last !== null) assert.ok(Math.abs(y - last) < 0.012, `${name(z)}: a step of ${(y - last).toFixed(3)} m on a beam (${lane ? 'lane' : 'line'}) at u ${u.toFixed(2)}`);
+          last = y;
+        }
+      }
+      const [mx, mz] = skillPoint(f, f.L / 2, 0);
+      assert.equal(skillDeckAt(mx, mz), f);
+      const up = surfaceHeight(mx, mz) - groundHeight(mx, mz);
+      assert.ok(up > f.top - 0.13 && up < f.top + 0.26, `${name(z)}: a beam ${up.toFixed(2)} m up`); // (the ground under it is within 0.12 m above and 0.25 m below its baseline)
+    }
+    // the plain path: no timber anywhere on it
+    for (const s of range(z.a, z.b, 0.25)) {
+      const [x, zz] = point(s, trailLane(s, -SKILLS_PICK));
+      assert.equal(skillDeckAt(x, zz), null, `${name(z)}: timber on the plain path at s ${s.toFixed(1)}`);
+    }
+  }
+  assert.ok(withBeams >= splits.length - 2, `beams on ${withBeams} of ${splits.length} splits`);
+});
+
+test('a boulder on each path of a split: whoever rides the path\'s middle meets it, the lane swerves round it with a clear line beside it', () => {
+  for (const z of splits) {
+    const onPath = z.rocks.filter((q) => q.role === 'path');
+    for (const sg of [1, -1]) assert.ok(onPath.some((q) => q.pick === sg), `${name(z)}: no boulder on path ${sg}`);
+    const c = z.island + SPLIT_HALF;
+    for (const q of onPath) {
+      // on the path's outer half: in the way of its middle line
+      assert.ok(Math.abs(q.d) - q.r < c, `${name(z)}: a path boulder ${Math.abs(q.d).toFixed(2)} m out, the path's middle ${c.toFixed(2)}`);
+      // the clear tread between it and the path's inner edge
+      assert.ok(Math.abs(q.d) - q.r - (c - SPLIT_HALF) >= PATH_ROCK_CLEAR - 1e-6);
+      // the lane clears it: every 10 cm of trail near it, at least 0.5 m from its surface
+      for (const s of range(q.s - 10, q.s + 10, 0.1)) {
+        const [x, zz] = point(s, trailLane(s, q.pick));
+        assert.ok(Math.hypot(x - q.x, zz - q.z) - q.r >= 0.45, `${name(z)}: the lane passes ${(Math.hypot(x - q.x, zz - q.z) - q.r).toFixed(2)} m from a path boulder`);
+      }
+    }
+  }
+  // the plain path at 12 and 20 mph, and every path boulder solid: down a path's middle with no swerve at 7 m/s is a fall
+  for (const z of splits) {
+    for (const mph of [12, 20]) {
+      const r = rideThrough(z.a0 - 30, z.b0 + 10, mph / 2.23694, { pick: -SKILLS_PICK, seconds: 120 });
+      assert.equal(r.crashed, null, `${name(z)}: the plain path at ${mph} mph: ${r.crashed}`);
+      assert.ok(r.sim.z >= z.b0 + 10);
+    }
+    const q = z.rocks.find((p) => p.role === 'path' && p.pick === -SKILLS_PICK);
+    const c = Math.sign(q.d) * (z.island + SPLIT_HALF);
+    const middle = (sim) => {
+      const nt = nearestTrail(sim.x, sim.z, {});
+      const aimS = trailAhead(nt.s, 4);
+      const [ax, az] = point(aimS, c * splitShape(aimS).w);
+      return steerToward(wrapAngle(Math.atan2(ax - sim.x, az - sim.z) - sim.yaw));
+    };
+    const r = rideThrough(trailAhead(q.s, -40), trailAhead(q.s, 10), 7, { steer: middle, seconds: 20 });
+    assert.equal(r.crashed, 'rock', `${name(z)}: down the path's middle at 7 m/s into its boulder: ${r.crashed}`);
+  }
+});
+
+test('a boulder garden is flanked both sides by boulders a board cannot get between: no way round it beside the corridor', () => {
+  for (const z of gardens) {
+    const flank = z.rocks.filter((q) => q.role === 'flank');
+    assert.ok(flank.length >= z.len * 1.5, `${name(z)}: ${flank.length} flank boulders in ${z.len.toFixed(0)} m`);
+    for (const q of flank) assert.ok(Math.abs(q.d) + q.r <= FLANK_REACH + 1e-6);
+    // a line along the trail at any offset from 2 m out to the flanks' reach, either side, meets a boulder at least every 6 m
+    for (const sg of [-1, 1]) {
+      for (let d = 2.0; d <= FLANK_REACH - 0.6; d += 0.1) {
+        let free = 0;
+        let worst = 0;
+        for (const s of range(trailAhead(z.a, 3), trailAhead(z.b, -3), 0.2)) {
+          const hit = boulderCollide(...point(s, sg * d), 0.15, {}) !== null;
+          free = hit ? 0 : free + 0.2;
+          worst = Math.max(worst, free);
+        }
+        assert.ok(worst < 6, `${name(z)}: a line ${d.toFixed(1)} m out (side ${sg}) runs ${worst.toFixed(1)} m clear`);
+      }
+    }
+  }
 });
