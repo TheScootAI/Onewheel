@@ -35,7 +35,7 @@
 //     place slots, SLOW_SPACING of trail parameter from each other and from the last, on straight-ish
 //     level trail clear of every place's zone, steep, long steep, rut section, brush run and power line.
 
-import { placeAt, PLACE_PERIOD, trailSteepDrops, trailLongSteeps, trailRutSections, cabinDistance, waterAt, landLie, trailCurvature, trailX, trailDX, nearestTrail } from './land.js';
+import { grandHillZones, placeAt, PLACE_PERIOD, trailSteepDrops, trailLongSteeps, trailRutSections, cabinDistance, waterAt, landLie, trailCurvature, trailX, trailDX, nearestTrail } from './land.js';
 import { trailBrush } from './brushplan.js';
 import { hash2i, makeRng, smoothstep } from '../util.js';
 
@@ -164,6 +164,7 @@ export function excluded(lo, top, extra) {
   for (const d of trailLongSteeps(lo - PLACE_PERIOD, top + PLACE_PERIOD)) no.push([d.a - 20, d.b + 20]);
   for (const d of trailRutSections(lo - PLACE_PERIOD, top + PLACE_PERIOD)) no.push([d.a - 20, d.b + 20]);
   for (const z of trailBrush(lo - 2 * PLACE_PERIOD, top + PLACE_PERIOD)) no.push([z.a0 - 20, z.b0 + 20]);
+  for (const h of grandHillZones()) no.push([h.a - 20, h.b + 20]); // (a grand hill's hillside)
   return no;
 }
 
@@ -254,7 +255,10 @@ function groupAt(g) {
       let prevEnd = -Infinity;
       for (let i = groups.length - 1; i >= 0 && prevEnd === -Infinity; i--) if (groups[i].length) prevEnd = groups[i][groups[i].length - 1].b0;
       const zs = makeGroup(groups.length, prevEnd, made);
-      for (const z of zs) made[z.kind]++;
+      // (a grand hill took the area that stood in this group: it is kept, unplaced, so every later one is as it was)
+      for (const h of grandHillZones()) if (h.slow && h.slow.g === groups.length) zs.push({ kind: 'gone', was: h.slow.kind, g: h.slow.g, a0: h.slow.a0, b0: h.slow.b0, s: -Infinity });
+      zs.sort((p, q) => p.b0 - q.b0);
+      for (const z of zs) made[z.was || z.kind]++;
       groups.push(zs);
     } finally {
       building = false;
@@ -531,7 +535,7 @@ function listKind(kind, s0, s1, out) {
 export function slowZone(s, margin = 0) {
   const g = Math.floor(s / SLOW_SPAN);
   for (let i = g + (s + margin >= (g + 1) * SLOW_SPAN ? 1 : 0); i >= g - 1; i--) {
-    for (const z of groupAt(i)) if (s >= z.a0 - margin && s <= z.b0 + margin) return z;
+    for (const z of groupAt(i)) if (!z.was && s >= z.a0 - margin && s <= z.b0 + margin) return z;
   }
   return null;
 }

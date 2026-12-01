@@ -3,7 +3,7 @@
 // any ruts that time."). Pure: no three.js, no DOM (tests/checkpoints.test.mjs). The places come from
 // the world's own pickers (land.js, skillplan.js, brushplan.js, slowplan.js), which never sample the
 // ground; main.js wires the title screen's "Start at" stepper and `?start=`. Details: docs/features/checkpoints.md.
-import { trailAhead, trailGreatLakes, trailLandmarks, trailLongSteeps, trailPlaces, trailPumps, trailRutSections, trailSteepDrops, trailBerms } from './world/land.js';
+import { trailAhead, trailGrandHills, trailGreatLakes, trailLandmarks, trailLongSteeps, trailPlaces, trailPumps, trailRutSections, trailSteepDrops, trailBerms } from './world/land.js';
 import { trailSkills } from './world/skillplan.js';
 import { trailBrush } from './world/brushplan.js';
 import { trailBoulders, trailFords, trailSplits } from './world/slowplan.js';
@@ -24,6 +24,7 @@ export const KINDS = [
   { id: 'start', label: 'Start' },
   { id: 'ruts', label: 'Ruts', list: trailRutSections, at: (r) => r.a },
   { id: 'long', label: 'Long steep', list: trailLongSteeps, at: (d) => d.a },
+  { id: 'hill', label: 'Grand hill', list: trailGrandHills, at: (h) => h.s }, // (its lip: LEAD before it is the crest's approach)
   { id: 'steep', label: 'Steep drop', list: trailSteepDrops, at: (d) => d.s },
   { id: 'berm', label: 'Berm', list: trailBerms, at: (b) => b.w0 ?? b.s0 },
   { id: 'pump', label: 'Pump track', list: trailPumps, at: (p) => p.a },

@@ -28,7 +28,7 @@
 // Conventions as in physics.js: heading = (sin yaw, 0, cos yaw). Distances to the trail come
 // from nearestTrail (on a mountain another leg of the trail can pass at the same z).
 
-import { nearestTrail, trailX, trailDX, groundHeight, waterAt, cabinDistance, treeDensity, relief, placeAt, PLACE_PERIOD, signDistance, landmarkDistance, landmarkOpen, dirtDistance, pumpCircuitAt, inLongSteep } from './land.js';
+import { nearestTrail, trailX, trailDX, groundHeight, waterAt, cabinDistance, treeDensity, relief, placeAt, PLACE_PERIOD, signDistance, landmarkDistance, landmarkOpen, dirtDistance, pumpCircuitAt, inLongSteep, inGrandHill } from './land.js';
 import { skillTimber } from './skillplan.js'; // (no animal is spawned at a skills feature: skillplan.js keeps its features off them)
 import { inBrush } from './brushplan.js';
 import { inSlow } from './slowplan.js';
@@ -97,6 +97,7 @@ export function blocked(x, z) {
   // nor in or beside a pump track's circuit (its oval, its infield, its spur), nor on a berm's wall
   if (pumpCircuitAt(x, z, 8) || dirtDistance(x, z, nearestTrail(x, z, _blk)) < 0.05) return true;
   if (inLongSteep(_blk.s, _blk.d, 10)) return true; // nor in a long steep's gully (its run-up, face and run-out)
+  if (inGrandHill(_blk.s, _blk.d, 14)) return true; // nor on a grand hill's line (the open hillside either side is theirs)
   if (inBrush(x, z, 4)) return true; // nor in a brush run's bushes (brushplan.js)
   if (inSlow(x, z, 4)) return true; // nor in a boulder garden, a trail split or a ford (slowplan.js)
   const p = placeNear(z);

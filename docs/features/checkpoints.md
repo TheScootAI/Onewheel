@@ -7,7 +7,7 @@ Code: `src/checkpoints.js` (pure: no three.js, no DOM), `main.js` (`homeS`, `sta
 ## What the player sees
 
 The title screen's step 3 (Settings) has a **Start at** row: `‹ Start ›`, and once a kind is picked a
-**Next** button. The arrows (or tapping the label) walk the kinds: Start, Ruts, Long steep, Steep drop,
+**Next** button. The arrows (or tapping the label) walk the kinds: Start, Ruts, Long steep, Grand hill, Steep drop,
 Berm, Pump track, Ford, Boulders, Trail split, Brush run, Skills, Mountain, Sidewinder, Great lake,
 Landmark, and round again. **Next** goes to the next one of that kind along the trail ("Ruts 2", ...),
 and wraps round to the first after the last one found within 80 km. The step 4 summary adds "from Ruts 2".

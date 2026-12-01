@@ -10,10 +10,12 @@
 // vertex colours that darken the grooves and dust the ridges, and a scatter of grit.
 //
 // Cost: one draw call and about 30k triangles per long steep, 15 to 30k per rut section, within BUILD
-// of the camera (one or two at a time); receives shadows, casts none.
+// of the camera (one or two at a time); receives shadows, casts none. A grand hill's ruts run 280 m: its
+// strip is coarser (HILL_ALONG, HILL_ACROSS) and cut into HILL_CHUNK pieces the camera culls one by one
+// (about 8k triangles each, 6 or 7 to a hill).
 
 import * as THREE from 'three';
-import { biome, openness, rutHeight, surfaceHeight, trailDX, trailLongSteeps, trailRutSections, trailX } from './land.js';
+import { HILL_WORN, hillWorn, biome, openness, rutHeight, surfaceHeight, trailDX, trailGrandHills, trailLongSteeps, trailRutSections, trailX } from './land.js';
 import { terrainVariant } from './terrain.js';
 
 const BUILD = 650; // m of world z: build a long steep's strip when its lip comes this close ...
@@ -25,6 +27,11 @@ const LIFT = 0.025; // m the strip lies over the riding surface, so the terrain 
 const T0 = -1.5; // m of trail from a long steep's lip where the strip begins (the ruts begin half a metre over it) ...
 const T1 = 21; // ... and how far past the bottom of the face it runs (they fade out by 18)
 const SEC = 1; // m of trail a rut section's strip runs beyond each of its ends (its grooves are gone by them)
+const HILL_HALF = 1.6; // m either side on a grand hill (its pair of grooves stands further out: the spoil ends by about 1.6)
+const HILL_ACROSS = 0.08;
+const HILL_ALONG = 0.4; // (its grooves run straight down: a row every 0.4 m loses nothing that shows)
+const HILL_CHUNK = 45; // m of trail per piece
+
 
 const _r = { r: 0, g: 0 };
 const hash = (i, j) => {
@@ -34,18 +41,20 @@ const hash = (i, j) => {
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 };
 
-/** The strip of one long steep or rut section, in metres about (d.x, 0, d.z). */
-function buildStrip(d) {
-  const cols = Math.round((2 * HALF) / ACROSS) + 1;
-  const t0 = d.kind === 'long' ? T0 : -SEC;
-  const t1 = d.kind === 'long' ? d.len + T1 : d.len + SEC;
-  const rows = Math.round((t1 - t0) / ALONG) + 1;
+/** The strip of one long steep or rut section (or the piece of a grand hill's from t0 to t1, m of trail from its lip), in metres about (d.x, 0, d.z). */
+function buildStrip(d, t0 = d.kind === 'long' ? T0 : -SEC, t1 = d.kind === 'long' ? d.len + T1 : d.len + SEC) {
+  const hill = d.kind === 'hill';
+  const HALF_ = hill ? HILL_HALF : HALF;
+  const ACROSS_ = hill ? HILL_ACROSS : ACROSS;
+  const ALONG_ = hill ? HILL_ALONG : ALONG;
+  const cols = Math.round((2 * HALF_) / ACROSS_) + 1;
+  const rows = Math.round((t1 - t0) / ALONG_) + 1;
   const pos = new Float32Array(rows * cols * 3);
   const col = new Float32Array(rows * cols * 3);
   const land = new Float32Array(rows * cols * 3);
   const berm = new Float32Array(rows * cols * 2);
   for (let j = 0; j < rows; j++) {
-    const t = t0 + j * ALONG;
+    const t = t0 + j * ALONG_;
     // the trail parameter t metres of trail from the lip (the start) (the record's arc-length table)
     const u = (t / d.STEP) + d.n0;
     const iu = Math.max(0, Math.min(d.S.length - 2, Math.floor(u)));
@@ -55,8 +64,9 @@ function buildStrip(d) {
     const cx = trailX(s);
     const open = openness(cx, s);
     const bio = biome(cx, s);
+    const worn = hill ? HILL_WORN * hillWorn(s) : 0; // (a grand hill's dirt is wider: land.js dirtDistance)
     for (let i = 0; i < cols; i++) {
-      const q = -HALF + i * ACROSS;
+      const q = -HALF_ + i * ACROSS_;
       const x = cx + inv * q;
       const z = s - dx * inv * q;
       const k = j * cols + i;
@@ -75,7 +85,7 @@ function buildStrip(d) {
       col[k * 3] = c;
       col[k * 3 + 1] = c * (1 - 0.05 * g);
       col[k * 3 + 2] = c * (1 - 0.1 * g);
-      land[k * 3] = q;
+      land[k * 3] = worn > 0 ? Math.sign(q) * Math.max(0, Math.abs(q) - worn) : q;
       land[k * 3 + 1] = open;
       land[k * 3 + 2] = bio;
     }
@@ -124,10 +134,15 @@ export class Ruts {
     const z = camera.position.z;
     if (this.at !== null && Math.abs(z - this.at) < 10) return;
     this.at = z;
-    for (const d of [...trailLongSteeps(z - BUILD, z + BUILD), ...trailRutSections(z - BUILD, z + BUILD)]) {
-      const key = d.kind + ' ' + d.s;
+    const pieces = [];
+    for (const d of [...trailLongSteeps(z - BUILD, z + BUILD), ...trailRutSections(z - BUILD, z + BUILD)]) pieces.push([d]);
+    for (const d of trailGrandHills(z - BUILD, z + BUILD)) {
+      for (let t = d.rut0 - 1; t < d.rut1 + 1; t += HILL_CHUNK) pieces.push([d, t, Math.min(t + HILL_CHUNK, d.rut1 + 1)]); // (where its ruts are: land.js rut0 to rut1)
+    }
+    for (const [d, t0, t1] of pieces) {
+      const key = d.kind + ' ' + d.s + (t0 === undefined ? '' : ' ' + t0);
       if (this.built.has(key)) continue;
-      const mesh = new THREE.Mesh(buildStrip(d), this.material);
+      const mesh = new THREE.Mesh(buildStrip(d, t0, t1), this.material);
       mesh.position.set(d.x, 0, d.z);
       mesh.receiveShadow = true;
       mesh.renderOrder = 1; // (with the ground: after the trunks and undergrowth, so the depth test rejects what they hide)

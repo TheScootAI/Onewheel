@@ -1,0 +1,175 @@
+# Grand hills
+
+The full write-up (CLAUDE.md's "Grand hills" entry keeps the rules that must not break). Paths are from the repository root.
+
+The owner, after the long steeps were rebuilt steep: "And you still are not getting what i mean my a
+long steep hill.   Leave what you have, add two more spots though that are like THIS." With it, two
+photos: a bare green hillside with one long straight dirt line and its ruts running straight down the
+face (a walker at the foot where a flat track crosses), and two onewheelers riding down a long
+dry-grass hillside on a dirt line with tyre ruts beside it, a lone tree on the crest. Earlier: "The
+steeps you have are ok, but i was thinking of much longer steeps. Like 25 meter long steeps with ruts.
+Leave the ones you have though." and "The long steep is not steep at all. It needs to be really steep
+and long. The ruts were nice."
+
+So a grand hill is not a chute in the trail but a whole hillside: a crest, a straight face of 250 m
+and more of trail at one steady grade, a transition and a run-out at the foot, the grass open and all
+but treeless across it, a worn dirt line down it with ruts beside the line. Everything that was there
+before stays (the short steep drops, the four long steeps and the thirteen rut sections in 31 km are
+exactly where they were: `tests/grandhill.test.mjs`).
+
+Code: `src/world/land.js` "Grand hills" (`HILL_LIST`, `setGrandHills`, `hillLine` / `hillX` / `hillDX`, `grandHill`,
+`hillDatum`, `hillTread`, `hillPress`, `hillOpen`, `hillBare`, `hillView`, `hillWorn`, `hillZone`,
+`trailGrandHills`, `trailHillSigns`, `inGrandHill`, `grandHillZones`; `rutAt`'s `hill` branch),
+`src/world/ruts.js` (its strip, in pieces), `src/world/signs.js` (GRAND HILL), `src/world/forest.js`
+(no saplings on it), `src/world/env.js` (`HILL_LIFT`: the haze thins), `src/rider/physics.js`
+(`V_HILL`), `src/rider/buddy.js` (`_ponder` rides it at `V_HILL`), `src/world/passersby.js`
+(`slowAround`: traffic keeps off), `src/world/fauna.js` (`blocked`), `src/world/skillplan.js` and
+`src/world/slowplan.js` (the displaced feature counted, unplaced), `src/checkpoints.js` (Grand hill),
+`tools/where.mjs` (`hill`); test `tests/grandhill.test.mjs`.
+
+## Where, and why only those two
+
+- **Measured** (z 0 to 65000): two. The first at meadow 13: crest from z 6706, lip 6728 (8.3 km of
+  trail in), 259 m of trail to the bottom at 0.25 (14.0 degrees), falling 61.9 m; the land beyond lies
+  62.9 m lower. The second at meadow 61: crest from 31686, lip 31708 (41.5 km of trail in, z 31.7 k),
+  252 m at 0.26 (14.6 degrees), falling 62.6 m; the land beyond lies 73.9 m lower. (The first cut was
+  0.22 and 0.24: hands off it settled at 13 to 15 mph, and the owner had called 21 to 32 % "not steep at all".) `?start=hill` and
+  `?start=hill:2` start 80 m of trail before each lip. `node tools/where.mjs hill --to 65000`.
+- **Why there.** The trail is packed: places every 520 m, a landmark in every half slot, a steep drop
+  in most slots, ruts, brush runs, slow areas, skills features. A hill needs about 340 m of z with
+  nothing on the tread, and the only windows that long between the features the owner asked to keep
+  (lakes, cabins, mountains, Sidewinders, fords, brush runs, long steeps, steep drops, rut sections, pump
+  tracks) are a meadow's slot before a mountain: z 6664 to 7030 (after a brush run), 31644 to 31990
+  (after a steep drop), 37753 to 38089. Nothing in z 20800 to 31200 is longer than 288 m (and that one
+  runs into a steep drop), so the second hill is at z 31.7 k, just past the 31.2 km the docs count in:
+  the owner asked for one in the first third and one in the last third of that range, which there is no
+  room for without moving something they asked to keep.
+- **Exactly two** (the owner asked for two spots): `HILL_LIST` is a list of numbers, not a picker, so
+  the zone's bounds depend on nothing: `datum(z)` reads them, and anything they read would read the
+  datum back. `a` (where the crest begins) is 42 m past the end of the feature before it (the brush
+  run's footprint ends at 6664, the steep drop's at 31644), because a tread reads the lie of the land
+  40 m ahead (`smoothBase`): nothing about the feature before changes. `e` (the end of the run-out) is
+  266 m past the slot's middle, 4 m short of the mountain after it.
+
+- **Snapshots.** `skill` and `slow` in `HILL_LIST` are what stood in each zone (below). A test runs the
+  world without the hills (`setGrandHills(false)`, in a process of its own: like `setCourse` it must come
+  before anything samples the world) and checks that everything else is the same and that the snapshots
+  still match: a change to a picker that moves what stood there fails it, and the snapshots (or `a`, if
+  the feature before a hill moved) need looking at again.
+
+## The line
+
+- The wander's wiggles are ironed out: inside the zone the trail eases (quintic ramps of `ramps[0]` and
+  `ramps[1]` m of z) from the wander onto `x = line[0] + line[1] u + line[2] u^2` (u = z - the zone's
+  middle) and back off it, value and slope, by `e` (the mountain's zone after it starts on the plain
+  wander). `hillX` / `hillDX` in `trailX` / `trailDX`, exact derivative.
+- The numbers were searched (a grid over the line's offset, slope and curve and the two ramps; the
+  script was a scratch file, the method is all there is to it): the face and run-out bend least, the
+  crest keeps a bend of the wander's own (the tightest in either zone: 18 m on the first's crest, 25 m on
+  the second's; a warning sign is for 16.5 m). The first face is dead straight (2 degrees off z); the
+  second sweeps round a long curve, 200 to 340 m of radius, 20 degrees one way to 33 the other, because
+  the wander there swings 60 m to one side and back within the window (a straight face would have had a
+  10 m hairpin at the crest).
+
+## The land
+
+- **The datum falls with it.** As a Sidewinder's, a hill's fall is part of `datum(z)` (z alone):
+  `D(z) = design(z) - (lie(z) - lie(a))` on the face, where `lie` is the hills low-passed along the hill's own line
+  (as `smoothBase`, without the datum) and `design` the tread. So the whole hillside goes down with the
+  tread, far either side of the trail, and everything beyond lies `fall` lower (every place, pad and
+  water level is built on `baseHeight`, which has the datum). `swGround` and a Sidewinder's `level` add
+  `hillDatum(m.s0)` to their `swBefore`. On the crest `D` eases from 0 to the land's own lie, so it has
+  no kink at `a` (a crease across the world).
+- **Pressed to the line** (`hillPress`, added to `wild` in `groundHeight`): across `HILL_BAND` (45 m
+  whole, easing back to the land's own by 150 m) the rolling hills are replaced by the line's lie plus
+  0.6 of their smallest bumps, so the face falls straight down z, not across it, and the tread lies on
+  the hillside (the bench and its 8 m blend do the rest).
+- **The tread is the design** (`hillTread` in `rawProfile`): a level crest of `HILL_CREST` 22 m, a lip
+  that rolls over on `HILL_LIP_R` 30 m (no air below about 17 m/s), the face at `grade`, a transition
+  on `HILL_OUT_R` 60 m, and a run-out of `HILL_TAIL` 40 m of z that eases back to the lie of the land (the
+  mountain's foot after it is level as well, so the flat goes on). The design takes over from the tread
+  there would have been from `HILL_IN` 35 m before `a` (the climb up to the crest) and hands back over
+  the last 15 m. `ordinary()` is 0 from 8 m before `a` (eased over 30 more), so no rollers, kickers,
+  ledges, rocks or roots on the way up to the crest or on the hill; no berms (`bermAllowed`).
+- The riding surface never steps (sampled every 10 cm along the line and 0.3 m either side in the test:
+  never more than 4.5 cm in 10 cm, which is the grade).
+
+## Bare, worn, open
+
+- **No trees** across the face and a good way either side: `hillOpen` (in `treeDensity`) opens
+  `HILL_OPEN` 90 m either side (a ragged edge, `nC`), thinning back in by 145 m, by z from 90 m before
+  the crest to 45 m past the run-out. `openness` follows, so the ground is the meadow's grass layer and
+  the groundcover's grass and flowers (dry gold at sunset). The forest's understory there is a few
+  bushes, no saplings (`hillBare`: they were the tall thin conifers right by the line).
+- **The barn** of the two meadows is not built (the meadow is the hillside); the boulder garden and
+  the skills feature that stood in the first zone, and the skills feature in the second, are gone. So
+  that nothing after them moves, `skillplan.js` and `slowplan.js` count each as if it were still there
+  (`skill` and `slow` in `HILL_LIST`: their kind, where they were), unplaced and listed nowhere. Three
+  berms of the first zone's bends went with the bends.
+- **A worn line**: `dirtDistance` takes `HILL_WORN` 0.9 m off either side along the face (`hillWorn`),
+  so the ground's dirt colour, and the grass kept off it, make a ribbon about 3.4 m wide, as in the
+  photos. The rut strip's own colours follow.
+- **The haze** thins out on the hill (`hillView`, `env.js` `HILL_LIFT`, the mountain top's `HAZE_LIFT`
+  0.42): at the usual density the far end of a 250 m face was nine tenths haze. Pop-in at the tree draw
+  limit with the thinner haze was not measured (`tools/popmeter.cjs` not run on the hills).
+
+## Ruts beside the line
+
+- Three grooves (`rutAt`, kind `'hill'`): a pair on the `side` side at 0.7 and 1.05 m from the centre
+  line, one at 0.74 m on the other, 0.28 to 0.34 m wide and 10 to 15 cm deep (`hillRutDep` wobbles them
+  15%), swaying together a few centimetres over 40 to 60 m. Only where the line is straight
+  (`hillRutStrength`: from `rut0`, the end of the ramp onto the line, about 19 m down, to `rut1`, the start
+  of the ramp off it, 239 and 246 m down): the first cut ran them over the lip, where the first hill's
+  crest keeps an 18 m S of the wander's own, and a rider held at 22 mph drifted 0.53 m off the line there,
+  onto an inner groove's wall. The test holds the line to under 150 m of radius wherever there are ruts. Between them a **crown** about a metre wide down the middle, smooth (the
+  test: under 1.2 cm across it), standing as proud as the ruts are deep, like everything between grooves.
+- Same physics as every rut ("Ruts" in `physics.js`): drop into a groove and it holds you; climb out of
+  one fast and it rocks or throws you. `RUT_HOLD` applies on the whole face (`_g.r > 0` across the tread).
+- **Drawn** by `ruts.js` in `HILL_CHUNK` 45 m pieces (5 to a hill) that the camera culls one by one,
+  coarser than a long steep's strip (`HILL_ACROSS` 0.08 m, `HILL_ALONG` 0.4 m, `HILL_HALF` 1.6 m):
+  about 9k triangles a piece.
+- A hill is not in `rutAhead`: the followers ride the crown at `V_HILL`, not the ruts at `V_RUT`. The
+  HUD still says "Ruts: slow down, pick a line" on the face (it reads the board's own `rut`).
+
+## How it rides
+
+Measured (`tests/grandhill.test.mjs`, both hills, the autopilot steering, no rocks):
+
+- **Held** at 12, 18 or 22 mph from the lip to the bottom: no wipe-out, the wheel never leaves the
+  ground, within 1.6 mph of the held speed at the bottom, under 0.42 m off the centre line where the
+  ruts are (the inner grooves' walls begin at about 0.5).
+- **Hands off** at the lip (neutral): the unconscious hold (`SLOPE_HOLD`, held to what 0.22 asks where
+  there are ruts: `RUT_HOLD`) and the rolling and air drag let it run up to 17.0 mph on the 25 % hill and
+  17.8 on the 26 % one: under pushback, never a nosedive.
+- **Full throttle** from the lip: the pushback beep about 14 m down, the buzz, and the nosedive 63 to
+  72 m down at about 33 mph (the downhill nosedive speed is 32 mph past a 10 % descent: `noseSpeed`).
+  The test accepts a rut throw as well (a rider pinned that fast who strays into the ruts; the rut
+  constants were being retuned at the same time).
+  That is over `AMBULANCE_V`: the ambulance comes and the ride is over. So the hill is thrilling at a
+  sane throttle and ends the ride of one who holds it pinned.
+- **Friends** (`buddy.js _ponder`, `steepAhead` returns the hill as kind `'hill'` with the fields a
+  steep's has): out in front they stop 2 to 8 m short of the lip and look down it, then, alone or after
+  the player, ride it at `V_HILL` 5.4 m/s (12 mph); never faster than 6.6 m/s on the face in the test,
+  never a wipe-out. The autopilot (menu backdrop, tests) rides it at `V_HILL` too (`steepSpeed`).
+- **Trail traffic** keeps off it altogether: `slowAround` (passersby.js) covers the zone, so nobody is
+  spawned on it or whose way crosses it, and no ranger post stands on it. **Wildlife** keeps 14 m off
+  the line (`inGrandHill` in `blocked`): the open hillside either side is theirs.
+
+## Performance (software GL, High, 844 x 390; before = the same positions with no hills; measured on the first cut, ruts down the whole face)
+
+| View | Draw calls before / after | Triangles before / after |
+| --- | --- | --- |
+| hill 1, chase camera 50 m down the face | 188 / 168 | 1.39M / 1.30M |
+| hill 1, from the crest | 181 / 159 | 1.46M / 1.26M |
+| hill 1, from the foot looking up | 195 / 169 | 2.95M / 1.38M |
+| hill 2, chase camera 35 m down the face | 187 / 169 | 1.37M / 1.28M |
+
+The trees taken off the hillside more than pay for the rut strip.
+
+## Not checked
+
+- No GPU and no phone here: how the drop feels at speed, the frame rate on the hill, how the ruts
+  read with a thumb on the stick. Sound: nothing new (the tyre's grit and the rut thump as anywhere).
+- From far to the side (85 m and more), the dirt line does not show on the terrain's coarse tiles; from
+  the foot, the crest and the chase camera it does.
+- Not built: a lone tree on the crest (photo 2), a flat track crossing at the foot (photo 1).

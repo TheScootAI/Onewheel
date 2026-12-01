@@ -102,7 +102,7 @@ test('there is one every kilometre or so of trail, of every kind, the same howev
   let longest = 0;
   let twice = 0;
   all.forEach((f, i) => {
-    assert.equal(f.i, i);
+    assert.ok(f.i >= i && (!prev || f.i > prev.i), `${name(f)} is number ${f.i}`); // (a grand hill's slot keeps the number of the one it displaced: land.js "Grand hills")
     assert.ok(f.s - f.L / 2 > SKILL_START);
     if (prev) {
       assert.ok(f.s - prev.s >= SKILL_SPACING, `${name(f)} is ${(f.s - prev.s).toFixed(0)} m after the last`);

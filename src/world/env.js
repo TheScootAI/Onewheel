@@ -5,12 +5,13 @@
 //     beyond the shadow map's reach, so the distant forest floor doesn't glow.
 
 import * as THREE from 'three';
-import { lakeOpen, relief, groundHeight, openness } from './land.js';
+import { hillView, lakeOpen, relief, groundHeight, openness } from './land.js';
 import { damp, smoothstep } from '../util.js';
 import { TIME } from '../timeofday.js';
 
 const HAZE_LIFT = 0.42; // how much of the haze is left behind at the top of a mountain
 const LAKE_LIFT = 0.36; // ... and beside a great lake: open water is what there is to see there, 150 m and more of it
+const HILL_LIFT = HAZE_LIFT; // ... and out on a grand hill (land.js hillView), as on a mountain top: its face is 250 m long, and the haze had all but hidden its far end
 
 export const glv = (v) => `vec3(${v.x.toFixed(5)}, ${v.y.toFixed(5)}, ${v.z.toFixed(5)})`;
 /** A plain [r, g, b] array as written by hand: vec3(1.0, 0.9, 0.72). */
@@ -503,7 +504,7 @@ export class Environment {
     // something to see from the top. Not by much: trees are only drawn out to q.treeRange,
     // and haze is what hides where they stop.
     const high = smoothstep(4, 40, relief(camera.position.x, camera.position.z));
-    const haze = this.fogDensity * (1 - Math.max(HAZE_LIFT * high, LAKE_LIFT * lakeOpen(camera.position.x, camera.position.z)));
+    const haze = this.fogDensity * (1 - Math.max(HAZE_LIFT * high, LAKE_LIFT * lakeOpen(camera.position.x, camera.position.z), HILL_LIFT * hillView(camera.position.x, camera.position.z)));
     this.scene.fog.density = snap ? haze : damp(this.scene.fog.density, haze, 1.5, dt);
     camera.getWorldDirection(this._f);
     this._f.y = 0;

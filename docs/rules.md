@@ -129,3 +129,25 @@ ladder: a little resolution (to 85%), then light shafts, bloom and anti-aliasing
 time (`Post.setShed`), then resolution to a floor of 70%; it climbs back when frames are
 fast, and the rung is remembered per preset. The readout shows the rung (`high -5`).
 `tests/adapt.test.mjs` pins the order. History: `docs/rules.md`.
+
+## Two rules moved from CLAUDE.md (2026-12-01, verbatim)
+
+**Foliage gives way to the rider.** `PUSH_GLSL` shoves leaf cards, stems, ferns and grass
+within about 1.5 m of the board aside (`shared.uRider` / `uWake` / `uRiderDir`, set in `tick()`);
+a vertex-shader effect, nothing simulated, solid things do not move.
+
+**Game time vs wall time.** `update()` computes `simDt` (0 while paused) and passes it to
+everything time-driven. `tick()` advances the sim; `present()` streams the world. The
+debug hook `__tf.run()` calls the same two functions, so tests exercise the real loop.
+
+**Global shader patches.** `installShaderPatches()` rewrites three's fog and light
+chunks once, before any material compiles. Every built-in material therefore has a
+`vWPos` varying, sun-tinted fog and the shadow-to-dapple fade. Each patch warns in the
+console if three's chunk text no longer matches: after a three.js upgrade, read the
+console first.
+
+**Presets need a reload.** `quality.js` values size instance buffers, render targets and
+shader text at boot. Switching preset reloads the page by design.
+
+**Material patches use `onBeforeCompile` + a `customProgramCacheKey`.** Without the key
+three may reuse a program compiled for a different patch.

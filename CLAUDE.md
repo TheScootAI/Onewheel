@@ -27,6 +27,7 @@ Read this file, then ONLY the docs for the job in hand. Feature write-ups are in
 | mountains / the Sidewinder downhill, `course.js` | `mountains.md` / `sidewinder.md` |
 | great lakes / landmarks / trail signs | `great-lakes.md` / `landmarks.md` / `signs.md` |
 | berms, bank physics, pump tracks / steep drops / long steeps | `berms-pump-tracks.md` / `steep-drops.md` / `long-steeps.md` |
+| grand hills (big bare descents) | `grand-hills.md` |
 | skills features / trail traffic / wildlife | `skills.md` / `traffic.md` / `wildlife.md` |
 | brush runs (`brushplan.js`) | `brush.md` |
 | boulder gardens, trail splits, fords (`slowplan.js`) | `slowareas.md` |
@@ -314,7 +315,7 @@ tests/
   adapt.test.mjs ambulance.test.mjs berms.test.mjs health.test.mjs boardstyle.test.mjs brush.test.mjs buddy.test.mjs chatter.test.mjs idle.test.mjs
   docs.test.mjs fauna.test.mjs greatlake.test.mjs input.test.mjs jump.test.mjs
   landmarks.test.mjs longsteep.test.mjs menuflow.test.mjs checkpoints.test.mjs mountain.test.mjs padnav.test.mjs passersby.test.mjs physics.test.mjs riderload.test.mjs rumble.test.mjs
-  places.test.mjs ragdoll.test.mjs redwood.test.mjs ruts.test.mjs sidewinder-course.test.mjs sidewinder.test.mjs
+  places.test.mjs ragdoll.test.mjs redwood.test.mjs ruts.test.mjs sidewinder-course.test.mjs sidewinder.test.mjs grandhill.test.mjs
   signs.test.mjs skills.test.mjs slowareas.test.mjs speedblur.test.mjs steepdrop.test.mjs timeofday.test.mjs tools.test.mjs world.test.mjs
 tools/
   testsum.mjs                 the tests, a few lines out (failing files, names, first error)
@@ -427,18 +428,9 @@ dapple) is in `env.js`; foliage (`SWAY_GLSL`, `PUSH_GLSL`, `LEAF_LIGHT_GLSL`,
 include those, so a mesh and the billboard that replaces it stay identical. Do not paste
 a tuned copy into another shader.
 
-**Foliage gives way to the rider.** `PUSH_GLSL` shoves leaf cards, stems, ferns and grass
-within about 1.5 m of the board aside (`shared.uRider` / `uWake` / `uRiderDir`, set in `tick()`);
-a vertex-shader effect, nothing simulated, solid things do not move.
+**Foliage gives way to the rider** (`PUSH_GLSL`, a vertex shader: `docs/rules.md`).
 
-**Global shader patches.** `installShaderPatches()` rewrites three's fog and light
-chunks once, before any material compiles. Every built-in material therefore has a
-`vWPos` varying, sun-tinted fog and the shadow-to-dapple fade. Each patch warns in the
-console if three's chunk text no longer matches: after a three.js upgrade, read the
-console first.
-
-**Material patches use `onBeforeCompile` + a `customProgramCacheKey`.** Without the key
-three may reuse a program compiled for a different patch.
+**Global shader patches** (`installShaderPatches()`): after a three.js upgrade, read the console first. A material patch needs a `customProgramCacheKey` (`docs/rules.md`).
 
 **LOD cross-fade** uses one metric everywhere (horizontal distance from the camera to the object's
 base) and complementary dither, LOD0 into LOD1 as LOD1 into the impostor: `docs/rules.md`.
@@ -456,12 +448,9 @@ ladder: the speed edge blur, a little resolution (85%), then shafts, bloom and a
 the rung is remembered per preset (the readout shows it, `high -5`). `tests/adapt.test.mjs`
 pins the order. History: `docs/rules.md`.
 
-**Presets need a reload.** `quality.js` values size instance buffers, render targets and
-shader text at boot. Switching preset reloads the page by design.
+**Presets need a reload** (`quality.js` sizes buffers and shader text at boot).
 
-**Game time vs wall time.** `update()` computes `simDt` (0 while paused) and passes it to
-everything time-driven. `tick()` advances the sim; `present()` streams the world. The
-debug hook `__tf.run()` calls the same two functions, so tests exercise the real loop.
+**Game time vs wall time**: `update()`'s `simDt`, `tick()` / `present()`, `__tf.run()` (`docs/rules.md`).
 
 ## Features
 
@@ -506,6 +495,11 @@ Details: `docs/features/steep-drops.md`.
 (the owner: "The steeps you have are ok, but i was thinking of much longer steeps. Like 25 meter long steeps with ruts. Leave the ones you have though. That first one is a good intro one."; then "The long steep is not steep at all. It needs to be really steep and long. The ruts were nice. I would actually add those in some more places and we need to slow through them and they can rock your board sideways if you don't pick the right lines.") 36-52 m at 33-44 % (4 in z 0-31200); rut sections (13). `land.js`, `physics.js` "Ruts", `world/ruts.js`; tests `longsteep`, `ruts`.
 Must not break: pickers read place records, `smoothBase`, curvature only (not `ordinary()`, ground, landmarks), never move a short drop; rut physics only where `_g.r > 0`; under `RUT_SAFE` (8 mph) no kick; followers ride ruts at `V_RUT`, friends never bail.
 Details: `docs/features/long-steeps.md`.
+
+### Grand hills
+(the owner: "And you still are not getting what i mean my a long steep hill.   Leave what you have, add two more spots though that are like THIS.", with two photos.) Two, at meadows 13 and 61 (lips z 6728, 31708): 259 and 252 m of trail at 25 and 26 %, falling 62 and 63 m. `land.js` "Grand hills", `ruts.js`, `signs.js`, `V_HILL`; `tests/grandhill.test.mjs`.
+Must not break: `HILL_DEFS` bounds are numbers (`datum` reads them; they read nothing that reads it); the land falls with the tread (datum) and lies lower beyond; a displaced feature is still counted (skillplan, slowplan); traffic off it.
+Details: `docs/features/grand-hills.md`.
 
 ### Trail skills features
 (the owner: "Should add the occasional mountain bike obstacle near the side of the trail. Seesaw, balance beam, etc. they are fun on onewheels too."; then "Put the mountain bike skill things right in the middle of the path actually because they are hard to see.") `world/skillplan.js`, `world/skills.js`; `tests/skills.test.mjs`.

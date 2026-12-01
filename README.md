@@ -87,7 +87,7 @@ them; a returning player opens on the last one, so riding is one tap; `?step=1..
      bloom, light shafts and ground parallax). If the device cannot hold the preset the game sheds
      load by itself, effects first and sharpness last, and remembers what worked.
    - **Start at**: **Start** (the trailhead), or a checkpoint a little before a trail feature, to try
-     that part of the trail: ruts, a long steep, a steep drop, a berm, a pump track, a ford, boulders, a
+     that part of the trail: ruts, a long steep, a grand hill, a steep drop, a berm, a pump track, a ford, boulders, a
      trail split, a brush run, skills, a mountain, the Sidewinder, a great lake or a landmark (arrows pick
      the kind, **Next** the next one along the trail; `?start=ruts` or `?start=ruts:2`, `?z=` metres). Not
      remembered next visit: a new visit starts at the trailhead.
@@ -229,6 +229,12 @@ LONG STEEP / BRAKE! sign 50 m before the lip. On the face the board will not hol
 it runs away to 20 mph and more; lean back and brake. Lean hard down it and the nose drops or the ruts
 throw you. The first is about 7.7 km of trail in (`?z=5760` starts you 56 m before its lip), the
 next at about 17, 25 and 37 km.
+
+**Grand hills.** Two whole bare hillsides the trail runs straight down: about 255 m of a worn dirt line at
+25 and 26 %, falling 62 m, ruts either side of a smooth crown, open grass and no trees, a GRAND HILL sign
+before the crest. Hands off, the board runs up to about 17 mph; pinned, it nosedives at 33 mph and the
+ride is over. Friends stop at the crest to look, then ride it at 12 mph. At 8.3 km of trail
+(`?start=hill`) and 41.5 km (`?start=hill:2`).
 
 **Ruts.** Every couple of km a stretch of tread (25 to 60 m) is worn into two or three ruts that sway
 across the tread, cross or fork. Ride a groove and it is smooth; cross them faster than about 8 mph

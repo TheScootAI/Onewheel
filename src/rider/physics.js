@@ -417,6 +417,7 @@ export function rutSpeed(s) {
 
 // --- Steep drops (land.js trailSteepDrops): followers roll them, they do not fly them.
 export const V_ROLL = 3.2; // m/s over the lip of a steep drop and down its face (the wheel stays on the ground under about 6)
+export const V_HILL = 5.4; // m/s (12 mph) over the crest of a grand hill (land.js, kind 'hill') and all the way down its face
 const STEEP_BRAKE = 1.6; // m/s^2 planned for, coming up to the lip
 const STEEP_SEARCH = 60; // m of trail parameter ahead that a lip is braked for (12 m/s down to V_ROLL takes 42 m)
 /**
@@ -428,7 +429,8 @@ export function steepSpeed(s) {
   const d = steepAhead(s, STEEP_SEARCH);
   if (!d || s > d.end) return Infinity;
   const dist = s < d.s ? trailLength(s, d.s) - 1.5 : 0;
-  return Math.sqrt(V_ROLL * V_ROLL + 2 * STEEP_BRAKE * Math.max(0, dist));
+  const v = d.kind === 'hill' ? V_HILL : V_ROLL;
+  return Math.sqrt(v * v + 2 * STEEP_BRAKE * Math.max(0, dist));
 }
 
 // What the bends ahead of s ask for, walked once per 0.1 m of s and kept: three riders query

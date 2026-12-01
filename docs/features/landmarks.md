@@ -13,7 +13,7 @@ room (`LANDMARK_PERIOD` = 260 m; even slots are the place itself, odd ones the g
 | Where | What | How far from the tread |
 | --- | --- | --- |
 | a mountain's crest | **TV tower** (the showpiece): a 140 m guyed lattice mast in orange and white bands with a 14 m antenna, panel antennas, microwave drums, red lights; a fenced gravel compound with a gate and an equipment hut | 17 to 19 m (the fence 9 m) |
-| a meadow (every second meadow is a great lake now, so about half as many barns: five in 31 km) | red gambrel **barn** with white trim, a silo and a rail paddock | 28 to 34 m |
+| a meadow (every second meadow is a great lake now, so about half as many barns: five in 31 km; four since a grand hill took meadow 13, whose barn is not built) | red gambrel **barn** with white trim, a silo and a rail paddock | 28 to 34 m |
 | gap after a stream | **power line**: four lattice pylons 125 m apart, five sagging wires, a cut through the forest | the pylon ahead 21 to 26 m |
 | gap after a lake | **fire lookout**: a glazed cab with a green roof on timber legs, stairs zigzagging up inside | 19 to 23 m |
 | gap after a cabin | three **wind turbines** (46 m hub, 22 m blades, turning) on an open hillside | 46 to 84 m |

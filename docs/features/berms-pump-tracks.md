@@ -29,7 +29,7 @@ speed; `land.js` `trailBerms` / `bermStrength` / `trailPumps` / `pumpCircuitAt` 
   part, at least `BERM_LEAD` 2 m) to where it is straight again after it, and grows over `BERM_RAMP` 11 m
   before that (never under 9 m, never faster than `BERM_RATE`, 0.97 m in 9 m: a 1.21 m wall takes 11.2 m)
   and dies away as long after. Before, it was full height only from 6 m into the bend to 6 m before its
-  end. Measured over z 0 to 31200 (`trailBerms`): 165 to 155 berms (10 dropped were remnants of 5 to 43 cm
+  end. Measured over z 0 to 31200 (`trailBerms`): 165 to 155 berms (152 since the first grand hill, 2026-12-01, took three) (10 dropped were remnants of 5 to 43 cm
   standing just before or after a bend whose own tight part had no room for a wall), mean height 0.75 to
   0.99 m, full-height stretch 11.4 to 28.5 m per berm, wall 24 to 45 m long, 47% to 79% of the tight part at
   full height (94% where nothing has the tread to itself within 12 m), 0.4 / 0.6 m before / after the

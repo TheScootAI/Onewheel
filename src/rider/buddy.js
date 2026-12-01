@@ -23,7 +23,7 @@
 //   ponder   out in front and coming to a steep drop (land.js trailSteepDrops): pull up short of
 //            the lip, to one side of the tread, and stand there thinking about it (see _ponder)
 
-import { aimOffset, BoardSim, laneOffset, steerToward, trailAim, trailSpeed, V_ROLL } from './physics.js';
+import { aimOffset, BoardSim, laneOffset, steerToward, trailAim, trailSpeed, V_HILL, V_ROLL } from './physics.js';
 import { nearestTrail, pumpCircuitAt, steepAhead, trailAhead, trailBridges, trailCurvature, trailDX, trailLength, trailX, waterAt } from '../world/land.js';
 import { skillNear } from '../world/skillplan.js';
 import { brushZone, brushStrength } from '../world/brushplan.js';
@@ -420,7 +420,8 @@ export class Buddy {
     this.state = 'ponder';
     if (p.phase === 'go') {
       if (toLip < -(d.len + 5)) this.ponder = null; // down and clear of the landing: an ordinary friend again
-      return Math.max(Math.min(want, V_ROLL + 1), V_ROLL);
+      const roll = d.kind === 'hill' ? V_HILL : V_ROLL; // (a grand hill is ridden, not rolled: land.js)
+      return Math.max(Math.min(want, roll + 1), roll);
     }
     // a friend already thinking about it, further on than us: queue behind
     const queued = this.mates.some((m) => m.ponder && m.ponder.drop === d && m.ponder.phase !== 'go' && m.s > _b.s);
@@ -453,7 +454,7 @@ export class Buddy {
     } else if (!queued && p.front > PONDER_FRONT && p.t > p.wait) p.why = 'alone';
     if (p.why) {
       p.phase = 'go';
-      return V_ROLL;
+      return d.kind === 'hill' ? V_HILL : V_ROLL;
     }
     return toStop > 0.5 ? Math.min(1.6, Math.sqrt(2 * PONDER_BRAKE * (toStop - 0.25))) : 0;
   }

@@ -259,3 +259,18 @@ measure, set `info.autoReset = false`, render, read, then render again with
 
     ragdoll's pelvis itself. Measured over 3 s of a fall: the camera's frame-to-frame jerk
     went from 8 mm (173 mm worst) to under 1 mm, its aim from 1.15 degrees worst to 0.08.
+
+## Grand hills (2026-12-01)
+
+Software GL, High, 844 x 390, `renderer.info` after `info.reset()`; before = the same positions with no hills
+(`docs/features/grand-hills.md` has the ride figures):
+
+| View | Draw calls before / after | Triangles before / after |
+| --- | --- | --- |
+| hill 1, chase camera 50 m down the face | 188 / 168 | 1.39M / 1.30M |
+| hill 1, from the crest | 181 / 159 | 1.46M / 1.26M |
+| hill 1, from the foot looking up | 195 / 169 | 2.95M / 1.38M |
+| hill 2, chase camera 35 m down the face | 187 / 169 | 1.37M / 1.28M |
+
+A hill's rut strip is 7 pieces of about 9k triangles (`ruts.js` `HILL_CHUNK`), culled one by one.
+`tests/grandhill.test.mjs` takes about 40 s.

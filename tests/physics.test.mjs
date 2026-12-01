@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { BoardSim, V_BUZZ, V_NOSE, V_NOSE_DOWN, V_NOSE_UP, V_PUSHBACK, noseSpeed, steerToward } from '../src/rider/physics.js';
-import { nearestTrail, surfaceHeight, trailHeading, trailX } from '../src/world/land.js';
+import { inGrandHill, nearestTrail, surfaceHeight, trailHeading, trailX } from '../src/world/land.js';
 import { wrapAngle } from '../src/util.js';
 import { brushZone } from '../src/world/brushplan.js';
 import { slowZone, fordNear } from '../src/world/slowplan.js';
@@ -79,6 +79,7 @@ function stretch(kind) {
     if (st > 0.5) continue;
     if (brushZone(s, 60)) continue; // (not in a brush run: at 31 mph the board strays half a metre off the line, and the bushes would end the test)
     if (slowZone(s, 60) || fordNear(s, 60)) continue; // (nor in a slow area: over SLOW_CRASH there is a fall, physics.js)
+    if (inGrandHill(s, 0, 1) || inGrandHill(s + 40, 0, 1)) continue; // (nor on a grand hill: its ruts throw a rider who wanders into them at 31 mph)
     const g = [gradeOver(s, 40), gradeOver(s, 20), gradeOver(s + 20, 20)];
     if (kind === 'flat' && Math.abs(g[0]) < 0.006 && Math.abs(g[1]) < 0.012 && Math.abs(g[2]) < 0.012) return s;
     if (kind === 'down' && g.every((x) => x < -0.105)) return s;

@@ -32,7 +32,7 @@
 //     trail parameter after the end of the one before: the free site that is longest, then bends
 //     the most and climbs the least (a seeded nudge among near ties).
 
-import { placeAt, PLACE_PERIOD, trailSteepDrops, trailLongSteeps, cabinDistance, waterAt, landLie, trailCurvature, trailLength, trailAhead, trailX, trailDX, nearestTrail } from './land.js';
+import { grandHillZones, placeAt, PLACE_PERIOD, trailSteepDrops, trailLongSteeps, cabinDistance, waterAt, landLie, trailCurvature, trailLength, trailAhead, trailX, trailDX, nearestTrail } from './land.js';
 import { hash2i, smoothstep } from '../util.js';
 
 const SEED = 40213;
@@ -79,6 +79,7 @@ function makeGroup(g, prev) {
   }
   for (const d of trailSteepDrops(lo - PLACE_PERIOD, top + PLACE_PERIOD)) no.push([d.s - 54, d.s + 60]); // (its footprint: sign, climb, face and hollow, and 12 m)
   for (const d of trailLongSteeps(lo - PLACE_PERIOD, top + PLACE_PERIOD)) no.push([d.a - 12, d.b + 12]); // (its sign stands inside that)
+  for (const h of grandHillZones()) no.push([h.a - 2, h.b + 12]); // (a grand hill's hillside: bounds that are numbers, read nothing of this file)
   const free = (s) => no.every(([a, b]) => s < a || s > b);
   // every metre from lo to top (and SIGN_AHEAD beyond): plain, and free of the records
   const n = Math.floor((top + SIGN_AHEAD - lo) / STEP) + 1;

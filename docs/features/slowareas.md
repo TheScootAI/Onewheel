@@ -44,7 +44,8 @@ look-ahead, `reset` on the lane), `src/rider/buddy.js`, `src/world/passersby.js`
 
 ## Counts (z 0 to 31200, 43.4 km of trail; measured 2026-11-30)
 
-- Boulder gardens: 8, `a` at s 4914, 6892, 8966, 11756, 14495, 17845, 24088, 27025; 40 to 73 m long.
+- Boulder gardens: 8, `a` at s 4914, 6892, 8966, 11756, 14495, 17845, 24088, 27025; 40 to 73 m long. Since
+  2026-12-01, 7: the first grand hill took the one at 6892 (the later ones stay where they were: `docs/features/grand-hills.md`).
 - Trail splits: 8, `a` at s 5273, 8484, 11376, 12675, 15773, 20736, 25316, 30056; 42 to 81 m whole
   (plus 12 m of taper each end), islands 2.1 to 3.9 m wide.
 - Fords: 7 (every stream; rivers keep their bridges), s0 1558, 7781, 10926, 14065, 20259, 23387, 26496;

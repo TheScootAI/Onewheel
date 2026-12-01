@@ -17,12 +17,13 @@ const ALL = trailLandmarks(0, KM * 1000);
 const TYPES = ['tvtower', 'barn', 'powerline', 'firetower', 'turbines', 'watertower'];
 const of = (type) => ALL.filter((lm) => lm.type === type);
 const nt = { s: 0, d: 0 };
+const hillMeadow = (p) => L.trailGrandHills(0, 1e5).some((h) => h.k === p.k); // (a grand hill's meadow is its hillside: no barn)
 /** Every point of a landmark that stands on the ground: solids, and where the things without a collider are. */
 const footprint = (lm) => [...lm.solids.map((o) => [o.x, o.z]), ...(lm.anchors || []).map((a) => [a.x, a.z]), ...(lm.pylons || []).map((p) => [p.x, p.z]), ...(lm.masts || []).map((m) => [m.x, m.z]), ...(lm.type === 'powerline' ? [] : [[lm.x, lm.z]])]; // (a power line's own x, z is where it crosses the tread)
 
 test('six kinds of landmark, one in every half slot that has room, about one in 520 m of route', () => {
   const count = Object.fromEntries(TYPES.map((t) => [t, of(t).length]));
-  for (const t of TYPES) assert.ok(count[t] >= 5 && count[t] <= 10, `${count[t]} ${t} in ${KM} km`);
+  for (const t of TYPES) assert.ok(count[t] >= (t === 'barn' ? 4 : 5) && count[t] <= 10, `${count[t]} ${t} in ${KM} km`); // (a barn: 4 since a grand hill took the meadow at 6.8 km)
   assert.ok(ALL.length >= 50, `${ALL.length} landmarks`); // (a Sidewinder has none: three of them in 31 km)
   // in order along the trail, and never bunched: the gaps beside a mountain stay empty
   let lo = Infinity;
@@ -38,11 +39,12 @@ test('six kinds of landmark, one in every half slot that has room, about one in 
   const mean = total / (ALL.length - 1);
   assert.ok(lo > 150, `two landmarks ${lo.toFixed(0)} m of trail apart`);
   assert.ok(hi < 2700, `${hi.toFixed(0)} m of trail with no landmark`); // (the longest has a great lake and then a Sidewinder in it: 1.6 km of trail by itself)
-  assert.ok(mean > 450 && mean < 800, `one every ${mean.toFixed(0)} m of trail`);
+  assert.ok(mean > 450 && mean < 830, `one every ${mean.toFixed(0)} m of trail`); // (807 since a grand hill took the barn's meadow at 6.8 km)
   // every mountain has its tower, every meadow its barn
   for (const p of trailPlaces(0, KM * 1000)) {
     if (p.type === 'mountain') assert.equal(landmarkAt(p.k * 2)?.type, 'tvtower', `no tower on the mountain at ${p.s0}`);
-    if (p.type === 'meadow') assert.equal(landmarkAt(p.k * 2)?.type, 'barn', `no barn in the meadow at ${p.s0.toFixed(0)}`);
+    if (p.type === 'meadow' && !hillMeadow(p)) assert.equal(landmarkAt(p.k * 2)?.type, 'barn', `no barn in the meadow at ${p.s0.toFixed(0)}`);
+    if (hillMeadow(p)) assert.equal(landmarkAt(p.k * 2), null, `a barn on the grand hill at ${p.s0.toFixed(0)}`); // (its meadow is the hillside)
   }
   // the first of each, where the playtest notes say they are
   const first = Object.fromEntries(TYPES.map((t) => [t, Math.round(of(t)[0].s)]));
@@ -155,6 +157,7 @@ test('the TV tower stands on the crest beside the tread, in the open, and shows 
     // range of the Low preset (800 m) and its top a good way above any tree line.
     const meadow = placeAt(m.k - 1);
     assert.ok(['meadow', 'greatlake'].includes(meadow.type), meadow.type);
+    if (hillMeadow(meadow)) continue; // (a grand hill's meadow is its hillside: from its foot the mountain stands over a run-out, not over a field 500 m back)
     const ex = trailX(meadow.s0);
     const ey = trailHeight(meadow.s0) + 2;
     const dist = Math.hypot(lm.x - ex, lm.z - meadow.s0);

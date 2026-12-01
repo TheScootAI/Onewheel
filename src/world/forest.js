@@ -5,7 +5,7 @@
 // LOD1 dithers out while the impostor dithers in, so there is no visible pop.
 
 import * as THREE from 'three';
-import { groundHeight, nearestTrail, trailX, trailDX, biome, treeDensity, waterAt, cabinDistance, signDistance, landmarkDistance, dirtDistance, pumpCircuitAt, TRAIL_HALF_WIDTH } from './land.js';
+import { hillBare, groundHeight, nearestTrail, trailX, trailDX, biome, treeDensity, waterAt, cabinDistance, signDistance, landmarkDistance, dirtDistance, pumpCircuitAt, TRAIL_HALF_WIDTH } from './land.js';
 import { skillDistance } from './skillplan.js';
 import { brushZone, brushStrength, inBrush, BRUSH_EDGE, BRUSH_WIDTH } from './brushplan.js';
 import { inSlow, rockDistance } from './slowplan.js';
@@ -346,9 +346,10 @@ export class Forest {
       const ad = dirtDistance(x, z, _nt); // from the nearest tread (the trail's or a pump circuit's); 0 on a berm
       let name;
       if (understory) {
-        // shrubs + saplings; they also fringe the clearings
-        if (rng() > 0.25 + dens * 0.5) return;
-        name = b < -0.1 ? pick(rng, ['bushA', 3, 'bushB', 3, 'bushC', 2, 'pineD', 4]) : b < 0.3 ? pick(rng, ['bushA', 3, 'bushB', 3, 'bushC', 3, 'pineD', 2, 'aspenC', 1]) : pick(rng, ['bushA', 2, 'bushB', 3, 'bushC', 3, 'aspenC', 4]);
+        // shrubs + saplings; they also fringe the clearings (a grand hill's open hillside: a few bushes, no saplings)
+        const bare = hillBare(x, z);
+        if (rng() > (0.25 + dens * 0.5) * (1 - 0.75 * bare)) return;
+        name = bare > 0.3 ? pick(rng, ['bushA', 3, 'bushB', 3, 'bushC', 2]) : b < -0.1 ? pick(rng, ['bushA', 3, 'bushB', 3, 'bushC', 2, 'pineD', 4]) : b < 0.3 ? pick(rng, ['bushA', 3, 'bushB', 3, 'bushC', 3, 'pineD', 2, 'aspenC', 1]) : pick(rng, ['bushA', 2, 'bushB', 3, 'bushC', 3, 'aspenC', 4]);
       } else {
         if (rng() > dens * this.q.treeDensity) return;
         if (b < -0.12) name = pick(rng, ['pineA', 4, 'pineB', 4, 'pineC', 3, 'ashB', 0.4]);

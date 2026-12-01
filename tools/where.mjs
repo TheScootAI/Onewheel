@@ -15,6 +15,7 @@ const KINDS = {
   steep: [L, 'trailSteepDrops', 's'],
   steepsign: [L, 'trailSteepSigns', 's'],
   long: [L, 'trailLongSteeps', 's'],
+  hill: [L, 'trailGrandHills', 's'],
   ruts: [L, 'trailRutSections', 's'],
   pump: [L, 'trailPumps', 'a'],
   landmark: [L, 'trailLandmarks', 's'],
