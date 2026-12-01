@@ -285,14 +285,14 @@ export const RUT_ALIGN = 3.5; // 1/s: how fast the floor of a groove turns a fre
 // takes 37. A sim with `rutFalls` false (the friends) is rocked but never thrown.
 // Going INTO a rut is a fall (the owner: "The rutty section looks good, but that is where if I go into the
 // rut that should cause me to fall."): a crossing whose wheel went up a real wall (RUT_CROSS_CLIMB), with the
-// nose at least RUT_CROSS_SIN across the groove's line (about 10 degrees), at RUT_CROSS_V (7.8 mph) or more
+// nose at least RUT_CROSS_SIN across the groove's line (about 10 degrees), at RUT_CROSS_V (10.7 mph) or more
 // at any moment on the way up, throws the rider whatever its kick: it does not need the speed that kick
 // asks for. A wheel thrown off a wall clean across the strip counts too (the climb ends where the ruts do).
 // Following a groove (the nose within a few degrees of its line) and shallower lines cost the kick only.
 export const RUT_SAFE = 3.4; // m/s (7.6 mph): slower than this a crossing does nothing ...
 export const RUT_HARD = 5.4; // ... and from this (12 mph) it counts in full
 const RUT_CLIMB = 0.02; // m/s: the rate the surface under the wheel must rise (or fall) to count as climbing (or past the crest)
-export const RUT_CROSS_V = 3.5; // m/s (7.8 mph): from this speed (just over RUT_SAFE) a wall climbed across the groove throws the rider ...
+export const RUT_CROSS_V = 4.8; // m/s (10.7 mph): from this speed a wall climbed across the groove throws the rider (the owner: "make 10mph be the limit before falling"); Redwood 10 mph (4.47) clears it ...
 export const RUT_CROSS_SIN = 0.17; // ... with the nose this far across its line (sine; 9.8 degrees) ...
 export const RUT_CROSS_CLIMB = 0.06; // ... up a wall of this height (m): the grooves are 6 to 16 cm deep
 export const RUT_KICK_MIN = 0.02; // m^2/s: smaller crossings are not felt

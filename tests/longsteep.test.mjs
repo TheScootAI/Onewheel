@@ -347,7 +347,7 @@ function rutRide(d, ri, v, steer, yawErr = 0, off = 0) {
   return { out: null };
 }
 
-test('a rut holds a wheel nobody steers, and a firm steer gets it out (at walking pace safely; from 8 mph climbing out throws you)', () => {
+test('a rut holds a wheel nobody steers, and a firm steer gets it out (safely up to 10 mph; at 16 mph climbing out throws you)', () => {
   let thrown = 0;
   let thrown4 = 0;
   let steered4 = 0;
@@ -359,12 +359,11 @@ test('a rut holds a wheel nobody steers, and a firm steer gets it out (at walkin
       }
       for (const steer of [0.5, -0.5]) {
         // walking pace (2.5 m/s, under RUT_SAFE): out of it safely. At 4 m/s (9 mph) climbing out over a wall IS a fall (the owner:
-        // "if I go into the rut that should cause me to fall": physics.js RUT_CROSS_V 3.5): out, or thrown by the ruts
+        // "if I go into the rut that should cause me to fall": physics.js RUT_CROSS_V 4.8, 10.7 mph): out safely
         const k = rutRide(d, ri, 2.5, steer);
         assert.ok(!k.crashed && k.out !== null && k.out < 5, `long steep at ${d.s}, rut ${ri}: steering ${steer} at 2.5 m/s took ${k.out} m to get out (${k.crashed})`);
         const m = rutRide(d, ri, 4, steer);
-        assert.ok(m.crashed === 'rut' || (!m.crashed && m.out !== null && m.out < 5), `long steep at ${d.s}, rut ${ri}: steering ${steer} at 4 m/s: ${m.out} m, ${m.crashed}`);
-        if (m.crashed === 'rut') thrown4++;
+        assert.ok(!m.crashed && m.out !== null && m.out < 5, `long steep at ${d.s}, rut ${ri}: steering ${steer} at 4 m/s (9 mph): ${m.out} m, ${m.crashed}`); // (10 mph is the limit before falling: the owner)
         steered4++;
       }
       // faster, it takes a firmer steer (the walls turn a fast wheel less, but the groove still holds it
@@ -374,7 +373,7 @@ test('a rut holds a wheel nobody steers, and a firm steer gets it out (at walkin
       if (fast.crashed) thrown++;
     });
   }
-  assert.ok(thrown4 > 0.1 * steered4, `steering out of a rut at 4 m/s (9 mph) threw only ${thrown4} of ${steered4}`); // (a firm steer that climbs a wall only gently across, under 10 degrees, is out and rocked)
+  assert.ok(thrown > 0.1 * steered4 / 2, `steering out of a rut at 7 m/s (16 mph) threw only ${thrown} of ${steered4 / 2}`);
   console.log(`  RUT_PULL ${RUT_PULL}, RUT_ALIGN ${RUT_ALIGN}; steering out at 4 m/s threw the rider ${thrown4} of ${steered4} times, at 7 m/s ${thrown}`);
 });
 

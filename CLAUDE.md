@@ -89,8 +89,7 @@ characters), `tune-ride` (physics feel), `voices` (record new lines), `merge-bra
 job is done by hand a third time, script it and point a skill at the script.
 
 Hooks in `.claude/settings.json`: `session-start.sh` installs npm packages in cloud
-sessions; `check-edit.sh` syntax-checks every edited JS file and runs `npm test` after
-edits to code the tests cover. A hook failure message is real: fix it, don't work around it.
+sessions; `check-edit.sh` syntax-checks edited JS and runs `npm test` after edits to tested code. A hook failure message is real: fix it, don't work around it.
 
 ## How the owner works
 
@@ -497,7 +496,7 @@ Details: `docs/features/steep-drops.md`.
 
 ### Long steeps and rut sections
 (the owner: "The steeps you have are ok, but i was thinking of much longer steeps. Like 25 meter long steeps with ruts. Leave the ones you have though. That first one is a good intro one."; then "The long steep is not steep at all. It needs to be really steep and long. The ruts were nice. I would actually add those in some more places and we need to slow through them and they can rock your board sideways if you don't pick the right lines."; then "The rutty section looks good, but that is where if I go into the rut that should cause me to fall.") 36-52 m at 33-44 % (4 in z 0-31200); rut sections (13). `land.js`, `physics.js` "Ruts", `world/ruts.js`; tests `longsteep`, `ruts`.
-Must not break: pickers read place records, `smoothBase`, curvature only (not `ordinary()`, ground, landmarks), never move a short drop; rut physics only where `_g.r > 0`; under `RUT_SAFE` no kick, from 8 mph a wall climbed across a groove throws; followers ride ruts at `V_RUT`, friends never bail.
+Must not break: pickers read place records, `smoothBase`, curvature only (not `ordinary()`, ground, landmarks), never move a short drop; rut physics only where `_g.r > 0`; under `RUT_SAFE` no kick, from 10.7 mph a wall climbed across a groove throws ("make 10mph be the limit before falling instead of 8mph"); followers ride ruts at `V_RUT`, friends never bail.
 Details: `docs/features/long-steeps.md`.
 
 ### Trail skills features

@@ -141,7 +141,7 @@ Code: `land.js` `trailLongSteeps` / `trailLongSigns` / `trailRutSections` / `rut
   only at a hard angle and speed, so crossing a groove at an ordinary pace just rocked or slowed.
   Now a crossing is also a throw (cause `rut`, damage by speed as for any rut fall) when the climb was
   over a real wall and across the groove, at ordinary speed, whatever its kick: on the way up the wheel
-  went at least `RUT_CROSS_V` 3.5 m/s (7.8 mph), the nose got at least `RUT_CROSS_SIN` 0.17 across
+  went at least `RUT_CROSS_V` 4.8 m/s (10.7 mph; first 3.5, 7.8 mph), the nose got at least `RUT_CROSS_SIN` 0.17 across
   the groove's line (9.8 degrees) and the wall was at least `RUT_CROSS_CLIMB` 0.06 m. The speed and
   angle are the largest on the way up (a wheel slows and is turned back down climbing a wall, so
   the crest's own values undercount). A wheel thrown off a wall clean across the strip counts too (the
@@ -187,3 +187,8 @@ Code: `land.js` `trailLongSteeps` / `trailLongSigns` / `trailRutSections` / `rut
   motion and with a thumb on the stick, the thump, frame rate with a strip on screen. Not built: a
   sound of its own for the ruts, a RUTS warning sign before a section (riders see the ruts and the
   HUD says so), loose rocks in them.
+
+
+## 10 mph is the limit before falling (2026-12-01)
+
+The owner, on learning that Redwood at 10 mph changing lines fell 34 of 34: "If that is the case than make 10mph be the limit before falling instead of 8mph?" `RUT_CROSS_V` is now 4.8 m/s (10.7 mph, just over 10 mph, which is Redwood's overshoot headroom). Redwood at 10 mph changing lines: at most 1 of 34 thrown; steering out of a long-steep rut at 4 m/s (9 mph) is safe; at 16 mph and up crossings still throw. A 45 degree line off a wall is flung across the grooves and lands hard (13% at 10 mph): not counted as a crossing. Tests: `ruts.test.mjs`, `longsteep.test.mjs`.
