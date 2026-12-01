@@ -65,8 +65,8 @@ Beyond the block the river is narrow and in ordinary cells.
 
 Nothing in `audio.js` changed: `_planks` plays a thump per `PLANK_PITCH` 0.42 m while `onDeck`, which is
 true along the whole deck (tested every 0.5 m at 0, ±0.6 and ±1.1 m). At 5 m/s that is 12 a second, at
-13 m/s 31 a second, for 20 to 45 s; at most 3 a frame, so it never bursts. Each thump is two short-lived
-nodes, so the bridge costs nothing that stays. Not heard here (no audio in the container): whether 30 to
+13 m/s 31 a second, for 20 to 45 s; at most 3 a frame, so it never bursts. Each thump is five short-lived
+nodes (a noise source, its filter and gain, an oscillator and its gain), so the bridge costs nothing that stays. Not heard here (no audio in the container): whether 30 to
 40 s of it is still "satisfying" or wants thinning is the owner's call.
 
 ## Friends, traffic, animals

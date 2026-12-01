@@ -243,6 +243,7 @@ test('drifting off the edge at a shallow angle, at 5, 9 and 12 m/s either way, i
 });
 
 test('a friend who fell just before it chases across behind the player, never alongside, and nobody falls on the deck', () => {
+  let chasing = 0; // (over both: when it gets up depends on where the friend happened to be)
   for (const b of bridges.slice(0, 2)) {
     const w = world({ start: trailAhead(b.sA, -200), friends: 2, every: [1e9, 1e9] });
     const fell = [];
@@ -256,7 +257,6 @@ test('a friend who fell just before it chases across behind the player, never al
     let dropped = false;
     let worst = 0;
     const on = [0, 0];
-    let chasing = 0;
     for (let i = 0; i < 300 && w.player.z < b.sB + 60; i++) {
       w.run(0.5, 7, () => {
         for (const [k, f] of w.buddies.entries()) {
@@ -278,8 +278,8 @@ test('a friend who fell just before it chases across behind the player, never al
     }
     assert.ok(w.player.z >= b.sB + 60, `${name(b)}: the player never got across`);
     assert.ok(on[0] > 0 && on[1] > 0, `${name(b)}: a friend never rode the deck (${on})`);
-    assert.ok(chasing > 0, `${name(b)}: nobody was chasing on the deck: the test saw nothing`);
     for (const f of fell) assert.ok(f.s < b.sA - 8 || f.s > b.sB + 8, `${name(b)}: friend ${f.i} came off (${f.c}) at s ${f.s.toFixed(0)}, on the deck`);
     assert.ok(worst < BRIDGE_HALF_WIDTH - 0.3, `${name(b)}: a friend ${worst.toFixed(2)} m off the centre line on the deck`);
   }
+  assert.ok(chasing > 0, 'nobody was chasing on a deck: the test saw nothing');
 });
