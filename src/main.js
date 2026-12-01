@@ -58,6 +58,8 @@ const quality = pickQuality(params);
 quality.vergeBias = params.get('speedfx') === '0' || globalThis.__TF_SPEEDFX === 0 ? 0 : 0.45;
 // The forest thinned away from the trail (forest.js THIN; docs/features/graphics-pass.md). ?thin=0 turns it off for comparing.
 quality.thin = params.get('thin') !== '0';
+// Half the grass objects away from the trail (groundcover.js GRASS_THIN, the preset's grassKeep). ?grass=1 the old amount, ?grass=0.6 another share.
+if (params.has('grass') && +params.get('grass') > 0) quality.grassKeep = Math.min(1, +params.get('grass'));
 const course = pickCourse(params); // the endless trail, or the Sidewinder downhill first (course.js)
 setCourse(course); // before anything samples the world
 const hud = new Hud();
