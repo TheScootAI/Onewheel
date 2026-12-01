@@ -214,7 +214,7 @@ and nobody comes the other way. The first is about 3.7 km in.
 **Slow areas.** Every couple of kilometres something to pick your way through, each behind a brown
 sign of its own. Nothing in them slows you. Only a ford has a limit (its sign says 12 MPH MAX): go
 through faster than about 12 mph (over 14) and you are down, a full wipe-out that costs health by
-speed; you start again just before it. In Redwood pick 10 mph for fords (13 just passes). A **boulder garden** (BOULDERS): 40 to 90 m where
+speed; you start again just before it. In Redwood pick 10 mph for fords (13 just passes). A **boulder garden** (BOULDERS): up to 146 m (63 to 92 m in the first 43 km, as long as the room there allows) where
 boulders stand in and beside the tread in a slalom; one line about a metre wide always weaves
 through, and a boulder hit at speed is a fall too; more boulders lie scattered either side, 3 to
 15 m out, each one easy to steer round but never 12 m of clear ground along the garden, so cutting

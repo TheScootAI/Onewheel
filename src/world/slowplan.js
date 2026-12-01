@@ -68,7 +68,11 @@ const SIGN_AHEAD = 70;
 const STRAIGHT = 6; // m of trail either side of a footprint that is held to BEND_MAX as well
 
 // Boulder gardens
-export const BOULDER_LEN = [40, 90]; // m of trail
+// (the owner, 2026-12-01: "make the rock boulder sections twice as long, they are great": asked for 80 to 146 m, twice
+// the 40 to 73 measured before; a garden takes as much of that as its room gives, down to BOULDER_MIN where a corner,
+// a river, a lake, a split or a steep drop's approach bounds it: docs/features/slowareas.md)
+export const BOULDER_LEN = [80, 146]; // m of trail a garden asks for (was [40, 90])
+export const BOULDER_MIN = 40; // m of trail: the shortest a garden is laid out (else none in that group)
 export const BOULDER_LEG = [10, 12.5]; // m of trail from one swing of the corridor to the next (half its wavelength): at 7 m/s the worst asks 4.6 m/s^2 of the 6 the tread grips with, at 9 m/s 7.6 (too much)
 export const BOULDER_AMP = [0.8, 0.95]; // m the corridor's centre line swings either side of the trail's (1.6 to 1.9 m from swing to swing): a gate boulder stands 0.25 to 0.4 m across the centre line
 export const BOULDER_HALF = 0.55; // m from the corridor's centre line to the nearest boulder, at the least: a line 1.1 m wide
@@ -86,6 +90,7 @@ export const FLANK_R = [0.45, 1.25]; // m: a flank boulder's radius (0.9 to 2.5 
 export const FLANK_GAP = 1.5; // m between two flank boulders' surfaces, at the least (and BOULDER_GAP from the corridor's): a board can always be steered between two
 export const FLANK_COVER = 11; // m out: every line along the garden from FLANK_IN to here meets a boulder ...
 export const FLANK_RUN = 12; // ... within this many metres (world, along the line) of the last one, or of the garden's ends
+const FLANK_TRIES = 4; // times the flanks are laid while the builder finds a line running longer than FLANK_RUN clear (the best is kept)
 
 // Trail splits
 export const SPLIT_LEN = [150, 280]; // m of trail the two paths run whole (the tapers come on top)
@@ -235,7 +240,7 @@ function pickSite(g, kind, lo, hi, top, no, nth = 0) {
     const ia = idxAt(i, SLOW_LEAD + STRAIGHT);
     const room = T[end - 1] - T[ia] - SLOW_TAIL - STRAIGHT;
     let len = Math.min(want, room - extra);
-    if (len < LEN[0]) continue;
+    if (len < (kind === 'split' ? LEN[0] : BOULDER_MIN)) continue;
     let ib = idxAt(ia, len + extra);
     let ie = idxAt(ib, SLOW_TAIL + STRAIGHT);
     if (lo + ie * STEP > top) continue;
@@ -441,106 +446,151 @@ function buildBoulders(g, site, rng) {
   // boulder's width plus FLANK_GAP away across, so it may stand level with it.
   const P = 9.2; // m (along the middle line) between two boulders of a band
   const midLine = Math.round((7 - FLANK_IN) / LD);
-  for (const sg of [-1, 1]) {
-    const ml = ((sg < 0 ? 0 : nL / 2) + midLine) * nT;
-    const tAt = (m) => {
-      let i = 0;
-      while (i < nT - 1 && along[ml + i] < m) i++;
-      return i && along[ml + i] > along[ml + i - 1] ? (i - 1 + (m - along[ml + i - 1]) / (along[ml + i] - along[ml + i - 1])) * LS : i * LS;
-    };
-    const total = along[ml + nT - 1];
-    const m0 = 1.5 + rng() * 0.4 * P;
-    let h0 = 0.5 + 0.6 * rng(); // (the first band's half width wanders from column to column: it moves the rest across, a little at a time)
-    // column by column along the garden (one boulder per band in each), each column cut into bands of its own
-    // random widths, so the bands' boulders do not stand in lines along the trail either
-    for (let k = -1 - Math.floor(m0 / P); ; k++) {
-      if (m0 + k * P > total + 2 + P) break;
-      let lo = FLANK_IN - 0.15 - 0.2 * rng();
-      for (let j = 0; lo < FLANK_COVER; j++) {
-        const h = j ? 0.94 + 0.18 * rng() : (h0 = Math.max(0.5, Math.min(1.1, h0 + 0.5 * (rng() - 0.5)))); // half the band's width: the first's anything (see h0), the others' over 0.935 (a boulder two bands out, level along, is FLANK_GAP clear across: 2 h of the band between)
-        const dC = lo + h;
-        lo = dC + h;
-        const r = Math.min(FLANK_R[1], h + 0.08 + 0.05 * rng());
-        const m = m0 + (k + (j % 2) * 0.5) * P + 1.6 * (rng() - 0.5);
-        if (m > total + 2 || m < -2) continue;
-        const t = Math.max(1 + r, Math.min(len - 1 - r, tAt(m)));
-        const slack = Math.max(0, r - 0.07 - h);
-        // (where it cannot stand, a little along either way: up to 2 m, the run's slack)
-        for (let tries = 0; tries < 9; tries++) {
-          const dt = Math.ceil(tries / 2) * (tries % 2 ? 1 : -1) * (0.4 + 0.1 * rng());
-          if (tryFlank(Math.max(1 + r, Math.min(len - 1 - r, t + dt)), sg * (dC + (rng() - 0.5) * slack), r)) break;
+  /** The longest run (world metres along a line FLANK_IN to FLANK_COVER out) that a board (0.15 m) rides clear of every boulder, off the garden's own ground counting as in the way: as the test measures it, on this coarser grid. */
+  const hit = new Uint8Array(nL * nT);
+  const worstRun = () => {
+    hit.set(base);
+    for (const q of rocks) {
+      const i0 = Math.max(0, Math.floor((q.t - 3 * q.r - 1) / LS));
+      const i1 = Math.min(nT - 1, Math.ceil((q.t + 3 * q.r + 1) / LS));
+      for (let l = 0; l < nL; l++) {
+        if (Math.abs(lineD[l] - q.d) > 2 * q.r + 0.6) continue;
+        for (let i = i0; i <= i1; i++) {
+          const k = l * nT + i;
+          if (!hit[k] && Math.hypot(PX[k] - q.x, PZ[k] - q.z) < q.r + 0.1) hit[k] = 1;
         }
       }
     }
-  }
-  for (const sg of [-1, 1]) {
-    const n0 = Math.round(len / 12);
-    for (let i = 0, made = 0; i < n0 * 10 && made < n0; i++) {
-      const ad = FLANK_COVER + (FLANK_REACH - FLANK_R[1] - FLANK_COVER) * rng() ** 1.3;
-      const r = flankR(ad);
-      if (tryFlank(r + 1 + rng() * (len - 2 - 2 * r), sg * ad, r)) made++;
-    }
-  }
-  for (const q of rocks) mark(q);
-  const RUN_T = FLANK_RUN - 1.2; // (the builder's own target: the test samples the world more finely, with a board's radius)
-  const gaveUp = new Int32Array(nL).fill(-1); // per line: the point up to which it was given up (no boulder could stand there)
-  for (let it = 0; it < 1000; it++) {
-    // each line's deadline: the first point where the run since its last cover (or its start) passes RUN_T; the earliest of all
-    let L = -1;
-    let dl = nT;
-    let lc = -1;
+    let worst = 0;
     for (let l = 0; l < nL; l++) {
-      let c = gaveUp[l];
-      for (let i = c + 1; i < dl; i++) {
+      let c = l * nT;
+      for (let i = 1; i < nT; i++) {
         const k = l * nT + i;
-        if (cover[k]) {
-          c = i;
-          continue;
-        }
-        if (along[k] - (c < 0 ? 0 : along[l * nT + c]) > RUN_T) {
-          L = l;
-          dl = i;
-          lc = c;
-          break;
+        if (!hit[k] && i < nT - 1) continue;
+        worst = Math.max(worst, along[k] - along[c]);
+        c = k;
+      }
+    }
+    return worst;
+  };
+  // (A longer garden meets more chances of a line the sweep had to give up on: since the owner's "make the rock boulder
+  // sections twice as long", the bands, scatter and sweep are laid again, up to FLANK_TRIES times, while the builder's
+  // own measure finds a line running more than FLANK_RUN + 0.5 clear, and the best try is kept (in z 0 to 31200 half the
+  // gardens keep the first; up to 375 ms of Node a group, 600 for the 134 m garden at s 49494).)
+  const nPre = rocks.length; // (the corridor's gates and 'mid' ones stay)
+  const base = cover.slice();
+  let best = null;
+  for (let attempt = 0; attempt < FLANK_TRIES; attempt++) {
+    if (attempt) {
+      rocks.length = nPre;
+      cover.set(base);
+    }
+    for (const sg of [-1, 1]) {
+      const ml = ((sg < 0 ? 0 : nL / 2) + midLine) * nT;
+      const tAt = (m) => {
+        let i = 0;
+        while (i < nT - 1 && along[ml + i] < m) i++;
+        return i && along[ml + i] > along[ml + i - 1] ? (i - 1 + (m - along[ml + i - 1]) / (along[ml + i] - along[ml + i - 1])) * LS : i * LS;
+      };
+      const total = along[ml + nT - 1];
+      const m0 = 1.5 + rng() * 0.4 * P;
+      let h0 = 0.5 + 0.6 * rng(); // (the first band's half width wanders from column to column: it moves the rest across, a little at a time)
+      // column by column along the garden (one boulder per band in each), each column cut into bands of its own
+      // random widths, so the bands' boulders do not stand in lines along the trail either
+      for (let k = -1 - Math.floor(m0 / P); ; k++) {
+        if (m0 + k * P > total + 2 + P) break;
+        let lo = FLANK_IN - 0.15 - 0.2 * rng();
+        for (let j = 0; lo < FLANK_COVER; j++) {
+          const h = j ? 0.94 + 0.18 * rng() : (h0 = Math.max(0.5, Math.min(1.1, h0 + 0.5 * (rng() - 0.5)))); // half the band's width: the first's anything (see h0), the others' over 0.935 (a boulder two bands out, level along, is FLANK_GAP clear across: 2 h of the band between)
+          const dC = lo + h;
+          lo = dC + h;
+          const r = Math.min(FLANK_R[1], h + 0.08 + 0.05 * rng());
+          const m = m0 + (k + (j % 2) * 0.5) * P + 1.6 * (rng() - 0.5);
+          if (m > total + 2 || m < -2) continue;
+          const t = Math.max(1 + r, Math.min(len - 1 - r, tAt(m)));
+          const slack = Math.max(0, r - 0.07 - h);
+          // (where it cannot stand, a little along either way: up to 2 m, the run's slack)
+          for (let tries = 0; tries < 9; tries++) {
+            const dt = Math.ceil(tries / 2) * (tries % 2 ? 1 : -1) * (0.4 + 0.1 * rng());
+            if (tryFlank(Math.max(1 + r, Math.min(len - 1 - r, t + dt)), sg * (dC + (rng() - 0.5) * slack), r)) break;
+          }
         }
       }
     }
-    if (L < 0) break;
-    // the latest point of that run (from up to 2 m before the deadline) where a boulder covering line L may stand,
-    // its middle moved across to cover the most other lines still open there
-    let placed = null;
-    const back = Math.floor(rng() * 2 / LS);
-    const order = [];
-    for (let i = dl - back; i > lc; i--) order.push(i);
-    for (let i = dl - back + 1; i <= dl; i++) order.push(i);
-    const late = []; // (the last resort: up to 2.5 m past the deadline, a run a little long rather than a hole)
-    for (let i = dl + 1; i < Math.min(nT, dl + 2.5 / LS); i++) late.push(i);
-    // (and if none fits, a smaller one: down to FLANK_R[0], which squeezes in between the corridor's scatter and the bands)
-    for (const [where, small] of [[order, false], [order, true], [late, false], [late, true]]) {
-      for (const i of where) {
-        const r = small ? FLANK_R[0] + 0.1 * rng() : flankR(Math.abs(lineD[L]));
-        let score = -1;
-        for (const f of [-0.7, -0.35, 0, 0.35, 0.7]) {
-          const q = flankAt(i * LS, lineD[L] + f * (r - 0.1), r);
-          if (!q) continue;
-          let sc = rng() * 0.5;
-          for (let l = 0; l < nL; l++) if (Math.abs(lineD[l] - q.d) < r - 0.05 && !cover[l * nT + i]) sc++;
-          if (sc > score) {
-            score = sc;
-            placed = q;
+    for (const sg of [-1, 1]) {
+      const n0 = Math.round(len / 12);
+      for (let i = 0, made = 0; i < n0 * 10 && made < n0; i++) {
+        const ad = FLANK_COVER + (FLANK_REACH - FLANK_R[1] - FLANK_COVER) * rng() ** 1.3;
+        const r = flankR(ad);
+        if (tryFlank(r + 1 + rng() * (len - 2 - 2 * r), sg * ad, r)) made++;
+      }
+    }
+    for (const q of rocks) mark(q);
+    const RUN_T = FLANK_RUN - 1.2; // (the builder's own target: the test samples the world more finely, with a board's radius)
+    const gaveUp = new Int32Array(nL).fill(-1); // per line: the point up to which it was given up (no boulder could stand there)
+    for (let it = 0; it < 1000; it++) {
+      // each line's deadline: the first point where the run since its last cover (or its start) passes RUN_T; the earliest of all
+      let L = -1;
+      let dl = nT;
+      let lc = -1;
+      for (let l = 0; l < nL; l++) {
+        let c = gaveUp[l];
+        for (let i = c + 1; i < dl; i++) {
+          const k = l * nT + i;
+          if (cover[k]) {
+            c = i;
+            continue;
           }
+          if (along[k] - (c < 0 ? 0 : along[l * nT + c]) > RUN_T) {
+            L = l;
+            dl = i;
+            lc = c;
+            break;
+          }
+        }
+      }
+      if (L < 0) break;
+      // the latest point of that run (from up to 2 m before the deadline) where a boulder covering line L may stand,
+      // its middle moved across to cover the most other lines still open there
+      let placed = null;
+      const back = Math.floor(rng() * 2 / LS);
+      const order = [];
+      for (let i = dl - back; i > lc; i--) order.push(i);
+      for (let i = dl - back + 1; i <= dl; i++) order.push(i);
+      const late = []; // (the last resort: up to 2.5 m past the deadline, a run a little long rather than a hole)
+      for (let i = dl + 1; i < Math.min(nT, dl + 2.5 / LS); i++) late.push(i);
+      // (and if none fits, a smaller one: down to FLANK_R[0], which squeezes in between the corridor's scatter and the bands)
+      for (const [where, small] of [[order, false], [order, true], [late, false], [late, true]]) {
+        for (const i of where) {
+          const r = small ? FLANK_R[0] + 0.1 * rng() : flankR(Math.abs(lineD[L]));
+          let score = -1;
+          for (const f of [-0.7, -0.35, 0, 0.35, 0.7]) {
+            const q = flankAt(i * LS, lineD[L] + f * (r - 0.1), r);
+            if (!q) continue;
+            let sc = rng() * 0.5;
+            for (let l = 0; l < nL; l++) if (Math.abs(lineD[l] - q.d) < r - 0.05 && !cover[l * nT + i]) sc++;
+            if (sc > score) {
+              score = sc;
+              placed = q;
+            }
+          }
+          if (placed) break;
         }
         if (placed) break;
       }
-      if (placed) break;
+      if (placed) {
+        rocks.push(placed);
+        mark(placed);
+      } else {
+        gaveUp[L] = dl; // (a hole: the test finds any)
+      }
     }
-    if (placed) {
-      rocks.push(placed);
-      mark(placed);
-    } else {
-      gaveUp[L] = dl; // (a hole: the test finds any)
-    }
+    const worst = worstRun();
+    if (!best || worst < best.worst) best = { worst, rocks: rocks.slice(nPre) };
+    if (worst <= FLANK_RUN + 0.5) break; // (the test allows FLANK_RUN + 1)
   }
+  rocks.length = nPre;
+  rocks.push(...best.rocks);
   // the corridor's scatter, either side out to BOULDER_REACH (last: the flanks' boulders nearest it come first, they cover the lines 3 m out)
   const fill = Math.round(len / 3.5);
   for (let i = 0, made = 0; i < fill * 30 && made < fill; i++) {
