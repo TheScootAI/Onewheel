@@ -21,8 +21,9 @@ room (`LANDMARK_PERIOD` = 260 m; even slots are the place itself, odd ones the g
 
 The two gaps beside a mountain have no landmark (its zone fills its slot); the one after it
 holds the pump track. In z 0 to 31200 (43.4 km of trail; measured 2026-11-29, after the
-Sidewinder took two slots): 52 landmarks (10 water towers, 5 barns, 7 TV towers, 10 power lines,
-10 fire lookouts, 10 turbine groups), one every 834 m of trail on average (249 m at the least,
+Sidewinder took two slots; re-measured 2026-12-01 with `node tools/where.mjs landmark`): 51 landmarks
+(10 water towers, 4 barns, 7 TV towers, 10 power lines, 10 fire lookouts, 10 turbine groups), one every
+851 m of trail on average (249 m at the least,
 2543 m at the most). The first of each: water tower s 269, barn 508, TV tower 1003 (its
 compound; `?z=985`), power line 1835, fire lookout 2336, turbines 2850.
 - **A landmark is a record like a place.** `groundHeight` levels its pad (`lm.pad` = [level

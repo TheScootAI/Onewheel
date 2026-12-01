@@ -82,4 +82,7 @@ test('the docs say how long npm test takes', () => {
   for (const [name, text] of [['CLAUDE.md', claude], ['README.md', readme]]) {
     assert.match(text, /npm test[^\n]*about \d+ (seconds|minutes?)/i, `${name} states the npm test timing`);
   }
+  // and they say the same (README said 2 minutes long after the suite had grown to 5)
+  const said = (text) => new Set([...text.matchAll(/npm test[^\n]*?about (\d+ (?:seconds|minutes?))/gi)].map((m) => m[1]));
+  assert.deepEqual([...said(readme)], [...said(claude)], 'README.md and CLAUDE.md give the same npm test timing');
 });
