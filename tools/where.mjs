@@ -33,6 +33,7 @@ const KINDS = {
   brush: [B, 'trailBrush', 'a'],
   boulders: [W, 'trailBoulders', 'a'],
   split: [W, 'trailSplits', 'a'],
+  beam: [S, 'trailBeams', 's'],
   ford: [W, 'trailFords', 's0'],
   slowsign: [L, 'trailSlowSigns', 's'],
 };

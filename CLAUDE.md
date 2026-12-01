@@ -8,7 +8,7 @@ three.js r187 + Vite, plain ES modules, no game engine and no physics library.
 asset pipeline, a control, a convention or a gotcha, update both in the same change.
 The owner asked for this explicitly. **A new module (or test, tool, skill) goes into the Layout
 tree in the same change**: `tests/docs.test.mjs` fails when a `src/` module is missing from it or a
-file it names is gone. Counts of trail features go stale whenever a feature takes slots: re-measure
+file it names is gone. Counts of trail features go stale when a feature takes slots: re-measure
 with `node tools/where.mjs <kind>` and say which range (this file uses z 0 to 31200, 43.4 km of trail).
 
 **This file is loaded whole into every session and every helper, so it stays short** (the test
@@ -20,7 +20,7 @@ After moving text out, `node tools/docs_diff.mjs` proves nothing was lost.
 
 ## Read first: which doc for which job
 
-Read this file, then ONLY the docs for the job in hand. Feature write-ups are in `docs/features/`:
+Read this file, then ONLY the docs for the job in hand (`docs/features/`):
 
 | Working on | Read |
 | --- | --- |
@@ -46,10 +46,10 @@ Elsewhere in `docs/`: `rules.md` and `gotchas.md` (long versions of the rules be
 
 - Run: `npm run dev` (:5173; `bash tools/wt-setup.sh` in a worktree) · test: `node tools/testsum.mjs [pattern]` · ship: `publish` skill, `node tools/ship.mjs`.
 - Where things are: `tools/where.mjs <kind>` (trail features), `src/world/land.js` (the world), `src/rider/physics.js` (the board, sign conventions in its header), `src/main.js` (loop, `window.__tf`).
-- Screenshots only with `?frames=3` and `tools/shot.cjs` / `tools/shotset.cjs`; no GPU here, so frame rate, sound, touch and gamepad cannot be verified: say so.
+- Screenshots only with `?frames=3`, `tools/shot.cjs` / `shotset.cjs`; no GPU here: frame rate, sound, touch, gamepad are unverifiable (say so).
 - The rules that bite most: one world function (`land.js`); headless core; pickers never sample
   the ground; the riding surface never steps; check every instance, not the first; think about
-  load order before any download (all under Rules and Gotchas below; the numbered list: `docs/rules.md`).
+  load order before any download (Rules, Gotchas below; `docs/rules.md`).
 - Sticks: left up/down = speed, right left/right = steer, nothing else. Camera third person only. Speeds: beep 22 mph, buzz 25, nosedive 30 (32 down, 28 up).
 - Push to `main` as well as the working branch (fast-forward only) and give a try-it link after every user-visible change.
 
@@ -62,17 +62,17 @@ The owner's rule for every session and every repo: use subagents as much as poss
 - `sonnet`: simple adjustments to existing logic, tuning numbers, small fixes, tests, docs, routine publishing.
 - `haiku`: purely mechanical lookups (grep, listing files, formatting).
 
-Brief each subagent fully, because it knows nothing else. Keep the conversation, the decisions and the final report in the orchestrating session, and say in the report which jobs went to which model. Do not use fable for everything: the owner wants cheaper models for simple work.
+Brief each subagent fully: it knows nothing else. Keep the decisions and final report in the orchestrating session, and say which jobs went to which model. Do not use fable for everything: the owner wants cheaper models for simple work.
 
 ## Commands
 
 | Command | What it does |
 | --- | --- |
 | `npm run dev` | Vite dev server on :5173 |
-| `npm test` | Headless tests, every `tests/*.test.mjs` (what they cover: `docs/measurements.md`). About 5 minutes. |
+| `npm test` | Headless tests, every `tests/*.test.mjs` (coverage: `docs/measurements.md`), about 5 minutes. |
 | `npm run build` | Production build into `dist/` (what GitHub Pages serves) |
 | more | The artifact build, one screenshot, worktrees, merges, voices, sound levels, pop-in, culling, the GPX: the tool table in `docs/measurements.md` |
-| `node tools/testsum.mjs [pattern]` | The tests, a few lines out: failing files, test names, first error line (full log saved). Use it instead of reading `npm test` output |
+| `node tools/testsum.mjs [pattern]` | Failing files, test names, first error line (full log saved); use it, not raw `npm test` output |
 | `node tools/shotset.cjs '<views json>' --out DIR` | Many screenshots with one Vite + browser of its own (`playtest`) |
 | `node tools/where.mjs <kind>` | Count, spacing and first positions of a trail feature (`steep`, `pump`, `landmark`, `berm`, `skill`, any `trail*` export) |
 | `node tools/ship.mjs` / `--mark-published` / `--push` | Test, build and print the Artifact `files` map of what changed (`publish`) |
@@ -80,8 +80,7 @@ Brief each subagent fully, because it knows nothing else. Keep the conversation,
 Skills in `.claude/skills/`: `playtest` (verify a change), `publish` (ship a build and
 give the owner a link), `add-scanned-asset` (Poly Haven ground / props / rider
 characters), `tune-ride` (physics feel), `voices` (record new lines), `merge-branch`
-(merge a helper's work), `brief-helper` (the brief and follow-ups for a subagent). When a
-job is done by hand a third time, script it and point a skill at the script.
+(merge a helper's work), `brief-helper` (the brief and follow-ups for a subagent). A job done by hand a third time gets a script and a skill.
 
 Hooks in `.claude/settings.json`: `session-start.sh` installs npm packages in cloud
 sessions; `check-edit.sh` syntax-checks edited JS and runs `npm test` after edits to tested code. A hook failure message is real: fix it, don't work around it.
@@ -91,7 +90,7 @@ sessions; `check-edit.sh` syntax-checks edited JS and runs `npm test` after edit
 - **Give a try-it link after every user-visible change**, with a short list of what
   changed. Use the `publish` skill. Don't batch several changes into one link.
 - **Push every change to `main` as well as the working branch** (the owner said so on
-  2026-11-28), so the GitHub Pages site always matches the artifact. Fast-forward only.
+  2026-11-28), so Pages matches the artifact. Fast-forward only.
 - The owner plays the build and reports by feel ("controls are opposite", "the fall is
   lame"). Treat those as bug reports about behaviour, reproduce with a test or a
   screenshot, then fix.
@@ -172,16 +171,13 @@ sessions; `check-edit.sh` syntax-checks edited JS and runs `npm test` after edit
   and the mix was far too quiet (-28 dBFS riding, -47 standing still): `LEVEL` in `audio.js`. The
   owner then said "the voices need to be louder": `VOICE_RMS` 0.11 / `VOICE_PEAK` 0.41, and the riding bed
   ducks to `DUCK` 0.4 under a spoken line. Later: "sound is not working from the start, i have to go in and adjust the sound to get it to work" (a controller ride start is no gesture: `sound.start()` on the first tap anywhere). **There is no sound on / off
-  control** (the owner asked for it removed, 2026-11-29: the Sound button and the M key are
-  gone, and an old saved `tf-mute` is ignored). If the owner still hears nothing, ask where
-  they are playing (Claude app, Safari, home-screen icon) and about the phone's volume and
-  ring/silent switch.
+  control** (the owner asked for it removed, 2026-11-29: Sound button and M key gone, an old `tf-mute` ignored). If the owner still hears nothing, ask where
+  they play (Claude app, Safari, home-screen icon) and the phone's volume and silent switch.
 - **The tyre on dirt is the sound the owner cares about** ("the sound of the tire going
   over dirt when you are on a trail that is VERY ASMR"). It is `gritBuffer` in `audio.js`:
   separate grains, not filtered hiss. Made sandier on request: "less gravel and more sandy";
   the gravel was "annoying, not ASMR" (10 dB down), "a smidge lower" (2 dB); then "still hard
-  on the ears": `GRIT_LEVEL` 0.12. Tune it by the owner's ear; `tools/soundlevel.cjs` only says
-  it did not clip or vanish. Details: `docs/features/sound.md`.
+  on the ears": `GRIT_LEVEL` 0.12. Tune it by ear. Details: `docs/features/sound.md`.
 - **Bridge planks** (the owner: "a sound effect for going over bridges that sounds like going over wood planks. Thump Thump Thump Thump Thump real fast"): `Sound._planks()` in `audio.js`, a thump per `PLANK_PITCH` 0.42 m, only while grounded on a deck (`onDeck(x, z)` in `land.js`).
 - **Pushback beep and haptic buzz** (the owner: "When I hit pushback there should be a slight
   beep, then haptic feedback as it approaches nosedive territory. That is what the real onewheel
@@ -204,7 +200,7 @@ sessions; `check-edit.sh` syntax-checks edited JS and runs `npm test` after edit
 - **The trail has to read at a glance** (the owner could not see it when the tread was only slightly
   paler than the forest floor): a pale dirt ribbon with a darker shoulder (`terrain.js`), grass 0.4 m
   clear of the edge (`groundcover.js`), the camera high enough to see it (`camera.js` `rise`).
-  Check the four-place phone-preset screenshot before changing ground colours.
+  Check the phone-preset screenshot before changing ground colours.
 - "Much better graphics" is a standing goal. Real scanned assets beat procedural
   stand-ins; see `add-scanned-asset`. Characters first: "If there is one thing to up the budget on slightly i would say it is the character models if need be".
 
@@ -224,8 +220,7 @@ sessions; `check-edit.sh` syntax-checks edited JS and runs `npm test` after edit
 ## Layout
 
 Every module, test, tool and skill is listed here; `tests/docs.test.mjs` fails when a file named
-in this tree is gone or a `src/` module is missing from it. **A new module goes into this tree in
-the same change.**
+here is gone or a `src/` module is missing.
 
 ```
 src/
@@ -237,7 +232,7 @@ src/
   padnav.js          menus by controller: which pad, which way, spatial focus, button actions and names (no DOM; tested)
   padui.js           the focus ring and the button hints on the menus (DOM side of padnav.js)
   rumble.js          haptics: the effect table and mixer for gamepad rumble and phone vibration (no DOM; tested)
-  ambulance.js       a 30 mph+ nosedive or no health left: the ambulance's state machine, route, medics; the Ride over numbers (no three.js; tested)
+  ambulance.js       the ambulance: state machine, route, medics, Ride over numbers (no three.js; tested)
   health.js          health per ride: each fall's damage by speed and cause, slow healing, the knockout (no three.js; tested)
   rideover.js        the Ride over screen (index.html #rideOver): stats, Ride again, Menu
   menuflow.js        the title screen's steps: order, Back / Next, friends, where it opens (no DOM; tested)
@@ -266,26 +261,26 @@ src/
     groundcover.js   scanned props + grass / flower cards, per 12 m cell; rocks and logs on the tread
     water.js         water surfaces laid over what land.js carves, per 32 m cell
     structures.js    what people built at the places: bridges, log cabins, a mountain's lookout (instanced boxes and logs)
-    lakeplan.js      what stands, floats and paddles at a great lake, where, and where each moving thing is at time t (no three.js; tested)
+    lakeplan.js      a great lake's things, and where each moving one is at time t (no three.js; tested)
     greatlake.js     draws a great lake: one sheet of water, the sand, dock, boats, sails, birds, reeds, its cabin
     ruts.js          ruts (long steeps, rut sections): a fine strip sampled from surfaceHeight over the tread, in the ground's own material
     signs.js         trail signs: warnings, STEEP DROP, LONG STEEP, trailhead, tutorial, PUMP TRACK, SKILLS (canvas-painted atlas, no downloads)
     brushplan.js     brush runs: where the trail runs between chest-high bushes, how deep in a wheel is (no three.js; tested)
     slowplan.js      slow areas: boulder gardens, trail splits, fords and their slabs: where, shape, lanes, what the wheel meets (no three.js; tested)
-    skillplan.js     skills features on the tread (seesaw, skinny, drop, log, wave): where, shape, what the wheel rides (no three.js; tested)
+    skillplan.js     skills features (seesaw, skinny, drop, log, wave) and a split's beams: where, shape, what the wheel rides (no three.js; tested)
     skills.js        draws them: timber boxes and logs, a seesaw's plank tipped by skillplan's own function
-    landmarks.js     what shows from far off: TV tower, barn, power line, fire lookout, wind turbines, water tower (baked boxes and cylinders, a far-draw fog of their own)
+    landmarks.js     TV tower, barn, power line, fire lookout, turbines, water tower (baked, own far fog)
     fauna.js         wildlife logic: who lives in each 40 m of trail, and each animal's state machine (no three.js; tested)
     critters.js      the animals' models (lofted tubes, vertex colours, a few bones) and their poses
     wildlife.js      draws them: an instanced mesh per species, bones in a texture, view culling
-    passersby.js     trail traffic: the encounter director, rangers placed by position, lanes, passing, shouts and greetings (no three.js; tested)
-    folk.js          the hiker, the bike (a kid's is the same, smaller), another onewheeler, a ranger's truck: lofted tubes, a few bones
+    passersby.js     trail traffic: encounters, rangers' posts, lanes, passing, shouts (no three.js; tested)
+    folk.js          hiker, bike (a kid's smaller), onewheeler, ranger's truck: lofted tubes, a few bones
     rescue.js        draws the ambulance (built on first use): van, flashing light bar, ground wash; medics via traffic.js
     traffic.js       draws them: four instanced meshes, bones and four clothes colours per person in a texture
     blank.jpg        stand-in for unused ez-tree photos (vite.config.js alias)
   rider/
     physics.js       BoardSim. Sign conventions are defined at the top of this file.
-    buddy.js         a friend's riding brain: lead, pace, wait, yield, return to a fallen player, fall, chase, stop and think at a steep drop (no three.js; tested)
+    buddy.js         a friend's riding brain: lead, pace, wait, yield, return, fall, chase, ponder (no three.js; tested)
     friends.js       the two friends' boards, bodies and characters around buddy.js
     dims.js          board dimensions shared by physics and models
     board.js         board model + poseBoard(); rail guard and bumper colours
@@ -306,7 +301,7 @@ tests/
 tools/
   testsum.mjs                 the tests, a few lines out (failing files, names, first error)
   where.mjs                   count, spacing and first positions of a trail feature
-  battery_range.mjs           battery drain per mile and projected range of the autopilot over the real trail
+  battery_range.mjs           battery drain per mile and range of the autopilot over the trail
   shot.cjs                    one headless screenshot (software GL)
   shotset.cjs                 many screenshots with one Vite + browser of its own
   soundlevel.cjs              loudness, brightness, peaks and crackle of the mix (dev server running)
@@ -396,10 +391,10 @@ moment I get an extra bonk boost." `input.jump` is the button's held state and t
 jump: held on the ground it charges `sim.preload` (from `PRELOAD_TAP` 0.12 s, full at 0.6 s; the rider
 crouches, the board stays), a full charge
 makes the launch `PRELOAD_GAIN` 15% bigger. A release on plain ground is a hop; from 0.14 s before
-to 0.1 s after the wheel meets a rock or root a bonk (held through: a knock, harsher over 15 mph, a speed wobble glancing over 22: "Consequence" in `physics.js`; "I am also not having any issues with hitting rocks or logs when going over 20mph like we talked about"); at a kicker or drop lip it adds the hop, up to 0.12 s late. The stick past
+to 0.1 s after the wheel meets a rock or root a bonk (held through: a knock, harsher over 15 mph, a speed wobble over 18 mph (`physics.js`): "Spots like this over 18mph and not actually bonking these things should cause me to lose control.  Maybe not fall, but get squirrelly for sure."; before it "I am also not having any issues with hitting rocks or logs when going over 20mph like we talked about"); at a kicker or drop lip it adds the hop, up to 0.12 s late. The stick past
 `KICK_FWD` along the way of travel within `BOOST_WINDOW` 0.15 s of the release boosts a bonk
 (`input.kick`; Redwood sends 0). `UP_MAX` caps the jump's own lift; a loaded bonk lands with
-`LAND_READY` more tolerance. Pulling the stick back at touchdown sticks a hard landing (`LAND_PULL`). Landing crooked bails ("When i land at an angle i should bail. The faster i am going the less the angle needs to be"): air steering past the takeoff carve twists the nose; over `landAngle(speed)` is cause `sideways`. Details: `docs/features/controls.md`. Motor tests: `sim.obstacles = false`.
+`LAND_READY` more tolerance. Pulling the stick back at touchdown sticks a hard landing (`LAND_PULL`). Landing crooked bails ("When i land at an angle i should bail. The faster i am going the less the angle needs to be"): air steering past the takeoff carve twists the nose; over `landAngle(speed)` is cause `sideways`. Details: `docs/features/controls.md`.
 
 **Sign conventions live in one place**, the header of `physics.js`: heading =
 `(sin yaw, 0, cos yaw)`, increasing yaw turns *left* as seen from behind, board +X is the
@@ -430,8 +425,8 @@ three may reuse a program compiled for a different patch.
 **LOD cross-fade** uses one metric everywhere (horizontal distance from the camera to the object's
 base) and complementary dither, LOD0 into LOD1 as LOD1 into the impostor: `docs/rules.md`.
 
-**Plants never appear in a wave.** Each plant instance has a rank and its own draw range
-(half to all of its layer's), so the ground fills in as you approach; a single shared range made
+**Plants never appear in a wave.** Each plant instance has a rank and its own draw range,
+so the ground fills in as you approach; a single shared range made
 them sprout a few metres ahead, which the owner called disappointing.
 
 **Pop-in: never hard-cut what shows, and pick shadow casters by where their shadow falls**
@@ -491,7 +486,7 @@ Details: `docs/features/steep-drops.md`.
 
 ### Long steeps and rut sections
 (the owner: "The steeps you have are ok, but i was thinking of much longer steeps. Like 25 meter long steeps with ruts. Leave the ones you have though. That first one is a good intro one."; then "The long steep is not steep at all. It needs to be really steep and long. The ruts were nice. I would actually add those in some more places and we need to slow through them and they can rock your board sideways if you don't pick the right lines."; then "The rutty section looks good, but that is where if I go into the rut that should cause me to fall.") 36-52 m at 33-44 % (4 in z 0-31200); rut sections (13). `land.js`, `physics.js` "Ruts", `world/ruts.js`; tests `longsteep`, `ruts`.
-Must not break: pickers read place records, `smoothBase`, curvature only (not `ordinary()`, ground, landmarks), never move a short drop; rut physics only where `_g.r > 0`; under `RUT_SAFE` no kick, from 10.7 mph a wall climbed across a groove throws ("make 10mph be the limit before falling instead of 8mph"); followers ride ruts at `V_RUT`, friends never bail.
+Must not break: pickers read place records, `smoothBase`, curvature only (not `ordinary()`, ground, landmarks), never move a short drop; rut physics only where `_g.r > 0`; under `RUT_SAFE` no kick, from 10.7 mph a wall climbed across a groove throws ("make 10mph be the limit before falling instead of 8mph"); over 15 mph in a groove, a fall (`rutRide`; "you should not be able to ride in a rut over 15mph.  You will wobble and hit the side and fall for sure."); followers ride at `V_RUT`, friends never bail.
 Details: `docs/features/long-steeps.md`.
 
 ### Trail skills features
@@ -510,8 +505,8 @@ Must not break: distances to people are metres on the ground / of trail (`trailL
 Details: `docs/features/friends.md`.
 
 ### Voices
-Recorded speech, one mp3 sprite per speaker (decision above; the owner: "Rootbeer has a catch phrase. 'I am Rootbeer...Rootbeer Float. Get it?'", "All the hikers and what not should have their lines recorded"; the Trooper and the Mannequin swapped voices: "I feel the mannequin voice and the trooper voices are reversed"). `chatter.js`, `audio.js` `Sound.say`, `hud.say`, `tools/voices.mjs`, the `voices` skill; `tests/chatter.test.mjs`.
-Must not break: lines change in `tools/voices.mjs` (or `SHOUTS` / `LINES` in `passersby.js`), never by hand in `voices.json`; one speaker at a time, priorities and cooldowns keep it sparse (the grit must not be buried); a character without a `voices.json` entry is silent.
+Recorded speech, one mp3 sprite per speaker (decision above; the owner: "Rootbeer has a catch phrase. 'I am Rootbeer...Rootbeer Float. Get it?'", "All the hikers and what not should have their lines recorded"; the Trooper and the Mannequin swapped voices: "I feel the mannequin voice and the trooper voices are reversed"; "Rootbeer is also known for singing a song in the ruts.  I forget how it goes but it is something about the rut itself."). `chatter.js`, `audio.js` `Sound.say`, `hud.say`, `tools/voices.mjs`, the `voices` skill; `tests/chatter.test.mjs`.
+Must not break: lines change in `tools/voices.mjs` (or `SHOUTS` / `LINES` in `passersby.js`), never by hand in `voices.json`; one speaker at a time, priorities and cooldowns keep it sparse (the grit must not be buried); a character without a `voices.json` entry is silent; the rut song (`rutsong`) is only the PLAYER's Rootbeer, once per rut section (`RUT`), a fall cuts it off.
 Details: `docs/features/voices.md`; recording log `docs/voices.md`.
 
 ### Wildlife
@@ -521,7 +516,7 @@ Details: `docs/features/wildlife.md`.
 
 ### Pop-in
 (the owner: "there is too much pop in, especially from shadows. Thoughts on how to fix that? Maybe a little less foilage/flowers and trees?") `tools/popmeter.cjs`, `forest.js` (caster rule, LOD0/LOD1 fade), `trees.js` (`uFadeIn`, `uShadowCap`, `uEye`), `env.js` `shadowPlan`, `util.js` `castsInto`; `tests/shadowcast.test.mjs`.
-Must not break: casters are picked by where their shadow falls (up-sun), and enter beyond the end of the shadow-to-dapple fade; no hard LOD swap; the light stands far enough up-sun for every caster (`sunDistance`). No density was thinned for it.
+Must not break: casters are picked by where their shadow falls (up-sun), and enter beyond the end of the shadow-to-dapple fade; no hard LOD swap; the light stands far enough up-sun for every caster (`sunDistance`).
 Details: `docs/features/pop-in.md`.
 
 ### Title screen steps
@@ -540,11 +535,13 @@ Must not break: the picker never samples the ground (a run holds the tread throu
 Details: `docs/features/brush.md`.
 
 ### Slow areas: boulder gardens, trail splits, fords
-(the owner: "Need more areas to force a slowdown. Some stream crossings with large flat rocks to go over. Some sections with boulders to work around, etc. trail splits but each side is only half as wide.") Boulder gardens (a weaving corridor 1.1 m wide between solid boulders), splits (two 0.8 m paths round an island), fords (every stream: stepping slabs; rivers keep bridges). `world/slowplan.js`, `land.js` (`out.t`, the riffle), `physics.js` (`BOULDERS`, `slabAt`, `SLOW_CRASH`, `slowSpeed`, `laneOffset`), `groundcover.js`, `signs.js`; `tests/slowareas.test.mjs`.
+(the owner: "Need more areas to force a slowdown. Some stream crossings with large flat rocks to go over. Some sections with boulders to work around, etc. trail splits but each side is only half as wide.") Gardens (a corridor 1.1 m wide between boulders, walled both sides), splits (two 0.8 m paths round an island, 150 m+, balance beams on the right path, a boulder on each), fords (stepping slabs). `world/slowplan.js`, `skillplan.js` `splitBeams`, `land.js`, `physics.js`, `groundcover.js`, `signs.js`; `tests/slowareas.test.mjs`.
 Then: "For the stream crossing the rocks need to be closer together all the way across like you could actually ride over them. And I can drive full throttle into them and i just slow down, but i should crash if I don't go like 12mph or less through it is what I meant. They are areas that require slowdown, not force slowdown. Same for any other areas you added for slow down spots."
 Then: "the split is good, but that should not limit me to 12 mph.  it is not even rutty or anything.  it is just making me fall for no reason."
 Then: "again, the boulders are forcing me to slow down.  Just let me go through there.  The boulders will make me crash if I can't control myself"
-Must not break: nothing in them drags; over `SLOW_CRASH` (14 mph; sign says 12) in a ford only (a split or garden is no limit; boulders are solid) is a fall ('rock'), never for friends (`slowFalls`); a ford's slabs overlap bank to bank (wheel dry); pickers read records only (like brush); `out.d` stays the true offset, `out.t` is tread distance; anything that puts a body on the trail goes through `trailLane` (centre line is a boulder or an island there); followers' left path is `pick` +1 (tested by riding).
+Then: "and add more trail splits and have one side have a skills obsticle like this.   again, i can go as fast as I can control, don't force me to go slow through those.  And make the split last WAY longer."
+Then: "put a boulder or two in the middle of splits to make it harder. Put more boulders to the sides of the boulder sections so you can't just go around them. This is coming along nice!"
+Must not break: nothing drags; over `SLOW_CRASH` (14 mph) in a ford only is a fall ('rock'), never for friends; boulders are solid; slabs overlap bank to bank; pickers read records only; `out.d` true offset, `out.t` tread distance; bodies on the trail go through `trailLane`; pick +1 (the left, tested by riding) is everyone's default and plain, beams on `SKILLS_PICK`; no friend on a beam.
 Details: `docs/features/slowareas.md`.
 
 ### The ambulance

@@ -713,3 +713,99 @@ test('pushback with nobody near enough to say it is not used up', () => {
   ch.event({ type: 'pushback' });
   assert.equal(run(ch, 6).filter((l) => l.event === 'pushback').length, 1);
 });
+
+// --- Rootbeer's rut song (the owner: "Rootbeer is also known for singing a song in the ruts.  I forget how it goes but it is something about the rut itself.")
+const SONG_TEXT = "Rut, rut, rutting down the trail! I'm in a rut and I love it! Rootbeer, Rootbeer Float, in the rut!";
+function songBank() {
+  const b = bank();
+  b.rootbeer.rutsong = [{ t: 70, d: 9, text: SONG_TEXT }];
+  return b;
+}
+const songs = (said) => said.filter((l) => l.event === 'rutsong');
+const rutting = (over = {}) => riding({ player: 'rootbeer', friends: ['', ''], speed: 3, inRut: true, ...over });
+
+test('the rut song is recorded for Rootbeer only, after the catch phrase', async () => {
+  const voices = JSON.parse(readFileSync(new URL('../public/assets/voices/voices.json', import.meta.url), 'utf8'));
+  const { SONGS } = await import('../tools/voices.mjs');
+  assert.deepEqual(Object.keys(SONGS), ['rootbeer']);
+  assert.ok(SIGNATURE_EVENTS.includes('rutsong') && !EVENTS.includes('rutsong'));
+  const list = voices.rootbeer.lines.rutsong;
+  assert.equal(list.length, 1);
+  assert.equal(list[0].text, SONGS.rootbeer.line);
+  assert.ok(list[0].d > 4 && list[0].d < 12, `d ${list[0].d}`);
+  assert.ok(list[0].t >= voices.rootbeer.lines.catchphrase[0].t + voices.rootbeer.lines.catchphrase[0].d, 'appended: no earlier line moved');
+  for (const [id, v] of Object.entries(voices)) if (id !== 'rootbeer') assert.ok(!v.lines.rutsong, `${id} does not sing`);
+});
+
+test('Rootbeer sings once per rut section, with the lyrics as the subtitle', () => {
+  const ch = new Chatter(songBank(), 3);
+  ch.event({ type: 'start' });
+  run(ch, 12, rutting({ inRut: false })); // the friends-less start line is long over
+  const first = songs(run(ch, 40, rutting()));
+  assert.equal(first.length, 1, 'once while he stays in the ruts');
+  assert.equal(first[0].who, 'player');
+  assert.equal(first[0].character, 'rootbeer');
+  assert.equal(first[0].text, SONG_TEXT);
+  // leaves the ruts for a short while and is back (the same section, a bump out of the grooves): silent
+  run(ch, 5, rutting({ inRut: false }));
+  assert.equal(songs(run(ch, 40, rutting())).length, 0, 'not twice in one section');
+  // a long way on, another section: sings again (after its cooldown)
+  run(ch, 70, rutting({ inRut: false }));
+  assert.equal(songs(run(ch, 40, rutting())).length, 1, 'once in the next section');
+});
+
+test('only Rootbeer, and only the player, sings; not while down, not over another speaker, higher lines win', () => {
+  // another character in the ruts: silence (nothing in their bank), and a Rootbeer friend does not sing
+  const b = songBank();
+  const ch = new Chatter(b, 4);
+  ch.event({ type: 'start' });
+  assert.equal(songs(run(ch, 60, rutting({ player: 'michelle', friends: ['rootbeer', ''], dist: [5, 9] }))).length, 0);
+  const c2 = new Chatter(b, 4);
+  c2.event({ type: 'start' });
+  assert.equal(songs(run(c2, 60, rutting({ crashed: true }))).length, 0, 'not while down');
+  assert.equal(songs(run(c2, 20, rutting())).length, 1, 'then in the ruts and up');
+  // a bank without the line (the sprite not decoded, or a take that failed): silent
+  const c3 = new Chatter(bank(), 4);
+  assert.equal(songs(run(c3, 30, rutting())).length, 0);
+});
+
+test('the rut song gives way: it waits for another speaker, a fall drops it, a fall mid-song cuts it', () => {
+  const friends = ['trooper', 'gent'];
+  const state = (inRut) => rutting({ friends, inRut });
+  // a friend is mid-line as the wheel enters the ruts: the song waits for the quiet after it
+  const ch = new Chatter(songBank(), 5);
+  ch.event({ type: 'start' }); // (a friend's hello at about 2.5 s)
+  const said = [];
+  while (!said.length && ch.now < 10) run(ch, DT, state(false), said);
+  assert.equal(said[0].event, 'start', 'a friend is talking');
+  const hello = said[0].at + said[0].d;
+  run(ch, 0.3, state(true), said);
+  assert.equal(songs(said).length, 0, 'not over the friend');
+  run(ch, 30, state(true), said);
+  assert.equal(songs(said).length, 1, 'sung once he is done');
+  assert.ok(songs(said)[0].at >= hello + 7 - 0.1, `waited for the quiet: ${songs(said)[0].at} after ${hello}`);
+  for (let i = 1; i < said.length; i++) assert.ok(said[i].at >= said[i - 1].at + said[i - 1].d, `${said[i].event} over ${said[i - 1].event}`);
+  // a fall while it waits drops it
+  const c2 = new Chatter(songBank(), 6);
+  c2.event({ type: 'start' });
+  const s2 = [];
+  while (!s2.length && c2.now < 10) run(c2, DT, state(false), s2);
+  run(c2, 0.3, state(true), s2);
+  assert.ok(c2.queue.some((q) => q.event === 'rutsong'), 'waiting for the quiet');
+  c2.event({ type: 'crash', who: 'player', cause: 'rut' });
+  assert.ok(!c2.queue.some((q) => q.event === 'rutsong'), 'dropped by the fall');
+  // a fall two seconds into the song: it is cut off, and his ouch is not held behind it
+  const c3 = new Chatter(songBank(), 7);
+  c3.event({ type: 'start' });
+  const s3 = [];
+  run(c3, 12, rutting({ inRut: false }), s3);
+  while (!songs(s3).length && c3.now < 40) run(c3, DT, rutting(), s3);
+  assert.equal(songs(s3).length, 1);
+  run(c3, 2, rutting(), s3);
+  const fell = c3.now;
+  c3.event({ type: 'crash', who: 'player', cause: 'rut' });
+  assert.equal(c3.songCut, true, 'main.js is told to stop the sound');
+  run(c3, 4, rutting({ crashed: true }), s3);
+  const ouch = s3.find((l) => l.event === 'ouch' && l.at >= fell);
+  assert.ok(ouch && ouch.at < fell + 0.2, 'ouch at once, not after the 9 s song');
+});

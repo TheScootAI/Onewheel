@@ -79,7 +79,7 @@ const TUT_TEXT = {
   // (the speed they ask for, not "SLOW": over it is a fall, physics.js SLOW_CRASH)
   ford: ['FORD', '12 MPH MAX', 'STEP STONES \u00b7 WATER'],
   boulders: ['BOULDERS', 'WEAVE THROUGH', 'ROCKS ARE SOLID'],
-  split: ['SPLIT', 'PICK A SIDE', 'TWO NARROW PATHS'],
+  split: ['SPLIT', 'PICK A SIDE', 'BEAMS ON THE RIGHT'], // (slowplan.js SKILLS_PICK: every split's balance beams are on the rider's right)
 };
 const BROWN = '#633f20';
 const WHITE = '#f4f1e8';

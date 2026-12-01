@@ -153,6 +153,14 @@ they stood 3.7 m off the centre line, an optional side line, and were easy to mi
   +1.9k, a drop +4 and +2.4k, a log ride +4 and +2.0k, a wave +4 and +4.3k; its sign +3 or 4 calls
   and under 60 triangles. Nothing when none is within 230 m. `surfaceHeight` now asks for a
   feature on every call (a slot lookup and a comparison, 0.07 microseconds).
+- **A split's balance beams** (2026-12-01; the owner: "have one side have a skills obsticle like this", with
+  a photo of a brick-capped timber skinny): kinds 'beam' (11 m) and 'beamShort' (7.5 m) in `SPECS`, 0.5 m
+  wide, 0.25 to 0.3 m up, laid by `splitBeams` on the right-hand path of every split that has room (27 on 10
+  of the 11 splits in z 0 to 31200), not in `trailSkills` or `SKILL_KINDS`. Every surface, physics and drawing
+  path above serves them (`skillSurface` asks `beamNear` after the slot's feature; `skills.js` `buildBeam`:
+  a pale deck between two courses of brick-red pavers, dark fascia, posts; no pegs: the path is 0.8 m wide).
+  Ridden at 8 and 12 m/s on the line, beside it 0.4 m off, and off it partway: `tests/skills.test.mjs`.
+  Where and how: `docs/features/slowareas.md`, "Trail splits". Since the splits went long: 22 features (23).
 - Tests of "the side is a wall" must look at how tall the side is THERE (a wave's troughs and a
   ramp's lower half are kerbs); a test must not ask for a least landing impact. Lessons from
   building it (history): `docs/lessons.md`, "Trail skills features".

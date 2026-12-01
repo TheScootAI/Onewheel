@@ -481,3 +481,30 @@ mph (all of Redwood, whose top pick is 20) there is still never a speed wobble: 
 CLAUDE.md's Jumping line before the owner's quote went in (kept verbatim):
 
 to 0.1 s after the wheel meets a rock or root a bonk (held through: a knock, harsher over 15 mph, a speed wobble glancing over 22: "Consequence" in `physics.js`); at a kicker or drop lip it adds the hop, up to 0.12 s late. The stick past
+
+## 2026-12-01: any unprepared hit over 18 mph is a squirrelly wobble
+
+The owner sent a screenshot of the trail with two plain 15 to 25 cm rocks on the tread and said: "Spots like
+this over 18mph and not actually bonking these things should cause me to lose control.  Maybe not fall, but
+get squirrelly for sure."
+
+What changed (`physics.js` `_meet` / `_wobble`; the ruts part is untouched):
+- Gate: `SW_START_V` 18 mph (= `SW_SAVE_V`), on the speed as the wheel met it (before the knock's scrub). `V_PUSHBACK` keeps only the beep.
+- Any unprepared hit of a rock of `SW_MIN_H` 0.10 m or taller (rocks are 9 to 18 cm) or any root mat (`SW_MIN_ROOT` 0.06 m; roots are 6 to 10 cm) starts one; `SW_SIDE` is gone. There are no logs among `trailObstacles`. A dead-centre hit is `SW_CENTRE` 0.7 of the size, the edge 1.2 (by `offFrac`), then the old scaling by height and speed.
+- Size: `SW_A0` 0.26 (range 0.17 to 0.34), `SW_SHOW` 0.2 to 0.4: 5 to 8 degrees of roll at the start, about 14 at the throw (`SW_CRASH` 0.6 unchanged).
+- Timing: it swings at its starting size for `SW_HOLD` 0.45 s whatever the rider does (the knock's own scrub would otherwise save every centre hit at once: a 20 mph hit loses a quarter of its speed), then `swSaved` is decided: slower than 18 mph (the scrub often does it) or the lean at or under `SW_EASE` saves it and it dies in about 0.5 s (gone in about a second); otherwise it grows (`SW_GROW` 0.95 to 0.7) and throws the rider ('wobble') 1.2 to 2.3 s after the hit.
+- `SW_EASE` 0.3 to 0.92: only a rider holding the stick (nearly) full carries on to a fall. The autopilot leans at most 0.85 and Redwood at most 0.9, so neither falls to it; the old 0.3 made a cruising rider whose lean climbs back after the scrub fall about half the time.
+- Friends: `wobbleFalls` false, never.
+
+Measured (autopilot holding a speed, z 0 to 31200, `sim.obstacles` on, `/tmp` script on `tests/helpers.mjs`):
+
+| mph | before wobbles / falls a km | after wobbles / falls a km | peak shown roll after |
+| --- | --- | --- | --- |
+| 17 | 0 / 0 | 0 / 0 | 1.1 deg (the knock) |
+| 19 | 0 / 0 | 4.7 / 0 | 6.9 deg |
+| 22 | 0 / 0 | 8.3 / 0 | 7.8 deg |
+| 25 | 0.83 / 0.77 | 8.0 / 0 | 7.8 deg |
+| Redwood 20 | 0 / 0 | 12.9 / 0 | 6.5 deg |
+
+The held-full-stick rider (tests): falls 1.2 to 2.3 s after the hit; shown roll under 15 degrees at the throw.
+Pinned by `tests/jump.test.mjs` ("the speed wobble starts over 18 mph", "the wobble is only a little"). Not felt on a phone.

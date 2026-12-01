@@ -204,9 +204,10 @@ test('ruts: two or three grooves, a third of a metre wide and 10 to 18 cm deep, 
 });
 
 /** Ride down a long steep: `speed` up to the lip, then `lean` (null: keep holding `speed`). */
-function send(d, speed, { lean = null, hop = false, q = null } = {}) {
+function send(d, speed, { lean = null, hop = false, q = null, rutFalls = true } = {}) {
   const sim = new BoardSim([], trailAhead(d.s, -45));
   sim.obstacles = false;
+  sim.rutFalls = rutFalls;
   const r = { sim, air: 0, impact: 0, vBottom: 0, off: 0, face: 0, inRut: 0, faceFrom: trailAhead(d.s, 14), stopAt: null }; // (a wheel let go at the lip may drift across the shallow tops of the ruts before one takes it)
   let pressed = null;
   sim.onLand = (impact) => {
@@ -247,6 +248,7 @@ function steerAt(sim, d, q) {
 test('braked, it is ridden to the bottom at 3 to 6 m/s with the wheel on the ground; let go, it runs away; down a rut too', () => {
   const bottoms = { 3: [], 6: [], 9: [] };
   const stops = [];
+  let runaway = 0; // (coasting runs that the ruts threw: the owner, "you should not be able to ride in a rut over 15mph")
   for (const d of longs) {
     for (const speed of [3, 6]) {
       const r = send(d, speed);
@@ -255,8 +257,13 @@ test('braked, it is ridden to the bottom at 3 to 6 m/s with the wheel on the gro
       assert.ok(Math.abs(r.vBottom - speed) < 0.6, `long steep at ${d.s}: held ${speed} m/s, ${r.vBottom.toFixed(1)} at the bottom`);
     }
     for (const speed of [3, 6, 9]) {
-      const r = send(d, speed, { lean: 0 }); // rolled in, then hands off: the slope and the drag decide
+      // rolled in, then hands off: the slope and the drag decide. (Measured with `rutFalls` off: a board running away
+      // down the ruts past 15 mph throws its rider, physics.js RUT_RIDE_V, which is checked just below.)
+      const r = send(d, speed, { lean: 0, rutFalls: false });
       assert.equal(r.sim.crashed, false, `long steep at ${d.s}, coasting from ${speed}: ${r.sim.crashCause}`);
+      const real = send(d, speed, { lean: 0 });
+      assert.ok(!real.sim.crashed || real.sim.crashCause === 'rut', `long steep at ${d.s}, coasting from ${speed}: ${real.sim.crashCause}`);
+      if (real.sim.crashed) runaway++;
       assert.ok(r.off < 0.05, `long steep at ${d.s}, coasting from ${speed}: in the air`);
       bottoms[speed].push(r.vBottom);
     }
@@ -275,7 +282,8 @@ test('braked, it is ridden to the bottom at 3 to 6 m/s with the wheel on the gro
   // let go at walking pace, it is past 16 mph by the bottom and never under the nosedive speed (no lean, no nosedive)
   for (const v of bottoms[3]) assert.ok(v > 7.2 && v < noseSpeed(-0.4), `coasting from 3 m/s: ${v.toFixed(1)} at the bottom`);
   for (const v of bottoms[9]) assert.ok(v > 7.5, `coasting from 9 m/s: ${v.toFixed(1)} at the bottom`);
-  console.log(`  coasting from the lip, at the bottom: from 3 m/s ${span(bottoms[3])}, from 6 ${span(bottoms[6])}, from 9 ${span(bottoms[9])} m/s; full brake from 6 m/s stops ${span(stops)} m down`);
+  assert.ok(runaway >= longs.length * 3 * 0.8, `coasting down the ruts past 15 mph threw only ${runaway} of ${longs.length * 3}`);
+  console.log(`  thrown by the ruts coasting ${runaway} of ${longs.length * 3}; coasting from the lip, at the bottom: from 3 m/s ${span(bottoms[3])}, from 6 ${span(bottoms[6])}, from 9 ${span(bottoms[9])} m/s; full brake from 6 m/s stops ${span(stops)} m down`);
 });
 
 test('at speed: a hop off the lip lands on the face, and leaning hard down it runs into pushback, a nosedive or the ruts', () => {

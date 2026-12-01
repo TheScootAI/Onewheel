@@ -405,7 +405,7 @@ export async function loadProps(base, loader) {
 const PROP_KINDS = {
   fern: { meshes: ['fern_a', 'fern_b', 'fern_c', 'fern_d'], reach: [0.8, 56], cap: 1600, plant: true },
   grass3d: { meshes: ['grass_a', 'grass_b', 'grass_c', 'grass_d', 'grass_e'], reach: [0.5, 34], cap: 1500, plant: true },
-  rock: { meshes: ['rock_a', 'rock_b', 'rock_c', 'rock_d', 'rock_e', 'rock_f'], reach: [1.5, 110], cap: 420, shadow: true },
+  rock: { meshes: ['rock_a', 'rock_b', 'rock_c', 'rock_d', 'rock_e', 'rock_f'], reach: [1.5, 110], cap: 1000, shadow: true }, // (420 until a boulder garden's flanks: up to 240 boulders in one, slowplan.js)
   stump: { meshes: ['stump_a', 'stump_b'], reach: [1.5, 110], cap: 80, shadow: true },
   log: { meshes: ['log_a'], reach: [1.5, 110], cap: 160, shadow: true },
   branch: { meshes: ['branch_a', 'branch_b', 'branch_c'], reach: [0.7, 50], cap: 500 },

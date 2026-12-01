@@ -4,7 +4,7 @@
 // Every section in the first 65 km is checked, not the first.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BoardSim, RUT_BAIL, RUT_CROSS_CLIMB, RUT_CROSS_SIN, RUT_CROSS_V, RUT_HARD, RUT_KICK_MIN, RUT_SAFE, V_RUT, rutSpeed, trailSpeed } from '../src/rider/physics.js';
+import { BoardSim, RUT_BAIL, RUT_CROSS_CLIMB, RUT_CROSS_SIN, RUT_CROSS_V, RUT_HARD, RUT_KICK_MIN, RUT_RIDE_V, RUT_SAFE, V_RUT, rutSpeed, trailSpeed } from '../src/rider/physics.js';
 import { Buddy } from '../src/rider/buddy.js';
 import { redwoodThrottle } from '../src/controls.js';
 import {
@@ -285,7 +285,7 @@ test('riding switch mirrors it, either way across, and the verdict does not hang
   }
 });
 
-test('a wheel left in its groove follows it, even fast: a crossing\'s X may rock it, nothing throws it', () => {
+test('a wheel left in its groove follows it at 6 m/s (13 mph; over 15 mph a groove throws: RUT_RIDE_V): a crossing\'s X may rock it, nothing throws it', () => {
   for (const d of secs) {
     for (const g of d.ruts.filter((r) => r.f[0] < 0 && r.f[2] > d.len)) {
       // ridden down the groove from its start at 6 m/s, nobody steering: no kick worth the name
@@ -310,8 +310,69 @@ test('a wheel left in its groove follows it, even fast: a crossing\'s X may rock
   }
 });
 
-test('followers slow to V_RUT through every section and ride it without a kick; at 25 mph down the middle they are rocked, not thrown', () => {
-  let rocked = 0;
+// (the owner: "you should not be able to ride in a rut over 15mph.  You will wobble and hit the side and fall for sure.")
+const ease = (a, b, x) => {
+  const k = Math.max(0, Math.min(1, (x - a) / (b - a)));
+  return k * k * (3 - 2 * k);
+};
+/** Where across the tread a section's groove runs, t m in (land.js secRutC). */
+const grooveC = (r, t) => r.c0 + (r.c1 - r.c0) * ease(r.ta, r.tb, t) + r.w * Math.sin((t * Math.PI * 2) / r.lam + r.ph);
+/** A rider who rides groove g of section d on purpose (steering along it) at v m/s: whether it fell, how soon, how hard it wobbled. */
+function inGroove(d, g, v, { dt = DT, sim = null, sw = 1 } = {}) {
+  sim = sim || new BoardSim([], d.s);
+  sim.obstacles = false;
+  const p = at(d, 1.5, grooveC(g, 1.5));
+  const p2 = at(d, 2, grooveC(g, 2));
+  sim.x = p.x;
+  sim.z = p.z;
+  sim.y = sim.fy = sim.groundY = p.y;
+  sim.yaw = sim.moveYaw = Math.atan2(p2.x - p.x, p2.z - p.z) + (sw < 0 ? Math.PI : 0);
+  sim.v = v * sw;
+  sim.travelSign = sw;
+  sim.measureGrade();
+  const nt = {};
+  const r = { sim, t: 0, roll: 0, ride: 0, wobbles: 0 };
+  sim.onRutWobble = () => r.wobbles++;
+  while (sim.z < d.end - 2 && !sim.crashed && r.t < 6) {
+    nearestTrail(sim.x, sim.z, nt);
+    const tt = trailLength(d.s, nt.s) + 2.5;
+    const a = at(d, tt, grooveC(g, tt));
+    const ang = Math.atan2(a.x - sim.x, a.z - sim.z) - (sim.yaw + (sw < 0 ? Math.PI : 0));
+    sim.step(dt, { thr: cruise(v * sw)(sim), steer: Math.max(-1, Math.min(1, -Math.atan2(Math.sin(ang), Math.cos(ang)) * 2.6)), jump: false });
+    r.t += dt;
+    r.roll = Math.max(r.roll, Math.abs(sim.wobbleRoll));
+    r.ride = Math.max(r.ride, sim.rutRide);
+  }
+  return r;
+}
+
+test('riding IN a groove: 14.5 mph is safe however long; over 15 mph it wobbles and throws the rider within 3 s, every groove of every section, either way, at 60 Hz too; a friend never falls', () => {
+  assert.ok(Math.abs(RUT_RIDE_V - 15 * MPH) < 1e-9, 'RUT_RIDE_V is 15 mph');
+  const rows = [];
+  let n = 0;
+  for (const d of secs) {
+    for (const g of d.ruts.filter((r) => r.f[0] < 0 && r.f[2] > d.len)) {
+      n++;
+      const slow = inGroove(d, g, 6.5);
+      assert.equal(slow.sim.crashed, false, `rut section at ${d.s}: in a groove at 6.5 m/s (14.5 mph), ${slow.sim.crashCause}`);
+      assert.equal(slow.ride, 0, `rut section at ${d.s}: in a groove at 14.5 mph the wobble began`);
+      for (const [v, o] of [[7.4, {}], [9, {}], [9, { sw: -1 }], [9, { dt: 1 / 60 }]]) {
+        const r = inGroove(d, g, v, o);
+        assert.ok(r.sim.crashed && r.sim.crashCause === 'rut' && r.sim.rutGroove, `rut section at ${d.s}: in a groove at ${v} m/s ${JSON.stringify(o)}: ${r.sim.crashed ? r.sim.crashCause : 'rode it out'}`);
+        assert.ok(r.t < 3, `rut section at ${d.s}: in a groove at ${v} m/s it took ${r.t.toFixed(2)} s to fall`);
+        assert.ok(r.wobbles >= 2 && r.roll > 0.5 * DEG && r.roll < 5 * DEG, `rut section at ${d.s}, ${v} m/s: ${r.wobbles} rocks, ${(r.roll / DEG).toFixed(1)} deg (a little wobble)`);
+        if (!o.sw && !o.dt) rows.push(r.t);
+      }
+      const b = inGroove(d, g, 9, { sim: new Buddy(0).sim });
+      assert.equal(b.sim.crashed, false, `a friend fell in a groove at 9 m/s at ${d.s}`);
+    }
+  }
+  rows.sort((a, b) => a - b);
+  console.log(`  in a groove (${n} grooves): 14.5 mph none fell; over 15 mph fell after ${rows[0].toFixed(2)} to ${rows.at(-1).toFixed(2)} s`);
+});
+
+test('followers slow to V_RUT through every section and ride it without a kick; at 25 mph down the middle the ruts throw the rider', () => {
+  let thrown = 0;
   for (const d of secs) {
     assert.equal(rutAhead(d.s - 20), d);
     assert.ok(Math.abs(rutSpeed(trailAhead(d.s, d.len / 2)) - V_RUT) < 1e-9);
@@ -327,12 +388,17 @@ test('followers slow to V_RUT through every section and ride it without a kick; 
         nearestTrail(sim.x, sim.z, nt);
         sim.step(DT, { thr: cruise(capped ? Math.min(target, trailSpeed(nt.s)) : target)(sim), steer: autopilotSteer(sim), jump: false });
       }
-      assert.equal(sim.crashed, false, `rut section at ${d.s}, autopilot at ${target} m/s${capped ? ' (slowing for it)' : ''}: ${sim.crashCause}`);
-      if (capped) assert.ok(max < RUT_KICK_MIN, `rut section at ${d.s}: the autopilot slowing for it was kicked ${max.toFixed(3)}`);
-      else if (max > 0) rocked++;
+      if (capped) {
+        assert.equal(sim.crashed, false, `rut section at ${d.s}, autopilot slowing for it: ${sim.crashCause}`);
+        assert.ok(max < RUT_KICK_MIN, `rut section at ${d.s}: the autopilot slowing for it was kicked ${max.toFixed(3)}`);
+      } else {
+        // (it was rocked, never thrown, until the owner: "you should not be able to ride in a rut over 15mph.  You will wobble and hit the side and fall for sure.")
+        assert.ok(!sim.crashed || sim.crashCause === 'rut', `rut section at ${d.s}, 25 mph: ${sim.crashCause}`);
+        if (sim.crashed) thrown++;
+      }
     }
   }
-  assert.ok(rocked > secs.length / 3, `straight down the middle at 25 mph only ${rocked} of ${secs.length} sections rocked the board`);
+  assert.equal(thrown, secs.length, `straight down the middle at 25 mph only ${thrown} of ${secs.length} sections threw the rider`);
 });
 
 test('sloppy riders: weaving through at 25 mph some bail, at 7 mph none; Redwood at 10 mph is comfortable holding or changing lines, changing lines at 20 is a fall', () => {
@@ -379,6 +445,7 @@ test('sloppy riders: weaving through at 25 mph some bail, at 7 mph none; Redwood
   assert.ok(r10 <= 1, `Redwood at 10 mph changing lines: ${r10} of ${secs.length} thrown (10 mph is the limit before falling)`);
   assert.ok(r20 > secs.length / 2, `Redwood at 20 mph changing lines: only ${r20} of ${secs.length} thrown`);
   assert.equal(h10, 0, `Redwood at 10 mph holding a line: ${h10} bailed`);
+  assert.ok(h20 >= secs.length * 0.9, `Redwood at 20 mph holding a line: only ${h20} of ${secs.length} thrown (over 15 mph in a groove is a fall)`);
   console.log(`  weaving: 7 mph ${slow}, 25 mph ${fast} of ${secs.length} bailed; Redwood changing lines: 10 mph ${r10}, 20 mph ${r20}; holding a line: 10 mph ${h10}, 20 mph ${h20}`);
 });
 
