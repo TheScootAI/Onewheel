@@ -60,7 +60,13 @@ export const EVENTS = ['otherFall', 'otherWater', 'selfFall', 'otherBonk', 'othe
 //     HEAR_DIST and not lying down, like every friend's line.
 // It is chat (P_CHAT): it waits for a quiet moment, anything higher drops it, and one that could not be said
 // is tried again CATCH.retry s later.
-export const SIGNATURE_EVENTS = ['catchphrase'];
+export const SIGNATURE_EVENTS = ['catchphrase', 'rutsong'];
+// --- Rootbeer's rut song (the owner: "Rootbeer is also known for singing a song in the ruts.  I forget how it
+// goes but it is something about the rut itself."). As the PLAYER's character only (a friend never sings it),
+// once per rut section: s.inRut (physics `sim.inRuts`: the wheel is in a section's grooves) starts it, the
+// quiet it needs is P_CHAT's, anything higher (a fall, a shout) drops it, and it is armed again only after
+// RUT.rearm s out of the ruts. Not while down. The line's text is the lyrics and is shown as the subtitle.
+export const RUT = { rearm: 15, wait: 6 };
 export const CATCH = { go: 2, first: [4, 7], againPlayer: [360, 600], friendFirst: [20, 40], againFriend: [300, 480], catchUp: 15, retry: 10, wait: 8 };
 
 const P_DROP = 1.5; // above the chat, below a trick: a bonk or big air is commented on first
@@ -84,7 +90,7 @@ const P_SELF_FALL = 0.45; // a fallen friend comments on it themselves...
 const P_NOBODY = 0.2; // ... or nobody does
 const P_NEAR = 0.4; // a friend whoops at the player's near miss ...
 const NEAR_COOL = 40; // ... at most once in this many seconds (the whoo's own cooldown is shared too)
-const COOLDOWN = { ranger: 20, karen: 12, hup: 5, otherBonk: 8, whoo: 5, otherAir: 10, passed: 30, chase: 25, slowpoke: 40, pushback: 10, start: 0, ouch: 0, selfFall: 0, otherFall: 0, otherWater: 0, dropWait: 3.5, dropGo: 4, dropCheer: 15, catchphrase: 90 };
+const COOLDOWN = { ranger: 20, karen: 12, hup: 5, otherBonk: 8, whoo: 5, otherAir: 10, passed: 30, chase: 25, slowpoke: 40, pushback: 10, start: 0, ouch: 0, selfFall: 0, otherFall: 0, otherWater: 0, dropWait: 3.5, dropGo: 4, dropCheer: 15, catchphrase: 90, rutsong: 60 };
 
 export class Chatter {
   /**
@@ -109,6 +115,10 @@ export class Chatter {
     this.rideTime = 0; // s of riding this ride (not menu, not paused)
     this.moved = false; // the player has got going this ride
     this.catch = new Map(); // 'who:character' -> { due } (s of rideTime)
+    this.rutArmed = true; // the rut song may be sung (once per rut section: re-armed after RUT.rearm s out of the ruts)
+    this.rutOut = 0; // s since the wheel was last in ruts
+    this.songUntil = 0; // the rut song is being sung until this time
+    this.songCut = false; // a fall cut it off: main.js stops the sound and clears this
     this.pushbackArmed = true; // the friends mind the pushback once a ride, and once more after each fall of the player's
   }
 
@@ -126,7 +136,16 @@ export class Chatter {
     const t = this.now;
     switch (ev.type) {
       case 'crash': {
-        if (ev.who === 'player') this.pushbackArmed = true;
+        if (ev.who === 'player') {
+          this.pushbackArmed = true;
+          // a fall cuts the rut song off (the ouch must not wait behind a 9 s line); main.js stops the sound
+          if (this.now < this.songUntil) {
+            this.songUntil = 0;
+            this.busyUntil = this.now;
+            this.quietFrom = -Infinity;
+            this.songCut = true;
+          }
+        }
         const water = ev.cause === 'water';
         const prio = water ? P_WATER : P_FALL;
         this._drop(P_TRICK + 1); // whatever trick was about to be cheered no longer happened
@@ -192,7 +211,7 @@ export class Chatter {
    * @param s { riding, player: character id, friends: [id or ''] per slot, dist: [m] per slot, down: [bool] per slot,
    *   ponder: [bool] per slot (standing at the lip of a steep drop; optional),
    *   speed: the player's m/s, crashed: the player is down, gap: [m ahead of the player along the trail] per slot
-   *   (the last three for the catch phrase; optional) }
+   *   (the last three for the catch phrase; optional), inRut: the player's wheel is in ruts (the rut song; optional) }
    * @returns { character, event, variant, who, t, d, text } or null
    */
   update(dt, s) {
@@ -205,6 +224,7 @@ export class Chatter {
     const now = this.now;
     this.rideTime += dt;
     this._catchphrase(s);
+    this._rutsong(s, dt);
     this.queue = this.queue.filter((q) => q.until >= now);
     if (now < this.busyUntil) return null;
     for (let i = 0; i < this.queue.length; i++) {
@@ -231,6 +251,10 @@ export class Chatter {
       this.said.set(q.event, now);
       if (q.tag) this.said.set(q.tag, now);
       if (q.event === 'pushback') this.pushbackArmed = false;
+      if (q.event === 'rutsong') {
+        this.rutArmed = false;
+        this.songUntil = now + d;
+      }
       this.busyUntil = now + d + 0.25;
       if (verbal) this.quietFrom = now + d;
       if (q.again) this._add({ ...q, at: now + d + q.again, until: now + d + q.again + 2.5, again: 0 });
@@ -245,6 +269,19 @@ export class Chatter {
       return { character, event: q.event, variant, who, t: +line.t || 0, d, text: verbal ? line.text || '' : '' };
     }
     return null;
+  }
+
+  /** Rootbeer, the player, is in a rut section's grooves and has not sung there yet: queue the song (see RUT). */
+  _rutsong(s, dt) {
+    if (s.inRut) this.rutOut = 0;
+    else {
+      this.rutOut += dt;
+      if (this.rutOut > RUT.rearm) this.rutArmed = true;
+    }
+    const c = s.player;
+    const has = !!(c && this.bank[c] && Array.isArray(this.bank[c].rutsong) && this.bank[c].rutsong.length);
+    if (!has || !s.inRut || !this.rutArmed || s.crashed || this.queue.some((q) => q.event === 'rutsong')) return;
+    this._add({ at: this.now, until: this.now + RUT.wait, prio: P_CHAT, speaker: 'player', event: 'rutsong' });
   }
 
   /** Schedule the catch phrase for whoever on this ride has one (see CATCH). */
@@ -343,7 +380,7 @@ export class Chatter {
     const list = character && this.bank[character] && this.bank[character][event];
     if (!Array.isArray(list) || !list.length) return false;
     // the player's own character only makes noises, and says its catch phrase (not while down)
-    if (who === 'player') return NONVERBAL.has(event) || (event === 'catchphrase' && !s.crashed);
+    if (who === 'player') return NONVERBAL.has(event) || ((event === 'catchphrase' || event === 'rutsong') && !s.crashed);
     if (!((s.dist && s.dist[who]) <= HEAR_DIST)) return false;
     if (event === 'dropWait' && !(s.ponder && s.ponder[who])) return false; // only while still standing at the lip
     return event === 'ouch' || event === 'selfFall' || !(s.down && s.down[who]);

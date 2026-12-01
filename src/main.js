@@ -573,6 +573,11 @@ async function boot() {
     chase.shake = 0.12;
     sound.crash(Math.abs(v));
     chatter.event({ type: 'crash', who: 'player', cause });
+    if (chatter.songCut) {
+      chatter.songCut = false; // (the rut song stops mid-line; the subtitle goes with it)
+      sound.stopSong();
+      hud.sayUntil = 0;
+    }
     respawnTimer = MAX_DOWN_TIME;
     // health (health.js): this fall's damage, once per crash, the player's only, while riding and before any ambulance
     let out = false;
@@ -646,7 +651,7 @@ async function boot() {
   };
 
   // --- voices: what chatter.js hears about, and playing what it decides
-  const chatState = { riding: false, player: '', friends: ['', ''], dist: [Infinity, Infinity], down: [false, false], ponder: [false, false], speed: 0, crashed: false, gap: [0, 0] };
+  const chatState = { riding: false, player: '', friends: ['', ''], dist: [Infinity, Infinity], down: [false, false], ponder: [false, false], speed: 0, crashed: false, gap: [0, 0], inRut: false };
   const said = [{ state: 'lead', chased: false, ponder: '' }, { state: 'lead', chased: false, ponder: '' }]; // per friend slot: what was last seen
   let lipDrop = null; // the steep drop the friends last stood (or were pulling up) at ...
   let lipCheered = null; // ... and the one the player was last cheered down
@@ -658,6 +663,7 @@ async function boot() {
     chatState.player = riderChoice;
     // (for the catch phrase: chatter.js CATCH)
     chatState.speed = Math.abs(sim.v);
+    chatState.inRut = sim.inRuts; // (Rootbeer's rut song: chatter.js RUT)
     chatState.crashed = sim.crashed || rider.fall.active || respawning;
     friends.slots.forEach((slot, i) => {
       const b = slot.buddy;

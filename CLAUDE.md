@@ -20,7 +20,7 @@ After moving text out, `node tools/docs_diff.mjs` proves nothing was lost.
 
 ## Read first: which doc for which job
 
-Read this file, then ONLY the docs for the job in hand. Feature write-ups are in `docs/features/`:
+Read this file, then ONLY the docs for the job in hand (`docs/features/`):
 
 | Working on | Read |
 | --- | --- |
@@ -46,7 +46,7 @@ Elsewhere in `docs/`: `rules.md` and `gotchas.md` (long versions of the rules be
 
 - Run: `npm run dev` (:5173; `bash tools/wt-setup.sh` in a worktree) · test: `node tools/testsum.mjs [pattern]` · ship: `publish` skill, `node tools/ship.mjs`.
 - Where things are: `tools/where.mjs <kind>` (trail features), `src/world/land.js` (the world), `src/rider/physics.js` (the board, sign conventions in its header), `src/main.js` (loop, `window.__tf`).
-- Screenshots only with `?frames=3` and `tools/shot.cjs` / `tools/shotset.cjs`; no GPU here, so frame rate, sound, touch and gamepad cannot be verified: say so.
+- Screenshots only with `?frames=3` and `tools/shot.cjs` / `tools/shotset.cjs`; no GPU here: frame rate, sound, touch and gamepad cannot be verified, say so.
 - The rules that bite most: one world function (`land.js`); headless core; pickers never sample
   the ground; the riding surface never steps; check every instance, not the first; think about
   load order before any download (all under Rules and Gotchas below; the numbered list: `docs/rules.md`).
@@ -62,14 +62,14 @@ The owner's rule for every session and every repo: use subagents as much as poss
 - `sonnet`: simple adjustments to existing logic, tuning numbers, small fixes, tests, docs, routine publishing.
 - `haiku`: purely mechanical lookups (grep, listing files, formatting).
 
-Brief each subagent fully, because it knows nothing else. Keep the conversation, the decisions and the final report in the orchestrating session, and say in the report which jobs went to which model. Do not use fable for everything: the owner wants cheaper models for simple work.
+Brief each subagent fully: it knows nothing else. Keep the decisions and final report in the orchestrating session, and say which jobs went to which model. Do not use fable for everything: the owner wants cheaper models for simple work.
 
 ## Commands
 
 | Command | What it does |
 | --- | --- |
 | `npm run dev` | Vite dev server on :5173 |
-| `npm test` | Headless tests, every `tests/*.test.mjs` (what they cover: `docs/measurements.md`). About 5 minutes. |
+| `npm test` | Headless tests, every `tests/*.test.mjs` (`docs/measurements.md`). About 5 minutes. |
 | `npm run build` | Production build into `dist/` (what GitHub Pages serves) |
 | `npm run build:artifact` | Build for the claude.ai artifact: body-only `dist/artifact.html` + `dist/artifact-files.json` |
 | `node tools/shot.cjs <url> <out.png> [waitMs] [w] [h] [js]` | Headless screenshot with software GL |
@@ -85,11 +85,10 @@ Brief each subagent fully, because it knows nothing else. Keep the conversation,
 Skills in `.claude/skills/`: `playtest` (verify a change), `publish` (ship a build and
 give the owner a link), `add-scanned-asset` (Poly Haven ground / props / rider
 characters), `tune-ride` (physics feel), `voices` (record new lines), `merge-branch`
-(merge a helper's work), `brief-helper` (the brief and follow-ups for a subagent). When a
-job is done by hand a third time, script it and point a skill at the script.
+(merge a helper's work), `brief-helper` (the brief and follow-ups for a subagent). A job done by hand a third time gets a script and a skill.
 
 Hooks in `.claude/settings.json`: `session-start.sh` installs npm packages in cloud
-sessions; `check-edit.sh` syntax-checks every edited JS file and runs `npm test` after
+sessions; `check-edit.sh` syntax-checks edited JS and runs `npm test` after
 edits to code the tests cover. A hook failure message is real: fix it, don't work around it.
 
 ## How the owner works
@@ -178,10 +177,8 @@ edits to code the tests cover. A hook failure message is real: fix it, don't wor
   and the mix was far too quiet (-28 dBFS riding, -47 standing still): `LEVEL` in `audio.js`. The
   owner then said "the voices need to be louder": `VOICE_RMS` 0.11 / `VOICE_PEAK` 0.41, and the riding bed
   ducks to `DUCK` 0.4 under a spoken line. Later: "sound is not working from the start, i have to go in and adjust the sound to get it to work" (a controller ride start is no gesture: `sound.start()` on the first tap anywhere). **There is no sound on / off
-  control** (the owner asked for it removed, 2026-11-29: the Sound button and the M key are
-  gone, and an old saved `tf-mute` is ignored). If the owner still hears nothing, ask where
-  they are playing (Claude app, Safari, home-screen icon) and about the phone's volume and
-  ring/silent switch.
+  control** (the owner asked for it removed, 2026-11-29: Sound button and M key gone, an old `tf-mute` ignored). If the owner still hears nothing, ask where
+  they play (Claude app, Safari, home-screen icon) and the phone's volume and silent switch.
 - **The tyre on dirt is the sound the owner cares about** ("the sound of the tire going
   over dirt when you are on a trail that is VERY ASMR"). It is `gritBuffer` in `audio.js`:
   separate grains, not filtered hiss. Made sandier on request: "less gravel and more sandy";
@@ -210,7 +207,7 @@ edits to code the tests cover. A hook failure message is real: fix it, don't wor
 - **The trail has to read at a glance** (the owner could not see it when the tread was only slightly
   paler than the forest floor): a pale dirt ribbon with a darker shoulder (`terrain.js`), grass 0.4 m
   clear of the edge (`groundcover.js`), the camera high enough to see it (`camera.js` `rise`).
-  Check the four-place phone-preset screenshot before changing ground colours.
+  Check the phone-preset screenshot before changing ground colours.
 - "Much better graphics" is a standing goal. Real scanned assets beat procedural
   stand-ins; see `add-scanned-asset`. Characters first: "If there is one thing to up the budget on slightly i would say it is the character models if need be".
 
@@ -230,8 +227,7 @@ edits to code the tests cover. A hook failure message is real: fix it, don't wor
 ## Layout
 
 Every module, test, tool and skill is listed here; `tests/docs.test.mjs` fails when a file named
-in this tree is gone or a `src/` module is missing from it. **A new module goes into this tree in
-the same change.**
+here is gone or a `src/` module is missing.
 
 ```
 src/
@@ -312,7 +308,7 @@ tests/
 tools/
   testsum.mjs                 the tests, a few lines out (failing files, names, first error)
   where.mjs                   count, spacing and first positions of a trail feature
-  battery_range.mjs           battery drain per mile and projected range of the autopilot over the real trail
+  battery_range.mjs           battery drain per mile and range of the autopilot over the trail
   shot.cjs                    one headless screenshot (software GL)
   shotset.cjs                 many screenshots with one Vite + browser of its own
   soundlevel.cjs              loudness, brightness, peaks and crackle of the mix (dev server running)
@@ -516,8 +512,8 @@ Must not break: distances to people are metres on the ground / of trail (`trailL
 Details: `docs/features/friends.md`.
 
 ### Voices
-Recorded speech, one mp3 sprite per speaker (decision above; the owner: "Rootbeer has a catch phrase. 'I am Rootbeer...Rootbeer Float. Get it?'", "All the hikers and what not should have their lines recorded"; the Trooper and the Mannequin swapped voices: "I feel the mannequin voice and the trooper voices are reversed"). `chatter.js`, `audio.js` `Sound.say`, `hud.say`, `tools/voices.mjs`, the `voices` skill; `tests/chatter.test.mjs`.
-Must not break: lines change in `tools/voices.mjs` (or `SHOUTS` / `LINES` in `passersby.js`), never by hand in `voices.json`; one speaker at a time, priorities and cooldowns keep it sparse (the grit must not be buried); a character without a `voices.json` entry is silent.
+Recorded speech, one mp3 sprite per speaker (decision above; the owner: "Rootbeer has a catch phrase. 'I am Rootbeer...Rootbeer Float. Get it?'", "All the hikers and what not should have their lines recorded"; the Trooper and the Mannequin swapped voices: "I feel the mannequin voice and the trooper voices are reversed"; "Rootbeer is also known for singing a song in the ruts.  I forget how it goes but it is something about the rut itself."). `chatter.js`, `audio.js` `Sound.say`, `hud.say`, `tools/voices.mjs`, the `voices` skill; `tests/chatter.test.mjs`.
+Must not break: lines change in `tools/voices.mjs` (or `SHOUTS` / `LINES` in `passersby.js`), never by hand in `voices.json`; one speaker at a time, priorities and cooldowns keep it sparse (the grit must not be buried); a character without a `voices.json` entry is silent; the rut song (`rutsong`) is only the PLAYER's Rootbeer, once per rut section (`RUT`), a fall cuts it off.
 Details: `docs/features/voices.md`; recording log `docs/voices.md`.
 
 ### Wildlife

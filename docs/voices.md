@@ -10,7 +10,7 @@ them; the current balance is in `CLAUDE.md`.
   ("Yard sale!", "Send it!", "Feel that pushback? Ease off!") and everyone makes noises (ouch at
   a wipe-out, hup on a bonk, whoo after big air). **Who has a voice** (`public/assets/voices/voices.json`,
   checked 2026-11-29): the nine riders `michelle trooper gent rootbeer bolt ranger pixie howlau mannequin`
-  (28 lines each, Rootbeer 29 with his catch phrase), the strangers `parkranger` (6) and `karen` (7), and
+  (28 lines each, Rootbeer 30 with his catch phrase and rut song), the strangers `parkranger` (6) and `karen` (7), and
   the trail traffic `hikerf` `hikerm` (17 entries each), `biker` (10), `kidgirl` `kidboy` (15) and
   `wheeler` (10). **ElevenLabs budget** (account usage read 2026-11-29): creator tier, 6,958 of 128,620
   characters used this month, 121,662 left, next refill 2026-12-29; the running figures quoted below are
@@ -146,3 +146,22 @@ them; the current balance is in `CLAUDE.md`.
 ## The trail traffic: who says what (as `LINES` in passersby.js had it, 2026-11-29)
 
 Who says what: hikers (oncoming: Morning!, Hi there!, Nice ride!, Have a good one!, Cool board!, Are you from the future?, That looks so fun!, How are you controlling that?, What is that thing?, Is that electric?; being passed: Go for it!, Have fun!, Nice one!, Enjoy!, That looks so fun!, How are you controlling that?, Is that electric?); bikers (Hey!, Nice!, Howdy!, Rad board!, That looks so fun! / All yours!, Go get it!, How fast does that go? / On your left!, On your left, thanks!); kids (Hi!, Wheee!, Cool board!, Hiii!, Are you from the future?, That looks so fun!, I want one! / Wheee!, Whoa, cool board!, That looks so fun!, How fast does that go?, I want one! / Look out!, Wheee!, Coming through!); onewheelers hoot only (Whooo!, Yeehaw!, Send it!, Woo hoo!, Nice board! / overtaking: Float on! instead of Nice board!).
+
+## Rootbeer's rut song (2026-12-01)
+
+The owner: "Rootbeer is also known for singing a song in the ruts.  I forget how it goes but it is
+something about the rut itself." Event `rutsong`, line 30 of his script (after the catch phrase), `SONGS`
+in `tools/voices.mjs`. Lyrics, composed here: "Rut, rut, rutting down the trail! I'm in a rut and I love
+it! Rootbeer, Rootbeer Float, in the rut!" ONE eleven_v4 take (`rootbeer.4.mp3`), voice Mason Reed as his
+other lines, prompt `[singing, cheerful, bouncy, laid-back] Rut, rut, rut-tin' down the trail! [short
+pause] I'm in a rut and I loooove it, ooh-ooh! [short pause] Rootbeer, Rootbeer Float, in the ruuut!`
+(flow `pwRnu8bOYxJLwBj6dgUX`, 181 credits, 9.1 s). Text-to-speech cannot really sing: no music tool was
+tried (one take, the words checked). Real transcription (scribe, 50 credits): "Rut, rut, rutting down the
+trail. I'm in a rut and I love it. Ooh-ooh. Root beer, root beer float in the rut": every word there, no tag
+spoken. Cut 0.12 to 8.95 s, pauses kept up to 0.6 s, normalised; 9.06 s at t 52.975 in the sprite. The
+earlier takes (`rootbeer.mp3` Suno, `.2`, `.3`) were still in an old scratchpad: with the cut by hand
+(the aligner counts script words and "Rootbeer" is two tokens) written to `rootbeer.4.align.json`,
+`node tools/voices.mjs <dir> rootbeer` rebuilt the sprite: voices.json differs by the new entry only (every old
+`t` and `d` as they were), rootbeer.mp3 371 to 436 kB. Words and cut in `tools/data/voice_takes/rootbeer.4.*`;
+the take itself is on the flow above (put it back as `rootbeer.4.mp3`). Sung 'Ooh-ooh' is in the audio and
+not in the subtitle. Nobody has heard it.
