@@ -178,3 +178,7 @@ pins the order. History: `docs/rules.md`.
 - Water sits in a basin (bed cut *or filled* to one profile, a rim built up round it). Running water crosses on a bridge (`trailBridges`); `surfaceHeight` is what a wheel rides on (ground, or deck). Physics uses `surfaceHeight`; meshes use `groundHeight`.
 - **Things on the tread have two halves that must agree.** Rocks and root mats are too small for the terrain mesh (1 m vertices), so they are *not* in `groundHeight()`. `land.js` owns the list (`trailObstacles`, `obstacleAt`), physics adds `obstacleAt()` on top of the ground, and `groundcover.js` draws a scanned rock or bark roots on each one. Drops are part of the trail profile (`rawProfile`, listed by `trailDrops`) and get a log on the lip. Change a shape in one place only: `land.js`.
 - **Shared GLSL has one copy.** Atmosphere (`ATMOSPHERE_GLSL`: noise, sun scatter, canopy dapple) is in `env.js`; foliage (`SWAY_GLSL`, `PUSH_GLSL`, `LEAF_LIGHT_GLSL`, `LOD_FADE_GLSL`, `patchLeafLighting`) is in `trees.js`. The tree impostor, the sky and the ground cover include those, so a mesh and the billboard that replaces it stay identical. Do not paste a tuned copy into another shader.
+
+**Plants never appear in a wave.** Each plant instance has a rank and its own draw range,
+so the ground fills in as you approach; a single shared range made
+them sprout a few metres ahead, which the owner called disappointing.
