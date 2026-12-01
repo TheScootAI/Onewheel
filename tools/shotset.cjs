@@ -64,7 +64,7 @@ async function startVite() {
   const port = await freePort();
   const bin = path.join(ROOT, 'node_modules/vite/bin/vite.js');
   if (!fs.existsSync(bin)) throw new Error('no node_modules/vite: run bash tools/wt-setup.sh');
-  const proc = spawn(process.execPath, [bin, '--port', String(port), '--strictPort', '--host', '127.0.0.1'], { cwd: ROOT, stdio: ['ignore', 'ignore', 'pipe'] });
+  const proc = spawn(process.execPath, [bin, '--port', String(port), '--strictPort', '--host', '127.0.0.1', '--bypass-lock'], { cwd: ROOT, stdio: ['ignore', 'ignore', 'pipe'] });
   let err = '';
   proc.stderr.on('data', (d) => (err += d));
   const base = `http://127.0.0.1:${port}/`;

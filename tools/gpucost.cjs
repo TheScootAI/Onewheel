@@ -30,7 +30,7 @@ const EXTRA = opt('--extra', '');
 const CATS = ['sky', 'terrain', 'leaves', 'bark', 'impostor', 'cards', 'plants', 'props', 'water', 'other'];
 
 /** Runs in the page: everything measured for the current frame. */
-async function measure(CATS) {
+async function measure(CATS, SHADOWBY) {
   const t = window.__tf;
   const r = t.renderer;
   const scene = t.forest.group.parent;
@@ -40,7 +40,7 @@ async function measure(CATS) {
   const f = t.forest;
   const out = {};
   // --- draw calls and triangles: scene with and without the shadow pass, then the whole frame
-  const sceneRT = t.post.scenePass.sceneRT;
+  const sceneRT = (t.post.scenePass || t.post).sceneRT;
   const drawScene = (target) => {
     r.setRenderTarget(target);
     r.render(scene, cam);
@@ -59,6 +59,29 @@ async function measure(CATS) {
   const frame = [info.render.calls, info.render.triangles];
   out.calls = { colour: colour[0], shadow: all[0] - colour[0], post: frame[0] - all[0], frame: frame[0] };
   out.tris = { colour: colour[1], shadow: all[1] - colour[1], frame: frame[1] };
+  if (SHADOWBY) {
+    // shadow-pass triangles of each top-level object of the scene (a group, a rider, a board):
+    // the shadow pass drawn with it and without it
+    const shadowTris = () => {
+      info.reset();
+      drawScene(sceneRT);
+      const a = info.render.triangles;
+      r.shadowMap.autoUpdate = false;
+      info.reset();
+      drawScene(sceneRT);
+      r.shadowMap.autoUpdate = true;
+      return a - info.render.triangles;
+    };
+    const total = shadowTris();
+    out.shadowBy = { total };
+    for (const o of [...scene.children]) {
+      if (!o.visible) continue;
+      o.visible = false;
+      const d = total - shadowTris();
+      o.visible = true;
+      if (d > 2000) out.shadowBy[(o.name || o.type) + '#' + scene.children.indexOf(o)] = d;
+    }
+  }
   out.forest = { ...f.stats };
   out.forest.lod0 = f.protos.reduce((a, p) => a + p.meshes[0].n, 0);
   out.forest.lod1 = f.protos.reduce((a, p) => a + p.meshes[1].n, 0);
@@ -73,8 +96,8 @@ async function measure(CATS) {
   const seen = new Set();
   const addRT = (name, rt) => rt && !seen.has(rt) && (seen.add(rt), rts.push([name, rt.width, rt.height, rt.samples || 0]));
   const p = t.post;
-  addRT('scene', p.scenePass.sceneRT);
-  addRT('rays', p.scenePass.raysRT);
+  addRT('scene', sceneRT);
+  addRT('rays', (p.scenePass || p).raysRT);
   if (p.composer) {
     addRT('composer1', p.composer.renderTarget1);
     addRT('composer2', p.composer.renderTarget2);
@@ -171,21 +194,36 @@ async function measure(CATS) {
   for (let i = 0; i < CATS.length; i++) out.cover_px[CATS[i]] = countWhere(i + 1, 0xff);
   out.cover_px.none = countWhere(0, 0xff);
   // fragments written, one category at a time
-  out.frags = {};
-  for (const c of CATS) {
-    setAll((m, mc) => {
-      m.stencilWrite = mc === c;
-      m.stencilFunc = 519;
-      m.stencilRef = 0;
-      m.stencilWriteMask = 0xff;
-      m.stencilFail = m.stencilZFail = 7680;
-      m.stencilZPass = 7682; // increment (saturating)
-    });
-    drawScene(rt);
-    let n = 0;
-    for (let b = 0; b < 8; b++) n += countWhere(1 << b, 1 << b) * (1 << b);
-    out.frags[c] = n;
-  }
+  const countFrags = () => {
+    const o = {};
+    for (const c of CATS) {
+      setAll((m, mc) => {
+        m.stencilWrite = mc === c;
+        m.stencilFunc = 519;
+        m.stencilRef = 0;
+        m.stencilWriteMask = 0xff;
+        m.stencilFail = m.stencilZFail = 7680;
+        m.stencilZPass = 7682; // increment (saturating)
+      });
+      drawScene(rt);
+      let n = 0;
+      for (let b = 0; b < 8; b++) n += countWhere(1 << b, 1 << b) * (1 << b);
+      o[c] = n;
+    }
+    return o;
+  };
+  out.frags = countFrags();
+  // ... and of them, those nearer than where real shadows have faded into the dapple (shadowRadius * 0.95,
+  // env.js SHADOW_FADE): the far plane pulled in to there (view depth, not distance: a little more near
+  // at the screen's edges). Shading that depends on distance (the shadow map, parallax) splits on this.
+  const far0 = cam.far;
+  out.nearM = t.env.quality.shadowRadius * 0.95;
+  cam.far = out.nearM;
+  cam.updateProjectionMatrix();
+  out.fragsNear = countFrags();
+  out.fragsNear.sky = 0;
+  cam.far = far0;
+  cam.updateProjectionMatrix();
   for (const [m, a, b, c, d, e, g, wm] of saved) Object.assign(m, { stencilWrite: a, stencilFunc: b, stencilRef: c, stencilZPass: d, stencilFail: e, stencilZFail: g, stencilWriteMask: wm });
   r.shadowMap.autoUpdate = true;
   rt.dispose();
@@ -231,12 +269,14 @@ async function main() {
         await page.goto(url, { waitUntil: 'load' });
         await page.waitForFunction('window.__ready === true', null, { timeout: 300000 });
         await page.evaluate(() => window.__tf.run(3, { speed: 7 }));
-        const r = await page.evaluate(`(${measure.toString()})(${JSON.stringify(CATS)})`);
+        const r = await page.evaluate(`(${measure.toString()})(${JSON.stringify(CATS)}, ${argv.includes("--shadowby")})`);
         r.view = `${time} z${z}`;
         results.push(r);
         const fr = Object.values(r.frags).reduce((a, b) => a + b, 0);
         console.log(`${r.view}: calls ${r.calls.colour}+${r.calls.shadow} shadow+${r.calls.post} post, tris ${(r.tris.colour / 1e6).toFixed(3)}M + ${(r.tris.shadow / 1e6).toFixed(3)}M shadow (forest casters ${r.forest.shadow}, ${(r.forest.shadowTris / 1e6).toFixed(3)}M), lod0 ${r.forest.lod0} lod1 ${r.forest.lod1} imp ${r.forest.imp}, frags ${(fr / r.px).toFixed(2)}x screen, ms scene ${r.ms.scene} frame ${r.ms.frame}`);
         console.log('   frags/px ' + CATS.map((c) => `${c} ${(r.frags[c] / r.px).toFixed(2)}`).join(', '));
+        console.log(`   near ${r.nearM.toFixed(1)} m ` + CATS.map((c) => `${c} ${(r.fragsNear[c] / r.px).toFixed(2)}`).join(', '));
+        if (r.shadowBy) console.log('   shadow tris by group ' + JSON.stringify(r.shadowBy));
         console.log('   cover %  ' + CATS.map((c) => `${c} ${((100 * r.cover_px[c]) / r.px).toFixed(1)}`).join(', ') + `, none ${((100 * r.cover_px.none) / r.px).toFixed(1)}`);
         console.log('   cover inst ' + JSON.stringify(r.cover) + '  rts ' + r.rts.map((x) => x.join('x')).join(' '));
         await page.close();
