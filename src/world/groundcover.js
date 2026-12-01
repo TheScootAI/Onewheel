@@ -321,7 +321,7 @@ class Layer {
     // What the sun sees is a second instanced mesh on the same geometry and material (as forest.js
     // does): the cells whose shadows can land where real shadows are drawn, in view or not. The visible
     // mesh casts nothing. (It used to cast for every rock, log and stump in view out to 140 m, most of
-    // them throwing shadows nobody sees: 0.27M to 0.38M triangles a frame, a third of the shadow pass.)
+    // them throwing shadows nobody sees: 0.27M to 0.38M triangles a frame, 43% to 74% of the shadow pass.)
     this.shadow = null;
     if (castShadow) {
       const sm = new THREE.InstancedMesh(geometry, material, cap);

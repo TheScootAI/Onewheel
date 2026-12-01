@@ -92,11 +92,12 @@ rate on the phone is not measured and cannot be; nothing here says "60 fps".
    their shadows fall where only the dapple is drawn. A second instanced mesh per layer now holds the
    casters whose shadow can reach the disc of real shadows round the camera (`shadowPlan().fade[1]`,
    plus the cell, 2.5 m of prop height at this sun's slope, and the camera's room before the next
-   rebuild), as the forest picks its casters. The ground cover was 31% to 43% of the shadow pass.
+   rebuild), as the forest picks its casters. The ground cover was 43% (forest) to 74% (meadow) of the shadow pass.
    (A first try kept every caster within the shadow box's square: the box reaches 325 m along the sun at
    a low sun, so that drew more casters, not fewer.)
 7. **Ground cover cells: one a frame, more while under 1.5 ms** (`groundcover.js` `GEN_MS`; it was three
-   a frame). See "CPU" below.
+   a frame), except within 60 m (`NEAR_GEN`: after a respawn somewhere not yet seen the near plants
+   still fill in three cells a frame, as before). See "CPU" below.
 
 ## The post chain
 
@@ -152,7 +153,7 @@ was checked at z 120 and 496: no gaps. **Knob**: `THIN` in `forest.js` (distance
 | --- | --- | --- | --- | --- |
 | day, meadow z 496 | 0.27M | 0.12M | 0.37M | 0.21M |
 | day, forest z 120 | 0.38M | 0.17M | 0.85M (thinned) | 0.63M |
-| sunset, forest z 120 | 0.45M | 0.23M | 0.99M (thinned) | 0.84M |
+| sunset, forest z 120 | about 0.38M (the thinned total less the forest and riders) | 0.23M | 0.99M (thinned) | 0.84M |
 
 The three riders' shadows are about 51k triangles, the board 7k, the forest the rest.
 
@@ -167,7 +168,8 @@ rest under 0.1 ms. The first seconds after a load are dominated by generating th
 frame, single frames to 300 ms in software).
 
 Changed: ground cover cells one a frame and more only while under 1.5 ms (`GEN_MS`), so a frame no
-longer pays for three. Not changed: the terrain's one tile a frame, the simulation (it is the game), the
+longer pays for three (cells within 60 m, `NEAR_GEN`, still three). After: ground cover 0.46 ms a frame,
+worst frame 20 -> 11 ms; the forest's cells 0.03 -> 0.02 ms (thinned). Not changed: the terrain's one tile a frame, the simulation (it is the game), the
 forest (cheap once warm). A phone's CPU is roughly 3 to 5 times slower than this container's.
 
 ## Before and after: High
@@ -224,13 +226,15 @@ resolution when frames are slow. Not changed: the owner judges the look, and "Ul
 
 The fixed views (day and sunset, High: the four places, into the sun in the forest and the meadow, the
 lookout bench, the meadow's treeline; Low at z 120 and 496; the sun views at 1266 x 585 too) were taken
-from the baseline and after every change and looked at. Changes 1 to 4, 6 and 7: within the noise of two
+from the baseline and after each change (for changes 1 to 4 the five-view subset: forest and meadow by
+day, forest at sunset, into the sun at sunset in the forest and the meadow; the whole set for 5 and 6
+and at the end) and looked at. Changes 1 to 4, 6 and 7: within the noise of two
 runs of one build. Change 5 (thinning): as described above.
 All changes together against the baseline (`imgdiff`, mean difference / luminance before -> after): the
 forest and stream views 0.9 to 2.5 (luminance within 1 of 255); the meadow 2.7 (146.7 -> 148.6) and the
 treeline from 6 m up 2.6 at sunset (114.9 -> 117.1: its left-hand horizon has fewer trees); the lookout
 3.1 by day; into the sun in the forest 5.2 by day and 6.5 at sunset (71 -> 75: more sun between the
-trunks off the trail); the great lake's far shore and a grand hill's crest (added for the thinning)
+trunks off the trail); the great lake's far shore and the wooded approach to the first grand hill's lip (added for the thinning; the open face itself was not shot)
 0.7 to 2.5, nothing missing. Low at z 120 and 496: 0.2 to 1.8. The adapt ladder's rungs 1 to 8 (blur,
 85% and 70% resolution, shafts, bloom and MSAA off) and Medium (MSAA 2) were drawn with the new post
 chain: no console errors, nothing black.
@@ -286,7 +290,7 @@ pop and no stage other than the forest's moved.)
 - `OW_FOLIAGE_SHADOW`: delete the define in `trees.js` (`makeLeafMaterial`) and `groundcover.js`
   (cards, plants) for five taps again.
 - `forest.js` `THIN` (or `?thin=0` to compare).
-- `groundcover.js` `GEN_MS`; the rock casters' reach is `shadowReach` in `GroundCover.update`.
+- `groundcover.js` `GEN_MS`, `NEAR_GEN`; the rock casters' reach is `shadowReach` in `GroundCover.update`.
 
 ## Not verified
 
