@@ -11,6 +11,12 @@ way across like you could actually ride over them. And I can drive full throttle
 down, but i should crash if I don't go like 12mph or less through it is what I meant. They are areas that
 require slowdown, not force slowdown. Same for any other areas you added for slow down spots."
 
+Then (2026-11-30): "and add more trail splits and have one side have a skills obsticle like this.   again, i can
+go as fast as I can control, don't force me to go slow through those.  And make the split last WAY longer." (with
+a photo: a kid on a onewheel on a raised timber skinny capped with brick in a bike skills park, the dirt line
+beside it). And: "put a boulder or two in the middle of splits to make it harder. Put more boulders to the sides
+of the boulder sections so you can't just go around them. This is coming along nice!"
+
 ## Require, not force (`SLOW_CRASH`)
 
 - Nothing in a slow area slows a board by itself any more: `ISLAND_DRAG` is gone (the island is off-tread
@@ -43,23 +49,32 @@ look-ahead, `reset` on the lane), `src/rider/buddy.js`, `src/world/passersby.js`
 `src/world/terrain.js` (paints `out.t`), `src/world/water.js` (a ford reads shallow), `src/world/signs.js`
 (third atlas row); `tests/slowareas.test.mjs`. `node tools/where.mjs boulders | split | ford | slowsign`.
 
-## Counts (z 0 to 31200, 43.4 km of trail; measured 2026-11-30)
+## Counts (z 0 to 31200, 43.4 km of trail; measured 2026-12-01, `node tools/where.mjs split | boulders | beam`)
 
-- Boulder gardens: 8, `a` at s 4914, 6892, 8966, 11756, 14495, 17845, 24088, 27025; 40 to 73 m long.
-- Trail splits: 8, `a` at s 5273, 8484, 11376, 12675, 15773, 20736, 25316, 30056; 42 to 81 m whole
-  (plus 12 m of taper each end), islands 2.1 to 3.9 m wide.
+- Boulder gardens: 7, `a` at s 6892, 8966, 11750, 15773, 17845, 20960, 25321; 41 to 73 m long, 134 to 238
+  boulders each (116 to 203 of them the flanks). (8 before the long splits: the splits are picked first now.)
+- Trail splits: 11, `a` at s 5054, 8148, 11261, 12544, 14492, 17476, 18785, 20619, 23901, 26944, 29986;
+  154 to 233 m whole (179 to 258 m of trail fork to rejoin, with the 12 m tapers), 1.5 to 4.2 km of trail
+  apart (mean 3.3), islands 2.4 to 3.9 m wide. Before 2026-12-01: 8, 42 to 81 m whole.
+- Balance beams: 27 on 10 of the 11 splits (none fits the split at 17476: its path wanders too much for a
+  straight beam), 10 long (11 m) and 17 short (7.5 m), 1 to 4 per split.
 - Fords: 7 (every stream; rivers keep their bridges), s0 1558, 7781, 10926, 14065, 20259, 23387, 26496;
   riffles 10 to 15 m along the trail, 15 to 25 slabs (11 to 22 in the line).
-- Together 23: one every 1.9 km of trail (each kind every 5.4 to 6.2 km). Room is the limit: places,
-  steeps, ruts, brush runs, pump tracks and power lines leave about 5 km of 30 free.
+- Together 25. Room is the limit: places, steeps, ruts, brush runs, pump tracks and power lines leave about
+  8.7 km of the 28.8 between `SLOW_START` and z 31200 free, about 4.8 km of it in runs of 100 m and more, and a
+  long split needs about 210 m of parameter in one run (lead, tapers, 150 m, tail). 16 to 20 splits were asked
+  for "if the rules allow": they do not without letting splits into a great lake's shore (`lakeplan.js`
+  `CLEAR` 2.6 m: a path's outer edge is at 2.8), a mountain, a Sidewinder or a steep drop's approach.
 
 ## Where (the picker, `slowplan.js`)
 
-Copies brushplan.js: groups of `SLOW_GROUP` 4 place slots, at most one garden and one split each (the
-kind there are fewer of so far first), `SLOW_SPACING` 250 m of parameter between footprints, never before
+Copies brushplan.js: groups of `SLOW_GROUP` 4 place slots, up to `SPLITS_PER_GROUP` 2 splits first, then
+one garden; `areaSpacing`: `SLOW_SPACING` 250 m of parameter between two gardens' footprints, `SPLIT_SPACING`
+80 where a split is one of them (each area also keeps it from the two groups before); never before
 `SLOW_START` 2400. Footprint = `SLOW_LEAD` 30 m (the sign stands `SLOW_SIGN_LEAD` 24 m before the area)
 + area + `SLOW_TAIL` 12 m; every metre of it and `STRAIGHT` 6 m either side bends no tighter than 24 m
-(no berm of a real corner lost), the lie of the land under 12% over 4 m, water at least 5 m from the
+(no berm of a real corner lost; a split `SPLIT_BEND` 18 m: long ones need it, and 6 berms of 155 went,
+149 now), the lie of the land under 12% over 4 m (a split `SPLIT_GRADE` 20%: it has no speed rule), water at least 5 m from the
 centre line, no cabin within 30 m, and no signed bend (1/17) within 70 m after it. Kept clear of: a
 mountain's zone and pump track, a great lake (280), a Sidewinder (half + 40), a meadow's middle (0.6
 half), a river's level tread and bridge (flat + 30), a stream's ford and sign (flat[0] + flat[1] + 12),
@@ -86,7 +101,17 @@ from footprints and from fords (half + 40 / + 30); posts 30 m (`postSpotOk`); an
 - Solid: `boulderCollide` (circles), run by every BoardSim after its collider list (`BOULDERS` in a list
   is skipped by the board: `board: false`); faster into one than `CRASH_TREE` 3.2 m/s is cause 'rock',
   slower bounces / stops. In the game the same circles are ground cover `solids` (ragdoll, near misses).
+- **Flanks** (the owner: "Put more boulders to the sides of the boulder sections so you can't just go around
+  them"): two staggered rows either side from `FLANK_IN` 2.0 m (row middles 2.0 to 2.8 and 3.3 to 4.2 m out,
+  radii 0.4 to 0.7) to `FLANK_REACH` 4.9 m, the whole garden, then smaller ones (0.3 to 0.55) into the holes.
+  `FLANK_GAP` 0.1 to 0.3 m between them in the trail's frame: under the 0.4 m a board needs (physics.js runs
+  it into a boulder as a circle of 0.2). Tested: a line along the trail anywhere from 2.0 to 4.3 m out either
+  side meets a boulder within 6 m. They keep the corridor's `BOULDER_HALF` + 0.4 and 0.5 m from water. Not a
+  closed wall: beyond 4.9 m there is ground (no trees within 7 m of the centre line, `inSlow`; bushes may
+  stand 1.2 m off a boulder), so a rider can still ride round outside the band, over rough ground.
 - Drawn: a scanned rock (`rock_moss_set`) sized to the boulder, 1.3 to 1.8 radii tall, sunk a quarter radius.
+  The flanks are the same instanced rock meshes (no new draw calls; about 1250 boulders in 7 gardens, from
+  about 175): what that costs in triangles is not measured (see "Not verified").
 
 ## Trail splits
 
@@ -97,9 +122,39 @@ from footprints and from fords (half + 40 / + 30); posts 30 m (`postSpotOk`); an
   `out.d` stays the true offset). The bench is widened by w * island; the island rises 7 cm in its middle
   (`ISLAND_RISE`, a smooth mound) and keeps the shoulder's lumps. Terrain paints `out.t` (two ribbons),
   `dirtDistance` returns it (grass and ferns on the island), physics' `onTrail` reads it.
-- Physics: off the tread on the island (`ROLL_OFF`, grip), nothing more (`ISLAND_DRAG` is gone); too
-  fast on the forked paths is a fall (`SLOW_CRASH`).
-- 2 to 4 low solid rocks in the island's middle.
+- Physics: off the tread on the island (`ROLL_OFF`, grip), nothing more (`ISLAND_DRAG` is gone); no speed
+  rule (2026-11-30).
+- 2 to 4 low solid rocks in the island's middle, none within `PATH_SWERVE_HALF` + 2 of a path boulder.
+- **Long** (2026-12-01): `SPLIT_LEN` 150 to 280 m (as long as the room allows: 154 to 233 m measured).
+- **A boulder on each path** ("put a boulder or two in the middle of splits"), two on a long (200 m+) split's
+  plain path: radius `PATH_ROCK_R` 0.35 to 0.5, on the path's outer half (its inner face 0.05 m past the
+  path's middle), `PATH_ROCK_CLEAR` 0.35 m of the path's tread left clear inside it, the island's grass
+  beyond. `trailLane` swerves that path's lane `PATH_SWERVE` 0.55 m in toward the island over
+  `PATH_SWERVE_HALF` 7 m either side (a raised cosine; `splitSwerve`): the lane passes 0.5 m from the rock's
+  face. Solid (`boulderCollide`, role 'path'); down the path's middle without the swerve at 7 m/s is a fall
+  ('rock'), tested on every split. `laneBend` takes the swerve's curvature.
+- **Balance beams on one side** (the owner's photo; `skillplan.js` `splitBeams`, drawn by `skills.js`): every
+  split's `SKILLS_PICK` path (-1: the -x path, the rider's RIGHT; the sign says BEAMS ON THE RIGHT) carries
+  beams one after another, `BEAM_GAP` 24 to 40 m apart, from the end of the fork to the start of the join,
+  clear of that path's boulder and its swerve. Kind 'beam' (11 m) where the path is straight enough, else
+  'beamShort' (7.5 m): 0.5 m wide (`plank` 0.25), 0.3 m (0.25) up, ramps 3.5 m (3) with their tops eased over
+  2.5 m (2): at 12 m/s (27 mph) a ramp's top asks 7.6 (9.4) of the 9.8 m/s^2 that would lift a board off.
+  Each is a skills feature record (`x0`, `z0`, `ux`, `uz`, `y0`, `grade`, `P`...) fitted to the lane: the
+  chord between the lane's points at its ends, moved half the sag; the lane keeps within `wander` 0.18 m of
+  it from 4 m before to 4 m after (measured 0.02 to 0.05 under it). The ground: within 0.12 above / 0.25 below
+  its baseline, the ends within 0.08 and the line starting under the ground (never a step: tested every 3 cm
+  along the line and along the lane). `skillSurface` asks `beamNear` after the slot's feature, so the deck,
+  the wide slope, the walls (`skillWall`) and the plank thump are the features' own. Not in `trailSkills`:
+  no sign of their own, no slot, the friends' `SKIRT` does not see them. `skillTimber` / `skillDistance`
+  include them (timber only).
+- The other path is always plain: no timber on it (tested every 25 cm), everybody's default (`trailLane`'s
+  pick +1, `reset`, the autopilots, the friends' `splitPick`).
+- How they ride (tests): the autopilot down the plain path at 12 and 20 mph, and down either path at 3, 5,
+  12, 15 and 20 mph, never falls; on the beams' path it rides every beam (the lane is the beam's line).
+  A rider holding a beam's line at 8 and 12 m/s stays on it the whole way; one 0.4 m off it rides beside it
+  on the ground (brushing a ramp's foot at 12 m/s); one who steers off it partway at 8 m/s comes down beside
+  it, upright: a 0.3 m drop is no fall in the engine, and no rule was added for the beam (no speed rule, no
+  drag, no fall for leaving it).
 
 ## Fords
 
@@ -129,11 +184,11 @@ from footprints and from fords (half + 40 / + 30); posts 30 m (`postSpotOk`); an
 
 - Followers: `slowSpeed` in `trailSpeed`: `V_FORD` 2.6, `V_BOULDER` 3.6, `V_SPLIT` 5.0 m/s, braking from
   40 m out. Lane: `trailLane(s, pick)` (corridor; a split's path, pick +1 = the +x path = the rider's
-  LEFT, tested by riding); `laneOffset` corrects for the lane's curvature like `aimOffset`; `trailAim`
+  LEFT, tested by riding, the plain one; with its swerve round its boulder); `laneOffset` corrects for the lane's curvature like `aimOffset`; `trailAim`
   looks no further than `AIM_LANE` 0.2 / `laneBend`. Main's and the tests' autopilots, `reset` / respawn
   and `Buddy.place` all land on the lane.
-- Friends: the lane (eased over 10 m), a split's path by `splitPick` (mostly left, by the split's seed;
-  two friends one each), single file in a garden (a friend just ahead of a quicker player keeps ahead), no
+- Friends: the lane (eased over 10 m), a split's plain path, both of them single file (`splitPick`; until
+  the beams, one path each), single file in a garden (a friend just ahead of a quicker player keeps ahead), no
   pulling over in or near an area or a ford, no planned fall within 30 m, no water stall in a ford.
   Tested at 10 and 15 mph at every area and ford: nobody falls, nobody left behind.
 - Trail traffic keeps out (simplification): no encounter with an area or ford within 240 m (oncoming) /
@@ -152,8 +207,14 @@ at 23 mph rose 5.2 m/s off the hillside at s 27159, identical before this change
 
 Feel (whether 12 mph reads as the right limit with a thumb, whether a fall with no boulder touched feels
 fair on a split), frame rate (software GL only), the look on a
-phone; sunset Low makes the split's paths faint from the chase camera. Not built: traffic through
+phone; sunset Low makes the split's paths faint from the chase camera. Whether a 0.5 m beam can be held
+with a thumb at speed; the beams' and the flanks' cost in triangles and frame time (software GL only). Not built: traffic through
 splits and fords, a sound of water.
+
+## CLAUDE.md's lines before 2026-12-01 (kept verbatim)
+
+(the owner: "Need more areas to force a slowdown. Some stream crossings with large flat rocks to go over. Some sections with boulders to work around, etc. trail splits but each side is only half as wide.") Boulder gardens (a weaving corridor 1.1 m wide between solid boulders), splits (two 0.8 m paths round an island), fords (every stream: stepping slabs; rivers keep bridges). `world/slowplan.js`, `land.js` (`out.t`, the riffle), `physics.js` (`BOULDERS`, `slabAt`, `SLOW_CRASH`, `slowSpeed`, `laneOffset`), `groundcover.js`, `signs.js`; `tests/slowareas.test.mjs`.
+Must not break: nothing in them drags; over `SLOW_CRASH` (14 mph; sign says 12) in a ford only (a split or garden is no limit; boulders are solid) is a fall ('rock'), never for friends (`slowFalls`); a ford's slabs overlap bank to bank (wheel dry); pickers read records only (like brush); `out.d` stays the true offset, `out.t` is tread distance; anything that puts a body on the trail goes through `trailLane` (centre line is a boulder or an island there); followers' left path is `pick` +1 (tested by riding).
 
 ## CLAUDE.md's entry before 2026-11-30 (kept verbatim; `ISLAND_DRAG` is gone: "Require, not force" above)
 

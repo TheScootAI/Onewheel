@@ -27,7 +27,7 @@ import { aimOffset, BoardSim, laneOffset, steerToward, trailAim, trailSpeed, V_R
 import { nearestTrail, pumpCircuitAt, steepAhead, trailAhead, trailBridges, trailCurvature, trailDX, trailLength, trailX, waterAt } from '../world/land.js';
 import { skillNear } from '../world/skillplan.js';
 import { brushZone, brushStrength } from '../world/brushplan.js';
-import { slowZone, fordNear } from '../world/slowplan.js';
+import { slowZone, fordNear, SKILLS_PICK } from '../world/slowplan.js';
 import { clamp, hash2i, makeRng, smoothstep, wrapAngle } from '../util.js';
 
 const DOWN_TIME = 3.6; // s on the ground after a fall
@@ -117,12 +117,12 @@ function dryAhead(s) {
 }
 /**
  * Which path of trail split z friend `index` takes (slowplan.js trailLane: > 0 the +x one, the left
- * riding up the trail). Mostly the left, now and then the right by the split's own seed; two friends
- * take one each, so nobody rides through anybody.
+ * riding up the trail): the plain one, both of them, single file. The other path holds the balance
+ * beams (slowplan.js SKILLS_PICK, skillplan.js splitBeams): the timber is the player's, as at a skills
+ * feature, and a friend never rides it.
  */
-export function splitPick(z, index) {
-  const base = hash2i(z.g, Math.round(z.a), 7121) / 4294967296 < 0.25 ? -1 : 1;
-  return index === 0 ? base : -base;
+export function splitPick(z) {
+  return -(z.skills ?? SKILLS_PICK);
 }
 /** How much of a slow area's lane (slowplan.js) governs where a friend rides at s: 1 from where it begins to where it ends, easing in and out over LANE_EASE. */
 function laneWeight(s) {
@@ -331,9 +331,9 @@ export class Buddy {
       } else if (pv < 0.4 && err > -1.5) want = 0; // a stopped player is waited for
       // in a brush run there is no room to pass: a friend just ahead of a quicker player keeps ahead of them
       if (gap > 0 && gap < BRUSH_AHEAD && pv > want && brushStrength(trailAhead(_b.s, -gap)) + brushStrength(_b.s) > 0) want = pv + 0.5;
-      // ... nor in a boulder garden's slalom (slowplan.js): single file through the corridor
+      // ... nor in a boulder garden's slalom or down a split's plain path (slowplan.js): single file
       const bz = slowZone(_b.s, 10);
-      if (bz && bz.kind === 'boulders' && gap > 0 && gap < BRUSH_AHEAD && pv > want) want = pv + 0.5;
+      if (bz && (bz.kind === 'boulders' || bz.kind === 'split') && gap > 0 && gap < BRUSH_AHEAD && pv > want) want = pv + 0.5;
       want = clamp(Math.min(want, trailSpeed(_b.s)), 0, V_MAX); // slow for the hairpins ahead
       want = this._ponder(dt, gap, pv, want); // ... and stop to look at a steep drop
     }
@@ -362,7 +362,7 @@ export class Buddy {
     if (lw && (lw.k > 0 || lw2.k > 0)) {
       const zl = lw.k >= lw2.k ? lw.z : lw2.z;
       const k = Math.max(lw.k, lw2.k);
-      const pick = zl.kind === 'split' ? splitPick(zl, this.index) : 1;
+      const pick = zl.kind === 'split' ? splitPick(zl) : 1;
       side += (laneOffset(_b.s, aimS, sim.v, trailLength(_b.s, aimS), pick) - side) * k;
     }
     const lat = side + cut;
