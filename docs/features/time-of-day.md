@@ -77,7 +77,8 @@ in `day` and its GLSL is left out of the day's text):
   layers in glowing haze there and the view away from the sun stays clear.
 - **Sun fans** (`beams`, `FAN_*` in `env.js`): two (Low) or three sheets of lit haze hung across the
   way to the sun, 9, 22 and 48 m from the camera (Low: the far two), two triangles each, additive,
-  depth-tested. The shafts are a noise of the bearing round the sun's direction (taken on a circle,
+  depth-tested (since 2026-12-01 drawn by `post.js` from the scene's depth, with a depth band, and
+  the meshes only with `?nopost`: "Branches popping out of the beams" below). The shafts are a noise of the bearing round the sun's direction (taken on a circle,
   so there is no seam), so they radiate from where the sun is, are fixed in the world and do not swim
   when the camera turns; they drift slowly with time. Trunks nearer than a sheet stand dark against
   it. A sheet fades out above the ground under it (`uBase`, the highest of three `groundHeight`
@@ -169,3 +170,57 @@ in `day` and its GLSL is left out of the day's text):
   judged as an effect); animals, passers-by and the ambulance under the new light; the lookout
   on High still glares white round the sun (bloom plus shafts), about as it did before; Medium
   and Ultra were not shot; the title screen and the Workshop at sunset were not looked at again.
+
+## Branches popping out of the beams (2026-12-01)
+
+The owner: "The lighting looks great at sunset but causes the branches to "pop in".  It is like they
+pop out of the sunbeams .  The beams are really what i had hoped for."
+
+- **Cause: the sun fans were planes.** Each fan was a depth-tested sheet a fixed distance from the
+  camera (9, 22, 48 m), so riding moved the sheets through the forest: a branch just beyond a sheet
+  had its haze added, and the moment the camera came 1 cm closer it stood in front of it and went
+  from glowing orange to dark green in one frame. Measured with the camera still and a sheet moved
+  0.25 m nearer (what riding 0.25 m sunward does), High, z 700, looking at the sun from 2.2 m: 9,440
+  pixels a metre ridden changed by more than 10/255 at the 9 m sheet, 4,220 at 22 m, 710 at 48 m
+  (5,200, 2,340, 440 by more than 25/255), all on crowns and branches. The same with the sheet's
+  depth test off: 0 (so every one of them was the depth cut). Low (two sheets): 6,460 at 22 m. For
+  scale, the whole pop-in meter at sunset on High is about 65 px/m.
+- **Why the pop-in meter never saw it**: it draws the same camera before and after each set update,
+  and a sheet goes where the camera goes. `node tools/popmeter.cjs fans time=sunset` now measures it.
+- **Not the cause**: the graphics pass (`?thin=0` gave the same numbers, and the fans' code was not
+  touched by it); the shadow casters, the LOD cross-fade and the bloom (the meter by stage, and with
+  the camera still nothing changes but the sheet).
+- **Fix: a sheet is a depth band, worked out from the scene's depth** (`post.js` `fanGlsl`, `env.js`
+  `FAN_BAND` 0.35, `FAN_SHAPE_GLSL`, `FAN_GLSL`). At a sunset the scene target keeps its depth (a
+  `DepthTexture`, resolved from the multisampled buffer), and the grade adds each sheet's light to a
+  pixel in proportion to how far through the band from 0.65 to 1.35 times the sheet's distance the
+  thing seen there stands: from 5.9 to 12.2 m for the 9 m sheet. The bloom's bright pass adds the
+  same (the sheets fed the bloom: 46% of its light at z 700). The sheet's shape and light are one
+  copy of GLSL shared with the mesh, which still draws with `?nopost` (and pops there). By day none
+  of it exists: no depth texture, no fan code (`FANS` undefined).
+- **After** (same view): 9 m sheet 2,620 px/m over 10/255 and **0 over 25**; 22 m and 48 m: 0; Low:
+  0. What is left is the band doing its job: a branch's glow changes by a few per cent of the sheet's
+  light per 0.25 m. Averaged over 8 x 8 pixels (what a scattered change averages out and a solid one
+  does not): 13,570 -> 1,790 px/m at the 9 m sheet.
+- **The beams are the same light.** With a band of nothing the post's sheets match the meshes: with
+  the multisampling off, 29 pixels of the screen differ by more than 10/255; with it on, 12,800 do,
+  on leaf edges, mean -0.9/255 (the resolved depth is one sample a pixel, the mesh was tested per
+  sample). Mean brightness of the view into the sun, before -> after: High 75.9 -> 76.0 (1266 x 585:
+  74.4 -> 74.7), Low 72.3 -> 73.1, the first forest 42.2 -> 42.3, the meadow 104.5 -> 104.4. Things
+  nearer than a sheet but in its band now take part of its haze, so near branches in the beam read a
+  little hazier and the far side of a crown a little less bright; side by side at 3x no fringe at
+  trunk edges was seen. The post shafts read the scene only and no longer see the sheets: 4% of
+  their light at z 700 (the sheets themselves are drawn as before).
+- **The ride's pop-in meter** (z 663, 10 s, frozen baseline -> after; it cannot see the sheets, so
+  this only shows nothing else moved): High sunset 69 -> 71, Low sunset 167 -> 153 px/m, within its
+  run-to-run spread. Day was not re-run: its code path did not change.
+- **Tried and dropped**: a depth band by dithering each pixel's depth (`gl_FragDepth`, the sheet still
+  a mesh). Interleaved gradient noise drew a hatch over the nearest crowns, white noise a grain, and
+  a noise fixed to the view direction glowing blotches on the branches: the 9 m sheet's light is too
+  strong, on things too big on screen, for a pixel to be either in or out.
+- **Checked**: sunset on High, Medium, Ultra and Low, the adapt ladder with the shafts off and with
+  multisampling turned off at run time, `?nopost`, the chase camera with two friends (High 844 x 390
+  and 1266 x 585, Low; nobody stippled: the rider is about 4.5 m from the camera, before the 9 m
+  band starts); no console errors. Day: the code path is unchanged (screenshots differ only within
+  the build's own run-to-run noise). **Not checked** (no GPU here): how the fade looks while riding,
+  the cost of the depth resolve and the grade's added arithmetic on the phone, frame rate.

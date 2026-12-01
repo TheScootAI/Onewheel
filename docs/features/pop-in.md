@@ -148,3 +148,15 @@ unchanged (`?thin=0`) the after build measured 28 and 40. So High by day 62 -> 7
 within that spread; at sunset, where the long shadows made most of the pop, both presets went down
 (High 94 -> 65: the forest stage 74 -> 46; Low 327 -> 131: shadow box 146 -> 101, forest 173 -> 22). No
 new kind of pop, and no stage but the forest's and the shadow box's moved.
+
+## What the meter cannot see: things fixed to the camera (2026-12-01)
+
+The owner, at sunset: "The lighting looks great at sunset but causes the branches to "pop in".  It is
+like they pop out of the sunbeams .  The beams are really what i had hoped for." The cause was the sun
+fans: depth-tested sheets a fixed distance from the camera, so everything the camera rode past crossed
+one at once (9,440 px per metre ridden at the 9 m sheet on High, against about 65 for everything this
+meter measures). The meter draws one camera before and after each set update, so anything that moves
+with the camera is invisible to it; `node tools/popmeter.cjs fans time=sunset` moves the sheets
+instead. **Rule: a depth-tested surface a fixed distance from the camera is a hard cut through the
+scene; give it a depth band** (the fix and its numbers: `time-of-day.md`, "Branches popping out of the
+beams").
