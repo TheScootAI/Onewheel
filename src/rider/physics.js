@@ -160,6 +160,7 @@ const CRASH_IMPACT = 6.2; // m/s landing speed normal to ground that throws the 
 export const LAND_READY = 0.8; // m/s more a rider takes on landing from a preloaded or boosted bonk: they meant it and land with their legs ready (`ready`)
 const SLOPE_HOLD = 0.72; // fraction of the slope a neutral rider holds without thinking
 const CRASH_TREE = 3.2; // m/s into a trunk
+const CRASH_ROCK = 2.4; // m/s into a boulder (a boulder garden's, a split's): about 5.4 mph across it (the owner: "i hit a boulder and just bounced off of it.  Was like 9mph")
 const MIN_AIR_SPEED = 2.2; // m/s below which the board cannot take off
 export const V_HOP = 1.9; // m/s upward from a jump on plain ground (about 18 cm of air)
 export const BONK_KICK = 2.0; // m/s more from a perfectly timed bonk off a 16 cm rock
@@ -1006,7 +1007,7 @@ export class BoardSim {
       const vn = -(sn * hit.nx + cs * hit.nz) * this.v; // closing speed
       nx += hit.nx * hit.depth;
       nz += hit.nz * hit.depth;
-      if (canCrash && vn > CRASH_TREE) {
+      if (canCrash && vn > (c === BOULDERS ? CRASH_ROCK : CRASH_TREE)) {
         this.x = nx;
         this.z = nz;
         this.crash(c.kind);
@@ -1232,7 +1233,7 @@ export class BoardSim {
     // the way of travel is pushed away from the side it was on (dead centre: whichever way the rock's own shape says).
     // d(travel)/d(yaw) is travelSign * board +X, so yaw that way times -sign(off) turns it away.
     const away = (Math.abs(off) > 0.02 ? -Math.sign(off) : ob.variant < 0.5 ? 1 : -1) * this.travelSign;
-    if (over > 0) {
+    if (over > 0 && ob.type !== 'root') { // (a flat root mat slows a wheel but never rocks it: the owner, "don't have me wobbling when on the trail at speed")
       const sev = (ob.h / WOB_REF_H) * Math.min(2.5, over / WOB_REF_V);
       this.yaw = this.moveYaw = wrapAngle(this.yaw + away * WOB_KICK * sev * (side ? 1.5 : 1)); // (the path turns with the nose: no slip angle to land on)
       if (this.swA === 0) {

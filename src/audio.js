@@ -511,7 +511,7 @@ export class Sound {
     // 25 mph (V_BUZZ), rising to 1 at the nosedive speed (physics.js noseSpeed) or as overload builds.
     if (sim.beep && this.beepArmed && !sim.crashed) {
       this.beepArmed = false;
-      this.beep();
+      // (the owner: "remove the first pushback beep": no sound at 22 mph now; sim.beep still drives the rumble pulse and the HUD, the buzz starts at 25)
     } else if (!sim.beep) this.beepArmed = true;
     const level = sim.crashed ? 0 : clamp(Math.max(sim.haptic || 0, sim.speedWobble || 0), 0, 1); // (a speed wobble buzzes too: physics.js "Consequence")
     this.hapticLevel = level;

@@ -162,7 +162,7 @@ sessions; `check-edit.sh` syntax-checks edited JS and runs `npm test` after edit
 - The owner plays on a phone held sideways (about 844 x 390 CSS px). The game now defaults to **High** everywhere, a phone included
   ("default to high quality not low", 2026-11-29): `pickQuality` falls back to High, and the saved
   preset key is `tf-quality-v2` so an older save of Low is dropped (a pick made from now on is
-  kept); `adapt.js` sheds load on a phone that cannot hold it. The
+  kept); `adapt.js` sheds load on a phone that cannot hold it. Ultra Lite was tried and removed ("ultra lite is still unplayable.  So no need for it."). The
   whole title screen must fit that height (`@media (max-height: 480px)` in `index.html`),
   and the pause menu's FPS button is how they can report real frame rates (the readout always starts off, by the owner's request): ask for the readout
   (`60 fps  low  844x390  1.06M tris  155 calls`) when performance comes up.
@@ -173,7 +173,7 @@ sessions; `check-edit.sh` syntax-checks edited JS and runs `npm test` after edit
   and the mix was far too quiet (-28 dBFS riding, -47 standing still): `LEVEL` in `audio.js`. The
   owner then said "the voices need to be louder": `VOICE_RMS` 0.11 / `VOICE_PEAK` 0.41, and the riding bed
   ducks to `DUCK` 0.4 under a spoken line. Later: "sound is not working from the start, i have to go in and adjust the sound to get it to work" (a controller ride start is no gesture: `sound.start()` on the first tap anywhere). **There is no sound on / off
-  control** (the owner asked for it removed, 2026-11-29: Sound button and M key gone, an old `tf-mute` ignored). If the owner still hears nothing, ask where
+  control** (removed at the owner's request, 2026-11-29: no Sound button or M key, an old `tf-mute` ignored). If the owner hears nothing, ask where
   they play (Claude app, Safari, home-screen icon) and the phone's volume and silent switch.
 - **The tyre on dirt is the sound the owner cares about** ("the sound of the tire going
   over dirt when you are on a trail that is VERY ASMR"). It is `gritBuffer` in `audio.js`:
@@ -186,8 +186,8 @@ sessions; `check-edit.sh` syntax-checks edited JS and runs `npm test` after edit
   does"). The board decides: `sim.beep` (from 22 mph) and `sim.haptic` (0..1, from 25 mph to the
   nosedive speed); `Sound._warn()` plays one soft beep (the owner asked for "just one beep", twice
   "a bit quieter") and a pulsing buzz, `rumble.js` vibrates (Android) and rumbles a gamepad; the HUD
-  says "Ease off — nosedive risk" past `sim.haptic` 0.5. `tests/physics.test.mjs`; unheard here. Details: `sound.md`.
-  Then "Also there is no haptic feedback in the controller when I hit pushback": made firmer (`rumble.js`).
+  says "Ease off — nosedive risk" past `sim.haptic` 0.5. `tests/physics.test.mjs`. Details: `sound.md`.
+  Then "Also there is no haptic feedback in the controller when I hit pushback": made firmer (`rumble.js`). Later "remove the first pushback beep": no 22 mph sound (the pulse stays).
 - **Voices** (the owner: "dialog voices for things like when people fall to make comments and
   such, or fun noises when people bonk etc. Use all the onewheel lingo"): see Features, "Voices";
   the recording history is `docs/voices.md`.
@@ -298,16 +298,16 @@ tests/
 tools/
   testsum.mjs                 the tests, a few lines out (failing files, names, first error)
   where.mjs                   count, spacing and first positions of a trail feature
-  battery_range.mjs           battery drain per mile and range of the autopilot over the trail
+  battery_range.mjs           battery range of the autopilot
   shot.cjs                    one headless screenshot (software GL)
   shotset.cjs                 many screenshots with one Vite + browser of its own
-  soundlevel.cjs              loudness, brightness, peaks and crackle of the mix (dev server running)
-  cullcheck.cjs               nothing on screen missing from the culled instance buffers
+  soundlevel.cjs              loudness and peaks of the mix (dev server running)
+  cullcheck.cjs               culled instance buffers vs the screen
   ship.mjs                    test, build and list what to publish (publish skill)
-  merge_branch.mjs            merge a helper's branch, conflict ranges, test summary
-  wt-setup.sh                 ready a git worktree (node_modules link, free port)
-  make-artifact.mjs           the claude.ai artifact build (npm run build:artifact)
-  sw-manifest.mjs             the service worker's file list (path -> hash, bytes)
+  merge_branch.mjs            merge a helper's branch, test summary
+  wt-setup.sh                 ready a git worktree
+  make-artifact.mjs           the claude.ai artifact build
+  sw-manifest.mjs             the service worker's file list
   make_icons.mjs              home-screen icons
   pack_ground.py              Poly Haven ground layers -> public/assets/ground
   pack_structures.mjs         timber texture for bridges and cabins
@@ -318,22 +318,22 @@ tools/
   voices.mjs                  every spoken line's script; builds the voice sprites and voices.json
   voice_add.mjs               new or redone lines for a speaker (voices skill)
   voicelib.mjs                pure helpers for voice_add.mjs (tested)
-  voices_align_el.mjs         cut an ElevenLabs take by its aligned words
+  voices_align_el.mjs         cut a take by its aligned words
   voices_cut_gaps.mjs         cut a take on its silences (hoots)
   sidewinder_profile.mjs      what the Sierra Sidewinder GPX says
-  docs_diff.mjs               proves a reshuffle of CLAUDE.md into docs/ lost no line and no owner quote
+  docs_diff.mjs               proves a reshuffle of CLAUDE.md lost no line or owner quote
   data/                       sidewinder.json (GPX), voice_takes/ (cuts, transcriptions), rootbeer_pads.glb, howlau_parts.json
 .claude/
   settings.json               the two hooks
   hooks/                      session-start.sh, check-edit.sh
   skills/                     add-scanned-asset brief-helper merge-branch playtest publish tune-ride voices
 docs/
-  lessons.md                  lessons learned building each feature (history; the binding rules stay here)
-  voices.md                   how every voice batch was recorded, cut and checked (voices, takes, flows, credits)
-  measurements.md             each feature's measured draw calls, triangles and CPU cost, and how it rides
+  lessons.md                  lessons learned per feature (history)
+  voices.md                   how every voice batch was recorded
+  measurements.md             each feature's measured costs, and how it rides
   threejs.md                  what the r187 documentation says that matters here
-  rules.md                    long versions of the Places, adapt-ladder and performance-budget rules
-  gotchas.md                  long versions of the service worker, load order and culling gotchas
+  rules.md                    long versions of the rules
+  gotchas.md                  long versions of the gotchas
   features/                   one full write-up per feature (mountains.md, friends.md, ...); CLAUDE.md keeps the rules
 public/
   sw.js                       the service worker
@@ -360,24 +360,13 @@ it a Sidewinder. A place is a small record of numbers that everything reads (`gr
   `nearestTrail` (its nearest point jumps on the inside of a bend).
 - A place's influence must end inside its slot (`PLACE_PERIOD` > twice its reach) and fade to
   nothing before it ends, or the ground steps at the boundary.
-- Water sits in a basin (bed cut *or filled* to one profile, a rim built up round it). Running
-  water crosses on a bridge (`trailBridges`); `surfaceHeight` is what a wheel rides on (ground,
-  or deck). Physics uses `surfaceHeight`; meshes use `groundHeight`.
-- **The riding surface must never step along the trail.** The board follows the surface
-  with a free-falling body, so a step up reads as the ground rising at 100 m/s: a bridge
-  5 cm proud of the tread threw riders, and climbing back onto a deck from its side
-  launched the board 150 m. Decks ease into the ground at both ends, and `_advance` treats
-  any real step as a wall (over `STEP_MAX`) or a kerb.
+- Water sits in a basin (bed cut *or filled* to one profile, a rim built up round it). Running water crosses on a bridge (`trailBridges`); physics uses `surfaceHeight` (ground or deck), meshes `groundHeight`.
+- **The riding surface must never step along the trail**: a step up reads as the ground rising at 100 m/s (a bridge 5 cm proud threw riders). Decks ease into the ground at both ends; `_advance` treats any real step as a wall (over `STEP_MAX`) or a kerb.
 - A cabin is a place too (levelled pad, clearing, `cabinDistance` footprint, collider `kind = 'cabin'`).
 - Places need no downloads; anything that does needs files loads after the title screen and swaps
   in (the timber starts as one-pixel stand-ins, so there is no recompile and no pop).
 
-**Things on the tread have two halves that must agree.** Rocks and root mats are too small
-for the terrain mesh (1 m vertices), so they are *not* in `groundHeight()`. `land.js`
-owns the list (`trailObstacles`, `obstacleAt`), physics adds `obstacleAt()` on top of the
-ground, and `groundcover.js` draws a scanned rock or bark roots on each one. Drops are
-part of the trail profile (`rawProfile`, listed by `trailDrops`) and get a log on the lip.
-Change a shape in one place only: `land.js`.
+**Things on the tread have two halves that must agree.** Rocks and root mats are not in `groundHeight()` (the mesh is too coarse): `land.js` owns the list (`trailObstacles`, `obstacleAt`), physics adds `obstacleAt()` on the ground, `groundcover.js` draws each. Drops are in the trail profile (`rawProfile`, `trailDrops`). Change a shape in `land.js` only.
 
 **Riding switch is just riding** (the owner: "you should be able to go just as fast backwards. That is just riding switch"). `BoardSim.step` writes its speed laws for the way of travel (`sw = travelSign`) and mirrors them: the same pushback, buzz and nosedive either way. Pinned by `tests/physics.test.mjs`.
 
@@ -388,7 +377,7 @@ moment I get an extra bonk boost." `input.jump` is the button's held state and t
 jump: held on the ground it charges `sim.preload` (from `PRELOAD_TAP` 0.12 s, full at 0.6 s; the rider
 crouches, the board stays), a full charge
 makes the launch `PRELOAD_GAIN` 15% bigger. A release on plain ground is a hop; from 0.14 s before
-to 0.1 s after the wheel meets a rock or root a bonk (held through: a knock, harsher over 15 mph, a speed wobble over 18 mph (`physics.js`): "Spots like this over 18mph and not actually bonking these things should cause me to lose control.  Maybe not fall, but get squirrelly for sure."; before it "I am also not having any issues with hitting rocks or logs when going over 20mph like we talked about"); at a kicker or drop lip it adds the hop, up to 0.12 s late. The stick past
+to 0.1 s after the wheel meets a rock or root a bonk (held through: a knock, harsher over 15 mph, a speed wobble over 18 mph (`physics.js`): "Spots like this over 18mph and not actually bonking these things should cause me to lose control.  Maybe not fall, but get squirrelly for sure."; "don't have me wobbling when on the trail at speed.  it is annoying.  It should only happen when I am off trail or running over rocks and logs and such"; "the wobble is to fast back and forth.  It is like a spaz" (`SW_HZ` 2.2); before it "I am also not having any issues with hitting rocks or logs when going over 20mph like we talked about"); at a kicker or drop lip it adds the hop, up to 0.12 s late. The stick past
 `KICK_FWD` along the way of travel within `BOOST_WINDOW` 0.15 s of the release boosts a bonk
 (`input.kick`; Redwood sends 0). `UP_MAX` caps the jump's own lift; a loaded bonk lands with
 `LAND_READY` more tolerance. Pulling the stick back at touchdown sticks a hard landing (`LAND_PULL`). Landing crooked bails ("When i land at an angle i should bail. The faster i am going the less the angle needs to be"): air steering past the takeoff carve twists the nose; over `landAngle(speed)` is cause `sideways`. Details: `docs/features/controls.md`.
@@ -400,11 +389,7 @@ left of the nose, `steer > 0` means turn right relative to the direction of trav
 this instead of testing it. Change a sign only together with the tests in
 `tests/physics.test.mjs`.
 
-**Shared GLSL has one copy.** Atmosphere (`ATMOSPHERE_GLSL`: noise, sun scatter, canopy
-dapple) is in `env.js`; foliage (`SWAY_GLSL`, `PUSH_GLSL`, `LEAF_LIGHT_GLSL`,
-`LOD_FADE_GLSL`, `patchLeafLighting`) is in `trees.js`. The tree impostor, the sky and the ground cover
-include those, so a mesh and the billboard that replaces it stay identical. Do not paste
-a tuned copy into another shader.
+**Shared GLSL has one copy**: atmosphere (`ATMOSPHERE_GLSL`) in `env.js`, foliage (`SWAY_GLSL`, `PUSH_GLSL`, `LEAF_LIGHT_GLSL`, `LOD_FADE_GLSL`, `patchLeafLighting`) in `trees.js`; the impostor, sky and ground cover include them. Never paste a tuned copy.
 
 **Foliage gives way to the rider** (`PUSH_GLSL`, a vertex shader: `docs/rules.md`).
 
@@ -496,7 +481,7 @@ Details: `docs/features/friends.md`.
 
 ### Voices
 Recorded speech, one mp3 sprite per speaker (decision above; the owner: "Rootbeer has a catch phrase. 'I am Rootbeer...Rootbeer Float. Get it?'", "All the hikers and what not should have their lines recorded"; the Trooper and the Mannequin swapped voices: "I feel the mannequin voice and the trooper voices are reversed"; "Rootbeer is also known for singing a song in the ruts.  I forget how it goes but it is something about the rut itself."). `chatter.js`, `audio.js` `Sound.say`, `hud.say`, `tools/voices.mjs`, the `voices` skill; `tests/chatter.test.mjs`.
-Must not break: lines change in `tools/voices.mjs` (or `SHOUTS` / `LINES` in `passersby.js`), never by hand in `voices.json`; one speaker at a time, priorities and cooldowns keep it sparse (the grit must not be buried); a character without a `voices.json` entry is silent; the rut song (`rutsong`) is only the PLAYER's Rootbeer, once per rut section (`RUT`), a fall cuts it off.
+Must not break: lines change in `tools/voices.mjs` (or `SHOUTS` / `LINES` in `passersby.js`), never by hand in `voices.json`; one speaker at a time, priorities and cooldowns keep it sparse (the grit must not be buried); a character without a `voices.json` entry is silent; the rut song (`rutsong`) is only the PLAYER's Rootbeer, once per rut section (`RUT`) and at most every 10 minutes ("Don't sing the rut song more than once every 10 minutes."), a fall cuts it off.
 Details: `docs/features/voices.md`; recording log `docs/voices.md`.
 
 ### Wildlife
@@ -531,6 +516,7 @@ Then: "the split is good, but that should not limit me to 12 mph.  it is not eve
 Then: "again, the boulders are forcing me to slow down.  Just let me go through there.  The boulders will make me crash if I can't control myself"
 Then: "and add more trail splits and have one side have a skills obsticle like this.   again, i can go as fast as I can control, don't force me to go slow through those.  And make the split last WAY longer."
 Then: "put a boulder or two in the middle of splits to make it harder. Put more boulders to the sides of the boulder sections so you can't just go around them. This is coming along nice!"
+Then: "couple more boulders in the trail in the boulder section.  You built a wall on either side.  I meant to just have a them scattered on the sides of the trail and go quite a bit out from the trail so it is not easy to just go around all the boulders."; "i hit a boulder and just bounced off of it.  Was like 9mph" (`CRASH_ROCK` 2.4 m/s); "make the rock boulder sections twice as long, they are great".
 Then: "couple more boulders in the trail in the boulder section.  You built a wall on either side.  I meant to just have a them scattered on the sides of the trail and go quite a bit out from the trail so it is not easy to just go around all the boulders."
 Must not break: nothing drags; over `SLOW_CRASH` (14 mph) in a ford only is a fall ('rock'), never for friends; boulders are solid, flank ones 1.5 m apart (no wall); slabs overlap bank to bank; pickers read records only; `out.d` true offset, `out.t` tread distance; bodies on the trail go through `trailLane`; pick +1 (the left, tested by riding) is everyone's default and plain, beams on `SKILLS_PICK`; no friend on a beam.
 Details: `docs/features/slowareas.md`.

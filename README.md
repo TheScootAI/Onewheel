@@ -83,7 +83,7 @@ them; a returning player opens on the last one, so riding is one tap; `?step=1..
      holds the speed for you and all you do is steer and jump: buttons on the left edge pick
      10, 15 or 20 mph while riding, and a STOP button holds you still (13 mph until you pick one).
      The help under the settings is the chosen mode's.
-   - **Detail**: Low, Medium, High, Ultra Lite, Ultra (High unless you pick another; Low turns off anti-aliasing,
+   - **Detail**: Low, Medium, High, Ultra (High unless you pick another; Low turns off anti-aliasing,
      bloom, light shafts and ground parallax). If the device cannot hold the preset the game sheds
      load by itself, effects first and sharpness last, and remembers what worked.
    - **Start at**: **Start** (the trailhead), or a checkpoint a little before a trail feature, to try

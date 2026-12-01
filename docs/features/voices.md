@@ -87,3 +87,8 @@ How each batch was recorded, cut and checked (voices, takes, flows, transcriptio
   the quiet, a fall or shout drops it, never while `crashed`), ONCE per section: it is armed again only
   after `RUT.rearm` 15 s out of the ruts (and `COOLDOWN.rutsong` 60 s). Silent without the line in the
   bank. `tests/chatter.test.mjs`. A fall (`onCrash`) cuts the song off mid-line (`Chatter.songCut`, `Sound.stopSong()`, the subtitle cleared), so the ouch is not held behind its 9 s. It relies on `sim.inRuts` (physics.js). Recording: `docs/voices.md`.
+
+
+## The rut song at most once every 10 minutes (2026-12-01)
+
+The owner: "Don't sing the rut song more than once every 10 minutes." `COOLDOWN.rutsong` is 600 s (it was 60), on top of once per rut section.

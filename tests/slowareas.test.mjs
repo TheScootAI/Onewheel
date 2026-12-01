@@ -420,9 +420,9 @@ test('a boulder is solid: ridden into fast it is a wipe-out (rock); brushed slow
     assert.equal(slow.crashed, null, `${name(z)}: down the centre line at 1.3 m/s: ${slow.crashed}`);
     assert.ok(slow.sim.z < z.b, `${name(z)}: rode straight through at 1.3 m/s`);
     // between the two: a bounce, felt (sim.onBump: main.js plays the knock rumble), not a fall
-    const mid = rideThrough(z.a - 10, z.b + 5, 2.6, { steer: centre, seconds: 30 });
-    assert.equal(mid.crashed, null, `${name(z)}: down the centre line at 2.6 m/s: ${mid.crashed}`);
-    assert.ok(mid.bumps >= 1, `${name(z)}: no bump reported at 2.6 m/s`);
+    const mid = rideThrough(z.a - 10, z.b + 5, 2.0, { steer: centre, seconds: 30 }); // (CRASH_ROCK 2.4: the owner hit one at 9 mph and only bounced)
+    assert.equal(mid.crashed, null, `${name(z)}: down the centre line at 2.0 m/s: ${mid.crashed}`);
+    assert.ok(mid.bumps >= 1, `${name(z)}: no bump reported at 2.0 m/s`);
   }
 });
 
