@@ -24,7 +24,7 @@ to ride off.
   (one in five; pump tracks' and Sidewinders' berms never have one, so about one in three of the
   rest), **18 at the exit and 11 at the entry**, 19 to 3648 m of trail parameter apart (mean 1091).
   The first: s 456 (entry), 562 (entry), 698 (exit), 3409, 3961, 4972 (entry), 5467, 6028, 8013,
-  8045 (entry), ... (Before the long splits came in: 31, 20 and 11; the ride figures below are from then.)
+  8045 (entry), ... (Before the long splits came in: 31, 20 and 11; the ride table below was re-measured on the 29 and is the same within a few centimetres.)
 - **Size.** `JUMP_H` 0.7 to 0.95 m above the tread (seeded), the ramp `H (u / L)^1.6` over
   `L = 1.6 H / LIP_SLOPE` (4.1 to 5.6 m of trail), so every lip leaves at `LIP_SLOPE` 0.27 (15
   degrees); the far side falls over `JUMP_BACK` 3.2 m (a smoothstep, 0.33 to 0.45 at its steepest)
@@ -87,10 +87,10 @@ the same flight to the centimetre):
 
 | Speed | Air | Up (over the ground under the board) | Lands on | Impact | Crashes |
 | --- | --- | --- | --- | --- | --- |
-| 6 m/s (13 mph) | 0.49 to 0.58 s | 0.30 to 0.55 m | 2.5 to 3.3 m | 2.9 to 4.4 m/s | 0 of 31 |
+| 6 m/s (13 mph) | 0.51 to 0.58 s | 0.29 to 0.55 m | 2.5 to 3.3 m | 2.9 to 4.4 m/s | 0 of 29 |
 | 10 m/s (22 mph) | 0.63 to 0.74 s | 0.88 to 1.19 m | 5.6 to 6.7 m | 4.3 to 4.9 m/s | 0 |
-| 14 m/s (31 mph) | 0.74 to 0.92 s | 1.14 to 1.51 m | 8.5 to 10.9 m | 4.8 to 5.5 m/s | 0 |
-| 18 m/s (40 mph) | 0.40 to 1.13 s | 0.47 to 2.00 m | 6.5 to 17 m | 3.3 to 7.9 m/s | 4 of 31 hands off, 0 pulling back |
+| 14 m/s (31 mph) | 0.81 to 0.90 s | 1.23 to 1.51 m | 9.2 to 10.8 m | 4.8 to 5.5 m/s | 0 |
+| 18 m/s (40 mph) | 0.40 to 1.13 s | 0.47 to 2.00 m | 6.5 to 17 m | 3.3 to 6.3 m/s | 4 of 29 hands off, 0 pulling back |
 
 (18 m/s is past any nosedive: only a runaway down a hill gets there.) Carving the wall from the
 apex and holding the line out of it at 8, 10 and 12 m/s: up 0.64 to 0.93, 0.88 to 1.20 and 1.02
