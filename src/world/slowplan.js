@@ -24,8 +24,8 @@
 //   * Since "add more trail splits and have one side have a skills obsticle like this ... And make the split
 //     last WAY longer": splits are 150 m and more, a split's SKILLS_PICK path carries balance beams
 //     (skillplan.js splitBeams: built from the record and the ground, which reads nothing of this), and each
-//     path has a boulder its lane swerves round ("put a boulder or two in the middle of splits"). A garden
-//     is flanked by boulders a board cannot get between ("so you can't just go around them").
+//     path has a boulder its lane swerves round ("put a boulder or two in the middle of splits"). A garden has
+//     boulders scattered well out either side (FLANK_*: "so it is not easy to just go around all the boulders").
 //
 // How it fits the world (the rules of brushplan.js, which this copies):
 //   * No three.js, no DOM: the tests ride it. world/slowareas.js draws it.
@@ -75,9 +75,17 @@ export const BOULDER_HALF = 0.55; // m from the corridor's centre line to the ne
 export const BOULDER_R = [0.35, 0.7]; // m: a boulder's radius (0.7 to 1.4 m across)
 export const BOULDER_GAP = 0.9; // m between two boulders, at the least: no walls
 export const BOULDER_REACH = 2.7; // m from the centre line that no boulder of the slalom reaches past (a landmark's solids keep 3 m) ...
-export const FLANK_IN = 2.0; // ... the flanks' inner row starts this far out (its middle) ...
-export const FLANK_REACH = 4.9; // ... and no flank boulder reaches past this
-export const FLANK_GAP = [0.1, 0.3]; // m between two flank boulders (in the trail's frame): under the 0.4 m a board (radius 0.2 against a boulder, physics.js) needs to get between
+export const BOULDER_MID = [2, 4]; // how many more boulders stand in the corridor's own way (the owner: "couple more boulders in the trail in the boulder section"), the line still BOULDER_HALF clear
+// The flanks: boulders SCATTERED either side, well out (the owner, of the first try, two tight rows: "You built a
+// wall on either side.  I meant to just have a them scattered on the sides of the trail and go quite a bit out
+// from the trail so it is not easy to just go around all the boulders."). Each one can be steered round; together
+// they leave no clear run round the garden.
+export const FLANK_IN = 3.0; // m out: where the lines the flanks cover begin (a flank boulder's middle stands no nearer than 0.5 m inside it; the corridor's scatter reaches 2.7) ...
+export const FLANK_REACH = 15.5; // ... and the farthest any part of one does (thinning out with distance)
+export const FLANK_R = [0.45, 1.15]; // m: a flank boulder's radius (0.9 to 2.3 m across: the bands' boulders 1.02 to 1.13, the scatter beyond and the gap fillers smaller, the scatter bigger further out)
+export const FLANK_GAP = 1.5; // m between two flank boulders' surfaces, at the least (and BOULDER_GAP from the corridor's): a board can always be steered between two
+export const FLANK_COVER = 11; // m out: every line along the garden from FLANK_IN to here meets a boulder ...
+export const FLANK_RUN = 12; // ... within this many metres (world, along the line) of the last one, or of the garden's ends
 
 // Trail splits
 export const SPLIT_LEN = [150, 280]; // m of trail the two paths run whole (the tapers come on top)
@@ -320,22 +328,41 @@ function buildBoulders(g, site, rng) {
     return m - r;
   };
   const rocks = [];
+  const _w = { x: 0, z: 0 };
+  const _n = { s: 0, d: 0 };
   const tryRock = (t0, d0, r, role) => {
     if (t0 - r < 1 || t0 + r > len - 1) return false;
     if (Math.abs(d0) + r > BOULDER_REACH) return false;
     if (clearance(t0, d0, r) < H) return false;
     for (const q of rocks) if (Math.hypot(q.t - t0, q.d - d0) < q.r + r + BOULDER_GAP + 0.2) return false; // (+0.2: measured along the trail's own frame, which a bend squeezes on its inside)
-    rocks.push({ t: t0, d: d0, r, role });
+    const w = worldAt(sOf(z.S, t0), d0, _w);
+    rocks.push({ t: t0, d: d0, r, role, x: w.x, z: w.z });
     return true;
   };
+  /** Is the ground at (t, d) this garden's own, flank-wise: dry, nearer this stretch of trail than any other, clear of a cabin's yard? (Else nobody rides round there anyway, and no boulder goes there.) */
+  const own = (t0, d0, margin) => {
+    const w = worldAt(sOf(z.S, t0), d0, _w);
+    if (waterAt(w.x, w.z) < margin) return false; // (a garden keeps 5 m from water on its centre line, a lake shore may come nearer out here)
+    if (cabinDistance(w.x, w.z) < margin + 8) return false;
+    nearestTrail(w.x, w.z, _n);
+    return Math.abs(_n.d) > Math.abs(d0) - 0.5 - margin && Math.abs(_n.s - sOf(z.S, t0)) < 3 + Math.abs(d0); // (not nearer another stretch of the trail: a bend coming back)
+  };
+  /** A flank boulder at (t0, d0, r), if one may stand there (not yet placed), else null. */
+  const flankAt = (t0, d0, r) => {
+    const ad = Math.abs(d0);
+    if (t0 - r < 1 || t0 + r > len - 1 || ad < FLANK_IN - 0.5 || ad + r > FLANK_REACH) return null;
+    if (ad - r < z.amp + H + 0.6 && clearance(t0, d0, r) < H + 0.4) return null;
+    const w = worldAt(sOf(z.S, t0), d0, _w);
+    const wx = w.x;
+    const wz = w.z;
+    for (const q of rocks) if (Math.hypot(q.x - wx, q.z - wz) < q.r + r + (q.role === 'flank' ? FLANK_GAP + 0.05 : BOULDER_GAP + 0.1)) return null; // (in the world: out here a bend's frame is squeezed or stretched by a third)
+    if (!own(t0, d0, r + 0.5)) return null;
+    return { t: t0, d: d0, r, role: 'flank', x: wx, z: wz };
+  };
   const tryFlank = (t0, d0, r) => {
-    if (t0 - r < 1 || t0 + r > len - 1 || Math.abs(d0) + r > FLANK_REACH) return false;
-    if (clearance(t0, d0, r) < H + 0.4) return false;
-    for (const q of rocks) if (Math.hypot(q.t - t0, q.d - d0) < q.r + r + FLANK_GAP[0]) return false;
-    const w = worldAt(sOf(z.S, t0), d0, { x: 0, z: 0 });
-    if (waterAt(w.x, w.z) < r + 0.5) return false; // (a garden keeps 5 m from water on its centre line: none out in it)
-    rocks.push({ t: t0, d: d0, r, role: 'flank' });
-    return true;
+    const q = flankAt(t0, d0, r);
+    if (q) rocks.push(q);
+    return !!q;
   };
   // a gate at every swing: one boulder on the inside of it, nudging into the tread, and one across the corridor from it
   for (let k = 0; ; k++) {
@@ -355,7 +382,104 @@ function buildBoulders(g, site, rng) {
       if (tryRock(t + dt, corridorAt(z, t + dt) + sg * (H + r + 0.05 + 0.25 * rng()), r, 'outer')) break;
     }
   }
-  // and a scatter further out, either side
+  // a couple more in the corridor's own way (the owner: "couple more boulders in the trail in the boulder
+  // section"): beside its line, between two gates, the line still BOULDER_HALF clear (tryRock)
+  const mids = BOULDER_MID[0] + Math.floor(rng() * (BOULDER_MID[1] - BOULDER_MID[0] + 1));
+  for (let i = 0, made = 0; i < 120 && made < mids; i++) {
+    const r = BOULDER_R[0] + (BOULDER_R[1] - BOULDER_R[0]) * 0.7 * rng();
+    const t = z.leg + rng() * (len - 2 * z.leg);
+    const sg = rng() < 0.5 ? -1 : 1;
+    if (tryRock(t, corridorAt(z, t) + sg * (H + r + 0.02 + 0.08 * rng()), r, 'mid')) made++;
+  }
+  // and the flanks: boulders scattered either side from FLANK_IN to FLANK_REACH, thinning out with distance,
+  // each FLANK_GAP clear of the next (the owner: "I meant to just have a them scattered on the sides of the trail
+  // and go quite a bit out from the trail so it is not easy to just go around all the boulders").
+  //   1. Bands along the garden, each a boulder wide (its boulders cover it across), one beyond the other from
+  //      FLANK_IN to FLANK_COVER; in each a boulder every P (under FLANK_RUN in the world, see below), each band
+  //      half a pitch on from the last, so neighbours never line up: no row, no wall, and any line along the
+  //      garden meets one boulder per band per pitch. Jittered along, across and in size.
+  //   2. A loose scatter beyond, thinning out to FLANK_REACH.
+  //   3. A sweep along the garden: whichever line (FLANK_IN to FLANK_COVER out) would next run FLANK_RUN clear
+  //      (a band's boulder that could not stand) gets one as late as it can stand, turned to cover the most
+  //      other open lines. (Filling all of it that way, or the longest gaps first, jammed: no room left.)
+  const flankR = (ad) => FLANK_R[0] + (FLANK_R[1] - FLANK_R[0]) * Math.min(1, 0.3 * rng() + 0.7 * rng() * Math.min(1, (ad - FLANK_IN) / (FLANK_COVER - FLANK_IN)));
+  // the lines: every LD out, a point every LS m of trail; a point is covered inside a boulder, or off the garden's own ground (water, another stretch of trail, a yard)
+  const LS = 0.5;
+  const LD = 0.2; // m between two lines
+  const nT = Math.floor(len / LS) + 1;
+  const lineD = [];
+  for (const sg of [-1, 1]) for (let ad = FLANK_IN; ad <= FLANK_COVER + 1e-9; ad += LD) lineD.push(sg * ad);
+  const nL = lineD.length;
+  const PX = new Float64Array(nL * nT);
+  const PZ = new Float64Array(nL * nT);
+  const along = new Float64Array(nL * nT); // world metres along the line from its start
+  const cover = new Uint8Array(nL * nT);
+  for (let l = 0; l < nL; l++) {
+    for (let i = 0; i < nT; i++) {
+      const k = l * nT + i;
+      const w = worldAt(sOf(z.S, i * LS), lineD[l], _w);
+      PX[k] = w.x;
+      PZ[k] = w.z;
+      along[k] = i ? along[k - 1] + Math.hypot(w.x - PX[k - 1], w.z - PZ[k - 1]) : 0;
+      if (!own(i * LS, lineD[l], 0.3)) cover[k] = 1;
+    }
+  }
+  const mark = (q) => {
+    const i0 = Math.max(0, Math.floor((q.t - 3 * q.r - 1) / LS));
+    const i1 = Math.min(nT - 1, Math.ceil((q.t + 3 * q.r + 1) / LS));
+    for (let l = 0; l < nL; l++) {
+      if (Math.abs(lineD[l] - q.d) > 2 * q.r + 0.5) continue;
+      for (let i = i0; i <= i1; i++) {
+        const k = l * nT + i;
+        if (!cover[k] && Math.hypot(PX[k] - q.x, PZ[k] - q.z) < q.r - 0.03) cover[k] = 1;
+      }
+    }
+  };
+  // The bands' boulders are spaced in metres along the line 7 m out (a bend stretches the world on its outside and
+  // squeezes it on its inside: measured along the middle, the bands at 3 and 11 m see 0.76 to 1.24 of it, and
+  // neighbouring bands keep their stagger). Each band is half a pitch on from the last; the one two bands out is a
+  // boulder's width plus FLANK_GAP away across, so it may stand level with it.
+  const P = 9.2; // m (along the middle line) between two boulders of a band
+  const midLine = Math.round((7 - FLANK_IN) / LD);
+  for (const sg of [-1, 1]) {
+    const ml = ((sg < 0 ? 0 : nL / 2) + midLine) * nT;
+    const tAt = (m) => {
+      let i = 0;
+      while (i < nT - 1 && along[ml + i] < m) i++;
+      return i && along[ml + i] > along[ml + i - 1] ? (i - 1 + (m - along[ml + i - 1]) / (along[ml + i] - along[ml + i - 1])) * LS : i * LS;
+    };
+    const total = along[ml + nT - 1];
+    let lo = FLANK_IN - 0.15;
+    const m0 = 1.5 + rng() * 0.4 * P;
+    for (let j = 0; lo < FLANK_COVER; j++) {
+      const h = 0.94 + 0.06 * rng(); // half the band's width (over 0.935: a boulder two bands out, at the same place along, is FLANK_GAP clear across)
+      const dC = lo + h;
+      const mj = m0 + (j % 2) * 0.5 * P + 0.2 * (rng() - 0.5);
+      for (let k = -1; ; k++) {
+        const r = Math.min(FLANK_R[1], h + 0.08 + 0.05 * rng());
+        const m = mj + (k - Math.floor(mj / P)) * P + 0.3 * (rng() - 0.5);
+        if (m > total + 2) break;
+        if (m < -2) continue;
+        const t = Math.max(1 + r, Math.min(len - 1 - r, tAt(m)));
+        const slack = Math.max(0, r - 0.07 - h);
+        // (where it cannot stand, a little along either way: up to 2 m, the run's slack)
+        for (let tries = 0; tries < 9; tries++) {
+          const dt = Math.ceil(tries / 2) * (tries % 2 ? 1 : -1) * (0.4 + 0.1 * rng());
+          if (tryFlank(Math.max(1 + r, Math.min(len - 1 - r, t + dt)), sg * (dC + (rng() - 0.5) * slack), r)) break;
+        }
+      }
+      lo = dC + h;
+    }
+  }
+  for (const sg of [-1, 1]) {
+    const n0 = Math.round(len / 12);
+    for (let i = 0, made = 0; i < n0 * 10 && made < n0; i++) {
+      const ad = FLANK_COVER + (FLANK_REACH - FLANK_R[1] - FLANK_COVER) * rng() ** 1.3;
+      const r = flankR(ad);
+      if (tryFlank(r + 1 + rng() * (len - 2 - 2 * r), sg * ad, r)) made++;
+    }
+  }
+  // the corridor's scatter, either side out to BOULDER_REACH (after the bands: their boulders cover the lines nearest it)
   const fill = Math.round(len / 3.5);
   for (let i = 0, made = 0; i < fill * 8 && made < fill; i++) {
     const r = BOULDER_R[0] * 0.8 + (BOULDER_R[1] - BOULDER_R[0] * 0.8) * rng();
@@ -363,29 +487,67 @@ function buildBoulders(g, site, rng) {
     const d = (rng() < 0.5 ? -1 : 1) * (1.4 + rng() * 1.3);
     if (tryRock(t, d, r, 'fill')) made++;
   }
-  // and the flanks (the owner: "Put more boulders to the sides of the boulder sections so you can't just go
-  // around them"): two staggered rows either side beyond the scatter, from FLANK_IN out to FLANK_REACH,
-  // boulder after boulder with gaps narrower than a board (FLANK_GAP), the whole length of the garden.
-  // The corridor keeps its BOULDER_HALF (tryRock's clearance); only the gap rule is a flank's own.
-  for (const sg of [-1, 1]) {
-    for (const [row, d0, d1, r0, r1] of [[0, FLANK_IN, FLANK_IN + 0.8, 0.45, 0.7], [1, FLANK_IN + 1.3, FLANK_IN + 2.2, 0.4, 0.7]]) {
-      let t = 1 + rng() * 0.8 + row * 0.7;
-      while (t < len - 1) {
-        let placed = false;
-        for (let tries = 0; tries < 6 && !placed; tries++) {
-          const r = r0 + (r1 - r0) * rng();
-          const d = sg * (d0 + (d1 - d0) * rng());
-          placed = tryFlank(t + r, d, r);
-          if (placed) t += 2 * r + FLANK_GAP[0] + (FLANK_GAP[1] - FLANK_GAP[0]) * rng();
+  for (const q of rocks) mark(q);
+  const RUN_T = FLANK_RUN - 0.6; // (the builder's own target: the test samples the world more finely, with a board's radius)
+  const gaveUp = new Int32Array(nL).fill(-1); // per line: the point up to which it was given up (no boulder could stand there)
+  z.holes = 0;
+  for (let it = 0; it < 1000; it++) {
+    // each line's deadline: the first point where the run since its last cover (or its start) passes RUN_T; the earliest of all
+    let L = -1;
+    let dl = nT;
+    let lc = -1;
+    for (let l = 0; l < nL; l++) {
+      let c = gaveUp[l];
+      for (let i = c + 1; i < dl; i++) {
+        const k = l * nT + i;
+        if (cover[k]) {
+          c = i;
+          continue;
         }
-        if (!placed) t += 0.5;
+        if (along[k] - (c < 0 ? 0 : along[l * nT + c]) > RUN_T) {
+          L = l;
+          dl = i;
+          lc = c;
+          break;
+        }
       }
     }
-  }
-  // ... and smaller ones into the holes left between the rows (no channel runs along between them)
-  for (let i = 0; i < len * 40; i++) {
-    const r = 0.3 + 0.25 * rng();
-    tryFlank(1 + rng() * (len - 2), (rng() < 0.5 ? -1 : 1) * (FLANK_IN - 0.2 + rng() * (FLANK_REACH - FLANK_IN)), r);
+    if (L < 0) break;
+    // the latest point of that run (from up to 2 m before the deadline) where a boulder covering line L may stand,
+    // its middle moved across to cover the most other lines still open there
+    let placed = null;
+    const back = Math.floor(rng() * 2 / LS);
+    const order = [];
+    for (let i = dl - back; i > lc; i--) order.push(i);
+    for (let i = dl - back + 1; i <= dl; i++) order.push(i);
+    const late = []; // (the last resort: up to 2.5 m past the deadline, a run a little long rather than a hole)
+    for (let i = dl + 1; i < Math.min(nT, dl + 2.5 / LS); i++) late.push(i);
+    // (and if none fits, a smaller one: down to FLANK_R[0], which squeezes in between the corridor's scatter and the bands)
+    for (const [where, small] of [[order, false], [order, true], [late, false], [late, true]]) {
+      for (const i of where) {
+        const r = small ? FLANK_R[0] + 0.1 * rng() : flankR(Math.abs(lineD[L]));
+        let score = -1;
+        for (const f of [-0.7, -0.35, 0, 0.35, 0.7]) {
+          const q = flankAt(i * LS, lineD[L] + f * (r - 0.1), r);
+          if (!q) continue;
+          let sc = rng() * 0.5;
+          for (let l = 0; l < nL; l++) if (Math.abs(lineD[l] - q.d) < r - 0.05 && !cover[l * nT + i]) sc++;
+          if (sc > score) {
+            score = sc;
+            placed = q;
+          }
+        }
+        if (placed) break;
+      }
+      if (placed) break;
+    }
+    if (placed) {
+      rocks.push(placed);
+      mark(placed);
+    } else {
+      gaveUp[L] = dl; // (a hole: the test finds any)
+      z.holes++;
+    }
   }
   rocks.sort((p, q) => p.t - q.t);
   const w = { x: 0, z: 0 };
@@ -743,5 +905,6 @@ export function inSlow(x, z, margin = 0) {
   nearestTrail(x, z, _nt);
   if (f && Math.abs(_nt.s - f.s0) < f.half + 2 + margin && Math.abs(_nt.d) < 8) return true;
   const q = slowZone(_nt.s, margin);
-  return !!q && _nt.s > q.a - margin && _nt.s < q.b + margin && Math.abs(_nt.d) < 3 + 4;
+  if (!q || _nt.s <= q.a - margin || _nt.s >= q.b + margin) return false;
+  return Math.abs(_nt.d) < 3 + 4 || (q.kind === 'boulders' && rockDistance(x, z) < 1 + margin / 4); // (a garden's flank boulders stand out to FLANK_REACH, among the trees: nobody inside or against one)
 }

@@ -187,3 +187,17 @@ be a rewrite) are in `docs/threejs.md`: read it before touching shadows, instanc
 - **Stale builds** (Pages lets a browser keep a file ten minutes): the entry script gets `?v=<hash>` and the
   title screen shows `build <short commit>`. Commit before building, quote that id with a link, and ask
   for it when the owner reports that a change "is not there". Long version: `docs/gotchas.md`.
+
+## Title-screen picks (moved from CLAUDE.md)
+
+- Title-screen picks are bound by their data attribute only (`button[data-q]`, `[data-r]`, `[data-f]`, ...): bound to
+  every button, the preset handler saved "undefined" and reloaded the page whenever FPS was tapped.
+- CLAUDE.md's "Verifying changes" said, before 2026-12-01:
+2. Anything visual needs a screenshot you actually look at. This container has no GPU:
+   Chromium renders with SwiftShader at well under 1 fps, so
+- (CLAUDE.md's load-order gotcha said, before 2026-12-01:)
+  are prefetched (`riderload.js`, `docs/features/rider-loading.md`). The scanned props and the
+  voices still arrive while the menu is up (`propsDone`; with `?frames=N` boot also waits for
+  them so screenshots show the whole scene). Low and Medium load `ground/lite/` instead of
+  `ground/` (`quality.ground`). Re-measure throttled before adding to the blocking set
+  (`docs/gotchas.md`).
