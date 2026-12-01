@@ -27,7 +27,8 @@ Read this file, then ONLY the docs for the job in hand (`docs/features/`):
 | mountains / the Sidewinder downhill, `course.js` | `mountains.md` / `sidewinder.md` |
 | great lakes / landmarks / trail signs | `great-lakes.md` / `landmarks.md` / `signs.md` |
 | berms, bank physics, pump tracks / steep drops / long steeps | `berms-pump-tracks.md` / `steep-drops.md` / `long-steeps.md` |
-| grand hills (big bare descents) | `grand-hills.md` |
+| grand hills | `grand-hills.md` |
+| berm jumps | `berm-jumps.md` |
 | skills features / trail traffic / wildlife | `skills.md` / `traffic.md` / `wildlife.md` |
 | brush runs (`brushplan.js`) / long bridges | `brush.md` / `long-bridges.md` |
 | boulder gardens, trail splits, fords (`slowplan.js`) | `slowareas.md` |
@@ -193,15 +194,8 @@ sessions; `check-edit.sh` syntax-checks edited JS and runs `npm test` after edit
 - **Control modes** (the owner: "add a simple control mode. You just go 13 mph and all you do is turn and jump. It is called Redwood (Easy) Mode. Current controls are Skyline (Advanced) mode"). `src/controls.js` `redwoodThrottle(v, target)` holds the speed; `main.js` `drive()` swaps it in for the sticks' throttle (Skyline passes `input` through). Picked in the title screen's settings step, kept in `tf-controls` (`?controls=redwood`); a new game defaults to Redwood (the owner: "Default a new game to Redwood controls"), a saved pick wins. **Speed picker** (the owner: "For redwood mode have a speed selection on the left. 10.15.20 mph speeds to select"; "10 mph in bottom and 20 on top and stop button at bottom"): `#speedPick`, 20 / 15 / 10 / STOP, keys 1 2 3 and 0, kept in `tf-redwood-mph` (`?mph=`); 13 mph until one is picked. `tests/redwood.test.mjs`; details (parse only a value that exists: `Number(null)` is Stop): `docs/features/controls.md`.
 - **Pause / back to the menu** (the owner: "how can I get back to home screen/settings?": a phone had no way). Keyboard P or Esc, gamepad Start, and on touch screens `#pauseBtn` (top right, 48 px, riding only). `pause()` brings the title screen back on its last step with Resume on every step; every step works there (a detail change reloads).
 - **Goofy riders** (the owner: "have Trooper and Ranger ride goofy"): right foot forward. `GOOFY` in `rider/rider.js` lists them; the pose solver mirrors the board state and reflects the joints. Add an id to `GOOFY` to make a rider goofy. Details: `docs/features/goofy.md`.
-- **Full screen.** iPhone Safari has no fullscreen API; in landscape its bars leave about
-  874 x 292 CSS px. The page is an installable web app (`public/manifest.webmanifest`, `apple-*`
-  meta tags, icons from `tools/make_icons.mjs`): from the home screen it has no bars. The title
-  screen hints at that on iPhone, has a Full screen button where the API exists, and must fit
-  292 px of height (`@media (max-height: 340px)` drops the control help).
-- **The trail has to read at a glance** (the owner could not see it when the tread was only slightly
-  paler than the forest floor): a pale dirt ribbon with a darker shoulder (`terrain.js`), grass 0.4 m
-  clear of the edge (`groundcover.js`), the camera high enough to see it (`camera.js` `rise`).
-  Check the phone-preset screenshot before changing ground colours.
+- **Full screen**: an installable web app; the title screen must fit 292 px of height (`docs/features/menu.md`).
+- **The trail has to read at a glance**: check the four-place phone-preset screenshot before changing ground colours (`docs/rules.md`).
 - "Much better graphics" is a standing goal. Real scanned assets beat procedural
   stand-ins; see `add-scanned-asset`. Characters first: "If there is one thing to up the budget on slightly i would say it is the character models if need be".
 
@@ -267,6 +261,7 @@ src/
     ruts.js          ruts (long steeps, rut sections): a fine strip sampled from surfaceHeight over the tread, in the ground's own material
     signs.js         trail signs: warnings, STEEP DROP, LONG STEEP, trailhead, tutorial, PUMP TRACK, SKILLS (canvas-painted atlas, no downloads)
     brushplan.js     brush runs: where the trail runs between chest-high bushes, how deep in a wheel is (no three.js; tested)
+    bermjumps.js     berm jumps: where, what shape (no three.js; tested)
     slowplan.js      slow areas: boulder gardens, trail splits, fords and their slabs: where, shape, lanes, what the wheel meets (no three.js; tested)
     skillplan.js     skills features (seesaw, skinny, drop, log, wave) and a split's beams: where, shape, what the wheel rides (no three.js; tested)
     skills.js        draws them: timber boxes and logs, a seesaw's plank tipped by skillplan's own function
@@ -294,11 +289,13 @@ src/
 tests/
   helpers.mjs                 autopilot ride and shared helpers (plain Node)
   passersby-harness.mjs       player, two friends and the trail traffic, headless
+  bermjump-ride.mjs           rides a jump
   adapt.test.mjs ambulance.test.mjs berms.test.mjs health.test.mjs boardstyle.test.mjs brush.test.mjs buddy.test.mjs chatter.test.mjs idle.test.mjs
   docs.test.mjs fauna.test.mjs greatlake.test.mjs input.test.mjs jump.test.mjs
   landmarks.test.mjs longsteep.test.mjs menuflow.test.mjs checkpoints.test.mjs mountain.test.mjs padnav.test.mjs passersby.test.mjs physics.test.mjs riderload.test.mjs rumble.test.mjs
   places.test.mjs ragdoll.test.mjs redwood.test.mjs ruts.test.mjs sidewinder-course.test.mjs sidewinder.test.mjs grandhill.test.mjs
   signs.test.mjs skills.test.mjs slowareas.test.mjs longbridge.test.mjs speedblur.test.mjs steepdrop.test.mjs timeofday.test.mjs tools.test.mjs world.test.mjs
+  bermjump.test.mjs
 tools/
   testsum.mjs                 the tests, a few lines out (failing files, names, first error)
   where.mjs                   count, spacing and first positions of a trail feature
@@ -349,7 +346,7 @@ public/
 
 **Headless-testable core.** `util.js`, `controls.js`, `adapt.js`, `ambulance.js`, `health.js`, `world/land.js`, `world/fauna.js`, `world/passersby.js`, `rider/physics.js`, `rider/buddy.js`, `rider/idle.js`,
 `rider/dims.js`, `rider/ragdoll.js`, `world/lakeplan.js`, `world/sidewinder.js`, `world/skillplan.js`, `world/brushplan.js`, `world/slowplan.js`, `course.js`, `timeofday.js`, `boardstyle.js`, `menuflow.js`, `riderload.js`, `padnav.js`, `rumble.js` and `chatter.js` must not import three.js or touch the DOM. The
-tests and the autopilot depend on that.
+tests and the autopilot depend on that. So must `bermjumps.js`.
 
 **One world function.** Physics, meshing and placement all sample `land.js`. Never give
 a mesh its own idea of the ground. The world is endless: no global arrays of objects,
@@ -468,6 +465,11 @@ Details: `docs/features/landmarks.md`.
 Must not break: berm tables are built on a fixed grid from place records only (never call `bridgeOf` or anything that samples the ground while building); a wall grows over 9 m at least and no faster than `BERM_RATE` (`docs/lessons.md`) or it is a kicker; an S's two walls end where the trail really bends the other way (both stand in the crossover: `bermSide`); no berms on a mountain's hairpins; check every zone (`trailPumps(0, 31200)`).
 Details: `docs/features/berms-pump-tracks.md`.
 
+### Berm jumps
+(the owner: "There should be some spots where there is a boulder at the end of a berm that you can ride off of and get air"; then "you can make some work in the reverse.  I assume at some point i will turn around and run it in reverse.") A ramp onto a boulder outside a berm's end, 0.7-0.95 m up; 29 in z 0-31200, 11 facing back. `world/bermjumps.js`, `land.js`, `groundcover.js`; `tests/bermjump.test.mjs`.
+Must not break: the picker reads records only (berm tables, curvature, `landLie`); nothing within `JUMP_IN` 0.9 m of the centre line; never a step either way; check every jump.
+Details: `docs/features/berm-jumps.md`.
+
 ### Steep drops
 (the owner: "there should be some spots where the other riders come to a stop at and contemplate going forward because the drop is so steep. Always a fun time.") `land.js` `trailSteepDrops` / `steepAhead` / `trailSteepSigns`, `buddy.js` `_ponder`; `tests/steepdrop.test.mjs`.
 Must not break: the picker never samples the ground nor calls a landmark function (place records and `smoothBase` only); the face is a smooth curve, never a step; the landing transition must still be falling where a fast rider comes down.
@@ -578,9 +580,7 @@ Details: `docs/features/long-bridges.md`.
 
 ## Gotchas learned the hard way
 
-- **Stale builds** (Pages lets a browser keep a file ten minutes): the entry script gets `?v=<hash>` and the
-  title screen shows `build <short commit>`. Commit before building, quote that id with a link, and ask
-  for it when the owner reports that a change "is not there". Long version: `docs/gotchas.md`.
+- **Stale builds.** Commit before building and quote the title screen's `build <short commit>` with each link; ask for it when the owner reports that a change "is not there" (`docs/gotchas.md`).
 - **Load order is a feature.** Tree photos, ground textures and **the characters** (the
   player's and the friends') block the title screen: the owner said "the characters need to all
   be loaded before it starts. It is weird without them", so `main.js` awaits `riderDone` and

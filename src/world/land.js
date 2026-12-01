@@ -6,6 +6,7 @@ import { clamp, makeNoise2D, makeRng, hash2i, smoothstep } from '../util.js';
 import { SW_HALF, SW_CORE, SW_A, SW_P, SW_ZIG, SW_LINE, SW_DROP, sidewinderProfile, profileAt } from './sidewinder.js';
 import { skillSurface, skillDeckAt } from './skillplan.js'; // (a cycle: that file reads this one, at call time only)
 import { brushHold, trailBrush } from './brushplan.js'; // (likewise: a brush run keeps the tread to itself, see ordinary)
+import { jumpGround, jumpDirtDistance, jumpHold, JUMP_REACH } from './bermjumps.js'; // (likewise: a boulder at the end of a berm, on its outside)
 import { slowHold, slowCore, splitShape, fordOf, fordNear, slowZone, trailFords, trailBoulders, trailSplits, FORD_LOW, FORD_DEEP, FORD_BANK, FORD_WIDE, TREAD, SLOW_SIGN_LEAD, SLOW_LEAD } from './slowplan.js'; // (likewise: a boulder garden or a split, and a stream's ford)
 
 const SEED = 20261;
@@ -2714,15 +2715,18 @@ const DROP_CLIMB = 30; // metres of gentle climb up to the ledge
 const DROP_LIP = 33; // offset of the lip within the period; the fall takes the next metre
 const DROP_HEIGHT = 0.8;
 const mod = (s, m) => ((s % m) + m) % m;
-const rollerGate = (s) => smoothstep(0.35, 0.6, nB(s / 140, 77.7)) * ordinary(s);
-const kickerGate = (s) => smoothstep(0.38, 0.52, nC(s / 95, 12.3)) * (1 - rollerGate(s)) * ordinary(s);
+// (none beside a berm jump, bermjumps.js: the bench under its ramp and landing is the tread's height, so the tread is plain there; its rocks and roots stay)
+const rollerGate = (s) => smoothstep(0.35, 0.6, nB(s / 140, 77.7)) * ordinary(s) * (1 - jumpHold(s));
+const kickerGate = (s) => smoothstep(0.38, 0.52, nC(s / 95, 12.3)) * (1 - rollerGate(s)) * ordinary(s) * (1 - jumpHold(s));
 /** False on a kicker's ramp (the tread's own, from its foot to its lip): skillplan.js keeps its features and their run-ins off them. */
 export const treadPlain = (s) => !(kickerGate(s) > 0 && mod(s, KICKER_PERIOD) < KICKER_LENGTH);
+/** Ordinary trail at s as far as places and zones go (ordinary() is 1; the profile's gates are not asked): for bermjumps.js's picker, which must not read the profile. */
+export const treadFree = (s) => ordinaryOwn(s) === 1 && brushHold(s) === 0 && slowHold(s) === 0;
 // the gate is read at the lip, so one whole climb + ledge shares a single height
 const dropGate = (s) => {
   const lip = Math.floor(s / DROP_PERIOD) * DROP_PERIOD + DROP_LIP;
   const size = 0.62 + 0.38 * (hash2i(Math.floor(s / DROP_PERIOD), 77, SEED) / 4294967296); // ledges of 0.5 to 0.8 m
-  return size * smoothstep(-0.05, 0.2, nD(lip / 120, 17.9)) * (1 - smoothstep(0, 0.3, kickerGate(lip) + rollerGate(lip))) * (ordinary(lip) === 1 && ordinary(lip - DROP_CLIMB) === 1 ? 1 : 0);
+  return size * smoothstep(-0.05, 0.2, nD(lip / 120, 17.9)) * (1 - smoothstep(0, 0.3, kickerGate(lip) + rollerGate(lip))) * (ordinary(lip) === 1 && ordinary(lip - DROP_CLIMB) === 1 && jumpHold(lip - 1) === 0 && jumpHold(lip + 2) === 0 ? 1 : 0);
 };
 
 /** The hills low-passed along the trail (+-40 m): what the tread would be with nothing built on it. */
@@ -2800,6 +2804,7 @@ export function trailHeight(s) {
 
 const _s = { s: 0, d: 0 };
 const _wat = { level: 0, depth: 0, shelf: 0, isle: 0, great: 0, ford: 0 };
+const _jmp = { h: 0, bench: 0, flat: 0, dirt: 0 };
 const _spl = { w: 0, c: 0, rw: 0.8, island: 0 };
 const ISLAND_RISE = 0.07; // m a split's island stands above its two paths, in the middle (a smooth mound: no kerb)
 /**
@@ -2821,6 +2826,12 @@ export function groundHeight(x, z, out) {
   _bq = 0;
   _bh = 0;
   const berm = ad < BERM_REACH ? bermAt(nt.s, nt.d) : 0;
+  // a berm jump (bermjumps.js): a ramp and a boulder on the shoulder at a berm's end, on a bench widened for it
+  const jz = ad < JUMP_REACH ? jumpGround(ns, nd, _jmp) : null;
+  const jump = jz ? _jmp.h : 0;
+  const jumpFlat = jz ? _jmp.flat : 0;
+  const jumpDirt = jz ? _jmp.dirt : 0;
+  const jumpBench = jz ? _jmp.bench : 0;
   // a trail split (slowplan.js): two paths half as wide round an island. `tad` is how far from the
   // nearer path this is, as |d| reads on the ordinary trail (0.8 the edge); the bench is widened to
   // take the outer path (`bad`)
@@ -2831,12 +2842,13 @@ export function groundHeight(x, z, out) {
     tad = Math.max(0, TREAD + Math.abs(ad - _spl.c) - _spl.rw);
     bad = Math.max(0, ad - _spl.w * _spl.island);
   }
+  if (jumpBench > 0) bad = Math.max(0, bad - jumpBench);
   if (bad >= TRAIL_BLEND) {
     h = wild;
   } else {
     const th = trailHeight(nt.s);
     // slightly dished tread with a soft shoulder (lumpy, except where a berm's wall has been built on it)
-    lumps = 0.035 * nD(x / 0.9, z / 0.9) * smoothstep(0.5, 1.4, tad) * (1 - smoothstep(0.02, 0.12, berm)) * (1 - Math.max(longZone(nt.s), rutZone(nt.s))); // (and swept off a long steep or a rut section: the ruts are its roughness)
+    lumps = 0.035 * nD(x / 0.9, z / 0.9) * smoothstep(0.5, 1.4, tad) * (1 - smoothstep(0.02, 0.12, berm)) * (1 - Math.max(longZone(nt.s), rutZone(nt.s), jumpFlat)); // (and swept off a long steep or a rut section: the ruts are its roughness; and a berm jump's shoulder)
     let tread = th - TREAD_DISH * (1 - smoothstep(0.0, TRAIL_HALF_WIDTH, tad)) + lumps;
     if (_spl.w > 0 && ad < _spl.c) tread += ISLAND_RISE * smoothstep(0.9, 1.7, tad); // (a split's island: a low mound between the paths)
     // A pump track's rollers and table-top are mounds of dirt across the tread, not waves in the
@@ -2862,7 +2874,11 @@ export function groundHeight(x, z, out) {
       lumps *= 1 - w;
     }
   }
-  h += berm;
+  h += berm + jump;
+  if (jumpDirt > 0 && Math.max(jump, 0.15 * jumpDirt) > _bh) {
+    _bq = 0.5; // packed dirt, as a roller's side: tread to the physics, dirt to the terrain shader
+    _bh = Math.max(jump, 0.15 * jumpDirt);
+  }
   // a pump track's circuit beside the trail
   let td = nd; // signed distance to the nearest tread: the trail's, or the circuit's
   const pz = pumpNear(z);
@@ -4335,6 +4351,7 @@ export function dirtDistance(x, z, nt) {
   splitShape(nt.s, _spl);
   if (_spl.w > 0) return Math.max(0, TREAD + Math.abs(d - _spl.c) - _spl.rw); // a split's two paths (slowplan.js)
   if (d < BERM_REACH && bermAt(nt.s, nt.d) > 0.03) return 0;
+  d = Math.min(d, jumpDirtDistance(nt.s, nt.d)); // a berm jump's line of packed dirt (bermjumps.js)
   if (d < ROLLER_SIDE[1] - 0.5) {
     const pz = pumpAt(nt.s);
     if (pz && pumpBuilt(pz, pumpU(pz, nt.s)) > 0.1) return 0; // the sides of a roller

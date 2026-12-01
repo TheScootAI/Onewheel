@@ -151,3 +151,12 @@ shader text at boot. Switching preset reloads the page by design.
 
 **Material patches use `onBeforeCompile` + a `customProgramCacheKey`.** Without the key
 three may reuse a program compiled for a different patch.
+
+## The trail has to read at a glance (moved from CLAUDE.md, 2026-12-01)
+
+- **The trail has to read at a glance** (the owner could not see it when the tread was only slightly
+  paler than the forest floor): a pale dirt ribbon with a darker shoulder (`terrain.js`), grass 0.4 m
+  clear of the edge (`groundcover.js`), the camera high enough to see it (`camera.js` `rise`).
+  Check the four-place phone-preset screenshot before changing ground colours.
+
+(The main branch wording, 2026-12-01:) Check the phone-preset screenshot before changing ground colours.

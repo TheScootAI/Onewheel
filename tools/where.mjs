@@ -10,6 +10,7 @@ import * as L from '../src/world/land.js';
 import * as S from '../src/world/skillplan.js';
 import * as B from '../src/world/brushplan.js';
 import * as W from '../src/world/slowplan.js';
+import * as J from '../src/world/bermjumps.js';
 
 const KINDS = {
   steep: [L, 'trailSteepDrops', 's'],
@@ -37,11 +38,12 @@ const KINDS = {
   beam: [S, 'trailBeams', 's'],
   ford: [W, 'trailFords', 's0'],
   slowsign: [L, 'trailSlowSigns', 's'],
+  bermjump: [J, 'trailBermJumps', 'lip'],
 };
 
 function resolve(kind) {
   if (KINDS[kind]) return KINDS[kind];
-  for (const mod of [L, S, B, W]) if (typeof mod[kind] === 'function') return [mod, kind, 's'];
+  for (const mod of [L, S, B, W, J]) if (typeof mod[kind] === 'function') return [mod, kind, 's'];
   return null;
 }
 

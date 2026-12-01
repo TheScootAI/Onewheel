@@ -18,6 +18,7 @@ import {
   SKILL_KINDS, SKILL_START, SKILL_SPACING, SKILL_SIGN_LEAD, SEESAW_T, SEESAW_TURN,
 } from '../src/world/skillplan.js';
 import { postsBetween } from '../src/world/passersby.js';
+import { jumpPoint, jumpDirtDistance } from '../src/world/bermjumps.js';
 import { faunaBetween } from '../src/world/fauna.js';
 import { makeRng, wrapAngle } from '../src/util.js';
 import { autopilotSteer, autopilotThrottle, cruise, DT } from './helpers.mjs';
@@ -90,10 +91,11 @@ test('there is one every kilometre or so of trail, of every kind, the same howev
   const km = trailLength(0, FAR) / 1000;
   // (34 until the brush runs came: each has the tread to itself, and a slot with one in it found no other site;
   // 27 until the boulder gardens and trail splits came, which have it to themselves as well: 26 since, slowplan.js)
-  // (23 since the berms cover the whole curve, 2026-11-30: a skills feature keeps to a bermless plain)
-  assert.ok(all.length >= 21 && all.length <= 44, `${all.length} features in ${km.toFixed(1)} km of trail`); // (21 since the first grand hill took the drop at 6851)
+  // (23 since the berms cover the whole curve, 2026-11-30: a skills feature keeps to a bermless plain;
+  // 20 since the berm jumps, 2026-12-01: one keeps off a jump's run-up and landing, bermjumps.js; and a grand hill took the drop at 6851)
+  assert.ok(all.length >= 19 && all.length <= 44, `${all.length} features in ${km.toFixed(1)} km of trail`);
   const each = km / all.length;
-  assert.ok(each > 0.95 && each < 2.2, `one every ${each.toFixed(2)} km of trail`); // (2.07 since a grand hill took one)
+  assert.ok(each > 0.95 && each < 2.3, `one every ${each.toFixed(2)} km of trail`);
   for (const kind of SKILL_KINDS) assert.ok(byKind(kind).length >= 3, `only ${byKind(kind).length} of ${kind}`);
   // the first is the one the owner named first, early, and after the tutorial stretch
   assert.equal(all[0].kind, 'seesaw');
@@ -115,7 +117,7 @@ test('there is one every kilometre or so of trail, of every kind, the same howev
   // (4 since the berms cover the whole curve, 2026-11-30: fewer bermless plains, so fewer kinds fit some slots)
   // (5 since the splits went long, 2026-11-30: 22 features, the long splits have the tread of a slot or two to themselves)
   assert.ok(twice <= 5, `${twice} times the same kind twice running`);
-  assert.ok(longest < 4400, `${longest.toFixed(0)} m of trail without one`); // (3.6 km since they stand on the tread: a straight stretch with no rock, ledge or kicker is rarer than room beside one; 3.9 since the rut sections and the longer long steeps took some; 4.3 since a brush run took the straight between the cabin and the river at s 18267)
+  assert.ok(longest < 4900, `${longest.toFixed(0)} m of trail without one`); // (4.8 km since the berm jumps took the spots of three, 2026-12-01; 3.6 km since they stand on the tread: a straight stretch with no rock, ledge or kicker is rarer than room beside one; 3.9 since the rut sections and the longer long steeps took some; 4.3 since a brush run took the straight between the cabin and the river at s 18267)
   // windows give the same records
   const part = trailSkills(9000, 14000);
   assert.deepEqual(part.map((f) => f.s), all.filter((f) => f.s >= 9000 && f.s < 14000).map((f) => f.s));
@@ -640,9 +642,14 @@ test('its sign stands before it beside the tread, plants and animals keep off it
   for (const f of all) {
     const g = f.sign;
     assert.equal(g.kind, 'skills');
-    assert.equal(g.side, f.side);
+    // (on its own side, unless that side is a berm jump's line there: then across the tread, bermjumps.js)
+    if (g.side !== f.side) {
+      const [ox, oz] = jumpPoint(g.s, f.side * 1.8);
+      const o = nearestTrail(ox, oz, {});
+      assert.ok(jumpDirtDistance(o.s, o.d) < 1, `${name(f)}: its sign is across the tread for no reason`);
+    }
     nearestTrail(g.x, g.z, nt);
-    assert.ok(Math.abs(nt.d * f.side - 1.8) < 0.1, `${name(f)}: its sign is ${nt.d.toFixed(2)} m off the centre line`);
+    assert.ok(Math.abs(nt.d * g.side - 1.8) < 0.1, `${name(f)}: its sign is ${nt.d.toFixed(2)} m off the centre line`);
     const lead = trailLength(g.s, f.s) - f.L / 2;
     assert.ok(lead > SKILL_SIGN_LEAD - 7 && lead < SKILL_SIGN_LEAD + 7, `${name(f)}: its sign is ${lead.toFixed(1)} m before it`);
     assert.ok(signDistance(g.x, g.z) > 5, `${name(f)}: its sign crowds another`);

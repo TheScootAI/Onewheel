@@ -50,6 +50,7 @@ import { postsBetween } from './passersby.js'; // (the rangers and the hikers wh
 import { faunaBetween } from './fauna.js'; // (the animals, likewise)
 import { trailBrush } from './brushplan.js'; // (the brush runs: they read nothing of this file)
 import { trailBoulders, trailSplits, trailFords, splitZone, splitLanePoint, SKILLS_PICK, SPLIT_TAPER, PATH_SWERVE_HALF } from './slowplan.js'; // (the boulder gardens, splits and fords: likewise)
+import { trailBermJumps, jumpDirtDistance } from './bermjumps.js'; // (the berm jumps: likewise)
 import { hash2i, makeRng } from '../util.js';
 
 const SEED = 77123;
@@ -255,15 +256,15 @@ function trySite(kind, s, side, k, animals) {
 
 /** The sign for f: a post SIGN_OFFSET off the centre line on the feature's side, before it. Same record as the other signs'. */
 function makeSign(f) {
-  for (const slide of [0, 3, -3, 6]) {
+  for (const [slide, side] of [[0, f.side], [3, f.side], [-3, f.side], [6, f.side], [0, -f.side], [3, -f.side]]) { // (across the tread only where its own side is a berm jump's line)
     const s = trailAhead(f.s, -(f.L / 2 + SKILL_SIGN_LEAD + slide));
     const dx = trailDX(s);
     const inv = 1 / Math.sqrt(1 + dx * dx);
-    const d = f.side * SIGN_OFFSET;
+    const d = side * SIGN_OFFSET;
     const x = trailX(s) + inv * d;
     const z = s - dx * inv * d;
-    if (signDistance(x, z) < 6 || waterAt(x, z) < 3) continue;
-    return { s, x, z, yaw: Math.atan(dx) + Math.PI + 0.2 * f.side, kind: 'skills', side: f.side, skill: f };
+    if (signDistance(x, z) < 6 || waterAt(x, z) < 3 || jumpDirtDistance(s, d) < 1) continue; // (nor on a berm jump's line: bermjumps.js)
+    return { s, x, z, yaw: Math.atan(dx) + Math.PI + 0.2 * side, kind: 'skills', side, skill: f };
   }
   return null;
 }
@@ -299,6 +300,8 @@ function makeSkill(k, prev, ordinal, counts) {
   // so does a boulder garden or a trail split, and a ford with its sign (slowplan.js: picked before this, and never reads it)
   for (const z of [...trailBoulders(B - PLACE_PERIOD - 300, B + 2 * PLACE_PERIOD + 300), ...trailSplits(B - PLACE_PERIOD - 300, B + 2 * PLACE_PERIOD + 300)]) no.push([z.a0 - 12, z.b0 + 12]);
   for (const f of trailFords(B - PLACE_PERIOD, B + 2 * PLACE_PERIOD)) no.push([f.s0 - f.half - 40, f.s0 + f.half + 30]);
+  // a berm jump (bermjumps.js): no timber beside its ramp and boulder (a friend skirting it would ride up the ramp's side); its sign keeps off the line (makeSign)
+  for (const j of trailBermJumps(B - 200, B + PLACE_PERIOD + 200)) no.push([Math.min(j.foot, j.back) - 8, Math.max(j.foot, j.back) + 8]);
   // The tread's own ledges, rocks and roots: the timber stands on the tread, so none of those
   // under it, nor on the way in or the landing (a kicker: see straight, below)
   for (const d of trailDrops(B - 60, B + PLACE_PERIOD + 60)) no.push([d.s - 3, d.s + 12]);
