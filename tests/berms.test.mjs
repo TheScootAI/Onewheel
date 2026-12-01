@@ -386,6 +386,7 @@ test('the autopilot rides every bend, bermed or not: 20 km flat out, and the fir
       const end = Math.min(m.s0 - m.half - 10, km * 1000);
       if (end <= start) break;
       const sim = new BoardSim([], start);
+      sim.wobbleFalls = false; // (this test is about bends and berms: 10 m/s is 22 mph over the trail's rocks, and over 20 mph a rock's speed wobble throws a rider who holds on, physics.js "Consequence")
       const nt = {};
       for (let t = 0; sim.z < end; t += DT) {
         sim.step(DT, { thr: autopilotThrottle(sim, cruise(speed)(sim)), steer: autopilotSteer(sim) });

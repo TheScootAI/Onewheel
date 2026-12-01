@@ -64,7 +64,7 @@ The owner's rule for every session and every repo: use subagents as much as poss
 - `sonnet`: simple adjustments to existing logic, tuning numbers, small fixes, tests, docs, routine publishing.
 - `haiku`: purely mechanical lookups (grep, listing files, formatting).
 
-Brief each subagent fully: it knows nothing else. Keep decisions and the final report here, and say which jobs went to which model. Don't use fable for everything: the owner wants cheaper models for simple work.
+Brief each subagent fully: it knows nothing else. Keep decisions and the final report in the orchestrating session, and say which jobs went to which model. The owner wants cheaper models for simple work.
 
 ## Commands
 
@@ -82,7 +82,7 @@ Brief each subagent fully: it knows nothing else. Keep decisions and the final r
 Skills in `.claude/skills/`: `playtest` (verify a change), `publish` (ship a build and
 give the owner a link), `add-scanned-asset` (Poly Haven ground / props / rider
 characters), `tune-ride` (physics feel), `voices` (record new lines), `merge-branch`
-(merge a helper's work), `brief-helper` (the brief and follow-ups for a subagent). A job done by hand a third time gets a script and a skill.
+(merge a helper's work), `brief-helper` (the brief and follow-ups for a subagent).
 
 Hooks in `.claude/settings.json`: `session-start.sh` installs npm packages in cloud
 sessions; `check-edit.sh` syntax-checks edited JS and runs `npm test` after edits to tested code. A hook failure message is real: fix it, don't work around it.
@@ -91,8 +91,7 @@ sessions; `check-edit.sh` syntax-checks edited JS and runs `npm test` after edit
 
 - **Give a try-it link after every user-visible change**, with a short list of what
   changed. Use the `publish` skill. Don't batch several changes into one link.
-- **Push every change to `main` as well as the working branch** (the owner said so on
-  2026-11-28), so Pages matches the artifact. Fast-forward only.
+- **Push every change to `main` as well as the working branch**, so Pages matches the artifact. Fast-forward only.
 - The owner plays the build and reports by feel ("controls are opposite", "the fall is
   lame"). Treat those as bug reports about behaviour, reproduce with a test or a
   screenshot, then fix.
@@ -106,7 +105,7 @@ sessions; `check-edit.sh` syntax-checks edited JS and runs `npm test` after edit
     baseline, smoothed; full beyond 10%; riding switch the same).
     Friends' `V_MAX` stays 12.2 m/s (27 mph): a player holding more than that leaves them.
     Timings: `docs/features/speed.md`.
-  - Default rider is **Rootbeer**, HowLau second (the owner: "Make rootbeer the first and default character.  Make howlau the second"; `DEFAULT_RIDER`, chip order in `index.html`). Shoe soles on the mannequin are dark, not white.
+  - Default rider is **Rootbeer**, HowLau second (the owner: "Make rootbeer the first and default character.  Make howlau the second"; `DEFAULT_RIDER`). Shoe soles on the mannequin are dark, not white.
   - The rider **Rootbeer** is the owner (their name for it; it was first labelled
     "You"), dressed from their photo ("Use this photo as reference and try the new technique",
     "Replace the old Rootbeer with this look"): `docs/features/rootbeer.md`. Change the look in
@@ -172,8 +171,7 @@ sessions; `check-edit.sh` syntax-checks edited JS and runs `npm test` after edit
   and the mix was far too quiet (-28 dBFS riding, -47 standing still): `LEVEL` in `audio.js`. The
   owner then said "the voices need to be louder": `VOICE_RMS` 0.11 / `VOICE_PEAK` 0.41, and the riding bed
   ducks to `DUCK` 0.4 under a spoken line. Later: "sound is not working from the start, i have to go in and adjust the sound to get it to work" (a controller ride start is no gesture: `sound.start()` on the first tap anywhere). **There is no sound on / off
-  control** (removed at the owner's request, 2026-11-29: no Sound button or M key, an old `tf-mute` ignored). If the owner hears nothing, ask where
-  they play (Claude app, Safari, home icon), the volume and the silent switch.
+  control** (removed at the owner's request, 2026-11-29: no Sound button or M key, an old `tf-mute` ignored).
 - **The tyre on dirt is the sound the owner cares about** ("the sound of the tire going
   over dirt when you are on a trail that is VERY ASMR"): `gritBuffer` in `audio.js`, separate grains. Made sandier: "less gravel and more sandy"; the gravel was "annoying, not ASMR" (10 dB down), "a smidge lower" (2 dB); then "still hard
   on the ears": `GRIT_LEVEL` 0.12. Details: `docs/features/sound.md`.
@@ -374,7 +372,7 @@ moment I get an extra bonk boost." `input.jump` is the button's held state and t
 jump: held on the ground it charges `sim.preload` (from `PRELOAD_TAP` 0.12 s, full at 0.6 s; the rider
 crouches, the board stays), a full charge
 makes the launch `PRELOAD_GAIN` 15% bigger. A release on plain ground is a hop; from 0.14 s before
-to 0.1 s after the wheel meets a rock or root a bonk (held through: a knock, harsher over 15 mph, a speed wobble over 18 mph (`physics.js`): "Spots like this over 18mph and not actually bonking these things should cause me to lose control.  Maybe not fall, but get squirrelly for sure."; "don't have me wobbling when on the trail at speed.  it is annoying.  It should only happen when I am off trail or running over rocks and logs and such"; "the wobble is to fast back and forth.  It is like a spaz" (`SW_HZ` 2.2); before it "I am also not having any issues with hitting rocks or logs when going over 20mph like we talked about"); at a kicker or drop lip it adds the hop, up to 0.12 s late. The stick past
+to 0.1 s after the wheel meets a rock or root a bonk (held through: a knock, harsher over 15 mph, a speed wobble over 20 mph (`physics.js`; 18 until the second quote; saved by easing the stick to 0.35, slowing under 18 or holding jump): "Spots like this over 18mph and not actually bonking these things should cause me to lose control.  Maybe not fall, but get squirrelly for sure."; "don't have me wobbling when on the trail at speed.  it is annoying.  It should only happen when I am off trail or running over rocks and logs and such"; "the wobble is to fast back and forth.  It is like a spaz" (`SW_HZ` 2.2); before it "I am also not having any issues with hitting rocks or logs when going over 20mph like we talked about"; then "and still, when I am going over 20mph and run over logs and rocks in the trail, I should loose balance and bail if I do not slow down or press jump to lower myself"); at a kicker or drop lip it adds the hop, up to 0.12 s late. The stick past
 `KICK_FWD` along the way of travel within `BOOST_WINDOW` 0.15 s of the release boosts a bonk
 (`input.kick`; Redwood sends 0). `UP_MAX` caps the jump's own lift; a loaded bonk lands with
 `LAND_READY` more tolerance. Pulling the stick back at touchdown sticks a hard landing (`LAND_PULL`). Landing crooked bails ("When i land at an angle i should bail. The faster i am going the less the angle needs to be"): air steering past the takeoff carve twists the nose; over `landAngle(speed)` is cause `sideways`. Details: `docs/features/controls.md`.
