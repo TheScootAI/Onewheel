@@ -274,7 +274,6 @@ tests/
 tools/
   testsum.mjs                 the tests, a few lines out (failing files, names, first error)
   where.mjs                   count, spacing and first positions of a trail feature
-  battery_range.mjs           battery range of the autopilot
   shot.cjs                    one headless screenshot (software GL)
   shotset.cjs                 many screenshots with one Vite + browser of its own
   soundlevel.cjs              loudness and peaks of the mix (dev server running)

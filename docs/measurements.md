@@ -333,3 +333,5 @@ the one-a-frame budget), terrain tiles 0.35 to 0.44 ms, forest 0.05 to 0.07 ms.
 Pop-in (`tools/popmeter.cjs`, z 663 to 731, changed px per metre ridden): High sunset 94 -> 65, High day
 62 -> 70 (40 with `?thin=0`), Low sunset 327 -> 131, Low day 108 and 147 -> 168 and 148 (two runs each; the
 meter's spread is one LOD event of 4,600 to 10,500 px; `docs/features/pop-in.md`).
+
+`tools/battery_range.mjs`: battery range of the autopilot (moved from the CLAUDE.md Layout tree to save space).
