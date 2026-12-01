@@ -664,6 +664,10 @@ async function boot() {
     sound.thump(1.2 + kick * 12);
     rumble.play('rut', rutScale(kick));
   };
+  // in a groove over 15 mph (physics.js RUT_RIDE_V): each rock of the growing wobble, a rumble growing with it
+  sim.onRutWobble = (level) => {
+    if (level > 0.15) rumble.play('rut', 0.3 + 0.7 * level);
+  };
   sim.onStick = () => {
     hud.toast('Stuck it!', 900); // a hard landing saved by pulling back on the speed stick (physics.js LAND_PULL)
     rumble.play('stuck');

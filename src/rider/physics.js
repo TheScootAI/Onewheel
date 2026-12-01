@@ -24,7 +24,7 @@
 //   * water: the shallows drag, and riding in past WADE_DEPTH is a wipe-out ('water'),
 //   * ruts (a long steep's, a rut section's: land.js rutAt): their walls and floor hold a wheel that
 //     is left alone in its groove; crossing them at speed rocks the board (the knock's wobble, below),
-//     and hard, a wipe-out ('rut'): see "Ruts" below,
+//     and hard, a wipe-out ('rut'); riding in a groove over 15 mph wobbles, then throws (RUT_RIDE_V): see "Ruts" below,
 //   * trunk collisions and wipe-outs,
 //   * consequence (see "Consequence" below): a knock costs more above 15 mph and wobbles the
 //     board; a glancing knock above 22 mph starts a speed wobble that throws a rider who keeps
@@ -308,6 +308,21 @@ const RUT_DECAY = 2.2; // 1/s: how fast the pile goes down
 const RUT_WOB = 6; // severity of the wobble per unit of kick (a 0.15 kick rocks the board and rider about 4 degrees)
 const RUT_YAW = 0.5; // rad per unit of kick the nose is turned back toward the groove's line
 const RUT_SCRUB = 0.5; // share of the speed lost per unit of kick
+// Riding IN a groove over 15 mph is a fall (the owner: "you should not be able to ride in a rut over 15mph.
+// You will wobble and hit the side and fall for sure."). While the wheel is down in a groove (`g` at least
+// RUT_IN_G of the ruts' strength `r`, r over 0.3) faster than RUT_RIDE_V, `rutRide` (0..1) fills at
+// RUT_RIDE_RATE + RUT_RIDE_GAIN per m/s over, eased in over the first RUT_RIDE_EASE m/s (so a throttle that
+// hovers at 15 mph does not creep up on it); out of the groove or slower it drains at RUT_RIDE_DRAIN. The board
+// wobbles with it (the knock's wobble, re-armed every rock, severity RUT_RIDE_WOB * rutRide: a few degrees),
+// and at 1 the wheel hits the side: a wipe-out, cause 'rut' (never for `rutFalls` false: the friends).
+export const RUT_RIDE_V = 15 * 0.44704; // m/s: 15 mph and under, a groove is safe at any length
+export const RUT_IN_G = 0.5; // the wheel is in a groove: the inner half of its width
+const RUT_RIDGE = 0.5; // share of the rate while a fast wheel is bounced up out of its groove, still in the ruts
+const RUT_RIDE_RATE = 0.5; // 1/s just over RUT_RIDE_V (past the ease) ...
+const RUT_RIDE_GAIN = 0.25; // ... and this much more per m/s over: 16 mph about 2 s, 20 mph about 1 s
+const RUT_RIDE_EASE = 0.4; // m/s over RUT_RIDE_V across which the rate eases in from 0
+const RUT_RIDE_DRAIN = 0.6; // 1/s
+const RUT_RIDE_WOB = 0.6; // severity of the wobble at rutRide 1 (WOB_ROLL 0.08 rad per unit: about 3 degrees)
 // On a long steep's face the rider no longer holds the slope without thinking: the unconscious hold
 // (SLOPE_HOLD) is held to what a grade of 0.22 would ask, so beyond that the face pulls the board on
 // unless the rider leans back and brakes (only where there are ruts, so nowhere else rides differently).
@@ -512,6 +527,7 @@ export class BoardSim {
     this.onStick = null; // (impactSpeed): a landing that would have crashed was saved by pulling back (LAND_PULL)
     this.onRut = null; // (kick): a rut crossing rocked the board (see "Ruts")
     this.rutFalls = true; // false: rut crossings rock this board but never throw its rider (the friends)
+    this.onRutWobble = null; // (rutRide 0..1): riding in a groove over 15 mph rocked the board again (see RUT_RIDE_V)
     this.reset(s);
   }
 
@@ -552,6 +568,8 @@ export class BoardSim {
     this.rutTurn = 0; // the sign of the nose's angle off the groove's line, during that climb
     this.rutStress = 0; // kicks piling up (RUT_STACK), fading at RUT_DECAY
     this.rutKick = 0; // the last kick (for the camera and the tests)
+    this.rutRide = 0; // 0..1: in a groove over 15 mph, how near the wheel is to hitting its side (RUT_RIDE_V)
+    this.rutGroove = false; // the last 'rut' fall was that one (the HUD's words)
     this.inRuts = false; // the wheel is in ruts (the HUD's warning)
     this.deck = null; // the skills feature whose timber the wheel is on (world/skillplan.js), or null
     this.under = null; // ...as of the last move (_advance)
@@ -628,6 +646,8 @@ export class BoardSim {
   _ruts(dt, speed) {
     this.rutStress *= Math.exp(-RUT_DECAY * dt);
     this.inRuts = _g.r > 0.3;
+    this._rutRide(dt, speed);
+    if (this.crashed) return;
     const rh = _g.r > 0 ? _g.rh : 0;
     const rate = (rh - this.rutH) / dt;
     this.rutH = rh;
@@ -681,6 +701,35 @@ export class BoardSim {
     this.v *= 1 - Math.min(0.5, RUT_SCRUB * kick);
     if (this.onRut) this.onRut(kick);
     if (this.rutFalls && (crossed || kick > RUT_BAIL || this.rutStress > RUT_STACK)) this.crash('rut');
+  }
+
+  /** In a groove over 15 mph (RUT_RIDE_V): the wobble grows and the wheel hits the side. */
+  _rutRide(dt, speed) {
+    const over = speed - RUT_RIDE_V;
+    if (this.inRuts && over > 0) {
+      // (bounced up onto a ridge or the spoil at that speed it is no better off: half the rate)
+      const inG = _g.g >= RUT_IN_G * _g.r ? 1 : RUT_RIDGE;
+      this.rutRide += inG * smoothstep(0, RUT_RIDE_EASE, over) * (RUT_RIDE_RATE + RUT_RIDE_GAIN * over) * dt;
+    } else {
+      this.rutRide = Math.max(0, this.rutRide - RUT_RIDE_DRAIN * dt);
+      if (this.rutRide === 0) return;
+    }
+    if (this.rutRide >= 1) {
+      if (this.rutFalls) {
+        this.rutGroove = true;
+        this.crash('rut');
+        this.rutRide = 0;
+        return;
+      }
+      this.rutRide = 1;
+    }
+    // (the knock's wobble, re-armed once a rock and never over a bigger one still going)
+    if (this.swA === 0 && (this.wob === 0 || this.wobT >= 1 / WOB_HZ)) {
+      this.wob = RUT_RIDE_WOB * this.rutRide;
+      this.wobT = 0;
+      this.wobSign = -this.wobSign || 1;
+      if (this.onRutWobble) this.onRutWobble(this.rutRide);
+    }
   }
 
   /** The climb just made was a crossing hard enough to throw the rider (RUT_CROSS_*; never a friend). */
