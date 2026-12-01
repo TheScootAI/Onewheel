@@ -214,10 +214,10 @@ export const SW_HZ = 2.2; // the speed wobble's frequency (5 until the owner: "t
 export const SW_A0 = 0.26; // rad (internal) a speed wobble starts at (an 18 cm rock hit squarely at 18 mph; more the taller, the faster and the more glancing ...)
 export const SW_A0_RANGE = [0.17, 0.34]; // ... but within this: it throws a rider who holds on 1.2 to 2.3 s after the hit, never sooner
 export const SW_GROW = 0.7; // 1/s it grows at (after SW_HOLD) while the throttle stays on
-export const SW_START_V = 8.05; // m/s (18 mph, the owner: "over 18mph"): an unprepared hit faster than this starts a speed wobble
+export const SW_START_V = 8.94; // m/s (20 mph: the owner, "when I am going over 20mph and run over logs and rocks in the trail, I should loose balance and bail if I do not slow down or press jump to lower myself"; 18 mph before): an unprepared hit faster than this starts a speed wobble
 export const SW_HOLD = 0.45; // s a wobble swings at its starting size before it is saved or starts to grow
 export const SW_CRASH = 0.6; // rad of roll that throws the rider
-export const SW_EASE = 0.92; // lean toward the way of travel at or under this eases off and saves it (only a rider holding the stick full over carries on: the autopilot leans at most 0.85, Redwood 0.9, so neither falls to it)
+export const SW_EASE = 0.35; // lean toward the way of travel at or under this (really easing off: 0.92 for a day, which only a full stick failed) saves it; so does slowing under SW_SAVE_V, or holding jump (the preload crouch lowers the rider)
 export const SW_SAVE_V = 8.05; // m/s (18 mph): slowed below this it dies away too (not 22: the knock alone takes a glancing hit at 22 to 20)
 const SW_TAU = 0.15; // s: how fast a saved wobble dies away
 export const SW_SHOW = 0.4; // what is SHOWN of the speed wobble's roll and yaw (0.2 until the owner: "Spots like this over 18mph ... get squirrelly for sure"; before that "WAAAAAAY to much wobble ... Just a little is needed"): swA and SW_CRASH stay the logic; 5 to 8 degrees at the start, 14 at the throw
@@ -1272,7 +1272,7 @@ export class BoardSim {
       const sa = this.travelSign * this.v;
       const lean = this.travelSign * input.thr;
       const held = this.swT < SW_HOLD; // (it swings at its starting size first, whatever the rider does)
-      if (!held && !this.swSaved && (lean <= SW_EASE || sa < SW_SAVE_V)) {
+      if (!held && !this.swSaved && (lean <= SW_EASE || sa < SW_SAVE_V || (input.jump && this.grounded))) {
         this.swSaved = true;
         if (this.onWobble) this.onWobble('saved');
       }
