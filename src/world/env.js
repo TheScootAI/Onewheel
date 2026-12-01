@@ -202,10 +202,12 @@ export function installShaderPatches(quality) {
   const before = C.lights_fragment_begin;
   C.lights_fragment_begin = before.replace(
     /directLight\.color \*= \( directLight\.visible && receiveShadow \) \? getShadow\( directionalShadowMap\[ i \],([^;]*?)\) : 1\.0;/,
+    // (beyond the fade only the dapple is left: the five shadow-map taps are skipped there, the same
+    // picture for less work on most of the far ground and foliage; docs/features/graphics-pass.md)
     (m, args) => /* glsl */ `{
-      float owReal = getShadow( directionalShadowMap[ i ],${args});
       float owFade = smoothstep(${fadeStart}, ${fadeEnd}, distance(vWPos, cameraPosition));
-      float owSh = owFade > 0.0 ? mix(owReal, owCanopyShade(vWPos), owFade) : owReal;
+      float owSh = owFade < 1.0 ? getShadow( directionalShadowMap[ i ],${args}) : 1.0;
+      if (owFade > 0.0) owSh = mix(owSh, owCanopyShade(vWPos), owFade);
       directLight.color *= ( directLight.visible && receiveShadow ) ? owSh : 1.0;${LOW_SUN_GLSL}
     }`,
   );
