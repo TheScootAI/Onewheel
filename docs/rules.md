@@ -71,6 +71,17 @@ post passes on the multisampled target (only the scene itself renders with MSAA;
 reason. To measure, set `info.autoReset = false`, render, read, then render again with
 `renderer.shadowMap.autoUpdate = false` to split colour from shadow.
 
+**The graphics pass (2026-12-01)** measured fill as well (`tools/gpucost.cjs`: fragments per kind of
+surface by stencil, near and far of the shadow fade, and the post chain's buffers; the whole method and
+the before / after tables in `docs/features/graphics-pass.md`). On a phone the limit is pixels shaded,
+not triangles. What it found and keeps: foliage is the largest overdraw (leaves 1.1 fragments a pixel in
+the forest, cards 0.55 in a meadow), so foliage reads the shadow map once (`OW_FOLIAGE_SHADOW`); no
+full-size post pass but the grade (the bloom from a quarter size); nothing reads the shadow map past the
+shadow fade; and an `InstancedMesh` in the shadow pass draws every instance, so a caster set is picked
+by where its shadow can be seen (the forest's rule, now the rocks' too: they were a third of the shadow
+pass). High at the phone views: estimated texture reads a pixel -32% to -41%, shadow triangles -18% to
+-43%, post draws 16 -> 12.
+
 ## Quick facts: the six rules that bite most
 
 - The six rules that bite most:

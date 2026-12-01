@@ -225,11 +225,34 @@ resolution when frames are slow. Not changed: the owner judges the look, and "Ul
 The fixed views (day and sunset, High: the four places, into the sun in the forest and the meadow, the
 lookout bench, the meadow's treeline; Low at z 120 and 496; the sun views at 1266 x 585 too) were taken
 from the baseline and after every change and looked at. Changes 1 to 4, 6 and 7: within the noise of two
-runs of one build. Change 5 (thinning): as described above. FINAL_SHOTS_PLACEHOLDER
+runs of one build. Change 5 (thinning): as described above.
+All changes together against the baseline (`imgdiff`, mean difference / luminance before -> after): the
+forest and stream views 0.9 to 2.5 (luminance within 1 of 255); the meadow 2.7 (146.7 -> 148.6) and the
+treeline from 6 m up 2.6 at sunset (114.9 -> 117.1: its left-hand horizon has fewer trees); the lookout
+3.1 by day; into the sun in the forest 5.2 by day and 6.5 at sunset (71 -> 75: more sun between the
+trunks off the trail); the great lake's far shore and a grand hill's crest (added for the thinning)
+0.7 to 2.5, nothing missing. Low at z 120 and 496: 0.2 to 1.8. The adapt ladder's rungs 1 to 8 (blur,
+85% and 70% resolution, shafts, bloom and MSAA off) and Medium (MSAA 2) were drawn with the new post
+chain: no console errors, nothing black.
 
 ## Pop-in
 
-POP_PLACEHOLDER
+| run | before | after | where it changed |
+| --- | --- | --- | --- |
+| High, sunset | 94 | 65 | forest stage 74 -> 46 (fewer far casters thinning, fewer trees at the LOD bands) |
+| High, day | 62 | 70 | forest stage 58 -> 66 (LOD swaps; another set of trees stands in the bands; worst single event 1463 -> 1262 px) |
+| Low, sunset | 327 | 131 | shadow box 146 -> 101, forest 173 -> 22 (worst event 9199 -> 2021 px) |
+
+(changed pixels per metre ridden, `tools/popmeter.cjs`, z 663 to 731, 12 s; Low by day was not run.
+High by day is a little up, within what a different set of trees in the bands can do; no new kind of
+pop and no stage other than the forest's moved.)
+
+## Other checks
+
+- `tools/cullcheck.cjs`: High at z 400 and Low at z 660, nothing on screen missing from the culled
+  buffers. On High at z 400 the five 3D grass layers fill 91% to 98% of their buffers, the same on the
+  baseline: not from this pass, but over the 85% the ground cover asks for (a full buffer drops cells).
+- `node tools/testsum.mjs`: 476 passed, 0 failed (42 files).
 
 ## Not done, and why
 
