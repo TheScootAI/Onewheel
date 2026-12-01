@@ -115,3 +115,6 @@ The Settings step also has **Start at** (checkpoints): `docs/features/checkpoint
 ## Ultra Lite (2026-12-01)
 
 The owner: "do you do lower triangle trees and such in the distance to make the ones in sight more detailed?  I wonder if we had a few less trees and vegetagtion if I could run wiht the ultra graphics." then "sure, give it a try". A fifth Detail preset between High and Ultra, `ultralite` in `quality.js`: Ultra's shadow map (4096), anti-aliasing, light rays, parallax and detail ranges, with tree density 0.5 (Ultra 0.66), ground plants 0.85 (Ultra 1.3), pixel ratio 1.75 (Ultra 2; High 1.5), fewer wildlife (0.9). The Detail row's labels are Low, Med, High, Ultra Lite, Ultra and the buttons are tighter so five fit 390 px. Unmeasured on a phone: ask for the FPS readout on it.
+
+
+Ultra Lite was REMOVED the same day (the owner: "ultra lite is still unplayable.  So no need for it."): the preset, its Detail button and the tighter button padding are gone; the labels are Low, Medium, High, Ultra again.

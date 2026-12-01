@@ -152,7 +152,7 @@ Who says what: hikers (oncoming: Morning!, Hi there!, Nice ride!, Have a good on
 The owner: "Rootbeer is also known for singing a song in the ruts.  I forget how it goes but it is
 something about the rut itself." Event `rutsong`, line 30 of his script (after the catch phrase), `SONGS`
 in `tools/voices.mjs`. Lyrics, composed here: "Rut, rut, rutting down the trail! I'm in a rut and I love
-it! Rootbeer, Rootbeer Float, in the rut!" ONE eleven_v4 take (`rootbeer.4.mp3`), voice Mason Reed as his
+it! Rootbeer, Rootbeer Float, in the rut!" (2026-12-01, the owner: "redo the rut song.  Cut out the whole last part from the Rootbeer part.": the entry now ends after "it!" and its "Ooh-ooh": `d` 5.98, the cut [0.12, 6.1] in `rootbeer.4.align.json`; the raw take is not in the repo, so `voices.json` was edited by hand to match, `d` and `text` only; a rebuild of the sprite from the take would give the same) ONE eleven_v4 take (`rootbeer.4.mp3`), voice Mason Reed as his
 other lines, prompt `[singing, cheerful, bouncy, laid-back] Rut, rut, rut-tin' down the trail! [short
 pause] I'm in a rut and I loooove it, ooh-ooh! [short pause] Rootbeer, Rootbeer Float, in the ruuut!`
 (flow `pwRnu8bOYxJLwBj6dgUX`, 181 credits, 9.1 s). Text-to-speech cannot really sing: no music tool was

@@ -171,3 +171,10 @@ ladder: the speed edge blur, a little resolution (85%), then shafts, bloom and a
 (`Post.setShed`), then resolution to a floor of 70%; it climbs back when frames are fast, and
 the rung is remembered per preset (the readout shows it, `high -5`). `tests/adapt.test.mjs`
 pins the order. History: `docs/rules.md`.
+
+## Long versions of rules tightened in CLAUDE.md (2026-12-01, verbatim)
+
+- **The riding surface must never step along the trail.** The board follows the surface with a free-falling body, so a step up reads as the ground rising at 100 m/s: a bridge 5 cm proud of the tread threw riders, and climbing back onto a deck from its side launched the board 150 m. Decks ease into the ground at both ends, and `_advance` treats any real step as a wall (over `STEP_MAX`) or a kerb.
+- Water sits in a basin (bed cut *or filled* to one profile, a rim built up round it). Running water crosses on a bridge (`trailBridges`); `surfaceHeight` is what a wheel rides on (ground, or deck). Physics uses `surfaceHeight`; meshes use `groundHeight`.
+- **Things on the tread have two halves that must agree.** Rocks and root mats are too small for the terrain mesh (1 m vertices), so they are *not* in `groundHeight()`. `land.js` owns the list (`trailObstacles`, `obstacleAt`), physics adds `obstacleAt()` on top of the ground, and `groundcover.js` draws a scanned rock or bark roots on each one. Drops are part of the trail profile (`rawProfile`, listed by `trailDrops`) and get a log on the lip. Change a shape in one place only: `land.js`.
+- **Shared GLSL has one copy.** Atmosphere (`ATMOSPHERE_GLSL`: noise, sun scatter, canopy dapple) is in `env.js`; foliage (`SWAY_GLSL`, `PUSH_GLSL`, `LEAF_LIGHT_GLSL`, `LOD_FADE_GLSL`, `patchLeafLighting`) is in `trees.js`. The tree impostor, the sky and the ground cover include those, so a mesh and the billboard that replaces it stay identical. Do not paste a tuned copy into another shader.
