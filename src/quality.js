@@ -29,8 +29,11 @@ const FAUNA = {
 // 1.75, fewer trees and plants, the same shadow map) was "still unplayable" too. So on a touch screen
 // Ultra draws at most TOUCH.pixels (about High's on that iPad; never under High's own ratio, and a phone,
 // 1.32M at ratio 2, is under it anyway) and its shadow map is TOUCH.shadowSize (texels still 1.24 times
-// finer than High's). A laptop or desktop keeps the whole recipe. (docs/features/graphics-pass.md, "Ultra on an iPad")
-const TOUCH = { ultra: { pixels: 2.2e6, shadowSize: 3072 } };
+// finer than High's). Its ground cover reaches High's 64 m, not 80 (its density near stays 1.3): on this
+// container's CPU the ground cover took 2.1 ms a frame on Ultra against 0.6 on High, and a tablet's CPU is
+// 3 to 5 times slower, which no rung of the adapt ladder can shed. A laptop or desktop keeps the whole
+// recipe. (docs/features/graphics-pass.md, "Second pass")
+const TOUCH = { ultra: { pixels: 2.2e6, shadowSize: 3072, coverRange: 64 } };
 
 /**
  * The pixel ratio to render at (before the adapt ladder's scale): the preset's cap, and on a touch screen
@@ -65,7 +68,7 @@ export function pickQuality(params, device = {}) {
   }
   const touch = params.has('touch') ? params.get('touch') === '1' : !!device.touch;
   const t = touch && TOUCH[name];
-  return { name, ...PRESETS[name], ...(t ? { shadowSize: t.shadowSize, touchPixels: t.pixels } : {}), touch, fauna: FAUNA[name] };
+  return { name, ...PRESETS[name], ...(t ? { shadowSize: t.shadowSize, coverRange: t.coverRange, touchPixels: t.pixels } : {}), touch, fauna: FAUNA[name] };
 }
 
 /** Remember the chosen preset. Returns false if storage is unavailable. */

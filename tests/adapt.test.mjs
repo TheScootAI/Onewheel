@@ -89,6 +89,7 @@ test('Ultra on a touch screen: a pixel budget and a smaller shadow map; a laptop
   assert.equal(laptop.shadowSize, 4096);
   assert.equal(renderRatio(laptop, 1440, 900, 2, false), 2, 'a MacBook draws Ultra at ratio 2, as before');
   assert.equal(ipad.shadowSize, 3072);
+  assert.deepEqual([laptop.coverRange, ipad.coverRange, ipad.coverDensity], [80, 64, 1.3], "the ground cover reaches High's range on a tablet, as dense near");
   assert.equal(high.shadowSize, 2048, 'High is unchanged on a touch screen');
   assert.equal(renderRatio(high, 1180, 820, 2, true), 1.5);
   const r = renderRatio(ipad, 1180, 820, 2, true);
