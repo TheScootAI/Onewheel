@@ -47,7 +47,7 @@
 //     for sure."; then 2026-12-01, "when I am going over 20mph and run over logs and rocks in the trail, I
 //     should loose balance and bail if I do not slow down or press jump to lower myself"): ANY unprepared hit
 //     taken faster than SW_START_V (20 mph) along the way of travel, on a rock of SW_MIN_H (13 cm) or
-//     taller, dead centre or glancing (root mats never),
+//     taller (or a root mat, SW_MIN_ROOT 6 cm: all of them), dead centre or glancing,
 //     starts a oscillation (SW_HZ, from SW_A0, bigger the taller, the faster and the more glancing;
 //     SW_SHOW 0.4 of its roll and yaw is shown: 5 to 8 degrees of roll). It swings at that size for
 //     SW_HOLD (0.45 s), then the ride decides: easing off the lean to SW_EASE (0.35) of full or less, or
@@ -237,7 +237,7 @@ export const SW_SAVE_V = 8.05; // m/s (18 mph): slowed below this it dies away t
 const SW_TAU = 0.15; // s: how fast a saved wobble dies away
 export const SW_SHOW = 0.4; // what is SHOWN of the speed wobble's roll and yaw (0.2 until the owner: "Spots like this over 18mph ... get squirrelly for sure"; before that "WAAAAAAY to much wobble ... Just a little is needed"): swA and SW_CRASH stay the logic; 5 to 8 degrees at the start, 14 at the throw
 export const SW_MIN_H = 0.13; // m (0.10 until the owner: "it is too wobbly just for hitting pushback. I am on smooth ground. Should only happen when I am go over rocks, logs, etc."): only a rock this tall starts one (rocks are 9 to 18 cm; 0.16, then 0.13, until the owner: "Spots like this over 18mph ... get squirrelly") ...
-export const SW_MIN_ROOT = 0.2; // m: root mats (6 to 10 cm, flat bark) no longer start one (it was 0.06, every one): ... or a root mat this tall (all of them: 6 to 10 cm). A hit dead centre starts a smaller one than a glancing hit (SW_CENTRE)
+export const SW_MIN_ROOT = 0.06; // m: ... or a root mat this tall (all of them: 6 to 10 cm; 0.2, none, until the owner: "And do roots cause wobble?  They should"). A hit dead centre starts a smaller one than a glancing hit (SW_CENTRE)
 export const SW_CENTRE = 0.7; // the size of a dead-centre hit against a glancing one at the edge (1.2)
 const SW_YAW = 0.66; // rad/s of yaw per rad of roll in a speed wobble (kept small: the chase camera aims along the heading)
 export const NEAR_R = 0.9; // m from the board's centre to a solid's surface that counts as a near miss
@@ -1313,7 +1313,7 @@ export class BoardSim {
     // the way of travel is pushed away from the side it was on (dead centre: whichever way the rock's own shape says).
     // d(travel)/d(yaw) is travelSign * board +X, so yaw that way times -sign(off) turns it away.
     const away = (Math.abs(off) > 0.02 ? -Math.sign(off) : ob.variant < 0.5 ? 1 : -1) * this.travelSign;
-    if (over > 0 && ob.type !== 'root') { // (a flat root mat slows a wheel but never rocks it: the owner, "don't have me wobbling when on the trail at speed")
+    if (over > 0 && (ob.type !== 'root' || sa > SW_START_V)) { // (a root rocks the board only over 20 mph: the owner, "And do roots cause wobble?  They should"; a rock from 15 mph; Redwood tops out at 20)
       const sev = (ob.h / WOB_REF_H) * Math.min(2.5, over / WOB_REF_V);
       this.yaw = this.moveYaw = wrapAngle(this.yaw + away * WOB_KICK * sev * (side ? 1.5 : 1)); // (the path turns with the nose: no slip angle to land on)
       if (this.swA === 0) {

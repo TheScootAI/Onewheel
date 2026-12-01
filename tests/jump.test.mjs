@@ -394,8 +394,10 @@ test('the wobble is only a little (the owner: "WAAAAAAY to much wobble when goin
   assert.ok(knockAt(25, 0.18, 0.4).sim.swA > 0, 'a hit not clearly glancing: one');
   assert.ok(knockAt(25, 0.18, 0).sim.swA < knockAt(25, 0.18, 0.9).sim.swA, 'dead centre smaller than glancing');
   assert.ok(knockAt(20.5, SW_MIN_H, 0).sim.swA > 0, 'a 13 cm rock, dead centre at 20.5 mph');
-  assert.equal(knockAt(25, 0.1, 0, { type: 'root' }).sim.swA, 0, 'a root mat (flat bark) starts none: it is not a rock');
-  
+  assert.ok(knockAt(21, 0.06, 0, { type: 'root' }).sim.swA > 0, 'a root mat starts one over 20 mph (the owner: "And do roots cause wobble?  They should")');
+  assert.equal(knockAt(19.5, 0.1, 0.5, { type: 'root' }).sim.swA, 0, 'under 20 mph none');
+  assert.equal(knockAt(19.5, 0.1, 0.5, { type: 'root' }).sim.wob, 0, 'and no knock wobble from a root (Redwood tops out at 20)');
+
 });
 
 test('the speed wobble starts over 20 mph (SW_START_V) and not under it; an unprepared hit only', () => {

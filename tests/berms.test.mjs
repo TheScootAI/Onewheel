@@ -489,6 +489,7 @@ test('its rollers are laid out in metres of trail, smooth, and sized to be pumpe
 /** Ride pump track p from 40 m before it to its end. Returns what happened in it. */
 function ridePump(p, { speed, thr, pumping = true, friends = false }) {
   const sim = new BoardSim([], p.a - 40);
+  sim.wobbleFalls = false; // (10 m/s is 22 mph: a root on the way in would wobble a rider who holds on; the pump track is what this tests)
   sim.pumping = pumping;
   sim.v = speed;
   const buddies = friends ? [new Buddy(0), new Buddy(1)] : [];
