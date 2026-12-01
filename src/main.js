@@ -20,6 +20,7 @@ import { Traffic } from './world/traffic.js';
 import { Adaptive, makeLadder } from './adapt.js';
 import { Forest } from './world/forest.js';
 import { GroundCover, loadProps } from './world/groundcover.js';
+import { valleyCardsOn } from './world/meadowcards.js';
 import { aimOffset, BoardSim, laneOffset, steerToward, trailAim, trailSpeed, SW_HZ } from './rider/physics.js';
 import { makeBoard, poseBoard, setBoardColors } from './rider/board.js';
 import { GUARD_COLORS, GUARD_FALLBACK, STYLE_KEY, bumperColor, parseStyle, railColor, serialiseStyle } from './boardstyle.js';
@@ -262,6 +263,11 @@ async function boot() {
   const propsDone = loadProps(A + 'props/', loader)
     .then((p) => cover.addProps(p))
     .catch((err) => console.warn('scanned props unavailable:', err));
+  // The Valley meadow plants baked into flower cards (meadowcards.js; off with ?cards=old): after the
+  // props, never waited for; the procedural daisies show until they are in.
+  const cardsDone = (valleyCardsOn(params) ? propsDone.then(() => Promise.all([loader.loadAsync(A + 'valley_cards.webp'), fetch(A + 'valley_cards.json').then((r) => r.json())])) : Promise.resolve(null))
+    .then((c) => c && cover.addMeadowCards(c[0], c[1]))
+    .catch((err) => console.warn('meadow cards unavailable:', err));
 
   // --- rider + board
   const landmarks = new Landmarks(scene, structures.material, quality, renderer); // TV towers, barns, pylons... (land.js trailLandmarks)
@@ -431,7 +437,7 @@ async function boot() {
   hud.progress(1, 'Meeting the riders');
   await Promise.all([riderDone, friendsDone]).catch((err) => console.warn('riders:', err));
   // headless screenshots (?frames=N) stop the loop after N frames, so they need the complete scene first
-  if (params.has('frames')) await Promise.all([propsDone, riderDone, timberDone, friendsDone]);
+  if (params.has('frames')) await Promise.all([propsDone, cardsDone, riderDone, timberDone, friendsDone]);
   bootDone = true; // (?slowriders delays only the picks made from here on)
 
   const dust = new Dust(scene);
@@ -553,7 +559,7 @@ async function boot() {
   // Not with Save-Data or on 2G; ?noprefetch turns it off. No time limit; a failure is left to a pick.
   async function prefetchRiders() {
     if (params.has('noprefetch') || !prefetchAllowed(navigator.connection)) return;
-    await Promise.all([propsDone, voicesDone, timberDone]).catch(() => {});
+    await Promise.all([propsDone, cardsDone, voicesDone, timberDone]).catch(() => {});
     const idle = () => new Promise((r) => (window.requestIdleCallback ? requestIdleCallback(() => r(), { timeout: 3000 }) : setTimeout(r, 400)));
     const failed = new Set();
     for (;;) {
@@ -1031,7 +1037,7 @@ async function boot() {
     };
     later(step);
   }
-  Promise.all([propsDone, voicesDone, timberDone])
+  Promise.all([propsDone, cardsDone, voicesDone, timberDone])
     .catch(() => {})
     .then(() => prebuildWorkshop());
   // The Times screen (times.js): the segments' best and last times, over the title screen (or the pause screen)

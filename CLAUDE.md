@@ -196,8 +196,7 @@ sessions; `check-edit.sh` syntax-checks edited JS and runs `npm test` after edit
 
 ## Layout
 
-Every module, test, tool and skill is listed here; `tests/docs.test.mjs` fails when a file named
-here is gone or a `src/` module is missing.
+Every module, test, tool and skill is listed here (enforced: `tests/docs.test.mjs`).
 
 ```
 src/
@@ -238,6 +237,7 @@ src/
     trees.js         tree prototypes (ez-tree) + shared foliage GLSL
     forest.js        tree placement, 3 LODs, impostor atlas, trunk collision
     groundcover.js   scanned props + grass / flower cards, per 12 m cell; rocks and logs on the tread
+    meadowcards.js   Valley meadow cards: tiles, picks (no three.js; tested)
     water.js         water surfaces laid over what land.js carves, per 32 m cell
     structures.js    what people built at the places: bridges, log cabins, a mountain's lookout (instanced boxes and logs)
     lakeplan.js      a great lake's things, and where each moving one is at time t (no three.js; tested)
@@ -277,7 +277,7 @@ tests/
   adapt.test.mjs ambulance.test.mjs berms.test.mjs health.test.mjs boardstyle.test.mjs brush.test.mjs buddy.test.mjs chatter.test.mjs idle.test.mjs
   docs.test.mjs fauna.test.mjs greatlake.test.mjs input.test.mjs jump.test.mjs
   landmarks.test.mjs longsteep.test.mjs menuflow.test.mjs checkpoints.test.mjs mountain.test.mjs padnav.test.mjs passersby.test.mjs physics.test.mjs riderload.test.mjs rumble.test.mjs
-  places.test.mjs segments.test.mjs ragdoll.test.mjs redwood.test.mjs ruts.test.mjs sidewinder-course.test.mjs sidewinder.test.mjs grandhill.test.mjs
+  places.test.mjs segments.test.mjs ragdoll.test.mjs redwood.test.mjs ruts.test.mjs sidewinder-course.test.mjs sidewinder.test.mjs grandhill.test.mjs meadowcards.test.mjs
   signs.test.mjs skills.test.mjs slowareas.test.mjs longbridge.test.mjs speedblur.test.mjs steepdrop.test.mjs timeofday.test.mjs tools.test.mjs world.test.mjs
   bermjump.test.mjs
 tools/
@@ -297,7 +297,7 @@ tools/
   make_icons.mjs              home-screen icons
   pack_ground.py              Poly Haven ground layers -> public/assets/ground
   pack_structures.mjs         timber texture for bridges and cabins
-  build_props.mjs             scanned props to a triangle budget
+  build_props.mjs bake_valley_cards.mjs  props to a triangle budget; meadow cards
   build_riders.mjs            rider characters (strip animations, cap textures)
   rider_kit.mjs               helpers shared by the rider restyle steps
   rider_rootbeer.mjs rider_bolt.mjs rider_ranger.mjs rider_pixie.mjs rider_howlau.mjs rootbeer_pads.py rider_howlau_blender.py

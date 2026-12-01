@@ -6,8 +6,9 @@
 // nothing pops.
 
 import * as THREE from 'three';
-import { groundHeight, nearestTrail, treeDensity, biome, granite, trailObstacles, trailDrops, trailLongSteeps, trailSteepDrops, trailX, trailDX, trailHeading, waterAt, cabinDistance, signDistance, landmarkDistance, dirtDistance, TRAIL_HALF_WIDTH } from './land.js';
+import { placeAt, PLACE_PERIOD, groundHeight, nearestTrail, treeDensity, biome, granite, trailObstacles, trailDrops, trailLongSteeps, trailSteepDrops, trailX, trailDX, trailHeading, waterAt, cabinDistance, signDistance, landmarkDistance, dirtDistance, TRAIL_HALF_WIDTH } from './land.js';
 import { skillDistance } from './skillplan.js';
+import { MAX_TILES, CARD_SCALE, meadowKinds, cellMix, plantTile } from './meadowcards.js';
 import { inBrush } from './brushplan.js';
 import { rockDistance, trailBoulders, trailSplits, trailFords } from './slowplan.js';
 import { trailBermJumps, jumpPoint, BOULDER_AT, BOULDER_L, BOULDER_W, BOULDER_UP, BOULDER_SINK } from './bermjumps.js';
@@ -233,13 +234,16 @@ const PACKED_NORMAL = THREE.ShaderChunk.normal_fragment_maps.replace(
 if (PACKED_NORMAL === THREE.ShaderChunk.normal_fragment_maps) console.warn('packed normal patch did not apply (three.js chunk changed?)');
 
 /** Flat alpha-cut cards (far grass, wildflowers): tinted per instance, darker at the base. */
-function cardMaterial(map, { alphaTest, sway, range }) {
+function cardMaterial(map, { alphaTest, sway, range, tiles = null }) {
   // no alphaToCoverage here: it was tried and thinned the grass blades visibly
   const mat = new THREE.MeshLambertMaterial({ map, alphaTest, side: THREE.DoubleSide });
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, { uTime: shared.uTime, uWind: shared.uWind, uRange: range, uRider: shared.uRider, uWake: shared.uWake, uRiderDir: shared.uRiderDir });
+    if (tiles) shader.uniforms.uTiles = tiles;
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', `#include <common>\n${SHRINK_PARS}${WIND_PARS}${PUSH_GLSL}varying float vOwH;`)
+      .replace('#include <common>', `#include <common>\n${SHRINK_PARS}${WIND_PARS}${PUSH_GLSL}varying float vOwH;${tiles ? `\nattribute float aTile;\nuniform vec4 uTiles[${MAX_TILES}];` : ''}`)
+      // an atlas card (the Valley meadow plants, meadowcards.js): the instance's tile, the plant's bounds in it
+      .replace('#include <uv_vertex>', tiles ? '#include <uv_vertex>\n  { vec4 owT = uTiles[int(aTile + 0.5)]; vMapUv = mix(owT.xy, owT.zw, uv); }' : '#include <uv_vertex>')
       .replace(
         '#include <begin_vertex>',
         /* glsl */ `
@@ -259,7 +263,7 @@ function cardMaterial(map, { alphaTest, sway, range }) {
     patchLeafLighting(shader);
   };
   mat.defines = { OW_RANKED: '', OW_FOLIAGE_SHADOW: '' }; // (one shadow tap: env.js)
-  mat.customProgramCacheKey = () => 'ow-card2-' + sway;
+  mat.customProgramCacheKey = () => 'ow-card2-' + sway + (tiles ? '-tiles' : '');
   return mat;
 }
 
@@ -298,8 +302,14 @@ function propMaterial({ col, nrm }, range, plant) {
 
 class Layer {
   /** `colors`: tinted per instance. Tinted layers are the plants, which are also ranked (see SHRINK_PARS). */
-  constructor(geometry, material, cap, { castShadow = false, colors = true } = {}) {
+  constructor(geometry, material, cap, { castShadow = false, colors = true, tiles = false } = {}) {
     this.mesh = new THREE.InstancedMesh(geometry, material, cap);
+    this.tile = null; // an atlas card's tile per instance (aTile)
+    if (tiles) {
+      this.tile = new THREE.InstancedBufferAttribute(new Float32Array(cap), 1);
+      this.tile.setUsage(THREE.DynamicDrawUsage);
+      geometry.setAttribute('aTile', this.tile);
+    }
     this.ranked = colors;
     if (colors) {
       this.rank = new THREE.InstancedBufferAttribute(new Float32Array(cap), 1);
@@ -363,6 +373,10 @@ class Layer {
     this.mesh.instanceMatrix.array.set(all ? part.mats : part.mats.subarray(0, room * 16), this.n * 16);
     if (this.mesh.instanceColor) this.mesh.instanceColor.array.set(all ? part.cols : part.cols.subarray(0, room * 3), this.n * 3);
     if (this.rank) for (let k = 0; k < room; k++) this.rank.array[this.n + k] = 1 - (k + 0.5) / part.n;
+    if (this.tile) {
+      if (part.tiles) this.tile.array.set(all ? part.tiles : part.tiles.subarray(0, room), this.n);
+      else this.tile.array.fill(0, this.n, this.n + room);
+    }
     this.n += room;
   }
   /** Upload what was pushed (only the used part of each buffer). */
@@ -370,7 +384,7 @@ class Layer {
     const mesh = this.mesh;
     mesh.count = this.nVisible;
     mesh.visible = this.n > 0;
-    for (const a of [mesh.instanceMatrix, mesh.instanceColor, this.rank]) {
+    for (const a of [mesh.instanceMatrix, mesh.instanceColor, this.rank, this.tile]) {
       if (!a || !this.n) continue;
       a.clearUpdateRanges();
       a.addUpdateRange(0, this.n * a.itemSize);
@@ -473,7 +487,11 @@ export class GroundCover {
     textures.grassCard.anisotropy = 2;
     const range = { value: quality.coverRange };
     this._addLayer('grass', new Layer(crossCardGeometry(3), cardMaterial(textures.grassCard, { alphaTest: 0.32, sway: 1, range }), Math.round(26000 * d)), range.value);
-    this._addLayer('flowers', new Layer(crossCardGeometry(2), cardMaterial(flowerTexture(), { alphaTest: 0.45, sway: 0.8, range }), Math.round(5000 * d)), range.value);
+    // the flower cards draw from an atlas: tile 0, the whole procedural daisy texture, until the Valley
+    // meadow plants arrive (addMeadowCards; meadowcards.js), then a baked plant per instance
+    this.tiles = { value: Array.from({ length: MAX_TILES }, () => new THREE.Vector4(0, 0, 1, 1)) };
+    this.meadow = null; // { kinds, tiles } once the Valley cards are in
+    this._addLayer('flowers', new Layer(crossCardGeometry(2), cardMaterial(flowerTexture(), { alphaTest: 0.45, sway: 0.8, range, tiles: this.tiles }), Math.round(5000 * d), { tiles: true }), range.value);
     const rootRange = { value: Math.min(ROOT_REACH[1], quality.coverRange * ROOT_REACH[0]) };
     this._addLayer('roots0', new Layer(rootGeometry(), rootMaterial(textures.bark, rootRange), 128, { colors: false }), rootRange.value);
   }
@@ -528,6 +546,24 @@ export class GroundCover {
     this.lastX = NaN;
   }
 
+  /**
+   * Swap the Valley meadow plants in (meadowcards.js, docs/features/valley-cards.md): the flower cards'
+   * map becomes the baked atlas (the same material: no recompile) and each card shows one plant.
+   */
+  addMeadowCards(texture, manifest) {
+    const kinds = meadowKinds(manifest);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.anisotropy = 2;
+    const layer = this.layers.find((l) => l.key === 'flowers').layer;
+    const old = layer.mesh.material.map;
+    layer.mesh.material.map = texture;
+    old.dispose();
+    manifest.tiles.forEach((t, i) => this.tiles.value[i].set(t.uv[0], t.uv[1], t.uv[2], t.uv[3]));
+    this.meadow = { kinds, tiles: manifest.tiles };
+    this.cells.clear(); // cells generated before have the daisies
+    this.lastX = NaN;
+  }
+
   _genCell(cx, cz) {
     const rng = makeRng(hash2i(cx, cz, 4242));
     const vrng = makeRng(hash2i(cx, cz, 5151)); // the verge band's own draws: moving plants into it never moves a boulder, log or stump (they share rng)
@@ -543,7 +579,7 @@ export class GroundCover {
     const s = new THREE.Vector3();
     const col = new THREE.Color();
     const parts = {};
-    const part = (key) => parts[key] || (parts[key] = { mats: [], cols: [] });
+    const part = (key) => parts[key] || (parts[key] = { mats: [], cols: [], tiles: null });
     /** Add an instance to a layer's list from the scratch position / rotation / scale. */
     const put = (key, tint) => {
       const p = part(key);
@@ -608,12 +644,38 @@ export class GroundCover {
     const nFlower = Math.round(Math.max(0, open - 0.35) * 70 * d);
     const palette = [[1, 1, 1], [1, 0.86, 0.3], [0.78, 0.6, 1], [1, 0.62, 0.7]];
     const tint = palette[Math.floor(rng() * palette.length)];
+    // The Valley meadow plants (meadowcards.js) take their species and size from a stream of their own,
+    // so the cell's rng draws, and with them every rock, log and collider after this, are the same either way.
+    const M = this.meadow;
+    let mrng = null;
+    let mix = null;
+    if (M && nFlower > 0) {
+      mrng = makeRng(hash2i(cx, cz, 6161));
+      const zc = z0 + CELL / 2;
+      const pl = placeAt(Math.round(zc / PLACE_PERIOD));
+      const rich = !!pl && (pl.type === 'meadow' || pl.type === 'greatlake') && Math.abs(zc - pl.s0) < (pl.half || 100) + 60;
+      mix = cellMix(mrng, M.kinds, rich);
+    }
     for (let i = 0; i < nFlower; i++) {
       if (!spot(TRAIL_HALF_WIDTH + 0.3)) continue;
       yawQ(rng() * 6.283);
       s.setScalar(0.35 + rng() * 0.3);
       const b = 0.85 + rng() * 0.3;
-      put('flowers', col.setRGB(tint[0] * b, tint[1] * b, tint[2] * b));
+      if (!M) {
+        put('flowers', col.setRGB(tint[0] * b, tint[1] * b, tint[2] * b));
+        continue;
+      }
+      const k = plantTile(mrng, mix);
+      const [w, h] = M.tiles[k].size;
+      let sc = CARD_SCALE * (0.75 + mrng() * 0.5);
+      // a clump is up to 2.7 m wide: never let it reach over the tread (the old daisies overhung 0.1 m at most)
+      const room = dirtDistance(v.x, v.z, _nt) - TRAIL_HALF_WIDTH + 0.1 - 0.08;
+      if ((w * sc) / 2 > room) sc = Math.max(0, (2 * room) / w);
+      s.set(w * sc, h * sc, w * sc);
+      const g = 0.9 + (b - 1) * 0.6; // (the plant's own colours: only a little brightness from the old draw)
+      put('flowers', col.setRGB(g, g, g));
+      const p = part('flowers');
+      (p.tiles || (p.tiles = [])).push(k);
     }
 
     if (V.fern) {
@@ -839,7 +901,7 @@ export class GroundCover {
     }
 
     const cell = { solids: new Float32Array(solids), cy: groundHeight(x0 + CELL / 2, z0 + CELL / 2) };
-    for (const [key, p] of Object.entries(parts)) cell[key] = { mats: new Float32Array(p.mats), cols: new Float32Array(p.cols), n: p.mats.length / 16 };
+    for (const [key, p] of Object.entries(parts)) cell[key] = { mats: new Float32Array(p.mats), cols: new Float32Array(p.cols), tiles: p.tiles && new Float32Array(p.tiles), n: p.mats.length / 16 };
     return cell;
   }
 
