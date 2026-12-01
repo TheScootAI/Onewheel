@@ -4,8 +4,9 @@
 //
 // Headless (no three.js, no DOM; tests/health.test.mjs). One per ride: 100 at the start, every fall of
 // the player's takes damageFor(cause, speed, extra) off, and at 0 the ambulance comes (main.js onCrash
-// passes `out` to ambulance.crash). A 30 mph+ nosedive is a knockout whatever is left (it already
-// brings the ambulance). Friends' falls do nothing.
+// passes `out` to ambulance.crash). Only an empty meter sends it: a 30 mph+ nosedive is 60 to 78 points
+// (the owner: "make it so falling at max speed just does a lot of damage, not instant kill anymore"), so a
+// second big one in the same ride is the end. Friends' falls do nothing.
 //
 // Damage: a table by the speed the fall began at (|v| m/s, riding switch the same), read through a
 // monotone cubic (Fritsch-Carlson: smooth, never falls as speed rises), times a factor per cause. A
@@ -23,7 +24,7 @@ export const MID = 50; // % : amber below this
 export const REGEN_EVERY = 15; // s of clean riding per point healed
 export const REGEN_DELAY = 15; // s after a fall before any healing
 export const REGEN_MIN_V = 1; // m/s: standing still is not riding
-export const KO_V = V_NOSE; // m/s (30 mph): a nosedive this fast is a knockout (ambulance.js AMBULANCE_V)
+export const KO_V = V_NOSE; // m/s (30 mph): from here a nosedive costs 60 + 3 per mph (the 'max speed' fall), at most NOSE_MAX
 
 const MPH = 2.23694;
 
@@ -50,7 +51,7 @@ export const IMPACT_TABLE = [
 ];
 export const LANDING_SPEED_SHARE = 0.25; // a hard landing adds this much of the speed table's damage
 
-/** Cause factors on the speed table. 'landing' goes by impact; a 30 mph+ 'nosedive' is a knockout. */
+/** Cause factors on the speed table. 'landing' goes by impact; 'nosedive' is capped by `nosediveDamage`. */
 export const CAUSE_FACTOR = {
   water: 0.3, // a splash: cold and wet, soft
   brush: 0.5, // swallowed by the bushes
@@ -66,6 +67,14 @@ export const CAUSE_FACTOR = {
   landing: 1.0,
   nosedive: 1.3,
 };
+
+export const NOSE_BASE = 60; // points of a nosedive at 30 mph (and the cap below it, so the curve never falls as speed rises)
+export const NOSE_PER_MPH = 3; // more per mph over 30
+export const NOSE_MAX = 78; // never more: a big nosedive is a lot of damage, not a knockout
+/** A nosedive's points at `mph`: the table's 1.3x, capped at 60 up to 30 mph, then 60 + 3 per mph to 78. Non-decreasing. */
+export function nosediveDamage(mph, tableDamage) {
+  return Math.min(tableDamage * CAUSE_FACTOR.nosedive, NOSE_BASE + NOSE_PER_MPH * Math.max(0, mph - 30), NOSE_MAX);
+}
 
 /** What each fall is called on the Ride over screen. */
 export const FALL_NAME = {
@@ -115,16 +124,15 @@ export function impactDamage(impact) {
 }
 
 /**
- * The damage of a fall: whole points, 1 at least, MAX_HEALTH for a knockout.
+ * The damage of a fall: whole points, 1 at least, MAX_HEALTH at most.
  * @param cause BoardSim.crash's cause
  * @param speed m/s the fall began at (signed is fine: riding switch counts the same)
  * @param extra { impact } for 'landing' (m/s into the ground, from onLand)
  */
 export function damageFor(cause, speed, extra = {}) {
-  // (the owner: "make it so falling at max speed just does a lot of damage, not instant kill anymore": a 30 mph+ nosedive is 60 points at 30 mph, 3 more per mph, at most 78: no knockout of its own)
-  if (cause === 'nosedive' && Math.abs(speed) >= KO_V) return Math.min(78, Math.round(60 + 3 * (Math.abs(speed) * MPH - 30)));
   let d;
   if (cause === 'landing' && extra.impact > 0) d = impactDamage(extra.impact) + LANDING_SPEED_SHARE * speedDamage(speed);
+  else if (cause === 'nosedive') d = nosediveDamage(Math.abs(speed) * MPH, speedDamage(speed)); // (the owner: "make it so falling at max speed just does a lot of damage, not instant kill anymore")
   else d = speedDamage(speed) * (CAUSE_FACTOR[cause] ?? 1);
   return Math.max(1, Math.min(MAX_HEALTH, Math.round(d)));
 }

@@ -116,13 +116,13 @@ shows at once, and the other characters download in the background while you cho
 **The board** is tuned to a Onewheel GT-S: a short beep (and a firm pulse on a gamepad) as pushback begins at 22 mph, then from
 25 mph the haptic buzz, a pulsing motor buzz that gets quicker and stronger as you lean on, and
 a nosedive past 30 mph on the flat (32 going downhill, 28 uphill). Full lean gets you to 25 mph in
-a few seconds and on to 30 only with a long stretch of it. Ease off when it buzzes. Nosedive at 30 mph or more
-and an ambulance comes, lights and siren, and the ride is over (Ride again, or back to the menu). You hear it,
-and feel it on an Android phone or through a gamepad's rumble (iPhone Safari lets no web page vibrate).
+a few seconds and on to 30 only with a long stretch of it. Ease off when it buzzes. A nosedive at 30 mph or more
+is a big fall: 60 to 78 of your 100 health. You hear the warnings,
+and feel them on an Android phone or through a gamepad's rumble (iPhone Safari lets no web page vibrate).
 
 **Health**: the heart under the battery starts every ride at 100%. Every fall costs some, more the faster you
 were going (a splash or the bushes hardly any, a hard landing by how hard you hit); ride clean and it slowly comes
-back. Run out and the ambulance carts you off: the ride is over. Five to seven falls at 15 to 20 mph will do it.
+back. Run out and the ambulance carts you off (lights and siren; the ride is over: Ride again, or back to the menu). A nosedive at max speed costs 60 to 78 at once, so a second one ends it. Five to seven falls at 15 to 20 mph will do it.
 `?health=off` turns the damage off.
 
 **Speed edge blur**: past 16 mph the edges of the picture blur outward a little (light at 20 mph, full by 30); the middle stays sharp. `?speedblur=0` turns it off. It is the first thing the game gives up when frames are slow.
@@ -242,7 +242,7 @@ next at about 17, 25 and 37 km.
 **Grand hills.** Two whole bare hillsides the trail runs down: over the crest a 31 m plunge at 48 %, then
 about 195 m of worn dirt at 26 % with staggered ruts you have to pick a line between, open grass, trees up by
 the crest and a few out at the edge, a GRAND HILL sign before it; about 52 m down in all. Hands off, the
-board runs up to about 14 mph; pinned, it nosedives at 33 mph and the ride is over. Friends stop at the crest to look, then ride it at 12 mph. At 8.3 km of trail
+board runs up to about 14 mph; pinned, it nosedives at 33 mph for a lot of damage. Friends stop at the crest to look, then ride it at 12 mph. At 8.3 km of trail
 (`?start=hill`) and 41.5 km (`?start=hill:2`).
 
 **Ruts.** Every couple of km a stretch of tread (25 to 60 m) is worn into two or three ruts that sway
@@ -351,7 +351,7 @@ once in each rut section.
 
 **Everything else**: `main.js` (boot, game state, the frame loop), `camera.js` (chase camera),
 `input.js` and `controls.js` (Redwood mode), `hud.js`, `health.js` (the health meter's numbers), `ambulance.js` / `rideover.js` / `world/rescue.js` (the
-ambulance after a 30 mph+ nosedive or when health runs out, and the Ride over screen), `audio.js` (everything you hear is
+ambulance when health runs out, and the Ride over screen), `audio.js` (everything you hear is
 synthesised, the tyre's grit on the dirt grain by grain, except the recorded voices), `chatter.js`
 (who says what, and when), `course.js` (which ride), `workshop.js` and `boardstyle.js` (the
 Workshop), `post.js`, `quality.js`, `adapt.js` (load shedding), `util.js`.

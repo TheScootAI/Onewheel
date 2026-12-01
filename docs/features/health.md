@@ -12,8 +12,12 @@ the three rules in it (more falls, more damage; faster falls, more damage; the a
   always sends the ambulance (`ambulance.crash(cause, v, travel, out)`, reason `'health'`) and the
   rider can never get up at 0. `BoardSim.crash` ignores a second call while crashed, so a fall
   counts once. Friends' falls (their own sims in `friends.js`) and the menu backdrop cost nothing.
-- **A 30 mph+ nosedive is a knockout** (`damageFor` returns 100 at `KO_V`, which is `V_NOSE`,
-  the ambulance's `AMBULANCE_V`). That ambulance keeps its own reason, `'nosedive'`, and its screen.
+- **A 30 mph+ nosedive is a lot of damage, not a knockout** (the owner, 2026-12-01: "make it so falling
+  at max speed just does a lot of damage, not instant kill anymore"; it used to return 100 at `KO_V`).
+  `nosediveDamage` = min(table x 1.3, 60 + 3 per mph over 30, 78): up to 30 mph the cap is 60 (so the
+  step at 30 never goes down: 20 mph 31, 25 mph 58, 29.9 mph 60), then 30 mph 60, 31 63, 33 69, 35 75,
+  36 and up 78. Two in a ride empty the meter and send the ambulance (reason `'health'`, "Out of
+  health after a nosedive"); one leaves 22 to 40 and the rider gets up.
 - **Whole points.** `damageFor` rounds to whole points, at least 1. The meter shows whole percent,
   never 0 while anything is left (`Health.shown`), so the floating number is exactly what the bar
   lost.
@@ -36,7 +40,7 @@ Ordinary falls (factor 1: rock, tree, sign, landmark, cabin, wobble), `SPEED_TAB
 | points | 3 | 4 | 5 | 10 | 13 | 18 | 21 | 24 | 30 | 45 | 63 | 75 | 100 |
 
 Cause factors (`CAUSE_FACTOR`): water 0.3 (a splash: cold and wet), brush 0.5, rut 0.9, sideways
-1.1, nosedive 1.3 (20 mph: 31; 29.9 mph: 97), everything else 1.0. An unknown cause is 1.0.
+1.1, nosedive 1.3 but capped as above (20 mph: 31), everything else 1.0. An unknown cause is 1.0.
 
 A **hard landing** goes by its impact, the m/s into the ground that `sim.onLand(impact)` reported
 at touchdown (`main.js` keeps it in `lastImpact`; it fires before both of `physics.js`'s
@@ -75,9 +79,8 @@ clean five minutes heals about 19. Nothing heals once the meter is empty.
 - **"Take it easy · 22% health"**: a toast once the rider is back up after the fall that took the
   meter under 25% (held, not dropped, while a friend's subtitle is showing: `hud.toast` returns
   false then); again only after healing above 35%.
-- **The knockout**: "Ambulance on the way" (the existing toast), the ambulance as for a big
-  nosedive, then the Ride over screen: "Out of health after a hard landing. The paramedics have
-  you." and six tiles: Distance, Ride time, Top speed, Last fall (or Nosedive at), Falls, Damage
+- **The knockout**: "Ambulance on the way" (the existing toast), the ambulance, then the Ride over screen: "Out of health after a hard landing. The paramedics have
+  you." and six tiles: Distance, Ride time, Top speed, Last fall, Falls, Damage
   taken (points lost this ride; healing does not give them back).
 - Friends say nothing new: their existing `otherFall` lines follow each fall as before. No line
   suits a "you look rough" (no new lines were recorded), so there is no low-health comment.
@@ -96,7 +99,7 @@ clean five minutes heals about 19. Nothing heals once the meter is empty.
 - `window.__tf.health`: `.value`, `.h` (the `Health`), `damage(cause, mph, impact)` (a fall's damage
   without a fall, so the meter pulses; one that would empty it is a real fall at that speed, which
   sends the ambulance), `set(v)`, `reset()`. `?health=off`: falls cost nothing and the meter is
-  hidden (a 30 mph+ nosedive still brings the ambulance).
+  hidden (nothing sends the ambulance then; before 2026-12-01 a 30 mph+ nosedive still did).
 - Screenshots: the bar's pulse and the floating number are CSS animations on real time; in a
   `?frames=N` shot `clearTimeout(t.hud.hitTimers[1])` (it drops `.hit` after 1.25 s, which a
   software-rendered shot outlasts) and pause the number with `animation-delay: -0.4s;
