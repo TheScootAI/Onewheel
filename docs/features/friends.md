@@ -74,3 +74,4 @@ file downloaded once; friends' files start after the player's own). Things learn
   bend's curvature calls for; friends and both autopilots use it.
 - Friends' boards cast no shadows (11 draws each saved). Two friends cost about 48 draw
   calls and 62k triangles on Low.
+- **Long bridges** (2026-12-01): on a long bridge's 2.5 m deck friends ride single file down the middle and nobody passes (`deckHold` in `buddy.js`, from 20 m before the deck to 8 m after). Side by side, `separate` pushed a friend over the edge into the river. `docs/features/long-bridges.md`.

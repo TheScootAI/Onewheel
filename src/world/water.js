@@ -8,7 +8,7 @@
 // from the same sky colours and sun as everything else.
 
 import * as THREE from 'three';
-import { waterAt } from './land.js';
+import { waterAt, trailLongBridges, LB_WIDE, LB_TAPER, PLACE_PERIOD } from './land.js';
 import { COLORS, glc, shared, makeNoiseTexture, skyBandGlsl } from './env.js';
 import { TIME } from '../timeofday.js';
 
@@ -84,24 +84,46 @@ export function makeWaterMaterial(big = false) {
   });
 }
 
-/** Build one cell's sheet, or null if the cell is dry. */
-function buildCell(cx, cz) {
+/**
+ * A long bridge's river (land.js "Long bridges") is broad near the crossing: there its water is ONE
+ * sheet over a block of whole cells (`rect`), at SHEET_STEP, instead of a hundred cells' meshes.
+ * The block covers the broad water and its narrowing (LB_WIDE + LB_TAPER beyond where the trail
+ * strays, p.xr); beyond it the river is an ordinary one, in ordinary cells.
+ */
+const SHEET_STEP = 2;
+function sheetRect(cx, cz) {
+  for (const lb of trailLongBridges(cz * CELL - PLACE_PERIOD, (cz + 1) * CELL + PLACE_PERIOD)) {
+    const p = lb.place;
+    const ax = p.xr + LB_WIDE + LB_TAPER + 8;
+    const az = p.w + p.amp + 4;
+    const r = { k: p.k, cx0: Math.floor((p.x0 - ax) / CELL), cx1: Math.floor((p.x0 + ax) / CELL), cz0: Math.floor((p.s0 - az) / CELL), cz1: Math.floor((p.s0 + az) / CELL) };
+    if (cx >= r.cx0 && cx <= r.cx1 && cz >= r.cz0 && cz <= r.cz1) return r;
+  }
+  return null;
+}
+
+/** Build one cell's sheet (or a long bridge's block of cells, `nx` by `nz` at `step`), or null if it is dry. */
+function buildCell(cx, cz, nx = 1, nz = 1, step = STEP) {
   const x0 = cx * CELL;
   const z0 = cz * CELL;
-  // cheap test first: the corners, the centre and the edge midpoints
-  let near = false;
-  for (let i = 0; i <= 2 && !near; i++) for (let j = 0; j <= 2 && !near; j++) near = waterAt(x0 + (i * CELL) / 2, z0 + (j * CELL) / 2) < CELL;
-  if (!near) return null;
-  waterAt(x0 + CELL / 2, z0 + CELL / 2, _w);
-  if (_w.great) return null; // a great lake has one sheet of its own (greatlake.js)
-  const R = N + 1;
-  const sd = new Float32Array(R * R);
-  const level = new Float32Array(R * R); // a lake is level; running water follows the land
-  const ford = new Float32Array(R * R);
+  if (nx === 1) {
+    // cheap test first: the corners, the centre and the edge midpoints
+    let near = false;
+    for (let i = 0; i <= 2 && !near; i++) for (let j = 0; j <= 2 && !near; j++) near = waterAt(x0 + (i * CELL) / 2, z0 + (j * CELL) / 2) < CELL;
+    if (!near) return null;
+    waterAt(x0 + CELL / 2, z0 + CELL / 2, _w);
+    if (_w.great) return null; // a great lake has one sheet of its own (greatlake.js)
+  }
+  const NX = (nx * CELL) / step;
+  const NZ = (nz * CELL) / step;
+  const R = NX + 1;
+  const sd = new Float32Array(R * (NZ + 1));
+  const level = new Float32Array(R * (NZ + 1)); // a lake is level; running water follows the land
+  const ford = new Float32Array(R * (NZ + 1));
   let wet = false;
-  for (let j = 0; j < R; j++) {
+  for (let j = 0; j <= NZ; j++) {
     for (let i = 0; i < R; i++) {
-      const d = waterAt(x0 + i * STEP, z0 + j * STEP, _w);
+      const d = waterAt(x0 + i * step, z0 + j * step, _w);
       sd[j * R + i] = d;
       level[j * R + i] = _w.level;
       if (_w.ford > 0) ford[j * R + i] = _w.ford; // (a ford's riffle, slowplan.js: a hand of water over pale gravel, so it reads as shallow)
@@ -109,7 +131,7 @@ function buildCell(cx, cz) {
     }
   }
   if (!wet) return null;
-  const index = new Int32Array(R * R).fill(-1);
+  const index = new Int32Array(R * (NZ + 1)).fill(-1);
   const pos = [];
   const shore = [];
   const idx = [];
@@ -117,13 +139,13 @@ function buildCell(cx, cz) {
     const k = j * R + i;
     if (index[k] < 0) {
       index[k] = pos.length / 3;
-      pos.push(x0 + i * STEP, level[k], z0 + j * STEP);
+      pos.push(x0 + i * step, level[k], z0 + j * step);
       shore.push(Math.min(sd[k] + (Math.max(sd[k], -FORD_SHORE) - sd[k]) * ford[k], 4));
     }
     return index[k];
   };
-  for (let j = 0; j < N; j++) {
-    for (let i = 0; i < N; i++) {
+  for (let j = 0; j < NZ; j++) {
+    for (let i = 0; i < NX; i++) {
       if (Math.min(sd[j * R + i], sd[j * R + i + 1], sd[(j + 1) * R + i], sd[(j + 1) * R + i + 1]) > 1) continue;
       const a = vert(i, j), b = vert(i + 1, j), c = vert(i, j + 1), d = vert(i + 1, j + 1);
       idx.push(a, c, b, b, c, d);
@@ -144,7 +166,8 @@ export class Water {
     this.group = new THREE.Group();
     this.group.name = 'water';
     scene.add(this.group);
-    this.cells = new Map(); // "cx,cz" -> mesh, or null for a dry cell
+    this.cells = new Map(); // "cx,cz" -> mesh, or null for a dry cell (or one in a long bridge's block)
+    this.sheets = new Map(); // long bridge's place slot -> { mesh, rect }: its block's one sheet
     this.lastKey = '';
   }
   /** @param force build every missing cell now (loading, screenshots) instead of one per frame */
@@ -164,12 +187,35 @@ export class Water {
         }
         this.cells.delete(k);
       }
+      for (const [k, { mesh, rect }] of this.sheets) {
+        if (ccx >= rect.cx0 - R - 1 && ccx <= rect.cx1 + R + 1 && ccz >= rect.cz0 - R - 1 && ccz <= rect.cz1 + R + 1) continue;
+        if (mesh) {
+          this.group.remove(mesh);
+          mesh.geometry.dispose();
+        }
+        this.sheets.delete(k);
+      }
       this.pending = [];
       for (let dz = -R; dz <= R; dz++) for (let dx = -R; dx <= R; dx++) if (!this.cells.has(ccx + dx + ',' + (ccz + dz))) this.pending.push([ccx + dx, ccz + dz, dx * dx + dz * dz]);
       this.pending.sort((a, b) => b[2] - a[2]); // nearest last
     }
     for (let budget = force ? Infinity : 2; this.pending && this.pending.length && budget > 0; budget--) {
       const [cx, cz] = this.pending.pop();
+      const rect = sheetRect(cx, cz);
+      if (rect) {
+        // part of a long bridge's block: its one sheet, built the first time any of its cells is wanted
+        if (!this.sheets.has(rect.k)) {
+          const g = buildCell(rect.cx0, rect.cz0, rect.cx1 - rect.cx0 + 1, rect.cz1 - rect.cz0 + 1, SHEET_STEP);
+          const mesh = g && new THREE.Mesh(g, this.material);
+          if (mesh) {
+            mesh.renderOrder = 2;
+            this.group.add(mesh);
+          }
+          this.sheets.set(rect.k, { mesh, rect });
+        }
+        this.cells.set(cx + ',' + cz, null);
+        continue;
+      }
       const geo = buildCell(cx, cz);
       let mesh = null;
       if (geo) {

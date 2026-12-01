@@ -28,7 +28,7 @@ Read this file, then ONLY the docs for the job in hand. Feature write-ups are in
 | great lakes / landmarks / trail signs | `great-lakes.md` / `landmarks.md` / `signs.md` |
 | berms, bank physics, pump tracks / steep drops / long steeps | `berms-pump-tracks.md` / `steep-drops.md` / `long-steeps.md` |
 | skills features / trail traffic / wildlife | `skills.md` / `traffic.md` / `wildlife.md` |
-| brush runs (`brushplan.js`) | `brush.md` |
+| brush runs (`brushplan.js`) / long bridges | `brush.md` / `long-bridges.md` |
 | boulder gardens, trail splits, fords (`slowplan.js`) | `slowareas.md` |
 | friends (`buddy.js`) / voices and chatter | `friends.md` / `voices.md` (then `docs/voices.md`, `voices` skill) |
 | day and sunset / the Workshop, board colours | `time-of-day.md` / `workshop.md` |
@@ -71,16 +71,11 @@ Brief each subagent fully, because it knows nothing else. Keep the conversation,
 | `npm run dev` | Vite dev server on :5173 |
 | `npm test` | Headless tests, every `tests/*.test.mjs` (what they cover: `docs/measurements.md`). About 5 minutes. |
 | `npm run build` | Production build into `dist/` (what GitHub Pages serves) |
-| `npm run build:artifact` | Build for the claude.ai artifact: body-only `dist/artifact.html` + `dist/artifact-files.json` |
-| `node tools/shot.cjs <url> <out.png> [waitMs] [w] [h] [js]` | Headless screenshot with software GL |
-| more | Sound levels, pop-in, culling, the Sidewinder GPX: the tool table in `docs/measurements.md` |
+| more | The artifact build, one screenshot, worktrees, merges, voices, sound levels, pop-in, culling, the GPX: the tool table in `docs/measurements.md` |
 | `node tools/testsum.mjs [pattern]` | The tests, a few lines out: failing files, test names, first error line (full log saved). Use it instead of reading `npm test` output |
 | `node tools/shotset.cjs '<views json>' --out DIR` | Many screenshots with one Vite + browser of its own (`playtest`) |
 | `node tools/where.mjs <kind>` | Count, spacing and first positions of a trail feature (`steep`, `pump`, `landmark`, `berm`, `skill`, any `trail*` export) |
-| `bash tools/wt-setup.sh` | In a new worktree: link the main checkout's `node_modules` (none or an empty one otherwise) and print a free dev-server port |
 | `node tools/ship.mjs` / `--mark-published` / `--push` | Test, build and print the Artifact `files` map of what changed (`publish`) |
-| `node tools/merge_branch.mjs <branch>` | Merge a helper's branch, conflict line ranges, test summary (`merge-branch`) |
-| `node tools/voice_add.mjs prompt\|fetch\|build <id>` | New recorded lines from the table in `tools/voices.mjs` (`voices`) |
 
 Skills in `.claude/skills/`: `playtest` (verify a change), `publish` (ship a build and
 give the owner a link), `add-scanned-asset` (Poly Haven ground / props / rider
@@ -307,7 +302,7 @@ tests/
   docs.test.mjs fauna.test.mjs greatlake.test.mjs input.test.mjs jump.test.mjs
   landmarks.test.mjs longsteep.test.mjs menuflow.test.mjs checkpoints.test.mjs mountain.test.mjs padnav.test.mjs passersby.test.mjs physics.test.mjs riderload.test.mjs rumble.test.mjs
   places.test.mjs ragdoll.test.mjs redwood.test.mjs ruts.test.mjs sidewinder-course.test.mjs sidewinder.test.mjs
-  signs.test.mjs skills.test.mjs slowareas.test.mjs speedblur.test.mjs steepdrop.test.mjs timeofday.test.mjs tools.test.mjs world.test.mjs
+  signs.test.mjs skills.test.mjs slowareas.test.mjs longbridge.test.mjs speedblur.test.mjs steepdrop.test.mjs timeofday.test.mjs tools.test.mjs world.test.mjs
 tools/
   testsum.mjs                 the tests, a few lines out (failing files, names, first error)
   where.mjs                   count, spacing and first positions of a trail feature
@@ -577,6 +572,11 @@ Details: `docs/features/controller.md`.
 Must not break: visual only; hips only drop; off in turns, air, falls, preload.
 Details: `docs/features/rider-motion.md`.
 
+### Long bridges
+(the owner: "is there a really long bridge to go over?  Because that sound is so satisfying!!!!") A broad river every 24 slots from slot 36 (z 18720, 31200, ...), crossed on a railed timber trestle, 199 to 240 m of trail of plank thumps. `land.js` "Long bridges", `structures.js`, `water.js` (one sheet), `buddy.js` `deckHold`; `tests/longbridge.test.mjs`.
+Must not break: a river place with a wide `flat` (everything keeps clear by reading it), its reach inside the slot; the deck never steps, `onDeck` end to end; friends single file and nobody passes on it (side by side, `separate` pushed one off); an earlier river would move a short steep drop.
+Details: `docs/features/long-bridges.md`.
+
 ## Publishing targets
 
 - **claude.ai artifact** (what the owner plays while working):
@@ -587,13 +587,9 @@ Details: `docs/features/rider-motion.md`.
 
 ## Gotchas learned the hard way
 
-- **Stale builds.** Output file names are stable (`assets/app.js`), and GitHub Pages lets a
-  browser reuse a file for ten minutes, so after a deploy the owner kept getting the old
-  game. `vite.config.js` appends `?v=<hash of the bundle>` to the entry script, and the
-  title screen shows `build <short commit>` (`__BUILD__`). Commit before building, quote
-  that id when you hand over a link, and ask for it when the owner reports that a change
-  "is not there". Other assets keep plain names: without the service worker a
-  regenerated texture can be stale for up to ten minutes (the worker revalidates misses).
+- **Stale builds** (Pages lets a browser keep a file ten minutes): the entry script gets `?v=<hash>` and the
+  title screen shows `build <short commit>`. Commit before building, quote that id with a link, and ask
+  for it when the owner reports that a change "is not there". Long version: `docs/gotchas.md`.
 - **Load order is a feature.** Tree photos, ground textures and **the characters** (the
   player's and the friends') block the title screen: the owner said "the characters need to all
   be loaded before it starts. It is weird without them", so `main.js` awaits `riderDone` and

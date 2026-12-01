@@ -26,6 +26,11 @@ To measure: hide the feature's group, draw the same frame again, compare `render
 
 | Command | What it does |
 | --- | --- |
+| `npm run build:artifact` | Build for the claude.ai artifact: body-only `dist/artifact.html` + `dist/artifact-files.json` |
+| `node tools/shot.cjs <url> <out.png> [waitMs] [w] [h] [js]` | Headless screenshot with software GL |
+| `bash tools/wt-setup.sh` | In a new worktree: link the main checkout's `node_modules` (none or an empty one otherwise) and print a free dev-server port |
+| `node tools/merge_branch.mjs <branch>` | Merge a helper's branch, conflict line ranges, test summary (`merge-branch`) |
+| `node tools/voice_add.mjs prompt\|fetch\|build <id>` | New recorded lines from the table in `tools/voices.mjs` (`voices`) |
 | `node tools/soundlevel.cjs [url]` | With the dev server running: loudness, brightness, peak and crackle of the mix at five speeds, then each of the wildlife's sounds and the trail traffic's cues (`passers`) over the mix at 7 m/s. The only check on sound there is here |
 | `node tools/sidewinder_profile.mjs [--table]` | What the Sierra Sidewinder GPX says (length, grades, turns); `--table` prints the elevation table `src/world/sidewinder.js` carries |
 | `node tools/popmeter.cjs [q=high] [time=day] [z=180] [seconds=12] [shots]` | With the dev server running (`POPURL` if not on :5173): pop-in per metre ridden, by what caused it (shadow box, terrain, forest, forest shadow casters, ground cover, places and signs, animals). See `docs/features/pop-in.md` |
@@ -259,3 +264,22 @@ measure, set `info.autoReset = false`, render, read, then render again with
 
     ragdoll's pelvis itself. Measured over 3 s of a fall: the camera's frame-to-frame jerk
     went from 8 mm (173 mm worst) to under 1 mm, its aim from 1.15 degrees worst to 0.08.
+
+## Long bridges (2026-12-01)
+
+High, 844 x 390, chase camera at 7 m/s, `renderer.info` after `info.reset()`, the first long bridge (deck s 18613 to 18827),
+against the same z on the commit before it (an ordinary river there, its 7 m bridge at 18692):
+
+| where (z) | before: calls / triangles | after: calls / triangles |
+| --- | --- | --- |
+| 18570, 43 m before the deck | 268 / 2.11M | 244 / 1.65M |
+| 18660, on the deck | 269 / 2.43M | 175 / 0.38M |
+| 18708, mid-deck | 259 / 2.09M | 175 / 0.37M |
+| 18812, the deck's far end | 262 / 2.93M | 260 / 1.70M |
+
+The river takes the forest's place, so the bridge is far cheaper than the woods were. Its own cost: about
+2600 boxes (planks, stringers, kerbs, 2 x 55 posts, caps, ties, rails), about 31k triangles in 5 pieces of
+about 48 m (one draw each, culled by piece, shadows by piece); the water one sheet of 34k to 42k triangles
+(`water.js` `sheetRect`, built in about 13 ms) instead of about 160 cells of 32 m. `bridgeOf` takes about
+120 ms once per long bridge (55 ms for an ordinary one), about 1 km before it.
+

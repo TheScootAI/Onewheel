@@ -24,6 +24,8 @@ const KINDS = {
   place: [L, 'trailPlaces', 's0'],
   lake: [L, 'trailGreatLakes', 's0'],
   bridge: [L, 'trailBridges', 's0'],
+  longbridge: [L, 'trailLongBridges', 's0'],
+  bridgesign: [L, 'trailBridgeSigns', 's'],
   cabin: [L, 'trailCabins', 's'],
   drop: [L, 'trailDrops', 's'],
   obstacle: [L, 'trailObstacles', 's'],

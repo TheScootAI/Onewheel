@@ -88,7 +88,7 @@ them; a returning player opens on the last one, so riding is one tap; `?step=1..
      load by itself, effects first and sharpness last, and remembers what worked.
    - **Start at**: **Start** (the trailhead), or a checkpoint a little before a trail feature, to try
      that part of the trail: ruts, a long steep, a steep drop, a berm, a pump track, a ford, boulders, a
-     trail split, a brush run, skills, a mountain, the Sidewinder, a great lake or a landmark (arrows pick
+     trail split, a brush run, skills, a mountain, the Sidewinder, a great lake, a long bridge or a landmark (arrows pick
      the kind, **Next** the next one along the trail; `?start=ruts` or `?start=ruts:2`, `?z=` metres). Not
      remembered next visit: a new visit starts at the trailhead.
    - **Time**: **Day** or **Sunset** (golden hour through the trees: a low orange sun ahead and a
@@ -139,7 +139,9 @@ as a subtitle near the top.
 Every half a kilometre or so the trail arrives somewhere, in turn: an open **meadow** (with a red
 barn), a **mountain**, a **stream** to cross on a plank bridge, a **lake** it skirts along the
 shore, a **log cabin** in its clearing, a **river** under a long wooden bridge. Ride into the water
-and you go for a swim.
+and you go for a swim. Now and then (first at about 18.7 km of z, then every 12.5 km) the river is a
+broad one and the trail crosses it on a **long bridge**: a railed timber trestle 200 to 240 m long, all
+plank thumps, behind a LONG BRIDGE sign (Start at: Long bridge).
 
 **Mountains.** The first big place is a mountain, about 800 m in. The trail climbs it in
 switchbacks (two hairpins on the way up), levels out along the crest and ends at a lookout with a
