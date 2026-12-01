@@ -21,6 +21,8 @@ Then (2026-12-01, of the two tight rows that made): "couple more boulders in the
 built a wall on either side.  I meant to just have a them scattered on the sides of the trail and go quite a bit out
 from the trail so it is not easy to just go around all the boulders."
 
+Then (2026-12-01): "make the rock boulder sections twice as long, they are great" (see "Twice as long" below).
+
 ## Require, not force (`SLOW_CRASH`)
 
 - Nothing in a slow area slows a board by itself any more: `ISLAND_DRAG` is gone (the island is off-tread
@@ -55,11 +57,14 @@ look-ahead, `reset` on the lane), `src/rider/buddy.js`, `src/world/passersby.js`
 
 ## Counts (z 0 to 31200, 43.4 km of trail; measured 2026-12-01, `node tools/where.mjs split | boulders | beam`)
 
-- Boulder gardens: 7, `a` at s 6892, 8966, 11750, 15773, 17845, 20960, 25321; 41 to 73 m long, 77 to 127
+- Boulder gardens: 6 (since "twice as long", 2026-12-01), `a` at s 8471, 11728, 15773, 17845, 20960, 25321; 84, 92, 67,
+  73, 67 and 63 m long (444 m in all), 113 to 156 boulders each (1.68 to 1.81 a metre: "Twice as long" below).
+  Before it: 7, `a` at s 6892, 8966, 11750, 15773, 17845, 20960, 25321; 41 to 73 m long, 77 to 127
   boulders each (53 to 90 of them the scattered flanks, 24 to 37 the corridor's with 2 to 4 'mid'); 134 to 238 with the walls of the first
   flanks (116 to 203 of them). (8 before the long splits: the splits are picked first now.)
   Since the grand hills (2026-12-01), 6: the first hill took the one at 6892 (kept in the spacing, unplaced,
-  so the later ones stay where they were: `docs/features/grand-hills.md`).
+  so the later ones stay where they were: `docs/features/grand-hills.md`; still 40.6 m at 6868..6930 in the
+  world without the hills: its room is bounded on both sides, so `HILL_LIST` needed no change).
 - Trail splits: 11, `a` at s 5054, 8148, 11261, 12544, 14492, 17476, 18785, 20619, 23901, 26944, 29986;
   154 to 233 m whole (179 to 258 m of trail fork to rejoin, with the 12 m tapers), 1.5 to 4.2 km of trail
   apart (mean 3.3), islands 2.4 to 3.9 m wide. Before 2026-12-01: 8, 42 to 81 m whole.
@@ -147,7 +152,52 @@ from footprints and from fords (half + 40 / + 30); posts 30 m (`postSpotOk`); an
   walls (all groups of z 0 to 31200: 1.2 s against 1.7, Node); the lines are 0.2 m apart, a point every 0.5 m.
 - Drawn: a scanned rock (`rock_moss_set`) sized to the boulder, 1.3 to 1.8 radii tall, sunk a quarter radius
   (a flank one 0.75 of that). The flanks are the same instanced rock meshes (no new draw calls); 601 boulders in
-  6 gardens (the walls: 1121; before any flanks about 175). The rock instance cap stays 1000.
+  6 gardens (the walls: 1121; before any flanks about 175); 770 since "twice as long". The rock instance cap stays
+  1000 (175 a mesh, six meshes: the longest garden anywhere, 233 boulders, is about 40 a mesh).
+
+## Twice as long (2026-12-01)
+
+The owner: "make the rock boulder sections twice as long, they are great".
+
+- `BOULDER_LEN` [80, 146] is what a garden asks for (twice the 40 to 73 m measured; was [40, 90]); it takes
+  as much as the room in its group gives, down to `BOULDER_MIN` 40 m (else none there, as before). Nothing else
+  of the picker changed: same groups, spacing, bends, grades, exclusions.
+- Measured (z 0 to 31200): 84 m at s 8471 (was 43 at 8966: moved to a longer window in its group, group 4), 92 at
+  11728 (51), 67 at 15773 (67), 73 at 17845 (73), 67 at 20960 (44), 63 at 25321 (63): 444 m against 340, all six
+  kept. Beyond z 31200 (to 65000): 121, 56, 93, 44, 100, 134, 42, 88 m (were 71, 42, 80, 44, 63, 81, 42, 62).
+- Why four stay short (each garden takes the longest window in its group already; with no lower limit at all the
+  most room is 94, 99, 67, 73, 67, 63 m): 15773 lies between a corner tighter than 18 m (s 15736-15744, its berm)
+  after the river's level tread and the great lake's zone (15840); 17845 between the split at 17448 (`SPLIT_SPACING`
+  80 m after it) and the steep drop's approach (112 m before its lip, 17920), with a 18 to 24 m bend in between;
+  20960 between the split at 20592 (80 m after it) and a steep drop's approach (21040); 25321 between a rut
+  section (25246) with a tight corner (s 25274-25282) and a meadow (25399).
+  Levers, not pulled (each moves or loses something else): a garden-to-split spacing of 40 m would let 20960
+  reach about 105 m; a garden through corners to 1/18 like a split loses berms; nothing frees 15773 or 25321
+  short of moving a protected feature (steep drops, long steeps, ruts, brush, splits, grand hills, long bridges
+  stay exactly where they were: tested by listing every one of them in z 0 to 65000 before and after, with and
+  without the hills: unchanged).
+- What moved: the gardens themselves (g4 to 8444..8548); skills features re-picked round them, 47 to 49 in z 0 to
+  65000 (two new ones at 8565 and 9007 where the old garden was; the kinds after them re-rolled down the list);
+  one berm beyond z 31200 lost (s 34388, next to the garden at 34426). Berm jumps, landmarks, pumps, fords,
+  splits: unchanged. The garden the first grand hill displaces (group 3) is the same 40.6 m in the world without
+  the hills, so `HILL_LIST` is unchanged.
+- The corridor is the same: `leg` 10 to 12.5 m, so a garden has twice as many bends; still `BOULDER_HALF` clear
+  (tested), ridden by the autopilot at 12 and 20 mph and the friends at `V_BOULDER`.
+- The flanks are the same density (1.68 to 1.81 boulders a metre of garden, 1.73 to 1.88 before; tested 1.5 to 2.1) and reach as far (tested).
+  A longer garden met more lines the sweep had to give up on (s 11728: 14.5 m clear 3.7 m out, over the test's 13),
+  so the bands, scatter and sweep are now laid up to `FLANK_TRIES` 4 times while the builder's own measure (a
+  board's 0.1 m round each boulder, on its 0.5 m grid) finds a line over `FLANK_RUN` + 0.5 clear, and the best try
+  is kept (worst measured 12.4 m in z 0 to 31200). Beyond the test's range two gardens keep a long run whatever
+  the try (s 33259 and 42535, 34 and 18 m: their lines meet the garden's own-ground rule; HEAD had four such,
+  33291, 37804, 42535, 60971).
+- Build cost (Node, a group with its garden, after the other pickers): 110 to 375 ms in z 0 to 31200 (was 120 to
+  220), 600 ms for the 134 m garden at 49494; groups are built lazily, so on a phone that may be a hitch of a second
+  or so (not measurable here).
+- Draw cost (High, `tools/shotset.cjs` `?frames=3`, the garden at s 11728, chase camera at s 11718 / 11755 / 11785,
+  the old 51 m one against the new 92 m one): draw calls 255 / 259 / 265 before, 256 / 250 / 265 after; triangles
+  2.22 / 2.41 / 2.79 M before, 2.41 / 2.47 / 2.77 M after.
+
+
 
 ## Trail splits
 
@@ -261,3 +311,7 @@ Must not break: pickers read records only (like brush); `out.d` stays the true o
 
 (the owner: "Need more areas to force a slowdown. Some stream crossings with large flat rocks to go over. Some sections with boulders to work around, etc. trail splits but each side is only half as wide.") Gardens (a corridor 1.1 m wide between boulders, walled both sides), splits (two 0.8 m paths round an island, 150 m+, balance beams on the right path, a boulder on each), fords (stepping slabs). `world/slowplan.js`, `skillplan.js` `splitBeams`, `land.js`, `physics.js`, `groundcover.js`, `signs.js`; `tests/slowareas.test.mjs`.
 Must not break: nothing drags; over `SLOW_CRASH` (14 mph) in a ford only is a fall ('rock'), never for friends; boulders are solid; slabs overlap bank to bank; pickers read records only; `out.d` true offset, `out.t` tread distance; bodies on the trail go through `trailLane`; pick +1 (the left, tested by riding) is everyone's default and plain, beams on `SKILLS_PICK`; no friend on a beam.
+
+## CLAUDE.md's lines before "twice as long" (2026-12-01, kept verbatim)
+
+(the owner: "Need more areas to force a slowdown. Some stream crossings with large flat rocks to go over. Some sections with boulders to work around, etc. trail splits but each side is only half as wide.") Gardens (a corridor 1.1 m wide between boulders, more scattered 3 to 15 m out both sides), splits (two 0.8 m paths round an island, 150 m+, balance beams on the right path, a boulder on each), fords (stepping slabs). `world/slowplan.js`, `skillplan.js` `splitBeams`, `land.js`, `physics.js`, `groundcover.js`, `signs.js`; `tests/slowareas.test.mjs`.
