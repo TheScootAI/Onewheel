@@ -1009,6 +1009,16 @@ function nearestOnMountain(m, x, z, out) {
 // same record, so they agree (see "One world function" in CLAUDE.md).
 export const PLACE_PERIOD = 520; // must exceed twice the reach of the largest place (lake half length + WATER_REACH)
 const PLACE_ORDER = ['meadow', 'mountain', 'stream', 'lake', 'cabin', 'river'];
+/**
+ * The type of the place in slot k without building it (null before slot 1): what placeAt(k).type
+ * is, from the rotation alone ('sidewinder' for both of a Sidewinder's slots). Cheap: segments.js
+ * names every slot with it.
+ */
+export function slotType(k) {
+  if (k < 1) return null;
+  if (swOfSlot(k) >= 0) return 'sidewinder';
+  return isGreatLakeSlot(k) ? 'greatlake' : PLACE_ORDER[(k - 1) % PLACE_ORDER.length]; // (a great lake takes a meadow's slot)
+}
 const places = new Map();
 const win = (s, s0, half, ramp) => 1 - smoothstep(half, half + ramp, Math.abs(s - s0));
 
@@ -1023,7 +1033,7 @@ function makePlace(k) {
     return { k, type: 'sidewinder', s0: m.s0, side: m.side, half: SW_HALF, xc: m.xc, seed: 0, head: m.s0 - SW_HALF + 20, top, bottom: m.s0 + SW_CORE, level: m.foot + swBefore(sw) + hillDatum(m.s0), drop: SW_DROP, length: m.length, fall: m.fall, hairpins: swHairpins(m) };
   }
   const rng = makeRng(hash2i(k, 4517, SEED));
-  const type = isGreatLakeSlot(k) ? 'greatlake' : PLACE_ORDER[(k - 1) % PLACE_ORDER.length]; // (a great lake takes a meadow's slot)
+  const type = slotType(k);
   const jitter = (rng() - 0.5) * 60;
   const s0 = k * PLACE_PERIOD + (type === 'mountain' || type === 'greatlake' || isLongBridgeSlot(k) ? 0 : jitter); // a mountain fills its slot: no room to shift (nor a long bridge's river)
   const p = { k, type, s0, side: rng() < 0.5 ? -1 : 1, level: smoothBase(s0), seed: rng() * 100 };

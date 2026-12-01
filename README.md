@@ -97,7 +97,15 @@ them; a returning player opens on the last one, so riding is one tap; `?step=1..
      riders and trunks, dust motes, a pink and violet sky; `?time=sunset`), with FPS and Full screen. A change of preset, time or ride reloads
      the page and comes back to this step.
 4. **Let's ride!**: a summary of the picks (tap one to change it) and the big button. Paused, the
-   same screen comes back with **Resume** on every step.
+   same screen comes back with **Resume** on every step. **Times** there opens your segment times.
+
+**Segment times**: every stretch of trail is timed as you ride it start to finish: each place on the
+trail ("Mountain 2", "Great lake 1", 520 m of map each) and the long steeps, grand hills, ruts,
+boulder gardens, trail splits, long bridges and the Sidewinder (top to bottom). The one you are in and
+its time so far show under TOP (in Redwood on a phone held sideways, top right); at its end a toast
+gives the time and your best (a place only speaks up for a new best). Falls cost time; a restart
+inside a stretch, riding back over its start or the ambulance means no time. Bests and last times are
+kept on the device (`tf-segment-bests`); the **Times** screen lists them.
 
 **Workshop** (top right of the title screen, also when paused): your board up on a workbench, resting on its
 tail bumper. Drag to look round it and pick the colour of the **rail guards** (Rider keeps your
@@ -350,7 +358,7 @@ once in each rut section.
   dust, shared dimensions and draw-call merging.
 
 **Everything else**: `main.js` (boot, game state, the frame loop), `camera.js` (chase camera),
-`input.js` and `controls.js` (Redwood mode), `hud.js`, `health.js` (the health meter's numbers), `ambulance.js` / `rideover.js` / `world/rescue.js` (the
+`input.js` and `controls.js` (Redwood mode), `hud.js`, `segments.js` / `times.js` (segment timing and the Times screen), `health.js` (the health meter's numbers), `ambulance.js` / `rideover.js` / `world/rescue.js` (the
 ambulance when health runs out, and the Ride over screen), `audio.js` (everything you hear is
 synthesised, the tyre's grit on the dirt grain by grain, except the recorded voices), `chatter.js`
 (who says what, and when), `course.js` (which ride), `workshop.js` and `boardstyle.js` (the

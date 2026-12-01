@@ -2,7 +2,7 @@
 
 ## The test suite and the frame counters (moved from CLAUDE.md, kept verbatim)
 
-| `npm test` | Headless tests (physics, jumping, places, world, mountains, landmarks, berms and pump tracks, the Sidewinder, steep drops, long steeps, ruts, great lakes, wildlife, trail traffic, ragdoll, friends, voices, warning signs, input mapping, load shedding, board style, skills features, brush runs, time of day, health, the dev tools, the docs). About 2 minutes (measured 2026-11-29: 132 s; it was 15 s once). |
+| `npm test` | Headless tests (physics, jumping, places, world, mountains, landmarks, berms and pump tracks, the Sidewinder, steep drops, long steeps, ruts, great lakes, wildlife, trail traffic, ragdoll, friends, voices, warning signs, input mapping, load shedding, board style, skills features, brush runs, time of day, health, segment timing, the dev tools, the docs). About 2 minutes (measured 2026-11-29: 132 s; it was 15 s once). |
 
 Since then: the whole suite took 177 to 288 s on 2026-11-30 in a cloud container (515 s with other heavy jobs running beside it). CLAUDE.md's Quick facts said:
 

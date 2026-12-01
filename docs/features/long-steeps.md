@@ -204,3 +204,7 @@ Measured (every groove that runs the whole length of a section in 65 km, 67 groo
 Tests changed with it: `ruts.test.mjs` (new: riding IN a groove; 25 mph down the middle now throws in every section; Redwood 20 holding a line asserted), `longsteep.test.mjs` (coasting down a face is measured with `rutFalls` off, and with it on the ruts throw the rider in 33 of 33 runs), `jump.test.mjs` (the long ride's Redwood rider picks 10 mph for ruts as for slow areas), `berms.test.mjs` (`rutFalls` off: a run-up at 9 m/s crosses the end of a rut section).
 
 Not checked (no GPU, no phone): how the wobble reads at speed, the rumble on a real pad or phone.
+
+## Summary moved from CLAUDE.md (2026-12-01, verbatim)
+
+36-52 m at 33-44 % (4 in z 0-31200); rut sections (13).

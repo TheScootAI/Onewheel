@@ -138,3 +138,7 @@ not buried). Nobody has heard it.
 Frame rate (software GL only), how it feels to ride, whether the corridor feels lost-in-it on a
 phone, the rustle's sound. Not built: a sign before a run (a warning sign's look would be the
 natural one), a toast on entering one.
+
+## Summary moved from CLAUDE.md (2026-12-01, verbatim)
+
+200 to 300 m of trail between walls of bushes 1.2 to 1.6 m tall, leaves from 0.95 m off the centre line.

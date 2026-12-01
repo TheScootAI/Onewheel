@@ -114,3 +114,7 @@ new meshes: one more instance in the rock layer, 1000 to 1400 triangles).
 How it feels on a phone, frame rate, the landing's sound: no GPU here. The boulder is seen from the
 side and from the chase camera; from the ramp's foot the crest hides it, as a kicker's lip would.
 Friends do not use the jumps (decision: they ride the tread). No sign marks a jump.
+
+## Summary moved from CLAUDE.md (2026-12-01, verbatim)
+
+A ramp onto a boulder outside a berm's end, 0.7-0.95 m up; 29 in z 0-31200, 11 facing back.

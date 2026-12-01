@@ -45,6 +45,8 @@ import { Ambulance, rideOverLine, rideStats } from './ambulance.js';
 import { FALL_NAME, Health, REGEN_MIN_V, damageFor } from './health.js';
 import { Rescue } from './world/rescue.js';
 import { RideOver } from './rideover.js';
+import { SegmentTimer, finishText } from './segments.js';
+import { TimesPanel } from './times.js';
 import { formatStart, nextOccurrence, parseStart, startFor, startLabel as checkpointLabel, stepKind } from './checkpoints.js';
 import { STEPS, nextStep, backStep, firstStep, toggleFriend, friendsText, startLabel, navFor, cycle } from './menuflow.js';
 
@@ -238,6 +240,20 @@ async function boot() {
   hud.healthOff(!health.enabled);
   let lastImpact = 0; // m/s of the last touchdown (onLand): a hard landing's damage goes by it
   let lowPending = false; // "Take it easy" waits until the rider is back up
+  // --- segment timing (segments.js, docs/features/segments.md): the player's time through each stretch, in game time; bests in tf-segment-bests
+  const segments = new SegmentTimer();
+  const segNt = {};
+  const trailS = () => nearestTrail(sim.x, sim.z, segNt).s;
+  let segToast = null; // a finished segment's line, waiting while a subtitle shows: { text, left (s) }
+  /** Riding (tick): the timer one step on; a finished segment's line toasted (retried a few seconds past a subtitle). */
+  function stepSegments(dt) {
+    if (ambulance.holds) return segments.voidAll(); // (the ambulance has the ride: no run counts)
+    for (const ev of segments.step(dt, trailS(), sim.distance)) {
+      const text = finishText(ev);
+      if (text) segToast = { text, left: 4 };
+    }
+    if (segToast && (hud.toast(segToast.text, 2600) || (segToast.left -= dt) <= 0)) segToast = null;
+  }
   const rescue = new Rescue(scene, traffic);
   // The scanned props are a nicety: they start downloading only now, so they do not
   // compete with the textures above, and the ride never waits for them or fails with them.
@@ -779,8 +795,11 @@ async function boot() {
     rumble.stop(); // (the fall is over)
     adaptive.hold(1.5);
     hud.fade(true);
+    const fell = sim.crashed || rider.fall.active; // (a fall's time counts in a segment; R on the board is a reset: segments.js)
     setTimeout(() => {
       sim.respawn();
+      if (fell) segments.respawned(trailS(), sim.distance);
+      else segments.voidAll();
       rider.endFall();
       chase.snap(sim);
       hud.fade(false);
@@ -798,6 +817,8 @@ async function boot() {
       health.reset();
       lowPending = false;
       rideTime = 0;
+      segments.reset(trailS(), sim.distance); // (a segment the board stands in is not timed this time)
+      segToast = null;
       if (controls === 'redwood') hud.toast(`Redwood (Easy): ${Math.round(redwoodSpeed / 0.44704)} mph, just steer and jump · ${input.pad ? 'D-pad up / down for speed' : 'pick speed or stop on the left'}`, 3200);
       try {
         localStorage.setItem(RODE_KEY, '1'); // next time the title screen opens on its last step: one tap to ride
@@ -868,6 +889,7 @@ async function boot() {
     chase.snap(sim);
     respawnTimer = -1;
     rideTime = 0;
+    segments.reset(trailS(), sim.distance);
     present(0, true);
   }
   /** Behind the fade: everything back to the start, no ambulance; then ride again (as if Ride was tapped) or the title screen. */
@@ -922,6 +944,8 @@ async function boot() {
     document.getElementById('sumFriends').textContent = withWho;
     document.getElementById('sumSettings').textContent = [selText('#coursePick'), selText('#controlsPick'), selText('#quality') + ' detail', selText('#timePick'), startPick.kind !== 'start' ? 'from ' + checkpointLabel(startPick) : ''].filter(Boolean).join(' · ');
     document.getElementById('startKind').textContent = checkpointLabel(startPick);
+    const timed = segments.table().filter((r) => r.course === (course === 'sidewinder' ? 'sidewinder' : 'endless')).length;
+    document.getElementById('sumTimes').textContent = timed ? `${timed} best${timed === 1 ? '' : 's'}` : 'No times yet';
     document.getElementById('startMore').hidden = startPick.kind === 'start';
   };
   function goStep(i) {
@@ -1008,6 +1032,27 @@ async function boot() {
   Promise.all([propsDone, voicesDone, timberDone])
     .catch(() => {})
     .then(() => prebuildWorkshop());
+  // The Times screen (times.js): the segments' best and last times, over the title screen (or the pause screen)
+  const timesPanel = new TimesPanel(() => closeTimes());
+  let timesOpen = false;
+  function openTimes() {
+    if (timesOpen || respawning || (state !== 'menu' && state !== 'paused')) return;
+    timesOpen = true;
+    input.takeActions();
+    timesPanel.show(segments.table());
+    if (padui.ring) padui.ensure(timesPanel.el, navPreferred('times'));
+  }
+  function closeTimes() {
+    if (!timesOpen) return;
+    timesOpen = false;
+    timesPanel.hide();
+    input.takeActions();
+    if (padui.ring) padui.ensure(menuEl, navPreferred('menu'));
+  }
+  document.getElementById('timesBtn').addEventListener('click', (e) => {
+    e.currentTarget.blur();
+    openTimes();
+  });
   document.getElementById('workshopBtn').addEventListener('click', (e) => {
     e.currentTarget.blur();
     openWorkshop();
@@ -1219,6 +1264,7 @@ async function boot() {
       if (st === 'dispatched' && ambulance.state === 'arriving') hud.toast('Ambulance on the way', 2600); // (again, if a friend's line hid it)
       if (ambulance.over) endRide();
     }
+    if (state === 'riding') stepSegments(dt);
     animals(dt);
     dust.update(sim, dt);
     chase.update(sim, rider.focusPoint(sim, focus), input, dt);
@@ -1316,6 +1362,7 @@ async function boot() {
     traffic.update(camera);
     env.update(camera, dt, sync);
     hud.update(sim, dt, debugInfo, state === 'riding');
+    hud.segment(state === 'riding' ? segments.current() : null);
     hud.health(health);
   }
 
@@ -1339,6 +1386,10 @@ async function boot() {
       if (padAct(a)) continue; // a gamepad press, an arrow key, Enter on a ringed button (padAct below)
       if (state === 'workshop') {
         if (a === 'pause') closeWorkshop(); // Esc / P: back (Enter / Space do nothing there)
+        continue;
+      }
+      if (timesOpen) {
+        if (a === 'pause' || a === 'start') closeTimes(); // Esc / P / Enter: back (never the ride under it)
         continue;
       }
       if (a === 'start') start();
@@ -1409,20 +1460,23 @@ async function boot() {
   /** Which screen a press is for: 'menu' (title or pause), 'workshop', 'over', 'riding', or null (a fade). */
   function navScreen() {
     if (respawning || !launched) return null;
+    if (timesOpen && (state === 'menu' || state === 'paused')) return 'times';
     if (state === 'menu' || state === 'paused') return 'menu';
     return state === 'workshop' || state === 'over' || state === 'riding' ? state : null;
   }
-  const navRoot = (s) => (s === 'menu' ? menuEl : s === 'workshop' ? workshop.el : s === 'over' ? rideOver.el : null);
+  const navRoot = (s) => (s === 'menu' ? menuEl : s === 'workshop' ? workshop.el : s === 'over' ? rideOver.el : s === 'times' ? timesPanel.el : null);
   /** Where the ring starts: the step's own pick, else Ride / Next; Ride again; the rail guards' colour. */
   function navPreferred(s) {
     if (s === 'menu') return () => [...menuEl.querySelectorAll('.mbody button.sel'), startBtn, nav.next];
     if (s === 'over') return () => [document.getElementById('roAgain')];
+    if (s === 'times') return () => [document.getElementById('tmBack')];
     if (s === 'workshop') return () => [...workshop.el.querySelectorAll('#wsRail button.sel'), workshop.el.querySelector('#wsBack')];
     return null;
   }
   function navMove(s, dir) {
     const root = navRoot(s);
     if (!root) return;
+    if (s === 'times' && (dir === 'up' || dir === 'down')) return timesPanel.scroll(dir === 'up' ? -1 : 1); // (the list scrolls; Back is the only button)
     const was = padui.ring;
     padui.showRing(true);
     if (padui.move(root, dir, navPreferred(s)) || !was) rumble.play('focus');
@@ -1441,13 +1495,13 @@ async function boot() {
       what = actionFor(s, a.slice(4));
     }
     else if (a.startsWith('key:')) {
-      if (s !== 'menu' && s !== 'over') return true; // (riding, the held arrows lean and carve; the Workshop takes only Esc / P)
+      if (s !== 'menu' && s !== 'over' && s !== 'times') return true; // (riding, the held arrows lean and carve; the Workshop takes only Esc / P)
       if (a !== 'key:back') {
         navMove(s, a.slice(4));
         return true;
       }
-      what = s === 'menu' ? 'back' : 'menu';
-    } else if (a === 'start' && padui.ring && (s === 'menu' || s === 'over')) what = 'activate'; // Enter / Space press the ringed button
+      what = s === 'menu' ? 'back' : s === 'times' ? 'closeTimes' : 'menu';
+    } else if (a === 'start' && padui.ring && (s === 'menu' || s === 'over' || s === 'times')) what = 'activate'; // Enter / Space press the ringed button
     else return false;
     if (what) doNav(s, what);
     return true;
@@ -1486,6 +1540,10 @@ async function boot() {
       case 'close':
         tap();
         closeWorkshop();
+        return;
+      case 'closeTimes':
+        tap();
+        closeTimes();
         return;
       case 'menu':
       case 'again':
@@ -1742,6 +1800,15 @@ async function boot() {
       const s = navScreen();
       return s && s !== 'riding' ? padui.unreachable(navRoot(s)) : null;
     },
+  };
+  // segment timing for tests and screenshots: .timer (SegmentTimer: .records, .runs, .current(), .table()), open() / close() the Times screen
+  window.__tf.segments = {
+    timer: segments,
+    get current() {
+      return segments.current();
+    },
+    open: () => openTimes(),
+    close: () => closeTimes(),
   };
   window.__tf.passersby = traffic; // .passersby (the logic: agents, encounters), .force(kind, mode, dist), .clear(), .stats
   // the Workshop for screenshots: each call draws one frame, so it works with the loop stopped (?frames=N)
