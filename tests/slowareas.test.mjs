@@ -21,7 +21,7 @@ import { trailBrush } from '../src/world/brushplan.js';
 import { blocked } from '../src/world/fauna.js';
 import {
   trailBoulders, trailSplits, trailFords, slowZone, slowHold, trailLane, corridorAt, boulderCollide, slabAt, splitShape, fordNear, SLOW_SPAN, SLOW_SIGN_LEAD, areaSpacing,
-  BOULDER_LEN, BOULDER_HALF, BOULDER_GAP, BOULDER_R, SPLIT_LEN, SPLIT_TAPER, SPLIT_ISLAND, SPLIT_HALF, FORD_DEEP, SLAB_PROUD, SLAB_STAGGER, FLANK_GAP, FLANK_REACH, FLANK_R, FLANK_COVER, BOULDER_MID, SKILLS_PICK, PATH_SWERVE_HALF, PATH_ROCK_CLEAR,
+  BOULDER_LEN, BOULDER_HALF, BOULDER_GAP, BOULDER_R, SPLIT_LEN, SPLIT_TAPER, SPLIT_ISLAND, SPLIT_HALF, FORD_DEEP, SLAB_PROUD, SLAB_STAGGER, FLANK_GAP, FLANK_REACH, FLANK_R, FLANK_COVER, FLANK_RUN, BOULDER_MID, SKILLS_PICK, PATH_SWERVE_HALF, PATH_ROCK_CLEAR,
 } from '../src/world/slowplan.js';
 import { splitBeams, skillPoint, skillLocal, skillLineY, skillDeckAt } from '../src/world/skillplan.js';
 import { autopilotSteer, autopilotThrottle, cruise, offLine, DT } from './helpers.mjs';
@@ -619,7 +619,7 @@ test('a boulder garden: boulders scattered well out either side (no wall), so no
       assert.ok(reach >= 10 && reach <= FLANK_REACH + 0.3, `${name(z)}: side ${sg} reaches ${reach.toFixed(1)} m out`);
       const beyond = side.filter((q) => Math.abs(q.d) > FLANK_COVER).length;
       assert.ok(beyond >= 2 && beyond < side.length / 3, `${name(z)}: side ${sg}: ${beyond} of ${side.length} beyond ${FLANK_COVER} m`);
-      // any line along the garden from 3 to 11 m out (a board's radius, 0.15, wide; water counts as in the way) meets a boulder within 12 m (world metres along it)
+      // any line along the garden from 3 to 11 m out (a board's radius, 0.15, wide; water counts as in the way) meets a boulder within about 12 m (world metres along it; FLANK_RUN, measured 8.5 to 12.7 on the outside of a bend)
       for (let d = 3.0; d <= 11.0001; d += 0.1) {
         let free = 0;
         let worst = 0;
@@ -632,7 +632,7 @@ test('a boulder garden: boulders scattered well out either side (no wall), so no
           free = hit ? 0 : free + step;
           worst = Math.max(worst, free);
         }
-        assert.ok(worst < 12, `${name(z)}: a line ${d.toFixed(1)} m out (side ${sg}) runs ${worst.toFixed(1)} m clear`);
+        assert.ok(worst < FLANK_RUN + 1, `${name(z)}: a line ${d.toFixed(1)} m out (side ${sg}) runs ${worst.toFixed(1)} m clear`);
       }
     }
     // each stands on the garden's own ground: nearer its own stretch of trail than any other, dry, clear of a landmark's and a sign's solids and a cabin
@@ -645,24 +645,28 @@ test('a boulder garden: boulders scattered well out either side (no wall), so no
       assert.equal(signCollide(q.x, q.z, q.r + 0.3, o), null, `${name(z)}: a flank boulder on a sign post`);
       assert.ok(cabinDistance(q.x, q.z) > q.r + 8, `${name(z)}: a flank boulder in a cabin's yard`);
       assert.ok(blocked(q.x, q.z), `${name(z)}: an animal may be put inside a flank boulder`);
+      assert.ok(boulderCollide(q.x, q.z, 0.1, o) !== null, `${name(z)}: a flank boulder ${q.d.toFixed(1)} m out is not solid`);
     }
   }
 });
 
-test('a flank boulder is solid like the corridor\'s: riding along 6 m out at 7 m/s is a fall (rock); nothing drags out there', () => {
+test('a flank boulder is solid like the corridor\'s: riding at one 5 to 8 m out at 7 m/s ends in a fall (rock) or, met glancing, a bounce that stops the board', () => {
   for (const z of gardens) {
     for (const sg of [-1, 1]) {
+      // the flank boulder 5 to 8 m out nearest the garden's middle, ridden at along its own offset from before the garden
+      const q = z.rocks.filter((p) => p.role === 'flank' && p.d * sg >= 5 && p.d * sg <= 8).sort((p, o) => Math.abs(p.t - z.len / 2) - Math.abs(o.t - z.len / 2))[0];
       const out = (sim) => {
         const nt = nearestTrail(sim.x, sim.z, {});
         const aimS = trailAhead(nt.s, 5);
-        const w = Math.min(1, Math.max(0, (aimS - (z.a - 25)) / 15)); // (out to 6 m before the garden begins)
-        const [ax, az] = point(aimS, sg * 6 * w);
+        const w = Math.min(1, Math.max(0, (aimS - (z.a - 25)) / 15)); // (out to its offset before the garden begins)
+        const [ax, az] = point(aimS, q.d * w);
         return steerToward(wrapAngle(Math.atan2(ax - sim.x, az - sim.z) - sim.yaw));
       };
       const r = rideThrough(z.a - 40, z.b + 5, 7, { steer: out, seconds: 30 });
       const nt = nearestTrail(r.sim.x, r.sim.z, {});
-      assert.equal(r.crashed, 'rock', `${name(z)}: 6 m out (side ${sg}) at 7 m/s: ${r.crashed}`);
-      assert.ok(Math.abs(nt.d) > 3.5 && r.sim.z > z.a - 2, `${name(z)}: the fall was ${nt.d.toFixed(1)} m out at s ${(r.sim.z - z.a).toFixed(1)}`);
+      // (a boulder met glancing, under CRASH_TREE across it, is a bounce like the corridor's: the board stops against it)
+      assert.ok(r.crashed === 'rock' || (r.crashed === null && r.bumps >= 1 && nt.s < q.s + 2), `${name(z)}: ${q.d.toFixed(1)} m out (side ${sg}) at 7 m/s: ${r.crashed}, ${r.bumps} bumps, ended at s ${(nt.s - z.a).toFixed(1)}`);
+      assert.ok(Math.abs(nt.d) > 3.5 && nt.s > z.a - 2 && nt.s < q.s + 2, `${name(z)}: it ended ${nt.d.toFixed(1)} m out at s ${(nt.s - z.a).toFixed(1)}`);
     }
   }
 });

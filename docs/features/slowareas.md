@@ -55,8 +55,8 @@ look-ahead, `reset` on the lane), `src/rider/buddy.js`, `src/world/passersby.js`
 
 ## Counts (z 0 to 31200, 43.4 km of trail; measured 2026-12-01, `node tools/where.mjs split | boulders | beam`)
 
-- Boulder gardens: 7, `a` at s 6892, 8966, 11750, 15773, 17845, 20960, 25321; 41 to 73 m long, 73 to 119
-  boulders each (54 to 88 of them the scattered flanks, 2 to 4 'mid'); 134 to 238 with the walls of the first
+- Boulder gardens: 7, `a` at s 6892, 8966, 11750, 15773, 17845, 20960, 25321; 41 to 73 m long, 77 to 127
+  boulders each (53 to 90 of them the scattered flanks, 24 to 37 the corridor's with 2 to 4 'mid'); 134 to 238 with the walls of the first
   flanks (116 to 203 of them). (8 before the long splits: the splits are picked first now.)
   Since the grand hills (2026-12-01), 6: the first hill took the one at 6892 (kept in the spacing, unplaced,
   so the later ones stay where they were: `docs/features/grand-hills.md`).
@@ -104,7 +104,7 @@ from footprints and from fords (half + 40 / + 30); posts 30 m (`postSpotOk`); an
   `BOULDER_HALF` 0.55 m (a clear line 1.1 m wide by construction; the test samples every 25 cm: >= 1.0),
   0.9 m apart (`BOULDER_GAP`), none past 2.7 m from the centre line. A gate boulder at each swing stands
   0.25 to 0.4 m across the centre line (a slalom: riding the centre line at 7 m/s is a wipe-out at every
-  garden), one across the corridor from it, and a scatter (len / 3.5) out to 2.7 m. 18 to 35 per garden.
+  garden), one across the corridor from it, and a scatter (len / 3.5) out to 2.7 m, laid last (up to 30 tries a boulder). 24 to 37 per garden with the 'mid' ones (20 to 35 before them).
 - Solid: `boulderCollide` (circles), run by every BoardSim after its collider list (`BOULDERS` in a list
   is skipped by the board: `board: false`); faster into one than `CRASH_TREE` 3.2 m/s is cause 'rock',
   slower bounces / stops. In the game the same circles are ground cover `solids` (ragdoll, near misses).
@@ -117,30 +117,36 @@ from footprints and from fords (half + 40 / + 30); posts 30 m (`postSpotOk`); an
   `FLANK_IN` 3 m to `FLANK_REACH` 15.5 m out, every one `FLANK_GAP` 1.5 m (surface to surface, in the world) from
   any other flank boulder and `BOULDER_GAP` 0.9 from the corridor's: each can be steered round, none touch, no
   row, no wall. Together they leave no clear run round the garden: any line along it from 3 to 11 m out
-  (`FLANK_COVER`), a board's radius wide, meets a boulder within 12 m (`FLANK_RUN`; measured worst 8.5 to 9.8 m).
-  How (`buildBoulders`, after the gates and the 'mid' ones, before the corridor's scatter):
-  1. Bands along the garden each a boulder wide (half width 0.94 to 1.0 m, boulders r 1.02 to 1.13, 2 to 2.3 m
-     across), one beyond the other from 2.85 m out: a boulder every 9.2 m measured along the line 7 m out (a bend
-     stretches the world on its outside by up to 1.46 at 11 m; along the middle line the bands at 3 and 11 m see
-     0.76 to 1.24 of it), each band half a pitch on from the last, jittered along (0.3 m) and across. The band two
-     out is a boulder's width plus FLANK_GAP away across, so it may stand level with it. Where one cannot stand it
-     tries up to 2 m either way.
-  2. A loose scatter beyond 11 m (len / 12 a side, r 0.45 to 1.15), the thinning out to 15.5.
-  3. A sweep: whichever line (3 to 11 m, every 0.2 m) would next run 11.4 m clear (a band boulder that could not
+  (`FLANK_COVER`), a board's radius wide, meets a boulder within about 12 m (`FLANK_RUN`; the test allows 13; measured worst 8.5 to 12.7 m, the longest on
+  the outside of a bend).
+  How (`buildBoulders`, after the gates and the 'mid' ones; the corridor's scatter is laid last):
+  1. Columns every 9.2 m measured along the line 7 m out (a bend stretches the world on its outside by up to 1.46
+     at 11 m; along the middle line the lines at 3 and 11 m see 0.76 to 1.24 of it). Each column is cut across into
+     bands a boulder wide from about 2.8 m out, one boulder in each: the first band's half width wanders 0.5 to
+     1.1 m from column to column (it moves the rest across), the others' 0.94 to 1.12 (boulders r 1.02 to 1.25, 2 to
+     2.5 m across). Each band stands half a pitch along from the one inside it; the one two out is a boulder's width
+     plus FLANK_GAP away across (2 h over 1.87), so it may stand level with it. Jittered 0.8 m along. Where one cannot
+     stand it tries up to 2 m either way. (With a fixed cut every column's boulders stood at five offsets, 3.8, 5.8,
+     7.7, 9.6, 11.6 m: lines along the trail. Now they spread over 3 to 11 m, still somewhat bunched.)
+  2. A loose scatter beyond 11 m (len / 12 a side, r 0.45 to 1.25), the thinning out to 15.5 (11 to 22 a garden).
+  3. A sweep: whichever line (3 to 11 m, every 0.2 m) would next run 10.8 m clear (a band boulder that could not
      stand) gets one as late as it can stand, then a smaller one (r 0.45), then up to 2.5 m late. Filling the
      longest gaps first, or the whole by the sweep, jammed (no room between two boulders): holes of 15 to 47 m.
   A flank boulder stands on the garden's own ground: dry (0.5 m + r from water), nearer its own stretch of trail
-  than any other, 8 m + r clear of a cabin; landmarks' and signs' solids are tested clear. Each side reaches 14.4
-  to 15.4 m. Ridden along 6 m out at 7 m/s, either side of every garden, is a fall (rock) at the first one met
-  (tested). Trees keep 2 m off any boulder (`rockDistance`; none within 7 m of the centre line, `inSlow`), so
+  than any other, 8 m + r clear of a cabin; landmarks' and signs' solids are tested clear. Each side reaches 14.3
+  to 15.4 m. Every flank boulder is solid (`boulderCollide` at its middle, tested). Riding at one 5 to 8 m out at 7 m/s, either side of every
+  garden, ends at the first one met: a fall (rock), or met glancing (under `CRASH_TREE` across it) a bounce that
+  stops the board, as in the corridor (tested). Steered, a rider can still weave out there: no gap is under 1.5 m. Trees keep 2 m off any boulder (`rockDistance`; none within 7 m of the centre line, `inSlow`), so
   out there they stand among the trees; animals are not put within 2 m of one (`inSlow`, `blocked`).
-  Drawn lower than the corridor's: 1 to 1.4 radii tall (0.75 of theirs; up to 1.5 m).
+  Drawn lower than the corridor's: 1 to 1.4 radii tall (0.75 of theirs; up to 1.7 m). Not checked: no line point 3
+  to 11 m out in the six gardens meets water, a cabin or another stretch of trail, so those rules never ran.
   Cost (High, `tools/shotset.cjs` `?frames=3`, the garden at s 15773, the same five views with the walls and
-  with this): draw calls 217 / 265 / 268 / 230 / 262 before, 219 / 267 / 268 / 230 / 256 after; triangles
-  3.19 / 3.00 / 3.04 / 2.81 / 2.70 M before, 2.94 / 2.72 / 2.77 / 2.55 / 2.44 M after (8 to 10% fewer). Building a garden's group is now quicker than with the
+  with this): draw calls 217 / 265 / 268 / 230 / 262 before, 208 / 262 / 263 / 223 / 253 after; triangles
+  3.19 / 3.00 / 3.04 / 2.81 / 2.70 M before, 2.86 / 2.67 / 2.72 / 2.50 / 2.43 M after (10 to 11% fewer;
+  partly fewer rocks, partly trees: they keep 2 m off every boulder, so the flank band is more open). Building a garden's group is now quicker than with the
   walls (all groups of z 0 to 31200: 1.2 s against 1.7, Node); the lines are 0.2 m apart, a point every 0.5 m.
 - Drawn: a scanned rock (`rock_moss_set`) sized to the boulder, 1.3 to 1.8 radii tall, sunk a quarter radius
-  (a flank one 0.75 of that). The flanks are the same instanced rock meshes (no new draw calls); 572 boulders in
+  (a flank one 0.75 of that). The flanks are the same instanced rock meshes (no new draw calls); 601 boulders in
   6 gardens (the walls: 1121; before any flanks about 175). The rock instance cap stays 1000.
 
 ## Trail splits
