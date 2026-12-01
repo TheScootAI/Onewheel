@@ -156,7 +156,7 @@ sessions; `check-edit.sh` syntax-checks edited JS and runs `npm test` after edit
   ring/silent switch needs `navigator.audioSession.type = 'playback'` (or a silent looping `<audio>`);
   and the mix was far too quiet (-28 dBFS riding, -47 standing still): `LEVEL` in `audio.js`. The
   owner then said "the voices need to be louder": `VOICE_RMS` 0.11 / `VOICE_PEAK` 0.41, and the riding bed
-  ducks to `DUCK` 0.4 under a spoken line. Later: "sound is not working from the start, i have to go in and adjust the sound to get it to work" (a controller ride start is no gesture: `sound.start()` on the first tap anywhere). **There is no sound on / off
+  ducks to `DUCK` 0.4 under a spoken line. Later: "sound is not working from the start, i have to go in and adjust the sound to get it to work" (a controller ride start is no gesture: `sound.start()` on the first tap anywhere). Then "the sound is gone until i touch the screen again": pause only mutes. **There is no sound on / off
   control** (removed at the owner's request, 2026-11-29: no Sound button or M key, an old `tf-mute` ignored).
 - **The tyre on dirt is the sound the owner cares about** ("the sound of the tire going
   over dirt when you are on a trail that is VERY ASMR"): `gritBuffer` in `audio.js`, separate grains. Made sandier: "less gravel and more sandy"; the gravel was "annoying, not ASMR" (10 dB down), "a smidge lower" (2 dB); then "still hard
@@ -173,7 +173,7 @@ sessions; `check-edit.sh` syntax-checks edited JS and runs `npm test` after edit
   such, or fun noises when people bonk etc. Use all the onewheel lingo"): see Features, "Voices";
   the recording history is `docs/voices.md`.
 - **Control modes** (the owner: "add a simple control mode. You just go 13 mph and all you do is turn and jump. It is called Redwood (Easy) Mode. Current controls are Skyline (Advanced) mode"). `src/controls.js` `redwoodThrottle(v, target)` holds the speed; `main.js` `drive()` swaps it in for the sticks' throttle (Skyline passes `input` through). Picked in the title screen's settings step, kept in `tf-controls` (`?controls=redwood`); a new game defaults to Redwood (the owner: "Default a new game to Redwood controls"), a saved pick wins. **Speed picker** (the owner: "For redwood mode have a speed selection on the left. 10.15.20 mph speeds to select"; "10 mph in bottom and 20 on top and stop button at bottom"): `#speedPick`, 20 / 15 / 10 / STOP, keys 1 2 3 and 0, kept in `tf-redwood-mph` (`?mph=`); 13 mph until one is picked. Rocks never wobble a Redwood ride ("No rock wobble on redwood."); roots are the logs, no more. `tests/redwood.test.mjs`; details (parse only a value that exists: `Number(null)` is Stop): `docs/features/controls.md`.
-- **Pause / back to the menu** (the owner: "how can I get back to home screen/settings?": a phone had no way). P or Esc, gamepad Start, on touch `#pauseBtn` (top right, riding only). `pause()` shows the title screen on its last step with Resume everywhere.
+- **Pause / back to the menu** (the owner: "how can I get back to home screen/settings?": a phone had no way). P or Esc, gamepad Start, on touch `#pauseBtn` (top right, riding only).
 - **Goofy riders** (the owner: "have Trooper and Ranger ride goofy"): right foot forward. `GOOFY` in `rider/rider.js` lists them; the pose solver mirrors the board state and reflects the joints. Add an id to `GOOFY` to make a rider goofy. Details: `docs/features/goofy.md`.
 - **Full screen**: installable web app; the title screen fits 292 px of height (`menu.md`).
 - **The trail has to read at a glance**: check the phone-preset screenshot before changing ground colours.
@@ -272,7 +272,7 @@ tests/
   helpers.mjs                 autopilot ride and shared helpers (plain Node)
   passersby-harness.mjs       player, two friends and the trail traffic, headless
   bermjump-ride.mjs           rides a jump
-  adapt.test.mjs ambulance.test.mjs berms.test.mjs health.test.mjs boardstyle.test.mjs brush.test.mjs buddy.test.mjs chatter.test.mjs idle.test.mjs
+  adapt.test.mjs ambulance.test.mjs audio.test.mjs berms.test.mjs health.test.mjs boardstyle.test.mjs brush.test.mjs buddy.test.mjs chatter.test.mjs idle.test.mjs
   docs.test.mjs fauna.test.mjs greatlake.test.mjs input.test.mjs jump.test.mjs
   landmarks.test.mjs longsteep.test.mjs menuflow.test.mjs checkpoints.test.mjs mountain.test.mjs padnav.test.mjs passersby.test.mjs physics.test.mjs riderload.test.mjs rumble.test.mjs
   places.test.mjs segments.test.mjs ragdoll.test.mjs redwood.test.mjs ruts.test.mjs sidewinder-course.test.mjs sidewinder.test.mjs grandhill.test.mjs

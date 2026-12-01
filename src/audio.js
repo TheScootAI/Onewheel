@@ -10,6 +10,11 @@
 //   * A browser only lets sound start inside a tap or key press. start() is called from the
 //     Ride button's click, and unlock() from every later gesture, because iOS also parks the
 //     context ("interrupted") whenever the page is hidden or a call comes in.
+//   * Once running, the context is never suspended by the game (the owner: "when i start a ride
+//     the sound is gone until i touch the screen again"). Pause and the menus mute a gain
+//     (`mute`) instead: a suspended context may need a tap to resume, and a ride started or
+//     resumed by a controller button is no tap. wake() retries resume() without a gesture on
+//     statechange, visibilitychange, pageshow and focus; unlock() works even while paused.
 //   * The iPhone ring/silent switch silences a web page unless the page declares itself
 //     media playback (navigator.audioSession, iOS 16.4+; before that, a looping silent
 //     <audio> element does the same).
@@ -288,11 +293,12 @@ export class Sound {
 
   /**
    * Call from inside every tap, click and key press: (re)starts sound that the browser is
-   * holding back. Does nothing until start() has built the context, or while the game is paused.
+   * holding back. Does nothing until start() has built the context. Works while paused too (the
+   * pause is a muted gain, so a tap on the pause menu wakes the context for a Resume by controller).
    */
   unlock() {
     const ctx = this.ctx;
-    if (!ctx || this.paused) return;
+    if (!ctx || ctx.state === 'closed') return;
     try {
       const session = navigator.audioSession;
       if (session) {
@@ -319,10 +325,40 @@ export class Sound {
     }
   }
 
+  /**
+   * Outside a gesture: ask a held-back context ('suspended', or iOS's 'interrupted') to run again.
+   * Harmless when the browser refuses; the next tap (unlock) does it for sure.
+   */
+  wake() {
+    const ctx = this.ctx;
+    if (!ctx || ctx.state === 'running' || ctx.state === 'closed') return;
+    try {
+      const p = ctx.resume();
+      if (p && p.catch) p.catch(() => {});
+    } catch {
+      /* refused */
+    }
+  }
+
+  /** Whether the browser lets sound play now (the context runs; the pause mute aside). */
+  get running() {
+    return !!this.ctx && this.ctx.state === 'running';
+  }
+
+  /** The pause / menu mute: a quick fade, so nothing clicks. */
+  _setMute(on) {
+    if (!this.mute) return;
+    const g = this.mute.gain;
+    const t = this.ctx.currentTime;
+    g.cancelScheduledValues(t);
+    g.setTargetAtTime(on ? 0 : 1, t, 0.03);
+  }
+
   /** Begin (or resume) the soundscape. Must be called from a user gesture the first time. */
   start() {
     this.paused = false;
     if (this.ctx) {
+      this._setMute(false);
       this.unlock();
       return;
     }
@@ -332,7 +368,23 @@ export class Sound {
     const master = (this.master = ctx.createGain());
     master.gain.value = LEVEL;
     const comp = (this.out = ctx.createDynamicsCompressor()); // what reaches the speaker: measure here
-    master.connect(comp).connect(ctx.destination);
+    // the pause: a gain to 0, never ctx.suspend() (see the header)
+    const mute = (this.mute = ctx.createGain());
+    mute.gain.value = 1;
+    master.connect(mute).connect(comp).connect(ctx.destination);
+    // iOS parks the context ('interrupted') when the page is hidden, a call comes in or another app
+    // takes the speaker: try again whenever it says so and whenever the page comes back
+    const retry = () => {
+      this.wake();
+      clearTimeout(this.wakeTimer);
+      if (ctx.state !== 'running' && ctx.state !== 'closed') this.wakeTimer = setTimeout(() => this.wake(), 400);
+    };
+    ctx.onstatechange = retry;
+    if (typeof document !== 'undefined' && document.addEventListener) {
+      document.addEventListener('visibilitychange', () => document.hidden || retry());
+      window.addEventListener('pageshow', retry);
+      window.addEventListener('focus', retry);
+    }
     // the riding bed goes through its own bus, so a spoken line can duck it (say())
     const bus = (this.duckBus = ctx.createGain());
     bus.connect(master);
@@ -424,15 +476,15 @@ export class Sound {
   setPaused(p) {
     this.paused = p;
     if (!this.ctx) return;
-    if (p) {
-      this.ctx.suspend();
-      if (this.keepAlive) this.keepAlive.pause();
-    } else this.unlock();
+    // muted, never suspended, and the silent keep-alive keeps playing: resuming either may need a
+    // tap on iOS, and a Resume or a Ride pressed on a controller is not one
+    this._setMute(p);
+    if (!p) this.unlock();
   }
 
   update(sim, dt) {
     const ctx = this.ctx;
-    if (!ctx || ctx.state !== 'running') return;
+    if (!ctx || ctx.state !== 'running' || this.paused) return;
     const t = ctx.currentTime;
     const sp = Math.abs(sim.v);
     const set = (param, v, tc = 0.06) => param.setTargetAtTime(v, t, tc);
