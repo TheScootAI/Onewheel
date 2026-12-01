@@ -173,6 +173,11 @@ test('a held preload let go at the lip goes higher, and lands', () => {
 test('the plain tread past a jump is the plain tread, either way: no air, the same ride height as with no jump built', () => {
   for (const j of jumps) {
     for (const against of [false, true]) {
+      // (a skills feature on the tread within the ride is its own matter: a drop ridden backwards is a wall)
+      const way = against ? -j.dir : j.dir;
+      const a = Math.min(j.lip - way * 32, j.lip + way * 42);
+      const b = Math.max(j.lip - way * 32, j.lip + way * 42);
+      if (trailSkills(a - 300, b + 300).some((f) => f.s + f.L / 2 > a - 2 && f.s - f.L / 2 < b + 2)) continue;
       for (const v of [5, 8]) {
         jumpShapes.on = false;
         const off = rideJump(j, v, { d: 0, against, before: 30, hold: -1e9 });

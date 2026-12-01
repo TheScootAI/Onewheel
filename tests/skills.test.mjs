@@ -18,6 +18,7 @@ import {
   SKILL_KINDS, SKILL_START, SKILL_SPACING, SKILL_SIGN_LEAD, SEESAW_T, SEESAW_TURN,
 } from '../src/world/skillplan.js';
 import { postsBetween } from '../src/world/passersby.js';
+import { jumpPoint, jumpDirtDistance } from '../src/world/bermjumps.js';
 import { faunaBetween } from '../src/world/fauna.js';
 import { makeRng, wrapAngle } from '../src/util.js';
 import { autopilotSteer, autopilotThrottle, cruise, DT } from './helpers.mjs';
@@ -641,9 +642,14 @@ test('its sign stands before it beside the tread, plants and animals keep off it
   for (const f of all) {
     const g = f.sign;
     assert.equal(g.kind, 'skills');
-    assert.equal(g.side, f.side);
+    // (on its own side, unless that side is a berm jump's line there: then across the tread, bermjumps.js)
+    if (g.side !== f.side) {
+      const [ox, oz] = jumpPoint(g.s, f.side * 1.8);
+      const o = nearestTrail(ox, oz, {});
+      assert.ok(jumpDirtDistance(o.s, o.d) < 1, `${name(f)}: its sign is across the tread for no reason`);
+    }
     nearestTrail(g.x, g.z, nt);
-    assert.ok(Math.abs(nt.d * f.side - 1.8) < 0.1, `${name(f)}: its sign is ${nt.d.toFixed(2)} m off the centre line`);
+    assert.ok(Math.abs(nt.d * g.side - 1.8) < 0.1, `${name(f)}: its sign is ${nt.d.toFixed(2)} m off the centre line`);
     const lead = trailLength(g.s, f.s) - f.L / 2;
     assert.ok(lead > SKILL_SIGN_LEAD - 7 && lead < SKILL_SIGN_LEAD + 7, `${name(f)}: its sign is ${lead.toFixed(1)} m before it`);
     assert.ok(signDistance(g.x, g.z) > 5, `${name(f)}: its sign crowds another`);

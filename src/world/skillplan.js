@@ -256,15 +256,15 @@ function trySite(kind, s, side, k, animals) {
 
 /** The sign for f: a post SIGN_OFFSET off the centre line on the feature's side, before it. Same record as the other signs'. */
 function makeSign(f) {
-  for (const slide of [0, 3, -3, 6]) {
+  for (const [slide, side] of [[0, f.side], [3, f.side], [-3, f.side], [6, f.side], [0, -f.side], [3, -f.side]]) { // (across the tread only where its own side is a berm jump's line)
     const s = trailAhead(f.s, -(f.L / 2 + SKILL_SIGN_LEAD + slide));
     const dx = trailDX(s);
     const inv = 1 / Math.sqrt(1 + dx * dx);
-    const d = f.side * SIGN_OFFSET;
+    const d = side * SIGN_OFFSET;
     const x = trailX(s) + inv * d;
     const z = s - dx * inv * d;
     if (signDistance(x, z) < 6 || waterAt(x, z) < 3 || jumpDirtDistance(s, d) < 1) continue; // (nor on a berm jump's line: bermjumps.js)
-    return { s, x, z, yaw: Math.atan(dx) + Math.PI + 0.2 * f.side, kind: 'skills', side: f.side, skill: f };
+    return { s, x, z, yaw: Math.atan(dx) + Math.PI + 0.2 * side, kind: 'skills', side, skill: f };
   }
   return null;
 }
