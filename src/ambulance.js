@@ -32,7 +32,7 @@ export const MEDIC_STAND = 0.85; // m from the body they stop at
 
 /** Does this crash send the ambulance? cause from BoardSim.crash, v its signed speed as it crashed. */
 export function needsAmbulance(cause, v) {
-  return cause === 'nosedive' && Math.abs(v) >= AMBULANCE_V;
+  return false; // (no instant send any more: the owner, "make it so falling at max speed just does a lot of damage, not instant kill anymore"; only an empty health meter sends it: health.js)
 }
 
 const _n = { s: 0, d: 0 };

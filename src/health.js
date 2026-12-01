@@ -121,7 +121,8 @@ export function impactDamage(impact) {
  * @param extra { impact } for 'landing' (m/s into the ground, from onLand)
  */
 export function damageFor(cause, speed, extra = {}) {
-  if (cause === 'nosedive' && Math.abs(speed) >= KO_V) return MAX_HEALTH;
+  // (the owner: "make it so falling at max speed just does a lot of damage, not instant kill anymore": a 30 mph+ nosedive is 60 points at 30 mph, 3 more per mph, at most 78: no knockout of its own)
+  if (cause === 'nosedive' && Math.abs(speed) >= KO_V) return Math.min(78, Math.round(60 + 3 * (Math.abs(speed) * MPH - 30)));
   let d;
   if (cause === 'landing' && extra.impact > 0) d = impactDamage(extra.impact) + LANDING_SPEED_SHARE * speedDamage(speed);
   else d = speedDamage(speed) * (CAUSE_FACTOR[cause] ?? 1);
