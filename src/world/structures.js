@@ -4,7 +4,8 @@
 // land.js owns where they are (trailBridges, trailCabins) and what the wheel rides on
 // (surfaceHeight); this builds what you see when a place comes within range and drops it
 // again behind you. Everything is made of two instanced shapes, a unit box and a unit log,
-// stretched and tinted: a bridge is one draw, a cabin three.
+// stretched and tinted: a bridge is one draw, a cabin three. A long bridge (land.js "Long bridges")
+// is a trestle with hand rails, drawn in pieces of about 48 m so what is out of view is culled.
 //
 // The timber's texture is NOT needed to start: the material begins with a one-pixel
 // stand-in and loadTextures() swaps the real planks in while the player is riding, with no
@@ -44,7 +45,8 @@ function buildBridge(br, material) {
     }
   }
   // posts down into the bed, at both ends and every few metres between
-  const bays = Math.max(1, Math.round((b - a) / 3.5));
+  const long = br.long;
+  const bays = Math.max(1, Math.round((b - a) / (long ? 4 : 3.5)));
   for (let i = 0; i <= bays; i++) {
     const s = a + ((b - a) * i) / bays;
     for (const side of [-1, 1]) {
@@ -52,19 +54,52 @@ function buildBridge(br, material) {
       const inv = 1 / Math.sqrt(1 + dx * dx);
       const d = side * (BRIDGE_HALF_WIDTH + 0.06);
       const bed = groundHeight(trailX(s) + inv * d, s - dx * inv * d);
-      const top = trailHeight(s) + 0.42;
+      const top = trailHeight(s) + (long ? 1.1 : 0.42); // (a long bridge's posts carry its hand rail)
       const len = top - bed + 0.5;
-      box(s, d, 0.42 - len / 2, 0.16, len, 0.16, 0.6);
+      box(s, d, top - trailHeight(s) - len / 2, 0.16, len, 0.16, 0.6);
+    }
+    // a long bridge is a trestle: a cap beam across under the deck on each pair of posts, and a brace
+    if (long) {
+      box(s, 0, -0.36, BRIDGE_HALF_WIDTH * 2 + 0.5, 0.2, 0.22, 0.5);
+      box(s, 0, -0.95, BRIDGE_HALF_WIDTH * 2 + 0.3, 0.12, 0.12, 0.5);
     }
   }
-  const mesh = new THREE.InstancedMesh(BOX, material, parts.length);
-  parts.forEach(([x, y, z, yaw, sx, sy, sz, shade], i) => {
-    mesh.setMatrixAt(i, _m.compose(_p.set(x, y, z), _q.setFromAxisAngle(UP, yaw), _s.set(sx, sy, sz)));
-    mesh.setColorAt(i, _c.setRGB(0.95 * shade, 0.84 * shade, 0.72 * shade)); // weathered timber
-  });
-  mesh.castShadow = mesh.receiveShadow = true;
-  mesh.computeBoundingSphere();
-  return mesh;
+  if (long) {
+    // hand rails: a top rail and a mid rail along each side, post to post, and a short post between
+    for (let i = 0; i < bays; i++) {
+      const s0 = a + ((b - a) * i) / bays;
+      const s1 = a + ((b - a) * (i + 1)) / bays;
+      const sm = (s0 + s1) / 2;
+      const len = Math.hypot(trailX(s1) - trailX(s0), s1 - s0) + 0.12;
+      for (const side of [-1, 1]) {
+        const d = side * (BRIDGE_HALF_WIDTH + 0.06);
+        box(sm, d, 1.02, 0.1, 0.09, len, 0.85);
+        box(sm, d, 0.55, 0.07, 0.07, len, 0.75);
+        box(sm, d, 0.5, 0.09, 1.05, 0.09, 0.65);
+      }
+    }
+  }
+  // a long bridge is drawn in pieces of about PIECE metres, so the ones out of view are culled
+  const PIECE = 48;
+  const pieces = long ? Math.max(1, Math.round((b - a) / PIECE)) : 1;
+  const lists = Array.from({ length: pieces }, () => []);
+  for (const part of parts) {
+    // (which piece: by how far along the bridge it stands, from its world z, which is its trail parameter to within a metre)
+    lists[Math.min(pieces - 1, Math.max(0, Math.floor(((part[2] - a) / (b - a)) * pieces)))].push(part);
+  }
+  const group = new THREE.Group();
+  for (const list of lists) {
+    if (!list.length) continue;
+    const mesh = new THREE.InstancedMesh(BOX, material, list.length);
+    list.forEach(([x, y, z, yaw, sx, sy, sz, shade], i) => {
+      mesh.setMatrixAt(i, _m.compose(_p.set(x, y, z), _q.setFromAxisAngle(UP, yaw), _s.set(sx, sy, sz)));
+      mesh.setColorAt(i, _c.setRGB(0.95 * shade, 0.84 * shade, 0.72 * shade)); // weathered timber
+    });
+    mesh.castShadow = mesh.receiveShadow = true;
+    mesh.computeBoundingSphere();
+    group.add(mesh);
+  }
+  return group;
 }
 
 const BOX = new THREE.BoxGeometry(1, 1, 1);
@@ -321,7 +356,8 @@ export class Structures {
     };
     const z0 = z - RANGE - PLACE_PERIOD;
     const z1 = z + RANGE + PLACE_PERIOD;
-    for (const br of trailBridges(z0, z1)) sync('b' + br.place.k, Math.abs(br.place.s0 - z) < RANGE, () => ({ object: buildBridge(br, this.material) }));
+    // (a bridge is near by its nearer end: a long one is 200 m and more)
+    for (const br of trailBridges(z0, z1)) sync('b' + br.place.k, Math.max(br.sA - z, z - br.sB, 0) < RANGE, () => ({ object: buildBridge(br, this.material) }));
     for (const c of trailCabins(z0, z1)) sync('c' + c.k, Math.abs(c.s0 - z) < RANGE, () => ({ object: buildCabin(c, this.material), cabin: c }));
     for (const m of trailMountains(z0, z1)) sync('m' + m.k, Math.abs(m.s0 - z) < RANGE, () => ({ object: buildLookout(m, this.material) }));
   }

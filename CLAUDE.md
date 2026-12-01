@@ -29,7 +29,7 @@ Read this file, then ONLY the docs for the job in hand (`docs/features/`):
 | berms, bank physics, pump tracks / steep drops / long steeps | `berms-pump-tracks.md` / `steep-drops.md` / `long-steeps.md` |
 | berm jumps | `berm-jumps.md` |
 | skills features / trail traffic / wildlife | `skills.md` / `traffic.md` / `wildlife.md` |
-| brush runs (`brushplan.js`) | `brush.md` |
+| brush runs (`brushplan.js`) / long bridges | `brush.md` / `long-bridges.md` |
 | boulder gardens, trail splits, fords (`slowplan.js`) | `slowareas.md` |
 | friends (`buddy.js`) / voices and chatter | `friends.md` / `voices.md` (then `docs/voices.md`, `voices` skill) |
 | day and sunset / the Workshop, board colours | `time-of-day.md` / `workshop.md` |
@@ -72,16 +72,11 @@ Brief each subagent fully: it knows nothing else. Keep the decisions and final r
 | `npm run dev` | Vite dev server on :5173 |
 | `npm test` | Headless tests, every `tests/*.test.mjs` (coverage: `docs/measurements.md`), about 5 minutes. |
 | `npm run build` | Production build into `dist/` (what GitHub Pages serves) |
-| `npm run build:artifact` | Build for the claude.ai artifact: body-only `dist/artifact.html` + `dist/artifact-files.json` |
-| `node tools/shot.cjs <url> <out.png> [waitMs] [w] [h] [js]` | Headless screenshot with software GL |
-| more | Sound levels, pop-in, culling, the Sidewinder GPX: the tool table in `docs/measurements.md` |
+| more | The artifact build, one screenshot, worktrees, merges, voices, sound levels, pop-in, culling, the GPX: the tool table in `docs/measurements.md` |
 | `node tools/testsum.mjs [pattern]` | Failing files, test names, first error line (full log saved); use it, not raw `npm test` output |
 | `node tools/shotset.cjs '<views json>' --out DIR` | Many screenshots with one Vite + browser of its own (`playtest`) |
 | `node tools/where.mjs <kind>` | Count, spacing and first positions of a trail feature (`steep`, `pump`, `landmark`, `berm`, `skill`, any `trail*` export) |
-| `bash tools/wt-setup.sh` | In a new worktree: link the main checkout's `node_modules` (none or an empty one otherwise) and print a free dev-server port |
 | `node tools/ship.mjs` / `--mark-published` / `--push` | Test, build and print the Artifact `files` map of what changed (`publish`) |
-| `node tools/merge_branch.mjs <branch>` | Merge a helper's branch, conflict line ranges, test summary (`merge-branch`) |
-| `node tools/voice_add.mjs prompt\|fetch\|build <id>` | New recorded lines from the table in `tools/voices.mjs` (`voices`) |
 
 Skills in `.claude/skills/`: `playtest` (verify a change), `publish` (ship a build and
 give the owner a link), `add-scanned-asset` (Poly Haven ground / props / rider
@@ -265,7 +260,7 @@ src/
     ruts.js          ruts (long steeps, rut sections): a fine strip sampled from surfaceHeight over the tread, in the ground's own material
     signs.js         trail signs: warnings, STEEP DROP, LONG STEEP, trailhead, tutorial, PUMP TRACK, SKILLS (canvas-painted atlas, no downloads)
     brushplan.js     brush runs: where the trail runs between chest-high bushes, how deep in a wheel is (no three.js; tested)
-    bermjumps.js     berm jumps: which berm, the ramp's shape, the plain tread beside it (no three.js; tested)
+    bermjumps.js     berm jumps: where, what shape (no three.js; tested)
     slowplan.js      slow areas: boulder gardens, trail splits, fords and their slabs: where, shape, lanes, what the wheel meets (no three.js; tested)
     skillplan.js     skills features (seesaw, skinny, drop, log, wave) and a split's beams: where, shape, what the wheel rides (no three.js; tested)
     skills.js        draws them: timber boxes and logs, a seesaw's plank tipped by skillplan's own function
@@ -293,12 +288,12 @@ src/
 tests/
   helpers.mjs                 autopilot ride and shared helpers (plain Node)
   passersby-harness.mjs       player, two friends and the trail traffic, headless
-  bermjump-ride.mjs           rides a berm jump, either way
+  bermjump-ride.mjs           rides a jump
   adapt.test.mjs ambulance.test.mjs berms.test.mjs health.test.mjs boardstyle.test.mjs brush.test.mjs buddy.test.mjs chatter.test.mjs idle.test.mjs
   docs.test.mjs fauna.test.mjs greatlake.test.mjs input.test.mjs jump.test.mjs
   landmarks.test.mjs longsteep.test.mjs menuflow.test.mjs checkpoints.test.mjs mountain.test.mjs padnav.test.mjs passersby.test.mjs physics.test.mjs riderload.test.mjs rumble.test.mjs
   places.test.mjs ragdoll.test.mjs redwood.test.mjs ruts.test.mjs sidewinder-course.test.mjs sidewinder.test.mjs
-  signs.test.mjs skills.test.mjs slowareas.test.mjs speedblur.test.mjs steepdrop.test.mjs timeofday.test.mjs tools.test.mjs world.test.mjs
+  signs.test.mjs skills.test.mjs slowareas.test.mjs longbridge.test.mjs speedblur.test.mjs steepdrop.test.mjs timeofday.test.mjs tools.test.mjs world.test.mjs
   bermjump.test.mjs
 tools/
   testsum.mjs                 the tests, a few lines out (failing files, names, first error)
@@ -350,7 +345,7 @@ public/
 
 **Headless-testable core.** `util.js`, `controls.js`, `adapt.js`, `ambulance.js`, `health.js`, `world/land.js`, `world/fauna.js`, `world/passersby.js`, `rider/physics.js`, `rider/buddy.js`, `rider/idle.js`,
 `rider/dims.js`, `rider/ragdoll.js`, `world/lakeplan.js`, `world/sidewinder.js`, `world/skillplan.js`, `world/brushplan.js`, `world/slowplan.js`, `course.js`, `timeofday.js`, `boardstyle.js`, `menuflow.js`, `riderload.js`, `padnav.js`, `rumble.js` and `chatter.js` must not import three.js or touch the DOM. The
-tests and the autopilot depend on that. So must `world/bermjumps.js`.
+tests and the autopilot depend on that. So must `bermjumps.js`.
 
 **One world function.** Physics, meshing and placement all sample `land.js`. Never give
 a mesh its own idea of the ground. The world is endless: no global arrays of objects,
@@ -482,8 +477,8 @@ Must not break: berm tables are built on a fixed grid from place records only (n
 Details: `docs/features/berms-pump-tracks.md`.
 
 ### Berm jumps
-(the owner: "There should be some spots where there is a boulder at the end of a berm that you can ride off of and get air"; then "you can make some work in the reverse.  I assume at some point i will turn around and run it in reverse.") A dirt ramp onto a boulder outside a berm's end, 0.7-0.95 m up: 29 in z 0-31200 (11 face backwards). `world/bermjumps.js`, `land.js` `groundHeight`, `groundcover.js`; `tests/bermjump.test.mjs`.
-Must not break: the picker reads berm tables, curvature, `landLie` and records only; nothing within `JUMP_IN` 0.9 m of the centre line; never a step either way; the tread beside it plain (`jumpHold`); check every jump.
+(the owner: "There should be some spots where there is a boulder at the end of a berm that you can ride off of and get air"; then "you can make some work in the reverse.  I assume at some point i will turn around and run it in reverse.") A ramp onto a boulder outside a berm's end, 0.7-0.95 m up; 29 in z 0-31200, 11 facing back. `world/bermjumps.js`, `land.js`, `groundcover.js`; `tests/bermjump.test.mjs`.
+Must not break: the picker reads records only (berm tables, curvature, `landLie`); nothing within `JUMP_IN` 0.9 m of the centre line; never a step either way; check every jump.
 Details: `docs/features/berm-jumps.md`.
 
 ### Steep drops
@@ -575,6 +570,11 @@ Details: `docs/features/controller.md`.
 (the owner: "The riders need a bit of animation when they are riding straight. If they are turning it is ok, but when i have a straight line we are all so stiff. Just a little bending of the knees and raising and lowering a bit of the elbows would work. Maybe even a head turn back towards the camera as if they were checking what is behind them. Like i do.") `rider/idle.js`; `tests/idle.test.mjs`.
 Must not break: visual only; hips only drop; off in turns, air, falls, preload.
 Details: `docs/features/rider-motion.md`.
+
+### Long bridges
+(the owner: "is there a really long bridge to go over?  Because that sound is so satisfying!!!!") A broad river every 24 slots from slot 36 (z 18720, 31200, ...), crossed on a railed timber trestle, 199 to 240 m of trail of plank thumps. `land.js` "Long bridges", `structures.js`, `water.js` (one sheet), `buddy.js` `deckHold`; `tests/longbridge.test.mjs`.
+Must not break: a river place with a wide `flat` (everything keeps clear by reading it), its reach inside the slot; the deck never steps, `onDeck` end to end; friends single file and nobody passes on it (side by side, `separate` pushed one off); an earlier river would move a short steep drop.
+Details: `docs/features/long-bridges.md`.
 
 ## Publishing targets
 

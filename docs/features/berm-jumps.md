@@ -20,7 +20,7 @@ to ride off.
   switch. Each berm's seed picks an end (`JUMP_REVERSE` 1/3 the entry); if that end has no room the
   other is tried; a berm has one jump at most.
 - **How many.** Every berm with room for one gets one. In z 0 to 31200 (43.4 km of trail; measured
-  2026-12-01 with `node tools/where.mjs bermjump`, after the long splits): **29** of the 149 berms
+  2026-12-01 with `node tools/where.mjs bermjump`, after the long splits): **29** of the 150 berms
   (one in five; pump tracks' and Sidewinders' berms never have one, so about one in three of the
   rest), **18 at the exit and 11 at the entry**, 19 to 3648 m of trail parameter apart (mean 1091).
   The first: s 456 (entry), 562 (entry), 698 (exit), 3409, 3961, 4972 (entry), 5467, 6028, 8013,
@@ -73,8 +73,8 @@ ramp and boulder; a skills sign slides off the line, `makeSign`), `passersby.js`
 dirt line), `fauna.js` `blocked` and `forest.js` / `groundcover.js` through `dirtDistance` (0 on
 the dirt line: no trees, grass, props or animals).
 
-What moved (z 0 to 31200, after the long splits): skills features 24 to 21 (a drop, a seesaw and
-a log stood beside a ramp; kinds 6 / 3 / 5 / 4 / 3; `tests/skills.test.mjs` takes 19 and more and
+What moved (z 0 to 31200, after the long splits): three skills features fewer (a drop, a seesaw and
+a log stood beside a ramp; 22 since the long bridges, kinds 6 / 4 / 5 / 4 / 3; a skills sign whose own side is a jump's line stands across the tread; `tests/skills.test.mjs` takes 19 and more and
 a longest stretch without one under 4.9 km), rocks and roots 416 to 431 (measured before the splits) (kicker ramps removed beside the
 jumps left room for more), the warning signs, berms, steeps, ruts, brush runs, slow areas and
 landmark sites unchanged (two power lines' recorded heights moved a few decimetres: the kickers

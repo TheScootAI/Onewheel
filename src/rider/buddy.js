@@ -24,7 +24,7 @@
 //            the lip, to one side of the tread, and stand there thinking about it (see _ponder)
 
 import { aimOffset, BoardSim, laneOffset, steerToward, trailAim, trailSpeed, V_ROLL } from './physics.js';
-import { nearestTrail, pumpCircuitAt, steepAhead, trailAhead, trailBridges, trailCurvature, trailDX, trailLength, trailX, waterAt } from '../world/land.js';
+import { longDeckNear, nearestTrail, pumpCircuitAt, steepAhead, trailAhead, trailBridges, trailCurvature, trailDX, trailLength, trailX, waterAt } from '../world/land.js';
 import { skillNear } from '../world/skillplan.js';
 import { brushZone, brushStrength } from '../world/brushplan.js';
 import { slowZone, fordNear, SKILLS_PICK } from '../world/slowplan.js';
@@ -71,6 +71,17 @@ const SKIRT = 0.42;
 const BRUSH_LANE = 0.05; // m off the centre line at the most in a brush run, single file (the bushes' leaves begin at 0.95; at 20 mph a friend's line strays up to 0.75 m in a 35 m bend) ...
 const BRUSH_AHEAD = 9; // ... and a quicker player this close behind (m of trail) is kept behind: nobody passes in there
 const SKIRT_FROM = [8, 16];
+// A long bridge (land.js "Long bridges"): a deck 2.5 m wide over a river, 200 m of it. Single file down
+// the middle like a brush run, and nobody passes on it: pushed apart side by side (separate), a friend
+// went over the edge. From DECK_IN m of trail parameter before the deck to DECK_OUT after it.
+const DECK_IN = 20;
+const DECK_OUT = 8;
+/** 0..1: how much a long deck holds a friend to the middle at trail parameter s. */
+function deckHold(s) {
+  const br = longDeckNear(s, DECK_IN);
+  if (!br) return 0;
+  return s < br.sA ? smoothstep(br.sA - DECK_IN, br.sA - 6, s) : 1 - smoothstep(br.sB + 2, br.sB + DECK_OUT, s);
+}
 const LANE_EASE = 10; // m of trail parameter over which a friend moves from its side onto a slow area's lane (world/slowplan.js)
 const PONDER_BRAKE = 2.4; // m/s^2 pulling up
 const PONDER_TIME = [6, 10]; // s of standing at the front before rolling in alone
@@ -331,6 +342,11 @@ export class Buddy {
       } else if (pv < 0.4 && err > -1.5) want = 0; // a stopped player is waited for
       // in a brush run there is no room to pass: a friend just ahead of a quicker player keeps ahead of them
       if (gap > 0 && gap < BRUSH_AHEAD && pv > want && brushStrength(trailAhead(_b.s, -gap)) + brushStrength(_b.s) > 0) want = pv + 0.5;
+      // ... nor on a long bridge's deck: a friend ahead keeps ahead, one behind stays behind
+      const deck = deckHold(_b.s) + deckHold(trailAhead(_b.s, -gap)) > 0;
+      if (deck && gap > 0 && gap < BRUSH_AHEAD && pv > want) want = pv + 0.5;
+      if (deck && (this.state === 'follow' || this.state === 'chase') && gap > -this.follow - 1) want = Math.min(want, pv * 0.97); // (a chase waits for the far end)
+      // (and nobody falls on it or just before it: deckHold, below)
       // ... nor in a boulder garden's slalom or down a split's plain path (slowplan.js): single file
       const bz = slowZone(_b.s, 10);
       if (bz && (bz.kind === 'boulders' || bz.kind === 'split') && gap > 0 && gap < BRUSH_AHEAD && pv > want) want = pv + 0.5;
@@ -356,6 +372,9 @@ export class Buddy {
     // (the side only: `cut` is what keeps the board from cutting the inside of a bend, so it stays)
     const br = Math.max(brushStrength(_b.s), brushStrength(aimS));
     if (br > 0) side += (clamp(side, -BRUSH_LANE, BRUSH_LANE) - side) * br;
+    // ... and so on a long bridge's deck
+    const dk = Math.max(deckHold(_b.s), deckHold(aimS));
+    if (dk > 0) side += (clamp(side, -BRUSH_LANE, BRUSH_LANE) - side) * dk;
     // a boulder garden or a trail split (world/slowplan.js): the corridor, or our own path of the split
     const lw = this.state !== 'wait' ? laneWeight(Math.min(_b.s, aimS)) : null;
     const lw2 = lw ? laneWeight(Math.max(_b.s, aimS)) : null;
@@ -382,7 +401,7 @@ export class Buddy {
       this.nextFall -= dt;
       if (this.nextFall <= 0) {
         this.nextFall = this._fallIn();
-        if (waterAt(sim.x, sim.z) > 8 && !slowZone(_b.s, 30)) sim.crash(this.rng() < 0.5 ? 'nosedive' : 'rock'); // (not in a boulder garden or a split: a fall there is not for a friend)
+        if (waterAt(sim.x, sim.z) > 8 && !slowZone(_b.s, 30) && !deckHold(_b.s)) sim.crash(this.rng() < 0.5 ? 'nosedive' : 'rock'); // (not in a boulder garden or a split: a fall there is not for a friend)
       }
     }
   }

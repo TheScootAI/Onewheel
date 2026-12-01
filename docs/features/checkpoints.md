@@ -9,7 +9,7 @@ Code: `src/checkpoints.js` (pure: no three.js, no DOM), `main.js` (`homeS`, `sta
 The title screen's step 3 (Settings) has a **Start at** row: `‹ Start ›`, and once a kind is picked a
 **Next** button. The arrows (or tapping the label) walk the kinds: Start, Ruts, Long steep, Steep drop,
 Berm, Berm jump (before its berm; one facing the other way: before the boulder, so ride through, turn round and come back), Pump track, Ford, Boulders, Trail split, Brush run, Skills, Mountain, Sidewinder, Great lake,
-Landmark, and round again. **Next** goes to the next one of that kind along the trail ("Ruts 2", ...),
+Long bridge, Landmark, and round again. **Next** goes to the next one of that kind along the trail ("Ruts 2", ...),
 and wraps round to the first after the last one found within 80 km. The step 4 summary adds "from Ruts 2".
 They are all buttons, so the controller's focus ring reaches them (padnav collects every shown button).
 
@@ -25,9 +25,9 @@ of trail parameter>` still works and wins.
 
 `featureAt(kind, n)` lists each kind with the world's own pickers (`trailRutSections`, `trailLongSteeps`,
 `trailSteepDrops`, `trailBerms`, `trailPumps`, `trailFords`, `trailBoulders`, `trailSplits`, `trailBrush`,
-`trailSkills`, `trailPlaces` for mountains and Sidewinders, `trailGreatLakes`, `trailLandmarks`), lazily
+`trailSkills`, `trailPlaces` for mountains and Sidewinders, `trailGreatLakes`, `trailLongBridges`, `trailLandmarks`), lazily
 in 2 km windows; none of them samples the ground. Where a feature begins: a zone's run-up (`a`, `a0`), a
-berm's wall (`w0`), a ford's bank (`s0 - half`), a mountain's or lake's slot (`s0 - half`), a Sidewinder's
+berm's wall (`w0`), a ford's bank (`s0 - half`), a long bridge's deck (`a`, from the place record), a mountain's or lake's slot (`s0 - half`), a Sidewinder's
 head. The start is `LEAD` 80 m of trail before it (`trailAhead`, never `s - 80`), slid back 10 m at a
 time while `clearAt` says no (a skills feature within 14 m, a ford within 30 m, a steep drop's face, a
 long steep or a rut section). Boulder gardens and splits need nothing: `BoardSim.reset` puts the board in
@@ -39,7 +39,7 @@ counts only features beyond it.
 
 First of each in z 0 to 31200 (2026-11-30): ruts 5371, long steep 5782, steep drop 353, berm 462, pump
 track 1298, ford 1551, boulders 4890, split 5255, brush 2716, skills 452 (start 309: slid back past the
-steep drop at 353), mountain 790, Sidewinder 4020, great lake 3490, landmark 269. The first lookup of the
+steep drop at 353), mountain 790, Sidewinder 4020, great lake 3490, landmark 269; long bridge (2026-12-01) 18543 (the deck at 18613). The first lookup of the
 ruts takes about 2 s on a laptop (it builds the rut tables); later ones are instant.
 
 ## Not remembered
