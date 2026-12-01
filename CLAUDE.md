@@ -158,7 +158,7 @@ sessions; `check-edit.sh` syntax-checks edited JS and runs `npm test` after edit
     `hud.newRide()`) and the best ever, kept in `tf-top-speed` (m/s); a new best is toasted ("New top speed 26.0 mph"). Toast rules
     and layout checks: `docs/features/speed.md`.
   - **Friends, not a race.** Up to two riders come along ("we are friends on an adventure
-    ride together"): they lead a little ahead but let you pass ("if I send it and get in front for a bit that is fine"), follow a few metres behind for ten seconds, then drift back in front; they wait when you stop, come back when you fall, fall off now and then, and if you do not wait they catch up and take the front again ("the closest to a race we get"). No timer, positions or score. Picked on the Friends step (Solo = none).
+    ride together"): they lead a little ahead but let you pass ("if I send it and get in front for a bit that is fine"), follow a few metres behind for ten seconds, then drift back in front; they wait when you stop, come back when you fall, fall off now and then, and if you do not wait they catch up and take the front again ("the closest to a race we get"). No timer, positions or score. Picked on the Friends step (Solo = none); "friends should default to Howlau and Gent".
 - The owner plays on a phone held sideways (about 844 x 390 CSS px). The game now defaults to **High** everywhere, a phone included
   ("default to high quality not low", 2026-11-29): `pickQuality` falls back to High, and the saved
   preset key is `tf-quality-v2` so an older save of Low is dropped (a pick made from now on is
@@ -573,10 +573,7 @@ Details: `docs/features/long-bridges.md`.
 - **The service worker keeps the files on the phone** (`public/sw.js`, `src/offline.js`; `?nosw` turns
   it off). **Publishing the artifact must always send `sw-manifest.json`** (and `sw.js` when it
   changed): a stale manifest there would keep serving the old files. Details: `docs/gotchas.md`.
-- **Never put a time limit on a download.** The boot once gave up on tree textures after 30 s
-  and the GitHub page died on a phone. `texturesReady()` waits as long as files are arriving and
-  fails only when `downloads.idle` is true and something is missing. Test loading changes with a
-  throttled connection (CDP `Network.emulateNetworkConditions`), not just on localhost.
+- **Never put a time limit on a download** (a 30 s give-up killed the page on a phone): `texturesReady()` waits while files arrive and fails only when `downloads.idle` and something is missing. Test loading with a throttled connection (CDP `Network.emulateNetworkConditions`).
 - three r187: use `PCFShadowMap` (not `PCFSoftShadowMap`) and `THREE.Timer` (not `Clock`).
 - More (ez-tree, Node's `fetch`, asset hosts, `playwright`, terrain arrays, `prune()`; instanced meshes manage their own culled `count`): `docs/gotchas.md`, `tools/cullcheck.cjs`.
 - Title-screen picks bind by their data attribute only (`button[data-q]`, ...): `docs/gotchas.md`.
