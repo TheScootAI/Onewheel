@@ -141,7 +141,7 @@ export class Forest {
         leaves.instanceColor.setUsage(THREE.DynamicDrawUsage);
         leaves.instanceMatrix = bark.instanceMatrix; // one buffer, uploaded once, for both
         bark.receiveShadow = leaves.receiveShadow = true;
-        return { bark, leaves, cap, n: 0 };
+        return { bark, leaves, cap, n: 0, green: 0, later: [] }; // (green, later: a burnt forest's charred trees, _instance)
       });
       // What the sun sees: every tree whose shadow can reach the shadowed disc round the
       // camera, in view or not (see update), as thinned foliage on the mid-LOD trunk. It has no instances in the
@@ -153,7 +153,7 @@ export class Forest {
         leaves.instanceMatrix = bark.instanceMatrix;
         bark.customDepthMaterial = p.barkDepth;
         leaves.customDepthMaterial = p.leafDepth;
-        const sm = { bark, leaves, cap, n: 0 };
+        const sm = { bark, leaves, cap, n: 0, green: 0, later: [] };
         for (const m of [bark, leaves]) {
           m.castShadow = true;
           m.onBeforeShadow = () => (m.count = m === leaves ? sm.green : sm.n); // (charred trees, last in the buffer, have no leaves)
@@ -535,17 +535,11 @@ export class Forest {
     }
   }
 
-  /** Tree i of a cell into an LOD mesh pair: a living one now, a charred one (burnplan.js) once the living are all in (_charred). */
-  _put(lm, cell, i) {
-    if (cell.burnt && cell.burnt[i]) lm.later.push(cell, i);
-    else this._instance(lm, cell, i);
-  }
-
-  /** The charred trees go after the living ones: the leaves draw only the first `green`, the bark all, charcoal from uBurnFrom (trees.js). */
+  /** The charred trees (burnplan.js, held back by _instance) go after the living ones: the leaves draw only the first `green`, the bark all, charcoal from uBurnFrom (trees.js). */
   _charred(lm) {
     lm.green = lm.n;
     const L = lm.later;
-    for (let k = 0; k < L.length; k += 2) this._instance(lm, L[k], L[k + 1]);
+    for (let k = 0; k < L.length; k += 2) this._copy(lm, L[k], L[k + 1]);
   }
 
   /** Copy tree i of a cell into the next free instance slot of an LOD mesh pair. */
@@ -564,6 +558,11 @@ export class Forest {
   }
 
   _instance(lm, cell, i) {
+    if (cell.burnt && cell.burnt[i]) lm.later.push(cell, i); // (a charred tree: after the living ones, _charred)
+    else this._copy(lm, cell, i);
+  }
+
+  _copy(lm, cell, i) {
     if (lm.n >= lm.cap) return;
     const mats = lm.bark.instanceMatrix.array;
     const o = lm.n * 16;
@@ -599,7 +598,7 @@ export class Forest {
     this.cells.tick++;
     const far = q.treeRange;
     const protos = this.protos;
-    for (const p of protos) for (const lm of [p.meshes[0], p.meshes[1], p.shadow]) (lm.n = 0), (lm.later = lm.later || []).length = 0;
+    for (const p of protos) for (const lm of [p.meshes[0], p.meshes[1], p.shadow]) lm.n = lm.later.length = 0;
     let ni = 0;
     const imp = this.impData;
     const impCap = this.impCap;
@@ -657,7 +656,7 @@ export class Forest {
       const scale = cell.imp[o + 3];
       if (!castsInto(px, pz, reach, cell.xs[i], cell.zs[i], cell.imp[o + 1] + p.height * scale - low, p.crownRadius * scale, sdx, sdz, tanE)) return;
       if (p.shadow.n >= p.shadow.cap) shadowFull++;
-      else this._put(p.shadow, cell, i);
+      else this._instance(p.shadow, cell, i);
     };
     for (const cell of ring) {
       for (let i = 0; i < cell.n; i++) caster(cell, i, protos[cell.pi[i]], Math.hypot(cell.xs[i] - px, cell.zs[i] - pz));
@@ -676,8 +675,8 @@ export class Forest {
         const visible = this.frustum.intersectsSphere(sphere);
         // the shaders cross-fade mesh and impostor by true distance; both must be present across the band, plus the margin
         if (visible && d < p.lod1 + CULL_MOVE) {
-          if (d < p.fade0 + CULL_MOVE) this._put(p.meshes[0], cell, i);
-          if (d > p.fade0 - p.band0 - CULL_MOVE) this._put(p.meshes[1], cell, i);
+          if (d < p.fade0 + CULL_MOVE) this._instance(p.meshes[0], cell, i);
+          if (d > p.fade0 - p.band0 - CULL_MOVE) this._instance(p.meshes[1], cell, i);
         }
         caster(cell, i, p, d);
         if (visible && d > p.lod1 - band - CULL_MOVE && ni < impCap) {

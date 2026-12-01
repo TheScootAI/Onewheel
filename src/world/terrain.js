@@ -164,7 +164,7 @@ export function makeTerrainMaterial(textures, renderer, quality) {
 uniform sampler2D tNoise;
 ${layers.map((l) => `uniform sampler2D tCol${l.i};\nuniform sampler2D tNrm${l.i};`).join('\n')}
 varying vec3 vLand;
-varying vec3 vBerm; // x, y: a berm (below); z: how burnt the land is (world/burnplan.js; ruts.js leaves it 0)
+varying vec3 vBerm; // x, y: a berm (below); z: how burnt the land is (world/burnplan.js; ruts.js too)
 varying vec3 vOwN;
 vec3 owGroundN;
 float owGroundRough;

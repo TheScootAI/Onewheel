@@ -39,7 +39,7 @@ ground tint), `src/world/groundcover.js` (no plants), `src/checkpoints.js` (`bur
 ## Where (the picker)
 
 - **Nothing in the world reads it.** Only the pictures (`forest.js`, `groundcover.js`,
-  `terrain.js`), the Start at stepper and segment timing import `burnplan.js` (the test greps every
+  `terrain.js`, `ruts.js`), the Start at stepper and segment timing import `burnplan.js` (the test greps every
   file under `src/`). So no other feature can move: every list `tools/where.mjs` knows (steep drops,
   their signs, long steeps, grand hills, rut sections, pump tracks, landmarks, berms, signs, bends,
   places, great lakes, bridges, long bridges, bridge signs, cabins, drops, obstacles, skills, brush
@@ -72,10 +72,15 @@ ground tint), `src/world/groundcover.js` (no plants), `src/checkpoints.js` (`bur
   (z 8296: a steep drop, a split, a boulder garden, a skills feature; 17686: a steep drop, a boulder
   garden; 20818: a steep drop, a split, a boulder garden, a skills feature; 30130: a rut section, a
   berm jump, a split, a skills feature). Fire lookouts and water towers may stand in a burn.
-- **Cost**: a group is laid out the first time anything asks about it (the first terrain tile of a
-  ride asks about group 0): about 100 ms in Node once the pickers it reads are built, 0.9 to 1.2 s
-  cold (most of it building those pickers, which the ride builds anyway). `burnAt` costs 0.1
-  microseconds outside a burn's z range, 0.6 inside.
+- **Cost**: a group is laid out the first time anything asks about it: group 0 by the first
+  terrain tile of a ride (behind the loading screen), each later one when the far terrain first
+  reaches its z, about 520 m before the group begins (z 5720, 11960, ...). Measured in Node after a
+  ride to z 6300: **a stall of about 0.4 to 0.7 s in that one frame**, of which the burn's own scan is
+  about 25 ms; the rest is laying out the next groups of the pickers it reads (the slow areas' about
+  360 ms, the berm jumps' 160 to 220, the brush runs' 60), which the ride would lay out anyway a few
+  kilometres later when the rider gets there: moved earlier, not added. Not measured in a browser.
+  If it shows as a hitch, the fix is to lay the next group out in slices from idle frames well
+  before the boundary. `burnAt` costs 0.1 microseconds outside a burn's z range, 0.6 inside.
 
 ## The picture
 
@@ -107,7 +112,7 @@ ground tint), `src/world/groundcover.js` (no plants), `src/checkpoints.js` (`bur
   they cast their mid-LOD trunk only, so thin stripes, no crowns. At sunset that is the long stripes in
   the screenshots.
 - **Ground** (`terrain.js`): the tile's `aBerm` attribute has a third value, `burnAt` at the vertex
-  (`ruts.js` still sends two, so it reads 0 there). Off the tread the floor goes to char (its own
+  (`ruts.js` writes it too, so a rut strip in a burn has the same char beside the tread). Off the tread the floor goes to char (its own
   brightness times 0.17) with drifts of grey ash (0.62, under half the floor) where a noise is high, eased in with a noise
   so the edge is ragged; the tread keeps its own dirt, 12% paler there, so it reads all the better.
 - **Ground cover** (`groundcover.js` `put`): grass cards, flowers, ferns and scanned grass clumps are
@@ -116,7 +121,9 @@ ground tint), `src/world/groundcover.js` (no plants), `src/checkpoints.js` (`bur
 
 ## Screenshots (software GL, `?frames=3`, 844 x 390, High; solo)
 
-`?z=1985` (start), `2150` (middle), `2310` (end), day and sunset, and views from outside. By day the
+`?z=1945` (in the fade), `1985` (start), `2150` (middle), `2310` (end), day and sunset; a raised view
+from 30 m up at z 1880 (the burn shows as a patch of bare snags in the green); `8440` (a boulder
+garden in the second burn) and `30360` (the fifth, before its rut section). By day the
 charred snags against a pale sky read at once as a burn; the tread is the brightest thing in the
 picture against the char. At the end the green forest comes back past the fire lookout. At sunset
 the low sun through bare trunks makes long stripes over the ash; the tread is less distinct than by day
@@ -125,7 +132,10 @@ the full meshes alias into dots against the sky in software GL (the leaves used 
 
 ## Not verified here
 
-Frame rate (software GL only), how it looks on the owner's phone (Low preset, the pop-in meter was not
-run through a burn), whether the burnt look is what the owner pictured. Not built (extras): charred
+Frame rate (software GL only), the stall at a group boundary in a browser (above), the Low preset
+(not shot), the pop-in meter (not run through a burn; charred or not is fixed per tree when its cell
+is made, so nothing should swap as you ride), whether the burnt look is what the owner pictured.
+Physics is unchanged but for one thing: the saplings (`pineD`, `aspenC` in the understory) burnt
+away inside a burn take their trunk colliders and a squirrel's trees with them. Not built (extras): charred
 logs and stumps off the tread, a faint ash dust from the tyre, a BURN AREA sign at each end, a
 different sound.

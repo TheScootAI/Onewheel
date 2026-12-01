@@ -11,7 +11,7 @@
 // its own dirt). Nothing in the ground, the profile, the physics or anybody's behaviour changes.
 //
 // How it fits the world:
-//   * NOTHING in the world reads this file: only the pictures (forest.js, groundcover.js,
+//   * NOTHING in the world reads this file: only the pictures (forest.js, groundcover.js, ruts.js,
 //     terrain.js), the Start at stepper (checkpoints.js) and segment timing (segments.js). So no
 //     other feature can move because of it (tests/burn.test.mjs checks no world file imports it).
 //   * The picker reads records only: place records (placeAt), the brush runs, the slow areas, the
