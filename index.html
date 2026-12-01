@@ -168,6 +168,7 @@
       .seg { display: flex; gap: 6px; }
       .seg .pick { display: contents; }
       .seg button { flex: 1 1 auto; padding: 10px 14px; font-size: 14px; white-space: nowrap; }
+      #quality button { padding-left: 8px; padding-right: 8px; } /* (five presets in a row, 390 px wide: Ultra Lite) */
       .seg button.aux { flex: 0 0 auto; font-size: 12px; letter-spacing: 0.06em; color: var(--dim); }
       .seg button.aux.sel { color: #1a1408; }
       #startPick .arr { min-width: 44px; padding: 10px 0; font-size: 20px; line-height: 1; color: var(--ink); }
@@ -331,7 +332,7 @@
           <div class="groups">
             <div class="grp"><span class="lbl">Ride</span><div class="seg" id="coursePick"><button data-course="endless" title="The forest ride: endless singletrack.">Endless trail</button><button data-course="sidewinder" title="Start at the top of a real downhill (Sierra Sidewinder, South Lake Tahoe); the endless trail carries on from the bottom.">Sidewinder (Downhill)</button></div></div>
             <div class="grp"><span class="lbl">Controls</span><div class="seg" id="controlsPick"><button data-c="redwood" title="You roll at 13 mph and only steer and jump.">Redwood (Easy)</button><button data-c="skyline" title="Full control of speed too.">Skyline (Advanced)</button></div></div>
-            <div class="grp"><span class="lbl">Detail</span><div class="seg" id="quality"><button data-q="low">Low</button><button data-q="medium">Medium</button><button data-q="high">High</button><button data-q="ultra">Ultra</button></div></div>
+            <div class="grp"><span class="lbl">Detail</span><div class="seg" id="quality"><button data-q="low">Low</button><button data-q="medium">Med</button><button data-q="high">High</button><button data-q="ultralite">Ultra Lite</button><button data-q="ultra">Ultra</button></div></div>
             <!-- start at a checkpoint (checkpoints.js): the kind with arrows, Next for the next one along the trail -->
             <div class="grp"><span class="lbl">Start at</span><div class="seg" id="startPick"><button id="startPrev" class="aux arr" aria-label="Previous checkpoint kind">&lsaquo;</button><button id="startKind" title="Start a little before a trail feature, to try that part of the trail">Start</button><button id="startNext" class="aux arr" aria-label="Next checkpoint kind">&rsaquo;</button><button id="startMore" class="aux" title="The next one of these along the trail" hidden>Next</button></div></div>
             <!-- time of day (timeofday.js); FPS and Full screen share its line -->
