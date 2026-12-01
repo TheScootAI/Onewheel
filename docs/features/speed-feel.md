@@ -513,3 +513,21 @@ Pinned by `tests/jump.test.mjs` ("the speed wobble starts over 18 mph", "the wob
 ## Calmer wobble (2026-12-01)
 
 The owner: "it is too wobbly just for hitting pushback.  I am on smooth ground.  Should only happen when I am go over rocks, logs, etc.."; then "the wobble is to fast back and forth.  It is like a spaz". Root mats (flat bark, 6 to 10 cm) no longer start a speed wobble (`SW_MIN_ROOT` 0.2) and a rock must be 13 cm (`SW_MIN_H` 0.13, was 10); the wobble swings slowly, `SW_HZ` 2.2 (was 5), with `SW_YAW` 0.66 so the heading swing stays small.
+
+## 2026-12-01: over 20 mph a rock throws you unless you ease off, slow down or hold jump
+
+The owner: "and still, when I am going over 20mph and run over logs and rocks in the trail, I should loose balance and bail if I do not slow down or press jump to lower myself."
+
+What changed (`physics.js`): `SW_START_V` 18 to 20 mph (8.94 m/s; `SW_SAVE_V` stays 18 mph, so slowing under 18 saves it); `SW_EASE` 0.92 to 0.35 (the lean toward the way of travel must really come off: 0.85 and 0.9 now fall); holding jump on the ground (`input.jump && grounded`, the preload crouch lowers the rider) saves it too. Rocks of `SW_MIN_H` 13 cm or taller only; root mats never; there are no logs among `trailObstacles` except a drop lip's. Friends: `wobbleFalls` false.
+
+Measured (autopilot holding a speed over z 0 to 31200, 43.4 km of trail, `sim.obstacles` on; `longRide` in `tests/jump.test.mjs`; the 17 mph ride was stopped by its 6000 s cap before the end):
+
+| ride | knocks | speed wobbles (a km) | falls (a km) | farthest off the line after a knock |
+| --- | --- | --- | --- | --- |
+| Skyline 17 mph | 310 | 0 | 0 | 0.21 m |
+| Redwood 20 | 319 | 0 | 0 | 0.45 m |
+| Skyline 21 | 318 | 17 (0.39) | 0 | 0.46 m |
+| Skyline 22 | 316 | 51 (1.2) | 19 (0.44) | 0.57 m |
+| Skyline 25 | 310 | 50 (1.2) | 33 (0.76) | 0.94 m |
+
+Findings: Redwood 20 holds 20 mph and never goes over it, so it never wobbles (the gate is strict, over 20). The autopilot's lean is a speed-holding lean, small on the flat, so at 21 it saves every wobble by itself; from 22 (the speed pulled up a little by the downhills) it leans enough to fall to some. A rider holding the stick full falls to every one (tests, 1.2 to 2.3 s after the hit). Pinned by `tests/jump.test.mjs` ("the speed wobble starts over 20 mph", "a speed wobble: hold the throttle full ...", "the long ride"). Not felt on a phone.

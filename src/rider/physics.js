@@ -27,7 +27,7 @@
 //     and hard, a wipe-out ('rut'); riding in a groove over 15 mph wobbles, then throws (RUT_RIDE_V): see "Ruts" below,
 //   * trunk collisions and wipe-outs,
 //   * consequence (see "Consequence" below): a knock costs more above 15 mph and wobbles the
-//     board; a glancing knock above 22 mph starts a speed wobble that throws a rider who keeps
+//     board; an unprepared rock over 20 mph starts a speed wobble that throws a rider who keeps
 //     the throttle on; a solid passing close is a near miss (onNearMiss).
 //
 // Consequence (the owner, of the speed-feel review's list: "That is better and i think 7 is worth a
@@ -44,13 +44,16 @@
 //     WAAAAAAY to much wobble when going fast. ... Just a little is needed": a few degrees at most (WOB_ROLL).
 //   * the speed wobble (the owner, of two plain rocks on the tread: "Spots like this over 18mph and not
 //     actually bonking these things should cause me to lose control.  Maybe not fall, but get squirrelly
-//     for sure."): ANY unprepared hit taken faster than SW_START_V (18 mph) along the way of travel, on a
-//     rock of SW_MIN_H (10 cm) or taller or a root mat (SW_MIN_ROOT, every one), dead centre or glancing,
+//     for sure."; then 2026-12-01, "when I am going over 20mph and run over logs and rocks in the trail, I
+//     should loose balance and bail if I do not slow down or press jump to lower myself"): ANY unprepared hit
+//     taken faster than SW_START_V (20 mph) along the way of travel, on a rock of SW_MIN_H (13 cm) or
+//     taller, dead centre or glancing (root mats never),
 //     starts a oscillation (SW_HZ, from SW_A0, bigger the taller, the faster and the more glancing;
 //     SW_SHOW 0.4 of its roll and yaw is shown: 5 to 8 degrees of roll). It swings at that size for
-//     SW_HOLD (0.45 s), then the ride decides: easing off the lean to SW_EASE (0.92) of full or less, or
-//     slower than SW_SAVE_V (the knock's own scrub often does it), saves it and it dies away in about
-//     half a second; a rider who still leans on it over SW_SAVE_V sees it grow (SW_GROW) to SW_CRASH and
+//     SW_HOLD (0.45 s), then the ride decides: easing off the lean to SW_EASE (0.35) of full or less, or
+//     slower than SW_SAVE_V (18 mph; the knock's own scrub rarely does it), or holding jump on the ground
+//     (the preload crouch lowers the rider), saves it and it dies away in about half a second; a rider
+//     who still leans on it over SW_SAVE_V sees it grow (SW_GROW) to SW_CRASH and
 //     goes down hard (cause 'wobble', 1.2 to 2.3 s after the hit). `wobbleFalls` false (the friends) never
 //     starts one. `speedWobble` 0..1 is how close it is to throwing the rider (HUD, haptics).
 //   * "on its side": the wheel meets the obstacle more than a third of its half-extent across the way of

@@ -362,10 +362,10 @@ test('the wobble is only a little (the owner: "WAAAAAAY to much wobble when goin
   assert.ok(k.maxRoll < 4 * DEG && k.maxRoll > 1 * DEG, `knock at 17.9 mph rocks ${(k.maxRoll / DEG).toFixed(1)} deg`);
   assert.ok(k.rollLate < 0.2 * DEG);
   // a speed wobble shows SW_SHOW of its internal swing: at its start, at its peak, up to the throw. "Squirrelly" (the
-  // owner, 2026-12-01): 6 to 10 degrees from a 15 to 20 cm rock at 20 mph, never over 15 even at the throw
+  // owner, 2026-12-01): 6 to 10 degrees from a 15 to 20 cm rock at 21 mph (the wobble starts over 20 mph now), never over 15 even at the throw
   for (const [h, lo] of [[0.15, 5], [0.18, 6]]) {
-    const w = rideOn(knockAt(20, h, 0.5).sim, 2, () => 0.3);
-    assert.ok(w.maxRoll > lo * DEG && w.maxRoll < 10 * DEG, `${h} m at 20 mph shows ${(w.maxRoll / DEG).toFixed(1)} deg`);
+    const w = rideOn(knockAt(21, h, 0.5).sim, 2, () => 0.3);
+    assert.ok(w.maxRoll > lo * DEG && w.maxRoll < 10 * DEG, `${h} m at 21 mph shows ${(w.maxRoll / DEG).toFixed(1)} deg`);
   }
   for (const mph of [23, 26, 29]) {
     const held = knockAt(mph, 0.18, 0.6);
@@ -393,35 +393,35 @@ test('the wobble is only a little (the owner: "WAAAAAAY to much wobble when goin
   assert.equal(knockAt(25, SW_MIN_H - 0.02, 0.8).sim.swA, 0, 'a low rock: none');
   assert.ok(knockAt(25, 0.18, 0.4).sim.swA > 0, 'a hit not clearly glancing: one');
   assert.ok(knockAt(25, 0.18, 0).sim.swA < knockAt(25, 0.18, 0.9).sim.swA, 'dead centre smaller than glancing');
-  assert.ok(knockAt(20, SW_MIN_H, 0).sim.swA > 0, 'a 13 cm rock, dead centre at 20 mph');
+  assert.ok(knockAt(20.5, SW_MIN_H, 0).sim.swA > 0, 'a 13 cm rock, dead centre at 20.5 mph');
   assert.equal(knockAt(25, 0.1, 0, { type: 'root' }).sim.swA, 0, 'a root mat (flat bark) starts none: it is not a rock');
   
 });
 
-test('the speed wobble starts over 18 mph (SW_START_V) and not under it; an unprepared hit only', () => {
-  assert.ok(Math.abs(SW_START_V * MPH - 18) < 0.02 && SW_START_V === SW_SAVE_V);
-  assert.equal(knockAt(17.9, 0.18, 0.6).sim.swA, 0, 'under 18 mph: none');
-  assert.ok(knockAt(18.2, 0.18, 0.6).sim.swA > 0, 'over 18 mph: one');
-  assert.ok(knockAt(19, 0.15, 0).sim.swA > 0, 'a plain 15 cm rock rolled into square at 19 mph');
-  assert.equal(knockAt(20, 0.18, 0.1, { prepared: true }).sim.swA, 0, 'a bonk: none');
-  // it swings at its size for SW_HOLD, then an eased lean recovers it within about a second
-  const e = knockAt(20, 0.17, 0.5);
+test('the speed wobble starts over 20 mph (SW_START_V) and not under it; an unprepared hit only', () => {
+  assert.ok(Math.abs(SW_START_V * MPH - 20) < 0.02 && SW_SAVE_V * MPH < 18.01);
+  assert.equal(knockAt(19.9, 0.18, 0.6).sim.swA, 0, 'under 20 mph: none');
+  assert.ok(knockAt(20.1, 0.18, 0.6).sim.swA > 0, 'over 20 mph: one');
+  assert.ok(knockAt(21, 0.15, 0).sim.swA > 0, 'a plain 15 cm rock rolled into square at 21 mph');
+  assert.equal(knockAt(22, 0.18, 0.1, { prepared: true }).sim.swA, 0, 'a bonk: none');
+  // it swings at its size for SW_HOLD, then really easing off (the lean at SW_EASE or less) recovers it within about a second
+  const e = knockAt(21, 0.17, 0.5);
   const a0 = e.sim.swA;
-  const r = rideOn(e.sim, 2, () => 0.5);
+  const r = rideOn(e.sim, 2, () => 0.3);
   assert.equal(r.crashedAt, null);
   assert.ok(r.savedAt >= SW_HOLD - 0.01 && r.savedAt < SW_HOLD + 0.05, `saved at ${r.savedAt}`);
   assert.ok(e.sim.swA === 0 && a0 > 0.1, 'gone inside 2 s');
-  const g = knockAt(20, 0.17, 0.5);
-  rideOn(g.sim, 1.0, () => 0.5); // 1 s after the hit
+  const g = knockAt(21, 0.17, 0.5);
+  rideOn(g.sim, 1.0, () => 0.3); // 1 s after the hit
   assert.ok(g.sim.swA < 0.02, `a second after: ${g.sim.swA.toFixed(3)}`);
-  // the lean at full (1) with the speed kept over 18 mph throws the rider; a lean of 0.9 does not
-  const held = knockAt(24, 0.17, 0.9);
-  assert.equal(rideOn(held.sim, 4, () => 1).crashedAt === null, false);
-  assert.equal(rideOn(knockAt(24, 0.17, 0.9).sim, 4, () => 0.9).crashedAt, null);
+  // a lean of 1 or 0.9 with the speed kept over 18 mph throws the rider; a lean of 0.3 does not (the owner, 2026-12-01)
+  assert.equal(rideOn(knockAt(24, 0.17, 0.9).sim, 4, () => 1).crashedAt === null, false);
+  assert.equal(rideOn(knockAt(24, 0.17, 0.9).sim, 4, () => 0.9).crashedAt === null, false);
+  assert.equal(rideOn(knockAt(24, 0.17, 0.9).sim, 4, () => 0.3).crashedAt, null);
 });
 
 test('a speed wobble: hold the throttle full and you go down hard, ease off and it dies away', () => {
-  assert.equal(knockAt(17.9, 0.18, 0.6).sim.swA, 0, 'under 18 mph: none');
+  assert.equal(knockAt(19.9, 0.18, 0.6).sim.swA, 0, 'under 20 mph: none');
   for (const sw of [1, -1]) {
     const held = knockAt(24, 0.17, 0.6, { sw });
     assert.ok(held.sim.swA > 0, 'a glancing hit at 24 mph starts one');
@@ -445,7 +445,22 @@ test('a speed wobble: hold the throttle full and you go down hard, ease off and 
   }
   // easing off at once, or a timed bonk, and nothing happens at all
   assert.equal(rideOn(knockAt(26, 0.18, 0.7).sim, 3, () => 0).crashedAt, null);
-  assert.equal(rideOn(knockAt(26, 0.18, 0.7).sim, 3, () => 0.85).crashedAt, null, 'a lean of 0.85 (all the autopilot leans) is saved');
+  for (const lean of [0.85, 0.9]) assert.ok(rideOn(knockAt(26, 0.18, 0.7).sim, 3, () => lean).crashedAt > 0, `a lean of ${lean} is a fall now (the owner, 2026-12-01: ease off, slow down or hold jump)`);
+  assert.equal(rideOn(knockAt(26, 0.18, 0.7).sim, 3, () => 0.3).crashedAt, null, 'a lean of 0.3 is saved');
+  {
+    // holding jump on the ground (the preload crouch) saves it, whatever the stick
+    const k = knockAt(26, 0.18, 0.7);
+    let crashed = false;
+    for (let t = 0; t < 3 && !crashed; t += DT) {
+      k.sim.step(DT, { thr: 1, steer: autopilotSteer(k.sim), jump: t > 0.2, kick: 0 });
+      crashed = k.sim.crashed;
+    }
+    assert.ok(!crashed && k.sim.swA === 0, 'holding jump saves it');
+    // slowing under SW_SAVE_V (18 mph) saves it, however the stick is held after
+    const s = knockAt(26, 0.18, 0.7);
+    s.sim.v = SW_SAVE_V - 0.5;
+    assert.equal(rideOn(s.sim, 3, () => 1).crashedAt, null, 'slowed under 18 mph: saved');
+  }
   const bonk = knockAt(26, 0.18, 0.7, { prepared: true }).sim;
   assert.equal(bonk.swA, 0, 'a prepared bonk has no wobble');
   assert.equal(bonk.wob, 0);
@@ -503,8 +518,8 @@ test('a near miss: a solid passing within 0.9 m above 12 mph, once per pass and 
 
 // The long ride (no trees in plain Node: those are the browser's; tools in docs/features/speed-feel.md):
 // Redwood 20 and Skyline held at 22 over the real trail, every rock and root ridden into unprepared.
-// Before consequence: no falls at all. Now: still none (a tier-1 wobble never throws a steady rider),
-// nobody leaves the tread by more than half a metre after a knock, and Redwood 20 recovers from its speed wobbles.
+// At 20 mph or under: no wobble and no fall; over 20 mph a rider who holds on falls to some (2026-12-01),
+// and nobody leaves the tread by more than 0.8 m after a knock.
 function longRide(z1, mph, redwood) {
   const sim = new BoardSim([], 0);
   const st = { falls: 0, wobbles: 0, knocks: 0, off: 0, t: 0 };
@@ -526,13 +541,21 @@ function longRide(z1, mph, redwood) {
   }
   return st;
 }
-test('the long ride: a steady rider at Redwood 20 or Skyline 22 does not fall to the knocks', () => {
-  for (const [mph, redwood] of [[20, true], [22, false]]) {
+test('the long ride: a rider at 17 mph or Redwood 20 never wobbles or falls; Skyline 22 meets speed wobbles and falls to some', () => {
+  // (the owner, 2026-12-01: "when I am going over 20mph and run over logs and rocks in the trail, I should loose balance and bail
+  // if I do not slow down or press jump to lower myself". Redwood 20 holds 20 mph, never over it, so it rides through; the autopilot
+  // at 21 mph eases its lean under SW_EASE on the flat and saves every one: 17 wobbles, no fall; at 22, 51 wobbles and 19 falls.)
+  for (const [mph, redwood] of [[17, false], [20, true], [22, false]]) {
     const st = longRide(31200, mph, redwood);
-    assert.ok(st.knocks > 280, `${st.knocks} knocks`); // (it was 370 until the boulder gardens and trail splits kept their footprints clear of rocks too, and the rider slows for them and the fords) // (a sample-size floor: the brush runs and rut sections keep about 3 km of tread clear of rocks by design; it was 400)
-    assert.ok(st.falls <= 1, `${st.falls} falls at ${mph} mph`);
+    assert.ok(st.knocks > 280, `${st.knocks} knocks`); // (a sample-size floor: the brush runs and rut sections keep about 3 km of tread clear of rocks by design)
     assert.ok(st.off < 0.8, `off the centre line ${st.off.toFixed(2)} m after a knock (the tread is 0.8 m either side)`);
-    if (redwood) assert.ok(st.wobbles > 0, 'Redwood 20 meets speed wobbles now (over 18 mph) and recovers from them (no falls above)');
+    if (mph === 22) {
+      assert.ok(st.wobbles > 0, 'Skyline 22 meets speed wobbles');
+      assert.ok(st.falls > 0, `and falls to some (${st.falls} falls, ${st.wobbles} wobbles)`);
+    } else {
+      assert.equal(st.wobbles, 0, `no speed wobble at ${mph} mph`);
+      assert.equal(st.falls, 0, `no falls at ${mph} mph`);
+    }
   }
 });
 
