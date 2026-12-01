@@ -2,6 +2,10 @@
 
 Moved verbatim from CLAUDE.md, which keeps a tight version of each rule. Paths are from the repository root.
 
+- The rules that bite most: one world function (`land.js`); headless core; pickers never sample
+  the ground; the riding surface never steps; check every instance, not the first; think about
+  load order before any download (Rules, Gotchas below; `docs/rules.md`).
+
 ## Places
 
 **Places** (`land.js`: `placeAt`, `trailPlaces`, `PLACE_PERIOD`) are somewhere to arrive at

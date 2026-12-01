@@ -88,7 +88,7 @@ them; a returning player opens on the last one, so riding is one tap; `?step=1..
      load by itself, effects first and sharpness last, and remembers what worked.
    - **Start at**: **Start** (the trailhead), or a checkpoint a little before a trail feature, to try
      that part of the trail: ruts, a long steep, a grand hill, a steep drop, a berm, a berm jump, a pump track, a ford, boulders, a
-     trail split, a brush run, a burnt forest, skills, a mountain, a vista, the Sidewinder, a great lake, a long bridge or a landmark (arrows pick
+     trail split, a brush run, a burnt forest, skills, a mountain, a vista, a long view, the Sidewinder, a great lake, a long bridge or a landmark (arrows pick
      the kind, **Next** the next one along the trail; `?start=ruts` or `?start=ruts:2`, `?z=` metres). Not
      remembered next visit: a new visit starts at the trailhead.
    - **Time**: **Day** or **Sunset** (golden hour through the trees: a low orange sun ahead and a
@@ -232,6 +232,11 @@ flowers stand by the tread in each, signs of hope.
 line 150 to 550 m below and ahead. Far off the trail now shows on the ground everywhere (it used to
 break up past about 100 m).
 
+**Long views.** From the top of the mountains in between (the first 13.5 km in, then 22.9 km) the
+land ahead is open rolling meadow out to the haze: the trail curls away over the hills, dipping out
+of sight and coming back on the next rise, out past a kilometre. The haze is thinner there, the
+ground is drawn three times as far, and far off the trail widens a little so it still reads.
+
 **Slow areas.** Every couple of kilometres something to pick your way through, each behind a brown
 sign of its own. Nothing in them slows you. Only a ford has a limit (its sign says 12 MPH MAX): go
 through faster than about 12 mph (over 14) and you are down, a full wipe-out that costs health by
@@ -357,7 +362,7 @@ once in each rut section.
 - `env.js` owns the sun, sky (day or sunset, `src/timeofday.js`), fog and shadow rig, and patches
   three.js shader chunks so every material fades from real shadows to a canopy dapple at distance.
 - `structures.js` (bridges, cabins, lookouts), `greatlake.js` with `lakeplan.js` (a great lake and
-  what is on it), `landmarks.js`, `signs.js`, `skills.js` with `skillplan.js` (the skills features), `brushplan.js` (the brush runs, whose bushes `forest.js` plants), `burnplan.js` (the burnt forest: `forest.js` chars its trees, `terrain.js` its ground), `vistaplan.js` (the vistas: the open valley below a mountain, its pines, `env.js`'s thinner haze), `slowplan.js` (boulder gardens, trail splits, fords: drawn by `groundcover.js`),
+  what is on it), `landmarks.js`, `signs.js`, `skills.js` with `skillplan.js` (the skills features), `brushplan.js` (the brush runs, whose bushes `forest.js` plants), `burnplan.js` (the burnt forest: `forest.js` chars its trees, `terrain.js` its ground), `vistaplan.js` (the vistas: the open valley below a mountain, its pines, `env.js`'s thinner haze; and the long views: open land, thin haze, the ground drawn to 1500 m by `terrain.js`, water by `water.js`), `slowplan.js` (boulder gardens, trail splits, fords: drawn by `groundcover.js`),
   `ruts.js` (ruts: long steeps, rut sections), `water.js`, `sidewinder.js` (the real trail's profile).
 - Wildlife: `fauna.js` is pure logic (who lives where, a small state machine each), `critters.js`
   builds and poses the animals, `wildlife.js` draws them. Trail traffic: `passersby.js` is pure

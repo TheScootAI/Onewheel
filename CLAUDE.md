@@ -32,7 +32,7 @@ Read this file, then ONLY the docs for the job in hand (`docs/features/`):
 | skills features / trail traffic / wildlife | `skills.md` / `traffic.md` / `wildlife.md` |
 | brush runs (`brushplan.js`) / long bridges | `brush.md` / `long-bridges.md` |
 | burnt forest / meadow flower cards (`meadowcards.js`) | `burnt-forest.md` / `valley-cards.md` |
-| vistas, how far the trail is seen | `vista.md` |
+| vistas, long views, how far the trail is seen | `vista.md` |
 | boulder gardens, trail splits, fords (`slowplan.js`) | `slowareas.md` |
 | friends (`buddy.js`) / voices and chatter | `friends.md` / `voices.md` (then `docs/voices.md`, `voices` skill) |
 | day and sunset / the Workshop, board colours | `time-of-day.md` / `workshop.md` |
@@ -53,9 +53,7 @@ Elsewhere in `docs/`: `rules.md` and `gotchas.md` (long versions of the rules be
 - Run: `npm run dev` (:5173; `bash tools/wt-setup.sh` in a worktree) · test: `node tools/testsum.mjs [pattern]` · ship: `publish` skill, `node tools/ship.mjs`.
 - Where: `tools/where.mjs <kind>` (trail features), `src/world/land.js` (the world), `src/rider/physics.js` (the board; sign conventions in its header), `src/main.js` (loop, `window.__tf`).
 - Screenshots only with `?frames=3`, `tools/shot.cjs` / `shotset.cjs`; no GPU here: frame rate, sound, touch, gamepad are unverifiable (say so).
-- The rules that bite most: one world function (`land.js`); headless core; pickers never sample
-  the ground; the riding surface never steps; check every instance, not the first; think about
-  load order before any download (Rules, Gotchas below; `docs/rules.md`).
+- The rules that bite most: `docs/rules.md` (top).
 - Sticks: left up/down = speed, right left/right = steer, nothing else. Camera third person only. Speeds: beep 22 mph, buzz 25, nosedive 30 (32 down, 28 up).
 - Push to `main` and the working branch (fast-forward only); a try-it link after every user-visible change.
 
@@ -236,7 +234,7 @@ src/
     brushplan.js     brush runs: where the trail runs between chest-high bushes, how deep in a wheel is (no three.js; tested)
     bermjumps.js     berm jumps: where, what shape (no three.js; tested)
     burnplan.js      burnt forest: where, how burnt (no three.js; tested)
-    vistaplan.js     vistas: where, how open (no three.js; tested)
+    vistaplan.js     vistas, long views: where, how open, haze (no three.js; tested)
     slowplan.js      slow areas: boulder gardens, trail splits, fords and their slabs: where, shape, lanes, what the wheel meets (no three.js; tested)
     skillplan.js     skills features (seesaw, skinny, drop, log, wave) and a split's beams: where, shape, what the wheel rides (no three.js; tested)
     skills.js        draws them: timber boxes and logs, a seesaw's plank tipped by skillplan's own function
@@ -492,7 +490,7 @@ Then: "again, the boulders are forcing me to slow down.  Just let me go through 
 Then: "and add more trail splits and have one side have a skills obsticle like this.   again, i can go as fast as I can control, don't force me to go slow through those.  And make the split last WAY longer."
 Then: "put a boulder or two in the middle of splits to make it harder. Put more boulders to the sides of the boulder sections so you can't just go around them. This is coming along nice!"
 Then: "couple more boulders in the trail in the boulder section.  You built a wall on either side.  I meant to just have a them scattered on the sides of the trail and go quite a bit out from the trail so it is not easy to just go around all the boulders."; "i hit a boulder and just bounced off of it.  Was like 9mph" (`CRASH_ROCK` 2.4 m/s); "make the rock boulder sections twice as long, they are great".
-Then: "make the rock boulder sections twice as long, they are great"; "And loosening the garden spacing still feels like it would help" (80 to 146 m).
+Then: "And loosening the garden spacing still feels like it would help" (80 to 146 m).
 Must not break: nothing drags; over `SLOW_CRASH` (14 mph) in a ford only is a fall ('rock'), never for friends; boulders are solid, flank ones 1.5 m apart (no wall); slabs overlap bank to bank; pickers read records only; `out.d` true offset, `out.t` tread distance; bodies on the trail go through `trailLane`; pick +1 (the left, tested by riding) is everyone's default and plain, beams on `SKILLS_PICK`; no friend on a beam.
 Details: `docs/features/slowareas.md`.
 
@@ -549,7 +547,8 @@ Details: `docs/features/valley-cards.md`.
 
 ### Vistas
 (the owner, with a photo: "I want to make a spot like this.  Where you can see the trail curving way off into the distance.  Would we need a bit less trees and such to increase the draw distance this far?") Every third mountain's way down: no forest, less haze. `world/vistaplan.js`; `tests/vista.test.mjs`.
-Must not break: a look only (tested with and without); terrain's signed trail distance (`aLand.w`) keeps the far tread.
+Long views (then "it is great. 1. Try another one where you can see it going for a long distance in front of you curling and rolling over the hills like the photo I sent."): mountains 26, 44, ...: open, thin haze, ground to 1500 m.
+Must not break: a look only (tested with and without); terrain's signed trail distance (`aLand.w`) keeps the far tread; far ground before thin haze (`rollFar`).
 Details: `docs/features/vista.md`.
 
 ## Publishing targets
