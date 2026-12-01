@@ -21,7 +21,8 @@ Then (2026-12-01, of the two tight rows that made): "couple more boulders in the
 built a wall on either side.  I meant to just have a them scattered on the sides of the trail and go quite a bit out
 from the trail so it is not easy to just go around all the boulders."
 
-Then (2026-12-01): "make the rock boulder sections twice as long, they are great" (see "Twice as long" below).
+Then (2026-12-01): "make the rock boulder sections twice as long, they are great" (see "Twice as long" below). And, of the
+levers that report listed: "And loosening the garden spacing still feels like it would help" ("Loosened", below).
 
 ## Require, not force (`SLOW_CRASH`)
 
@@ -57,7 +58,9 @@ look-ahead, `reset` on the lane), `src/rider/buddy.js`, `src/world/passersby.js`
 
 ## Counts (z 0 to 31200, 43.4 km of trail; measured 2026-12-01, `node tools/where.mjs split | boulders | beam`)
 
-- Boulder gardens: 6 (since "twice as long", 2026-12-01), `a` at s 8471, 11728, 15773, 17845, 20960, 25321; 84, 92, 67,
+- Boulder gardens: 6 (since "loosened", 2026-12-01), `a` at s 8465, 11728, 15762, 17833, 20930, 25285; 84, 92, 81, 125,
+  86 and 105 m long (573 m in all), 140 to 209 boulders each ("Loosened" below). After "twice as long", before that: `a` at
+  s 8471, 11728, 15773, 17845, 20960, 25321; 84, 92, 67,
   73, 67 and 63 m long (444 m in all), 113 to 156 boulders each (1.68 to 1.81 a metre: "Twice as long" below).
   Before it: 7, `a` at s 6892, 8966, 11750, 15773, 17845, 20960, 25321; 41 to 73 m long, 77 to 127
   boulders each (53 to 90 of them the scattered flanks, 24 to 37 the corridor's with 2 to 4 'mid'); 134 to 238 with the walls of the first
@@ -203,6 +206,52 @@ The owner: "make the rock boulder sections twice as long, they are great".
 
 
 
+## Loosened (2026-12-01)
+
+The owner, of the levers listed under "Twice as long": "And loosening the garden spacing still feels like it would help".
+
+- `GARDEN_SPLIT_SPACING` 40 m: a garden laid out after a split keeps 40 m of parameter from it (was `SPLIT_SPACING` 80);
+  a split still keeps 80 from a garden of an earlier group, so no split moves (`areaSpacing` is unchanged for splits).
+- `GARDEN_STEEP` 80: a garden's footprint keeps 80 m of parameter (+ `STRAIGHT`) before a steep drop's lip, so it ends
+  at least 60 m before the STEEP DROP sign (`STEEP_SIGN_LEAD` 26 m before the lip); was the whole 112 m approach. The
+  friends' ponder looks 70 m before the lip (`PONDER_SEARCH`), so it starts past the garden's end; a split keeps 112.
+- `GARDEN_BEND` 1/12: a garden may run through a bend as tight as 12 m radius (was 1/24), losing its berm, but only
+  within `GARDEN_BEND_NEAR` 45 m of where it would stand under the old bend rule at the old shortest (40 m: the
+  garden's old site, found first), and where an end of its footprint goes past the old site's, no bend a berm stands
+  in (1/45) within `GARDEN_JUMP_CLEAR` 65 m beyond it (past the old site's own ease). A berm jump needs its whole
+  stretch clear of any garden's ease (`treadFree`: `slowHold` 0, 30 m past a footprint), and slowplan cannot ask
+  for the jumps (they are built from berms, which read the gardens), so this is how it keeps them: tested by listing
+  every berm jump of z 0 to 65000. Without the "near the old site" rule four jumps beyond z 31200 went (42392,
+  47071, 59468, 61670); with 60 m instead of 65 one (47071); with 70, the garden at 15762 could not be laid.
+- `BOULDER_MIN` is 80 now (= `BOULDER_LEN[0]`): a group whose room is shorter has no garden (the owner asked for the
+  long ones; with the levers, groups with no garden before would have got 43 to 64 m ones).
+- Not used: the great lake's and the meadow's keep-clear margins. Shrunk (to 250 m and 0.4 of a meadow's half), they
+  let the garden at 37804 run on to within 27 m of the berm jump at 37933 (lost); guarded like the bends, they freed
+  nothing, so they stay as they were.
+- Measured (z 0 to 31200): 84 m at s 8465, 92 at 11728, 81 at 15762 (through the 15.8 m corner at 15737), 125 at 17833
+  (through the 17.7 m one at 17802; 60 m before the steep drop's sign at 18006), 86 at 20930 (40 m after the split
+  at 20592), 105 at 25285 (through the 15.9 m corner at 25279): 573 m in all (444 before, 340 at first). None at 120+
+  but one: room. Boulders 143, 156, 140, 209, 147, 183 (978).
+  Beyond (z 31200 to 65000): 121, 93, 134, 100, 88 m (33259, 37804, 49494, 52168, 60967); the 56, 44 and 42 m ones
+  (34426, 42535, 52184) are gone or grew (52184 to 100 at 52168), and 46900 (100 m) is gone: its group has no room
+  for 80 m under the jump rule.
+- The world audit (z 0 to 65000, with and without the grand hills): steep drops, long steeps, rut sections, brush runs,
+  fords, splits, landmarks, pump tracks unchanged; berm jumps: none lost, one new (46932, where the garden at 46900
+  stood; and 6945 in the world without the hills, on the first hill's hillside). Berms in z 0 to 31200: 147 to 146 (the
+  one at 25268 gone, the one at 17791 lowered from 1 to 0.4 m: the garden at 17833 takes its bend); in z 0 to 65000
+  295 either way (52130 gone, 34388 and 46935 back). Skills features in z 0 to 31200: 23 to 22 (the seesaw at 17933
+  is gone, next to the garden at 17833; kinds re-rolled after 8564: `node tools/where.mjs skill`).
+- `HILL_LIST` (land.js, the first hill): the `slow` snapshot is gone (in the world without the hills group 3's room is
+  41 m, so no garden stands there now) and its `skill` is a seesaw at 6863 (the drop at 6851 stood beside that
+  garden): tests/grandhill.test.mjs checks both against the world without the hills.
+- Ridden (tests): the corridor through the bends at 12 mph and Redwood 10 / 13, both ways of riding it fast
+  (no limit), the friends at `V_BOULDER`; the flank runs are 12.5 m at the worst (13 allowed).
+- Draw cost (High, `?frames=3`, chase camera at s 17826 / 17880 / 17925, the 73 m garden against the 125 m one): draw
+  calls 274 / 268 / 295 before, 271 / 261 / 277 after; triangles 3.08 / 2.42 / 2.12 M before, 3.02 / 2.50 / 2.21 M after.
+  The rock cap (1000, 175 a mesh) holds the 209 boulders of the longest in range (about 35 a mesh).
+- Build (Node, a group with its garden): 316 to 539 ms in z 0 to 31200 (the site is searched twice), 990 ms for the
+  134 m garden at 49494. A hitch on a phone is likely when a group is first asked for; not measurable here.
+
 ## Trail splits
 
 - Shape at t m of trail from `a`: fork w = smoothstep over `SPLIT_TAPER` 12 m in and out; each path's
@@ -319,3 +368,4 @@ Must not break: nothing drags; over `SLOW_CRASH` (14 mph) in a ford only is a fa
 ## CLAUDE.md's lines before "twice as long" (2026-12-01, kept verbatim)
 
 (the owner: "Need more areas to force a slowdown. Some stream crossings with large flat rocks to go over. Some sections with boulders to work around, etc. trail splits but each side is only half as wide.") Gardens (a corridor 1.1 m wide between boulders, more scattered 3 to 15 m out both sides), splits (two 0.8 m paths round an island, 150 m+, balance beams on the right path, a boulder on each), fords (stepping slabs). `world/slowplan.js`, `skillplan.js` `splitBeams`, `land.js`, `physics.js`, `groundcover.js`, `signs.js`; `tests/slowareas.test.mjs`.
+Then: "make the rock boulder sections twice as long, they are great".

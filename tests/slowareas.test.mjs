@@ -20,8 +20,8 @@ import { trailSkills } from '../src/world/skillplan.js';
 import { trailBrush } from '../src/world/brushplan.js';
 import { blocked } from '../src/world/fauna.js';
 import {
-  trailBoulders, trailSplits, trailFords, slowZone, slowHold, trailLane, corridorAt, boulderCollide, slabAt, splitShape, fordNear, SLOW_SPAN, SLOW_SIGN_LEAD, areaSpacing,
-  BOULDER_LEN, BOULDER_MIN, BOULDER_HALF, BOULDER_GAP, BOULDER_R, SPLIT_LEN, SPLIT_TAPER, SPLIT_ISLAND, SPLIT_HALF, FORD_DEEP, SLAB_PROUD, SLAB_STAGGER, FLANK_GAP, FLANK_REACH, FLANK_R, FLANK_COVER, FLANK_RUN, BOULDER_MID, SKILLS_PICK, PATH_SWERVE_HALF, PATH_ROCK_CLEAR,
+  trailBoulders, trailSplits, trailFords, slowZone, slowHold, trailLane, corridorAt, boulderCollide, slabAt, splitShape, fordNear, SLOW_SPAN, SLOW_SIGN_LEAD, areaSpacing, SPLIT_SPACING,
+  BOULDER_LEN, BOULDER_MIN, GARDEN_SPLIT_SPACING, GARDEN_STEEP, BOULDER_HALF, BOULDER_GAP, BOULDER_R, SPLIT_LEN, SPLIT_TAPER, SPLIT_ISLAND, SPLIT_HALF, FORD_DEEP, SLAB_PROUD, SLAB_STAGGER, FLANK_GAP, FLANK_REACH, FLANK_R, FLANK_COVER, FLANK_RUN, BOULDER_MID, SKILLS_PICK, PATH_SWERVE_HALF, PATH_ROCK_CLEAR,
 } from '../src/world/slowplan.js';
 import { splitBeams, skillPoint, skillLocal, skillLineY, skillDeckAt } from '../src/world/skillplan.js';
 import { autopilotSteer, autopilotThrottle, cruise, offLine, DT } from './helpers.mjs';
@@ -81,13 +81,19 @@ test('there are boulder gardens, splits and fords every few km, the same however
   const pieces = [];
   for (let s = 0; s < FAR; s += 1700) pieces.push(...trailBoulders(s, s + 1700), ...trailSplits(s, s + 1700));
   assert.deepEqual(pieces.map((z) => z.a).sort((p, q) => p - q), areas.map((z) => z.a));
-  // (the owner, 2026-12-01: "make the rock boulder sections twice as long, they are great": each asks for BOULDER_LEN, 80 to
-  // 146 m, and takes what its room gives, down to BOULDER_MIN; measured: 84, 92, 67, 73, 67 and 63 m, 444 m in all, 340 before)
+  // (the owner, 2026-12-01: "make the rock boulder sections twice as long, they are great", then "And loosening the garden
+  // spacing still feels like it would help": each asks for BOULDER_LEN, 80 to 146 m, and is 80 at the least (BOULDER_MIN);
+  // measured: 84, 92, 81, 125, 86 and 105 m, 573 m in all; 340 before the first change, 444 after it)
   for (const z of gardens) assert.ok(z.len >= BOULDER_MIN - 0.5 && z.len <= BOULDER_LEN[1] + 0.5, `${name(z)}: ${z.len.toFixed(0)} m`);
-  assert.ok(gardens.filter((z) => z.len >= BOULDER_LEN[0] - 0.5).length >= 2, gardens.map((z) => z.len.toFixed(0)).join(' '));
-  assert.ok(gardens.reduce((n, z) => n + z.len, 0) >= 430, gardens.map((z) => z.len.toFixed(0)).join(' '));
+  assert.equal(BOULDER_MIN, BOULDER_LEN[0]);
+  assert.ok(gardens.reduce((n, z) => n + z.len, 0) >= 560, gardens.map((z) => z.len.toFixed(0)).join(' '));
   for (const z of splits) assert.ok(z.len >= SPLIT_LEN[0] - 0.5 && z.len <= SPLIT_LEN[1] + 0.5, `${name(z)}: ${z.len.toFixed(0)} m`);
-  for (let i = 1; i < areas.length; i++) assert.ok(areas[i].a0 - areas[i - 1].b0 >= areaSpacing(areas[i].kind, areas[i - 1].kind), `${name(areas[i])}: ${(areas[i].a0 - areas[i - 1].b0).toFixed(0)} m after the last`);
+  // (a garden laid out after a split keeps GARDEN_SPLIT_SPACING from it; a split keeps SPLIT_SPACING from a garden of a group before it)
+  for (let i = 1; i < areas.length; i++) {
+    const [p, q] = [areas[i - 1], areas[i]];
+    const need = p.kind !== q.kind ? (q.kind === 'split' && q.g > p.g ? SPLIT_SPACING : GARDEN_SPLIT_SPACING) : areaSpacing(q.kind, p.kind);
+    assert.ok(q.a0 - p.b0 >= need, `${name(q)}: ${(q.a0 - p.b0).toFixed(0)} m after the last`);
+  }
 });
 
 test('no area overlaps another feature: places, steeps, long steeps, ruts, brush, pump tracks, skills, bridges, berms, warning signs', () => {
@@ -100,7 +106,7 @@ test('no area overlaps another feature: places, steeps, long steeps, ruts, brush
   const bridges = trailBridges(0, FAR + 600);
   const apart = (a0, b0, a, b, margin) => b0 + margin < a || a0 - margin > b;
   for (const z of areas) {
-    for (const d of steeps) assert.ok(apart(z.a0, z.b0, d.s - 100, d.end + 20, 0), `${name(z)} and the steep drop at ${d.s.toFixed(0)}`);
+    for (const d of steeps) assert.ok(apart(z.a0, z.b0, d.s - (z.kind === 'boulders' ? GARDEN_STEEP : 100), d.end + 20, 0), `${name(z)} and the steep drop at ${d.s.toFixed(0)}`); // (a garden ends 60 m before its sign at the nearest: GARDEN_STEEP)
     for (const d of longs) assert.ok(apart(z.a0, z.b0, d.a, d.b, 12), `${name(z)} and the long steep at ${d.s.toFixed(0)}`);
     for (const d of ruts) assert.ok(apart(z.a0, z.b0, d.a, d.b, 12), `${name(z)} and the ruts at ${d.s.toFixed(0)}`);
     for (const d of brush) assert.ok(apart(z.a0, z.b0, d.a0, d.b0, 12), `${name(z)} and the brush run at ${d.a.toFixed(0)}`);

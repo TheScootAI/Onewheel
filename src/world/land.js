@@ -2436,7 +2436,7 @@ const HILL_LIST = [
   // `skill`, `slow`: the skills feature and the boulder garden that stood here before (skillplan.js and slowplan.js count them, unplaced,
   // so every later one stays as it was)
   // `face`: m of z from the lip to the foot of the face (about 190 m of trail); `meander`: [amplitude m, wavelength m of z] of the line's swing down the face
-  { k: 13, a: 6706, grade: 0.26, face: 196, meander: [1.0, 76], weave: [0.7, 56, 0.6], side: 1, line: [12.45, 0.028, 0], ramps: [40, 60], skill: { kind: 'drop', s: 6851 }, slow: [{ g: 3, kind: 'boulders', a0: 6868, b0: 6930 }] }, // (the brush run before it ends at 6664)
+  { k: 13, a: 6706, grade: 0.26, face: 196, meander: [1.0, 76], weave: [0.7, 56, 0.6], side: 1, line: [12.45, 0.028, 0], ramps: [40, 60], skill: { kind: 'seesaw', s: 6863 } }, // (the brush run before it ends at 6664; no garden since gardens are 80 m at least: the one that stood here, 6868..6930, was 41 m, and the skills feature was a drop at 6851 beside it)
   { k: 61, a: 31686, grade: 0.26, face: 188, meander: [0.9, 72], weave: [0.7, 52, 2.1], side: -1, line: [58.97, -0.147, -0.0025], ramps: [40, 45], skill: { kind: 'wave', s: 31928 } }, // (the steep drop before it: its footprint ends at 31644)
 ];
 let HILL_DEFS = HILL_LIST; // (setGrandHills(false) empties it: tests/grandhill.test.mjs checks the snapshots above against the world without them)

@@ -69,10 +69,17 @@ const STRAIGHT = 6; // m of trail either side of a footprint that is held to BEN
 
 // Boulder gardens
 // (the owner, 2026-12-01: "make the rock boulder sections twice as long, they are great": asked for 80 to 146 m, twice
-// the 40 to 73 measured before; a garden takes as much of that as its room gives, down to BOULDER_MIN where a corner,
-// a river, a lake, a split or a steep drop's approach bounds it: docs/features/slowareas.md)
+// the 40 to 73 measured before; a garden takes as much of that as its room gives, down to BOULDER_MIN. Then "And loosening
+// the garden spacing still feels like it would help": GARDEN_SPLIT_SPACING, GARDEN_STEEP, GARDEN_BEND below; docs/features/slowareas.md)
 export const BOULDER_LEN = [80, 146]; // m of trail a garden asks for (was [40, 90])
-export const BOULDER_MIN = 40; // m of trail: the shortest a garden is laid out (else none in that group)
+export const BOULDER_MIN = 80; // m of trail: the shortest a garden is laid out, else none in that group (40 until the owner's follow-up, "loosening the garden spacing still feels like it would help")
+export const GARDEN_SPLIT_SPACING = 40; // m of trail parameter a garden keeps from a split laid out before it (SPLIT_SPACING the other way round)
+export const GARDEN_STEEP = 80; // m of trail parameter before a steep drop's lip that a garden's footprint (and STRAIGHT) keeps clear: 60 m before its sign
+export const GARDEN_BEND = 1 / 12; // the tightest a garden's trail may bend (a berm in it is lost), near where it stood before (GARDEN_BEND_NEAR)
+export const GARDEN_BEND_NEAR = 45; // m of trail parameter round the old site (BEND_MAX, GARDEN_OLD_MIN) that such a bend may be in
+const GARDEN_OLD_MIN = 40; // m: the old shortest garden
+const GARDEN_JUMP_CLEAR = 65; // m of trail parameter: a berm jump lies within this of its berm's bend, and the garden's ease (SLOW_EASE + 6) reaches it
+const BERM_BEND = 1 / 45; // the trail is bent enough for a berm (land.js BERM_K0)
 export const BOULDER_LEG = [10, 12.5]; // m of trail from one swing of the corridor to the next (half its wavelength): at 7 m/s the worst asks 4.6 m/s^2 of the 6 the tread grips with, at 9 m/s 7.6 (too much)
 export const BOULDER_AMP = [0.8, 0.95]; // m the corridor's centre line swings either side of the trail's (1.6 to 1.9 m from swing to swing): a gate boulder stands 0.25 to 0.4 m across the centre line
 export const BOULDER_HALF = 0.55; // m from the corridor's centre line to the nearest boulder, at the least: a line 1.1 m wide
@@ -171,7 +178,7 @@ function sOf(S, t) {
 
 // --- The picker -------------------------------------------------------------------------------
 
-export function excluded(lo, top, extra) {
+export function excluded(lo, top, extra, kind = 'split') {
   const no = [...extra];
   for (let k = Math.floor(lo / PLACE_PERIOD) - 1; k <= Math.ceil(top / PLACE_PERIOD) + 1; k++) {
     const p = placeAt(k);
@@ -191,7 +198,7 @@ export function excluded(lo, top, extra) {
     // a stream's gap holds a power line: its pylons stand 14 m out and more, so only the wires' crossing is kept clear
     if (p.type === 'stream') no.push([(2 * k + 1) * (PLACE_PERIOD / 2) - 40, (2 * k + 1) * (PLACE_PERIOD / 2) + 40]);
   }
-  for (const d of trailSteepDrops(lo - PLACE_PERIOD, top + PLACE_PERIOD)) no.push([d.s - 112, d.s + 60]); // (a steep drop's footprint and sign, and the approach on which friends lead up to its lip to stop and look: buddy.js _ponder)
+  for (const d of trailSteepDrops(lo - PLACE_PERIOD, top + PLACE_PERIOD)) no.push([d.s - (kind === 'boulders' ? GARDEN_STEEP : 112), d.s + 60]); // (a steep drop's footprint and sign, and the approach on which friends lead up to its lip to stop and look: buddy.js _ponder; a garden's footprint may end GARDEN_STEEP + STRAIGHT before the lip)
   for (const d of trailLongSteeps(lo - PLACE_PERIOD, top + PLACE_PERIOD)) no.push([d.a - 20, d.b + 20]);
   for (const d of trailRutSections(lo - PLACE_PERIOD, top + PLACE_PERIOD)) no.push([d.a - 20, d.b + 20]);
   for (const z of trailBrush(lo - 2 * PLACE_PERIOD, top + PLACE_PERIOD)) no.push([z.a0 - 20, z.b0 + 20]);
@@ -208,7 +215,8 @@ function pickSite(g, kind, lo, hi, top, no, nth = 0) {
   const extra = kind === 'split' ? 2 * SPLIT_TAPER : 0;
   const free = (s) => no.every(([a, b]) => s < a || s > b);
   const n = Math.floor((top + SIGN_AHEAD + 12 - lo) / STEP) + 1;
-  const ok = new Uint8Array(n);
+  const okLie = new Uint8Array(n); // all but the bend rule
+  const K = new Float32Array(n);
   const bendOk = new Uint8Array(n);
   const T = new Float64Array(n + 1); // metres of trail from lo
   const lie = new Float32Array(n + 4);
@@ -218,12 +226,12 @@ function pickSite(g, kind, lo, hi, top, no, nth = 0) {
     const dx = trailDX(s);
     const per = Math.sqrt(1 + dx * dx);
     T[i + 1] = T[i] + per * STEP;
-    const k = trailCurvature(s);
+    const k = (K[i] = trailCurvature(s));
     bendOk[i] = k <= SIGN_BEND ? 1 : 0;
-    if (k > (kind === 'split' ? SPLIT_BEND : BEND_MAX) || Math.abs(lie[i + 4] - lie[i]) / (4 * STEP * per) > (kind === 'split' ? SPLIT_GRADE : GRADE_MAX) || !free(s)) continue;
+    if (Math.abs(lie[i + 4] - lie[i]) / (4 * STEP * per) > (kind === 'split' ? SPLIT_GRADE : GRADE_MAX) || !free(s)) continue;
     const x = trailX(s);
     if (waterAt(x, s) < 5 || cabinDistance(x, s) < 30) continue; // (the shore at least 5 m from the centre line: a boulder or a path reaches 2.8)
-    ok[i] = 1;
+    okLie[i] = 1;
   }
   // metres of trail -> index
   const idxAt = (i0, metres) => {
@@ -231,26 +239,59 @@ function pickSite(g, kind, lo, hi, top, no, nth = 0) {
     while (i < n - 1 && T[i] - T[i0] < metres) i++;
     return i;
   };
-  let best = null;
-  let end = 0;
-  for (let i = 0; i < n && lo + i * STEP < hi; i += 2) {
-    if (!ok[i]) continue;
-    if (end <= i) for (end = i; end < n && ok[end]; end++);
-    // the footprint: SLOW_LEAD + the area + SLOW_TAIL, and STRAIGHT either side kept straight too (the berm rule)
-    const ia = idxAt(i, SLOW_LEAD + STRAIGHT);
-    const room = T[end - 1] - T[ia] - SLOW_TAIL - STRAIGHT;
-    let len = Math.min(want, room - extra);
-    if (len < (kind === 'split' ? LEN[0] : BOULDER_MIN)) continue;
-    let ib = idxAt(ia, len + extra);
-    let ie = idxAt(ib, SLOW_TAIL + STRAIGHT);
-    if (lo + ie * STEP > top) continue;
-    // no bend a warning sign would stand for just beyond it
-    let signOk = true;
-    for (let j = ie; j < n && T[j] - T[ie] < SIGN_AHEAD; j++) if (!bendOk[j]) signOk = false;
-    if (!signOk) continue;
-    const climb = Math.abs(lie[ib + 2] - lie[ia + 2]) / Math.max(1, T[ib] - T[ia]);
-    const score = len / 40 - 4 * climb + 0.5 * (hash2i(i, g + (kind === 'split' ? 7919 * (1 + nth) : 0), SEED) / 4294967296);
-    if (!best || score > best.score) best = { score, a: lo + ia * STEP, b: lo + ib * STEP, a0: lo + idxAt(i, STRAIGHT) * STEP, b0: lo + idxAt(ib, SLOW_TAIL) * STEP, len };
+  const search = (ok, min, old = null) => {
+    let best = null;
+    let end = 0;
+    for (let i = 0; i < n && lo + i * STEP < hi; i += 2) {
+      if (!ok[i]) continue;
+      if (end <= i) for (end = i; end < n && ok[end]; end++);
+      // the footprint: SLOW_LEAD + the area + SLOW_TAIL, and STRAIGHT either side kept straight too (the berm rule)
+      const ia = idxAt(i, SLOW_LEAD + STRAIGHT);
+      const room = T[end - 1] - T[ia] - SLOW_TAIL - STRAIGHT;
+      let len = Math.min(want, room - extra);
+      if (len < min) continue;
+      let ib = idxAt(ia, len + extra);
+      let ie = idxAt(ib, SLOW_TAIL + STRAIGHT);
+      if (lo + ie * STEP > top) continue;
+      // no bend a warning sign would stand for just beyond it
+      let signOk = true;
+      for (let j = ie; j < n && T[j] - T[ie] < SIGN_AHEAD; j++) if (!bendOk[j]) signOk = false;
+      if (!signOk) continue;
+      // (old: where an end of the footprint goes past the old site's, no bend a berm stands in within GARDEN_JUMP_CLEAR
+      // beyond it: the garden's ease would take the berm jump at that berm's end)
+      if (old) {
+        const E = Math.round(GARDEN_JUMP_CLEAR / STEP);
+        let clear = true;
+        const i0 = idxAt(i, STRAIGHT);
+        const i1 = idxAt(ib, SLOW_TAIL);
+        const D = Math.round((SLOW_EASE + 6) / STEP); // (the old site's own ease and a jump's fade: berm jumps there were gone already)
+        const oa = Math.round((old.a0 - lo) / STEP);
+        const ob = Math.round((old.b0 - lo) / STEP);
+        if (i0 < oa) for (let j = Math.max(0, i0 - E); j <= Math.min(i0, oa - D) && clear; j++) if (K[j] > BERM_BEND) clear = false;
+        if (i1 > ob) for (let j = Math.max(i1, ob + D); j < Math.min(n, i1 + E) && clear; j++) if (K[j] > BERM_BEND) clear = false;
+        if (!clear) continue;
+      }
+      const climb = Math.abs(lie[ib + 2] - lie[ia + 2]) / Math.max(1, T[ib] - T[ia]);
+      const score = len / 40 - 4 * climb + 0.5 * (hash2i(i, g + (kind === 'split' ? 7919 * (1 + nth) : 0), SEED) / 4294967296);
+      if (!best || score > best.score) best = { score, a: lo + ia * STEP, b: lo + ib * STEP, a0: lo + idxAt(i, STRAIGHT) * STEP, b0: lo + idxAt(ib, SLOW_TAIL) * STEP, len };
+    }
+    return best;
+  };
+  const strict = okLie.map((v, i) => (v && K[i] <= (kind === 'split' ? SPLIT_BEND : BEND_MAX) ? 1 : 0));
+  let best;
+  if (kind === 'split') best = search(strict, LEN[0]);
+  else {
+    // A garden may run through a bend as tight as GARDEN_BEND (losing its berm), but only near where it would stand
+    // under the old bend rule at its old shortest (GARDEN_OLD_MIN): there its ease already kept the tread's own berm
+    // jumps away, so none is lost (tested: every berm jump of z 0 to 65000 is where it was).
+    const old = search(strict, GARDEN_OLD_MIN);
+    if (old) {
+      const relaxed = okLie.map((v, i) => {
+        const s = lo + i * STEP;
+        return v && (K[i] <= BEND_MAX || (K[i] <= GARDEN_BEND && s > old.a0 - GARDEN_BEND_NEAR && s < old.b0 + GARDEN_BEND_NEAR)) ? 1 : 0;
+      });
+      best = search(relaxed, BOULDER_MIN, old);
+    } else best = search(strict, BOULDER_MIN);
   }
   if (!best) return null;
   return kind === 'split' ? buildSplit(g, best, rng) : buildBoulders(g, best, rng);
@@ -263,7 +304,7 @@ function makeGroup(g, prev) {
   const lo = Math.max(G0, SLOW_START);
   const hi = G0 + SLOW_SPAN;
   const top = hi + RUN_ON;
-  const base = excluded(lo, top, []);
+  const bases = { split: excluded(lo, top, [], 'split'), boulders: excluded(lo, top, [], 'boulders') };
   const out = [];
   // A garden first, then up to SPLITS_PER_GROUP splits (the owner: "add more trail splits ... And make the
   // split last WAY longer": room for a long one is scarce, so a group may hold two), each kept its
@@ -273,9 +314,9 @@ function makeGroup(g, prev) {
   kinds.push('boulders');
   let nSplit = 0;
   for (const kind of kinds) {
-    const no = [...base];
+    const no = [...bases[kind]];
     for (const q of [...prev, ...out]) {
-      const sp = areaSpacing(kind, q.kind);
+      const sp = kind === 'boulders' && q.kind === 'split' ? GARDEN_SPLIT_SPACING : areaSpacing(kind, q.kind); // (a garden laid out after a split keeps less from it; a split keeps SPLIT_SPACING from any garden, so no split moves)
       no.push([q.a0 - sp, q.b0 + sp]);
     }
     const z = pickSite(g, kind, lo, hi, top, no, kind === 'split' ? nSplit : 0);
