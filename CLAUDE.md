@@ -46,10 +46,10 @@ Elsewhere in `docs/`: `rules.md` and `gotchas.md` (long versions of the rules be
 
 - Run: `npm run dev` (:5173; `bash tools/wt-setup.sh` in a worktree) · test: `node tools/testsum.mjs [pattern]` · ship: `publish` skill, `node tools/ship.mjs`.
 - Where things are: `tools/where.mjs <kind>` (trail features), `src/world/land.js` (the world), `src/rider/physics.js` (the board, sign conventions in its header), `src/main.js` (loop, `window.__tf`).
-- Screenshots only with `?frames=3` and `tools/shot.cjs` / `tools/shotset.cjs`; no GPU here, so frame rate, sound, touch and gamepad cannot be verified: say so.
+- Screenshots only with `?frames=3`, `tools/shot.cjs` / `shotset.cjs`; no GPU here: frame rate, sound, touch, gamepad are unverifiable (say so).
 - The rules that bite most: one world function (`land.js`); headless core; pickers never sample
   the ground; the riding surface never steps; check every instance, not the first; think about
-  load order before any download (all under Rules and Gotchas below; the numbered list: `docs/rules.md`).
+  load order before any download (Rules, Gotchas below; `docs/rules.md`).
 - Sticks: left up/down = speed, right left/right = steer, nothing else. Camera third person only. Speeds: beep 22 mph, buzz 25, nosedive 30 (32 down, 28 up).
 - Push to `main` as well as the working branch (fast-forward only) and give a try-it link after every user-visible change.
 
@@ -69,12 +69,12 @@ Brief each subagent fully, because it knows nothing else. Keep the conversation,
 | Command | What it does |
 | --- | --- |
 | `npm run dev` | Vite dev server on :5173 |
-| `npm test` | Headless tests, every `tests/*.test.mjs` (what they cover: `docs/measurements.md`). About 5 minutes. |
+| `npm test` | Headless tests, every `tests/*.test.mjs` (coverage: `docs/measurements.md`), about 5 minutes. |
 | `npm run build` | Production build into `dist/` (what GitHub Pages serves) |
 | `npm run build:artifact` | Build for the claude.ai artifact: body-only `dist/artifact.html` + `dist/artifact-files.json` |
 | `node tools/shot.cjs <url> <out.png> [waitMs] [w] [h] [js]` | Headless screenshot with software GL |
 | more | Sound levels, pop-in, culling, the Sidewinder GPX: the tool table in `docs/measurements.md` |
-| `node tools/testsum.mjs [pattern]` | The tests, a few lines out: failing files, test names, first error line (full log saved). Use it instead of reading `npm test` output |
+| `node tools/testsum.mjs [pattern]` | Failing files, test names, first error line (full log saved); use it, not raw `npm test` output |
 | `node tools/shotset.cjs '<views json>' --out DIR` | Many screenshots with one Vite + browser of its own (`playtest`) |
 | `node tools/where.mjs <kind>` | Count, spacing and first positions of a trail feature (`steep`, `pump`, `landmark`, `berm`, `skill`, any `trail*` export) |
 | `bash tools/wt-setup.sh` | In a new worktree: link the main checkout's `node_modules` (none or an empty one otherwise) and print a free dev-server port |
@@ -435,8 +435,8 @@ three may reuse a program compiled for a different patch.
 **LOD cross-fade** uses one metric everywhere (horizontal distance from the camera to the object's
 base) and complementary dither, LOD0 into LOD1 as LOD1 into the impostor: `docs/rules.md`.
 
-**Plants never appear in a wave.** Each plant instance has a rank and its own draw range
-(half to all of its layer's), so the ground fills in as you approach; a single shared range made
+**Plants never appear in a wave.** Each plant instance has a rank and its own draw range,
+so the ground fills in as you approach; a single shared range made
 them sprout a few metres ahead, which the owner called disappointing.
 
 **Pop-in: never hard-cut what shows, and pick shadow casters by where their shadow falls**
@@ -496,7 +496,7 @@ Details: `docs/features/steep-drops.md`.
 
 ### Long steeps and rut sections
 (the owner: "The steeps you have are ok, but i was thinking of much longer steeps. Like 25 meter long steeps with ruts. Leave the ones you have though. That first one is a good intro one."; then "The long steep is not steep at all. It needs to be really steep and long. The ruts were nice. I would actually add those in some more places and we need to slow through them and they can rock your board sideways if you don't pick the right lines."; then "The rutty section looks good, but that is where if I go into the rut that should cause me to fall.") 36-52 m at 33-44 % (4 in z 0-31200); rut sections (13). `land.js`, `physics.js` "Ruts", `world/ruts.js`; tests `longsteep`, `ruts`.
-Must not break: pickers read place records, `smoothBase`, curvature only (not `ordinary()`, ground, landmarks), never move a short drop; rut physics only where `_g.r > 0`; under `RUT_SAFE` no kick, from 10.7 mph a wall climbed across a groove throws ("make 10mph be the limit before falling instead of 8mph"); followers ride ruts at `V_RUT`, friends never bail.
+Must not break: pickers read place records, `smoothBase`, curvature only (not `ordinary()`, ground, landmarks), never move a short drop; rut physics only where `_g.r > 0`; under `RUT_SAFE` no kick, from 10.7 mph a wall climbed across a groove throws ("make 10mph be the limit before falling instead of 8mph"); over 15 mph in a groove, a fall (`rutRide`; "you should not be able to ride in a rut over 15mph.  You will wobble and hit the side and fall for sure."); followers ride at `V_RUT`, friends never bail.
 Details: `docs/features/long-steeps.md`.
 
 ### Trail skills features
@@ -526,7 +526,7 @@ Details: `docs/features/wildlife.md`.
 
 ### Pop-in
 (the owner: "there is too much pop in, especially from shadows. Thoughts on how to fix that? Maybe a little less foilage/flowers and trees?") `tools/popmeter.cjs`, `forest.js` (caster rule, LOD0/LOD1 fade), `trees.js` (`uFadeIn`, `uShadowCap`, `uEye`), `env.js` `shadowPlan`, `util.js` `castsInto`; `tests/shadowcast.test.mjs`.
-Must not break: casters are picked by where their shadow falls (up-sun), and enter beyond the end of the shadow-to-dapple fade; no hard LOD swap; the light stands far enough up-sun for every caster (`sunDistance`). No density was thinned for it.
+Must not break: casters are picked by where their shadow falls (up-sun), and enter beyond the end of the shadow-to-dapple fade; no hard LOD swap; the light stands far enough up-sun for every caster (`sunDistance`).
 Details: `docs/features/pop-in.md`.
 
 ### Title screen steps
