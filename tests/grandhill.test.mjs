@@ -13,7 +13,7 @@ import {
   HILL_SIGN_LEAD, SIGN_OFFSET,
   bermStrength, groundHeight, inGrandHill, nearestTrail, rutHeight, signCollide, signDistance, steepAhead, surfaceHeight, trailAhead, trailCurvature,
   trailDrops, trailDX, trailGrandHills, trailHeight, trailHillSigns, trailLength, trailLongSteeps, trailObstacles, trailPlaces, trailRutSections,
-  trailSteepDrops, trailX, treeDensity, trailLandmarks, dirtDistance, hillTreesIn, hillRutCentre,
+  trailSteepDrops, trailX, treeDensity, trailLandmarks, dirtDistance, hillTreesIn, hillRutCentre, hillWeaveAt,
 } from '../src/world/land.js';
 import { trailSkills } from '../src/world/skillplan.js';
 import { trailBrush } from '../src/world/brushplan.js';
@@ -134,17 +134,17 @@ const gradeAt = (d, t) => {
   return (trailHeight(a) - trailHeight(b)) / trailLength(a, b);
 };
 
-test('the shape: a crest, a drop into it (a plunge at 45 %), 170 to 210 m of trail at a steady 26 %, a run-out; the land beyond lies lower', () => {
+test('the shape: a crest, a drop into it (a plunge at 48 %), 170 to 210 m of trail at a steady 26 %, a run-out; the land beyond lies lower', () => {
   for (const d of hills) {
     // (the owner: "the grand hill is actually a bit too long.  It still does not feel steep at the top.  It needs a drop into it I think.")
     assert.ok(d.len >= 170 && d.len <= 210, `hill at ${d.s}: ${d.len.toFixed(0)} m of face`);
     assert.ok(d.grade >= 0.18 && d.grade <= 0.26 + 1e-9);
     assert.ok(d.h >= 50, `hill at ${d.s} falls ${d.h.toFixed(1)} m`);
     // the plunge: 18 to 28 m of trail from the lip to the face's grade, held at 40 to 50 %, falling 8 to 12 m, rounded in and out
-    assert.ok(d.plunge.len >= 18 && d.plunge.len <= 28 && d.plunge.fall >= 8 && d.plunge.fall <= 12, JSON.stringify(d.plunge));
+    assert.ok(d.plunge.len >= 28 && d.plunge.len <= 34 && d.plunge.fall >= 8 && d.plunge.fall <= 12, JSON.stringify(d.plunge));
     let steepest = 0;
     for (let t = 0; t < d.plunge.len; t += 0.5) steepest = Math.max(steepest, gradeAt(d, t));
-    assert.ok(steepest > 0.4 && steepest < 0.5, `hill at ${d.s}: the plunge at ${(steepest * 100).toFixed(0)} %`);
+    assert.ok(steepest > 0.45 && steepest <= 0.5, `hill at ${d.s}: the plunge at ${(steepest * 100).toFixed(0)} %`);
     for (let t = -2; t < d.plunge.len + 4; t += 0.5) assert.ok(Math.abs(gradeAt(d, t + 0.5) - gradeAt(d, t)) < 0.06, `hill at ${d.s}: the grade jumps ${t} m from the lip`);
     // the grade, per metre of trail, along the face (past the plunge and short of the transition)
     for (let t = d.plunge.len + 3; t < d.len - 20; t += 3) {
@@ -188,7 +188,8 @@ test('the riding surface never steps; the line down the face meanders gently (ne
     // (the owner: "the ruts are straght some and should be curvy, not criss crossing curve, but not just straing down.  Water does not
     // take a path straight down.  There should be a clean line down though, even if it turns a bit."): the line swings 1 to 3 m over
     // 40 to 90 m, the ruts with it, and never tighter than 40 m (18 mph rides it)
-    assert.ok(d.line.mA >= 1 && d.line.mA <= 3 && d.line.mL >= 40 && d.line.mL <= 90, `hill at ${d.s}: meander ${d.line.mA} m over ${d.line.mL} m`);
+    // (the tread's own meander and the riding line's weave within it: 1 to 3 m together, over 40 to 90 m)
+    assert.ok(d.line.mA + d.line.wA >= 1 && d.line.mA + d.line.wA <= 3 && d.line.mL >= 40 && d.line.mL <= 90 && d.line.wL >= 40 && d.line.wL <= 90, `hill at ${d.s}: meander ${d.line.mA} m over ${d.line.mL} m, weave ${d.line.wA} over ${d.line.wL}`);
     let bendiest = 0;
     for (let t = d.plunge.len; t < d.len - 10; t += 1) {
       const k = trailCurvature(trailAhead(d.s, t));
@@ -213,25 +214,37 @@ test('the face is bare: no trees, rocks, roots, ledges, berms or skills on it; r
     assert.equal(trailSkills(d.a - 20, d.b + 20).length, 0);
     // the ruts: three grooves (a pair on one side, one on the other) down the face, none across the crown
     assert.ok(d.rut1 - d.rut0 > 140, `hill at ${d.s}: ruts for ${(d.rut1 - d.rut0).toFixed(0)} m`);
-    // never crossing, never merging, and the crown clear of them by 0.8 m all the way down
+    // (the owner: "grand hill ruts still just run down the sides along the trail.  They don't really force you to find a line."):
+    // grooves 30 to 70 m long, staggered down the face, either side of the riding line, which weaves within the worn tread so the
+    // clean ribbon is somewhere else at every point. Never crossing, never merging, the ribbon 1.6 m and more between their walls
+    // from the top of the ruts to the bottom, every groove inside the worn tread
+    assert.ok(d.ruts.length >= 5, `hill at ${d.s}: ${d.ruts.length} grooves`);
+    for (const r of d.ruts) assert.ok(r.t1 - r.t0 >= 30 - 1e-9 && r.t1 - r.t0 <= 70 + 1e-9 || r.t1 >= d.rut1, `a groove ${(r.t1 - r.t0).toFixed(0)} m long`);
+    assert.ok(d.ruts.some((r) => r.side > 0) && d.ruts.some((r) => r.side < 0) && d.ruts.some((r) => r.t0 > d.rut0 + 40), 'grooves on both sides, some starting mid-face');
+    let weave = 0;
     for (let t = d.rut0; t < d.rut1; t += 0.5) {
-      const g = d.ruts.map((r) => ({ c: hillRutCentre(d, r, t), hw: r.hw })).sort((p, q) => p.c - q.c);
+      const s = trailAhead(d.s, t);
+      const W = hillWeaveAt(s);
+      weave = Math.max(weave, Math.abs(W));
+      const g = d.ruts.filter((r) => t > r.t0 && t < r.t1).map((r) => ({ c: hillRutCentre(d, r, t), hw: r.hw })).sort((p, q) => p.c - q.c);
       for (let i = 1; i < g.length; i++) assert.ok(g[i].c - g[i].hw - (g[i - 1].c + g[i - 1].hw) > 0.1, `hill at ${d.s}: two grooves ${t} m down within 10 cm`);
-      for (const r of g) assert.ok(Math.abs(r.c) - r.hw >= 0.78, `hill at ${d.s}: a groove ${(Math.abs(r.c) - r.hw).toFixed(2)} m from the line ${t} m down`);
+      for (const r of g) {
+        assert.ok(Math.abs(r.c) - r.hw >= 0.8, `hill at ${d.s}: a groove ${(Math.abs(r.c) - r.hw).toFixed(2)} m from the line ${t} m down`);
+        assert.ok(Math.abs(r.c + W) + r.hw < 2.3, `hill at ${d.s}: a groove out of the worn tread ${t} m down`);
+      }
     }
+    assert.ok(weave > 0.5, `hill at ${d.s}: the riding line weaves only ${weave.toFixed(2)} m about the tread's middle`);
     for (const f of [0.1, 0.5, 0.9]) {
       const t = d.rut0 + 10 + (d.rut1 - d.rut0 - 22) * f;
       const row = [];
-      for (let q = -2.1; q <= 2.1; q += 0.02) row.push({ q, h: rutHeight(at(d, t, q).x, at(d, t, q).z) });
+      for (let q = -2.9; q <= 2.9; q += 0.02) row.push({ q, h: rutHeight(at(d, t, q).x, at(d, t, q).z) });
       const top = Math.max(...row.map((r) => r.h));
-      assert.ok(top > 0.08 && top < 0.22, `hill at ${d.s}, ${t.toFixed(0)} m down: ruts ${top.toFixed(2)} m deep`);
-      let grooves = 0;
-      for (let i = 1; i < row.length - 1; i++) if (row[i].h > 0 && row[i].h < row[i - 1].h && row[i].h <= row[i + 1].h && row[i].h < top * 0.5) grooves++;
-      assert.equal(grooves, 3, `hill at ${d.s}, ${t.toFixed(0)} m down: ${grooves} grooves`);
-      const crown = row.filter((r) => Math.abs(r.q) < 0.6).map((r) => r.h);
-      assert.ok(Math.max(...crown) - Math.min(...crown) < 0.012, `hill at ${d.s}: the crown is not smooth ${t.toFixed(0)} m down`);
+      const active = d.ruts.filter((r) => t > r.t0 + 8 && t < r.t1 - 8).length;
+      if (active) assert.ok(top > 0.08 && top < 0.22, `hill at ${d.s}, ${t.toFixed(0)} m down: ruts ${top.toFixed(2)} m deep`);
+      const crown = row.filter((r) => Math.abs(r.q) < 0.35).map((r) => r.h);
+      assert.ok(Math.max(...crown) < 0.012, `hill at ${d.s}: the ribbon is not clean ${t.toFixed(0)} m down`);
     }
-    for (const t of [-5, d.rut0 - 4, d.rut1 + 4, d.len + 10]) for (const q of [-1.5, 0, 1.5]) assert.equal(rutHeight(at(d, t, q).x, at(d, t, q).z), 0, `ruts ${t.toFixed(0)} m from the lip`);
+    for (const t of [-5, d.len + 10]) for (const q of [-1.5, 0, 1.5]) assert.equal(rutHeight(at(d, t, q).x, at(d, t, q).z), 0, `ruts ${t.toFixed(0)} m from the lip`);
   }
 });
 
@@ -265,7 +278,7 @@ test('held at 12, 18 or 22 mph it is ridden to the bottom; hands off it settles 
       assert.equal(r.sim.crashed, false, `hill at ${d.s}, ${mph} mph: ${r.sim.crashCause}`);
       assert.ok(r.air < 0.05, `hill at ${d.s}, ${mph} mph: in the air`);
       assert.ok(Math.abs(r.vBottom * MPH - mph) < 1.6, `hill at ${d.s}: held ${mph} mph, ${(r.vBottom * MPH).toFixed(1)} at the bottom`);
-      assert.ok(r.maxOff < 0.6, `hill at ${d.s}, ${mph} mph: ${r.maxOff.toFixed(2)} m off the line in the ruts (the inner grooves' walls begin at 0.8)`);
+      assert.ok(r.maxOff < 0.6, `hill at ${d.s}, ${mph} mph: ${r.maxOff.toFixed(2)} m off the ribbon in the ruts (the grooves' walls begin at 0.8)`);
     }
     const hands = send(d, 12, 'neutral');
     assert.equal(hands.sim.crashed, false);
@@ -282,17 +295,21 @@ test('held at 12, 18 or 22 mph it is ridden to the bottom; hands off it settles 
 test('a loose handful of trees near the crest and down the upper face, clear of the line and the ruts', () => {
   // (the owner: "maybe a few trees near the top to show the angle a bit more?")
   for (const d of hills) {
-    assert.ok(d.trees.length >= 8 && d.trees.length <= 16, `hill at ${d.s}: ${d.trees.length} trees`);
+    // (then: "Try a few more trees on the left at the top and then a couple near the edge further down to try and show depth?")
+    assert.ok(d.trees.length >= 20 && d.trees.length <= 30, `hill at ${d.s}: ${d.trees.length} trees`);
+    assert.ok(d.trees.filter((tr) => tr.off > 0 && tr.t < 60).length >= 8, 'trees on the left at the top');
+    const edge = d.trees.filter((tr) => Math.abs(tr.off) >= 25);
+    assert.ok(edge.length >= 3 && edge.length <= 5 && edge.every((tr) => tr.t >= 80 && tr.t <= d.len), 'a few out at the edge further down');
     const nt = {};
     for (const tr of d.trees) {
-      assert.ok(Math.abs(tr.off) >= 6 && Math.abs(tr.off) <= 20 && tr.t < 75, JSON.stringify(tr));
+      assert.ok(Math.abs(tr.off) >= 6 && (Math.abs(tr.off) <= 20 ? tr.t < 75 : Math.abs(tr.off) <= 40), JSON.stringify(tr));
       nearestTrail(tr.x, tr.z, nt);
       assert.ok(dirtDistance(tr.x, tr.z, nt) > 4, `hill at ${d.s}: a tree ${dirtDistance(tr.x, tr.z, nt).toFixed(1)} m from the dirt`);
       assert.ok(Math.abs(nt.d) > 6, `hill at ${d.s}: a tree ${Math.abs(nt.d).toFixed(1)} m from the line`);
     }
     assert.equal(hillTreesIn(-1e4, d.a - 200, 1e4, d.b + 200).filter((tr) => d.trees.includes(tr)).length, d.trees.length);
     // most of them near the top
-    assert.ok(d.trees.filter((tr) => tr.t < 30).length > d.trees.length / 2);
+    assert.ok(d.trees.filter((tr) => tr.t < 40).length > d.trees.length / 2);
   }
 });
 
