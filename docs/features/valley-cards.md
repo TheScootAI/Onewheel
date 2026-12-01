@@ -1,14 +1,11 @@
-# Valley meadow cards (prototype, 2026-12-01)
+# Valley meadow cards (2026-12-01)
 
 The owner showed the Valley plant catalog (https://valley.kogus.dev/catalog/: 28 British meadow
 species, two generated individuals each, made with the generator "Kusabana") and said "sure" to baking
 them into cheap cards so the meadows get more varied, realistic flowers and grasses at the same or
-lower GPU cost.
+lower GPU cost. After the prototype: "The new plants look great", "and do what you want with the plants".
 
-**Status: a prototype on a branch, not shipped.** It is held for two reasons: the licence (below) and
-the look (not clearly better; see "Verdict").
-
-## Licence: no grant found
+## Licence: no written grant found; the owner's call
 
 - No licence, copyright or credit text on the catalog page, the home page or in the site's script
   bundle; `/license`, `/LICENSE`, `/LICENSE.txt`, `/LICENSE.md`, `/credits/`, `/about/`, `/humans.txt`
@@ -23,8 +20,9 @@ the look (not clearly better; see "Verdict").
   individuals were generated with Kusabana from the reference species' morphology. The whole-plant and
   close-up images are rendered from the 3D models we distribute." Saying the models are "distributed"
   (配布する) is **not a licence**.
-- So: all rights reserved by default. The baked atlas is a derivative of those models. It must not be
-  published (artifact or Pages) until the author grants a licence. The raw GLBs were never committed.
+- So no written licence was found. The owner knows the author, is in touch with him (and waiting on
+  his trees) and decided to use the plants: "and do what you want with the plants". The README's
+  credits say exactly that. The raw GLBs were never committed (download them again to rebake).
 
 ## Method
 
@@ -41,90 +39,100 @@ the look (not clearly better; see "Verdict").
   than tall), plant fitted by its bounds with 3 clear texels round it.
 - Alpha boosted 2.2x (thin stems survive the cut-out and the mips), colour bled 6 texels into the clear
   area (no dark fringes from filtering).
-- **Flower heads grown** (`growHeads`): any texel that is not leaf green and is saturated or white
-  becomes a disc of 2.2 texels. True to life a head is 1 to 3 cm, 2 or 3 texels, less than a pixel at
-  10 m: without this the meadow read as plain green (the second round of screenshots).
-- Output: `public/assets/valley_cards.webp` (1024 x 1024, 4 x 8 tiles, 28 used, **about 110 KB**;
-  the grass card is 61 KB) and `valley_cards.json` (per tile: name, kind flower | grass, the plant's
-  uv rect, its size in metres). All 28 species, individual 1.
+- **Flower heads grown and saturated** (`growHeads`): any texel that is not leaf green and is saturated
+  or white is made `HEAD_SAT` 1.35 times as saturated and grown into a disc of `HEAD_GROW` 3 texels. True to
+  life a head is 1 to 3 cm, 2 or 3 texels, less than a pixel at 10 m: without this the meadow read as
+  plain green.
+- **The old daisies as a tile** (`window.daisy`, kind `daisy`): the procedural daisy card redrawn wider
+  than tall with bolder heads (13 stems, petals 13 to 21 px at 128 px tall), white, tinted per instance
+  in the game with the old palette. It is what reads best from the chase camera, so it stays in the mix.
+- Output: `public/assets/valley_cards.webp` (1024 x 1024, 4 x 8 tiles, 29 used, **117 KB**; the grass
+  card is 61 KB) and `valley_cards.json` (per tile: name, kind flower | grass | daisy, the plant's uv rect,
+  its size in metres). All 28 species (individual 1) and the daisies.
+
+
 
 ## In the game
 
-- `src/world/meadowcards.js` (no three.js; `tests/meadowcards.test.mjs`): the switch
-  (`VALLEY_CARDS`, `?cards=old`), the manifest check, and the pick: a cell has three drift species
-  (from its own seeded stream, `hash2i(cx, cz, 6161)`), 70% of its plants are one of them; a meadow
-  or great lake place is 85% flowers, other open ground 40%.
+- `src/world/meadowcards.js` (no three.js; `tests/meadowcards.test.mjs`): the switch (`VALLEY_CARDS`,
+  `?cards=old`), the manifest check, the sizes (`CARD_SCALE` 1.1 for flowers, `GRASS_SCALE` 0.8 for
+  grasses, the daisy card `DAISY_W` 0.75 to 1.1 m wide and half as tall), and the pick: a cell has three
+  drift species (from its own seeded stream, `hash2i(cx, cz, 6161)`); each card is the daisies 30% of
+  the time in a meadow or great lake place (20% elsewhere), else one of the drift species 70% of the time;
+  of the scanned plants, 80% are flowers in a meadow, 40% elsewhere.
 - `groundcover.js`: the **existing flower layer** (same `InstancedMesh`, 2-plane cross card, same
   material and shader patches: shrink, wind, push, foliage light, one shadow tap, ranking) gets a
   per-instance `aTile` and a `uTiles[32]` uniform; the vertex shader maps the card's uv into the tile's
-  rect. Before the atlas arrives every card is tile 0 = (0, 0, 1, 1), the procedural daisy texture, so
-  nothing changes. **No new draw call, no new layer, no recompile on the swap** (the map changes on the
-  same material). The card's size is the plant's baked size x `CARD_SCALE` 1.25 x 0.75 to 1.25.
-- Placement: the same spots and the same draws from the cell's `rng` (yaw, the old scale and
-  brightness are still drawn and ignored), so every rock, log and collider after the flowers stays where
-  it was; only species and size come from the new stream. Instance counts are identical. Checked in the
-  page: 650 cells round z 0 to 600 generated with and without the cards have the same `solids` and the
-  same instances in every other layer.
-- A clump is up to 2.7 m wide; a card is shrunk (uniformly) so it never reaches more than 0.1 m over
-  the tread's edge, the most the old daisies did. Before that, 113 of 13,613 cards round z 0 to 600 hung
-  over it, by up to 1.3 m; after it, none.
-- `?cards=old` against the frozen before build: the close-up differs by 0.03 mean (0.06% of pixels),
-  the chase view at z 540 by 1.5 (2.4%), within the run-to-run noise of `tools/imgdiff.mjs`.
+  rect. Before the atlas arrives every card is tile 0 = (0, 0, 1, 1), the procedural daisy texture.
+  **No new draw call, no new layer, no recompile on the swap** (the map changes on the same material).
+  `put(key, tint, tile)` keeps the tile list in step with the matrices (a burnt spot drops both).
+- Placement: the same spots and the same draws from the cell's `rng` and `vrng` (yaw, the old scale and
+  brightness are still drawn); species, size and the verge move come from the new stream. A share
+  (`quality.vergeBias`) is moved into the band beside the tread after its spot is found, as the grass
+  and ferns are, when that spot is clear (`clear(x, z)`, the checks `spot` makes). Checked in the page:
+  650 cells round z 0 to 600 generated with and without the cards have the same `solids` and the same
+  instances in every other layer, and the same number of flower cards.
+- A clump is up to 2.7 m wide; a card is shrunk (uniformly) so it never reaches more than 0.1 m over the
+  tread's edge, the most the old daisies did (before that rule, 113 of 13,613 cards round z 0 to 600 hung
+  over it, by up to 1.3 m; now none).
+- `?cards=old`: nothing is downloaded, the cards are exactly the old daisies (against the build before
+  this: 0.03 mean difference in the close-up, 1.5 in the chase view, both noise).
 - Loading: after the props, never waited for (not in the blocking set); `?frames` waits for it
   (`cardsDone` in `main.js`).
+- A burn's signs of hope use the daisy tile too: `docs/features/burnt-forest.md`.
 
-## Numbers (High, 844 x 390, `tools/gpucost.cjs --views 496,3700 --time both`)
+## Numbers (High, 844 x 390)
 
-| | before | after |
+`tools/gpucost.cjs --views 496,3700 --time day`, the cards against `?cards=old`:
+
+| | old cards | Valley cards |
 | --- | --- | --- |
-| draw calls, colour pass | 152 / 163 / 157 / 168 | 153 / 163 / 156 / 168 (noise) |
-| triangles, frame | 1.28M / 1.39M / 1.56M / 1.73M | same within 0.2% |
-| flower instances | 1737 / 393 / 1702 / 393 | 1700 / 393 / 1737 / 393 (same) |
-| card fragments written | 178k / 103k / 178k / 101k | 179k / 104k / 179k / 102k (+0.5 to 1.5%) |
-| texture reads per card fragment | 1 photo + 1 shadow + 2 env | the same |
+| draw calls, colour pass | 152 / 163 | 152 / 163 |
+| triangles, frame | 1.279M / 1.390M | 1.259M / 1.387M (noise) |
+| flower instances | 1739 / 393 | 1763 / 393 (noise: the run differs) |
+| card fragments written (pass the alpha test) | 178k / 104k | 181k / 104k (+1.6%, +0.8%) |
 
-**The cost that is not in those numbers:** gpucost counts fragments that pass the alpha test. The new
-cards are bigger quads with more clear space: mean quad area 1.0 m2 in a meadow (1.3 elsewhere)
-against 0.26 m2 for the daisy card, about 4x. Every texel of a quad is shaded, kept or discarded, so the
-flower layer's shaded area grows about 4x; with the grass cards (about 12k instances x 3 planes) that is
-roughly **+17% of all card fragments shaded** in a meadow (an estimate from quad areas, not measured).
-`CARD_SCALE` 1.0 would be about +10%, 0.6 about the same as before, but then the plants do not read.
+Card **quads shaded** (what gpucost does not count: every texel of a quad is shaded, kept or discarded),
+measured in the page from the start's chase camera: the screen area of every visible grass and flower
+card's triangles, clipped to the screen, from `window.__tf` (at device ratio 1):
 
-Culling (`tools/cullcheck.cjs high 540`): missingOnScreen 0 before and after; the flower layer is
-under half full in both (only grass3d is listed, 0.89 to 0.96, unchanged).
+| z | grass cards | flowers, old | flowers, Valley | all cards |
+| --- | --- | --- | --- | --- |
+| 496 | 1.90M px | 93k | 270k | +8.9% |
+| 540 | 2.45M px | 103k | 273k | +6.6% |
+| 3700 | 0.66M px | 22k | 50k | +4.2% |
+| 6820 | 1.46M px | 80k | 186k | +6.9% |
 
-Atlas memory: 1024 x 1024 RGBA with mips, about 5.6 MB of GPU memory, against 0.35 MB for the 256 px
-canvas it replaces. Added download: about 110 KB plus 4.5 KB of JSON.
+So the flower cards shade about 2.5 times the area they did, which is **+4 to +9% of all card
+fragments shaded** (the first estimate, +17%, was before the grasses were scaled down to 0.8, the
+flowers to 1.1 and the daisies brought back). Smaller made the plants vanish (the first round, at the
+old cards' area, read as plain grass). Texture reads per fragment are unchanged (one map, one shadow
+tap); the atlas is 1024 x 1024 RGBA with mips, about 5.6 MB of GPU memory against 0.35 MB for the
+canvas it replaces. Download: 117 KB plus 5 KB of JSON, after the props. Culling (`tools/cullcheck.cjs
+high 540`): missingOnScreen 0, the flower layer under half full. Frame rate on the phone: not
+measurable here (no GPU).
 
-Frame rate on the phone: not measurable here (no GPU).
+## Verdict (screenshots)
 
-## Verdict (from the before / after shots)
+Old (`?cards=old`) against new, same build, 844 x 390 High, day and sunset: meadow z 496 and 540, the
+great lake at 3700, the meadow at 6820, and two low close-ups at z 515 (`c6_*.png` in the session's
+scratchpad; old top, new bottom). The trail reads as before in all of them.
 
-Shots: the meadow at z 496 and 540 by day, the great lake at 3700 and the meadow at 6820 at sunset,
-two close-ups, Low at 540. The trail reads as before in all of them.
-
-- Mid distance: more variety (pinks, purples, blues, yellows in small drifts) and a more natural
-  mix; at the sunset meadow it looks more like a real meadow.
-- Low close-ups among the plants (the side view at z 530, the right side at z 496): nicer, more
-  natural, with yellow, purple and cream heads in drifts.
-- From the chase camera, close to the trail: **less flower** than the old cards. The old daisy card is stylised (nine big
-  white blossoms) and reads strongly; real plants are mostly stem and leaf, and among the 0.3 to 0.7 m
-  grass cards they are half hidden. The near daisies' bright drifts are gone.
-- At about the old cards' quad area (the first two rounds, `CARD_SCALE` 0.8 to 1.0, no grown heads)
-  it was clearly worse: the meadows read as plain grass.
-- Overall: a sidegrade, not clearly better, at a higher fill cost (estimated, not measured). Recommendation: do not ship as is.
-  If the licence is cleared, worth trying: keep the old daisies as a third of the flower cards, more
-  instances of the low colourful species (clovers, birdsfoot, selfheal) near the tread, and a short
-  card scale for the tall grasses (their quads are the biggest and add the least colour).
+- Chase camera, meadows: **better**. More colour near the tread than the old cards (white daisy drifts
+  still, plus yellow buttercup and birdsfoot, pink clover, blue harebell and speedwell, purple scabious)
+  and a natural mix further out; at sunset the yellow drifts at z 6820 read strongly.
+- Low among the plants: **clearly better**: real plants of different heights and shapes, coloured heads.
+- Rounds that did not work, for the record: true-size single plants (invisible), clumps at the old
+  cards' area with no grown heads (the meadow read as plain grass), grown heads with no daisies (more
+  variety, but less colour near the trail than the old cards).
 
 ## How to remove
 
 `VALLEY_CARDS = false` in `src/world/meadowcards.js` (or `?cards=old` for one page): nothing is
-downloaded and the flower cards are exactly the old daisies. **That does not stop distribution**: the
-two files are still in `public/assets/`, so they go into `dist/`, the service worker's list and any
-artifact publish. Deleting `valley_cards.webp` and `.json` alone is a clean removal (the loader warns
-and keeps the daisies; `tests/meadowcards.test.mjs` skips). To remove it entirely: delete
-`public/assets/valley_cards.webp` / `.json`, `src/world/meadowcards.js`,
-`tests/meadowcards.test.mjs`, `tools/bake_valley_cards.mjs`, the `cardsDone` lines in `main.js`,
-the `tiles` option of `cardMaterial` / `Layer` and `addMeadowCards` in `groundcover.js`, the README
-lines and the Layout entries.
+downloaded and the flower cards are exactly the old daisies (the burn's signs of hope then use the old
+procedural daisy). The two files still ship in `dist/` and the service worker's list while they are in
+`public/assets/`; deleting `valley_cards.webp` and `.json` alone is a clean removal (the loader warns and
+keeps the daisies; `tests/meadowcards.test.mjs` skips). To take out the code as well: `meadowcards.js`,
+its test, `tools/bake_valley_cards.mjs`, the `cardsDone` lines in `main.js`, the `tiles` option of
+`cardMaterial` / `Layer`, `addMeadowCards` and the Valley branch of the flower loop in `groundcover.js`,
+the README lines, the CLAUDE.md entry and Layout lines.

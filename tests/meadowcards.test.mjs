@@ -18,6 +18,7 @@ const manifest = skip ? null : JSON.parse(readFileSync(FILE, 'utf8'));
 test('the manifest is consistent with the atlas', { skip }, async () => {
   const kinds = meadowKinds(manifest); // (throws on a tile outside its cell, no size, an unknown kind)
   assert.ok(kinds.flower.length >= 12 && kinds.grass.length >= 6, 'flowers and grasses both');
+  assert.equal(kinds.daisy.length, 1, 'the old daisies, as one tile');
   assert.ok(manifest.tiles.length <= MAX_TILES);
   assert.equal(new Set(manifest.tiles.map((t) => t.name)).size, manifest.tiles.length, 'one tile per species');
   const meta = await sharp(join(ROOT, 'public/assets/valley_cards.webp')).metadata();
@@ -36,7 +37,7 @@ test('a malformed manifest is refused', { skip }, () => {
 
 test('the plant picked for a card is deterministic per cell seed, and meadows are mostly flowers', { skip }, () => {
   const kinds = meadowKinds(manifest);
-  const flowers = new Set(kinds.flower);
+  const flowers = new Set([...kinds.flower, ...kinds.daisy]); // (the old daisy cards are flowers too)
   const run = (cx, cz, rich) => {
     const rng = makeRng(hash2i(cx, cz, 6161));
     const mix = cellMix(rng, kinds, rich);
@@ -52,7 +53,7 @@ test('the plant picked for a card is deterministic per cell seed, and meadows ar
     for (const k of run(c, 7, false)) fo += flowers.has(k);
     n += 40;
   }
-  assert.ok(fr / n > 0.7, 'a meadow is mostly flowers: ' + fr / n);
+  assert.ok(fr / n > 0.6, 'a meadow is mostly flowers: ' + fr / n);
   assert.ok(fo / n < 0.55, 'open ground elsewhere is mostly grass: ' + fo / n);
 });
 

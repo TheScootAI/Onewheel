@@ -48,7 +48,8 @@ const TH = 128;
 const SS = 4; // supersampling of the render
 const PAD = 3; // clear texels round each tile's plant (mip bleed)
 const ALPHA_BOOST = 2.2;
-const HEAD_GROW = 2.2; // texels a flower head grows by (growHeads)
+const HEAD_GROW = 3; // texels a flower head grows by (growHeads)
+const HEAD_SAT = 1.35; // and how much more saturated it is made
 
 const MIME = { '.js': 'text/javascript', '.glb': 'model/gltf-binary', '.html': 'text/html' };
 function serve() {
@@ -117,6 +118,46 @@ window.bake = async (url, clump, spread) => {
   const py0 = pad, py1 = pad + size.y / mpp;
   return { png, rect: [px0 / W, py0 / H, px1 / W, py1 / H], size: [size.x, size.y], one: [size1.x, size1.y, size1.z], meshes };
 };
+// The old procedural daisies (groundcover.js flowerTexture), redrawn wider than tall with bolder heads:
+// white petals and a pale centre, tinted per instance in the game (the old palette), kept as a share of the mix.
+window.daisy = () => {
+  const c = document.createElement('canvas');
+  c.width = W; c.height = H;
+  const g = c.getContext('2d');
+  let seed = 5;
+  const rng = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const k = H / 256;
+  for (let i = 0; i < 13; i++) {
+    const x = W * (0.08 + 0.84 * (i / 12)) + (rng() - 0.5) * 30 * k;
+    const top = H * (0.18 + rng() * 0.45);
+    g.strokeStyle = 'hsl(' + (95 + rng() * 20) + ', 45%, ' + (26 + rng() * 10) + '%)';
+    g.lineWidth = 4 * k;
+    g.beginPath();
+    g.moveTo(W / 2 + (x - W / 2) * 0.55, H);
+    g.quadraticCurveTo(x - 10 * k + rng() * 20 * k, H * 0.7, x, top);
+    g.stroke();
+    for (let j = 0; j < 3; j++) {
+      const ly = top + (H - top) * (0.3 + rng() * 0.6);
+      g.fillStyle = 'hsl(' + (100 + rng() * 15) + ', 45%, ' + (24 + rng() * 10) + '%)';
+      g.beginPath();
+      g.ellipse(W / 2 + (x - W / 2) * (0.55 + 0.45 * (1 - (ly - top) / (H - top))) + (rng() - 0.5) * 22 * k, ly, 15 * k, 5 * k, rng() * 3, 0, 7);
+      g.fill();
+    }
+    const r = (13 + rng() * 8) * k;
+    for (let p = 0; p < 10; p++) {
+      const a = (p / 10) * Math.PI * 2;
+      g.fillStyle = '#ffffff';
+      g.beginPath();
+      g.ellipse(x + Math.cos(a) * r * 0.62, top + Math.sin(a) * r * 0.62, r * 0.58, r * 0.27, a, 0, 7);
+      g.fill();
+    }
+    g.fillStyle = '#ffd24a';
+    g.beginPath();
+    g.arc(x, top, r * 0.32, 0, 7);
+    g.fill();
+  }
+  return { png: c.toDataURL('image/png'), rect: [0, 0, 1, 1], size: [1, 0.5], one: [1, 0.5, 0], meshes: ['(procedural daisies)'] };
+};
 window.ready = true;
 </script></body></html>`;
   const srv = http.createServer((req, res) => {
@@ -174,6 +215,11 @@ function growHeads(px, w, h) {
     return (g - Math.max(r, b) < 4 && Math.max(r, g, b) > 70 && Math.max(r, g, b) - Math.min(r, g, b) > 40) || Math.min(r, g, b) > 165;
   };
   const src = px.slice();
+  for (let i = 0; i < w * h; i++) {
+    if (!head(i)) continue;
+    const l = 0.3 * src[i * 4] + 0.59 * src[i * 4 + 1] + 0.11 * src[i * 4 + 2];
+    for (let c = 0; c < 3; c++) src[i * 4 + c] = Math.max(0, Math.min(255, l + (src[i * 4 + c] - l) * HEAD_SAT));
+  }
   const seeds = [];
   for (let i = 0; i < w * h; i++) if (head(i)) seeds.push(i);
   const R = HEAD_GROW;
@@ -204,10 +250,10 @@ fs.mkdirSync(out, { recursive: true });
 
 const atlas = Buffer.alloc(COLS * TW * ROWS * TH * 4);
 const tiles = [];
-for (const [i, [name, kind, clump, spread]] of SPECIES.entries()) {
+for (const [i, [name, kind, clump, spread]] of [...SPECIES, ['daisy', 'daisy', 0, 0]].entries()) {
   const file = `${name}-1.glb`;
-  if (!fs.existsSync(path.join(src, file))) throw new Error('missing ' + file);
-  const r = await page.evaluate(([u, c, s]) => window.bake(u, c, s), [base + 'glb/' + file, clump, spread]);
+  if (kind !== 'daisy' && !fs.existsSync(path.join(src, file))) throw new Error('missing ' + file);
+  const r = kind === 'daisy' ? await page.evaluate(() => window.daisy()) : await page.evaluate(([u, c, s]) => window.bake(u, c, s), [base + 'glb/' + file, clump, spread]);
   const img = Buffer.from(r.png.split(',')[1], 'base64');
   // downsample the supersampled render (premultiplied, so edges do not darken), then bleed colour
   const { data } = await sharp(img).resize(TW, TH, { kernel: 'lanczos3', fit: 'fill' }).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
@@ -216,6 +262,7 @@ for (const [i, [name, kind, clump, spread]] of SPECIES.entries()) {
   // boost it, so a stalk stays a line and a clump stays a clump down the mips
   for (let k = 0; k < TW * TH; k++) px[k * 4 + 3] = px[k * 4 + 3] < 10 ? 0 : Math.min(255, px[k * 4 + 3] * ALPHA_BOOST);
   if (kind === 'flower') growHeads(px, TW, TH);
+  if (kind === 'daisy') for (let k = 0; k < TW * TH; k++) px[k * 4 + 3] = px[k * 4 + 3] < 128 ? 0 : 255; // (canvas: already crisp)
   bleed(px, TW, TH);
   const col = i % COLS;
   const row = Math.floor(i / COLS);

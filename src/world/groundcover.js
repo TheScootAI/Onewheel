@@ -8,9 +8,9 @@
 import * as THREE from 'three';
 import { placeAt, PLACE_PERIOD, groundHeight, nearestTrail, treeDensity, biome, granite, trailObstacles, trailDrops, trailLongSteeps, trailSteepDrops, trailX, trailDX, trailHeading, waterAt, cabinDistance, signDistance, landmarkDistance, dirtDistance, TRAIL_HALF_WIDTH } from './land.js';
 import { skillDistance } from './skillplan.js';
-import { MAX_TILES, CARD_SCALE, meadowKinds, cellMix, plantTile } from './meadowcards.js';
+import { MAX_TILES, CARD_SCALE, GRASS_SCALE, DAISY_W, meadowKinds, cellMix, plantTile } from './meadowcards.js';
 import { inBrush } from './brushplan.js';
-import { burnAt } from './burnplan.js';
+import { burnAt, burnZone, hopeFlowers } from './burnplan.js';
 import { rockDistance, trailBoulders, trailSplits, trailFords } from './slowplan.js';
 import { trailBermJumps, jumpPoint, BOULDER_AT, BOULDER_L, BOULDER_W, BOULDER_UP, BOULDER_SINK } from './bermjumps.js';
 import { clamp, hash2i, makeRng, smoothstep, CellCache, deepestOverlap } from '../util.js';
@@ -462,6 +462,8 @@ const PROP_KINDS = {
 const ALBEDO_LIFT = { dead_tree_trunk: 1.9 };
 // (roots are not a scan any more: see rootGeometry; drawn as far as the old root mat was)
 const ROOT_REACH = [0.85, 60];
+// signs of hope in a burn: the colour of the bold daisy cards each species is drawn as (linear tints over a white card)
+const HOPE_TINT = { 'red-clover': [1.3, 0.35, 0.75], knapweed: [0.8, 0.4, 1.3], oxeye: [1.25, 1.25, 1.2], scabious: [0.9, 0.7, 1.4], campion: [1.3, 0.55, 1.0] };
 
 export class GroundCover {
   constructor(scene, textures, quality) {
@@ -582,13 +584,14 @@ export class GroundCover {
     const parts = {};
     const part = (key) => parts[key] || (parts[key] = { mats: [], cols: [], tiles: null });
     /** Add an instance to a layer's list from the scratch position / rotation / scale. */
-    const put = (key, tint) => {
+    const put = (key, tint, tile = -1, hope = false) => {
       // a burnt forest (burnplan.js) has no grass, flowers or ferns: as many go as it is burnt there (a hash of where; no draw from rng, so nothing else moves)
-      if ((key === 'grass' || key === 'flowers' || key.startsWith('fern') || key.startsWith('grass3d')) && hash2i(Math.floor(v.x * 32), Math.floor(v.z * 32), 7718) / 4294967296 < burnAt(v.x, v.z)) return;
+      if (!hope && (key === 'grass' || key === 'flowers' || key.startsWith('fern') || key.startsWith('grass3d')) && hash2i(Math.floor(v.x * 32), Math.floor(v.z * 32), 7718) / 4294967296 < burnAt(v.x, v.z)) return;
       const p = part(key);
       m.compose(v, q, s);
       for (let i = 0; i < 16; i++) p.mats.push(m.elements[i]);
       if (tint) p.cols.push(tint.r, tint.g, tint.b);
+      if (tile >= 0) (p.tiles || (p.tiles = [])).push(tile); // (an atlas card's tile: kept in step with mats, burnt ones skipped together)
     };
     const pickVariant = (kind) => `${kind}${Math.floor(rng() * V[kind])}`;
     const solids = []; // x, z, r triples
@@ -612,6 +615,10 @@ export class GroundCover {
         const xv = trailX(z) + (vrng() < 0.5 ? -1 : 1) * (minTrail + 0.05 + vrng() * VERGE_BAND) * Math.sqrt(1 + dx * dx);
         if (xv >= x0 && xv < x0 + CELL) x = xv; // (the trail is not in this cell: the spot stays where it fell)
       }
+      return clear(x, z, minTrail);
+    };
+    /** Is (x, z) somewhere a plant may stand (see spot)? Sets v and _nt if so. */
+    const clear = (x, z, minTrail) => {
       nearestTrail(x, z, _nt);
       if (dirtDistance(x, z, _nt) < minTrail || waterAt(x, z) < 0.6 || cabinDistance(x, z) < 5.5) return null; // nor in the water, nor indoors
       if (Math.abs(_nt.d) < 4 && signDistance(x, z) < 0.9) return null; // nor round the foot of a warning sign
@@ -668,17 +675,50 @@ export class GroundCover {
         put('flowers', col.setRGB(tint[0] * b, tint[1] * b, tint[2] * b));
         continue;
       }
+      // With the Valley cards a share is moved into the verge band beside the tread, as grass and ferns are, but
+      // by draws from mrng after the spot is found: rng and vrng run exactly as without them (the colliders stay put).
+      if (bias > 0 && mrng() < bias) {
+        const px = v.x;
+        const pz = v.z;
+        const dx = trailDX(pz);
+        const xv = trailX(pz) + (mrng() < 0.5 ? -1 : 1) * (TRAIL_HALF_WIDTH + 0.35 + mrng() * VERGE_BAND) * Math.sqrt(1 + dx * dx);
+        if (!(xv >= x0 && xv < x0 + CELL && clear(xv, pz, TRAIL_HALF_WIDTH + 0.3))) clear(px, pz, TRAIL_HALF_WIDTH + 0.3);
+      }
       const k = plantTile(mrng, mix);
-      const [w, h] = M.tiles[k].size;
-      let sc = CARD_SCALE * (0.75 + mrng() * 0.5);
+      const kind = M.tiles[k].kind;
+      let [w, h] = M.tiles[k].size;
+      let sc = (kind === 'grass' ? GRASS_SCALE : CARD_SCALE) * (0.75 + mrng() * 0.5);
+      if (kind === 'daisy') {
+        sc = DAISY_W[0] + mrng() * (DAISY_W[1] - DAISY_W[0]);
+        h /= w;
+        w = 1;
+      }
       // a clump is up to 2.7 m wide: never let it reach over the tread (the old daisies overhung 0.1 m at most)
       const room = dirtDistance(v.x, v.z, _nt) - TRAIL_HALF_WIDTH + 0.1 - 0.08;
       if ((w * sc) / 2 > room) sc = Math.max(0, (2 * room) / w);
       s.set(w * sc, h * sc, w * sc);
       const g = 0.9 + (b - 1) * 0.6; // (the plant's own colours: only a little brightness from the old draw)
-      put('flowers', col.setRGB(g, g, g));
-      const p = part('flowers');
-      (p.tiles || (p.tiles = [])).push(k);
+      if (kind === 'daisy') col.setRGB(tint[0] * b, tint[1] * b, tint[2] * b); // (the old cards' colour, the cell's palette pick)
+      else col.setRGB(g, g, g);
+      put('flowers', col, k);
+    }
+
+    // signs of hope in a burn (burnplan.js hopeFlowers): a few bright flowers just off the tread. No draw
+    // from rng or vrng: nothing else moves. Bigger and brighter than the meadow's, to stand out on the char.
+    const hz = burnZone(z0 + CELL / 2, CELL);
+    if (hz) {
+      for (const f of hopeFlowers(hz)) {
+        if (f.x < x0 || f.x >= x0 + CELL || f.z < z0 || f.z >= z0 + CELL) continue;
+        nearestTrail(f.x, f.z, _nt);
+        const room = dirtDistance(f.x, f.z, _nt) - TRAIL_HALF_WIDTH + 0.1 - 0.08; // (the overhang rule of the meadow cards)
+        v.set(f.x, groundHeight(f.x, f.z) - 0.02, f.z);
+        yawQ(f.seed * 6.283);
+        // the bold daisy card (the scanned plants' heads are too fine to find on the char), in the colour of its species
+        const [r, g, bl] = HOPE_TINT[f.species] || HOPE_TINT['red-clover'];
+        s.setScalar(Math.min(f.size + 0.3, 2 * room)); // 1.1 to 1.4 m wide (the old card is 1 m square, the atlas daisy 1 x 0.5: same look)
+        if (M && M.kinds.daisy.length) s.y *= 0.5;
+        put('flowers', col.setRGB(r, g, bl), M ? (M.kinds.daisy.length ? M.kinds.daisy[0] : 0) : -1, true);
+      }
     }
 
     if (V.fern) {

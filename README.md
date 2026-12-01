@@ -222,7 +222,8 @@ and nobody comes the other way. The first is about 3.7 km in.
 **Burnt forest.** Now and then (five in the first 43 km, 3.5 to 12 km apart) the trail runs for 400 m through a
 forest a fire went through: the same trees, charred black and bare, no leaves, no undergrowth, on
 black and ash-grey ground, fading in and out over 60 m at each end. It is only a look: it rides like
-the trail around it. The first is about 2.6 km in, by the first fire lookout.
+the trail around it. The first is about 2.6 km in, by the first fire lookout. Just a couple of bright
+flowers stand by the tread in each, signs of hope.
 
 **Slow areas.** Every couple of kilometres something to pick your way through, each behind a brown
 sign of its own. Nothing in them slows you. Only a ford has a limit (its sign says 12 MPH MAX): go
@@ -276,9 +277,9 @@ back behind you. Nearly half the grass and ferns stand in a band right beside th
 picture streams past at speed (`?speedfx=0` puts them back where they were).
 
 The wildflowers in open ground are 28 British meadow species (oxeye daisy, buttercup, knapweed, harebell,
-clovers, grasses and more) baked from 3D plants into one small card atlas (`tools/bake_valley_cards.mjs`,
-`docs/features/valley-cards.md`); meadows are mostly flowers, other clearings mostly grass. `?cards=old`
-shows the old procedural daisies. (Prototype: held until the source models' licence is cleared.)
+clovers, grasses and more) baked from 3D plants into one small card atlas, mixed with the old daisy
+cards (`tools/bake_valley_cards.mjs`, `docs/features/valley-cards.md`); meadows are mostly flowers,
+other clearings mostly grass. `?cards=old` shows only the old procedural daisies.
 
 ### Wildlife
 
@@ -448,8 +449,8 @@ Haven's `weathered_brown_planks` (CC0), packed by `tools/pack_structures.mjs`.
 
 The meadow plant cards (`public/assets/valley_cards.webp`) are renders of the plants in the
 [Valley catalog](https://valley.kogus.dev/catalog/) (generated with Kusabana), baked by
-`tools/bake_valley_cards.mjs`. **No licence for those models was found**: they must not ship until
-their author has cleared it (`docs/features/valley-cards.md`).
+`tools/bake_valley_cards.mjs`. The owner is in touch with the models' author and chose to use them; no
+written licence text was found on the site or in the files (`docs/features/valley-cards.md`).
 
 The rider characters are the sample characters from the
 [three.js repository](https://github.com/mrdoob/three.js/tree/dev/examples/models/gltf)

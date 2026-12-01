@@ -32,7 +32,7 @@
 //     forest.js as everywhere). Skills features are not read (their picker samples the ground):
 //     one may stand in a burn.
 
-import { placeAt, PLACE_PERIOD, trailSteepDrops, trailLongSteeps, trailRutSections, grandHillZones, trailAhead, trailLength, trailX, trailDX } from './land.js';
+import { placeAt, PLACE_PERIOD, nearestTrail, dirtDistance, TRAIL_HALF_WIDTH, trailSteepDrops, trailLongSteeps, trailRutSections, grandHillZones, trailAhead, trailLength, trailX, trailDX } from './land.js';
 import { trailBrush } from './brushplan.js';
 import { trailBoulders, trailSplits, trailFords } from './slowplan.js';
 import { trailBermJumps } from './bermjumps.js';
@@ -178,4 +178,41 @@ export function burnAt(x, z) {
   const along = zz < zone.a ? smoothstep(zone.a0, zone.a, zz) : zz > zone.b ? 1 - smoothstep(zone.b, zone.b0, zz) : 1;
   const w = BURN_WOBBLE * noise(z / 60, 0.5 + (x > trailX(z) ? 11 : 0));
   return along * (1 - smoothstep(BURN_WIDE + w, BURN_EDGE + w, off));
+}
+
+// Signs of hope (the owner: "Add just a couple of flowers in the burnt forrest as signs of hope.  Just a couple.").
+// A burn has a few small clusters of bright flowers back in it, standing just off the tread where the chase
+// camera sees them: 2 to 4 clusters of 1 to 3 plants in its whole part, each HOPE_OFF metres off the centre
+// line (the tread is TRAIL_HALF_WIDTH 0.8 m), chosen from the burn's own seed so the same ones show every
+// ride. groundcover.js draws them (the brightest Valley species, or the old daisy cards in pink and purple);
+// nothing else grows back. Pure: records only (trailX / trailDX), never the ground. tests/burn.test.mjs.
+export const HOPE_OFF = [1.7, 3.2]; // m from the centre line: in the verge, never on the tread (cards up to 0.8 m wide)
+const HOPE_FAR = 5.5; // m: as far out as one is slid
+const _hnt = { s: 0, d: 0 };
+export const HOPE_SPECIES = ['red-clover', 'knapweed', 'oxeye', 'scabious', 'campion'];
+/** The hope flowers of burn `z` (from trailBurns): [{ x, z, s, side, species, size, seed }], deterministic. */
+export function hopeFlowers(zone) {
+  const out = [];
+  const key = Math.round(zone.a);
+  const h = (i, salt) => hash2i(key, i, salt) / 4294967296;
+  const clusters = 2 + Math.floor(h(0, 811) * 3); // 2 to 4
+  for (let c = 0; c < clusters; c++) {
+    // spread along the whole part, one per share of it, never in the first or last 30 m
+    const s = zone.a + 30 + ((c + 0.2 + 0.6 * h(c, 812)) / clusters) * (zone.b - zone.a - 60);
+    const side = h(c, 813) < 0.5 ? -1 : 1;
+    const species = HOPE_SPECIES[Math.floor(h(c, 814) * HOPE_SPECIES.length)];
+    const n = 1 + Math.floor(h(c, 815) * 3); // 1 to 3 plants
+    for (let i = 0; i < n; i++) {
+      const si = s + (i - (n - 1) / 2) * 0.7 + (h(c * 8 + i, 816) - 0.5) * 0.3;
+      const dx = trailDX(si);
+      // out from HOPE_OFF until clear of built dirt (a berm's wall, a split's other path: dirtDistance, records only)
+      for (let off = HOPE_OFF[0] + h(c * 8 + i, 817) * (HOPE_OFF[1] - HOPE_OFF[0]); off <= HOPE_FAR; off += 0.5) {
+        const x = trailX(si) + side * off * Math.sqrt(1 + dx * dx);
+        if (dirtDistance(x, si, nearestTrail(x, si, _hnt)) < TRAIL_HALF_WIDTH + 0.9) continue;
+        out.push({ x, z: si, s: si, side, species, size: 0.8 + 0.3 * h(c * 8 + i, 818), seed: h(c * 8 + i, 819) });
+        break;
+      }
+    }
+  }
+  return out;
 }

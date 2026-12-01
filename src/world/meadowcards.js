@@ -7,18 +7,20 @@
 
 export const VALLEY_CARDS = true;
 export const MAX_TILES = 32; // the shader's uniform array (groundcover.js cardMaterial)
-export const CARD_SCALE = 1.25; // of the plant's baked size in metres (true size read as bare ground from the chase camera)
+export const CARD_SCALE = 1.1; // of a flower's baked size in metres (true size read as bare ground from the chase camera)
+export const GRASS_SCALE = 0.8; // of a grass's: the biggest quads, and the least colour
+export const DAISY_W = [0.75, 1.1]; // the old daisy tile's card width, m (it is half as tall)
 
 /** Is the switch on for this page's URL parameters? */
 export function valleyCardsOn(params) {
   return VALLEY_CARDS && params.get('cards') !== 'old';
 }
 
-/** Check a manifest and return its tiles split by kind: { flower: [indices], grass: [indices] }. Throws if malformed. */
+/** Check a manifest and return its tiles split by kind: { flower: [indices], grass: [indices], daisy: [indices] }. Throws if malformed. */
 export function meadowKinds(manifest) {
   const { tiles, cols, rows } = manifest;
   if (!Array.isArray(tiles) || !tiles.length || tiles.length > MAX_TILES || tiles.length > cols * rows) throw new Error('valley cards: bad tile count');
-  const kinds = { flower: [], grass: [] };
+  const kinds = { flower: [], grass: [], daisy: [] };
   tiles.forEach((t, i) => {
     const [u0, v0, u1, v1] = t.uv;
     const col = i % cols;
@@ -38,15 +40,18 @@ export function meadowKinds(manifest) {
  * `rich`: a meadow place (meadow, great lake): mostly flowers; elsewhere open ground is mostly grass.
  */
 export function cellMix(rng, kinds, rich) {
-  const share = rich ? 0.85 : 0.4; // flowers
+  const share = rich ? 0.8 : 0.4; // flowers, of the scanned plants
+  // the old procedural daisies stay as a share of the cards: they are what reads best from the chase camera
+  const daisy = kinds.daisy.length ? (rich ? 0.3 : 0.2) : 0;
   const pick = () => {
     const list = rng() < share ? kinds.flower : kinds.grass;
     return list[Math.floor(rng() * list.length)];
   };
-  return { share, main: [pick(), pick(), pick()], pick };
+  return { share, daisy, main: [pick(), pick(), pick()], pick, daisies: kinds.daisy };
 }
 
-/** One plant's tile: a drift species most of the time, anything else now and then. */
+/** One plant's tile: now and then the daisies, else a drift species most of the time, anything else now and then. */
 export function plantTile(rng, mix) {
+  if (rng() < mix.daisy) return mix.daisies[0];
   return rng() < 0.7 ? mix.main[Math.floor(rng() * 3)] : mix.pick();
 }
