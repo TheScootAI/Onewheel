@@ -71,7 +71,7 @@ test('the cycle of imports holds no top-level value: a group is SLOW_SPAN = 4 pl
 
 test('there are boulder gardens, splits and fords every few km, the same however the list is asked for', () => {
   const km = trailLength(0, FAR) / 1000;
-  assert.ok(gardens.length >= 7, `${gardens.length} boulder gardens in ${km.toFixed(1)} km of trail`);
+  assert.ok(gardens.length >= 6, `${gardens.length} boulder gardens in ${km.toFixed(1)} km of trail`); // (6 since the first grand hill took the one at 6892)
   assert.ok(splits.length >= 10, `${splits.length} splits`); // (11 since "add more trail splits ... make the split last WAY longer", 2026-11-30: room for 150 m and more is the limit)
   // every stream is forded (its bridge is gone); a river keeps its bridge
   const streams = trailPlaces(0, FAR).filter((p) => p.type === 'stream');

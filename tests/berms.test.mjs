@@ -7,7 +7,7 @@ import { A_LAT_TRAIL, BANK_MAX, BoardSim, G, PUMP, V_PUSHBACK, steerToward, trai
 import { Buddy } from '../src/rider/buddy.js';
 import {
   BERM_REACH, BERM_START, CIRCUIT_LAP, SIGN_RADIUS, TRAIL_HALF_WIDTH,
-  bermSide, bermStrength, cabinDistance, inLongSteep, circuitNearest, circuitPoint, dirtDistance, groundHeight, nearestTrail, pumpCircuitAt, pumpDistance, pumpParameter, pumpSigns, signCollide,
+  bermSide, bermStrength, cabinDistance, inGrandHill, inLongSteep, circuitNearest, circuitPoint, dirtDistance, groundHeight, nearestTrail, pumpCircuitAt, pumpDistance, pumpParameter, pumpSigns, signCollide,
   surfaceHeight, trailAhead, trailBends, trailBerms, trailBridges, trailCurvature, trailDrops, trailDX, trailHeight, trailLandmarks, trailLength, trailObstacles, trailPlaces, trailPumps, trailSigns, trailX, treeDensity, tutorialSigns, waterAt,
 } from '../src/world/land.js';
 import { wrapAngle } from '../src/util.js';
@@ -38,7 +38,7 @@ test('berms stand on a good share of the real corners, never on a mountain or be
   // the tread to itself: 13 fewer since they came, measured 2026-11-30)
   // (97 since the walls cover the whole curve, 2026-11-30: a bend whose own tight part has no room for a
   // wall no longer keeps the remnant that stood just before or after it, 10 of 5 to 43 cm)
-  assert.ok(plain.length >= 90 && plain.length <= 220, `${plain.length} berms on the ordinary trail in ${END} m`);
+  assert.ok(plain.length >= 85 && plain.length <= 220, `${plain.length} berms on the ordinary trail in ${END} m`); // (88 since the first grand hill took three, 2026-12-01)
   assert.ok(berms.length - plain.length >= 3 * pumps.length, `${berms.length - plain.length} berms on ${pumps.length} pump tracks`);
   for (const b of berms) {
     assert.ok(b.apex >= BERM_START, `a berm at ${b.apex}`);
@@ -53,7 +53,7 @@ test('berms stand on a good share of the real corners, never on a mountain or be
   let s = 200;
   while (s < END) {
     const k = trailCurvature(s);
-    if (k > 1 / 22 && !onMountain(s) && !inPump(s) && !inLongSteep(s, 0) && !brushZone(s, 30)) { // (a long steep or a brush run has the tread to itself: no berms)
+    if (k > 1 / 22 && !onMountain(s) && !inPump(s) && !inLongSteep(s, 0) && !inGrandHill(s, 0) && !brushZone(s, 30)) { // (a long steep, a grand hill or a brush run has the tread to itself: no berms)
       tight++;
       if (Math.abs(bermStrength(s)) > 0.2) tightWith++;
     }

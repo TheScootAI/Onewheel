@@ -91,9 +91,9 @@ test('there is one every kilometre or so of trail, of every kind, the same howev
   // (34 until the brush runs came: each has the tread to itself, and a slot with one in it found no other site;
   // 27 until the boulder gardens and trail splits came, which have it to themselves as well: 26 since, slowplan.js)
   // (23 since the berms cover the whole curve, 2026-11-30: a skills feature keeps to a bermless plain)
-  assert.ok(all.length >= 22 && all.length <= 44, `${all.length} features in ${km.toFixed(1)} km of trail`);
+  assert.ok(all.length >= 21 && all.length <= 44, `${all.length} features in ${km.toFixed(1)} km of trail`); // (21 since the first grand hill took the drop at 6851)
   const each = km / all.length;
-  assert.ok(each > 0.95 && each < 2.0, `one every ${each.toFixed(2)} km of trail`);
+  assert.ok(each > 0.95 && each < 2.2, `one every ${each.toFixed(2)} km of trail`); // (2.07 since a grand hill took one)
   for (const kind of SKILL_KINDS) assert.ok(byKind(kind).length >= 3, `only ${byKind(kind).length} of ${kind}`);
   // the first is the one the owner named first, early, and after the tutorial stretch
   assert.equal(all[0].kind, 'seesaw');
