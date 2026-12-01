@@ -12,7 +12,7 @@ import { RIDER_SPACE } from '../src/rider/buddy.js';
 import { BRIDGE_HALF_WIDTH, cabinDistance, landmarkDistance, nearestTrail, pumpCircuitAt, trailPumps, trailSteepDrops, trailAhead, trailBridges, trailCurvature, trailLength, trailPlaces, trailX, waterAt } from '../src/world/land.js';
 
 /** Watches a world (tests/passersby-harness.mjs) every frame (`r.each`) and writes what it sees into `r`. */
-function observer(w, r = { near: [], group: Infinity, other: Infinity, nan: false, wet: [], fast: [], passes: [], kinds: new Set(), modes: new Set(), alive: 0, spread: 0 }) {
+function observer(w, r = { near: [], group: Infinity, other: Infinity, nan: false, wet: [], fast: [], passes: [], kinds: new Set(), modes: new Set(), alive: 0, spread: 0, kidsSeen: 0 }) {
   const prev = new Map(); // agent -> its last position along the player's heading
   const P = w.player;
   r.each = (t, R) => {
@@ -54,8 +54,14 @@ function observer(w, r = { near: [], group: Infinity, other: Infinity, nan: fals
     }
     for (const e of w.traffic.encounters) {
       const ds = e.members.map((m) => m.d);
-      // (measured as they come by the player: between, they may part round someone else on the trail)
-      if (e.kind === 'kids' && e.members.some((m) => Math.hypot(m.x - P.x, m.z - P.z) < 15)) r.spread = Math.max(r.spread, Math.max(...ds) - Math.min(...ds));
+      // (measured as they come by the player: between, they may part round someone else on the trail. A friend
+      // counts as someone else: leading more since 2026-12-01, one 20 m in front of the player had a kid go round it,
+      // still 3.5 m out 6 m past it)
+      const byFriend = e.members.some((m) => w.buddies.some((b) => Math.hypot(m.x - b.sim.x, m.z - b.sim.z) < 10));
+      if (e.kind === 'kids' && !byFriend && e.members.some((m) => Math.hypot(m.x - P.x, m.z - P.z) < 15)) {
+        r.kidsSeen++;
+        r.spread = Math.max(r.spread, Math.max(...ds) - Math.min(...ds));
+      }
     }
   };
   return r;
@@ -135,6 +141,7 @@ test('never in the water, slow in the hairpins and down steep drops, kids in a t
   for (const r of [ride(), forced()]) {
     assert.deepEqual(r.wet, []);
     assert.deepEqual(r.fast, []);
+    assert.ok(r.kidsSeen > 60, `kids came by the player (away from a friend) in only ${r.kidsSeen} frames: the spread measures nothing`);
     assert.ok(r.spread < 2.0, // (was 1.7: friends sit nearer the player at speed now and the bunch parts round them)
        `the kids spread ${r.spread.toFixed(2)} m across the trail`);
   }

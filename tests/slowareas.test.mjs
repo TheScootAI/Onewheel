@@ -337,7 +337,7 @@ test('the autopilot rides every area at 3, 5 m/s and 12 mph without a wipe-out (
       assert.equal(r.crashed, null, `${name(z)}, Redwood at ${mph} mph: ${r.crashed}`);
     }
     // a follower (the friends, the menu backdrop) slows for it
-    assert.ok(slowSpeed((z.a + z.b) / 2) <= 5.01 && trailSpeed((z.a + z.b) / 2) <= 5.01);
+    assert.ok(slowSpeed((z.a + z.b) / 2) <= (z.kind === 'split' ? V_SPLIT : V_BOULDER) + 0.01 && trailSpeed((z.a + z.b) / 2) <= V_SPLIT + 0.01); // (a split's plain path at 20 mph: friends keep up, buddy.js LEFT_BEHIND)
     if (!areas.some((q) => q !== z && q.b0 > z.a0 - 260 && q.a0 < z.a0 - 140)) assert.equal(slowSpeed(z.a0 - 200), Infinity); // (a split may stand SPLIT_SPACING from another area)
   }
   for (const f of fords) {
@@ -385,7 +385,7 @@ test('too fast is a fall, not a slowdown: at 15 and 20 mph, held, every ford is 
   sim.slowFalls = false;
   for (let t = 0; t < 20 && sim.z < f.s0 + f.half + 5; t += DT) sim.step(DT, { thr: cruise(8)(sim), steer: autopilotSteer(sim) });
   assert.equal(sim.crashed, false, `slowFalls false: ${sim.crashCause}`);
-  assert.ok(V_FORD < SLOW_CRASH && V_BOULDER < SLOW_CRASH && V_SPLIT < SLOW_CRASH);
+  assert.ok(V_FORD < SLOW_CRASH && V_BOULDER < SLOW_CRASH); // (only a ford throws for SLOW_CRASH; a split's V_SPLIT is 20 mph, its plain path tested at that below)
 });
 
 test('nothing in a ford drags: coasting in at 13 mph the board crosses losing about what plain tread takes', () => {

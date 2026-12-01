@@ -259,13 +259,13 @@ export const BRUSH_CRASH = 6.7; // ... faster than this (15 mph) and the bushes 
 // knock and its riffle holds no wade drag. Instead, on the ground in one faster than SLOW_CRASH is a
 // wipe-out, cause 'rock' (the full-body ragdoll; health.js by speed): in a ford (on a
 // slab, or in its water) it catches a slab's lip. `slowFalls` false (the friends, who take them at V_FORD,
-// V_BOULDER, V_SPLIT) never. The boulders stay solid too: run into faster than CRASH_TREE, cause 'rock'.
+// V_BOULDER, V_SPLIT: only a ford has SLOW_CRASH) never. The boulders stay solid too: run into faster than CRASH_TREE, cause 'rock'.
 export const SLOW_CRASH = 6.3; // m/s (14.1 mph): 12 mph rides through (peaks 5.7), so does Redwood's 13 mph (it peaks at 6.1 down a ford's bank); 15 mph is down every time
 export const SLOW_FORK = 0.5; // a split counts once its fork is this far open (splitShape w)
 export const SLOW_BACK = 12; // m of trail before a slow area that a fall in it starts again (respawn)
 export const V_FORD = 2.6; // m/s: followers through a ford (slab to gravel and back)
 export const V_BOULDER = 3.6; // m/s: ... through a boulder garden's slalom
-export const V_SPLIT = 5.0; // m/s: ... down one path of a split (0.8 m wide)
+export const V_SPLIT = 8.9; // m/s (20 mph): ... down one path of a split (0.8 m wide). It was 5.0 while a split forced a slowdown; it is no limit now ("it is just making me fall for no reason"), the plain path is ridden at 20 mph in tests/slowareas.test.mjs, and at 5.0 a player holding 18 mph left the friends 150 to 220 m behind down every split (buddy.js LEFT_BEHIND)
 // Banks. `cross` is the tangent of the surface's slope across the board, + where it rises toward
 // board +X. The tread's own dish (5 cm) and ordinary roughness are inside the dead band.
 const BANK_E = 0.3; // m either side of the wheel the cross slope is measured over
@@ -438,8 +438,12 @@ function signedCurvature(s) {
  * it down to about 4.5 m/s.
  */
 export function trailSpeed(s) {
+  return Math.min(bendSpeed(s), steepSpeed(s), rutSpeed(s), slowSpeed(s));
+}
+/** What the bends in the next 40 m alone allow at s (trailSpeed without the slow places): how a person riding through holds speed (tests/passersby-harness.mjs `hold`). */
+export function bendSpeed(s) {
   const b = bendsAhead(s);
-  return Math.min(b ? b.limit : Infinity, steepSpeed(s), rutSpeed(s), slowSpeed(s));
+  return b ? b.limit : Infinity;
 }
 /** The fastest a follower goes at s for the ford, boulder garden or split ahead (world/slowplan.js); Infinity where there is none. */
 export function slowSpeed(s) {
