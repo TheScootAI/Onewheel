@@ -182,3 +182,19 @@ pins the order. History: `docs/rules.md`.
 **Plants never appear in a wave.** Each plant instance has a rank and its own draw range,
 so the ground fills in as you approach; a single shared range made
 them sprout a few metres ahead, which the owner called disappointing.
+
+## Prose moved from CLAUDE.md (2026-12-01, graphics pass; the lines as they were)
+
+(Decisions shortened in CLAUDE.md to make room for the graphics pass entry; the owner's quotes stayed there.)
+
+`tools/rider_kit.mjs`: Bolt (Mixamo X Bot, white shell, glowing visor), Ranger (campaign hat,
+red flannel, day pack), Pixie (Michelle recoloured; her own hair: "Pixie is just a clone of
+Michelle. She needs a different hair style", so a spiky violet pixie cut). No voices until
+dressed from a photo the owner sent ("Make a character called HowLau for him"): outfit, gear and
+build from the photo, the base's face; Blender-made top and gear (`tools/rider_howlau.mjs`;
+- **Rail guards are coloured per character** (the owner: "have the different riders have different coloured rail guards"): `GUARD_COLORS` (in `boardstyle.js`) / `setGuardColor(board, name)` (friends' boards; the player's goes through the Workshop style below).
+the board up on a workbench in the resting position"). A **Workshop** button (title screen header,
+also from pause) opens its own screen (`src/workshop.js`, state `'workshop'`; Back, Esc, P, Start or
+B return; Enter / Space do nothing there): its own scene, the ride neither stepped nor drawn, the
+board **tail down** on the bench. Rail guards **Rider** or one of 12 colours, bumpers one of the 12
+(black by default); `src/boardstyle.js`, saved in `tf-board`; friends keep theirs.
