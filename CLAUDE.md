@@ -173,7 +173,7 @@ sessions; `check-edit.sh` syntax-checks edited JS and runs `npm test` after edit
   owner then said "the voices need to be louder": `VOICE_RMS` 0.11 / `VOICE_PEAK` 0.41, and the riding bed
   ducks to `DUCK` 0.4 under a spoken line. Later: "sound is not working from the start, i have to go in and adjust the sound to get it to work" (a controller ride start is no gesture: `sound.start()` on the first tap anywhere). **There is no sound on / off
   control** (removed at the owner's request, 2026-11-29: no Sound button or M key, an old `tf-mute` ignored). If the owner hears nothing, ask where
-  they play (Claude app, Safari, home-screen icon) and the phone's volume and silent switch.
+  they play (Claude app, Safari, home icon), the volume and the silent switch.
 - **The tyre on dirt is the sound the owner cares about** ("the sound of the tire going
   over dirt when you are on a trail that is VERY ASMR"): `gritBuffer` in `audio.js`, separate grains. Made sandier: "less gravel and more sandy"; the gravel was "annoying, not ASMR" (10 dB down), "a smidge lower" (2 dB); then "still hard
   on the ears": `GRIT_LEVEL` 0.12. Details: `docs/features/sound.md`.
@@ -191,8 +191,8 @@ sessions; `check-edit.sh` syntax-checks edited JS and runs `npm test` after edit
 - **Control modes** (the owner: "add a simple control mode. You just go 13 mph and all you do is turn and jump. It is called Redwood (Easy) Mode. Current controls are Skyline (Advanced) mode"). `src/controls.js` `redwoodThrottle(v, target)` holds the speed; `main.js` `drive()` swaps it in for the sticks' throttle (Skyline passes `input` through). Picked in the title screen's settings step, kept in `tf-controls` (`?controls=redwood`); a new game defaults to Redwood (the owner: "Default a new game to Redwood controls"), a saved pick wins. **Speed picker** (the owner: "For redwood mode have a speed selection on the left. 10.15.20 mph speeds to select"; "10 mph in bottom and 20 on top and stop button at bottom"): `#speedPick`, 20 / 15 / 10 / STOP, keys 1 2 3 and 0, kept in `tf-redwood-mph` (`?mph=`); 13 mph until one is picked. `tests/redwood.test.mjs`; details (parse only a value that exists: `Number(null)` is Stop): `docs/features/controls.md`.
 - **Pause / back to the menu** (the owner: "how can I get back to home screen/settings?": a phone had no way). P or Esc, gamepad Start, on touch `#pauseBtn` (top right, riding only). `pause()` shows the title screen on its last step with Resume everywhere.
 - **Goofy riders** (the owner: "have Trooper and Ranger ride goofy"): right foot forward. `GOOFY` in `rider/rider.js` lists them; the pose solver mirrors the board state and reflects the joints. Add an id to `GOOFY` to make a rider goofy. Details: `docs/features/goofy.md`.
-- **Full screen**: an installable web app; the title screen must fit 292 px of height (`docs/features/menu.md`).
-- **The trail has to read at a glance**: check the four-place phone-preset screenshot before changing ground colours (`docs/rules.md`).
+- **Full screen**: installable web app; the title screen fits 292 px of height (`menu.md`).
+- **The trail has to read at a glance**: check the phone-preset screenshot before changing ground colours.
 - "Much better graphics" is a standing goal. Real scanned assets beat procedural
   stand-ins; see `add-scanned-asset`. Characters first: "If there is one thing to up the budget on slightly i would say it is the character models if need be".
 
@@ -475,7 +475,7 @@ Must not break: distances to people are metres on the ground / of trail (`trailL
 Details: `docs/features/friends.md`.
 
 ### Voices
-Recorded speech, one mp3 sprite per speaker (decision above; the owner: "Rootbeer has a catch phrase. 'I am Rootbeer...Rootbeer Float. Get it?'", "All the hikers and what not should have their lines recorded"; the Trooper and the Mannequin swapped voices: "I feel the mannequin voice and the trooper voices are reversed"; "Rootbeer is also known for singing a song in the ruts.  I forget how it goes but it is something about the rut itself."; "redo the rut song.  Cut out the whole last part from the Rootbeer part."). `chatter.js`, `audio.js` `Sound.say`, `hud.say`, `tools/voices.mjs`, the `voices` skill; `tests/chatter.test.mjs`.
+Recorded speech, one mp3 sprite per speaker (decision above; the owner: "Rootbeer has a catch phrase. 'I am Rootbeer...Rootbeer Float. Get it?'", "All the hikers and what not should have their lines recorded"; the Trooper and the Mannequin swapped voices: "I feel the mannequin voice and the trooper voices are reversed"; "Rootbeer is also known for singing a song in the ruts.  I forget how it goes but it is something about the rut itself."; "redo the rut song.  Cut out the whole last part from the Rootbeer part."; "Gent;s line that has Chin up needs to be redone, it does not sound like all his others"). `chatter.js`, `audio.js` `Sound.say`, `hud.say`, `tools/voices.mjs`, the `voices` skill; `tests/chatter.test.mjs`.
 Must not break: lines change in `tools/voices.mjs` (or `SHOUTS` / `LINES` in `passersby.js`), never by hand in `voices.json`; one speaker at a time, priorities and cooldowns keep it sparse (the grit must not be buried); a character without a `voices.json` entry is silent; the rut song (`rutsong`) is only the PLAYER's Rootbeer, once per rut section (`RUT`) and at most every 10 minutes ("Don't sing the rut song more than once every 10 minutes."), a fall cuts it off.
 Details: `docs/features/voices.md`; recording log `docs/voices.md`.
 
