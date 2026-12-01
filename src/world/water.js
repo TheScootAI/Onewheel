@@ -11,6 +11,7 @@ import * as THREE from 'three';
 import { waterAt, trailLongBridges, LB_WIDE, LB_TAPER, PLACE_PERIOD } from './land.js';
 import { COLORS, glc, shared, makeNoiseTexture, skyBandGlsl } from './env.js';
 import { TIME } from '../timeofday.js';
+import { rollFar } from './vistaplan.js';
 
 const CELL = 32;
 const STEP = 1; // metres between vertices: the shore is only as smooth as the ground mesh anyway
@@ -162,6 +163,7 @@ function buildCell(cx, cz, nx = 1, nz = 1, step = STEP) {
 export class Water {
   constructor(scene, quality) {
     this.range = Math.min(quality.treeRange, 320);
+    this.far = 1150; // ... and in a long view (vistaplan.js rollFar), as far as the ground is drawn: the lake a kilometre off is no dry hole
     this.material = makeWaterMaterial();
     this.group = new THREE.Group();
     this.group.name = 'water';
@@ -174,8 +176,8 @@ export class Water {
   update(camera, force = false) {
     const ccx = Math.floor(camera.position.x / CELL);
     const ccz = Math.floor(camera.position.z / CELL);
-    const R = Math.ceil(this.range / CELL);
-    const key = ccx + ',' + ccz;
+    const R = Math.ceil((this.range + (this.far - this.range) * rollFar(camera.position.z)) / CELL);
+    const key = ccx + ',' + ccz + ',' + R;
     if (key !== this.lastKey) {
       this.lastKey = key;
       for (const [k, mesh] of this.cells) {
@@ -199,7 +201,8 @@ export class Water {
       for (let dz = -R; dz <= R; dz++) for (let dx = -R; dx <= R; dx++) if (!this.cells.has(ccx + dx + ',' + (ccz + dz))) this.pending.push([ccx + dx, ccz + dz, dx * dx + dz * dz]);
       this.pending.sort((a, b) => b[2] - a[2]); // nearest last
     }
-    for (let budget = force ? Infinity : 2; this.pending && this.pending.length && budget > 0; budget--) {
+    // two wet cells a frame, and up to 64 found dry (the cheap test: a long view's far ring is thousands of dry cells)
+    for (let budget = force ? Infinity : 2, dry = force ? Infinity : 64; this.pending && this.pending.length && budget > 0 && dry > 0; ) {
       const [cx, cz] = this.pending.pop();
       const rect = sheetRect(cx, cz);
       if (rect) {
@@ -214,10 +217,13 @@ export class Water {
           this.sheets.set(rect.k, { mesh, rect });
         }
         this.cells.set(cx + ',' + cz, null);
+        budget--;
         continue;
       }
       const geo = buildCell(cx, cz);
       let mesh = null;
+      if (geo) budget--;
+      else dry--;
       if (geo) {
         mesh = new THREE.Mesh(geo, this.material);
         mesh.renderOrder = 2; // after the ground (1), which it blends over

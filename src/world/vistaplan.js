@@ -47,9 +47,9 @@ const noise = makeNoise2D(SEED);
 
 const recs = new Map();
 let on = true;
-/** Leave the vistas out (tests/vista.test.mjs: the world without them), before anything has asked for one. */
+/** Leave the vistas of both kinds out (tests/vista.test.mjs: the world without them), before anything has asked for one. */
 export function setVistas(v) {
-  if (recs.size) throw new Error('setVistas: a vista has already been laid out');
+  if (recs.size || rolls.size) throw new Error('setVistas: a vista has already been laid out');
   on = !!v;
 }
 
@@ -116,8 +116,11 @@ function halfWidth(v, z) {
   return VISTA_FACE + (VISTA_VALLEY - VISTA_FACE) * smoothstep(v.foot - 20, v.foot + 50, z);
 }
 
-/** 0..1 how much forest a vista leaves at (x, z): 0 across its corridor, 1 away from it (land.js treeDensity multiplies by it). */
+/** 0..1 how much forest a vista of either kind leaves at (x, z): 0 across its corridor, 1 away from it (land.js treeDensity multiplies by it). */
 export function vistaOpen(x, z) {
+  return valleyOpen(x, z) * rollOpen(x, z);
+}
+function valleyOpen(x, z) {
   const v = vistaNear(z);
   if (!v) return 1;
   const along = smoothstep(v.a - VISTA_FADE[0], v.a, z) * (1 - smoothstep(v.b, v.b + VISTA_FADE[1], z));
@@ -139,4 +142,101 @@ export function vistaTreesIn(x0, z0, x1, z1, out = []) {
   const v = vistaNear((z0 + z1) / 2, 200);
   if (v) for (const tr of v.trees) if (tr.x >= x0 && tr.x < x1 && tr.z >= z0 && tr.z < z1) out.push(tr);
   return out;
+}
+
+// --- Long views: the second kind of vista ------------------------------------------------------
+// The owner (2026-12-01), after the first: "it is great. 1. Try another one where you can see it going for a long distance in
+// front of you curling and rolling over the hills like the photo I sent." (the photo: a wide pale trail curving away over rolling
+// green hills to the horizon, blue haze, a few pines). docs/features/vista.md, "Long views".
+// Measured first (docs/features/vista.md): the land already rolls along the trail (its lie climbs and falls 8 to 15 m within a few
+// hundred metres); what lets you see the trail rise and fall over it for a kilometre and more is being high above it: from a
+// mountain's first legs down the land alone shows the trail at 16 to 42 of 53 points 100 to 1400 m ahead, in runs (the faces
+// toward you; the dips behind crests hidden). Reshaping the land in the dry stretches there are (a few hundred metres between
+// water, pump tracks and the next mountain) moved that by a point or two. So a long view, like the first kind, changes no ground:
+//   * Where: the mountain of slot ROLL_FIRST and every ROLL_EVERY slots after (26, 44, 62, ...: never a first-kind vista's slot,
+//     2, 20, 38, ...), unless a Sidewinder took it.
+//   * What: no forest over a corridor ROLL_AFTER m long past the lookout, ROLL_FACE m either side of the line down the face and
+//     ROLL_WIDE m across the land beyond (so from the way down no edge of the drawn forest, 340 m on High, is in the picture: the
+//     open land runs into the haze); the haze thins further than on the first kind (env.js ROLL_LIFT) and the ground is drawn out
+//     to ROLL_VIEW m instead of 520 (terrain.js, rollFar) while the camera is in it; far off, the tread widens with distance
+//     (terrain.js) so the trail reads as a ribbon a kilometre away.
+// The record reads the place record and the trail's line only, like the first kind.
+
+export const ROLL_FIRST = 26; // the first long view's slot (a mountain: three after the second vista's)
+export const ROLL_EVERY = 18; // slots from one to the next (every third mountain, between the first kind's)
+export const ROLL_BEFORE = 40; // m of z before the lookout that the corridor begins
+export const ROLL_AFTER = 1150; // m of z past the lookout that it reaches
+export const ROLL_FADE = [30, 80]; // m of z over which it fades in before `a` and out after `b`
+export const ROLL_FACE = 150; // m either side of the line that the face is open ...
+export const ROLL_WIDE = 300; // ... and the land beyond its foot
+const ROLL_EDGE = 60; // m over which the forest comes back beyond that (its edge wanders ROLL_WOBBLE m in and out)
+const ROLL_WOBBLE = 25;
+
+const rolls = new Map();
+/** True if slot k holds a long view. */
+export function isRollSlot(k) {
+  return on && k >= ROLL_FIRST && (k - ROLL_FIRST) % ROLL_EVERY === 0 && slotType(k) === 'mountain';
+}
+/** The long view of slot k, or null: { kind: 'rolling', k, s (the lookout), a / b (the corridor's z range), foot, side, top, level, lx / lz }. */
+export function rollAt(k) {
+  if (rolls.has(k)) return rolls.get(k);
+  let v = null;
+  if (isRollSlot(k)) {
+    const p = placeAt(k);
+    v = { kind: 'rolling', k, s: p.s0, a: p.s0 - ROLL_BEFORE, b: p.s0 + ROLL_AFTER, foot: p.s0 + MTN_HALF, side: p.side, top: p.top, level: p.level, lx: p.lx, lz: p.lz };
+  }
+  rolls.set(k, v);
+  if (rolls.size > 64) rolls.delete(rolls.keys().next().value);
+  return v;
+}
+/** The long view whose corridor (with `margin` m more either end, beyond its fades) covers z, or null. */
+export function rollNear(z, margin = 0) {
+  const k0 = Math.floor((z - ROLL_AFTER - ROLL_FADE[1] - margin) / PLACE_PERIOD);
+  const k1 = Math.ceil((z + ROLL_BEFORE + ROLL_FADE[0] + margin) / PLACE_PERIOD);
+  for (let k = Math.max(ROLL_FIRST, k0); k <= k1; k++) {
+    if ((k - ROLL_FIRST) % ROLL_EVERY !== 0) continue;
+    const v = rollAt(k);
+    if (v && z > v.a - ROLL_FADE[0] - margin && z < v.b + ROLL_FADE[1] + margin) return v;
+  }
+  return null;
+}
+/** Each long view whose lookout `s` lies in [s0, s1), in order. */
+export function trailRollVistas(s0, s1, out = []) {
+  for (let k = Math.max(ROLL_FIRST, Math.ceil((s0 - 40) / PLACE_PERIOD)); k * PLACE_PERIOD - 40 < s1; k++) {
+    if ((k - ROLL_FIRST) % ROLL_EVERY !== 0) continue;
+    const v = rollAt(k);
+    if (v && v.s >= s0 && v.s < s1) out.push(v);
+  }
+  return out;
+}
+/** How far a long view's corridor reaches either side of the line at z (m): the face's width, widening to the land's past the foot. */
+function rollWidth(v, z) {
+  return ROLL_FACE + (ROLL_WIDE - ROLL_FACE) * smoothstep(v.foot - 20, v.foot + 150, z);
+}
+/** 0..1 how much forest a long view leaves at (x, z) (vistaOpen multiplies it in). */
+function rollOpen(x, z) {
+  const v = rollNear(z);
+  if (!v) return 1;
+  const along = smoothstep(v.a - ROLL_FADE[0], v.a, z) * (1 - smoothstep(v.b, v.b + ROLL_FADE[1], z));
+  if (along <= 0) return 1;
+  const edge = rollWidth(v, z) + ROLL_WOBBLE * noise(x / 67, z / 67 + 9.1);
+  return 1 - along * (1 - smoothstep(edge, edge + ROLL_EDGE, Math.abs(x - sweepLine(z))));
+}
+/** 0..1 how much (x, z) is in a long view, for the haze (env.js): from the crest to the corridor's far end, inside it. */
+export function rollView(x, z) {
+  const v = rollNear(z);
+  if (!v) return 0;
+  const along = smoothstep(v.s - 70, v.s - 20, z) * (1 - smoothstep(v.b - 120, v.b, z));
+  const w = rollWidth(v, z);
+  return along > 0 ? along * (1 - smoothstep(w + 10, w + 90, Math.abs(x - sweepLine(z)))) : 0;
+}
+/**
+ * 0..1 how far out the ground is drawn with the camera at z (terrain.js: 520 m at 0, its far view at 1). It grows over the climb
+ * to the crest, before the haze thins (rollView), and shrinks only once the haze is back: the end of the ground stays in the haze.
+ * (Grown a few tiles at a time: the terrain builds one a frame.)
+ */
+export function rollFar(z) {
+  const v = rollNear(z, 300);
+  if (!v) return 0;
+  return smoothstep(v.s - 260, v.s - 60, z) * (1 - smoothstep(v.b + 20, v.b + 220, z));
 }

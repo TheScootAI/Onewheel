@@ -6,13 +6,14 @@
 
 import * as THREE from 'three';
 import { hillView, lakeOpen, relief, groundHeight, openness } from './land.js';
-import { vistaView } from './vistaplan.js';
+import { vistaView, rollView } from './vistaplan.js';
 import { damp, smoothstep } from '../util.js';
 import { TIME } from '../timeofday.js';
 
 const HAZE_LIFT = 0.42; // how much of the haze is left behind at the top of a mountain
 const LAKE_LIFT = 0.36; // ... and beside a great lake: open water is what there is to see there, 150 m and more of it
 const VISTA_LIFT = 0.55; // ... and up on a vista (vistaplan.js): the trail in the valley below is 200 to 500 m off (docs/features/vista.md)
+const ROLL_LIFT = 0.8; // ... and in a long view (vistaplan.js rollView): the trail is seen out to a kilometre and more, the ground drawn to 1150 m (docs/features/vista.md, "Long views")
 const HILL_LIFT = HAZE_LIFT; // ... and out on a grand hill (land.js hillView), as on a mountain top: its face is 250 m long, and the haze had all but hidden its far end
 
 export const glv = (v) => `vec3(${v.x.toFixed(5)}, ${v.y.toFixed(5)}, ${v.z.toFixed(5)})`;
@@ -65,6 +66,8 @@ export const shared = {
   uRiderDir: { value: new THREE.Vector3(0, 0, 1) },
   // where the main camera is, for shaders that run in the shadow pass (where cameraPosition is the light's)
   uEye: { value: new THREE.Vector3() },
+  // 0..1 how far into a long view the camera is (vistaplan.js rollView, eased like the haze): the terrain widens the far tread by it
+  uFar: { value: 0 },
 };
 
 export const NOISE_GLSL = /* glsl */ `
@@ -575,8 +578,10 @@ export class Environment {
     // something to see from the top. Not by much: trees are only drawn out to q.treeRange,
     // and haze is what hides where they stop.
     const high = smoothstep(4, 40, relief(camera.position.x, camera.position.z));
-    const haze = this.fogDensity * (1 - Math.max(HAZE_LIFT * high, LAKE_LIFT * lakeOpen(camera.position.x, camera.position.z), HILL_LIFT * hillView(camera.position.x, camera.position.z), VISTA_LIFT * vistaView(camera.position.x, camera.position.z)));
+    const roll = rollView(camera.position.x, camera.position.z);
+    const haze = this.fogDensity * (1 - Math.max(HAZE_LIFT * high, LAKE_LIFT * lakeOpen(camera.position.x, camera.position.z), HILL_LIFT * hillView(camera.position.x, camera.position.z), VISTA_LIFT * vistaView(camera.position.x, camera.position.z), ROLL_LIFT * roll));
     this.scene.fog.density = snap ? haze : damp(this.scene.fog.density, haze, 1.5, dt);
+    shared.uFar.value = snap ? roll : damp(shared.uFar.value, roll, 1.5, dt);
     camera.getWorldDirection(this._f);
     this._f.y = 0;
     this._f.normalize();

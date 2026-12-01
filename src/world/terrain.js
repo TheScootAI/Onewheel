@@ -4,9 +4,9 @@
 
 import * as THREE from 'three';
 import { groundHeight, biome, openness, TRAIL_HALF_WIDTH } from './land.js';
-import { makeNoiseTexture, DAPPLE_DEEPEN, LOW_SUN } from './env.js';
+import { makeNoiseTexture, DAPPLE_DEEPEN, LOW_SUN, shared } from './env.js';
 import { burnAt } from './burnplan.js';
-import { vistaOpen } from './vistaplan.js';
+import { vistaOpen, rollFar } from './vistaplan.js';
 
 const N = 32; // segments per tile side
 const ROOT = 256;
@@ -14,6 +14,7 @@ const MIN = 16;
 // A tile of size S is split when the camera is closer than SPLIT[S] to it.
 const SPLIT = { 32: 30, 64: 70, 128: 160, 256: 330 };
 const VIEW = 520;
+const FAR_VIEW = 1150; // ... and in a long view (vistaplan.js rollFar), out to where the trail is still seen (docs/features/vista.md, "Long views")
 
 const _sample = { h: 0, d: 0, t: 0, s: 0, q: 0, b: 0 };
 
@@ -154,6 +155,7 @@ export function makeTerrainMaterial(textures, renderer, quality) {
   const mat = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 });
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.tNoise = { value: noiseTex };
+    shader.uniforms.uFar = shared.uFar;
     GROUND_LAYERS.forEach((layer, i) => {
       shader.uniforms[`tCol${i}`] = { value: textures[layer.name].col };
       shader.uniforms[`tNrm${i}`] = { value: textures[layer.name].nrm };
@@ -170,6 +172,7 @@ export function makeTerrainMaterial(textures, renderer, quality) {
         '#include <common>',
         /* glsl */ `#include <common>
 uniform sampler2D tNoise;
+uniform float uFar; // 0..1 how far into a long view the camera is (env.js shared.uFar, vistaplan.js rollView)
 ${layers.map((l) => `uniform sampler2D tCol${l.i};\nuniform sampler2D tNrm${l.i};`).join('\n')}
 varying vec4 vLand; // x: how far from the tread; y: openness; z: biome; w: x signed across the plain trail
 varying vec4 vBerm; // x, y: a berm (below); z: how burnt the land is (world/burnplan.js; ruts.js too); w: a vista's open valley (vistaplan.js)
@@ -205,7 +208,11 @@ vec4 owHeightBlend(vec4 w, vec4 h) {
     // a vista's valley (world/vistaplan.js): far off, the tread's worn verge reads as part of it, so it holds its width in pixels
     // a little longer (1.6 m is 2 px at 300 m on the phone held sideways); nothing changes within 150 m
     float owVista = vBerm.w;
-    if (owVista > 0.0) edge += owVista * 0.9 * smoothstep(150.0, 450.0, distance(vWPos, cameraPosition));
+    // and in a long view on out to a kilometre and more, where it widens with distance (3 m either side at 1 km: about 2 px)
+    if (owVista > 0.0) {
+      float owFar = distance(vWPos, cameraPosition);
+      edge += owVista * (0.9 * smoothstep(150.0, 450.0, owFar) + uFar * min(2.2, 0.0026 * max(owFar - 400.0, 0.0)));
+    }
     float tread = 1.0 - smoothstep(edge - 0.16, edge + 0.2, td);
     // a berm (x: 0..1 up its wall, 1..2 down its back; y: its height here) is packed dirt
     // like the tread, a shade darker, with a pale worn lip along its crest
@@ -288,7 +295,7 @@ vec4 owHeightBlend(vec4 w, vec4 h) {
       .replace('#include <normal_fragment_maps>', `normal = normalize(mat3(viewMatrix) * owGroundN);`);
   };
   if (quality.parallax) mat.defines = { ...mat.defines, OW_PARALLAX: '' };
-  mat.customProgramCacheKey = () => 'ow-terrain5' + (quality.parallax ? '-p' : '');
+  mat.customProgramCacheKey = () => 'ow-terrain6' + (quality.parallax ? '-p' : '');
   return mat;
 }
 
@@ -318,6 +325,7 @@ class Tile {
 export class Terrain {
   constructor(scene, material) {
     this.material = material;
+    this.view = VIEW; // m out to which the ground is drawn: VIEW, or more in a long view (update)
     this.group = new THREE.Group();
     this.group.name = 'terrain';
     scene.add(this.group);
@@ -335,7 +343,7 @@ export class Terrain {
     const dx = Math.max(x - cx, 0, cx - (x + size));
     const dz = Math.max(z - cz, 0, cz - (z + size));
     const dist = Math.hypot(dx, dz);
-    if (dist > VIEW) return;
+    if (dist > this.view) return;
     if (size > MIN && dist < SPLIT[size]) {
       const h = size / 2;
       this._collect(x, z, h, cx, cz, out);
@@ -378,11 +386,13 @@ export class Terrain {
     if (Math.hypot(camX - this.lastX, camZ - this.lastZ) > 3 || sync) {
       this.lastX = camX;
       this.lastZ = camZ;
+      // a long view draws the ground further out, grown and shrunk with the camera's z (vistaplan.js rollFar: the end of the ground stays in the haze)
+      const view = (this.view = VIEW + (FAR_VIEW - VIEW) * rollFar(camZ));
       const list = [];
-      const r0x = Math.floor((camX - VIEW) / ROOT);
-      const r1x = Math.floor((camX + VIEW) / ROOT);
-      const r0z = Math.floor((camZ - VIEW) / ROOT);
-      const r1z = Math.floor((camZ + VIEW) / ROOT);
+      const r0x = Math.floor((camX - view) / ROOT);
+      const r1x = Math.floor((camX + view) / ROOT);
+      const r0z = Math.floor((camZ - view) / ROOT);
+      const r1z = Math.floor((camZ + view) / ROOT);
       for (let rz = r0z; rz <= r1z; rz++) for (let rx = r0x; rx <= r1x; rx++) this._collect(rx * ROOT, rz * ROOT, ROOT, camX, camZ, list);
       this.wanted = [];
       this.pending = [];
