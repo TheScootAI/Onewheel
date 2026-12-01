@@ -70,3 +70,4 @@ only draws the ones within 170 m.
   The friends riding ahead and low boughs can also hide it. `PANEL_W/H`, `CENTRE`, `BROWN` and
   `SIGN_OFFSET` are the knobs.
 - Cost (draw calls, triangles, microseconds; software GL): `docs/measurements.md`, "Warning signs and tutorial signs".
+- **LONG BRIDGE** (2026-12-01): before each long bridge's deck, 30 m of trail before it (land.js `trailBridgeSigns`, `kind: 'bridge'`), painted in the LAST cell of the third row (`BRIDGE_COL` 6) so the slow areas' row can grow from the left: a trestle over water, LONG over BRIDGE, STAY ON THE DECK, THUMP THUMP THUMP. `docs/features/long-bridges.md`.

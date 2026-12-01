@@ -97,6 +97,16 @@ GitHub Pages (from "Publishing targets"): `.github/workflows/pages.yml` builds a
   on an iPhone right after a deploy that had succeeded) gets "did not download" and a Try
   again button instead: the Pages-settings advice was wrong for that case.
 
+## Stale builds (the long version that was in CLAUDE.md)
+
+- **Stale builds.** Output file names are stable (`assets/app.js`), and GitHub Pages lets a
+  browser reuse a file for ten minutes, so after a deploy the owner kept getting the old
+  game. `vite.config.js` appends `?v=<hash of the bundle>` to the entry script, and the
+  title screen shows `build <short commit>` (`__BUILD__`). Commit before building, quote
+  that id when you hand over a link, and ask for it when the owner reports that a change
+  "is not there". Other assets keep plain names: without the service worker a
+  regenerated texture can be stale for up to ten minutes (the worker revalidates misses).
+
 ## The service worker (the short version that was in CLAUDE.md)
 
 - **The service worker keeps the files on the phone** (`public/sw.js`, registered by

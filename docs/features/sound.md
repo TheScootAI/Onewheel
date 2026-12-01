@@ -37,6 +37,7 @@ The full text, moved verbatim from CLAUDE.md ("How the owner works"). The owner'
 ## Bridge planks
 
 - **Bridge planks** (the owner: "a sound effect for going over bridges that sounds like going over wood planks. Thump Thump Thump Thump Thump real fast"): `Sound._planks()` in `audio.js`: one synthesised thump (band-passed noise knock + falling sine) per plank joint, `PLANK_PITCH` 0.42 m, so about 14 a second at 13 mph; only while grounded on a deck (`onDeck(x, z)` in `land.js`: the deck proper, not the ramps), at most 3 per frame. A bridge deck is about 6.8 m long, so about a second of it. The owner heard it and said "make the noise when going over the wooden bridge louder, hardly heard it over the motor": volume now `0.28 + 0.028 v` (0.28 to 0.60; first 0.05 to 0.13, then doubled twice: 'double the loudness of going off a bridge') and a slightly longer ring; still unmeasured against the mix; `soundlevel.cjs` does not play it.
+- **Long bridges** (2026-12-01; the owner: "is there a really long bridge to go over?  Because that sound is so satisfying!!!!"): `docs/features/long-bridges.md`. The ordinary river decks are still about 6.8 m; a long bridge's is 199 to 240 m of trail, so 20 to 45 s of thumps (12 a second at 5 m/s, 31 at 13 m/s). `_planks` is unchanged: `onDeck` is true along the whole deck (tested), nothing else was needed. Not heard here.
 
 ## Pushback beep and haptic buzz
 

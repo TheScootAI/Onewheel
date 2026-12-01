@@ -97,7 +97,8 @@ test('rivers cross the trail under a bridge that is flush with the tread (a stre
   for (const br of BRIDGES) {
     const p = br.place;
     const len = br.sB - br.sA;
-    assert.ok(p.type === 'river' ? len > 10 && len < 26 : len > 2.5 && len < 8, `${p.type} bridge of ${len.toFixed(1)} m`);
+    // (a long bridge's river is far wider: tests/longbridge.test.mjs)
+    assert.ok(p.long ? len > 150 && len < 260 : p.type === 'river' ? len > 10 && len < 26 : len > 2.5 && len < 8, `${p.type} bridge of ${len.toFixed(1)} m`);
     let wet = 0;
     for (let s = br.sA - 4; s <= br.sB + 4; s += 0.1) {
       const dx = trailDX(s);

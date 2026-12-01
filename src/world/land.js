@@ -784,6 +784,55 @@ function pumpAt(z) {
   return p && z < p.b ? p : null;
 }
 
+// --- Long bridges ---------------------------------------------------------------------------
+// The owner: "is there a really long bridge to go over?  Because that sound is so satisfying!!!!"
+// Every LB_EVERY-th slot from LB_FIRST (a river's: z 18.7, 31.2, 43.7 km ...) the river is a broad
+// one, 2 * w across where the trail meets it, and the trail crosses on a timber deck 190 to 240 m
+// of trail long. (Earlier rivers each have a short steep drop, a brush run or a rut section close
+// by, which a long bridge would push away, and the owner asked for the steep drops to stay.) It is
+// a river place like any other (makePlace: no jitter, a wide `flat`, so everything that keeps clear
+// of a place's level tread keeps clear of it) and its bridge is found the same way (bridgeOf). Near
+// it the trail's short wiggles are ironed out, as on a mountain's line: only the long sweeps are
+// left. Away from the trail the river narrows to an ordinary one (waterAt), so its water is one
+// sheet near the crossing (water.js), not a hundred cells. Details: docs/features/long-bridges.md.
+export const LB_FIRST = 36;
+export const LB_EVERY = 24;
+const isLongBridgeSlot = (k) => k >= LB_FIRST && (k - LB_FIRST) % LB_EVERY === 0; // (k = 0 mod 6: a river's slot)
+const LB_W = [80, 108]; // half width of the river where the trail crosses (m of z)
+const LB_BANK = 16; // m of level tread beyond the water at each end
+const LB_RAMP = 90; // ...then the tread eases back to the lie of the land over this
+const LB_EASE = 60; // m of z over which the wiggles come back, beyond the level tread
+const LB_DROP = 1.6; // the water lies this far below the deck
+export const LB_WIDE = 40; // the river is its full width out to this far beyond where the trail strays over it (m of x) ...
+export const LB_TAPER = 200; // ... and narrows to an ordinary river's LB_NARROW over this
+const LB_NARROW = 6;
+const longRivers = new Map();
+function longRiver(k) {
+  let r = longRivers.get(k);
+  if (!r) {
+    const rng = makeRng(hash2i(k, 5167, SEED));
+    const w = LB_W[0] + rng() * (LB_W[1] - LB_W[0]);
+    r = { k, s0: k * PLACE_PERIOD, w, amp: 2 + rng() * 2, wave: 90 + rng() * 30, line: [w + LB_BANK, w + LB_BANK + LB_EASE] };
+    longRivers.set(k, r);
+  }
+  return r;
+}
+function longRiverAt(z) {
+  const k = Math.round(z / PLACE_PERIOD);
+  if (!isLongBridgeSlot(k)) return null;
+  const r = longRiver(k);
+  return Math.abs(z - r.s0) < r.line[1] ? r : null;
+}
+let _ldx = 0;
+/** The trail at a long bridge: the wander without its wiggles near the river; returns x and leaves dx/dz in _ldx. */
+function lbTrail(r, z) {
+  const v = Math.abs(z - r.s0);
+  const w1 = 1 - ease(r.line[0], r.line[1], v);
+  const wig = wiggleX(z);
+  _ldx = sweepDX(z) + w1 * wiggleDX(z) - easeD(r.line[0], r.line[1], v) * (z < r.s0 ? -1 : 1) * wig;
+  return sweepX(z) + w1 * wig;
+}
+
 export function trailX(z) {
   const m = mountainAt(z);
   if (m) return mtnTrailX(m, z);
@@ -791,6 +840,8 @@ export function trailX(z) {
   if (p) return pumpTrail(p, z);
   const g = greatLakeAt(z);
   if (g) return glTrail(g, z);
+  const lb = longRiverAt(z);
+  if (lb) return lbTrail(lb, z);
   const hl = hillLineAt(z); // a grand hill's straight line
   return hl ? hillX(hl, z) : wanderX(z);
 }
@@ -804,8 +855,13 @@ export function trailDX(z) {
   }
   const g = greatLakeAt(z);
   if (!g) {
-    const hl = hillLineAt(z);
-    return hl ? hillDX(hl, z) : wanderDX(z);
+    const lb = longRiverAt(z);
+    if (!lb) {
+      const hl = hillLineAt(z);
+      return hl ? hillDX(hl, z) : wanderDX(z);
+    }
+    lbTrail(lb, z);
+    return _ldx;
   }
   glTrail(g, z);
   return _gdx;
@@ -968,7 +1024,7 @@ function makePlace(k) {
   const rng = makeRng(hash2i(k, 4517, SEED));
   const type = isGreatLakeSlot(k) ? 'greatlake' : PLACE_ORDER[(k - 1) % PLACE_ORDER.length]; // (a great lake takes a meadow's slot)
   const jitter = (rng() - 0.5) * 60;
-  const s0 = k * PLACE_PERIOD + (type === 'mountain' || type === 'greatlake' ? 0 : jitter); // a mountain fills its slot: no room to shift
+  const s0 = k * PLACE_PERIOD + (type === 'mountain' || type === 'greatlake' || isLongBridgeSlot(k) ? 0 : jitter); // a mountain fills its slot: no room to shift (nor a long bridge's river)
   const p = { k, type, s0, side: rng() < 0.5 ? -1 : 1, level: smoothBase(s0), seed: rng() * 100 };
   if (type === 'mountain') {
     const m = mountain(k);
@@ -1035,6 +1091,25 @@ function makePlace(k) {
     p.half = p.flat[0];
     p.water = p.level - (river ? 1.3 : FORD_LOW); // at the crossing; further off it follows the lie of the land (a stream is forded: slowplan.js fordOf)
     p.depth = river ? 1.4 : 0.45;
+    if (river && isLongBridgeSlot(k)) {
+      // a long bridge's broad river (see "Long bridges"), with a long level run either side
+      const r = longRiver(k);
+      p.long = true;
+      p.w = r.w;
+      p.wn = LB_NARROW; // (its width away from the crossing)
+      p.amp = r.amp;
+      p.wave = r.wave;
+      p.flat = [r.w + LB_BANK, LB_RAMP];
+      p.half = p.flat[0];
+      const e = p.flat[0] + LB_RAMP;
+      p.level = (smoothBase(s0 - e) + smoothBase(s0 + e)) / 2; // (the land at the two ends of the ramps, evened: neither ramp is steep)
+      p.water = p.level - LB_DROP;
+      p.depth = 1.5;
+      // how far the trail strays across from x0 while over the water: the river is wide and level out to here (and LB_WIDE beyond)
+      let xr = 0;
+      for (let s = s0 - p.half; s <= s0 + p.half; s += 2) xr = Math.max(xr, Math.abs(trailX(s) - p.x0));
+      p.xr = xr;
+    }
   } else if (type === 'cabin') {
     // A log cabin in a clearing, set back from the trail and facing it, on a levelled pad.
     const dx = trailDX(s0);
@@ -1149,7 +1224,8 @@ export function waterAt(x, z, out) {
   }
   // stream or river
   const zc = p.s0 + p.amp * Math.sin((x - p.x0) / p.wave);
-  let sd = Math.abs(z - zc) - p.w;
+  // (a long bridge's river is broad where the trail crosses and narrows away from it)
+  let sd = Math.abs(z - zc) - (p.long ? p.wn + (p.w - p.wn) * (1 - smoothstep(p.xr + LB_WIDE, p.xr + LB_WIDE + LB_TAPER, Math.abs(x - p.x0))) : p.w);
   if (p.type === 'stream' && sd < WATER_REACH + 30) {
     // a ford (slowplan.js): where the trail crosses, the stream spreads out into a shallow riffle along it
     const f = fordOf(p);
@@ -1166,7 +1242,7 @@ export function waterAt(x, z, out) {
   if (out) {
     // level where the trail crosses, then following the big shapes of the land so the
     // water is never left in a trench or up on a dyke a long way from the trail
-    const far = smoothstep(30, 110, Math.abs(x - p.x0));
+    const far = smoothstep(30 + (p.xr || 0), 110 + (p.xr || 0), Math.abs(x - p.x0)); // (level all the way under a long bridge)
     out.level = p.water + (far > 0 ? (bigHills(x, zc) - bigHills(p.x0, p.s0)) * far : 0);
     out.depth = p.depth;
   }
@@ -1196,7 +1272,8 @@ function bridgeOf(p) {
       let a = Infinity;
       let b = -Infinity;
       // the water crosses at an angle, so look across the whole width of the deck
-      for (let s = p.s0 - 60; s <= p.s0 + 60; s += 0.25) {
+      const R = p.long ? p.half + 20 : 60;
+      for (let s = p.s0 - R; s <= p.s0 + R; s += 0.25) {
         const dx = trailDX(s);
         const inv = 1 / Math.sqrt(1 + dx * dx);
         for (let d = -BRIDGE_HALF_WIDTH; d <= BRIDGE_HALF_WIDTH; d += BRIDGE_HALF_WIDTH / 2) {
@@ -1206,15 +1283,69 @@ function bridgeOf(p) {
           }
         }
       }
-      if (b > a) p.bridge = { place: p, sA: a - 0.5, sB: b + 0.5 };
+      if (b > a) p.bridge = { place: p, sA: a - 0.5, sB: b + 0.5, long: !!p.long };
     }
   }
   return p.bridge;
 }
-/** Each bridge whose place lies in [s0, s1): { place, sA, sB } (trail parameters of its two ends). */
+/** Each bridge whose place lies in [s0, s1): { place, sA, sB } (trail parameters of its two ends; `long`: a long bridge's). */
 export function trailBridges(s0, s1, out = []) {
   for (const p of trailPlaces(s0, s1)) if (bridgeOf(p)) out.push(p.bridge);
   return out;
+}
+/**
+ * Each long bridge (see "Long bridges") whose place lies in [s0, s1), from the place record alone
+ * (no ground sampled: checkpoints.js, where.mjs): { kind: 'longbridge', k, s0, a, b (trail
+ * parameters about where the deck begins and ends), w, place }. trailBridges has its exact ends.
+ */
+export function trailLongBridges(s0, s1, out = []) {
+  for (const p of trailPlaces(s0, s1)) if (p.long) out.push(p.lb || (p.lb = { kind: 'longbridge', k: p.k, s0: p.s0, a: p.s0 - p.w - 3, b: p.s0 + p.w + 3, w: p.w, place: p }));
+  return out;
+}
+/** The long bridge whose deck runs past trail parameter s (with `pad` m of it either end), or null: { place, sA, sB, long }. */
+export function longDeckNear(s, pad = 0) {
+  const p = placeNear(s);
+  if (!p || !p.long) return null;
+  const br = bridgeOf(p);
+  return br && s > br.sA - pad && s < br.sB + pad ? br : null;
+}
+// The LONG BRIDGE sign (signs.js): LB_SIGN_LEAD m of trail before the deck, on a side of its own
+// seed; its post is solid (signCollide) like the other signs'.
+export const LB_SIGN_LEAD = 30;
+function bridgeSign(p) {
+  const br = bridgeOf(p); // (null while it is being found: then nothing is kept)
+  if (!br) return null;
+  if (p.lbSign === undefined) {
+    p.lbSign = null;
+    const side0 = hash2i(p.k, 3307, SEED) & 1 ? 1 : -1;
+    for (const side of [side0, -side0]) {
+      for (const slide of [0, -3, 3, -6, 6]) {
+        const g = signSpot({ s0: br.sA, dir: null, severity: 'bridge' }, LB_SIGN_LEAD + slide, side * SIGN_OFFSET);
+        if (!g) continue;
+        g.kind = 'bridge';
+        g.bridge = br;
+        p.lbSign = g;
+        return g;
+      }
+    }
+  }
+  return p.lbSign;
+}
+/** The LONG BRIDGE signs standing at trail parameters in [s0, s1), in order. */
+export function trailBridgeSigns(s0, s1, out = []) {
+  for (const p of trailPlaces(s0 - PLACE_PERIOD / 2, s1 + PLACE_PERIOD / 2)) {
+    const g = p.long ? bridgeSign(p) : null;
+    if (g && g.s >= s0 && g.s < s1) out.push(g);
+  }
+  return out;
+}
+/** The LONG BRIDGE sign standing within a few metres of world z, or null (for signDistance / signCollide). */
+function bridgeSignNear(z) {
+  const k = Math.round((z + LB_SIGN_LEAD) / PLACE_PERIOD);
+  if (!isLongBridgeSlot(k)) return null;
+  const p = placeAt(k);
+  const g = p && p.long ? bridgeSign(p) : null;
+  return g && Math.abs(g.z - z) < 8 ? g : null;
 }
 const _snt = { s: 0, d: 0 };
 const _srf = { h: 0, s: 0, d: 0, t: 0, q: 0, b: 0, r: 0, g: 0, rh: 0, ra: 0, deck: null, under: 0 }; // surfaceHeight's own (_snt is written by sign placement, which groundHeight can set off the first time it reaches a landmark)
@@ -3069,6 +3200,8 @@ export function signDistance(x, z) {
   if (hill) best = Math.min(best, Math.hypot(hill.x - x, hill.z - z));
   const slow = slowSignNear(z);
   if (slow) best = Math.min(best, Math.hypot(slow.x - x, slow.z - z));
+  const lb = bridgeSignNear(z);
+  if (lb) best = Math.min(best, Math.hypot(lb.x - x, lb.z - z));
   const c0 = Math.max(0, Math.floor((z - 4) / SIGN_CHUNK));
   for (let c = c0; c * SIGN_CHUNK < z + 4 + SIGN_BACK; c++) {
     for (const g of signChunk(c).signs) {
@@ -3085,7 +3218,7 @@ export function signCollide(x, z, radius, out) {
   if (tutorial === null) tutorialSigns();
   const pz = pumpNear(z);
   const steep = steepSignNear(z);
-  for (const post of [pz && pumpSign(pz), steep, longSignNear(z), hillSignNear(z), slowSignNear(z)]) {
+  for (const post of [pz && pumpSign(pz), steep, longSignNear(z), hillSignNear(z), slowSignNear(z), bridgeSignNear(z)]) {
     if (!post) continue;
     const ex = x - post.x;
     const ez = z - post.z;
