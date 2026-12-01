@@ -20,10 +20,11 @@ to ride off.
   switch. Each berm's seed picks an end (`JUMP_REVERSE` 1/3 the entry); if that end has no room the
   other is tried; a berm has one jump at most.
 - **How many.** Every berm with room for one gets one. In z 0 to 31200 (43.4 km of trail; measured
-  2026-12-01 with `node tools/where.mjs bermjump`): **31** of the 155 berms (one in five; pump
-  tracks' and Sidewinders' berms never have one, so one in three of the other 96), **20 at the
-  exit and 11 at the entry**, 19 to 3986 m of trail parameter apart (mean 1019). The first: s 456
-  (entry), 562 (entry), 698 (exit), 3409, 3961, 5467, 6028, 8013, 8045 (entry), ...
+  2026-12-01 with `node tools/where.mjs bermjump`, after the long splits): **29** of the 149 berms
+  (one in five; pump tracks' and Sidewinders' berms never have one, so about one in three of the
+  rest), **18 at the exit and 11 at the entry**, 19 to 3648 m of trail parameter apart (mean 1091).
+  The first: s 456 (entry), 562 (entry), 698 (exit), 3409, 3961, 4972 (entry), 5467, 6028, 8013,
+  8045 (entry), ... (Before the long splits came in: 31, 20 and 11; the ride figures below are from then.)
 - **Size.** `JUMP_H` 0.7 to 0.95 m above the tread (seeded), the ramp `H (u / L)^1.6` over
   `L = 1.6 H / LIP_SLOPE` (4.1 to 5.6 m of trail), so every lip leaves at `LIP_SLOPE` 0.27 (15
   degrees); the far side falls over `JUMP_BACK` 3.2 m (a smoothstep, 0.33 to 0.45 at its steepest)
@@ -68,12 +69,13 @@ preferred end, then the other. The ramp's foot is where that end's wall has died
 a bridge, a landmark, a skills feature or anybody's spot: berm tables, curvature, `landLie`,
 `treadFree`, water and cabins only. `chunkAt` throws if anything asks for a jump while a chunk is
 being laid out. The others keep off by reading the jumps: `skillplan.js` (no timber within 8 m of the
-ramp and boulder, no skills sign on the line), `passersby.js` (no post within 30 m, nobody steps onto the
+ramp and boulder; a skills sign slides off the line, `makeSign`), `passersby.js` (no post within 30 m, nobody steps onto the
 dirt line), `fauna.js` `blocked` and `forest.js` / `groundcover.js` through `dirtDistance` (0 on
 the dirt line: no trees, grass, props or animals).
 
-What moved (z 0 to 31200): skills features 23 to 20 (a seesaw, a drop and a log could not keep off
-the jumps; kinds 5 / 4 / 5 / 3 / 3; the longest stretch without one 4.4 to 4.8 km: `tests/skills.test.mjs` bounds loosened to match), rocks and roots 416 to 431 (kicker ramps removed beside the
+What moved (z 0 to 31200, after the long splits): skills features 24 to 21 (a drop, a seesaw and
+a log stood beside a ramp; kinds 6 / 3 / 5 / 4 / 3; `tests/skills.test.mjs` takes 19 and more and
+a longest stretch without one under 4.9 km), rocks and roots 416 to 431 (measured before the splits) (kicker ramps removed beside the
 jumps left room for more), the warning signs, berms, steeps, ruts, brush runs, slow areas and
 landmark sites unchanged (two power lines' recorded heights moved a few decimetres: the kickers
 under their crossings went).

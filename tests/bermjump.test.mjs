@@ -12,7 +12,7 @@ import {
   dirtDistance, groundHeight, landmarkDistance, nearestTrail, signDistance, surfaceHeight, trailBerms, trailLength, trailObstacles, trailDrops, treadPlain, waterAt, cabinDistance,
 } from '../src/world/land.js';
 import {
-  trailBermJumps, bermJumpNear, jumpGround, jumpPoint, jumpShapes, jumpAlong, jumpAcross, JUMP_C, JUMP_H, JUMP_IN, JUMP_START, JUMP_LAND, JUMP_BACK, LIP_SLOPE, BOULDER_AT, BOULDER_L,
+  trailBermJumps, bermJumpNear, jumpGround, jumpDirtDistance, jumpPoint, jumpShapes, jumpAlong, jumpAcross, JUMP_C, JUMP_H, JUMP_IN, JUMP_START, JUMP_LAND, JUMP_BACK, LIP_SLOPE, BOULDER_AT, BOULDER_L,
 } from '../src/world/bermjumps.js';
 import { trailSkills, skillSigns } from '../src/world/skillplan.js';
 import { postsBetween } from '../src/world/passersby.js';
@@ -223,7 +223,10 @@ test('the landing is clear: no rock, root, ledge, kicker, sign, skills feature, 
     const r0 = Math.min(j.foot, j.back);
     const r1 = Math.max(j.foot, j.back);
     for (const f of trailSkills(lo - 300, hi + 300)) assert.ok(f.s + f.L / 2 < r0 - 2 || f.s - f.L / 2 > r1 + 2, `${name(j)}: a ${f.kind} at s ${f.s.toFixed(0)}`);
-    for (const g of skillSigns(lo - 300, hi + 300)) assert.ok(g.s < lo - 2 || g.s > hi + 2, `${name(j)}: a skills sign`);
+    for (const g of skillSigns(lo - 300, hi + 300)) {
+      const nt = nearestTrail(g.x, g.z, {});
+      assert.ok(jumpDirtDistance(nt.s, nt.d) > 0.5, `${name(j)}: a skills sign on its line`);
+    }
     for (const p of postsBetween(lo - 60, hi + 60)) assert.ok(p.s < lo - 20 || p.s > hi + 20, `${name(j)}: a ${p.kind} stands at s ${p.s.toFixed(0)}`);
     for (const a of faunaBetween(lo - 20, hi + 20, 1)) {
       if (a.species === 'hawk' || a.x === undefined) continue;

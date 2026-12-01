@@ -136,3 +136,5 @@ fast, and the rung is remembered per preset. The readout shows the rung (`high -
   paler than the forest floor): a pale dirt ribbon with a darker shoulder (`terrain.js`), grass 0.4 m
   clear of the edge (`groundcover.js`), the camera high enough to see it (`camera.js` `rise`).
   Check the four-place phone-preset screenshot before changing ground colours.
+
+(The main branch wording, 2026-12-01:) Check the phone-preset screenshot before changing ground colours.

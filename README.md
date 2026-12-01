@@ -181,7 +181,7 @@ of the bend, up to 1.21 m high, standing from before the bend begins until the t
 again after it, so you can carve it from entry to exit. Ride up it. The wall carries part of the turn, so you hold a line
 and a speed there that the flat tread cannot, and if you drift wide it catches you.
 
-**Berm jumps.** At the end of some berms (31 in the first 43 km) a dirt ramp runs up onto a big mossy boulder on the outside of the bend: hold the wall's line out of the corner and it throws you 0.5 to 1.5 m up; stay on the tread and it is not there. About a third face the other way, for riding the corner back (`?start=bermjump`).
+**Berm jumps.** At the end of some berms (29 in the first 43 km) a dirt ramp runs up onto a big mossy boulder on the outside of the bend: hold the wall's line out of the corner and it throws you 0.5 to 1.5 m up; stay on the tread and it is not there. About a third face the other way, for riding the corner back (`?start=bermjump`).
 
 **Pump tracks.** After each mountain (the first about 1.9 km in) the trail runs through a pump
 track: a brown PUMP TRACK sign, then 180 to 200 m of rollers, a table-top and an S of berm turns.
@@ -208,14 +208,17 @@ but drift off it and the bushes grab the wheel and slow you hard; plough in deep
 15 mph and they take your legs ("Swallowed by the bushes"). Your friends ride through in single file
 and nobody comes the other way. The first is about 3.7 km in.
 
-**Slow areas.** Every couple of kilometres something you must slow down for, each behind a brown
-sign of its own saying 12 MPH MAX. Nothing in them slows you: go through faster than about 12 mph
-(over 14) and you are down, a full wipe-out that costs health by speed; you start again just before it.
-In Redwood pick 10 mph for them (13 just passes). A **boulder garden** (BOULDERS): 40 to 90 m where
+**Slow areas.** Every couple of kilometres something to pick your way through, each behind a brown
+sign of its own. Nothing in them slows you. Only a ford has a limit (its sign says 12 MPH MAX): go
+through faster than about 12 mph (over 14) and you are down, a full wipe-out that costs health by
+speed; you start again just before it. In Redwood pick 10 mph for fords (13 just passes). A **boulder garden** (BOULDERS): 40 to 90 m where
 boulders stand in and beside the tread in a slalom; one line about a metre wide always weaves
-through, and a boulder hit at speed is a fall too. A **trail split** (SPLIT): the tread
-forks round an island of ferns and grass into two paths half as wide, and joins again; pick a side
-(friends usually take the left, two of them one each). A **ford** (FORD): every stream is now
+through, and a boulder hit at speed is a fall too; both sides are walled with boulders closer
+together than a board can get between, so there is no cutting round. A **trail split** (SPLIT, BEAMS
+ON THE RIGHT): for 150 to 230 m the tread forks round an island of ferns and grass into two paths half
+as wide, and joins again; the right path carries raised timber balance beams with brick-red edges
+(0.5 m wide, 0.3 m up), the left is plain dirt, and each path has a boulder to steer round. No speed
+limit: ride either at whatever speed you can hold. Friends take the plain path, single file. A **ford** (FORD): every stream is now
 crossed on an unbroken line of flat stepping slabs, overlapping from bank to bank just above a riffle of
 wet gravel, so the wheel stays dry all the way across. Rivers keep their bridges.
 
@@ -293,7 +296,8 @@ They talk, in Onewheel lingo: a "Yard sale!" or "Snail bail!" when you come off,
 big air, "Nice bonk!", a warning when you are deep in pushback. Everybody yelps when they crash, and
 you get a "hup!" or a "woohoo!" of your own even riding solo. It stays sparse so the trail is still
 what you hear. Rootbeer has a catch phrase: "I am Rootbeer... Rootbeer Float. Get it?" (as your rider
-a few seconds after you get going and every six to ten minutes; as a friend when he first catches up).
+a few seconds after you get going and every six to ten minutes; as a friend when he first catches up). As your rider he also sings a made-up song about the rut
+once in each rut section.
 
 ## How it works
 

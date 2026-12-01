@@ -160,14 +160,14 @@ Code: `land.js` `trailLongSteeps` / `trailLongSigns` / `trailRutSections` / `rut
   follows it: it climbs its own wall at 5 to 11 degrees; this is the unavoidable overlap with a
   crossing: no wall size or angle separates them). Redwood at 10 mph changing lines every 1.5 s
   crosses the grooves 8 to 16 degrees across (median 12): now thrown in 34 of 34 sections in 65 km
-  (was 0), at 20 mph in 22 of 34 (was 5). Redwood holding a line: 0 at 10 and 20 mph. (A Redwood rider
+  (was 0), at 20 mph in 22 of 34 (was 5). Redwood holding a line: 0 at 10 and 20 mph (20 mph: 34 of 34 since 2026-12-01, below). (A Redwood rider
   who wants to pass a rut section picks a line and keeps it, or slows to 7 mph.)
 - **What that gives** (every crossable section, `tests/ruts.test.mjs`, a 12 cm ridge for the angles):
   7 mph at any angle up to 45 degrees: nothing; 10 mph at 20 degrees: rocked about 4 degrees,
   never thrown by the kick alone (it takes about 37 degrees; since 2026-11-30 from 8 mph a wheel
   that climbs a groove wall 10 degrees or more across is thrown anyway, see above); 12 mph at 25 degrees: thrown at every site; 20 mph at
   15 degrees: thrown at every site. Riding straight down the middle at 25 mph rocks the board in most
-  sections and throws nobody; weaving through at 25 mph throws 2 of 34 (10 of 34 since 2026-11-30), at 7 mph none. Redwood
+  sections and throws nobody (since 2026-12-01 it throws the rider in every section: "Over 15 mph in a groove" below); weaving through at 25 mph throws 2 of 34 (10 of 34 since 2026-11-30), at 7 mph none. Redwood
   (before 2026-11-30; see above for now): changing from one side of the tread to the other every 1.5 s
   threw nobody at 10 mph, 5 of 34 at 20 mph. A long steep's face held at
   4 m/s keeps the wheel in its groove; climbing out at 7 m/s (16 mph) with a steer of 0.7 throws the
@@ -192,3 +192,15 @@ Code: `land.js` `trailLongSteeps` / `trailLongSigns` / `trailRutSections` / `rut
 ## 10 mph is the limit before falling (2026-12-01)
 
 The owner, on learning that Redwood at 10 mph changing lines fell 34 of 34: "If that is the case than make 10mph be the limit before falling instead of 8mph?" `RUT_CROSS_V` is now 4.8 m/s (10.7 mph, just over 10 mph, which is Redwood's overshoot headroom). Redwood at 10 mph changing lines: at most 1 of 34 thrown; steering out of a long-steep rut at 4 m/s (9 mph) is safe; at 16 mph and up crossings still throw. A 45 degree line off a wall is flung across the grooves and lands hard (13% at 10 mph): not counted as a crossing. Tests: `ruts.test.mjs`, `longsteep.test.mjs`.
+
+## Over 15 mph in a groove is a fall (2026-12-01)
+
+The owner: "you should not be able to ride in a rut over 15mph.  You will wobble and hit the side and fall for sure." Until now a wheel left in its groove was held along it at any speed. `BoardSim._rutRide` (physics.js "Ruts", `RUT_RIDE_*`): while the wheel is in the ruts (`r` over 0.3) faster than `RUT_RIDE_V` (15 mph, 6.71 m/s), `rutRide` (0..1) fills at (0.5 + 0.25 per m/s over) per second, eased in over the first 0.4 m/s over (so a throttle hovering at 15 mph does not creep up on it); down in a groove (`g` at least `RUT_IN_G` 0.5 of `r`, the inner half of its width) at the full rate, bounced up onto a ridge or the spoil at half. Slower, or out of the ruts, it drains at 0.6/s. As it fills, the knock's wobble is re-armed once a rock (severity 0.6 * `rutRide`: 1 to 3 degrees, "just a little"), `sim.onRutWobble` rumbles (main.js) and the HUD says "Rut wobble: under 15 mph!"; at 1 the wheel hits the side: cause `rut`, `sim.rutGroove` true, the HUD "Rutted! Over 15 mph a groove throws you", the "Rutted!" toast, damage by speed. 15 mph and under, a groove is safe however long. Friends (`rutFalls` false) wobble but never fall; followers ride ruts at `V_RUT`. The crossing rules (`RUT_CROSS_*`, 10.7 mph) are unchanged.
+
+Measured (every groove that runs the whole length of a section in 65 km, 67 grooves; a rider steering along it, `tests/ruts.test.mjs`; the test's cruise control sags a little under its target in the groove, so the mean speed is given too): 6.5 m/s target (13.9 mph mean): none fall, no wobble; 6.9 (14.8 mean): none; 7.15 (15.3 mean): 19 of 67, after 2.4 to 4.5 s; 7.4 (15.9 mean): 67 of 67 after 1.6 to 2.7 s (median 1.7); 9 m/s (19.3 mean): 67 of 67 after 1.0 to 1.8 s (median 1.0); 11 m/s (23 mean): 67 of 67 after 0.7 to 1.3 s. Switch and 60 Hz give the same. A friend at 9 m/s: 0 of 67. Redwood holding a line through the 34 sections: 10 mph 0, 15 mph 0 (peak 15.2 mph), 20 mph 34 of 34. Respawned mid-section, Redwood 20 falls again up to 3 times in a section (59 falls over 34 sections) before it gets through: no respawn change was made.
+
+**Long steeps too** (their grooves are ruts): Redwood 13 (the default) peaks at 14.2 mph down the faces and never falls; **Redwood 15 overshoots to 16.1 mph on a 33 to 44 % face and falls in 10 of 11**; Redwood 20 falls in 11 of 11. Not changed here (it is the owner's rule; tightening Redwood's throttle on steep faces would fix the 15 mph case).
+
+Tests changed with it: `ruts.test.mjs` (new: riding IN a groove; 25 mph down the middle now throws in every section; Redwood 20 holding a line asserted), `longsteep.test.mjs` (coasting down a face is measured with `rutFalls` off, and with it on the ruts throw the rider in 33 of 33 runs), `jump.test.mjs` (the long ride's Redwood rider picks 10 mph for ruts as for slow areas), `berms.test.mjs` (`rutFalls` off: a run-up at 9 m/s crosses the end of a rut section).
+
+Not checked (no GPU, no phone): how the wobble reads at speed, the rumble on a real pad or phone.
