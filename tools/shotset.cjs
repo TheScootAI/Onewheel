@@ -64,7 +64,10 @@ async function startVite() {
   const port = await freePort();
   const bin = path.join(ROOT, 'node_modules/vite/bin/vite.js');
   if (!fs.existsSync(bin)) throw new Error('no node_modules/vite: run bash tools/wt-setup.sh');
-  const proc = spawn(process.execPath, [bin, '--port', String(port), '--strictPort', '--host', '127.0.0.1'], { cwd: ROOT, stdio: ['ignore', 'ignore', 'pipe'] });
+  // VITE_BYPASS_LOCK=1: start even when another Vite serves this checkout (two measuring jobs at once).
+  // They share node_modules/.vite: if one re-optimises dependencies the other's pages get 504s (docs/gotchas.md).
+  const lock = process.env.VITE_BYPASS_LOCK === '1' ? ['--bypass-lock'] : [];
+  const proc = spawn(process.execPath, [bin, '--port', String(port), '--strictPort', '--host', '127.0.0.1', ...lock], { cwd: ROOT, stdio: ['ignore', 'ignore', 'pipe'] });
   let err = '';
   proc.stderr.on('data', (d) => (err += d));
   const base = `http://127.0.0.1:${port}/`;
@@ -144,5 +147,5 @@ async function main() {
   }
 }
 
-module.exports = { viewUrl, viewScript };
+module.exports = { viewUrl, viewScript, startVite, ARGS };
 if (require.main === module) main().catch((e) => (console.error(e.message), process.exit(1)));

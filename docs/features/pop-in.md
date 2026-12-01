@@ -125,3 +125,26 @@ change outside it. A tree casts if its shadow can reach the disc where shadows a
 up-sun, so casters are capped at `quality.shadowCap` and thin away over its last 30% in the
 depth pass. Measure with `tools/popmeter.cjs`, day AND sunset, Low AND High. Details:
 `docs/features/pop-in.md`.
+
+## The rock, stump and log casters (2026-12-01, graphics pass)
+
+The ground cover's shadow casters (rocks, stumps, logs) now follow the same rule as the forest's: a
+second instanced mesh per layer holds only the cells whose props can throw a shadow into the disc of
+real shadows (`shadowPlan().fade[1]` round the camera, plus the cell, 2.5 m of prop height at the sun's
+slope, and `CULL_MOVE`); before, every one in view out to 140 m was drawn into the shadow map. The set
+changes beyond where its shadows could show, so it adds no pop. The forest is also thinned beyond 22 m
+from the trail (`forest.js` `THIN`). Popmeter, z 663 to 731, before (`ecddb61`) -> after:
+| run | before | after | after, `?thin=0` |
+| --- | --- | --- | --- |
+| High, sunset | 94 | 65 | |
+| High, day | 62 | 70 | 40 |
+| Low, sunset | 327 | 131 | |
+| Low, day | 108, 147 | 168, 148 | 28 |
+
+(changed pixels per metre ridden, `tools/popmeter.cjs`, z 663 to 731, 12 s.) **The meter's own spread is
+large**: the same baseline build measured 108 and 147 on Low by day, the difference one forest event at
+z 719.7 (a tree crossing the LOD band) of 4,600 px in one run and 10,500 in the other; with the trees
+unchanged (`?thin=0`) the after build measured 28 and 40. So High by day 62 -> 70 and Low by day are
+within that spread; at sunset, where the long shadows made most of the pop, both presets went down
+(High 94 -> 65: the forest stage 74 -> 46; Low 327 -> 131: shadow box 146 -> 101, forest 173 -> 22). No
+new kind of pop, and no stage but the forest's and the shadow box's moved.

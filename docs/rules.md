@@ -71,6 +71,17 @@ post passes on the multisampled target (only the scene itself renders with MSAA;
 reason. To measure, set `info.autoReset = false`, render, read, then render again with
 `renderer.shadowMap.autoUpdate = false` to split colour from shadow.
 
+**The graphics pass (2026-12-01)** measured fill as well (`tools/gpucost.cjs`: fragments per kind of
+surface by stencil, near and far of the shadow fade, and the post chain's buffers; the whole method and
+the before / after tables in `docs/features/graphics-pass.md`). On a phone the limit is pixels shaded,
+not triangles. What it found and keeps: foliage is the largest overdraw (leaves 1.1 fragments a pixel in
+the forest, cards 0.55 in a meadow), so foliage reads the shadow map once (`OW_FOLIAGE_SHADOW`); no
+full-size post pass but the grade (the bloom from a quarter size); nothing reads the shadow map past the
+shadow fade; and an `InstancedMesh` in the shadow pass draws every instance, so a caster set is picked
+by where its shadow can be seen (the forest's rule, now the rocks' too: they were 43% to 74% of the shadow
+pass). High at the phone views: estimated texture reads a pixel -32% to -41%, shadow triangles -18% to
+-43%, post draws 16 -> 12.
+
 ## Quick facts: the six rules that bite most
 
 - The six rules that bite most:
@@ -182,3 +193,19 @@ pins the order. History: `docs/rules.md`.
 **Plants never appear in a wave.** Each plant instance has a rank and its own draw range,
 so the ground fills in as you approach; a single shared range made
 them sprout a few metres ahead, which the owner called disappointing.
+
+## Prose moved from CLAUDE.md (2026-12-01, graphics pass; the lines as they were)
+
+(Decisions shortened in CLAUDE.md to make room for the graphics pass entry; the owner's quotes stayed there.)
+
+`tools/rider_kit.mjs`: Bolt (Mixamo X Bot, white shell, glowing visor), Ranger (campaign hat,
+red flannel, day pack), Pixie (Michelle recoloured; her own hair: "Pixie is just a clone of
+Michelle. She needs a different hair style", so a spiky violet pixie cut). No voices until
+dressed from a photo the owner sent ("Make a character called HowLau for him"): outfit, gear and
+build from the photo, the base's face; Blender-made top and gear (`tools/rider_howlau.mjs`;
+- **Rail guards are coloured per character** (the owner: "have the different riders have different coloured rail guards"): `GUARD_COLORS` (in `boardstyle.js`) / `setGuardColor(board, name)` (friends' boards; the player's goes through the Workshop style below).
+the board up on a workbench in the resting position"). A **Workshop** button (title screen header,
+also from pause) opens its own screen (`src/workshop.js`, state `'workshop'`; Back, Esc, P, Start or
+B return; Enter / Space do nothing there): its own scene, the ride neither stepped nor drawn, the
+board **tail down** on the bench. Rail guards **Rider** or one of 12 colours, bumpers one of the 12
+(black by default); `src/boardstyle.js`, saved in `tf-board`; friends keep theirs.

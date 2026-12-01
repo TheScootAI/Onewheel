@@ -1,20 +1,24 @@
 // Post-processing: multisampled HDR scene -> sun shafts -> gentle bloom -> grade
 // (vignette, split tone) + tone mapping + sRGB.
 //
-// Only the scene itself is rendered into the multisampled target. It is resolved once
-// and every later pass works on plain single-sample buffers, the light shafts at half
-// resolution, so the effects cost a fraction of the scene rather than several times it.
+// Only the scene itself is rendered into the multisampled target, and it is the only full-size
+// buffer written besides the screen: the sun shafts and the bloom work at half resolution and
+// less, and the grade (drawn to the screen) adds the scene, the shafts and the bloom together.
+// The phone's limit is pixels shaded per frame (fill rate), so every full-screen pass counts:
+// docs/features/graphics-pass.md has what this used to cost (an EffectComposer chain with a
+// full-size mix pass and the bloom blended back over a full-size buffer) and what it costs now.
 
 import * as THREE from 'three';
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
+import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { sunDir, NOISE_GLSL, glcs } from './world/env.js';
 import { TIME } from './timeofday.js';
 import { BLUR_CLEAR, BLUR_REACH } from './speedblur.js';
 
 const QUAD_VERT = /* glsl */ `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
+
+// The shafts' buffer is this many times smaller than the scene each way.
+const RAYS_DIV = 2;
 
 // Crepuscular rays: bright sky seen through the canopy is smeared away from the sun's
 // screen position, so shafts of light appear between the trunks when riding sunward.
@@ -56,88 +60,154 @@ const RAYS_FRAG = /* glsl */ `
     gl_FragColor = vec4(acc / float(RAY_SAMPLES) * ${glcs(TIME.rayTint)}${TIME.rayFade ? ' * (1.0 - smoothstep(0.4, 0.85, dist))' : ''}, 1.0);
   }`;
 
-const MIX_FRAG = /* glsl */ `
+// --- Bloom: three's UnrealBloomPass (threshold 0.92, five gaussian levels from half size down, the same
+// blur kernels and weights), done here so that its result is added in the grade rather than blended back
+// over a full-size buffer. BLOOM_SKIP drops the finest levels (see docs/features/graphics-pass.md).
+const BLOOM_FACTORS = [1.0, 0.8, 0.6, 0.4, 0.2]; // UnrealBloomPass's
+const BLOOM_KERNELS = [6, 10, 14, 18, 22]; // ditto (r187: linear-sampled pairs)
+const BLOOM_RADIUS = 0.7;
+const BLOOM_THRESHOLD = 0.92;
+// 1: the finest level (half the scene each way) is dropped and its weight given to the next. Its bright
+// pass, blur and composite at half size were about 5 full screens of texture reads a frame for 15% of
+// the bloom's light; at a quarter it is the same picture (tools/imgdiff.mjs: within the shots' own noise,
+// also at the phone's 1266 x 585). 0 puts it back.
+const BLOOM_SKIP = 1;
+
+// The bright pass: what is over the threshold, read from the scene plus the shafts (what the old chain's
+// bloom read). At half size one bilinear tap is the mean of the 2 x 2 scene pixels under it; at a quarter,
+// four such taps, each thresholded before they are averaged (so a small bright point keeps its glow).
+const BRIGHT_FRAG = /* glsl */ `
   uniform sampler2D tScene;
   uniform sampler2D tRays;
   uniform float uRays;
+  uniform vec2 uTexel; // one scene pixel
+  varying vec2 vUv;
+  vec3 tap(vec2 uv) {
+    vec3 c = texture2D(tScene, uv).rgb;
+    if (uRays > 0.0) c += texture2D(tRays, uv).rgb * uRays;
+    return c * smoothstep(${BLOOM_THRESHOLD.toFixed(2)}, ${(BLOOM_THRESHOLD + 0.01).toFixed(2)}, dot(c, vec3(0.2126, 0.7152, 0.0722)));
+  }
+  void main() {
+#if BRIGHT_TAPS == 4
+    gl_FragColor = vec4(0.25 * (tap(vUv + uTexel * vec2(-1.0, -1.0)) + tap(vUv + uTexel * vec2(1.0, -1.0)) + tap(vUv + uTexel * vec2(-1.0, 1.0)) + tap(vUv + uTexel * vec2(1.0, 1.0))), 1.0);
+#else
+    gl_FragColor = vec4(tap(vUv), 1.0);
+#endif
+  }`;
+
+const COMPOSITE_FRAG = /* glsl */ `
+  uniform sampler2D t0;
+  uniform sampler2D t1;
+  uniform sampler2D t2;
+  uniform sampler2D t3;
+  uniform sampler2D t4;
+  uniform float uW[5];
   varying vec2 vUv;
   void main() {
-    vec3 c = texture2D(tScene, vUv).rgb;
-    if (uRays > 0.0) c += texture2D(tRays, vUv).rgb * uRays;
+    vec3 c = texture2D(t0, vUv).rgb * uW[0] + texture2D(t1, vUv).rgb * uW[1] + texture2D(t2, vUv).rgb * uW[2] + texture2D(t3, vUv).rgb * uW[3];
+#if LEVELS == 5
+    c += texture2D(t4, vUv).rgb * uW[4];
+#endif
     gl_FragColor = vec4(c, 1.0);
   }`;
 
-/** Renders the scene (MSAA, resolved once) and hands on scene + half-resolution sun shafts. */
-class ScenePass extends Pass {
-  constructor(scene, camera, quality, width, height) {
-    super();
-    this.scene = scene;
-    this.camera = camera;
-    this.sceneRT = new THREE.WebGLRenderTarget(width, height, { type: THREE.HalfFloatType, samples: quality.msaa, resolveDepthBuffer: false });
-    this.mix = new FullScreenQuad(
-      new THREE.ShaderMaterial({ uniforms: { tScene: { value: this.sceneRT.texture }, tRays: { value: null }, uRays: { value: 0 } }, vertexShader: QUAD_VERT, fragmentShader: MIX_FRAG, depthTest: false, depthWrite: false }),
-    );
-    if (quality.rays) {
-      this.raysRT = new THREE.WebGLRenderTarget(width >> 1, height >> 1, { type: THREE.HalfFloatType, depthBuffer: false });
-      this.rays = new FullScreenQuad(
-        new THREE.ShaderMaterial({
-          defines: { RAY_SAMPLES: quality.rays },
-          uniforms: { tScene: { value: this.sceneRT.texture }, uSun: { value: new THREE.Vector2() }, uAspect: { value: 1 } },
-          vertexShader: QUAD_VERT,
-          fragmentShader: RAYS_FRAG,
-          depthTest: false,
-          depthWrite: false,
-        }),
-      );
-      this.mix.material.uniforms.tRays.value = this.raysRT.texture;
-    }
-    this.raysOn = true;
-    this._v = new THREE.Vector3();
+class Bloom {
+  constructor(strength) {
+    const rt = () => new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false });
+    const n = 5 - BLOOM_SKIP;
+    this.bright = rt();
+    this.h = Array.from({ length: n }, rt);
+    this.v = Array.from({ length: n }, rt);
+    this.out = rt();
+    const blurOf = UnrealBloomPass.prototype._getSeparableBlurMaterial;
+    this.blur = BLOOM_KERNELS.slice(BLOOM_SKIP).map((k) => blurOf.call(null, k));
+    // UnrealBloomPass's composite: 3 * strength * mix(f, 1.2 - f, radius) for each level; a dropped level's goes to the next
+    const w = BLOOM_FACTORS.map((f) => 3 * strength * (f * (1 - BLOOM_RADIUS) + (1.2 - f) * BLOOM_RADIUS));
+    const used = w.slice(BLOOM_SKIP);
+    used[0] += w.slice(0, BLOOM_SKIP).reduce((a, b) => a + b, 0);
+    while (used.length < 5) used.push(0);
+    this.brightMat = new THREE.ShaderMaterial({
+      defines: { BRIGHT_TAPS: BLOOM_SKIP ? 4 : 1 },
+      uniforms: { tScene: { value: null }, tRays: { value: null }, uRays: { value: 0 }, uTexel: { value: new THREE.Vector2() } },
+      vertexShader: QUAD_VERT,
+      fragmentShader: BRIGHT_FRAG,
+      depthTest: false,
+      depthWrite: false,
+    });
+    const tex = {};
+    for (let i = 0; i < 5; i++) tex['t' + i] = { value: (this.v[i] || this.v[0]).texture };
+    this.composite = new THREE.ShaderMaterial({
+      defines: { LEVELS: n },
+      uniforms: { ...tex, uW: { value: used } },
+      vertexShader: QUAD_VERT,
+      fragmentShader: COMPOSITE_FRAG,
+      depthTest: false,
+      depthWrite: false,
+    });
+    this.quad = new FullScreenQuad(null);
   }
 
-  /** Change the scene target's multisampling at run time (0 = none). */
-  setSamples(samples) {
-    if (this.sceneRT.samples === samples) return;
-    this.sceneRT.samples = samples;
-    this.sceneRT.dispose(); // three rebuilds the framebuffer with the new sample count on next use
-  }
-
+  /** @param width, height: the scene's buffer */
   setSize(width, height) {
-    this.sceneRT.setSize(width, height);
-    if (this.raysRT) this.raysRT.setSize(Math.max(1, width >> 1), Math.max(1, height >> 1));
+    // the level sizes UnrealBloomPass makes: half the scene, then halved again for each level
+    let x = Math.round(width / 2);
+    let y = Math.round(height / 2);
+    for (let i = 0; i < 5; i++) {
+      const k = i - BLOOM_SKIP;
+      if (k >= 0) {
+        this.h[k].setSize(x, y);
+        this.v[k].setSize(x, y);
+        this.blur[k].uniforms.invSize.value.set(1 / x, 1 / y);
+        if (k === 0) {
+          this.bright.setSize(x, y);
+          this.out.setSize(x, y);
+        }
+      }
+      x = Math.max(1, Math.round(x / 2));
+      y = Math.max(1, Math.round(y / 2));
+    }
+    this.brightMat.uniforms.uTexel.value.set(1 / width, 1 / height);
   }
 
-  render(renderer, writeBuffer) {
-    renderer.setRenderTarget(this.sceneRT);
-    renderer.render(this.scene, this.camera);
-
-    let amount = 0;
-    if (this.rays && this.raysOn) {
-      const cam = this.camera;
-      const facing = cam.getWorldDirection(this._v).dot(sunDir);
-      amount = facing > 0.05 ? Math.min(1, (facing - 0.05) * 2.2) * TIME.rays : 0;
-      if (amount > 0) {
-        const u = this.rays.material.uniforms;
-        this._v.copy(cam.position).addScaledVector(sunDir, 1000).project(cam); // the sun on screen
-        u.uSun.value.set(this._v.x * 0.5 + 0.5, this._v.y * 0.5 + 0.5);
-        u.uAspect.value = cam.aspect;
-        renderer.setRenderTarget(this.raysRT);
-        this.rays.render(renderer);
-      }
+  /** @returns the bloom texture, to be added to the picture */
+  render(renderer, scene, rays, raysAmount) {
+    const q = this.quad;
+    const u = this.brightMat.uniforms;
+    u.tScene.value = scene;
+    u.tRays.value = rays;
+    u.uRays.value = raysAmount;
+    q.material = this.brightMat;
+    renderer.setRenderTarget(this.bright);
+    q.render(renderer);
+    let input = this.bright;
+    for (let i = 0; i < this.blur.length; i++) {
+      const m = this.blur[i];
+      q.material = m;
+      m.uniforms.colorTexture.value = input.texture;
+      m.uniforms.direction.value = UnrealBloomPass.BlurDirectionX;
+      renderer.setRenderTarget(this.h[i]);
+      q.render(renderer);
+      m.uniforms.colorTexture.value = this.h[i].texture;
+      m.uniforms.direction.value = UnrealBloomPass.BlurDirectionY;
+      renderer.setRenderTarget(this.v[i]);
+      q.render(renderer);
+      input = this.v[i];
     }
-    this.mix.material.uniforms.uRays.value = amount;
-    renderer.setRenderTarget(this.renderToScreen ? null : writeBuffer);
-    this.mix.render(renderer);
+    q.material = this.composite;
+    renderer.setRenderTarget(this.out);
+    q.render(renderer);
+    return this.out.texture;
   }
 }
 
-// Final pass, drawn to the screen: three applies the renderer's tone mapping and output
-// colour space through the two chunks at the end.
-const GradeShader = {
-  uniforms: { tDiffuse: { value: null }, uVignette: { value: 0.34 }, uSpeed: { value: 0 }, uSpeedBlur: { value: 0 }, uAspect: { value: 1 } },
-  vertexShader: QUAD_VERT,
-  fragmentShader: /* glsl */ `
-    uniform sampler2D tDiffuse;
+// Final pass, drawn to the screen: scene + shafts + bloom, the speed edge blur, vignette and split
+// tone; three applies the renderer's tone mapping and output colour space through the two chunks at the end.
+const GRADE_FRAG = /* glsl */ `
+    uniform sampler2D tScene;
+    uniform sampler2D tRays;
+    uniform sampler2D tBloom;
+    uniform float uRays;
+    uniform float uBloom;
     uniform float uVignette;
     uniform float uSpeed;
     uniform float uSpeedBlur; // 0..1 (speedblur.js); exactly 0 skips every extra tap
@@ -145,9 +215,10 @@ const GradeShader = {
     varying vec2 vUv;
     void main() {
       vec2 p = vUv - 0.5;
-      vec3 c = texture2D(tDiffuse, vUv).rgb;
+      vec3 c = texture2D(tScene, vUv).rgb;
       if (uSpeedBlur > 0.0) {
         // zoom blur: taps along the line to the centre, jittered per pixel (no banding), none in the clear middle
+        // (of the scene only: the shafts and the bloom added below are soft already)
         vec2 q = p * vec2(uAspect, 1.0);
         float r = length(q) / (0.5 * length(vec2(uAspect, 1.0))); // 0 centre .. 1 corner
         float m = smoothstep(${BLUR_CLEAR.toFixed(2)}, 1.0, r);
@@ -159,12 +230,14 @@ const GradeShader = {
           for (int i = 1; i <= 6; i++) {
             float t = (float(i) - j) / 6.0;
             float w = 1.0 - 0.7 * t;
-            acc += texture2D(tDiffuse, vUv + stp * t).rgb * w;
+            acc += texture2D(tScene, vUv + stp * t).rgb * w;
             wsum += w;
           }
           c = acc / wsum;
         }
       }
+      if (uRays > 0.0) c += texture2D(tRays, vUv).rgb * uRays;
+      if (uBloom > 0.0) c += texture2D(tBloom, vUv).rgb;
       c *= 1.0 - (uVignette + uSpeed * 0.18) * smoothstep(0.12, 0.62, dot(p, p));
       // gentle split tone: cool shadows, warm highlights
       float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
@@ -172,42 +245,124 @@ const GradeShader = {
       gl_FragColor = vec4(max(c, 0.0), 1.0);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
-    }`,
-};
+    }`;
 
 export class Post {
   constructor(renderer, scene, camera, quality) {
+    this.renderer = renderer;
+    this.scene = scene;
+    this.camera = camera;
     const size = renderer.getDrawingBufferSize(new THREE.Vector2());
-    this.composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, depthBuffer: false }));
     this.msaa = quality.msaa;
-    this.scenePass = new ScenePass(scene, camera, quality, size.x, size.y);
-    this.composer.addPass(this.scenePass);
-    this.bloom = quality.bloom ? new UnrealBloomPass(new THREE.Vector2(size.x / 2, size.y / 2), TIME.bloom, 0.7, 0.92) : null;
-    if (this.bloom) this.composer.addPass(this.bloom);
-    this.grade = new ShaderPass(GradeShader);
-    this.composer.addPass(this.grade);
+    this.sceneRT = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, samples: quality.msaa, resolveDepthBuffer: false });
+    this.raysRT = null;
+    if (quality.rays) {
+      this.raysRT = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false });
+      this.rays = new FullScreenQuad(
+        new THREE.ShaderMaterial({
+          defines: { RAY_SAMPLES: quality.rays },
+          uniforms: { tScene: { value: this.sceneRT.texture }, uSun: { value: new THREE.Vector2() }, uAspect: { value: 1 } },
+          vertexShader: QUAD_VERT,
+          fragmentShader: RAYS_FRAG,
+          depthTest: false,
+          depthWrite: false,
+        }),
+      );
+    }
+    this.bloom = quality.bloom ? new Bloom(TIME.bloom) : null;
+    this.grade = new FullScreenQuad(
+      new THREE.ShaderMaterial({
+        uniforms: {
+          tScene: { value: this.sceneRT.texture },
+          tRays: { value: this.raysRT ? this.raysRT.texture : null },
+          tBloom: { value: null },
+          uRays: { value: 0 },
+          uBloom: { value: 0 },
+          uVignette: { value: 0.34 },
+          uSpeed: { value: 0 },
+          uSpeedBlur: { value: 0 },
+          uAspect: { value: 1 },
+        },
+        vertexShader: QUAD_VERT,
+        fragmentShader: GRADE_FRAG,
+        depthTest: false,
+        depthWrite: false,
+      }),
+    );
+    this.raysOn = true;
+    this.bloomOn = true;
     this.blurOn = true;
-    this.grade.uniforms.uAspect.value = size.x / Math.max(1, size.y);
+    this._v = new THREE.Vector3();
+    this._size(size.x, size.y);
+    this.grade.material.uniforms.uAspect.value = size.x / Math.max(1, size.y);
   }
+
+  _size(w, h) {
+    this.sceneRT.setSize(w, h);
+    if (this.raysRT) this.raysRT.setSize(Math.max(1, Math.round(w / RAYS_DIV)), Math.max(1, Math.round(h / RAYS_DIV)));
+    if (this.bloom) this.bloom.setSize(w, h);
+  }
+
+  /** The buffers, by name, for tools/gpucost.cjs. */
+  get targets() {
+    const t = { scene: this.sceneRT, rays: this.raysRT };
+    if (this.bloom) Object.assign(t, { bloomBright: this.bloom.bright, bloomOut: this.bloom.out }, ...this.bloom.h.map((r, i) => ({ ['bloomH' + i]: r, ['bloomV' + i]: this.bloom.v[i] })));
+    return t;
+  }
+
   setSize(w, h, pixelRatio) {
-    this.grade.uniforms.uAspect.value = w / Math.max(1, h);
-    this.composer.setPixelRatio(pixelRatio);
-    this.composer.setSize(w, h);
+    this.grade.material.uniforms.uAspect.value = w / Math.max(1, h);
+    this._size(Math.floor(w * pixelRatio), Math.floor(h * pixelRatio));
   }
+
+  /** Change the scene target's multisampling at run time (0 = none). */
+  setSamples(samples) {
+    if (this.sceneRT.samples === samples) return;
+    this.sceneRT.samples = samples;
+    this.sceneRT.dispose(); // three rebuilds the framebuffer with the new sample count on next use
+  }
+
   /**
    * Give up effects to keep the frame rate (see adapt.js): `shed` counts how many of
    * speed edge blur, light shafts, bloom and anti-aliasing, in that order, are switched off. 0 restores all.
    */
   setShed(shed) {
     this.blurOn = shed < 1;
-    this.scenePass.raysOn = shed < 2;
-    if (this.bloom) this.bloom.enabled = shed < 3;
-    this.scenePass.setSamples(shed < 4 ? this.msaa : 0);
+    this.raysOn = shed < 2;
+    this.bloomOn = shed < 3;
+    this.setSamples(shed < 4 ? this.msaa : 0);
   }
+
   /** @param speedFactor 0..1, tightens the vignette at speed   @param speedBlur 0..1, the edge blur (speedblur.js) */
   render(dt, speedFactor, speedBlur = 0) {
-    this.grade.uniforms.uSpeed.value = speedFactor;
-    this.grade.uniforms.uSpeedBlur.value = this.blurOn ? speedBlur : 0;
-    this.composer.render(dt);
+    const renderer = this.renderer;
+    const cam = this.camera;
+    renderer.setRenderTarget(this.sceneRT);
+    renderer.render(this.scene, cam);
+
+    let rays = 0;
+    if (this.rays && this.raysOn) {
+      const facing = cam.getWorldDirection(this._v).dot(sunDir);
+      rays = facing > 0.05 ? Math.min(1, (facing - 0.05) * 2.2) * TIME.rays : 0;
+      if (rays > 0) {
+        const u = this.rays.material.uniforms;
+        this._v.copy(cam.position).addScaledVector(sunDir, 1000).project(cam); // the sun on screen
+        u.uSun.value.set(this._v.x * 0.5 + 0.5, this._v.y * 0.5 + 0.5);
+        u.uAspect.value = cam.aspect;
+        renderer.setRenderTarget(this.raysRT);
+        this.rays.render(renderer);
+      }
+    }
+    const g = this.grade.material.uniforms;
+    g.uRays.value = rays;
+    g.uBloom.value = 0;
+    if (this.bloom && this.bloomOn) {
+      g.tBloom.value = this.bloom.render(renderer, this.sceneRT.texture, this.raysRT && this.raysRT.texture, rays);
+      g.uBloom.value = 1;
+    }
+    g.uSpeed.value = speedFactor;
+    g.uSpeedBlur.value = this.blurOn ? speedBlur : 0;
+    renderer.setRenderTarget(null);
+    this.grade.render(renderer);
   }
 }

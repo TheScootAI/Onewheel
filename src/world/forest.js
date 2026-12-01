@@ -48,6 +48,31 @@ const BRUSH_ROWS_LOW = [
   { ...BRUSH_ROWS[3], step: 3.2, keep: 0.7 },
 ];
 
+// The forest is thinned away from the trail (the owner: "Could loosen the tree spacing away from the
+// trail as well if it would help"): every tree within THIN[0][0] m of the tread stays; from there the
+// share kept falls smoothly to THIN[1][1] at THIN[1][0] m and to THIN[2][1] at THIN[2][0] m and beyond.
+// Seen from the trail the far forest is impostors behind the near trunks; each one there is a
+// card of alpha-tested overdraw (a fifth of the screen in a meadow) and, at a low sun, a shadow
+// caster. Which trees go is a hash of where they stand, so it is the same on every load.
+// (docs/features/graphics-pass.md: what it saves, the views it was checked from.)
+const THIN = [
+  [22, 1],
+  [45, 0.78],
+  [90, 0.6],
+];
+function thinKeep(d) {
+  if (d <= THIN[0][0]) return 1;
+  for (let i = 1; i < THIN.length; i++) {
+    if (d < THIN[i][0]) {
+      const [d0, k0] = THIN[i - 1];
+      const [d1, k1] = THIN[i];
+      const u = (d - d0) / (d1 - d0);
+      return k0 + (k1 - k0) * u * u * (3 - 2 * u);
+    }
+  }
+  return THIN[THIN.length - 1][1];
+}
+
 function pick(rng, list) {
   let total = 0;
   for (let i = 0; i < list.length; i += 2) total += list[i + 1];
@@ -64,6 +89,7 @@ export class Forest {
     this.protos = protos;
     this.q = quality;
     this.kind = 'tree'; // crash cause reported by the physics
+    this.thin = quality.thin !== false; // thinned away from the trail (THIN)
     this.cells = new CellCache((cx, cz) => this._genCell(cx, cz), 2600, 600);
     this.byName = Object.fromEntries(protos.map((p, i) => [p.name, i]));
     this.group = new THREE.Group();
@@ -362,8 +388,13 @@ export class Forest {
       const clear = TRAIL_HALF_WIDTH + (p.kind === 'bush' ? 0.5 + p.crownRadius * scale * 0.55 : 0.55 + p.trunkRadius * scale * 1.6);
       if (ad < clear) return;
       if (ad < 5 && signDistance(x, z) < (p.kind === 'bush' ? 1.6 + p.crownRadius * scale * 0.6 : 2.4)) return; // nor on a warning sign, or crowding its face
+      const rot = rng() * Math.PI * 2;
+      const tint = 0.8 + rng() * 0.4;
+      const hue = rng();
+      // thinner away from the trail (after every draw from rng, so the trees that stay are the same trees)
+      if (this.thin && ad > THIN[0][0] && hash2i(Math.floor(x * 16), Math.floor(z * 16), 6113) / 4294967296 > thinKeep(ad)) return;
       const y = groundHeight(x, z) - 0.12 * scale;
-      trees.push({ x, y, z, rot: rng() * Math.PI * 2, scale, pi, tint: 0.8 + rng() * 0.4, hue: rng() });
+      trees.push({ x, y, z, rot, scale, pi, tint, hue });
     };
 
     const G1 = 6; // canopy trees: jittered 6x6 grid

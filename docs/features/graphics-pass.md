@@ -1,0 +1,305 @@
+# Graphics pass (2026-12-01)
+
+The owner: "Try doing a graphics optimization pass like mentioned above.  And loosening the garden
+spacing still feels like it would help.  After that do another code review.  We have over night for
+you to work.  Could loosen the tree spacing away from the trail as well if it would help."
+
+"Like mentioned above" was this: the shaders already sway in the wind, the far forest is impostor
+billboards and the ground is four blended layers; on a phone the limit is fill rate (pixels shaded a
+frame), not triangles; cheap wins are cheaper lighting on far things, cheaper shadows, bloom and shafts
+at lower resolution, parallax only near, simpler shaders on far or small things. The aim: a steady 60
+fps on High (the owner's iPhone held sideways, 844 x 390 CSS px, pixel ratio 1.5 on High) and, if it
+can be had, a playable higher preset. (The boulder gardens were another helper's job.)
+
+**There is no GPU here.** Everything below is a proxy measured in software GL (SwiftShader). Frame
+rate on the phone is not measured and cannot be; nothing here says "60 fps".
+
+## How it was measured
+
+- **`tools/gpucost.cjs`** (new): for each of the four phone views of `docs/rules.md` (forest z 120,
+  meadow 496, mountain 1040, stream 1558; 3 s of autopilot at 7 m/s, two friends, High, 844 x 390)
+  by day and at sunset:
+  - draw calls and triangles of the colour pass and the shadow pass (the scene drawn with and without
+    the shadow map updating, `renderer.info`), and of the post chain;
+  - the forest's counts (LOD0, LOD1, impostors, shadow casters and their triangles);
+  - **fragments written per kind of surface**: every material's stencil set to increment on each
+    fragment that passes the depth test and is not discarded, one kind at a time, and the stencil
+    read back bit by bit. That is the overdraw an immediate-mode GPU shades. Alpha-tested fragments
+    that are discarded are shaded too but not counted;
+  - the same with the far plane pulled in to where real shadows have faded into the dapple
+    (`shadowRadius * 0.95`, 45.6 m on High): near against far;
+  - **coverage**: the kind of surface left on top at each pixel (what a tile-based GPU with hidden
+    surface removal, like the iPhone's, shades about once; but it cannot remove hidden alpha-tested
+    foliage, so for foliage the fragment count is the better guide);
+  - the post chain's buffers; `--shadowby` the shadow-pass triangles of each top-level object.
+  - SwiftShader time (`ms`): too noisy to rank changes (other jobs ran beside it); not used.
+- **`tools/imgdiff.mjs`** (new): two screenshot sets of the same views, mean absolute difference and
+  the share of pixels changed by over 10/255. Shots of one build differ run to run (foliage sway,
+  animals): the same build twice gave 0.09 to 3.6 mean difference (the forest into the sun the most).
+  The views are fixed cameras (`t.view` from 7 m behind the start point at 2.4 m, toward 25 m ahead;
+  into the sun from the trail; the mountain's lookout bench; the first meadow's far treeline from 6 m
+  up), day and sunset, High, plus Low at z 120 and 496, and the sun views at the phone's 1266 x 585.
+  A riding chase camera is not repeatable between loads (the run differs), so it was not used.
+- The "before" is commit `ecddb61` (the tip this started from plus the tool) exported to a scratch
+  copy and measured from there, so later edits could not leak into it.
+- **Texture reads per pixel**, the fill-rate estimate, are the fragment counts times the reads each
+  shader does (from reading the shaders; ALU-only work such as the sky's clouds and the dapple's noise
+  is left out, which flatters nothing because neither changed):
+
+  | Surface | reads before | reads after | what they are |
+  | --- | --- | --- | --- |
+  | terrain, near 45.6 m | 19 | 19 | 3 noise, 2 to 3 albedo layers (twice within 16 m: parallax), 2 to 3 normal layers, 5 shadow taps, environment light 4, DFG 1 |
+  | terrain, far | 18 | 13 | no parallax; no shadow taps after |
+  | leaves, grass cards | 8 | near 4, far 3 | photo 1, shadow 5 -> 1 (far 0), environment 2 |
+  | ferns, 3D grass | 9 | near 5, far 4 | as leaves, plus the normal map |
+  | bark, rocks, logs | 13 | near 13, far 8 | photo, normal, roughness, shadow 5, environment 4 |
+  | impostors | 1 | 1 | the atlas (lit by hand: its noise is ALU) |
+  | water | 5 | 5 | |
+  | post chain, per screen pixel | 11.0 (+8 into the sun) | 4.5 (+8) | see "The post chain" below |
+
+## What was changed (in the order done; each its own commit)
+
+1. **The post chain** (`post.js`, no visible change). The EffectComposer chain wrote the scene and
+   the shafts into a full-size buffer (the "mix" pass), ran three's `UnrealBloomPass` on it, and blended
+   the bloom back over that full-size buffer before the grade read it. Now the bloom reads the scene and
+   the shafts itself and the grade adds scene + shafts + bloom: two full-size passes (one with a
+   read-modify-write blend) are gone. Same levels, kernels and weights as `UnrealBloomPass` (its blur
+   materials are reused).
+2. **The bloom from a quarter of the screen** (`BLOOM_SKIP` 1; within the screenshots' noise, also at
+   the phone's 1266 x 585 into the sun by day and at sunset). Its finest level, half the screen each way,
+   was about 5 full screens of texture reads (bright pass, a 7-tap blur each way and the five-texture
+   composite at that size) for 15% of the bloom's light. The bright pass now reads four bilinear taps
+   of the scene (each thresholded, then averaged: a small bright point keeps its glow) into a quarter
+   size buffer, the four coarser levels blur exactly as before, and the dropped level's weight goes to
+   the next. `BLOOM_SKIP = 0` puts it back.
+3. **No shadow-map taps past the shadow fade** (`env.js` shadow patch; identical maths). Every lit
+   fragment took the five PCF taps and then, beyond `shadowRadius * 0.95`, mixed them away into the
+   dapple. Now they are skipped there. It saves less than hoped: from the chase camera nearly all the
+   terrain on screen is nearer than 45.6 m (the far ground is behind trunks, cards and impostors).
+4. **Foliage reads the shadow map once, not five times** (`OW_FOLIAGE_SHADOW`: leaves and bushes,
+   grass and flower cards, ferns and 3D grass). One hardware-filtered tap (2 x 2 texels) with the same
+   bias and frustum test as `getShadow`. Foliage is the scene's biggest overdraw (leaves 1.1 fragments a
+   pixel in the forest, cards 0.55 in a meadow, most of them near), so it is the biggest single saving in
+   the scene. Screenshots: within the noise by day; at sunset in the forest 1.07 mean difference against
+   0.50 between two runs of one build; side by side at 2x, the crowns could not be told apart.
+5. **The forest thinned away from the trail** (`forest.js` `THIN`; the owner offered it). Every tree
+   within 22 m of the tread stays; the share kept eases to 78% at 45 m and 60% at 90 m and beyond (a
+   smooth ramp, no edge). A hash of where a tree stands decides, after every draw from the cell's
+   random numbers, so the trees that stay are the same trees and the near forest is exactly as it was.
+   `?thin=0` turns it off (that is how it was measured). See "Thinning" below.
+6. **Rocks, stumps and logs cast only where their shadow can be seen** (`groundcover.js`). Every one in
+   view out to 140 m went into the shadow pass (an `InstancedMesh` is never culled per instance), and
+   their shadows fall where only the dapple is drawn. A second instanced mesh per layer now holds the
+   casters whose shadow can reach the disc of real shadows round the camera (`shadowPlan().fade[1]`,
+   plus the cell, 2.5 m of prop height at this sun's slope, and the camera's room before the next
+   rebuild), as the forest picks its casters. The ground cover was 43% (forest) to 74% (meadow) of the shadow pass.
+   (A first try kept every caster within the shadow box's square: the box reaches 325 m along the sun at
+   a low sun, so that drew more casters, not fewer.)
+7. **Ground cover cells: one a frame, more while under 1.5 ms** (`groundcover.js` `GEN_MS`; it was three
+   a frame), except within 60 m (`NEAR_GEN`: after a respawn somewhere not yet seen the near plants
+   still fill in three cells a frame, as before). See "CPU" below.
+
+## The post chain
+
+Per pixel of the screen (High on the phone: 1266 x 585), counting a read-modify-write blend as a read:
+
+| pass | before | after |
+| --- | --- | --- |
+| scene, 4x MSAA, resolved | 1 full-size buffer | the same |
+| sun shafts (into the sun only) | 28 taps at half size: 7 | the same |
+| mix: scene + shafts into a full-size buffer | 1 to 2 reads, 1 full-size write | gone |
+| bloom bright pass | half size: 0.25 | quarter size, 4 taps: 0.25 |
+| bloom blur | 5 levels, 7 to 23 taps each way: 5.5 | levels 2 to 5: 2.0 |
+| bloom composite | half size, 5 textures: 1.25 | quarter size, 4: 0.25 |
+| bloom blended over the full-size buffer | 1 read + 1 read-modify-write | gone |
+| grade to the screen | 1 (+6 speed blur) | 2, or 3 into the sun (+6) |
+| **total reads** | **11.0** (+8 into the sun) | **4.5** (+8) |
+| full-size writes besides the scene | 3 | 1 (the screen) |
+
+`renderer.info` counts 16 post draws before and 12 after.
+
+## Thinning
+
+High, the same views with `?thin=0` and without (after the post and foliage changes, before the rock
+casters):
+
+| view | impostors | forest casters | shadow triangles | fragments / px |
+| --- | --- | --- | --- | --- |
+| day, forest z 120 | 4859 -> 3130 | 403 -> 370 | 0.88M -> 0.85M | 2.00 -> 1.99 |
+| day, meadow z 496 | 5472 -> 3738 | 65 -> 62 | 0.37M -> 0.37M | 1.58 -> 1.49 |
+| day, stream z 1558 | 5244 -> 3514 | 319 -> 289 | 0.84M -> 0.80M | 2.31 -> 2.25 |
+| sunset, forest z 120 | 4859 -> 3129 | 612 -> 520 | 1.09M -> 0.99M | 2.28 -> 2.26 |
+| sunset, meadow z 496 | 5472 -> 3738 | 326 -> 278 | 0.66M -> 0.62M | 2.17 -> 2.08 |
+| sunset, stream z 1558 | 5206 -> 3513 | 508 -> 460 | 1.03M -> 0.97M | 2.87 -> 2.82 |
+
+A third fewer impostors, but an impostor fragment is one texture read, so the fill saved is small
+(most in the open, where the far treeline is impostors: -4 to -6% of fragments). It saves more at
+sunset, where up-sun trees far from the trail are shadow casters (-8 to -15%). It also saves CPU: a
+cell has fewer trees to bucket on each rebuild.
+
+**What it looks like** (all looked at, `imgdiff` against the frozen baseline): from the trail nothing
+looks thin; the treelines across the meadow and from the lookout bench are a little sparser; looking
+off the trail into a low sun there are more sun patches and shafts between the trunks in the middle
+distance, so that view is a little brighter (mean luma 71 -> 75 of 255). Squirrels live within 4.5 m of the
+trail and look for a trunk within 16 m (`nearestTrunk`): their trees are all kept. Low, whose density is already 0.52,
+was checked at z 120 and 496: no gaps. **Knob**: `THIN` in `forest.js` (distance, share kept);
+`?thin=0` for a comparison.
+
+## Rock, stump and log shadows
+
+`--shadowby` (shadow-pass triangles by top-level object), High:
+
+| view | ground cover before | after | whole shadow pass before | after |
+| --- | --- | --- | --- | --- |
+| day, meadow z 496 | 0.27M | 0.12M | 0.37M | 0.21M |
+| day, forest z 120 | 0.38M | 0.17M | 0.85M (thinned) | 0.63M |
+| sunset, forest z 120 | about 0.38M (the thinned total less the forest and riders) | 0.23M | 0.99M (thinned) | 0.84M |
+
+The three riders' shadows are about 51k triangles, the board 7k, the forest the rest.
+
+## CPU
+
+`tools/cpuframe.cjs` and a breakdown of the forest and ground cover (Chromium, this container, other
+jobs running: absolute numbers are high; the ranking is what counts). Steady riding at 9 m/s after 20 s
+of warm-up, per frame: the simulation (player, two friends, traffic, animals) 0.64 ms, ground cover
+0.64 ms of which generating new cells 0.47 ms (16 cells a second at about 2 ms each, up to three in one
+frame), terrain tiles 0.44 ms (one tile a frame already), the forest 0.07 ms (its cells 0.03), the
+rest under 0.1 ms. The first seconds after a load are dominated by generating the far forest (0.8 ms a
+frame, single frames to 300 ms in software).
+
+Changed: ground cover cells one a frame and more only while under 1.5 ms (`GEN_MS`), so a frame no
+longer pays for three (cells within 60 m, `NEAR_GEN`, still three). After: ground cover 0.46 ms a frame,
+worst frame 20 -> 11 ms; the forest's cells 0.03 -> 0.02 ms (thinned). Not changed: the terrain's one tile a frame, the simulation (it is the game), the
+forest (cheap once warm). A phone's CPU is roughly 3 to 5 times slower than this container's.
+
+## Before and after: High
+
+`node tools/gpucost.cjs` from the frozen baseline (`ecddb61`) and from the end of this pass, 844 x 390,
+High, two friends, after 3 s of autopilot at 7 m/s. Triangles include the shadow pass's in "shadow
+tris"; "fragments/px" is all fragments written per pixel; the reads estimate is the fragment counts,
+near and far, times the table above, plus the post chain ("scene" is without the post chain). Sunset's
+"other" includes the golden-hour sun fans, which read no textures but are counted at 6 (both sides).
+
+| view | calls (colour+shadow+post) | colour tris | shadow tris | forest casters | impostors | fragments/px | est. texture reads/px |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| day z120 | 184+78+16 -> 184+78+12 | 2.12 -> 2.09M | 0.88 -> 0.63M | 401 -> 370 | 4827 -> 3146 | 1.99 -> 2.00 | 33.4 -> 21.6 (-35%; scene 22.4 -> 17.1) |
+| day z496 | 152+62+16 -> 153+61+12 | 1.07 -> 1.06M | 0.37 -> 0.21M | 65 -> 62 | 5472 -> 3739 | 1.57 -> 1.49 | 23.2 -> 14.0 (-40%; scene 12.2 -> 9.5) |
+| day z1040 | 169+74+16 -> 167+71+12 | 1.08 -> 1.04M | 0.37 -> 0.21M | 68 -> 57 | 4784 -> 3277 | 1.64 -> 1.64 | 23.1 -> 13.6 (-41%; scene 12.1 -> 9.1) |
+| day z1558 | 190+79+16 -> 190+79+12 | 1.64 -> 1.59M | 0.84 -> 0.60M | 319 -> 289 | 5244 -> 3535 | 2.31 -> 2.25 | 34.3 -> 22.4 (-35%; scene 23.3 -> 17.9) |
+| sunset z120 | 189+78+16 -> 188+78+12 | 2.11 -> 2.09M | 1.09 -> 0.84M | 612 -> 521 | 4859 -> 3146 | 2.29 -> 2.28 | 35.1 -> 23.3 (-34%; scene 24.1 -> 18.8) |
+| sunset z496 | 156+83+16 -> 159+82+12 | 1.07 -> 1.07M | 0.66 -> 0.50M | 326 -> 279 | 5472 -> 3738 | 2.17 -> 2.08 | 26.8 -> 17.5 (-35%; scene 15.8 -> 13.0) |
+| sunset z1040 | 172+78+16 -> 173+77+12 | 1.05 -> 1.08M | 0.43 -> 0.29M | 125 -> 100 | 4784 -> 3272 | 2.46 -> 2.44 | 28.0 -> 18.4 (-34%; scene 17.0 -> 13.9) |
+| sunset z1558 | 194+79+16 -> 194+79+12 | 1.65 -> 1.60M | 1.03 -> 0.84M | 508 -> 461 | 5206 -> 3514 | 2.87 -> 2.82 | 37.6 -> 25.8 (-32%; scene 26.6 -> 21.3) |
+
+In short, on High at these views: **estimated texture reads a pixel -32% to -41%** (the post chain from
+11.0 to 4.5; the scene -18% to -25%, most of it the foliage's shadow taps), **shadow-pass triangles -18%
+to -43%** (the rock casters, then the thinned forest), **post draw calls 16 -> 12**, colour triangles
+-4% to +3%, impostors -32% to -35%. On the phone the same per-pixel numbers apply to 1266 x 585 = 0.74M
+pixels (High's pixel ratio 1.5).
+
+## Ultra, and whether a stronger preset is sensible
+
+Ultra (pixel ratio 2, 4096 shadow map, longer ranges), forest and meadow, before and after:
+
+| view | calls (colour+shadow+post) | colour tris | shadow tris | forest casters | impostors | fragments/px | est. texture reads/px |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| day z120 | 190+78+16 -> 189+78+12 | 2.86 -> 2.76M | 1.15 -> 0.81M | 542 -> 488 | 6709 -> 4284 | 2.11 -> 2.08 | 33.8 -> 21.5 (-36%; scene 22.8 -> 17.0) |
+| day z496 | 159+67+16 -> 155+66+12 | 1.44 -> 1.42M | 0.48 -> 0.26M | 88 -> 81 | 7683 -> 5155 | 1.69 -> 1.59 | 23.5 -> 13.7 (-42%; scene 12.5 -> 9.2) |
+| sunset z120 | 193+78+16 -> 194+78+12 | 2.85 -> 2.76M | 1.41 -> 1.06M | 798 -> 662 | 6707 -> 4285 | 2.65 -> 2.63 | 37.1 -> 24.7 (-33%; scene 26.1 -> 20.2) |
+| sunset z496 | 162+83+16 -> 158+82+12 | 1.43 -> 1.42M | 0.86 -> 0.63M | 429 -> 362 | 7630 -> 5124 | 2.29 -> 2.19 | 27.0 -> 17.3 (-36%; scene 16.0 -> 12.8) |
+
+Ultra is 1.78 times High's pixels on the phone (1688 x 780 = 1.32M). Per frame, estimated texture
+reads: Ultra after 28.3M (forest) and 18.0M (meadow) against High before 24.7M and 17.2M, so **Ultra now
+costs about 5% to 15% more fill than High did before this pass**, and Ultra before cost about 1.8 times
+High before. On top: Ultra's shadow map has four times High's texels (the shadow pass's fill and its
+memory), 30% more colour triangles than High, and about as many shadow triangles as High had before
+(0.81M against 0.88M in the forest).
+
+So: if High held 60 fps on the owner's phone with room to spare, Ultra might now be close; if High was
+only just holding (the adapt ladder stepping down at times), Ultra will still not hold 60. Nothing
+here can tell which. The pixel ratio is the big lever either way: High at 1.25 instead of 1.5 would be
+31% fewer pixels for every pass, and the adapt ladder already gives up 8%, 15%, 23% and then 30% of the
+resolution when frames are slow. Not changed: the owner judges the look, and "Ultra Lite" was ruled out
+("ultra lite is still unplayable.  So no need for it.").
+
+## Screenshots
+
+The fixed views (day and sunset, High: the four places, into the sun in the forest and the meadow, the
+lookout bench, the meadow's treeline; Low at z 120 and 496; the sun views at 1266 x 585 too) were taken
+from the baseline and after each change (for changes 1 to 4 the five-view subset: forest and meadow by
+day, forest at sunset, into the sun at sunset in the forest and the meadow; the whole set for 5 and 6
+and at the end) and looked at. Changes 1 to 4, 6 and 7: within the noise of two
+runs of one build. Change 5 (thinning): as described above.
+All changes together against the baseline (`imgdiff`, mean difference / luminance before -> after): the
+forest and stream views 0.9 to 2.5 (luminance within 1 of 255); the meadow 2.7 (146.7 -> 148.6) and the
+treeline from 6 m up 2.6 at sunset (114.9 -> 117.1: its left-hand horizon has fewer trees); the lookout
+3.1 by day; into the sun in the forest 5.2 by day and 6.5 at sunset (71 -> 75: more sun between the
+trunks off the trail); the great lake's far shore and the wooded approach to the first grand hill's lip (added for the thinning; the open face itself was not shot)
+0.7 to 2.5, nothing missing. Low at z 120 and 496: 0.2 to 1.8. The four places from the riding chase camera (3 s at 7 m/s, two friends ahead, the view `docs/rules.md` asks for), day and sunset, side by side: the same pictures, the pale tread reading at a glance in all eight (a riding run is not repeatable, so not diffed). The adapt ladder's rungs 1 to 8 (blur,
+85% and 70% resolution, shafts, bloom and MSAA off) and Medium (MSAA 2) were drawn with the new post
+chain: no console errors, nothing black.
+
+## Pop-in
+
+| run | before | after | after, `?thin=0` |
+| --- | --- | --- | --- |
+| High, sunset | 94 | 65 | |
+| High, day | 62 | 70 | 40 |
+| Low, sunset | 327 | 131 | |
+| Low, day | 108, 147 | 168, 148 | 28 |
+
+(changed pixels per metre ridden, `tools/popmeter.cjs`, z 663 to 731, 12 s.) **The meter's own spread is
+large**: the same baseline build measured 108 and 147 on Low by day, the difference one forest event at
+z 719.7 (a tree crossing the LOD band) of 4,600 px in one run and 10,500 in the other; with the trees
+unchanged (`?thin=0`) the after build measured 28 and 40. So High by day 62 -> 70 and Low by day are
+within that spread; at sunset, where the long shadows made most of the pop, both presets went down
+(High 94 -> 65: the forest stage 74 -> 46; Low 327 -> 131: shadow box 146 -> 101, forest 173 -> 22). No
+new kind of pop, and no stage but the forest's and the shadow box's moved.
+
+## Other checks
+
+- `tools/cullcheck.cjs`: High at z 400 and Low at z 660, nothing on screen missing from the culled
+  buffers. On High at z 400 the five 3D grass layers fill 91% to 98% of their buffers, the same on the
+  baseline: not from this pass, but over the 85% the ground cover asks for (a full buffer drops cells).
+- `node tools/testsum.mjs`: 476 passed, 0 failed (42 files).
+
+## Not done, and why
+
+- **Parallax only near** (candidate 2): it already is (within 16 m, fading out from 9 m).
+- **Fewer terrain layers far away** (3): the layers below 0.4% weight are already skipped, and from the
+  chase camera 94% and more of the terrain's fragments are nearer than 45.6 m: a far-only LOD saves
+  next to nothing.
+- **Cheaper shadow taps on the ground** (one tap beyond 25 m): the ground's shadows are the ones you
+  see (the sunset's stripes); harder edges would shimmer while riding, unverifiable here.
+- **Foliage cards culled when facing away, card thinning by distance** (4): the cards are two-sided
+  by design; the mid LOD already keeps half the cards, 1.38 times the size; leaves already use
+  alpha-to-coverage with MSAA. The shadow tap was the cheap win.
+- **Updating the shadow map only some frames** (5): `docs/threejs.md` rules it out (the rider's shadow
+  would lag at speed, foliage sways in the depth pass). It is already snapped to texels. A second,
+  coarser cascade is a rewrite (three's `SunLight` addon). Grass and ferns never cast.
+- **Flat lighting on impostors, no dapple far away** (6): an impostor fragment is one texture read;
+  its lighting is arithmetic the phone does fast; a per-vertex dapple would lose the pattern.
+- **Sky and fog** (7): the clouds' noise runs only on open sky (drawn last, depth-tested), 0 to 25% of
+  the screen; fog is a few instructions. Arithmetic, not reads.
+- **MSAA and formats** (8): High keeps 4x (the preset asks for it; on a tile-based GPU it is cheap);
+  the scene stays half float (the sun and sky go over 1 and feed the shafts and the bloom); there are no
+  extra copies left; a depth pre-pass does not help a GPU with hidden surface removal.
+- **The shafts at a quarter size**: they run only when looking toward the sun (7 reads a pixel then);
+  they are the sunset's look and the owner's favourite; left at half.
+- **Environment lighting on the ground and bark** (about 5 reads a pixel): it is part of the look.
+- **Pixel ratio** (9): not changed (see above).
+
+## Knobs to turn back
+
+- `post.js` `BLOOM_SKIP = 0`: the bloom's finest level back (the structure stays).
+- `OW_FOLIAGE_SHADOW`: delete the define in `trees.js` (`makeLeafMaterial`) and `groundcover.js`
+  (cards, plants) for five taps again.
+- `forest.js` `THIN` (or `?thin=0` to compare).
+- `groundcover.js` `GEN_MS`, `NEAR_GEN`; the rock casters' reach is `shadowReach` in `GroundCover.update`.
+
+## Not verified
+
+Frame rate, frame time and heat on the owner's phone; how the bloom, the single shadow tap on foliage
+and the thinner far forest look in motion on a real screen; the adapt ladder's behaviour after the
+change (it should step down less often). Software GL renders the same pictures but its timing says
+nothing about a phone's GPU.

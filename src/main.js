@@ -55,6 +55,8 @@ const quality = pickQuality(params);
 // More of the ferns and grass stand right beside the tread (the owner, of the trial: "That is better"; docs/features/speed-feel.md).
 // On by default; ?speedfx=0 turns it off for comparing (a page global __TF_SPEEDFX === 0 too; any other value leaves it on).
 quality.vergeBias = params.get('speedfx') === '0' || globalThis.__TF_SPEEDFX === 0 ? 0 : 0.45;
+// The forest thinned away from the trail (forest.js THIN; docs/features/graphics-pass.md). ?thin=0 turns it off for comparing.
+quality.thin = params.get('thin') !== '0';
 const course = pickCourse(params); // the endless trail, or the Sidewinder downhill first (course.js)
 setCourse(course); // before anything samples the world
 const hud = new Hud();

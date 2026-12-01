@@ -39,6 +39,7 @@ Read this file, then ONLY the docs for the job in hand (`docs/features/`):
 | speed numbers, pushback, TOP / BEST / sound / controls / goofy / the ambulance / health | `speed.md` / `sound.md` / `controls.md` / `goofy.md` / `ambulance.md` / `health.md` |
 | how characters are built / motion on a straight | `characters.md` / `rider-motion.md` |
 | a controller in the menus, rumble / haptics | `controller.md` |
+| GPU cost, post chain, forest thinning | `graphics-pass.md` |
 
 **Open to-do from the owner: `docs/next.md`** (read it first).
 
@@ -95,11 +96,8 @@ sessions; `check-edit.sh` syntax-checks edited JS and runs `npm test` after edit
   - Camera is third person only.
   - Board is tuned to a Onewheel **GT-S**, with the owner's own speed numbers (2026-11-29: "Pushback
     beep at 22, haptic starts at 25, nosedive at 30, unless going down hill where it could get to
-    32. Uphill maybe 28"): pushback and its one beep from 22 mph (`V_PUSHBACK`), the haptic buzz
-    from 25 (`V_BUZZ`), the nosedive past 30 mph on the flat, 32 down a 10% descent, 28 up a 10%
-    climb (`noseSpeed(grade)` in `physics.js`: linear in the grade, 4 m
-    baseline, smoothed; full beyond 10%; riding switch the same).
-    Friends' `V_MAX` stays 12.2 m/s (27 mph): a player over that leaves them.
+    32. Uphill maybe 28"): `V_PUSHBACK`, `V_BUZZ`, `noseSpeed(grade)` in `physics.js` (riding switch the same).
+    Friends' `V_MAX` stays 12.2 m/s (27 mph): a player holding more than that leaves them.
     Timings: `docs/features/speed.md`.
   - Default rider is **Rootbeer**, HowLau second (the owner: "Make rootbeer the first and default character.  Make howlau the second"; `DEFAULT_RIDER`). Shoe soles on the mannequin are dark, not white.
   - The rider **Rootbeer** is the owner (their name for it; it was first labelled
@@ -108,13 +106,11 @@ sessions; `check-edit.sh` syntax-checks edited JS and runs `npm test` after edit
     `tools/rider_rootbeer.mjs`, not in the `.glb`. Race plate "51" on his **left** thigh.
   - **Bolt, Ranger and Pixie** (the owner: "Add three more characters", 2026-11-29) are made
     the same way, each by its own `tools/rider_<name>.mjs` restyle step with the helpers in
-    `tools/rider_kit.mjs`: Bolt (Mixamo X Bot, white shell, glowing visor), Ranger (campaign hat,
-    red flannel, day pack), Pixie (Michelle recoloured; her own hair: "Pixie is just a clone of
-    Michelle. She needs a different hair style", so a spiky violet pixie cut). No voices until
+    `tools/rider_kit.mjs`. Pixie has her own hair ("Pixie is just a clone of
+    Michelle. She needs a different hair style": a spiky violet pixie cut). No voices until
     `voices.json` has an entry: a character without one is silent. Recipes: `docs/features/characters.md`.
   - **HowLau** (display name exactly "HowLau"; id and file `howlau`) is a friend of the owner's,
-    dressed from a photo the owner sent ("Make a character called HowLau for him"): outfit, gear and
-    build from the photo, the base's face; Blender-made top and gear (`tools/rider_howlau.mjs`;
+    dressed from a photo the owner sent ("Make a character called HowLau for him") (`tools/rider_howlau.mjs`;
     race plate "59" on the **left** thigh). Ids whose label is not the id with a capital first letter go
     in `RIDER_NAMES` in `main.js`. Recipe: `docs/features/characters.md`.
   - **Redwood (Easy) steers from anywhere on the touch screen** (the owner: "When in redwood mode there should only be the right stick for turning no matter where i touch. On the phone i tend to grab in the middle and sometimes it is the left stick and i can't turn"): `Input.steerOnly`, every touch steers (Skyline splits the screen); `tests/input.test.mjs`.
@@ -125,14 +121,10 @@ sessions; `check-edit.sh` syntax-checks edited JS and runs `npm test` after edit
     button on touch screens (right edge, centred a little below mid-screen: the owner
     asked for it there). Stick steering is curved (`STEER_EXPO`) because the linear
     stick was "a tad too sensitive".
-  - **Rail guards are coloured per character** (the owner: "have the different riders have different coloured rail guards"): `GUARD_COLORS` (in `boardstyle.js`) / `setGuardColor(board, name)` (friends' boards; the player's goes through the Workshop style below).
+  - **Rail guards are coloured per character** (the owner: "have the different riders have different coloured rail guards"): `GUARD_COLORS`, `setGuardColor` (`boardstyle.js`).
   - **The Workshop** (the owner: "Add a workshop from main menu where you can customize your board
     by picking the color of your railguards and bumpers for now. It should be it's own screen with
-    the board up on a workbench in the resting position"). A **Workshop** button (title screen header,
-    also from pause) opens its own screen (`src/workshop.js`, state `'workshop'`; Back, Esc, P, Start or
-    B return; Enter / Space do nothing there): its own scene, the ride neither stepped nor drawn, the
-    board **tail down** on the bench. Rail guards **Rider** or one of 12 colours, bumpers one of the 12
-    (black by default); `src/boardstyle.js`, saved in `tf-board`; friends keep theirs.
+    the board up on a workbench in the resting position"). `src/workshop.js` (state `'workshop'`), `src/boardstyle.js` (`tf-board`).
     Details: `docs/features/workshop.md`.
   - Wipe-outs use the full-body ragdoll, never a canned animation.
   - **Other people on the trail** (hikers, mountain bikers, kids on bikes, other onewheelers both
@@ -296,6 +288,7 @@ tools/
   shotset.cjs                 many screenshots with one Vite + browser of its own
   soundlevel.cjs              loudness and peaks of the mix (dev server running)
   cullcheck.cjs               culled instance buffers vs the screen
+  gpucost.cjs cpuframe.cjs imgdiff.mjs  GPU cost proxies, CPU per frame, screenshot diffs (graphics-pass.md)
   ship.mjs                    test, build and list what to publish (publish skill)
   merge_branch.mjs            merge a helper's branch, test summary
   wt-setup.sh                 ready a git worktree
@@ -537,6 +530,11 @@ Details: `docs/features/controller.md`.
 (the owner: "The riders need a bit of animation when they are riding straight. If they are turning it is ok, but when i have a straight line we are all so stiff. Just a little bending of the knees and raising and lowering a bit of the elbows would work. Maybe even a head turn back towards the camera as if they were checking what is behind them. Like i do.") `rider/idle.js`; `tests/idle.test.mjs`.
 Must not break: visual only; hips only drop; off in turns, air, falls, preload.
 Details: `docs/features/rider-motion.md`.
+
+### Graphics pass
+(the owner: "Try doing a graphics optimization pass like mentioned above.  And loosening the garden spacing still feels like it would help.  After that do another code review.  We have over night for you to work.  Could loosen the tree spacing away from the trail as well if it would help.") `post.js` (no composer; bloom from a quarter), `env.js` (no shadow taps past the fade; foliage one tap), `forest.js` `THIN`; `tools/gpucost.cjs`.
+Must not break: High's look (compare shots, `tools/imgdiff.mjs`); every tree within 22 m of the tread stays.
+Details: `docs/features/graphics-pass.md`.
 
 ### Long bridges
 (the owner: "is there a really long bridge to go over?  Because that sound is so satisfying!!!!"; then "oh I can just go off the side of bridges.  THe railings do nothing.") `land.js` "Long bridges", `structures.js`, `water.js` (one sheet), `buddy.js` `deckHold`; `tests/longbridge.test.mjs`.

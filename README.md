@@ -378,6 +378,11 @@ Workshop), `post.js`, `quality.js`, `adapt.js` (load shedding), `util.js`.
 - `node tools/popmeter.cjs q=high time=sunset z=660` measures pop-in: it rides the autopilot and
   draws each frame with the streamed sets as they were and again after each update, so whatever
   changes in between is pop (see `docs/features/pop-in.md`).
+- `node tools/gpucost.cjs` measures what a frame costs the GPU at the four phone views (draw calls,
+  triangles, shadow-pass triangles, fragments and coverage per kind of surface, the post chain's
+  buffers); `tools/cpuframe.cjs` the JavaScript per frame; `tools/imgdiff.mjs` compares two sets of
+  screenshots. The graphics pass that used them, and what it saved: `docs/features/graphics-pass.md`.
+  The forest thins away from the trail (every tree within 22 m of it stays); `?thin=0` turns that off.
 - URL parameters: `?play` skips the menu, `?step=1..4` opens the title screen on a step, `?z=1600` starts further along, `?auto` rides on
   autopilot, `?q=low|medium|high|ultra` forces a preset, `?rider=<name>` forces a rider,
   `?friends=trooper,gent` picks who rides along (`?friends=` for nobody), `?controls=redwood`,

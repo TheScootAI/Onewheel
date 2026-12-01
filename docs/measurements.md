@@ -35,6 +35,9 @@ To measure: hide the feature's group, draw the same frame again, compare `render
 | `node tools/sidewinder_profile.mjs [--table]` | What the Sierra Sidewinder GPX says (length, grades, turns); `--table` prints the elevation table `src/world/sidewinder.js` carries |
 | `node tools/popmeter.cjs [q=high] [time=day] [z=180] [seconds=12] [shots]` | With the dev server running (`POPURL` if not on :5173): pop-in per metre ridden, by what caused it (shadow box, terrain, forest, forest shadow casters, ground cover, places and signs, animals). See `docs/features/pop-in.md` |
 | `node tools/cullcheck.cjs [preset] [z]` | With the dev server running: nothing on screen is missing from the culled instance buffers, and none is full |
+| `node tools/gpucost.cjs [--q high] [--time day\|sunset\|both] [--views 120,496,1040,1558] [--shadowby] [--json F]` | GPU cost proxies per view: draw calls and triangles (colour / shadow / post), forest counts, fragments written and coverage per kind of surface (stencil), near and far of the shadow fade, post buffers; `--shadowby` the shadow-pass triangles by top-level object. Starts its own Vite. `docs/features/graphics-pass.md` |
+| `node tools/cpuframe.cjs [--q] [--z] [--seconds] [--base URL]` | JavaScript time per frame of each of `present()`'s updates and the simulation (mean, p95, worst) |
+| `node tools/imgdiff.mjs <dirA> <dirB> [names] [--out DIR]` | Two screenshot sets of the same views: mean difference, share of pixels changed, luminance; difference pictures |
 
 ## Sidewinder
 
@@ -298,3 +301,31 @@ about 48 m (one draw each, culled by piece, shadows by piece); the water one she
 (`water.js` `sheetRect`, built in about 13 ms) instead of about 160 cells of 32 m. `bridgeOf` takes about
 120 ms once per long bridge (55 ms for an ordinary one), about 1 km before it.
 
+
+## Graphics pass (2026-12-01)
+
+`tools/gpucost.cjs`, High, 844 x 390, two friends, 3 s of autopilot at 7 m/s; before = `ecddb61` (the tip
+the pass started from), after = the end of the pass. Method, the per-surface texture reads and every
+change: `docs/features/graphics-pass.md`.
+
+| view | calls (colour+shadow+post) | colour tris | shadow tris | forest casters | impostors | fragments/px | est. texture reads/px |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| day z120 | 184+78+16 -> 184+78+12 | 2.12 -> 2.09M | 0.88 -> 0.63M | 401 -> 370 | 4827 -> 3146 | 1.99 -> 2.00 | 33.4 -> 21.6 (-35%; scene 22.4 -> 17.1) |
+| day z496 | 152+62+16 -> 153+61+12 | 1.07 -> 1.06M | 0.37 -> 0.21M | 65 -> 62 | 5472 -> 3739 | 1.57 -> 1.49 | 23.2 -> 14.0 (-40%; scene 12.2 -> 9.5) |
+| day z1040 | 169+74+16 -> 167+71+12 | 1.08 -> 1.04M | 0.37 -> 0.21M | 68 -> 57 | 4784 -> 3277 | 1.64 -> 1.64 | 23.1 -> 13.6 (-41%; scene 12.1 -> 9.1) |
+| day z1558 | 190+79+16 -> 190+79+12 | 1.64 -> 1.59M | 0.84 -> 0.60M | 319 -> 289 | 5244 -> 3535 | 2.31 -> 2.25 | 34.3 -> 22.4 (-35%; scene 23.3 -> 17.9) |
+| sunset z120 | 189+78+16 -> 188+78+12 | 2.11 -> 2.09M | 1.09 -> 0.84M | 612 -> 521 | 4859 -> 3146 | 2.29 -> 2.28 | 35.1 -> 23.3 (-34%; scene 24.1 -> 18.8) |
+| sunset z496 | 156+83+16 -> 159+82+12 | 1.07 -> 1.07M | 0.66 -> 0.50M | 326 -> 279 | 5472 -> 3738 | 2.17 -> 2.08 | 26.8 -> 17.5 (-35%; scene 15.8 -> 13.0) |
+| sunset z1040 | 172+78+16 -> 173+77+12 | 1.05 -> 1.08M | 0.43 -> 0.29M | 125 -> 100 | 4784 -> 3272 | 2.46 -> 2.44 | 28.0 -> 18.4 (-34%; scene 17.0 -> 13.9) |
+| sunset z1558 | 194+79+16 -> 194+79+12 | 1.65 -> 1.60M | 1.03 -> 0.84M | 508 -> 461 | 5206 -> 3514 | 2.87 -> 2.82 | 37.6 -> 25.8 (-32%; scene 26.6 -> 21.3) |
+
+Ultra (forest and meadow): estimated reads a pixel -33% to -42%, shadow triangles 1.15M -> 0.81M (forest,
+day) and 0.48M -> 0.26M (meadow); on the phone's pixels Ultra now costs about 5% to 15% more fill than
+High did before. Shadow-pass triangles by object (`--shadowby`, High, day): the three riders about 51k,
+the board 7k; the ground cover's rocks, stumps and logs were 0.27M (meadow) and 0.38M (forest) and are
+0.12M and 0.17M. JavaScript per frame at 9 m/s after warm-up (busy container): the simulation 0.45 to
+0.64 ms, ground cover 0.46 to 0.64 ms (cell generation the most of it; worst frame 20 -> 11 ms after
+the one-a-frame budget), terrain tiles 0.35 to 0.44 ms, forest 0.05 to 0.07 ms.
+Pop-in (`tools/popmeter.cjs`, z 663 to 731, changed px per metre ridden): High sunset 94 -> 65, High day
+62 -> 70 (40 with `?thin=0`), Low sunset 327 -> 131, Low day 108 and 147 -> 168 and 148 (two runs each; the
+meter's spread is one LOD event of 4,600 to 10,500 px; `docs/features/pop-in.md`).

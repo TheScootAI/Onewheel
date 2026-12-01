@@ -242,6 +242,7 @@ function makeLeafMaterial(map, alphaTest, uniforms) {
 `,
     );
   };
+  mat.defines = { OW_FOLIAGE_SHADOW: '' }; // one shadow-map tap, not five (env.js)
   mat.customProgramCacheKey = () => 'ow-leaf';
   return mat;
 }

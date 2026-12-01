@@ -202,10 +202,28 @@ export function installShaderPatches(quality) {
   const before = C.lights_fragment_begin;
   C.lights_fragment_begin = before.replace(
     /directLight\.color \*= \( directLight\.visible && receiveShadow \) \? getShadow\( directionalShadowMap\[ i \],([^;]*?)\) : 1\.0;/,
+    // (beyond the fade only the dapple is left: the five shadow-map taps are skipped there, the same
+    // picture for less work on most of the far ground and foliage; docs/features/graphics-pass.md)
     (m, args) => /* glsl */ `{
-      float owReal = getShadow( directionalShadowMap[ i ],${args});
       float owFade = smoothstep(${fadeStart}, ${fadeEnd}, distance(vWPos, cameraPosition));
-      float owSh = owFade > 0.0 ? mix(owReal, owCanopyShade(vWPos), owFade) : owReal;
+      float owSh = 1.0;
+      if (owFade < 1.0) {
+#if defined( OW_FOLIAGE_SHADOW ) && defined( SHADOWMAP_TYPE_PCF )
+        // leaves, grass and fronds: one hardware-filtered tap (2 x 2 texels) instead of five; on
+        // foliage that sways and is cut out per pixel the soft edge cannot be told apart
+        vec4 owC = vDirectionalShadowCoord[ i ];
+        owC.xyz /= owC.w;
+#ifdef USE_REVERSED_DEPTH_BUFFER
+        owC.z -= directionalLightShadow.shadowBias;
+#else
+        owC.z += directionalLightShadow.shadowBias;
+#endif
+        if (owC.x >= 0.0 && owC.x <= 1.0 && owC.y >= 0.0 && owC.y <= 1.0 && owC.z <= 1.0) owSh = mix(1.0, texture( directionalShadowMap[ i ], owC.xyz ), directionalLightShadow.shadowIntensity);
+#else
+        owSh = getShadow( directionalShadowMap[ i ],${args});
+#endif
+      }
+      if (owFade > 0.0) owSh = mix(owSh, owCanopyShade(vWPos), owFade);
       directLight.color *= ( directLight.visible && receiveShadow ) ? owSh : 1.0;${LOW_SUN_GLSL}
     }`,
   );
