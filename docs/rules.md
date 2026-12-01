@@ -160,3 +160,14 @@ three may reuse a program compiled for a different patch.
   Check the four-place phone-preset screenshot before changing ground colours.
 
 (The main branch wording, 2026-12-01:) Check the phone-preset screenshot before changing ground colours.
+
+## Two more paragraphs moved from CLAUDE.md (2026-12-01, verbatim)
+
+**LOD cross-fade** uses one metric everywhere (horizontal distance from the camera to the object's
+base) and complementary dither, LOD0 into LOD1 as LOD1 into the impostor: `docs/rules.md`.
+
+**Sharpness is the last thing given up.** When frames are slow, `adapt.js` walks down a
+ladder: the speed edge blur, a little resolution (85%), then shafts, bloom and anti-aliasing
+(`Post.setShed`), then resolution to a floor of 70%; it climbs back when frames are fast, and
+the rung is remembered per preset (the readout shows it, `high -5`). `tests/adapt.test.mjs`
+pins the order. History: `docs/rules.md`.

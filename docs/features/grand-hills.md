@@ -27,6 +27,44 @@ Code: `src/world/land.js` "Grand hills" (`HILL_LIST`, `setGrandHills`, `hillLine
 `src/world/slowplan.js` (the displaced feature counted, unplaced), `src/checkpoints.js` (Grand hill),
 `tools/where.mjs` (`hill`); test `tests/grandhill.test.mjs`.
 
+## The second version (2026-12-01): shorter, a drop into it, a few trees, a meandering line
+
+The owner, after riding the first: "the grand hill is actually a bit too long.  It still does not feel steep at the top.  It needs a
+drop into it I think.  I was not sure why HowLau stopped there.  maybe a few trees near the top to show the angle a bit more?  and the
+ruts are straght some and should be curvy, not criss crossing curve, but not just straing down.  Water does not take a path straight
+down.  There should be a clean line down though, even if it turns a bit." The zones, the snapshots of what they displace and
+everything else in the world are as they were; what changed (numbers below this section are the first version's where they differ):
+
+- **Shorter**: the foot of the face is `face` m of z past the lip (`HILL_LIST`): 198 m of trail on the first hill, 195 on the second
+  (259 and 252 before). The run-out after it is longer (about 100 m to the zone's end), easing to the lie of the land.
+- **A drop into it**: the slope is piecewise linear in metres of trail (`slope` in `grandHill`, integrated): the lip rolls over on
+  `HILL_LIP_R` 25 m to the plunge's `HILL_PLUNGE` 45 %, held `HILL_PLUNGE_HOLD` 8 m, then eases on `HILL_MID_R` 40 m to the face's
+  26 %. From the lip to the face's grade 26.9 m of trail, falling 8.8 and 8.9 m. Each hill falls 51.2 and 50.5 m in all (the land
+  beyond lies 58.6 and 65.1 m lower). No kink and no step (the test: the grade never jumps more than 6 % in half a metre; the
+  surface never rises or falls faster than 55 % over any 10 cm of the line or 0.3 m either side).
+- **How the drop rides** (both hills, autopilot steering, `tests/grandhill.test.mjs`): held at 12, 18 or 22 mph the wheel never leaves
+  the ground (the lip's 25 m radius throws nothing under about 15 m/s), no wipe-out, no 'sideways' (nobody is in the air to land
+  crooked); hands off it runs to 14.3 and 14.4 mph; full throttle beeps 12 to 13 m down and nosedives about 65 m down at 32.8 mph
+  (the nosedive speed reads the grade, 32 mph past 10 %: the plunge changes nothing there). Friends ride it at `V_HILL`, no wipe-outs.
+- **A few trees near the top**: 13 on the first hill, 10 on the second (`HILL_TREES` 10 to 14, seeded), `HILL_TREE_OFF` 7 to 20 m
+  either side of the line, from 14 m before the lip to 70 m down, most near the top (10 and 6 of them within 30 m of the lip).
+  `land.js` places them (`hillTreesIn`, on the trail's own frame); `forest.js` `_genCell` plants them (pines and an oak) like any other
+  tree, so they fade in and out with the forest's LODs (no hard cut) and their trunks are solid. The hillside's forest is still off
+  (`treeDensity` 0); the test keeps every tree over 4 m from the dirt line and 6 m from the centre line.
+- **A meandering line, curvy ruts**: below the plunge the line itself swings from side to side (`hillMeander` in `hillX` / `hillDX`,
+  exact derivative): 1.8 m over 76 m on the first hill, 1.4 m over 72 m on the second, eased in 32 m below the lip and out 8 m above
+  the foot. The tightest bend on either face is 48 to 50 m of radius (18 mph rides it). The ruts are laid out from the line, so they
+  meander with it, parallel, never crossing: a near groove each side at 1.02 m and the pair's far one at 1.55 m (`HILL_RUT_C`), each
+  wandering 1 to 2 cm of its own over 30 to 50 m. Least gap between two grooves' walls along either face 0.18 m; the crown (the clean
+  line, 1.6 m wide) is clear of every groove by 0.82 m at the least. The ruts run from below the plunge (29 m) to 4 m above the foot.
+  The dirt is worn `HILL_WORN` 1.4 m wider than the tread (about 4.4 m across) and the rut strip is `HILL_HALF` 2.15 m either side,
+  still in culled 45 m pieces. The 15 mph rut rule bites only in a groove (the crown's `r` is 0, as before).
+- **Why HowLau stopped**: that is the steep drops' ponder (`buddy.js _ponder`; the owner asked for it: "there should be some spots
+  where the other riders come to a stop at and contemplate going forward because the drop is so steep. Always a fun time."). A friend
+  out in front pulls up 2.6 m short of the lip (`PONDER_HOLD`; the second 3.6 m behind), says a drop-wait line ("Whoa. That is
+  steep." / "Uh... after you?"), and follows 0.9 s (the second 2.3 s) after the player rolls in (`PONDER_AFTER`); if the player stops
+  too, the first rolls in alone after 6 to 10 s (`PONDER_TIME`). Kept as it is.
+
 ## Where, and why only those two
 
 - **Measured** (z 0 to 65000): two. The first at meadow 13: crest from z 6706, lip 6728 (8.3 km of
@@ -177,3 +215,8 @@ The trees taken off the hillside more than pay for the rut strip.
 - From far to the side (85 m and more), the dirt line does not show on the terrain's coarse tiles; from
   the foot, the crest and the chase camera it does.
 - Not built: a lone tree on the crest (photo 2), a flat track crossing at the foot (photo 1).
+
+## The first version's CLAUDE.md entry (verbatim)
+
+(the owner: "And you still are not getting what i mean my a long steep hill.   Leave what you have, add two more spots though that are like THIS.", with two photos.) Two, at meadows 13 and 61 (lips z 6728, 31708): 259 and 252 m of trail at 25 and 26 %, falling 62 and 63 m. `land.js` "Grand hills", `ruts.js`, `signs.js`, `V_HILL`; `tests/grandhill.test.mjs`.
+Must not break: `HILL_DEFS` bounds are numbers (`datum` reads them; they read nothing that reads it); the land falls with the tread (datum) and lies lower beyond; a displaced feature is still counted (skillplan, slowplan); traffic off it.

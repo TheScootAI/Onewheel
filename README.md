@@ -237,10 +237,10 @@ it runs away to 20 mph and more; lean back and brake. Lean hard down it and the 
 throw you. The first is about 7.7 km of trail in (`?z=5760` starts you 56 m before its lip), the
 next at about 17, 25 and 37 km.
 
-**Grand hills.** Two whole bare hillsides the trail runs straight down: about 255 m of a worn dirt line at
-25 and 26 %, falling 62 m, ruts either side of a smooth crown, open grass and no trees, a GRAND HILL sign
-before the crest. Hands off, the board runs up to about 14 mph; pinned, it nosedives at 33 mph and the
-ride is over. Friends stop at the crest to look, then ride it at 12 mph. At 8.3 km of trail
+**Grand hills.** Two whole bare hillsides the trail runs down: over the crest a 27 m plunge at 45 %, then
+about 195 m of a worn dirt line at 26 % that meanders gently, curvy ruts either side of a clean crown, open
+grass, a few trees up by the crest, a GRAND HILL sign before it; about 51 m down in all. Hands off, the
+board runs up to about 14 mph; pinned, it nosedives at 33 mph and the ride is over. Friends stop at the crest to look, then ride it at 12 mph. At 8.3 km of trail
 (`?start=hill`) and 41.5 km (`?start=hill:2`).
 
 **Ruts.** Every couple of km a stretch of tread (25 to 60 m) is worn into two or three ruts that sway

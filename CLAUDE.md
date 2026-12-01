@@ -411,8 +411,7 @@ a tuned copy into another shader.
 
 **Global shader patches** (`installShaderPatches()`): after a three.js upgrade, read the console first. A material patch needs a `customProgramCacheKey` (`docs/rules.md`).
 
-**LOD cross-fade** uses one metric everywhere (horizontal distance from the camera to the object's
-base) and complementary dither, LOD0 into LOD1 as LOD1 into the impostor: `docs/rules.md`.
+**LOD cross-fade**: one distance metric, complementary dither (`docs/rules.md`).
 
 **Plants never appear in a wave.** Each plant instance has a rank and its own draw range,
 so the ground fills in as you approach; a single shared range made
@@ -421,11 +420,7 @@ them sprout a few metres ahead, which the owner called disappointing.
 **Pop-in: never hard-cut what shows, and pick shadow casters by where their shadow falls**
 (`docs/features/pop-in.md`; measure with `tools/popmeter.cjs`, day AND sunset, Low AND High).
 
-**Sharpness is the last thing given up.** When frames are slow, `adapt.js` walks down a
-ladder: the speed edge blur, a little resolution (85%), then shafts, bloom and anti-aliasing
-(`Post.setShed`), then resolution to a floor of 70%; it climbs back when frames are fast, and
-the rung is remembered per preset (the readout shows it, `high -5`). `tests/adapt.test.mjs`
-pins the order. History: `docs/rules.md`.
+**Sharpness is the last thing given up**: `adapt.js`'s ladder, pinned by `tests/adapt.test.mjs` (`docs/rules.md`).
 
 **Presets need a reload** (`quality.js` sizes buffers and shader text at boot).
 
@@ -481,8 +476,8 @@ Must not break: pickers read place records, `smoothBase`, curvature only (not `o
 Details: `docs/features/long-steeps.md`.
 
 ### Grand hills
-(the owner: "And you still are not getting what i mean my a long steep hill.   Leave what you have, add two more spots though that are like THIS.", with two photos.) Two, at meadows 13 and 61 (lips z 6728, 31708): 259 and 252 m of trail at 25 and 26 %, falling 62 and 63 m. `land.js` "Grand hills", `ruts.js`, `signs.js`, `V_HILL`; `tests/grandhill.test.mjs`.
-Must not break: `HILL_DEFS` bounds are numbers (`datum` reads them; they read nothing that reads it); the land falls with the tread (datum) and lies lower beyond; a displaced feature is still counted (skillplan, slowplan); traffic off it.
+(the owner: "And you still are not getting what i mean my a long steep hill.   Leave what you have, add two more spots though that are like THIS.", with two photos; then "the grand hill is actually a bit too long.  It still does not feel steep at the top.  It needs a drop into it I think.  I was not sure why HowLau stopped there.  maybe a few trees near the top to show the angle a bit more?  and the ruts are straght some and should be curvy, not criss crossing curve, but not just straing down.  Water does not take a path straight down.  There should be a clean line down though, even if it turns a bit.") Two (lips z 6728, 31708): a 27 m plunge at 45 %, then 198 / 195 m of trail at 26 %; a meandering line, ruts beside it, a few trees at the top. `land.js` "Grand hills", `ruts.js`, `forest.js`, `V_HILL`; `tests/grandhill.test.mjs`.
+Must not break: `HILL_LIST` bounds are numbers (`datum` reads them); the land falls with the tread; displaced features stay counted; crown 0.8 m clear of grooves; traffic off it.
 Details: `docs/features/grand-hills.md`.
 
 ### Trail skills features
