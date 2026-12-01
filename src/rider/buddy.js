@@ -35,6 +35,7 @@ const V_MAX = 12.2; // m/s (27 mph): a friend's ceiling. The player's board goes
 const V_CHASE = 2.6; // m/s faster than the player while catching up
 const A_CATCH = 3.0; // m/s^2 of turn the most a friend going faster than the player takes a bend with (v^2 * curvature)
 const V_RETURN = 3.6; // m/s riding back to a fallen player
+const V_RETURN_SLOW = 2.0; // ... in a boulder garden or a split
 const V_TURN = 1.3; // m/s while turning round on the spot
 const V_DECK_TURN = 0.7; // ... and on a long bridge's deck, between its rails (land.js railCollide)
 const ASSIST = 3.2; // m/s^2 the buddy can add beyond what its motor gives (see _drive)
@@ -310,6 +311,10 @@ export class Buddy {
       aimS = trailAhead(_b.s, dir * 4);
       const stand = circuit ? 0.8 : this.stand;
       want = far > stand && Math.abs(along) > 1.5 ? Math.min(V_RETURN, 0.8 + (far - stand) * 0.8) : 0;
+      // (coming back through a boulder garden or down a split's path, turning round among the boulders: under physics.js
+      // CRASH_ROCK 2.4 m/s, so a brush with one bounces, never throws. At V_RETURN one went down, cause 'rock')
+      const sz = slowZone(_b.s, 4);
+      if (sz && sz.kind !== 'ford') want = Math.min(want, V_RETURN_SLOW);
     } else {
       // (single file where the tread is narrow: closer at speed brings the two leads within 1.1 m of each other, so
       // they rode abreast, and in a boulder garden's corridor `separate` pushed one sideways into a boulder)

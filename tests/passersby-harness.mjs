@@ -2,22 +2,23 @@
 // of each other as in the game) and the trail traffic (world/passersby.js), all headless.
 import { BoardSim, bendSpeed } from '../src/rider/physics.js';
 import { nearestTrail, rutAhead } from '../src/world/land.js';
-import { fordNear } from '../src/world/slowplan.js';
+import { fordNear, slowZone } from '../src/world/slowplan.js';
 import { Buddy, separate } from '../src/rider/buddy.js';
 import { Passersby } from '../src/world/passersby.js';
 import { autopilotSteer, autopilotThrottle, cruise, DT } from './helpers.mjs';
 
-export const HOLD_SLOW = 12 / 2.23694; // m/s: what a `hold` player takes a ford or ruts at (faster is a fall there: physics.js SLOW_CRASH, rutRide)
+export const HOLD_SLOW = 12 / 2.23694; // m/s: what a `hold` player takes a ford, ruts or a boulder garden at (faster is a fall there: physics.js SLOW_CRASH, rutRide; the garden's weave clips a boulder at 18 mph)
 /**
  * The player's throttle. The autopilot (default) slows for everything a follower does (trailSpeed: bends, steep drops,
  * ruts, slow areas), so it can never leave the friends behind at one. `hold` is a person holding a speed: slowing
- * for the bends (bendSpeed) and to HOLD_SLOW in a ford or ruts, and through everything else (a split, a boulder
- * garden, a steep drop, a grand hill, a long bridge) at the speed held, as the owner does.
+ * for the bends (bendSpeed) and to HOLD_SLOW in a ford, ruts or a boulder garden, and through everything else (a split,
+ * a steep drop, a grand hill, a long bridge) at the speed held, as the owner does.
  */
 function playerThrottle(player, sp, hold) {
   if (!hold) return autopilotThrottle(player, cruise(sp)(player));
   const s = nearestTrail(player.x, player.z, {}).s;
-  const slow = fordNear(s, 12) || rutAhead(s, 12) ? HOLD_SLOW : Infinity;
+  const sz = slowZone(s, 12);
+  const slow = fordNear(s, 12) || rutAhead(s, 12) || (sz && sz.kind === 'boulders') ? HOLD_SLOW : Infinity;
   return cruise(Math.min(sp, bendSpeed(s), slow))(player);
 }
 
