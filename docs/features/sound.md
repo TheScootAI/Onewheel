@@ -80,3 +80,6 @@ The owner: "remove the first pushback beep". `Sound._warn` no longer plays `beep
 ## The audible buzz is half as loud (2026-12-01)
 
 The owner: "lower the volume of the pushback "haptics"". The sound of the haptic buzz from 25 mph (`Sound._warn`, the square-wave motor rasp) is now 0.5 of its old gain (about 6 dB down: 0.0275 to 0.07, was 0.055 to 0.14). The controller / phone rumble (`rumble.js`) is unchanged; if the owner meant that, lower the 'buzz' effect strength.
+
+
+Then: "make pushback haptic sound a SMIDGE louder": the buzz's gain factor is 0.65 of the original (was 0.5).
