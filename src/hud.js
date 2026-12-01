@@ -10,7 +10,7 @@ export class Hud {
   constructor() {
     this.el = {
       hud: $('hud'), spd: $('spd'), unit: $('unit'), batt: $('batt'), battPct: $('battPct'), dist: $('dist'), top: $('top'), seg: $('seg'), warn: $('warn'),
-      segTime: $('segTime'), segSub: $('segSub'), hint: $('hint'), fps: $('fps'), menu: $('menu'), loading: $('loading'), loadBar: $('loadBar'), loadText: $('loadText'), loadDetail: $('loadDetail'), retry: $('retry'), air: $('air'),
+      segTime: $('segTime'), segName: $('segName'), segBest: $('segBest'), hint: $('hint'), fps: $('fps'), menu: $('menu'), loading: $('loading'), loadBar: $('loadBar'), loadText: $('loadText'), loadDetail: $('loadDetail'), retry: $('retry'), air: $('air'),
       fade: $('fade'), sticks: [$('stickL'), $('stickR')], menuSub: $('menuSub'),
       hp: $('hp'), hpFill: $('hpFill'), hpPct: $('hpPct'), hpDmg: $('hpDmg'),
     };
@@ -107,10 +107,12 @@ export class Hud {
   /** The segment running now (segments.js SegmentTimer.current(), or null): its name, time so far and best, at the top centre: the time big, its name and the best to beat under it. */
   segment(cur) {
     const time = cur ? formatTime(cur.t) : '';
-    const sub = cur ? `${cur.label}${cur.best != null ? '  ·  best ' + formatTime(cur.best) : ''}` : '';
+    const best = cur && cur.best != null ? 'best ' + formatTime(cur.best) : '';
     this.set('segT', time, (v) => (this.el.segTime.textContent = v));
-    this.set('segS', sub, (v) => {
-      this.el.segSub.textContent = v;
+    this.set('segS', cur ? `${cur.label}|${best}` : '', (v) => {
+      // the name may be cut short on a narrow screen (CSS ellipsis); the best to beat never is
+      this.el.segName.textContent = cur ? cur.label : '';
+      this.el.segBest.textContent = best;
       this.el.seg.hidden = !v;
     });
   }

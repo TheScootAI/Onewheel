@@ -5,6 +5,7 @@
 //   name      required: the file is <out>/<name>.png
 //   q         URL parameters, an object ({ "z": 300, "rider": "bolt", "time": "sunset" }) or a string ("z=300&q=low")
 //   title     true: the title screen (no `play`); otherwise `play` is added
+//   touch     true: a phone's coarse pointer (hasTouch + isMobile), for the pause button and speed picker
 //   size      [w, h], default [844, 390] (the owner's phone held sideways)
 //   frames    default 3 (the loop must stop or the screenshot times out)
 //   workshop  true: open the Workshop from the title screen (t.workshop.open()); orbit: [yaw, pitch]
@@ -82,7 +83,9 @@ async function startVite() {
 
 async function shoot(browser, base, v, out, verbose) {
   const [w, h] = v.size || [844, 390];
-  const page = await browser.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: 1 });
+  // touch: true emulates a phone's coarse pointer (pause button, speed picker, touch sticks show)
+  const ctx = v.touch ? await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 1, hasTouch: true, isMobile: true }) : null;
+  const page = ctx ? await ctx.newPage() : await browser.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: 1 });
   const seen = new Set();
   const say = (s) => {
     if (seen.has(s)) return;
@@ -111,6 +114,7 @@ async function shoot(browser, base, v, out, verbose) {
     say('FAILED: ' + e.message.split('\n')[0]);
   } finally {
     await page.close();
+    if (ctx) await ctx.close();
   }
 }
 
