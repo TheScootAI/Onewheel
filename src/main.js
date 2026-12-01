@@ -553,10 +553,37 @@ async function boot() {
   prefetchRiders();
   // Browsers hold sound back until a tap or a key press, and iOS parks it again whenever the
   // page is hidden: every gesture gives it another chance (see audio.js).
-  for (const ev of ['pointerup', 'touchend', 'click', 'keydown']) window.addEventListener(ev, () => sound.unlock(), true);
+  // The first gesture anywhere (a chip on the title screen counts) builds and wakes the audio context, so a
+  // ride started by a controller button (not a gesture to a browser) finds sound already running.
+  for (const ev of ['pointerup', 'touchend', 'click', 'keydown']) window.addEventListener(ev, () => (sound.ctx ? sound.unlock() : sound.start()), true);
   const post = params.has('nopost') ? null : new Post(renderer, scene, camera, quality);
 
   const auto = { on: params.has('auto') };
+  let soundWait = 0;
+  let soundHinted = false;
+  // The launch screen: a title and a Let's Float! button. The tap is the browser's gesture for sound (a controller button is not one);
+  // not shown for `?frames` / `?play` (screenshots and tests), nor again after a reload the game itself asked for (sessionStorage).
+  const launchEl = document.getElementById('launch');
+  let launched = true;
+  try {
+    launched = !launchEl || (!params.has('launch') && (params.has('play') || params.has('nolaunch') || +(params.get('frames') || 0) > 0 || sessionStorage.getItem('tf-launched') === '1'));
+  } catch {
+    launched = !launchEl;
+  }
+  if (!launched) launchEl.classList.remove('hidden');
+  function dismissLaunch() {
+    if (launched) return;
+    launched = true;
+    launchEl.classList.add('hidden');
+    try {
+      sessionStorage.setItem('tf-launched', '1');
+    } catch {
+      /* storage may be unavailable */
+    }
+    sound.ctx ? sound.unlock() : sound.start();
+    hud.showMenu(state === 'menu');
+  }
+  document.getElementById('launchBtn')?.addEventListener('click', dismissLaunch);
   let state = 'menu'; // 'menu' | 'riding' | 'paused' | 'workshop' | 'over' (the Ride over screen, after the ambulance)
   let workshopPrebuild = 'waiting'; // the Workshop's idle build: 'waiting' | 'running' | 'held' (riding) | 'done'
   let respawnTimer = -1; // seconds until an automatic reset after a wipe-out
@@ -569,6 +596,11 @@ async function boot() {
     chase.shake = 0.12;
     sound.crash(Math.abs(v));
     chatter.event({ type: 'crash', who: 'player', cause });
+    if (chatter.songCut) {
+      chatter.songCut = false; // (the rut song stops mid-line; the subtitle goes with it)
+      sound.stopSong();
+      hud.sayUntil = 0;
+    }
     respawnTimer = MAX_DOWN_TIME;
     // health (health.js): this fall's damage, once per crash, the player's only, while riding and before any ambulance
     let out = false;
@@ -642,7 +674,7 @@ async function boot() {
   };
 
   // --- voices: what chatter.js hears about, and playing what it decides
-  const chatState = { riding: false, player: '', friends: ['', ''], dist: [Infinity, Infinity], down: [false, false], ponder: [false, false], speed: 0, crashed: false, gap: [0, 0] };
+  const chatState = { riding: false, player: '', friends: ['', ''], dist: [Infinity, Infinity], down: [false, false], ponder: [false, false], speed: 0, crashed: false, gap: [0, 0], inRut: false };
   const said = [{ state: 'lead', chased: false, ponder: '' }, { state: 'lead', chased: false, ponder: '' }]; // per friend slot: what was last seen
   let lipDrop = null; // the steep drop the friends last stood (or were pulling up) at ...
   let lipCheered = null; // ... and the one the player was last cheered down
@@ -654,6 +686,7 @@ async function boot() {
     chatState.player = riderChoice;
     // (for the catch phrase: chatter.js CATCH)
     chatState.speed = Math.abs(sim.v);
+    chatState.inRut = sim.inRuts; // (Rootbeer's rut song: chatter.js RUT)
     chatState.crashed = sim.crashed || rider.fall.active || respawning;
     friends.slots.forEach((slot, i) => {
       const b = slot.buddy;
@@ -1295,6 +1328,10 @@ async function boot() {
 
   function handleActions() {
     for (const a of input.takeActions()) {
+      if (!launched) {
+        if (a === 'start' || a === 'pad:a' || a === 'pad:start') dismissLaunch(); // (a controller press: sound still waits for a tap, the toast says so)
+        continue;
+      }
       if (padAct(a)) continue; // a gamepad press, an arrow key, Enter on a ringed button (padAct below)
       if (state === 'workshop') {
         if (a === 'pause') closeWorkshop(); // Esc / P: back (Enter / Space do nothing there)
@@ -1338,7 +1375,14 @@ async function boot() {
     }
     present(simDt, restream); // (a changed view offset culls afresh: the culled sets only watch the camera move and turn)
     restream = false;
-    sound.update(sim, simDt);
+    if (state !== 'menu') sound.update(sim, simDt); // (the context may be awake in the menu already: the idling backdrop board stays silent)
+    // sound the browser is still holding back (a ride begun by a controller button, no tap yet): say so once
+    if (state === 'riding' && sound.ctx && sound.ctx.state !== 'running' && !sound.paused) {
+      if ((soundWait += simDt) > 2 && !soundHinted) {
+        soundHinted = true;
+        hud.toast('No sound yet: tap the screen or press a key once', 3600);
+      }
+    } else soundWait = 0;
     siren();
   }
 
@@ -1360,7 +1404,7 @@ async function boot() {
   // were (input.js); the menus get a focus ring the D-pad / left stick (or the arrow keys) move.
   /** Which screen a press is for: 'menu' (title or pause), 'workshop', 'over', 'riding', or null (a fade). */
   function navScreen() {
-    if (respawning) return null;
+    if (respawning || !launched) return null;
     if (state === 'menu' || state === 'paused') return 'menu';
     return state === 'workshop' || state === 'over' || state === 'riding' ? state : null;
   }
@@ -1561,7 +1605,7 @@ async function boot() {
     frames++;
     if (frames === 2) {
       hud.doneLoading();
-      hud.showMenu(state === 'menu');
+      if (launched) hud.showMenu(state === 'menu');
     }
     const done = maxFrames && frames >= maxFrames;
     if (!maxFrames || done) window.__ready = true;

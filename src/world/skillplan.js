@@ -49,7 +49,7 @@ import {
 import { postsBetween } from './passersby.js'; // (the rangers and the hikers who stand by the trail: read at call time only, as land.js is)
 import { faunaBetween } from './fauna.js'; // (the animals, likewise)
 import { trailBrush } from './brushplan.js'; // (the brush runs: they read nothing of this file)
-import { trailBoulders, trailSplits, trailFords } from './slowplan.js'; // (the boulder gardens, splits and fords: likewise)
+import { trailBoulders, trailSplits, trailFords, splitZone, splitLanePoint, SKILLS_PICK, SPLIT_TAPER, PATH_SWERVE_HALF } from './slowplan.js'; // (the boulder gardens, splits and fords: likewise)
 import { hash2i, makeRng } from '../util.js';
 
 const SEED = 77123;
@@ -110,6 +110,19 @@ const SPECS = {
       if (m < 2.2) return ramp(m, 2.2, 0.3, 1.2);
       return 0.3 + 0.13 * (1 - Math.cos(((u - 2.2) * 2 * Math.PI) / 4.2));
     },
+  },
+  // A split's balance beam (splitBeams, below; not one of SKILL_KINDS): the owner's photo, a raised
+  // timber skinny with a brick cap, 0.5 m wide and 0.3 m up, on one path of a split. Its ramps are long
+  // and their tops gentle (curvature g / c 0.053: at 12 m/s that asks 7.6 of the 9.8 m/s^2 that would
+  // lift a board), because a split has no speed rule: whoever takes the beam takes it at their speed.
+  beam: {
+    L: 11, plank: 0.25, hw: 0.33, top: 0.3, wander: 0.18,
+    h: (u) => ramp(Math.min(u, 11 - u), 3.5, 0.3, 2.5),
+  },
+  // ... and a shorter one where the path bends too much for that (ramp tops 0.065: 9.4 of 9.8 at 12 m/s)
+  beamShort: {
+    L: 7.5, plank: 0.25, hw: 0.33, top: 0.25, wander: 0.18,
+    h: (u) => ramp(Math.min(u, 7.5 - u), 3, 0.25, 2),
   },
 };
 const tables = {};
@@ -390,6 +403,111 @@ export function skillSigns(s0, s1, out = []) {
   return out;
 }
 
+// --- A split's balance beams ------------------------------------------------------------------
+// The owner: "add more trail splits and have one side have a skills obsticle like this. again, i can go
+// as fast as I can control, don't force me to go slow through those." Every split's SKILLS_PICK path
+// (slowplan.js: the rider's right) carries balance beams one after another along its whole part, each
+// standing on that path's lane (its centre, where trailLane rides) the way a skills feature stands on
+// the trail's centre line; the other path stays plain dirt for whoever would rather not. They are the
+// same records as the features (kind 'beam'), so the surface, the physics (deck, wide slope, walls) and
+// the drawing are the features' own; they are not in trailSkills (no sign of their own, no slot, the
+// friends' SKIRT does not see them: the friends take the plain path, buddy.js splitPick). Built the first
+// time anything asks, from the split record and the ground (which reads nothing of this).
+export const BEAM_GAP = [24, 40]; // m of path between one beam's end and the next one's start
+const BEAM_IN = 4; // m of path before and after a beam that the lane must keep to its line too (the way on and off)
+const NO_BEAMS = [];
+let beamBuilding = false;
+const _lp = { s: 0, d: 0, x: 0, z: 0 };
+
+/** Fit a beam to split z's skills path from t metres of trail on, or null. */
+function fitBeam(z, t, i, kind) {
+  const sp = SPECS[kind];
+  const L = sp.L;
+  splitLanePoint(z, t, SKILLS_PICK, _lp);
+  const ax = _lp.x;
+  const az = _lp.z;
+  splitLanePoint(z, t + L, SKILLS_PICK, _lp); // (a metre of path is a metre of trail within a few per cent: the beam is fitted to its own chord)
+  const len = Math.hypot(_lp.x - ax, _lp.z - az);
+  const ux = (_lp.x - ax) / len;
+  const uz = (_lp.z - az) / len;
+  // across the chord, + toward the rider's left: (uz, -ux); the lane's sag at the middle, halved, so it strays as far either side
+  splitLanePoint(z, t + L / 2, SKILLS_PICK, _lp);
+  const sag = (_lp.x - (ax + ux * len / 2)) * uz - (_lp.z - (az + uz * len / 2)) * ux;
+  const x0 = ax + (sag / 2) * uz;
+  const z0 = az - (sag / 2) * ux;
+  const f = { k: `beam${Math.round(z.a)}:${i}`, kind, beam: true, split: z, s: 0, side: SKILLS_PICK, L, hw: sp.hw, plank: sp.plank, top: sp.top, wander: sp.wander, pump: false, oneWay: false, x0, z0, ux, uz, yaw: Math.atan2(ux, uz), xc: x0 + (ux * L) / 2, zc: z0 + (uz * L) / 2, P: table(kind), u0: -EXT, u1: L + EXT, dev: 0, sign: null };
+  f.reach = L / 2 + 6;
+  // the lane keeps within `wander` of its line from BEAM_IN before it to BEAM_IN after
+  for (let q = -BEAM_IN; q <= L + BEAM_IN; q += 0.5) {
+    splitLanePoint(z, t + q, SKILLS_PICK, _lp);
+    const w = Math.abs((_lp.x - x0) * uz - (_lp.z - z0) * ux);
+    if (q >= f.u0 && q <= f.u1) f.dev = Math.max(f.dev, w);
+    if (w > sp.wander) return null;
+  }
+  f.s = splitLanePoint(z, t + L / 2, SKILLS_PICK, _lp).s;
+  // the ground: near a straight line from one end to the other, the ends coming up out of it (no step)
+  f.y0 = groundHeight(x0, z0);
+  skillPoint(f, L, 0, _pt);
+  f.grade = (groundHeight(_pt[0], _pt[1]) - f.y0) / L;
+  if (Math.abs(f.grade) > 0.12) return null;
+  for (let u = f.u0; u <= f.u1 + 1e-6; u += 0.25) {
+    for (const w of [-sp.hw, 0, sp.hw]) {
+      skillPoint(f, u, w, _pt);
+      const g = groundHeight(_pt[0], _pt[1]);
+      const dev = g - (f.y0 + f.grade * u);
+      if (dev > 0.12 || dev < -0.25) return null;
+      const end = Math.min(u - f.u0, f.u1 - u);
+      if (end < 1.5 && Math.abs(dev) > 0.08) return null;
+      if (end < 0.3 && g < skillLineY(f, u) + 0.02) return null;
+    }
+  }
+  return f;
+}
+function buildBeams(z) {
+  const out = [];
+  const rng = makeRng(hash2i(z.g, Math.round(z.a), 4471));
+  // (clear of its path's boulders and the lane's swerve round them)
+  const clear = (t, L) => z.swerves.every((q) => q.pick !== SKILLS_PICK || t + L + BEAM_IN < q.t - PATH_SWERVE_HALF || t - BEAM_IN > q.t + PATH_SWERVE_HALF);
+  // the long beam where the path is straight enough for it, else the short one
+  for (let t = SPLIT_TAPER + BEAM_IN + 2 + rng() * 6; t <= z.L - SPLIT_TAPER - BEAM_IN - 2 - SPECS.beamShort.L; ) {
+    let f = null;
+    for (const kind of ['beam', 'beamShort']) {
+      const L = SPECS[kind].L;
+      if (!f && t + L <= z.L - SPLIT_TAPER - BEAM_IN - 2 && clear(t, L)) f = fitBeam(z, t, out.length, kind);
+    }
+    if (f) {
+      out.push(f);
+      t += f.L + BEAM_GAP[0] + (BEAM_GAP[1] - BEAM_GAP[0]) * rng();
+    } else t += 1;
+  }
+  return out;
+}
+/** The balance beams on split z's skills path, in order along it (built the first time asked). */
+export function splitBeams(z) {
+  if (z.beams) return z.beams;
+  if (beamBuilding) return NO_BEAMS; // (the fit reads the ground, which never asks for a deck; this is only a guard)
+  beamBuilding = true;
+  try {
+    z.beams = buildBeams(z);
+  } finally {
+    beamBuilding = false;
+  }
+  return z.beams;
+}
+/** Every split beam whose middle is at a trail parameter in [s0, s1), in order. */
+export function trailBeams(s0, s1, out = []) {
+  for (const z of trailSplits(s0 - 400, s1 + 400)) for (const f of splitBeams(z)) if (f.s >= s0 && f.s < s1) out.push(f);
+  return out;
+}
+/** The split beam that may reach world z (its way on and off included), or null. */
+export function beamNear(z) {
+  const sp = splitZone(z, 20);
+  if (!sp) return null;
+  let best = null;
+  for (const f of splitBeams(sp)) if (Math.abs(z - f.zc) < f.reach && (!best || Math.abs(z - f.zc) < Math.abs(z - best.zc))) best = f;
+  return best;
+}
+
 // --- What the wheel rides on ----------------------------------------------------------------
 /**
  * The riding surface at (x, z) where the ground there is h: the feature's deck if one stands over
@@ -397,7 +515,12 @@ export function skillSigns(s0, s1, out = []) {
  */
 export function skillSurface(x, z, h, o) {
   const f = skillNear(z);
-  if (!f) return h;
+  const y = f ? deckOf(f, x, z, h, o) : h;
+  if (y > h) return y;
+  const b = beamNear(z); // (a split's balance beam: the same record, kind 'beam')
+  return b ? deckOf(b, x, z, h, o) : h;
+}
+function deckOf(f, x, z, h, o) {
   const ex = x - f.x0;
   const ez = z - f.z0;
   const w = ex * f.uz - ez * f.ux;
@@ -465,7 +588,9 @@ const _o = { deck: null, h: 0 };
  */
 export function skillDistance(x, z) {
   const f = skillNear(z);
-  if (!f) return Infinity;
+  const b = beamNear(z);
+  const db = b ? timberOf(b, x, z) : Infinity; // (a split's beam: its timber only, the island and the other path beside it grow as they do)
+  if (!f) return db;
   const ex = x - f.x0;
   const ez = z - f.z0;
   const u = ex * f.ux + ez * f.uz;
@@ -474,12 +599,15 @@ export function skillDistance(x, z) {
   const dw = Math.max(0, w - f.plank - LANE_HALF);
   let d = Math.hypot(du, dw);
   if (f.sign) d = Math.min(d, Math.hypot(x - f.sign.x, z - f.sign.z));
-  return d;
+  return Math.min(d, db);
 }
-/** How far (x, z) is from a feature's timber itself (Infinity when none is near): for whoever walks about beside the trail. */
+/** How far (x, z) is from a feature's timber itself (Infinity when none is near): for whoever walks about beside the trail. A split's beams too. */
 export function skillTimber(x, z) {
   const f = skillNear(z);
-  if (!f) return Infinity;
+  const b = beamNear(z);
+  return Math.min(f ? timberOf(f, x, z) : Infinity, b ? timberOf(b, x, z) : Infinity);
+}
+function timberOf(f, x, z) {
   const ex = x - f.x0;
   const ez = z - f.z0;
   const u = ex * f.ux + ez * f.uz;

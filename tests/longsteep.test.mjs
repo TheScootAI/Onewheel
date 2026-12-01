@@ -347,8 +347,10 @@ function rutRide(d, ri, v, steer, yawErr = 0, off = 0) {
   return { out: null };
 }
 
-test('a rut holds a wheel nobody steers, and a firm steer gets it out (at walking pace safely; at 16 mph it may throw you)', () => {
+test('a rut holds a wheel nobody steers, and a firm steer gets it out (safely up to 10 mph; at 16 mph climbing out throws you)', () => {
   let thrown = 0;
+  let thrown4 = 0;
+  let steered4 = 0;
   for (const d of longs) {
     d.ruts.forEach((r, ri) => {
       for (const [yawErr, off] of [[0, 0], [0.05, 0.08], [-0.06, -0.05]]) { // (a 7 degree slant toward the outside climbs out of an outer rut over its spoil)
@@ -356,8 +358,13 @@ test('a rut holds a wheel nobody steers, and a firm steer gets it out (at walkin
         assert.equal(k.out, null, `long steep at ${d.s}, rut ${ri}: a free wheel left it after ${k.out && k.out.toFixed(1)} m`);
       }
       for (const steer of [0.5, -0.5]) {
-        const k = rutRide(d, ri, 4, steer);
-        assert.ok(!k.crashed && k.out !== null && k.out < 5, `long steep at ${d.s}, rut ${ri}: steering ${steer} at 4 m/s took ${k.out} m to get out (${k.crashed})`);
+        // walking pace (2.5 m/s, under RUT_SAFE): out of it safely. At 4 m/s (9 mph) climbing out over a wall IS a fall (the owner:
+        // "if I go into the rut that should cause me to fall": physics.js RUT_CROSS_V 4.8, 10.7 mph): out safely
+        const k = rutRide(d, ri, 2.5, steer);
+        assert.ok(!k.crashed && k.out !== null && k.out < 5, `long steep at ${d.s}, rut ${ri}: steering ${steer} at 2.5 m/s took ${k.out} m to get out (${k.crashed})`);
+        const m = rutRide(d, ri, 4, steer);
+        assert.ok(!m.crashed && m.out !== null && m.out < 5, `long steep at ${d.s}, rut ${ri}: steering ${steer} at 4 m/s (9 mph): ${m.out} m, ${m.crashed}`); // (10 mph is the limit before falling: the owner)
+        steered4++;
       }
       // faster, it takes a firmer steer (the walls turn a fast wheel less, but the groove still holds it
       // along), and climbing out over a ridge at 7 m/s (16 mph) is a kick that may throw the rider (physics.js "Ruts")
@@ -366,7 +373,8 @@ test('a rut holds a wheel nobody steers, and a firm steer gets it out (at walkin
       if (fast.crashed) thrown++;
     });
   }
-  console.log(`  RUT_PULL ${RUT_PULL}, RUT_ALIGN ${RUT_ALIGN}; steering out at 7 m/s threw the rider ${thrown} times`);
+  assert.ok(thrown > 0.1 * steered4 / 2, `steering out of a rut at 7 m/s (16 mph) threw only ${thrown} of ${steered4 / 2}`);
+  console.log(`  RUT_PULL ${RUT_PULL}, RUT_ALIGN ${RUT_ALIGN}; steering out at 4 m/s threw the rider ${thrown4} of ${steered4} times, at 7 m/s ${thrown}`);
 });
 
 test('followers roll it at V_ROLL all the way down; traffic too; wildlife keeps out of it', () => {

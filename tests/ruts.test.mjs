@@ -4,7 +4,7 @@
 // Every section in the first 65 km is checked, not the first.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BoardSim, RUT_BAIL, RUT_HARD, RUT_KICK_MIN, RUT_SAFE, V_RUT, rutSpeed, trailSpeed } from '../src/rider/physics.js';
+import { BoardSim, RUT_BAIL, RUT_CROSS_CLIMB, RUT_CROSS_SIN, RUT_CROSS_V, RUT_HARD, RUT_KICK_MIN, RUT_SAFE, V_RUT, rutSpeed, trailSpeed } from '../src/rider/physics.js';
 import { Buddy } from '../src/rider/buddy.js';
 import { redwoodThrottle } from '../src/controls.js';
 import {
@@ -165,15 +165,17 @@ function cross(d, v, ang, { q0 = -0.9, t0 = 12, sw = 1, dt = DT, sim = null } = 
   sim.measureGrade();
   const r = { kicks: [], rock: 0, sim };
   sim.onRut = (k) => r.kicks.push(k);
-  for (let t = 0; t < 1.2 && !sim.crashed; t += dt) {
+  r.peak = 0;
+  for (let t = 0; t < 1.2 && !sim.crashed && sim.z < d.end - 2; t += dt) {
     sim.step(dt, { thr: cruise(v * sw)(sim), steer: 0, jump: false });
     r.rock = Math.max(r.rock, Math.abs(sim.wobbleRoll));
+    r.peak = Math.max(r.peak, Math.abs(sim.v));
   }
   r.max = Math.max(0, ...r.kicks);
   return r;
 }
 
-test('crossing ruts: nothing below 8 mph; above, a kick growing with the speed and the angle, a rock of the board; hard crossings bail', () => {
+test('crossing ruts: nothing below 8 mph; above, a kick growing with the speed and the angle, a rock of the board; shallow lines rock, hard crossings bail', () => {
   assert.ok(RUT_SAFE > 7 * MPH && RUT_SAFE < 8 * MPH && RUT_HARD > 11.5 * MPH && RUT_HARD < 12.5 * MPH);
   const sum = (mph, deg, o) => {
     let bails = 0;
@@ -198,10 +200,11 @@ test('crossing ruts: nothing below 8 mph; above, a kick growing with the speed a
     assert.equal(s.bails, 0, `7 mph at ${deg} deg`);
     assert.ok(s.max < RUT_KICK_MIN, `7 mph at ${deg} deg: a kick of ${s.max.toFixed(3)}`);
   }
-  // moderate: rocked, not thrown
-  const mod = sum(10, 20);
-  assert.equal(mod.bails, 0, '10 mph at 20 deg');
-  assert.ok(mod.rock > 0.8 * DEG, `10 mph at 20 deg rocks the rider only ${(mod.rock / DEG).toFixed(1)} deg`);
+  // moderate: a shallow line (under RUT_CROSS_SIN, 9.8 degrees across) is rocked, not thrown. (The owner: "if I go into
+  // the rut that should cause me to fall": from 10 degrees across, 10 mph and up, it is a fall: the next test)
+  const mod = sum(15, 2);
+  assert.equal(mod.bails, 0, '15 mph at 2 deg');
+  assert.ok(mod.rock > 0.8 * DEG, `15 mph at 2 deg rocks the rider only ${(mod.rock / DEG).toFixed(1)} deg`);
   // more speed, more angle: a harder kick
   const a = sum(10, 12);
   const b = sum(15, 12);
@@ -213,7 +216,52 @@ test('crossing ruts: nothing below 8 mph; above, a kick growing with the speed a
   const fast = sum(20, 15);
   assert.ok(hard.bails >= crossable.length * 0.8, `12 mph at 25 deg: ${hard.bails} of ${crossable.length} bailed`);
   assert.ok(fast.bails >= crossable.length * 0.8, `20 mph at 15 deg: ${fast.bails} of ${crossable.length} bailed`);
-  console.log(`  RUT_BAIL ${RUT_BAIL}: 10 mph 20 deg kicks up to ${mod.max.toFixed(2)} (rock ${(mod.rock / DEG).toFixed(1)} deg), 12 mph 25 deg bails ${hard.bails}/${crossable.length}, 20 mph 15 deg ${fast.bails}/${crossable.length}`);
+  console.log(`  RUT_BAIL ${RUT_BAIL}: 15 mph 2 deg kicks up to ${mod.max.toFixed(2)} (rock ${(mod.rock / DEG).toFixed(1)} deg), 12 mph 25 deg bails ${hard.bails}/${crossable.length}, 20 mph 15 deg ${fast.bails}/${crossable.length}`);
+});
+
+test('going INTO a rut is a fall: from about 11 mph, a wheel across a groove wall (12 degrees and more) is thrown, whatever the kick; never at 10 mph or below, nor for a friend', () => {
+  // (the owner: "The rutty section looks good, but that is where if I go into the rut that should cause me to fall.")
+  // (then: "If that is the case than make 10mph be the limit before falling instead of 8mph?": Redwood's 10 mph changing lines was thrown 34 of 34)
+  assert.ok(RUT_CROSS_V > 10 * MPH && RUT_CROSS_V < 11 * MPH, 'RUT_CROSS_V sits just over 10 mph');
+  assert.ok(Math.asin(RUT_CROSS_SIN) / DEG < 11 && RUT_CROSS_CLIMB >= 0.05 && RUT_CROSS_CLIMB <= 0.08);
+  // every crossable section, three starting lines across, two ways across, three places along: 54 crossings each
+  const run = (v, deg, rest = {}) => {
+    let n = 0;
+    let thrown = 0;
+    let fast = 0; // (a board on a downhill section can pick up speed: those are not slow crossings)
+    for (const d of crossable) for (const q0 of [-0.9, -0.5, 0]) for (const t0 of [6, 10, 14]) for (const sg of [1, -1]) {
+      const sim = new BoardSim([], d.s);
+      const r = cross(d, v, sg * deg * DEG, { q0, t0, sim, ...rest });
+      n++;
+      if (r.sim.crashed) {
+        assert.ok(['rut', 'landing', 'sideways'].includes(r.sim.crashCause), r.sim.crashCause); // (off a wall at 30 degrees a board may be flung over the grooves and land hard)
+        thrown++;
+        if (v < RUT_CROSS_V && r.peak > RUT_CROSS_V) fast++;
+      }
+    }
+    return { n, thrown, fast };
+  };
+  const rows = [];
+  for (const v of [5.4, 7, 11]) {
+    for (const deg of [12, 15, 20, 30]) {
+      const r = run(v, deg);
+      rows.push(`${(v / MPH).toFixed(0)} mph ${deg} deg ${r.thrown}/${r.n}`);
+      assert.ok(r.thrown >= 0.9 * r.n, `${(v / MPH).toFixed(1)} mph across a groove at ${deg} deg: only ${r.thrown} of ${r.n} thrown`);
+    }
+  }
+  // slow: 10 mph and under, any angle: nobody thrown (a board that a downhill carried past RUT_CROSS_V on the way is not counted)
+  for (const deg of [15, 30]) { // (a 45 degree line off a wall is flung across the grooves and lands hard: 13 % at 10 mph, not a crossing)
+    for (const v of [3.1, 4.4]) {
+      const r = run(v, deg);
+      assert.ok(r.thrown - r.fast <= 0.03 * r.n, `${(v / MPH).toFixed(0)} mph at ${deg} deg: ${r.thrown - r.fast} of ${r.n} thrown`);
+    }
+  }
+  // a friend crosses the same walls and is rocked, never thrown
+  for (const d of crossable.slice(0, 5)) {
+    const r = cross(d, 7, 25 * DEG, { sim: new Buddy(0).sim });
+    assert.equal(r.sim.crashed, false, `a friend was thrown by the ruts at ${d.s}`);
+  }
+  console.log(`  crossing a wall (thrown): ${rows.join(', ')}`);
 });
 
 test('riding switch mirrors it, either way across, and the verdict does not hang on the time step', () => {
@@ -287,7 +335,7 @@ test('followers slow to V_RUT through every section and ride it without a kick; 
   assert.ok(rocked > secs.length / 3, `straight down the middle at 25 mph only ${rocked} of ${secs.length} sections rocked the board`);
 });
 
-test('sloppy riders: weaving through at 25 mph some bail, at 7 mph none; Redwood is comfortable at 10 mph, changing lines at 20 throws some', () => {
+test('sloppy riders: weaving through at 25 mph some bail, at 7 mph none; Redwood at 10 mph is comfortable holding or changing lines, changing lines at 20 is a fall', () => {
   const weave = (d, v, amp) => {
     const sim = new BoardSim([], trailAhead(d.s, -30));
     sim.obstacles = false;
@@ -306,13 +354,13 @@ test('sloppy riders: weaving through at 25 mph some bail, at 7 mph none; Redwood
     const ang = Math.atan2(trailX(s) + inv * q - sim.x, s - dx * inv * q - sim.z) - sim.yaw;
     return Math.max(-1, Math.min(1, -Math.atan2(Math.sin(ang), Math.cos(ang)) * 2.6));
   };
-  const redwood = (d, mph) => {
+  const redwood = (d, mph, hold = false) => {
     const sim = new BoardSim([], trailAhead(d.s, -25));
     sim.obstacles = false;
     sim.v = mph * MPH;
     for (let t = 0; t < 30 && sim.z < d.end + 3 && !sim.crashed; t += DT) {
       const q = sim.z > d.s && Math.floor(t / 1.5) % 2 === 1 ? 0.5 : -0.5; // (from one side of the tread to the other every 1.5 s)
-      sim.step(DT, { thr: redwoodThrottle(sim.v, mph * MPH), steer: steerAt(sim, q, 3), jump: false, kick: 0 });
+      sim.step(DT, { thr: redwoodThrottle(sim.v, mph * MPH), steer: hold ? autopilotSteer(sim) : steerAt(sim, q, 3), jump: false, kick: 0 });
     }
     return sim;
   };
@@ -321,11 +369,17 @@ test('sloppy riders: weaving through at 25 mph some bail, at 7 mph none; Redwood
   const fast = count((d) => weave(d, 25 * MPH, 0.8));
   const r10 = count((d) => redwood(d, 10));
   const r20 = count((d) => redwood(d, 20));
+  const h10 = count((d) => redwood(d, 10, true));
+  const h20 = count((d) => redwood(d, 20, true));
   assert.equal(slow, 0, `weaving at 7 mph: ${slow} bailed`);
   assert.ok(fast > 0, 'weaving at 25 mph: nobody bailed');
-  assert.equal(r10, 0, `Redwood at 10 mph changing lines: ${r10} bailed`);
-  assert.ok(r20 > 0, 'Redwood at 20 mph changing lines: nobody bailed');
-  console.log(`  weaving: 7 mph ${slow}, 25 mph ${fast} of ${secs.length} bailed; Redwood changing lines: 10 mph ${r10}, 20 mph ${r20}`);
+  // (the owner: "if I go into the rut that should cause me to fall": a Redwood rider at 10 mph who changes lines
+  // crosses the grooves 8 to 16 degrees across, median 12: it is a crossing, so most are thrown. It was 0 of 34 before.
+  // Holding the line, the grooves wander under the wheel and carry it: nobody is thrown at 10 mph.)
+  assert.ok(r10 <= 1, `Redwood at 10 mph changing lines: ${r10} of ${secs.length} thrown (10 mph is the limit before falling)`);
+  assert.ok(r20 > secs.length / 2, `Redwood at 20 mph changing lines: only ${r20} of ${secs.length} thrown`);
+  assert.equal(h10, 0, `Redwood at 10 mph holding a line: ${h10} bailed`);
+  console.log(`  weaving: 7 mph ${slow}, 25 mph ${fast} of ${secs.length} bailed; Redwood changing lines: 10 mph ${r10}, 20 mph ${r20}; holding a line: 10 mph ${h10}, 20 mph ${h20}`);
 });
 
 test('friends are rocked but never thrown, and ride through with the player', () => {

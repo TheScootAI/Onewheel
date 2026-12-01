@@ -13,7 +13,7 @@ in order), `EL_VOICES` ("Name (voice id)"), `STRANGERS`, `PASSERS`. Everything e
 
 1. **Edit the table.** New lines go at the END of a speaker's script (a continuation take);
    never reorder or change old lines without re-recording that take. A continuation is take K,
-   one more than the highest in use (friends 22-27 are `.2`, Rootbeer's catch phrase `.3`). No voice yet: pick one
+   one more than the highest in use (friends 22-27 are `.2`, Rootbeer's catch phrase `.3`, his rut song `.4`). No voice yet: pick one
    with `creative_list_voices` and add `id: 'Name (voice_id)'` to `EL_VOICES`.
 2. `node tools/voice_add.mjs prompt <id> [--from N --take K] [--tag "..."]` prints the exact
    `creative_generate_speech` arguments and the take file name. Check the budget first

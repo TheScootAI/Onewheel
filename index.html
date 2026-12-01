@@ -102,6 +102,10 @@
       .overlay.hidden { opacity: 0; pointer-events: none; }
       .overlay.hidden button { pointer-events: none; }
       #loading { background: #0c100c; }
+      #launch { gap: 34px; background: radial-gradient(ellipse at 50% 55%, rgba(12, 28, 14, 0.55), rgba(6, 9, 7, 0.9)); }
+      #launch h1 { font-size: clamp(48px, 11vw, 120px); }
+      @media (max-height: 340px) { #launch { gap: 18px; } #launch h1 { font-size: 52px; } }
+      #launch button { min-height: 48px; }
       h1 { margin: 0; font-size: clamp(40px, 8.5vw, 104px); font-weight: 700; letter-spacing: -0.045em; line-height: 0.92; text-shadow: 0 4px 40px rgba(0, 0, 0, 0.5); }
       h1 em { font-style: normal; color: var(--accent); }
       .sub { margin: 0; font-size: clamp(14px, 1.8vw, 18px); color: var(--dim); letter-spacing: 0.02em; max-width: 34em; }
@@ -377,6 +381,13 @@
       <dl class="rostats" id="roStats"></dl>
       <div class="rofoot"><button class="go alt" id="roMenu">Menu</button><button class="go" id="roAgain">Ride again</button></div>
       <p id="roHints" class="padhints"></p>
+    </div>
+
+    <!-- The launch screen (the owner: "Make a launch screen like we had to do with Swarmfall. Just a title screen with a Let's Float! button"):
+         one tap here is the gesture a browser wants before it lets sound play, so a ride started later by a controller button has sound. -->
+    <div id="launch" class="overlay hidden">
+      <h1>Trail <em>Float</em></h1>
+      <button class="go" id="launchBtn">Let's Float!</button>
     </div>
 
     <div id="loading" class="overlay">

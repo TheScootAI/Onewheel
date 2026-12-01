@@ -19,6 +19,7 @@ The full text, moved verbatim from CLAUDE.md ("How the owner works"). The owner'
   gone, and an old saved `tf-mute` is ignored). If the owner still hears nothing, ask where
   they are playing (Claude app, Safari, home-screen icon) and about the phone's volume and
   ring/silent switch.
+- **Sound not working from the start** (the owner, 2026-11-30: "sound is not working from the start, i have to go in and adjust the sound to get it to work"). Probable cause (not reproducible here): with a controller the ride starts from a gamepad button, which a browser does not count as a gesture, so the audio context built then stays suspended until some tap. Fix: the first gesture anywhere (a chip on the title screen is enough) builds and wakes the context (`main.js`, `sound.start()` from the capture listener), `sound.update` is skipped in the menu, and a ride that still has no running sound after 2 s toasts "No sound yet: tap the screen or press a key once". Unverified on a phone.
 
 ## The tyre on dirt (grit)
 

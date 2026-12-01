@@ -42,12 +42,16 @@
 //     from the side the rock was on), scaled by height and speed over V_KNOCK. It never throws a rider
 //     by itself; a steering error on top of it can put a sloppy rider into the trees. The owner: "There is
 //     WAAAAAAY to much wobble when going fast. ... Just a little is needed": a few degrees at most (WOB_ROLL).
-//   * the speed wobble: a glancing hit taken faster than V_PUSHBACK (22 mph) along the way of travel
-//     (only on a rock of SW_MIN_H or taller or a root mat of SW_MIN_ROOT, SW_SIDE off centre or more: about 0.8 a km at 24 mph) starts
-//     a growing oscillation (SW_HZ, from SW_A0; only a SW_SHOW fifth of its roll and yaw is shown) that grows while the rider keeps leaning toward
-//     the way of travel more than SW_EASE of full and the board stays over SW_SAVE_V; at SW_CRASH the
-//     rider goes down hard (cause 'wobble', 1.6 to 2.3 s after the hit: SW_A0_RANGE). Easing off (or slowing)
-//     saves it: from then it dies away in about half a second. `wobbleFalls` false (the friends) never
+//   * the speed wobble (the owner, of two plain rocks on the tread: "Spots like this over 18mph and not
+//     actually bonking these things should cause me to lose control.  Maybe not fall, but get squirrelly
+//     for sure."): ANY unprepared hit taken faster than SW_START_V (18 mph) along the way of travel, on a
+//     rock of SW_MIN_H (10 cm) or taller or a root mat (SW_MIN_ROOT, every one), dead centre or glancing,
+//     starts a oscillation (SW_HZ, from SW_A0, bigger the taller, the faster and the more glancing;
+//     SW_SHOW 0.4 of its roll and yaw is shown: 5 to 8 degrees of roll). It swings at that size for
+//     SW_HOLD (0.45 s), then the ride decides: easing off the lean to SW_EASE (0.92) of full or less, or
+//     slower than SW_SAVE_V (the knock's own scrub often does it), saves it and it dies away in about
+//     half a second; a rider who still leans on it over SW_SAVE_V sees it grow (SW_GROW) to SW_CRASH and
+//     goes down hard (cause 'wobble', 1.2 to 2.3 s after the hit). `wobbleFalls` false (the friends) never
 //     starts one. `speedWobble` 0..1 is how close it is to throwing the rider (HUD, haptics).
 //   * "on its side": the wheel meets the obstacle more than a third of its half-extent across the way of
 //     travel from its centre (a root mat, which spans the tread, only on its outer third, where it tapers).
@@ -206,17 +210,19 @@ const WOB_HZ = 2.6; // ... rocking this many times a second ...
 const WOB_TAU = 0.17; // ... dying away with this time constant (5% left after half a second)
 const WOB_YAW = 0.09; // rad/s of yaw rocking with it at severity 1
 export const SW_HZ = 5; // the speed wobble's frequency
-export const SW_A0 = 0.1; // rad of roll a speed wobble starts at (a glancing 18 cm rock at 22 mph; more the taller and the faster ...)
-export const SW_A0_RANGE = [0.07, 0.13]; // ... but within this: it throws a rider who holds on after 1.6 to 2.3 s, never sooner
-export const SW_GROW = 0.95; // 1/s it grows at while the throttle stays on
+export const SW_A0 = 0.26; // rad (internal) a speed wobble starts at (an 18 cm rock hit squarely at 18 mph; more the taller, the faster and the more glancing ...)
+export const SW_A0_RANGE = [0.17, 0.34]; // ... but within this: it throws a rider who holds on 1.2 to 2.3 s after the hit, never sooner
+export const SW_GROW = 0.7; // 1/s it grows at (after SW_HOLD) while the throttle stays on
+export const SW_START_V = 8.05; // m/s (18 mph, the owner: "over 18mph"): an unprepared hit faster than this starts a speed wobble
+export const SW_HOLD = 0.45; // s a wobble swings at its starting size before it is saved or starts to grow
 export const SW_CRASH = 0.6; // rad of roll that throws the rider
-export const SW_EASE = 0.3; // lean toward the way of travel at or under this eases off and saves it
+export const SW_EASE = 0.92; // lean toward the way of travel at or under this eases off and saves it (only a rider holding the stick full over carries on: the autopilot leans at most 0.85, Redwood 0.9, so neither falls to it)
 export const SW_SAVE_V = 8.05; // m/s (18 mph): slowed below this it dies away too (not 22: the knock alone takes a glancing hit at 22 to 20)
 const SW_TAU = 0.15; // s: how fast a saved wobble dies away
-export const SW_SHOW = 0.2; // what is SHOWN of the speed wobble's roll and yaw (the owner: "WAAAAAAY to much wobble ... Just a little is needed"): swA and SW_CRASH stay the logic, the board, rider and heading show a fifth; the HUD and the haptics carry the warning
-export const SW_MIN_H = 0.13; // m: only a rock this tall starts one (0.16 until the owner: "I am also not having any issues with hitting rocks or logs when going over 20mph like we talked about") ...
-export const SW_MIN_ROOT = 0.08; // m: ... or a root mat this tall, met on its tapering end (roots are 6 to 10 cm)
-export const SW_SIDE = 0.55; // ... and only where the wheel meets it more than this fraction of its half-extent off centre (a clearly glancing hit)
+export const SW_SHOW = 0.4; // what is SHOWN of the speed wobble's roll and yaw (0.2 until the owner: "Spots like this over 18mph ... get squirrelly for sure"; before that "WAAAAAAY to much wobble ... Just a little is needed"): swA and SW_CRASH stay the logic; 5 to 8 degrees at the start, 14 at the throw
+export const SW_MIN_H = 0.1; // m: only a rock this tall starts one (rocks are 9 to 18 cm; 0.16, then 0.13, until the owner: "Spots like this over 18mph ... get squirrelly") ...
+export const SW_MIN_ROOT = 0.06; // m: ... or a root mat this tall (all of them: 6 to 10 cm). A hit dead centre starts a smaller one than a glancing hit (SW_CENTRE)
+export const SW_CENTRE = 0.7; // the size of a dead-centre hit against a glancing one at the edge (1.2)
 const SW_YAW = 1.5; // rad/s of yaw per rad of roll in a speed wobble (kept small: the chase camera aims along the heading)
 export const NEAR_R = 0.9; // m from the board's centre to a solid's surface that counts as a near miss
 export const NEAR_V = 5.4; // m/s (12 mph): slower than this it is not one
@@ -235,8 +241,7 @@ export const BRUSH_CRASH = 6.7; // ... faster than this (15 mph) and the bushes 
 // is what I meant. They are areas that require slowdown, not force slowdown."). Nothing in them drags a
 // board: a split's island is off-tread ground like any other (ROLL_OFF), a ford's slabs ride flat with no
 // knock and its riffle holds no wade drag. Instead, on the ground in one faster than SLOW_CRASH is a
-// wipe-out, cause 'rock' (the full-body ragdoll; health.js by speed): in a boulder garden (a to b) the wheel
-// clips a boulder (a split has no limit: the owner said it made them fall for no reason), in a ford (on a
+// wipe-out, cause 'rock' (the full-body ragdoll; health.js by speed): in a ford (on a
 // slab, or in its water) it catches a slab's lip. `slowFalls` false (the friends, who take them at V_FORD,
 // V_BOULDER, V_SPLIT) never. The boulders stay solid too: run into faster than CRASH_TREE, cause 'rock'.
 export const SLOW_CRASH = 6.3; // m/s (14.1 mph): 12 mph rides through (peaks 5.7), so does Redwood's 13 mph (it peaks at 6.1 down a ford's bank); 15 mph is down every time
@@ -284,9 +289,18 @@ export const RUT_ALIGN = 3.5; // 1/s: how fast the floor of a groove turns a fre
 // RUT_STACK (they fade at RUT_DECAY per second), throws the rider: a wipe-out, cause 'rut'. At RUT_BAIL
 // on a 12 cm ridge that is about 18 degrees across at 12 mph, 13 at 15 mph, 10 at 20 mph; at 10 mph it
 // takes 37. A sim with `rutFalls` false (the friends) is rocked but never thrown.
+// Going INTO a rut is a fall (the owner: "The rutty section looks good, but that is where if I go into the
+// rut that should cause me to fall."): a crossing whose wheel went up a real wall (RUT_CROSS_CLIMB), with the
+// nose at least RUT_CROSS_SIN across the groove's line (about 10 degrees), at RUT_CROSS_V (10.7 mph) or more
+// at any moment on the way up, throws the rider whatever its kick: it does not need the speed that kick
+// asks for. A wheel thrown off a wall clean across the strip counts too (the climb ends where the ruts do).
+// Following a groove (the nose within a few degrees of its line) and shallower lines cost the kick only.
 export const RUT_SAFE = 3.4; // m/s (7.6 mph): slower than this a crossing does nothing ...
 export const RUT_HARD = 5.4; // ... and from this (12 mph) it counts in full
 const RUT_CLIMB = 0.02; // m/s: the rate the surface under the wheel must rise (or fall) to count as climbing (or past the crest)
+export const RUT_CROSS_V = 4.8; // m/s (10.7 mph): from this speed a wall climbed across the groove throws the rider (the owner: "make 10mph be the limit before falling"); Redwood 10 mph (4.47) clears it ...
+export const RUT_CROSS_SIN = 0.17; // ... with the nose this far across its line (sine; 9.8 degrees) ...
+export const RUT_CROSS_CLIMB = 0.06; // ... up a wall of this height (m): the grooves are 6 to 16 cm deep
 export const RUT_KICK_MIN = 0.02; // m^2/s: smaller crossings are not felt
 export const RUT_BAIL = 0.2; // one crossing this hard throws the rider
 export const RUT_STACK = 0.32; // ... and so do kicks piling up to this
@@ -533,6 +547,7 @@ export class BoardSim {
     this.rutH = 0; // m: the ruts' height under the wheel last step
     this.rutUp = false; // the wheel is climbing over a ridge: since rutBase, up to rutPeak, at most rutVa across the groove's line
     this.rutBase = this.rutPeak = this.rutVa = 0;
+    this.rutSp = this.rutSin = 0; // ...the fastest it went and the widest the nose was across the groove's line (sine) on the way up
     this.rutSide = 0; // +1: crossing toward board +X (the side the rider is rocked toward)
     this.rutTurn = 0; // the sign of the nose's angle off the groove's line, during that climb
     this.rutStress = 0; // kicks piling up (RUT_STACK), fading at RUT_DECAY
@@ -617,6 +632,13 @@ export class BoardSim {
     const rate = (rh - this.rutH) / dt;
     this.rutH = rh;
     if (_g.r <= 0) {
+      // (thrown clear across the strip off a wall: the climb ends where the ruts do)
+      if (this.rutUp && this._rutCrossed()) {
+        this.rutUp = false;
+        this.rutKick = Math.max(this.rutKick, RUT_BAIL);
+        this.crash('rut');
+        return;
+      }
       this.rutUp = false;
       return;
     }
@@ -625,6 +647,7 @@ export class BoardSim {
       this.rutBase = rh - rate * dt;
       this.rutPeak = rh;
       this.rutVa = 0;
+      this.rutSp = this.rutSin = 0;
     }
     if (!this.rutUp) return;
     this.rutPeak = Math.max(this.rutPeak, rh);
@@ -633,6 +656,8 @@ export class BoardSim {
     if (e > Math.PI / 2) e -= Math.PI;
     else if (e < -Math.PI / 2) e += Math.PI;
     const va = Math.abs(this.v * Math.sin(e));
+    this.rutSp = Math.max(this.rutSp, Math.abs(this.v));
+    this.rutSin = Math.max(this.rutSin, Math.abs(Math.sin(e)));
     if (va >= this.rutVa) {
       this.rutVa = va;
       this.rutTurn = Math.sign(e);
@@ -642,7 +667,8 @@ export class BoardSim {
     // past the crest: score the crossing
     this.rutUp = false;
     const kick = this.rutVa * (this.rutPeak - this.rutBase) * smoothstep(RUT_SAFE, RUT_HARD, speed);
-    if (kick < RUT_KICK_MIN) return;
+    const crossed = this._rutCrossed();
+    if (kick < RUT_KICK_MIN && !crossed) return;
     this.rutKick = kick;
     this.rutStress += kick;
     if (this.swA === 0 && RUT_WOB * kick >= this.wob) {
@@ -654,7 +680,12 @@ export class BoardSim {
     this.yaw = wrapAngle(this.yaw - this.rutTurn * RUT_YAW * kick);
     this.v *= 1 - Math.min(0.5, RUT_SCRUB * kick);
     if (this.onRut) this.onRut(kick);
-    if (this.rutFalls && (kick > RUT_BAIL || this.rutStress > RUT_STACK)) this.crash('rut');
+    if (this.rutFalls && (crossed || kick > RUT_BAIL || this.rutStress > RUT_STACK)) this.crash('rut');
+  }
+
+  /** The climb just made was a crossing hard enough to throw the rider (RUT_CROSS_*; never a friend). */
+  _rutCrossed() {
+    return this.rutFalls && this.rutSp >= RUT_CROSS_V && this.rutSin >= RUT_CROSS_SIN && this.rutPeak - this.rutBase >= RUT_CROSS_CLIMB;
   }
 
   crash(cause) {
@@ -1027,7 +1058,7 @@ export class BoardSim {
       if (deep > 0 && _water.ford <= 0.5) this.v *= 1 - Math.min(1, deep / WADE_DEPTH) * 3 * dt; // (a ford's riffle has no drag: too fast there is a fall, below)
     }
     // a slow area taken too fast (see SLOW_CRASH)
-    if (canCrash && this.slowFalls && this.grounded && Math.abs(this.v) > SLOW_CRASH && (ford || this._inSlow(_adv.s, _adv.d))) {
+    if (canCrash && this.slowFalls && this.grounded && Math.abs(this.v) > SLOW_CRASH && ford) {
       this.x = nx;
       this.z = nz;
       this.y = this.groundY = hNew + bump;
@@ -1123,13 +1154,6 @@ export class BoardSim {
     if (this.onStick) this.onStick(impact);
   }
 
-  /** True at trail parameter s, d m off the centre line, in a boulder garden (a to b): SLOW_CRASH holds there. A split is no speed limit (the owner: "the split is good, but that should not limit me to 12 mph"). */
-  _inSlow(s, d) {
-    if (Math.abs(d) > BOULDER_REACH + 1) return false;
-    const z = slowZone(s);
-    return !!z && z.kind === 'boulders' && s > z.a && s < z.b;
-  }
-
   /** The wheel has just rolled onto a rock or root. */
   _meet(ob, canCrash) {
     this.contactAge = 0;
@@ -1168,8 +1192,9 @@ export class BoardSim {
         this.wobSign = -away;
       }
     }
-    if (side && offFrac > SW_SIDE && ob.h >= (ob.type === 'root' ? SW_MIN_ROOT : SW_MIN_H) && this.wobbleFalls && sa > V_PUSHBACK && this.swA === 0) {
-      this.swA = clamp(SW_A0 * (ob.h / WOB_REF_H) * (1 + 0.3 * (sa - V_PUSHBACK) / 1.34), SW_A0_RANGE[0], SW_A0_RANGE[1]);
+    if (ob.h >= (ob.type === 'root' ? SW_MIN_ROOT : SW_MIN_H) && this.wobbleFalls && sa > SW_START_V && this.swA === 0) {
+      const where = SW_CENTRE + (1.2 - SW_CENTRE) * Math.min(1, offFrac); // (dead centre smaller, the edge bigger)
+      this.swA = clamp(SW_A0 * (ob.h / WOB_REF_H) * where * (1 + 0.3 * (sa - SW_START_V) / 1.34), SW_A0_RANGE[0], SW_A0_RANGE[1]);
       this.swT = 0;
       this.swSaved = false;
       this.swSign = -away;
@@ -1196,12 +1221,13 @@ export class BoardSim {
       this.swT += dt;
       const sa = this.travelSign * this.v;
       const lean = this.travelSign * input.thr;
-      if (!this.swSaved && (lean <= SW_EASE || sa < SW_SAVE_V)) {
+      const held = this.swT < SW_HOLD; // (it swings at its starting size first, whatever the rider does)
+      if (!held && !this.swSaved && (lean <= SW_EASE || sa < SW_SAVE_V)) {
         this.swSaved = true;
         if (this.onWobble) this.onWobble('saved');
       }
       if (this.swSaved) this.swA *= Math.exp(-dt / SW_TAU);
-      else this.swA *= Math.exp(dt * SW_GROW);
+      else if (!held) this.swA *= Math.exp(dt * SW_GROW);
       const w = 2 * Math.PI * SW_HZ * this.swT;
       roll += this.swSign * this.swA * SW_SHOW * Math.sin(w);
       yaw += this.swSign * SW_YAW * this.swA * SW_SHOW * Math.cos(w);

@@ -47,7 +47,7 @@ function fullLean(start, seconds = 60) {
 }
 
 test('holding full lean: the beep at 22 mph, the buzz from 25, past 30 in a stretch, then the nose drops', () => {
-  for (const start of [3150, 4800]) { // (clear of the rut sections: they would scrub the speed)
+  for (const start of [3150, 9600]) { // (clear of the rut sections: they would scrub the speed; 4800 until the long split at 5054, 2026-12-01: its followers' 5 m/s held the autopilot under 30 mph)
     const r = fullLean(start);
     const at = `from ${start}`;
     assert.ok(r.beepAt >= 22 && r.beepAt < 22.3, `${at}: beep at ${r.beepAt?.toFixed(2)} mph`);
@@ -282,12 +282,12 @@ function rideSwitch(thr, seconds, start = 2100, way = -1) {
 }
 
 test('riding switch is as fast as riding forward: same top speed, pushback and nosedive', () => {
-  // the same stretch the same way (the flat run to a nosedive from 4800, fullLean above), nose first and
+  // the same stretch the same way (the flat run to a nosedive from 9600, fullLean above; 4800 until the long splits), nose first and
   // nose behind, both steered by the autopilot (given the way of travel as the heading)
-  const fwd = ride({ start: 4800, seconds: 60, throttle: () => 1, obstacles: false });
-  const back = { sim: new BoardSim([], 4800), top: 0, pushbackAt: null };
+  const fwd = ride({ start: 9600, seconds: 60, throttle: () => 1, obstacles: false });
+  const back = { sim: new BoardSim([], 9600), top: 0, pushbackAt: null };
   back.sim.obstacles = false;
-  back.sim.yaw = trailHeading(4800) + Math.PI;
+  back.sim.yaw = trailHeading(9600) + Math.PI;
   const travel = { x: 0, z: 0, v: 0, yaw: 0 };
   for (let t = 0; t < 60 && !back.sim.crashed; t += DT) {
     const sim = back.sim;

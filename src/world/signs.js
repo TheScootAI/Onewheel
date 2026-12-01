@@ -19,7 +19,7 @@
 // A sixth column on the top row is the LONG STEEP sign (land.js trailLongSigns): LONG over STEEP,
 // BRAKE!, RUTS · GO SLOW, and a steep face with two ruts down it.
 // A third row holds the slow areas' signs (land.js trailSlowSigns, world/slowplan.js): FORD / 12 MPH MAX
-// (stepping slabs over wavy water), BOULDERS / 12 MPH MAX (rocks either side of a weaving line) and SPLIT /
+// (stepping slabs over wavy water), BOULDERS / WEAVE THROUGH (rocks either side of a weaving line, no limit) and SPLIT /
 // PICK A SIDE (the tread forking round an island: no speed limit). Its fourth cell is the GRAND HILL sign
 // (land.js trailHillSigns): GRAND over HILL, STEEP DESCENT, STAY ON THE LINE, and a long straight line down
 // a big round hill with a rider's arrow at the top.
@@ -79,8 +79,8 @@ const TUT_TEXT = {
   [TRAILHEAD]: ['SIDEWINDER', 'DOWNHILL \u00b7 300 FT', 'BERM SWITCHBACKS'],
   // (the speed they ask for, not "SLOW": over it is a fall, physics.js SLOW_CRASH)
   ford: ['FORD', '12 MPH MAX', 'STEP STONES \u00b7 WATER'],
-  boulders: ['BOULDERS', '12 MPH MAX', 'WEAVE THROUGH'],
-  split: ['SPLIT', 'PICK A SIDE', 'TWO NARROW PATHS'],
+  boulders: ['BOULDERS', 'WEAVE THROUGH', 'ROCKS ARE SOLID'],
+  split: ['SPLIT', 'PICK A SIDE', 'BEAMS ON THE RIGHT'], // (slowplan.js SKILLS_PICK: every split's balance beams are on the rider's right)
 };
 const BROWN = '#633f20';
 const WHITE = '#f4f1e8';

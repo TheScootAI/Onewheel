@@ -13,8 +13,8 @@ How each batch was recorded, cut and checked (voices, takes, flows, transcriptio
   it!", "Feel that pushback? Ease off!") and everyone makes noises (ouch at a wipe-out, hup on a bonk,
   whoo after big air).
 - **Who has a voice** (`public/assets/voices/voices.json`, checked 2026-11-29): the nine riders
-  `michelle trooper gent rootbeer bolt ranger pixie howlau mannequin` (28 lines each, Rootbeer 29 with his
-  catch phrase), the strangers `parkranger` (6) and `karen` (7), and the trail traffic `hikerf` `hikerm`
+  `michelle trooper gent rootbeer bolt ranger pixie howlau mannequin` (28 lines each, Rootbeer 30 with his
+  catch phrase and rut song), the strangers `parkranger` (6) and `karen` (7), and the trail traffic `hikerf` `hikerm`
   (17 entries each), `biker` (10), `kidgirl` `kidboy` (15) and `wheeler` (10). A character without an
   entry is silent (`useVoices` skips it, `Chatter._can` returns false). The Trooper and the Mannequin
   swapped voices on request ("I feel the mannequin voice and the trooper voices are reversed"): `TAKES`
@@ -77,3 +77,13 @@ How each batch was recorded, cut and checked (voices, takes, flows, transcriptio
   each fall of the player's (a friend's fall does not count); it is used up only when a friend actually
   says it (nobody near enough: still armed). The old 45 s repeat is gone; `COOLDOWN.pushback` is 10 s, a
   safety only. `tests/chatter.test.mjs`.
+- **Rootbeer's rut song** (the owner: "Rootbeer is also known for singing a song in the ruts.  I forget how
+  it goes but it is something about the rut itself."). Chatter event `rutsong`, one line, Rootbeer only
+  (`SONGS` in `tools/voices.mjs`, in `SIGNATURE_EVENTS`, not in `EVENTS`). The lyrics (made up: the owner
+  forgot them) are also the subtitle: "Rut, rut, rutting down the trail! I'm in a rut and I love it!
+  Rootbeer, Rootbeer Float, in the rut!" (about 9 s). Only as the PLAYER's character (a Rootbeer friend
+  never sings), when `main.js` hands chatter `inRut` (`sim.inRuts`, the wheel in a rut section's or a
+  long steep's grooves, `_g.r > 0.3`): `Chatter._rutsong` queues it at `P_CHAT` (waits `RUT.wait` 6 s for
+  the quiet, a fall or shout drops it, never while `crashed`), ONCE per section: it is armed again only
+  after `RUT.rearm` 15 s out of the ruts (and `COOLDOWN.rutsong` 60 s). Silent without the line in the
+  bank. `tests/chatter.test.mjs`. A fall (`onCrash`) cuts the song off mid-line (`Chatter.songCut`, `Sound.stopSong()`, the subtitle cleared), so the ouch is not held behind its 9 s. It relies on `sim.inRuts` (physics.js). Recording: `docs/voices.md`.

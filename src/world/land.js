@@ -2197,7 +2197,7 @@ export function rutAhead(s, ahead = 40) {
 const HILL_LIST = [
   // `skill`, `slow`: the skills feature and the boulder garden that stood here before (skillplan.js and slowplan.js count them, unplaced,
   // so every later one stays as it was)
-  { k: 13, a: 6706, grade: 0.25, side: 1, line: [12.45, 0.028, 0], ramps: [40, 60], skill: { kind: 'drop', s: 6851 }, slow: { g: 3, kind: 'boulders', a0: 6868, b0: 6930 } }, // (the brush run before it ends at 6664)
+  { k: 13, a: 6706, grade: 0.25, side: 1, line: [12.45, 0.028, 0], ramps: [40, 60], skill: { kind: 'drop', s: 6851 }, slow: [{ g: 3, kind: 'boulders', a0: 6868, b0: 6930 }] }, // (the brush run before it ends at 6664)
   { k: 61, a: 31686, grade: 0.26, side: -1, line: [58.97, -0.147, -0.0025], ramps: [40, 45], skill: { kind: 'wave', s: 31928 } }, // (the steep drop before it: its footprint ends at 31644)
 ];
 let HILL_DEFS = HILL_LIST; // (setGrandHills(false) empties it: tests/grandhill.test.mjs checks the snapshots above against the world without them)

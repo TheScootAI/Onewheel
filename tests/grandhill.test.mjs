@@ -119,11 +119,12 @@ test('without them the world is the same but for what stood on them, and that is
     const sk = off.skill.find((x) => x[0] === d.k);
     const snap = L.grandHillZones().find((h) => h.k === d.k);
     assert.deepEqual(sk && [sk[1], sk[2]], [snap.skill.kind, snap.skill.s], `the skills feature in slot ${d.k}`);
-    if (snap.slow) {
-      const z = off.slow.find((x) => x[0] === snap.slow.kind && x[1] === snap.slow.g);
-      assert.deepEqual(z && [z[2], z[3]], [snap.slow.a0, snap.slow.b0], `the ${snap.slow.kind} in group ${snap.slow.g}`);
+    const kept = snap.slow || [];
+    for (const q of kept) {
+      const z = off.slow.find((x) => x[0] === q.kind && x[1] === q.g);
+      assert.deepEqual(z && [z[2], z[3]], [q.a0, q.b0], `the ${q.kind} in group ${q.g}`);
     }
-    for (const x of off.slow) if (!snap.slow || x[1] !== snap.slow.g) assert.ok(x[3] < d.a - 30 || x[2] > d.b + 30, `a ${x[0]} on the hill at ${d.s} that no snapshot keeps`);
+    for (const x of off.slow) if (!kept.some((q) => q.kind === x[0] && q.g === x[1])) assert.ok(x[3] < d.a - 30 || x[2] > d.b + 30, `a ${x[0]} on the hill at ${d.s} that no snapshot keeps`);
   }
 });
 

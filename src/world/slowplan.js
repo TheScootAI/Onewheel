@@ -19,7 +19,13 @@
 //     stepping slabs from bank to bank (`slabAt`, on top of the surface: physics.js). land.js waterAt and
 //     groundHeight shape the water from the same record.
 //   * None of them slows a board by itself: they REQUIRE slowing (the owner: "They are areas that require
-//     slowdown, not force slowdown"): physics.js SLOW_CRASH, about 12 mph, is a fall in any of them.
+//     slowdown, not force slowdown"): physics.js SLOW_CRASH, about 12 mph, is a fall in a ford. A split and a
+//     garden have no speed rule at all (the owner, twice): their boulders are solid, and that is all.
+//   * Since "add more trail splits and have one side have a skills obsticle like this ... And make the split
+//     last WAY longer": splits are 150 m and more, a split's SKILLS_PICK path carries balance beams
+//     (skillplan.js splitBeams: built from the record and the ground, which reads nothing of this), and each
+//     path has a boulder its lane swerves round ("put a boulder or two in the middle of splits"). A garden
+//     is flanked by boulders a board cannot get between ("so you can't just go around them").
 //
 // How it fits the world (the rules of brushplan.js, which this copies):
 //   * No three.js, no DOM: the tests ride it. world/slowareas.js draws it.
@@ -31,7 +37,7 @@
 //     being laid out.
 //   * Picked after the brush runs and the rut sections (which never read this), before the skills
 //     features (skillplan.js keeps off these), the posts, the animals and the traffic (their own files).
-//   * Where: in order along the trail, at most one garden and one split in each group of SLOW_GROUP
+//   * Where: in order along the trail, up to two splits and then one garden in each group of SLOW_GROUP
 //     place slots, SLOW_SPACING of trail parameter from each other and from the last, on straight-ish
 //     level trail clear of every place's zone, steep, long steep, rut section, brush run and power line.
 
@@ -43,7 +49,9 @@ const SEED = 51677;
 export const SLOW_START = 2400; // no garden or split before this (m of trail parameter): the first stretches stay plain (the tutorial, the first pump track, the stretches the oldest tests ride)
 const SLOW_GROUP = 4; // place slots per group
 export const SLOW_SPAN = SLOW_GROUP * 520; // m of trail parameter per group (PLACE_PERIOD slots: no top-level value may be read from land.js, the imports are a cycle; the test holds the two equal)
-export const SLOW_SPACING = 250; // m of trail parameter between the footprints of any two slow areas, at the least
+export const SLOW_SPACING = 250; // m of trail parameter between the footprints of two boulder gardens, at the least ...
+export const SPLIT_SPACING = 80; // ... and between a split's and any other area's (a split is long: the owner wants more of them, and room is scarce)
+const SPLITS_PER_GROUP = 2; // a group of SLOW_GROUP slots holds a garden and up to this many splits
 export const SLOW_LEAD = 30; // m of trail of plain tread before an area (its sign stands SLOW_SIGN_LEAD in) ...
 export const SLOW_TAIL = 12; // ... and after it
 export const SLOW_EASE = 30; // m of trail parameter beyond the footprint over which the tread's own features come back (ordinary)
@@ -51,8 +59,10 @@ export const SLOW_SIGN_LEAD = 24; // m of trail before an area (or a ford's wate
 const RUN_ON = 300; // m of trail parameter a footprint may run on into the next group
 const STEP = 1; // m of trail parameter the picker looks at
 const ARC = 0.5; // m of trail between the rows of an area's arc-length table
-const GRADE_MAX = 0.12; // the steepest the lie of the land may be along an area (over 4 m)
+const GRADE_MAX = 0.12; // the steepest the lie of the land may be along an area (over 4 m) ...
+const SPLIT_GRADE = 0.2; // ... along a split (no speed rule in one: its paths are ridden like any tread, tested both ways at 12 and 20 mph)
 const BEND_MAX = 1 / 24; // no tighter along an area or 12 m either side of it (no berm of a real corner is lost) ...
+const SPLIT_BEND = 1 / 18; // ... a split's, which is long, may bend more (a berm of a corner in it is lost; still no warning sign in it: SIGN_BEND)
 const SIGN_BEND = 1 / 17; // ... and none a warning sign would stand for within SIGN_AHEAD after it
 const SIGN_AHEAD = 70;
 const STRAIGHT = 6; // m of trail either side of a footprint that is held to BEND_MAX as well
@@ -64,14 +74,22 @@ export const BOULDER_AMP = [0.8, 0.95]; // m the corridor's centre line swings e
 export const BOULDER_HALF = 0.55; // m from the corridor's centre line to the nearest boulder, at the least: a line 1.1 m wide
 export const BOULDER_R = [0.35, 0.7]; // m: a boulder's radius (0.7 to 1.4 m across)
 export const BOULDER_GAP = 0.9; // m between two boulders, at the least: no walls
-export const BOULDER_REACH = 2.7; // m from the centre line that no boulder reaches past (a landmark's solids keep 3 m)
+export const BOULDER_REACH = 2.7; // m from the centre line that no boulder of the slalom reaches past (a landmark's solids keep 3 m) ...
+export const FLANK_IN = 2.0; // ... the flanks' inner row starts this far out (its middle) ...
+export const FLANK_REACH = 4.9; // ... and no flank boulder reaches past this
+export const FLANK_GAP = [0.1, 0.3]; // m between two flank boulders (in the trail's frame): under the 0.4 m a board (radius 0.2 against a boulder, physics.js) needs to get between
 
 // Trail splits
-export const SPLIT_LEN = [40, 90]; // m of trail the two paths run whole (the tapers come on top)
+export const SPLIT_LEN = [150, 280]; // m of trail the two paths run whole (the tapers come on top)
 export const SPLIT_TAPER = 12; // m of trail over which the tread forks (and joins again)
 export const SPLIT_ISLAND = [1.0, 2.0]; // m: half the island's width (2 to 4 m between the paths)
 export const SPLIT_HALF = 0.4; // m: half a path's width (the tread's is 0.8)
 export const TREAD = 0.8; // m: the tread's own half width (land.js TRAIL_HALF_WIDTH)
+export const SKILLS_PICK = -1; // the path of every split whose lane holds the balance beams (skillplan.js splitBeams): trailLane's pick -1, the -x path, the rider's RIGHT. Everybody's default (pick +1: a respawn, the autopilots, the friends) is the plain path
+export const PATH_ROCK_R = [0.35, 0.5]; // m: a boulder's radius on a split's path
+export const PATH_SWERVE = 0.55; // m a path's lane moves in toward the island round its boulder ...
+export const PATH_SWERVE_HALF = 7; // ... over this many metres of trail either side of it
+export const PATH_ROCK_CLEAR = 0.35; // m of the path's tread left clear between the boulder and the path's inner edge (the island's grass beyond)
 
 // Fords
 export const FORD_HALF = [5, 8]; // m of trail either side of the crossing that the riffle reaches along the trail
@@ -169,9 +187,9 @@ export function excluded(lo, top, extra) {
 }
 
 /** One area of `kind` ('boulders' | 'split') in [lo, hi), its footprint ending by top; or null. */
-function pickSite(g, kind, lo, hi, top, no) {
+function pickSite(g, kind, lo, hi, top, no, nth = 0) {
   if (hi <= lo) return null;
-  const rng = makeRng(hash2i(g, kind === 'split' ? 2 : 1, SEED));
+  const rng = makeRng(hash2i(g, kind === 'split' ? 2 + 7 * nth : 1, SEED));
   const LEN = kind === 'split' ? SPLIT_LEN : BOULDER_LEN;
   const want = LEN[0] + (LEN[1] - LEN[0]) * rng(); // as long as this if there is room
   const extra = kind === 'split' ? 2 * SPLIT_TAPER : 0;
@@ -189,7 +207,7 @@ function pickSite(g, kind, lo, hi, top, no) {
     T[i + 1] = T[i] + per * STEP;
     const k = trailCurvature(s);
     bendOk[i] = k <= SIGN_BEND ? 1 : 0;
-    if (k > BEND_MAX || Math.abs(lie[i + 4] - lie[i]) / (4 * STEP * per) > GRADE_MAX || !free(s)) continue;
+    if (k > (kind === 'split' ? SPLIT_BEND : BEND_MAX) || Math.abs(lie[i + 4] - lie[i]) / (4 * STEP * per) > (kind === 'split' ? SPLIT_GRADE : GRADE_MAX) || !free(s)) continue;
     const x = trailX(s);
     if (waterAt(x, s) < 5 || cabinDistance(x, s) < 30) continue; // (the shore at least 5 m from the centre line: a boulder or a path reaches 2.8)
     ok[i] = 1;
@@ -218,33 +236,45 @@ function pickSite(g, kind, lo, hi, top, no) {
     for (let j = ie; j < n && T[j] - T[ie] < SIGN_AHEAD; j++) if (!bendOk[j]) signOk = false;
     if (!signOk) continue;
     const climb = Math.abs(lie[ib + 2] - lie[ia + 2]) / Math.max(1, T[ib] - T[ia]);
-    const score = len / 40 - 4 * climb + 0.5 * (hash2i(i, g + (kind === 'split' ? 7919 : 0), SEED) / 4294967296);
+    const score = len / 40 - 4 * climb + 0.5 * (hash2i(i, g + (kind === 'split' ? 7919 * (1 + nth) : 0), SEED) / 4294967296);
     if (!best || score > best.score) best = { score, a: lo + ia * STEP, b: lo + ib * STEP, a0: lo + idxAt(i, STRAIGHT) * STEP, b0: lo + idxAt(ib, SLOW_TAIL) * STEP, len };
   }
   if (!best) return null;
   return kind === 'split' ? buildSplit(g, best, rng) : buildBoulders(g, best, rng);
 }
 
-function makeGroup(g, prevEnd, made) {
+/** m of trail parameter kept between the footprints of two areas of these kinds: SLOW_SPACING between two gardens, SPLIT_SPACING where a split is one of them. */
+export const areaSpacing = (k1, k2) => (k1 === 'split' || k2 === 'split' ? SPLIT_SPACING : SLOW_SPACING);
+function makeGroup(g, prev) {
   const G0 = g * SLOW_SPAN;
-  const lo = Math.max(G0, SLOW_START, prevEnd + SLOW_SPACING);
+  const lo = Math.max(G0, SLOW_START);
   const hi = G0 + SLOW_SPAN;
   const top = hi + RUN_ON;
-  const no = excluded(lo, top, []);
+  const base = excluded(lo, top, []);
   const out = [];
-  // whichever kind there have been fewer of so far first (room is scarce: the other may find none), then the other, SLOW_SPACING from it
-  for (const kind of made.split < made.boulders ? ['split', 'boulders'] : ['boulders', 'split']) {
-    const z = pickSite(g, kind, lo, hi, top, no);
+  // A garden first, then up to SPLITS_PER_GROUP splits (the owner: "add more trail splits ... And make the
+  // split last WAY longer": room for a long one is scarce, so a group may hold two), each kept its
+  // spacing from every area already laid out, this group's and the last ones' (a footprint runs on RUN_ON).
+  const kinds = [];
+  for (let i = 0; i < SPLITS_PER_GROUP; i++) kinds.push('split');
+  kinds.push('boulders');
+  let nSplit = 0;
+  for (const kind of kinds) {
+    const no = [...base];
+    for (const q of [...prev, ...out]) {
+      const sp = areaSpacing(kind, q.kind);
+      no.push([q.a0 - sp, q.b0 + sp]);
+    }
+    const z = pickSite(g, kind, lo, hi, top, no, kind === 'split' ? nSplit : 0);
     if (!z) continue;
+    if (kind === 'split') nSplit++;
     out.push(z);
-    no.push([z.a0 - SLOW_SPACING, z.b0 + SLOW_SPACING]);
   }
   out.sort((p, q) => p.a - q.a);
   return out;
 }
 
 const groups = [];
-const made = { boulders: 0, split: 0 };
 let building = false;
 function groupAt(g) {
   if (g < 0) return [];
@@ -252,13 +282,13 @@ function groupAt(g) {
     if (building) throw new Error('slowplan: an area was asked for while one was being laid out (the picker must read nothing that reads it back)');
     building = true;
     try {
-      let prevEnd = -Infinity;
-      for (let i = groups.length - 1; i >= 0 && prevEnd === -Infinity; i--) if (groups[i].length) prevEnd = groups[i][groups[i].length - 1].b0;
-      const zs = makeGroup(groups.length, prevEnd, made);
-      // (a grand hill took the area that stood in this group: it is kept, unplaced, so every later one is as it was)
-      for (const h of grandHillZones()) if (h.slow && h.slow.g === groups.length) zs.push({ kind: 'gone', was: h.slow.kind, g: h.slow.g, a0: h.slow.a0, b0: h.slow.b0, s: -Infinity });
-      zs.sort((p, q) => p.b0 - q.b0);
-      for (const z of zs) made[z.was || z.kind]++;
+      // (the areas of the groups before whose footprints, with their spacing, could reach into this one)
+      const prev = [];
+      for (let i = Math.max(0, groups.length - 2); i < groups.length; i++) prev.push(...groups[i]);
+      const zs = makeGroup(groups.length, prev);
+      // (a grand hill took an area that stood in this group: it is kept, unplaced (`was`), so the spacing of every later one is as it was)
+      for (const h of grandHillZones()) for (const q of h.slow || []) if (q.g === groups.length) zs.push({ kind: q.kind, was: q.kind, g: q.g, a0: q.a0, b0: q.b0, a: q.a0, s: -Infinity });
+      zs.sort((p, q) => p.a - q.a);
       groups.push(zs);
     } finally {
       building = false;
@@ -298,6 +328,15 @@ function buildBoulders(g, site, rng) {
     rocks.push({ t: t0, d: d0, r, role });
     return true;
   };
+  const tryFlank = (t0, d0, r) => {
+    if (t0 - r < 1 || t0 + r > len - 1 || Math.abs(d0) + r > FLANK_REACH) return false;
+    if (clearance(t0, d0, r) < H + 0.4) return false;
+    for (const q of rocks) if (Math.hypot(q.t - t0, q.d - d0) < q.r + r + FLANK_GAP[0]) return false;
+    const w = worldAt(sOf(z.S, t0), d0, { x: 0, z: 0 });
+    if (waterAt(w.x, w.z) < r + 0.5) return false; // (a garden keeps 5 m from water on its centre line: none out in it)
+    rocks.push({ t: t0, d: d0, r, role: 'flank' });
+    return true;
+  };
   // a gate at every swing: one boulder on the inside of it, nudging into the tread, and one across the corridor from it
   for (let k = 0; ; k++) {
     const t = z.leg * (k + 0.5 - z.ph / Math.PI); // where sin(pi t / leg + ph) is +-1
@@ -324,6 +363,30 @@ function buildBoulders(g, site, rng) {
     const d = (rng() < 0.5 ? -1 : 1) * (1.4 + rng() * 1.3);
     if (tryRock(t, d, r, 'fill')) made++;
   }
+  // and the flanks (the owner: "Put more boulders to the sides of the boulder sections so you can't just go
+  // around them"): two staggered rows either side beyond the scatter, from FLANK_IN out to FLANK_REACH,
+  // boulder after boulder with gaps narrower than a board (FLANK_GAP), the whole length of the garden.
+  // The corridor keeps its BOULDER_HALF (tryRock's clearance); only the gap rule is a flank's own.
+  for (const sg of [-1, 1]) {
+    for (const [row, d0, d1, r0, r1] of [[0, FLANK_IN, FLANK_IN + 0.8, 0.45, 0.7], [1, FLANK_IN + 1.3, FLANK_IN + 2.2, 0.4, 0.7]]) {
+      let t = 1 + rng() * 0.8 + row * 0.7;
+      while (t < len - 1) {
+        let placed = false;
+        for (let tries = 0; tries < 6 && !placed; tries++) {
+          const r = r0 + (r1 - r0) * rng();
+          const d = sg * (d0 + (d1 - d0) * rng());
+          placed = tryFlank(t + r, d, r);
+          if (placed) t += 2 * r + FLANK_GAP[0] + (FLANK_GAP[1] - FLANK_GAP[0]) * rng();
+        }
+        if (!placed) t += 0.5;
+      }
+    }
+  }
+  // ... and smaller ones into the holes left between the rows (no channel runs along between them)
+  for (let i = 0; i < len * 40; i++) {
+    const r = 0.3 + 0.25 * rng();
+    tryFlank(1 + rng() * (len - 2), (rng() < 0.5 ? -1 : 1) * (FLANK_IN - 0.2 + rng() * (FLANK_REACH - FLANK_IN)), r);
+  }
   rocks.sort((p, q) => p.t - q.t);
   const w = { x: 0, z: 0 };
   for (const q of rocks) {
@@ -341,11 +404,28 @@ function buildBoulders(g, site, rng) {
 
 function buildSplit(g, site, rng) {
   const { a, b, a0, b0, len } = site;
-  const z = { kind: 'split', g, a0, a, b, b0, len, L: len + 2 * SPLIT_TAPER, s: (a + b) / 2, island: 0, S: null, rocks: [] };
+  const z = { kind: 'split', g, a0, a, b, b0, len, L: len + 2 * SPLIT_TAPER, s: (a + b) / 2, island: 0, S: null, rocks: [], swerves: [], skills: SKILLS_PICK };
   z.island = SPLIT_ISLAND[0] + (SPLIT_ISLAND[1] - SPLIT_ISLAND[0]) * rng();
   z.S = arcTable(a, z.L + 1);
-  // a few low rocks in the middle of the island (solid: ridden into across the island, a rock)
   const rocks = [];
+  // A boulder on each path (the owner: "put a boulder or two in the middle of splits to make it harder"),
+  // two on a long split's plain path: on the path's outer half, so whoever rides its middle meets it.
+  // Its lane (trailLane) swerves in toward the island round it, PATH_SWERVE over PATH_SWERVE_HALF either
+  // way: PATH_ROCK_CLEAR of the path's tread stays clear beside it, and the island's grass beyond. Solid
+  // like a garden's (boulderCollide: into it faster than CRASH_TREE is a fall, 'rock'); nothing drags.
+  const whole = [SPLIT_TAPER + PATH_SWERVE_HALF + 4, z.L - SPLIT_TAPER - PATH_SWERVE_HALF - 4];
+  const c = z.island + SPLIT_HALF; // (a path's middle, once forked)
+  for (const sg of [-SKILLS_PICK, SKILLS_PICK]) {
+    const n = sg === SKILLS_PICK || len < 200 ? 1 : 2;
+    const share = (whole[1] - whole[0]) / n;
+    for (let i = 0; i < n; i++) {
+      const t = whole[0] + share * (i + 0.25 + 0.5 * rng());
+      const r = PATH_ROCK_R[0] + (PATH_ROCK_R[1] - PATH_ROCK_R[0]) * rng();
+      rocks.push({ t, d: sg * (c - SPLIT_HALF + PATH_ROCK_CLEAR + r), r, role: 'path', pick: sg });
+      z.swerves.push({ t, pick: sg });
+    }
+  }
+  // a few low rocks in the middle of the island (solid: ridden into across the island, a rock), clear of the swerves
   const n = 2 + Math.floor(rng() * 3);
   for (let i = 0, tries = 0; i < n && tries < 30; tries++) {
     const r = 0.18 + 0.14 * rng();
@@ -354,9 +434,11 @@ function buildSplit(g, site, rng) {
     if (room <= 0) break;
     const d = (rng() * 2 - 1) * room;
     if (rocks.some((q) => Math.hypot(q.t - t, q.d - d) < q.r + r + 1.5)) continue;
+    if (z.swerves.some((q) => Math.abs(q.t - t) < PATH_SWERVE_HALF + 2)) continue;
     rocks.push({ t, d, r, role: 'island' });
     i++;
   }
+  rocks.sort((p, q) => p.t - q.t);
   const w = { x: 0, z: 0 };
   for (const q of rocks) {
     q.s = sOf(z.S, q.t);
@@ -367,6 +449,24 @@ function buildSplit(g, site, rng) {
   }
   z.rocks = rocks;
   return z;
+}
+/** Where path `pick`'s lane of split z is, t metres of trail from its start (z.a): writes out.s (trail parameter), out.d (m off the centre line), out.x, out.z (world). */
+export function splitLanePoint(z, t, pick, out = {}) {
+  out.s = sOf(z.S, t);
+  out.d = (pick < 0 ? -1 : 1) * splitW(z, t) * (z.island + SPLIT_HALF) + splitSwerve(z, t, pick);
+  worldAt(out.s, out.d, out);
+  return out;
+}
+/** How far path `pick`'s lane is moved in toward the island t metres of trail into split z, round its boulders (m, + toward +x). */
+export function splitSwerve(z, t, pick) {
+  const sg = pick < 0 ? -1 : 1;
+  let off = 0;
+  for (const q of z.swerves) {
+    if (q.pick !== sg) continue;
+    const x = Math.abs(t - q.t) / PATH_SWERVE_HALF;
+    if (x < 1) off -= sg * PATH_SWERVE * 0.5 * (1 + Math.cos(Math.PI * x));
+  }
+  return off;
 }
 /** How far the split is forked, t metres of trail from its start: 0 one tread, 1 two paths. */
 export function splitW(z, t) {
@@ -527,7 +627,7 @@ export function trailSplits(s0, s1, out = []) {
 }
 function listKind(kind, s0, s1, out) {
   for (let g = Math.max(0, Math.floor(s0 / SLOW_SPAN) - 1); g * SLOW_SPAN < s1; g++) {
-    for (const z of groupAt(g)) if (z.kind === kind && z.s >= s0 && z.s < s1) out.push(z);
+    for (const z of groupAt(g)) if (!z.was && z.kind === kind && z.s >= s0 && z.s < s1) out.push(z);
   }
   return out;
 }
@@ -570,14 +670,14 @@ export function trailLane(s, pick = 1) {
   if (!z || s <= z.a || s >= z.b) return 0;
   const t = tOf(z.S, s);
   if (z.kind === 'boulders') return corridorAt(z, t);
-  return (pick < 0 ? -1 : 1) * splitW(z, t) * (z.island + SPLIT_HALF);
+  return (pick < 0 ? -1 : 1) * splitW(z, t) * (z.island + SPLIT_HALF) + splitSwerve(z, t, pick);
 }
 
 /** How sharply the lane (trailLane) bends at s (1/m), the most anywhere in the area: 0 outside one. physics.js trailAim shortens the look-ahead for it, as for a bend. */
 export function laneBend(s) {
   const z = slowZone(s, 10);
   if (!z) return 0;
-  return z.kind === 'boulders' ? z.amp * (Math.PI / z.leg) ** 2 : (6 * (z.island + SPLIT_HALF)) / (SPLIT_TAPER * SPLIT_TAPER);
+  return z.kind === 'boulders' ? z.amp * (Math.PI / z.leg) ** 2 : Math.max((6 * (z.island + SPLIT_HALF)) / (SPLIT_TAPER * SPLIT_TAPER), 0.5 * PATH_SWERVE * (Math.PI / PATH_SWERVE_HALF) ** 2);
 }
 /**
  * The boulders as something to run into: same contract as Forest.collide (null, or `out` filled with
