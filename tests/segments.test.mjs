@@ -47,7 +47,7 @@ test('the segments: slots tile the trail, features have their own stretch, keys 
   assert.deepEqual(slots.map((g) => g.key).slice(0, want.length), want);
   for (const g of slots) assert.equal(g.b - g.a, PLACE_PERIOD);
   // every feature kind is there (but the long bridge, whose first lies beyond 12 km: see the checkpoint test), and two of a kind never overlap
-  for (const kind of ['long', 'ruts', 'boulders', 'split', 'hill', 'sidewinder']) assert.ok(all.some((g) => g.kind === kind), kind);
+  for (const kind of ['long', 'ruts', 'boulders', 'split', 'hill', 'sidewinder', 'burn']) assert.ok(all.some((g) => g.kind === kind), kind);
   for (const f of FEATURES) {
     const l = all.filter((g) => g.kind === f.kind);
     for (let i = 1; i < l.length; i++) assert.ok(l[i].a >= l[i - 1].b, `${f.kind} ${l[i - 1].label} overlaps the next`);

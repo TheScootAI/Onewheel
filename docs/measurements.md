@@ -26,6 +26,10 @@ To measure: hide the feature's group, draw the same frame again, compare `render
 
 | Command | What it does |
 | --- | --- |
+| `npm run dev` | Vite dev server on :5173 |
+| `npm test` | Headless tests, every `tests/*.test.mjs` (coverage: `docs/measurements.md`), about 5 minutes. |
+| `npm run build` | Production build into `dist/` (what GitHub Pages serves) |
+| more | The artifact build, one screenshot, worktrees, merges, voices, sound levels, pop-in, culling, the GPX: the tool table in `docs/measurements.md` |
 | `npm run build:artifact` | Build for the claude.ai artifact: body-only `dist/artifact.html` + `dist/artifact-files.json` |
 | `node tools/shot.cjs <url> <out.png> [waitMs] [w] [h] [js]` | Headless screenshot with software GL |
 | `bash tools/wt-setup.sh` | In a new worktree: link the main checkout's `node_modules` (none or an empty one otherwise) and print a free dev-server port |

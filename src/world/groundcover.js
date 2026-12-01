@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import { groundHeight, nearestTrail, treeDensity, biome, granite, trailObstacles, trailDrops, trailLongSteeps, trailSteepDrops, trailX, trailDX, trailHeading, waterAt, cabinDistance, signDistance, landmarkDistance, dirtDistance, TRAIL_HALF_WIDTH } from './land.js';
 import { skillDistance } from './skillplan.js';
 import { inBrush } from './brushplan.js';
+import { burnAt } from './burnplan.js';
 import { rockDistance, trailBoulders, trailSplits, trailFords } from './slowplan.js';
 import { trailBermJumps, jumpPoint, BOULDER_AT, BOULDER_L, BOULDER_W, BOULDER_UP, BOULDER_SINK } from './bermjumps.js';
 import { clamp, hash2i, makeRng, smoothstep, CellCache, deepestOverlap } from '../util.js';
@@ -546,6 +547,8 @@ export class GroundCover {
     const part = (key) => parts[key] || (parts[key] = { mats: [], cols: [] });
     /** Add an instance to a layer's list from the scratch position / rotation / scale. */
     const put = (key, tint) => {
+      // a burnt forest (burnplan.js) has no grass, flowers or ferns: as many go as it is burnt there (a hash of where; no draw from rng, so nothing else moves)
+      if ((key === 'grass' || key === 'flowers' || key.startsWith('fern') || key.startsWith('grass3d')) && hash2i(Math.floor(v.x * 32), Math.floor(v.z * 32), 7718) / 4294967296 < burnAt(v.x, v.z)) return;
       const p = part(key);
       m.compose(v, q, s);
       for (let i = 0; i < 16; i++) p.mats.push(m.elements[i]);

@@ -225,3 +225,9 @@ be a rewrite) are in `docs/threejs.md`: read it before touching shadows, instanc
   `.padhints`) and the `#rider-loading` block (the chip's sweep) never reached the artifact the owner plays,
   while GitHub Pages had them. `artifactHtml()` now takes them all; `tests/tools.test.mjs` holds it. A new
   `<style>` block in the head needs nothing more.
+
+## Moved from CLAUDE.md (2026-12-01, verbatim)
+
+- **Never put a time limit on a download** (a 30 s give-up killed the page on a phone): `texturesReady()` waits while files arrive and fails only when `downloads.idle` and something is missing. Test loading with a throttled connection (CDP `Network.emulateNetworkConditions`).
+
+4. Frame counts in `__tf` scripts: `docs/threejs.md` ("renderer.info"; `info.reset()` first).

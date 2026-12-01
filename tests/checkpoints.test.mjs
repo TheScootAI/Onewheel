@@ -9,7 +9,7 @@ import { autopilotSteer, autopilotThrottle, cruise, DT } from './helpers.mjs';
 
 test('the stepper: Start, then every kind, round and round; labels and the saved form read back', () => {
   assert.equal(KIND_IDS[0], 'start');
-  for (const k of ['ruts', 'long', 'steep', 'berm', 'pump', 'ford', 'boulders', 'split', 'brush', 'skill', 'mountain', 'sidewinder', 'lake', 'bridge', 'landmark']) assert.ok(KIND_IDS.includes(k), k);
+  for (const k of ['ruts', 'long', 'steep', 'berm', 'pump', 'ford', 'boulders', 'split', 'brush', 'burn', 'skill', 'mountain', 'sidewinder', 'lake', 'bridge', 'landmark']) assert.ok(KIND_IDS.includes(k), k);
   assert.equal(stepKind('start', -1), KIND_IDS[KIND_IDS.length - 1]);
   assert.equal(stepKind(KIND_IDS[KIND_IDS.length - 1], 1), 'start');
   let k = 'start';

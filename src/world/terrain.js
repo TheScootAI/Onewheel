@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { groundHeight, biome, openness, TRAIL_HALF_WIDTH } from './land.js';
 import { makeNoiseTexture, DAPPLE_DEEPEN, LOW_SUN } from './env.js';
+import { burnAt } from './burnplan.js';
 
 const N = 32; // segments per tile side
 const ROOT = 256;
@@ -36,7 +37,7 @@ function buildTileGeometry(x0, z0, size) {
   const pos = new Float32Array(V * V * 3);
   const nor = new Float32Array(V * V * 3);
   const land = new Float32Array(V * V * 3);
-  const berm = new Float32Array(V * V * 2);
+  const berm = new Float32Array(V * V * 3); // berm q, berm h, how burnt (burnplan.js)
   const skirt = size * 0.03 + 0.4;
   let minY = Infinity;
   let maxY = -Infinity;
@@ -65,15 +66,16 @@ function buildTileGeometry(x0, z0, size) {
       land[k * 3] = trail[gj * G + gi];
       land[k * 3 + 1] = openness(wx, wz);
       land[k * 3 + 2] = biome(wx, wz);
-      berm[k * 2] = bermQ[gj * G + gi];
-      berm[k * 2 + 1] = bermH[gj * G + gi];
+      berm[k * 3] = bermQ[gj * G + gi];
+      berm[k * 3 + 1] = bermH[gj * G + gi];
+      berm[k * 3 + 2] = burnAt(wx, wz);
     }
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
   geo.setAttribute('aLand', new THREE.BufferAttribute(land, 3));
-  geo.setAttribute('aBerm', new THREE.BufferAttribute(berm, 2));
+  geo.setAttribute('aBerm', new THREE.BufferAttribute(berm, 3));
   // the CPU copies are only needed for the upload
   for (const a of Object.values(geo.attributes)) a.onUpload(freeArray);
   geo.setIndex(sharedIndex());
@@ -149,7 +151,7 @@ export function makeTerrainMaterial(textures, renderer, quality) {
       shader.uniforms[`tNrm${i}`] = { value: textures[layer.name].nrm };
     });
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', `#include <common>\nattribute vec3 aLand;\nattribute vec2 aBerm;\nvarying vec3 vLand;\nvarying vec2 vBerm;\nvarying vec3 vOwN;`)
+      .replace('#include <common>', `#include <common>\nattribute vec3 aLand;\nattribute vec3 aBerm;\nvarying vec3 vLand;\nvarying vec3 vBerm;\nvarying vec3 vOwN;`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>\nvLand = aLand;\nvBerm = aBerm;\nvOwN = normal;`);
 
     const layers = GROUND_LAYERS.map((l, i) => ({ i, uv: `uv${i}`, scale: (1 / l.tile).toFixed(5) }));
@@ -162,7 +164,7 @@ export function makeTerrainMaterial(textures, renderer, quality) {
 uniform sampler2D tNoise;
 ${layers.map((l) => `uniform sampler2D tCol${l.i};\nuniform sampler2D tNrm${l.i};`).join('\n')}
 varying vec3 vLand;
-varying vec2 vBerm;
+varying vec3 vBerm; // x, y: a berm (below); z: how burnt the land is (world/burnplan.js; ruts.js leaves it 0)
 varying vec3 vOwN;
 vec3 owGroundN;
 float owGroundRough;
@@ -241,6 +243,16 @@ vec4 owHeightBlend(vec4 w, vec4 h) {
     // (off the tread only: the tread keeps its own warm dirt, a little brighter, so it still reads at a glance)
     col = mix(col, vec3(dot(col, vec3(0.3333))) * vec3(1.02, 1.0, 0.95) + 0.02, granite * 0.66 * (1.0 - tread));
     col *= 1.0 + 0.2 * granite * tread;
+    // a burnt forest (world/burnplan.js): off the tread the floor is char, with drifts of pale grey ash;
+    // the tread keeps its own dirt, so it reads all the better against it. A ragged edge from the noise.
+    float owBurn = smoothstep(0.0, 1.0, vBerm.z * 1.4 - 0.25 + (nzM.g - 0.5) * 0.5) * (1.0 - tread);
+    if (owBurn > 0.0) {
+      float owG = dot(col, vec3(0.3333));
+      float owAsh = smoothstep(0.66, 0.9, nzM.b * 0.65 + nzS.r * 0.45 + nzL.g * 0.2);
+      vec3 owChar = vec3(owG) * vec3(0.17, 0.16, 0.15) + 0.002;
+      col = mix(col, mix(owChar, vec3(owG) * vec3(0.62, 0.6, 0.58) + 0.015, owAsh * 0.45), owBurn);
+    }
+    col *= 1.0 + 0.12 * vBerm.z * tread; // (and the tread a shade paler there, so it holds out against the char at a low sun too)
     diffuseColor.rgb *= col;
 
     vec3 nb = n0.xyz * b.x + n1.xyz * b.y + n2.xyz * b.z + n3.xyz * b.w;
