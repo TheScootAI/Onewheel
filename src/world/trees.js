@@ -257,9 +257,16 @@ function makeBarkMaterial(src, uniforms) {
     color: new THREE.Color(0.82, 0.8, 0.78),
   });
   mat.normalScale.set(1.4, 1.4);
+  // A burnt forest (world/burnplan.js): forest.js puts a mesh's charred trees after its living
+  // ones in the instance buffer and sets uBurnFrom to the first of them (their leaves are not drawn).
+  mat.userData.burnFrom = { value: 1e9 };
   mat.onBeforeCompile = (shader) => {
     patchTree(shader, uniforms, false, true);
-    shader.fragmentShader = shader.fragmentShader.replace(
+    shader.uniforms.uBurnFrom = mat.userData.burnFrom;
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nuniform float uBurnFrom;\nvarying float vOwBurnt;')
+      .replace('#include <fog_vertex>', '#include <fog_vertex>\n#ifdef USE_INSTANCING\nvOwBurnt = step( uBurnFrom, float( gl_InstanceID ) );\n#else\nvOwBurnt = 0.0;\n#endif');
+    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vOwBurnt;').replace(
       '#include <map_fragment>',
       /* glsl */ `
   #include <map_fragment>
@@ -268,6 +275,11 @@ function makeBarkMaterial(src, uniforms) {
   {
     float owBase = 1.0 - smoothstep( 0.0, 2.2, vWPos.y - vOwBaseY );
     diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * vec3( 0.55, 0.78, 0.36 ) + vec3( 0.0, 0.012, 0.0 ), owBase * 0.55 );
+  }
+  // charred: flat charcoal (only a ghost of the bark photo), a little greyer and browner up high where the fire was cooler
+  if ( vOwBurnt > 0.5 ) {
+    float owUp = smoothstep( 3.0, 14.0, vWPos.y - vOwBaseY );
+    diffuseColor.rgb = mix( vec3( 0.032, 0.029, 0.027 ), vec3( 0.07, 0.06, 0.05 ), owUp * 0.7 ) * ( 0.8 + 0.6 * dot( diffuseColor.rgb, vec3( 0.333 ) ) );
   }
 `,
     );

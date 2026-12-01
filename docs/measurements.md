@@ -26,6 +26,10 @@ To measure: hide the feature's group, draw the same frame again, compare `render
 
 | Command | What it does |
 | --- | --- |
+| `npm run dev` | Vite dev server on :5173 |
+| `npm test` | Headless tests, every `tests/*.test.mjs` (coverage: `docs/measurements.md`), about 5 minutes. |
+| `npm run build` | Production build into `dist/` (what GitHub Pages serves) |
+| more | The artifact build, one screenshot, worktrees, merges, voices, sound levels, pop-in, culling, the GPX: the tool table in `docs/measurements.md` |
 | `npm run build:artifact` | Build for the claude.ai artifact: body-only `dist/artifact.html` + `dist/artifact-files.json` |
 | `node tools/shot.cjs <url> <out.png> [waitMs] [w] [h] [js]` | Headless screenshot with software GL |
 | `bash tools/wt-setup.sh` | In a new worktree: link the main checkout's `node_modules` (none or an empty one otherwise) and print a free dev-server port |
@@ -33,7 +37,7 @@ To measure: hide the feature's group, draw the same frame again, compare `render
 | `node tools/voice_add.mjs prompt\|fetch\|build <id>` | New recorded lines from the table in `tools/voices.mjs` (`voices`) |
 | `node tools/soundlevel.cjs [url]` | With the dev server running: loudness, brightness, peak and crackle of the mix at five speeds, then each of the wildlife's sounds and the trail traffic's cues (`passers`) over the mix at 7 m/s. The only check on sound there is here |
 | `node tools/sidewinder_profile.mjs [--table]` | What the Sierra Sidewinder GPX says (length, grades, turns); `--table` prints the elevation table `src/world/sidewinder.js` carries |
-| `node tools/popmeter.cjs [q=high] [time=day] [z=180] [seconds=12] [shots]` | With the dev server running (`POPURL` if not on :5173): pop-in per metre ridden, by what caused it (shadow box, terrain, forest, forest shadow casters, ground cover, places and signs, animals). See `docs/features/pop-in.md` |
+| `node tools/popmeter.cjs [q=high] [time=day] [z=180] [seconds=12] [shots]` | With the dev server running (`POPURL` if not on :5173): pop-in per metre ridden, by what caused it (shadow box, terrain, forest, forest shadow casters, ground cover, places and signs, animals). See `docs/features/pop-in.md`. `fans time=sunset`: pixels changed per metre as the sun fans' sheets move through the scene (they are fixed distances from the camera, which the ride holds still), `docs/features/time-of-day.md` |
 | `node tools/cullcheck.cjs [preset] [z]` | With the dev server running: nothing on screen is missing from the culled instance buffers, and none is full |
 | `node tools/gpucost.cjs [--q high] [--time day\|sunset\|both] [--views 120,496,1040,1558] [--shadowby] [--json F]` | GPU cost proxies per view: draw calls and triangles (colour / shadow / post), forest counts, fragments written and coverage per kind of surface (stencil), near and far of the shadow fade, post buffers; `--shadowby` the shadow-pass triangles by top-level object. Starts its own Vite. `docs/features/graphics-pass.md` |
 | `node tools/cpuframe.cjs [--q] [--z] [--seconds] [--base URL]` | JavaScript time per frame of each of `present()`'s updates and the simulation (mean, p95, worst) |

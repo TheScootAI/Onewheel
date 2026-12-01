@@ -88,7 +88,7 @@ them; a returning player opens on the last one, so riding is one tap; `?step=1..
      load by itself, effects first and sharpness last, and remembers what worked.
    - **Start at**: **Start** (the trailhead), or a checkpoint a little before a trail feature, to try
      that part of the trail: ruts, a long steep, a grand hill, a steep drop, a berm, a berm jump, a pump track, a ford, boulders, a
-     trail split, a brush run, skills, a mountain, the Sidewinder, a great lake, a long bridge or a landmark (arrows pick
+     trail split, a brush run, a burnt forest, skills, a mountain, the Sidewinder, a great lake, a long bridge or a landmark (arrows pick
      the kind, **Next** the next one along the trail; `?start=ruts` or `?start=ruts:2`, `?z=` metres). Not
      remembered next visit: a new visit starts at the trailhead.
    - **Time**: **Day** or **Sunset** (golden hour through the trees: a low orange sun ahead and a
@@ -219,6 +219,11 @@ but drift off it and the bushes grab the wheel and slow you hard; plough in deep
 15 mph and they take your legs ("Swallowed by the bushes"). Your friends ride through in single file
 and nobody comes the other way. The first is about 3.7 km in.
 
+**Burnt forest.** Now and then (five in the first 43 km, 3.5 to 12 km apart) the trail runs for 400 m through a
+forest a fire went through: the same trees, charred black and bare, no leaves, no undergrowth, on
+black and ash-grey ground, fading in and out over 60 m at each end. It is only a look: it rides like
+the trail around it. The first is about 2.6 km in, by the first fire lookout.
+
 **Slow areas.** Every couple of kilometres something to pick your way through, each behind a brown
 sign of its own. Nothing in them slows you. Only a ford has a limit (its sign says 12 MPH MAX): go
 through faster than about 12 mph (over 14) and you are down, a full wipe-out that costs health by
@@ -344,7 +349,7 @@ once in each rut section.
 - `env.js` owns the sun, sky (day or sunset, `src/timeofday.js`), fog and shadow rig, and patches
   three.js shader chunks so every material fades from real shadows to a canopy dapple at distance.
 - `structures.js` (bridges, cabins, lookouts), `greatlake.js` with `lakeplan.js` (a great lake and
-  what is on it), `landmarks.js`, `signs.js`, `skills.js` with `skillplan.js` (the skills features), `brushplan.js` (the brush runs, whose bushes `forest.js` plants), `slowplan.js` (boulder gardens, trail splits, fords: drawn by `groundcover.js`),
+  what is on it), `landmarks.js`, `signs.js`, `skills.js` with `skillplan.js` (the skills features), `brushplan.js` (the brush runs, whose bushes `forest.js` plants), `burnplan.js` (the burnt forest: `forest.js` chars its trees, `terrain.js` its ground), `slowplan.js` (boulder gardens, trail splits, fords: drawn by `groundcover.js`),
   `ruts.js` (ruts: long steeps, rut sections), `water.js`, `sidewinder.js` (the real trail's profile).
 - Wildlife: `fauna.js` is pure logic (who lives where, a small state machine each), `critters.js`
   builds and poses the animals, `wildlife.js` draws them. Trail traffic: `passersby.js` is pure
@@ -382,7 +387,9 @@ Workshop), `post.js`, `quality.js`, `adapt.js` (load shedding), `util.js`.
   `view(from, to)`).
 - `node tools/popmeter.cjs q=high time=sunset z=660` measures pop-in: it rides the autopilot and
   draws each frame with the streamed sets as they were and again after each update, so whatever
-  changes in between is pop (see `docs/features/pop-in.md`).
+  changes in between is pop (see `docs/features/pop-in.md`). `fans time=sunset` instead measures
+  the sunset's sun fans, which the ride cannot see: how many pixels change when each sheet moves
+  0.25 m, as riding moves it (`docs/features/time-of-day.md`).
 - `node tools/gpucost.cjs` measures what a frame costs the GPU at the four phone views (draw calls,
   triangles, shadow-pass triangles, fragments and coverage per kind of surface, the post chain's
   buffers); `tools/cpuframe.cjs` the JavaScript per frame; `tools/imgdiff.mjs` compares two sets of

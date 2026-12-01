@@ -31,6 +31,7 @@ Read this file, then ONLY the docs for the job in hand (`docs/features/`):
 | berm jumps | `berm-jumps.md` |
 | skills features / trail traffic / wildlife | `skills.md` / `traffic.md` / `wildlife.md` |
 | brush runs (`brushplan.js`) / long bridges | `brush.md` / `long-bridges.md` |
+| burnt forest | `burnt-forest.md` |
 | boulder gardens, trail splits, fords (`slowplan.js`) | `slowareas.md` |
 | friends (`buddy.js`) / voices and chatter | `friends.md` / `voices.md` (then `docs/voices.md`, `voices` skill) |
 | day and sunset / the Workshop, board colours | `time-of-day.md` / `workshop.md` |
@@ -72,10 +73,7 @@ Brief each subagent fully: it knows nothing else. Keep decisions and the final r
 
 | Command | What it does |
 | --- | --- |
-| `npm run dev` | Vite dev server on :5173 |
-| `npm test` | Headless tests, every `tests/*.test.mjs` (coverage: `docs/measurements.md`), about 5 minutes. |
-| `npm run build` | Production build into `dist/` (what GitHub Pages serves) |
-| more | The artifact build, one screenshot, worktrees, merges, voices, sound levels, pop-in, culling, the GPX: the tool table in `docs/measurements.md` |
+| more | `npm test` (about 5 minutes), dev, build, every other tool: `docs/measurements.md` |
 | `node tools/testsum.mjs [pattern]` | Failing files, test names, first error line (full log saved); use it, not raw `npm test` output |
 | `node tools/shotset.cjs '<views json>' --out DIR` | Many screenshots with one Vite + browser of its own (`playtest`) |
 | `node tools/where.mjs <kind>` | Count, spacing and first positions of a trail feature (`steep`, `pump`, `landmark`, `berm`, `skill`, any `trail*` export) |
@@ -192,7 +190,6 @@ sessions; `check-edit.sh` syntax-checks edited JS and runs `npm test` after edit
    - **frame rate, audio, touch and gamepad cannot be verified here.** Say so.
 3. Check the console output `shot.cjs` prints: shader compile errors show up there and
    otherwise just render black or pink.
-4. Frame counts in `__tf` scripts: `docs/threejs.md` ("renderer.info"; `info.reset()` first).
 
 ## Layout
 
@@ -246,6 +243,7 @@ src/
     signs.js         trail signs: warnings, STEEP DROP, LONG STEEP, trailhead, tutorial, PUMP TRACK, SKILLS (canvas-painted atlas, no downloads)
     brushplan.js     brush runs: where the trail runs between chest-high bushes, how deep in a wheel is (no three.js; tested)
     bermjumps.js     berm jumps: where, what shape (no three.js; tested)
+    burnplan.js      burnt forest: where, how burnt (no three.js; tested)
     slowplan.js      slow areas: boulder gardens, trail splits, fords and their slabs: where, shape, lanes, what the wheel meets (no three.js; tested)
     skillplan.js     skills features (seesaw, skinny, drop, log, wave) and a split's beams: where, shape, what the wheel rides (no three.js; tested)
     skills.js        draws them: timber boxes and logs, a seesaw's plank tipped by skillplan's own function
@@ -279,7 +277,7 @@ tests/
   landmarks.test.mjs longsteep.test.mjs menuflow.test.mjs checkpoints.test.mjs mountain.test.mjs padnav.test.mjs passersby.test.mjs physics.test.mjs riderload.test.mjs rumble.test.mjs
   places.test.mjs segments.test.mjs ragdoll.test.mjs redwood.test.mjs ruts.test.mjs sidewinder-course.test.mjs sidewinder.test.mjs grandhill.test.mjs meadowcards.test.mjs
   signs.test.mjs skills.test.mjs slowareas.test.mjs longbridge.test.mjs speedblur.test.mjs steepdrop.test.mjs timeofday.test.mjs tools.test.mjs world.test.mjs
-  bermjump.test.mjs
+  bermjump.test.mjs burn.test.mjs
 tools/
   testsum.mjs                 the tests, a few lines out (failing files, names, first error)
   where.mjs                   count, spacing and first positions of a trail feature
@@ -348,7 +346,6 @@ it a Sidewinder. A place is a small record of numbers that everything reads (`gr
   nothing before it ends, or the ground steps at the boundary.
 - Water sits in a basin (bed cut *or filled* to one profile, a rim built up round it). Running water crosses on a bridge (`trailBridges`); physics uses `surfaceHeight` (ground or deck), meshes `groundHeight`.
 - **The riding surface must never step along the trail**: a step up reads as the ground rising at 100 m/s (a bridge 5 cm proud threw riders). Decks ease into the ground at both ends; `_advance` treats any real step as a wall (over `STEP_MAX`) or a kerb.
-- A cabin is a place too (levelled pad, clearing, `cabinDistance` footprint, collider `kind = 'cabin'`).
 - Places need no downloads; anything that does needs files loads after the title screen and swaps
   in (the timber starts as one-pixel stand-ins, so there is no recompile and no pop).
 
@@ -546,6 +543,11 @@ Details: `docs/features/long-bridges.md`.
 Must not break: game time, the player only; pickers asked only just ahead (cold, 0.5 s); void if the ride began or was reset inside, back over the start, a jump or cut, the ambulance; a fall only costs time (`respawned`).
 Details: `docs/features/segments.md`.
 
+### Burnt forest
+(the owner: "Dis you ever do a burnt forrest section?" then "Ok, if you just use the trees we have with no texture or leaves they look burnt.  Try that first.  Try 400m") 400 m of trail (60 m fades) of leafless charcoal trees on char and ash, one per 12 slots, the first at z 1932. `world/burnplan.js`, drawn by `forest.js`, `trees.js`, `terrain.js`, `groundcover.js`; `tests/burn.test.mjs`.
+Must not break: only pictures, checkpoints and segments import burnplan.js; its picker reads records only; charred trees go last in a buffer (leaves draw `green`); the tread keeps its dirt.
+Details: `docs/features/burnt-forest.md`.
+
 ## Publishing targets
 
 - **claude.ai artifact** (what the owner plays while working):
@@ -570,7 +572,7 @@ Details: `docs/features/segments.md`.
 - **The service worker keeps the files on the phone** (`public/sw.js`, `src/offline.js`; `?nosw` turns
   it off). **Publishing the artifact must always send `sw-manifest.json`** (and `sw.js` when it
   changed): a stale manifest there would keep serving the old files. Details: `docs/gotchas.md`.
-- **Never put a time limit on a download** (a 30 s give-up killed the page on a phone): `texturesReady()` waits while files arrive and fails only when `downloads.idle` and something is missing. Test loading with a throttled connection (CDP `Network.emulateNetworkConditions`).
+- **Never put a time limit on a download** (`docs/gotchas.md`).
 - three r187: use `PCFShadowMap` (not `PCFSoftShadowMap`) and `THREE.Timer` (not `Clock`).
 - More (ez-tree, Node's `fetch`, asset hosts, `playwright`, terrain arrays, `prune()`; instanced meshes manage their own culled `count`): `docs/gotchas.md`, `tools/cullcheck.cjs`.
 - Title-screen picks bind by their data attribute only (`button[data-q]`, ...): `docs/gotchas.md`.

@@ -580,7 +580,7 @@ async function boot() {
   // The first gesture anywhere (a chip on the title screen counts) builds and wakes the audio context, so a
   // ride started by a controller button (not a gesture to a browser) finds sound already running.
   for (const ev of ['pointerup', 'touchend', 'click', 'keydown']) window.addEventListener(ev, () => (sound.ctx ? sound.unlock() : sound.start()), true);
-  const post = params.has('nopost') ? null : new Post(renderer, scene, camera, quality);
+  const post = params.has('nopost') ? null : new Post(renderer, scene, camera, quality, env);
 
   const auto = { on: params.has('auto') };
   let soundWait = 0;

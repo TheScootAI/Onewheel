@@ -11,7 +11,7 @@
 import * as THREE from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { sunDir, NOISE_GLSL, glcs } from './world/env.js';
+import { sunDir, NOISE_GLSL, glcs, shared, FAN_BAND, FAN_SHAPE_GLSL, FAN_GLSL, FAN_COLOR } from './world/env.js';
 import { TIME } from './timeofday.js';
 import { BLUR_CLEAR, BLUR_REACH } from './speedblur.js';
 
@@ -60,6 +60,43 @@ const RAYS_FRAG = /* glsl */ `
     gl_FragColor = vec4(acc / float(RAY_SAMPLES) * ${glcs(TIME.rayTint)}${TIME.rayFade ? ' * (1.0 - smoothstep(0.4, 0.85, dist))' : ''}, 1.0);
   }`;
 
+// --- Golden hour: the sun fans (env.js), per pixel from the scene's depth. A sheet's light is added to
+// a pixel in proportion to how far through the sheet's depth band (FAN_BAND either side of its distance)
+// the thing seen there stands: a branch the camera rides past fades out of the glow over metres instead
+// of in one frame (the sheets as depth-tested planes were the branches "popping out of the sunbeams").
+// The same sheets as env.js's meshes (one copy of their shape and light), so at a band of nothing this is
+// the mesh's picture. Added in the grade and in the bloom's bright pass (what the mesh in the scene fed);
+// the shafts read the scene only, so they no longer see the sheets (4% of their light at z 700).
+const fanGlsl = (n) => /* glsl */ `
+  uniform sampler2D tDepth;
+  uniform mat4 uProjInv;
+  uniform mat4 uCamWorld;
+  uniform vec3 uCam;
+  uniform vec4 uFan[${n}]; // distance, seed, gain, base (env.js fanState)
+  uniform float uFanTime;
+  uniform float uFanBand;
+  ${NOISE_GLSL}
+  ${FAN_SHAPE_GLSL}
+  ${FAN_GLSL}
+  vec3 owFanLight(vec2 uv) {
+    vec4 v = uProjInv * vec4(uv * 2.0 - 1.0, texture2D(tDepth, uv).x * 2.0 - 1.0, 1.0);
+    v.xyz /= v.w; // the scene's point in view space
+    float far = length(v.xyz);
+    vec3 dir = normalize(mat3(uCamWorld) * v.xyz);
+    float k = dot(dir, OW_FAN_FLAT);
+    float a = 0.0;
+    if (k > 0.05) {
+      for (int i = 0; i < ${n}; i++) {
+        vec4 f = uFan[i];
+        float t = f.x / k; // along the ray to the sheet
+        vec3 w = uCam + dir * t;
+        float qy = (w.y - uCam.y - owFanBottom(f.x)) / (owFanTop(f.x) - owFanBottom(f.x)) * 2.0 - 1.0;
+        if (qy >= -1.0 && abs(dot(w - uCam, OW_FAN_SIDE)) <= owFanWidth(f.x)) a += owFan(dir, w, qy, f.y, f.z, f.w, uFanTime) * smoothstep(1.0 - uFanBand, 1.0 + uFanBand, far / t);
+      }
+    }
+    return ${FAN_COLOR} * a;
+  }`;
+
 // --- Bloom: three's UnrealBloomPass (threshold 0.92, five gaussian levels from half size down, the same
 // blur kernels and weights), done here so that its result is added in the grade rather than blended back
 // over a full-size buffer. BLOOM_SKIP drops the finest levels (see docs/features/graphics-pass.md).
@@ -82,9 +119,15 @@ const BRIGHT_FRAG = /* glsl */ `
   uniform float uRays;
   uniform vec2 uTexel; // one scene pixel
   varying vec2 vUv;
+#ifdef FANS
+  FAN_FUNCS
+#endif
   vec3 tap(vec2 uv) {
     vec3 c = texture2D(tScene, uv).rgb;
     if (uRays > 0.0) c += texture2D(tRays, uv).rgb * uRays;
+#ifdef FANS
+    c += owFanLight(uv);
+#endif
     return c * smoothstep(${BLOOM_THRESHOLD.toFixed(2)}, ${(BLOOM_THRESHOLD + 0.01).toFixed(2)}, dot(c, vec3(0.2126, 0.7152, 0.0722)));
   }
   void main() {
@@ -112,7 +155,7 @@ const COMPOSITE_FRAG = /* glsl */ `
   }`;
 
 class Bloom {
-  constructor(strength) {
+  constructor(strength, fans) {
     const rt = () => new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false });
     const n = 5 - BLOOM_SKIP;
     this.bright = rt();
@@ -127,10 +170,10 @@ class Bloom {
     used[0] += w.slice(0, BLOOM_SKIP).reduce((a, b) => a + b, 0);
     while (used.length < 5) used.push(0);
     this.brightMat = new THREE.ShaderMaterial({
-      defines: { BRIGHT_TAPS: BLOOM_SKIP ? 4 : 1 },
-      uniforms: { tScene: { value: null }, tRays: { value: null }, uRays: { value: 0 }, uTexel: { value: new THREE.Vector2() } },
+      defines: { BRIGHT_TAPS: BLOOM_SKIP ? 4 : 1, ...(fans ? { FANS: 1 } : {}) },
+      uniforms: { tScene: { value: null }, tRays: { value: null }, uRays: { value: 0 }, uTexel: { value: new THREE.Vector2() }, ...(fans ? fans.uniforms : {}) },
       vertexShader: QUAD_VERT,
-      fragmentShader: BRIGHT_FRAG,
+      fragmentShader: fans ? BRIGHT_FRAG.replace('FAN_FUNCS', fans.glsl) : BRIGHT_FRAG,
       depthTest: false,
       depthWrite: false,
     });
@@ -213,6 +256,9 @@ const GRADE_FRAG = /* glsl */ `
     uniform float uSpeedBlur; // 0..1 (speedblur.js); exactly 0 skips every extra tap
     uniform float uAspect;
     varying vec2 vUv;
+#ifdef FANS
+    FAN_FUNCS
+#endif
     void main() {
       vec2 p = vUv - 0.5;
       vec3 c = texture2D(tScene, vUv).rgb;
@@ -236,6 +282,9 @@ const GRADE_FRAG = /* glsl */ `
           c = acc / wsum;
         }
       }
+#ifdef FANS
+      c += owFanLight(vUv);
+#endif
       if (uRays > 0.0) c += texture2D(tRays, vUv).rgb * uRays;
       if (uBloom > 0.0) c += texture2D(tBloom, vUv).rgb;
       c *= 1.0 - (uVignette + uSpeed * 0.18) * smoothstep(0.12, 0.62, dot(p, p));
@@ -248,13 +297,35 @@ const GRADE_FRAG = /* glsl */ `
     }`;
 
 export class Post {
-  constructor(renderer, scene, camera, quality) {
+  /** @param env the Environment: at a sunset its sun fans are drawn here (see fanGlsl), not as meshes */
+  constructor(renderer, scene, camera, quality, env = null) {
     this.renderer = renderer;
     this.scene = scene;
     this.camera = camera;
     const size = renderer.getDrawingBufferSize(new THREE.Vector2());
     this.msaa = quality.msaa;
     this.sceneRT = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, samples: quality.msaa, resolveDepthBuffer: false });
+    // the sun fans (a sunset only; by day nothing of this exists): the scene's depth, resolved, and the sheets
+    this.fanEnv = env && env.fanSheets && env.fanSheets.length ? env : null;
+    this.fans = null;
+    if (this.fanEnv) {
+      this.sceneRT.depthTexture = new THREE.DepthTexture(size.x, size.y);
+      this.sceneRT.resolveDepthBuffer = true;
+      const n = this.fanEnv.fanSheets.length;
+      this.fans = {
+        glsl: fanGlsl(n),
+        uniforms: {
+          tDepth: { value: this.sceneRT.depthTexture },
+          uProjInv: { value: new THREE.Matrix4() },
+          uCamWorld: { value: new THREE.Matrix4() },
+          uCam: { value: new THREE.Vector3() },
+          uFan: { value: Array.from({ length: n }, () => new THREE.Vector4()) },
+          uFanTime: shared.uTime,
+          uFanBand: { value: FAN_BAND },
+        },
+      };
+      this.fanEnv.useFanPost();
+    }
     this.raysRT = null;
     if (quality.rays) {
       this.raysRT = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false });
@@ -269,10 +340,12 @@ export class Post {
         }),
       );
     }
-    this.bloom = quality.bloom ? new Bloom(TIME.bloom) : null;
+    this.bloom = quality.bloom ? new Bloom(TIME.bloom, this.fans) : null;
     this.grade = new FullScreenQuad(
       new THREE.ShaderMaterial({
+        defines: this.fans ? { FANS: 1 } : {},
         uniforms: {
+          ...(this.fans ? this.fans.uniforms : {}),
           tScene: { value: this.sceneRT.texture },
           tRays: { value: this.raysRT ? this.raysRT.texture : null },
           tBloom: { value: null },
@@ -284,7 +357,7 @@ export class Post {
           uAspect: { value: 1 },
         },
         vertexShader: QUAD_VERT,
-        fragmentShader: GRADE_FRAG,
+        fragmentShader: this.fans ? GRADE_FRAG.replace('FAN_FUNCS', this.fans.glsl) : GRADE_FRAG,
         depthTest: false,
         depthWrite: false,
       }),
@@ -339,6 +412,13 @@ export class Post {
     const cam = this.camera;
     renderer.setRenderTarget(this.sceneRT);
     renderer.render(this.scene, cam);
+    if (this.fans) {
+      const u = this.fans.uniforms;
+      this.fanEnv.fanState(cam).forEach((f, i) => u.uFan.value[i].set(f.dist, f.seed, f.gain, f.base));
+      u.uProjInv.value.copy(cam.projectionMatrixInverse);
+      u.uCamWorld.value.copy(cam.matrixWorld);
+      u.uCam.value.setFromMatrixPosition(cam.matrixWorld);
+    }
 
     let rays = 0;
     if (this.rays && this.raysOn) {

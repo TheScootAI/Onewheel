@@ -209,3 +209,7 @@ also from pause) opens its own screen (`src/workshop.js`, state `'workshop'`; Ba
 B return; Enter / Space do nothing there): its own scene, the ride neither stepped nor drawn, the
 board **tail down** on the bench. Rail guards **Rider** or one of 12 colours, bumpers one of the 12
 (black by default); `src/boardstyle.js`, saved in `tf-board`; friends keep theirs.
+
+## Moved from CLAUDE.md's Places rules (2026-12-01, verbatim)
+
+- A cabin is a place too (levelled pad, clearing, `cabinDistance` footprint, collider `kind = 'cabin'`).

@@ -295,25 +295,66 @@ ${TIME.discBehindHills ? SUN_DISC + '\n' : ''}  for (int i = 0; i < 3; i++) {
 // A sun fan is a sheet of lit haze hung across the way to the sun, a fixed distance from the
 // camera: shafts radiating from the sun's place in the sky (an angular noise about the sun's
 // direction, so the pattern is fixed in the world and does not swim as the camera turns), added
-// to the picture. It is drawn with the depth test, so trunks nearer than the sheet stand dark
-// against it and the forest beyond glows through it; two or three sheets at different distances
-// give the layers. It fades out toward the ground under it (uBase: the sheet would otherwise
-// end in a line where it meets the ground) and toward its own edges. No depth texture, no
-// extra pass: two triangles a sheet. Low gets fewer sheets.
+// to the picture. Things nearer than the sheet stand dark against it and the forest beyond glows
+// through it; two or three sheets at different distances give the layers. It fades out toward the
+// ground under it (base: the sheet would otherwise end in a line where it meets the ground) and
+// toward its own edges. Low gets fewer sheets.
+//
+// With the post chain on (always, but for ?nopost) a sheet is not drawn as a mesh: post.js works
+// it out per pixel in the grade (and the bloom's bright pass) from the scene's depth, and a thing
+// takes the sheet's light in front of it in proportion to how far through a depth BAND it stands
+// (FAN_BAND either side of the sheet's distance). Drawn as a depth-tested plane, everything the
+// camera rode past crossed the sheet at once and a branch went from glowing to dark in one frame
+// (the owner: "The lighting looks great at sunset but causes the branches to "pop in".  It is like
+// they pop out of the sunbeams ."): 9,400 pixels changed a metre ridden at the 9 m sheet on High
+// (docs/features/time-of-day.md, "Branches popping out of the beams"). The mesh (two triangles, the
+// depth test) is what ?nopost draws, and the reference the post's sheets are checked against.
 const FAN_DIST = [9, 22, 48]; // m from the camera toward the sun
 const FAN_GAIN = [0.5, 0.75, 1.0];
 const FAN_OPEN = 0.75; // how much of a sheet's light is taken away in the open
+export const FAN_BAND = 0.35; // a sheet's depth band, a share of its distance either side
 const sunSide = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), sunDir).normalize();
 const sunUp = new THREE.Vector3().crossVectors(sunDir, sunSide).normalize();
 const sunFlat = new THREE.Vector3(sunDir.x, 0, sunDir.z).normalize();
+// The sheet's shape, one copy for the mesh and post.js: across the way to the sun, dist from the eye,
+// 1.7 times as wide as it is far each side, and from 6 m below the eye to dist * 0.75 + 5 above it.
+export const FAN_SHAPE_GLSL = /* glsl */ `
+const vec3 OW_FAN_FLAT = ${glv(sunFlat)};
+const vec3 OW_FAN_SIDE = ${glv(sunSide)};
+float owFanWidth(float dist) { return dist * 1.7; }
+float owFanBottom(float dist) { return -6.0; }
+float owFanTop(float dist) { return dist * 0.75 + 5.0; }
+`;
+// One sheet's light where the view direction dir meets it at w (qy: -1 at the sheet's bottom, 1 at
+// its top). Needs NOISE_GLSL. One copy for the mesh and post.js.
+export const FAN_GLSL = /* glsl */ `
+float owFan(vec3 dir, vec3 w, float qy, float seed, float gain, float base, float time) {
+  float cs = dot(dir, ${glv(sunDir)});
+  float u = dot(dir, ${glv(sunSide)});
+  float v = dot(dir, ${glv(sunUp)});
+  float r = sqrt(max(1.0 - cs * cs, 0.0));
+  vec2 ring = vec2(u, v) / max(r, 1e-4); // the bearing round the sun as a point on a circle: noise along it has no seam
+  float t = time * 0.035;
+  float n = owNoise(ring * 2.6 + vec2(seed + t, seed - t)) * 0.6 + owNoise(ring * 7.0 + vec2(-seed, seed + t * 1.6)) * 0.4;
+  float shaft = smoothstep(0.42, 0.75, n);
+  // strongest round the sun, nothing at its very centre (the pattern converges there), and gone 55 degrees
+  // from it, inside the sheet's own edge (every sheet's edge is at the same bearing: they would add up to a line)
+  float fall = pow(max(cs, 0.0), 2.5) * smoothstep(0.03, 0.2, r) * smoothstep(0.56, 0.8, cs);
+  float a = (0.12 + shaft) * fall * gain;
+  a *= smoothstep(base + 0.3, base + 3.5, w.y); // nothing where the sheet meets the ground
+  a *= 1.0 - smoothstep(0.75, 1.0, qy);
+  return a;
+}
+`;
+export const FAN_COLOR = glc(COLORS.fogSun);
 const FAN_VERT = /* glsl */ `
 uniform float uDist;
 varying vec3 vW;
 varying vec2 vQ;
+${FAN_SHAPE_GLSL}
 void main() {
   vQ = position.xy;
-  // across the way to the sun, uDist from the eye: 1.7 times as wide as it is far, and from below the eye to well above the sun
-  vW = vec3(cameraPosition.x, cameraPosition.y, cameraPosition.z) + ${glv(sunFlat)} * uDist + ${glv(sunSide)} * (position.x * uDist * 1.7) + vec3(0.0, mix(-6.0, uDist * 0.75 + 5.0, position.y * 0.5 + 0.5), 0.0);
+  vW = cameraPosition + OW_FAN_FLAT * uDist + OW_FAN_SIDE * (position.x * owFanWidth(uDist)) + vec3(0.0, mix(owFanBottom(uDist), owFanTop(uDist), position.y * 0.5 + 0.5), 0.0);
   gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.0);
 }`;
 const FAN_FRAG = /* glsl */ `
@@ -325,23 +366,10 @@ varying vec3 vW;
 varying vec2 vQ;
 #include <common>
 ${NOISE_GLSL}
+${FAN_GLSL}
 void main() {
-  vec3 dir = normalize(vW - cameraPosition);
-  float cs = dot(dir, ${glv(sunDir)});
-  float u = dot(dir, ${glv(sunSide)});
-  float v = dot(dir, ${glv(sunUp)});
-  float r = sqrt(max(1.0 - cs * cs, 0.0));
-  vec2 ring = vec2(u, v) / max(r, 1e-4); // the bearing round the sun as a point on a circle: noise along it has no seam
-  float t = uTime * 0.035;
-  float n = owNoise(ring * 2.6 + vec2(uSeed + t, uSeed - t)) * 0.6 + owNoise(ring * 7.0 + vec2(-uSeed, uSeed + t * 1.6)) * 0.4;
-  float shaft = smoothstep(0.42, 0.75, n);
-  // strongest round the sun, nothing at its very centre (the pattern converges there), and gone 55 degrees
-  // from it, inside the sheet's own edge (every sheet's edge is at the same bearing: they would add up to a line)
-  float fall = pow(max(cs, 0.0), 2.5) * smoothstep(0.03, 0.2, r) * smoothstep(0.56, 0.8, cs);
-  float a = (0.12 + shaft) * fall * uGain;
-  a *= smoothstep(uBase + 0.3, uBase + 3.5, vW.y); // nothing where the sheet meets the ground
-  a *= 1.0 - smoothstep(0.75, 1.0, vQ.y);
-  gl_FragColor = vec4(${glc(COLORS.fogSun)} * a, 1.0);
+  float a = owFan(normalize(vW - cameraPosition), vW, vQ.y, uSeed, uGain, uBase, uTime);
+  gl_FragColor = vec4(${FAN_COLOR} * a, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`;
@@ -440,15 +468,19 @@ export class Environment {
     scene.add(this.sun.target);
 
     // Golden hour: sun fans and motes (see above). By day neither is built.
+    // fanSheets: one record per sheet ({ dist, seed, gain, base }), refreshed by fanState(camera)
+    // for the mesh and for post.js, which takes them over with useFanPost() (the meshes are hidden).
     this.fans = [];
+    this.fanSheets = [];
     const fans = TIME.beams > 0 ? Math.min(FAN_DIST.length, quality.rays ? TIME.beams : TIME.beams - 1) : 0;
     if (fans > 0) {
       const quad = new THREE.PlaneGeometry(2, 2);
       for (let i = FAN_DIST.length - fans; i < FAN_DIST.length; i++) {
+        const sheet = { dist: FAN_DIST[i], seed: 3.7 + i * 11.3, gain: FAN_GAIN[i], base: 0, gain0: FAN_GAIN[i] };
         const mat = new THREE.ShaderMaterial({
           vertexShader: FAN_VERT,
           fragmentShader: FAN_FRAG,
-          uniforms: { uTime: shared.uTime, uDist: { value: FAN_DIST[i] }, uBase: { value: 0 }, uSeed: { value: 3.7 + i * 11.3 }, uGain: { value: FAN_GAIN[i] } },
+          uniforms: { uTime: shared.uTime, uDist: { value: sheet.dist }, uBase: { value: 0 }, uSeed: { value: sheet.seed }, uGain: { value: sheet.gain } },
           blending: THREE.AdditiveBlending,
           transparent: true,
           depthWrite: false,
@@ -459,26 +491,17 @@ export class Environment {
         mesh.frustumCulled = false;
         mesh.renderOrder = 1001 + (FAN_DIST.length - i); // after the sky, far sheet first
         mesh.name = 'sunfan';
-        // Where the sheet stops and how strong it is are functions of where the camera is and nothing
-        // else, worked out as it is drawn (no state, no easing: like a fade by distance in a shader,
-        // they cannot lag the camera or pop). The ground under the sheet is the highest of three
-        // points across it, so it fades out before it meets it. And the sheets belong to the forest:
-        // in the open (a meadow, a lookout, a lake shore) there is nothing to stand dark against them
-        // and the low sky is bright already, so most of the light goes.
-        const gain = FAN_GAIN[i];
-        const d = FAN_DIST[i];
         mesh.onBeforeRender = (_r, _s, camera) => {
+          this._fanSheet(sheet, camera);
           const u = mat.uniforms;
-          const cx = camera.position.x + sunFlat.x * d;
-          const cz = camera.position.z + sunFlat.z * d;
-          let base = groundHeight(cx, cz);
-          for (const k of [-0.8, 0.8]) base = Math.max(base, groundHeight(cx + sunSide.x * d * k, cz + sunSide.z * d * k));
-          u.uBase.value = base;
-          u.uGain.value = gain * (1 - FAN_OPEN * openness(camera.position.x, camera.position.z));
+          u.uDist.value = sheet.dist;
+          u.uBase.value = sheet.base;
+          u.uGain.value = sheet.gain;
           mat.uniformsNeedUpdate = true;
         };
         scene.add(mesh);
         this.fans.push(mesh);
+        this.fanSheets.push(sheet);
       }
     }
     this.motes = null;
@@ -516,6 +539,33 @@ export class Environment {
 
   /** Keep the shadow frustum centred just ahead of the camera, snapped to texels. */
   /** @param dt seconds since the last call  @param snap true to skip the easing (a cut, or a test view) */
+  // Where a sheet stops and how strong it is are functions of where the camera is and nothing else,
+  // worked out as it is drawn (no state, no easing: like a fade by distance in a shader, they cannot
+  // lag the camera or pop). The ground under the sheet is the highest of three points across it, so
+  // it fades out before it meets it. And the sheets belong to the forest: in the open (a meadow, a
+  // lookout, a lake shore) there is nothing to stand dark against them and the low sky is bright
+  // already, so most of the light goes.
+  _fanSheet(sheet, camera) {
+    const d = sheet.dist;
+    const cx = camera.position.x + sunFlat.x * d;
+    const cz = camera.position.z + sunFlat.z * d;
+    let base = groundHeight(cx, cz);
+    for (const k of [-0.8, 0.8]) base = Math.max(base, groundHeight(cx + sunSide.x * d * k, cz + sunSide.z * d * k));
+    sheet.base = base;
+    sheet.gain = sheet.gain0 * (1 - FAN_OPEN * openness(camera.position.x, camera.position.z));
+  }
+
+  /** The sun fans' sheets for this camera (post.js draws them from these). */
+  fanState(camera) {
+    for (const s of this.fanSheets) this._fanSheet(s, camera);
+    return this.fanSheets;
+  }
+
+  /** post.js works the sheets out per pixel from the scene's depth: the meshes stop drawing. */
+  useFanPost() {
+    for (const m of this.fans) m.visible = false;
+  }
+
   update(camera, dt = 1 / 60, snap = false) {
     const q = this.quality;
     // The haze lies in the valleys: it thins as the camera climbs a mountain, so there is
