@@ -64,7 +64,7 @@ The owner's rule for every session and every repo: use subagents as much as poss
 - `sonnet`: simple adjustments to existing logic, tuning numbers, small fixes, tests, docs, routine publishing.
 - `haiku`: purely mechanical lookups (grep, listing files, formatting).
 
-Brief each subagent fully: it knows nothing else. Keep the decisions and final report in the orchestrating session, and say which jobs went to which model. Do not use fable for everything: the owner wants cheaper models for simple work.
+Brief each subagent fully: it knows nothing else. Keep decisions and the final report here, and say which jobs went to which model. Don't use fable for everything: the owner wants cheaper models for simple work.
 
 ## Commands
 
@@ -395,9 +395,7 @@ this instead of testing it. Change a sign only together with the tests in
 
 **LOD cross-fade**: one distance metric, complementary dither (`docs/rules.md`).
 
-**Plants never appear in a wave.** Each plant instance has a rank and its own draw range,
-so the ground fills in as you approach; a single shared range made
-them sprout a few metres ahead, which the owner called disappointing.
+**Plants never appear in a wave**: each instance has a rank and its own draw range (a shared range sprouted them a few metres ahead: "disappointing").
 
 **Pop-in: never hard-cut what shows, and pick shadow casters by where their shadow falls**
 (`docs/features/pop-in.md`; measure with `tools/popmeter.cjs`, day AND sunset, Low AND High).
@@ -545,8 +543,8 @@ Must not break: visual only; hips only drop; off in turns, air, falls, preload.
 Details: `docs/features/rider-motion.md`.
 
 ### Long bridges
-(the owner: "is there a really long bridge to go over?  Because that sound is so satisfying!!!!") A broad river every 24 slots from slot 36 (z 18720, 31200, ...), crossed on a railed timber trestle, 199 to 240 m of trail of plank thumps. `land.js` "Long bridges", `structures.js`, `water.js` (one sheet), `buddy.js` `deckHold`; `tests/longbridge.test.mjs`.
-Must not break: a river place with a wide `flat` (everything keeps clear by reading it), its reach inside the slot; the deck never steps, `onDeck` end to end; friends single file and nobody passes on it (side by side, `separate` pushed one off); an earlier river would move a short steep drop.
+(the owner: "is there a really long bridge to go over?  Because that sound is so satisfying!!!!"; then "oh I can just go off the side of bridges.  THe railings do nothing.") A broad river every 24 slots from slot 36 (z 18720, 31200, ...), crossed on a railed timber trestle, 199 to 240 m of trail of plank thumps. `land.js` "Long bridges", `structures.js`, `water.js` (one sheet), `buddy.js` `deckHold`; `tests/longbridge.test.mjs`.
+Must not break: a river place with a wide `flat` (everything keeps clear by reading it), its reach inside the slot; the deck never steps, `onDeck` end to end; friends single file and nobody passes on it (side by side, `separate` pushed one off); an earlier river would move a short steep drop; solid rails: one geometry (`railCollide`) for mesh, boards and bodies, deck proper only.
 Details: `docs/features/long-bridges.md`.
 
 ## Publishing targets

@@ -89,8 +89,61 @@ then STAY ON THE DECK and THUMP THUMP THUMP.
 
 ## Riding
 
-Nothing forces a speed: ride it at anything. Off the side is the river: cause `water` (tested both sides on
-every bridge, no throw). The autopilot crosses at 5 and 12 m/s within 0.85 m of the centre line.
+Nothing forces a speed: ride it at anything. The hand rails are solid (below), so there is no getting off
+the side: you scrape along a rail or go down on the planks. The autopilot crosses at 5 and 12 m/s within
+0.85 m of the centre line and never touches a rail.
+
+## Solid rails (2026-12-01)
+
+The owner: "oh I can just go off the side of bridges.  THe railings do nothing." Until then the rails were
+only drawn, and steering off the side was the river (cause `water`; the tests held that).
+
+**One geometry.** `land.js` owns it: `RAIL_D` (1.31 m, `BRIDGE_HALF_WIDTH` + 0.06) from the centre line to
+each rail's line, `RAIL_POST` 0.08 (half a post), `RAIL_TOP` 1.07 m over the deck, and `bridgeRails(br)`, the
+span: the deck proper, `sA` to `sB`, exactly where `onDeck` is true. `structures.js` draws the posts, the
+top and mid rails on those lines over that span (the planks still run 0.4 m further at each end), and
+`railCollide(x, z, radius, out, px, pz)` is what a board and a body run into: the posts' inner faces at
+1.23 m form a wall along each side (a board's footprint, 0.2 m, keeps its centre within 1.03 m of the
+centre line, still on the planks, which are 1.25 either side), and the span's ends are posts (circles). The ramps at both ends stay
+open: a board rides on from the trail as before, diagonally too (tested at both ends from either edge of
+the tread). Which side of a rail a board is on comes from where it was the step before, so it cannot
+tunnel through, and one beside the bridgehead meets the rail's outside. The ragdoll has no last
+position: anything within `RAIL_BAND` 1.2 m outside a rail's line counts as come from the deck. The
+rail is a wall at any height (`UP_MAX` gives about 1.35 m of air over level ground at the very most,
+and the planks sit 1.6 m over the water): nobody jumps it.
+
+**A board meeting a rail** (`physics.js` `_railMove`, every board's own, as the boulders are, so a
+`BoardSim([])` in a test has them): the closing speed across the rail decides.
+
+- Under `RAIL_CRASH` (= `CRASH_TREE`, 3.2 m/s, about 7 mph straight in): a scrape. The part of the speed
+  across the rail is gone, `RAIL_SCRUB` 0.35 of what is left goes per unit of the angle's sine, the nose
+  is turned along the rail and `RAIL_TURN` 0.04 rad off it, and a knock's wobble of `RAIL_WOB` 0.45 per
+  m/s (at most 1.5) rocks the board. `onBump(vn, 'rail')` above 1 m/s (a knock on the controller).
+  Drifting into it at a shallow angle (steer 0.02 to 0.3) grinds along it with closing speeds of 0.15 to
+  0.4 m/s: tested at 5, 9 and 12 m/s, no fall, never under 60% of the speed.
+- Over it: a fall, cause `'rail'` ("Into the rail"; health as a tree, `CAUSE_FACTOR.rail` 1.0, judged at
+  the speed it hit at: `crash(cause, v)` now takes the speed, because the board's own has been turned
+  along the rail first). The board and the body's launch go on ALONG the deck at the part of the speed
+  that was along the rail, the body pitched toward the deck (`rider.js`, `sim.railSide`), and the ragdoll
+  runs into the rails too, so the rider goes down on the planks, never over. Square at 12 m/s: tested,
+  every joint ends between the rails on the planks.
+- Full lock from the centre line: the closing speed it can build in the 1 m of room is about
+  sqrt(2 * A_LAT_TRAIL * 1 m), 3.3 to 3.6 m/s at any speed, right at `RAIL_CRASH`. So it is a fall or a
+  hard scrape depending on which way the deck is bending (on the first bridge: a fall both ways at 5 m/s,
+  one way at 9 and 12 m/s; the other way grinds down to about 5 m/s). The tests hold only that it ends on
+  the deck, never in the river.
+
+**The ragdoll lies on the deck.** `ragdoll.js` floored every joint at the ground, which under a bridge is
+the river bed: a fall on any bridge's planks (short ones too) sank the body through them. It now floors
+at `deckHeight(x, z)` on a deck proper (`land.js`, the deck part of `surfaceHeight`).
+
+**Friends** never touch a rail (tested, `sim.railHits`): single file down the middle as before; turning
+round on the deck to come back to a fallen player they slow to `V_DECK_TURN` 0.7 m/s (`buddy.js`), or the
+turn (about 1 m across at walking pace) reached a rail. **Riding switch** is the same (tested both ways).
+A **short river bridge** has kerbs and low posts but no rails: off its side is still the river.
+
+Not checked here (no GPU, no phone): how a scrape looks and feels at speed, and whether 3.2 m/s is the
+right line between a scrape and a fall.
 
 ## Measured (High, 844 x 390, chase camera; `renderer.info` after `info.reset()`)
 

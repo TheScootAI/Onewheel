@@ -3,12 +3,12 @@
 //   * sticks keep bone lengths and brace the torso so it holds its shape,
 //   * range constraints act as joint limits (elbows and knees can't fold flat or
 //     over-extend, limbs stay out of the torso, the neck only bends so far),
-//   * every particle collides with the terrain (with Coulomb-like friction) and with
-//     tree trunks, rocks and logs.
+//   * every particle collides with the terrain (with Coulomb-like friction; on a bridge, its deck)
+//     and with tree trunks, rocks and logs, and a long bridge's rails.
 // Rest lengths are captured from the pose the rider was in when thrown, so the hand-off
 // from the animated pose is seamless.
 
-import { groundHeight, rutHeight } from '../world/land.js';
+import { deckHeight, groundHeight, railCollide, rutHeight } from '../world/land.js';
 
 export const JOINTS = ['pelvis', 'chest', 'neck', 'head', 'shL', 'shR', 'elL', 'elR', 'haL', 'haR', 'hipL', 'hipR', 'kneeL', 'kneeR', 'ankL', 'ankR', 'toeL', 'toeR'];
 const IDX = Object.fromEntries(JOINTS.map((n, i) => [n, i]));
@@ -187,8 +187,21 @@ export class Ragdoll {
           }
         }
       }
-      // ground
-      const floor = groundHeight(p[k], p[k + 2]) + rutHeight(p[k], p[k + 2]) + rad; // (a long steep's ruts are in the riding surface, not the ground)
+      // a long bridge's rails (land.js railCollide): every body's own, so a fall on the deck stays on it
+      const rail = railCollide(p[k], p[k + 2], rad, _hit);
+      if (rail) {
+        p[k] += rail.nx * rail.depth;
+        p[k + 2] += rail.nz * rail.depth;
+        if (withFriction) {
+          const vn = (p[k] - q[k]) * rail.nx + (p[k + 2] - q[k + 2]) * rail.nz;
+          if (vn < 0) {
+            q[k] += rail.nx * vn * 1.15;
+            q[k + 2] += rail.nz * vn * 1.15;
+          }
+        }
+      }
+      // ground (on a bridge, its deck: the ground under the planks is the river bed)
+      const floor = Math.max(groundHeight(p[k], p[k + 2]) + rutHeight(p[k], p[k + 2]), deckHeight(p[k], p[k + 2])) + rad; // (a long steep's ruts are in the riding surface, not the ground)
       if (p[k + 1] < floor) {
         p[k + 1] = floor;
         if (withFriction) {
