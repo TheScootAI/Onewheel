@@ -176,10 +176,8 @@ sessions; `check-edit.sh` syntax-checks edited JS and runs `npm test` after edit
   control** (removed at the owner's request, 2026-11-29: no Sound button or M key, an old `tf-mute` ignored). If the owner hears nothing, ask where
   they play (Claude app, Safari, home-screen icon) and the phone's volume and silent switch.
 - **The tyre on dirt is the sound the owner cares about** ("the sound of the tire going
-  over dirt when you are on a trail that is VERY ASMR"). It is `gritBuffer` in `audio.js`:
-  separate grains, not filtered hiss. Made sandier on request: "less gravel and more sandy";
-  the gravel was "annoying, not ASMR" (10 dB down), "a smidge lower" (2 dB); then "still hard
-  on the ears": `GRIT_LEVEL` 0.12. Tune it by ear. Details: `docs/features/sound.md`.
+  over dirt when you are on a trail that is VERY ASMR"): `gritBuffer` in `audio.js`, separate grains. Made sandier: "less gravel and more sandy"; the gravel was "annoying, not ASMR" (10 dB down), "a smidge lower" (2 dB); then "still hard
+  on the ears": `GRIT_LEVEL` 0.12. Details: `docs/features/sound.md`.
 - **Bridge planks** (the owner: "a sound effect for going over bridges that sounds like going over wood planks. Thump Thump Thump Thump Thump real fast"): `Sound._planks()` in `audio.js`, a thump per `PLANK_PITCH` 0.42 m, only while grounded on a deck (`onDeck(x, z)` in `land.js`).
 - **Pushback beep and haptic buzz** (the owner: "When I hit pushback there should be a slight
   beep, then haptic feedback as it approaches nosedive territory. That is what the real onewheel
@@ -187,7 +185,7 @@ sessions; `check-edit.sh` syntax-checks edited JS and runs `npm test` after edit
   nosedive speed); `Sound._warn()` plays one soft beep (the owner asked for "just one beep", twice
   "a bit quieter") and a pulsing buzz, `rumble.js` vibrates (Android) and rumbles a gamepad; the HUD
   says "Ease off — nosedive risk" past `sim.haptic` 0.5. `tests/physics.test.mjs`. Details: `sound.md`.
-  Then "Also there is no haptic feedback in the controller when I hit pushback": made firmer (`rumble.js`). Later "remove the first pushback beep": no 22 mph sound (the pulse stays).
+  Then "Also there is no haptic feedback in the controller when I hit pushback": made firmer (`rumble.js`). Later "remove the first pushback beep": no 22 mph sound (the pulse stays). "lower the volume of the pushback "haptics"": the buzz sound is half (`Sound._warn`).
 - **Voices** (the owner: "dialog voices for things like when people fall to make comments and
   such, or fun noises when people bonk etc. Use all the onewheel lingo"): see Features, "Voices";
   the recording history is `docs/voices.md`.

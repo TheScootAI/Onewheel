@@ -515,7 +515,7 @@ export class Sound {
     } else if (!sim.beep) this.beepArmed = true;
     const level = sim.crashed ? 0 : clamp(Math.max(sim.haptic || 0, sim.speedWobble || 0), 0, 1); // (a speed wobble buzzes too: physics.js "Consequence")
     this.hapticLevel = level;
-    const v = level > 0 ? 0.055 + 0.085 * level : 0;
+    const v = level > 0 ? 0.5 * (0.055 + 0.085 * level) : 0; // (half: the owner, "lower the volume of the pushback haptics")
     const b = this.buzz;
     b.g.gain.setTargetAtTime(v / 2, t, 0.03);
     b.depth.gain.setTargetAtTime(v / 2, t, 0.03);
