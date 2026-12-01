@@ -84,7 +84,9 @@ The owner: "other riders are not able to get in front of me anymore.  they are a
 fords, boulder gardens, splits), so it never leaves the friends behind at one and never saw this. The harness now has
 `world({ hold: true })`: a player who holds a speed, slowing only for the bends (`bendSpeed`, new export of `physics.js`)
 and to 12 mph in a ford or ruts (faster is a fall there), and through a split, a boulder garden, a steep drop or a grand
-hill at the speed held, as the owner rides. The table: 12 windows of 1000 m of z, one every 2600 m from z 0 to 31200,
+hill at the speed held, as the owner rides. (Since the gardens were loosened, 2788c9f, the harness's weave clips a boulder
+at 18 mph and never gets through: `hold` takes a garden at 12 mph too; a friend coming back to a fallen player through a
+garden or a split rides at `V_RETURN_SLOW` 2 m/s, under `CRASH_ROCK`: at `V_RETURN` 3.6 one went down, 'rock'.) The table: 12 windows of 1000 m of z, one every 2600 m from z 0 to 31200,
 each from a fresh start, falls on; share of the time each friend is ahead of the player (gap >= 0), mean gap (m of trail),
 and share more than 20 m behind. (*) from an earlier probe over the same windows.
 
