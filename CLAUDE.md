@@ -8,7 +8,7 @@ three.js r187 + Vite, plain ES modules, no game engine and no physics library.
 asset pipeline, a control, a convention or a gotcha, update both in the same change.
 The owner asked for this explicitly. **A new module (or test, tool, skill) goes into the Layout
 tree in the same change**: `tests/docs.test.mjs` fails when a `src/` module is missing from it or a
-file it names is gone. Counts of trail features go stale whenever a feature takes slots: re-measure
+file it names is gone. Counts of trail features go stale when a feature takes slots: re-measure
 with `node tools/where.mjs <kind>` and say which range (this file uses z 0 to 31200, 43.4 km of trail).
 
 **This file is loaded whole into every session and every helper, so it stays short** (the test
@@ -96,7 +96,7 @@ sessions; `check-edit.sh` syntax-checks edited JS and runs `npm test` after edit
 - **Give a try-it link after every user-visible change**, with a short list of what
   changed. Use the `publish` skill. Don't batch several changes into one link.
 - **Push every change to `main` as well as the working branch** (the owner said so on
-  2026-11-28), so the GitHub Pages site always matches the artifact. Fast-forward only.
+  2026-11-28), so Pages matches the artifact. Fast-forward only.
 - The owner plays the build and reports by feel ("controls are opposite", "the fall is
   lame"). Treat those as bug reports about behaviour, reproduce with a test or a
   screenshot, then fix.
@@ -185,8 +185,7 @@ sessions; `check-edit.sh` syntax-checks edited JS and runs `npm test` after edit
   over dirt when you are on a trail that is VERY ASMR"). It is `gritBuffer` in `audio.js`:
   separate grains, not filtered hiss. Made sandier on request: "less gravel and more sandy";
   the gravel was "annoying, not ASMR" (10 dB down), "a smidge lower" (2 dB); then "still hard
-  on the ears": `GRIT_LEVEL` 0.12. Tune it by the owner's ear; `tools/soundlevel.cjs` only says
-  it did not clip or vanish. Details: `docs/features/sound.md`.
+  on the ears": `GRIT_LEVEL` 0.12. Tune it by ear. Details: `docs/features/sound.md`.
 - **Bridge planks** (the owner: "a sound effect for going over bridges that sounds like going over wood planks. Thump Thump Thump Thump Thump real fast"): `Sound._planks()` in `audio.js`, a thump per `PLANK_PITCH` 0.42 m, only while grounded on a deck (`onDeck(x, z)` in `land.js`).
 - **Pushback beep and haptic buzz** (the owner: "When I hit pushback there should be a slight
   beep, then haptic feedback as it approaches nosedive territory. That is what the real onewheel
@@ -209,7 +208,7 @@ sessions; `check-edit.sh` syntax-checks edited JS and runs `npm test` after edit
 - **The trail has to read at a glance** (the owner could not see it when the tread was only slightly
   paler than the forest floor): a pale dirt ribbon with a darker shoulder (`terrain.js`), grass 0.4 m
   clear of the edge (`groundcover.js`), the camera high enough to see it (`camera.js` `rise`).
-  Check the four-place phone-preset screenshot before changing ground colours.
+  Check the phone-preset screenshot before changing ground colours.
 - "Much better graphics" is a standing goal. Real scanned assets beat procedural
   stand-ins; see `add-scanned-asset`. Characters first: "If there is one thing to up the budget on slightly i would say it is the character models if need be".
 
@@ -401,10 +400,10 @@ moment I get an extra bonk boost." `input.jump` is the button's held state and t
 jump: held on the ground it charges `sim.preload` (from `PRELOAD_TAP` 0.12 s, full at 0.6 s; the rider
 crouches, the board stays), a full charge
 makes the launch `PRELOAD_GAIN` 15% bigger. A release on plain ground is a hop; from 0.14 s before
-to 0.1 s after the wheel meets a rock or root a bonk (held through: a knock, harsher over 15 mph, a speed wobble glancing over 22: "Consequence" in `physics.js`; "I am also not having any issues with hitting rocks or logs when going over 20mph like we talked about"); at a kicker or drop lip it adds the hop, up to 0.12 s late. The stick past
+to 0.1 s after the wheel meets a rock or root a bonk (held through: a knock, harsher over 15 mph, a speed wobble over 18 mph (`physics.js`): "Spots like this over 18mph and not actually bonking these things should cause me to lose control.  Maybe not fall, but get squirrelly for sure."; before it "I am also not having any issues with hitting rocks or logs when going over 20mph like we talked about"); at a kicker or drop lip it adds the hop, up to 0.12 s late. The stick past
 `KICK_FWD` along the way of travel within `BOOST_WINDOW` 0.15 s of the release boosts a bonk
 (`input.kick`; Redwood sends 0). `UP_MAX` caps the jump's own lift; a loaded bonk lands with
-`LAND_READY` more tolerance. Pulling the stick back at touchdown sticks a hard landing (`LAND_PULL`). Landing crooked bails ("When i land at an angle i should bail. The faster i am going the less the angle needs to be"): air steering past the takeoff carve twists the nose; over `landAngle(speed)` is cause `sideways`. Details: `docs/features/controls.md`. Motor tests: `sim.obstacles = false`.
+`LAND_READY` more tolerance. Pulling the stick back at touchdown sticks a hard landing (`LAND_PULL`). Landing crooked bails ("When i land at an angle i should bail. The faster i am going the less the angle needs to be"): air steering past the takeoff carve twists the nose; over `landAngle(speed)` is cause `sideways`. Details: `docs/features/controls.md`.
 
 **Sign conventions live in one place**, the header of `physics.js`: heading =
 `(sin yaw, 0, cos yaw)`, increasing yaw turns *left* as seen from behind, board +X is the
