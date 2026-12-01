@@ -312,3 +312,56 @@ test('closer at speed: at 20 mph the friends hold nearer than at 12 mph, never c
   const longRide = ride(22); // (22 mph: no wipe-outs, asserted inside)
   assert.ok(longRide.closest > RIDER_SPACE - 0.1);
 });
+
+// The owner, 2026-12-01: "other riders are not able to get in front of me anymore.  they are always way back." A player
+// who HOLDS a speed (the harness's `hold`: through a boulder garden, a split, a steep drop at that speed; 12 mph in ruts
+// and fords) left the friends held to V_BOULDER, V_SPLIT, V_RUT or pondering at a lip, and `follow` closed at V_DRIFT
+// (0.4 m/s in practice), so they stayed 100 m back for minutes (ahead 1% of this stretch, mean gap -115 m). Now a friend
+// left behind (LEFT_BEHIND past its follow spot) chases to the front, and a split's path is ridden at V_SPLIT 20 mph.
+test('a player holding 18 mph through slow places still has the friends out in front most of the time', () => {
+  const w = world({ start: 20700, hold: true }); // (a boulder garden, ruts, a steep drop and more in the next 1500 m)
+  w.run(5, 18 * 0.44704);
+  let n = 0;
+  let ahead = 0;
+  let sum = 0;
+  let closest = Infinity;
+  const z0 = w.player.z;
+  w.run(300, 18 * 0.44704, () => {
+    if (w.player.z > z0 + 1500 || w.player.crashed) return;
+    for (const b of w.buddies) {
+      assert.equal(b.sim.crashed, false, `a friend wiped out (${b.sim.crashCause}) at z ${b.sim.z.toFixed(0)}`);
+      n++;
+      if (b.gap >= 0) ahead++;
+      sum += b.gap;
+      closest = Math.min(closest, Math.hypot(b.sim.x - w.player.x, b.sim.z - w.player.z));
+    }
+  });
+  assert.ok(w.player.z > z0 + 1500, 'the player got through');
+  console.log(`  hold 18 mph over 1500 m from z 20700: friends ahead ${((100 * ahead) / n).toFixed(0)}% of the time, mean gap ${(sum / n).toFixed(1)} m`);
+  assert.ok(ahead / n >= 0.5, `the friends were ahead only ${((100 * ahead) / n).toFixed(0)}% of the time`);
+  assert.ok(sum / n >= -3, `mean gap ${(sum / n).toFixed(1)} m`);
+  assert.ok(closest > RIDER_SPACE - 0.1, `riders came ${closest.toFixed(2)} m apart`);
+});
+
+test('left behind at a slow place, a friend chases and leads again soon after, not minutes later', () => {
+  // a steep drop (z 3253, 350 m of plain trail after it): the friends pull up at the lip to think about it, the player
+  // holding 18 mph rides straight over, they roll it at V_ROLL; the clock runs from when the player is over the lip
+  const w = world({ start: 2900, hold: true });
+  let over = null;
+  const back = [null, null];
+  const worst = [0, 0];
+  w.run(90, 18 * 0.44704, (t) => {
+    w.buddies.forEach((b, i) => {
+      assert.equal(b.sim.crashed, false, `friend ${i} wiped out (${b.sim.crashCause}) at z ${b.sim.z.toFixed(0)}`);
+      if (over === null) return;
+      worst[i] = Math.min(worst[i], b.gap);
+      if (back[i] === null && worst[i] < -10 && b.gap >= 1) back[i] = t - over;
+    });
+    if (over === null && w.player.z > 3254) over = t;
+  });
+  console.log(`  over the drop: friends as far back as ${worst.map((x) => x.toFixed(0)).join(' / ')} m, in front again ${back.map((x) => x?.toFixed(1)).join(' / ')} s after the player`);
+  for (let i = 0; i < 2; i++) {
+    assert.ok(worst[i] < -10, `friend ${i} was never left behind (${worst[i].toFixed(1)} m): this tests nothing`);
+    assert.ok(back[i] !== null && back[i] < 25, `friend ${i} in front again after ${back[i]?.toFixed(1)} s`);
+  }
+});

@@ -1,14 +1,31 @@
 // Shared by tests/passersby.test.mjs: a player on autopilot, two friends (buddy.js, pushed clear
 // of each other as in the game) and the trail traffic (world/passersby.js), all headless.
-import { BoardSim } from '../src/rider/physics.js';
+import { BoardSim, bendSpeed } from '../src/rider/physics.js';
+import { nearestTrail, rutAhead } from '../src/world/land.js';
+import { fordNear } from '../src/world/slowplan.js';
 import { Buddy, separate } from '../src/rider/buddy.js';
 import { Passersby } from '../src/world/passersby.js';
 import { autopilotSteer, autopilotThrottle, cruise, DT } from './helpers.mjs';
 
-/** `run(seconds, speed, each)`: speed is m/s or (t) => m/s; each(t, riders) after every 1/60 s frame. */
-export function world({ start = 420, friends = 2, seed = 7, every, startAt, falls = false } = {}) {
+export const HOLD_SLOW = 12 / 2.23694; // m/s: what a `hold` player takes a ford or ruts at (faster is a fall there: physics.js SLOW_CRASH, rutRide)
+/**
+ * The player's throttle. The autopilot (default) slows for everything a follower does (trailSpeed: bends, steep drops,
+ * ruts, slow areas), so it can never leave the friends behind at one. `hold` is a person holding a speed: slowing
+ * for the bends (bendSpeed) and to HOLD_SLOW in a ford or ruts, and through everything else (a split, a boulder
+ * garden, a steep drop, a grand hill, a long bridge) at the speed held, as the owner does.
+ */
+function playerThrottle(player, sp, hold) {
+  if (!hold) return autopilotThrottle(player, cruise(sp)(player));
+  const s = nearestTrail(player.x, player.z, {}).s;
+  const slow = fordNear(s, 12) || rutAhead(s, 12) ? HOLD_SLOW : Infinity;
+  return cruise(Math.min(sp, bendSpeed(s), slow))(player);
+}
+
+/** `run(seconds, speed, each)`: speed is m/s or (t) => m/s; each(t, riders) after every 1/60 s frame. `hold`: the player holds the speed (playerThrottle), is never thrown by a slow area, a rut or a wobble, and gets up 3 s after a fall. */
+export function world({ start = 420, friends = 2, seed = 7, every, startAt, falls = false, hold = false } = {}) {
   const player = new BoardSim([], start);
   player.obstacles = false;
+  if (hold) player.wobbleFalls = player.slowFalls = player.rutFalls = false;
   const buddies = [];
   for (let i = 0; i < friends; i++) {
     const b = new Buddy(i);
@@ -16,6 +33,7 @@ export function world({ start = 420, friends = 2, seed = 7, every, startAt, fall
     if (!falls) b.nextFall = Infinity;
     buddies.push(b);
   }
+  if (hold) for (const b of buddies) b.mates = buddies.filter((o) => o !== b); // (as friends.js does: who to queue behind at a lip)
   const traffic = new Passersby({ seed, every, start: startAt });
   const sims = () => [player, ...buddies.map((b) => b.sim)];
   const riders = sims().map(() => ({ x: 0, z: 0, vx: 0, vz: 0 }));
@@ -24,13 +42,19 @@ export function world({ start = 420, friends = 2, seed = 7, every, startAt, fall
       const v = s.crashed ? 0 : s.v;
       Object.assign(riders[i], { x: s.x, z: s.z, vx: Math.sin(s.yaw) * v, vz: Math.cos(s.yaw) * v });
     });
-  const w = { player, buddies, traffic, riders, time: 0 };
+  const w = { player, buddies, traffic, riders, time: 0, down: 0 };
   w.run = (seconds, speed, each) => {
     for (let t = 0; t < seconds; t += 1 / 60) {
       for (let k = 0; k < 2; k++) {
         const sp = typeof speed === 'function' ? speed(w.time) : speed;
-        if (!player.crashed) player.step(DT, { thr: autopilotThrottle(player, cruise(sp)(player)), steer: autopilotSteer(player) });
-        else player.step(DT, { thr: 0, steer: 0 });
+        if (!player.crashed) player.step(DT, { thr: playerThrottle(player, sp, hold), steer: autopilotSteer(player) });
+        else {
+          player.step(DT, { thr: 0, steer: 0 });
+          if (hold && (w.down += DT) > 3) {
+            player.respawn();
+            w.down = 0;
+          }
+        }
         for (const b of buddies) b.step(DT, player, player);
         separate(player, buddies.map((b) => b.sim));
       }

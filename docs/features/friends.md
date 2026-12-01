@@ -75,3 +75,75 @@ file downloaded once; friends' files start after the player's own). Things learn
 - Friends' boards cast no shadows (11 draws each saved). Two friends cost about 48 draw
   calls and 62k triangles on Low.
 - **Long bridges** (2026-12-01): on a long bridge's 2.5 m deck friends ride single file down the middle and nobody passes (`deckHold` in `buddy.js`, from 20 m before the deck to 8 m after). Side by side, `separate` pushed a friend over the edge into the river. `docs/features/long-bridges.md`.
+
+## Left behind, and back in front (2026-12-01)
+
+The owner: "other riders are not able to get in front of me anymore.  they are always way back."
+
+**How it was measured.** The tests' autopilot slows for everything a follower does (`trailSpeed`: steep drops, ruts,
+fords, boulder gardens, splits), so it never leaves the friends behind at one and never saw this. The harness now has
+`world({ hold: true })`: a player who holds a speed, slowing only for the bends (`bendSpeed`, new export of `physics.js`)
+and to 12 mph in a ford or ruts (faster is a fall there), and through a split, a boulder garden, a steep drop or a grand
+hill at the speed held, as the owner rides. The table: 12 windows of 1000 m of z, one every 2600 m from z 0 to 31200,
+each from a fresh start, falls on; share of the time each friend is ahead of the player (gap >= 0), mean gap (m of trail),
+and share more than 20 m behind. (*) from an earlier probe over the same windows.
+
+| mph | hold d195b1e | hold e47e7d5 (before) | hold now | autopilot d195b1e | autopilot e47e7d5 | autopilot now |
+| --- | --- | --- | --- | --- | --- | --- |
+| 12 | 77% / +37 m / 6% | 76% / +36 / 8% | 92% / +48 / 2% | 88% / +47 | 88% / +48 | 91% / +48 |
+| 15 | 63% / +17 / 17% | 57% / +7 / 26% | 84% / +29 / 4% | 79% / +31 | 77% / +29 | 84% / +32 |
+| 18 | 33% / -16 / 28% | 31% / -31 / 44% | 66% / 0 / 8% | 54% / +2 (*) | 51% / +2 | 73% / +4 |
+| 20 | 24% / -24 / 37% | 26% / -39 / 46% | 66% / -2 / 10% | 36% / 0 | 39% / 0 | 66% / +2 |
+| 22 | 22% / -29 / 40% | 30% / -35 / 42% | 56% / -5 / 16% | 27% / -1 | 30% / -1 | 65% / +1 |
+
+One continuous ride over the whole trail at 18 mph (hold) before the fix: the friends behind 84% and 82% of the time
+(z 420 to 16000, 16000 to 31200), mean gap -111 and -119 m; a split left them 330 to 370 m back, for 8 to 14 minutes.
+
+**The causes** (no single commit; it built up):
+1. `follow` only ever closed at `V_DRIFT` 0.8 m/s, however far back, and the motor settles about 0.4 m/s short of what
+   is asked (`_drive` adds `ASSIST` only past that), so it closed at about 0.4 m/s. Once a slow place had held a friend,
+   100 m behind took minutes. (`V_CATCH` 1.5 is only before `FOLLOW_GRACE`; `behindT` had long run past it.)
+2. Slow places stopped dragging the player (c78a478, "nothing drags"; 4b4d7c5, a split is no limit) while the friends
+   kept their caps, and they grew: splits of 150 to 280 m with beams (f4c2450), boulder gardens of 80 to 146 m
+   (8153618), grand hills (`V_HILL` over 250 m), long steeps and ruts. Bisected with a hold player at 18 mph, mean gap:
+   -15 m (12a6a94, before the slow areas), -19 (68b8c7e), -21 (d195b1e), -37 (5130a4d, the long splits), -37 now.
+3. Closer at speed (63a16cd) caps a leading friend's pace at the player's from 12 to 20 mph, so once passed (a yield, a
+   bend) a friend had only the drift to get back: on plain trail at 18 mph about half the time behind (18% before it).
+
+**The fix** (`buddy.js` unless named):
+- `LEFT_BEHIND` 10: a friend more than 10 m behind its follow spot (14 / 16 m behind the player) is `left` and chases
+  (state `chase`, as after its own fall, but `mustChase` stays false so there is no "you didn't wait" line) until it is
+  `CHASE_DONE` 2.5 m in front (at 1 m a nose in front and a dip in a bend made it a follower again, 10 s behind).
+- `V_DRIFT` 1.5 (0.8): about 1.1 m/s in practice, so after a pass or a yield it is back in front in 7 to 10 s after the
+  10 s `FOLLOW_GRACE` (kept: "follow a few metres behind for ten seconds, then drift back in front").
+- `V_SPLIT` 8.9 m/s, 20 mph (`physics.js`, was 5.0): a split is no limit and its plain path is ridden at 20 mph in
+  `slowareas.test.mjs`; at 5.0 a split alone cost 150 to 220 m.
+- Faster than the player close to them (within 4 m of the follow spot), no more than `A_CATCH` 3 m/s^2 round a bend (at
+  least 1 m/s more; 0.5 in a brush run): a chasing friend ran 1.6 m wide at 21 mph beside the player.
+- Single file where the tread is narrow (a slow area, a brush run, a long deck): the second friend keeps `FILE_GAP` 2.5 m
+  behind the first's spot (closer at speed had the two leads 1.1 m apart: abreast, and `separate` pushed one into a
+  boulder), no yields start there (one eased off in a brush run's bend and ran into the bushes), and nobody comes past
+  the player from behind within the follow spot there.
+- `roomToPass(s, side)`: no passing (either way) where the ground 1.45 m out lies more than 0.25 m off the tread's or is
+  water, over the next 15 m; one already alongside gets clear (on if a nose ahead, else back). Passing a player on the
+  centre line puts a friend 1.25 m out, off the tread: at a bank it went over at 23 mph (cause 'landing'), into a pond
+  ('water').
+- `separate` in a boulder garden or a split moves a friend along the trail, not sideways (sideways put it into a boulder,
+  'rock'), and pushes the player's friends out of the player once more after the friends are pushed off each other.
+
+**After**, one continuous ride over the whole trail at 18 mph (hold): behind 45% and 41% of the time, mean gap -7 and
+-3 m (before 84% / 82%, -111 / -119 m). Time from 10 m behind to in front again, by what held them: a steep drop's
+ponder 7 to 22 s, a split 20 to 27 s, a ford or plain trail 7 to 42 s, ruts 10 to 85 s (220 s at z 11600 to 12300, where
+ruts, a boulder garden, more ruts and a steep drop come one after another), a long steep 47 to 63 s, a boulder garden
+about 60 s, a grand hill 67 to 72 s. Those are intentional slow places (`V_RUT`, `V_BOULDER`, `V_HILL`, the ponder): the
+loss is up to 100 m and more, a friend gains at most `V_MAX` - 8 = 4.2 m/s on a player at 18 mph, so 25 s is the floor;
+`V_MAX` and those caps were not raised (the levers if it is still too slow: a friend's `V_RUT`, `V_BOULDER`, `V_HILL`). Pinned by `tests/buddy.test.mjs` ("a player holding 18 mph ...": 1500 m from z 20700, ahead
+at least 50% and mean gap at least -3 m: before 1% and -115 m, now 69% and +0.4; "left behind at a slow place ...": the
+steep drop at z 3253, in front again within 25 s of the player going over: 14 and 23 s, before never in 90 s).
+
+Costs: traffic now parts round friends who are in front more (`passersby.test.mjs` kids' spread skips a group within 10 m
+of a friend). Unverified: how it feels on the phone and with a gamepad; the passes are pushes in the headless world.
+Unplanned falls (planned falls off, the whole trail z 420 to 31200 with the hold player): before, 5 at 18 mph (water,
+landing, a split's boulder, water, landing; most beside the player) and 1 at 20; now 1 at 18 and 2 at 20, all 'landing'
+on plain trail, one of them the same spot each time (z 12473, chasing at 25 mph, far from the player). Still open: that
+landing, and a player who rams a friend in a boulder garden shoves it along the corridor (it slides; it does not fall).

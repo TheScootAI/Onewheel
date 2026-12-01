@@ -40,8 +40,8 @@ Then (2026-12-01): "make the rock boulder sections twice as long, they are great
 - **A split has no speed limit** (the owner, 2026-11-30: "the split is good, but that should not limit me to 12 mph.  it is not even rutty or anything.  it is just making me fall for no reason."): its two narrow paths ride clean at any speed (tested at 15 and 20 mph, both paths); its sign says PICK A SIDE.
 - `sim.respawn()` after a fall in one starts `SLOW_BACK` 12 m of trail before it (from a standstill a
   Redwood 15 or 20 would run past the limit inside the area and fall again and again).
-- `slowFalls` false (`buddy.js`): the friends are never thrown by it (they ride `V_FORD`, `V_BOULDER`,
-  `V_SPLIT`, all under it). Tests riding fast for something else skip slow areas (physics' stretches) or
+- `slowFalls` false (`buddy.js`): the friends are never thrown by it (they ride `V_FORD` and `V_BOULDER`,
+  both under it; only a ford has it, and a split's `V_SPLIT` is 20 mph since 2026-12-01, `friends.md`). Tests riding fast for something else skip slow areas (physics' stretches) or
   set `slowFalls` false (ruts' run-up); `jump.test.mjs`'s Redwood riders pick 10 mph for them.
 - Brush runs and ruts are left as they were: the brush's drag is the bushes the wheel ploughs into off
   the line (with its own fall, `BRUSH_CRASH`), and ruts already throw a rider who crosses them fast.
@@ -272,7 +272,7 @@ The owner: "make the rock boulder sections twice as long, they are great".
 
 ## Everybody else
 
-- Followers: `slowSpeed` in `trailSpeed`: `V_FORD` 2.6, `V_BOULDER` 3.6, `V_SPLIT` 5.0 m/s, braking from
+- Followers: `slowSpeed` in `trailSpeed`: `V_FORD` 2.6, `V_BOULDER` 3.6, `V_SPLIT` 8.9 m/s (20 mph; it was 5.0, which left the friends 150 to 220 m behind a player holding 18 mph down a split: `friends.md`, 2026-12-01), braking from
   40 m out. Lane: `trailLane(s, pick)` (corridor; a split's path, pick +1 = the +x path = the rider's
   LEFT, tested by riding, the plain one; with its swerve round its boulder); `laneOffset` corrects for the lane's curvature like `aimOffset`; `trailAim`
   looks no further than `AIM_LANE` 0.2 / `laneBend`. Main's and the tests' autopilots, `reset` / respawn

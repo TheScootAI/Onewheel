@@ -292,7 +292,9 @@ at a pace of their own: if you slow down they carry on, and when they notice the
 ease off, or pull over to wait for you (and tease you for being a slow poke). Now and then one eases
 off by itself so you can get in front for a bit. They stop when you stop and ride back to you when
 you wipe out. Now and then one comes off too: wait for them, or carry on and they will get up, chase
-you hard and take the front again.
+you hard and take the front again. Leave them behind at a boulder garden, a steep drop, a grand hill or
+ruts (they take those slower than you may) and they chase you down after it and lead again; down a
+trail split they keep up at up to 20 mph, single file on the plain path.
 
 At a steep drop (or the top of a long steep) the friends in front pull up at the lip and stand there
 looking down it. Ride between them and drop in, and they follow you; stop with them and after six to

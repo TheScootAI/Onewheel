@@ -13,8 +13,8 @@
 // Every distance here is metres of trail (trailLength, trailAhead), never a difference of the
 // trail parameter: that is world z, and on a mountain's switchbacks a metre of z is up to 3.5
 // metres of trail. Speeds are capped by trailSpeed (physics.js) for the hairpins ahead.
-//   chase    behind the player after the buddy's OWN fall (`mustChase`): ride faster than them
-//            until back in front
+//   chase    behind the player after the buddy's OWN fall (`mustChase`), or left LEFT_BEHIND back (`left`:
+//            a slow place held it while the player rode on): ride faster than them until back in front
 //   follow   behind because the player passed them: ride `follow` metres behind at the player's
 //            speed; after FOLLOW_GRACE s creep forward (a small capped surplus) to retake the front
 //   return   the player is down: turn round, ride back along the trail, stop beside them
@@ -24,7 +24,7 @@
 //            the lip, to one side of the tread, and stand there thinking about it (see _ponder)
 
 import { aimOffset, BoardSim, laneOffset, steerToward, trailAim, trailSpeed, V_HILL, V_ROLL } from './physics.js';
-import { longDeckNear, nearestTrail, pumpCircuitAt, steepAhead, trailAhead, trailBridges, trailCurvature, trailDX, trailLength, trailX, waterAt } from '../world/land.js';
+import { groundHeight, longDeckNear, nearestTrail, pumpCircuitAt, steepAhead, trailAhead, trailBridges, trailCurvature, trailDX, trailLength, trailX, waterAt } from '../world/land.js';
 import { skillNear } from '../world/skillplan.js';
 import { brushZone, brushStrength } from '../world/brushplan.js';
 import { slowZone, fordNear, SKILLS_PICK } from '../world/slowplan.js';
@@ -33,6 +33,7 @@ import { clamp, hash2i, makeRng, smoothstep, wrapAngle } from '../util.js';
 const DOWN_TIME = 3.6; // s on the ground after a fall
 const V_MAX = 12.2; // m/s (27 mph): a friend's ceiling. The player's board goes to 30 mph before it nosedives, so a player holding 27 or more (deep in the haptic buzz) leaves them until they ease off
 const V_CHASE = 2.6; // m/s faster than the player while catching up
+const A_CATCH = 3.0; // m/s^2 of turn the most a friend going faster than the player takes a bend with (v^2 * curvature)
 const V_RETURN = 3.6; // m/s riding back to a fallen player
 const V_TURN = 1.3; // m/s while turning round on the spot
 const V_DECK_TURN = 0.7; // ... and on a long bridge's deck, between its rails (land.js railCollide)
@@ -41,7 +42,15 @@ const FALL_EVERY = [80, 210]; // s of riding between a buddy's own wipe-outs
 const YIELD_EVERY = [22, 55]; // s of riding between a buddy easing off to let the player take the front
 const YIELD_TIME = [3.2, 4.8]; // s it eases off for (it drops about 3 m/s behind, a few metres back)
 const FOLLOW_GRACE = 10; // s behind a rider who passed us before we start drifting forward
-const V_DRIFT = 0.8; // m/s faster than the player at most, when drifting back to the front
+const V_DRIFT = 1.5; // m/s faster than the player at most, when drifting back to the front. It was 0.8 until 2026-12-01, and the motor settles about 0.4 short of what is asked (_drive: ASSIST only past that), so it closed at 0.4 m/s: with closer at speed, 20 s and more behind after every pass
+// Left behind, not passed (the owner, 2026-12-01: "other riders are not able to get in front of me anymore.  they are always way back."):
+// a slow place holds a friend to V_BOULDER, V_SPLIT, V_HILL, V_RUT or a ponder at the lip while the player rides on through at their
+// own speed, and `follow` only ever closed at V_DRIFT, so they stayed 100 m back for minutes. Once a friend is LEFT_BEHIND metres
+// further back than its follow spot it chases (as after its own fall, but no "you didn't wait" line) until it is in front again.
+const LEFT_BEHIND = 10;
+const CHASE_DONE = 2.5; // m in front before a chase is over (at 1, a nose in front and then a dip in a bend made it a `follow`, 10 s behind)
+const LEAD0 = 5; // m: the first friend's lead (the second's is 8.5)
+const FILE_GAP = 2.5; // m of trail the second friend keeps behind the first's spot in a slow area, a brush run or on a long deck
 const V_CATCH = 1.5; // m/s faster than the player at most, when rejoining the follow spot
 // A friend has a pace of its own (the owner: "the other riders match my speed too well. If I slow
 // down they should not slow right down. Fine for them to get ahead of me and then realize it and
@@ -136,6 +145,27 @@ function dryAhead(s) {
 export function splitPick(z) {
   return -(z.skills ?? SKILLS_PICK);
 }
+/**
+ * Room to pass a rider on side `sg` (+1: +x of the line) from s to PASS_LOOK m of trail on: the ground PASS_OUT m out
+ * lies within PASS_STEP of the tread's and is dry. Passing a player on the centre line, `separate` holds a friend
+ * RIDER_SPACE (1.25 m) out, past the edge of a 1.6 m tread: where a bank falls away there it went over the lip at 23 mph
+ * and came down 1.2 m lower, cause 'landing'.
+ */
+function roomToPass(s, sg) {
+  for (let k = 0; k <= PASS_LOOK; k += 3) {
+    const q = trailAhead(s, k);
+    const dx = trailDX(q);
+    const inv = 1 / Math.sqrt(1 + dx * dx);
+    const x0 = trailX(q);
+    const x1 = x0 + inv * sg * PASS_OUT;
+    const z1 = q - dx * inv * sg * PASS_OUT;
+    if (Math.abs(groundHeight(x1, z1) - groundHeight(x0, q)) > PASS_STEP || waterAt(x1, z1) < 0.5) return false;
+  }
+  return true;
+}
+const PASS_LOOK = 15; // m of trail
+const PASS_OUT = 1.45; // m off the centre line
+const PASS_STEP = 0.25; // m
 /** How much of a slow area's lane (slowplan.js) governs where a friend rides at s: 1 from where it begins to where it ends, easing in and out over LANE_EASE. */
 function laneWeight(s) {
   const z = slowZone(s, LANE_EASE);
@@ -150,7 +180,7 @@ export class Buddy {
     // rider: the chase camera looks straight up the trail, so anything further ahead on the centre
     // line is hidden behind them.
     this.index = index;
-    this.lead = index === 0 ? 5 : 8.5;
+    this.lead = index === 0 ? LEAD0 : 8.5;
     this.side = index === 0 ? -0.55 : 0.55;
     this.phase = index * 2.4; // they carve a little, out of step with each other
     this.stand = index === 0 ? 2.6 : 4.2; // m from a fallen player to pull up at
@@ -162,6 +192,7 @@ export class Buddy {
     this.close = 0; // 0..1, closeness(player speed) smoothed: how far in the friend has come for the player's speed
     this.follow = index === 0 ? 4 : 6; // m behind the player when following
     this.mustChase = false; // true from our own fall until we are back in front
+    this.left = false; // true from falling LEFT_BEHIND behind the follow spot until we are back in front
     this.behindT = 0; // s spent following
     this.yieldT = 0; // s left of easing off on purpose, to let the player get in front
     this.age = 0; // s of riding (the pace wanders with it)
@@ -216,6 +247,7 @@ export class Buddy {
     this.sim.reset(trailAhead(_p.s, this.lead));
     this.state = 'lead';
     this.mustChase = false;
+    this.left = false;
     this.behindT = 0;
     this.easing = false;
     this.oblivious = false;
@@ -279,23 +311,30 @@ export class Buddy {
       const stand = circuit ? 0.8 : this.stand;
       want = far > stand && Math.abs(along) > 1.5 ? Math.min(V_RETURN, 0.8 + (far - stand) * 0.8) : 0;
     } else {
-      const err = gap - leadAt(this.lead, this.close); // > 0: further ahead than we mean to be
-      if (gap >= 1) {
-        this.mustChase = false;
-        this.behindT = 0;
-      }
+      // (single file where the tread is narrow: closer at speed brings the two leads within 1.1 m of each other, so
+      // they rode abreast, and in a boulder garden's corridor `separate` pushed one sideways into a boulder)
+      const single = slowZone(_b.s, 20) || brushZone(_b.s, 20) || deckHold(_b.s) > 0;
+      const narrow = this.index > 0 && single;
+      const lead = Math.max(leadAt(this.lead, this.close), narrow ? leadAt(LEAD0, this.close) + FILE_GAP : 0);
+      const err = gap - lead; // > 0: further ahead than we mean to be
+      if (gap >= 1) this.behindT = 0;
+      if (gap >= CHASE_DONE) this.mustChase = this.left = false;
+      else if (gap < -(this.follow + LEFT_BEHIND) && this.yieldT <= 0) this.left = true;
       // Now and then a friend just eases off, a few metres, so you can get in front for a while ("the
       // other riders should just slow a bit here and there to let me get in front"): it is the follow
       // behaviour below, started on purpose while still ahead.
+      // (never in single file: a brush run, a slow area, a long deck. There the player could not get by anyway, and
+      // easing off in a brush run's bend, a friend ran out into the bushes)
+      if (single) this.yieldT = 0;
       if (this.yieldT > 0) this.yieldT -= dt;
-      else if (this.state === 'lead' && pv > 4 && gap > 1 && gap < 25 && !this.ponder) {
+      else if (this.state === 'lead' && pv > 4 && gap > 1 && gap < 25 && !this.ponder && !single) {
         this.yieldIn -= dt;
         if (this.yieldIn <= 0) {
           this.yieldIn = this._yieldEvery();
           this.yieldT = YIELD_TIME[0] + this.rng() * (YIELD_TIME[1] - YIELD_TIME[0]);
         }
       }
-      this.state = gap >= 1 && this.yieldT <= 0 ? 'lead' : this.mustChase ? 'chase' : 'follow';
+      this.state = gap >= 1 && this.yieldT <= 0 ? 'lead' : this.mustChase || this.left ? 'chase' : 'follow';
       if (this.state !== 'lead') this.easing = this.waiting = this.oblivious = false;
       // far ahead of a slower player: pull over and wait; a little ahead: realise it and ease off
       const own = this.pace();
@@ -331,6 +370,14 @@ export class Buddy {
       if (this.easing) want = Math.max(0.8, pv * 0.45);
       if (this.state === 'wait') want = 0;
       if (this.state === 'chase') want = Math.max(want, pv + V_CHASE);
+      if (want > pv && gap > -this.follow - 4) {
+        // coming up on the player (to pass, or just in front), faster than them only as fast as it holds its line: at
+        // 21 mph round a bend a chasing friend ran 1.6 m wide beside them, and into the bushes in a brush run
+        const k = Math.max(trailCurvature(_b.s), trailCurvature(aimS));
+        let cap = k > 0 ? Math.sqrt(A_CATCH / k) : Infinity;
+        if (brushStrength(_b.s) > 0) cap = Math.min(cap, pv + 0.5);
+        want = Math.min(want, Math.max(pv + (brushStrength(_b.s) > 0 ? 0.5 : 1), cap)); // (never under a metre a second more: it still gets by)
+      }
       if (this.state === 'follow') {
         // Passed, not left: keep station behind at their speed, and only once we have been there
         // a while (and they are really moving) edge forward. A buddy 5 m behind would otherwise
@@ -351,6 +398,14 @@ export class Buddy {
       // ... nor in a boulder garden's slalom or down a split's plain path (slowplan.js): single file
       const bz = slowZone(_b.s, 10);
       if (bz && (bz.kind === 'boulders' || bz.kind === 'split') && gap > 0 && gap < BRUSH_AHEAD && pv > want) want = pv + 0.5;
+      // ... and one coming up from behind (chasing, or drifting back to the front) does not squeeze past in there: it waits for the end
+      if (gap < 0 && gap > -this.follow - 1 && this.state !== 'lead' && (bz || brushStrength(_b.s) + brushStrength(_p.s) > 0)) want = Math.min(want, pv * 0.97);
+      // ... nor where there is no room beside the tread on its side (roomToPass): one behind waits for somewhere there
+      // is, and one alongside gets clear quickly, not alongside, pushed out over the edge: on, if a nose ahead, else back
+      if (gap < 1.5 && gap > -this.follow - 2 && pv > 1 && (want > pv || gap > -1.5) && !roomToPass(_b.s, Math.sign(this.side))) {
+        if (gap > 0) want = Math.max(want, pv + 1.5);
+        else want = Math.min(want, gap > -1.5 ? pv - 2 : pv * 0.97);
+      }
       want = clamp(Math.min(want, trailSpeed(_b.s)), 0, V_MAX); // slow for the hairpins ahead
       want = this._ponder(dt, gap, pv, want); // ... and stop to look at a steep drop
     }
@@ -498,6 +553,7 @@ export class Buddy {
 /** Riders are solid to each other (the owner: "Don't let riders clip through each other"). */
 export const RIDER_SPACE = 1.25; // m between two riders' centres, on the ground
 const SPACE_STEP = 0.2; // the most a friend is moved in one step (m): a pass at 12 m/s closing is 0.2 m a 60 Hz step
+const _sep = { s: 0, d: 0 };
 
 /**
  * Push friends' boards apart from the player (who is never moved: their physics is theirs) and from
@@ -511,6 +567,22 @@ export function separate(player, sims, min = RIDER_SPACE) {
     let dz = a.z - b.z;
     let d = Math.hypot(dx, dz);
     if (d >= min) return;
+    // in a boulder garden's corridor or down a split's path (slowplan.js) a sideways push puts a friend into a boulder:
+    // there it is moved along the trail instead, the way it is from the other (a player holding 18 mph rode up on
+    // a friend held to V_BOULDER, and it went down, cause 'rock')
+    const q = nearestTrail(a.x, a.z, _sep);
+    const zn = slowZone(q.s, 2);
+    if (zn && zn.kind !== 'ford') {
+      const inv = 1 / Math.sqrt(1 + trailDX(q.s) ** 2);
+      const ru = (dz + dx * trailDX(q.s)) * inv; // how far a is up the trail from b
+      const along = Math.sign(ru) || 1; // (further up: forward)
+      // the distance t along the trail that puts a `min` from b: |r + t u| = min
+      const t = -Math.abs(ru) + Math.sqrt(ru * ru + min * min - d * d);
+      const m = Math.min(SPACE_STEP, t * share);
+      a.x += along * trailDX(q.s) * inv * m;
+      a.z += along * inv * m;
+      return;
+    }
     if (d < 1e-4) {
       dx = Math.cos(a.yaw ?? 0); // exactly on top: sideways of the way it faces
       dz = -Math.sin(a.yaw ?? 0);
@@ -527,4 +599,5 @@ export function separate(player, sims, min = RIDER_SPACE) {
       push(sims[j], sims[i], 0.5);
     }
   }
+  for (const s of sims) push(s, player, 1); // (again: a friend pushed back off the other must not end up inside the player, as in single file down a corridor)
 }

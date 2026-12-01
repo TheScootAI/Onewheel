@@ -99,9 +99,9 @@ sessions; `check-edit.sh` syntax-checks edited JS and runs `npm test` after edit
     beep at 22, haptic starts at 25, nosedive at 30, unless going down hill where it could get to
     32. Uphill maybe 28"): pushback and its one beep from 22 mph (`V_PUSHBACK`), the haptic buzz
     from 25 (`V_BUZZ`), the nosedive past 30 mph on the flat, 32 down a 10% descent, 28 up a 10%
-    climb (`noseSpeed(grade)` in `physics.js`: linear in the grade along the way of travel, 4 m
+    climb (`noseSpeed(grade)` in `physics.js`: linear in the grade, 4 m
     baseline, smoothed; full beyond 10%; riding switch the same).
-    Friends' `V_MAX` stays 12.2 m/s (27 mph): a player holding more than that leaves them.
+    Friends' `V_MAX` stays 12.2 m/s (27 mph): a player over that leaves them.
     Timings: `docs/features/speed.md`.
   - Default rider is **Rootbeer**, HowLau second (the owner: "Make rootbeer the first and default character.  Make howlau the second"; `DEFAULT_RIDER`). Shoe soles on the mannequin are dark, not white.
   - The rider **Rootbeer** is the owner (their name for it; it was first labelled
@@ -119,7 +119,7 @@ sessions; `check-edit.sh` syntax-checks edited JS and runs `npm test` after edit
     build from the photo, the base's face; Blender-made top and gear (`tools/rider_howlau.mjs`;
     race plate "59" on the **left** thigh). Ids whose label is not the id with a capital first letter go
     in `RIDER_NAMES` in `main.js`. Recipe: `docs/features/characters.md`.
-  - **Redwood (Easy) steers from anywhere on the touch screen** (the owner: "When in redwood mode there should only be the right stick for turning no matter where i touch. On the phone i tend to grab in the middle and sometimes it is the left stick and i can't turn"): `Input.steerOnly` (set by `setControls`) makes every touch the steering stick; Skyline still splits the screen at the middle. Pinned by `tests/input.test.mjs`.
+  - **Redwood (Easy) steers from anywhere on the touch screen** (the owner: "When in redwood mode there should only be the right stick for turning no matter where i touch. On the phone i tend to grab in the middle and sometimes it is the left stick and i can't turn"): `Input.steerOnly`, every touch steers (Skyline splits the screen); `tests/input.test.mjs`.
   - Sticks (gamepad AND the two on-screen touch sticks, one mapping in
     `Input._sticks()`): left stick up/down = speed, right stick left/right = steer,
     and **nothing else**. Sticks moving the camera was tried and rejected ("nuts").
@@ -150,7 +150,7 @@ sessions; `check-edit.sh` syntax-checks edited JS and runs `npm test` after edit
     bottom left); the frame-rate readout is top right.
     Under them, `#top`: "TOP 26.0 mph · BEST 27.4" (the owner: "we should record your
     top speed in the upper left"): this ride's top (the largest |v| while riding, on the ground
-    and not crashed; it starts again when Ride is tapped on the title screen, not on a respawn,
+    and not crashed; reset by Ride on the title screen, not by a respawn,
     `hud.newRide()`) and the best ever, kept in `tf-top-speed` (m/s); a new best is toasted ("New top speed 26.0 mph"). Toast rules
     and layout checks: `docs/features/speed.md`.
   - **Friends, not a race.** Up to two riders come along ("we are friends on an adventure
@@ -349,7 +349,7 @@ every 520 m of trail, in a fixed rotation: meadow, mountain, stream, lake, cabin
 (`PLACE_ORDER`); every second meadow is a great lake, every fourth mountain with the stream after
 it a Sidewinder. A place is a small record of numbers that everything reads (`groundHeight`,
 `treeDensity`, `waterAt`; riding in deeper than `WADE_DEPTH` is a wipe-out, cause `water`). Rules (long versions: `docs/rules.md`):
-- Shape wide things on `offTrail(x, z)` (offset from the trail at the same z), never on
+- Shape wide things on `offTrail(x, z)` (offset at the same z), never on
   `nearestTrail` (its nearest point jumps on the inside of a bend).
 - A place's influence must end inside its slot (`PLACE_PERIOD` > twice its reach) and fade to
   nothing before it ends, or the ground steps at the boundary.
@@ -467,6 +467,7 @@ Details: `docs/features/traffic.md`.
 
 ### Friends
 Up to two riders on real `BoardSim`s (decision above; the owner: "the other riders match my speed too well. If I slow down they should not slow right down. Fine for them to get ahead of me and then realize it and slow a bit for me to catch up. Or get way ahead and pull over and wait for slow poke ... and have a comment about it", "the other riders should just slow a bit here and there to let me get in front", "Don't let riders clip through each other"). `rider/buddy.js` (lead, pace, wait, yield, ponder, pit, chase), `rider/friends.js`; `tests/buddy.test.mjs`.
+Then (2026-12-01): "other riders are not able to get in front of me anymore.  they are always way back.": left behind at a slow place, a friend chases to the front (`LEFT_BEHIND`).
 Must not break: distances to people are metres on the ground / of trail (`trailLength`), never `s`; riders are solid (`separate`, `RIDER_SPACE` 1.25 m, the player never moved); go to the fallen body (`rider.root.position`), not the board; check the four-place friends screenshot before changing leads, sides or the lift.
 Details: `docs/features/friends.md`.
 
@@ -557,7 +558,7 @@ Details: `docs/features/long-bridges.md`.
 - **Load order is a feature.** Tree photos, ground textures and **the characters** (the
   player's and the friends') block the title screen: the owner said "the characters need to all
   be loaded before it starts. It is weird without them", so `main.js` awaits `riderDone` and
-  `friendsDone` (no time limit; a character that fails is a warning and the mannequin) before the
+  `friendsDone` (no time limit; a failed one is the mannequin) before the
   first frame. A switch on the title screen (the owner: "The characters take to long to load when
   switching. Need to have a placeholder that goes there or something else") shows the mannequin in
   the character's colour at once; Ride waits ("Loading riders") for the current picks only; the rest
