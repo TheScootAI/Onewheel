@@ -138,9 +138,13 @@ Measured (`tests/grandhill.test.mjs`, both hills, the autopilot steering, no roc
 - **Held** at 12, 18 or 22 mph from the lip to the bottom: no wipe-out, the wheel never leaves the
   ground, within 1.6 mph of the held speed at the bottom, under 0.42 m off the centre line where the
   ruts are (the inner grooves' walls begin at about 0.5).
-- **Hands off** at the lip (neutral): the unconscious hold (`SLOPE_HOLD`, held to what 0.22 asks where
-  there are ruts: `RUT_HOLD`) and the rolling and air drag let it run up to 17.0 mph on the 25 % hill and
-  17.8 on the 26 % one: under pushback, never a nosedive.
+- **Hands off** at the lip (neutral): the unconscious hold (`SLOPE_HOLD`) and the rolling and air drag
+  let it run up to 14.0 mph on the 25 % hill and 14.2 on the 26 % one: under pushback, never a nosedive.
+  (17 to 18 mph before the crown stopped counting as "in the ruts", below: `RUT_HOLD` gave out there.)
+- **The crown is the line, not a ridge**: on a grand hill the ruts' strength `r` is full only within
+  about 0.2 m of a groove (`rutAt`), so riding the crown at any speed is riding the line. Down IN a groove
+  over 15 mph is a fall, as in every rut (`physics.js` `RUT_RIDE_V`, the owner: "you should not be able
+  to ride in a rut over 15mph").
 - **Full throttle** from the lip: the pushback beep about 14 m down, the buzz, and the nosedive 63 to
   72 m down at about 33 mph (the downhill nosedive speed is 32 mph past a 10 % descent: `noseSpeed`).
   The test accepts a rut throw as well (a rider pinned that fast who strays into the ruts; the rut

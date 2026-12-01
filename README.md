@@ -235,7 +235,7 @@ next at about 17, 25 and 37 km.
 
 **Grand hills.** Two whole bare hillsides the trail runs straight down: about 255 m of a worn dirt line at
 25 and 26 %, falling 62 m, ruts either side of a smooth crown, open grass and no trees, a GRAND HILL sign
-before the crest. Hands off, the board runs up to about 17 mph; pinned, it nosedives at 33 mph and the
+before the crest. Hands off, the board runs up to about 14 mph; pinned, it nosedives at 33 mph and the
 ride is over. Friends stop at the crest to look, then ride it at 12 mph. At 8.3 km of trail
 (`?start=hill`) and 41.5 km (`?start=hill:2`).
 

@@ -1852,6 +1852,13 @@ function rutAt(s, dd, out) {
   }
   const edge = 1 - smoothstep(outer, outer + RUT_EDGE, Math.abs(dd));
   const rh = st * Math.max(0, top * edge - cut);
+  if (out && hill) {
+    // (a grand hill's crown is a line of its own, not a ridge between grooves: in the ruts, `r`, only near one,
+    // so riding the crown fast is riding the line (physics.js RUT_RIDE_V: over 15 mph IN a groove is a fall))
+    let gap = Infinity;
+    for (const r of d.ruts) gap = Math.min(gap, Math.abs(dd - hillRutC(d, r, t)) - r.hw);
+    out.r = st * (1 - smoothstep(0.06, 0.2, gap));
+  }
   if (out) {
     out.g = top > 0 ? st * Math.min(1, cut / top) : 0; // how far down into a groove: 1 on the floor of the deepest
     out.rh = rh;
