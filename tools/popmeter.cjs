@@ -35,6 +35,43 @@ const URL = `${BASE}?play&frames=3&friends=&q=${Q}&time=${TIME}&z=${Z}${arg.extr
   page.on('console', (m) => m.type() === 'error' && console.log('[console]', m.text().slice(0, 300)));
   await page.goto(URL, { waitUntil: 'load' });
   await page.waitForFunction('window.__ready === true', null, { timeout: 240000 });
+  if (arg.fans) {
+    // `fans` (time=sunset): the sun fans (env.js) are fixed distances from the camera, so riding moves
+    // them through the scene, which the stages below cannot see (they hold the camera still). Here the
+    // camera stands still, looking at the sun from 2.2 m up, and each sheet is moved 0.25 m nearer (the
+    // camera riding 0.25 m sunward): pixels changed per metre, over 10/255 and over 25/255.
+    const r = await page.evaluate(async () => {
+      const { sunDir } = await import('/src/world/env.js');
+      const t = window.__tf;
+      const gl = t.renderer.getContext();
+      const s = t.sim;
+      const k = Math.hypot(sunDir.x, sunDir.z);
+      t.view([s.x, s.y + 2.2, s.z], [s.x + (sunDir.x / k) * 30, s.y + 5.2, s.z + (sunDir.z / k) * 30]);
+      const grab = () => {
+        t.draw(0);
+        const px = new Uint8Array(gl.drawingBufferWidth * gl.drawingBufferHeight * 4);
+        gl.readPixels(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight, gl.RGBA, gl.UNSIGNED_BYTE, px);
+        return px;
+      };
+      const post = !!(t.post && t.post.fans); // else ?nopost: the meshes
+      const base = grab();
+      return t.env.fanSheets.map((sh) => {
+        sh.dist -= 0.25; // (the post and the meshes both read the sheet's record)
+        const b = grab();
+        sh.dist += 0.25;
+        const n = [0, 0];
+        for (let j = 0; j < b.length; j += 4) {
+          const d = Math.max(Math.abs(base[j] - b[j]), Math.abs(base[j + 1] - b[j + 1]), Math.abs(base[j + 2] - b[j + 2]));
+          n[0] += d > 10;
+          n[1] += d > 25;
+        }
+        return `sheet ${sh.dist} m: ${n[0] * 4} px/m over 10, ${n[1] * 4} over 25${post ? '' : ' (meshes)'}`;
+      });
+    });
+    console.log(`popmeter fans q=${Q} time=${TIME} z=${Z}\n  ` + r.join('\n  '));
+    await browser.close();
+    return;
+  }
   await page.evaluate(() => {
     const t = window.__tf;
     const gl = t.renderer.getContext();

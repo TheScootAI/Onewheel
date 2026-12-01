@@ -377,7 +377,9 @@ Workshop), `post.js`, `quality.js`, `adapt.js` (load shedding), `util.js`.
   `view(from, to)`).
 - `node tools/popmeter.cjs q=high time=sunset z=660` measures pop-in: it rides the autopilot and
   draws each frame with the streamed sets as they were and again after each update, so whatever
-  changes in between is pop (see `docs/features/pop-in.md`).
+  changes in between is pop (see `docs/features/pop-in.md`). `fans time=sunset` instead measures
+  the sunset's sun fans, which the ride cannot see: how many pixels change when each sheet moves
+  0.25 m, as riding moves it (`docs/features/time-of-day.md`).
 - `node tools/gpucost.cjs` measures what a frame costs the GPU at the four phone views (draw calls,
   triangles, shadow-pass triangles, fragments and coverage per kind of surface, the post chain's
   buffers); `tools/cpuframe.cjs` the JavaScript per frame; `tools/imgdiff.mjs` compares two sets of
