@@ -17,6 +17,10 @@ a photo: a kid on a onewheel on a raised timber skinny capped with brick in a bi
 beside it). And: "put a boulder or two in the middle of splits to make it harder. Put more boulders to the sides
 of the boulder sections so you can't just go around them. This is coming along nice!"
 
+Then (2026-12-01, of the two tight rows that made): "couple more boulders in the trail in the boulder section.  You
+built a wall on either side.  I meant to just have a them scattered on the sides of the trail and go quite a bit out
+from the trail so it is not easy to just go around all the boulders."
+
 ## Require, not force (`SLOW_CRASH`)
 
 - Nothing in a slow area slows a board by itself any more: `ISLAND_DRAG` is gone (the island is off-tread
@@ -51,8 +55,9 @@ look-ahead, `reset` on the lane), `src/rider/buddy.js`, `src/world/passersby.js`
 
 ## Counts (z 0 to 31200, 43.4 km of trail; measured 2026-12-01, `node tools/where.mjs split | boulders | beam`)
 
-- Boulder gardens: 7, `a` at s 6892, 8966, 11750, 15773, 17845, 20960, 25321; 41 to 73 m long, 134 to 238
-  boulders each (116 to 203 of them the flanks). (8 before the long splits: the splits are picked first now.)
+- Boulder gardens: 7, `a` at s 6892, 8966, 11750, 15773, 17845, 20960, 25321; 41 to 73 m long, 77 to 127
+  boulders each (53 to 90 of them the scattered flanks, 24 to 37 the corridor's with 2 to 4 'mid'); 134 to 238 with the walls of the first
+  flanks (116 to 203 of them). (8 before the long splits: the splits are picked first now.)
   Since the grand hills (2026-12-01), 6: the first hill took the one at 6892 (kept in the spacing, unplaced,
   so the later ones stay where they were: `docs/features/grand-hills.md`).
 - Trail splits: 11, `a` at s 5054, 8148, 11261, 12544, 14492, 17476, 18785, 20619, 23901, 26944, 29986;
@@ -99,21 +104,50 @@ from footprints and from fords (half + 40 / + 30); posts 30 m (`postSpotOk`); an
   `BOULDER_HALF` 0.55 m (a clear line 1.1 m wide by construction; the test samples every 25 cm: >= 1.0),
   0.9 m apart (`BOULDER_GAP`), none past 2.7 m from the centre line. A gate boulder at each swing stands
   0.25 to 0.4 m across the centre line (a slalom: riding the centre line at 7 m/s is a wipe-out at every
-  garden), one across the corridor from it, and a scatter (len / 3.5) out to 2.7 m. 18 to 35 per garden.
+  garden), one across the corridor from it, and a scatter (len / 3.5) out to 2.7 m, laid last (up to 30 tries a boulder). 24 to 37 per garden with the 'mid' ones (20 to 35 before them).
 - Solid: `boulderCollide` (circles), run by every BoardSim after its collider list (`BOULDERS` in a list
   is skipped by the board: `board: false`); faster into one than `CRASH_TREE` 3.2 m/s is cause 'rock',
   slower bounces / stops. In the game the same circles are ground cover `solids` (ragdoll, near misses).
-- **Flanks** (the owner: "Put more boulders to the sides of the boulder sections so you can't just go around
-  them"): two staggered rows either side from `FLANK_IN` 2.0 m (row middles 2.0 to 2.8 and 3.3 to 4.2 m out,
-  radii 0.4 to 0.7) to `FLANK_REACH` 4.9 m, the whole garden, then smaller ones (0.3 to 0.55) into the holes.
-  `FLANK_GAP` 0.1 to 0.3 m between them in the trail's frame: under the 0.4 m a board needs (physics.js runs
-  it into a boulder as a circle of 0.2). Tested: a line along the trail anywhere from 2.0 to 4.3 m out either
-  side meets a boulder within 6 m. They keep the corridor's `BOULDER_HALF` + 0.4 and 0.5 m from water. Not a
-  closed wall: beyond 4.9 m there is ground (no trees within 7 m of the centre line, `inSlow`; bushes may
-  stand 1.2 m off a boulder), so a rider can still ride round outside the band, over rough ground.
-- Drawn: a scanned rock (`rock_moss_set`) sized to the boulder, 1.3 to 1.8 radii tall, sunk a quarter radius.
-  The flanks are the same instanced rock meshes (no new draw calls; about 1250 boulders in 7 gardens, from
-  about 175): what that costs in triangles is not measured (see "Not verified").
+- **A couple more in the corridor** (2026-12-01, "couple more boulders in the trail"): `BOULDER_MID` 2 to 4 more
+  ('mid'), each just beside the corridor's line between two gates, the line still `BOULDER_HALF` clear (the
+  corridor test: >= 1.0 m everywhere; the autopilot at 12 and 20 mph and the friends at `V_BOULDER` pass).
+- **Flanks, scattered** (the owner: "Put more boulders to the sides of the boulder sections so you can't just go
+  around them", then of the two tight rows that made: "You built a wall on either side.  I meant to just have a
+  them scattered on the sides of the trail and go quite a bit out from the trail"): boulders either side from
+  `FLANK_IN` 3 m to `FLANK_REACH` 15.5 m out, every one `FLANK_GAP` 1.5 m (surface to surface, in the world) from
+  any other flank boulder and `BOULDER_GAP` 0.9 from the corridor's: each can be steered round, none touch, no
+  row, no wall. Together they leave no clear run round the garden: any line along it from 3 to 11 m out
+  (`FLANK_COVER`), a board's radius wide, meets a boulder within about 12 m (`FLANK_RUN`; the test allows 13; measured worst 8.5 to 12.7 m, the longest on
+  the outside of a bend).
+  How (`buildBoulders`, after the gates and the 'mid' ones; the corridor's scatter is laid last):
+  1. Columns every 9.2 m measured along the line 7 m out (a bend stretches the world on its outside by up to 1.46
+     at 11 m; along the middle line the lines at 3 and 11 m see 0.76 to 1.24 of it). Each column is cut across into
+     bands a boulder wide from about 2.8 m out, one boulder in each: the first band's half width wanders 0.5 to
+     1.1 m from column to column (it moves the rest across), the others' 0.94 to 1.12 (boulders r 1.02 to 1.25, 2 to
+     2.5 m across). Each band stands half a pitch along from the one inside it; the one two out is a boulder's width
+     plus FLANK_GAP away across (2 h over 1.87), so it may stand level with it. Jittered 0.8 m along. Where one cannot
+     stand it tries up to 2 m either way. (With a fixed cut every column's boulders stood at five offsets, 3.8, 5.8,
+     7.7, 9.6, 11.6 m: lines along the trail. Now they spread over 3 to 11 m, still somewhat bunched.)
+  2. A loose scatter beyond 11 m (len / 12 a side, r 0.45 to 1.25), the thinning out to 15.5 (11 to 22 a garden).
+  3. A sweep: whichever line (3 to 11 m, every 0.2 m) would next run 10.8 m clear (a band boulder that could not
+     stand) gets one as late as it can stand, then a smaller one (r 0.45), then up to 2.5 m late. Filling the
+     longest gaps first, or the whole by the sweep, jammed (no room between two boulders): holes of 15 to 47 m.
+  A flank boulder stands on the garden's own ground: dry (0.5 m + r from water), nearer its own stretch of trail
+  than any other, 8 m + r clear of a cabin; landmarks' and signs' solids are tested clear. Each side reaches 14.3
+  to 15.4 m. Every flank boulder is solid (`boulderCollide` at its middle, tested). Riding at one 5 to 8 m out at 7 m/s, either side of every
+  garden, ends at the first one met: a fall (rock), or met glancing (under `CRASH_TREE` across it) a bounce that
+  stops the board, as in the corridor (tested). Steered, a rider can still weave out there: no gap is under 1.5 m. Trees keep 2 m off any boulder (`rockDistance`; none within 7 m of the centre line, `inSlow`), so
+  out there they stand among the trees; animals are not put within 2 m of one (`inSlow`, `blocked`).
+  Drawn lower than the corridor's: 1 to 1.4 radii tall (0.75 of theirs; up to 1.7 m). Not checked: no line point 3
+  to 11 m out in the six gardens meets water, a cabin or another stretch of trail, so those rules never ran.
+  Cost (High, `tools/shotset.cjs` `?frames=3`, the garden at s 15773, the same five views with the walls and
+  with this): draw calls 217 / 265 / 268 / 230 / 262 before, 208 / 262 / 263 / 223 / 253 after; triangles
+  3.19 / 3.00 / 3.04 / 2.81 / 2.70 M before, 2.86 / 2.67 / 2.72 / 2.50 / 2.43 M after (10 to 11% fewer;
+  partly fewer rocks, partly trees: they keep 2 m off every boulder, so the flank band is more open). Building a garden's group is now quicker than with the
+  walls (all groups of z 0 to 31200: 1.2 s against 1.7, Node); the lines are 0.2 m apart, a point every 0.5 m.
+- Drawn: a scanned rock (`rock_moss_set`) sized to the boulder, 1.3 to 1.8 radii tall, sunk a quarter radius
+  (a flank one 0.75 of that). The flanks are the same instanced rock meshes (no new draw calls); 601 boulders in
+  6 gardens (the walls: 1121; before any flanks about 175). The rock instance cap stays 1000.
 
 ## Trail splits
 
@@ -210,7 +244,7 @@ at 23 mph rose 5.2 m/s off the hillside at s 27159, identical before this change
 Feel (whether 12 mph reads as the right limit with a thumb, whether a fall with no boulder touched feels
 fair on a split), frame rate (software GL only), the look on a
 phone; sunset Low makes the split's paths faint from the chase camera. Whether a 0.5 m beam can be held
-with a thumb at speed; the beams' and the flanks' cost in triangles and frame time (software GL only). Not built: traffic through
+with a thumb at speed; the beams' cost in triangles and frame time (software GL only); the flanks' frame time (their triangles and draw calls are measured above), and whether 2 m boulders 3 to 15 m out read as a boulder field on a phone. Not built: traffic through
 splits and fords, a sound of water.
 
 ## CLAUDE.md's lines before 2026-12-01 (kept verbatim)
@@ -222,3 +256,8 @@ Must not break: nothing in them drags; over `SLOW_CRASH` (14 mph; sign says 12) 
 
 (the owner: "Need more areas to force a slowdown. Some stream crossings with large flat rocks to go over. Some sections with boulders to work around, etc. trail splits but each side is only half as wide.") Boulder gardens (a weaving corridor 1.1 m wide between solid boulders), splits (two 0.8 m paths round an island), fords (every stream: a shallow riffle with stepping slabs; rivers keep bridges). `world/slowplan.js`, `land.js` (`out.t`, the riffle), `physics.js` (`BOULDERS`, `slabAt`, `ISLAND_DRAG`, `slowSpeed`, `laneOffset`), `groundcover.js`, `signs.js`; `tests/slowareas.test.mjs`.
 Must not break: pickers read records only (like brush); `out.d` stays the true offset, `out.t` is tread distance; anything that puts a body on the trail goes through `trailLane` (centre line is a boulder or an island there); followers' left path is `pick` +1 (tested by riding).
+
+## CLAUDE.md's lines before the scattered flanks (2026-12-01, kept verbatim)
+
+(the owner: "Need more areas to force a slowdown. Some stream crossings with large flat rocks to go over. Some sections with boulders to work around, etc. trail splits but each side is only half as wide.") Gardens (a corridor 1.1 m wide between boulders, walled both sides), splits (two 0.8 m paths round an island, 150 m+, balance beams on the right path, a boulder on each), fords (stepping slabs). `world/slowplan.js`, `skillplan.js` `splitBeams`, `land.js`, `physics.js`, `groundcover.js`, `signs.js`; `tests/slowareas.test.mjs`.
+Must not break: nothing drags; over `SLOW_CRASH` (14 mph) in a ford only is a fall ('rock'), never for friends; boulders are solid; slabs overlap bank to bank; pickers read records only; `out.d` true offset, `out.t` tread distance; bodies on the trail go through `trailLane`; pick +1 (the left, tested by riding) is everyone's default and plain, beams on `SKILLS_PICK`; no friend on a beam.

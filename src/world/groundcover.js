@@ -406,7 +406,7 @@ export async function loadProps(base, loader) {
 const PROP_KINDS = {
   fern: { meshes: ['fern_a', 'fern_b', 'fern_c', 'fern_d'], reach: [0.8, 56], cap: 1600, plant: true },
   grass3d: { meshes: ['grass_a', 'grass_b', 'grass_c', 'grass_d', 'grass_e'], reach: [0.5, 34], cap: 1500, plant: true },
-  rock: { meshes: ['rock_a', 'rock_b', 'rock_c', 'rock_d', 'rock_e', 'rock_f'], reach: [1.5, 110], cap: 1000, shadow: true }, // (420 until a boulder garden's flanks: up to 240 boulders in one, slowplan.js)
+  rock: { meshes: ['rock_a', 'rock_b', 'rock_c', 'rock_d', 'rock_e', 'rock_f'], reach: [1.5, 110], cap: 1000, shadow: true }, // (420 until a boulder garden's flanks; they are 73 to 119 boulders a garden now, slowplan.js, and the cap was left at 1000)
   stump: { meshes: ['stump_a', 'stump_b'], reach: [1.5, 110], cap: 80, shadow: true },
   log: { meshes: ['log_a'], reach: [1.5, 110], cap: 160, shadow: true },
   branch: { meshes: ['branch_a', 'branch_b', 'branch_c'], reach: [0.7, 50], cap: 500 },
@@ -741,7 +741,7 @@ export class GroundCover {
           if (b.x < x0 || b.x >= x0 + CELL || b.z < z0 || b.z >= z0 + CELL) continue;
           const k = Math.floor(((b.seed * 7.31) % 1) * V.rock);
           const size = this.rockSize[k];
-          const tall = b.r * (1.3 + 0.5 * ((b.seed * 3.7) % 1)) * (b.role === 'island' ? 0.7 : 1);
+          const tall = b.r * (1.3 + 0.5 * ((b.seed * 3.7) % 1)) * (b.role === 'island' ? 0.7 : b.role === 'flank' ? 0.75 : 1); // (a flank boulder is broad, up to 2.3 m across: lower, 1 to 1.4 radii)
           const sy = (tall + 0.25 * b.r) / size[1];
           s.set((2.1 * b.r) / size[0], sy, (2.1 * b.r) / size[2]);
           v.set(b.x, groundHeight(b.x, b.z) + tall - size[1] * sy, b.z);

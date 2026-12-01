@@ -215,8 +215,9 @@ sign of its own. Nothing in them slows you. Only a ford has a limit (its sign sa
 through faster than about 12 mph (over 14) and you are down, a full wipe-out that costs health by
 speed; you start again just before it. In Redwood pick 10 mph for fords (13 just passes). A **boulder garden** (BOULDERS): 40 to 90 m where
 boulders stand in and beside the tread in a slalom; one line about a metre wide always weaves
-through, and a boulder hit at speed is a fall too; both sides are walled with boulders closer
-together than a board can get between, so there is no cutting round. A **trail split** (SPLIT, BEAMS
+through, and a boulder hit at speed is a fall too; more boulders lie scattered either side, 3 to
+15 m out, each one easy to steer round but never 12 m of clear ground along the garden, so cutting
+round is no short cut. A **trail split** (SPLIT, BEAMS
 ON THE RIGHT): for 150 to 230 m the tread forks round an island of ferns and grass into two paths half
 as wide, and joins again; the right path carries raised timber balance beams with brick-red edges
 (0.5 m wide, 0.3 m up), the left is plain dirt, and each path has a boulder to steer round. No speed

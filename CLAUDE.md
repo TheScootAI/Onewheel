@@ -202,8 +202,7 @@ sessions; `check-edit.sh` syntax-checks edited JS and runs `npm test` after edit
 ## Verifying changes (read this before claiming something works)
 
 1. `npm test`: the headless core and the stick mapping; read it with `node tools/testsum.mjs`. It cannot see anything visual.
-2. Anything visual needs a screenshot you actually look at. This container has no GPU:
-   Chromium renders with SwiftShader at well under 1 fps, so
+2. Anything visual needs a screenshot you actually look at. No GPU here (SwiftShader, under 1 fps), so
    - always add `?frames=3` (the render loop stops after N frames) and drive the game
      through `window.__tf` (see `playtest`);
    - a continuously running loop makes `page.screenshot` time out;
@@ -526,13 +525,14 @@ Must not break: the picker never samples the ground (a run holds the tread throu
 Details: `docs/features/brush.md`.
 
 ### Slow areas: boulder gardens, trail splits, fords
-(the owner: "Need more areas to force a slowdown. Some stream crossings with large flat rocks to go over. Some sections with boulders to work around, etc. trail splits but each side is only half as wide.") Gardens (a corridor 1.1 m wide between boulders, walled both sides), splits (two 0.8 m paths round an island, 150 m+, balance beams on the right path, a boulder on each), fords (stepping slabs). `world/slowplan.js`, `skillplan.js` `splitBeams`, `land.js`, `physics.js`, `groundcover.js`, `signs.js`; `tests/slowareas.test.mjs`.
+(the owner: "Need more areas to force a slowdown. Some stream crossings with large flat rocks to go over. Some sections with boulders to work around, etc. trail splits but each side is only half as wide.") Gardens (a corridor 1.1 m wide between boulders, more scattered 3 to 15 m out both sides), splits (two 0.8 m paths round an island, 150 m+, balance beams on the right path, a boulder on each), fords (stepping slabs). `world/slowplan.js`, `skillplan.js` `splitBeams`, `land.js`, `physics.js`, `groundcover.js`, `signs.js`; `tests/slowareas.test.mjs`.
 Then: "For the stream crossing the rocks need to be closer together all the way across like you could actually ride over them. And I can drive full throttle into them and i just slow down, but i should crash if I don't go like 12mph or less through it is what I meant. They are areas that require slowdown, not force slowdown. Same for any other areas you added for slow down spots."
 Then: "the split is good, but that should not limit me to 12 mph.  it is not even rutty or anything.  it is just making me fall for no reason."
 Then: "again, the boulders are forcing me to slow down.  Just let me go through there.  The boulders will make me crash if I can't control myself"
 Then: "and add more trail splits and have one side have a skills obsticle like this.   again, i can go as fast as I can control, don't force me to go slow through those.  And make the split last WAY longer."
 Then: "put a boulder or two in the middle of splits to make it harder. Put more boulders to the sides of the boulder sections so you can't just go around them. This is coming along nice!"
-Must not break: nothing drags; over `SLOW_CRASH` (14 mph) in a ford only is a fall ('rock'), never for friends; boulders are solid; slabs overlap bank to bank; pickers read records only; `out.d` true offset, `out.t` tread distance; bodies on the trail go through `trailLane`; pick +1 (the left, tested by riding) is everyone's default and plain, beams on `SKILLS_PICK`; no friend on a beam.
+Then: "couple more boulders in the trail in the boulder section.  You built a wall on either side.  I meant to just have a them scattered on the sides of the trail and go quite a bit out from the trail so it is not easy to just go around all the boulders."
+Must not break: nothing drags; over `SLOW_CRASH` (14 mph) in a ford only is a fall ('rock'), never for friends; boulders are solid, flank ones 1.5 m apart (no wall); slabs overlap bank to bank; pickers read records only; `out.d` true offset, `out.t` tread distance; bodies on the trail go through `trailLane`; pick +1 (the left, tested by riding) is everyone's default and plain, beams on `SKILLS_PICK`; no friend on a beam.
 Details: `docs/features/slowareas.md`.
 
 ### The ambulance
@@ -583,11 +583,9 @@ Details: `docs/features/long-bridges.md`.
   first frame. A switch on the title screen (the owner: "The characters take to long to load when
   switching. Need to have a placeholder that goes there or something else") shows the mannequin in
   the character's colour at once; Ride waits ("Loading riders") for the current picks only; the rest
-  are prefetched (`riderload.js`, `docs/features/rider-loading.md`). The scanned props and the
-  voices still arrive while the menu is up (`propsDone`; with `?frames=N` boot also waits for
-  them so screenshots show the whole scene). Low and Medium load `ground/lite/` instead of
-  `ground/` (`quality.ground`). Re-measure throttled before adding to the blocking set
-  (`docs/gotchas.md`).
+  are prefetched (`riderload.js`, `docs/features/rider-loading.md`). Props and voices arrive
+  while the menu is up (`propsDone`, more in `docs/gotchas.md`). Re-measure throttled before
+  adding to the blocking set.
 - **The service worker keeps the files on the phone** (`public/sw.js`, `src/offline.js`; `?nosw` turns
   it off). **Publishing the artifact must always send `sw-manifest.json`** (and `sw.js` when it
   changed): a stale manifest there would keep serving the old files. Details: `docs/gotchas.md`.
@@ -597,5 +595,4 @@ Details: `docs/features/long-bridges.md`.
   throttled connection (CDP `Network.emulateNetworkConditions`), not just on localhost.
 - three r187: use `PCFShadowMap` (not `PCFSoftShadowMap`) and `THREE.Timer` (not `Clock`).
 - More (ez-tree, Node's `fetch`, asset hosts, `playwright`, terrain arrays, `prune()`; instanced meshes manage their own culled `count`): `docs/gotchas.md`, `tools/cullcheck.cjs`.
-- Title-screen picks are bound by their data attribute only (`button[data-q]`, `[data-r]`, `[data-f]`, ...): bound to
-  every button, the preset handler saved "undefined" and reloaded the page whenever FPS was tapped.
+- Title-screen picks bind by their data attribute only (`button[data-q]`, ...): `docs/gotchas.md`.
