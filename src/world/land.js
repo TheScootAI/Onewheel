@@ -2040,7 +2040,7 @@ const RUT_EDGE = 0.4; // m beyond the outer grooves' walls over which the spoil 
  */
 function rutAt(s, dd, out) {
   if (out) out.r = out.g = out.rh = out.ra = 0;
-  if (Math.abs(dd) > 2.3) return 0;
+  if (Math.abs(dd) > 3.4) return 0;
   const d = longNear(s) || rutSecNear(s) || hillNear(s);
   if (!d) return 0;
   const long = d.kind === 'long';
@@ -2069,13 +2069,25 @@ function rutAt(s, dd, out) {
       }
     }
   }
-  const edge = 1 - smoothstep(outer, outer + RUT_EDGE, Math.abs(dd));
-  const rh = st * Math.max(0, top * edge - cut);
+  let rh;
+  if (hill) {
+    // (a grand hill's grooves stand apart, each its own spoil: the ribbon between them lies at the tread, the spoil rises to each)
+    let plat = 0;
+    for (const r of d.ruts) {
+      const dep = hillRutDep(r, t);
+      if (dep > 0) plat = Math.max(plat, dep * (1 - smoothstep(r.hw, r.hw + RUT_EDGE, Math.abs(dd - hillRutC(d, r, t)))));
+    }
+    rh = st * Math.max(0, plat - cut);
+    top = deep ? hillRutDep(deep, t) : top;
+  } else {
+    const edge = 1 - smoothstep(outer, outer + RUT_EDGE, Math.abs(dd));
+    rh = st * Math.max(0, top * edge - cut);
+  }
   if (out && hill) {
     // (a grand hill's crown is a line of its own, not a ridge between grooves: in the ruts, `r`, only near one,
     // so riding the crown fast is riding the line (physics.js RUT_RIDE_V: over 15 mph IN a groove is a fall))
     let gap = Infinity;
-    for (const r of d.ruts) gap = Math.min(gap, Math.abs(dd - hillRutC(d, r, t)) - r.hw);
+    for (const r of d.ruts) if (hillRutDep(r, t) > 0) gap = Math.min(gap, Math.abs(dd - hillRutC(d, r, t)) - r.hw);
     out.r = st * (1 - smoothstep(0.06, 0.2, gap));
   }
   if (out) {
@@ -2424,8 +2436,8 @@ const HILL_LIST = [
   // `skill`, `slow`: the skills feature and the boulder garden that stood here before (skillplan.js and slowplan.js count them, unplaced,
   // so every later one stays as it was)
   // `face`: m of z from the lip to the foot of the face (about 190 m of trail); `meander`: [amplitude m, wavelength m of z] of the line's swing down the face
-  { k: 13, a: 6706, grade: 0.26, face: 196, meander: [1.8, 76], side: 1, line: [12.45, 0.028, 0], ramps: [40, 60], skill: { kind: 'drop', s: 6851 }, slow: [{ g: 3, kind: 'boulders', a0: 6868, b0: 6930 }] }, // (the brush run before it ends at 6664)
-  { k: 61, a: 31686, grade: 0.26, face: 188, meander: [1.4, 72], side: -1, line: [58.97, -0.147, -0.0025], ramps: [40, 45], skill: { kind: 'wave', s: 31928 } }, // (the steep drop before it: its footprint ends at 31644)
+  { k: 13, a: 6706, grade: 0.26, face: 196, meander: [1.0, 76], weave: [0.7, 56, 0.6], side: 1, line: [12.45, 0.028, 0], ramps: [40, 60], skill: { kind: 'drop', s: 6851 }, slow: [{ g: 3, kind: 'boulders', a0: 6868, b0: 6930 }] }, // (the brush run before it ends at 6664)
+  { k: 61, a: 31686, grade: 0.26, face: 188, meander: [0.9, 72], weave: [0.7, 52, 2.1], side: -1, line: [58.97, -0.147, -0.0025], ramps: [40, 45], skill: { kind: 'wave', s: 31928 } }, // (the steep drop before it: its footprint ends at 31644)
 ];
 let HILL_DEFS = HILL_LIST; // (setGrandHills(false) empties it: tests/grandhill.test.mjs checks the snapshots above against the world without them)
 let hillFirst = HILL_LIST[0].a - 1; // world z before which, and ...
@@ -2443,16 +2455,24 @@ const HILL_CREST = 22; // m of z from the start of the zone to the lip
 // into it I think."): the lip rolls over on HILL_LIP_R into a plunge at HILL_PLUNGE, held HILL_PLUNGE_HOLD m, then eases on HILL_MID_R
 // to the face's own grade; the foot's transition is on HILL_OUT_R. The slope is piecewise linear in metres of trail: no step, no kink.
 const HILL_LIP_R = 25; // m: the radius the lip rolls over on (no air below about 15 m/s)
-const HILL_PLUNGE = 0.45; // the plunge's grade
-const HILL_PLUNGE_HOLD = 8; // m of trail held at it
+const HILL_PLUNGE = 0.48; // the plunge's grade
+const HILL_PLUNGE_HOLD = 10; // m of trail held at it
 const HILL_MID_R = 40; // m: the radius the plunge eases onto the face on
 const HILL_OUT_R = 60; // m: the radius of the transition at the foot
 const HILL_STEP = 0.5; // spacing of a hill's tables (m of z)
 const HILL_BAND = [45, 150]; // the hillside is pressed to the line's lie out to [0] m either side, easing back to the land's own by [1]
 const HILL_OPEN = [90, 145]; // no trees out to [0] m either side of the face, thinning back in by [1]
-const HILL_RUT_C = [1.02, 1.55]; // m from the centre line: the near grooves (both sides) and the far one of the pair: the crown is clear 0.8 m either way
-const HILL_TREES = [10, 14]; // trees per hill (seeded) ...
-const HILL_TREE_OFF = [7, 20]; // ... this far either side of the line ...
+const HILL_RUT_LANE = [0, 0.55]; // m beyond the ribbon's edge: a groove's near lane and far one
+const HILL_RIBBON = 0.8; // m from the riding line to the nearest groove wall, at the least: the clean ribbon is 1.6 m and more
+const HILL_RUT_LEN = [30, 70]; // m of trail a groove runs
+const HILL_RUT_FADE = 6; // m over which one deepens and fills in
+const HILL_TREES = [12, 14]; // trees per hill scattered near the top (seeded) ...
+const HILL_LEFT = [6, 10]; // ... and more on the left ...
+const HILL_LEFT_T = [-10, 60];
+const HILL_LEFT_OFF = [7.5, 18];
+const HILL_EDGE = [3, 5]; // ... and out at the edge further down
+const HILL_EDGE_OFF = [25, 40];
+const HILL_TREE_OFF = [7.5, 20]; // ... this far either side of the line ...
 const HILL_TREE_T = [-14, 70]; // ... from before the lip to this far down, most near the top
 export const HILL_SIGN_LEAD = 45; // m of trail from the GRAND HILL sign to the lip
 const hillLines = [];
@@ -2470,7 +2490,9 @@ function hillLine(i) {
     // down. There should be a clean line down though, even if it turns a bit."), eased in below the plunge and out above the foot
     const zm0 = lip + 32;
     const zm1 = zb - 8;
-    L = hillLines[i] = { i, a, e, lip, zb, zm0, zm1, mA: def.meander[0], mL: def.meander[1], z1: (a + e) / 2, x1: def.line[0], m: def.line[1], c: def.line[2], rin: def.ramps[0], rout: def.ramps[1] };
+    // the weave: the riding line (the trail's centre line) swings within the worn tread between the ruts (the owner: "grand hill ruts
+    // still just run down the sides along the trail.  They don't really force you to find a line."): `weave` [amplitude, wavelength, phase]
+    L = hillLines[i] = { i, a, e, lip, zb, zm0, zm1, mA: def.meander[0], mL: def.meander[1], wA: def.weave[0], wL: def.weave[1], wP: def.weave[2], z1: (a + e) / 2, x1: def.line[0], m: def.line[1], c: def.line[2], rin: def.ramps[0], rout: def.ramps[1] };
   }
   return L;
 }
@@ -2522,9 +2544,26 @@ function hillMeander(L, z) {
   const de0 = u > 0 && u < 1 ? (30 * u * u * (1 - u) * (1 - u)) / half : 0;
   const de1 = v > 0 && v < 1 ? (-30 * v * v * (1 - v) * (1 - v)) / half : 0;
   const k = (2 * Math.PI) / L.mL;
-  const sn = Math.sin(k * (z - L.zm0));
-  _hmd = L.mA * (k * Math.cos(k * (z - L.zm0)) * e0 * e1 + sn * (de0 * e1 + e0 * de1));
-  return L.mA * sn * e0 * e1;
+  const kw = (2 * Math.PI) / L.wL;
+  const p = z - L.zm0;
+  // the tread's own meander, and the riding line's weave within it (hillWeave)
+  const f = L.mA * Math.sin(k * p) + L.wA * Math.sin(kw * p + L.wP);
+  const df = L.mA * k * Math.cos(k * p) + L.wA * kw * Math.cos(kw * p + L.wP);
+  _hmd = df * e0 * e1 + f * (de0 * e1 + e0 * de1);
+  return f * e0 * e1;
+}
+/** How far the riding line (the trail's centre line) stands from the middle of a grand hill's worn tread at z (m, + toward +x). */
+function hillWeave(L, z) {
+  if (z <= L.zm0 || z >= L.zm1) return 0;
+  const half = L.mL / 2;
+  const p = z - L.zm0;
+  const kw = (2 * Math.PI) / L.wL;
+  return L.wA * Math.sin(kw * p + L.wP) * sstep(p / half) * sstep((L.zm1 - z) / half);
+}
+/** The weave at trail parameter s on a grand hill (0 off one): dirtDistance and ruts.js centre the worn tread on the line less this. */
+export function hillWeaveAt(s) {
+  const L = hillLineAt(s);
+  return L ? hillWeave(L, s) : 0;
 }
 function hillX(L, z) {
   const w = hillIron(L, z);
@@ -2634,20 +2673,52 @@ function grandHill(i) {
     S[q] = Z(jj) + ((t - T[jj]) / (T[jj + 1] - T[jj])) * HILL_STEP;
   }
   const n0 = Math.round(-tA / HILL_STEP);
-  // the ruts: a clean crown down the middle to ride, a pair of grooves on one side and one on the other, a metre and more out:
-  // they follow the line's meander (they are laid out from it), each wandering a few centimetres of its own, never crossing
   const rng = makeRng(hash2i(def.k, 5113, SEED));
+  const rut0 = Math.max(T[Math.min(n, Math.round(L.rin / HILL_STEP))], p2 + 2); // (below the plunge)
+  const rut1 = Math.min(tb - 4, T[Math.max(0, Math.round((e - L.rout - a) / HILL_STEP))]);
+  const zAt = (t) => {
+    const u = clamp(t / HILL_STEP + n0, 0, S.length - 1.001);
+    const q = Math.floor(u);
+    return S[q] + (S[q + 1] - S[q]) * (u - q);
+  };
+  // The ruts: water-cut grooves of HILL_RUT_LEN m each, staggered and overlapping down the face, either side of the riding line
+  // in a near lane (HILL_RUT_LANE[0] m out) or a far one ([1]), wandering a little of their own. The riding line weaves within the
+  // worn tread (hillWeave), so the grooves cross the tread from side to side and the clean ribbon between them is somewhere else at
+  // every point. Kept: a groove's wall 0.82 m from the line at the least (the ribbon), 0.15 m from any other, inside the worn tread.
   const ruts = [];
-  for (const c of [HILL_RUT_C[0] * def.side, HILL_RUT_C[1] * def.side, -HILL_RUT_C[0] * def.side]) {
-    ruts.push({
-      c: c + (rng() - 0.5) * 0.04,
-      hw: 0.14 + 0.03 * rng(),
-      dep: 0.1 + 0.05 * rng(),
-      amp: 0.01 + 0.01 * rng(),
-      lam: 30 + 20 * rng(),
-      ph: rng() * Math.PI * 2,
-      ph2: rng() * Math.PI * 2,
-    });
+  const pos = (r, t) => r.side * (r.d0 + r.dA * Math.sin((t * Math.PI * 2) / r.dL + r.ph));
+  const fits = (r) => {
+    for (let t = r.t0; t <= r.t1; t += 0.5) {
+      const c = pos(r, t);
+      if (Math.abs(c) - r.hw - r.dA * 0 < HILL_RIBBON + 0.02) return false;
+      if (Math.abs(c + hillWeave(L, zAt(t))) + r.hw > HILL_WORN + 0.8) return false; // (inside the worn tread)
+      for (const q of ruts) if (q.side === r.side && t >= q.t0 && t <= q.t1 && Math.abs(c - pos(q, t)) - r.hw - q.hw < 0.15) return false;
+    }
+    return true;
+  };
+  for (const side of [1, -1]) {
+    let t = rut0 - 6 + 14 * rng();
+    let lane = rng() < 0.5 ? 0 : 1;
+    let tries = 0;
+    while (t < rut1 - 12 && tries++ < 60) {
+      const len = HILL_RUT_LEN[0] + (HILL_RUT_LEN[1] - HILL_RUT_LEN[0]) * rng();
+      const r = {
+        side, t0: t, t1: Math.min(t + len, rut1 + 4), d0: 0, dA: 0.04 + 0.06 * rng(), dL: 30 + 30 * rng(), ph: rng() * Math.PI * 2,
+        hw: 0.14 + 0.03 * rng(), dep: 0.1 + 0.05 * rng(), ph2: rng() * Math.PI * 2,
+      };
+      const jit = 0.06 * rng();
+      let put = false;
+      for (const ln of [lane, 1 - lane]) {
+        r.d0 = HILL_RIBBON + 0.03 + r.hw + r.dA + HILL_RUT_LANE[ln] + jit;
+        if (fits(r)) {
+          ruts.push(r);
+          lane = 1 - ln;
+          put = true;
+          break;
+        }
+      }
+      t += put ? len * (0.3 + 0.4 * rng()) : 8; // (no room there: try a little further down)
+    }
   }
   // a loose handful of trees near the crest and down the upper face's sides (the owner: "maybe a few trees near the top to show
   // the angle a bit more?"): HILL_TREES, HILL_TREE_OFF m out, thinning to none HILL_TREE_T m down; forest.js plants them
@@ -2658,11 +2729,23 @@ function grandHill(i) {
     const off = (rng() < 0.5 ? -1 : 1) * (HILL_TREE_OFF[0] + (HILL_TREE_OFF[1] - HILL_TREE_OFF[0]) * rng());
     trees.push({ t, off, scale: 0.85 + 0.35 * rng(), u: rng() });
   }
+  // then more on the left (+x, the rider's left going down) at the top, spaced irregularly, so their trunks stand against the
+  // slope (the owner: "Try a few more trees on the left at the top and then a couple near the edge further down to try and show depth?")
+  const nLeft = HILL_LEFT[0] + Math.floor(rng() * (HILL_LEFT[1] - HILL_LEFT[0] + 1));
+  for (let q = 0; q < nLeft; q++) {
+    const t = HILL_LEFT_T[0] + ((HILL_LEFT_T[1] - HILL_LEFT_T[0]) * (q + 0.2 + 0.6 * rng())) / nLeft;
+    trees.push({ t, off: HILL_LEFT_OFF[0] + (HILL_LEFT_OFF[1] - HILL_LEFT_OFF[0]) * rng(), scale: 0.85 + 0.4 * rng(), u: rng() });
+  }
+  // ... and a few out at the hillside's edge further down, spread out
+  const nEdge = HILL_EDGE[0] + Math.floor(rng() * (HILL_EDGE[1] - HILL_EDGE[0] + 1));
+  for (let q = 0; q < nEdge; q++) {
+    const t = 80 + ((tb - 85) * (q + 0.25 + 0.5 * rng())) / nEdge;
+    const off = (q % 2 ? -1 : 1) * (HILL_EDGE_OFF[0] + (HILL_EDGE_OFF[1] - HILL_EDGE_OFF[0]) * rng());
+    trees.push({ t, off, scale: 0.9 + 0.4 * rng(), u: rng() });
+  }
   const dxl = hillDX(L, lip);
   // the ruts run where the line is straight: from the end of the ramp onto it (the crest keeps a bend of the wander's own) to the
   // start of the ramp off it (the face's foot bends back to the wander)
-  const rut0 = Math.max(T[Math.min(n, Math.round(L.rin / HILL_STEP))], p2 + 2); // (below the plunge)
-  const rut1 = Math.min(tb - 4, T[Math.max(0, Math.round((e - L.rout - a) / HILL_STEP))]);
   d = hillRecs[i] = {
     kind: 'hill', i, k: def.k, s: lip, x: hillX(L, lip), z: lip, a, b: e, end: zb, len: tb, h, grade: G, side: def.side,
     w: Math.sqrt(1 + dxl * dxl), heading: Math.atan(dxl), top: lie[0] + before, fall: D[n], before,
@@ -2765,7 +2848,7 @@ function hillRutStrength(d, t) {
   return smoothstep(d.rut0, d.rut0 + 8, t) * (1 - smoothstep(d.rut1 - 10, d.rut1, t));
 }
 function hillRutC(d, r, t) {
-  return r.c + r.amp * Math.sin((t * Math.PI * 2) / r.lam + r.ph);
+  return r.side * (r.d0 + r.dA * Math.sin((t * Math.PI * 2) / r.dL + r.ph));
 }
 /** Where across the tread (m from the centre line, + toward +x) groove r of hill d runs, t m of trail from its lip (tests). */
 export const hillRutCentre = (d, r, t) => hillRutC(d, r, t);
@@ -2775,7 +2858,8 @@ export function hillTreesIn(x0, z0, x1, z1, out = []) {
   return out;
 }
 function hillRutDep(r, t) {
-  return r.dep * (1 + 0.15 * Math.sin(t * 0.7 + r.ph2));
+  if (t <= r.t0 || t >= r.t1) return 0;
+  return r.dep * (1 + 0.15 * Math.sin(t * 0.7 + r.ph2)) * smoothstep(r.t0, r.t0 + HILL_RUT_FADE, t) * (1 - smoothstep(r.t1 - HILL_RUT_FADE, r.t1, t));
 }
 /** True at trail parameter s and `dd` m from the centre line if that is within `reach` of a grand hill's tread (fauna.js blocked). */
 export function inGrandHill(s, dd, reach = 14) {
@@ -4502,8 +4586,8 @@ export function circuitNearest(c, x, z, out = {}) {
  */
 export function dirtDistance(x, z, nt) {
   let d = Math.abs(nt.d);
-  const worn = hillWorn(nt.s); // (a grand hill's line is worn bare HILL_WORN wider than the tread, as the owner's photos show it)
-  if (worn > 0) d = Math.max(0, d - HILL_WORN * worn);
+  const worn = hillWorn(nt.s); // (a grand hill's line is worn bare HILL_WORN wider than the tread, as the owner's photos show it,
+  if (worn > 0) d = Math.max(0, Math.abs(nt.d + hillWeaveAt(nt.s)) - HILL_WORN * worn); // centred on the tread's middle, which the riding line weaves about)
   splitShape(nt.s, _spl);
   if (_spl.w > 0) return Math.max(0, TREAD + Math.abs(d - _spl.c) - _spl.rw); // a split's two paths (slowplan.js)
   if (d < BERM_REACH && bermAt(nt.s, nt.d) > 0.03) return 0;

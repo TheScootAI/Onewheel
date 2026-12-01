@@ -142,8 +142,7 @@ sessions; `check-edit.sh` syntax-checks edited JS and runs `npm test` after edit
   - Wipe-outs use the full-body ragdoll, never a canned animation.
   - **Other people on the trail** (hikers, mountain bikers, kids on bikes, other onewheelers both
     ways; rangers and a "Karen" hiker who tell you off): sparse, random, never solid, never in the
-    way. See "Trail traffic". Their spoken lines are one table (`SHOUTS` in `passersby.js`), and the
-    recordings of the ranger's and the Karen's shouts are made from that exact text (see Voices).
+    way ("Trail traffic"). Their lines are one table (`SHOUTS` in `passersby.js`), the recordings made from that text.
   - **A mountain to climb** ("How about adding in going up a mountain, a spot to enjoy the
     view and then coming back down. Maybe a switchback or two along the way?"): second place in
     the rotation (about 800 m in), two switchbacks each side, a lookout with a bench at the crest.
@@ -395,7 +394,7 @@ this instead of testing it. Change a sign only together with the tests in
 
 **LOD cross-fade**: one distance metric, complementary dither (`docs/rules.md`).
 
-**Plants never appear in a wave**: each instance has a rank and its own draw range (a shared range sprouted them a few metres ahead: "disappointing").
+**Plants never appear in a wave** (a rank and a draw range per instance: `docs/rules.md`).
 
 **Pop-in: never hard-cut what shows, and pick shadow casters by where their shadow falls**
 (`docs/features/pop-in.md`; measure with `tools/popmeter.cjs`, day AND sunset, Low AND High).
@@ -456,8 +455,8 @@ Must not break: pickers read place records, `smoothBase`, curvature only (not `o
 Details: `docs/features/long-steeps.md`.
 
 ### Grand hills
-(the owner: "And you still are not getting what i mean my a long steep hill.   Leave what you have, add two more spots though that are like THIS.", with two photos; then "the grand hill is actually a bit too long.  It still does not feel steep at the top.  It needs a drop into it I think.  I was not sure why HowLau stopped there.  maybe a few trees near the top to show the angle a bit more?  and the ruts are straght some and should be curvy, not criss crossing curve, but not just straing down.  Water does not take a path straight down.  There should be a clean line down though, even if it turns a bit.") Two (lips z 6728, 31708): a 27 m plunge at 45 %, then 198 / 195 m of trail at 26 %; a meandering line, ruts beside it, a few trees at the top. `land.js` "Grand hills", `ruts.js`, `forest.js`, `V_HILL`; `tests/grandhill.test.mjs`.
-Must not break: `HILL_LIST` bounds are numbers (`datum` reads them); the land falls with the tread; displaced features stay counted; crown 0.8 m clear of grooves; traffic off it.
+(the owner: "And you still are not getting what i mean my a long steep hill.   Leave what you have, add two more spots though that are like THIS.", with two photos; then "the grand hill is actually a bit too long.  It still does not feel steep at the top.  It needs a drop into it I think.  I was not sure why HowLau stopped there.  maybe a few trees near the top to show the angle a bit more?  and the ruts are straght some and should be curvy, not criss crossing curve, but not just straing down.  Water does not take a path straight down.  There should be a clean line down though, even if it turns a bit."; then "grand hill ruts still just run down the sides along the trail.  They don't really force you to find a line.  and it still is not giving me a sense of steep.  Try a few more trees on the left at the top and then a couple near the edge further down to try and show depth?") Two (lips z 6728, 31708). `land.js` "Grand hills", `ruts.js`, `forest.js`; `tests/grandhill.test.mjs`.
+Must not break: `HILL_LIST` bounds are numbers; displaced features stay counted; groove walls 0.8 m off the line; no traffic.
 Details: `docs/features/grand-hills.md`.
 
 ### Trail skills features

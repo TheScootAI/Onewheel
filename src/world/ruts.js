@@ -15,7 +15,7 @@
 // (about 8k triangles each, 6 or 7 to a hill).
 
 import * as THREE from 'three';
-import { HILL_WORN, hillWorn, biome, openness, rutHeight, surfaceHeight, trailDX, trailGrandHills, trailLongSteeps, trailRutSections, trailX } from './land.js';
+import { HILL_WORN, hillWeaveAt, hillWorn, biome, openness, rutHeight, surfaceHeight, trailDX, trailGrandHills, trailLongSteeps, trailRutSections, trailX } from './land.js';
 import { terrainVariant } from './terrain.js';
 
 const BUILD = 650; // m of world z: build a long steep's strip when its lip comes this close ...
@@ -27,8 +27,8 @@ const LIFT = 0.025; // m the strip lies over the riding surface, so the terrain 
 const T0 = -1.5; // m of trail from a long steep's lip where the strip begins (the ruts begin half a metre over it) ...
 const T1 = 21; // ... and how far past the bottom of the face it runs (they fade out by 18)
 const SEC = 1; // m of trail a rut section's strip runs beyond each of its ends (its grooves are gone by them)
-const HILL_HALF = 2.15; // m either side on a grand hill (its pair of grooves stands further out: the spoil ends by about 2.1)
-const HILL_ACROSS = 0.08;
+const HILL_HALF = 3.0; // m either side on a grand hill (its grooves stand across the worn tread, which the line weaves about)
+const HILL_ACROSS = 0.1;
 const HILL_ALONG = 0.4; // (its grooves run straight down: a row every 0.4 m loses nothing that shows)
 const HILL_CHUNK = 45; // m of trail per piece
 
@@ -65,6 +65,7 @@ function buildStrip(d, t0 = d.kind === 'long' ? T0 : -SEC, t1 = d.kind === 'long
     const open = openness(cx, s);
     const bio = biome(cx, s);
     const worn = hill ? HILL_WORN * hillWorn(s) : 0; // (a grand hill's dirt is wider: land.js dirtDistance)
+    const weave = hill ? hillWeaveAt(s) : 0; // (... and centred on the tread's middle, the line weaving about it)
     for (let i = 0; i < cols; i++) {
       const q = -HALF_ + i * ACROSS_;
       const x = cx + inv * q;
@@ -85,7 +86,7 @@ function buildStrip(d, t0 = d.kind === 'long' ? T0 : -SEC, t1 = d.kind === 'long
       col[k * 3] = c;
       col[k * 3 + 1] = c * (1 - 0.05 * g);
       col[k * 3 + 2] = c * (1 - 0.1 * g);
-      land[k * 3] = worn > 0 ? Math.sign(q) * Math.max(0, Math.abs(q) - worn) : q;
+      land[k * 3] = worn > 0 ? Math.sign(q + weave) * Math.max(0, Math.abs(q + weave) - worn) : q;
       land[k * 3 + 1] = open;
       land[k * 3 + 2] = bio;
     }
