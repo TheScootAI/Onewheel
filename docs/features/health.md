@@ -29,7 +29,10 @@ the three rules in it (more falls, more damage; faster falls, more damage; the a
 ## Damage
 
 `damageFor(cause, speed, extra)` in `src/health.js`. `speed` is |v| (m/s along the way of travel)
-as the fall began, the value `onCrash(cause, v)` passes; riding switch counts the same. The tables
+as the fall began, the value `onCrash(cause, v)` passes; riding switch counts the same. Where what
+was hit has already cut the board's speed in that step, `crash(cause, v)` is handed the speed it hit
+at: a rail (`hitV`), a rut crossing's kick (it scrubs up to half; judged after it, a 20 mph rut bail
+cost 14 points, not 22; `tests/ruts.test.mjs`). The tables
 are read through a monotone cubic (Fritsch-Carlson with the Butland weights): smooth, never falling
 as speed rises.
 

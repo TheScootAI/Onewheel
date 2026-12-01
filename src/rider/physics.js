@@ -259,7 +259,7 @@ export const BRUSH_CRASH = 6.7; // ... faster than this (15 mph) and the bushes 
 // knock and its riffle holds no wade drag. Instead, on the ground in one faster than SLOW_CRASH is a
 // wipe-out, cause 'rock' (the full-body ragdoll; health.js by speed): in a ford (on a
 // slab, or in its water) it catches a slab's lip. `slowFalls` false (the friends, who take them at V_FORD,
-// V_BOULDER, V_SPLIT: only a ford has SLOW_CRASH) never. The boulders stay solid too: run into faster than CRASH_TREE, cause 'rock'.
+// V_BOULDER, V_SPLIT: only a ford has SLOW_CRASH) never. The boulders stay solid too: run into faster than CRASH_ROCK, cause 'rock'.
 export const SLOW_CRASH = 6.3; // m/s (14.1 mph): 12 mph rides through (peaks 5.7), so does Redwood's 13 mph (it peaks at 6.1 down a ford's bank); 15 mph is down every time
 export const SLOW_FORK = 0.5; // a split counts once its fork is this far open (splitShape w)
 export const SLOW_BACK = 12; // m of trail before a slow area that a fall in it starts again (respawn)
@@ -536,7 +536,7 @@ export class BoardSim {
     this.pumping = true; // false = a rider who does not pump the rollers (for measuring what it gives)
     this.onLand = null; // (impactSpeed)
     this.onBonk = null; // (obstacle height): rode over a rock or root without jumping
-    this.onBump = null; // (closing speed, collider kind): bounced off a trunk, log or boulder below CRASH_TREE (kind 'rail': scraped a bridge rail)
+    this.onBump = null; // (closing speed, collider kind): bounced off a trunk or log below CRASH_TREE, a boulder below CRASH_ROCK (kind 'rail': scraped a bridge rail)
     this.railHits = 0; // times the board has met a long bridge's rail (scrapes and falls)
     this.railV = 0; // m/s across the rail the last time
     this.railSide = 0; // +1: the deck lay toward board +X from the rail last met (rider.js throws the body that way)
@@ -722,9 +722,10 @@ export class BoardSim {
       this.wobSign = this.rutSide;
     }
     this.yaw = wrapAngle(this.yaw - this.rutTurn * RUT_YAW * kick);
+    const hitV = this.v; // (a fall is judged by the speed the wheel hit the ridge at, not what the kick left: health.js)
     this.v *= 1 - Math.min(0.5, RUT_SCRUB * kick);
     if (this.onRut) this.onRut(kick);
-    if (this.rutFalls && (crossed || kick > RUT_BAIL || this.rutStress > RUT_STACK)) this.crash('rut');
+    if (this.rutFalls && (crossed || kick > RUT_BAIL || this.rutStress > RUT_STACK)) this.crash('rut', hitV);
   }
 
   /** In a groove over 15 mph (RUT_RIDE_V): the wobble grows and the wheel hits the side. */
@@ -1087,7 +1088,7 @@ export class BoardSim {
         this.v *= -0.15;
         return;
       }
-      if (vn > 1 && this.onBump) this.onBump(vn, c.kind); // bounced off it below crash speed (once: the bounce turns it away)
+      if (vn > 1 && this.onBump && !this.crashed) this.onBump(vn, c.kind); // bounced off it below crash speed (once: the bounce turns it away; not the riderless board after a fall, as at a rail)
       if (vn > 0) this.v *= vn > 1 ? -0.25 : 0.6;
     }
     // a long bridge's rails: every board's own, as the boulders are

@@ -317,3 +317,35 @@ test('riding switch brakes by leaning the other way, then goes forward', () => {
   assert.ok(r.top > 5, `reached ${r.top.toFixed(1)} m/s backwards`);
   assert.ok(Math.abs(r.sim.v) < r.top * 0.5, `speed after braking ${r.sim.v.toFixed(1)} m/s`);
 });
+
+test('a riderless board rolling on after a fall meets a trunk without onBump (no knock rumble after the crash)', () => {
+  // (main.js plays the controller's knock on onBump; a rail scrape was already quiet after a fall)
+  const sim = new BoardSim([], 200);
+  const tx = sim.x + Math.sin(sim.yaw) * 0.9;
+  const tz = sim.z + Math.cos(sim.yaw) * 0.9;
+  const trunk = {
+    kind: 'tree',
+    collide(x, z, r, out) {
+      const dx = x - tx;
+      const dz = z - tz;
+      const d = Math.hypot(dx, dz);
+      if (d >= 0.25 + r) return null;
+      out.nx = dx / d;
+      out.nz = dz / d;
+      out.depth = 0.25 + r - d;
+      return out;
+    },
+  };
+  sim.colliders.push(trunk);
+  sim.v = 3;
+  sim.crash('sideways');
+  let bumps = 0;
+  sim.onBump = () => bumps++;
+  let met = false;
+  for (let i = 0; i < 120; i++) {
+    sim.step(DT, { thr: 0, steer: 0, jump: false });
+    met = met || Math.hypot(sim.x - tx, sim.z - tz) < 0.47;
+  }
+  assert.ok(met, 'the board never reached the trunk');
+  assert.equal(bumps, 0);
+});

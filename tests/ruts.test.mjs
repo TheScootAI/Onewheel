@@ -481,3 +481,37 @@ test('friends are rocked but never thrown, and ride through with the player', ()
     assert.ok(trailLength(d.s, player.z) > d.len, 'the player got through');
   }
 });
+
+test('a rut fall is judged by the speed the wheel hit the ridge at, not what the kick left (health.js damage)', () => {
+  // (the kick scrubs up to half the speed in the step that throws the rider: judged after it, a 20 mph bail cost a 13 mph fall)
+  let n = 0;
+  let worst = 1;
+  for (const d of crossable) for (const mph of [15, 20, 25]) for (const deg of [10, 15, 25]) for (const sw of [1, -1]) {
+    const sim = new BoardSim([], d.s);
+    sim.obstacles = false;
+    const s = trailAhead(d.s, 12);
+    const dx = trailDX(s);
+    const inv = 1 / Math.sqrt(1 + dx * dx);
+    sim.x = trailX(s) - inv * 0.9;
+    sim.z = s + dx * inv * 0.9;
+    sim.y = sim.fy = sim.groundY = surfaceHeight(sim.x, sim.z);
+    sim.yaw = sim.moveYaw = Math.atan(dx) + deg * DEG + (sw < 0 ? Math.PI : 0);
+    sim.v = mph * MPH * sw;
+    sim.travelSign = sw;
+    sim.measureGrade();
+    let before = 0;
+    let judged = null;
+    sim.onCrash = (cause, v) => {
+      if (cause === 'rut') judged = Math.abs(v);
+    };
+    for (let t = 0; t < 1.2 && !sim.crashed; t += DT) {
+      before = Math.abs(sim.v);
+      sim.step(DT, { thr: 0, steer: 0, jump: false });
+    }
+    if (judged === null) continue;
+    n++;
+    worst = Math.min(worst, judged / before);
+  }
+  assert.ok(n >= crossable.length * 4, `only ${n} rut falls`);
+  assert.ok(worst > 0.98, `a rut fall judged at ${(worst * 100).toFixed(0)}% of the speed it hit at`);
+});
