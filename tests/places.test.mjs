@@ -195,3 +195,26 @@ test('a cabin stands in a clearing beside the trail, on level ground, facing it'
     assert.ok(cabinDistance(c.cx + 2, c.cz + 1) < 3);
   }
 });
+
+test('a cabin leaves nothing behind when it goes: its meshes share geometry and materials (no leak per cabin)', async () => {
+  // Structures.update frees only the instanced meshes of a cabin it drops; anything else made per cabin
+  // (the lit window's plane and material once were) stayed on the GPU for the rest of the ride.
+  const THREE = await import('three');
+  const { buildCabin } = await import('../src/world/structures.js');
+  const cabins = trailCabins(0, 20000);
+  assert.ok(cabins.length >= 2);
+  const timber = new THREE.MeshStandardMaterial();
+  const own = (group) => {
+    const out = new Set();
+    group.traverse((o) => {
+      if (!o.isMesh || o.isInstancedMesh) return;
+      out.add(o.geometry);
+      out.add(o.material);
+    });
+    return out;
+  };
+  const a = own(buildCabin(cabins[0], timber));
+  const b = own(buildCabin(cabins[1], timber));
+  assert.ok(a.size > 0);
+  for (const x of a) assert.ok(b.has(x), 'every plain mesh of a cabin reuses one shared geometry and material');
+});

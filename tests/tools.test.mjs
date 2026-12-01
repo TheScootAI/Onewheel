@@ -1,5 +1,5 @@
 // The development scripts' pure parts: tools/testsum.mjs, shotset.cjs, ship.mjs, merge_branch.mjs,
-// voicelib.mjs (voice_add.mjs). Nothing here runs git, ffmpeg, a browser or a build.
+// voicelib.mjs (voice_add.mjs), make-artifact.mjs (the page transform). Nothing here runs git, ffmpeg, a browser or a build.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -8,6 +8,8 @@ import { filesMap, warnings, MAX_BYTES } from '../tools/ship.mjs';
 import { conflictHunks, blocking } from '../tools/merge_branch.mjs';
 import { parseVoice, defaultTag, buildPrompt, takeName, changedOthers, lineDiff, eventCounts } from '../tools/voicelib.mjs';
 import { SCRIPTS, EL_VOICES } from '../tools/voices.mjs';
+import { artifactHtml } from '../tools/make-artifact.mjs';
+import { readFileSync } from 'node:fs';
 
 const { viewUrl, viewScript } = createRequire(import.meta.url)('../tools/shotset.cjs');
 
@@ -106,4 +108,16 @@ test('voices: prompt text, take names, merge checks', () => {
 test('voices: every speaker in the table has an ElevenLabs voice the tools can parse', () => {
   for (const id of Object.keys(EL_VOICES)) assert.ok(parseVoice(EL_VOICES[id]).id, id);
   for (const id of Object.keys(SCRIPTS)) assert.ok(SCRIPTS[id].lines.length > 0, id);
+});
+
+test('make-artifact: the artifact page keeps every <style> of index.html (not just the first)', () => {
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const out = artifactHtml(html.replace('src="/src/main.js"', 'src="/assets/index-abc.js?v=0123456789"'));
+  const want = html.match(/<head>([\s\S]*?)<\/head>/)[1].match(/<style[^>]*>/g);
+  assert.ok(want.length >= 3, 'index.html has its three style blocks');
+  assert.equal((out.match(/<style[^>]*>/g) || []).length, want.length);
+  for (const rule of ['body.navring .nf', '.padhints', '.chips button.loading']) assert.ok(out.includes(rule), rule);
+  assert.ok(out.includes('color-scheme: dark'));
+  assert.ok(!/<\/?(html|head|body)[ >]/.test(out), 'no document skeleton');
+  assert.ok(out.includes('src="/assets/index-abc.js"'), 'the ?v= is dropped');
 });

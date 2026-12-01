@@ -35,7 +35,8 @@ export function pickQuality(params) {
       /* storage may be unavailable */
     }
   }
-  if (!PRESETS[name]) {
+  if (!Object.hasOwn(PRESETS, name)) {
+    // (own keys only: ?q=constructor or a stored 'toString' is not a preset)
     // High unless a player picked otherwise (the owner: "default to high quality not low"). A phone
     // that cannot hold it sheds load by itself (adapt.js), so the default can be this ambitious.
     name = 'high';

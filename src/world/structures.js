@@ -108,6 +108,10 @@ function buildBridge(br, material) {
 
 const BOX = new THREE.BoxGeometry(1, 1, 1);
 const LOG = new THREE.CylinderGeometry(0.5, 0.5, 1, 9).rotateZ(Math.PI / 2); // a unit log lying along x
+// a cabin's lit window: one geometry and material for every cabin (Structures.update disposes only the
+// instanced meshes when a cabin goes, so a pair made per cabin was never freed)
+const GLASS_GEO = new THREE.PlaneGeometry(1.02, 0.46);
+const GLASS_MAT = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 1.5, 0.55) });
 // Tints multiply the timber texture (a mid brown), so they are pale: near white shows the wood as it is.
 const TIMBER = [1.0, 0.86, 0.7];
 const ROOF = [0.42, 0.4, 0.4];
@@ -184,7 +188,7 @@ export function buildCabin(c, material) {
   instance(BOX, boxes);
   instance(LOG, logs);
   // lamplight in the window: brighter than white, so it blooms where bloom is on
-  const glass = new THREE.Mesh(new THREE.PlaneGeometry(1.02, 0.46), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 1.5, 0.55) }));
+  const glass = new THREE.Mesh(GLASS_GEO, GLASS_MAT);
   glass.position.set(1.55, 1.22, front - 0.03).applyMatrix4(world);
   glass.rotation.y = c.yaw;
   group.add(glass);
