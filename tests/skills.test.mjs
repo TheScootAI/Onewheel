@@ -90,8 +90,9 @@ test('there is one every kilometre or so of trail, of every kind, the same howev
   const km = trailLength(0, FAR) / 1000;
   // (34 until the brush runs came: each has the tread to itself, and a slot with one in it found no other site;
   // 27 until the boulder gardens and trail splits came, which have it to themselves as well: 26 since, slowplan.js)
-  // (23 since the berms cover the whole curve, 2026-11-30: a skills feature keeps to a bermless plain)
-  assert.ok(all.length >= 22 && all.length <= 44, `${all.length} features in ${km.toFixed(1)} km of trail`);
+  // (23 since the berms cover the whole curve, 2026-11-30: a skills feature keeps to a bermless plain;
+  // 20 since the berm jumps, 2026-12-01: one keeps off a jump's run-up and landing, bermjumps.js)
+  assert.ok(all.length >= 19 && all.length <= 44, `${all.length} features in ${km.toFixed(1)} km of trail`);
   const each = km / all.length;
   assert.ok(each > 0.95 && each < 2.0, `one every ${each.toFixed(2)} km of trail`);
   for (const kind of SKILL_KINDS) assert.ok(byKind(kind).length >= 3, `only ${byKind(kind).length} of ${kind}`);

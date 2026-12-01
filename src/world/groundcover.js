@@ -10,6 +10,7 @@ import { groundHeight, nearestTrail, treeDensity, biome, granite, trailObstacles
 import { skillDistance } from './skillplan.js';
 import { inBrush } from './brushplan.js';
 import { rockDistance, trailBoulders, trailSplits, trailFords } from './slowplan.js';
+import { trailBermJumps, jumpPoint, BOULDER_AT, BOULDER_L, BOULDER_W, BOULDER_UP, BOULDER_SINK } from './bermjumps.js';
 import { clamp, hash2i, makeRng, smoothstep, CellCache, deepestOverlap } from '../util.js';
 import { shared } from './env.js';
 import { patchLeafLighting, PUSH_GLSL } from './trees.js';
@@ -711,6 +712,24 @@ export class GroundCover {
         s.set((2.2 * o.b) / size[0], sy, (2.2 * o.a) / size[2]);
         v.set(o.x, groundHeight(o.x, o.z) + o.h - size[1] * sy, o.z);
         yawQ(o.yaw);
+        put(`rock${k}`);
+      }
+
+      // A berm jump's boulder (world/bermjumps.js): a rock scan over the crest of the rise land.js
+      // built, its crown a few centimetres over the lip the wheel leaves from, its front buried in the
+      // dirt ramp and its back the far side's fall. Ridden over, so not in `solids`.
+      for (const j of trailBermJumps(z0 - 30, z0 + CELL + 30)) {
+        const sj = j.lip + (j.dir * BOULDER_AT) / j.m; // the scan's middle, a little past the lip
+        const [bx, bz] = jumpPoint(sj, j.c);
+        if (bx < x0 || bx >= x0 + CELL || bz < z0 || bz >= z0 + CELL) continue;
+        const k = Math.min(V.rock - 1, [0, 2, 1][Math.floor(j.variant * 3)]); // (the three chunky scans)
+        const size = this.rockSize[k];
+        const [lx, lz] = jumpPoint(j.lip, j.c);
+        const crown = groundHeight(lx, lz) + BOULDER_UP;
+        const sy = (j.H + BOULDER_SINK) / size[1];
+        s.set(BOULDER_W / size[0], sy, BOULDER_L / size[2]);
+        v.set(bx, crown - size[1] * sy, bz);
+        yawQ(trailHeading(sj) + (j.dir > 0 ? 0 : Math.PI));
         put(`rock${k}`);
       }
 

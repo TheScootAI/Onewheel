@@ -129,3 +129,10 @@ ladder: a little resolution (to 85%), then light shafts, bloom and anti-aliasing
 time (`Post.setShed`), then resolution to a floor of 70%; it climbs back when frames are
 fast, and the rung is remembered per preset. The readout shows the rung (`high -5`).
 `tests/adapt.test.mjs` pins the order. History: `docs/rules.md`.
+
+## The trail has to read at a glance (moved from CLAUDE.md, 2026-12-01)
+
+- **The trail has to read at a glance** (the owner could not see it when the tread was only slightly
+  paler than the forest floor): a pale dirt ribbon with a darker shoulder (`terrain.js`), grass 0.4 m
+  clear of the edge (`groundcover.js`), the camera high enough to see it (`camera.js` `rise`).
+  Check the four-place phone-preset screenshot before changing ground colours.

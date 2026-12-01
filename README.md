@@ -87,7 +87,7 @@ them; a returning player opens on the last one, so riding is one tap; `?step=1..
      bloom, light shafts and ground parallax). If the device cannot hold the preset the game sheds
      load by itself, effects first and sharpness last, and remembers what worked.
    - **Start at**: **Start** (the trailhead), or a checkpoint a little before a trail feature, to try
-     that part of the trail: ruts, a long steep, a steep drop, a berm, a pump track, a ford, boulders, a
+     that part of the trail: ruts, a long steep, a steep drop, a berm, a berm jump, a pump track, a ford, boulders, a
      trail split, a brush run, skills, a mountain, the Sidewinder, a great lake or a landmark (arrows pick
      the kind, **Next** the next one along the trail; `?start=ruts` or `?start=ruts:2`, `?z=` metres). Not
      remembered next visit: a new visit starts at the trailhead.
@@ -180,6 +180,8 @@ fence, a wall or a pylon's leg and you are off.
 of the bend, up to 1.21 m high, standing from before the bend begins until the trail is straight
 again after it, so you can carve it from entry to exit. Ride up it. The wall carries part of the turn, so you hold a line
 and a speed there that the flat tread cannot, and if you drift wide it catches you.
+
+**Berm jumps.** At the end of some berms (31 in the first 43 km) a dirt ramp runs up onto a big mossy boulder on the outside of the bend: hold the wall's line out of the corner and it throws you 0.5 to 1.5 m up; stay on the tread and it is not there. About a third face the other way, for riding the corner back (`?start=bermjump`).
 
 **Pump tracks.** After each mountain (the first about 1.9 km in) the trail runs through a pump
 track: a brown PUMP TRACK sign, then 180 to 200 m of rollers, a table-top and an S of berm turns.

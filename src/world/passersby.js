@@ -38,6 +38,7 @@ import { RIDER_SPACE } from '../rider/buddy.js';
 import { skillDistance, skillTimber } from './skillplan.js';
 import { brushZone, brushStrength } from './brushplan.js';
 import { slowZone, fordNear } from './slowplan.js';
+import { bermJumpNear, jumpDirtDistance } from './bermjumps.js';
 import { clamp, damp, hash2i, makeRng, smoothstep, wrapAngle } from '../util.js';
 import { PASSER_VOICE } from '../chatter.js';
 
@@ -232,6 +233,7 @@ function spotFree(s, d, x, z, trees) {
   if (cabinDistance(x, z) < 7) return false;
   if (landmarkDistance(x, z) < 1.2) return false;
   if (skillTimber(x, z) < 0.7) return false; // nor on a skills feature's timber (it stands on the tread: the lanes pass beside it)
+  if (jumpDirtDistance(s, d) < 0.4) return false; // nor on a berm jump's ramp, boulder or landing (bermjumps.js)
   const p = placeAt(Math.round(z / PLACE_PERIOD));
   if (p && p.type === 'mountain' && Math.abs(d) > LOOKOUT_LANE && Math.hypot(x - p.lx, z - p.lz) < 24) return false;
   if (trees && trees.collide(x, z, 0.32, _hit)) return false;
@@ -277,6 +279,7 @@ function postSpotOk(s, d, clear = 0) {
   if (onBridge(s, 25)) return false;
   if (brushZone(s, 30)) return false; // nor in a brush run (brushplan.js): nobody stands in the bushes
   if (slowAround(s, 30)) return false; // nor at a boulder garden, a split or a ford (slowplan.js)
+  if (bermJumpNear(s, 30)) return false; // nor at a berm jump (bermjumps.js)
   // not at a steep drop (its run-up, lip and face) nor at a pump track or its circuit
   if (trailSteepDrops(s - 60, s + 60).some((q) => s > q.s - 45 && s < q.end + 25)) return false;
   if (trailLongSteeps(s - 260, s + 120).some((q) => s > q.a - 5 && s < q.b + 5)) return false; // (nor in a long steep's gully, from the foot of its climb to the top of the one out)

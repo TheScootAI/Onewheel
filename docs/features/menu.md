@@ -102,3 +102,11 @@ Left and right insets are kept too. The FPS button shows only while paused (`bod
 `pause()`, cleared in `start()`); F still toggles the readout while riding.
 
 The Settings step also has **Start at** (checkpoints): `docs/features/checkpoints.md`.
+
+## Full screen (moved from CLAUDE.md, 2026-12-01)
+
+- **Full screen.** iPhone Safari has no fullscreen API; in landscape its bars leave about
+  874 x 292 CSS px. The page is an installable web app (`public/manifest.webmanifest`, `apple-*`
+  meta tags, icons from `tools/make_icons.mjs`): from the home screen it has no bars. The title
+  screen hints at that on iPhone, has a Full screen button where the API exists, and must fit
+  292 px of height (`@media (max-height: 340px)` drops the control help).

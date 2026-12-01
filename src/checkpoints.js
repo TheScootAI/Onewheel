@@ -7,6 +7,7 @@ import { trailAhead, trailGreatLakes, trailLandmarks, trailLongSteeps, trailPlac
 import { trailSkills } from './world/skillplan.js';
 import { trailBrush } from './world/brushplan.js';
 import { trailBoulders, trailFords, trailSplits } from './world/slowplan.js';
+import { trailBermJumps } from './world/bermjumps.js';
 
 /** Metres of trail between the start and the feature: time to get up to speed and see it coming. */
 export const LEAD = 80;
@@ -26,6 +27,8 @@ export const KINDS = [
   { id: 'long', label: 'Long steep', list: trailLongSteeps, at: (d) => d.a },
   { id: 'steep', label: 'Steep drop', list: trailSteepDrops, at: (d) => d.s },
   { id: 'berm', label: 'Berm', list: trailBerms, at: (b) => b.w0 ?? b.s0 },
+  // (a berm jump: before its berm, so the ride carves the wall into it; one facing the other way, before the boulder: ride on through the berm, turn round and come back)
+  { id: 'bermjump', label: 'Berm jump', list: trailBermJumps, at: (j) => (j.dir > 0 ? j.w0 : j.lip) },
   { id: 'pump', label: 'Pump track', list: trailPumps, at: (p) => p.a },
   { id: 'ford', label: 'Ford', list: trailFords, at: (f) => f.s0 - f.half },
   { id: 'boulders', label: 'Boulders', list: trailBoulders, at: (z) => z.a0 },

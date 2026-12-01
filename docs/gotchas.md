@@ -161,3 +161,13 @@ threejs.org is not reachable from the cloud environment: read the JSDoc in `node
 `examples/jsm` (exactly our version). The findings of a review of r187 (shadows, InstancedMesh and
 BatchedMesh, `compileAsync`, Standard vs Lambert cost, `alphaToCoverage`, bloom, KTX2, why WebGPU would
 be a rewrite) are in `docs/threejs.md`: read it before touching shadows, instancing or materials.
+
+## Stale builds (moved from CLAUDE.md, 2026-12-01)
+
+- **Stale builds.** Output file names are stable (`assets/app.js`), and GitHub Pages lets a
+  browser reuse a file for ten minutes, so after a deploy the owner kept getting the old
+  game. `vite.config.js` appends `?v=<hash of the bundle>` to the entry script, and the
+  title screen shows `build <short commit>` (`__BUILD__`). Commit before building, quote
+  that id when you hand over a link, and ask for it when the owner reports that a change
+  "is not there". Other assets keep plain names: without the service worker a
+  regenerated texture can be stale for up to ten minutes (the worker revalidates misses).
