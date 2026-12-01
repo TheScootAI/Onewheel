@@ -201,3 +201,18 @@ be a rewrite) are in `docs/threejs.md`: read it before touching shadows, instanc
   them so screenshots show the whole scene). Low and Medium load `ground/lite/` instead of
   `ground/` (`quality.ground`). Re-measure throttled before adding to the blocking set
   (`docs/gotchas.md`).
+
+## Two dev servers at once (2026-12-01, graphics pass)
+
+- Vite refuses a second dev server for the same checkout ("Found another Vite dev process"). The
+  measuring tools start their own (`tools/shotset.cjs` `startVite`, used by `gpucost.cjs` and
+  `cpuframe.cjs`); `VITE_BYPASS_LOCK=1` lets two run on one checkout. They then share
+  `node_modules/.vite`, the dependency cache: if one re-optimises, the other's page gets
+  "504 (Outdated Optimize Dep)", a timeout and a shot of the loading screen.
+- `bash tools/wt-setup.sh` links a worktree's `node_modules` to the main checkout's, so every worktree
+  (and every helper's) shares that one `.vite` cache too. A helper that measures while others run Vite
+  can give its worktree a `node_modules` directory of links to each package instead of one link to the
+  folder (`mkdir node_modules; ln -s <main>/node_modules/* <main>/node_modules/.bin node_modules/`): its
+  `.vite` is then its own.
+- A shot under heavy load can still catch the loading screen ("GROWING THE FOREST") with the script's
+  result printed: check the pictures, not only the log.
