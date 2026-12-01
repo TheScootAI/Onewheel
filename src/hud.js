@@ -10,7 +10,7 @@ export class Hud {
   constructor() {
     this.el = {
       hud: $('hud'), spd: $('spd'), unit: $('unit'), batt: $('batt'), battPct: $('battPct'), dist: $('dist'), top: $('top'), seg: $('seg'), warn: $('warn'),
-      lean: $('leanDot'), hint: $('hint'), fps: $('fps'), menu: $('menu'), loading: $('loading'), loadBar: $('loadBar'), loadText: $('loadText'), loadDetail: $('loadDetail'), retry: $('retry'), air: $('air'),
+      segTime: $('segTime'), segSub: $('segSub'), hint: $('hint'), fps: $('fps'), menu: $('menu'), loading: $('loading'), loadBar: $('loadBar'), loadText: $('loadText'), loadDetail: $('loadDetail'), retry: $('retry'), air: $('air'),
       fade: $('fade'), sticks: [$('stickL'), $('stickR')], menuSub: $('menuSub'),
       hp: $('hp'), hpFill: $('hpFill'), hpPct: $('hpPct'), hpDmg: $('hpDmg'),
     };
@@ -104,11 +104,13 @@ export class Hud {
     if (this.bestPending && (sim.crashed || v < this.top - 0.45)) this._commitBest();
   }
 
-  /** The segment running now (segments.js SegmentTimer.current(), or null): its name, time so far and best, under TOP. */
+  /** The segment running now (segments.js SegmentTimer.current(), or null): its name, time so far and best, at the top centre: the time big, its name and the best to beat under it. */
   segment(cur) {
-    const text = cur ? `${cur.label}  ${formatTime(cur.t)}${cur.best != null ? '  ·  best ' + formatTime(cur.best) : ''}` : '';
-    this.set('seg', text, (v) => {
-      this.el.seg.textContent = v;
+    const time = cur ? formatTime(cur.t) : '';
+    const sub = cur ? `${cur.label}${cur.best != null ? '  ·  best ' + formatTime(cur.best) : ''}` : '';
+    this.set('segT', time, (v) => (this.el.segTime.textContent = v));
+    this.set('segS', sub, (v) => {
+      this.el.segSub.textContent = v;
       this.el.seg.hidden = !v;
     });
   }
@@ -201,7 +203,6 @@ export class Hud {
     });
     const d = this.metric ? (sim.distance / 1000).toFixed(2) + ' km' : (sim.distance / 1609.344).toFixed(2) + ' mi';
     this.set('dist', d, (v) => (e.dist.textContent = v));
-    this.set('lean', Math.round(sim.steer * 80), (v) => (e.lean.style.transform = `translateX(${v}px)`));
 
     let warn = '';
     let bad = false;
