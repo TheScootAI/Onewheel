@@ -754,13 +754,6 @@ export function splitTread(s, ad) {
   const rw = TREAD - (TREAD - SPLIT_HALF) * w;
   return Math.max(0, TREAD + Math.abs(ad - c) - rw);
 }
-/** How far the outer edge of a split's paths is beyond the tread's own edge at s (m): the bench is widened by it. */
-export function splitWiden(s) {
-  const z = splitZone(s);
-  if (!z || s <= z.a || s >= z.b) return 0;
-  return splitW(z, tOf(z.S, s)) * z.island;
-}
-
 // --- Fords -------------------------------------------------------------------------------------
 
 /**
@@ -896,11 +889,6 @@ export function slowZone(s, margin = 0) {
 export function splitZone(s, margin = 0) {
   const z = slowZone(s, margin);
   return z && z.kind === 'split' ? z : null;
-}
-/** The boulder garden whose footprint (widened by margin) holds s, or null. */
-export function boulderZone(s, margin = 0) {
-  const z = slowZone(s, margin);
-  return z && z.kind === 'boulders' ? z : null;
 }
 /** 1 on a garden's or a split's footprint, easing to 0 over SLOW_EASE beyond it: land.js ordinary() is at most 1 less this. */
 export function slowHold(s) {

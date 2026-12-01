@@ -582,7 +582,7 @@ export class Passersby {
         trailPoint(t, d, _p);
         if (waterAt(_p[0], _p[1]) < 1.5) return false;
       }
-      t = trailAhead(t, -dir * 6 * (m < 120 ? 1 : 1));
+      t = trailAhead(t, -dir * 6);
     }
     // and the stretch it walks into beyond its start (it keeps coming while you ride toward it)
     t = s;

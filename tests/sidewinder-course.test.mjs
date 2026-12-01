@@ -42,6 +42,26 @@ test('the course cannot change once the world has been sampled, and an unknown o
   assert.equal(getCourse(), 'sidewinder');
 });
 
+test('the course pick (course.js): ?course= or the saved one, anything else the endless trail', async () => {
+  const { pickCourse } = await import('../src/course.js');
+  const store = new Map();
+  const saved = globalThis.localStorage;
+  globalThis.localStorage = { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)) };
+  try {
+    const pick = (q) => pickCourse(new URLSearchParams(q));
+    assert.equal(pick('course=sidewinder'), 'sidewinder');
+    assert.equal(pick(''), 'endless');
+    // (an inherited key of the names object is no course: `in` took these)
+    for (const bad of ['constructor', 'toString', '__proto__', 'hasOwnProperty', 'nope']) assert.equal(pick('course=' + bad), 'endless', bad);
+    store.set('tf-course', 'sidewinder');
+    assert.equal(pick(''), 'sidewinder');
+    store.set('tf-course', 'constructor');
+    assert.equal(pick(''), 'endless');
+  } finally {
+    globalThis.localStorage = saved;
+  }
+});
+
 test('it drops the real 90.9 m in about the real 1.4 km, and everything after it is that much lower', () => {
   assert.ok(Math.abs(trailHeight(first.top) - trailHeight(first.bottom) - 90.9) < 0.3);
   assert.ok(Math.abs(first.length / 1416 - 1) < 0.05, `${first.length.toFixed(0)} m`);
