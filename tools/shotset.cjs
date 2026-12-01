@@ -144,5 +144,5 @@ async function main() {
   }
 }
 
-module.exports = { viewUrl, viewScript };
+module.exports = { viewUrl, viewScript, startVite, ARGS };
 if (require.main === module) main().catch((e) => (console.error(e.message), process.exit(1)));
