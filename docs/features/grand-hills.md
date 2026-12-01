@@ -215,8 +215,8 @@ Measured (`tests/grandhill.test.mjs`, both hills, the autopilot steering, no roc
   72 m down at about 33 mph (the downhill nosedive speed is 32 mph past a 10 % descent: `noseSpeed`).
   The test accepts a rut throw as well (a rider pinned that fast who strays into the ruts; the rut
   constants were being retuned at the same time).
-  That is over `AMBULANCE_V`: the ambulance comes and the ride is over. So the hill is thrilling at a
-  sane throttle and ends the ride of one who holds it pinned.
+  That is a big nosedive (60 to 78 health, 2026-12-01: no longer an ambulance by itself): the hill is
+  thrilling at a sane throttle and costs a lot to one who holds it pinned.
 - **Friends** (`buddy.js _ponder`, `steepAhead` returns the hill as kind `'hill'` with the fields a
   steep's has): out in front they stop 2 to 8 m short of the lip and look down it, then, alone or after
   the player, ride it at `V_HILL` 5.4 m/s (12 mph); never faster than 6.6 m/s on the face in the test,

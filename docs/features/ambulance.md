@@ -1,17 +1,28 @@
-# The ambulance: a 30 mph+ nosedive, or no health left, ends the ride
+# The ambulance: no health left ends the ride
 
 The owner (2026-11-30): "If you crash from a 30mph+ nosedive there should be an ambulance and the ride is over."
 Then: "And then the ambulance carts you off when you run out." (of health: `docs/features/health.md`).
 
-**Two reasons** (`ambulance.reason`): `'nosedive'` as below, and `'health'`: any fall whose damage
+## 2026-12-01: a nosedive no longer sends it by itself
+
+The owner: "make it so falling at max speed just does a lot of damage, not instant kill anymore".
+A 30 mph+ nosedive now costs 60 + 3 per mph over 30 health, at most 78 (`health.js` `nosediveDamage`:
+30 mph 60, 31 63, 33 69, 36 and up 78), so it is an ordinary fall: the rider gets up. It sends the
+ambulance only when it empties the meter, i.e. as a second big one or after other falls ("Out of health
+after a nosedive. The paramedics have you."). `needsAmbulance` is now always false (kept so callers and
+tests read one place), `AMBULANCE_V` stays as the 30 mph mark. With `?health=off` nothing sends it.
+`__tf.ambulance.send(mph)` sets health to 1 and nosedives, so it plays the whole sequence as before
+(reason `'health'`, last fall "Nosedive"). The older text below describes the original rule.
+
+**The reason** (`ambulance.reason`) is `'health'` (`'nosedive'` is kept for old callers, never set now): any fall whose damage
 empties the health meter (`ambulance.crash(cause, v, travel, out)`, `out` from `Health.fall`; it
 defaults to false, so every other caller is unchanged). Everything after the dispatch is the same;
 the Ride over screen's line says why (`rideOverLine`: "Out of health after a hard landing. The
-paramedics have you.") and its fourth tile is the last fall instead of the nosedive speed.
+paramedics have you.") and its fourth tile is the last fall (the `'nosedive'` tile, "Nosedive at", is unreachable now).
 
 ## What happens
 
-1. The player nosedives (`BoardSim.crash('nosedive')`) at `AMBULANCE_V` or more: |v| along the
+1. (Superseded by the 2026-12-01 section above.) The player nosedives (`BoardSim.crash('nosedive')`) at `AMBULANCE_V` or more: |v| along the
    nose at the moment the nose drops (the value `onCrash(cause, v)` passes, before the riderless
    board slows). Riding switch counts the same. A slower nosedive, and every other fall (rock, tree,
    landing, sideways, water, ...), is a fall as before: the rider gets up and carries on.

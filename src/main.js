@@ -230,7 +230,7 @@ async function boot() {
   const wildlife = new Wildlife(scene, forest, quality);
   // hikers, bikers, kids on bikes and other onewheelers on the trail: world/passersby.js decides, not colliders
   const traffic = new Traffic(scene, forest);
-  // a 30 mph+ nosedive: the ambulance and the end of the ride (ambulance.js; drawn by world/rescue.js, built only when needed)
+  // an emptied health meter: the ambulance and the end of the ride (ambulance.js; drawn by world/rescue.js, built only when needed)
   const ambulance = new Ambulance();
   // --- health (health.js, docs/features/health.md): falls cost health by speed and cause; at 0 the ambulance comes
   const health = new Health();
@@ -614,7 +614,7 @@ async function boot() {
       felt = hit.damage > 0;
     }
     if (!felt) rumble.play(...fallFeel(0, v)); // one thump per fall: by the damage when it cost health (sim.onDamage), else by the speed
-    // a nosedive at 30 mph or more, or a fall that empties the health meter: the ambulance comes and the ride is over (ambulance.js). No getting up.
+    // a fall that empties the health meter (a nosedive's 60 to 78 points can be the last): the ambulance comes and the ride is over (ambulance.js). No getting up. ?health=off: nothing sends it.
     const sw = sim.travelSign;
     if (state === 'riding' && ambulance.crash(cause, v, { x: Math.sin(sim.yaw) * sw, z: Math.cos(sim.yaw) * sw }, out)) {
       respawnTimer = -1;
@@ -833,7 +833,7 @@ async function boot() {
   document.getElementById('start').addEventListener('click', start);
 
   // --- the end of a ride: the ambulance has stopped and shown its lights (ambulance.js 'over')
-  let rideTime = 0; // s riding this ride (from Ride on the title screen; not paused, not after a nosedive's ambulance)
+  let rideTime = 0; // s riding this ride (from Ride on the title screen; not paused, not after the ambulance)
   const MENU_SUB = document.getElementById('menuSub').textContent;
   const rideOver = new RideOver({ again: () => freshRide(true), menu: () => freshRide(false) });
   function endRide() {
@@ -1672,14 +1672,16 @@ async function boot() {
       return state;
     },
   };
-  // the ambulance for screenshots and tests: send(mph) starts a ride if need be and nosedives at that speed;
-  // then __tf.run(seconds) plays it out (the Ride over screen comes when it is over); again() / menu() as the buttons
+  // the ambulance for screenshots and tests: send(mph) starts a ride if need be, empties the health meter and nosedives at that
+  // speed (a nosedive alone no longer sends it: health.js); then __tf.run(seconds) plays it out (the Ride over screen comes when it is over); again() / menu() as the buttons
   window.__tf.ambulance = {
     amb: ambulance,
     rescue,
     send(mph = 31) {
       if (state !== 'riding') start();
       sim.v = (mph / 2.23694) * sim.travelSign;
+      health.enabled = true;
+      health.value = 1; // (the nosedive's damage takes the last point: reason 'health', "Out of health after a nosedive")
       sim.crash('nosedive');
       return ambulance.state;
     },

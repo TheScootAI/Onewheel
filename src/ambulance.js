@@ -6,16 +6,16 @@
 //   along the trail toward the player from APPROACH metres ahead, slowing to a stop with its nose
 //   STOP_GAP short of the body, SIDE off the centre line on the other side from it) -> stopped (lights
 //   and siren for SHOW_TIME, two medics walk to the rider) -> over (main.js shows the Ride over screen).
-// A nosedive at AMBULANCE_V or more (|v| along the nose as the nose drops: riding switch counts)
-// sends it (reason 'nosedive'), and so does any fall that empties the health meter (reason 'health':
-// src/health.js, the owner: "And then the ambulance carts you off when you run out."); every other
-// fall is a fall as before. One per ride: reset() is "Ride again" or Menu.
+// Only a fall that empties the health meter sends it (reason 'health': src/health.js, the owner: "And then
+// the ambulance carts you off when you run out."). A 30 mph+ nosedive used to send it by itself; since
+// 2026-12-01 it costs 60 to 78 health instead ("make it so falling at max speed just does a lot of damage,
+// not instant kill anymore"), so it sends it only as the last fall; every other fall is a fall as before. One per ride: reset() is "Ride again" or Menu.
 // Nothing here is solid and nothing samples anything but land.js (the trail line and surfaceHeight).
 
 import { V_NOSE } from './rider/physics.js';
 import { nearestTrail, surfaceHeight, trailAhead, trailDX, trailX } from './world/land.js';
 
-export const AMBULANCE_V = V_NOSE; // m/s: 30 mph, the speed the board was doing as the nose dropped
+export const AMBULANCE_V = V_NOSE; // m/s: 30 mph, from here a nosedive is 'a big one' (health.js KO_V); no longer sends it
 export const DISPATCH_DELAY = 1.2; // s from the crash to the ambulance setting off
 export const APPROACH = 80; // m of trail it drives in from (ahead of where the player was going: out of the fog, toward the camera)
 export const DRIVE_V = 12; // m/s on the way
@@ -30,7 +30,7 @@ export const MEDIC_OUT = 0.5; // s after the stop the medics get out
 export const MEDIC_V = 1.8; // m/s they walk at (briskly)
 export const MEDIC_STAND = 0.85; // m from the body they stop at
 
-/** Does this crash send the ambulance? cause from BoardSim.crash, v its signed speed as it crashed. */
+/** Does this crash send the ambulance by itself? Never now (only `out`, an emptied meter, does). cause from BoardSim.crash, v its signed speed as it crashed. */
 export function needsAmbulance(cause, v) {
   return false; // (no instant send any more: the owner, "make it so falling at max speed just does a lot of damage, not instant kill anymore"; only an empty health meter sends it: health.js)
 }
@@ -57,8 +57,8 @@ export class Ambulance {
     this.state = 'idle';
     this.t = 0; // s in the current state
     this.v = 0; // m/s along the trail
-    this.speed = 0; // |v| of the nosedive that sent it
-    this.reason = ''; // 'nosedive' (30 mph+) or 'health' (the meter ran out)
+    this.speed = 0; // |v| of the fall that sent it
+    this.reason = ''; // 'health' (the meter ran out; 'nosedive' is kept for old callers, never set now)
     this.cause = ''; // the crash cause of the fall that sent it
     this.dir = 1; // the way along the trail (increasing s) the player was going
     this.sStop = 0; // the trail point its middle stops at
@@ -90,9 +90,8 @@ export class Ambulance {
    */
   crash(cause, v, travel, out = false) {
     if (this.state !== 'idle') return false;
-    const dive = needsAmbulance(cause, v);
-    if (!dive && !out) return false;
-    this.reason = dive ? 'nosedive' : 'health';
+    if (!out && !needsAmbulance(cause, v)) return false;
+    this.reason = out ? 'health' : 'nosedive';
     this.cause = cause;
     this.state = 'dispatched';
     this.t = 0;
@@ -221,10 +220,10 @@ export function clock(seconds) {
 /**
  * The ride's numbers, as the HUD shows them. distance m, time s, top and nose m/s, metric as the HUD's unit;
  * falls and taken (damage points) from health.js; reason the ambulance's ('nosedive' shows the nosedive
- * speed, 'health' the fall that emptied the meter, lastFall its name).
+ * speed, 'health' the fall that emptied the meter, lastFall its name; the default).
  * @returns [[label, value], ...]
  */
-export function rideStats({ distance, time, top, nose, metric, falls = 0, taken = 0, reason = 'nosedive', lastFall = '' }) {
+export function rideStats({ distance, time, top, nose, metric, falls = 0, taken = 0, reason = 'health', lastFall = '' }) {
   const speed = (v) => (metric ? (v * 3.6).toFixed(1) + ' km/h' : (v * MPH).toFixed(1) + ' mph');
   return [
     ['Distance', metric ? (distance / 1000).toFixed(2) + ' km' : (distance / 1609.344).toFixed(2) + ' mi'],

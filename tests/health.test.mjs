@@ -3,7 +3,7 @@
 // ambulance carts you off when you run out."
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CAUSE_FACTOR, Health, LOW, MAX_HEALTH, REGEN_DELAY, REGEN_EVERY, damageFor, impactDamage, speedDamage } from '../src/health.js';
+import { CAUSE_FACTOR, Health, NOSE_MAX, LOW, MAX_HEALTH, REGEN_DELAY, REGEN_EVERY, damageFor, impactDamage, speedDamage } from '../src/health.js';
 import { Ambulance } from '../src/ambulance.js';
 import { BoardSim, V_NOSE } from '../src/rider/physics.js';
 import { autopilotSteer, autopilotThrottle, cruise, DT, MPH } from './helpers.mjs';
@@ -60,15 +60,33 @@ test('a hard landing goes by its impact: 6.2 m/s already a big hit, 9 m/s far wo
   assert.equal(damageFor('landing', slow), damageFor('rock', slow), 'no impact known: by speed');
 });
 
-test('a 30 mph+ nosedive is a knockout (100); 29.9 mph is not', () => {
-  assert.equal(damageFor('nosedive', V_NOSE), MAX_HEALTH);
-  assert.equal(damageFor('nosedive', -mph(31)), MAX_HEALTH);
-  assert.ok(damageFor('nosedive', mph(29.9)) < MAX_HEALTH);
+test('a 30 mph+ nosedive is a lot of damage, never a knockout by itself: 60 at 30 mph, 3 more per mph, 78 at most', () => {
+  assert.equal(damageFor('nosedive', V_NOSE), 60);
+  assert.equal(damageFor('nosedive', mph(33)), 69);
+  assert.equal(damageFor('nosedive', -mph(31)), 63, 'riding switch the same');
+  assert.equal(damageFor('nosedive', mph(35)), 75);
+  assert.equal(damageFor('nosedive', mph(36)), NOSE_MAX);
+  assert.equal(damageFor('nosedive', mph(60)), NOSE_MAX);
+  assert.ok(damageFor('nosedive', mph(29.9)) <= 60, 'the step at 30 mph never goes down');
+  assert.equal(damageFor('nosedive', mph(20)), 31, 'under 30 mph: the table x 1.3, capped at 60');
   const h = new Health();
   const r = h.fall('nosedive', mph(30.2));
-  assert.equal(r.damage, 100);
-  assert.equal(r.out, true);
-  assert.equal(h.value, 0);
+  assert.equal(r.damage, 61);
+  assert.equal(r.out, false);
+  assert.equal(h.value, 39);
+});
+
+test('two big nosedives in one ride empty the meter and send the ambulance; the second is cut to what is left', () => {
+  const h = new Health();
+  const amb = new Ambulance();
+  const a = h.fall('nosedive', mph(31));
+  assert.equal(amb.crash('nosedive', mph(31), { x: 0, z: 1 }, a.out), false);
+  const b = h.fall('nosedive', mph(31));
+  assert.equal(b.out, true);
+  assert.equal(b.damage, 37, '100 - 63');
+  assert.equal(amb.crash('nosedive', mph(31), { x: 0, z: 1 }, b.out), true);
+  assert.equal(amb.reason, 'health');
+  assert.equal(amb.cause, 'nosedive');
 });
 
 test('falls: whole points, the meter never shows 0 while there is anything left, out takes nothing more', () => {
@@ -115,6 +133,7 @@ test('healing: none for 15 s after a fall, then a point per 15 s of riding, capp
   run(REGEN_EVERY * 40, true);
   assert.equal(h.value, MAX_HEALTH, 'capped');
   h.fall('nosedive', mph(31));
+  h.fall('nosedive', mph(31));
   run(120, true);
   assert.equal(h.value, 0, 'out stays out');
 });
@@ -127,7 +146,7 @@ test('reset: a new ride starts at 100 with no falls', () => {
   assert.deepEqual([h.value, h.falls, h.taken, h.lastCause, h.out], [100, 0, 0, '', false]);
 });
 
-test('?health=off: falls are counted but cost nothing (a 30 mph+ nosedive still brings the ambulance itself)', () => {
+test('?health=off: falls are counted but cost nothing (and nothing sends the ambulance)', () => {
   const h = new Health();
   h.enabled = false;
   for (let i = 0; i < 20; i++) assert.equal(h.fall('rock', mph(25)).damage, 0);
@@ -197,6 +216,21 @@ test('a knockout sends exactly one ambulance and it holds the ride (respawn refu
   w.player.v = mph(31);
   w.player.crash('nosedive');
   assert.equal(w.sent(), 1, 'exactly one');
+});
+
+test('a nosedive at full health: damage 63, no ambulance, the rider gets up; the next one ends the ride', () => {
+  const w = wire();
+  w.player.v = mph(31);
+  w.player.crash('nosedive');
+  assert.equal(w.health.value, 100 - w.health.lastDamage);
+  assert.ok(w.health.lastDamage >= 60 && w.health.lastDamage <= 66);
+  assert.equal(w.sent(), 0);
+  assert.equal(w.amb.holds, false);
+  w.player.crashed = false;
+  w.player.v = mph(31);
+  w.player.crash('nosedive');
+  assert.equal(w.sent(), 1);
+  assert.equal(w.amb.reason, 'health');
 });
 
 test('the autopilot over a long stretch with no falls stays at 100', () => {

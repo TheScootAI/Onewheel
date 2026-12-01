@@ -1,5 +1,5 @@
-// The Ride over screen (index.html #rideOver): after a 30 mph+ nosedive, or a fall that empties the
-// health meter (src/health.js), the ambulance comes and the ride is over (src/ambulance.js,
+// The Ride over screen (index.html #rideOver): after a fall that empties the
+// health meter (src/health.js; a 30 mph+ nosedive is 60 to 78 of the 100), the ambulance comes and the ride is over (src/ambulance.js,
 // docs/features/ambulance.md). The line under the title says why (ambulance.js rideOverLine); the
 // ride's numbers (with Falls and Damage taken) and two buttons:
 // Ride again (a new ride from the start, the same picks) and Menu (the title screen). The world
