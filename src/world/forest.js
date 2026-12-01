@@ -5,7 +5,7 @@
 // LOD1 dithers out while the impostor dithers in, so there is no visible pop.
 
 import * as THREE from 'three';
-import { hillBare, groundHeight, nearestTrail, trailX, trailDX, biome, treeDensity, waterAt, cabinDistance, signDistance, landmarkDistance, dirtDistance, pumpCircuitAt, TRAIL_HALF_WIDTH } from './land.js';
+import { hillBare, hillTreesIn, groundHeight, nearestTrail, trailX, trailDX, biome, treeDensity, waterAt, cabinDistance, signDistance, landmarkDistance, dirtDistance, pumpCircuitAt, TRAIL_HALF_WIDTH } from './land.js';
 import { skillDistance } from './skillplan.js';
 import { brushZone, brushStrength, inBrush, BRUSH_EDGE, BRUSH_WIDTH } from './brushplan.js';
 import { inSlow, rockDistance } from './slowplan.js';
@@ -371,6 +371,11 @@ export class Forest {
     const G2 = 5; // understory
     for (let j = 0; j < G2; j++) for (let i = 0; i < G2; i++) tryPlace(x0 + ((i + rng()) / G2) * CELL, z0 + ((j + rng()) / G2) * CELL, true);
     this._brushRun(x0, z0, trees);
+    // a grand hill's handful of trees near its crest (land.js hillTreesIn: placed there, the hillside is otherwise bare)
+    for (const tr of hillTreesIn(x0, z0, x0 + CELL, z0 + CELL)) {
+      const name = tr.u < 0.45 ? 'pineA' : tr.u < 0.8 ? 'pineB' : 'oakA';
+      trees.push({ x: tr.x, y: groundHeight(tr.x, tr.z) - 0.12 * tr.scale, z: tr.z, rot: tr.u * 40, scale: tr.scale, pi: B[name], tint: 0.85 + 0.3 * tr.u, hue: tr.u });
+    }
 
     const n = trees.length;
     const cell = {
