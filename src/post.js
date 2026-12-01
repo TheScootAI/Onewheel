@@ -67,7 +67,11 @@ const BLOOM_FACTORS = [1.0, 0.8, 0.6, 0.4, 0.2]; // UnrealBloomPass's
 const BLOOM_KERNELS = [6, 10, 14, 18, 22]; // ditto (r187: linear-sampled pairs)
 const BLOOM_RADIUS = 0.7;
 const BLOOM_THRESHOLD = 0.92;
-const BLOOM_SKIP = 0;
+// 1: the finest level (half the scene each way) is dropped and its weight given to the next. Its bright
+// pass, blur and composite at half size were about 5 full screens of texture reads a frame for 15% of
+// the bloom's light; at a quarter it is the same picture (tools/imgdiff.mjs: within the shots' own noise,
+// also at the phone's 1266 x 585). 0 puts it back.
+const BLOOM_SKIP = 1;
 
 // The bright pass: what is over the threshold, read from the scene plus the shafts (what the old chain's
 // bloom read). At half size one bilinear tap is the mean of the 2 x 2 scene pixels under it; at a quarter,
