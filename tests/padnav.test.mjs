@@ -102,6 +102,75 @@ test('spatial navigation: rows, columns, the nearest that way, nothing past the 
   assert.equal(nearest([{ x: 0, y: 0, w: 10, h: 10 }, { x: 20, y: 0, w: 0, h: 0 }], 0, 'right'), -1);
 });
 
+// The title screen's real button rectangles (x, y, w, h in CSS px) per "width-step", read from the page with
+// getBoundingClientRect (tools/shotset.cjs, t.menu.go(step)): 844 x 390, 390 x 664 and 874 x 292, steps 1 to 4 (the
+// last step's forward button is Let's ride / Resume).
+const LAYOUTS = {
+  '844-1': '0:153,10,125,46;1:286,10,125,46;2:419,10,128,46;3:556,10,125,46;workshopBtn:689,11,139,44;riderPrev:454,85,52,52;riderNext:662,85,52,52;Rootbeer:383,145,96,44;HowLau:485,145,96,44;Michelle:587,145,96,44;Trooper:689,145,96,44;Gent:383,195,96,44;Bolt:485,195,96,44;Ranger:587,195,96,44;Pixie:689,195,96,44;Mannequin:536,245,96,44;nextBtn:726,318,102,48',
+  '844-2': '0:153,10,125,46;1:286,10,125,46;2:419,10,128,46;3:556,10,125,46;workshopBtn:689,11,139,44;soloBtn:383,140,96,44;Rootbeer:485,140,96,44;HowLau:587,140,96,44;Michelle:689,140,96,44;Trooper:383,190,96,44;Gent:485,190,96,44;Bolt:587,190,96,44;Ranger:689,190,96,44;Pixie:485,240,96,44;Mannequin:587,240,96,44;backBtn:16,318,103,48;nextBtn:726,318,102,48',
+  '844-3': '0:153,10,125,46;1:286,10,125,46;2:419,10,128,46;3:556,10,125,46;workshopBtn:689,11,139,44;Endless t:74,70,137,44;Sidewinde:217,70,196,44;Redwood (:492,70,155,44;Skyline (:653,70,175,44;Low:74,122,73,44;Medium:153,122,97,44;High:255,122,75,44;Ultra:337,122,76,44;startPrev:489,122,44,44;startKind:539,122,239,44;startNext:784,122,44,44;Day:74,174,108,44;Sunset:188,174,126,44;fsBtn:320,174,93,44;backBtn:16,318,103,48;nextBtn:726,318,102,48',
+  '844-4': '0:153,10,125,46;1:286,10,125,46;2:419,10,128,46;3:556,10,125,46;workshopBtn:689,11,139,44;0:16,150,197,90;1:221,150,197,90;2:426,150,197,90;timesBtn:631,150,197,90;backBtn:16,314,103,48;start:448,310,380,56',
+  '390-1': '0:16,76,84,62;1:108,76,84,62;2:199,76,84,62;3:291,76,84,62;workshopBtn:235,24,139,44;riderPrev:64,366,52,52;riderNext:274,366,52,52;Rootbeer:25,430,108,44;HowLau:141,430,108,44;Michelle:257,430,108,44;Trooper:25,482,108,44;Gent:141,482,108,44;Bolt:257,482,108,44;Ranger:25,534,108,44;Pixie:141,534,108,44;Mannequin:257,534,108,44;nextBtn:272,588,102,48',
+  '390-2': '0:16,76,84,62;1:108,76,84,62;2:199,76,84,62;3:291,76,84,62;workshopBtn:235,24,139,44;soloBtn:25,378,108,44;Rootbeer:141,378,108,44;HowLau:257,378,108,44;Michelle:25,430,108,44;Trooper:141,430,108,44;Gent:257,430,108,44;Bolt:25,482,108,44;Ranger:141,482,108,44;Pixie:257,482,108,44;Mannequin:141,534,108,44;backBtn:16,588,103,48;nextBtn:272,588,102,48',
+  '390-3': '0:16,76,84,62;1:108,76,84,62;2:199,76,84,62;3:291,76,84,62;workshopBtn:235,24,139,44;Endless t:16,212,139,44;Sidewinde:161,212,213,44;Redwood (:16,281,164,44;Skyline (:186,281,188,44;Low:16,350,76,44;Medium:98,350,105,44;High:209,350,79,44;Ultra:294,350,80,44;startPrev:16,419,44,44;startKind:66,419,258,44;startNext:330,419,44,44;Day:16,488,100,44;Sunset:122,488,123,44;fsBtn:251,488,123,44;backBtn:16,588,103,48;nextBtn:272,588,102,48',
+  '390-4': '0:16,76,84,62;1:108,76,84,62;2:199,76,84,62;3:291,76,84,62;workshopBtn:235,24,139,44;0:16,276,358,44;1:16,328,358,44;2:16,380,358,56;timesBtn:16,444,358,44;backBtn:16,584,103,48;start:129,580,245,56',
+  '874-1': '0:140,6,133,46;1:281,6,133,46;2:422,6,143,46;3:574,6,133,46;workshopBtn:719,7,139,44;riderPrev:475,62,52,52;riderNext:683,62,52,52;Rootbeer:353,122,96,44;HowLau:455,122,96,44;Michelle:557,122,96,44;Trooper:659,122,96,44;Gent:761,122,96,44;Bolt:404,172,96,44;Ranger:506,172,96,44;Pixie:608,172,96,44;Mannequin:710,172,96,44;nextBtn:756,226,102,44',
+  '874-2': '0:140,6,133,46;1:281,6,133,46;2:422,6,143,46;3:574,6,133,46;workshopBtn:719,7,139,44;soloBtn:353,109,96,44;Rootbeer:455,109,96,44;HowLau:557,109,96,44;Michelle:659,109,96,44;Trooper:761,109,96,44;Gent:353,159,96,44;Bolt:455,159,96,44;Ranger:557,159,96,44;Pixie:659,159,96,44;Mannequin:761,159,96,44;backBtn:16,226,103,44;nextBtn:756,226,102,44',
+  '874-3': '0:140,6,133,46;1:281,6,133,46;2:422,6,143,46;3:574,6,133,46;workshopBtn:719,7,139,44;Endless t:74,65,144,44;Sidewinde:224,65,204,44;Redwood (:507,65,163,44;Skyline (:676,65,182,44;Low:74,117,76,44;Medium:156,117,100,44;High:263,117,79,44;Ultra:348,117,80,44;startPrev:504,117,44,44;startKind:554,117,254,44;startNext:814,117,44,44;Day:74,169,115,44;Sunset:195,169,134,44;fsBtn:335,169,93,44;backBtn:16,226,103,44;nextBtn:756,226,102,44',
+  '874-4': '0:140,6,133,46;1:281,6,133,46;2:422,6,143,46;3:574,6,133,46;workshopBtn:719,7,139,44;0:16,104,205,90;1:229,104,205,90;2:441,104,205,90;timesBtn:654,104,205,90;backBtn:16,224,103,44;start:478,222,380,48',
+};
+
+/** One step's buttons as ids and rectangles, in the page's own order. */
+function layout(key) {
+  const ids = [];
+  const rects = LAYOUTS[key].split(';').map((s) => {
+    const [id, xywh] = s.split(/:(?=[\d.,-]+$)/);
+    const [x, y, w, h] = xywh.split(',').map(Number);
+    ids.push(id);
+    return { x, y, w, h };
+  });
+  return { ids, rects, at: (id) => ids.indexOf(id) };
+}
+
+test('on every step Back goes right to the forward button and it goes left again (the real layouts)', () => {
+  for (const key of Object.keys(LAYOUTS)) {
+    const step = Number(key.split('-')[1]);
+    const L = layout(key);
+    const fwd = step === 4 ? 'start' : 'nextBtn';
+    const to = (from, dir) => L.ids[nearest(L.rects, L.at(from), dir)];
+    if (step > 1) {
+      assert.equal(to('backBtn', 'right'), fwd, `${key}: right from Back`);
+      assert.equal(to(fwd, 'left'), 'backBtn', `${key}: left from the forward button`);
+    } else {
+      assert.equal(L.at('backBtn'), -1, 'the first step has no Back');
+    }
+    // every button on the step can still be reached from every other
+    const seen = new Set([0]);
+    const queue = [0];
+    while (queue.length) {
+      const i = queue.shift();
+      for (const d of ['up', 'down', 'left', 'right']) {
+        const j = nearest(L.rects, i, d);
+        if (j >= 0 && !seen.has(j)) {
+          seen.add(j);
+          queue.push(j);
+        }
+      }
+    }
+    assert.equal(seen.size, L.rects.length, `${key}: no button out of reach`);
+  }
+});
+
+test('left / right keep to the row: the nearest button overlapping it, else the old rule', () => {
+  // Back, a chip just above it that is nearer in the cone, and Next far right
+  const R = [{ x: 16, y: 318, w: 103, h: 48 }, { x: 485, y: 240, w: 96, h: 44 }, { x: 726, y: 318, w: 102, h: 48 }];
+  assert.equal(nearest(R, 0, 'right'), 2, 'the row first, however far');
+  assert.equal(nearest(R, 2, 'left'), 0);
+  assert.equal(nearest(R, 1, 'right'), 2, 'no one in its row: the old rule (down and right)');
+  assert.equal(nearest(R, 0, 'up'), 1, 'up and down are as before');
+});
+
+
 test('every flex-wrapped chip row is fully reachable (no focus trap)', () => {
   // nine chips wrapping 4 + 4 + 1, the last centred, then Back / Next in a footer
   const R = [];

@@ -189,3 +189,9 @@ The owner: "when i first start the game the controller does not control the menu
 ## Summary moved from CLAUDE.md (2026-12-01, verbatim)
 
 Menus: a focus ring the D-pad / left stick / arrow keys move (A select, B back, LB RB steps, Y Workshop, Start ride); Redwood speed on the D-pad; rumble for events (a fall once: by its health damage, else speed; ruts by the kick).
+
+## Back goes right to the forward button (2026-12-01)
+
+The owner: "when I am on the back button on the meno and press right on the stick it should go to the Resume/Start Ride button.  Right now I have to go up and over."
+
+Cause: `nearest()` scored every candidate by gap + 0.1 x ahead + 2 x across. Back and Next / Ride sit on the footer row but a whole screen apart (844 x 390, step 2: Back at x 16, Next at x 726, 710 px of gap), while a chip in the row above (Pixie, x 485) has a smaller gap and only 80 px across, so it scored 572 against Next's 673: right from Back went up and over. Fix (`padnav.js`): going left or right, a button in the same row (overlapping at least half the smaller height) always wins, the nearest of those; with none in the row the old rule applies, and up / down are untouched. Left from the forward button goes back to Back the same way. Pinned in `tests/padnav.test.mjs` with the real rectangles of every step at 844 x 390, 390 x 664 and 874 x 292 (read with `getBoundingClientRect` through `tools/shotset.cjs`: `t.menu.go(step)`), plus a reachability sweep of each. The paused menu uses the step 4 layout with the same footer (Resume is the `start` button), so it is covered by the step 4 rectangles. Unverified: a real pad (headless only).
