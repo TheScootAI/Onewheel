@@ -19,7 +19,7 @@ button names; no DOM, `tests/padnav.test.mjs`), `src/padui.js` (the focus ring a
 | Next / Back / step tabs | no |
 | Ride / Resume | yes, by accident: A pushed `'start'`, which started the ride from any step; Start resumed when paused |
 | Workshop button and Workshop (swatches, Reset, Back, orbit, zoom) | no way in; once in, Start left it |
-| Riding: sticks, jump hold / release, pull-back | yes (left stick y speed, right stick x steer, A or RB; the triggers are NOT speed since 2026-12-01: "Remove the use of R2 trigger for speed", "and L2") |
+| Riding: sticks, jump hold / release, pull-back | yes (left stick y speed, right stick x steer, A, RB or RT (the right trigger is jump since 2026-12-01: "make right trigger be jump"); the triggers are NOT speed since 2026-12-01: "Remove the use of R2 trigger for speed", "and L2") |
 | Redwood speed picker 20 / 15 / 10 / STOP | no (touch or keys 1 2 3 0) |
 | Pause | yes, Start |
 | Reset onto the trail (R) | yes, Y |

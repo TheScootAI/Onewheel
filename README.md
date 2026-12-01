@@ -67,7 +67,7 @@ title screen has a **Full screen** button instead.
 | `F` | Frame-rate readout (also the **FPS** button in the pause menu, for phones; it always starts off) |
 | `1` `2` `3` / `0` | Redwood mode only: 10, 15, 20 mph / stop |
 | Touch | Two on-screen sticks. Left thumb: up/down speed. Right thumb: left/right steer. A Jump button sits on the right edge. In Redwood mode every touch steers |
-| Gamepad | Left stick: up/down speed. Right stick: left/right steer. Triggers also accelerate / brake. A or RB jumps (hold to preload). Start pauses, Y resets. Redwood: D-pad up / down changes speed, X stops. Sticks never move the ride's camera |
+| Gamepad | Left stick: up/down speed. Right stick: left/right steer. A, RB or the right trigger jumps (hold to preload); the triggers are not speed. Start pauses, Y resets. Redwood: D-pad up / down changes speed, X stops. Sticks never move the ride's camera |
 | Gamepad in the menus | D-pad or left stick moves the ring, A selects, B goes back, LB / RB change steps, Y opens the Workshop, Start rides (or resumes). Workshop: right stick looks round, LT / RT zoom. Ride over: B Menu, Start Ride again. It rumbles for bonks, landings, knocks, rut kicks, the pushback beep and buzz, a speed wobble, falls (harder the more health they cost) and the ambulance. Arrow keys, Enter and Backspace move round the menus too |
 
 **The title screen** goes in four steps (tabs at the top jump to any of them; Back and Next walk

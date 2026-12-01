@@ -47,13 +47,13 @@ Elsewhere in `docs/`: `rules.md` and `gotchas.md` (long versions of the rules be
 ## Quick facts
 
 - Run: `npm run dev` (:5173; `bash tools/wt-setup.sh` in a worktree) · test: `node tools/testsum.mjs [pattern]` · ship: `publish` skill, `node tools/ship.mjs`.
-- Where things are: `tools/where.mjs <kind>` (trail features), `src/world/land.js` (the world), `src/rider/physics.js` (the board, sign conventions in its header), `src/main.js` (loop, `window.__tf`).
+- Where: `tools/where.mjs <kind>` (trail features), `src/world/land.js` (the world), `src/rider/physics.js` (the board; sign conventions in its header), `src/main.js` (loop, `window.__tf`).
 - Screenshots only with `?frames=3`, `tools/shot.cjs` / `shotset.cjs`; no GPU here: frame rate, sound, touch, gamepad are unverifiable (say so).
 - The rules that bite most: one world function (`land.js`); headless core; pickers never sample
   the ground; the riding surface never steps; check every instance, not the first; think about
   load order before any download (Rules, Gotchas below; `docs/rules.md`).
 - Sticks: left up/down = speed, right left/right = steer, nothing else. Camera third person only. Speeds: beep 22 mph, buzz 25, nosedive 30 (32 down, 28 up).
-- Push to `main` as well as the working branch (fast-forward only) and give a try-it link after every user-visible change.
+- Push to `main` and the working branch (fast-forward only); a try-it link after every user-visible change.
 
 ## Working with subagents
 
@@ -89,12 +89,10 @@ sessions; `check-edit.sh` syntax-checks edited JS and runs `npm test` after edit
 
 ## How the owner works
 
-- **Give a try-it link after every user-visible change**, with a short list of what
-  changed. Use the `publish` skill. Don't batch several changes into one link.
+- **Give a try-it link after every user-visible change** with a short list of what changed (`publish` skill). Don't batch changes into one link.
 - **Push every change to `main` as well as the working branch**, so Pages matches the artifact. Fast-forward only.
 - The owner plays the build and reports by feel ("controls are opposite", "the fall is
-  lame"). Treat those as bug reports about behaviour, reproduce with a test or a
-  screenshot, then fix.
+  lame"): bug reports about behaviour; reproduce with a test or screenshot, then fix.
 - Decisions already made, don't revisit without being asked:
   - Camera is third person only.
   - Board is tuned to a Onewheel **GT-S**, with the owner's own speed numbers (2026-11-29: "Pushback
@@ -125,7 +123,7 @@ sessions; `check-edit.sh` syntax-checks edited JS and runs `npm test` after edit
   - Sticks (gamepad AND the two on-screen touch sticks, one mapping in
     `Input._sticks()`): left stick up/down = speed, right stick left/right = steer,
     and **nothing else**. Sticks moving the camera was tried and rejected ("nuts").
-    Pinned by `tests/input.test.mjs`. Jump is Space, gamepad A or RB, and an on-screen
+    Pinned by `tests/input.test.mjs`. Jump is Space, gamepad A, RB or the right trigger ("make right trigger be jump"), and an on-screen
     button on touch screens (right edge, centred a little below mid-screen: the owner
     asked for it there). Stick steering is curved (`STEER_EXPO`) because the linear
     stick was "a tad too sensitive".
@@ -401,7 +399,7 @@ this instead of testing it. Change a sign only together with the tests in
 
 **Presets need a reload** (`quality.js` sizes buffers and shader text at boot).
 
-**Game time vs wall time**: `update()`'s `simDt`, `tick()` / `present()`, `__tf.run()` (`docs/rules.md`).
+**Game time vs wall time**: `simDt`, `tick()` / `present()` (`docs/rules.md`).
 
 ## Features
 

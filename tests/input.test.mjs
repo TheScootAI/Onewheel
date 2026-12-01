@@ -236,6 +236,26 @@ test('a stick resting off centre (drift up to 0.12 both ways) does nothing; the 
   input.poll();
 });
 
+test('the right trigger is jump (the owner: "make right trigger be jump"), the left is nothing', () => {
+  const { input } = makeInput();
+  pads = [full()];
+  input.poll(); // (a button already held when a pad arrives is no press: pad idle first)
+  const p = full();
+  p.buttons[7].value = 1;
+  p.buttons[7].pressed = true;
+  pads = [p];
+  input.poll();
+  assert.equal(input.jump, true, 'R2 held: jump');
+  const q = full();
+  q.buttons[6].value = 1;
+  q.buttons[6].pressed = true;
+  pads = [q];
+  input.poll();
+  assert.equal(input.jump, false, 'L2: not jump');
+  pads = [];
+  input.poll();
+});
+
 test('the triggers are not speed: R2 or L2 held all the way down leave the throttle at 0 (the owner)', () => {
   const { input } = makeInput();
   for (const j of [6, 7]) {

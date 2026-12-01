@@ -263,7 +263,7 @@ export class Input {
       const lt = trig(6);
       const rt = trig(7);
       const pressed = (j) => !!(gp.buttons[j] && gp.buttons[j].pressed);
-      jump = jump || pressed(0) || pressed(5); // A (cross) or the right bumper
+      jump = jump || pressed(0) || pressed(5) || rt > 0.35; // A (cross), the right bumper or the right trigger (the owner: "make right trigger be jump")
       BUTTONS.forEach((name, j) => {
         const p = pressed(j);
         if (p && !this.padPrev[j]) this.actions.push('pad:' + name);
