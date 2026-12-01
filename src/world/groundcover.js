@@ -256,7 +256,7 @@ function cardMaterial(map, { alphaTest, sway, range }) {
       .replace('#include <map_fragment>', `#include <map_fragment>\n  diffuseColor.rgb *= mix(0.5, 1.0, smoothstep(0.0, 0.6, vOwH));`);
     patchLeafLighting(shader);
   };
-  mat.defines = { OW_RANKED: '' };
+  mat.defines = { OW_RANKED: '', OW_FOLIAGE_SHADOW: '' }; // (one shadow tap: env.js)
   mat.customProgramCacheKey = () => 'ow-card2-' + sway;
   return mat;
 }
@@ -287,7 +287,7 @@ function propMaterial({ col, nrm }, range, plant) {
     if (plant) patchLeafLighting(shader);
     else shader.fragmentShader = shader.fragmentShader.replace('#include <roughnessmap_fragment>', `float roughnessFactor = roughness * texture2D( normalMap, vNormalMapUv ).b;`);
   };
-  if (plant) mat.defines = { OW_RANKED: '' };
+  if (plant) mat.defines = { OW_RANKED: '', OW_FOLIAGE_SHADOW: '' }; // (one shadow tap: env.js)
   mat.customProgramCacheKey = () => (plant ? 'ow-prop-plant2' : 'ow-prop-solid');
   return mat;
 }
