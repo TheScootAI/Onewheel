@@ -345,7 +345,8 @@ export class Buddy {
       // ... nor on a long bridge's deck: a friend ahead keeps ahead, one behind stays behind
       const deck = deckHold(_b.s) + deckHold(trailAhead(_b.s, -gap)) > 0;
       if (deck && gap > 0 && gap < BRUSH_AHEAD && pv > want) want = pv + 0.5;
-      if (deck && this.state === 'follow' && gap > -this.follow - 1) want = Math.min(want, pv * 0.97);
+      if (deck && (this.state === 'follow' || this.state === 'chase') && gap > -this.follow - 1) want = Math.min(want, pv * 0.97); // (a chase waits for the far end)
+      // (and nobody falls on it or just before it: deckHold, below)
       // ... nor in a boulder garden's slalom (slowplan.js): single file through the corridor
       const bz = slowZone(_b.s, 10);
       if (bz && bz.kind === 'boulders' && gap > 0 && gap < BRUSH_AHEAD && pv > want) want = pv + 0.5;
@@ -400,7 +401,7 @@ export class Buddy {
       this.nextFall -= dt;
       if (this.nextFall <= 0) {
         this.nextFall = this._fallIn();
-        if (waterAt(sim.x, sim.z) > 8 && !slowZone(_b.s, 30)) sim.crash(this.rng() < 0.5 ? 'nosedive' : 'rock'); // (not in a boulder garden or a split: a fall there is not for a friend)
+        if (waterAt(sim.x, sim.z) > 8 && !slowZone(_b.s, 30) && !deckHold(_b.s)) sim.crash(this.rng() < 0.5 ? 'nosedive' : 'rock'); // (not in a boulder garden or a split: a fall there is not for a friend)
       }
     }
   }

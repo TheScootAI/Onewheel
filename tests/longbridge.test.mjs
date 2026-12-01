@@ -222,3 +222,64 @@ test('Start at: "Long bridge" starts 80 m of trail before the deck', () => {
   assert.ok(lead > 60 && lead < 100, `starts ${lead.toFixed(0)} m before it`);
   assert.ok(Math.abs(trailHeight(st.s) - surfaceHeight(trailX(st.s), st.s)) < 0.2, 'on the tread');
 });
+
+test('drifting off the edge at a shallow angle, at 5, 9 and 12 m/s either way, is the river too: no hard landing, no throw', () => {
+  for (const b of bridges.slice(0, 3)) {
+    for (const v of [5, 9, 12]) {
+      for (const steer of [0.02, -0.02, 0.05, -0.05]) {
+        const sim = new BoardSim([], b.sA + 20);
+        sim.v = v;
+        let worst = 0;
+        sim.onLand = (impact) => (worst = Math.max(worst, impact));
+        for (let t = 0; t < 25 && !sim.crashed; t += DT) sim.step(DT, { thr: cruise(v)(sim), steer: t < 1 ? autopilotSteer(sim) : steer });
+        assert.equal(sim.crashCause, 'water', `${name(b)} at ${v} m/s, steer ${steer}`);
+        assert.ok(worst < 1, `${name(b)} at ${v} m/s, steer ${steer}: landed at ${worst.toFixed(1)}`);
+        const y = sim.y;
+        for (let u = 0; u < 5; u += DT) sim.step(DT, { thr: 0, steer: 0 });
+        assert.ok(sim.y <= y + 0.05, `${name(b)} at ${v} m/s, steer ${steer}: the board rose ${(sim.y - y).toFixed(1)} m after going in`);
+      }
+    }
+  }
+});
+
+test('a friend who fell just before it chases across behind the player, never alongside, and nobody falls on the deck', () => {
+  for (const b of bridges.slice(0, 2)) {
+    const w = world({ start: trailAhead(b.sA, -200), friends: 2, every: [1e9, 1e9] });
+    const fell = [];
+    for (const [i, f] of w.buddies.entries()) {
+      const was = f.sim.onCrash;
+      f.sim.onCrash = (c, v) => {
+        fell.push({ i, s: f.sim.z, c });
+        if (was) was(c, v);
+      };
+    }
+    let dropped = false;
+    let worst = 0;
+    const on = [0, 0];
+    let chasing = 0;
+    for (let i = 0; i < 300 && w.player.z < b.sB + 60; i++) {
+      w.run(0.5, 7, () => {
+        for (const [k, f] of w.buddies.entries()) {
+          const nt = nearestTrail(f.sim.x, f.sim.z, {});
+          const deck = nt.s > b.sA - 8 && nt.s < b.sB + 8;
+          f.nextFall = deck ? Math.min(f.nextFall, 0.2) : Infinity; // (on the deck they would come off at once, if a friend could fall there)
+          if (nt.s > b.sA && nt.s < b.sB && !f.sim.crashed) {
+            worst = Math.max(worst, Math.abs(nt.d));
+            on[k]++;
+            if (f.state === 'chase') chasing++;
+          }
+        }
+      });
+      if (!dropped && w.buddies[0].sim.z > b.sA - 100) {
+        dropped = true;
+        w.buddies[0].sim.crash('rock'); // (it gets up to chase: mustChase) ...
+        w.buddies[0].down = 8; // (... down long enough for the player to pass and get well ahead: it catches them up on the deck)
+      }
+    }
+    assert.ok(w.player.z >= b.sB + 60, `${name(b)}: the player never got across`);
+    assert.ok(on[0] > 0 && on[1] > 0, `${name(b)}: a friend never rode the deck (${on})`);
+    assert.ok(chasing > 0, `${name(b)}: nobody was chasing on the deck: the test saw nothing`);
+    for (const f of fell) assert.ok(f.s < b.sA - 8 || f.s > b.sB + 8, `${name(b)}: friend ${f.i} came off (${f.c}) at s ${f.s.toFixed(0)}, on the deck`);
+    assert.ok(worst < BRIDGE_HALF_WIDTH - 0.3, `${name(b)}: a friend ${worst.toFixed(2)} m off the centre line on the deck`);
+  }
+});
