@@ -4,7 +4,7 @@
 //   node tools/where.mjs <kind> [--from Z0] [--to Z1] [--n N] [--fields s,x,h] [--json]
 //   node tools/where.mjs kinds          (what <kind> can be)
 // Range is in z (= the trail parameter s), default 0 to 31200 (the "first 31 km" of the docs).
-// <kind> is a short name below, or the name of any export of land.js / skillplan.js / brushplan.js / slowplan.js / bermjumps.js / burnplan.js taking (s0, s1),
+// <kind> is a short name below, or the name of any export of land.js / skillplan.js / brushplan.js / slowplan.js / bermjumps.js / burnplan.js / vistaplan.js taking (s0, s1),
 // e.g. trailLongSteeps once it exists. Rows print only their plain number / string fields.
 import * as L from '../src/world/land.js';
 import * as S from '../src/world/skillplan.js';
@@ -12,6 +12,7 @@ import * as B from '../src/world/brushplan.js';
 import * as W from '../src/world/slowplan.js';
 import * as J from '../src/world/bermjumps.js';
 import * as U from '../src/world/burnplan.js';
+import * as V from '../src/world/vistaplan.js';
 
 const KINDS = {
   steep: [L, 'trailSteepDrops', 's'],
@@ -41,11 +42,12 @@ const KINDS = {
   slowsign: [L, 'trailSlowSigns', 's'],
   bermjump: [J, 'trailBermJumps', 'lip'],
   burn: [U, 'trailBurns', 'a'],
+  vista: [V, 'trailVistas', 's'],
 };
 
 function resolve(kind) {
   if (KINDS[kind]) return KINDS[kind];
-  for (const mod of [L, S, B, W, J, U]) if (typeof mod[kind] === 'function') return [mod, kind, 's'];
+  for (const mod of [L, S, B, W, J, U, V]) if (typeof mod[kind] === 'function') return [mod, kind, 's'];
   return null;
 }
 

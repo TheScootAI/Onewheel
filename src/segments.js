@@ -12,6 +12,7 @@
 import { PLACE_PERIOD, getCourse, slotType, trailGrandHills, trailLength, trailLongBridges, trailLongSteeps, trailPlaces, trailRutSections } from './world/land.js';
 import { trailBoulders, trailSplits } from './world/slowplan.js';
 import { trailBurns } from './world/burnplan.js';
+import { trailVistas } from './world/vistaplan.js';
 
 /** localStorage key of the records: { v: 1, segs: { key: { label, kind, s, len, best, last, runs } } } (seconds, metres). */
 export const STORE_KEY = 'tf-segment-bests';
@@ -56,6 +57,7 @@ export const FEATURES = [
   { kind: 'split', label: 'Trail split', list: trailSplits, ahead: 200, span: (z) => [z.a, z.b] },
   { kind: 'bridge', label: 'Long bridge', list: trailLongBridges, ahead: 200, span: (b) => [b.a, b.b] },
   { kind: 'burn', label: 'Burnt forest', list: trailBurns, ahead: 300, span: (z) => [z.a, z.b] }, // (listed by its middle, about 180 m past a)
+  { kind: 'vista', label: 'Vista', list: trailVistas, ahead: 100, span: (v) => [v.s, v.foot] }, // (the way down from the lookout to the mountain's foot, with the view)
   // (the Sidewinder from its top, not its head: the Sidewinder ride starts at the head, and its run must count)
   { kind: 'sidewinder', label: 'Sidewinder', list: (s0, s1) => trailPlaces(s0, s1).filter((p) => p.type === 'sidewinder'), ahead: 500, span: (p) => [p.top, p.bottom] },
 ];

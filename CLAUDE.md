@@ -32,6 +32,7 @@ Read this file, then ONLY the docs for the job in hand (`docs/features/`):
 | skills features / trail traffic / wildlife | `skills.md` / `traffic.md` / `wildlife.md` |
 | brush runs (`brushplan.js`) / long bridges | `brush.md` / `long-bridges.md` |
 | burnt forest / meadow flower cards (`meadowcards.js`) | `burnt-forest.md` / `valley-cards.md` |
+| vistas, how far the trail is seen | `vista.md` |
 | boulder gardens, trail splits, fords (`slowplan.js`) | `slowareas.md` |
 | friends (`buddy.js`) / voices and chatter | `friends.md` / `voices.md` (then `docs/voices.md`, `voices` skill) |
 | day and sunset / the Workshop, board colours | `time-of-day.md` / `workshop.md` |
@@ -151,10 +152,7 @@ sessions; `check-edit.sh` syntax-checks edited JS and runs `npm test` after edit
   and the pause menu's FPS button is how they can report real frame rates (the readout always starts off, by the owner's request): ask for the readout
   (`60 fps  low  844x390  1.06M tris  155 calls`) when performance comes up.
 - **Sound has to be heard on the phone's own speaker** ("I am not hearing sound"). Three things
-  stood in the way, none checkable here; keep all three (`audio.js` header, `docs/features/sound.md`):
-  sound starts only inside a tap (`sound.unlock()` on every gesture, iOS parks it when hidden); the
-  ring/silent switch needs `navigator.audioSession.type = 'playback'` (or a silent looping `<audio>`);
-  and the mix was far too quiet (-28 dBFS riding, -47 standing still): `LEVEL` in `audio.js`. The
+  stood in the way, none checkable here; keep all three (a tap, the silent switch, `LEVEL`: `docs/features/sound.md`). The
   owner then said "the voices need to be louder": `VOICE_RMS` 0.11 / `VOICE_PEAK` 0.41, and the riding bed
   ducks to `DUCK` 0.4 under a spoken line. Later: "sound is not working from the start, i have to go in and adjust the sound to get it to work" (a controller ride start is no gesture: `sound.start()` on the first tap anywhere). Then "the sound is gone until i touch the screen again": pause only mutes. **There is no sound on / off
   control** (removed at the owner's request, 2026-11-29: no Sound button or M key, an old `tf-mute` ignored).
@@ -196,29 +194,29 @@ src/
   quality.js         detail presets; everything expensive scales from these
   input.js           keys, mouse, touch sticks, gamepad: one stick mapping (Input._sticks)
   controls.js        Redwood (Easy) mode: the throttle that holds a picked speed (no three.js; tested)
-  padnav.js          menus by controller: which pad, which way, spatial focus, button actions and names (no DOM; tested)
+  padnav.js          menus by controller: pad, direction, spatial focus, actions (no DOM; tested)
   padui.js           the focus ring and the button hints on the menus (DOM side of padnav.js)
-  rumble.js          haptics: the effect table and mixer for gamepad rumble and phone vibration (no DOM; tested)
-  ambulance.js       the ambulance: state machine, route, medics, Ride over numbers (no three.js; tested)
-  health.js          health per ride: each fall's damage by speed and cause, slow healing, the knockout (no three.js; tested)
+  rumble.js          haptics: effect table and mixer for rumble and vibration (no DOM; tested)
+  ambulance.js       the ambulance: state machine, route, medics (no three.js; tested)
+  health.js          health per ride: damage by speed and cause, healing, knockout (no three.js; tested)
   rideover.js        the Ride over screen (index.html #rideOver): stats, Ride again, Menu
-  menuflow.js        the title screen's steps: order, Back / Next, friends, where it opens (no DOM; tested)
-  checkpoints.js     Start at: each feature kind's n-th checkpoint, from the pickers (no three.js; tested)
-  segments.js        segment timing: the timed stretches, the player's timer, bests (no three.js; tested)
+  menuflow.js        the title screen's steps: order, Back / Next, where it opens (no DOM; tested)
+  checkpoints.js     Start at: each feature kind's n-th checkpoint (no three.js; tested)
+  segments.js        segment timing: stretches, timer, bests (no three.js; tested)
   times.js           the Times screen (index.html #times): best and last per segment
-  riderload.js       rider switching: prefetch order, last pick wins, builds kept (no DOM; tested)
+  riderload.js       rider switching: prefetch order, last pick wins (no DOM; tested)
   camera.js          chase camera (third person only), calm in a wipe-out
   hud.js             speed, battery, distance, TOP / BEST, toasts, subtitles
   audio.js           all sound: synthesised mix, grit, planks, warnings, animals, passers-by; voice sprites
   post.js            light shafts, bloom, grade (MSAA scene target only)
   chatter.js         who says what: friends' comments and everyone's noises (no three.js; tested)
   course.js          which ride: the endless trail, or the Sidewinder downhill first (tf-course; land.js setCourse)
-  timeofday.js       day or sunset: the light presets (TIME_PRESETS) and the remembered pick (tf-time); read once at boot by env.js (no three.js; tested)
-  boardstyle.js      the Workshop's colour choices: palette, defaults, saved JSON, rail / bumper colours (no three.js; tested)
-  workshop.js        the Workshop screen: its own scene (bench, pegboard, lamp, the board at rest) and the colour panel
+  timeofday.js       day or sunset: light presets and the remembered pick (tf-time) (no three.js; tested)
+  boardstyle.js      the Workshop's colour choices: palette, defaults, saved JSON (no three.js; tested)
+  workshop.js        the Workshop screen: its own scene and the colour panel
   downloads.js       watches three's default loading manager: file counter, failed URLs
   adapt.js           load shedding when the GPU cannot hold the preset (no three.js; tested)
-  speedblur.js       speed edge blur strength (no three.js; tested; shader in post.js)
+  speedblur.js       speed edge blur strength (no three.js; tested)
   util.js            math, seeded noise, CellCache, deepestOverlap (no three.js)
   world/
     land.js          THE world: trail curve, height field, biome fields, places, berms, pump tracks and their circuits, steeps, signs, landmarks. Pure functions.
@@ -238,11 +236,12 @@ src/
     brushplan.js     brush runs: where the trail runs between chest-high bushes, how deep in a wheel is (no three.js; tested)
     bermjumps.js     berm jumps: where, what shape (no three.js; tested)
     burnplan.js      burnt forest: where, how burnt (no three.js; tested)
+    vistaplan.js     vistas: where, how open (no three.js; tested)
     slowplan.js      slow areas: boulder gardens, trail splits, fords and their slabs: where, shape, lanes, what the wheel meets (no three.js; tested)
     skillplan.js     skills features (seesaw, skinny, drop, log, wave) and a split's beams: where, shape, what the wheel rides (no three.js; tested)
     skills.js        draws them: timber boxes and logs, a seesaw's plank tipped by skillplan's own function
     landmarks.js     TV tower, barn, power line, fire lookout, turbines, water tower (baked, own far fog)
-    fauna.js         wildlife logic: who lives in each 40 m of trail, and each animal's state machine (no three.js; tested)
+    fauna.js         wildlife logic: who lives in each 40 m, each animal's state machine (no three.js; tested)
     critters.js      the animals' models (lofted tubes, vertex colours, a few bones) and their poses
     wildlife.js      draws them: an instanced mesh per species, bones in a texture, view culling
     passersby.js     trail traffic: encounters, rangers' posts, lanes, passing, shouts (no three.js; tested)
@@ -271,7 +270,7 @@ tests/
   landmarks.test.mjs longsteep.test.mjs menuflow.test.mjs checkpoints.test.mjs mountain.test.mjs padnav.test.mjs passersby.test.mjs physics.test.mjs riderload.test.mjs rumble.test.mjs
   places.test.mjs segments.test.mjs ragdoll.test.mjs redwood.test.mjs ruts.test.mjs sidewinder-course.test.mjs sidewinder.test.mjs grandhill.test.mjs meadowcards.test.mjs
   signs.test.mjs skills.test.mjs slowareas.test.mjs longbridge.test.mjs speedblur.test.mjs steepdrop.test.mjs timeofday.test.mjs tools.test.mjs world.test.mjs
-  bermjump.test.mjs burn.test.mjs
+  bermjump.test.mjs burn.test.mjs vista.test.mjs
 tools/
   testsum.mjs                 the tests, a few lines out (failing files, names, first error)
   where.mjs                   count, spacing and first positions of a trail feature
@@ -279,7 +278,7 @@ tools/
   shot.cjs                    one headless screenshot (software GL)
   shotset.cjs                 many screenshots with one Vite + browser of its own
   soundlevel.cjs              loudness and peaks of the mix (dev server running)
-  cullcheck.cjs               culled instance buffers vs the screen
+  cullcheck.cjs               culled instance buffers vs screen
   gpucost.cjs cpuframe.cjs imgdiff.mjs  GPU cost proxies, CPU per frame, screenshot diffs (graphics-pass.md)
   ship.mjs                    test, build and list what to publish (publish skill)
   merge_branch.mjs            merge a helper's branch, test summary
@@ -296,7 +295,7 @@ tools/
   rider_rootbeer.mjs rider_bolt.mjs rider_ranger.mjs rider_pixie.mjs rider_howlau.mjs rootbeer_pads.py rider_howlau_blender.py
   voices.mjs                  every spoken line's script; builds the voice sprites and voices.json
   voice_add.mjs               new or redone lines for a speaker (voices skill)
-  voicelib.mjs                pure helpers for voice_add.mjs (tested)
+  voicelib.mjs                pure helpers for voice_add.mjs
   voices_align_el.mjs         cut a take by its aligned words
   voices_cut_gaps.mjs         cut a take on its silences (hoots)
   sidewinder_profile.mjs      what the Sierra Sidewinder GPX says
@@ -324,7 +323,7 @@ public/
 
 **Headless-testable core.** `util.js`, `controls.js`, `adapt.js`, `ambulance.js`, `health.js`, `world/land.js`, `world/fauna.js`, `world/passersby.js`, `rider/physics.js`, `rider/buddy.js`, `rider/idle.js`,
 `rider/dims.js`, `rider/ragdoll.js`, `world/lakeplan.js`, `world/sidewinder.js`, `world/skillplan.js`, `world/brushplan.js`, `world/slowplan.js`, `course.js`, `timeofday.js`, `boardstyle.js`, `menuflow.js`, `riderload.js`, `padnav.js`, `rumble.js`, `segments.js` and `chatter.js` must not import three.js or touch the DOM. The
-tests and the autopilot depend on that. So must `bermjumps.js`, `burnplan.js` and `meadowcards.js`.
+tests and the autopilot depend on that. So must `bermjumps.js`, `burnplan.js`, `meadowcards.js` and `vistaplan.js`.
 
 **One world function.** Physics, meshing and placement all sample `land.js`. Never give
 a mesh its own idea of the ground. The world is endless: no global arrays of objects,
@@ -548,6 +547,11 @@ Details: `docs/features/burnt-forest.md`.
 The flower cards show 28 meadow species baked from the Valley catalog's plants, 20 to 30% still the old daisies (the owner: "The new plants look great"; "and do what you want with the plants"). `tools/bake_valley_cards.mjs`, `meadowcards.js`, `groundcover.js`; `tests/meadowcards.test.mjs`.
 Must not break: one layer and draw call (`aTile`); species from the cell's own stream, never `rng`; no card over the tread; `?cards=old`.
 Details: `docs/features/valley-cards.md`.
+
+### Vistas
+(the owner, with a photo: "I want to make a spot like this.  Where you can see the trail curving way off into the distance.  Would we need a bit less trees and such to increase the draw distance this far?") Every third mountain's way down: no forest, less haze. `world/vistaplan.js`; `tests/vista.test.mjs`.
+Must not break: a look only (tested with and without); terrain's signed trail distance (`aLand.w`) keeps the far tread.
+Details: `docs/features/vista.md`.
 
 ## Publishing targets
 

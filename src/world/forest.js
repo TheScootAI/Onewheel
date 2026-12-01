@@ -10,6 +10,7 @@ import { skillDistance } from './skillplan.js';
 import { brushZone, brushStrength, inBrush, BRUSH_EDGE, BRUSH_WIDTH } from './brushplan.js';
 import { inSlow, rockDistance } from './slowplan.js';
 import { burnAt } from './burnplan.js';
+import { vistaTreesIn } from './vistaplan.js';
 import { hash2i, makeRng, clamp, smoothstep, CellCache, deepestOverlap, castsInto } from '../util.js';
 import { shared, COLORS, SUN_INTENSITY, HEMI_INTENSITY, shadowPlan } from './env.js';
 import { SWAY_GLSL, LEAF_LIGHT_GLSL, LOD_FADE_GLSL, UNPREMULTIPLY_GLSL } from './trees.js';
@@ -441,6 +442,12 @@ export class Forest {
     // a grand hill's handful of trees near its crest (land.js hillTreesIn: placed there, the hillside is otherwise bare)
     for (const tr of hillTreesIn(x0, z0, x0 + CELL, z0 + CELL)) {
       const name = tr.u < 0.45 ? 'pineA' : tr.u < 0.8 ? 'pineB' : 'oakA';
+      trees.push({ x: tr.x, y: groundHeight(tr.x, tr.z) - 0.12 * tr.scale, z: tr.z, rot: tr.u * 40, scale: tr.scale, pi: B[name], tint: 0.85 + 0.3 * tr.u, hue: tr.u });
+    }
+    // a vista's tall pines just uphill of the first leg down, framing the valley (vistaplan.js; kept off pads and signs like any tree)
+    for (const tr of vistaTreesIn(x0, z0, x0 + CELL, z0 + CELL)) {
+      if (landmarkDistance(tr.x, tr.z) < 6 || signDistance(tr.x, tr.z) < 2.5) continue;
+      const name = tr.u < 0.4 ? 'pineA' : 'pineB';
       trees.push({ x: tr.x, y: groundHeight(tr.x, tr.z) - 0.12 * tr.scale, z: tr.z, rot: tr.u * 40, scale: tr.scale, pi: B[name], tint: 0.85 + 0.3 * tr.u, hue: tr.u });
     }
 

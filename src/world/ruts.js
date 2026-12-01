@@ -18,6 +18,7 @@ import * as THREE from 'three';
 import { HILL_WORN, hillWeaveAt, hillWorn, biome, openness, rutHeight, surfaceHeight, trailDX, trailGrandHills, trailLongSteeps, trailRutSections, trailX } from './land.js';
 import { terrainVariant } from './terrain.js';
 import { burnAt } from './burnplan.js';
+import { vistaOpen } from './vistaplan.js';
 
 const BUILD = 650; // m of world z: build a long steep's strip when its lip comes this close ...
 const DROP = 800; // ... and drop it beyond this
@@ -52,8 +53,8 @@ function buildStrip(d, t0 = d.kind === 'long' ? T0 : -SEC, t1 = d.kind === 'long
   const rows = Math.round((t1 - t0) / ALONG_) + 1;
   const pos = new Float32Array(rows * cols * 3);
   const col = new Float32Array(rows * cols * 3);
-  const land = new Float32Array(rows * cols * 3);
-  const berm = new Float32Array(rows * cols * 3); // (no berm here; the third: how burnt, burnplan.js, as the terrain under it)
+  const land = new Float32Array(rows * cols * 4); // (the fourth: the same signed distance, terrain.js reads it as the trail's)
+  const berm = new Float32Array(rows * cols * 4); // (no berm here; the third: how burnt, burnplan.js, as the terrain under it; the fourth: a vista's valley, vistaplan.js)
   for (let j = 0; j < rows; j++) {
     const t = t0 + j * ALONG_;
     // the trail parameter t metres of trail from the lip (the start) (the record's arc-length table)
@@ -87,10 +88,12 @@ function buildStrip(d, t0 = d.kind === 'long' ? T0 : -SEC, t1 = d.kind === 'long
       col[k * 3] = c;
       col[k * 3 + 1] = c * (1 - 0.05 * g);
       col[k * 3 + 2] = c * (1 - 0.1 * g);
-      land[k * 3] = worn > 0 ? Math.sign(q + weave) * Math.max(0, Math.abs(q + weave) - worn) : q;
-      land[k * 3 + 1] = open;
-      land[k * 3 + 2] = bio;
-      berm[k * 3 + 2] = burnAt(x, z);
+      land[k * 4] = worn > 0 ? Math.sign(q + weave) * Math.max(0, Math.abs(q + weave) - worn) : q;
+      land[k * 4 + 1] = open;
+      land[k * 4 + 2] = bio;
+      land[k * 4 + 3] = land[k * 4];
+      berm[k * 4 + 2] = burnAt(x, z);
+      berm[k * 4 + 3] = 1 - vistaOpen(x, z);
     }
   }
   const idx = new Uint32Array((rows - 1) * (cols - 1) * 6);
@@ -112,8 +115,8 @@ function buildStrip(d, t0 = d.kind === 'long' ? T0 : -SEC, t1 = d.kind === 'long
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  geo.setAttribute('aLand', new THREE.BufferAttribute(land, 3));
-  geo.setAttribute('aBerm', new THREE.BufferAttribute(berm, 3));
+  geo.setAttribute('aLand', new THREE.BufferAttribute(land, 4));
+  geo.setAttribute('aBerm', new THREE.BufferAttribute(berm, 4));
   geo.setIndex(new THREE.BufferAttribute(idx, 1));
   geo.computeVertexNormals();
   // (the winding is the terrain's: a, c, b with rows running along +s; make sure the normals point up)

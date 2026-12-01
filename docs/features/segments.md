@@ -30,6 +30,7 @@ pieces), never b - a. Two kinds:
 | Long bridge | `trailLongBridges` | about the deck, `a..b` | 198 to 238 m | 2 |
 | Sidewinder | `trailPlaces` (type sidewinder) | its `top` to its `bottom` | about 1403 to 1424 m | 3 |
 | Burnt forest | `trailBurns` | whole, `a..b` | 400 m | 5 |
+| Vista | `trailVistas` (vistaplan.js) | the lookout `s` to the mountain's `foot` | 475 to 547 m | 3 |
 
   Features are named by the kilometre of map (z) they start at: "Ruts · km 5.4", "Trail split · km 8.1";
   a Sidewinder by its slot's ordinal ("Sidewinder 1"). Key `<kind>@<round(a)>`. Ordinals for features

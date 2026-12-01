@@ -7,6 +7,7 @@ import { SW_HALF, SW_CORE, SW_A, SW_P, SW_ZIG, SW_LINE, SW_DROP, sidewinderProfi
 import { skillSurface, skillDeckAt } from './skillplan.js'; // (a cycle: that file reads this one, at call time only)
 import { brushHold, trailBrush } from './brushplan.js'; // (likewise: a brush run keeps the tread to itself, see ordinary)
 import { jumpGround, jumpDirtDistance, jumpHold, JUMP_REACH } from './bermjumps.js'; // (likewise: a boulder at the end of a berm, on its outside)
+import { vistaOpen } from './vistaplan.js'; // (likewise: a vista's open valley, for treeDensity only)
 import { slowHold, slowCore, splitShape, fordOf, fordNear, slowZone, trailFords, trailBoulders, trailSplits, FORD_LOW, FORD_DEEP, FORD_BANK, FORD_WIDE, TREAD, SLOW_SIGN_LEAD, SLOW_LEAD } from './slowplan.js'; // (likewise: a boulder garden or a split, and a stream's ford)
 
 const SEED = 20261;
@@ -56,7 +57,7 @@ function wanderDX(z) {
 // uses, and climbs by exactly GRADE per metre of TRAIL (not of z), so the tread lies on the
 // hillside at one steady grade - gentle benches along the rows of hairpins, steep faces
 // between them. See CLAUDE.md, "Mountains", before changing a number here.
-const MTN_HALF = 250; // m either side of s0 that the mountain shapes anything (inside its slot: see PLACE_PERIOD)
+export const MTN_HALF = 250; // m either side of s0 that the mountain shapes anything (inside its slot: see PLACE_PERIOD)
 const MTN_CORE = 195; // the face is built within this; the ring beyond it is the foot, easing back to the lie of the land
 const MTN_TOP = 35; // half length of the level crest
 const MTN_A = 95; // half width of the zigzag
@@ -89,6 +90,8 @@ const easeD = (a, b, r) => {
 };
 // The wander in two parts: its long swings, and the short wiggles on top of them.
 const sweepX = (z) => TA[0] * Math.sin(z * TK[0] + TP[0]) + TA[1] * Math.sin(z * TK[1] + TP[1]);
+/** The line the trail swings about at z: the wander's two long sine terms (a mountain's zigzag swings about it, near enough). vistaplan.js. */
+export const sweepLine = sweepX;
 const sweepDX = (z) => TA[0] * TK[0] * Math.cos(z * TK[0] + TP[0]) + TA[1] * TK[1] * Math.cos(z * TK[1] + TP[1]);
 const wiggleX = (z) => TA[2] * Math.sin(z * TK[2] + TP[2]) + TA[3] * Math.sin(z * TK[3] + TP[3]);
 const wiggleDX = (z) => TA[2] * TK[2] * Math.cos(z * TK[2] + TP[2]) + TA[3] * TK[3] * Math.cos(z * TK[3] + TP[3]);
@@ -2851,7 +2854,7 @@ export function hillView(x, z) {
 }
 /** 0..1 how bare a grand hill leaves (x, z): 1 on its open hillside (forest.js: no saplings there and few bushes; trees by treeDensity). */
 export function hillBare(x, z) {
-  return 1 - hillOpen(x, z);
+  return 1 - hillOpen(x, z) * vistaOpen(x, z); // (and a vista's open valley: vistaplan.js)
 }
 /** How deep a hill's ruts are, t m of trail from the lip (0..1): where the line is straight, `rut0` to `rut1`. */
 function hillRutStrength(d, t) {
@@ -4035,7 +4038,7 @@ export function granite(x, z) {
 }
 /** 0..1 tree density; low values are sunny clearings / meadows. */
 export function treeDensity(x, z) {
-  const open = landmarkOpen(x, z) * pumpOpen(x, z) * longOpen(x, z) * hillOpen(x, z); // a landmark's yard, a power line's cut, a pump track's clearing, a long steep's gully, a grand hill's open hillside
+  const open = landmarkOpen(x, z) * pumpOpen(x, z) * longOpen(x, z) * hillOpen(x, z) * vistaOpen(x, z); // a landmark's yard, a power line's cut, a pump track's clearing, a long steep's gully, a grand hill's open hillside, a vista's valley (vistaplan.js)
   return open > 0 ? placeDensity(x, z) * open : 0;
 }
 function placeDensity(x, z) {

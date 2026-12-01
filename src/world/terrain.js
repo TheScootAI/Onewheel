@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { groundHeight, biome, openness, TRAIL_HALF_WIDTH } from './land.js';
 import { makeNoiseTexture, DAPPLE_DEEPEN, LOW_SUN } from './env.js';
 import { burnAt } from './burnplan.js';
+import { vistaOpen } from './vistaplan.js';
 
 const N = 32; // segments per tile side
 const ROOT = 256;
@@ -21,6 +22,7 @@ function buildTileGeometry(x0, z0, size) {
   const G = N + 3; // height grid includes one extra ring for normals
   const heights = new Float32Array(G * G);
   const trail = new Float32Array(G * G);
+  const signed = new Float32Array(G * G); // the same, signed across the trail where it is the trail's own (below)
   const bermQ = new Float32Array(G * G); // where across a berm (land.js groundHeight: out.q, out.b)
   const bermH = new Float32Array(G * G);
   for (let j = 0; j < G; j++) {
@@ -28,6 +30,10 @@ function buildTileGeometry(x0, z0, size) {
       groundHeight(x0 + (i - 1) * cell, z0 + (j - 1) * cell, _sample);
       heights[j * G + i] = _sample.h;
       trail[j * G + i] = _sample.t; // (how far from the tread: a split's two paths are two ribbons, land.js groundHeight out.t)
+      // Signed where |d| is the distance from the tread (the plain trail: not a split's paths or a circuit's), so a far tile's
+      // vertices 4 or 8 m apart either side of the tread interpolate through zero on it and the ribbon survives (unsigned, two
+      // vertices 4 m either side read 4 m from it all the way across: the trail was gone past about 100 m). docs/features/vista.md
+      signed[j * G + i] = Math.abs(Math.abs(_sample.d) - _sample.t) < 1e-4 ? _sample.d : _sample.t;
       bermQ[j * G + i] = _sample.q;
       bermH[j * G + i] = _sample.b;
     }
@@ -36,8 +42,8 @@ function buildTileGeometry(x0, z0, size) {
   const V = N + 3;
   const pos = new Float32Array(V * V * 3);
   const nor = new Float32Array(V * V * 3);
-  const land = new Float32Array(V * V * 3);
-  const berm = new Float32Array(V * V * 3); // berm q, berm h, how burnt (burnplan.js)
+  const land = new Float32Array(V * V * 4);
+  const berm = new Float32Array(V * V * 4); // berm q, berm h, how burnt (burnplan.js), how much a vista's open valley (vistaplan.js)
   const skirt = size * 0.03 + 0.4;
   let minY = Infinity;
   let maxY = -Infinity;
@@ -63,19 +69,21 @@ function buildTileGeometry(x0, z0, size) {
       nor[k * 3] = -hx * inv;
       nor[k * 3 + 1] = 2 * cell * inv;
       nor[k * 3 + 2] = -hz * inv;
-      land[k * 3] = trail[gj * G + gi];
-      land[k * 3 + 1] = openness(wx, wz);
-      land[k * 3 + 2] = biome(wx, wz);
-      berm[k * 3] = bermQ[gj * G + gi];
-      berm[k * 3 + 1] = bermH[gj * G + gi];
-      berm[k * 3 + 2] = burnAt(wx, wz);
+      land[k * 4] = trail[gj * G + gi];
+      land[k * 4 + 1] = openness(wx, wz);
+      land[k * 4 + 2] = biome(wx, wz);
+      land[k * 4 + 3] = signed[gj * G + gi];
+      berm[k * 4] = bermQ[gj * G + gi];
+      berm[k * 4 + 1] = bermH[gj * G + gi];
+      berm[k * 4 + 2] = burnAt(wx, wz);
+      berm[k * 4 + 3] = 1 - vistaOpen(wx, wz);
     }
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
-  geo.setAttribute('aLand', new THREE.BufferAttribute(land, 3));
-  geo.setAttribute('aBerm', new THREE.BufferAttribute(berm, 3));
+  geo.setAttribute('aLand', new THREE.BufferAttribute(land, 4));
+  geo.setAttribute('aBerm', new THREE.BufferAttribute(berm, 4));
   // the CPU copies are only needed for the upload
   for (const a of Object.values(geo.attributes)) a.onUpload(freeArray);
   geo.setIndex(sharedIndex());
@@ -151,7 +159,7 @@ export function makeTerrainMaterial(textures, renderer, quality) {
       shader.uniforms[`tNrm${i}`] = { value: textures[layer.name].nrm };
     });
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', `#include <common>\nattribute vec3 aLand;\nattribute vec3 aBerm;\nvarying vec3 vLand;\nvarying vec3 vBerm;\nvarying vec3 vOwN;`)
+      .replace('#include <common>', `#include <common>\nattribute vec4 aLand;\nattribute vec4 aBerm;\nvarying vec4 vLand;\nvarying vec4 vBerm;\nvarying vec3 vOwN;`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>\nvLand = aLand;\nvBerm = aBerm;\nvOwN = normal;`);
 
     const layers = GROUND_LAYERS.map((l, i) => ({ i, uv: `uv${i}`, scale: (1 / l.tile).toFixed(5) }));
@@ -163,8 +171,8 @@ export function makeTerrainMaterial(textures, renderer, quality) {
         /* glsl */ `#include <common>
 uniform sampler2D tNoise;
 ${layers.map((l) => `uniform sampler2D tCol${l.i};\nuniform sampler2D tNrm${l.i};`).join('\n')}
-varying vec3 vLand;
-varying vec3 vBerm; // x, y: a berm (below); z: how burnt the land is (world/burnplan.js; ruts.js too)
+varying vec4 vLand; // x: how far from the tread; y: openness; z: biome; w: x signed across the plain trail
+varying vec4 vBerm; // x, y: a berm (below); z: how burnt the land is (world/burnplan.js; ruts.js too); w: a vista's open valley (vistaplan.js)
 varying vec3 vOwN;
 vec3 owGroundN;
 float owGroundRough;
@@ -189,9 +197,15 @@ vec4 owHeightBlend(vec4 w, vec4 h) {
     ${layers.map((l) => `vec2 uv${l.i} = wxz * ${l.scale};`).join('\n    ')}
 
     // --- where each layer belongs: x = trail distance, y = openness, z = biome
-    float td = abs(vLand.x);
+    // (w, signed, crosses zero on the tread between vertices far apart; where the nearest point on the trail jumps, on the
+    // inside of a bend or between a mountain's legs, it crosses zero too, but there x, unsigned, stays 6 m and more: x wins)
+    float td = mix(abs(vLand.w), abs(vLand.x), smoothstep(4.5, 6.5, abs(vLand.x)));
     // the tread must read at a glance from a low camera: a fairly clean edge ...
     float edge = ${TRAIL_HALF_WIDTH.toFixed(2)} + (nzS.r - 0.5) * 0.26 + (nzM.g - 0.5) * 0.2;
+    // a vista's valley (world/vistaplan.js): far off, the tread's worn verge reads as part of it, so it holds its width in pixels
+    // a little longer (1.6 m is 2 px at 300 m on the phone held sideways); nothing changes within 150 m
+    float owVista = vBerm.w;
+    if (owVista > 0.0) edge += owVista * 0.9 * smoothstep(150.0, 450.0, distance(vWPos, cameraPosition));
     float tread = 1.0 - smoothstep(edge - 0.16, edge + 0.2, td);
     // a berm (x: 0..1 up its wall, 1..2 down its back; y: its height here) is packed dirt
     // like the tread, a shade darker, with a pale worn lip along its crest
@@ -253,6 +267,13 @@ vec4 owHeightBlend(vec4 w, vec4 h) {
       col = mix(col, mix(owChar, vec3(owG) * vec3(0.62, 0.6, 0.58) + 0.015, owAsh * 0.45), owBurn);
     }
     col *= 1.0 + 0.12 * vBerm.z * tread; // (and the tread a shade paler there, so it holds out against the char at a low sun too)
+    // a vista's valley: greener meadow grass and an evener sward (off the tread), so the pale tread winding through it reads from far up
+    owNoCanopy = owVista; // (and no canopy dapple on it beyond the shadow map: there are no trees to cast it; env.js)
+    if (owVista > 0.0) {
+      float owSward = owVista * b.z * (1.0 - tread);
+      col = mix(col, col * vec3(0.8, 1.05, 0.62) * (1.06 - 0.24 * nzL.g), owSward * 0.85);
+      col *= 1.0 + 0.14 * owVista * tread;
+    }
     diffuseColor.rgb *= col;
 
     vec3 nb = n0.xyz * b.x + n1.xyz * b.y + n2.xyz * b.z + n3.xyz * b.w;
@@ -267,7 +288,7 @@ vec4 owHeightBlend(vec4 w, vec4 h) {
       .replace('#include <normal_fragment_maps>', `normal = normalize(mat3(viewMatrix) * owGroundN);`);
   };
   if (quality.parallax) mat.defines = { ...mat.defines, OW_PARALLAX: '' };
-  mat.customProgramCacheKey = () => 'ow-terrain4' + (quality.parallax ? '-p' : '');
+  mat.customProgramCacheKey = () => 'ow-terrain5' + (quality.parallax ? '-p' : '');
   return mat;
 }
 
