@@ -35,6 +35,7 @@ const V_MAX = 12.2; // m/s (27 mph): a friend's ceiling. The player's board goes
 const V_CHASE = 2.6; // m/s faster than the player while catching up
 const V_RETURN = 3.6; // m/s riding back to a fallen player
 const V_TURN = 1.3; // m/s while turning round on the spot
+const V_DECK_TURN = 0.7; // ... and on a long bridge's deck, between its rails (land.js railCollide)
 const ASSIST = 3.2; // m/s^2 the buddy can add beyond what its motor gives (see _drive)
 const FALL_EVERY = [80, 210]; // s of riding between a buddy's own wipe-outs
 const YIELD_EVERY = [22, 55]; // s of riding between a buddy easing off to let the player take the front
@@ -393,6 +394,8 @@ export class Buddy {
     inp.steer = want > 0.05 || Math.abs(sim.v) > 0.3 ? steerToward(yawErr) : 0;
     // turning round is done slowly, and never carried into the water beside the trail
     want = Math.max(Math.min(want, V_TURN), want * clamp(1.35 - Math.abs(yawErr), 0.12, 1));
+    // (on a long bridge's deck there are 2 m between the rails: a turn round there is tighter, and slower)
+    if (dk > 0 && Math.abs(yawErr) > 0.4) want = Math.min(want, V_DECK_TURN);
     if (Math.abs(_b.d) > 1.4 && !fordNear(_b.s, 6) && waterAt(sim.x + Math.sin(sim.yaw) * 1.5, sim.z + Math.cos(sim.yaw) * 1.5) < 0.6) want = 0; // (a ford is crossed through the water)
     this._drive(dt, want);
 

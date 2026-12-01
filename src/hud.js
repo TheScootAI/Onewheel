@@ -197,7 +197,7 @@ export class Hud {
     let bad = false;
     if (!sim.crashed && this.crashDamage && !sim.crashCause) this.crashDamage = 0;
     if (sim.crashed) {
-      warn = ({ nosedive: 'Nosedive — you out-leaned the motor', tree: 'Tree.', rock: 'Clipped an obstacle', landing: 'Hard landing', sideways: 'Landed sideways', rut: sim.rutGroove ? 'Rutted! Over 15 mph a groove throws you' : 'Rutted! Slow down and ride one groove', water: 'Splash!', cabin: 'Somebody lives there', sign: 'That sign was the warning', landmark: 'That was built to last', brush: 'Swallowed by the bushes', wobble: 'Speed wobble — you held it on' }[sim.crashCause] || 'Wipe-out') + (this.crashDamage > 0 ? '  \u2212' + this.crashDamage : '');
+      warn = ({ nosedive: 'Nosedive — you out-leaned the motor', tree: 'Tree.', rock: 'Clipped an obstacle', landing: 'Hard landing', sideways: 'Landed sideways', rut: sim.rutGroove ? 'Rutted! Over 15 mph a groove throws you' : 'Rutted! Slow down and ride one groove', water: 'Splash!', cabin: 'Somebody lives there', sign: 'That sign was the warning', landmark: 'That was built to last', rail: 'Into the rail', brush: 'Swallowed by the bushes', wobble: 'Speed wobble — you held it on' }[sim.crashCause] || 'Wipe-out') + (this.crashDamage > 0 ? '  \u2212' + this.crashDamage : '');
       bad = true;
     } else if (sim.speedWobble > 0) {
       warn = 'Wobble: ease off!'; // (a glancing rock above 22 mph: physics.js "Consequence")

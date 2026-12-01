@@ -61,6 +61,7 @@ export const CAUSE_FACTOR = {
   tree: 1.0,
   sign: 1.0,
   landmark: 1.0,
+  rail: 1.0, // square into a long bridge's hand rail
   cabin: 1.0,
   landing: 1.0,
   nosedive: 1.3,
@@ -69,7 +70,7 @@ export const CAUSE_FACTOR = {
 /** What each fall is called on the Ride over screen. */
 export const FALL_NAME = {
   nosedive: 'a nosedive', tree: 'a tree', rock: 'a rock', landing: 'a hard landing', sideways: 'a sideways landing', rut: 'the ruts',
-  water: 'a splash', cabin: 'a cabin wall', sign: 'a trail sign', landmark: 'a landmark', brush: 'the bushes', wobble: 'a speed wobble',
+  water: 'a splash', cabin: 'a cabin wall', sign: 'a trail sign', landmark: 'a landmark', rail: 'a bridge rail', brush: 'the bushes', wobble: 'a speed wobble',
 };
 
 /** Monotone cubic through table points (x ascending); linear beyond the last two. */

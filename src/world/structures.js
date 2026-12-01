@@ -12,7 +12,7 @@
 // shader recompile (the material has a map from the start).
 
 import * as THREE from 'three';
-import { groundHeight, nearestTrail, trailBridges, trailCabins, trailDX, trailHeight, trailHeading, trailPlaces, trailX, BRIDGE_HALF_WIDTH, PLACE_PERIOD } from './land.js';
+import { groundHeight, nearestTrail, trailBridges, trailCabins, trailDX, trailHeight, trailHeading, trailPlaces, trailX, bridgeRails, BRIDGE_HALF_WIDTH, PLACE_PERIOD, RAIL_D, RAIL_POST, RAIL_TOP } from './land.js';
 import { makeRng } from '../util.js';
 
 const RANGE = 300;
@@ -44,19 +44,23 @@ function buildBridge(br, material) {
       box(s + 0.5, side * (BRIDGE_HALF_WIDTH - 0.02), 0.045, 0.11, 0.11, 1.04, 0.7);
     }
   }
-  // posts down into the bed, at both ends and every few metres between
+  // posts down into the bed, at both ends and every few metres between (a long bridge's carry its hand
+  // rails, and stand where they do: land.js bridgeRails / RAIL_D, the lines physics.js runs into)
   const long = br.long;
-  const bays = Math.max(1, Math.round((b - a) / (long ? 4 : 3.5)));
+  const rails = bridgeRails(br);
+  const pa = rails ? rails.a : a;
+  const pb = rails ? rails.b : b;
+  const bays = Math.max(1, Math.round((pb - pa) / (long ? 4 : 3.5)));
   for (let i = 0; i <= bays; i++) {
-    const s = a + ((b - a) * i) / bays;
+    const s = pa + ((pb - pa) * i) / bays;
     for (const side of [-1, 1]) {
       const dx = trailDX(s);
       const inv = 1 / Math.sqrt(1 + dx * dx);
-      const d = side * (BRIDGE_HALF_WIDTH + 0.06);
+      const d = side * RAIL_D;
       const bed = groundHeight(trailX(s) + inv * d, s - dx * inv * d);
-      const top = trailHeight(s) + (long ? 1.1 : 0.42); // (a long bridge's posts carry its hand rail)
+      const top = trailHeight(s) + (long ? RAIL_TOP + 0.03 : 0.42);
       const len = top - bed + 0.5;
-      box(s, d, top - trailHeight(s) - len / 2, 0.16, len, 0.16, 0.6);
+      box(s, d, top - trailHeight(s) - len / 2, RAIL_POST * 2, len, RAIL_POST * 2, 0.6);
     }
     // a long bridge is a trestle: a cap beam across under the deck on each pair of posts, and a brace
     if (long) {
@@ -64,16 +68,16 @@ function buildBridge(br, material) {
       box(s, 0, -0.95, BRIDGE_HALF_WIDTH * 2 + 0.3, 0.12, 0.12, 0.5);
     }
   }
-  if (long) {
+  if (rails) {
     // hand rails: a top rail and a mid rail along each side, post to post, and a short post between
     for (let i = 0; i < bays; i++) {
-      const s0 = a + ((b - a) * i) / bays;
-      const s1 = a + ((b - a) * (i + 1)) / bays;
+      const s0 = pa + ((pb - pa) * i) / bays;
+      const s1 = pa + ((pb - pa) * (i + 1)) / bays;
       const sm = (s0 + s1) / 2;
       const len = Math.hypot(trailX(s1) - trailX(s0), s1 - s0) + 0.12;
       for (const side of [-1, 1]) {
-        const d = side * (BRIDGE_HALF_WIDTH + 0.06);
-        box(sm, d, 1.02, 0.1, 0.09, len, 0.85);
+        const d = side * RAIL_D;
+        box(sm, d, RAIL_TOP - 0.045, 0.1, 0.09, len, 0.85);
         box(sm, d, 0.55, 0.07, 0.07, len, 0.75);
         box(sm, d, 0.5, 0.09, 1.05, 0.09, 0.65);
       }

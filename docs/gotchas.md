@@ -187,3 +187,8 @@ be a rewrite) are in `docs/threejs.md`: read it before touching shadows, instanc
 - **Stale builds** (Pages lets a browser keep a file ten minutes): the entry script gets `?v=<hash>` and the
   title screen shows `build <short commit>`. Commit before building, quote that id with a link, and ask
   for it when the owner reports that a change "is not there". Long version: `docs/gotchas.md`.
+
+## Title-screen picks (moved from CLAUDE.md)
+
+- Title-screen picks are bound by their data attribute only (`button[data-q]`, `[data-r]`, `[data-f]`, ...): bound to
+  every button, the preset handler saved "undefined" and reloaded the page whenever FPS was tapped.

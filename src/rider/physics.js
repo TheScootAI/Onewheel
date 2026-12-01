@@ -113,7 +113,7 @@
 //   * lean > 0 tips toward board +X; latAccel is the acceleration along board +X.
 //   * v is signed along the nose; travelSign is +1 riding forward, -1 riding switch.
 
-import { surfaceHeight, nearestTrail, obstacleAt, waterAt, trailAhead, trailDX, trailX, trailHeading, trailLength, steepAhead, rutAhead, wanderOnly, TRAIL_HALF_WIDTH } from '../world/land.js';
+import { surfaceHeight, nearestTrail, obstacleAt, railCollide, waterAt, trailAhead, trailDX, trailX, trailHeading, trailLength, steepAhead, rutAhead, wanderOnly, TRAIL_HALF_WIDTH } from '../world/land.js';
 import { skillWide, skillWall } from '../world/skillplan.js';
 import { brushDepth, brushStrength } from '../world/brushplan.js';
 import { BOULDERS, BOULDER_REACH, laneBend, slabAt, slowAhead, slowZone, splitShape, trailLane } from '../world/slowplan.js';
@@ -196,6 +196,18 @@ const LAND_ABSORB_TIME = 0.25; // s the absorbing crouch takes to come up again
 export const UP_MAX = 5.15; // m/s: the most a jump gives, boost included (about 1.35 m of air over level ground); a kicker's own launch comes on top
 const STEP_MAX = 0.3; // m: the tallest step in the surface the wheel will climb
 const GRAZE = 1.2; // m/s into the side of a skills feature's timber below which the board slides along it
+// A long bridge's hand rails (land.js railCollide; the owner: "oh I can just go off the side of bridges.
+// THe railings do nothing."): a wall along each side of the deck. The closing speed across the rail
+// decides: over RAIL_CRASH it is a fall, cause 'rail', with the board and the body turned along the
+// rail so the rider goes down ON the deck (ragdoll.js runs into the rails too); under it a scrape: the
+// part across the rail is gone, RAIL_SCRUB more of the speed per unit of the angle's sine, the nose
+// turned RAIL_TURN off the rail, and a knock's wobble of RAIL_WOB per m/s. Steered in at full lock
+// from the centre line the closing speed is about sqrt(2 A_LAT_TRAIL 1 m), at any speed.
+export const RAIL_CRASH = CRASH_TREE;
+const RAIL_SCRUB = 0.35;
+const RAIL_TURN = 0.04; // rad
+const RAIL_WOB = 0.45; // wobble severity per m/s across the rail
+const BOARD_R = 0.2; // m: the board's footprint against anything solid
 const WADE_DEPTH = 0.22; // m of water the wheel can push through before the rider goes in
 const SCRUB = 0.7; // fraction of speed lost per metre of obstacle height ridden over unprepared
 // Consequence (see the header). Severity 1 is an 18 cm rock at 20 mph.
@@ -342,6 +354,7 @@ const _sp = { w: 0, c: 0, rw: 0.8, island: 0 };
 const _slab = { ob: null };
 const _adv = { h: 0, d: 0, s: 0, q: 0, b: 0, deck: null };
 const _wall = { nx: 0, nz: 0 };
+const _rail = { nx: 0, nz: 0, depth: 0, x: 0, z: 0 }; // (railCollide's result, and the move it pushes)
 const _near = { nx: 0, nz: 0, depth: 0 };
 const _nearBest = { nx: 0, nz: 0, depth: 0 };
 
@@ -515,7 +528,10 @@ export class BoardSim {
     this.pumping = true; // false = a rider who does not pump the rollers (for measuring what it gives)
     this.onLand = null; // (impactSpeed)
     this.onBonk = null; // (obstacle height): rode over a rock or root without jumping
-    this.onBump = null; // (closing speed, collider kind): bounced off a trunk, log or boulder below CRASH_TREE
+    this.onBump = null; // (closing speed, collider kind): bounced off a trunk, log or boulder below CRASH_TREE (kind 'rail': scraped a bridge rail)
+    this.railHits = 0; // times the board has met a long bridge's rail (scrapes and falls)
+    this.railV = 0; // m/s across the rail the last time
+    this.railSide = 0; // +1: the deck lay toward board +X from the rail last met (rider.js throws the body that way)
     this.onPop = null; // (upward speed, bonk quality 0..1, preload 0..1): a jump left the ground
     this.onBoost = null; // (bonk quality): a bonk got the forward-stick boost
     this.consequence = true; // false: knocks as before 2026-11-30, no wobble, no speed wobble, no near misses (see the header)
@@ -737,13 +753,14 @@ export class BoardSim {
     return this.rutFalls && this.rutSp >= RUT_CROSS_V && this.rutSin >= RUT_CROSS_SIN && this.rutPeak - this.rutBase >= RUT_CROSS_CLIMB;
   }
 
-  crash(cause) {
+  /** Throw the rider. `v`: the speed the fall is judged by (health.js), when the board's own has already been changed by what it hit. */
+  crash(cause, v = this.v) {
     if (this.crashed) return;
     this.crashed = true;
     this.crashCause = cause;
     this.haptic = 0;
     this.beep = false;
-    if (this.onCrash) this.onCrash(cause, this.v);
+    if (this.onCrash) this.onCrash(cause, v);
   }
 
   step(dt, input) {
@@ -988,6 +1005,55 @@ export class BoardSim {
     this.battery = clamp(this.battery - (tr > 0 ? BATTERY_DRIVE * tr * speed + BATTERY_IDLE * speed : BATTERY_REGEN * tr * speed) * dt, 0.03, 1);
   }
 
+  /**
+   * A long bridge's rails (see RAIL_CRASH) against the move from (this.x, this.z) to (_rail.x, _rail.z):
+   * leaves the move, pushed off a rail, in _rail.x / .z; true when it was a fall (the board is left there).
+   */
+  _railMove(sn, cs, canCrash) {
+    const hit = railCollide(_rail.x, _rail.z, BOARD_R, _rail, this.x, this.z);
+    if (!hit) return false;
+    _rail.x += hit.nx * hit.depth;
+    _rail.z += hit.nz * hit.depth;
+    const vn = -(sn * hit.nx + cs * hit.nz) * this.v; // closing speed across the rail
+    if (vn <= 0) return false;
+    const dir = this.v >= 0 ? 1 : -1;
+    // along the rail, the way the board is going
+    let tx = -hit.nz;
+    let tz = hit.nx;
+    const ct = (sn * tx + cs * tz) * dir;
+    if (ct < 0) {
+      tx = -tx;
+      tz = -tz;
+    }
+    const sinA = Math.min(1, vn / Math.max(Math.abs(this.v), 1e-6));
+    const along = Math.abs(this.v) * Math.abs(ct);
+    this.railHits++;
+    this.railV = vn;
+    // (board +X is (cs, -sn) of the nose; the deck lies along the normal)
+    const hx = tx + hit.nx * RAIL_TURN;
+    const hz = tz + hit.nz * RAIL_TURN;
+    this.yaw = this.moveYaw = Math.atan2(hx * dir, hz * dir);
+    this.railSide = Math.cos(this.yaw) * hit.nx - Math.sin(this.yaw) * hit.nz > 0 ? 1 : -1;
+    if (canCrash && vn > RAIL_CRASH) {
+      // square into it: a fall, judged by the speed it hit at; the board and the body go on along the deck
+      const hitV = this.v;
+      this.v = dir * along;
+      this.x = _rail.x;
+      this.z = _rail.z;
+      this.crash('rail', hitV);
+      return true;
+    }
+    // a scrape: what was across the rail is gone, a little more scrubbed by the angle, a knock's wobble
+    this.v = dir * along * (1 - RAIL_SCRUB * sinA);
+    if (this.consequence && this.swA === 0 && RAIL_WOB * vn >= this.wob) {
+      this.wob = Math.min(1.5, RAIL_WOB * vn);
+      this.wobT = 0;
+      this.wobSign = this.railSide;
+    }
+    if (vn > 1 && this.onBump && !this.crashed) this.onBump(vn, 'rail');
+    return false;
+  }
+
   _advance(dt, canCrash) {
     const my = this.grounded ? this.yaw : this.moveYaw; // (in the air the board flies along its path, not its nose)
     const sn = Math.sin(my);
@@ -1001,7 +1067,7 @@ export class BoardSim {
     for (let i = 0, n = this.colliders.length; i <= n; i++) {
       const c = i < n ? this.colliders[i] : BOULDERS;
       if (i < n && c.board === false) continue; // (the copy of BOULDERS in a list is for the ragdoll: the board has already been run into them)
-      const hit = c.collide(nx, nz, 0.2, _hit);
+      const hit = c.collide(nx, nz, BOARD_R, _hit);
       if (!hit) continue;
       const vn = -(sn * hit.nx + cs * hit.nz) * this.v; // closing speed
       nx += hit.nx * hit.depth;
@@ -1016,6 +1082,12 @@ export class BoardSim {
       if (vn > 1 && this.onBump) this.onBump(vn, c.kind); // bounced off it below crash speed (once: the bounce turns it away)
       if (vn > 0) this.v *= vn > 1 ? -0.25 : 0.6;
     }
+    // a long bridge's rails: every board's own, as the boulders are
+    _rail.x = nx;
+    _rail.z = nz;
+    if (this._railMove(sn, cs, canCrash)) return;
+    nx = _rail.x;
+    nz = _rail.z;
 
     // Vertical motion. A free-falling "body" (fy, fvy) is tracked alongside the ground:
     // while it would sink into the ground the board is simply pressed onto the trail;

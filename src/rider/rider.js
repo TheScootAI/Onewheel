@@ -349,6 +349,12 @@ export class Rider {
       Object.assign(lower, { ankL: 0.6, ankR: 0.6, toeL: 0.6, toeR: 0.6, kneeL: 0.8, kneeR: 0.8 });
       side = (sim.rutSide || 1) * 1.8;
       drop = -1.2;
+    } else if (cause === 'rail') {
+      // square into a long bridge's rail (physics.js RAIL_CRASH): the board is turned along it, the feet stop
+      // with it and the body is pitched down onto the deck, never over the rail (ragdoll.js runs into it too)
+      Object.assign(lower, { ankL: 0.3, ankR: 0.3, toeL: 0.3, toeR: 0.3, kneeL: 0.6, kneeR: 0.6 });
+      side = (sim.railSide || 0) * 1.4;
+      drop = -1;
     } else {
       // hit something solid: the board stops dead, the rider carries on into it
       Object.assign(lower, { ankL: 0.2, ankR: 0.2, toeL: 0.2, toeR: 0.2, kneeL: 0.55, kneeR: 0.55 });

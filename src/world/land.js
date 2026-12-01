@@ -1400,6 +1400,92 @@ export function onDeck(x, z) {
   return Math.abs(o.d) < BRIDGE_HALF_WIDTH && o.s > br.sA && o.s < br.sB;
 }
 
+/**
+ * The deck's height under (x, z) where that is on a bridge's deck proper, else -Infinity: what a
+ * body lying on a bridge lies on (ragdoll.js: the ground under the planks is the river bed).
+ */
+export function deckHeight(x, z) {
+  const p = placeNear(z);
+  if (!p || p.type !== 'river') return -Infinity;
+  const br = bridgeOf(p);
+  if (!br || z < br.sA - 3 || z > br.sB + 3) return -Infinity;
+  nearestTrail(x, z, _rn);
+  if (Math.abs(_rn.d) >= BRIDGE_HALF_WIDTH || _rn.s <= br.sA || _rn.s >= br.sB) return -Infinity;
+  return trailHeight(_rn.s) - TREAD_DISH * (1 - smoothstep(0.0, TRAIL_HALF_WIDTH, Math.abs(_rn.d)));
+}
+
+// --- A long bridge's hand rails (the owner: "oh I can just go off the side of bridges.  THe railings
+// do nothing."). One geometry: structures.js draws the rails and their posts on these lines,
+// physics.js runs every board into them (its own response: a scrape along, or a fall on the deck),
+// and ragdoll.js runs every body into them, so a fall on the deck stays on the deck. A rail stands
+// along the deck proper only (sA to sB, as onDeck), so the ramps at both ends stay open. A short
+// river bridge has kerbs and low posts, no rails: off its side is the river, as before.
+export const RAIL_D = BRIDGE_HALF_WIDTH + 0.06; // m from the centre line to each rail's line
+export const RAIL_POST = 0.08; // m: half a post's thickness; the posts' faces are the wall
+export const RAIL_TOP = 1.07; // m above the deck: the top of the top rail
+const RAIL_BAND = 1.2; // m past a rail's line that a body with no last position (the ragdoll's) still counts as come from the deck
+const _rn = { s: 0, d: 0 };
+const _rp = { s: 0, d: 0 };
+/** The span of bridge br's rails, { a, b } (trail parameters), or null: only a long bridge has them. */
+export function bridgeRails(br) {
+  return br && br.long ? { a: br.sA, b: br.sB } : null;
+}
+/**
+ * A circle of `radius` at (x, z) against a long bridge's rails: null, or `out` filled with the
+ * normal to push it out along and the depth (Forest.collide's contract). Which side of a rail it
+ * is on comes from where it was, (px, pz), when given (a board: it cannot tunnel, and one beside
+ * the bridgehead meets the rail's outside); without it, anything within RAIL_BAND of the outside is
+ * taken to have come through from the deck and goes back onto it. The rail's ends are posts.
+ */
+export function railCollide(x, z, radius, out, px, pz) {
+  const br = longDeckNear(z, 3);
+  if (!br) return null;
+  nearestTrail(x, z, _rn);
+  const s = _rn.s;
+  const d = _rn.d;
+  const ad = Math.abs(d);
+  if (s >= br.sA && s <= br.sB) {
+    // (a board that was past the end of the span came in through the opening if it is within the rail lines now)
+    nearestTrail(px ?? x, pz ?? z, _rp);
+    const was = _rp.s >= br.sA && _rp.s <= br.sB;
+    const inside = px === undefined ? ad < RAIL_D + RAIL_BAND : Math.abs(was ? _rp.d : d) < RAIL_D;
+    const side = d >= 0 ? 1 : -1;
+    let depth;
+    let sense; // +1: pushed toward the centre line
+    if (inside) {
+      depth = ad - (RAIL_D - RAIL_POST - radius);
+      sense = 1;
+    } else {
+      depth = RAIL_D + RAIL_POST + radius - ad;
+      sense = -1;
+    }
+    if (depth <= 0) return null;
+    const dx = trailDX(s);
+    const inv = 1 / Math.sqrt(1 + dx * dx);
+    out.nx = -sense * side * inv; // (the unit vector toward +d is (inv, -dx inv))
+    out.nz = sense * side * dx * inv;
+    out.depth = depth;
+    return out;
+  }
+  // past either end of the span: the end posts
+  const e = s < br.sA ? br.sA : br.sB;
+  const dx = trailDX(e);
+  const inv = 1 / Math.sqrt(1 + dx * dx);
+  const rr = RAIL_POST + radius;
+  for (const sd of [-RAIL_D, RAIL_D]) {
+    const ex = x - (trailX(e) + inv * sd);
+    const ez = z - (e - dx * inv * sd);
+    const d2 = ex * ex + ez * ez;
+    if (d2 >= rr * rr) continue;
+    const dist = Math.sqrt(d2) || 1e-6;
+    out.nx = ex / dist;
+    out.nz = ez / dist;
+    out.depth = rr - dist;
+    return out;
+  }
+  return null;
+}
+
 // --- Steep drops ----------------------------------------------------------------------
 // The owner: "there should be some spots where the other riders come to a stop at and
 // contemplate going forward because the drop is so steep. Always a fun time." A steep drop is a

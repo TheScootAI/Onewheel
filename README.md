@@ -141,7 +141,8 @@ barn), a **mountain**, a **stream** to cross on a plank bridge, a **lake** it sk
 shore, a **log cabin** in its clearing, a **river** under a long wooden bridge. Ride into the water
 and you go for a swim. Now and then (first at about 18.7 km of z, then every 12.5 km) the river is a
 broad one and the trail crosses it on a **long bridge**: a railed timber trestle 200 to 240 m long, all
-plank thumps, behind a LONG BRIDGE sign (Start at: Long bridge).
+plank thumps, behind a LONG BRIDGE sign (Start at: Long bridge). Its hand rails are solid: lean into one
+and you scrape along it, hit it square at speed and you go down on the planks, never into the river.
 
 **Mountains.** The first big place is a mountain, about 800 m in. The trail climbs it in
 switchbacks (two hairpins on the way up), levels out along the crest and ends at a lookout with a
