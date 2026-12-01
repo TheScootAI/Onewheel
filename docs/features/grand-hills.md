@@ -27,6 +27,34 @@ Code: `src/world/land.js` "Grand hills" (`HILL_LIST`, `setGrandHills`, `hillLine
 `src/world/slowplan.js` (the displaced feature counted, unplaced), `src/checkpoints.js` (Grand hill),
 `tools/where.mjs` (`hill`); test `tests/grandhill.test.mjs`.
 
+## The third version (2026-12-01): grooves that make you find a line, a steeper plunge, more trees
+
+The owner, after the second: "grand hill ruts still just run down the sides along the trail.  They don't really force you to find a
+line.  and it still is not giving me a sense of steep.  Try a few more trees on the left at the top and then a couple near the edge
+further down to try and show depth?"
+
+- **Grooves that force a line.** The grooves are finite segments now (`HILL_RUT_LEN` 30 to 70 m, deepening and filling in over
+  `HILL_RUT_FADE` 6 m), staggered and overlapping down the face either side of the riding line, in a near lane (their wall
+  `HILL_RIBBON` 0.8 m plus a few cm from the line) or a far one (`HILL_RUT_LANE` 0.55 m further out), each wandering 4 to 10 cm
+  over 30 to 60 m. And the riding line (the trail's centre line, which the autopilot and the friends follow) **weaves within the worn
+  tread** (`hillWeave`: 0.7 m over 56 and 52 m), while the worn tread itself only meanders (1.0 / 0.9 m over 76 / 72 m): the dirt
+  (`dirtDistance`, the rut strip's colours) is centred on the tread's middle, not on the line. So the grooves cross the tread from
+  side to side, some are in the middle, and the clean ribbon is somewhere else at every point: 7 grooves on each hill (lengths 30 to
+  70 m; the last runs out at the foot). Measured: the ribbon's half width (line to nearest groove wall) 0.83 m at the least (so 1.66 m
+  wide and more), never interrupted from the top of the ruts (33 m down) to their end (193 and 191 m down); the least gap
+  between two grooves' walls 0.18 and 0.20 m; every groove inside the worn tread (2.2 m from its middle); the tightest bend of the
+  line on either face 64 and 51 m of radius. The ribbon itself lies at the tread (each groove has its own spoil rising to it,
+  `rutAt`'s hill branch), and 'in the ruts' (the 15 mph rule) is still only within 0.2 m of a groove. The strip (`ruts.js`) is
+  `HILL_HALF` 3.0 m either side now, 0.1 m across, still in 45 m pieces.
+- **Steeper**: the plunge is 48 % (`HILL_PLUNGE`), held 10 m: 30.8 m of trail from the lip to the face's grade, falling 11.0 and
+  10.9 m; each hill falls 52.1 and 51.6 m in all. Rides as before: 12 / 18 / 22 mph held, no air, no wipe-out; hands off up to about
+  15 mph; full throttle beeps 12 to 13 m down and nosedives about 62 m down at 32.9 mph. No camera change (the chase camera's own
+  tilt follows the board).
+- **More trees**: on top of the 12 to 14 scattered near the crest (`HILL_TREES`), 6 to 10 more on the left (+x, the rider's left
+  going down: `HILL_LEFT`, from 10 m before the lip to 60 m down, 7.5 to 18 m out, spaced irregularly down the slope) and 3 to 5 out
+  at the hillside's edge further down (`HILL_EDGE`, 25 to 40 m out, from 80 m down to the foot, alternate sides): 24 and 25 trees.
+  Every one 4 m and more from the worn dirt and 6 m from the line; they are forest trees (fades, solid trunks).
+
 ## The second version (2026-12-01): shorter, a drop into it, a few trees, a meandering line
 
 The owner, after riding the first: "the grand hill is actually a bit too long.  It still does not feel steep at the top.  It needs a
@@ -220,3 +248,8 @@ The trees taken off the hillside more than pay for the rut strip.
 
 (the owner: "And you still are not getting what i mean my a long steep hill.   Leave what you have, add two more spots though that are like THIS.", with two photos.) Two, at meadows 13 and 61 (lips z 6728, 31708): 259 and 252 m of trail at 25 and 26 %, falling 62 and 63 m. `land.js` "Grand hills", `ruts.js`, `signs.js`, `V_HILL`; `tests/grandhill.test.mjs`.
 Must not break: `HILL_DEFS` bounds are numbers (`datum` reads them; they read nothing that reads it); the land falls with the tread (datum) and lies lower beyond; a displaced feature is still counted (skillplan, slowplan); traffic off it.
+
+## The second version's CLAUDE.md entry (verbatim)
+
+(the owner: "And you still are not getting what i mean my a long steep hill.   Leave what you have, add two more spots though that are like THIS.", with two photos; then "the grand hill is actually a bit too long.  It still does not feel steep at the top.  It needs a drop into it I think.  I was not sure why HowLau stopped there.  maybe a few trees near the top to show the angle a bit more?  and the ruts are straght some and should be curvy, not criss crossing curve, but not just straing down.  Water does not take a path straight down.  There should be a clean line down though, even if it turns a bit.") Two (lips z 6728, 31708): a 27 m plunge at 45 %, then 198 / 195 m of trail at 26 %; a meandering line, ruts beside it, a few trees at the top. `land.js` "Grand hills", `ruts.js`, `forest.js`, `V_HILL`; `tests/grandhill.test.mjs`.
+Must not break: `HILL_LIST` bounds are numbers (`datum` reads them); the land falls with the tread; displaced features stay counted; crown 0.8 m clear of grooves; traffic off it.
