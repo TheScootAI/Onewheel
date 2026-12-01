@@ -17,6 +17,7 @@ import { patchLeafLighting, PUSH_GLSL } from './trees.js';
 
 const CELL = 12;
 const GEN_MS = 1.5; // time a frame may spend generating new cells beyond the first (see update)
+const NEAR_GEN = 25; // (cells, squared): within 5 cells, 60 m, new cells are not held to GEN_MS
 const VERGE_BAND = 1.3; // m: how wide the band beside the tread is that quality.vergeBias moves plants into (on by default; ?speedfx=0 off)
 const _nt = { s: 0, d: 0 };
 const _pm = new THREE.Matrix4();
@@ -867,9 +868,10 @@ export class GroundCover {
     // New cells, nearest first: one a frame at least, more while under GEN_MS. A cell takes about 2 ms
     // on a desktop and several on a phone, and three a frame (as it was) made the ground cover the
     // biggest hitch of the per-frame updates (tools/cpuframe.cjs; docs/features/graphics-pass.md).
-    // Riding flat out needs about 26 a second, so even one a frame keeps well ahead.
+    // Riding flat out needs about 26 a second, so even one a frame keeps well ahead; cells within NEAR_GEN
+    // (a respawn somewhere not yet seen) still come three a frame, as before, so plants never fill in late.
     const until = force ? Infinity : performance.now() + GEN_MS;
-    for (let n = 0; this.queue.length && (n === 0 || performance.now() < until); n++) {
+    for (let n = 0; this.queue.length && (n === 0 || performance.now() < until || (n < 3 && this.queue[this.queue.length - 1][2] <= NEAR_GEN)); n++) {
       const [cx, cz] = this.queue.pop();
       this.cells.get(cx, cz);
     }
