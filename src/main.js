@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { pickQuality, saveQuality } from './quality.js';
+import { pickQuality, renderRatio, saveQuality } from './quality.js';
 import { redwoodInput, REDWOOD_CHOICES, REDWOOD_STOP } from './controls.js';
 import { Environment, installShaderPatches, shared } from './world/env.js';
 import { Terrain, makeTerrainMaterial, GROUND_LAYERS } from './world/terrain.js';
@@ -52,12 +52,12 @@ import { formatStart, nextOccurrence, parseStart, startFor, startLabel as checkp
 import { STEPS, nextStep, backStep, firstStep, toggleFriend, friendsText, startLabel, navFor, cycle } from './menuflow.js';
 
 const params = new URLSearchParams(location.search);
-const quality = pickQuality(params);
+const quality = pickQuality(params, { touch: navigator.maxTouchPoints > 1 }); // (an iPad says it is a Mac; its touch points give it away)
 // More of the ferns and grass stand right beside the tread (the owner, of the trial: "That is better"; docs/features/speed-feel.md).
 // On by default; ?speedfx=0 turns it off for comparing (a page global __TF_SPEEDFX === 0 too; any other value leaves it on).
 quality.vergeBias = params.get('speedfx') === '0' || globalThis.__TF_SPEEDFX === 0 ? 0 : 0.45;
-// The forest thinned away from the trail (forest.js THIN; docs/features/graphics-pass.md). ?thin=0 turns it off for comparing.
-quality.thin = params.get('thin') !== '0';
+// The forest thinned away from the trail (forest.js THIN_CURVES; docs/features/graphics-pass.md). ?thin=0 turns it off, ?thin=1 the first pass's curve, for comparing.
+quality.thin = params.has('thin') ? +params.get('thin') : undefined;
 const course = pickCourse(params); // the endless trail, or the Sidewinder downhill first (course.js)
 setCourse(course); // before anything samples the world
 const hud = new Hud();
@@ -1189,7 +1189,7 @@ async function boot() {
 
   // What the GPU can hold: a rung on the load-shedding ladder (adapt.js), remembered per
   // preset so a phone does not have to rediscover it on every visit.
-  const RUNG_KEY = 'tf-rung-' + quality.name;
+  const RUNG_KEY = 'tf-rung-' + quality.name + (quality.name === 'ultra' ? '-2' : ''); // (-2: Ultra's leaner touch recipe starts afresh, not on the rung the old one sank to)
   let savedRung = 0;
   try {
     savedRung = params.has('frames') ? 0 : +localStorage.getItem(RUNG_KEY) || 0;
@@ -1197,7 +1197,7 @@ async function boot() {
     /* storage may be unavailable */
   }
   const adaptive = new Adaptive(makeLadder(quality), savedRung);
-  const maxPixelRatio = () => Math.min(devicePixelRatio || 1, quality.maxPixelRatio);
+  const maxPixelRatio = () => renderRatio(quality, innerWidth, innerHeight, devicePixelRatio, quality.touch); // (an iPad's Ultra has a pixel budget: quality.js TOUCH)
   let pixelRatio = maxPixelRatio() * adaptive.level.scale;
   // On the title screen the picks sit over the lower middle, where the rider stands: the scene is
   // drawn a little higher there (a view offset, nothing moves), so the character shows above them.
@@ -1218,6 +1218,7 @@ async function boot() {
     return side ? [MENU_VIEW_SIDE, 0.06] : [0, MENU_VIEW_LIFT];
   }
   function resize() {
+    pixelRatio = maxPixelRatio() * adaptive.level.scale; // (the touch budget depends on the size)
     renderer.setPixelRatio(pixelRatio);
     renderer.setSize(innerWidth, innerHeight, false);
     if (post) post.setSize(innerWidth, innerHeight, pixelRatio);
@@ -1227,7 +1228,6 @@ async function boot() {
   }
   /** Put the current rung into effect: resolution and which post effects run. */
   function applyLevel() {
-    pixelRatio = maxPixelRatio() * adaptive.level.scale;
     if (post) post.setShed(adaptive.level.shed);
     resize();
     try {

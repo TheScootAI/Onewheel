@@ -365,7 +365,7 @@ left of the nose, `steer > 0` means turn right relative to the direction of trav
 this instead of testing it. Change a sign only together with the tests in
 `tests/physics.test.mjs`.
 
-**Shared GLSL has one copy**: atmosphere (`ATMOSPHERE_GLSL`) in `env.js`, foliage (`SWAY_GLSL`, `PUSH_GLSL`, `LEAF_LIGHT_GLSL`, `LOD_FADE_GLSL`, `patchLeafLighting`) in `trees.js`; the impostor, sky and ground cover include them. Never paste a tuned copy.
+**Shared GLSL has one copy** (`env.js` atmosphere, `trees.js` foliage; `docs/rules.md`). Never paste a tuned copy.
 
 **Foliage gives way to the rider** (`PUSH_GLSL`, a vertex shader: `docs/rules.md`).
 
@@ -522,7 +522,8 @@ Must not break: visual only; hips only drop; off in turns, air, falls, preload.
 Details: `docs/features/rider-motion.md`.
 
 ### Graphics pass
-(the owner: "Try doing a graphics optimization pass like mentioned above.  And loosening the garden spacing still feels like it would help.  After that do another code review.  We have over night for you to work.  Could loosen the tree spacing away from the trail as well if it would help.") `post.js` (no composer; bloom from a quarter), `env.js` (no shadow taps past the fade; foliage one tap), `forest.js` `THIN`; `tools/gpucost.cjs`.
+(the owner: "Try doing a graphics optimization pass like mentioned above.  And loosening the garden spacing still feels like it would help.  After that do another code review.  We have over night for you to work.  Could loosen the tree spacing away from the trail as well if it would help.") `post.js`, `env.js`, `forest.js` `THIN_CURVES`; `tools/gpucost.cjs`.
+Then: "I think you could do a few less trees as well to help with performace.  Performance is fine on High, still unplayable on my iPad at Ultra.  But if we free up some head room then we can add more details to other things as they come up": `quality.js` `TOUCH`.
 Must not break: High's look (compare shots, `tools/imgdiff.mjs`); every tree within 22 m of the tread stays.
 Details: `docs/features/graphics-pass.md`.
 

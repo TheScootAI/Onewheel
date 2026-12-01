@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Adaptive, makeLadder } from '../src/adapt.js';
-import { pickQuality } from '../src/quality.js';
+import { pickQuality, renderRatio } from '../src/quality.js';
 
 const HIGH = { rays: 28, bloom: true, msaa: 4 };
 const LOW = { rays: 0, bloom: false, msaa: 0 };
@@ -78,4 +78,25 @@ test('pickQuality: an unknown name falls back to High, including names every obj
     assert.equal(p.shadowSize, 2048, q);
   }
   assert.equal(pickQuality(new URLSearchParams({ q: 'low' })).name, 'low');
+});
+
+test('Ultra on a touch screen: a pixel budget and a smaller shadow map; a laptop keeps the whole recipe', () => {
+  // (the owner: "Performance is fine on High, still unplayable on my iPad at Ultra"; Ultra is fine on their MacBook)
+  const p = (q, touch) => pickQuality(new URLSearchParams({ q }), { touch });
+  const laptop = p('ultra', false);
+  const ipad = p('ultra', true);
+  const high = p('high', true);
+  assert.equal(laptop.shadowSize, 4096);
+  assert.equal(renderRatio(laptop, 1440, 900, 2, false), 2, 'a MacBook draws Ultra at ratio 2, as before');
+  assert.equal(ipad.shadowSize, 3072);
+  assert.equal(high.shadowSize, 2048, 'High is unchanged on a touch screen');
+  assert.equal(renderRatio(high, 1180, 820, 2, true), 1.5);
+  const r = renderRatio(ipad, 1180, 820, 2, true);
+  assert.ok(r >= 1.5 && r < 1.55, `iPad 1180 x 820 at ratio 2: Ultra draws at ${r}`);
+  assert.ok(1180 * 820 * r * r <= 2.2e6 + 1, "about High's pixels on that iPad");
+  assert.equal(renderRatio(ipad, 1366, 1024, 2, true), 1.5, "a larger iPad: never under High's ratio");
+  assert.equal(renderRatio(ipad, 844, 390, 3, true), 2, 'a phone held sideways is under the budget: ratio 2');
+  assert.equal(renderRatio(ipad, 844, 390, 1, true), 1, "never above the screen's own");
+  assert.equal(pickQuality(new URLSearchParams({ q: 'ultra', touch: '1' })).shadowSize, 3072, '?touch=1 forces it');
+  assert.equal(pickQuality(new URLSearchParams({ q: 'ultra', touch: '0' }), { touch: true }).shadowSize, 4096, '?touch=0 too');
 });
