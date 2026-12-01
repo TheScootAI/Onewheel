@@ -710,7 +710,7 @@ export class Workshop {
   render() {
     if (!this.scene) return;
     const r = this.renderer;
-    const size = r.getSize(new THREE.Vector2());
+    const size = r.getSize((this._size ||= new THREE.Vector2())); // (one vector, not one a frame)
     const W = size.x || innerWidth;
     const H = size.y || innerHeight;
     const cam = this.camera;

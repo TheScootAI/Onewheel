@@ -4,7 +4,7 @@
 
 | `npm test` | Headless tests (physics, jumping, places, world, mountains, landmarks, berms and pump tracks, the Sidewinder, steep drops, long steeps, ruts, great lakes, wildlife, trail traffic, ragdoll, friends, voices, warning signs, input mapping, load shedding, board style, skills features, brush runs, time of day, health, segment timing, the dev tools, the docs). About 2 minutes (measured 2026-11-29: 132 s; it was 15 s once). |
 
-Since then: the whole suite took 177 to 288 s on 2026-11-30 in a cloud container (515 s with other heavy jobs running beside it). CLAUDE.md's Quick facts said:
+Since then: the whole suite took 177 to 288 s on 2026-11-30 in a cloud container (515 s with other heavy jobs running beside it); 586 s for 43 files and 487 tests on 2026-12-01 with other sessions' suites running beside it. CLAUDE.md's Quick facts said:
 
 - Run: `npm run dev` (:5173; `bash tools/wt-setup.sh` in a worktree) · test: `node tools/testsum.mjs [pattern]` (whole suite about 2 minutes) · ship: `publish` skill, `node tools/ship.mjs`.
 

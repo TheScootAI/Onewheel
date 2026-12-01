@@ -11,7 +11,7 @@ Play it: https://thescootai.github.io/Onewheel/ (once GitHub Pages is enabled, s
 ```bash
 npm install
 npm run dev      # http://localhost:5173
-npm test         # headless tests (about 2 minutes): ride feel, steering, jumps, the world and every trail feature, friends, wildlife, traffic, voices, the docs
+npm test         # headless tests (about 5 minutes): ride feel, steering, jumps, the world and every trail feature, friends, wildlife, traffic, voices, the docs
 npm run build    # static site in dist/
 ```
 
@@ -368,7 +368,7 @@ Workshop), `post.js`, `quality.js`, `adapt.js` (load shedding), `util.js`.
 
 ## Working on it
 
-- `npm test` runs the headless suite in `tests/` (about 2 minutes). The physics, the world
+- `npm test` runs the headless suite in `tests/` (about 5 minutes). The physics, the world
   functions and the ragdoll import neither three.js nor the DOM, so they run in plain Node.
   The ride numbers in `tests/physics.test.mjs` are the agreed tune: change them together with
   the constants.
