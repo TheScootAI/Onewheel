@@ -216,3 +216,12 @@ be a rewrite) are in `docs/threejs.md`: read it before touching shadows, instanc
   `.vite` is then its own.
 - A shot under heavy load can still catch the loading screen ("GROWING THE FOREST") with the script's
   result printed: check the pictures, not only the log.
+
+## The artifact page
+
+- **`tools/make-artifact.mjs` must carry every `<style>` of `index.html`.** The artifact host wraps the
+  page in its own skeleton, so the build copies the title, the styles, the body and the module script out of
+  `dist/index.html`. It used to copy only the FIRST `<style>`: the `#controller` block (the focus ring,
+  `.padhints`) and the `#rider-loading` block (the chip's sweep) never reached the artifact the owner plays,
+  while GitHub Pages had them. `artifactHtml()` now takes them all; `tests/tools.test.mjs` holds it. A new
+  `<style>` block in the head needs nothing more.

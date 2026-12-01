@@ -3,6 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Adaptive, makeLadder } from '../src/adapt.js';
+import { pickQuality } from '../src/quality.js';
 
 const HIGH = { rays: 28, bloom: true, msaa: 4 };
 const LOW = { rays: 0, bloom: false, msaa: 0 };
@@ -68,4 +69,13 @@ test('stutter while loading is not held against the preset', () => {
   a.update(0.1);
   run(a, 60, 2);
   assert.equal(a.rung, 0);
+});
+
+test('pickQuality: an unknown name falls back to High, including names every object has (?q=constructor)', () => {
+  for (const q of ['constructor', 'toString', '__proto__', 'hasOwnProperty', 'nonsense']) {
+    const p = pickQuality(new URLSearchParams({ q }));
+    assert.equal(p.name, 'high', q);
+    assert.equal(p.shadowSize, 2048, q);
+  }
+  assert.equal(pickQuality(new URLSearchParams({ q: 'low' })).name, 'low');
 });
