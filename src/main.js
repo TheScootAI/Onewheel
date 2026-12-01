@@ -52,7 +52,7 @@ import { formatStart, nextOccurrence, parseStart, startFor, startLabel as checkp
 import { STEPS, nextStep, backStep, firstStep, toggleFriend, friendsText, startLabel, navFor, cycle } from './menuflow.js';
 
 const params = new URLSearchParams(location.search);
-const quality = pickQuality(params, { touch: navigator.maxTouchPoints > 1 }); // (an iPad says it is a Mac; its touch points give it away)
+const quality = pickQuality(params, { touch: navigator.maxTouchPoints > 0 }); // (an iPad says it is a Mac; its touch points give it away)
 // More of the ferns and grass stand right beside the tread (the owner, of the trial: "That is better"; docs/features/speed-feel.md).
 // On by default; ?speedfx=0 turns it off for comparing (a page global __TF_SPEEDFX === 0 too; any other value leaves it on).
 quality.vergeBias = params.get('speedfx') === '0' || globalThis.__TF_SPEEDFX === 0 ? 0 : 0.45;

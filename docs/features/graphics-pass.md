@@ -294,7 +294,9 @@ new kind of pop, and no stage but the forest's and the shadow box's moved.
 - `post.js` `BLOOM_SKIP = 0`: the bloom's finest level back (the structure stays).
 - `OW_FOLIAGE_SHADOW`: delete the define in `trees.js` (`makeLeafMaterial`) and `groundcover.js`
   (cards, plants) for five taps again.
-- `forest.js` `THIN` (or `?thin=0` to compare).
+- `forest.js` `THIN_CURVES` and `THIN_DEFAULT` (`?thin=0` every tree, `?thin=1` this pass's curve,
+  `?thin=2` the second pass's, the default; see "Second pass" below).
+- `quality.js` `TOUCH` (Ultra on a touch screen; `?touch=0` / `?touch=1` to force it).
 - `groundcover.js` `GEN_MS`, `NEAR_GEN`; the rock casters' reach is `shadowReach` in `GroundCover.update`.
 
 ## Not verified
