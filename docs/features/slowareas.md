@@ -170,14 +170,18 @@ The owner: "make the rock boulder sections twice as long, they are great".
   after the river's level tread and the great lake's zone (15840); 17845 between the split at 17448 (`SPLIT_SPACING`
   80 m after it) and the steep drop's approach (112 m before its lip, 17920), with a 18 to 24 m bend in between;
   20960 between the split at 20592 (80 m after it) and a steep drop's approach (21040); 25321 between a rut
-  section (25246) with a tight corner (s 25274-25282) and a meadow (25399).
+  section (25246) with a tight corner (s 25274-25282) and a meadow (25399). The corners: radius 15.8 m at s 15737,
+  15.9 at 25279, 17.7 at 17802 (all tighter than a split's 18 m too: each has a berm).
   Levers, not pulled (each moves or loses something else): a garden-to-split spacing of 40 m would let 20960
-  reach about 105 m; a garden through corners to 1/18 like a split loses berms; nothing frees 15773 or 25321
-  short of moving a protected feature (steep drops, long steeps, ruts, brush, splits, grand hills, long bridges
-  stay exactly where they were: tested by listing every one of them in z 0 to 65000 before and after, with and
-  without the hills: unchanged).
-- What moved: the gardens themselves (g4 to 8444..8548); skills features re-picked round them, 47 to 49 in z 0 to
-  65000 (two new ones at 8565 and 9007 where the old garden was; the kinds after them re-rolled down the list);
+  reach about 105 m; a garden through corners as tight as 1/16 loses those berms; the keep-clear margins of
+  `excluded()` round a great lake (280 m from its middle) and a meadow (0.6 of its half) were not tried. Nothing
+  protected moved (steep drops, long steeps, ruts, brush, splits, grand hills, long bridges stay exactly where
+  they were: tested by listing every one of them in z 0 to 65000 before and after, with and without the hills:
+  unchanged).
+- What moved: the gardens themselves (g4 to 8444..8548); skills features re-picked round them, 21 to 23 in z 0 to
+  31200, 47 to 49 in z 0 to 65000 (two new ones at 8565 and 9007 where the old garden was; the kinds after them
+  re-rolled down the list, e.g. the skinny at 14213 is a log now); the flank retry re-laid two gardens whose length
+  did not change (17845: 127 to 122 boulders, 25321: 109 to 113);
   one berm beyond z 31200 lost (s 34388, next to the garden at 34426). Berm jumps, landmarks, pumps, fords,
   splits: unchanged. The garden the first grand hill displaces (group 3) is the same 40.6 m in the world without
   the hills, so `HILL_LIST` is unchanged.
