@@ -79,3 +79,15 @@ test('the rider arrows wrap round', () => {
   assert.equal(cycle(l, 'b', 1), 'c');
   assert.equal(cycle(l, 'zz', 1), 'b');
 });
+
+test('portrait phones are asked to turn sideways: CSS-only notice, reduced-motion safe, sound line on the launch screen', async () => {
+  const { readFileSync } = await import('node:fs');
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.equal((html.match(/class="turn"/g) || []).length, 2, 'notice on the launch screen and the first step');
+  assert.ok(html.includes('Turn your phone sideways for the best ride'));
+  assert.ok(/@media \(orientation: portrait\) and \(pointer: coarse\) and \(max-width: 820px\)\s*\{\s*#launch \.turn \{ display: flex; \}/.test(html), 'shown only on a phone held upright');
+  assert.ok(/#menu\[data-step='rider'\] \.turn \{ display: flex/.test(html), 'first step only');
+  assert.ok(/prefers-reduced-motion: reduce\)\s*\{\s*\.turn, \.turn \.ph, \.snd \.w \{ animation: none; \}/.test(html), 'reduced motion stops it');
+  assert.ok(html.includes('@keyframes tf-turn'));
+  assert.ok(html.includes('Silent switch on?'), 'iPhone silent-switch tip');
+});

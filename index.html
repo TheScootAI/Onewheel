@@ -262,6 +262,31 @@
         .keys.desk, #hint { display: none; }
       }
       @media (pointer: fine) { .keys.touch { display: none; } }
+      /* Turn-your-phone notice (the owner: "When the player is in portrait mode tell them it is better to turn their phone sideways ... Use an animation"):
+         shown only on a phone held upright (coarse pointer, narrow, portrait), on the launch screen and the title screen's first step; a hint, never a gate.
+         Pure CSS: it vanishes the moment the phone is turned. docs/features/menu.md. */
+      .turn { display: none; align-items: center; gap: 12px; max-width: 320px; padding: 8px 14px; border-radius: 16px; background: var(--glass); box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.18); font-size: 14px; font-weight: 600; line-height: 1.25; color: var(--ink); text-align: left; animation: tf-glow 3.6s ease-in-out infinite; }
+      .turn svg { flex: none; width: 44px; height: 44px; overflow: visible; }
+      .turn .ph { transform-box: fill-box; transform-origin: center; animation: tf-turn 3.6s ease-in-out infinite; }
+      @media (orientation: portrait) and (pointer: coarse) and (max-width: 820px) {
+        #launch .turn { display: flex; }
+        #menu[data-step='rider'] .turn { display: flex; padding: 4px 12px; font-size: 13px; align-self: center; }
+        #menu[data-step='rider'] .turn svg { width: 32px; height: 32px; }
+      }
+      @keyframes tf-turn { 0%, 15% { transform: rotate(0deg); } 45%, 85% { transform: rotate(-90deg); } 100% { transform: rotate(0deg); } }
+      @keyframes tf-glow { 0%, 100% { box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.18); } 50% { box-shadow: 0 0 0 1.5px var(--accent), 0 0 18px rgba(255, 200, 90, 0.35); } }
+      /* the sound line under the launch button: a speaker whose waves pulse */
+      .snd { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; max-width: 320px; font-size: 14px; line-height: 1.35; color: var(--ink); }
+      .snd small { font-size: 12px; color: var(--dim); }
+      .snd svg { width: 20px; height: 20px; vertical-align: -4px; margin-right: 6px; }
+      .snd .w { animation: tf-wave 1.8s ease-in-out infinite; }
+      .snd .w2 { animation-delay: 0.3s; }
+      @keyframes tf-wave { 0%, 100% { opacity: 0.25; } 50% { opacity: 1; } }
+      @media (max-height: 480px) { #launch .snd { font-size: 13px; } #launch .snd small { font-size: 11px; } }
+      @media (prefers-reduced-motion: reduce) {
+        .turn, .turn .ph, .snd .w { animation: none; }
+        .turn .ph { transform: rotate(-90deg); }
+      }
     </style>
     <style id="controller">
       /* A controller (or the arrow keys) in the menus (padui.js, docs/features/controller.md): the focus ring shows
@@ -331,6 +356,7 @@
         </nav>
         <button class="go alt" id="workshopBtn" title="Pick your board's rail guard and bumper colours">Workshop</button>
       </header>
+      <div class="turn" role="note"><svg viewBox="0 0 48 48" aria-hidden="true"><rect class="ph" x="14" y="5" width="20" height="38" rx="4" fill="none" stroke="currentColor" stroke-width="3"/><path d="M40 14 a18 18 0 0 1 0 20 M40 34 l-1 -7 M40 34 l-7 -1" fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Turn your phone sideways for the best ride</span></div>
       <div class="mbody">
         <section class="step" id="stepRider">
           <div class="who">
@@ -417,7 +443,9 @@
          one tap here is the gesture a browser wants before it lets sound play, so a ride started later by a controller button has sound. -->
     <div id="launch" class="overlay hidden">
       <h1>Trail <em>Float</em></h1>
+      <div class="turn" role="note"><svg viewBox="0 0 48 48" aria-hidden="true"><rect class="ph" x="14" y="5" width="20" height="38" rx="4" fill="none" stroke="currentColor" stroke-width="3"/><path d="M40 14 a18 18 0 0 1 0 20 M40 34 l-1 -7 M40 34 l-7 -1" fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Turn your phone sideways for the best ride</span></div>
       <button class="go" id="launchBtn">Let's Float!</button>
+      <p class="snd"><span><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path class="w w1" d="M16 9a4 4 0 0 1 0 6"/><path class="w w2" d="M18.5 6.5a8 8 0 0 1 0 11"/></svg>Sound on, volume up: the ride sounds great.</span><small>Silent switch on? Flip it so the ride has sound.</small></p>
     </div>
 
     <div id="loading" class="overlay">

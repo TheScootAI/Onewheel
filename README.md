@@ -107,6 +107,8 @@ gives the time and your best (a place only speaks up for a new best). Falls cost
 inside a stretch, riding back over its start or the ambulance means no time. Bests and last times are
 kept on the device (`tf-segment-bests`); the **Times** screen lists them.
 
+**Portrait phone**: the launch screen and first title step ask you to turn the phone sideways (an animated phone, CSS only; a hint, not a gate), and the launch screen reminds you to turn the sound up (and flip the iPhone's silent switch).
+
 **Workshop** (top right of the title screen, also when paused): your board up on a workbench, resting on its
 tail bumper. Drag to look round it and pick the colour of the **rail guards** (Rider keeps your
 character's own colour) and of the **bumpers** (black by default). Only your own board changes.

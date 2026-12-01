@@ -120,3 +120,11 @@ The owner: "do you do lower triangle trees and such in the distance to make the 
 Ultra Lite was REMOVED the same day (the owner: "ultra lite is still unplayable.  So no need for it."): the preset, its Detail button and the tighter button padding are gone; the labels are Low, Medium, High, Ultra again.
 
 **Pause** (moved from CLAUDE.md): `pause()` shows the title screen on its last step with Resume everywhere.
+
+## Turn your phone sideways, and sound (2026-12-01)
+
+The owner: "When the player is in portrait mode tell them it is better to turn their phone sideways and play in landscape in the initial title screen. Use an animation to emphasize it as well.   Also sound is inportant"
+
+- **`.turn` notice** (index.html, two copies: in `#launch` and at the top of `#menu`'s first step): "Turn your phone sideways for the best ride", an inline-SVG phone that rotates upright to sideways (`tf-turn`, 3.6 s loop, holds at both ends) with a glowing border (`tf-glow`). Shown only under `@media (orientation: portrait) and (pointer: coarse) and (max-width: 820px)`: pure CSS, so it goes the moment the phone is turned, and a tall desktop window never sees it. `#menu` shows it only on `data-step='rider'` (the first step, which a player who skipped the launch screen via `tf-launched` meets first). `prefers-reduced-motion`: a static sideways phone, no glow. A hint, never a gate: Let's Float! and Ride work in portrait.
+- **Sound line** (`.snd`, `#launch` only, every orientation): a speaker whose waves pulse (`tf-wave`), "Sound on, volume up: the ride sounds great.", and the iPhone tip "Silent switch on? Flip it so the ride has sound." The launch tap is still the audio gesture (`dismissLaunch`; `audio.js` untouched).
+- Checks: 390 x 664 portrait (launch and first step fit, no scrolling), 844 x 390, 874 x 292 (no notice), 1280 x 720 (no notice). `tests/menuflow.test.mjs` pins the markup and the CSS rules (media query, reduced-motion).
