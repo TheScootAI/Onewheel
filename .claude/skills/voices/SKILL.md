@@ -58,4 +58,10 @@ in order), `EL_VOICES` ("Name (voice id)"), `STRANGERS`, `PASSERS`. Everything e
 - Take prefixes: the Trooper's takes are named `mannequin.*` and the Mannequin's `trooper.*` (`TAKES`).
 - Hoots ("Whooo!") do not transcribe as words: cut those on the pauses (`--cut gaps`, the default).
 - A line can be redone alone: `<take>.patch<i>.mp3` + `.align.json` replaces line i.
+- **No rebuild for rootbeer, howlau, gent** (hand edits and appended lines in their sprites: `docs/voices.md`).
+  More lines for them: `node tools/voice_add.mjs append <id> --dir <dir> --from N --take K --cut words`
+  joins the new lines to the END of the sprite without re-encoding it and adds them to voices.json. It suits
+  any speaker whose earlier takes are gone.
+- Conversations: the words are `CONVOS` in `src/chatter.js` (new ones at the END of the table), recorded as
+  each speaker's next take (event `convo`); per-line direction tags with `prompt --tags <json>`.
 - Nobody can hear the result here: say so; `node tools/soundlevel.cjs` only checks levels.

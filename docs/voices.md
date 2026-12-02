@@ -167,3 +167,59 @@ the take itself is on the flow above (put it back as `rootbeer.4.mp3`). Sung 'Oo
 not in the subtitle. Nobody has heard it.
 
 **Gent chin up redo (2026-12-01).** The owner: "Gent;s line that has Chin up needs to be redone, it does not sound like all his others." Gent's first 22 lines are Suno takes, the six continuation lines and this redo are ElevenLabs (`eleven_v4`, Timothy Pemberton Smythe - British Posh `qkG6pQFWpZTnYnoQZGFs`, default voice settings, one generation per take). Three candidates (flow `wJn9KAVNwIWY2TtSDxap`, about 358 credits with the three transcriptions: 302 for takes, 56 for checks), each transcribed as exactly "Chin up, old sport. Float on", no tag spoken, listened to on a page by the owner, who said "any of them": **take 1** (prompt `[posh older british gentleman, cheerful, theatrical] Chin up, old sport! Float on! [long pause]`, speech span 0.10 to 2.48 s) was used. The Suno takes' mp3s are gone, so gent was NOT rebuilt: the line was cut like `tools/voices.mjs` does (`PRE` / `POST`, `tighten`, `TARGET_RMS` / `PEAK`, 6 ms fades), encoded as 56 kbps mono mp3 with 0.3 s of silence before and 0.2 s after, and **appended to the end of `public/assets/voices/gent.mp3`** with `ffmpeg -f concat -c copy` (frame-exact). Checked: decoded PCM of the old part identical (0 differing samples, same md5 of the first 55 s). The line sits at t 56.192, d 2.57 (found by correlation); `voices.json` was edited by hand for that one entry's `t` and `d` only (otherFall[2], same text). The old segment (t 6.059, d 2.88) stays in the sprite, unused. Raw take and cut: `tools/data/voice_takes/gent.patch2.mp3` / `.align.json` (a full rebuild from takes would need this appended after line 21 as a patch; line 2's old Suno cut would then be back in place only if the Suno take exists). Nobody has heard it in the game.
+
+## Conversations between Rootbeer, HowLau and Gent (2026-12-02)
+
+The owner: "Record some conversations between the riders.  Do a trial with just Rootbeer, Howlau and Gent.
+Rootbeer and Howlau are brother in laws.  Rootbeer married his sister.  Gent is visiting from England and
+they are showing him these trails." Ten conversations, 45 lines (`CONVOS` in `src/chatter.js`; the scripts and
+the rules are in `docs/features/voices.md`, "Conversations"): Rootbeer 14 lines, HowLau 11, Gent 20, event
+`convo`, each speaker's lines in the order of their turns through the table.
+
+- **Voices**: the same ElevenLabs voices as each one's other ElevenLabs lines (`EL_VOICES`): Rootbeer "Mason
+  Reed - Warm, Deep, Grounded and Smooth" (`8PwhAQYisogJcn6egCE6`), HowLau "Mike Deez"
+  (`Rg4XV3qXKlY47ziGnBjL`), Gent "Timothy Pemberton Smythe - British Posh" (`qkG6pQFWpZTnYnoQZGFs`).
+  HowLau is that voice throughout; Rootbeer's and Gent's first 22 lines are Suno takes in another voice, so
+  their conversation lines match their slow-poke and steep-drop lines (and Rootbeer's catch phrase), not their
+  oldest ones. Nobody has listened to whether that jars.
+- **Takes**: ONE `eleven_v4` generation per speaker, default voice settings, all on flow
+  `n0gZDYNYK4I9nlS8X8FE`: `rootbeer.5.mp3` (41.3 s, 952 credits), `howlau.3.mp3` (32.3 s, 769), `gent.3.mp3`
+  (69.7 s, 1,367). Every line has its own short direction tag and is followed by `[long pause]`; the first
+  line's tag carries the character (`[posh older british gentleman, curious, cheerful]`), the others only the
+  delivery (`[dry, wry]`, `[defensive, deadpan]`, `[teasing, gleeful]` ...). The tags are kept as
+  `tools/data/voice_takes/<take>.tags.json`: `node tools/voice_add.mjs prompt gent --from 28 --take 3 --tags
+  tools/data/voice_takes/gent.3.tags.json` prints the exact prompt again (rootbeer `--from 30 --take 5`,
+  howlau `--from 28 --take 3`).
+- **Checks**: a real transcription of each take (the mp3 attached to the flow, `eleven_scribe_v1`; 227, 178
+  and 383 credits): every line was said word for word and no tag was spoken, with two differences in
+  spelling only: Rootbeer said "How's the weather treating you?" where the script had "How is" (the script
+  was changed to what he says before anything was built), and "Marvellous" is transcribed "Marvelous". Cut on
+  the words (`tools/voices_align_el.mjs`, snapped to the audio, no quiet-gap warning; the pauses between lines
+  are 0.7 to 1.5 s). The cutter ends a line at its last sound within 30 dB of the take's peak, which for six
+  lines is up to 0.27 s before the transcription's end of the last word; the 0.22 s kept after a cut (`POST`)
+  covers it (measured on the worst, HowLau's "...no tree on it.": the tail is at -34 dB in its last 0.1 s and
+  -57 dB after it).
+- **Appended, not rebuilt** (`node tools/voice_add.mjs append <id> --dir <takes> --from N --take K --cut words
+  --tags <json>`, new with this batch). `tools/voices.mjs` rebuilds a whole sprite from every take, which
+  re-encodes it, needs every earlier take (they are not in the repo; some were still in an old scratchpad,
+  which a reboot clears) and would have to reproduce two hand edits: Gent's "Chin up" redo was joined to the
+  end of `gent.mp3` by hand, and Rootbeer's rut song entry was shortened by hand. A rebuild was not tried. So
+  for all three the new lines were cut and levelled exactly as `voices.mjs` does (`PRE`, `POST`, `tighten`, `level`:
+  its `TARGET_RMS` / `PEAK` and 6 ms fades), encoded as 56 kbps mono mp3 with 0.2 s of silence between them
+  and joined to the END of the sprite with `ffmpeg -f concat -c copy`, so the old audio is not re-encoded. The
+  tool then decodes the result and checks: the old part is sample for sample what it was (0 differing samples
+  for all three), each new line is found by correlation where it was put (match 0.87 to 1.00, one constant
+  shift per sprite: 1,826, 2,018 and 1,700 samples, the join's padding), nobody else's `voices.json` entry
+  changed, no old line moved. `t` is where the line was found. In headless Chromium `decodeAudioData` gives
+  the whole joined sprite (94.8, 76.5 and 115.4 s) with every line, old and new, loud inside its `t` .. `t +
+  d` and silent just outside; Safari was not tried. `SCRIPTS` holds the lines too, so a rebuild from takes
+  (were they all there) would put them in the same order.
+- **Sizes**: rootbeer.mp3 436 to 664 kB, howlau.mp3 338 to 536 kB, gent.mp3 413 to 808 kB: 821 kB more on the
+  default ride (these three), downloaded after the title screen like every voice.
+- **Cost**: 3,088 credits for the three takes and 788 for the three transcriptions, 3,876 in all; 15,077 of
+  the month's 128,620 used, 113,543 left (account usage read after the batch), next refill 2026-12-29.
+- **Kept**: cuts, transcriptions and tags in `tools/data/voice_takes/` (`rootbeer.5.*`, `howlau.3.*`,
+  `gent.3.*`); the take mp3s (0.5 to 1.1 MB) are on the flow above and were in the session scratchpad
+  (`convo/takes/`).
+- Nobody has heard them: not the voices, the accents, the acting, nor how the turns sound one after another
+  from three places on the trail.

@@ -217,7 +217,7 @@ src/
   speedblur.js       speed edge blur strength (no three.js; tested)
   util.js            math, seeded noise, CellCache, deepestOverlap (no three.js)
   world/
-    land.js          THE world: trail curve, height field, biomes, places, berms, pump tracks, steeps, signs, landmarks. Pure functions.
+    land.js          THE world: trail curve, height field, biomes, places, every feature. Pure functions.
     sidewinder.js    the Sierra Sidewinder's elevation profile (from its GPX) and its zone's numbers (no imports; land.js builds the ground)
     env.js           sun, sky (with three far ranges of hills), fog, shadow rig, global shader-chunk patches, shared GLSL
     terrain.js       quadtree ground tiles + 4-layer scanned ground material (terrainVariant for the ruts)
@@ -228,24 +228,24 @@ src/
     water.js         water surfaces laid over what land.js carves, per 32 m cell
     structures.js    bridges, log cabins, a mountain's lookout (instanced boxes and logs)
     lakeplan.js      a great lake's things, where each moving one is at time t (no three.js; tested)
-    greatlake.js     draws a great lake: one sheet of water, sand, dock, boats, birds, reeds, cabin
-    ruts.js          ruts (long steeps, rut sections): a fine strip over the tread from surfaceHeight
-    signs.js         trail signs: warnings, STEEP DROP, LONG STEEP, trailhead, tutorial, PUMP TRACK, SKILLS (canvas atlas)
-    brushplan.js     brush runs: where the trail runs between chest-high bushes, how deep in a wheel is (no three.js; tested)
+    greatlake.js     draws a great lake (one sheet of water)
+    ruts.js          ruts: a fine strip over the tread from surfaceHeight
+    signs.js         trail signs (canvas atlas)
+    brushplan.js     brush runs: where, how deep in a wheel is (no three.js; tested)
     bermjumps.js     berm jumps: where, what shape (no three.js; tested)
     burnplan.js      burnt forest: where, how burnt (no three.js; tested)
     vistaplan.js     vistas, long views: where, how open, haze (no three.js; tested)
     slowplan.js      slow areas: boulder gardens, trail splits, fords: where, shape, lanes (no three.js; tested)
-    skillplan.js     skills features (seesaw, skinny, drop, log, wave) and a split's beams: where, shape (no three.js; tested)
+    skillplan.js     skills features and a split's beams: where, shape (no three.js; tested)
     skills.js        draws them: timber boxes and logs, a seesaw's plank tipped by skillplan's own function
-    landmarks.js     TV tower, barn, power line, fire lookout, turbines, water tower (baked, own far fog)
-    fauna.js         wildlife logic: who lives in each 40 m, each animal's state machine (no three.js; tested)
-    critters.js      the animals' models (lofted tubes, vertex colours, a few bones) and their poses
-    wildlife.js      draws them: an instanced mesh per species, bones in a texture, view culling
-    passersby.js     trail traffic: encounters, rangers' posts, lanes, passing, shouts (no three.js; tested)
-    folk.js          hiker, bike (a kid's smaller), onewheeler, ranger's truck: lofted tubes, a few bones
-    rescue.js        draws the ambulance (built on first use): van, light bar, ground wash; medics via traffic.js
-    traffic.js       draws them: four instanced meshes, bones and four clothes colours per person in a texture
+    landmarks.js     the landmarks' models (baked, own far fog)
+    fauna.js         wildlife logic (no three.js; tested)
+    critters.js      the animals' models and poses
+    wildlife.js      draws them (instanced per species)
+    passersby.js     trail traffic: encounters, lanes, shouts (no three.js; tested)
+    folk.js          hiker, bike, onewheeler, ranger's truck: the models
+    rescue.js        draws the ambulance (built on first use); medics via traffic.js
+    traffic.js       draws them (instanced, bones in a texture)
     blank.jpg        stand-in for unused ez-tree photos (vite.config.js alias)
   rider/
     physics.js       BoardSim. Sign conventions are defined at the top of this file.
@@ -270,7 +270,7 @@ tests/
   signs.test.mjs skills.test.mjs slowareas.test.mjs longbridge.test.mjs speedblur.test.mjs steepdrop.test.mjs timeofday.test.mjs tools.test.mjs world.test.mjs
   bermjump.test.mjs burn.test.mjs vista.test.mjs
 tools/
-  testsum.mjs                 the tests, a few lines out (failing files, names, first error)
+  testsum.mjs                 the tests, a few lines out
   where.mjs                   count, spacing and first positions of a trail feature
   shot.cjs                    one headless screenshot (software GL)
   shotset.cjs                 many screenshots with one Vite + browser of its own
@@ -453,8 +453,9 @@ Must not break: distances to people are metres on the ground / of trail (`trailL
 Details: `docs/features/friends.md`.
 
 ### Voices
-Recorded speech, one mp3 sprite per speaker (decision above; the owner: "Rootbeer has a catch phrase. 'I am Rootbeer...Rootbeer Float. Get it?'", "All the hikers and what not should have their lines recorded"; the Trooper and the Mannequin swapped voices: "I feel the mannequin voice and the trooper voices are reversed"; "Rootbeer is also known for singing a song in the ruts.  I forget how it goes but it is something about the rut itself."; "redo the rut song.  Cut out the whole last part from the Rootbeer part."; "Gent;s line that has Chin up needs to be redone, it does not sound like all his others"). `chatter.js`, `audio.js` `Sound.say`, `hud.say`, `tools/voices.mjs`, the `voices` skill; `tests/chatter.test.mjs`.
+Recorded speech, one mp3 sprite per speaker (decision above; the owner: "Rootbeer has a catch phrase. 'I am Rootbeer...Rootbeer Float. Get it?'", "All the hikers and what not should have their lines recorded"; the Trooper and the Mannequin swapped voices: "I feel the mannequin voice and the trooper voices are reversed"; "Rootbeer is also known for singing a song in the ruts.  I forget how it goes but it is something about the rut itself."; "redo the rut song.  Cut out the whole last part from the Rootbeer part."; "Gent;s line that has Chin up needs to be redone, it does not sound like all his others"; "Record some conversations between the riders.  Do a trial with just Rootbeer, Howlau and Gent.  Rootbeer and Howlau are brother in laws.  Rootbeer married his sister.  Gent is visiting from England and they are showing him these trails."). `chatter.js`, `audio.js` `Sound.say`, `hud.say`, `tools/voices.mjs`, the `voices` skill; `tests/chatter.test.mjs`.
 Must not break: lines change in `tools/voices.mjs` (or `SHOUTS` / `LINES` in `passersby.js`), never by hand in `voices.json`; one speaker at a time, priorities and cooldowns keep it sparse (the grit must not be buried); a character without a `voices.json` entry is silent; the rut song (`rutsong`) is only the PLAYER's Rootbeer, once per rut section (`RUT`) and at most every 10 minutes ("Don't sing the rut song more than once every 10 minutes."), a fall cuts it off.
+Conversations (`CONVOS` in `chatter.js`; `?convo=0` off, `?convo=N` tries one): only when the ride is exactly those three, rare (a minute in, then every 3 to 5), turn by turn; anything above the chat cuts one off; none twice running; the player's character speaks its turns (an exception to noises only); their lines are appended to the sprites (`voice_add.mjs append`), never rebuilt.
 Details: `docs/features/voices.md`; recording log `docs/voices.md`.
 
 ### Wildlife

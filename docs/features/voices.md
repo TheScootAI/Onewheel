@@ -14,13 +14,14 @@ How each batch was recorded, cut and checked (voices, takes, flows, transcriptio
   whoo after big air).
 - **Who has a voice** (`public/assets/voices/voices.json`, checked 2026-11-29): the nine riders
   `michelle trooper gent rootbeer bolt ranger pixie howlau mannequin` (28 lines each, Rootbeer 30 with his
-  catch phrase and rut song), the strangers `parkranger` (6) and `karen` (7), and the trail traffic `hikerf` `hikerm`
+  catch phrase and rut song; since 2026-12-02 Rootbeer, HowLau and Gent also have 14, 11 and 20 conversation
+  lines, event `convo`: see Conversations below), the strangers `parkranger` (6) and `karen` (7), and the trail traffic `hikerf` `hikerm`
   (17 entries each), `biker` (10), `kidgirl` `kidboy` (15) and `wheeler` (10). A character without an
   entry is silent (`useVoices` skips it, `Chatter._can` returns false). The Trooper and the Mannequin
   swapped voices on request ("I feel the mannequin voice and the trooper voices are reversed"): `TAKES`
   in `tools/voices.mjs`.
-- **ElevenLabs budget** (account usage read 2026-11-29): creator tier, 6,958 of 128,620 characters used
-  this month, 121,662 left, next refill 2026-12-29.
+- **ElevenLabs budget** (account usage read 2026-12-02, after the conversations): creator tier, 15,077 of
+  128,620 characters used this month, 113,543 left, next refill 2026-12-29.
 - **Format**: `voices.json` is `{ id: { file: 'voices/<id>.mp3', lines: { event: [{ t, d, text }] } } }`
   (`t`, `d` seconds into the sprite; `d` is also how long the speaker is busy). Change a line in
   `tools/voices.mjs` (or `SHOUTS` / `LINES` in `passersby.js` for strangers and traffic), never by hand,
@@ -41,7 +42,8 @@ How each batch was recorded, cut and checked (voices, takes, flows, transcriptio
   higher one drops pending lower ones; quiet gaps and per-event cooldowns (a bonk is commented on about
   one time in three or four, never within 8 s of the last); never the same variant twice running; a
   friend further than 40 m (`HEAR_DIST`), or lying down, says nothing; the player's own character only
-  makes noises (and Rootbeer's catch phrase); solo rides only have those; nothing in the menu or paused.
+  makes noises (and Rootbeer's catch phrase and rut song, and its turns in a conversation); solo rides only
+  have the noises, the catch phrase and the song; nothing in the menu or paused.
   Who speaks is decided when the line is due, not when the event happened. `tests/chatter.test.mjs`
   pins the rules and requires every event of every character in the real `voices.json`.
 - **Slow poke and steep drops** (lines 22 to 27 of each rider's script, `MORE`): `slowpoke` x2 (a friend
@@ -92,3 +94,94 @@ How each batch was recorded, cut and checked (voices, takes, flows, transcriptio
 ## The rut song at most once every 10 minutes (2026-12-01)
 
 The owner: "Don't sing the rut song more than once every 10 minutes." `COOLDOWN.rutsong` is 600 s (it was 60), on top of once per rut section.
+
+
+## Conversations (2026-12-02)
+
+The owner: "Record some conversations between the riders.  Do a trial with just Rootbeer, Howlau and Gent.
+Rootbeer and Howlau are brother in laws.  Rootbeer married his sister.  Gent is visiting from England and
+they are showing him these trails."
+
+A trial: ten short scripted exchanges (four or five turns, 45 lines in all) between the three while they
+ride. Rootbeer married HowLau's sister (never named: "my sister", "your sister"); Gent is over from England
+and being shown the trails. Each can be said anywhere on a ride: none refers to a place.
+
+- **One table**: `CONVOS` in `src/chatter.js`, a list of conversations, each a list of `[speaker, text]`
+  turns. `tools/voices.mjs` imports it (`convoLines(speaker)`: that speaker's turns through the table, in
+  order) as the END of each of the three's script, event `convo`, so the words are written once and the
+  subtitle cannot differ from the recording's script. In `voices.json` a speaker's `lines.convo[i]` is their
+  i-th turn through the table. **Adding or changing a conversation means recording**: append new
+  conversations at the END of `CONVOS` (earlier lines keep their index) and record the new lines as one more
+  take per speaker; changing an old line needs that speaker's line redone.
+- **Who, when** (`Chatter._convo`, `CONVO`; nothing raises one, `update()` starts it by riding time like the
+  catch phrase):
+  - only when the ride is exactly Rootbeer, HowLau and Gent: the player is any one of them and the other two
+    are the friends, in either seat. Solo, or anyone else along: never. It is the default ride (Rootbeer with
+    HowLau and Gent), so most rides have them;
+  - every one of the three has all their lines in the bank (their sprites have decoded);
+  - the first 60 to 90 s into a ride (`CONVO.first`), the next 3 to 5 minutes after the last one ended
+    (`CONVO.again`);
+  - it starts only when both friends are within `CONVO.near` 25 m (riding together), nobody is down, the
+    player is not crashed, no friend stands at the lip of a steep drop, nobody is talking, chat's quiet has
+    passed (7 s since the last spoken line), no chat line is waiting, and nothing above the chat (a fall,
+    water, a bonk or big air that is commented on, steep-drop talk, a stranger's shout) is waiting or was
+    raised within `CONVO.calm` 6 s. Until then it simply waits (it is decided when due, like everything else);
+  - the turns follow each other `CONVO.gap` 0.35 s apart, one speaker at a time, each from where its speaker
+    is (`Sound.say` panned, `hud.say` subtitle `Name: "line"`: the existing path). While it runs the chat is
+    not said (a pass, the pushback, the catch phrase, the rut song wait or lapse), nor a near miss's whoop;
+  - **anything above the chat cuts it off**: the line being spoken stops (`Chatter.songCut`, which `main.js`
+    `cutLine()` reads every frame: `Sound.stopSong()` fades it in 0.03 s and the subtitle is cleared), the
+    remaining turns are abandoned and the interrupting line (the ouch, the shout) is said at once. A friend
+    riding out of earshot (`HEAR_DIST` 40 m), the menu or a pause end it after the turn being said. A
+    conversation that was cut off counts as played;
+  - each conversation is played once, in a shuffled order, before any is played again, and never the same
+    one twice running (`_nextConvo`; the bag outlives a ride). Deterministic for a seed, with its own random
+    stream (`vrng`), so no other chatter sequence moved; `main.js` salts it with the clock
+    (`setConvo(mode, Date.now())`) so each visit starts on another one.
+- **The player's character speaks its turns.** This is a deliberate exception to "the player's own character
+  only makes noises", like the catch phrase and the rut song: the owner asked for conversations between these
+  three, and the player is one of them.
+- **Switches**: `?convo=0` no conversations; `?convo=N` (1 to 10) plays conversation N about 5 s into the
+  ride (`CONVO.soon`; it only waits for whoever is talking, and still needs the three riders and their
+  sprites), then the usual cycle. `__tf.chatter.setConvo('3')` does the same in the console.
+- **Tests**: `tests/chatter.test.mjs` (the table; order of turns and the gap; the three in any seat and nobody
+  else; the gates; nothing bigger just before; cut off by a fall of any of the three, by a shout, by
+  steep-drop talk, not by a near miss; chat kept out; pause; the cycle, determinism, the salt; the switches;
+  every turn in the real `voices.json` word for word).
+- **Checked headless** (player on autopilot with two `buddy.js` friends, the real `voices.json` as the bank):
+  `?convo=1` gave the hello at 2.5 s, then the five turns of conversation 1 at 5.0, 8.0, 9.9, 12.6 and 14.4 s
+  (Gent, Rootbeer, HowLau, Rootbeer, Gent); with a staged fall 0.8 s into a third line the line was cut, the
+  ouch came in the same frame and no further turn followed. On a ride as it comes (7 minutes at 15 mph on the
+  autopilot) the first conversation was due at about 75 s but waited until 305 s, because one friend rode 41
+  to 47 m ahead for minutes: how often the three are really together depends on how the player rides. **If
+  conversations turn out too rare, `CONVO.near` and `CONVO.first` / `CONVO.again` are the numbers.**
+- **Not verified**: nobody has heard them (no audio here): the voices, the accents (Gent's British delivery,
+  whether each line sounds like its speaker's older lines), the acting, the timing of the back-and-forth, the
+  0.35 s gap, the fade when one is cut. Decoding of the joined sprites was checked in headless Chromium only,
+  not Safari. Recording: `docs/voices.md`.
+
+The scripts (speaker: line), in table order:
+
+1. Gent: I say, how do you two know each other? / Rootbeer: I married his sister. / HowLau: Best thing that
+   ever happened to him. / Rootbeer: He is not wrong. / Gent: Splendid! A family that floats together.
+2. HowLau: So, got trails like this back in England? / Gent: We have lanes, old chap. And a great deal of
+   mud. / Rootbeer: Mud we can find you, buddy. / Gent: How terribly kind.
+3. Rootbeer: How's the weather treating you? / Gent: Sunshine! Twice in one week! I may faint. / HowLau:
+   Hang in there, my man. / Gent: At home we would call this a miracle.
+4. Gent: I say, when do we stop for tea? / HowLau: Tea? We brought trail mix. / Gent: Trail mix. Good
+   heavens. / Rootbeer: There is root beer in the truck, buddy. / Gent: Now you are simply showing off.
+5. HowLau: Hey, I am telling my sister you ate it last week. / Rootbeer: That was a controlled dismount. /
+   HowLau: You rolled into a bush, my man. / Gent: A controlled bush, surely. / Rootbeer: Thank you. See? He
+   gets it.
+6. Gent: Remind me. What is the pushback, again? / Rootbeer: The board lifts its nose and says, easy there. /
+   HowLau: And then you ease off. Unlike this guy. / Rootbeer: Hey, I ease off. Eventually. / Gent: Rather
+   like my old horse.
+7. Rootbeer: You keep drifting left, buddy. / Gent: Force of habit. At home we ride on the proper side. /
+   HowLau: Out here, the proper side is the one with no tree on it. / Gent: Noted, old bean.
+8. Rootbeer: Dinner at our place after this. Your sister is making lasagna. / HowLau: She learned that from
+   me, you know. / Rootbeer: She says the opposite, buddy. / Gent: I shall judge for myself. Twice, if I may.
+9. Gent: I believe I have the hang of this bonking business. / HowLau: Preload, then pop, right on the rock. /
+   Gent: Preload, pop. And if one misses the rock? / Rootbeer: Then you find out how soft the dirt is. / Gent:
+   Most reassuring. Thank you both.
+10. Rootbeer: So, what do you think of our trails? / Gent: Marvellous! I may never go home. / HowLau: Told
+    you. Best dirt in the world. / Gent: I shall write to everyone in England. They will be furious.

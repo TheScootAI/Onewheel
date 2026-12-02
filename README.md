@@ -346,6 +346,8 @@ what you hear. Rootbeer has a catch phrase: "I am Rootbeer... Rootbeer Float. Ge
 a few seconds after you get going and every six to ten minutes; as a friend when he first catches up). As your rider he also sings a made-up song about the rut
 once in each rut section.
 
+Ride as Rootbeer, HowLau or Gent with the other two as your friends (the default ride) and every few minutes the three have a short conversation, your own rider included: Rootbeer and HowLau are brothers-in-law (Rootbeer married HowLau's sister) and Gent is over from England, being shown the trails. A fall cuts them off. `?convo=0` turns the conversations off; `?convo=3` plays the third one a few seconds into the ride (1 to 10).
+
 ## How it works
 
 **World** (`src/world`)
@@ -440,7 +442,7 @@ scripts they use, each with `--help`:
 | `tools/merge_branch.mjs` | merge a helper's branch, conflicts by line, test summary |
 | `tools/blender_up.sh` / `blender_down.sh` | start / stop headless Blender with the Blender MCP server (`docs/blender.md`) |
 | `tools/wt-setup.sh` | ready a git worktree (node_modules, a free port) |
-| `tools/voice_add.mjs`, `tools/voices.mjs` | record and build voice lines |
+| `tools/voice_add.mjs`, `tools/voices.mjs` | record and build voice lines (`append`: more lines for a sprite without rebuilding it) |
 
 `.claude/settings.json` registers two hooks: one installs dependencies when a cloud session
 starts, the other syntax-checks each edited file and runs the tests after edits to code they cover.
