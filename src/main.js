@@ -5,7 +5,9 @@ import { Environment, installShaderPatches, shared } from './world/env.js';
 import { Terrain, makeTerrainMaterial, GROUND_LAYERS } from './world/terrain.js';
 import { trailAhead, trailDX, trailX, nearestTrail, placeAt, setCourse, PLACE_PERIOD } from './world/land.js';
 import { pickCourse } from './course.js';
-import { TIME, TIME_NAME, saveTime, OBJECTS } from './timeofday.js';
+import { TIME, TIME_NAME, saveTime, OBJECTS, STYLE_NAME } from './timeofday.js';
+// (the page says which art style it is in, for the style's own colours in index.html: docs/features/art-styles2.md)
+if (STYLE_NAME !== 'default') document.documentElement.dataset.style = STYLE_NAME;
 import { buildPrototypes, texturesReady } from './world/trees.js';
 import { downloads, fileName } from './downloads.js';
 import { Water } from './world/water.js';

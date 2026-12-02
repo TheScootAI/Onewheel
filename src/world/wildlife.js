@@ -14,6 +14,8 @@ import { Fauna } from './fauna.js';
 import { buildCritters, MAX_BONES } from './critters.js';
 import { nearestTrail, trailAhead, trailDX, trailX } from './land.js';
 import { TIME } from '../timeofday.js';
+import { OBJECTS } from '../timeofday.js';
+import { painted } from '../storybook/paint.js';
 
 const MAX_SLOTS = 48; // animals on screen at once, all species together
 const CAP = { deer: 12, bear: 4, squirrel: 8, rabbit: 6, fox: 4, turkey: 12, hawk: 6 };
@@ -102,6 +104,7 @@ export class Wildlife {
     this.boneTex.needsUpdate = true;
     const bones = { value: this.boneTex };
     this.material = skinned(new THREE.MeshLambertMaterial({ vertexColors: true }), bones, false);
+    if (OBJECTS) painted(this.material, { edge: 0.45, dab: 0.1, dabScale: 6 }); // (the storybook style: painted, src/storybook/paint.js)
     this.depthMaterial = skinned(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), bones, true);
 
     this.models = buildCritters();

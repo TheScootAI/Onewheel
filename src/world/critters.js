@@ -12,6 +12,7 @@
 // down, a tail pointing back goes UP); so a leg swings FORWARD with a negative angle.
 
 import * as THREE from 'three';
+import { OBJECTS } from '../timeofday.js';
 
 export const MAX_BONES = 20;
 const TAU = Math.PI * 2;
@@ -21,6 +22,9 @@ const sat = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
 
 /** A section of a tube: centre, half width, half depth, bone (index name, or [a, b, weight of a]), colour. */
 export const s = (x, y, z, rx, ry, bone, color) => ({ x, y, z, rx, ry, bone, color });
+
+// (the storybook style, timeofday.js OBJECTS: every animal and passer-by is drawn plumper, a soft toy of itself)
+const PLUMP = OBJECTS ? 1.22 : 1;
 
 export class Kit {
   /** bones: [name, parent name | null, x, y, z] with parents first. */
@@ -72,7 +76,7 @@ export class Kit {
         const a = (j / n) * TAU;
         const cs = Math.cos(a);
         const sn = Math.sin(a);
-        v.copy(p[i]).addScaledVector(side, q.rx * cs).addScaledVector(other, q.ry * sn);
+        v.copy(p[i]).addScaledVector(side, q.rx * cs * PLUMP).addScaledVector(other, q.ry * sn * PLUMP);
         push(v, q, -(side.y * cs + other.y * sn)); // (how far round to the underside this vertex is)
       }
       if (i === 0) tips[0] = p[0].clone().addScaledVector(t, -cap * Math.min(q.rx, q.ry));
