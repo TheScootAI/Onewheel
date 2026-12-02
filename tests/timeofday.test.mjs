@@ -2,7 +2,7 @@
 // pinned to the numbers the game had before there was a choice, so day never changes.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { TIME_KEY, TIME_NAMES, TIME_PRESETS, TIME_NAME, TIME, pickTime, saveTime } from '../src/timeofday.js';
+import { TIME_KEY, TIME_NAMES, TIME_PRESETS, TIME_NAME, TIME, pickTime, saveTime, pickStyle, STYLES, STYLE_NAMES, STYLE_NAME, ART } from '../src/timeofday.js';
 
 const store = (init = {}) => {
   const m = new Map(Object.entries(init));
@@ -107,4 +107,35 @@ test('the sunset sun is low and ahead of a rider heading +z', () => {
   const s = TIME_PRESETS.sunset;
   assert.ok(s.sunElevation >= 4 && s.sunElevation <= 12, 'about 4 to 12 degrees up');
   assert.ok(Math.abs(s.sunAzimuth) > 15 && Math.abs(s.sunAzimuth) < 60, 'ahead and to one side');
+});
+
+// --- Art style (docs/features/art-styles.md): ?style=default is the look the game had, anything else the cartoon.
+
+test('the art style: the cartoon unless ?style=default asks for the look the game had', () => {
+  assert.equal(pickStyle(P('')), 'cartoon');
+  assert.equal(pickStyle(P('style=cartoon')), 'cartoon');
+  assert.equal(pickStyle(P('style=default')), 'default');
+  for (const odd of ['Default', 'classic', 'constructor', '__proto__', '']) assert.equal(pickStyle(P('style=' + odd)), 'cartoon', odd);
+  assert.deepEqual(Object.keys(STYLES).sort(), Object.keys(STYLE_NAMES).sort());
+});
+
+test('in Node there is no page: the module is on the look the game had, and the light is the preset itself', () => {
+  assert.equal(pickStyle(null), 'default');
+  assert.equal(STYLE_NAME, 'default');
+  assert.equal(ART, null);
+  assert.equal(STYLES.default, null);
+  assert.equal(TIME, TIME_PRESETS.day);
+});
+
+test('a style only overlays light the time of day already has, for every time of day', () => {
+  const keys = new Set(Object.keys(TIME_PRESETS.day));
+  for (const [name, style] of Object.entries(STYLES)) {
+    if (!style) continue;
+    assert.deepEqual(Object.keys(style.time).sort(), Object.keys(TIME_NAMES).sort(), name);
+    for (const [time, over] of Object.entries(style.time)) {
+      for (const k of Object.keys(over)) assert.ok(keys.has(k), `${name}.${time}.${k} is not a light the presets have`);
+      // where the sun stands (and with it every shadow, the caster set and the pop-in rules) is the time of day's alone
+      for (const k of ['sunElevation', 'sunAzimuth', 'casterCap', 'crownShadow', 'fogScale']) assert.ok(!(k in over), `${name}.${time} moves ${k}`);
+    }
+  }
 });

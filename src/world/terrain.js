@@ -156,7 +156,7 @@ export function makeTerrainMaterial(textures, renderer, quality) {
   const noiseTex = makeNoiseTexture(256);
 
   const mat = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 });
-  const G = ART && ART.ground;
+  const G = ART && ART.ground; // the cartoon look (timeofday.js): the photos read from a coarser mip (smooth, and cheaper), flatter bumps, clean colours
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.tNoise = { value: noiseTex };
     shader.uniforms.uFar = shared.uFar;
@@ -196,7 +196,7 @@ vec4 owHeightBlend(vec4 w, vec4 h) {
         /* glsl */ `
   {
     vec2 wxz = vWPos.xz;
-    vec2 dx = dFdx(wxz)${G ? ` * ${G.blur.toFixed(1)}` : ''}; // (the cartoon look reads the photos from a coarser mip: smooth, and cheaper)
+    vec2 dx = dFdx(wxz)${G ? ` * ${G.blur.toFixed(1)}` : ''};
     vec2 dy = dFdy(wxz)${G ? ` * ${G.blur.toFixed(1)}` : ''};
     vec4 nzL = texture2D(tNoise, wxz * 0.012);
     vec4 nzM = texture2D(tNoise, wxz * 0.09);

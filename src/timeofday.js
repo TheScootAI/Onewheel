@@ -187,7 +187,7 @@ export const STYLES = {
       grass: [1.35, [0.72, 1.18, 0.62]],
       flower: [1.5, [1.12, 1.12, 1.12]],
       plant: [1.4, [0.85, 1.25, 0.7]],
-      rock: { bias: 2.5, sat: 1.3, gain: [1.12, 1.08, 1.22], normal: 0.45, moss: [0.13, 0.25, 0.045], mossy: 0.7 },
+      rock: { bias: 2.5, sat: 0.7, gain: [1.05, 1.02, 1.2], normal: 0.45, moss: [0.13, 0.25, 0.045], mossy: 0.7 },
     },
     // water (water.js): the shallows, the deep, the dark line of the far bank in the mirror
     water: { shallow: [0.08, 0.34, 0.42], deep: [0.015, 0.13, 0.33], bank: [0.04, 0.16, 0.08] },
@@ -195,13 +195,14 @@ export const STYLES = {
     // grown by] for the full mesh, the mid level and the shadow casters (all cards, then 2 x 1.38 and 6 x 2.35 in the classic look)
     foliage: {
       leaf: { oak: ['#9ad63a', '#4c9c2a', '#226a3c', '#3a8830'], ash: ['#b2e04a', '#5eae30', '#2a7844', '#489a36'], aspen: ['#d2e650', '#8cbc30', '#46883c', '#6aa634'], pine: ['#7cc848', '#2c8a3c', '#17584a', '#237a42'] },
-      thin: [[2, 1.2], [3, 1.45], [8, 2.5]],
+      thin: [[2, 1.12], [3, 1.36], [8, 2.5]],
+      near: [1.8, 4.5], // leaves dither away between these distances from the camera (m): a solid clump must not hide the rider
     },
     // bark: `flat` of the way to `color` (times the photo's own light and dark), bumps at `normal` (1.4), trunks `flare` wider at the root
     bark: { color: [0.36, 0.13, 0.065], flat: 0.75, normal: 0.6, flare: 0.5 },
     // the ground (terrain.js): the photos read from a coarser mip (`blur` times the footprint), their bumps flattened
     // (`normal`, 1.25 in the classic look), each layer `flat` of the way to its own clean colour, more of the floor grass
-    ground: { blur: 4, normal: 0.4, flat: 0.55, grassy: 0.08, needles: [0.2, 0.115, 0.05], leaves: [0.27, 0.18, 0.06], grass: [0.115, 0.28, 0.036], trail: [0.6, 0.3, 0.115] },
+    ground: { blur: 4, normal: 0.4, flat: 0.55, grassy: 0.08, needles: [0.2, 0.115, 0.05], leaves: [0.27, 0.18, 0.06], grass: [0.115, 0.28, 0.036], trail: [0.7, 0.28, 0.075] },
   },
 };
 

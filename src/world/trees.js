@@ -174,15 +174,15 @@ function cartoonLeafMap(type) {
   };
   if (type === 'pine') {
     // a bough: tiers of scallops, the widest at the stem end (the bottom of the card), each over the one below
-    const TIERS = 5;
+    const TIERS = 4;
     for (let k = 0; k < TIERS; k++) {
       const f = k / (TIERS - 1);
       const y = 214 - f * 168;
       const half = 96 * Math.pow(1 - f, 0.8) + 16;
-      const n = Math.max(1, Math.round(half / 22));
+      const n = Math.max(1, Math.round(half / 28));
       for (let i = 0; i < n; i++) {
         const u = n === 1 ? 0 : (i / (n - 1)) * 2 - 1;
-        lobe(128 + u * (half - 20) + (rnd() - 0.5) * 6, y + Math.abs(u) * 14 + (rnd() - 0.5) * 6, 22 + (1 - f) * 8 + rnd() * 5);
+        lobe(128 + u * (half - 24) + (rnd() - 0.5) * 6, y + Math.abs(u) * 14 + (rnd() - 0.5) * 6, 27 + (1 - f) * 9 + rnd() * 5);
       }
     }
   } else {
@@ -321,6 +321,10 @@ function patchTree(shader, uniforms, leaf, lit) {
   shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>\n${TREE_FRAG_PARS}`);
 }
 
+// The cartoon look's clumps are solid where a photo of a twig was mostly air: a bough between the camera and the
+// rider hid the rider. Leaves dither away close to the camera (a fade by distance in the shader: nothing pops).
+const NEAR = ART ? ` * step( owH, smoothstep( ${ART.foliage.near[0].toFixed(1)}, ${ART.foliage.near[1].toFixed(1)}, distance( vWPos, cameraPosition ) ) * 1.02 )` : '';
+
 function makeLeafMaterial(map, alphaTest, uniforms) {
   const mat = new THREE.MeshLambertMaterial({
     map,
@@ -338,7 +342,7 @@ function makeLeafMaterial(map, alphaTest, uniforms) {
   ${UNPREMULTIPLY_GLSL}
   // keep coverage as cards shrink with distance, then dither out into the impostor
   diffuseColor.a *= 1.0 + distance( vWPos, cameraPosition ) * 0.018;
-  { float owH = owHash( gl_FragCoord.xy ); diffuseColor.a *= step( owH, vOwFade * 1.02 ) * step( vOwFadeIn, owH ); }
+  { float owH = owHash( gl_FragCoord.xy ); diffuseColor.a *= step( owH, vOwFade * 1.02 ) * step( vOwFadeIn, owH )${NEAR}; }
 `,
     );
   };
