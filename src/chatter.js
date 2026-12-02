@@ -78,8 +78,9 @@ export const CATCH = { go: 2, first: [4, 7], againPlayer: [360, 600], friendFirs
 // once). Nothing raises one: update() starts it by riding time, like the catch phrase.
 //   * only when the ride is exactly these three (the player is any one of them, the other two the friends, any
 //     seats), every line is in the bank, nobody is down or standing at a drop, and both friends are close: it
-//     starts within CONVO.near m (riding together, not one of them just in earshot) and goes on within HEAR_DIST
-//     (a friend who rides out of hearing: the turn being said is the last)
+//     STARTS only within CONVO.near m (riding together, well inside HEAR_DIST, not one of them just in earshot).
+//     Once started it is said to the end however far they drift (the friends ride ahead and wait: at 13 mph
+//     both are within 40 m only a third of the time, and half a conversation is worse than a faint one)
 //   * rare: the first CONVO.first s into a ride, the next CONVO.again s after the last one ended
 //   * it waits for chat's quiet, and never starts while something above the chat (a fall, water, a bonk, air, a
 //     steep drop, a stranger) is waiting or within CONVO.calm s after one
@@ -399,8 +400,8 @@ export class Chatter {
     return null;
   }
 
-  /** The ride is the three of CONVO_TRIO, all their lines are here, and they are together (within `reach` m) and up. */
-  _convoOk(s, reach = HEAR_DIST) {
+  /** The ride is the three of CONVO_TRIO, all their lines are here, and they are up and (to start one) within `reach` m. */
+  _convoOk(s, reach = Infinity) {
     const friends = s.friends || [];
     const on = [s.player, ...friends];
     if (on.length !== CONVO_TRIO.length || s.crashed) return false;
@@ -409,7 +410,7 @@ export class Chatter {
       if (!Array.isArray(list) || list.length < CONVO_COUNT[c]) return false;
     }
     for (let i = 0; i < friends.length; i++) {
-      if (!((s.dist && s.dist[i]) <= reach) || (s.down && s.down[i]) || (s.ponder && s.ponder[i])) return false;
+      if (!((s.dist && s.dist[i]) <= reach || reach === Infinity) || (s.down && s.down[i]) || (s.ponder && s.ponder[i])) return false;
     }
     return true;
   }
@@ -433,7 +434,7 @@ export class Chatter {
     const now = this.now;
     const high = this.queue.some((q) => q.prio > P_CHAT && !q.quiet);
     if (this.convo) {
-      // they are no longer together (or it was switched off): the turn being said is the last
+      // somebody is down or stands at a drop, or it was switched off: the turn being said is the last
       if (high || !this.convoOn || !this._convoOk(s)) {
         this._convoEnd(high);
         return null;

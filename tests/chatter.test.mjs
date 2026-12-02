@@ -910,17 +910,23 @@ test('a conversation waits until they are together and up, and needs every line 
     const later = run(ch, 3, trio());
     assert.equal(turnsOf(later)[0]?.turn, 0, `after ${JSON.stringify(over)}`);
   }
-  // once it runs, a friend may drift as far as earshot; beyond it the turn being said is the last
+  // distance only decides the start: once it runs it is said to the end, however far a friend drifts
   const ch = new Chatter(b, 9);
   const said = [];
   while (!said.length) run(ch, DT, trio(), said);
-  run(ch, 5, trio({ dist: [HEAR_DIST - 2, 6] }), said);
-  assert.ok(turnsOf(said).length >= 2 && ch.convo, 'still talking at 38 m');
-  const n = turnsOf(said).length;
-  run(ch, 60, trio({ dist: [HEAR_DIST + 2, 6] }), said);
-  assert.ok(turnsOf(said).length <= n, 'no further turn out of earshot');
-  assert.equal(ch.songCut, false, 'nothing is cut: the line being said ends');
-  assert.equal(ch.convo, null);
+  run(ch, WHOLE, trio({ dist: [60, 6] }), said);
+  const whole = convosOf(said)[0];
+  assert.equal(whole.turns.length, CONVOS[whole.id].length, 'every turn, with a friend 60 m away');
+  assert.equal(ch.songCut, false);
+  // ... but a friend who goes down (without the fall being reported) or pulls up at a drop ends it after the turn being said
+  for (const over of [{ down: [false, true] }, { ponder: [true, false] }]) {
+    const c2 = new Chatter(b, 9);
+    const s2 = [];
+    while (!s2.length) run(c2, DT, trio(), s2);
+    run(c2, 60, trio(over), s2);
+    assert.equal(turnsOf(s2).length, 1, JSON.stringify(over));
+    assert.equal(c2.songCut, false, 'nothing is cut: the line being said ends');
+  }
   const short = convoBank();
   short.gent.convo = short.gent.convo.slice(0, -1);
   assert.equal(turnsOf(run(new Chatter(short, 9), 400, trio())).length, 0, 'a line short: none');

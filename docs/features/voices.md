@@ -121,7 +121,9 @@ and being shown the trails. Each can be said anywhere on a ride: none refers to 
   - every one of the three has all their lines in the bank (their sprites have decoded);
   - the first 60 to 90 s into a ride (`CONVO.first`), the next 3 to 5 minutes after the last one ended
     (`CONVO.again`);
-  - it starts only when both friends are within `CONVO.near` 25 m (riding together), nobody is down, the
+  - it starts only when both friends are within `CONVO.near` 25 m (riding together, well inside `HEAR_DIST`
+    40 m; distance decides the start only: once started it is said to the end however far they drift, because
+    the friends ride ahead and wait and half a conversation is worse than a faint one), nobody is down, the
     player is not crashed, no friend stands at the lip of a steep drop, nobody is talking, chat's quiet has
     passed (7 s since the last spoken line), no chat line is waiting, and nothing above the chat (a fall,
     water, a bonk or big air that is commented on, steep-drop talk, a stranger's shout) is waiting or was
@@ -135,8 +137,8 @@ and being shown the trails. Each can be said anywhere on a ride: none refers to 
     ouch, the shout) is said at once. That includes the player's own "hup" on a bonk and "whoo" after big air
     when chatter decides to say one (about one bonk in three): the request listed bonks and air among what
     interrupts; if conversations are cut too often by them, that is the rule to relax (`_add`). A friend
-    riding out of earshot (`HEAR_DIST` 40 m), the menu or a pause end it after the turn being said. A
-    conversation that was cut off counts as played;
+    pulling up at a steep drop, the menu or a pause end it after the turn being said. A conversation that was
+    cut off counts as played;
   - each conversation is played once, in a shuffled order, before any is played again, and never the same
     one twice running (`_nextConvo`; the bag outlives a ride). Deterministic for a seed, with its own random
     stream (`vrng`), so no other chatter sequence moved; `main.js` salts it with the clock
@@ -155,16 +157,17 @@ and being shown the trails. Each can be said anywhere on a ride: none refers to 
   real `voices.json` as the bank): `?convo=1` gave the hello at 2.5 s, then the five turns of conversation 1
   at 5.0, 8.0, 9.9, 12.6 and 14.4 s (Gent, Rootbeer, HowLau, Rootbeer, Gent); with a staged fall 0.8 s into a
   third line the line was cut, the ouch came in the same frame and no further turn followed. In the real game
-  loop (headless Chromium, `__tf.run`, the indexed lines copied into `sound.voiceLines` since nothing decodes
-  without a tap, subtitles read from `hud.say`): `?convo=1` showed the five subtitles in order from 4.5 s;
+  loop (headless Chromium, `__tf.run` on the autopilot at 18 mph, the indexed lines copied into
+  `sound.voiceLines` since nothing decodes without a tap, subtitles read from `hud.say`): `?convo=1` showed the
+  five subtitles in order from 4.5 s;
   `?convo=5` with a fall staged at 7 s cut the first line (sound stopped, subtitle gone) and HowLau's "Shake it
   off, float on." followed at 8.3 s; `?convo=0` had none in 2 minutes; Michelle with HowLau and Gent had none.
   Unforced, at 18 mph the first came at 63.5 s (conversation 1, all five turns) and the next at 293.8 s, cut
-  1.5 s in by one of the player's own noises; at 13 mph the first came at 80.5 s (conversation 4, all five).
+  1.5 s in by something above the chat that had no subtitle (which one was not logged); at 13 mph the first came at 80.5 s (conversation 4, all five).
 - **How often the three are together** (the same 6 minute runs): at 18 mph both friends were within 25 m all
   the time; at 13 mph (Redwood's speed until one is picked) only 13% of the time, within 40 m 36%, because
-  the friends ride ahead and wait. A conversation waits for such a moment, so a slow rider hears fewer, and
-  one can end early when a friend rides out of earshot. **If conversations turn out too rare, `CONVO.near`,
+  the friends ride ahead and wait. A conversation waits for such a moment, so a slow rider hears fewer (and its
+  later turns from further away: `Sound.say` plays a speaker beyond 46 m at 35%). **If conversations turn out too rare, `CONVO.near`,
   `CONVO.first` / `CONVO.again` and the bonk / air rule above are the numbers.**
 - **Not verified**: nobody has heard them (no audio here): the voices, the accents (Gent's British delivery,
   whether each line sounds like its speaker's older lines), the acting, the timing of the back-and-forth, the
