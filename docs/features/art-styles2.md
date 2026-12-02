@@ -151,6 +151,25 @@ flat pixels, day (z 120, 496, 1558, 2700) and sunset (z 120, 1558):
 | storybook before | **11.14 / 2.99** | **10.02 / 2.56** | 7.97 / 0.75 | 3.38 / 0.35 | 26.10 / 10.50 |
 | storybook now | **2.30 / 1.44** | **2.25 / 1.28** | 8.64 / 0.72 | 3.61 / 0.33 | 26.33 / 10.52 |
 
+**Back in the painting: `?wash=`.** The owner, next: "Ok, so I like our original and all the other ones except
+Journey and Ink and wash. Can you adjust these values a little higher for watercolor? It needs to feel a bit
+more like you are in the painting. Maybe try them around 6". The storybook shares the grade, so it shares the
+answer (`art-styles.md`, "In the painting"): a BROAD wobble (5.2 cycles a screen height, at most 0.0034 screen
+heights, `WATERCOLOR.wobble`, inherited by `STORYBOOK`) times `?wash=N` (uniform `uWash`, 0 to 2, default 1;
+`__tf.post.grade.material.uniforms.uWash.value` live). It lands on 6 for the storybook too, so it has no
+reach of its own:
+
+| storybook | swim, day | swim, sunset | swim at pan 3 px, day (z 120, 1558) | shimmer, day | time, day | step, day |
+| --- | --- | --- | --- | --- | --- | --- |
+| `?wash=0` (the calm version) | 2.27 / 1.44 | 2.28 / 1.28 | 2.37 / 1.30 | 8.70 / 0.73 | 3.64 / 0.33 | 26.59 / 10.45 |
+| **`?wash=1` (default)** | **6.00 / 1.70** | **5.58 / 1.47** | 2.81 / 1.32 | 8.16 / 0.74 | 3.48 / 0.34 | 26.26 / 10.33 |
+| `?wash=1.5` | 8.03 / 1.87 | | | 8.11 / 0.73 | 3.45 / 0.34 | 26.03 / 10.39 |
+| `?wash=2` (the most) | 9.75 / 2.05 | 9.01 / 1.76 | | 8.10 / 0.74 | 3.47 / 0.34 | 26.24 / 10.29 |
+
+The rule stays: never let anything fixed to the screen move the picture at a high frequency. With the wobble,
+what does not move with the world is the outline of grass, bushes and the rider, bent by a few pixels over a
+75 px wave, never a fine shimmer; 0 is the calm version exactly.
+
 What is fixed to what, in the storybook's own drawing:
 - **To the world** (moves with the picture): the ground's washes, rims, tread edge and grass dashes
   (`ground.js`: noise of the world position), every object's shape, the kit's out-of-true geometry
