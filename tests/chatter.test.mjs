@@ -874,7 +874,7 @@ test("the conversation table: three to six turns each, two or three speakers, no
     const n = CONVO_CAST.filter((c) => c.includes(a)).length;
     assert.ok(n >= 8, `${a} is in ${n}`);
   }
-  // the sister is never named, and nobody says a line long enough to need two breaths
+  // nobody says a line long enough to need two breaths
   for (const [, text] of CONVOS.flat()) assert.ok(text.split(/\s+/).length <= 13, text);
 });
 
@@ -926,7 +926,7 @@ test('the three in any seats; a conversation plays only when everyone in its cas
   // any three riders: only conversations whose whole cast is among them, each said from where its speaker is
   for (const [player, f0, f1] of [['michelle', 'howlau', 'gent'], ['rootbeer', 'howlau', 'michelle'], ['trooper', 'pixie', 'mannequin'], ['pixie', 'ranger', 'mannequin'], ['bolt', 'trooper', 'pixie']]) {
     const can = castable(player, f0, f1);
-    assert.ok(can.length >= 3 && can.length <= 4, `${player}, ${f0}, ${f1}: ${can.length} conversations`);
+    assert.ok(can.length >= 3, `${player}, ${f0}, ${f1}: ${can.length} conversations`); // (3 or 4 today; more when more are written)
     const cs = convosOf(run(new Chatter(b, 5), 300 * (can.length + 1), trio({ player, friends: [f0, f1] })));
     assert.ok(cs.length >= can.length, `${cs.length} played`);
     assert.deepEqual(sorted(cs.slice(0, can.length).map((c) => c.id)), can, 'each of theirs once before any again');
@@ -944,6 +944,8 @@ test('a two-person cast: the player and one friend have their one conversation o
   for (const [player, f0, f1] of [['michelle', 'bolt', ''], ['trooper', '', 'rootbeer'], ['gent', 'pixie', '']]) {
     const friend = f0 || f1;
     const can = castable(player, friend);
+    // (this test is about a pair with ONE conversation to be had: when a second is written for one of these pairs,
+    // put another pair here)
     assert.equal(can.length, 1, `${player} and ${friend} have one`);
     const cs = convosOf(run(new Chatter(b, 5), 1500, trio({ player, friends: [f0, f1], dist: [f0 ? 6 : Infinity, f1 ? 9 : Infinity] })));
     assert.equal(cs.length, 1, 'once: with nothing else to say in between it is not said again');
@@ -1107,7 +1109,7 @@ test('while a conversation runs the chat keeps out of it; the menu or a pause en
 
 test('every conversation once before any again, never the same twice running; the same seed, the same ride', () => {
   const N = TRIO_IDS.length; // (the three's own ten, and one for each two of them)
-  assert.equal(N, 13);
+  assert.ok(N >= 13, `${N} for the three`);
   const order = (seed, salt) => {
     const ch = new Chatter(convoBank(1), seed);
     if (salt != null) ch.setConvo(null, salt);

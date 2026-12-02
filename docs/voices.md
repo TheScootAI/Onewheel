@@ -290,6 +290,15 @@ through the table, after their earlier lines.
   329,004 -> 721,415 (103.0). 3.29 MB more in all; a ride loads only its own riders' sprites (the default ride,
   Rootbeer with HowLau and Gent: 2.01 -> 3.04 MB, after the title screen). The largest, Gent, is 1.25 MB: under the
   1.6 MB the batch was told to stay below, but he is the one to watch if more are added.
+- **Memory, not measured on a phone**: `audio.js` keeps each sprite decoded whole (`decodeAudioData`, one channel of
+  32-bit samples: about 0.19 MB a second at 48 kHz). So Gent's sprite is now about 34 MB in memory (22 before),
+  Rootbeer's 26 (18), HowLau's 22 (15): the default ride's three about 83 MB where they were 55, and a ride of three
+  of the others about 57 to 68 MB where it was about 30. Nobody has watched that on the owner's phone or iPad; if
+  sound stops or the page reloads on a long ride there, this is the first thing to suspect, and the cure is to
+  decode conversation lines on demand or split them into their own sprite.
+- **The cutter was checked against the old one**: on the four takes spoken word for word after the script fixes
+  (rootbeer.6, pixie.3, howlau.4, ranger.3) the letter alignment gives byte for byte the `[start, end]` pairs that
+  counting words gave.
 - **Decoding**: `ffprobe` reads each joined file's full length from its header (the seconds above), and headless
   Chromium's `decodeAudioData` gives the whole of each (98.3 to 178.7 s, 44.1 kHz) with every one of its lines, old
   and new, loud inside `t` .. `t + d` and silent just outside (0 bad of 47 to 71 lines per sprite). **Safari (the

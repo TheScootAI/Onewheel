@@ -285,8 +285,8 @@ knee, coffee and hat; Pixie's questions and Sparkle; HowLau's trail mix.
   **A ride with only one conversation to be had (the player and one friend) hears it once** and not again until
   another has been played (another friend added, or a reload): the literal reading of "never twice running",
   chosen over repeating it every four minutes. A ride of three other riders goes round its 3 or 4 in about a quarter
-  of an hour and then hears them again; if that is too repetitive the cure is more conversations per pair (cheap:
-  about 85 credits and 15 kB a line), not a new rule.
+  of an hour and then hears them again; if that is too repetitive the cure is more conversations per pair (about 80 credits,
+  18 kB of sprite and 0.5 MB of decoded sound a line: see the memory note in `docs/voices.md`), not a new rule.
 - **Numbering**: `?convo=N`, N from 1 to 53. Numbers 1 to 10 are the trial's and never move; new conversations go at
   the END of `CONVOS` (a speaker's recorded line i is their i-th turn through the table, so inserting or deleting
   one would shift every later line of its speakers: `tests/chatter.test.mjs` pins the first ten and number 11).
