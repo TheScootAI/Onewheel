@@ -41,7 +41,7 @@
 //     place slots, SLOW_SPACING of trail parameter from each other and from the last, on straight-ish
 //     level trail clear of every place's zone, steep, long steep, rut section, brush run and power line.
 
-import { grandHillZones, flowZones, placeAt, PLACE_PERIOD, trailSteepDrops, trailLongSteeps, trailRutSections, cabinDistance, waterAt, landLie, trailCurvature, trailX, trailDX, nearestTrail } from './land.js';
+import { grandHillZones, flowZones, placeAt, PLACE_PERIOD, trailSteepDrops, trailLongSteeps, trailRutSections, cabinDistance, waterAt, landLie, trailCurvature, trailX, trailDX, nearestTrail, groundHeight } from './land.js';
 import { trailBrush } from './brushplan.js';
 import { hash2i, makeRng, smoothstep } from '../util.js';
 
@@ -955,8 +955,42 @@ export function rockDistance(x, z) {
   }
   return best;
 }
+/**
+ * How tall boulder q stands over the ground at its centre (m): its crown. groundcover.js draws it this
+ * tall; physics.js holds a rider's leaning body against it (only a part lower than this hits it).
+ */
+export function boulderTall(q) {
+  return q.r * (1.3 + 0.5 * ((q.seed * 3.7) % 1)) * (q.role === 'island' ? 0.7 : q.role === 'flank' ? 0.75 : 1); // (a flank boulder is broad, up to 2.3 m across: lower, 1 to 1.4 radii)
+}
+/** The world height of boulder q's crown (cached on the record: one ground sample, the first time a body comes near). */
+export function boulderTop(q) {
+  if (q.top === undefined) q.top = groundHeight(q.x, q.z) + boulderTall(q);
+  return q.top;
+}
+/** boulderCollide for a body part at world height y: only a boulder whose crown stands above y (physics.js "Body"). Deepest hit. */
+export function boulderCollideAbove(x, z, radius, y, out) {
+  const zn = slowZone(z, 4);
+  if (!zn) return null;
+  let hit = null;
+  for (const q of zn.rocks) {
+    const ex = x - q.x;
+    const ez = z - q.z;
+    const rr = q.r + radius;
+    if (Math.abs(ez) > rr || Math.abs(ex) > rr) continue;
+    const d2 = ex * ex + ez * ez;
+    if (d2 >= rr * rr) continue;
+    const d = Math.sqrt(d2) || 1e-6;
+    if ((hit && rr - d <= out.depth) || boulderTop(q) <= y) continue;
+    out.nx = ex / d;
+    out.nz = ez / d;
+    out.depth = rr - d;
+    out.rock = q;
+    hit = out;
+  }
+  return hit;
+}
 /** A collider for lists of them (main.js: the ragdoll's). physics.js runs every board into the boulders itself, so it skips this one (`board: false`). */
-export const BOULDERS = { kind: 'rock', board: false, collide: boulderCollide };
+export const BOULDERS = { kind: 'rock', board: false, collide: boulderCollide, collideAbove: boulderCollideAbove };
 
 /** The slow area a rider at s is coming to or is in, starting within `ahead` m of parameter; or null. { kind, a (where it starts), b (where it ends), v (how fast followers take it) }. */
 const _ah = { kind: '', a: 0, b: 0 };

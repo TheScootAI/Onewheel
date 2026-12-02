@@ -50,14 +50,15 @@ function afloat(x, z, need) {
  *   flocks  [{ kind: 'duck' | 'goose', n, x, z (centre), ax, az (the way it wanders), r, ashore, seed }]
  *   lilies  [{ x, z, r, yaw }]      reeds [{ x, z, h, lean }]
  *   rack    { x, z, yaw }           fire { x, z }       benches [{ x, z, yaw }]       buoy { x, z }
- *   solids  [{ x, z, r }] circles a board or a tumbling rider runs into; the cabin's walls are place.cabin
+ *   solids  [{ x, z, r, top }] circles (top: the world height of its top) a board or a tumbling rider runs into; the cabin's walls are place.cabin
  */
 export function lakePlan(p) {
   let plan = plans.get(p.k);
   if (plan) return plan;
   const rng = makeRng(hash2i(p.k, 6151, 20261));
   const solids = [];
-  const solid = (x, z, r) => solids.push({ x, z, r });
+  // top: the world height of its top, as greatlake.js draws it (physics.js holds a leaning body only against what stands above it)
+  const solid = (x, z, r, top) => solids.push({ x, z, r, top });
 
   // --- the dock: out from the bank square to the trail, a T at its end
   const d = p.dock;
@@ -69,15 +70,15 @@ export function lakePlan(p) {
     const x = d.x + d.ux * along + px * across;
     const z = d.z + d.uz * along + pz * across;
     dock.posts.push({ x, z, bed: groundHeight(x, z) });
-    if (waterAt(x, z) > -2.5) solid(x, z, 0.12); // the ones a board can reach before it is swimming
+    if (waterAt(x, z) > -2.5) solid(x, z, 0.12, p.water + DECK + 0.52); // the ones a board can reach before it is swimming
   };
   for (let a = 0.3; a < DOCK_LENGTH - 1; a += 3.3) for (const e of [-1, 1]) post(a, e * (DOCK_WIDTH / 2 - 0.05));
   for (const e of [-1, 1]) for (const f of [-1, 1]) post(DOCK_LENGTH - 0.9 + f * 0.7, e * (DOCK_HEAD / 2 - 0.1));
   // the landward end of the deck is a thing to run into, not to ride under
-  for (let a = 0.4; a < 3.2; a += 0.7) if (waterAt(d.x + d.ux * a, d.z + d.uz * a) > -2.5) solid(d.x + d.ux * a, d.z + d.uz * a, 0.85);
+  for (let a = 0.4; a < 3.2; a += 0.7) if (waterAt(d.x + d.ux * a, d.z + d.uz * a) > -2.5) solid(d.x + d.ux * a, d.z + d.uz * a, 0.85, p.water + DECK);
   // a lifebuoy on a post at its foot
   const buoy = { x: d.x - d.ux * 0.6 + px * 1.9, z: d.z - d.uz * 0.6 + pz * 1.9, yaw };
-  solid(buoy.x, buoy.z, 0.1);
+  solid(buoy.x, buoy.z, 0.1, groundHeight(buoy.x, buoy.z) + 1.65);
 
   // --- boats
   const boats = [];
@@ -95,7 +96,7 @@ export function lakePlan(p) {
     const dx = trailDX(s);
     boats.push({ kind: 'rowboat', mode: 'beached', x, z, yaw: Math.atan(dx) + p.side * 1.15, seed: rng() * 10 });
     // (bow up the sand, stern at the water's edge)
-    for (const a of [-1.1, 0, 1.1]) solid(x + Math.sin(Math.atan(dx) + p.side * 1.15) * a, z + Math.cos(Math.atan(dx) + p.side * 1.15) * a, 0.62);
+    for (const a of [-1.1, 0, 1.1]) solid(x + Math.sin(Math.atan(dx) + p.side * 1.15) * a, z + Math.cos(Math.atan(dx) + p.side * 1.15) * a, 0.62, groundHeight(x, z) + 0.7); // (a rowboat's hull is 0.52 deep, its bow up the sand)
   }
   // a canoe out from the far shore, paddled nowhere in particular
   {
@@ -126,17 +127,17 @@ export function lakePlan(p) {
   const cc = Math.cos(c.yaw);
   // (the cabin's frame: +z out of its front, +x to its right; the wood pile is on the right, so the rack goes left of the chimney... the far end)
   const rack = { x: c.cx + cc * -6.4 + cs * 2.2, z: c.cz - cs * -6.4 + cc * 2.2, yaw: c.yaw };
-  for (const e of [-1.5, 1.5]) solid(rack.x + cs * e, rack.z + cc * e, 0.14);
+  for (const e of [-1.5, 1.5]) solid(rack.x + cs * e, rack.z + cc * e, 0.14, groundHeight(rack.x + cs * e, rack.z + cc * e) + 1.6);
   for (const [i, y] of [[0, 0.62], [1, 1.25]]) boats.push({ kind: 'canoe', mode: 'racked', x: rack.x, z: rack.z, yaw: c.yaw, y, seed: i });
   const fire = { x: p.fire.x, z: p.fire.z };
-  solid(fire.x, fire.z, 0.7);
+  solid(fire.x, fire.z, 0.7, groundHeight(fire.x, fire.z) + 0.3);
   const benches = [];
   for (const a of [c.yaw + Math.PI - 0.95, c.yaw + Math.PI + 0.95, c.yaw + 1.2, c.yaw - 1.2]) {
     const x = fire.x + Math.sin(a) * 2.0;
     const z = fire.z + Math.cos(a) * 2.0;
     if (offTread(x, z) < CLEAR + 1.1) continue; // (a bench is 1.6 m long: none where the trail comes close)
     benches.push({ x, z, yaw: a + Math.PI / 2 });
-    for (const e of [-0.55, 0, 0.55]) solid(x + Math.sin(a + Math.PI / 2) * e, z + Math.cos(a + Math.PI / 2) * e, 0.3);
+    for (const e of [-0.55, 0, 0.55]) solid(x + Math.sin(a + Math.PI / 2) * e, z + Math.cos(a + Math.PI / 2) * e, 0.3, groundHeight(x, z) + 0.49);
   }
 
   // --- birds: ducks off the beach and by the reeds, geese on the sand and further out
@@ -258,9 +259,10 @@ const _ahead = { x: 0, z: 0 };
  * The solid things as something to run into: same contract as Forest.collide (null, or `out`
  * filled with the outward normal and depth of the deepest hit for a circle at (x, z)).
  */
-export function lakeCollide(plan, x, z, radius, out) {
+export function lakeCollide(plan, x, z, radius, out, y = -Infinity) {
   let hit = null;
   for (const s of plan.solids) {
+    if (s.top <= y) continue; // (a body part above it: lakeCollideAbove)
     const ex = x - s.x;
     const ez = z - s.z;
     const rr = radius + s.r;
@@ -297,4 +299,8 @@ export function lakeCollide(plan, x, z, radius, out) {
     }
   }
   return hit;
+}
+/** lakeCollide for a body part at world height y (physics.js "Body"): only what stands above y (the cabin's walls are tall). */
+export function lakeCollideAbove(plan, x, z, radius, y, out) {
+  return lakeCollide(plan, x, z, radius, out, y);
 }

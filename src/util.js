@@ -166,6 +166,28 @@ export function deepestOverlap(solids, x, z, radius, out, hit) {
 }
 
 /**
+ * deepestOverlap for a body part at world height y (physics.js "Body"): only the solids whose top
+ * (`tops[i]`, world y, one per [x, z, r] triple) stands above y count. Same out and hit contract.
+ */
+export function deepestOverlapAbove(solids, tops, x, z, radius, y, out, hit) {
+  for (let i = 0, j = 0; i < solids.length; i += 3, j++) {
+    if (tops[j] <= y) continue;
+    const dx = x - solids[i];
+    const dz = z - solids[i + 1];
+    const rr = solids[i + 2] + radius;
+    const d2 = dx * dx + dz * dz;
+    if (d2 >= rr * rr) continue;
+    const d = Math.sqrt(d2) || 1e-4;
+    if (hit && rr - d <= hit.depth) continue;
+    hit = out;
+    out.nx = dx / d;
+    out.nz = dz / d;
+    out.depth = rr - d;
+  }
+  return hit;
+}
+
+/**
  * Is tree `c` crowded out (forest.js, "Crowding")? Yes if a tree of its own layer with a higher
  * priority stands nearer than `k` times their mean crown radius, in any of `lists` (the candidates
  * of its cell and the eight round it). Trees are { x, z, r, layer, prio }. One round, no

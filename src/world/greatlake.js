@@ -16,7 +16,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { groundHeight, trailGreatLakes, waterAt, PLACE_PERIOD } from './land.js';
-import { birdAt, boatAt, lakeCollide, lakePlan, DECK, DOCK_HEAD, DOCK_LENGTH, DOCK_WIDTH } from './lakeplan.js';
+import { birdAt, boatAt, lakeCollide, lakeCollideAbove, lakePlan, DECK, DOCK_HEAD, DOCK_LENGTH, DOCK_WIDTH } from './lakeplan.js';
 import { buildCabin } from './structures.js';
 import { makeWaterMaterial } from './water.js';
 import { makeRng } from '../util.js';
@@ -575,6 +575,15 @@ export class GreatLakes {
     for (const e of this.built.values()) {
       if (Math.abs(z - e.place.s0) > 200) continue;
       return lakeCollide(e.plan, x, z, radius, out);
+    }
+    return null;
+  }
+
+  /** collide for a body part at world height y (physics.js "Body"): a bench or the fire ring lies low, a post does not. */
+  collideAbove(x, z, radius, y, out) {
+    for (const e of this.built.values()) {
+      if (Math.abs(z - e.place.s0) > 200) continue;
+      return lakeCollideAbove(e.plan, x, z, radius, y, out);
     }
     return null;
   }
