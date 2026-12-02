@@ -51,7 +51,8 @@ rounded rock is generous by a few centimetres). A collider without it is taller 
 
 | solid | height | from |
 | --- | --- | --- |
-| trunks, cabin walls, sign posts (2.55 m), skills sign posts, landmark solids | tall | no `collideAbove` |
+| trunks, cabin walls, sign posts (2.55 m), skills sign posts | tall | no `collideAbove` |
+| landmark solids | tall: an approximation (a tower's guy anchors are low), harmless while nothing of a landmark stands within `LANDMARK_CLEAR` 3 m of the centre line | no `collideAbove` |
 | garden / split boulders | the crown, `boulderTall(q)` (1.1 to 1.8 radii, 0.7 an island rock's, 0.75 a flank one's) | `slowplan.js`; `groundcover.js` draws with the same function |
 | cover rocks (over 0.5 m) | the scan's height at its scale | `groundcover.js` `tops` |
 | stumps | the stump scan's height | `groundcover.js` `tops` (`stumpH`) |
@@ -59,13 +60,15 @@ rounded rock is generous by a few centimetres). A collider without it is taller 
 | a steep drop's stakes | 1.15 m | `groundcover.js` `tops` |
 | dock posts, dock end, buoy post, beached boat, canoe rack, fire ring, benches | as `greatlake.js` draws them | `lakeplan.js` `solid(x, z, r, top)` |
 
-No placement changed: `groundcover.js` keeps a `tops` array parallel to `solids` (no draw from any rng), and
+No placement changed (the cover by inspection: the arrays only grow a parallel one, checked in the browser to match `solids` and be finite; the boulders by a hash): `groundcover.js` keeps a `tops` array parallel to `solids` (no draw from any rng), and
 `lakeplan.js` adds a field. `tests/bodycollide.test.mjs` hashes every garden and split boulder.
 
 Not in the body pass, on purpose:
 - rocks and roots on the tread (`obstacleAt`), drop lips, skills timber: surface the wheel rides;
 - a sign's panel: its own rule as before (the board's column at body height; `SIGN_LANE_CLEAR` is sized for that);
-- a long bridge's rails: the board meets the rail first; a body leaning over it is over its top (1 m);
+- a long bridge's rails (`RAIL_TOP` 1.07 m): a deliberate omission. The board meets the rail first (RAIL_CRASH,
+  the scrape); at full lean the knee (0.47 m) and pelvis (0.74 m) are below the top rail, so a body test there
+  would add falls to riding along a deck, which the owner did not ask for;
 - brush: soft, never solid.
 
 **What happens.** The deepest hit of any part decides. The board is pushed out with the body (it is one
@@ -92,6 +95,18 @@ real BoardSims and get the same pass (their ford, rut and wobble exemptions are 
   sidewinder, hill, burn: about 13 km with the real forest, cover, cabins and signs): 0 body falls and 0
   body bumps for the player and both friends. Two friend falls (cause `sign`, the board's) happen at the
   same places with the pass off.
+
+Trees are not 6 m from the dirt: `forest.js` lets bark stand about 1.35 m from the centre line
+(`TRAIL_HALF_WIDTH + 0.55 + 1.6` trunk radii to the centre), and at full lean the head reaches about 0.87 m
+from the board, so a trunk out to about 1.7 m is within reach of a rider on the tread's edge. The zero
+counts above are a floor: the autopilot rides the middle.
+
+A forced check in the browser (`?z=600`, a real trunk of 0.51 m radius at the board's left, the board 0.12 m
+clear of the bark, lean 0.55 rad held, 5.5 m/s): a fall, cause `tree`, `bodyHit` true, the board still 0.54 m
+from the bark; the ragdoll settled (calm 1.9 s after 3 s).
+
+Cost: up to four parts times each collider's `collide` per sim per step while leaning (skipped upright);
+not measured with `tools/cpuframe.cjs`.
 
 ## Not verifiable here
 

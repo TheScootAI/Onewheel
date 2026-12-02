@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { BoardSim, bodyPoints, BODY_CRASH, BODY_PARTS } from '../src/rider/physics.js';
-import { trailObstacles } from '../src/world/land.js';
+import { groundHeight, trailObstacles } from '../src/world/land.js';
 import { boulderTall, trailBoulders, trailSplits } from '../src/world/slowplan.js';
 import { deepestOverlap, deepestOverlapAbove } from '../src/util.js';
 import { DT, hitObstacle } from './helpers.mjs';
@@ -181,4 +181,38 @@ test('the boulders a body meets are where they always were (slowplan.js: only a 
   }
   assert.equal(n, 1031);
   assert.equal(h.digest('hex'), 'fc4e97cd5cb94a096980927b52d95eb7ecc46d34a43b1005d08c4324983deb40');
+});
+
+/** A sim stood beside boulder q, leaning toward it, the board `gap` m clear of it; its body pass's answer. */
+function besideBoulder(q, { gap = 0.05, yOver = 0 } = {}) {
+  const sim = new BoardSim([], q.z);
+  sim.yaw = 0; // (board +X is then +x)
+  sim.lean = 0.55;
+  sim.v = 6;
+  sim.x = q.x - (q.r + BOARD_R + gap);
+  sim.z = q.z;
+  sim.y = groundHeight(q.x, q.z) + yOver;
+  sim.grounded = yOver === 0;
+  return sim._bodyHit(sim.x, sim.z);
+}
+
+test('real boulders (slowplan.js): a tall one meets the leaning body, a low island rock and a boulder flown over do not', () => {
+  const rocks = [...trailBoulders(0, 31200), ...trailSplits(0, 31200)].flatMap((z) => z.rocks);
+  const tall = rocks.find((q) => q.role === 'flank' && boulderTall(q) > 1.3); // (a garden's own boulders on the line stand 0.4 to 1 m: under a leaning chest)
+  const low = rocks.find((q) => q.role === 'island' && boulderTall(q) < 0.4);
+  assert.ok(tall && low);
+  const hit = besideBoulder(tall);
+  assert.ok(hit, 'the body went through it');
+  assert.equal(hit.kind, 'rock');
+  assert.equal(besideBoulder(low), null, 'a knee-high rock reached the body');
+  // in the air above its crown: nothing
+  assert.equal(besideBoulder(tall, { yOver: boulderTall(tall) + 0.1 }), null);
+  // and with the board alone (no lean) clear of it: nothing either
+  const sim = new BoardSim([], tall.z);
+  sim.yaw = 0;
+  sim.lean = 0;
+  sim.x = tall.x - (tall.r + BOARD_R + 0.05);
+  sim.z = tall.z;
+  sim.y = groundHeight(tall.x, tall.z);
+  assert.equal(sim._bodyHit(sim.x, sim.z), null);
 });
