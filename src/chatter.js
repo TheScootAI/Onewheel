@@ -449,6 +449,30 @@ export const CONVOS = [
     ['rootbeer', 'Living the dream, buddy.'],
     ['bolt', 'Fun levels confirmed! Carry on!'],
   ],
+  // 54 to 56: Bart Miller (2026-12-02; the owner: "Be good to add a couple of conversations between the riders about it
+  // too."): affectionate, the famous video and its lesson only (BART's content rules above)
+  [
+    ['gent', 'I say, who is this Bart Miller everyone mentions?'],
+    ['rootbeer', 'The most famous nosedive in onewheel, buddy.'],
+    ['howlau', 'Riding alongside a vehicle. On camera. Nose went down.'],
+    ['gent', 'Good heavens. And everyone has seen it?'],
+    ['rootbeer', 'Everybody, buddy. Lesson one: eyes on the trail.'],
+    ['howlau', 'Lesson two: respect the pushback, my man.'],
+  ],
+  [
+    ['mannequin', 'Dude, you ever see the Bart Miller video?'],
+    ['michelle', 'Everybody has seen the Bart Miller video.'],
+    ['mannequin', 'Most famous nosedive ever, bro.'],
+    ['michelle', "Which is why I'm counting your pushbacks today."],
+    ['mannequin', 'Whoa. Eyes on the trail. Got it, dude.'],
+  ],
+  [
+    ['pixie', 'Ranger, who is Bart Miller?'],
+    ['ranger', 'Fella with the most famous nosedive there is, kiddo.'],
+    ['pixie', 'Is that why you always say eyes on the trail?'],
+    ['ranger', 'That, and respect the pushback.'],
+    ['pixie', 'Eyes on the trail! Respect the pushback! Got it!'],
+  ],
 ];
 /** A speaker's conversation lines, in the order of their recording: every turn of theirs through CONVOS (or through conversations `from` to `to` - 1, 0-based). */
 export function convoLines(speaker, from = 0, to = CONVOS.length) {

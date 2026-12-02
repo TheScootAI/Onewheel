@@ -374,3 +374,23 @@ of `bartFall`, `bartSelf` and `bartPush` for each of the nine riders, 54 lines, 
   the default ride's three about 105 MB (96 before).
 - **Cost**: 4,072 credits for the nine takes, 1,120 for the nine transcriptions: 5,192.
 - Nobody has heard them on a phone.
+
+## Conversations 54 to 56: Bart Miller (2026-12-02)
+
+Three conversations about the famous nosedive (`docs/features/voices.md`, "Conversations 54 to 56"), 18 turns, one
+more `eleven_v4` take for each of the seven speakers in them, same flow `lMLG6JOqhhePtZrNOqZ5`, same voices:
+`gent.7` (13.1 s, 247 credits, 3 lines read, the first 2 used), `rootbeer.9` (9.4 s, 194, 2), `howlau.7` (8.5 s, 187, 2), `trooper.6` = the
+Mannequin (12.5 s, 213, 3), `michelle.6` (6.9 s, 178, 2), `pixie.6` (11.8 s, 233, 3), `ranger.6` (7.3 s, 172, 2).
+`--from`: gent 86, rootbeer 78, howlau 73, mannequin 64, michelle 64, pixie 68, ranger 62.
+
+- **Transcriptions** (38 to 72 credits a take): every line once, in order, nothing repeated, no tag spoken. Spelling
+  only: "Onewheel", "Fellow" for Ranger's "Fella".
+- **Cut**: conversation 54 was seven turns (25.5 s), over the table's limits (six turns, under 25 s), so Gent's
+  last line ("Noted. No Bart Millers for me, thank you.", the end of `gent.7`) was dropped before committing: its
+  `align.json` keeps the first two lines, the take and its words are kept whole. Paid for, not used.
+- **Appended**: old parts unchanged (0 samples differ), matches 0.93 to 1.00, lines 2.5 to 4.4 s, nobody else changed.
+- **Sizes** (bytes, after the Bart lines -> after these): gent 1,559,996 -> 1,611,013; rootbeer 1,252,796 ->
+  1,309,847; howlau 1,064,271 -> 1,111,265; mannequin 997,346 -> 1,061,711; michelle 974,672 -> 1,020,934; pixie
+  1,172,887 -> 1,242,738; ranger 938,647 -> 986,189. None over 2 MB.
+- **Cost**: 1,424 credits for the seven takes, 383 for the transcriptions: 1,807.
+- Nobody has heard them on a phone.

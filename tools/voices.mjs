@@ -197,6 +197,12 @@ for (const c of Object.keys(BART_LINES)) {
   SCRIPTS[c].events = [...(SCRIPTS[c].events ?? EVENTS), ...more.map(([e]) => e)];
   SCRIPTS[c].lines.push(...more.map(([, text]) => text));
 }
+// Conversations from CONVO_FIRST on (54 to 56, 2026-12-02: Bart Miller), recorded after the Bart lines: one more take for
+// each speaker in them (gent.7, rootbeer.9, howlau.7, michelle.6, trooper.6 = the Mannequin, pixie.6, ranger.6).
+for (const name of CONVO_SPEAKERS) {
+  const more = convoLines(name, CONVO_FIRST);
+  if (more.length) convoEvents(name, more);
+}
 SCRIPTS.parkranger = { style: 'stern American park ranger shouting at a rider, firm, not cruel (ElevenLabs "Declan Sage", eleven_v4)', lines: SHOUTS.ranger };
 SCRIPTS.karen = { style: 'shrill indignant entitled hiker, comedic, over the top (ElevenLabs "Jen Frankie - Entitled & Spoiled", eleven_v4)', lines: SHOUTS.karen };
 const PASSER_STYLE = {

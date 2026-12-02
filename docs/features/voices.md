@@ -151,7 +151,7 @@ and being shown the trails. Each can be said anywhere on a ride: none refers to 
 - **The player's character speaks its turns.** This is a deliberate exception to "the player's own character
   only makes noises", like the catch phrase and the rut song: the owner asked for conversations between these
   three, and the player is one of them.
-- **Switches**: `?convo=0` no conversations; `?convo=N` (1 to 53) plays conversation N about 5 s into the
+- **Switches**: `?convo=0` no conversations; `?convo=N` (1 to 56) plays conversation N about 5 s into the
   ride (`CONVO.soon`; it only waits for whoever is talking, and still needs its riders and their
   sprites), then the usual cycle. `__tf.chatter.setConvo('3')` does the same in the console.
 - **Tests**: `tests/chatter.test.mjs` (the table; order of turns and the gap; the three in any seat and nobody
@@ -265,7 +265,7 @@ knee, coffee and hat; Pixie's questions and Sparkle; HowLau's trail mix.
   in its cast is on this ride**, as the player or a friend, in any seat, and each of its turns is in the bank (that
   speaker's sprite has decoded and holds the line with the same words: `Chatter._convoHave`). So:
   - the trio's ten need Rootbeer, HowLau and Gent, as before; that ride (the default) now also has the three
-    two-person ones between them: 13;
+    two-person ones between them and the Bart Miller one (54): 14;
   - any other three riders have the three between each two of them, and a fourth if those three have a three-way
     one (seven threesomes do: each of Michelle, the Mannequin and Ranger with HowLau and Gent, the default friends;
     Trooper, Bolt and Pixie; Michelle, Pixie and the Mannequin; Rootbeer, Ranger and Trooper; Rootbeer, Bolt and
@@ -289,7 +289,7 @@ knee, coffee and hat; Pixie's questions and Sparkle; HowLau's trail mix.
   chosen over repeating it every four minutes. A ride of three other riders goes round its 3 or 4 in about a quarter
   of an hour and then hears them again; if that is too repetitive the cure is more conversations per pair (about 80 credits,
   18 kB of sprite and 0.5 MB of decoded sound a line: see the memory note in `docs/voices.md`), not a new rule.
-- **Numbering**: `?convo=N`, N from 1 to 53. Numbers 1 to 10 are the trial's and never move; new conversations go at
+- **Numbering**: `?convo=N`, N from 1 to 56. Numbers 1 to 10 are the trial's and never move; new conversations go at
   the END of `CONVOS` (a speaker's recorded line i is their i-th turn through the table, so inserting or deleting
   one would shift every later line of its speakers: `tests/chatter.test.mjs` pins the first ten and number 11).
   `?convo=N` plays N about 5 s in if its cast is on the ride (it waits for their sprites to decode, and for them to
@@ -430,3 +430,27 @@ couple of conversations between the riders about it too." (the conversations: "M
     Ow! Nobody post that one, my man. / Easy, my man. No Bart Miller moves. / Pushback! Eyes on the trail, buddy.
   - Mannequin: Dude! Full Bart Miller! / Whoa! Total Bart Miller, bro! You okay? / Dude. I just pulled a Bart Miller.
     / Bro, tell me nobody filmed that. / Dude! Ease off! No Bart Miller moves! / Pushback, bro! Bart Miller zone!
+
+## Conversations 54 to 56: Bart Miller (2026-12-02)
+
+The owner: "Be good to add a couple of conversations between the riders about it too." Three more at the END of
+`CONVOS` (nothing before them moved), each about the famous nosedive, kept to the BART content rules ("Bart Miller
+lines" above): what the video shows (riding alongside a vehicle, on camera, the nose went down) and its lesson (eyes
+on the trail, respect the pushback), nothing about his injuries, nothing invented about him. Rootbeer and HowLau only
+explain what everyone in the community knows; nothing new is said about them.
+
+54. (Gent, Rootbeer, HowLau: the default ride, which now has 14) Gent: I say, who is this Bart Miller everyone
+    mentions? / Rootbeer: The most famous nosedive in onewheel, buddy. / HowLau: Riding alongside a vehicle. On camera.
+    Nose went down. / Gent: Good heavens. And everyone has seen it? / Rootbeer: Everybody, buddy. Lesson one: eyes on
+    the trail. / HowLau: Lesson two: respect the pushback, my man.
+55. (Mannequin, Michelle: their pair's second) Mannequin: Dude, you ever see the Bart Miller video? / Michelle:
+    Everybody has seen the Bart Miller video. / Mannequin: Most famous nosedive ever, bro. / Michelle: Which is why I'm
+    counting your pushbacks today. / Mannequin: Whoa. Eyes on the trail. Got it, dude.
+56. (Pixie, Ranger: their pair's second) Pixie: Ranger, who is Bart Miller? / Ranger: Fella with the most famous
+    nosedive there is, kiddo. / Pixie: Is that why you always say eyes on the trail? / Ranger: That, and respect the
+    pushback. / Pixie: Eyes on the trail! Respect the pushback! Got it!
+
+`tools/voices.mjs` puts them after each speaker's Bart lines (`convoLines(name, CONVO_FIRST)`), which is where they
+sit in the sprites. Gent's closing line ("Noted. No Bart Millers for me, thank you.") was recorded but cut: seven
+turns ran 25.5 s, over the table's six turns and 25 s (`tests/chatter.test.mjs`). `?convo=54` (with Rootbeer, HowLau and Gent on the ride), `?convo=55` (the Mannequin and Michelle),
+`?convo=56` (Pixie and Ranger) play them about 5 s in.
