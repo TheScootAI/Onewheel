@@ -13,6 +13,7 @@ import { burnAt } from './burnplan.js';
 import { vistaTreesIn } from './vistaplan.js';
 import { hash2i, makeRng, clamp, smoothstep, CellCache, deepestOverlap, castsInto, crowded } from '../util.js';
 import { shared, COLORS, SUN_INTENSITY, HEMI_INTENSITY, shadowPlan } from './env.js';
+import { STYLE } from '../timeofday.js';
 import { SWAY_GLSL, LEAF_LIGHT_GLSL, LOD_FADE_GLSL, UNPREMULTIPLY_GLSL } from './trees.js';
 
 const CELL = 32;
@@ -386,7 +387,7 @@ export class Forest {
         #include <fog_pars_fragment>
         ${LEAF_LIGHT_GLSL}
         void main() {
-          vec4 tex = texture2D(tAtlas, vUv);
+          vec4 tex = texture2D(tAtlas, vUv${STYLE ? ', ' + STYLE.leafMip.toFixed(2) : ''});
           if (tex.a < 0.42) discard;
           // complementary to the mesh's dither (see LOD_FADE_GLSL)
           if (1.0 - owHash(gl_FragCoord.xy) > vFade * 1.02) discard;

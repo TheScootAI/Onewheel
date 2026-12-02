@@ -15,6 +15,7 @@ import { rockDistance, trailBoulders, trailSplits, trailFords } from './slowplan
 import { trailBermJumps, jumpPoint, BOULDER_AT, BOULDER_L, BOULDER_W, BOULDER_UP, BOULDER_SINK } from './bermjumps.js';
 import { clamp, hash2i, makeRng, smoothstep, CellCache, deepestOverlap } from '../util.js';
 import { shared, shadowPlan } from './env.js';
+import { STYLE } from '../timeofday.js';
 import { patchLeafLighting, PUSH_GLSL } from './trees.js';
 
 const CELL = 12;
@@ -276,7 +277,7 @@ function cardMaterial(map, { alphaTest, sway, range, tiles = null }) {
       .replace('#include <map_fragment>', `#include <map_fragment>\n  diffuseColor.rgb *= mix(0.5, 1.0, smoothstep(0.0, 0.6, vOwH));`);
     patchLeafLighting(shader);
   };
-  mat.defines = { OW_RANKED: '', OW_FOLIAGE_SHADOW: '' }; // (one shadow tap: env.js)
+  mat.defines = { OW_RANKED: '', OW_FOLIAGE_SHADOW: '', ...(STYLE ? { OW_MIP: '0.0' } : {}) }; // (one shadow tap: env.js; the watercolour keeps blades and petals crisp: spiky strokes)
   mat.customProgramCacheKey = () => 'ow-card2-' + sway + (tiles ? '-tiles' : '');
   return mat;
 }
