@@ -165,8 +165,12 @@ export const WATERCOLOR = {
   // --- the grade (post.js): paper, pooling, bleed ---
   rays: false, // no light shafts
   bloom: false, // no bloom: paper does not glow
-  // (no wobble: reading the scene off its place by a noise on the paper made every edge swim while riding. Nothing in
-  // the grade moves the picture, and the paper only tints it; tools/swim.cjs is the check)
+  // a hand's wobble, broad and slow: cycles per screen height, reach in screen heights at `?wash=1` (post.js WC_UV).
+  // The first version's (34 cycles, 0.0022) shimmered at every edge while riding: "too trippy ... too wavy". Then it
+  // went, and the owner asked for some back: "It needs to feel a bit more like you are in the painting. Maybe try
+  // them around 6" (tools/swim.cjs edges, day: 11.1 the first version, 2.4 with none, 6.0 this; sunset 2.7, 5.8). Kept broad: at
+  // the same swim a fine one jitters twice as much frame to frame (art-styles.md, "Calm in motion").
+  wobble: [5.2, 0.0034],
   pool: [0.0034, 1.6, 0.7], // pigment pools at colour edges: tap reach (screen heights), gain, darkest
   smear: 0.5, // 0..1 how far colour is dragged along an edge (never across it): brush strokes
   steps: [6, 0.65, 0.25], // values settle into this many washes; how much of that (0 none .. 1 flat); where in a step its soft edge starts (0 all soft .. 0.5 a hard line)
@@ -211,6 +215,19 @@ export const WATERCOLOR = {
     },
   },
 };
+
+// `?wash=N`: how much the painting moves, times the wobble's reach (a uniform, uWash: `__tf.post.grade.material.
+// uniforms.uWash.value` changes it with no reload). 0 is the calm version (no wobble), 1 the default (swim about 6),
+// WASH_RANGE[1] the most (about 10: never back to the first version's 11). Anything else, or none, is 1.
+export const WASH_RANGE = [0, 2];
+/** The wobble's strength a URL asks for (`?wash=`), clamped to WASH_RANGE; 1 when it asks for none or nonsense. */
+export function pickWash(params) {
+  const v = params && params.get('wash');
+  if (v === null || v === undefined || v.trim() === '') return 1; // (Number(null) and Number('') are 0: not a pick)
+  const n = Number(v);
+  return Number.isFinite(n) ? Math.min(WASH_RANGE[1], Math.max(WASH_RANGE[0], n)) : 1;
+}
+export const WASH = pickWash(typeof location !== 'undefined' ? new URLSearchParams(location.search) : null);
 
 export const STYLE_NAME = pickStyle(typeof location !== 'undefined' ? new URLSearchParams(location.search) : null);
 /** The style's knobs, or null for the look the game has always had (every line of style GLSL is then left out). */
