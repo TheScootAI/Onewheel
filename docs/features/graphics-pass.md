@@ -289,6 +289,75 @@ new kind of pop, and no stage but the forest's and the shadow box's moved.
 - **Environment lighting on the ground and bark** (about 5 reads a pixel): it is part of the look.
 - **Pixel ratio** (9): not changed (see above).
 
+## Half the grass (2026-12-02)
+
+The owner: "I still think you could cut the amount of the number grass objects in half and it would still
+look good and increase performance?"
+
+**What changed** (`groundcover.js`, `quality.js`, `main.js`). The grass and flower cards (the old
+`grass_card` and the Valley meadow cards), the scanned grass clumps (`grass3d`) and the ferns keep the
+share `grassKeep` of the preset (High, Medium, Ultra 0.5; Low 0.7) beyond `GRASS_THIN[1]` 7 m of the dirt
+(`dirtDistance`, so pump circuits and splits count as dirt), all of them within `GRASS_THIN[0]` 2.2 m, a
+smoothstep between. A hash of where the plant stands decides (seed 3301, the burn's is 7718), made in
+`clear()` after every check that can refuse a spot, so every draw from the cell's `rng`, `vrng` and `mrng`
+happens exactly as before: rocks, stumps, logs, branches, roots and the colliders are bit-identical
+(checksummed over 3 x 225 cells), and the plants kept are the same plants in the same places (a dropped
+one skips only its `groundHeight`). The kept ones grow by `keep^-GRASS_GROW` (0.6) wide and
+`keep^-GRASS_GROW_H` (0.2) tall, exactly 1 where all are kept; the flower cards grow before their overhang
+check, so none reaches over the tread. At 0.5 a far card is 1.52 x 1.15, 0.87 of the old card area. Each
+plant keeps its rank (position in its cell's list) and so its own draw range: no hard cut. The species
+mix of the flower cards is untouched (the hash does not look at the species); the burn's hope flowers are
+never thinned. Instance buffer caps are unchanged (they now have room to spare).
+
+**Switches**: `?grass=1` the old amount (bit-identical: same checksums as before the change), `?grass=0.6`
+any share; `?grassthin=2.2,7` the ramp; `?grassgrow=0.6,0.2` the growth. The constants are `GRASS_THIN`,
+`GRASS_GROW`, `GRASS_GROW_H` in `groundcover.js` and `grassKeep` in `quality.js`.
+
+**What it saves** (`tools/gpucost.cjs`, High, 844 x 390, before = `?grass=1` in the same build):
+
+| view | plant instances drawn | colour tris | card fragments/px | all fragments/px |
+| --- | --- | --- | --- | --- |
+| day z120 (forest) | 2639 -> 1475 (-44%) | 2.09 -> 1.78M (-15%) | 0.01 -> 0.01 | 1.99 -> 2.03 |
+| day z496 (meadow) | 15281 -> 8781 (-43%) | 1.07 -> 0.82M (-23%) | 0.55 -> 0.55 | 1.49 -> 1.50 |
+| day z1040 | 15868 -> 8975 (-43%) | 1.01 -> 0.76M (-25%) | 0.62 -> 0.60 | 1.50 -> 1.48 |
+| day z1558 (stream) | 14693 -> 8143 (-45%) | 1.00 -> 0.72M (-28%) | 0.25 -> 0.24 | 1.60 -> 1.59 |
+| sunset z120 | 2636 -> 1486 (-44%) | 2.09 -> 1.77M (-15%) | 0.01 -> 0.01 | 2.00 -> 2.00 |
+| sunset z496 | 15248 -> 8888 (-42%) | 1.06 -> 0.81M (-24%) | 0.55 -> 0.54 | 1.49 -> 1.49 |
+| sunset z1040 | 16159 -> 9110 (-44%) | 1.04 -> 0.78M (-26%) | 0.62 -> 0.61 | 1.49 -> 1.47 |
+| sunset z1558 | 14736 -> 8163 (-45%) | 1.00 -> 0.71M (-29%) | 0.26 -> 0.25 | 1.60 -> 1.59 |
+
+(plant instances = grass + flower cards + grass clumps + ferns in the visible buffers.) Draw calls and the
+shadow pass do not change (the same layers; grass never casts). Low (`grassKeep` 0.7), day: z120 544 ->
+397 instances, 0.82 -> 0.78M triangles; z496 3537 -> 2692, 0.49 -> 0.45M, cards 0.22 -> 0.21. Per cell
+(225 cells round z496, High) grass cards 67,724 -> 35,432, flower cards 9,524 -> 5,020, clumps 16,600 ->
+8,595, ferns 1,462 -> 753 (-48%; the near verge keeps all). A ground cover cell builds in about 1.2 to
+1.6 ms in the meadow instead of 1.9 to 2.0 (`_genCell` timed directly, 225 cells, warm, twice each), about
+-25%: the dropped plants skip their ground height; the forest's cells (0.2 to 0.5 ms) within the noise.
+
+**The fill does not drop.** The phone's limit is fill (above), and with the kept cards grown to close the
+gaps the card fragments are within 0 to 4% of before. The first try grew them less (`keep^-0.4` wide,
+`keep^-0.15` tall: 0.73 of the card area) and saved 9% to 20% of the card fragments (0.55 -> 0.50, 0.62
+-> 0.56, 0.25 -> 0.20), but the meadows showed brown ground between the tufts. So what half the grass buys
+is vertex work (a quarter of the colour triangles in the open), instance uploads and cell builds, not
+pixels. On a tile-based phone GPU the vertex and binning work does matter for many small instances, but
+nothing here can say how much of a frame that is. `?grassgrow=0.4,0.15` is the fill-saving version to try.
+
+**What it looks like** (fixed cameras, day and sunset, 844 x 390 and 1600 x 740: along the trail in the
+meadow z 496, across the meadow from the trail at z 470, from 6 m up over it, the forest z 120, the stream
+z 1558, the burn z 2163 and a hope flower in it; Low, Medium and Ultra by day in the meadow and forest; all
+looked at, `imgdiff` against `?grass=1`): from the trail, the verge looks the same (it keeps every plant);
+the burn and its hope flowers cannot be told apart (mean difference 0 to 2); the forest only by a few
+ferns fewer well off the trail (0.3 to 5.3, and 9.1 for the wide day view, most of it sway and light
+between the crowns: looked at side by side). Across the meadow, between about 5 and 25 m, the grass reads
+as fewer, larger tufts with a little more ground showing; the far field and the treeline are the same
+(mean difference 3.3 to 8.9, luminance within 1.1 of 255). Honest verdict: half looks good from the riding camera; looking off the trail across a meadow
+you can tell it is sparser if you compare side by side. Keeping 0.6 instead of 0.5 looked almost the same
+as 0.5 (the gap is in the middle distance either way), and so did a wider near band (`?grassthin=4,12`);
+growing the kept ones more (`0.6` against `0.4`) was what closed the gaps. Low at 0.5 showed bare ground
+in its already thin meadows, so it keeps 0.7.
+
+Not verified: frame rate on the phone; how the bigger tufts read in motion.
+
 ## Knobs to turn back
 
 - `post.js` `BLOOM_SKIP = 0`: the bloom's finest level back (the structure stays).
@@ -296,6 +365,8 @@ new kind of pop, and no stage but the forest's and the shadow box's moved.
   (cards, plants) for five taps again.
 - `forest.js` `THIN` (or `?thin=0` to compare).
 - `groundcover.js` `GEN_MS`, `NEAR_GEN`; the rock casters' reach is `shadowReach` in `GroundCover.update`.
+- Half the grass: `grassKeep` in `quality.js` (1 = the old amount; `?grass=1`), `GRASS_THIN`, `GRASS_GROW`,
+  `GRASS_GROW_H` in `groundcover.js` (`?grassthin=`, `?grassgrow=`).
 
 ## Not verified
 

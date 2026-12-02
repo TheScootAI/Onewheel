@@ -403,6 +403,8 @@ Workshop), `post.js`, `quality.js`, `adapt.js` (load shedding), `util.js`.
   buffers); `tools/cpuframe.cjs` the JavaScript per frame; `tools/imgdiff.mjs` compares two sets of
   screenshots. The graphics pass that used them, and what it saved: `docs/features/graphics-pass.md`.
   The forest thins away from the trail (every tree within 22 m of it stays); `?thin=0` turns that off.
+  Grass, flowers and ferns more than 7 m from the dirt are half as many and a little bigger (Low keeps
+  0.7); `?grass=1` puts the old amount back, `?grass=0.6` tries another share.
 - URL parameters: `?play` skips the menu, `?step=1..4` opens the title screen on a step, `?z=1600` starts further along, `?auto` rides on
   autopilot, `?q=low|medium|high|ultra` forces a preset, `?rider=<name>` forces a rider,
   `?friends=trooper,gent` picks who rides along (`?friends=` for nobody), `?controls=redwood`,
