@@ -9,7 +9,7 @@
 // long bridges, the Sidewinder from its top to its bottom). Nothing here samples the ground. The
 // pickers are asked only about a few hundred metres just ahead of the player (where the world has
 // already built them), never from the start of the trail: a cold scan costs up to half a second.
-import { PLACE_PERIOD, getCourse, slotType, trailGrandHills, trailLength, trailLongBridges, trailLongSteeps, trailPlaces, trailRutSections } from './world/land.js';
+import { PLACE_PERIOD, getCourse, slotType, trailFlows, trailGrandHills, trailLength, trailLongBridges, trailLongSteeps, trailPlaces, trailRutSections } from './world/land.js';
 import { trailBoulders, trailSplits } from './world/slowplan.js';
 import { trailBurns } from './world/burnplan.js';
 import { trailVistas, trailRollVistas } from './world/vistaplan.js';
@@ -53,6 +53,7 @@ export const FEATURES = [
   { kind: 'long', label: 'Long steep', list: trailLongSteeps, ahead: 100, span: (d) => [d.a, d.b] },
   { kind: 'hill', label: 'Grand hill', list: trailGrandHills, ahead: 100, span: (d) => [d.a, d.b] },
   { kind: 'ruts', label: 'Ruts', list: trailRutSections, ahead: 100, span: (d) => [d.a, d.b] },
+  { kind: 'flow', label: 'Flow section', list: trailFlows, ahead: 100, span: (f) => [f.a, f.b] },
   { kind: 'boulders', label: 'Boulders', list: trailBoulders, ahead: 200, span: (z) => [z.a, z.b] },
   { kind: 'split', label: 'Trail split', list: trailSplits, ahead: 200, span: (z) => [z.a, z.b] },
   { kind: 'bridge', label: 'Long bridge', list: trailLongBridges, ahead: 200, span: (b) => [b.a, b.b] },

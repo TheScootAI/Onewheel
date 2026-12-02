@@ -89,7 +89,7 @@ them; a returning player opens on the last one, so riding is one tap; `?step=1..
      (`?touch=0` / `?touch=1` to compare). The forest thins out away from the trail (every tree within
      22 m of it stays; `?thin=0` keeps them all, `?thin=1` the earlier, denser thinning).
    - **Start at**: **Start** (the trailhead), or a checkpoint a little before a trail feature, to try
-     that part of the trail: ruts, a long steep, a grand hill, a steep drop, a berm, a berm jump, a pump track, a ford, boulders, a
+     that part of the trail: ruts, a long steep, a grand hill, a steep drop, a berm, a berm jump, a pump track, a flow section, a ford, boulders, a
      trail split, a brush run, a burnt forest, skills, a mountain, a vista, a long view, the Sidewinder, a great lake, a long bridge or a landmark (arrows pick
      the kind, **Next** the next one along the trail; `?start=ruts` or `?start=ruts:2`, `?z=` metres). Not
      remembered next visit: a new visit starts at the trailhead.
@@ -102,7 +102,7 @@ them; a returning player opens on the last one, so riding is one tap; `?step=1..
    same screen comes back with **Resume** on every step. **Times** there opens your segment times.
 
 **Segment times**: every stretch of trail is timed as you ride it start to finish: each place on the
-trail ("Mountain 2", "Great lake 1", 520 m of map each) and the long steeps, grand hills, ruts,
+trail ("Mountain 2", "Great lake 1", 520 m of map each) and the long steeps, grand hills, ruts, flow sections,
 boulder gardens, trail splits, long bridges and the Sidewinder (top to bottom). The one you are in and
 its time so far show at the top centre (the time big, its name and your best under it, where the old lean bar was); at its end a toast
 gives the time and your best (a place only speaks up for a new best). Falls cost time; a restart
@@ -196,7 +196,14 @@ of the bend, up to 1.21 m high, standing from before the bend begins until the t
 again after it, so you can carve it from entry to exit. Ride up it. The wall carries part of the turn, so you hold a line
 and a speed there that the flat tread cannot, and if you drift wide it catches you.
 
-**Berm jumps.** At the end of some berms (29 in the first 43 km) a dirt ramp runs up onto a big mossy boulder on the outside of the bend: hold the wall's line out of the corner and it throws you 0.5 to 1.5 m up; stay on the tread and it is not there. About a third face the other way, for riding the corner back (`?start=bermjump`).
+**Berm jumps.** At the end of some berms (27 in the first 43 km) a dirt ramp runs up onto a big mossy boulder on the outside of the bend: hold the wall's line out of the corner and it throws you 0.5 to 1.5 m up; stay on the tread and it is not there. About a third face the other way, for riding the corner back (`?start=bermjump`).
+
+**Flow section.** 0.6 km in, past a brown FLOW SECTION sign, the trail snakes through nine tall berms
+(1.4 m, taller than any other on the trail) standing on alternate sides: ride up one, turn on it, come down,
+cross the tread and ride up the next one on the other side. 266 m of smooth dirt with nothing on it, a little
+downhill. The centre line is easy at any Redwood speed; the walls are the line to pick, and from about 22 mph
+you need them. It rides both ways. There is one in the first 43 km of trail and another 58 km in
+(`?start=flow`, `?start=flow:2`); it has its own segment time.
 
 **Pump tracks.** After each mountain (the first about 1.9 km in) the trail runs through a pump
 track: a brown PUMP TRACK sign, then 180 to 200 m of rollers, a table-top and an S of berm turns.

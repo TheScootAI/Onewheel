@@ -26,7 +26,7 @@ Read this file, then ONLY the docs for the job in hand (`docs/features/`):
 | --- | --- |
 | mountains / the Sidewinder downhill, `course.js` | `mountains.md` / `sidewinder.md` |
 | great lakes / landmarks / trail signs | `great-lakes.md` / `landmarks.md` / `signs.md` |
-| berms, bank physics, pump tracks / steep drops / long steeps | `berms-pump-tracks.md` / `steep-drops.md` / `long-steeps.md` |
+| berms, bank physics, pump tracks / flow sections / steep drops / long steeps | `berms-pump-tracks.md` / `flow-section.md` / `steep-drops.md` / `long-steeps.md` |
 | grand hills | `grand-hills.md` |
 | berm jumps | `berm-jumps.md` |
 | skills features / trail traffic / wildlife | `skills.md` / `traffic.md` / `wildlife.md` |
@@ -75,7 +75,7 @@ Brief each subagent fully: it knows nothing else. Keep decisions and the final r
 | more | `npm test` (about 5 minutes), dev, build, every other tool: `docs/measurements.md` |
 | `node tools/testsum.mjs [pattern]` | Failing files, test names, first error line (full log saved); use it, not raw `npm test` output |
 | `node tools/shotset.cjs '<views json>' --out DIR` | Many screenshots with one Vite + browser of its own (`playtest`) |
-| `node tools/where.mjs <kind>` | Count, spacing and first positions of a trail feature (`steep`, `pump`, `landmark`, `berm`, `skill`, any `trail*` export) |
+| `node tools/where.mjs <kind>` | Count, spacing and first positions of a trail feature (`steep`, `pump`, `flow`, `landmark`, `berm`, `skill`, any `trail*` export) |
 | `node tools/ship.mjs` / `--mark-published` / `--push` | Test, build and print the Artifact `files` map of what changed (`publish`) |
 
 Skills in `.claude/skills/`: `playtest`, `publish`, `add-scanned-asset`, `tune-ride`, `voices`, `merge-branch`, `brief-helper`.
@@ -182,138 +182,135 @@ Read `docs/rules.md` ("Verifying changes") before claiming something works (`pla
 
 ## Layout
 
-Every module, test, tool and skill is listed here; `tests/docs.test.mjs` fails when a file named
-here is gone or a `src/` module is missing.
-
 ```
 src/
-  main.js            boot, game state (menu | riding | paused | workshop | over), tick() / present(), debug hooks (window.__tf)
-  offline.js         registers the service worker (public/sw.js); ?nosw turns it off
-  quality.js         detail presets; everything expensive scales from these
-  input.js           keys, mouse, touch sticks, gamepad: one stick mapping (Input._sticks)
-  controls.js        Redwood (Easy) mode: the throttle that holds a picked speed (no three.js; tested)
-  padnav.js          menus by controller: pad, direction, spatial focus, actions (no DOM; tested)
-  padui.js           the focus ring and the button hints on the menus (DOM side of padnav.js)
-  rumble.js          haptics: effect table and mixer for rumble and vibration (no DOM; tested)
-  ambulance.js       the ambulance: state machine, route, medics (no three.js; tested)
-  health.js          health per ride: damage by speed and cause, healing, knockout (no three.js; tested)
-  rideover.js        the Ride over screen (index.html #rideOver): stats, Ride again, Menu
-  menuflow.js        the title screen's steps: order, Back / Next, where it opens (no DOM; tested)
-  checkpoints.js     Start at: each feature kind's n-th checkpoint (no three.js; tested)
-  segments.js        segment timing: stretches, timer, bests (no three.js; tested)
-  times.js           the Times screen (index.html #times): best and last per segment
-  riderload.js       rider switching: prefetch order, last pick wins (no DOM; tested)
-  camera.js          chase camera (third person only), calm in a wipe-out
-  hud.js             speed, battery, distance, TOP / BEST, toasts, subtitles
-  audio.js           all sound: synthesised mix, grit, planks, warnings, animals, passers-by; voice sprites
-  post.js            light shafts, bloom, grade (MSAA scene target only)
-  chatter.js         who says what: friends' comments and everyone's noises (no three.js; tested)
-  course.js          which ride: always the endless trail (dev ?course=sidewinder; land.js setCourse)
-  timeofday.js       day or sunset: light presets and the remembered pick (tf-time) (no three.js; tested)
-  boardstyle.js      the Workshop's colour choices: palette, defaults, saved JSON (no three.js; tested)
-  workshop.js        the Workshop screen: its own scene and the colour panel
-  downloads.js       watches three's default loading manager: file counter, failed URLs
-  adapt.js           load shedding when the GPU cannot hold the preset (no three.js; tested)
-  speedblur.js       speed edge blur strength (no three.js; tested)
-  util.js            math, seeded noise, CellCache, deepestOverlap (no three.js)
+  main.js  boot, game state (menu | riding | paused | workshop | over), tick() / present(), window.__tf
+  offline.js  registers the service worker (sw.js); ?nosw: off
+  quality.js  detail presets; everything expensive scales from these
+  input.js  keys, mouse, touch sticks, gamepad: one stick mapping (Input._sticks)
+  controls.js  Redwood (Easy): the throttle that holds a picked speed (no three.js; tested)
+  padnav.js  menus by controller: pad, direction, spatial focus, actions (no DOM; tested)
+  padui.js  focus ring and button hints on the menus (padnav.js's DOM side)
+  rumble.js  haptics: effect table and mixer (no DOM; tested)
+  ambulance.js  the ambulance: state machine, route, medics (no three.js; tested)
+  health.js  health per ride: damage, healing, knockout (no three.js; tested)
+  rideover.js  the Ride over screen (index.html #rideOver): stats, Ride again, Menu
+  menuflow.js  the title screen's steps: order, Back / Next, where it opens (no DOM; tested)
+  checkpoints.js  Start at: each feature kind's n-th checkpoint (no three.js; tested)
+  segments.js  segment timing: stretches, timer, bests (no three.js; tested)
+  times.js  the Times screen (index.html #times): best and last per segment
+  riderload.js  rider switching: prefetch order, last pick wins (no DOM; tested)
+  camera.js  chase camera (third person only), calm in a wipe-out
+  hud.js  speed, battery, distance, TOP / BEST, toasts, subtitles
+  audio.js  all sound: mix, grit, planks, warnings, animals, passers-by; voice sprites
+  post.js  light shafts, bloom, grade (MSAA scene target only)
+  chatter.js  who says what: friends' comments and everyone's noises (no three.js; tested)
+  course.js  which ride: always the endless trail (dev ?course=sidewinder; land.js setCourse)
+  timeofday.js  day or sunset: light presets, the pick (tf-time) (no three.js; tested)
+  boardstyle.js  the Workshop's colour choices (no three.js; tested)
+  workshop.js  the Workshop screen: its own scene and the colour panel
+  downloads.js  watches three's default loading manager: file counter, failed URLs
+  adapt.js  load shedding when the GPU cannot hold the preset (no three.js; tested)
+  speedblur.js  speed edge blur strength (no three.js; tested)
+  util.js  math, seeded noise, CellCache, deepestOverlap (no three.js)
   world/
-    land.js          THE world: trail curve, height field, biomes, places, every feature. Pure functions.
-    sidewinder.js    the Sierra Sidewinder's profile (from its GPX) and its zone's numbers (no imports)
-    env.js           sun, sky (with three far ranges of hills), fog, shadow rig, global shader-chunk patches, shared GLSL
-    terrain.js       quadtree ground tiles + 4-layer scanned ground material (terrainVariant for the ruts)
-    trees.js         tree prototypes (ez-tree) + shared foliage GLSL
-    forest.js        tree placement, 3 LODs, impostor atlas, trunk collision
-    groundcover.js   scanned props + grass / flower cards, per 12 m cell; rocks and logs on the tread
-    meadowcards.js   Valley meadow cards: tiles, picks (no three.js; tested)
-    water.js         water surfaces laid over what land.js carves, per 32 m cell
-    structures.js    bridges, log cabins, a mountain's lookout (instanced boxes and logs)
-    lakeplan.js      a great lake's things, where each moving one is at time t (no three.js; tested)
-    greatlake.js     draws a great lake (one sheet of water)
-    ruts.js          ruts: a fine strip over the tread from surfaceHeight
-    signs.js         trail signs (canvas atlas)
-    brushplan.js     brush runs: where, how deep (no three.js; tested)
-    bermjumps.js     berm jumps: where, what shape (no three.js; tested)
-    burnplan.js      burnt forest: where, how burnt (no three.js; tested)
-    vistaplan.js     vistas, long views: where, how open, haze (no three.js; tested)
-    slowplan.js      boulder gardens, trail splits, fords: where, shape, lanes (no three.js; tested)
-    skillplan.js     skills features and a split's beams: where, shape (no three.js; tested)
-    skills.js        draws them: timber boxes and logs, a seesaw's plank
-    landmarks.js     the landmarks' models (baked, own far fog)
-    fauna.js         wildlife logic (no three.js; tested)
-    critters.js      the animals' models and poses
-    wildlife.js      draws them (instanced per species)
-    passersby.js     trail traffic: encounters, lanes, shouts (no three.js; tested)
-    folk.js          hiker, bike, onewheeler, ranger's truck: the models
-    rescue.js        draws the ambulance (built on first use); medics via traffic.js
-    traffic.js       draws them (instanced, bones in a texture)
-    blank.jpg        stand-in for unused ez-tree photos (vite.config.js alias)
+    land.js  THE world: trail, height field, biomes, places, every feature. Pure functions.
+    sidewinder.js  the Sidewinder's elevation profile (its GPX) and zone numbers (no imports)
+    env.js  sun, sky, far hills, fog, shadow rig, global shader patches, shared GLSL
+    terrain.js  quadtree ground tiles, 4-layer scanned ground material
+    trees.js  tree prototypes (ez-tree) + shared foliage GLSL
+    forest.js  trees: placement, 3 LODs, impostor atlas, trunk collision
+    groundcover.js  scanned props, grass / flower cards per 12 m cell; rocks, logs on the tread
+    meadowcards.js  Valley meadow cards: tiles, picks (no three.js)
+    water.js  water over what land.js carves, per 32 m cell
+    structures.js  bridges, log cabins, a mountain's lookout (instanced)
+    lakeplan.js  a great lake's things, and where at time t (no three.js)
+    greatlake.js  draws a great lake (one sheet)
+    ruts.js  ruts: a fine strip over the tread from surfaceHeight
+    signs.js  trail signs (canvas atlas)
+    brushplan.js  brush runs: where, how deep in a wheel is (no three.js)
+    bermjumps.js  berm jumps: where, what shape (no three.js)
+    burnplan.js  burnt forest: where, how burnt (no three.js)
+    vistaplan.js  vistas, long views: where, how open, haze (no three.js)
+    slowplan.js  boulder gardens, trail splits, fords: where, shape, lanes (no three.js)
+    skillplan.js  skills features and a split's beams: where, shape (no three.js)
+    skills.js  draws them (timber, logs, the seesaw's tipping plank)
+    landmarks.js  the landmarks' models (baked, own far fog)
+    fauna.js  wildlife logic (no three.js)
+    critters.js  the animals' models and poses
+    wildlife.js  draws them (instanced per species)
+    passersby.js  trail traffic: encounters, lanes, shouts (no three.js)
+    folk.js  hiker, bike, onewheeler, ranger's truck: the models
+    rescue.js  draws the ambulance (on first use); medics via traffic.js
+    traffic.js  draws them (instanced, bones in a texture)
+    blank.jpg  stand-in for unused ez-tree photos (vite.config.js alias)
   rider/
-    physics.js       BoardSim. Sign conventions are defined at the top of this file.
-    buddy.js         a friend's riding brain: lead, pace, wait, yield, return, fall, chase, ponder (no three.js; tested)
-    friends.js       the two friends' boards, bodies and characters around buddy.js
-    dims.js          board dimensions shared by physics and models
-    board.js         board model + poseBoard(); rail guard and bumper colours
-    rider.js         pose solver (IK), mannequin, goofy stance, hands joints to skin / ragdoll
-    idle.js          riding-straight motion: knee bob, elbows, head checks (no three.js; tested)
-    skin.js          rigged character driven by the solved joints
-    ragdoll.js       Verlet ragdoll for wipe-outs
-    merge.js         collapses rigid parts into few draw calls
-    dust.js          tyre dust
+    physics.js  BoardSim. Sign conventions at the top of the file.
+    buddy.js  a friend's riding brain: lead, pace, wait, yield, fall, chase, ponder (no three.js)
+    friends.js  the two friends' boards, bodies and characters around buddy.js
+    dims.js  board dimensions shared by physics and models
+    board.js  board model + poseBoard(); rail guard and bumper colours
+    rider.js  pose solver (IK), mannequin, goofy stance, hands joints to skin / ragdoll
+    idle.js  riding-straight motion: knee bob, elbows, head checks (no three.js)
+    skin.js  rigged character on the solved joints
+    ragdoll.js  Verlet ragdoll for wipe-outs
+    merge.js  rigid parts into few draw calls
+    dust.js  tyre dust
 tests/
-  helpers.mjs           autopilot ride and shared helpers (plain Node)
-  passersby-harness.mjs  player, two friends and the trail traffic, headless
-  bermjump-ride.mjs     rides a jump
+  helpers.mjs  autopilot ride and shared helpers (plain Node)
+  passersby-harness.mjs  player, two friends and the traffic, headless
+  bermjump-ride.mjs  rides a jump
   adapt.test.mjs ambulance.test.mjs audio.test.mjs berms.test.mjs health.test.mjs boardstyle.test.mjs brush.test.mjs buddy.test.mjs chatter.test.mjs idle.test.mjs
   docs.test.mjs fauna.test.mjs greatlake.test.mjs input.test.mjs jump.test.mjs
   landmarks.test.mjs longsteep.test.mjs menuflow.test.mjs checkpoints.test.mjs mountain.test.mjs padnav.test.mjs passersby.test.mjs physics.test.mjs riderload.test.mjs rumble.test.mjs
   places.test.mjs segments.test.mjs ragdoll.test.mjs redwood.test.mjs ruts.test.mjs sidewinder-course.test.mjs sidewinder.test.mjs grandhill.test.mjs meadowcards.test.mjs
   signs.test.mjs skills.test.mjs slowareas.test.mjs longbridge.test.mjs speedblur.test.mjs steepdrop.test.mjs timeofday.test.mjs tools.test.mjs world.test.mjs
-  bermjump.test.mjs burn.test.mjs vista.test.mjs
+  bermjump.test.mjs burn.test.mjs vista.test.mjs flow.test.mjs
 tools/
-  testsum.mjs           the tests, a few lines out
-  where.mjs             count, spacing and first positions of a trail feature
-  shot.cjs              one headless screenshot (software GL)
-  shotset.cjs           many screenshots with one Vite + browser of its own
-  soundlevel.cjs        loudness and peaks of the mix
-  cullcheck.cjs         culled instance buffers vs screen
-  gpucost.cjs cpuframe.cjs imgdiff.mjs  GPU, CPU, image diffs (graphics-pass.md)
-  ship.mjs              test, build and list what to publish (publish skill)
-  merge_branch.mjs      merge a helper's branch
-  wt-setup.sh           ready a git worktree
-  make-artifact.mjs     the claude.ai artifact build
-  sw-manifest.mjs       the service worker's file list
-  make_icons.mjs        home-screen icons
-  pack_ground.py        Poly Haven ground layers -> public/assets/ground
-  pack_structures.mjs   timber texture for bridges and cabins
-  build_props.mjs       scanned props to a triangle budget
+  testsum.mjs  the tests, a few lines out
+  where.mjs  count, spacing, first positions of a trail feature
+  shot.cjs  one headless screenshot (software GL)
+  shotset.cjs  many screenshots, one Vite + browser of its own
+  soundlevel.cjs  loudness and peaks of the mix
+  cullcheck.cjs  culled instance buffers vs screen
+  gpucost.cjs cpuframe.cjs imgdiff.mjs  GPU, CPU, screenshot diffs (graphics-pass.md)
+  ship.mjs  test, build and list what to publish (publish skill)
+  merge_branch.mjs  merge a helper's branch, test summary
+  wt-setup.sh  ready a git worktree
+  make-artifact.mjs  the claude.ai artifact build
+  sw-manifest.mjs  the service worker's file list
+  make_icons.mjs  home-screen icons
+  pack_ground.py  Poly Haven ground layers -> assets/ground
+  pack_structures.mjs  timber texture (bridges, cabins)
+  build_props.mjs  scanned props to a triangle budget
   bake_valley_cards.mjs  Valley plants -> meadow card atlas
-  build_riders.mjs      rider characters (strip animations, cap textures)
-  rider_kit.mjs         helpers shared by the rider restyle steps
+  build_riders.mjs  rider characters (strips animations, caps textures)
+  rider_kit.mjs  helpers shared by the rider restyle steps
   rider_rootbeer.mjs rider_bolt.mjs rider_ranger.mjs rider_pixie.mjs rider_howlau.mjs rootbeer_pads.py rider_howlau_blender.py
-  voices.mjs            every spoken line's script; builds the voice sprites and voices.json
-  voice_add.mjs         new or redone lines
-  voicelib.mjs          pure helpers for voice_add.mjs
-  voices_align_el.mjs   cut a take by its words
-  voices_cut_gaps.mjs   cut a take on its silences (hoots)
-  sidewinder_profile.mjs  what the Sierra Sidewinder GPX says
-  docs_diff.mjs         proves a reshuffle lost no owner quote
-  data/                 sidewinder.json (GPX), voice_takes/ (cuts, transcriptions), rootbeer_pads.glb, howlau_parts.json
+  voices.mjs  every spoken line's script; builds the voice sprites and voices.json
+  voice_add.mjs  new or redone lines for a speaker (voices skill)
+  voicelib.mjs  pure helpers for voice_add.mjs
+  voices_align_el.mjs  cut a take by its aligned words
+  voices_cut_gaps.mjs  cut a take on its silences (hoots)
+  sidewinder_profile.mjs  what the Sidewinder GPX says
+  docs_diff.mjs  proves a reshuffle of CLAUDE.md lost nothing
+  data/  sidewinder.json, voice_takes/, rootbeer_pads.glb, howlau_parts.json
 .claude/
-  settings.json         the two hooks
-  hooks/                session-start.sh, check-edit.sh
-  skills/               add-scanned-asset brief-helper merge-branch playtest publish tune-ride voices
+  settings.json  the two hooks
+  hooks/  session-start.sh, check-edit.sh
+  skills/  add-scanned-asset brief-helper merge-branch playtest publish tune-ride voices
 docs/
-  lessons.md            lessons per feature (history)
-  voices.md             how every voice batch was recorded
-  measurements.md       each feature's measured costs, and how it rides
-  threejs.md            what the r187 docs say that matters here
-  rules.md              long versions of the rules
-  gotchas.md            long versions of the gotchas
-  features/             one full write-up per feature; CLAUDE.md keeps the rules
+  lessons.md  lessons learned per feature (history)
+  voices.md  how every voice batch was recorded
+  measurements.md  each feature's costs, and how it rides
+  threejs.md  what matters here of the r187 docs
+  rules.md  long versions of the rules
+  gotchas.md  long versions of the gotchas
+  features/  one full write-up per feature; CLAUDE.md keeps the rules
 public/
-  sw.js                 the service worker
+  sw.js  the service worker
   manifest.webmanifest  installable web app
-  assets/               ground/ props/ rider/ structures/ voices/ grass_card.webp (generated: tools/)
+  assets/  ground/ props/ rider/ structures/ voices/ grass_card.webp (generated)
 ```
 
 ## Rules that keep it working
@@ -421,6 +418,11 @@ Details: `docs/features/berms-pump-tracks.md`.
 (the owner: "There should be some spots where there is a boulder at the end of a berm that you can ride off of and get air"; then "you can make some work in the reverse.  I assume at some point i will turn around and run it in reverse.") `world/bermjumps.js`, `land.js`, `groundcover.js`; `tests/bermjump.test.mjs`.
 Must not break: the picker reads records only (berm tables, curvature, `landLie`); nothing within `JUMP_IN` 0.9 m of the centre line; never a step either way; check every jump.
 Details: `docs/features/berm-jumps.md`.
+
+### Flow sections
+(the owner: "Another good couple of features would be for a section to have like 8-10 high berms alternating on either side of the trail so you can ride up one, turn, ride down and back up the other side.  It is very flowy.") Nine 1.4 m berms on an S, at z 522 and 44106. `land.js` "Flow sections" (`FLOW_LIST`); `tests/flow.test.mjs`.
+Must not break: `FLOW_LIST` is numbers (a section moves the trail's line, which every picker reads); outside its zone the world is byte for byte as without (`setFlowSections`); no bend under `FLOW_RADIUS`; walls are ordinary berms; check every section.
+Details: `docs/features/flow-section.md`.
 
 ### Steep drops
 (the owner: "there should be some spots where the other riders come to a stop at and contemplate going forward because the drop is so steep. Always a fun time.") `land.js` `trailSteepDrops` / `steepAhead` / `trailSteepSigns`, `buddy.js` `_ponder`; `tests/steepdrop.test.mjs`.

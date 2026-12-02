@@ -244,8 +244,9 @@ const SW_EVERY = 24;
 export function setCourse(name) {
   if (!COURSES.includes(name)) name = 'endless';
   if (name === course) return;
-  if (places.size || profileBlocks.size || sidewinders.size || mountains.size || landmarks.size || steeps.size || longs.size || rutSecs.size || hillRecs.length) throw new Error('setCourse: the world has already been sampled');
+  if (places.size || profileBlocks.size || sidewinders.size || mountains.size || landmarks.size || steeps.size || longs.size || rutSecs.size || hillRecs.length || flowRecs.size) throw new Error('setCourse: the world has already been sampled');
   course = name;
+  flowDefs = null; // (the flow sections of this course: flowList)
 }
 export const getCourse = () => course;
 /** The first of the two slots of Sidewinder n (0, 1, 2 ...). */
@@ -788,6 +789,276 @@ function pumpAt(z) {
   return p && z < p.b ? p : null;
 }
 
+// --- Flow sections ---------------------------------------------------------------------------
+// The owner: "Another good couple of features would be for a section to have like 8-10 high berms
+// alternating on either side of the trail so you can ride up one, turn, ride down and back up the
+// other side.  It is very flowy." A flow section is a stretch where the trail leaves the wander for a
+// steady S of its own (flowLineOf: designed by its curvature) with a tall berm on the outside of every
+// bend, left, right, left, right: no rollers, rocks, roots, kickers or ledges (ordinary 0), the tread
+// evened like a pump track's. The walls are ordinary berms (makeBermChunk finds the bends; FLOW_BERM
+// is their height), so the bank law, the mesh, the dirt's colour and the plants need nothing new.
+//   * FLOW_LIST is a list of numbers, not a picker (as HILL_LIST, and for the same reason): a section
+//     changes the trail's own line, which every picker reads (the curve, smoothBase), so its bounds
+//     can depend on nothing. Each stands in the one window of its stretch that nothing the owner asked
+//     for uses (docs/features/flow-section.md: the trail is packed; there is one such window in the
+//     first 31 km, a meadow's slot before a mountain, and the next is 44 km in). What stood in it goes:
+//     ordinary berms and their jumps, rocks, roots, a ledge, a kicker, a sharp bend's sign, and one skills feature
+//     (`skill`: skillplan.js counts it, unplaced, so every later one is as it was).
+//   * Outside [a, b] the world is exactly as it was without them (tests/flow.test.mjs): the line is
+//     the wander's again at both ends, and the lie of the land (smoothBase) is read along the wander
+//     inside a zone (lieX), so no tread beside one feels the S.
+//   * The line is designed by its curvature (flowLineOf): P (m of trail per full S: two berms), R (m: the
+//     S's own radius at each apex), ph and fade were searched for per site so that no bend is tighter than
+//     FLOW_RADIUS (no warning signs, trailSpeed stays Infinity: friends and autopilots ride it like
+//     ordinary trail) and every wall has room to grow no faster than BERM_RATE.
+const FLOW_LIST = [
+  { k: 1, a: 522, b: 774, P: 53, R: 18.5, ph: (3 * Math.PI) / 8, fade: 28, skill: { kind: 'seesaw', s: 617 } },
+  // (`skillSw`: what stood there on the Sidewinder ride, whose skills features are numbered from one fewer)
+  { k: 85, a: 44106, b: 44355, P: 53, R: 18.5, ph: (3 * Math.PI) / 8, fade: 20, skill: { kind: 'log', s: 44282 }, skillSw: { kind: 'drop', s: 44274 } },
+];
+const FLOW_RAMP = 45; // m of z over which the section's own evened tread takes over from the lie of the land at each end
+export const FLOW_RADIUS = 17.6; // m: no bend of a flow section is tighter (PUMP_RADIUS; SIGN_RADIUS is 16.5)
+export const FLOW_BERM = 1.4; // m: every bend's wall (the ordinary trail's tallest and a pump track's are 1.21 and 1.22)
+const FLOW_STEP = 0.5; // spacing of a section's tables (m of z)
+const FLOW_EVEN = 22; // the tread is the lie of the land evened over 3 x this either way (as a pump track's)
+const FLOW_HOLD = 14; // m of z inside each end over which the ordinary trail's rocks, kickers and rollers die away
+let flowOn = true;
+let flowDefs = null; // the sections of this course (a Sidewinder's slots have none): made when first asked for, after setCourse
+let flowLo = Infinity;
+let flowHi = -Infinity;
+const flowRecs = new Map();
+/** Leave the flow sections out (only for checking the world with them against the world without). Before anything has sampled the world, like setCourse. */
+export function setFlowSections(on) {
+  if (places.size || profileBlocks.size || steeps.size || longs.size || rutSecs.size || bermChunks.size || flowRecs.size) throw new Error('setFlowSections: the world has already been sampled');
+  flowOn = !!on;
+  flowDefs = null;
+}
+function flowList() {
+  if (!flowDefs) {
+    flowDefs = flowOn ? FLOW_LIST.filter((d) => swOfSlot(Math.round(d.a / PLACE_PERIOD)) < 0 && swOfSlot(Math.round(d.b / PLACE_PERIOD)) < 0) : [];
+    flowLo = flowDefs.length ? flowDefs[0].a : Infinity;
+    flowHi = flowDefs.length ? flowDefs[flowDefs.length - 1].b : -Infinity;
+  }
+  return flowDefs;
+}
+/** The flow section whose zone holds world z (a < z < b), or null: its line of FLOW_LIST. */
+function flowAt(z) {
+  if (!flowDefs) flowList();
+  if (z <= flowLo || z >= flowHi) return null;
+  for (let i = 0; i < flowDefs.length; i++) {
+    const d = flowDefs[i];
+    if (z > d.a && z < d.b) return d;
+  }
+  return null;
+}
+let _fdx = 0;
+/**
+ * The line of a flow section, designed by its curvature (so every bend is as tight as it is meant to be,
+ * whatever way the trail is heading): from the wander's own point and heading at `a`, the heading turns at
+ *     k0 + k1 * t + (1 / R) * env * sin(2 pi u / P + ph)      per metre of trail u
+ * (t: -1 at a to 1 at b along z; env: 0 at both ends, 1 from `fade` m of z inside them), and k0 and k1 are
+ * solved for so that it arrives on the wander's point and heading at `b`: the long turn the wander makes across
+ * the zone is spread evenly along it, and the S swings about that. Tables on a FLOW_STEP grid of z (x and
+ * dx/dz, read back as a cubic through them); `tight`: the smallest radius anywhere on it. For FLOW_LIST lines
+ * (and for searching for them: docs/features/flow-section.md).
+ */
+export function flowLineOf(f) {
+  const { a, b } = f;
+  const n = Math.round((b - a) / FLOW_STEP);
+  const xa = wanderX(a);
+  const tha = Math.atan(wanderDX(a));
+  const xb = wanderX(b);
+  const thb = Math.atan(wanderDX(b));
+  const W = (2 * Math.PI) / f.P;
+  const K = 1 / f.R;
+  const DU = 0.05;
+  const X = new Float64Array(n + 1);
+  const D = new Float64Array(n + 1);
+  const U = new Float64Array(n + 1);
+  const res = [0, 0];
+  let tight = Infinity;
+  const kappa = (u, z, k0, k1) => k0 + (k1 * (2 * z - a - b)) / (b - a) + K * sstep((z - a) / f.fade) * sstep((b - z) / f.fade) * Math.sin(W * u + f.ph);
+  const run = (k0, k1, fill) => {
+    let x = xa;
+    let z = a;
+    let th = tha;
+    let u = 0;
+    let i = 1;
+    if (fill) {
+      X[0] = xa;
+      D[0] = Math.tan(tha);
+      tight = Infinity;
+    }
+    for (let guard = 0; guard < 200000; guard++) {
+      const k = kappa(u, z, k0, k1);
+      const thm = th + (k * DU) / 2;
+      const zm = z + (Math.cos(thm) * DU) / 2;
+      const km = kappa(u + DU / 2, zm, k0, k1);
+      const th1 = th + km * DU;
+      const cm = Math.cos(th + (km * DU) / 2);
+      const sm = Math.sin(th + (km * DU) / 2);
+      const z1 = z + cm * DU;
+      const x1 = x + sm * DU;
+      if (fill) {
+        tight = Math.min(tight, 1 / Math.abs(km));
+        // every grid line of z crossed in this step (the step is all but straight)
+        while (i <= n && a + i * FLOW_STEP <= z1) {
+          const w = (a + i * FLOW_STEP - z) / (z1 - z);
+          X[i] = x + (x1 - x) * w;
+          D[i] = Math.tan(th + (th1 - th) * w);
+          U[i] = u + DU * w;
+          i++;
+        }
+      }
+      if (z1 >= b) {
+        const w = (b - z) / (z1 - z);
+        res[0] = x + (x1 - x) * w - xb;
+        res[1] = th + (th1 - th) * w - thb;
+        if (fill) {
+          for (; i <= n; i++) {
+            X[i] = x + (x1 - x) * w;
+            D[i] = Math.tan(th + (th1 - th) * w);
+            U[i] = u + DU * w;
+          }
+        }
+        return;
+      }
+      if (!(cm > 0.2)) break; // (the line has turned across the route: not a trail this world can hold)
+      x = x1;
+      z = z1;
+      th = th1;
+      u += DU;
+    }
+    res[0] = res[1] = NaN;
+  };
+  // Newton on (k0, k1): two unknowns, two residuals (where it arrives, and which way it is heading there)
+  let k0 = (thb - tha) / ((b - a) * 1.1);
+  let k1 = 0;
+  for (let it = 0; it < 12; it++) {
+    run(k0, k1, false);
+    const [r0, r1] = res;
+    if (!(Math.abs(r0) + Math.abs(r1) > 1e-10)) break;
+    const h = 1e-6;
+    run(k0 + h, k1, false);
+    const a00 = (res[0] - r0) / h;
+    const a10 = (res[1] - r1) / h;
+    run(k0, k1 + h, false);
+    const a01 = (res[0] - r0) / h;
+    const a11 = (res[1] - r1) / h;
+    const det = a00 * a11 - a01 * a10;
+    k0 -= (r0 * a11 - r1 * a01) / det;
+    k1 -= (a00 * r1 - a10 * r0) / det;
+  }
+  run(k0, k1, true);
+  // (it arrives within a nanometre: the last grid point is the wander's own, so the line is whole at b)
+  const miss = Math.hypot(res[0], res[1]);
+  X[n] = xb;
+  D[n] = Math.tan(thb);
+  return { a, b, n, X, D, U, k0, k1, tight, miss, length: U[n] };
+}
+/** The trail in a flow section: returns x and leaves dx/dz in _fdx (a cubic through the line's tables, and its slope). */
+function flowTrail(f, z) {
+  const L = f.line || (f.line = flowLineOf(f));
+  const v = clamp((z - f.a) / FLOW_STEP, 0, L.n - 1e-9);
+  const i = Math.floor(v);
+  const t = v - i;
+  const x0 = L.X[i];
+  const x1 = L.X[i + 1];
+  const m0 = L.D[i] * FLOW_STEP;
+  const m1 = L.D[i + 1] * FLOW_STEP;
+  const c2 = 3 * (x1 - x0) - 2 * m0 - m1;
+  const c3 = 2 * (x0 - x1) + m0 + m1;
+  _fdx = (m0 + t * (2 * c2 + 3 * c3 * t)) / FLOW_STEP;
+  return x0 + t * (m0 + t * (c2 + c3 * t));
+}
+/** Where the lie of the land is read at parameter q: on the trail, but along the wander inside a flow section (see above). */
+const lieX = (q) => (flowAt(q) ? wanderX(q) : trailX(q));
+/**
+ * Flow section f's record: { kind: 'flow', k, a, b (its zone), s (= a), length (m of trail), grade (rise per
+ * metre of trail, end to end), sign } and its tables (U: m of trail from a; E: the evened lie of the land), FLOW_STEP of z apart.
+ */
+function flowRec(f) {
+  let r = flowRecs.get(f.a);
+  if (r) return r;
+  const { a, b } = f;
+  flowTrail(f, a);
+  const L = f.line;
+  const n = L.n;
+  // The tread: the lie of the land along the section's own line, evened over 3 x FLOW_EVEN either way (a
+  // flow trail runs at an easy grade: a hump in it is a climb that takes the speed the berms are ridden
+  // with), taking over from the lie the rest of the world reads (smoothBase) over FLOW_RAMP at each end.
+  const lie = (z) => {
+    let h = 0;
+    for (let i = -4; i <= 4; i++) {
+      const q = z + i * 10;
+      h += PROFILE_W[i + 4] * baseHeight(trailX(q), q);
+    }
+    return h;
+  };
+  const E = new Float64Array(n + 1);
+  const Wt = [1, 2, 3, 4, 3, 2, 1];
+  for (let i = 0; i <= n; i++) {
+    const z = a + i * FLOW_STEP;
+    for (let q = -3; q <= 3; q++) E[i] += (Wt[q + 3] / 16) * lie(z + q * FLOW_EVEN);
+  }
+  r = { kind: 'flow', k: f.k, a, b, s: a, x: trailX(a), z: a, length: L.length, grade: (smoothBase(b) - smoothBase(a)) / L.length, tight: L.tight, U: L.U, E, skill: f.skill };
+  flowRecs.set(f.a, r);
+  return r;
+}
+/**
+ * The tread's height through flow section f at parameter s, where the lie of the land is h: the evened lie, eased in
+ * and out. (Exactly h for the first and last FLOW_EDGE m: the profile is a curve through samples a metre apart, and
+ * the tread just outside the zone reads the two inside it.)
+ */
+const FLOW_EDGE = 2.5;
+function flowBase(f, s, h) {
+  const w = smoothstep(FLOW_EDGE, FLOW_RAMP, s - f.a) * smoothstep(FLOW_EDGE, FLOW_RAMP, f.b - s);
+  if (w <= 0) return h;
+  const E = flowRec(f).E;
+  const u = clamp((s - f.a) / FLOW_STEP, 0, E.length - 1.001);
+  const i = Math.floor(u);
+  return h + w * (E[i] + (E[i + 1] - E[i]) * (u - i) - h);
+}
+/** 1 where a flow section has the tread to itself, easing to 0 at both ends of its zone (inside it: nothing outside changes). */
+function flowHold(s) {
+  const f = flowAt(s);
+  return f ? smoothstep(FLOW_EDGE, FLOW_HOLD, Math.min(s - f.a, f.b - s)) : 0;
+}
+/** 0 where a flow section keeps the ground clear of trees (so the next wall, and the one after, are seen coming), 1 away from it. */
+const FLOW_OPEN = [8, 18]; // no tree within the first (m from the centre line), the forest whole again by the second
+function flowOpen(x, z) {
+  const f = flowAt(z);
+  if (!f) return 1;
+  const along = smoothstep(0, 25, Math.min(z - f.a, f.b - z)); // (inside the zone: nothing outside it changes)
+  return along > 0 ? 1 - along * (1 - smoothstep(FLOW_OPEN[0], FLOW_OPEN[1], Math.abs(offTrail(x, z)))) : 1;
+}
+/** The flow sections' zones [a, b] (the pickers keep off them), and the skills feature each displaced. */
+export function flowZones() {
+  return flowList().map((d) => ({ k: d.k, a: d.a, b: d.b, skill: course === 'sidewinder' ? d.skillSw : d.skill }));
+}
+/** True inside a flow section's zone (within `margin` m of z beyond it). */
+export function inFlow(s, margin = 0) {
+  for (const d of flowList()) if (s > d.a - margin && s < d.b + margin) return true;
+  return false;
+}
+/**
+ * Every flow section whose zone begins in [s0, s1): { kind: 'flow', k, a, b, s (= a), length (m of trail),
+ * grade, berms: [the trailBerms records of its walls, in order], sign }.
+ */
+export function trailFlows(s0, s1, out = []) {
+  for (const d of flowList()) {
+    if (d.a < s0 || d.a >= s1) continue;
+    const r = flowRec(d);
+    if (!r.berms) {
+      r.berms = trailBerms(d.a, d.b);
+      r.count = r.berms.length; // how many walls ...
+      r.height = Math.max(0, ...r.berms.map((w) => w.height)); // ... and the tallest (m)
+    }
+    out.push(r);
+  }
+  return out;
+}
+
 // --- Long bridges ---------------------------------------------------------------------------
 // The owner: "is there a really long bridge to go over?  Because that sound is so satisfying!!!!"
 // Every LB_EVERY-th slot from LB_FIRST (a river's: z 18.7, 31.2, 43.7 km ...) the river is a broad
@@ -842,6 +1113,8 @@ export function trailX(z) {
   if (m) return mtnTrailX(m, z);
   const p = pumpAt(z);
   if (p) return pumpTrail(p, z);
+  const fl = flowAt(z);
+  if (fl) return flowTrail(fl, z);
   const g = greatLakeAt(z);
   if (g) return glTrail(g, z);
   const lb = longRiverAt(z);
@@ -856,6 +1129,11 @@ export function trailDX(z) {
   if (p) {
     pumpTrail(p, z);
     return _mdx;
+  }
+  const fl = flowAt(z);
+  if (fl) {
+    flowTrail(fl, z);
+    return _fdx;
   }
   const g = greatLakeAt(z);
   if (!g) {
@@ -1174,6 +1452,8 @@ function ordinary(s) {
 function ordinaryOwn(s) {
   const pz = pumpAt(s); // a pump track has its own rollers, and nothing to trip over
   if (pz) return 0;
+  const fh = flowHold(s); // a flow section: berms and nothing else
+  if (fh > 0) return 1 - fh;
   const k = Math.round((s - PUMP_OFF - PUMP_LEN / 2) / PLACE_PERIOD);
   if (isMountainSlot(k)) {
     const a = k * PLACE_PERIOD + PUMP_OFF;
@@ -1554,6 +1834,7 @@ function makeSteep(k) {
   // the landmark of the gap after place k (if that gap has one) stands within 80 m of its middle
   if (GAP_LANDMARK[(((k - 1) % 6) + 6) % 6]) no.push([B + LANDMARK_PERIOD - 70 - STEEP_AFTER * 0.5, B + LANDMARK_PERIOD + 70 + STEEP_BEFORE * 0.5]);
   for (const L of hillLines4()) no.push([L.a - STEEP_AFTER - 2, L.e + STEEP_BEFORE + 12]); // a grand hill has its hillside to itself
+  for (const f of flowList()) no.push([f.a - STEEP_AFTER - 2, f.b + STEEP_BEFORE + 12]); // and a flow section its berms
   const free = (s) => no.every(([a, b]) => s < a || s > b);
   const straight = (s) => {
     for (let q = s - 10; q <= s + 14; q += 4) if (Math.abs(trailDX(q)) > 0.9) return false;
@@ -1834,6 +2115,7 @@ function makeLong(k) {
     if (d) no.push([d.s - STEEP_BEFORE - LONG_CLEAR, d.s + STEEP_AFTER + LONG_CLEAR, false]);
   }
   for (const L of hillLines4()) no.push([L.a - 40, L.e + 40, false]); // (and a grand hill)
+  for (const f of flowList()) no.push([f.a - 40, f.b + 40, false]); // (and a flow section)
   const prev = longSlot(k - 1) || longSlot(k - 2) || longSlot(k - 3);
   const first = Math.max(LONG_START, prev ? prev.s + LONG_SPACING : -Infinity);
   /** True if a footprint from a to b, its core from ca to cb, is clear of them all. */
@@ -2329,6 +2611,7 @@ function makeRutSec(k) {
   // a brush run (brushplan.js, which never reads this: it is picked first) keeps its smooth tread and its approaches
   for (const z of trailBrush(B - 2 * PLACE_PERIOD, B + 2 * PLACE_PERIOD)) no.push([z.a0 - RUT_CLEAR, z.b0 + RUT_CLEAR]);
   for (const L of hillLines4()) no.push([L.a - RUT_CLEAR, L.e + RUT_CLEAR]); // a grand hill has ruts of its own
+  for (const f of flowList()) no.push([f.a - RUT_CLEAR, f.b + RUT_CLEAR]); // and a flow section is smooth
   const prev = rutSecSlot(k - 1) || rutSecSlot(k - 2) || rutSecSlot(k - 3);
   const first = Math.max(RUT_START, prev ? prev.end + RUT_SPACING : -Infinity);
   // straight (no berm on it: those begin at bends tighter than 45 m) and on level ground
@@ -2931,6 +3214,46 @@ function hillSignNear(z) {
   return g && Math.abs(g.z - z) < 8 ? g : null;
 }
 
+// The FLOW SECTION sign: brown and white like the PUMP TRACK sign, by the tread where a section begins.
+export const FLOW_SIGN_IN = 4; // m of trail into the zone that it stands (the first wall begins about 10 m on)
+function flowSign(r) {
+  if (r.sign === undefined) {
+    r.sign = null;
+    const first = trailBerms(r.a, r.b)[0];
+    const away = first ? -first.outside : 1; // across the tread from the first wall
+    for (const side of [away, -away]) {
+      for (const slide of [0, 2, -2, 4]) {
+        const g = signSpot({ s0: r.a, dir: null, severity: 'flow' }, -FLOW_SIGN_IN - slide, side * SIGN_OFFSET);
+        if (!g) continue;
+        g.kind = 'flow';
+        g.zone = r;
+        r.sign = g;
+        return g;
+      }
+    }
+  }
+  return r.sign;
+}
+/** The FLOW SECTION signs standing at trail parameters in [s0, s1), in order. */
+export function trailFlowSigns(s0, s1, out = []) {
+  for (const r of trailFlows(s0 - 30, s1 + 30)) {
+    const g = flowSign(r);
+    if (g && g.s >= s0 && g.s < s1) out.push(g);
+  }
+  return out;
+}
+/** The FLOW SECTION sign standing within a few metres of world z, or null (for signDistance / signCollide). */
+function flowSignNear(z) {
+  const list = flowList();
+  if (z < flowLo - 12 || z > flowHi) return null;
+  for (const d of list) {
+    if (Math.abs(z - d.a - FLOW_SIGN_IN) > 16) continue;
+    const g = flowSign(flowRec(d));
+    return g && Math.abs(g.z - z) < 8 ? g : null;
+  }
+  return null;
+}
+
 // --- Height field ---------------------------------------------------------------
 
 /** Only the biggest shapes of the land (what a river would follow). */
@@ -2988,7 +3311,7 @@ function smoothBase(s) {
   let h = 0;
   for (let i = -4; i <= 4; i++) {
     const q = s + i * 10;
-    h += PROFILE_W[i + 4] * baseHeight(trailX(q), q);
+    h += PROFILE_W[i + 4] * baseHeight(lieX(q), q); // (lieX: the trail, or the wander inside a flow section)
   }
   return h;
 }
@@ -3007,6 +3330,9 @@ function rawProfile(s) {
   // a pump track's rollers and table-top, laid out in metres of trail
   const pump = pumpAt(s);
   if (pump) h = pumpBase(pump, s) + pumpBuilt(pump, pumpU(pump, s));
+  // a flow section: its evened tread
+  const flow = flowAt(s);
+  if (flow) h = flowBase(flow, s, h);
   // a long steep: inside its footprint the tread is its design, blended into the land over the two climbs
   const long = longNear(s);
   if (long) h = longProfile(long, s, h);
@@ -3201,6 +3527,7 @@ function makeObstacle(k) {
   if (rng() > 0.2 + 0.6 * rocky) return null;
   if (s > -12 && s < 14) return null; // a clean start
   if (ordinary(s) < 1) return null; // and nothing to trip over at a place
+  if (flowAt(s)) return null; // nor anywhere in a flow section (its first and last metres are still ordinary to the profile: flowHold)
   // keep the ramps, lips and landings clear
   if (kickerGate(s) > 0 && mod(s + 3, KICKER_PERIOD) < KICKER_LENGTH + 9) return null;
   if (dropGate(s) > 0 && mod(s - (DROP_LIP - 7), DROP_PERIOD) < 18) return null;
@@ -3471,6 +3798,8 @@ export function signDistance(x, z) {
   if (slow) best = Math.min(best, Math.hypot(slow.x - x, slow.z - z));
   const lb = bridgeSignNear(z);
   if (lb) best = Math.min(best, Math.hypot(lb.x - x, lb.z - z));
+  const fl = flowSignNear(z);
+  if (fl) best = Math.min(best, Math.hypot(fl.x - x, fl.z - z));
   const c0 = Math.max(0, Math.floor((z - 4) / SIGN_CHUNK));
   for (let c = c0; c * SIGN_CHUNK < z + 4 + SIGN_BACK; c++) {
     for (const g of signChunk(c).signs) {
@@ -3487,7 +3816,7 @@ export function signCollide(x, z, radius, out) {
   if (tutorial === null) tutorialSigns();
   const pz = pumpNear(z);
   const steep = steepSignNear(z);
-  for (const post of [pz && pumpSign(pz), steep, longSignNear(z), hillSignNear(z), slowSignNear(z), bridgeSignNear(z)]) {
+  for (const post of [pz && pumpSign(pz), steep, longSignNear(z), hillSignNear(z), slowSignNear(z), bridgeSignNear(z), flowSignNear(z)]) {
     if (!post) continue;
     const ex = x - post.x;
     const ez = z - post.z;
@@ -4038,7 +4367,7 @@ export function granite(x, z) {
 }
 /** 0..1 tree density; low values are sunny clearings / meadows. */
 export function treeDensity(x, z) {
-  const open = landmarkOpen(x, z) * pumpOpen(x, z) * longOpen(x, z) * hillOpen(x, z) * vistaOpen(x, z); // a landmark's yard, a power line's cut, a pump track's clearing, a long steep's gully, a grand hill's open hillside, a vista's valley (vistaplan.js)
+  const open = landmarkOpen(x, z) * pumpOpen(x, z) * flowOpen(x, z) * longOpen(x, z) * hillOpen(x, z) * vistaOpen(x, z); // a landmark's yard, a power line's cut, a pump track's clearing, a long steep's gully, a grand hill's open hillside, a vista's valley (vistaplan.js)
   return open > 0 ? placeDensity(x, z) * open : 0;
 }
 function placeDensity(x, z) {
@@ -4153,6 +4482,7 @@ function signedCurvature(s) {
 function bermHeightFor(i, k, turn) {
   const s = i * BERM_STEP;
   if (s < BERM_START) return 0;
+  if (flowAt(s)) return turn >= 0.3 ? FLOW_BERM : 0; // every bend of a flow section (not a kink of the wander's where one begins)
   if (pumpAt(s)) return 1.22; // every bend of a pump track (0.98 until the owner's "The berms still need to be a bit taller")
   const zone = mountainAt(s);
   if (zone) return zone.sw && Math.abs(s - zone.s0) < SW_CORE ? SW_BERM : 0; // a mountain's tread is level across by rule (tests/mountain.test.mjs), hairpins included; a Sidewinder's switchbacks are all berms
@@ -4166,6 +4496,8 @@ function bermHeightFor(i, k, turn) {
 }
 /** 0 where no berm may stand whatever the bend: beside water, at a cabin, on a lookout, by a pump track's circuit. */
 function bermAllowed(s) {
+  const fl = flowAt(s);
+  if (fl) return smoothstep(0, 10, Math.min(s - fl.a, fl.b - s)); // (a flow section's walls stand inside its zone)
   const pz = pumpAt(s);
   if (pz) return smoothstep(PUMP_SPUR + 34, PUMP_SPUR + 46, pumpU(pz, s)); // (not beside the circuit)
   const zone = mountainAt(s);

@@ -32,7 +32,7 @@
 //     forest.js as everywhere). Skills features are not read (their picker samples the ground):
 //     one may stand in a burn.
 
-import { placeAt, PLACE_PERIOD, nearestTrail, dirtDistance, TRAIL_HALF_WIDTH, trailSteepDrops, trailLongSteeps, trailRutSections, grandHillZones, trailAhead, trailLength, trailX, trailDX } from './land.js';
+import { placeAt, PLACE_PERIOD, nearestTrail, dirtDistance, TRAIL_HALF_WIDTH, trailSteepDrops, trailLongSteeps, trailRutSections, grandHillZones, flowZones, trailAhead, trailLength, trailX, trailDX } from './land.js';
 import { trailBrush } from './brushplan.js';
 import { trailBoulders, trailSplits, trailFords } from './slowplan.js';
 import { trailBermJumps } from './bermjumps.js';
@@ -77,6 +77,7 @@ function records(lo, hi) {
   }
   for (const z of trailBrush(lo - PLACE_PERIOD * 2, hi + PLACE_PERIOD)) hard.push([z.a0 - 30, z.b0 + 30]);
   for (const h of grandHillZones()) hard.push([h.a - 40, h.b + 40]);
+  for (const f of flowZones()) hard.push([f.a - 40, f.b + 40]); // (a flow section's berms want green round them)
   const r0 = lo - PLACE_PERIOD;
   const r1 = hi + PLACE_PERIOD;
   for (const d of trailSteepDrops(r0, r1)) soft.push([d.s - 54, d.s + 60]);

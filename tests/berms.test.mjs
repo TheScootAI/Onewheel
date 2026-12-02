@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { A_LAT_TRAIL, BANK_MAX, BoardSim, G, PUMP, V_PUSHBACK, steerToward, trailSpeed } from '../src/rider/physics.js';
 import { Buddy } from '../src/rider/buddy.js';
 import {
-  BERM_REACH, BERM_START, CIRCUIT_LAP, SIGN_RADIUS, TRAIL_HALF_WIDTH,
+  BERM_REACH, BERM_START, CIRCUIT_LAP, SIGN_RADIUS, TRAIL_HALF_WIDTH, inFlow,
   bermSide, bermStrength, cabinDistance, inGrandHill, inLongSteep, circuitNearest, circuitPoint, dirtDistance, groundHeight, nearestTrail, pumpCircuitAt, pumpDistance, pumpParameter, pumpSigns, signCollide,
   surfaceHeight, trailAhead, trailBends, trailBerms, trailBridges, trailCurvature, trailDrops, trailDX, trailHeight, trailLandmarks, trailLength, trailObstacles, trailPlaces, trailPumps, trailSigns, trailX, treeDensity, tutorialSigns, waterAt,
 } from '../src/world/land.js';
@@ -21,7 +21,8 @@ const places = trailPlaces(0, END + 600);
 // Here its zone is set aside like a mountain's, and `berms` is every other berm.)
 const zone = (p) => p.type === 'mountain' || p.type === 'sidewinder';
 const onMountain = (s) => places.some((p) => zone(p) && Math.abs(s - p.s0) < p.half);
-const berms = trailBerms(0, END).filter((b) => !onMountain(b.apex));
+// (nor a flow section's nine: taller, each rising and falling without a level stretch, with their own tests/flow.test.mjs)
+const berms = trailBerms(0, END).filter((b) => !onMountain(b.apex) && !inFlow(b.apex));
 const inPump = (s) => pumps.some((p) => s > p.a && s < p.b);
 const plain = berms.filter((b) => !inPump(b.apex));
 /** The point d metres to the +x side of the centre line at parameter s. */

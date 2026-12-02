@@ -117,4 +117,4 @@ Friends do not use the jumps (decision: they ride the tread). No sign marks a ju
 
 ## Summary moved from CLAUDE.md (2026-12-01, verbatim)
 
-A ramp onto a boulder outside a berm's end, 0.7-0.95 m up; 29 in z 0-31200, 11 facing back.
+A ramp onto a boulder outside a berm's end, 0.7-0.95 m up; 29 in z 0-31200, 11 facing back (27 since the flow section at 522 took the berms at 582 and 674: `flow-section.md`).

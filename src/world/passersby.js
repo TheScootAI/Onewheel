@@ -33,7 +33,7 @@
 //
 // Conventions as in physics.js: heading = (sin yaw, 0, cos yaw). Heading +z, +x is on the LEFT.
 
-import { trailGrandHills, cabinDistance, groundHeight, landmarkDistance, landmarkOpen, nearestTrail, pumpCircuitAt, steepAhead, trailLongSteeps, trailPumps, trailSteepDrops, placeAt, PLACE_PERIOD, signDistance, surfaceHeight, trailAhead, trailBridges, trailCurvature, trailDX, trailHeight, trailLength, trailX, waterAt } from './land.js';
+import { trailGrandHills, inFlow, cabinDistance, groundHeight, landmarkDistance, landmarkOpen, nearestTrail, pumpCircuitAt, steepAhead, trailLongSteeps, trailPumps, trailSteepDrops, placeAt, PLACE_PERIOD, signDistance, surfaceHeight, trailAhead, trailBridges, trailCurvature, trailDX, trailHeight, trailLength, trailX, waterAt } from './land.js';
 import { RIDER_SPACE } from '../rider/buddy.js';
 import { skillDistance, skillTimber } from './skillplan.js';
 import { brushZone, brushStrength } from './brushplan.js';
@@ -219,9 +219,9 @@ export function steepLimit(s, dir, brake) {
   return Math.sqrt(STEEP_ROLL * STEEP_ROLL + 2 * brake * 0.6 * dist);
 }
 
-/** A boulder garden, a trail split or a ford (world/slowplan.js), or a grand hill (land.js), within `margin` m of trail parameter of s: the traffic keeps out of them. */
+/** A boulder garden, a trail split or a ford (world/slowplan.js), or a grand hill or a flow section (land.js), within `margin` m of trail parameter of s: the traffic keeps out of them. */
 function slowAround(s, margin) {
-  return !!(slowZone(s, margin) || fordNear(s, margin)) || trailGrandHills(s - 400, s + 400).some((h) => s > h.a - margin && s < h.b + margin);
+  return !!(slowZone(s, margin) || fordNear(s, margin)) || inFlow(s, margin) || trailGrandHills(s - 400, s + 400).some((h) => s > h.a - margin && s < h.b + margin);
 }
 
 /** True where a passer-by may stand: off water, sign posts, a cabin, a landmark, out of a lookout's rail. */
