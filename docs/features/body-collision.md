@@ -79,10 +79,19 @@ real BoardSims and get the same pass (their ford, rut and wobble exemptions are 
 
 ## Measured
 
-Headless (`BoardSim` with the stand-ins the tests can build: signs, skills signs, landmarks, great lakes,
-and the boulders, which every board has): see the report in the change for the counts. The forest,
-cover rocks, stumps and logs exist only in the browser, so the real game was ridden with `tools/shotset.cjs`
-and `t.run` from checkpoints (player and both friends, Low).
+2026-12-02, with the body pass on and off:
+
+- Headless, the autopilot over the whole of z 0 to 31200 with the stand-ins the tests can build (signs,
+  skills signs, landmarks, great lakes, and the boulders every board has): 8 m/s (97 min) and 11 m/s
+  (78 min). 0 body falls and 0 body bumps; every fall the same with the pass off (none at 8, the same 81
+  speed wobbles at 11). Full lean reached 0.44 and 0.57 rad.
+- Headless, the passers-by harness (a player holding 9 or 11 m/s, two friends with their planned falls,
+  1500 s each, about 10 km): 0 body falls or bumps for any of the three.
+- The real game (`tools/shotset.cjs`, `t.run` on the game's autopilot at 9 m/s, Low, 150 s from each of
+  start, boulders, boulders:2, split, split:2, skill, lake, landmark, mountain, brush, bridge, flow,
+  sidewinder, hill, burn: about 13 km with the real forest, cover, cabins and signs): 0 body falls and 0
+  body bumps for the player and both friends. Two friend falls (cause `sign`, the board's) happen at the
+  same places with the pass off.
 
 ## Not verifiable here
 
