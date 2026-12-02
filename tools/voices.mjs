@@ -23,7 +23,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { LINES, passerScript, SHOUTS } from '../src/world/passersby.js';
-import { CONVO_TRIO, convoLines } from '../src/chatter.js';
+import { CONVO_SPEAKERS, convoLines } from '../src/chatter.js';
 
 /** Event of each line, in script order (chatter.js picks among an event's lines). */
 export const EVENTS = [
@@ -165,11 +165,13 @@ for (const [name, song] of Object.entries(SONGS)) {
   SCRIPTS[name].lines.push(song.line);
 }
 // Conversations (2026-12-02; the owner: "Record some conversations between the riders.  Do a trial with just
-// Rootbeer, Howlau and Gent."): each of the three's turns through CONVOS in src/chatter.js, in order, after
-// everything else in their script (event 'convo', item i being their i-th turn), so the words are written once,
-// there. One more eleven_v4 take each (rootbeer.5, howlau.3, gent.3). Their sprites were NOT rebuilt from the
-// takes: the lines were appended to the mp3 (node tools/voice_add.mjs append: docs/voices.md says why).
-for (const name of CONVO_TRIO) {
+// Rootbeer, Howlau and Gent."; then "Can you make a bunch more between the different characters."): each rider's
+// turns through CONVOS in src/chatter.js, in order, after everything else in their script (event 'convo', item i
+// being their i-th turn), so the words are written once, there. The trial was one more eleven_v4 take each for the
+// three (rootbeer.5, howlau.3, gent.3), the second batch one take for each of the nine (michelle.3, mannequin.4 =
+// the Trooper, gent.4, rootbeer.6, bolt.3, ranger.3, pixie.3, howlau.4, trooper.3 = the Mannequin). The sprites were
+// NOT rebuilt from the takes: the lines were appended to the mp3 (node tools/voice_add.mjs append: docs/voices.md).
+for (const name of CONVO_SPEAKERS) {
   const more = convoLines(name);
   SCRIPTS[name].events = [...(SCRIPTS[name].events ?? EVENTS), ...more.map(() => 'convo')];
   SCRIPTS[name].lines.push(...more);

@@ -226,3 +226,87 @@ the rules are in `docs/features/voices.md`, "Conversations"): Rootbeer 14 lines,
   (`convo/takes/`).
 - Nobody has heard them: not the voices, the accents, the acting, nor how the turns sound one after another
   from three places on the trail.
+
+## More conversations, between all nine (2026-12-02)
+
+The owner: "Ok the conversations are great.  Can you make a bunch more between the different characters.  I don't
+have any other backgrounds or relationships for the rest so it is all up to your imagination." 43 conversations,
+187 lines (`CONVOS` numbers 11 to 53 in `src/chatter.js`; the cast, the rules and the scripts are in
+`docs/features/voices.md`, "More conversations, by cast"): Michelle 21 lines, Trooper 20, Gent 23, Rootbeer 19,
+Bolt 20, Ranger 19, Pixie 25, HowLau 19, Mannequin 21, event `convo`, each speaker's in the order of their turns
+through the table, after their earlier lines.
+
+- **Voices**: no new voice was needed; every rider already had an ElevenLabs voice in `EL_VOICES` and it was used
+  unchanged: Michelle "Lana - Young & Lively" (`0zj1iWvloMkAXydIFsJR`), Trooper "Sigma Centauri - AI Robot"
+  (`bAq8AI9QURijOtmeFFqT`), Gent "Timothy Pemberton Smythe - British Posh" (`qkG6pQFWpZTnYnoQZGFs`), Rootbeer "Mason
+  Reed" (`8PwhAQYisogJcn6egCE6`), Bolt "Retro Robot" (`ZEcx3Wdpj4EvM8PltzHY`), Ranger "Steven - Calm & Confident"
+  (`jfFeCDuL9WXiM0ttVy4l`), Pixie "Candy - Girly and Sweet" (`Nggzl2QAXh3OijoXD116`), HowLau "Mike Deez"
+  (`Rg4XV3qXKlY47ziGnBjL`), Mannequin "Jerry B. - California Surfer Dude" (`rHWSYoq8UlV0YIBKMryp`). Pixie, Ranger
+  and HowLau are that voice in every line they have. **Michelle, Trooper, Gent, Rootbeer, Bolt and the Mannequin
+  speak their first 22 lines (falls, bonks, hello, the noises) in a Suno voice**, so in a conversation they sound
+  like their slow-poke and steep-drop lines, not like their oldest ones. No old line was changed. Nobody has
+  listened to whether the two voices of one character jar side by side; with 20 conversation lines each it is now
+  the ElevenLabs voice that a player hears most.
+- **Takes**: ONE `eleven_v4` generation per speaker (`generations_count` 1, default voice settings), all on flow
+  `KTUJbrrX6obhR4FNXl9s`, none repeated: `michelle.3.mp3` (58.6 s, 1,302 credits), `mannequin.4.mp3` = the Trooper
+  (59.5 s, 1,167), `gent.4.mp3` (75.0 s, 1,542), `rootbeer.6.mp3` (55.8 s, 1,231), `bolt.3.mp3` (70.9 s, 1,325),
+  `ranger.3.mp3` (57.6 s, 1,169), `pixie.3.mp3` (83.4 s, 1,446), `howlau.4.mp3` (51.8 s, 1,123), `trooper.3.mp3` =
+  the Mannequin (63.9 s, 1,240). Every line has its own direction tag (the first also the character) and a
+  `[long pause]` after it; the tags are `tools/data/voice_takes/<take>.tags.json`, so `node tools/voice_add.mjs
+  prompt <id> --from N --take K --tags <that file>` prints each prompt again (`--from`: michelle 28 take 3, trooper
+  28 take 4, gent 48 take 4, rootbeer 44 take 6, bolt 28 take 3, ranger 28 take 3, pixie 28 take 3, howlau 39 take
+  4, mannequin 28 take 3).
+- **Transcriptions** (each take attached to the flow as a file, `eleven_scribe_v1`; 285 to 459 credits a take). No
+  direction tag was spoken in any take. The script was changed to what was said in seven lines, before anything
+  was built: HowLau "How's the jet lag, my man?" and "Bolt, how's the battery, my man?" (written "How is" / "how
+  is"); Michelle "You do not wanna know." and Ranger "Look where you wanna go. Works for most things." ("want
+  to"); Ranger "Cannot complain, partner." ("Can not"); Gent "Oh. Oh dear. That was dreadful. Do it again." (a
+  groaned "Oh" first); the Mannequin "Ugh. Dude, my feet are so numb right now." (a groan first). Spelling only:
+  "vigor" for "vigour", "Tallyho", numbers as digits ("98%", "80% and 100% happy", "Sixty-one percent").
+  **Three lines to listen to**, where the transcription heard other words and the script was NOT changed because
+  what it heard sounds the same: HowLau's "Art that scares the squirrels." (heard "Heart that..."), the
+  Mannequin's "Bolt, dude, can you play music?" (heard "Bull, dude...") and his "Do I, dude?" (heard "Two-eye,
+  dude."). Trooper's "Ha. I get it now." has its "Ha" as a sound the transcription left out (two short bursts at
+  26.9 and 27.6 s of the take, before "I get it now" at 28.4): it is in the cut. Pixie's giggles before five of her
+  lines are sounds too, and each went into the line it leads into.
+- **Cuts**: `tools/voices_align_el.mjs` now lines the script's letters up with the letters heard (an edit-distance
+  alignment) instead of counting words, so a number heard as digits, "Rootbeer" heard as two words or a changed
+  word no longer slips every later line; with a script spoken word for word it gives what counting gave. It
+  prints every line whose heard words differ and warns about a line shorter than 0.3 s. Two cuts were set by hand
+  in the `.align.json` after reading those warnings and the loudness of the take: Trooper's "Processing. Still
+  processing." [24.06, 26.20] and "Ha. I get it now." [26.89, 29.02] (the automatic cut had put the "Ha" at the end
+  of the line before it), and the Mannequin's "No way. Did you chase it?" [37.50, 39.35] and "Do I, dude?" [40.11,
+  41.04] (the misheard "Two-eye" had gone to the line before; the first attempt was appended like that, then
+  undone: the sprite put back from git, his `convo` list removed from `voices.json`, and appended again).
+- **Appended, not rebuilt** (`node tools/voice_add.mjs append <id> --dir <takes> --from N --take K --cut words
+  --tags <json>`), all nine: the new lines cut and levelled as `tools/voices.mjs` does, encoded at 56 kbps mono and
+  joined to the END of the sprite with `ffmpeg -f concat -c copy`. For every speaker the tool reported: the old part
+  of the sprite decodes to the same samples (0 differ), every new line found where it was put (match 0.73 to 1.00,
+  one constant shift per sprite), nobody else's `voices.json` entry changed, no old line moved. **No sprite of the
+  nine can be rebuilt with `voices.mjs build` any more** without every earlier take (not in the repo): append.
+- **Sizes** (bytes before -> after; seconds after): michelle 320,227 -> 688,867 (98.4 s); trooper 367,952 -> 696,546
+  (99.5); gent 807,906 -> 1,251,700 (178.8); rootbeer 664,180 -> 965,894 (138.0); bolt 356,067 -> 738,969 (105.5);
+  ranger 366,855 -> 680,820 (97.2); pixie 416,775 -> 889,460 (127.0); howlau 535,632 -> 819,609 (117.1); mannequin
+  329,004 -> 721,415 (103.0). 3.29 MB more in all; a ride loads only its own riders' sprites (the default ride,
+  Rootbeer with HowLau and Gent: 2.01 -> 3.04 MB, after the title screen). The largest, Gent, is 1.25 MB: under the
+  1.6 MB the batch was told to stay below, but he is the one to watch if more are added.
+- **Memory, not measured on a phone**: `audio.js` keeps each sprite decoded whole (`decodeAudioData`, one channel of
+  32-bit samples: about 0.19 MB a second at 48 kHz). So Gent's sprite is now about 34 MB in memory (22 before),
+  Rootbeer's 26 (18), HowLau's 22 (15): the default ride's three about 83 MB where they were 55, and a ride of three
+  of the others about 57 to 68 MB where it was about 30. Nobody has watched that on the owner's phone or iPad; if
+  sound stops or the page reloads on a long ride there, this is the first thing to suspect, and the cure is to
+  decode conversation lines on demand or split them into their own sprite.
+- **The cutter was checked against the old one**: on the four takes spoken word for word after the script fixes
+  (rootbeer.6, pixie.3, howlau.4, ranger.3) the letter alignment gives byte for byte the `[start, end]` pairs that
+  counting words gave.
+- **Decoding**: `ffprobe` reads each joined file's full length from its header (the seconds above), and headless
+  Chromium's `decodeAudioData` gives the whole of each (98.3 to 178.7 s, 44.1 kHz) with every one of its lines, old
+  and new, loud inside `t` .. `t + d` and silent just outside (0 bad of 47 to 71 lines per sprite). **Safari (the
+  owner's phone) was not tried**: if a conversation's subtitles come up with no voice there, a joined sprite is
+  being cut short on decode and that sprite needs re-encoding whole.
+- **Cost**: 11,545 credits for the nine takes and 3,172 for the nine transcriptions, 14,717 in all (account usage
+  15,077 before, 29,794 after; 98,826 of the month's 128,620 left, next refill 2026-12-29).
+- **Kept**: cuts, transcriptions and tags in `tools/data/voice_takes/` (`michelle.3.*`, `mannequin.4.*`, `gent.4.*`,
+  `rootbeer.6.*`, `bolt.3.*`, `ranger.3.*`, `pixie.3.*`, `howlau.4.*`, `trooper.3.*`); the take mp3s (0.85 to 1.35
+  MB) are on the flow above and were in the session scratchpad (`convo2/takes/`).
+- Nobody has heard them.

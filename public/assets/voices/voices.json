@@ -173,6 +173,113 @@
      "d": 1.93,
      "text": "Yes! You sent it!"
     }
+   ],
+   "convo": [
+    {
+     "t": 45.914,
+     "d": 2.26,
+     "text": "So much better, little cousin."
+    },
+    {
+     "t": 48.374,
+     "d": 1.51,
+     "text": "Even the falling?"
+    },
+    {
+     "t": 50.084,
+     "d": 2.49,
+     "text": "A taco? Make it two, hotshot."
+    },
+    {
+     "t": 52.774,
+     "d": 3.21,
+     "text": "I am already counting. You are losing."
+    },
+    {
+     "t": 56.184,
+     "d": 2.17,
+     "text": "Trooper, do you ever smile?"
+    },
+    {
+     "t": 58.554,
+     "d": 2.19,
+     "text": "Come on. Not even a little?"
+    },
+    {
+     "t": 60.944,
+     "d": 1.57,
+     "text": "Gent, want a gummy bear?"
+    },
+    {
+     "t": 62.714,
+     "d": 2.15,
+     "text": "Just try one. Trust me."
+    },
+    {
+     "t": 65.064,
+     "d": 2.82,
+     "text": "I am keeping count of your controlled dismounts."
+    },
+    {
+     "t": 68.084,
+     "d": 1.82,
+     "text": "You do not wanna know."
+    },
+    {
+     "t": 70.104,
+     "d": 2.79,
+     "text": "Only ninety eight? What about the other two?"
+    },
+    {
+     "t": 73.094,
+     "d": 2.52,
+     "text": "Deal. Lesson one: bend your knees."
+    },
+    {
+     "t": 75.814,
+     "d": 2.51,
+     "text": "Ranger, how long have you been riding trails?"
+    },
+    {
+     "t": 78.524,
+     "d": 1.24,
+     "text": "Any wisdom for me?"
+    },
+    {
+     "t": 79.964,
+     "d": 3.95,
+     "text": "Okay, what is in that trail mix? It smells amazing."
+    },
+    {
+     "t": 84.114,
+     "d": 1.98,
+     "text": "Is it just extra chocolate?"
+    },
+    {
+     "t": 86.294,
+     "d": 2.69,
+     "text": "Gent, how do you say send it in England?"
+    },
+    {
+     "t": 89.184,
+     "d": 2.93,
+     "text": "Do proceed with vigour! I love it!"
+    },
+    {
+     "t": 92.314,
+     "d": 1.76,
+     "text": "Gummy bears. Obviously."
+    },
+    {
+     "t": 94.274,
+     "d": 1.87,
+     "text": "Every single time."
+    },
+    {
+     "t": 96.344,
+     "d": 1.8,
+     "text": "So much fun over here!"
+    }
    ]
   }
  },
@@ -349,6 +456,108 @@
      "t": 50.554,
      "d": 1.75,
      "text": "You sent it. Impressive."
+    }
+   ],
+   "convo": [
+    {
+     "t": 52.732,
+     "d": 2.94,
+     "text": "Smiling is not in my specifications."
+    },
+    {
+     "t": 55.872,
+     "d": 1.93,
+     "text": "A little. Do not tell the others."
+    },
+    {
+     "t": 58.002,
+     "d": 2.47,
+     "text": "I do not high five. I acknowledge."
+    },
+    {
+     "t": 60.672,
+     "d": 2.17,
+     "text": "Acknowledged. That is all you get."
+    },
+    {
+     "t": 63.042,
+     "d": 2.15,
+     "text": "I am a rider. Not a butler."
+    },
+    {
+     "t": 65.392,
+     "d": 1.61,
+     "text": "Compliment logged. Thank you."
+    },
+    {
+     "t": 67.202,
+     "d": 2.86,
+     "text": "Query. Why do you always say, get it?"
+    },
+    {
+     "t": 70.262,
+     "d": 2.04,
+     "text": "Processing. Still processing."
+    },
+    {
+     "t": 72.502,
+     "d": 1.81,
+     "text": "Ha. I get it now."
+    },
+    {
+     "t": 74.512,
+     "d": 2.6,
+     "text": "Negative. I am rated for trails only."
+    },
+    {
+     "t": 77.312,
+     "d": 2.27,
+     "text": "Then add campfire to my schedule."
+    },
+    {
+     "t": 79.782,
+     "d": 1.74,
+     "text": "I do not have favorites."
+    },
+    {
+     "t": 81.722,
+     "d": 2.44,
+     "text": "Very well. It is purple now."
+    },
+    {
+     "t": 84.362,
+     "d": 1.33,
+     "text": "Sixty one percent."
+    },
+    {
+     "t": 85.892,
+     "d": 1.76,
+     "text": "I rounded up. To be polite."
+    },
+    {
+     "t": 87.852,
+     "d": 2.42,
+     "text": "I am not calm. I am processing."
+    },
+    {
+     "t": 90.472,
+     "d": 2.11,
+     "text": "It was not deep. It was a fact."
+    },
+    {
+     "t": 92.782,
+     "d": 2.67,
+     "text": "I am faster. But this is not a race."
+    },
+    {
+     "t": 95.652,
+     "d": 1,
+     "text": "I heard that."
+    },
+    {
+     "t": 96.852,
+     "d": 2.37,
+     "text": "I can complain. I choose not to."
     }
    ]
   }
@@ -628,6 +837,121 @@
      "t": 111.445,
      "d": 3.71,
      "text": "I shall write to everyone in England. They will be furious."
+    },
+    {
+     "t": 115.583,
+     "d": 2.1,
+     "text": "I could not begin to guess."
+    },
+    {
+     "t": 117.883,
+     "d": 4.2,
+     "text": "Oh. Oh dear. That was dreadful. Do it again."
+    },
+    {
+     "t": 122.283,
+     "d": 3.5,
+     "text": "Splendid. I woke at four and ironed my socks."
+    },
+    {
+     "t": 125.983,
+     "d": 2.25,
+     "text": "One has standards, dear boy."
+    },
+    {
+     "t": 128.433,
+     "d": 3.46,
+     "text": "A bear? Made of gum? How extraordinary."
+    },
+    {
+     "t": 132.093,
+     "d": 2.93,
+     "text": "Good heavens. I shall need the whole bag."
+    },
+    {
+     "t": 135.223,
+     "d": 3.35,
+     "text": "I say, Trooper, you would make a splendid butler."
+    },
+    {
+     "t": 138.773,
+     "d": 2.2,
+     "text": "Pity. You have the posture for it."
+    },
+    {
+     "t": 141.173,
+     "d": 2.15,
+     "text": "Tell me, Bolt, do you take tea?"
+    },
+    {
+     "t": 143.523,
+     "d": 1.58,
+     "text": "How very sensible."
+    },
+    {
+     "t": 145.303,
+     "d": 2.14,
+     "text": "I shall stay with the tea, thank you."
+    },
+    {
+     "t": 147.643,
+     "d": 2.95,
+     "text": "I say, Ranger, are you a real cowboy?"
+    },
+    {
+     "t": 150.793,
+     "d": 2.21,
+     "text": "But the hat! The voice!"
+    },
+    {
+     "t": 153.203,
+     "d": 2.62,
+     "text": "Certainly. Lovely weather for a float, what?"
+    },
+    {
+     "t": 156.023,
+     "d": 2.55,
+     "text": "Tally ho, and mind the hedgehogs."
+    },
+    {
+     "t": 158.773,
+     "d": 2.67,
+     "text": "And we call chips crisps, dear boy."
+    },
+    {
+     "t": 161.643,
+     "d": 2.14,
+     "text": "I fear we have run out of words."
+    },
+    {
+     "t": 163.983,
+     "d": 2.6,
+     "text": "One says, do proceed with vigour."
+    },
+    {
+     "t": 166.783,
+     "d": 1.72,
+     "text": "We are never in a hurry."
+    },
+    {
+     "t": 168.703,
+     "d": 2.64,
+     "text": "Very well. Repeat after me. Jolly good."
+    },
+    {
+     "t": 171.543,
+     "d": 1.52,
+     "text": "We shall work on it."
+    },
+    {
+     "t": 173.263,
+     "d": 2.94,
+     "text": "Ranger, what does one do if one meets a bear?"
+    },
+    {
+     "t": 176.403,
+     "d": 2.13,
+     "text": "I do not care for that plan."
     }
    ]
   }
@@ -891,6 +1215,101 @@
      "t": 92.656,
      "d": 1.95,
      "text": "So, what do you think of our trails?"
+    },
+    {
+     "t": 95.051,
+     "d": 3.09,
+     "text": "That was not humming. That was art."
+    },
+    {
+     "t": 98.341,
+     "d": 1.97,
+     "text": "The squirrels love it, buddy."
+    },
+    {
+     "t": 100.511,
+     "d": 2.11,
+     "text": "Know why I never get lost out here, buddy?"
+    },
+    {
+     "t": 102.821,
+     "d": 1.6,
+     "text": "I just go with the float."
+    },
+    {
+     "t": 104.621,
+     "d": 2.05,
+     "text": "Oh yeah? What is the score, buddy?"
+    },
+    {
+     "t": 106.871,
+     "d": 2.34,
+     "text": "Then it stays a mystery. Perfect."
+    },
+    {
+     "t": 109.411,
+     "d": 3.61,
+     "text": "Because it is a joke, buddy. A float. Like the ride."
+    },
+    {
+     "t": 113.221,
+     "d": 1.31,
+     "text": "Take your time, buddy."
+    },
+    {
+     "t": 114.731,
+     "d": 2.07,
+     "text": "It is a lifestyle, buddy."
+    },
+    {
+     "t": 117.001,
+     "d": 1.46,
+     "text": "Now you are getting it."
+    },
+    {
+     "t": 118.661,
+     "d": 1.95,
+     "text": "Your knee tells the weather, buddy?"
+    },
+    {
+     "t": 120.811,
+     "d": 2.5,
+     "text": "Good enough for me. Float fast, then."
+    },
+    {
+     "t": 123.511,
+     "d": 2.29,
+     "text": "Best thing you will ever taste, buddy."
+    },
+    {
+     "t": 126.001,
+     "d": 2.98,
+     "text": "Sprinkles? Now that is thinking big."
+    },
+    {
+     "t": 129.181,
+     "d": 1.53,
+     "text": "I keep meaning to, buddy."
+    },
+    {
+     "t": 130.911,
+     "d": 1.69,
+     "text": "But then what would we talk about?"
+    },
+    {
+     "t": 132.801,
+     "d": 1.28,
+     "text": "Nice day for it, huh?"
+    },
+    {
+     "t": 134.281,
+     "d": 1.79,
+     "text": "That is the spirit, buddy."
+    },
+    {
+     "t": 136.271,
+     "d": 1.45,
+     "text": "Living the dream, buddy."
     }
    ]
   }
@@ -1069,6 +1488,108 @@
      "d": 2.11,
      "text": "You sent it! Amazing!"
     }
+   ],
+   "convo": [
+    {
+     "t": 51.034,
+     "d": 3.96,
+     "text": "Michelle! Your riding is ninety eight percent awesome!"
+    },
+    {
+     "t": 55.194,
+     "d": 2.16,
+     "text": "Reserved for when you teach me that carve!"
+    },
+    {
+     "t": 57.554,
+     "d": 3.04,
+     "text": "Trooper! We are both robots! High five!"
+    },
+    {
+     "t": 60.794,
+     "d": 1.17,
+     "text": "Acknowledge me, then!"
+    },
+    {
+     "t": 62.164,
+     "d": 2.34,
+     "text": "This is the best day ever!"
+    },
+    {
+     "t": 64.704,
+     "d": 3.11,
+     "text": "I take electricity! Two volts, no sugar!"
+    },
+    {
+     "t": 68.014,
+     "d": 1.95,
+     "text": "Would you like some? It tingles!"
+    },
+    {
+     "t": 70.164,
+     "d": 3.64,
+     "text": "Question! Is a root beer float a food or a drink?"
+    },
+    {
+     "t": 74.004,
+     "d": 2.52,
+     "text": "Lifestyle! Saving that to memory!"
+    },
+    {
+     "t": 76.724,
+     "d": 3.65,
+     "text": "Ranger! My sensors detect a bedroll! Are we camping?"
+    },
+    {
+     "t": 80.574,
+     "d": 1.44,
+     "text": "I can be the night light!"
+    },
+    {
+     "t": 82.214,
+     "d": 2.47,
+     "text": "Excellent name! Mine is called Board!"
+    },
+    {
+     "t": 84.884,
+     "d": 3.24,
+     "text": "Updating! It is now called Sir Floats A Lot!"
+    },
+    {
+     "t": 88.324,
+     "d": 3.12,
+     "text": "Eighty percent! And one hundred percent happy!"
+    },
+    {
+     "t": 91.644,
+     "d": 1.76,
+     "text": "Numbers are my favorite!"
+    },
+    {
+     "t": 93.604,
+     "d": 2.26,
+     "text": "I can beep in four different notes!"
+    },
+    {
+     "t": 96.064,
+     "d": 2,
+     "text": "Beep. Beep. Boop. Beep."
+    },
+    {
+     "t": 98.264,
+     "d": 2.04,
+     "text": "Me! Probably! Maybe!"
+    },
+    {
+     "t": 100.504,
+     "d": 2.5,
+     "text": "Group status check! Is everyone having fun?"
+    },
+    {
+     "t": 103.204,
+     "d": 2.08,
+     "text": "Fun levels confirmed! Carry on!"
+    }
    ]
   }
  },
@@ -1246,6 +1767,103 @@
      "d": 2,
      "text": "Now that's a full send!"
     }
+   ],
+   "convo": [
+    {
+     "t": 52.576,
+     "d": 2.84,
+     "text": "Since before that board of yours was invented."
+    },
+    {
+     "t": 55.616,
+     "d": 2.65,
+     "text": "Look where you wanna go. Works for most things."
+    },
+    {
+     "t": 58.466,
+     "d": 2.11,
+     "text": "You ever sit by a campfire, Trooper?"
+    },
+    {
+     "t": 60.776,
+     "d": 1.72,
+     "text": "You are missing out, partner."
+    },
+    {
+     "t": 62.696,
+     "d": 1.62,
+     "text": "Never owned a cow, partner."
+    },
+    {
+     "t": 64.516,
+     "d": 2.92,
+     "text": "The hat keeps the sun off. The voice is just old."
+    },
+    {
+     "t": 67.636,
+     "d": 2.12,
+     "text": "My knee says rain by sundown."
+    },
+    {
+     "t": 69.956,
+     "d": 1.8,
+     "text": "Never been wrong. Much."
+    },
+    {
+     "t": 71.956,
+     "d": 1.54,
+     "text": "Always be ready, partner."
+    },
+    {
+     "t": 73.696,
+     "d": 2.51,
+     "text": "Well now. That is mighty useful."
+    },
+    {
+     "t": 76.406,
+     "d": 2.57,
+     "text": "Fell off more times than I can count, kiddo."
+    },
+    {
+     "t": 79.176,
+     "d": 2.66,
+     "text": "Everybody falls. Riders get back on."
+    },
+    {
+     "t": 82.036,
+     "d": 2.06,
+     "text": "Strong enough to float a horseshoe."
+    },
+    {
+     "t": 84.296,
+     "d": 1.94,
+     "text": "Then you will fit right in, partner."
+    },
+    {
+     "t": 86.436,
+     "d": 2.29,
+     "text": "A raccoon running off with my lunch."
+    },
+    {
+     "t": 88.926,
+     "d": 1.34,
+     "text": "Nope. He earned it."
+    },
+    {
+     "t": 90.466,
+     "d": 2.14,
+     "text": "Stay calm. Back away slow."
+    },
+    {
+     "t": 92.806,
+     "d": 2.3,
+     "text": "He is joking, partner. Mostly."
+    },
+    {
+     "t": 95.306,
+     "d": 1.68,
+     "text": "Cannot complain, partner."
+    }
    ]
   }
  },
@@ -1422,6 +2040,133 @@
      "t": 57.23,
      "d": 2.03,
      "text": "Yay! You sent it!"
+    }
+   ],
+   "convo": [
+    {
+     "t": 59.707,
+     "d": 2.49,
+     "text": "Michelle! Am I getting better at this?"
+    },
+    {
+     "t": 62.397,
+     "d": 2.29,
+     "text": "I copy everything you do!"
+    },
+    {
+     "t": 64.887,
+     "d": 2.53,
+     "text": "Especially the falling!"
+    },
+    {
+     "t": 67.617,
+     "d": 2.71,
+     "text": "Trooper, do robots have a favorite color?"
+    },
+    {
+     "t": 70.527,
+     "d": 3.03,
+     "text": "Mine is purple! Yours can be purple too!"
+    },
+    {
+     "t": 73.757,
+     "d": 2.06,
+     "text": "Yay! Color buddies!"
+    },
+    {
+     "t": 76.017,
+     "d": 2.06,
+     "text": "Gent! Say something British!"
+    },
+    {
+     "t": 78.277,
+     "d": 3.27,
+     "text": "I love it! Again, again!"
+    },
+    {
+     "t": 81.747,
+     "d": 1.89,
+     "text": "Best accent ever!"
+    },
+    {
+     "t": 83.837,
+     "d": 2.58,
+     "text": "Do you really put ice cream in soda?"
+    },
+    {
+     "t": 86.617,
+     "d": 1.53,
+     "text": "Can mine have sprinkles?"
+    },
+    {
+     "t": 88.347,
+     "d": 2.66,
+     "text": "Bolt, I named my board Sparkle!"
+    },
+    {
+     "t": 91.207,
+     "d": 2.94,
+     "text": "That is not a name, silly!"
+    },
+    {
+     "t": 94.347,
+     "d": 1.72,
+     "text": "That is perfect!"
+    },
+    {
+     "t": 96.267,
+     "d": 2.73,
+     "text": "Ranger, were you scared when you started?"
+    },
+    {
+     "t": 99.197,
+     "d": 1.64,
+     "text": "Really? Even you?"
+    },
+    {
+     "t": 101.037,
+     "d": 2.28,
+     "text": "Then I am totally a rider!"
+    },
+    {
+     "t": 103.517,
+     "d": 3.66,
+     "text": "My legs are so tired! Are yours tired?"
+    },
+    {
+     "t": 107.377,
+     "d": 3.45,
+     "text": "Noodle legs! We have noodle legs!"
+    },
+    {
+     "t": 111.027,
+     "d": 2.24,
+     "text": "Why do you say dude so much?"
+    },
+    {
+     "t": 113.467,
+     "d": 2.32,
+     "text": "You just did it again!"
+    },
+    {
+     "t": 115.987,
+     "d": 2.46,
+     "text": "Now you said bro!"
+    },
+    {
+     "t": 118.647,
+     "d": 2.21,
+     "text": "Robot race! Who is faster?"
+    },
+    {
+     "t": 121.057,
+     "d": 3.21,
+     "text": "That is what a slow robot would say!"
+    },
+    {
+     "t": 124.467,
+     "d": 2.34,
+     "text": "I brought cookies shaped like stars!"
     }
    ]
   }
@@ -1656,6 +2401,101 @@
      "t": 74.166,
      "d": 2.09,
      "text": "Told you. Best dirt in the world."
+    },
+    {
+     "t": 76.687,
+     "d": 1.8,
+     "text": "You were humming again, my man."
+    },
+    {
+     "t": 78.687,
+     "d": 2.04,
+     "text": "Art that scares the squirrels."
+    },
+    {
+     "t": 80.927,
+     "d": 1.44,
+     "text": "How's the jet lag, my man?"
+    },
+    {
+     "t": 82.567,
+     "d": 2,
+     "text": "You iron your socks?"
+    },
+    {
+     "t": 84.767,
+     "d": 1.78,
+     "text": "Secret recipe, my friend."
+    },
+    {
+     "t": 86.747,
+     "d": 2.17,
+     "text": "It is mostly extra chocolate."
+    },
+    {
+     "t": 89.117,
+     "d": 2.56,
+     "text": "Hey Trooper, what are the odds I stick my next bonk?"
+    },
+    {
+     "t": 91.877,
+     "d": 1.51,
+     "text": "That low, my man?"
+    },
+    {
+     "t": 93.587,
+     "d": 1.91,
+     "text": "Bolt, how's the battery, my man?"
+    },
+    {
+     "t": 95.697,
+     "d": 1.87,
+     "text": "Hard to argue with those numbers."
+    },
+    {
+     "t": 97.767,
+     "d": 2.08,
+     "text": "Hey, got any of that camp coffee left?"
+    },
+    {
+     "t": 100.047,
+     "d": 2.15,
+     "text": "That is how I like it, my man."
+    },
+    {
+     "t": 102.397,
+     "d": 1.77,
+     "text": "Like noodles, my friend."
+    },
+    {
+     "t": 104.367,
+     "d": 2.24,
+     "text": "Bend the noodles and float on."
+    },
+    {
+     "t": 106.807,
+     "d": 1.36,
+     "text": "Wiggle your toes, my man."
+    },
+    {
+     "t": 108.367,
+     "d": 1.33,
+     "text": "I have my moments."
+    },
+    {
+     "t": 109.897,
+     "d": 2.37,
+     "text": "That is a lot of words, my man."
+    },
+    {
+     "t": 112.467,
+     "d": 1.81,
+     "text": "So close, my man."
+    },
+    {
+     "t": 114.477,
+     "d": 2.34,
+     "text": "Or just ride faster than your friends."
     }
    ]
   }
@@ -1833,6 +2673,113 @@
      "t": 44.301,
      "d": 2.43,
      "text": "Sick! You sent it, dude!"
+    }
+   ],
+   "convo": [
+    {
+     "t": 47.168,
+     "d": 2.81,
+     "text": "Bet you a taco I bonk more than you today."
+    },
+    {
+     "t": 50.178,
+     "d": 2.43,
+     "text": "Whoa. High stakes, dude."
+    },
+    {
+     "t": 52.808,
+     "d": 2.83,
+     "text": "Dude, how do you stay so calm all the time?"
+    },
+    {
+     "t": 55.838,
+     "d": 1.78,
+     "text": "Whoa. Deep, bro."
+    },
+    {
+     "t": 57.818,
+     "d": 3.05,
+     "text": "Dude, is it true you guys call fries chips?"
+    },
+    {
+     "t": 61.068,
+     "d": 2.68,
+     "text": "Whoa. So what do you call crisps?"
+    },
+    {
+     "t": 63.948,
+     "d": 2.38,
+     "text": "Bro, you ever try fangs on that board?"
+    },
+    {
+     "t": 66.528,
+     "d": 2.8,
+     "text": "They would save you so many nosedives, dude."
+    },
+    {
+     "t": 69.528,
+     "d": 1.93,
+     "text": "Bolt, dude, can you play music?"
+    },
+    {
+     "t": 71.658,
+     "d": 2.14,
+     "text": "Sick. Drop a beat, bro."
+    },
+    {
+     "t": 73.998,
+     "d": 1.69,
+     "text": "That slaps, dude."
+    },
+    {
+     "t": 75.888,
+     "d": 3.26,
+     "text": "Ranger, bro, what is the gnarliest thing you ever saw?"
+    },
+    {
+     "t": 79.348,
+     "d": 2.12,
+     "text": "No way. Did you chase it?"
+    },
+    {
+     "t": 81.668,
+     "d": 1.21,
+     "text": "Do I, dude?"
+    },
+    {
+     "t": 83.078,
+     "d": 2.43,
+     "text": "Whoa. I totally did, bro."
+    },
+    {
+     "t": 85.708,
+     "d": 3.64,
+     "text": "Ugh. Dude, my feet are so numb right now."
+    },
+    {
+     "t": 89.548,
+     "d": 3.47,
+     "text": "Whoa. It works. You are a genius."
+    },
+    {
+     "t": 93.218,
+     "d": 2.12,
+     "text": "Gent, dude, teach me some British."
+    },
+    {
+     "t": 95.538,
+     "d": 1.39,
+     "text": "Jolly good, bro."
+    },
+    {
+     "t": 97.128,
+     "d": 2.85,
+     "text": "Okay, snack check. What did everybody bring?"
+    },
+    {
+     "t": 100.178,
+     "d": 2.6,
+     "text": "I brought nothing, dudes. Please share."
     }
    ]
   }

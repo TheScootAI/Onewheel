@@ -1,7 +1,7 @@
 // Line timings for an ElevenLabs take: node tools/voices_align_el.mjs <character> <words.json> <out.align.json>
 // <words.json> is the speech-to-text result (creative_transcribe_audio, eleven_scribe_v1) of the take: an array
 // (or {words: [...]}) of {text, type: 'word', start, end}. The take must speak SCRIPTS[<character>].lines in order, so each
-// line is the next run of as many words as the line has; its [start, end] goes to <out.align.json> for tools/voices.mjs.
+// line is the run of heard words its letters align to; its [start, end] goes to <out.align.json> for tools/voices.mjs.
 // An optional [first line] says where in the script the take starts (a continuation take: 22), and the take then
 // runs to the end of the script. An optional [take.mp3] snaps every line to the audio (needs ffmpeg): the word times
 // of an eleven_v4 take come from aligning the prompt and can be 0.1 to 0.3 s out, which clipped the first or last
@@ -59,16 +59,61 @@ words = words.filter((w) => {
   inTag = tag && !t.endsWith(']');
   return !tag;
 });
-const spoken = (t) => t.split(/\s+/).filter((x) => /[a-z0-9]/i.test(x)).length;
-let at = 0;
-const pairs = SCRIPTS[name].lines.slice(+first).map((line, i) => {
-  const n = spoken(line);
-  const run = words.slice(at, at + n);
-  if (run.length < n) throw new Error(`${name}: ran out of words at line ${i} (${line})`);
-  at += n;
+// Which words are each line's: the script's letters are aligned to the letters that were heard (a global edit-distance
+// alignment), so a word written as one and heard as two ("Rootbeer" / "Root beer"), a number heard as digits or a
+// word the voice changed does not slip every later line by a word, as counting words did. With the script spoken word
+// for word it gives exactly what counting gave. A line whose heard words are not its script is printed.
+const norm = (t) => t.toLowerCase().replace(/[^a-z0-9]/g, '');
+const lines = SCRIPTS[name].lines.slice(+first);
+const sc = []; // per script letter: its line
+lines.forEach((line, i) => {
+  for (const ch of norm(line)) sc.push({ ch, i });
+});
+const hc = []; // per heard letter: its word
+words.forEach((w, k) => {
+  for (const ch of norm(w.text)) hc.push({ ch, k });
+});
+const W = hc.length + 1;
+const cost = new Uint16Array((sc.length + 1) * W);
+for (let j = 0; j <= hc.length; j++) cost[j] = j;
+for (let i = 1; i <= sc.length; i++) {
+  cost[i * W] = i;
+  for (let j = 1; j <= hc.length; j++) {
+    cost[i * W + j] = Math.min(cost[(i - 1) * W + j - 1] + (sc[i - 1].ch === hc[j - 1].ch ? 0 : 1), cost[(i - 1) * W + j] + 1, cost[i * W + j - 1] + 1);
+  }
+}
+const from = lines.map(() => Infinity);
+const to = lines.map(() => -1);
+for (let i = sc.length, j = hc.length; i > 0 && j > 0; ) {
+  const c = cost[i * W + j];
+  if (sc[i - 1].ch === hc[j - 1].ch && c === cost[(i - 1) * W + j - 1]) {
+    const l = sc[i - 1].i;
+    from[l] = Math.min(from[l], hc[j - 1].k);
+    to[l] = Math.max(to[l], hc[j - 1].k);
+    i--;
+    j--;
+  } else if (c === cost[(i - 1) * W + j - 1] + 1) {
+    i--;
+    j--;
+  } else if (c === cost[(i - 1) * W + j] + 1) i--;
+  else j--;
+}
+let used = 0;
+const pairs = lines.map((line, i) => {
+  if (to[i] < 0) throw new Error(`${name}: line ${i} was not heard (${line})`);
+  // (a word two lines' letters both matched belongs to the earlier line)
+  const lo = i && from[i] <= to[i - 1] ? to[i - 1] + 1 : from[i];
+  const run = words.slice(lo, to[i] + 1);
+  if (!run.length) throw new Error(`${name}: line ${i} shares its words with line ${i - 1} (${line})`);
+  used += run.length;
+  const heard = run.map((w) => w.text.trim()).join(' ');
+  if (norm(heard) !== norm(line)) console.warn(`${name}: line ${i} heard "${heard}" for "${line}"`);
   return [run[0].start, run[run.length - 1].end];
 });
-if (at !== words.length) console.warn(`${name}: ${words.length - at} words left over after the script`);
+if (used !== words.length) console.warn(`${name}: ${words.length - used} heard words are in no line`);
 if (audio) snap(pairs, audio);
+pairs.forEach((p, i) => {
+  if (p[1] - p[0] < 0.3) console.warn(`${name}: line ${i} is ${(p[1] - p[0]).toFixed(2)} s long (${lines[i]}): its words went to a neighbour? Set its [start, end] by hand in the output`);
+});
 writeFileSync(out, JSON.stringify(pairs));
 console.log(name, pairs.length, 'lines', pairs.map((p) => p.map((x) => x.toFixed(2)).join('-')).join(' '));

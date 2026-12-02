@@ -16,7 +16,7 @@
 //   * a quiet gap after every spoken line, longer for the small stuff, and a cooldown per event
 //   * the player's own character only makes noises (ouch / hup / whoo), and its catch phrase if it has one
 //     (Rootbeer: see CATCH below); the friends talk. The other exception is a conversation (CONVOS below),
-//     in which the player's character takes its turns like the other two
+//     in which the player's character takes its turns like the others
 //   * a friend more than HEAR_DIST metres away, or lying on the ground, says nothing
 //     (except their own ouch and selfFall)
 //   * never the same variant twice in a row for one character and event
@@ -76,9 +76,16 @@ export const CATCH = { go: 2, first: [4, 7], againPlayer: [360, 600], friendFirs
 // turn, each turn one speaker's recorded line (bank[speaker].convo[i], i counting that speaker's turns through
 // CONVOS in order: tools/voices.mjs reads this table as the end of each one's script, so the words are written
 // once). Nothing raises one: update() starts it by riding time, like the catch phrase.
-//   * only when the ride is exactly these three (the player is any one of them, the other two the friends, any
-//     seats), every line is in the bank, nobody is down or standing at a drop, and both friends are close: it
-//     STARTS only within CONVO.near m (riding together, well inside HEAR_DIST, not one of them just in earshot).
+// Then (2026-12-02): "Ok the conversations are great.  Can you make a bunch more between the different characters.
+// I don't have any other backgrounds or relationships for the rest so it is all up to your imagination." So the
+// table now has conversations between any two or three of the nine riders, and which may play is decided per
+// conversation by its CAST (CONVO_CAST: whoever speaks in it):
+//   * a conversation is ELIGIBLE when every speaker in its cast is on this ride, as the player or a friend, in any
+//     seat, and each of its turns is in the bank (that speaker's sprite has decoded and holds the line, word for
+//     word). A two-person one plays with the player and one friend, or between the two friends; a rider who is not
+//     in the cast just rides along. Solo: none
+//   * the player is not down, and no friend IN THE CAST is down or standing at a drop; it STARTS only when the
+//     cast's friends are within CONVO.near m (riding together, well inside HEAR_DIST, not just in earshot).
 //     Once started it is said to the end however far they drift (the friends ride ahead and wait: at 13 mph
 //     both are within 40 m only a third of the time, and half a conversation is worse than a faint one)
 //   * rare: the first CONVO.first s into a ride, the next CONVO.again s after the last one ended
@@ -88,12 +95,16 @@ export const CATCH = { go: 2, first: [4, 7], againPlayer: [360, 600], friendFirs
 //     moment), and anything higher (a fall, anyone's; water; a bonk or big air that is commented on; steep-drop
 //     talk; a stranger) CUTS IT OFF: the line being spoken stops (`songCut`: main.js fades the sound and clears
 //     the subtitle), the remaining turns are abandoned and the interrupting line is said at once
-//   * every conversation is played once, in a shuffled order, before any is played again, and never the same
-//     one twice running; one that was cut off counts as played
+//   * every conversation this ride's riders can have is played once, in a random order, before any of them is
+//     played again, and never the same one twice running (so a ride whose riders share only one conversation
+//     hears it once, not every few minutes); one that was cut off counts as played. What was played outlives a
+//     ride (and a change of friends: the others simply become eligible)
 //   * the PLAYER's character speaks its turns: with the catch phrase and the rut song, the exceptions to
-//     "the player only makes noises" (the owner asked for conversations between these three)
-//   * setConvo('0') turns them off; setConvo('3') plays conversation 3 (1-based) CONVO.soon s into the ride
-export const CONVO_TRIO = ['rootbeer', 'howlau', 'gent'];
+//     "the player only makes noises" (the owner asked for conversations between the riders)
+//   * setConvo('0') turns them off; setConvo('3') plays conversation 3 (1-based; the first ten are the trio's and
+//     keep their numbers, new ones are added at the end) CONVO.soon s into the ride if its cast is on the ride
+//     (it waits for their sprites; with anyone of its cast missing it is forgotten and the usual cycle runs)
+export const CONVO_TRIO = ['rootbeer', 'howlau', 'gent']; // the first ten conversations' cast (the trial)
 export const CONVO = { first: [60, 90], again: [180, 300], gap: 0.35, calm: 6, soon: 5, near: 25 };
 export const CONVOS = [
   [
@@ -161,14 +172,295 @@ export const CONVOS = [
     ['howlau', 'Told you. Best dirt in the world.'],
     ['gent', 'I shall write to everyone in England. They will be furious.'],
   ],
+  // --- 11 on (2026-12-02; the owner: "Ok the conversations are great.  Can you make a bunch more between the different
+  // characters.  I don't have any other backgrounds or relationships for the rest so it is all up to your imagination."):
+  // one for every pair of the nine (11 to 46), then seven three-way ones. Who they are to each other: the Cast in
+  // docs/features/voices.md. NEW ONES GO AT THE END: a speaker's recorded line i is their i-th turn through this table.
+  [
+    ['howlau', 'You were humming again, my man.'],
+    ['rootbeer', 'That was not humming. That was art.'],
+    ['howlau', 'Art that scares the squirrels.'],
+    ['rootbeer', 'The squirrels love it, buddy.'],
+  ],
+  [
+    ['rootbeer', 'Know why I never get lost out here, buddy?'],
+    ['gent', 'I could not begin to guess.'],
+    ['rootbeer', 'I just go with the float.'],
+    ['gent', 'Oh. Oh dear. That was dreadful. Do it again.'],
+  ],
+  [
+    ['howlau', "How's the jet lag, my man?"],
+    ['gent', 'Splendid. I woke at four and ironed my socks.'],
+    ['howlau', 'You iron your socks?'],
+    ['gent', 'One has standards, dear boy.'],
+  ],
+  [
+    ['pixie', 'Michelle! Am I getting better at this?'],
+    ['michelle', 'So much better, little cousin.'],
+    ['pixie', 'I copy everything you do!'],
+    ['michelle', 'Even the falling?'],
+    ['pixie', 'Especially the falling!'],
+  ],
+  [
+    ['mannequin', 'Bet you a taco I bonk more than you today.'],
+    ['michelle', 'A taco? Make it two, hotshot.'],
+    ['mannequin', 'Whoa. High stakes, dude.'],
+    ['michelle', 'I am already counting. You are losing.'],
+  ],
+  [
+    ['michelle', 'Trooper, do you ever smile?'],
+    ['trooper', 'Smiling is not in my specifications.'],
+    ['michelle', 'Come on. Not even a little?'],
+    ['trooper', 'A little. Do not tell the others.'],
+  ],
+  [
+    ['michelle', 'Gent, want a gummy bear?'],
+    ['gent', 'A bear? Made of gum? How extraordinary.'],
+    ['michelle', 'Just try one. Trust me.'],
+    ['gent', 'Good heavens. I shall need the whole bag.'],
+  ],
+  [
+    ['michelle', 'I am keeping count of your controlled dismounts.'],
+    ['rootbeer', 'Oh yeah? What is the score, buddy?'],
+    ['michelle', 'You do not wanna know.'],
+    ['rootbeer', 'Then it stays a mystery. Perfect.'],
+  ],
+  [
+    ['bolt', 'Michelle! Your riding is ninety eight percent awesome!'],
+    ['michelle', 'Only ninety eight? What about the other two?'],
+    ['bolt', 'Reserved for when you teach me that carve!'],
+    ['michelle', 'Deal. Lesson one: bend your knees.'],
+  ],
+  [
+    ['michelle', 'Ranger, how long have you been riding trails?'],
+    ['ranger', 'Since before that board of yours was invented.'],
+    ['michelle', 'Any wisdom for me?'],
+    ['ranger', 'Look where you wanna go. Works for most things.'],
+  ],
+  [
+    ['michelle', 'Okay, what is in that trail mix? It smells amazing.'],
+    ['howlau', 'Secret recipe, my friend.'],
+    ['michelle', 'Is it just extra chocolate?'],
+    ['howlau', 'It is mostly extra chocolate.'],
+  ],
+  [
+    ['bolt', 'Trooper! We are both robots! High five!'],
+    ['trooper', 'I do not high five. I acknowledge.'],
+    ['bolt', 'Acknowledge me, then!'],
+    ['trooper', 'Acknowledged. That is all you get.'],
+    ['bolt', 'This is the best day ever!'],
+  ],
+  [
+    ['gent', 'I say, Trooper, you would make a splendid butler.'],
+    ['trooper', 'I am a rider. Not a butler.'],
+    ['gent', 'Pity. You have the posture for it.'],
+    ['trooper', 'Compliment logged. Thank you.'],
+  ],
+  [
+    ['trooper', 'Query. Why do you always say, get it?'],
+    ['rootbeer', 'Because it is a joke, buddy. A float. Like the ride.'],
+    ['trooper', 'Processing. Still processing.'],
+    ['rootbeer', 'Take your time, buddy.'],
+    ['trooper', 'Ha. I get it now.'],
+  ],
+  [
+    ['ranger', 'You ever sit by a campfire, Trooper?'],
+    ['trooper', 'Negative. I am rated for trails only.'],
+    ['ranger', 'You are missing out, partner.'],
+    ['trooper', 'Then add campfire to my schedule.'],
+  ],
+  [
+    ['pixie', 'Trooper, do robots have a favorite color?'],
+    ['trooper', 'I do not have favorites.'],
+    ['pixie', 'Mine is purple! Yours can be purple too!'],
+    ['trooper', 'Very well. It is purple now.'],
+    ['pixie', 'Yay! Color buddies!'],
+  ],
+  [
+    ['howlau', 'Hey Trooper, what are the odds I stick my next bonk?'],
+    ['trooper', 'Sixty one percent.'],
+    ['howlau', 'That low, my man?'],
+    ['trooper', 'I rounded up. To be polite.'],
+  ],
+  [
+    ['mannequin', 'Dude, how do you stay so calm all the time?'],
+    ['trooper', 'I am not calm. I am processing.'],
+    ['mannequin', 'Whoa. Deep, bro.'],
+    ['trooper', 'It was not deep. It was a fact.'],
+  ],
+  [
+    ['gent', 'Tell me, Bolt, do you take tea?'],
+    ['bolt', 'I take electricity! Two volts, no sugar!'],
+    ['gent', 'How very sensible.'],
+    ['bolt', 'Would you like some? It tingles!'],
+    ['gent', 'I shall stay with the tea, thank you.'],
+  ],
+  [
+    ['gent', 'I say, Ranger, are you a real cowboy?'],
+    ['ranger', 'Never owned a cow, partner.'],
+    ['gent', 'But the hat! The voice!'],
+    ['ranger', 'The hat keeps the sun off. The voice is just old.'],
+  ],
+  [
+    ['pixie', 'Gent! Say something British!'],
+    ['gent', 'Certainly. Lovely weather for a float, what?'],
+    ['pixie', 'I love it! Again, again!'],
+    ['gent', 'Tally ho, and mind the hedgehogs.'],
+    ['pixie', 'Best accent ever!'],
+  ],
+  [
+    ['mannequin', 'Dude, is it true you guys call fries chips?'],
+    ['gent', 'And we call chips crisps, dear boy.'],
+    ['mannequin', 'Whoa. So what do you call crisps?'],
+    ['gent', 'I fear we have run out of words.'],
+  ],
+  [
+    ['bolt', 'Question! Is a root beer float a food or a drink?'],
+    ['rootbeer', 'It is a lifestyle, buddy.'],
+    ['bolt', 'Lifestyle! Saving that to memory!'],
+    ['rootbeer', 'Now you are getting it.'],
+  ],
+  [
+    ['ranger', 'My knee says rain by sundown.'],
+    ['rootbeer', 'Your knee tells the weather, buddy?'],
+    ['ranger', 'Never been wrong. Much.'],
+    ['rootbeer', 'Good enough for me. Float fast, then.'],
+  ],
+  [
+    ['pixie', 'Do you really put ice cream in soda?'],
+    ['rootbeer', 'Best thing you will ever taste, buddy.'],
+    ['pixie', 'Can mine have sprinkles?'],
+    ['rootbeer', 'Sprinkles? Now that is thinking big.'],
+  ],
+  [
+    ['mannequin', 'Bro, you ever try fangs on that board?'],
+    ['rootbeer', 'I keep meaning to, buddy.'],
+    ['mannequin', 'They would save you so many nosedives, dude.'],
+    ['rootbeer', 'But then what would we talk about?'],
+  ],
+  [
+    ['bolt', 'Ranger! My sensors detect a bedroll! Are we camping?'],
+    ['ranger', 'Always be ready, partner.'],
+    ['bolt', 'I can be the night light!'],
+    ['ranger', 'Well now. That is mighty useful.'],
+  ],
+  [
+    ['pixie', 'Bolt, I named my board Sparkle!'],
+    ['bolt', 'Excellent name! Mine is called Board!'],
+    ['pixie', 'That is not a name, silly!'],
+    ['bolt', 'Updating! It is now called Sir Floats A Lot!'],
+    ['pixie', 'That is perfect!'],
+  ],
+  [
+    ['howlau', "Bolt, how's the battery, my man?"],
+    ['bolt', 'Eighty percent! And one hundred percent happy!'],
+    ['howlau', 'Hard to argue with those numbers.'],
+    ['bolt', 'Numbers are my favorite!'],
+  ],
+  [
+    ['mannequin', 'Bolt, dude, can you play music?'],
+    ['bolt', 'I can beep in four different notes!'],
+    ['mannequin', 'Sick. Drop a beat, bro.'],
+    ['bolt', 'Beep. Beep. Boop. Beep.'],
+    ['mannequin', 'That slaps, dude.'],
+  ],
+  [
+    ['pixie', 'Ranger, were you scared when you started?'],
+    ['ranger', 'Fell off more times than I can count, kiddo.'],
+    ['pixie', 'Really? Even you?'],
+    ['ranger', 'Everybody falls. Riders get back on.'],
+    ['pixie', 'Then I am totally a rider!'],
+  ],
+  [
+    ['howlau', 'Hey, got any of that camp coffee left?'],
+    ['ranger', 'Strong enough to float a horseshoe.'],
+    ['howlau', 'That is how I like it, my man.'],
+    ['ranger', 'Then you will fit right in, partner.'],
+  ],
+  [
+    ['mannequin', 'Ranger, bro, what is the gnarliest thing you ever saw?'],
+    ['ranger', 'A raccoon running off with my lunch.'],
+    ['mannequin', 'No way. Did you chase it?'],
+    ['ranger', 'Nope. He earned it.'],
+  ],
+  [
+    ['pixie', 'My legs are so tired! Are yours tired?'],
+    ['howlau', 'Like noodles, my friend.'],
+    ['pixie', 'Noodle legs! We have noodle legs!'],
+    ['howlau', 'Bend the noodles and float on.'],
+  ],
+  [
+    ['pixie', 'Why do you say dude so much?'],
+    ['mannequin', 'Do I, dude?'],
+    ['pixie', 'You just did it again!'],
+    ['mannequin', 'Whoa. I totally did, bro.'],
+    ['pixie', 'Now you said bro!'],
+  ],
+  [
+    ['mannequin', 'Ugh. Dude, my feet are so numb right now.'],
+    ['howlau', 'Wiggle your toes, my man.'],
+    ['mannequin', 'Whoa. It works. You are a genius.'],
+    ['howlau', 'I have my moments.'],
+  ],
+  [
+    ['michelle', 'Gent, how do you say send it in England?'],
+    ['gent', 'One says, do proceed with vigour.'],
+    ['howlau', 'That is a lot of words, my man.'],
+    ['gent', 'We are never in a hurry.'],
+    ['michelle', 'Do proceed with vigour! I love it!'],
+  ],
+  [
+    ['mannequin', 'Gent, dude, teach me some British.'],
+    ['gent', 'Very well. Repeat after me. Jolly good.'],
+    ['mannequin', 'Jolly good, bro.'],
+    ['howlau', 'So close, my man.'],
+    ['gent', 'We shall work on it.'],
+  ],
+  [
+    ['gent', 'Ranger, what does one do if one meets a bear?'],
+    ['ranger', 'Stay calm. Back away slow.'],
+    ['howlau', 'Or just ride faster than your friends.'],
+    ['gent', 'I do not care for that plan.'],
+    ['ranger', 'He is joking, partner. Mostly.'],
+  ],
+  [
+    ['pixie', 'Robot race! Who is faster?'],
+    ['bolt', 'Me! Probably! Maybe!'],
+    ['trooper', 'I am faster. But this is not a race.'],
+    ['pixie', 'That is what a slow robot would say!'],
+    ['trooper', 'I heard that.'],
+  ],
+  [
+    ['mannequin', 'Okay, snack check. What did everybody bring?'],
+    ['michelle', 'Gummy bears. Obviously.'],
+    ['pixie', 'I brought cookies shaped like stars!'],
+    ['mannequin', 'I brought nothing, dudes. Please share.'],
+    ['michelle', 'Every single time.'],
+  ],
+  [
+    ['rootbeer', 'Nice day for it, huh?'],
+    ['ranger', 'Cannot complain, partner.'],
+    ['trooper', 'I can complain. I choose not to.'],
+    ['rootbeer', 'That is the spirit, buddy.'],
+  ],
+  [
+    ['bolt', 'Group status check! Is everyone having fun?'],
+    ['michelle', 'So much fun over here!'],
+    ['rootbeer', 'Living the dream, buddy.'],
+    ['bolt', 'Fun levels confirmed! Carry on!'],
+  ],
 ];
 /** A speaker's conversation lines, in the order of their recording: every turn of theirs through CONVOS. */
 export function convoLines(speaker) {
   return CONVOS.flatMap((turns) => turns.filter(([who]) => who === speaker).map(([, text]) => text));
 }
-// per conversation, per turn: which of its speaker's lines it is (bank[speaker].convo[i]); and how many each has
+// per conversation, per turn: which of its speaker's lines it is (bank[speaker].convo[i])
 const CONVO_COUNT = {};
 const CONVO_LINE = CONVOS.map((turns) => turns.map(([who]) => (CONVO_COUNT[who] = (CONVO_COUNT[who] ?? 0) + 1) - 1));
+/** Who speaks in each conversation: it may play when all of them are on the ride. */
+export const CONVO_CAST = CONVOS.map((turns) => [...new Set(turns.map(([who]) => who))]);
+/** Everyone who has conversation lines (tools/voices.mjs: the end of each one's script). */
+export const CONVO_SPEAKERS = Object.keys(CONVO_COUNT);
 
 const P_DROP = 1.5; // above the chat, below a trick: a bonk or big air is commented on first
 const DROP_AGAIN = 5; // s after a dropWait line that the same friend, still standing there, says the other one
@@ -213,7 +505,7 @@ export class Chatter {
     this.vrng = makeRng((seed ^ 0xc0170) >>> 0 || 1);
     this.convoOn = true;
     this.convoForce = null; // a conversation to play CONVO.soon s in (setConvo)
-    this.convoBag = [];
+    this.convoPlayed = new Set(); // played in this round (see _nextConvo)
     this.convoLast = -1;
     this.hotUntil = -Infinity; // something above the chat was raised: no conversation starts before this
     this._newRide();
@@ -400,33 +692,51 @@ export class Chatter {
     return null;
   }
 
-  /** The ride is the three of CONVO_TRIO, all their lines are here, and they are up and (to start one) within `reach` m. */
-  _convoOk(s, reach = Infinity) {
+  /** Every speaker of conversation `id` is on this ride (the player or a friend, any seat). */
+  _convoCast(s, id) {
     const friends = s.friends || [];
-    const on = [s.player, ...friends];
-    if (on.length !== CONVO_TRIO.length || s.crashed) return false;
-    for (const c of CONVO_TRIO) {
-      const list = on.includes(c) && this.bank[c] && this.bank[c].convo;
-      if (!Array.isArray(list) || list.length < CONVO_COUNT[c]) return false;
+    return CONVO_CAST[id].every((c) => c === s.player || friends.includes(c));
+  }
+
+  /** Conversation `id` can be had on this ride: its cast is here and every one of its turns is in the bank, word for word. */
+  _convoHave(s, id) {
+    if (!this._convoCast(s, id)) return false;
+    const turns = CONVOS[id];
+    for (let k = 0; k < turns.length; k++) {
+      const list = this.bank[turns[k][0]] && this.bank[turns[k][0]].convo;
+      const line = Array.isArray(list) && list[CONVO_LINE[id][k]];
+      if (!line || (line.text != null && line.text !== turns[k][1])) return false;
     }
-    for (let i = 0; i < friends.length; i++) {
+    return true;
+  }
+
+  /** ... and now: the player is up, and the friends in its cast are up, not at a drop and (to start one) within `reach` m. */
+  _convoOk(s, id, reach = Infinity) {
+    if (s.crashed || !this._convoHave(s, id)) return false;
+    const friends = s.friends || [];
+    for (const c of CONVO_CAST[id]) {
+      if (c === s.player) continue;
+      const i = friends.indexOf(c);
       if (!((s.dist && s.dist[i]) <= reach || reach === Infinity) || (s.down && s.down[i]) || (s.ponder && s.ponder[i])) return false;
     }
     return true;
   }
 
-  /** The next conversation: each once in a shuffled order before any again, never the same one twice running. */
-  _nextConvo() {
-    if (!this.convoBag.length) {
-      const bag = CONVOS.map((_, i) => i);
-      for (let i = bag.length - 1; i > 0; i--) {
-        const k = Math.floor(this.vrng() * (i + 1)) % (i + 1);
-        [bag[i], bag[k]] = [bag[k], bag[i]];
-      }
-      if (bag.length > 1 && bag[0] === this.convoLast) [bag[0], bag[1]] = [bag[1], bag[0]];
-      this.convoBag = bag;
+  /**
+   * The next conversation, or null (none can start now): one of those this ride can have that was not played in this
+   * round, at random among the ones whose cast is together now; when all were played the round starts again. Never
+   * the same one twice running (with only one to be had, it is not said again).
+   */
+  _nextConvo(s) {
+    const have = CONVOS.map((_, i) => i).filter((i) => this._convoHave(s, i));
+    let left = have.filter((i) => !this.convoPlayed.has(i));
+    if (!left.length) {
+      for (const i of have) this.convoPlayed.delete(i);
+      left = have;
     }
-    return this.convoBag.shift();
+    const now = left.filter((i) => i !== this.convoLast && this._convoOk(s, i, CONVO.near));
+    if (!now.length) return null;
+    return now[Math.floor(this.vrng() * now.length) % now.length];
   }
 
   /** Conversations (see CONVOS): start one when it is due and the moment is right, or say the next turn of the one running. */
@@ -434,20 +744,27 @@ export class Chatter {
     const now = this.now;
     const high = this.queue.some((q) => q.prio > P_CHAT && !q.quiet);
     if (this.convo) {
-      // somebody is down or stands at a drop, or it was switched off: the turn being said is the last
-      if (high || !this.convoOn || !this._convoOk(s)) {
+      // somebody in it is down or stands at a drop, or it was switched off: the turn being said is the last
+      if (high || !this.convoOn || !this._convoOk(s, this.convo.id)) {
         this._convoEnd(high);
         return null;
       }
       return now < this.busyUntil ? null : this._turn(s);
     }
-    if (!this.convoOn || this.rideTime < this.convoDue || high || now < this.hotUntil || now < this.busyUntil || !this._convoOk(s, CONVO.near)) return null;
-    const forced = this.convoForce;
+    if (!this.convoOn || this.rideTime < this.convoDue || high || now < this.hotUntil || now < this.busyUntil || s.crashed) return null;
+    let forced = this.convoForce;
+    if (forced != null && !this._convoCast(s, forced)) {
+      // (?convo=N for riders who are not here: forget it, the usual cycle)
+      this.convoForce = forced = null;
+      this.convoDue = Math.max(this.rideTime, this._range(CONVO.first));
+      return null;
+    }
     // (a forced one, for trying it, only waits for whoever is talking; the others wait for chat's quiet, behind any chat line)
     if (forced == null && (this.queue.length || now - this.quietFrom < QUIET[P_CHAT])) return null;
-    const id = forced ?? this._nextConvo();
-    if (forced != null) this.convoBag = this.convoBag.filter((i) => i !== forced);
+    const id = forced == null ? this._nextConvo(s) : this._convoOk(s, forced, CONVO.near) ? forced : null;
+    if (id == null) return null;
     this.convoForce = null;
+    this.convoPlayed.add(id);
     this.convoLast = id;
     this.convo = { id, turn: 0 };
     this.queue.length = 0;

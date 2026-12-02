@@ -14,14 +14,15 @@ How each batch was recorded, cut and checked (voices, takes, flows, transcriptio
   whoo after big air).
 - **Who has a voice** (`public/assets/voices/voices.json`, checked 2026-11-29): the nine riders
   `michelle trooper gent rootbeer bolt ranger pixie howlau mannequin` (28 lines each, Rootbeer 30 with his
-  catch phrase and rut song; since 2026-12-02 Rootbeer, HowLau and Gent also have 14, 11 and 20 conversation
-  lines, event `convo`: see Conversations below), the strangers `parkranger` (6) and `karen` (7), and the trail traffic `hikerf` `hikerm`
+  catch phrase and rut song; since 2026-12-02 every one of them also has conversation lines, event `convo`:
+  Michelle 21, Trooper 20, Gent 43, Rootbeer 33, Bolt 20, Ranger 19, Pixie 25, HowLau 30, Mannequin 21: see
+  Conversations and "More conversations, by cast" below), the strangers `parkranger` (6) and `karen` (7), and the trail traffic `hikerf` `hikerm`
   (17 entries each), `biker` (10), `kidgirl` `kidboy` (15) and `wheeler` (10). A character without an
   entry is silent (`useVoices` skips it, `Chatter._can` returns false). The Trooper and the Mannequin
   swapped voices on request ("I feel the mannequin voice and the trooper voices are reversed"): `TAKES`
   in `tools/voices.mjs`.
-- **ElevenLabs budget** (account usage read 2026-12-02, after the conversations): creator tier, 15,077 of
-  128,620 characters used this month, 113,543 left, next refill 2026-12-29.
+- **ElevenLabs budget** (account usage read 2026-12-02, after the second batch of conversations): creator tier,
+  29,794 of 128,620 characters used this month, 98,826 left, next refill 2026-12-29.
 - **Format**: `voices.json` is `{ id: { file: 'voices/<id>.mp3', lines: { event: [{ t, d, text }] } } }`
   (`t`, `d` seconds into the sprite; `d` is also how long the speaker is busy). Change a line in
   `tools/voices.mjs` (or `SHOUTS` / `LINES` in `passersby.js` for strangers and traffic), never by hand,
@@ -102,6 +103,10 @@ The owner: "Record some conversations between the riders.  Do a trial with just 
 Rootbeer and Howlau are brother in laws.  Rootbeer married his sister.  Gent is visiting from England and
 they are showing him these trails."
 
+(This section is the trial as it was built; the rules were then generalised from "these three" to "a
+conversation's cast": read "More conversations, by cast" below for how it is decided today. Everything here that
+is not about WHO still holds.)
+
 A trial: ten short scripted exchanges (four or five turns, 45 lines in all) between the three while they
 ride. Rootbeer married HowLau's sister (never named: "my sister", "your sister"); Gent is over from England
 and being shown the trails. Each can be said anywhere on a ride: none refers to a place.
@@ -115,10 +120,8 @@ and being shown the trails. Each can be said anywhere on a ride: none refers to 
   take per speaker; changing an old line needs that speaker's line redone.
 - **Who, when** (`Chatter._convo`, `CONVO`; nothing raises one, `update()` starts it by riding time like the
   catch phrase):
-  - only when the ride is exactly Rootbeer, HowLau and Gent: the player is any one of them and the other two
-    are the friends, in either seat. Solo, or anyone else along: never. It is the default ride (Rootbeer with
-    HowLau and Gent), so most rides have them;
-  - every one of the three has all their lines in the bank (their sprites have decoded);
+  - (the trial: only when the ride was exactly Rootbeer, HowLau and Gent, with all their lines in the bank. Now:
+    when every speaker of the conversation is on the ride and each of its turns is in the bank; see below);
   - the first 60 to 90 s into a ride (`CONVO.first`), the next 3 to 5 minutes after the last one ended
     (`CONVO.again`);
   - it starts only when both friends are within `CONVO.near` 25 m (riding together, well inside `HEAR_DIST`
@@ -139,15 +142,15 @@ and being shown the trails. Each can be said anywhere on a ride: none refers to 
     interrupts; if conversations are cut too often by them, that is the rule to relax (`_add`). A friend
     pulling up at a steep drop, the menu or a pause end it after the turn being said. A conversation that was
     cut off counts as played;
-  - each conversation is played once, in a shuffled order, before any is played again, and never the same
-    one twice running (`_nextConvo`; the bag outlives a ride). Deterministic for a seed, with its own random
+  - each conversation the ride's riders can have is played once, in a random order, before any is played again,
+    and never the same one twice running (`_nextConvo`; what was played outlives a ride). Deterministic for a seed, with its own random
     stream (`vrng`), so no other chatter sequence moved; `main.js` salts it with the clock
     (`setConvo(mode, Date.now())`) so each visit starts on another one.
 - **The player's character speaks its turns.** This is a deliberate exception to "the player's own character
   only makes noises", like the catch phrase and the rut song: the owner asked for conversations between these
   three, and the player is one of them.
-- **Switches**: `?convo=0` no conversations; `?convo=N` (1 to 10) plays conversation N about 5 s into the
-  ride (`CONVO.soon`; it only waits for whoever is talking, and still needs the three riders and their
+- **Switches**: `?convo=0` no conversations; `?convo=N` (1 to 53) plays conversation N about 5 s into the
+  ride (`CONVO.soon`; it only waits for whoever is talking, and still needs its riders and their
   sprites), then the usual cycle. `__tf.chatter.setConvo('3')` does the same in the console.
 - **Tests**: `tests/chatter.test.mjs` (the table; order of turns and the gap; the three in any seat and nobody
   else; the gates; nothing bigger just before; cut off by a fall of any of the three, by a shout, by
@@ -199,3 +202,169 @@ The scripts (speaker: line), in table order:
    Most reassuring. Thank you both.
 10. Rootbeer: So, what do you think of our trails? / Gent: Marvellous! I may never go home. / HowLau: Told
     you. Best dirt in the world. / Gent: I shall write to everyone in England. They will be furious.
+
+
+## More conversations, by cast (2026-12-02)
+
+The owner: "Ok the conversations are great.  Can you make a bunch more between the different characters.  I don't
+have any other backgrounds or relationships for the rest so it is all up to your imagination."
+
+43 more (numbers 11 to 53; 187 lines): one for EVERY pair of the nine riders (36, numbers 11 to 46) and seven
+three-way ones (47 to 53). Every rider is in ten or eleven. With the trial's ten the table has 53.
+
+### Cast
+
+Who the nine are when they talk. Later writers: keep to this. **Rootbeer is the owner's own character and HowLau a
+friend of the owner's: nothing is invented about them** beyond what the owner said (Rootbeer married HowLau's sister,
+who is never named: "my sister", "your sister"; they are showing Gent their trails; Rootbeer's catch phrase; he sings
+in the ruts). What is listed for those two is only how they already talk in their recorded lines. The other seven are
+made up, as the owner asked ("it is all up to your imagination"). Warm and family-friendly throughout; teasing is
+always kind.
+
+- **Rootbeer** (the owner's character; "buddy"). Laid back, a chuckle in everything, proud of a bad pun ("I just go
+  with the float", like the catch phrase's "Get it?"). Hums and sings on the trail; calls a fall a "controlled
+  dismount"; eases off the pushback "eventually". A root beer float is "a lifestyle". Nothing else about him is ours
+  to make up.
+- **HowLau** (the owner's friend; "my man", "my friend"). Easygoing, the dry one of the pair, teases Rootbeer and
+  everyone else gently, always has trail mix ("mostly extra chocolate"), practical advice in few words ("Wiggle your
+  toes, my man"). Nothing else about him is ours to make up.
+- **Gent** (visiting from England, shown these trails by Rootbeer and HowLau; "old chap", "old bean", "dear boy").
+  Posh, theatrical, delighted by everything American: gummy bears, cowboys, sunshine. Tea, standards (he irons his
+  socks), an old horse at home, letters to England. Translates trail slang into Queen's English ("do proceed with
+  vigour"). Polite even when alarmed.
+- **Michelle** (upbeat, quick, competitive). The one who organises the ride and keeps count of everything: bonks,
+  bets, Rootbeer's controlled dismounts. Always has gummy bears. **Pixie's older cousin** ("little cousin"): proud of
+  her, teases her. A standing taco bet with the Mannequin.
+- **Pixie** (the youngest, newest to the board; giggles, "silly", "speedy"). Michelle's little cousin, copies
+  everything she does, "especially the falling". Asks a hundred questions and loves every answer. Purple is her
+  colour (her hair), her board is called Sparkle, she brings star-shaped cookies. Looks up to Ranger.
+- **Ranger** (gravelly, unhurried; "partner", "kiddo" for Pixie). Has ridden trails "since before that board of yours
+  was invented"; campaign hat, bedroll, camp coffee "strong enough to float a horseshoe"; his knee tells the
+  weather. Short dry answers and one-line wisdom ("Everybody falls. Riders get back on."). The group's mentor,
+  Pixie's above all. Never owned a cow. (He is not the park ranger who tells riders off: that is a stranger.)
+- **Trooper** (deadpan robot; speaks in reports: "Negative.", "Compliment logged.", "Processing."). Claims to have no
+  favourites, no smile and no sense of humour, and gives in every time (a little smile, purple, a joke understood a
+  minute late). Quotes odds. Insists it is not a race. Bolt's reluctant big brother.
+- **Bolt** (the cheerful robot; exclamation marks, "friend", percentages). Loves everything at one hundred percent,
+  measures compliments, saves things "to memory", runs on electricity ("two volts, no sugar"), can beep in four
+  notes. Adores Trooper ("We are both robots! High five!"). His board is called Sir Floats A Lot.
+- **Mannequin** (the skater: "dude", "bro", "whoa", "gnarly", "sick"). Easily amazed, never brings snacks, swears by
+  fangs, bets tacos, cannot stop saying "dude" (Pixie has noticed). He says he used to stand in a board shop window;
+  nobody knows if he is joking (not in any line yet).
+
+Running gags to reuse: Rootbeer's puns and "controlled dismounts"; Gent meeting American things; Trooper giving in;
+Bolt's percentages; Michelle's gummy bears and her count; the Mannequin's empty pockets and his "dude"; Ranger's
+knee, coffee and hat; Pixie's questions and Sparkle; HowLau's trail mix.
+
+### The rules, as generalised
+
+- **A conversation's cast** is whoever speaks in it (`CONVO_CAST` in `chatter.js`, worked out from `CONVOS`; two or
+  three riders, since a ride is the player and at most two friends). **A conversation is eligible when every speaker
+  in its cast is on this ride**, as the player or a friend, in any seat, and each of its turns is in the bank (that
+  speaker's sprite has decoded and holds the line with the same words: `Chatter._convoHave`). So:
+  - the trio's ten need Rootbeer, HowLau and Gent, as before; that ride (the default) now also has the three
+    two-person ones between them: 13;
+  - any other three riders have the three between each two of them, and a fourth if those three have a three-way
+    one (seven threesomes do: each of Michelle, the Mannequin and Ranger with HowLau and Gent, the default friends;
+    Trooper, Bolt and Pixie; Michelle, Pixie and the Mannequin; Rootbeer, Ranger and Trooper; Rootbeer, Bolt and
+    Michelle): 3 or 4;
+  - the player with ONE friend has that pair's one conversation; two friends talk to each other too (a
+    friend-to-friend conversation: the player only listens);
+  - a rider who is not in the cast just rides along, wherever they are; solo there are none.
+- **Everything else is as it was**, read per cast: it starts `CONVO.first` 60 to 90 s into a ride and then
+  `CONVO.again` 3 to 5 minutes after the last one ended; only when the player is up and the friends IN ITS CAST are
+  up, not standing at a drop and within `CONVO.near` 25 m (a friend outside the cast may be anywhere); nothing above
+  the chat waiting or just raised (`CONVO.calm`), nobody talking, chat's quiet passed; once started it is said to
+  the end however far they drift; anything above the chat cuts it off (`songCut`); a friend in it going down or
+  pulling up at a drop, the menu or a pause end it after the turn being said; the chat keeps out while it runs.
+- **The round**: every conversation the ride's riders can have is played once, in a random order, before any of
+  them is played again, and never the same one twice running (`_nextConvo`, `convoPlayed`, `convoLast`; its own
+  random stream, salted by `main.js`, deterministic for a seed). When some of them cannot start now (their friend
+  is far, down or at a drop) another that can is taken; when none can, it waits. What was played outlives a ride
+  and a change of friends (the newcomers' conversations are simply the ones not played yet).
+  **A ride with only one conversation to be had (the player and one friend) hears it once** and not again until
+  another has been played (another friend added, or a reload): the literal reading of "never twice running",
+  chosen over repeating it every four minutes. A ride of three other riders goes round its 3 or 4 in about a quarter
+  of an hour and then hears them again; if that is too repetitive the cure is more conversations per pair (about 80 credits,
+  18 kB of sprite and 0.5 MB of decoded sound a line: see the memory note in `docs/voices.md`), not a new rule.
+- **Numbering**: `?convo=N`, N from 1 to 53. Numbers 1 to 10 are the trial's and never move; new conversations go at
+  the END of `CONVOS` (a speaker's recorded line i is their i-th turn through the table, so inserting or deleting
+  one would shift every later line of its speakers: `tests/chatter.test.mjs` pins the first ten and number 11).
+  `?convo=N` plays N about 5 s in if its cast is on the ride (it waits for their sprites to decode, and for them to
+  be together); with someone of its cast missing it is forgotten and the usual cycle runs.
+- **Lines that cannot be used**: a line the voice got wrong is reworded in the table to what was said, or its
+  conversation is left in place and simply never becomes eligible (no line in the bank); never delete a conversation.
+- **Tests** (`tests/chatter.test.mjs`): the table (two or three speakers, every pair has one, everyone in eight or
+  more, the first ten pinned); eligibility by cast for five different threesomes, friend to friend; a two-person
+  cast with one friend (once, never twice running), with a third rider far away, and after a change of friends;
+  solo none; the gates per cast (one friend away, down or at a drop: only a conversation he is not in); missing or
+  different lines; a bank from before this batch still plays the first ten; the round over the eligible ones only,
+  deterministic; `?convo=N` for a new one and for absent riders; every one of the 53 played whole from the real
+  `voices.json` by its number.
+- **Checked headless** (the test harness: the player on autopilot at 18 mph with `buddy.js` friends, the real
+  `voices.json` as the bank; times are seconds into the ride): Michelle with Bolt, `?convo=19`: Bolt's hello at
+  2.5, then the four turns at 5.0, 9.3, 12.5 and 15.0 (Bolt, Michelle, Bolt, Michelle). Pixie with Ranger and the
+  Mannequin, `?convo=41`: 5.0, 8.1, 11.0, 13.0, 16.1 (Pixie the player, Ranger); `?convo=43` on the same ride is
+  between the two friends (Mannequin, Ranger, Mannequin, Ranger at 5.0, 8.6, 11.3, 13.8). Michelle with Pixie and
+  the Mannequin, `?convo=51`, all five turns of the three-way one. Rootbeer with only Trooper, `?convo=24`, five
+  turns. The default ride, `?convo=1` (5.0, 8.0, 9.9, 12.6, 14.4: the same times as before the change) and
+  `?convo=12`. Bolt with Trooper and Pixie, `?convo=50`, a fall staged 3.2 s in: Bolt's second-turn line was cut at
+  8.2 s, his ouch came in the same frame, Pixie's "Oh no, nosedive! Are you okay?!" at 9.7 s, no further turn.
+  Gent with Bolt and Ranger, `?convo=5` (not their conversation): none at 5 s, number 29 (Gent and Bolt) at 80.6 s.
+  Unforced, 20 minutes each: the default ride had numbers 3, 9, 4, 10, 11 (at 61, 263, 501, 780, 1061 s); Michelle
+  with HowLau and Gent had 13, 21, 17, 47 and then 21 again at 1060 s (their four, then the round again); Trooper
+  with Bolt and Pixie 22, 38, 26, 50, 38; Ranger with only the Mannequin 43 at 61 s and nothing more; Bolt alone
+  none. The real game loop in a browser was not run for this batch (the path from `chatter.update` to `Sound.say`
+  and `hud.say` did not change).
+- **Not verified**: nobody has heard any of it. Not the voices beside each character's older lines (six of the nine
+  speak their first 22 lines in a Suno voice and these in their ElevenLabs one: `docs/voices.md`), not the acting,
+  not whether a joke lands, not three lines the transcription heard differently (below). Decoding of the nine
+  longer sprites was checked with ffprobe and in headless Chromium, not in Safari.
+
+### The scripts, 11 to 53
+
+(number, cast, then speaker: line. The words are `CONVOS` in `src/chatter.js`; this list is a copy.)
+
+11. (HowLau, Rootbeer) HowLau: You were humming again, my man. / Rootbeer: That was not humming. That was art. / HowLau: Art that scares the squirrels. / Rootbeer: The squirrels love it, buddy.
+12. (Rootbeer, Gent) Rootbeer: Know why I never get lost out here, buddy? / Gent: I could not begin to guess. / Rootbeer: I just go with the float. / Gent: Oh. Oh dear. That was dreadful. Do it again.
+13. (HowLau, Gent) HowLau: How's the jet lag, my man? / Gent: Splendid. I woke at four and ironed my socks. / HowLau: You iron your socks? / Gent: One has standards, dear boy.
+14. (Pixie, Michelle) Pixie: Michelle! Am I getting better at this? / Michelle: So much better, little cousin. / Pixie: I copy everything you do! / Michelle: Even the falling? / Pixie: Especially the falling!
+15. (Mannequin, Michelle) Mannequin: Bet you a taco I bonk more than you today. / Michelle: A taco? Make it two, hotshot. / Mannequin: Whoa. High stakes, dude. / Michelle: I am already counting. You are losing.
+16. (Michelle, Trooper) Michelle: Trooper, do you ever smile? / Trooper: Smiling is not in my specifications. / Michelle: Come on. Not even a little? / Trooper: A little. Do not tell the others.
+17. (Michelle, Gent) Michelle: Gent, want a gummy bear? / Gent: A bear? Made of gum? How extraordinary. / Michelle: Just try one. Trust me. / Gent: Good heavens. I shall need the whole bag.
+18. (Michelle, Rootbeer) Michelle: I am keeping count of your controlled dismounts. / Rootbeer: Oh yeah? What is the score, buddy? / Michelle: You do not wanna know. / Rootbeer: Then it stays a mystery. Perfect.
+19. (Bolt, Michelle) Bolt: Michelle! Your riding is ninety eight percent awesome! / Michelle: Only ninety eight? What about the other two? / Bolt: Reserved for when you teach me that carve! / Michelle: Deal. Lesson one: bend your knees.
+20. (Michelle, Ranger) Michelle: Ranger, how long have you been riding trails? / Ranger: Since before that board of yours was invented. / Michelle: Any wisdom for me? / Ranger: Look where you wanna go. Works for most things.
+21. (Michelle, HowLau) Michelle: Okay, what is in that trail mix? It smells amazing. / HowLau: Secret recipe, my friend. / Michelle: Is it just extra chocolate? / HowLau: It is mostly extra chocolate.
+22. (Bolt, Trooper) Bolt: Trooper! We are both robots! High five! / Trooper: I do not high five. I acknowledge. / Bolt: Acknowledge me, then! / Trooper: Acknowledged. That is all you get. / Bolt: This is the best day ever!
+23. (Gent, Trooper) Gent: I say, Trooper, you would make a splendid butler. / Trooper: I am a rider. Not a butler. / Gent: Pity. You have the posture for it. / Trooper: Compliment logged. Thank you.
+24. (Trooper, Rootbeer) Trooper: Query. Why do you always say, get it? / Rootbeer: Because it is a joke, buddy. A float. Like the ride. / Trooper: Processing. Still processing. / Rootbeer: Take your time, buddy. / Trooper: Ha. I get it now.
+25. (Ranger, Trooper) Ranger: You ever sit by a campfire, Trooper? / Trooper: Negative. I am rated for trails only. / Ranger: You are missing out, partner. / Trooper: Then add campfire to my schedule.
+26. (Pixie, Trooper) Pixie: Trooper, do robots have a favorite color? / Trooper: I do not have favorites. / Pixie: Mine is purple! Yours can be purple too! / Trooper: Very well. It is purple now. / Pixie: Yay! Color buddies!
+27. (HowLau, Trooper) HowLau: Hey Trooper, what are the odds I stick my next bonk? / Trooper: Sixty one percent. / HowLau: That low, my man? / Trooper: I rounded up. To be polite.
+28. (Mannequin, Trooper) Mannequin: Dude, how do you stay so calm all the time? / Trooper: I am not calm. I am processing. / Mannequin: Whoa. Deep, bro. / Trooper: It was not deep. It was a fact.
+29. (Gent, Bolt) Gent: Tell me, Bolt, do you take tea? / Bolt: I take electricity! Two volts, no sugar! / Gent: How very sensible. / Bolt: Would you like some? It tingles! / Gent: I shall stay with the tea, thank you.
+30. (Gent, Ranger) Gent: I say, Ranger, are you a real cowboy? / Ranger: Never owned a cow, partner. / Gent: But the hat! The voice! / Ranger: The hat keeps the sun off. The voice is just old.
+31. (Pixie, Gent) Pixie: Gent! Say something British! / Gent: Certainly. Lovely weather for a float, what? / Pixie: I love it! Again, again! / Gent: Tally ho, and mind the hedgehogs. / Pixie: Best accent ever!
+32. (Mannequin, Gent) Mannequin: Dude, is it true you guys call fries chips? / Gent: And we call chips crisps, dear boy. / Mannequin: Whoa. So what do you call crisps? / Gent: I fear we have run out of words.
+33. (Bolt, Rootbeer) Bolt: Question! Is a root beer float a food or a drink? / Rootbeer: It is a lifestyle, buddy. / Bolt: Lifestyle! Saving that to memory! / Rootbeer: Now you are getting it.
+34. (Ranger, Rootbeer) Ranger: My knee says rain by sundown. / Rootbeer: Your knee tells the weather, buddy? / Ranger: Never been wrong. Much. / Rootbeer: Good enough for me. Float fast, then.
+35. (Pixie, Rootbeer) Pixie: Do you really put ice cream in soda? / Rootbeer: Best thing you will ever taste, buddy. / Pixie: Can mine have sprinkles? / Rootbeer: Sprinkles? Now that is thinking big.
+36. (Mannequin, Rootbeer) Mannequin: Bro, you ever try fangs on that board? / Rootbeer: I keep meaning to, buddy. / Mannequin: They would save you so many nosedives, dude. / Rootbeer: But then what would we talk about?
+37. (Bolt, Ranger) Bolt: Ranger! My sensors detect a bedroll! Are we camping? / Ranger: Always be ready, partner. / Bolt: I can be the night light! / Ranger: Well now. That is mighty useful.
+38. (Pixie, Bolt) Pixie: Bolt, I named my board Sparkle! / Bolt: Excellent name! Mine is called Board! / Pixie: That is not a name, silly! / Bolt: Updating! It is now called Sir Floats A Lot! / Pixie: That is perfect!
+39. (HowLau, Bolt) HowLau: Bolt, how's the battery, my man? / Bolt: Eighty percent! And one hundred percent happy! / HowLau: Hard to argue with those numbers. / Bolt: Numbers are my favorite!
+40. (Mannequin, Bolt) Mannequin: Bolt, dude, can you play music? / Bolt: I can beep in four different notes! / Mannequin: Sick. Drop a beat, bro. / Bolt: Beep. Beep. Boop. Beep. / Mannequin: That slaps, dude.
+41. (Pixie, Ranger) Pixie: Ranger, were you scared when you started? / Ranger: Fell off more times than I can count, kiddo. / Pixie: Really? Even you? / Ranger: Everybody falls. Riders get back on. / Pixie: Then I am totally a rider!
+42. (HowLau, Ranger) HowLau: Hey, got any of that camp coffee left? / Ranger: Strong enough to float a horseshoe. / HowLau: That is how I like it, my man. / Ranger: Then you will fit right in, partner.
+43. (Mannequin, Ranger) Mannequin: Ranger, bro, what is the gnarliest thing you ever saw? / Ranger: A raccoon running off with my lunch. / Mannequin: No way. Did you chase it? / Ranger: Nope. He earned it.
+44. (Pixie, HowLau) Pixie: My legs are so tired! Are yours tired? / HowLau: Like noodles, my friend. / Pixie: Noodle legs! We have noodle legs! / HowLau: Bend the noodles and float on.
+45. (Pixie, Mannequin) Pixie: Why do you say dude so much? / Mannequin: Do I, dude? / Pixie: You just did it again! / Mannequin: Whoa. I totally did, bro. / Pixie: Now you said bro!
+46. (Mannequin, HowLau) Mannequin: Ugh. Dude, my feet are so numb right now. / HowLau: Wiggle your toes, my man. / Mannequin: Whoa. It works. You are a genius. / HowLau: I have my moments.
+47. (Michelle, Gent, HowLau) Michelle: Gent, how do you say send it in England? / Gent: One says, do proceed with vigour. / HowLau: That is a lot of words, my man. / Gent: We are never in a hurry. / Michelle: Do proceed with vigour! I love it!
+48. (Mannequin, Gent, HowLau) Mannequin: Gent, dude, teach me some British. / Gent: Very well. Repeat after me. Jolly good. / Mannequin: Jolly good, bro. / HowLau: So close, my man. / Gent: We shall work on it.
+49. (Gent, Ranger, HowLau) Gent: Ranger, what does one do if one meets a bear? / Ranger: Stay calm. Back away slow. / HowLau: Or just ride faster than your friends. / Gent: I do not care for that plan. / Ranger: He is joking, partner. Mostly.
+50. (Pixie, Bolt, Trooper) Pixie: Robot race! Who is faster? / Bolt: Me! Probably! Maybe! / Trooper: I am faster. But this is not a race. / Pixie: That is what a slow robot would say! / Trooper: I heard that.
+51. (Mannequin, Michelle, Pixie) Mannequin: Okay, snack check. What did everybody bring? / Michelle: Gummy bears. Obviously. / Pixie: I brought cookies shaped like stars! / Mannequin: I brought nothing, dudes. Please share. / Michelle: Every single time.
+52. (Rootbeer, Ranger, Trooper) Rootbeer: Nice day for it, huh? / Ranger: Cannot complain, partner. / Trooper: I can complain. I choose not to. / Rootbeer: That is the spirit, buddy.
+53. (Bolt, Michelle, Rootbeer) Bolt: Group status check! Is everyone having fun? / Michelle: So much fun over here! / Rootbeer: Living the dream, buddy. / Bolt: Fun levels confirmed! Carry on!

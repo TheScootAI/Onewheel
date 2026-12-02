@@ -260,9 +260,9 @@ src/
     merge.js         collapses rigid parts into few draw calls
     dust.js          tyre dust
 tests/
-  helpers.mjs                 autopilot ride and shared helpers (plain Node)
-  passersby-harness.mjs       player, two friends and the trail traffic, headless
-  bermjump-ride.mjs           rides a jump
+  helpers.mjs           autopilot ride and shared helpers (plain Node)
+  passersby-harness.mjs  player, two friends and the trail traffic, headless
+  bermjump-ride.mjs     rides a jump
   adapt.test.mjs ambulance.test.mjs audio.test.mjs berms.test.mjs health.test.mjs boardstyle.test.mjs brush.test.mjs buddy.test.mjs chatter.test.mjs idle.test.mjs
   docs.test.mjs fauna.test.mjs greatlake.test.mjs input.test.mjs jump.test.mjs
   landmarks.test.mjs longsteep.test.mjs menuflow.test.mjs checkpoints.test.mjs mountain.test.mjs padnav.test.mjs passersby.test.mjs physics.test.mjs riderload.test.mjs rumble.test.mjs
@@ -270,50 +270,50 @@ tests/
   signs.test.mjs skills.test.mjs slowareas.test.mjs longbridge.test.mjs speedblur.test.mjs steepdrop.test.mjs timeofday.test.mjs tools.test.mjs world.test.mjs
   bermjump.test.mjs burn.test.mjs vista.test.mjs
 tools/
-  testsum.mjs                 the tests, a few lines out
-  where.mjs                   count, spacing and first positions of a trail feature
-  shot.cjs                    one headless screenshot (software GL)
-  shotset.cjs                 many screenshots with one Vite + browser of its own
-  soundlevel.cjs              loudness and peaks of the mix
-  cullcheck.cjs               culled instance buffers vs screen
+  testsum.mjs           the tests, a few lines out
+  where.mjs             count, spacing and first positions of a trail feature
+  shot.cjs              one headless screenshot (software GL)
+  shotset.cjs           many screenshots with one Vite + browser of its own
+  soundlevel.cjs        loudness and peaks of the mix
+  cullcheck.cjs         culled instance buffers vs screen
   gpucost.cjs cpuframe.cjs imgdiff.mjs  GPU, CPU, image diffs (graphics-pass.md)
-  ship.mjs                    test, build and list what to publish (publish skill)
-  merge_branch.mjs            merge a helper's branch
-  wt-setup.sh                 ready a git worktree
-  make-artifact.mjs           the claude.ai artifact build
-  sw-manifest.mjs             the service worker's file list
-  make_icons.mjs              home-screen icons
-  pack_ground.py              Poly Haven ground layers -> public/assets/ground
-  pack_structures.mjs         timber texture for bridges and cabins
-  build_props.mjs             scanned props to a triangle budget
-  bake_valley_cards.mjs       Valley plants -> meadow card atlas
-  build_riders.mjs            rider characters (strip animations, cap textures)
-  rider_kit.mjs               helpers shared by the rider restyle steps
+  ship.mjs              test, build and list what to publish (publish skill)
+  merge_branch.mjs      merge a helper's branch
+  wt-setup.sh           ready a git worktree
+  make-artifact.mjs     the claude.ai artifact build
+  sw-manifest.mjs       the service worker's file list
+  make_icons.mjs        home-screen icons
+  pack_ground.py        Poly Haven ground layers -> public/assets/ground
+  pack_structures.mjs   timber texture for bridges and cabins
+  build_props.mjs       scanned props to a triangle budget
+  bake_valley_cards.mjs  Valley plants -> meadow card atlas
+  build_riders.mjs      rider characters (strip animations, cap textures)
+  rider_kit.mjs         helpers shared by the rider restyle steps
   rider_rootbeer.mjs rider_bolt.mjs rider_ranger.mjs rider_pixie.mjs rider_howlau.mjs rootbeer_pads.py rider_howlau_blender.py
-  voices.mjs                  every spoken line's script; builds the voice sprites and voices.json
-  voice_add.mjs               new or redone lines for a speaker (voices skill)
-  voicelib.mjs                pure helpers for voice_add.mjs
-  voices_align_el.mjs         cut a take by its aligned words
-  voices_cut_gaps.mjs         cut a take on its silences (hoots)
-  sidewinder_profile.mjs      what the Sierra Sidewinder GPX says
-  docs_diff.mjs               proves a CLAUDE.md reshuffle lost no owner quote
-  data/                       sidewinder.json (GPX), voice_takes/ (cuts, transcriptions), rootbeer_pads.glb, howlau_parts.json
+  voices.mjs            every spoken line's script; builds the voice sprites and voices.json
+  voice_add.mjs         new or redone lines
+  voicelib.mjs          pure helpers for voice_add.mjs
+  voices_align_el.mjs   cut a take by its words
+  voices_cut_gaps.mjs   cut a take on its silences (hoots)
+  sidewinder_profile.mjs  what the Sierra Sidewinder GPX says
+  docs_diff.mjs         proves a reshuffle lost no owner quote
+  data/                 sidewinder.json (GPX), voice_takes/ (cuts, transcriptions), rootbeer_pads.glb, howlau_parts.json
 .claude/
-  settings.json               the two hooks
-  hooks/                      session-start.sh, check-edit.sh
-  skills/                     add-scanned-asset brief-helper merge-branch playtest publish tune-ride voices
+  settings.json         the two hooks
+  hooks/                session-start.sh, check-edit.sh
+  skills/               add-scanned-asset brief-helper merge-branch playtest publish tune-ride voices
 docs/
-  lessons.md                  lessons learned per feature (history)
-  voices.md                   how every voice batch was recorded
-  measurements.md             each feature's measured costs, and how it rides
-  threejs.md                  what the r187 documentation says that matters here
-  rules.md                    long versions of the rules
-  gotchas.md                  long versions of the gotchas
-  features/                   one full write-up per feature (mountains.md, friends.md, ...); CLAUDE.md keeps the rules
+  lessons.md            lessons per feature (history)
+  voices.md             how every voice batch was recorded
+  measurements.md       each feature's measured costs, and how it rides
+  threejs.md            what the r187 docs say that matters here
+  rules.md              long versions of the rules
+  gotchas.md            long versions of the gotchas
+  features/             one full write-up per feature; CLAUDE.md keeps the rules
 public/
-  sw.js                       the service worker
-  manifest.webmanifest        installable web app
-  assets/                     ground/ props/ rider/ structures/ voices/ grass_card.webp (generated; see tools/)
+  sw.js                 the service worker
+  manifest.webmanifest  installable web app
+  assets/               ground/ props/ rider/ structures/ voices/ grass_card.webp (generated: tools/)
 ```
 
 ## Rules that keep it working
@@ -454,9 +454,9 @@ Must not break: distances to people are metres on the ground / of trail (`trailL
 Details: `docs/features/friends.md`.
 
 ### Voices
-Recorded speech, one mp3 sprite per speaker (decision above; the owner: "Rootbeer has a catch phrase. 'I am Rootbeer...Rootbeer Float. Get it?'", "All the hikers and what not should have their lines recorded"; the Trooper and the Mannequin swapped voices: "I feel the mannequin voice and the trooper voices are reversed"; "Rootbeer is also known for singing a song in the ruts.  I forget how it goes but it is something about the rut itself."; "redo the rut song.  Cut out the whole last part from the Rootbeer part."; "Gent;s line that has Chin up needs to be redone, it does not sound like all his others"; "Record some conversations between the riders.  Do a trial with just Rootbeer, Howlau and Gent.  Rootbeer and Howlau are brother in laws.  Rootbeer married his sister.  Gent is visiting from England and they are showing him these trails."). `chatter.js`, `audio.js` `Sound.say`, `hud.say`, `tools/voices.mjs`, the `voices` skill; `tests/chatter.test.mjs`.
+Recorded speech, one mp3 sprite per speaker (decision above; the owner: "Rootbeer has a catch phrase. 'I am Rootbeer...Rootbeer Float. Get it?'", "All the hikers and what not should have their lines recorded"; the Trooper and the Mannequin swapped voices: "I feel the mannequin voice and the trooper voices are reversed"; "Rootbeer is also known for singing a song in the ruts.  I forget how it goes but it is something about the rut itself."; "redo the rut song.  Cut out the whole last part from the Rootbeer part."; "Gent;s line that has Chin up needs to be redone, it does not sound like all his others"; "Record some conversations between the riders.  Do a trial with just Rootbeer, Howlau and Gent.  Rootbeer and Howlau are brother in laws.  Rootbeer married his sister.  Gent is visiting from England and they are showing him these trails."; then "Ok the conversations are great.  Can you make a bunch more between the different characters.  I don't have any other backgrounds or relationships for the rest so it is all up to your imagination."). `chatter.js`, `audio.js` `Sound.say`, `hud.say`, `tools/voices.mjs`, the `voices` skill; `tests/chatter.test.mjs`.
 Must not break: lines change in `tools/voices.mjs` (or `SHOUTS` / `LINES` in `passersby.js`), never by hand in `voices.json`; one speaker at a time, priorities and cooldowns keep it sparse (the grit must not be buried); a character without a `voices.json` entry is silent; the rut song (`rutsong`) is only the PLAYER's Rootbeer, once per rut section (`RUT`) and at most every 10 minutes ("Don't sing the rut song more than once every 10 minutes."), a fall cuts it off.
-Conversations (`CONVOS` in `chatter.js`; `?convo=0` off, `?convo=N` tries one): only when the ride is exactly those three, rare (a minute in, then every 3 to 5), turn by turn; anything above the chat cuts one off; none twice running; the player's character speaks its turns (an exception to noises only); their lines are appended to the sprites (`voice_add.mjs append`), never rebuilt.
+Conversations (`CONVOS` in `chatter.js`, 53; `?convo=0` off, `?convo=N` tries one): one plays only when every speaker in its cast is on the ride (any seats; others ride on), rare (a minute in, then every 3 to 5), turn by turn; anything above the chat cuts one off; none twice running; the player's character speaks its turns (an exception to noises only); new ones go at the END of the table, in character (the doc's Cast; nothing invented about Rootbeer or HowLau); lines are appended to the sprites (`voice_add.mjs append`), never rebuilt.
 Details: `docs/features/voices.md`; recording log `docs/voices.md`.
 
 ### Wildlife
