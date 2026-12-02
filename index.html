@@ -287,6 +287,27 @@
         .turn, .turn .ph, .snd .w { animation: none; }
         .turn .ph { transform: rotate(-90deg); }
       }
+
+      /* The Pixar art style (docs/features/art-styles2.md; main.js adds the class at boot): the same layout
+         and sizes, a rounder, chunkier, warmer skin. Colours, fonts, radii and shadows only. */
+      html.pixar {
+        --ink: #fff8e6;
+        --dim: rgba(255, 248, 230, 0.78);
+        --accent: #ffc531;
+        --glass: rgba(34, 58, 98, 0.62);
+        font-family: ui-rounded, 'Arial Rounded MT Bold', 'Varela Round', 'Nunito', 'Segoe UI', system-ui, -apple-system, sans-serif;
+        font-weight: 600;
+      }
+      html.pixar button.go { color: #5a2a00; background: linear-gradient(#ffd95a, #ffab2e); box-shadow: 0 5px 0 #c9651a, 0 10px 24px rgba(40, 20, 0, 0.35); font-weight: 800; }
+      html.pixar button.go.alt { color: var(--ink); background: rgba(34, 58, 98, 0.7); box-shadow: inset 0 0 0 2.5px rgba(255, 255, 255, 0.7), 0 5px 0 rgba(20, 34, 60, 0.7); }
+      html.pixar .chips button, html.pixar .seg button, html.pixar .summary button, html.pixar .steps button, html.pixar #speedPick button, html.pixar button.arrow { border: 2.5px solid rgba(255, 255, 255, 0.75); box-shadow: 0 4px 0 rgba(20, 34, 60, 0.55); font-weight: 700; }
+      html.pixar .chips button, html.pixar .seg button, html.pixar .summary button, html.pixar #speedPick button { border-radius: 18px; }
+      html.pixar .chips button.sel, html.pixar .seg button.sel, html.pixar #speedPick button.sel { background: linear-gradient(#ffd95a, #ffab2e); border-color: #fff; color: #5a2a00; box-shadow: 0 4px 0 #c9651a; }
+      html.pixar .steps button.sel { border-color: var(--accent); }
+      html.pixar #speedPick button.stop.sel { background: linear-gradient(#ff8a6a, #e8452f); color: #fff; box-shadow: 0 4px 0 #a02a1a; }
+      html.pixar #menu h1 { text-shadow: 0 3px 0 #c9651a, 0 8px 22px rgba(40, 20, 0, 0.45); color: #ffe27a; }
+      html.pixar .hp .hpbar, html.pixar .batt { border-width: 2px; }
+      html.pixar #jumpBtn, html.pixar #pauseBtn { border: 2.5px solid rgba(255, 255, 255, 0.8); box-shadow: 0 4px 0 rgba(20, 34, 60, 0.5); }
     </style>
     <style id="controller">
       /* A controller (or the arrow keys) in the menus (padui.js, docs/features/controller.md): the focus ring shows

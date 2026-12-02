@@ -27,7 +27,7 @@ const LEAF = {
 const BARK = {
   conifer: [rgb('#c8683a'), rgb('#7a3320')],
   broadleaf: [rgb('#a97245'), rgb('#5e3a26')],
-  aspen: [rgb('#f6efd9'), rgb('#b9ae93')],
+  aspen: [rgb('#cfc6ac'), rgb('#8f866f')],
   bush: [rgb('#7a5a3a'), rgb('#4a3424')],
 };
 const BERRY = { bushB: rgb('#ff5a8a'), bushC: rgb('#fff3a0') };

@@ -92,6 +92,7 @@ const FRIENDS_KEY = 'tf-friends';
 const START_KEY = 'tf-start'; // (sessionStorage only, across a reload: a checkpoint is never the default next visit)
 const RODE_KEY = 'tf-rode'; // set once a ride has started: the title screen then opens on its last step
 const FRIENDS_LIFT = 0.45; // m the camera rides higher with friends along: they are seen over the rider, not hidden behind
+if (OBJECTS) document.documentElement.classList.add('pixar'); // the HUD's and the menus' skin for the style (index.html)
 if (OBJECTS) BUILT_IN.clear(); // (the Pixar style: the mannequin is a character built like the others)
 const RIDER_NAMES = { howlau: 'HowLau' }; // display names that are not the id with a capital first letter
 const FRIEND_ORDER = ['howlau', 'gent', 'trooper', 'rootbeer', 'michelle', 'bolt', 'ranger', 'pixie']; // who comes along unless the player says otherwise (the owner: "friends should default to Howlau and Gent")

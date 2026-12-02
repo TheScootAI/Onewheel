@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { hillView, lakeOpen, relief, groundHeight, openness } from './land.js';
 import { vistaView, rollView } from './vistaplan.js';
 import { damp, smoothstep } from '../util.js';
-import { TIME, ART } from '../timeofday.js';
+import { TIME, ART, OBJECTS } from '../timeofday.js';
 
 const HAZE_LIFT = 0.42; // how much of the haze is left behind at the top of a mountain
 const LAKE_LIFT = 0.36; // ... and beside a great lake: open water is what there is to see there, 150 m and more of it
@@ -272,13 +272,22 @@ void main() {
   // same inscatter term as the fog so horizon and fogged geometry match
   col = mix(col, OW_FOG_SUN, owSunScatter(d) * (1.0 - pow(h, 0.7) * 0.6));
   // clouds
-  if (d.y > 0.02) {
+  ${OBJECTS ? `// the Pixar look: heaped cumulus with clean edges, lit on the side toward the sun, violet underneath
+  if (d.y > 0.03) {
+    vec2 cp = d.xz / (d.y + 0.16) * 1.15 + vec2(uTime * 0.004, uTime * 0.0015);
+    float m = fbm(cp) + (fbm(cp * 2.7 + 3.1) - 0.5) * 0.24;
+    float cov = smoothstep(${ART.cloud[0].toFixed(2)}, ${ART.cloud[1].toFixed(2)}, m) * smoothstep(0.03, 0.2, d.y);
+    vec2 sl = cp + normalize(sun.xz + 1e-4) * 0.1;
+    float lit = clamp((m - fbm(sl) - (fbm(sl * 2.7 + 3.1) - 0.5) * 0.24) * 5.0 + 0.6, 0.0, 1.0);
+    vec3 cc = mix(${glcs(TIME.clouds[0])}, ${glcs(TIME.clouds[1])}, lit);
+    col = mix(col, cc, cov * 0.96);
+  }` : `if (d.y > 0.02) {
     vec2 cp = d.xz / (d.y + 0.12) * 1.6 + vec2(uTime * 0.006, uTime * 0.002);
     float c = fbm(cp);
     float cov = smoothstep(${ART ? ART.cloud[0].toFixed(2) : '0.5'}, ${ART ? ART.cloud[1].toFixed(2) : '0.78'}, c) * smoothstep(0.02, 0.22, d.y);
     vec3 cc = mix(${glcs(TIME.clouds[0])}, ${glcs(TIME.clouds[1])}, smoothstep(0.5, 0.9, c) * (0.5 + 0.5 * sd));
     col = mix(col, cc, cov * 0.85);
-  }
+  }`}
   // Far ranges: three lines of hills beyond anything that is drawn, each paler than the one
   // in front of it. They are what there is to look at from a mountain top, and they give
   // every open horizon (meadow, lake shore) some depth. Whole-number frequencies, so the
@@ -288,7 +297,7 @@ void main() {
   float rise = smoothstep(-0.004, 0.03, d.y); // the ranges stand in the haze: nothing shows at their feet
 ${TIME.discBehindHills ? SUN_DISC + '\n' : ''}  for (int i = 0; i < 3; i++) {
     float fi = float(i);
-    float line = (0.125 - fi * 0.036) + (0.042 - fi * 0.009) * (0.5 * sin(az * (3.0 + fi) + 1.3 + fi * 2.1) + 0.3 * sin(az * (7.0 + fi * 2.0) + 4.0 + fi) + 0.2 * sin(az * (13.0 + fi * 5.0) + 0.7 * fi));
+    float line = ${OBJECTS ? '1.5 * ' : ''}(0.125 - fi * 0.036) + ${OBJECTS ? '1.7 * ' : ''}(0.042 - fi * 0.009) * (0.5 * sin(az * (3.0 + fi) + 1.3 + fi * 2.1) + 0.3 * sin(az * (7.0 + fi * 2.0) + 4.0 + fi) + 0.2 * sin(az * (13.0 + fi * 5.0) + 0.7 * fi));
     float under = smoothstep(line + 0.0035, line - 0.0035, d.y);
     col = mix(col, mix(haze, ${glc(COLORS.ranges)}, (0.3 + fi * 0.17) * rise), under);
   }

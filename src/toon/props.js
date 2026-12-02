@@ -21,7 +21,7 @@ export const SIZES = {
   branch_a: [0.322, 0.34, 1.296], branch_b: [0.147, 0.14, 1.039], branch_c: [0.123, 0.142, 0.773],
 };
 
-const STONE = [rgb('#aaa4ba'), rgb('#7d7696'), rgb('#4c4872')]; // light, mid, shade: warm grey to violet
+const STONE = [rgb('#9690a8'), rgb('#6f6988'), rgb('#444066')]; // light, mid, shade: warm grey to violet
 const STONE_WARM = [rgb('#b9aa9a'), rgb('#8d7b76'), rgb('#57496a')];
 const MOSS = [rgb('#8cc63a'), rgb('#4a8f2c')];
 const WOOD = [rgb('#9a5f3a'), rgb('#5c3424')];
@@ -198,7 +198,7 @@ function mushrooms(k) {
 }
 
 /**
- * The flower clump the meadows are sown with, in a 1 m box (drawn 0.35 to 0.65 m): two or three stalks,
+ * The flower clump the meadows are sown with, in a 1 m box (drawn 0.35 to 0.65 m): two stalks,
  * each a big open flower of rounded petals round a golden heart, and a pair of leaves. `aTint` is 1 on
  * the petals: only they take the instance's colour (the cell's palette pick), so stalks stay green.
  */
@@ -211,7 +211,7 @@ export function flowerGeometry() {
   const green = rgb('#3e9a38');
   const gold = rgb('#f2a60c');
   const v = (x, y, z, c, t) => (pos.push(x, y, z), col.push(c[0], c[1], c[2]), tint.push(t), pos.length / 3 - 1);
-  const stalks = [[0, 0, 0.92, 0.2], [0.3, 0.1, 0.62, 0.15], [-0.22, -0.2, 0.74, 0.17]];
+  const stalks = [[-0.08, 0.05, 0.92, 0.22], [0.26, -0.1, 0.64, 0.17]];
   for (const [x, z, h, r] of stalks) {
     const lx = (rng() - 0.5) * 0.16;
     const lz = (rng() - 0.5) * 0.16;

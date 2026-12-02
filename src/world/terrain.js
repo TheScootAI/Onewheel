@@ -254,8 +254,7 @@ vec4 owHeightBlend(vec4 w, vec4 h) {
     // ... pale, dry, packed dirt against the darker forest floor ...
     vec3 col = c0.rgb * b.x + c1.rgb * b.y + c2.rgb * b.z + c3.rgb * b.w * vec3(1.82, 1.69, 1.48);${G ? `
     // the cartoon look: each layer mostly its own clean colour, the photo only a soft texture in it
-    col = mix(col, ${glcs(G.needles)} * b.x + ${glcs(G.leaves)} * b.y + ${glcs(G.grass)} * b.z + ${glcs(G.trail)} * b.w, ${G.flat.toFixed(2)});` : ''}
-${G && G.paint ? `
+    col = mix(col, ${glcs(G.needles)} * b.x + ${glcs(G.leaves)} * b.y + ${glcs(G.grass)} * b.z + ${glcs(G.trail)} * b.w, ${G.flat.toFixed(2)});` : ''}${G && G.paint ? `
     // the Pixar look: painted ground. Soft two-tone blotches off the tread, pale dabs in the grass, a clean ribbon
     { float owBl = smoothstep(0.44, 0.56, nzM.r * 0.6 + nzL.b * 0.45);
       col *= mix(1.0, mix(0.8, 1.14, owBl), 1.0 - b.w);

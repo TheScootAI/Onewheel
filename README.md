@@ -430,6 +430,7 @@ Workshop), `post.js`, `quality.js`, `adapt.js` (load shedding), `util.js`.
   `?mph=15`, `?course=sidewinder`, `?time=sunset`, `?nopost` bypasses post-processing, `?nosw`
   unregisters the service worker and deletes its cache (built pages only).
 - **Art style** (an experiment on this branch): the game is drawn in a cartoon, Pixar-ish look by default (clean saturated colour, rounded leaf clumps, teal-blue shade, a rim of light); `?style=default` is the look it had, on the same build. A look only: the world, the physics and the controls are the same (`docs/features/art-styles.md`).
+- **Pixar art style** (a second experiment, this branch's default): every object is a new, simple, rounded shape built in code (blob and skirt trees on fat trunks, soft boulders, mushrooms, big flowers, chunky timber, big-headed cartoon riders, a painted ground with an orange ribbon of trail); the trail, the physics and where everything stands are the same. `?style=cartoon` is the first experiment's recolour, `?style=default` the look the game had. `docs/features/art-styles2.md`.
 - **Publishing**: `npm run build` for GitHub Pages (a push to `main` deploys it), `npm run
   build:artifact` for the claude.ai artifact; the `publish` skill and `tools/ship.mjs` do both.
 

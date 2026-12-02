@@ -2,6 +2,7 @@
 // the contact patch when accelerating, carving, landing or ploughing through duff.
 
 import * as THREE from 'three';
+import { OBJECTS } from '../timeofday.js';
 
 const MAX = 90;
 
@@ -10,8 +11,10 @@ function puffTexture() {
   c.width = c.height = 64;
   const g = c.getContext('2d');
   const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  // (the Pixar style: a round cartoon puff with a clean edge, not a soft haze)
   grad.addColorStop(0, 'rgba(255,255,255,0.9)');
-  grad.addColorStop(0.4, 'rgba(255,255,255,0.35)');
+  if (OBJECTS) grad.addColorStop(0.62, 'rgba(255,255,255,0.8)');
+  grad.addColorStop(OBJECTS ? 0.74 : 0.4, OBJECTS ? 'rgba(255,255,255,0.0)' : 'rgba(255,255,255,0.35)');
   grad.addColorStop(1, 'rgba(255,255,255,0)');
   g.fillStyle = grad;
   g.fillRect(0, 0, 64, 64);
@@ -32,7 +35,7 @@ export class Dust {
     geo.setAttribute('color', new THREE.BufferAttribute(this.col, 4));
     this.points = new THREE.Points(
       geo,
-      new THREE.PointsMaterial({ size: 0.42, map: puffTexture(), vertexColors: true, transparent: true, depthWrite: false, sizeAttenuation: true }),
+      new THREE.PointsMaterial({ size: OBJECTS ? 0.5 : 0.42, map: puffTexture(), vertexColors: true, transparent: true, depthWrite: false, sizeAttenuation: true }),
     );
     this.points.frustumCulled = false;
     this.points.renderOrder = 5;
@@ -49,9 +52,9 @@ export class Dust {
     this.vel[i * 3 + 1] = vy;
     this.vel[i * 3 + 2] = vz;
     this.life[i] = this.maxLife[i] = 0.5 + Math.random() * 0.6;
-    this.col[i * 4] = 0.5 * tone;
-    this.col[i * 4 + 1] = 0.42 * tone;
-    this.col[i * 4 + 2] = 0.3 * tone;
+    this.col[i * 4] = (OBJECTS ? 0.8 : 0.5) * tone;
+    this.col[i * 4 + 1] = (OBJECTS ? 0.62 : 0.42) * tone;
+    this.col[i * 4 + 2] = (OBJECTS ? 0.4 : 0.3) * tone;
   }
 
   update(sim, dt) {

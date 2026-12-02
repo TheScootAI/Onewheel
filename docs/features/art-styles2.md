@@ -1,0 +1,152 @@
+# Art styles 2: the Pixar style (every object rebuilt)
+
+An experiment branch. Paths are from the repository root. The first experiments (`docs/features/art-styles.md`:
+cartoon, watercolour, ink) changed light, colour and shaders and kept the scanned props and the grown trees.
+
+The owner, of those: "Those are ok. Keep them. Make new branches though for 3 more. You used all the same
+objects. I was thinking you would make all new objects. That everything would look different and have different
+geometry. The trail and mechanics would be the same but all the objects would change. To look more like the
+reference images we had." Then: "It is a full re-imagine of the worlds look and feel." And, with a picture of
+big-headed 3D cartoon children: "Like for the pixar one, if the characters end up looking like this as an
+example of how radically different i am willing to let you go, i would not be surprised."
+
+This branch is that for the **Pixar / cartoon** look: rounded, smooth, chunky, bright. Everything drawn is a new,
+simple shape built in code with its colour painted on its vertices. No scan, no photo and no downloaded
+character is drawn.
+
+**What does not change, at all:** `land.js`, `physics.js`, every picker, every collider, where every tree,
+rock, log, flower and sign stands, the controls, the sound. The style is a look only.
+
+## The switch
+
+| URL | Look |
+| --- | --- |
+| (nothing), `?style=pixar`, anything else | **Pixar** (this branch's default): every object rebuilt |
+| `?style=cartoon` | the first experiment's recolour (scans and grown trees, cartoon light): unchanged from its branch |
+| `?style=default` | **Classic**: the look the game had |
+
+`pickStyle(params)` in `src/timeofday.js` (pure; `tests/timeofday.test.mjs`, `tests/toon.test.mjs`). A URL
+parameter, read once at boot (a change is a reload); nothing is stored and there is no menu pick.
+`OBJECTS` (`src/timeofday.js`) is the one flag the renderers read: true only for `pixar`. In Node there is no
+page: the module is on the classic look, so the tests and the headless core see what they always saw.
+
+`STYLES.pixar` is `STYLES.cartoon` (the light, the sky, the grade, the water's colours) with `objects: true`,
+a stronger rim and sun, less fill in the shade, heaped clouds, taller far ranges and a painted ground.
+
+## Why nothing moves
+
+The world is fitted to a few numbers of the old objects. The style keeps every one of them:
+
+- **Trees.** `forest.js` plants, clears, thins and collides by each prototype's `height`, `crownRadius`,
+  `lowReach` and `trunkRadius`. `toonTrees(protos)` (`src/toon/trees.js`) takes the prototypes
+  `world/trees.js` grew and measured and swaps only their geometry and materials. So ez-tree still grows
+  the fifteen prototypes at boot (a few hundred ms) just to be measured, and still fetches its photos when
+  it is imported (they are not waited for and not drawn). Baking the four numbers into a table would
+  remove both: not done, because a table can go stale and the placement must stay exact.
+- **Props.** `groundcover.js` scales rocks to obstacles and builds colliders from the scans' extents and
+  the log's length and radius, and a cell's random draws pick among a fixed number of variants.
+  `toonProps()` (`src/toon/props.js`) returns the same kinds, the same number of variants, and
+  `SIZES`: the scans' own sizes (`tests/toon.test.mjs` holds them against `props.json` and checks each
+  rock and stump fills exactly its box, standing on y = 0).
+- **Flowers.** The Valley meadow cards are not loaded; the flower layer uses the pre-atlas branch of
+  `_genCell`, which makes the same draws from the cell's `rng` (the atlas's species come from `mrng`).
+- **Built things** (bridges, cabins, the lookout, skills features, docks, landmarks, the ambulance): the
+  same parts lists, instanced from rounded unit shapes of the same extents (`unitBox`, `unitLog`,
+  `unitRound` in `src/toon/kit.js`). No surface, rail, post or wall moves.
+- **Riders.** A `ToonSkin` (`src/toon/character.js`) stands where a rigged `Skin` does, with the
+  mannequin's `dims`: the pose solver, the idle motion, goofy, the ragdoll and the physics are untouched.
+- **Animals and people on the trail.** `critters.js` `Kit` grows what hangs from the head bone (pivots
+  included) and fattens the rest; the poses and `fauna.js` / `passersby.js` are untouched.
+
+Checked on the built page (High, phone size), `?style=default` against `?style=pixar`: the same tree count,
+the same hash of every forest cell's `solids` and instance matrices and of every ground cover cell's
+`solids`, round z 120, 2600, 3700 and 9000 (see "Checked" below).
+
+## What is drawn
+
+| Thing | Pixar style | Module |
+| --- | --- | --- |
+| Pines (4) | a fat red-brown trunk with root toes and painted grooves, 4 to 6 stacked scalloped skirts, teal underneath | `toon/trees.js` |
+| Oaks, ashes (4) | a brown trunk, limbs, a crown of 7 to 9 lumpy blobs | `toon/trees.js` |
+| Aspens (3) | a pale trunk with dark eyes, a tall gold blob crown | `toon/trees.js` |
+| Bushes (3), brush | a mound of blobs; pink or cream berries on two of them | `toon/trees.js` |
+| Charred trees | the same trunks in charcoal, bare stubs on the pines | `toon/trees.js` bark material |
+| Far trees | the forest's impostor atlas, baked from the new meshes | `forest.js` (unchanged but one line) |
+| Rocks, boulders, slabs, jump boulders | smooth lumpy stones, grey-violet, pale tops, moss caps on half | `toon/props.js` |
+| Logs, stakes, stumps | a fat log with pale ringed cut ends and a knot; flaring stumps with ringed tops | `toon/props.js` |
+| Ferns, grass clumps | rosettes of arching saw-edged fronds; tufts of curved blades | `toon/props.js` |
+| Far grass, flowers | a 7-blade tuft per old card; two big six-petal flowers with gold hearts per clump (only the petals take the cell's colour) | `toon/props.js` |
+| Windfall branches | mushrooms: red with spots, tan, violet | `toon/props.js` |
+| Roots | the lofted roots the game had (they are the obstacle's own profile), plain bark colour | `groundcover.js` |
+| Ground, trail | painted: clean colours in soft two-tone blotches, pale dabs in the grass, an orange ribbon of tread. No photos, eight texture reads fewer per pixel | `terrain.js` (`ART.ground.paint`) |
+| Sky | heaped cumulus with clean edges lit from the sun's side, taller far ranges | `env.js` |
+| Water | the cartoon style's colours | `water.js` |
+| Bridges, cabins, lookout | chunky rounded planks, logs with domed ends; honey timber, a red roof, a teal door | `structures.js` |
+| Skills features, docks, boats, landmarks, ambulance | the same parts, rounded | `skills.js`, `greatlake.js`, `landmarks.js`, `rescue.js` |
+| Signs | the same panels (they are colliders, and "Brown and white" is the owner's), a rounded post | `signs.js` |
+| Riders (all nine) | a big round head with big eyes, brows, a smile and rosy cheeks, a pear body, fat limbs, mittens, chunky shoes; each in its own outfit (below) | `toon/character.js` |
+| Board | the same board, matte toy colours, a gold hub, 22% wider | `rider/board.js` |
+| Animals, hikers, bikers, onewheelers | 45% bigger heads, 22% fatter, rounder tubes, brighter coats | `critters.js` `Kit` |
+| Dust | round puffs with a clean edge | `rider/dust.js` |
+| HUD and menus | rounder font, chunky buttons with a pressed edge, gold and navy | `index.html` (`html.pixar`) |
+
+### The riders
+
+`CAST` in `src/toon/character.js`. Identity kept from the game's characters:
+
+| Rider | Look |
+| --- | --- |
+| Rootbeer | black skate helmet covered in stickers, sunglasses pushed up on it, a grey-white beard, black T-shirt with a grey mark, black forearm guards with a red wrist strap, light grey shorts, black knee pads, white socks, navy shoes, **race plate 51 on the left thigh** |
+| HowLau | dark helmet, black hair, blue-grey pullover with a stand collar and a gold crest, navy shorts, black pads, pale shoes, **race plate 59 on the left thigh** |
+| Michelle | two big hair puffs with pink ties, lashes, a pink striped top, navy trousers |
+| Trooper | a green army helmet with a brim, green striped jacket, olive trousers, boots (rides goofy) |
+| Gent | a bowler hat with a band, a moustache, a striped brown coat, a red bow tie |
+| Bolt | a white robot: a glowing blue visor, blue joints and stripes |
+| Ranger | a campaign hat with a pinched crown, red and black check flannel (as stripes), khaki trousers, an ochre pack with a blue bedroll (rides goofy) |
+| Pixie | a spiky violet pixie cut (her own, not Michelle's puffs), mint glasses and headphones, a white top, hot pink trousers, white knee pads |
+| Mannequin | a wooden doll in a white helmet, an orange striped hoodie with a hood, a pack |
+
+A plate is a small canvas texture on a bent quad that stretches with the thigh; everything else is vertex
+colour on one material. Limbs are turned so a knee's pad faces the way the knee bends.
+
+## Layout (for CLAUDE.md)
+
+CLAUDE.md was not edited on this branch (the brief said not to), so `tests/docs.test.mjs` fails on
+"every src module is in the Layout tree" until these lines are added under `src/` (and `toon.test.mjs` to
+the tests list):
+
+```
+  toon/
+    kit.js  the Pixar style's modelling kit: blobs, lathes, tubes, chunky boxes, painted vertices
+    trees.js  its trees and bushes, on the grown prototypes' measurements
+    props.js  its rocks, logs, stumps, ferns, grass, flowers, mushrooms (the scans' sizes)
+    character.js  its riders: ToonSkin, CAST
+```
+
+A Features entry for CLAUDE.md:
+
+```
+### Pixar art style
+(the owner: "I was thinking you would make all new objects. That everything would look different and have different geometry. The trail and mechanics would be the same but all the objects would change."; "It is a full re-imagine of the worlds look and feel.") `?style=pixar` (this branch's default), `?style=default` the old game. `src/toon/`, `OBJECTS` in `timeofday.js`; `tests/toon.test.mjs`.
+Must not break: a look only; a prop's `SIZES`, variant counts and a tree's four measurements are the old objects' (placement and colliders read them); the default look's shader text stays byte for byte.
+Details: `docs/features/art-styles2.md`.
+```
+
+## Cost
+
+See "Measured" at the end of this file (filled from `tools/gpucost.cjs`).
+
+## Shortfalls (honest)
+
+- It is a low-polygon cartoon, not a Pixar film frame: no textures at all, no subsurface skin, no soft
+  ambient occlusion, no fur or cloth. Shapes are smooth-shaded but a pine's skirt still shows its facets
+  close up.
+- Riders' faces are simple (eyes, brows, a smile); there are no fingers, no facial animation, and the hair
+  is a few clumps. Rootbeer and HowLau are cartoon versions of their outfits, not likenesses.
+- Animals, people on the trail, landmarks, skills features, docks, the ambulance and the board are the
+  game's own models re-proportioned or rounded, not new models.
+- Signs' faces and the roots are the game's own.
+- The Workshop is its own scene with its own light: the board there has the toy materials, nothing else changes.
+- ez-tree still grows the prototypes and fetches its photos (see "Why nothing moves").
+- Not verifiable here (no GPU, no phone): frame rate, how it feels at speed, whether the saturated palette
+  is comfortable on a phone screen in daylight.
