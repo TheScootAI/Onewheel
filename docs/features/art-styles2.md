@@ -106,6 +106,20 @@ the same hash of every forest cell's `solids` and instance matrices and of every
 | Pixie | brown skin like Michelle (she is her clone), a spiky violet pixie cut (her own, not Michelle's puffs), mint glasses and headphones, a white top, hot pink trousers, white knee pads |
 | Mannequin | a wooden doll in a white helmet, an orange hoodie with a hood, navy trousers, a pack |
 
+**Hair** (the owner: "for the pixarish version some of the chararacters hair on the back is just like three
+clumps. Need to fix that, it looks weird. Only worry about it on the actual Pixar branch."). The chase camera
+looks at the back of the head, and three separate tufts there read as blobs (on HowLau, as sunglasses worn
+backwards). Hair is now ONE shell: `hairShell()` in `src/toon/character.js`, a grid wrapped round the skull
+from under the hat (or from the crown: Michelle's and Pixie's caps) down to a hairline that is an edge of
+the mesh, its last row tucked under the scalp. Rootbeer and HowLau: short, from inside the helmet to the
+nape, behind the ears. Gent: neat, up to the bowler's brim. Ranger: shaggier, over the collar. Michelle and
+Pixie: the cap now comes down to the nape (the back of the head was bare skin below a band); Pixie's ends in
+points. The tufts across the brow, the puffs and the spikes are as they were. Do not go back to blobs for
+the back of a head; a new hat needs its `top` latitude under its brim, or the shell shows through the crown.
+Triangles a rider: Rootbeer 5348 to 5300, HowLau 5284 to 5236, Gent 5332 to 5284, Ranger 5912 to 5864,
+Michelle 5116 to 5272, Pixie 5556 to 5760; Bolt, Trooper and the Mannequin (no hair) unchanged.
+`tests/toon.test.mjs` ("hair is one shell").
+
 A plate is a small canvas texture on a bent quad that stretches with the thigh; everything else is vertex
 colour on one material. Limbs are turned so a knee's pad faces the way the knee bends.
 
@@ -202,7 +216,7 @@ Read honestly:
   ambient occlusion, no fur or cloth. Shapes are smooth-shaded but a pine's skirt still shows its facets
   close up.
 - Riders' faces are simple (eyes, brows, a smile); there are no fingers, no facial animation, and the hair
-  is a few clumps. Rootbeer and HowLau are cartoon versions of their outfits, not likenesses.
+  is a smooth painted shell with a few tufts or spikes, no strands. Rootbeer and HowLau are cartoon versions of their outfits, not likenesses.
 - Animals, people on the trail, landmarks, skills features, docks, the ambulance and the board are the
   game's own models re-proportioned or rounded, not new models.
 - Signs' faces and the roots are the game's own.

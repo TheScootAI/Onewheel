@@ -217,7 +217,7 @@ export function headGeometry(C) {
     fringe(24 * DEG, 122 * DEG, { nape: -47 * DEG, side: 4 * DEG, thick: 0.085, bulge: 0.6, wave: 0.2 }); // (shaggier, over the collar)
   } else if (C.head === 'puffs') {
     // a cap of tight curls and two big puffs
-    parts.push(dome(R * 1.06, () => hair, 0.25));
+    parts.push(hairShell(R, [0, cy, 0], { line: hairline(-40 * DEG, 14.5 * DEG), thick: 0.06, bulge: 0.35, wave: 0.1, cols: 24, rows: 6, color: shade() })); // (down to the nape: the back of her head was bare)
     for (const s of [-1, 1]) {
       parts.push(paint(blob({ r: 0.115, at: [s * 0.2, cy + 0.21, -0.03], detail: 2, lump: 0.22, seed: 5 + s }), (x, y, z, nx, ny) => mulRgb(hair, 0.9 + 0.5 * Math.max(0, ny))));
       parts.push(paint(blob({ r: [0.03, 0.02, 0.03], at: [s * 0.15, cy + 0.15, -0.02], detail: 0 }), () => col('#e0457e')));
@@ -226,7 +226,7 @@ export function headGeometry(C) {
     tuft(0.06, cy + 0.13, 0.18, 0.055);
   } else if (C.head === 'pixie') {
     // a spiky pixie cut: a cap and a crown of short spikes swept forward
-    parts.push(dome(R * 1.05, () => hair, 0.3));
+    parts.push(hairShell(R, [0, cy, 0], { line: hairline(-33 * DEG, 17.5 * DEG, { points: 9 * DEG }), thick: 0.05, bulge: 0.5, wave: 0.12, cols: 32, rows: 5, color: shade() })); // (cropped to points at the nape)
     const spikes = [[-0.12, 0.13, 0.08, -0.5], [-0.05, 0.19, 0.1, -0.2], [0.04, 0.2, 0.09, 0.15], [0.12, 0.14, 0.07, 0.5], [-0.09, 0.2, -0.02, -0.4], [0.02, 0.24, -0.02, 0], [0.11, 0.2, -0.04, 0.4], [-0.06, 0.18, -0.12, -0.2], [0.07, 0.18, -0.12, 0.3], [0, 0.11, 0.16, 0]];
     for (const sp of spikes) for (let k = 0; k < 3; k++) sp[k] *= 1.22;
     for (const [x, y, z, lean] of spikes) parts.push(paint(tube([[x, cy + y - 0.05, z, 0.04], [x + lean * 0.05, cy + y + 0.02, z + 0.02, 0.022], [x + lean * 0.09, cy + y + 0.07, z + 0.05, 0.004]], 5, { cap: 0.2 }), (px, py) => mulRgb(hair, 0.85 + 4 * Math.max(0, py - cy - y))));

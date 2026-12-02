@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { SIZES, toonProps, grassGeometry, flowerGeometry } from '../src/toon/props.js';
 import { blob, lathe, tube, chunk, join, tris, unitBox, unitLog, unitRound } from '../src/toon/kit.js';
-import { CAST } from '../src/toon/character.js';
+import { CAST, hairShell, headGeometry } from '../src/toon/character.js';
 import { pickStyle, STYLES } from '../src/timeofday.js';
 
 const manifest = JSON.parse(readFileSync(new URL('../public/assets/props/props.json', import.meta.url)));
@@ -86,6 +86,23 @@ test('every rider has a look, and the race plates are the owner\'s', () => {
   assert.equal(CAST.howlau.plate, '59');
   assert.equal(CAST.pixie.head, 'pixie'); // (her own hair, not Michelle's puffs)
   assert.equal(CAST.michelle.head, 'puffs');
+});
+
+test('hair is one shell on the skull, the same left and right, and a head stays cheap', () => {
+  // (the owner: "some of the chararacters hair on the back is just like three clumps. Need to fix that")
+  const R = 0.235;
+  const g = hairShell(R, [0, 0.12, 0], { half: 2, top: 0.3, line: (a) => -0.6 + 0.3 * a, cols: 16, rows: 5, color: () => [1, 1, 1] });
+  assert.ok(tris(g) <= 16 * 6 * 2);
+  const p = g.attributes.position;
+  let sum = 0;
+  for (let i = 0; i < p.count; i++) {
+    const d = Math.hypot(p.getX(i), p.getY(i) - 0.12, p.getZ(i)) / R;
+    assert.ok(d > 0.9 && d < 1.2, `a hair vertex ${d.toFixed(2)} skull radii out`); // (on the head, not a ball beside it)
+    assert.ok(p.getY(i) - 0.12 < R * 1.2 * Math.sin(0.3) + 1e-6); // (and none above where the hat sits)
+    sum += p.getX(i);
+  }
+  assert.ok(Math.abs(sum) < 1e-4, 'the shell is mirrored in x');
+  for (const id of Object.keys(CAST)) assert.ok(tris(headGeometry(CAST[id])) <= 3000, `${id}'s head: ${tris(headGeometry(CAST[id]))} triangles`);
 });
 
 test('the switch: Pixar by default, ?style=cartoon the recolour, ?style=default the look the game had', () => {
