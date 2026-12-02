@@ -3234,7 +3234,7 @@ function hillSignNear(z) {
 }
 
 // The FLOW SECTION sign: brown and white like the PUMP TRACK sign, by the tread where a section begins.
-export const FLOW_SIGN_IN = 4; // m of trail into the zone that it stands (the first wall begins about 10 m on)
+export const FLOW_SIGN_IN = 4; // m of trail into the zone that it stands (the first wall begins 45 to 50 m on: the S is centred in the zone)
 function flowSign(r) {
   if (r.sign === undefined) {
     r.sign = null;

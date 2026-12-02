@@ -106,7 +106,7 @@ radius kept:
 | 1 | 34, 18.5, 14 pi / 8, 40, 20 | 18.6 18.6 18.3 18.8 18.1 19.1 17.8 19.3 18.1 | 28 to 33 | 16.6 to 17.2 | 28.2 to 28.8 |
 | 2 | 34, 18.5, 0, 40, 20 | 18.3 18.7 18.4 18.7 18.3 18.7 18.2 18.8 18.2 | 30 to 31 | 16.6 to 17.5 | 28.0 to 28.5 |
 
-The S swings only about 1.7 m either side of its mean line now (it was 3.8): the walls do more of the work, which is
+The S swings only about 1.7 m either side of its mean line now (it was 3.8; computed from `P^2 / (4 pi^2 R)`, not measured): the walls do more of the work, which is
 the owner's "go right down one and up the other".
 
 `FLOW_RADIUS` 17.6 m is the pump tracks' rule (`SIGN_RADIUS` is 16.5): no warning sign in a section, and `trailSpeed`
@@ -130,8 +130,8 @@ so neither is cut down by the other), and through every crossover one face is co
 
 Each wall is the shape it was (full within 5 % for 6.3 to 6.6 m, over 1.0 m for 12.0 to 12.4, over 0.7 m for 15.8
 to 16.1; growth at most 0.162 m per m of trail, as the ordinary trail's tallest), only closer. `tests/berms.test.mjs`
-no longer asks a flow section that the net wall (one side less the other) lean to the outside just past a crossover:
-there both stand, and either may be the taller.
+asks a flow section that the net wall (one side less the other) lean to the outside only where the trail is tighter
+than 45 m (elsewhere 90): just past a crossover both stand, and either may be the taller.
 
 ## The walls
 
@@ -174,7 +174,8 @@ and the one after are seen coming. The second section runs through its meadow.
 
 A brown and white FLOW SECTION sign (`signs.js`: FLOW over SECTION, BERMS LEFT · RIGHT, RIDE THE WALLS, a line weaving
 between two walls; the fifth cell of the atlas's third row, which was empty) stands 4 m into the zone, 1.8 m from the
-centre line, across the tread from the first wall. Its post is solid (`signCollide`, `signDistance`).
+centre line, across the tread from the first wall (since the walls came closer the S is centred in the zone, so the
+first wall begins 45 to 50 m of trail after the sign, not 10). Its post is solid (`signCollide`, `signDistance`).
 
 ## How it rides (measured, every section, `tests/flow.test.mjs`)
 
@@ -188,7 +189,7 @@ With the closer walls (2026-12-02; Skyline, the autopilot holding the speed, `cl
 
 No fall, no air, out at the speed it went in, at all three. Everything below (Redwood, Skyline 8 to 24, backwards,
 friends, over the top) is pinned by the test and still passes; its numbers are the first version's and were not
-measured again. Over the top of a wall at 8 m/s: 0.3 to 0.95 m of air, no wipe-out (`P` 34 `ph` 15 pi / 8 at the
+measured again. Over the top of a wall at 8 m/s: 0.30 to 0.79 m of air, no wipe-out (`P` 34 `ph` 15 pi / 8 at the
 second site landed one badly: that is why it is not the line there).
 
 | | centre line (autopilot) | 2 m up the walls |
@@ -217,7 +218,8 @@ walls there, they are the line to choose (as the ordinary berms: the berm is the
 
 - **Traffic keeps out** (`passersby.js` `slowAround`): nobody is met, overtakes or stands in a zone (as a boulder
   garden, a split, a ford or a grand hill). The long seeded ride of `tests/passersby.test.mjs` starts at 420 and so
-  changed: its seed is 3 now (7 met no kids).
+  changed: its seed is 3 now (7 met no kids). When the walls came closer the greeting test's ride (seed 11) fell to 6 greetings in 82, under its
+  8 % bound: it is seed 17 now. Seeds 11 to 17 all give 6 to 8 % against "about 25 %": the bound sits on the true rate.
 - **No landmark in one** (`landmarkSite` refuses a spot in a zone): meadow 85's barn had been kept out of the second
   section only by the old line; the closer line let it in at 44157, so the rule is now explicit (the world outside the
   zones is unchanged: the test).

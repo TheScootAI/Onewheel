@@ -62,7 +62,7 @@ test('there is one in the first 31 km (0.6 km of trail in), and each has 8 to 10
     // linked, and overlapping (the owner: "Those 8 berms that we did need to be spaces closer. Want to be able to go right
     // down one and up the other. So they need to overlap a bit."): from one wall's apex to the next 15 to 19 m of trail (25 to
     // 28 until then), the next wall rising while this one falls, so there is no bare tread between them: both stand over
-    // 0.25 m for 3 m and more of the crossover (3.8 to 5.4 measured), and the taller of the two never drops under 0.45 m
+    // 0.25 m for 3 m and more of the crossover (4.5 to 5.4 measured), and the taller of the two never drops under 0.45 m
     for (let i = 1; i < walls.length; i++) {
       const gap = trailLength(walls[i - 1].apex, walls[i].apex);
       assert.ok(gap > 15 && gap < 19, `${name(f)}: ${gap.toFixed(1)} m of trail from the apex at ${walls[i - 1].apex} to the next`);
