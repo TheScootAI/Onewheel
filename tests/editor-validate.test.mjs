@@ -1,6 +1,7 @@
 // Pins the validator (editor/validate.js): one failing and one passing document per rule.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import {
   BERM_RAMP_MIN,
   BERM_RATE,
@@ -14,7 +15,7 @@ import {
   ZONE_END_MARGIN,
   validate,
 } from '../editor/validate.js';
-import { emptyDocument } from '../editor/schema.js';
+import { emptyDocument, parse } from '../editor/schema.js';
 import { trailDrops } from '../src/world/land.js';
 
 function makeDoc(zone, features) {
@@ -155,4 +156,11 @@ test('skills features must stand on the centre line', () => {
     { id: 'f1', kind: 'seesaw', s: 5280, length: 6 },
   ]);
   assert.equal(validate(centered).filter((i) => i.rule === 'skill-centerline').length, 0);
+});
+
+test('editor/sample-section.json parses and passes validation with zero issues', () => {
+  const text = fs.readFileSync(new URL('../editor/sample-section.json', import.meta.url), 'utf8');
+  const doc = parse(text);
+  const issues = validate(doc);
+  assert.deepEqual(issues, []);
 });
