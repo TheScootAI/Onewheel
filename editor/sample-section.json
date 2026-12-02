@@ -1,0 +1,47 @@
+{
+  "format": "trailfloat-section",
+  "version": 0,
+  "name": "Sample section",
+  "author": "",
+  "zone": {
+    "a": 5200,
+    "b": 5800
+  },
+  "features": [
+    {
+      "id": "f1",
+      "kind": "sign",
+      "s": 5246,
+      "side": "right",
+      "text": "FLOW LINE",
+      "offset": 1.8
+    },
+    {
+      "id": "f2",
+      "kind": "berm",
+      "s": 5266,
+      "side": "left",
+      "height": 1.1,
+      "length": 26
+    },
+    {
+      "id": "f3",
+      "kind": "rock",
+      "s": 5286,
+      "offset": 0,
+      "size": 0.4
+    },
+    {
+      "id": "f4",
+      "kind": "drop",
+      "s": 5625,
+      "height": 0.75
+    },
+    {
+      "id": "f5",
+      "kind": "seesaw",
+      "s": 5665,
+      "length": 6
+    }
+  ]
+}

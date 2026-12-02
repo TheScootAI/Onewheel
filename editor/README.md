@@ -1,0 +1,66 @@
+# Trail Float editor (prototype)
+
+Desktop (mouse and keyboard) trail section editor for Trail Float. Strictly additive prototype: deleting `editor/`, `tests/editor-*`, and `docs/features/editor.md` leaves the game byte for byte unchanged.
+
+## Run
+
+```bash
+npm install
+npm run dev
+```
+
+Open http://localhost:5173/editor/ in a desktop browser.
+
+## Run tests
+
+```bash
+node tools/testsum.mjs editor
+```
+
+## Controls & keys
+
+- **Orbit / pan / zoom**: left-drag to orbit (when Top-Down is off), right-drag / Ctrl-drag to pan, scroll wheel to zoom (`OrbitControls`).
+- **Features mode (`1`–`9`)**: click the trail to place the selected kind at `s` (0.5 m snap); drag markers along the trail.
+- **Curve mode (`C`)**: click on/near the trail to add a local cyan curve handle; drag the cyan diamond left/right in 3D or Top-Down to pull that local `±span` stretch sideways (`Shift+drag` moves along the trail; `[` / `]` changes reach).
+- **Height mode (`H`)**: click on the trail or the bottom elevation profile (or double-click the profile in any mode) to add a local pink height handle; drag the pink sphere **up/down right in 3D** (or in the bottom elevation profile) to raise a hill or carve a dip (`[` / `]` changes reach).
+- **Terrain Hills mode (`G`)**: click anywhere on the 72 m terrain strip (left, right, or on the trail) to drop a hill (**`Shift+click`** for a hollow); drag horizontally to position it, **`Shift+drag` up/down** for height, and **`[` / `]`** for radius.
+- **Arrow keys**: nudge selected feature along `s`, bend curve left/right, or adjust height/offset (`Shift` for larger step).
+- **`Delete` / `Backspace`**: remove selected feature or sculpt handle.
+- **`Ctrl/Cmd+Z`**: undo; **`Ctrl/Cmd+Shift+Z`** or **`Ctrl/Cmd+Y`**: redo.
+- **`T`**: toggle top-down overhead view (`+z` up, `+x` left).
+- **`F`**: frame the selected feature/handle (or the whole zone if none selected).
+- **`Ctrl/Cmd+S`**: download the section as `.json`.
+
+## File format (v0 + optional sculpting arrays)
+
+Plain JSON document (`format: "trailfloat-section"`, `version: 0`), autosaved to `localStorage` under `tf-editor-draft`:
+
+```json
+{
+  "format": "trailfloat-section",
+  "version": 0,
+  "name": "Sample section",
+  "author": "",
+  "zone": { "a": 5200, "b": 5800 },
+  "features": [
+    { "id": "f1", "kind": "sign", "s": 5246, "side": "right", "text": "FLOW LINE", "offset": 1.8 },
+    { "id": "f2", "kind": "berm", "s": 5266, "side": "left", "height": 1.1, "length": 26 },
+    { "id": "f3", "kind": "rock", "s": 5286, "offset": 0, "size": 0.4 }
+  ],
+  "curve": [
+    { "id": "c1", "s": 5271.5, "dx": 10, "span": 30 }
+  ],
+  "height": [
+    { "id": "h1", "s": 5424.5, "dy": 6, "span": 30 }
+  ],
+  "terrain": [
+    { "id": "t1", "s": 5270, "offset": 14, "dy": 8, "radius": 10 }
+  ]
+}
+```
+
+- `zone.a < zone.b` in world `z` (the trail parameter `s`).
+- `side` is `"left"` or `"right"` relative to travel in `+z` (`+x` is left, matching `src/rider/physics.js`).
+- `curve`, `height`, and `terrain` are optional arrays (omitted when unused; backwards-compatible with v0 files). Each point uses a smooth $C^1$ raised-cosine bell that is identically zero beyond `±span` (or `radius`) and outside `[zone.a, zone.b]`.
+- Kinds (`editor/schema.js` `KINDS`): `berm`, `rock`, `root`, `drop`, `kicker`, `seesaw`, `beam`, `log`, `boulder`, `ruts`, `sign`.
+- See `editor/sample-section.json` for a passing sample document, and `docs/features/editor.md` for architecture, shaper math, and validator constants.
