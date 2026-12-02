@@ -23,7 +23,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { LINES, passerScript, SHOUTS } from '../src/world/passersby.js';
-import { CONVO_TRIO, convoLines } from '../src/chatter.js';
+import { CONVO_SPEAKERS, convoLines } from '../src/chatter.js';
 
 /** Event of each line, in script order (chatter.js picks among an event's lines). */
 export const EVENTS = [
@@ -169,7 +169,7 @@ for (const [name, song] of Object.entries(SONGS)) {
 // everything else in their script (event 'convo', item i being their i-th turn), so the words are written once,
 // there. One more eleven_v4 take each (rootbeer.5, howlau.3, gent.3). Their sprites were NOT rebuilt from the
 // takes: the lines were appended to the mp3 (node tools/voice_add.mjs append: docs/voices.md says why).
-for (const name of CONVO_TRIO) {
+for (const name of CONVO_SPEAKERS) {
   const more = convoLines(name);
   SCRIPTS[name].events = [...(SCRIPTS[name].events ?? EVENTS), ...more.map(() => 'convo')];
   SCRIPTS[name].lines.push(...more);

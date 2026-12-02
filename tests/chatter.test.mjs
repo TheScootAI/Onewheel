@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { Chatter, CONVO, CONVOS, CONVO_TRIO, EVENTS, HEAR_DIST, NONVERBAL, PASSER_VOICE, SIGNATURE_EVENTS, STRANGER_VOICE, convoLines, rideVoices } from '../src/chatter.js';
+import { Chatter, CONVO, CONVOS, CONVO_CAST, CONVO_SPEAKERS, CONVO_TRIO, EVENTS, HEAR_DIST, NONVERBAL, PASSER_VOICE, SIGNATURE_EVENTS, STRANGER_VOICE, convoLines, rideVoices } from '../src/chatter.js';
 import { LINES, passerScript, SHOUTS } from '../src/world/passersby.js';
 import { Sound } from '../src/audio.js';
 
@@ -815,11 +815,14 @@ test('the rut song gives way: it waits for another speaker, a fall drops it, a f
 
 // --- conversations (chatter.js CONVOS). The owner: "Record some conversations between the riders.  Do a trial with
 // just Rootbeer, Howlau and Gent.  Rootbeer and Howlau are brother in laws.  Rootbeer married his sister.  Gent is
-// visiting from England and they are showing him these trails."
-/** The three with every event and every conversation line (each `d` seconds long), and the other characters without. */
+// visiting from England and they are showing him these trails." Then: "Ok the conversations are great.  Can you make
+// a bunch more between the different characters.  I don't have any other backgrounds or relationships for the rest so
+// it is all up to your imagination.": a conversation may play when everyone in its cast is on the ride.
+const NINE = ['michelle', 'trooper', 'gent', 'rootbeer', 'bolt', 'ranger', 'pixie', 'howlau', 'mannequin'];
+/** Every rider with every event and every conversation line (each `d` seconds long). */
 function convoBank(d = 2) {
   const b = bank();
-  for (const c of CONVO_TRIO) {
+  for (const c of NINE) {
     b[c] = {};
     for (const e of EVENTS) b[c][e] = [0, 1, 2].map((v) => ({ t: v * 2, d: NONVERBAL.has(e) ? 0.4 : 1.2, text: `${c} ${e} ${v}` }));
     b[c].convo = convoLines(c).map((text, i) => ({ t: 100 + i * 5, d, text }));
@@ -838,20 +841,41 @@ function convosOf(said) {
   return out;
 }
 const WHOLE = Math.max(...CONVOS.map((t) => t.length)) * (2 + CONVO.gap) + 1; // s the longest one takes with 2 s lines
+/** The conversations these riders can have: every speaker of the cast among them. */
+const castable = (...riders) => CONVOS.map((_, i) => i).filter((i) => CONVO_CAST[i].every((c) => riders.includes(c)));
+const TRIO_IDS = castable(...CONVO_TRIO);
+const sorted = (a) => [...a].sort((x, y) => x - y);
 
-test("the conversation table: three to six turns each, only the three, nobody twice running, and each one's lines in order", () => {
-  assert.ok(CONVOS.length >= 8 && CONVOS.length <= 12, `${CONVOS.length} conversations`);
+test("the conversation table: three to six turns each, two or three speakers, nobody twice running; every pair of the nine has one", () => {
+  assert.ok(CONVOS.length >= 50, `${CONVOS.length} conversations`);
   for (const [i, turns] of CONVOS.entries()) {
     assert.ok(turns.length >= 3 && turns.length <= 6, `conversation ${i}: ${turns.length} turns`);
-    assert.ok(new Set(turns.map(([who]) => who)).size >= 2, `conversation ${i} is an exchange`);
+    assert.ok(CONVO_CAST[i].length === 2 || CONVO_CAST[i].length === 3, `conversation ${i}: the ride is three at most`);
+    assert.deepEqual(sorted(CONVO_CAST[i].map((c) => NINE.indexOf(c))), sorted([...new Set(turns.map(([who]) => NINE.indexOf(who)))]));
     turns.forEach(([who, text], k) => {
-      assert.ok(CONVO_TRIO.includes(who), who);
+      assert.ok(NINE.includes(who), who);
       assert.ok(text.length > 5 && text.length < 70, text);
       if (k) assert.notEqual(who, turns[k - 1][0], `conversation ${i}: ${who} speaks twice running`);
     });
   }
-  assert.equal(CONVO_TRIO.reduce((n, c) => n + convoLines(c).length, 0), CONVOS.flat().length);
+  assert.deepEqual([...CONVO_SPEAKERS].sort(), [...NINE].sort(), 'all nine talk');
+  assert.equal(NINE.reduce((n, c) => n + convoLines(c).length, 0), CONVOS.flat().length);
   assert.ok(!EVENTS.includes('convo'), 'not an event every character must have');
+  // the first ten are the trial's (Rootbeer, HowLau, Gent) and keep their numbers: ?convo=N, and each speaker's recorded
+  // line i is their i-th turn through the table, so a new conversation only ever goes at the end
+  assert.deepEqual(TRIO_IDS.slice(0, 10), [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
+  for (let i = 0; i < 10; i++) assert.equal(CONVO_CAST[i].length, 3, `conversation ${i + 1} is the three of them`);
+  assert.deepEqual(CONVOS[0][0], ['gent', 'I say, how do you two know each other?']);
+  assert.deepEqual(CONVOS[9].at(-1), ['gent', 'I shall write to everyone in England. They will be furious.']);
+  assert.deepEqual(CONVOS[10][0], ['howlau', 'You were humming again, my man.'], 'conversation 11');
+  // every pair of the nine has a conversation of exactly those two, and everybody is in eight or more
+  for (const a of NINE) {
+    for (const b of NINE) if (a < b) assert.ok(CONVO_CAST.some((c) => c.length === 2 && c.includes(a) && c.includes(b)), `${a} and ${b}`);
+    const n = CONVO_CAST.filter((c) => c.includes(a)).length;
+    assert.ok(n >= 8, `${a} is in ${n}`);
+  }
+  // the sister is never named, and nobody says a line long enough to need two breaths
+  for (const [, text] of CONVOS.flat()) assert.ok(text.split(/\s+/).length <= 13, text);
 });
 
 test('a conversation: rare, its turns in order, one speaker at a time, each from its own speaker, the player included', () => {
@@ -876,7 +900,7 @@ test('a conversation: rare, its turns in order, one speaker at a time, each from
         assert.ok(gap >= CONVO.gap - 1e-6 && gap < CONVO.gap + 0.05, `turn ${k} ${gap} s after the last one ended`);
       }
     });
-    assert.ok(c.turns.some((l) => l.who === 'player'), "the player's own character speaks its turns (the exception)");
+    if (CONVO_CAST[c.id].includes('rootbeer')) assert.ok(c.turns.some((l) => l.who === 'player'), "the player's own character speaks its turns (the exception)");
     if (n) {
       const wait = c.turns[0].at - cs[n - 1].turns.at(-1).at;
       assert.ok(wait >= CONVO.again[0] && wait <= CONVO.again[1] + 0.1, `the next one ${wait} s later`);
@@ -884,25 +908,70 @@ test('a conversation: rare, its turns in order, one speaker at a time, each from
   }
 });
 
-test('only when the ride is Rootbeer, HowLau and Gent, in any seats; never solo or with anyone else', () => {
+test('the three in any seats; a conversation plays only when everyone in its cast is on the ride; solo never', () => {
   const b = convoBank();
   const seats = [['rootbeer', 'howlau', 'gent'], ['rootbeer', 'gent', 'howlau'], ['howlau', 'rootbeer', 'gent'], ['howlau', 'gent', 'rootbeer'], ['gent', 'rootbeer', 'howlau'], ['gent', 'howlau', 'rootbeer']];
   for (const [player, f0, f1] of seats) {
     const cs = convosOf(run(new Chatter(b, 5), 100 + WHOLE, trio({ player, friends: [f0, f1] })));
     assert.equal(cs.length, 1, `${player} with ${f0} and ${f1}`);
+    assert.ok(TRIO_IDS.includes(cs[0].id));
     assert.equal(cs[0].turns.length, CONVOS[cs[0].id].length);
     for (const l of cs[0].turns) assert.equal(l.who, l.character === player ? 'player' : [f0, f1].indexOf(l.character));
   }
-  const never = [['rootbeer', '', ''], ['rootbeer', 'howlau', ''], ['rootbeer', '', 'gent'], ['michelle', 'howlau', 'gent'], ['rootbeer', 'howlau', 'michelle'], ['rootbeer', 'trooper', 'gent'], ['michelle', 'trooper', 'mannequin']];
-  for (const [player, f0, f1] of never) {
-    const said = run(new Chatter(b, 5), 700, trio({ player, friends: [f0, f1], dist: [f0 ? 6 : Infinity, f1 ? 9 : Infinity] }));
-    assert.equal(turnsOf(said).length, 0, `${player} with ${f0 || 'nobody'} and ${f1 || 'nobody'}`);
+  // solo: never
+  for (const player of ['rootbeer', 'michelle', 'bolt']) {
+    const said = run(new Chatter(b, 5), 700, trio({ player, friends: ['', ''], dist: [Infinity, Infinity] }));
+    assert.equal(turnsOf(said).length, 0, `${player} alone`);
+  }
+  // any three riders: only conversations whose whole cast is among them, each said from where its speaker is
+  for (const [player, f0, f1] of [['michelle', 'howlau', 'gent'], ['rootbeer', 'howlau', 'michelle'], ['trooper', 'pixie', 'mannequin'], ['pixie', 'ranger', 'mannequin'], ['bolt', 'trooper', 'pixie']]) {
+    const can = castable(player, f0, f1);
+    assert.ok(can.length >= 3 && can.length <= 4, `${player}, ${f0}, ${f1}: ${can.length} conversations`);
+    const cs = convosOf(run(new Chatter(b, 5), 300 * (can.length + 1), trio({ player, friends: [f0, f1] })));
+    assert.ok(cs.length >= can.length, `${cs.length} played`);
+    assert.deepEqual(sorted(cs.slice(0, can.length).map((c) => c.id)), can, 'each of theirs once before any again');
+    for (const c of cs) {
+      assert.deepEqual(c.turns.map((l) => [l.character, l.text]), CONVOS[c.id]);
+      for (const l of c.turns) assert.equal(l.who, l.character === player ? 'player' : [f0, f1].indexOf(l.character));
+    }
+    // one of them is between the two friends: the player only listens
+    assert.ok(cs.some((c) => c.turns.every((l) => l.who !== 'player')), 'friend to friend');
   }
 });
 
-test('a conversation waits until they are together and up, and needs every line (a missing one: silence, never a throw)', () => {
+test('a two-person cast: the player and one friend have their one conversation once, never twice running', () => {
   const b = convoBank();
-  for (const over of [{ dist: [6, HEAR_DIST + 5] }, { dist: [CONVO.near + 2, 6] }, { down: [true, false] }, { crashed: true }, { ponder: [false, true] }]) {
+  for (const [player, f0, f1] of [['michelle', 'bolt', ''], ['trooper', '', 'rootbeer'], ['gent', 'pixie', '']]) {
+    const friend = f0 || f1;
+    const can = castable(player, friend);
+    assert.equal(can.length, 1, `${player} and ${friend} have one`);
+    const cs = convosOf(run(new Chatter(b, 5), 1500, trio({ player, friends: [f0, f1], dist: [f0 ? 6 : Infinity, f1 ? 9 : Infinity] })));
+    assert.equal(cs.length, 1, 'once: with nothing else to say in between it is not said again');
+    assert.equal(cs[0].id, can[0]);
+    assert.deepEqual(cs[0].turns.map((l) => [l.character, l.text]), CONVOS[can[0]]);
+    assert.ok(cs[0].turns[0].at >= CONVO.first[0] && cs[0].turns[0].at <= CONVO.first[1] + 0.1);
+    for (const l of cs[0].turns) assert.equal(l.who, l.character === player ? 'player' : f0 ? 0 : 1);
+  }
+  // the same two with a third rider who has nothing to do with it: he rides along, the others still talk
+  const ch = new Chatter(b, 5);
+  const cs = convosOf(run(ch, 100 + WHOLE, trio({ player: 'michelle', friends: ['bolt', 'gent'], dist: [6, HEAR_DIST + 30] })));
+  assert.equal(cs.length, 1);
+  assert.deepEqual(sorted(CONVO_CAST[cs[0].id].map((c) => NINE.indexOf(c))), sorted([NINE.indexOf('michelle'), NINE.indexOf('bolt')]), 'Gent, far behind, is not needed');
+  // and what was played outlives a change of friends: the new friend's conversations are the ones left
+  const c2 = new Chatter(b, 5);
+  const first = convosOf(run(c2, 100 + WHOLE, trio({ player: 'michelle', friends: ['bolt', ''], dist: [6, Infinity] })));
+  c2.event({ type: 'start' });
+  const next = convosOf(run(c2, 100 + WHOLE, trio({ player: 'michelle', friends: ['bolt', 'pixie'] })));
+  assert.equal(first.length, 1);
+  assert.equal(next.length, 1);
+  assert.notEqual(next[0].id, first[0].id);
+  assert.ok(CONVO_CAST[next[0].id].includes('pixie'), 'one with the newcomer');
+});
+
+test("a conversation waits until its cast is together and up, and needs every one of its lines (a missing one: that conversation never, no throw)", () => {
+  const b = convoBank();
+  const far = HEAR_DIST + 5;
+  for (const over of [{ dist: [far, far] }, { dist: [CONVO.near + 2, CONVO.near + 2] }, { down: [true, true] }, { crashed: true }, { ponder: [true, true] }]) {
     const ch = new Chatter(b, 9);
     const said = run(ch, 200, trio(over));
     assert.equal(turnsOf(said).length, 0, JSON.stringify(over));
@@ -910,16 +979,25 @@ test('a conversation waits until they are together and up, and needs every line 
     const later = run(ch, 3, trio());
     assert.equal(turnsOf(later)[0]?.turn, 0, `after ${JSON.stringify(over)}`);
   }
+  // one friend away, down or at a drop: only a conversation he is not in
+  for (const over of [{ dist: [6, far] }, { down: [false, true] }, { ponder: [false, true] }]) {
+    for (let seed = 1; seed < 8; seed++) {
+      const cs = convosOf(run(new Chatter(b, seed), 100 + WHOLE, trio(over)));
+      assert.equal(cs.length, 1, JSON.stringify(over));
+      assert.ok(!CONVO_CAST[cs[0].id].includes('gent'), `${JSON.stringify(over)}: conversation ${cs[0].id} without Gent`);
+      assert.equal(cs[0].turns.length, CONVOS[cs[0].id].length);
+    }
+  }
   // distance only decides the start: once it runs it is said to the end, however far a friend drifts
   const ch = new Chatter(b, 9);
   const said = [];
   while (!said.length) run(ch, DT, trio(), said);
-  run(ch, WHOLE, trio({ dist: [60, 6] }), said);
+  run(ch, WHOLE, trio({ dist: [60, 60] }), said);
   const whole = convosOf(said)[0];
-  assert.equal(whole.turns.length, CONVOS[whole.id].length, 'every turn, with a friend 60 m away');
+  assert.equal(whole.turns.length, CONVOS[whole.id].length, 'every turn, with the friends 60 m away');
   assert.equal(ch.songCut, false);
-  // ... but a friend who goes down (without the fall being reported) or pulls up at a drop ends it after the turn being said
-  for (const over of [{ down: [false, true] }, { ponder: [true, false] }]) {
+  // ... but a friend in it who goes down (without the fall being reported) or pulls up at a drop ends it after the turn being said
+  for (const over of [{ down: [true, true] }, { ponder: [true, true] }]) {
     const c2 = new Chatter(b, 9);
     const s2 = [];
     while (!s2.length) run(c2, DT, trio(), s2);
@@ -927,12 +1005,19 @@ test('a conversation waits until they are together and up, and needs every line 
     assert.equal(turnsOf(s2).length, 1, JSON.stringify(over));
     assert.equal(c2.songCut, false, 'nothing is cut: the line being said ends');
   }
+  // lines missing: the conversations that need them are never started, the others are
   const short = convoBank();
-  short.gent.convo = short.gent.convo.slice(0, -1);
-  assert.equal(turnsOf(run(new Chatter(short, 9), 400, trio())).length, 0, 'a line short: none');
-  const none = convoBank();
-  delete none.howlau.convo;
-  assert.equal(turnsOf(run(new Chatter(none, 9), 400, trio())).length, 0, 'no lines: none');
+  delete short.howlau.convo;
+  const cs = convosOf(run(new Chatter(short, 9), 3000, trio()));
+  assert.equal(cs.length, 1);
+  for (const c of cs) assert.deepEqual(sorted(CONVO_CAST[c.id].map((x) => NINE.indexOf(x))), sorted([NINE.indexOf('rootbeer'), NINE.indexOf('gent')]), 'only Rootbeer and Gent');
+  const old = convoBank();
+  for (const c of NINE) old[c].convo = CONVO_TRIO.includes(c) ? old[c].convo.slice(0, { rootbeer: 14, howlau: 11, gent: 20 }[c]) : undefined;
+  const olds = convosOf(run(new Chatter(old, 9), 3000, trio()));
+  assert.ok(olds.length >= 8 && olds.every((c) => c.id < 10), 'a bank from before the second batch still plays the first ten');
+  const wrong = convoBank();
+  for (const c of NINE) wrong[c].convo = wrong[c].convo.map((l) => ({ ...l, text: l.text + '!' }));
+  assert.equal(turnsOf(run(new Chatter(wrong, 9), 400, trio())).length, 0, 'other words in the bank than in the table: none');
   assert.equal(turnsOf(run(new Chatter({}, 9), 400, trio())).length, 0);
 });
 
@@ -1021,7 +1106,8 @@ test('while a conversation runs the chat keeps out of it; the menu or a pause en
 });
 
 test('every conversation once before any again, never the same twice running; the same seed, the same ride', () => {
-  const N = CONVOS.length;
+  const N = TRIO_IDS.length; // (the three's own ten, and one for each two of them)
+  assert.equal(N, 13);
   const order = (seed, salt) => {
     const ch = new Chatter(convoBank(1), seed);
     if (salt != null) ch.setConvo(null, salt);
@@ -1035,8 +1121,8 @@ test('every conversation once before any again, never the same twice running; th
   const a = order(8);
   assert.ok(a.length >= 2 * N, `${a.length} conversations`);
   const ids = a.map((c) => c.id);
-  assert.deepEqual([...ids.slice(0, N)].sort((x, y) => x - y), CONVOS.map((_, i) => i), 'the first round is all of them');
-  assert.deepEqual([...ids.slice(N, 2 * N)].sort((x, y) => x - y), CONVOS.map((_, i) => i), 'and the second');
+  assert.deepEqual(sorted(ids.slice(0, N)), TRIO_IDS, 'the first round is all of theirs');
+  assert.deepEqual(sorted(ids.slice(N, 2 * N)), TRIO_IDS, 'and the second');
   for (let i = 1; i < ids.length; i++) assert.notEqual(ids[i], ids[i - 1], `conversation ${ids[i]} twice running`);
   for (const c of a) assert.equal(c.turns.length, CONVOS[c.id].length);
   const again = order(8);
@@ -1071,10 +1157,24 @@ test('?convo=0 turns conversations off, ?convo=3 plays the third about 5 s into 
   assert.equal(cs[0].turns.length, CONVOS[2].length);
   assert.ok(cs.length >= 4 && cs.slice(1).every((c) => c.id !== 2), 'then the usual cycle, without that one');
   assert.ok(cs[1].turns[0].at - cs[0].turns.at(-1).at >= CONVO.again[0]);
-  // the trio gate holds even when forced, and anything else is "on"
+  // the cast gate holds even when forced: with someone of its cast missing it is forgotten, and the usual cycle runs
   const other = new Chatter(convoBank(), 3);
   other.setConvo('3');
-  assert.equal(turnsOf(run(other, 60, trio({ player: 'michelle' }))).length, 0);
+  const others = run(other, 60, trio({ player: 'michelle' }));
+  assert.equal(turnsOf(others).length, 0);
+  run(other, 400, trio({ player: 'michelle' }), others);
+  const oc = convosOf(others);
+  assert.ok(oc.length >= 1 && oc[0].turns[0].at >= CONVO.first[0] && oc.every((c) => castable('michelle', 'howlau', 'gent').includes(c.id)));
+  // a new one by its number, for the riders it is between (it waits for their lines: sprites decode after the Ride tap)
+  const n = CONVO_CAST.findIndex((c) => c.length === 2 && c.includes('pixie') && c.includes('ranger'));
+  const late = {};
+  const pr = new Chatter(late, 3);
+  pr.setConvo(String(n + 1));
+  const prs = run(pr, 12, trio({ player: 'pixie', friends: ['ranger', 'mannequin'] }));
+  assert.equal(turnsOf(prs).length, 0, 'not before the lines are there');
+  Object.assign(late, convoBank());
+  run(pr, 30, trio({ player: 'pixie', friends: ['ranger', 'mannequin'] }), prs);
+  assert.deepEqual(convosOf(prs)[0].turns.map((l) => [l.character, l.text]), CONVOS[n]);
   for (const mode of [null, '', 'abc', '99', '1.5x']) {
     const ch = new Chatter(convoBank(), 3);
     ch.setConvo(mode);
@@ -1086,7 +1186,7 @@ test('?convo=0 turns conversations off, ?convo=3 plays the third about 5 s into 
 test('the conversations are recorded: every turn is in voices.json, word for word, after every older line of its speaker', async () => {
   const voices = JSON.parse(readFileSync(new URL('../public/assets/voices/voices.json', import.meta.url), 'utf8'));
   const { SCRIPTS } = await import('../tools/voices.mjs');
-  for (const c of CONVO_TRIO) {
+  for (const c of NINE) {
     const want = convoLines(c);
     const list = voices[c].lines.convo;
     assert.equal(list.length, want.length, `${c}: ${want.length} lines`);
@@ -1094,7 +1194,7 @@ test('the conversations are recorded: every turn is in voices.json, word for wor
     const end = Math.max(...older.map((l) => l.t + l.d));
     list.forEach((l, i) => {
       assert.equal(l.text, want[i], `${c} line ${i}`);
-      assert.ok(l.d > 1 && l.d < 4.5, `${c} line ${i}: ${l.d} s`);
+      assert.ok(l.d > 0.6 && l.d < 4.5, `${c} line ${i}: ${l.d} s`);
       assert.ok(l.t >= (i ? list[i - 1].t + list[i - 1].d + 0.1 : end), `${c} line ${i} at ${l.t}`);
     });
     // the script the take was read from ends with them (tools/voices.mjs takes them from CONVOS)
@@ -1102,13 +1202,16 @@ test('the conversations are recorded: every turn is in voices.json, word for wor
     assert.deepEqual(SCRIPTS[c].events.slice(-want.length), want.map(() => 'convo'));
     assert.equal(SCRIPTS[c].events.length, SCRIPTS[c].lines.length);
   }
-  for (const [id, v] of Object.entries(voices)) if (!CONVO_TRIO.includes(id)) assert.ok(!v.lines.convo, `${id} has no conversation lines`);
-  // and with the real lines as the bank, a whole conversation plays
+  for (const [id, v] of Object.entries(voices)) if (!NINE.includes(id)) assert.ok(!v.lines.convo, `${id} has no conversation lines`);
+  // and with the real lines as the bank, every conversation plays whole for its cast, by its number
   const lines = Object.fromEntries(Object.entries(voices).map(([id, v]) => [id, v.lines]));
-  const ch = new Chatter(lines, 2);
-  ch.setConvo('1');
-  const cs = convosOf(run(ch, 40, trio({ player: 'gent', friends: ['rootbeer', 'howlau'] })));
-  assert.deepEqual(cs[0].turns.map((l) => [l.character, l.text]), CONVOS[0]);
-  const long = cs[0].turns.at(-1).at + cs[0].turns.at(-1).d - cs[0].turns[0].at;
-  assert.ok(long > 6 && long < 25, `conversation 1 takes ${long} s`);
+  for (const [i, script] of CONVOS.entries()) {
+    const ch = new Chatter(lines, 2);
+    ch.setConvo(String(i + 1));
+    const [player, f0, f1 = ''] = [...CONVO_CAST[i]].reverse();
+    const cs = convosOf(run(ch, 40, trio({ player, friends: [f0, f1], dist: [6, f1 ? 9 : Infinity] })));
+    assert.deepEqual(cs[0].turns.map((l) => [l.character, l.text]), script, `conversation ${i + 1}`);
+    const long = cs[0].turns.at(-1).at + cs[0].turns.at(-1).d - cs[0].turns[0].at;
+    assert.ok(long > 4 && long < 25, `conversation ${i + 1} takes ${long} s`);
+  }
 });
