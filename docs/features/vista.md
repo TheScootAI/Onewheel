@@ -216,26 +216,30 @@ framing pines.
   29 points of the trail 150 to 1400 m ahead in sight, in 6 and 4 runs, the farthest 1270 and 1392 m off.
   (Mountain 62, the third, scored 29 of 53 in the scan.)
 - **The record** (`rollAt(k)`, `trailRollVistas`): `{ kind: 'longview', k, s (the lookout), a / b (s - 40
-  to s + 1150), foot (s + 250), side, top, level, lx / lz }`, from the place record only.
+  to s + `ROLL_AFTER` 1450), foot (s + 250), side, top, level, lx / lz }`, from the place record only.
 - **The open land** (`vistaOpen`, which multiplies the first kind's and this one's, so `land.js`
-  `treeDensity` and `hillBare` are unchanged): no forest from `a` to `b`, `ROLL_FACE` 300 m either side of
-  the line the trail swings about down the face and `ROLL_WIDE` 300 m beyond it (the code allows the two to
-  differ: at 150 down the face a sight line to the lower legs passed through trees, and at 200 the chase
-  camera on a leg, which runs across the slope, looked straight at a forest wall 100 m past the hairpin),
-  edges wandering 25 m, the forest back over 60 m; fading in over 30 m of z and out over 80. Why so wide: trees are drawn out to 340 m on High
-  (`treeRange`); with 300 m either side, from the way down no edge of the drawn forest is in the picture
-  ahead (the frame's half angle is about 50 degrees: forest 300 m to the side is 390 m off). Each corridor
+  `treeDensity` and `hillBare` are unchanged): no forest from `a` to `b`, `ROLL_FACE` 540 m either side of
+  the line the trail swings about down the face and `ROLL_WIDE` 540 m beyond it (the code allows the two to
+  differ), edges wandering 25 m, the forest back over 60 m; fading in over 30 m of z and out over 80. Why so
+  wide: trees are drawn out to 340 m on High (`treeRange`, 400 on Ultra), and in thin haze a tree coming into
+  that range pops in where everyone sees it, and the forest beyond the drawn trees shows as bare land. So
+  wherever the haze is thinned, no tree stands within 400 m ahead or to either side of the trail (tested,
+  every 10 m, every 15 degrees): from anywhere on the zigzag (95 m either side of the line) the forest is
+  beyond the drawn range. Narrower corridors were tried: at 150 down the face a sight line to the lower legs
+  passed through trees; at 200 and 300 the chase camera on a leg (the legs run across the slope) looked at a
+  strip of forest 100 to 250 m past the hairpin with bare painted land behind it. Each corridor
   holds its mountain and TV tower, the pump track and circuit, the stream (and ford) and the small lake
   after it; no burn, no brush run (tested).
 - **Far ground** (`terrain.js`): while the camera is in a long view (`rollFar(z)`: from 260 m of z before the
-  lookout, whole from 60 m before it to 20 m past `b`, gone 220 m past it) the ground is drawn out to
+  lookout, whole from 60 m before it to 380 m before `b`, gone 180 m before `b`) the ground is drawn out to
   `FAR_VIEW` 1500 m instead of 520, grown and shrunk with the camera so the terrain builds the new tiles a
   few at a time (one a frame). The root tiles are now 512 m: one splits into the old 256 m roots within
   `SPLIT[512]` 640 m, so outside a long view the tile set is exactly what it was, and past 640 m a long view
   draws 512 m tiles with 16 m vertices (a quarter of the draw calls 256 m roots would take). Water
-  (`water.js`) is built out as far (`far` 1500), so the lake a kilometre off is no dry hole; its cells are
-  built two wet ones a frame and up to 64 found dry (it was two of either: thousands of dry far cells would
-  have taken a minute).
+  (`water.js`) is built as far ahead and behind (`far` 1500, along z only: across, a stream's far cells were
+  200 draw calls for sub-pixel water), so the lake a kilometre off is no dry hole; in a long view its cells
+  are built two wet ones a frame and up to 64 in all (thousands of dry far cells at two a frame would have
+  taken a minute); elsewhere two a frame as ever.
 - **Far meadow and far tread** (`terrain.js`, uniform `uFar` from `env.js` `shared.uFar`: `rollView` at the
   camera, eased like the haze): past 300 to 450 m from the camera all ground is drawn as the corridor's
   meadow (`owLong`: grass layer, even sward, no canopy dapple), so beyond the drawn trees there is green
@@ -245,17 +249,20 @@ framing pines.
   The folds: off the tread the slope's lean to the sun (`dot(normal, sun) - sun.y`, clamped to 0.15) is
   shaded 2.2 times harder, so far hills read as hills. None of this applies when `uFar` is 0: the first
   kind and everywhere else are unchanged.
-- **The haze** (`env.js` `ROLL_LIFT` 0.85, `rollView`: from 70 m before the lookout to `b`, inside the
-  corridor): on High 0.0062 becomes 0.00093: 27% at 600 m, 58% at 1000 m, 86% at the end of the ground
+- **The haze** (`env.js` `ROLL_LIFT` 0.85, `rollView`: from 40 m before the lookout, whole from it, to
+  `ROLL_HAZE_END` 520 to 400 m before `b`, inside the corridor: the forest beyond `b` comes into Ultra's
+  400 m tree range only once the haze is back): on High 0.0062 becomes 0.00093: 27% at 600 m, 58% at 1000 m, 86% at the end of the ground
   (1500 m). The ground reaches its far view before the haze thins and shrinks back only once the haze is
   back (tested: wherever `rollView` is over 0.05, `rollFar` is over 0.99).
 
 ## What it changes, and what it does not
 
-- **Nothing in the world moves**: every list `tools/where.mjs` knows (31) and the ground along the trail and
+- **Nothing in the world moves** (but the animals: who lives where follows `treeDensity`, so the open land
+  has deer and rabbits instead of squirrels, and two more bears in z 0 to 25500, 21 instead of 19, both on the
+  second long view's open land: `tests/fauna.test.mjs`'s bound went from 0.6 to 0.65 a km): every list `tools/where.mjs` knows (31) and the ground along the trail and
   20 m and 45 m off it every 7.3 m, z 0 to 31200 on both courses, before and after: byte for byte the same.
-  The test re-checks it with vistas on and off (now also 1.3 km of each long view's ground, 45 m and 160 m
-  off). Pictures only: forest, ground cover, animals' habitats (they read `treeDensity`), haze, far ground.
+  The test re-checks it with vistas on and off (lists now to z 25000, past the second long view, and 1.6 km of
+  each long view's ground, 45 m and 160 m off). Pictures only: forest, ground cover, animals' habitats (they read `treeDensity`), haze, far ground.
 - **Cost** (`tools/gpucost.cjs`, day, two friends, 3 s of autopilot at 7 m/s from that z; before / after;
   frags are shaded fragments per screen pixel, ms SwiftShader's, a relative measure only):
 
