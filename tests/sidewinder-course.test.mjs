@@ -42,7 +42,7 @@ test('the course cannot change once the world has been sampled, and an unknown o
   assert.equal(getCourse(), 'sidewinder');
 });
 
-test('the course pick (course.js): ?course= or the saved one, anything else the endless trail', async () => {
+test('the course pick (course.js): always the endless trail, only a developer\'s ?course= forces the Sidewinder; an old saved pick is ignored', async () => {
   const { pickCourse } = await import('../src/course.js');
   const store = new Map();
   const saved = globalThis.localStorage;
@@ -53,9 +53,7 @@ test('the course pick (course.js): ?course= or the saved one, anything else the 
     assert.equal(pick(''), 'endless');
     // (an inherited key of the names object is no course: `in` took these)
     for (const bad of ['constructor', 'toString', '__proto__', 'hasOwnProperty', 'nope']) assert.equal(pick('course=' + bad), 'endless', bad);
-    store.set('tf-course', 'sidewinder');
-    assert.equal(pick(''), 'sidewinder');
-    store.set('tf-course', 'constructor');
+    store.set('tf-course', 'sidewinder'); // (the menu pick is gone: an old save does nothing)
     assert.equal(pick(''), 'endless');
   } finally {
     globalThis.localStorage = saved;

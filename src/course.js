@@ -2,28 +2,11 @@
 // endless trail then carries on from (world/land.js "Sidewinder"). The world is laid out from
 // this at boot (land.js setCourse, before anything samples it), so a change reloads the page,
 // like a detail preset. No three.js, no DOM beyond localStorage.
-export const COURSE_KEY = 'tf-course';
 export const COURSE_NAMES = { endless: 'Endless trail', sidewinder: 'Sidewinder (Downhill)' };
 
-/** ?course=sidewinder forces it; otherwise the last pick, otherwise the endless trail. */
+/** Always the endless trail (the owner: "Remove the option for endless ride and sidewinder.  It is always endless trail"): no menu pick, an old saved `tf-course` is ignored. Only a developer's ?course=sidewinder still forces the downhill start. */
 export function pickCourse(params) {
-  let name = params.get('course');
-  if (!name) {
-    try {
-      name = localStorage.getItem(COURSE_KEY);
-    } catch {
-      /* storage may be unavailable */
-    }
-  }
+  const name = params.get('course');
   return name && Object.hasOwn(COURSE_NAMES, name) ? name : 'endless'; // (own keys only: `in` takes ?course=constructor)
 }
 
-/** Remember the pick. Returns false if it could not be stored (the caller then puts it in the URL). */
-export function saveCourse(name) {
-  try {
-    localStorage.setItem(COURSE_KEY, name);
-    return localStorage.getItem(COURSE_KEY) === name;
-  } catch {
-    return false;
-  }
-}

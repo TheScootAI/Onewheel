@@ -208,7 +208,7 @@ src/
   audio.js           all sound: synthesised mix, grit, planks, warnings, animals, passers-by; voice sprites
   post.js            light shafts, bloom, grade (MSAA scene target only)
   chatter.js         who says what: friends' comments and everyone's noises (no three.js; tested)
-  course.js          which ride: the endless trail, or the Sidewinder downhill first (tf-course; land.js setCourse)
+  course.js          which ride: always the endless trail (dev ?course=sidewinder; land.js setCourse)
   timeofday.js       day or sunset: light presets and the remembered pick (tf-time) (no three.js; tested)
   boardstyle.js      the Workshop's colour choices: palette, defaults, saved JSON (no three.js; tested)
   workshop.js        the Workshop screen: its own scene and the colour panel
@@ -218,7 +218,7 @@ src/
   util.js            math, seeded noise, CellCache, deepestOverlap (no three.js)
   world/
     land.js          THE world: trail curve, height field, biomes, places, every feature. Pure functions.
-    sidewinder.js    the Sierra Sidewinder's elevation profile (from its GPX) and its zone's numbers (no imports; land.js builds the ground)
+    sidewinder.js    the Sierra Sidewinder's profile (from its GPX) and its zone's numbers (no imports)
     env.js           sun, sky (with three far ranges of hills), fog, shadow rig, global shader-chunk patches, shared GLSL
     terrain.js       quadtree ground tiles + 4-layer scanned ground material (terrainVariant for the ruts)
     trees.js         tree prototypes (ez-tree) + shared foliage GLSL
@@ -231,13 +231,13 @@ src/
     greatlake.js     draws a great lake (one sheet of water)
     ruts.js          ruts: a fine strip over the tread from surfaceHeight
     signs.js         trail signs (canvas atlas)
-    brushplan.js     brush runs: where, how deep in a wheel is (no three.js; tested)
+    brushplan.js     brush runs: where, how deep (no three.js; tested)
     bermjumps.js     berm jumps: where, what shape (no three.js; tested)
     burnplan.js      burnt forest: where, how burnt (no three.js; tested)
     vistaplan.js     vistas, long views: where, how open, haze (no three.js; tested)
-    slowplan.js      slow areas: boulder gardens, trail splits, fords: where, shape, lanes (no three.js; tested)
+    slowplan.js      boulder gardens, trail splits, fords: where, shape, lanes (no three.js; tested)
     skillplan.js     skills features and a split's beams: where, shape (no three.js; tested)
-    skills.js        draws them: timber boxes and logs, a seesaw's plank tipped by skillplan's own function
+    skills.js        draws them: timber boxes and logs, a seesaw's plank
     landmarks.js     the landmarks' models (baked, own far fog)
     fauna.js         wildlife logic (no three.js; tested)
     critters.js      the animals' models and poses
@@ -276,9 +276,9 @@ tools/
   shotset.cjs                 many screenshots with one Vite + browser of its own
   soundlevel.cjs              loudness and peaks of the mix
   cullcheck.cjs               culled instance buffers vs screen
-  gpucost.cjs cpuframe.cjs imgdiff.mjs  GPU, CPU, screenshot diffs (graphics-pass.md)
+  gpucost.cjs cpuframe.cjs imgdiff.mjs  GPU, CPU, image diffs (graphics-pass.md)
   ship.mjs                    test, build and list what to publish (publish skill)
-  merge_branch.mjs            merge a helper's branch, test summary
+  merge_branch.mjs            merge a helper's branch
   wt-setup.sh                 ready a git worktree
   make-artifact.mjs           the claude.ai artifact build
   sw-manifest.mjs             the service worker's file list
@@ -296,7 +296,7 @@ tools/
   voices_align_el.mjs         cut a take by its aligned words
   voices_cut_gaps.mjs         cut a take on its silences (hoots)
   sidewinder_profile.mjs      what the Sierra Sidewinder GPX says
-  docs_diff.mjs               proves a reshuffle of CLAUDE.md lost no line or owner quote
+  docs_diff.mjs               proves a CLAUDE.md reshuffle lost no owner quote
   data/                       sidewinder.json (GPX), voice_takes/ (cuts, transcriptions), rootbeer_pads.glb, howlau_parts.json
 .claude/
   settings.json               the two hooks
@@ -393,6 +393,7 @@ Details: `docs/features/mountains.md`.
 
 ### Sidewinder
 The Sierra Sidewinder downhill (the owner: recreate "the best onewheel trail" from its GPX; then "Build it as a separate ride from the menu as well as a spot you come to?"): a two-slot zone of bermed switchbacks that only goes down. `world/sidewinder.js`, `land.js`, `course.js`; `tests/sidewinder.test.mjs`, `tests/sidewinder-course.test.mjs`.
+No menu pick now ("Remove the option for endless ride and sidewinder.  It is always endless trail"): `?course=sidewinder` is dev only.
 Must not break: it is a mountain's zigzag with other numbers (`SW_G`); the land beyond lies lower by its `fall` (`datum(z)`, z alone); `setCourse` runs before anything samples the land (a change reloads).
 Details: `docs/features/sidewinder.md`.
 

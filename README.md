@@ -77,8 +77,6 @@ them; a returning player opens on the last one, so riding is one tap; `?step=1..
    built-in mannequin (arrows either side of the name, or tap a name). Trooper and Ranger ride goofy (right foot forward).
 2. **Friends**: up to two friends to ride along, or **Solo**.
 3. **Settings**:
-   - **Ride**: **Endless trail**, or **Sidewinder (Downhill)**, which starts you at the top of a real
-     downhill and carries on into the endless trail from its bottom (`?course=sidewinder`).
    - **Controls**: **Redwood (Easy)** is the default for a new game (a saved pick wins); **Skyline (Advanced)** is the full set: lean for speed, steer, jump. Redwood
      holds the speed for you and all you do is steer and jump: buttons on the left edge pick
      10, 15 or 20 mph while riding, and a STOP button holds you still (13 mph until you pick one).

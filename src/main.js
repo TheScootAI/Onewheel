@@ -4,7 +4,7 @@ import { redwoodInput, REDWOOD_CHOICES, REDWOOD_STOP } from './controls.js';
 import { Environment, installShaderPatches, shared } from './world/env.js';
 import { Terrain, makeTerrainMaterial, GROUND_LAYERS } from './world/terrain.js';
 import { trailAhead, trailDX, trailX, nearestTrail, placeAt, setCourse, PLACE_PERIOD } from './world/land.js';
-import { pickCourse, saveCourse } from './course.js';
+import { pickCourse } from './course.js';
 import { TIME, TIME_NAME, saveTime } from './timeofday.js';
 import { buildPrototypes, texturesReady } from './world/trees.js';
 import { downloads, fileName } from './downloads.js';
@@ -62,7 +62,7 @@ quality.thin = params.has('thin') ? +params.get('thin') : undefined;
 if (params.has('grass') && +params.get('grass') > 0) quality.grassKeep = Math.min(1, +params.get('grass'));
 if (/^[\d.]+,[\d.]+$/.test(params.get('grassthin') || '')) quality.grassThin = params.get('grassthin').split(',').map(Number); // (?grassthin=2.2,7: the ramp, m from the dirt)
 if (/^[\d.]+,[\d.]+$/.test(params.get('grassgrow') || '')) quality.grassGrow = params.get('grassgrow').split(',').map(Number); // (?grassgrow=0.4,0.15: how the kept ones grow)
-const course = pickCourse(params); // the endless trail, or the Sidewinder downhill first (course.js)
+const course = pickCourse(params); // always the endless trail (the owner removed the pick; course.js)
 setCourse(course); // before anything samples the world
 const hud = new Hud();
 document.getElementById('build').textContent = 'build ' + __BUILD__;
@@ -962,7 +962,7 @@ async function boot() {
     document.getElementById('friendsName').textContent = withWho;
     document.getElementById('sumRider').textContent = who;
     document.getElementById('sumFriends').textContent = withWho;
-    document.getElementById('sumSettings').textContent = [selText('#coursePick'), selText('#controlsPick'), selText('#quality') + ' detail', selText('#timePick'), startPick.kind !== 'start' ? 'from ' + checkpointLabel(startPick) : ''].filter(Boolean).join(' · ');
+    document.getElementById('sumSettings').textContent = [selText('#controlsPick'), selText('#quality') + ' detail', selText('#timePick'), startPick.kind !== 'start' ? 'from ' + checkpointLabel(startPick) : ''].filter(Boolean).join(' · ');
     document.getElementById('startKind').textContent = checkpointLabel(startPick);
     const timed = segments.table().filter((r) => r.course === (course === 'sidewinder' ? 'sidewinder' : 'endless')).length;
     document.getElementById('sumTimes').textContent = timed ? `${timed} best${timed === 1 ? '' : 's'}` : 'No times yet';
@@ -1152,20 +1152,6 @@ async function boot() {
   document.getElementById('startNext').addEventListener('click', () => pickStart({ kind: stepKind(startPick.kind, 1), n: 0 }));
   document.getElementById('startKind').addEventListener('click', () => pickStart({ kind: stepKind(startPick.kind, 1), n: 0 }));
   document.getElementById('startMore').addEventListener('click', () => pickStart({ kind: startPick.kind, n: nextOccurrence(startPick.kind, startPick.n, homeS) }));
-  for (const b of document.querySelectorAll('#coursePick button[data-course]')) {
-    b.classList.toggle('sel', b.dataset.course === course);
-    b.addEventListener('click', () => {
-      if (b.dataset.course === course) return;
-      backToSettings();
-      const stored = saveCourse(b.dataset.course);
-      const u = new URL(location.href);
-      if (stored && !u.searchParams.has('course')) location.reload();
-      else {
-        u.searchParams.set('course', b.dataset.course);
-        location.href = u.toString();
-      }
-    });
-  }
   // The time of day: the light is built into the shaders at boot (timeofday.js), so a change reloads.
   for (const b of document.querySelectorAll('#timePick button[data-time]')) {
     b.classList.toggle('sel', b.dataset.time === TIME_NAME);

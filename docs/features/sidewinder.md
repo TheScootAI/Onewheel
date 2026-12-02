@@ -62,13 +62,7 @@ switchbacks that only goes down, every one a berm.
   same world with one more in slots 1 and 2 (z 360 to 1200) and the rider started at its
   trailhead (`place.head`, z 380); after its bottom the ordinary rotation carries on (stream,
   lake, cabin, river, great lake, the endless trail's own Sidewinder at slot 8).
-- **The course** (`src/course.js`): the title screen's **Ride** pick (`#coursePick`,
-  `data-course`: Endless trail | Sidewinder (Downhill)), remembered in `tf-course`,
-  `?course=sidewinder` forces it. The world is laid out from it, so `main.js` calls
-  `setCourse` before anything samples the land and a change reloads the page, like a preset;
-  `setCourse` throws once the world has been sampled. The Ride and Controls picks share one
-  row (each in a `display: contents` span so `main.js` finds its own buttons): a row more did
-  not fit 844 x 390.
+- **The course** (`src/course.js`): there is no menu pick any more (the owner: "Remove the option for endless ride and sidewinder.  It is always endless trail"): `pickCourse` always returns the endless trail and ignores an old saved `tf-course`; only a developer's `?course=sidewinder` still starts at the Sidewinder's top. The world is laid out from it, so `main.js` calls `setCourse` before anything samples the land; `setCourse` throws once the world has been sampled. The Sidewinder itself still stands in the endless trail (every fourth mountain).
 - **The place record**: `type: 'sidewinder'`, `k` (the first slot; `placeAt(k + 1)` is the same
   object and `trailPlaces` lists it once), `s0, half, side, xc, head` (the start line), `top` /
   `bottom` (trail parameters of the descent's ends), `level` (tread at the top), `drop` 90.9,

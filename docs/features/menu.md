@@ -68,13 +68,13 @@ is connected. All of it: `docs/features/controller.md`.
 ## Rules
 
 - Picks are bound by their data attribute only (`#riderPick button[data-r]`, `#friendPick
-  button[data-f]`, `#controlsPick button[data-c]`, `#coursePick button[data-course]`, `#timePick
+  button[data-f]`, `#controlsPick button[data-c]`, `#timePick
   button[data-time]`, `#quality button[data-q]`): the arrows, Solo, FPS and Full screen sit in or
   beside those containers. Bound to every button, the preset handler once saved "undefined".
 - Inactive steps are hidden by `#menu[data-step=…]` CSS, not the `hidden` attribute.
-- Every persistence key and URL parameter is unchanged (`tf-controls`, `tf-quality-v2`, `tf-time`,
-  `tf-course`, `tf-redwood-mph`, `tf-rider-pick`, `tf-friends`; `?rider= ?friends= ?controls=
-  ?course= ?time= ?q= ?play ?frames=`). New: `tf-rode`, `tf-menu-step` (session), `?step=`.
+- Every persistence key and URL parameter is unchanged (`tf-controls`, `tf-quality-v2`, `tf-time`, (`tf-course` is gone with the Ride pick),
+  `tf-redwood-mph`, `tf-rider-pick`, `tf-friends`; `?rider= ?friends= ?controls=
+  ?time= ?q= ?play ?frames=`). New: `tf-rode`, `tf-menu-step` (session), `?step=`.
 - `refreshMenu` is a no-op until it is set up (it is called from `setRider` / `setFriends`, which
   run before most of `boot()` is declared).
 - Must fit, with no scrolling and 44 px tap targets: 390 x 664 (portrait iPhone with Safari's
