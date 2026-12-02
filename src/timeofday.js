@@ -226,7 +226,7 @@ export const STORYBOOK = {
   skyRise: 0.24,
   pool: [0.0034, 2.0, 0.62], // a firmer pooled line round every shape
   smear: 0.35,
-  steps: [6, 0.5],
+  steps: [6, 0.5, 0.25],
   saturation: 1.22,
   time: {
     day: { ...WATERCOLOR.time.day, zenith: [0.07, 0.34, 0.86], fog: [0.72, 0.84, 0.9], ranges: [0.1, 0.22, 0.5], clouds: [[0.6, 0.64, 0.88], [1.32, 1.3, 1.2]] },

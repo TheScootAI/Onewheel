@@ -139,6 +139,32 @@ Details: `docs/features/art-styles2.md`, `docs/features/art-styles.md`.
 - The owner's character decisions hold in every style: the plates and their thigh, Pixie's hair, dark soles,
   guard colours, the goofy riders (the pose solver mirrors a doll like any skin).
 
+### Calm in motion
+The owner found the watercolour "too trippy ... too wavy" (`art-styles.md`, "Calm in motion"); the storybook
+shares its grade, so it had the same swim, and has the same cure (no wobble, wash steps by the pixel's own
+value, fainter grain, calmer water). `tools/swim.cjs`, High, 844 x 390, mean |difference| of 255 on edge /
+flat pixels, day (z 120, 496, 1558, 2700) and sunset (z 120, 1558):
+
+| | swim, day | swim, sunset | shimmer, day | time, day | step, day |
+| --- | --- | --- | --- | --- | --- |
+| default style | 1.25 / 0.58 | 2.53 / 1.07 | 10.16 / 2.35 | 2.33 / 0.55 | 28.81 / 18.21 |
+| storybook before | **11.14 / 2.99** | **10.02 / 2.56** | 7.97 / 0.75 | 3.38 / 0.35 | 26.10 / 10.50 |
+| storybook now | **2.30 / 1.44** | **2.25 / 1.28** | 8.64 / 0.72 | 3.61 / 0.33 | 26.33 / 10.52 |
+
+What is fixed to what, in the storybook's own drawing:
+- **To the world** (moves with the picture): the ground's washes, rims, tread edge and grass dashes
+  (`ground.js`: noise of the world position), every object's shape, the kit's out-of-true geometry
+  (`paint.js` `wobble` bends the MODEL once, when it is built: it is not the grade's wobble and does not move).
+- **To the camera's distance**: the ground's drawn lines and rims fade out from 35 to 80 m (`owNear`), and
+  the tread's edge softens there. A smooth fade, as the game's own distance fades are.
+- **To the screen**: the paper's grain and pale corners (a faint tint), and the LOD cross-fade's dither
+  on trees (`gl_FragCoord`, the game's own rule).
+- **By itself**: leaves, bushes and grass sway in the game's own wind (`uTime`, `uWind`: the same sway as
+  the default style). Flat colours with a pooled line make an edge that moves read stronger: `time` is 3.6
+  on edges against the default's 2.3 (flat colour: 0.33 against 0.55). If the owner finds THAT wavy, the
+  plants' `sway` in `storybook/props.js` (`plantMaterial`) is a knob (the trees sway by the forest's own vertex
+  work, `world/trees.js`); it was left alone.
+
 ### Cost
 **Counted and timed on a CPU rasteriser (SwiftShader); there is no GPU here.** `tools/gpucost.cjs --time day
 --views 120,496,1558` (forest, meadow, stream; High, 844 x 390 at ratio 1, two friends), `--extra style=default`
@@ -208,8 +234,8 @@ them) and the Workshop.
   - A burnt forest's floor is one violet-grey wash; the lake inside the first burn sits in it.
 
 ### Not verified
-No GPU and no phone here: frame rate, the look on a real screen, motion (whether the dabs, rims and the paper's
-wobble crawl as you ride), touch, sound.
+No GPU and no phone here: frame rate, the look on a real screen, the feel in motion (`tools/swim.cjs`
+measures still frames a lens shift apart at ratio 1 on a CPU rasteriser, nothing more), touch, sound.
 - **Pop-in was not measured** (`tools/popmeter.cjs` was not run): every tree's levels of detail and impostor are
   new, the impostors are baked unlit from vertex colours while the meshes carry dabs and leaf layers, and the
   hand-over between them was only seen in still shots.
