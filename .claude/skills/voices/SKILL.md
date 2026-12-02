@@ -58,10 +58,18 @@ in order), `EL_VOICES` ("Name (voice id)"), `STRANGERS`, `PASSERS`. Everything e
 - Take prefixes: the Trooper's takes are named `mannequin.*` and the Mannequin's `trooper.*` (`TAKES`).
 - Hoots ("Whooo!") do not transcribe as words: cut those on the pauses (`--cut gaps`, the default).
 - A line can be redone alone: `<take>.patch<i>.mp3` + `.align.json` replaces line i.
-- **No rebuild for rootbeer, howlau, gent** (hand edits and appended lines in their sprites: `docs/voices.md`).
-  More lines for them: `node tools/voice_add.mjs append <id> --dir <dir> --from N --take K --cut words`
-  joins the new lines to the END of the sprite without re-encoding it and adds them to voices.json. It suits
-  any speaker whose earlier takes are gone.
-- Conversations: the words are `CONVOS` in `src/chatter.js` (new ones at the END of the table), recorded as
-  each speaker's next take (event `convo`); per-line direction tags with `prompt --tags <json>`.
+- **No rebuild for any of the nine riders** (appended conversation lines, and hand edits in rootbeer's and gent's
+  sprites: `docs/voices.md`). More lines for them: `node tools/voice_add.mjs append <id> --dir <dir> --from N --take K
+  --cut words` joins the new lines to the END of the sprite without re-encoding it and adds them to voices.json
+  (`--from` is the speaker's line count in voices.json; run it with `--dry-run` first and read the list). It suits
+  any speaker whose earlier takes are gone. Undo: `git checkout` the sprite and delete the new entries from voices.json.
+- The words cutter (`voices_align_el.mjs`) prints every line whose heard words differ from the script: read them all.
+  A changed word: reword the script to what was said BEFORE appending. A groan, laugh or giggle is a sound, not a
+  word, and can land in the wrong neighbour: check the gap with the take's loudness and set that line's
+  `[start, end]` by hand in `<take>.align.json` (append uses an existing align file as it is).
+- Conversations: the words are `CONVOS` in `src/chatter.js` (new ones at the END of the table, never inserted or
+  deleted: a speaker's line i is their i-th turn through it), recorded as each speaker's next take (event `convo`);
+  per-line direction tags with `prompt --tags <json>`. Two or three speakers; it plays when all of them are on the
+  ride. Keep to the Cast in `docs/features/voices.md` (nothing invented about Rootbeer or HowLau); no place or
+  feature in a line; a pair's conversation also plays with a silent third rider along.
 - Nobody can hear the result here: say so; `node tools/soundlevel.cjs` only checks levels.

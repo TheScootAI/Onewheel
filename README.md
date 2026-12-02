@@ -346,7 +346,7 @@ what you hear. Rootbeer has a catch phrase: "I am Rootbeer... Rootbeer Float. Ge
 a few seconds after you get going and every six to ten minutes; as a friend when he first catches up). As your rider he also sings a made-up song about the rut
 once in each rut section.
 
-Ride as Rootbeer, HowLau or Gent with the other two as your friends (the default ride) and every few minutes the three have a short conversation, your own rider included: Rootbeer and HowLau are brothers-in-law (Rootbeer married HowLau's sister) and Gent is over from England, being shown the trails. A fall cuts them off. `?convo=0` turns the conversations off; `?convo=3` plays the third one a few seconds into the ride (1 to 10).
+Every few minutes the riders have a short conversation, your own rider included. There are 53: ten between Rootbeer, HowLau and Gent (the default ride: Rootbeer and HowLau are brothers-in-law, Rootbeer married HowLau's sister, and Gent is over from England, being shown the trails), one between every two of the nine riders and a few more three-way ones. A conversation plays when everyone who speaks in it is on the ride, so who you hear depends on who you bring: with one friend there is one, with two friends three or four (thirteen on the default ride); anyone else along just rides on. A fall cuts them off. `?convo=0` turns the conversations off; `?convo=3` plays the third one a few seconds into the ride if its riders are there (1 to 53; who is who: `docs/features/voices.md`, "Cast").
 
 ## How it works
 
