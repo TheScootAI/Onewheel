@@ -138,12 +138,13 @@ export function saveTime(name, storage) {
 // reads it. Like the time of day it is built into shader text at boot, so a change is a reload.
 // `?style=default` is the look the game had; anything else in a browser is the cartoon (this branch's
 // default). In Node there is no location: the module is on the look the game had (TIME is the preset).
-export const STYLE_NAMES = { cartoon: 'Cartoon', default: 'Classic' };
+export const STYLE_NAMES = { pixar: 'Pixar', cartoon: 'Cartoon', default: 'Classic' };
 
 /** @param params the page's URLSearchParams, or null (Node: the classic look) */
 export function pickStyle(params) {
   if (!params) return 'default';
-  return params.get('style') === 'default' ? 'default' : 'cartoon';
+  const name = params.get('style');
+  return name === 'default' || name === 'cartoon' ? name : 'pixar'; // (pixar: every object rebuilt, docs/features/art-styles2.md)
 }
 
 export const STYLES = {
@@ -207,6 +208,24 @@ export const STYLES = {
   },
 };
 
+// Pixar: the cartoon look's light and colour, and every object drawn is a new, simple, rounded shape built in
+// code (src/toon/; docs/features/art-styles2.md). `objects` is the switch the renderers read.
+{
+  const c = STYLES.cartoon;
+  STYLES.pixar = {
+    ...c,
+    objects: true,
+    time: {
+      day: { ...c.time.day, sun: [1.0, 0.84, 0.56], sunIntensity: 4.8, hemiSky: [0.4, 0.7, 1.0], hemiGround: [0.42, 0.44, 0.22], hemiIntensity: 2.7, rim: 1.0, grade: [[0.84, 1.0, 1.16], [1.08, 1.0, 0.88], 1.34, 0.03] },
+      sunset: { ...c.time.sunset, rim: 1.5 },
+    },
+    cloud: [0.5, 0.58],
+    vignette: 0.16,
+    // the ground is painted, not photographed (terrain.js): clean colours, soft blotches, an orange ribbon of trail
+    ground: { ...c.ground, paint: true, flat: 1, needles: [0.19, 0.2, 0.06], leaves: [0.3, 0.27, 0.07], grass: [0.13, 0.36, 0.04], trail: [0.78, 0.3, 0.085] },
+  };
+}
+
 /** The time of day and the art style for this page, decided once when the module loads (before any shader is built). */
 const PARAMS = typeof location !== 'undefined' ? new URLSearchParams(location.search) : null;
 export const TIME_NAME = pickTime(PARAMS);
@@ -214,3 +233,5 @@ export const STYLE_NAME = pickStyle(PARAMS);
 /** The style's numbers for the renderers, or null in the classic look (every line of GLSL they stand for is then left out). */
 export const ART = STYLES[STYLE_NAME];
 export const TIME = ART ? { ...TIME_PRESETS[TIME_NAME], ...ART.time[TIME_NAME] } : TIME_PRESETS[TIME_NAME];
+/** True when every object is the style's own geometry (src/toon/), not the scans and the grown trees. */
+export const OBJECTS = !!(ART && ART.objects);

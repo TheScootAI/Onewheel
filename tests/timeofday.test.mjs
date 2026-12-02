@@ -112,10 +112,10 @@ test('the sunset sun is low and ahead of a rider heading +z', () => {
 // --- Art style (docs/features/art-styles.md): ?style=default is the look the game had, anything else the cartoon.
 
 test('the art style: the cartoon unless ?style=default asks for the look the game had', () => {
-  assert.equal(pickStyle(P('')), 'cartoon');
+  assert.equal(pickStyle(P('')), 'pixar');
   assert.equal(pickStyle(P('style=cartoon')), 'cartoon');
   assert.equal(pickStyle(P('style=default')), 'default');
-  for (const odd of ['Default', 'classic', 'constructor', '__proto__', '']) assert.equal(pickStyle(P('style=' + odd)), 'cartoon', odd);
+  for (const odd of ['Default', 'classic', 'constructor', '__proto__', '']) assert.equal(pickStyle(P('style=' + odd)), 'pixar', odd);
   assert.deepEqual(Object.keys(STYLES).sort(), Object.keys(STYLE_NAMES).sort());
 });
 

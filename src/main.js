@@ -5,7 +5,8 @@ import { Environment, installShaderPatches, shared } from './world/env.js';
 import { Terrain, makeTerrainMaterial, GROUND_LAYERS } from './world/terrain.js';
 import { trailAhead, trailDX, trailX, nearestTrail, placeAt, setCourse, PLACE_PERIOD } from './world/land.js';
 import { pickCourse } from './course.js';
-import { TIME, TIME_NAME, saveTime } from './timeofday.js';
+import { TIME, TIME_NAME, saveTime, OBJECTS } from './timeofday.js';
+import { toonTrees } from './toon/trees.js';
 import { buildPrototypes, texturesReady } from './world/trees.js';
 import { downloads, fileName } from './downloads.js';
 import { Water } from './world/water.js';
@@ -181,7 +182,7 @@ async function boot() {
   const A = import.meta.env.BASE_URL + 'assets/';
   const grassCardTexture = loader.loadAsync(A + 'grass_card.webp');
   const G = A + (quality.ground === 'lite' ? 'ground/lite/' : 'ground/');
-  const groundTextures = Promise.all(
+  const groundTextures = OBJECTS ? Promise.resolve(Object.fromEntries(GROUND_LAYERS.map(({ name }) => [name, { col: new THREE.DataTexture(new Uint8Array(4), 1, 1), nrm: new THREE.DataTexture(new Uint8Array([128, 128, 255, 255]), 1, 1) }]))) /* (the Pixar style paints the ground: no photos) */ : Promise.all(
     GROUND_LAYERS.map(async ({ name }) => {
       const [col, nrm] = await Promise.all([loader.loadAsync(`${G}${name}_col.webp`), loader.loadAsync(`${G}${name}_nrm.webp`)]);
       return [name, { col, nrm }];
@@ -190,16 +191,17 @@ async function boot() {
 
   hud.progress(0.05, 'Growing the forest');
   await nextFrame();
-  const protos = await buildPrototypes(async (f) => {
+  let protos = await buildPrototypes(async (f) => {
     hud.progress(0.05 + f * 0.5);
     await nextFrame();
   });
+  if (OBJECTS) protos = toonTrees(protos); // the Pixar style: the same trees, measured the same, drawn as new shapes (src/toon/trees.js)
   hud.progress(0.56, 'Downloading tree textures');
   // With a multisampled scene target, alpha-to-coverage turns the hard cut-out edge of
   // every leaf card into a properly antialiased one (three applies it to alphaTest
   // materials on MSAA render targets too, not only on the canvas).
-  if (quality.msaa > 0) for (const p of protos) p.leafMat.alphaToCoverage = p.leafMat0.alphaToCoverage = true;
-  await texturesReady(protos);
+  if (quality.msaa > 0 && !OBJECTS) for (const p of protos) p.leafMat.alphaToCoverage = p.leafMat0.alphaToCoverage = true;
+  if (!OBJECTS) await texturesReady(protos); // (the Pixar style draws no photo)
   const forest = new Forest(scene, renderer, protos, quality);
 
   hud.progress(0.62, 'Laying the trail');

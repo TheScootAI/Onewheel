@@ -169,7 +169,7 @@ export function makeTerrainMaterial(textures, renderer, quality) {
       .replace('#include <begin_vertex>', `#include <begin_vertex>\nvLand = aLand;\nvBerm = aBerm;\nvOwN = normal;`);
 
     const layers = GROUND_LAYERS.map((l, i) => ({ i, uv: `uv${i}`, scale: (1 / l.tile).toFixed(5) }));
-    const sampleAll = (target, sampler) => layers.map((l) => `if (w[${l.i}] > 0.004) ${target}${l.i} = textureGrad(${sampler}${l.i}, ${l.uv} + par * ${l.scale}, dx * ${l.scale}, dy * ${l.scale});`).join('\n      ');
+    const sampleAll = (target, sampler) => G && G.paint ? '' : layers.map((l) => `if (w[${l.i}] > 0.004) ${target}${l.i} = textureGrad(${sampler}${l.i}, ${l.uv} + par * ${l.scale}, dx * ${l.scale}, dy * ${l.scale});`).join('\n      ');
 
     shader.fragmentShader = shader.fragmentShader
       .replace(
@@ -255,6 +255,12 @@ vec4 owHeightBlend(vec4 w, vec4 h) {
     vec3 col = c0.rgb * b.x + c1.rgb * b.y + c2.rgb * b.z + c3.rgb * b.w * vec3(1.82, 1.69, 1.48);${G ? `
     // the cartoon look: each layer mostly its own clean colour, the photo only a soft texture in it
     col = mix(col, ${glcs(G.needles)} * b.x + ${glcs(G.leaves)} * b.y + ${glcs(G.grass)} * b.z + ${glcs(G.trail)} * b.w, ${G.flat.toFixed(2)});` : ''}
+${G && G.paint ? `
+    // the Pixar look: painted ground. Soft two-tone blotches off the tread, pale dabs in the grass, a clean ribbon
+    { float owBl = smoothstep(0.44, 0.56, nzM.r * 0.6 + nzL.b * 0.45);
+      col *= mix(1.0, mix(0.8, 1.14, owBl), 1.0 - b.w);
+      col = mix(col, col * vec3(1.35, 1.22, 0.7), smoothstep(0.6, 0.66, nzS.b) * b.z * 0.45);
+      col = mix(col, col * vec3(0.8, 0.72, 0.7), smoothstep(0.64, 0.7, nzS.g) * b.w * 0.35); }` : ''}
     // large-scale variation so the photo repeats never line up: damp hollows, sun-dried rises
     // (much less of it on the tread, which should stay one readable ribbon)
     col *= mix(0.78 + 0.5 * nzL.g, 0.96 + 0.12 * nzL.g, b.w);
@@ -308,7 +314,7 @@ vec4 owHeightBlend(vec4 w, vec4 h) {
       .replace('#include <normal_fragment_maps>', `normal = normalize(mat3(viewMatrix) * owGroundN);`);
   };
   if (quality.parallax && !G) mat.defines = { ...mat.defines, OW_PARALLAX: '' };
-  mat.customProgramCacheKey = () => 'ow-terrain6' + (quality.parallax ? '-p' : '');
+  mat.customProgramCacheKey = () => 'ow-terrain6' + (quality.parallax ? '-p' : '') + (G && G.paint ? '-paint' : '');
   return mat;
 }
 
