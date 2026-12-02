@@ -173,7 +173,8 @@ export class Ragdoll {
       // trunks, boulders, logs
       if (colliders) {
         for (const col of colliders) {
-          const hit = col.collide(p[k], p[k + 2], rad, _hit);
+          // (a sign's panel, too, at this joint's own height: land.js signPanelHit, from where it was a step before)
+          const hit = col.collide(p[k], p[k + 2], rad, _hit) || (col.panel ? col.panel(p[k], p[k + 2], rad, p[k + 1] - rad, p[k + 1] + rad, _hit, q[k], q[k + 2]) : null);
           if (!hit) continue;
           p[k] += hit.nx * hit.depth;
           p[k + 2] += hit.nz * hit.depth;

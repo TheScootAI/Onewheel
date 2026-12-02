@@ -24,7 +24,7 @@
 //            the lip, to one side of the tread, and stand there thinking about it (see _ponder)
 
 import { aimOffset, BoardSim, laneOffset, steerToward, trailAim, trailSpeed, V_HILL, V_ROLL } from './physics.js';
-import { groundHeight, longDeckNear, nearestTrail, pumpCircuitAt, steepAhead, trailAhead, trailBridges, trailCurvature, trailDX, trailLength, trailX, waterAt } from '../world/land.js';
+import { groundHeight, longDeckNear, nearestTrail, signLane, pumpCircuitAt, steepAhead, trailAhead, trailBridges, trailCurvature, trailDX, trailLength, trailX, waterAt } from '../world/land.js';
 import { skillNear } from '../world/skillplan.js';
 import { brushZone, brushStrength } from '../world/brushplan.js';
 import { slowZone, fordNear, SKILLS_PICK } from '../world/slowplan.js';
@@ -73,6 +73,8 @@ const PONDER_AHEAD = 22; // m further ahead of the player than usual it gets on 
 const PONDER_BOOST = 3; // m/s faster than the player at most, getting there
 const PONDER_HOLD = 2.6; // m of trail short of the lip that the first one stops
 const PONDER_QUEUE = 3.6; // m behind that for one who finds a friend already standing there
+const SIGN_DRIFT = 0.15; // m inside a sign's lane (land.js signLane) that a friend's board may come before it is steered back in ...
+const SIGN_STEER = 3; // ... this many metres of aim per metre beyond that
 const PONDER_SIDE = 0.9; // m off the centre line, on its own side: the player can ride between and past. (No further: a solid rock may
 // reach to 1.25 m from the line and a trunk to 1.35, and a board is 0.2 m of collider)
 // A skills feature on the tread (world/skillplan.js) is the player's to ride: a friend rides round
@@ -445,7 +447,19 @@ export class Buddy {
       const pick = zl.kind === 'split' ? splitPick(zl) : 1;
       side += (laneOffset(_b.s, aimS, sim.v, trailLength(_b.s, aimS), pick) - side) * k;
     }
-    const lat = side + cut;
+    // never into a sign's panel (land.js signLane: pulled over at a steep drop, a friend's own edge is where the signs stand)
+    // (from 6 m behind to 16 m ahead: a board takes a few metres to move across, and one aiming far ahead
+    // round a bend cuts toward its inside, so where the board itself drifts out toward a panel it is steered in)
+    let lat = side + cut;
+    const sg = Math.sign(_b.d) || Math.sign(lat);
+    const near = sg ? Math.min(signLane(_b.s, sg), signLane(_b.s + 5, sg)) : Infinity;
+    const room = sg ? Math.min(near, signLane(_b.s + 10, sg), signLane(aimS, sg)) : Infinity;
+    // (pulling over to wait by a sign: on its near side, at the tread's edge, not out at WAIT_SIDE through it)
+    if (room < Infinity && (this.state !== 'wait' || sg * _b.d < room + SIGN_DRIFT)) {
+      if (sg * lat > room) lat = sg * Math.max(0, room);
+      const over = sg * _b.d - (near - SIGN_DRIFT);
+      if (over > 0) lat -= sg * SIGN_STEER * over;
+    }
     const ax = trailX(aimS) + inv * lat;
     const az = aimS - dx * inv * lat;
     const yawErr = wrapAngle(Math.atan2(ax - sim.x, az - sim.z) - sim.yaw);

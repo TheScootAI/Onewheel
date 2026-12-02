@@ -71,3 +71,55 @@ only draws the ones within 170 m.
   `SIGN_OFFSET` are the knobs.
 - Cost (draw calls, triangles, microseconds; software GL): `docs/measurements.md`, "Warning signs and tutorial signs".
 - **LONG BRIDGE** (2026-12-01): before each long bridge's deck, 30 m of trail before it (land.js `trailBridgeSigns`, `kind: 'bridge'`), painted in the LAST cell of the third row (`BRIDGE_COL` 6) so the slow areas' row can grow from the left: a trestle over water, LONG over BRIDGE, STAY ON THE DECK, THUMP THUMP THUMP. `docs/features/long-bridges.md`.
+- **The panel is solid too** (2026-12-02; the owner: "And if the rider hits a sign and not just the
+  sign post they should go down."). Before, only the post (a 0.06 m circle, `SIGN_POST_RADIUS`) was a
+  collider; the board and the rider went through the panel. Now:
+  - **One geometry.** `land.js` owns every number of a sign: `SIGN_POST` 0.09 (the drawn post's
+    section), `SIGN_POST_TOP` 2.55, `SIGN_FACE_Z` 0.057 (the panel stands that far in front of the
+    post's axis), and `signPanel(face)`: a warning sign (`sharp-*`, `hairpin-*`) is 1.0 x 1.4 m, 1.3
+    to 2.7 m above the foot of its post; every other kind (tutorial, pump, steep, long steep, grand
+    hill, trailhead, ford, boulders, split, bridge, skills) 1.2 x 1.68 m, 1.0 to 2.68 m up.
+    `signs.js` draws the quad from `signPanel` and stands it with three's matrix from (foot, yaw);
+    `signPanelHit(g, ...)` reads the same record and numbers: the plate is centred on the post,
+    its width along (cos yaw, -sin yaw), facing (sin yaw, cos yaw), with no thickness.
+    `tests/signpanel.test.mjs` composes three's own matrix for every sign and checks the collider
+    against the drawn corners, edges and face normal.
+  - **Where the panels are.** Every post stands `SIGN_OFFSET` 1.8 m off the centre line (a pump
+    track's 2.1 m), and the panel faces back down the trail turned 0.2 rad toward the tread, so half
+    of it reaches toward the tread: its inner edge is 1.21 m off the centre line (tutorial-sized) or
+    1.31 m (warning signs), 1.51 m for a pump sign; the tread is 0.8 m either side. Measured over
+    z 0 to 31200 on both courses (endless: 84 warning, 4 tutorial, 7 pump, 26 steep, 4 long steep,
+    1 grand hill, 22 skills, 3 trailhead, 23 slow-area and 2 long bridge signs; Sidewinder-first
+    much the same): **no sign stands on the line**; no panel is over the tread anywhere within
+    25 m of trail of it (the test sweeps the whole tread with a rider's body). No pump circuit or
+    spur passes within 4 m of a pump sign.
+  - **Physics** (`physics.js` `_advance`, after the trunks): every collider with a `panel()` method
+    (`Signs`, `Skills`) is asked about the rider's body: a circle of `BOARD_R` 0.2 at the board,
+    spanning `BODY_LOW` 0.25 to `BODY_TOP` 1.85 m over the ground under it. A panel's lowest edge
+    (1.0 or 1.3 m) is below head height, so on level ground nothing passes under one; the height
+    test matters in the air and on a side slope, where the post's foot stands above or below the tread. The side of the plate is taken from where the board was a step
+    before (railCollide's rule), so a centre that crosses the plate in one step is still pushed back
+    the way it came. Faster than `CRASH_TREE` (3.2 m/s, 7.2 mph) into it is a fall, cause `'sign'`
+    (as a post), the full-body ragdoll; slower it bounces (`onBump`). A glancing touch counts only its
+    speed into the plate. A board after a fall (no rider) rolls under it. The fall is any other fall:
+    `onCrash` (health by speed, `CAUSE_FACTOR.sign` 1.0), the calm camera, the crash comments
+    (`chatter` crash event), a segment loses only time, the ambulance only on an empty meter.
+    The ragdoll's joints meet the panel too, each at its own height (`ragdoll.js` asks `panel()` as well as `collide()`).
+  - **Friends** (`buddy.js`): `signLane(s, side)` in `land.js` is how far off the centre line anyone
+    may ride beside a sign, its panel's inner edge less `SIGN_LANE_CLEAR` 0.45 m. A friend's aim is
+    held inside it from 6 m behind a sign to 16 m ahead, and a board drifting out toward a panel
+    (aiming far ahead round a bend cuts toward its inside) is steered back in (`SIGN_DRIFT` 0.15,
+    `SIGN_STEER` 3). A friend pulling over to wait by a sign stops on its near side, at the tread's
+    edge, not out at WAIT_SIDE 2.4 m through it (forbidding a wait near a sign left a friend 176 m
+    ahead on a mountain, whose hairpins all have signs: `tests/mountain.test.mjs`). `signLane` is cached by half metre of trail
+    parameter (a few microseconds a call in Node; not measured on a phone). Found by the test: a friend pulling over to
+    ponder a long steep rode 1.1 m off the line, straight into the LONG STEEP sign's panel.
+  - **Trail traffic** (`passersby.js`): never solid, but `spotFree` now keeps a passer-by 0.35 m
+    (`PANEL_CLEAR`) from any panel as well as 0.55 m from a post, and with a sign within 8 m every
+    candidate lane is walked to its look-ahead point, the way across included (`laneSignClear`):
+    before, an overtaking biker at 1.9 m rode straight through a post (the look-ahead points were
+    both past it). The one exception left: squeezed between the player and a sign, never being on
+    top of a rider (RIDER_SPACE) wins; the test allows that under 1% of the time.
+  - Start at (`checkpoints.js`) and `respawn()` put the rider on the centre line, which no panel
+    reaches. Not verifiable here: how it feels on the phone, and whether a hit near the edge looks
+    right at speed (the screenshots were taken at 15 mph, software GL).

@@ -44,7 +44,8 @@
 
 import {
   groundHeight, nearestTrail, trailX, trailDX, trailAhead, trailCurvature, placeAt, PLACE_PERIOD, waterAt, cabinDistance, landmarkDistance,
-  grandHillZones, flowZones, trailHillSigns, trailSteepDrops, trailSteepSigns, trailLongSteeps, trailLongSigns, trailRutSections, trailLandmarks, trailPumps, pumpSigns, pumpCircuitAt, bermStrength, trailSigns, signDistance, trailDrops, trailBridges, trailObstacles, treadPlain,
+  grandHillZones, trailHillSigns, trailSteepDrops, trailSteepSigns, trailLongSteeps, trailLongSigns, trailRutSections, trailLandmarks, trailPumps, pumpSigns, pumpCircuitAt, bermStrength, trailSigns, signDistance, trailDrops, trailBridges, trailObstacles, treadPlain, flowZones,
+  SIGN_OFFSET, SIGN_POST_RADIUS as POST_RADIUS, signPanelHit, // (the signs' one geometry; read at call time only)
 } from './land.js';
 import { postsBetween } from './passersby.js'; // (the rangers and the hikers who stand by the trail: read at call time only, as land.js is)
 import { faunaBetween } from './fauna.js'; // (the animals, likewise)
@@ -58,8 +59,6 @@ export const SKILL_START = 300; // no feature before this (the tutorial stretch)
 export const SKILL_SPACING = 330; // m of trail parameter between one and the next, at the least
 export const SKILL_KINDS = ['seesaw', 'skinny', 'drop', 'log', 'wave']; // in the order they come round
 export const SKILL_SIGN_LEAD = 15; // m of trail from the sign to the start of the feature
-const SIGN_OFFSET = 1.8; // as the other signs (land.js)
-const POST_RADIUS = 0.06;
 const EXT = 1.25; // m beyond each end that a feature's line runs on, down under the ground
 const STEP = 0.05; // spacing of a profile table
 const LANE = [7, 8]; // m before and after a feature kept clear of plants: the way in and the way out
@@ -617,6 +616,12 @@ function timberOf(f, x, z) {
   const u = ex * f.ux + ez * f.uz;
   const w = Math.abs(ex * f.uz - ez * f.ux);
   return Math.hypot(Math.max(0, -u, u - f.L), Math.max(0, w - f.plank));
+}
+/** A feature's sign panel as something a rider's body runs into: land.js signPanelCollide's contract. */
+export function skillPanelCollide(x, z, radius, y0, y1, out, px, pz) {
+  const f = skillNear(z);
+  const g = f && f.sign;
+  return g ? signPanelHit(g, x, z, radius, y0, y1, out, px, pz) : null;
 }
 /** The sign posts as something to run into: same contract as Forest.collide. */
 export function skillCollide(x, z, radius, out) {
