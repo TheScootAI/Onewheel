@@ -212,7 +212,10 @@ the rules are in `docs/features/voices.md`, "Conversations"): Rootbeer 14 lines,
   shift per sprite: 1,826, 2,018 and 1,700 samples, the join's padding), nobody else's `voices.json` entry
   changed, no old line moved. `t` is where the line was found. In headless Chromium `decodeAudioData` gives
   the whole joined sprite (94.8, 76.5 and 115.4 s) with every line, old and new, loud inside its `t` .. `t +
-  d` and silent just outside; Safari was not tried. `SCRIPTS` holds the lines too, so a rebuild from takes
+  d` and silent just outside, and `ffprobe` reads the joined lengths from the files' headers (94.85, 76.49,
+  115.38 s), not the old ones. Safari (the owner's phone) was not tried: if conversation subtitles come up
+  with no voice there, the joined sprite was cut short on decode (`Sound.say` plays nothing past the buffer's
+  end) and the three sprites need re-encoding whole. `SCRIPTS` holds the lines too, so a rebuild from takes
   (were they all there) would put them in the same order.
 - **Sizes**: rootbeer.mp3 436 to 664 kB, howlau.mp3 338 to 536 kB, gent.mp3 413 to 808 kB: 821 kB more on the
   default ride (these three), downloaded after the title screen like every voice.
