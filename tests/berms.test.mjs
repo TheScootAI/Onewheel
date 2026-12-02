@@ -87,7 +87,9 @@ test('a berm is on the outside of its bend, rises and falls with it, and never s
     if (T === 0) continue;
     // the wall is on the side the trail turns away from
     // (where it bends: in an S's nearly straight crossover, under 1/90, one wall is dying away as the next grows)
-    if (Math.abs(T) > 0.02 && Math.abs(signed(s)) > 1 / 90) assert.ok(T * signed(s) < 0, `the berm at ${s} is on the inside of its bend`);
+    // (in a flow section only in the tight part, under 45 m: there each wall runs on past the crossover under the next one's
+    // rise, the owner's "they need to overlap a bit", so just past it the net can lean either way)
+    if (Math.abs(T) > 0.02 && Math.abs(signed(s)) > (inFlow(s) ? 1 / 45 : 1 / 90)) assert.ok(T * signed(s) < 0, `the berm at ${s} is on the inside of its bend`);
     // (each side's wall: in an S's crossover one dies away as the next grows, and both stand)
     for (const side of [1, -1]) worst = Math.max(worst, Math.abs(bermSide(s + 0.1, side) - bermSide(s, side)));
   }
