@@ -462,6 +462,74 @@ export const CONVO_CAST = CONVOS.map((turns) => [...new Set(turns.map(([who]) =>
 /** Everyone who has conversation lines (tools/voices.mjs: the end of each one's script). */
 export const CONVO_SPEAKERS = Object.keys(CONVO_COUNT);
 
+// --- pile-ups (pileup.js; the owner: "Build it on the main game and it is if anyone falls and anyone else hits that player or
+// board, they go down too. Anyone could hit anyone...it can be funny actually. Should have dialogs for it as well."). Not in
+// EVENTS (every character must have a recording of each of those): three roles, each said only by a character whose bank
+// has the line. Until they are recorded nobody says them: there is no subtitle without a recording (`_can`), and the
+// pile-up falls back to today's comments (`alt`: the one who rode in says a selfFall line; the bystander an otherFall).
+//   pileHit   the one who rode in, lying on top of them: a yelp, an apology       (said while down, like selfFall)
+//   pileHurt  the one who was already down and got hit                          (said while down)
+//   pileLook  a friend still up, neither of the two: comments on the heap
+// Who speaks: a friend rode in: they say pileHit, then (P_PILE_TWO) the one they hit says pileHurt if a friend, else a
+// bystander friend says pileLook. The player rode in: the friend they hit says pileHurt, then a bystander friend pileLook
+// (P_PILE_TWO; otherwise an ordinary otherFall about the player). The player's own character only makes its noise (ouch).
+// PILEUP_LINES is what tools/voices.mjs will append to each character's script when they are recorded (PENDING there):
+// variant i of an event is its i-th line here. NEW ONES GO AT THE END of a list.
+export const PILEUP_EVENTS = ['pileHit', 'pileHurt', 'pileLook'];
+export const PILEUP_LINES = {
+  michelle: {
+    pileHit: ["Sorry! Sorry! Couldn't stop!", 'Incoming! Oh no, sorry!', "Oops! That's one for the count!"],
+    pileHurt: ['Hey! I was already down!', 'Ow! Watch where you float!', "Seriously? I'm lying right here!"],
+    pileLook: ["Pile-up! I'm counting that!", 'Ha! Rider sandwich!', 'Two for one! Everybody okay?'],
+  },
+  trooper: {
+    pileHit: ['Collision. My fault. Apologies.', 'Obstacle was a friend. Regrettable.', 'Braking. Too late. Sorry.'],
+    pileHurt: ['Impact from behind. Noted.', 'I was already down. Unnecessary.', 'Second impact. Filing complaint.'],
+    pileLook: ['Pile-up detected. Two units down.', 'Rider stack. The odds were high.', 'Multiple riders down. All functional?'],
+  },
+  gent: {
+    pileHit: ["Terribly sorry! Couldn't stop, old chap!", 'I say! Do forgive me!', 'Oh dear. I appear to have landed on you.'],
+    pileHurt: ['I say! I was already down here!', 'Good heavens, must you?', 'Do mind the gentleman on the ground!'],
+    pileLook: ['Good heavens, a pile-up!', 'I say! A proper heap of riders!', 'Is everybody quite all right down there?'],
+  },
+  rootbeer: {
+    pileHit: ["Whoa, sorry buddy! Couldn't stop!", 'My bad, buddy! You okay?', 'Ha! Controlled dismount. Right on you.'],
+    pileHurt: ['Oof! Thanks for dropping in, buddy.', 'Hey! I was already down, buddy!', 'Ow! Little help here, buddy?'],
+    pileLook: ['Ha! Pile-up! You guys okay?', 'Whoa! Everybody okay down there?', 'Ha! Look at that pile, buddy!'],
+  },
+  bolt: {
+    pileHit: ['Collision! Sorry, friend! So sorry!', 'Brakes at zero percent! Sorry!', 'Oops! I landed on a friend!'],
+    pileHurt: ['Ow! Double impact detected!', 'Hey! I was already down, friend!', 'Impact! Friendship still at one hundred percent!'],
+    pileLook: ['Pile-up! Two riders! New record!', 'Whoa! Rider stack detected!', 'Is everyone okay? Scanning!'],
+  },
+  ranger: {
+    pileHit: ["Sorry, partner. Couldn't stop in time.", 'Whoa there! My fault, partner.', 'Well. I sure found you.'],
+    pileHurt: ['Easy, partner. I was already down.', "Ow. Look where you're riding, partner.", 'Two of us in the dirt now.'],
+    pileLook: ["Now that's a pile-up.", 'Everybody alright down there?', 'Riders stacked like cordwood.'],
+  },
+  pixie: {
+    pileHit: ['Eep! Sorry sorry sorry!', "Oopsie! I couldn't stop!", 'Whoops! Are you okay?!'],
+    pileHurt: ['Ow! Hey, I was already down, silly!', 'Eep! Watch out!', 'Ow! Not on me!'],
+    pileLook: ['Pile-up! Are you okay?!', 'Whoa! A rider sandwich!', 'Oh no! Everybody okay?!'],
+  },
+  howlau: {
+    pileHit: ["My bad, my man! Couldn't stop!", 'Whoa, sorry buddy!', "Oops. Didn't see you there, my friend."],
+    pileHurt: ['Hey! I was already down, my man!', 'Ow! Really, buddy?', 'Thanks a lot, my friend.'],
+    pileLook: ['Ha! Pile-up!', 'Whoa! You two okay?', 'Nice stack, my man.'],
+  },
+  mannequin: {
+    pileHit: ["Dude! Sorry! Couldn't stop!", 'Bro, my bad!', 'Whoa! Incoming! Sorry, dude!'],
+    pileHurt: ['Dude! I was already down!', 'Bro! Seriously?', 'Gnarly. Get off me, dude.'],
+    pileLook: ['Whoa! Total pile-up, dude!', 'Gnarly stack, bro!', 'Dude! You guys okay?'],
+  },
+};
+/** A character's pile-up lines in the order they are to be recorded: [event, text], pileHit's, pileHurt's, pileLook's. */
+export function pileupLines(character) {
+  const t = PILEUP_LINES[character];
+  return t ? PILEUP_EVENTS.flatMap((e) => (t[e] || []).map((text) => [e, text])) : [];
+}
+const P_PILE_TWO = 0.6; // a second line after a pile-up's first (the victim's, or a bystander's)
+
 const P_DROP = 1.5; // above the chat, below a trick: a bonk or big air is commented on first
 const DROP_AGAIN = 5; // s after a dropWait line that the same friend, still standing there, says the other one
 
@@ -483,7 +551,7 @@ const P_SELF_FALL = 0.45; // a fallen friend comments on it themselves...
 const P_NOBODY = 0.2; // ... or nobody does
 const P_NEAR = 0.4; // a friend whoops at the player's near miss ...
 const NEAR_COOL = 40; // ... at most once in this many seconds (the whoo's own cooldown is shared too)
-const COOLDOWN = { ranger: 20, karen: 12, hup: 5, otherBonk: 8, whoo: 5, otherAir: 10, passed: 30, chase: 25, slowpoke: 40, pushback: 10, start: 0, ouch: 0, selfFall: 0, otherFall: 0, otherWater: 0, dropWait: 3.5, dropGo: 4, dropCheer: 15, catchphrase: 90, rutsong: 600 };
+const COOLDOWN = { ranger: 20, karen: 12, hup: 5, otherBonk: 8, whoo: 5, otherAir: 10, passed: 30, chase: 25, slowpoke: 40, pushback: 10, start: 0, ouch: 0, selfFall: 0, otherFall: 0, otherWater: 0, dropWait: 3.5, dropGo: 4, dropCheer: 15, catchphrase: 90, rutsong: 600, pileHit: 0, pileHurt: 0, pileLook: 8 };
 
 export class Chatter {
   /**
@@ -542,7 +610,7 @@ export class Chatter {
 
   /**
    * Something happened. `who` is 'player' or a friend slot (0, 1).
-   *   { type: 'crash', who, cause }  { type: 'bonk', who }  { type: 'air', who, airTime }
+   *   { type: 'crash', who, cause, into }  (into: cause 'pileup', who they ran into)  { type: 'bonk', who }  { type: 'air', who, airTime }
    *   { type: 'passed', who }  { type: 'chase', who }  { type: 'pushback' }  { type: 'start' }
    *   { type: 'dropWait', who }  a friend has pulled up at the lip of a steep drop
    *   { type: 'dropGo', who }    that friend rolls in at last, alone
@@ -568,7 +636,8 @@ export class Chatter {
         const prio = water ? P_WATER : P_FALL;
         this._drop(P_TRICK + 1); // whatever trick was about to be cheered no longer happened
         this._add({ at: t, until: t + OUCH_WINDOW, prio, speaker: ev.who, event: 'ouch' });
-        if (ev.who === 'player') this._add({ at: t + REACT_DELAY, until: t + REACT_DELAY + 3, prio, speaker: 'friend', event: water ? 'otherWater' : 'otherFall', about: 'player' });
+        if (ev.cause === 'pileup' && ev.into != null && ev.into !== ev.who) this._pileup(ev, prio);
+        else if (ev.who === 'player') this._add({ at: t + REACT_DELAY, until: t + REACT_DELAY + 3, prio, speaker: 'friend', event: water ? 'otherWater' : 'otherFall', about: 'player' });
         else {
           const x = r();
           if (x < P_SELF_FALL) this._add({ at: t + REACT_DELAY, until: t + REACT_DELAY + 3, prio, speaker: ev.who, event: 'selfFall' });
@@ -657,7 +726,11 @@ export class Chatter {
         this.queue.splice(i--, 1);
         continue;
       }
-      const who = q.speaker === 'stranger' ? (strangerNear(q) ? 'stranger' : null) : q.speaker === 'friend' ? this._pickFriend(q) : this._can(q.speaker, q.event) ? q.speaker : null;
+      const pick = (event) => (q.speaker === 'stranger' ? (strangerNear(q) ? 'stranger' : null) : q.speaker === 'friend' ? this._pickFriend(q, event) : this._can(q.speaker, event) ? q.speaker : null);
+      let event = q.event;
+      let who = pick(event);
+      // (a line not recorded yet, a pile-up's: today's line instead, if it has one; `alt`)
+      if (who == null && q.alt && now - (this.said.get(q.alt) ?? -Infinity) >= COOLDOWN[q.alt]) who = pick((event = q.alt));
       if (who == null) {
         this.queue.splice(i--, 1);
         continue;
@@ -665,11 +738,11 @@ export class Chatter {
       this.queue.splice(i, 1);
       if (who === 'stranger') return this._stranger(q, now);
       const character = this._character(who);
-      const list = this.bank[character][q.event];
-      const variant = this._variant(character, q.event, list.length);
+      const list = this.bank[character][event];
+      const variant = this._variant(character, event, list.length);
       const line = list[variant];
       const d = Math.max(0.2, +line.d || 1);
-      this.said.set(q.event, now);
+      this.said.set(event, now);
       if (q.tag) this.said.set(q.tag, now);
       if (q.event === 'pushback') this.pushbackArmed = false;
       if (q.event === 'rutsong') {
@@ -687,9 +760,24 @@ export class Chatter {
           st.said = true; // (catching up says it early only before the first time)
         }
       }
-      return { character, event: q.event, variant, who, t: +line.t || 0, d, text: verbal ? line.text || '' : '' };
+      return { character, event, variant, who, t: +line.t || 0, d, text: verbal ? line.text || '' : '' };
     }
     return null;
+  }
+
+  /** A pile-up's lines (PILEUP_EVENTS above): `ev.who` rode into `ev.into`, who was down. */
+  _pileup(ev, prio) {
+    const at = this.now + REACT_DELAY;
+    const two = this.rng() < P_PILE_TWO;
+    if (ev.who !== 'player') {
+      this._add({ at, until: at + 3, prio, speaker: ev.who, event: 'pileHit', alt: 'selfFall' });
+      if (!two) return;
+      if (ev.into !== 'player') this._add({ at: at + 0.4, until: at + 5, prio, speaker: ev.into, event: 'pileHurt' });
+      else this._add({ at: at + 0.4, until: at + 5, prio, speaker: 'friend', event: 'pileLook', about: ev.who, not: [ev.who] });
+    } else {
+      this._add({ at, until: at + 3, prio, speaker: ev.into, event: 'pileHurt' });
+      this._add({ at: at + 0.4, until: at + 5, prio, speaker: 'friend', event: two ? 'pileLook' : 'otherFall', about: ev.into, not: [ev.into], alt: two ? 'otherFall' : undefined });
+    }
   }
 
   /** Every speaker of conversation `id` is on this ride (the player or a friend, any seat). */
@@ -916,14 +1004,14 @@ export class Chatter {
     if (who === 'player') return NONVERBAL.has(event) || ((event === 'catchphrase' || event === 'rutsong') && !s.crashed);
     if (!((s.dist && s.dist[who]) <= HEAR_DIST)) return false;
     if (event === 'dropWait' && !(s.ponder && s.ponder[who])) return false; // only while still standing at the lip
-    return event === 'ouch' || event === 'selfFall' || !(s.down && s.down[who]);
+    return event === 'ouch' || event === 'selfFall' || event === 'pileHit' || event === 'pileHurt' || !(s.down && s.down[who]);
   }
 
-  /** A friend to comment on `q.about`: any who can, never the one it is about. */
-  _pickFriend(q) {
+  /** A friend to comment on `q.about`: any who can, never the one it is about (nor one in `q.not`). */
+  _pickFriend(q, event = q.event) {
     const n = (this.ctx.friends || []).length;
     const ok = [];
-    for (let i = 0; i < n; i++) if (i !== q.about && this._can(i, q.event)) ok.push(i);
+    for (let i = 0; i < n; i++) if (i !== q.about && !(q.not && q.not.includes(i)) && this._can(i, event)) ok.push(i);
     if (!ok.length) return null;
     return ok[Math.floor(this.rng() * ok.length) % ok.length];
   }

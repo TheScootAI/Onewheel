@@ -29,6 +29,7 @@ import { GOOFY, Rider } from './rider/rider.js';
 import { disposeSkin, fetchSkinFile, parseSkin } from './rider/skin.js';
 import { BUILT_IN, Built, Picks, prefetchAllowed, prefetchOrder } from './riderload.js';
 import { Friends } from './rider/friends.js';
+import { PileUp } from './pileup.js';
 import { Dust } from './rider/dust.js';
 import { ChaseCamera } from './camera.js';
 import { Input } from './input.js';
@@ -249,6 +250,10 @@ async function boot() {
   const health = new Health();
   if (params.get('health') === 'off') health.enabled = false; // (for comparing: falls cost nothing)
   hud.healthOff(!health.enabled);
+  // --- pile-ups (pileup.js, docs/features/pileups.md): riding into anyone who is down puts you down too, anyone into anyone
+  const pileup = new PileUp();
+  if (params.get('pileup') === 'off') pileup.enabled = false; // (for comparing: nobody trips over anybody)
+  const pileRiders = [{ id: 'player', sim: null, body: null }, { id: 0, sim: null, body: null }, { id: 1, sim: null, body: null }];
   let lastImpact = 0; // m/s of the last touchdown (onLand): a hard landing's damage goes by it
   let lowPending = false; // "Take it easy" waits until the rider is back up
   // --- segment timing (segments.js, docs/features/segments.md): the player's time through each stretch, in game time; bests in tf-segment-bests
@@ -435,9 +440,11 @@ async function boot() {
   friends.onFall = (name, fsim, cause, slot) => {
     const far = Math.hypot(fsim.x - sim.x, fsim.z - sim.z);
     if (state !== 'riding' || far > 60) return;
-    hud.toast(`${riderLabel(name)} is down`, 1800); // (a spoken comment's subtitle replaces it)
+    const into = cause === 'pileup' ? fsim.pileInto : undefined; // (pileup.js: who they rode into, 'player' or a slot)
+    const victim = into === 'player' ? 'you' : into != null ? riderLabel(friends.slots[into]?.name || '') : '';
+    hud.toast(into != null ? `${riderLabel(name)} piled into ${victim}` : `${riderLabel(name)} is down`, 1800); // (a spoken comment's subtitle replaces it)
     sound.crash(Math.abs(fsim.v) * clamp(1 - far / 40, 0.1, 0.6));
-    chatter.event({ type: 'crash', who: slot, cause });
+    chatter.event({ type: 'crash', who: slot, cause, into });
   };
   // The characters come before the title screen does (the owner: "the characters need to all be
   // loaded before it starts"). No time limit: a character that fails to download is a warning and
@@ -627,9 +634,10 @@ async function boot() {
   sim.onCrash = (cause, v) => {
     rider.startFall(sim, cause);
     if (cause === 'rut') hud.toast('Rutted!', 1400);
+    if (cause === 'pileup') hud.toast(`Pile-up! Into ${riderLabel(friends.slots[sim.pileInto]?.name || '')}`, 1800);
     chase.shake = 0.12;
     sound.crash(Math.abs(v));
-    chatter.event({ type: 'crash', who: 'player', cause });
+    chatter.event({ type: 'crash', who: 'player', cause, into: cause === 'pileup' ? sim.pileInto : undefined });
     cutLine();
     respawnTimer = MAX_DOWN_TIME;
     // health (health.js): this fall's damage, once per crash, the player's only, while riding and before any ambulance
@@ -1253,6 +1261,24 @@ async function boot() {
     return autoInput;
   }
 
+  /**
+   * Who rode into whom (pileup.js): the player and the riding friends, each where their body lies once down (the ragdoll's
+   * pelvis). Only while riding: on the title screen the backdrop's autopilot never steers round anybody.
+   */
+  function pileUps(dt) {
+    let n = 0;
+    const put = (id, sim, r) => {
+      const p = pileRiders[n++];
+      p.id = id;
+      p.sim = sim;
+      p.body = r.fall.active ? r.root.position : null;
+    };
+    put('player', sim, rider);
+    friends.slots.forEach((slot, i) => slot.name && put(i, slot.buddy.sim, slot.rider));
+    pileup.enabled = state === 'riding' && !ambulance.holds && params.get('pileup') !== 'off';
+    pileup.step(dt, pileRiders.slice(0, n));
+  }
+
   /** Advance the sim and everything that follows it by dt seconds of game time. */
   let acc = 0;
   let summited = 0; // slot of the last mountain whose lookout the rider reached
@@ -1261,7 +1287,8 @@ async function boot() {
     acc += dt;
     while (acc >= FIXED_STEP) {
       sim.step(FIXED_STEP, inp);
-      friends.step(FIXED_STEP, sim, rider.fall.active ? rider.root.position : sim);
+      friends.step(FIXED_STEP, sim, rider.fall.active ? rider.root.position : sim, pileup);
+      pileUps(FIXED_STEP);
       acc -= FIXED_STEP;
     }
     poseBoard(board, sim);
@@ -1690,7 +1717,7 @@ async function boot() {
 
   // test / debug hooks (see tools/shot.cjs)
   window.__tf = {
-    sim, rider, friends, chase, camera, sound, chatter, hud, forest, cover, water, signs, ruts, landmarks, skills, greatLakes, renderer, auto, input, adaptive, applyLevel, blurDbg, post,
+    sim, rider, friends, pileup, chase, camera, sound, chatter, hud, forest, cover, water, signs, ruts, landmarks, skills, greatLakes, renderer, auto, input, adaptive, applyLevel, blurDbg, post,
     /** draw one frame from a free camera at `from` looking at `to` ([x, y, z] each) */
     view(from, to) {
       liftView(0, 0); // (the title screen's offset is for the menu backdrop only)

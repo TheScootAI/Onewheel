@@ -23,7 +23,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { LINES, passerScript, SHOUTS } from '../src/world/passersby.js';
-import { CONVO_SPEAKERS, convoLines } from '../src/chatter.js';
+import { CONVO_SPEAKERS, convoLines, PILEUP_LINES, pileupLines } from '../src/chatter.js';
 
 /** Event of each line, in script order (chatter.js picks among an event's lines). */
 export const EVENTS = [
@@ -176,6 +176,14 @@ for (const name of CONVO_SPEAKERS) {
   SCRIPTS[name].events = [...(SCRIPTS[name].events ?? EVENTS), ...more.map(() => 'convo')];
   SCRIPTS[name].lines.push(...more);
 }
+// Written, NOT recorded yet: lines waiting for a take (2026-12-02, pile-ups: the owner, "Should have dialogs for it as
+// well"). PILEUP_LINES in src/chatter.js, per character [event, text] in recording order (pileHit x3, pileHurt x3,
+// pileLook x3). They are not in SCRIPTS yet, so a rebuild still matches the takes there are and the conversation lines are
+// still each script's tail. The job that records them: one more eleven_v4 take per character, then move them in here,
+// after the conversations (`SCRIPTS[c].events.push(...e)`, `SCRIPTS[c].lines.push(...text)`), append them to the sprite
+// (node tools/voice_add.mjs append <id> --from <first index> --take K) and let tests/chatter.test.mjs's conversation test
+// take the pile-up lines as the new tail. Until then chatter.js says none of them (no line in the bank, no subtitle).
+export const PENDING = Object.fromEntries(Object.keys(PILEUP_LINES).map((c) => [c, pileupLines(c)]));
 SCRIPTS.parkranger = { style: 'stern American park ranger shouting at a rider, firm, not cruel (ElevenLabs "Declan Sage", eleven_v4)', lines: SHOUTS.ranger };
 SCRIPTS.karen = { style: 'shrill indignant entitled hiker, comedic, over the top (ElevenLabs "Jen Frankie - Entitled & Spoiled", eleven_v4)', lines: SHOUTS.karen };
 const PASSER_STYLE = {

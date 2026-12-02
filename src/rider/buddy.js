@@ -29,6 +29,7 @@ import { skillNear } from '../world/skillplan.js';
 import { brushZone, brushStrength } from '../world/brushplan.js';
 import { slowZone, fordNear, SKILLS_PICK } from '../world/slowplan.js';
 import { clamp, hash2i, makeRng, smoothstep, wrapAngle } from '../util.js';
+import { PILE_V, RIDER_R } from '../pileup.js';
 
 const DOWN_TIME = 3.6; // s on the ground after a fall
 const V_MAX = 12.2; // m/s (27 mph): a friend's ceiling. The player's board goes to 30 mph before it nosedives, so a player holding 27 or more (deep in the haptic buzz) leaves them until they ease off
@@ -103,6 +104,22 @@ const PONDER_AFTER = [0.9, 2.3]; // s after the player has dropped in that the f
 const PONDER_SEEN = 25; // m: the player is this close before the standing-about is timed
 const P_BAIL = 0.12; // now and then one loses their nerve and stands there about twice as long
 
+// --- pile-ups (pileup.js, docs/features/pileups.md): someone is down on the trail ahead (the player while we are not coming
+// back to them, or the other friend). A friend who sees it in time rides round it, slowly; one who does not, rides its usual
+// line and may well go down on top of them. Seeing it is decided once per fall per friend, on its own stream (pileRng):
+//   * too close to react: the fallen rider was under REACT_T s of its speed ahead (at least REACT_MIN m) when first seen
+//   * or not looking: P_MISS of the time otherwise (chatting, admiring a tree)
+// Seen: from AVOID_LOOK m ahead it steers its side out past them (the far side from where they lie, PASS_CLEAR beyond each
+// shape) and from AVOID_SLOW m it creeps by at V_PAST, under pileup.js PILE_V: a nudge then is nothing.
+const AVOID_LOOK = 30; // m ahead (on the ground, the way it is going) that a fallen rider is looked out for
+const AVOID_SLOW = 12; // m ahead within which it slows to V_PAST
+export const V_PAST = 2.4; // m/s creeping past someone who is down (well under PILE_V)
+const PASS_CLEAR = 0.35; // m between its capsule (RIDER_R) and a hazard's edge when steering round
+const REACT_T = 0.9; // s of its speed: nearer than that when first seen is too late to react
+const REACT_MIN = 3; // m: ... and always within this
+export const P_MISS = 0.2; // chance a friend who could react does not notice (seeded, once per fall)
+if (V_PAST >= PILE_V) throw new Error('V_PAST must stay under pileup.js PILE_V');
+
 // --- closer at speed (the owner, of the speed trial: "at the higher speed the other friends were closer and
 // that was increasing the feeling as well, a little view blocking but that is ok"). Near things passing
 // close are what makes speed felt (docs/features/speed-feel.md), so as the player's speed rises the leading
@@ -132,6 +149,7 @@ export function sideAt(side, k) {
 const _b = { s: 0, d: 0 };
 const _p = { s: 0, d: 0 };
 const _w = { x: 0, z: 0 }; // where to wait while the player is in a pump circuit
+const _hz = { s: 0, d: 0 }; // a hazard's place on the trail (_avoid)
 
 /** No bridge from just behind s to 40 m of trail ahead: somewhere a friend can pull over and stop (not out at the side of a deck, over the river). */
 function dryAhead(s) {
@@ -222,6 +240,9 @@ export class Buddy {
     this.easeGap = this._pick(EASE_GAP);
     this.waitGap = this._pick(WAIT_GAP);
     this.input = { thr: 0, steer: 0, jump: false };
+    this.hazards = []; // where riders lie who are down, other than us (pileup.js hazardsFor; friends.js sets it each step)
+    this.pileRng = makeRng(6151 + index * 53); // its own stream: noticing a fall must not move the planned falls or the easing off
+    this.seen = new Map(); // who is down -> true (seen in time: rides round) / false (did not see them)
     this.onFall = null; // (cause): the body should ragdoll
     this.onUp = null; // back on the board
     this.sim.onCrash = (cause) => {
@@ -450,6 +471,10 @@ export class Buddy {
     // never into a sign's panel (land.js signLane: pulled over at a steep drop, a friend's own edge is where the signs stand)
     // (from 6 m behind to 16 m ahead: a board takes a few metres to move across, and one aiming far ahead
     // round a bend cuts toward its inside, so where the board itself drifts out toward a panel it is steered in)
+    // someone down on the trail ahead (pileup.js): round them, slowly, if we saw them in time
+    const av = this._avoid(side, want);
+    side = av.side;
+    want = av.want;
     let lat = side + cut;
     const sg = Math.sign(_b.d) || Math.sign(lat);
     const near = sg ? Math.min(signLane(_b.s, sg), signLane(_b.s + 5, sg)) : Infinity;
@@ -555,6 +580,51 @@ export class Buddy {
     return toStop > 0.5 ? Math.min(1.6, Math.sqrt(2 * PONDER_BRAKE * (toStop - 0.25))) : 0;
   }
 
+  /**
+   * Steer round and slow past anyone down ahead (this.hazards: points with a radius, the board's and the body's, of
+   * riders other than us). Returns { side, want }: the side offset to ride at (m off the centre line, + to the
+   * trail's +x) and the speed to ride at. A fallen rider not seen in time (REACT_T, P_MISS) changes nothing.
+   */
+  _avoid(side, want) {
+    const sim = this.sim;
+    const out = { side, want };
+    // forget the ones who are up again
+    for (const who of this.seen.keys()) if (!this.hazards.some((h) => h.who === who)) this.seen.delete(who);
+    if (!this.hazards.length) return out;
+    const sp = Math.abs(sim.v);
+    const yaw = sim.moveYaw ?? sim.yaw;
+    const sg = sim.v < 0 ? -1 : 1;
+    const fx = Math.sin(yaw) * sg;
+    const fz = Math.cos(yaw) * sg;
+    // (coming back to a fallen player: `return` slows by itself and stops short, and never misses them by not looking; but
+    // one following right behind when they went down may still be too close to stop)
+    const coming = this.state === 'return' || this.state === 'pit';
+    let lo = -Infinity; // the side must be at least this ...
+    let hi = Infinity; // ... and at most this (round every shape on its far side)
+    for (const h of this.hazards) {
+      const dx = h.x - sim.x;
+      const dz = h.z - sim.z;
+      const ahead = dx * fx + dz * fz;
+      const dist = Math.hypot(dx, dz);
+      if (dist > AVOID_LOOK || ahead < -1) continue;
+      if (!this.seen.has(h.who)) this.seen.set(h.who, dist > Math.max(REACT_MIN, sp * REACT_T) && (coming || this.pileRng() >= P_MISS));
+      if (!this.seen.get(h.who)) continue;
+      if (ahead < AVOID_SLOW && dist < AVOID_SLOW) out.want = Math.min(out.want, V_PAST);
+      if (coming) continue;
+      const q = nearestTrail(h.x, h.z, _hz);
+      const clear = h.r + RIDER_R + PASS_CLEAR;
+      // pass on the side of the line away from them (by the board's own side of the tread when they lie dead centre)
+      if (q.d > 0 || (q.d === 0 && this.side < 0)) hi = Math.min(hi, q.d - clear);
+      else lo = Math.max(lo, q.d + clear);
+    }
+    if (lo > -Infinity || hi < Infinity) {
+      // both limits at once (one shape each side of the line): squeeze between if there is room, else keep the side and creep
+      if (lo <= hi) out.side = clamp(side, lo, hi);
+      else out.want = Math.min(out.want, V_PAST);
+    }
+    return out;
+  }
+
   /** Lean for a target speed, and step. */
   _drive(dt, want) {
     const sim = this.sim;
@@ -569,7 +639,7 @@ export class Buddy {
   }
 }
 
-/** Riders are solid to each other (the owner: "Don't let riders clip through each other"). */
+/** Riders who are up are solid to each other (the owner: "Don't let riders clip through each other"); one who is down is a pile-up (pileup.js). */
 export const RIDER_SPACE = 1.25; // m between two riders' centres, on the ground
 const SPACE_STEP = 0.2; // the most a friend is moved in one step (m): a pass at 12 m/s closing is 0.2 m a 60 Hz step
 const _sep = { s: 0, d: 0 };
@@ -586,6 +656,8 @@ export function separate(player, sims, min = RIDER_SPACE) {
     let dz = a.z - b.z;
     let d = Math.hypot(dx, dz);
     if (d >= min) return;
+    // (between riders who are up only: someone who is down is pileup.js's, not pushed aside. Riding into them is a pile-up)
+    if (a.crashed || b.crashed) return;
     // in a boulder garden's corridor or down a split's path (slowplan.js) a sideways push puts a friend into a boulder:
     // there it is moved along the trail instead, the way it is from the other (a player holding 18 mph rode up on
     // a friend held to V_BOULDER, and it went down, cause 'rock')

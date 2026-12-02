@@ -1,0 +1,313 @@
+// Pile-ups (src/pileup.js, docs/features/pileups.md): ride into anyone who is down and you go down too, anyone into
+// anyone. Headless: the player on autopilot and the friends (buddy.js) as main.js steps them (tests/pileup-crew.mjs).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { BOARD_HALF, BODY_R, CLEAR_H, PILE_V, PileUp, RIDER_R, segDist } from '../src/pileup.js';
+import { RIDER_SPACE, V_PAST, separate } from '../src/rider/buddy.js';
+import { trailAhead, trailX, trailHeading } from '../src/world/land.js';
+import { Ambulance } from '../src/ambulance.js';
+import { CAUSE_FACTOR, FALL_NAME, Health, damageFor } from '../src/health.js';
+import { Chatter, EVENTS, NONVERBAL, PILEUP_EVENTS, PILEUP_LINES, pileupLines } from '../src/chatter.js';
+import { readFileSync } from 'node:fs';
+import { crew } from './pileup-crew.mjs';
+
+const MPH = 2.23694;
+
+/** Put friend i down, still, on the centre line at trail parameter s (it stays down `hold` s). */
+function down(w, i, s, hold = 20) {
+  const b = w.buddies[i];
+  b.sim.reset(s);
+  b.sim.crash('rock', 0);
+  b.down = hold;
+  return b;
+}
+
+test('the player rides into a friend lying on the trail at speed: down too, cause pileup, into that friend', () => {
+  const w = crew({ friends: 2, speed: 8, getUp: null });
+  w.run(4);
+  const s0 = w.player.z;
+  down(w, 0, trailAhead(s0, 30));
+  w.buddies[1].sim.reset(trailAhead(s0, 80)); // (the other one well out of the way)
+  w.run(8, () => !w.player.crashed);
+  assert.equal(w.player.crashCause, 'pileup');
+  assert.equal(w.player.pileInto, 0);
+  assert.equal(w.hits[0].who, 'player');
+  assert.ok(w.hits[0].closing >= PILE_V);
+});
+
+test('slowly into a friend who is down is a nudge: nothing happens', () => {
+  const w = crew({ friends: 1, speed: 2.5, getUp: null });
+  w.run(3);
+  down(w, 0, trailAhead(w.player.z, 10));
+  w.run(10);
+  assert.equal(w.player.crashed, false);
+  assert.equal(w.hits.length, 0);
+});
+
+test('a friend following close behind the player when they fall cannot stop: down on top of them', () => {
+  const w = crew({ friends: 1, speed: 9, getUp: null });
+  w.run(3);
+  const b = w.buddies[0];
+  // right behind the player, on their line, at their speed
+  b.sim.reset(trailAhead(w.player.z, -3.5));
+  b.sim.yaw = w.player.yaw;
+  b.sim.moveYaw = w.player.moveYaw;
+  b.sim.v = w.player.v;
+  b.side = 0;
+  w.player.crash('rock');
+  w.run(4);
+  assert.equal(b.sim.crashed, true, 'the friend went down');
+  assert.equal(b.sim.crashCause, 'pileup');
+  assert.equal(b.sim.pileInto, 'player');
+});
+
+test('friends coming back to a fallen player stop short of them: never a pile-up', () => {
+  for (const speed of [6, 9]) {
+    const w = crew({ friends: 2, speed, getUp: null });
+    w.run(10);
+    w.player.crash('rock');
+    w.run(12);
+    for (const b of w.buddies) assert.equal(b.sim.crashed, false, `${speed} m/s: a friend fell (${b.sim.crashCause})`);
+    assert.equal(w.hits.length, 0);
+  }
+});
+
+test('a friend who has not seen the other one down rides into them; one who has rides round, slowly', () => {
+  // friend 1 coming up behind friend 0, who is down on friend 1's own line
+  const run = (seen) => {
+    const w = crew({ friends: 2, speed: 3.5, getUp: null }); // (the player well behind, under PILE_V: friend 1 is the one riding at them)
+    w.run(3);
+    const b1 = w.buddies[1];
+    b1.side = 0;
+    b1.sim.reset(trailAhead(w.player.z, 10));
+    b1.sim.yaw = w.player.yaw;
+    b1.sim.moveYaw = w.player.moveYaw;
+    b1.sim.v = 8;
+    const b0 = down(w, 0, trailAhead(w.player.z, 40));
+    w.run(0.05); // (pileup.js has seen friend 0 go down)
+    b1.seen.set(0, seen);
+    let minGap = Infinity;
+    w.run(6, () => {
+      minGap = Math.min(minGap, Math.hypot(b1.sim.x - b0.sim.x, b1.sim.z - b0.sim.z));
+      return !b1.sim.crashed;
+    });
+    return { w, b1, minGap };
+  };
+  const blind = run(false);
+  assert.equal(blind.b1.sim.crashCause, 'pileup');
+  assert.equal(blind.b1.sim.pileInto, 0);
+  const saw = run(true);
+  assert.equal(saw.b1.sim.crashed, false, 'it rode round');
+  assert.ok(saw.minGap < 6, `it went past (${saw.minGap.toFixed(1)} m at the closest)`);
+});
+
+test('chain reaction: a friend down, the player rides into them, the friend right behind the player piles in too', () => {
+  const w = crew({ friends: 2, speed: 8, getUp: null });
+  w.run(4);
+  down(w, 0, trailAhead(w.player.z, 25));
+  const b1 = w.buddies[1];
+  b1.side = 0;
+  b1.sim.reset(trailAhead(w.player.z, -3));
+  b1.sim.yaw = w.player.yaw;
+  b1.sim.moveYaw = w.player.moveYaw;
+  b1.sim.v = w.player.v;
+  b1.state = 'follow';
+  w.run(0.05);
+  b1.seen.set(0, false); // (watching the player's back, not the trail ahead)
+  w.run(8);
+  const pairs = w.hits.map((h) => `${h.who}>${h.into}`);
+  assert.equal(pairs[0], 'player>0', pairs.join(' '));
+  assert.ok(pairs.includes('1>player') || pairs.includes('1>0'), pairs.join(' '));
+});
+
+test('riders who are up still keep apart (separate); one who is down is neither pushed nor pushes', () => {
+  const at = (s, d) => ({ x: trailX(s) + d, z: s, yaw: trailHeading(s), crashed: false });
+  const player = at(600, 0);
+  const f = at(600, 0.5);
+  separate(player, [f]);
+  assert.ok(Math.hypot(f.x - player.x, f.z - player.z) > 0.5 + 0.1, 'pushed apart');
+  const g = at(600, 0.5);
+  player.crashed = true;
+  separate(player, [g]);
+  assert.equal(g.x, trailX(600) + 0.5, 'not pushed off a fallen player');
+  player.crashed = false;
+  g.crashed = true;
+  separate(player, [g]);
+  assert.equal(g.x, trailX(600) + 0.5, 'a fallen friend is not moved');
+  assert.ok(RIDER_SPACE > 0);
+});
+
+/** A stand-in BoardSim for the geometry: at (x, z) heading +z at speed v. */
+function fake(x, z, v, extra = {}) {
+  return { x, z, y: 0, yaw: 0, moveYaw: 0, v, grounded: true, crashed: false, crashCause: '', crash(c) { this.crashed = true; this.crashCause = c; }, ...extra };
+}
+
+test('the shapes: board and body of the fallen, closing speed, a graze, a hop over', () => {
+  // closing head-on into a body lying still 1 m ahead
+  const one = (u, f, body) => {
+    const p = new PileUp();
+    const fs = fake(f[0], f[1], 0);
+    fs.crashed = true;
+    const riders = [{ id: 'a', sim: u, body: null }, { id: 'b', sim: fs, body }];
+    p.step(1 / 120, riders); // (records who is down)
+    for (let t = 0; t < 2 && !u.crashed; t += 1 / 120) {
+      const k = Math.sin(u.moveYaw);
+      u.x += k * u.v / 120;
+      u.z += Math.cos(u.moveYaw) * u.v / 120;
+      p.step(1 / 120, riders);
+    }
+    return u.crashed;
+  };
+  assert.equal(one(fake(0, 0, PILE_V + 0.5), [0, 3], null), true, 'straight into them');
+  assert.equal(one(fake(0, 0, PILE_V - 0.5), [0, 3], null), false, 'slower than PILE_V: a nudge');
+  // the body where the caller says it lies (the ragdoll), not where the board is
+  assert.equal(one(fake(2, 0, 6), [0, 3], { x: 2, z: 3 }), true, 'into the body, a long way from its board');
+  assert.equal(one(fake(0.55 + BOARD_HALF * 0, 0, 6), [0, 3], { x: 3, z: 3 }), false, 'past the board 0.55 m to the side: clear');
+  // riding past at the side of a body, only just touching: a graze along it closes at nothing
+  const graze = fake(RIDER_R + BODY_R - 0.02, -3, 6);
+  assert.equal(one(graze, [9, 9], { x: 0, z: 0 }), false, 'a graze is no pile-up');
+  // in the air over them
+  assert.equal(one(fake(0, 0, 6, { grounded: false, y: CLEAR_H + 0.1 }), [0, 3], null), false, 'hopped over');
+  assert.equal(one(fake(0, 0, 6, { grounded: false, y: CLEAR_H - 0.1 }), [0, 3], null), true, 'not high enough');
+  // a segment distance check
+  const c = {};
+  assert.ok(Math.abs(segDist(0, 0, 0, 1, 1, 0, 1, 1, c) - 1) < 1e-9);
+  assert.ok(Math.abs(segDist(0, 0, 0, 1, 0, 2, 0, 3, c) - 1) < 1e-9);
+});
+
+test('health: a pile-up hurts like an ordinary fall at that speed, a little less (0.8); the ambulance only when it empties the meter', () => {
+  assert.equal(CAUSE_FACTOR.pileup, 0.8);
+  assert.equal(FALL_NAME.pileup, 'a pile-up');
+  for (const mph of [10, 15, 20, 25]) {
+    const v = mph / MPH;
+    assert.ok(damageFor('pileup', v) <= damageFor('rock', v) && damageFor('pileup', v) >= Math.round(damageFor('rock', v) * 0.8) - 1, `${mph} mph`);
+  }
+  const h = new Health();
+  const a = new Ambulance();
+  const hit = h.fall('pileup', 20 / MPH);
+  assert.equal(hit.out, false);
+  assert.equal(a.crash('pileup', 20 / MPH, { x: 0, z: 1 }, hit.out), false, 'no ambulance from a pile-up alone');
+  assert.equal(a.state, 'idle');
+  h.value = 3;
+  const last = h.fall('pileup', 20 / MPH);
+  assert.equal(last.out, true);
+  assert.equal(a.crash('pileup', 20 / MPH, { x: 0, z: 1 }, last.out), true, 'the last point: the ambulance');
+  assert.equal(a.reason, 'health');
+});
+
+test('deterministic: the same ride twice has the same pile-ups at the same moments', () => {
+  const once = () => {
+    const w = crew({ start: 420, friends: 2, falls: true, speed: 20 / MPH });
+    w.run(150);
+    return JSON.stringify(w.hits.map((h) => [h.who, h.into, h.t.toFixed(4), h.closing.toFixed(4)]));
+  };
+  const a = once();
+  assert.equal(a, once());
+});
+
+test('a ride with two friends: pile-ups happen, from the friends\' own falls in front of a fast player', () => {
+  // the autopilot player never steers round anybody: an upper bound for a player who does
+  const w = crew({ start: 420, friends: 2, falls: true, speed: 20 / MPH });
+  w.run(300);
+  assert.ok(w.falls.friends >= 1);
+  assert.ok(w.hits.length >= 1 && w.hits.length <= 6, `${w.hits.length} pile-ups in 5 minutes`);
+  for (const h of w.hits) assert.ok(h.closing >= PILE_V);
+});
+
+// --- the dialogs (chatter.js)
+
+const FRIENDS = ['gent', 'pixie'];
+function bankWith(pile) {
+  const b = {};
+  for (const c of ['rootbeer', ...FRIENDS]) {
+    b[c] = {};
+    for (const e of [...EVENTS, ...(pile ? PILEUP_EVENTS : [])]) b[c][e] = [0, 1, 2].map((v) => ({ t: v * 2, d: NONVERBAL.has(e) ? 0.4 : 1.2, text: `${c} ${e} ${v}` }));
+  }
+  return b;
+}
+function listen(ch, seconds, ctx) {
+  const said = [];
+  for (let t = 0; t < seconds; t += 0.05) {
+    const l = ch.update(0.05, ctx);
+    if (l) said.push(l);
+  }
+  return said;
+}
+const ctx = (down = [false, false]) => ({ riding: true, player: 'rootbeer', friends: FRIENDS, dist: [6, 9], down });
+
+test('dialog: a friend rides into the fallen player: they say pileHit (while down), then the other friend pileLook', () => {
+  let got = false;
+  for (let seed = 1; seed < 12 && !got; seed++) {
+    const ch = new Chatter(bankWith(true), seed);
+    ch.event({ type: 'crash', who: 'player', cause: 'rock' });
+    listen(ch, 6, ctx());
+    ch.event({ type: 'crash', who: 0, cause: 'pileup', into: 'player' });
+    const said = listen(ch, 8, ctx([true, false])).filter((l) => !NONVERBAL.has(l.event));
+    assert.equal(said[0].event, 'pileHit');
+    assert.equal(said[0].who, 0);
+    if (said[1]) {
+      assert.equal(said[1].event, 'pileLook');
+      assert.equal(said[1].who, 1);
+      got = true;
+    }
+  }
+  assert.ok(got, 'the bystander spoke on some seed');
+});
+
+test('dialog: the player rides into a fallen friend: that friend says pileHurt; friend into friend: pileHit then pileHurt', () => {
+  const ch = new Chatter(bankWith(true), 3);
+  ch.event({ type: 'crash', who: 'player', cause: 'pileup', into: 1 });
+  let said = listen(ch, 8, ctx([false, true])).filter((l) => !NONVERBAL.has(l.event));
+  assert.equal(said[0].event, 'pileHurt');
+  assert.equal(said[0].who, 1);
+  assert.ok(!said.some((l) => l.who === 'player'), 'the player only makes its noise');
+  let both = false;
+  for (let seed = 1; seed < 12 && !both; seed++) {
+    const c2 = new Chatter(bankWith(true), seed);
+    c2.event({ type: 'crash', who: 1, cause: 'pileup', into: 0 });
+    said = listen(c2, 8, ctx([true, true])).filter((l) => !NONVERBAL.has(l.event));
+    assert.equal(said[0].event, 'pileHit');
+    assert.equal(said[0].who, 1);
+    if (said[1]) {
+      assert.deepEqual([said[1].event, said[1].who], ['pileHurt', 0]);
+      both = true;
+    }
+  }
+  assert.ok(both);
+});
+
+test('dialog: with the recorded voices (no pile-up lines yet) a pile-up says only lines that exist, never an unrecorded one, and throws nothing', () => {
+  const voices = JSON.parse(readFileSync(new URL('../public/assets/voices/voices.json', import.meta.url), 'utf8'));
+  const bank = Object.fromEntries(Object.entries(voices).map(([id, v]) => [id, v.lines]));
+  for (const ev of [{ who: 0, into: 'player' }, { who: 'player', into: 0 }, { who: 1, into: 0 }]) {
+    for (let seed = 1; seed < 6; seed++) {
+      const ch = new Chatter(bank, seed);
+      ch.event({ type: 'crash', cause: 'pileup', ...ev });
+      const down = [ev.who === 0 || ev.into === 0, ev.who === 1 || ev.into === 1];
+      const said = listen(ch, 8, { riding: true, player: 'rootbeer', friends: ['howlau', 'gent'], dist: [6, 9], down });
+      for (const l of said) {
+        assert.ok(!PILEUP_EVENTS.includes(l.event), `${l.event} is not recorded yet`);
+        assert.ok(bank[l.character][l.event][l.variant], 'a recorded line');
+      }
+    }
+  }
+});
+
+test('dialog table: three lines per role for every character with a voice, in character files the tools read', async () => {
+  const voices = JSON.parse(readFileSync(new URL('../public/assets/voices/voices.json', import.meta.url), 'utf8'));
+  const riders = ['michelle', 'trooper', 'gent', 'rootbeer', 'bolt', 'ranger', 'pixie', 'howlau', 'mannequin'];
+  for (const c of riders) {
+    assert.ok(voices[c], c);
+    for (const e of PILEUP_EVENTS) {
+      assert.ok(PILEUP_LINES[c][e].length >= 3, `${c} ${e}`);
+      for (const text of PILEUP_LINES[c][e]) assert.ok(text.length > 3 && text.length < 60, `${c}: ${text}`);
+    }
+    assert.equal(pileupLines(c).length, PILEUP_EVENTS.length * 3);
+  }
+  const { PENDING, SCRIPTS } = await import('../tools/voices.mjs');
+  for (const c of riders) {
+    assert.deepEqual(PENDING[c], pileupLines(c));
+    for (const [, text] of PENDING[c]) assert.ok(!SCRIPTS[c].lines.includes(text), `${c}: not in the script until it is recorded`);
+  }
+  assert.ok(V_PAST < PILE_V);
+});

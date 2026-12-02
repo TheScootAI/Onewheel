@@ -34,7 +34,7 @@ Read this file, then ONLY the docs for the job in hand (`docs/features/`):
 | burnt forest / meadow flower cards (`meadowcards.js`) | `burnt-forest.md` / `valley-cards.md` |
 | vistas, long views, how far the trail is seen | `vista.md` |
 | boulder gardens, trail splits, fords (`slowplan.js`) | `slowareas.md` |
-| friends (`buddy.js`) / voices and chatter | `friends.md` / `voices.md` (then `docs/voices.md`, `voices` skill) |
+| friends (`buddy.js`) / pile-ups / voices and chatter | `friends.md` / `pileups.md` / `voices.md` (then `docs/voices.md`, `voices` skill) |
 | day and sunset / the Workshop, board colours | `time-of-day.md` / `workshop.md` |
 | the title screen's steps (`menuflow.js`) / rider switching / Start at (`checkpoints.js`) | `menu.md` / `rider-loading.md` / `checkpoints.md` |
 | segment timing, the Times screen | `segments.md` |
@@ -54,8 +54,6 @@ Elsewhere in `docs/`: `rules.md` and `gotchas.md` (long versions of the rules be
 - Where: `tools/where.mjs <kind>` (trail features), `src/world/land.js` (the world), `src/rider/physics.js` (the board; sign conventions in its header), `src/main.js` (loop, `window.__tf`).
 - Screenshots only with `?frames=3`, `tools/shot.cjs` / `shotset.cjs`; no GPU here: frame rate, sound, touch, gamepad are unverifiable (say so).
 - The rules that bite most: `docs/rules.md` (top).
-- Sticks: left up/down = speed, right left/right = steer, nothing else. Camera third person only. Speeds: beep 22 mph, buzz 25, nosedive 30 (32 down, 28 up).
-- Push to `main` and the working branch (fast-forward only); a try-it link after every user-visible change.
 
 ## Working with subagents
 
@@ -193,6 +191,7 @@ src/
   padui.js  the menus' focus ring and button hints (DOM side of padnav.js)
   rumble.js  haptics: effects and mixer for rumble and vibration (no DOM; tested)
   ambulance.js  the ambulance: state machine, route, medics (no three.js; tested)
+  pileup.js  pile-ups: riding into anyone who is down (no three.js; tested)
   health.js  health per ride: damage, healing, knockout (no three.js; tested)
   rideover.js  the Ride over screen (#rideOver): stats, Ride again, Menu
   menuflow.js  the title screen's steps (no DOM; tested)
@@ -260,12 +259,13 @@ tests/
   helpers.mjs  autopilot ride and shared helpers (plain Node)
   passersby-harness.mjs  player, two friends and the traffic, headless
   bermjump-ride.mjs  rides a jump
+  pileup-crew.mjs  the player and two friends with pile-ups, headless
   adapt.test.mjs ambulance.test.mjs audio.test.mjs berms.test.mjs health.test.mjs boardstyle.test.mjs brush.test.mjs buddy.test.mjs chatter.test.mjs idle.test.mjs
   docs.test.mjs fauna.test.mjs greatlake.test.mjs input.test.mjs jump.test.mjs
   landmarks.test.mjs longsteep.test.mjs menuflow.test.mjs checkpoints.test.mjs mountain.test.mjs padnav.test.mjs passersby.test.mjs physics.test.mjs riderload.test.mjs rumble.test.mjs
   places.test.mjs segments.test.mjs ragdoll.test.mjs redwood.test.mjs ruts.test.mjs sidewinder-course.test.mjs sidewinder.test.mjs grandhill.test.mjs meadowcards.test.mjs
   signs.test.mjs skills.test.mjs slowareas.test.mjs longbridge.test.mjs speedblur.test.mjs steepdrop.test.mjs timeofday.test.mjs tools.test.mjs world.test.mjs
-  bermjump.test.mjs burn.test.mjs vista.test.mjs crowd.test.mjs
+  bermjump.test.mjs burn.test.mjs vista.test.mjs crowd.test.mjs pileup.test.mjs
 tools/
   testsum.mjs  the tests, a few lines out
   where.mjs  count, spacing, first positions of a trail feature
@@ -316,7 +316,7 @@ public/
 ## Rules that keep it working
 
 **Headless-testable core.** `util.js`, `controls.js`, `adapt.js`, `ambulance.js`, `health.js`, `world/land.js`, `world/fauna.js`, `world/passersby.js`, `rider/physics.js`, `rider/buddy.js`, `rider/idle.js`,
-`rider/dims.js`, `rider/ragdoll.js`, `world/lakeplan.js`, `world/sidewinder.js`, `world/skillplan.js`, `world/brushplan.js`, `world/slowplan.js`, `course.js`, `timeofday.js`, `boardstyle.js`, `menuflow.js`, `riderload.js`, `padnav.js`, `rumble.js`, `segments.js` and `chatter.js` must not import three.js or touch the DOM. The
+`rider/dims.js`, `rider/ragdoll.js`, `world/lakeplan.js`, `world/sidewinder.js`, `world/skillplan.js`, `world/brushplan.js`, `world/slowplan.js`, `course.js`, `timeofday.js`, `boardstyle.js`, `menuflow.js`, `riderload.js`, `padnav.js`, `rumble.js`, `segments.js`, `pileup.js` and `chatter.js` must not import three.js or touch the DOM. The
 tests and the autopilot depend on that. So must `bermjumps.js`, `burnplan.js`, `meadowcards.js` and `vistaplan.js`.
 
 **One world function.** Physics, meshing and placement all sample `land.js`. Never give
@@ -334,8 +334,7 @@ it a Sidewinder. A place is a small record of numbers that everything reads (`gr
   nothing before it ends, or the ground steps at the boundary.
 - Water sits in a basin (bed cut *or filled* to one profile, a rim built up round it). Running water crosses on a bridge (`trailBridges`); physics uses `surfaceHeight` (ground or deck), meshes `groundHeight`.
 - **The riding surface must never step along the trail**: a step up reads as the ground rising at 100 m/s (a bridge 5 cm proud threw riders). Decks ease into the ground at both ends; `_advance` treats any real step as a wall (over `STEP_MAX`) or a kerb.
-- Places need no downloads; anything that does needs files loads after the title screen and swaps
-  in (the timber starts as one-pixel stand-ins, so there is no recompile and no pop).
+- Places need no downloads (`docs/rules.md`).
 
 **Things on the tread have two halves that must agree.** Rocks and root mats are not in `groundHeight()` (the mesh is too coarse): `land.js` owns the list (`trailObstacles`, `obstacleAt`), physics adds `obstacleAt()` on the ground, `groundcover.js` draws each. Drops are in the trail profile (`rawProfile`, `trailDrops`). Change a shape in `land.js` only.
 
@@ -452,14 +451,19 @@ Details: `docs/features/traffic.md`.
 ### Friends
 Up to two riders on real `BoardSim`s (decision above; the owner: "the other riders match my speed too well. If I slow down they should not slow right down. Fine for them to get ahead of me and then realize it and slow a bit for me to catch up. Or get way ahead and pull over and wait for slow poke ... and have a comment about it", "the other riders should just slow a bit here and there to let me get in front", "Don't let riders clip through each other"). `rider/buddy.js` (lead, pace, wait, yield, ponder, pit, chase), `rider/friends.js`; `tests/buddy.test.mjs`.
 Then (2026-12-01): "other riders are not able to get in front of me anymore.  they are always way back.": left behind at a slow place, a friend chases to the front (`LEFT_BEHIND`).
-Must not break: distances to people are metres on the ground / of trail (`trailLength`), never `s`; riders are solid (`separate`, `RIDER_SPACE` 1.25 m, the player never moved); go to the fallen body (`rider.root.position`), not the board; check the four-place friends screenshot before changing leads, sides or the lift.
+Must not break: distances to people are metres on the ground / of trail (`trailLength`), never `s`; riders who are up are solid (`separate`, `RIDER_SPACE` 1.25 m, the player never moved), one who is down is a pile-up; go to the fallen body (`rider.root.position`), not the board; check the four-place friends screenshot before changing leads, sides or the lift.
 Details: `docs/features/friends.md`.
 
 ### Voices
 Recorded speech, one mp3 sprite per speaker (decision above; the owner: "Rootbeer has a catch phrase. 'I am Rootbeer...Rootbeer Float. Get it?'", "All the hikers and what not should have their lines recorded"; the Trooper and the Mannequin swapped voices: "I feel the mannequin voice and the trooper voices are reversed"; "Rootbeer is also known for singing a song in the ruts.  I forget how it goes but it is something about the rut itself."; "redo the rut song.  Cut out the whole last part from the Rootbeer part."; "Gent;s line that has Chin up needs to be redone, it does not sound like all his others"; "Record some conversations between the riders.  Do a trial with just Rootbeer, Howlau and Gent.  Rootbeer and Howlau are brother in laws.  Rootbeer married his sister.  Gent is visiting from England and they are showing him these trails."; then "Ok the conversations are great.  Can you make a bunch more between the different characters.  I don't have any other backgrounds or relationships for the rest so it is all up to your imagination."). `chatter.js`, `audio.js` `Sound.say`, `hud.say`, `tools/voices.mjs`, the `voices` skill; `tests/chatter.test.mjs`.
 Must not break: lines change in `tools/voices.mjs` (or `SHOUTS` / `LINES` in `passersby.js`), never by hand in `voices.json`; one speaker at a time, priorities and cooldowns keep it sparse (the grit must not be buried); a character without a `voices.json` entry is silent; the rut song (`rutsong`) is only the PLAYER's Rootbeer, once per rut section (`RUT`) and at most every 10 minutes ("Don't sing the rut song more than once every 10 minutes."), a fall cuts it off.
-Conversations (`CONVOS` in `chatter.js`, 53; `?convo=0` off, `?convo=N` tries one): one plays only when every speaker in its cast is on the ride (any seats; others ride on), rare (a minute in, then every 3 to 5), turn by turn; anything above the chat cuts one off; none twice running; the player's character speaks its turns (an exception to noises only); new ones go at the END of the table, in character (the doc's Cast; nothing invented about Rootbeer or HowLau); lines are appended to the sprites (`voice_add.mjs append`), never rebuilt.
+Conversations (`CONVOS`, 53): their rules in `voices.md`; new ones at the END, in character (nothing invented about Rootbeer or HowLau), appended to the sprites.
 Details: `docs/features/voices.md`; recording log `docs/voices.md`.
+
+### Pile-ups
+(the owner: "Build it on the main game and it is if anyone falls and anyone else hits that player or board, they go down too. Anyone could hit anyone...it can be funny actually. Should have dialogs for it as well.") Not trail traffic. `src/pileup.js`, `buddy.js` `_avoid`, `chatter.js`; `tests/pileup.test.mjs`.
+Must not break: decided in `pileup.js` only, from `sim.crashed` each step (`PILE_V` 3 m/s; friends creep past under it, `V_PAST`); health as a fall (x0.8), never the ambulance alone; no line said until recorded (`PENDING`).
+Details: `docs/features/pileups.md`.
 
 ### Wildlife
 (the owner: "Add some animals. Deer, a bear, squirrels, etc.") `world/fauna.js` (logic), `world/critters.js`, `world/wildlife.js`; `tests/fauna.test.mjs`.
@@ -505,7 +509,7 @@ Details: `docs/features/ambulance.md`.
 
 ### Health
 (the owner: "And i think we have a "health" meter. The more you fall the more damage you take. Falls at different speeds take more damage. And then the ambulance carts you off when you run out.") `src/health.js`, `hud.js` meter, `main.js` `onCrash`; `tests/health.test.mjs`.
-Must not break: damage only in `onCrash`, the player's, while riding with no ambulance (the same gate as the dispatch: 0 always sends it, as reason `'health'`); a 30 mph+ nosedive is 60 + 3 per mph over 30, at most 78 (`nosediveDamage`), never a knockout by itself, damage never falls as speed rises; whole points; 5 to 7 falls at 15 to 20 mph (the test); reset on a new ride, not on Resume; `?health=off`.
+Must not break: damage only in `onCrash`, the player's, while riding with no ambulance (0 always sends it); a 30 mph+ nosedive is 60 + 3 per mph over 30, at most 78 (`nosediveDamage`), never a knockout by itself; 5 to 7 falls at 15 to 20 mph (the test); reset on a new ride, not on Resume; `?health=off`.
 Details: `docs/features/health.md`.
 
 ### Time of day

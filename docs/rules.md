@@ -240,3 +240,10 @@ board **tail down** on the bench. Rail guards **Rider** or one of 12 colours, bu
   no `.glb` (rider characters ship as `.glb.wasm`), which is why geometry is JSON.
 - **GitHub Pages**: `.github/workflows/pages.yml` deploys every push to `main`:
   https://thescootai.github.io/Onewheel/ (Pages source "GitHub Actions"; the load-failure screens: `docs/gotchas.md`).
+
+## Moved from CLAUDE.md (2026-12-02, verbatim)
+
+- Places need no downloads; anything that does needs files loads after the title screen and swaps
+  in (the timber starts as one-pixel stand-ins, so there is no recompile and no pop).
+- Sticks: left up/down = speed, right left/right = steer, nothing else. Camera third person only. Speeds: beep 22 mph, buzz 25, nosedive 30 (32 down, 28 up).
+- Push to `main` and the working branch (fast-forward only); a try-it link after every user-visible change.

@@ -368,3 +368,7 @@ knee, coffee and hat; Pixie's questions and Sparkle; HowLau's trail mix.
 51. (Mannequin, Michelle, Pixie) Mannequin: Okay, snack check. What did everybody bring? / Michelle: Gummy bears. Obviously. / Pixie: I brought cookies shaped like stars! / Mannequin: I brought nothing, dudes. Please share. / Michelle: Every single time.
 52. (Rootbeer, Ranger, Trooper) Rootbeer: Nice day for it, huh? / Ranger: Cannot complain, partner. / Trooper: I can complain. I choose not to. / Rootbeer: That is the spirit, buddy.
 53. (Bolt, Michelle, Rootbeer) Bolt: Group status check! Is everyone having fun? / Michelle: So much fun over here! / Rootbeer: Living the dream, buddy. / Bolt: Fun levels confirmed! Carry on!
+
+### The conversations' rules, as CLAUDE.md had them (moved 2026-12-02, verbatim)
+
+Conversations (`CONVOS` in `chatter.js`, 53; `?convo=0` off, `?convo=N` tries one): one plays only when every speaker in its cast is on the ride (any seats; others ride on), rare (a minute in, then every 3 to 5), turn by turn; anything above the chat cuts one off; none twice running; the player's character speaks its turns (an exception to noises only); new ones go at the END of the table, in character (the doc's Cast; nothing invented about Rootbeer or HowLau); lines are appended to the sprites (`voice_add.mjs append`), never rebuilt.

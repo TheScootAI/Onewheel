@@ -17,6 +17,7 @@
 // 1 point per REGEN_EVERY s while riding (moving, upright, not paused, not in a menu), to 100.
 
 import { V_NOSE } from './rider/physics.js';
+import { DAMAGE_FACTOR as PILEUP_FACTOR } from './pileup.js';
 
 export const MAX_HEALTH = 100;
 export const LOW = 25; // % : "Take it easy", the red bar and its slow pulse
@@ -66,6 +67,7 @@ export const CAUSE_FACTOR = {
   cabin: 1.0,
   landing: 1.0,
   nosedive: 1.3,
+  pileup: PILEUP_FACTOR, // ran into someone who was down (pileup.js): 0.8, slapstick, a soft landing on a friend
 };
 
 export const NOSE_BASE = 60; // points of a nosedive at 30 mph (and the cap below it, so the curve never falls as speed rises)
@@ -80,6 +82,7 @@ export function nosediveDamage(mph, tableDamage) {
 export const FALL_NAME = {
   nosedive: 'a nosedive', tree: 'a tree', rock: 'a rock', landing: 'a hard landing', sideways: 'a sideways landing', rut: 'the ruts',
   water: 'a splash', cabin: 'a cabin wall', sign: 'a trail sign', landmark: 'a landmark', rail: 'a bridge rail', brush: 'the bushes', wobble: 'a speed wobble',
+  pileup: 'a pile-up',
 };
 
 /** Monotone cubic through table points (x ascending); linear beyond the last two. */

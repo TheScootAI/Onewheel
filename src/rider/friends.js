@@ -95,9 +95,16 @@ export class Friends {
     }
   }
 
-  /** One physics step. @param body where the player is: their board, or where they lie after a fall */
-  step(dt, player, body) {
-    for (const slot of this.slots) if (slot.name) slot.buddy.step(dt, player, body);
+  /**
+   * One physics step. @param body where the player is: their board, or where they lie after a fall
+   * @param pileup pileup.js: where everyone who is down lies, for a friend to ride round (optional)
+   */
+  step(dt, player, body, pileup = null) {
+    this.slots.forEach((slot, i) => {
+      if (!slot.name) return;
+      if (pileup) pileup.hazardsFor(i, slot.buddy.hazards);
+      slot.buddy.step(dt, player, body);
+    });
     separate(player, this.active.map((s) => s.buddy.sim));
   }
 

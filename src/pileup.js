@@ -1,0 +1,204 @@
+// Pile-ups (docs/features/pileups.md). The owner: "Build it on the main game and it is if anyone falls and
+// anyone else hits that player or board, they go down too. Anyone could hit anyone...it can be funny
+// actually. Should have dialogs for it as well."
+//
+// Headless (no three.js, no DOM; tests/pileup.test.mjs). The sim layer decides, the art never does: a rider
+// whose BoardSim is `crashed` is a hazard until they get up (sim.respawn / place / reset clear `crashed`, so
+// nothing here needs telling). The hazard is two shapes on the ground:
+//   * the riderless board: a capsule along its nose (BOARD_HALF either side of its centre, BOARD_R thick)
+//   * the body: a disc of BODY_R round where it lies. In the game that is the ragdoll's pelvis
+//     (rider.root.position, passed in as `body`); headless, and for the body's velocity always, our own
+//     deterministic stand-in: thrown on from the board at BODY_CARRY of its speed, sliding to a stop at BODY_DECEL.
+// An upright rider is a capsule too (its board and feet: BOARD_HALF, RIDER_R). When it overlaps either shape
+// of anyone else's fall, closing on it at PILE_V or more, it goes down: crash('pileup', its own speed).
+// Slower is a nudge and nothing happens (a friend coming back to check on you rides at 3.6 m/s at most:
+// buddy.js V_RETURN). Wheels more than CLEAR_H above the fallen rider's ground hop over them.
+// Anyone can hit anyone: the player and up to two friends, every pair, both ways, and one who went down in a
+// pile-up is a hazard at once (chain reactions). Trail traffic is not in it (never solid, never in the way).
+
+import { PAD_Z } from './rider/dims.js';
+
+export const BOARD_HALF = PAD_Z + 0.13; // m: half a board's length (pads at +-0.245, bumpers 0.13 beyond: about 0.75 m long)
+export const BOARD_R = 0.14; // m: half a fallen board's width with its tyre (the hazard capsule's radius)
+export const RIDER_R = 0.22; // m: an upright rider's capsule radius round its board (the feet and shins over the rails)
+export const BODY_R = 0.45; // m: a lying body round its pelvis (arms and legs sprawl about this far)
+export const PILE_V = 3.0; // m/s (6.7 mph) of closing speed at the least: under it a nudge (a friend creeping past at buddy.js V_PAST, or pulling up beside you)
+export const CLEAR_H = 0.4; // m: wheel this high above the fallen rider's ground: hopped over them, no pile-up
+export const BODY_CARRY = 0.75; // the stand-in body leaves the board at this share of its speed ...
+export const BODY_DECEL = 7; // ... and tumbles to a stop at this many m/s^2 (8 m/s: 4.6 m on)
+export const BODY_AHEAD = 0.35; // m ahead of the board's centre the stand-in body starts (the rider stood over the pads)
+export const KEEP_V = 0.4; // the share of its speed a board keeps after running into someone (the body is thrown at the full speed)
+export const DAMAGE_FACTOR = 0.8; // health.js CAUSE_FACTOR.pileup: slapstick, someone soft to land on
+
+/** Closest points of segments p1-q1 and p2-q2 (2D, x/z): writes them to out {ax, az, bx, bz}, returns the distance. */
+export function segDist(p1x, p1z, q1x, q1z, p2x, p2z, q2x, q2z, out) {
+  const d1x = q1x - p1x;
+  const d1z = q1z - p1z;
+  const d2x = q2x - p2x;
+  const d2z = q2z - p2z;
+  const rx = p1x - p2x;
+  const rz = p1z - p2z;
+  const a = d1x * d1x + d1z * d1z;
+  const e = d2x * d2x + d2z * d2z;
+  const f = d2x * rx + d2z * rz;
+  let s;
+  let t;
+  if (a < 1e-12 && e < 1e-12) s = t = 0;
+  else if (a < 1e-12) {
+    s = 0;
+    t = clamp01(f / e);
+  } else {
+    const c = d1x * rx + d1z * rz;
+    if (e < 1e-12) {
+      t = 0;
+      s = clamp01(-c / a);
+    } else {
+      const b = d1x * d2x + d1z * d2z;
+      const den = a * e - b * b;
+      s = den > 1e-12 ? clamp01((b * f - c * e) / den) : 0;
+      t = (b * s + f) / e;
+      if (t < 0) {
+        t = 0;
+        s = clamp01(-c / a);
+      } else if (t > 1) {
+        t = 1;
+        s = clamp01((b - c) / a);
+      }
+    }
+  }
+  out.ax = p1x + d1x * s;
+  out.az = p1z + d1z * s;
+  out.bx = p2x + d2x * t;
+  out.bz = p2z + d2z * t;
+  return Math.hypot(out.ax - out.bx, out.az - out.bz);
+}
+function clamp01(x) {
+  return x < 0 ? 0 : x > 1 ? 1 : x;
+}
+
+/** A board's velocity over the ground (m/s): along the way it travels (moveYaw; the nose's on the ground), signed speed. */
+function velOf(sim) {
+  const yaw = sim.moveYaw ?? sim.yaw;
+  return { x: Math.sin(yaw) * sim.v, z: Math.cos(yaw) * sim.v };
+}
+
+const _c = { ax: 0, az: 0, bx: 0, bz: 0 };
+
+export class PileUp {
+  constructor() {
+    this.enabled = true; // ?pileup=off: nobody trips over anybody (main.js)
+    this.state = new Map(); // id -> { down, bx, bz, vx, vz, x, z, y } the stand-in body and the hazard as of the last step
+    this.count = 0; // pile-ups so far (tests, __tf)
+  }
+
+  /** Forget every fall (a new ride, a reset): who is down is read again from the sims on the next step. */
+  reset() {
+    this.state.clear();
+  }
+
+  /**
+   * The fallen riders other than `id`, as points a friend steers round (buddy.js): [{ who, x, z, r }], the board's two
+   * ends and its centre (r BOARD_R) and the body (r BODY_R). As of the last step.
+   */
+  hazardsFor(id, out = []) {
+    out.length = 0;
+    for (const [who, st] of this.state) {
+      if (who === id || !st.down) continue;
+      const ex = Math.sin(st.yaw) * BOARD_HALF;
+      const ez = Math.cos(st.yaw) * BOARD_HALF;
+      out.push({ who, x: st.x + ex, z: st.z + ez, r: BOARD_R }, { who, x: st.x, z: st.z, r: BOARD_R }, { who, x: st.x - ex, z: st.z - ez, r: BOARD_R }, { who, x: st.px, z: st.pz, r: BODY_R });
+    }
+    return out;
+  }
+
+  /**
+   * One physics step, after everybody has stepped.
+   * @param riders [{ id: 'player' | 0 | 1, sim: BoardSim, body: {x, z} where the fallen rider lies (the ragdoll), or null }]
+   * @returns [{ who, into, v, closing }]: the pile-ups this step (each `who` has been crashed: cause 'pileup', sim.pileInto = into)
+   */
+  step(dt, riders) {
+    // the hazards: every rider who is down, as of the start of this step (one no longer on the ride is nobody's hazard)
+    for (const [id, st] of this.state) if (!riders.some((r) => r.id === id)) st.down = false;
+    for (const r of riders) {
+      const s = r.sim;
+      let st = this.state.get(r.id);
+      if (!st) this.state.set(r.id, (st = { down: false, bx: 0, bz: 0, vx: 0, vz: 0, x: 0, z: 0, y: 0, yaw: 0, px: 0, pz: 0, hvx: 0, hvz: 0 }));
+      if (!s.crashed) {
+        st.down = false;
+        continue;
+      }
+      if (!st.down) {
+        // just fell: the stand-in body leaves the board the way it was going
+        st.down = true;
+        const v = velOf(s);
+        const sp = Math.hypot(v.x, v.z);
+        const ux = sp > 1e-6 ? v.x / sp : Math.sin(s.yaw);
+        const uz = sp > 1e-6 ? v.z / sp : Math.cos(s.yaw);
+        st.bx = s.x + ux * BODY_AHEAD;
+        st.bz = s.z + uz * BODY_AHEAD;
+        st.vx = v.x * BODY_CARRY;
+        st.vz = v.z * BODY_CARRY;
+      } else {
+        const sp = Math.hypot(st.vx, st.vz);
+        const k = sp > 0 ? Math.max(0, sp - BODY_DECEL * dt) / sp : 0;
+        st.vx *= k;
+        st.vz *= k;
+        st.bx += st.vx * dt;
+        st.bz += st.vz * dt;
+      }
+      st.x = s.x;
+      st.z = s.z;
+      st.y = s.y;
+      st.yaw = s.yaw;
+      st.px = r.body ? r.body.x : st.bx;
+      st.pz = r.body ? r.body.z : st.bz;
+      const hv = velOf(s);
+      st.hvx = hv.x;
+      st.hvz = hv.z;
+    }
+    const hits = [];
+    if (!this.enabled) return hits;
+    for (const u of riders) {
+      const s = u.sim;
+      if (s.crashed) continue;
+      let best = null;
+      const ex = Math.sin(s.yaw) * BOARD_HALF;
+      const ez = Math.cos(s.yaw) * BOARD_HALF;
+      const uv = velOf(s);
+      for (const f of riders) {
+        if (f === u) continue;
+        const st = this.state.get(f.id);
+        if (!st || !st.down) continue;
+        if (!s.grounded && s.y - st.y > CLEAR_H) continue; // jumped over them
+        // the riderless board
+        const fx = Math.sin(st.yaw) * BOARD_HALF;
+        const fz = Math.cos(st.yaw) * BOARD_HALF;
+        let d = segDist(s.x - ex, s.z - ez, s.x + ex, s.z + ez, st.x - fx, st.z - fz, st.x + fx, st.z + fz, _c);
+        if (d < RIDER_R + BOARD_R) best = closer(best, f.id, d, _c, uv.x - st.hvx, uv.z - st.hvz);
+        // the body
+        d = segDist(s.x - ex, s.z - ez, s.x + ex, s.z + ez, st.px, st.pz, st.px, st.pz, _c);
+        if (d < RIDER_R + BODY_R) best = closer(best, f.id, d, _c, uv.x - st.vx, uv.z - st.vz);
+      }
+      if (best && best.closing >= PILE_V) hits.push({ who: u.id, into: best.into, v: Math.abs(s.v), closing: best.closing, sim: s });
+    }
+    for (const h of hits) {
+      const s = h.sim;
+      s.pileInto = h.into; // (main.js reads it in onCrash: who they ran into, for the chatter and the toast)
+      s.crash('pileup', s.v);
+      s.v *= KEEP_V; // the board is stopped short by what it hit; the body (thrown in onCrash, before this) carries on over them
+      this.count++;
+      delete h.sim;
+    }
+    return hits;
+  }
+}
+
+/** The contact closing fastest so far. rx, rz: the upright rider's velocity relative to what it touches. */
+function closer(best, into, d, c, rx, rz) {
+  // along the line from the rider's contact point to the hazard's; touching dead centre, the whole relative speed
+  const nx = c.bx - c.ax;
+  const nz = c.bz - c.az;
+  const closing = d > 1e-4 ? (rx * nx + rz * nz) / d : Math.hypot(rx, rz);
+  if (!best || closing > best.closing) return { into, closing };
+  return best;
+}

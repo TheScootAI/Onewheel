@@ -335,7 +335,11 @@ at a pace of their own: if you slow down they carry on, and when they notice the
 ease off, or pull over to wait for you (and tease you for being a slow poke). Now and then one eases
 off by itself so you can get in front for a bit. They stop when you stop and ride back to you when
 you wipe out. Now and then one comes off too: wait for them, or carry on and they will get up, chase
-you hard and take the front again. Leave them behind at a boulder garden, a steep drop, a grand hill or
+you hard and take the front again. **Pile-ups**: ride into anyone who is down (their body or their board) faster
+than about 7 mph and you go down too; it works every way round, friends into you, you into them, and one into the
+other, so a fall right in front of a fast pack can stack everybody up. Friends who see you down ride round you
+slowly; one who was too close, or not looking, may not (`?pileup=off` turns it off). It costs health like a fall
+(a little less). Leave them behind at a boulder garden, a steep drop, a grand hill or
 ruts (they take those slower than you may) and they chase you down after it and lead again; down a
 trail split they keep up at up to 20 mph, single file on the plain path.
 

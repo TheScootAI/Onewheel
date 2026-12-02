@@ -116,3 +116,5 @@ Not checked: how it feels over a real ride on the phone, and the animations' tim
 ## Summary moved from CLAUDE.md (2026-12-01, verbatim)
 
 100 per ride; a fall costs `damageFor(cause, speed)` (15 mph 18, 20 mph 24; a hard landing by its impact); healing ours: 1 per 15 s riding, from 15 s after a fall.
+
+From CLAUDE.md (moved 2026-12-02): damage only in `onCrash`, the player's, while riding with no ambulance (the same gate as the dispatch: 0 always sends it, as reason `'health'`). Damage never falls as speed rises; whole points.
