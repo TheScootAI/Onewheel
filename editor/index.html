@@ -25,11 +25,17 @@
     grid-column: 1 / 4;
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 5px;
     padding: 0 10px;
     background: #1a2027;
     border-bottom: 1px solid #2a3138;
     overflow-x: auto;
+    overflow-y: hidden;
+  }
+  #toolbar button {
+    white-space: nowrap;
+    flex: 0 0 auto;
+    padding: 4px 7px;
   }
   #list {
     grid-row: 2;
@@ -47,17 +53,27 @@
     flex-direction: column;
     min-width: 0;
     min-height: 0;
+    overflow: hidden;
   }
   .vp-3d {
-    flex: 1 1 auto;
+    flex: 1 1 0;
     position: relative;
     min-height: 0;
+    overflow: hidden;
+  }
+  .vp-3d canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
   }
   .vp-profile {
-    flex: 0 0 116px;
+    flex: 0 0 120px;
+    height: 120px;
+    max-height: 120px;
     border-top: 1px solid #2a3138;
     background: #11161b;
     cursor: crosshair;
+    overflow: hidden;
   }
   .vp-profile canvas {
     display: block;

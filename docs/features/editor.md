@@ -71,6 +71,7 @@ Plain data only (numbers, strings, arrays), modeled on the data-only precedent o
 - **Game-accurate 3D feature meshes**: section features are rendered as distinct schematic primitives rather than the game's scanned props/terrain deformation.
 - **Ride-it launcher, touch support, multi-select, and box-select**.
 
-## Not verified
+## Verified & not verified
 
-- Live interactive browser rendering, OrbitControls feel, WebGL raycast picking/dragging, and Save/Load file dialogs were not visually verified in this environment (see `docs/handoff/editor-gemini-report.md` section 7).
+- **Verified in headless Google Chrome (1440×900, via CDP against `npm run dev` at `http://localhost:5173/editor/`)**: 3D terrain mesh & centre line rendering, top-down toggle (`T`) with left-side (`+x`) berm orientation visually confirmed, frame (`F`), click-to-place (`Rock`), dragging a marker along the trail snapped to 0.5 m, arrow nudge (+0.5 m), Undo/Redo, Validator error panel + click-to-select, Save `.json`, `localStorage` draft persistence across reload, Load JSON error banner on invalid files and clean reload of `sample-section.json`, zero console/page errors.
+- **Not verified**: hardware GPU frame rate under very large z windows (> 2 km), manual OrbitControls mouse feel, and Firefox testing (owner confirmed it loads in Safari).

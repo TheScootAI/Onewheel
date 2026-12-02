@@ -15,7 +15,7 @@ All 7 steps of section 5 of `docs/handoff/editor-gemini.md` are **done** and com
 ## 2. Branch and HEAD
 
 - **Branch**: `editor/gemini-v0`
-- **Code & docs HEAD (before this report commit)**: `d2522f3` (this report is the single commit directly on top of `d2522f3`; run `git rev-parse --short HEAD` on `editor/gemini-v0` for the report commit SHA).
+- **Previous commit before live-verification CSS fix & report update**: `1e03c33` (run `git rev-parse --short HEAD` on `editor/gemini-v0` for the final commit SHA).
 - **Base branch**: `origin/claude/magical-meitner-kq779t` (`68ba580`), scaffold commit `30d9530`.
 
 ## 3. How to run
@@ -91,13 +91,20 @@ Production build (`npm run build`, Vite `v8.4.0`):
 
 ## 7. What I could not verify
 
-- **Live browser visual & interactive rendering at `http://localhost:5173/editor/`**: `npm run dev` started cleanly (`VITE v8.4.0 ready in 331 ms`), but opening `http://localhost:5173/editor/` in the built-in browser subagent timed out waiting for user approval of the `localhost:5173` origin permission prompt, and `playwright` is not installed in this environment (`MODULE_NOT_FOUND`), so `tools/shot.cjs` could not be used.
-- Consequently, the following were **not visually or interactively verified in a real browser**:
-  - 3D WebGL terrain/marker rendering, label readability, and frame rate;
-  - `OrbitControls` feel, top-down toggle (`T`) framing, and `F` frame transitions;
-  - Raycast click-to-place and pointer drag along the trail snapped to 0.5 m;
-  - Browser file-picker Load dialog, `.json` Save download, and `localStorage` persistence across page reloads;
-  - Cross-browser testing (Chrome/Safari/Firefox).
+**Verified live in headless Google Chrome (1440×900 via CDP against `npm run dev` at `http://localhost:5173/editor/`, visually inspected via screenshots, 0 console errors, 0 page errors)**:
+- Initial boot: loads `editor/sample-section.json` (5 features `f1`–`f5`, `Validation (0 err · 0 warn)`), 3D terrain mesh (`880×710`), yellow centre line + tread edges, docked `trailHeight` elevation profile (`880×119`), left feature/validation/real-trail lists, right inspector, bottom status bar.
+- Top-down toggle (`T`) and Frame (`F`): switches camera overhead (`+z` up, `+x` left; `f2` left-side berm visually confirmed on left of trail) and frames selected feature.
+- Click-to-place (`2` -> Rock, click trail): adds `f6` (`5 -> 6` features) and selects it.
+- Drag along trail + arrow nudge: dragging `f6` moved `s` from `5291` to `5295` (`+4.0 m`, snapped to `0.5 m` grid); `ArrowUp` nudged `5295 -> 5295.5` (`+0.5 m`).
+- Undo / Redo: reversed `5295.5 -> 5295` and reapplied `5295 -> 5295.5`.
+- Validator panel: moving `f6` to `s = 5100` raised `ERROR [outside-zone]` (plus `WARN [real-overlap]` on the trail split); clicking the error selected `f6`; Undo restored `0` errors.
+- Save, autosave, reload, and Load JSON: Save displayed `Saved sample-section.json (6 features).`; `localStorage['tf-editor-draft']` stored valid `trailfloat-section` JSON and restored all 6 features after full page reload; uploading invalid JSON showed a multi-line readable error banner; uploading `editor/sample-section.json` restored 5 features with `0 err · 0 warn`.
+- Visual inspection also caught and fixed two CSS bugs in `editor/index.html` (flex canvas growth making `.vp-profile` 448 px tall instead of 120 px, and multi-line wrapping on toolbar buttons).
+
+**Could not verify**:
+- Real hardware GPU frame rate and responsiveness on very large z ranges (> 2 km);
+- Subjective mouse feel of `OrbitControls` / drag damping in an interactive human session;
+- Firefox testing (owner confirmed the editor works in Safari; automated verification ran in headless Google Chrome).
 
 ## 8. Decisions I made
 
@@ -111,7 +118,7 @@ Production build (`npm run build`, Vite `v8.4.0`):
 
 ## 9. Known problems and next steps
 
-1. **Live browser playtest**: Open `http://localhost:5173/editor/` in a desktop browser and manually exercise all 8 interactive flows (3D orbit, `T`, `F`, click-to-place, 0.5 m trail drag, undo/redo, validation click-to-select, Save/Load JSON) and fix any pointer/raycast edge cases on steep switchbacks.
+1. **Owner hands-on feel playtest**: Try authoring a real section by hand (orbit/pan feel, switchback dragging, side-profile navigation) and note what feels awkward before investing in a game loader.
 2. **Wire an optional section loader into `src/world/land.js`** (out of scope for v0): Read a `trailfloat-section` JSON file when present (leaving the world byte for byte identical when absent, like `FLOW_LIST`/`setFlowSections`), add a "Ride it" launcher (`?start=` + section param), and add headless autopilot validation (`tests/helpers.mjs`) so sections are ride-tested before export.
 3. **Node v26 compatibility in `tests/signpanel.test.mjs`**: Pass `--test-reporter=tap` in the `spawnSync` call on line 325 (or parse both TAP and spec output) so `tests/signpanel.test.mjs` passes on Node 24/26+ as well as Node 20/22.
 4. **Verify `TODO verify against land.js` validator constants**: Confirm or tune `ZONE_END_MARGIN`, `MIN_FEATURE_SPACING`, `REAL_OVERLAP_PAD`, `SKILL_CENTER_MAX_OFFSET`, and `DROP_HEIGHT_MAX` once the game loader exists, and add a `surface-step` check over the authored section's actual combined height profile.
