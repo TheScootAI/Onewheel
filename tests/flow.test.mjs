@@ -55,17 +55,28 @@ test('there is one in the first 31 km (0.6 km of trail in), and each has 8 to 10
       // high: taller than the ordinary trail's tallest (1.21 m) and a pump track's (1.22 m)
       assert.ok(w.height > 1.3 && w.height <= FLOW_BERM + 1e-6, `${name(f)}: the wall at ${w.apex} is ${w.height.toFixed(2)} m`);
       assert.ok(Math.abs(bermStrength(w.apex)) > 1.3, `${name(f)}: ${Math.abs(bermStrength(w.apex)).toFixed(2)} m at the apex ${w.apex}`);
-      // a real turn each: 35 degrees and more, on a radius of 17.6 to 21 m
-      assert.ok(w.turn > 0.6 && w.radius < 21, `${name(f)}: the bend at ${w.apex} turns ${(w.turn * 57.3).toFixed(0)} degrees on ${w.radius.toFixed(1)} m`);
+      // a real turn each: 26 degrees and more (of the part tighter than 45 m; 28 to 33 measured), on a radius of 17.6 to 21 m
+      assert.ok(w.turn > 0.45 && w.radius < 21, `${name(f)}: the bend at ${w.apex} turns ${(w.turn * 57.3).toFixed(0)} degrees on ${w.radius.toFixed(1)} m`);
       assert.ok(w.w0 > f.a && w.w1 < f.b, 'inside the zone');
     }
-    // linked: from one wall's apex to the next 20 to 32 m of trail, and never more than a few metres with no wall to ride
+    // linked, and overlapping (the owner: "Those 8 berms that we did need to be spaces closer. Want to be able to go right
+    // down one and up the other. So they need to overlap a bit."): from one wall's apex to the next 15 to 19 m of trail (25 to
+    // 28 until then), the next wall rising while this one falls, so there is no bare tread between them: both stand over
+    // 0.25 m for 3 m and more of the crossover (3.8 to 5.4 measured), and the taller of the two never drops under 0.45 m
     for (let i = 1; i < walls.length; i++) {
       const gap = trailLength(walls[i - 1].apex, walls[i].apex);
-      assert.ok(gap > 20 && gap < 32, `${name(f)}: ${gap.toFixed(1)} m of trail from the apex at ${walls[i - 1].apex} to the next`);
-      let bare = 0;
-      for (let s = walls[i - 1].apex; s < walls[i].apex; s += 0.25) if (Math.max(bermSide(s, 1), bermSide(s, -1)) < 0.25) bare += trailLength(s, s + 0.25);
-      assert.ok(bare < 5, `${name(f)}: ${bare.toFixed(1)} m with no wall between the walls at ${walls[i - 1].apex} and ${walls[i].apex}`);
+      assert.ok(gap > 15 && gap < 19, `${name(f)}: ${gap.toFixed(1)} m of trail from the apex at ${walls[i - 1].apex} to the next`);
+      assert.ok(walls[i].w0 < walls[i - 1].w1 - 8, `${name(f)}: the walls at ${walls[i - 1].apex} and ${walls[i].apex} overlap from ${walls[i].w0} to ${walls[i - 1].w1}`);
+      let both = 0;
+      let low = Infinity;
+      for (let s = walls[i - 1].apex; s < walls[i].apex; s += 0.25) {
+        const A = bermSide(s, walls[i - 1].outside);
+        const B = bermSide(s, walls[i].outside);
+        if (A > 0.25 && B > 0.25) both += trailLength(s, s + 0.25);
+        low = Math.min(low, Math.max(A, B));
+      }
+      assert.ok(both >= 3, `${name(f)}: both walls stand for only ${both.toFixed(1)} m between the apexes at ${walls[i - 1].apex} and ${walls[i].apex}`);
+      assert.ok(low > 0.45, `${name(f)}: the walls are down to ${low.toFixed(2)} m between ${walls[i - 1].apex} and ${walls[i].apex}`);
     }
   }
 });
@@ -231,6 +242,20 @@ test('Redwood at 10, 15 and 20 mph and Skyline from 8 to 24 mph: the centre line
         assert.ok(r.min * MPH > 0.85 * mph, `${at}: down to ${(r.min * MPH).toFixed(1)} mph`);
         assert.ok(r.vOut > 0.9 * r.vIn && r.vOut > 0.7 * r.vIn, `${at}: in at ${(r.vIn * MPH).toFixed(1)} mph, out at ${(r.vOut * MPH).toFixed(1)}`);
         if (mph <= 20) assert.ok(r.pushback < 0.15, `${at}: pushback ${r.pushback.toFixed(2)} (the beep)`);
+      }
+    }
+  }
+});
+
+test('closer walls (16.6 to 17.5 m apart) still carry the speed: the autopilot at 13 and 15 mph, and 20, on the centre line and from wall to wall', (t) => {
+  for (const f of flows) {
+    for (const mph of [13, 15, 20]) {
+      for (const out of [0, 2]) {
+        const r = rideFlow(f, { mph, mode: 'skyline', out });
+        const at = `${name(f)}, ${mph} mph${out ? ' wall to wall' : ''}`;
+        t.diagnostic(`${at}: ${r.sim.crashed ? 'FELL ' + r.sim.crashCause : 'clean'}, ${(r.min * MPH).toFixed(1)} to ${(r.max * MPH).toFixed(1)} mph, out at ${(r.vOut * MPH).toFixed(1)}, ${r.lat.toFixed(1)} m/s^2, ${r.air.toFixed(2)} s of air, up the walls ${Math.min(...r.up).toFixed(1)} to ${Math.max(...r.up).toFixed(1)} m`);
+        assert.equal(r.sim.crashed, false, `${at}: ${r.sim.crashCause} at ${r.sim.z.toFixed(0)}`);
+        assert.ok(r.sim.z >= f.b && r.min * MPH > 0.8 * mph, `${at}: down to ${(r.min * MPH).toFixed(1)} mph`);
       }
     }
   }

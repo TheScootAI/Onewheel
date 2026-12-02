@@ -808,13 +808,14 @@ function pumpAt(z) {
 //     the wander's again at both ends, and the lie of the land (smoothBase) is read along the wander
 //     inside a zone (lieX), so no tread beside one feels the S.
 //   * The line is designed by its curvature (flowLineOf): P (m of trail per full S: two berms), R (m: the
-//     S's own radius at each apex), ph and fade were searched for per site so that no bend is tighter than
-//     FLOW_RADIUS (no warning signs, trailSpeed stays Infinity: friends and autopilots ride it like
-//     ordinary trail) and every wall has room to grow no faster than BERM_RATE.
+//     S's own radius at each apex), ph, pad (m of z at each end before the S begins) and fade were searched
+//     for per site so that no bend is tighter than FLOW_RADIUS (no warning signs, trailSpeed stays Infinity:
+//     friends and autopilots ride it like ordinary trail), nine walls, alternating. P 34: the apexes 17 m apart
+//     and the walls overlapping (flowWall; the owner: "need to be spaces closer ... they need to overlap a bit").
 const FLOW_LIST = [
-  { k: 1, a: 522, b: 774, P: 53, R: 18.5, ph: (3 * Math.PI) / 8, fade: 28, skill: { kind: 'seesaw', s: 617 } },
+  { k: 1, a: 522, b: 774, P: 34, R: 18.5, ph: (14 * Math.PI) / 8, pad: 40, fade: 20, skill: { kind: 'seesaw', s: 617 } },
   // (`skillSw`: what stood there on the Sidewinder ride, whose skills features are numbered from one fewer)
-  { k: 85, a: 44106, b: 44355, P: 53, R: 18.5, ph: (3 * Math.PI) / 8, fade: 20, skill: { kind: 'log', s: 44282 }, skillSw: { kind: 'drop', s: 44274 } },
+  { k: 85, a: 44106, b: 44355, P: 34, R: 18.5, ph: 0, pad: 40, fade: 20, skill: { kind: 'log', s: 44282 }, skillSw: { kind: 'drop', s: 44274 } },
 ];
 const FLOW_RAMP = 45; // m of z over which the section's own evened tread takes over from the lie of the land at each end
 export const FLOW_RADIUS = 17.6; // m: no bend of a flow section is tighter (PUMP_RADIUS; SIGN_RADIUS is 16.5)
@@ -877,7 +878,9 @@ export function flowLineOf(f) {
   const U = new Float64Array(n + 1);
   const res = [0, 0];
   let tight = Infinity;
-  const kappa = (u, z, k0, k1) => k0 + (k1 * (2 * z - a - b)) / (b - a) + K * sstep((z - a) / f.fade) * sstep((b - z) / f.fade) * Math.sin(W * u + f.ph);
+  const pa = a + (f.pad || 0); // (the S swings between pa and pb: straight-ish tread, the wander's long turn alone, before and after it)
+  const pb = b - (f.padB ?? f.pad ?? 0);
+  const kappa = (u, z, k0, k1) => k0 + (k1 * (2 * z - a - b)) / (b - a) + K * sstep((z - pa) / f.fade) * sstep((pb - z) / f.fade) * Math.sin(W * u + f.ph);
   const run = (k0, k1, fill) => {
     let x = xa;
     let z = a;
@@ -1018,6 +1021,22 @@ function flowBase(f, s, h) {
   const u = clamp((s - f.a) / FLOW_STEP, 0, E.length - 1.001);
   const i = Math.floor(u);
   return h + w * (E[i] + (E[i + 1] - E[i]) * (u - i) - h);
+}
+/**
+ * A flow section's wall along the trail (makeBermChunk): full height for FLOW_FULL m of trail about the apex (U[peak]),
+ * growing and dying away over `least` m (BERM_RATE) either side, and NOT cut off where the trail bends the other way
+ * as an ordinary S's walls are. The owner: "Those 8 berms that we did need to be spaces closer. Want to be able to go
+ * right down one and up the other. So they need to overlap a bit." With the apexes ~17 m apart each wall's fall
+ * runs on under the next one's rise (they stand on opposite sides: the berm table keeps the sides apart), so through
+ * the crossover one face is coming down as the other goes up. Returns [u0, wA, wB, u1] and the scan's widened ends.
+ */
+const FLOW_FULL = 3;
+function flowWall(U, peak, least, za, zb) {
+  const wA = U[peak] - FLOW_FULL / 2;
+  const wB = U[peak] + FLOW_FULL / 2;
+  while (za > 0 && U[za] > wA - least) za--;
+  while (zb < U.length - 1 && U[zb] < wB + least) zb++;
+  return [wA - least, wA, wB, wB + least, za, zb];
 }
 /** 1 where a flow section has the tread to itself, easing to 0 at both ends of its zone (inside it: nothing outside changes). */
 function flowHold(s) {
@@ -4024,6 +4043,7 @@ function landmarkRoom(x, z, r, onMountain = false) {
 }
 /** A spot `d` metres to the +x side of the trail at parameter s, facing the trail; or null if it will not do. */
 function landmarkSite(s, d, r, spread) {
+  if (inFlow(s)) return null; // (a flow section has its stretch to itself: a meadow's barn was kept out of one only by chance)
   const dx = trailDX(s);
   const inv = 1 / Math.sqrt(1 + dx * dx);
   const x = trailX(s) + inv * d;
@@ -4693,10 +4713,11 @@ function makeBermChunk(c) {
         let wA = Math.min(U[a], U[j] - BERM_LEAD); // full height from here...
         let wB = Math.max(U[b], U[e - 1] + BERM_LEAD); // ...to here
         const least = Math.max(BERM_RAMP_MIN, H / BERM_RATE);
-        const u0 = Math.max(wA - Math.max(BERM_RAMP, least), lo);
-        const u1 = Math.min(wB + Math.max(BERM_RAMP, least), hi);
+        let u0 = Math.max(wA - Math.max(BERM_RAMP, least), lo);
+        let u1 = Math.min(wB + Math.max(BERM_RAMP, least), hi);
         wA = Math.max(wA, u0 + least); // (a short run-up: full height a little later, never a steeper rise)
         wB = Math.min(wB, u1 - least);
+        if (flowAt(sAt(peak))) [u0, wA, wB, u1, za, zb] = flowWall(U, peak, least, za, zb); // (a flow section's walls overlap: see flowWall)
         let top = 0;
         let q0 = -1;
         let q1 = -1;
