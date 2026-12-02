@@ -2,7 +2,7 @@
 // pinned to the numbers the game had before there was a choice, so day never changes.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { TIME_KEY, TIME_NAMES, TIME_PRESETS, TIME_NAME, TIME, pickTime, saveTime, STYLE_NAMES, STYLE_NAME, STYLE, WATERCOLOR, pickStyle, styled } from '../src/timeofday.js';
+import { TIME_KEY, TIME_NAMES, TIME_PRESETS, TIME_NAME, TIME, pickTime, saveTime, STYLE_NAMES, STYLE_NAME, STYLE, WATERCOLOR, STORYBOOK, OBJECTS, pickStyle, styled } from '../src/timeofday.js';
 
 const store = (init = {}) => {
   const m = new Map(Object.entries(init));
@@ -118,13 +118,17 @@ test('in Node there is no style: the tests and the autopilot see the game as it 
   assert.equal(styled(TIME_PRESETS.day, null, 'day'), TIME_PRESETS.day); // the same object, not a copy
 });
 
-test("?style= picks it; with none, or an unknown one, a page gets the branch's own (the watercolour)", () => {
+test("?style= picks it; with none, or an unknown one, a page gets the branch's own (the storybook)", () => {
   assert.equal(pickStyle(P('style=default')), 'default');
   assert.equal(pickStyle(P('style=watercolor')), 'watercolor');
-  assert.equal(pickStyle(P('')), 'watercolor');
-  for (const bad of ['Watercolor', 'constructor', '__proto__', 'toString', 'oil']) assert.equal(pickStyle(P('style=' + bad)), 'watercolor', bad);
+  assert.equal(pickStyle(P('style=storybook')), 'storybook');
+  assert.equal(pickStyle(P('')), 'storybook');
+  for (const bad of ['Watercolor', 'constructor', '__proto__', 'toString', 'oil']) assert.equal(pickStyle(P('style=' + bad)), 'storybook', bad);
+  assert.equal(OBJECTS, false); // (Node: no style, so nothing draws other objects)
+  assert.equal(STORYBOOK.objects, true);
+  assert.ok(!WATERCOLOR.objects);
   assert.equal(pickStyle(P(''), 'default'), 'default');
-  assert.deepEqual(Object.keys(STYLE_NAMES).sort(), ['default', 'watercolor']);
+  assert.deepEqual(Object.keys(STYLE_NAMES).sort(), ['default', 'storybook', 'watercolor']);
 });
 
 test('a style changes only fields a time of day has, and leaves the preset itself alone', () => {

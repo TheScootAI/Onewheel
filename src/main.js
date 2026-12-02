@@ -5,7 +5,7 @@ import { Environment, installShaderPatches, shared } from './world/env.js';
 import { Terrain, makeTerrainMaterial, GROUND_LAYERS } from './world/terrain.js';
 import { trailAhead, trailDX, trailX, nearestTrail, placeAt, setCourse, PLACE_PERIOD } from './world/land.js';
 import { pickCourse } from './course.js';
-import { TIME, TIME_NAME, saveTime } from './timeofday.js';
+import { TIME, TIME_NAME, saveTime, OBJECTS } from './timeofday.js';
 import { buildPrototypes, texturesReady } from './world/trees.js';
 import { downloads, fileName } from './downloads.js';
 import { Water } from './world/water.js';
@@ -190,7 +190,8 @@ async function boot() {
 
   hud.progress(0.05, 'Growing the forest');
   await nextFrame();
-  const protos = await buildPrototypes(async (f) => {
+  // (the storybook style, timeofday.js OBJECTS: its own trees, src/storybook/trees.js, and nothing to download for them)
+  const protos = await (OBJECTS ? (await import('./storybook/trees.js')).buildStorybookTrees : buildPrototypes)(async (f) => {
     hud.progress(0.05 + f * 0.5);
     await nextFrame();
   });

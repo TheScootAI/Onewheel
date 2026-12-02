@@ -138,9 +138,11 @@ export function saveTime(name, storage) {
 // build, to compare; `?style=watercolor` asks for the painted one, which is also what no parameter
 // gives on this branch. In Node (no location: the tests) it is always `default`, and then nothing
 // here changes a number or a line of GLSL.
-export const STYLE_NAMES = { watercolor: 'Watercolour', default: 'Default' };
+// `storybook` (docs/features/art-styles2.md) is the watercolour's light and paper with every OBJECT drawn anew
+// (src/storybook/): it is this branch's own style.
+export const STYLE_NAMES = { storybook: 'Storybook', watercolor: 'Watercolour', default: 'Default' };
 /** The style a URL asks for. No URL at all (Node) is `default`; a URL without a known `?style=` is the branch's own. */
-export function pickStyle(params, fallback = 'watercolor') {
+export function pickStyle(params, fallback = 'storybook') {
   if (!params) return 'default';
   const name = params.get('style');
   return Object.hasOwn(STYLE_NAMES, name) ? name : fallback;
@@ -211,9 +213,30 @@ export const WATERCOLOR = {
   },
 };
 
+// The storybook: the watercolour's knobs, its own where the new objects want them, and `objects`: every
+// thing in the world is drawn from src/storybook/ instead of the scans, ez-tree and the characters' files.
+export const STORYBOOK = {
+  ...WATERCOLOR,
+  objects: true,
+  bands: [0.2, 0.6, 1.0],
+  leafSteps: 3,
+  mottle: [0.3, 0.12],
+  cloud: 0.0, // the sky's noise clouds are off: the storybook paints its own puffs (env.js)
+  pool: [0.0034, 2.0, 0.62], // a firmer pooled line round every shape
+  smear: 0.35,
+  steps: [6, 0.5],
+  saturation: 1.22,
+  time: {
+    day: { ...WATERCOLOR.time.day, zenith: [0.1, 0.33, 0.78], fog: [0.74, 0.82, 0.86], ranges: [0.1, 0.2, 0.46] },
+    sunset: { ...WATERCOLOR.time.sunset },
+  },
+};
+
 export const STYLE_NAME = pickStyle(typeof location !== 'undefined' ? new URLSearchParams(location.search) : null);
 /** The style's knobs, or null for the look the game has always had (every line of style GLSL is then left out). */
-export const STYLE = STYLE_NAME === 'watercolor' ? WATERCOLOR : null;
+export const STYLE = STYLE_NAME === 'watercolor' ? WATERCOLOR : STYLE_NAME === 'storybook' ? STORYBOOK : null;
+/** True when the style draws its own objects (the storybook): never in Node, never in the default style. */
+export const OBJECTS = !!(STYLE && STYLE.objects);
 
 /** A time of day's preset as a style lights it: the preset itself (the same object) when there is no style. */
 export function styled(preset, style, name) {

@@ -204,7 +204,7 @@ ${ORIGIN_GLSL}
 `;
 
 /** Wind for any tree material; `lit` materials also get the LOD fade + base-height varyings. */
-function patchTree(shader, uniforms, leaf, lit) {
+export function patchTree(shader, uniforms, leaf, lit) {
   Object.assign(shader.uniforms, uniforms);
   shader.vertexShader = shader.vertexShader.replace('#include <common>', `#include <common>\n${TREE_VERT_PARS}`).replace('#include <begin_vertex>', leaf ? LEAF_VERT : BARK_VERT);
   if (!lit) {
