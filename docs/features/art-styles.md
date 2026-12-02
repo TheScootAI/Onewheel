@@ -76,10 +76,65 @@ Medium, High and Ultra, by day and at sunset. All knobs are in `WATERCOLOR` in `
 - The paper is fixed to the screen and the mottle to the world; do not put either on the other.
 
 ### Cost
-COST_SECTION
+The rule set for it: no more GPU than the default High. It was built to be cheaper per pixel, but **this is
+counted, not measured on a GPU** (there is none here).
+
+Texture reads per pixel, High, against the default:
+
+| | default | watercolour |
+| --- | --- | --- |
+| grade pass (full size) | 1 scene (+1 shafts, +1 bloom) | 1 scene + 4 scene (pool, smear) + 2 paper (256 px, tiling) |
+| light shafts (half size each way, only facing the sun) | 28 reads a pixel there (7 a screen pixel) | none: no pass, no buffer |
+| bloom (quarter size and down) | bright pass 4 reads, 8 blur draws, 1 composite: 10 buffers | none |
+| terrain (35 to 55% of the screen) | up to 4 colour + 4 normal, and the colour again within 16 m (parallax) | up to 4 colour, coarser mips |
+| every other colour map | full mip | 1.2 to 2 mips down (smaller footprint in the texture cache) |
+| noise arithmetic | none | one 4-hash value noise per fragment of bark, props, riders, timber, water (not terrain, not foliage) |
+
+`tools/gpucost.cjs --q high --time both --views 120,496,1040,1558,3560` (forest, meadow, mountain lookout /
+vista, stream, great lake; 844 x 390 at ratio 1; `--extra style=default` against `style=watercolor`):
+
+| | default | watercolour |
+| --- | --- | --- |
+| post chain draws a frame | 12 (11 away from the sun) | 1 |
+| post buffers besides the scene | 11 (shafts 422 x 195, ten bloom levels) | 0 |
+| colour-pass draw calls (forest / meadow / lookout / stream / lake, day) | 174 / 149 / 153 / 156 / 173 | 177 / 154 / 158 / 156 / 174 |
+| triangles, colour pass (M) | 1.318 / 0.788 / 0.753 / 0.713 / 0.901 | 1.322 / 0.810 / 0.792 / 0.713 / 0.923 |
+| fragments written (x screen) | 1.61 / 1.43 / 1.46 / 1.58 / 1.69 | 1.70 / 1.42 / 1.43 / 1.59 / 1.73 |
+| SwiftShader frame ms, day | 3151 / 706 / 656 / 750 / 1325 | 2699 / 766 / 654 / 638 / 1367 |
+| SwiftShader frame ms, sunset | 1901 / 1099 / 613 / 1079 / 1563 | 2358 / 1559 / 569 / 994 / 1604 |
+
+Read it like this: the shadow pass is the same; draw calls and triangles differ only by what the streaming had
+loaded (the style changes no geometry); **overdraw in forest is up about 5%** (a leaf's cut-out read from a
+coarser mip is a little fuller); the post chain goes from 12 draws and 11 buffers to 1 draw and none. The
+milliseconds are a CPU rasteriser's, taken while another job used the machine (the default's own forest view
+reads 3151 by day and 1901 at sunset): they show no clear difference either way and prove nothing about a
+phone. They were taken before the pigment noise was taken off foliage (the largest share of the overdraw).
+
+`tools/popmeter.cjs q=high time=day z=180 seconds=6` (39 m ridden): default 519 px/m (one LOD event of 8,538 px),
+watercolour 32 px/m: no worse. Sunset and Low were not run.
 
 ### What it looks like, and what falls short
-LOOK_SECTION
+Shots (SwiftShader, ratio 1; phone 844 x 390 and wide 1600 x 740, day and sunset, each as `_watercolor` and
+`_default`): start, meadow, forest, stream, lake, lookout, vista, flow, title, Workshop; also the great
+lake's water, and Low, Medium and Ultra.
+
+- **Reads as painted**: meadows, the lookout, the stream and lake (marbled water), boulders, and every sunset
+  view (the sunset is the strongest: violet shade, gold light, a wash of a sky).
+- **The tread reads at a glance** in every phone shot by day; it stays the palest ribbon. In deep shade at a
+  sunset (the start) it is as hard to see as in the default style there.
+- **Falls short of the reference**:
+  - Shapes are still the game's: photo-scanned props and ez-tree leaf cards, softened. The reference's bold,
+    simplified, hand-drawn shapes (rounded bushes with a painted edge, drawn stonework) would need new
+    textures or models, not a shader.
+  - Distant tree lines keep a stipple (the LOD cross-fade dither and small sky holes in crowns, which the
+    pooling outlines); most visible in the wide shots.
+  - The **Workshop** is drawn straight to the canvas without the grade: it gets the banded light and the
+    washes but no paper, so it looks nearly as before.
+  - The small HUD text top left (battery, TOP / BEST) is a little fainter over the pale horizon wash than
+    over the default sky, which is already low contrast there.
+  - The rider is the darkest thing on screen by day (dark clothes, flat shade): readable against the pale
+    tread, less so against dark forest shade.
+  - Close to the camera at the wide size, the ground still shows the pebbles of the photographs.
 
 ### Not verified
 No GPU and no phone here: frame rate, the look on a real screen (colour, how the grain and the wobble read
