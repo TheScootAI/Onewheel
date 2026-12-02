@@ -208,34 +208,55 @@ test(`${COURSE}: every sign's panel stops a rider, and the autopilot rides past 
   }
 });
 
-test(`${COURSE}: two friends ride past every sign without touching one`, () => {
-  // the player on autopilot and two friends (buddy.js) from 60 m before each sign to 20 m after it, every one solid
+/** Two friends (buddy.js) along with a player on autopilot at `speed` from 60 m before sign g; `into`: the player rides into its panel there and lies, for `after` s. Every sign is solid. */
+function rideWithFriends(g, speed, { into = false, after = 0 } = {}) {
   const colliders = [SIGNS, SKILLS];
-  for (const g of ridden.filter((q) => q.s > 120)) {
-    const player = new BoardSim(colliders, trailAhead(g.s, -60));
-    player.obstacles = false;
-    player.wobbleFalls = player.slowFalls = player.rutFalls = false;
-    const buddies = [0, 1].map((i) => {
-      const b = new Buddy(i, colliders);
-      b.place(player);
-      b.nextFall = Infinity;
-      return b;
-    });
-    const out = {};
-    const nt = {};
-    for (let t = 0; t < 30; t += DT) {
-      if (!player.crashed) player.step(DT, { thr: autopilotThrottle(player, cruise(8)(player)), steer: autopilotSteer(player), jump: false });
-      for (const b of buddies) b.step(DT, player, player);
-      separate(player, buddies.map((b) => b.sim));
-      for (const b of buddies) {
-        const s = b.sim;
-        assert.ok(!s.crashed || s.crashCause !== 'sign', `${name(g)}: a friend rode into it`);
-        const y = s.y;
-        assert.equal(signPanelHit(g, s.x, s.z, BOARD_R, y + BODY[0], y + BODY[1], out, s.x, s.z), null, `${name(g)}: a friend inside its panel`);
-      }
-      if (nearestTrail(player.x, player.z, nt).s > trailAhead(g.s, 20)) break;
+  const player = new BoardSim(colliders, trailAhead(g.s, -60));
+  player.obstacles = false;
+  player.wobbleFalls = player.slowFalls = player.rutFalls = false;
+  const buddies = [0, 1].map((i) => {
+    const b = new Buddy(i, colliders);
+    b.place(player);
+    b.nextFall = Infinity;
+    return b;
+  });
+  const out = {};
+  const nt = {};
+  let down = 0;
+  for (let t = 0; t < 40; t += DT) {
+    const at = nearestTrail(player.x, player.z, nt).s;
+    if (into && !player.crashed && at > trailAhead(g.s, -5)) {
+      // off the trail and straight into the panel (rideAt's line), as a rider who misjudges the bend would
+      const r = rideAt(g, speed * MPH, { lead: 3 });
+      assert.ok(r.crashed && r.cause === 'sign');
+      Object.assign(player, { x: r.sim.x, z: r.sim.z, y: r.sim.y, fy: r.sim.fy, groundY: r.sim.groundY, yaw: r.sim.yaw, moveYaw: r.sim.yaw });
+      player.crash('sign');
     }
-    assert.ok(!player.crashed || player.crashCause !== 'sign', `${name(g)}: the player rode into it`);
+    if (!player.crashed) player.step(DT, { thr: autopilotThrottle(player, cruise(speed)(player)), steer: autopilotSteer(player), jump: false });
+    else player.step(DT, { thr: 0, steer: 0 });
+    for (const b of buddies) b.step(DT, player, player);
+    separate(player, buddies.map((b) => b.sim));
+    for (const b of buddies) {
+      const s = b.sim;
+      assert.ok(!s.crashed || s.crashCause !== 'sign', `${name(g)}: a friend rode into it (${b.state})`);
+      assert.equal(signPanelHit(g, s.x, s.z, BOARD_R, s.y + BODY[0], s.y + BODY[1], out, s.x, s.z), null, `${name(g)}: a friend inside its panel (${b.state})`);
+    }
+    if (player.crashed && (down += DT) > after) break;
+    if (!into && at > trailAhead(g.s, 20)) break;
+  }
+  if (!into) assert.ok(!player.crashed || player.crashCause !== 'sign', `${name(g)}: the player rode into it`);
+  return player;
+}
+
+test(`${COURSE}: two friends ride past every sign without touching one, and come back to a rider who hit one`, () => {
+  for (const g of ridden.filter((q) => q.s > 120)) rideWithFriends(g, 8);
+  // faster (12 m/s, the friends' own top) past the ones they stop or slow at: steep drops, long steeps, hairpins
+  for (const g of ridden.filter((q) => q.s > 120 && (["steep", "longsteep", "grandhill"].includes(q.kind) || q.severity === "hairpin"))) rideWithFriends(g, 12);
+  // the player down at the foot of a sign: they come back to the body, and keep off the panel
+  const seen = new Set();
+  for (const g of ridden.filter((q) => q.s > 120 && !seen.has(signFace(q)) && seen.add(signFace(q)))) {
+    const p = rideWithFriends(g, 6.7, { into: true, after: 12 });
+    assert.ok(p.crashed);
   }
 });
 
@@ -298,7 +319,12 @@ test(`${COURSE}: a fall at a panel gets up on the trail, clear of the sign`, () 
 
 if (COURSE === 'endless') {
   test('the same on the Sidewinder-first course (land.js setCourse, its own process)', () => {
-    const r = spawnSync(process.execPath, ['--test', fileURLToPath(import.meta.url)], { env: { ...process.env, TF_SIGNPANEL_COURSE: 'sidewinder' }, encoding: 'utf8' });
-    assert.equal(r.status, 0, (r.stdout + r.stderr).split('\n').filter((l) => /not ok|Error|assert/i.test(l)).slice(0, 12).join('\n'));
+    // (plain node, not --test, and without the runner's NODE_TEST_CONTEXT: a nested runner would run nothing)
+    const env = { ...process.env, TF_SIGNPANEL_COURSE: 'sidewinder' };
+    delete env.NODE_TEST_CONTEXT;
+    const r = spawnSync(process.execPath, [fileURLToPath(import.meta.url)], { env, encoding: 'utf8', maxBuffer: 1 << 26 });
+    const text = r.stdout + r.stderr;
+    const passed = (text.match(/^ok \d+ - sidewinder: /gm) || []).length;
+    assert.ok(r.status === 0 && /^# fail 0$/m.test(text) && passed >= 7, `the Sidewinder-first course: ${passed} passed\n` + text.split('\n').filter((l) => /not ok|error|assert/i.test(l)).slice(0, 12).join('\n'));
   });
 }

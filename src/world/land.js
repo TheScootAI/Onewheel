@@ -3623,7 +3623,17 @@ const _sl = { s: 0, d: 0 };
  * trail parameter s and stay SIGN_LANE_CLEAR clear of every sign's panel (Infinity where none
  * stands within 6 m of trail parameter). The panel's inner edge is measured on the panel itself.
  */
+const laneCache = new Map(); // (by half metre of s and side: friends ask four times a step)
 export function signLane(s, side) {
+  const key = Math.round(s * 2) * 2 + (side > 0 ? 1 : 0);
+  let lane = laneCache.get(key);
+  if (lane !== undefined) return lane;
+  if (laneCache.size > 512) laneCache.clear();
+  lane = signLaneAt(Math.round(s * 2) / 2, side);
+  laneCache.set(key, lane);
+  return lane;
+}
+function signLaneAt(s, side) {
   let lane = Infinity;
   for (const g of nearSigns(s, 6, true)) {
     if (g.side !== side || Math.abs(g.s - s) > 6) continue;

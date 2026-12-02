@@ -97,7 +97,7 @@ only draws the ones within 170 m.
     (`Signs`, `Skills`) is asked about the rider's body: a circle of `BOARD_R` 0.2 at the board,
     spanning `BODY_LOW` 0.25 to `BODY_TOP` 1.85 m over the ground under it. A panel's lowest edge
     (1.0 or 1.3 m) is below head height, so on level ground nothing passes under one; the height
-    test matters only in the air. The side of the plate is taken from where the board was a step
+    test matters in the air and on a side slope, where the post's foot stands above or below the tread. The side of the plate is taken from where the board was a step
     before (railCollide's rule), so a centre that crosses the plate in one step is still pushed back
     the way it came. Faster than `CRASH_TREE` (3.2 m/s, 7.2 mph) into it is a fall, cause `'sign'`
     (as a post), the full-body ragdoll; slower it bounces (`onBump`). A glancing touch counts only its
@@ -110,7 +110,8 @@ only draws the ones within 170 m.
     held inside it from 6 m behind a sign to 16 m ahead, and a board drifting out toward a panel
     (aiming far ahead round a bend cuts toward its inside) is steered back in (`SIGN_DRIFT` 0.15,
     `SIGN_STEER` 3). A friend does not pull over to wait with a sign on its side within 24 m
-    (`signFree`: WAIT_SIDE 2.4 m is beyond the post). Found by the test: a friend pulling over to
+    (`signFree`: WAIT_SIDE 2.4 m is beyond the post). `signLane` is cached by half metre of trail
+    parameter (a few microseconds a call in Node; not measured on a phone). Found by the test: a friend pulling over to
     ponder a long steep rode 1.1 m off the line, straight into the LONG STEEP sign's panel.
   - **Trail traffic** (`passersby.js`): never solid, but `spotFree` now keeps a passer-by 0.35 m
     (`PANEL_CLEAR`) from any panel as well as 0.55 m from a post, and with a sign within 8 m every
