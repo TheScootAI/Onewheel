@@ -155,8 +155,9 @@ export function nearest(rects, from, dir) {
 
 /**
  * What a gamepad button does on a screen ('menu' is the title screen and the pause screen,
- * 'workshop', 'over' the Ride over screen, 'riding'), or null. A and RB while riding are the jump
- * and the left / right sticks the ride itself: Input reads those as held, not as presses.
+ * 'workshop', 'over' the Ride over screen, 'riding'), or null. A and RT while riding are the jump, RB
+ * the look-back and the left / right sticks the ride itself: Input reads those as held, not as presses.
+ * (RB is still the next step in the menus.)
  */
 const ACTIONS = {
   menu: { a: 'activate', b: 'back', start: 'ride', lb: 'prevStep', rb: 'nextStep', y: 'workshop' },

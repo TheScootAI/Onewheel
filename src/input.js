@@ -1,8 +1,10 @@
 // Unified rider input: keyboard, gamepad and touch all resolve to
 //   thr   -1..1  lean back .. lean forward
 //   steer -1..1  carve left .. carve right
-//   jump  true while the jump button is held (Space, gamepad A or RB, the on-screen button):
-//         holding it preloads, letting go jumps (physics.js "Jumping")
+//   jump  true while the jump button is held (Space, gamepad A / Cross or the right trigger R2, the on-screen
+//         button): holding it preloads, letting go jumps (physics.js "Jumping")
+//   lookBack  true while the look-behind button is held (B, gamepad RB / R1): main.js swings the chase
+//         camera round to look back (camera.js lookBackPose); no touch button. RB is not a jump any more.
 //   kick  the same throttle as thr, read by the board for the bonk boost (Redwood sends 0)
 // plus camera orbit / zoom deltas and a few one-shot actions.
 //
@@ -16,7 +18,7 @@
 // Gamepads (docs/features/controller.md): the standard layout only; the first pad someone uses is
 // the one listened to (padnav.js pickPad), and `pad` is its snapshot this frame (for the rumble and
 // the Workshop's look-around). Every button press is an action 'pad:<name>' (padnav.js BUTTONS) that
-// main.js maps per screen (padnav.js actionFor); A and RB are also the held jump. 'padfound' and
+// main.js maps per screen (padnav.js actionFor); A and RT are also the held jump, RB the held look-back. 'padfound' and
 // 'padlost' say a pad came or went. Arrow keys and Backspace are 'key:up' ... 'key:back' for the
 // menus (they keep their riding job: the held keys above). After reset() (start, resume, pause, blur)
 // the jump counts only once it has been let go: A presses Ride / Resume, and its release would jump.
@@ -54,6 +56,7 @@ export class Input {
     this.thr = 0;
     this.steer = 0;
     this.jump = false;
+    this.lookBack = false; // held: look behind (B, gamepad RB / R1; the owner: "R2 should be jump. R1 should be lookback")
     this.touchJump = false;
     this.steerOnly = false; // set by Redwood (Easy): every touch steers
     this.orbitX = 0; // accumulated camera yaw offset request (rad)
@@ -151,6 +154,7 @@ export class Input {
   reset() {
     this.touchJump = false;
     this.jump = false;
+    this.lookBack = false;
     this.jumpLatch = true; // (a button still held from the menu must be let go before it can jump)
     if (this._jumpBtn) this._jumpBtn.classList.remove('down');
     this.touchSticks.forEach((t, i) => {
@@ -231,6 +235,7 @@ export class Input {
     this._sticks(ty(tl), tx(tr), o);
 
     let jump = k.has('Space') || this.touchJump;
+    let look = k.has('KeyB');
     const pads = navigator.getGamepads ? navigator.getGamepads() : [];
     const list = pads ? Array.from(pads) : [];
     // the pad listened to went away (unplugged, flat, asleep): say so once (main.js pauses). It held
@@ -263,7 +268,8 @@ export class Input {
       const lt = trig(6);
       const rt = trig(7);
       const pressed = (j) => !!(gp.buttons[j] && gp.buttons[j].pressed);
-      jump = jump || pressed(0) || pressed(5) || rt > 0.35; // A (cross), the right bumper or the right trigger (the owner: "make right trigger be jump")
+      jump = jump || pressed(0) || rt > 0.35; // A (cross) or the right trigger (the owner: "make right trigger be jump"; "R2 should be jump")
+      look = look || pressed(5); // RB / R1 held: look behind (the owner: "R1 should be lookback")
       BUTTONS.forEach((name, j) => {
         const p = pressed(j);
         if (p && !this.padPrev[j]) this.actions.push('pad:' + name);
@@ -279,6 +285,7 @@ export class Input {
     this.thr = clamp(o.thr, -1, 1);
     this.steer = clamp(o.steer, -1, 1);
     this.jump = jump;
+    this.lookBack = look;
   }
 
   /** The throttle stick's forward push for the bonk boost (physics.js "Jumping"): the throttle itself, nothing else. */

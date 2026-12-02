@@ -210,7 +210,8 @@ test('what each button does on each screen', () => {
   assert.equal(actionFor('riding', 'start'), 'pause');
   assert.equal(actionFor('riding', 'y'), 'respawn');
   assert.equal(actionFor('riding', 'a'), null, 'A is the jump: held, not an action');
-  assert.equal(actionFor('riding', 'rb'), null, 'so is RB');
+  assert.equal(actionFor('riding', 'rb'), null, 'RB / R1 is the held look-back: no action either');
+  assert.equal(actionFor('riding', 'rt'), null, 'RT / R2 is the held jump');
   assert.equal(actionFor('riding', 'left'), null, 'the D-pad never steers');
   assert.equal(actionFor(null, 'a'), null);
 });

@@ -377,6 +377,7 @@ async function boot() {
   const riderDone = setRider(firstRider); // the mannequin stands in until the character arrives
   const chase = new ChaseCamera(camera, forest);
   chase.snap(sim);
+  const lookDbg = { force: null }; // test hook (__tf.lookDbg.force = true): holds look-back without a button
   // Friends: up to two riders who come along (rider/buddy.js). Tap to add or drop one; a third pick
   // replaces the one chosen first. None selected is a solo ride.
   // Their characters download after the player's own.
@@ -1311,6 +1312,10 @@ async function boot() {
     if (state === 'riding') stepSegments(dt);
     animals(dt);
     dust.update(sim, dt);
+    // look behind (camera.js LOOK_*): held RB / R1 or B, riding only, never in a fall or with the ambulance
+    chase.others.length = 0; // (friends kept off the swung arm: camera.js armClear)
+    for (const f of friends.slots) if (f.name) chase.others.push(f.buddy.sim);
+    chase.lookBack = (lookDbg.force ?? input.lookBack) && state === 'riding' && !sim.crashed && !rider.fall.active && !respawning && !ambulance.holds;
     chase.update(sim, rider.focusPoint(sim, focus), input, dt);
     shared.uTime.value += dt;
     // foliage gives way to the rider (PUSH_GLSL); the wake follows a moment behind
@@ -1730,7 +1735,7 @@ async function boot() {
 
   // test / debug hooks (see tools/shot.cjs)
   window.__tf = {
-    sim, rider, friends, pileup, chase, camera, sound, chatter, hud, forest, cover, water, signs, ruts, landmarks, skills, greatLakes, renderer, auto, input, adaptive, applyLevel, blurDbg, post,
+    sim, rider, friends, pileup, chase, camera, sound, chatter, hud, forest, cover, water, signs, ruts, landmarks, skills, greatLakes, renderer, auto, input, adaptive, applyLevel, blurDbg, lookDbg, post,
     /** draw one frame from a free camera at `from` looking at `to` ([x, y, z] each) */
     view(from, to) {
       liftView(0, 0); // (the title screen's offset is for the menu backdrop only)
