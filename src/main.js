@@ -179,9 +179,9 @@ async function boot() {
   // (picks are bound by their data attribute only: the arrows, the Solo chip, FPS and Full screen share their containers)
   const loader = new THREE.TextureLoader();
   const A = import.meta.env.BASE_URL + 'assets/';
-  const grassCardTexture = loader.loadAsync(A + 'grass_card.webp');
+  const grassCardTexture = OBJECTS ? null : loader.loadAsync(A + 'grass_card.webp'); // (the storybook's grass is strokes, not a card)
   const G = A + (quality.ground === 'lite' ? 'ground/lite/' : 'ground/');
-  const groundTextures = Promise.all(
+  const groundTextures = OBJECTS ? Promise.resolve(null) : Promise.all( // (the storybook's ground is painted in the shader: nothing to download)
     GROUND_LAYERS.map(async ({ name }) => {
       const [col, nrm] = await Promise.all([loader.loadAsync(`${G}${name}_col.webp`), loader.loadAsync(`${G}${name}_nrm.webp`)]);
       return [name, { col, nrm }];
@@ -269,12 +269,13 @@ async function boot() {
   const rescue = new Rescue(scene, traffic);
   // The scanned props are a nicety: they start downloading only now, so they do not
   // compete with the textures above, and the ride never waits for them or fails with them.
-  const propsDone = loadProps(A + 'props/', loader)
+  // (the storybook style draws its own, built here and now: src/storybook/props.js)
+  const propsDone = (OBJECTS ? import('./storybook/props.js').then((m) => m.storybookProps()) : loadProps(A + 'props/', loader))
     .then((p) => cover.addProps(p))
     .catch((err) => console.warn('scanned props unavailable:', err));
   // The Valley meadow plants baked into flower cards (meadowcards.js; off with ?cards=old): after the
   // props, never waited for; the procedural daisies show until they are in.
-  const cardsDone = (valleyCardsOn(params) ? propsDone.then(() => Promise.all([loader.loadAsync(A + 'valley_cards.webp'), fetch(A + 'valley_cards.json').then((r) => r.json())])) : Promise.resolve(null))
+  const cardsDone = (valleyCardsOn(params) && !OBJECTS ? propsDone.then(() => Promise.all([loader.loadAsync(A + 'valley_cards.webp'), fetch(A + 'valley_cards.json').then((r) => r.json())])) : Promise.resolve(null))
     .then((c) => c && cover.addMeadowCards(c[0], c[1]))
     .catch((err) => console.warn('meadow cards unavailable:', err));
 

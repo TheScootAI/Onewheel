@@ -15,7 +15,8 @@ import { rockDistance, trailBoulders, trailSplits, trailFords } from './slowplan
 import { trailBermJumps, jumpPoint, BOULDER_AT, BOULDER_L, BOULDER_W, BOULDER_UP, BOULDER_SINK } from './bermjumps.js';
 import { clamp, hash2i, makeRng, smoothstep, CellCache, deepestOverlap } from '../util.js';
 import { shared, shadowPlan } from './env.js';
-import { STYLE } from '../timeofday.js';
+import { STYLE, OBJECTS } from '../timeofday.js';
+import { tuftGeometry, flowerGeometry, plantMaterial, solidMaterial } from '../storybook/props.js';
 import { patchLeafLighting, PUSH_GLSL } from './trees.js';
 
 const CELL = 12;
@@ -213,7 +214,7 @@ function rootMaterial(bark, range) {
 // The CPU drops the plants a cell cannot show yet (GroundCover.update), so the long range
 // costs little.
 const RANK_NEAR = 0.5;
-const SHRINK_PARS = /* glsl */ `
+export const SHRINK_PARS = /* glsl */ `
 uniform float uRange;
 #ifdef OW_RANKED
 attribute float aRank;
@@ -228,7 +229,7 @@ float owShrink(vec3 origin) {
 #endif
 }
 `;
-const WIND_PARS = /* glsl */ `
+export const WIND_PARS = /* glsl */ `
 uniform float uTime;
 uniform vec4 uWind;
 // ground-level wind: flutter plus slow gusts rolling through, scaled by how free the vertex is
@@ -501,9 +502,21 @@ export class GroundCover {
     this.variants = {}; // prop kind -> number of mesh variants available (0 until loaded)
 
     const d = quality.coverDensity;
+    const range = { value: quality.coverRange };
+    if (OBJECTS) {
+      // the storybook (src/storybook/props.js): grass as tufts of strokes, flowers as dabs on stems, roots painted; same layers, same instances
+      this._addLayer('grass', new Layer(tuftGeometry(9, 7), plantMaterial(range, { sway: 1, key: 'g' }), Math.round(26000 * d)), range.value);
+      this.tiles = { value: [] };
+      this.meadow = null;
+      this._addLayer('flowers', new Layer(flowerGeometry(), plantMaterial(range, { sway: 0.8, key: 'f' }), Math.round(5000 * d), { tiles: true }), range.value);
+      const rootRange = { value: Math.min(ROOT_REACH[1], quality.coverRange * ROOT_REACH[0]) };
+      const rootMat = solidMaterial(rootRange);
+      rootMat.color.set(0x8a6248);
+      this._addLayer('roots0', new Layer(rootGeometry(), rootMat, 128, { colors: false }), rootRange.value);
+      return;
+    }
     textures.grassCard.colorSpace = THREE.SRGBColorSpace;
     textures.grassCard.anisotropy = 2;
-    const range = { value: quality.coverRange };
     this._addLayer('grass', new Layer(crossCardGeometry(3), cardMaterial(textures.grassCard, { alphaTest: 0.32, sway: 1, range }), Math.round(26000 * d)), range.value);
     // the flower cards draw from an atlas: tile 0, the whole procedural daisy texture, until the Valley
     // meadow plants arrive (addMeadowCards; meadowcards.js), then a baked plant per instance
@@ -545,7 +558,7 @@ export class GroundCover {
         const m = meshes[name];
         const key = m.material + (spec.plant ? ':plant' : '') + ':' + reach;
         if (!built.has(key)) {
-          const mat = propMaterial(materials[m.material], range, !!spec.plant);
+          const mat = materials[m.material].paint ? materials[m.material].paint(range, !!spec.plant) : propMaterial(materials[m.material], range, !!spec.plant); // (paint: a style's own objects, src/storybook/props.js)
           mat.color.setScalar(ALBEDO_LIFT[m.material] || 1);
           built.set(key, mat);
         }
