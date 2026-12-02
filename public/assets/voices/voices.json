@@ -280,6 +280,57 @@
      "d": 1.8,
      "text": "So much fun over here!"
     }
+   ],
+   "pileHit": [
+    {
+     "t": 98.577,
+     "d": 2.37,
+     "text": "Sorry! Sorry! Couldn't stop!"
+    },
+    {
+     "t": 101.147,
+     "d": 2.52,
+     "text": "Incoming! Oh no, sorry!"
+    },
+    {
+     "t": 103.867,
+     "d": 2.48,
+     "text": "Oops! That's one for the count!"
+    }
+   ],
+   "pileHurt": [
+    {
+     "t": 106.547,
+     "d": 2.32,
+     "text": "Hey! I was already down!"
+    },
+    {
+     "t": 109.067,
+     "d": 2.1,
+     "text": "Ow! Watch where you float!"
+    },
+    {
+     "t": 111.367,
+     "d": 2.81,
+     "text": "Seriously? I'm lying right here!"
+    }
+   ],
+   "pileLook": [
+    {
+     "t": 114.377,
+     "d": 1.82,
+     "text": "Pile-up! I'm counting that!"
+    },
+    {
+     "t": 116.397,
+     "d": 2.07,
+     "text": "Ha! Rider sandwich!"
+    },
+    {
+     "t": 118.667,
+     "d": 1.94,
+     "text": "Two for one! Everybody okay?"
+    }
    ]
   }
  },
@@ -558,6 +609,57 @@
      "t": 96.852,
      "d": 2.37,
      "text": "I can complain. I choose not to."
+    }
+   ],
+   "pileHit": [
+    {
+     "t": 99.674,
+     "d": 2.42,
+     "text": "Collision. My fault. Apologies."
+    },
+    {
+     "t": 102.294,
+     "d": 2.37,
+     "text": "Obstacle was a friend. Regrettable."
+    },
+    {
+     "t": 104.864,
+     "d": 2.08,
+     "text": "Braking. Too late. Sorry."
+    }
+   ],
+   "pileHurt": [
+    {
+     "t": 107.144,
+     "d": 2.08,
+     "text": "Impact from behind. Noted."
+    },
+    {
+     "t": 109.424,
+     "d": 2.82,
+     "text": "I was already down. Unnecessary."
+    },
+    {
+     "t": 112.444,
+     "d": 2.26,
+     "text": "Second impact. Filing complaint."
+    }
+   ],
+   "pileLook": [
+    {
+     "t": 114.904,
+     "d": 2.41,
+     "text": "Pile-up detected. Two units down."
+    },
+    {
+     "t": 117.514,
+     "d": 2.08,
+     "text": "Rider stack. The odds were high."
+    },
+    {
+     "t": 119.794,
+     "d": 2.52,
+     "text": "Multiple riders down. All functional?"
     }
    ]
   }
@@ -953,6 +1055,57 @@
      "d": 2.13,
      "text": "I do not care for that plan."
     }
+   ],
+   "pileHit": [
+    {
+     "t": 178.982,
+     "d": 2.83,
+     "text": "Terribly sorry! Couldn't stop, old chap!"
+    },
+    {
+     "t": 182.012,
+     "d": 2.2,
+     "text": "I say! Do forgive me!"
+    },
+    {
+     "t": 184.412,
+     "d": 2.75,
+     "text": "Oh dear. I appear to have landed on you."
+    }
+   ],
+   "pileHurt": [
+    {
+     "t": 187.362,
+     "d": 2.69,
+     "text": "I say! I was already down here!"
+    },
+    {
+     "t": 190.252,
+     "d": 1.91,
+     "text": "Good heavens, must you?"
+    },
+    {
+     "t": 192.362,
+     "d": 2.52,
+     "text": "Do mind the gentleman on the ground!"
+    }
+   ],
+   "pileLook": [
+    {
+     "t": 195.082,
+     "d": 2.21,
+     "text": "Good heavens, a pile-up!"
+    },
+    {
+     "t": 197.492,
+     "d": 3.22,
+     "text": "I say! A proper heap of riders!"
+    },
+    {
+     "t": 200.912,
+     "d": 2.42,
+     "text": "Is everybody quite all right down there?"
+    }
    ]
   }
  },
@@ -1311,6 +1464,57 @@
      "d": 1.45,
      "text": "Living the dream, buddy."
     }
+   ],
+   "pileHit": [
+    {
+     "t": 138.153,
+     "d": 2.61,
+     "text": "Whoa, sorry buddy! Couldn't stop!"
+    },
+    {
+     "t": 140.963,
+     "d": 2.07,
+     "text": "My bad, buddy! You okay?"
+    },
+    {
+     "t": 143.233,
+     "d": 3.1,
+     "text": "Ha! Controlled dismount. Right on you."
+    }
+   ],
+   "pileHurt": [
+    {
+     "t": 146.533,
+     "d": 2.31,
+     "text": "Oof! Thanks for dropping in, buddy."
+    },
+    {
+     "t": 149.043,
+     "d": 2.35,
+     "text": "Hey! I was already down, buddy!"
+    },
+    {
+     "t": 151.593,
+     "d": 2.67,
+     "text": "Ugh! Ow! Little help here, buddy?"
+    }
+   ],
+   "pileLook": [
+    {
+     "t": 154.463,
+     "d": 2.17,
+     "text": "Ha! Pile-up! You guys okay?"
+    },
+    {
+     "t": 156.833,
+     "d": 2.12,
+     "text": "Whoa! Everybody okay down there?"
+    },
+    {
+     "t": 159.153,
+     "d": 2.09,
+     "text": "Ha! Look at that pile, buddy!"
+    }
    ]
   }
  },
@@ -1590,6 +1794,57 @@
      "d": 2.08,
      "text": "Fun levels confirmed! Carry on!"
     }
+   ],
+   "pileHit": [
+    {
+     "t": 105.735,
+     "d": 3.16,
+     "text": "Collision! Sorry, friend! So sorry!"
+    },
+    {
+     "t": 109.095,
+     "d": 2.35,
+     "text": "Brakes at zero percent! Sorry!"
+    },
+    {
+     "t": 111.645,
+     "d": 2.22,
+     "text": "Oops! I landed on a friend!"
+    }
+   ],
+   "pileHurt": [
+    {
+     "t": 114.065,
+     "d": 2.27,
+     "text": "Ow! Double impact detected!"
+    },
+    {
+     "t": 116.535,
+     "d": 2.46,
+     "text": "Hey! I was already down, friend!"
+    },
+    {
+     "t": 119.195,
+     "d": 2.87,
+     "text": "Impact! Friendship still at one hundred percent!"
+    }
+   ],
+   "pileLook": [
+    {
+     "t": 122.265,
+     "d": 2.9,
+     "text": "Pile-up! Two riders! New record!"
+    },
+    {
+     "t": 125.365,
+     "d": 2.37,
+     "text": "Whoa! Rider stack detected!"
+    },
+    {
+     "t": 127.935,
+     "d": 1.81,
+     "text": "Is everyone okay? Scanning!"
+    }
    ]
   }
  },
@@ -1863,6 +2118,57 @@
      "t": 95.306,
      "d": 1.68,
      "text": "Cannot complain, partner."
+    }
+   ],
+   "pileHit": [
+    {
+     "t": 97.428,
+     "d": 2.46,
+     "text": "Sorry, partner. Couldn't stop in time."
+    },
+    {
+     "t": 100.088,
+     "d": 2.19,
+     "text": "Whoa there! My fault, partner."
+    },
+    {
+     "t": 102.478,
+     "d": 2.02,
+     "text": "Well. I sure found you."
+    }
+   ],
+   "pileHurt": [
+    {
+     "t": 104.698,
+     "d": 2.51,
+     "text": "Easy, partner. I was already down."
+    },
+    {
+     "t": 107.408,
+     "d": 2.3,
+     "text": "Ow. Look where you're riding, partner."
+    },
+    {
+     "t": 109.908,
+     "d": 1.73,
+     "text": "Two of us in the dirt now."
+    }
+   ],
+   "pileLook": [
+    {
+     "t": 111.838,
+     "d": 2,
+     "text": "Riders stacked like cordwood."
+    },
+    {
+     "t": 114.038,
+     "d": 1.76,
+     "text": "Now that's a pile-up."
+    },
+    {
+     "t": 115.998,
+     "d": 1.53,
+     "text": "Everybody alright down there?"
     }
    ]
   }
@@ -2167,6 +2473,57 @@
      "t": 124.467,
      "d": 2.34,
      "text": "I brought cookies shaped like stars!"
+    }
+   ],
+   "pileHit": [
+    {
+     "t": 127.233,
+     "d": 2.14,
+     "text": "Eep! Sorry sorry sorry!"
+    },
+    {
+     "t": 129.573,
+     "d": 2.76,
+     "text": "Oopsie! I couldn't stop!"
+    },
+    {
+     "t": 132.533,
+     "d": 1.75,
+     "text": "Whoops! Are you okay?!"
+    }
+   ],
+   "pileHurt": [
+    {
+     "t": 134.483,
+     "d": 3.36,
+     "text": "Ow! Hey, I was already down, silly!"
+    },
+    {
+     "t": 138.043,
+     "d": 1.59,
+     "text": "Eep! Watch out!"
+    },
+    {
+     "t": 139.834,
+     "d": 2.08,
+     "text": "Ow! Not on me!"
+    }
+   ],
+   "pileLook": [
+    {
+     "t": 142.114,
+     "d": 1.92,
+     "text": "Pile-up! Are you okay?!"
+    },
+    {
+     "t": 144.234,
+     "d": 3.1,
+     "text": "Whoa! A rider sandwich!"
+    },
+    {
+     "t": 147.534,
+     "d": 2.14,
+     "text": "Oh no! Everybody okay?!"
     }
    ]
   }
@@ -2497,6 +2854,57 @@
      "d": 2.34,
      "text": "Or just ride faster than your friends."
     }
+   ],
+   "pileHit": [
+    {
+     "t": 117.255,
+     "d": 2.23,
+     "text": "My bad, my man! Couldn't stop!"
+    },
+    {
+     "t": 119.685,
+     "d": 1.88,
+     "text": "Whoa, sorry buddy!"
+    },
+    {
+     "t": 121.765,
+     "d": 1.94,
+     "text": "Oops. Didn't see you there, my friend."
+    }
+   ],
+   "pileHurt": [
+    {
+     "t": 123.905,
+     "d": 2.58,
+     "text": "Hey! I was already down, my man!"
+    },
+    {
+     "t": 126.685,
+     "d": 1.74,
+     "text": "Ow! Really, buddy?"
+    },
+    {
+     "t": 128.625,
+     "d": 1.44,
+     "text": "Thanks a lot, my friend."
+    }
+   ],
+   "pileLook": [
+    {
+     "t": 130.265,
+     "d": 1.48,
+     "text": "Ha! Pile-up!"
+    },
+    {
+     "t": 131.945,
+     "d": 1.55,
+     "text": "Whoa! You two okay?"
+    },
+    {
+     "t": 133.695,
+     "d": 1.48,
+     "text": "Nice stack, my man."
+    }
    ]
   }
  },
@@ -2780,6 +3188,57 @@
      "t": 100.178,
      "d": 2.6,
      "text": "I brought nothing, dudes. Please share."
+    }
+   ],
+   "pileHit": [
+    {
+     "t": 103.227,
+     "d": 2.59,
+     "text": "Dude! Sorry! Couldn't stop!"
+    },
+    {
+     "t": 106.017,
+     "d": 1.74,
+     "text": "Bro, my bad!"
+    },
+    {
+     "t": 107.957,
+     "d": 2.48,
+     "text": "Whoa! Incoming! Sorry, dude!"
+    }
+   ],
+   "pileHurt": [
+    {
+     "t": 110.637,
+     "d": 2.3,
+     "text": "Dude! I was already down!"
+    },
+    {
+     "t": 113.137,
+     "d": 1.85,
+     "text": "Bro! Seriously?"
+    },
+    {
+     "t": 115.187,
+     "d": 2.34,
+     "text": "Gnarly. Get off me, dude."
+    }
+   ],
+   "pileLook": [
+    {
+     "t": 117.727,
+     "d": 2.72,
+     "text": "Whoa! Total pile-up, dude!"
+    },
+    {
+     "t": 120.647,
+     "d": 2.01,
+     "text": "Gnarly stack, bro!"
+    },
+    {
+     "t": 122.857,
+     "d": 1.6,
+     "text": "Dude! You guys okay?"
     }
    ]
   }

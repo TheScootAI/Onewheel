@@ -16,7 +16,8 @@ How each batch was recorded, cut and checked (voices, takes, flows, transcriptio
   `michelle trooper gent rootbeer bolt ranger pixie howlau mannequin` (28 lines each, Rootbeer 30 with his
   catch phrase and rut song; since 2026-12-02 every one of them also has conversation lines, event `convo`:
   Michelle 21, Trooper 20, Gent 43, Rootbeer 33, Bolt 20, Ranger 19, Pixie 25, HowLau 30, Mannequin 21: see
-  Conversations and "More conversations, by cast" below), the strangers `parkranger` (6) and `karen` (7), and the trail traffic `hikerf` `hikerm`
+  Conversations and "More conversations, by cast" below; and since the pile-ups, nine pile-up lines each, events
+  `pileHit` / `pileHurt` / `pileLook`: `pileups.md`), the strangers `parkranger` (6) and `karen` (7), and the trail traffic `hikerf` `hikerm`
   (17 entries each), `biker` (10), `kidgirl` `kidboy` (15) and `wheeler` (10). A character without an
   entry is silent (`useVoices` skips it, `Chatter._can` returns false). The Trooper and the Mannequin
   swapped voices on request ("I feel the mannequin voice and the trooper voices are reversed"): `TAKES`

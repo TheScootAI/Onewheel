@@ -86,7 +86,7 @@ Before the rule, at 20 mph: 12 player-into-friend and 2 friend-into-friend from 
 `tests/pileup.test.mjs` (no planned fall under `FALL_CLEAR_MIN` s ahead of the player at 15 and 20 mph; the rule's
 cases; a body seen 6 s ahead is still ridden into).
 
-## Dialogs (`chatter.js`, text only; not recorded yet)
+## Dialogs (`chatter.js`, recorded 2026-12-02)
 
 Three roles, `PILEUP_EVENTS`, not in `EVENTS` (every character must have every `EVENTS` line recorded):
 
@@ -99,12 +99,13 @@ other friend `pileLook`. The player rode in: the friend they hit says `pileHurt`
 (else an ordinary `otherFall` about the player). The player's own character only makes its `ouch`, as for any fall.
 
 The words are `PILEUP_LINES` in `chatter.js` (three per role for each of the nine riders with a voice; `pileupLines(c)`
-gives them in recording order). `tools/voices.mjs` exports them as `PENDING`, NOT in `SCRIPTS`, so a rebuild still
-matches the takes and the conversations stay each script's tail. **Until they are recorded nobody says them**: a
-line not in the bank is never chosen, so no subtitle either; a pile-up then falls back to today's lines (`alt`: the
-one who rode in says a `selfFall` line, the bystander an `otherFall`). Recording them later: one more eleven_v4 take
-per character, move them into `SCRIPTS` after the conversations, `voice_add.mjs append`, and let the conversation
-test in `tests/chatter.test.mjs` take the pile-up lines as the new tail.
+gives them in recording order). **Recorded** (2026-12-02, one more eleven_v4 take per rider, each rider's own
+ElevenLabs voice, appended to the sprites: `docs/voices.md`, "Pile-up lines"), so a pile-up now says these and not the
+`alt` fallbacks. `tools/voices.mjs` puts them in each rider's `SCRIPTS` right after the first 53 conversations
+(`CONVO_FIRST`), which is where they sit in the sprite; anything recorded later comes after them. Two lines changed
+to what was said: Rootbeer's "Ugh! Ow! Little help here, buddy?" (a groan first) and Ranger's `pileLook` order (his
+take said "Riders stacked like cordwood." first). A bank without them (a sprite that has not decoded yet, an old
+`voices.json`) still falls back to the `alt` lines, never to an unrecorded one (`tests/pileup.test.mjs`).
 
 ## Not verified
 

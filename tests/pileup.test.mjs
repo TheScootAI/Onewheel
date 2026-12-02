@@ -319,21 +319,38 @@ test('dialog: the player rides into a fallen friend: that friend says pileHurt; 
   assert.ok(both);
 });
 
-test('dialog: with the recorded voices (no pile-up lines yet) a pile-up says only lines that exist, never an unrecorded one, and throws nothing', () => {
+test('dialog: with the recorded voices a pile-up says its own lines (word for word), and a bank without them falls back to recorded ones only', () => {
   const voices = JSON.parse(readFileSync(new URL('../public/assets/voices/voices.json', import.meta.url), 'utf8'));
   const bank = Object.fromEntries(Object.entries(voices).map(([id, v]) => [id, v.lines]));
+  // (a bank from before the recording: the alt lines, never an unrecorded one)
+  const old = Object.fromEntries(Object.entries(bank).map(([id, l]) => [id, Object.fromEntries(Object.entries(l).filter(([e]) => !PILEUP_EVENTS.includes(e)))]));
+  let own = 0;
   for (const ev of [{ who: 0, into: 'player' }, { who: 'player', into: 0 }, { who: 1, into: 0 }]) {
     for (let seed = 1; seed < 6; seed++) {
+      const down = [ev.who === 0 || ev.into === 0, ev.who === 1 || ev.into === 1];
+      const s = { riding: true, player: 'rootbeer', friends: ['howlau', 'gent'], dist: [6, 9], down };
       const ch = new Chatter(bank, seed);
       ch.event({ type: 'crash', cause: 'pileup', ...ev });
-      const down = [ev.who === 0 || ev.into === 0, ev.who === 1 || ev.into === 1];
-      const said = listen(ch, 8, { riding: true, player: 'rootbeer', friends: ['howlau', 'gent'], dist: [6, 9], down });
+      const said = listen(ch, 8, s).filter((l) => !NONVERBAL.has(l.event));
+      assert.ok(said.length, JSON.stringify(ev));
+      // the first spoken line is the pile-up's own: the one who rode in (a friend), or the friend they hit
+      assert.equal(said[0].event, ev.who === 'player' ? 'pileHurt' : 'pileHit');
       for (const l of said) {
-        assert.ok(!PILEUP_EVENTS.includes(l.event), `${l.event} is not recorded yet`);
         assert.ok(bank[l.character][l.event][l.variant], 'a recorded line');
+        if (PILEUP_EVENTS.includes(l.event)) {
+          assert.equal(l.text, PILEUP_LINES[l.character][l.event][l.variant]);
+          own++;
+        }
+      }
+      const c2 = new Chatter(old, seed);
+      c2.event({ type: 'crash', cause: 'pileup', ...ev });
+      for (const l of listen(c2, 8, s)) {
+        assert.ok(!PILEUP_EVENTS.includes(l.event), `${l.event} is not in that bank`);
+        assert.ok(old[l.character][l.event][l.variant], 'a recorded line');
       }
     }
   }
+  assert.ok(own >= 15, `${own} pile-up lines said`);
 });
 
 test('dialog table: three lines per role for every character with a voice, in character files the tools read', async () => {
@@ -347,10 +364,15 @@ test('dialog table: three lines per role for every character with a voice, in ch
     }
     assert.equal(pileupLines(c).length, PILEUP_EVENTS.length * 3);
   }
-  const { PENDING, SCRIPTS } = await import('../tools/voices.mjs');
+  // recorded (2026-12-02): in the script right after the first conversations (tools/voices.mjs), and in voices.json word for word
+  const { SCRIPTS, CONVO_FIRST } = await import('../tools/voices.mjs');
+  const { convoLines } = await import('../src/chatter.js');
   for (const c of riders) {
-    assert.deepEqual(PENDING[c], pileupLines(c));
-    for (const [, text] of PENDING[c]) assert.ok(!SCRIPTS[c].lines.includes(text), `${c}: not in the script until it is recorded`);
+    const at = SCRIPTS[c].events.indexOf('convo') + convoLines(c, 0, CONVO_FIRST).length;
+    const want = pileupLines(c);
+    assert.deepEqual(SCRIPTS[c].lines.slice(at, at + want.length), want.map(([, text]) => text), c);
+    assert.deepEqual(SCRIPTS[c].events.slice(at, at + want.length), want.map(([e]) => e), c);
+    for (const e of PILEUP_EVENTS) assert.deepEqual(voices[c].lines[e].map((l) => l.text), PILEUP_LINES[c][e], `${c} ${e}`);
   }
   assert.ok(V_PAST < PILE_V);
 });

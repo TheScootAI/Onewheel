@@ -310,3 +310,39 @@ through the table, after their earlier lines.
   `rootbeer.6.*`, `bolt.3.*`, `ranger.3.*`, `pixie.3.*`, `howlau.4.*`, `trooper.3.*`); the take mp3s (0.85 to 1.35
   MB) are on the flow above and were in the session scratchpad (`convo2/takes/`).
 - Nobody has heard them.
+
+## Pile-up lines (2026-12-02)
+
+The pile-up feature's dialog (the owner: "Should have dialogs for it as well"; `docs/features/pileups.md`), written then
+with the feature and recorded here: `PILEUP_LINES` in `src/chatter.js`, three each of `pileHit`, `pileHurt` and
+`pileLook` for each of the nine riders, 81 lines, after each rider's first 53 conversations in `SCRIPTS`
+(`CONVO_FIRST` in `tools/voices.mjs`) and in the sprite.
+
+- **Voices**: each rider's ElevenLabs voice in `EL_VOICES`, unchanged (as for the conversations).
+- **Takes**: ONE `eleven_v4` generation per rider (`generations_count` 1, default settings), all on flow
+  `1AUuzo6aARigXuN9GGOh`: `michelle.4` (25.8 s, 548 credits), `mannequin.5` = the Trooper (31.4 s, 584), `gent.5`
+  (33.0 s, 584), `rootbeer.7` (31.7 s, 608), `bolt.4` (31.1 s, 565), `ranger.4` (38.4 s, 570), `pixie.4` (27.0 s,
+  511), `howlau.5` (24.0 s, 515), `trooper.4` = the Mannequin (27.1 s, 484). A direction tag per line (the first also
+  the character), `[long pause]` after each; tags in `tools/data/voice_takes/<take>.tags.json` (`node
+  tools/voice_add.mjs prompt <id> --from N --take K --tags <file>`: michelle 49, trooper 48, gent 71, rootbeer 63,
+  bolt 48, ranger 47, pixie 53, howlau 58, mannequin 49).
+- **Transcriptions** (`eleven_scribe_v1` on the attached mp3, 132 to 211 credits a take): no tag spoken. **Ranger's
+  take repeated itself**: the audio has "Whoa there. My fault, partner." and "Ow. Look where you're riding, partner."
+  twice, "Riders stacked like cordwood." three times (the first before "Now that's a pile-up.") and a stray "Sorry,
+  partner" at the end, though the generator's own alignment showed none of it (the pitfall in the `voices` skill: only
+  a transcription of the audio tells). Not regenerated: the first clean say of each line was cut by hand
+  (`ranger.4.align.json`, each start and end set in the pause around the line from the take's loudness in 0.25 s windows) and his
+  `pileLook` list reordered to the order said (cordwood, pile-up, alright). Rootbeer groaned "Ugh" before "Ow! Little
+  help here, buddy?": the script says "Ugh! Ow! ..." now. Sounds the transcription left out, inside their lines:
+  laughs ("Ha!") for Michelle's sandwich and three of Rootbeer's. Spelling only: "Pileup"/"Pile up", "0%", "100%",
+  "all right".
+- **Appended, not rebuilt** (`voice_add.mjs append --cut words`): every rider's old part decodes to the same samples
+  (0 differ), each new line found where it was put (match 0.83 to 1.00, one shift per sprite), nobody else's entry
+  changed, no old line moved.
+- **Sizes** (bytes before -> after; seconds after): michelle 688,867 -> 846,124 (120.8); trooper 696,546 -> 858,008
+  (122.5); gent 1,251,700 -> 1,425,231 (203.6); rootbeer 965,894 -> 1,130,648 (161.5); bolt 738,969 -> 910,123
+  (130.0); ranger 680,820 -> 824,545 (117.8); pixie 889,460 -> 1,049,642 (149.9); howlau 819,609 -> 948,157 (135.4);
+  mannequin 721,415 -> 873,186 (124.7). Decoded (about 0.19 MB a second): Gent about 39 MB, the default ride's three
+  about 96 MB (83 before).
+- **Cost**: 4,969 credits for the nine takes, 1,482 for the nine transcriptions: 6,451.
+- Nobody has heard them.

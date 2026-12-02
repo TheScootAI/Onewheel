@@ -450,9 +450,9 @@ export const CONVOS = [
     ['bolt', 'Fun levels confirmed! Carry on!'],
   ],
 ];
-/** A speaker's conversation lines, in the order of their recording: every turn of theirs through CONVOS. */
-export function convoLines(speaker) {
-  return CONVOS.flatMap((turns) => turns.filter(([who]) => who === speaker).map(([, text]) => text));
+/** A speaker's conversation lines, in the order of their recording: every turn of theirs through CONVOS (or through conversations `from` to `to` - 1, 0-based). */
+export function convoLines(speaker, from = 0, to = CONVOS.length) {
+  return CONVOS.slice(from, to).flatMap((turns) => turns.filter(([who]) => who === speaker).map(([, text]) => text));
 }
 // per conversation, per turn: which of its speaker's lines it is (bank[speaker].convo[i])
 const CONVO_COUNT = {};
@@ -465,16 +465,18 @@ export const CONVO_SPEAKERS = Object.keys(CONVO_COUNT);
 // --- pile-ups (pileup.js; the owner: "Build it on the main game and it is if anyone falls and anyone else hits that player or
 // board, they go down too. Anyone could hit anyone...it can be funny actually. Should have dialogs for it as well."). Not in
 // EVENTS (every character must have a recording of each of those): three roles, each said only by a character whose bank
-// has the line. Until they are recorded nobody says them: there is no subtitle without a recording (`_can`), and the
-// pile-up falls back to today's comments (`alt`: the one who rode in says a selfFall line; the bystander an otherFall).
+// has the line. Recorded 2026-12-02 for all nine; a character without them says nothing of them (no subtitle without a
+// recording, `_can`) and the pile-up falls back to the older comments (`alt`: the one who rode in says a selfFall line;
+// the bystander an otherFall).
 //   pileHit   the one who rode in, lying on top of them: a yelp, an apology       (said while down, like selfFall)
 //   pileHurt  the one who was already down and got hit                          (said while down)
 //   pileLook  a friend still up, neither of the two: comments on the heap
 // Who speaks: a friend rode in: they say pileHit, then (P_PILE_TWO) the one they hit says pileHurt if a friend, else a
 // bystander friend says pileLook. The player rode in: the friend they hit says pileHurt, then a bystander friend pileLook
 // (P_PILE_TWO; otherwise an ordinary otherFall about the player). The player's own character only makes its noise (ouch).
-// PILEUP_LINES is what tools/voices.mjs will append to each character's script when they are recorded (PENDING there):
-// variant i of an event is its i-th line here. NEW ONES GO AT THE END of a list.
+// PILEUP_LINES is each character's script after its first conversations (tools/voices.mjs) and what was recorded: variant
+// i of an event is its i-th line here (Ranger's pileLook in the order his take said them). Changing a line means
+// recording it again; new ones go at the END of a list and are appended to the sprite.
 export const PILEUP_EVENTS = ['pileHit', 'pileHurt', 'pileLook'];
 export const PILEUP_LINES = {
   michelle: {
@@ -494,7 +496,7 @@ export const PILEUP_LINES = {
   },
   rootbeer: {
     pileHit: ["Whoa, sorry buddy! Couldn't stop!", 'My bad, buddy! You okay?', 'Ha! Controlled dismount. Right on you.'],
-    pileHurt: ['Oof! Thanks for dropping in, buddy.', 'Hey! I was already down, buddy!', 'Ow! Little help here, buddy?'],
+    pileHurt: ['Oof! Thanks for dropping in, buddy.', 'Hey! I was already down, buddy!', 'Ugh! Ow! Little help here, buddy?'],
     pileLook: ['Ha! Pile-up! You guys okay?', 'Whoa! Everybody okay down there?', 'Ha! Look at that pile, buddy!'],
   },
   bolt: {
@@ -505,7 +507,7 @@ export const PILEUP_LINES = {
   ranger: {
     pileHit: ["Sorry, partner. Couldn't stop in time.", 'Whoa there! My fault, partner.', 'Well. I sure found you.'],
     pileHurt: ['Easy, partner. I was already down.', "Ow. Look where you're riding, partner.", 'Two of us in the dirt now.'],
-    pileLook: ["Now that's a pile-up.", 'Everybody alright down there?', 'Riders stacked like cordwood.'],
+    pileLook: ['Riders stacked like cordwood.', "Now that's a pile-up.", 'Everybody alright down there?'],
   },
   pixie: {
     pileHit: ['Eep! Sorry sorry sorry!', "Oopsie! I couldn't stop!", 'Whoops! Are you okay?!'],
@@ -729,7 +731,7 @@ export class Chatter {
       const pick = (event) => (q.speaker === 'stranger' ? (strangerNear(q) ? 'stranger' : null) : q.speaker === 'friend' ? this._pickFriend(q, event) : this._can(q.speaker, event) ? q.speaker : null);
       let event = q.event;
       let who = pick(event);
-      // (a line not recorded yet, a pile-up's: today's line instead, if it has one; `alt`)
+      // (a line its speaker has no recording of, a pile-up's: the older line instead, if it has one; `alt`)
       if (who == null && q.alt && now - (this.said.get(q.alt) ?? -Infinity) >= COOLDOWN[q.alt]) who = pick((event = q.alt));
       if (who == null) {
         this.queue.splice(i--, 1);
