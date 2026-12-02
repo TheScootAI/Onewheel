@@ -4,7 +4,7 @@
 
 import { clamp, makeNoise2D, makeRng, hash2i, smoothstep } from '../util.js';
 import { SW_HALF, SW_CORE, SW_A, SW_P, SW_ZIG, SW_LINE, SW_DROP, sidewinderProfile, profileAt } from './sidewinder.js';
-import { skillSurface, skillDeckAt } from './skillplan.js'; // (a cycle: that file reads this one, at call time only)
+import { skillSurface, skillDeckAt, skillNear } from './skillplan.js'; // (a cycle: that file reads this one, at call time only)
 import { brushHold, trailBrush } from './brushplan.js'; // (likewise: a brush run keeps the tread to itself, see ordinary)
 import { jumpGround, jumpDirtDistance, jumpHold, JUMP_REACH } from './bermjumps.js'; // (likewise: a boulder at the end of a berm, on its outside)
 import { vistaOpen } from './vistaplan.js'; // (likewise: a vista's open valley, for treeDensity only)
@@ -3281,6 +3281,67 @@ export const HAIRPIN_RADIUS = 12; // m: tighter than this it is a hairpin (the s
 export const SIGN_LEAD = 30; // m of trail from the sign to where the bend begins (3 s at 22 mph)
 export const SIGN_OFFSET = 1.8; // m from the centre line to the post: clear of the 0.8 m tread and the riding line, and far enough out to show past the riders ahead
 export const SIGN_POST_RADIUS = 0.06;
+// What a sign is, in metres: signs.js draws it from these and the physics runs into the same
+// numbers (one geometry, as railCollide is for a bridge's rails). The post is a square stick on
+// the foot (x, z); the panel is a thin plate SIGN_FACE_Z in front of it, centred on it, its width
+// along the sign's own +x, which a yaw turns to (cos yaw, -sin yaw) in the world (three.js, about
+// +y), facing along (sin yaw, cos yaw). The owner: "And if the rider hits a sign and not just the
+// sign post they should go down."
+export const SIGN_POST = 0.09; // the post's square section (drawn; SIGN_POST_RADIUS is its round stand-in)
+export const SIGN_POST_TOP = 2.55;
+export const SIGN_FACE_Z = SIGN_POST / 2 + 0.012;
+const WARN_PANEL = { w: 1.0, h: 1.4, centre: 2.0 }; // a warning sign's portrait panel, 1.3 to 2.7 m up
+const TUT_PANEL = { w: 1.2, h: 1.68, centre: 1.84 }; // every other kind's (1.2 times, a little lower: 1.0 to 2.68 m up) so lettering reads
+for (const P of [WARN_PANEL, TUT_PANEL]) Object.assign(P, { bottom: P.centre - P.h / 2, top: P.centre + P.h / 2 });
+/** The face a sign record shows: its `kind`, or a warning sign's severity and way ('hairpin-left'). */
+export const signFace = (g) => g.kind ?? g.severity + '-' + g.dir;
+/** A face's panel: { w, h (m), centre, bottom, top (m above the foot of the post) }. Warning faces are the small one. */
+export function signPanel(face) {
+  return face.startsWith('sharp-') || face.startsWith('hairpin-') ? WARN_PANEL : TUT_PANEL;
+}
+/**
+ * A circle (x, z, radius) whose body spans heights y0 to y1 against sign g's panel, a plate with
+ * no thickness: null, or `out` filled as Forest.collide does. (px, pz), where the circle was a step
+ * before, says which side of the plate it is on, so a centre that has crossed it in one step is still
+ * pushed back out the way it came (railCollide's rule). The foot's height is the mesh's own.
+ */
+export function signPanelHit(g, x, z, radius, y0, y1, out, px = x, pz = z) {
+  const P = signPanel(signFace(g));
+  const fx = Math.sin(g.yaw);
+  const fz = Math.cos(g.yaw);
+  const cx = g.x + fx * SIGN_FACE_Z;
+  const cz = g.z + fz * SIGN_FACE_Z;
+  const ex = x - cx;
+  const ez = z - cz;
+  const u = ex * fz - ez * fx; // along the width: (cos yaw, -sin yaw)
+  const n = ex * fx + ez * fz; // out of the face
+  const hw = P.w / 2;
+  if (Math.abs(u) > hw + radius || Math.abs(n) > radius + 0.5) return null;
+  const pn = (px - cx) * fx + (pz - cz) * fz;
+  const side = pn !== 0 ? Math.sign(pn) : n !== 0 ? Math.sign(n) : 1;
+  const du = u - clamp(u, -hw, hw);
+  let nu = 0;
+  let nn = side;
+  let depth;
+  if (du === 0 || Math.sign(n) !== side) {
+    // square to the face (or through it this step): back out on the side it came from
+    if (side * n >= radius) return null;
+    depth = radius - side * n;
+  } else {
+    // round an edge
+    const d = Math.hypot(du, n);
+    if (d >= radius) return null;
+    nu = du / d;
+    nn = n / d;
+    depth = radius - d;
+  }
+  if (g.foot === undefined) g.foot = groundHeight(g.x, g.z); // (as signs.js stands it; once, and never while a sign is being placed)
+  if (y1 < g.foot + P.bottom || y0 > g.foot + P.top) return null; // under it or over it
+  out.nx = nu * fz + nn * fx;
+  out.nz = -nu * fx + nn * fz;
+  out.depth = depth;
+  return out;
+}
 const BEND_WINDOW = 6; // m of trail the bend's radius is measured over: a kink shorter than this is not a corner
 const BEND_MERGE = SIGN_LEAD + 5; // bends closer together than this are one corner with one sign
 const SIGN_SLIDE = [0, -2.5, 2.5, -5, 5, -7.5, 7.5, 10, 12.5, 15]; // other leads to try when the spot is taken
@@ -3531,6 +3592,51 @@ export function signCollide(x, z, radius, out) {
     }
   }
   return null;
+}
+const _near = [];
+/** Every sign whose post stands within `reach` m (< 8) of world z, the skills' (`skills`) too, into _near. */
+function nearSigns(z, reach, skills) {
+  if (tutorial === null) tutorialSigns();
+  _near.length = 0;
+  const pz = pumpNear(z);
+  const sk = skills && skillNear(z);
+  for (const g of [pz && pumpSign(pz), steepSignNear(z), longSignNear(z), hillSignNear(z), slowSignNear(z), bridgeSignNear(z), sk && sk.sign]) if (g && Math.abs(g.z - z) < reach) _near.push(g);
+  if (z < tutorialReach) for (const g of tutorial) if (Math.abs(g.z - z) < reach) _near.push(g);
+  const c0 = Math.max(0, Math.floor((z - reach) / SIGN_CHUNK));
+  for (let c = c0; c * SIGN_CHUNK < z + reach + SIGN_BACK; c++) for (const g of signChunk(c).signs) if (Math.abs(g.z - z) < reach) _near.push(g);
+  return _near;
+}
+/**
+ * The panels as something a rider's body runs into: a circle (x, z, radius) spanning heights y0 to
+ * y1, coming from (px, pz). Same contract as signCollide; the skills' signs are skillplan.js's.
+ */
+export function signPanelCollide(x, z, radius, y0, y1, out, px, pz) {
+  for (const g of nearSigns(z, 3, false)) if (signPanelHit(g, x, z, radius, y0, y1, out, px, pz)) return out;
+  return null;
+}
+/** Whether any sign (the skills' too) stands within 8 m of world z: the traffic looks harder there (passersby.js). */
+export const signsAbout = (z) => nearSigns(z, 8, true).length > 0;
+export const SIGN_LANE_CLEAR = 0.45; // m between a panel's inner edge and the centre of a friend (or passer-by) going by: a board's 0.2 and room to wander
+const _sl = { s: 0, d: 0 };
+/**
+ * How far off the centre line, on `side` (+1: the +x side), anyone keeping to the trail may be at
+ * trail parameter s and stay SIGN_LANE_CLEAR clear of every sign's panel (Infinity where none
+ * stands within 6 m of trail parameter). The panel's inner edge is measured on the panel itself.
+ */
+export function signLane(s, side) {
+  let lane = Infinity;
+  for (const g of nearSigns(s, 6, true)) {
+    if (g.side !== side || Math.abs(g.s - s) > 6) continue;
+    if (g.inner === undefined) {
+      const hw = signPanel(signFace(g)).w / 2;
+      const fx = Math.sin(g.yaw);
+      const fz = Math.cos(g.yaw);
+      g.inner = Infinity;
+      for (const u of [-hw, hw]) g.inner = Math.min(g.inner, Math.abs(nearestTrail(g.x + fx * SIGN_FACE_Z + u * fz, g.z + fz * SIGN_FACE_Z - u * fx, _sl).d));
+    }
+    lane = Math.min(lane, g.inner - SIGN_LANE_CLEAR);
+  }
+  return lane;
 }
 
 // --- Landmarks -------------------------------------------------------------------------

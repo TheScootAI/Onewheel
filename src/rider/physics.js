@@ -211,7 +211,9 @@ export const RAIL_CRASH = 4.2; // m/s across the rail (was CRASH_TREE 3.2: a ful
 const RAIL_SCRUB = 0.35;
 const RAIL_TURN = 0.04; // rad
 const RAIL_WOB = 0.45; // wobble severity per m/s across the rail
-const BOARD_R = 0.2; // m: the board's footprint against anything solid
+const BOARD_R = 0.2; // m: the board's footprint against anything solid (and the rider's body's, against a sign's panel)
+const BODY_LOW = 0.25; // m over the ground under the board: the rider's body, shins ...
+const BODY_TOP = 1.85; // ... to the top of the head (the rider is about 1.7 m tall standing on the deck); a sign's panel is 1.0 or 1.3 m up at its lowest
 const WADE_DEPTH = 0.22; // m of water the wheel can push through before the rider goes in
 const SCRUB = 0.7; // fraction of speed lost per metre of obstacle height ridden over unprepared
 // Consequence (see the header). Severity 1 is an 18 cm rock at 20 mph.
@@ -1090,6 +1092,27 @@ export class BoardSim {
       }
       if (vn > 1 && this.onBump && !this.crashed) this.onBump(vn, c.kind); // bounced off it below crash speed (once: the bounce turns it away; not the riderless board after a fall, as at a rail)
       if (vn > 0) this.v *= vn > 1 ? -0.25 : 0.6;
+    }
+    // a sign's panel, at the rider's height (land.js signPanelCollide: the mesh's own numbers). Only a
+    // rider has a body: the board alone after a fall rolls under it.
+    if (!this.crashed) {
+      for (const c of this.colliders) {
+        if (!c.panel) continue;
+        const hit = c.panel(nx, nz, BOARD_R, this.y + BODY_LOW, this.y + BODY_TOP, _hit, this.x, this.z);
+        if (!hit) continue;
+        const vn = -(sn * hit.nx + cs * hit.nz) * this.v;
+        nx += hit.nx * hit.depth;
+        nz += hit.nz * hit.depth;
+        if (canCrash && vn > CRASH_TREE) {
+          this.x = nx;
+          this.z = nz;
+          this.crash(c.kind);
+          this.v *= -0.15;
+          return;
+        }
+        if (vn > 1 && this.onBump) this.onBump(vn, c.kind);
+        if (vn > 0) this.v *= vn > 1 ? -0.25 : 0.6;
+      }
     }
     // a long bridge's rails: every board's own, as the boulders are
     _rail.x = nx;

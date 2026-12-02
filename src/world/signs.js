@@ -26,24 +26,21 @@
 // the LONG BRIDGE sign (land.js trailBridgeSigns): LONG over BRIDGE, a trestle over water, THUMP THUMP THUMP.
 
 import * as THREE from 'three';
-import { groundHeight, pumpSigns, signCollide, trailBridgeSigns, trailheadSigns, trailHillSigns, trailLongSigns, trailSigns, trailSlowSigns, trailSteepSigns, tutorialSigns } from './land.js';
+import { SIGN_FACE_Z, SIGN_POST, SIGN_POST_TOP, groundHeight, pumpSigns, signCollide, signFace, signPanel, signPanelCollide, trailBridgeSigns, trailheadSigns, trailHillSigns, trailLongSigns, trailSigns, trailSlowSigns, trailSteepSigns, tutorialSigns } from './land.js';
 import { skillSigns } from './skillplan.js';
 
 const AHEAD = 170; // m of world z either side of the camera that signs are drawn in
 const REBUILD = 8; // m the camera travels between looks at the list
 const CAPACITY = 16; // signs of one kind at once (a mountain has six in 300 m)
 
-// The sign, in metres, standing on the origin and facing +z.
-const PANEL_W = 1.0; // a portrait panel, bigger than a real trail marker so that it is something at 30 m on a phone
-const PANEL_H = 1.4; // (same 0.715 aspect as the atlas cell)
-const CENTRE = 2.0; // height of the panel's centre: its top is at 2.7 m
-const POST_TOP = 2.55;
-const POST = 0.09;
-const FACE_Z = POST / 2 + 0.012;
-
-// The tutorial signs: the same panel, larger, and a little lower so the top stays near the warning signs'.
-const TUT_SCALE = 1.2;
-const TUT_CENTRE = 1.84; // 1.0 m to 2.68 m
+// The sign, in metres, standing on the origin and facing +z: land.js owns the numbers (signPanel,
+// SIGN_POST, SIGN_FACE_Z), because the physics runs into the same panel (signPanelCollide). A warning
+// sign's panel is 1.0 x 1.4 m, 1.3 to 2.7 m up (bigger than a real trail marker so that it is something
+// at 30 m on a phone; the 0.715 aspect of an atlas cell); every other kind's is 1.2 times that and a
+// little lower (1.2 x 1.68 m, 1.0 to 2.68 m up) so the lettering reads.
+const POST_TOP = SIGN_POST_TOP;
+const POST = SIGN_POST;
+const FACE_Z = SIGN_FACE_Z;
 
 // The picture: two rows of four panels (a cell is 256 x 358 design units, painted at SCALE),
 // the warning signs on top and the tutorial signs under them, with a strip of weathered wood
@@ -589,9 +586,10 @@ function faceGeometry(kind) {
   };
   const BACK = [[700, 728], [760, 728], [760, 756], [700, 756]]; // (the wood between the rows)
   // bottom left, bottom right, top right, top left (the viewer's left is -x)
-  const w = (PANEL_W / 2) * (tut ? TUT_SCALE : 1);
-  const h = (PANEL_H / 2) * (tut ? TUT_SCALE : 1);
-  const c = tut ? TUT_CENTRE : CENTRE;
+  const P = signPanel(kind);
+  const w = P.w / 2;
+  const h = P.h / 2;
+  const c = P.centre;
   const d = [[-w, c - h], [w, c - h], [w, c + h], [-w, c + h]];
   const tx = (kind === BRIDGE ? BRIDGE_COL : top ? 4 + TOP.indexOf(kind) : slow ? ROW3K.indexOf(kind) : (tut ? TUT_KINDS : KINDS).indexOf(kind)) * CELL_W;
   const ty = slow ? ROW3 : tut && !top ? ROW2 : 0;
@@ -613,7 +611,7 @@ const UP = new THREE.Vector3(0, 1, 0);
 
 export class Signs {
   constructor(scene) {
-    this.kind = 'sign'; // crash cause reported by the physics for a post
+    this.kind = 'sign'; // crash cause reported by the physics for a post or a panel
     this.group = new THREE.Group();
     this.group.name = 'signs';
     scene.add(this.group);
@@ -655,7 +653,7 @@ export class Signs {
     const meshes = [this.posts, ...Object.values(this.faces)];
     for (const mesh of meshes) mesh.count = 0;
     for (const g of this.near) {
-      const face = this.faces[g.kind ?? g.severity + '-' + g.dir];
+      const face = this.faces[signFace(g)];
       if (this.posts.count >= CAPACITY || face.count >= CAPACITY) break;
       _m.compose(_p.set(g.x, groundHeight(g.x, g.z), g.z), _q.setFromAxisAngle(UP, g.yaw), _s);
       this.posts.setMatrixAt(this.posts.count++, _m);
@@ -672,5 +670,10 @@ export class Signs {
   /** The posts; same contract as Forest.collide. */
   collide(x, z, radius, out) {
     return signCollide(x, z, radius, out);
+  }
+
+  /** The panels, for a rider's body (physics.js; land.js signPanelCollide). */
+  panel(x, z, radius, y0, y1, out, px, pz) {
+    return signPanelCollide(x, z, radius, y0, y1, out, px, pz);
   }
 }

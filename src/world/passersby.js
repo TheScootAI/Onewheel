@@ -33,9 +33,9 @@
 //
 // Conventions as in physics.js: heading = (sin yaw, 0, cos yaw). Heading +z, +x is on the LEFT.
 
-import { trailGrandHills, cabinDistance, groundHeight, landmarkDistance, landmarkOpen, nearestTrail, pumpCircuitAt, steepAhead, trailLongSteeps, trailPumps, trailSteepDrops, placeAt, PLACE_PERIOD, signDistance, surfaceHeight, trailAhead, trailBridges, trailCurvature, trailDX, trailHeight, trailLength, trailX, waterAt } from './land.js';
+import { trailGrandHills, cabinDistance, groundHeight, landmarkDistance, landmarkOpen, nearestTrail, pumpCircuitAt, steepAhead, trailLongSteeps, trailPumps, trailSteepDrops, placeAt, PLACE_PERIOD, signDistance, signPanelCollide, signsAbout, surfaceHeight, trailAhead, trailBridges, trailCurvature, trailDX, trailHeight, trailLength, trailX, waterAt } from './land.js';
 import { RIDER_SPACE } from '../rider/buddy.js';
-import { skillDistance, skillTimber } from './skillplan.js';
+import { skillDistance, skillPanelCollide, skillTimber } from './skillplan.js';
 import { brushZone, brushStrength } from './brushplan.js';
 import { slowZone, fordNear } from './slowplan.js';
 import { bermJumpNear, jumpDirtDistance } from './bermjumps.js';
@@ -88,6 +88,7 @@ const KAREN_FROM = 0.55; // (the waiting Karens keep the part of the roll they a
 const P_WAITING_KAREN = 0.12;
 const P_TRUCK = 0.5; // a ranger's truck parked on the shoulder, where there is room for it
 const POST_SEED = 60913;
+const PANEL_CLEAR = 0.35; // m from a sign's panel (land.js signPanelCollide) to the middle of anyone going by
 const POST_LANE = [1.9, 2.3]; // m off the centre line (2.7 to 3 m off the tread): far enough out for the traffic to pass between them and the riders
 const POST_SPAWN = [50, 210]; // m of trail ahead of the player in which a post is set up (out of sight)
 
@@ -224,12 +225,27 @@ function slowAround(s, margin) {
   return !!(slowZone(s, margin) || fordNear(s, margin)) || trailGrandHills(s - 400, s + 400).some((h) => s > h.a - margin && s < h.b + margin);
 }
 
+/** Clear of every sign: its post, and its panel (land.js signPanelCollide; at any height: a hiker's head, a biker's shoulders). */
+function signClear(x, z) {
+  return !(signDistance(x, z) < 0.55 || signPanelCollide(x, z, PANEL_CLEAR, -Infinity, Infinity, _hit) || skillPanelCollide(x, z, PANEL_CLEAR, -Infinity, Infinity, _hit));
+}
+/**
+ * The way over to lane d clear of every sign for `dist` metres of trail on from s the way `dir` goes (spotFree looks
+ * only a moment ahead: a sign is thin, and between), starting from d0 and moving across at most `across` m per metre along.
+ */
+function laneSignClear(s, dir, dist, d, d0, across) {
+  for (let m = 0; m <= dist + 0.2; m += 0.4) {
+    trailPoint(m ? trailAhead(s, dir * m) : s, d0 + clamp(d - d0, -across * m, across * m), _p);
+    if (!signClear(_p[0], _p[1])) return false;
+  }
+  return true;
+}
 /** True where a passer-by may stand: off water, sign posts, a cabin, a landmark, out of a lookout's rail. */
 function spotFree(s, d, x, z, trees) {
   if (onBridge(s, 1.5)) return Math.abs(d) <= 0.95; // a bridge deck: only its middle, and from a little before it
   if (brushStrength(s) > 0 && Math.abs(d) > 0.9) return false; // a brush run: only the tread (world/brushplan.js)
   if (waterAt(x, z) < 0.9) return false;
-  if (signDistance(x, z) < 0.55) return false;
+  if (!signClear(x, z)) return false;
   if (cabinDistance(x, z) < 7) return false;
   if (landmarkDistance(x, z) < 1.2) return false;
   if (skillTimber(x, z) < 0.7) return false; // nor on a skills feature's timber (it stands on the tread: the lanes pass beside it)
@@ -787,7 +803,8 @@ export class Passersby {
   _solve(a, pref, obs) {
     const e = a.enc;
     const clr = KINDS[a.kind].clear ?? CLEAR; // (a onewheeler passes on the tread: the owner)
-    const look = trailAhead(a.s, a.dir * Math.min(8, 2 + a.v * 1.2)); // where we will be in a moment (time to move across)
+    const lookAhead = Math.min(8, 2 + a.v * 1.2);
+    const look = trailAhead(a.s, a.dir * lookAhead); // where we will be in a moment (time to move across)
     const mid = trailAhead(a.s, a.dir * Math.min(4, 1 + a.v * 0.6));
     let nc = 0;
     _cand[nc++] = pref;
@@ -798,6 +815,7 @@ export class Passersby {
       _cand[nc++] = obs[i + 1] - clr - 0.05;
     }
     // score the ones nobody is in the way of, then take the best that is free ground
+    const signs = signsAbout(a.z) || signsAbout(look); // (a sign about: every lane is walked to `look` past it)
     let n = 0;
     for (let c = 0; c < nc; c++) {
       const d = _cand[c];
@@ -814,6 +832,7 @@ export class Passersby {
       if (bi < 0) break;
       const d = _cand[bi];
       _score[bi] = Infinity;
+      if (signs && !laneSignClear(a.s, a.dir, lookAhead, d, a.d, KINDS[a.kind].latV / Math.max(a.v, 0.5))) continue;
       trailPoint(look, d, _p);
       if (!spotFree(look, d, _p[0], _p[1], this.trees)) continue;
       trailPoint(mid, d, _p);

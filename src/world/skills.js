@@ -12,7 +12,7 @@
 
 import * as THREE from 'three';
 import { groundHeight } from './land.js';
-import { trailSkills, trailBeams, skillLineY, skillPoint, skillLocal, skillCollide, seesawSlope, SEESAW_T } from './skillplan.js';
+import { trailSkills, trailBeams, skillLineY, skillPoint, skillLocal, skillCollide, skillPanelCollide, seesawSlope, SEESAW_T } from './skillplan.js';
 import { damp, makeRng } from '../util.js';
 
 const RANGE = 230; // m of z: built inside this, dropped beyond it
@@ -234,7 +234,7 @@ const BUILD = { beam: buildBeam, beamShort: buildBeam, skinny: buildSkinny, log:
 export class Skills {
   /** @param material the Structures' timber material (its texture arrives while riding) */
   constructor(scene, material) {
-    this.kind = 'sign'; // crash cause for the one thing here that is a collider: a feature's sign post
+    this.kind = 'sign'; // crash cause for the one thing here that is a collider: a feature's sign (its post, and its panel: panel())
     this.material = material;
     this.group = new THREE.Group();
     this.group.name = 'skills';
@@ -303,5 +303,10 @@ export class Skills {
   /** The sign posts; same contract as Forest.collide. */
   collide(x, z, radius, out) {
     return skillCollide(x, z, radius, out);
+  }
+
+  /** The sign panels, for a rider's body (physics.js; skillplan.js skillPanelCollide). */
+  panel(x, z, radius, y0, y1, out, px, pz) {
+    return skillPanelCollide(x, z, radius, y0, y1, out, px, pz);
   }
 }

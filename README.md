@@ -281,7 +281,8 @@ and the board is rocked sideways, and crossing hard (say 25 degrees at 12 mph, o
 **Signs.** A brown park-style trail sign stands about 30 m before every sharp corner, its arrow
 pointing the way the bend goes; a U-turn arrow over three chevrons is a hairpin: slow right down.
 Four signs by the start line teach the controls as you roll past: LEAN, STEER, JUMP, and BONK a few
-metres before the first rock (hold jump, let go just as the wheel meets a rock or root). Every post is solid.
+metres before the first rock (hold jump, let go just as the wheel meets a rock or root). Every sign is solid,
+post and panel: ride into one faster than about 7 mph and you go down (slower, you bump off it).
 Rocks bite back above 15 mph: ridden into without a bonk they cost more speed and rock the board, and one
 clipped on its side above 22 mph starts a speed wobble that throws you unless you ease off ("Wobble: ease off!").
 A trunk or boulder shaved past above 12 mph whooshes by (and a friend may whoop). `?consequence=0` turns all of that off.
