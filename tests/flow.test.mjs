@@ -330,6 +330,9 @@ test('Start at: "Flow section" (?start=flow, flow:2) starts a ride 80 m of trail
   assert.deepEqual(parseStart('flow:2'), { kind: 'flow', n: 1 });
   assert.equal(startLabel({ kind: 'flow', n: 0 }), 'Flow section 1');
   assert.equal(countOf('flow'), trailFlows(0, 80000).length);
+  // and "Berm" does not walk a section's nine walls: Berm 1 is the berm before the first section, Berm 2 the first after it
+  for (let n = 0; n < 40; n++) assert.ok(!inFlow(featureAt('berm', n), 12), `Berm ${n + 1} is a flow section's wall, at ${featureAt('berm', n)}`);
+  assert.ok(featureAt('berm', 0) < flows[0].a && featureAt('berm', 1) > flows[0].b);
   flows.forEach((f, n) => {
     assert.equal(featureAt('flow', n), f.a);
     const st = startFor('flow', n);

@@ -102,8 +102,11 @@ berms' own: no new surface law, no new mesh.
 
 - **Height: 1.40 m, and why not more.** A wall rises no faster than `BERM_RATE` (0.97 m in 9 m as a mean; the
   smoothstep's steepest is 1.5 times that), so a 1.40 m wall takes 13 m of trail to grow and 13 to die away, and a bend
-  here is 28 m of wall: it rises to the apex and falls from it, with no level stretch. Taller needs longer bends (fewer
-  of them in the window, or wider than 20 m). And at the lip the face is 29 degrees (1.21 m: 26): aimed half a radian
+  here is 28 m of wall between two crossovers: measured, each wall stands within 5 % of its full height for 6 to 8 m
+  of trail about the apex, over 1.0 m for 12 to 13 m and over 0.7 m for 16 to 17 m, of a bend whose tight part
+  (tighter than 45 m) is 17 to 19 m. The owner said of the ordinary berms "they do not go through the curve far
+  enough": if these feel the same, the levers are fewer, longer bends (`P` 57 to 60 gives 8 walls of 29 to 30 m, each full
+  for 1 to 4 m longer) or a lower wall (1.21 m would be full for 3.6 m longer). Taller than 1.40 needs longer bends as well. And at the lip the face is 29 degrees (1.21 m: 26): aimed half a radian
   at a wall from its apex a rider goes over the top with 1.0 m of air at 8 m/s (the ordinary berms' test allows 1.2)
   and tumbles down the back, no wipe-out; at 11 m/s it is 1.0 to 2.5 m of air and a wipe-out at about half the walls
   (not tested: the ordinary berms are not either).

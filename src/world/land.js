@@ -244,7 +244,7 @@ const SW_EVERY = 24;
 export function setCourse(name) {
   if (!COURSES.includes(name)) name = 'endless';
   if (name === course) return;
-  if (places.size || profileBlocks.size || sidewinders.size || mountains.size || landmarks.size || steeps.size || longs.size || rutSecs.size || hillRecs.length) throw new Error('setCourse: the world has already been sampled');
+  if (places.size || profileBlocks.size || sidewinders.size || mountains.size || landmarks.size || steeps.size || longs.size || rutSecs.size || hillRecs.length || flowRecs.size) throw new Error('setCourse: the world has already been sampled');
   course = name;
   flowDefs = null; // (the flow sections of this course: flowList)
 }
@@ -792,8 +792,8 @@ function pumpAt(z) {
 // --- Flow sections ---------------------------------------------------------------------------
 // The owner: "Another good couple of features would be for a section to have like 8-10 high berms
 // alternating on either side of the trail so you can ride up one, turn, ride down and back up the
-// other side.  It is very flowy." A flow section is a stretch where the wander's short wiggles give
-// way to a steady S (as in a pump track, pumpTrail above) with a tall berm on the outside of every
+// other side.  It is very flowy." A flow section is a stretch where the trail leaves the wander for a
+// steady S of its own (flowLineOf: designed by its curvature) with a tall berm on the outside of every
 // bend, left, right, left, right: no rollers, rocks, roots, kickers or ledges (ordinary 0), the tread
 // evened like a pump track's. The walls are ordinary berms (makeBermChunk finds the bends; FLOW_BERM
 // is their height), so the bank law, the mesh, the dirt's colour and the plants need nothing new.
@@ -802,7 +802,7 @@ function pumpAt(z) {
 //     can depend on nothing. Each stands in the one window of its stretch that nothing the owner asked
 //     for uses (docs/features/flow-section.md: the trail is packed; there is one such window in the
 //     first 31 km, a meadow's slot before a mountain, and the next is 44 km in). What stood in it goes:
-//     ordinary berms and their jumps, rocks, roots, a ledge, a sharp bend's sign, and one skills feature
+//     ordinary berms and their jumps, rocks, roots, a ledge, a kicker, a sharp bend's sign, and one skills feature
 //     (`skill`: skillplan.js counts it, unplaced, so every later one is as it was).
 //   * Outside [a, b] the world is exactly as it was without them (tests/flow.test.mjs): the line is
 //     the wander's again at both ends, and the lie of the land (smoothBase) is read along the wander
