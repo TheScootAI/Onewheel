@@ -70,6 +70,21 @@ test('friends coming back to a fallen player stop short of them: never a pile-up
     for (const b of w.buddies) assert.equal(b.sim.crashed, false, `${speed} m/s: a friend fell (${b.sim.crashCause})`);
     assert.equal(w.hits.length, 0);
   }
+  // ... and one coming up from well behind (40 m back, chasing at speed), on the player's own line
+  const w = crew({ friends: 1, speed: 7, getUp: null });
+  w.run(5);
+  const b = w.buddies[0];
+  b.side = 0;
+  b.sim.reset(trailAhead(w.player.z, -40));
+  b.sim.yaw = w.player.yaw;
+  b.sim.moveYaw = w.player.moveYaw;
+  b.sim.v = 10;
+  b.state = 'chase';
+  b.mustChase = true;
+  w.player.crash('rock');
+  w.run(15);
+  assert.equal(b.sim.crashed, false, `from behind: a friend fell (${b.sim.crashCause})`);
+  assert.equal(w.hits.length, 0);
 });
 
 test('a friend who has not seen the other one down rides into them; one who has rides round, slowly', () => {

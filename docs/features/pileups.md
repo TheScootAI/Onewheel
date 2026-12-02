@@ -65,6 +65,8 @@ trail. The autopilot never steers round anybody: an upper bound for a player who
 - 13 mph: no pile-ups in 40 minutes (9 friend falls: at that speed the friends ride their own pace 20 m and more
   ahead and are up again before the player arrives). With a forced player fall every minute (40), one friend rode
   into the player.
+- 10 mph: none (no friend fell either: they ride ahead and wait). 15 mph: 4 player-into-friend from 14 friend
+  falls, each reached 1.6 to 3.2 s after the fall (one at once).
 - 20 mph: 12 player-into-friend pile-ups and 2 friend-into-friend (chains) in 40 minutes, from 19 friend falls: at
   speed the friends lead by 4 to 5 m (closer at speed), so a friend who falls is reached in about 0.6 s (0.01 to
   1.6 s), under a human's reaction time. With forced player falls: 7 player-into-friend, 2 friend-into-player,

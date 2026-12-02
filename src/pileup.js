@@ -11,8 +11,8 @@
 //     deterministic stand-in: thrown on from the board at BODY_CARRY of its speed, sliding to a stop at BODY_DECEL.
 // An upright rider is a capsule too (its board and feet: BOARD_HALF, RIDER_R). When it overlaps either shape
 // of anyone else's fall, closing on it at PILE_V or more, it goes down: crash('pileup', its own speed).
-// Slower is a nudge and nothing happens (a friend coming back to check on you rides at 3.6 m/s at most:
-// buddy.js V_RETURN). Wheels more than CLEAR_H above the fallen rider's ground hop over them.
+// Slower is a nudge and nothing happens (a friend coming back to check on you eases to its stand-off, and within
+// 12 m of anyone down creeps at buddy.js V_PAST, under PILE_V). Wheels more than CLEAR_H above the fallen rider's ground hop over them.
 // Anyone can hit anyone: the player and up to two friends, every pair, both ways, and one who went down in a
 // pile-up is a hazard at once (chain reactions). Trail traffic is not in it (never solid, never in the way).
 
