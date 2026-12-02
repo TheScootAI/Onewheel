@@ -1,9 +1,10 @@
-// Boot: wires model, viewport and panels together. DOM and three.js are allowed in this file.
-// Step 4: interactive placement UI (Model + Viewport + Panels + keyboard shortcuts).
+// Boot: wires model, viewport, panels, and live validator together. DOM and three.js are allowed in this file.
+// Step 5: live validation results wired into panels and status bar.
 import { Model } from './model.js';
 import { emptyDocument } from './schema.js';
 import { Viewport } from './viewport.js';
 import { Panels } from './panels.js';
+import { validate } from './validate.js';
 import { realFeatures } from './world.js';
 
 // Padding around the section zone so the trail approach and exit are visible in the viewport.
@@ -31,6 +32,7 @@ function syncAll(refitCamera = false) {
   viewport.setZone(doc.zone);
   viewport.setFeatures(cachedReal, doc.features);
   panels.setRealFeatures(cachedReal);
+  panels.setIssues(validate(doc));
 }
 
 model.onChange((doc, action) => {

@@ -65,6 +65,7 @@ test('realFeatures returns the game lists for a range, each with kind and s', ()
     const f = list[i];
     assert.equal(typeof f.kind, 'string');
     assert.ok(Number.isFinite(f.s), `feature ${f.kind} must have finite s`);
+    assert.ok(Number.isFinite(f.s0) && Number.isFinite(f.s1) && f.s0 <= f.s1, `feature ${f.kind} must have finite ordered footprint`);
     assert.equal(typeof f.label, 'string');
     assert.ok(f.data && typeof f.data === 'object');
     if (i > 0) assert.ok(f.s >= list[i - 1].s, 'realFeatures sorted by s');

@@ -191,7 +191,10 @@ const REAL_SOURCES = [
   {
     kind: 'landmark',
     fn: trailLandmarks,
-    map: (l) => ({ s: l.s, s0: l.s - (l.clear ?? 10), s1: l.s + (l.clear ?? 10), side: l.side > 0 ? 'left' : 'right', label: `Landmark (${l.type})` }),
+    map: (l) => {
+      const r = Array.isArray(l.pad) && Number.isFinite(l.pad[1]) ? l.pad[1] : 10;
+      return { s: l.s, s0: l.s - r, s1: l.s + r, side: l.side > 0 ? 'left' : 'right', label: `Landmark (${l.type})` };
+    },
   },
   {
     kind: 'lake',
@@ -231,7 +234,7 @@ const REAL_SOURCES = [
   {
     kind: 'bermjump',
     fn: trailBermJumps,
-    map: (j) => ({ s: j.lip, s0: j.start ?? j.lip - 6, s1: j.end ?? j.lip + 10, side: j.side > 0 ? 'left' : 'right', label: `Berm jump ${j.H.toFixed(2)}m` }),
+    map: (j) => ({ s: j.lip, s0: j.lo ?? Math.min(j.start, j.end), s1: j.hi ?? Math.max(j.start, j.end), side: j.side > 0 ? 'left' : 'right', label: `Berm jump ${j.H.toFixed(2)}m` }),
   },
   {
     kind: 'burn',
@@ -257,11 +260,13 @@ export function realFeatures(z0, z1) {
     const list = src.fn(a, b, []);
     for (const item of list) {
       const m = src.map(item);
+      const lo = Number.isFinite(m.s0) ? m.s0 : m.s;
+      const hi = Number.isFinite(m.s1) ? m.s1 : m.s;
       const entry = {
         kind: src.kind,
         s: m.s,
-        s0: m.s0,
-        s1: m.s1,
+        s0: Math.min(lo, hi),
+        s1: Math.max(lo, hi),
         label: m.label,
         data: item,
       };

@@ -1,5 +1,158 @@
-// Pins the validator (editor/validate.js). Implement with step 5: one failing and one passing document per rule.
+// Pins the validator (editor/validate.js): one failing and one passing document per rule.
 import test from 'node:test';
-test.todo('feature outside the zone is an error');
-test.todo('features closer than the minimum spacing warn');
-test.todo('a feature on a real game feature footprint warns');
+import assert from 'node:assert/strict';
+import {
+  BERM_RAMP_MIN,
+  BERM_RATE,
+  FLOW_BERM,
+  FLOW_RADIUS,
+  JUMP_IN,
+  LANDMARK_CLEAR,
+  MIN_FEATURE_SPACING,
+  MTN_GRADE_MAX,
+  RULES,
+  ZONE_END_MARGIN,
+  validate,
+} from '../editor/validate.js';
+import { emptyDocument } from '../editor/schema.js';
+import { trailDrops } from '../src/world/land.js';
+
+function makeDoc(zone, features) {
+  const doc = emptyDocument(zone, 'Validate test', '');
+  doc.features = features;
+  return doc;
+}
+
+test('exported thresholds match game constants', () => {
+  assert.equal(LANDMARK_CLEAR, 3);
+  assert.equal(FLOW_RADIUS, 17.6);
+  assert.equal(FLOW_BERM, 1.4);
+  assert.equal(BERM_RAMP_MIN, 9);
+  assert.ok(Math.abs(BERM_RATE - 0.97 / 9) < 1e-9);
+  assert.ok(Math.abs(JUMP_IN - 0.9) < 1e-9);
+  assert.equal(MTN_GRADE_MAX, 0.143);
+  assert.ok(RULES.length >= 6);
+});
+
+test('feature outside the zone is an error; inside passes', () => {
+  const failing = makeDoc({ a: 5200, b: 5360 }, [
+    { id: 'f1', kind: 'rock', s: 5150, offset: 0, size: 0.4 },
+    { id: 'f2', kind: 'rock', s: 5400, offset: 0, size: 0.4 },
+  ]);
+  const errs = validate(failing).filter((i) => i.rule === 'outside-zone');
+  assert.equal(errs.length, 2);
+  assert.equal(errs[0].severity, 'error');
+  assert.equal(errs[0].featureId, 'f1');
+
+  const passing = makeDoc({ a: 5200, b: 5360 }, [
+    { id: 'f1', kind: 'rock', s: 5280, offset: 0, size: 0.4 },
+  ]);
+  assert.equal(validate(passing).filter((i) => i.rule === 'outside-zone').length, 0);
+});
+
+test('feature too close to a zone end warns; well inside passes', () => {
+  const failing = makeDoc({ a: 5200, b: 5360 }, [
+    { id: 'f1', kind: 'rock', s: 5202, offset: 0, size: 0.4 },
+    { id: 'f2', kind: 'rock', s: 5358, offset: 0, size: 0.4 },
+  ]);
+  const warns = validate(failing).filter((i) => i.rule === 'near-zone-end');
+  assert.equal(warns.length, 2);
+  assert.equal(warns[0].severity, 'warn');
+
+  const passing = makeDoc({ a: 5200, b: 5360 }, [
+    { id: 'f1', kind: 'rock', s: 5200 + ZONE_END_MARGIN + 20, offset: 0, size: 0.4 },
+  ]);
+  assert.equal(validate(passing).filter((i) => i.rule === 'near-zone-end').length, 0);
+});
+
+test('features closer than the minimum spacing warn; spaced apart pass', () => {
+  const failing = makeDoc({ a: 5200, b: 5360 }, [
+    { id: 'f1', kind: 'rock', s: 5260, offset: 0, size: 0.4 },
+    { id: 'f2', kind: 'rock', s: 5262, offset: 0, size: 0.4 },
+  ]);
+  const warns = validate(failing).filter((i) => i.rule === 'feature-spacing');
+  assert.equal(warns.length, 1);
+  assert.equal(warns[0].severity, 'warn');
+  assert.equal(warns[0].featureId, 'f2');
+
+  const passing = makeDoc({ a: 5200, b: 5360 }, [
+    { id: 'f1', kind: 'rock', s: 5260, offset: 0, size: 0.4 },
+    { id: 'f2', kind: 'rock', s: 5260 + MIN_FEATURE_SPACING + 10, offset: 0, size: 0.4 },
+  ]);
+  assert.equal(validate(passing).filter((i) => i.rule === 'feature-spacing').length, 0);
+});
+
+test('a feature on a real game feature footprint warns; clear ground passes', () => {
+  const drops = trailDrops(0, 6000, []);
+  assert.ok(drops.length > 0, 'expected at least one real drop in 0..6000');
+  const d = drops[0];
+  const zone = { a: Math.floor(d.s - 100), b: Math.ceil(d.s + 100) };
+
+  const failing = makeDoc(zone, [
+    { id: 'f1', kind: 'berm', s: d.s, side: 'left', height: 1.0, length: 28 },
+  ]);
+  const warns = validate(failing).filter((i) => i.rule === 'real-overlap');
+  assert.equal(warns.length, 1);
+  assert.equal(warns[0].severity, 'warn');
+  assert.equal(warns[0].featureId, 'f1');
+
+  // Clear stretch in 5200..5360 (real ruts begin at 5371)
+  const passing = makeDoc({ a: 5200, b: 5360 }, [
+    { id: 'f1', kind: 'rock', s: 5280, offset: 0, size: 0.4 },
+  ]);
+  assert.equal(validate(passing).filter((i) => i.rule === 'real-overlap').length, 0);
+});
+
+test('berm height and BERM_RATE / 9 m ramp length limits', () => {
+  const tooTall = makeDoc({ a: 5200, b: 5360 }, [
+    { id: 'f1', kind: 'berm', s: 5280, side: 'left', height: 1.6, length: 34 },
+  ]);
+  const tallIssues = validate(tooTall).filter((i) => i.rule === 'berm-limits');
+  assert.ok(tallIssues.some((i) => i.severity === 'error' && i.message.includes('FLOW_BERM')));
+
+  const tooShort = makeDoc({ a: 5200, b: 5360 }, [
+    { id: 'f1', kind: 'berm', s: 5280, side: 'left', height: 1.4, length: 20 },
+  ]);
+  const shortIssues = validate(tooShort).filter((i) => i.rule === 'berm-limits');
+  assert.ok(shortIssues.some((i) => i.severity === 'error' && i.message.includes('BERM_RATE')));
+
+  const passing = makeDoc({ a: 5200, b: 5360 }, [
+    { id: 'f1', kind: 'berm', s: 5280, side: 'left', height: 1.2, length: 26 },
+  ]);
+  assert.equal(validate(passing).filter((i) => i.rule === 'berm-limits').length, 0);
+});
+
+test('solid clearance checks LANDMARK_CLEAR (3 m) and JUMP_IN (0.9 m)', () => {
+  const onTread = makeDoc({ a: 5200, b: 5360 }, [
+    { id: 'f1', kind: 'boulder', s: 5280, side: 'left', offset: 0.4, size: 0.6 },
+  ]);
+  const err = validate(onTread).filter((i) => i.rule === 'solid-clearance');
+  assert.equal(err.length, 1);
+  assert.equal(err[0].severity, 'error');
+
+  const nearTread = makeDoc({ a: 5200, b: 5360 }, [
+    { id: 'f1', kind: 'boulder', s: 5280, side: 'left', offset: 1.8, size: 0.6 },
+  ]);
+  const warn = validate(nearTread).filter((i) => i.rule === 'solid-clearance');
+  assert.equal(warn.length, 1);
+  assert.equal(warn[0].severity, 'warn');
+
+  const clear = makeDoc({ a: 5200, b: 5360 }, [
+    { id: 'f1', kind: 'boulder', s: 5280, side: 'left', offset: 3.2, size: 0.6 },
+  ]);
+  assert.equal(validate(clear).filter((i) => i.rule === 'solid-clearance').length, 0);
+});
+
+test('skills features must stand on the centre line', () => {
+  const offCenter = makeDoc({ a: 5200, b: 5360 }, [
+    { id: 'f1', kind: 'seesaw', s: 5280, offset: 1.5, length: 6 },
+  ]);
+  const errs = validate(offCenter).filter((i) => i.rule === 'skill-centerline');
+  assert.equal(errs.length, 1);
+  assert.equal(errs[0].severity, 'error');
+
+  const centered = makeDoc({ a: 5200, b: 5360 }, [
+    { id: 'f1', kind: 'seesaw', s: 5280, length: 6 },
+  ]);
+  assert.equal(validate(centered).filter((i) => i.rule === 'skill-centerline').length, 0);
+});
