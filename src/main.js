@@ -5,6 +5,7 @@ import { Environment, installShaderPatches, shared } from './world/env.js';
 import { Terrain, makeTerrainMaterial, GROUND_LAYERS } from './world/terrain.js';
 import { trailAhead, trailDX, trailX, nearestTrail, placeAt, setCourse, PLACE_PERIOD } from './world/land.js';
 import { pickCourse } from './course.js';
+import { loadSection } from './sectionload.js';
 import { TIME, TIME_NAME, saveTime } from './timeofday.js';
 import { buildPrototypes, texturesReady } from './world/trees.js';
 import { downloads, fileName } from './downloads.js';
@@ -70,8 +71,26 @@ if (/^[\d.]+,[\d.]+$/.test(params.get('grassthin') || '')) quality.grassThin = p
 if (/^[\d.]+,[\d.]+$/.test(params.get('grassgrow') || '')) quality.grassGrow = params.get('grassgrow').split(',').map(Number); // (?grassgrow=0.4,0.15: how the kept ones grow)
 const course = pickCourse(params); // always the endless trail (the owner removed the pick; course.js)
 setCourse(course); // before anything samples the world
+// A trail editor section to ride (?section=draft, or ?section=<url of its .json>; sectionload.js, docs/features/editor.md):
+// laid over the world here, before anything samples it. Without ?section= nothing here runs and the world is the world.
+const section = params.has('section') && course !== 'sidewinder' ? await loadSection(params.get('section')) : null;
 const hud = new Hud();
-document.getElementById('build').textContent = 'build ' + __BUILD__;
+document.getElementById('build').textContent = 'build ' + __BUILD__ + (section && !section.error ? ' · ' + section.summary : '');
+if (section) {
+  // what was laid and what was left out, each with its reason: in the console, and a line on the page (tap it away)
+  const lines = section.error ? [section.error] : [section.summary, ...section.warnings];
+  (section.error || !section.ok ? console.error : console.warn)('[section] ' + lines.join('\n  '));
+  if (section.error || section.warnings.length) {
+    const note = document.createElement('div');
+    note.id = 'sectionNote';
+    note.textContent = section.error || `${section.summary}: ${section.warnings.length} note${section.warnings.length > 1 ? 's' : ''} (${section.warnings[0]}${section.warnings.length > 1 ? ' …' : ''}) · tap to hide`;
+    note.style.cssText = `position:fixed;left:50%;top:6px;transform:translateX(-50%);z-index:50;max-width:92vw;padding:6px 12px;border-radius:8px;font:13px/1.35 system-ui,sans-serif;color:#fff;background:${section.error || !section.ok ? 'rgba(150,30,20,.92)' : 'rgba(30,30,30,.82)'};cursor:pointer`;
+    note.addEventListener('click', () => note.remove());
+    document.body.appendChild(note);
+    // (a plain note goes at the first tap or key anywhere; an error or a not-ridable verdict stays until it is tapped itself)
+    if (!section.error && section.ok) for (const ev of ['pointerdown', 'keydown']) window.addEventListener(ev, () => note.remove(), { once: true });
+  }
+}
 // keeps files on the device between visits (public/sw.js); never awaited, silent if refused
 const swSeen = registerServiceWorker(params);
 // first visit downloads ~22 MB: show that files are arriving, so a slow connection does not look stuck
@@ -208,7 +227,8 @@ async function boot() {
   await nextFrame();
   const terrain = new Terrain(scene, makeTerrainMaterial(await groundTextures, renderer, quality));
   // (the Sidewinder ride starts at its trailhead: the first place is the downhill itself)
-  const homeS = course === 'sidewinder' ? placeAt(1).head : 0;
+  // (a section's ride starts a little before its zone, checkpoints.js LEAD; ?z= and ?start= still win)
+  const homeS = course === 'sidewinder' ? placeAt(1).head : section && !section.error ? section.start : 0;
   // Start at a checkpoint (checkpoints.js, docs/features/checkpoints.md): `?start=ruts` / `ruts:2`, or a pick
   // carried over a reload for detail, time or ride (sessionStorage, read once). Never kept in localStorage,
   // so the next visit starts at the trailhead again. `?z=` (metres of trail) still wins.
@@ -1770,7 +1790,7 @@ async function boot() {
 
   // test / debug hooks (see tools/shot.cjs)
   window.__tf = {
-    sim, rider, friends, pileup, chase, camera, sound, chatter, hud, forest, cover, water, signs, ruts, landmarks, skills, greatLakes, renderer, auto, input, adaptive, applyLevel, blurDbg, lookDbg, post,
+    section, sim, rider, friends, pileup, chase, camera, sound, chatter, hud, forest, cover, water, signs, ruts, landmarks, skills, greatLakes, renderer, auto, input, adaptive, applyLevel, blurDbg, lookDbg, post,
     /** press the taunt (LB / L1, G): docs/features/taunt.md */
     taunt: () => doTaunt(),
     /** draw one frame from a free camera at `from` looking at `to` ([x, y, z] each) */

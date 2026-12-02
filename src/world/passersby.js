@@ -33,7 +33,7 @@
 //
 // Conventions as in physics.js: heading = (sin yaw, 0, cos yaw). Heading +z, +x is on the LEFT.
 
-import { trailGrandHills, cabinDistance, groundHeight, landmarkDistance, landmarkOpen, nearestTrail, pumpCircuitAt, steepAhead, trailLongSteeps, trailPumps, trailSteepDrops, placeAt, PLACE_PERIOD, signDistance, signPanelCollide, signsAbout, surfaceHeight, trailAhead, trailBridges, trailCurvature, trailDX, trailHeight, trailLength, trailX, waterAt, inFlow } from './land.js';
+import { trailGrandHills, cabinDistance, groundHeight, landmarkDistance, landmarkOpen, nearestTrail, pumpCircuitAt, steepAhead, trailLongSteeps, trailPumps, trailSteepDrops, placeAt, PLACE_PERIOD, signDistance, signPanelCollide, signsAbout, surfaceHeight, trailAhead, trailBridges, trailCurvature, trailDX, trailHeight, trailLength, trailX, waterAt, inFlow, baseWorld, sectionCurved } from './land.js';
 import { RIDER_SPACE } from '../rider/buddy.js';
 import { skillDistance, skillPanelCollide, skillTimber } from './skillplan.js';
 import { brushZone, brushStrength } from './brushplan.js';
@@ -280,8 +280,8 @@ const _hit = { nx: 0, nz: 0, depth: 0 };
  * hairpin (nowhere the trail bends tighter than 18 m within 25 m of trail).
  */
 const _posts = new Map();
-export function postAt(k) {
-  if (_posts.has(k)) return _posts.get(k);
+export const postAt = (k) => (_posts.has(k) ? _posts.get(k) : baseWorld(() => makePost(k))); // (made on the base world: skillplan.js's picker reads them, land.js "Sections")
+function makePost(k) {
   const rng = makeRng(hash2i(k, 0, POST_SEED));
   const roll = rng();
   let post = null;
@@ -464,6 +464,7 @@ export class Passersby {
     const z0 = pdir > 0 ? p.s - 10 : p.s - 260;
     for (const post of postsBetween(z0, z0 + 270)) {
       if (this.postAlive.has(post.k)) continue;
+      if (sectionCurved(post.s, 30)) continue; // (an editor section's curve moves the trail there: a post's place is the base world's)
       const ahead = trailLength(p.s, post.s) * pdir;
       if (ahead < POST_SPAWN[0] || ahead > POST_SPAWN[1]) continue;
       if (!R.every((r) => Math.hypot(post.x - r.x, post.z - r.z) > 35)) continue; // (out of sight, a switchback's other leg included)
@@ -537,6 +538,7 @@ export class Passersby {
       if (brushZone(p.s + (pdir * hold) / 2, hold / 2) || brushZone(s, 40)) return null; // (one behind the player is no matter, unless it starts in it)
       const sh = mode === 'oncoming' ? SLOW_HOLD[0] : SLOW_HOLD[1];
       if (slowAround(p.s + (pdir * sh) / 2, sh / 2) || slowAround(s, 40)) return null;
+      if (sectionCurved(p.s + (pdir * sh) / 2, sh / 2 + 30) || sectionCurved(s, 40)) return null; // (nor where an editor section's curve moves the trail)
       // the way it will go must be dry and have no bridge: from where it starts, past the player, to beyond
       if (!this._pathOk(s, dir)) return null;
     }

@@ -48,3 +48,82 @@ The full text, moved verbatim from CLAUDE.md ("How the owner works"). The owner'
 ## Controller
 
 Gamepad in the menus, Redwood speed on the D-pad (up faster, down slower, X STOP), disconnects and rumble: `docs/features/controller.md`.
+
+### As CLAUDE.md had it (moved 2026-12-02, verbatim)
+
+- **Control modes** (the owner: "add a simple control mode. You just go 13 mph and all you do is turn and jump. It is called Redwood (Easy) Mode. Current controls are Skyline (Advanced) mode"). `src/controls.js` `redwoodThrottle(v, target)` holds the speed; `main.js` `drive()` swaps it in for the sticks' throttle (Skyline passes `input` through). Picked in the title screen's settings step, kept in `tf-controls` (`?controls=redwood`); a new game defaults to Redwood (the owner: "Default a new game to Redwood controls"), a saved pick wins. **Speed picker** (the owner: "For redwood mode have a speed selection on the left. 10.15.20 mph speeds to select"; "10 mph in bottom and 20 on top and stop button at bottom"): `#speedPick`, 20 / 15 / 10 / STOP, keys 1 2 3 and 0, kept in `tf-redwood-mph` (`?mph=`); 13 mph until one is picked. Rocks never wobble a Redwood ride ("No rock wobble on redwood."); roots are the logs, no more. `tests/redwood.test.mjs`; details (parse only a value that exists: `Number(null)` is Stop): `docs/features/controls.md`.
+
+**Jumping** is specified in the header of `physics.js` and pinned by `tests/jump.test.mjs`. The
+owner: "When i bonk, it should be, hold down jump to preload (the rider goes lower and lower) and then
+release jump right as i hit the rock for maximum bonk. If i also push the stick forward right at that
+moment I get an extra bonk boost." `input.jump` is the button's held state and the RELEASE is the
+jump: held on the ground it charges `sim.preload` (from `PRELOAD_TAP` 0.12 s, full at 0.6 s; the rider
+crouches, the board stays), a full charge
+makes the launch `PRELOAD_GAIN` 15% bigger. A release on plain ground is a hop; from 0.14 s before
+to 0.1 s after the wheel meets a rock or root a bonk (held through: a knock, harsher over 15 mph, a speed wobble over 20 mph (`physics.js`; 18 until the second quote; saved by easing the stick to 0.35, slowing under 18 or holding jump): "Spots like this over 18mph and not actually bonking these things should cause me to lose control.  Maybe not fall, but get squirrelly for sure."; "don't have me wobbling when on the trail at speed.  it is annoying.  It should only happen when I am off trail or running over rocks and logs and such"; "the wobble is to fast back and forth.  It is like a spaz" (`SW_HZ` 2.2); before it "I am also not having any issues with hitting rocks or logs when going over 20mph like we talked about"; then "and still, when I am going over 20mph and run over logs and rocks in the trail, I should loose balance and bail if I do not slow down or press jump to lower myself"; "And do roots cause wobble?  They should"); at a kicker or drop lip it adds the hop, up to 0.12 s late. The stick past
+`KICK_FWD` along the way of travel within `BOOST_WINDOW` 0.15 s of the release boosts a bonk
+(`input.kick`; Redwood sends 0). `UP_MAX` caps the jump's own lift; a loaded bonk lands with
+`LAND_READY` more tolerance. Pulling the stick back at touchdown sticks a hard landing (`LAND_PULL`). Landing crooked bails ("When i land at an angle i should bail. The faster i am going the less the angle needs to be"): air steering past the takeoff carve twists the nose; over `landAngle(speed)` is cause `sideways`. Details: `docs/features/controls.md`.
+
+### As CLAUDE.md had it (moved 2026-12-02, verbatim)
+
+- Decisions already made, don't revisit without being asked:
+  - Camera is third person only.
+  - Board is tuned to a Onewheel **GT-S**, with the owner's own speed numbers (2026-11-29: "Pushback
+    beep at 22, haptic starts at 25, nosedive at 30, unless going down hill where it could get to
+    32. Uphill maybe 28"): `V_PUSHBACK`, `V_BUZZ`, `noseSpeed(grade)` in `physics.js` (riding switch the same).
+    Friends' `V_MAX` stays 12.2 m/s (27 mph): a player holding more than that leaves them.
+    Timings: `docs/features/speed.md`.
+  - Default rider is **Rootbeer**, HowLau second (the owner: "Make rootbeer the first and default character.  Make howlau the second"; `DEFAULT_RIDER`). Shoe soles on the mannequin are dark, not white.
+  - The rider **Rootbeer** is the owner (their name for it; it was first labelled
+    "You"), dressed from their photo ("Use this photo as reference and try the new technique",
+    "Replace the old Rootbeer with this look"): `docs/features/rootbeer.md`. Change the look in
+    `tools/rider_rootbeer.mjs`, not in the `.glb`. Race plate "51" on his **left** thigh.
+  - **Bolt, Ranger and Pixie** (the owner: "Add three more characters", 2026-11-29) each by its own `tools/rider_<name>.mjs` (`rider_kit.mjs`). Pixie has her own hair ("Pixie is just a clone of
+    Michelle. She needs a different hair style": a spiky violet pixie cut). No voices until
+    `voices.json` has an entry: a character without one is silent. Recipes: `docs/features/characters.md`.
+  - **HowLau** (display name exactly "HowLau"; id and file `howlau`) is a friend of the owner's,
+    dressed from a photo the owner sent ("Make a character called HowLau for him") (`tools/rider_howlau.mjs`;
+    race plate "59" on the **left** thigh).  Recipe: `docs/features/characters.md`.
+  - **Redwood (Easy) steers from anywhere on the touch screen** (the owner: "When in redwood mode there should only be the right stick for turning no matter where i touch. On the phone i tend to grab in the middle and sometimes it is the left stick and i can't turn"): `Input.steerOnly`, every touch steers (Skyline splits the screen); `tests/input.test.mjs`.
+  - Sticks (gamepad AND the two on-screen touch sticks, one mapping in
+    `Input._sticks()`): left stick up/down = speed, right stick left/right = steer,
+    and **nothing else**. Sticks moving the camera was tried and rejected ("nuts").
+    Pinned by `tests/input.test.mjs`. Jump is Space, gamepad A, RB or the right trigger ("make right trigger be jump"), and an on-screen
+    button on touch screens (right edge, centred a little below mid-screen: the owner
+    asked for it there). Stick steering is curved (`STEER_EXPO`) because the linear
+    stick was "a tad too sensitive".
+  - **Rail guards are coloured per character** (the owner: "have the different riders have different coloured rail guards"): `GUARD_COLORS`, `setGuardColor` (`boardstyle.js`).
+  - **The Workshop** (the owner: "Add a workshop from main menu where you can customize your board
+    by picking the color of your railguards and bumpers for now. It should be it's own screen with
+    the board up on a workbench in the resting position"). `src/workshop.js` (state `'workshop'`), `src/boardstyle.js` (`tf-board`).
+    Details: `docs/features/workshop.md`.
+  - Wipe-outs use the full-body ragdoll, never a canned animation.
+  - **Other people on the trail** (hikers, mountain bikers, kids on bikes, other onewheelers both
+    ways; rangers and a "Karen" hiker who tell you off): sparse, random, never solid, never in the
+    way ("Trail traffic"). Their lines are one table (`SHOUTS` in `passersby.js`), the recordings made from that text.
+  - **A mountain to climb** ("How about adding in going up a mountain, a spot to enjoy the
+    view and then coming back down. Maybe a switchback or two along the way?"): second place in
+    the rotation (about 800 m in), two switchbacks each side, a lookout with a bench at the crest.
+  - **The camera stays calm in a wipe-out** ("when I fall the camera does a lot of jiggling.
+    It should not"): no shake while `sim.crashed`, and the arm hangs from a point that drifts
+    after the body (`FALL_FOLLOW` in `camera.js`; `docs/measurements.md`).
+  - **Speed, battery and distance are in the top left corner** (the left thumb covers the
+    bottom left); the frame-rate readout is top right.
+    Under them, `#top`: "TOP 26.0 mph · BEST 27.4" (the owner: "we should record your
+    top speed in the upper left"): this ride's top and the best ever (`tf-top-speed`); a new best is toasted ("New top speed 26.0 mph"). Toast rules
+    and layout checks: `docs/features/speed.md`.
+  - **Friends, not a race.** Up to two riders come along ("we are friends on an adventure
+    ride together"): they lead a little ahead but let you pass ("if I send it and get in front for a bit that is fine"), follow a few metres behind for ten seconds, then drift back in front; they wait when you stop, come back when you fall, fall off now and then, and if you do not wait they catch up and take the front again ("the closest to a race we get"). No timer, positions or score. Picked on the Friends step (Solo = none); "friends should default to Howlau and Gent".
+
+**Jumping** is specified in the header of `physics.js` and pinned by `tests/jump.test.mjs`. The
+owner: "When i bonk, it should be, hold down jump to preload (the rider goes lower and lower) and then
+release jump right as i hit the rock for maximum bonk. If i also push the stick forward right at that
+moment I get an extra bonk boost." The RELEASE is the jump; held on the ground it charges `sim.preload`. A release on plain ground is a hop; from 0.14 s before
+to 0.1 s after the wheel meets a rock or root a bonk (held through: a knock, harsher over 15 mph, a speed wobble over 20 mph (`physics.js`; 18 until the second quote; saved by easing the stick to 0.35, slowing under 18 or holding jump): "Spots like this over 18mph and not actually bonking these things should cause me to lose control.  Maybe not fall, but get squirrelly for sure."; "don't have me wobbling when on the trail at speed.  it is annoying.  It should only happen when I am off trail or running over rocks and logs and such"; "the wobble is to fast back and forth.  It is like a spaz" (`SW_HZ` 2.2); before it "I am also not having any issues with hitting rocks or logs when going over 20mph like we talked about"; then "and still, when I am going over 20mph and run over logs and rocks in the trail, I should loose balance and bail if I do not slow down or press jump to lower myself"; "And do roots cause wobble?  They should"); at a kicker or drop lip it adds the hop, up to 0.12 s late.  Landing crooked bails ("When i land at an angle i should bail. The faster i am going the less the angle needs to be"): air steering past the takeoff carve twists the nose; over `landAngle(speed)` is cause `sideways`. Details: `docs/features/controls.md`.
+
+**Jumping** is specified in the header of `physics.js` and pinned by `tests/jump.test.mjs`. The
+owner: "When i bonk, it should be, hold down jump to preload (the rider goes lower and lower) and then
+release jump right as i hit the rock for maximum bonk. If i also push the stick forward right at that
+moment I get an extra bonk boost." The RELEASE is the jump; held on the ground it charges `sim.preload`. A release on plain ground is a hop; from 0.14 s before
+to 0.1 s after the wheel meets a rock or root a bonk (held through: a knock, a speed wobble over 20 mph (saved by easing off or holding jump): "Spots like this over 18mph and not actually bonking these things should cause me to lose control.  Maybe not fall, but get squirrelly for sure."; "don't have me wobbling when on the trail at speed.  it is annoying.  It should only happen when I am off trail or running over rocks and logs and such"; "the wobble is to fast back and forth.  It is like a spaz" (`SW_HZ` 2.2); before it "I am also not having any issues with hitting rocks or logs when going over 20mph like we talked about"; then "and still, when I am going over 20mph and run over logs and rocks in the trail, I should loose balance and bail if I do not slow down or press jump to lower myself"; "And do roots cause wobble?  They should"); at a kicker or drop lip it adds the hop, up to 0.12 s late.  Landing crooked bails ("When i land at an angle i should bail. The faster i am going the less the angle needs to be"): air steering past the takeoff carve twists the nose; over `landAngle(speed)` is cause `sideways`. Details: `docs/features/controls.md`.

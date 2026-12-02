@@ -42,9 +42,10 @@
 // across, + toward the rider's left (board +X in physics.js): (x, z) = start + u * (ux, uz) +
 // w * (uz, -ux). `side` is the side of the trail its sign stands on (+1: the +x side, the rider's left).
 
+// (the base* names: a picker reads the world with no editor section laid over it, land.js "Sections")
 import {
-  groundHeight, nearestTrail, trailX, trailDX, trailAhead, trailCurvature, placeAt, PLACE_PERIOD, waterAt, cabinDistance, landmarkDistance,
-  grandHillZones, trailHillSigns, trailSteepDrops, trailSteepSigns, trailLongSteeps, trailLongSigns, trailRutSections, trailLandmarks, trailPumps, pumpSigns, pumpCircuitAt, bermStrength, trailSigns, signDistance, trailDrops, trailBridges, trailObstacles, treadPlain, flowZones,
+  baseGroundHeight as groundHeight, baseNearestTrail as nearestTrail, baseTrailX as trailX, baseTrailDX as trailDX, baseTrailAhead as trailAhead, baseTrailCurvature as trailCurvature, placeAt, PLACE_PERIOD, waterAt, cabinDistance, landmarkDistance,
+  grandHillZones, trailHillSigns, trailSteepDrops, trailSteepSigns, trailLongSteeps, trailLongSigns, trailRutSections, trailLandmarks, trailPumps, pumpSigns, pumpCircuitAt, baseBermStrength as bermStrength, trailSigns, signDistance, baseTrailDrops as trailDrops, trailBridges, baseTrailObstacles as trailObstacles, baseTreadPlain as treadPlain, flowZones,
   SIGN_OFFSET, SIGN_POST_RADIUS as POST_RADIUS, signPanelHit, // (the signs' one geometry; read at call time only)
 } from './land.js';
 import { postsBetween } from './passersby.js'; // (the rangers and the hikers who stand by the trail: read at call time only, as land.js is)

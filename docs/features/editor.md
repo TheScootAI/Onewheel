@@ -65,9 +65,69 @@ Plain data only (numbers, strings, arrays), modeled on the data-only precedent o
 | `steep-grade` | warn | real trail grade at feature `> MTN_GRADE_MAX` (14.3%, `CLAUDE.md` "Mountains") |
 | `sharp-bend-unsigned` | warn | real bend tighter than `FLOW_RADIUS` (17.6 m, `land.js:820`) with no real or section sign within `SIGN_LEAD + 25` m ahead (`SIGN_LEAD = 30`, `land.js:3608`) |
 
+## Riding a section in the game (2026-12-02)
+
+The owner: "What about making a trail editor that i could actually make some of these sections myself?" The
+game can now ride what the editor writes. The contract for whoever works on the editor is
+`docs/handoff/editor-section-contract.md`; this is how the game side is built.
+
+- **Launch**: `/?section=draft` reads `localStorage['tf-editor-draft']`; `/?section=<url>` fetches a `.json`.
+  `src/sectionload.js` `loadSection()` runs at the top of `main.js`, right after `setCourse`, before anything
+  samples the world. A missing or broken document is a red line on the page and the normal game. The
+  ride starts `LEAD` 80 m of trail before the zone (`?z=` and `?start=` win). The build line on the title
+  screen names the section; `window.__tf.section` has the report.
+- **One format, in src**: `src/world/sections.js` (no imports) holds the format, the kinds table, the
+  sculpt limits, `parseSection` / `serializeSection`, `zoneFade`, `evalLocalBells`, `compileSection`.
+  `editor/schema.js` and `editor/shaper.js` re-export from it. The game never imports from `editor/`
+  (a test greps for it).
+- **An overlay, not a rebuild** (`land.js` "Sections", `setSection(doc)`). The base world's functions are
+  untouched; the names everyone imports (`trailX`, `groundHeight`, `surfaceHeight`, `trailObstacles`,
+  `trailBerms`, `trailDrops`, `nearestTrail`, 21 in all) are wrappers that return the base value when no
+  section is laid, and the same functions are also exported as `baseTrailX`, `baseGroundHeight`, ... .
+  Everything that PICKS where things stand (`skillplan.js`, `brushplan.js`, `slowplan.js`, `bermjumps.js`,
+  `burnplan.js`, `vistaplan.js`, the animals' cells and the traffic's posts) reads the `base*` names, so a
+  section cannot move a picker's choice, in the zone or after it. Why not suppress what is in the zone,
+  as a flow section does: the pickers slide and renumber under each other's keep-offs, so removing one
+  thing changes the trail kilometres further on, and "nothing changes outside the zone" could not hold.
+- **Curve** is a shear: the ground at (x, z) is the base ground at (x - shift(z) * w, z), w = 1 within
+  10 m of the trail and 0 beyond `shiftOut` (wider for a larger shift, so it never folds). `trailPoint(s, d)`
+  is the inverse of `nearestTrail`. **Height** lifts the tread whole and tapers to 22 m. **Terrain** mounds
+  are raised cosines beside the trail. Authored **kickers and drops** are the profile's own shapes, **berms**
+  the trail's own wall (`BERM_RAMP_MIN`, `BERM_RATE`), **rocks and roots** the trail's own obstacles.
+- **Dropped, never forced**: a point or feature that would meet something of the world's own (a place's
+  ground, water, a bridge, a landmark, a steep, ruts, a skills feature, a sign, the trail's own berm or
+  kicker) is left out and reported with its reason (`report.dropped`); a zone is refused only before
+  z 140 or outside 40 to 3000 m. Mountains, the Sidewinder, water and bridges are never modified.
+  **The trail is packed**: from z 1000 to 16000 a curve point fits at about four spots, a rock on about one
+  metre in eight. `sectionBlockers(lo, hi)` lists what is in the way.
+- **Animals and traffic** are placed on the base world, so none appear within 30 m of a curved stretch
+  (`sectionCurved`).
+- **`sectionRidable(doc)`** (`src/world/sectioncheck.js`) lays a document, measures the line and surface
+  and returns `{ ok, reasons, report, stats }`: errors for a bend under 7 m, a line over 56 degrees across the
+  route, a tread sheared under 75%, a grade over 30%, a step over `STEP_MAX`, a tipped tread; warnings for a
+  sharp bend with no sign, a steep grade, and each dropped item.
+- **One section per page / process**: `land.js` itself can swap sections at any time, but physics keeps
+  the bends it sampled and the terrain its tiles, so the game loads a section at boot only and the ride
+  tests run each document in a child process (`tools/section_check.mjs <file> --ride`).
+- **Tests** (`tests/sections.test.mjs`, 12): the format and the no-import rule; with no section every
+  wrapped name equals its base; with / without in child processes (`tests/sections-world.mjs`: the world
+  outside the zone, the base world everywhere and every `trail*` list hash the same, section laid first or
+  after sampling); the shear's round trip; no step on and across the tread; each built kind; refusals and
+  drops; `sectionRidable` on an unsafe curve; the launch contract with a fake storage and fetch; and the
+  sample plus two fixtures (`tests/fixtures/section-*.json`: a 10.4 m bend with a 26% hill, a mound and a
+  kicker; a rock, root, kicker, berm, drop and hill) ridden end to end at 13 mph by the autopilot, twice,
+  bit for bit the same.
+- **Cost**: `dist/assets/app.js` grows by about 30 KB (1,279,450 to 1,309,313 bytes); with no `?section=`
+  each wrapped call costs one comparison.
+- **Not verified**: how a sheared tread, an authored berm or a mound looks up close (one software-GL boot
+  was looked at: the title screen with a section laid); frame rate; the editor's own preview against the
+  game's ground on a curved stretch.
+
 ## What is missing (out of scope for v0)
 
-- **Game loader**: `src/world/land.js` does not read section JSON files yet; authored sections cannot be ridden in the game or tested with the headless autopilot (`tests/helpers.mjs`).
+- **A cleared zone**: the game lays a section over the generated trail and drops whatever meets the world's own (below), so most of a zone cannot be sculpted; clearing a zone, or a blank course to author on, is an open decision.
+- **Six kinds in the game**: seesaw, beam, log, boulder, ruts and sign are in the editor but not built by the game yet.
+- **A Test ride button** in the editor (the game side is there: `/?section=draft`).
 - **Centre line and height-profile drawing**: v0 places features along the existing generated trail only.
 - **Production build**: `/editor/` is dev-server only (`vite.config.js` is untouched so `dist/assets/app.js` stays identical).
 - **Game-accurate 3D feature meshes**: section features are rendered as distinct schematic primitives rather than the game's scanned props/terrain deformation.

@@ -32,7 +32,8 @@
 //     forest.js as everywhere). Skills features are not read (their picker samples the ground):
 //     one may stand in a burn.
 
-import { placeAt, PLACE_PERIOD, nearestTrail, dirtDistance, TRAIL_HALF_WIDTH, trailSteepDrops, trailLongSteeps, trailRutSections, grandHillZones, flowZones, trailAhead, trailLength, trailX, trailDX } from './land.js';
+// (the base* names: a picker reads the world with no editor section laid over it, land.js "Sections")
+import { placeAt, PLACE_PERIOD, baseNearestTrail as nearestTrail, baseDirtDistance as dirtDistance, TRAIL_HALF_WIDTH, trailSteepDrops, trailLongSteeps, trailRutSections, grandHillZones, flowZones, baseTrailAhead as trailAhead, baseTrailLength as trailLength, baseTrailX as trailX, baseTrailDX as trailDX } from './land.js';
 import { trailBrush } from './brushplan.js';
 import { trailBoulders, trailSplits, trailFords } from './slowplan.js';
 import { trailBermJumps } from './bermjumps.js';

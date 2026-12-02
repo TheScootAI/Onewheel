@@ -32,7 +32,8 @@
 //     trail parameter after the end of the one before: the free site that is longest, then bends
 //     the most and climbs the least (a seeded nudge among near ties).
 
-import { grandHillZones, flowZones, placeAt, PLACE_PERIOD, trailSteepDrops, trailLongSteeps, cabinDistance, waterAt, landLie, trailCurvature, trailLength, trailAhead, trailX, trailDX, nearestTrail } from './land.js';
+// (the base* names: a picker reads the world with no editor section laid over it, land.js "Sections")
+import { grandHillZones, flowZones, placeAt, PLACE_PERIOD, trailSteepDrops, trailLongSteeps, cabinDistance, waterAt, landLie, baseTrailCurvature as trailCurvature, baseTrailLength as trailLength, baseTrailAhead as trailAhead, baseTrailX as trailX, baseTrailDX as trailDX, baseNearestTrail as nearestTrail } from './land.js';
 import { hash2i, smoothstep } from '../util.js';
 
 const SEED = 40213;

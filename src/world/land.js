@@ -3,10 +3,11 @@
 // position so physics, meshing and object placement all agree and the world is endless.
 
 import { clamp, makeNoise2D, makeRng, hash2i, smoothstep } from '../util.js';
+import { parseSection, compileSection, SECTION_START, SECTION_ZONE, SECTION_MARGIN, DEFAULT_CURVE_SPAN, DEFAULT_HEIGHT_SPAN, SHIFT_IN, HEIGHT_IN, HEIGHT_OUT, shiftOut } from './sections.js'; // (the editor's sections: see "Sections" at the end)
 import { SW_HALF, SW_CORE, SW_A, SW_P, SW_ZIG, SW_LINE, SW_DROP, sidewinderProfile, profileAt } from './sidewinder.js';
-import { skillSurface, skillDeckAt, skillNear } from './skillplan.js'; // (a cycle: that file reads this one, at call time only)
+import { skillSurface, skillDeckAt, skillNear, trailSkills } from './skillplan.js'; // (a cycle: that file reads this one, at call time only)
 import { brushHold, trailBrush } from './brushplan.js'; // (likewise: a brush run keeps the tread to itself, see ordinary)
-import { jumpGround, jumpDirtDistance, jumpHold, JUMP_REACH } from './bermjumps.js'; // (likewise: a boulder at the end of a berm, on its outside)
+import { jumpGround, jumpDirtDistance, jumpHold, JUMP_REACH, trailBermJumps } from './bermjumps.js'; // (likewise: a boulder at the end of a berm, on its outside)
 import { vistaOpen } from './vistaplan.js'; // (likewise: a vista's open valley, for treeDensity only)
 import { slowHold, slowCore, splitShape, fordOf, fordNear, slowZone, trailFords, trailBoulders, trailSplits, FORD_LOW, FORD_DEEP, FORD_BANK, FORD_WIDE, TREAD, SLOW_SIGN_LEAD, SLOW_LEAD } from './slowplan.js'; // (likewise: a boulder garden or a split, and a stream's ford)
 
@@ -1127,7 +1128,7 @@ function lbTrail(r, z) {
   return sweepX(z) + w1 * wig;
 }
 
-export function trailX(z) {
+function trailX(z) {
   const m = mountainAt(z);
   if (m) return mtnTrailX(m, z);
   const p = pumpAt(z);
@@ -1141,7 +1142,7 @@ export function trailX(z) {
   const hl = hillLineAt(z); // a grand hill's straight line
   return hl ? hillX(hl, z) : wanderX(z);
 }
-export function trailDX(z) {
+function trailDX(z) {
   const m = mountainAt(z);
   if (m) return mtnTrailDX(m, z);
   const p = pumpAt(z);
@@ -1172,7 +1173,7 @@ export function trailDX(z) {
  * The parameter is world z, and a metre of z can be three or four metres of trail on a
  * switchback: anything that means "so many metres ahead" must come through here.
  */
-export function trailAhead(s, dist) {
+function trailAhead(s, dist) {
   const n = Math.max(1, Math.min(8, Math.ceil(Math.abs(dist) / 2.5)));
   for (let i = 0; i < n; i++) {
     const dx = trailDX(s);
@@ -1181,7 +1182,7 @@ export function trailAhead(s, dist) {
   return s;
 }
 /** Metres of trail from parameter a to parameter b (negative if b is behind a). */
-export function trailLength(a, b) {
+function trailLength(a, b) {
   const n = Math.max(1, Math.min(48, Math.ceil(Math.abs(b - a) / 3)));
   const h = (b - a) / n;
   let sum = 0;
@@ -1196,7 +1197,7 @@ export function trailLength(a, b) {
  * never tighter than 15 m: no mountain's switchbacks anywhere in it. Lets the riders' bend
  * search (physics.js trailSpeed) skip the work on almost all of the trail.
  */
-export function wanderOnly(a, b) {
+function wanderOnly(a, b) {
   for (let k = Math.round((a - MTN_HALF) / PLACE_PERIOD); k * PLACE_PERIOD - MTN_HALF <= b; k++) {
     if (isMountainSlot(k) && k * PLACE_PERIOD + MTN_HALF > a) return false;
   }
@@ -1206,13 +1207,13 @@ export function wanderOnly(a, b) {
   return !(na >= 0 && inSidewinder(na, a)) && !(nb >= 0 && inSidewinder(nb, b));
 }
 /** Curvature of the trail's centre line at parameter s (1/m: one over the radius of the bend). */
-export function trailCurvature(s) {
+function trailCurvature(s) {
   const dx = trailDX(s);
   const ddx = (trailDX(s + 0.1) - trailDX(s - 0.1)) / 0.2;
   return Math.abs(ddx) / Math.pow(1 + dx * dx, 1.5);
 }
 /** Heading (radians, 0 = +z, positive toward +x) of the trail at parameter z. */
-export function trailHeading(z) {
+function trailHeading(z) {
   return Math.atan(trailDX(z));
 }
 
@@ -1220,7 +1221,7 @@ export function trailHeading(z) {
  * Closest point on the trail to (x, z). Writes s (the trail parameter = z of the
  * closest centreline point) and d (signed lateral distance, + to the +x side).
  */
-export function nearestTrail(x, z, out) {
+function nearestTrail(x, z, out) {
   const m = mountainAt(z);
   if (m) return nearestOnMountain(m, x, z, out);
   let s = z;
@@ -1668,7 +1669,7 @@ const _srf = { h: 0, s: 0, d: 0, t: 0, q: 0, b: 0, r: 0, g: 0, rh: 0, ra: 0, dec
  * the skills feature under this spot, or null, and out.under: the surface there without it. Meshes
  * use groundHeight; only things that travel on the surface use this.
  */
-export function surfaceHeight(x, z, out) {
+function surfaceHeight(x, z, out) {
   const o = out || _srf;
   o.deck = null;
   o.r = o.g = 0; // (no ruts unless rutAt finds them)
@@ -3314,7 +3315,7 @@ const mod = (s, m) => ((s % m) + m) % m;
 const rollerGate = (s) => smoothstep(0.35, 0.6, nB(s / 140, 77.7)) * ordinary(s) * (1 - jumpHold(s));
 const kickerGate = (s) => smoothstep(0.38, 0.52, nC(s / 95, 12.3)) * (1 - rollerGate(s)) * ordinary(s) * (1 - jumpHold(s));
 /** False on a kicker's ramp (the tread's own, from its foot to its lip): skillplan.js keeps its features and their run-ins off them. */
-export const treadPlain = (s) => !(kickerGate(s) > 0 && mod(s, KICKER_PERIOD) < KICKER_LENGTH);
+const treadPlain = (s) => !(kickerGate(s) > 0 && mod(s, KICKER_PERIOD) < KICKER_LENGTH);
 /** Ordinary trail at s as far as places and zones go (ordinary() is 1; the profile's gates are not asked): for bermjumps.js's picker, which must not read the profile. */
 export const treadFree = (s) => ordinaryOwn(s) === 1 && brushHold(s) === 0 && slowHold(s) === 0;
 // the gate is read at the lip, so one whole climb + ledge shares a single height
@@ -3386,7 +3387,7 @@ function profileBlock(bi) {
   return b;
 }
 /** Trail tread elevation at trail parameter s (Catmull-Rom through cached samples). */
-export function trailHeight(s) {
+function trailHeight(s) {
   const u = s / PROFILE_STEP;
   const iu = Math.floor(u);
   const bi = Math.floor(iu / PROFILE_BLOCK);
@@ -3409,7 +3410,7 @@ const ISLAND_RISE = 0.07; // m a split's island stands above its two paths, in t
  * Sample the ground. Returns height; if `out` is given also writes
  * out.h, out.d (signed distance to trail centre), out.s (trail parameter).
  */
-export function groundHeight(x, z, out) {
+function groundHeight(x, z, out) {
   const nt = nearestTrail(x, z, _s);
   // (kept: the first look at a landmark below sites it, which samples the ground again with the same _s)
   const ns = nt.s;
@@ -3572,7 +3573,7 @@ function obstacle(k) {
 }
 
 /** Every rock / root mat whose trail parameter lies in [s0, s1). Read-only objects. */
-export function trailObstacles(s0, s1, out = []) {
+function trailObstacles(s0, s1, out = []) {
   for (let k = Math.floor(s0 / OB_SEG); k * OB_SEG < s1; k++) {
     const o = obstacle(k);
     if (o && o.s >= s0 && o.s < s1) out.push(o);
@@ -3584,7 +3585,7 @@ export function trailObstacles(s0, s1, out = []) {
  * Height of the rock or root under (x, z) above the ground, 0 almost everywhere.
  * If `out` is given and something is there, out.ob is the obstacle.
  */
-export function obstacleAt(x, z, out) {
+function obstacleAt(x, z, out) {
   let best = 0;
   for (let k = Math.floor((z - 1.5) / OB_SEG), k1 = Math.floor((z + 1.5) / OB_SEG); k <= k1; k++) {
     const o = obstacle(k);
@@ -3605,7 +3606,7 @@ export function obstacleAt(x, z, out) {
 }
 
 /** Each drop whose lip lies in [s0, s1): { s (the lip), h (how far the tread falls) }. */
-export function trailDrops(s0, s1, out = []) {
+function trailDrops(s0, s1, out = []) {
   for (let k = Math.floor((s0 - DROP_LIP) / DROP_PERIOD); ; k++) {
     const s = k * DROP_PERIOD + DROP_LIP;
     if (s >= s1) break;
@@ -4502,7 +4503,7 @@ export function granite(x, z) {
   return m && m.sw ? mtnBand(m, x, z) * ease(SW_CORE, SW_HALF, Math.abs(z - m.s0)) : 0;
 }
 /** 0..1 tree density; low values are sunny clearings / meadows. */
-export function treeDensity(x, z) {
+function treeDensity(x, z) {
   const open = landmarkOpen(x, z) * pumpOpen(x, z) * flowOpen(x, z) * longOpen(x, z) * hillOpen(x, z) * vistaOpen(x, z); // a landmark's yard, a power line's cut, a pump track's clearing, a long steep's gully, a grand hill's open hillside, a vista's valley (vistaplan.js)
   return open > 0 ? placeDensity(x, z) * open : 0;
 }
@@ -4543,7 +4544,7 @@ function placeDensity(x, z) {
   return dens;
 }
 /** 0..1 how open (meadow-like) a spot is; drives grass + flowers. */
-export function openness(x, z) {
+function openness(x, z) {
   return (1 - treeDensity(x, z)) * (1 - 0.85 * granite(x, z)); // (open granite is not a meadow: grit, not grass)
 }
 
@@ -4756,7 +4757,7 @@ function bermChunk(c) {
   return chunk;
 }
 /** The wall on one side at trail parameter s (side +1: the +x side, -1: the -x side), metres; 0 if none. */
-export function bermSide(s, side) {
+function bermSide(s, side) {
   const c = Math.floor(s / BERM_CHUNK);
   if (c < 0) return 0;
   const W = side > 0 ? bermChunk(c).P : bermChunk(c).N;
@@ -4768,7 +4769,7 @@ export function bermSide(s, side) {
  * The berm at trail parameter s: its height in metres, signed by the side its wall stands on (+: the
  * +x side). In an S's crossover, where a wall stands each side, the +x one less the -x one (bermSide has each).
  */
-export function bermStrength(s) {
+function bermStrength(s) {
   const c = Math.floor(s / BERM_CHUNK);
   if (c < 0) return 0;
   const T = bermChunk(c).T;
@@ -4804,7 +4805,7 @@ function bermAt(s, d) {
  * ends), apex, radius (the tightest, m), turn (radians), dir: 'left' | 'right', outside (+1:
  * the wall is on the +x side), height (m at the crest) }.
  */
-export function trailBerms(s0, s1, out = []) {
+function trailBerms(s0, s1, out = []) {
   for (let c = Math.max(0, Math.floor(s0 / BERM_CHUNK)); c * BERM_CHUNK < s1; c++) {
     for (const b of bermChunk(c).bends) if (b.apex >= s0 && b.apex < s1) out.push(b);
   }
@@ -5066,7 +5067,7 @@ export function circuitNearest(c, x, z, out = {}) {
  * nearest tread (the trail's, a circuit's or its spur's), and 0 anywhere on a berm.
  * `nt` is nearestTrail(x, z)'s result, which every caller already has.
  */
-export function dirtDistance(x, z, nt) {
+function dirtDistance(x, z, nt) {
   let d = Math.abs(nt.d);
   const worn = hillWorn(nt.s); // (a grand hill's line is worn bare HILL_WORN wider than the tread, as the owner's photos show it,
   if (worn > 0) d = Math.max(0, Math.abs(nt.d + hillWeaveAt(nt.s)) - HILL_WORN * worn); // centred on the tread's middle, which the riding line weaves about)
@@ -5092,3 +5093,557 @@ export function dirtDistance(x, z, nt) {
   }
   return d;
 }
+
+// --- Sections ---------------------------------------------------------------------------------
+// The owner: "What about making a trail editor that i could actually make some of these sections
+// myself?"; "I just consider this a prototype that we may not keep so i do not want to screw
+// anything up on the main game." A section (sections.js: the editor's JSON) is laid OVER the world,
+// and the world under it is not touched: everything above this line is the base world, with or
+// without a section, and none of it reads SEC. The names the rest of the game imports (trailX,
+// groundHeight, ...) are the wrappers below; with no section each is `SEC === null ? base : ...`, so
+// the game is the base world byte for byte, and outside a section's zone it is too, by construction
+// (tests/sections.test.mjs holds both). The pickers (this file's own, and skillplan.js, slowplan.js,
+// brushplan.js, bermjumps.js, burnplan.js, vistaplan.js, which import the base* names; fauna.js and
+// passersby.js make their animals and posts inside baseWorld()) never see a section, so nothing of
+// the world's own moves or goes because of one.
+//   * `curve` shears the ground sideways with the trail: the ground at (x, z) is the base ground at
+//     (x - shift(z) * w, z), w 1 within SHIFT_IN of the centre line and 0 beyond the section's
+//     shiftOut. So the tread, its shoulder, the bench, the trees' clearance and every (s, d) the
+//     physics reads go with the line; d is measured in the tread's own (base) metres, which on a
+//     slanted stretch are shorter across the ground (sectioncheck.js reports a tread that narrows).
+//   * `height` lifts the tread and the land HEIGHT_IN..HEIGHT_OUT beside it; `terrain` adds round
+//     hills and hollows anywhere; authored kickers and drops are the profile's own shapes, on the
+//     tread only (as rawProfile's are).
+//   * Authored rocks, roots and berms are the game's own kinds with the game's own numbers, in the
+//     same lists and tables (trailObstacles / obstacleAt, trailBerms / bermSide, out.q and out.b).
+//   * What cannot go with a sculpt (a place's level tread and water, a bridge, a landmark, a pump
+//     track, a steep, ruts, a skills feature, a slow area, a sign, a mountain...) is not suppressed:
+//     the sculpt point or feature that would meet it is DROPPED, with a reason (setSection's report).
+// Details: docs/features/editor.md.
+let SEC = null;
+/** Run fn with no section laid over the world (what a picker outside this file sees), and return what it returns. */
+export function baseWorld(fn) {
+  if (SEC === null) return fn();
+  const s = SEC;
+  SEC = null;
+  try {
+    return fn();
+  } finally {
+    SEC = s;
+  }
+}
+/** The active section's report (setSection's), or null. */
+export const getSection = () => (SEC ? SEC.report : null);
+/** True where a section's curve moves the trail within `margin` m of z: animals and traffic, which are placed on the base world, keep out. */
+export const sectionCurved = (z, margin = 0) => SEC !== null && SEC.hasCurve && SEC.inCurve(z, margin);
+
+/** World x to the base world's x at the same z (the shear a curve makes). */
+function secWarpX(x, z) {
+  const c = SEC.shift(z);
+  if (c === 0) return x;
+  const lat = Math.abs(x - trailX(z) - c);
+  return lat <= SHIFT_IN ? x - c : lat >= SEC.shiftOut ? x : x - c * (1 - smoothstep(SHIFT_IN, SEC.shiftOut, lat));
+}
+const secTrailX = (z) => (SEC === null ? trailX(z) : trailX(z) + SEC.shift(z));
+const secTrailDX = (z) => (SEC === null ? trailDX(z) : trailDX(z) + SEC.shiftD(z));
+// (the four below are trailAhead, trailLength, trailCurvature and trailHeading again, over the moved line: tests/sections.test.mjs holds them to the base's where nothing is moved)
+function secTrailAhead(s, dist) {
+  if (SEC === null || !SEC.hasCurve) return trailAhead(s, dist);
+  const n = Math.max(1, Math.min(8, Math.ceil(Math.abs(dist) / 2.5)));
+  for (let i = 0; i < n; i++) {
+    const dx = secTrailDX(s);
+    s += dist / n / Math.sqrt(1 + dx * dx);
+  }
+  return s;
+}
+function secTrailLength(a, b) {
+  if (SEC === null || !SEC.hasCurve) return trailLength(a, b);
+  const n = Math.max(1, Math.min(48, Math.ceil(Math.abs(b - a) / 3)));
+  const h = (b - a) / n;
+  let sum = 0;
+  for (let i = 0; i < n; i++) {
+    const dx = secTrailDX(a + (i + 0.5) * h);
+    sum += Math.sqrt(1 + dx * dx);
+  }
+  return sum * h;
+}
+function secTrailCurvature(s) {
+  if (SEC === null || !SEC.hasCurve) return trailCurvature(s);
+  const dx = secTrailDX(s);
+  return Math.abs((secTrailDX(s + 0.1) - secTrailDX(s - 0.1)) / 0.2) / Math.pow(1 + dx * dx, 1.5);
+}
+const secTrailHeading = (z) => Math.atan(secTrailDX(z));
+/** (physics.js trailSpeed looks for bends only where this is false: a curved stretch may have one) */
+function secWanderOnly(a, b) {
+  if (SEC !== null && SEC.hasCurve && (SEC.inCurve(a) || SEC.inCurve(b) || SEC.curveSpans.some((q) => q[0] >= a && q[0] <= b))) return false;
+  return wanderOnly(a, b);
+}
+function secNearestTrail(x, z, out) {
+  return SEC === null || !SEC.hasCurve ? nearestTrail(x, z, out) : nearestTrail(secWarpX(x, z), z, out);
+}
+/**
+ * The point d metres to the +x side of the centre line at trail parameter s, into out ([x, z]): the
+ * inverse of nearestTrail, with or without a section (in a curved stretch d is in the tread's own metres).
+ */
+export function trailPoint(s, d, out = [0, 0]) {
+  const dx = trailDX(s);
+  const inv = 1 / Math.sqrt(1 + dx * dx);
+  out[1] = s - dx * inv * d;
+  out[0] = trailX(s) + inv * d + (SEC === null ? 0 : SEC.shift(out[1]));
+  return out;
+}
+
+/** The authored kickers' and drops' own height at s: a curve through samples PROFILE_STEP apart, as the profile is. */
+function secProfile(s) {
+  const P = SEC.P;
+  const u = (s - SEC.P0) / PROFILE_STEP;
+  const i = Math.floor(u);
+  if (i < 1 || i > P.length - 3) return 0;
+  const t = u - i;
+  const p0 = P[i - 1];
+  const p1 = P[i];
+  const p2 = P[i + 1];
+  const p3 = P[i + 2];
+  if (p0 === 0 && p1 === 0 && p2 === 0 && p3 === 0) return 0;
+  return p1 + 0.5 * t * (p2 - p0 + t * (2 * p0 - 5 * p1 + 4 * p2 - p3 + t * (3 * (p1 - p2) + p3 - p0)));
+}
+function secMound(x, z) {
+  let sum = 0;
+  const M = SEC.mounds;
+  for (let i = 0; i < M.length; i++) {
+    const m = M[i];
+    const ex = x - m.x;
+    const ez = z - m.z;
+    const d2 = ex * ex + ez * ez;
+    if (d2 < m.r2) sum += m.dy * 0.5 * (1 + Math.cos((Math.PI * Math.sqrt(d2)) / m.radius));
+  }
+  return sum === 0 ? 0 : sum * SEC.fade(z);
+}
+/** An authored berm's crest height (m) at trail parameter s; 0 outside it. */
+function secWall(w, s) {
+  if (s <= w.s0 || s >= w.s1) return 0;
+  const f = (s - w.g0) / BERM_STEP;
+  const i = Math.min(Math.floor(f), w.T.length - 2);
+  return w.T[i] + (w.T[i + 1] - w.T[i]) * (f - i);
+}
+/** The authored walls on one side at s (the taller, where two overlap). */
+function secBermSide(s, side) {
+  let v = 0;
+  for (const w of SEC.berms) if (w.outside === (side > 0 ? 1 : -1)) v = Math.max(v, secWall(w, s));
+  return v;
+}
+/** The authored berms' height at (s, d). Leaves _bq (where across the wall) for the tallest. */
+function secBermAt(s, d) {
+  let y = 0;
+  let q = 0;
+  for (const w of SEC.berms) {
+    const v = secWall(w, s);
+    if (v <= 0) continue;
+    const yw = v * bermProfile(w.outside > 0 ? d : -d);
+    if (yw > y) {
+      y = yw;
+      q = _bq;
+    }
+  }
+  _bq = q;
+  return y;
+}
+/** What the section adds to the base ground at world (x, z), whose base sample (at xw) is o: its s and d. Writes o.q, o.b under an authored berm. */
+function secLift(o, x, xw, z) {
+  const S = SEC;
+  const ad = Math.abs(o.d);
+  let y = 0;
+  if (S.hasHeight && ad < HEIGHT_OUT) {
+    const l = S.liftRaw(o.s);
+    if (l !== 0) y += l * S.fade(z) * (ad <= HEIGHT_IN ? 1 : 1 - smoothstep(HEIGHT_IN, HEIGHT_OUT, ad));
+  }
+  const onTread = ad <= TRAIL_HALF_WIDTH + 0.15 ? 1 : ad < TRAIL_BLEND ? 1 - smoothstep(TRAIL_HALF_WIDTH + 0.15, TRAIL_BLEND, ad) : 0;
+  if (S.P !== null && onTread > 0) y += secProfile(o.s) * onTread;
+  if (S.mounds.length) y += secMound(x, z);
+  if (S.berms.length && ad < BERM_REACH) {
+    const w = secBermAt(o.s, o.d);
+    if (w > 0) {
+      y += w;
+      // (a wall is as smooth as the tread: the shoulder's lumps under it go, as under the trail's own berms)
+      if (onTread > 0) y -= 0.035 * nD(xw / 0.9, z / 0.9) * smoothstep(0.5, 1.4, ad) * onTread * smoothstep(0.02, 0.12, w);
+      if (w > o.b) {
+        o.q = _bq;
+        o.b = w;
+      }
+    }
+  }
+  return y;
+}
+const _sg = { h: 0, d: 0, t: 0, s: 0, q: 0, b: 0 };
+function secGroundHeight(x, z, out) {
+  if (SEC === null || z <= SEC.a || z >= SEC.b) return groundHeight(x, z, out);
+  const o = out || _sg;
+  const xw = SEC.hasCurve ? secWarpX(x, z) : x;
+  const h = groundHeight(xw, z, o) + secLift(o, x, xw, z);
+  o.h = h;
+  return h;
+}
+const _ss = { h: 0, s: 0, d: 0, t: 0, q: 0, b: 0, r: 0, g: 0, rh: 0, ra: 0, deck: null, under: 0 };
+function secSurfaceHeight(x, z, out) {
+  if (SEC === null || z <= SEC.a || z >= SEC.b) return surfaceHeight(x, z, out);
+  const o = out || _ss;
+  const xw = SEC.hasCurve ? secWarpX(x, z) : x;
+  const h0 = surfaceHeight(xw, z, o);
+  const lift = secLift(o, x, xw, z);
+  o.h = h0 + lift;
+  o.under += lift;
+  return h0 + lift;
+}
+/** (the centre line's own surface: the lift, an authored kicker or drop, and a hill that reaches the tread) */
+function secTrailHeight(s) {
+  if (SEC === null || s <= SEC.a || s >= SEC.b) return trailHeight(s);
+  let h = trailHeight(s) + SEC.lift(s);
+  if (SEC.P !== null) h += secProfile(s);
+  if (SEC.mounds.length) h += secMound(trailX(s) + SEC.shift(s), s);
+  return h;
+}
+function secTreeDensity(x, z) {
+  return SEC === null || !SEC.hasCurve || z <= SEC.a || z >= SEC.b ? treeDensity(x, z) : treeDensity(secWarpX(x, z), z);
+}
+function secOpenness(x, z) {
+  return SEC === null || !SEC.hasCurve || z <= SEC.a || z >= SEC.b ? openness(x, z) : openness(secWarpX(x, z), z);
+}
+function secDirtDistance(x, z, nt) {
+  if (SEC !== null && SEC.berms.length && Math.abs(nt.d) < BERM_REACH && secBermAt(nt.s, nt.d) > 0.03) return 0;
+  return dirtDistance(x, z, nt);
+}
+function secBermSideAll(s, side) {
+  return SEC === null || !SEC.berms.length ? bermSide(s, side) : Math.max(bermSide(s, side), secBermSide(s, side));
+}
+function secBermStrength(s) {
+  return SEC === null || !SEC.berms.length ? bermStrength(s) : bermStrength(s) + secBermSide(s, 1) - secBermSide(s, -1);
+}
+function secTrailBerms(s0, s1, out = []) {
+  trailBerms(s0, s1, out);
+  if (SEC !== null && SEC.berms.length) {
+    let added = false;
+    for (const w of SEC.berms) {
+      if (w.apex >= s0 && w.apex < s1) {
+        out.push(w);
+        added = true;
+      }
+    }
+    if (added) out.sort((p, q) => p.apex - q.apex);
+  }
+  return out;
+}
+/** (the trail's own rocks and roots where a curve moves the trail are not there: their places are the base line's) */
+function secTrailObstacles(s0, s1, out = []) {
+  if (SEC === null || s1 <= SEC.a || s0 >= SEC.b) return trailObstacles(s0, s1, out);
+  const n = out.length;
+  trailObstacles(s0, s1, out);
+  let k = n;
+  for (let i = n; i < out.length; i++) if (!SEC.inCurve(out[i].s)) out[k++] = out[i];
+  out.length = k;
+  let added = false;
+  for (const o of SEC.obstacles) {
+    if (o.s >= s0 && o.s < s1) {
+      out.push(o);
+      added = true;
+    }
+  }
+  if (added) {
+    const tail = out.splice(n).sort((p, q) => p.s - q.s);
+    for (const o of tail) out.push(o);
+  }
+  return out;
+}
+const _so = { ob: null };
+function secObstacleAt(x, z, out) {
+  if (SEC === null || z <= SEC.a || z >= SEC.b) return obstacleAt(x, z, out);
+  _so.ob = null;
+  let best = obstacleAt(SEC.hasCurve ? secWarpX(x, z) : x, z, _so);
+  if (best > 0 && SEC.inCurve(_so.ob.s)) best = 0;
+  else if (best > 0 && out) out.ob = _so.ob;
+  for (const o of SEC.obstacles) {
+    if (o.z < z - 1.5 || o.z > z + 1.5) continue;
+    const ex = x - o.x;
+    const ez = z - o.z;
+    const u = (ex * o.sin + ez * o.cos) / o.a;
+    const w = (ex * o.cos - ez * o.sin) / o.b;
+    if (u <= -1 || u >= 1 || w <= -1 || w >= 1) continue;
+    const y = o.h * (1 - u * u) * (o.type === 'root' ? 1 - w * w * w * w : 1 - w * w);
+    if (y > best) {
+      best = y;
+      if (out) out.ob = o;
+    }
+  }
+  return best;
+}
+function secTrailDrops(s0, s1, out = []) {
+  trailDrops(s0, s1, out);
+  if (SEC !== null && SEC.drops.length) {
+    let added = false;
+    for (const d of SEC.drops) {
+      if (d.s >= s0 && d.s < s1) {
+        out.push(d);
+        added = true;
+      }
+    }
+    if (added) out.sort((p, q) => p.s - q.s);
+  }
+  return out;
+}
+const secTreadPlain = (s) => treadPlain(s) && !(SEC !== null && SEC.kickers.some((k) => s >= k.s && s < k.s + KICKER_LENGTH));
+
+// What the game builds of each kind (sections.js SECTION_KINDS has the editor's ranges), with the game's own numbers.
+const KICKER_HEIGHT = 0.44; // m: rawProfile's kicker at a full gate
+export const SECTION_BUILDS = {
+  rock: { size: [0.2, 0.6], h: [0.09, 0.18], half: [0.22, 0.38] }, // a rock of `size` is a dome `h` high and `half` m each way: makeObstacle's range, end to end
+  root: { h: 0.08, a: 0.41, b: 0.95 }, // a root mat right across the tread: makeObstacle's middle one
+  kicker: { height: [0.2, 0.6], length: KICKER_LENGTH, lip: 3.4 }, // `s` is the foot of the ramp; the lip is `lip` m on
+  drop: { height: [0.3, DROP_HEIGHT], climb: DROP_CLIMB, level: DROP_LIP - DROP_CLIMB }, // `s` is the lip; the tread climbs over `climb` m before the `level` run to it
+  berm: { height: [0.5, FLOW_BERM], ramp: BERM_RAMP_MIN, rate: BERM_RATE, start: BERM_START }, // `s` is its middle, `length` m of trail; it grows over max(ramp, height / rate) m at each end
+};
+export const SECTION_UNBUILT = ['seesaw', 'beam', 'log', 'boulder', 'ruts', 'sign']; // kinds the editor has that the game does not build yet (dropped, with a reason)
+const clampTo = (v, r) => Math.max(r[0], Math.min(r[1], v));
+
+/**
+ * Everything of the base world between lo and hi (trail parameter) that a sculpt cannot go with:
+ * [{ what, a, b, curve (true: only a curve minds it), timber (true: on the tread itself) }].
+ */
+function secThings(lo, hi) {
+  const T = [];
+  const add = (what, a, b, curve = false, timber = false) => {
+    if (b > lo && a < hi) T.push({ what, a, b, curve, timber });
+  };
+  const at = (s) => Math.round(s);
+  for (let k = Math.max(0, Math.round(lo / PLACE_PERIOD) - 1); k <= Math.round(hi / PLACE_PERIOD) + 1; k++) {
+    const p = placeAt(k);
+    if (!p || p.type === 'meadow') continue;
+    const r = p.type === 'mountain' ? MTN_HALF : p.type === 'sidewinder' ? p.half : p.type === 'greatlake' ? 266 : p.flat ? p.flat[0] + p.flat[1] + 10 : 0;
+    if (r) add(`the ${p.type === 'greatlake' ? 'great lake' : p.type} at ${at(p.s0)} (its ground, ${at(p.s0 - r)} to ${at(p.s0 + r)})`, p.s0 - r, p.s0 + r);
+  }
+  for (const p of trailPumps(lo - 2 * PLACE_PERIOD, hi + 2 * PLACE_PERIOD)) add(`the pump track at ${at(p.a)}`, p.a - 36, p.b + 36);
+  for (const f of flowList()) add(`the flow section at ${f.a}`, f.a - 10, f.b + 10);
+  for (const h of grandHillZones()) add(`the grand hill at ${at(h.a)}`, h.a - 70, h.b + 20);
+  for (const d of trailSteepDrops(lo - PLACE_PERIOD, hi + PLACE_PERIOD)) add(`the steep drop at ${at(d.s)}`, d.s - 56, d.s + 62);
+  for (const d of trailLongSteeps(lo - PLACE_PERIOD, hi + PLACE_PERIOD)) add(`the long steep at ${at(d.a)}`, d.a - 20, d.b + 20);
+  for (const d of trailRutSections(lo - PLACE_PERIOD, hi + PLACE_PERIOD)) add(`the rut section at ${at(d.a)}`, d.a - 10, d.b + 10);
+  for (const br of trailBridges(lo - PLACE_PERIOD, hi + PLACE_PERIOD)) add(`the bridge at ${at(br.sA)}`, br.sA - 32, br.sB + 32);
+  // (a landmark stands off the trail: it minds a sculpt only where the sculpted band beside the trail comes within its reach, secBlocked)
+  for (const lm of trailLandmarks(lo - 300, hi + 300)) {
+    add(`the ${lm.type} at ${at(lm.s)}`, lm.z - lm.reach - 6, lm.z + lm.reach + 6);
+    if (T.length && T[T.length - 1].what === `the ${lm.type} at ${at(lm.s)}`) T[T.length - 1].circle = { x: lm.x, z: lm.z, r: lm.reach + 6 };
+  }
+  for (const z of trailBrush(lo - 900, hi + 900)) add(`the brush run at ${at(z.a0)}`, z.a0 - 30, z.b0 + 30);
+  for (const z of trailBoulders(lo - 600, hi + 600)) add(`the boulder garden at ${at(z.a0)}`, z.a0 - 12, z.b0 + 12);
+  for (const z of trailSplits(lo - 600, hi + 600)) add(`the trail split at ${at(z.a0)}`, z.a0 - 12, z.b0 + 12);
+  for (const f of trailFords(lo - PLACE_PERIOD, hi + PLACE_PERIOD)) add(`the ford at ${at(f.s0)}`, f.s0 - f.half - 40, f.s0 + f.half + 30);
+  for (const k of trailSkills(lo - 100, hi + 100)) add(`the ${k.kind} at ${at(k.s)}`, k.s - k.L / 2 - 24, k.s + k.L / 2 + 12, false, true);
+  for (const j of trailBermJumps(lo - 200, hi + 200)) add(`the berm jump at ${at(j.lip)}`, Math.min(j.foot, j.back) - 8, Math.max(j.foot, j.back) + 8, false, true);
+  const signs = [trailSigns, trailSteepSigns, trailLongSigns, trailHillSigns, trailSlowSigns, trailBridgeSigns, trailFlowSigns, pumpSigns, trailheadSigns];
+  for (const list of signs) for (const g of list(lo - 20, hi + 20)) add(`the sign at ${at(g.s)}`, g.s - 6, g.s + 6);
+  for (const b of trailBerms(lo - 80, hi + 80)) add(`the trail's own berm at ${at(b.apex)} (its bend would no longer be the one it was built on)`, b.w0, b.w1, true);
+  for (const b of trailBends(lo - 120, hi + 120)) add(`the sharp bend at ${at(b.apex)}`, b.s0 - 5, b.s1 + 5, true);
+  return T;
+}
+/** Why nothing may be sculpted between lo and hi within `band` m of the trail (`curve`: by a curve), or null. `things` is secThings' list. */
+function secBlocked(things, lo, hi, curve, band) {
+  for (const t of things) {
+    if (!((curve || !t.curve) && t.b > lo && t.a < hi)) continue;
+    if (!t.circle) return t.what;
+    const c = t.circle;
+    for (let z = Math.max(lo, c.z - c.r); z <= Math.min(hi, c.z + c.r); z += 2) {
+      const e = z - c.z;
+      if (Math.abs(trailX(z) - c.x) < band + Math.sqrt(Math.max(0, c.r * c.r - e * e))) return t.what;
+    }
+  }
+  return null;
+}
+/** Everything between lo and hi (trail parameter) that a section's sculpt or tread feature cannot go with: [{ what, a, b, curve, timber, circle? }] (for the editor to shade). */
+export const sectionBlockers = (lo, hi) => secThings(lo, hi);
+/** Why no tread feature (rock, root, kicker, drop, berm) may stand at trail parameter s of the base world, or null: where the trail's own may not. */
+function secTreadTaken(things, s) {
+  for (const t of things) if (t.timber && t.b > s && t.a < s) return t.what;
+  if (ordinary(s) < 1) return secBlocked(things, s - 1, s + 1, false, 3) || 'a stretch where nothing stands on the tread (a place, or a feature that has the tread to itself)';
+  if (jumpHold(s) > 0) return 'a berm jump';
+  return null;
+}
+
+/**
+ * Lay a section over the world (the editor's document, as text or as an object), or take it off
+ * (null). Returns its report: { doc (as parsed), name, author, zone: { a, b }, applied: { curve, height, terrain,
+ * features }, built: [ids], dropped: [{ id, kind, s, reason }] }; throws an Error that says why if the
+ * document is not a section or its zone cannot be used. A point or feature that may not stand where it
+ * is put is dropped, each with its reason, and the rest is laid. The base world is never changed, so
+ * this may be called at any time as far as this file goes; whoever keeps what it sampled (the terrain,
+ * the forest, physics.js's bends) must start afresh, which is why the game reloads the page for a section.
+ */
+export function setSection(input) {
+  SEC = null;
+  if (input === null || input === undefined) return null;
+  const doc = parseSection(input);
+  const { a, b } = doc.zone;
+  if (a < SECTION_START) throw new Error(`Section "${doc.name}": zone.a (${a}) is before ${SECTION_START}: the start of the trail and its tutorial signs stay as they are`);
+  if (b - a < SECTION_ZONE[0] || b - a > SECTION_ZONE[1]) throw new Error(`Section "${doc.name}": the zone is ${Math.round(b - a)} m long; it must be ${SECTION_ZONE[0]} to ${SECTION_ZONE[1]} m`);
+  const dropped = [];
+  const built = [];
+  const drop = (f, kind, reason) => dropped.push({ id: f.id, kind, s: f.s, reason });
+  const things = secThings(a - 40, b + 40);
+  const inside = (lo, hi) => lo >= a + SECTION_MARGIN && hi <= b - SECTION_MARGIN;
+  // the sculpt points: none where something of the world's own could not go with it
+  const curveBand = shiftOut((doc.curve ?? []).reduce((m, p) => m + Math.abs(p.dx), 0)) + 4; // (no narrower than the band the ground is sheared over)
+  const curve = (doc.curve ?? []).filter((p) => {
+    const span = p.span > 0 ? p.span : DEFAULT_CURVE_SPAN;
+    const why = p.dx === 0 ? null : secBlocked(things, Math.max(a, p.s - span), Math.min(b, p.s + span), true, curveBand);
+    if (why) drop(p, 'curve', `its ${Math.round(span)} m either way would move ${why}`);
+    return !why;
+  });
+  const height = (doc.height ?? []).filter((p) => {
+    const span = p.span > 0 ? p.span : DEFAULT_HEIGHT_SPAN;
+    const why = p.dy === 0 ? null : secBlocked(things, Math.max(a, p.s - span), Math.min(b, p.s + span), false, HEIGHT_OUT);
+    if (why) drop(p, 'height', `its ${Math.round(span)} m either way would lift ${why}`);
+    return !why;
+  });
+  const S = compileSection(doc, curve, height);
+  Object.assign(S, { mounds: [], berms: [], obstacles: [], drops: [], kickers: [], P: null, P0: 0, report: null });
+  const _p = [0, 0];
+  // (placed on the moved line: SEC is set for trailPoint and the wrappers above, and taken off again if anything throws)
+  SEC = S;
+  try {
+    for (const t of doc.terrain ?? []) {
+      if (!(t.radius > 0) || t.dy === 0) continue;
+      trailPoint(t.s, t.offset, _p);
+      const why = secBlocked(things, _p[1] - t.radius, _p[1] + t.radius, false, Math.abs(t.offset) + t.radius);
+      if (why) drop(t, 'terrain', `it would reshape ${why}`);
+      else S.mounds.push({ id: t.id, s: t.s, offset: t.offset, dy: t.dy, radius: t.radius, x: _p[0], z: _p[1], r2: t.radius * t.radius });
+    }
+    const feats = doc.features;
+    // kickers and drops: the profile's own shapes (rawProfile), where the trail's own may stand and none already does
+    const raw = [];
+    for (const f of feats) {
+      if (f.kind !== 'kicker' && f.kind !== 'drop') continue;
+      const B = SECTION_BUILDS[f.kind];
+      const lo = f.kind === 'kicker' ? f.s : f.s - DROP_LIP;
+      const hi = f.kind === 'kicker' ? f.s + KICKER_LENGTH : f.s + 1;
+      let why = !inside(lo, hi) ? `a spot that reaches within ${SECTION_MARGIN} m of the zone's end (it is ${Math.round(hi - lo)} m long)` : null;
+      for (let q = lo - 4; !why && q <= hi + 4; q += 1) {
+        why = secTreadTaken(things, q);
+        if (!why && (rollerGate(q) > 0.02 || !treadPlain(q) || dropGate(q) > 0)) why = 'the trail\'s own rollers, kicker or ledge';
+      }
+      if (!why && raw.some((r) => r.hi + 6 > lo && r.lo - 6 < hi)) why = 'another kicker or drop of this section';
+      if (why) {
+        drop(f, f.kind, `at ${why}`);
+        continue;
+      }
+      const h = clampTo(f.height ?? (f.kind === 'kicker' ? KICKER_HEIGHT : DROP_HEIGHT), B.height);
+      raw.push({ kind: f.kind, s: f.s, h, lo, hi });
+      if (f.kind === 'kicker') S.kickers.push({ s: f.s, h, authored: f.id });
+      else S.drops.push({ s: f.s, h, authored: f.id });
+      built.push(f.id);
+    }
+    if (raw.length) {
+      S.P0 = Math.floor(a) - 2;
+      S.P = new Float32Array(Math.ceil(b) - S.P0 + 3);
+      for (const r of raw) {
+        for (let i = Math.max(0, Math.floor(r.lo - S.P0)); i < S.P.length && S.P0 + i <= r.hi + 1; i++) {
+          const q = S.P0 + i * PROFILE_STEP;
+          if (r.kind === 'kicker') {
+            const kp = q - r.s;
+            if (kp > 0 && kp < KICKER_LENGTH) S.P[i] += r.h * (kp < 3.4 ? Math.pow(kp / 3.4, 1.6) : 1 - (kp - 3.4) / 1.2);
+          } else {
+            const dp = q - (r.s - DROP_LIP);
+            if (dp > 0) S.P[i] += r.h * (dp < DROP_CLIMB ? smoothstep(0, DROP_CLIMB, dp) : dp <= DROP_LIP ? 1 : Math.max(0, 1 - (dp - DROP_LIP)));
+          }
+        }
+      }
+    }
+    // berms: a wall on the side asked for, growing no faster than the trail's own (BERM_RAMP_MIN, BERM_RATE)
+    for (const f of feats) {
+      if (f.kind !== 'berm') continue;
+      const H = clampTo(f.height ?? 1, SECTION_BUILDS.berm.height);
+      const L = f.length ?? 28;
+      const least = Math.max(BERM_RAMP_MIN, H / BERM_RATE);
+      const outside = f.side === 'right' ? -1 : 1;
+      // (in metres of trail, on a BERM_STEP grid of the parameter that starts half its length back)
+      let s0 = f.s;
+      for (let u = 0; u < L / 2; u += 0.25) s0 -= 0.25 / Math.sqrt(1 + secTrailDX(s0) ** 2);
+      const g0 = Math.floor(s0 / BERM_STEP) * BERM_STEP;
+      const T = [0];
+      let u = 0;
+      let s1 = g0;
+      while (u < L && T.length < 4000) {
+        u += BERM_STEP * Math.sqrt(1 + secTrailDX(s1 + BERM_STEP / 2) ** 2);
+        s1 += BERM_STEP;
+        T.push(u < L ? H * smoothstep(0, least, u) * smoothstep(L, L - least, u) : 0);
+      }
+      T.push(0);
+      let why = L < 2 * least ? `a length of ${L} m, too short for a ${H.toFixed(2)} m wall: it needs ${Math.ceil(2 * least)} m, or it rises like a kicker` : null;
+      if (!why && g0 < BERM_START) why = `a spot before ${BERM_START}, where no berm stands`;
+      if (!why && !inside(g0, s1)) why = `a spot that reaches within ${SECTION_MARGIN} m of the zone's end`;
+      for (let q = g0; !why && q <= s1; q += 2) {
+        why = secTreadTaken(things, q);
+        if (!why && (bermAllowed(q) < 1 || pumpAt(q) || flowAt(q))) why = 'a stretch where no berm may stand (beside water, at a cabin, on a mountain, at a pump track)';
+        if (!why && (bermSide(q, 1) > 0 || bermSide(q, -1) > 0)) why = 'a berm of the trail\'s own';
+        if (!why && S.berms.some((w) => q > w.s0 && q < w.s1)) why = 'another berm of this section';
+        for (let d = 1.5; !why && d <= BERM_REACH; d += 1.5) {
+          const dx = trailDX(q);
+          const inv = 1 / Math.sqrt(1 + dx * dx);
+          const x = trailX(q) + inv * d * outside;
+          const z = q - dx * inv * d * outside;
+          if (waterAt(x, z) < 1.5) why = 'water';
+          else if (cabinDistance(x, z) < 6) why = 'a cabin';
+          else if (landmarkDistance(x, z) < 1) why = 'a landmark';
+          else if (signDistance(x, z) < 0.8) why = 'a sign post';
+        }
+      }
+      if (why) {
+        drop(f, 'berm', `at ${why}`);
+        continue;
+      }
+      S.berms.push({ s0: g0, s1, apex: f.s, radius: Infinity, turn: 0, dir: outside > 0 ? 'right' : 'left', outside, height: H, w0: g0, w1: s1, authored: f.id, g0, T: Float32Array.from(T) });
+      built.push(f.id);
+    }
+    // rocks and roots: the trail's own (makeObstacle), where the trail's own may lie
+    for (const f of feats) {
+      if (f.kind !== 'rock' && f.kind !== 'root') continue;
+      let why = !inside(f.s - 1, f.s + 1) ? `a spot within ${SECTION_MARGIN} m of the zone's end` : secTreadTaken(things, f.s);
+      if (!why && ((kickerGate(f.s) > 0 && mod(f.s + 3, KICKER_PERIOD) < KICKER_LENGTH + 9) || (dropGate(f.s) > 0 && mod(f.s - (DROP_LIP - 7), DROP_PERIOD) < 18))) why = 'the ramp, lip or landing of a kicker or ledge of the trail\'s own';
+      if (!why && (S.kickers.some((k) => f.s > k.s - 3 && f.s < k.s + KICKER_LENGTH + 6) || S.drops.some((d) => f.s > d.s - 7 && f.s < d.s + 11))) why = 'the ramp, lip or landing of a kicker or drop of this section';
+      if (why) {
+        drop(f, f.kind, `at ${why}`);
+        continue;
+      }
+      const root = f.kind === 'root';
+      const R = SECTION_BUILDS.rock;
+      const t = root ? 0 : (clampTo(f.size ?? 0.4, R.size) - R.size[0]) / (R.size[1] - R.size[0]);
+      const d = f.offset ?? 0;
+      trailPoint(f.s, d, _p);
+      const variant = hash2i(Math.round(f.s * 8), Math.round(d * 64) + 4409, SEED) / 4294967296;
+      const yaw = Math.atan(secTrailDX(f.s)) + (root ? 0 : variant * Math.PI);
+      const half = root ? 0 : R.half[0] + t * (R.half[1] - R.half[0]);
+      S.obstacles.push({
+        k: -1 - S.obstacles.length, type: f.kind, s: f.s, x: _p[0], z: _p[1], yaw, sin: Math.sin(yaw), cos: Math.cos(yaw),
+        h: root ? SECTION_BUILDS.root.h : R.h[0] + t * (R.h[1] - R.h[0]), a: root ? SECTION_BUILDS.root.a : half, b: root ? SECTION_BUILDS.root.b : half, variant, authored: f.id,
+      });
+      built.push(f.id);
+    }
+    S.obstacles.sort((p, q) => p.s - q.s);
+    for (const f of feats) if (SECTION_UNBUILT.includes(f.kind)) drop(f, f.kind, `the game does not build a "${f.kind}" from a section yet`);
+  } catch (e) {
+    SEC = null;
+    throw e;
+  }
+  S.report = { doc, name: doc.name, author: doc.author, zone: { a, b }, applied: { curve: S.curve.length, height: S.height.length, terrain: S.mounds.length, features: built.length }, built, dropped };
+  return S.report;
+}
+
+export {
+  secTrailX as trailX, secTrailDX as trailDX, secTrailAhead as trailAhead, secTrailLength as trailLength, secTrailCurvature as trailCurvature, secTrailHeading as trailHeading,
+  secWanderOnly as wanderOnly, secNearestTrail as nearestTrail, secGroundHeight as groundHeight, secSurfaceHeight as surfaceHeight, secTrailHeight as trailHeight,
+  secTreeDensity as treeDensity, secOpenness as openness, secDirtDistance as dirtDistance, secBermSideAll as bermSide, secBermStrength as bermStrength, secTrailBerms as trailBerms,
+  secTrailObstacles as trailObstacles, secObstacleAt as obstacleAt, secTrailDrops as trailDrops, secTreadPlain as treadPlain,
+  // the base world's own, for the pickers (see above): whatever picks where things stand reads these
+  trailX as baseTrailX, trailDX as baseTrailDX, trailAhead as baseTrailAhead, trailLength as baseTrailLength, trailCurvature as baseTrailCurvature, trailHeading as baseTrailHeading,
+  wanderOnly as baseWanderOnly, nearestTrail as baseNearestTrail, groundHeight as baseGroundHeight, surfaceHeight as baseSurfaceHeight, trailHeight as baseTrailHeight,
+  treeDensity as baseTreeDensity, openness as baseOpenness, dirtDistance as baseDirtDistance, bermSide as baseBermSide, bermStrength as baseBermStrength, trailBerms as baseTrailBerms,
+  trailObstacles as baseTrailObstacles, obstacleAt as baseObstacleAt, trailDrops as baseTrailDrops, treadPlain as baseTreadPlain,
+  // the numbers an authored feature is built with (the editor's validator reads them here)
+  BERM_RAMP_MIN, BERM_RATE, DROP_HEIGHT, DROP_CLIMB, DROP_LIP, KICKER_LENGTH, KICKER_HEIGHT, TRAIL_BLEND,
+};

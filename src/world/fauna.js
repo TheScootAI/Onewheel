@@ -28,7 +28,7 @@
 // Conventions as in physics.js: heading = (sin yaw, 0, cos yaw). Distances to the trail come
 // from nearestTrail (on a mountain another leg of the trail can pass at the same z).
 
-import { nearestTrail, trailX, trailDX, groundHeight, waterAt, cabinDistance, treeDensity, relief, placeAt, PLACE_PERIOD, signDistance, landmarkDistance, landmarkOpen, dirtDistance, pumpCircuitAt, inLongSteep, inGrandHill } from './land.js';
+import { nearestTrail, trailX, trailDX, groundHeight, waterAt, cabinDistance, treeDensity, relief, placeAt, PLACE_PERIOD, signDistance, landmarkDistance, landmarkOpen, dirtDistance, pumpCircuitAt, inLongSteep, inGrandHill, baseWorld, sectionCurved } from './land.js';
 import { skillTimber } from './skillplan.js'; // (no animal is spawned at a skills feature: skillplan.js keeps its features off them)
 import { inBrush } from './brushplan.js';
 import { inSlow } from './slowplan.js';
@@ -183,10 +183,9 @@ const spawnCells = new Map();
  * `rank` is 0..1: a preset with density q keeps the spawns with rank < q, so a lower preset's
  * animals are a subset of a higher one's. Read-only.
  */
-export function faunaCell(k) {
-  let list = spawnCells.get(k);
-  if (list) return list;
-  list = [];
+export const faunaCell = (k) => spawnCells.get(k) || baseWorld(() => makeFaunaCell(k)); // (made on the base world: skillplan.js's picker reads them, land.js "Sections")
+function makeFaunaCell(k) {
+  let list = [];
   spawnCells.set(k, list);
   if (spawnCells.size > 256) spawnCells.delete(spawnCells.keys().next().value);
   if ((k + 1) * SPAWN_CELL <= START_CLEAR) return list;
@@ -304,6 +303,7 @@ export class Fauna {
     const herds = new Map();
     for (const s of faunaCell(k)) {
       if (s.rank >= this.density) continue;
+      if (sectionCurved(s.z, 30)) continue; // (an editor section's curve moves the trail there: the animals' places are the base world's)
       let herd = herds.get(s.herd);
       if (!herd) herds.set(s.herd, (herd = { alarm: -1 }));
       list.push(this._make(s, herd));

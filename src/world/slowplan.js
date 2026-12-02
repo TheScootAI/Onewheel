@@ -41,7 +41,8 @@
 //     place slots, SLOW_SPACING of trail parameter from each other and from the last, on straight-ish
 //     level trail clear of every place's zone, steep, long steep, rut section, brush run and power line.
 
-import { grandHillZones, flowZones, placeAt, PLACE_PERIOD, trailSteepDrops, trailLongSteeps, trailRutSections, cabinDistance, waterAt, landLie, trailCurvature, trailX, trailDX, nearestTrail, groundHeight } from './land.js';
+// (the base* names: a picker reads the world with no editor section laid over it, land.js "Sections")
+import { grandHillZones, flowZones, placeAt, PLACE_PERIOD, trailSteepDrops, trailLongSteeps, trailRutSections, cabinDistance, waterAt, landLie, baseTrailCurvature as trailCurvature, baseTrailX as trailX, baseTrailDX as trailDX, baseNearestTrail as nearestTrail, groundHeight } from './land.js';
 import { trailBrush } from './brushplan.js';
 import { hash2i, makeRng, smoothstep } from '../util.js';
 

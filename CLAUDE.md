@@ -42,6 +42,7 @@ Read this file, then ONLY the docs for the job in hand (`docs/features/`):
 | how characters are built / motion on a straight | `characters.md` / `rider-motion.md` |
 | a controller in the menus, rumble / haptics | `controller.md` |
 | GPU cost, post chain, forest thinning | `graphics-pass.md` |
+| the trail editor, `?section=` (`sections.js`) | `editor.md`, `docs/handoff/editor-section-contract.md` |
 
 **Open to-do from the owner: `docs/next.md`** (read it first).
 
@@ -96,15 +97,12 @@ sessions; `check-edit.sh` syntax-checks edited JS and runs `npm test` after edit
     "You"), dressed from their photo ("Use this photo as reference and try the new technique",
     "Replace the old Rootbeer with this look"): `docs/features/rootbeer.md`. Change the look in
     `tools/rider_rootbeer.mjs`, not in the `.glb`. Race plate "51" on his **left** thigh.
-  - **Bolt, Ranger and Pixie** (the owner: "Add three more characters", 2026-11-29) are made
-    the same way, each by its own `tools/rider_<name>.mjs` restyle step with the helpers in
-    `tools/rider_kit.mjs`. Pixie has her own hair ("Pixie is just a clone of
+  - **Bolt, Ranger and Pixie** (the owner: "Add three more characters", 2026-11-29) each by its own `tools/rider_<name>.mjs` (`rider_kit.mjs`). Pixie has her own hair ("Pixie is just a clone of
     Michelle. She needs a different hair style": a spiky violet pixie cut). No voices until
     `voices.json` has an entry: a character without one is silent. Recipes: `docs/features/characters.md`.
   - **HowLau** (display name exactly "HowLau"; id and file `howlau`) is a friend of the owner's,
     dressed from a photo the owner sent ("Make a character called HowLau for him") (`tools/rider_howlau.mjs`;
-    race plate "59" on the **left** thigh). Ids whose label is not the id with a capital first letter go
-    in `RIDER_NAMES` in `main.js`. Recipe: `docs/features/characters.md`.
+    race plate "59" on the **left** thigh).  Recipe: `docs/features/characters.md`.
   - **Redwood (Easy) steers from anywhere on the touch screen** (the owner: "When in redwood mode there should only be the right stick for turning no matter where i touch. On the phone i tend to grab in the middle and sometimes it is the left stick and i can't turn"): `Input.steerOnly`, every touch steers (Skyline splits the screen); `tests/input.test.mjs`.
   - Sticks (gamepad AND the two on-screen touch sticks, one mapping in
     `Input._sticks()`): left stick up/down = speed, right stick left/right = steer,
@@ -126,28 +124,23 @@ sessions; `check-edit.sh` syntax-checks edited JS and runs `npm test` after edit
     view and then coming back down. Maybe a switchback or two along the way?"): second place in
     the rotation (about 800 m in), two switchbacks each side, a lookout with a bench at the crest.
   - **The camera stays calm in a wipe-out** ("when I fall the camera does a lot of jiggling.
-    It should not"): no shake while `sim.crashed`, and the arm hangs from a point that drifts
-    after the body (`FALL_FOLLOW` in `camera.js`; `docs/measurements.md`).
+    It should not"): `FALL_FOLLOW` in `camera.js`.
   - **Speed, battery and distance are in the top left corner** (the left thumb covers the
     bottom left); the frame-rate readout is top right.
     Under them, `#top`: "TOP 26.0 mph · BEST 27.4" (the owner: "we should record your
-    top speed in the upper left"): this ride's top (the largest |v| while riding, on the ground
-    and not crashed; reset by Ride on the title screen, not by a respawn,
-    `hud.newRide()`) and the best ever, kept in `tf-top-speed` (m/s); a new best is toasted ("New top speed 26.0 mph"). Toast rules
+    top speed in the upper left"): this ride's top and the best ever (`tf-top-speed`); a new best is toasted ("New top speed 26.0 mph"). Toast rules
     and layout checks: `docs/features/speed.md`.
   - **Friends, not a race.** Up to two riders come along ("we are friends on an adventure
     ride together"): they lead a little ahead but let you pass ("if I send it and get in front for a bit that is fine"), follow a few metres behind for ten seconds, then drift back in front; they wait when you stop, come back when you fall, fall off now and then, and if you do not wait they catch up and take the front again ("the closest to a race we get"). No timer, positions or score. Picked on the Friends step (Solo = none); "friends should default to Howlau and Gent".
 - The owner plays on a phone held sideways (about 844 x 390 CSS px). The game now defaults to **High** everywhere, a phone included
-  ("default to high quality not low", 2026-11-29): `pickQuality` falls back to High, and the saved
-  preset key is `tf-quality-v2` so an older save of Low is dropped (a pick made from now on is
-  kept); `adapt.js` sheds load on a phone that cannot hold it. Ultra Lite was tried and removed ("ultra lite is still unplayable.  So no need for it."). The
+  ("default to high quality not low", 2026-11-29): `pickQuality`, key `tf-quality-v2`; `adapt.js` sheds load. Ultra Lite was tried and removed ("ultra lite is still unplayable.  So no need for it."). The
   whole title screen must fit that height (`@media (max-height: 480px)` in `index.html`),
-  and the pause menu's FPS button is how they can report real frame rates (the readout always starts off, by the owner's request): ask for the readout
+  and the pause menu's FPS button is how they can report real frame rates (off at first): ask for the readout
   (`60 fps  low  844x390  1.06M tris  155 calls`) when performance comes up.
 - **Sound has to be heard on the phone's own speaker** ("I am not hearing sound"). Three things
   stood in the way, none checkable here; keep all three (a tap, the silent switch, `LEVEL`: `docs/features/sound.md`). The
   owner then said "the voices need to be louder": `VOICE_RMS` 0.11 / `VOICE_PEAK` 0.41, and the riding bed
-  ducks to `DUCK` 0.4 under a spoken line. Later: "sound is not working from the start, i have to go in and adjust the sound to get it to work" (a controller ride start is no gesture: `sound.start()` on the first tap anywhere). Then "the sound is gone until i touch the screen again": pause only mutes. **There is no sound on / off
+  ducks to `DUCK` 0.4 under a spoken line. Later: "sound is not working from the start, i have to go in and adjust the sound to get it to work" (`sound.start()` on the first tap anywhere). Then "the sound is gone until i touch the screen again": pause only mutes. **There is no sound on / off
   control** (removed at the owner's request, 2026-11-29: no Sound button or M key, an old `tf-mute` ignored).
 - **The tyre on dirt is the sound the owner cares about** ("the sound of the tire going
   over dirt when you are on a trail that is VERY ASMR"): `gritBuffer` in `audio.js`, separate grains. Made sandier: "less gravel and more sandy"; the gravel was "annoying, not ASMR" (10 dB down), "a smidge lower" (2 dB); then "still hard
@@ -155,11 +148,9 @@ sessions; `check-edit.sh` syntax-checks edited JS and runs `npm test` after edit
 - **Bridge planks** (the owner: "a sound effect for going over bridges that sounds like going over wood planks. Thump Thump Thump Thump Thump real fast"): `Sound._planks()` in `audio.js`, a thump per `PLANK_PITCH` 0.42 m, only while grounded on a deck (`onDeck(x, z)` in `land.js`).
 - **Pushback beep and haptic buzz** (the owner: "When I hit pushback there should be a slight
   beep, then haptic feedback as it approaches nosedive territory. That is what the real onewheel
-  does"). The board decides: `sim.beep` (from 22 mph) and `sim.haptic` (0..1, from 25 mph to the
-  nosedive speed); `Sound._warn()` plays one soft beep (the owner asked for "just one beep", twice
-  "a bit quieter") and a pulsing buzz, `rumble.js` vibrates (Android) and rumbles a gamepad; the HUD
-  says "Ease off — nosedive risk" past `sim.haptic` 0.5. `tests/physics.test.mjs`. Details: `sound.md`.
-  Then "Also there is no haptic feedback in the controller when I hit pushback": made firmer (`rumble.js`). Later "remove the first pushback beep": no 22 mph sound (the pulse stays). "lower the volume of the pushback "haptics"": the buzz sound is half (`Sound._warn`).
+  does"). `sim.beep` (22 mph), `sim.haptic` (25 mph to the nosedive speed); `Sound._warn()` ("just one beep", twice
+  "a bit quieter"), `rumble.js`; the HUD says "Ease off — nosedive risk". `tests/physics.test.mjs`; `sound.md`.
+  Then "Also there is no haptic feedback in the controller when I hit pushback": firmer. "remove the first pushback beep": no 22 mph sound. "lower the volume of the pushback "haptics"": the buzz sound is half (`Sound._warn`).
 - **Voices** (the owner: "dialog voices for things like when people fall to make comments and
   such, or fun noises when people bonk etc. Use all the onewheel lingo"): see Features, "Voices";
   the recording history is `docs/voices.md`.
@@ -202,6 +193,7 @@ src/
   post.js  light shafts, bloom, grade
   chatter.js  who says what, when (no three.js; tested)
   course.js  which ride: always the endless trail (dev ?course=sidewinder; land.js setCourse)
+  sectionload.js  ?section=: an editor section found and laid (no DOM; tested)
   timeofday.js  day or sunset: light presets, the pick (tf-time) (no three.js; tested)
   boardstyle.js  the Workshop's colour choices (no three.js; tested)
   workshop.js  the Workshop screen: its own scene and the colour panel
@@ -212,6 +204,8 @@ src/
   world/
     land.js  THE world: trail, ground, places, every feature (pure)
     sidewinder.js  the Sierra Sidewinder's profile (from its GPX) and its zone's numbers (no imports)
+    sections.js  editor sections: format, sculpt math (no imports; tested)
+    sectioncheck.js  sectionRidable(doc), with reasons (no three.js; tested)
     env.js  sun, sky, fog, shadow rig, shader patches, shared GLSL
     terrain.js  quadtree ground tiles, scanned ground material
     trees.js  tree prototypes (ez-tree) + shared foliage GLSL
@@ -256,16 +250,19 @@ tests/
   helpers.mjs  autopilot ride and shared helpers (plain Node)
   passersby-harness.mjs  player, two friends and the traffic, headless
   bermjump-ride.mjs  rides a jump
+  sections-world.mjs  the world outside a section's zone, hashed
+  fixtures/  section-*.json
   pileup-crew.mjs  the player and two friends with pile-ups, headless
   adapt.test.mjs ambulance.test.mjs audio.test.mjs berms.test.mjs health.test.mjs boardstyle.test.mjs brush.test.mjs buddy.test.mjs chatter.test.mjs idle.test.mjs
   docs.test.mjs fauna.test.mjs greatlake.test.mjs input.test.mjs jump.test.mjs
   landmarks.test.mjs longsteep.test.mjs menuflow.test.mjs checkpoints.test.mjs mountain.test.mjs padnav.test.mjs passersby.test.mjs physics.test.mjs riderload.test.mjs rumble.test.mjs
   places.test.mjs segments.test.mjs ragdoll.test.mjs redwood.test.mjs ruts.test.mjs sidewinder-course.test.mjs sidewinder.test.mjs grandhill.test.mjs meadowcards.test.mjs
   signs.test.mjs skills.test.mjs slowareas.test.mjs longbridge.test.mjs speedblur.test.mjs steepdrop.test.mjs timeofday.test.mjs tools.test.mjs world.test.mjs
-  bermjump.test.mjs burn.test.mjs vista.test.mjs crowd.test.mjs pileup.test.mjs bart.test.mjs
+  bermjump.test.mjs burn.test.mjs vista.test.mjs crowd.test.mjs pileup.test.mjs bart.test.mjs sections.test.mjs
 tools/
   testsum.mjs  the tests, a few lines out
   where.mjs  count, spacing, first positions of a trail feature
+  section_check.mjs  check an editor section headless, --ride rides it
   shot.cjs  one headless screenshot (software GL)
   shotset.cjs  many screenshots, one Vite + browser of its own
   soundlevel.cjs  loudness and peaks of the mix
@@ -292,6 +289,8 @@ tools/
   sidewinder_profile.mjs  what the Sidewinder GPX says
   docs_diff.mjs  proves a reshuffle of CLAUDE.md lost nothing
   data/  sidewinder.json, voice_takes/, rootbeer_pads.glb, howlau_parts.json
+editor/
+  README.md  the trail editor (/editor/): imports src/, never the other way
 .claude/
   settings.json  the two hooks
   hooks/  session-start.sh, check-edit.sh
@@ -314,7 +313,7 @@ public/
 
 **Headless-testable core.** `util.js`, `controls.js`, `adapt.js`, `ambulance.js`, `health.js`, `world/land.js`, `world/fauna.js`, `world/passersby.js`, `rider/physics.js`, `rider/buddy.js`, `rider/idle.js`,
 `rider/dims.js`, `rider/ragdoll.js`, `world/lakeplan.js`, `world/sidewinder.js`, `world/skillplan.js`, `world/brushplan.js`, `world/slowplan.js`, `course.js`, `timeofday.js`, `boardstyle.js`, `menuflow.js`, `riderload.js`, `padnav.js`, `rumble.js`, `segments.js`, `pileup.js` and `chatter.js` must not import three.js or touch the DOM. The
-tests and the autopilot depend on that. So must `bermjumps.js`, `burnplan.js`, `meadowcards.js` and `vistaplan.js`.
+tests and the autopilot depend on that. So must `bermjumps.js`, `burnplan.js`, `meadowcards.js` and `vistaplan.js`. And `sections.js`, `sectioncheck.js`, `sectionload.js`.
 
 **One world function.** Physics, meshing and placement all sample `land.js`. Never give
 a mesh its own idea of the ground. The world is endless: no global arrays of objects,
@@ -340,14 +339,8 @@ it a Sidewinder. A place is a small record of numbers that everything reads (`gr
 **Jumping** is specified in the header of `physics.js` and pinned by `tests/jump.test.mjs`. The
 owner: "When i bonk, it should be, hold down jump to preload (the rider goes lower and lower) and then
 release jump right as i hit the rock for maximum bonk. If i also push the stick forward right at that
-moment I get an extra bonk boost." `input.jump` is the button's held state and the RELEASE is the
-jump: held on the ground it charges `sim.preload` (from `PRELOAD_TAP` 0.12 s, full at 0.6 s; the rider
-crouches, the board stays), a full charge
-makes the launch `PRELOAD_GAIN` 15% bigger. A release on plain ground is a hop; from 0.14 s before
-to 0.1 s after the wheel meets a rock or root a bonk (held through: a knock, harsher over 15 mph, a speed wobble over 20 mph (`physics.js`; 18 until the second quote; saved by easing the stick to 0.35, slowing under 18 or holding jump): "Spots like this over 18mph and not actually bonking these things should cause me to lose control.  Maybe not fall, but get squirrelly for sure."; "don't have me wobbling when on the trail at speed.  it is annoying.  It should only happen when I am off trail or running over rocks and logs and such"; "the wobble is to fast back and forth.  It is like a spaz" (`SW_HZ` 2.2); before it "I am also not having any issues with hitting rocks or logs when going over 20mph like we talked about"; then "and still, when I am going over 20mph and run over logs and rocks in the trail, I should loose balance and bail if I do not slow down or press jump to lower myself"; "And do roots cause wobble?  They should"); at a kicker or drop lip it adds the hop, up to 0.12 s late. The stick past
-`KICK_FWD` along the way of travel within `BOOST_WINDOW` 0.15 s of the release boosts a bonk
-(`input.kick`; Redwood sends 0). `UP_MAX` caps the jump's own lift; a loaded bonk lands with
-`LAND_READY` more tolerance. Pulling the stick back at touchdown sticks a hard landing (`LAND_PULL`). Landing crooked bails ("When i land at an angle i should bail. The faster i am going the less the angle needs to be"): air steering past the takeoff carve twists the nose; over `landAngle(speed)` is cause `sideways`. Details: `docs/features/controls.md`.
+moment I get an extra bonk boost." The RELEASE is the jump; held on the ground it charges `sim.preload`. A release on plain ground is a hop; from 0.14 s before
+to 0.1 s after the wheel meets a rock or root a bonk (held through: a knock, a speed wobble over 20 mph (saved by easing off or holding jump): "Spots like this over 18mph and not actually bonking these things should cause me to lose control.  Maybe not fall, but get squirrelly for sure."; "don't have me wobbling when on the trail at speed.  it is annoying.  It should only happen when I am off trail or running over rocks and logs and such"; "the wobble is to fast back and forth.  It is like a spaz" (`SW_HZ` 2.2); before it "I am also not having any issues with hitting rocks or logs when going over 20mph like we talked about"; then "and still, when I am going over 20mph and run over logs and rocks in the trail, I should loose balance and bail if I do not slow down or press jump to lower myself"; "And do roots cause wobble?  They should"); at a lip it adds the hop.  Landing crooked bails ("When i land at an angle i should bail. The faster i am going the less the angle needs to be"): air steering past the takeoff carve twists the nose; over `landAngle(speed)` is cause `sideways`. Details: `docs/features/controls.md`.
 
 **Sign conventions live in one place**, the header of `physics.js`: heading =
 `(sin yaw, 0, cos yaw)`, increasing yaw turns *left* as seen from behind, board +X is the
@@ -558,6 +551,11 @@ Details: `docs/features/valley-cards.md`.
 Long views (then "it is great. 1. Try another one where you can see it going for a long distance in front of you curling and rolling over the hills like the photo I sent."): mountains 26, 44, ...: open, thin haze, ground to 1500 m.
 Must not break: a look only (tested with and without); terrain's signed trail distance (`aLand.w`) keeps the far tread; far ground before thin haze (`rollFar`).
 Details: `docs/features/vista.md`.
+
+### Trail editor sections
+(the owner: "What about making a trail editor that i could actually make some of these sections myself?"; "I was thinking i could edit on a desktop with a mouse and keyboard to make it easier. It could be in the same repo i suppose and just live at /editor? I just consider this a prototype that we may not keep so i do not want to screw anything up on the main game.") `editor/` writes a section's JSON; `/?section=draft` (or `=<url>`) rides it. `world/sections.js`, `land.js` "Sections" (`setSection`, an overlay), `sectioncheck.js`, `sectionload.js`; `tests/sections.test.mjs`.
+Must not break: the game never imports `editor/`; no section = the base world, nothing changes outside the zone; pickers read `base*` names; what meets the world's own is dropped, with a reason; no step.
+Details: `docs/features/editor.md`.
 
 ## Publishing targets
 
