@@ -25,7 +25,8 @@
 //   * ruts (a long steep's, a rut section's: land.js rutAt): their walls and floor hold a wheel that
 //     is left alone in its groove; crossing them at speed rocks the board (the knock's wobble, below),
 //     and hard, a wipe-out ('rut'); riding in a groove over 15 mph wobbles, then throws (RUT_RIDE_V): see "Ruts" below,
-//   * trunk collisions and wipe-outs,
+//   * trunk collisions and wipe-outs: the board's footprint (BOARD_R) against every solid, and the
+//     rider's leaning body against the solids that stand tall enough to reach it (see "Body" below),
 //   * consequence (see "Consequence" below): a knock costs more above 15 mph and wobbles the
 //     board; an unprepared rock over 20 mph starts a speed wobble that throws a rider who keeps
 //     the throttle on; a solid passing close is a near miss (onNearMiss).
@@ -107,6 +108,24 @@
 //     25 mph, 10 from 30 mph. Over it is a crash, cause 'sideways'; pulling back (LAND_PULL) and
 //     LAND_READY do nothing for it. Under it the tyre takes the new heading and loses speed with
 //     the slip (nothing under LAND_SLIP_FREE, 4 deg).
+// Body (the owner: "i think the collision with objects (rocks, boulders, trees, etc) is for the board only and
+// not the rider. If either hit things you should fall."; docs/features/body-collision.md). The board is a
+// BOARD_R circle at the wheel; a rider standing upright is inside that column, so upright nothing changes.
+// Carving, the rider leans the whole body into the turn (rider.js: the legs by `lean`, the spine by
+// SPINE_LEAN of it), up to 0.65 m of hips and 0.8 m of head out over the ground beside the board. So
+// four parts of the body (BODY_PARTS: knee, pelvis, chest, head, each a circle no wider than the board's)
+// are placed from the sim state as rider.js would pose them (bodyPoints: lean and the knock's wobble,
+// the crouch of carving, landing and preload; in the air at the board's height) and tested against
+// every collider at their own height: a collider with `collideAbove(x, z, r, y, out)` counts only what
+// stands above that part (a log or a bench lies low, a boulder's crown is its height: slowplan.js
+// boulderTall); one without it (trunks, walls, posts, landmarks) is taller than any rider. The deepest
+// hit decides: the board is pushed out with the body (it is one thing), and into it faster than
+// BODY_CRASH is a fall, cause the solid's own `kind` (health.js, chatter.js know them all) with
+// `bodyHit` set (rider.js startFall: the upper body stops, the legs carry on); slower it is a bump, as
+// for the board. The sign's panel keeps its own rule (the board's column at body height, above), and a
+// long bridge's rails are the board's alone (a body over the rail is over its top). `bodyCollide` false
+// turns it off; bodyHits / bodyBumps count what it did.
+//
 // Conventions (the one place they are defined; other modules refer here):
 //   * heading = (sin yaw, 0, cos yaw); yaw 0 points down +z. With y up this frame is
 //     right-handed, so INCREASING yaw turns LEFT as seen from behind the rider.
@@ -119,9 +138,9 @@
 import { surfaceHeight, nearestTrail, obstacleAt, railCollide, waterAt, trailAhead, trailDX, trailX, trailHeading, trailLength, steepAhead, rutAhead, wanderOnly, TRAIL_HALF_WIDTH } from '../world/land.js';
 import { skillWide, skillWall } from '../world/skillplan.js';
 import { brushDepth, brushStrength } from '../world/brushplan.js';
-import { BOULDERS, BOULDER_REACH, laneBend, slabAt, slowAhead, slowZone, splitShape, trailLane } from '../world/slowplan.js';
+import { BOULDERS, boulderCollideAbove, BOULDER_REACH, laneBend, slabAt, slowAhead, slowZone, splitShape, trailLane } from '../world/slowplan.js';
 import { clamp, damp, smoothstep, wrapAngle } from '../util.js';
-import { WHEEL_R } from './dims.js';
+import { WHEEL_R, PAD_TOP, SPINE_LEAN, BODY_LEGS, BODY_CROUCH, BODY_CHEST, BODY_HEAD } from './dims.js';
 
 export const G = 9.81;
 const A_LEAN = 3.3; // m/s^2 traction at full forward lean
@@ -214,6 +233,15 @@ const RAIL_WOB = 0.45; // wobble severity per m/s across the rail
 const BOARD_R = 0.2; // m: the board's footprint against anything solid (and the rider's body's, against a sign's panel)
 const BODY_LOW = 0.25; // m over the ground under the board: the rider's body, shins ...
 const BODY_TOP = 1.85; // ... to the top of the head (the rider is about 1.7 m tall standing on the deck); a sign's panel is 1.0 or 1.3 m up at its lowest
+// The body (see "Body" in the header). Each part: where along the leaning body (0 feet .. 1 pelvis, then
+// metres up the spine past the pelvis) and its radius, never more than BOARD_R (so upright is as before).
+export const BODY_PARTS = [
+  { name: 'knee', leg: 0.5, spine: 0, r: 0.12 },
+  { name: 'pelvis', leg: 1, spine: 0, r: 0.18 },
+  { name: 'chest', leg: 1, spine: BODY_CHEST, r: 0.2 }, // (shoulders and arms lie along the board: the rider stands sideways)
+  { name: 'head', leg: 1, spine: BODY_HEAD, r: 0.13 },
+];
+export const BODY_CRASH = 2.4; // m/s of the body into a solid that throws the rider (CRASH_ROCK's: a shoulder into a trunk at 5 mph is a fall); slower is a bump
 const WADE_DEPTH = 0.22; // m of water the wheel can push through before the rider goes in
 const SCRUB = 0.7; // fraction of speed lost per metre of obstacle height ridden over unprepared
 // Consequence (see the header). Severity 1 is an 18 cm rock at 20 mph.
@@ -354,6 +382,9 @@ function besideH(x, z) {
   return _bs.deck ? _bs.under : y;
 }
 const _hit = { nx: 0, nz: 0, depth: 0 };
+const _bh = { nx: 0, nz: 0, depth: 0 }; // (the body pass: one part against one collider ...)
+const _bodyBest = { nx: 0, nz: 0, depth: 0, kind: '', part: '' }; // (... and the deepest of them)
+const _body = BODY_PARTS.map((p) => ({ name: p.name, off: 0, h: 0, r: p.r }));
 const _ob = { ob: null };
 const _water = { level: 0, depth: 0 };
 const _sp = { w: 0, c: 0, rw: 0.8, island: 0 };
@@ -511,6 +542,30 @@ function bendsAhead(s) {
   return b;
 }
 
+/**
+ * Where the rider's body is (see "Body" in the header), from the sim state as rider.js poses it: fills
+ * `out` (one per BODY_PARTS) with off (m toward board +X, the lean's side), h (m over the board's y)
+ * and r. The crouch is the pose's own target (rider.js loadTarget); the stance's small terms (the hips
+ * over the toes, the forward bend: under 0.1 m and opposite) are left out, so goofy is the same.
+ */
+export function bodyPoints(sim, out = BODY_PARTS.map((p) => ({ name: p.name, off: 0, h: 0, r: p.r }))) {
+  const lean = sim.lean + (sim.wobbleRoll || 0);
+  const crouch = clamp(0.07 + Math.min(0.06, Math.abs(sim.v) * 0.007) + Math.abs(sim.lean) * 0.22 + sim.landing * 0.2 + (sim.grounded ? 0 : -0.05) + Math.abs(sim.thr) * 0.03 + sim.tuck * 0.15 + Math.max(sim.preload, (sim.absorb || 0) * 0.8) * 0.2, 0, 0.36);
+  const legs = BODY_LEGS - BODY_CROUCH * crouch;
+  const px = Math.sin(lean) * legs + lean * 0.06;
+  const py = Math.cos(lean) * legs;
+  const sx = Math.sin(lean * SPINE_LEAN);
+  const sy = Math.cos(lean * SPINE_LEAN);
+  for (let i = 0; i < BODY_PARTS.length; i++) {
+    const p = BODY_PARTS[i];
+    const o = out[i];
+    o.off = px * p.leg + sx * p.spine;
+    o.h = PAD_TOP + (py - PAD_TOP) * p.leg + sy * p.spine;
+    o.r = p.r;
+  }
+  return out;
+}
+
 export class BoardSim {
   /**
    * @param colliders objects with collide(x, z, radius, out) and a `kind` (crash cause)
@@ -554,11 +609,15 @@ export class BoardSim {
     this.onRut = null; // (kick): a rut crossing rocked the board (see "Ruts")
     this.rutFalls = true; // false: rut crossings rock this board but never throw its rider (the friends)
     this.onRutWobble = null; // (rutRide 0..1): riding in a groove over 15 mph rocked the board again (see RUT_RIDE_V)
+    this.bodyCollide = true; // false: only the board's footprint meets solids, as before (see "Body")
+    this.bodyHits = 0; // falls the rider's body caused (see "Body") ...
+    this.bodyBumps = 0; // ... and bumps (the body touched a solid slower than BODY_CRASH)
     this.reset(s);
   }
 
   /** Stand the board on the trail at parameter s, stationary and upright. */
   reset(s) {
+    this.bodyHit = false; // the last fall was the body's (see "Body"; rider.js startFall)
     // on the trail's centre line, or in a boulder garden's corridor / on a split's path (world/slowplan.js trailLane)
     const lane = trailLane(s);
     const ldx = trailDX(s);
@@ -764,11 +823,12 @@ export class BoardSim {
     return this.rutFalls && this.rutSp >= RUT_CROSS_V && this.rutSin >= RUT_CROSS_SIN && this.rutPeak - this.rutBase >= RUT_CROSS_CLIMB;
   }
 
-  /** Throw the rider. `v`: the speed the fall is judged by (health.js), when the board's own has already been changed by what it hit. */
-  crash(cause, v = this.v) {
+  /** Throw the rider. `v`: the speed the fall is judged by (health.js), when the board's own has already been changed by what it hit. `body`: the rider's body hit it, not the board (see "Body"). */
+  crash(cause, v = this.v, body = false) {
     if (this.crashed) return;
     this.crashed = true;
     this.crashCause = cause;
+    this.bodyHit = body;
     this.haptic = 0;
     this.beep = false;
     if (this.onCrash) this.onCrash(cause, v);
@@ -1114,6 +1174,26 @@ export class BoardSim {
         if (vn > 0) this.v *= vn > 1 ? -0.25 : 0.6;
       }
     }
+    // the rider's leaning body (see "Body"): after the board, so it starts from where the board is
+    if (!this.crashed && this.bodyCollide) {
+      const hit = this._bodyHit(nx, nz);
+      if (hit) {
+        const vn = -(sn * hit.nx + cs * hit.nz) * this.v;
+        nx += hit.nx * hit.depth;
+        nz += hit.nz * hit.depth;
+        if (canCrash && vn > BODY_CRASH) {
+          this.x = nx;
+          this.z = nz;
+          this.bodyHits++;
+          this.crash(hit.kind, this.v, true);
+          this.v *= 0.5; // (the board was not stopped: it runs on from under the rider)
+          return;
+        }
+        if (vn > 0) this.bodyBumps++;
+        if (vn > 1 && this.onBump) this.onBump(vn, hit.kind);
+        if (vn > 0) this.v *= vn > 1 ? -0.25 : 0.6;
+      }
+    }
     // a long bridge's rails: every board's own, as the boulders are
     _rail.x = nx;
     _rail.z = nz;
@@ -1396,6 +1476,41 @@ export class BoardSim {
     } else this.speedWobble = 0;
     this.wobbleRoll = roll;
     return yaw;
+  }
+
+  /**
+   * The deepest overlap of the rider's body with a solid tall enough to reach it, the board at (bx, bz)
+   * (see "Body"), or null: _bodyBest, with the solid's kind. Nothing when every part is inside the
+   * board's own footprint (upright: the board's test has said it all).
+   */
+  _bodyHit(bx, bz) {
+    const pts = bodyPoints(this, _body);
+    let reach = 0;
+    for (const p of pts) reach = Math.max(reach, Math.abs(p.off) + p.r);
+    if (reach <= BOARD_R) return null;
+    // board +X is (cos yaw, -sin yaw) (the header's conventions)
+    const lx = Math.cos(this.yaw);
+    const lz = -Math.sin(this.yaw);
+    let best = null;
+    for (const p of pts) {
+      if (Math.abs(p.off) + p.r <= BOARD_R) continue;
+      const x = bx + lx * p.off;
+      const z = bz + lz * p.off;
+      const y = this.y + p.h;
+      for (let i = 0, n = this.colliders.length; i <= n; i++) {
+        const c = i < n ? this.colliders[i] : BOULDERS;
+        if (i < n && c.board === false) continue; // (BOULDERS: the last one, once)
+        const hit = c === BOULDERS ? boulderCollideAbove(x, z, p.r, y, _bh) : c.collideAbove ? c.collideAbove(x, z, p.r, y, _bh) : c.collide(x, z, p.r, _bh);
+        if (!hit || (best && hit.depth <= best.depth)) continue;
+        best = _bodyBest;
+        best.nx = hit.nx;
+        best.nz = hit.nz;
+        best.depth = hit.depth;
+        best.kind = c.kind;
+        best.part = p.name;
+      }
+    }
+    return best;
   }
 
   /** A solid passing close (see the header): fires onNearMiss as it comes abeam. */

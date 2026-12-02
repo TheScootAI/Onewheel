@@ -8,7 +8,7 @@
 // Sign conventions are defined at the top of physics.js.
 
 import * as THREE from 'three';
-import { WHEEL_R, PAD_TOP, PAD_Z } from './dims.js';
+import { WHEEL_R, PAD_TOP, PAD_Z, SPINE_LEAN } from './dims.js';
 import { clamp, damp, smoothstep } from '../util.js';
 import { Ragdoll, JOINTS } from './ragdoll.js';
 import { mergeStatic } from './merge.js';
@@ -331,7 +331,15 @@ export class Rider {
     let drop = 0;
     let pitch = 0;
     let side = 0; // m/s toward board +X for the upper body (a speed wobble)
-    if (cause === 'nosedive') {
+    let upper = 1; // how much of the board's speed the upper body keeps
+    if (sim.bodyHit) {
+      // the leaning body hit something tall (physics.js "Body"): the shoulders stop against it, the board and
+      // the legs carry on from under them, and the body is knocked back off it, away from the side it leant to
+      Object.assign(lower, { ankL: 0.9, ankR: 0.9, toeL: 0.9, toeR: 0.9, kneeL: 0.8, kneeR: 0.8, hipL: 0.6, hipR: 0.6, pelvis: 0.5 });
+      upper = 0.15;
+      side = -Math.sign(sim.lean || 1) * 1.2;
+      drop = -0.6;
+    } else if (cause === 'nosedive') {
       // the nose digs in: the feet stop with the board and the body goes over the front
       Object.assign(lower, { ankL: 0.12, ankR: 0.12, toeL: 0.12, toeR: 0.12, kneeL: 0.5, kneeR: 0.5, hipL: 0.82, hipR: 0.82, pelvis: 0.9 });
       pitch = 0.12;
@@ -368,7 +376,7 @@ export class Rider {
         out.z = _d.z;
       },
       (name, out) => {
-        const k = (lower[name] ?? 1 + pitch) * sim.v;
+        const k = (lower[name] ?? upper + pitch) * sim.v;
         const up = lower[name] === undefined ? side : 0; // (board +X is (cs, -sn))
         out.x = sn * k + cs * up + (Math.random() - 0.5) * 0.5;
         out.y = vy0 + drop + (lower[name] === undefined ? -pitch * 4 : 0) + (Math.random() - 0.5) * 0.4;
@@ -535,7 +543,7 @@ export class Rider {
 
     // spine direction
     const bend = 0.1 + crouch * 0.8 + speed * 0.007;
-    J.spine.set(Math.sin(lean * 0.45), Math.cos(lean * 0.45), 0);
+    J.spine.set(Math.sin(lean * SPINE_LEAN), Math.cos(lean * SPINE_LEAN), 0); // (dims.js: the physics' body leans the same)
     J.spine.addScaledVector(J.fP, bend).addScaledVector(J.zc.set(0, 0, 1), sim.thr * 0.14 - sim.pushback * 0.08).normalize();
     J.chest.copy(J.pelvis).addScaledVector(J.spine, D.chestLen);
     J.neck.copy(J.pelvis).addScaledVector(J.spine, D.neckLen);

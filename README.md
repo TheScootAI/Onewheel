@@ -296,6 +296,9 @@ post and panel: ride into one faster than about 7 mph and you go down (slower, y
 Rocks bite back above 15 mph: ridden into without a bonk they cost more speed and rock the board, and one
 clipped on its side above 22 mph starts a speed wobble that throws you unless you ease off ("Wobble: ease off!").
 A trunk or boulder shaved past above 12 mph whooshes by (and a friend may whoop). `?consequence=0` turns all of that off.
+Your body counts as well as the board: lean hard into a carve and your hips and head hang out over the
+side of the trail, and a trunk, a tall boulder, a post or a wall they meet faster than about 5 mph puts
+you down (slower, you bump off it); low things (a log, a bench) pass under you (`docs/features/body-collision.md`).
 
 Leaves, boughs, bushes, ferns and grass bend out of the way as you ride through them and spring
 back behind you. Nearly half the grass and ferns stand in a band right beside the tread, so the edge of the

@@ -11,9 +11,9 @@ import { skillDistance } from './skillplan.js';
 import { MAX_TILES, CARD_SCALE, GRASS_SCALE, DAISY_W, meadowKinds, cellMix, plantTile } from './meadowcards.js';
 import { inBrush } from './brushplan.js';
 import { burnAt, burnZone, hopeFlowers } from './burnplan.js';
-import { rockDistance, trailBoulders, trailSplits, trailFords } from './slowplan.js';
+import { rockDistance, trailBoulders, trailSplits, trailFords, boulderTall, boulderTop } from './slowplan.js';
 import { trailBermJumps, jumpPoint, BOULDER_AT, BOULDER_L, BOULDER_W, BOULDER_UP, BOULDER_SINK } from './bermjumps.js';
-import { clamp, hash2i, makeRng, smoothstep, CellCache, deepestOverlap } from '../util.js';
+import { clamp, hash2i, makeRng, smoothstep, CellCache, deepestOverlap, deepestOverlapAbove } from '../util.js';
 import { shared, shadowPlan } from './env.js';
 import { patchLeafLighting, PUSH_GLSL } from './trees.js';
 
@@ -559,6 +559,7 @@ export class GroundCover {
     this.logRadius = meshes.log_a.size[1] / 2;
     // full extents (x, y, z; origin at the bottom centre) for fitting meshes to the trail obstacles
     this.rockSize = PROP_KINDS.rock.meshes.map((n) => meshes[n].size);
+    this.stumpH = PROP_KINDS.stump.meshes.map((n) => meshes[n].size[1]); // (a stump's height, for its top: `tops`)
     this.cells.clear(); // cells generated before the props arrived have none in them
     this.lastX = NaN;
   }
@@ -615,6 +616,7 @@ export class GroundCover {
     };
     const pickVariant = (kind) => `${kind}${Math.floor(rng() * V[kind])}`;
     const solids = []; // x, z, r triples
+    const tops = []; // the world height of each one's top (one per triple): physics.js holds a leaning body only against what stands above it
 
     const dens = treeDensity(x0 + CELL / 2, z0 + CELL / 2);
     const gran = granite(x0 + CELL / 2, z0 + CELL / 2); // a Sidewinder's hillside: grit and boulders, little that grows
@@ -803,7 +805,10 @@ export class GroundCover {
         q.setFromEuler(e.set((rng() - 0.5) * 0.3, rng() * 6.283, (rng() - 0.5) * 0.3));
         s.setScalar(size / this.rockSpan[k]);
         put(`rock${k}`);
-        if (size > 0.5) solids.push(v.x, v.z, size * 0.4);
+        if (size > 0.5) {
+          solids.push(v.x, v.z, size * 0.4);
+          tops.push(v.y + (this.rockSize[k][1] * size) / this.rockSpan[k]);
+        }
       }
 
       // stumps where the forest has been thinned
@@ -812,8 +817,10 @@ export class GroundCover {
         v.y -= 0.06 * sc;
         yawQ(rng() * 6.283);
         s.setScalar(sc);
-        put(pickVariant('stump'));
+        const stump = pickVariant('stump');
+        put(stump);
         solids.push(v.x, v.z, 0.36 * sc);
+        tops.push(v.y + this.stumpH[+stump.slice(5)] * sc);
       }
 
       // fallen trunks lie along the slope
@@ -836,7 +843,10 @@ export class GroundCover {
           s.setScalar(sc);
           put('log0');
           const nSeg = Math.ceil(len / (r * 2.2));
-          for (let k = 0; k <= nSeg; k++) solids.push(cxl + dx * len * (k / nSeg - 0.5), czl + dz * len * (k / nSeg - 0.5), r * 0.9);
+          for (let k = 0; k <= nSeg; k++) {
+            solids.push(cxl + dx * len * (k / nSeg - 0.5), czl + dz * len * (k / nSeg - 0.5), r * 0.9);
+            tops.push(v.y + 2 * r); // (lying on the ground: a body goes over it)
+          }
         }
       }
 
@@ -923,13 +933,14 @@ export class GroundCover {
           if (b.x < x0 || b.x >= x0 + CELL || b.z < z0 || b.z >= z0 + CELL) continue;
           const k = Math.floor(((b.seed * 7.31) % 1) * V.rock);
           const size = this.rockSize[k];
-          const tall = b.r * (1.3 + 0.5 * ((b.seed * 3.7) % 1)) * (b.role === 'island' ? 0.7 : b.role === 'flank' ? 0.75 : 1); // (a flank boulder is broad, up to 2.3 m across: lower, 1 to 1.4 radii)
+          const tall = boulderTall(b); // (slowplan.js: the physics holds a leaning body against the same crown)
           const sy = (tall + 0.25 * b.r) / size[1];
           s.set((2.1 * b.r) / size[0], sy, (2.1 * b.r) / size[2]);
           v.set(b.x, groundHeight(b.x, b.z) + tall - size[1] * sy, b.z);
           yawQ(b.seed * Math.PI * 2);
           put(`rock${k}`);
           solids.push(b.x, b.z, b.r);
+          tops.push(boulderTop(b));
         }
       }
       // ... and a ford's flat stepping slabs: a rock scan flattened to the slab, its top at the slab's (ridden over: not solid)
@@ -985,11 +996,12 @@ export class GroundCover {
           s.set(len / this.logLength, 0.75, 0.75);
           put('log0');
           solids.push(px, pz, 0.14);
+          tops.push(v.y + len / 2);
         }
       }
     }
 
-    const cell = { solids: new Float32Array(solids), cy: groundHeight(x0 + CELL / 2, z0 + CELL / 2) };
+    const cell = { solids: new Float32Array(solids), tops: new Float32Array(tops), cy: groundHeight(x0 + CELL / 2, z0 + CELL / 2) };
     for (const [key, p] of Object.entries(parts)) cell[key] = { mats: new Float32Array(p.mats), cols: new Float32Array(p.cols), tiles: p.tiles && new Float32Array(p.tiles), n: p.mats.length / 16 };
     return cell;
   }
@@ -1077,6 +1089,18 @@ export class GroundCover {
     for (let cz = Math.floor((z - 2) / CELL); cz <= Math.floor((z + 2) / CELL); cz++) {
       for (let cx = Math.floor((x - 2) / CELL); cx <= Math.floor((x + 2) / CELL); cx++) {
         hit = deepestOverlap(this.cells.get(cx, cz).solids, x, z, radius, out, hit);
+      }
+    }
+    return hit;
+  }
+
+  /** collide for a body part at world height y (physics.js "Body"): only what stands above y (a log lies low, a boulder may not). */
+  collideAbove(x, z, radius, y, out) {
+    let hit = null;
+    for (let cz = Math.floor((z - 2) / CELL); cz <= Math.floor((z + 2) / CELL); cz++) {
+      for (let cx = Math.floor((x - 2) / CELL); cx <= Math.floor((x + 2) / CELL); cx++) {
+        const cell = this.cells.get(cx, cz);
+        hit = deepestOverlapAbove(cell.solids, cell.tops, x, z, radius, y, out, hit);
       }
     }
     return hit;
