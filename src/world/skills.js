@@ -11,13 +11,15 @@
 // so nothing floats or sinks where the ground slopes.
 
 import * as THREE from 'three';
+import { OBJECTS } from '../timeofday.js';
+import { unitBox, unitLog } from '../toon/kit.js';
 import { groundHeight } from './land.js';
 import { trailSkills, trailBeams, skillLineY, skillPoint, skillLocal, skillCollide, skillPanelCollide, seesawSlope, SEESAW_T } from './skillplan.js';
 import { damp, makeRng } from '../util.js';
 
 const RANGE = 230; // m of z: built inside this, dropped beyond it
-const BOX = new THREE.BoxGeometry(1, 1, 1);
-const LOG = new THREE.CylinderGeometry(0.5, 0.5, 1, 9).rotateZ(Math.PI / 2); // a unit log lying along x
+const BOX = OBJECTS ? unitBox(0.1) : new THREE.BoxGeometry(1, 1, 1);
+const LOG = OBJECTS ? unitLog() : new THREE.CylinderGeometry(0.5, 0.5, 1, 9).rotateZ(Math.PI / 2); // a unit log lying along x
 const UPRIGHT = Math.PI / 2;
 // Tints multiply the timber texture (a mid brown), so they run well over 1.
 const TIMBER = [1.8, 1.55, 1.18];

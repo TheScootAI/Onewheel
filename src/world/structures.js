@@ -14,6 +14,8 @@
 import * as THREE from 'three';
 import { groundHeight, nearestTrail, trailBridges, trailCabins, trailDX, trailHeight, trailHeading, trailPlaces, trailX, bridgeRails, BRIDGE_HALF_WIDTH, PLACE_PERIOD, RAIL_D, RAIL_POST, RAIL_TOP } from './land.js';
 import { makeRng } from '../util.js';
+import { OBJECTS } from '../timeofday.js';
+import { unitBox, unitLog } from '../toon/kit.js';
 
 const RANGE = 300;
 const _m = new THREE.Matrix4();
@@ -106,15 +108,17 @@ function buildBridge(br, material) {
   return group;
 }
 
-const BOX = new THREE.BoxGeometry(1, 1, 1);
-const LOG = new THREE.CylinderGeometry(0.5, 0.5, 1, 9).rotateZ(Math.PI / 2); // a unit log lying along x
+// (the Pixar style: chunky rounded planks and logs with domed ends, the same extents; src/toon/kit.js)
+const BOX = OBJECTS ? unitBox() : new THREE.BoxGeometry(1, 1, 1);
+const LOG = OBJECTS ? unitLog() : new THREE.CylinderGeometry(0.5, 0.5, 1, 9).rotateZ(Math.PI / 2); // a unit log lying along x
 // a cabin's lit window: one geometry and material for every cabin (Structures.update disposes only the
 // instanced meshes when a cabin goes, so a pair made per cabin was never freed)
 const GLASS_GEO = new THREE.PlaneGeometry(1.02, 0.46);
 const GLASS_MAT = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 1.5, 0.55) });
 // Tints multiply the timber texture (a mid brown), so they are pale: near white shows the wood as it is.
-const TIMBER = [1.0, 0.86, 0.7];
-const ROOF = [0.42, 0.4, 0.4];
+const TIMBER = OBJECTS ? [1.25, 0.95, 0.62] : [1.0, 0.86, 0.7]; // (the Pixar style: honey timber, a red roof, a teal door)
+const ROOF = OBJECTS ? [1.7, 0.42, 0.34] : [0.42, 0.4, 0.4];
+const DOOR = OBJECTS ? [0.3, 1.25, 1.35] : [0.5, 0.32, 0.2];
 const _e = new THREE.Euler();
 const _w = new THREE.Matrix4();
 
@@ -155,7 +159,7 @@ export function buildCabin(c, material) {
   // floor, door with its frame, a window with a warm light behind it (drawn separately)
   add(boxes, 0, 0.06, 0, W - 0.2, 0.12, D - 0.2, shade(TIMBER, 0.6));
   const front = D / 2 + DIA / 2;
-  add(boxes, -0.9, 1.0, front - 0.02, 0.92, 1.96, 0.08, [0.5, 0.32, 0.2]);
+  add(boxes, -0.9, 1.0, front - 0.02, 0.92, 1.96, 0.08, DOOR);
   add(boxes, -0.9, 2.02, front, 1.12, 0.1, 0.12, shade(TIMBER, 0.7));
   for (const xs of [-1, 1]) add(boxes, -0.9 + xs * 0.51, 1.0, front, 0.1, 2.0, 0.12, shade(TIMBER, 0.7));
   add(boxes, 1.55, 1.5, front, 1.2, 0.1, 0.14, shade(TIMBER, 0.7));
@@ -332,7 +336,7 @@ export class Structures {
       t.needsUpdate = true;
       return t;
     };
-    this.map = standIn(96, 75, 57, true); // the average colour of the planks, so the swap changes detail, not tone
+    this.map = OBJECTS ? standIn(150, 104, 66, true) : standIn(96, 75, 57, true); // the average colour of the planks, so the swap changes detail, not tone
     this.normalMap = standIn(128, 128, 255, false);
     this.material = new THREE.MeshStandardMaterial({ roughness: 0.92, metalness: 0, map: this.map, normalMap: this.normalMap });
     this.built = new Map(); // "b<slot>" / "c<slot>" -> { object, cabin? }

@@ -15,9 +15,9 @@ import { blob, lathe, tube, join, paint, rgb, mixRgb, mulRgb } from './kit.js';
 
 // [light (faces the sky), mid, shade (underneath)] per crown, and the bark's [light, dark]
 const LEAF = {
-  pine: [rgb('#7fd03c'), rgb('#2f9a44'), rgb('#12605a')],
-  pineB: [rgb('#93d948'), rgb('#3fa648'), rgb('#176a58')],
-  oak: [rgb('#b7e63e'), rgb('#55b02e'), rgb('#1c7450')],
+  pine: [rgb('#6cc23a'), rgb('#27873f'), rgb('#0f5252')],
+  pineB: [rgb('#84cc40'), rgb('#349544'), rgb('#145c50')],
+  oak: [rgb('#a9dc3a'), rgb('#4aa02c'), rgb('#196a4c')],
   ash: [rgb('#d2ee58'), rgb('#74c238'), rgb('#268a58')],
   aspen: [rgb('#fff06a'), rgb('#f8c22a'), rgb('#d07a1a')],
   bushA: [rgb('#aee34a'), rgb('#4fae36'), rgb('#1a7458')],
@@ -95,7 +95,7 @@ function leafPaint(g, pal, yLow, yHigh) {
   return paint(g, (x, y, z, nx, ny) => {
     const up = ny > 0 ? mixRgb(mid, light, Math.min(1, ny * 1.15)) : mixRgb(mid, shade, Math.min(1, -ny * 1.5));
     const h = Math.min(1, Math.max(0, (y - yLow) / (yHigh - yLow || 1)));
-    return mulRgb(up, 0.74 + 0.3 * h);
+    return mulRgb(up, (0.74 + 0.3 * h) * 0.78);
   });
 }
 
@@ -124,7 +124,7 @@ function build(p, d) {
       const H = step * (1.75 + 0.5 * f);
       const base = y0 + step * i;
       const top = Math.min(h * 1.03, base + H);
-      const lobes = 5 + Math.floor(rng() * 3);
+      const lobes = 4 + Math.floor(rng() * 3);
       const ph = rng() * 6.283;
       const droop = 0.16 * H;
       // a skirt: a rounded shoulder falling to a scalloped hem, tucked in underneath
@@ -138,7 +138,7 @@ function build(p, d) {
         [rad * 0.36, base - droop * 0.3],
         [0, base + 0.05 * H],
       ];
-      const tier = lathe(d === 0 ? prof : [prof[0], prof[2], prof[4], prof[5], prof[7]], [14, 9, 6][d], {
+      const tier = lathe(d === 0 ? prof : [prof[0], prof[2], prof[4], prof[5], prof[7]], [lobes * 4, lobes * 2, 6][d], {
         wave: (th, k) => 1 + (k >= 2 ? 0.13 : 0.04) * Math.cos(th * lobes + ph) + 0.05 * Math.sin(th * 2 + ph * 1.7),
       });
       leaves.push(leafPaint(tier, pal, base - droop, top));
@@ -182,7 +182,7 @@ function build(p, d) {
       const out = k === 0 ? 0 : w * (0.5 + rng() * 0.2);
       const r = k === 0 ? w * 0.78 : w * (0.45 + rng() * 0.2);
       const ry = k === 0 ? h * 0.56 : Math.min(h * 0.44, r * 1.05);
-      const g = blob({ r: [r, ry, r], at: [Math.cos(a) * out, ry * 0.72, Math.sin(a) * out], detail: Math.min(detail, 1) + (d === 0 && k === 0 ? 1 : 0), lump: 0.16, seed: k * 17 + p.name.charCodeAt(4), flatBase: 0.35, yaw: k * 2 });
+      const g = blob({ r: [r, ry, r], at: [Math.cos(a) * out, ry * 0.72, Math.sin(a) * out], detail, lump: 0.16, seed: k * 17 + p.name.charCodeAt(4), flatBase: 0.35, yaw: k * 2 });
       leaves.push(leafPaint(g, pal, 0, h));
     }
     const berry = BERRY[p.name];

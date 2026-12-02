@@ -7,6 +7,8 @@ import { trailAhead, trailDX, trailX, nearestTrail, placeAt, setCourse, PLACE_PE
 import { pickCourse } from './course.js';
 import { TIME, TIME_NAME, saveTime, OBJECTS } from './timeofday.js';
 import { toonTrees } from './toon/trees.js';
+import { toonProps } from './toon/props.js';
+import { toonSkin } from './toon/character.js';
 import { buildPrototypes, texturesReady } from './world/trees.js';
 import { downloads, fileName } from './downloads.js';
 import { Water } from './world/water.js';
@@ -90,6 +92,7 @@ const FRIENDS_KEY = 'tf-friends';
 const START_KEY = 'tf-start'; // (sessionStorage only, across a reload: a checkpoint is never the default next visit)
 const RODE_KEY = 'tf-rode'; // set once a ride has started: the title screen then opens on its last step
 const FRIENDS_LIFT = 0.45; // m the camera rides higher with friends along: they are seen over the rider, not hidden behind
+if (OBJECTS) BUILT_IN.clear(); // (the Pixar style: the mannequin is a character built like the others)
 const RIDER_NAMES = { howlau: 'HowLau' }; // display names that are not the id with a capital first letter
 const FRIEND_ORDER = ['howlau', 'gent', 'trooper', 'rootbeer', 'michelle', 'bolt', 'ranger', 'pixie']; // who comes along unless the player says otherwise (the owner: "friends should default to Howlau and Gent")
 
@@ -144,6 +147,13 @@ async function boot() {
     const ctrl = new AbortController();
     const slow = bootDone ? slowRiders : 0;
     f = { ctrl, low, done: false };
+    if (OBJECTS) {
+      // the Pixar style builds every character in code (src/toon/character.js): nothing to download, the "file" is the name
+      f.done = true;
+      f.p = Promise.resolve(name);
+      riderFiles.set(name, f);
+      return f;
+    }
     f.p = fetchSkinFile(`${import.meta.env.BASE_URL}assets/rider/${name}.glb${import.meta.env.VITE_GLB_SUFFIX || ''}`, { signal: ctrl.signal, priority: low ? 'low' : 'auto' })
       .then((buf) => (slow ? new Promise((r) => setTimeout(() => r(buf), slow)) : buf))
       .finally(() => (f.done = true));
@@ -162,7 +172,7 @@ async function boot() {
     const key = body + ':' + name;
     if (!building.has(key)) {
       const p = riderFile(name)
-        .p.then(parseSkin)
+        .p.then(OBJECTS ? toonSkin : parseSkin)
         .then((s) => (built[body].put(name, s), s))
         .finally(() => building.delete(key));
       building.set(key, p);
@@ -270,12 +280,12 @@ async function boot() {
   const rescue = new Rescue(scene, traffic);
   // The scanned props are a nicety: they start downloading only now, so they do not
   // compete with the textures above, and the ride never waits for them or fails with them.
-  const propsDone = loadProps(A + 'props/', loader)
+  const propsDone = (OBJECTS ? Promise.resolve(toonProps()) : loadProps(A + 'props/', loader))
     .then((p) => cover.addProps(p))
     .catch((err) => console.warn('scanned props unavailable:', err));
   // The Valley meadow plants baked into flower cards (meadowcards.js; off with ?cards=old): after the
   // props, never waited for; the procedural daisies show until they are in.
-  const cardsDone = (valleyCardsOn(params) ? propsDone.then(() => Promise.all([loader.loadAsync(A + 'valley_cards.webp'), fetch(A + 'valley_cards.json').then((r) => r.json())])) : Promise.resolve(null))
+  const cardsDone = (valleyCardsOn(params) && !OBJECTS ? propsDone.then(() => Promise.all([loader.loadAsync(A + 'valley_cards.webp'), fetch(A + 'valley_cards.json').then((r) => r.json())])) : Promise.resolve(null))
     .then((c) => c && cover.addMeadowCards(c[0], c[1]))
     .catch((err) => console.warn('meadow cards unavailable:', err));
 
@@ -370,7 +380,7 @@ async function boot() {
     });
   }
   // timber for the bridges and cabins: they are built plain and take their texture when it lands
-  const timberDone = structures.loadTextures(A + 'structures/', loader).catch((err) => console.warn('timber textures unavailable:', err));
+  const timberDone = (OBJECTS ? Promise.resolve() /* (the Pixar style: painted timber, no photo) */ : structures.loadTextures(A + 'structures/', loader)).catch((err) => console.warn('timber textures unavailable:', err));
   const riderDone = setRider(firstRider); // the mannequin stands in until the character arrives
   const chase = new ChaseCamera(camera, forest);
   chase.snap(sim);

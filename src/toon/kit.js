@@ -280,3 +280,28 @@ export const tris = (g) => (g.index ? g.index.count : g.attributes.position.coun
 export function toonMaterial(opts = {}) {
   return new THREE.MeshLambertMaterial({ vertexColors: true, ...opts });
 }
+
+/** Give a geometry the (empty) uvs a textured material's shader reads. */
+function withUv(g) {
+  g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
+  return g;
+}
+
+/**
+ * The unit shapes the built things are instanced from (bridges, cabins, the lookout, skills features,
+ * docks, landmarks), in this style: a 1 m box with every edge and corner rounded off (a chunky plank, beam
+ * or stone at whatever it is stretched to) and a 1 m log along +x with domed ends. The same extents as the
+ * plain box and cylinder they stand in for, so nothing built from them moves.
+ */
+export const unitBox = (r = 0.14) => withUv(chunk(1, 1, 1, r));
+export function unitLog(seg = 10) {
+  const g = lathe([[0, -0.5], [0.3, -0.5], [0.46, -0.47], [0.5, -0.4], [0.5, 0.4], [0.46, 0.47], [0.3, 0.5], [0, 0.5]], seg);
+  g.rotateZ(Math.PI / 2);
+  g.computeVertexNormals();
+  return withUv(g);
+}
+/** A unit cylinder / cone / taper, axis +y, with a rounded shoulder: a tower's drum, a silo, a mast. */
+export function unitRound(top = 0.5, seg = 14) {
+  const prof = top <= 0.001 ? [[0, -0.5], [0.44, -0.5], [0.5, -0.44], [0.06, 0.46], [0, 0.5]] : [[0, -0.5], [0.44, -0.5], [0.5, -0.45], [top, 0.45], [top * 0.88, 0.5], [0, 0.5]];
+  return withUv(lathe(prof, seg));
+}

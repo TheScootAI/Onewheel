@@ -14,6 +14,8 @@
 // and a lake is only built within BUILD of the camera.
 
 import * as THREE from 'three';
+import { OBJECTS } from '../timeofday.js';
+import { unitBox, unitLog } from '../toon/kit.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { groundHeight, trailGreatLakes, waterAt, PLACE_PERIOD } from './land.js';
 import { birdAt, boatAt, lakeCollide, lakePlan, DECK, DOCK_HEAD, DOCK_LENGTH, DOCK_WIDTH } from './lakeplan.js';
@@ -119,8 +121,8 @@ function buildSand(p) {
 }
 
 // --- shapes ---------------------------------------------------------------------------
-const BOX = new THREE.BoxGeometry(1, 1, 1);
-const LOG = new THREE.CylinderGeometry(0.5, 0.5, 1, 9).rotateZ(Math.PI / 2); // a unit log lying along x
+const BOX = OBJECTS ? unitBox() : new THREE.BoxGeometry(1, 1, 1);
+const LOG = OBJECTS ? unitLog() : new THREE.CylinderGeometry(0.5, 0.5, 1, 9).rotateZ(Math.PI / 2); // a unit log lying along x
 const DISC = new THREE.CylinderGeometry(0.5, 0.5, 1, 9); // a unit disc, axis up: lily pads
 const SAIL = new THREE.BufferGeometry(); // a unit right triangle in the y-z plane: luff up y, foot along +z
 SAIL.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 0, 1, 0, 0, 0, 1], 3));

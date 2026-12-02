@@ -15,7 +15,8 @@ import { rockDistance, trailBoulders, trailSplits, trailFords } from './slowplan
 import { trailBermJumps, jumpPoint, BOULDER_AT, BOULDER_L, BOULDER_W, BOULDER_UP, BOULDER_SINK } from './bermjumps.js';
 import { clamp, hash2i, makeRng, smoothstep, CellCache, deepestOverlap } from '../util.js';
 import { shared, shadowPlan, glcs } from './env.js';
-import { ART } from '../timeofday.js';
+import { ART, OBJECTS } from '../timeofday.js';
+import { grassGeometry, flowerGeometry } from '../toon/props.js';
 import { patchLeafLighting, PUSH_GLSL } from './trees.js';
 
 const CELL = 12;
@@ -335,6 +336,37 @@ function propMaterial({ col, nrm }, range, plant) {
   return mat;
 }
 
+/**
+ * The Pixar style's plants and props (src/toon/props.js): painted vertex colours, no textures. `kind`:
+ * 'card' (the far grass tufts and the flowers, in a 1 m box: height is position.y), 'plant' (ferns and
+ * grass clumps in metres) or 'solid' (rocks, logs, stumps, mushrooms). Same shrink, wind and push as above.
+ */
+function toonCoverMaterial(kind, range, sway = 1, tinted = false) {
+  const solid = kind === 'solid';
+  const mat = new THREE.MeshLambertMaterial({ vertexColors: true, side: solid ? THREE.FrontSide : THREE.DoubleSide });
+  const up = kind === 'card' ? 'clamp(position.y, 0.0, 1.0)' : 'clamp(position.y * 3.0, 0.0, 1.0)';
+  mat.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, { uTime: shared.uTime, uWind: shared.uWind, uRange: range, uRider: shared.uRider, uWake: shared.uWake, uRiderDir: shared.uRiderDir });
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', `#include <common>\n${SHRINK_PARS}${solid ? '' : WIND_PARS + PUSH_GLSL}${tinted ? '\nattribute float aTint;' : ''}`)
+      .replace('#include <color_vertex>', tinted ? '#include <color_vertex>\n  vColor.rgb = mix(color.rgb, vColor.rgb * 1.15, aTint); // only the petals take the instance colour' : '#include <color_vertex>')
+      .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+  {
+    vec3 o = instanceMatrix[3].xyz;
+    transformed *= owShrink(o);
+    ${solid ? '' : `float owUp = ${up};\n    transformed.xz += owGroundWind(o, owUp * owUp * ${sway.toFixed(2)});\n    transformed += owPushLocal(transformed, owUp);`}
+  }
+`,
+      );
+    if (!solid) patchLeafLighting(shader);
+  };
+  if (!solid) mat.defines = { OW_RANKED: '', OW_FOLIAGE_SHADOW: '' };
+  mat.customProgramCacheKey = () => `ow-toon-cover-${kind}-${sway}${tinted ? '-t' : ''}`;
+  return mat;
+}
+
 // ---------------------------------------------------------------------------------------------
 
 class Layer {
@@ -526,12 +558,14 @@ export class GroundCover {
     textures.grassCard.colorSpace = THREE.SRGBColorSpace;
     textures.grassCard.anisotropy = 2;
     const range = { value: quality.coverRange };
-    this._addLayer('grass', new Layer(crossCardGeometry(3), cardMaterial(textures.grassCard, { alphaTest: 0.32, sway: 1, range }), Math.round(26000 * d)), range.value);
+    if (OBJECTS) this._addLayer('grass', new Layer(grassGeometry(), toonCoverMaterial('card', range, 0.5), Math.round(26000 * d)), range.value); // the Pixar style: tufts of blades
+    else this._addLayer('grass', new Layer(crossCardGeometry(3), cardMaterial(textures.grassCard, { alphaTest: 0.32, sway: 1, range }), Math.round(26000 * d)), range.value);
     // the flower cards draw from an atlas: tile 0, the whole procedural daisy texture, until the Valley
     // meadow plants arrive (addMeadowCards; meadowcards.js), then a baked plant per instance
     this.tiles = { value: Array.from({ length: MAX_TILES }, () => new THREE.Vector4(0, 0, 1, 1)) };
     this.meadow = null; // { kinds, tiles } once the Valley cards are in
-    this._addLayer('flowers', new Layer(crossCardGeometry(2), cardMaterial(flowerTexture(), { alphaTest: 0.45, sway: 0.8, range, tiles: this.tiles }), Math.round(5000 * d), { tiles: true }), range.value);
+    if (OBJECTS) this._addLayer('flowers', new Layer(flowerGeometry(), toonCoverMaterial('card', range, 0.35, true), Math.round(5000 * d)), range.value);
+    else this._addLayer('flowers', new Layer(crossCardGeometry(2), cardMaterial(flowerTexture(), { alphaTest: 0.45, sway: 0.8, range, tiles: this.tiles }), Math.round(5000 * d), { tiles: true }), range.value);
     const rootRange = { value: Math.min(ROOT_REACH[1], quality.coverRange * ROOT_REACH[0]) };
     this._addLayer('roots0', new Layer(rootGeometry(), rootMaterial(textures.bark, rootRange), 128, { colors: false }), rootRange.value);
   }
@@ -567,7 +601,7 @@ export class GroundCover {
         const m = meshes[name];
         const key = m.material + (spec.plant ? ':plant' : '') + ':' + reach;
         if (!built.has(key)) {
-          const mat = propMaterial(materials[m.material], range, !!spec.plant);
+          const mat = materials[m.material].toon ? toonCoverMaterial(spec.plant ? 'plant' : 'solid', range, 0.5) : propMaterial(materials[m.material], range, !!spec.plant);
           mat.color.setScalar(ALBEDO_LIFT[m.material] || 1);
           built.set(key, mat);
         }
