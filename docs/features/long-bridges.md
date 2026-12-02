@@ -152,3 +152,7 @@ See `docs/measurements.md` ("Long bridges").
 ## Summary moved from CLAUDE.md (2026-12-01, verbatim)
 
 A broad river every 24 slots from slot 36 (z 18720, 31200, ...), crossed on a railed timber trestle, 199 to 240 m of trail of plank thumps.
+
+## CLAUDE.md's rule line before 2026-12-02 (kept verbatim; tightened there to make room)
+
+Must not break: a river place with a wide `flat` (everything keeps clear by reading it), its reach inside the slot; the deck never steps, `onDeck` end to end; friends single file and nobody passes on it (side by side, `separate` pushed one off); an earlier river would move a short steep drop; solid rails: one geometry (`railCollide`) for mesh, boards and bodies, deck proper only.

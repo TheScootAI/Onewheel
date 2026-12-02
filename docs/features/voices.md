@@ -16,7 +16,9 @@ How each batch was recorded, cut and checked (voices, takes, flows, transcriptio
   `michelle trooper gent rootbeer bolt ranger pixie howlau mannequin` (28 lines each, Rootbeer 30 with his
   catch phrase and rut song; since 2026-12-02 every one of them also has conversation lines, event `convo`:
   Michelle 21, Trooper 20, Gent 43, Rootbeer 33, Bolt 20, Ranger 19, Pixie 25, HowLau 30, Mannequin 21: see
-  Conversations and "More conversations, by cast" below), the strangers `parkranger` (6) and `karen` (7), and the trail traffic `hikerf` `hikerm`
+  Conversations and "More conversations, by cast" below; and since the pile-ups, nine pile-up lines each, events
+  `pileHit` / `pileHurt` / `pileLook`: `pileups.md`; and six Bart Miller lines each, events `bartFall` / `bartSelf` /
+  `bartPush`: "Bart Miller lines" below), the strangers `parkranger` (6) and `karen` (7), and the trail traffic `hikerf` `hikerm`
   (17 entries each), `biker` (10), `kidgirl` `kidboy` (15) and `wheeler` (10). A character without an
   entry is silent (`useVoices` skips it, `Chatter._can` returns false). The Trooper and the Mannequin
   swapped voices on request ("I feel the mannequin voice and the trooper voices are reversed"): `TAKES`
@@ -149,7 +151,7 @@ and being shown the trails. Each can be said anywhere on a ride: none refers to 
 - **The player's character speaks its turns.** This is a deliberate exception to "the player's own character
   only makes noises", like the catch phrase and the rut song: the owner asked for conversations between these
   three, and the player is one of them.
-- **Switches**: `?convo=0` no conversations; `?convo=N` (1 to 53) plays conversation N about 5 s into the
+- **Switches**: `?convo=0` no conversations; `?convo=N` (1 to 56) plays conversation N about 5 s into the
   ride (`CONVO.soon`; it only waits for whoever is talking, and still needs its riders and their
   sprites), then the usual cycle. `__tf.chatter.setConvo('3')` does the same in the console.
 - **Tests**: `tests/chatter.test.mjs` (the table; order of turns and the gap; the three in any seat and nobody
@@ -263,7 +265,7 @@ knee, coffee and hat; Pixie's questions and Sparkle; HowLau's trail mix.
   in its cast is on this ride**, as the player or a friend, in any seat, and each of its turns is in the bank (that
   speaker's sprite has decoded and holds the line with the same words: `Chatter._convoHave`). So:
   - the trio's ten need Rootbeer, HowLau and Gent, as before; that ride (the default) now also has the three
-    two-person ones between them: 13;
+    two-person ones between them and the Bart Miller one (54): 14;
   - any other three riders have the three between each two of them, and a fourth if those three have a three-way
     one (seven threesomes do: each of Michelle, the Mannequin and Ranger with HowLau and Gent, the default friends;
     Trooper, Bolt and Pixie; Michelle, Pixie and the Mannequin; Rootbeer, Ranger and Trooper; Rootbeer, Bolt and
@@ -287,7 +289,7 @@ knee, coffee and hat; Pixie's questions and Sparkle; HowLau's trail mix.
   chosen over repeating it every four minutes. A ride of three other riders goes round its 3 or 4 in about a quarter
   of an hour and then hears them again; if that is too repetitive the cure is more conversations per pair (about 80 credits,
   18 kB of sprite and 0.5 MB of decoded sound a line: see the memory note in `docs/voices.md`), not a new rule.
-- **Numbering**: `?convo=N`, N from 1 to 53. Numbers 1 to 10 are the trial's and never move; new conversations go at
+- **Numbering**: `?convo=N`, N from 1 to 56. Numbers 1 to 10 are the trial's and never move; new conversations go at
   the END of `CONVOS` (a speaker's recorded line i is their i-th turn through the table, so inserting or deleting
   one would shift every later line of its speakers: `tests/chatter.test.mjs` pins the first ten and number 11).
   `?convo=N` plays N about 5 s in if its cast is on the ride (it waits for their sprites to decode, and for them to
@@ -372,3 +374,83 @@ knee, coffee and hat; Pixie's questions and Sparkle; HowLau's trail mix.
 ### The conversations' rules, as CLAUDE.md had them (moved 2026-12-02, verbatim)
 
 Conversations (`CONVOS` in `chatter.js`, 53; `?convo=0` off, `?convo=N` tries one): one plays only when every speaker in its cast is on the ride (any seats; others ride on), rare (a minute in, then every 3 to 5), turn by turn; anything above the chat cuts one off; none twice running; the player's character speaks its turns (an exception to noises only); new ones go at the END of the table, in character (the doc's Cast; nothing invented about Rootbeer or HowLau); lines are appended to the sprites (`voice_add.mjs append`), never rebuilt.
+
+## Bart Miller lines (2026-12-02)
+
+The owner: "Do we have any dialog in the game about the most famous onewheeler and his nosedive, Bart Miller? Bart
+Miller is widely known in the Onewheel community for a high-speed nosedive crash captured on camera while riding
+alongside a vehicle." and "Oh that would be good to work it into when people take a nose dive. Be good to add a
+couple of conversations between the riders about it too." (the conversations: "More conversations, by cast", 54 to 56).
+
+- **What**: `BART_LINES` in `src/chatter.js`, two lines for each of three events for each of the nine riders (54
+  lines), recorded and appended to the sprites (`docs/voices.md`, "Bart Miller lines"). They are said IN PLACE of an
+  ordinary line, never on top of one:
+  - `bartFall` instead of `otherFall`: a friend about someone else's nosedive (the player's or the other friend's);
+  - `bartSelf` instead of `selfFall`: a friend about their own nosedive, said while still down (`_can` allows it, as
+    `selfFall`);
+  - `bartPush` instead of `pushback`: the warning deep in pushback, which uses up the pushback the same way (once a
+    ride, again after a fall).
+- **Only a nosedive** (crash cause `'nosedive'`: the player's at the nosedive speed, and the friends' planned falls,
+  half of which are nosedives). A rock, a rut, a sideways landing, water or a pile-up keeps its own comments.
+- **Sparse** (`BART`): a nosedive reaction is a Bart one with chance `BART.p` 0.25, the pushback warning `BART.pPush`
+  0.35 (it happens at most once or twice a ride); never two chances running (a chance after one that was taken is
+  not), and none within `BART.cool` 120 s of the last Bart line said. Measured over 240 nosedives each
+  `BART.cool` apart: 54 Bart lines (0.23). Drawn from its own random stream (`brng`), so every other sequence of lines is as it was
+  (`tests/bart.test.mjs` holds that). A rider without the lines (an old `voices.json`) says the ordinary line (`alt`).
+- **Trying them**: `?bart=1` makes every chance a Bart one (every nosedive reaction and the pushback warning), `?bart=0`
+  none. To hear one: `?bart=1`, ride past the nosedive speed (30 mph, 32 downhill) until the nose goes down, or wait
+  for a friend's planned fall; in the console `__tf.say(0, 'bartFall', 0)` says friend 0's first line at once.
+- **The content rules** (he is a real person and the crash was a real injury): affectionate community-meme humour
+  only, nodding to the famous video, eyes on the trail, "pulling a Bart Miller"; nothing about his injuries, no
+  drinking or alcohol, no invented facts or quotes about him, nothing insulting. No vehicle is named in the lines (the
+  owner's words are "riding alongside a vehicle"; nothing more is claimed). `tests/bart.test.mjs` checks the text
+  for the obvious slips. New lines go at the END of a list and are appended to the sprite.
+- **The lines** (bartFall, bartFall / bartSelf, bartSelf / bartPush, bartPush):
+  - Michelle: Whoa! Full Bart Miller! You good? / That's a Bart Miller! I'm counting it! / Ow! Okay, I pulled a Bart
+    Miller. / Nobody film that! Bart Miller moment! / Easy! No Bart Miller moves today! / Feel that pushback? Don't
+    pull a Bart Miller!
+  - Trooper: Nosedive. Classic Bart Miller. Are you functional? / Bart Miller maneuver detected. Status? / Bart Miller
+    maneuver. Executed. Unintentionally. / I pulled a Bart Miller. Do not upload. / Warning. Bart Miller territory.
+    Ease off. / Pushback. Eyes on the trail. No Bart Miller.
+  - Gent: Good heavens! A full Bart Miller! / I say, that was rather Bart Miller of you! / Oh dear. I appear to have
+    done a Bart Miller. / Do tell me nobody filmed that. / Steady on! No Bart Miller business, old bean! / Mind the
+    pushback! Eyes on the trail, dear boy!
+  - Rootbeer: Whoa! Pulled a Bart Miller, buddy! / Ha! Full Bart Miller! You okay? / Oof! Little Bart Miller action
+    there. / Okay. Nobody saw that Bart Miller, right? / Eyes on the trail, buddy! No Bart Miller moves! / Easy, buddy.
+    Don't pull a Bart Miller.
+  - Bolt: Nosedive! Bart Miller level one hundred percent! / Whoa! Classic Bart Miller! Are you okay? / Bart Miller
+    mode activated! Accidentally! / Ow! Deleting that video from memory! / Pushback! Bart Miller risk ninety percent! /
+    Ease off, friend! No Bart Miller moves!
+  - Ranger: Whoa there. That's a Bart Miller, partner. / Pulled a Bart Miller. You alright? / Well. Pulled a Bart
+    Miller myself. / Ain't nobody filming that, I hope. / Easy, partner. That's Bart Miller speed. / Eyes on the
+    trail. No Bart Miller moves out here.
+  - Pixie: Oh no! A Bart Miller! Are you okay?! / Whoa! Just like the Bart Miller video! / Eep! I did a Bart Miller! /
+    Ow! Please don't put that on video! / Eek! No Bart Miller moves, speedy! / Pushback! Eyes on the trail, speedy!
+  - HowLau: Ha! Full Bart Miller, my man! / Whoa! That's a Bart Miller! You good? / Okay. Little Bart Miller there. /
+    Ow! Nobody post that one, my man. / Easy, my man. No Bart Miller moves. / Pushback! Eyes on the trail, buddy.
+  - Mannequin: Dude! Full Bart Miller! / Whoa! Total Bart Miller, bro! You okay? / Dude. I just pulled a Bart Miller.
+    / Bro, tell me nobody filmed that. / Dude! Ease off! No Bart Miller moves! / Pushback, bro! Bart Miller zone!
+
+## Conversations 54 to 56: Bart Miller (2026-12-02)
+
+The owner: "Be good to add a couple of conversations between the riders about it too." Three more at the END of
+`CONVOS` (nothing before them moved), each about the famous nosedive, kept to the BART content rules ("Bart Miller
+lines" above): what the video shows (riding alongside a vehicle, on camera, the nose went down) and its lesson (eyes
+on the trail, respect the pushback), nothing about his injuries, nothing invented about him. Rootbeer and HowLau only
+explain what everyone in the community knows; nothing new is said about them.
+
+54. (Gent, Rootbeer, HowLau: the default ride, which now has 14) Gent: I say, who is this Bart Miller everyone
+    mentions? / Rootbeer: The most famous nosedive in onewheel, buddy. / HowLau: Riding alongside a vehicle. On camera.
+    Nose went down. / Gent: Good heavens. And everyone has seen it? / Rootbeer: Everybody, buddy. Lesson one: eyes on
+    the trail. / HowLau: Lesson two: respect the pushback, my man.
+55. (Mannequin, Michelle: their pair's second) Mannequin: Dude, you ever see the Bart Miller video? / Michelle:
+    Everybody has seen the Bart Miller video. / Mannequin: Most famous nosedive ever, bro. / Michelle: Which is why I'm
+    counting your pushbacks today. / Mannequin: Whoa. Eyes on the trail. Got it, dude.
+56. (Pixie, Ranger: their pair's second) Pixie: Ranger, who is Bart Miller? / Ranger: Fella with the most famous
+    nosedive there is, kiddo. / Pixie: Is that why you always say eyes on the trail? / Ranger: That, and respect the
+    pushback. / Pixie: Eyes on the trail! Respect the pushback! Got it!
+
+`tools/voices.mjs` puts them after each speaker's Bart lines (`convoLines(name, CONVO_FIRST)`), which is where they
+sit in the sprites. Gent's closing line ("Noted. No Bart Millers for me, thank you.") was recorded but cut: seven
+turns ran 25.5 s, over the table's six turns and 25 s (`tests/chatter.test.mjs`). `?convo=54` (with Rootbeer, HowLau and Gent on the ride), `?convo=55` (the Mannequin and Michelle),
+`?convo=56` (Pixie and Ranger) play them about 5 s in.

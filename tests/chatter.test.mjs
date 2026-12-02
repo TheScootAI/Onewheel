@@ -1187,22 +1187,39 @@ test('?convo=0 turns conversations off, ?convo=3 plays the third about 5 s into 
 
 test('the conversations are recorded: every turn is in voices.json, word for word, after every older line of its speaker', async () => {
   const voices = JSON.parse(readFileSync(new URL('../public/assets/voices/voices.json', import.meta.url), 'utf8'));
-  const { SCRIPTS } = await import('../tools/voices.mjs');
+  const { SCRIPTS, CONVO_FIRST } = await import('../tools/voices.mjs');
   for (const c of NINE) {
     const want = convoLines(c);
     const list = voices[c].lines.convo;
     assert.equal(list.length, want.length, `${c}: ${want.length} lines`);
-    const older = Object.entries(voices[c].lines).filter(([e]) => e !== 'convo').flatMap(([, l]) => l);
+    // (the lines recorded before the first conversations: anything recorded later, pile-up lines, comes after them)
+    const firstConvo = SCRIPTS[c].events.indexOf('convo');
+    const before = new Set(SCRIPTS[c].events.slice(0, firstConvo));
+    const older = Object.entries(voices[c].lines).filter(([e]) => before.has(e)).flatMap(([, l]) => l);
     const end = Math.max(...older.map((l) => l.t + l.d));
     list.forEach((l, i) => {
       assert.equal(l.text, want[i], `${c} line ${i}`);
       assert.ok(l.d > 0.6 && l.d < 4.5, `${c} line ${i}: ${l.d} s`);
       assert.ok(l.t >= (i ? list[i - 1].t + list[i - 1].d + 0.1 : end), `${c} line ${i} at ${l.t}`);
     });
-    // the script the take was read from ends with them (tools/voices.mjs takes them from CONVOS)
-    assert.deepEqual(SCRIPTS[c].lines.slice(-want.length), want);
-    assert.deepEqual(SCRIPTS[c].events.slice(-want.length), want.map(() => 'convo'));
+    // the script the takes were read from (tools/voices.mjs takes them from CONVOS) has them in order, the first
+    // CONVO_FIRST conversations' as one block after the older lines; and the script is the sprite's order: from that
+    // block on, its k-th line of an event is voices.json's k-th of that event, word for word, each later than the last
+    assert.deepEqual(SCRIPTS[c].lines.filter((_, i) => SCRIPTS[c].events[i] === 'convo'), want);
+    const first = convoLines(c, 0, CONVO_FIRST);
+    assert.deepEqual(SCRIPTS[c].lines.slice(firstConvo, firstConvo + first.length), first);
     assert.equal(SCRIPTS[c].events.length, SCRIPTS[c].lines.length);
+    const seen = {};
+    let t = -1;
+    SCRIPTS[c].events.forEach((e, i) => {
+      const k = (seen[e] = (seen[e] ?? -1) + 1);
+      if (i < firstConvo) return;
+      const l = voices[c].lines[e]?.[k];
+      assert.ok(l, `${c}: script line ${i} (${e} ${k}) is in voices.json`);
+      assert.equal(l.text, SCRIPTS[c].lines[i], `${c} line ${i}`);
+      assert.ok(l.t > t, `${c} line ${i} at ${l.t}: after the one before`);
+      t = l.t;
+    });
   }
   for (const [id, v] of Object.entries(voices)) if (!NINE.includes(id)) assert.ok(!v.lines.convo, `${id} has no conversation lines`);
   // and with the real lines as the bank, every conversation plays whole for its cast, by its number

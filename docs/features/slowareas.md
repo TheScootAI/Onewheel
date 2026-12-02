@@ -373,3 +373,7 @@ Then: "make the rock boulder sections twice as long, they are great".
 ## Summary moved from CLAUDE.md (2026-12-01, verbatim)
 
 Gardens (a 1.1 m corridor, boulders 3 to 15 m out), splits (two 0.8 m paths round an island, 150 m+, beams on the right path, a boulder on each), fords (stepping slabs).
+
+## CLAUDE.md's rule line before 2026-12-02 (kept verbatim; tightened there to make room)
+
+Must not break: nothing drags; over `SLOW_CRASH` (14 mph) in a ford only is a fall ('rock'), never for friends; boulders are solid, flank ones 1.5 m apart (no wall); slabs overlap bank to bank; pickers read records only; `out.d` true offset, `out.t` tread distance; bodies on the trail go through `trailLane`; pick +1 (the left, tested by riding) is everyone's default and plain, beams on `SKILLS_PICK`; no friend on a beam.

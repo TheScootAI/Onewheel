@@ -41,6 +41,9 @@ To measure: hide the feature's group, draw the same frame again, compare `render
 | `node tools/cullcheck.cjs [preset] [z]` | With the dev server running: nothing on screen is missing from the culled instance buffers, and none is full |
 | `node tools/gpucost.cjs [--q high] [--time day\|sunset\|both] [--views 120,496,1040,1558] [--size 844x390] [--extra touch=1] [--shadowby] [--json F]` | GPU cost proxies per view: draw calls and triangles (colour / shadow / post), forest counts, fragments written and coverage per kind of surface (stencil), near and far of the shadow fade, post buffers; `--shadowby` the shadow-pass triangles by top-level object. Starts its own Vite. `docs/features/graphics-pass.md` |
 | `node tools/cpuframe.cjs [--q] [--z] [--seconds] [--extra touch=1] [--base URL]` | JavaScript time per frame of each of `present()`'s updates and the simulation (mean, p95, worst) |
+| `node tools/shotset.cjs '<views json>' --out DIR` | Many screenshots with one Vite + browser of its own (`playtest`) |
+| `node tools/where.mjs <kind>` | Count, spacing and first positions of a trail feature (`steep`, `pump`, `flow`, `landmark`, `berm`, `skill`, any `trail*` export) |
+| `node tools/ship.mjs` / `--mark-published` / `--push` | Test, build and print the Artifact `files` map of what changed (`publish`) |
 | `node tools/imgdiff.mjs <dirA> <dirB> [names] [--out DIR]` | Two screenshot sets of the same views: mean difference, share of pixels changed, luminance; difference pictures |
 
 ## Sidewinder

@@ -160,3 +160,7 @@ speed; `land.js` `trailBerms` / `bermStrength` / `trailPumps` / `pumpCircuitAt` 
 - **Check every zone, not the first** (`trailPumps(0, 31200)`); tests of a wall must pick bends whose tread has no kicker, drop or rollers (`smoothTread`). Lessons from building it (history): `docs/lessons.md`, "Berms, pump tracks and circuits".
 - Not checked on a phone: how the bank and the pump feel, frame rate. Not built: a start gate
   or bench at the circuit, berms on hairpins, a control for pumping (it is automatic).
+
+## CLAUDE.md's rule line before 2026-12-02 (kept verbatim; tightened there to make room)
+
+Must not break: berm tables are built on a fixed grid from place records only (never call `bridgeOf` or anything that samples the ground while building); a wall grows over 9 m at least and no faster than `BERM_RATE` (`docs/lessons.md`) or it is a kicker; an S's two walls end where the trail really bends the other way (both stand in the crossover: `bermSide`); no berms on a mountain's hairpins; check every zone (`trailPumps(0, 31200)`).

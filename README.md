@@ -340,7 +340,9 @@ than about 7 mph and you go down too; it works every way round, friends into you
 other, so a fall right in front of a fast pack can stack everybody up. A friend's own tumbles wait until you are
 at least 2.5 s back, so you always have time to see them. Friends who see you down ride round you
 slowly; one who was too close, or not looking, may not (`?pileup=off` turns it off). It costs health like a fall
-(a little less). Leave them behind at a boulder garden, a steep drop, a grand hill or
+(a little less). **Bart Miller**: now and then a nosedive, or the pushback warning, gets a friendly nod to the most
+famous nosedive in onewheeling instead of the usual comment ("Full Bart Miller!", "Eyes on the trail, buddy! No Bart
+Miller moves!"); `?bart=1` makes it every time, `?bart=0` never. Leave them behind at a boulder garden, a steep drop, a grand hill or
 ruts (they take those slower than you may) and they chase you down after it and lead again; down a
 trail split they keep up at up to 20 mph, single file on the plain path.
 
@@ -359,7 +361,7 @@ what you hear. Rootbeer has a catch phrase: "I am Rootbeer... Rootbeer Float. Ge
 a few seconds after you get going and every six to ten minutes; as a friend when he first catches up). As your rider he also sings a made-up song about the rut
 once in each rut section.
 
-Every few minutes the riders have a short conversation, your own rider included. There are 53: ten between Rootbeer, HowLau and Gent (the default ride: Rootbeer and HowLau are brothers-in-law, Rootbeer married HowLau's sister, and Gent is over from England, being shown the trails), one between every two of the nine riders and a few more three-way ones. A conversation plays when everyone who speaks in it is on the ride, so who you hear depends on who you bring: with one friend there is one, with two friends three or four (thirteen on the default ride); anyone else along just rides on. A fall cuts them off. `?convo=0` turns the conversations off; `?convo=3` plays the third one a few seconds into the ride if its riders are there (1 to 53; who is who: `docs/features/voices.md`, "Cast").
+Every few minutes the riders have a short conversation, your own rider included. There are 56: ten between Rootbeer, HowLau and Gent (the default ride: Rootbeer and HowLau are brothers-in-law, Rootbeer married HowLau's sister, and Gent is over from England, being shown the trails), one between every two of the nine riders, a few more three-way ones, and three about Bart Miller's famous nosedive. A conversation plays when everyone who speaks in it is on the ride, so who you hear depends on who you bring: with one friend there is one, with two friends three or four (fourteen on the default ride); anyone else along just rides on. A fall cuts them off. `?convo=0` turns the conversations off; `?convo=3` plays the third one a few seconds into the ride if its riders are there (1 to 56; who is who: `docs/features/voices.md`, "Cast").
 
 ## How it works
 

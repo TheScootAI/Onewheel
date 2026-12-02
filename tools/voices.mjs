@@ -23,7 +23,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { LINES, passerScript, SHOUTS } from '../src/world/passersby.js';
-import { CONVO_SPEAKERS, convoLines, PILEUP_LINES, pileupLines } from '../src/chatter.js';
+import { CONVO_SPEAKERS, convoLines, PILEUP_LINES, pileupLines, BART_LINES, bartLines } from '../src/chatter.js';
 
 /** Event of each line, in script order (chatter.js picks among an event's lines). */
 export const EVENTS = [
@@ -166,24 +166,43 @@ for (const [name, song] of Object.entries(SONGS)) {
 }
 // Conversations (2026-12-02; the owner: "Record some conversations between the riders.  Do a trial with just
 // Rootbeer, Howlau and Gent."; then "Can you make a bunch more between the different characters."): each rider's
-// turns through CONVOS in src/chatter.js, in order, after everything else in their script (event 'convo', item i
-// being their i-th turn), so the words are written once, there. The trial was one more eleven_v4 take each for the
-// three (rootbeer.5, howlau.3, gent.3), the second batch one take for each of the nine (michelle.3, mannequin.4 =
-// the Trooper, gent.4, rootbeer.6, bolt.3, ranger.3, pixie.3, howlau.4, trooper.3 = the Mannequin). The sprites were
-// NOT rebuilt from the takes: the lines were appended to the mp3 (node tools/voice_add.mjs append: docs/voices.md).
-for (const name of CONVO_SPEAKERS) {
-  const more = convoLines(name);
-  SCRIPTS[name].events = [...(SCRIPTS[name].events ?? EVENTS), ...more.map(() => 'convo')];
-  SCRIPTS[name].lines.push(...more);
+// turns through CONVOS in src/chatter.js, in order (event 'convo', item i being their i-th turn), so the words are
+// written once, there. The trial was one more eleven_v4 take each for the three (rootbeer.5, howlau.3, gent.3), the
+// second batch one take for each of the nine (michelle.3, mannequin.4 = the Trooper, gent.4, rootbeer.6, bolt.3,
+// ranger.3, pixie.3, howlau.4, trooper.3 = the Mannequin). The sprites were NOT rebuilt from the takes: the lines were
+// appended to the mp3 (node tools/voice_add.mjs append: docs/voices.md). THE SCRIPT IS THE SPRITE'S ORDER: what was
+// recorded later comes later here, so conversations 1 to CONVO_FIRST come before the pile-up lines, and any written
+// after those are recorded later still (below them).
+export const CONVO_FIRST = 53; // conversations recorded before the pile-up lines
+const convoEvents = (name, lines) => {
+  SCRIPTS[name].events = [...(SCRIPTS[name].events ?? EVENTS), ...lines.map(() => 'convo')];
+  SCRIPTS[name].lines.push(...lines);
+};
+for (const name of CONVO_SPEAKERS) convoEvents(name, convoLines(name, 0, CONVO_FIRST));
+// Pile-ups (2026-12-02; the owner: "Should have dialogs for it as well"): PILEUP_LINES in src/chatter.js, per character
+// [event, text] in recording order (pileHit x3, pileHurt x3, pileLook x3), after the conversations above. Recorded as one
+// more eleven_v4 take per character (michelle.4, mannequin.5 = the Trooper, gent.5, rootbeer.7, bolt.4, ranger.4,
+// pixie.4, howlau.5, trooper.4 = the Mannequin) and appended to the sprites (docs/voices.md).
+for (const c of Object.keys(PILEUP_LINES)) {
+  const more = pileupLines(c);
+  SCRIPTS[c].events = [...(SCRIPTS[c].events ?? EVENTS), ...more.map(([e]) => e)];
+  SCRIPTS[c].lines.push(...more.map(([, text]) => text));
 }
-// Written, NOT recorded yet: lines waiting for a take (2026-12-02, pile-ups: the owner, "Should have dialogs for it as
-// well"). PILEUP_LINES in src/chatter.js, per character [event, text] in recording order (pileHit x3, pileHurt x3,
-// pileLook x3). They are not in SCRIPTS yet, so a rebuild still matches the takes there are and the conversation lines are
-// still each script's tail. The job that records them: one more eleven_v4 take per character, then move them in here,
-// after the conversations (`SCRIPTS[c].events.push(...e)`, `SCRIPTS[c].lines.push(...text)`), append them to the sprite
-// (node tools/voice_add.mjs append <id> --from <first index> --take K) and let tests/chatter.test.mjs's conversation test
-// take the pile-up lines as the new tail. Until then chatter.js says none of them (no line in the bank, no subtitle).
-export const PENDING = Object.fromEntries(Object.keys(PILEUP_LINES).map((c) => [c, pileupLines(c)]));
+// Bart Miller (2026-12-02; the owner: "Oh that would be good to work it into when people take a nose dive"): BART_LINES
+// in src/chatter.js, per character [event, text] (bartFall x2, bartSelf x2, bartPush x2), after the pile-up lines. One
+// more eleven_v4 take per character (michelle.5, mannequin.6 = the Trooper, gent.6, rootbeer.8, bolt.5, ranger.5,
+// pixie.5, howlau.6, trooper.5 = the Mannequin), appended to the sprites (docs/voices.md).
+for (const c of Object.keys(BART_LINES)) {
+  const more = bartLines(c);
+  SCRIPTS[c].events = [...(SCRIPTS[c].events ?? EVENTS), ...more.map(([e]) => e)];
+  SCRIPTS[c].lines.push(...more.map(([, text]) => text));
+}
+// Conversations from CONVO_FIRST on (54 to 56, 2026-12-02: Bart Miller), recorded after the Bart lines: one more take for
+// each speaker in them (gent.7, rootbeer.9, howlau.7, michelle.6, trooper.6 = the Mannequin, pixie.6, ranger.6).
+for (const name of CONVO_SPEAKERS) {
+  const more = convoLines(name, CONVO_FIRST);
+  if (more.length) convoEvents(name, more);
+}
 SCRIPTS.parkranger = { style: 'stern American park ranger shouting at a rider, firm, not cruel (ElevenLabs "Declan Sage", eleven_v4)', lines: SHOUTS.ranger };
 SCRIPTS.karen = { style: 'shrill indignant entitled hiker, comedic, over the top (ElevenLabs "Jen Frankie - Entitled & Spoiled", eleven_v4)', lines: SHOUTS.karen };
 const PASSER_STYLE = {

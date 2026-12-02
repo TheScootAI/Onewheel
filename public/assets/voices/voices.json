@@ -279,6 +279,103 @@
      "t": 96.344,
      "d": 1.8,
      "text": "So much fun over here!"
+    },
+    {
+     "t": 139.407,
+     "d": 2.91,
+     "text": "Everybody has seen the Bart Miller video."
+    },
+    {
+     "t": 142.517,
+     "d": 3.07,
+     "text": "Which is why I'm counting your pushbacks today."
+    }
+   ],
+   "pileHit": [
+    {
+     "t": 98.577,
+     "d": 2.37,
+     "text": "Sorry! Sorry! Couldn't stop!"
+    },
+    {
+     "t": 101.147,
+     "d": 2.52,
+     "text": "Incoming! Oh no, sorry!"
+    },
+    {
+     "t": 103.867,
+     "d": 2.48,
+     "text": "Oops! That's one for the count!"
+    }
+   ],
+   "pileHurt": [
+    {
+     "t": 106.547,
+     "d": 2.32,
+     "text": "Hey! I was already down!"
+    },
+    {
+     "t": 109.067,
+     "d": 2.1,
+     "text": "Ow! Watch where you float!"
+    },
+    {
+     "t": 111.367,
+     "d": 2.81,
+     "text": "Seriously? I'm lying right here!"
+    }
+   ],
+   "pileLook": [
+    {
+     "t": 114.377,
+     "d": 1.82,
+     "text": "Pile-up! I'm counting that!"
+    },
+    {
+     "t": 116.397,
+     "d": 2.07,
+     "text": "Ha! Rider sandwich!"
+    },
+    {
+     "t": 118.667,
+     "d": 1.94,
+     "text": "Two for one! Everybody okay?"
+    }
+   ],
+   "bartFall": [
+    {
+     "t": 121.042,
+     "d": 2.99,
+     "text": "Whoa! Full Bart Miller! You good?"
+    },
+    {
+     "t": 124.232,
+     "d": 2.75,
+     "text": "That's a Bart Miller! I'm counting it!"
+    }
+   ],
+   "bartSelf": [
+    {
+     "t": 127.182,
+     "d": 3.11,
+     "text": "Ow! Okay, I pulled a Bart Miller."
+    },
+    {
+     "t": 130.492,
+     "d": 3.01,
+     "text": "Nobody film that! Bart Miller moment!"
+    }
+   ],
+   "bartPush": [
+    {
+     "t": 133.702,
+     "d": 2.66,
+     "text": "Easy! No Bart Miller moves today!"
+    },
+    {
+     "t": 136.562,
+     "d": 2.4,
+     "text": "Feel that pushback? Don't pull a Bart Miller!"
     }
    ]
   }
@@ -558,6 +655,93 @@
      "t": 96.852,
      "d": 2.37,
      "text": "I can complain. I choose not to."
+    }
+   ],
+   "pileHit": [
+    {
+     "t": 99.674,
+     "d": 2.42,
+     "text": "Collision. My fault. Apologies."
+    },
+    {
+     "t": 102.294,
+     "d": 2.37,
+     "text": "Obstacle was a friend. Regrettable."
+    },
+    {
+     "t": 104.864,
+     "d": 2.08,
+     "text": "Braking. Too late. Sorry."
+    }
+   ],
+   "pileHurt": [
+    {
+     "t": 107.144,
+     "d": 2.08,
+     "text": "Impact from behind. Noted."
+    },
+    {
+     "t": 109.424,
+     "d": 2.82,
+     "text": "I was already down. Unnecessary."
+    },
+    {
+     "t": 112.444,
+     "d": 2.26,
+     "text": "Second impact. Filing complaint."
+    }
+   ],
+   "pileLook": [
+    {
+     "t": 114.904,
+     "d": 2.41,
+     "text": "Pile-up detected. Two units down."
+    },
+    {
+     "t": 117.514,
+     "d": 2.08,
+     "text": "Rider stack. The odds were high."
+    },
+    {
+     "t": 119.794,
+     "d": 2.52,
+     "text": "Multiple riders down. All functional?"
+    }
+   ],
+   "bartFall": [
+    {
+     "t": 122.74,
+     "d": 3.11,
+     "text": "Nosedive. Classic Bart Miller. Are you functional?"
+    },
+    {
+     "t": 126.05,
+     "d": 2.59,
+     "text": "Bart Miller maneuver detected. Status?"
+    }
+   ],
+   "bartSelf": [
+    {
+     "t": 128.84,
+     "d": 3.12,
+     "text": "Bart Miller maneuver. Executed. Unintentionally."
+    },
+    {
+     "t": 132.16,
+     "d": 2.64,
+     "text": "I pulled a Bart Miller. Do not upload."
+    }
+   ],
+   "bartPush": [
+    {
+     "t": 135,
+     "d": 2.85,
+     "text": "Warning. Bart Miller territory. Ease off."
+    },
+    {
+     "t": 138.05,
+     "d": 2.93,
+     "text": "Pushback. Eyes on the trail. No Bart Miller."
     }
    ]
   }
@@ -952,6 +1136,103 @@
      "t": 176.403,
      "d": 2.13,
      "text": "I do not care for that plan."
+    },
+    {
+     "t": 223.024,
+     "d": 3.8,
+     "text": "I say, who is this Bart Miller everyone mentions?"
+    },
+    {
+     "t": 227.024,
+     "d": 2.84,
+     "text": "Good heavens. And everyone has seen it?"
+    }
+   ],
+   "pileHit": [
+    {
+     "t": 178.982,
+     "d": 2.83,
+     "text": "Terribly sorry! Couldn't stop, old chap!"
+    },
+    {
+     "t": 182.012,
+     "d": 2.2,
+     "text": "I say! Do forgive me!"
+    },
+    {
+     "t": 184.412,
+     "d": 2.75,
+     "text": "Oh dear. I appear to have landed on you."
+    }
+   ],
+   "pileHurt": [
+    {
+     "t": 187.362,
+     "d": 2.69,
+     "text": "I say! I was already down here!"
+    },
+    {
+     "t": 190.252,
+     "d": 1.91,
+     "text": "Good heavens, must you?"
+    },
+    {
+     "t": 192.362,
+     "d": 2.52,
+     "text": "Do mind the gentleman on the ground!"
+    }
+   ],
+   "pileLook": [
+    {
+     "t": 195.082,
+     "d": 2.21,
+     "text": "Good heavens, a pile-up!"
+    },
+    {
+     "t": 197.492,
+     "d": 3.22,
+     "text": "I say! A proper heap of riders!"
+    },
+    {
+     "t": 200.912,
+     "d": 2.42,
+     "text": "Is everybody quite all right down there?"
+    }
+   ],
+   "bartFall": [
+    {
+     "t": 203.772,
+     "d": 3.05,
+     "text": "Good heavens! A full Bart Miller!"
+    },
+    {
+     "t": 207.022,
+     "d": 3.33,
+     "text": "I say, that was rather Bart Miller of you!"
+    }
+   ],
+   "bartSelf": [
+    {
+     "t": 210.552,
+     "d": 3.05,
+     "text": "Oh dear. I appear to have done a Bart Miller."
+    },
+    {
+     "t": 213.802,
+     "d": 2.09,
+     "text": "Do tell me nobody filmed that."
+    }
+   ],
+   "bartPush": [
+    {
+     "t": 216.092,
+     "d": 3.22,
+     "text": "Steady on! No Bart Miller business, old bean!"
+    },
+    {
+     "t": 219.512,
+     "d": 3.08,
+     "text": "Mind the pushback! Eyes on the trail, dear boy!"
     }
    ]
   }
@@ -1310,6 +1591,103 @@
      "t": 136.271,
      "d": 1.45,
      "text": "Living the dream, buddy."
+    },
+    {
+     "t": 179.139,
+     "d": 3.09,
+     "text": "The most famous nosedive in onewheel, buddy."
+    },
+    {
+     "t": 182.429,
+     "d": 4.41,
+     "text": "Everybody, buddy. Lesson one: eyes on the trail."
+    }
+   ],
+   "pileHit": [
+    {
+     "t": 138.153,
+     "d": 2.61,
+     "text": "Whoa, sorry buddy! Couldn't stop!"
+    },
+    {
+     "t": 140.963,
+     "d": 2.07,
+     "text": "My bad, buddy! You okay?"
+    },
+    {
+     "t": 143.233,
+     "d": 3.1,
+     "text": "Ha! Controlled dismount. Right on you."
+    }
+   ],
+   "pileHurt": [
+    {
+     "t": 146.533,
+     "d": 2.31,
+     "text": "Oof! Thanks for dropping in, buddy."
+    },
+    {
+     "t": 149.043,
+     "d": 2.35,
+     "text": "Hey! I was already down, buddy!"
+    },
+    {
+     "t": 151.593,
+     "d": 2.67,
+     "text": "Ugh! Ow! Little help here, buddy?"
+    }
+   ],
+   "pileLook": [
+    {
+     "t": 154.463,
+     "d": 2.17,
+     "text": "Ha! Pile-up! You guys okay?"
+    },
+    {
+     "t": 156.833,
+     "d": 2.12,
+     "text": "Whoa! Everybody okay down there?"
+    },
+    {
+     "t": 159.153,
+     "d": 2.09,
+     "text": "Ha! Look at that pile, buddy!"
+    }
+   ],
+   "bartFall": [
+    {
+     "t": 161.689,
+     "d": 2.59,
+     "text": "Whoa! Pulled a Bart Miller, buddy!"
+    },
+    {
+     "t": 164.479,
+     "d": 2.65,
+     "text": "Ha! Full Bart Miller! You okay?"
+    }
+   ],
+   "bartSelf": [
+    {
+     "t": 167.329,
+     "d": 2.8,
+     "text": "Oof! Little Bart Miller action there."
+    },
+    {
+     "t": 170.329,
+     "d": 2.7,
+     "text": "Okay. Nobody saw that Bart Miller, right?"
+    }
+   ],
+   "bartPush": [
+    {
+     "t": 173.229,
+     "d": 2.97,
+     "text": "Eyes on the trail, buddy! No Bart Miller moves!"
+    },
+    {
+     "t": 176.399,
+     "d": 2.31,
+     "text": "Easy, buddy. Don't pull a Bart Miller."
     }
    ]
   }
@@ -1590,6 +1968,93 @@
      "d": 2.08,
      "text": "Fun levels confirmed! Carry on!"
     }
+   ],
+   "pileHit": [
+    {
+     "t": 105.735,
+     "d": 3.16,
+     "text": "Collision! Sorry, friend! So sorry!"
+    },
+    {
+     "t": 109.095,
+     "d": 2.35,
+     "text": "Brakes at zero percent! Sorry!"
+    },
+    {
+     "t": 111.645,
+     "d": 2.22,
+     "text": "Oops! I landed on a friend!"
+    }
+   ],
+   "pileHurt": [
+    {
+     "t": 114.065,
+     "d": 2.27,
+     "text": "Ow! Double impact detected!"
+    },
+    {
+     "t": 116.535,
+     "d": 2.46,
+     "text": "Hey! I was already down, friend!"
+    },
+    {
+     "t": 119.195,
+     "d": 2.87,
+     "text": "Impact! Friendship still at one hundred percent!"
+    }
+   ],
+   "pileLook": [
+    {
+     "t": 122.265,
+     "d": 2.9,
+     "text": "Pile-up! Two riders! New record!"
+    },
+    {
+     "t": 125.365,
+     "d": 2.37,
+     "text": "Whoa! Rider stack detected!"
+    },
+    {
+     "t": 127.935,
+     "d": 1.81,
+     "text": "Is everyone okay? Scanning!"
+    }
+   ],
+   "bartFall": [
+    {
+     "t": 130.185,
+     "d": 3.64,
+     "text": "Nosedive! Bart Miller level one hundred percent!"
+    },
+    {
+     "t": 134.025,
+     "d": 3.07,
+     "text": "Whoa! Classic Bart Miller! Are you okay?"
+    }
+   ],
+   "bartSelf": [
+    {
+     "t": 137.295,
+     "d": 3,
+     "text": "Bart Miller mode activated! Accidentally!"
+    },
+    {
+     "t": 140.495,
+     "d": 2.72,
+     "text": "Ow! Deleting that video from memory!"
+    }
+   ],
+   "bartPush": [
+    {
+     "t": 143.415,
+     "d": 2.71,
+     "text": "Pushback! Bart Miller risk ninety percent!"
+    },
+    {
+     "t": 146.325,
+     "d": 2.71,
+     "text": "Ease off, friend! No Bart Miller moves!"
+    }
    ]
   }
  },
@@ -1863,6 +2328,103 @@
      "t": 95.306,
      "d": 1.68,
      "text": "Cannot complain, partner."
+    },
+    {
+     "t": 134.26,
+     "d": 3.55,
+     "text": "Fella with the most famous nosedive there is, kiddo."
+    },
+    {
+     "t": 138.01,
+     "d": 2.59,
+     "text": "That, and respect the pushback."
+    }
+   ],
+   "pileHit": [
+    {
+     "t": 97.428,
+     "d": 2.46,
+     "text": "Sorry, partner. Couldn't stop in time."
+    },
+    {
+     "t": 100.088,
+     "d": 2.19,
+     "text": "Whoa there! My fault, partner."
+    },
+    {
+     "t": 102.478,
+     "d": 2.02,
+     "text": "Well. I sure found you."
+    }
+   ],
+   "pileHurt": [
+    {
+     "t": 104.698,
+     "d": 2.51,
+     "text": "Easy, partner. I was already down."
+    },
+    {
+     "t": 107.408,
+     "d": 2.3,
+     "text": "Ow. Look where you're riding, partner."
+    },
+    {
+     "t": 109.908,
+     "d": 1.73,
+     "text": "Two of us in the dirt now."
+    }
+   ],
+   "pileLook": [
+    {
+     "t": 111.838,
+     "d": 2,
+     "text": "Riders stacked like cordwood."
+    },
+    {
+     "t": 114.038,
+     "d": 1.76,
+     "text": "Now that's a pile-up."
+    },
+    {
+     "t": 115.998,
+     "d": 1.53,
+     "text": "Everybody alright down there?"
+    }
+   ],
+   "bartFall": [
+    {
+     "t": 117.96,
+     "d": 2.87,
+     "text": "Whoa there. That's a Bart Miller, partner."
+    },
+    {
+     "t": 121.03,
+     "d": 1.94,
+     "text": "Pulled a Bart Miller. You alright?"
+    }
+   ],
+   "bartSelf": [
+    {
+     "t": 123.17,
+     "d": 2.31,
+     "text": "Well. Pulled a Bart Miller myself."
+    },
+    {
+     "t": 125.68,
+     "d": 2.13,
+     "text": "Ain't nobody filming that, I hope."
+    }
+   ],
+   "bartPush": [
+    {
+     "t": 128.01,
+     "d": 2.58,
+     "text": "Easy, partner. That's Bart Miller speed."
+    },
+    {
+     "t": 130.79,
+     "d": 3.04,
+     "text": "Eyes on the trail. No Bart Miller moves out here."
     }
    ]
   }
@@ -2167,6 +2729,108 @@
      "t": 124.467,
      "d": 2.34,
      "text": "I brought cookies shaped like stars!"
+    },
+    {
+     "t": 167.723,
+     "d": 2.66,
+     "text": "Ranger, who is Bart Miller?"
+    },
+    {
+     "t": 170.583,
+     "d": 3.07,
+     "text": "Is that why you always say eyes on the trail?"
+    },
+    {
+     "t": 173.853,
+     "d": 3.42,
+     "text": "Eyes on the trail! Respect the pushback! Got it!"
+    }
+   ],
+   "pileHit": [
+    {
+     "t": 127.233,
+     "d": 2.14,
+     "text": "Eep! Sorry sorry sorry!"
+    },
+    {
+     "t": 129.573,
+     "d": 2.76,
+     "text": "Oopsie! I couldn't stop!"
+    },
+    {
+     "t": 132.533,
+     "d": 1.75,
+     "text": "Whoops! Are you okay?!"
+    }
+   ],
+   "pileHurt": [
+    {
+     "t": 134.483,
+     "d": 3.36,
+     "text": "Ow! Hey, I was already down, silly!"
+    },
+    {
+     "t": 138.043,
+     "d": 1.59,
+     "text": "Eep! Watch out!"
+    },
+    {
+     "t": 139.834,
+     "d": 2.08,
+     "text": "Ow! Not on me!"
+    }
+   ],
+   "pileLook": [
+    {
+     "t": 142.114,
+     "d": 1.92,
+     "text": "Pile-up! Are you okay?!"
+    },
+    {
+     "t": 144.234,
+     "d": 3.1,
+     "text": "Whoa! A rider sandwich!"
+    },
+    {
+     "t": 147.534,
+     "d": 2.14,
+     "text": "Oh no! Everybody okay?!"
+    }
+   ],
+   "bartFall": [
+    {
+     "t": 150.117,
+     "d": 3.37,
+     "text": "Oh no! A Bart Miller! Are you okay?!"
+    },
+    {
+     "t": 153.687,
+     "d": 2.95,
+     "text": "Whoa! Just like the Bart Miller video!"
+    }
+   ],
+   "bartSelf": [
+    {
+     "t": 156.837,
+     "d": 2.43,
+     "text": "Eep! I did a Bart Miller!"
+    },
+    {
+     "t": 159.467,
+     "d": 2.59,
+     "text": "Ow! Please don't put that on video!"
+    }
+   ],
+   "bartPush": [
+    {
+     "t": 162.257,
+     "d": 2.67,
+     "text": "Eek! No Bart Miller moves, speedy!"
+    },
+    {
+     "t": 165.127,
+     "d": 2.15,
+     "text": "Pushback! Eyes on the trail, speedy!"
     }
    ]
   }
@@ -2496,6 +3160,103 @@
      "t": 114.477,
      "d": 2.34,
      "text": "Or just ride faster than your friends."
+    },
+    {
+     "t": 152.207,
+     "d": 3.4,
+     "text": "Riding alongside a vehicle. On camera. Nose went down."
+    },
+    {
+     "t": 155.807,
+     "d": 2.68,
+     "text": "Lesson two: respect the pushback, my man."
+    }
+   ],
+   "pileHit": [
+    {
+     "t": 117.255,
+     "d": 2.23,
+     "text": "My bad, my man! Couldn't stop!"
+    },
+    {
+     "t": 119.685,
+     "d": 1.88,
+     "text": "Whoa, sorry buddy!"
+    },
+    {
+     "t": 121.765,
+     "d": 1.94,
+     "text": "Oops. Didn't see you there, my friend."
+    }
+   ],
+   "pileHurt": [
+    {
+     "t": 123.905,
+     "d": 2.58,
+     "text": "Hey! I was already down, my man!"
+    },
+    {
+     "t": 126.685,
+     "d": 1.74,
+     "text": "Ow! Really, buddy?"
+    },
+    {
+     "t": 128.625,
+     "d": 1.44,
+     "text": "Thanks a lot, my friend."
+    }
+   ],
+   "pileLook": [
+    {
+     "t": 130.265,
+     "d": 1.48,
+     "text": "Ha! Pile-up!"
+    },
+    {
+     "t": 131.945,
+     "d": 1.55,
+     "text": "Whoa! You two okay?"
+    },
+    {
+     "t": 133.695,
+     "d": 1.48,
+     "text": "Nice stack, my man."
+    }
+   ],
+   "bartFall": [
+    {
+     "t": 135.619,
+     "d": 2.79,
+     "text": "Ha! Full Bart Miller, my man!"
+    },
+    {
+     "t": 138.609,
+     "d": 2.68,
+     "text": "Whoa! That's a Bart Miller! You good?"
+    }
+   ],
+   "bartSelf": [
+    {
+     "t": 141.489,
+     "d": 2.08,
+     "text": "Okay. Little Bart Miller there."
+    },
+    {
+     "t": 143.769,
+     "d": 2.93,
+     "text": "Ow! Nobody post that one, my man."
+    }
+   ],
+   "bartPush": [
+    {
+     "t": 146.899,
+     "d": 2.8,
+     "text": "Easy, my man. No Bart Miller moves."
+    },
+    {
+     "t": 149.899,
+     "d": 1.86,
+     "text": "Pushback! Eyes on the trail, buddy."
     }
    ]
   }
@@ -2780,6 +3541,108 @@
      "t": 100.178,
      "d": 2.6,
      "text": "I brought nothing, dudes. Please share."
+    },
+    {
+     "t": 142.646,
+     "d": 2.54,
+     "text": "Dude, you ever see the Bart Miller video?"
+    },
+    {
+     "t": 145.386,
+     "d": 3.09,
+     "text": "Most famous nosedive ever, bro."
+    },
+    {
+     "t": 148.676,
+     "d": 2.72,
+     "text": "Whoa. Eyes on the trail. Got it, dude."
+    }
+   ],
+   "pileHit": [
+    {
+     "t": 103.227,
+     "d": 2.59,
+     "text": "Dude! Sorry! Couldn't stop!"
+    },
+    {
+     "t": 106.017,
+     "d": 1.74,
+     "text": "Bro, my bad!"
+    },
+    {
+     "t": 107.957,
+     "d": 2.48,
+     "text": "Whoa! Incoming! Sorry, dude!"
+    }
+   ],
+   "pileHurt": [
+    {
+     "t": 110.637,
+     "d": 2.3,
+     "text": "Dude! I was already down!"
+    },
+    {
+     "t": 113.137,
+     "d": 1.85,
+     "text": "Bro! Seriously?"
+    },
+    {
+     "t": 115.187,
+     "d": 2.34,
+     "text": "Gnarly. Get off me, dude."
+    }
+   ],
+   "pileLook": [
+    {
+     "t": 117.727,
+     "d": 2.72,
+     "text": "Whoa! Total pile-up, dude!"
+    },
+    {
+     "t": 120.647,
+     "d": 2.01,
+     "text": "Gnarly stack, bro!"
+    },
+    {
+     "t": 122.857,
+     "d": 1.6,
+     "text": "Dude! You guys okay?"
+    }
+   ],
+   "bartFall": [
+    {
+     "t": 124.909,
+     "d": 2.38,
+     "text": "Dude! Full Bart Miller!"
+    },
+    {
+     "t": 127.489,
+     "d": 3.5,
+     "text": "Whoa! Total Bart Miller, bro! You okay?"
+    }
+   ],
+   "bartSelf": [
+    {
+     "t": 131.189,
+     "d": 2.49,
+     "text": "Dude. I just pulled a Bart Miller."
+    },
+    {
+     "t": 133.879,
+     "d": 2.46,
+     "text": "Bro, tell me nobody filmed that."
+    }
+   ],
+   "bartPush": [
+    {
+     "t": 136.539,
+     "d": 3.04,
+     "text": "Dude! Ease off! No Bart Miller moves!"
+    },
+    {
+     "t": 139.779,
+     "d": 2.43,
+     "text": "Pushback, bro! Bart Miller zone!"
     }
    ]
   }

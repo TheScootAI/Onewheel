@@ -449,10 +449,34 @@ export const CONVOS = [
     ['rootbeer', 'Living the dream, buddy.'],
     ['bolt', 'Fun levels confirmed! Carry on!'],
   ],
+  // 54 to 56: Bart Miller (2026-12-02; the owner: "Be good to add a couple of conversations between the riders about it
+  // too."): affectionate, the famous video and its lesson only (BART's content rules above)
+  [
+    ['gent', 'I say, who is this Bart Miller everyone mentions?'],
+    ['rootbeer', 'The most famous nosedive in onewheel, buddy.'],
+    ['howlau', 'Riding alongside a vehicle. On camera. Nose went down.'],
+    ['gent', 'Good heavens. And everyone has seen it?'],
+    ['rootbeer', 'Everybody, buddy. Lesson one: eyes on the trail.'],
+    ['howlau', 'Lesson two: respect the pushback, my man.'],
+  ],
+  [
+    ['mannequin', 'Dude, you ever see the Bart Miller video?'],
+    ['michelle', 'Everybody has seen the Bart Miller video.'],
+    ['mannequin', 'Most famous nosedive ever, bro.'],
+    ['michelle', "Which is why I'm counting your pushbacks today."],
+    ['mannequin', 'Whoa. Eyes on the trail. Got it, dude.'],
+  ],
+  [
+    ['pixie', 'Ranger, who is Bart Miller?'],
+    ['ranger', 'Fella with the most famous nosedive there is, kiddo.'],
+    ['pixie', 'Is that why you always say eyes on the trail?'],
+    ['ranger', 'That, and respect the pushback.'],
+    ['pixie', 'Eyes on the trail! Respect the pushback! Got it!'],
+  ],
 ];
-/** A speaker's conversation lines, in the order of their recording: every turn of theirs through CONVOS. */
-export function convoLines(speaker) {
-  return CONVOS.flatMap((turns) => turns.filter(([who]) => who === speaker).map(([, text]) => text));
+/** A speaker's conversation lines, in the order of their recording: every turn of theirs through CONVOS (or through conversations `from` to `to` - 1, 0-based). */
+export function convoLines(speaker, from = 0, to = CONVOS.length) {
+  return CONVOS.slice(from, to).flatMap((turns) => turns.filter(([who]) => who === speaker).map(([, text]) => text));
 }
 // per conversation, per turn: which of its speaker's lines it is (bank[speaker].convo[i])
 const CONVO_COUNT = {};
@@ -465,16 +489,18 @@ export const CONVO_SPEAKERS = Object.keys(CONVO_COUNT);
 // --- pile-ups (pileup.js; the owner: "Build it on the main game and it is if anyone falls and anyone else hits that player or
 // board, they go down too. Anyone could hit anyone...it can be funny actually. Should have dialogs for it as well."). Not in
 // EVENTS (every character must have a recording of each of those): three roles, each said only by a character whose bank
-// has the line. Until they are recorded nobody says them: there is no subtitle without a recording (`_can`), and the
-// pile-up falls back to today's comments (`alt`: the one who rode in says a selfFall line; the bystander an otherFall).
+// has the line. Recorded 2026-12-02 for all nine; a character without them says nothing of them (no subtitle without a
+// recording, `_can`) and the pile-up falls back to the older comments (`alt`: the one who rode in says a selfFall line;
+// the bystander an otherFall).
 //   pileHit   the one who rode in, lying on top of them: a yelp, an apology       (said while down, like selfFall)
 //   pileHurt  the one who was already down and got hit                          (said while down)
 //   pileLook  a friend still up, neither of the two: comments on the heap
 // Who speaks: a friend rode in: they say pileHit, then (P_PILE_TWO) the one they hit says pileHurt if a friend, else a
 // bystander friend says pileLook. The player rode in: the friend they hit says pileHurt, then a bystander friend pileLook
 // (P_PILE_TWO; otherwise an ordinary otherFall about the player). The player's own character only makes its noise (ouch).
-// PILEUP_LINES is what tools/voices.mjs will append to each character's script when they are recorded (PENDING there):
-// variant i of an event is its i-th line here. NEW ONES GO AT THE END of a list.
+// PILEUP_LINES is each character's script after its first conversations (tools/voices.mjs) and what was recorded: variant
+// i of an event is its i-th line here (Ranger's pileLook in the order his take said them). Changing a line means
+// recording it again; new ones go at the END of a list and are appended to the sprite.
 export const PILEUP_EVENTS = ['pileHit', 'pileHurt', 'pileLook'];
 export const PILEUP_LINES = {
   michelle: {
@@ -494,7 +520,7 @@ export const PILEUP_LINES = {
   },
   rootbeer: {
     pileHit: ["Whoa, sorry buddy! Couldn't stop!", 'My bad, buddy! You okay?', 'Ha! Controlled dismount. Right on you.'],
-    pileHurt: ['Oof! Thanks for dropping in, buddy.', 'Hey! I was already down, buddy!', 'Ow! Little help here, buddy?'],
+    pileHurt: ['Oof! Thanks for dropping in, buddy.', 'Hey! I was already down, buddy!', 'Ugh! Ow! Little help here, buddy?'],
     pileLook: ['Ha! Pile-up! You guys okay?', 'Whoa! Everybody okay down there?', 'Ha! Look at that pile, buddy!'],
   },
   bolt: {
@@ -505,7 +531,7 @@ export const PILEUP_LINES = {
   ranger: {
     pileHit: ["Sorry, partner. Couldn't stop in time.", 'Whoa there! My fault, partner.', 'Well. I sure found you.'],
     pileHurt: ['Easy, partner. I was already down.', "Ow. Look where you're riding, partner.", 'Two of us in the dirt now.'],
-    pileLook: ["Now that's a pile-up.", 'Everybody alright down there?', 'Riders stacked like cordwood.'],
+    pileLook: ['Riders stacked like cordwood.', "Now that's a pile-up.", 'Everybody alright down there?'],
   },
   pixie: {
     pileHit: ['Eep! Sorry sorry sorry!', "Oopsie! I couldn't stop!", 'Whoops! Are you okay?!'],
@@ -530,6 +556,77 @@ export function pileupLines(character) {
 }
 const P_PILE_TWO = 0.6; // a second line after a pile-up's first (the victim's, or a bystander's)
 
+// --- Bart Miller (the owner: "Do we have any dialog in the game about the most famous onewheeler and his nosedive, Bart
+// Miller? Bart Miller is widely known in the Onewheel community for a high-speed nosedive crash captured on camera while
+// riding alongside a vehicle." and "Oh that would be good to work it into when people take a nose dive. Be good to add a
+// couple of conversations between the riders about it too."). A nod to the famous video now and then, in place of an
+// ordinary line, only for a NOSEDIVE (cause 'nosedive') and the pushback warning:
+//   bartFall  a friend about someone else's nosedive (the player's or the other friend's), instead of otherFall
+//   bartSelf  a friend about their own nosedive (said while down), instead of selfFall
+//   bartPush  a friend warning the player deep in pushback, instead of pushback (still once a ride and after a fall)
+// Sparse: about one chance in four (BART.p; BART.pPush for the rarer pushback line), never two chances running, and
+// none within BART.cool s of the last Bart line said. Decided on its own random stream (brng), so no other sequence
+// moved. A character without the line says the ordinary one (`alt`). setBart('1') (main.js ?bart=1) makes every chance
+// a Bart one, for trying them; setBart('0') none.
+// THE CONTENT RULES (he is a real person and the crash was a real injury): affectionate community-meme humour only (the
+// famous video, eyes on the trail, "pulling a Bart Miller"); nothing about his injuries, no drinking or alcohol, no
+// invented facts or quotes about him, nothing insulting. BART_LINES is each rider's script after the pile-up lines
+// (tools/voices.mjs); NEW ONES GO AT THE END of a list.
+export const BART_EVENTS = ['bartFall', 'bartSelf', 'bartPush'];
+export const BART = { p: 0.25, pPush: 0.35, cool: 120 };
+export const BART_LINES = {
+  michelle: {
+    bartFall: ['Whoa! Full Bart Miller! You good?', "That's a Bart Miller! I'm counting it!"],
+    bartSelf: ['Ow! Okay, I pulled a Bart Miller.', 'Nobody film that! Bart Miller moment!'],
+    bartPush: ['Easy! No Bart Miller moves today!', "Feel that pushback? Don't pull a Bart Miller!"],
+  },
+  trooper: {
+    bartFall: ['Nosedive. Classic Bart Miller. Are you functional?', 'Bart Miller maneuver detected. Status?'],
+    bartSelf: ['Bart Miller maneuver. Executed. Unintentionally.', 'I pulled a Bart Miller. Do not upload.'],
+    bartPush: ['Warning. Bart Miller territory. Ease off.', 'Pushback. Eyes on the trail. No Bart Miller.'],
+  },
+  gent: {
+    bartFall: ['Good heavens! A full Bart Miller!', 'I say, that was rather Bart Miller of you!'],
+    bartSelf: ['Oh dear. I appear to have done a Bart Miller.', 'Do tell me nobody filmed that.'],
+    bartPush: ['Steady on! No Bart Miller business, old bean!', 'Mind the pushback! Eyes on the trail, dear boy!'],
+  },
+  rootbeer: {
+    bartFall: ['Whoa! Pulled a Bart Miller, buddy!', 'Ha! Full Bart Miller! You okay?'],
+    bartSelf: ['Oof! Little Bart Miller action there.', 'Okay. Nobody saw that Bart Miller, right?'],
+    bartPush: ['Eyes on the trail, buddy! No Bart Miller moves!', "Easy, buddy. Don't pull a Bart Miller."],
+  },
+  bolt: {
+    bartFall: ['Nosedive! Bart Miller level one hundred percent!', 'Whoa! Classic Bart Miller! Are you okay?'],
+    bartSelf: ['Bart Miller mode activated! Accidentally!', 'Ow! Deleting that video from memory!'],
+    bartPush: ['Pushback! Bart Miller risk ninety percent!', 'Ease off, friend! No Bart Miller moves!'],
+  },
+  ranger: {
+    bartFall: ["Whoa there. That's a Bart Miller, partner.", 'Pulled a Bart Miller. You alright?'],
+    bartSelf: ['Well. Pulled a Bart Miller myself.', "Ain't nobody filming that, I hope."],
+    bartPush: ["Easy, partner. That's Bart Miller speed.", 'Eyes on the trail. No Bart Miller moves out here.'],
+  },
+  pixie: {
+    bartFall: ['Oh no! A Bart Miller! Are you okay?!', 'Whoa! Just like the Bart Miller video!'],
+    bartSelf: ['Eep! I did a Bart Miller!', "Ow! Please don't put that on video!"],
+    bartPush: ['Eek! No Bart Miller moves, speedy!', 'Pushback! Eyes on the trail, speedy!'],
+  },
+  howlau: {
+    bartFall: ['Ha! Full Bart Miller, my man!', "Whoa! That's a Bart Miller! You good?"],
+    bartSelf: ['Okay. Little Bart Miller there.', 'Ow! Nobody post that one, my man.'],
+    bartPush: ['Easy, my man. No Bart Miller moves.', 'Pushback! Eyes on the trail, buddy.'],
+  },
+  mannequin: {
+    bartFall: ['Dude! Full Bart Miller!', 'Whoa! Total Bart Miller, bro! You okay?'],
+    bartSelf: ['Dude. I just pulled a Bart Miller.', 'Bro, tell me nobody filmed that.'],
+    bartPush: ['Dude! Ease off! No Bart Miller moves!', 'Pushback, bro! Bart Miller zone!'],
+  },
+};
+/** A character's Bart Miller lines in the order they are recorded: [event, text], bartFall's, bartSelf's, bartPush's. */
+export function bartLines(character) {
+  const t = BART_LINES[character];
+  return t ? BART_EVENTS.flatMap((e) => (t[e] || []).map((text) => [e, text])) : [];
+}
+
 const P_DROP = 1.5; // above the chat, below a trick: a bonk or big air is commented on first
 const DROP_AGAIN = 5; // s after a dropWait line that the same friend, still standing there, says the other one
 
@@ -551,7 +648,7 @@ const P_SELF_FALL = 0.45; // a fallen friend comments on it themselves...
 const P_NOBODY = 0.2; // ... or nobody does
 const P_NEAR = 0.4; // a friend whoops at the player's near miss ...
 const NEAR_COOL = 40; // ... at most once in this many seconds (the whoo's own cooldown is shared too)
-const COOLDOWN = { ranger: 20, karen: 12, hup: 5, otherBonk: 8, whoo: 5, otherAir: 10, passed: 30, chase: 25, slowpoke: 40, pushback: 10, start: 0, ouch: 0, selfFall: 0, otherFall: 0, otherWater: 0, dropWait: 3.5, dropGo: 4, dropCheer: 15, catchphrase: 90, rutsong: 600, pileHit: 0, pileHurt: 0, pileLook: 8 };
+const COOLDOWN = { ranger: 20, karen: 12, hup: 5, otherBonk: 8, whoo: 5, otherAir: 10, passed: 30, chase: 25, slowpoke: 40, pushback: 10, start: 0, ouch: 0, selfFall: 0, otherFall: 0, otherWater: 0, dropWait: 3.5, dropGo: 4, dropCheer: 15, catchphrase: 90, rutsong: 600, pileHit: 0, pileHurt: 0, pileLook: 8, bartFall: 0, bartSelf: 0, bartPush: 10 };
 
 export class Chatter {
   /**
@@ -576,6 +673,11 @@ export class Chatter {
     this.convoPlayed = new Set(); // played in this round (see _nextConvo)
     this.convoLast = -1;
     this.hotUntil = -Infinity; // something above the chat was raised: no conversation starts before this
+    // Bart Miller lines (BART): their own draws; the last chance taken or not, and when one was last said
+    this.brng = makeRng((seed ^ 0xba27) >>> 0 || 1);
+    this.bartMode = null; // null: now and then; true: every chance (?bart=1); false: never (?bart=0)
+    this.bartLast = false;
+    this.bartAt = -Infinity;
     this._newRide();
   }
 
@@ -608,6 +710,20 @@ export class Chatter {
     this.convoDue = this.convoForce != null ? CONVO.soon : this._range(CONVO.first);
   }
 
+  /** The `?bart=` switch (main.js): '1' every nosedive and pushback reaction is a Bart Miller one, '0' none, else now and then. */
+  setBart(mode) {
+    this.bartMode = mode === '1' || mode === 1 || mode === true ? true : mode === '0' || mode === 0 || mode === false ? false : null;
+  }
+
+  /** A nosedive or pushback reaction: a Bart Miller one this time? (BART: about one in four, never twice running, not within BART.cool s.) */
+  _bart(p) {
+    if (this.bartMode != null) return this.bartMode;
+    const x = this.brng();
+    const yes = !this.bartLast && this.now - this.bartAt >= BART.cool && x < p;
+    this.bartLast = yes;
+    return yes;
+  }
+
   /**
    * Something happened. `who` is 'player' or a friend slot (0, 1).
    *   { type: 'crash', who, cause, into }  (into: cause 'pileup', who they ran into)  { type: 'bonk', who }  { type: 'air', who, airTime }
@@ -636,12 +752,18 @@ export class Chatter {
         const prio = water ? P_WATER : P_FALL;
         this._drop(P_TRICK + 1); // whatever trick was about to be cheered no longer happened
         this._add({ at: t, until: t + OUCH_WINDOW, prio, speaker: ev.who, event: 'ouch' });
-        if (ev.cause === 'pileup' && ev.into != null && ev.into !== ev.who) this._pileup(ev, prio);
-        else if (ev.who === 'player') this._add({ at: t + REACT_DELAY, until: t + REACT_DELAY + 3, prio, speaker: 'friend', event: water ? 'otherWater' : 'otherFall', about: 'player' });
+        if (ev.cause === 'pileup' && ev.into != null && ev.into !== ev.who) {
+          this._pileup(ev, prio);
+          break;
+        }
+        // a nosedive: now and then a Bart Miller line instead of the ordinary one (BART; the ordinary one is the `alt`)
+        const bart = ev.cause === 'nosedive' && this._bart(BART.p);
+        const other = (about) => ({ at: t + REACT_DELAY, until: t + REACT_DELAY + 3, prio, speaker: 'friend', event: water ? 'otherWater' : bart ? 'bartFall' : 'otherFall', alt: bart ? 'otherFall' : undefined, about });
+        if (ev.who === 'player') this._add(other('player'));
         else {
           const x = r();
-          if (x < P_SELF_FALL) this._add({ at: t + REACT_DELAY, until: t + REACT_DELAY + 3, prio, speaker: ev.who, event: 'selfFall' });
-          else if (x < 1 - P_NOBODY) this._add({ at: t + REACT_DELAY, until: t + REACT_DELAY + 3, prio, speaker: 'friend', event: water ? 'otherWater' : 'otherFall', about: ev.who });
+          if (x < P_SELF_FALL) this._add({ at: t + REACT_DELAY, until: t + REACT_DELAY + 3, prio, speaker: ev.who, event: bart ? 'bartSelf' : 'selfFall', alt: bart ? 'selfFall' : undefined });
+          else if (x < 1 - P_NOBODY) this._add(other(ev.who));
         }
         break;
       }
@@ -665,10 +787,12 @@ export class Chatter {
       case 'slowpoke': // a friend pulled over a long way ahead, and the player has just arrived
         this._add({ at: t, until: t + 3, prio: P_CHAT, speaker: ev.who, event: ev.type });
         break;
-      case 'pushback':
+      case 'pushback': {
         if (!this.pushbackArmed) break;
-        this._add({ at: t, until: t + 3, prio: P_CHAT, speaker: 'friend', event: 'pushback', about: 'player' });
+        const bart = this._bart(BART.pPush); // (now and then a Bart Miller warning: BART)
+        this._add({ at: t, until: t + 3, prio: P_CHAT, speaker: 'friend', event: bart ? 'bartPush' : 'pushback', alt: bart ? 'pushback' : undefined, about: 'player' });
         break;
+      }
       case 'shout':
         // { type: 'shout', event: 'ranger' | 'karen', variant, text, label, from: {x, z}, dist: m or () => m from the player }
         if (!STRANGER_EVENTS.includes(ev.event)) break;
@@ -729,7 +853,7 @@ export class Chatter {
       const pick = (event) => (q.speaker === 'stranger' ? (strangerNear(q) ? 'stranger' : null) : q.speaker === 'friend' ? this._pickFriend(q, event) : this._can(q.speaker, event) ? q.speaker : null);
       let event = q.event;
       let who = pick(event);
-      // (a line not recorded yet, a pile-up's: today's line instead, if it has one; `alt`)
+      // (a line its speaker has no recording of, a pile-up's: the older line instead, if it has one; `alt`)
       if (who == null && q.alt && now - (this.said.get(q.alt) ?? -Infinity) >= COOLDOWN[q.alt]) who = pick((event = q.alt));
       if (who == null) {
         this.queue.splice(i--, 1);
@@ -744,7 +868,8 @@ export class Chatter {
       const d = Math.max(0.2, +line.d || 1);
       this.said.set(event, now);
       if (q.tag) this.said.set(q.tag, now);
-      if (q.event === 'pushback') this.pushbackArmed = false;
+      if (q.event === 'pushback' || q.event === 'bartPush') this.pushbackArmed = false;
+      if (BART_EVENTS.includes(event)) this.bartAt = now;
       if (q.event === 'rutsong') {
         this.rutArmed = false;
         this.songUntil = now + d;
@@ -1004,7 +1129,7 @@ export class Chatter {
     if (who === 'player') return NONVERBAL.has(event) || ((event === 'catchphrase' || event === 'rutsong') && !s.crashed);
     if (!((s.dist && s.dist[who]) <= HEAR_DIST)) return false;
     if (event === 'dropWait' && !(s.ponder && s.ponder[who])) return false; // only while still standing at the lip
-    return event === 'ouch' || event === 'selfFall' || event === 'pileHit' || event === 'pileHurt' || !(s.down && s.down[who]);
+    return event === 'ouch' || event === 'selfFall' || event === 'bartSelf' || event === 'pileHit' || event === 'pileHurt' || !(s.down && s.down[who]);
   }
 
   /** A friend to comment on `q.about`: any who can, never the one it is about (nor one in `q.not`). */

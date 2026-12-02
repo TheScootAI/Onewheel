@@ -562,6 +562,8 @@ async function boot() {
   const chatter = new Chatter(sound.voiceLines, 0x7f1047);
   // conversations (chatter.js CONVOS): ?convo=0 none, ?convo=3 the third about 5 s into the ride; another order each visit
   chatter.setConvo(params.get('convo'), Date.now());
+  // Bart Miller nods at a nosedive or the pushback (chatter.js BART): ?bart=1 every time (for trying them), ?bart=0 never
+  chatter.setBart(params.get('bart'));
   function syncVoices() {
     sound.useVoices(rideVoices([riderChoice, ...friendNames]));
   }
