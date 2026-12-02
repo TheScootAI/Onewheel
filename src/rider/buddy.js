@@ -133,11 +133,6 @@ const _b = { s: 0, d: 0 };
 const _p = { s: 0, d: 0 };
 const _w = { x: 0, z: 0 }; // where to wait while the player is in a pump circuit
 
-/** No sign's panel on `side` from s to 24 m of trail parameter ahead (land.js signLane): somewhere a friend can roll to a stop out at WAIT_SIDE. */
-function signFree(s, side) {
-  for (let k = 0; k <= 24; k += 6) if (signLane(s + k, side) < Infinity) return false;
-  return true;
-}
 /** No bridge from just behind s to 40 m of trail ahead: somewhere a friend can pull over and stop (not out at the side of a deck, over the river). */
 function dryAhead(s) {
   const e = trailAhead(s, 40);
@@ -365,9 +360,9 @@ export class Buddy {
           this.easeGap = this._pick(EASE_GAP);
         }
         if (this.oblivious && (gap < EASE_UNTIL || pv >= own)) this.oblivious = false;
-        if (this.waiting && !brushZone(_b.s) && !slowZone(_b.s, 30) && dryAhead(_b.s) && signFree(_b.s, Math.sign(this.side))) {
+        if (this.waiting && !brushZone(_b.s) && !slowZone(_b.s, 30) && dryAhead(_b.s)) {
           // (not in a brush run: there is nowhere to pull over, so ride on out of it first; nor where
-          // it would roll to a stop on a bridge, out at the side over the river: past it first; nor into a sign at WAIT_SIDE)
+          // it would roll to a stop on a bridge, out at the side over the river: past it first)
           this.state = 'wait';
           this.waitedAt = this.age;
         }
@@ -457,9 +452,10 @@ export class Buddy {
     // round a bend cuts toward its inside, so where the board itself drifts out toward a panel it is steered in)
     let lat = side + cut;
     const sg = Math.sign(_b.d) || Math.sign(lat);
-    if (sg && this.state !== 'wait') {
-      const near = Math.min(signLane(_b.s, sg), signLane(_b.s + 5, sg));
-      const room = Math.min(near, signLane(_b.s + 10, sg), signLane(aimS, sg));
+    const near = sg ? Math.min(signLane(_b.s, sg), signLane(_b.s + 5, sg)) : Infinity;
+    const room = sg ? Math.min(near, signLane(_b.s + 10, sg), signLane(aimS, sg)) : Infinity;
+    // (pulling over to wait by a sign: on its near side, at the tread's edge, not out at WAIT_SIDE through it)
+    if (room < Infinity && (this.state !== 'wait' || sg * _b.d < room + SIGN_DRIFT)) {
       if (sg * lat > room) lat = sg * Math.max(0, room);
       const over = sg * _b.d - (near - SIGN_DRIFT);
       if (over > 0) lat -= sg * SIGN_STEER * over;

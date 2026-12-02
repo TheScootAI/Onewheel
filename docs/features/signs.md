@@ -109,8 +109,9 @@ only draws the ones within 170 m.
     may ride beside a sign, its panel's inner edge less `SIGN_LANE_CLEAR` 0.45 m. A friend's aim is
     held inside it from 6 m behind a sign to 16 m ahead, and a board drifting out toward a panel
     (aiming far ahead round a bend cuts toward its inside) is steered back in (`SIGN_DRIFT` 0.15,
-    `SIGN_STEER` 3). A friend does not pull over to wait with a sign on its side within 24 m
-    (`signFree`: WAIT_SIDE 2.4 m is beyond the post). `signLane` is cached by half metre of trail
+    `SIGN_STEER` 3). A friend pulling over to wait by a sign stops on its near side, at the tread's
+    edge, not out at WAIT_SIDE 2.4 m through it (forbidding a wait near a sign left a friend 176 m
+    ahead on a mountain, whose hairpins all have signs: `tests/mountain.test.mjs`). `signLane` is cached by half metre of trail
     parameter (a few microseconds a call in Node; not measured on a phone). Found by the test: a friend pulling over to
     ponder a long steep rode 1.1 m off the line, straight into the LONG STEEP sign's panel.
   - **Trail traffic** (`passersby.js`): never solid, but `spotFree` now keeps a passer-by 0.35 m
