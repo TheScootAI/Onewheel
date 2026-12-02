@@ -21,6 +21,19 @@ const CELL = 12;
 const GEN_MS = 1.5; // time a frame may spend generating new cells beyond the first (see update)
 const NEAR_GEN = 25; // (cells, squared): within 5 cells, 60 m, new cells are not held to GEN_MS
 const VERGE_BAND = 1.3; // m: how wide the band beside the tread is that quality.vergeBias moves plants into (on by default; ?speedfx=0 off)
+// Fewer grass objects (the owner: "I still think you could cut the amount of the number grass objects in half
+// and it would still look good and increase performance?"; docs/features/graphics-pass.md "Half the grass").
+// Grass and flower cards, scanned grass clumps and ferns keep the share quality.grassKeep (the preset's; ?grass=1
+// the old amount, ?grass=0.6 any other) beyond GRASS_THIN[1] m of the dirt, all of them within GRASS_THIN[0], a
+// smooth ramp between. A hash of where a plant stands decides, after every draw from the cell's random numbers,
+// so the rocks, logs and colliders never move and the plants kept are the same plants. Those kept grow by
+// keep^-GRASS_GROW (width) and keep^-GRASS_GROW_H (height), exactly 1 where all are kept, so the field stays
+// covered (0.4 left gaps in the meadows) without all the cards' area (the fill) coming back: at 0.5 a kept card
+// is 1.52 x 1.15 wide and tall, and the far field keeps 0.87 of its card area. ?grassthin=2.2,7 and
+// ?grassgrow=0.6,0.2 try other numbers.
+const GRASS_THIN = [2.2, 7];
+const GRASS_GROW = 0.6;
+const GRASS_GROW_H = 0.2;
 const _nt = { s: 0, d: 0 };
 const _pm = new THREE.Matrix4();
 const _sphere = new THREE.Sphere();
@@ -468,6 +481,7 @@ const HOPE_TINT = { 'red-clover': [1.3, 0.35, 0.75], knapweed: [0.8, 0.4, 1.3], 
 export class GroundCover {
   constructor(scene, textures, quality) {
     this.q = quality;
+    this.keep = clamp(quality.grassKeep ?? 1, 0.05, 1); // share of the grass objects kept away from the trail (GRASS_THIN)
     this.kind = 'rock'; // crash cause reported by the physics (rocks, stumps and logs)
     this.cells = new CellCache((cx, cz) => this._genCell(cx, cz), 1400, 350);
     this.group = new THREE.Group();
@@ -585,8 +599,14 @@ export class GroundCover {
     const part = (key) => parts[key] || (parts[key] = { mats: [], cols: [], tiles: null });
     /** Add an instance to a layer's list from the scratch position / rotation / scale. */
     const put = (key, tint, tile = -1, hope = false) => {
+      const plant = key === 'grass' || key === 'flowers' || key.startsWith('fern') || key.startsWith('grass3d');
+      if (plant && !hope) {
+        // thinned (GRASS_THIN): clear() decided; the kept ones grow (the flowers grew before their overhang check)
+        if (thinned) return;
+        if (key !== 'flowers' && grow !== 1) s.set(s.x * grow, s.y * growH, s.z * grow);
+      }
       // a burnt forest (burnplan.js) has no grass, flowers or ferns: as many go as it is burnt there (a hash of where; no draw from rng, so nothing else moves)
-      if (!hope && (key === 'grass' || key === 'flowers' || key.startsWith('fern') || key.startsWith('grass3d')) && hash2i(Math.floor(v.x * 32), Math.floor(v.z * 32), 7718) / 4294967296 < burnAt(v.x, v.z)) return;
+      if (!hope && plant && hash2i(Math.floor(v.x * 32), Math.floor(v.z * 32), 7718) / 4294967296 < burnAt(v.x, v.z)) return;
       const p = part(key);
       m.compose(v, q, s);
       for (let i = 0; i < 16; i++) p.mats.push(m.elements[i]);
@@ -607,7 +627,13 @@ export class GroundCover {
     // margin out to VERGE_BAND more. Its draws come from vrng, so every solid (and every other spot) stays where it was. Nothing is added, so no buffer grows; what
     // passes close is what gives the sense of speed (docs/features/speed-feel.md).
     const bias = this.q.vergeBias || 0;
-    const spot = (minTrail, verge = false) => {
+    const keep = this.keep;
+    const thinNear = this.q.grassThin || GRASS_THIN;
+    const [gw, gh] = this.q.grassGrow || [GRASS_GROW, GRASS_GROW_H];
+    let thinned = false; // the last clear(.., thin) dropped its plant (GRASS_THIN)
+    let grow = 1; // and, if kept, how much wider (grow) and taller (growH) it is drawn
+    let growH = 1;
+    const spot = (minTrail, verge = false, thin = false) => {
       let x = x0 + rng() * CELL;
       const z = z0 + rng() * CELL;
       if (verge && bias > 0 && vrng() < bias) {
@@ -615,17 +641,33 @@ export class GroundCover {
         const xv = trailX(z) + (vrng() < 0.5 ? -1 : 1) * (minTrail + 0.05 + vrng() * VERGE_BAND) * Math.sqrt(1 + dx * dx);
         if (xv >= x0 && xv < x0 + CELL) x = xv; // (the trail is not in this cell: the spot stays where it fell)
       }
-      return clear(x, z, minTrail);
+      return clear(x, z, minTrail, thin);
     };
-    /** Is (x, z) somewhere a plant may stand (see spot)? Sets v and _nt if so. */
-    const clear = (x, z, minTrail) => {
+    /**
+     * Is (x, z) somewhere a plant may stand (see spot)? Sets v and _nt if so. With `thin` it also decides
+     * whether the plant is thinned out (GRASS_THIN): a dropped one still counts as a spot, so every draw
+     * after it is made as before, but its ground height is not looked up.
+     */
+    const clear = (x, z, minTrail, thin = false) => {
+      thinned = false;
+      grow = growH = 1;
       nearestTrail(x, z, _nt);
-      if (dirtDistance(x, z, _nt) < minTrail || waterAt(x, z) < 0.6 || cabinDistance(x, z) < 5.5) return null; // nor in the water, nor indoors
+      const dd = dirtDistance(x, z, _nt);
+      if (dd < minTrail || waterAt(x, z) < 0.6 || cabinDistance(x, z) < 5.5) return null; // nor in the water, nor indoors
       if (Math.abs(_nt.d) < 4 && signDistance(x, z) < 0.9) return null; // nor round the foot of a warning sign
       if (landmarkDistance(x, z) < 0.6) return null; // nor inside a landmark or on its pad
       if (skillDistance(x, z) < 0.3) return null; // nor under a skills feature, or in the lanes on and off it
       if (inBrush(x, z)) return null; // nor in a brush run's field: the bushes are all there is (forest.js), no double planting
       if (rockDistance(x, z) < 0.25) return null; // nor inside a boulder (slowplan.js)
+      if (thin && keep < 1) {
+        const k = 1 - (1 - keep) * smoothstep(thinNear[0], thinNear[1], dd);
+        if (hash2i(Math.floor(x * 29), Math.floor(z * 29), 3301) / 4294967296 >= k) {
+          thinned = true;
+          return v.set(x, 0, z);
+        }
+        grow = k ** -gw;
+        growH = k ** -gh;
+      }
       return v.set(x, groundHeight(x, z), z);
     };
     const yawQ = (yaw) => q.setFromAxisAngle(UP, yaw);
@@ -638,7 +680,7 @@ export class GroundCover {
     const nGrass = Math.round((26 + open * 300) * d);
     for (let i = 0; i < nGrass; i++) {
       // a clear margin beside the tread: blades leaning over the edge hid the trail
-      if (!spot(TRAIL_HALF_WIDTH + 0.45, true)) continue;
+      if (!spot(TRAIL_HALF_WIDTH + 0.45, true, true)) continue;
       const ad = Math.abs(_nt.d);
       const verge = 1 - smoothstep(1.3, 3.5, ad);
       if (rng() > 0.25 + open * 0.75 + verge * 0.3) continue;
@@ -667,11 +709,12 @@ export class GroundCover {
       mix = cellMix(mrng, M.kinds, rich);
     }
     for (let i = 0; i < nFlower; i++) {
-      if (!spot(TRAIL_HALF_WIDTH + 0.3)) continue;
+      if (!spot(TRAIL_HALF_WIDTH + 0.3, false, true)) continue;
       yawQ(rng() * 6.283);
       s.setScalar(0.35 + rng() * 0.3);
       const b = 0.85 + rng() * 0.3;
       if (!M) {
+        s.set(s.x * grow, s.y * growH, s.z * grow); // (thinned: GRASS_THIN)
         put('flowers', col.setRGB(tint[0] * b, tint[1] * b, tint[2] * b));
         continue;
       }
@@ -682,7 +725,7 @@ export class GroundCover {
         const pz = v.z;
         const dx = trailDX(pz);
         const xv = trailX(pz) + (mrng() < 0.5 ? -1 : 1) * (TRAIL_HALF_WIDTH + 0.35 + mrng() * VERGE_BAND) * Math.sqrt(1 + dx * dx);
-        if (!(xv >= x0 && xv < x0 + CELL && clear(xv, pz, TRAIL_HALF_WIDTH + 0.3))) clear(px, pz, TRAIL_HALF_WIDTH + 0.3);
+        if (!(xv >= x0 && xv < x0 + CELL && clear(xv, pz, TRAIL_HALF_WIDTH + 0.3, true))) clear(px, pz, TRAIL_HALF_WIDTH + 0.3, true);
       }
       const k = plantTile(mrng, mix);
       const kind = M.tiles[k].kind;
@@ -693,6 +736,9 @@ export class GroundCover {
         h /= w;
         w = 1;
       }
+      // thinned (GRASS_THIN): the kept ones grow, before the overhang check
+      sc *= grow;
+      h *= growH / grow;
       // a clump is up to 2.7 m wide: never let it reach over the tread (the old daisies overhung 0.1 m at most)
       const room = dirtDistance(v.x, v.z, _nt) - TRAIL_HALF_WIDTH + 0.1 - 0.08;
       if ((w * sc) / 2 > room) sc = Math.max(0, (2 * room) / w);
@@ -725,7 +771,7 @@ export class GroundCover {
       // ferns love the shade
       const nFern = Math.round((6 + dens * 26) * d * (bio < 0.3 ? 1 : 0.6) * (1 - 0.85 * gran));
       for (let i = 0; i < nFern; i++) {
-        if (!spot(TRAIL_HALF_WIDTH + 0.6, true)) continue;
+        if (!spot(TRAIL_HALF_WIDTH + 0.6, true, true)) continue;
         v.y -= 0.02;
         yawQ(rng() * 6.283);
         const sc = 1.0 + rng() * 1.1;
@@ -737,7 +783,7 @@ export class GroundCover {
       // scanned grass clumps close up, wherever the cards say there is grass
       const nClump = Math.round((10 + open * 70) * d);
       for (let i = 0; i < nClump; i++) {
-        if (!spot(TRAIL_HALF_WIDTH + 0.4, true)) continue;
+        if (!spot(TRAIL_HALF_WIDTH + 0.4, true, true)) continue;
         const verge = 1 - smoothstep(1.3, 3.5, Math.abs(_nt.d));
         if (rng() > 0.2 + open * 0.8 + verge * 0.35) continue;
         v.y -= 0.01;

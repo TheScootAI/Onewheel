@@ -334,4 +334,13 @@ Pop-in (`tools/popmeter.cjs`, z 663 to 731, changed px per metre ridden): High s
 62 -> 70 (40 with `?thin=0`), Low sunset 327 -> 131, Low day 108 and 147 -> 168 and 148 (two runs each; the
 meter's spread is one LOD event of 4,600 to 10,500 px; `docs/features/pop-in.md`).
 
+Half the grass (2026-12-02; `grassKeep` 0.5, Low 0.7; `docs/features/graphics-pass.md` "Half the grass"):
+`tools/gpucost.cjs`, High, before = `?grass=1`: plant instances drawn (grass, flower cards, clumps,
+ferns) -42% to -45% (meadow z496 15,281 -> 8,781; forest z120 2,639 -> 1,475), colour triangles -15%
+(forest) to -29% (stream: 1.00 -> 0.71M; meadow 1.07 -> 0.82M), draw calls and shadow pass unchanged,
+card fragments 0% to -4% (0.55 -> 0.55 a pixel in the meadow: the kept cards grow to close the gaps; the
+less-grown first try saved 9% to 20% and showed ground between the tufts). Low z496 3,537 -> 2,692
+instances. A meadow ground cover cell builds in 1.2 to 1.6 ms instead of 1.9 to 2.0 (`_genCell` timed
+directly); forest cells within the noise.
+
 `tools/battery_range.mjs`: battery range of the autopilot (moved from the CLAUDE.md Layout tree to save space).
