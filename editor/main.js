@@ -1,86 +1,40 @@
 // Boot: wires model, viewport and panels together. DOM and three.js are allowed in this file.
-// Step 2: 3D three.js viewport over the real groundHeight() strip, centre line, real game features,
-// side elevation profile, and z-range selector (read-only viewer).
-import { describeRange, featureCounts, realFeatures } from './world.js';
+// Step 4: interactive placement UI (Model + Viewport + Panels + keyboard shortcuts).
+import { Model } from './model.js';
+import { emptyDocument } from './schema.js';
 import { Viewport } from './viewport.js';
+import { Panels } from './panels.js';
+import { realFeatures } from './world.js';
 
-const toolbarEl = document.getElementById('toolbar');
-const listEl = document.getElementById('list');
+// Padding around the section zone so the trail approach and exit are visible in the viewport.
+const VIEW_PAD = 60;
+
 const viewEl = document.getElementById('view');
-const inspectorEl = document.getElementById('inspector');
-const statusEl = document.getElementById('status');
 
-let z0 = 0;
-let z1 = 600;
-
+const model = new Model(emptyDocument({ a: 5200, b: 5800 }, 'My first section', ''));
 const viewport = new Viewport(viewEl);
+const panels = new Panels(model, viewport);
 
-function loadRange(a, b) {
-  z0 = Math.max(0, Math.round(a));
-  z1 = Math.max(z0 + 50, Math.round(b));
-  const real = realFeatures(z0, z1);
-  viewport.setRange(z0, z1, true);
-  viewport.setFeatures(real, []);
-  renderViewerPanels(real);
-  statusEl.textContent = describeRange(z0, z1);
-}
+let lastZoneKey = '';
+let cachedReal = [];
 
-function renderViewerPanels(real) {
-  toolbarEl.innerHTML = `
-    <strong>Trail Float Viewer</strong>
-    <span class="sep"></span>
-    <label>z0 <input id="z0In" type="number" value="${z0}" step="100" style="width:76px"></label>
-    <label>z1 <input id="z1In" type="number" value="${z1}" step="100" style="width:76px"></label>
-    <button id="goRange">Load range</button>
-    <span class="sep"></span>
-    <button id="topDownBtn" class="${viewport.isTopDown ? 'active' : ''}">Top-down (T)</button>
-    <button id="frameBtn">Frame (F)</button>
-  `;
-  document.getElementById('goRange').onclick = () => {
-    loadRange(Number(document.getElementById('z0In').value), Number(document.getElementById('z1In').value));
-  };
-  document.getElementById('topDownBtn').onclick = () => {
-    viewport.toggleTopDown();
-    document.getElementById('topDownBtn').classList.toggle('active', viewport.isTopDown);
-  };
-  document.getElementById('frameBtn').onclick = () => viewport.frameRange();
-
-  const nonObs = real.filter((f) => f.kind !== 'obstacle');
-  listEl.innerHTML = `<h3>Real features (${nonObs.length})</h3>` +
-    nonObs
-      .map(
-        (f) => `<div class="feat-item" data-s="${f.s}">
-          <span class="feat-name">${f.label}</span>
-          <span class="feat-s">${f.s.toFixed(0)}</span>
-        </div>`,
-      )
-      .join('');
-  listEl.querySelectorAll('.feat-item').forEach((el) => {
-    el.onclick = () => viewport.focusS(Number(el.dataset.s), 42);
-  });
-
-  const counts = featureCounts(z0, z1);
-  inspectorEl.innerHTML = `<h3>Range summary</h3>` +
-    Object.entries(counts)
-      .filter(([, n]) => n > 0)
-      .map(([k, n]) => `<div class="row"><span>${k}</span><b>${n}</b></div>`)
-      .join('');
-}
-
-window.addEventListener('keydown', (ev) => {
-  if (ev.target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(ev.target.tagName)) return;
-  if (ev.key === 't' || ev.key === 'T') {
-    viewport.toggleTopDown();
-    const btn = document.getElementById('topDownBtn');
-    if (btn) btn.classList.toggle('active', viewport.isTopDown);
-  } else if (ev.key === 'f' || ev.key === 'F') {
-    viewport.frameSelection();
+function syncAll(refitCamera = false) {
+  const doc = model.doc;
+  const v0 = Math.max(0, doc.zone.a - VIEW_PAD);
+  const v1 = doc.zone.b + VIEW_PAD;
+  const zoneKey = `${v0}:${v1}`;
+  if (zoneKey !== lastZoneKey) {
+    lastZoneKey = zoneKey;
+    cachedReal = realFeatures(v0, v1);
+    viewport.setRange(v0, v1, refitCamera);
   }
+  viewport.setZone(doc.zone);
+  viewport.setFeatures(cachedReal, doc.features);
+  panels.setRealFeatures(cachedReal);
+}
+
+model.onChange((doc, action) => {
+  syncAll(action === 'setZone' || action === 'load');
 });
 
-viewport.onHover((info) => {
-  const base = describeRange(z0, z1);
-  statusEl.textContent = info ? `cursor z=${info.s.toFixed(1)} d=${info.d.toFixed(1)}m · ${base}` : base;
-});
-
-loadRange(z0, z1);
+syncAll(true);
