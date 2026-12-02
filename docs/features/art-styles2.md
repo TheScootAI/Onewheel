@@ -38,6 +38,17 @@ objects, kept), `?style=default` (the game as it has always been). `OBJECTS` is 
 objects; never in Node. Every hook in the game's own modules is one line behind `OBJECTS ?`, so the default
 style runs the code it always ran.
 
+Checked: the default style at this branch's tip against the commit it started from, five fixed cameras (forest,
+meadow, cabin, bridge, a sunset stream): mean difference 0.2 to 2.1 of 255, where two runs of ONE build differ by
+0.1 to 2.6 (the wind's phase moves leaf edges; the difference pictures are leaf-edge speckle, the ground and every
+trunk black). So: the same picture within run-to-run noise. It is not a byte-for-byte proof, and cannot be while
+the wind runs on wall time.
+
+**The style's modules are imported statically** (`main.js`). A dynamic `import()` was tried first and worked on
+the dev server; in a production build it made a second chunk that asked for `app.js` without the entry's `?v=`
+query, so the browser ran the whole game twice (three.js warned "Multiple instances", and a GL error followed).
+Check a style in `npx vite build` + `npx vite preview`, not only on the dev server.
+
 ## Storybook watercolour
 
 A painted illustration: simplified hand-drawn shapes in flat washes, a pooled line round every form, paper tooth,
@@ -75,7 +86,7 @@ edges, marbled water, the paper grade: all of `art-styles.md` applies) and repla
 | Animals, hikers, bikers, kids, other onewheelers, the ranger's truck, medics | their own lofted models drawn 22% plumper, painted | `critters.js` `PLUMP`; `wildlife.js`, `traffic.js` |
 | Ambulance | painted (its own geometry) | `rescue.js` |
 | Dust | a pale dab with an edge, not a soft glow | `dust.js` |
-| HUD, menus | colours, shadows and corner shapes only (`html[data-style='storybook']`): cream ink with a plum outline, plum washes, a paper loading screen, corners that are not quite round. No size, font or spacing changes: every screen fits as it did (checked at 844 x 390 and 874 x 292) | `index.html`, `main.js` |
+| HUD, menus | colours, shadows and corner shapes only (`html[data-style='storybook']`): cream ink with a plum outline, plum washes, a paper loading screen, corners that are not quite round. No size, font, border width or spacing changes, so the layout is the default's (looked at: the title's Rider step at 844 x 390 and 874 x 292, the riding HUD, the Workshop's panel; the other steps, Times and Ride over were not shot in this style) | `index.html`, `main.js` |
 
 ### Left as it is (say so to the owner)
 - **Trail signs' faces**: the brown and white hiking signs the owner asked for ("make the trail signs look like
@@ -84,11 +95,37 @@ edges, marbled water, the paper grade: all of `art-styles.md` applies) and repla
   grade. The board on the bench is the storybook board; the room is the old one.
 - **Bridges and the lookout keep their construction** (planks, stringers, posts, rails): a deck cannot arch and a
   rail cannot move, they are collider geometry. They read as hand-drawn timber, not as the reference's arched bridge.
-- **Animals and passers-by keep their own models**, plumper and painted: not rebuilt from nothing.
+- **Animals and passers-by keep their own models**, plumper and painted: not rebuilt from nothing. **Not looked
+  at close up in this style** (no shot caught one near the camera): the plumping is a factor on every lofted
+  radius, and a thin part (a bike's frame, a leg) may read too thick.
 - **Great lake water, ruts, light shafts' fans at sunset, landmark lights, wires**: the default's, under the style's light.
 - **Sound, voices**: untouched.
 - The **ez-tree module and its photographs still download** (a static import in `world/trees.js`); nothing reads
   them in this style. Making that import lazy would save the download.
+
+### What CLAUDE.md needs (it was not edited on the branch)
+`tests/docs.test.mjs` fails until the Layout tree names the new modules ("every src module is in the Layout
+tree": the one failing test of the suite, 578 passed). These lines pass its `layoutPaths` check (tried against a
+copy). **CLAUDE.md has 8 bytes of room under its 60 KB ceiling**, so about 1.5 KB must move out to a feature doc
+first (the Layout lines are 0.45 KB, the Features entry 1 KB).
+
+Under `src/`, before `world/`:
+```
+  storybook/  the storybook art style's own objects (timeofday.js OBJECTS; docs/features/art-styles2.md)
+    paint.js  its kit: shapes (blob, tube, unit shapes), palette, paint materials
+    metrics.js  the default art's placement numbers, frozen (no three.js; tested)
+    trees.js props.js ground.js  its trees, ground cover, painted ground
+    build.js figure.js  its cottage and timber; rider dolls and board
+```
+Under `tests/`: `storybook.test.mjs`. In the read-first table: `art styles (?style=) | art-styles2.md / art-styles.md`.
+A Features entry:
+```
+### Art styles (experiment branches)
+(the owner: "Those are ok. Keep them. Make new branches though for 3 more. You used all the same objects. I was thinking you would make all new objects. That everything would look different and have different geometry. The trail and mechanics would be the same but all the objects would change. To look more like the reference images we had."; then "It is a full re-imagine of the worlds look and feel.") `?style=storybook` (this branch's default), `watercolor`, `default`. `timeofday.js` `pickStyle` / `OBJECTS`, `src/storybook/`; `tests/storybook.test.mjs`, `tests/timeofday.test.mjs`.
+Must not break: a style is a picture (never a collider, a height, a place); placement reads the frozen numbers in `storybook/metrics.js`, never the new meshes (run the parity hash); `?style=default` is the game's own picture and code path; the owner's character decisions hold in every style.
+Details: `docs/features/art-styles2.md`, `docs/features/art-styles.md`.
+```
+`tools/shotset.cjs` gained `SHOT_RESULT=N` (a longer script result than 600 characters).
 
 ### Rules that must not break
 - A style is a picture: never a collider, a height, a place or a number the tests read. Run the parity hash.
@@ -107,34 +144,48 @@ edges, marbled water, the paper grade: all of `art-styles.md` applies) and repla
 --views 120,496,1558` (forest, meadow, stream; High, 844 x 390 at ratio 1, two friends), `--extra style=default`
 against `style=storybook`, the same build:
 
-| High, day | default | storybook |
+| High, day (forest / meadow / stream) | default | storybook |
 | --- | --- | --- |
-| triangles, colour pass (forest / meadow / stream) | 1.318M / 0.786M / 0.713M | **0.249M / 0.429M / 0.408M** |
-| triangles, shadow pass | 0.452M / 0.200M / 0.200M | **0.074M / 0.034M / 0.026M** |
-| draw calls, colour pass | 174 / 150 / 156 | 184 / 159 / 161 |
+| triangles, colour pass | 1.316M / 0.797M / 0.712M | **0.247M / 0.362M / 0.360M** |
+| triangles, shadow pass | 0.452M / 0.200M / 0.200M | **0.073M / 0.035M / 0.026M** |
+| draw calls, colour pass | 175 / 152 / 156 | 183 / 154 / 161 |
 | draw calls, shadow pass | 78 / 62 / 57 | 83 / 67 / 62 |
 | post chain draws | 12 | 1 |
-| fragments written (x screen) | 1.61 / 1.44 / 1.58 | **1.33 / 1.28 / 1.43** |
-| of which leaves | 0.69 / 0.06 / 0.24 | 0.50 / 0.11 / 0.19 |
-| of which grass and flower cards + plants | 0.17 / 0.60 / 0.27 | 0.11 / 0.31 / 0.12 |
-| SwiftShader scene ms | 2181 / 637 / 537 | 325 / 214 / 242 |
-| SwiftShader frame ms | 2243 / 877 / 784 | 337 / 205 / 224 |
+| fragments written (x screen) | 1.61 / 1.44 / 1.58 | **1.37 / 1.24 / 1.38** |
+| of which leaves | 0.70 / 0.06 / 0.24 | 0.51 / 0.11 / 0.15 |
+| of which grass, flowers, ferns (cards + plants) | 0.17 / 0.61 / 0.27 | 0.12 / 0.25 / 0.12 |
+| SwiftShader scene ms | 2060 / 1041 / 570 | 220 / 180 / 160 |
+| SwiftShader frame ms | 2040 / 706 / 739 | 222 / 227 / 282 |
 
-(Measured with eleven strokes a tuft; a tuft is now eight, so the meadow's and stream's triangle counts are
-lower than the table says by about a fifth of their grass. Not re-measured.)
+| High, sunset | default | storybook |
+| --- | --- | --- |
+| triangles, colour pass | 1.318M / 0.799M / 0.713M | **0.247M / 0.362M / 0.360M** |
+| triangles, shadow pass | 0.586M / 0.342M / 0.265M | **0.091M / 0.055M / 0.033M** |
+| draw calls, colour pass | 175 / 153 / 157 | 184 / 155 / 162 |
+| draw calls, shadow pass | 78 / 78 / 61 | 83 / 83 / 66 |
+| fragments written (x screen) | 1.61 / 1.43 / 1.58 | **1.36 / 1.24 / 1.38** |
+| SwiftShader scene ms | 2257 / 979 / 895 | 179 / 187 / 150 |
+| SwiftShader frame ms | 2188 / 1425 / 862 | 268 / 334 / 196 |
+
+(Both styles measured back to back at the branch's tip, `50b1218`; `gpu_default_head.txt` and
+`gpu_storybook_head.txt` beside the shots.)
 
 Read it like this. Triangles fall to between a fifth and a half, the shadow pass to a sixth and less. Overdraw
-falls 10 to 17%: opaque masses and strokes in place of alpha-cut cards (a discarded card fragment is shaded and
+falls 13 to 15%: opaque masses and strokes in place of alpha-cut cards (a discarded card fragment is shaded and
 not counted, so the real saving on cards is larger than the count shows). Texture reads fall hardest: no ground
 photographs (the default terrain reads up to 8, and 4 more for its environment light as a Standard material;
 this one reads one noise texture three or four times as a Lambert material), no bark, leaf or prop photographs,
-no normal maps anywhere. **Draw calls are 5 to 10 higher**, not lower: a doll is 13 meshes (one per limb
+no normal maps anywhere. **Draw calls are 2 to 9 higher in the colour pass and 5 higher in the shadow pass**, not lower: a doll is 13 meshes (one per limb
 segment), a board 6, where a downloaded character was fewer, bigger meshes. That is the one number that went the
 wrong way; a doll skinned on the GPU as one mesh would bring it under the default's. The milliseconds are a
 CPU's and prove nothing about a phone.
 
-Downloads the style never makes: ground photographs (14 MB folder), scanned props (4.5 MB), characters (8.4 MB),
-the grass card, the Valley flower atlas, the timber planks.
+Downloads, measured (`performance.getEntriesByType('resource')`, the production build under `vite preview`, a
+ride from z 496): the storybook fetches the app and ez-tree's ten tree photographs (2.1 MB, unused: see "Left as
+it is") and none of `ground/`, `props/` or `rider/`; the default fetched 10.9 MB of ground photographs, 4 MB of
+props and 8.5 MB of characters in the same ride. The service worker stores only what the game fetches
+(`public/sw.js`: nothing is fetched ahead), so a shipped build does not pull them in either. Voices are fetched
+in both.
 
 ### What it looks like, and what falls short of the reference
 Shots (SwiftShader): `<scratchpad>/style2_storybook/`, each as `_default` and `_storybook`: start, forest,
@@ -152,8 +203,19 @@ them) and the Workshop.
   - Faces are two dots: fine from the chase camera, plain on the title screen.
   - A doll's joints are separate tubes (elbows and knees show a seam when bent far).
   - No arched bridge, no stone ruins: nothing in the trail's design has them.
+  - The tread and a berm's wall go grey-lilac in shade (the shade is violet by design): at the start, under the
+    trees, the ribbon reads by its edge lines more than by its colour. A berm wall is a broad plain surface.
+  - A burnt forest's floor is one violet-grey wash; the lake inside the first burn sits in it.
 
 ### Not verified
 No GPU and no phone here: frame rate, the look on a real screen, motion (whether the dabs, rims and the paper's
-wobble crawl as you ride), touch, sound. The Low, Medium and Ultra presets were not shot in this style (it reads
-the same preset numbers as the default). Friends' and strangers' voices are unaffected but were not listened to.
+wobble crawl as you ride), touch, sound.
+- **Pop-in was not measured** (`tools/popmeter.cjs` was not run): every tree's levels of detail and impostor are
+  new, the impostors are baked unlit from vertex colours while the meshes carry dabs and leaf layers, and the
+  hand-over between them was only seen in still shots.
+- Drawn without a console error or warning, one phone shot each: every Start-at kind (ruts, long steep, grand
+  hill, steep drop, berm, berm jump, pump track, flow, ford, boulders, split, brush, burn, skill, mountain, vista,
+  long view, Sidewinder, lake, bridge, landmark), the ambulance on its way, a fall, Low at two places, a great
+  lake, the production build. A checkpoint starts 80 m before its feature: several of those shots show the
+  approach, not the feature (ruts, a seesaw, a long bridge's rails were not seen close).
+- Medium and Ultra were not shot. A rider switch on the title screen, and the arrival glow, were not exercised.
