@@ -206,11 +206,11 @@ function leafMaterial(uniforms, rows) {
       '#include <color_fragment>',
       /* glsl */ `#include <color_fragment>
   { float owH = owHash( gl_FragCoord.xy ); if ( owH > vOwFade * 1.02 || owH < vOwFadeIn ) discard; }
-  { // leaves in rows: scalloped bands, each lit along its top and dark where it tucks under the one above
+  { // leaves in layers: uneven bands that wander (no two alike), each dark where it tucks under the one above
     vec2 owS = vec2( vWPos.x + vWPos.z * 0.62, vWPos.y - vOwBaseY ) * ${rows.toFixed(2)};
-    float owRow = owS.y + 0.2 * cos( owS.x * 6.2832 + floor( owS.y ) * 2.4 ) + 0.1 * owNoise( owS * 1.7 );
+    float owRow = owS.y + 0.9 * owNoise( owS * vec2( 0.9, 0.35 ) ) + 0.3 * owNoise( owS * vec2( 2.3, 1.1 ) + 5.1 );
     float owF = fract( owRow );
-    diffuseColor.rgb *= mix( 0.7, 1.06, smoothstep( 0.08, 0.26, owF ) ) * mix( 1.0, 1.1, smoothstep( 0.7, 0.9, owF ) );
+    diffuseColor.rgb *= mix( 0.78, 1.05, smoothstep( 0.06, 0.2, owF ) );
   }`,
     );
     paintPatch(shader, { edge: 0.34, dab: 0.16, dabScale: 0.9 });

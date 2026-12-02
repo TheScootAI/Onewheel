@@ -154,6 +154,7 @@ async function boot() {
     riderFiles.set(name, f);
     return f;
   }
+  const builtIn = (name) => !OBJECTS && BUILT_IN.has(name); // (the storybook style draws the mannequin as a doll too, like any character)
   const picks = new Picks(); // the current pick of each body: the last pick wins, and the Ride button waits for those only
   const built = { player: new Built(3, disposeSkin), friend0: new Built(2, disposeSkin), friend1: new Built(2, disposeSkin) };
   const building = new Map(); // body:name -> Promise<Skin>
@@ -334,8 +335,8 @@ async function boot() {
     applyBoardStyle(); // a picked rail colour stays; 'Character' follows the rider
     for (const b of riderButtons) b.classList.toggle('sel', b.dataset.r === name);
     refreshMenu();
-    const ready = BUILT_IN.has(name) ? null : built.player.get(name);
-    if (ready || BUILT_IN.has(name)) {
+    const ready = builtIn(name) ? null : built.player.get(name);
+    if (ready || builtIn(name)) {
       picks.none('player', name);
       rider.setLoading(null);
       rider.setSkin(ready); // built already: no stand-in at all
@@ -384,8 +385,8 @@ async function boot() {
   // (a built character comes back at once; else a promise of { skin }, or null when overtaken: friends.js set)
   const friends = new Friends(scene, sim.colliders, (name, slot) => {
     const body = 'friend' + slot;
-    const ready = name && !BUILT_IN.has(name) ? built[body].get(name) : null;
-    if (ready || !name || BUILT_IN.has(name)) {
+    const ready = name && !builtIn(name) ? built[body].get(name) : null;
+    if (ready || !name || builtIn(name)) {
       picks.none(body, name);
       built[body].wear(ready ? name : '');
       return ready;

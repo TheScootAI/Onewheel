@@ -29,8 +29,8 @@ export const GROUND = {
   sandLight: hex('#f3dcae'),
   sandDark: hex('#b9925f'),
   granite: hex('#d2ccc6'),
-  char: hex('#3c3644'),
-  ash: hex('#9a96a2'),
+  char: hex('#6a6070'),
+  ash: hex('#c2bcc4'),
 };
 
 export function storybookTerrainMaterial(quality) {
