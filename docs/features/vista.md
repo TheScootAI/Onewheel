@@ -274,6 +274,8 @@ framing pines.
   | 22920 the crest of the second | 167 + 68 / 175 + 55 | 1.11M / 1.09M | 1.63 / 1.35 | 919 / 1171 |
   | 23400 its valley | 187 + 79 / 183 + 57 | 1.72M / 1.03M | 1.84 / 1.32 | 2695 / 780 |
   | 120, 1040 (forest, the first vista) | the same | the same | the same | the same |
+  | sunset, 13560 / 13650 / 14050 | 163 + 69 / 177 + 54, 172 + 78 / 165 + 57, 196 + 78 / 188 + 57 | 1.11M / 1.08M, 1.42M / 1.04M, 1.73M / 1.04M | 1.43 / 1.35, 2.77 / 1.32, 2.37 / 1.30 | 912 / 672, 3196 / 731, 2887 / 672 |
+  | sunset, 22920 / 23400 | 168 + 73 / 176 + 55, 188 + 79 / 184 + 57 | 1.10M / 1.09M, 1.72M / 1.03M | 1.63 / 1.35, 1.85 / 1.32 | 1355 / 679, 3066 / 755 |
 
   | view (z), Low | calls colour + shadow | triangles | frags |
   | --- | --- | --- | --- |
@@ -285,7 +287,11 @@ framing pines.
   520 to 640 m in the frustum, a few lake cells) and the shadow pass 9 to 13 fewer (no forest); everywhere
   below, the open land makes it cheaper than the same mountain was. Before the far water was limited to
   ahead (the first try built it 1500 m across too: a stream's cells off to the side) the crests cost 55 to
-  66 more calls. CPU: 512 m tiles build in the same time as any tile (35 x 35 samples), one a frame; the far
+  66 more calls. (Measured again with the final 540 m by 1450 m corridor: the same calls, fewer impostors.)
+  Pop-in (`tools/popmeter.cjs`, High, day, solo, 7 m/s): over the crest and first leg (z 13561 to 13577,
+  56 m of trail) 54 changed px per metre, all terrain tile swaps (worst 1181 px), against 52 on the first
+  kind's way down and 75 on a plain mountain; from z 14383 to 14476 (toward where the haze comes back)
+  forest 0, cover 0, terrain 15 px per metre (the 274 of "movers" there are people and animals). CPU: 512 m tiles build in the same time as any tile (35 x 35 samples), one a frame; the far
   water's dry cells cost nine `waterAt` calls each, 64 a frame.
 
 ## Screenshots (software GL, `?frames=3`, 844 x 390, High unless said; solo)
