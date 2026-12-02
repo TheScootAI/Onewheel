@@ -8,6 +8,7 @@
 // and the ragdoll work with are where they were for it; only what is hung on them is new.
 
 import * as THREE from 'three';
+import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { blob, lathe, tube, chunk, join, paint, place, rgb, mixRgb, mulRgb } from './kit.js';
 
 const DIMS = {
@@ -67,8 +68,55 @@ function plateTexture(text) {
   return t;
 }
 
+const DEG = Math.PI / 180;
+const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+
+/**
+ * Hair as ONE smooth shell on the skull (the owner: "some of the chararacters hair on the back is just like
+ * three clumps. Need to fix that, it looks weird"): a grid wrapped round the back of the head, `half`
+ * radians either side of the nape (PI: all the way round, a cap), from the latitude `top` (PI / 2: the crown;
+ * lower: where a hat sits, the shell ends under it) down to the hairline `line(phi)`, a latitude for each
+ * azimuth (phi 0 is the nape, +-PI the brow). The last row tucks into the scalp, so the hairline is a clean
+ * edge of the mesh, never a facet's zigzag. `thick` is the hair's depth in skull radii, `bulge` the extra at
+ * the back of the head, `wave` a tousle. Symmetric left to right (a goofy rider's head is the same head).
+ */
+export function hairShell(R, at, { half = Math.PI, top = Math.PI / 2, line, thick = 0.06, bulge = 0.5, wave = 0, cols = 20, rows = 6, color }) {
+  const pos = [];
+  const rgbs = [];
+  const idx = [];
+  const full = half >= Math.PI - 1e-6;
+  for (let j = 0; j <= cols; j++) {
+    const phi = -half + (2 * half * j) / cols;
+    const a = Math.abs(phi);
+    const lb = Math.min(top, line(a));
+    const back = Math.max(0, Math.cos(phi));
+    const edge = full ? 1 : 1 - 0.85 * ss(half - 28 * DEG, half, a); // (an open shell thins out to its ends)
+    for (let i = 0; i <= rows + 1; i++) {
+      const v = Math.min(1, i / rows);
+      const lat = top + (lb - top) * v;
+      let r = 1 + thick * edge * (1 + bulge * back * Math.sin(Math.PI * Math.min(1, v * 1.15)) ** 2 + wave * Math.cos(a * 7 + 1.3) * Math.sin(v * 5 + a * 2));
+      if (i === rows) r = 1 + (r - 1) * 0.72; // a rounded lip,
+      if (i === rows + 1) r = 0.955; // then under the scalp
+      const cl = Math.cos(lat);
+      pos.push(at[0] + R * 0.97 * r * cl * Math.sin(phi), at[1] + R * r * Math.sin(lat), at[2] - R * 0.98 * r * cl * Math.cos(phi));
+      rgbs.push(...color(v, back));
+      if (j < cols && i <= rows) {
+        const k = j * (rows + 2) + i;
+        idx.push(k, k + rows + 2, k + 1, k + 1, k + rows + 2, k + rows + 3);
+      }
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(rgbs, 3));
+  g.setIndex(idx);
+  const out = mergeVertices(g, 1e-5); // (the crown's fan and a cap's seam at the brow become one)
+  out.computeVertexNormals();
+  return out;
+}
+
 /** The head, local +z the face, origin the head joint (the base of the skull). */
-function headGeometry(C) {
+export function headGeometry(C) {
   const skin = col(C.skin);
   const hair = col(C.hair);
   const parts = [];
@@ -122,9 +170,16 @@ function headGeometry(C) {
     return paint(g, typeof colr === 'function' ? colr : () => colr);
   };
   const tuft = (x, y, z, r, c = hair, s = 1) => parts.push(paint(blob({ r: [r, r * 0.8, r * 1.1], at: [x, y, z], detail: 1, lump: 0.25, seed: Math.round(x * 97 + z * 61 + 9) }), () => mulRgb(c, s)));
-  const fringe = (c = hair) => {
-    // hair showing under a brim: tousled clumps across the brow and down the nape
-    for (const [x, y, z, r] of [[-0.12, 0.085, 0.15, 0.055], [-0.04, 0.1, 0.19, 0.06], [0.06, 0.095, 0.185, 0.055], [0.135, 0.08, 0.13, 0.05], [-0.15, 0.0, -0.13, 0.07], [0, -0.02, -0.19, 0.075], [0.15, 0.0, -0.13, 0.07]]) tuft(x, cy + y, z, r, c);
+  // hair's own shade: a little darker down the back of the head, towards the hairline
+  const shade = (c = hair) => (v, back) => mulRgb(c, 1 - 0.2 * v * v * back);
+  /** A hairline: `nape` at the back, `side` over the ears, (an open shell's) up to `top` at its ends. */
+  const hairline = (nape, side, { top = side, half = Math.PI, points = 0 } = {}) => (a) =>
+    (nape + points * Math.abs(Math.sin(a * 5.5)) * Math.max(0, Math.cos(a))) * (1 - ss(38 * DEG, 76 * DEG, a)) + side * ss(38 * DEG, 76 * DEG, a) + (top - side) * ss(half - 20 * DEG, half, a);
+  const fringe = (top, half, { nape = -40 * DEG, side = 9 * DEG, thick = 0.07, bulge = 0.5, wave = 0.12, c = hair } = {}) => {
+    // hair showing under a brim: tousled clumps across the brow, and ONE mass round the back of the head
+    // from under the hat down to the nape
+    for (const [x, y, z, r] of [[-0.12, 0.085, 0.15, 0.055], [-0.04, 0.1, 0.19, 0.06], [0.06, 0.095, 0.185, 0.055], [0.135, 0.08, 0.13, 0.05]]) tuft(x, cy + y, z, r, c);
+    parts.push(hairShell(R, [0, cy, 0.01], { half, top, line: hairline(nape, Math.min(side, top), { top, half }), thick, bulge, wave, cols: 16, rows: 5, color: shade(c) }));
   };
   if (C.head === 'skate' || C.head === 'army') {
     const hc = col(C.helmet);
@@ -148,18 +203,18 @@ function headGeometry(C) {
     }
     // chin strap
     parts.push(paint(tube([[-R * 0.98, cy + 0.02, 0.02, 0.008], [-R * 0.8, cy - 0.12, 0.06, 0.008], [0, cy - R * 1.0, 0.07, 0.008], [R * 0.8, cy - 0.12, 0.06, 0.008], [R * 0.98, cy + 0.02, 0.02, 0.008]], 4), () => [0.03, 0.03, 0.035]));
-    if (C.head === 'skate' && C.hair !== C.skin) fringe();
+    if (C.head === 'skate' && C.hair !== C.skin) fringe(15 * DEG, 100 * DEG, { nape: -36 * DEG, side: 9 * DEG, thick: 0.065 }); // (it starts inside the helmet)
   } else if (C.head === 'bowler') {
     const hc = col(C.helmet);
     parts.push(dome(R * 1.02, () => hc, 0.42, 1.08));
     parts.push(paint(lathe([[R * 0.98, cy + 0.085], [R * 1.42, cy + 0.07], [R * 1.46, cy + 0.085], [R * 1.4, cy + 0.1], [R * 0.98, cy + 0.11]], 16), () => mulRgb(hc, 0.9)));
     parts.push(paint(lathe([[R * 1.03, cy + 0.1], [R * 1.03, cy + 0.125]], 16), () => col('#8a2f2a')));
-    fringe();
+    fringe(21 * DEG, 122 * DEG, { nape: -40 * DEG, side: 9 * DEG, thick: 0.06, bulge: 0.7, wave: 0.06 }); // (neat, up to the brim)
   } else if (C.head === 'campaign') {
     const hc = col(C.helmet);
     // a campaign hat: a wide flat brim, a tall pinched crown, a dark band
     parts.push(paint(lathe([[0, cy + 0.1], [R * 1.75, cy + 0.085], [R * 1.78, cy + 0.1], [R * 1.72, cy + 0.112], [R * 0.95, cy + 0.12], [R * 0.86, cy + 0.2], [R * 0.6, cy + 0.27], [R * 0.2, cy + 0.26], [0, cy + 0.235]], 16, { wave: (th, k) => (k >= 5 && k <= 6 ? 1 - 0.12 * Math.abs(Math.cos(th * 2)) : 1) }), (x, y) => (y > cy + 0.118 && y < cy + 0.15 ? col('#5a3620') : hc)));
-    fringe();
+    fringe(24 * DEG, 122 * DEG, { nape: -47 * DEG, side: 4 * DEG, thick: 0.085, bulge: 0.6, wave: 0.2 }); // (shaggier, over the collar)
   } else if (C.head === 'puffs') {
     // a cap of tight curls and two big puffs
     parts.push(dome(R * 1.06, () => hair, 0.25));
