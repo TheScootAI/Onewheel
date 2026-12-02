@@ -25,8 +25,9 @@ the module is on the classic look and `TIME` is the preset object itself (the te
 exactly what they saw before).
 
 **The classic look is unchanged.** Every line of GLSL a style stands for is left out of the classic text
-rather than set to nothing. Checked: the source of every compiled program (`gl.getShaderSource`, vertex and
-fragment, hashed) is identical between the build before this change and this build with `?style=default`, at
+rather than set to nothing. Checked on the final code: the source of every distinct compiled program
+(`gl.getShaderSource`, vertex and fragment, hashed; 31 a view) is identical between the build before this change
+and this build with `?style=default`, at
 forest z 120 day High, stream z 1558 sunset High, great lake z 3700 day Low and meadow z 496 sunset Ultra. The
 JS side: `TIME` is the same object, the leaf levels are the same geometry (`F` null), the vignette 0.34.
 
@@ -128,12 +129,17 @@ is more than the classic look's. Low and Medium were not measured.
 `tools/shotset.cjs`, software GL, High. Paired before (`?style=default`) and after at 844 x 390 (the owner's
 phone) and 1600 x 740, day and sunset: the start, a meadow (z 496), dense forest (z 120), a stream (z 1558), a
 great lake (z 3700), a mountain lookout (z 1040), a vista (`?start=vista`), a long view (`?start=longview`), a
-flow section (`?start=flow`), the Workshop and the title screen. They are not kept in the repository.
+flow section (`?start=flow`), the Workshop and the title screen. They are not kept in the repository. "Before" is this build with `?style=default`.
 
 ## What falls short of the references
 
 A game shader is not a film render. Plainly:
 
+- **A solid clump hides more than a twig did.** Where a bough hangs between the camera and the rider (the
+  ruts' hill, `?start=ruts`), the classic look hides the rider too, but its needles are see-through; here
+  the leaves within 4.5 m of the camera dither away (`foliage.near`), which shows the rider and the tread
+  through a speckle, and clumps further off still cover part of the view. The brush run reads well (a hedge of
+  round clumps either side, the tread clear).
 - **No soft bounce light, no ambient occlusion, no subsurface.** The references glow because light bounces
   and scatters; here shade is one flat teal fill. Under a closed canopy the floor is a fairly even dark green.
 - **The shapes underneath are the same.** Trees are ez-tree's branch skeletons with clumps on them, not
