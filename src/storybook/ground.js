@@ -118,7 +118,7 @@ float owRimOf(float m, float at, float w) { return 1.0 - smoothstep(0.0, w, abs(
     // and a drawn line along each edge
     float worn = ribbon * (1.0 - smoothstep(0.0, 0.5, td));
     vec3 cTread = mix(${v3(G.sand)}, ${v3(G.sandLight)}, max(smoothstep(0.3, 0.33, worn + (nzM.a - 0.5) * 0.5), lip));
-    cTread = mix(cTread, ${v3(G.sandDark)}, wall * (1.0 - ribbon) * (1.0 - lip) * 0.55);
+    cTread = mix(cTread, ${v3(G.sandDark)}, wall * (1.0 - ribbon) * (1.0 - lip) * 0.28);
     cTread = mix(cTread, cTread * 0.9, smoothstep(0.6, 0.63, nzM.b) * (1.0 - lip)); // a patch of damp here and there
     cTread *= 1.0 + 0.1 * vBerm.z + 0.14 * owVista + 0.3 * uFar * owVista * smoothstep(200.0, 600.0, owFar);
     col = mix(col, cTread, tread);

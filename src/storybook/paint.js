@@ -6,7 +6,8 @@
 //     every form, as a wash dries;
 //   - dabs: the colour settles into two or three flat tones in blotches fixed in the world, the
 //     brush's marks.
-// Only imported when timeofday.js OBJECTS is set (never in Node, never in the default style).
+// Only used when timeofday.js OBJECTS is set (never in Node, never in the default style); building
+// anything here needs a browser.
 
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';

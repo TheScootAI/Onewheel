@@ -33,12 +33,12 @@ const LOOKS = {
 };
 const SOLE = hex('#3a302c'); // dark gum rubber (the owner: soles are dark, not white)
 
-let dollMat = null;
-const paint = () => (dollMat = dollMat || paintMaterial({ edge: 0.5, dab: 0.1, dabScale: 9, key: 'doll' }));
-const plates = {};
+// A material of its own per doll (one program between them: the same cache key). rider.js fades a newly arrived
+// character in through its materials' emissive, and main.js disposes a doll's materials when it is dropped:
+// shared, one doll's arrival would glow on every rider and one doll's going would take the others' with it.
+const paint = () => paintMaterial({ edge: 0.5, dab: 0.1, dabScale: 9, key: 'doll' });
 /** A race plate: a white card with a checkered edge and the number, as the characters wear on the left thigh. */
 function plateMaterial(text) {
-  if (plates[text]) return plates[text];
   const map = canvasTexture(64, (g, s) => {
     g.fillStyle = '#fbf7ee';
     g.fillRect(0, 0, s, s);
@@ -49,7 +49,7 @@ function plateMaterial(text) {
     g.textBaseline = 'middle';
     g.fillText(text, s / 2, s / 2 + 3);
   });
-  return (plates[text] = new THREE.MeshLambertMaterial({ map }));
+  return new THREE.MeshLambertMaterial({ map }); // (its own: disposed with its doll, map and all)
 }
 
 const _a = new THREE.Vector3(), _x = new THREE.Vector3(), _y = new THREE.Vector3(), _z = new THREE.Vector3(), _f = new THREE.Vector3(), _g = new THREE.Vector3();
@@ -77,8 +77,9 @@ export class Doll {
     this.object.name = 'doll:' + name;
     const col = (c) => (c === 'skin' ? L.skin : Array.isArray(c) ? c : hex(c));
     const bands = (list) => (t) => col(list.find((b) => t <= b[0] + 1e-6)?.[1] ?? list[list.length - 1][1]);
+    const mat = paint();
     const mesh = (geo) => {
-      const m = new THREE.Mesh(geo, paint());
+      const m = new THREE.Mesh(geo, mat);
       m.castShadow = m.receiveShadow = true;
       m.frustumCulled = false; // (posed far from where it was built)
       this.object.add(m);

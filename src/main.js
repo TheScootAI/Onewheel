@@ -6,6 +6,11 @@ import { Terrain, makeTerrainMaterial, GROUND_LAYERS } from './world/terrain.js'
 import { trailAhead, trailDX, trailX, nearestTrail, placeAt, setCourse, PLACE_PERIOD } from './world/land.js';
 import { pickCourse } from './course.js';
 import { TIME, TIME_NAME, saveTime, OBJECTS, STYLE_NAME } from './timeofday.js';
+// (the storybook style's own objects, docs/features/art-styles2.md. Imported statically: a dynamic import makes a second
+// chunk that asks for app.js without the entry's ?v= query, and the browser then runs the whole game twice.)
+import { buildStorybookTrees } from './storybook/trees.js';
+import { storybookProps } from './storybook/props.js';
+import { Doll } from './storybook/figure.js';
 // (the page says which art style it is in, for the style's own colours in index.html: docs/features/art-styles2.md)
 if (STYLE_NAME !== 'default') document.documentElement.dataset.style = STYLE_NAME;
 import { buildPrototypes, texturesReady } from './world/trees.js';
@@ -166,7 +171,7 @@ async function boot() {
     const key = body + ':' + name;
     if (!building.has(key)) {
       const p = riderFile(name)
-        .p.then(OBJECTS ? (id) => import('./storybook/figure.js').then((m) => new m.Doll(id)) : parseSkin)
+        .p.then(OBJECTS ? (id) => new Doll(id) : parseSkin)
         .then((s) => (built[body].put(name, s), s))
         .finally(() => building.delete(key));
       building.set(key, p);
@@ -196,7 +201,7 @@ async function boot() {
   hud.progress(0.05, 'Growing the forest');
   await nextFrame();
   // (the storybook style, timeofday.js OBJECTS: its own trees, src/storybook/trees.js, and nothing to download for them)
-  const protos = await (OBJECTS ? (await import('./storybook/trees.js')).buildStorybookTrees : buildPrototypes)(async (f) => {
+  const protos = await (OBJECTS ? buildStorybookTrees : buildPrototypes)(async (f) => {
     hud.progress(0.05 + f * 0.5);
     await nextFrame();
   });
@@ -275,7 +280,7 @@ async function boot() {
   // The scanned props are a nicety: they start downloading only now, so they do not
   // compete with the textures above, and the ride never waits for them or fails with them.
   // (the storybook style draws its own, built here and now: src/storybook/props.js)
-  const propsDone = (OBJECTS ? import('./storybook/props.js').then((m) => m.storybookProps()) : loadProps(A + 'props/', loader))
+  const propsDone = (OBJECTS ? Promise.resolve().then(storybookProps) : loadProps(A + 'props/', loader))
     .then((p) => cover.addProps(p))
     .catch((err) => console.warn('scanned props unavailable:', err));
   // The Valley meadow plants baked into flower cards (meadowcards.js; off with ?cards=old): after the
