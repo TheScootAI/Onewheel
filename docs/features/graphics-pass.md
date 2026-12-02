@@ -658,3 +658,21 @@ and the thinner far forest look in motion on a real screen; the adapt ladder's b
 change (it should step down less often). Software GL renders the same pictures but its timing says
 nothing about a phone's GPU. Third pass: what the fewer triangles buy on the iPad or phone; how the
 airier forest and the open trail read in motion (only fixed cameras were looked at).
+
+### As CLAUDE.md had it (moved 2026-12-02, verbatim)
+
+- The owner plays on a phone held sideways (about 844 x 390 CSS px). The game now defaults to **High** everywhere, a phone included
+  ("default to high quality not low", 2026-11-29): `pickQuality` falls back to High, and the saved
+  preset key is `tf-quality-v2` so an older save of Low is dropped (a pick made from now on is
+  kept); `adapt.js` sheds load on a phone that cannot hold it. Ultra Lite was tried and removed ("ultra lite is still unplayable.  So no need for it."). The
+  whole title screen must fit that height (`@media (max-height: 480px)` in `index.html`),
+  and the pause menu's FPS button is how they can report real frame rates (the readout always starts off, by the owner's request): ask for the readout
+  (`60 fps  low  844x390  1.06M tris  155 calls`) when performance comes up.
+
+### As CLAUDE.md had it (moved 2026-12-02, verbatim)
+
+- The owner plays on a phone held sideways (about 844 x 390 CSS px). The game now defaults to **High** everywhere, a phone included
+  ("default to high quality not low", 2026-11-29): `pickQuality`, key `tf-quality-v2`; `adapt.js` sheds load. Ultra Lite was tried and removed ("ultra lite is still unplayable.  So no need for it."). The
+  whole title screen must fit that height (`@media (max-height: 480px)` in `index.html`),
+  and the pause menu's FPS button is how they can report real frame rates (the readout always starts off, by the owner's request): ask for the readout
+  (`60 fps  low  844x390  1.06M tris  155 calls`) when performance comes up.

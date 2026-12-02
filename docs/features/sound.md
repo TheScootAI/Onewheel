@@ -98,3 +98,21 @@ Three things stood in the way, none checkable here; keep all three (`audio.js` h
   sound starts only inside a tap (`sound.unlock()` on every gesture, iOS parks it when hidden); the
   ring/silent switch needs `navigator.audioSession.type = 'playback'` (or a silent looping `<audio>`);
   and the mix was far too quiet (-28 dBFS riding, -47 standing still): `LEVEL` in `audio.js`.
+
+### As CLAUDE.md had it (moved 2026-12-02, verbatim)
+
+- **Pushback beep and haptic buzz** (the owner: "When I hit pushback there should be a slight
+  beep, then haptic feedback as it approaches nosedive territory. That is what the real onewheel
+  does"). The board decides: `sim.beep` (from 22 mph) and `sim.haptic` (0..1, from 25 mph to the
+  nosedive speed); `Sound._warn()` plays one soft beep (the owner asked for "just one beep", twice
+  "a bit quieter") and a pulsing buzz, `rumble.js` vibrates (Android) and rumbles a gamepad; the HUD
+  says "Ease off — nosedive risk" past `sim.haptic` 0.5. `tests/physics.test.mjs`. Details: `sound.md`.
+  Then "Also there is no haptic feedback in the controller when I hit pushback": made firmer (`rumble.js`). Later "remove the first pushback beep": no 22 mph sound (the pulse stays). "lower the volume of the pushback "haptics"": the buzz sound is half (`Sound._warn`).
+
+### As CLAUDE.md had it (moved 2026-12-02, verbatim)
+
+- **Sound has to be heard on the phone's own speaker** ("I am not hearing sound"). Three things
+  stood in the way, none checkable here; keep all three (a tap, the silent switch, `LEVEL`: `docs/features/sound.md`). The
+  owner then said "the voices need to be louder": `VOICE_RMS` 0.11 / `VOICE_PEAK` 0.41, and the riding bed
+  ducks to `DUCK` 0.4 under a spoken line. Later: "sound is not working from the start, i have to go in and adjust the sound to get it to work" (a controller ride start is no gesture: `sound.start()` on the first tap anywhere). Then "the sound is gone until i touch the screen again": pause only mutes. **There is no sound on / off
+  control** (removed at the owner's request, 2026-11-29: no Sound button or M key, an old `tf-mute` ignored).

@@ -1,0 +1,59 @@
+{
+  "format": "trailfloat-section",
+  "version": 0,
+  "name": "Features test",
+  "author": "tests",
+  "zone": {
+    "a": 3790,
+    "b": 3960
+  },
+  "features": [
+    {
+      "id": "r1",
+      "kind": "rock",
+      "s": 3806,
+      "size": 0.4,
+      "offset": 0.2
+    },
+    {
+      "id": "o1",
+      "kind": "root",
+      "s": 3812
+    },
+    {
+      "id": "k1",
+      "kind": "kicker",
+      "s": 3830,
+      "height": 0.4
+    },
+    {
+      "id": "b1",
+      "kind": "berm",
+      "s": 3865,
+      "side": "left",
+      "height": 1,
+      "length": 30
+    },
+    {
+      "id": "d1",
+      "kind": "drop",
+      "s": 3900,
+      "height": 0.5
+    },
+    {
+      "id": "s1",
+      "kind": "seesaw",
+      "s": 3880
+    }
+  ],
+  "curve": [],
+  "height": [
+    {
+      "id": "h1",
+      "s": 3930,
+      "dy": 1.5,
+      "span": 10
+    }
+  ],
+  "terrain": []
+}

@@ -1,0 +1,21 @@
+{
+  "format": "trailfloat-section",
+  "version": 0,
+  "name": "Unsafe curve",
+  "author": "tests",
+  "zone": {
+    "a": 3130,
+    "b": 3230
+  },
+  "features": [],
+  "curve": [
+    {
+      "id": "c1",
+      "s": 3182,
+      "dx": 12,
+      "span": 12
+    }
+  ],
+  "height": [],
+  "terrain": []
+}

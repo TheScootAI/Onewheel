@@ -12,71 +12,17 @@ import {
   trailX,
 } from './world.js';
 
-export const DEFAULT_CURVE_SPAN = 30; // m each side along z affected by one curve point
-export const DEFAULT_HEIGHT_SPAN = 30; // m each side along z affected by one height point
+// The bells, the zone's fade and the sideways / height falloffs are the game's own (src/world/sections.js):
+// one copy, so what is previewed here is what land.js lays over the world.
+import { DEFAULT_CURVE_SPAN, DEFAULT_HEIGHT_SPAN, SHIFT_IN, HEIGHT_IN, HEIGHT_OUT, shiftOut, zoneFade, evalLocalBells } from '../src/world/sections.js';
+
+export { DEFAULT_CURVE_SPAN, DEFAULT_HEIGHT_SPAN, evalLocalBells };
 
 function smoothstep(edge0, edge1, x) {
   const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
   return t * t * (3 - 2 * t);
 }
-
-function zoneBoundaryFade(a, b, s) {
-  const fadeW = Math.min(16, (b - a) * 0.15);
-  if (fadeW <= 0) return 0;
-  return smoothstep(a, a + fadeW, s) * (1 - smoothstep(b - fadeW, b, s));
-}
-
-/**
- * Evaluate a list of localized raised-cosine bell points `[{ s, v, span }]` at trail parameter `z`
- * inside zone [a, b]. Strictly 0 outside every point's [s - span, s + span] and outside [a, b].
- * Returns `{ v, dv, ddv }` (value, 1st and 2nd derivatives wrt z).
- */
-export function evalLocalBells(a, b, points, z, defaultSpan = 30) {
-  if (!points || points.length === 0 || z <= a || z >= b) {
-    return { v: 0, dv: 0, ddv: 0 };
-  }
-  let v = 0;
-  let dv = 0;
-  let ddv = 0;
-  for (let i = 0; i < points.length; i++) {
-    const p = points[i];
-    const span = p.span > 0 ? p.span : defaultSpan;
-    const dz = z - p.s;
-    if (dz <= -span || dz >= span) continue;
-    const k = Math.PI / span;
-    const theta = k * dz;
-    const c = Math.cos(theta);
-    const s = Math.sin(theta);
-    // Raised cosine bell: w = 0.5*(1 + cos(k*dz)), w' = -0.5*k*sin(k*dz), w'' = -0.5*k^2*cos(k*dz).
-    v += p.v * 0.5 * (1 + c);
-    dv += -p.v * 0.5 * k * s;
-    ddv += -p.v * 0.5 * k * k * c;
-  }
-  if (v === 0 && dv === 0 && ddv === 0) return { v: 0, dv: 0, ddv: 0 };
-
-  const fade = zoneBoundaryFade(a, b, z);
-  if (fade >= 1) return { v, dv, ddv };
-  // Approximate boundary derivatives via central difference only in the narrow end fade bands.
-  const eps = 0.25;
-  const rawVal = (zz) => {
-    let sum = 0;
-    for (let i = 0; i < points.length; i++) {
-      const p = points[i];
-      const span = p.span > 0 ? p.span : defaultSpan;
-      const dz = zz - p.s;
-      if (dz > -span && dz < span) sum += p.v * 0.5 * (1 + Math.cos((Math.PI * dz) / span));
-    }
-    return sum * zoneBoundaryFade(a, b, zz);
-  };
-  const vp = rawVal(z + eps);
-  const vm = rawVal(z - eps);
-  const vc = v * fade;
-  return {
-    v: vc,
-    dv: (vp - vm) / (2 * eps),
-    ddv: (vp - 2 * vc + vm) / (eps * eps),
-  };
-}
+const zoneBoundaryFade = zoneFade;
 
 /**
  * Compile a lightweight shaper evaluator for `doc` so repeated sampling (e.g. terrain mesh build)
@@ -92,6 +38,10 @@ export function createShaper(doc) {
     .map((p) => ({ s: p.s, v: p.dy, span: p.span > 0 ? p.span : DEFAULT_HEIGHT_SPAN }));
 
   const hasCurve = curvePts.length > 0 && zone.b > zone.a;
+  // (the band the ground is sheared over widens with the largest shift, so it never folds: sections.js shiftOut)
+  let cmax = 0;
+  if (hasCurve) for (let z = zone.a; z <= zone.b; z += 0.5) cmax = Math.max(cmax, Math.abs(evalLocalBells(zone.a, zone.b, curvePts, z, DEFAULT_CURVE_SPAN).v));
+  const shiftOutM = shiftOut(cmax);
   const hasHeight = heightPts.length > 0 && zone.b > zone.a;
 
   const curveAt = (s) => (hasCurve ? evalLocalBells(zone.a, zone.b, curvePts, s, DEFAULT_CURVE_SPAN) : { v: 0, dv: 0, ddv: 0 });
@@ -171,14 +121,14 @@ export function createShaper(doc) {
 
     let y;
     if (cOff !== 0) {
-      const shiftFade = 1 - smoothstep(10, 28, absLat);
+      const shiftFade = 1 - smoothstep(SHIFT_IN, shiftOutM, absLat);
       y = groundHeight(x - cOff * shiftFade, z, out);
     } else {
       y = groundHeight(x, z, out);
     }
 
     if (hOff !== 0) {
-      const hFade = 1 - smoothstep(3, 22, absLat);
+      const hFade = 1 - smoothstep(HEIGHT_IN, HEIGHT_OUT, absLat);
       y += hOff * hFade;
     }
 

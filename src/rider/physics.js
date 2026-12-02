@@ -198,7 +198,7 @@ export function landAngle(speed) {
 }
 const LAND_ABSORB_TIME = 0.25; // s the absorbing crouch takes to come up again
 export const UP_MAX = 5.15; // m/s: the most a jump gives, boost included (about 1.35 m of air over level ground); a kicker's own launch comes on top
-const STEP_MAX = 0.3; // m: the tallest step in the surface the wheel will climb
+export const STEP_MAX = 0.3; // m: the tallest step in the surface the wheel will climb
 const GRAZE = 1.2; // m/s into the side of a skills feature's timber below which the board slides along it
 // A long bridge's hand rails (land.js railCollide; the owner: "oh I can just go off the side of bridges.
 // THe railings do nothing."): a wall along each side of the deck. The closing speed across the rail

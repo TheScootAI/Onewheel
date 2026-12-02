@@ -25,7 +25,8 @@
 // No three.js, no DOM (tests). land.js imports this file (treeDensity) and this file reads land.js at
 // call time only: no top-level value may be computed from land.js.
 
-import { placeAt, slotType, trailX, trailDX, nearestTrail, sweepLine, PLACE_PERIOD, MTN_HALF } from './land.js';
+// (the base* names: a picker reads the world with no editor section laid over it, land.js "Sections")
+import { placeAt, slotType, baseTrailX as trailX, baseTrailDX as trailDX, baseNearestTrail as nearestTrail, sweepLine, PLACE_PERIOD, MTN_HALF } from './land.js';
 import { hash2i, makeNoise2D, makeRng, smoothstep } from '../util.js';
 
 export const VISTA_FIRST = 2; // the first vista's slot (the first mountain)

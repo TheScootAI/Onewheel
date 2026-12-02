@@ -322,9 +322,11 @@ if (COURSE === 'endless') {
     // (plain node, not --test, and without the runner's NODE_TEST_CONTEXT: a nested runner would run nothing)
     const env = { ...process.env, TF_SIGNPANEL_COURSE: 'sidewinder' };
     delete env.NODE_TEST_CONTEXT;
-    const r = spawnSync(process.execPath, [fileURLToPath(import.meta.url)], { env, encoding: 'utf8', maxBuffer: 1 << 26 });
+    // (TAP asked for by name: a plain `node file` prints TAP on Node 20 and 22 but the spec reporter from Node 23 on.
+    // Either is read, in case a reporter is forced from outside: "ok 3 - sidewinder: ..." / "# fail 0", or "✔ sidewinder: ..." / "ℹ fail 0")
+    const r = spawnSync(process.execPath, ['--test-reporter=tap', fileURLToPath(import.meta.url)], { env, encoding: 'utf8', maxBuffer: 1 << 26 });
     const text = r.stdout + r.stderr;
-    const passed = (text.match(/^ok \d+ - sidewinder: /gm) || []).length;
-    assert.ok(r.status === 0 && /^# fail 0$/m.test(text) && passed >= 7, `the Sidewinder-first course: ${passed} passed\n` + text.split('\n').filter((l) => /not ok|error|assert/i.test(l)).slice(0, 12).join('\n'));
+    const passed = (text.match(/^\s*(?:ok \d+ - |\u2714 )sidewinder: /gm) || []).length;
+    assert.ok(r.status === 0 && /^(?:# |\u2139 )fail 0$/m.test(text) && passed >= 7, `the Sidewinder-first course: ${passed} passed\n` + text.split('\n').filter((l) => /not ok|\u2716|error|assert/i.test(l)).slice(0, 12).join('\n'));
   });
 }

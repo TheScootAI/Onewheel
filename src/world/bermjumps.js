@@ -29,7 +29,8 @@
 //     A warning sign stands 1.8 m off the centre line 22 to 45 m before a sharp bend: a jump keeps
 //     clear of every sharp bend (tighter than SIGN_BEND) within SIGN_CLEAR after it, so none can be there.
 
-import { trailBerms, bermSide, trailCurvature, trailDX, trailX, landLie, nearestTrail, waterAt, cabinDistance, treadFree } from './land.js';
+// (the base* names: a picker reads the world with no editor section laid over it, land.js "Sections")
+import { baseTrailBerms as trailBerms, baseBermSide as bermSide, baseTrailCurvature as trailCurvature, baseTrailDX as trailDX, baseTrailX as trailX, landLie, baseNearestTrail as nearestTrail, waterAt, cabinDistance, treadFree } from './land.js';
 import { hash2i, makeRng, smoothstep } from '../util.js';
 
 const SEED = 51171;

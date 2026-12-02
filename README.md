@@ -198,6 +198,8 @@ of the bend, up to 1.21 m high, standing from before the bend begins until the t
 again after it, so you can carve it from entry to exit. Ride up it. The wall carries part of the turn, so you hold a line
 and a speed there that the flat tread cannot, and if you drift wide it catches you.
 
+**Trail editor (prototype).** `/editor/` (dev server) is a desktop page for making a section of trail: curves, hills, mounds, berms, rocks, roots, kickers, drops. `/?section=draft` rides the editor's working document and `/?section=<url of a .json>` a saved one; the section is laid over the normal trail, anything that would meet a lake, a landmark or another feature is left out and listed on the page, and a broken file just gives the normal ride. `node tools/section_check.mjs <file> --ride` checks one without a browser. Details: `docs/features/editor.md`.
+
 **Berm jumps.** At the end of some berms (27 in the first 43 km) a dirt ramp runs up onto a big mossy boulder on the outside of the bend: hold the wall's line out of the corner and it throws you 0.5 to 1.5 m up; stay on the tread and it is not there. About a third face the other way, for riding the corner back (`?start=bermjump`).
 
 **Flow section.** 0.6 km in, past a brown FLOW SECTION sign, the trail snakes through nine tall berms
