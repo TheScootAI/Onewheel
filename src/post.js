@@ -12,7 +12,7 @@ import * as THREE from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { sunDir, NOISE_GLSL, glcs, shared, FAN_BAND, FAN_SHAPE_GLSL, FAN_GLSL, FAN_COLOR } from './world/env.js';
-import { TIME } from './timeofday.js';
+import { TIME, ART } from './timeofday.js';
 import { BLUR_CLEAR, BLUR_REACH } from './speedblur.js';
 
 const QUAD_VERT = /* glsl */ `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
@@ -351,7 +351,7 @@ export class Post {
           tBloom: { value: null },
           uRays: { value: 0 },
           uBloom: { value: 0 },
-          uVignette: { value: 0.34 },
+          uVignette: { value: ART ? ART.vignette : 0.34 },
           uSpeed: { value: 0 },
           uSpeedBlur: { value: 0 },
           uAspect: { value: 1 },

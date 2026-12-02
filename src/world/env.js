@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { hillView, lakeOpen, relief, groundHeight, openness } from './land.js';
 import { vistaView, rollView } from './vistaplan.js';
 import { damp, smoothstep } from '../util.js';
-import { TIME } from '../timeofday.js';
+import { TIME, ART } from '../timeofday.js';
 
 const HAZE_LIFT = 0.42; // how much of the haze is left behind at the top of a mountain
 const LAKE_LIFT = 0.36; // ... and beside a great lake: open water is what there is to see there, 150 m and more of it
@@ -275,7 +275,7 @@ void main() {
   if (d.y > 0.02) {
     vec2 cp = d.xz / (d.y + 0.12) * 1.6 + vec2(uTime * 0.006, uTime * 0.002);
     float c = fbm(cp);
-    float cov = smoothstep(0.5, 0.78, c) * smoothstep(0.02, 0.22, d.y);
+    float cov = smoothstep(${ART ? ART.cloud[0].toFixed(2) : '0.5'}, ${ART ? ART.cloud[1].toFixed(2) : '0.78'}, c) * smoothstep(0.02, 0.22, d.y);
     vec3 cc = mix(${glcs(TIME.clouds[0])}, ${glcs(TIME.clouds[1])}, smoothstep(0.5, 0.9, c) * (0.5 + 0.5 * sd));
     col = mix(col, cc, cov * 0.85);
   }

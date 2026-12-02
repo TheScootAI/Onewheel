@@ -4,7 +4,8 @@
 
 import * as THREE from 'three';
 import { groundHeight, biome, openness, TRAIL_HALF_WIDTH } from './land.js';
-import { makeNoiseTexture, DAPPLE_DEEPEN, LOW_SUN, shared, sunDir, glv } from './env.js';
+import { makeNoiseTexture, DAPPLE_DEEPEN, LOW_SUN, shared, sunDir, glv, glcs } from './env.js';
+import { ART } from '../timeofday.js';
 import { burnAt } from './burnplan.js';
 import { vistaOpen, rollFar } from './vistaplan.js';
 
@@ -155,6 +156,7 @@ export function makeTerrainMaterial(textures, renderer, quality) {
   const noiseTex = makeNoiseTexture(256);
 
   const mat = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 });
+  const G = ART && ART.ground;
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.tNoise = { value: noiseTex };
     shader.uniforms.uFar = shared.uFar;
@@ -194,8 +196,8 @@ vec4 owHeightBlend(vec4 w, vec4 h) {
         /* glsl */ `
   {
     vec2 wxz = vWPos.xz;
-    vec2 dx = dFdx(wxz);
-    vec2 dy = dFdy(wxz);
+    vec2 dx = dFdx(wxz)${G ? ` * ${G.blur.toFixed(1)}` : ''}; // (the cartoon look reads the photos from a coarser mip: smooth, and cheaper)
+    vec2 dy = dFdy(wxz)${G ? ` * ${G.blur.toFixed(1)}` : ''};
     vec4 nzL = texture2D(tNoise, wxz * 0.012);
     vec4 nzM = texture2D(tNoise, wxz * 0.09);
     vec4 nzS = texture2D(tNoise, wxz * 0.73);
@@ -225,7 +227,7 @@ vec4 owHeightBlend(vec4 w, vec4 h) {
     float ribbon = tread;
     tread = max(tread, wall);
     float verge = (1.0 - smoothstep(1.0, 4.0, td)) * 0.22;
-    float grassy = max(smoothstep(0.42, 0.62, nzM.g * 0.55 + nzL.r * 0.35 + nzS.g * 0.25 + vLand.y * 0.55 - 0.08 + verge), owLong);
+    float grassy = max(smoothstep(0.42, 0.62, nzM.g * 0.55 + nzL.r * 0.35 + nzS.g * 0.25 + vLand.y * 0.55 - 0.08 + verge${G ? ` + ${G.grassy.toFixed(2)}` : ''}), owLong);
     float leafy = smoothstep(0.05, 0.4, vLand.z + (nzM.b - 0.5) * 0.5);
     vec4 w = vec4((1.0 - leafy) * (1.0 - grassy), leafy * (1.0 - grassy), grassy, 0.0) * (1.0 - tread);
     w.w = tread;
@@ -250,7 +252,9 @@ vec4 owHeightBlend(vec4 w, vec4 h) {
     ${sampleAll('n', 'tNrm')}
 
     // ... pale, dry, packed dirt against the darker forest floor ...
-    vec3 col = c0.rgb * b.x + c1.rgb * b.y + c2.rgb * b.z + c3.rgb * b.w * vec3(1.82, 1.69, 1.48);
+    vec3 col = c0.rgb * b.x + c1.rgb * b.y + c2.rgb * b.z + c3.rgb * b.w * vec3(1.82, 1.69, 1.48);${G ? `
+    // the cartoon look: each layer mostly its own clean colour, the photo only a soft texture in it
+    col = mix(col, ${glcs(G.needles)} * b.x + ${glcs(G.leaves)} * b.y + ${glcs(G.grass)} * b.z + ${glcs(G.trail)} * b.w, ${G.flat.toFixed(2)});` : ''}
     // large-scale variation so the photo repeats never line up: damp hollows, sun-dried rises
     // (much less of it on the tread, which should stay one readable ribbon)
     col *= mix(0.78 + 0.5 * nzL.g, 0.96 + 0.12 * nzL.g, b.w);
@@ -293,7 +297,7 @@ vec4 owHeightBlend(vec4 w, vec4 h) {
     diffuseColor.rgb *= col;
 
     vec3 nb = n0.xyz * b.x + n1.xyz * b.y + n2.xyz * b.z + n3.xyz * b.w;
-    vec2 nxy = (nb.xy * 2.0 - 1.0) * 1.25;
+    vec2 nxy = (nb.xy * 2.0 - 1.0) * ${G ? G.normal.toFixed(2) : '1.25'};
     // texture u runs along world +x and v along world +z
     owGroundN = normalize(normalize(vOwN) + vec3(nxy.x, 0.0, nxy.y));
     owGroundRough = clamp(nb.z * (1.0 - 0.12 * worn), 0.35, 1.0);${DAPPLE_DEEPEN > 0 ? '\n    owOpen = vLand.y; // forest ground keeps less sun in the dapple at a low sun (env.js)' : ''}${LOW_SUN ? '\n    owGround = 1.0; // level ground takes more of a grazing sun (env.js LOW_SUN_GLSL)\n    owRim = 0.0;' : ''}
@@ -303,7 +307,7 @@ vec4 owHeightBlend(vec4 w, vec4 h) {
       .replace('#include <roughnessmap_fragment>', `float roughnessFactor = owGroundRough;`)
       .replace('#include <normal_fragment_maps>', `normal = normalize(mat3(viewMatrix) * owGroundN);`);
   };
-  if (quality.parallax) mat.defines = { ...mat.defines, OW_PARALLAX: '' };
+  if (quality.parallax && !G) mat.defines = { ...mat.defines, OW_PARALLAX: '' };
   mat.customProgramCacheKey = () => 'ow-terrain6' + (quality.parallax ? '-p' : '');
   return mat;
 }
