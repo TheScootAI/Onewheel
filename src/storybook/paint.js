@@ -319,3 +319,110 @@ export function canvasTexture(size, fn, { repeat = false, mips = true } = {}) {
   if (repeat) tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
   return tex;
 }
+
+/**
+ * Add the paint (pooled edge, dabs) to a material another module made, keeping whatever its own
+ * onBeforeCompile does: for the things that are already simple coloured shapes (landmarks, skills
+ * features, boats, animals, passers-by). Returns the material.
+ */
+export function painted(mat, opts = {}) {
+  const before = mat.onBeforeCompile;
+  const key = mat.customProgramCacheKey ? mat.customProgramCacheKey() : '';
+  mat.onBeforeCompile = (shader, renderer) => {
+    if (before) before.call(mat, shader, renderer);
+    paintPatch(shader, opts);
+  };
+  mat.defines = { ...mat.defines, OW_NO_MOTTLE: '' };
+  mat.customProgramCacheKey = () => `${key}|sb-painted-${opts.edge ?? ''}-${opts.dab ?? ''}-${opts.dabScale ?? ''}`;
+  return mat;
+}
+
+// --- the unit shapes other modules stretch into planks, posts, logs and masts, drawn by hand -----
+// (the same sizes and axes as the plain three.js ones they stand in for, so every builder works as it did)
+/** A unit box, centred: its corners a little out of true. */
+export function unitBox(seed = 5, wob = 0.035) {
+  const g = new THREE.BoxGeometry(1, 1, 1);
+  const p = g.attributes.position;
+  const j = (a, b, c) => (h3(a * 3.1 + seed, b * 5.3, c * 7.7) - 0.5) * wob;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+    p.setXYZ(i, x + j(x, y, z), y + j(y, z, x), z + j(z, x, y));
+  }
+  g.computeVertexNormals();
+  // darker at the foot: a wash laid top to bottom
+  return tint(g, (x, y) => {
+    const s = 0.86 + 0.2 * (y + 0.5);
+    return [s, s, s];
+  });
+}
+
+/** Wind every triangle of an indexed geometry to face away from the x axis (its end faces away from the middle). */
+function outwardX(g) {
+  const P = g.attributes.position.array, I = g.index.array;
+  for (let i = 0; i < I.length; i += 3) {
+    const a = I[i] * 3, b = I[i + 1] * 3, c = I[i + 2] * 3;
+    const ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2];
+    const vx = P[c] - P[a], vy = P[c + 1] - P[a + 1], vz = P[c + 2] - P[a + 2];
+    const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+    const mx = (P[a] + P[b] + P[c]) / 3, my = (P[a + 1] + P[b + 1] + P[c + 1]) / 3, mz = (P[a + 2] + P[b + 2] + P[c + 2]) / 3;
+    const end = Math.abs(P[a]) > 0.499 && Math.abs(P[b]) > 0.499 && Math.abs(P[c]) > 0.499 && P[a] * P[b] > 0 && P[a] * P[c] > 0;
+    if ((end ? nx * mx : ny * my + nz * mz) < 0) {
+      const t = I[i + 1];
+      I[i + 1] = I[i + 2];
+      I[i + 2] = t;
+    }
+  }
+  return g;
+}
+
+/** A unit log lying along x (diameter 1, length 1): not quite round, its sawn ends pale. */
+export function unitLog(sides = 7, seed = 3) {
+  const rng = makeRng(seed);
+  const r = Array.from({ length: sides }, () => 0.5 * (0.9 + 0.14 * rng()));
+  const pos = [], col = [], idx = [];
+  for (const x of [-0.5, 0.5]) {
+    for (let k = 0; k < sides; k++) {
+      const a = (k / sides) * Math.PI * 2;
+      pos.push(x, Math.cos(a) * r[k], Math.sin(a) * r[k]);
+      const s = k % 3 === 0 ? 0.78 : 1;
+      col.push(s, s, s);
+    }
+  }
+  for (let k = 0; k < sides; k++) {
+    const a = k, b = (k + 1) % sides, c = a + sides, d = b + sides;
+    idx.push(a, c, b, b, c, d);
+  }
+  for (const x of [-0.5, 0.5]) {
+    const at = pos.length / 3;
+    for (let k = 0; k < sides; k++) {
+      const a = (k / sides) * Math.PI * 2;
+      pos.push(x, Math.cos(a) * r[k] * 0.96, Math.sin(a) * r[k] * 0.96);
+      col.push(1.45, 1.3, 1.05);
+    }
+    pos.push(x, 0, 0);
+    col.push(1.1, 0.95, 0.75);
+    for (let k = 0; k < sides; k++) idx.push(at + k, at + ((k + 1) % sides), at + sides);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.setIndex(idx);
+  outwardX(g).computeVertexNormals();
+  return g;
+}
+
+/** A unit upright cylinder (radius 0.5, height 1), a little out of round. `top`: the top's radius as a share of the foot's (0: a cone). */
+export function unitRound(sides = 9, top = 1, seed = 9) {
+  const g = new THREE.CylinderGeometry(0.5 * top, 0.5, 1, sides);
+  const p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+    const k = 1 + (h3(Math.round(Math.atan2(z, x) * 10) + seed, Math.round(y * 2), 1) - 0.5) * 0.07;
+    p.setXYZ(i, x * k, y, z * k);
+  }
+  g.computeVertexNormals();
+  return tint(g, (x, y) => {
+    const s = 0.84 + 0.24 * (y + 0.5);
+    return [s, s, s];
+  });
+}
