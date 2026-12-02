@@ -19,7 +19,7 @@ button names; no DOM, `tests/padnav.test.mjs`), `src/padui.js` (the focus ring a
 | Next / Back / step tabs | no |
 | Ride / Resume | yes, by accident: A pushed `'start'`, which started the ride from any step; Start resumed when paused |
 | Workshop button and Workshop (swatches, Reset, Back, orbit, zoom) | no way in; once in, Start left it |
-| Riding: sticks, jump hold / release, pull-back | yes (left stick y speed, right stick x steer, A, RB or RT (the right trigger is jump since 2026-12-01: "make right trigger be jump"); the triggers are NOT speed since 2026-12-01: "Remove the use of R2 trigger for speed", "and L2") |
+| Riding: sticks, jump hold / release, pull-back | yes (left stick y speed, right stick x steer, A, RB or RT (the right trigger is jump since 2026-12-01: "make right trigger be jump"; RB stopped jumping 2026-12-02 and became look behind: "R2 should be jump. R1 should be lookback"); the triggers are NOT speed since 2026-12-01: "Remove the use of R2 trigger for speed", "and L2") |
 | Redwood speed picker 20 / 15 / 10 / STOP | no (touch or keys 1 2 3 0) |
 | Pause | yes, Start |
 | Reset onto the trail (R) | yes, Y |
@@ -42,12 +42,16 @@ Only the W3C "standard" layout is used (a pad with another `mapping` is ignored;
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Title / pause steps | move the ring (spatial) | press the ringed button (if the ring is hidden, the first press only shows it) | back a step (step 1 while paused: resume) | | Workshop | previous / next step | | | Ride (Resume when paused); on a step without the Ride button, go to step 4 |
 | Workshop | move the ring over Back, Reset, the rail and bumper swatches | pick | back | | | | zoom out / in | look round the board (as dragging) | back |
-| Riding | Redwood: up faster, down slower (STOP, 10, 15, 20; 13 before a pick goes to 15 / 10); Skyline: nothing | jump (hold to preload, let go to jump) | | Redwood: STOP | reset onto the trail | RB jump | (not speed any more; the Workshop's zoom only) | steer (x only) | pause |
+| Riding | Redwood: up faster, down slower (STOP, 10, 15, 20; 13 before a pick goes to 15 / 10); Skyline: nothing | jump (hold to preload, let go to jump) | | Redwood: STOP | reset onto the trail | RB / R1 held: look behind (not a jump since 2026-12-02) | RT / R2 jump (past 0.35); LT nothing | steer (x only) | pause |
 | Ride over (any reason: a nosedive or no health left; six tiles, two buttons) | move the ring between Menu and Ride again | press it | Menu | | | | | | Ride again |
 | Error screen (Try again) | any fresh press of any button reloads (inline script in `index.html`, also from `hud.loadFailed`) |
 
 Left stick y is speed and right stick x is steer, and nothing else, while riding (the owner's
-decision). The right stick moving the Workshop's view is the Workshop's own little camera, never the
+decision). **Look behind** (the owner, 2026-12-02: "i want to press a button to have a look behind me
+camera. r1 on the controller." then "R2 should be jump. R1 should be lookback. I am using a PS5
+controller"): hold RB / R1 (button 5; B on the keyboard) and the chase camera swings round to the front
+of the board looking back; jump is A / Cross (button 0) and RT / R2 (button 7). Riding only: in the
+menus RB is still the next step. No touch button. Details: `controls.md` "Look behind". The right stick moving the Workshop's view is the Workshop's own little camera, never the
 ride's (`input.orbitX/Y` are untouched).
 
 Keyboard: arrow keys move the same ring in the title / pause steps and on Ride over (with OS key
@@ -73,7 +77,7 @@ line (`.mtail`; under 560 px wide the build id hides to make room); on Ride over
 ## Connecting, losing, two pads
 
 - Browsers expose a pad only after a button press on it: that press is not taken as a press (a
-  pad's held buttons are seeded when it arrives) and the jump is held off until A and RB are let go.
+  pad's held buttons are seeded when it arrives) and the jump is held off until A and RT are let go.
   On a menu the ring appears at once on the default button, so the next A acts (a cold start rides
   with any button, then Start, Start; or A on the ringed Ride).
 - Every pad press also calls `sound.unlock()`: whether a gamepad press counts as a user gesture for

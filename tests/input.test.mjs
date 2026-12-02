@@ -364,11 +364,54 @@ test('after reset() (Ride, Resume) a jump button still held from the menu does n
   assert.equal(input.jump, false);
   pads = [full()];
   input.poll();
-  pads = [full([0, 0, 0, 0], [5])]; // RB: the other jump button
+  pads = [full([0, 0, 0, 0], [7])]; // R2 (the right trigger): the other jump button
   input.poll();
   assert.equal(input.jump, true);
   pads = [];
   input.poll();
+});
+
+test('R1 / RB is look behind, not jump; Cross (A) and R2 jump; B on the keyboard looks back (the owner: "R2 should be jump. R1 should be lookback")', () => {
+  const { input } = makeInput();
+  pads = [full([0, 0, 0, 0], [], 'DualSense Wireless Controller')];
+  input.poll(); // (pad idle first: a button held as it arrives is no press)
+  input.takeActions();
+  assert.equal(input.padFamily, 'ps');
+  pads = [full([0, 0, 0, 0], [5], 'DualSense Wireless Controller')]; // R1 held
+  input.poll();
+  assert.equal(input.jump, false, 'R1 does not jump any more');
+  assert.equal(input.lookBack, true, 'R1 held: look behind');
+  assert.deepEqual(input.takeActions(), ['pad:rb'], 'still a press for the menus (padnav: rb is next step there)');
+  pads = [full([0, 0, 0, 0], [], 'DualSense Wireless Controller')];
+  input.poll();
+  assert.equal(input.lookBack, false, 'let go: back to the chase view');
+  for (const j of [0, 7]) {
+    pads = [full([0, 0, 0, 0], [j], 'DualSense Wireless Controller')];
+    input.poll();
+    assert.deepEqual([input.jump, input.lookBack], [true, false], `button ${j}: jump, no look-back`);
+    pads = [full([0, 0, 0, 0], [], 'DualSense Wireless Controller')];
+    input.poll();
+  }
+  pads = [full([0, 0, 0, 0], [4], 'DualSense Wireless Controller')]; // L1: neither (another job)
+  input.poll();
+  assert.deepEqual([input.jump, input.lookBack], [false, false]);
+  pads = [full([0, 0, 0, 0], [5, 7], 'DualSense Wireless Controller')]; // R1 and R2 together: both
+  input.poll();
+  assert.deepEqual([input.jump, input.lookBack], [true, true]);
+  input.reset();
+  assert.equal(input.lookBack, false, 'reset() lets go of it');
+  pads = [];
+  input.poll();
+  input.takeActions();
+  // keyboard: B held looks back, and is not a jump
+  input.keys.add('KeyB');
+  input.poll();
+  assert.deepEqual([input.lookBack, input.jump], [true, false]);
+  input.keys.delete('KeyB');
+  input.poll();
+  assert.equal(input.lookBack, false);
+  // looking back never moves the throttle, the steer or the camera orbit
+  assert.deepEqual(state(input), [0, 0, 0, 0]);
 });
 
 test('arrow keys and Backspace are menu moves (repeats too); the held arrows still lean and carve', () => {
