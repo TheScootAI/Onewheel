@@ -390,6 +390,8 @@ function paperTerrainMaterial() {
   }
 `,
       )
+      // (the ruts' strip, ruts.js, darkens its grooves by vertex colour: on flat pale paper they need to be deeper and browner to read)
+      .replace('#include <color_fragment>', '#include <color_fragment>\n#ifdef USE_COLOR\n  diffuseColor.rgb *= mix( vec3( 0.5, 0.36, 0.26 ), vec3( 1.0 ), smoothstep( 0.5, 0.98, vColor.g ) );\n#endif')
       .replace('#include <normal_fragment_maps>', `normal = normalize(mat3(viewMatrix) * owGroundN);`);
   };
   mat.customProgramCacheKey = () => 'ow-terrain-paper';

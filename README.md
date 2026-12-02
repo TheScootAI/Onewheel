@@ -429,6 +429,9 @@ Workshop), `post.js`, `quality.js`, `adapt.js` (load shedding), `util.js`.
   `?friends=trooper,gent` picks who rides along (`?friends=` for nobody), `?controls=redwood`,
   `?mph=15`, `?course=sidewinder`, `?time=sunset`, `?nopost` bypasses post-processing, `?nosw`
   unregisters the service worker and deletes its cache (built pages only).
+- **Art style** (an experiment branch): the world drawn as a **low-poly / papercraft diorama**, every object
+  new (folded-paper trees, rocks, plants, ground, sky and water; characters, boards and animals folded from
+  flat facets). `?style=default` is the classic look; `docs/features/art-styles2.md`.
 - **Publishing**: `npm run build` for GitHub Pages (a push to `main` deploys it), `npm run
   build:artifact` for the claude.ai artifact; the `publish` skill and `tools/ship.mjs` do both.
 

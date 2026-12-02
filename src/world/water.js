@@ -52,14 +52,12 @@ export function makeWaterMaterial(big = false) {
         // a big lake is calmer: a slow broad swell under fine ripples
         vec2 a = texture2D(tNoise, p * 0.019 + vec2(uTime * 0.006, uTime * 0.004)).rg;
         vec2 b = texture2D(tNoise, p * 0.097 - vec2(uTime * 0.016, -uTime * 0.011)).gb;
-        const float ROUGH = 0.15;
-        const float PAPER_F = 5.0;
+        const float ROUGH = 0.15;${STYLE ? '\n        const float PAPER_F = 5.0;' : ''}
         const vec2 BANK = vec2(0.006, 0.05); // the far bank is a thin dark line in it: the rest mirrors the sky
         #else
         vec2 a = texture2D(tNoise, p * 0.043 + vec2(uTime * 0.011, uTime * 0.007)).rg;
         vec2 b = texture2D(tNoise, p * 0.117 - vec2(uTime * 0.019, -uTime * 0.013)).gb;
-        const float ROUGH = 0.26;
-        const float PAPER_F = 1.3;
+        const float ROUGH = 0.26;${STYLE ? '\n        const float PAPER_F = 1.3;' : ''}
         const vec2 BANK = vec2(0.04, 0.3);
         #endif
         vec3 n = normalize(vec3((a.x + b.x - 1.0) * ROUGH, 1.0, (a.y + b.y - 1.0) * ROUGH));

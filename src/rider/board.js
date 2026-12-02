@@ -849,7 +849,8 @@ export function makeBoard(opts = {}) {
   if (hero) for (const m of tilt.children) if (m.material === lensMat) m.castShadow = false;
   board.userData = { tilt, wheel, guardMat, bumperMat };
   // the low-poly style: the board folded from fewer, flat facets (the colour hooks are materials: they still work)
-  if (STYLE) papercraft(board, { cell: hero ? 0.014 : 0.022, tone: false }); // (the bench board: finer folds)
+  // (only its chunky parts, the tyre and hub: a rail folded on a grid swallows the 2.5 mm guard plate that lies on it)
+  if (STYLE) papercraft(board, { cell: hero ? 0.014 : 0.022, tone: false, thinCells: 8 }); // (the bench board: finer folds)
   return board;
 }
 

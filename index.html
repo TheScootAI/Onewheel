@@ -287,9 +287,9 @@
         .turn, .turn .ph, .snd .w { animation: none; }
         .turn .ph { transform: rotate(-90deg); }
       }
-          /* The low-poly / papercraft style (src/style.js adds .style-lowpoly to <html>): the same layout, cut-paper looks.
+          /* The low-poly / papercraft style (src/style.js adds the class style-lowpoly to the root element): the same layout, cut-paper looks.
          Colours, corners and shadows only: no size changes, so every screen fits as it did. */
-      html.style-lowpoly { --accent: #f0703c; --glass: rgba(246, 234, 210, 0.94); }
+      html.style-lowpoly { --accent: #f0703c; }
       html.style-lowpoly .chips button, html.style-lowpoly .seg button, html.style-lowpoly .summary button, html.style-lowpoly .steps button, html.style-lowpoly #speedPick button {
         border-radius: 0; -webkit-backdrop-filter: none; backdrop-filter: none; border-color: transparent;
         background: #f6ead2; color: #2b2540; text-shadow: none;

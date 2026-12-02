@@ -191,7 +191,7 @@ const RECIPES = {
   bushA: { form: 'bush', pal: 'bush', trunk: 'trunkBrown', blobs: 3, crown: 0.5 },
   bushB: { form: 'bush', pal: 'bush', trunk: 'trunkBrown', blobs: 2, crown: 0.52 },
   bushC: { form: 'bush', pal: 'bush2', trunk: 'trunkBrown', blobs: 3, crown: 0.5 },
-  brush: { form: 'bush', pal: 'brush', trunk: 'trunkBrown', blobs: 2, crown: 0.55 },
+  brush: { form: 'bush', pal: 'brush', trunk: 'trunkBrown', blobs: 2, crown: 0.55, fat: 1.4 }, // (a brush run is a wall: each bush fills the reach forest.js gives it)
 };
 
 /**
@@ -242,7 +242,7 @@ export function lowPolyTree(m, index = 0) {
       for (let i = 0; i < n; i++) {
         const a = rs() * 6.283;
         const off = i === 0 ? 0 : cr * 0.42;
-        const r = cr * (i === 0 ? 0.72 : 0.5 + 0.12 * rs());
+        const r = cr * (i === 0 ? 0.72 : 0.5 + 0.12 * rs()) * (R.fat || 1);
         const ry = Math.min(H * (i === 0 ? 0.56 : 0.42), r * 1.1);
         leaf.blob(Math.cos(a) * off, ry * 0.82, Math.sin(a) * off, r, ry, r, lp, { jitter: 0.2, flat: -0.75, y0: 0, y1: H });
       }
@@ -635,7 +635,7 @@ export function paperMat(m, color = null) {
  * colour toned to the palette's mood. With `cell` (m, in the mesh's own space) meshes are also simplified by
  * `decimate`. Shader and unlit materials (lights, glass, water) are left alone. Safe to call twice.
  */
-export function papercraft(root, { cell = 0, cellFrac = 0, tone = true, skip = null } = {}) {
+export function papercraft(root, { cell = 0, cellFrac = 0, tone = true, skip = null, thinCells = 2 } = {}) {
   const seen = new Set();
   const meshes = [];
   root.traverse((o) => o.isMesh && meshes.push(o));
@@ -678,7 +678,11 @@ export function papercraft(root, { cell = 0, cellFrac = 0, tone = true, skip = n
       if (tone) paperTone(m.color);
       m.needsUpdate = true;
     }
-    if (cell > 0 && o.geometry && !o.geometry.userData.paper && !o.isInstancedMesh && !Array.isArray(o.material)) {
+    // (a part thinner than `thinCells` cells, a rail guard's 2.5 mm plate, would fold flat and sink into what it lies on: left as built)
+    if (cell > 0 && o.geometry && !o.geometry.boundingBox) o.geometry.computeBoundingBox();
+    const bb = o.geometry && o.geometry.boundingBox;
+    const thin = bb ? Math.min(bb.max.x - bb.min.x, bb.max.y - bb.min.y, bb.max.z - bb.min.z) < cell * thinCells : true;
+    if (cell > 0 && o.geometry && !thin && !o.geometry.userData.paper && !o.isInstancedMesh && !Array.isArray(o.material)) {
       const g = decimate(o.geometry, cell, sample, mats.some((m) => m && m.vertexColors));
       g.userData.paper = true;
       if (g.attributes.position.count >= 9) {

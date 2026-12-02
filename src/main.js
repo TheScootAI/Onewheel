@@ -372,7 +372,7 @@ async function boot() {
     });
   }
   // timber for the bridges and cabins: they are built plain and take their texture when it lands
-  const timberDone = structures.loadTextures(A + 'structures/', loader).catch((err) => console.warn('timber textures unavailable:', err));
+  const timberDone = STYLE ? Promise.resolve() : structures.loadTextures(A + 'structures/', loader).catch((err) => console.warn('timber textures unavailable:', err));
   const riderDone = setRider(firstRider); // the mannequin stands in until the character arrives
   const chase = new ChaseCamera(camera, forest);
   chase.snap(sim);

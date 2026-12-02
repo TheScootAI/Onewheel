@@ -323,7 +323,7 @@ function propMaterial({ col, nrm }, range, plant) {
  * `mode` 'blade' lights it as the ground it stands on (a tuft of single triangles lit per face would
  * flicker), darker at the root; 'flower' also takes the instance tint only on its blossom.
  */
-function paperCoverMaterial(range, { plant = false, mode = 'solid', sway = 0.5 } = {}) {
+function paperCoverMaterial(range, { plant = false, mode = 'solid', sway = 0.5, card = false } = {}) {
   const blade = mode === 'blade' || mode === 'flower';
   const mat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: !blade, side: plant ? THREE.DoubleSide : THREE.FrontSide });
   const stem = `vec3(${hex(STYLE.paper.fern[1]).map((n) => n.toFixed(4)).join(', ')})`;
@@ -354,7 +354,8 @@ function paperCoverMaterial(range, { plant = false, mode = 'solid', sway = 0.5 }
     if (blade) shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n  normal = normalize( mat3( viewMatrix ) * vec3( 0.0, 1.0, 0.0 ) );');
   };
   if (plant) mat.defines = { OW_RANKED: '', OW_FOLIAGE_SHADOW: '' };
-  mat.customProgramCacheKey = () => `ow-paper-${mode}-${plant ? 'p' : 's'}-${sway}`;
+  // (the names tools/gpucost.cjs sorts the ground cover by: 'card' the grass and flower layers, 'plant' the ferns and clumps)
+  mat.customProgramCacheKey = () => `ow-paper-${card ? 'card' : plant ? 'plant' : 'prop'}-${mode}-${sway}`;
   return mat;
 }
 
@@ -552,8 +553,8 @@ export class GroundCover {
       // the low-poly style (lowpoly.js): tufts of paper blades, clumps of folded flowers, plain roots; no photos
       this.tiles = { value: [] };
       this.meadow = null;
-      this._addLayer('grass', new Layer(bladeTuft(4), paperCoverMaterial(range, { plant: true, mode: 'blade', sway: 1 }), Math.round(26000 * d)), range.value);
-      this._addLayer('flowers', new Layer(flowerClump(3), paperCoverMaterial(range, { plant: true, mode: 'flower', sway: 0.8 }), Math.round(5000 * d)), range.value);
+      this._addLayer('grass', new Layer(bladeTuft(4), paperCoverMaterial(range, { plant: true, mode: 'blade', sway: 1, card: true }), Math.round(26000 * d)), range.value);
+      this._addLayer('flowers', new Layer(flowerClump(3), paperCoverMaterial(range, { plant: true, mode: 'flower', sway: 0.8, card: true }), Math.round(5000 * d)), range.value);
       const rootRange = { value: Math.min(ROOT_REACH[1], quality.coverRange * ROOT_REACH[0]) };
       const rootMat = rootMaterial(null, rootRange);
       rootMat.flatShading = true;
