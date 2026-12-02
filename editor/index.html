@@ -5,21 +5,205 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Trail Float editor (prototype)</title>
 <style>
-  /* TODO(step 4): three regions: left feature list, centre viewport, right inspector, bottom status bar. Dark theme, plain CSS. */
-  html, body { margin: 0; height: 100%; background: #14181c; color: #dde3ea; font: 14px system-ui, sans-serif; }
-  #app { display: grid; grid-template-columns: 240px 1fr 280px; grid-template-rows: 1fr 28px; height: 100%; }
-  #list { grid-row: 1; grid-column: 1; overflow: auto; border-right: 1px solid #2a3138; padding: 8px; }
-  #view { grid-row: 1; grid-column: 2; position: relative; }
-  #inspector { grid-row: 1; grid-column: 3; overflow: auto; border-left: 1px solid #2a3138; padding: 8px; }
-  #status { grid-row: 2; grid-column: 1 / 4; border-top: 1px solid #2a3138; padding: 4px 8px; }
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    height: 100%;
+    background: #14181c;
+    color: #dde3ea;
+    font: 13px/1.4 system-ui, -apple-system, sans-serif;
+    overflow: hidden;
+  }
+  #app {
+    display: grid;
+    grid-template-columns: 260px 1fr 300px;
+    grid-template-rows: 42px 1fr 28px;
+    height: 100%;
+  }
+  #toolbar {
+    grid-row: 1;
+    grid-column: 1 / 4;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0 10px;
+    background: #1a2027;
+    border-bottom: 1px solid #2a3138;
+    overflow-x: auto;
+  }
+  #list {
+    grid-row: 2;
+    grid-column: 1;
+    overflow: auto;
+    border-right: 1px solid #2a3138;
+    padding: 8px;
+    background: #161b20;
+  }
+  #view {
+    grid-row: 2;
+    grid-column: 2;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+  }
+  .vp-3d {
+    flex: 1 1 auto;
+    position: relative;
+    min-height: 0;
+  }
+  .vp-profile {
+    flex: 0 0 116px;
+    border-top: 1px solid #2a3138;
+    background: #11161b;
+    cursor: crosshair;
+  }
+  .vp-profile canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+  .vp-badge {
+    position: absolute;
+    top: 8px;
+    left: 10px;
+    padding: 4px 8px;
+    border-radius: 4px;
+    background: rgba(16, 20, 26, 0.78);
+    border: 1px solid #2f3842;
+    color: #b7c4d1;
+    font-size: 11px;
+    pointer-events: none;
+    z-index: 5;
+  }
+  #inspector {
+    grid-row: 2;
+    grid-column: 3;
+    overflow: auto;
+    border-left: 1px solid #2a3138;
+    padding: 10px;
+    background: #161b20;
+  }
+  #status {
+    grid-row: 3;
+    grid-column: 1 / 4;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    border-top: 1px solid #2a3138;
+    padding: 0 10px;
+    font-size: 12px;
+    color: #9fb0c0;
+    background: #12161a;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+  button, select, input {
+    background: #232b34;
+    color: #e4ebf2;
+    border: 1px solid #384452;
+    border-radius: 4px;
+    padding: 4px 8px;
+    font: inherit;
+  }
+  button { cursor: pointer; }
+  button:hover:not(:disabled) { background: #2d3844; border-color: #4f6073; }
+  button:disabled { opacity: 0.45; cursor: default; }
+  button.active { background: #2d5a88; border-color: #60a5fa; color: #fff; }
+  button.danger { border-color: #7f2d38; color: #fca5a5; }
+  button.danger:hover:not(:disabled) { background: #5a222b; }
+  h3 {
+    margin: 0 0 8px;
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: #8fa1b3;
+  }
+  .section-box {
+    margin-bottom: 12px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid #252d36;
+  }
+  .row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    margin-bottom: 6px;
+  }
+  .row label { color: #b5c2cf; font-size: 12px; }
+  .row input[type="number"], .row input[type="text"], .row select {
+    width: 120px;
+  }
+  .feat-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    padding: 5px 7px;
+    margin-bottom: 3px;
+    border-radius: 4px;
+    cursor: pointer;
+    border: 1px solid transparent;
+    background: #1c2229;
+  }
+  .feat-item:hover { background: #242c35; }
+  .feat-item.selected { background: #22354a; border-color: #60a5fa; }
+  .feat-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    flex: 0 0 auto;
+  }
+  .feat-main {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    flex: 1;
+  }
+  .feat-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .feat-s { color: #8da0b3; font-family: monospace; font-size: 11px; }
+  .val-item {
+    padding: 5px 7px;
+    margin-bottom: 4px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 12px;
+    border-left: 3px solid transparent;
+    background: #1c2229;
+  }
+  .val-item.error { border-left-color: #f87171; color: #fecaca; }
+  .val-item.warn { border-left-color: #fbbf24; color: #fde68a; }
+  .val-item:hover { background: #26303b; }
+  .msg-banner {
+    padding: 6px 8px;
+    margin-bottom: 8px;
+    border-radius: 4px;
+    font-size: 12px;
+    background: #3b1d24;
+    border: 1px solid #8a3140;
+    color: #fecaca;
+    white-space: pre-wrap;
+  }
+  .msg-banner.ok {
+    background: #193226;
+    border-color: #2f6b4f;
+    color: #bbf7d0;
+  }
+  .muted { color: #7f90a2; font-size: 12px; }
+  .sep { width: 1px; height: 22px; background: #2e3742; flex: 0 0 auto; }
+  .kind-pill { padding: 3px 7px; font-size: 12px; }
 </style>
 </head>
 <body>
 <div id="app">
-  <aside id="list">feature list (step 4)</aside>
+  <header id="toolbar"></header>
+  <aside id="list"></aside>
   <main id="view"></main>
-  <aside id="inspector">inspector (step 4)</aside>
-  <footer id="status">editor scaffold: nothing built yet. See docs/handoff/editor-gemini.md</footer>
+  <aside id="inspector"></aside>
+  <footer id="status">Loading Trail Float editor…</footer>
 </div>
 <script type="module" src="./main.js"></script>
 </body>

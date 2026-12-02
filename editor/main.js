@@ -1,126 +1,86 @@
 // Boot: wires model, viewport and panels together. DOM and three.js are allowed in this file.
-// Step 1: reads the real world (world.js), draws a flat top-down strip of the real trail
-// (centre line + ~2 m tread width), and prints the z range and real feature counts.
-import { centreLine, describeRange, featureCounts, realFeatures, TRAIL_HALF_WIDTH } from './world.js';
+// Step 2: 3D three.js viewport over the real groundHeight() strip, centre line, real game features,
+// side elevation profile, and z-range selector (read-only viewer).
+import { describeRange, featureCounts, realFeatures } from './world.js';
+import { Viewport } from './viewport.js';
 
-const viewEl = document.getElementById('view');
+const toolbarEl = document.getElementById('toolbar');
 const listEl = document.getElementById('list');
+const viewEl = document.getElementById('view');
 const inspectorEl = document.getElementById('inspector');
 const statusEl = document.getElementById('status');
 
 let z0 = 0;
 let z1 = 600;
 
-// Build a minimal flat top-down canvas strip for step 1.
-const canvas = document.createElement('canvas');
-canvas.style.width = '100%';
-canvas.style.height = '100%';
-canvas.style.display = 'block';
-viewEl.appendChild(canvas);
+const viewport = new Viewport(viewEl);
 
-function renderStrip() {
-  const rect = viewEl.getBoundingClientRect();
-  const dpr = window.devicePixelRatio || 1;
-  canvas.width = Math.max(1, Math.round(rect.width * dpr));
-  canvas.height = Math.max(1, Math.round(rect.height * dpr));
-  const ctx = canvas.getContext('2d');
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  const W = rect.width;
-  const H = rect.height;
-
-  ctx.fillStyle = '#14181c';
-  ctx.fillRect(0, 0, W, H);
-
-  const pts = centreLine(z0, z1, 2);
-  if (pts.length < 2) return;
-
-  let minX = Infinity;
-  let maxX = -Infinity;
-  for (const p of pts) {
-    if (p.x < minX) minX = p.x;
-    if (p.x > maxX) maxX = p.x;
-  }
-  const pad = 28;
-  const spanZ = Math.max(1, z1 - z0);
-  const spanX = Math.max(20, maxX - minX + 16);
-  const scale = Math.min((H - pad * 2) / spanZ, (W - pad * 2) / spanX);
-  const midX = (minX + maxX) * 0.5;
-  const midZ = (z0 + z1) * 0.5;
-
-  // Map world (x, z) -> screen (sx, sy) with +z going UP and +x going LEFT
-  // (matches physics.js: facing +z, +x is left).
-  const toScreen = (x, z) => [
-    W * 0.5 - (x - midX) * scale,
-    H * 0.5 - (z - midZ) * scale,
-  ];
-
-  // Tread strip (~2 m wide; TRAIL_HALF_WIDTH = 0.8 m, drawn with a minimum visible width).
-  const treadPx = Math.max(4, TRAIL_HALF_WIDTH * 2.5 * scale);
-  ctx.strokeStyle = '#6a5844';
-  ctx.lineWidth = treadPx;
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
-  ctx.beginPath();
-  pts.forEach((p, i) => {
-    const [sx, sy] = toScreen(p.x, p.z);
-    if (i === 0) ctx.moveTo(sx, sy);
-    else ctx.lineTo(sx, sy);
-  });
-  ctx.stroke();
-
-  // Centre line.
-  ctx.strokeStyle = '#f2d08b';
-  ctx.lineWidth = 1.5;
-  ctx.beginPath();
-  pts.forEach((p, i) => {
-    const [sx, sy] = toScreen(p.x, p.z);
-    if (i === 0) ctx.moveTo(sx, sy);
-    else ctx.lineTo(sx, sy);
-  });
-  ctx.stroke();
-
-  // Real features along the strip.
-  const feats = realFeatures(z0, z1);
-  ctx.fillStyle = '#58b4ff';
-  for (const f of feats) {
-    if (f.kind === 'obstacle') continue;
-    const p = pts[Math.min(pts.length - 1, Math.max(0, Math.round((f.s - z0) / 2)))];
-    const [sx, sy] = toScreen(p.x, f.s);
-    ctx.beginPath();
-    ctx.arc(sx, sy, 3.5, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  // Labels for start / end.
-  ctx.fillStyle = '#9aa8b6';
-  ctx.font = '12px monospace';
-  ctx.fillText(`z=${z1} (+z ahead, +x left)`, 10, 18);
-  ctx.fillText(`z=${z0}`, 10, H - 10);
-
-  // Feature counts in left panel and summary in status bar.
-  const counts = featureCounts(z0, z1);
-  listEl.innerHTML = `<h3 style="margin:0 0 8px">Real features (${z0}..${z1})</h3>` +
-    Object.entries(counts)
-      .filter(([, n]) => n > 0)
-      .map(([k, n]) => `<div>${k}: <b>${n}</b></div>`)
-      .join('');
-
-  inspectorEl.innerHTML = `<h3 style="margin:0 0 8px">Z Range</h3>
-    <label>From <input id="z0" type="number" value="${z0}" step="100" style="width:80px"></label><br><br>
-    <label>To <input id="z1" type="number" value="${z1}" step="100" style="width:80px"></label><br><br>
-    <button id="applyRange">Apply</button>`;
-  document.getElementById('applyRange').onclick = () => {
-    const a = Number(document.getElementById('z0').value);
-    const b = Number(document.getElementById('z1').value);
-    if (Number.isFinite(a) && Number.isFinite(b) && b > a) {
-      z0 = a;
-      z1 = b;
-      renderStrip();
-    }
-  };
-
+function loadRange(a, b) {
+  z0 = Math.max(0, Math.round(a));
+  z1 = Math.max(z0 + 50, Math.round(b));
+  const real = realFeatures(z0, z1);
+  viewport.setRange(z0, z1, true);
+  viewport.setFeatures(real, []);
+  renderViewerPanels(real);
   statusEl.textContent = describeRange(z0, z1);
 }
 
-window.addEventListener('resize', renderStrip);
-renderStrip();
+function renderViewerPanels(real) {
+  toolbarEl.innerHTML = `
+    <strong>Trail Float Viewer</strong>
+    <span class="sep"></span>
+    <label>z0 <input id="z0In" type="number" value="${z0}" step="100" style="width:76px"></label>
+    <label>z1 <input id="z1In" type="number" value="${z1}" step="100" style="width:76px"></label>
+    <button id="goRange">Load range</button>
+    <span class="sep"></span>
+    <button id="topDownBtn" class="${viewport.isTopDown ? 'active' : ''}">Top-down (T)</button>
+    <button id="frameBtn">Frame (F)</button>
+  `;
+  document.getElementById('goRange').onclick = () => {
+    loadRange(Number(document.getElementById('z0In').value), Number(document.getElementById('z1In').value));
+  };
+  document.getElementById('topDownBtn').onclick = () => {
+    viewport.toggleTopDown();
+    document.getElementById('topDownBtn').classList.toggle('active', viewport.isTopDown);
+  };
+  document.getElementById('frameBtn').onclick = () => viewport.frameRange();
+
+  const nonObs = real.filter((f) => f.kind !== 'obstacle');
+  listEl.innerHTML = `<h3>Real features (${nonObs.length})</h3>` +
+    nonObs
+      .map(
+        (f) => `<div class="feat-item" data-s="${f.s}">
+          <span class="feat-name">${f.label}</span>
+          <span class="feat-s">${f.s.toFixed(0)}</span>
+        </div>`,
+      )
+      .join('');
+  listEl.querySelectorAll('.feat-item').forEach((el) => {
+    el.onclick = () => viewport.focusS(Number(el.dataset.s), 42);
+  });
+
+  const counts = featureCounts(z0, z1);
+  inspectorEl.innerHTML = `<h3>Range summary</h3>` +
+    Object.entries(counts)
+      .filter(([, n]) => n > 0)
+      .map(([k, n]) => `<div class="row"><span>${k}</span><b>${n}</b></div>`)
+      .join('');
+}
+
+window.addEventListener('keydown', (ev) => {
+  if (ev.target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(ev.target.tagName)) return;
+  if (ev.key === 't' || ev.key === 'T') {
+    viewport.toggleTopDown();
+    const btn = document.getElementById('topDownBtn');
+    if (btn) btn.classList.toggle('active', viewport.isTopDown);
+  } else if (ev.key === 'f' || ev.key === 'F') {
+    viewport.frameSelection();
+  }
+});
+
+viewport.onHover((info) => {
+  const base = describeRange(z0, z1);
+  statusEl.textContent = info ? `cursor z=${info.s.toFixed(1)} d=${info.d.toFixed(1)}m · ${base}` : base;
+});
+
+loadRange(z0, z1);
