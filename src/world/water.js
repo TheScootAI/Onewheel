@@ -163,7 +163,8 @@ function buildCell(cx, cz, nx = 1, nz = 1, step = STEP) {
 export class Water {
   constructor(scene, quality) {
     this.range = Math.min(quality.treeRange, 320);
-    this.far = 1500; // ... and in a long view (vistaplan.js rollFar), as far as the ground is drawn: the lake a kilometre off is no dry hole
+    this.far = 1500; // ... and in a long view (vistaplan.js rollFar), as far ahead (in z) as the ground is drawn: the lake a kilometre off is no dry hole
+    // (only ahead and behind: across, a stream runs on for ever and its far cells, sub-pixel, were 200 draw calls)
     this.material = makeWaterMaterial();
     this.group = new THREE.Group();
     this.group.name = 'water';
@@ -176,13 +177,14 @@ export class Water {
   update(camera, force = false) {
     const ccx = Math.floor(camera.position.x / CELL);
     const ccz = Math.floor(camera.position.z / CELL);
-    const R = Math.ceil((this.range + (this.far - this.range) * rollFar(camera.position.z)) / CELL);
-    const key = ccx + ',' + ccz + ',' + R;
+    const R = Math.ceil(this.range / CELL); // across (x)
+    const RZ = Math.ceil((this.range + (this.far - this.range) * rollFar(camera.position.z)) / CELL); // along (z)
+    const key = ccx + ',' + ccz + ',' + RZ;
     if (key !== this.lastKey) {
       this.lastKey = key;
       for (const [k, mesh] of this.cells) {
         const [x, z] = k.split(',');
-        if (Math.abs(x - ccx) <= R + 1 && Math.abs(z - ccz) <= R + 1) continue;
+        if (Math.abs(x - ccx) <= R + 1 && Math.abs(z - ccz) <= RZ + 1) continue;
         if (mesh) {
           this.group.remove(mesh);
           mesh.geometry.dispose();
@@ -190,7 +192,7 @@ export class Water {
         this.cells.delete(k);
       }
       for (const [k, { mesh, rect }] of this.sheets) {
-        if (ccx >= rect.cx0 - R - 1 && ccx <= rect.cx1 + R + 1 && ccz >= rect.cz0 - R - 1 && ccz <= rect.cz1 + R + 1) continue;
+        if (ccx >= rect.cx0 - R - 1 && ccx <= rect.cx1 + R + 1 && ccz >= rect.cz0 - RZ - 1 && ccz <= rect.cz1 + RZ + 1) continue;
         if (mesh) {
           this.group.remove(mesh);
           mesh.geometry.dispose();
@@ -198,7 +200,7 @@ export class Water {
         this.sheets.delete(k);
       }
       this.pending = [];
-      for (let dz = -R; dz <= R; dz++) for (let dx = -R; dx <= R; dx++) if (!this.cells.has(ccx + dx + ',' + (ccz + dz))) this.pending.push([ccx + dx, ccz + dz, dx * dx + dz * dz]);
+      for (let dz = -RZ; dz <= RZ; dz++) for (let dx = -R; dx <= R; dx++) if (!this.cells.has(ccx + dx + ',' + (ccz + dz))) this.pending.push([ccx + dx, ccz + dz, dx * dx + dz * dz]);
       this.pending.sort((a, b) => b[2] - a[2]); // nearest last
     }
     // two wet cells a frame, and up to 64 found dry (the cheap test: a long view's far ring is thousands of dry cells)

@@ -218,10 +218,11 @@ framing pines.
 - **The record** (`rollAt(k)`, `trailRollVistas`): `{ kind: 'longview', k, s (the lookout), a / b (s - 40
   to s + 1150), foot (s + 250), side, top, level, lx / lz }`, from the place record only.
 - **The open land** (`vistaOpen`, which multiplies the first kind's and this one's, so `land.js`
-  `treeDensity` and `hillBare` are unchanged): no forest from `a` to `b`, `ROLL_FACE` 200 m either side of
-  the line the trail swings about down the face (the zigzag swings 95; at 150 a sight line to the lower legs
-  passed through trees), widening to `ROLL_WIDE` 300 m past the foot, edges wandering 25 m, the forest back
-  over 60 m; fading in over 30 m of z and out over 80. Why so wide: trees are drawn out to 340 m on High
+  `treeDensity` and `hillBare` are unchanged): no forest from `a` to `b`, `ROLL_FACE` 300 m either side of
+  the line the trail swings about down the face and `ROLL_WIDE` 300 m beyond it (the code allows the two to
+  differ: at 150 down the face a sight line to the lower legs passed through trees, and at 200 the chase
+  camera on a leg, which runs across the slope, looked straight at a forest wall 100 m past the hairpin),
+  edges wandering 25 m, the forest back over 60 m; fading in over 30 m of z and out over 80. Why so wide: trees are drawn out to 340 m on High
   (`treeRange`); with 300 m either side, from the way down no edge of the drawn forest is in the picture
   ahead (the frame's half angle is about 50 degrees: forest 300 m to the side is 390 m off). Each corridor
   holds its mountain and TV tower, the pump track and circuit, the stream (and ford) and the small lake
@@ -259,13 +260,35 @@ framing pines.
 
 COSTS
 
-## Screenshots
+## Screenshots (software GL, `?frames=3`, 844 x 390, High unless said; solo)
 
-SHOTS
+From 2.5 m above the tread 100 m past each lookout looking along the trail 800 m ahead (day, sunset, Low),
+75 m up over the first leg, 200 m up over the valley looking back across the bends 600 to 1000 m off, the
+chase camera on the first leg (day, sunset), in the valley 520 m on and past the corridor's end.
+- **From the way down** it is the photo's picture: open green land rolling away in folds to a blue haze, the
+  trail a pale line curling across it, over one rise, out of sight in the dip behind, back on the next; a
+  few pines at the edge of the shot (the forest's edge on the far side of the face). From 75 m up: the whole
+  valley rolling away to the horizon with the trail winding through it, which reads best of all.
+- **From 200 m up over the bends**: the tread continuous out to a kilometre, no stray lines where the
+  signed distance flips (the widened half width stays under 4.5 m).
+- **In the valley** (chase camera): the trail climbing the next rise ahead between meadow and flowers.
+- **Past the end**: back in the forest, the haze back (the far ground shrinks behind it).
+- **Sunset**: the meadow gold, the valley toward the sun washed out by glare, as in the first kind.
+- **Low**: the same picture with fewer plants; the haze is thicker (0.0085 x 0.15).
+- **Elsewhere nothing changed**: free-camera shots at z 120, 496, 1558, 7325, 10450 and 19800 (a vista of
+  the first kind) old against new (`tools/imgdiff.mjs`): 0.00 to 2.4 of 255 mean, the same pictures (the
+  differences are LOD dither and wind, as two runs of one build give); 7325 read 14.6 because the run had
+  moved the rider a metre: the same trees, plants and light.
 
 ## Not like the photo yet
 
-GAPS
+- The far trail is a 2 to 3 px thread, not the photo's wide ribbon; widening it more would need more than
+  the shader's 4.5 m signed-distance handover allows on far tiles, and would look like a road near by.
+- No framing pines close to the camera (the first kind's pop is still unexplained: left off).
+- The rolling is the land's own (8 to 15 m swells over a few hundred metres): gentler than the photo's.
+- The haze is thinner but still hides the land past about 1.2 km: the photo runs to the horizon.
+- On the face the view lies to one side or the other of each leg: from the chase camera the long view is
+  ahead only on the stretch after a hairpin that faces down the valley.
 
 ## Not verified here
 
