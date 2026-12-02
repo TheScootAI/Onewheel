@@ -159,7 +159,8 @@ Maybe try them around 6". So the wobble came back as ONE knob, aimed at a swim o
   paper (tried: steps on the cloudiness at 0.8 add 0.7 on edges and 0.7 on FLAT colour, from a channel with a
   21 cycle octave: a screen-fixed threshold, the fine kind; dropped).
 - `?wash=N` (`pickWash`, `WASH_RANGE` [0, 2]; none or nonsense is 1) multiplies the reach, through the uniform
-  `uWash`: no recompile. `__tf.post.grade.material.uniforms.uWash.value = 1.5` changes it live (console).
+  `uWash`: no recompile. `__tf.post.grade.material.uniforms.uWash.value = 1.5` changes it live (console;
+  that route is not clamped, only the URL is).
   0 is the calm version exactly (the scene read at its own place), 1 the default.
 
 Measured (`tools/swim.cjs`, High, 844 x 390, mean |difference| of 255 on edge / flat pixels; day z 120, 496,
@@ -171,12 +172,20 @@ Measured (`tools/swim.cjs`, High, 844 x 390, mean |difference| of 255 on edge / 
 | first version (fine wobble) | 11.07 / 3.32 | 9.96 / 2.77 | | 8.31 / 1.25 | 1.93 / 0.30 | 26.25 / 13.11 |
 | `?wash=0` (the calm version) | 2.36 / 1.42 | 2.72 / 1.34 | 3.87 / 1.42 | 9.11 / 1.27 | 1.97 / 0.29 | 26.75 / 12.83 |
 | **`?wash=1` (default)** | **6.05 / 1.77** | **5.83 / 1.54** | 4.19 / 1.41 | 8.53 / 1.20 | 2.04 / 0.30 | 26.42 / 12.68 |
+| `?wash=0.5` | 3.98 / 1.55 | | | 8.48 / 1.20 | 1.61 / 0.23 | 26.34 / 12.70 |
 | `?wash=1.5` | 7.92 / 2.00 | | | 8.54 / 1.20 | 2.10 / 0.31 | 26.39 / 12.69 |
 | `?wash=2` (the most) | 9.51 / 2.22 | 8.90 / 1.87 | | 8.49 / 1.19 | 2.00 / 0.29 | 26.39 / 12.67 |
 
 (The pan-3 floor is not 0 even with no wobble: the LOD dither and the grain do not line up at 3 px.)
 
-**Broad, not fine.** Three wobbles tuned to the same swim at 12 px (z 120 and 1558, day), then read at a
+**At a large shift it is as big as the first version's.** Swim at a 48 px lens shift (z 120, 1558, day):
+`?wash=0` 2.29 / 1.55, `?wash=0.5` 7.82 / 2.01, `?wash=1` **12.07 / 2.64**. A fine wobble saturates (the
+same at 12 and 48 px, table below), so the first version read about 11 at any shift: the shipped default is
+6 on the 12 px meter but level with the first version over 48 px. The difference is how: broad and slow, not
+fine and fast. If it feels wavy, `?wash=0.5` is the first thing to try.
+
+**Broad, not fine.** Three wobbles tuned to the same swim at 12 px (z 120 and 1558, day; reach 0.0038 for
+5.2 cycles here, trimmed to 0.0034 after, for 6 over all four day views), then read at a
 3 px lens shift (about one frame of motion: the fast part) and at 48 px (the slow, broad bending):
 
 | wobble | reach | swim, pan 3 | pan 12 | pan 48 |
@@ -187,9 +196,10 @@ Measured (`tools/swim.cjs`, High, 844 x 390, mean |difference| of 255 on edge / 
 | 34 (the first version's kind) | 0.00105 (0.4 px) | 4.71 / 1.47 | 6.18 / 1.70 | 6.67 / 1.93 |
 
 Over the no-wobble floor at pan 3 the fine one adds twice what a broad one does (0.82 against 0.38): it
-jitters frame to frame, and at riding speed an edge crosses its 11 px waves tens of times a second. A broad
-one moves edges further but slowly (a 75 px wave: a few times a second at most), like a picture seen through
-old glass, which is what "in the painting" asks for. 2.6 cycles needs 4 to 6 px of reach on the phone for the
+jitters frame to frame. At any speed an edge crosses the broad one's 75 px waves about 6.5 times less often
+than the fine one's 11 px waves (how often a second was not measured: the flow at the screen's edge is fast).
+A broad one moves edges further but more slowly, like a picture seen through old glass, which is what "in the
+painting" asks for. 2.6 cycles needs 4 to 6 px of reach on the phone for the
 same number, enough to bend whole trunks: 5.2 is the middle. The x8 pictures of what does not move with the
 world (`tools/swim.cjs out=`) show it: with the wobble, foliage, the rider's outline and the ground's dark
 marks shimmer faintly where with `?wash=0` only the tread's edge and the sky through leaves did.
