@@ -11,7 +11,7 @@ import { brushZone, brushStrength, inBrush, BRUSH_EDGE, BRUSH_WIDTH } from './br
 import { inSlow, rockDistance } from './slowplan.js';
 import { burnAt } from './burnplan.js';
 import { vistaTreesIn } from './vistaplan.js';
-import { hash2i, makeRng, clamp, smoothstep, CellCache, deepestOverlap, castsInto } from '../util.js';
+import { hash2i, makeRng, clamp, smoothstep, CellCache, deepestOverlap, castsInto, crowded } from '../util.js';
 import { shared, COLORS, SUN_INTENSITY, HEMI_INTENSITY, shadowPlan } from './env.js';
 import { SWAY_GLSL, LEAF_LIGHT_GLSL, LOD_FADE_GLSL, UNPREMULTIPLY_GLSL } from './trees.js';
 
@@ -52,7 +52,8 @@ const BRUSH_ROWS_LOW = [
 
 // The forest is thinned away from the trail (the owner: "Could loosen the tree spacing away from the
 // trail as well if it would help"; then "I think you could do a few less trees as well to help with
-// performace"): every tree within THIN[0][0] m of the tread stays; from there the share kept falls
+// performace"): this thinning keeps every tree within THIN[0][0] m of the tread (CROWD and OVERHANG
+// below take some nearer ones); from there the share kept falls
 // smoothly to THIN[1][1] at THIN[1][0] m and to THIN[2][1] at THIN[2][0] m and beyond.
 // Seen from the trail the far forest is impostors behind the near trunks; each one there is a
 // card of alpha-tested overdraw (a fifth of the screen in a meadow) and, at a low sun, a shadow
@@ -86,6 +87,23 @@ function thinKeep(THIN, d) {
   return THIN[THIN.length - 1][1];
 }
 
+// Crowding (the owner, off the trail in a thick stretch: "I went off the trail and see all these trees
+// close together and foliage.  This is where i think we could save triangles by thinning these areas
+// out?"): a tree goes if a tree of its own layer (canopy, or the understory's bushes and saplings)
+// with a higher priority (a hash of where it stands) stands nearer than `k` (bushes `ku`) times their
+// mean crown radius (util.js crowded). Each cell's candidates are judged against its own and its eight
+// neighbours' (Forest._candidates, cached), so a tree is kept or not whichever cell is built first,
+// and a kept tree is exactly where it was. Within `guard[0]` m of the dirt nothing is crowded out; the
+// rule comes in by a hash across to `guard[1]`. ?crowd=0 turns it off, ?crowd=0.55 sets `k` (`ku` twice it). (docs/features/graphics-pass.md, "Third pass")
+const CROWD = { k: 0.7, ku: 1.4, guard: [6, 10] };
+// Branches over the trail (the owner: "there are a bit too many branches that grow over the trail and
+// block the vision.  It is good here and there but there are too many."): a tree whose leaves below
+// `h` m reach (`spread` of their furthest) more than `edge` m past the tread's edge (0.8: over the
+// centre line) stands only in one stretch of trail in `1 / share` (`stretch` m of trail each, a
+// hash): an overhang here and there, in runs. Bushes (below the view) and charred trees (no leaves)
+// are not counted. ?overhang=0 keeps every one, as before; ?ohtune=h,spread,edge to try others.
+const OVERHANG = { h: 4.5, spread: 0.8, edge: 0.8, stretch: 60, share: 0.2 };
+
 function pick(rng, list) {
   let total = 0;
   for (let i = 0; i < list.length; i += 2) total += list[i + 1];
@@ -103,6 +121,9 @@ export class Forest {
     this.q = quality;
     this.kind = 'tree'; // crash cause reported by the physics
     this.thin = THIN_CURVES[quality.thin ?? THIN_DEFAULT] || null; // thinned away from the trail (THIN_CURVES; null: every tree)
+    this.crowd = quality.crowd === 0 ? null : { ...CROWD, ...(quality.crowd > 0 ? { k: quality.crowd, ku: quality.crowd * 2 } : {}) }; // crowded trees thinned (CROWD; null: off)
+    this.overhang = quality.overhang === 0 ? null : { ...OVERHANG, ...quality.overhangTune }; // fewer branches over the trail (OVERHANG; null: every one)
+    this.cands = new CellCache((cx, cz) => this._candidates(cx, cz), 600, 200); // (each cell's trees before the crowding)
     this.cells = new CellCache((cx, cz) => this._genCell(cx, cz), 2600, 600);
     this.byName = Object.fromEntries(protos.map((p, i) => [p.name, i]));
     this.group = new THREE.Group();
@@ -391,12 +412,17 @@ export class Forest {
   }
 
   // --- placement ----------------------------------------------------------------------
-  _genCell(cx, cz) {
+  /**
+   * A cell's canopy trees and understory as drawn from its random numbers, every rule but the
+   * crowding applied (that needs the neighbours' lists: _genCell). No ground heights yet.
+   */
+  _candidates(cx, cz) {
     const rng = makeRng(hash2i(cx, cz, 911));
     const trees = [];
     const x0 = cx * CELL;
     const z0 = cz * CELL;
     const B = this.byName;
+    const OH = this.overhang;
 
     const tryPlace = (x, z, understory) => {
       if (inBrush(x, z)) return; // a brush run's field is all bushes (_brushRun): the trees stand back beyond it
@@ -409,6 +435,7 @@ export class Forest {
       const dens = treeDensity(x, z);
       const b = biome(x, z);
       nearestTrail(x, z, _nt);
+      const ts = _nt.s;
       const ad = dirtDistance(x, z, _nt); // from the nearest tread (the trail's or a pump circuit's); 0 on a berm
       let name;
       if (understory) {
@@ -441,14 +468,39 @@ export class Forest {
         if (understory && u < burn) return;
         burnt = !understory && u < smoothstep(0.1, 0.8, burn);
       }
-      const y = groundHeight(x, z) - 0.12 * scale;
-      trees.push({ x, y, z, rot, scale, pi, tint, hue, burnt });
+      // leaves low over the tread only in a stretch here and there (OVERHANG; also after every draw from rng; a charred tree has none)
+      if (OH && p.kind !== 'bush' && !burnt) {
+        const lr = p.lowReach;
+        const reach = lr[Math.min(lr.length - 1, Math.floor(((OH.h + 0.12 * scale) / scale) * 2))] * scale * OH.spread;
+        if (reach > ad - TRAIL_HALF_WIDTH + OH.edge && hash2i(Math.floor(ts / OH.stretch), 0, 4421) / 4294967296 >= OH.share) return;
+      }
+      // for the crowding (_genCell): crown radius, layer, priority, and whether the rule applies here (a hash across the guard band)
+      const C = this.crowd;
+      const hc = (n) => hash2i(Math.floor(x * 16), Math.floor(z * 16), n) / 4294967296;
+      const may = C && !burnt ? ad >= C.guard[1] || (ad > C.guard[0] && hc(6121) < smoothstep(C.guard[0], C.guard[1], ad)) : false;
+      trees.push({ x, z, rot, scale, pi, tint, hue, burnt, r: p.crownRadius * scale, layer: understory ? 1 : 0, prio: C ? hc(6151) : 0, may });
     };
 
     const G1 = 6; // canopy trees: jittered 6x6 grid
     for (let j = 0; j < G1; j++) for (let i = 0; i < G1; i++) tryPlace(x0 + ((i + 0.15 + rng() * 0.7) / G1) * CELL, z0 + ((j + 0.15 + rng() * 0.7) / G1) * CELL, false);
     const G2 = 5; // understory
     for (let j = 0; j < G2; j++) for (let i = 0; i < G2; i++) tryPlace(x0 + ((i + rng()) / G2) * CELL, z0 + ((j + rng()) / G2) * CELL, true);
+    return trees;
+  }
+
+  _genCell(cx, cz) {
+    const x0 = cx * CELL;
+    const z0 = cz * CELL;
+    const B = this.byName;
+    const own = this.cands.get(cx, cz);
+    let trees = own;
+    if (this.crowd) {
+      // crowded trees go (CROWD): judged against this cell's candidates and its neighbours', never their results
+      const lists = [];
+      for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) lists.push(i || j ? this.cands.get(cx + i, cz + j) : own);
+      trees = own.filter((t) => !t.may || !crowded(t, lists, t.layer ? this.crowd.ku : this.crowd.k));
+    }
+    trees = trees.map((t) => ({ x: t.x, y: groundHeight(t.x, t.z) - 0.12 * t.scale, z: t.z, rot: t.rot, scale: t.scale, pi: t.pi, tint: t.tint, hue: t.hue, burnt: t.burnt }));
     this._brushRun(x0, z0, trees);
     // a grand hill's handful of trees near its crest (land.js hillTreesIn: placed there, the hillside is otherwise bare)
     for (const tr of hillTreesIn(x0, z0, x0 + CELL, z0 + CELL)) {
@@ -614,6 +666,7 @@ export class Forest {
     this._pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     this.frustum.setFromProjectionMatrix(this._pm);
     this.cells.tick++;
+    this.cands.tick++;
     const far = q.treeRange;
     const protos = this.protos;
     for (const p of protos) for (const lm of [p.meshes[0], p.meshes[1], p.shadow]) lm.n = lm.later.length = 0;

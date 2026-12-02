@@ -86,8 +86,10 @@ them; a returning player opens on the last one, so riding is one tap; `?step=1..
      load by itself, effects first and sharpness last, and remembers what worked. On a touch screen
      (an iPad, a phone) Ultra is leaner: at most about 2.2 million pixels (never below High's
      sharpness), a 3072 shadow map and ground plants out to 64 m; a laptop or desktop gets all of it
-     (`?touch=0` / `?touch=1` to compare). The forest thins out away from the trail (every tree within
-     22 m of it stays; `?thin=0` keeps them all, `?thin=1` the earlier, denser thinning).
+     (`?touch=0` / `?touch=1` to compare). The forest thins out away from the trail (`?thin=0` keeps
+     them all, `?thin=1` the earlier, denser thinning), trees crowded close together are thinned
+     beyond 6 m of the trail (`?crowd=0` keeps them), and low branches reach over the trail only in a
+     stretch here and there (`?overhang=0`: everywhere, as before).
    - **Start at**: **Start** (the trailhead), or a checkpoint a little before a trail feature, to try
      that part of the trail: ruts, a long steep, a grand hill, a steep drop, a berm, a berm jump, a pump track, a ford, boulders, a
      trail split, a brush run, a burnt forest, skills, a mountain, a vista, a long view, the Sidewinder, a great lake, a long bridge or a landmark (arrows pick

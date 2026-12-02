@@ -342,6 +342,13 @@ function buildPrototype(def) {
     if (r > rmax[b]) rmax[b] = r;
     if (r > crownR) crownR = r;
   }
+  // lowReach[k]: how far out the leaves below k / 2 m reach (forest.js: branches over the trail)
+  const lowReach = new Float32Array(Math.ceil(def.height * 2) + 2);
+  for (let i = 0; i < lp.count; i++) {
+    const k = Math.max(0, Math.ceil(lp.getY(i) * 2));
+    if (k < lowReach.length) lowReach[k] = Math.max(lowReach[k], Math.hypot(lp.getX(i), lp.getZ(i)));
+  }
+  for (let k = 1; k < lowReach.length; k++) lowReach[k] = Math.max(lowReach[k], lowReach[k - 1]);
   const cy = def.kind === 'conifer' ? yMin + (yMax - yMin) * 0.3 : (yMin + yMax) * 0.5;
   const normals = lGeo.attributes.normal;
   const colors = new Float32Array(lp.count * 3);
@@ -466,6 +473,7 @@ function buildPrototype(def) {
     kind: def.kind,
     height: def.height,
     crownRadius: crownR,
+    lowReach,
     trunkRadius,
     uniforms,
     uniforms0,
