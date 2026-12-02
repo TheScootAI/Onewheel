@@ -334,4 +334,16 @@ Pop-in (`tools/popmeter.cjs`, z 663 to 731, changed px per metre ridden): High s
 62 -> 70 (40 with `?thin=0`), Low sunset 327 -> 131, Low day 108 and 147 -> 168 and 148 (two runs each; the
 meter's spread is one LOD event of 4,600 to 10,500 px; `docs/features/pop-in.md`).
 
+## Graphics pass, second round: fewer trees, Ultra on an iPad (2026-12-01)
+
+`docs/features/graphics-pass.md` ("Second pass"). The forest's far thinning (`THIN_CURVES` 2: 70% kept
+at 40 m, 48% from 80 m), High 844 x 390, against `?thin=1`: impostors -15% to -18%, LOD1 -3% to -8%,
+sunset shadow casters -6% to -8%, shadow triangles 0.84 -> 0.80M (forest, sunset), fragments per pixel
+unchanged within noise. Ultra on a touch screen (`quality.js` `TOUCH`), iPad 1180 x 820 at ratio 2:
+render 2360 x 1640 -> 1779 x 1236 (3.87M -> 2.20M px; High 2.18M), fragments a frame 8.1M -> 4.6M
+(forest) and 6.0M -> 3.3M (meadow) against High's 4.4M and 3.2M, colour triangles 2.35 -> 2.16M (High
+1.82M), shadow triangles 1.06 -> 0.98M at sunset, shadow map 4096 -> 3072, ground cover JavaScript about
+1.2 -> 0.6 ms a frame (High 0.5; busy container). A laptop's Ultra (1440 x 900 at 2: 5.18M px) is
+unchanged.
+
 `tools/battery_range.mjs`: battery range of the autopilot (moved from the CLAUDE.md Layout tree to save space).

@@ -1,5 +1,5 @@
 // CPU cost of the per-frame world updates (present() in main.js), measured in the browser:
-//   node tools/cpuframe.cjs [--q high] [--z 120] [--seconds 6] [--speed 7] [--base URL]
+//   node tools/cpuframe.cjs [--q high] [--z 120] [--seconds 6] [--speed 7] [--extra touch=1] [--base URL]
 // Rides the autopilot without drawing and, at every 60 Hz step, times each of present()'s updates
 // (the same calls in the same order) and the simulation tick (t.run of one step). Prints the mean
 // and the 95th percentile per frame in microseconds. JavaScript time only: no GPU work is in it,
@@ -21,7 +21,7 @@ async function main() {
   try {
     const page = await browser.newPage({ viewport: { width: 844, height: 390 } });
     page.on('pageerror', (e) => console.log('[pageerror]', e.message));
-    await page.goto(`${base}?play&frames=3&q=${opt('--q', 'high')}&time=${opt('--time', 'day')}&z=${opt('--z', '120')}`, { waitUntil: 'load' });
+    await page.goto(`${base}?play&frames=3&q=${opt('--q', 'high')}&time=${opt('--time', 'day')}&z=${opt('--z', '120')}${opt('--extra', '') ? '&' + opt('--extra') : ''}`, { waitUntil: 'load' });
     await page.waitForFunction('window.__ready === true', null, { timeout: 300000 });
     const r = await page.evaluate(([seconds, speed]) => {
       const t = window.__tf;

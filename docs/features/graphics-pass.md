@@ -289,6 +289,135 @@ new kind of pop, and no stage but the forest's and the shadow box's moved.
 - **Environment lighting on the ground and bark** (about 5 reads a pixel): it is part of the look.
 - **Pixel ratio** (9): not changed (see above).
 
+## Second pass: fewer trees, and Ultra on an iPad (2026-12-01)
+
+The owner: "I think you could do a few less trees as well to help with performace.  Performance is fine
+on High, still unplayable on my iPad at Ultra.  But if we free up some head room then we can add more
+details to other things as they come up". Then (relayed): the trees to cut are the ones off the trail a
+bit, "those could be thinned out and not be noticed I bet"; Ultra runs fine on their MacBook, so the
+problem is the iPad only. (The grass and flower cards were halved by another helper in the same round;
+not counted here.)
+
+The CLAUDE.md entry of the first pass, shortened to make room for the new quote:
+
+(the owner: "Try doing a graphics optimization pass like mentioned above.  And loosening the garden spacing still feels like it would help.  After that do another code review.  We have over night for you to work.  Could loosen the tree spacing away from the trail as well if it would help.") `post.js` (no composer; bloom from a quarter), `env.js` (no shadow taps past the fade; foliage one tap), `forest.js` `THIN`; `tools/gpucost.cjs`.
+
+### What changed
+
+1. **The forest thinned further off the trail, on every preset** (`forest.js` `THIN_CURVES`,
+   `THIN_DEFAULT` 2). Every tree within 22 m of the tread still stays; the share kept now eases to 70%
+   at 40 m and 48% at 80 m and beyond (the first pass: 78% at 45 m, 60% from 90 m). The same hash with a
+   lower threshold, so the trees kept are a subset of the first pass's and the near forest is exactly as
+   it was. A grand hill's and a vista's placed trees are added after the thinning and never thinned.
+   `?thin=0` every tree, `?thin=1` the first pass's curve, `?thin=2` (default) this one.
+2. **Ultra on a touch screen** (`quality.js` `TOUCH`, `renderRatio`; `main.js` passes
+   `navigator.maxTouchPoints > 0`, which an iPad reports although it calls itself a Mac; `?touch=1` /
+   `?touch=0` force it). A laptop or desktop keeps Ultra exactly as it was. On a touch screen Ultra:
+   - draws at most **2.2M pixels** (`TOUCH.ultra.pixels`), but never under High's ratio 1.5 or above
+     the screen's own: an iPad 1180 x 820 at device ratio 2 draws 1779 x 1236 (ratio 1.51) instead of
+     2360 x 1640; a bigger iPad (1366 x 1024) draws at 1.5, as High does; a phone held sideways
+     (844 x 390, ratio 3) is under the budget and keeps Ultra's ratio 2 (1688 x 780). Recomputed on
+     every resize (`resize()` in `main.js`, a rotation);
+   - has a **3072 shadow map** (`TOUCH.ultra.shadowSize`), not 4096: 56% of the texels, still 1.24 times
+     finer per metre than High's (2048 over 96 m against 3072 over 116 m);
+   - reaches **64 m with its ground cover** (`TOUCH.ultra.coverRange`, High's), not 80, with Ultra's
+     density 1.3 kept near.
+   - The adapt ladder's remembered rung is kept under a new key for Ultra (`tf-rung-ultra-2`): an iPad
+     that sank to the bottom on the old recipe starts the new one at the top and finds its own rung.
+
+### Why these and not others (the iPad)
+
+Render sizes, read back from a real `devicePixelRatio` in headless Chromium (touch emulated):
+
+| screen | before | after |
+| --- | --- | --- |
+| iPad 1180 x 820 at 2, Ultra | 2360 x 1640, 3.87M px | 1779 x 1236, 2.20M px |
+| iPad 1180 x 820 at 2, High | 1770 x 1230, 2.18M px | the same |
+| laptop 1440 x 900 at 2, Ultra | 2880 x 1800, 5.18M px | the same |
+| phone 844 x 390 at 3, Ultra | 1688 x 780, 1.32M px | the same |
+
+Old Ultra on that iPad was 1.78 times High's pixels, each with four MSAA samples in a half-float
+target (colour about 124 MB and depth 62 MB, against High's 70 and 35), plus a 4096 shadow map (67 MB at
+4 bytes a texel, High's 2048 is 17 MB) that no rung of the adapt ladder touches. Ultra Lite (ratio 1.75,
+fewer trees and plants, the same shadow map) was "still unplayable", and the ladder's own floor for Ultra
+(70% of ratio 2 = 1.4, no shafts, bloom or MSAA: 1.90M px, fewer than High at full) evidently did not save
+it either if it got there, which points at what the ladder cannot shed: the shadow map, the triangles and
+the CPU. Hence all three levers. The MacBook draws 5.18M px of Ultra happily, so pixels alone are not
+the whole story there; a laptop GPU and CPU are simply stronger.
+
+`tools/gpucost.cjs` (now `--size WxH`), views z 120 (forest) and z 496 (meadow), two friends, 3 s of
+autopilot. Before = the tip this pass started from (`c28b5d1`, exported to a scratch copy); after =
+this branch, Ultra with `?touch=1`. Fragments a frame = fragments per CSS pixel times the pixels the
+iPad really draws (the table above): the proxies run at ratio 1, so the pixel budget shows only there.
+
+Ultra, iPad 1180 x 820:
+
+| view | colour tris | shadow tris | forest casters | impostors | fragments / px | fragments a frame (at the real size) |
+| --- | --- | --- | --- | --- | --- | --- |
+| day z120 | 2.35 -> 2.16M | 0.81 -> 0.78M | 487 -> 453 | 3459 -> 2791 | 2.10 -> 2.10 | 8.1M -> 4.6M |
+| day z496 | 1.24 -> 1.08M | 0.26 -> 0.26M | 80 -> 80 | 4315 -> 3662 | 1.54 -> 1.52 | 6.0M -> 3.3M |
+| sunset z120 | 2.35 -> 2.17M | 1.06 -> 0.98M | 662 -> 592 | 3459 -> 2791 | 2.10 -> 2.09 | 8.1M -> 4.6M |
+| sunset z496 | 1.20 -> 1.08M | 0.62 -> 0.59M | 360 -> 333 | 4339 -> 3663 | 1.54 -> 1.52 | 6.0M -> 3.3M |
+
+High on the same iPad (2.18M px) for scale: day z120 1.82M colour tris, 0.63M shadow tris, 2.02
+fragments / px, 4.4M fragments a frame; meadow 0.89M, 0.21M, 1.46, 3.2M. So on the iPad the new Ultra
+shades about 5% more fragments than High and draws about 20% more triangles (its longer LOD ranges,
+denser near plants), with a shadow map 2.25 times High's texels instead of 4 times. The post chain (12
+draws) scales with the pixels: -43%. Draw calls are unchanged (177 + 77 + 12).
+
+High, phone 844 x 390 (the thinning alone):
+
+| view | colour tris | shadow tris | forest casters | impostors | fragments / px |
+| --- | --- | --- | --- | --- | --- |
+| day z120 | 2.09 -> 2.08M | 0.63 -> 0.62M | 370 -> 357 | 3130 -> 2568 | 1.99 -> 2.00 |
+| day z496 | 1.07 -> 1.08M | 0.21 -> 0.21M | 62 -> 62 | 3738 -> 3174 | 1.49 -> 1.47 |
+| sunset z120 | 2.09 -> 2.08M | 0.84 -> 0.80M | 521 -> 479 | 3146 -> 2568 | 2.00 -> 2.00 |
+| sunset z496 | 1.06 -> 1.07M | 0.50 -> 0.48M | 280 -> 264 | 3739 -> 3145 | 1.49 -> 1.48 |
+
+Impostors -15% to -18%, LOD1 trees -3% to -8%, sunset shadow casters -6% to -8%, the near forest (LOD0)
+unchanged; fragments within noise (an impostor fragment is one texture read). The cut is in the far
+forest by design (the owner's "off the trail a bit"), so on High it is small: it frees CPU and shadow
+work more than fill.
+
+JavaScript per frame (`tools/cpuframe.cjs`, now `--extra`, z 120, mean / 95th percentile in us; five runs
+back to back on a container shared with two other helpers' jobs, so only differences of more than
+about 30% mean anything):
+
+| run | total | forest | ground cover |
+| --- | --- | --- | --- |
+| High | 1773 / 5200 | 255 / 1100 | 535 / 2900 |
+| High, `?thin=1` | 1438 / 4600 | 208 / 1000 | 403 / 2300 |
+| Ultra (laptop recipe) | 2619 / 9800 | 494 / 2300 | 1156 / 5300 |
+| Ultra, `?thin=1` | 2557 / 7900 | 370 / 1600 | 1127 / 4800 |
+| Ultra, touch | 1877 / 6100 | 385 / 1500 | 616 / 3600 |
+
+The touch recipe halves Ultra's ground cover work (64 m instead of 80: 1.56 times fewer cells) and its
+total comes down to about High's. The thinning's own CPU saving is inside this noise. (The baseline
+build, measured earlier while more jobs ran, gave High 2086 / 7600 and Ultra 4609 / 18100, ground cover
+566 and 2113: the same ranking.) A tablet's CPU is 3 to 5 times slower than this container's.
+
+### What it looks like
+
+Fixed cameras from the rider's place (7 m behind the start point at 2.4 m, toward 25 m ahead, and the
+same turned 63 degrees to the left, off the trail into the forest), High, 844 x 390, `?thin=1` against
+the new default on the same build (`imgdiff`; two runs of one build differ by 0.1 to 3.6):
+
+| view | mean difference | pixels changed | luminance |
+| --- | --- | --- | --- |
+| forest z 120, off the trail, day | 2.21 | 7.4% | 54.5 -> 54.5 |
+| forest z 120, off the trail, sunset | 1.88 | 4.0% | 39.7 -> 39.8 |
+| meadow z 496, ahead (the far treeline) | 0.79 | 2.1% | 147.1 -> 147.6 |
+| burnt forest z 1960, ahead | 1.32 | 3.3% | 106.9 -> 107.3 |
+
+Looked at side by side: off the trail in the forest the two cannot be told apart (the trunks you see are
+within 40 m, nearly all kept); the meadow's far treeline and the burnt forest's far bare trunks in the
+haze are a touch sparser if you flick between them. Nothing near the trail moved. Ultra at 1180 x 820,
+sunset, forest, `?touch=0` against `?touch=1` (the 3072 shadow map, at ratio 1 here): the shadow stripes
+on the tread are a hair softer, no acne, no other difference. What the pixel budget looks like on the
+iPad (1.51 instead of 2) could not be judged here: it is High's sharpness, which the owner already plays.
+
+POP_PLACEHOLDER
+
 ## Knobs to turn back
 
 - `post.js` `BLOOM_SKIP = 0`: the bloom's finest level back (the structure stays).
