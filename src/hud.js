@@ -160,6 +160,13 @@ export class Hud {
     this.sayUntil = performance.now() + ms;
     this._show(text, ms, true);
   }
+  /** The line being spoken was cut off (a fall): its subtitle goes now. A note that is not a subtitle stays. */
+  unsay() {
+    if (performance.now() >= (this.sayUntil || 0)) return;
+    this.sayUntil = 0;
+    clearTimeout(this.toastTimer);
+    this.el.air.classList.remove('on');
+  }
   _show(text, ms, line) {
     const a = this.el.air;
     a.textContent = text;

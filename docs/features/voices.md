@@ -130,8 +130,11 @@ and being shown the trails. Each can be said anywhere on a ride: none refers to 
     is (`Sound.say` panned, `hud.say` subtitle `Name: "line"`: the existing path). While it runs the chat is
     not said (a pass, the pushback, the catch phrase, the rut song wait or lapse), nor a near miss's whoop;
   - **anything above the chat cuts it off**: the line being spoken stops (`Chatter.songCut`, which `main.js`
-    `cutLine()` reads every frame: `Sound.stopSong()` fades it in 0.03 s and the subtitle is cleared), the
-    remaining turns are abandoned and the interrupting line (the ouch, the shout) is said at once. A friend
+    `cutLine()` reads every frame before anything new is said: `Sound.stopSong()` fades it in 0.03 s and
+    `hud.unsay()` takes the subtitle away), the remaining turns are abandoned and the interrupting line (the
+    ouch, the shout) is said at once. That includes the player's own "hup" on a bonk and "whoo" after big air
+    when chatter decides to say one (about one bonk in three): the request listed bonks and air among what
+    interrupts; if conversations are cut too often by them, that is the rule to relax (`_add`). A friend
     riding out of earshot (`HEAR_DIST` 40 m), the menu or a pause end it after the turn being said. A
     conversation that was cut off counts as played;
   - each conversation is played once, in a shuffled order, before any is played again, and never the same
@@ -148,13 +151,21 @@ and being shown the trails. Each can be said anywhere on a ride: none refers to 
   else; the gates; nothing bigger just before; cut off by a fall of any of the three, by a shout, by
   steep-drop talk, not by a near miss; chat kept out; pause; the cycle, determinism, the salt; the switches;
   every turn in the real `voices.json` word for word).
-- **Checked headless** (player on autopilot with two `buddy.js` friends, the real `voices.json` as the bank):
-  `?convo=1` gave the hello at 2.5 s, then the five turns of conversation 1 at 5.0, 8.0, 9.9, 12.6 and 14.4 s
-  (Gent, Rootbeer, HowLau, Rootbeer, Gent); with a staged fall 0.8 s into a third line the line was cut, the
-  ouch came in the same frame and no further turn followed. On a ride as it comes (7 minutes at 15 mph on the
-  autopilot) the first conversation was due at about 75 s but waited until 305 s, because one friend rode 41
-  to 47 m ahead for minutes: how often the three are really together depends on how the player rides. **If
-  conversations turn out too rare, `CONVO.near` and `CONVO.first` / `CONVO.again` are the numbers.**
+- **Checked headless**, twice. With the test harness (player on autopilot with two `buddy.js` friends, the
+  real `voices.json` as the bank): `?convo=1` gave the hello at 2.5 s, then the five turns of conversation 1
+  at 5.0, 8.0, 9.9, 12.6 and 14.4 s (Gent, Rootbeer, HowLau, Rootbeer, Gent); with a staged fall 0.8 s into a
+  third line the line was cut, the ouch came in the same frame and no further turn followed. In the real game
+  loop (headless Chromium, `__tf.run`, the indexed lines copied into `sound.voiceLines` since nothing decodes
+  without a tap, subtitles read from `hud.say`): `?convo=1` showed the five subtitles in order from 4.5 s;
+  `?convo=5` with a fall staged at 7 s cut the first line (sound stopped, subtitle gone) and HowLau's "Shake it
+  off, float on." followed at 8.3 s; `?convo=0` had none in 2 minutes; Michelle with HowLau and Gent had none.
+  Unforced, at 18 mph the first came at 63.5 s (conversation 1, all five turns) and the next at 293.8 s, cut
+  1.5 s in by one of the player's own noises; at 13 mph the first came at 80.5 s (conversation 4, all five).
+- **How often the three are together** (the same 6 minute runs): at 18 mph both friends were within 25 m all
+  the time; at 13 mph (Redwood's speed until one is picked) only 13% of the time, within 40 m 36%, because
+  the friends ride ahead and wait. A conversation waits for such a moment, so a slow rider hears fewer, and
+  one can end early when a friend rides out of earshot. **If conversations turn out too rare, `CONVO.near`,
+  `CONVO.first` / `CONVO.again` and the bonk / air rule above are the numbers.**
 - **Not verified**: nobody has heard them (no audio here): the voices, the accents (Gent's British delivery,
   whether each line sounds like its speaker's older lines), the acting, the timing of the back-and-forth, the
   0.35 s gap, the fade when one is cut. Decoding of the joined sprites was checked in headless Chromium only,

@@ -710,15 +710,14 @@ async function boot() {
   let lipCheered = null; // ... and the one the player was last cheered down
   let pushbackSaid = false;
   const bodyOf = (r, s) => (r.fall.active ? r.root.position : s); // where a rider is: on the board, or lying where they fell
-  /** A fall cut off the rut song or a conversation's line (chatter.js `songCut`): the sound stops mid-line, the subtitle goes with it. */
+  /** The rut song or a conversation's line was cut off (chatter.js `songCut`): the sound stops mid-line, the subtitle goes with it. */
   function cutLine() {
     if (!chatter.songCut) return;
     chatter.songCut = false;
     sound.stopSong();
-    hud.sayUntil = 0;
+    hud.unsay();
   }
   function listen(dt) {
-    cutLine(); // (a friend's fall arrives through friends.onFall)
     const pb = bodyOf(rider, sim);
     chatState.riding = state === 'riding';
     chatState.player = riderChoice;
@@ -776,6 +775,7 @@ async function boot() {
       pushbackSaid = true;
       chatter.event({ type: 'pushback' });
     } else if (sim.pushback < 0.2) pushbackSaid = false;
+    cutLine(); // (a friend's fall, a shout, steep-drop talk: before what interrupted is said, so its subtitle stays)
     const line = chatter.update(dt, chatState);
     if (line) speak(line);
   }
