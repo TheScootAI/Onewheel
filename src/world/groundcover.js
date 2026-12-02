@@ -28,11 +28,12 @@ const VERGE_BAND = 1.3; // m: how wide the band beside the tread is that quality
 // smooth ramp between. A hash of where a plant stands decides, after every draw from the cell's random numbers,
 // so the rocks, logs and colliders never move and the plants kept are the same plants. Those kept grow by
 // keep^-GRASS_GROW (width) and keep^-GRASS_GROW_H (height), exactly 1 where all are kept, so the field stays
-// covered without the cards' area (the fill) coming back: at 0.5 a card is 1.32 x 1.11 wide and tall, and the
-// far field keeps 0.73 of its card area.
+// covered (0.4 left gaps in the meadows) without all the cards' area (the fill) coming back: at 0.5 a kept card
+// is 1.52 x 1.15 wide and tall, and the far field keeps 0.87 of its card area. ?grassthin=2.2,7 and
+// ?grassgrow=0.6,0.2 try other numbers.
 const GRASS_THIN = [2.2, 7];
-const GRASS_GROW = 0.4;
-const GRASS_GROW_H = 0.15;
+const GRASS_GROW = 0.6;
+const GRASS_GROW_H = 0.2;
 const _nt = { s: 0, d: 0 };
 const _pm = new THREE.Matrix4();
 const _sphere = new THREE.Sphere();
@@ -627,6 +628,8 @@ export class GroundCover {
     // passes close is what gives the sense of speed (docs/features/speed-feel.md).
     const bias = this.q.vergeBias || 0;
     const keep = this.keep;
+    const thinNear = this.q.grassThin || GRASS_THIN;
+    const [gw, gh] = this.q.grassGrow || [GRASS_GROW, GRASS_GROW_H];
     let thinned = false; // the last clear(.., thin) dropped its plant (GRASS_THIN)
     let grow = 1; // and, if kept, how much wider (grow) and taller (growH) it is drawn
     let growH = 1;
@@ -657,13 +660,13 @@ export class GroundCover {
       if (inBrush(x, z)) return null; // nor in a brush run's field: the bushes are all there is (forest.js), no double planting
       if (rockDistance(x, z) < 0.25) return null; // nor inside a boulder (slowplan.js)
       if (thin && keep < 1) {
-        const k = 1 - (1 - keep) * smoothstep(GRASS_THIN[0], GRASS_THIN[1], dd);
+        const k = 1 - (1 - keep) * smoothstep(thinNear[0], thinNear[1], dd);
         if (hash2i(Math.floor(x * 29), Math.floor(z * 29), 3301) / 4294967296 >= k) {
           thinned = true;
           return v.set(x, 0, z);
         }
-        grow = k ** -GRASS_GROW;
-        growH = k ** -GRASS_GROW_H;
+        grow = k ** -gw;
+        growH = k ** -gh;
       }
       return v.set(x, groundHeight(x, z), z);
     };

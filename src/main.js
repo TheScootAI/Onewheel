@@ -60,6 +60,8 @@ quality.vergeBias = params.get('speedfx') === '0' || globalThis.__TF_SPEEDFX ===
 quality.thin = params.get('thin') !== '0';
 // Half the grass objects away from the trail (groundcover.js GRASS_THIN, the preset's grassKeep). ?grass=1 the old amount, ?grass=0.6 another share.
 if (params.has('grass') && +params.get('grass') > 0) quality.grassKeep = Math.min(1, +params.get('grass'));
+if (/^[\d.]+,[\d.]+$/.test(params.get('grassthin') || '')) quality.grassThin = params.get('grassthin').split(',').map(Number); // (?grassthin=2.2,7: the ramp, m from the dirt)
+if (/^[\d.]+,[\d.]+$/.test(params.get('grassgrow') || '')) quality.grassGrow = params.get('grassgrow').split(',').map(Number); // (?grassgrow=0.4,0.15: how the kept ones grow)
 const course = pickCourse(params); // the endless trail, or the Sidewinder downhill first (course.js)
 setCourse(course); // before anything samples the world
 const hud = new Hud();
