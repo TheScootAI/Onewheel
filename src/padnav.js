@@ -164,7 +164,7 @@ const ACTIONS = {
   workshop: { a: 'activate', b: 'close', start: 'close' },
   over: { a: 'activate', b: 'menu', start: 'again' },
   times: { a: 'activate', b: 'closeTimes', start: 'closeTimes' },
-  riding: { start: 'pause', y: 'respawn', up: 'faster', down: 'slower', x: 'stop' },
+  riding: { start: 'pause', y: 'respawn', up: 'faster', down: 'slower', x: 'stop', lb: 'taunt' }, // (LB / L1: the taunt, docs/features/taunt.md)
 };
 export const actionFor = (screen, btn) => (ACTIONS[screen] && ACTIONS[screen][btn]) || null;
 

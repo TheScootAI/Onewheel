@@ -18,7 +18,8 @@
 // Gamepads (docs/features/controller.md): the standard layout only; the first pad someone uses is
 // the one listened to (padnav.js pickPad), and `pad` is its snapshot this frame (for the rumble and
 // the Workshop's look-around). Every button press is an action 'pad:<name>' (padnav.js BUTTONS) that
-// main.js maps per screen (padnav.js actionFor); A and RT are also the held jump, RB the held look-back. 'padfound' and
+// main.js maps per screen (padnav.js actionFor); A and RT are also the held jump, RB the held look-back. LB (L1) riding is the
+// taunt, a toggle ('pad:lb' once per press, as every button; key G is 'taunt': docs/features/taunt.md). 'padfound' and
 // 'padlost' say a pad came or went. Arrow keys and Backspace are 'key:up' ... 'key:back' for the
 // menus (they keep their riding job: the held keys above). After reset() (start, resume, pause, blur)
 // the jump counts only once it has been let go: A presses Ride / Resume, and its release would jump.
@@ -82,7 +83,7 @@ export class Input {
       }
       if (e.repeat) return;
       this.keys.add(e.code);
-      const map = { KeyR: 'respawn', KeyC: 'camera', KeyP: 'pause', Escape: 'pause', KeyU: 'units', KeyF: 'fps', Enter: 'start', Space: 'start' };
+      const map = { KeyR: 'respawn', KeyC: 'camera', KeyP: 'pause', Escape: 'pause', KeyU: 'units', KeyF: 'fps', KeyG: 'taunt', Enter: 'start', Space: 'start' };
       if (map[e.code]) this.actions.push(map[e.code]);
       if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
     });

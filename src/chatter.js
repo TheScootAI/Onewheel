@@ -657,6 +657,18 @@ const P_NEAR = 0.4; // a friend whoops at the player's near miss ...
 const NEAR_COOL = 40; // ... at most once in this many seconds (the whoo's own cooldown is shared too)
 const COOLDOWN = { ranger: 20, karen: 12, hup: 5, otherBonk: 8, whoo: 5, otherAir: 10, passed: 30, chase: 25, slowpoke: 40, pushback: 10, start: 0, ouch: 0, selfFall: 0, otherFall: 0, otherWater: 0, dropWait: 3.5, dropGo: 4, dropCheer: 15, catchphrase: 90, rutsong: 600, pileHit: 0, pileHurt: 0, pileLook: 8, bartFall: 0, bartSelf: 0, bartPush: 10 };
 
+// --- the taunt (docs/features/taunt.md; the owner: "L1 on the controller should give them a verbal taunt and then they will
+// ride more aggressively and it will feel more like a race. Press it again to verbally move back to a friendly pattern.").
+// main.js raises { type: 'taunt', on } on each toggle: the PLAYER's character says tauntOn (to race) or tauntOff (back to
+// friendly), then each friend on the ride answers once (tauntOnReply / tauntOffReply), TAUNT_REPLY s apart, one speaker at a
+// time. Not in EVENTS: each is said only by a character whose bank has the line, and the text waits in tools/voices.mjs
+// (PENDING_TAUNT) until it is recorded; until then a toggle queues nothing at all (no subtitle, no conversation cut off).
+export const TAUNT_EVENTS = ['tauntOn', 'tauntOff', 'tauntOnReply', 'tauntOffReply'];
+const P_TAUNT = 1.2; // above the chat (it cuts a conversation off), under a steep drop's talk and everything else
+const TAUNT_REPLY = [0.6, 1.4]; // s after the toggle that the first and the second friend's answers are due (each waits its turn)
+QUIET[P_TAUNT] = 0.3;
+Object.assign(COOLDOWN, { tauntOn: 0, tauntOff: 0, tauntOnReply: 0, tauntOffReply: 0 });
+
 export class Chatter {
   /**
    * @param bank { character: { event: [{ t, d, text }] } }: the lines that can be played now
@@ -826,6 +838,9 @@ export class Chatter {
         this.queue = this.queue.filter((q) => q.event !== 'dropWait'); // nobody is wondering any more
         this._add({ at: t + 0.7, until: t + 3.2, prio: P_DROP, speaker: 'friend', event: 'dropCheer', about: 'player' });
         break;
+      case 'taunt':
+        this._taunt(!!ev.on);
+        break;
       case 'start':
         this._newRide();
         // late enough for the sprite to have decoded after the Ride tap
@@ -911,6 +926,27 @@ export class Chatter {
       return { character, event, variant, who, t: +line.t || 0, d, text: verbal ? line.text || '' : '' };
     }
     return null;
+  }
+
+  /**
+   * A taunt (TAUNT_EVENTS above): the player's line, then each friend's answer. A new toggle replaces any taunt lines still
+   * waiting. Only lines that are in the bank are queued, and nothing random is drawn: unrecorded, a toggle changes nothing here.
+   */
+  _taunt(on) {
+    const s = this.ctx;
+    if (!s) return;
+    if (this.queue.some((q) => TAUNT_EVENTS.includes(q.event))) this.queue = this.queue.filter((q) => !TAUNT_EVENTS.includes(q.event));
+    const has = (c, e) => !!(c && this.bank[c] && Array.isArray(this.bank[c][e]) && this.bank[c][e].length);
+    const mine = on ? 'tauntOn' : 'tauntOff';
+    const reply = on ? 'tauntOnReply' : 'tauntOffReply';
+    const t = this.now;
+    if (has(s.player, mine)) this._add({ at: t, until: t + 1.5, prio: P_TAUNT, speaker: 'player', event: mine });
+    let k = 0;
+    (s.friends || []).forEach((c, i) => {
+      if (!has(c, reply)) return;
+      const at = t + TAUNT_REPLY[Math.min(k++, TAUNT_REPLY.length - 1)];
+      this._add({ at, until: at + 6, prio: P_TAUNT, speaker: i, event: reply });
+    });
   }
 
   /** A pile-up's lines (PILEUP_EVENTS above): `ev.who` rode into `ev.into`, who was down. */
@@ -1167,7 +1203,7 @@ export class Chatter {
     const list = character && this.bank[character] && this.bank[character][event];
     if (!Array.isArray(list) || !list.length) return false;
     // the player's own character only makes noises, and says its catch phrase (not while down)
-    if (who === 'player') return NONVERBAL.has(event) || ((event === 'catchphrase' || event === 'rutsong') && !s.crashed);
+    if (who === 'player') return NONVERBAL.has(event) || ((event === 'catchphrase' || event === 'rutsong' || event === 'tauntOn' || event === 'tauntOff') && !s.crashed);
     if (!((s.dist && s.dist[who]) <= HEAR_DIST)) return false;
     if (event === 'dropWait' && !(s.ponder && s.ponder[who])) return false; // only while still standing at the lip
     return event === 'ouch' || event === 'selfFall' || event === 'bartSelf' || event === 'pileHit' || event === 'pileHurt' || !(s.down && s.down[who]);

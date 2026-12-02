@@ -53,6 +53,7 @@ export const EFFECTS = {
   crash: { seg: [[100, 0.9, 0.85], [160, 0.5, 0.4], [220, 0.25, 0.18], [280, 0.1, 0.06]], cool: 500, phone: 120 }, // a heavy thump, then fading
   // a fall that cost health (main.js onCrash, in place of `crash`): a heavy thump fading, scale by the damage (health.js)
   damage: { seg: [[110, 0.95, 0.85], [180, 0.55, 0.42], [260, 0.28, 0.2], [340, 0.1, 0.06]], cool: 500, phone: 140 },
+  taunt: { seg: [[70, 0.35, 0.6], [50, 0, 0], [60, 0.2, 0.4]], cool: 400, phone: 30 }, // the taunt toggled (LB / L1): a short double tap
   over: { seg: [[300, 0.25, 0.2], [450, 0.15, 0.12], [600, 0.06, 0.05]], cool: 2000, phone: 0 }, // the Ride over screen: a long soft fade
 };
 

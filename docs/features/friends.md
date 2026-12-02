@@ -150,3 +150,17 @@ Unplanned falls (planned falls off, the whole trail z 420 to 31200 with the hold
 landing, a split's boulder, water, landing; most beside the player) and 1 at 20; now 1 at 18 and 2 at 20, all 'landing'
 on plain trail, one of them the same spot each time (z 12473, chasing at 25 mph, far from the player). Still open: that
 landing, and a player who rams a friend in a boulder garden shoves it along the corridor (it slides; it does not fall).
+
+## Race mode: the taunt (2026-12-02)
+
+The owner: "And I want a way to taunt the friends. L1 on the controller should give them a verbal taunt and then they will
+ride more aggressively and it will feel more like a race. Press it again to verbally move back to a friendly pattern."
+Everything above is the friendly mode, the default on every new ride. `buddy.mode` 'race' (set by `friends.setMode`, held
+for every slot) eases `buddy.race` 0..1 in over 1.25 s and out over 2 s; while it is above 0 a friend holds the closest
+lead (4 / 5.1 m) at the player's speed, re-passes at once (no `FOLLOW_GRACE`, up to `RACE_SURGE` 2.2 m/s over the player),
+never waits, eases off, yields or ponders a drop, may go up to `V_RACE` 13.0 m/s (29.1 mph; never within `NOSE_MARGIN`
+1 mph of the nosedive speed of the climb ahead) and takes bermed bends `RACE_BERM` faster. Slow places, single file,
+passing room, decks, brush, water, `_avoid` and the pile-up rules are unchanged. Paused while the player is down or the
+ambulance holds (`raceHold`). With the mode never toggled the friends ride bit for bit as before. A racing friend 4 m
+ahead defers its planned falls (`_fallFair`): none in the measurements. Full write-up and numbers: `taunt.md`.
+

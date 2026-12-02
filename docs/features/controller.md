@@ -42,7 +42,7 @@ Only the W3C "standard" layout is used (a pad with another `mapping` is ignored;
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Title / pause steps | move the ring (spatial) | press the ringed button (if the ring is hidden, the first press only shows it) | back a step (step 1 while paused: resume) | | Workshop | previous / next step | | | Ride (Resume when paused); on a step without the Ride button, go to step 4 |
 | Workshop | move the ring over Back, Reset, the rail and bumper swatches | pick | back | | | | zoom out / in | look round the board (as dragging) | back |
-| Riding | Redwood: up faster, down slower (STOP, 10, 15, 20; 13 before a pick goes to 15 / 10); Skyline: nothing | jump (hold to preload, let go to jump) | | Redwood: STOP | reset onto the trail | RB / R1 held: look behind (not a jump since 2026-12-02) | RT / R2 jump (past 0.35); LT nothing | steer (x only) | pause |
+| Riding | Redwood: up faster, down slower (STOP, 10, 15, 20; 13 before a pick goes to 15 / 10); Skyline: nothing | jump (hold to preload, let go to jump) | | Redwood: STOP | reset onto the trail | LB taunt (a toggle: race / friendly, `taunt.md`); RB / R1 held: look behind (not a jump since 2026-12-02) | RT / R2 jump (past 0.35); LT nothing | steer (x only) | pause |
 | Ride over (any reason: a nosedive or no health left; six tiles, two buttons) | move the ring between Menu and Ride again | press it | Menu | | | | | | Ride again |
 | Error screen (Try again) | any fresh press of any button reloads (inline script in `index.html`, also from `hud.loadFailed`) |
 
@@ -200,3 +200,14 @@ Menus: a focus ring the D-pad / left stick / arrow keys move (A select, B back, 
 The owner: "when I am on the back button on the meno and press right on the stick it should go to the Resume/Start Ride button.  Right now I have to go up and over."
 
 Cause: `nearest()` scored every candidate by gap + 0.1 x ahead + 2 x across. Back and Next / Ride sit on the footer row but a whole screen apart (844 x 390, step 2: Back at x 16, Next at x 726, 710 px of gap), while a chip in the row above (Pixie, x 485) has a smaller gap and only 80 px across, so it scored 572 against Next's 673: right from Back went up and over. Fix (`padnav.js`): going left or right, a button in the same row (overlapping at least half the smaller height) always wins, the nearest of those; with none in the row the old rule applies, and up / down are untouched. Left from the forward button goes back to Back the same way. Pinned in `tests/padnav.test.mjs` with the real rectangles of every step at 844 x 390, 390 x 664 and 874 x 292 (read with `getBoundingClientRect` through `tools/shotset.cjs`: `t.menu.go(step)`), plus a reachability sweep of each. The paused menu uses the step 4 layout with the same footer (Resume is the `start` button), so it is covered by the step 4 rectangles. Unverified: a real pad (headless only).
+
+## LB / L1 while riding: the taunt (2026-12-02)
+
+The owner: "And I want a way to taunt the friends. L1 on the controller should give them a verbal taunt and then they will
+ride more aggressively and it will feel more like a race. Press it again to verbally move back to a friendly pattern."
+`padnav.js` ACTIONS.riding `lb: 'taunt'` (the press edge `pad:lb` input.js already sends, one per push; holding it does
+nothing more), G on the keyboard. The menus keep LB / RB for their steps; RB riding is still only the held jump. Main.js
+debounces (`Taunt`, 0.5 s) and ignores it Solo or while the ambulance has the ride. One short double-tap rumble
+(`rumble.js` EFFECTS.taunt, 70 + 50 + 60 ms). No touch button (the phone screen is full). Riding has no hint bar, so the
+button is listed in this table and in the desktop key hint (`G taunt`). Everything else: `taunt.md`. Unverified on a
+real pad (LB on Xbox, L1 on PlayStation, L on Nintendo are all standard index 4).

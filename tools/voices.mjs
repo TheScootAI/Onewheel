@@ -220,6 +220,70 @@ for (const [id, kind] of Object.entries(PASSERS)) SCRIPTS[id] = { style: `${PASS
 // files mannequin.*) and the Mannequin the skater's (take files trooper.*).
 const TAKES = { trooper: 'mannequin', mannequin: 'trooper' };
 
+// Written, NOT recorded yet (2026-12-02, the taunt: docs/features/taunt.md; the owner: "L1 on the controller should give them a
+// verbal taunt and then they will ride more aggressively and it will feel more like a race. Press it again to verbally move back
+// to a friendly pattern."). Per character, per event (src/chatter.js TAUNT_EVENTS), the variants in recording order: tauntOn and
+// tauntOff are said by the PLAYER's character as they press, tauntOnReply and tauntOffReply by each friend on the ride. Any
+// pairing and one or two friends: no names, no "you two". Not in SCRIPTS (a rebuild still matches the takes there are); the job
+// that records them moves them in after whatever is the tail by then (as for PENDING above) and appends them to the sprite
+// (node tools/voice_add.mjs append). Until then chatter.js says none of them and a taunt is silent (the toast still shows).
+export const PENDING_TAUNT = {
+  rootbeer: {
+    tauntOn: ['Race you, buddy! Last one down buys the floats!', 'Nose down, buddy. Try and keep up!', 'Ha! You call that sending it?'],
+    tauntOff: ['Okay, okay. Back to floating.', "All right, buddy. Let's just cruise.", "Truce! Let's go with the float."],
+    tauntOnReply: ["Oh, it's on, buddy!", 'You asked for it, buddy!', 'Ha! Catch me if you can!'],
+    tauntOffReply: ["Ha! Fine, let's cruise.", 'Truce, buddy. Float on.', 'All right, all right. Easy does it.'],
+  },
+  howlau: {
+    tauntOn: ['Try to keep up, my friend.', 'Last one down carries the trail mix.', "Let's see some pushback, my man."],
+    tauntOff: ['Okay. Snack break pace, my man.', "Alright, let's chill, my friend.", 'Fine. Back to cruising.'],
+    tauntOnReply: ["Oh, you're on, my man.", 'Bold talk, my friend.', "Hope you packed snacks. I'm gone."],
+    tauntOffReply: ['Smart choice, my man.', 'Alright. Chill mode.', 'Good. My legs say thanks.'],
+  },
+  gent: {
+    tauntOn: ['I say, care for a spot of racing?', 'Tally ho! Do try to keep up!', 'Last one down makes the tea!'],
+    tauntOff: ["Right. Let's be civilised again.", 'Enough sport, old chap. Gently now.', 'A truce! Do let us cruise.'],
+    tauntOnReply: ['A challenge? Tally ho!', 'Oh, it is on, old bean!', 'Do proceed with vigour, then!'],
+    tauntOffReply: ['Splendid. Civilised once more.', 'Quite right. Gently does it.', 'Phew. My hat nearly flew off.'],
+  },
+  michelle: {
+    tauntOn: ["Race you! I'm keeping count!", 'Loser buys the gummy bears!', "Come on, let's see you send it!"],
+    tauntOff: ["Okay, okay. Friendly ride again.", "Fine, I'll stop counting. For now.", "Truce! Let's just float."],
+    tauntOnReply: ["Oh, it's on! I'm counting!", "You're going down!", 'Gummy bears say I win!'],
+    tauntOffReply: ['Okay! But I was winning.', 'Truce! For now.', 'Fine. Back to fun mode!'],
+  },
+  pixie: {
+    tauntOn: ['Race you! Sparkle is super fast!', 'Catch me if you can, silly!', "Wheee! Bet you can't keep up!"],
+    tauntOff: ['Okay, no more racing! Hehe!', "Let's float together again!", 'Truce! Sparkle needs a rest!'],
+    tauntOnReply: ['Ooh, a race? Yay!', 'Sparkle and I are coming for you!', 'Hehe! Catch me, speedy!'],
+    tauntOffReply: ['Aww, okay! Friends again!', 'Yay! Floaty time!', 'Okay! Sparkle says phew!'],
+  },
+  ranger: {
+    tauntOn: ["Let's see what you've got, partner.", 'Race you. Loser makes the coffee.', "Hold onto your hats. I'm sending it."],
+    tauntOff: ['Alright. Easy riding from here.', "That's enough racing for my knee.", "Let's just ride, partner."],
+    tauntOnReply: ['Alright, partner. Hold onto your hat.', 'You asked for it.', "I've raced since before that board was invented."],
+    tauntOffReply: ['Smart. My knee thanks you.', 'Easy does it, partner.', 'Good. Coffee pace it is.'],
+  },
+  trooper: {
+    tauntOn: ['Challenge issued. Commence racing.', 'Racing mode engaged. Odds favour me.', 'This is a race. I admit it.'],
+    tauntOff: ['Racing mode disengaged.', 'It was never a race. Officially.', 'Returning to friendly protocol.'],
+    tauntOnReply: ['It is not a race. Racing anyway.', 'Challenge accepted. Odds: excellent.', 'Competitive subroutine engaged.'],
+    tauntOffReply: ['Friendly protocol restored.', 'Acknowledged. It was not a race.', 'Standing down. I was winning.'],
+  },
+  bolt: {
+    tauntOn: ['Race mode! One hundred percent speed!', 'Catch me if you can, friend!', 'Nose down! Turbo engaged! Beep beep!'],
+    tauntOff: ['Friendly mode restored! Hugs!', 'Race over! Everyone wins!', 'Speed back to fun percent!'],
+    tauntOnReply: ['A race? Excitement at one hundred percent!', 'Turbo engaged, friend!', 'Beep! You are on!'],
+    tauntOffReply: ['Friendly mode! Yay!', 'Race saved to memory! Good game!', 'Cooling down to fifty percent!'],
+  },
+  mannequin: {
+    tauntOn: ['Race you, dude! Loser buys tacos!', "Let's shred, bro! Try and keep up!", "Dude, I'm about to send it!"],
+    tauntOff: ['Okay, chill, dude. Just cruising.', "Bro, truce. Let's float.", 'Alright, no more racing, dude.'],
+    tauntOnReply: ["Dude! It's on!", "Bro, you're gonna eat my dust!", 'Sick! Tacos are mine, dude!'],
+    tauntOffReply: ['Chill. Cool, dude.', 'Truce, bro. Good race.', 'Dude, my legs are jelly.'],
+  },
+};
+
 export const SR = 44100;
 export const GAP = 0.2; // s of silence between lines in the sprite
 export const PRE = 0.06; // s kept before a line's first word

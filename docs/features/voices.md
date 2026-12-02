@@ -460,3 +460,16 @@ explain what everyone in the community knows; nothing new is said about them.
 sit in the sprites. Gent's closing line ("Noted. No Bart Millers for me, thank you.") was recorded but cut: seven
 turns ran 25.5 s, over the table's six turns and 25 s (`tests/chatter.test.mjs`). `?convo=54` (with Rootbeer, HowLau and Gent on the ride), `?convo=55` (the Mannequin and Michelle),
 `?convo=56` (Pixie and Ranger) play them about 5 s in.
+## The taunt's lines (2026-12-02, written, not recorded)
+
+The taunt (`taunt.md`; gamepad L1 / LB, key G): the PLAYER's character says `tauntOn` / `tauntOff`, then each friend on the
+ride answers once (`tauntOnReply` / `tauntOffReply`), one speaker at a time, priority `P_TAUNT` (above the chat, below
+everything else). Three variants per character per event for all nine riders, in `tools/voices.mjs` `PENDING_TAUNT`
+(per character, per event, in recording order), kept out of `SCRIPTS` like the pile-up lines (`PENDING`) so a rebuild
+still matches the takes. Written for any pairing and one or two friends: no names, no "you two", nothing new about
+Rootbeer or HowLau (their own turns of phrase only: "buddy", "float", "my man", trail mix). Until recorded, `chatter.js`
+`_taunt` queues nothing (it checks the bank first): no line, no subtitle, no conversation cut off. The job that records
+them: one more eleven_v4 take per character in its continuation voice (`EL_VOICES`), append to the sprite
+(`node tools/voice_add.mjs append`), move them into the scripts after the tail of the day, and the events go in under
+those names (`chatter.js` `TAUNT_EVENTS`); `tests/taunt.test.mjs` checks the order of play with a bank that has them.
+

@@ -430,3 +430,37 @@ test('arrow keys and Backspace are menu moves (repeats too); the held arrows sti
     globalThis.addEventListener = () => {};
   }
 });
+
+test('the taunt: LB (L1) is one press per push (no repeat while held), never a jump; G on the keyboard; riding only', async () => {
+  const { actionFor } = await import('../src/padnav.js');
+  const { input } = makeInput();
+  pads = [full()];
+  input.poll();
+  input.takeActions();
+  input.reset();
+  input.poll();
+  pads = [full([0, 0, 0, 0], [4])]; // LB down ...
+  for (let i = 0; i < 30; i++) input.poll(); // ... and held half a second
+  assert.equal(input.jump, false, 'LB is not a jump button');
+  assert.deepEqual(input.takeActions(), ['pad:lb'], 'one press');
+  pads = [full()];
+  input.poll();
+  pads = [full([0, 0, 0, 0], [4])];
+  input.poll();
+  assert.deepEqual(input.takeActions(), ['pad:lb'], 'and the next push is the next press');
+  assert.equal(actionFor('riding', 'lb'), 'taunt');
+  assert.equal(actionFor('menu', 'lb'), 'prevStep', 'the menus keep LB for their steps');
+  assert.equal(actionFor('riding', 'rb'), null, 'RB riding is still only the held jump');
+  pads = [];
+  input.poll();
+  const win = {};
+  globalThis.addEventListener = (t, f) => (win[t] = f);
+  try {
+    const { input: kb } = makeInput();
+    win.keydown({ code: 'KeyG', repeat: false, preventDefault() {} });
+    win.keydown({ code: 'KeyG', repeat: true, preventDefault() {} }); // (a held key's repeats are not presses)
+    assert.deepEqual(kb.takeActions(), ['taunt']);
+  } finally {
+    globalThis.addEventListener = () => {};
+  }
+});
