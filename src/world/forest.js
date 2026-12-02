@@ -260,7 +260,7 @@ export class Forest {
         s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>\n${UNPREMULTIPLY_GLSL}`);
       };
       // (the cartoon look's bark is red-brown, trees.js: the atlas takes about the colour the mesh's shader gives it)
-      const barkMat = new THREE.MeshBasicMaterial({ map: p.barkMat.map, color: ART ? new THREE.Color().setRGB(ART.bark.color[0] * 4.5, ART.bark.color[1] * 4.5, ART.bark.color[2] * 4.5) : 0xb8b4ae });
+      const barkMat = new THREE.MeshBasicMaterial({ map: p.barkMat.map, color: ART && p.kind !== 'aspen' ? new THREE.Color().setRGB(ART.bark.color[0] * 4.5, ART.bark.color[1] * 4.5, ART.bark.color[2] * 4.5) : 0xb8b4ae });
       const a = new THREE.Mesh(p.bark[0], barkMat);
       const b = new THREE.Mesh(p.leaves[0], leafMat);
       bakeScene.add(a, b);

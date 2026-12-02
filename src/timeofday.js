@@ -169,6 +169,7 @@ export const STYLES = {
         leaf: [0.8, 1.2, [1.0, 1.08, 0.38]],
         rim: 0.6,
         bloom: 0.26,
+        glint: [5, 2.2], // (the water is brighter: a softer glint, or its bloom hides the stepping stones)
         grade: [[0.84, 1.0, 1.14], [1.07, 1.0, 0.9], 1.3, 0.03],
       },
       sunset: {
@@ -194,12 +195,12 @@ export const STYLES = {
     // trees (trees.js): a leaf card is a drawn rounded clump, [light, mid, shade, a lobe's edge] per leaf type; `thin` is [every n-th card,
     // grown by] for the full mesh, the mid level and the shadow casters (all cards, then 2 x 1.38 and 6 x 2.35 in the classic look)
     foliage: {
-      leaf: { oak: ['#9ad63a', '#4c9c2a', '#226a3c', '#3a8830'], ash: ['#b2e04a', '#5eae30', '#2a7844', '#489a36'], aspen: ['#d2e650', '#8cbc30', '#46883c', '#6aa634'], pine: ['#7cc848', '#2c8a3c', '#17584a', '#237a42'] },
+      leaf: { oak: ['#9ad63a', '#4c9c2a', '#226a3c', '#3a8830'], ash: ['#b2e04a', '#5eae30', '#2a7844', '#489a36'], aspen: ['#ffe95e', '#f2bd2c', '#b4741c', '#dc9f24'], pine: ['#7cc848', '#2c8a3c', '#17584a', '#237a42'] },
       thin: [[2, 1.12], [3, 1.36], [8, 2.5]],
       near: [1.8, 4.5], // leaves dither away between these distances from the camera (m): a solid clump must not hide the rider
     },
     // bark: `flat` of the way to `color` (times the photo's own light and dark), bumps at `normal` (1.4), trunks `flare` wider at the root
-    bark: { color: [0.36, 0.13, 0.065], flat: 0.75, normal: 0.6, flare: 0.5 },
+    bark: { color: [0.36, 0.13, 0.065], aspen: [0.5, 0.48, 0.42], flat: 0.75, normal: 0.6, flare: 0.5 },
     // the ground (terrain.js): the photos read from a coarser mip (`blur` times the footprint), their bumps flattened
     // (`normal`, 1.25 in the classic look), each layer `flat` of the way to its own clean colour, more of the floor grass
     ground: { blur: 4, normal: 0.4, flat: 0.55, grassy: 0.08, needles: [0.2, 0.115, 0.05], leaves: [0.27, 0.18, 0.06], grass: [0.115, 0.28, 0.036], trail: [0.7, 0.28, 0.075] },

@@ -351,7 +351,7 @@ function makeLeafMaterial(map, alphaTest, uniforms) {
   return mat;
 }
 
-function makeBarkMaterial(src, uniforms) {
+function makeBarkMaterial(src, uniforms, kind) {
   const mat = new THREE.MeshStandardMaterial({
     map: src.map,
     normalMap: src.normalMap,
@@ -361,6 +361,7 @@ function makeBarkMaterial(src, uniforms) {
     color: new THREE.Color(0.82, 0.8, 0.78),
   });
   const B = ART && ART.bark;
+  const barkColor = B && (kind === 'aspen' ? B.aspen : B.color); // (an aspen keeps its pale trunk)
   mat.normalScale.set(B ? B.normal : 1.4, B ? B.normal : 1.4);
   // A burnt forest (world/burnplan.js): forest.js puts a mesh's charred trees after its living
   // ones in the instance buffer and sets uBurnFrom to the first of them (their leaves are not drawn).
@@ -376,7 +377,7 @@ function makeBarkMaterial(src, uniforms) {
       /* glsl */ `
   #include <map_fragment>${B ? `
   // the cartoon look: red-brown bark, the photo only a soft grain in it
-  diffuseColor.rgb = mix( diffuseColor.rgb, ${glcs(B.color)} * ( 0.55 + 1.5 * dot( diffuseColor.rgb, vec3( 0.333 ) ) ), ${B.flat.toFixed(2)} );` : ''}
+  diffuseColor.rgb = mix( diffuseColor.rgb, ${glcs(barkColor)} * ( 0.55 + 1.5 * dot( diffuseColor.rgb, vec3( 0.333 ) ) ), ${B.flat.toFixed(2)} );` : ''}
   { float owH = owHash( gl_FragCoord.xy ); if ( owH > vOwFade * 1.02 || owH < vOwFadeIn ) discard; }
   // moss + damp darkening toward the root flare
   {
@@ -391,7 +392,7 @@ function makeBarkMaterial(src, uniforms) {
 `,
     );
   };
-  mat.customProgramCacheKey = () => 'ow-bark';
+  mat.customProgramCacheKey = () => 'ow-bark' + (B && kind === 'aspen' ? '-aspen' : '');
   return mat;
 }
 
@@ -574,7 +575,8 @@ function buildPrototype(def) {
       t.anisotropy = 4; // bark is seen at grazing angles up the trunk
     }
   }
-  const leafMap = F ? cartoonLeafMap(opts.leaves.type) : srcLeaf.map;
+  // (a bush with aspen leaves wears the ash's green clump: gold is for the aspens themselves)
+  const leafMap = F ? cartoonLeafMap(def.kind === 'bush' && opts.leaves.type === 'aspen' ? 'ash' : opts.leaves.type) : srcLeaf.map;
   leafMap.anisotropy = 2;
 
   const trunkRadius = (opts.branch.radius[0] || 1) * s * (def.kind === 'bush' ? 0.3 : 0.92);
@@ -591,9 +593,9 @@ function buildPrototype(def) {
     leaves: [lFull, lLow],
     shadowBark: bLow,
     shadowLeaves: lShadow,
-    barkMat: makeBarkMaterial(barkTex, uniforms), // LOD1 (and the shadow casters' colour pass, which draws nothing)
+    barkMat: makeBarkMaterial(barkTex, uniforms, def.kind), // LOD1 (and the shadow casters' colour pass, which draws nothing)
     leafMat: makeLeafMaterial(leafMap, srcLeaf.alphaTest, uniforms),
-    barkMat0: makeBarkMaterial(barkTex, uniforms0), // LOD0: same program, its own fade
+    barkMat0: makeBarkMaterial(barkTex, uniforms0, def.kind), // LOD0: same program, its own fade
     leafMat0: makeLeafMaterial(leafMap, srcLeaf.alphaTest, uniforms0),
     barkDepth: makeDepthMaterial(uniforms),
     leafDepth: makeDepthMaterial(uniforms, leafMap, srcLeaf.alphaTest),
