@@ -15,6 +15,8 @@
 // bumper. restAngle() finds that angle from the board's own geometry (tipping about the axle, which
 // keeps the round tyre on the bench) so it rests ON the bench, neither floating nor sunk.
 
+import { STYLE } from './style.js';
+import { papercraft } from './world/lowpoly.js';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { makeBoard, setBoardColors } from './rider/board.js';
@@ -401,6 +403,11 @@ function buildShop(renderer) {
 
   // about 140 little meshes become one per material (from 141 draw calls with the shadow pass to about 40)
   mergeStatic(shop);
+  // the low-poly style: the bench, the tools and the wall as flat paper (their photos' mean colours), a little more light
+  if (STYLE) {
+    papercraft(shop, { tone: false });
+    scene.add(new THREE.HemisphereLight(0xfff0dc, 0x6a5a4a, 0.9));
+  }
   for (const m of shop.children) if ([M.floor, M.wall, M.peg, M.bulb, M.green].includes(m.material)) m.castShadow = false;
   return scene;
 }

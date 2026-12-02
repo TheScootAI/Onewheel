@@ -225,6 +225,11 @@ export class Forest {
 
     const cam = new THREE.OrthographicCamera();
     const bakeScene = new THREE.Scene();
+    if (this.protos[0].paper) {
+      const key = new THREE.DirectionalLight(0xffffff, 1.9);
+      key.position.set(-0.5, 0.8, 0.6);
+      bakeScene.add(key, new THREE.AmbientLight(0xffffff, 2.1));
+    }
     this.tileInfo = [];
     [...this.protos, ...this.protos.map((p) => ({ ...p, charred: true }))].forEach((p, i) => {
       const w = Math.max(p.crownRadius * 2.15, p.trunkRadius * 4);
@@ -254,11 +259,12 @@ export class Forest {
         this.tileInfo.push({ w, h, u0: (x + 1) / rt.width, v0: (y + 1) / rt.height, du: (tw - 2) / rt.width, dv: (th - 2) / rt.height });
         return;
       }
-      const leafMat = new THREE.MeshBasicMaterial({ map: p.leafMat.map, alphaTest: 0.35, side: THREE.DoubleSide, vertexColors: true });
-      leafMat.onBeforeCompile = (s) => {
+      // (a paper tree, lowpoly.js: its facets baked as lit from up and to the left, so a far tree is still folded)
+      const leafMat = p.paper ? new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, fog: false }) : new THREE.MeshBasicMaterial({ map: p.leafMat.map, alphaTest: 0.35, side: THREE.DoubleSide, vertexColors: true });
+      if (!p.paper) leafMat.onBeforeCompile = (s) => {
         s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>\n${UNPREMULTIPLY_GLSL}`);
       };
-      const barkMat = new THREE.MeshBasicMaterial({ map: p.barkMat.map, color: 0xb8b4ae });
+      const barkMat = p.paper ? leafMat.clone() : new THREE.MeshBasicMaterial({ map: p.barkMat.map, color: 0xb8b4ae });
       const a = new THREE.Mesh(p.bark[0], barkMat);
       const b = new THREE.Mesh(p.leaves[0], leafMat);
       bakeScene.add(a, b);

@@ -5,6 +5,8 @@
 //
 // Colours are linear-sRGB working-space [r, g, b]; angles in degrees. Azimuth is measured from
 // +z (the way the trail runs) toward +x (the rider's LEFT when heading +z).
+import { styleTime } from './style.js';
+
 export const TIME_KEY = 'tf-time';
 export const TIME_NAMES = { day: 'Day', sunset: 'Sunset' };
 
@@ -133,4 +135,4 @@ export function saveTime(name, storage) {
 
 /** The time of day for this page, decided once when the module loads (before any shader is built). */
 export const TIME_NAME = pickTime(typeof location !== 'undefined' ? new URLSearchParams(location.search) : null);
-export const TIME = TIME_PRESETS[TIME_NAME];
+export const TIME = styleTime(TIME_NAME, TIME_PRESETS[TIME_NAME]); // (an art style lights it its own way, style.js; the classic look: the preset itself)

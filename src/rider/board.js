@@ -12,6 +12,8 @@
 // stands on keeps the heights in dims.js (unchanged): the pad top over each foot (z = +-PAD_Z) is 2 mm
 // lower than in the old model, so the soles rest on the grip instead of inside it.
 
+import { STYLE } from '../style.js';
+import { papercraft } from '../world/lowpoly.js';
 import * as THREE from 'three';
 
 import { WHEEL_R, PAD_TOP, PAD_Z } from './dims.js';
@@ -846,6 +848,8 @@ export function makeBoard(opts = {}) {
   mergeStatic(tilt, [wheel]);
   if (hero) for (const m of tilt.children) if (m.material === lensMat) m.castShadow = false;
   board.userData = { tilt, wheel, guardMat, bumperMat };
+  // the low-poly style: the board folded from fewer, flat facets (the colour hooks are materials: they still work)
+  if (STYLE) papercraft(board, { cell: hero ? 0.014 : 0.022, tone: false }); // (the bench board: finer folds)
   return board;
 }
 

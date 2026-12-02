@@ -9,6 +9,8 @@ import { downloads, fileName } from '../downloads.js';
 import { shared, glcs } from './env.js';
 import { TIME } from '../timeofday.js';
 import { smoothstep } from '../util.js';
+import { STYLE } from '../style.js';
+import { lowPolyTree, TREE_METRICS } from './lowpoly.js';
 
 // Fewer, larger leaf cards and thinner twigs: shrubs are everywhere, so they must be cheap.
 const bushTweak = (o) => {
@@ -38,7 +40,7 @@ const brushTweak = (o) => {
  * kind: conifer | broadleaf | aspen | bush
  * height: target height in metres; keepLevels: branch levels kept in the mid LOD
  */
-const TREE_DEFS = [
+export const TREE_DEFS = [
   { name: 'pineA', preset: 'Pine Large', seed: 4411, height: 31, kind: 'conifer', keepLevels: 0, tweak: (o) => { o.branch.children[0] = 84; o.leaves.count = 16; o.leaves.size *= 1.12; } },
   { name: 'pineB', preset: 'Pine Large', seed: 9127, height: 25, kind: 'conifer', keepLevels: 0, tweak: (o) => { o.branch.children[0] = 72; o.leaves.count = 16; o.leaves.size *= 1.15; o.branch.start[1] = 0.36; } },
   { name: 'pineC', preset: 'Pine Medium', seed: 733, height: 18, kind: 'conifer', keepLevels: 0, tweak: (o) => { o.branch.children[0] = 64; o.leaves.count = 20; o.leaves.size *= 1.3; } },
@@ -289,12 +291,82 @@ function makeBarkMaterial(src, uniforms) {
 }
 
 /** Shadow-pass material: same wind as the visible mesh; leaves keep their cut-out. */
-function makeDepthMaterial(uniforms, leafMap, alphaTest = 0) {
-  const leaf = !!leafMap;
+function makeDepthMaterial(uniforms, leafMap, alphaTest = 0, paperLeaf = false) {
+  const leaf = !!leafMap || paperLeaf;
   const mat = new THREE.MeshDepthMaterial({ map: leafMap || null, alphaTest: leaf ? Math.min(alphaTest, 0.4) : 0, side: THREE.DoubleSide });
   mat.onBeforeCompile = (shader) => patchTree(shader, uniforms, leaf, false);
   mat.customProgramCacheKey = () => (leaf ? 'ow-leaf-depth' : 'ow-bark-depth');
   return mat;
+}
+
+/**
+ * The low-poly style's tree material (style.js, lowpoly.js): flat colour per facet, lit per facet, no photos.
+ * The same wind, push, level-of-detail dither and shadow-caster thinning as the classic ones (patchTree), and
+ * a charred trunk (burnplan.js) by the same uBurnFrom rule.
+ */
+function makePaperMaterial(uniforms, leaf) {
+  const mat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+  if (!leaf) mat.userData.burnFrom = { value: 1e9 };
+  mat.onBeforeCompile = (shader) => {
+    patchTree(shader, uniforms, leaf, true);
+    if (!leaf) {
+      shader.uniforms.uBurnFrom = mat.userData.burnFrom;
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nuniform float uBurnFrom;\nvarying float vOwBurnt;')
+        .replace('#include <fog_vertex>', '#include <fog_vertex>\n#ifdef USE_INSTANCING\nvOwBurnt = step( uBurnFrom, float( gl_InstanceID ) );\n#else\nvOwBurnt = 0.0;\n#endif');
+      shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vOwBurnt;');
+    }
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <color_fragment>',
+      `#include <color_fragment>
+  { float owH = owHash( gl_FragCoord.xy ); if ( owH > vOwFade * 1.02 || owH < vOwFadeIn ) discard; }${leaf ? '' : '\n  if ( vOwBurnt > 0.5 ) diffuseColor.rgb = vec3( 0.03, 0.027, 0.026 ) * ( 0.7 + 2.5 * dot( diffuseColor.rgb, vec3( 0.333 ) ) );'}
+`,
+    );
+  };
+  mat.customProgramCacheKey = () => (leaf ? 'ow-paper-leaf' : 'ow-paper-bark');
+  return mat;
+}
+
+/** One low-poly prototype: lowpoly.js's meshes on the classic tree's own numbers (treemetrics.js), so forest.js plants it exactly where the classic one stands. */
+function buildPaperPrototype(m, index) {
+  const geo = lowPolyTree(m, index);
+  const uniforms = {
+    uTime: shared.uTime,
+    uWind: shared.uWind,
+    uTreeH: { value: m.height },
+    uFlutter: { value: 0 }, // (a facet's corners must move together)
+    uBarkFlex: { value: m.kind === 'bush' ? 0.8 : m.height < 10 ? 0.35 : 0 },
+    uRider: shared.uRider,
+    uWake: shared.uWake,
+    uRiderDir: shared.uRiderDir,
+    uFade: { value: new THREE.Vector2(1e5, 1e5 + 1) },
+    uFadeIn: { value: new THREE.Vector2(-2, -1) },
+    uShadowCap: { value: new THREE.Vector2(1e5, 1e5 + 1) },
+    uEye: shared.uEye,
+  };
+  const uniforms0 = { ...uniforms, uFade: { value: new THREE.Vector2(1e5, 1e5 + 1) }, uFadeIn: { value: new THREE.Vector2(-2, -1) } };
+  return {
+    name: m.name,
+    kind: m.kind,
+    height: m.height,
+    crownRadius: m.crownRadius,
+    lowReach: Float32Array.from(m.lowReach),
+    trunkRadius: m.trunkRadius,
+    paper: true,
+    uniforms,
+    uniforms0,
+    bark: geo.bark,
+    leaves: geo.leaves,
+    shadowBark: geo.bark[1],
+    shadowLeaves: geo.leaves[1],
+    barkMat: makePaperMaterial(uniforms, false),
+    leafMat: makePaperMaterial(uniforms, true),
+    barkMat0: makePaperMaterial(uniforms0, false),
+    leafMat0: makePaperMaterial(uniforms0, true),
+    barkDepth: makeDepthMaterial(uniforms),
+    leafDepth: makeDepthMaterial(uniforms, null, 0, true),
+    leafTint: new THREE.Color(1, 1, 1),
+  };
 }
 
 /** Grow one prototype and return geometry (in metres) + materials. */
@@ -497,6 +569,12 @@ function buildPrototype(def) {
  */
 export async function buildPrototypes(onProgress) {
   const out = [];
+  if (STYLE) {
+    // the low-poly style: fifteen folded-paper trees, nothing grown and no photos (lowpoly.js)
+    TREE_DEFS.forEach((def, i) => out.push(buildPaperPrototype(TREE_METRICS.find((m) => m.name === def.name), i)));
+    if (onProgress) await onProgress(1);
+    return out;
+  }
   for (const def of TREE_DEFS) {
     out.push(buildPrototype(def));
     if (onProgress) await onProgress(out.length / TREE_DEFS.length);

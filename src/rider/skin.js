@@ -8,6 +8,8 @@
 // (T-pose, A-pose). The character's own bone lengths are measured at load and handed to
 // the pose solver (`dims`), so joints and bones coincide and the feet stay on the pads.
 
+import { STYLE } from '../style.js';
+import { papercraft } from '../world/lowpoly.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
@@ -195,6 +197,8 @@ export async function fetchSkinFile(url, init = undefined) {
 /** Build a character from a downloaded file. Every call makes its own instance (a Skin drives one body). */
 export async function parseSkin(buffer) {
   const gltf = await new GLTFLoader().parseAsync(buffer, '');
+  // the low-poly style (style.js): the character folded from a few hundred facets, each the colour its photo had there
+  if (STYLE) papercraft(gltf.scene, { cellFrac: STYLE.cluster.rider / 1.8, tone: false });
   return new Skin(gltf.scene);
 }
 

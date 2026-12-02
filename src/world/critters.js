@@ -11,6 +11,7 @@
 // Rotations: about +X a positive angle tips +Y toward +Z (a neck goes down, a nose goes
 // down, a tail pointing back goes UP); so a leg swings FORWARD with a negative angle.
 
+import { STYLE } from '../style.js';
 import * as THREE from 'three';
 
 export const MAX_BONES = 20;
@@ -42,7 +43,7 @@ export class Kit {
    * running along X), cap (how far the rounded ends stick out, in radii).
    */
   tube(secs, opts = {}) {
-    const n = opts.sides || 8;
+    const n = STYLE ? Math.max(3, Math.min(5, Math.round((opts.sides || 8) * 0.6))) : opts.sides || 8; // (the low-poly style: angular, five sides at most)
     const cap = opts.cap ?? 0.6;
     const belly = opts.belly != null ? new THREE.Color(opts.belly) : null;
     const base = this.pos.length / 3;
@@ -110,7 +111,7 @@ export class Kit {
   build() {
     const g = new THREE.BufferGeometry();
     // a little unevenness in the coat, so no animal is one flat colour
-    for (let i = 0; i < this.col.length; i += 3) {
+    for (let i = 0; i < (STYLE ? 0 : this.col.length); i += 3) {
       const h = Math.sin(this.pos[i] * 91.7 + this.pos[i + 1] * 57.3 + this.pos[i + 2] * 133.1) * 43758.5;
       const k = 0.93 + 0.14 * (h - Math.floor(h));
       this.col[i] *= k;
