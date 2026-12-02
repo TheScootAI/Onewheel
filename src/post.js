@@ -246,30 +246,30 @@ class Bloom {
 // --- The watercolour (timeofday.js STYLE; docs/features/art-styles.md), all of it in the grade: no pass and no buffer
 // is added (the style has no light shafts and no bloom, so there are fewer). Per pixel it reads one small noise
 // texture twice and the scene four more times. None of this text exists in the default style.
-//   WC_UV     a hand's wobble: the scene is read a little off its place, by a slow noise fixed to the paper
+//   WC_UV     the paper is read (nothing more: the scene is read at its own place. A hand's wobble, the scene read a
+//             little off its place by a noise fixed to the paper, made every edge swim over the screen while riding;
+//             the owner: "too trippy, it makes me sick ... is just is too wavy". tools/swim.cjs counts it)
 //   WC_PAINT  (linear, before tone mapping) four taps on the diagonals: colour is dragged along the calmer
 //             diagonal (along an edge, never across it: brush strokes, and the LOD dither and leaf cut-outs melt),
 //             and pigment pools dark where the colour changes
 //   WC_PAPER  (display space, after tone mapping: before it ACES would eat it) values settle into a few washes
-//             whose edges follow the paper's cloudiness, purple-blue shade and warm lights, lifted blacks, paper
-//             tooth, the paper's own colour, and bare paper toward the corners
+//             (by the pixel's own value alone, so a wash's edge moves with the picture, never over it), purple-blue
+//             shade and warm lights, lifted blacks, paper tooth, the paper's own colour, and bare paper toward the corners
+// Nothing here may move the picture or put a threshold on the paper: the paper only tints, faintly (grain, corners).
 // Everything is sized in screen heights (uAspect), never in pixels: the phone draws at ratio 1.5 and adapt.js
 // changes the ratio as it goes.
 const wf = (n) => n.toFixed(4);
-// The paper: one small tiling texture. rg: the wobble; b: cloudiness (broad); a: tooth (fine, read at TOOTH_TILES).
+// The paper: one small tiling texture. rg: not read; b: cloudiness (broad); a: tooth (fine, read at TOOTH_TILES).
 // It lies PAPER_TILES times across a screen height: few enough that the eye finds no repeat.
 const PAPER_TILES = 1.3;
 const POOL_PX = 2.5; // the pooling taps' reach at most, in pixels of the scene's buffer
 const TOOTH_TILES = 2.3;
-const paperSpec = (wobble) => {
-  const w = Math.max(2, Math.round(wobble / PAPER_TILES));
-  return [
-    [[w, 0.6], [w * 2, 0.4]],
-    [[w, 0.6], [w * 2, 0.4]],
-    [[3, 0.45], [7, 0.35], [16, 0.2]],
-    [[48, 0.4], [96, 0.6]],
-  ];
-};
+const PAPER_SPEC = [
+  [[2, 1]],
+  [[2, 1]],
+  [[3, 0.45], [7, 0.35], [16, 0.2]],
+  [[48, 0.4], [96, 0.6]],
+];
 const WC_PARS = STYLE
   ? /* glsl */ `
     uniform sampler2D tPaper;
@@ -278,8 +278,7 @@ const WC_PARS = STYLE
 const WC_UV = STYLE
   ? /* glsl */ `
       vec2 owSp = vec2(vUv.x * uAspect, vUv.y); // in screen heights
-      vec4 owPaper = texture2D(tPaper, owSp * ${wf(PAPER_TILES)});
-      uv += (owPaper.rg - 0.5) * vec2(${wf(STYLE.wobble[1] * 2)} / uAspect, ${wf(STYLE.wobble[1] * 2)});`
+      vec4 owPaper = texture2D(tPaper, owSp * ${wf(PAPER_TILES)});`
   : '';
 const WC_PAINT = STYLE
   ? /* glsl */ `
@@ -307,9 +306,10 @@ const WC_PAPER = STYLE
         float owTooth = texture2D(tPaper, owSp * ${wf(TOOTH_TILES)}).a;
         float owCloud = owPaper.b;
         float ol = dot(o, vec3(0.299, 0.587, 0.114));
-        // values settle into washes; the steps wander with the paper so they are never a contour line
-        float owS = ol * ${wf(STYLE.steps[0])} + (owCloud - 0.5) * 0.8;
-        float owQ = (floor(owS) + smoothstep(0.25, 0.75, fract(owS)) - (owCloud - 0.5) * 0.8) / ${wf(STYLE.steps[0])};
+        // values settle into washes, by the pixel's own value alone (the steps once wandered with the paper: a wash's
+        // edge then slid over the picture as the camera moved); the wide soft half of each step keeps it from a contour line
+        float owS = ol * ${wf(STYLE.steps[0])};
+        float owQ = (floor(owS) + smoothstep(${wf(STYLE.steps[2])}, ${wf(1 - STYLE.steps[2])}, fract(owS))) / ${wf(STYLE.steps[0])};
         o *= mix(1.0, clamp(owQ / max(ol, 0.02), 0.6, 1.6), ${wf(STYLE.steps[1])});
         ol = dot(o, vec3(0.299, 0.587, 0.114));
         o = mix(vec3(ol), o, ${wf(STYLE.saturation)});
@@ -436,7 +436,7 @@ export class Post {
           uRays: { value: 0 },
           uBloom: { value: 0 },
           uVignette: { value: STYLE ? STYLE.vignette : 0.34 },
-          ...(STYLE ? { tPaper: { value: makeNoiseTexture(256, paperSpec(STYLE.wobble[0])) } } : {}),
+          ...(STYLE ? { tPaper: { value: makeNoiseTexture(256, PAPER_SPEC) } } : {}),
           uSpeed: { value: 0 },
           uSpeedBlur: { value: 0 },
           uAspect: { value: 1 },
