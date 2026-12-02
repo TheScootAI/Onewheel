@@ -105,8 +105,23 @@ Not measured: frame rate on any real GPU. There is no GPU here.
 
 The style changes what the leaf levels and the shadow casters hold, not when anything enters or leaves a
 set: the LOD distances, the cross-fade dithers, the caster rule and the shadow fade are the classic ones. The
-near-camera leaf fade is by distance in the shader. `tools/popmeter.cjs`: see the numbers in the hand-over
-report of the change that added the style (they are a run of minutes each; not repeated here).
+near-camera leaf fade is by distance in the shader. `tools/popmeter.cjs`, High, dense forest from z 660, 34 m
+ridden (changed pixels per metre, 844 x 390):
+
+| | classic | cartoon |
+| --- | --- | --- |
+| day: all stages | 78 | 80 |
+| day: forest LOD swaps (brightness / m) | 68 (19) | 65 (25) |
+| day: worst single event | 1534 px | 1434 px |
+| sunset: all stages | 52 | 84 |
+| sunset: forest LOD swaps (brightness / m) | 36 (8) | 70 (23) |
+| sunset: worst single event | 877 px (0.27% of the screen) | 1554 px (0.47%) |
+| shadow casters, day and sunset | 0 | 0 |
+
+By day the same. **At sunset a LOD swap shows about twice as much** in the cartoon look: a crown of solid
+bright clumps against the dark changes more pixels when its level changes than a crown of thin twigs did. It
+is the same order as the day's (and far under the 2000 and more per metre `pop-in.md` set out to fix), but it
+is more than the classic look's. Low and Medium were not measured.
 
 ## Screenshots
 
