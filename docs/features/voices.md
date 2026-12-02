@@ -372,3 +372,17 @@ knee, coffee and hat; Pixie's questions and Sparkle; HowLau's trail mix.
 ### The conversations' rules, as CLAUDE.md had them (moved 2026-12-02, verbatim)
 
 Conversations (`CONVOS` in `chatter.js`, 53; `?convo=0` off, `?convo=N` tries one): one plays only when every speaker in its cast is on the ride (any seats; others ride on), rare (a minute in, then every 3 to 5), turn by turn; anything above the chat cuts one off; none twice running; the player's character speaks its turns (an exception to noises only); new ones go at the END of the table, in character (the doc's Cast; nothing invented about Rootbeer or HowLau); lines are appended to the sprites (`voice_add.mjs append`), never rebuilt.
+
+## The taunt's lines (2026-12-02, written, not recorded)
+
+The taunt (`taunt.md`; gamepad L1 / LB, key G): the PLAYER's character says `tauntOn` / `tauntOff`, then each friend on the
+ride answers once (`tauntOnReply` / `tauntOffReply`), one speaker at a time, priority `P_TAUNT` (above the chat, below
+everything else). Three variants per character per event for all nine riders, in `tools/voices.mjs` `PENDING_TAUNT`
+(per character, per event, in recording order), kept out of `SCRIPTS` like the pile-up lines (`PENDING`) so a rebuild
+still matches the takes. Written for any pairing and one or two friends: no names, no "you two", nothing new about
+Rootbeer or HowLau (their own turns of phrase only: "buddy", "float", "my man", trail mix). Until recorded, `chatter.js`
+`_taunt` queues nothing (it checks the bank first): no line, no subtitle, no conversation cut off. The job that records
+them: one more eleven_v4 take per character in its continuation voice (`EL_VOICES`), append to the sprite
+(`node tools/voice_add.mjs append`), move them into the scripts after the tail of the day, and the events go in under
+those names (`chatter.js` `TAUNT_EVENTS`); `tests/taunt.test.mjs` checks the order of play with a bank that has them.
+

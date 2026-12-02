@@ -2,7 +2,8 @@
 // you stop, ride back to you when you fall, and now and then take a tumble themselves. If you
 // do not wait for one who is down, they get up, chase you and take the front again. If you
 // simply ride past one ("if I send it and get in front for a bit that is fine"), they let you,
-// follow a few metres behind, and only after a while drift gently back to the front.
+// follow a few metres behind, and only after a while drift gently back to the front. Unless the player taunts them (race
+// mode, below: they hold the front hard and re-pass at once) until a second taunt makes them friendly again.
 //
 // A buddy is a real BoardSim on the same trail, steered by the rules below. No three.js
 // here (tests/buddy.test.mjs rides it headless); main.js gives each one a board and a body.
@@ -23,8 +24,8 @@
 //   ponder   out in front and coming to a steep drop (land.js trailSteepDrops): pull up short of
 //            the lip, to one side of the tread, and stand there thinking about it (see _ponder)
 
-import { aimOffset, BoardSim, laneOffset, steerToward, trailAim, trailSpeed, V_HILL, V_ROLL } from './physics.js';
-import { groundHeight, longDeckNear, nearestTrail, signLane, pumpCircuitAt, steepAhead, trailAhead, trailBridges, trailCurvature, trailDX, trailLength, trailX, waterAt } from '../world/land.js';
+import { aimOffset, BoardSim, bendSpeed, laneOffset, noseSpeed, rutSpeed, slowSpeed, steepSpeed, steerToward, trailAim, trailSpeed, V_HILL, V_ROLL } from './physics.js';
+import { bermStrength, groundHeight, longDeckNear, nearestTrail, signLane, pumpCircuitAt, steepAhead, trailAhead, trailBridges, trailCurvature, trailDX, trailLength, trailX, waterAt } from '../world/land.js';
 import { skillNear } from '../world/skillplan.js';
 import { brushZone, brushStrength } from '../world/brushplan.js';
 import { slowZone, fordNear, SKILLS_PICK } from '../world/slowplan.js';
@@ -149,6 +150,58 @@ export function sideAt(side, k) {
   return side * (1 + CLOSE_SIDE * k);
 }
 
+// --- race mode (docs/features/taunt.md; the owner: "And I want a way to taunt the friends. L1 on the controller should give
+// them a verbal taunt and then they will ride more aggressively and it will feel more like a race. Press it again to verbally
+// move back to a friendly pattern."). `mode` is 'friendly' (everything above, the default on every new ride) or 'race';
+// `race` eases 0..1 toward it (RACE_RATE) so neither way is a lurch. While it is above 0 a friend:
+//   * holds the closest lead (leadAt(lead, 1): 4 and 5.1 m) at whatever speed the player rides, never riding off at its own
+//     pace, and gets back there from behind at up to RACE_SURGE over the player's speed with no FOLLOW_GRACE: it re-passes
+//   * never pulls over to wait, eases off for a slow player, yields, nor stops to think at a steep drop (it rolls it)
+//   * may go faster than V_MAX: up to V_RACE, and always NOSE_MARGIN under the nosedive speed of the steepest climb in the
+//     next 20 m (its own board's pushback and nosedive figures: physics.js noseSpeed)
+//   * takes a bermed bend RACE_BERM faster per metre of wall (bendSpeed's limit times 1 + RACE_BERM * height)
+// and everything else is as friendly: slow places (trailSpeed's steep, rut and slow-area caps), single file, roomToPass,
+// decks, brush runs, water, the planned falls and pile-ups. The player down, or `raceHold` (main.js: the ambulance has the
+// ride), eases it back to 0 (they come back to check on you as always) and it resumes after.
+export const V_RACE = 13.0; // m/s (29.1 mph): a racing friend's ceiling. Over V_MAX's 27 mph, under the flat nosedive (30 mph) by NOSE_MARGIN
+export const NOSE_MARGIN = 0.45; // m/s (1 mph) a racing friend keeps under the nosedive speed (28 mph up a 10% climb: there V_MAX, 27.3, holds)
+export const RACE_SURGE = 2.2; // m/s faster than the player at most, closing on its spot in front (friendly: V_DRIFT 1.5 after 10 s, V_CATCH 1.5)
+const RACE_BACK = 2.5; // m/s slower than the player at most, dropping back to its spot when it is further ahead
+const RACE_RATE = [0.8, 0.5]; // 1/s the race eases in (1.25 s) and out (2 s)
+const RACE_BERM = 0.1; // a bermed bend's speed limit is this much higher per metre of wall (the walls are 0.75 to 1.4 m)
+const NOSE_LOOK = [5, 10, 20]; // m of trail ahead sampled for the steepest climb
+/** The steepest grade (rise per metre) over the next 20 m of trail from s, at least the flat. */
+function climbAhead(s) {
+  const h0 = groundHeight(trailX(s), s);
+  let g = 0;
+  for (const d of NOSE_LOOK) {
+    const q = trailAhead(s, d);
+    g = Math.max(g, (groundHeight(trailX(q), q) - h0) / d);
+  }
+  return g;
+}
+export const TAUNT_DEBOUNCE = 0.5; // s: a second press sooner than this does nothing (a bouncing bumper, a double tap)
+/**
+ * The taunt toggle (main.js: gamepad L1 / LB, key G, while riding). Pure: no sound, no DOM.
+ * press(now, riders): flips the mode and returns the new one ('race' | 'friendly'), or null when nobody rides along (Solo:
+ * nothing at all) or the last press was under TAUNT_DEBOUNCE s ago. reset(): friendly again (a new ride). Never saved.
+ */
+export class Taunt {
+  constructor() {
+    this.reset();
+  }
+  reset() {
+    this.mode = 'friendly';
+    this.at = -Infinity;
+  }
+  press(now, riders) {
+    if (!(riders > 0) || now - this.at < TAUNT_DEBOUNCE) return null;
+    this.at = now;
+    this.mode = this.mode === 'race' ? 'friendly' : 'race';
+    return this.mode;
+  }
+}
+
 const _b = { s: 0, d: 0 };
 const _p = { s: 0, d: 0 };
 const _w = { x: 0, z: 0 }; // where to wait while the player is in a pump circuit
@@ -247,6 +300,9 @@ export class Buddy {
     this.hazards = []; // where riders lie who are down, other than us (pileup.js hazardsFor; friends.js sets it each step)
     this.pileRng = makeRng(6151 + index * 53); // its own stream: noticing a fall must not move the planned falls or the easing off
     this.seen = new Map(); // who is down -> true (seen in time: rides round) / false (did not see them)
+    this.mode = 'friendly'; // or 'race' (the player's taunt: friends.js setMode); kept by place(), a respawn and Resume
+    this.race = 0; // 0..1: how far the race has eased in (see "race mode" above)
+    this.raceHold = false; // true: race mode pauses (main.js: while the ambulance has the ride)
     this.onFall = null; // (cause): the body should ragdoll
     this.onUp = null; // back on the board
     this.sim.onCrash = (cause) => {
@@ -314,6 +370,10 @@ export class Buddy {
     if (Math.abs(gap) > TOO_FAR) return this.place(player);
     const pv = Math.abs(player.v);
     this.close += (closeness(pv) - this.close) * Math.min(1, dt * CLOSE_RATE);
+    // race mode eases in and out; it pauses while the player is down or the ambulance has the ride
+    const raceTo = this.mode === 'race' && !this.raceHold && !player.crashed ? 1 : 0;
+    if (this.race !== raceTo) this.race = raceTo > this.race ? Math.min(1, this.race + dt * RACE_RATE[0]) : Math.max(0, this.race - dt * RACE_RATE[1]);
+    const race = this.race;
 
     let aimS; // the trail parameter to steer at
     let cut = 0; // ... and how far outward of our line to put it, so as not to cut a bend (aimOffset)
@@ -347,7 +407,8 @@ export class Buddy {
       // they rode abreast, and in a boulder garden's corridor `separate` pushed one sideways into a boulder)
       const single = slowZone(_b.s, 20) || brushZone(_b.s, 20) || deckHold(_b.s) > 0;
       const narrow = this.index > 0 && single;
-      const lead = Math.max(leadAt(this.lead, this.close), narrow ? leadAt(LEAD0, this.close) + FILE_GAP : 0);
+      const near = Math.max(this.close, race); // (racing: the closest lead whatever the speed)
+      const lead = Math.max(leadAt(this.lead, near), narrow ? leadAt(LEAD0, near) + FILE_GAP : 0);
       const err = gap - lead; // > 0: further ahead than we mean to be
       if (gap >= 1) this.behindT = 0;
       if (gap >= CHASE_DONE) this.mustChase = this.left = false;
@@ -357,9 +418,9 @@ export class Buddy {
       // behaviour below, started on purpose while still ahead.
       // (never in single file: a brush run, a slow area, a long deck. There the player could not get by anyway, and
       // easing off in a brush run's bend, a friend ran out into the bushes)
-      if (single) this.yieldT = 0;
+      if (single || race > 0) this.yieldT = 0; // (nor in a race)
       if (this.yieldT > 0) this.yieldT -= dt;
-      else if (this.state === 'lead' && pv > 4 && gap > 1 && gap < 25 && !this.ponder && !single) {
+      else if (this.state === 'lead' && pv > 4 && gap > 1 && gap < 25 && !this.ponder && !single && !(race > 0)) {
         this.yieldIn -= dt;
         if (this.yieldIn <= 0) {
           this.yieldIn = this._yieldEvery();
@@ -367,10 +428,10 @@ export class Buddy {
         }
       }
       this.state = gap >= 1 && this.yieldT <= 0 ? 'lead' : this.mustChase || this.left ? 'chase' : 'follow';
-      if (this.state !== 'lead') this.easing = this.waiting = this.oblivious = false;
+      if (this.state !== 'lead' || race > 0) this.easing = this.waiting = this.oblivious = false; // (racing: nobody is waited for)
       // far ahead of a slower player: pull over and wait; a little ahead: realise it and ease off
       const own = this.pace();
-      if (this.state === 'lead') {
+      if (this.state === 'lead' && !(race > 0)) {
         if (this.waiting) {
           if (gap < WAIT_UNTIL) this.waiting = false;
         } else if (gap > this.waitGap && pv < own - 1) {
@@ -401,6 +462,8 @@ export class Buddy {
       want = Math.max(own + this.close * (Math.min(own, pv) - own), pv - err * 0.55);
       if (this.easing) want = Math.max(0.8, pv * 0.45);
       if (this.state === 'wait') want = 0;
+      // racing: its spot in front of the player, whatever its own pace, closing from behind at up to RACE_SURGE
+      if (race > 0) want += race * (pv + clamp(-err * 0.55, -RACE_BACK, RACE_SURGE) - want);
       if (this.state === 'chase') want = Math.max(want, pv + V_CHASE);
       if (want > pv && gap > -this.follow - 4) {
         // coming up on the player (to pass, or just in front), faster than them only as fast as it holds its line: at
@@ -415,9 +478,11 @@ export class Buddy {
         // a while (and they are really moving) edge forward. A buddy 5 m behind would otherwise
         // want +5 m/s: the surplus is capped.
         this.behindT += dt;
-        const drifting = this.behindT > FOLLOW_GRACE && pv > 2;
+        // (racing: no grace, straight back for the front, up to RACE_SURGE faster)
+        const drifting = (this.behindT > FOLLOW_GRACE || race > 0.5) && pv > 2;
         const e = drifting ? err : gap + this.follow; // metres ahead of where we mean to be
-        want = pv + clamp(-e * 0.55, -3, drifting ? V_DRIFT : V_CATCH);
+        const surge = drifting ? (race > 0 ? V_DRIFT + race * (RACE_SURGE - V_DRIFT) : V_DRIFT) : V_CATCH;
+        want = pv + clamp(-e * 0.55, -3, surge);
         if (pv < 0.4 && gap > -this.follow - 1.5) want = 0; // they stopped: so do we
       } else if (pv < 0.4 && err > -1.5) want = 0; // a stopped player is waited for
       // in a brush run there is no room to pass: a friend just ahead of a quicker player keeps ahead of them
@@ -438,7 +503,7 @@ export class Buddy {
         if (gap > 0) want = Math.max(want, pv + 1.5);
         else want = Math.min(want, gap > -1.5 ? pv - 2 : pv * 0.97);
       }
-      want = clamp(Math.min(want, trailSpeed(_b.s)), 0, V_MAX); // slow for the hairpins ahead
+      want = race > 0 ? clamp(Math.min(want, this._raceSpeed(_b.s, race)), 0, this._raceMax(_b.s, race)) : clamp(Math.min(want, trailSpeed(_b.s)), 0, V_MAX); // slow for the hairpins ahead
       want = this._ponder(dt, gap, pv, want); // ... and stop to look at a steep drop
     }
     // steer at the aim point, keeping to our side of the tread
@@ -535,7 +600,8 @@ export class Buddy {
     const toLip = _b.s <= d.s ? trailLength(_b.s, d.s) : -trailLength(d.s, _b.s);
     if (!p) {
       // only one who is out in front of a rider who is coming, and still short of the lip
-      if (!(this.state === 'lead' && gap > 0 && toLip > PONDER_HOLD + 4)) return want;
+      // (and not in a race: it rolls the drop like a follower, steepSpeed)
+      if (!(this.state === 'lead' && gap > 0 && toLip > PONDER_HOLD + 4) || this.race > 0) return want;
       const r = this.prng;
       p = this.ponder = { drop: d, phase: 'approach', t: 0, front: 0, after: 0, aside: 0, straight: 0, second: false, why: '', bail: r() < P_BAIL, wait: PONDER_TIME[0] + r() * (PONDER_TIME[1] - PONDER_TIME[0]) };
       if (p.bail) p.wait *= 1.8;
@@ -642,6 +708,17 @@ export class Buddy {
       else out.want = Math.min(out.want, V_PAST);
     }
     return out;
+  }
+
+  /** Racing (`race` > 0): trailSpeed with a bermed bend taken faster (RACE_BERM); the slow places' caps as they are. */
+  _raceSpeed(s, race) {
+    const bend = bendSpeed(s) * (1 + race * RACE_BERM * Math.min(1.4, Math.abs(bermStrength(s))));
+    return Math.min(bend, steepSpeed(s), rutSpeed(s), slowSpeed(s));
+  }
+  /** Racing: the ceiling, from V_MAX toward V_RACE, never within NOSE_MARGIN of the nosedive speed here or up the climb ahead. */
+  _raceMax(s, race) {
+    const nose = Math.min(this.sim.noseV, noseSpeed(climbAhead(s))) - NOSE_MARGIN;
+    return V_MAX + race * (clamp(nose, V_MAX, V_RACE) - V_MAX);
   }
 
   /** Lean for a target speed, and step. */

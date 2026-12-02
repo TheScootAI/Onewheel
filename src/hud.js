@@ -73,6 +73,10 @@ export class Hud {
     this.showFps = !this.showFps;
     this.el.fps.style.display = this.showFps ? 'block' : 'none';
   }
+  /** Race mode on or off (the taunt, docs/features/taunt.md): a short RACE at the end of the TOP / BEST line while it is on. */
+  race(on) {
+    this.racing = !!on;
+  }
   /** A new ride from the title screen: this ride's top speed starts again (the best is kept). */
   newRide() {
     this._commitBest();
@@ -201,7 +205,7 @@ export class Hud {
     const e = this.el;
     if (riding) this._trackTop(sim);
     const best = Math.max(this.best, this.top);
-    this.set('top', 'TOP ' + this._speedText(this.top) + (best > 0 ? '  ·  BEST ' + this._speedText(best).replace(/ .*/, '') : ''), (v) => (e.top.textContent = v));
+    this.set('top', 'TOP ' + this._speedText(this.top) + (best > 0 ? '  ·  BEST ' + this._speedText(best).replace(/ .*/, '') : '') + (this.racing ? '  ·  RACE' : ''), (v) => (e.top.textContent = v));
     const spd = Math.round(this.metric ? sim.speedKph : sim.speedMph);
     this.set('spd', spd, (v) => (e.spd.textContent = v));
     this.set('unit', this.metric ? 'km/h' : 'mph', (v) => (e.unit.textContent = v));

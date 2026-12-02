@@ -29,6 +29,7 @@ import { GOOFY, Rider } from './rider/rider.js';
 import { disposeSkin, fetchSkinFile, parseSkin } from './rider/skin.js';
 import { BUILT_IN, Built, Picks, prefetchAllowed, prefetchOrder } from './riderload.js';
 import { Friends } from './rider/friends.js';
+import { Taunt } from './rider/buddy.js';
 import { PileUp } from './pileup.js';
 import { Dust } from './rider/dust.js';
 import { ChaseCamera } from './camera.js';
@@ -421,6 +422,10 @@ async function boot() {
     chase.lift = names.length ? FRIENDS_LIFT : 0;
     refreshMenu();
     const done = friends.set(names, sim);
+    if (!names.length && friends.mode === 'race') {
+      friends.setMode('friendly'); // (Solo: nobody to race; a friend picked later rides friendly)
+      hud.race(false);
+    }
     syncStart(); // (who is on their way shows on the chips at once)
     return done;
   }
@@ -838,12 +843,35 @@ async function boot() {
     }, FADE_MS);
   }
 
+  // --- the taunt (docs/features/taunt.md; the owner: "And I want a way to taunt the friends. L1 on the controller should
+  // give them a verbal taunt and then they will ride more aggressively and it will feel more like a race. Press it again
+  // to verbally move back to a friendly pattern."). LB / L1 (padnav.js riding) or G: a toggle, only while riding with
+  // friends along (Solo: nothing at all). Friendly again on every new ride; never saved.
+  const taunt = new Taunt();
+  function doTaunt() {
+    if (state !== 'riding' || ambulance.holds) return;
+    taunt.mode = friends.mode; // (friends.js holds the mode: Solo in the pause menu may have reset it)
+    const mode = taunt.press(performance.now() / 1000, friends.active.length);
+    if (!mode) return;
+    friends.setMode(mode);
+    hud.race(mode === 'race');
+    hud.toast(mode === 'race' ? 'Game on! Friends are racing' : 'Friends are friendly again', 1800); // (a spoken taunt's subtitle replaces it)
+    chatter.event({ type: 'taunt', on: mode === 'race' });
+    rumble.play('taunt');
+  }
+  function resetTaunt() {
+    taunt.reset();
+    friends.setMode('friendly');
+    hud.race(false);
+  }
+
   /** Start riding from the menu, or resume from pause. */
   function start() {
     if (state === 'riding' || state === 'workshop' || state === 'over' || picks.pending > 0) return;
     if (state === 'menu') {
       chatter.event({ type: 'start' });
       hud.newRide();
+      resetTaunt();
       health.reset();
       lowPending = false;
       rideTime = 0;
@@ -932,6 +960,7 @@ async function boot() {
     setTimeout(() => {
       rideOver.hide();
       resetTo(startS);
+      resetTaunt();
       respawning = false;
       state = 'menu';
       menuPaused = false;
@@ -1154,6 +1183,7 @@ async function boot() {
       resetTo(st.s);
       if (state === 'paused') {
         hud.newRide();
+        resetTaunt();
         lowPending = false;
       }
       respawning = false;
@@ -1285,6 +1315,7 @@ async function boot() {
   let sidewound = 0; // the last Sidewinder toast shown (slot and stage)
   function tick(dt, inp) {
     acc += dt;
+    friends.raceHold = ambulance.holds; // (race mode pauses while the ambulance has the ride: buddy.js)
     while (acc >= FIXED_STEP) {
       sim.step(FIXED_STEP, inp);
       friends.step(FIXED_STEP, sim, rider.fall.active ? rider.root.position : sim, pileup);
@@ -1435,6 +1466,7 @@ async function boot() {
         else if (state === 'paused') start();
         else pause();
       } else if (a === 'respawn' && state === 'riding') respawn();
+      else if (a === 'taunt') doTaunt();
       else if (a === 'camera') chase.cycleDistance();
       else if (a === 'units') hud.toggleUnits();
       else if (a === 'fps') showFps(!hud.showFps);
@@ -1598,6 +1630,9 @@ async function boot() {
       case 'respawn':
         respawn();
         return;
+      case 'taunt':
+        doTaunt();
+        return;
       case 'faster':
       case 'slower':
       case 'stop': // Redwood's speed picker: D-pad up / down a step, X stops (Skyline: nothing)
@@ -1718,6 +1753,8 @@ async function boot() {
   // test / debug hooks (see tools/shot.cjs)
   window.__tf = {
     sim, rider, friends, pileup, chase, camera, sound, chatter, hud, forest, cover, water, signs, ruts, landmarks, skills, greatLakes, renderer, auto, input, adaptive, applyLevel, blurDbg, post,
+    /** press the taunt (LB / L1, G): docs/features/taunt.md */
+    taunt: () => doTaunt(),
     /** draw one frame from a free camera at `from` looking at `to` ([x, y, z] each) */
     view(from, to) {
       liftView(0, 0); // (the title screen's offset is for the menu backdrop only)

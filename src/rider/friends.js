@@ -37,6 +37,24 @@ export class Friends {
     for (const slot of this.slots) slot.buddy.mates = this.slots.filter((o) => o !== slot).map((o) => o.buddy);
   }
 
+  /**
+   * 'friendly' or 'race' (the player's taunt, docs/features/taunt.md): every slot, riding or empty, so a friend picked
+   * later rides in the same mode. place() and a respawn keep it; main.js sets 'friendly' on every new ride.
+   */
+  setMode(mode) {
+    for (const slot of this.slots) slot.buddy.mode = mode === 'race' ? 'race' : 'friendly';
+  }
+  get mode() {
+    return this.slots[0].buddy.mode;
+  }
+  /** true: race mode pauses (the ambulance has the ride); they ease back to friendly and race again after. */
+  set raceHold(on) {
+    for (const slot of this.slots) slot.buddy.raceHold = !!on;
+  }
+  get raceHold() {
+    return this.slots[0].buddy.raceHold;
+  }
+
   /** The riding ones. */
   get active() {
     return this.slots.filter((s) => s.name);
