@@ -108,7 +108,7 @@ function headGeometry(C) {
     if (C.tash) parts.push(paint(tube([[-0.1, cy - 0.055, 0.18, 0.008], [-0.045, cy - 0.072, 0.218, 0.022], [0, cy - 0.062, 0.228, 0.016], [0.045, cy - 0.072, 0.218, 0.022], [0.1, cy - 0.055, 0.18, 0.008]], 6), () => col(C.tash)));
   } else {
     // a robot: a glowing visor band and two antenna nubs
-    parts.push(paint(blob({ r: [0.15, 0.045, 0.06], at: [0, cy + 0.02, 0.135], detail: 1 }), () => mulRgb(rgb(C.glow), 2.6)));
+    parts.push(paint(blob({ r: [0.17, 0.055, 0.07], at: [0, cy + 0.03, R * 0.8], detail: 1 }), () => mulRgb(rgb(C.glow), 2.6)));
     for (const s of [-1, 1]) parts.push(paint(blob({ r: [0.03, 0.05, 0.05], at: [s * R, cy, 0], detail: 1 }), () => col(C.joints)));
   }
 
@@ -269,13 +269,19 @@ export class ToonSkin {
     this.object = new THREE.Group();
     this.object.name = 'toon-' + name;
     const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
-    const add = (geo, parent = this.object) => {
-      const m = new THREE.Mesh(geo, mat);
-      m.castShadow = m.receiveShadow = true;
-      m.frustumCulled = false;
-      parent.add(m);
-      return m;
+    // One draw call a rider: every part's geometry goes into one skinned mesh, each part rigid on a bone of
+    // its own (13 of them). `apply` moves, turns and stretches the bones as it would separate meshes.
+    const geos = [];
+    const bones = [];
+    const add = (geo) => {
+      const b = new THREE.Bone();
+      this.object.add(b);
+      geos.push(geo);
+      bones.push(b);
+      return b;
     };
+    // a ball or a hand baked onto a limb that is stretched to `len`: squashed first, so it comes out round
+    const onLimb = (geo, len, at = 0) => geo.scale(1, 1 / len, 1).translate(0, at, 0);
     const skin = col(C.skin);
     const top = col(C.top[0]);
     const stripe = C.top[1] ? col(C.top[1]) : null;
@@ -291,17 +297,12 @@ export class ToonSkin {
       // thigh: shorts stop above the knee
       thigh: pair(() => limb(0.118, 0.098, (x, y) => (shorts && y > 0.72 ? skin : legs), 10, shorts ? [0.72] : [])),
       // shin: a knee pad's cup on the front of its top, a sock at the bottom
-      shin: pair(() => limb(0.096, 0.076, (x, y, z) => (pads && y < 0.3 ? pads : C.socks && y > 0.78 ? col(C.socks) : shorts ? skin : legs), 10, [0.3, 0.78])),
-      knee: pair(() => paint(blob({ r: 0.105, detail: 1 }), () => joints || pads || (shorts ? skin : legs))),
-      upper: pair(() => limb(0.082, 0.07, (x, y) => (short && y > 0.55 ? skin : sleeve(y)), 10, short ? [0.55] : stripe ? [0.02, 0.26, 0.5, 0.74] : [])),
-      fore: pair(() => limb(0.07, 0.06, (x, y) => (C.fore ? (C.strap && y > 0.82 ? col(C.strap) : col(C.fore)) : short ? skin : y > 0.88 ? mulRgb(top, 0.8) : sleeve(y + 0.96)), 10, C.fore ? [0.82] : short ? [] : stripe ? [0.02, 0.26, 0.5, 0.74, 0.88] : [0.88])),
-      elbow: pair(() => paint(blob({ r: 0.074, detail: 1 }), () => joints || (C.fore ? col(C.fore) : short ? skin : top))),
-      shoulder: pair(() => paint(blob({ r: 0.09, detail: 1 }), () => joints || top)),
-      hand: pair(() => handGeometry(C.head === 'robot' ? col(C.top[0]) : C.fore ? col(C.fore) : skin)),
+      shin: pair(() => join([limb(0.096, 0.076, (x, y, z) => (pads && y < 0.3 ? pads : C.socks && y > 0.78 ? col(C.socks) : shorts ? skin : legs), 10, [0.3, 0.78]), onLimb(paint(blob({ r: 0.105, detail: 1 }), () => joints || pads || (shorts ? skin : legs)), DIMS.shin)])),
+      upper: pair(() => join([limb(0.082, 0.07, (x, y) => (short && y > 0.55 ? skin : sleeve(y)), 10, short ? [0.55] : stripe ? [0.02, 0.26, 0.5, 0.74] : []), onLimb(paint(blob({ r: 0.09, detail: 1 }), () => joints || top), DIMS.upper)])),
+      fore: pair(() => join([limb(0.07, 0.06, (x, y) => (C.fore ? (C.strap && y > 0.82 ? col(C.strap) : col(C.fore)) : short ? skin : y > 0.88 ? mulRgb(top, 0.8) : sleeve(y + 0.96)), 10, C.fore ? [0.82] : short ? [] : stripe ? [0.02, 0.26, 0.5, 0.74, 0.88] : [0.88]), onLimb(paint(blob({ r: 0.074, detail: 1 }), () => joints || (C.fore ? col(C.fore) : short ? skin : top)), DIMS.fore), onLimb(handGeometry(C.head === 'robot' ? col(C.top[0]) : C.fore ? col(C.fore) : skin), DIMS.fore, 1)])),
       foot: pair(() => shoeGeometry(C)),
       hips: add(paint(blob({ r: [0.215, 0.14, 0.165], detail: 1 }), () => legs)),
-      torso: add(torsoGeometry(C)),
-      neck: add(limb(0.05, 0.048, () => (C.head === 'robot' ? col(C.joints) : skin), 8)),
+      torso: add(join([torsoGeometry(C), paint(tube([[0, 0.49, 0, 0.055], [0, 0.72, 0.01, 0.05]], 8, { cap: 0 }), () => (C.head === 'robot' ? col(C.joints) : skin))])), // (and the neck)
       head: add(headGeometry(C)),
     };
     if (C.plate) {
@@ -314,6 +315,25 @@ export class ToonSkin {
       plate.frustumCulled = false;
       this.m.thigh[0].add(plate);
     }
+    const g = join(geos);
+    const n = g.attributes.position.count;
+    const si = new Uint16Array(n * 4);
+    const sw = new Float32Array(n * 4);
+    let v = 0;
+    geos.forEach((part, k) => {
+      for (let e = v + part.attributes.position.count; v < e; v++) {
+        si[v * 4] = k;
+        sw[v * 4] = 1;
+      }
+    });
+    g.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4));
+    g.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4));
+    const mesh = new THREE.SkinnedMesh(g, mat);
+    mesh.castShadow = mesh.receiveShadow = true;
+    mesh.frustumCulled = false;
+    this.object.add(mesh);
+    this.object.updateMatrixWorld(true);
+    mesh.bind(new THREE.Skeleton(bones));
   }
 
   /**
@@ -333,7 +353,6 @@ export class ToonSkin {
       if (_mid.lengthSq() < 1e-6) _mid.copy(J.rP).cross(J.spine).negate();
       stretch(M.thigh[i], hip, knee, _mid);
       stretch(M.shin[i], knee, ank, _mid);
-      M.knee[i].position.copy(knee);
       const sh = J['sh' + s];
       const el = J['el' + s];
       const ha = J['ha' + s];
@@ -341,10 +360,6 @@ export class ToonSkin {
       if (_mid.lengthSq() < 1e-6) _mid.set(0, 0, 1);
       stretch(M.upper[i], sh, el, _mid);
       stretch(M.fore[i], el, ha, _mid);
-      M.elbow[i].position.copy(el);
-      M.shoulder[i].position.copy(sh);
-      M.hand[i].position.copy(ha);
-      M.hand[i].quaternion.copy(M.fore[i].quaternion);
       M.foot[i].quaternion.copy(feet[i]);
       M.foot[i].position.copy(ank).addScaledVector(_y.set(0, 1, 0).applyQuaternion(feet[i]), -this.dims.ankleH);
     }
@@ -354,8 +369,6 @@ export class ToonSkin {
     _z.copy(J.rC).cross(J.spine).normalize().negate();
     _x.copy(J.spine).cross(_z).normalize();
     orient(M.torso, J.pelvis, _x, J.spine, _z);
-    _y.subVectors(J.head, J.neck);
-    stretch(M.neck, J.neck, J.head, _z);
     _x.crossVectors(head.y, head.z);
     orient(M.head, J.head, _x, head.y, head.z);
   }
