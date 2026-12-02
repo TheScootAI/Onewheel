@@ -59,12 +59,15 @@ High and Ultra, by day and at sunset. All knobs are in `WATERCOLOR` in `src/time
 
 **The grade** (`post.js`; no pass and no buffer added, and eleven removed):
 - `rays: false`, `bloom: false`: no light shafts and no bloom (paper does not glow). A sunset's sun fans stay.
-- `wobble`: the scene is read a little off its place by a slow noise fixed to the paper (a hand's line). No extra scene read.
+- No wobble. The scene was once read a little off its place by a slow noise fixed to the paper (a hand's
+  line): every edge then swam over the screen while riding, and the owner felt sick (below, "Calm in motion").
 - `pool`, `smear`: four more scene reads on the diagonals. Colour is dragged along the calmer diagonal
   (along an edge, never across it), and pigment pools dark where colour changes. Their reach is a share of
   the screen's height but at most 2.5 buffer pixels (`POOL_PX`: on an iPad's 1230 px it would be 4 px out),
   and both fade out where the speed edge blur is (`owCalm`: the four reads are not blurred).
-- `steps`: after tone mapping, values settle into a few washes whose edges wander with the paper.
+- `steps`: after tone mapping, values settle into a few washes, by the pixel's own value alone (the edges
+  once wandered with the paper's cloudiness, so they slid over the picture as the camera moved); half of
+  each step is a soft ramp, so a sky does not band into contour lines.
 - `shadowTint`, `shade`, `lift`, `lightTint`, `saturation`: purple-blue shade, warm lights, no black.
 - `grain`, `paper`, `edge`, `vignette`: paper tooth, the paper's own colour, bare paper toward the corners
   in place of most of the dark vignette.
@@ -92,7 +95,53 @@ High and Ultra, by day and at sunset. All knobs are in `WATERCOLOR` in `src/time
 - The tread must read at a glance at 844 x 390: check the phone shots after changing `steps`, `lift` or the palette.
 - Sky and fog values stay well under 1 (linear).
 - The paper is fixed to the screen and the mottle to the world; do not put either on the other.
+- **Nothing in the grade moves the picture, and nothing on the paper is a threshold.** The scene is read at
+  the pixel's own place; the paper may only tint, faintly. Anything new in the grade is run through
+  `tools/swim.cjs` first: its `swim` number must stay near the default style's (`tests/timeofday.test.mjs` holds the text).
 - No `texture2D` bias and no new `textureGrad` in a material without measuring it (above).
+
+### Calm in motion
+The owner (2026-12-02): "water color is too trippy, it makes me sick and I don't really like ink and wash. I
+like water color, is just is too wavy." The look stays; what moved by itself went.
+
+`tools/swim.cjs` (needs the dev server) counts it. From the chase camera, speed blur off, it shifts the
+**lens** 12 px sideways (`camera.setViewOffset`): the scene moves by exactly 12 px with no parallax, the
+second frame is shifted back and compared. What is left is fixed to the screen and not to the picture
+(`swim`). It also prints `shimmer` (half a pixel of shift: thresholds on a buffer with no antialiasing),
+`time` (the same camera 1/30 s later) and `step` (0.3 m forward, parallax and all), to read against the
+default style's. Mean |difference| of 255 on edge pixels / on flat pixels, High, 844 x 390, SwiftShader:
+
+| | swim, day (z 120, 496, 1558, 2700) | swim, sunset (z 120, 1558) | shimmer, day | time, day | step, day |
+| --- | --- | --- | --- | --- | --- |
+| default style | 1.25 / 0.58 | 2.53 / 1.07 | 10.16 / 2.35 | 2.33 / 0.55 | 28.81 / 18.21 |
+| watercolour before | **11.07 / 3.32** | **9.96 / 2.77** | 8.31 / 1.25 | 1.93 / 0.30 | 26.25 / 13.11 |
+| watercolour now | **2.37 / 1.43** | **2.70 / 1.34** | 9.12 / 1.27 | 2.18 / 0.32 | 26.77 / 12.84 |
+
+One knob at a time (z 120 and 1558, day; before 10.35 / 3.09):
+
+| change | swim |
+| --- | --- |
+| no wobble | 3.07 / 2.35 |
+| no wash steps | 10.19 / 2.61 |
+| no grain | 10.16 / 2.42 |
+| no corner fade, no vignette | 10.36 / 3.10 |
+| no smear, no pooling | 12.04 / 3.29 (they follow the picture; without them edges are sharper) |
+| no wobble, no steps | 2.51 / 1.76 |
+| those and no grain, corners, vignette | 1.16 / 0.19 (what the scene itself leaves: the LOD dither) |
+| **as shipped**: no wobble, steps by the pixel's value, grain 0.03 / 0.01 | 2.15 / 1.35 |
+
+So the wobble was nearly all of it, the paper-following wash steps the rest. What was done:
+- the wobble is gone (`WC_UV` only reads the paper; `WATERCOLOR.wobble` no longer exists);
+- the wash steps no longer read the paper (`steps[2]` is where a step's soft edge starts);
+- the grain is fainter (`grain` 0.04 / 0.025 to 0.03 / 0.01): it is fixed to the screen, so it only tints;
+- the water's marbling is calmer (`water`: 16 bands at 0.7 to 10 at 0.55): the bands drift with the ripples.
+  The meter's `time` number did not single the water out (lake, 1/30 s: 1.72 / 0.10 against the default's
+  1.92 / 0.28); this one is by eye, on the owner's "too wavy".
+
+What still does not move with the world: the paper's grain and cloudiness and the pale corners (a faint
+tint, about 1.4 of 255 on flat colour), as the default's vignette does not. What moves with it, as in the
+default: the banded light, the stepped leaf light, painted shadow edges, the world's mottle, smear and
+pooling (they follow the picture's own edges). `shimmer`, `time` and `step` are at or under the default's.
 
 ### Cost
 The rule set for it: no more GPU than the default High. **This is counted and timed on a CPU rasteriser, not
@@ -171,8 +220,8 @@ lake's water, Low, Medium and Ultra, the speed blur on, the shadow hand-over fro
   - Close to the camera at the wide size, the ground still shows the pebbles of the photographs.
 
 ### Not verified
-No GPU and no phone here: frame rate, the look on a real screen (colour, how the grain and the wobble read
-at ratio 1.5 on a 6 inch screen), and motion (whether wash edges and the pooled lines crawl as you ride: the
-steps are in screen space) are unverified. The far tread seen down a vista's valley was not shot (the view
+No GPU and no phone here: frame rate, the look on a real screen (colour, how the grain reads
+at ratio 1.5 on a 6 inch screen), and the feel in motion are unverified: `tools/swim.cjs` measures still
+frames a lens shift apart on a CPU rasteriser at ratio 1, not what a moving picture does to a stomach. The far tread seen down a vista's valley was not shot (the view
 tried did not show the valley). With shafts and bloom gone, two rungs of the `adapt.js` ladder shed nothing
 in this style (as on Low).
