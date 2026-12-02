@@ -1,34 +1,307 @@
 // PURE (no DOM, no three.js): thin wrappers that READ the real world from ../src/world/land.js.
 // The editor never keeps its own idea of the ground (CLAUDE.md "One world function").
 // Do not call setCourse() or setFlowSections() here: use the default endless trail.
-// Verify every land.js export you use before relying on it (grep the file; line numbers drift).
 //
 // Convention: `s` (the trail parameter) equals world z. Metres "along the trail" must go through
 // trailAhead(s, dist) / trailLength(a, b), never s + dist.
 
+import {
+  TRAIL_HALF_WIDTH,
+  trailX,
+  trailDX,
+  trailHeading,
+  trailHeight,
+  trailCurvature,
+  groundHeight,
+  surfaceHeight,
+  nearestTrail,
+  trailAhead,
+  trailLength,
+  placeAt,
+  trailPlaces,
+  trailBerms,
+  trailPumps,
+  trailFlows,
+  trailSteepDrops,
+  trailLongSteeps,
+  trailGrandHills,
+  trailRutSections,
+  trailDrops,
+  trailObstacles,
+  trailBridges,
+  trailLongBridges,
+  trailCabins,
+  trailSigns,
+  trailBends,
+  trailLandmarks,
+  trailGreatLakes,
+} from '../src/world/land.js';
+import { trailSkills, trailBeams } from '../src/world/skillplan.js';
+import { trailBrush } from '../src/world/brushplan.js';
+import { trailBoulders, trailSplits, trailFords } from '../src/world/slowplan.js';
+import { trailBermJumps } from '../src/world/bermjumps.js';
+import { trailBurns } from '../src/world/burnplan.js';
+import { trailVistas } from '../src/world/vistaplan.js';
+
+// Re-export read-only world samplers so viewport, validate and UI share one entry point.
+export {
+  TRAIL_HALF_WIDTH,
+  trailX,
+  trailDX,
+  trailHeading,
+  trailHeight,
+  trailCurvature,
+  groundHeight,
+  surfaceHeight,
+  nearestTrail,
+  trailAhead,
+  trailLength,
+  placeAt,
+  trailPlaces,
+};
+
 /**
- * TODO(step 1): import { trailX, groundHeight, trailBerms, ... } from '../src/world/land.js' and implement.
- * Return a one-line human summary of z0..z1: counts of each real feature list in that range
- * (see tools/where.mjs KINDS for how to call each list), e.g. "z 0-600: 3 berms, 1 drop, 0 bridges".
+ * Which way is "left" relative to travel in +z:
+ * returns +1 because +x is LEFT of +z in the game's right-handed frame
+ * (src/rider/physics.js header: +Z nose, +Y up, +X left of nose;
+ *  src/world/land.js makeSignChunk: "seen from behind +x is on the LEFT").
  */
-export function describeRange(z0, z1) {
-  throw new Error('describeRange not implemented yet (step 1)');
+export function leftSign() {
+  return 1;
 }
 
-/** TODO(step 1): centre line samples [{ z, x, h }] every `step` m of z from z0 to z1 (trailX, trailHeight). */
-export function centreLine(z0, z1, step = 2) {
-  throw new Error('centreLine not implemented yet (step 1)');
+/** Convert 'left' | 'right' to a signed lateral multiplier (+1 left / +x, -1 right / -x). */
+export function sideToSign(side) {
+  return side === 'right' ? -leftSign() : leftSign();
 }
 
 /**
- * TODO(step 1/2): the real features in a z range as one flat list
- * [{ kind, s, label, side?, data }] built from land.js and the skill/brush/slow/bermjump/burn/vista planners.
+ * World point on or offset laterally from the trail centre line at parameter `s`.
+ * `lateral` is in metres: positive = left (+x side), negative = right (-x side),
+ * perpendicular to the trail tangent, matching src/world/land.js makeObstacle.
+ */
+export function trailPoint(s, lateral = 0) {
+  const cx = trailX(s);
+  const dx = trailDX(s);
+  const inv = 1 / Math.sqrt(1 + dx * dx);
+  const x = cx + inv * lateral * leftSign();
+  const z = s - dx * inv * lateral * leftSign();
+  const y = surfaceHeight(x, z);
+  return { s, x, y, z, dx, yaw: Math.atan(dx) };
+}
+
+/**
+ * Centre line samples [{ z, x, h, dx }] every `step` m of z from z0 to z1 (inclusive).
+ * Strictly monotone in z; matches trailX(z) and trailHeight(z).
+ */
+export function centreLine(z0, z1, step = 2) {
+  if (!(step > 0) || !Number.isFinite(step)) throw new Error(`centreLine: step must be > 0 (got ${step})`);
+  if (!Number.isFinite(z0) || !Number.isFinite(z1)) throw new Error('centreLine: z0 and z1 must be finite');
+  const a = Math.min(z0, z1);
+  const b = Math.max(z0, z1);
+  const out = [];
+  for (let z = a; z < b; z += step) {
+    out.push({ z, x: trailX(z), h: trailHeight(z), dx: trailDX(z) });
+  }
+  if (out.length === 0 || out[out.length - 1].z < b) {
+    out.push({ z: b, x: trailX(b), h: trailHeight(b), dx: trailDX(b) });
+  }
+  return out;
+}
+
+// Each entry normalizes one real game feature list into { kind, s, s0, s1, label, side?, data }.
+// Mirrors tools/where.mjs KINDS for the feature lists relevant to editing and placement.
+const REAL_SOURCES = [
+  {
+    kind: 'berm',
+    fn: trailBerms,
+    map: (b) => ({
+      s: b.apex,
+      s0: b.w0 ?? b.s0,
+      s1: b.w1 ?? b.s1,
+      side: b.outside > 0 ? 'left' : 'right',
+      label: `Berm ${b.height.toFixed(2)}m (${b.outside > 0 ? 'L' : 'R'})`,
+    }),
+  },
+  {
+    kind: 'pump',
+    fn: trailPumps,
+    map: (p) => ({ s: p.a, s0: p.a, s1: p.b, label: `Pump track (${Math.round(p.b - p.a)}m)` }),
+  },
+  {
+    kind: 'flow',
+    fn: trailFlows,
+    map: (f) => ({ s: f.a, s0: f.a, s1: f.b, label: `Flow section (${f.count ?? ''} berms)` }),
+  },
+  {
+    kind: 'steep',
+    fn: trailSteepDrops,
+    map: (d) => ({ s: d.s, s0: d.s - 8, s1: d.end ?? d.s + (d.len ?? 10), label: `Steep drop ${d.h.toFixed(1)}m` }),
+  },
+  {
+    kind: 'long',
+    fn: trailLongSteeps,
+    map: (d) => ({ s: d.s, s0: d.a ?? d.s, s1: d.b ?? d.end ?? d.s + d.len, label: `Long steep ${d.h.toFixed(1)}m` }),
+  },
+  {
+    kind: 'hill',
+    fn: trailGrandHills,
+    map: (d) => ({ s: d.s, s0: d.a ?? d.s, s1: d.e ?? d.b ?? d.s + 60, label: `Grand hill` }),
+  },
+  {
+    kind: 'ruts',
+    fn: trailRutSections,
+    map: (r) => ({ s: r.s, s0: r.a ?? r.s, s1: r.b ?? r.end ?? r.s + r.len, label: `Ruts (${r.pattern}, ${Math.round(r.len)}m)` }),
+  },
+  {
+    kind: 'drop',
+    fn: trailDrops,
+    map: (d) => ({ s: d.s, s0: d.s - 6, s1: d.s + 4, label: `Drop ${d.h.toFixed(2)}m` }),
+  },
+  {
+    kind: 'obstacle',
+    fn: trailObstacles,
+    map: (o) => ({ s: o.s, s0: o.s - o.a, s1: o.s + o.a, label: o.type === 'root' ? 'Root mat' : `Rock ${o.h.toFixed(2)}m` }),
+  },
+  {
+    kind: 'bridge',
+    fn: trailBridges,
+    map: (b) => ({ s: (b.sA + b.sB) * 0.5, s0: b.sA, s1: b.sB, label: b.long ? 'Long bridge' : 'Bridge' }),
+  },
+  {
+    kind: 'longbridge',
+    fn: trailLongBridges,
+    map: (b) => ({ s: (b.sA + b.sB) * 0.5, s0: b.sA, s1: b.sB, label: 'Long bridge' }),
+  },
+  {
+    kind: 'cabin',
+    fn: trailCabins,
+    map: (c) => ({ s: c.s0, s0: c.s0 - (c.half ?? 20), s1: c.s0 + (c.half ?? 20), side: c.side > 0 ? 'left' : 'right', label: 'Cabin' }),
+  },
+  {
+    kind: 'sign',
+    fn: trailSigns,
+    map: (g) => ({ s: g.s, s0: g.s - 1, s1: g.s + 1, side: g.side > 0 ? 'left' : 'right', label: `Sign (${g.severity} ${g.dir})` }),
+  },
+  {
+    kind: 'bend',
+    fn: trailBends,
+    map: (b) => ({ s: b.apex, s0: b.s0, s1: b.s1, side: b.dir, label: `Sharp bend R=${b.radius.toFixed(1)}m (${b.dir})` }),
+  },
+  {
+    kind: 'landmark',
+    fn: trailLandmarks,
+    map: (l) => ({ s: l.s, s0: l.s - (l.clear ?? 10), s1: l.s + (l.clear ?? 10), side: l.side > 0 ? 'left' : 'right', label: `Landmark (${l.type})` }),
+  },
+  {
+    kind: 'lake',
+    fn: trailGreatLakes,
+    map: (l) => ({ s: l.s0, s0: l.s0 - l.half, s1: l.s0 + l.half, side: l.side > 0 ? 'left' : 'right', label: 'Great lake' }),
+  },
+  {
+    kind: 'skill',
+    fn: trailSkills,
+    map: (k) => ({ s: k.s, s0: k.s - k.L * 0.5 - 2, s1: k.s + k.L * 0.5 + 2, label: `Skill: ${k.kind} (${k.L}m)` }),
+  },
+  {
+    kind: 'beam',
+    fn: trailBeams,
+    map: (k) => ({ s: k.s, s0: k.s - k.L * 0.5 - 1, s1: k.s + k.L * 0.5 + 1, label: `Beam (${k.L}m)` }),
+  },
+  {
+    kind: 'brush',
+    fn: trailBrush,
+    map: (b) => ({ s: b.a, s0: b.a0 ?? b.a, s1: b.b0 ?? b.b, label: `Brush run (${Math.round(b.len)}m)` }),
+  },
+  {
+    kind: 'boulders',
+    fn: trailBoulders,
+    map: (b) => ({ s: b.a, s0: b.a0 ?? b.a, s1: b.b0 ?? b.b, label: 'Boulder garden' }),
+  },
+  {
+    kind: 'split',
+    fn: trailSplits,
+    map: (b) => ({ s: b.a, s0: b.a0 ?? b.a, s1: b.b0 ?? b.b, label: 'Trail split' }),
+  },
+  {
+    kind: 'ford',
+    fn: trailFords,
+    map: (f) => ({ s: f.s0, s0: f.s0 - (f.half ?? 15), s1: f.s0 + (f.half ?? 15), label: 'Ford' }),
+  },
+  {
+    kind: 'bermjump',
+    fn: trailBermJumps,
+    map: (j) => ({ s: j.lip, s0: j.start ?? j.lip - 6, s1: j.end ?? j.lip + 10, side: j.side > 0 ? 'left' : 'right', label: `Berm jump ${j.H.toFixed(2)}m` }),
+  },
+  {
+    kind: 'burn',
+    fn: trailBurns,
+    map: (b) => ({ s: b.a, s0: b.a0 ?? b.a, s1: b.b0 ?? b.b, label: `Burnt forest (${Math.round(b.len)}m)` }),
+  },
+  {
+    kind: 'vista',
+    fn: trailVistas,
+    map: (v) => ({ s: v.s, s0: v.a ?? v.s - 10, s1: v.b ?? v.s + 10, side: v.side > 0 ? 'left' : 'right', label: 'Vista' }),
+  },
+];
+
+/**
+ * The real features in a z range as one flat list:
+ * [{ kind, s, s0, s1, label, side?, data }] built from land.js and the six planners.
  */
 export function realFeatures(z0, z1) {
-  throw new Error('realFeatures not implemented yet (step 1)');
+  const a = Math.min(z0, z1);
+  const b = Math.max(z0, z1);
+  const out = [];
+  for (const src of REAL_SOURCES) {
+    const list = src.fn(a, b, []);
+    for (const item of list) {
+      const m = src.map(item);
+      const entry = {
+        kind: src.kind,
+        s: m.s,
+        s0: m.s0,
+        s1: m.s1,
+        label: m.label,
+        data: item,
+      };
+      if (m.side) entry.side = m.side;
+      out.push(entry);
+    }
+  }
+  out.sort((p, q) => p.s - q.s);
+  return out;
 }
 
-/** TODO(step 1): which way is "left" (relative to travel in +z): returns +1 if left is increasing x, else -1. Test it against the real trailX and physics.js header. */
-export function leftSign() {
-  throw new Error('leftSign not implemented yet (step 1)');
+/** Count of each real feature kind in [z0, z1]. */
+export function featureCounts(z0, z1) {
+  const a = Math.min(z0, z1);
+  const b = Math.max(z0, z1);
+  const counts = {};
+  for (const src of REAL_SOURCES) {
+    counts[src.kind] = src.fn(a, b, []).length;
+  }
+  return counts;
+}
+
+/**
+ * Return a one-line human summary of z0..z1: trail length and counts of each real feature list
+ * in that range, e.g. "z 0-600 (722 m trail): 4 berms, 1 flow, 1 steep, 0 drops, 0 bridges, ...".
+ */
+export function describeRange(z0, z1) {
+  const a = Math.min(z0, z1);
+  const b = Math.max(z0, z1);
+  const len = Math.round(trailLength(a, b));
+  const counts = featureCounts(a, b);
+  const alwaysShow = ['berm', 'drop', 'steep', 'bridge', 'sign', 'obstacle', 'skill'];
+  const parts = [];
+  for (const k of alwaysShow) {
+    parts.push(`${counts[k]} ${k}${counts[k] === 1 ? '' : 's'}`);
+  }
+  for (const [k, n] of Object.entries(counts)) {
+    if (!alwaysShow.includes(k) && n > 0) {
+      parts.push(`${n} ${k}`);
+    }
+  }
+  return `z ${a}-${b} (${len} m trail): ${parts.join(', ')}`;
 }
