@@ -5,6 +5,7 @@
 import {
   FLOW_BERM,
   FLOW_RADIUS,
+  HAIRPIN_RADIUS,
   LANDMARK_CLEAR,
   SIGN_LEAD,
   SIGN_RADIUS,
@@ -12,15 +13,14 @@ import {
 import { JUMP_IN } from '../src/world/bermjumps.js';
 import {
   realFeatures,
-  trailCurvature,
-  trailHeight,
   trailLength,
 } from './world.js';
+import { createShaper } from './shaper.js';
 
 // --- Exported thresholds -----------------------------------------------------------------
 
 // Imported directly from src/world/land.js and src/world/bermjumps.js:
-export { LANDMARK_CLEAR, FLOW_RADIUS, SIGN_RADIUS, SIGN_LEAD, FLOW_BERM, JUMP_IN };
+export { LANDMARK_CLEAR, FLOW_RADIUS, HAIRPIN_RADIUS, SIGN_RADIUS, SIGN_LEAD, FLOW_BERM, JUMP_IN };
 
 // src/world/land.js:4565 (non-exported const BERM_RAMP_MIN = 9): minimum metres of trail over which a berm grows.
 export const BERM_RAMP_MIN = 9;
@@ -106,6 +106,22 @@ export const RULES = [
             rule: 'outside-zone',
             message: `${f.id} (${f.kind}) at z=${f.s} lies outside zone [${a}, ${b}]`,
           });
+        }
+      }
+      for (const [key, label] of [
+        ['curve', 'curve point'],
+        ['height', 'height point'],
+        ['terrain', 'terrain hill'],
+      ]) {
+        for (const p of doc[key] ?? []) {
+          if (p.s <= a || p.s >= b) {
+            issues.push({
+              severity: 'error',
+              featureId: p.id,
+              rule: 'outside-zone',
+              message: `${p.id} (${label}) at z=${p.s} must lie strictly inside zone (${a}, ${b})`,
+            });
+          }
         }
       }
       return issues;
@@ -298,20 +314,47 @@ export const RULES = [
   {
     id: 'steep-grade',
     severity: 'warn',
-    check(doc) {
+    check(doc, ctx) {
       const issues = [];
+      const shaper = ctx.shaper;
       for (const f of doc.features) {
         if (f.kind === 'sign') continue;
         const ds = 2;
-        const run = trailLength(f.s - ds, f.s + ds);
+        const run = shaper.lengthBetween(f.s - ds, f.s + ds);
         if (run <= 0) continue;
-        const grade = Math.abs((trailHeight(f.s + ds) - trailHeight(f.s - ds)) / run);
+        const grade = Math.abs((shaper.heightAt(f.s + ds) - shaper.heightAt(f.s - ds)) / run);
         if (grade > MTN_GRADE_MAX) {
           issues.push({
             severity: 'warn',
             featureId: f.id,
             rule: 'steep-grade',
             message: `${f.id} (${f.kind}) sits on ${(grade * 100).toFixed(1)}% tread grade (exceeds MTN_GRADE ${(MTN_GRADE_MAX * 100).toFixed(1)}%)`,
+          });
+        }
+      }
+      // If the user shaped the trail height (or placed a mound on the tread), check shaped tread grade across the zone.
+      if (shaper.hasHeight || shaper.hasMounds) {
+        const { a, b } = doc.zone;
+        let worstGrade = 0;
+        let worstS = a;
+        for (let s = a + 2; s <= b - 2; s += 2) {
+          const run = shaper.lengthBetween(s - 2, s + 2);
+          if (run <= 0) continue;
+          const g = Math.abs((shaper.heightAt(s + 2) - shaper.heightAt(s - 2)) / run);
+          const baseRun = trailLength(s - 2, s + 2);
+          const baseG = baseRun > 0 ? Math.abs((shaper.centreLineAt(s - 2, s + 2, 4)[1].baseH - shaper.centreLineAt(s - 2, s + 2, 4)[0].baseH) / baseRun) : 0;
+          // Only warn when shaping increased the grade past MTN_GRADE_MAX.
+          if (g > MTN_GRADE_MAX && g > baseG + 0.005 && g > worstGrade) {
+            worstGrade = g;
+            worstS = s;
+          }
+        }
+        if (worstGrade > MTN_GRADE_MAX) {
+          issues.push({
+            severity: 'warn',
+            featureId: null,
+            rule: 'steep-grade',
+            message: `Shaped trail reaches ${(worstGrade * 100).toFixed(1)}% grade near z=${worstS.toFixed(0)} (exceeds MTN_GRADE ${(MTN_GRADE_MAX * 100).toFixed(1)}%)`,
           });
         }
       }
@@ -324,6 +367,7 @@ export const RULES = [
     check(doc, ctx) {
       const issues = [];
       const { a, b } = doc.zone;
+      const shaper = ctx.shaper;
       const realSigns = ctx.real.filter((r) => r.kind === 'sign').map((r) => r.s);
       const mySigns = doc.features.filter((f) => f.kind === 'sign').map((f) => f.s);
       const allSigns = [...realSigns, ...mySigns];
@@ -334,7 +378,7 @@ export const RULES = [
       let tightestR = Infinity;
       const bends = [];
       for (let s = a; s <= b; s += 2) {
-        const k = trailCurvature(s);
+        const k = shaper.curvatureAt(s);
         const r = k > 1e-6 ? 1 / k : Infinity;
         if (r < FLOW_RADIUS) {
           if (!inBend) {
@@ -352,13 +396,14 @@ export const RULES = [
       if (inBend) bends.push({ s0: bendStart, r: tightestR });
 
       for (const bend of bends) {
-        const signed = allSigns.some((gs) => gs < bend.s0 && trailLength(gs, bend.s0) <= SIGN_LEAD + 25);
+        const signed = allSigns.some((gs) => gs < bend.s0 && shaper.lengthBetween(gs, bend.s0) <= SIGN_LEAD + 25);
         if (!signed) {
+          const isHairpin = bend.r < HAIRPIN_RADIUS;
           issues.push({
             severity: 'warn',
             featureId: null,
             rule: 'sharp-bend-unsigned',
-            message: `Unsigned bend at z=${bend.s0.toFixed(0)} (R=${bend.r.toFixed(1)} m < FLOW_RADIUS ${FLOW_RADIUS} m); consider placing a sign ~${SIGN_LEAD} m ahead`,
+            message: `Unsigned ${isHairpin ? 'hairpin' : 'bend'} at z=${bend.s0.toFixed(0)} (R=${bend.r.toFixed(1)} m < FLOW_RADIUS ${FLOW_RADIUS} m); consider placing a sign ~${SIGN_LEAD} m ahead`,
           });
         }
       }
@@ -375,7 +420,8 @@ export function validate(doc) {
   const { a, b } = doc.zone;
   // Query a modest margin beyond the zone so real signs/features near the ends are included.
   const real = realFeatures(Math.max(0, a - 60), b + 60);
-  const ctx = { real };
+  const shaper = createShaper(doc);
+  const ctx = { real, shaper };
   const issues = [];
   for (const rule of RULES) {
     issues.push(...rule.check(doc, ctx));

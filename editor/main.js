@@ -1,4 +1,4 @@
-// Boot: wires model, viewport, panels, live validator, import/export, and autosave together.
+// Boot: wires model, viewport, panels, live validator, trail/terrain shaping preview, import/export, and autosave.
 // DOM and three.js are allowed in this file. Every localStorage call is wrapped in try/catch. Never alert().
 import { Model } from './model.js';
 import { emptyDocument, parse, serialize } from './schema.js';
@@ -90,6 +90,16 @@ const panels = new Panels(model, viewport, {
     panels.select(null);
     panels.showBanner('Started a new empty section.', true);
   },
+  // Live 3D terrain & elevation profile preview while dragging handles or sliders without polluting undo history.
+  onPreviewShape(kind, id, patch) {
+    const previewDoc = JSON.parse(JSON.stringify(model.doc));
+    const arr = previewDoc[kind];
+    if (Array.isArray(arr)) {
+      const pt = arr.find((p) => p.id === id);
+      if (pt) Object.assign(pt, patch);
+    }
+    viewport.setDocument(previewDoc, cachedReal, false);
+  },
 });
 
 function syncAll(refitCamera = false) {
@@ -102,8 +112,7 @@ function syncAll(refitCamera = false) {
     cachedReal = realFeatures(v0, v1);
     viewport.setRange(v0, v1, refitCamera);
   }
-  viewport.setZone(doc.zone);
-  viewport.setFeatures(cachedReal, doc.features);
+  viewport.setDocument(doc, cachedReal, refitCamera);
   panels.setRealFeatures(cachedReal);
   panels.setIssues(validate(doc));
   saveDraft(doc);

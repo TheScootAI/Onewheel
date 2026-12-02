@@ -106,13 +106,28 @@ export const KINDS = {
 
 export const KIND_KEYS = Object.keys(KINDS);
 
+// Slider ranges and defaults for trail curve, trail height, and off-trail terrain hill sculpting.
+export const SHAPER_LIMITS = {
+  curve: {
+    dx: { min: -30, max: 30, def: 0, step: 0.5, unit: 'm' },
+  },
+  height: {
+    dy: { min: -20, max: 25, def: 0, step: 0.25, unit: 'm' },
+  },
+  terrain: {
+    offset: { min: -28, max: 28, def: 10, step: 0.5, unit: 'm' },
+    dy: { min: -20, max: 30, def: 4, step: 0.25, unit: 'm' },
+    radius: { min: 3, max: 35, def: 10, step: 0.5, unit: 'm' },
+  },
+};
+
 let _nextId = 1;
 
-/** Generate a fresh feature id that does not collide with `existingIds`. */
-export function freshId(existingIds = null) {
+/** Generate a fresh id with prefix (default 'f') that does not collide with `existingIds`. */
+export function freshId(existingIds = null, prefix = 'f') {
   let id;
   do {
-    id = `f${_nextId++}`;
+    id = `${prefix}${_nextId++}`;
   } while (existingIds && existingIds.has(id));
   return id;
 }
@@ -181,10 +196,52 @@ function normalizeFeature(f) {
   return out;
 }
 
+function normalizeCurvePoint(p) {
+  return { id: p.id, s: p.s, dx: p.dx };
+}
+
+function normalizeHeightPoint(p) {
+  return { id: p.id, s: p.s, dy: p.dy };
+}
+
+function normalizeTerrainPoint(p) {
+  return { id: p.id, s: p.s, offset: p.offset, dy: p.dy, radius: p.radius };
+}
+
+function validatePointArray(arr, key, fields, errors) {
+  if (!Array.isArray(arr)) {
+    errors.push(`${key} must be an array`);
+    return;
+  }
+  const seen = new Set();
+  arr.forEach((p, i) => {
+    const prefix = `${key}[${i}]`;
+    if (!isPlainObject(p)) {
+      errors.push(`${prefix} must be an object`);
+      return;
+    }
+    if (typeof p.id !== 'string' || p.id.trim() === '') {
+      errors.push(`${prefix}.id must be a non-empty string`);
+    } else if (seen.has(p.id)) {
+      errors.push(`${prefix}.id "${p.id}" is duplicated`);
+    } else {
+      seen.add(p.id);
+    }
+    for (const f of fields) {
+      if (typeof p[f] !== 'number' || !Number.isFinite(p[f])) {
+        errors.push(`${prefix}.${f} must be a finite number`);
+      }
+    }
+    if (fields.includes('radius') && typeof p.radius === 'number' && p.radius <= 0) {
+      errors.push(`${prefix}.radius must be > 0`);
+    }
+  });
+}
+
 /**
  * parse(text) -> document, or throw an Error whose message lists every problem (readable).
- * Checks format, version, zone structure, feature ids/kinds/positions and param types.
- * Domain rules (zone bounds, overlap, clearances, berm limits) are checked by validate.js.
+ * Checks format, version, zone structure, feature ids/kinds/positions, param types, and optional curve/height/terrain arrays.
+ * Domain rules (zone bounds, overlap, clearances, berm limits, bend radius, grade) are checked by validate.js.
  */
 export function parse(text) {
   if (typeof text !== 'string') {
@@ -284,11 +341,21 @@ export function parse(text) {
     });
   }
 
+  if ('curve' in raw && raw.curve !== undefined) {
+    validatePointArray(raw.curve, 'curve', ['s', 'dx'], errors);
+  }
+  if ('height' in raw && raw.height !== undefined) {
+    validatePointArray(raw.height, 'height', ['s', 'dy'], errors);
+  }
+  if ('terrain' in raw && raw.terrain !== undefined) {
+    validatePointArray(raw.terrain, 'terrain', ['s', 'offset', 'dy', 'radius'], errors);
+  }
+
   if (errors.length > 0) {
     throw new Error('Invalid section document:\n- ' + errors.join('\n- '));
   }
 
-  return {
+  const out = {
     format: raw.format,
     version: raw.version,
     name: raw.name,
@@ -296,6 +363,10 @@ export function parse(text) {
     zone: { a: raw.zone.a, b: raw.zone.b },
     features: raw.features.map(normalizeFeature),
   };
+  if (Array.isArray(raw.curve)) out.curve = raw.curve.map(normalizeCurvePoint);
+  if (Array.isArray(raw.height)) out.height = raw.height.map(normalizeHeightPoint);
+  if (Array.isArray(raw.terrain)) out.terrain = raw.terrain.map(normalizeTerrainPoint);
+  return out;
 }
 
 /**
@@ -311,5 +382,8 @@ export function serialize(doc) {
     zone: { a: doc.zone.a, b: doc.zone.b },
     features: (doc.features ?? []).map(normalizeFeature),
   };
+  if (Array.isArray(doc.curve)) ordered.curve = doc.curve.map(normalizeCurvePoint);
+  if (Array.isArray(doc.height)) ordered.height = doc.height.map(normalizeHeightPoint);
+  if (Array.isArray(doc.terrain)) ordered.terrain = doc.terrain.map(normalizeTerrainPoint);
   return JSON.stringify(ordered, null, 2) + '\n';
 }

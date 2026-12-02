@@ -122,6 +122,68 @@ class SetMetaCommand {
   }
 }
 
+class AddShapePointCommand {
+  constructor(key, point, createdArray) {
+    this.type = `add:${key}`;
+    this.key = key;
+    this.point = clone(point);
+    this.createdArray = createdArray;
+  }
+
+  execute(doc) {
+    if (!Array.isArray(doc[this.key])) doc[this.key] = [];
+    doc[this.key].push(clone(this.point));
+  }
+
+  undo(doc) {
+    const arr = doc[this.key];
+    if (!Array.isArray(arr)) return;
+    const idx = arr.findIndex((p) => p.id === this.point.id);
+    if (idx !== -1) arr.splice(idx, 1);
+    if (this.createdArray && arr.length === 0) delete doc[this.key];
+  }
+}
+
+class UpdateShapePointCommand {
+  constructor(key, id, before, after) {
+    this.type = `update:${key}`;
+    this.key = key;
+    this.id = id;
+    this.before = clone(before);
+    this.after = clone(after);
+  }
+
+  execute(doc) {
+    const arr = doc[this.key];
+    const idx = Array.isArray(arr) ? arr.findIndex((p) => p.id === this.id) : -1;
+    if (idx !== -1) arr[idx] = clone(this.after);
+  }
+
+  undo(doc) {
+    const arr = doc[this.key];
+    const idx = Array.isArray(arr) ? arr.findIndex((p) => p.id === this.id) : -1;
+    if (idx !== -1) arr[idx] = clone(this.before);
+  }
+}
+
+class RemoveShapePointCommand {
+  constructor(key, index, snapshot) {
+    this.type = `remove:${key}`;
+    this.key = key;
+    this.index = index;
+    this.snapshot = clone(snapshot);
+  }
+
+  execute(doc) {
+    if (Array.isArray(doc[this.key])) doc[this.key].splice(this.index, 1);
+  }
+
+  undo(doc) {
+    if (!Array.isArray(doc[this.key])) doc[this.key] = [];
+    doc[this.key].splice(this.index, 0, clone(this.snapshot));
+  }
+}
+
 export class Model {
   constructor(doc = emptyDocument()) {
     this.doc = clone(doc);
@@ -236,6 +298,102 @@ export class Model {
     const au = String(author);
     if (this.doc.name === n && this.doc.author === au) return;
     this._exec(new SetMetaCommand(this.doc.name, this.doc.author, n, au));
+  }
+
+  _existingPointIds(key) {
+    return new Set((this.doc[key] ?? []).map((p) => p.id));
+  }
+
+  _addPoint(key, prefix, point) {
+    const id = freshId(this._existingPointIds(key), prefix);
+    const createdArray = !Array.isArray(this.doc[key]);
+    this._exec(new AddShapePointCommand(key, { id, ...point }, createdArray));
+    return id;
+  }
+
+  _updatePoint(key, id, patch) {
+    const arr = this.doc[key];
+    const cur = Array.isArray(arr) ? arr.find((p) => p.id === id) : null;
+    if (!cur) throw new Error(`update ${key}: point "${id}" not found`);
+    const next = { ...cur, ...patch, id: cur.id };
+    if (JSON.stringify(cur) === JSON.stringify(next)) return;
+    this._exec(new UpdateShapePointCommand(key, id, cur, next));
+  }
+
+  _removePoint(key, id) {
+    const arr = this.doc[key];
+    const idx = Array.isArray(arr) ? arr.findIndex((p) => p.id === id) : -1;
+    if (idx === -1) throw new Error(`remove ${key}: point "${id}" not found`);
+    this._exec(new RemoveShapePointCommand(key, idx, arr[idx]));
+  }
+
+  /** Add a trail curve control point at `s` with lateral offset `dx` (+ = left / +x). */
+  addCurvePoint(s, dx = 0) {
+    if (!Number.isFinite(s) || !Number.isFinite(dx)) throw new Error('addCurvePoint: s and dx must be finite');
+    return this._addPoint('curve', 'c', { s, dx });
+  }
+
+  updateCurvePoint(id, patch) {
+    const clean = {};
+    if ('s' in patch) {
+      if (!Number.isFinite(patch.s)) throw new Error('updateCurvePoint: s must be finite');
+      clean.s = patch.s;
+    }
+    if ('dx' in patch) {
+      if (!Number.isFinite(patch.dx)) throw new Error('updateCurvePoint: dx must be finite');
+      clean.dx = patch.dx;
+    }
+    this._updatePoint('curve', id, clean);
+  }
+
+  removeCurvePoint(id) {
+    this._removePoint('curve', id);
+  }
+
+  /** Add a trail elevation control point at `s` with height offset `dy` (m). */
+  addHeightPoint(s, dy = 0) {
+    if (!Number.isFinite(s) || !Number.isFinite(dy)) throw new Error('addHeightPoint: s and dy must be finite');
+    return this._addPoint('height', 'h', { s, dy });
+  }
+
+  updateHeightPoint(id, patch) {
+    const clean = {};
+    if ('s' in patch) {
+      if (!Number.isFinite(patch.s)) throw new Error('updateHeightPoint: s must be finite');
+      clean.s = patch.s;
+    }
+    if ('dy' in patch) {
+      if (!Number.isFinite(patch.dy)) throw new Error('updateHeightPoint: dy must be finite');
+      clean.dy = patch.dy;
+    }
+    this._updatePoint('height', id, clean);
+  }
+
+  removeHeightPoint(id) {
+    this._removePoint('height', id);
+  }
+
+  /** Add an off-trail or on-trail terrain hill/hollow at (s, offset) with height `dy` and falloff `radius`. */
+  addTerrainPoint(s, offset = 10, dy = 4, radius = 10) {
+    if (!Number.isFinite(s) || !Number.isFinite(offset) || !Number.isFinite(dy) || !(radius > 0)) {
+      throw new Error('addTerrainPoint: s, offset, dy must be finite and radius > 0');
+    }
+    return this._addPoint('terrain', 't', { s, offset, dy, radius });
+  }
+
+  updateTerrainPoint(id, patch) {
+    const clean = {};
+    for (const k of ['s', 'offset', 'dy', 'radius']) {
+      if (!(k in patch)) continue;
+      if (!Number.isFinite(patch[k])) throw new Error(`updateTerrainPoint: ${k} must be finite`);
+      if (k === 'radius' && patch[k] <= 0) throw new Error('updateTerrainPoint: radius must be > 0');
+      clean[k] = patch[k];
+    }
+    this._updatePoint('terrain', id, clean);
+  }
+
+  removeTerrainPoint(id) {
+    this._removePoint('terrain', id);
   }
 
   /** Replace the working document (e.g. after loading a JSON file) and clear history. */
