@@ -1,5 +1,5 @@
 // CPU cost of the per-frame world updates (present() in main.js), measured in the browser:
-//   node tools/cpuframe.cjs [--q high] [--z 120] [--seconds 6] [--speed 7] [--base URL] [--extra 'grass=1&thin=0']
+//   node tools/cpuframe.cjs [--q high] [--z 120] [--seconds 6] [--speed 7] [--base URL] [--extra 'grass=1&thin=0'] (--extra touch=1: the iPad's Ultra)
 // Rides the autopilot without drawing and, at every 60 Hz step, times each of present()'s updates
 // (the same calls in the same order) and the simulation tick (t.run of one step). Prints the mean
 // and the 95th percentile per frame in microseconds. JavaScript time only: no GPU work is in it,

@@ -51,18 +51,29 @@ const BRUSH_ROWS_LOW = [
 ];
 
 // The forest is thinned away from the trail (the owner: "Could loosen the tree spacing away from the
-// trail as well if it would help"): every tree within THIN[0][0] m of the tread stays; from there the
-// share kept falls smoothly to THIN[1][1] at THIN[1][0] m and to THIN[2][1] at THIN[2][0] m and beyond.
+// trail as well if it would help"; then "I think you could do a few less trees as well to help with
+// performace"): every tree within THIN[0][0] m of the tread stays; from there the share kept falls
+// smoothly to THIN[1][1] at THIN[1][0] m and to THIN[2][1] at THIN[2][0] m and beyond.
 // Seen from the trail the far forest is impostors behind the near trunks; each one there is a
 // card of alpha-tested overdraw (a fifth of the screen in a meadow) and, at a low sun, a shadow
-// caster. Which trees go is a hash of where they stand, so it is the same on every load.
-// (docs/features/graphics-pass.md: what it saves, the views it was checked from.)
-const THIN = [
-  [22, 1],
-  [45, 0.78],
-  [90, 0.6],
-];
-function thinKeep(d) {
+// caster. Which trees go is a hash of where they stand, so it is the same on every load, and a
+// curve that keeps less keeps a subset of the trees a curve that keeps more does.
+// ?thin=0 keeps every tree, ?thin=1 the first pass's curve (78% at 45 m, 60% from 90 m), the default
+// (2) this one. (docs/features/graphics-pass.md: what each saves, the views it was checked from.)
+const THIN_CURVES = {
+  1: [
+    [22, 1],
+    [45, 0.78],
+    [90, 0.6],
+  ],
+  2: [
+    [22, 1],
+    [40, 0.7],
+    [80, 0.48],
+  ],
+};
+export const THIN_DEFAULT = 2;
+function thinKeep(THIN, d) {
   if (d <= THIN[0][0]) return 1;
   for (let i = 1; i < THIN.length; i++) {
     if (d < THIN[i][0]) {
@@ -91,7 +102,7 @@ export class Forest {
     this.protos = protos;
     this.q = quality;
     this.kind = 'tree'; // crash cause reported by the physics
-    this.thin = quality.thin !== false; // thinned away from the trail (THIN)
+    this.thin = THIN_CURVES[quality.thin ?? THIN_DEFAULT] || null; // thinned away from the trail (THIN_CURVES; null: every tree)
     this.cells = new CellCache((cx, cz) => this._genCell(cx, cz), 2600, 600);
     this.byName = Object.fromEntries(protos.map((p, i) => [p.name, i]));
     this.group = new THREE.Group();
@@ -421,7 +432,7 @@ export class Forest {
       const tint = 0.8 + rng() * 0.4;
       const hue = rng();
       // thinner away from the trail (after every draw from rng, so the trees that stay are the same trees)
-      if (this.thin && ad > THIN[0][0] && hash2i(Math.floor(x * 16), Math.floor(z * 16), 6113) / 4294967296 > thinKeep(ad)) return;
+      if (this.thin && ad > this.thin[0][0] && hash2i(Math.floor(x * 16), Math.floor(z * 16), 6113) / 4294967296 > thinKeep(this.thin, ad)) return;
       // a burnt forest (burnplan.js): the undergrowth is gone, the trees stand charred (by a hash of where they stand, after every draw from rng)
       let burnt = false;
       const burn = burnAt(x, z);

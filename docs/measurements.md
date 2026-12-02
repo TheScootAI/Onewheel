@@ -39,8 +39,8 @@ To measure: hide the feature's group, draw the same frame again, compare `render
 | `node tools/sidewinder_profile.mjs [--table]` | What the Sierra Sidewinder GPX says (length, grades, turns); `--table` prints the elevation table `src/world/sidewinder.js` carries |
 | `node tools/popmeter.cjs [q=high] [time=day] [z=180] [seconds=12] [shots]` | With the dev server running (`POPURL` if not on :5173): pop-in per metre ridden, by what caused it (shadow box, terrain, forest, forest shadow casters, ground cover, places and signs, animals). See `docs/features/pop-in.md`. `fans time=sunset`: pixels changed per metre as the sun fans' sheets move through the scene (they are fixed distances from the camera, which the ride holds still), `docs/features/time-of-day.md` |
 | `node tools/cullcheck.cjs [preset] [z]` | With the dev server running: nothing on screen is missing from the culled instance buffers, and none is full |
-| `node tools/gpucost.cjs [--q high] [--time day\|sunset\|both] [--views 120,496,1040,1558] [--shadowby] [--json F]` | GPU cost proxies per view: draw calls and triangles (colour / shadow / post), forest counts, fragments written and coverage per kind of surface (stencil), near and far of the shadow fade, post buffers; `--shadowby` the shadow-pass triangles by top-level object. Starts its own Vite. `docs/features/graphics-pass.md` |
-| `node tools/cpuframe.cjs [--q] [--z] [--seconds] [--base URL]` | JavaScript time per frame of each of `present()`'s updates and the simulation (mean, p95, worst) |
+| `node tools/gpucost.cjs [--q high] [--time day\|sunset\|both] [--views 120,496,1040,1558] [--size 844x390] [--extra touch=1] [--shadowby] [--json F]` | GPU cost proxies per view: draw calls and triangles (colour / shadow / post), forest counts, fragments written and coverage per kind of surface (stencil), near and far of the shadow fade, post buffers; `--shadowby` the shadow-pass triangles by top-level object. Starts its own Vite. `docs/features/graphics-pass.md` |
+| `node tools/cpuframe.cjs [--q] [--z] [--seconds] [--extra touch=1] [--base URL]` | JavaScript time per frame of each of `present()`'s updates and the simulation (mean, p95, worst) |
 | `node tools/imgdiff.mjs <dirA> <dirB> [names] [--out DIR]` | Two screenshot sets of the same views: mean difference, share of pixels changed, luminance; difference pictures |
 
 ## Sidewinder
@@ -342,5 +342,17 @@ card fragments 0% to -4% (0.55 -> 0.55 a pixel in the meadow: the kept cards gro
 less-grown first try saved 9% to 20% and showed ground between the tufts). Low z496 3,537 -> 2,692
 instances. A meadow ground cover cell builds in 1.2 to 1.6 ms instead of 1.9 to 2.0 (`_genCell` timed
 directly); forest cells within the noise.
+
+## Graphics pass, second round: fewer trees, Ultra on an iPad (2026-12-01)
+
+`docs/features/graphics-pass.md` ("Second pass"). The forest's far thinning (`THIN_CURVES` 2: 70% kept
+at 40 m, 48% from 80 m), High 844 x 390, against `?thin=1`: impostors -15% to -18%, LOD1 -3% to -8%,
+sunset shadow casters -6% to -8%, shadow triangles 0.84 -> 0.80M (forest, sunset), fragments per pixel
+unchanged within noise. Ultra on a touch screen (`quality.js` `TOUCH`), iPad 1180 x 820 at ratio 2:
+render 2360 x 1640 -> 1779 x 1236 (3.87M -> 2.20M px; High 2.18M), fragments a frame 8.1M -> 4.6M
+(forest) and 6.0M -> 3.3M (meadow) against High's 4.4M and 3.2M, colour triangles 2.35 -> 2.16M (High
+1.82M), shadow triangles 1.06 -> 0.98M at sunset, shadow map 4096 -> 3072, ground cover JavaScript about
+1.2 -> 0.6 ms a frame (High 0.5; busy container). A laptop's Ultra (1440 x 900 at 2: 5.18M px) is
+unchanged.
 
 `tools/battery_range.mjs`: battery range of the autopilot (moved from the CLAUDE.md Layout tree to save space).

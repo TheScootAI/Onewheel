@@ -217,8 +217,8 @@ src/
   speedblur.js       speed edge blur strength (no three.js; tested)
   util.js            math, seeded noise, CellCache, deepestOverlap (no three.js)
   world/
-    land.js          THE world: trail curve, height field, biome fields, places, berms, pump tracks and their circuits, steeps, signs, landmarks. Pure functions.
-    sidewinder.js    the Sierra Sidewinder's real elevation profile (from its GPX) and the numbers its zone is laid out with (no imports; land.js builds the ground)
+    land.js          THE world: trail curve, height field, biomes, places, berms, pump tracks, steeps, signs, landmarks. Pure functions.
+    sidewinder.js    the Sierra Sidewinder's elevation profile (from its GPX) and its zone's numbers (no imports; land.js builds the ground)
     env.js           sun, sky (with three far ranges of hills), fog, shadow rig, global shader-chunk patches, shared GLSL
     terrain.js       quadtree ground tiles + 4-layer scanned ground material (terrainVariant for the ruts)
     trees.js         tree prototypes (ez-tree) + shared foliage GLSL
@@ -226,17 +226,17 @@ src/
     groundcover.js   scanned props + grass / flower cards, per 12 m cell; rocks and logs on the tread
     meadowcards.js   Valley meadow cards: tiles, picks (no three.js; tested)
     water.js         water surfaces laid over what land.js carves, per 32 m cell
-    structures.js    what people built at the places: bridges, log cabins, a mountain's lookout (instanced boxes and logs)
-    lakeplan.js      a great lake's things, and where each moving one is at time t (no three.js; tested)
-    greatlake.js     draws a great lake: one sheet of water, the sand, dock, boats, sails, birds, reeds, its cabin
-    ruts.js          ruts (long steeps, rut sections): a fine strip sampled from surfaceHeight over the tread, in the ground's own material
-    signs.js         trail signs: warnings, STEEP DROP, LONG STEEP, trailhead, tutorial, PUMP TRACK, SKILLS (canvas-painted atlas, no downloads)
+    structures.js    bridges, log cabins, a mountain's lookout (instanced boxes and logs)
+    lakeplan.js      a great lake's things, where each moving one is at time t (no three.js; tested)
+    greatlake.js     draws a great lake: one sheet of water, sand, dock, boats, birds, reeds, cabin
+    ruts.js          ruts (long steeps, rut sections): a fine strip over the tread from surfaceHeight
+    signs.js         trail signs: warnings, STEEP DROP, LONG STEEP, trailhead, tutorial, PUMP TRACK, SKILLS (canvas atlas)
     brushplan.js     brush runs: where the trail runs between chest-high bushes, how deep in a wheel is (no three.js; tested)
     bermjumps.js     berm jumps: where, what shape (no three.js; tested)
     burnplan.js      burnt forest: where, how burnt (no three.js; tested)
     vistaplan.js     vistas, long views: where, how open, haze (no three.js; tested)
-    slowplan.js      slow areas: boulder gardens, trail splits, fords and their slabs: where, shape, lanes, what the wheel meets (no three.js; tested)
-    skillplan.js     skills features (seesaw, skinny, drop, log, wave) and a split's beams: where, shape, what the wheel rides (no three.js; tested)
+    slowplan.js      slow areas: boulder gardens, trail splits, fords: where, shape, lanes (no three.js; tested)
+    skillplan.js     skills features (seesaw, skinny, drop, log, wave) and a split's beams: where, shape (no three.js; tested)
     skills.js        draws them: timber boxes and logs, a seesaw's plank tipped by skillplan's own function
     landmarks.js     TV tower, barn, power line, fire lookout, turbines, water tower (baked, own far fog)
     fauna.js         wildlife logic: who lives in each 40 m, each animal's state machine (no three.js; tested)
@@ -244,7 +244,7 @@ src/
     wildlife.js      draws them: an instanced mesh per species, bones in a texture, view culling
     passersby.js     trail traffic: encounters, rangers' posts, lanes, passing, shouts (no three.js; tested)
     folk.js          hiker, bike (a kid's smaller), onewheeler, ranger's truck: lofted tubes, a few bones
-    rescue.js        draws the ambulance (built on first use): van, flashing light bar, ground wash; medics via traffic.js
+    rescue.js        draws the ambulance (built on first use): van, light bar, ground wash; medics via traffic.js
     traffic.js       draws them: four instanced meshes, bones and four clothes colours per person in a texture
     blank.jpg        stand-in for unused ez-tree photos (vite.config.js alias)
   rider/
@@ -274,9 +274,9 @@ tools/
   where.mjs                   count, spacing and first positions of a trail feature
   shot.cjs                    one headless screenshot (software GL)
   shotset.cjs                 many screenshots with one Vite + browser of its own
-  soundlevel.cjs              loudness and peaks of the mix (dev server running)
+  soundlevel.cjs              loudness and peaks of the mix
   cullcheck.cjs               culled instance buffers vs screen
-  gpucost.cjs cpuframe.cjs imgdiff.mjs  GPU cost proxies, CPU per frame, screenshot diffs (graphics-pass.md)
+  gpucost.cjs cpuframe.cjs imgdiff.mjs  GPU, CPU, screenshot diffs (graphics-pass.md)
   ship.mjs                    test, build and list what to publish (publish skill)
   merge_branch.mjs            merge a helper's branch, test summary
   wt-setup.sh                 ready a git worktree
@@ -363,7 +363,7 @@ left of the nose, `steer > 0` means turn right relative to the direction of trav
 this instead of testing it. Change a sign only together with the tests in
 `tests/physics.test.mjs`.
 
-**Shared GLSL has one copy**: atmosphere (`ATMOSPHERE_GLSL`) in `env.js`, foliage (`SWAY_GLSL`, `PUSH_GLSL`, `LEAF_LIGHT_GLSL`, `LOD_FADE_GLSL`, `patchLeafLighting`) in `trees.js`; the impostor, sky and ground cover include them. Never paste a tuned copy.
+**Shared GLSL has one copy** (`env.js` atmosphere, `trees.js` foliage; `docs/rules.md`). Never paste a tuned copy.
 
 **Foliage gives way to the rider** (`PUSH_GLSL`, a vertex shader: `docs/rules.md`).
 
@@ -520,7 +520,8 @@ Must not break: visual only; hips only drop; off in turns, air, falls, preload.
 Details: `docs/features/rider-motion.md`.
 
 ### Graphics pass
-(the owner: "Try doing a graphics optimization pass like mentioned above.  And loosening the garden spacing still feels like it would help.  After that do another code review.  We have over night for you to work.  Could loosen the tree spacing away from the trail as well if it would help.") `post.js` (no composer; bloom from a quarter), `env.js` (no shadow taps past the fade; foliage one tap), `forest.js` `THIN`; `tools/gpucost.cjs`.
+(the owner: "Try doing a graphics optimization pass like mentioned above.  And loosening the garden spacing still feels like it would help.  After that do another code review.  We have over night for you to work.  Could loosen the tree spacing away from the trail as well if it would help.") `post.js`, `env.js`, `forest.js` `THIN_CURVES`; `tools/gpucost.cjs`.
+Then: "I think you could do a few less trees as well to help with performace.  Performance is fine on High, still unplayable on my iPad at Ultra.  But if we free up some head room then we can add more details to other things as they come up": `quality.js` `TOUCH`. "I still think you could cut the amount of the number grass objects in half and it would still look good and increase performance?": `groundcover.js` `GRASS_THIN`, `?grass=1` the old amount.
 Must not break: High's look (compare shots, `tools/imgdiff.mjs`); every tree within 22 m of the tread stays.
 Details: `docs/features/graphics-pass.md`.
 

@@ -1,5 +1,5 @@
 // GPU cost proxies for one frame (software GL: frame time here says nothing about a phone).
-//   node tools/gpucost.cjs [--q high] [--time day|sunset|both] [--views 120,496,1040,1558] [--base URL] [--json FILE]
+//   node tools/gpucost.cjs [--q high] [--time day|sunset|both] [--views 120,496,1040,1558] [--size 844x390] [--base URL] [--json FILE]
 // For each view (the four phone places of docs/rules.md: forest z 120, meadow 496, mountain 1040,
 // stream 1558; 3 s of autopilot at 7 m/s, two friends) it prints:
 //   calls / tris   draw calls and triangles of the scene, colour pass and shadow pass split
@@ -26,6 +26,7 @@ const Q = opt('--q', 'high');
 const TIMES = opt('--time', 'both') === 'both' ? ['day', 'sunset'] : [opt('--time')];
 const VIEWS = opt('--views', '120,496,1040,1558').split(',').map(Number);
 const EXTRA = opt('--extra', '');
+const [VW, VH] = opt('--size', '844x390').split('x').map(Number); // CSS px at ratio 1 (an iPad held sideways: 1180x820)
 
 const CATS = ['sky', 'terrain', 'leaves', 'bark', 'impostor', 'cards', 'plants', 'props', 'water', 'other'];
 
@@ -262,7 +263,7 @@ async function main() {
   try {
     for (const time of TIMES) {
       for (const z of VIEWS) {
-        const page = await browser.newPage({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 1 });
+        const page = await browser.newPage({ viewport: { width: VW, height: VH }, deviceScaleFactor: 1 });
         page.on('pageerror', (e) => console.log('[pageerror]', e.message));
         page.on('console', (m) => m.type() === 'error' && console.log('[console]', m.text().slice(0, 300)));
         const url = `${base}?play&frames=3&q=${Q}&time=${time}&z=${z}${EXTRA ? '&' + EXTRA : ''}`;

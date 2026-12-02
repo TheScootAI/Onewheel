@@ -25,11 +25,36 @@ const FAUNA = {
   ultra: { density: 1, range: 160, shadows: true },
 };
 
+// Ultra on a touch screen (the owner: "Performance is fine on High, still unplayable on my iPad at
+// Ultra"; Ultra runs fine on their MacBook). An iPad held sideways is 1180 x 820 CSS px at device ratio 2:
+// Ultra's ratio 2 asked for 2360 x 1640 (3.87M pixels, 1.78 times High's 2.18M on the same screen) with
+// 4x MSAA on a half-float target, and a 4096 shadow map (four times High's texels). Ultra Lite (ratio
+// 1.75, fewer trees and plants, the same shadow map) was "still unplayable" too. So on a touch screen
+// Ultra draws at most TOUCH.pixels (about High's on that iPad; never under High's own ratio, and a phone,
+// 1.32M at ratio 2, is under it anyway) and its shadow map is TOUCH.shadowSize (texels still 1.24 times
+// finer than High's). Its ground cover reaches High's 64 m, not 80 (its density near stays 1.3): on this
+// container's CPU the ground cover took 2.1 ms a frame on Ultra against 0.6 on High, and a tablet's CPU is
+// 3 to 5 times slower, which no rung of the adapt ladder can shed. A laptop or desktop keeps the whole
+// recipe. (docs/features/graphics-pass.md, "Second pass")
+const TOUCH = { ultra: { pixels: 2.2e6, shadowSize: 3072, coverRange: 64 } };
+
+/**
+ * The pixel ratio to render at (before the adapt ladder's scale): the preset's cap, and on a touch screen
+ * the preset's pixel budget, but never below High's ratio (or the screen's own).
+ */
+export function renderRatio(q, cssW, cssH, dpr = 1, touch = false) {
+  const r = Math.min(dpr || 1, q.maxPixelRatio);
+  if (!touch || !q.touchPixels) return r;
+  const fit = Math.sqrt(q.touchPixels / Math.max(1, cssW * cssH));
+  return Math.min(r, Math.max(fit, Math.min(dpr || 1, PRESETS.high.maxPixelRatio)));
+}
+
 // 'v2': an earlier build saved a preset from a phone-sized default; those saves are dropped so
 // everyone starts on High and only a pick made from now on is remembered.
 const QUALITY_KEY = 'tf-quality-v2';
 
-export function pickQuality(params) {
+/** @param device `{ touch }`: a touch screen (an iPad, a phone) takes the TOUCH changes; `?touch=1` / `?touch=0` forces it */
+export function pickQuality(params, device = {}) {
   let name = params.get('q');
   if (!name) {
     try {
@@ -44,7 +69,9 @@ export function pickQuality(params) {
     // that cannot hold it sheds load by itself (adapt.js), so the default can be this ambitious.
     name = 'high';
   }
-  return { name, ...PRESETS[name], fauna: FAUNA[name] };
+  const touch = params.has('touch') ? params.get('touch') === '1' : !!device.touch;
+  const t = touch && TOUCH[name];
+  return { name, ...PRESETS[name], ...(t ? { shadowSize: t.shadowSize, coverRange: t.coverRange, touchPixels: t.pixels } : {}), touch, fauna: FAUNA[name] };
 }
 
 /** Remember the chosen preset. Returns false if storage is unavailable. */
