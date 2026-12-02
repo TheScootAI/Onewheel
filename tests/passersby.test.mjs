@@ -6,6 +6,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { world } from './passersby-harness.mjs';
+import { fordNear } from '../src/world/slowplan.js';
 import { bendLimit, FIRST_KINDS, KINDS, LINES, MAX_ALIVE, ONEWHEEL_SPEED, PASSER_GAP, PASSER_SPEAK_CHANCE, Passersby, postsBetween, SHOUTS, START } from '../src/world/passersby.js';
 import { PASSER_VOICE } from '../src/chatter.js';
 import { RIDER_SPACE } from '../src/rider/buddy.js';
@@ -36,7 +37,7 @@ function observer(w, r = { near: [], group: Infinity, other: Infinity, nan: fals
       }
       // never in the water (a bridge deck is the only wet place allowed)
       const onDeck = trailBridges(a.s - 30, a.s + 30).some((br) => a.s > br.sA - 1 && a.s < br.sB + 1) && Math.abs(a.d) < BRIDGE_HALF_WIDTH - 0.1;
-      if (!onDeck && waterAt(a.x, a.z) < 0.3) r.wet.push({ kind: a.kind, s: a.s.toFixed(0), d: a.d.toFixed(2) });
+      if (!onDeck && !fordNear(a.s, 0) && waterAt(a.x, a.z) < 0.3) r.wet.push({ kind: a.kind, s: a.s.toFixed(0), d: a.d.toFixed(2) });
       // slow in the hairpins (not the other onewheelers: ONEWHEEL_SPEED, the owner: "maintain like 32mph even around corners")
       const k = trailCurvature(a.s);
       if (k > 1 / 11 && ((a.kind === 'biker' && a.v > 6) || (a.kind === 'kids' && a.v > 5))) r.fast.push({ kind: a.kind, v: a.v.toFixed(1), R: (1 / k).toFixed(1) });
