@@ -185,42 +185,42 @@ Read `docs/rules.md` ("Verifying changes") before claiming something works (`pla
 ```
 src/
   main.js  boot, game state, tick() / present(), debug hooks (window.__tf)
-  offline.js  registers the service worker (public/sw.js)
-  quality.js  detail presets
+  offline.js  registers the service worker (public/sw.js); ?nosw turns it off
+  quality.js  detail presets; everything expensive scales from these
   input.js  keys, mouse, touch sticks, gamepad: one stick mapping (Input._sticks)
-  controls.js  Redwood (Easy) mode: the throttle that holds a picked speed (no three.js; tested)
-  padnav.js  menus by controller (no DOM; tested)
-  padui.js  the focus ring and the button hints on the menus (DOM side of padnav.js)
-  rumble.js  haptics: rumble and vibration (no DOM; tested)
+  controls.js  Redwood (Easy) mode: the throttle holding a picked speed (no three.js; tested)
+  padnav.js  menus by controller: pad, direction, spatial focus, actions (no DOM; tested)
+  padui.js  the menus' focus ring and button hints (DOM side of padnav.js)
+  rumble.js  haptics: effects and mixer for rumble and vibration (no DOM; tested)
   ambulance.js  the ambulance: state machine, route, medics (no three.js; tested)
-  health.js  health per ride: damage by speed and cause, healing, knockout (no three.js; tested)
-  rideover.js  the Ride over screen (index.html #rideOver): stats, Ride again, Menu
-  menuflow.js  the title screen's steps: order, Back / Next, where it opens (no DOM; tested)
-  checkpoints.js  Start at: each feature kind's n-th checkpoint (no three.js; tested)
+  health.js  health per ride: damage, healing, knockout (no three.js; tested)
+  rideover.js  the Ride over screen (#rideOver): stats, Ride again, Menu
+  menuflow.js  the title screen's steps (no DOM; tested)
+  checkpoints.js  Start at: each kind's n-th checkpoint (no three.js; tested)
   segments.js  segment timing: stretches, timer, bests (no three.js; tested)
-  times.js  the Times screen (index.html #times): best and last per segment
+  times.js  the Times screen: best and last per segment
   riderload.js  rider switching: prefetch order, last pick wins (no DOM; tested)
-  camera.js  chase camera (third person only), calm in a wipe-out
+  camera.js  chase camera, calm in a wipe-out
   hud.js  speed, battery, distance, TOP / BEST, toasts, subtitles
-  audio.js  all sound: the synthesised mix, voice sprites
-  post.js  light shafts, bloom, grade (MSAA scene target only)
-  chatter.js  who says what: friends' comments and everyone's noises (no three.js; tested)
+  audio.js  all sound, synthesised; voice sprites
+  post.js  light shafts, bloom, grade
+  chatter.js  who says what, when (no three.js; tested)
   course.js  which ride: always the endless trail (dev ?course=sidewinder; land.js setCourse)
-  timeofday.js  day or sunset: light presets and the remembered pick (tf-time) (no three.js; tested)
-  boardstyle.js  the Workshop's colour choices: palette, defaults, saved JSON (no three.js; tested)
+  timeofday.js  day or sunset: light presets, the pick (tf-time) (no three.js; tested)
+  boardstyle.js  the Workshop's colour choices (no three.js; tested)
   workshop.js  the Workshop screen: its own scene and the colour panel
-  downloads.js  watches three's default loading manager: file counter, failed URLs
+  downloads.js  watches three's loading manager: file counter, failed URLs
   adapt.js  load shedding when the GPU cannot hold the preset (no three.js; tested)
   speedblur.js  speed edge blur strength (no three.js; tested)
   util.js  math, seeded noise, CellCache, deepestOverlap (no three.js)
   world/
-    land.js  THE world: trail curve, height field, biomes, places, every feature. Pure functions.
+    land.js  THE world: trail, ground, places, every feature (pure)
     sidewinder.js  the Sierra Sidewinder's profile (from its GPX) and its zone's numbers (no imports)
-    env.js  sun, sky, fog, shadow rig, global shader patches, shared GLSL
-    terrain.js  quadtree ground tiles + 4-layer scanned ground material (terrainVariant for the ruts)
+    env.js  sun, sky, fog, shadow rig, shader patches, shared GLSL
+    terrain.js  quadtree ground tiles, scanned ground material
     trees.js  tree prototypes (ez-tree) + shared foliage GLSL
-    forest.js  tree placement, 3 LODs, impostor atlas, trunk collision
-    groundcover.js  props, grass / flower cards, rocks and logs on the tread
+    forest.js  tree placement and thinning, 3 LODs, impostors, trunk collision
+    groundcover.js  scanned props, grass and flower cards; rocks and logs on the tread
     meadowcards.js  Valley meadow cards: tiles, picks (no three.js; tested)
     water.js  water surfaces laid over what land.js carves, per 32 m cell
     structures.js  bridges, log cabins, a mountain's lookout
@@ -246,12 +246,12 @@ src/
     blank.jpg  stand-in for unused ez-tree photos (vite.config.js alias)
   rider/
     physics.js  BoardSim. Sign conventions are defined at the top of this file.
-    buddy.js  a friend's riding brain: lead, pace, wait, yield, return, fall, chase, ponder (no three.js; tested)
+    buddy.js  a friend's riding brain (no three.js; tested)
     friends.js  the two friends' boards, bodies and characters around buddy.js
     dims.js  board dimensions shared by physics and models
     board.js  board model + poseBoard(); rail guard and bumper colours
     rider.js  pose solver (IK), mannequin, goofy stance
-    idle.js  riding-straight motion: knee bob, elbows, head checks (no three.js; tested)
+    idle.js  riding-straight motion (no three.js; tested)
     skin.js  rigged character driven by the solved joints
     ragdoll.js  Verlet ragdoll for wipe-outs
     merge.js  collapses rigid parts into few draw calls
@@ -264,8 +264,8 @@ tests/
   docs.test.mjs fauna.test.mjs greatlake.test.mjs input.test.mjs jump.test.mjs
   landmarks.test.mjs longsteep.test.mjs menuflow.test.mjs checkpoints.test.mjs mountain.test.mjs padnav.test.mjs passersby.test.mjs physics.test.mjs riderload.test.mjs rumble.test.mjs
   places.test.mjs segments.test.mjs ragdoll.test.mjs redwood.test.mjs ruts.test.mjs sidewinder-course.test.mjs sidewinder.test.mjs grandhill.test.mjs meadowcards.test.mjs
-  signs.test.mjs signpanel.test.mjs skills.test.mjs slowareas.test.mjs longbridge.test.mjs speedblur.test.mjs steepdrop.test.mjs timeofday.test.mjs tools.test.mjs world.test.mjs
-  bermjump.test.mjs burn.test.mjs vista.test.mjs
+  signs.test.mjs skills.test.mjs slowareas.test.mjs longbridge.test.mjs speedblur.test.mjs steepdrop.test.mjs timeofday.test.mjs tools.test.mjs world.test.mjs
+  bermjump.test.mjs burn.test.mjs vista.test.mjs crowd.test.mjs
 tools/
   testsum.mjs  the tests, a few lines out
   where.mjs  count, spacing, first positions of a trail feature
@@ -526,7 +526,8 @@ Details: `docs/features/rider-motion.md`.
 ### Graphics pass
 (the owner: "Try doing a graphics optimization pass like mentioned above.  And loosening the garden spacing still feels like it would help.  After that do another code review.  We have over night for you to work.  Could loosen the tree spacing away from the trail as well if it would help.") `post.js`, `env.js`, `forest.js` `THIN_CURVES`; `tools/gpucost.cjs`.
 Then: "I think you could do a few less trees as well to help with performace.  Performance is fine on High, still unplayable on my iPad at Ultra.  But if we free up some head room then we can add more details to other things as they come up": `quality.js` `TOUCH`. "I still think you could cut the amount of the number grass objects in half and it would still look good and increase performance?": `groundcover.js` `GRASS_THIN`, `?grass=1` the old amount.
-Must not break: High's look (compare shots, `tools/imgdiff.mjs`); every tree within 22 m of the tread stays.
+Then (2026-12-02, off the trail in a thick stretch): "I went off the trail and see all these trees close together and foliage.  This is where i think we could save triangles by thinning these areas out?  Also there are a bit too many branches that grow over the trail and block the vision.  It is good here and there but there are too many.": `forest.js` `CROWD` (`?crowd=0`), `OVERHANG` (`?overhang=0`).
+Must not break: High's look (compare shots, `tools/imgdiff.mjs`); thinning drops a tree, never moves one (both switches off is the old forest, bit for bit); nothing is crowded out within 6 m of the dirt; low leaves over the centre line only in one stretch in five.
 Details: `docs/features/graphics-pass.md`.
 
 ### Long bridges

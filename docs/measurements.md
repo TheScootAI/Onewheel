@@ -355,4 +355,13 @@ render 2360 x 1640 -> 1779 x 1236 (3.87M -> 2.20M px; High 2.18M), fragments a f
 1.2 -> 0.6 ms a frame (High 0.5; busy container). A laptop's Ultra (1440 x 900 at 2: 5.18M px) is
 unchanged.
 
+## Graphics pass, third round: crowded trees, branches over the trail (2026-12-02)
+
+`docs/features/graphics-pass.md` ("Third pass"; `forest.js` `CROWD`, `OVERHANG`). High 844 x 390,
+against `?crowd=0&overhang=0`: trees 17,163 -> 12,517 and bushes 9,967 -> 9,514 over 7 x 225 cells;
+colour triangles in the forest -12% to -27% (z 120 1.76 -> 1.33M, z 3000 1.70 -> 1.23M), shadow
+triangles -18% to -28%, LOD0 trees 27 -> 12 and 29 -> 12, fragments per pixel 2.00 -> 1.61 and 2.31 ->
+1.89; the trail ahead hidden by the forest (75 fixed riding cameras) 16.9% -> 9.9% on average, views
+over half hidden 10.7% -> 2.7%.
+
 `tools/battery_range.mjs`: battery range of the autopilot (moved from the CLAUDE.md Layout tree to save space).

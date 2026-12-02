@@ -166,6 +166,26 @@ export function deepestOverlap(solids, x, z, radius, out, hit) {
 }
 
 /**
+ * Is tree `c` crowded out (forest.js, "Crowding")? Yes if a tree of its own layer with a higher
+ * priority stands nearer than `k` times their mean crown radius, in any of `lists` (the candidates
+ * of its cell and the eight round it). Trees are { x, z, r, layer, prio }. One round, no
+ * iteration: the answer depends on the candidates alone, never on which cell was built first, and a
+ * larger `k` crowds out a superset (tests/crowd.test.mjs).
+ */
+export function crowded(c, lists, k) {
+  for (const list of lists) {
+    for (const o of list) {
+      if (o === c || o.layer !== c.layer || o.prio < c.prio || (o.prio === c.prio && (o.x < c.x || (o.x === c.x && o.z <= c.z)))) continue;
+      const d = k * 0.5 * (c.r + o.r);
+      const dx = o.x - c.x;
+      const dz = o.z - c.z;
+      if (dx * dx + dz * dz < d * d) return true;
+    }
+  }
+  return false;
+}
+
+/**
  * Can a thing standing at (bx, bz), whose top is `top` metres above the lowest ground it could
  * shade, cast a shadow into the disc of radius `reach` round (px, pz)? Its shadow on the ground
  * runs down-sun from its foot, along the unit vector (dx, dz), for top / tanElev metres, and is

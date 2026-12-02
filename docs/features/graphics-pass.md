@@ -485,6 +485,157 @@ sunset, forest, `?touch=0` against `?touch=1` (the 3072 shadow map, at ratio 1 h
 on the tread are a hair softer, no acne, no other difference. What the pixel budget looks like on the
 iPad (1.51 instead of 2) could not be judged here: it is High's sharpness, which the owner already plays.
 
+## Third pass: crowded trees and branches over the trail (2026-12-02)
+
+The owner, with a photo taken standing a few metres off the trail in a thick stretch (big trunks close
+together, fir foliage and bushes filling the view): "I went off the trail and see all these trees close
+together and foliage.  This is where i think we could save triangles by thinning these areas out?  Also
+there are a bit too many branches that grow over the trail and block the vision.  It is good here and
+there but there are too many."
+
+This replaces the first pass's rule "every tree within 22 m of the tread stays": the distance thinning
+(`THIN_CURVES`) still keeps them, but the two rules below now take some of those. **It changes High's
+look on purpose**: the forest is more open, with more sky and sun between the trees (see "What it looks
+like").
+
+### What changed (`forest.js`, `trees.js`, `util.js`, `main.js`)
+
+1. **Crowding** (`CROWD`, `util.js` `crowded`). A cell's trees are now made in two stages:
+   `_candidates` draws them from the cell's random numbers with every old rule (water, cabins, signs,
+   the distance thinning, the burn, and the overhang below), cached in its own `CellCache` (600 cells;
+   it is only read while cells are built); `_genCell` then drops each candidate that a tree of its own
+   layer with a higher priority (a hash of where it stands, seed 6151) stands nearer than `k` times
+   their mean crown radius (`k` 0.7 for the canopy, `ku` 1.4 for the understory's bushes and
+   saplings), judged against the candidates of its cell and the eight round it. One round, no
+   iteration, and never against another cell's result: a tree is kept or not whichever cell is built
+   first (forest cells are rebuilt after eviction, in any order), and a larger `k` drops a superset
+   (`tests/crowd.test.mjs`). Within 6 m of the dirt (`guard`) nothing is crowded out; from 6 to 10 m
+   the rule comes in by a hash. Ground heights are taken for the kept trees only. A burnt forest's
+   charred trees, a grand hill's and a vista's placed trees and a brush run's bushes are never crowded
+   out (the placed ones are added after and take no part).
+2. **Branches over the trail** (`OVERHANG`; `trees.js` `lowReach`, how far a prototype's leaves below
+   each half metre reach). The cause: canopy trees stand from 0.55 m plus their trunk beyond the
+   tread's edge, and the big pines (`pineA`'s leaves reach 10 m out from 0.9 m up; `pineB`, `pineC`
+   6.5 to 8 m from 3 m up), oaks and ashes reach far over it. Taking each crown as a disc of 0.8 of
+   its furthest low leaf, 39% of the centre line from z 20 to 6000 had leaves below 5 m over it, nine
+   in ten of them a pine (an overestimate: the corridor meter below says 17% of the trail ahead was
+   hidden). Now a canopy tree or sapling whose leaves below 4.5 m reach (0.8 of their furthest) over
+   the centre line (`edge` 0.8 m past the tread's edge) stands only in a stretch where a hash of
+   `floor(s / 60)` (the nearest trail point's `s`, seed 4421) is under 0.2: one 60 m stretch of `s` in five
+(longer along the trail on a mountain's switchbacks)
+   keeps its overhang as before, both sides together, so it comes in runs. Leaves may still reach over
+   the tread's edge; aspens (bare up to 6 to 9 m) and bushes are not counted, and charred trees have no
+   leaves. Reaching only to the tread's edge (`edge` 0) took a fifth more of the trees within 6 m for
+   about the same view (9.8% hidden against 10.4%), so the centre line was kept.
+3. Both drop a tree, never move one: a kept tree is bit for bit where it was (rng draws unchanged), and
+   its trunk collider (`solids`), the camera's `segmentBlock` and the squirrels' `nearestTrunk` read
+   the same list. **`?crowd=0&overhang=0` is the old forest exactly**: a checksum of `xs`, `zs`, `pi`,
+   the instance matrices and `solids` over 7 x 225 cells (z 120 to 5200) is the same as commit
+   `7c1f2b4`'s (`d41b37df`).
+
+**Switches**: `?crowd=0` (no crowding), `?crowd=0.55` another `k` (`ku` twice it; `?crowd=1` is not
+"as before" but a much harder thinning), `?overhang=0` (every
+overhang, as before), `?ohtune=4.5,0.8,0.8` (`OVERHANG`'s `h`, `spread`, `edge`). Constants `CROWD`,
+`OVERHANG` in `forest.js`.
+
+### Trees (High, 7 x 225 cells round z 120, 496, 1040, 1558, 1960, 3000, 5200, by distance from the dirt)
+
+| m from the dirt | 0-3 | 3-6 | 6-8 | 8-10 | 10-16 | 16-22 | 22-30 | 30-45 | 45-80 | 80+ |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| canopy and saplings, before | 84 | 239 | 167 | 183 | 602 | 623 | 835 | 1204 | 2534 | 10692 |
+| overhang only | 49 | 137 | 147 | 169 | 600 | 623 | 835 | 1204 | 2534 | 10692 |
+| both (default) | 49 | 137 | 137 | 138 | 390 | 402 | 545 | 816 | 1841 | 8062 |
+| bushes, before -> after | 939 -> 939 | 587 -> 587 | 220 -> 217 | 88 -> 84 | 330 -> 311 | 358 -> 317 | 397 -> 368 | 605 -> 559 | 1215 -> 1143 | 5228 -> 4989 |
+
+Trees (trunks) 17,163 -> 12,517 (-27%), bushes 9,967 -> 9,514 (-4.5%), all instances 27,130 -> 22,031
+(-19%). From 10 to 45 m the crowding keeps 66% of the trees (at `k` 0.55 about 77%, at 0.85 about 53%:
+0.7 was picked from the off-trail shots), beyond 10 m in all 73%. The overhang takes 42% of the trees within 6 m. Bushes cost 2,000
+to 7,000 triangles at LOD0 and under 1,600 at LOD1 against 13,000 to 22,000 and 2,500 to 6,700 for a
+tree, and the ones near the trail stay, so they were thinned only lightly.
+
+### What it saves
+
+`tools/gpucost.cjs`, High, 844 x 390, two friends, 3 s of autopilot; before = `?crowd=0&overhang=0`
+on the same build (the same forest as before this pass, checked above):
+
+| view | colour tris | shadow tris | forest casters | LOD0 / LOD1 trees | impostors | leaf / bark fragments/px | all fragments/px |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| day z120 | 1.76 -> 1.33M (-25%) | 0.62 -> 0.45M | 359 -> 222 | 27 / 141 -> 12 / 72 | 2568 -> 2106 | 1.13 / 0.21 -> 0.70 / 0.08 | 2.00 -> 1.61 |
+| day z680 | 1.49 -> 1.31M (-12%) | 0.60 -> 0.49M | 313 -> 228 | 23 / 120 -> 17 / 100 | 2759 -> 2224 | 0.87 / 0.11 -> 0.85 / 0.11 | 1.77 -> 1.74 |
+| day z1558 | 0.71 -> 0.71M | 0.20 -> 0.20M | 11 -> 11 | 1 / 4 -> 1 / 5 | 2297 -> 1821 | 0.24 -> 0.25 | 1.58 -> 1.58 |
+| day z3000 | 1.70 -> 1.23M (-27%) | 0.52 -> 0.40M | 482 -> 369 | 29 / 149 -> 12 / 71 | 3290 -> 2677 | 1.41 / 0.32 -> 1.10 / 0.12 | 2.31 -> 1.89 |
+| sunset z120 | 1.76 -> 1.32M (-25%) | 0.80 -> 0.59M | 479 -> 303 | 27 / 141 -> 11 / 70 | 2568 -> 2107 | 1.13 / 0.21 -> 0.70 / 0.08 | 2.00 -> 1.61 |
+| sunset z680 | 1.47 -> 1.27M (-13%) | 0.85 -> 0.66M | 448 -> 314 | 23 / 121 -> 17 / 102 | 2758 -> 2229 | 0.87 / 0.11 -> 0.85 / 0.11 | 1.78 -> 1.76 |
+| sunset z1558 | 0.72 -> 0.71M | 0.30 -> 0.27M | 62 -> 31 | 1 / 5 -> 1 / 5 | 2298 -> 1821 | 0.24 -> 0.25 | 1.59 -> 1.58 |
+| sunset z3000 | 1.70 -> 1.24M (-27%) | 0.96 -> 0.71M (-26%) | 708 -> 524 | 29 / 149 -> 12 / 72 | 3290 -> 2677 | 1.41 / 0.32 -> 1.09 / 0.12 | 2.31 -> 1.89 |
+
+In the forest: colour triangles -12% to -27%, shadow triangles -18% to -28%, the full-mesh trees
+(13,000 to 22,000 triangles each) down by a quarter to more than half, and, unlike the earlier passes,
+fewer fragments too (leaves and bark -22% to -38% where near trees went: they were large on screen).
+The stream (z 1558, open) changes only in its impostors. Draw calls change by a few (fewer prototypes
+in view).
+
+### Branches over the trail, measured
+
+`cover.cjs` (a scratch script; the method): fixed cameras at every 150 m from z 100 to 12,000 (75 with
+the tread in view), 7 m behind the point at 2.4 m, toward 25 m ahead, at 422 x 195. A magenta
+"corridor" mesh is built along the trail: the tread from 3 to 60 m ahead (0.8 m either side of the
+centre line) and its two edges up to 3 m high. It is drawn alone (its pixels) and then with the forest
+(depth-tested, everything else hidden): the share of its pixels the forest hides is what the trees put
+between the rider and the trail ahead.
+
+| | mean hidden | views over 10% hidden | over 25% | over 50% |
+| --- | --- | --- | --- | --- |
+| before | 16.9% | 40% | 24% | 10.7% |
+| overhang only | 10.4% | 31% | 17% | 4.0% |
+| both (default) | 9.9% | 31% | 17% | 2.7% |
+
+What still hides the trail: the overhang stretches (one in five, as asked), leaves over the tread's
+edge, the brush runs' bushes at the edge, and bends where the trail turns behind trunks.
+
+### What it looks like
+
+Fixed cameras (`t.view`), 844 x 390, High, day and sunset, before = `?crowd=0&overhang=0`: the riding
+view (7 m behind the point at 2.4 m, toward 25 m ahead) and the owner's view (standing 4 m off the
+trail at 1.7 m, looking 20 m into the forest) at z 120, 680, 3000, 4000 and in the burnt forest at
+z 1960; Low at z 120 and 3000 (riding camera); and the riding view with the overhang alone. All looked at.
+
+| view | mean difference | pixels changed | luminance |
+| --- | --- | --- | --- |
+| riding, day, z 120 / 680 / 3000 / 4000 | 32.3 / 19.0 / 20.9 / 31.3 | 47% to 67% | 55 -> 87, 61 -> 78, 56 -> 75, 55 -> 85 |
+| riding, sunset, the same | 21.2 / 18.5 / 19.9 / 19.6 | 41% to 45% | 42 -> 65, 34 -> 53, 39 -> 58, 31 -> 49 |
+| riding, overhang alone, day | 25.7 / 9.0 / 12.8 / 17.9 | 25% to 52% | 55 -> 81, 61 -> 68, 56 -> 67, 55 -> 71 |
+| off the trail, day | 17.4 / 36.5 / 9.7 / 49.4 | 24% to 80% | 56 -> 71, 47 -> 82, 37 -> 43, 58 -> 107 |
+| off the trail, sunset | 15.4 / 35.8 / 5.4 / 25.3 | 14% to 56% | 38 -> 52, 33 -> 70, 20 -> 24, 36 -> 59 |
+| burnt forest z 1960, riding / off, day | 4.6 / 10.3 | 14% / 18% | 102 -> 102, 100 -> 108 |
+| burnt forest, sunset | 6.4 / 5.2 | 19% / 13% | 90 -> 91, 77 -> 79 |
+
+(Two runs of one build differ by 0.1 to 3.6.) Side by side: from the riding camera the trail ahead is
+open where it was a tunnel of low pine boughs (z 120: a big pine's limbs crossed the whole view; now
+one bough reaches in from the side, over the edge, not across); the verge is still trees and bushes to
+the tread's edge, and the trail reads at a glance in every shot, day and sunset, Low included. Off the
+trail the crowded stands are visibly thinner: trunks stand further apart, with more sky and, at sunset,
+long sun shafts; that is the owner's ask, but it is an airier forest than before. Standing right in a
+thick stand (z 3000, within the 6 m guard) it is still all boughs. The burnt forest keeps its charred
+trunks (the small difference is the living trees beside it). `?crowd=0.55` is a gentler middle if the
+owner finds it too open.
+
+### Pop-in
+
+`tools/popmeter.cjs`, High, z 663 to 734, 12 s, changed pixels per metre ridden:
+
+| run | `?crowd=0&overhang=0` | default |
+| --- | --- | --- |
+| High, day | 822 | 138 |
+| High, sunset | 2112 | 1520 |
+
+Both builds are dominated by a few single forest events at z 698 to 731 (a tree crossing the LOD band
+or a caster near the camera: 21,788 px in the old day run, 45,685 and 51,224 px in the sunset runs),
+counted in the forest and forest-shadow stages alike; this meter's spread between runs is that large
+(see the first pass's "Pop-in"). No new kind of pop, and no stage but the forest's moved: the thinning
+changes which trees exist, not how they come and go. Both builds measure far higher than the first
+pass's numbers (sunset 65 then): a different tip (the golden-hour casters came since); not looked into
+here.
 
 ## Knobs to turn back
 
@@ -494,6 +645,8 @@ iPad (1.51 instead of 2) could not be judged here: it is High's sharpness, which
 - `forest.js` `THIN_CURVES` and `THIN_DEFAULT` (`?thin=0` every tree, `?thin=1` this pass's curve,
   `?thin=2` the second pass's, the default; see "Second pass" below).
 - `quality.js` `TOUCH` (Ultra on a touch screen; `?touch=0` / `?touch=1` to force it).
+- `forest.js` `CROWD` (`k`, `ku`, `guard`; `?crowd=0`, `?crowd=0.55`) and `OVERHANG` (`h`, `spread`,
+  `edge`, `stretch`, `share`; `?overhang=0`, `?ohtune=h,spread,edge`): the third pass.
 - `groundcover.js` `GEN_MS`, `NEAR_GEN`; the rock casters' reach is `shadowReach` in `GroundCover.update`.
 - Half the grass: `grassKeep` in `quality.js` (1 = the old amount; `?grass=1`), `GRASS_THIN`, `GRASS_GROW`,
   `GRASS_GROW_H` in `groundcover.js` (`?grassthin=`, `?grassgrow=`).
@@ -503,4 +656,5 @@ iPad (1.51 instead of 2) could not be judged here: it is High's sharpness, which
 Frame rate, frame time and heat on the owner's phone; how the bloom, the single shadow tap on foliage
 and the thinner far forest look in motion on a real screen; the adapt ladder's behaviour after the
 change (it should step down less often). Software GL renders the same pictures but its timing says
-nothing about a phone's GPU.
+nothing about a phone's GPU. Third pass: what the fewer triangles buy on the iPad or phone; how the
+airier forest and the open trail read in motion (only fixed cameras were looked at).

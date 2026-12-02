@@ -58,6 +58,10 @@ const quality = pickQuality(params, { touch: navigator.maxTouchPoints > 0 }); //
 quality.vergeBias = params.get('speedfx') === '0' || globalThis.__TF_SPEEDFX === 0 ? 0 : 0.45;
 // The forest thinned away from the trail (forest.js THIN_CURVES; docs/features/graphics-pass.md). ?thin=0 turns it off, ?thin=1 the first pass's curve, for comparing.
 quality.thin = params.has('thin') ? +params.get('thin') : undefined;
+// Crowded trees thinned and fewer branches over the trail (forest.js CROWD, OVERHANG): ?crowd=0 / ?overhang=0 turn each off (?crowd=0.55 another spacing; the default is 0.7).
+quality.crowd = params.has('crowd') ? +params.get('crowd') : undefined;
+quality.overhang = params.has('overhang') ? +params.get('overhang') : undefined;
+if (/^[\d.]+,[\d.]+,[\d.]+$/.test(params.get('ohtune') || '')) quality.overhangTune = Object.fromEntries(['h', 'spread', 'edge'].map((k, i) => [k, +params.get('ohtune').split(',')[i]])); // (?ohtune=4.5,0.8,0: OVERHANG's h, spread, edge)
 // Half the grass objects away from the trail (groundcover.js GRASS_THIN, the preset's grassKeep). ?grass=1 the old amount, ?grass=0.6 another share.
 if (params.has('grass') && +params.get('grass') > 0) quality.grassKeep = Math.min(1, +params.get('grass'));
 if (/^[\d.]+,[\d.]+$/.test(params.get('grassthin') || '')) quality.grassThin = params.get('grassthin').split(',').map(Number); // (?grassthin=2.2,7: the ramp, m from the dirt)
