@@ -220,6 +220,7 @@ export const STYLES = {
       sunset: { ...c.time.sunset, rim: 1.5 },
     },
     cloud: [0.6, 0.64],
+    bark: { ...c.bark, flare: 0 }, // (the new trunks carry their own flare in the model: src/toon/trees.js)
     vignette: 0.16,
     // the ground is painted, not photographed (terrain.js): clean colours, soft blotches, an orange ribbon of trail
     ground: { ...c.ground, paint: true, flat: 1, needles: [0.19, 0.2, 0.06], leaves: [0.3, 0.27, 0.07], grass: [0.085, 0.27, 0.035], trail: [0.62, 0.24, 0.08] },

@@ -37,7 +37,7 @@ const LOOK = {
   pineA: { crown: 'tiers', leaf: 'pine', from: 0.4, tiers: 6, wide: 0.4 },
   pineB: { crown: 'tiers', leaf: 'pineB', from: 0.36, tiers: 5, wide: 0.42 },
   pineC: { crown: 'tiers', leaf: 'pine', from: 0.3, tiers: 5, wide: 0.5 },
-  pineD: { crown: 'tiers', leaf: 'pineB', from: 0.16, tiers: 4, wide: 0.6 },
+  pineD: { crown: 'tiers', leaf: 'pineB', from: 0.24, tiers: 4, wide: 0.55 },
   oakA: { crown: 'blobs', leaf: 'oak', blobs: 9, at: 0.68, wide: 0.6, squash: 0.8 },
   oakB: { crown: 'blobs', leaf: 'oak', blobs: 8, at: 0.68, wide: 0.6, squash: 0.82 },
   ashA: { crown: 'blobs', leaf: 'ash', blobs: 8, at: 0.7, wide: 0.52, squash: 0.95 },
@@ -62,11 +62,12 @@ function trunk(p, top, r0, seg, rings, rng) {
     const f = k / rings;
     const y = -0.3 + (top + 0.3) * f ** 1.6; // (rings crowd the flare; it starts under the soil)
     const yy = Math.max(0, y);
-    prof.push([r0 * (0.5 + 0.6 * (1 - yy / top)) * (1 + 1.1 * Math.exp(-yy / (0.035 * p.height + 0.22))), y]);
+    // (the flare stays inside the room the forest leaves a trunk beside the tread: at most 2.4 trunk radii with a toe, forest.js clears 0.55 m + 1.6)
+    prof.push([r0 * (0.5 + 0.6 * (1 - yy / top)) * (1 + 0.7 * Math.exp(-yy / (0.02 * p.height + 0.15))), y]);
   }
   prof.push([0, top + r0 * 0.3]);
   const g = lathe(prof, seg, {
-    wave: (th, k) => 1 + 0.2 * Math.exp(-Math.max(0, prof[k][1]) / (0.03 * p.height + 0.2)) * Math.cos(th * toes + ph),
+    wave: (th, k) => 1 + 0.15 * Math.exp(-Math.max(0, prof[k][1]) / (0.02 * p.height + 0.15)) * Math.cos(th * toes + ph),
     bend: (y) => [Math.sin((Math.max(0, y) / top) * Math.PI) * lean, 0],
   });
   return paint(g, (x, y, z) => {

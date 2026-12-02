@@ -27,14 +27,14 @@ const col = (hex) => {
  */
 export const CAST = {
   rootbeer: { skin: '#e2a27a', hair: '#b9b9b6', eye: '#5b8fd0', head: 'skate', helmet: '#232328', stickers: true, shades: true, beard: '#d9d9d6', top: ['#26262c', null, 'short'], mark: '#9a9ca2', fore: '#1d1d22', strap: '#d42a2a', legs: ['#b4b7bc', 'shorts'], pads: '#1c1c20', socks: '#f2f2ee', shoes: ['#24345e', '#f2f2ee'], plate: '51' },
-  howlau: { skin: '#d79c68', hair: '#17171a', eye: '#4a3020', head: 'skate', helmet: '#2f343c', top: ['#5d7d98', null, 'long'], collar: true, mark: '#e8c23a', legs: ['#1f2a48', 'shorts'], pads: '#1c1c20', socks: '#1c1c20', shoes: ['#e9e9e4', '#c9c9c4'], plate: '59' },
-  michelle: { skin: '#8f5a3a', hair: '#2a1712', eye: '#3a2416', head: 'puffs', top: ['#e0457e', '#ffd0e0', 'short'], legs: ['#2e3760', 'long'], shoes: ['#f2f2ee', '#e0457e'], lashes: true },
-  trooper: { skin: '#c88e66', hair: '#3a2a1c', eye: '#3c5a2c', head: 'army', helmet: '#4c7a3f', top: ['#55863f', '#3e6a34', 'long'], legs: ['#40603a', 'long'], pads: '#2c3a28', shoes: ['#3a2c22', '#2a201a'] },
-  gent: { skin: '#f0c09a', hair: '#5a3a22', eye: '#4a6a8a', head: 'bowler', helmet: '#2c2622', tash: '#5a3a22', top: ['#8a5626', '#6e4420', 'long'], bow: '#d42a2a', legs: ['#4c4238', 'long'], shoes: ['#5a3620', '#3a2416'] },
+  howlau: { skin: '#d79c68', hair: '#17171a', eye: '#4a3020', head: 'skate', helmet: '#5d636b', top: ['#7b838c', null, 'long'], collar: true, mark: '#e8c23a', legs: ['#1f2a48', 'shorts'], pads: '#1c1c20', socks: '#1c1c20', shoes: ['#e9e9e4', '#c9c9c4'], plate: '59' },
+  michelle: { skin: '#8f5a3a', hair: '#2a1712', eye: '#3a2416', head: 'puffs', top: ['#e2572e', '#2a2230', 'short'], legs: ['#f2c81e', 'long'], shoes: ['#f2f2ee', '#e2572e'], lashes: true },
+  trooper: { skin: '#cdb48c', hair: '#cdb48c', eye: '#ffb14a', head: 'robot', helmet: '#cdb48c', glow: '#ffb14a', top: ['#cdb48c', '#4a4336', 'long'], legs: ['#b9a078', 'long'], joints: '#4a4336', pads: '#4a4336', shoes: ['#4a4336', '#cdb48c'] }, // (a sand-coloured armoured suit)
+  gent: { skin: '#f0c09a', hair: '#5a3a22', eye: '#4a6a8a', head: 'bowler', helmet: '#2c2622', tash: '#5a3a22', top: ['#d8a08a', null, 'long'], bow: '#8a2f2a', legs: ['#c99480', 'long'], shoes: ['#5a3620', '#3a2416'] },
   bolt: { skin: '#eef1f4', hair: '#eef1f4', eye: '#35c8ff', head: 'robot', helmet: '#eef1f4', glow: '#35c8ff', top: ['#eef1f4', '#1e90ff', 'long'], legs: ['#e4e8ec', 'long'], joints: '#1e90ff', shoes: ['#eef1f4', '#1e90ff'] },
   ranger: { skin: '#e2a87c', hair: '#6a4426', eye: '#4a6a3a', head: 'campaign', helmet: '#b48f58', top: ['#c8302a', '#3a2020', 'long'], legs: ['#b9a070', 'long'], shoes: ['#6a4426', '#4a2e1a'], pack: ['#c89a2e', '#2f6fc8'] },
-  pixie: { skin: '#f4c6a4', hair: '#9b59ff', eye: '#35b89a', head: 'pixie', glasses: '#7ee8c4', phones: '#7ee8c4', top: ['#f4f4f0', null, 'short'], legs: ['#ff3f9a', 'long'], pads: '#f4f4f0', shoes: ['#f4f4f0', '#7ee8c4'], lashes: true },
-  mannequin: { skin: '#e6caa2', hair: '#e6caa2', eye: '#3a3a40', head: 'skate', helmet: '#ecebe4', top: ['#d2561e', '#f0b23a', 'long'], hood: true, legs: ['#353f58', 'long'], shoes: ['#2a2a2e', '#e9e6dc'], pack: ['#2a2e34', null] },
+  pixie: { skin: '#8f5a3a', hair: '#9b59ff', eye: '#35b89a', head: 'pixie', glasses: '#7ee8c4', phones: '#7ee8c4', top: ['#f4f4f0', null, 'short'], legs: ['#ff3f9a', 'long'], pads: '#f4f4f0', shoes: ['#f4f4f0', '#7ee8c4'], lashes: true },
+  mannequin: { skin: '#e6caa2', hair: '#e6caa2', eye: '#3a3a40', head: 'skate', helmet: '#ecebe4', top: ['#d2561e', null, 'long'], hood: true, legs: ['#353f58', 'long'], shoes: ['#2a2a2e', '#e9e6dc'], pack: ['#2a2e34', null] },
 };
 
 /** A limb of unit length along +y (the instance stretches it): radius r0 at the root, r1 at the end. */
@@ -94,10 +94,10 @@ function headGeometry(C) {
       const ex = s * 0.085;
       const ey = cy + 0.025;
       const ez = 0.205;
-      parts.push(paint(blob({ r: [0.054, 0.06, 0.03], at: [ex, ey, ez], detail: 2 }), () => [0.95, 0.95, 0.93]));
-      parts.push(paint(blob({ r: [0.03, 0.034, 0.012], at: [ex - s * 0.006, ey - 0.004, ez + 0.022], detail: 1 }), () => mulRgb(rgb(C.eye), 1.3)));
-      parts.push(paint(blob({ r: [0.014, 0.017, 0.008], at: [ex - s * 0.006, ey - 0.004, ez + 0.03], detail: 0 }), () => [0.01, 0.01, 0.012]));
-      parts.push(paint(blob({ r: 0.008, at: [ex - s * 0.006 + 0.012, ey + 0.012, ez + 0.036], detail: 0 }), () => [1.6, 1.6, 1.6]));
+      parts.push(paint(blob({ r: [0.054, 0.06, 0.03], at: [ex, ey, ez], detail: 2 }), () => [0.8, 0.8, 0.78]));
+      parts.push(paint(blob({ r: [0.03, 0.034, 0.012], at: [ex - s * 0.006, ey - 0.004, ez + 0.027], detail: 1 }), () => mulRgb(rgb(C.eye), 1.3)));
+      parts.push(paint(blob({ r: [0.014, 0.017, 0.008], at: [ex - s * 0.006, ey - 0.004, ez + 0.036], detail: 0 }), () => [0.01, 0.01, 0.012]));
+      parts.push(paint(blob({ r: 0.008, at: [ex - s * 0.006 + 0.012, ey + 0.012, ez + 0.042], detail: 0 }), () => [1.6, 1.6, 1.6]));
       // a brow (and lashes: a darker, longer one hugging the eye)
       const bc = C.beard ? col(C.beard) : mulRgb(hair, C.head === 'pixie' ? 0.6 : 0.8);
       parts.push(paint(tube([[ex - 0.04, ey + 0.068, ez + 0.012, 0.009], [ex, ey + 0.082, ez + 0.022, 0.011], [ex + 0.04, ey + 0.07, ez + 0.012, 0.008]], 5), () => bc));
@@ -135,7 +135,7 @@ function headGeometry(C) {
         const u = Math.atan2(z, x) * 2.2;
         const w = y * 28;
         const cell = Math.floor(u) * 7 + Math.floor(w) * 3;
-        if (Math.hypot((u % 1 + 1) % 1 - 0.5, (w % 1 + 1) % 1 - 0.5) < 0.3 && ((cell % 3) + 3) % 3 !== 1) return stick[((cell % 6) + 6) % 6];
+        if (Math.hypot((u % 1 + 1) % 1 - 0.5, (w % 1 + 1) % 1 - 0.5) < 0.24 && ((cell % 3) + 3) % 3 === 0) return stick[((cell % 6) + 6) % 6]; // (a black helmet with stickers on it, not a coloured one)
       }
       return mulRgb(hc, 0.85 + 0.6 * Math.max(0, y - cy) / R);
     }, C.head === 'army' ? 0.1 : 0.16, C.head === 'army' ? 0.92 : 1));
@@ -287,7 +287,7 @@ export class ToonSkin {
     const stripe = C.top[1] ? col(C.top[1]) : null;
     const legs = col(C.legs[0]);
     const pads = C.pads ? col(C.pads) : null;
-    const joints = C.joints ? mulRgb(rgb(C.joints), 1.3) : null;
+    const joints = C.joints ? (C.glow === C.joints || name === 'bolt' ? mulRgb(rgb(C.joints), 1.3) : col(C.joints)) : null;
     const shorts = C.legs[1] === 'shorts';
     const short = C.top[2] === 'short';
     const sleeve = (y) => (stripe && Math.floor(y * 4.17 + 0.92) % 2 === 1 ? stripe : top); // (bands change at the limb's cuts)
@@ -309,7 +309,8 @@ export class ToonSkin {
       // the race plate on the LEFT thigh's front, bent round it (in the limb's unit space: it stretches with the thigh)
       const g = new THREE.PlaneGeometry(0.13, 0.3, 4, 1);
       const p = g.attributes.position;
-      for (let i = 0; i < p.count; i++) p.setXYZ(i, p.getX(i), 0.42 + p.getY(i), 0.112 - p.getX(i) * p.getX(i) * 4.2);
+      // (the thigh's +y runs hip to knee: the quad is turned half round so the number reads the right way up)
+      for (let i = 0; i < p.count; i++) p.setXYZ(i, -p.getX(i), 0.42 - p.getY(i), 0.125 - p.getX(i) * p.getX(i) * 4.2);
       g.computeVertexNormals();
       const plate = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map: plateTexture(C.plate) }));
       plate.frustumCulled = false;

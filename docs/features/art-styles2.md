@@ -22,7 +22,7 @@ rock, log, flower and sign stands, the controls, the sound. The style is a look 
 | URL | Look |
 | --- | --- |
 | (nothing), `?style=pixar`, anything else | **Pixar** (this branch's default): every object rebuilt |
-| `?style=cartoon` | the first experiment's recolour (scans and grown trees, cartoon light): unchanged from its branch |
+| `?style=cartoon` | the first experiment's recolour (scans and grown trees, cartoon light), merged from its branch |
 | `?style=default` | **Classic**: the look the game had |
 
 `pickStyle(params)` in `src/timeofday.js` (pure; `tests/timeofday.test.mjs`, `tests/toon.test.mjs`). A URL
@@ -97,14 +97,14 @@ the same hash of every forest cell's `solids` and instance matrices and of every
 | Rider | Look |
 | --- | --- |
 | Rootbeer | black skate helmet covered in stickers, sunglasses pushed up on it, a grey-white beard, black T-shirt with a grey mark, black forearm guards with a red wrist strap, light grey shorts, black knee pads, white socks, navy shoes, **race plate 51 on the left thigh** |
-| HowLau | dark helmet, black hair, blue-grey pullover with a stand collar and a gold crest, navy shorts, black pads, pale shoes, **race plate 59 on the left thigh** |
-| Michelle | two big hair puffs with pink ties, lashes, a pink striped top, navy trousers |
-| Trooper | a green army helmet with a brim, green striped jacket, olive trousers, boots (rides goofy) |
-| Gent | a bowler hat with a band, a moustache, a striped brown coat, a red bow tie |
+| HowLau | grey helmet, black hair, grey pullover with a stand collar and a gold crest, navy shorts, black pads, pale shoes, **race plate 59 on the left thigh** |
+| Michelle | two big hair puffs with pink ties, lashes, an orange-red striped top, yellow trousers |
+| Trooper | a sand-coloured armoured suit: a round helmet with an amber visor, dark joints and bands (rides goofy) |
+| Gent | a bowler hat with a band, a moustache, a dusty pink coat and trousers, a dark red bow tie |
 | Bolt | a white robot: a glowing blue visor, blue joints and stripes |
 | Ranger | a campaign hat with a pinched crown, red and black check flannel (as stripes), khaki trousers, an ochre pack with a blue bedroll (rides goofy) |
-| Pixie | a spiky violet pixie cut (her own, not Michelle's puffs), mint glasses and headphones, a white top, hot pink trousers, white knee pads |
-| Mannequin | a wooden doll in a white helmet, an orange striped hoodie with a hood, a pack |
+| Pixie | brown skin like Michelle (she is her clone), a spiky violet pixie cut (her own, not Michelle's puffs), mint glasses and headphones, a white top, hot pink trousers, white knee pads |
+| Mannequin | a wooden doll in a white helmet, an orange hoodie with a hood, navy trousers, a pack |
 
 A plate is a small canvas texture on a bent quad that stretches with the thigh; everything else is vertex
 colour on one material. Limbs are turned so a knee's pad faces the way the knee bends.
@@ -132,9 +132,69 @@ Must not break: a look only; a prop's `SIZES`, variant counts and a tree's four 
 Details: `docs/features/art-styles2.md`.
 ```
 
-## Cost
+## Measured (`tools/gpucost.cjs`, 844 x 390, software GL)
 
-See "Measured" at the end of this file (filled from `tools/gpucost.cjs`).
+Classic (`?style=default`) -> Pixar. Draw calls and triangles are the colour pass + the shadow pass; `frags`
+is fragments written per screen pixel; `ms` is SwiftShader's time for the scene render (a CPU rasteriser: a
+rough relative measure of work, noisy, nothing like a phone's frame time). Autopilot, Rootbeer and two friends.
+
+| View (High) | draw calls | triangles (M) | frags x screen | ms scene |
+| --- | --- | --- | --- | --- |
+| forest z 120, day | 175 + 78 -> 153 + 51 | 1.317 + 0.452 -> 0.388 + 0.074 | 1.61 -> 1.34 | 2014 -> 214 |
+| meadow z 496, day | 149 + 62 -> 124 + 35 | 0.788 + 0.200 -> 0.462 + 0.054 | 1.44 -> 1.24 | 628 -> 203 |
+| lookout z 1040, day | 156 + 57 -> 127 + 30 | 0.777 + 0.172 -> 0.481 + 0.049 | 1.45 -> 1.25 | 476 -> 150 |
+| stream z 1558, day | 156 + 57 -> 131 + 30 | 0.714 + 0.200 -> 0.454 + 0.045 | 1.58 -> 1.40 | 609 -> 165 |
+| forest z 120, sunset | 175 + 78 -> 154 + 51 | 1.318 + 0.586 -> 0.388 + 0.092 | 1.61 -> 1.33 | 1846 -> 190 |
+| meadow z 496, sunset | 150 + 78 -> 125 + 51 | 0.788 + 0.345 -> 0.462 + 0.073 | 1.44 -> 1.24 | 1097 -> 181 |
+| lookout z 1040, sunset | 155 + 61 -> 128 + 34 | 0.756 + 0.222 -> 0.481 + 0.056 | 1.46 -> 1.25 | 486 -> 149 |
+| stream z 1558, sunset | 157 + 61 -> 132 + 34 | 0.713 + 0.265 -> 0.454 + 0.055 | 1.58 -> 1.40 | 674 -> 164 |
+
+| View (Low, day) | draw calls | triangles (M) | frags x screen | ms scene |
+| --- | --- | --- | --- | --- |
+| forest z 120 | 176 + 77 -> 153 + 50 | 0.649 + 0.233 -> 0.261 + 0.047 | 1.65 -> 1.31 | 756 -> 160 |
+| meadow z 496 | 146 + 60 -> 122 + 34 | 0.442 + 0.133 -> 0.264 + 0.044 | 1.19 -> 1.12 | 459 -> 134 |
+| lookout z 1040 | 152 + 55 -> 123 + 28 | 0.453 + 0.134 -> 0.285 + 0.042 | 1.21 -> 1.12 | 347 -> 132 |
+| stream z 1558 | 147 + 55 -> 122 + 28 | 0.415 + 0.147 -> 0.260 + 0.038 | 1.49 -> 1.36 | 378 -> 116 |
+
+Read honestly:
+
+- **Triangles**: 36% to 71% fewer in the colour pass, 73% to 84% fewer in the shadow pass. The grown trees
+  were 13k to 22k triangles each near the camera and a new one is a few hundred to three thousand; the
+  scans were 260 to 2,600 and a new prop is 20 to 330. Grass and flowers went the other way (a tuft is 21
+  triangles where a card was 6, a flower clump 82 where it was 4): the meadow still ends 41% down.
+- **Draw calls**: about 25 fewer in each pass. Each rider is one skinned mesh (13 rigid bones) plus a race
+  plate where it has one; a downloaded character was several meshes. A first version with a mesh per body
+  part was 41 calls UP in the colour pass and 36 up in the shadow pass: that is what the bones are for.
+- **Fragments written**: 7% to 17% fewer. Nothing is alpha-tested any more (no leaf cards, no grass cards),
+  so nothing is shaded and thrown away either; the tool does not count discarded fragments, so the real
+  saving on the old look's cards is larger than these numbers.
+- **Per fragment**: the ground reads no photos (eight texture reads fewer, no parallax), trees, props and
+  riders read none at all; everything but the ground and the timber is plain Lambert.
+- **Downloads not made**: the ground photos, the scanned props, the Valley card atlas, the timber photos
+  and the rider `.glb` files. The tree photos are still fetched by ez-tree (see "Why nothing moves").
+- **Not measured**: pop-in (`tools/popmeter.cjs`). The LOD distances, cross-fades and the caster rule are
+  the game's own, but a solid crown swapping to its impostor may show more or less than leaf cards did.
+  Frame rate on any real GPU: there is none here.
+
+## Checked (final code)
+
+- **Colliders and placement**: on the built page, `?style=default` and `?style=pixar` give the same tree
+  count and the same hash of every forest cell's trunk `solids` and instance matrices and of every ground
+  cover cell's `solids`, in 27 forest cells and 105 cover cells round each of z 120, 2600, 3700 and 9000.
+- **The classic look**: with `?style=default`, the source of every compiled shader (vertex and fragment,
+  hashed one by one) and `renderer.info`'s triangles and draw calls are the same as a checkout of the commit
+  this branch started from (2aa7831), at forest z 120 day High, stream z 1558 sunset High, cabin z 2562 Low
+  and meadow z 496 Ultra. (At Ultra two sources differ between two runs of the SAME old build as well, so
+  that view was compared run against run until a pair matched.)
+- **Tests**: `node tools/testsum.mjs`: 580 pass, 1 fails: `tests/docs.test.mjs` "every src module is in the
+  Layout tree" (the four `src/toon/` modules; see "Layout" above: CLAUDE.md was not to be edited here).
+- **`?style=cartoon`** still draws (one forest screenshot looked at); its code paths were not edited, but it
+  was not compared shader by shader with its own branch.
+- **A production build** (`vite build`) bundles.
+- Looked at, phone size and 1280 x 720, day and sunset: the start, forest, meadow, lookout, stream and ford,
+  great lake, cabin, both kinds of bridge, a brush run, a burn, berms, a landmark, a skills feature, a fall
+  (the ragdoll drives the new body), all nine riders, a deer, a bear, a squirrel, a hiker, a biker, a
+  onewheeler, the title screen, the Workshop.
 
 ## Shortfalls (honest)
 

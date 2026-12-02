@@ -85,7 +85,7 @@ export class Kit {
     const push = (v, q, down) => {
       this.pos.push(v.x, v.y, v.z);
       c.set(q.color);
-      if (this.big) c.offsetHSL(0, 0.12, 0.02);
+      if (this.big && Math.max(c.r, c.g, c.b) - Math.min(c.r, c.g, c.b) > 0.03) c.offsetHSL(0, 0.12, 0.02); // (greys and blacks stay grey)
       if (belly && down > 0) c.lerp(belly, sat((down - (opts.bellyFrom ?? 0.4)) / 0.4));
       this.col.push(c.r, c.g, c.b);
       const b = q.bone;
