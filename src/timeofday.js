@@ -222,13 +222,14 @@ export const STORYBOOK = {
   leafSteps: 3,
   mottle: [0.3, 0.12],
   cloud: 0.0, // the sky's noise clouds are off: the storybook paints its own puffs (env.js)
+  skyRise: 0.24,
   pool: [0.0034, 2.0, 0.62], // a firmer pooled line round every shape
   smear: 0.35,
   steps: [6, 0.5],
   saturation: 1.22,
   time: {
-    day: { ...WATERCOLOR.time.day, zenith: [0.1, 0.33, 0.78], fog: [0.74, 0.82, 0.86], ranges: [0.1, 0.2, 0.46] },
-    sunset: { ...WATERCOLOR.time.sunset },
+    day: { ...WATERCOLOR.time.day, zenith: [0.07, 0.34, 0.86], fog: [0.72, 0.84, 0.9], ranges: [0.1, 0.22, 0.5], clouds: [[0.6, 0.64, 0.88], [1.32, 1.3, 1.2]] },
+    sunset: { ...WATERCOLOR.time.sunset, clouds: [[0.3, 0.16, 0.34], [1.25, 0.6, 0.3]] },
   },
 };
 

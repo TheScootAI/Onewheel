@@ -38,7 +38,7 @@ const DEFS = [
 /** A mass of leaves: a lumpy ball shaded dark underneath and light on top (grey: the forest tints each tree). */
 function puff(x, y, z, rx, ry, rz, detail, seed, flatBottom = -2) {
   const rng = makeRng(seed);
-  const g = blob(rx, ry, rz, detail, seed, { lobes: 8, lump: 0.3, rough: 0.07, flatBottom });
+  const g = blob(rx, ry, rz, detail, seed, { lobes: 16, lump: 0.36, rough: 0.09, flatBottom });
   const k = 0.9 + rng() * 0.22;
   const warm = 0.94 + rng() * 0.14;
   tint(g, (px, py, pz, nx, ny) => {
@@ -126,7 +126,7 @@ function grow(def, lod) {
   const bark = [];
   const leaves = [];
   const sides = lod === 0 ? 7 : 5;
-  const det = lod === 0 ? 2 : lod === 1 ? 1 : 0;
+  const det = lod === 0 ? 3 : lod === 1 ? 2 : 1;
   let radius = 0;
   if (M.kind === 'conifer') {
     const n = def.tiers[lod === 0 ? 0 : 1] - (lod === 2 ? 1 : 0);
@@ -150,7 +150,7 @@ function grow(def, lod) {
       const d = i === 0 ? 0 : Rc * (0.42 + 0.2 * rng());
       const r = (i === 0 ? 0.74 : 0.5 + 0.14 * rng()) * Rc;
       const ry = Math.min(H * 0.56, r * 0.95) * (i === 0 ? 1 : 0.8);
-      leaves.push(puff(Math.cos(a) * d, ry * 0.86 + (i === 0 ? H - ry * 1.9 : 0), Math.sin(a) * d, r, ry, r, Math.max(det, lod === 0 ? 2 : 1) - (lod === 2 ? 1 : 0), def.seed * 17 + i, -0.8));
+      leaves.push(puff(Math.cos(a) * d, ry * 0.86 + (i === 0 ? H - ry * 1.9 : 0), Math.sin(a) * d, r, ry, r, det, def.seed * 17 + i, -0.8));
       radius = Math.max(radius, d + r * 1.2);
     }
   } else if (M.kind === 'aspen') {
@@ -197,16 +197,26 @@ function grow(def, lod) {
 }
 
 // --- materials: the forest's own vertex work (world/trees.js patchTree: sway, push, the fade between levels) and the paint
-function leafMaterial(uniforms) {
+function leafMaterial(uniforms, rows) {
   const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
   mat.onBeforeCompile = (shader) => {
     patchTree(shader, uniforms, true, true);
     patchLeafLighting(shader);
-    shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>\n  { float owH = owHash( gl_FragCoord.xy ); if ( owH > vOwFade * 1.02 || owH < vOwFadeIn ) discard; }`);
-    paintPatch(shader, { edge: 0.34, dab: 0.2, dabScale: 0.9 });
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <color_fragment>',
+      /* glsl */ `#include <color_fragment>
+  { float owH = owHash( gl_FragCoord.xy ); if ( owH > vOwFade * 1.02 || owH < vOwFadeIn ) discard; }
+  { // leaves in rows: scalloped bands, each lit along its top and dark where it tucks under the one above
+    vec2 owS = vec2( vWPos.x + vWPos.z * 0.62, vWPos.y - vOwBaseY ) * ${rows.toFixed(2)};
+    float owRow = owS.y + 0.2 * cos( owS.x * 6.2832 + floor( owS.y ) * 2.4 ) + 0.1 * owNoise( owS * 1.7 );
+    float owF = fract( owRow );
+    diffuseColor.rgb *= mix( 0.7, 1.06, smoothstep( 0.08, 0.26, owF ) ) * mix( 1.0, 1.1, smoothstep( 0.7, 0.9, owF ) );
+  }`,
+    );
+    paintPatch(shader, { edge: 0.34, dab: 0.16, dabScale: 0.9 });
   };
   mat.defines = { OW_FOLIAGE_SHADOW: '', OW_NO_MOTTLE: '' };
-  mat.customProgramCacheKey = () => 'sb-leaf';
+  mat.customProgramCacheKey = () => 'sb-leaf-' + rows;
   return mat;
 }
 
@@ -243,6 +253,7 @@ function depthMaterial(uniforms, leaf) {
 function prototype(def) {
   const M = TREE_METRICS[def.name];
   const g = [grow(def, 0), grow(def, 1), grow(def, 2)];
+  const rows = M.kind === 'bush' ? 3.2 : M.kind === 'conifer' ? 1.1 : M.height > 16 ? 0.8 : 1.3; // rows of leaves a metre
   const uniforms = {
     uTime: shared.uTime,
     uWind: shared.uWind,
@@ -273,9 +284,9 @@ function prototype(def) {
     shadowBark: g[2].bark,
     shadowLeaves: g[2].leaves,
     barkMat: barkMaterial(uniforms),
-    leafMat: leafMaterial(uniforms),
+    leafMat: leafMaterial(uniforms, rows),
     barkMat0: barkMaterial(uniforms0),
-    leafMat0: leafMaterial(uniforms0),
+    leafMat0: leafMaterial(uniforms0, rows),
     barkDepth: depthMaterial(uniforms, false),
     leafDepth: depthMaterial(uniforms, true),
     leafTint: new THREE.Color(def.leaf[0], def.leaf[1], def.leaf[2]),

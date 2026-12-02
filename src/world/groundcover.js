@@ -505,7 +505,7 @@ export class GroundCover {
     const range = { value: quality.coverRange };
     if (OBJECTS) {
       // the storybook (src/storybook/props.js): grass as tufts of strokes, flowers as dabs on stems, roots painted; same layers, same instances
-      this._addLayer('grass', new Layer(tuftGeometry(9, 7), plantMaterial(range, { sway: 1, key: 'g' }), Math.round(26000 * d)), range.value);
+      this._addLayer('grass', new Layer(tuftGeometry(11, 7), plantMaterial(range, { sway: 1, key: 'g' }), Math.round(26000 * d)), range.value);
       this.tiles = { value: [] };
       this.meadow = null;
       this._addLayer('flowers', new Layer(flowerGeometry(), plantMaterial(range, { sway: 0.8, key: 'f' }), Math.round(5000 * d), { tiles: true }), range.value);

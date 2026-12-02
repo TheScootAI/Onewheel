@@ -90,7 +90,7 @@ function blade(bx, bz, ang, h, w, lean, shade = 1, bent = false) {
   const sx = -dz * w * 0.5, sz = dx * w * 0.5; // across it
   const at = (t, k) => [bx + dx * lean * t * t + sx * k * (1 - t * 0.75), h * t * (1 - 0.12 * t), bz + dz * lean * t * t + sz * k * (1 - t * 0.75)];
   const tip = [bx + dx * lean, h * 0.9, bz + dz * lean];
-  const c0 = mulc([0.42, 0.62, 0.5], shade), c1 = mulc([0.8, 1.0, 0.72], shade), c2 = mulc([1.12, 1.22, 0.8], shade);
+  const c0 = mulc([0.3, 0.52, 0.46], shade), c1 = mulc([0.55, 0.82, 0.55], shade), c2 = mulc([0.8, 1.02, 0.6], shade); // (the placement's tint is a yellow green: these lean it back to green)
   // (its normal leans a little the way it does, mostly up: it takes the light as the ground does)
   const up = () => [dx * 0.25, 0.94, dz * 0.25];
   if (!bent) return strip([[at(0, -1), at(0, 1)], [tip, tip]], [c0, c2], up); // (a straight stroke: one triangle and a sliver)
@@ -98,13 +98,13 @@ function blade(bx, bz, ang, h, w, lean, shade = 1, bent = false) {
 }
 
 /** A tuft: `n` strokes fanning from a patch 1 m wide and 1 m tall (the grass card's box; the placement scales it). */
-export function tuftGeometry(n = 9, seed = 1, spread = 0.42, width = 0.075) {
+export function tuftGeometry(n = 11, seed = 1, spread = 0.45, width = 0.06) {
   const rng = makeRng(seed);
   const parts = [];
   for (let i = 0; i < n; i++) {
     const a = (i / n) * 6.283 + rng() * 1.2;
     const d = spread * (0.25 + 0.75 * rng());
-    parts.push(blade(Math.cos(a) * d * 0.7, Math.sin(a) * d * 0.7, a + (rng() - 0.5), 0.45 + 0.55 * rng(), width * (0.7 + 0.6 * rng()), 0.06 + 0.22 * rng(), 0.82 + 0.36 * rng(), i % 3 === 0));
+    parts.push(blade(Math.cos(a) * d * 0.7, Math.sin(a) * d * 0.7, a + (rng() - 0.5), 0.3 + 0.55 * rng(), width * (0.7 + 0.6 * rng()), 0.05 + 0.2 * rng(), 0.8 + 0.4 * rng(), i % 4 === 0));
   }
   return mergeUv(parts);
 }
@@ -201,13 +201,13 @@ function rockGeometry(size, seed, detail) {
   const rng = makeRng(seed);
   const g = blob(1, 0.8 + 0.3 * rng(), 0.9 + 0.3 * rng(), detail, seed, { lobes: 6, lump: 0.34, rough: 0.12, flatBottom: -0.55 });
   fit(g, size);
-  const mossy = rng() < 0.7 ? 0.45 + 0.4 * rng() : 2;
+  const mossy = rng() < 0.6 ? 0.72 + 0.2 * rng() : 2;
   const top = size[1];
   const a = mixc(INK.stone, INK.stoneWarm, rng() * 0.6);
   return tint(g, (x, y, z, nx, ny) => {
     const h = y / top;
     const n = vnoise(x * 2.1 + seed, y * 2.1, z * 2.1);
-    if (ny > mossy - n * 0.3 && h > 0.45) return mulc(mixc(INK.moss, INK.grass, n), 0.8 + 0.3 * n);
+    if (ny > mossy - n * 0.25 && h > 0.6) return mulc(mixc(INK.moss, INK.grass, n), 0.8 + 0.3 * n);
     return mulc(mixc(INK.stoneDark, a, Math.min(1, 0.25 + h * 0.6 + ny * 0.35)), 0.85 + 0.3 * n);
   });
 }

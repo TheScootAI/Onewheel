@@ -18,7 +18,8 @@ import { WHEEL_R, PAD_TOP, PAD_Z } from './dims.js';
 import { mergeStatic } from './merge.js';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GUARD_COLORS, GUARD_FALLBACK } from '../boardstyle.js';
-import { TIME } from '../timeofday.js';
+import { TIME, OBJECTS } from '../timeofday.js';
+import { storybookBoard } from '../storybook/figure.js';
 import { makeRng } from '../util.js';
 
 export { GUARD_COLORS };
@@ -706,6 +707,7 @@ export function setBoardColors(board, rail, bumper) {
  *   bench board only: the same outline, heights, materials and colour hooks, about seven times the triangles)
  */
 export function makeBoard(opts = {}) {
+  if (OBJECTS) return storybookBoard(opts); // (the storybook style: its own board, the same hooks; src/storybook/figure.js)
   const ledK = opts.led ?? TIME.led;
   const hero = opts.detail === 'hero';
   const board = new THREE.Group();

@@ -30,6 +30,8 @@
 import * as THREE from 'three';
 import { SIGN_FACE_Z, SIGN_POST, SIGN_POST_TOP, groundHeight, pumpSigns, signCollide, signFace, signPanel, signPanelCollide, trailBridgeSigns, trailheadSigns, trailHillSigns, trailLongSigns, trailSigns, trailSlowSigns, trailSteepSigns, tutorialSigns, trailFlowSigns } from './land.js';
 import { skillSigns } from './skillplan.js';
+import { OBJECTS } from '../timeofday.js';
+import { painted } from '../storybook/paint.js';
 
 const AHEAD = 170; // m of world z either side of the camera that signs are drawn in
 const REBUILD = 8; // m the camera travels between looks at the list
@@ -642,6 +644,7 @@ export class Signs {
     // The paint also glows a little by itself: a sign that goes dark under the canopy cannot be read.
     this.faceMaterial = new THREE.MeshLambertMaterial({ map, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.45 });
     this.postMaterial = new THREE.MeshLambertMaterial({ color: 0x5e4527 });
+    if (OBJECTS) painted(this.postMaterial, { edge: 0.4 }); // (the storybook style: the post is painted; the faces stay the brown and white the owner asked for)
     const instanced = (geometry, material, castShadow) => {
       const mesh = new THREE.InstancedMesh(geometry, material, CAPACITY);
       mesh.count = 0;

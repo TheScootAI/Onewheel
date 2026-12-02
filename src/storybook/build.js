@@ -14,8 +14,9 @@ import { makeRng } from '../util.js';
 import { INK, blob, tube, tint, merge, place, crate, mulc, mixc, paintMaterial, unitLog } from './paint.js';
 
 /** The timber every instanced plank, post and log wears (tinted per instance by its builder). */
-export function timberMaterial() {
-  return paintMaterial({ color: 0xc08a58, vertexColors: false, edge: 0.4, dab: 0.16, dabScale: 2.6, key: 'timber' });
+export function timberMaterial(vertexColors = false) {
+  // (a mid brown: the builders' tints were made to multiply the timber photograph, about a third as bright as this)
+  return paintMaterial({ color: 0xa87d58, vertexColors, edge: 0.4, dab: 0.16, dabScale: 2.6, key: 'timber' + vertexColors });
 }
 
 let cottageMat = null;

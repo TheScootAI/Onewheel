@@ -20,6 +20,9 @@ import { birdAt, boatAt, lakeCollide, lakePlan, DECK, DOCK_HEAD, DOCK_LENGTH, DO
 import { buildCabin } from './structures.js';
 import { makeWaterMaterial } from './water.js';
 import { makeRng } from '../util.js';
+import { OBJECTS } from '../timeofday.js';
+import { unitBox, unitLog, unitRound, painted } from '../storybook/paint.js';
+import { storybookCabin } from '../storybook/build.js';
 
 const BUILD = 520; // a lake is built when the camera is within this of its middle along the route ...
 const DROP = 600; // ... and dropped beyond this
@@ -119,9 +122,9 @@ function buildSand(p) {
 }
 
 // --- shapes ---------------------------------------------------------------------------
-const BOX = new THREE.BoxGeometry(1, 1, 1);
-const LOG = new THREE.CylinderGeometry(0.5, 0.5, 1, 9).rotateZ(Math.PI / 2); // a unit log lying along x
-const DISC = new THREE.CylinderGeometry(0.5, 0.5, 1, 9); // a unit disc, axis up: lily pads
+const BOX = OBJECTS ? unitBox(23) : new THREE.BoxGeometry(1, 1, 1); // (the storybook style: drawn by hand, src/storybook/paint.js)
+const LOG = OBJECTS ? unitLog(7, 9) : new THREE.CylinderGeometry(0.5, 0.5, 1, 9).rotateZ(Math.PI / 2); // a unit log lying along x
+const DISC = OBJECTS ? unitRound(8, 1, 13) : new THREE.CylinderGeometry(0.5, 0.5, 1, 9); // a unit disc, axis up: lily pads
 const SAIL = new THREE.BufferGeometry(); // a unit right triangle in the y-z plane: luff up y, foot along +z
 SAIL.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 0, 1, 0, 0, 0, 1], 3));
 SAIL.setAttribute('normal', new THREE.Float32BufferAttribute([1, 0, 0, 1, 0, 0, 1, 0, 0], 3));
@@ -293,9 +296,10 @@ export class GreatLakes {
     this.kind = 'cabin'; // crash cause reported by the physics for the things here that are solid
     this.timber = timber;
     this.water = makeWaterMaterial(true);
-    this.paint = new THREE.MeshLambertMaterial();
-    this.hull = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
-    this.sail = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide, color: new THREE.Color(1.5, 1.48, 1.4) });
+    const P = (m) => (OBJECTS ? painted(m, { edge: 0.3, dab: 0.12, dabScale: 2.0 }) : m);
+    this.paint = P(new THREE.MeshLambertMaterial());
+    this.hull = P(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
+    this.sail = P(new THREE.MeshLambertMaterial({ side: THREE.DoubleSide, color: new THREE.Color(1.5, 1.48, 1.4) }));
     this.sand = new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
     this.group = new THREE.Group();
     this.group.name = 'greatlakes';
@@ -471,7 +475,7 @@ export class GreatLakes {
     for (const k of ['paint', 'hulls', 'sails', 'birds']) meshes[k].boundingSphere = all.clone();
     for (const k of ['boxes', 'logs', 'discs']) meshes[k].computeBoundingSphere();
     // the cabin (structures.js builds it; its walls are in lakeCollide)
-    group.add(buildCabin(p.cabin, this.timber));
+    group.add(OBJECTS ? storybookCabin(p.cabin) : buildCabin(p.cabin, this.timber)); // (the storybook's cottage: src/storybook/build.js)
     const entry = { place: p, plan, group, sheet, sand, meshes, movers, birds, nStatic, last: -1 };
     this._animate(entry, this.time, 0, null);
     return entry;

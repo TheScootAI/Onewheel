@@ -121,6 +121,8 @@ async function boot() {
   let bootDone = false;
   const slowRiders = +(params.get('slowriders') || 0); // test hook: a pick's download after boot takes this many ms longer
   function riderFile(name, low = false) {
+    // (the storybook style, timeofday.js OBJECTS: a character is a painted doll built here, src/storybook/figure.js; there is no file)
+    if (OBJECTS) return { p: Promise.resolve(name), ctrl: null, low: false, done: true };
     let f = riderFiles.get(name);
     if (f) {
       if (!low) f.low = false; // a pick needs it now: never abort it
@@ -161,7 +163,7 @@ async function boot() {
     const key = body + ':' + name;
     if (!building.has(key)) {
       const p = riderFile(name)
-        .p.then(parseSkin)
+        .p.then(OBJECTS ? (id) => import('./storybook/figure.js').then((m) => new m.Doll(id)) : parseSkin)
         .then((s) => (built[body].put(name, s), s))
         .finally(() => building.delete(key));
       building.set(key, p);
@@ -570,7 +572,7 @@ async function boot() {
   // pick's neighbours first. Bytes only: a character is built when it is picked (25 to 45 ms).
   // Not with Save-Data or on 2G; ?noprefetch turns it off. No time limit; a failure is left to a pick.
   async function prefetchRiders() {
-    if (params.has('noprefetch') || !prefetchAllowed(navigator.connection)) return;
+    if (OBJECTS || params.has('noprefetch') || !prefetchAllowed(navigator.connection)) return; // (the storybook's dolls are built, not fetched)
     await Promise.all([propsDone, cardsDone, voicesDone, timberDone]).catch(() => {});
     const idle = () => new Promise((r) => (window.requestIdleCallback ? requestIdleCallback(() => r(), { timeout: 3000 }) : setTimeout(r, 400)));
     const failed = new Set();
