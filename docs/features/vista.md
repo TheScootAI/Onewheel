@@ -256,9 +256,30 @@ framing pines.
   20 m and 45 m off it every 7.3 m, z 0 to 31200 on both courses, before and after: byte for byte the same.
   The test re-checks it with vistas on and off (now also 1.3 km of each long view's ground, 45 m and 160 m
   off). Pictures only: forest, ground cover, animals' habitats (they read `treeDensity`), haze, far ground.
-- **Cost**: see the table below (`tools/gpucost.cjs`, High, day, two friends, 3 s of autopilot at 7 m/s).
+- **Cost** (`tools/gpucost.cjs`, day, two friends, 3 s of autopilot at 7 m/s from that z; before / after;
+  frags are shaded fragments per screen pixel, ms SwiftShader's, a relative measure only):
 
-COSTS
+  | view (z), High | calls colour + shadow | triangles | frags | ms scene |
+  | --- | --- | --- | --- | --- |
+  | 13560 the crest of the first | 162 + 67 / 176 + 54 | 1.11M / 1.08M | 1.43 / 1.35 | 779 / 691 |
+  | 13650 first leg down | 171 + 77 / 164 + 56 | 1.43M / 1.04M | 2.77 / 1.33 | 2212 / 818 |
+  | 14050 the valley, by the stream | 195 + 78 / 187 + 55 | 1.73M / 1.04M | 2.37 / 1.31 | 2685 / 780 |
+  | 22920 the crest of the second | 167 + 68 / 175 + 55 | 1.11M / 1.09M | 1.63 / 1.35 | 919 / 1171 |
+  | 23400 its valley | 187 + 79 / 183 + 57 | 1.72M / 1.03M | 1.84 / 1.32 | 2695 / 780 |
+  | 120, 1040 (forest, the first vista) | the same | the same | the same | the same |
+
+  | view (z), Low | calls colour + shadow | triangles | frags |
+  | --- | --- | --- | --- |
+  | 13560 | 150 + 60 / 169 + 51 | 0.46M / 0.49M | 1.26 / 1.14 |
+  | 22920 | 155 + 65 / 170 + 52 | 0.48M / 0.48M | 1.35 / 1.18 |
+  | 14050 | 179 + 76 / 185 + 52 | 0.67M / 0.50M | 1.60 / 1.19 |
+
+  At the crests the far ground costs 8 to 19 more colour-pass calls (the 512 m tiles and the 256 m ones from
+  520 to 640 m in the frustum, a few lake cells) and the shadow pass 9 to 13 fewer (no forest); everywhere
+  below, the open land makes it cheaper than the same mountain was. Before the far water was limited to
+  ahead (the first try built it 1500 m across too: a stream's cells off to the side) the crests cost 55 to
+  66 more calls. CPU: 512 m tiles build in the same time as any tile (35 x 35 samples), one a frame; the far
+  water's dry cells cost nine `waterAt` calls each, 64 a frame.
 
 ## Screenshots (software GL, `?frames=3`, 844 x 390, High unless said; solo)
 
