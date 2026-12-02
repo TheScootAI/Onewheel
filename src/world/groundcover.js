@@ -277,7 +277,7 @@ function cardMaterial(map, { alphaTest, sway, range, tiles = null }) {
       .replace('#include <map_fragment>', `#include <map_fragment>\n  diffuseColor.rgb *= mix(0.5, 1.0, smoothstep(0.0, 0.6, vOwH));`);
     patchLeafLighting(shader);
   };
-  mat.defines = { OW_RANKED: '', OW_FOLIAGE_SHADOW: '', ...(STYLE ? { OW_MIP: '0.0' } : {}) }; // (one shadow tap: env.js; the watercolour keeps blades and petals crisp: spiky strokes)
+  mat.defines = { OW_RANKED: '', OW_FOLIAGE_SHADOW: '', ...(STYLE ? { OW_NO_MOTTLE: '' } : {}) }; // (one shadow tap: env.js; no pigment mottle worked out on foliage)
   mat.customProgramCacheKey = () => 'ow-card2-' + sway + (tiles ? '-tiles' : '');
   return mat;
 }
@@ -308,7 +308,7 @@ function propMaterial({ col, nrm }, range, plant) {
     if (plant) patchLeafLighting(shader);
     else shader.fragmentShader = shader.fragmentShader.replace('#include <roughnessmap_fragment>', `float roughnessFactor = roughness * texture2D( normalMap, vNormalMapUv ).b;`);
   };
-  if (plant) mat.defines = { OW_RANKED: '', OW_FOLIAGE_SHADOW: '' }; // (one shadow tap: env.js)
+  if (plant) mat.defines = { OW_RANKED: '', OW_FOLIAGE_SHADOW: '', ...(STYLE ? { OW_NO_MOTTLE: '' } : {}) }; // (one shadow tap: env.js; no pigment mottle worked out on foliage, the largest share of the overdraw)
   mat.customProgramCacheKey = () => (plant ? 'ow-prop-plant2' : 'ow-prop-solid');
   return mat;
 }

@@ -259,6 +259,7 @@ const wf = (n) => n.toFixed(4);
 // The paper: one small tiling texture. rg: the wobble; b: cloudiness (broad); a: tooth (fine, read at TOOTH_TILES).
 // It lies PAPER_TILES times across a screen height: few enough that the eye finds no repeat.
 const PAPER_TILES = 1.3;
+const POOL_PX = 2.5; // the pooling taps' reach at most, in pixels of the scene's buffer
 const TOOTH_TILES = 2.3;
 const paperSpec = (wobble) => {
   const w = Math.max(2, Math.round(wobble / PAPER_TILES));
@@ -283,7 +284,10 @@ const WC_UV = STYLE
 const WC_PAINT = STYLE
   ? /* glsl */ `
       {
-        vec2 owR = vec2(${wf(STYLE.pool[0])} / uAspect, ${wf(STYLE.pool[0])});
+        // (the reach is a share of the screen's height, but never more than POOL_PX pixels of the scene's buffer: on an
+        // iPad's 1230 px it would be 4 px out and edges would double)
+        float owReach = min(${wf(STYLE.pool[0])}, ${POOL_PX.toFixed(1)} / float(textureSize(tScene, 0).y));
+        vec2 owR = vec2(owReach / uAspect, owReach);
         vec3 owA = texture2D(tScene, uv + owR).rgb;
         vec3 owB = texture2D(tScene, uv - owR).rgb;
         vec3 owC = texture2D(tScene, uv + owR * vec2(1.0, -1.0)).rgb;
@@ -291,9 +295,9 @@ const WC_PAINT = STYLE
         float owD1 = length(owSoft(owA) - owSoft(owB));
         float owD2 = length(owSoft(owC) - owSoft(owD));
         vec3 owAlong = mix(0.5 * (owC + owD), 0.5 * (owA + owB), smoothstep(-0.03, 0.03, owD2 - owD1));
-        c = mix(c, owAlong, ${wf(STYLE.smear)});
+        c = mix(c, owAlong, ${wf(STYLE.smear)} * owCalm);
         float owEdge = smoothstep(0.04, 0.5, max(owD1, owD2));
-        c *= 1.0 - ${wf(1 - STYLE.pool[2])} * min(1.0, owEdge * ${wf(STYLE.pool[1])});
+        c *= 1.0 - ${wf(1 - STYLE.pool[2])} * min(1.0, owEdge * ${wf(STYLE.pool[1])}) * owCalm;
       }`
   : '';
 const WC_PAPER = STYLE
@@ -340,13 +344,13 @@ const GRADE_FRAG = /* glsl */ `
     void main() {
       vec2 p = vUv - 0.5;
       vec2 uv = vUv;${WC_UV}
-      vec3 c = texture2D(tScene, uv).rgb;
+      vec3 c = texture2D(tScene, uv).rgb;${STYLE ? '\n      float owCalm = 1.0;' : ''}
       if (uSpeedBlur > 0.0) {
         // zoom blur: taps along the line to the centre, jittered per pixel (no banding), none in the clear middle
         // (of the scene only: the shafts and the bloom added below are soft already)
         vec2 q = p * vec2(uAspect, 1.0);
         float r = length(q) / (0.5 * length(vec2(uAspect, 1.0))); // 0 centre .. 1 corner
-        float m = smoothstep(${BLUR_CLEAR.toFixed(2)}, 1.0, r);
+        float m = smoothstep(${BLUR_CLEAR.toFixed(2)}, 1.0, r);${STYLE ? '\n        owCalm = 1.0 - m * min(1.0, uSpeedBlur * 3.0); // (the watercolour: no brush work where the speed blur is, its four taps are not blurred)' : ''}
         if (m > 0.0) {
           float j = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
           vec2 stp = -p * (${BLUR_REACH.toFixed(3)} * uSpeedBlur * m);

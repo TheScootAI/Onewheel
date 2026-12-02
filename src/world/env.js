@@ -111,7 +111,7 @@ export const LOW_SUN = TIME.groundLift > 0 || TIME.rim > 0;
 // would band), and foliage never calls it (its own light, trees.js LEAF_LIGHT_GLSL, is stepped there).
 const f2 = (n) => n.toFixed(3);
 const WASH_PARS_GLSL = STYLE
-  ? /* glsl */ `float owWash = 1.0; // 0: plain Lambert, and no pigment mottle from the fog chunk (the terrain: it has its own)
+  ? /* glsl */ `float owWash = 1.0; // 0: plain Lambert (the terrain)
 float owBandNL(float nl) {
   float b = mix(${f2(STYLE.bands[0])}, ${f2(STYLE.bands[1])}, smoothstep(${f2(STYLE.bandEdge[0])}, ${f2(STYLE.bandEdge[1])}, nl));
   b = mix(b, ${f2(STYLE.bands[2])}, smoothstep(${f2(STYLE.bandEdge[2])}, ${f2(STYLE.bandEdge[3])}, nl));
@@ -215,8 +215,7 @@ export function installShaderPatches(quality) {
   // Exponential fog tinted toward the sun, matching the sky dome at the horizon.
   C.fog_fragment = /* glsl */ `
 #ifdef USE_FOG
-  {${STYLE ? `
-    if (owWash > 0.0) gl_FragColor.rgb *= ${washMottleGlsl('vWPos')};` : ''}
+  {${STYLE ? `\n#ifndef OW_NO_MOTTLE\n    gl_FragColor.rgb *= ${washMottleGlsl('vWPos')}; // (a define, not a branch: a masked branch is still worked out)\n#endif` : ''}
     float owFog = 1.0 - exp(-fogDensity * fogDensity * vFogDepth * vFogDepth${FOG_HAZE_GLSL});
     vec3 owFogCol = mix(fogColor, OW_FOG_SUN, owSunScatter(normalize(vWPos - cameraPosition)));
     gl_FragColor.rgb = mix(gl_FragColor.rgb, owFogCol, owFog);
@@ -225,17 +224,13 @@ export function installShaderPatches(quality) {
 `;
 
   if (STYLE) {
-    // washes for photographs: every colour map read a little down its mip chain (a material may set OW_MIP itself)
-    const map = C.map_fragment;
-    C.map_fragment = map.replace('texture2D( map, vMapUv )', 'texture2D( map, vMapUv, OW_MIP )');
-    C.map_pars_fragment = `#ifndef OW_MIP\n#define OW_MIP ${STYLE.mip.toFixed(2)}\n#endif\n` + C.map_pars_fragment;
     // banded light: the direct diffuse term of Lambert and Standard materials
     const dot = 'float dotNL = saturate( dot( geometryNormal, directLight.direction ) );';
     const lam = C.lights_lambert_pars_fragment;
     const phy = C.lights_physical_pars_fragment;
     C.lights_lambert_pars_fragment = lam.replace(dot, dot + ' dotNL = owBandNL( dotNL );');
     C.lights_physical_pars_fragment = phy.replace(dot, dot + ' dotNL = owBandNL( dotNL );');
-    if (map === C.map_fragment || lam === C.lights_lambert_pars_fragment || phy === C.lights_physical_pars_fragment) console.warn('watercolour patches did not apply (three.js chunk changed?)');
+    if (lam === C.lights_lambert_pars_fragment || phy === C.lights_physical_pars_fragment) console.warn('watercolour patches did not apply (three.js chunk changed?)');
   }
 
   const fadeStart = (quality.shadowRadius * SHADOW_FADE[0]).toFixed(1);

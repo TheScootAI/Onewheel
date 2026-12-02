@@ -310,6 +310,7 @@ vec4 owHeightBlend(vec4 w, vec4 h) {
       .replace('#include <normal_fragment_maps>', `normal = normalize(mat3(viewMatrix) * owGroundN);`);
   };
   if (quality.parallax && !STYLE) mat.defines = { ...mat.defines, OW_PARALLAX: '' };
+  if (STYLE) mat.defines = { ...mat.defines, OW_NO_MOTTLE: '' }; // (the fog chunk's pigment mottle: the terrain has its own, from the noise it reads anyway)
   mat.customProgramCacheKey = () => 'ow-terrain6' + (quality.parallax && !STYLE ? '-p' : '');
   return mat;
 }

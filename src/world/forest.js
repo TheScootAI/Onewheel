@@ -382,13 +382,12 @@ export class Forest {
         varying vec3 vToCam;
         varying float vFade;
         varying float vTint;
-        varying float vCy;
+        varying float vCy;${STYLE ? '\n        #define OW_NO_MOTTLE' : ''}
         #include <common>
         #include <fog_pars_fragment>
         ${LEAF_LIGHT_GLSL}
         void main() {
-          ${STYLE ? 'owWash = 0.0; // (no pigment mottle on foliage: env.js)' : ''}
-          vec4 tex = texture2D(tAtlas, vUv${STYLE ? ', ' + STYLE.leafMip.toFixed(2) : ''});
+          vec4 tex = texture2D(tAtlas, vUv);
           if (tex.a < 0.42) discard;
           // complementary to the mesh's dither (see LOD_FADE_GLSL)
           if (1.0 - owHash(gl_FragCoord.xy) > vFade * 1.02) discard;

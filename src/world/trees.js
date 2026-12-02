@@ -143,7 +143,7 @@ if (!LEAF_LIGHTING.includes('owLeaf =')) console.warn('leaf lighting patch did n
 export function patchLeafLighting(shader) {
   shader.fragmentShader = shader.fragmentShader
     .replace('#include <lights_lambert_pars_fragment>', LEAF_LIGHTING)
-    .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>\n#ifdef DOUBLE_SIDED\n normal *= faceDirection;\n#endif${STYLE ? '\n owWash = 0.0; // (the watercolour: no pigment mottle worked out on foliage, which is most of the overdraw; env.js)' : ''}${TIME.rim > 0 ? '\n owRim = 0.0; // (a low sun: foliage has its own light from behind, no back-light edge; env.js)' : ''}`);
+    .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>\n#ifdef DOUBLE_SIDED\n normal *= faceDirection;\n#endif${TIME.rim > 0 ? '\n owRim = 0.0; // (a low sun: foliage has its own light from behind, no back-light edge; env.js)' : ''}`);
 }
 
 const TREE_VERT_PARS = /* glsl */ `
@@ -244,7 +244,7 @@ function makeLeafMaterial(map, alphaTest, uniforms) {
 `,
     );
   };
-  mat.defines = { OW_FOLIAGE_SHADOW: '', ...(STYLE ? { OW_MIP: STYLE.leafMip.toFixed(2) } : {}) }; // one shadow-map tap, not five (env.js); the watercolour's leaves are clumps (timeofday.js)
+  mat.defines = { OW_FOLIAGE_SHADOW: '', ...(STYLE ? { OW_NO_MOTTLE: '' } : {}) }; // one shadow-map tap, not five (env.js); no pigment mottle worked out on foliage, the largest share of the overdraw
   mat.customProgramCacheKey = () => 'ow-leaf';
   return mat;
 }

@@ -156,8 +156,6 @@ export const WATERCOLOR = {
   shadowEdge: [0.12, 0.5], // a cast shadow's edge: the part of the soft shadow's ramp (0 shade .. 1 sun) that is kept, steepened (low, so half-shade counts as sun: dappled forest light stays light)
   dapple: [0.56, 0.66], // the canopy dapple beyond the shadow map likewise (0.5, 0.74 in the default style)
   // --- washes instead of photographs ---
-  leafMip: 2.0, // ... and leaf cards and the far trees' pictures by this: crowns become clumps, the holes in them close
-  mip: 1.2, // mip levels every colour map is blurred by (bark, leaves, props, characters)
   groundMip: 3.0, // times the ground photos' footprint (terrain.js): they melt into washes
   groundNormal: false, // the ground's normal maps are not read at all (flat washes, up to four reads fewer a pixel)
   water: [16, [0.03, 0.11, 0.3], [0.05, 0.3, 0.33], [0.5, 0.68, 0.72], 0.7, 0.75], // marbled washes: bands, deep blue, teal, pale streaks, how much, and the most the surface may mirror
@@ -203,7 +201,8 @@ export const WATERCOLOR = {
     },
     sunset: {
       hemiSky: [0.34, 0.34, 0.8],
-      hemiIntensity: 2.0,
+      hemiIntensity: 2.4,
+      exposure: 1.2,
       envIntensity: 0.3,
       glint: [1.2, 0.5],
       disc: [4, 1.4, 0.4],
