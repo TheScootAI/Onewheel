@@ -112,5 +112,8 @@ const pairs = lines.map((line, i) => {
 });
 if (used !== words.length) console.warn(`${name}: ${words.length - used} heard words are in no line`);
 if (audio) snap(pairs, audio);
+pairs.forEach((p, i) => {
+  if (p[1] - p[0] < 0.3) console.warn(`${name}: line ${i} is ${(p[1] - p[0]).toFixed(2)} s long (${lines[i]}): its words went to a neighbour? Set its [start, end] by hand in the output`);
+});
 writeFileSync(out, JSON.stringify(pairs));
 console.log(name, pairs.length, 'lines', pairs.map((p) => p.map((x) => x.toFixed(2)).join('-')).join(' '));

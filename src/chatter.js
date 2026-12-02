@@ -186,10 +186,10 @@ export const CONVOS = [
     ['rootbeer', 'Know why I never get lost out here, buddy?'],
     ['gent', 'I could not begin to guess.'],
     ['rootbeer', 'I just go with the float.'],
-    ['gent', 'Oh dear. That was dreadful. Do it again.'],
+    ['gent', 'Oh. Oh dear. That was dreadful. Do it again.'],
   ],
   [
-    ['howlau', 'How is the jet lag, my man?'],
+    ['howlau', "How's the jet lag, my man?"],
     ['gent', 'Splendid. I woke at four and ironed my socks.'],
     ['howlau', 'You iron your socks?'],
     ['gent', 'One has standards, dear boy.'],
@@ -222,7 +222,7 @@ export const CONVOS = [
   [
     ['michelle', 'I am keeping count of your controlled dismounts.'],
     ['rootbeer', 'Oh yeah? What is the score, buddy?'],
-    ['michelle', 'You do not want to know.'],
+    ['michelle', 'You do not wanna know.'],
     ['rootbeer', 'Then it stays a mystery. Perfect.'],
   ],
   [
@@ -235,7 +235,7 @@ export const CONVOS = [
     ['michelle', 'Ranger, how long have you been riding trails?'],
     ['ranger', 'Since before that board of yours was invented.'],
     ['michelle', 'Any wisdom for me?'],
-    ['ranger', 'Look where you want to go. Works for most things.'],
+    ['ranger', 'Look where you wanna go. Works for most things.'],
   ],
   [
     ['michelle', 'Okay, what is in that trail mix? It smells amazing.'],
@@ -352,7 +352,7 @@ export const CONVOS = [
     ['pixie', 'That is perfect!'],
   ],
   [
-    ['howlau', 'Bolt, how is the battery, my man?'],
+    ['howlau', "Bolt, how's the battery, my man?"],
     ['bolt', 'Eighty percent! And one hundred percent happy!'],
     ['howlau', 'Hard to argue with those numbers.'],
     ['bolt', 'Numbers are my favorite!'],
@@ -397,7 +397,7 @@ export const CONVOS = [
     ['pixie', 'Now you said bro!'],
   ],
   [
-    ['mannequin', 'Dude, my feet are so numb right now.'],
+    ['mannequin', 'Ugh. Dude, my feet are so numb right now.'],
     ['howlau', 'Wiggle your toes, my man.'],
     ['mannequin', 'Whoa. It works. You are a genius.'],
     ['howlau', 'I have my moments.'],
@@ -439,7 +439,7 @@ export const CONVOS = [
   ],
   [
     ['rootbeer', 'Nice day for it, huh?'],
-    ['ranger', 'Can not complain, partner.'],
+    ['ranger', 'Cannot complain, partner.'],
     ['trooper', 'I can complain. I choose not to.'],
     ['rootbeer', 'That is the spirit, buddy.'],
   ],
