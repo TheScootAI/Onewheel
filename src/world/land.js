@@ -813,7 +813,8 @@ function pumpAt(z) {
 //     ordinary trail) and every wall has room to grow no faster than BERM_RATE.
 const FLOW_LIST = [
   { k: 1, a: 522, b: 774, P: 53, R: 18.5, ph: (3 * Math.PI) / 8, fade: 28, skill: { kind: 'seesaw', s: 617 } },
-  { k: 85, a: 44106, b: 44355, P: 53, R: 18.5, ph: (3 * Math.PI) / 8, fade: 20, skill: { kind: 'log', s: 44282 } },
+  // (`skillSw`: what stood there on the Sidewinder ride, whose skills features are numbered from one fewer)
+  { k: 85, a: 44106, b: 44355, P: 53, R: 18.5, ph: (3 * Math.PI) / 8, fade: 20, skill: { kind: 'log', s: 44282 }, skillSw: { kind: 'drop', s: 44274 } },
 ];
 const FLOW_RAMP = 45; // m of z over which the section's own evened tread takes over from the lie of the land at each end
 export const FLOW_RADIUS = 17.6; // m: no bend of a flow section is tighter (PUMP_RADIUS; SIGN_RADIUS is 16.5)
@@ -1033,7 +1034,7 @@ function flowOpen(x, z) {
 }
 /** The flow sections' zones [a, b] (the pickers keep off them), and the skills feature each displaced. */
 export function flowZones() {
-  return flowList().map((d) => ({ k: d.k, a: d.a, b: d.b, skill: d.skill }));
+  return flowList().map((d) => ({ k: d.k, a: d.a, b: d.b, skill: course === 'sidewinder' ? d.skillSw : d.skill }));
 }
 /** True inside a flow section's zone (within `margin` m of z beyond it). */
 export function inFlow(s, margin = 0) {

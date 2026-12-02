@@ -25,6 +25,7 @@ pieces), never b - a. Two kinds:
 | Long steep | `trailLongSteeps` | its footprint `a..b` (run-up, face, run-out) | 159 to 186 m | 4 |
 | Grand hill | `trailGrandHills` | its zone `a..b` | about 322 m | 1 (the second at z 31686) |
 | Ruts | `trailRutSections` | its zone `a..b` | 34 to 60 m | 13 |
+| Flow section | `trailFlows` | its zone `a..b` | 266 m | 1 (the second at z 44106) |
 | Boulders | `trailBoulders` | its garden `a..b` | 81 to 126 m | 6 |
 | Trail split | `trailSplits` | its split `a..b` | 200 to 253 m | 10 |
 | Long bridge | `trailLongBridges` | about the deck, `a..b` | 198 to 238 m | 2 |
