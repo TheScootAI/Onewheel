@@ -163,12 +163,15 @@ reach of its own:
 | --- | --- | --- | --- | --- | --- | --- |
 | `?wash=0` (the calm version) | 2.27 / 1.44 | 2.28 / 1.28 | 2.37 / 1.30 | 8.70 / 0.73 | 3.64 / 0.33 | 26.59 / 10.45 |
 | **`?wash=1` (default)** | **6.00 / 1.70** | **5.58 / 1.47** | 2.81 / 1.32 | 8.16 / 0.74 | 3.48 / 0.34 | 26.26 / 10.33 |
+| `?wash=0.5` | 3.88 / 1.54 | | | 8.10 / 0.74 | 3.45 / 0.34 | 26.27 / 10.33 |
 | `?wash=1.5` | 8.03 / 1.87 | | | 8.11 / 0.73 | 3.45 / 0.34 | 26.03 / 10.39 |
 | `?wash=2` (the most) | 9.75 / 2.05 | 9.01 / 1.76 | | 8.10 / 0.74 | 3.47 / 0.34 | 26.24 / 10.29 |
 
 The rule stays: never let anything fixed to the screen move the picture at a high frequency. With the wobble,
 what does not move with the world is the outline of grass, bushes and the rider, bent by a few pixels over a
-75 px wave, never a fine shimmer; 0 is the calm version exactly.
+75 px wave, never a fine shimmer; 0 is the calm version exactly. At a 48 px shift (z 120, 1558, day) it reads
+2.65 / 1.62 at `?wash=0`, 8.41 / 1.96 at 0.5 and **13.42 / 2.49** at 1: over large moves as big as the first
+version's fine wobble (about 11 at any shift), but broad and slow. If it feels wavy, try `?wash=0.5` first.
 
 What is fixed to what, in the storybook's own drawing:
 - **To the world** (moves with the picture): the ground's washes, rims, tread edge and grass dashes
@@ -176,8 +179,9 @@ What is fixed to what, in the storybook's own drawing:
   (`paint.js` `wobble` bends the MODEL once, when it is built: it is not the grade's wobble and does not move).
 - **To the camera's distance**: the ground's drawn lines and rims fade out from 35 to 80 m (`owNear`), and
   the tread's edge softens there. A smooth fade, as the game's own distance fades are.
-- **To the screen**: the paper's grain and pale corners (a faint tint), and the LOD cross-fade's dither
-  on trees (`gl_FragCoord`, the game's own rule).
+- **To the screen**: the paper's grain and pale corners (a faint tint), the broad wobble (`?wash=`, above:
+  the one thing on the paper that moves the picture), and the LOD cross-fade's dither on trees
+  (`gl_FragCoord`, the game's own rule).
 - **By itself**: leaves, bushes and grass sway in the game's own wind (`uTime`, `uWind`: the same sway as
   the default style). Flat colours with a pooled line make an edge that moves read stronger: `time` is 3.6
   on edges against the default's 2.3 (flat colour: 0.33 against 0.55). If the owner finds THAT wavy, the
