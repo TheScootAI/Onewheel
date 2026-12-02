@@ -111,7 +111,12 @@ downloaded but their voices (eight sprites, about 0.9 MB, after the title screen
   encounter makes no cue at all, except a kid's bell. `force()` (debug hook) speaks unless `speak: false`.
   The rangers' and Karens' scolding shouts are a separate system with their own cooldowns and are
   unchanged. Measured over a 900 s autopilot ride with an encounter every 4 to 10 s: 10 greetings in
-  84 encounters (12%; before, every encounter greeted). `tests/passersby.test.mjs`.
+  84 encounters (12%; before, every encounter greeted). `tests/passersby.test.mjs`. After the hikers' raise
+  (2026-12-02), sixteen 30-minute rides at the real cadence, the player stopping, crawling and at 6.5 to 9 m/s:
+  hikers spoke in 19 of 113 encounters before (17%), 18 of 91 after not counting the first hiker of each ride
+  (20%), 34 of 91 counting it (37%); kids 13 of 64 (20%) -> 17 of 64 (27%) and 33 with the firsts; bikers and
+  onewheelers unchanged at about 23%. The chance is not all that gates it: `PASSER_GAP` 25 s (the firsts
+  take it too) and encounters that go before they are met.
 - **Onewheelers hold 32 mph** (the owner: "The NPCs that pass by on the onewheel need to maintain like
   32mph even around corners so they take off. I was able to keep up and even get ahead of him and since he
   looks bad, it is not great."). Before, three things let you keep up: their speed (11.2 to 12.4 m/s, 25 to
@@ -121,11 +126,17 @@ downloaded but their voices (eight sprites, about 0.9 MB, after the title screen
   a start at full speed, `accel` 4 (was 2.6) back up after a brake. What still slows one: a steep drop's face
   (`steepLimit` 3.2 m/s, kept: everyone rolls it), a bridge held for a rider, and anyone in its way that it
   cannot get round (the traffic rules). An overtake is now possible while the player is under 12.8 m/s (was
-  9.7). The lateral solver now also tries the other side (-0.6, -1.0, -1.4 m, scored worse): a berm jump's dirt
-  can shut a lane's whole side (`jumpDirtDistance`) and with only own-side candidates an agent there stood
-  still for good (found at z 4972; any kind). `tests/passersby.test.mjs` ("hold 32 mph"): over the first
-  mountain's hairpins and ordinary bends, both ways, never under 14.0 m/s more than 8 m from the player,
-  never within `RIDER_SPACE`, and once by, the gap only grows.
+  9.7). Two solver changes, onewheelers only (`steady`; the other kinds are as they were): it also tries the
+  other side (-0.6, -1.0, -1.4 m, scored worse), since a berm jump's dirt can shut a lane's whole side
+  (`jumpDirtDistance`: with own-side candidates only, an agent there stood still for good, found at z 4972;
+  the other kinds still can, a known gap), and it dodges anyone within its braking reach ahead (2 + 0.9 v m,
+  `_meets(..., reach)`), not only who it meets within `MEET_TIME`: closing slowly on the friends at 32 mph it
+  braked for one in its lane it never tried to go round, and stayed behind the group. A forced one (`force()`
+  skips the director's checks) in a brush run still waits behind the riders: only the tread is free there.
+  `tests/passersby.test.mjs` ("hold 32 mph"): over the first mountain's hairpins and ordinary bends, both
+  ways, never under 14.0 m/s more than 8 m from the player, never within `RIDER_SPACE`, and once by, the gap
+  only grows; with the two friends and the player at 25 to 28 mph it gets by all three within 25 s and is
+  not caught again.
 - **The first of each kind speaks** (the owner: "The first Karin, Hiker, ranger, etc should all say something
   the first time. that way people playing for the first time know there are voices."). `FIRST_KINDS` hiker,
   biker, kids, onewheel, ranger, karen (a Karen-led group counts as karen, not hiker): the first encounter

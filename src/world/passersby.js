@@ -28,8 +28,8 @@
 //   * brakes if nothing is free, and holds short of anywhere too narrow to pass (a bridge deck)
 //     while a rider is near;
 //   * a last push sideways keeps RIDER_SPACE (buddy.js) on the ground between centres.
-// Speeds slow for bends in the direction of travel (bendLimit: trailSpeed only looks toward +s)
-// and, for bikes, uphill.
+// Speeds slow for bends in the direction of travel (bendLimit: trailSpeed only looks toward +s),
+// except the other onewheelers' (ONEWHEEL_SPEED, `steady`), and, for bikes, uphill.
 //
 // Conventions as in physics.js: heading = (sin yaw, 0, cos yaw). Heading +z, +x is on the LEFT.
 
@@ -840,9 +840,14 @@ export class Passersby {
     let nc = 0;
     _cand[nc++] = pref;
     for (const m of [0.6, 1.0, 1.4, 1.8, 2.4, 3.0, 3.6]) _cand[nc++] = e.side * m;
-    for (const m of [-0.6, -1.0, -1.4]) _cand[nc++] = e.side * m; // (and the other side: its own can be shut, a berm jump's dirt; it scores worse)
+    // a onewheeler (steady) also tries the other side, scored worse: its own can be shut (a berm jump's dirt), and at
+    // ONEWHEEL_SPEED it must get round rather than stop (the other kinds are as they were)
+    if (KINDS[a.kind].steady) for (const m of [-0.6, -1.0, -1.4]) _cand[nc++] = e.side * m;
+    // ... and dodges whoever is within its braking reach ahead (below in _stepAgent), not only who it meets within MEET_TIME:
+    // closing slowly on the friends at 32 mph it braked for one in its lane that it never tried to go round, and stayed behind
+    const reach = KINDS[a.kind].steady ? 2 + a.v * 0.9 : 0;
     for (let i = 0; i < obs.length; i += 4) {
-      if (!this._meets(obs, i) || nc > 60) continue;
+      if (!this._meets(obs, i, reach, a.dir) || nc > 60) continue;
       _cand[nc++] = obs[i + 1] + clr + 0.05;
       _cand[nc++] = obs[i + 1] - clr - 0.05;
     }
@@ -853,7 +858,7 @@ export class Passersby {
       const d = _cand[c];
       if (Math.abs(d) > LANE_MAX) continue;
       let blocked = false;
-      for (let i = 0; i < obs.length && !blocked; i += 4) if (this._meets(obs, i) && Math.abs(d - obs[i + 1]) < clr) blocked = true;
+      for (let i = 0; i < obs.length && !blocked; i += 4) if (this._meets(obs, i, reach, a.dir) && Math.abs(d - obs[i + 1]) < clr) blocked = true;
       if (blocked) continue;
       _cand[n] = d;
       _score[n++] = Math.abs(d - pref) + (Math.sign(d) !== Math.sign(e.side) ? 2.5 : 0) + 0.25 * Math.abs(d - a.d);
@@ -876,11 +881,12 @@ export class Passersby {
     return NaN;
   }
 
-  /** Whether obstacle i (in the flat obs list: rel, d, closing, ground) is one we are meeting now. */
-  _meets(obs, i) {
+  /** Whether obstacle i (in the flat obs list: rel, d, closing, ground) is one we are meeting now (or is within `reach` m ahead, going `dir`). */
+  _meets(obs, i, reach = 0, dir = 1) {
     const rel = Math.abs(obs[i]);
     const closing = obs[i + 2];
-    return rel < 4.5 || obs[i + 3] < 4 || (closing > 0.3 && rel / closing < MEET_TIME);
+    const ahead = obs[i] * dir;
+    return rel < 4.5 || obs[i + 3] < 4 || (closing > 0.3 && rel / closing < MEET_TIME) || (ahead > 0 && ahead < reach);
   }
 
   _cue(a, pl, R) {
@@ -894,8 +900,7 @@ export class Passersby {
     const first = !e.spoken && !e.members[0].karen && !this.firsts.has(a.kind) && !!voices && !!this.voiced(a.kind, voice0); // (a Karen's group: she scolds, that is the 'karen' first)
     if (!e.spoken && (first || (e.speak && (e.forced || this.time - this.lastSpoke >= PASSER_GAP)))) {
       e.spoken = true;
-      e.first = first;
-      if (first) this.firsts.add(a.kind);
+      e.first = first; // (the kind is used up when the leader's line goes out, below: a fall before that leaves it armed)
       this.lastSpoke = this.time;
     }
     if (!e.spoken && !sound0) return;
@@ -907,6 +912,7 @@ export class Passersby {
     const text = a.leader && !quiet ? lines[variant] : '';
     // whose voice: one of the kind's, the same for the whole encounter (from the leader's looks: no extra rng draw)
     const voice = text && voices ? voices[a.look0 % voices.length] : '';
+    if (text && e.first) this.firsts.add(a.kind);
     const rel = trailLength(pl.s, a.s);
     const closing = (pl.vs - a.dir * a.v) * Math.sign(rel || 1); // + : coming together
     this.events.push({ type: 'cue', kind: a.kind, sound, text, voice, mode, variant, label: K.label, x: a.x, z: a.z, closing, size: a.size, first: !!(text && e.first), agent: a });

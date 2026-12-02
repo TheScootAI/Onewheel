@@ -687,7 +687,8 @@ export class Chatter {
       case 'greet':
         // { type: 'greet', kind, voice, mode, variant, text, label, from, dist }: the first passer-by of its kind this ride
         // (passersby.js cue with `first`), which waits its turn where any other greeting is dropped (see greet)
-        this._add({ at: t, until: t + FIRST_WAIT, prio: P_TRICK, speaker: 'passer', event: 'greet', g: ev, label: ev.label || '', from: ev.from || null, dist: ev.dist, first: ev.kind });
+        // (quiet: it never cuts a conversation off, as greet() never did; it waits, and is handed back if the talk outlasts FIRST_WAIT)
+        this._add({ at: t, until: t + FIRST_WAIT, prio: P_TRICK, quiet: true, speaker: 'passer', event: 'greet', g: ev, label: ev.label || '', from: ev.from || null, dist: ev.dist, first: ev.kind });
         this.firstDue.set(ev.kind, t + FIRST_WAIT);
         break;
       case 'dropWait':

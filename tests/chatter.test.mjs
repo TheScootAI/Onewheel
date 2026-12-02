@@ -1131,6 +1131,19 @@ test('anything else above the chat cuts it off too: a stranger, steep-drop talk;
   const cs = convosOf(said);
   assert.equal(cs[0].turns.length, CONVOS[cs[0].id].length, 'all of it');
   assert.ok(said.slice(0, cs[0].turns.length).every((l) => l.event === 'convo'), 'nothing in between');
+  // nor does a first passer-by's hello (it waits, like greet(), and is handed back if the talk outlasts FIRST_WAIT)
+  const b = convoBank();
+  b.hikerf = { oncoming: LINES.hiker.oncoming.map((text, i) => ({ t: 1 + i * 2, d: 1.1, text })) };
+  const gc = new Chatter(b, 4);
+  const heard = [];
+  while (!heard.length) run(gc, DT, trio(), heard);
+  gc.event({ type: 'greet', kind: 'hiker', voice: 'hikerf', mode: 'oncoming', variant: 0, text: LINES.hiker.oncoming[0], label: 'Hiker', from: { x: 0, z: 0 }, dist: () => 10 });
+  run(gc, WHOLE, trio(), heard);
+  assert.equal(gc.songCut, false, 'the hello cut the conversation');
+  const gcs = convosOf(heard);
+  assert.equal(gcs[0].turns.length, CONVOS[gcs[0].id].length, 'all of it');
+  const hello = heard.find((l) => l.who === 'passer');
+  assert.ok(hello ? hello.at >= gcs[0].turns[gcs[0].turns.length - 1].at : gc.missed.includes('hiker'), 'heard after it, or handed back');
 });
 
 test('while a conversation runs the chat keeps out of it; the menu or a pause ends it', () => {

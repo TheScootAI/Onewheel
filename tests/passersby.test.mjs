@@ -370,6 +370,28 @@ test('the other onewheelers hold 32 mph through the bends and hairpins, and are 
     if (mode === 'overtake') assert.ok(passed !== null, `${mode} from ${start}: never got by`);
   }
   assert.ok(res.reduce((n, r) => n + r.tight, 0) > 40, `only ${res.map((r) => r.tight.toFixed(0)).join(' + ')} m in tight bends: the test measures nothing`);
+  // with the two friends about and the player near flat out (25 to 28 mph): it still gets by them all, and is not caught again
+  // (it may ease while going round the three of them: never under the player's speed for long, never closer)
+  for (const [start, pv] of [[700, 11], [1080, 12.5], [5000, 11], [12000, 12.5]]) {
+    const w = world({ start, every: [1e9, 1e9], friends: 2 });
+    w.traffic.postsOn = false;
+    w.run(4, pv);
+    const a = w.traffic.force('onewheel', 'overtake', 40, { count: 1 }).members[0];
+    let passed = null;
+    let lastGap = null;
+    let closest = Infinity;
+    w.run(30, pv, (t, R) => {
+      if (!w.traffic.agents.includes(a)) return;
+      closest = Math.min(closest, ...R.map((q) => Math.hypot(a.x - q.x, a.z - q.z)));
+      const gap = trailLength(nearestTrail(w.player.x, w.player.z, {}).s, a.s) * a.dir;
+      if (gap > 2 && passed === null) passed = t;
+      if (passed !== null && lastGap !== null && t > passed + 1) assert.ok(gap > lastGap - 0.3, `with friends from ${start}: caught again (${gap.toFixed(1)} after ${lastGap.toFixed(1)} m)`);
+      if (passed !== null) lastGap = gap;
+    });
+    assert.ok(passed !== null && passed < 25, `with friends from ${start} at ${pv} m/s: never got by`);
+    assert.ok(lastGap > 60, `with friends from ${start}: only ${lastGap.toFixed(0)} m ahead at the end`);
+    assert.ok(closest >= RIDER_SPACE - 0.05, `with friends from ${start}: ${closest.toFixed(2)} m from a rider`);
+  }
 });
 
 test('a passer-by who does not speak makes no voice cue', () => {
