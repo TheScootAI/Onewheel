@@ -17,7 +17,8 @@ How each batch was recorded, cut and checked (voices, takes, flows, transcriptio
   catch phrase and rut song; since 2026-12-02 every one of them also has conversation lines, event `convo`:
   Michelle 21, Trooper 20, Gent 43, Rootbeer 33, Bolt 20, Ranger 19, Pixie 25, HowLau 30, Mannequin 21: see
   Conversations and "More conversations, by cast" below; and since the pile-ups, nine pile-up lines each, events
-  `pileHit` / `pileHurt` / `pileLook`: `pileups.md`), the strangers `parkranger` (6) and `karen` (7), and the trail traffic `hikerf` `hikerm`
+  `pileHit` / `pileHurt` / `pileLook`: `pileups.md`; and six Bart Miller lines each, events `bartFall` / `bartSelf` /
+  `bartPush`: "Bart Miller lines" below), the strangers `parkranger` (6) and `karen` (7), and the trail traffic `hikerf` `hikerm`
   (17 entries each), `biker` (10), `kidgirl` `kidboy` (15) and `wheeler` (10). A character without an
   entry is silent (`useVoices` skips it, `Chatter._can` returns false). The Trooper and the Mannequin
   swapped voices on request ("I feel the mannequin voice and the trooper voices are reversed"): `TAKES`
@@ -373,3 +374,59 @@ knee, coffee and hat; Pixie's questions and Sparkle; HowLau's trail mix.
 ### The conversations' rules, as CLAUDE.md had them (moved 2026-12-02, verbatim)
 
 Conversations (`CONVOS` in `chatter.js`, 53; `?convo=0` off, `?convo=N` tries one): one plays only when every speaker in its cast is on the ride (any seats; others ride on), rare (a minute in, then every 3 to 5), turn by turn; anything above the chat cuts one off; none twice running; the player's character speaks its turns (an exception to noises only); new ones go at the END of the table, in character (the doc's Cast; nothing invented about Rootbeer or HowLau); lines are appended to the sprites (`voice_add.mjs append`), never rebuilt.
+
+## Bart Miller lines (2026-12-02)
+
+The owner: "Do we have any dialog in the game about the most famous onewheeler and his nosedive, Bart Miller? Bart
+Miller is widely known in the Onewheel community for a high-speed nosedive crash captured on camera while riding
+alongside a vehicle." and "Oh that would be good to work it into when people take a nose dive. Be good to add a
+couple of conversations between the riders about it too." (the conversations: "More conversations, by cast", 54 to 56).
+
+- **What**: `BART_LINES` in `src/chatter.js`, two lines for each of three events for each of the nine riders (54
+  lines), recorded and appended to the sprites (`docs/voices.md`, "Bart Miller lines"). They are said IN PLACE of an
+  ordinary line, never on top of one:
+  - `bartFall` instead of `otherFall`: a friend about someone else's nosedive (the player's or the other friend's);
+  - `bartSelf` instead of `selfFall`: a friend about their own nosedive, said while still down (`_can` allows it, as
+    `selfFall`);
+  - `bartPush` instead of `pushback`: the warning deep in pushback, which uses up the pushback the same way (once a
+    ride, again after a fall).
+- **Only a nosedive** (crash cause `'nosedive'`: the player's at the nosedive speed, and the friends' planned falls,
+  half of which are nosedives). A rock, a rut, a sideways landing, water or a pile-up keeps its own comments.
+- **Sparse** (`BART`): a nosedive reaction is a Bart one with chance `BART.p` 0.25, the pushback warning `BART.pPush`
+  0.35 (it happens at most once or twice a ride); never two chances running (a chance after one that was taken is
+  not), and none within `BART.cool` 120 s of the last Bart line said. Measured over 240 nosedives each
+  `BART.cool` apart: 54 Bart lines (0.23). Drawn from its own random stream (`brng`), so every other sequence of lines is as it was
+  (`tests/bart.test.mjs` holds that). A rider without the lines (an old `voices.json`) says the ordinary line (`alt`).
+- **Trying them**: `?bart=1` makes every chance a Bart one (every nosedive reaction and the pushback warning), `?bart=0`
+  none. To hear one: `?bart=1`, ride past the nosedive speed (30 mph, 32 downhill) until the nose goes down, or wait
+  for a friend's planned fall; in the console `__tf.say(0, 'bartFall', 0)` says friend 0's first line at once.
+- **The content rules** (he is a real person and the crash was a real injury): affectionate community-meme humour
+  only, nodding to the famous video, eyes on the trail, "pulling a Bart Miller"; nothing about his injuries, no
+  drinking or alcohol, no invented facts or quotes about him, nothing insulting. No vehicle is named in the lines (the
+  owner's words are "riding alongside a vehicle"; nothing more is claimed). `tests/bart.test.mjs` checks the text
+  for the obvious slips. New lines go at the END of a list and are appended to the sprite.
+- **The lines** (bartFall, bartFall / bartSelf, bartSelf / bartPush, bartPush):
+  - Michelle: Whoa! Full Bart Miller! You good? / That's a Bart Miller! I'm counting it! / Ow! Okay, I pulled a Bart
+    Miller. / Nobody film that! Bart Miller moment! / Easy! No Bart Miller moves today! / Feel that pushback? Don't
+    pull a Bart Miller!
+  - Trooper: Nosedive. Classic Bart Miller. Are you functional? / Bart Miller maneuver detected. Status? / Bart Miller
+    maneuver. Executed. Unintentionally. / I pulled a Bart Miller. Do not upload. / Warning. Bart Miller territory.
+    Ease off. / Pushback. Eyes on the trail. No Bart Miller.
+  - Gent: Good heavens! A full Bart Miller! / I say, that was rather Bart Miller of you! / Oh dear. I appear to have
+    done a Bart Miller. / Do tell me nobody filmed that. / Steady on! No Bart Miller business, old bean! / Mind the
+    pushback! Eyes on the trail, dear boy!
+  - Rootbeer: Whoa! Pulled a Bart Miller, buddy! / Ha! Full Bart Miller! You okay? / Oof! Little Bart Miller action
+    there. / Okay. Nobody saw that Bart Miller, right? / Eyes on the trail, buddy! No Bart Miller moves! / Easy, buddy.
+    Don't pull a Bart Miller.
+  - Bolt: Nosedive! Bart Miller level one hundred percent! / Whoa! Classic Bart Miller! Are you okay? / Bart Miller
+    mode activated! Accidentally! / Ow! Deleting that video from memory! / Pushback! Bart Miller risk ninety percent! /
+    Ease off, friend! No Bart Miller moves!
+  - Ranger: Whoa there. That's a Bart Miller, partner. / Pulled a Bart Miller. You alright? / Well. Pulled a Bart
+    Miller myself. / Ain't nobody filming that, I hope. / Easy, partner. That's Bart Miller speed. / Eyes on the
+    trail. No Bart Miller moves out here.
+  - Pixie: Oh no! A Bart Miller! Are you okay?! / Whoa! Just like the Bart Miller video! / Eep! I did a Bart Miller! /
+    Ow! Please don't put that on video! / Eek! No Bart Miller moves, speedy! / Pushback! Eyes on the trail, speedy!
+  - HowLau: Ha! Full Bart Miller, my man! / Whoa! That's a Bart Miller! You good? / Okay. Little Bart Miller there. /
+    Ow! Nobody post that one, my man. / Easy, my man. No Bart Miller moves. / Pushback! Eyes on the trail, buddy.
+  - Mannequin: Dude! Full Bart Miller! / Whoa! Total Bart Miller, bro! You okay? / Dude. I just pulled a Bart Miller.
+    / Bro, tell me nobody filmed that. / Dude! Ease off! No Bart Miller moves! / Pushback, bro! Bart Miller zone!

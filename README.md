@@ -340,7 +340,9 @@ than about 7 mph and you go down too; it works every way round, friends into you
 other, so a fall right in front of a fast pack can stack everybody up. A friend's own tumbles wait until you are
 at least 2.5 s back, so you always have time to see them. Friends who see you down ride round you
 slowly; one who was too close, or not looking, may not (`?pileup=off` turns it off). It costs health like a fall
-(a little less). Leave them behind at a boulder garden, a steep drop, a grand hill or
+(a little less). **Bart Miller**: now and then a nosedive, or the pushback warning, gets a friendly nod to the most
+famous nosedive in onewheeling instead of the usual comment ("Full Bart Miller!", "Eyes on the trail, buddy! No Bart
+Miller moves!"); `?bart=1` makes it every time, `?bart=0` never. Leave them behind at a boulder garden, a steep drop, a grand hill or
 ruts (they take those slower than you may) and they chase you down after it and lead again; down a
 trail split they keep up at up to 20 mph, single file on the plain path.
 

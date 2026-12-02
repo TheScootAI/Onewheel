@@ -23,7 +23,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { LINES, passerScript, SHOUTS } from '../src/world/passersby.js';
-import { CONVO_SPEAKERS, convoLines, PILEUP_LINES, pileupLines } from '../src/chatter.js';
+import { CONVO_SPEAKERS, convoLines, PILEUP_LINES, pileupLines, BART_LINES, bartLines } from '../src/chatter.js';
 
 /** Event of each line, in script order (chatter.js picks among an event's lines). */
 export const EVENTS = [
@@ -185,6 +185,15 @@ for (const name of CONVO_SPEAKERS) convoEvents(name, convoLines(name, 0, CONVO_F
 // pixie.4, howlau.5, trooper.4 = the Mannequin) and appended to the sprites (docs/voices.md).
 for (const c of Object.keys(PILEUP_LINES)) {
   const more = pileupLines(c);
+  SCRIPTS[c].events = [...(SCRIPTS[c].events ?? EVENTS), ...more.map(([e]) => e)];
+  SCRIPTS[c].lines.push(...more.map(([, text]) => text));
+}
+// Bart Miller (2026-12-02; the owner: "Oh that would be good to work it into when people take a nose dive"): BART_LINES
+// in src/chatter.js, per character [event, text] (bartFall x2, bartSelf x2, bartPush x2), after the pile-up lines. One
+// more eleven_v4 take per character (michelle.5, mannequin.6 = the Trooper, gent.6, rootbeer.8, bolt.5, ranger.5,
+// pixie.5, howlau.6, trooper.5 = the Mannequin), appended to the sprites (docs/voices.md).
+for (const c of Object.keys(BART_LINES)) {
+  const more = bartLines(c);
   SCRIPTS[c].events = [...(SCRIPTS[c].events ?? EVENTS), ...more.map(([e]) => e)];
   SCRIPTS[c].lines.push(...more.map(([, text]) => text));
 }

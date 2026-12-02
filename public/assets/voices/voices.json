@@ -331,6 +331,42 @@
      "d": 1.94,
      "text": "Two for one! Everybody okay?"
     }
+   ],
+   "bartFall": [
+    {
+     "t": 121.042,
+     "d": 2.99,
+     "text": "Whoa! Full Bart Miller! You good?"
+    },
+    {
+     "t": 124.232,
+     "d": 2.75,
+     "text": "That's a Bart Miller! I'm counting it!"
+    }
+   ],
+   "bartSelf": [
+    {
+     "t": 127.182,
+     "d": 3.11,
+     "text": "Ow! Okay, I pulled a Bart Miller."
+    },
+    {
+     "t": 130.492,
+     "d": 3.01,
+     "text": "Nobody film that! Bart Miller moment!"
+    }
+   ],
+   "bartPush": [
+    {
+     "t": 133.702,
+     "d": 2.66,
+     "text": "Easy! No Bart Miller moves today!"
+    },
+    {
+     "t": 136.562,
+     "d": 2.4,
+     "text": "Feel that pushback? Don't pull a Bart Miller!"
+    }
    ]
   }
  },
@@ -660,6 +696,42 @@
      "t": 119.794,
      "d": 2.52,
      "text": "Multiple riders down. All functional?"
+    }
+   ],
+   "bartFall": [
+    {
+     "t": 122.74,
+     "d": 3.11,
+     "text": "Nosedive. Classic Bart Miller. Are you functional?"
+    },
+    {
+     "t": 126.05,
+     "d": 2.59,
+     "text": "Bart Miller maneuver detected. Status?"
+    }
+   ],
+   "bartSelf": [
+    {
+     "t": 128.84,
+     "d": 3.12,
+     "text": "Bart Miller maneuver. Executed. Unintentionally."
+    },
+    {
+     "t": 132.16,
+     "d": 2.64,
+     "text": "I pulled a Bart Miller. Do not upload."
+    }
+   ],
+   "bartPush": [
+    {
+     "t": 135,
+     "d": 2.85,
+     "text": "Warning. Bart Miller territory. Ease off."
+    },
+    {
+     "t": 138.05,
+     "d": 2.93,
+     "text": "Pushback. Eyes on the trail. No Bart Miller."
     }
    ]
   }
@@ -1106,6 +1178,42 @@
      "d": 2.42,
      "text": "Is everybody quite all right down there?"
     }
+   ],
+   "bartFall": [
+    {
+     "t": 203.772,
+     "d": 3.05,
+     "text": "Good heavens! A full Bart Miller!"
+    },
+    {
+     "t": 207.022,
+     "d": 3.33,
+     "text": "I say, that was rather Bart Miller of you!"
+    }
+   ],
+   "bartSelf": [
+    {
+     "t": 210.552,
+     "d": 3.05,
+     "text": "Oh dear. I appear to have done a Bart Miller."
+    },
+    {
+     "t": 213.802,
+     "d": 2.09,
+     "text": "Do tell me nobody filmed that."
+    }
+   ],
+   "bartPush": [
+    {
+     "t": 216.092,
+     "d": 3.22,
+     "text": "Steady on! No Bart Miller business, old bean!"
+    },
+    {
+     "t": 219.512,
+     "d": 3.08,
+     "text": "Mind the pushback! Eyes on the trail, dear boy!"
+    }
    ]
   }
  },
@@ -1515,6 +1623,42 @@
      "d": 2.09,
      "text": "Ha! Look at that pile, buddy!"
     }
+   ],
+   "bartFall": [
+    {
+     "t": 161.689,
+     "d": 2.59,
+     "text": "Whoa! Pulled a Bart Miller, buddy!"
+    },
+    {
+     "t": 164.479,
+     "d": 2.65,
+     "text": "Ha! Full Bart Miller! You okay?"
+    }
+   ],
+   "bartSelf": [
+    {
+     "t": 167.329,
+     "d": 2.8,
+     "text": "Oof! Little Bart Miller action there."
+    },
+    {
+     "t": 170.329,
+     "d": 2.7,
+     "text": "Okay. Nobody saw that Bart Miller, right?"
+    }
+   ],
+   "bartPush": [
+    {
+     "t": 173.229,
+     "d": 2.97,
+     "text": "Eyes on the trail, buddy! No Bart Miller moves!"
+    },
+    {
+     "t": 176.399,
+     "d": 2.31,
+     "text": "Easy, buddy. Don't pull a Bart Miller."
+    }
    ]
   }
  },
@@ -1845,6 +1989,42 @@
      "d": 1.81,
      "text": "Is everyone okay? Scanning!"
     }
+   ],
+   "bartFall": [
+    {
+     "t": 130.185,
+     "d": 3.64,
+     "text": "Nosedive! Bart Miller level one hundred percent!"
+    },
+    {
+     "t": 134.025,
+     "d": 3.07,
+     "text": "Whoa! Classic Bart Miller! Are you okay?"
+    }
+   ],
+   "bartSelf": [
+    {
+     "t": 137.295,
+     "d": 3,
+     "text": "Bart Miller mode activated! Accidentally!"
+    },
+    {
+     "t": 140.495,
+     "d": 2.72,
+     "text": "Ow! Deleting that video from memory!"
+    }
+   ],
+   "bartPush": [
+    {
+     "t": 143.415,
+     "d": 2.71,
+     "text": "Pushback! Bart Miller risk ninety percent!"
+    },
+    {
+     "t": 146.325,
+     "d": 2.71,
+     "text": "Ease off, friend! No Bart Miller moves!"
+    }
    ]
   }
  },
@@ -2169,6 +2349,42 @@
      "t": 115.998,
      "d": 1.53,
      "text": "Everybody alright down there?"
+    }
+   ],
+   "bartFall": [
+    {
+     "t": 117.96,
+     "d": 2.87,
+     "text": "Whoa there. That's a Bart Miller, partner."
+    },
+    {
+     "t": 121.03,
+     "d": 1.94,
+     "text": "Pulled a Bart Miller. You alright?"
+    }
+   ],
+   "bartSelf": [
+    {
+     "t": 123.17,
+     "d": 2.31,
+     "text": "Well. Pulled a Bart Miller myself."
+    },
+    {
+     "t": 125.68,
+     "d": 2.13,
+     "text": "Ain't nobody filming that, I hope."
+    }
+   ],
+   "bartPush": [
+    {
+     "t": 128.01,
+     "d": 2.58,
+     "text": "Easy, partner. That's Bart Miller speed."
+    },
+    {
+     "t": 130.79,
+     "d": 3.04,
+     "text": "Eyes on the trail. No Bart Miller moves out here."
     }
    ]
   }
@@ -2524,6 +2740,42 @@
      "t": 147.534,
      "d": 2.14,
      "text": "Oh no! Everybody okay?!"
+    }
+   ],
+   "bartFall": [
+    {
+     "t": 150.117,
+     "d": 3.37,
+     "text": "Oh no! A Bart Miller! Are you okay?!"
+    },
+    {
+     "t": 153.687,
+     "d": 2.95,
+     "text": "Whoa! Just like the Bart Miller video!"
+    }
+   ],
+   "bartSelf": [
+    {
+     "t": 156.837,
+     "d": 2.43,
+     "text": "Eep! I did a Bart Miller!"
+    },
+    {
+     "t": 159.467,
+     "d": 2.59,
+     "text": "Ow! Please don't put that on video!"
+    }
+   ],
+   "bartPush": [
+    {
+     "t": 162.257,
+     "d": 2.67,
+     "text": "Eek! No Bart Miller moves, speedy!"
+    },
+    {
+     "t": 165.127,
+     "d": 2.15,
+     "text": "Pushback! Eyes on the trail, speedy!"
     }
    ]
   }
@@ -2905,6 +3157,42 @@
      "d": 1.48,
      "text": "Nice stack, my man."
     }
+   ],
+   "bartFall": [
+    {
+     "t": 135.619,
+     "d": 2.79,
+     "text": "Ha! Full Bart Miller, my man!"
+    },
+    {
+     "t": 138.609,
+     "d": 2.68,
+     "text": "Whoa! That's a Bart Miller! You good?"
+    }
+   ],
+   "bartSelf": [
+    {
+     "t": 141.489,
+     "d": 2.08,
+     "text": "Okay. Little Bart Miller there."
+    },
+    {
+     "t": 143.769,
+     "d": 2.93,
+     "text": "Ow! Nobody post that one, my man."
+    }
+   ],
+   "bartPush": [
+    {
+     "t": 146.899,
+     "d": 2.8,
+     "text": "Easy, my man. No Bart Miller moves."
+    },
+    {
+     "t": 149.899,
+     "d": 1.86,
+     "text": "Pushback! Eyes on the trail, buddy."
+    }
    ]
   }
  },
@@ -3239,6 +3527,42 @@
      "t": 122.857,
      "d": 1.6,
      "text": "Dude! You guys okay?"
+    }
+   ],
+   "bartFall": [
+    {
+     "t": 124.909,
+     "d": 2.38,
+     "text": "Dude! Full Bart Miller!"
+    },
+    {
+     "t": 127.489,
+     "d": 3.5,
+     "text": "Whoa! Total Bart Miller, bro! You okay?"
+    }
+   ],
+   "bartSelf": [
+    {
+     "t": 131.189,
+     "d": 2.49,
+     "text": "Dude. I just pulled a Bart Miller."
+    },
+    {
+     "t": 133.879,
+     "d": 2.46,
+     "text": "Bro, tell me nobody filmed that."
+    }
+   ],
+   "bartPush": [
+    {
+     "t": 136.539,
+     "d": 3.04,
+     "text": "Dude! Ease off! No Bart Miller moves!"
+    },
+    {
+     "t": 139.779,
+     "d": 2.43,
+     "text": "Pushback, bro! Bart Miller zone!"
     }
    ]
   }

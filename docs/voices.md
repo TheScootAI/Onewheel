@@ -346,3 +346,31 @@ with the feature and recorded here: `PILEUP_LINES` in `src/chatter.js`, three ea
   about 96 MB (83 before).
 - **Cost**: 4,969 credits for the nine takes, 1,482 for the nine transcriptions: 6,451.
 - Nobody has heard them.
+
+## Bart Miller lines (2026-12-02)
+
+The owner's nosedive nods (`docs/features/voices.md`, "Bart Miller lines"): `BART_LINES` in `src/chatter.js`, two each
+of `bartFall`, `bartSelf` and `bartPush` for each of the nine riders, 54 lines, after the pile-up lines in `SCRIPTS`
+(`bartLines(c)` in `tools/voices.mjs`) and in the sprite.
+
+- **Voices**: each rider's ElevenLabs voice in `EL_VOICES`, unchanged. Synthesised character voices only: no
+  recording of any real person.
+- **Takes**: ONE `eleven_v4` generation per rider (`generations_count` 1, default settings), all on flow
+  `lMLG6JOqhhePtZrNOqZ5`: `michelle.5` (21.1 s, 465 credits), `mannequin.6` = the Trooper (24.9 s, 464), `gent.6`
+  (25.5 s, 469), `rootbeer.8` (23.0 s, 463), `bolt.5` (24.2 s, 467), `ranger.5` (21.2 s, 456), `pixie.5` (21.8 s,
+  448), `howlau.6` (20.2 s, 430), `trooper.5` = the Mannequin (21.8 s, 410). A direction tag per line, `[long pause]`
+  after each; tags in `tools/data/voice_takes/<take>.tags.json` (`--from`: michelle 58, trooper 57, gent 80, rootbeer
+  72, bolt 57, ranger 56, pixie 62, howlau 67, mannequin 58).
+- **Transcriptions** (`eleven_scribe_v1`, 111 to 140 credits a take): every take said its six lines once, in order, no
+  tag spoken, nothing repeated. Left out by the transcription but in the audio: Rootbeer's "Ha!". Spelling only:
+  "100%", "90%", "Push back", "all right", "filmed" for Michelle's "film".
+- **Appended, not rebuilt** (`voice_add.mjs append --cut words`): every old part decodes to the same samples (0
+  differ), each new line found where it was put (match 0.91 to 1.00, but Gent's first at the join 0.72, the join's
+  first frames as before), nobody else's entry changed, no old line moved.
+- **Sizes** (bytes before -> after; seconds after): michelle 846,124 -> 974,672 (139.2); trooper 858,008 -> 988,750
+  (141.2); gent 1,425,231 -> 1,559,996 (222.8); rootbeer 1,130,648 -> 1,252,796 (178.9); bolt 910,123 -> 1,045,071
+  (149.3); ranger 824,545 -> 938,647 (134.1); pixie 1,049,642 -> 1,172,887 (167.5); howlau 948,157 -> 1,064,271
+  (152.0); mannequin 873,186 -> 997,346 (142.4). None over 2 MB. Decoded (about 0.19 MB a second): Gent about 42 MB,
+  the default ride's three about 105 MB (96 before).
+- **Cost**: 4,072 credits for the nine takes, 1,120 for the nine transcriptions: 5,192.
+- Nobody has heard them on a phone.
