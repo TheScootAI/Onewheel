@@ -110,9 +110,11 @@ export const KIND_KEYS = Object.keys(KINDS);
 export const SHAPER_LIMITS = {
   curve: {
     dx: { min: -30, max: 30, def: 0, step: 0.5, unit: 'm' },
+    span: { min: 10, max: 120, def: 30, step: 2, unit: 'm' },
   },
   height: {
     dy: { min: -20, max: 25, def: 0, step: 0.25, unit: 'm' },
+    span: { min: 8, max: 120, def: 30, step: 2, unit: 'm' },
   },
   terrain: {
     offset: { min: -28, max: 28, def: 10, step: 0.5, unit: 'm' },
@@ -197,18 +199,22 @@ function normalizeFeature(f) {
 }
 
 function normalizeCurvePoint(p) {
-  return { id: p.id, s: p.s, dx: p.dx };
+  const out = { id: p.id, s: p.s, dx: p.dx };
+  if ('span' in p) out.span = p.span;
+  return out;
 }
 
 function normalizeHeightPoint(p) {
-  return { id: p.id, s: p.s, dy: p.dy };
+  const out = { id: p.id, s: p.s, dy: p.dy };
+  if ('span' in p) out.span = p.span;
+  return out;
 }
 
 function normalizeTerrainPoint(p) {
   return { id: p.id, s: p.s, offset: p.offset, dy: p.dy, radius: p.radius };
 }
 
-function validatePointArray(arr, key, fields, errors) {
+function validatePointArray(arr, key, fields, errors, optionalPositive = []) {
   if (!Array.isArray(arr)) {
     errors.push(`${key} must be an array`);
     return;
@@ -234,6 +240,11 @@ function validatePointArray(arr, key, fields, errors) {
     }
     if (fields.includes('radius') && typeof p.radius === 'number' && p.radius <= 0) {
       errors.push(`${prefix}.radius must be > 0`);
+    }
+    for (const f of optionalPositive) {
+      if (f in p && (typeof p[f] !== 'number' || !Number.isFinite(p[f]) || p[f] <= 0)) {
+        errors.push(`${prefix}.${f} must be a positive finite number`);
+      }
     }
   });
 }
@@ -342,10 +353,10 @@ export function parse(text) {
   }
 
   if ('curve' in raw && raw.curve !== undefined) {
-    validatePointArray(raw.curve, 'curve', ['s', 'dx'], errors);
+    validatePointArray(raw.curve, 'curve', ['s', 'dx'], errors, ['span']);
   }
   if ('height' in raw && raw.height !== undefined) {
-    validatePointArray(raw.height, 'height', ['s', 'dy'], errors);
+    validatePointArray(raw.height, 'height', ['s', 'dy'], errors, ['span']);
   }
   if ('terrain' in raw && raw.terrain !== undefined) {
     validatePointArray(raw.terrain, 'terrain', ['s', 'offset', 'dy', 'radius'], errors);

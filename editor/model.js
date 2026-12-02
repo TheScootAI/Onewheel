@@ -327,10 +327,12 @@ export class Model {
     this._exec(new RemoveShapePointCommand(key, idx, arr[idx]));
   }
 
-  /** Add a trail curve control point at `s` with lateral offset `dx` (+ = left / +x). */
-  addCurvePoint(s, dx = 0) {
-    if (!Number.isFinite(s) || !Number.isFinite(dx)) throw new Error('addCurvePoint: s and dx must be finite');
-    return this._addPoint('curve', 'c', { s, dx });
+  /** Add a local trail curve control point at `s` with lateral offset `dx` (+ = left / +x) and reach `span` (m). */
+  addCurvePoint(s, dx = 0, span = 30) {
+    if (!Number.isFinite(s) || !Number.isFinite(dx) || !(span > 0)) {
+      throw new Error('addCurvePoint: s, dx must be finite and span > 0');
+    }
+    return this._addPoint('curve', 'c', { s, dx, span });
   }
 
   updateCurvePoint(id, patch) {
@@ -343,6 +345,10 @@ export class Model {
       if (!Number.isFinite(patch.dx)) throw new Error('updateCurvePoint: dx must be finite');
       clean.dx = patch.dx;
     }
+    if ('span' in patch) {
+      if (!Number.isFinite(patch.span) || patch.span <= 0) throw new Error('updateCurvePoint: span must be > 0');
+      clean.span = patch.span;
+    }
     this._updatePoint('curve', id, clean);
   }
 
@@ -350,10 +356,12 @@ export class Model {
     this._removePoint('curve', id);
   }
 
-  /** Add a trail elevation control point at `s` with height offset `dy` (m). */
-  addHeightPoint(s, dy = 0) {
-    if (!Number.isFinite(s) || !Number.isFinite(dy)) throw new Error('addHeightPoint: s and dy must be finite');
-    return this._addPoint('height', 'h', { s, dy });
+  /** Add a local trail elevation control point at `s` with height offset `dy` (m) and reach `span` (m). */
+  addHeightPoint(s, dy = 0, span = 30) {
+    if (!Number.isFinite(s) || !Number.isFinite(dy) || !(span > 0)) {
+      throw new Error('addHeightPoint: s, dy must be finite and span > 0');
+    }
+    return this._addPoint('height', 'h', { s, dy, span });
   }
 
   updateHeightPoint(id, patch) {
@@ -365,6 +373,10 @@ export class Model {
     if ('dy' in patch) {
       if (!Number.isFinite(patch.dy)) throw new Error('updateHeightPoint: dy must be finite');
       clean.dy = patch.dy;
+    }
+    if ('span' in patch) {
+      if (!Number.isFinite(patch.span) || patch.span <= 0) throw new Error('updateHeightPoint: span must be > 0');
+      clean.span = patch.span;
     }
     this._updatePoint('height', id, clean);
   }

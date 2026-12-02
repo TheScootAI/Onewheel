@@ -261,12 +261,12 @@ export class Viewport {
     const viewTxt = this.isTopDown ? 'Top-Down · T: 3D orbit' : '3D Orbit · T: top-down';
     const modeHint =
       this.mode === 'curve'
-        ? 'Mode: Curve (click terrain to bend trail)'
+        ? 'Curve: click trail to add · drag cyan diamond left/right to pull curve · [ / ]: reach'
         : this.mode === 'height'
-          ? 'Mode: Height (click trail or drag elevation profile)'
+          ? 'Height: click trail to add · drag pink sphere UP/DOWN in 3D (or profile) · [ / ]: reach'
           : this.mode === 'terrain'
-            ? 'Mode: Terrain Hills (click anywhere: hill · Shift+click: hollow)'
-            : 'Mode: Features (click trail to place)';
+            ? 'Terrain: click anywhere for hill (Shift+click: hollow) · drag to move · Shift+drag: height'
+            : 'Features: click trail to place · drag markers along trail';
     this._hudBadge.textContent = `${viewTxt} · F: frame · ${modeHint}`;
   }
 
@@ -370,10 +370,14 @@ export class Viewport {
       this.selectedId = null;
     }
     const selKey = this.selected ? `${this.selected.kind}:${this.selected.id}` : null;
-    for (const [key, entry] of this._pickableMeshes.entries()) {
-      const isSel = key === selKey;
-      entry.ring.visible = isSel;
-      entry.mesh.scale.setScalar(isSel ? 1.25 : 1.0);
+    if (this.doc && (this.doc.curve?.length || this.doc.height?.length || this.doc.terrain?.length)) {
+      this._buildMineAndHandles();
+    } else {
+      for (const [key, entry] of this._pickableMeshes.entries()) {
+        const isSel = key === selKey;
+        entry.ring.visible = isSel;
+        entry.mesh.scale.setScalar(isSel ? 1.25 : 1.0);
+      }
     }
     this._drawProfile();
   }
@@ -804,25 +808,42 @@ export class Viewport {
       group.add(ring);
 
       const sign = c.dx >= 0 ? '+' : '';
-      const tag = makeLabelSprite(`${c.id} · curve ${sign}${c.dx.toFixed(1)}m`, 'rgba(8,47,73,0.92)', '#a5f3fc', 0.85);
+      const span = c.span > 0 ? c.span : 30;
+      const tag = makeLabelSprite(`${c.id} · curve ${sign}${c.dx.toFixed(1)}m (±${span}m)`, 'rgba(8,47,73,0.92)', '#a5f3fc', 0.85);
       tag.position.set(0, 2.7, 0);
       group.add(tag);
+
+      // Highlight the exact local stretch [c.s - span, c.s + span] affected by this curve handle when selected.
+      if (isSel) {
+        const segVerts = [];
+        const sLo = Math.max(this.zone ? this.zone.a : this.z0, c.s - span);
+        const sHi = Math.min(this.zone ? this.zone.b : this.z1, c.s + span);
+        for (let ss = sLo; ss <= sHi; ss += 2) {
+          const sp = this.shaper.pointAt(ss, 0);
+          segVerts.push(sp.x, sp.y + 0.35, sp.z);
+        }
+        if (segVerts.length >= 6) {
+          const sg = new THREE.BufferGeometry();
+          sg.setAttribute('position', new THREE.Float32BufferAttribute(segVerts, 3));
+          this._handleGroup.add(new THREE.Line(sg, new THREE.LineBasicMaterial({ color: HANDLE_COLORS.curve })));
+        }
+      }
 
       this._handleGroup.add(group);
       this._pickableMeshes.set(`curve:${c.id}`, { kind: 'curve', id: c.id, group, mesh, ring });
     }
 
-    // 3. Trail height control handles (magenta spheres on trail).
+    // 3. Trail height control handles (magenta spheres on trail; drag UP/DOWN in 3D or in elevation profile).
     for (const h of this.doc?.height ?? []) {
       const p = this.shaper.pointAt(h.s, 0);
       const group = new THREE.Group();
       group.position.set(p.x, p.y, p.z);
 
       const mesh = new THREE.Mesh(
-        new THREE.SphereGeometry(0.85, 12, 12),
-        new THREE.MeshStandardMaterial({ color: HANDLE_COLORS.height, emissive: HANDLE_COLORS.height, emissiveIntensity: 0.38 }),
+        new THREE.SphereGeometry(0.9, 12, 12),
+        new THREE.MeshStandardMaterial({ color: HANDLE_COLORS.height, emissive: HANDLE_COLORS.height, emissiveIntensity: 0.42 }),
       );
-      mesh.position.y = 1.15;
+      mesh.position.y = 1.2;
       mesh.userData = { pickKind: 'height', pickId: h.id };
       group.add(mesh);
 
@@ -836,9 +857,25 @@ export class Viewport {
       group.add(ring);
 
       const sign = h.dy >= 0 ? '+' : '';
-      const tag = makeLabelSprite(`${h.id} · height ${sign}${h.dy.toFixed(1)}m`, 'rgba(80,7,36,0.92)', '#fbcfe8', 0.85);
+      const span = h.span > 0 ? h.span : 30;
+      const tag = makeLabelSprite(`${h.id} · height ${sign}${h.dy.toFixed(1)}m (±${span}m)`, 'rgba(80,7,36,0.92)', '#fbcfe8', 0.85);
       tag.position.set(0, 2.7, 0);
       group.add(tag);
+
+      if (isSel) {
+        const segVerts = [];
+        const sLo = Math.max(this.zone ? this.zone.a : this.z0, h.s - span);
+        const sHi = Math.min(this.zone ? this.zone.b : this.z1, h.s + span);
+        for (let ss = sLo; ss <= sHi; ss += 2) {
+          const sp = this.shaper.pointAt(ss, 0);
+          segVerts.push(sp.x, sp.y + 0.35, sp.z);
+        }
+        if (segVerts.length >= 6) {
+          const sg = new THREE.BufferGeometry();
+          sg.setAttribute('position', new THREE.Float32BufferAttribute(segVerts, 3));
+          this._handleGroup.add(new THREE.Line(sg, new THREE.LineBasicMaterial({ color: HANDLE_COLORS.height })));
+        }
+      }
 
       this._handleGroup.add(group);
       this._pickableMeshes.set(`height:${h.id}`, { kind: 'height', id: h.id, group, mesh, ring });
@@ -934,6 +971,13 @@ export class Viewport {
     return ud?.pickId ? { kind: ud.pickKind, id: ud.pickId } : null;
   }
 
+  _raycastHorizontalPlane(planeY) {
+    this._raycaster.setFromCamera(this._pointer, this.camera);
+    const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -planeY);
+    const pt = new THREE.Vector3();
+    return this._raycaster.ray.intersectPlane(plane, pt) ? pt : null;
+  }
+
   _handlePointerDown(ev) {
     if (ev.button !== 0) return;
     this._updatePointer(ev);
@@ -943,7 +987,41 @@ export class Viewport {
     if (hit) {
       this.select(hit);
       for (const cb of this._selectCbs) cb(hit);
-      this._dragging = { kind: hit.kind, id: hit.id, lastPatch: null, moved: false };
+      let startS = 0;
+      let startY = 0;
+      let startDy = 0;
+      if (hit.kind === 'curve') {
+        const c = (this.doc?.curve ?? []).find((p) => p.id === hit.id);
+        if (c) {
+          startS = c.s;
+          startY = this.shaper.pointAt(c.s, 0).y;
+        }
+      } else if (hit.kind === 'height') {
+        const h = (this.doc?.height ?? []).find((p) => p.id === hit.id);
+        if (h) {
+          startS = h.s;
+          startDy = h.dy;
+          startY = this.shaper.pointAt(h.s, 0).y;
+        }
+      } else if (hit.kind === 'terrain') {
+        const t = (this.doc?.terrain ?? []).find((p) => p.id === hit.id);
+        if (t) {
+          startS = t.s;
+          startDy = t.dy;
+          startY = this.shaper.pointAt(t.s, t.offset).y;
+        }
+      }
+      this._dragging = {
+        kind: hit.kind,
+        id: hit.id,
+        startS,
+        startY,
+        startDy,
+        startClientY: ev.clientY,
+        shiftKey: ev.shiftKey,
+        lastPatch: null,
+        moved: false,
+      };
       this.controls.enabled = false;
     }
   }
@@ -967,40 +1045,49 @@ export class Viewport {
     }
 
     this._updatePointer(ev);
-    const hit = this._raycastTerrain();
 
-    if (this._dragging && hit) {
-      const { kind, id } = this._dragging;
+    if (this._dragging) {
+      const { kind, id, startS, startY, startDy, startClientY, shiftKey } = this._dragging;
       const entry = this._pickableMeshes.get(`${kind}:${id}`);
       let patch = null;
 
-      if (kind === 'feature') {
-        patch = { s: hit.s };
-        const feat = this.mine.find((f) => f.id === id);
-        if (feat && entry) {
-          const p = this.shaper.pointAt(hit.s, this._featureLateral(feat));
-          entry.group.position.set(p.x, p.y, p.z);
-          entry.group.rotation.y = p.yaw;
-        }
+      if (kind === 'height') {
+        // Drag pink height sphere UP/DOWN directly in 3D to raise or lower that local stretch!
+        const dyDelta = (startClientY - ev.clientY) * 0.08;
+        const nextDy = clamp(snap(startDy + dyDelta, HEIGHT_SNAP), -20, 25);
+        patch = { dy: nextDy };
+      } else if (kind === 'terrain' && (shiftKey || ev.shiftKey)) {
+        // Shift+drag a terrain hill cone UP/DOWN in 3D to raise or lower its height!
+        const dyDelta = (startClientY - ev.clientY) * 0.1;
+        const nextDy = clamp(snap(startDy + dyDelta, HEIGHT_SNAP), -20, 30);
+        patch = { dy: nextDy };
       } else if (kind === 'curve') {
-        const clampedS = this.zone ? clamp(hit.s, this.zone.a + 2, this.zone.b - 2) : hit.s;
-        patch = { s: snap(clampedS), dx: hit.rawDx };
-        if (entry) {
-          entry.group.position.set(hit.point.x, hit.point.y, hit.point.z);
-        }
-      } else if (kind === 'height') {
-        const clampedS = this.zone ? clamp(hit.s, this.zone.a + 2, this.zone.b - 2) : hit.s;
-        patch = { s: snap(clampedS) };
-        if (entry) {
-          const p = this.shaper.pointAt(patch.s, 0);
-          entry.group.position.set(p.x, p.y, p.z);
+        // Intersect flat horizontal plane at handle elevation so dragging sideways never jitters as terrain rebuilds.
+        const pt = this._raycastHorizontalPlane(startY);
+        if (pt) {
+          const useS = ev.shiftKey ? clamp(snap(pt.z), this.zone ? this.zone.a + 2 : pt.z, this.zone ? this.zone.b - 2 : pt.z) : startS;
+          const nextDx = clamp(snap(pt.x - trailX(useS), SNAP_STEP), -30, 30);
+          patch = ev.shiftKey ? { s: useS, dx: nextDx } : { dx: nextDx };
         }
       } else if (kind === 'terrain') {
-        const clampedS = this.zone ? clamp(hit.s, this.zone.a + 2, this.zone.b - 2) : hit.s;
-        const off = clamp(hit.snappedD, -28, 28);
-        patch = { s: snap(clampedS), offset: off };
-        if (entry) {
-          entry.group.position.set(hit.point.x, hit.point.y, hit.point.z);
+        const pt = this._raycastHorizontalPlane(startY);
+        if (pt) {
+          const nt = { s: 0, d: 0 };
+          this.shaper.nearestAt(pt.x, pt.z, nt);
+          const clampedS = this.zone ? clamp(snap(nt.s), this.zone.a + 2, this.zone.b - 2) : snap(nt.s);
+          const off = clamp(snap(nt.d), -28, 28);
+          patch = { s: clampedS, offset: off };
+        }
+      } else if (kind === 'feature') {
+        const hit = this._raycastTerrain();
+        if (hit) {
+          patch = { s: hit.s };
+          const feat = this.mine.find((f) => f.id === id);
+          if (feat && entry) {
+            const p = this.shaper.pointAt(hit.s, this._featureLateral(feat));
+            entry.group.position.set(p.x, p.y, p.z);
+            entry.group.rotation.y = p.yaw;
+          }
         }
       }
 
@@ -1009,8 +1096,10 @@ export class Viewport {
         this._dragging.moved = true;
         for (const cb of this._dragCbs) cb(kind, id, patch, false);
       }
+      return;
     }
 
+    const hit = this._raycastTerrain();
     if (hit) {
       const show = this.mode === 'terrain' || this.mode === 'curve' || Math.abs(hit.d) <= 6;
       if (this.mode === 'terrain' || this.mode === 'curve') {
@@ -1121,6 +1210,20 @@ export class Viewport {
       if (zb > za) {
         ctx.fillStyle = 'rgba(74, 222, 128, 0.08)';
         ctx.fillRect(toX(za), padT, toX(zb) - toX(za), plotH);
+      }
+    }
+
+    // Highlight the local ±span reach of the selected height point in the elevation profile.
+    if (this.selected?.kind === 'height') {
+      const hp = (this.doc?.height ?? []).find((p) => p.id === this.selected.id);
+      if (hp) {
+        const span = hp.span > 0 ? hp.span : 30;
+        const a = Math.max(this.z0, hp.s - span);
+        const b = Math.min(this.z1, hp.s + span);
+        if (b > a) {
+          ctx.fillStyle = 'rgba(244, 114, 182, 0.16)';
+          ctx.fillRect(toX(a), padT, toX(b) - toX(a), plotH);
+        }
       }
     }
 

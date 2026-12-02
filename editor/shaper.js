@@ -1,6 +1,6 @@
-// PURE (no DOM, no three.js): smooth trail curve, trail height, and off-trail terrain hill/hollow shaping.
-// Guarantees C1 continuity (zero offset and zero slope) at zone.a and zone.b so outside the zone the world
-// is identical to src/world/land.js.
+// PURE (no DOM, no three.js): localized trail curve, trail height, and off-trail terrain hill/hollow shaping.
+// Each curve/height point affects only its local stretch [s - span, s + span] via a smooth C1 raised-cosine bell,
+// leaving the rest of the section untouched and guaranteeing zero offset & zero slope at zone.a and zone.b.
 
 import {
   groundHeight,
@@ -12,149 +12,93 @@ import {
   trailX,
 } from './world.js';
 
+export const DEFAULT_CURVE_SPAN = 30; // m each side along z affected by one curve point
+export const DEFAULT_HEIGHT_SPAN = 30; // m each side along z affected by one height point
+
 function smoothstep(edge0, edge1, x) {
   const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
   return t * t * (3 - 2 * t);
 }
 
-/**
- * Build a Fritsch-Carlson monotone cubic Hermite spline through `points = [{ s, v }]`
- * pinned to value 0 and slope 0 at zone bounds `a` and `b`.
- * Passes exactly through every control point without overshoot/ringing, and stays identically 0 outside [a, b].
- */
-export function buildZoneSpline(a, b, points) {
-  if (!points || points.length === 0 || !(b > a)) return null;
-
-  // Keep only points strictly inside (a, b), sorted by s, deduplicating coincident s.
-  const interior = points
-    .filter((p) => Number.isFinite(p.s) && Number.isFinite(p.v) && p.s > a + 0.5 && p.s < b - 0.5)
-    .sort((p, q) => p.s - q.s);
-  if (interior.length === 0) return null;
-
-  const xs = [a];
-  const ys = [0];
-  for (const p of interior) {
-    if (p.s - xs[xs.length - 1] < 0.25) {
-      ys[ys.length - 1] = p.v;
-    } else {
-      xs.push(p.s);
-      ys.push(p.v);
-    }
-  }
-  xs.push(b);
-  ys.push(0);
-
-  const n = xs.length;
-  const h = new Float64Array(n - 1);
-  const delta = new Float64Array(n - 1);
-  for (let i = 0; i < n - 1; i++) {
-    h[i] = xs[i + 1] - xs[i];
-    delta[i] = (ys[i + 1] - ys[i]) / h[i];
-  }
-
-  // Endpoint tangents pinned to 0 so the shaped trail joins the real trail with zero kink.
-  const m = new Float64Array(n);
-  m[0] = 0;
-  m[n - 1] = 0;
-  for (let i = 1; i < n - 1; i++) {
-    if (delta[i - 1] * delta[i] <= 0) {
-      m[i] = 0;
-    } else {
-      const w1 = 2 * h[i] + h[i - 1];
-      const w2 = h[i] + 2 * h[i - 1];
-      m[i] = (w1 + w2) / (w1 / delta[i - 1] + w2 / delta[i]);
-    }
-  }
-
-  // Fritsch-Carlson monotonicity limiter so no segment overshoots its endpoints.
-  for (let i = 0; i < n - 1; i++) {
-    if (delta[i] === 0) {
-      m[i] = 0;
-      m[i + 1] = 0;
-    } else {
-      const alpha = m[i] / delta[i];
-      const beta = m[i + 1] / delta[i];
-      const norm = Math.hypot(alpha, beta);
-      if (norm > 3) {
-        const scale = 3 / norm;
-        m[i] = scale * alpha * delta[i];
-        m[i + 1] = scale * beta * delta[i];
-      }
-    }
-  }
-
-  return { a, b, xs, ys, h, m };
+function zoneBoundaryFade(a, b, s) {
+  const fadeW = Math.min(16, (b - a) * 0.15);
+  if (fadeW <= 0) return 0;
+  return smoothstep(a, a + fadeW, s) * (1 - smoothstep(b - fadeW, b, s));
 }
 
 /**
- * Evaluate a spline built by `buildZoneSpline` at `s`.
- * Returns `{ v, dv, ddv }` (value, first derivative wrt s, second derivative wrt s).
+ * Evaluate a list of localized raised-cosine bell points `[{ s, v, span }]` at trail parameter `z`
+ * inside zone [a, b]. Strictly 0 outside every point's [s - span, s + span] and outside [a, b].
+ * Returns `{ v, dv, ddv }` (value, 1st and 2nd derivatives wrt z).
  */
-export function evalZoneSpline(spline, s) {
-  if (!spline || s <= spline.a || s >= spline.b) {
+export function evalLocalBells(a, b, points, z, defaultSpan = 30) {
+  if (!points || points.length === 0 || z <= a || z >= b) {
     return { v: 0, dv: 0, ddv: 0 };
   }
-  const { xs, ys, h, m } = spline;
-  // Binary search for segment [xs[lo], xs[lo + 1]].
-  let lo = 0;
-  let hi = xs.length - 2;
-  while (lo < hi) {
-    const mid = (lo + hi) >> 1;
-    if (xs[mid + 1] <= s) lo = mid + 1;
-    else hi = mid;
+  let v = 0;
+  let dv = 0;
+  let ddv = 0;
+  for (let i = 0; i < points.length; i++) {
+    const p = points[i];
+    const span = p.span > 0 ? p.span : defaultSpan;
+    const dz = z - p.s;
+    if (dz <= -span || dz >= span) continue;
+    const k = Math.PI / span;
+    const theta = k * dz;
+    const c = Math.cos(theta);
+    const s = Math.sin(theta);
+    // Raised cosine bell: w = 0.5*(1 + cos(k*dz)), w' = -0.5*k*sin(k*dz), w'' = -0.5*k^2*cos(k*dz).
+    v += p.v * 0.5 * (1 + c);
+    dv += -p.v * 0.5 * k * s;
+    ddv += -p.v * 0.5 * k * k * c;
   }
-  const segH = h[lo];
-  const t = (s - xs[lo]) / segH;
-  const t2 = t * t;
-  const t3 = t2 * t;
+  if (v === 0 && dv === 0 && ddv === 0) return { v: 0, dv: 0, ddv: 0 };
 
-  const y0 = ys[lo];
-  const y1 = ys[lo + 1];
-  const m0 = m[lo] * segH;
-  const m1 = m[lo + 1] * segH;
-
-  // Cubic Hermite basis & derivatives.
-  const v =
-    (2 * t3 - 3 * t2 + 1) * y0 +
-    (t3 - 2 * t2 + t) * m0 +
-    (-2 * t3 + 3 * t2) * y1 +
-    (t3 - t2) * m1;
-
-  const dvdt =
-    (6 * t2 - 6 * t) * y0 +
-    (3 * t2 - 4 * t + 1) * m0 +
-    (-6 * t2 + 6 * t) * y1 +
-    (3 * t2 - 2 * t) * m1;
-
-  const d2vdt2 =
-    (12 * t - 6) * y0 +
-    (6 * t - 4) * m0 +
-    (-12 * t + 6) * y1 +
-    (6 * t - 2) * m1;
-
+  const fade = zoneBoundaryFade(a, b, z);
+  if (fade >= 1) return { v, dv, ddv };
+  // Approximate boundary derivatives via central difference only in the narrow end fade bands.
+  const eps = 0.25;
+  const rawVal = (zz) => {
+    let sum = 0;
+    for (let i = 0; i < points.length; i++) {
+      const p = points[i];
+      const span = p.span > 0 ? p.span : defaultSpan;
+      const dz = zz - p.s;
+      if (dz > -span && dz < span) sum += p.v * 0.5 * (1 + Math.cos((Math.PI * dz) / span));
+    }
+    return sum * zoneBoundaryFade(a, b, zz);
+  };
+  const vp = rawVal(z + eps);
+  const vm = rawVal(z - eps);
+  const vc = v * fade;
   return {
-    v,
-    dv: dvdt / segH,
-    ddv: d2vdt2 / (segH * segH),
+    v: vc,
+    dv: (vp - vm) / (2 * eps),
+    ddv: (vp - 2 * vc + vm) / (eps * eps),
   };
 }
 
 /**
  * Compile a lightweight shaper evaluator for `doc` so repeated sampling (e.g. terrain mesh build)
- * does not rebuild splines or recompute terrain mound world coordinates on every vertex.
+ * is fast and consistent across viewport, elevation profile, and validator.
  */
 export function createShaper(doc) {
   const zone = doc?.zone ?? { a: 0, b: 0 };
-  const curvePts = (doc?.curve ?? []).map((p) => ({ s: p.s, v: p.dx }));
-  const heightPts = (doc?.height ?? []).map((p) => ({ s: p.s, v: p.dy }));
-  const curveSpline = buildZoneSpline(zone.a, zone.b, curvePts);
-  const heightSpline = buildZoneSpline(zone.a, zone.b, heightPts);
+  const curvePts = (doc?.curve ?? [])
+    .filter((p) => Number.isFinite(p.s) && Number.isFinite(p.dx) && p.dx !== 0)
+    .map((p) => ({ s: p.s, v: p.dx, span: p.span > 0 ? p.span : DEFAULT_CURVE_SPAN }));
+  const heightPts = (doc?.height ?? [])
+    .filter((p) => Number.isFinite(p.s) && Number.isFinite(p.dy) && p.dy !== 0)
+    .map((p) => ({ s: p.s, v: p.dy, span: p.span > 0 ? p.span : DEFAULT_HEIGHT_SPAN }));
 
-  const hasCurve = curveSpline !== null;
-  const hasHeight = heightSpline !== null;
+  const hasCurve = curvePts.length > 0 && zone.b > zone.a;
+  const hasHeight = heightPts.length > 0 && zone.b > zone.a;
 
-  const xAt = (s) => trailX(s) + (hasCurve ? evalZoneSpline(curveSpline, s).v : 0);
-  const dxAt = (s) => trailDX(s) + (hasCurve ? evalZoneSpline(curveSpline, s).dv : 0);
+  const curveAt = (s) => (hasCurve ? evalLocalBells(zone.a, zone.b, curvePts, s, DEFAULT_CURVE_SPAN) : { v: 0, dv: 0, ddv: 0 });
+  const heightOffAt = (s) => (hasHeight ? evalLocalBells(zone.a, zone.b, heightPts, s, DEFAULT_HEIGHT_SPAN) : { v: 0, dv: 0, ddv: 0 });
+
+  const xAt = (s) => trailX(s) + curveAt(s).v;
+  const dxAt = (s) => trailDX(s) + curveAt(s).dv;
 
   // Precompute world (wx, wz) for each off-trail / on-trail terrain mound relative to the shaped centre line.
   const rawTerrain = doc?.terrain ?? [];
@@ -178,16 +122,9 @@ export function createShaper(doc) {
       r2: t.radius * t.radius,
     });
   }
-  const hasMounds = mounds.length > 0;
+  const hasMounds = mounds.length > 0 && zone.b > zone.a;
 
-  // Smooth fade to 0 at zone boundaries so hills near zone.a/b never step outside the zone.
-  const zoneFade = (z) => {
-    const fadeW = Math.min(20, (zone.b - zone.a) * 0.15);
-    if (fadeW <= 0) return 0;
-    return smoothstep(zone.a, zone.a + fadeW, z) * (1 - smoothstep(zone.b - fadeW, zone.b, z));
-  };
-
-  /** Radial smooth C1 cosine bell sum of all terrain hills/hollows at world (x, z). */
+  /** Radial smooth C1 raised-cosine bell sum of all terrain hills/hollows at world (x, z). */
   const moundOffsetAt = (x, z) => {
     if (!hasMounds || z <= zone.a || z >= zone.b) return 0;
     let sum = 0;
@@ -198,57 +135,53 @@ export function createShaper(doc) {
       const d2 = ex * ex + ez * ez;
       if (d2 >= m.r2) continue;
       const u = Math.sqrt(d2) / m.radius;
-      // Raised cosine bell: 1 at center, 0 at r = radius, zero derivative at both ends.
       sum += m.dy * 0.5 * (1 + Math.cos(Math.PI * u));
     }
-    return sum === 0 ? 0 : sum * zoneFade(z);
+    return sum === 0 ? 0 : sum * zoneBoundaryFade(zone.a, zone.b, z);
   };
 
-  /** Trail height at parameter `s` including trail height spline and any terrain mound reaching the tread. */
+  /** Trail height at parameter `s` including local trail height bells and any terrain mound reaching the tread. */
   const heightAt = (s) => {
     const base = trailHeight(s);
-    const dy = hasHeight ? evalZoneSpline(heightSpline, s).v : 0;
+    const dy = heightOffAt(s).v;
     if (!hasMounds) return base + dy;
     return base + dy + moundOffsetAt(xAt(s), s);
   };
 
   /** Curvature (1/m) of the shaped centre line at `s`. */
   const curvatureAt = (s) => {
-    const dx = dxAt(s);
+    const c = curveAt(s);
+    const dx = trailDX(s) + c.dv;
     const baseDdx = (trailDX(s + 0.1) - trailDX(s - 0.1)) / 0.2;
-    const curveDdx = hasCurve ? evalZoneSpline(curveSpline, s).ddv : 0;
-    return Math.abs(baseDdx + curveDdx) / Math.pow(1 + dx * dx, 1.5);
+    return Math.abs(baseDdx + c.ddv) / Math.pow(1 + dx * dx, 1.5);
   };
 
   /**
-   * Ground elevation at world (x, z) including curve shift, trail height offset, and terrain mounds.
-   * Identical to groundHeight(x, z) when curve, height, and terrain are empty.
+   * Ground elevation at world (x, z) including local curve shift, local trail height bells, and terrain mounds.
+   * Identical to groundHeight(x, z) outside the affected local spans and outside the zone.
    */
   const groundAt = (x, z, out) => {
     if (!hasCurve && !hasHeight && !hasMounds) {
       return groundHeight(x, z, out);
     }
-    const cOff = hasCurve ? evalZoneSpline(curveSpline, z).v : 0;
-    const hOff = hasHeight ? evalZoneSpline(heightSpline, z).v : 0;
+    const cOff = curveAt(z).v;
+    const hOff = heightOffAt(z).v;
     const lat = x - (trailX(z) + cOff);
     const absLat = Math.abs(lat);
 
-    // Shift underlying trail bench laterally with the curve near the tread, blending smoothly into natural hillside.
     let y;
     if (cOff !== 0) {
-      const shiftFade = 1 - smoothstep(10, 26, absLat);
+      const shiftFade = 1 - smoothstep(10, 28, absLat);
       y = groundHeight(x - cOff * shiftFade, z, out);
     } else {
       y = groundHeight(x, z, out);
     }
 
-    // Apply trail height spline broadly across the tread & shoulders, fading smoothly into surrounding hillside.
     if (hOff !== 0) {
-      const hFade = 1 - smoothstep(3, 24, absLat);
+      const hFade = 1 - smoothstep(3, 22, absLat);
       y += hOff * hFade;
     }
 
-    // Apply local terrain hills/hollows anywhere on the terrain strip.
     if (hasMounds) {
       y += moundOffsetAt(x, z);
     }
@@ -329,8 +262,6 @@ export function createShaper(doc) {
     hasHeight,
     hasMounds,
     mounds,
-    curveSpline,
-    heightSpline,
     xAt,
     dxAt,
     heightAt,

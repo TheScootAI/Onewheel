@@ -443,11 +443,14 @@ export class Panels {
       if (pt) {
         title = 'Trail curve point';
         const lim = SHAPER_LIMITS.curve.dx;
+        const limSpan = SHAPER_LIMITS.curve.span;
+        const span = pt.span > 0 ? pt.span : limSpan.def;
         selHtml = `
-          <div class="row"><label>ID</label><span><b>${escapeHtml(pt.id)}</b> · Curve control</span></div>
+          <div class="row"><label>ID</label><span><b>${escapeHtml(pt.id)}</b> · Local curve bend</span></div>
           <div class="row"><label for="shpS">Position s (m)</label><input id="shpS" type="number" step="0.5" value="${pt.s}"></div>
-          ${this._sliderRow('shpDx', 'Lateral bend (+left)', pt.dx, lim.min, lim.max, lim.step)}
-          <div class="muted" style="margin:6px 0">Drag cyan handle sideways in 3D/Top-down, or use Left/Right arrows.</div>
+          ${this._sliderRow('shpDx', 'Pull left / right (+left)', pt.dx, lim.min, lim.max, lim.step)}
+          ${this._sliderRow('shpSpan', 'Reach along trail (±)', span, limSpan.min, limSpan.max, limSpan.step)}
+          <div class="muted" style="margin:6px 0">Drag cyan diamond left/right in 3D or Top-down (Shift+drag moves along trail) · [ / ]: reach.</div>
           <div class="row" style="margin-top:8px">
             <button id="btnFocusSel">Frame (F)</button>
             <button id="btnDel" class="danger">Delete</button>
@@ -459,11 +462,14 @@ export class Panels {
       if (pt) {
         title = 'Trail height point';
         const lim = SHAPER_LIMITS.height.dy;
+        const limSpan = SHAPER_LIMITS.height.span;
+        const span = pt.span > 0 ? pt.span : limSpan.def;
         selHtml = `
-          <div class="row"><label>ID</label><span><b>${escapeHtml(pt.id)}</b> · Trail elevation</span></div>
+          <div class="row"><label>ID</label><span><b>${escapeHtml(pt.id)}</b> · Local hill / dip</span></div>
           <div class="row"><label for="shpS">Position s (m)</label><input id="shpS" type="number" step="0.5" value="${pt.s}"></div>
-          ${this._sliderRow('shpDy', 'Height offset', pt.dy, lim.min, lim.max, lim.step)}
-          <div class="muted" style="margin:6px 0">Drag the pink dot up/down in the bottom elevation profile, or use Up/Down arrows.</div>
+          ${this._sliderRow('shpDy', 'Height (+up / -down)', pt.dy, lim.min, lim.max, lim.step)}
+          ${this._sliderRow('shpSpan', 'Reach along trail (±)', span, limSpan.min, limSpan.max, limSpan.step)}
+          <div class="muted" style="margin:6px 0">Drag the pink sphere UP/DOWN right in 3D (or in the bottom profile) · [ / ]: reach.</div>
           <div class="row" style="margin-top:8px">
             <button id="btnFocusSel">Frame (F)</button>
             <button id="btnDel" class="danger">Delete</button>
@@ -596,6 +602,7 @@ export class Panels {
         if (Number.isFinite(val)) this.model.updateCurvePoint(id, { s: Math.round(val * 2) / 2 });
       };
       bindSlider('shpDx', 'curve', id, 'dx');
+      bindSlider('shpSpan', 'curve', id, 'span');
       document.getElementById('btnDel').onclick = () => {
         this.model.removeCurvePoint(id);
         this.select(null);
@@ -607,6 +614,7 @@ export class Panels {
         if (Number.isFinite(val)) this.model.updateHeightPoint(id, { s: Math.round(val * 2) / 2 });
       };
       bindSlider('shpDy', 'height', id, 'dy');
+      bindSlider('shpSpan', 'height', id, 'span');
       document.getElementById('btnDel').onclick = () => {
         this.model.removeHeightPoint(id);
         this.select(null);
@@ -732,15 +740,31 @@ export class Panels {
       return;
     }
 
-    // [ and ] resize selected terrain hill radius.
-    if (this.selected?.kind === 'terrain' && (ev.key === '[' || ev.key === ']')) {
-      ev.preventDefault();
-      const pt = (this.model.doc.terrain ?? []).find((p) => p.id === this.selected.id);
-      if (!pt) return;
-      const step = ev.shiftKey ? 3 : 1;
-      const nextR = clamp(pt.radius + (ev.key === ']' ? step : -step), SHAPER_LIMITS.terrain.radius.min, SHAPER_LIMITS.terrain.radius.max);
-      this.model.updateTerrainPoint(pt.id, { radius: nextR });
-      return;
+    // [ and ] resize reach/span (for curve/height) or radius (for terrain hills).
+    if (this.selected && (ev.key === '[' || ev.key === ']')) {
+      const { kind, id } = this.selected;
+      const dir = ev.key === ']' ? 1 : -1;
+      if (kind === 'terrain') {
+        ev.preventDefault();
+        const pt = (this.model.doc.terrain ?? []).find((p) => p.id === id);
+        if (!pt) return;
+        const step = ev.shiftKey ? 3 : 1;
+        const nextR = clamp(pt.radius + dir * step, SHAPER_LIMITS.terrain.radius.min, SHAPER_LIMITS.terrain.radius.max);
+        this.model.updateTerrainPoint(pt.id, { radius: nextR });
+        return;
+      }
+      if (kind === 'curve' || kind === 'height') {
+        ev.preventDefault();
+        const pt = (this.model.doc[kind] ?? []).find((p) => p.id === id);
+        if (!pt) return;
+        const lim = SHAPER_LIMITS[kind].span;
+        const cur = pt.span > 0 ? pt.span : lim.def;
+        const step = ev.shiftKey ? 10 : 4;
+        const nextSpan = clamp(cur + dir * step, lim.min, lim.max);
+        if (kind === 'curve') this.model.updateCurvePoint(pt.id, { span: nextSpan });
+        else this.model.updateHeightPoint(pt.id, { span: nextSpan });
+        return;
+      }
     }
 
     // Arrow keys nudge selected feature or sculpt selected curve/height/terrain handle.
