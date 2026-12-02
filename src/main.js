@@ -564,6 +564,8 @@ async function boot() {
   chatter.setConvo(params.get('convo'), Date.now());
   // Bart Miller nods at a nosedive or the pushback (chatter.js BART): ?bart=1 every time (for trying them), ?bart=0 never
   chatter.setBart(params.get('bart'));
+  // the first passer-by of each kind in a ride always speaks, when its recording is in (passersby.js FIRST_KINDS)
+  traffic.passersby.voiced = (key, voice) => chatter.hasVoice(key, voice);
   function syncVoices() {
     sound.useVoices(rideVoices([riderChoice, ...friendNames]));
   }
@@ -791,11 +793,12 @@ async function boot() {
     } else if (sim.pushback < 0.2) pushbackSaid = false;
     cutLine(); // (a friend's fall, a shout, steep-drop talk: before what interrupted is said, so its subtitle stays)
     const line = chatter.update(dt, chatState);
+    while (chatter.missed.length) traffic.passersby.rearm(chatter.missed.pop()); // (a first line not heard: the next of its kind is first)
     if (line) speak(line);
   }
   /** Play a line from where its speaker is, and show what was said. */
   function speak(line) {
-    if (line.who === 'stranger') return shout(line);
+    if (line.who === 'stranger' || line.who === 'passer') return shout(line); // (a first passer-by's greeting that waited its turn too)
     const slot = line.who === 'player' ? null : friends.slots[line.who];
     const p = slot ? bodyOf(slot.rider, slot.buddy.sim) : bodyOf(rider, sim);
     const dx = p.x - camera.position.x;
@@ -846,6 +849,7 @@ async function boot() {
     if (state === 'menu') {
       chatter.event({ type: 'start' });
       hud.newRide();
+      traffic.passersby.newRide(); // (the first of each kind speaks again)
       health.reset();
       lowPending = false;
       rideTime = 0;
@@ -1156,6 +1160,7 @@ async function boot() {
       resetTo(st.s);
       if (state === 'paused') {
         hud.newRide();
+        traffic.passersby.newRide();
         lowPending = false;
       }
       respawning = false;
@@ -1364,7 +1369,13 @@ async function boot() {
       if (e.type === 'shout') {
         // told off: through chatter.js, so it waits its turn with the friends' lines
         const who = e.agent;
-        chatter.event({ type: 'shout', event: e.event, variant: e.variant, text: e.text, label: e.label, from: who, dist: () => Math.hypot(who.x - sim.x, who.z - sim.z) });
+        chatter.event({ type: 'shout', event: e.event, variant: e.variant, text: e.text, label: e.label, from: who, dist: () => Math.hypot(who.x - sim.x, who.z - sim.z), first: e.first });
+        continue;
+      }
+      if (e.first) {
+        // the first of its kind this ride: its recording, waiting its turn if someone is talking (chatter.js FIRST_WAIT)
+        const who = e.agent;
+        chatter.event({ type: 'greet', kind: e.kind, voice: e.voice, mode: e.mode, variant: e.variant, text: e.text, label: e.label, from: who, dist: () => Math.hypot(who.x - sim.x, who.z - sim.z) });
         continue;
       }
       const dx = e.x - camera.position.x;

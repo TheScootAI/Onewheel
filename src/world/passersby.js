@@ -28,8 +28,8 @@
 //   * brakes if nothing is free, and holds short of anywhere too narrow to pass (a bridge deck)
 //     while a rider is near;
 //   * a last push sideways keeps RIDER_SPACE (buddy.js) on the ground between centres.
-// Speeds slow for bends in the direction of travel (bendLimit: trailSpeed only looks toward +s)
-// and, for bikes, uphill.
+// Speeds slow for bends in the direction of travel (bendLimit: trailSpeed only looks toward +s),
+// except the other onewheelers' (ONEWHEEL_SPEED, `steady`), and, for bikes, uphill.
 //
 // Conventions as in physics.js: heading = (sin yaw, 0, cos yaw). Heading +z, +x is on the LEFT.
 
@@ -60,22 +60,36 @@ const LANE_MAX = 4.2; // m off the centre line at most
 const LOOKOUT_LANE = 2.2; // m: nothing at a lookout stands nearer the centre line than 2.6
 const NARROW = 1.4; // m: a lane narrower than this cannot be passed in: wait short of it
 
+// The other onewheelers hold this along the trail, bends and hairpins included (`steady`: no bend limit; only a
+// steep drop's face, a bridge held for a rider and someone in their way slow them). The owner: "The NPCs that pass
+// by on the onewheel need to maintain like 32mph even around corners so they take off. I was able to keep up and
+// even get ahead of him and since he looks bad, it is not great." (Was 11.2 to 12.4 m/s, 25 to 28 mph, and slowed
+// to about 6 m/s at a hairpin.)
+export const ONEWHEEL_SPEED = 32 * 0.44704; // m/s (14.3)
+
 /**
  * The four kinds. speed: m/s [least, most]; group: how many [least, most]; gap: metres of trail
  * between one and the next in the group; modes: how they can be met; lane: metres off the centre
  * line; latV: m/s sideways at most; accel / brake: m/s^2; grip: lateral acceleration in a bend
- * (null: walking, no limit); weight: share of the encounters.
+ * (null: walking, no limit); steady: holds its speed through the bends (the grip is unused); weight: share of the encounters.
  */
 export const KINDS = {
   hiker: { weight: 0.3, speed: [1.15, 1.5], group: [1, 3], gap: [1.9, 2.6], modes: ['oncoming', 'ahead'], lane: 1.25, aside: 1.9, latV: 1.1, accel: 1.2, brake: 3, grip: null, label: 'Hiker' },
   biker: { weight: 0.3, speed: [5.5, 8.5], group: [1, 2], gap: [4.5, 6.5], modes: ['oncoming', 'ahead', 'overtake'], lane: 1.35, latV: 2, accel: 1.8, brake: 4, grip: [2.6, 6.2], label: 'Biker' },
-  onewheel: { weight: 0.25, speed: [11.2, 12.4], group: [1, 2], gap: [7, 10], modes: ['oncoming', 'overtake'], lane: 0.9, clear: 0.95, narrow: 0.5, latV: 2.4, accel: 2.6, brake: 4.5, grip: [2.9, 7.5], label: 'Onewheeler' },
+  onewheel: { weight: 0.25, speed: [ONEWHEEL_SPEED, ONEWHEEL_SPEED], steady: true, group: [1, 2], gap: [7, 10], modes: ['oncoming', 'overtake'], lane: 0.9, clear: 0.95, narrow: 0.5, latV: 2.4, accel: 4, brake: 4.5, grip: [2.9, 7.5], label: 'Onewheeler' },
   kids: { weight: 0.15, speed: [3.2, 5.5], group: [3, 5], gap: [1.7, 2.8], modes: ['oncoming', 'ahead', 'overtake'], lane: 1.4, latV: 1.4, accel: 1.5, brake: 3.5, grip: [1.9, 4.5], label: 'Kid' },
   // a park ranger standing by the trail (not from the director: placed in the world, see postAt)
   ranger: { weight: 0, speed: [0, 0], group: [1, 1], gap: [0, 0], modes: ['post'], lane: 2.0, latV: 0.8, accel: 1, brake: 3, grip: null, label: 'Park ranger' }, // (not 'Ranger': that is a rider)
 };
 export const KIND_NAMES = Object.keys(KINDS);
-export const PASSER_SPEAK_CHANCE = 0.25; // of encounters, the people in them say something as they pass (the owner: "No need for everyone who we pass to say something")
+// Of a kind's encounters, the share whose people say something as they pass (the owner: "No need for everyone who we pass
+// to say something"; then "The hikers are a bit too quiet now, bump up their chances of saying something a little bit":
+// hikers and kids 0.25 -> 0.375). One draw from `srng` an encounter whatever the kind (nothing else moves).
+export const PASSER_SPEAK_CHANCE = { hiker: 0.375, kids: 0.375, biker: 0.25, onewheel: 0.25 };
+// The first of each kind in a ride always speaks, its recording if that voice is loaded (the owner: "The first Karin,
+// Hiker, ranger, etc should all say something the first time. that way people playing for the first time know there
+// are voices."): these keys, reset by newRide() (not by a respawn or Resume).
+export const FIRST_KINDS = ['hiker', 'biker', 'kids', 'onewheel', 'ranger', 'karen'];
 export const PASSER_GAP = 25; // s of riding at least between two different encounters' greetings (a bell is not a greeting)
 export const P_KAREN = 0.25; // of hiker groups, led by one who will tell you off
 
@@ -101,6 +115,8 @@ export const SHOUTS = {
 };
 const SHOUT_DIST = { ranger: 25, karen: 16 }; // m on the ground from the player
 const SHOUT_REARM = 45; // m away before the same person shouts again
+const HOOT_LEAD = 1.4; // s: a onewheeler hoots this long before it meets the player, at least 22 m off ...
+const HOOT_MAX = 36; // ... and at most this (chatter.js HEAR_DIST 40: nearer than that, or main.js plays the stand-in)
 
 // What they say. One line an encounter is subtitled and spoken (the leader's); the others only make the sound.
 // Every line is recorded, word for word, by each of its kind's voices (chatter.js PASSER_VOICE, tools/voices.mjs):
@@ -345,6 +361,8 @@ export class Passersby {
     this.time = 0;
     this.srng = makeRng(((opts.seed ?? 0x51ed) ^ 0x5a1d) >>> 0 || 1); // which encounters speak (its own stream: nothing else moves)
     this.lastSpoke = -Infinity; // when the last encounter that spoke began to
+    this.firsts = new Set(); // FIRST_KINDS met and heard this ride (newRide clears it)
+    this.voiced = opts.voiced || (() => true); // (key, voice) => that voice's recording is loaded (main.js asks chatter.js; headless: yes)
     this.enabled = true; // the director (the encounters that come and go)
     this.postsOn = opts.posts ?? true; // the people standing by the trail (postAt)
     this.postAlive = new Set(); // cells whose post is set up now
@@ -358,6 +376,16 @@ export class Passersby {
   }
   _pick([a, b]) {
     return a + this.rng() * (b - a);
+  }
+
+  /** A new ride (Ride on the title screen, Ride again, a Start at pick while paused): the firsts speak again. */
+  newRide() {
+    this.firsts.clear();
+    this.lastSpoke = -Infinity;
+  }
+  /** A first line (FIRST_KINDS key) that could not be heard after all (chatter.js gave up on it): the next one of that kind is first. */
+  rearm(key) {
+    this.firsts.delete(key);
   }
 
   /** Remove everybody. */
@@ -515,7 +543,7 @@ export class Passersby {
     const n = mode === 'post' ? 1 : opts.count ?? Math.round(this._pick([K.group[0] - 0.49, K.group[1] + 0.49]));
     const side = post ? post.side : (mode === 'ahead' ? -1 : 1) * pdir; // the player's left (+x heading +s), or right for a group being caught
     const lane = post ? Math.abs(post.d) : mode === 'post' ? (POST_LANE[0] + POST_LANE[1]) / 2 : mode === 'overtake' ? (kind === 'onewheel' ? 1.0 : Math.max(K.lane, 1.9)) : K.lane; // (an overtaker goes round the player: wide enough to clear them)
-    const speak = opts.speak ?? this.srng() < PASSER_SPEAK_CHANCE;
+    const speak = opts.speak ?? this.srng() < (PASSER_SPEAK_CHANCE[kind] ?? 0);
     const e = { id: NEXT_ID++, speak, forced: opts.speak === true, spoken: false, kind, mode, side, pdir, lane, post, truck: null, members: [] };
     const v0 = mode === 'post' ? 0 : this._pick(K.speed);
     const karen = kind === 'hiker' && (mode === 'post' || (opts.karen ?? this.rng() < P_KAREN));
@@ -540,7 +568,7 @@ export class Passersby {
         s: at,
         d: side * lane,
         dir,
-        v: Math.min(v0 * (forced ? 1 : 0.95), K.grip ? Math.min(bendLimit(at, dir, K.grip, K.brake), steepLimit(at, dir, K.brake)) : Infinity),
+        v: Math.min(v0 * (forced || K.steady ? 1 : 0.95), K.grip ? Math.min(K.steady ? Infinity : bendLimit(at, dir, K.grip, K.brake), steepLimit(at, dir, K.brake)) : Infinity),
         v0: v0 * (1 + (i ? (this.rng() - 0.5) * 0.04 : 0)),
         gapWant: gap,
         offset: kind === 'kids' ? (this.rng() - 0.5) * 1.1 : 0, // across the lane (loose when nobody is near)
@@ -649,7 +677,7 @@ export class Passersby {
       if (a.kind !== 'onewheel') want *= clamp(1 - grade * 3.5, 0.45, 1.2);
       // and ease off a little passing people (not the onewheelers: they are sending it)
       if (a.kind !== 'onewheel' && nearest < 16) want *= 0.8;
-      limit = Math.min(bendLimit(a.s, a.dir, K.grip, K.brake), steepLimit(a.s, a.dir, K.brake)); // whatever else: the bends and steep drops ahead
+      limit = Math.min(K.steady ? Infinity : bendLimit(a.s, a.dir, K.grip, K.brake), steepLimit(a.s, a.dir, K.brake)); // whatever else: the bends (not a onewheeler's: ONEWHEEL_SPEED) and steep drops ahead
     }
     if (!a.leader) {
       // keep our place in the group: gapWant metres of trail behind the one in front
@@ -779,12 +807,15 @@ export class Passersby {
         a.shoutArmed = false;
         a.point = 1;
         const variant = Math.floor(this.rng() * SHOUTS[scold].length);
-        this.events.push({ type: 'shout', event: scold, variant, text: SHOUTS[scold][variant], kind: a.kind, label: K.label, x: a.x, z: a.z, agent: a });
+        const first = !this.firsts.has(scold) && !!this.voiced(scold, '');
+        if (first) this.firsts.add(scold);
+        this.events.push({ type: 'shout', event: scold, variant, text: SHOUTS[scold][variant], kind: a.kind, label: K.label, x: a.x, z: a.z, agent: a, first });
       }
       a.point = Math.max(0, a.point - dt * (playerDist < 14 ? 0.15 : 0.45));
       a.cross = a.karen && a.v < 0.1 && a.point < 0.05;
     }
-    const greetAt = a.kind === 'onewheel' ? 22 : a.kind === 'hiker' ? 14 : a.mode === 'overtake' ? 16 : 15;
+    // (a onewheeler's hoot starts at least HOOT_LEAD s before it reaches the player, as they close at up to 27 m/s; within HEAR_DIST)
+    const greetAt = a.kind === 'onewheel' ? clamp(HOOT_LEAD * Math.abs(a.dir * a.v - pl.vs), 22, HOOT_MAX) : a.kind === 'hiker' ? 14 : a.mode === 'overtake' ? 16 : 15;
     if (!scold && !a.said && playerDist < greetAt && (a.mode !== 'overtake' || trailLength(pl.s, a.s) * a.dir < 0)) {
       a.said = true;
       a.wave = a.kind === 'onewheel' || a.kind === 'kids' || a.kind === 'hiker' || a.mode === 'oncoming' ? 1 : 0;
@@ -809,8 +840,14 @@ export class Passersby {
     let nc = 0;
     _cand[nc++] = pref;
     for (const m of [0.6, 1.0, 1.4, 1.8, 2.4, 3.0, 3.6]) _cand[nc++] = e.side * m;
+    // a onewheeler (steady) also tries the other side, scored worse: its own can be shut (a berm jump's dirt), and at
+    // ONEWHEEL_SPEED it must get round rather than stop (the other kinds are as they were)
+    if (KINDS[a.kind].steady) for (const m of [-0.6, -1.0, -1.4]) _cand[nc++] = e.side * m;
+    // ... and dodges whoever is within its braking reach ahead (below in _stepAgent), not only who it meets within MEET_TIME:
+    // closing slowly on the friends at 32 mph it braked for one in its lane that it never tried to go round, and stayed behind
+    const reach = KINDS[a.kind].steady ? 2 + a.v * 0.9 : 0;
     for (let i = 0; i < obs.length; i += 4) {
-      if (!this._meets(obs, i) || nc > 60) continue;
+      if (!this._meets(obs, i, reach, a.dir) || nc > 60) continue;
       _cand[nc++] = obs[i + 1] + clr + 0.05;
       _cand[nc++] = obs[i + 1] - clr - 0.05;
     }
@@ -821,7 +858,7 @@ export class Passersby {
       const d = _cand[c];
       if (Math.abs(d) > LANE_MAX) continue;
       let blocked = false;
-      for (let i = 0; i < obs.length && !blocked; i += 4) if (this._meets(obs, i) && Math.abs(d - obs[i + 1]) < clr) blocked = true;
+      for (let i = 0; i < obs.length && !blocked; i += 4) if (this._meets(obs, i, reach, a.dir) && Math.abs(d - obs[i + 1]) < clr) blocked = true;
       if (blocked) continue;
       _cand[n] = d;
       _score[n++] = Math.abs(d - pref) + (Math.sign(d) !== Math.sign(e.side) ? 2.5 : 0) + 0.25 * Math.abs(d - a.d);
@@ -844,11 +881,12 @@ export class Passersby {
     return NaN;
   }
 
-  /** Whether obstacle i (in the flat obs list: rel, d, closing, ground) is one we are meeting now. */
-  _meets(obs, i) {
+  /** Whether obstacle i (in the flat obs list: rel, d, closing, ground) is one we are meeting now (or is within `reach` m ahead, going `dir`). */
+  _meets(obs, i, reach = 0, dir = 1) {
     const rel = Math.abs(obs[i]);
     const closing = obs[i + 2];
-    return rel < 4.5 || obs[i + 3] < 4 || (closing > 0.3 && rel / closing < MEET_TIME);
+    const ahead = obs[i] * dir;
+    return rel < 4.5 || obs[i + 3] < 4 || (closing > 0.3 && rel / closing < MEET_TIME) || (ahead > 0 && ahead < reach);
   }
 
   _cue(a, pl, R) {
@@ -856,8 +894,13 @@ export class Passersby {
     const sound0 = a.kind === 'kids' && a.index % 2;
     // only some encounters greet, and not two within PASSER_GAP; the rest ride by quietly (a kid's bell still rings)
     const e = a.enc;
-    if (!e.spoken && e.speak && (e.forced || this.time - this.lastSpoke >= PASSER_GAP)) {
+    // the first of its kind this ride always speaks (if its voice is loaded), PASSER_GAP or not
+    const voices = PASSER_VOICE[a.kind];
+    const voice0 = voices ? voices[e.members[0].look0 % voices.length] : '';
+    const first = !e.spoken && !e.members[0].karen && !this.firsts.has(a.kind) && !!voices && !!this.voiced(a.kind, voice0); // (a Karen's group: she scolds, that is the 'karen' first)
+    if (!e.spoken && (first || (e.speak && (e.forced || this.time - this.lastSpoke >= PASSER_GAP)))) {
       e.spoken = true;
+      e.first = first; // (the kind is used up when the leader's line goes out, below: a fall before that leaves it armed)
       this.lastSpoke = this.time;
     }
     if (!e.spoken && !sound0) return;
@@ -868,11 +911,11 @@ export class Passersby {
     const variant = a.leader && !quiet ? Math.floor(this.rng() * lines.length) : -1;
     const text = a.leader && !quiet ? lines[variant] : '';
     // whose voice: one of the kind's, the same for the whole encounter (from the leader's looks: no extra rng draw)
-    const voices = PASSER_VOICE[a.kind];
     const voice = text && voices ? voices[a.look0 % voices.length] : '';
+    if (text && e.first) this.firsts.add(a.kind);
     const rel = trailLength(pl.s, a.s);
     const closing = (pl.vs - a.dir * a.v) * Math.sign(rel || 1); // + : coming together
-    this.events.push({ type: 'cue', kind: a.kind, sound, text, voice, mode, variant, label: K.label, x: a.x, z: a.z, closing, size: a.size });
+    this.events.push({ type: 'cue', kind: a.kind, sound, text, voice, mode, variant, label: K.label, x: a.x, z: a.z, closing, size: a.size, first: !!(text && e.first), agent: a });
   }
 
   // --- debug hooks ------------------------------------------------------------------

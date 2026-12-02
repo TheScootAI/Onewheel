@@ -16,7 +16,8 @@ downloaded but their voices (eight sprites, about 0.9 MB, after the title screen
   quarter of the groups led by a **Karen**, `P_KAREN`: visor or sun hat, fanny pack, arms crossed,
   scolds instead of greeting), mountain bikers (5.5 to 8.5 m/s, 1 or 2), **kids on bikes** (3.2 to
   5.5 m/s, 3 to 5 in a loose bunch with one lagging, drawn at 0.6 to 0.7 the size), other
-  **onewheelers** (11.2 to 12.4 m/s, 1 or 2, flat out), and **rangers** standing by the trail.
+  **onewheelers** (`ONEWHEEL_SPEED` 14.3 m/s, 32 mph, 1 or 2, flat out: see "Onewheelers hold 32 mph"
+  below), and **rangers** standing by the trail.
   Director weights: hikers 0.3, bikers 0.3, onewheelers 0.25, kids 0.15.
 - **The director**: every `ENCOUNTER_EVERY` 20 to 70 s of riding (seeded: the same ride gives the
   same traffic), at most `MAX_ALIVE` 2 at once, and its clock only runs once the player is past `START`
@@ -53,12 +54,14 @@ downloaded but their voices (eight sprites, about 0.9 MB, after the title screen
   brakes to a stop short of a bridge while any rider is within 70 m (`bridgeAhead`), then crosses
   in the middle. **Bends**: `bendLimit(s, dir, grip, brake)` looks 36 m of trail the way it is
   going (physics.js `trailSpeed` only looks toward +s); a bike is under 6 m/s at every hairpin
-  apex, kids slower, onewheelers about 6. **Steep drops** (`steepLimit`): everyone on wheels rolls the face at 3.2 m/s, down it or up it, braking in time (`steepAhead`). Bikes slow uphill (to 0.45) and ease to 0.8 passing people.
+  apex, kids slower; onewheelers do not slow for bends at all (`steady`, below). **Steep drops** (`steepLimit`): everyone on wheels rolls the face at 3.2 m/s, down it or up it, braking in time (`steepAhead`). Bikes slow uphill (to 0.45) and ease to 0.8 passing people.
 - **Reactions**: a hiker steps out to 2.5 m and stops, facing you, when a rider is within 26 m and
   closing, waves, and walks on when everyone is 8 m past (or 7 s). Greetings at 14 to 22 m (one
   subtitle per encounter, the leader's), a bike bell at 26 m behind you before "On your left!",
   whoops from onewheelers at 22 m. A ranger shouts once within 25 m, a Karen within 16 m (re-armed
-  45 m away), points and jabs at you, and turns to watch you go by; nobody chases.
+  45 m away), points and jabs at you, and turns to watch you go by; nobody chases. A onewheeler's hoot
+  starts `HOOT_LEAD` 1.4 s of closing speed before it meets you, 22 m at least and `HOOT_MAX` 36 m at most
+  (inside `HEAR_DIST` 40, or main.js plays the stand-in): oncoming at 32 mph you close at up to 27 m/s.
 - **Shouts go through chatter.js** (`{ type: 'shout', event: 'ranger' | 'karen', variant, text,
   label, from, dist }`, `STRANGER_EVENTS`, speaker `'stranger'`): one speaker at a time with the
   friends, heard only within `HEAR_DIST` (measured when due), cooldowns 20 s (ranger) and 12 s
@@ -100,11 +103,50 @@ downloaded but their voices (eight sprites, about 0.9 MB, after the title screen
 - Not verified: anything heard, frame rate on a phone. Screenshots: hikers, bikers and kids both
   ways, onewheelers both ways at the moment of passing, a biker below a mountain hairpin, a ranger
   with his truck, a Karen (see the playtest skill, "Trail traffic").
-- **Only some passers-by greet** (the owner: "No need for everyone who we pass to say something."):
-  `PASSER_SPEAK_CHANCE` 0.25 of encounters speak (decided at `begin` from `Passersby.srng`, its own
+- **Only some passers-by greet** (the owner: "No need for everyone who we pass to say something."; then
+  "The hikers are a bit too quiet now, bump up their chances of saying something a little bit."):
+  `PASSER_SPEAK_CHANCE` per kind, hikers and kids 0.375 (was 0.25), bikers and onewheelers 0.25, of encounters speak (decided at `begin` from `Passersby.srng`, its own
   seeded stream, so nothing else moves and the same ride gives the same speakers), never two different
   encounters within `PASSER_GAP` 25 s of riding, and each person greets once (`a.said`). A quiet
   encounter makes no cue at all, except a kid's bell. `force()` (debug hook) speaks unless `speak: false`.
   The rangers' and Karens' scolding shouts are a separate system with their own cooldowns and are
   unchanged. Measured over a 900 s autopilot ride with an encounter every 4 to 10 s: 10 greetings in
-  84 encounters (12%; before, every encounter greeted). `tests/passersby.test.mjs`.
+  84 encounters (12%; before, every encounter greeted). `tests/passersby.test.mjs`. After the hikers' raise
+  (2026-12-02), sixteen 30-minute rides at the real cadence, the player stopping, crawling and at 6.5 to 9 m/s:
+  hikers spoke in 19 of 113 encounters before (17%), 18 of 91 after not counting the first hiker of each ride
+  (20%), 34 of 91 counting it (37%); kids 13 of 64 (20%) -> 17 of 64 (27%) and 33 with the firsts; bikers and
+  onewheelers unchanged at about 23%. The chance is not all that gates it: `PASSER_GAP` 25 s (the firsts
+  take it too) and encounters that go before they are met.
+- **Onewheelers hold 32 mph** (the owner: "The NPCs that pass by on the onewheel need to maintain like
+  32mph even around corners so they take off. I was able to keep up and even get ahead of him and since he
+  looks bad, it is not great."). Before, three things let you keep up: their speed (11.2 to 12.4 m/s, 25 to
+  28 mph, under the player's 30), `bendLimit` (grip 2.9 to 7.5 m/s^2: about 6 m/s at a hairpin apex, 3.8 to 8.4 m/s
+  measured through the first mountain's switchbacks) and a start at 0.95 of it. Now `ONEWHEEL_SPEED` 14.3 m/s
+  (32 * 0.44704), `steady: true` (no bend limit: they whip round hairpins; the lean is visual, clamped at 0.5 rad),
+  a start at full speed, `accel` 4 (was 2.6) back up after a brake. What still slows one: a steep drop's face
+  (`steepLimit` 3.2 m/s, kept: everyone rolls it), a bridge held for a rider, and anyone in its way that it
+  cannot get round (the traffic rules). An overtake is now possible while the player is under 12.8 m/s (was
+  9.7). Two solver changes, onewheelers only (`steady`; the other kinds are as they were): it also tries the
+  other side (-0.6, -1.0, -1.4 m, scored worse), since a berm jump's dirt can shut a lane's whole side
+  (`jumpDirtDistance`: with own-side candidates only, an agent there stood still for good, found at z 4972;
+  the other kinds still can, a known gap), and it dodges anyone within its braking reach ahead (2 + 0.9 v m,
+  `_meets(..., reach)`), not only who it meets within `MEET_TIME`: closing slowly on the friends at 32 mph it
+  braked for one in its lane it never tried to go round, and stayed behind the group. A forced one (`force()`
+  skips the director's checks) in a brush run still waits behind the riders: only the tread is free there.
+  `tests/passersby.test.mjs` ("hold 32 mph"): over the first mountain's hairpins and ordinary bends, both
+  ways, never under 14.0 m/s more than 8 m from the player, never within `RIDER_SPACE`, and once by, the gap
+  only grows; with the two friends and the player at 25 to 28 mph it gets by all three within 25 s and is
+  not caught again.
+- **The first of each kind speaks** (the owner: "The first Karin, Hiker, ranger, etc should all say something
+  the first time. that way people playing for the first time know there are voices."). `FIRST_KINDS` hiker,
+  biker, kids, onewheel, ranger, karen (a Karen-led group counts as karen, not hiker): the first encounter
+  of each in a ride whose recording is loaded (`Passersby.voiced(key, voice)`, main.js asks
+  `chatter.hasVoice`; headless: always) speaks whatever its draw said and regardless of `PASSER_GAP`; its cue
+  or shout carries `first`. Decided in `_cue` (and at the shout), not at `begin`. main.js sends a first
+  greeting to chatter.js as `{ type: 'greet' }` (not `greet()`, which drops it when someone is talking): it
+  waits up to `FIRST_WAIT` 4 s for the speaker to be free (no QUIET gap, no cooldown; one speaker at a time
+  still), within `HEAR_DIST`; a first shout likewise skips its cooldown and waits 4 s. Not heard by then
+  (out of earshot, a higher priority line, no recording): its key goes into `chatter.missed`, main.js hands
+  it to `passersby.rearm(key)` and the next of that kind is first. `Passersby.newRide()` (main.js beside
+  `hud.newRide()`: Ride, Ride again, a Start-at pick while paused) clears it; `clear()` (a respawn, a
+  teleport) does not. `tests/passersby.test.mjs`, `tests/chatter.test.mjs`.

@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { Chatter, CONVO, CONVOS, CONVO_CAST, CONVO_SPEAKERS, CONVO_TRIO, EVENTS, HEAR_DIST, NONVERBAL, PASSER_VOICE, SIGNATURE_EVENTS, STRANGER_VOICE, convoLines, rideVoices } from '../src/chatter.js';
+import { Chatter, FIRST_WAIT, CONVO, CONVOS, CONVO_CAST, CONVO_SPEAKERS, CONVO_TRIO, EVENTS, HEAR_DIST, NONVERBAL, PASSER_VOICE, SIGNATURE_EVENTS, STRANGER_VOICE, convoLines, rideVoices } from '../src/chatter.js';
 import { LINES, passerScript, SHOUTS } from '../src/world/passersby.js';
 import { Sound } from '../src/audio.js';
 
@@ -501,6 +501,52 @@ test('a passer-by greeting: its recording when there is one and nobody is talkin
   run(wrong, 0.1);
   assert.equal(wrong.greet({ ...g, text: 'Something else' }), null);
   assert.equal(wrong.greet({ ...g, variant: 99 }), null);
+});
+
+test("the first passer-by of a kind (passersby.js FIRST_KINDS) waits its turn instead of being dropped, and is given back if never heard", () => {
+  // the owner: "The first Karin, Hiker, ranger, etc should all say something the first time. that way people playing for the first time know there are voices."
+  const b = bank(2);
+  b.hikerf = { oncoming: LINES.hiker.oncoming.map((text, i) => ({ t: 1 + i * 2, d: 1.1, text })) };
+  b.parkranger = { ranger: [0, 1, 2].map((v) => ({ t: v * 3, d: 1.5, text: 'x' })) };
+  assert.ok(Chatter.prototype.hasVoice.call({ bank: b }, 'hiker', 'hikerf') && !Chatter.prototype.hasVoice.call({ bank: b }, 'hiker', 'hikerm'));
+  assert.ok(Chatter.prototype.hasVoice.call({ bank: b }, 'ranger', '') && !Chatter.prototype.hasVoice.call({ bank: b }, 'karen', ''));
+  const g = { type: 'greet', kind: 'hiker', voice: 'hikerf', mode: 'oncoming', variant: 2, text: LINES.hiker.oncoming[2], label: 'Hiker', from: { x: 0, z: 0 }, dist: () => 10 };
+  // a friend is talking (a 2 s line): the hello is not dropped (greet() would be), it follows, with no QUIET gap
+  const ch = new Chatter(b, 9);
+  ch.event({ type: 'passed', who: 0 });
+  run(ch, 0.2);
+  assert.ok(ch.speaking);
+  ch.event(g);
+  let said = run(ch, 5);
+  const hello = said.find((l) => l.who === 'passer');
+  assert.ok(hello, 'the first hiker said hello');
+  assert.equal(hello.text, LINES.hiker.oncoming[2]);
+  assert.equal(hello.character, 'hikerf');
+  assert.equal(hello.label, 'Hiker');
+  assert.ok(hello.at >= 2 && hello.at < FIRST_WAIT, `after the friend's line, at ${hello.at.toFixed(2)} s`);
+  assert.deepEqual(ch.missed, []);
+  // a first ranger: no cooldown (one was just said), and a longer wait
+  const r = new Chatter(b, 9);
+  run(r, 0.1);
+  r.event({ type: 'shout', event: 'ranger', variant: 0, text: 'a', label: 'Park ranger', dist: () => 10 });
+  run(r, 2);
+  r.event({ type: 'shout', event: 'ranger', variant: 1, text: 'b', label: 'Park ranger', dist: () => 10 });
+  assert.equal(run(r, 3).length, 0, 'an ordinary shout inside its cooldown is dropped');
+  r.event({ type: 'shout', event: 'ranger', variant: 1, text: 'b', label: 'Park ranger', dist: () => 10, first: true });
+  said = run(r, 3);
+  assert.equal(said.length, 1);
+  assert.equal(said[0].who, 'stranger');
+  // never heard (out of earshot all along, or no recording): its key comes back in `missed`
+  const far = new Chatter(b, 9);
+  run(far, 0.1);
+  far.event({ ...g, dist: () => HEAR_DIST + 5 });
+  assert.equal(run(far, FIRST_WAIT + 1).length, 0);
+  assert.deepEqual(far.missed, ['hiker']);
+  const bare = new Chatter(bank(), 9);
+  run(bare, 0.1);
+  bare.event(g);
+  assert.equal(run(bare, FIRST_WAIT + 1).length, 0);
+  assert.deepEqual(bare.missed, ['hiker']);
 });
 
 // --- Rootbeer's catch phrase (the owner: "Rootbeer has a catch phrase. 'I am Rootbeer...Rootbeer Float. Get it?'")
@@ -1085,6 +1131,19 @@ test('anything else above the chat cuts it off too: a stranger, steep-drop talk;
   const cs = convosOf(said);
   assert.equal(cs[0].turns.length, CONVOS[cs[0].id].length, 'all of it');
   assert.ok(said.slice(0, cs[0].turns.length).every((l) => l.event === 'convo'), 'nothing in between');
+  // nor does a first passer-by's hello (it waits, like greet(), and is handed back if the talk outlasts FIRST_WAIT)
+  const b = convoBank();
+  b.hikerf = { oncoming: LINES.hiker.oncoming.map((text, i) => ({ t: 1 + i * 2, d: 1.1, text })) };
+  const gc = new Chatter(b, 4);
+  const heard = [];
+  while (!heard.length) run(gc, DT, trio(), heard);
+  gc.event({ type: 'greet', kind: 'hiker', voice: 'hikerf', mode: 'oncoming', variant: 0, text: LINES.hiker.oncoming[0], label: 'Hiker', from: { x: 0, z: 0 }, dist: () => 10 });
+  run(gc, WHOLE, trio(), heard);
+  assert.equal(gc.songCut, false, 'the hello cut the conversation');
+  const gcs = convosOf(heard);
+  assert.equal(gcs[0].turns.length, CONVOS[gcs[0].id].length, 'all of it');
+  const hello = heard.find((l) => l.who === 'passer');
+  assert.ok(hello ? hello.at >= gcs[0].turns[gcs[0].turns.length - 1].at : gc.missed.includes('hiker'), 'heard after it, or handed back');
 });
 
 test('while a conversation runs the chat keeps out of it; the menu or a pause ends it', () => {

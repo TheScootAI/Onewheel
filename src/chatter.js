@@ -38,6 +38,13 @@ export const STRANGER_VOICE = { ranger: 'parkranger', karen: 'karen' };
 // The trail traffic's greetings and hoots (world/passersby.js LINES): each kind's voices, one chosen per
 // encounter. A voice's recordings are bank[voice][mode][variant], item i being LINES[kind][mode][i].
 export const PASSER_VOICE = { hiker: ['hikerf', 'hikerm'], biker: ['biker'], kids: ['kidgirl', 'kidboy'], onewheel: ['wheeler'] };
+// The first of each kind of passer-by in a ride always says its line (world/passersby.js FIRST_KINDS; the owner: "The
+// first Karin, Hiker, ranger, etc should all say something the first time. that way people playing for the first time
+// know there are voices."): its shout or greeting comes with `first`, waits up to FIRST_WAIT s for a free moment (one
+// speaker at a time still: no QUIET gap, no cooldown), and if it is not heard by then its key goes into `missed`, which
+// main.js hands back to passersby.js (rearm) so the next one of that kind is first instead.
+export const FIRST_WAIT = 4;
+
 /** The voice sprites a ride wants: its characters' (player, friends), the strangers' and the passers-by's (always, they turn up on any ride). */
 export function rideVoices(characters) {
   return [...characters.filter(Boolean), ...Object.values(STRANGER_VOICE), ...Object.values(PASSER_VOICE).flat()];
@@ -678,6 +685,8 @@ export class Chatter {
     this.bartMode = null; // null: now and then; true: every chance (?bart=1); false: never (?bart=0)
     this.bartLast = false;
     this.bartAt = -Infinity;
+    this.firstDue = new Map(); // first lines waiting (FIRST_WAIT): key -> until
+    this.missed = []; // first lines given up on (keys): main.js drains it
     this._newRide();
   }
 
@@ -796,7 +805,15 @@ export class Chatter {
       case 'shout':
         // { type: 'shout', event: 'ranger' | 'karen', variant, text, label, from: {x, z}, dist: m or () => m from the player }
         if (!STRANGER_EVENTS.includes(ev.event)) break;
-        this._add({ at: t, until: t + 2, prio: P_TRICK, speaker: 'stranger', event: ev.event, variant: ev.variant | 0, text: ev.text || '', label: ev.label || '', from: ev.from || null, dist: ev.dist });
+        this._add({ at: t, until: t + (ev.first ? FIRST_WAIT : 2), prio: P_TRICK, speaker: 'stranger', event: ev.event, variant: ev.variant | 0, text: ev.text || '', label: ev.label || '', from: ev.from || null, dist: ev.dist, first: ev.first ? ev.event : undefined });
+        if (ev.first) this.firstDue.set(ev.event, t + FIRST_WAIT);
+        break;
+      case 'greet':
+        // { type: 'greet', kind, voice, mode, variant, text, label, from, dist }: the first passer-by of its kind this ride
+        // (passersby.js cue with `first`), which waits its turn where any other greeting is dropped (see greet)
+        // (quiet: it never cuts a conversation off, as greet() never did; it waits, and is handed back if the talk outlasts FIRST_WAIT)
+        this._add({ at: t, until: t + FIRST_WAIT, prio: P_TRICK, quiet: true, speaker: 'passer', event: 'greet', g: ev, label: ev.label || '', from: ev.from || null, dist: ev.dist, first: ev.kind });
+        this.firstDue.set(ev.kind, t + FIRST_WAIT);
         break;
       case 'dropWait':
         // said as they stop, and once more (the other variant) if they are still standing there
@@ -828,6 +845,10 @@ export class Chatter {
   update(dt, s) {
     this.now += dt;
     this.ctx = s;
+    for (const [key, until] of this.firstDue) if (this.now > until) {
+      this.firstDue.delete(key);
+      this.missed.push(key);
+    }
     if (!s.riding) {
       this.queue.length = 0;
       if (this.convo) this._convoEnd(false);
@@ -845,12 +866,12 @@ export class Chatter {
       const q = this.queue[i];
       if (q.at > now) continue;
       const verbal = !NONVERBAL.has(q.event);
-      if ((verbal || q.quiet) && now - this.quietFrom < QUIET[q.prio]) continue;
-      if (now - (this.said.get(q.event) ?? -Infinity) < COOLDOWN[q.event]) {
+      if ((verbal || q.quiet) && !q.first && now - this.quietFrom < QUIET[q.prio]) continue;
+      if (!q.first && now - (this.said.get(q.event) ?? -Infinity) < COOLDOWN[q.event]) {
         this.queue.splice(i--, 1);
         continue;
       }
-      const pick = (event) => (q.speaker === 'stranger' ? (strangerNear(q) ? 'stranger' : null) : q.speaker === 'friend' ? this._pickFriend(q, event) : this._can(q.speaker, event) ? q.speaker : null);
+      const pick = (event) => (q.speaker === 'stranger' ? (strangerNear(q) ? 'stranger' : null) : q.speaker === 'passer' ? (strangerNear(q) && this._greetLine(q.g) ? 'passer' : null) : q.speaker === 'friend' ? this._pickFriend(q, event) : this._can(q.speaker, event) ? q.speaker : null);
       let event = q.event;
       let who = pick(event);
       // (a line its speaker has no recording of, a pile-up's: the older line instead, if it has one; `alt`)
@@ -860,7 +881,9 @@ export class Chatter {
         continue;
       }
       this.queue.splice(i, 1);
+      if (q.first) this.firstDue.delete(q.first);
       if (who === 'stranger') return this._stranger(q, now);
+      if (who === 'passer') return { ...this._greetPlay(q.g), label: q.label, from: q.from };
       const character = this._character(who);
       const list = this.bank[character][event];
       const variant = this._variant(character, event, list.length);
@@ -1081,13 +1104,31 @@ export class Chatter {
    */
   greet(g) {
     if (!this.ctx || !this.ctx.riding || this.now < this.busyUntil || !g.text) return null;
-    const list = this.bank[g.voice] && this.bank[g.voice][g.mode];
+    if (!this._greetLine(g)) return null;
+    return this._greetPlay(g);
+  }
+  /** The recording of greeting g (bank[voice][mode][variant], its text word for word), or null. */
+  _greetLine(g) {
+    const list = g && g.text && this.bank[g.voice] && this.bank[g.voice][g.mode];
     const line = Array.isArray(list) ? list[g.variant] : null;
-    if (!line || line.text !== g.text) return null;
+    return line && line.text === g.text ? line : null;
+  }
+  _greetPlay(g) {
+    const line = this._greetLine(g);
     const d = Math.max(0.2, +line.d || 1);
     this.busyUntil = this.now + d + 0.25;
     this.quietFrom = this.now + d;
     return { character: g.voice, event: g.mode, variant: g.variant, who: 'passer', t: +line.t || 0, d, text: line.text };
+  }
+  /**
+   * Whether the first line of a FIRST_KINDS key can be heard as a recording: 'ranger' / 'karen' their shouts' voice,
+   * a passer-by kind `voice` (the encounter's, PASSER_VOICE) has decoded. passersby.js asks this (its `voiced`).
+   */
+  hasVoice(key, voice) {
+    const id = STRANGER_VOICE[key] || voice;
+    const v = id && this.bank[id];
+    if (!v) return false;
+    return STRANGER_VOICE[key] ? Array.isArray(v[key]) && v[key].length > 0 : Object.keys(v).length > 0;
   }
 
   /** The speaker is busy talking right now. */
