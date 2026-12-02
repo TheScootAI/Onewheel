@@ -2,7 +2,7 @@
 // pinned to the numbers the game had before there was a choice, so day never changes.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { TIME_KEY, TIME_NAMES, TIME_PRESETS, TIME_NAME, TIME, pickTime, saveTime, STYLE_NAMES, STYLE_NAME, STYLE, WATERCOLOR, STORYBOOK, OBJECTS, pickStyle, styled } from '../src/timeofday.js';
+import { TIME_KEY, TIME_NAMES, TIME_PRESETS, TIME_NAME, TIME, pickTime, saveTime, STYLE_NAMES, STYLE_NAME, STYLE, WATERCOLOR, STORYBOOK, OBJECTS, WASH, WASH_RANGE, pickWash, pickStyle, styled } from '../src/timeofday.js';
 
 const store = (init = {}) => {
   const m = new Map(Object.entries(init));
@@ -147,20 +147,40 @@ test('the watercolour has no light shafts and no bloom (its grade must cost no m
   assert.equal(WATERCOLOR.bloom, false);
 });
 
-test("the watercolour's grade never moves the picture: the scene is read at its own place, and the paper only tints (tools/swim.cjs)", async () => {
-  // (the owner: "water color is too trippy, it makes me sick ... I like water color, is just is too wavy": a wobble read the
-  // scene through a noise fixed to the screen, and the wash steps followed the paper, so every edge swam while riding)
-  assert.equal(WATERCOLOR.wobble, undefined);
+test("the watercolour's grade moves the picture only by its one broad wobble, scaled by ?wash= (tools/swim.cjs)", async () => {
+  // (the owner: "water color is too trippy, it makes me sick ... I like water color, is just is too wavy": a FINE wobble
+  // (34 cycles a screen height) read the scene through a noise fixed to the screen, and the wash steps followed the paper,
+  // so every edge swam while riding. Then: "It needs to feel a bit more like you are in the painting. Maybe try them
+  // around 6": a broad, small wobble came back, as one knob)
+  const [cycles, reach] = WATERCOLOR.wobble;
+  assert.ok(cycles >= 2 && cycles <= 8, 'broad: a few cycles a screen height, never the fine shimmer');
+  assert.ok(reach > 0 && reach <= 0.005, 'small: at most half a percent of the screen height at ?wash=1');
+  assert.ok(reach * WASH_RANGE[1] <= 0.008, 'the most ?wash= can ask for stays short of the first version');
   const { readFileSync } = await import('node:fs');
   const src = readFileSync(new URL('../src/post.js', import.meta.url), 'utf8');
   const grade = src.slice(src.indexOf('const WC_PARS'), src.indexOf('export class Post'));
-  // the scene's coordinate is set once, to the pixel's own
-  assert.deepEqual(grade.match(/\buv\s*[-+*/]?=[^=]/g), ['uv = ']);
+  // the scene's coordinate is set to the pixel's own, then moved exactly once: by the wobble, times uWash
+  assert.deepEqual(grade.match(/\buv\s*[-+*/]?=[^=]/g).sort(), ['uv += ', 'uv = ']);
   assert.ok(grade.includes('vec2 uv = vUv;'));
+  assert.match(grade.match(/uv \+=[^;]*;/)[0], /owPaper\.rg[^;]*\* uWash;$/);
   // the paper is never part of a threshold: the wash steps are a function of the pixel's value alone
   const steps = grade.slice(grade.indexOf('float owS ='), grade.indexOf('o *= mix(1.0, clamp(owQ'));
-  assert.ok(steps.length > 50 && !/owCloud|owTooth|owPaper|owSp|vUv|gl_FragCoord/.test(steps), steps);
+  assert.ok(steps.length > 50 && !/owCloud|owTooth|owPaper|owSp|vUv|gl_FragCoord|uWash/.test(steps), steps);
   // and what the paper does tint stays faint (it is fixed to the screen: the picture moves under it)
   assert.ok(WATERCOLOR.grain[0] <= 0.03 && WATERCOLOR.grain[1] <= 0.015);
   assert.ok(WATERCOLOR.edge <= 0.1);
+});
+
+test("?wash= is the wobble's strength: 1 when not asked, clamped to its range, nonsense ignored", () => {
+  assert.deepEqual(WASH_RANGE, [0, 2]);
+  assert.equal(WASH, 1); // (Node: no URL)
+  assert.equal(pickWash(null), 1);
+  assert.equal(pickWash(P('')), 1);
+  assert.equal(pickWash(P('wash=')), 1); // (Number('') is 0: not a pick)
+  assert.equal(pickWash(P('wash=0')), 0);
+  assert.equal(pickWash(P('wash=0.5')), 0.5);
+  assert.equal(pickWash(P('wash=1.5')), 1.5);
+  assert.equal(pickWash(P('wash=7')), 2);
+  assert.equal(pickWash(P('wash=-1')), 0);
+  for (const bad of ['abc', 'NaN', 'Infinity', ' ']) assert.equal(pickWash(P('wash=' + encodeURIComponent(bad))), 1, bad);
 });

@@ -59,8 +59,11 @@ High and Ultra, by day and at sunset. All knobs are in `WATERCOLOR` in `src/time
 
 **The grade** (`post.js`; no pass and no buffer added, and eleven removed):
 - `rays: false`, `bloom: false`: no light shafts and no bloom (paper does not glow). A sunset's sun fans stay.
-- No wobble. The scene was once read a little off its place by a slow noise fixed to the paper (a hand's
-  line): every edge then swam over the screen while riding, and the owner felt sick (below, "Calm in motion").
+- `wobble`: the scene is read a little off its place by a BROAD noise on the paper (a hand's line: edges
+  breathe), 5.2 cycles a screen height, at most 0.0034 screen heights (1.3 px at 390, 2 px on the phone's 585)
+  times `?wash=` (the uniform `uWash`). The first version's was fine (34 cycles) and twice as far: every
+  edge swam over the screen while riding and the owner felt sick; then there was none, and the owner asked
+  for some back (below, "Calm in motion").
 - `pool`, `smear`: four more scene reads on the diagonals. Colour is dragged along the calmer diagonal
   (along an edge, never across it), and pigment pools dark where colour changes. Their reach is a share of
   the screen's height but at most 2.5 buffer pixels (`POOL_PX`: on an iPad's 1230 px it would be 4 px out),
@@ -95,9 +98,11 @@ High and Ultra, by day and at sunset. All knobs are in `WATERCOLOR` in `src/time
 - The tread must read at a glance at 844 x 390: check the phone shots after changing `steps`, `lift` or the palette.
 - Sky and fog values stay well under 1 (linear).
 - The paper is fixed to the screen and the mottle to the world; do not put either on the other.
-- **Nothing in the grade moves the picture, and nothing on the paper is a threshold.** The scene is read at
-  the pixel's own place; the paper may only tint, faintly. Anything new in the grade is run through
-  `tools/swim.cjs` first: its `swim` number must stay near the default style's (`tests/timeofday.test.mjs` holds the text).
+- **Only the one broad wobble moves the picture, and nothing on the paper is a threshold.** The scene is read
+  at the pixel's own place plus the wobble times `uWash`; the paper otherwise only tints, faintly. **Never let
+  anything fixed to the screen move the picture at a high frequency** (tens of cycles a screen height): that is
+  the shimmer that made the owner sick. Anything new in the grade is run through `tools/swim.cjs` first, at
+  `pan=3` as well as 12 (`tests/timeofday.test.mjs` holds the text, the wobble's caps and `?wash=`'s range).
 - No `texture2D` bias and no new `textureGrad` in a material without measuring it (above).
 
 ### Calm in motion
@@ -131,7 +136,7 @@ One knob at a time (z 120 and 1558, day; before 10.35 / 3.09):
 | **as shipped**: no wobble, steps by the pixel's value, grain 0.03 / 0.01 | 2.15 / 1.35 |
 
 So the wobble was nearly all of it, the paper-following wash steps the rest. What was done:
-- the wobble is gone (`WC_UV` only reads the paper; `WATERCOLOR.wobble` no longer exists);
+- the wobble is gone (`WC_UV` only reads the paper; it came back broad and small, below, "In the painting");
 - the wash steps no longer read the paper (`steps[2]` is where a step's soft edge starts);
 - the grain is fainter (`grain` 0.04 / 0.025 to 0.03 / 0.01): it is fixed to the screen, so it only tints;
 - the water's marbling is calmer (`water`: 16 bands at 0.7 to 10 at 0.55): the bands drift with the ripples.
@@ -142,6 +147,55 @@ What still does not move with the world: the paper's grain and cloudiness and th
 tint, about 1.4 of 255 on flat colour), as the default's vignette does not. What moves with it, as in the
 default: the banded light, the stepped leaf light, painted shadow edges, the world's mottle, smear and
 pooling (they follow the picture's own edges). `shimmer`, `time` and `step` are at or under the default's.
+
+#### In the painting: `?wash=`
+The owner, next: "Ok, so I like our original and all the other ones except Journey and Ink and wash. Can you
+adjust these values a little higher for watercolor? It needs to feel a bit more like you are in the painting.
+Maybe try them around 6". So the wobble came back as ONE knob, aimed at a swim of about 6 (edges, day):
+
+- `WATERCOLOR.wobble` = [5.2, 0.0034]: cycles per screen height (the paper's rg channels, period 4 in the
+  256 px texture laid 1.3 times a screen height, with a fainter octave at 10.4), and the reach in screen
+  heights at `?wash=1` (1.3 px at 390 px, 2 px at the phone's 585). The wash steps still do not follow the
+  paper (tried: steps on the cloudiness at 0.8 add 0.7 on edges and 0.7 on FLAT colour, from a channel with a
+  21 cycle octave: a screen-fixed threshold, the fine kind; dropped).
+- `?wash=N` (`pickWash`, `WASH_RANGE` [0, 2]; none or nonsense is 1) multiplies the reach, through the uniform
+  `uWash`: no recompile. `__tf.post.grade.material.uniforms.uWash.value = 1.5` changes it live (console).
+  0 is the calm version exactly (the scene read at its own place), 1 the default.
+
+Measured (`tools/swim.cjs`, High, 844 x 390, mean |difference| of 255 on edge / flat pixels; day z 120, 496,
+1558, 2700; sunset z 120, 1558):
+
+| watercolour | swim, day | swim, sunset | swim at pan 3 px, day (z 120, 1558) | shimmer, day | time, day | step, day |
+| --- | --- | --- | --- | --- | --- | --- |
+| default style (for reference) | 1.25 / 0.58 | 2.53 / 1.07 | | 10.16 / 2.35 | 2.33 / 0.55 | 28.81 / 18.21 |
+| first version (fine wobble) | 11.07 / 3.32 | 9.96 / 2.77 | | 8.31 / 1.25 | 1.93 / 0.30 | 26.25 / 13.11 |
+| `?wash=0` (the calm version) | 2.36 / 1.42 | 2.72 / 1.34 | 3.87 / 1.42 | 9.11 / 1.27 | 1.97 / 0.29 | 26.75 / 12.83 |
+| **`?wash=1` (default)** | **6.05 / 1.77** | **5.83 / 1.54** | 4.19 / 1.41 | 8.53 / 1.20 | 2.04 / 0.30 | 26.42 / 12.68 |
+| `?wash=1.5` | 7.92 / 2.00 | | | 8.54 / 1.20 | 2.10 / 0.31 | 26.39 / 12.69 |
+| `?wash=2` (the most) | 9.51 / 2.22 | 8.90 / 1.87 | | 8.49 / 1.19 | 2.00 / 0.29 | 26.39 / 12.67 |
+
+(The pan-3 floor is not 0 even with no wobble: the LOD dither and the grain do not line up at 3 px.)
+
+**Broad, not fine.** Three wobbles tuned to the same swim at 12 px (z 120 and 1558, day), then read at a
+3 px lens shift (about one frame of motion: the fast part) and at 48 px (the slow, broad bending):
+
+| wobble | reach | swim, pan 3 | pan 12 | pan 48 |
+| --- | --- | --- | --- | --- |
+| none | | 3.89 / 1.41 | 2.14 / 1.35 | 2.28 / 1.55 |
+| 2.6 cycles a screen height | 0.0099 (3.9 px) | 4.23 / 1.42 | 6.23 / 1.70 | 13.61 / 3.13 |
+| **5.2 (chosen)** | 0.0038 (1.5 px) | 4.27 / 1.41 | 6.14 / 1.67 | 12.79 / 2.79 |
+| 34 (the first version's kind) | 0.00105 (0.4 px) | 4.71 / 1.47 | 6.18 / 1.70 | 6.67 / 1.93 |
+
+Over the no-wobble floor at pan 3 the fine one adds twice what a broad one does (0.82 against 0.38): it
+jitters frame to frame, and at riding speed an edge crosses its 11 px waves tens of times a second. A broad
+one moves edges further but slowly (a 75 px wave: a few times a second at most), like a picture seen through
+old glass, which is what "in the painting" asks for. 2.6 cycles needs 4 to 6 px of reach on the phone for the
+same number, enough to bend whole trunks: 5.2 is the middle. The x8 pictures of what does not move with the
+world (`tools/swim.cjs out=`) show it: with the wobble, foliage, the rider's outline and the ground's dark
+marks shimmer faintly where with `?wash=0` only the tread's edge and the sky through leaves did.
+
+Safe range, by the numbers: 0 to 1.5. 2 is about 9.5, close to the first version's 11 but broad. Higher is
+refused (clamped): never back to the first version. Feel in motion is NOT verified (below).
 
 ### Cost
 The rule set for it: no more GPU than the default High. **This is counted and timed on a CPU rasteriser, not
@@ -222,6 +276,8 @@ lake's water, Low, Medium and Ultra, the speed blur on, the shadow hand-over fro
 ### Not verified
 No GPU and no phone here: frame rate, the look on a real screen (colour, how the grain reads
 at ratio 1.5 on a 6 inch screen), and the feel in motion are unverified: `tools/swim.cjs` measures still
-frames a lens shift apart on a CPU rasteriser at ratio 1, not what a moving picture does to a stomach. The far tread seen down a vista's valley was not shot (the view
+frames a lens shift apart on a CPU rasteriser at ratio 1, not what a moving picture does to a stomach. That
+holds for `?wash=` too: 1 was chosen by the meter and by the reasoning that a broad, slow wobble is kinder than
+a fine one; only the owner riding it can say (0 is always the calm version). The far tread seen down a vista's valley was not shot (the view
 tried did not show the valley). With shafts and bloom gone, two rungs of the `adapt.js` ladder shed nothing
 in this style (as on Low).

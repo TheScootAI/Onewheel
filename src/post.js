@@ -12,7 +12,7 @@ import * as THREE from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { sunDir, NOISE_GLSL, glcs, shared, FAN_BAND, FAN_SHAPE_GLSL, FAN_GLSL, FAN_COLOR, makeNoiseTexture } from './world/env.js';
-import { TIME, STYLE } from './timeofday.js';
+import { TIME, STYLE, WASH } from './timeofday.js';
 import { BLUR_CLEAR, BLUR_REACH } from './speedblur.js';
 
 const QUAD_VERT = /* glsl */ `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
@@ -246,39 +246,48 @@ class Bloom {
 // --- The watercolour (timeofday.js STYLE; docs/features/art-styles.md), all of it in the grade: no pass and no buffer
 // is added (the style has no light shafts and no bloom, so there are fewer). Per pixel it reads one small noise
 // texture twice and the scene four more times. None of this text exists in the default style.
-//   WC_UV     the paper is read (nothing more: the scene is read at its own place. A hand's wobble, the scene read a
-//             little off its place by a noise fixed to the paper, made every edge swim over the screen while riding;
-//             the owner: "too trippy, it makes me sick ... is just is too wavy". tools/swim.cjs counts it)
+//   WC_UV     the paper is read, and the scene is read a little off its place by its broad wobble: the painting's
+//             edges breathe. It is fixed to the paper (the screen), so it is kept BROAD (STYLE.wobble[0], about 5 cycles
+//             a screen height) and small (STYLE.wobble[1] times uWash, `?wash=`): a fine one (34 cycles, the first
+//             version) shimmered at every edge while riding and the owner felt sick ("too trippy ... too wavy").
+//             tools/swim.cjs counts it (art-styles.md, "Calm in motion")
 //   WC_PAINT  (linear, before tone mapping) four taps on the diagonals: colour is dragged along the calmer
 //             diagonal (along an edge, never across it: brush strokes, and the LOD dither and leaf cut-outs melt),
 //             and pigment pools dark where the colour changes
 //   WC_PAPER  (display space, after tone mapping: before it ACES would eat it) values settle into a few washes
 //             (by the pixel's own value alone, so a wash's edge moves with the picture, never over it), purple-blue
 //             shade and warm lights, lifted blacks, paper tooth, the paper's own colour, and bare paper toward the corners
-// Nothing here may move the picture or put a threshold on the paper: the paper only tints, faintly (grain, corners).
+// Nothing else here may move the picture or put a threshold on the paper: the paper only tints, faintly (grain,
+// corners), and moves the picture only through the one broad wobble, scaled by uWash.
 // Everything is sized in screen heights (uAspect), never in pixels: the phone draws at ratio 1.5 and adapt.js
 // changes the ratio as it goes.
 const wf = (n) => n.toFixed(4);
-// The paper: one small tiling texture. rg: not read; b: cloudiness (broad); a: tooth (fine, read at TOOTH_TILES).
+// The paper: one small tiling texture. rg: the broad wobble; b: cloudiness (broad); a: tooth (fine, read at TOOTH_TILES).
 // It lies PAPER_TILES times across a screen height: few enough that the eye finds no repeat.
 const PAPER_TILES = 1.3;
 const POOL_PX = 2.5; // the pooling taps' reach at most, in pixels of the scene's buffer
 const TOOTH_TILES = 2.3;
+// The wobble's period in the paper texture (it must tile, so a whole number of cycles across it): STYLE.wobble[0]
+// cycles per screen height, two octaves (the second at twice that, fainter).
+const WOBBLE_P = STYLE && STYLE.wobble ? Math.max(1, Math.round(STYLE.wobble[0] / PAPER_TILES)) : 2;
 const PAPER_SPEC = [
-  [[2, 1]],
-  [[2, 1]],
+  [[WOBBLE_P, 0.7], [WOBBLE_P * 2, 0.3]],
+  [[WOBBLE_P, 0.7], [WOBBLE_P * 2, 0.3]],
   [[3, 0.45], [7, 0.35], [16, 0.2]],
   [[48, 0.4], [96, 0.6]],
 ];
 const WC_PARS = STYLE
   ? /* glsl */ `
     uniform sampler2D tPaper;
+    uniform float uWash;
     vec3 owSoft(vec3 x) { return x / (1.0 + x); }`
   : '';
 const WC_UV = STYLE
   ? /* glsl */ `
       vec2 owSp = vec2(vUv.x * uAspect, vUv.y); // in screen heights
-      vec4 owPaper = texture2D(tPaper, owSp * ${wf(PAPER_TILES)});`
+      vec4 owPaper = texture2D(tPaper, owSp * ${wf(PAPER_TILES)});
+      // the wobble: broad and slow (a few cycles a screen height), uWash times STYLE.wobble[1] screen heights at most
+      uv += (owPaper.rg - 0.5) * vec2(${wf(STYLE.wobble[1] * 2)} / uAspect, ${wf(STYLE.wobble[1] * 2)}) * uWash;`
   : '';
 const WC_PAINT = STYLE
   ? /* glsl */ `
@@ -325,6 +334,10 @@ const WC_PAPER = STYLE
       }`
   : '';
 
+// The scene's coordinate in the grade: the style's own (moved by its wobble), or the pixel's (the default's text,
+// byte for byte as it was before there were styles).
+const SUV = STYLE ? 'uv' : 'vUv';
+
 // Final pass, drawn to the screen: scene + shafts + bloom, the speed edge blur, vignette and split
 // tone; three applies the renderer's tone mapping and output colour space through the two chunks at the end.
 const GRADE_FRAG = /* glsl */ `
@@ -343,8 +356,7 @@ const GRADE_FRAG = /* glsl */ `
 #endif${WC_PARS}
     void main() {
       vec2 p = vUv - 0.5;
-      vec2 uv = vUv;${WC_UV}
-      vec3 c = texture2D(tScene, uv).rgb;${STYLE ? '\n      float owCalm = 1.0;' : ''}
+      ${STYLE ? `vec2 uv = vUv;${WC_UV}\n      ` : ''}vec3 c = texture2D(tScene, ${SUV}).rgb;${STYLE ? '\n      float owCalm = 1.0;' : ''}
       if (uSpeedBlur > 0.0) {
         // zoom blur: taps along the line to the centre, jittered per pixel (no banding), none in the clear middle
         // (of the scene only: the shafts and the bloom added below are soft already)
@@ -359,7 +371,7 @@ const GRADE_FRAG = /* glsl */ `
           for (int i = 1; i <= 6; i++) {
             float t = (float(i) - j) / 6.0;
             float w = 1.0 - 0.7 * t;
-            acc += texture2D(tScene, uv + stp * t).rgb * w;
+            acc += texture2D(tScene, ${SUV} + stp * t).rgb * w;
             wsum += w;
           }
           c = acc / wsum;
@@ -436,7 +448,7 @@ export class Post {
           uRays: { value: 0 },
           uBloom: { value: 0 },
           uVignette: { value: STYLE ? STYLE.vignette : 0.34 },
-          ...(STYLE ? { tPaper: { value: makeNoiseTexture(256, PAPER_SPEC) } } : {}),
+          ...(STYLE ? { tPaper: { value: makeNoiseTexture(256, PAPER_SPEC) }, uWash: { value: WASH } } : {}),
           uSpeed: { value: 0 },
           uSpeedBlur: { value: 0 },
           uAspect: { value: 1 },
