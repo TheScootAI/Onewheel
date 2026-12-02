@@ -21,6 +21,26 @@ export const LOOK_CRASH_OUT = 1.5; // s: back the slow way in a wipe-out (the ca
 export const LOOK_RISE = 0.45; // m: extra height when fully back, so what follows shows over the rider
 export const LOOK_BEHIND = 1.5; // m: the look-at point sits at least this far behind the rider when fully back
 
+export const LOOK_CLEAR = 0.7; // m: a rider this close to the swung arm's line shortens it ...
+export const LOOK_SHORT = 0.9; // m: ... to stop this far short of them (friends lead 4 to 8.5 m ahead: buddy.js)
+
+/**
+ * How long the arm may be (up to `want`) from the rider at (fx, fz) along -(sn, cs) without ending
+ * in or beyond someone in `others` ([{x, z}], friends): the camera never sits inside a friend.
+ */
+export function armClear(fx, fz, sn, cs, want, others) {
+  let allowed = want;
+  for (const o of others) {
+    const dx = o.x - fx;
+    const dz = o.z - fz;
+    const along = -(dx * sn + dz * cs); // metres out along the arm
+    if (along <= 0 || along > want + LOOK_CLEAR) continue;
+    if (Math.abs(dx * cs - dz * sn) > LOOK_CLEAR) continue;
+    allowed = Math.min(allowed, along - LOOK_SHORT);
+  }
+  return allowed;
+}
+
 /** The blend ramp (0 ahead .. 1 fully back), linear in time. */
 export function stepLook(b, held, dt, outTime = LOOK_OUT) {
   return held ? Math.min(1, b + dt / LOOK_IN) : Math.max(0, b - dt / outTime);
@@ -71,6 +91,7 @@ export class ChaseCamera {
     this.lookBack = false; // held: look behind (set by main.js tick() each frame)
     this.lookRamp = 0; // 0..1, linear (stepLook)
     this.look = 0; // eased blend (easeLook)
+    this.others = []; // [{x, z}]: friends, kept off the swung arm (set by main.js)
   }
 
   cycleDistance() {
@@ -138,7 +159,8 @@ export class ChaseCamera {
 
     // keep trunks out of the line of sight by shortening the arm
     const block = this.forest.segmentBlock(focus.x, focus.z, focus.x - sn * wantDist, focus.z - cs * wantDist, 0.3);
-    const allowed = Math.max(1.6, wantDist * block);
+    let allowed = Math.max(1.6, wantDist * block);
+    if (e > 0) allowed = Math.max(1.6, Math.min(allowed, armClear(focus.x, focus.z, sn, cs, wantDist, this.others))); // (looking back: not inside a friend ahead)
     this.dist = allowed < this.dist ? damp(this.dist, allowed, 14, dt) : damp(this.dist, allowed, 2.2, dt);
 
     this.lifted = this.inited ? damp(this.lifted, this.lift, 2, dt) : this.lift;

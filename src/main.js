@@ -1306,6 +1306,8 @@ async function boot() {
     animals(dt);
     dust.update(sim, dt);
     // look behind (camera.js LOOK_*): held RB / R1 or B, riding only, never in a fall or with the ambulance
+    chase.others.length = 0; // (friends kept off the swung arm: camera.js armClear)
+    for (const f of friends.slots) if (f.name) chase.others.push(f.buddy.sim);
     chase.lookBack = (lookDbg.force ?? input.lookBack) && state === 'riding' && !sim.crashed && !rider.fall.active && !respawning && !ambulance.holds;
     chase.update(sim, rider.focusPoint(sim, focus), input, dt);
     shared.uTime.value += dt;

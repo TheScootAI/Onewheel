@@ -4,7 +4,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { stepLook, easeLook, lookBackPose, LOOK_IN, LOOK_OUT, LOOK_CRASH_OUT, LOOK_BEHIND, LOOK_RISE } from '../src/camera.js';
+import { stepLook, easeLook, lookBackPose, armClear, LOOK_CLEAR, LOOK_SHORT, LOOK_IN, LOOK_OUT, LOOK_CRASH_OUT, LOOK_BEHIND, LOOK_RISE } from '../src/camera.js';
 
 const dt = 1 / 60;
 const run = (b, held, secs, out) => {
@@ -56,6 +56,18 @@ test('looking back puts the camera ahead of the rider, looking at a point behind
     assert.ok(Math.abs(along(mid.px, mid.pz)) < 1e-9);
     assert.ok(Math.abs(Math.hypot(mid.px, mid.pz) - dist) < 1e-9);
   }
+});
+
+test('the swung arm stops short of a friend on its line, and ignores one off it or past its end', () => {
+  // arm pointing out along +z from the rider at (0, 0): sn, cs are of a yaw of PI (the arm is -(sn, cs))
+  const sn = Math.sin(Math.PI);
+  const cs = Math.cos(Math.PI);
+  assert.ok(Math.abs(armClear(0, 0, sn, cs, 4, []) - 4) < 1e-9);
+  assert.ok(Math.abs(armClear(0, 0, sn, cs, 4, [{ x: 0.3, z: 3.5 }]) - (3.5 - LOOK_SHORT)) < 1e-9, 'a friend 3.5 m out on the line');
+  assert.ok(Math.abs(armClear(0, 0, sn, cs, 4, [{ x: 2, z: 3.5 }]) - 4) < 1e-9, 'one 2 m to the side does not count');
+  assert.ok(Math.abs(armClear(0, 0, sn, cs, 4, [{ x: 0, z: 9 }]) - 4) < 1e-9, 'one well past the end does not count');
+  assert.ok(Math.abs(armClear(0, 0, sn, cs, 4, [{ x: 0, z: -3 }]) - 4) < 1e-9, 'one behind the rider does not count');
+  assert.ok(LOOK_CLEAR > 0.5);
 });
 
 test('the riding-switch rider looks back opposite his way of travel, not opposite his nose', () => {
