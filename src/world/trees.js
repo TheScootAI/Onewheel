@@ -110,7 +110,7 @@ vec3 owLeafLight(float nl, float vl) { // nl = N.L, vl = (-V).L
   float front = clamp(nl * 0.75 + 0.25, 0.0, 1.0);
   float back = clamp(-nl * 0.7 + 0.15, 0.0, 1.0);${STYLE ? `
   // the watercolour (timeofday.js STYLE): a crown's light settles into a few washes with soft edges
-  { float s = front * ${STYLE.leafSteps.toFixed(1)}; front = (floor(s) + smoothstep(0.35, 0.65, fract(s))) / ${STYLE.leafSteps.toFixed(1)}; }` : ''}
+  { float s = front * ${STYLE.leafSteps.toFixed(1)}; front = (floor(s) + smoothstep(0.15, 0.45, fract(s))) / ${STYLE.leafSteps.toFixed(1)}; }` : ''}
   return vec3(front) + ${glcs(TIME.leaf[2])} * (back * ${TIME.leaf[0]} + pow(clamp(vl, 0.0, 1.0), 3.0) * ${TIME.leaf[1]});
 }
 `;
@@ -143,7 +143,7 @@ if (!LEAF_LIGHTING.includes('owLeaf =')) console.warn('leaf lighting patch did n
 export function patchLeafLighting(shader) {
   shader.fragmentShader = shader.fragmentShader
     .replace('#include <lights_lambert_pars_fragment>', LEAF_LIGHTING)
-    .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>\n#ifdef DOUBLE_SIDED\n normal *= faceDirection;\n#endif${TIME.rim > 0 ? '\n owRim = 0.0; // (a low sun: foliage has its own light from behind, no back-light edge; env.js)' : ''}`);
+    .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>\n#ifdef DOUBLE_SIDED\n normal *= faceDirection;\n#endif${STYLE ? '\n owWash = 0.0; // (the watercolour: no pigment mottle worked out on foliage, which is most of the overdraw; env.js)' : ''}${TIME.rim > 0 ? '\n owRim = 0.0; // (a low sun: foliage has its own light from behind, no back-light edge; env.js)' : ''}`);
 }
 
 const TREE_VERT_PARS = /* glsl */ `

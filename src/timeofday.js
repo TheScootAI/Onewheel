@@ -153,7 +153,8 @@ export const WATERCOLOR = {
   bands: [0.16, 0.56, 1.0], // direct light on solid things comes in washes: turned away, grazing, facing (of the sun)
   bandEdge: [0.0, 0.14, 0.38, 0.52], // N.L where the two steps between them lie (soft: a wet edge)
   leafSteps: 3, // foliage's light settles into this many washes
-  shadowEdge: 0.4, // a cast shadow's edge: the share of the soft shadow's ramp it keeps (1 = as soft as the default)
+  shadowEdge: [0.12, 0.5], // a cast shadow's edge: the part of the soft shadow's ramp (0 shade .. 1 sun) that is kept, steepened (low, so half-shade counts as sun: dappled forest light stays light)
+  dapple: [0.56, 0.66], // the canopy dapple beyond the shadow map likewise (0.5, 0.74 in the default style)
   // --- washes instead of photographs ---
   leafMip: 2.0, // ... and leaf cards and the far trees' pictures by this: crowns become clumps, the holes in them close
   mip: 1.2, // mip levels every colour map is blurred by (bark, leaves, props, characters)
@@ -169,7 +170,7 @@ export const WATERCOLOR = {
   wobble: [34, 0.0022], // a hand's wobble on every edge: cycles per screen height, reach in screen heights
   pool: [0.0034, 1.6, 0.7], // pigment pools at colour edges: tap reach (screen heights), gain, darkest
   smear: 0.5, // 0..1 how far colour is dragged along an edge (never across it): brush strokes
-  steps: [5, 0.8], // values settle into this many washes; how much of that (0 none .. 1 flat)
+  steps: [6, 0.65], // values settle into this many washes; how much of that (0 none .. 1 flat)
   paper: [0.99, 0.975, 0.945], // the paper's own colour (display space)
   lift: 0.07, // blacks lifted toward the shadow tint: no pigment is black
   shade: 0.45, // how far the darkest values go over to the shadow tint
@@ -178,15 +179,15 @@ export const WATERCOLOR = {
   lightTint: [1.04, 1.0, 0.94], // warm lights
   saturation: 1.15,
   grain: [0.04, 0.025], // paper tooth: fine grain, broad cloudiness
-  edge: 0.2, // the picture fades toward bare paper at the corners (instead of a dark vignette)
+  edge: 0.1, // the picture fades toward bare paper at the corners (instead of a dark vignette)
   time: {
     day: {
       sun: [1.0, 0.84, 0.55],
       sunIntensity: 4.8,
       hemiSky: [0.42, 0.46, 0.95],
       hemiGround: [0.36, 0.28, 0.4],
-      hemiIntensity: 1.9,
-      envIntensity: 0.15,
+      hemiIntensity: 2.5,
+      envIntensity: 0.3,
       fog: [0.8, 0.82, 0.8], // pale: far things fade toward the paper, wet into wet (brighter than this ACES bleaches every hue out of the sky): far things fade to it, wet into wet
       fogSun: [1.0, 0.92, 0.72],
       scatter: [10, 0.35],
@@ -202,8 +203,8 @@ export const WATERCOLOR = {
     },
     sunset: {
       hemiSky: [0.34, 0.34, 0.8],
-      hemiIntensity: 1.9,
-      envIntensity: 0.15,
+      hemiIntensity: 2.0,
+      envIntensity: 0.3,
       glint: [1.2, 0.5],
       disc: [4, 1.4, 0.4],
       grade: null,

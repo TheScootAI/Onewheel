@@ -387,6 +387,7 @@ export class Forest {
         #include <fog_pars_fragment>
         ${LEAF_LIGHT_GLSL}
         void main() {
+          ${STYLE ? 'owWash = 0.0; // (no pigment mottle on foliage: env.js)' : ''}
           vec4 tex = texture2D(tAtlas, vUv${STYLE ? ', ' + STYLE.leafMip.toFixed(2) : ''});
           if (tex.a < 0.42) discard;
           // complementary to the mesh's dither (see LOD_FADE_GLSL)

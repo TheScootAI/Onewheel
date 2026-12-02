@@ -134,7 +134,7 @@ ${DAPPLE_DEEPEN > 0 ? 'float owOpen = 1.0; // how open the ground being lit is (
 float owCanopyShade(vec3 p) {
   vec2 q = (p.xz - OW_SUN.xz / OW_SUN.y * p.y) * 0.13; // slide along the sun ray to the ground
   float n = owNoise(q) * 0.62 + owNoise(q * 2.9 + 7.3) * 0.38;
-  return ${DAPPLE_DEEPEN > 0 ? `smoothstep(0.5 + ${DAPPLE_DEEPEN.toFixed(3)} * (1.0 - owOpen), 0.74 + ${(DAPPLE_DEEPEN * 0.7).toFixed(3)} * (1.0 - owOpen), n)` : STYLE ? `smoothstep(${f2(0.62 - STYLE.shadowEdge * 0.12)}, ${f2(0.62 + STYLE.shadowEdge * 0.12)}, n)` : 'smoothstep(0.5, 0.74, n)'};
+  return ${DAPPLE_DEEPEN > 0 ? `smoothstep(0.5 + ${DAPPLE_DEEPEN.toFixed(3)} * (1.0 - owOpen), 0.74 + ${(DAPPLE_DEEPEN * 0.7).toFixed(3)} * (1.0 - owOpen), n)` : STYLE ? `smoothstep(${f2(STYLE.dapple[0])}, ${f2(STYLE.dapple[1])}, n)` : 'smoothstep(0.5, 0.74, n)'};
 }
 `;
 
@@ -263,7 +263,7 @@ export function installShaderPatches(quality) {
 #else
         owSh = getShadow( directionalShadowMap[ i ],${args});
 #endif${STYLE ? `
-        owSh = smoothstep(${f2(0.5 - STYLE.shadowEdge / 2)}, ${f2(0.5 + STYLE.shadowEdge / 2)}, owSh); // the watercolour: a cast shadow is a painted shape with a wet edge, not a gradient` : ''}
+        owSh = smoothstep(${f2(STYLE.shadowEdge[0])}, ${f2(STYLE.shadowEdge[1])}, owSh); // the watercolour: a cast shadow is a painted shape with a wet edge, not a gradient` : ''}
       }
       if (owFade > 0.0) owSh = mix(owSh, mix(owCanopyShade(vWPos), 1.0, owNoCanopy), owFade);
       directLight.color *= ( directLight.visible && receiveShadow ) ? owSh : 1.0;${LOW_SUN_GLSL}

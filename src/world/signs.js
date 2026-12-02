@@ -641,6 +641,7 @@ export class Signs {
     const map = paintAtlas();
     // The paint also glows a little by itself: a sign that goes dark under the canopy cannot be read.
     this.faceMaterial = new THREE.MeshLambertMaterial({ map, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.45 });
+    this.faceMaterial.defines = { OW_MIP: '0.0' }; // (the watercolour reads colour maps down their mip chain, env.js: a sign's lettering stays sharp; unused otherwise)
     this.postMaterial = new THREE.MeshLambertMaterial({ color: 0x5e4527 });
     const instanced = (geometry, material, castShadow) => {
       const mesh = new THREE.InstancedMesh(geometry, material, CAPACITY);
