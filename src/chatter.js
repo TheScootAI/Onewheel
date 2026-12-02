@@ -15,7 +15,8 @@
 //     event drops pending ones of lower priority, and is itself dropped if something higher is waiting
 //   * a quiet gap after every spoken line, longer for the small stuff, and a cooldown per event
 //   * the player's own character only makes noises (ouch / hup / whoo), and its catch phrase if it has one
-//     (Rootbeer: see CATCH below); the friends talk
+//     (Rootbeer: see CATCH below); the friends talk. The other exception is a conversation (CONVOS below),
+//     in which the player's character takes its turns like the other two
 //   * a friend more than HEAR_DIST metres away, or lying on the ground, says nothing
 //     (except their own ouch and selfFall)
 //   * never the same variant twice in a row for one character and event
@@ -69,6 +70,105 @@ export const SIGNATURE_EVENTS = ['catchphrase', 'rutsong'];
 export const RUT = { rearm: 15, wait: 6 };
 export const CATCH = { go: 2, first: [4, 7], againPlayer: [360, 600], friendFirst: [20, 40], againFriend: [300, 480], catchUp: 15, retry: 10, wait: 8 };
 
+// --- conversations (the owner: "Record some conversations between the riders.  Do a trial with just Rootbeer,
+// Howlau and Gent.  Rootbeer and Howlau are brother in laws.  Rootbeer married his sister.  Gent is visiting
+// from England and they are showing him these trails."). A conversation is a scripted exchange played turn by
+// turn, each turn one speaker's recorded line (bank[speaker].convo[i], i counting that speaker's turns through
+// CONVOS in order: tools/voices.mjs reads this table as the end of each one's script, so the words are written
+// once). Nothing raises one: update() starts it by riding time, like the catch phrase.
+//   * only when the ride is exactly these three (the player is any one of them, the other two the friends, any
+//     seats), every line is in the bank, nobody is down or standing at a drop, and both friends are close: it
+//     starts within CONVO.near m (riding together, not one of them just in earshot) and goes on within HEAR_DIST
+//     (a friend who rides out of hearing: the turn being said is the last)
+//   * rare: the first CONVO.first s into a ride, the next CONVO.again s after the last one ended
+//   * it waits for chat's quiet, and never starts while something above the chat (a fall, water, a bonk, air, a
+//     steep drop, a stranger) is waiting or within CONVO.calm s after one
+//   * while it runs nothing else speaks: the chat is not said (nor a near miss's whoop, which only wants a quiet
+//     moment), and anything higher (a fall, anyone's; water; a bonk or big air that is commented on; steep-drop
+//     talk; a stranger) CUTS IT OFF: the line being spoken stops (`songCut`: main.js fades the sound and clears
+//     the subtitle), the remaining turns are abandoned and the interrupting line is said at once
+//   * every conversation is played once, in a shuffled order, before any is played again, and never the same
+//     one twice running; one that was cut off counts as played
+//   * the PLAYER's character speaks its turns: with the catch phrase and the rut song, the exceptions to
+//     "the player only makes noises" (the owner asked for conversations between these three)
+//   * setConvo('0') turns them off; setConvo('3') plays conversation 3 (1-based) CONVO.soon s into the ride
+export const CONVO_TRIO = ['rootbeer', 'howlau', 'gent'];
+export const CONVO = { first: [60, 90], again: [180, 300], gap: 0.35, calm: 6, soon: 5, near: 25 };
+export const CONVOS = [
+  [
+    ['gent', 'I say, how do you two know each other?'],
+    ['rootbeer', 'I married his sister.'],
+    ['howlau', 'Best thing that ever happened to him.'],
+    ['rootbeer', 'He is not wrong.'],
+    ['gent', 'Splendid! A family that floats together.'],
+  ],
+  [
+    ['howlau', 'So, got trails like this back in England?'],
+    ['gent', 'We have lanes, old chap. And a great deal of mud.'],
+    ['rootbeer', 'Mud we can find you, buddy.'],
+    ['gent', 'How terribly kind.'],
+  ],
+  [
+    ['rootbeer', "How's the weather treating you?"],
+    ['gent', 'Sunshine! Twice in one week! I may faint.'],
+    ['howlau', 'Hang in there, my man.'],
+    ['gent', 'At home we would call this a miracle.'],
+  ],
+  [
+    ['gent', 'I say, when do we stop for tea?'],
+    ['howlau', 'Tea? We brought trail mix.'],
+    ['gent', 'Trail mix. Good heavens.'],
+    ['rootbeer', 'There is root beer in the truck, buddy.'],
+    ['gent', 'Now you are simply showing off.'],
+  ],
+  [
+    ['howlau', 'Hey, I am telling my sister you ate it last week.'],
+    ['rootbeer', 'That was a controlled dismount.'],
+    ['howlau', 'You rolled into a bush, my man.'],
+    ['gent', 'A controlled bush, surely.'],
+    ['rootbeer', 'Thank you. See? He gets it.'],
+  ],
+  [
+    ['gent', 'Remind me. What is the pushback, again?'],
+    ['rootbeer', 'The board lifts its nose and says, easy there.'],
+    ['howlau', 'And then you ease off. Unlike this guy.'],
+    ['rootbeer', 'Hey, I ease off. Eventually.'],
+    ['gent', 'Rather like my old horse.'],
+  ],
+  [
+    ['rootbeer', 'You keep drifting left, buddy.'],
+    ['gent', 'Force of habit. At home we ride on the proper side.'],
+    ['howlau', 'Out here, the proper side is the one with no tree on it.'],
+    ['gent', 'Noted, old bean.'],
+  ],
+  [
+    ['rootbeer', 'Dinner at our place after this. Your sister is making lasagna.'],
+    ['howlau', 'She learned that from me, you know.'],
+    ['rootbeer', 'She says the opposite, buddy.'],
+    ['gent', 'I shall judge for myself. Twice, if I may.'],
+  ],
+  [
+    ['gent', 'I believe I have the hang of this bonking business.'],
+    ['howlau', 'Preload, then pop, right on the rock.'],
+    ['gent', 'Preload, pop. And if one misses the rock?'],
+    ['rootbeer', 'Then you find out how soft the dirt is.'],
+    ['gent', 'Most reassuring. Thank you both.'],
+  ],
+  [
+    ['rootbeer', 'So, what do you think of our trails?'],
+    ['gent', 'Marvellous! I may never go home.'],
+    ['howlau', 'Told you. Best dirt in the world.'],
+    ['gent', 'I shall write to everyone in England. They will be furious.'],
+  ],
+];
+/** A speaker's conversation lines, in the order of their recording: every turn of theirs through CONVOS. */
+export function convoLines(speaker) {
+  return CONVOS.flatMap((turns) => turns.filter(([who]) => who === speaker).map(([, text]) => text));
+}
+// per conversation, per turn: which of its speaker's lines it is (bank[speaker].convo[i]); and how many each has
+const CONVO_COUNT = {};
+const CONVO_LINE = CONVOS.map((turns) => turns.map(([who]) => (CONVO_COUNT[who] = (CONVO_COUNT[who] ?? 0) + 1) - 1));
+
 const P_DROP = 1.5; // above the chat, below a trick: a bonk or big air is commented on first
 const DROP_AGAIN = 5; // s after a dropWait line that the same friend, still standing there, says the other one
 
@@ -108,6 +208,13 @@ export class Chatter {
     this.said = new Map(); // event -> time last said (cooldowns)
     this.ctx = null;
     this.crng = makeRng((seed ^ 0x5eed) >>> 0 || 1); // the catch phrase's own draws (the other sequences do not move)
+    // conversations (CONVOS): their own draws too; the bag and the last one played outlive a ride
+    this.vrng = makeRng((seed ^ 0xc0170) >>> 0 || 1);
+    this.convoOn = true;
+    this.convoForce = null; // a conversation to play CONVO.soon s in (setConvo)
+    this.convoBag = [];
+    this.convoLast = -1;
+    this.hotUntil = -Infinity; // something above the chat was raised: no conversation starts before this
     this._newRide();
   }
 
@@ -118,8 +225,26 @@ export class Chatter {
     this.rutArmed = true; // the rut song may be sung (once per rut section: re-armed after RUT.rearm s out of the ruts)
     this.rutOut = 0; // s since the wheel was last in ruts
     this.songUntil = 0; // the rut song is being sung until this time
-    this.songCut = false; // a fall cut it off: main.js stops the sound and clears this
+    this.songCut = false; // a fall cut it (or a conversation's line) off: main.js stops the sound and clears this
     this.pushbackArmed = true; // the friends mind the pushback once a ride, and once more after each fall of the player's
+    this.convo = null; // the conversation being played: { id, turn }
+    this.convoUntil = 0; // its line being spoken ends at this time
+    this.convoDue = this.convoForce != null ? CONVO.soon : this._range(CONVO.first); // s of rideTime
+  }
+  _range([a, b]) {
+    return a + (b - a) * this.vrng();
+  }
+
+  /**
+   * The `?convo=` switch (main.js): '0' no conversations; '1'.. that conversation (1-based) CONVO.soon s into the
+   * ride, then the usual cycle. `salt` (optional) reseeds their draws, so each visit starts on another one.
+   */
+  setConvo(mode, salt) {
+    if (salt != null) this.vrng = makeRng(salt >>> 0 || 1);
+    const n = Math.floor(+mode);
+    this.convoOn = !(mode === '0' || mode === 0 || mode === 'off');
+    this.convoForce = this.convoOn && n >= 1 && n <= CONVOS.length ? n - 1 : null;
+    this.convoDue = this.convoForce != null ? CONVO.soon : this._range(CONVO.first);
   }
 
   /**
@@ -219,6 +344,7 @@ export class Chatter {
     this.ctx = s;
     if (!s.riding) {
       this.queue.length = 0;
+      if (this.convo) this._convoEnd(false);
       return null;
     }
     const now = this.now;
@@ -226,6 +352,8 @@ export class Chatter {
     this._catchphrase(s);
     this._rutsong(s, dt);
     this.queue = this.queue.filter((q) => q.until >= now);
+    const turn = this._convo(s);
+    if (turn || this.convo) return turn; // (while a conversation runs, nothing else is said)
     if (now < this.busyUntil) return null;
     for (let i = 0; i < this.queue.length; i++) {
       const q = this.queue[i];
@@ -269,6 +397,87 @@ export class Chatter {
       return { character, event: q.event, variant, who, t: +line.t || 0, d, text: verbal ? line.text || '' : '' };
     }
     return null;
+  }
+
+  /** The ride is the three of CONVO_TRIO, all their lines are here, and they are together (within `reach` m) and up. */
+  _convoOk(s, reach = HEAR_DIST) {
+    const friends = s.friends || [];
+    const on = [s.player, ...friends];
+    if (on.length !== CONVO_TRIO.length || s.crashed) return false;
+    for (const c of CONVO_TRIO) {
+      const list = on.includes(c) && this.bank[c] && this.bank[c].convo;
+      if (!Array.isArray(list) || list.length < CONVO_COUNT[c]) return false;
+    }
+    for (let i = 0; i < friends.length; i++) {
+      if (!((s.dist && s.dist[i]) <= reach) || (s.down && s.down[i]) || (s.ponder && s.ponder[i])) return false;
+    }
+    return true;
+  }
+
+  /** The next conversation: each once in a shuffled order before any again, never the same one twice running. */
+  _nextConvo() {
+    if (!this.convoBag.length) {
+      const bag = CONVOS.map((_, i) => i);
+      for (let i = bag.length - 1; i > 0; i--) {
+        const k = Math.floor(this.vrng() * (i + 1)) % (i + 1);
+        [bag[i], bag[k]] = [bag[k], bag[i]];
+      }
+      if (bag.length > 1 && bag[0] === this.convoLast) [bag[0], bag[1]] = [bag[1], bag[0]];
+      this.convoBag = bag;
+    }
+    return this.convoBag.shift();
+  }
+
+  /** Conversations (see CONVOS): start one when it is due and the moment is right, or say the next turn of the one running. */
+  _convo(s) {
+    const now = this.now;
+    const high = this.queue.some((q) => q.prio > P_CHAT && !q.quiet);
+    if (this.convo) {
+      // they are no longer together (or it was switched off): the turn being said is the last
+      if (high || !this.convoOn || !this._convoOk(s)) {
+        this._convoEnd(high);
+        return null;
+      }
+      return now < this.busyUntil ? null : this._turn(s);
+    }
+    if (!this.convoOn || this.rideTime < this.convoDue || high || now < this.hotUntil || now < this.busyUntil || !this._convoOk(s, CONVO.near)) return null;
+    const forced = this.convoForce;
+    // (a forced one, for trying it, only waits for whoever is talking; the others wait for chat's quiet, behind any chat line)
+    if (forced == null && (this.queue.length || now - this.quietFrom < QUIET[P_CHAT])) return null;
+    const id = forced ?? this._nextConvo();
+    if (forced != null) this.convoBag = this.convoBag.filter((i) => i !== forced);
+    this.convoForce = null;
+    this.convoLast = id;
+    this.convo = { id, turn: 0 };
+    this.queue.length = 0;
+    return this._turn(s);
+  }
+
+  _turn(s) {
+    const c = this.convo;
+    const turns = CONVOS[c.id];
+    const [character, text] = turns[c.turn];
+    const variant = CONVO_LINE[c.id][c.turn];
+    const line = this.bank[character].convo[variant];
+    const d = Math.max(0.2, +line.d || 1);
+    const out = { character, event: 'convo', variant, who: s.player === character ? 'player' : s.friends.indexOf(character), t: +line.t || 0, d, text, convo: c.id, turn: c.turn };
+    this.convoUntil = this.now + d;
+    this.busyUntil = this.now + d + CONVO.gap;
+    this.quietFrom = this.now + d;
+    if (++c.turn >= turns.length) this._convoEnd(false);
+    return out;
+  }
+
+  /** The conversation is over (or abandoned). `cut`: the line being spoken stops now (main.js reads `songCut`). */
+  _convoEnd(cut) {
+    if (this.convo) this.convoDue = this.rideTime + this._range(CONVO.again);
+    this.convo = null;
+    if (cut && this.now < this.convoUntil) {
+      this.convoUntil = 0;
+      this.busyUntil = this.now;
+      this.quietFrom = -Infinity; // (what cut it off is said now)
+      this.songCut = true;
+    }
   }
 
   /** Rootbeer, the player, is in a rut section's grooves and has not sung there yet: queue the song (see RUT). */
@@ -356,6 +565,12 @@ export class Chatter {
   }
 
   _add(item) {
+    // something above the chat (a near miss's whoop, which waits for quiet, does not count): no conversation
+    // starts on top of it, and one that is running is cut off
+    if (item.prio > P_CHAT && !item.quiet) {
+      this.hotUntil = Math.max(this.hotUntil, item.until + CONVO.calm);
+      if (this.convo || this.now < this.convoUntil) this._convoEnd(true);
+    }
     // a higher priority waiting: this one would never get its turn
     if (this.queue.some((q) => q.prio > item.prio)) return;
     this._drop(item.prio);

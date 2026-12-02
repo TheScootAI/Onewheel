@@ -1,5 +1,6 @@
 // Line timings for a take whose lines are separated by clear pauses, cut on the silence alone:
-//   node tools/voices_cut_gaps.mjs <speaker> <take.mp3> <out.align.json> [words.json]
+//   node tools/voices_cut_gaps.mjs <speaker> <take.mp3> <out.align.json> [words.json] [first line]
+// ([first line]: a continuation take, which speaks the script from that line to its end; '' for no words.json)
 // Used for the trail traffic's takes (hoots like "Whooo!" and "Woo hoo!" do not survive a
 // transcription as words, so tools/voices_align_el.mjs, which counts words, would slip a line).
 // The take must speak SCRIPTS[<speaker>].lines in order with a [long pause] between them. For N lines
@@ -11,8 +12,8 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { SCRIPTS } from './voices.mjs';
 
-const [name, audio, out, wordsFile] = process.argv.slice(2);
-const lines = SCRIPTS[name]?.lines;
+const [name, audio, out, wordsFile, firstLine = '0'] = process.argv.slice(2);
+const lines = SCRIPTS[name]?.lines.slice(+firstLine);
 if (!lines) throw new Error(`${name}: no such speaker`);
 const SR = 44100;
 const raw = execFileSync('ffmpeg', ['-v', 'error', '-i', audio, '-ac', '1', '-ar', String(SR), '-f', 'f32le', '-'], { maxBuffer: 1 << 28 });

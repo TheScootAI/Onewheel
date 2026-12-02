@@ -13,11 +13,21 @@
 //       to tools/data/voice_takes/, then check: every other speaker's entry unchanged, the speaker's old
 //       lines not moved, sizes, and node tools/testsum.mjs chatter.
 //       --dry-run prints all of that plan and the checks without running anything or spending credit.
-import { readFileSync, existsSync, mkdirSync, copyFileSync, statSync, readdirSync } from 'node:fs';
+//   node tools/voice_add.mjs append <id> --dir D --from N --take K [--cut gaps|words] [--words W] [--dry-run]
+//       a continuation take WITHOUT rebuilding the sprite, for a speaker whose earlier takes are gone or whose
+//       sprite was patched by hand (gent): cut the take the same way (gaps by default here, the transcription
+//       W printed beside each cut), level each line as tools/voices.mjs does, encode them and join them to the
+//       END of public/assets/voices/<id>.mp3 without re-encoding it (ffmpeg concat, -c copy), find each line
+//       in the decoded result and add its { t, d, text } to voices.json under its event. Checks: the old part
+//       of the sprite decodes to the same samples, every new line is found where it was put, nobody else's
+//       entry changed, no old line moved. An existing D/<take>.align.json is used as it is (a cut made by hand).
+//   prompt also takes --tags <json>: { "<line index in the take>": "tag" }, a direction tag per line (the
+//       others get --tag or the style); kept as tools/data/voice_takes/<take>.tags.json.
+import { readFileSync, writeFileSync, existsSync, mkdirSync, copyFileSync, statSync, readdirSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { SCRIPTS, EL_VOICES, PASSERS, STRANGERS } from './voices.mjs';
+import { SCRIPTS, EVENTS, EL_VOICES, PASSERS, STRANGERS, SR, GAP, PRE, POST, tighten, level, decode } from './voices.mjs';
 import { parseVoice, defaultTag, buildPrompt, takeName, changedOthers, lineDiff, eventCounts } from './voicelib.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -65,7 +75,8 @@ function prompt(o) {
   const lines = s.lines.slice(from, to);
   const voice = parseVoice(EL_VOICES[id]);
   const tag = o.tag ?? defaultTag(s.style);
-  const text = buildPrompt(lines, { tag, pause: o['no-pause'] ? '' : '[long pause]' });
+  const tags = o.tags ? JSON.parse(readFileSync(o.tags, 'utf8')) : {};
+  const text = buildPrompt(lines, { tag, tags, pause: o['no-pause'] ? '' : '[long pause]' });
   const k = takeNumber(id, from, o.take);
   const prefix = takePrefix(id);
   console.log(`speaker ${id}: lines ${from}..${to - 1} of ${s.lines.length}${PASSERS[id] ? ` (passer-by: ${PASSERS[id]})` : STRANGERS[id] ? ` (stranger: ${STRANGERS[id]})` : ''}`);
@@ -148,6 +159,110 @@ function build(o) {
   console.log('wiring to check by hand: the voices skill, "Wiring"');
 }
 
+/** Where `seg` starts in `pcm` near sample `at` (the best match within `reach` samples), and how good the match is (0..1). */
+function locate(pcm, seg, at, reach) {
+  const n = Math.min(seg.length, 6000);
+  const off = Math.floor((seg.length - n) / 2); // (the middle of the line: its ends are faded)
+  let se = 0;
+  for (let k = 0; k < n; k++) se += seg[off + k] * seg[off + k];
+  let best = { pos: at, score: -1 };
+  for (let lag = -reach; lag <= reach; lag++) {
+    const p = at + lag + off;
+    if (p < 0 || p + n > pcm.length) continue;
+    let dot = 0;
+    let pe = 0;
+    for (let k = 0; k < n; k++) {
+      dot += pcm[p + k] * seg[off + k];
+      pe += pcm[p + k] * pcm[p + k];
+    }
+    const score = dot / (Math.sqrt(se * pe) || 1);
+    if (score > best.score) best = { pos: at + lag, score };
+  }
+  return best;
+}
+
+function append(o) {
+  const id = o._[1];
+  const s = speaker(id);
+  const dir = o.dir;
+  const dry = !!o['dry-run'];
+  if (!dir || !o.from || !o.take) throw new Error('append: --dir <takes dir> --from N --take K');
+  const from = +o.from;
+  const prefix = takePrefix(id);
+  const take = join(dir, takeName(prefix, +o.take));
+  const lines = s.lines.slice(from);
+  const events = (s.events ?? EVENTS).slice(from);
+  const sprite = join(root, 'public/assets/voices', id + '.mp3');
+  const before = JSON.parse(readFileSync(INDEX, 'utf8'));
+  const have = Object.values(before[id].lines).flat().length;
+  if (have !== from) throw new Error(`${id} has ${have} lines in voices.json, not ${from}: already appended? (git checkout the sprite and voices.json to redo)`);
+  const cut = o.cut || 'gaps';
+  const words = o.words || (existsSync(take + '.words.json') ? take + '.words.json' : null);
+  console.log(`append ${id}: lines ${from}..${s.lines.length - 1} from ${take}.mp3 to the end of ${sprite}`);
+  if (existsSync(take + '.align.json')) console.log(`using the cut already in ${take}.align.json`);
+  else if (cut === 'gaps') run(process.execPath, ['tools/voices_cut_gaps.mjs', id, take + '.mp3', take + '.align.json', words || '', String(from)], false);
+  else run(process.execPath, ['tools/voices_align_el.mjs', id, words, take + '.align.json', String(from), take + '.mp3'], false);
+  const got = JSON.parse(readFileSync(take + '.align.json', 'utf8')).map(([start, end]) => ({ start, end }));
+  if (got.length !== lines.length) throw new Error(`the cut has ${got.length} lines, the script ${lines.length} from line ${from}`);
+  const pcm = decode(take + '.mp3');
+  // the same cut and level as tools/voices.mjs build()
+  const segs = got.map((l, i) => {
+    const lo = Math.max(l.start - PRE, i ? (got[i - 1].end + l.start) / 2 : 0);
+    const hi = Math.min(l.end + POST, i < got.length - 1 ? (l.end + got[i + 1].start) / 2 : pcm.length / SR);
+    return level(tighten(pcm.slice(Math.floor(lo * SR), Math.ceil(hi * SR)), s.keep?.[from + i]));
+  });
+  const gap = Math.floor(GAP * SR);
+  const all = new Float32Array(segs.reduce((n, x) => n + gap + x.length, gap));
+  const offs = [];
+  let at = gap;
+  for (const seg of segs) {
+    offs.push(at);
+    all.set(seg, at);
+    at += seg.length + gap;
+  }
+  const add = join(dir, `${id}.append.mp3`);
+  const out = join(dir, `${id}.joined.mp3`);
+  const list = join(dir, `${id}.concat.txt`);
+  spawnSync('ffmpeg', ['-v', 'error', '-y', '-f', 'f32le', '-ar', String(SR), '-ac', '1', '-i', '-', '-c:a', 'libmp3lame', '-b:a', '56k', add], { input: Buffer.from(all.buffer) });
+  writeFileSync(list, `file '${sprite}'\nfile '${add}'\n`);
+  const r = spawnSync('ffmpeg', ['-v', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', list, '-c', 'copy', out], { encoding: 'utf8' });
+  if (r.status) throw new Error('ffmpeg concat failed: ' + r.stderr);
+  const was = decode(sprite);
+  const now = decode(out);
+  let differ = 0;
+  for (let k = 0; k < was.length; k++) if (was[k] !== now[k]) differ++;
+  console.log(`old part of the sprite: ${was.length} samples, ${differ} differ after the join`);
+  const entries = [];
+  let bad = differ > 0;
+  const shifts = new Set();
+  segs.forEach((seg, i) => {
+    const hit = locate(now, seg, was.length + offs[i], 4000);
+    const e = { t: +(hit.pos / SR).toFixed(3), d: +(seg.length / SR).toFixed(3), text: lines[i] };
+    // (56 kbps mp3: a match of 0.85 to 1; what proves the place is the same shift for every line, the join's padding)
+    shifts.add(hit.pos - was.length - offs[i]);
+    if (hit.score < 0.7 || shifts.size > 1 || hit.pos < was.length - gap) bad = true;
+    console.log(`  ${String(from + i).padStart(2)} ${events[i]} t ${e.t} d ${e.d} match ${hit.score.toFixed(3)} shift ${hit.pos - was.length - offs[i]}  ${e.text}`);
+    entries.push([events[i], e]);
+  });
+  if (bad) throw new Error('the join does not check out: nothing written');
+  if (dry) return console.log(`dry run: ${out} not copied, voices.json not written`);
+  const after = JSON.parse(JSON.stringify(before));
+  for (const [ev, e] of entries) (after[id].lines[ev] ||= []).push(e);
+  const sizeBefore = statSync(sprite).size;
+  copyFileSync(out, sprite);
+  writeFileSync(INDEX, JSON.stringify(after, null, 1) + '\n');
+  for (const f of [take + '.align.json', words, o.tags].filter(Boolean)) {
+    const to = join(SAVED, f === o.tags ? takeName(prefix, +o.take) + '.tags.json' : f.split('/').pop());
+    console.log(`copy ${f} -> ${to}`);
+    copyFileSync(f, to);
+  }
+  const others = changedOthers(before, after, [id]);
+  console.log(others.length ? `WARNING other entries changed: ${others.join(', ')}` : 'other speakers: unchanged');
+  const d = lineDiff(before[id], after[id]);
+  console.log(`${id}: ${d.added} new lines, ${d.moved.length} moved, ${d.gone.length} gone; events ${JSON.stringify(eventCounts(after[id]))}`);
+  console.log(`size ${id}.mp3: ${sizeBefore} -> ${statSync(sprite).size} bytes`);
+}
+
 const o = opts(process.argv.slice(2));
 const cmd = o._[0];
 try {
@@ -157,7 +272,8 @@ try {
   } else if (cmd === 'prompt') prompt(o);
   else if (cmd === 'fetch') fetchTake(o);
   else if (cmd === 'build') build(o);
-  else throw new Error(`unknown command ${cmd} (prompt | fetch | build)`);
+  else if (cmd === 'append') append(o);
+  else throw new Error(`unknown command ${cmd} (prompt | fetch | build | append)`);
 } catch (e) {
   console.error('voice_add: ' + e.message);
   process.exit(1);

@@ -527,6 +527,108 @@
      "d": 2.53,
      "text": "Bravo! Full send, old chap!"
     }
+   ],
+   "convo": [
+    {
+     "t": 59.184,
+     "d": 2.63,
+     "text": "I say, how do you two know each other?"
+    },
+    {
+     "t": 62.014,
+     "d": 3.48,
+     "text": "Splendid! A family that floats together."
+    },
+    {
+     "t": 65.694,
+     "d": 3.42,
+     "text": "We have lanes, old chap. And a great deal of mud."
+    },
+    {
+     "t": 69.314,
+     "d": 1.63,
+     "text": "How terribly kind."
+    },
+    {
+     "t": 71.144,
+     "d": 3.77,
+     "text": "Sunshine! Twice in one week! I may faint."
+    },
+    {
+     "t": 75.114,
+     "d": 2.39,
+     "text": "At home we would call this a miracle."
+    },
+    {
+     "t": 77.704,
+     "d": 2.08,
+     "text": "I say, when do we stop for tea?"
+    },
+    {
+     "t": 79.984,
+     "d": 2.27,
+     "text": "Trail mix. Good heavens."
+    },
+    {
+     "t": 82.454,
+     "d": 2.26,
+     "text": "Now you are simply showing off."
+    },
+    {
+     "t": 84.914,
+     "d": 1.83,
+     "text": "A controlled bush, surely."
+    },
+    {
+     "t": 86.944,
+     "d": 2.52,
+     "text": "Remind me. What is the pushback, again?"
+    },
+    {
+     "t": 89.665,
+     "d": 1.74,
+     "text": "Rather like my old horse."
+    },
+    {
+     "t": 91.605,
+     "d": 3.09,
+     "text": "Force of habit. At home we ride on the proper side."
+    },
+    {
+     "t": 94.895,
+     "d": 1.27,
+     "text": "Noted, old bean."
+    },
+    {
+     "t": 96.365,
+     "d": 3.12,
+     "text": "I shall judge for myself. Twice, if I may."
+    },
+    {
+     "t": 99.685,
+     "d": 2.98,
+     "text": "I believe I have the hang of this bonking business."
+    },
+    {
+     "t": 102.865,
+     "d": 2.96,
+     "text": "Preload, pop. And if one misses the rock?"
+    },
+    {
+     "t": 106.025,
+     "d": 2.15,
+     "text": "Most reassuring. Thank you both."
+    },
+    {
+     "t": 108.375,
+     "d": 2.87,
+     "text": "Marvellous! I may never go home."
+    },
+    {
+     "t": 111.445,
+     "d": 3.71,
+     "text": "I shall write to everyone in England. They will be furious."
+    }
    ]
   }
  },
@@ -717,6 +819,78 @@
      "t": 52.975,
      "d": 5.98,
      "text": "Rut, rut, rutting down the trail! I'm in a rut and I love it!"
+    }
+   ],
+   "convo": [
+    {
+     "t": 62.476,
+     "d": 1.52,
+     "text": "I married his sister."
+    },
+    {
+     "t": 64.196,
+     "d": 1.49,
+     "text": "He is not wrong."
+    },
+    {
+     "t": 65.886,
+     "d": 1.86,
+     "text": "Mud we can find you, buddy."
+    },
+    {
+     "t": 67.946,
+     "d": 1.35,
+     "text": "How's the weather treating you?"
+    },
+    {
+     "t": 69.496,
+     "d": 1.99,
+     "text": "There is root beer in the truck, buddy."
+    },
+    {
+     "t": 71.686,
+     "d": 2.26,
+     "text": "That was a controlled dismount."
+    },
+    {
+     "t": 74.146,
+     "d": 1.96,
+     "text": "Thank you. See? He gets it."
+    },
+    {
+     "t": 76.306,
+     "d": 3,
+     "text": "The board lifts its nose and says, easy there."
+    },
+    {
+     "t": 79.506,
+     "d": 2.57,
+     "text": "Hey, I ease off. Eventually."
+    },
+    {
+     "t": 82.276,
+     "d": 1.8,
+     "text": "You keep drifting left, buddy."
+    },
+    {
+     "t": 84.276,
+     "d": 3.25,
+     "text": "Dinner at our place after this. Your sister is making lasagna."
+    },
+    {
+     "t": 87.726,
+     "d": 2.09,
+     "text": "She says the opposite, buddy."
+    },
+    {
+     "t": 90.016,
+     "d": 2.44,
+     "text": "Then you find out how soft the dirt is."
+    },
+    {
+     "t": 92.656,
+     "d": 1.95,
+     "text": "So, what do you think of our trails?"
     }
    ]
   }
@@ -1425,6 +1599,63 @@
      "t": 45.62,
      "d": 2.33,
      "text": "Yeah! Full send, my man!"
+    }
+   ],
+   "convo": [
+    {
+     "t": 48.396,
+     "d": 2.34,
+     "text": "Best thing that ever happened to him."
+    },
+    {
+     "t": 50.936,
+     "d": 2.49,
+     "text": "So, got trails like this back in England?"
+    },
+    {
+     "t": 53.626,
+     "d": 1.42,
+     "text": "Hang in there, my man."
+    },
+    {
+     "t": 55.246,
+     "d": 2.08,
+     "text": "Tea? We brought trail mix."
+    },
+    {
+     "t": 57.526,
+     "d": 3.02,
+     "text": "Hey, I am telling my sister you ate it last week."
+    },
+    {
+     "t": 60.746,
+     "d": 2.31,
+     "text": "You rolled into a bush, my man."
+    },
+    {
+     "t": 63.256,
+     "d": 2.9,
+     "text": "And then you ease off. Unlike this guy."
+    },
+    {
+     "t": 66.356,
+     "d": 3.18,
+     "text": "Out here, the proper side is the one with no tree on it."
+    },
+    {
+     "t": 69.736,
+     "d": 1.7,
+     "text": "She learned that from me, you know."
+    },
+    {
+     "t": 71.636,
+     "d": 2.33,
+     "text": "Preload, then pop, right on the rock."
+    },
+    {
+     "t": 74.166,
+     "d": 2.09,
+     "text": "Told you. Best dirt in the world."
     }
    ]
   }

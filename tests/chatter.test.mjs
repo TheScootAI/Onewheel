@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { Chatter, EVENTS, HEAR_DIST, NONVERBAL, PASSER_VOICE, SIGNATURE_EVENTS, STRANGER_VOICE, rideVoices } from '../src/chatter.js';
+import { Chatter, CONVO, CONVOS, CONVO_TRIO, EVENTS, HEAR_DIST, NONVERBAL, PASSER_VOICE, SIGNATURE_EVENTS, STRANGER_VOICE, convoLines, rideVoices } from '../src/chatter.js';
 import { LINES, passerScript, SHOUTS } from '../src/world/passersby.js';
 import { Sound } from '../src/audio.js';
 
@@ -811,4 +811,298 @@ test('the rut song gives way: it waits for another speaker, a fall drops it, a f
   run(c3, 4, rutting({ crashed: true }), s3);
   const ouch = s3.find((l) => l.event === 'ouch' && l.at >= fell);
   assert.ok(ouch && ouch.at < fell + 0.2, 'ouch at once, not after the 9 s song');
+});
+
+// --- conversations (chatter.js CONVOS). The owner: "Record some conversations between the riders.  Do a trial with
+// just Rootbeer, Howlau and Gent.  Rootbeer and Howlau are brother in laws.  Rootbeer married his sister.  Gent is
+// visiting from England and they are showing him these trails."
+/** The three with every event and every conversation line (each `d` seconds long), and the other characters without. */
+function convoBank(d = 2) {
+  const b = bank();
+  for (const c of CONVO_TRIO) {
+    b[c] = {};
+    for (const e of EVENTS) b[c][e] = [0, 1, 2].map((v) => ({ t: v * 2, d: NONVERBAL.has(e) ? 0.4 : 1.2, text: `${c} ${e} ${v}` }));
+    b[c].convo = convoLines(c).map((text, i) => ({ t: 100 + i * 5, d, text }));
+  }
+  return b;
+}
+const trio = (over = {}) => riding({ player: 'rootbeer', friends: ['howlau', 'gent'], speed: 5, ...over });
+const turnsOf = (said) => said.filter((l) => l.event === 'convo');
+/** The conversations in `said`, in order: [{ id, turns: [line] }]. */
+function convosOf(said) {
+  const out = [];
+  for (const l of turnsOf(said)) {
+    if (l.turn === 0 || !out.length) out.push({ id: l.convo, turns: [] });
+    out[out.length - 1].turns.push(l);
+  }
+  return out;
+}
+const WHOLE = Math.max(...CONVOS.map((t) => t.length)) * (2 + CONVO.gap) + 1; // s the longest one takes with 2 s lines
+
+test("the conversation table: three to six turns each, only the three, nobody twice running, and each one's lines in order", () => {
+  assert.ok(CONVOS.length >= 8 && CONVOS.length <= 12, `${CONVOS.length} conversations`);
+  for (const [i, turns] of CONVOS.entries()) {
+    assert.ok(turns.length >= 3 && turns.length <= 6, `conversation ${i}: ${turns.length} turns`);
+    assert.ok(new Set(turns.map(([who]) => who)).size >= 2, `conversation ${i} is an exchange`);
+    turns.forEach(([who, text], k) => {
+      assert.ok(CONVO_TRIO.includes(who), who);
+      assert.ok(text.length > 5 && text.length < 70, text);
+      if (k) assert.notEqual(who, turns[k - 1][0], `conversation ${i}: ${who} speaks twice running`);
+    });
+  }
+  assert.equal(CONVO_TRIO.reduce((n, c) => n + convoLines(c).length, 0), CONVOS.flat().length);
+  assert.ok(!EVENTS.includes('convo'), 'not an event every character must have');
+});
+
+test('a conversation: rare, its turns in order, one speaker at a time, each from its own speaker, the player included', () => {
+  const b = convoBank();
+  const ch = new Chatter(b, 11);
+  const said = run(ch, 800, trio());
+  assert.deepEqual([...new Set(said.map((l) => l.event))], ['convo'], 'nothing else on a quiet ride');
+  const cs = convosOf(said);
+  assert.ok(cs.length >= 2 && cs.length <= 4, `${cs.length} conversations in 800 s`);
+  assert.ok(cs[0].turns[0].at >= CONVO.first[0] && cs[0].turns[0].at <= CONVO.first[1] + 0.1, `the first at ${cs[0].turns[0].at}`);
+  for (const [n, c] of cs.entries()) {
+    const script = CONVOS[c.id];
+    assert.deepEqual(c.turns.map((l) => [l.character, l.text]), script, 'every turn, in order, word for word');
+    c.turns.forEach((l, k) => {
+      assert.equal(l.turn, k);
+      assert.equal(l.who, { rootbeer: 'player', howlau: 0, gent: 1 }[l.character], 'said from where its speaker is');
+      const rec = b[l.character].convo[l.variant];
+      assert.equal(rec.text, l.text, 'the recording that is played is the line that is shown');
+      assert.equal(l.t, rec.t);
+      if (k) {
+        const gap = l.at - (c.turns[k - 1].at + c.turns[k - 1].d);
+        assert.ok(gap >= CONVO.gap - 1e-6 && gap < CONVO.gap + 0.05, `turn ${k} ${gap} s after the last one ended`);
+      }
+    });
+    assert.ok(c.turns.some((l) => l.who === 'player'), "the player's own character speaks its turns (the exception)");
+    if (n) {
+      const wait = c.turns[0].at - cs[n - 1].turns.at(-1).at;
+      assert.ok(wait >= CONVO.again[0] && wait <= CONVO.again[1] + 0.1, `the next one ${wait} s later`);
+    }
+  }
+});
+
+test('only when the ride is Rootbeer, HowLau and Gent, in any seats; never solo or with anyone else', () => {
+  const b = convoBank();
+  const seats = [['rootbeer', 'howlau', 'gent'], ['rootbeer', 'gent', 'howlau'], ['howlau', 'rootbeer', 'gent'], ['howlau', 'gent', 'rootbeer'], ['gent', 'rootbeer', 'howlau'], ['gent', 'howlau', 'rootbeer']];
+  for (const [player, f0, f1] of seats) {
+    const cs = convosOf(run(new Chatter(b, 5), 100 + WHOLE, trio({ player, friends: [f0, f1] })));
+    assert.equal(cs.length, 1, `${player} with ${f0} and ${f1}`);
+    assert.equal(cs[0].turns.length, CONVOS[cs[0].id].length);
+    for (const l of cs[0].turns) assert.equal(l.who, l.character === player ? 'player' : [f0, f1].indexOf(l.character));
+  }
+  const never = [['rootbeer', '', ''], ['rootbeer', 'howlau', ''], ['rootbeer', '', 'gent'], ['michelle', 'howlau', 'gent'], ['rootbeer', 'howlau', 'michelle'], ['rootbeer', 'trooper', 'gent'], ['michelle', 'trooper', 'mannequin']];
+  for (const [player, f0, f1] of never) {
+    const said = run(new Chatter(b, 5), 700, trio({ player, friends: [f0, f1], dist: [f0 ? 6 : Infinity, f1 ? 9 : Infinity] }));
+    assert.equal(turnsOf(said).length, 0, `${player} with ${f0 || 'nobody'} and ${f1 || 'nobody'}`);
+  }
+});
+
+test('a conversation waits until they are together and up, and needs every line (a missing one: silence, never a throw)', () => {
+  const b = convoBank();
+  for (const over of [{ dist: [6, HEAR_DIST + 5] }, { dist: [CONVO.near + 2, 6] }, { down: [true, false] }, { crashed: true }, { ponder: [false, true] }]) {
+    const ch = new Chatter(b, 9);
+    const said = run(ch, 200, trio(over));
+    assert.equal(turnsOf(said).length, 0, JSON.stringify(over));
+    // ... and as soon as that is over, it starts (it was due)
+    const later = run(ch, 3, trio());
+    assert.equal(turnsOf(later)[0]?.turn, 0, `after ${JSON.stringify(over)}`);
+  }
+  // once it runs, a friend may drift as far as earshot; beyond it the turn being said is the last
+  const ch = new Chatter(b, 9);
+  const said = [];
+  while (!said.length) run(ch, DT, trio(), said);
+  run(ch, 5, trio({ dist: [HEAR_DIST - 2, 6] }), said);
+  assert.ok(turnsOf(said).length >= 2 && ch.convo, 'still talking at 38 m');
+  const n = turnsOf(said).length;
+  run(ch, 60, trio({ dist: [HEAR_DIST + 2, 6] }), said);
+  assert.ok(turnsOf(said).length <= n, 'no further turn out of earshot');
+  assert.equal(ch.songCut, false, 'nothing is cut: the line being said ends');
+  assert.equal(ch.convo, null);
+  const short = convoBank();
+  short.gent.convo = short.gent.convo.slice(0, -1);
+  assert.equal(turnsOf(run(new Chatter(short, 9), 400, trio())).length, 0, 'a line short: none');
+  const none = convoBank();
+  delete none.howlau.convo;
+  assert.equal(turnsOf(run(new Chatter(none, 9), 400, trio())).length, 0, 'no lines: none');
+  assert.equal(turnsOf(run(new Chatter({}, 9), 400, trio())).length, 0);
+});
+
+test('a conversation never starts on top of something bigger, nor within a few seconds after it', () => {
+  const ch = new Chatter(convoBank(), 21);
+  run(ch, ch.convoDue - 0.5, trio()); // (half a second before it is due)
+  const t0 = ch.now;
+  ch.event({ type: 'shout', event: 'ranger', variant: 0, text: 'Slow down!', label: 'Ranger', dist: 10 });
+  const said = run(ch, 40, trio());
+  assert.equal(said[0].event, 'ranger');
+  const first = turnsOf(said)[0];
+  assert.ok(first && first.turn === 0);
+  assert.ok(first.at >= t0 + 2 + CONVO.calm, `the conversation at ${first.at - t0} s after the shout`);
+  assert.ok(first.at >= said[0].at + said[0].d + 7, "and after chat's quiet");
+});
+
+test('a fall cuts a conversation off: the line stops, the ouch is at once, the rest is abandoned', () => {
+  for (const who of ['player', 0, 1]) {
+    const ch = new Chatter(convoBank(), 4);
+    const live = [];
+    while (!live.length) run(ch, DT, trio(), live);
+    assert.equal(live[0].event, 'convo');
+    assert.ok(ch.convo, 'in the middle of a conversation');
+    run(ch, 0.5, trio()); // half a second into its first line
+    assert.equal(ch.speaking, true);
+    ch.event({ type: 'crash', who, cause: 'rock' });
+    assert.equal(ch.songCut, true, 'main.js is told to stop the sound');
+    assert.equal(ch.convo, null);
+    assert.equal(ch.speaking, false, 'the floor is free for the ouch');
+    const t0 = ch.now;
+    const after = run(ch, 150, trio());
+    assert.equal(after[0].event, 'ouch');
+    assert.equal(after[0].who, who);
+    assert.ok(after[0].at - t0 < 0.05, 'at once');
+    assert.equal(turnsOf(after).length, 0, 'no further turn, and the next conversation is minutes away');
+  }
+});
+
+test('anything else above the chat cuts it off too: a stranger, steep-drop talk; a near miss does not', () => {
+  for (const ev of [{ type: 'shout', event: 'karen', variant: 1, text: 'This is a hiking trail!', label: 'Hiker', dist: 12 }, { type: 'dropGo', who: 1 }]) {
+    const ch = new Chatter(convoBank(), 4);
+    const live = [];
+    while (!live.length) run(ch, DT, trio(), live);
+    run(ch, 0.5, trio());
+    ch.event(ev);
+    assert.equal(ch.songCut, true, `${ev.type}: the line is cut`);
+    const t0 = ch.now;
+    const after = run(ch, 150, trio());
+    assert.equal(after[0].event, ev.event || ev.type);
+    assert.ok(after[0].at - t0 < 0.05, 'and what interrupted is said at once');
+    assert.equal(turnsOf(after).length, 0, 'the rest is abandoned');
+  }
+  // a near miss's whoop only wants a quiet moment: it never interrupts
+  const ch = new Chatter(convoBank(), 4);
+  const said = [];
+  while (!said.length) run(ch, DT, trio(), said);
+  for (let i = 0; i < 12; i++) {
+    ch.event({ type: 'nearMiss', who: 'player' });
+    run(ch, 0.3, trio(), said);
+  }
+  run(ch, WHOLE, trio(), said);
+  assert.equal(ch.songCut, false);
+  const cs = convosOf(said);
+  assert.equal(cs[0].turns.length, CONVOS[cs[0].id].length, 'all of it');
+  assert.ok(said.slice(0, cs[0].turns.length).every((l) => l.event === 'convo'), 'nothing in between');
+});
+
+test('while a conversation runs the chat keeps out of it; the menu or a pause ends it', () => {
+  const ch = new Chatter(convoBank(), 4);
+  const said = [];
+  while (!said.length) run(ch, DT, trio(), said);
+  ch.event({ type: 'passed', who: 0 });
+  ch.event({ type: 'pushback' });
+  run(ch, WHOLE + 20, trio(), said);
+  const cs = convosOf(said);
+  assert.equal(cs[0].turns.length, CONVOS[cs[0].id].length, 'all of it');
+  const last = cs[0].turns.at(-1);
+  for (const l of said) if (l.event !== 'convo') assert.ok(l.at >= last.at + last.d + 7, `${l.event} only in the quiet after it`);
+  // paused in the middle of the next one
+  const c2 = new Chatter(convoBank(), 4);
+  const s2 = [];
+  while (!s2.length) run(c2, DT, trio(), s2);
+  run(c2, 1, trio({ riding: false }));
+  assert.equal(c2.convo, null);
+  assert.equal(turnsOf(run(c2, 150, trio())).length, 0, 'abandoned, not picked up again');
+});
+
+test('every conversation once before any again, never the same twice running; the same seed, the same ride', () => {
+  const N = CONVOS.length;
+  const order = (seed, salt) => {
+    const ch = new Chatter(convoBank(1), seed);
+    if (salt != null) ch.setConvo(null, salt);
+    const said = [];
+    for (let t = 0; t < 300 * (2 * N + 3); t += 0.1) {
+      const line = ch.update(0.1, trio());
+      if (line) said.push({ ...line, at: ch.now });
+    }
+    return convosOf(said);
+  };
+  const a = order(8);
+  assert.ok(a.length >= 2 * N, `${a.length} conversations`);
+  const ids = a.map((c) => c.id);
+  assert.deepEqual([...ids.slice(0, N)].sort((x, y) => x - y), CONVOS.map((_, i) => i), 'the first round is all of them');
+  assert.deepEqual([...ids.slice(N, 2 * N)].sort((x, y) => x - y), CONVOS.map((_, i) => i), 'and the second');
+  for (let i = 1; i < ids.length; i++) assert.notEqual(ids[i], ids[i - 1], `conversation ${ids[i]} twice running`);
+  for (const c of a) assert.equal(c.turns.length, CONVOS[c.id].length);
+  const again = order(8);
+  assert.deepEqual(again.map((c) => [c.id, c.turns[0].at]), a.map((c) => [c.id, c.turns[0].at]), 'deterministic');
+  const orders = new Set([1, 2, 3, 4, 5, 6].map((seed) => order(seed).slice(0, N).map((c) => c.id).join()));
+  assert.ok(orders.size >= 5, 'another seed, another order');
+  assert.notEqual(order(8, 12345).map((c) => c.id).join(), ids.join(), 'main.js salts it, so each visit starts on another one');
+  // the bag outlives a ride: a new ride does not start the round again
+  const ch = new Chatter(convoBank(1), 8);
+  const seen = [];
+  for (let ride = 0; ride < N; ride++) {
+    ch.event({ type: 'start' });
+    const cs = convosOf(run(ch, 130, trio()));
+    assert.equal(cs.length, 1);
+    seen.push(cs[0].id);
+  }
+  assert.equal(new Set(seen).size, N, `${N} rides, ${N} different conversations`);
+});
+
+test('?convo=0 turns conversations off, ?convo=3 plays the third about 5 s into the ride', () => {
+  const off = new Chatter(convoBank(), 3);
+  off.setConvo('0');
+  assert.equal(turnsOf(run(off, 700, trio())).length, 0);
+  const on = new Chatter(convoBank(), 3);
+  on.setConvo('3');
+  on.event({ type: 'start' });
+  const said = run(on, 1500, trio());
+  assert.equal(said[0].event, 'start', "the friends' hello comes first");
+  const cs = convosOf(said);
+  assert.equal(cs[0].id, 2);
+  assert.ok(cs[0].turns[0].at >= CONVO.soon && cs[0].turns[0].at < CONVO.soon + 0.1, `at ${cs[0].turns[0].at} s`);
+  assert.equal(cs[0].turns.length, CONVOS[2].length);
+  assert.ok(cs.length >= 4 && cs.slice(1).every((c) => c.id !== 2), 'then the usual cycle, without that one');
+  assert.ok(cs[1].turns[0].at - cs[0].turns.at(-1).at >= CONVO.again[0]);
+  // the trio gate holds even when forced, and anything else is "on"
+  const other = new Chatter(convoBank(), 3);
+  other.setConvo('3');
+  assert.equal(turnsOf(run(other, 60, trio({ player: 'michelle' }))).length, 0);
+  for (const mode of [null, '', 'abc', '99', '1.5x']) {
+    const ch = new Chatter(convoBank(), 3);
+    ch.setConvo(mode);
+    const first = turnsOf(run(ch, 100, trio()))[0];
+    assert.ok(first && first.at >= CONVO.first[0], `?convo=${mode}`);
+  }
+});
+
+test('the conversations are recorded: every turn is in voices.json, word for word, after every older line of its speaker', async () => {
+  const voices = JSON.parse(readFileSync(new URL('../public/assets/voices/voices.json', import.meta.url), 'utf8'));
+  const { SCRIPTS } = await import('../tools/voices.mjs');
+  for (const c of CONVO_TRIO) {
+    const want = convoLines(c);
+    const list = voices[c].lines.convo;
+    assert.equal(list.length, want.length, `${c}: ${want.length} lines`);
+    const older = Object.entries(voices[c].lines).filter(([e]) => e !== 'convo').flatMap(([, l]) => l);
+    const end = Math.max(...older.map((l) => l.t + l.d));
+    list.forEach((l, i) => {
+      assert.equal(l.text, want[i], `${c} line ${i}`);
+      assert.ok(l.d > 1 && l.d < 4.5, `${c} line ${i}: ${l.d} s`);
+      assert.ok(l.t >= (i ? list[i - 1].t + list[i - 1].d + 0.1 : end), `${c} line ${i} at ${l.t}`);
+    });
+    // the script the take was read from ends with them (tools/voices.mjs takes them from CONVOS)
+    assert.deepEqual(SCRIPTS[c].lines.slice(-want.length), want);
+    assert.deepEqual(SCRIPTS[c].events.slice(-want.length), want.map(() => 'convo'));
+    assert.equal(SCRIPTS[c].events.length, SCRIPTS[c].lines.length);
+  }
+  for (const [id, v] of Object.entries(voices)) if (!CONVO_TRIO.includes(id)) assert.ok(!v.lines.convo, `${id} has no conversation lines`);
+  // and with the real lines as the bank, a whole conversation plays
+  const lines = Object.fromEntries(Object.entries(voices).map(([id, v]) => [id, v.lines]));
+  const ch = new Chatter(lines, 2);
+  ch.setConvo('1');
+  const cs = convosOf(run(ch, 40, trio({ player: 'gent', friends: ['rootbeer', 'howlau'] })));
+  assert.deepEqual(cs[0].turns.map((l) => [l.character, l.text]), CONVOS[0]);
+  const long = cs[0].turns.at(-1).at + cs[0].turns.at(-1).d - cs[0].turns[0].at;
+  assert.ok(long > 6 && long < 25, `conversation 1 takes ${long} s`);
 });

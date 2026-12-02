@@ -549,6 +549,8 @@ async function boot() {
   // character) download after the characters themselves, only for who is on this ride, plus the
   // strangers' (a park ranger, a Karen: tools/voices.mjs STRANGERS), who can turn up on any ride.
   const chatter = new Chatter(sound.voiceLines, 0x7f1047);
+  // conversations (chatter.js CONVOS): ?convo=0 none, ?convo=3 the third about 5 s into the ride; another order each visit
+  chatter.setConvo(params.get('convo'), Date.now());
   function syncVoices() {
     sound.useVoices(rideVoices([riderChoice, ...friendNames]));
   }
@@ -624,11 +626,7 @@ async function boot() {
     chase.shake = 0.12;
     sound.crash(Math.abs(v));
     chatter.event({ type: 'crash', who: 'player', cause });
-    if (chatter.songCut) {
-      chatter.songCut = false; // (the rut song stops mid-line; the subtitle goes with it)
-      sound.stopSong();
-      hud.sayUntil = 0;
-    }
+    cutLine();
     respawnTimer = MAX_DOWN_TIME;
     // health (health.js): this fall's damage, once per crash, the player's only, while riding and before any ambulance
     let out = false;
@@ -712,7 +710,15 @@ async function boot() {
   let lipCheered = null; // ... and the one the player was last cheered down
   let pushbackSaid = false;
   const bodyOf = (r, s) => (r.fall.active ? r.root.position : s); // where a rider is: on the board, or lying where they fell
+  /** A fall cut off the rut song or a conversation's line (chatter.js `songCut`): the sound stops mid-line, the subtitle goes with it. */
+  function cutLine() {
+    if (!chatter.songCut) return;
+    chatter.songCut = false;
+    sound.stopSong();
+    hud.sayUntil = 0;
+  }
   function listen(dt) {
+    cutLine(); // (a friend's fall arrives through friends.onFall)
     const pb = bodyOf(rider, sim);
     chatState.riding = state === 'riding';
     chatState.player = riderChoice;

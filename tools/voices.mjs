@@ -23,6 +23,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { LINES, passerScript, SHOUTS } from '../src/world/passersby.js';
+import { CONVO_TRIO, convoLines } from '../src/chatter.js';
 
 /** Event of each line, in script order (chatter.js picks among an event's lines). */
 export const EVENTS = [
@@ -163,6 +164,16 @@ for (const [name, song] of Object.entries(SONGS)) {
   SCRIPTS[name].keep = { ...SCRIPTS[name].keep, [SCRIPTS[name].lines.length]: song.keep };
   SCRIPTS[name].lines.push(song.line);
 }
+// Conversations (2026-12-02; the owner: "Record some conversations between the riders.  Do a trial with just
+// Rootbeer, Howlau and Gent."): each of the three's turns through CONVOS in src/chatter.js, in order, after
+// everything else in their script (event 'convo', item i being their i-th turn), so the words are written once,
+// there. One more eleven_v4 take each (rootbeer.5, howlau.3, gent.3). Their sprites were NOT rebuilt from the
+// takes: the lines were appended to the mp3 (node tools/voice_add.mjs append: docs/voices.md says why).
+for (const name of CONVO_TRIO) {
+  const more = convoLines(name);
+  SCRIPTS[name].events = [...(SCRIPTS[name].events ?? EVENTS), ...more.map(() => 'convo')];
+  SCRIPTS[name].lines.push(...more);
+}
 SCRIPTS.parkranger = { style: 'stern American park ranger shouting at a rider, firm, not cruel (ElevenLabs "Declan Sage", eleven_v4)', lines: SHOUTS.ranger };
 SCRIPTS.karen = { style: 'shrill indignant entitled hiker, comedic, over the top (ElevenLabs "Jen Frankie - Entitled & Spoiled", eleven_v4)', lines: SHOUTS.karen };
 const PASSER_STYLE = {
@@ -244,9 +255,27 @@ export function splitLines(words) {
   return lines.map((l) => ({ ...l, text: l.text.trim() })).filter((l) => l.text);
 }
 
-function decode(file) {
+export function decode(file) {
   const raw = execFileSync('ffmpeg', ['-v', 'error', '-i', file, '-ac', '1', '-ar', String(SR), '-f', 'f32le', '-'], { maxBuffer: 1 << 28 });
   return new Float32Array(raw.buffer, raw.byteOffset, raw.byteLength / 4);
+}
+
+/** One line as it goes into a sprite: as loud as the others (TARGET_RMS, never over PEAK), 6 ms fades. In place. */
+export function level(seg) {
+  let sum = 0;
+  let peak = 0;
+  for (const v of seg) {
+    sum += v * v;
+    peak = Math.max(peak, Math.abs(v));
+  }
+  const rms = Math.sqrt(sum / seg.length) || 1;
+  const g = Math.min(TARGET_RMS / rms, PEAK / (peak || 1));
+  const fade = Math.floor(0.006 * SR);
+  for (let k = 0; k < seg.length; k++) {
+    const e = Math.min(1, k / fade, (seg.length - 1 - k) / fade);
+    seg[k] *= g * e;
+  }
+  return seg;
 }
 
 function build(dir, name, out) {
@@ -285,19 +314,7 @@ function build(dir, name, out) {
   const segs = {};
   let at = GAP;
   lines.forEach((seg, i) => {
-    let sum = 0;
-    let peak = 0;
-    for (const v of seg) {
-      sum += v * v;
-      peak = Math.max(peak, Math.abs(v));
-    }
-    const rms = Math.sqrt(sum / seg.length) || 1;
-    const g = Math.min(TARGET_RMS / rms, PEAK / (peak || 1));
-    const fade = Math.floor(0.006 * SR);
-    for (let k = 0; k < seg.length; k++) {
-      const e = Math.min(1, k / fade, (seg.length - 1 - k) / fade);
-      seg[k] *= g * e;
-    }
+    level(seg);
     pieces.push(new Float32Array(Math.floor(GAP * SR)), seg);
     const entry = { t: +at.toFixed(3), d: +(seg.length / SR).toFixed(3), text: s.lines[i] };
     if (PASSERS[name]) segs[s.lines[i]] = entry;
