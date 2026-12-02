@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trail Float editor (prototype)</title>
+<style>
+  /* TODO(step 4): three regions: left feature list, centre viewport, right inspector, bottom status bar. Dark theme, plain CSS. */
+  html, body { margin: 0; height: 100%; background: #14181c; color: #dde3ea; font: 14px system-ui, sans-serif; }
+  #app { display: grid; grid-template-columns: 240px 1fr 280px; grid-template-rows: 1fr 28px; height: 100%; }
+  #list { grid-row: 1; grid-column: 1; overflow: auto; border-right: 1px solid #2a3138; padding: 8px; }
+  #view { grid-row: 1; grid-column: 2; position: relative; }
+  #inspector { grid-row: 1; grid-column: 3; overflow: auto; border-left: 1px solid #2a3138; padding: 8px; }
+  #status { grid-row: 2; grid-column: 1 / 4; border-top: 1px solid #2a3138; padding: 4px 8px; }
+</style>
+</head>
+<body>
+<div id="app">
+  <aside id="list">feature list (step 4)</aside>
+  <main id="view"></main>
+  <aside id="inspector">inspector (step 4)</aside>
+  <footer id="status">editor scaffold: nothing built yet. See docs/handoff/editor-gemini.md</footer>
+</div>
+<script type="module" src="./main.js"></script>
+</body>
+</html>

@@ -24,8 +24,8 @@ tests and docs) must leave the game byte for byte unchanged.**
    If you believe one of those needs a change, write it down in the report (section 8) instead.
 2. **Do not edit `CLAUDE.md`.** It is at its size cap (a test fails over 60 KB) and the maintainer
    updates it. Do not edit `README.md` either.
-3. **Never push to `main`.** Work on branch `editor/gemini-v0`, created from the branch
-   `claude/magical-meitner-kq779t` (it equals `main` plus docs). Push only that branch.
+3. **Never push to `main`.** Work on branch `editor/gemini-v0` (it already exists on GitHub and holds
+   the SCAFFOLD, see section 2). Push only that branch.
 4. **No new npm dependencies.** three.js is already installed (`three@^0.187`); its addons are importable as
    `three/addons/...` (e.g. `three/addons/controls/OrbitControls.js`, `.../TransformControls.js`).
 5. **Keep it small and shippable in steps.** Commit after each step in section 5, tests green each time.
@@ -34,6 +34,11 @@ tests and docs) must leave the game byte for byte unchanged.**
    otherwise say it was not visually checked.
 
 ## 2. Where everything goes (files)
+
+**The scaffold already exists on branch `editor/gemini-v0`**: every file below is there as a stub with
+its API and `TODO(step N)` comments (`grep -rn "TODO(step" editor tests/editor-*`), plus `test.todo`
+placeholders in `tests/editor-*.test.mjs` and a sample document. Check the branch out and fill the stubs in
+order; do not move or rename files. Start: `git fetch origin && git checkout editor/gemini-v0`.
 
 Put ALL new code outside `src/` (a test, `tests/docs.test.mjs`, fails if a file in `src/` is missing from
 CLAUDE.md's Layout list, and you must not edit CLAUDE.md). So:

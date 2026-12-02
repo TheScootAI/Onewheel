@@ -1,0 +1,11 @@
+{
+  "format": "trailfloat-section",
+  "version": 0,
+  "name": "Sample section",
+  "author": "",
+  "zone": { "a": 5200, "b": 5800 },
+  "features": [
+    { "id": "f1", "kind": "berm", "s": 5300, "side": "left", "height": 1.1 },
+    { "id": "f2", "kind": "rock", "s": 5350, "offset": 0, "size": 0.4 }
+  ]
+}
