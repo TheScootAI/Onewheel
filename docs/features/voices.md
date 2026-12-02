@@ -71,6 +71,12 @@ How each batch was recorded, cut and checked (voices, takes, flows, transcriptio
   -> its voices; `PASSERS` in `tools/voices.mjs`: voice -> kind). A voice's script is `passerScript(kind)`,
   every line of `LINES[kind]` once in order of first appearance; its voices.json entry has one list per
   mode (`oncoming`, `ahead`, `overtake`) in which item i is `LINES[kind][mode][i]`.
+- **The first of each kind speaks** (the owner: "The first Karin, Hiker, ranger, etc should all say something
+  the first time. that way people playing for the first time know there are voices."): the first hiker,
+  biker, kid, onewheeler, ranger and Karen of a ride always say their line when the voice is loaded
+  (`passersby.js` `FIRST_KINDS`; `chatter.js` `FIRST_WAIT`, `hasVoice`, `missed`, event `greet`). They wait
+  up to 4 s for a free moment instead of being dropped; one speaker at a time still holds. Details and the
+  per-kind chances (hikers and kids 0.375 since "The hikers are a bit too quiet now"): Trail traffic.
 - **Testing in a browser**: `__tf.say(who, event, variant)` plays a line and shows its subtitle;
   `__tf.chatter` is the decider. In headless screenshots CSS transitions do not advance: set
   `style.transition = 'none'` on `#air` to see a subtitle.

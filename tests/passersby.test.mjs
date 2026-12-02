@@ -6,7 +6,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { world } from './passersby-harness.mjs';
-import { bendLimit, KINDS, LINES, MAX_ALIVE, PASSER_GAP, PASSER_SPEAK_CHANCE, Passersby, postsBetween, SHOUTS, START } from '../src/world/passersby.js';
+import { bendLimit, FIRST_KINDS, KINDS, LINES, MAX_ALIVE, ONEWHEEL_SPEED, PASSER_GAP, PASSER_SPEAK_CHANCE, Passersby, postsBetween, SHOUTS, START } from '../src/world/passersby.js';
 import { PASSER_VOICE } from '../src/chatter.js';
 import { RIDER_SPACE } from '../src/rider/buddy.js';
 import { BRIDGE_HALF_WIDTH, cabinDistance, landmarkDistance, nearestTrail, pumpCircuitAt, trailPumps, trailSteepDrops, trailAhead, trailBridges, trailCurvature, trailLength, trailPlaces, trailX, waterAt } from '../src/world/land.js';
@@ -37,9 +37,9 @@ function observer(w, r = { near: [], group: Infinity, other: Infinity, nan: fals
       // never in the water (a bridge deck is the only wet place allowed)
       const onDeck = trailBridges(a.s - 30, a.s + 30).some((br) => a.s > br.sA - 1 && a.s < br.sB + 1) && Math.abs(a.d) < BRIDGE_HALF_WIDTH - 0.1;
       if (!onDeck && waterAt(a.x, a.z) < 0.3) r.wet.push({ kind: a.kind, s: a.s.toFixed(0), d: a.d.toFixed(2) });
-      // slow in the hairpins
+      // slow in the hairpins (not the other onewheelers: ONEWHEEL_SPEED, the owner: "maintain like 32mph even around corners")
       const k = trailCurvature(a.s);
-      if (k > 1 / 11 && ((a.kind === 'biker' && a.v > 6) || (a.kind === 'onewheel' && a.v > 7) || (a.kind === 'kids' && a.v > 5))) r.fast.push({ kind: a.kind, v: a.v.toFixed(1), R: (1 / k).toFixed(1) });
+      if (k > 1 / 11 && ((a.kind === 'biker' && a.v > 6) || (a.kind === 'kids' && a.v > 5))) r.fast.push({ kind: a.kind, v: a.v.toFixed(1), R: (1 / k).toFixed(1) });
       // and rolled slowly down (or up) a steep drop's face
       if (a.v > 3.6 && trailSteepDrops(a.s - 10, a.s + 10).some((q) => a.s > q.s - 1 && a.s < q.end + 1)) r.fast.push({ kind: a.kind, v: a.v.toFixed(1), steep: a.s.toFixed(0) });
       r.steep = (r.steep || 0) + (trailSteepDrops(a.s - 10, a.s + 10).some((q) => a.s > q.s - 1 && a.s < q.end + 1) ? 1 : 0);
@@ -271,27 +271,112 @@ test('a ranger shouts once as you come by, within 25 m; a Karen hiker within 16 
   }
 });
 
-test('only some passers-by greet: about one encounter in four, never two within PASSER_GAP, the same every time', () => {
+test('only some passers-by greet: hikers and kids a bit more than one in three, never two within PASSER_GAP (the firsts aside), the same every time', () => {
+  // (the owner: "No need for everyone who we pass to say something"; then "The hikers are a bit too quiet now, bump up their chances of saying something a little bit")
+  assert.deepEqual(PASSER_SPEAK_CHANCE, { hiker: 0.375, kids: 0.375, biker: 0.25, onewheel: 0.25 });
   const once = () => {
     const w = world({ start: 420, every: [4, 10], seed: 11 });
     const speakers = [];
+    const firsts = [];
     w.run(900, (t) => (t % 100 < 12 ? 2 : 6.5), (t) => {
-      for (const ev of w.traffic.events) if (ev.type === 'cue' && ev.text) speakers.push(+t.toFixed(2));
+      for (const ev of w.traffic.events) if (ev.type === 'cue' && ev.text) (ev.first ? firsts : speakers).push(+t.toFixed(2));
     });
-    return { speakers, spawned: w.traffic.stats.spawned };
+    return { speakers, firsts, spawned: w.traffic.stats.spawned };
   };
   const a = once();
   assert.ok(a.spawned > 30, `${a.spawned} encounters`);
-  const rate = a.speakers.length / a.spawned;
-  assert.ok(rate > 0.08 && rate < 0.36, `${a.speakers.length} of ${a.spawned} encounters spoke (${(rate * 100).toFixed(0)}%, wanted about ${PASSER_SPEAK_CHANCE * 100}%)`);
+  assert.equal(a.firsts.length, 4, 'one first line for each kind that greets');
+  const rate = (a.speakers.length + a.firsts.length) / a.spawned;
+  assert.ok(rate > 0.08 && rate < 0.4, `${a.speakers.length} + ${a.firsts.length} firsts of ${a.spawned} encounters spoke (${(rate * 100).toFixed(0)}%)`);
   for (let i = 1; i < a.speakers.length; i++) assert.ok(a.speakers[i] - a.speakers[i - 1] >= PASSER_GAP - 0.1, `greetings ${a.speakers[i - 1]} and ${a.speakers[i]} s`);
-  assert.deepEqual(once().speakers, a.speakers, 'deterministic');
+  assert.deepEqual(once(), a, 'deterministic');
+});
+
+test('the first of each kind in a ride always says something; the next follow the usual chance; a new ride starts over', () => {
+  // the owner: "The first Karin, Hiker, ranger, etc should all say something the first time. that way people playing for the first time know there are voices."
+  const meet = (w, kind, mode, opts, speed = 6) => {
+    w.traffic.force(kind, mode, mode === 'overtake' ? 50 : 70, { karen: false, count: 1, ...opts });
+    const out = [];
+    w.run(40, speed, () => {
+      for (const ev of w.traffic.events) if ((ev.type === 'cue' && ev.text) || ev.type === 'shout') out.push(ev);
+    });
+    return out;
+  };
+  const w = world({ start: 2600, every: [1e9, 1e9] });
+  w.traffic.postsOn = false;
+  w.run(2, 6);
+  // the first of each kind speaks though its encounter drew a quiet one (speak: false)
+  for (const [kind, mode, opts, key, speed] of [['hiker', 'oncoming', {}, 'hiker'], ['biker', 'oncoming', {}, 'biker'], ['kids', 'oncoming', { count: 3 }, 'kids'], ['onewheel', 'overtake', {}, 'onewheel', 4], ['hiker', 'oncoming', { karen: true }, 'karen'], ['ranger', 'post', {}, 'ranger']]) {
+    const said = meet(w, kind, mode, { speak: false, ...opts }, speed);
+    assert.equal(said.length, 1, `${key}: ${said.length} lines`);
+    assert.ok(said[0].first, `${key}: the first`);
+    assert.ok(w.traffic.firsts.has(key));
+  }
+  assert.deepEqual([...w.traffic.firsts].sort(), [...FIRST_KINDS].sort());
+  // the second of a kind: as its draw says (quiet here), and a ranger's shout is no longer a first
+  assert.equal(meet(w, 'hiker', 'oncoming', { speak: false }).length, 0, 'a second quiet hiker says nothing');
+  const again = meet(w, 'ranger', 'post', {});
+  assert.ok(again.length === 1 && !again[0].first);
+  // a respawn or a teleport (clear) does not reset it; a new ride does
+  w.traffic.clear();
+  assert.equal(w.traffic.firsts.size, FIRST_KINDS.length);
+  w.traffic.newRide();
+  const fresh = meet(w, 'hiker', 'oncoming', { speak: false });
+  assert.ok(fresh.length === 1 && fresh[0].first, 'the first hiker of the new ride');
+  // a voice not loaded: no first (nothing forced as a stand-in), and the kind stays armed; a line never heard (chatter.js missed) is given back
+  const v = world({ start: 2600, every: [1e9, 1e9] });
+  v.traffic.postsOn = false;
+  v.traffic.voiced = () => false;
+  v.run(2, 6);
+  assert.equal(meet(v, 'hiker', 'oncoming', { speak: false }).length, 0);
+  assert.ok(!v.traffic.firsts.has('hiker'));
+  v.traffic.voiced = () => true;
+  assert.equal(meet(v, 'hiker', 'oncoming', { speak: false }).length, 1);
+  v.traffic.rearm('hiker');
+  assert.equal(meet(v, 'hiker', 'oncoming', { speak: false }).length, 1, 'given back: the next hiker is first');
+});
+
+test('the other onewheelers hold 32 mph through the bends and hairpins, and are no closer for it', () => {
+  // the owner: "The NPCs that pass by on the onewheel need to maintain like 32mph even around corners so they take off.
+  // I was able to keep up and even get ahead of him and since he looks bad, it is not great."
+  assert.ok(Math.abs(ONEWHEEL_SPEED - 14.305) < 0.01);
+  const res = [];
+  // over the first mountain's switchbacks (hairpins near 872, 949, 1131, 1208) and ordinary bends, both ways
+  for (const [mode, start, pv] of [['overtake', 820, 4], ['overtake', 1080, 6], ['oncoming', 820, 5], ['oncoming', 1100, 5], ['overtake', 2600, 8]]) {
+    const w = world({ start, every: [1e9, 1e9], friends: 0 });
+    w.traffic.postsOn = false;
+    w.run(2, pv);
+    const e = w.traffic.force('onewheel', mode, mode === 'overtake' ? 40 : 120, { count: 1 });
+    const a = e.members[0];
+    let vmin = Infinity;
+    let tight = 0; // m of trail ridden in bends under 15 m
+    let closest = Infinity;
+    let passed = null;
+    let lastGap = null;
+    w.run(25, pv, (t, R) => {
+      if (!w.traffic.agents.includes(a)) return;
+      const g = Math.hypot(a.x - R[0].x, a.z - R[0].z);
+      closest = Math.min(closest, g);
+      if (g > 8) vmin = Math.min(vmin, a.v); // (anyone just in its way may still brake it: a traffic rule)
+      if (trailCurvature(a.s) > 1 / 15) tight += a.v / 60;
+      const gap = trailLength(nearestTrail(w.player.x, w.player.z, {}).s, a.s) * a.dir; // + : ahead of the player, its way
+      if (mode === 'overtake' && gap > 2 && passed === null) passed = t;
+      if (passed !== null && t > passed + 1) assert.ok(gap > lastGap - 0.05, `${mode} ${start}: the player caught up again (${gap.toFixed(1)} m after ${lastGap.toFixed(1)})`);
+      if (passed !== null) lastGap = gap;
+    });
+    res.push({ mode, start, vmin, tight, closest, passed });
+    assert.ok(vmin > ONEWHEEL_SPEED - 0.3, `${mode} from ${start}: down to ${vmin.toFixed(2)} m/s`);
+    assert.ok(closest >= RIDER_SPACE - 0.05, `${mode} from ${start}: ${closest.toFixed(2)} m from the player`);
+    if (mode === 'overtake') assert.ok(passed !== null, `${mode} from ${start}: never got by`);
+  }
+  assert.ok(res.reduce((n, r) => n + r.tight, 0) > 40, `only ${res.map((r) => r.tight.toFixed(0)).join(' + ')} m in tight bends: the test measures nothing`);
 });
 
 test('a passer-by who does not speak makes no voice cue', () => {
   const w = world({ start: 2600, every: [1e9, 1e9] });
   w.traffic.postsOn = false;
   w.run(2, 6);
+  w.traffic.firsts.add('hiker'); // (not the first hiker of the ride: that one always speaks)
   w.traffic.force('hiker', 'oncoming', 70, { karen: false, speak: false });
   const cues = [];
   w.run(40, 6, () => { for (const ev of w.traffic.events) if (ev.type === 'cue') cues.push(ev); });
