@@ -41,6 +41,9 @@ const V_TURN = 1.3; // m/s while turning round on the spot
 const V_DECK_TURN = 0.7; // ... and on a long bridge's deck, between its rails (land.js railCollide)
 const ASSIST = 3.2; // m/s^2 the buddy can add beyond what its motor gives (see _drive)
 const FALL_EVERY = [80, 210]; // s of riding between a buddy's own wipe-outs
+export const FALL_CLEAR = 2.5; // s: a planned fall waits while the player would reach the spot sooner (_fallFair) ...
+export const FALL_DEFER = 20; // ... for this long at most ...
+export const FALL_CLEAR_MIN = 1.5; // ... after which it needs only this much
 const YIELD_EVERY = [22, 55]; // s of riding between a buddy easing off to let the player take the front
 const YIELD_TIME = [3.2, 4.8]; // s it eases off for (it drops about 3 m/s behind, a few metres back)
 const FOLLOW_GRACE = 10; // s behind a rider who passed us before we start drifting forward
@@ -229,6 +232,7 @@ export class Buddy {
     this.gap = this.lead; // metres ahead of the player along the trail (negative = behind)
     this.rng = makeRng(977 + index * 131);
     this.nextFall = this._fallIn();
+    this.fallWait = 0; // s a due planned fall has waited for the player to be far enough back (_fallFair)
     this.yieldIn = this._yieldEvery();
     // steep drops (see _ponder): null, or { drop, phase: 'approach' | 'wait' | 'go', t, why, ... }
     this.ponder = null;
@@ -501,7 +505,7 @@ export class Buddy {
     // everybody comes off sometimes
     if (this.state !== 'return' && this.state !== 'pit' && !this.ponder && sim.grounded && sim.v > 4.5) {
       this.nextFall -= dt;
-      if (this.nextFall <= 0) {
+      if (this.nextFall <= 0 && this._fallFair(dt, gap, pv)) {
         this.nextFall = this._fallIn();
         if (waterAt(sim.x, sim.z) > 8 && !slowZone(_b.s, 30) && !deckHold(_b.s)) sim.crash(this.rng() < 0.5 ? 'nosedive' : 'rock'); // (not in a boulder garden or a split: a fall there is not for a friend)
       }
@@ -578,6 +582,21 @@ export class Buddy {
       return d.kind === 'hill' ? V_HILL : V_ROLL;
     }
     return toStop > 0.5 ? Math.min(1.6, Math.sqrt(2 * PONDER_BRAKE * (toStop - 0.25))) : 0;
+  }
+
+  /**
+   * A planned fall (FALL_EVERY) only where the player has time to see it (pile-ups, docs/features/pileups.md): at 20 mph a
+   * friend leads by 4 to 5 m, and one that fell there was ridden into 0.6 s later, under anyone's reaction time. So while
+   * the player is behind and would reach this spot in under FALL_CLEAR s at their speed, a due fall waits (nextFall
+   * stays due). After FALL_DEFER s of waiting it goes as soon as the player is FALL_CLEAR_MIN s away, never nearer.
+   * Only the scripted falls: a friend's other falls (and every pile-up) are as before.
+   */
+  _fallFair(dt, gap, pv) {
+    const reach = gap > -1 ? Math.max(0, gap) / Math.max(pv, 0.1) : Infinity; // s until the player is here (not behind us: never)
+    this.fallWait += dt;
+    if (reach < FALL_CLEAR && (this.fallWait < FALL_DEFER || reach < FALL_CLEAR_MIN)) return false;
+    this.fallWait = 0;
+    return true;
   }
 
   /**

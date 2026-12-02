@@ -57,24 +57,34 @@ never in the way" (`traffic.md`), and nobody trips over them.
   on top of them. Coming back to a fallen player (`return`) always sees them unless too close, and slows by itself.
 - Friends' own "never bail" rules (ruts, fords, wobble) are unchanged: this is one new cause that can drop a friend.
 
+## Planned falls wait for the player (`Buddy._fallFair`)
+
+A friend's scripted falls (`FALL_EVERY`, 80 to 210 s) were the main source of pile-ups, and unfairly: at 20 mph the
+friends lead by 4 to 5 m (closer at speed), so a planned fall there was ridden into about 0.6 s later, under anyone's
+reaction time (12 player pile-ups in 40 minutes at 20 mph, 60% of friend falls ahead). Now a due planned fall waits
+(`nextFall` stays due) while the player is behind and would reach the spot in under `FALL_CLEAR` 2.5 s at their
+speed (trail metres between them over the player's speed). It is never skipped: after `FALL_DEFER` 20 s of waiting
+it goes as soon as the player is `FALL_CLEAR_MIN` 1.5 s back, never nearer. A friend behind or beside the player
+falls at once. Time, not metres: 25 m is 6 s at 10 mph but 2.8 s at 20. Every other fall (a landing, a rut, any
+pile-up) is as before, and a player who rides into someone they could see for a while still goes down.
+
 ## How often (measured headless, `tests/pileup-crew.mjs`)
 
-Autopilot player and two friends with their planned falls (80 to 210 s each), 5 minutes from eight starts along the
-trail. The autopilot never steers round anybody: an upper bound for a player who does.
+Autopilot player and two friends with their planned falls, 5 minutes from eight starts along the trail (40 minutes
+per speed). The autopilot never steers round anybody: an upper bound for a player who does. Pile-ups, and when the
+player would arrive at each planned friend fall (trail gap over the player's speed at the moment it fell):
 
-- 13 mph: no pile-ups in 40 minutes (9 friend falls: at that speed the friends ride their own pace 20 m and more
-  ahead and are up again before the player arrives). With a forced player fall every minute (40), one friend rode
-  into the player.
-- 10 mph: none (no friend fell either: they ride ahead and wait). 15 mph: 4 player-into-friend from 14 friend
-  falls, each reached 1.6 to 3.2 s after the fall (one at once).
-- 20 mph: 12 player-into-friend pile-ups and 2 friend-into-friend (chains) in 40 minutes, from 19 friend falls: at
-  speed the friends lead by 4 to 5 m (closer at speed), so a friend who falls is reached in about 0.6 s (0.01 to
-  1.6 s), under a human's reaction time. With forced player falls: 7 player-into-friend, 2 friend-into-player,
-  1 friend-into-friend.
+| mph | friend falls | pile-ups | player would arrive in | with a forced player fall a minute (40) |
+| --- | --- | --- | --- | --- |
+| 10 | 0 (they ride ahead and wait) | 0 | - | 0 (1 friend fall) |
+| 13 | 9 | 0 | 5.0 to 23.4 s | 1 friend into the player |
+| 15 | 12 | 1 player into a friend (reached 3.2 s after the fall) | 2.1 to 19.6 s (one with the player beside) | 2 friends into the player |
+| 20 | 16 | 0 | all with the player beside or ahead (one unplanned 'landing' 0.1 s ahead) | 1 player into a friend, 1 friend into the player |
 
-So at speed most friend falls ahead become a pile-up for a player who does not swerve within half a second. If that
-reads as constant, the knob is the friends' planned falls (`FALL_EVERY`), or a rule that a friend's planned fall
-waits until the player is not right behind; neither is in.
+Before the rule, at 20 mph: 12 player-into-friend and 2 friend-into-friend from 19 friend falls, reached 0.01 to
+1.6 s after (about 0.6). At 15 mph: 4 player-into-friend, reached 1.6 to 3.2 s after. Pinned by
+`tests/pileup.test.mjs` (no planned fall under `FALL_CLEAR_MIN` s ahead of the player at 15 and 20 mph; the rule's
+cases; a body seen 6 s ahead is still ridden into).
 
 ## Dialogs (`chatter.js`, text only; not recorded yet)
 

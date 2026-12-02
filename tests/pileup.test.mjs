@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { BOARD_HALF, BODY_R, CLEAR_H, PILE_V, PileUp, RIDER_R, segDist } from '../src/pileup.js';
-import { RIDER_SPACE, V_PAST, separate } from '../src/rider/buddy.js';
+import { FALL_CLEAR, FALL_CLEAR_MIN, FALL_DEFER, RIDER_SPACE, V_PAST, separate } from '../src/rider/buddy.js';
 import { trailAhead, trailX, trailHeading } from '../src/world/land.js';
 import { Ambulance } from '../src/ambulance.js';
 import { CAUSE_FACTOR, FALL_NAME, Health, damageFor } from '../src/health.js';
@@ -220,13 +220,41 @@ test('deterministic: the same ride twice has the same pile-ups at the same momen
   assert.equal(a, once());
 });
 
-test('a ride with two friends: pile-ups happen, from the friends\' own falls in front of a fast player', () => {
-  // the autopilot player never steers round anybody: an upper bound for a player who does
-  const w = crew({ start: 420, friends: 2, falls: true, speed: 20 / MPH });
-  w.run(300);
-  assert.ok(w.falls.friends >= 1);
-  assert.ok(w.hits.length >= 1 && w.hits.length <= 6, `${w.hits.length} pile-ups in 5 minutes`);
-  for (const h of w.hits) assert.ok(h.closing >= PILE_V);
+test('a friend\'s planned fall waits until the player is not about to arrive (FALL_CLEAR), and is never skipped', () => {
+  // the autopilot player never steers round anybody: at 20 mph friends lead by 4 to 5 m, so a planned fall there was ridden
+  // into 0.6 s later; now every planned fall starts with the player behind it by FALL_CLEAR_MIN s at least, or not behind
+  for (const mph of [15, 20]) {
+    const w = crew({ start: 420, friends: 2, falls: true, speed: mph / MPH });
+    const at = [];
+    w.buddies.forEach((b) => {
+      const prev = b.sim.onCrash;
+      b.sim.onCrash = (c, v) => {
+        prev(c, v);
+        if (c !== 'pileup') at.push(b.gap > -1 ? Math.max(0, b.gap) / Math.max(Math.abs(w.player.v), 0.1) : Infinity);
+      };
+    });
+    w.run(300);
+    assert.ok(at.length >= 1, `${mph} mph: the friends still fall`);
+    for (const r of at) assert.ok(r >= FALL_CLEAR_MIN, `${mph} mph: a planned fall ${r.toFixed(2)} s ahead of the player`);
+    for (const h of w.hits) assert.ok(h.closing >= PILE_V);
+  }
+  // the rule itself
+  const b = crew({ friends: 1 }).buddies[0];
+  assert.equal(b._fallFair(0.1, 10, 9), false, '10 m ahead at 9 m/s: waits');
+  assert.equal(b._fallFair(0.1, -5, 9), true, 'the player is ahead: falls');
+  assert.equal(b._fallFair(0.1, 30, 9), true, '3.3 s ahead: falls');
+  for (let t = 0; t < FALL_DEFER; t += 0.1) b._fallFair(0.1, 10, 9);
+  assert.equal(b._fallFair(0.1, 10, 9), false, 'past FALL_DEFER, still not under FALL_CLEAR_MIN');
+  assert.equal(b._fallFair(0.1, 15, 9), true, 'past FALL_DEFER: 1.7 s will do');
+  assert.ok(FALL_CLEAR_MIN < FALL_CLEAR);
+});
+
+test('a friend down that the player could see for a while is still ridden into by a player who does not swerve', () => {
+  const w = crew({ friends: 1, speed: 7, getUp: null });
+  w.run(3);
+  down(w, 0, trailAhead(w.player.z, 40)); // (40 m: about 6 s away)
+  w.run(10, () => !w.player.crashed);
+  assert.equal(w.player.crashCause, 'pileup');
 });
 
 // --- the dialogs (chatter.js)
