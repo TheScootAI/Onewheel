@@ -41,7 +41,7 @@
 //     place slots, SLOW_SPACING of trail parameter from each other and from the last, on straight-ish
 //     level trail clear of every place's zone, steep, long steep, rut section, brush run and power line.
 
-import { grandHillZones, placeAt, PLACE_PERIOD, trailSteepDrops, trailLongSteeps, trailRutSections, cabinDistance, waterAt, landLie, trailCurvature, trailX, trailDX, nearestTrail } from './land.js';
+import { grandHillZones, flowZones, placeAt, PLACE_PERIOD, trailSteepDrops, trailLongSteeps, trailRutSections, cabinDistance, waterAt, landLie, trailCurvature, trailX, trailDX, nearestTrail } from './land.js';
 import { trailBrush } from './brushplan.js';
 import { hash2i, makeRng, smoothstep } from '../util.js';
 
@@ -203,6 +203,7 @@ export function excluded(lo, top, extra, kind = 'split') {
   for (const d of trailRutSections(lo - PLACE_PERIOD, top + PLACE_PERIOD)) no.push([d.a - 20, d.b + 20]);
   for (const z of trailBrush(lo - 2 * PLACE_PERIOD, top + PLACE_PERIOD)) no.push([z.a0 - 20, z.b0 + 20]);
   for (const h of grandHillZones()) no.push([h.a - 20, h.b + 20]); // (a grand hill's hillside)
+  for (const f of flowZones()) no.push([f.a - 40, f.b + 20]); // (a flow section and its sign)
   return no;
 }
 

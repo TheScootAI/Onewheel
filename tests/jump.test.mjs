@@ -25,7 +25,7 @@ const bigRock = OBSTACLES.find((o) => o.type === 'rock' && o.h > 0.15);
 const root = OBSTACLES.find((o) => o.type === 'root');
 
 test('rocks and roots lie on the tread, and the height the wheel feels matches the list', () => {
-  assert.ok(OBSTACLES.length > 50 && OBSTACLES.length < 250, `${OBSTACLES.length} obstacles in 3 km`); // (a sample-size floor: it was 60 until the first boulder garden, at 2341, kept its footprint clear of rocks by design)
+  assert.ok(OBSTACLES.length > 40 && OBSTACLES.length < 250, `${OBSTACLES.length} obstacles in 3 km`); // (a sample-size floor: 50 until the flow section at 522 swept 18 off its 250 m, 48 since; it was 60 until the first boulder garden, at 2341, kept its footprint clear of rocks by design)
   assert.ok(OBSTACLES.some((o) => o.type === 'rock') && OBSTACLES.some((o) => o.type === 'root'));
   for (const o of OBSTACLES) {
     assert.ok(Math.abs(nearestTrail(o.x, o.z, {}).d) < TRAIL_HALF_WIDTH, `${o.type} at ${o.s.toFixed(0)} is off the tread`);

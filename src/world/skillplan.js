@@ -44,7 +44,7 @@
 
 import {
   groundHeight, nearestTrail, trailX, trailDX, trailAhead, trailCurvature, placeAt, PLACE_PERIOD, waterAt, cabinDistance, landmarkDistance,
-  grandHillZones, trailHillSigns, trailSteepDrops, trailSteepSigns, trailLongSteeps, trailLongSigns, trailRutSections, trailLandmarks, trailPumps, pumpSigns, pumpCircuitAt, bermStrength, trailSigns, signDistance, trailDrops, trailBridges, trailObstacles, treadPlain,
+  grandHillZones, flowZones, trailHillSigns, trailSteepDrops, trailSteepSigns, trailLongSteeps, trailLongSigns, trailRutSections, trailLandmarks, trailPumps, pumpSigns, pumpCircuitAt, bermStrength, trailSigns, signDistance, trailDrops, trailBridges, trailObstacles, treadPlain,
 } from './land.js';
 import { postsBetween } from './passersby.js'; // (the rangers and the hikers who stand by the trail: read at call time only, as land.js is)
 import { faunaBetween } from './fauna.js'; // (the animals, likewise)
@@ -290,6 +290,7 @@ function makeSkill(k, prev, ordinal, counts) {
   for (const d of trailLongSteeps(B - PLACE_PERIOD, B + 2 * PLACE_PERIOD)) no.push([d.a - 20, d.b + 20]); // (and a long steep, its run-up to the end of its run-out)
   for (const d of trailRutSections(B - PLACE_PERIOD, B + 2 * PLACE_PERIOD)) no.push([d.a - 10, d.b + 10]); // (and a rut section: the ruts are its feature)
   for (const h of grandHillZones()) no.push([h.a - 70, h.b + 20]); // (and a grand hill: its sign, crest, face and run-out)
+  for (const f of flowZones()) no.push([f.a - 40, f.b + 20]); // (and a flow section: its sign and its berms)
   // the warning signs keep their stretch, and so does whoever stands by the trail (a ranger, a truck on the shoulder)
   for (const p of postsBetween(B - 100, B + PLACE_PERIOD + 100)) no.push([p.s - 24, p.s + 24]);
   for (const g of [...trailSigns(B - 100, B + PLACE_PERIOD + 100), ...trailSteepSigns(B - 100, B + PLACE_PERIOD + 100), ...trailLongSigns(B - 100, B + PLACE_PERIOD + 100), ...trailHillSigns(B - 100, B + PLACE_PERIOD + 100), ...pumpSigns(B - 100, B + PLACE_PERIOD + 100)]) no.push([g.s - 20, g.s + 20]);
@@ -359,7 +360,7 @@ function skillSlot(k) {
         const counts = {};
         for (const g of slots) if (g) counts[g.kind] = (counts[g.kind] || 0) + 1;
         // (a grand hill's slot keeps the feature that stood there before, unplaced: counted, so every later one is as it was)
-        const hill = grandHillZones().find((h) => h.k === slots.length);
+        const hill = grandHillZones().find((h) => h.k === slots.length) || flowZones().find((h) => h.skill && h.k === slots.length); // (and a flow section's slot: land.js FLOW_LIST)
         const f = hill ? { k: hill.k, kind: hill.skill.kind, s: hill.skill.s, i: n, phantom: true } : makeSkill(slots.length, prev, n, counts);
         slots.push(f);
         if (f) {

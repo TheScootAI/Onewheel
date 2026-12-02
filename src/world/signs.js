@@ -24,9 +24,11 @@
 // (land.js trailHillSigns): GRAND over HILL, STEEP DESCENT, STAY ON THE LINE, and a long straight line down
 // a big round hill with a rider's arrow at the top. The last cell of the third row is
 // the LONG BRIDGE sign (land.js trailBridgeSigns): LONG over BRIDGE, a trestle over water, THUMP THUMP THUMP.
+// The fifth cell of the third row is the FLOW SECTION sign (land.js trailFlowSigns): FLOW over SECTION, BERMS LEFT · RIGHT,
+// RIDE THE WALLS, and a line weaving between two berm walls.
 
 import * as THREE from 'three';
-import { groundHeight, pumpSigns, signCollide, trailBridgeSigns, trailheadSigns, trailHillSigns, trailLongSigns, trailSigns, trailSlowSigns, trailSteepSigns, tutorialSigns } from './land.js';
+import { groundHeight, pumpSigns, signCollide, trailBridgeSigns, trailFlowSigns, trailheadSigns, trailHillSigns, trailLongSigns, trailSigns, trailSlowSigns, trailSteepSigns, tutorialSigns } from './land.js';
 import { skillSigns } from './skillplan.js';
 
 const AHEAD = 170; // m of world z either side of the camera that signs are drawn in
@@ -64,7 +66,8 @@ const LONG = 'longsteep'; // a long steep's (land.js trailLongSigns): the sevent
 const TOP = [STEEP, TRAILHEAD, LONG]; // the top row's tutorial-sized panels, from the fifth column on
 const SLOW = ['ford', 'boulders', 'split']; // the third row: the slow areas' (world/slowplan.js), tutorial-sized
 const HILL = 'grandhill'; // a grand hill's (land.js trailHillSigns): the fourth cell of the third row
-const ROW3K = [...SLOW, HILL]; // (the third row's cells, in order)
+const FLOW = 'flow'; // a flow section's (land.js trailFlowSigns): the fifth cell of the third row
+const ROW3K = [...SLOW, HILL, FLOW]; // (the third row's cells, in order)
 const BRIDGE = 'bridge'; // a long bridge's (land.js trailBridgeSigns): the LAST column of the third row
 const BRIDGE_COL = 6;
 const FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif';
@@ -79,6 +82,7 @@ const TUT_TEXT = {
   [LONG]: ['LONG STEEP', 'BRAKE!', 'RUTS \u00b7 GO SLOW'],
   [HILL]: ['GRAND HILL', 'STEEP DESCENT', 'STAY ON THE LINE'],
   [BRIDGE]: ['LONG BRIDGE', 'STAY ON THE DECK', 'THUMP THUMP THUMP'],
+  [FLOW]: ['FLOW SECTION', 'BERMS LEFT \u00b7 RIGHT', 'RIDE THE WALLS'],
   [SKILLS]: ['SKILLS', 'IN THE TRAIL', 'RIDE OR GO ROUND'],
   [TRAILHEAD]: ['SIDEWINDER', 'DOWNHILL \u00b7 300 FT', 'BERM SWITCHBACKS'],
   // (the speed they ask for, not "SLOW": over it is a fall, physics.js SLOW_CRASH)
@@ -211,6 +215,24 @@ function paintTutorial(g, kind) {
     g.lineTo(-10, 18);
     g.stroke();
     arrowHead(g, -4, 34, Math.atan2(42, 16), 11);
+  } else if (kind === FLOW) {
+    // the line weaving left and right up the panel, a berm's wall on the outside of each bend
+    g.lineCap = 'round';
+    g.lineWidth = 7;
+    g.beginPath();
+    g.moveTo(8, 50);
+    g.bezierCurveTo(-46, 36, -46, 8, 0, 0);
+    g.bezierCurveTo(46, -8, 46, -34, 2, -44);
+    g.stroke();
+    arrowHead(g, -12, -47, Math.PI + 0.22, 11);
+    g.lineWidth = 13;
+    g.beginPath();
+    g.arc(-2, 24, 46, Math.PI * 0.78, Math.PI * 1.22);
+    g.stroke();
+    g.beginPath();
+    g.arc(2, -22, 46, -Math.PI * 0.22, Math.PI * 0.22);
+    g.stroke();
+    g.lineCap = 'butt';
   } else if (kind === 'ford') {
     // flat stones across wavy water
     g.lineWidth = 6;
@@ -390,16 +412,17 @@ function paintTutorial(g, kind) {
   g.restore();
   // the words: a bold title nearly the width of the panel, then the lines under it
   let [title, ...lines] = TUT_TEXT[kind];
-  if (kind === 'pump' || kind === LONG || kind === BRIDGE || kind === HILL) {
-    // two words of title: PUMP over TRACK, LONG over STEEP, LONG over BRIDGE, GRAND over HILL
+  if (kind === 'pump' || kind === LONG || kind === BRIDGE || kind === HILL || kind === FLOW) {
+    // two words of title: PUMP over TRACK, LONG over STEEP, LONG over BRIDGE, GRAND over HILL, FLOW over SECTION
     g.textAlign = 'center';
     g.textBaseline = 'alphabetic';
     g.font = `800 52px ${FONT}`;
     const [w1, w2] = kind === 'pump' ? ['PUMP', 'TRACK'] : title.split(' ');
     g.fillText(w1, 128, 208);
     if (kind === BRIDGE) g.font = `800 46px ${FONT}`; // (BRIDGE is a long word)
+    if (kind === FLOW) g.font = `800 42px ${FONT}`; // (and SECTION longer)
     g.fillText(w2, 128, 256);
-    if (kind === BRIDGE || kind === HILL) {
+    if (kind === BRIDGE || kind === HILL || kind === FLOW) {
       // (two lines of caption, each shrunk to fit the panel)
       for (const [text, px, y] of [[lines[0], 26, 296], [lines[1], 22, 324]]) {
         g.font = `800 ${px}px ${FONT}`;
@@ -652,6 +675,7 @@ export class Signs {
     trailheadSigns(z - AHEAD, z + AHEAD, this.near); // SIERRA SIDEWINDER, at the top of each
     trailSlowSigns(z - AHEAD, z + AHEAD, this.near); // FORD, BOULDERS, SPLIT: before each ford, boulder garden and trail split (world/slowplan.js)
     trailBridgeSigns(z - AHEAD, z + AHEAD, this.near); // LONG BRIDGE, before each long bridge's deck
+    trailFlowSigns(z - AHEAD, z + AHEAD, this.near); // FLOW SECTION, where each begins
     const meshes = [this.posts, ...Object.values(this.faces)];
     for (const mesh of meshes) mesh.count = 0;
     for (const g of this.near) {

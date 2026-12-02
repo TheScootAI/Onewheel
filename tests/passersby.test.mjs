@@ -74,7 +74,7 @@ function observer(w, r = { near: [], group: Infinity, other: Infinity, nan: fals
 let RIDE = null;
 function ride() {
   if (RIDE) return RIDE;
-  const w = world({ start: 420, every: [4, 10], falls: true });
+  const w = world({ start: 420, every: [4, 10], falls: true, seed: 3 }); // (seed 7 until the flow section at 522, which the traffic keeps out of: with it that ride met no kids; 2, 3, 4, 6 and 9 meet everybody)
   const speed = (t) => (t % 100 < 12 ? 0 : t % 100 < 40 ? 2 : t % 100 < 70 ? 6.5 : 10.5); // stopped, a crawl, cruising, flat out
   const r = observer(w);
   r.w = w;

@@ -3,7 +3,7 @@
 // any ruts that time."). Pure: no three.js, no DOM (tests/checkpoints.test.mjs). The places come from
 // the world's own pickers (land.js, skillplan.js, brushplan.js, slowplan.js, burnplan.js, vistaplan.js), which never sample the
 // ground; main.js wires the title screen's "Start at" stepper and `?start=`. Details: docs/features/checkpoints.md.
-import { trailAhead, trailGrandHills, trailGreatLakes, trailLandmarks, trailLongBridges, trailLongSteeps, trailPlaces, trailPumps, trailRutSections, trailSteepDrops, trailBerms } from './world/land.js';
+import { trailAhead, trailFlows, trailGrandHills, trailGreatLakes, trailLandmarks, trailLongBridges, trailLongSteeps, trailPlaces, trailPumps, trailRutSections, trailSteepDrops, trailBerms } from './world/land.js';
 import { trailSkills } from './world/skillplan.js';
 import { trailBrush } from './world/brushplan.js';
 import { trailBurns } from './world/burnplan.js';
@@ -33,6 +33,7 @@ export const KINDS = [
   // (a berm jump: before its berm, so the ride carves the wall into it; one facing the other way, before the boulder: ride on through the berm, turn round and come back)
   { id: 'bermjump', label: 'Berm jump', list: trailBermJumps, at: (j) => (j.dir > 0 ? j.w0 : j.lip) },
   { id: 'pump', label: 'Pump track', list: trailPumps, at: (p) => p.a },
+  { id: 'flow', label: 'Flow section', list: trailFlows, at: (f) => f.a },
   { id: 'ford', label: 'Ford', list: trailFords, at: (f) => f.s0 - f.half },
   { id: 'boulders', label: 'Boulders', list: trailBoulders, at: (z) => z.a0 },
   { id: 'split', label: 'Trail split', list: trailSplits, at: (z) => z.a0 ?? z.a },
