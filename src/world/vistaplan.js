@@ -158,17 +158,18 @@ export function vistaTreesIn(x0, z0, x1, z1, out = []) {
 //   * What: no forest over a corridor ROLL_AFTER m long past the lookout, ROLL_FACE m either side of the line down the face and
 //     ROLL_WIDE m across the land beyond (so from the way down no edge of the drawn forest, 340 m on High, is in the picture: the
 //     open land runs into the haze); the haze thins further than on the first kind (env.js ROLL_LIFT) and the ground is drawn out
-//     to ROLL_VIEW m instead of 520 (terrain.js, rollFar) while the camera is in it; far off, the tread widens with distance
+//     to 1500 m instead of 520 (terrain.js, rollFar) while the camera is in it; far off, the tread widens with distance
 //     (terrain.js) so the trail reads as a ribbon a kilometre away.
 // The record reads the place record and the trail's line only, like the first kind.
 
 export const ROLL_FIRST = 26; // the first long view's slot (a mountain: three after the second vista's)
 export const ROLL_EVERY = 18; // slots from one to the next (every third mountain, between the first kind's)
 export const ROLL_BEFORE = 40; // m of z before the lookout that the corridor begins
-export const ROLL_AFTER = 1150; // m of z past the lookout that it reaches
+export const ROLL_AFTER = 1450; // m of z past the lookout that it reaches (the haze is thin only to ROLL_HAZE_END before that)
 export const ROLL_FADE = [30, 80]; // m of z over which it fades in before `a` and out after `b`
-export const ROLL_FACE = 300; // m either side of the line that the face is open (the zigzag swings 95: from its legs, which run across, no forest wall ahead) ...
-export const ROLL_WIDE = 300; // ... and the land beyond its foot
+export const ROLL_FACE = 540; // m either side of the line that the face is open (the zigzag swings 95: from anywhere on it no tree within 340 m, where trees stop being drawn, so none pops in in thin haze) ...
+export const ROLL_WIDE = 540; // ... and the land beyond its foot
+export const ROLL_HAZE_END = [520, 400]; // m of z before `b` over which the haze comes back (more than Ultra's 400 m tree range: the forest ahead enters it in the haze)
 const ROLL_EDGE = 60; // m over which the forest comes back beyond that (its edge wanders ROLL_WOBBLE m in and out)
 const ROLL_WOBBLE = 25;
 
@@ -226,7 +227,7 @@ function rollOpen(x, z) {
 export function rollView(x, z) {
   const v = rollNear(z);
   if (!v) return 0;
-  const along = smoothstep(v.s - 70, v.s - 20, z) * (1 - smoothstep(v.b - 120, v.b, z));
+  const along = smoothstep(v.s - 40, v.s, z) * (1 - smoothstep(v.b - ROLL_HAZE_END[0], v.b - ROLL_HAZE_END[1], z));
   const w = rollWidth(v, z);
   return along > 0 ? along * (1 - smoothstep(w + 10, w + 90, Math.abs(x - sweepLine(z)))) : 0;
 }
@@ -238,5 +239,5 @@ export function rollView(x, z) {
 export function rollFar(z) {
   const v = rollNear(z, 300);
   if (!v) return 0;
-  return smoothstep(v.s - 260, v.s - 60, z) * (1 - smoothstep(v.b + 20, v.b + 220, z));
+  return smoothstep(v.s - 260, v.s - 60, z) * (1 - smoothstep(v.b - ROLL_HAZE_END[1] + 20, v.b - ROLL_HAZE_END[1] + 220, z));
 }

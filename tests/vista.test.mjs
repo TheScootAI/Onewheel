@@ -51,10 +51,10 @@ test('the vista changes nothing in the world: every list and the ground, with an
     const flat = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => ['string', 'number', 'boolean'].includes(typeof v)));
     const lists = [L.trailPlaces, L.trailLandmarks, L.trailSteepDrops, L.trailLongSteeps, L.trailRutSections, L.trailPumps, L.trailBerms, L.trailSigns,
       L.trailBridges, L.trailCabins, L.trailDrops, L.trailObstacles, L.trailGrandHills, S.trailSkills, B.trailBrush, W.trailBoulders, W.trailSplits, W.trailFords, J.trailBermJumps, U.trailBurns];
-    const out = lists.map((f) => f(0, 21000, []).map(flat));
+    const out = lists.map((f) => f(0, 25000, []).map(flat)); // (past the second long view's corridor)
     const surf = [];
     for (const v of [1040, 10400, 19760]) for (let z = v - 80; z < v + 720; z += 3.7) { const x = L.trailX(z); surf.push(L.surfaceHeight(x, z), L.groundHeight(x + 30, z), L.groundHeight(x - 70, z)); }
-    for (const v of [13520, 22880]) for (let z = v - 80; z < v + 1250; z += 5.3) { const x = L.trailX(z); surf.push(L.surfaceHeight(x, z), L.groundHeight(x + 45, z), L.groundHeight(x - 160, z)); } // (the long views)
+    for (const v of [13520, 22880]) for (let z = v - 80; z < v + 1550; z += 5.3) { const x = L.trailX(z); surf.push(L.surfaceHeight(x, z), L.groundHeight(x + 45, z), L.groundHeight(x - 160, z)); } // (the long views)
     process.stdout.write(JSON.stringify([out, surf]));`;
   const run = (course, on) => execFileSync(process.execPath, ['--input-type=module', '-e', script, course, on], { cwd: ROOT, maxBuffer: 1 << 28 }).toString();
   for (const course of ['endless', 'sidewinder']) assert.ok(run(course, 'on') === run(course, 'off'), `${course}: the world differs with vistas`);
@@ -262,7 +262,7 @@ test('from the way down a long view shows the trail rising and falling over the 
 
 test('the haze thins and the ground is drawn far out only in a long view, and the ground reaches out before the haze thins', () => {
   for (const v of longs) {
-    for (const z of [v.s, v.s + 100, v.foot + 100, v.b - 200]) {
+    for (const z of [v.s, v.s + 100, v.foot + 100, v.b - 600]) {
       assert.equal(rollView(trailX(z), z), 1, `${lname(v)}: haze at z ${z}`);
       assert.equal(rollFar(z), 1, `${lname(v)}: far ground at z ${z}`);
     }
@@ -273,6 +273,19 @@ test('the haze thins and the ground is drawn far out only in a long view, and th
     // wherever the haze is thinned at all, the ground is (all but) fully out
     for (let z = v.s - 300; z < v.b + 300; z += 2) assert.ok(rollView(trailX(z), z) < 0.05 || rollFar(z) > 0.99, `${lname(v)}: thin haze, near ground at z ${z}`);
     assert.ok(rollNear(v.s) === v);
+    // and wherever it is thinned, no tree stands within 400 m ahead or to the sides (trees are drawn to 340 m on High, 400 on
+    // Ultra: one coming into range in thin haze would pop in, and the forest beyond the drawn ones would show as bare land)
+    for (let z = v.s - 70; z < v.b; z += 10) {
+      const x = trailX(z);
+      if (rollView(x, z) < 0.05) continue;
+      for (let a = -90; a <= 90; a += 15) {
+        for (const r of [200, 300, 400]) {
+          const px = x + r * Math.sin((a * Math.PI) / 180);
+          const pz = z + r * Math.cos((a * Math.PI) / 180);
+          assert.ok(vistaOpen(px, pz) < 0.02, `${lname(v)}: forest ${r} m off at ${a} degrees from z ${z} in thin haze`);
+        }
+      }
+    }
   }
   assert.equal(rollNear(3000), null);
   assert.equal(rollFar(3000), 0);

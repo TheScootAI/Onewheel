@@ -203,8 +203,8 @@ export class Water {
       for (let dz = -RZ; dz <= RZ; dz++) for (let dx = -R; dx <= R; dx++) if (!this.cells.has(ccx + dx + ',' + (ccz + dz))) this.pending.push([ccx + dx, ccz + dz, dx * dx + dz * dz]);
       this.pending.sort((a, b) => b[2] - a[2]); // nearest last
     }
-    // two wet cells a frame, and up to 64 found dry (the cheap test: a long view's far ring is thousands of dry cells)
-    for (let budget = force ? Infinity : 2, dry = force ? Infinity : 64; this.pending && this.pending.length && budget > 0 && dry > 0; ) {
+    // two cells a frame; in a long view two wet ones and up to 64 in all (the cheap test: its far ring is thousands of dry cells)
+    for (let budget = force ? Infinity : 2, dry = force ? Infinity : RZ > R ? 64 : 2; this.pending && this.pending.length && budget > 0 && dry > 0; ) {
       const [cx, cz] = this.pending.pop();
       const rect = sheetRect(cx, cz);
       if (rect) {
@@ -220,12 +220,13 @@ export class Water {
         }
         this.cells.set(cx + ',' + cz, null);
         budget--;
+        dry--;
         continue;
       }
       const geo = buildCell(cx, cz);
       let mesh = null;
       if (geo) budget--;
-      else dry--;
+      dry--; // (outside a long view two cells a frame, wet or dry, as ever)
       if (geo) {
         mesh = new THREE.Mesh(geo, this.material);
         mesh.renderOrder = 2; // after the ground (1), which it blends over
