@@ -223,8 +223,8 @@ export class Hud {
     if (sim.crashed) {
       warn = ({ nosedive: 'Nosedive — you out-leaned the motor', tree: 'Tree.', rock: 'Clipped an obstacle', landing: 'Hard landing', sideways: 'Landed sideways', rut: sim.rutGroove ? 'Rutted! Over 15 mph a groove throws you' : 'Rutted! Slow down and ride one groove', water: 'Splash!', cabin: 'Somebody lives there', sign: 'That sign was the warning', landmark: 'That was built to last', rail: 'Into the rail', brush: 'Swallowed by the bushes', wobble: 'Speed wobble — you held it on', pileup: 'Pile-up! Ran into a fallen rider', tail: 'Tail drag — commit and lean forward' }[sim.crashCause] || 'Wipe-out') + (this.crashDamage > 0 ? '  \u2212' + this.crashDamage : '');
       bad = true;
-    } else if (sim.tailScrape > 0.15) {
-      warn = 'Lean forward — tail dragging'; // (physics.js "Tail drag": only while it scrapes; calm, not the red 'bad')
+    } else if ((sim.faceScrape ?? sim.tailScrape) > 0.15) {
+      warn = 'Lean forward — tail dragging'; // (physics.js "Tail drag": only while a face scrapes, never a quick stop's slam; calm, not the red 'bad')
     } else if (sim.speedWobble > 0) {
       warn = 'Wobble: ease off!'; // (a glancing rock above 22 mph: physics.js "Consequence")
       bad = true;

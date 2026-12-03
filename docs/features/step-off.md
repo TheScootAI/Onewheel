@@ -5,14 +5,23 @@ resting position. They can keep their rear foot on and take the other foot off a
 maybe there is a button to do it, which would allow us to try to perform a quick stop. and then when I press forward he
 puts his front foot back on and goes."
 
+Then (2026-12-03): "The foot off at a stop is great, but the rider steps off backwards and face forward, not foot
+forward.  Although if you want to leave that animation for Trooper and the Robot, it might be their signature moves?
+Also, the stop button is good, but if I press that, it should be a hard slam of the back down to the ground and it will
+scrape like the downhill adjustments you are doing and it will stop faster because it has the motor and the drag
+stopping you.  Then the foot comes off right before it stops and you are so cool."
+
 Both, for the player; the step-off alone (a look) for the friends. Redwood and Skyline alike.
 
 ## What happens
 
 - **By itself**: stood still (under `V_STOP` 0.3 m/s, on the ground, no stick past 0.15, no steering past 0.3, jump not
   held, not down, getting up, respawning or with the ambulance) for `DWELL` 0.8 s, the rider takes the **front foot**
-  off (the nose foot: the left for a regular rider, the right for a goofy one, by the pose solver's mirror) and puts it
-  on the ground beside the raised nose on the toe side, puts **both hands on the hips** (elbows out), and the board
+  off (the nose foot: the left for a regular rider, the right for a goofy one, by the pose solver's mirror) and steps it
+  down **ahead of the raised nose**, toes along the way of travel, the hips and chest opening toward the nose with it
+  (`OFF_FEET.forward`); **Trooper and Bolt** (the robots: "Trooper and the Robot ... their signature moves") keep the
+  first move, the foot beside the nose on the toe side, body square (`OFF_FEET.back`, `OFF_STYLE` in `rider.js`, a
+  per-id table like `GOOFY`). Then **both hands on the hips** (elbows out), and the board
   settles **onto its tail** at the Workshop's resting angle (`workshop.js` `restAngle`, computed once for the riding
   board: the rear foot stays on the tail pad and goes down with it). Eased over `OFF_T` 0.45 s (the foot goes across
   first, then down, with a 13 cm lift, so it clears the deck).
@@ -20,8 +29,10 @@ Both, for the player; the step-off alone (a look) for the friends. Redwood and S
   0.6 m/s or leaving the ground. The board gets the input the same step as ever (the step-off never touches what the
   physics is given); only the foot is still on its way back, over `ON_T` 0.3 s.
 - **The button** (gamepad X / Square, key X; no touch button: on a touch screen it is automatic only):
-  - moving, on the ground: a **quick stop**. The board brakes hard to a standstill (below), then the rider steps
-    off at once (no dwell). The button again, or a fresh push of the stick toward the way of travel past 0.5, calls the
+  - moving, on the ground: a **quick stop**. The tail slams down onto the dirt and scrapes while the motor brakes
+    (below); the front foot starts to come off `FOOT_LEAD` 0.3 s before the standstill (timed from the speed and the
+    deceleration main.js passes, `speed / decel`, at least `DECEL_MIN` 2 m/s^2), still braking, so it is down as the
+    board stands still, then the step-off as ever (no dwell). The button again, or a fresh push of the stick toward the way of travel past 0.5, calls the
     stop off and rides on; leaning back keeps braking;
   - stopped: off at once; off: back on;
   - in the air: nothing.
@@ -33,15 +44,31 @@ Both, for the player; the step-off alone (a look) for the friends. Redwood and S
 While `sim.quickStop` is set (main.js copies `stepOff.braking` every tick, before the physics steps) and the wheel is
 on the ground, the lean's traction demand is replaced by a brake of `quickBrake(sa)`: `QS_BRAKE` 4.4 m/s^2 (the motor's
 `A_PEAK`) from `QS_FULL_V` 8 m/s (18 mph) up, tapering (smoothstep from 0.5 m/s) to `QS_SOFT` 2.0 near a standstill.
-Rolling resistance and drag come on top as always. Measured on the trailhead (`tests/stepoff.test.mjs`):
+Rolling resistance and drag come on top as always.
 
-| From | To a stop | Peak deceleration |
-| --- | --- | --- |
-| 25 mph (Skyline) | 2.88 s | 6.27 m/s^2 (the first moment: 4.4 + drag + rolling) |
-| 22.8 mph, in pushback | under 3.2 s | (it just brakes: pushback eases off) |
-| 24 mph (Redwood) | 2 to 3.2 s | |
-| 12 mph | 1 to 2.4 s | |
-| 18 mph in the game (`__tf.run`, autopilot line) | 2.38 s | |
+**The slam** (`physics.js` `qsSlam`, `QS_SCRAPE`, `QS_SLAM_RATE`): the trailing end (the tail; riding switch the nose)
+goes down on the dirt in about a tenth of a second and drags `QS_SCRAPE` 2.4 m/s^2 on top of the motor (the dirt,
+outside the motor's `-A_PEAK`), fading out under 1 m/s. It sets `sim.tailScrape` (so `audio.js` `_scrape`, the dust
+spray, the `scrape` rumble and the camera judder come with it) but never `tailLoad` or `faceScrape`: no HUD "Lean
+forward" line, no tail voices, never a fall by itself. In the air it lifts (`QS_LIFT_RATE`), a crash clears it.
+`main.js` draws the board tipped by `qsSlam` to the slope plus the resting angle (`REST`, the bumper on the ground),
+handing over to the step-off's own `offW * REST`; the rider sits a little down and back over it (`rider.js` `QS_SIT`).
+
+Measured on the trailhead (`tests/stepoff.test.mjs`; flat, Skyline, the same with tail drag on or off):
+
+| From | Before the slam | With the slam | Peak deceleration now |
+| --- | --- | --- | --- |
+| 25 mph | 2.88 s, 13.3 m | 1.75 s, 8.6 m | 8.36 m/s^2 (4.4 + 2.4 + drag + rolling) |
+| 20 mph | 2.41 s, 9.2 m | 1.46 s, 5.9 m | 7.89 |
+| 15 mph | 1.96 s, 5.9 m | 1.16 s, 3.6 m | 7.14 |
+| 24 mph (Redwood) | 2 to 3.2 s | 1.3 to 2.1 s | |
+| 12 mph | 1 to 2.4 s | 0.7 to 1.4 s | |
+
+**On a steep face** the face's own rules still apply (`tail-drag.md`): a quick stop on the grand hill's plunge (0.48
+per metre) from 15 mph stops in 2.2 s and then throws you 'tail' a moment later; before the slam it never stopped there
+and threw you at 3.9 s (10 mph: 2.8 s; now it stops in 1.3 s with the load near full, no fall within 8 s). Half way down
+a long steep (0.37) it stops in 1.7 s (10 mph) / 2.3 s (15 mph), no fall (before: 5.0 / 6.4 s). That is the existing
+rule (stood still on a face too steep to stand on, the load fills), not the slam's: the slam adds no load.
 
 - It is the motor braking, so it is within `-A_PEAK` with the slope's hold: down a steep it stops more slowly, up one
   more quickly. It never falls by itself: the brake replaces the lean, overload drains (it counts as easing off), a
@@ -63,11 +90,16 @@ Rolling resistance and drag come on top as always. Measured on the trailhead (`t
   Paused, dt is 0: it stays as it was. `doStepOff()` is the button (`'stepoff'` action, `pad:x` riding). `REST` is
   `restAngle(board).angle` once at boot. Debug: `__tf.stepOff()` presses the button; `__tf.rider.offForce = 0..1`
   poses it without waiting.
-- `src/rider/physics.js`: `quickStop`, `QS_BRAKE`, `QS_FULL_V`, `QS_SOFT`, `QS_LEAN`, `QS_END`, `quickBrake`.
+- `src/rider/physics.js`: `quickStop`, `QS_BRAKE`, `QS_FULL_V`, `QS_SOFT`, `QS_LEAN`, `QS_END`, `quickBrake`; the slam
+  `qsSlam`, `QS_SCRAPE`, `QS_SLAM_RATE`, `QS_LIFT_RATE`, `faceScrape` (a face's own scrape) vs `tailScrape` (either).
+- `src/hud.js`: the "Lean forward — tail dragging" line reads `faceScrape`, so a quick stop never shows it.
 - `src/rider/board.js` `poseBoard(board, sim, rest)`: `rest` rad more nose-up about the axle (0 riding).
+- `src/rider/rider.js` `OFF_FEET` (`forward`, `back`), `OFF_STYLE` / `offStyleOf(id)` (Trooper and Bolt `back`), set as
+  `rider.offStyle` next to `goofy` in `main.js` and `friends.js`; `QS_SIT` (sitting back over the slam, `sim.qsSlam`).
 - `src/rider/rider.js` `_solve` (all by `offW`, 0 riding, so the riding pose is bit for bit as before): the nose ankle
-  and foot (`OFF_FOOT` x -0.2, z 0.36 in the base frame, 0.45 rad toward the nose, on the ground under it from
-  `sim.slope` / `sim.cross`), the hips 3 cm lower, 6 cm toward the toes and 5 cm forward, the spine half as bent,
+  and foot (`OFF_FEET[offStyle]`: forward x -0.1, z 0.58 in the base frame, 1.2 rad toward the nose, the hips turned
+  0.62 rad and the chest 0.5 rad toward the nose, 14 cm forward; back x -0.2, z 0.36, 0.45 rad, square, 5 cm forward;
+  on the ground under it from `sim.slope` / `sim.cross`), the hips 3 cm lower, 6 cm toward the toes, the spine half as bent,
   then the whole body lowered if either leg would be stretched past `OFF_REACH` 98.5% of its length (any character's
   proportions), the hands to the sides of the pelvis (`rC` 0.17 m, 9 cm up the spine, 3 cm forward) with the elbow
   poles out and back, the riding-straight motion (`idle.js`) scaled by `1 - w`. A goofy rider's `_ms` copies
@@ -84,7 +116,11 @@ Rolling resistance and drag come on top as always. Measured on the trailhead (`t
 
 ## Tests
 
-`tests/stepoff.test.mjs`: the dwell and the ease; nothing while moving, holding a stick, steering, jump held, in the
+`tests/stepoff.test.mjs` (also: the slam's times and distances from 25 / 20 / 15 mph, the scrape without load or face,
+tail drag on and off, lifted in the air and by a crash, a raw board untouched, the face rule on the grand hill's plunge;
+the foot timed to the deceleration, called off at the last moment; who steps off how; both moves regular and goofy, three
+leg lengths, the forward foot ahead of the nose, toes along the way, hips opened; the slam pose with both feet on the
+pads): the dwell and the ease; nothing while moving, holding a stick, steering, jump held, in the
 air, busy or disabled; any input steps back on at once and the board moves off as from any standstill; the button
 off at once and back on; a stick held through the press waits for the middle; the quick stop's state machine
 (braking, then off; a push forward or the button calls it off; riding switch forward on the stick is back: still
@@ -96,7 +132,11 @@ tail pad, hands on the hips with the elbows out, standing; and riding (`offForce
 
 ## Not verified here
 
-Feel, frame rate, a real controller and touch (no GPU, no pad, no phone here). Stills: Rootbeer (regular) side on,
+Feel, frame rate, a real controller and touch (no GPU, no pad, no phone here); the slam's sound, rumble and how hard
+it feels (`QS_SCRAPE` is the number to tune; nobody has heard or felt it). Stills of the second version (`?frames=3`,
+`tools/shot.cjs`, `__tf.view`): Rootbeer and Ranger (goofy) stepped off foot forward, side on and from the chase camera;
+Trooper's first move from the chase camera; Rootbeer mid-slam at 7 mph side on and from the chase camera (tail on the
+dirt, nose up, the dust behind). The first version's stills: Rootbeer (regular) side on,
 from behind and from the chase camera; Ranger (goofy) side on and from the chase camera; after an 18 mph quick stop.
 Every ride now begins stopped, so a player who does not touch anything sees their rider (and the friends, once they
 stop ahead) step off at the start line after 0.8 s.
@@ -104,3 +144,4 @@ stop ahead) step off at the start line after 0.8 s.
 ## Rules that must not break (moved from CLAUDE.md)
 
 Must not break: a look only (the input reaches the board the same step; friends' rides unchanged); the quick stop never falls or nosedives, mirrored by `travelSign`, never in the air; no touch button; X while riding only.
+The slam never builds `tailLoad` and never shows the face's HUD line (`faceScrape`); without a quick stop `tailScrape` is the face's alone; the step-off move is per character (`OFF_STYLE`), mirrored for goofy riders.

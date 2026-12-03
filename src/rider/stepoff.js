@@ -14,8 +14,11 @@
 //   on        riding. Stood still (|v| under V_STOP, grounded, no stick, no jump) for DWELL: off (auto).
 //             The button (press()): standing still, off at once; moving on the ground, 'stopping'; in the air,
 //             nothing.
-//   stopping  braking hard to a stop (physics.js quickStop). Under V_STOP: off. The button again, or a fresh
-//             push of the stick toward the way of travel: back to riding.
+//   stopping  braking hard to a stop (physics.js quickStop: the tail slammed down, QS_SCRAPE). Under V_STOP: off. The
+//             button again, or a fresh push of the stick toward the way of travel: back to riding. The front foot
+//             comes off just before the board stops (the owner: "Then the foot comes off right before it stops and
+//             you are so cool"): once the time left to a stop at this deceleration (speed / s.decel) is under
+//             FOOT_LEAD, `w` starts to rise while still 'stopping', so the foot is down as the board stands still.
 //   off       the front foot on the ground, hands on hips. ANY riding input (stick either way, steering,
 //             jump), the button, rolling off (|v| over V_GO) or leaving the ground: on, at once. The input is
 //             never held back: the board takes it the same frame; only the foot is still on its way back.
@@ -34,6 +37,8 @@ export const STEP = {
   STEER: 0.3, // |steer| past this is riding input
   QUIET: 0.1, // ... and both back under this re-arm a stick held through a press
   CANCEL: 0.5, // a quick stop is called off by the stick pushed this far toward the way of travel
+  FOOT_LEAD: 0.3, // s before a quick stop's standstill the front foot starts to come off ...
+  DECEL_MIN: 2, // ... (m/s^2: the deceleration assumed at least, so without s.decel it is 0.6 m/s)
 };
 
 export class StepOff {
@@ -64,8 +69,9 @@ export class StepOff {
 
   /**
    * @param dt seconds of game time (0 while paused: nothing changes, a press waits)
-   * @param s { v, grounded, busy, thr, steer, jump }: the board's speed (signed, m/s), on the ground, down / getting
-   *   up / not riding, and this frame's input (the player's sticks, or a friend's own lean)
+   * @param s { v, grounded, busy, thr, steer, jump, decel }: the board's speed (signed, m/s), on the ground, down / getting
+   *   up / not riding, this frame's input (the player's sticks, or a friend's own lean), and (optional) how fast the
+   *   board is slowing (m/s^2, + slowing): it times the foot at the end of a quick stop (FOOT_LEAD)
    */
   step(dt, s) {
     if (!(dt > 0)) return this;
@@ -104,7 +110,9 @@ export class StepOff {
     }
     this.braking = this.state === 'stopping';
 
-    const off = this.state === 'off';
+    // (a quick stop about to end: the foot is on its way while the board still rolls the last few centimetres)
+    const due = this.braking && s.grounded && speed / Math.max(s.decel || 0, STEP.DECEL_MIN) < STEP.FOOT_LEAD;
+    const off = this.state === 'off' || due;
     this.u = clamp(this.u + (off ? dt / STEP.OFF_T : -dt / STEP.ON_T), 0, 1);
     this.w = smoothstep(0, 1, this.u);
     return this;

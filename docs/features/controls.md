@@ -28,7 +28,7 @@ The owner, 2026-12-03: "Is it possible that when a rider stops he steps off the 
 position. They can keep their rear foot on and take the other foot off and put their hands on their hips? Or maybe there is
 a button to do it, which would allow us to try to perform a quick stop. and then when I press forward he puts his front foot
 back on and goes." Standing still (under 0.3 m/s, no stick, no jump) for 0.8 s every rider steps off by themselves; the
-button (gamepad X / Square, key X) brakes hard to a stop when moving, steps off at once when stopped, back on when off. Any
+button (gamepad X / Square, key X) slams the tail down and scrapes to a stop when moving (the front foot off just before it stops), steps off at once when stopped, back on when off. Any
 stick or jump steps back on and is ridden the same step. Redwood and Skyline alike; no touch button (auto only). The
 numbers, the pose and the rules: `step-off.md`.
 

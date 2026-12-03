@@ -136,13 +136,12 @@ voices silent until recorded; an editor 18 m hill.
 - Mirrored by `travelSign`: riding switch, the nose drags.
 - Voices only through `chatter.js`, silent until a line is recorded.
 
-## For the quick stop (follow-up)
+## The quick stop's slam
 
-The owner wants the quick stop (X, `stepoff.js`, `QS_*`) to be a hard tail slam that scrapes. The state to reuse lives
-in `BoardSim` (`physics.js`): `_tail()` computes `tailRel` / `tailScrape` / `tailLoad`, `_tailSway()` the sway, and
-`onTail` the events; the effects read only `sim.tailScrape` (and `sim.tailT`): `audio.js` `_scrape`, `dust.js` tail
-spray, the `scrape` rumble channel, the HUD warn. A quick stop that sets `tailScrape` (without the load) would get the
-sound, dust and rumble for free.
+Done (`step-off.md`, "The slam"): `_tail()` keeps a face's own scrape in `sim.faceScrape` (its drag, mush, voices and
+the HUD line read that); the quick stop's slam (`qsSlam`, `QS_SCRAPE`) adds its own drag and `sim.tailScrape` is the
+louder of the two, so the sound, the dust, the rumble and the camera judder come with it, never the load or the HUD's
+"Lean forward" line. With no quick stop `tailScrape` is `faceScrape` exactly.
 
 ## Draft voice lines (not recorded)
 
@@ -172,5 +171,5 @@ To record them: move them into `SCRIPTS` and follow the `voices` skill (the spri
   braking down a long steep scrapes (as now, holding at about 8 mph), or that only a near stop does?
 - Committing down a long steep lands you at 19 to 28 mph in the ruts at the bottom, which throws you (`rutRide`). The
   two rules pull against each other: commit, then scrub speed on the run-out.
-- A quick stop on a face now drags the tail (by design, and see the follow-up above).
+- A quick stop on a face drags the tail (the face's rules) and now also slams it (`step-off.md`): stopped on the grand hill's plunge it still throws you.
 - Nose and tail are taken as the same (riding switch drags the nose by the same numbers).

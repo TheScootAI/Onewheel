@@ -31,7 +31,7 @@ import { aimOffset, BoardSim, laneOffset, steerToward, trailAim, trailSpeed, SW_
 import { makeBoard, poseBoard, setBoardColors, addHeadlight, aimHeadlight } from './rider/board.js';
 import { GUARD_COLORS, GUARD_FALLBACK, STYLE_KEY, bumperColor, parseStyle, railColor, serialiseStyle } from './boardstyle.js';
 import { Workshop, restAngle } from './workshop.js';
-import { GOOFY, Rider } from './rider/rider.js';
+import { GOOFY, offStyleOf, Rider } from './rider/rider.js';
 import { disposeSkin, fetchSkinFile, parseSkin } from './rider/skin.js';
 import { BUILT_IN, Built, Picks, prefetchAllowed, prefetchOrder } from './riderload.js';
 import { Friends } from './rider/friends.js';
@@ -366,6 +366,7 @@ async function boot() {
   function setRider(name) {
     riderChoice = name;
     rider.goofy = GOOFY.has(name); // right foot forward for some of them
+    rider.offStyle = offStyleOf(name); // how they step off at a stop (Trooper and Bolt: their own way)
     applyBoardStyle(); // a picked rail colour stays; 'Character' follows the rider
     for (const b of riderButtons) b.classList.toggle('sel', b.dataset.r === name);
     refreshMenu();
@@ -1336,7 +1337,7 @@ async function boot() {
     // moves, from the input it is about to get, so a push forward is ridden this very step (the foot only follows)
     const so = rider.stepOff;
     so.enabled = state === 'riding';
-    so.step(dt, { v: sim.v, grounded: sim.grounded, busy: sim.crashed || rider.fall.active || rider.rise > 0 || respawning || ambulance.holds, thr: inp.thr, steer: inp.steer, jump: inp.jump });
+    so.step(dt, { v: sim.v, grounded: sim.grounded, busy: sim.crashed || rider.fall.active || rider.rise > 0 || respawning || ambulance.holds, thr: inp.thr, steer: inp.steer, jump: inp.jump, decel: -(sim.accel || 0) * Math.sign(sim.v) });
     sim.quickStop = so.braking;
     // the tail drags down a steep face (physics.js "Tail drag"): the player's board, while riding (not on the title
     // screen's backdrop); ?tail=0 turns it off
@@ -1348,7 +1349,11 @@ async function boot() {
       pileUps(FIXED_STEP);
       acc -= FIXED_STEP;
     }
-    poseBoard(board, sim, rider.offW * REST);
+    // stepped off: tipped onto the tail by REST; a quick stop's slam (physics.js QS_SCRAPE): the trailing end down on the
+    // dirt (the slope's own angle plus REST, from the sim's pitch; riding switch the nose), until the foot takes over
+    const offW = rider.offW;
+    const slam = sim.qsSlam * (1 - offW);
+    poseBoard(board, sim, offW * REST + (slam > 0 ? slam * (sim.slope + sim.travelSign * REST - sim.pitch) : 0));
     if (sim.tailScrape > 0) chase.shake = Math.max(chase.shake, TAIL_SHAKE * sim.tailScrape); // (a tiny judder, no more)
     rider.update(sim, board, dt, sim.colliders);
     friends.update(dt);

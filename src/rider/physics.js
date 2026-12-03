@@ -183,10 +183,22 @@ export const NOSE_GRADE = 0.1; // grade (rise per metre along the way of travel)
 // steep descent stops more slowly. The rider leans back (QS_LEAN, fading near a stop so the standstill hold
 // catches the board), it counts as easing off (overload drains, a speed wobble is saved) and under QS_END the
 // board is held still. Mirrored by travelSign like every other law; it never brakes in the air.
+// The slam (the owner: "if I press that, it should be a hard slam of the back down to the ground and it will scrape like
+// the downhill adjustments you are doing and it will stop faster because it has the motor and the drag stopping you").
+// The tail goes down on the dirt at once (`qsSlam` 0..1, QS_SLAM_RATE: about a tenth of a second; main.js draws the
+// board tipped onto its tail by it) and drags: QS_SCRAPE m/s^2 more on top of the motor (outside its -A_PEAK: it is
+// the dirt, not the motor), fading out under 1 m/s like the tail drag's own. It is heard, seen and felt through
+// `tailScrape` (the sound, the dust, the rumble: the same as a face's scrape) but never builds `tailLoad`, never shows
+// the face's HUD line (that reads `faceScrape`) and never fires onTail: a quick stop is still never a fall. On a steep
+// face the face's own rules ("Tail drag") still apply on top: stopped on a face too steep to stand on, the tail load
+// fills as it always did. 25 mph to a stop in about 1.9 s on the flat (2.9 s before the slam).
 export const QS_BRAKE = 4.4; // m/s^2 of motor braking (A_PEAK) ...
 export const QS_FULL_V = 8; // ... from this speed up (18 mph) ...
 export const QS_SOFT = 2.0; // ... tapering to this near a standstill
 const QS_LEAN = 0.6; // how far back the rider is seen to lean while it brakes
+export const QS_SCRAPE = 2.4; // m/s^2 the slammed tail drags on the dirt, on top of the motor's brake
+export const QS_SLAM_RATE = 30; // 1/s the tail goes down at (damped: 0.9 of the way in 0.08 s) ...
+const QS_LIFT_RATE = 8; // ... and comes back up at when the stop is called off
 export const QS_END = 0.3; // m/s: slower than this the board is held still (stepoff.js V_STOP)
 /** The quick stop's motor braking (m/s^2, positive) at speed `sa` along the way of travel. */
 export const quickBrake = (sa) => QS_SOFT + (QS_BRAKE - QS_SOFT) * smoothstep(0.5, QS_FULL_V, sa);
@@ -812,7 +824,9 @@ export class BoardSim {
     this.tailRel = 0; // rad: the trailing end's angle toward the ground (past TAIL_TOUCH it digs in)
     this.tailNeed = 0; // the lean toward the way of travel this face asks for (0..1+; for the HUD and the tests)
     this.tailOn = 0; // m of travel the tail has been on the dirt
-    this.tailScrape = 0; // 0..1: the scrape (sound, dust, HUD, rumble)
+    this.faceScrape = 0; // 0..1: a steep face's scrape (the HUD's line, the voices) ...
+    this.qsSlam = 0; // 0..1: the quick stop's tail slammed down (see QS_SCRAPE; drawn by main.js poseBoard) ...
+    this.tailScrape = 0; // 0..1: ... and either one's scrape, the louder (sound, dust, rumble)
     this.tailLoad = 0; // 0..1: at 1 the rider goes down
     this.tailT = 0; // s of the sway's phase
     this.tailSteep = 0; // m ridden on TAIL_FACE or steeper, without a break
@@ -953,7 +967,7 @@ export class BoardSim {
     this.bodyHit = body;
     this.haptic = 0;
     this.beep = false;
-    this.tailScrape = 0; // (the board is no longer ridden: no scrape to hear; tailLoad stays, the tests read it)
+    this.tailScrape = this.faceScrape = this.qsSlam = 0; // (the board is no longer ridden: no scrape to hear; tailLoad stays, the tests read it)
     if (this.onCrash) this.onCrash(cause, v);
   }
 
@@ -1125,6 +1139,13 @@ export class BoardSim {
         ax -= dir * this._tail(dt, sw, sa, speed);
         if (this.crashed) return;
       }
+      // the quick stop's slam: the tail on the dirt as well as the motor braking (QS_SCRAPE)
+      if (qs || this.qsSlam > 0) {
+        this.qsSlam = qs ? damp(this.qsSlam, 1, QS_SLAM_RATE, dt) : this.qsSlam < 0.01 ? 0 : damp(this.qsSlam, 0, QS_LIFT_RATE, dt);
+        const qsDrag = this.qsSlam * smoothstep(0.1, 1, speed);
+        if (speed > 0.05) ax -= dir * QS_SCRAPE * qsDrag;
+        this.tailScrape = Math.max(this.faceScrape, qsDrag);
+      }
       const vPrev = this.v;
       this.v += ax * dt;
       if (qs && (Math.abs(this.v) < QS_END || Math.sign(this.v) !== Math.sign(vPrev))) {
@@ -1149,7 +1170,7 @@ export class BoardSim {
       const tt = -Math.sign(toX) * bank; // > 0: the bank is behind this turn
       const cap = Math.max(grip * BANK_MIN_GRIP, (G * (mu + tt)) / (1 - mu * Math.min(tt, BANK_MAX)));
       const rate = Math.min(PIVOT_RATE, cap / Math.max(speed, 0.1));
-      this.yawRate = -this.steer * rate * (this.tailDrag ? 1 - TAIL_MUSH * this.tailScrape : 1); // (a dragging tail: mushy, TAIL_MUSH)
+      this.yawRate = -this.steer * rate * (this.tailDrag ? 1 - TAIL_MUSH * this.faceScrape : 1); // (a dragging tail: mushy, TAIL_MUSH)
       // a rider who is not steering is drawn a little way downhill (never much: SIDE_PULL)
       if (tb !== 0) this.yawRate -= (SIDE_PULL * tb * (1 - Math.abs(this.steer)) * this.v) / Math.max(this.v * this.v, 4);
       // a rut (land.js "Long steeps"): its walls turn a wheel that is not being steered back down into
@@ -1193,6 +1214,11 @@ export class BoardSim {
       this.pump = 0;
       this.rut = 0;
       if (this.tailDrag) this._tailAir(dt);
+      if (this.qsSlam > 0) {
+        // (in the air the slammed tail touches nothing: it comes back up, the scrape stops)
+        this.qsSlam = this.qsSlam < 0.01 ? 0 : damp(this.qsSlam, 0, QS_LIFT_RATE, dt);
+        this.tailScrape = this.faceScrape;
+      }
       this.overload = Math.max(0, this.overload - dt * 0.3); // (a hop at speed does not reset it: bumpy going at 32 mph is half in the air)
       this.haptic = Math.max(0, this.haptic - dt * 3);
     }
@@ -1645,8 +1671,9 @@ export class BoardSim {
     const dig = clamp((this.tailRel - TAIL_TOUCH) / TAIL_DIG, 0, 1);
     this.tailOn = dig > 0 ? this.tailOn + dt * Math.max(speed, TAIL_ONSET_V) : 0;
     const live = this.tailOn >= TAIL_ONSET ? Math.max(dig, 0.15) : 0; // (a scrape is heard from the first: never a whisper)
-    const was = this.tailScrape;
-    this.tailScrape = damp(this.tailScrape, live, live > this.tailScrape ? 14 : 6, dt);
+    const was = this.faceScrape;
+    this.faceScrape = damp(this.faceScrape, live, live > this.faceScrape ? 14 : 6, dt);
+    this.tailScrape = this.faceScrape; // (the quick stop's slam may raise it after: QS_SCRAPE)
     // (moving, a scrape under TAIL_SAFE is ridden out; slowing to a stop that allowance goes, and the fill quickens)
     const moving = smoothstep(TAIL_SLOW_V[0], TAIL_SLOW_V[1], sa);
     const safe = TAIL_SAFE * moving;
@@ -1661,12 +1688,12 @@ export class BoardSim {
       this.tailFaceSaid = 0;
     }
     if (this.tailFace) {
-      if (was < 0.15 && this.tailScrape >= 0.15 && !(this.tailFaceSaid & 1)) {
+      if (was < 0.15 && this.faceScrape >= 0.15 && !(this.tailFaceSaid & 1)) {
         this.tailFaceSaid |= 1;
         if (this.onTail) this.onTail('scrape');
       }
       // committed: a scrape cleared by leaning on, or the first metres of the face ridden clean and leaning on
-      const clean = this.tailScrape < 0.05 && this.tailLoad === 0 && lean > 0.15;
+      const clean = this.faceScrape < 0.05 && this.tailLoad === 0 && lean > 0.15;
       if (clean && !(this.tailFaceSaid & 2) && ((this.tailFaceSaid & 1) || this.tailFaceTop - this.y > 0.6)) {
         this.tailFaceSaid |= 2;
         if (this.onTail) this.onTail('commit');
@@ -1682,7 +1709,7 @@ export class BoardSim {
       this.crash('tail');
       return 0;
     }
-    return TAIL_DRAG * this.tailScrape * smoothstep(0.1, 1, speed);
+    return TAIL_DRAG * this.faceScrape * smoothstep(0.1, 1, speed);
   }
 
   /** The sway of a dragging tail (see "Tail drag"): rolls the board (wobbleRoll) and returns the yaw rate it adds. */
@@ -1700,7 +1727,8 @@ export class BoardSim {
   /** In the air the tail touches nothing: the scrape stops, the load drains, the onset starts over. */
   _tailAir(dt) {
     this.tailOn = 0;
-    this.tailScrape = damp(this.tailScrape, 0, 10, dt);
+    this.faceScrape = damp(this.faceScrape, 0, 10, dt);
+    this.tailScrape = this.faceScrape;
     this.tailLoad = Math.max(0, this.tailLoad - TAIL_DRAIN * dt);
   }
 
