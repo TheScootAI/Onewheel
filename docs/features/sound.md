@@ -125,4 +125,4 @@ Three things stood in the way, none checkable here; keep all three (`audio.js` h
 
 ## Wind muted (2026-12-03)
 
-The owner: "lets try muting the background "Wind" sound". `WIND_LEVEL` 0 in `audio.js` (the speed-rush noise, was 0.11 of full scale; set it back to 0.11 to restore). The forest bed's slow gusts (`this.bed`) are a separate sound and stay. A trial: ask whether to keep it off. (CLAUDE.md has no room for this line yet; move it there with the quote when it does.)
+The owner: "lets try muting the background "Wind" sound". `WIND_LEVEL` 0 in `audio.js` (the speed-rush noise, was 0.11 of full scale; set it back to 0.11 to restore). The forest bed's slow gusts (`this.bed`) are a separate sound and stay. A trial: ask whether to keep it off. (The quote is in CLAUDE.md, Quick facts, sound bullet.)
