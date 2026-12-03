@@ -1173,10 +1173,12 @@ async function boot() {
     e.currentTarget.blur();
     openTimes();
   });
-  document.getElementById('controlsBtn').addEventListener('click', (e) => {
-    e.currentTarget.blur();
-    openTimes('controls');
-  });
+  for (const id of ['controlsBtn', 'controlsInfo']) { // (the Ride step's Controls row, and the info button beside the control modes)
+    document.getElementById(id).addEventListener('click', (e) => {
+      e.currentTarget.blur();
+      openTimes('controls');
+    });
+  }
   document.getElementById('workshopBtn').addEventListener('click', (e) => {
     e.currentTarget.blur();
     openWorkshop();

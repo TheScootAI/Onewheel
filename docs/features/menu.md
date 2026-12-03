@@ -152,3 +152,6 @@ The owner: "On the first start page that just had the Click to Float button, we 
 
 ## Back to the launch page (change the art style)
 The art style is built in at boot, so it can only change on a reload. On the title screen's first step (Rider) the Back button is shown and reads "Art style" (the owner: "Need a way to back out to the main menu to change art style."): it reloads with `?launch` (the launch page shows whatever was launched before, the saved pick selected; an address's `?style` is dropped). main.js removes `?launch` from the address once the game starts, so a later quality or time reload is not sent back. `navFor` is unchanged (Back is still hidden on step 0 there); `goStep` in main.js adds the exception.
+
+## Settings step: no help block, an info button
+The key and touch help that filled the lower half of the Settings step is gone (the owner: "This is too busy. Just have an info button to tap and show a modal with the controls to remove that whole section."). An italic "i" button (`#controlsInfo`, in the Controls group) opens the same Ride controls modal as the Ride step's Controls row (`openTimes('controls')`, `controlsHelp` in `padnav.js`: the device in use first).

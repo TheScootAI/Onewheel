@@ -190,6 +190,7 @@
       .seg button[data-tag]::after { content: attr(data-tag); display: block; font-size: 10px; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; opacity: 0.7; line-height: 1.1; }
       .seg button.aux { flex: 0 0 auto; font-size: 12px; letter-spacing: 0.06em; color: var(--dim); }
       .seg button.aux.sel { color: #1a1408; }
+      .seg button.info { flex: 0 0 44px; min-width: 44px; padding: 10px 0; border-radius: 50%; font-size: 18px; font-weight: 700; font-style: italic; font-family: Georgia, serif; letter-spacing: 0; }
       #startPick .arr { flex: 0 0 44px; min-width: 44px; padding: 10px 0; font-size: 22px; line-height: 1; letter-spacing: 0; } /* no colour here: an id rule once forced light text on Low-poly's cream; .seg button.aux and the style's own rules decide */
       .seg button.arr { color: var(--ink); }
       #startPick #startKind { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
@@ -535,29 +536,12 @@
         </section>
         <section class="step" id="stepSettings">
           <div class="groups">
-            <div class="grp"><span class="lbl">Controls</span><div class="seg" id="controlsPick"><button data-c="redwood" title="The same controls as Skyline, with a top speed of 25 mph: no nosedive.">Redwood (Easy)</button><button data-c="skyline" title="Full speed: pushback at 22 mph, nosedive from 30.">Skyline (Advanced)</button></div></div>
+            <div class="grp"><span class="lbl">Controls</span><div class="seg" id="controlsPick"><button data-c="redwood" title="The same controls as Skyline, with a top speed of 25 mph: no nosedive.">Redwood (Easy)</button><button data-c="skyline" title="Full speed: pushback at 22 mph, nosedive from 30.">Skyline (Advanced)</button><button id="controlsInfo" class="aux info" aria-label="Show the controls" title="Every control: controller, keyboard and touch">i</button></div></div>
             <div class="grp"><span class="lbl">Detail</span><div class="seg" id="quality"><button data-q="low">Low</button><button data-q="medium">Medium</button><button data-q="high">High</button><button data-q="ultra">Ultra</button></div></div>
             <!-- start at a checkpoint (checkpoints.js): the kind with arrows, Next for the next one along the trail -->
             <div class="grp"><span class="lbl">Start at</span><div class="seg" id="startPick"><button id="startPrev" class="aux arr" aria-label="Previous checkpoint kind">&lsaquo;</button><button id="startKind" title="Start a little before a trail feature, to try that part of the trail">Start</button><button id="startNext" class="aux arr" aria-label="Next checkpoint kind">&rsaquo;</button><button id="startMore" class="aux" title="The next one of these along the trail" hidden>Next</button></div></div>
             <!-- time of day (timeofday.js); FPS and Full screen share its line -->
             <div class="grp"><span class="lbl">Time</span><div class="seg"><span class="pick" id="timePick"><button data-time="day" data-tag="Easy" title="The forest by day. The easy ride.">Day</button><button data-time="sunset" data-tag="Harder" title="Golden hour: a low sun, long shadows, tougher visibility. The harder ride.">Sunset</button></span><button id="fpsBtn" class="aux" title="Show the frame rate while riding">FPS</button><button id="fsBtn" class="aux" hidden>Full screen</button></div></div>
-          </div>
-          <!-- the help: Redwood and Skyline ride on the same keys and sticks -->
-          <div class="keys desk">
-            <span><kbd>W</kbd> / <kbd>↑</kbd></span><span>lean forward — accelerate</span>
-            <span><kbd>S</kbd> / <kbd>↓</kbd></span><span>lean back — brake, ride switch, stick a landing</span>
-            <span><kbd>A</kbd> <kbd>D</kbd> / <kbd>←</kbd> <kbd>→</kbd></span><span>carve left / right</span>
-            <span><kbd>Space</kbd></span><span>jump — hold to load, let go as you hit a rock to bonk</span>
-            <span><kbd>Shift</kbd></span><span>gentle lean</span>
-            <span><kbd>B</kbd></span><span>hold to look behind</span>
-            <span>drag / wheel</span><span>look around / zoom</span>
-            <span><kbd>G</kbd> <kbd>X</kbd> <kbd>R</kbd> <kbd>P</kbd></span><span>taunt friends · quick stop, step off · reset · pause (full list: Controls on the Ride step)</span>
-          </div>
-          <div class="keys touch">
-            <span>left thumb</span><span>up to go, down to brake or stick a landing (stand still: the rider steps off)</span>
-            <span>right thumb</span><span>left / right to steer</span>
-            <span>buttons</span><span>Jump: hold, let go on a rock to bonk · hold Look to look behind · Stop · Taunt</span>
-            <span>gamepad</span><span>same sticks · A / RT jump · hold RB look back · LB taunt · X stop · Y reset · Start pause</span>
           </div>
         </section>
         <section class="step" id="stepRide">
