@@ -36,6 +36,7 @@ Read this file, then ONLY the docs for the job in hand (`docs/features/`):
 | boulder gardens, trail splits, fords (`slowplan.js`) | `slowareas.md` |
 | friends (`buddy.js`) / pile-ups / voices and chatter | `friends.md` / `pileups.md` / `voices.md` (then `docs/voices.md`, `voices` skill) |
 | day and sunset / the Workshop, board colours | `time-of-day.md` / `workshop.md` |
+| art styles, the launch page (`styles.js`) | `art-styles-plan.md` |
 | the title screen's steps (`menuflow.js`) / rider switching / Start at (`checkpoints.js`) | `menu.md` / `rider-loading.md` / `checkpoints.md` |
 | segment timing, the Times screen | `segments.md` |
 | speed numbers, pushback, TOP / BEST / sound / controls / goofy / the ambulance / health | `speed.md` / `sound.md` / `controls.md` / `goofy.md` / `ambulance.md` / `health.md` |
@@ -108,9 +109,6 @@ Skills: `.claude/skills/` (Layout). Hooks in `.claude/settings.json`: `session-s
   - **Other people on the trail** (hikers, mountain bikers, kids on bikes, other onewheelers both
     ways; rangers and a "Karen" hiker who tell you off): sparse, random, never solid, never in the
     way ("Trail traffic"). Their lines are one table (`SHOUTS` in `passersby.js`), the recordings made from that text. Onewheelers hold 32 mph ("The NPCs that pass by on the onewheel need to maintain like 32mph even around corners so they take off. I was able to keep up and even get ahead of him and since he looks bad, it is not great.": `ONEWHEEL_SPEED`).
-  - **A mountain to climb** ("How about adding in going up a mountain, a spot to enjoy the
-    view and then coming back down. Maybe a switchback or two along the way?"): second place in
-    the rotation (about 800 m in), two switchbacks each side, a lookout with a bench at the crest.
   - **The camera stays calm in a wipe-out** ("when I fall the camera does a lot of jiggling.
     It should not"): `FALL_FOLLOW` in `camera.js`.
   - **Speed, battery and distance are in the top left corner** (the left thumb covers the
@@ -133,7 +131,7 @@ Skills: `.claude/skills/` (Layout). Hooks in `.claude/settings.json`: `session-s
 - **The tyre on dirt is the sound the owner cares about** ("the sound of the tire going
   over dirt when you are on a trail that is VERY ASMR"): `gritBuffer` in `audio.js`, separate grains. Made sandier: "less gravel and more sandy"; the gravel was "annoying, not ASMR" (10 dB down), "a smidge lower" (2 dB); then "still hard
   on the ears": `GRIT_LEVEL` 0.12. Details: `docs/features/sound.md`.
-- **Bridge planks** (the owner: "a sound effect for going over bridges that sounds like going over wood planks. Thump Thump Thump Thump Thump real fast"): `Sound._planks()` in `audio.js`, a thump per `PLANK_PITCH` 0.42 m, only while grounded on a deck (`onDeck(x, z)` in `land.js`).
+- **Bridge planks** (the owner: "a sound effect for going over bridges that sounds like going over wood planks. Thump Thump Thump Thump Thump real fast"): `Sound._planks()` in `audio.js`; `docs/features/sound.md`.
 - **Pushback beep and haptic buzz** (the owner: "When I hit pushback there should be a slight
   beep, then haptic feedback as it approaches nosedive territory. That is what the real onewheel
   does"). `sim.beep` (22 mph), `sim.haptic` (25 mph to the nosedive speed); `Sound._warn()` ("just one beep", twice
@@ -143,8 +141,8 @@ Skills: `.claude/skills/` (Layout). Hooks in `.claude/settings.json`: `session-s
   such, or fun noises when people bonk etc. Use all the onewheel lingo"): see Features, "Voices";
   the recording history is `docs/voices.md`.
 - **Control modes** (the owner: "add a simple control mode. You just go 13 mph and all you do is turn and jump. It is called Redwood (Easy) Mode. Current controls are Skyline (Advanced) mode"); kept in `tf-controls`; a new game defaults to Redwood (the owner: "Default a new game to Redwood controls"), a saved pick wins. The **speed picker** (the owner: "For redwood mode have a speed selection on the left. 10.15.20 mph speeds to select"; "10 mph in bottom and 20 on top and stop button at bottom") is superseded: "Let's change redwood mode to not have the speed selections on the left.  It controls the same as Skyline, except the max speed is 25 so there is no worry of nosedive." Redwood is Skyline's sticks capped at `REDWOOD_MAX` 25 mph (`physics.js` `vCap`, `controls.js` `applyControls`). Rocks never wobble a Redwood ride ("No rock wobble on redwood.": `wobbleFalls` off); roots are the logs, no more. `tests/redwood.test.mjs`; `docs/features/controls.md`.
-- **Pause / back to the menu** (the owner: "how can I get back to home screen/settings?": a phone had no way). P or Esc, gamepad Start, on touch `#pauseBtn` (top right, riding only).
-- **Goofy riders** (the owner: "have Trooper and Ranger ride goofy"): right foot forward. `GOOFY` in `rider/rider.js` lists them; the pose solver mirrors the board state and reflects the joints. Add an id to `GOOFY` to make a rider goofy. Details: `docs/features/goofy.md`.
+- **Pause / back to the menu** (the owner: "how can I get back to home screen/settings?": a phone had no way). P, Esc, gamepad Start, touch `#pauseBtn`.
+- **Goofy riders** (the owner: "have Trooper and Ranger ride goofy"): right foot forward. `GOOFY` in `rider/rider.js` (add an id to make a rider goofy). Details: `docs/features/goofy.md`.
 - **The trail has to read at a glance**: check the phone-preset screenshot before changing ground colours. Installable web app; the title screen fits 292 px of height (`menu.md`).
 - "Much better graphics" is a standing goal. Real scanned assets beat procedural
   stand-ins; see `add-scanned-asset`. Characters first: "If there is one thing to up the budget on slightly i would say it is the character models if need be".
@@ -183,6 +181,7 @@ src/
   sectionload.js  ?section=: an editor section found and laid
   timeofday.js  day or sunset: light presets, the pick
   boardstyle.js  the Workshop's colour choices
+  styles.js  art styles: the registry, the pick
   workshop.js  the Workshop screen: its own scene and the colour panel
   downloads.js  watches three's loading manager: file counter, failed URLs
   adapt.js  load shedding when the GPU cannot hold the preset
@@ -280,7 +279,7 @@ public/
 ## Rules that keep it working
 
 **Headless-testable core.** `util.js`, `controls.js`, `adapt.js`, `ambulance.js`, `health.js`, `world/land.js`, `world/fauna.js`, `world/passersby.js`, `rider/physics.js`, `rider/buddy.js`, `rider/idle.js`,
-`rider/dims.js`, `rider/ragdoll.js`, `world/lakeplan.js`, `world/sidewinder.js`, `world/skillplan.js`, `world/brushplan.js`, `world/slowplan.js`, `course.js`, `timeofday.js`, `boardstyle.js`, `menuflow.js`, `riderload.js`, `padnav.js`, `rumble.js`, `segments.js`, `pileup.js` and `chatter.js` must not import three.js or touch the DOM. The
+`rider/dims.js`, `rider/ragdoll.js`, `world/lakeplan.js`, `world/sidewinder.js`, `world/skillplan.js`, `world/brushplan.js`, `world/slowplan.js`, `course.js`, `timeofday.js`, `boardstyle.js`, `styles.js`, `menuflow.js`, `riderload.js`, `padnav.js`, `rumble.js`, `segments.js`, `pileup.js` and `chatter.js` must not import three.js or touch the DOM. The
 tests and the autopilot depend on that. So must `bermjumps.js`, `burnplan.js`, `meadowcards.js` and `vistaplan.js`. And `sections.js`, `sectioncheck.js`, `sectionload.js`.
 
 **One world function.** Physics, meshing and placement all sample `land.js`. Never give
@@ -333,8 +332,8 @@ to 0.1 s after the wheel meets a rock or root is a bonk (held through: a knock, 
 Each entry: the owner's request, code, test, the rules that must not break, and where the full write-up is. Owner quotes are binding.
 
 ### Mountains
-A ridge across the route climbed in switchbacks to a lookout. `land.js` `mountain(k)` / `mountainAt`, `structures.js` `buildLookout`; `tests/mountain.test.mjs`.
-Must not break: anything "so many metres along the trail" uses `trailAhead(s, dist)` / `trailLength(a, b)`, never `s + dist` (a metre of `s` can be four of trail); the ridge is terraced so the tread lies level across at `MTN_GRADE` (worst 14.3%); no rocks, roots, kickers or drops (`ordinary(s)` 0); check every mountain, not the first.
+(the owner: "How about adding in going up a mountain, a spot to enjoy the view and then coming back down. Maybe a switchback or two along the way?") A ridge across the route climbed in switchbacks to a lookout. `land.js` `mountain(k)` / `mountainAt`, `structures.js` `buildLookout`; `tests/mountain.test.mjs`.
+Must not break: anything "so many metres along the trail" uses `trailAhead(s, dist)` / `trailLength(a, b)`, never `s + dist`; the ridge is terraced so the tread lies level across at `MTN_GRADE` (worst 14.3%); no rocks, roots, kickers or drops (`ordinary(s)` 0); check every mountain, not the first.
 Details: `docs/features/mountains.md`.
 
 ### Sidewinder
@@ -478,6 +477,11 @@ Details: `docs/features/ambulance.md`.
 Must not break: damage only in `onCrash`, the player's, while riding with no ambulance (0 always sends it); a 30 mph+ nosedive is 60 + 3 per mph over 30, at most 78 (`nosediveDamage`), never a knockout by itself; 5 to 7 falls at 15 to 20 mph (the test); reset on a new ride, not on Resume; `?health=off`.
 Details: `docs/features/health.md`.
 
+### Art styles and the launch page
+(the owner: "Ok, I just love all the art styles.  On the first start page that just had the Click to Float button, we can add in the different art styles to select to load up.  Can we load that screen real quick and then load the rest of the app after with the correct textures."; "sorry I meant this page.  I just want 1-6, not 7 and 8.") `src/styles.js` (no imports, no three.js, no DOM), `index.html` `#launch`, `tests/styles.test.mjs`.
+Must not break: a style is a look only; Original is the fallback and its shader text stays byte for byte; new visuals are written for Original and a style kit replaces only what it lists (a `KITS` table with a default, never a bare ternary); a new feature is checked in each ready style before it ships; the launch page paints with no dependency on `app.js`.
+Details: `docs/features/art-styles-plan.md`.
+
 ### Time of day
 (the owner: "The ride should be at sunset time too".) Day (default, unchanged) or Sunset. `src/timeofday.js`, `env.js`, `post.js`; `tests/timeofday.test.mjs`.
 Must not break: the light is baked into shader text at boot, so a change reloads like a preset; judge the palette with post on (sky values are linear and dark on purpose).
@@ -534,24 +538,15 @@ Details: `docs/features/editor.md`.
 
 ## Publishing targets
 
-The claude.ai artifact and GitHub Pages: `docs/rules.md` ("Publishing targets"), `publish` skill.
+`docs/rules.md`, `publish` skill.
 
 ## Gotchas learned the hard way
 
 - **Stale builds.** Commit before building and quote the title screen's `build <short commit>` with each link; ask for it when the owner reports that a change "is not there" (`docs/gotchas.md`).
-- **Load order is a feature.** Tree photos, ground textures and **the characters** (the
-  player's and the friends') block the title screen: the owner said "the characters need to all
-  be loaded before it starts. It is weird without them", so `main.js` awaits `riderDone` and
-  `friendsDone` (no time limit; a failed one is the mannequin) before the
-  first frame. A switch on the title screen (the owner: "The characters take to long to load when
-  switching. Need to have a placeholder that goes there or something else") shows the mannequin in
-  the character's colour at once; Ride waits ("Loading riders") for the current picks only; the rest
-  are prefetched (`riderload.js`, `docs/features/rider-loading.md`). Props and voices arrive
-  while the menu is up (`propsDone`, more in `docs/gotchas.md`). Re-measure throttled before
-  adding to the blocking set.
-- **The service worker keeps the files on the phone** (`public/sw.js`, `src/offline.js`; `?nosw` turns
-  it off). **Publishing the artifact must always send `sw-manifest.json`** (and `sw.js` when it
-  changed): a stale manifest there would keep serving the old files. Details: `docs/gotchas.md`.
+- **Load order is a feature.** Tree photos, ground textures and **the characters** block the title screen (the owner: "the characters need to all
+  be loaded before it starts. It is weird without them"); a switch shows a stand-in at once (the owner: "The characters take to long to load when
+  switching. Need to have a placeholder that goes there or something else"). `docs/features/rider-loading.md`, `docs/gotchas.md`.
+- **The service worker keeps the files on the phone** (`?nosw` turns it off). **Publishing the artifact must always send `sw-manifest.json`** (and `sw.js` when changed). `docs/gotchas.md`.
 - **Never put a time limit on a download** (`docs/gotchas.md`).
 - three r187: use `PCFShadowMap` (not `PCFSoftShadowMap`) and `THREE.Timer` (not `Clock`).
 - More (ez-tree, Node's `fetch`, asset hosts, `playwright`, terrain arrays, `prune()`; instanced meshes manage their own culled `count`): `docs/gotchas.md`, `tools/cullcheck.cjs`.
