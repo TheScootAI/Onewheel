@@ -115,6 +115,8 @@ kept on the device (`tf-segment-bests`); the **Times** screen lists them.
 
 **Portrait phone**: the launch screen and first title step ask you to turn the phone sideways (an animated phone, CSS only; a hint, not a gate), and the launch screen reminds you to turn the sound up (and flip the iPhone's silent switch).
 
+**Launch page and art styles**: the first page (title, Let's Float!) shows before any of the game is downloaded, and is where the art style is picked: Original, and five more on the way (Watercolour, Storybook, Low-poly, Pixar, Cartoon; "soon" until each is merged). The game then loads in that style; the pick is remembered (`tf-style`), `?style=<id>` asks for one by address. `src/styles.js`, `docs/features/art-styles-plan.md`.
+
 **Workshop** (top right of the title screen, also when paused): your board up on a workbench, resting on its
 tail bumper. Drag to look round it and pick the colour of the **rail guards** (Rider keeps your
 character's own colour) and of the **bumpers** (black by default). Only your own board changes.
