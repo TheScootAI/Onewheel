@@ -93,3 +93,7 @@ decides, `world/critters.js` is the models and poses, `world/wildlife.js` draws;
   while riding. `tools/soundlevel.cjs` plays each over the mix at 7 m/s: none lifts it by more
   than 1 dB. Nobody has heard them.
 - Ride up to the world's own animals with the default friends (`playtest`, "Wildlife") and log distances from the camera before believing a radius. Lessons from building it (history): `docs/lessons.md`, "Wildlife".
+
+## Rules that must not break (moved from CLAUDE.md)
+
+Must not break: not colliders, never in the way; `blocked(x, z)` is the ONE predicate for where nobody is put (add a landmark's footprint there and nowhere else); animals mind the player (`riders[0]`), not the nearest rider; changing `SEED`, `minOff` / `maxOff` or `WHO` moves everybody: look at the start again.

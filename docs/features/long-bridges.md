@@ -156,3 +156,7 @@ A broad river every 24 slots from slot 36 (z 18720, 31200, ...), crossed on a ra
 ## CLAUDE.md's rule line before 2026-12-02 (kept verbatim; tightened there to make room)
 
 Must not break: a river place with a wide `flat` (everything keeps clear by reading it), its reach inside the slot; the deck never steps, `onDeck` end to end; friends single file and nobody passes on it (side by side, `separate` pushed one off); an earlier river would move a short steep drop; solid rails: one geometry (`railCollide`) for mesh, boards and bodies, deck proper only.
+
+## Rules that must not break (moved from CLAUDE.md)
+
+Must not break: a river place with a wide `flat` (all keep clear by reading it), reach inside the slot; the deck never steps (`onDeck` end to end); friends single file, nobody passes on it; an earlier river would move a short steep drop; rails are one geometry (`railCollide`) for mesh, boards and bodies, deck proper only.

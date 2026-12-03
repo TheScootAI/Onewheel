@@ -176,3 +176,7 @@ the ambulance holds (`raceHold`). With the mode never toggled the friends ride b
 ## Origin (moved from CLAUDE.md)
 
 - Friends bullet (decisions): they lead a little ahead but let you pass, follow a few metres behind for ten seconds, then drift back in front; they wait when you stop, come back when you fall, fall off now and then, and if you do not wait they catch up and take the front again. No timer, positions or score; the taunt (L1 / G) is opt-in.
+
+## Rules that must not break (moved from CLAUDE.md)
+
+Must not break: distances to people are metres on the ground / of trail (`trailLength`), never `s`; riders who are up are solid (`separate`, `RIDER_SPACE` 1.25 m, the player never moved), one who is down is a pile-up; go to the fallen body (`rider.root.position`), not the board; check the four-place friends screenshot before changing leads, sides or the lift.

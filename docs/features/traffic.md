@@ -156,3 +156,7 @@ Owner (2026-12-03): "The rangers should always speak.  i would rather have less 
 ## Origin (moved from CLAUDE.md)
 
 - Other people on the trail (decision): hikers, mountain bikers, kids on bikes, other onewheelers both ways; rangers and a "Karen" hiker who tell you off: sparse, random, never solid, never in the way. Their lines are one table (`SHOUTS` in `passersby.js`), the recordings made from that text.
+
+## Rules that must not break (moved from CLAUDE.md)
+
+Must not break: never solid, never in the way; onewheelers hold `ONEWHEEL_SPEED` 32 mph (`steady`); lanes at the tread's edge, oncoming and overtaking on the player's LEFT; shouts go through `chatter.js` (one speaker at a time) from the `SHOUTS` / `LINES` text the recordings were made from.

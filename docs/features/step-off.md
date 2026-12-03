@@ -100,3 +100,7 @@ Feel, frame rate, a real controller and touch (no GPU, no pad, no phone here). S
 from behind and from the chase camera; Ranger (goofy) side on and from the chase camera; after an 18 mph quick stop.
 Every ride now begins stopped, so a player who does not touch anything sees their rider (and the friends, once they
 stop ahead) step off at the start line after 0.8 s.
+
+## Rules that must not break (moved from CLAUDE.md)
+
+Must not break: a look only (the input reaches the board the same step; friends' rides unchanged); the quick stop never falls or nosedives, mirrored by `travelSign`, never in the air; no touch button; X while riding only.

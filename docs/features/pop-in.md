@@ -160,3 +160,7 @@ with the camera is invisible to it; `node tools/popmeter.cjs fans time=sunset` m
 instead. **Rule: a depth-tested surface a fixed distance from the camera is a hard cut through the
 scene; give it a depth band** (the fix and its numbers: `time-of-day.md`, "Branches popping out of the
 beams").
+
+## Rules that must not break (moved from CLAUDE.md)
+
+Must not break: casters are picked by where their shadow falls (up-sun), and enter beyond the end of the shadow-to-dapple fade; no hard LOD swap; the light stands far enough up-sun for every caster (`sunDistance`).

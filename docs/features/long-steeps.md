@@ -212,3 +212,7 @@ Not checked (no GPU, no phone): how the wobble reads at speed, the rumble on a r
 ## Moved from CLAUDE.md (2026-12-03, verbatim)
 
 "; rut physics only where `_g.r > 0`; under `RUT_SAFE` no kick, from 10.7 mph" and "; followers ride at `V_RUT`, friends never bail."
+
+## Rules that must not break (moved from CLAUDE.md)
+
+Must not break: pickers read place records, `smoothBase`, curvature only (not `ordinary()`, ground, landmarks), never move a short drop; from 10.7 mph a wall climbed across a groove throws ("make 10mph be the limit before falling instead of 8mph"); over 15 mph in a groove, a fall (`rutRide`; "you should not be able to ride in a rut over 15mph.  You will wobble and hit the side and fall for sure."); friends never bail.

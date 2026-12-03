@@ -203,3 +203,7 @@ they stood 3.7 m off the centre line, an optional side line, and were easy to mi
   rider and the autopilot hold it), frame rate, the plank thump, how the friends riding round one
   look in motion. Not built: a toast for riding one clean, the friends or anybody else riding
   them, a ragdoll that lies on the timber.
+
+## Rules that must not break (moved from CLAUDE.md)
+
+Must not break: each stands ON the centre line (the trail within its `wander`; no rock, ledge or kicker); its surface never steps (but a drop's end, down); friends ride round it (`buddy.js` `SKIRT`); the seesaw has no state, is 6.6 m, picked as 6 (`lengthen`; keep `SPECS.seesaw.L`); waves: `SPECS.wave` is the picked 12.8 m, `growWave()` builds the longest `WAVE_LADDER` variant allowed (all 12.8 m with humps 4.8 m apart today); no top-level value across the `land.js` / `skillplan.js` cycle.

@@ -250,3 +250,7 @@ next on the other side. From above, in the forest, the trees hide all but two or
   law to know the banks), a longer section (the window is 389 m; 252 are used: the rest is the run-in after the barn
   and the room the mountain's sign needs).
 - Over 24 mph, and anything over the top of a wall above 8 m/s, are measured once, not pinned by a test.
+
+## Rules that must not break (moved from CLAUDE.md)
+
+Must not break: `FLOW_LIST` is numbers (a section moves the trail's line, which every picker reads); outside its zone the world is byte for byte as without (`setFlowSections`); no bend under `FLOW_RADIUS`; walls are ordinary berms; no landmark in a zone (`landmarkSite`); check every section.

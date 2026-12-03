@@ -62,3 +62,7 @@ record has `s0, k, side, half, top` (metres climbed), `level` (crest height), `x
 - **A mountain to climb** ("How about adding in going up a mountain, a spot to enjoy the
   view and then coming back down. Maybe a switchback or two along the way?"): second place in
   the rotation (about 800 m in), two switchbacks each side, a lookout with a bench at the crest.
+
+## Rules that must not break (moved from CLAUDE.md)
+
+Must not break: anything "so many metres along the trail" uses `trailAhead(s, dist)` / `trailLength(a, b)`, never `s + dist`; the ridge is terraced so the tread lies level across at `MTN_GRADE` (worst 14.3%); no rocks, roots, kickers or drops (`ordinary(s)` 0); check every mountain, not the first.

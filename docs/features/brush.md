@@ -142,3 +142,7 @@ natural one), a toast on entering one.
 ## Summary moved from CLAUDE.md (2026-12-01, verbatim)
 
 200 to 300 m of trail between walls of bushes 1.2 to 1.6 m tall, leaves from 0.95 m off the centre line.
+
+## Rules that must not break (moved from CLAUDE.md)
+
+Must not break: the picker never samples the ground (a run holds the tread through `ordinary`); skills, posts, animals and traffic keep off it in their own files; within 0.7 m of the centre line it costs nothing.
