@@ -290,7 +290,8 @@ through the table, after their earlier lines.
   329,004 -> 721,415 (103.0). 3.29 MB more in all; a ride loads only its own riders' sprites (the default ride,
   Rootbeer with HowLau and Gent: 2.01 -> 3.04 MB, after the title screen). The largest, Gent, is 1.25 MB: under the
   1.6 MB the batch was told to stay below, but he is the one to watch if more are added.
-- **Memory, not measured on a phone**: `audio.js` keeps each sprite decoded whole (`decodeAudioData`, one channel of
+- **Memory** (superseded 2026-12-03: lines are now decoded one at a time and dropped, at most 8 MB of PCM: see
+  `docs/features/voices.md`, "Lines decoded one at a time"; what follows is the old cost): `audio.js` kept each sprite decoded whole (`decodeAudioData`, one channel of
   32-bit samples: about 0.19 MB a second at 48 kHz). So Gent's sprite is now about 34 MB in memory (22 before),
   Rootbeer's 26 (18), HowLau's 22 (15): the default ride's three about 83 MB where they were 55, and a ride of three
   of the others about 57 to 68 MB where it was about 30. Nobody has watched that on the owner's phone or iPad; if

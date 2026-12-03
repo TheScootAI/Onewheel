@@ -1,6 +1,16 @@
 {
  "michelle": {
   "file": "voices/michelle.mp3",
+  "level": {
+   "44100": {
+    "rms": 0.145807,
+    "peak": 0.92198
+   },
+   "48000": {
+    "rms": 0.145808,
+    "peak": 0.930217
+   }
+  },
   "lines": {
    "otherFall": [
     {
@@ -513,6 +523,16 @@
  },
  "trooper": {
   "file": "voices/trooper.mp3",
+  "level": {
+   "44100": {
+    "rms": 0.145384,
+    "peak": 0.897559
+   },
+   "48000": {
+    "rms": 0.145387,
+    "peak": 0.897545
+   }
+  },
   "lines": {
    "otherFall": [
     {
@@ -1010,6 +1030,16 @@
  },
  "gent": {
   "file": "voices/gent.mp3",
+  "level": {
+   "44100": {
+    "rms": 0.143355,
+    "peak": 0.92904
+   },
+   "48000": {
+    "rms": 0.143357,
+    "peak": 0.933295
+   }
+  },
   "lines": {
    "otherFall": [
     {
@@ -1612,6 +1642,16 @@
  },
  "rootbeer": {
   "file": "voices/rootbeer.mp3",
+  "level": {
+   "44100": {
+    "rms": 0.14598,
+    "peak": 0.941101
+   },
+   "48000": {
+    "rms": 0.145974,
+    "peak": 0.942619
+   }
+  },
   "lines": {
    "otherFall": [
     {
@@ -2198,6 +2238,16 @@
  },
  "bolt": {
   "file": "voices/bolt.mp3",
+  "level": {
+   "44100": {
+    "rms": 0.142215,
+    "peak": 0.906267
+   },
+   "48000": {
+    "rms": 0.142211,
+    "peak": 0.905902
+   }
+  },
   "lines": {
    "otherFall": [
     {
@@ -2695,6 +2745,16 @@
  },
  "ranger": {
   "file": "voices/ranger.mp3",
+  "level": {
+   "44100": {
+    "rms": 0.143676,
+    "peak": 0.925343
+   },
+   "48000": {
+    "rms": 0.143683,
+    "peak": 0.924956
+   }
+  },
   "lines": {
    "otherFall": [
     {
@@ -3197,6 +3257,16 @@
  },
  "pixie": {
   "file": "voices/pixie.mp3",
+  "level": {
+   "44100": {
+    "rms": 0.161525,
+    "peak": 0.96907
+   },
+   "48000": {
+    "rms": 0.161528,
+    "peak": 0.977965
+   }
+  },
   "lines": {
    "otherFall": [
     {
@@ -3734,6 +3804,16 @@
  },
  "howlau": {
   "file": "voices/howlau.mp3",
+  "level": {
+   "44100": {
+    "rms": 0.146715,
+    "peak": 0.985154
+   },
+   "48000": {
+    "rms": 0.146706,
+    "peak": 0.938984
+   }
+  },
   "lines": {
    "otherFall": [
     {
@@ -4291,6 +4371,16 @@
  },
  "mannequin": {
   "file": "voices/mannequin.mp3",
+  "level": {
+   "44100": {
+    "rms": 0.150583,
+    "peak": 0.980321
+   },
+   "48000": {
+    "rms": 0.15058,
+    "peak": 0.95598
+   }
+  },
   "lines": {
    "otherFall": [
     {
@@ -4808,6 +4898,16 @@
  },
  "parkranger": {
   "file": "voices/parkranger.mp3",
+  "level": {
+   "44100": {
+    "rms": 0.153441,
+    "peak": 0.885005
+   },
+   "48000": {
+    "rms": 0.15347,
+    "peak": 0.888173
+   }
+  },
   "lines": {
    "ranger": [
     {
@@ -4845,6 +4945,16 @@
  },
  "karen": {
   "file": "voices/karen.mp3",
+  "level": {
+   "44100": {
+    "rms": 0.146304,
+    "peak": 0.887976
+   },
+   "48000": {
+    "rms": 0.146305,
+    "peak": 0.888713
+   }
+  },
   "lines": {
    "karen": [
     {
@@ -4887,6 +4997,16 @@
  },
  "hikerf": {
   "file": "voices/hikerf.mp3",
+  "level": {
+   "44100": {
+    "rms": 0.174895,
+    "peak": 0.86186
+   },
+   "48000": {
+    "rms": 0.174899,
+    "peak": 0.861007
+   }
+  },
   "lines": {
    "oncoming": [
     {
@@ -4981,6 +5101,16 @@
  },
  "hikerm": {
   "file": "voices/hikerm.mp3",
+  "level": {
+   "44100": {
+    "rms": 0.157101,
+    "peak": 0.856065
+   },
+   "48000": {
+    "rms": 0.15711,
+    "peak": 0.855501
+   }
+  },
   "lines": {
    "oncoming": [
     {
@@ -5075,6 +5205,16 @@
  },
  "biker": {
   "file": "voices/biker.mp3",
+  "level": {
+   "44100": {
+    "rms": 0.15194,
+    "peak": 0.878088
+   },
+   "48000": {
+    "rms": 0.151947,
+    "peak": 0.868237
+   }
+  },
   "lines": {
    "oncoming": [
     {
@@ -5136,6 +5276,16 @@
  },
  "kidgirl": {
   "file": "voices/kidgirl.mp3",
+  "level": {
+   "44100": {
+    "rms": 0.149857,
+    "peak": 0.853893
+   },
+   "48000": {
+    "rms": 0.149896,
+    "peak": 0.854908
+   }
+  },
   "lines": {
    "oncoming": [
     {
@@ -5222,6 +5372,16 @@
  },
  "kidboy": {
   "file": "voices/kidboy.mp3",
+  "level": {
+   "44100": {
+    "rms": 0.170686,
+    "peak": 0.913071
+   },
+   "48000": {
+    "rms": 0.170699,
+    "peak": 0.911464
+   }
+  },
   "lines": {
    "oncoming": [
     {
@@ -5308,6 +5468,16 @@
  },
  "wheeler": {
   "file": "voices/wheeler.mp3",
+  "level": {
+   "44100": {
+    "rms": 0.153436,
+    "peak": 0.89801
+   },
+   "48000": {
+    "rms": 0.153446,
+    "peak": 0.914064
+   }
+  },
   "lines": {
    "oncoming": [
     {

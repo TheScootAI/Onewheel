@@ -24,6 +24,7 @@
 
 import { clamp } from './util.js';
 import { onDeck } from './world/land.js';
+import { mp3Frames, lineSlice, sliceStart, VoiceCache, bufferBytes, lineKey, levelAt, planLines } from './voiceslice.js';
 
 const LEVEL = 2.4; // master gain
 const VOICE_RMS = 0.11; // speech loudness before the master gain (the owner: "the voices need to be louder"; the riding bed also ducks under a line)
@@ -35,6 +36,13 @@ const SIREN_HILO = [0.85, 130]; // ... stopped, hi-lo: changes per second (two n
 const SIREN_VOL = 0.065; // at the stop, before the master gain (the voices are VOICE_RMS 0.11)
 const SIREN_DUCK = 0.6; // the riding bed under it
 const DUCK = 0.4; // the riding bed (tyre, grit, wind, motor, birds) under a spoken line
+// Voice lines decoded on demand (voiceslice.js): the decoded lines kept, least recently used dropped (bytes of PCM:
+// 8 MB is about 40 s of speech at 48 kHz); how many seconds of likely lines are decoded ahead (prepare); and how late
+// a line may start after chatter picked it (s; under chatter's 0.25 s pad after a line, so lines never overlap).
+const VOICE_CACHE = 8e6;
+const VOICE_AHEAD = 20;
+const VOICE_LATE = 0.2;
+const VOICE_INFLIGHT = 3; // decodes ahead running at once (prepare)
 const BRUSH_SOFT = 0.014; // leaves swishing past on the tread of a brush run (the roll's band is 0.03 to 0.09) ...
 const BRUSH_LOUD = 0.07; // ... and with the wheel in the bushes
 // The tail dragging down a steep face (physics.js "Tail drag"; docs/features/tail-drag.md): a harsh rasp, band-passed
@@ -49,6 +57,26 @@ const SCRAPE_CHATTER = [14, 26]; // Hz: the stick-slip pulse, slow to fast
 const GRIT_CAP = 0.4; // the loudest a grain of grit may be before the master gain (0.4 x LEVEL is just under full scale)
 
 /** Half a second of silence as a WAV file (see unlock). */
+/**
+ * A whole sprite's loudness as decoded: the RMS of its speech (samples over 0.01) and its peak. say() sets every speaker
+ * to one loudness from these. voices.json carries them per rate (`level`, tools/voice_levels.mjs); this is the fallback.
+ */
+function spriteLevel(buf) {
+  const d = buf.getChannelData(0);
+  let sum = 0;
+  let cnt = 0;
+  let peak = 0;
+  for (let i = 0; i < d.length; i++) {
+    const a = Math.abs(d[i]);
+    if (a > peak) peak = a;
+    if (a > 0.01) {
+      sum += a * a;
+      cnt++;
+    }
+  }
+  return { rms: cnt ? Math.sqrt(sum / cnt) : 0, peak };
+}
+
 function silentWav() {
   const n = 4000;
   const b = new DataView(new ArrayBuffer(44 + n));
@@ -174,12 +202,21 @@ export class Sound {
     this.paused = false;
     this.birdTimer = 2;
     // Voices (chatter.js decides who says what): voices.json lists, per character, a sprite file
-    // and its lines. A character's lines appear in `voiceLines` once its sprite has decoded.
+    // and its lines. A character's lines appear in `voiceLines` once its sprite is in and one of its
+    // lines has decoded (the probe: this browser can decode a cut of it).
+    // The sprites stay compressed: a line is cut out by byte range and decoded shortly before it
+    // plays, then dropped (voiceslice.js; the owner: "Can you load the lines while they are riding,
+    // play them when ready and then discard them?"). Whole sprites decoded were about 140 MB of PCM
+    // for the default ride's three friends.
     this.voiceIndex = null; // the parsed voices.json
-    this.voiceLines = {}; // character -> { event: [{ t, d, text }] }, playable now
+    this.voiceLines = {}; // character -> { event: [{ t, d, text }] }, playable now (chatter.js holds this object)
     this.voiceWanted = new Set();
     this.voiceBytes = new Map(); // character -> Promise<ArrayBuffer>, each sprite downloaded once
-    this.voiceBufs = new Map(); // character -> { buf, gain }
+    this.voiceBufs = new Map(); // character -> { bytes, tab, gain } (cut per line) or { buf, gain } (whole: the fallback); null while setting up
+    this.voiceCache = new VoiceCache(VOICE_CACHE); // decoded lines, least recently used dropped first
+    this.voicePlaying = new Set(); // decoded lines being played (held by their source until it ends)
+    this.voiceWaits = new Set(); // lines chatter picked whose decode is not back yet: { line, cancelled }
+    this.voiceStat = { decodes: 0, decodeMs: [], lateMs: [], hits: 0, misses: 0, skipped: 0, peak: 0, transient: 0 };
   }
 
   /**
@@ -219,52 +256,193 @@ export class Sound {
     }
   }
 
-  /** Decode every downloaded sprite once there is a context to decode with (after the Ride tap). */
+  /** decodeAudioData on a copy of `bytes` (it takes the buffer it is given away), callback form (older Safari has no promise). */
+  _decode(bytes) {
+    const ctx = this.ctx;
+    const copy = bytes.slice().buffer;
+    return new Promise((ok, fail) => ctx.decodeAudioData(copy, ok, fail));
+  }
+
+  /**
+   * Set up every downloaded sprite once there is a context to decode with (after the Ride tap): its frame table, its
+   * loudness, and a probe (one line decoded). A sprite that cannot be cut (not mp3 frames, the probe fails) is decoded
+   * whole, as it always was.
+   */
   _decodeVoices() {
     const ctx = this.ctx;
     if (!ctx || !this.voiceIndex) return;
-    for (const [n, bytes] of this.voiceBytes) {
+    for (const [n, bytesP] of this.voiceBytes) {
       if (this.voiceBufs.has(n)) continue;
-      this.voiceBufs.set(n, null); // decoding
-      bytes
-        .then((ab) => new Promise((ok, fail) => ctx.decodeAudioData(ab, ok, fail))) // the callback form: older Safari has no promise
-        .then((buf) => {
-          // one loudness for every speaker, whatever level the takes came in at
-          const d = buf.getChannelData(0);
-          let sum = 0;
-          let cnt = 0;
-          let peak = 0;
-          for (let i = 0; i < d.length; i++) {
-            const a = Math.abs(d[i]);
-            if (a > peak) peak = a;
-            if (a > 0.01) {
-              sum += a * a;
-              cnt++;
+      this.voiceBufs.set(n, null); // setting up
+      const entry = this.voiceIndex[n] || {};
+      const lines = entry.lines || {};
+      bytesP
+        .then(async (ab) => {
+          const bytes = new Uint8Array(ab);
+          const tab = mp3Frames(bytes);
+          const first = Object.values(lines).flat().find((l) => l && l.d > 0);
+          let level = levelAt(entry, ctx.sampleRate);
+          let v = null;
+          if (tab && tab.offsets.length && first) {
+            v = { bytes, tab, gain: 0 };
+            this.voiceBufs.set(n, v);
+            try {
+              await this._line(n, first);
+            } catch (err) {
+              console.warn(`voice for ${n}: lines cannot be cut, decoding it whole:`, err);
+              v = null;
             }
           }
-          const rms = cnt ? Math.sqrt(sum / cnt) : 0;
-          const gain = rms > 0 ? Math.min(VOICE_RMS / rms, VOICE_PEAK / peak) : 0;
-          this.voiceBufs.set(n, { buf, gain });
-          this.voiceLines[n] = (this.voiceIndex[n] && this.voiceIndex[n].lines) || {};
+          if (!v || !level) {
+            // the fallback, or no loudness in voices.json: the whole sprite, once (kept only for the fallback)
+            const buf = await this._decode(bytes);
+            const held = bufferBytes(buf);
+            if (!level) level = spriteLevel(buf);
+            if (!v) v = { buf, gain: 0 };
+            else {
+              this.voiceStat.transient += held; // (measured, then dropped)
+              this._peak(held);
+            }
+          }
+          v.gain = level.rms > 0 ? Math.min(VOICE_RMS / level.rms, VOICE_PEAK / level.peak) : 0;
+          this.voiceBufs.set(n, v);
+          this.voiceLines[n] = lines;
+          this._peak();
         })
         .catch((err) => console.warn(`voice for ${n} could not be decoded:`, err));
     }
   }
 
+  /** One line decoded: { buf, at } (at: s into buf where the line starts). From the LRU, or cut and decoded now. */
+  _line(character, line) {
+    const v = this.voiceBufs.get(character);
+    if (!v) return Promise.reject(new Error('no voice for ' + character));
+    if (v.buf) return Promise.resolve({ buf: v.buf, at: +line.t || 0 });
+    const t = +line.t || 0;
+    return this.voiceCache.get(lineKey(character, t), () => {
+      const slice = lineSlice(v.tab, t, +line.d || 1);
+      const t0 = performance.now();
+      return this._decode(v.bytes.subarray(slice.from, slice.to)).then((buf) => {
+        const st = this.voiceStat;
+        st.decodes++;
+        st.decodeMs.push(performance.now() - t0);
+        if (st.decodeMs.length > 200) st.decodeMs.shift();
+        const out = { buf, at: sliceStart(slice, v.tab.rate, buf.duration), bytes: bufferBytes(buf) };
+        queueMicrotask(() => this._peak());
+        return out;
+      });
+    });
+  }
+
+  /**
+   * Decode ahead the lines that may be wanted soon (main.js: chatter.upcoming()), so say() finds them ready.
+   * Never waits and never fails loudly.
+   */
+  prepare(wants) {
+    if (!this.ctx || !wants || !wants.length) return;
+    for (const l of planLines(this.voiceLines, wants, VOICE_AHEAD)) {
+      // (a few at a time: a line asked for now must not queue behind a batch of maybes; the next step starts the rest)
+      if (this.voiceCache.pending.size >= VOICE_INFLIGHT) return;
+      const v = this.voiceBufs.get(l.character);
+      const key = lineKey(l.character, l.t);
+      if (!v || v.buf || this.voiceCache.peek(key) !== undefined || this.voiceCache.pending.has(key)) continue;
+      this._line(l.character, l).catch(() => {});
+    }
+  }
+
+  /** Resident decoded voice audio, in bytes, and the most there has been (window.__tf.voices). */
+  voiceStats() {
+    const held = new Set();
+    let resident = 0;
+    const add = (buf) => {
+      if (buf && !held.has(buf)) {
+        held.add(buf);
+        resident += bufferBytes(buf);
+      }
+    };
+    for (const v of this.voiceBufs.values()) if (v && v.buf) add(v.buf);
+    for (const e of this.voiceCache.map.values()) add(e.value && e.value.buf);
+    for (const b of this.voicePlaying) add(b);
+    const st = this.voiceStat;
+    const sorted = (a) => [...a].sort((x, y) => x - y);
+    const q = (a, f) => (a.length ? +a[Math.min(a.length - 1, Math.floor(f * a.length))].toFixed(1) : 0);
+    const dm = sorted(st.decodeMs);
+    const lm = sorted(st.lateMs);
+    return {
+      resident,
+      peak: Math.max(st.peak, resident),
+      cached: this.voiceCache.bytes,
+      lines: this.voiceCache.map.size,
+      whole: [...this.voiceBufs].filter(([, v]) => v && v.buf).map(([n]) => n),
+      compressed: [...this.voiceBufs.values()].reduce((s, v) => s + (v && v.bytes ? v.bytes.length : 0), 0),
+      decodes: st.decodes,
+      decodeMs: { median: q(dm, 0.5), p95: q(dm, 0.95), max: q(dm, 1) },
+      lateMs: { n: lm.length, median: q(lm, 0.5), p95: q(lm, 0.95), max: q(lm, 1) }, // (lines not decoded when asked for)
+      hits: st.hits,
+      misses: st.misses,
+      skipped: st.skipped,
+      transient: st.transient,
+    };
+  }
+  _peak(extra = 0) {
+    const st = this.voiceStat;
+    const r = this.voiceStats().resident + extra;
+    if (r > st.peak) st.peak = r;
+  }
+
   /**
    * Play one line from a character's sprite: `line` is { character, t, d } (chatter.js).
    * `pan` -1..1 is where the speaker is, left to right of the camera; `near` 0..1 how close.
+   * A line not decoded yet plays when its decode is back, if that is within VOICE_LATE s; later than that it is
+   * skipped (its moment has passed), as a character without a recording says nothing.
    * @returns whether it was scheduled (false while sound is held back, paused or not loaded)
    */
   say(line, pan = 0, near = 1) {
     const ctx = this.ctx;
     const v = this.voiceBufs.get(line.character);
     if (!ctx || ctx.state !== 'running' || this.paused || !v) return false;
+    if (!(Math.min(line.d, (v.buf ? v.buf.duration : Infinity) - line.t) > 0)) return false;
+    const ready = v.buf ? { buf: v.buf, at: +line.t || 0 } : this.voiceCache.peek(lineKey(line.character, +line.t || 0));
+    if (ready) {
+      this._play(line, ready, pan, near);
+      this.voiceStat.hits++;
+      return true;
+    }
+    this.voiceStat.misses++;
+    const asked = performance.now();
+    const wait = { line, cancelled: false };
+    this.voiceWaits.add(wait);
+    this._line(line.character, line).then(
+      (got) => {
+        this.voiceWaits.delete(wait);
+        const late = performance.now() - asked;
+        if (wait.cancelled || this.paused || !this.ctx || this.ctx.state !== 'running' || late > VOICE_LATE * 1000) {
+          this.voiceStat.skipped++;
+          return;
+        }
+        const st = this.voiceStat;
+        st.lateMs.push(late);
+        if (st.lateMs.length > 200) st.lateMs.shift();
+        this._play(line, got, pan, near);
+      },
+      (err) => {
+        this.voiceWaits.delete(wait);
+        this.voiceStat.skipped++;
+        console.warn(`voice line for ${line.character} could not be decoded:`, err);
+      },
+    );
+    return true;
+  }
+
+  _play(line, got, pan, near) {
+    const ctx = this.ctx;
+    const v = this.voiceBufs.get(line.character);
+    const buf = got.buf;
     const t0 = ctx.currentTime + 0.02;
-    const d = Math.min(line.d, Math.max(0, v.buf.duration - line.t));
-    if (!(d > 0)) return false;
+    const d = Math.min(line.d, Math.max(0, buf.duration - got.at));
+    if (!(d > 0)) return;
     const src = ctx.createBufferSource();
-    src.buffer = v.buf;
+    src.buffer = buf;
     const g = ctx.createGain();
     const level = v.gain * (0.35 + 0.65 * clamp(near, 0, 1));
     const ramp = 0.008; // no click at either end of a segment
@@ -277,18 +455,24 @@ export class Sound {
       panner.pan.value = clamp(pan, -1, 1) * 0.7; // never hard in one ear
       src.connect(g).connect(panner).connect(this.master);
     } else src.connect(g).connect(this.master);
-    src.start(t0, line.t, d + 0.01);
+    src.start(t0, got.at, d + 0.01);
+    if (!v.buf) {
+      // (held while it plays, whatever the cache drops meanwhile)
+      this.voicePlaying.add(buf);
+      src.onended = () => this.voicePlaying.delete(buf);
+      this._peak();
+    }
     if (line.event === 'rutsong' || line.event === 'convo') this.song = { src, g }; // (the lines a fall cuts off: stopSong)
     // the bed steps back while someone talks
     const duck = this.duckBus.gain;
     duck.cancelScheduledValues(t0);
     duck.setTargetAtTime(DUCK, t0, 0.04);
     duck.setTargetAtTime(1, t0 + d, 0.25);
-    return true;
   }
 
   /** Cut the rut song, or a conversation's line, off with a short fade (a fall). */
   stopSong() {
+    for (const w of this.voiceWaits) if (w.line.event === 'rutsong' || w.line.event === 'convo') w.cancelled = true; // (one still decoding never starts: what cut it off is said now)
     const s = this.song;
     this.song = null;
     if (!s || !this.ctx) return;

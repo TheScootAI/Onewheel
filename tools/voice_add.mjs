@@ -27,7 +27,7 @@ import { readFileSync, writeFileSync, existsSync, mkdirSync, copyFileSync, statS
 import { spawnSync } from 'node:child_process';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { SCRIPTS, EVENTS, EL_VOICES, PASSERS, STRANGERS, SR, GAP, PRE, POST, tighten, level, decode } from './voices.mjs';
+import { SCRIPTS, EVENTS, EL_VOICES, PASSERS, STRANGERS, SR, GAP, PRE, POST, tighten, level, decode, spriteLevels } from './voices.mjs';
 import { parseVoice, defaultTag, buildPrompt, takeName, changedOthers, lineDiff, eventCounts } from './voicelib.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -250,6 +250,7 @@ function append(o) {
   for (const [ev, e] of entries) (after[id].lines[ev] ||= []).push(e);
   const sizeBefore = statSync(sprite).size;
   copyFileSync(out, sprite);
+  after[id] = { file: after[id].file, level: spriteLevels(sprite), lines: after[id].lines }; // (its loudness moved with it: src/voiceslice.js levelAt)
   writeFileSync(INDEX, JSON.stringify(after, null, 1) + '\n');
   for (const f of [take + '.align.json', words, o.tags].filter(Boolean)) {
     const to = join(SAVED, f === o.tags ? takeName(prefix, +o.take) + '.tags.json' : f.split('/').pop());

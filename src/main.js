@@ -796,6 +796,8 @@ async function boot() {
     const line = chatter.update(dt, chatState);
     while (chatter.missed.length) traffic.passersby.rearm(chatter.missed.pop()); // (a first line not heard: the next of its kind is first)
     if (line) speak(line);
+    // the lines that may be said in the next moment or two: decoded now, so say() finds them ready (audio.js prepare)
+    if (chatState.riding) sound.prepare(chatter.upcoming());
   }
   /** Play a line from where its speaker is, and show what was said. */
   function speak(line) {
@@ -1800,6 +1802,8 @@ async function boot() {
     section, sim, rider, friends, pileup, chase, camera, sound, chatter, hud, forest, cover, water, signs, ruts, landmarks, skills, greatLakes, renderer, auto, input, adaptive, applyLevel, blurDbg, lookDbg, post, headlight,
     /** the art style this page was loaded in (styles.js) */
     style: STYLE_NAME,
+    /** voice lines decoded on demand (audio.js voiceStats): resident PCM bytes, peak, decode and lateness times */
+    voices: () => sound.voiceStats(),
     /** press the taunt (LB / L1, G): docs/features/taunt.md */
     taunt: () => doTaunt(),
     /** press the step-off button (X / Square, key X): docs/features/step-off.md; rider.offForce (0..1) poses it without waiting */
