@@ -204,3 +204,5 @@ Moved from CLAUDE.md 2026-12-03, full text: Must not break: decided at boot, nev
 ## Rules that must not break (moved from CLAUDE.md)
 
 Must not break: decided at boot, never added or removed mid-ride (off = intensity 0); day and Low/Medium have no light and no patch; off on the title screen, in a wipe-out and once the adapt ladder sheds.
+
+Must not break (moved from CLAUDE.md): decided at boot, never added or removed mid-ride; day and Low/Medium have no light.

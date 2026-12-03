@@ -136,3 +136,5 @@ keeps the daisies; `tests/meadowcards.test.mjs` skips). To take out the code as 
 its test, `tools/bake_valley_cards.mjs`, the `cardsDone` lines in `main.js`, the `tiles` option of
 `cardMaterial` / `Layer`, `addMeadowCards` and the Valley branch of the flower loop in `groundcover.js`,
 the README lines, the CLAUDE.md entry and Layout lines.
+
+Must not break (moved from CLAUDE.md): one layer and draw call (`aTile`); species from the cell's own stream, never `rng`; no card over the tread; `?cards=old`.
