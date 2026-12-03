@@ -394,3 +394,40 @@ Mannequin (12.5 s, 213, 3), `michelle.6` (6.9 s, 178, 2), `pixie.6` (11.8 s, 233
   1,172,887 -> 1,242,738; ranger 938,647 -> 986,189. None over 2 MB.
 - **Cost**: 1,424 credits for the seven takes, 383 for the transcriptions: 1,807.
 - Nobody has heard them on a phone.
+
+## The taunt's lines (2026-12-03)
+
+`TAUNT_LINES` in `tools/voices.mjs` (`docs/features/taunt.md`): `tauntOn` x3, `tauntOff` x3, `tauntOnReply` x3,
+`tauntOffReply` x3 for each of the nine riders, 108 lines, after the Bart conversations in `SCRIPTS` and in the sprites.
+
+- **Voices**: each rider's ElevenLabs voice in `EL_VOICES`, unchanged.
+- **Takes**: ONE `eleven_v4` generation per rider (`generations_count` 1, default settings, the prompt exactly as
+  `voice_add.mjs prompt` prints it: the style tag before every line, `[long pause]` after each), each on its own flow:
+  `rootbeer.10` (46.5 s, 1,276 credits, flow `NsWMSds1rEATw0AlPmGk`), `michelle.7` (35.8 s, 1,202, `thfLWNA1Fan4e59mzhH6`),
+  `mannequin.7` = the Trooper (42.6 s, 1,088, `vR5q9VIEoBSNjU4gx7Nd`), `gent.8` (87.2 s, 1,157, `bfO7KNH6v1wD2KdXETlj`), `bolt.6`
+  (36.9 s, 1,721, `YBKPqK28DzDGCmP8iidH`), `ranger.7` (35.5 s, 1,313, `FZFEBQjyDUG9wQMeWiYC`), `pixie.7` (41.6 s, 1,219,
+  `8tmXHoEhRw1mNn9j82qN`), `howlau.8` (33.0 s, 944, `svclgOeS8BcqU4aSTVxD`), `trooper.7` = the Mannequin (44.6 s, 1,154,
+  `Lt34P3ZGRjCjtuvnRtoZ`). `--from`: michelle 66, trooper 63, gent 88, rootbeer 80, bolt 63, ranger 64, pixie 71, howlau 75,
+  mannequin 67. No per-line direction tags this time (the style tag only). Four takes hit ElevenLabs' concurrency limit and
+  were retried by the service itself (one charge each).
+- **Transcriptions** (`eleven_scribe_v1` on the attached mp3, 182 to 480 credits a take): no tag spoken. **Gent's take
+  repeated itself**: "Last one down makes the tea." three times in a row, "Enough sport, old chap. Gently now." three
+  times, "A challenge, tallyho" twice, the last three lines twice more, plus stray fragments ("Oh, sport, old chap", "Oh,
+  chat, gently does"); 87 s for 12 short lines (the pitfall in the `voices` skill again). Not regenerated: the first clean
+  say of each line was cut by hand in `gent.8.align.json` (starts and ends set from `silencedetect` at -45 dB, a little
+  pad each side; line 5 is the later of its two good says so the cuts stay in script order) and appended with that align
+  as it stands. The other eight said each line once, in order. Spelling only: "favor" / "favour", "All right" /
+  "Alright", "Whee" / "Wheee", "100%" / "fifty percent" for Bolt, laughs and "Hehe" the transcription dropped (inside
+  their lines).
+- **Appended, not rebuilt** (`voice_add.mjs append --cut words`): every old part decodes to the same samples (0 differ),
+  each new line found where it was put (match 0.78 to 1.00; the lowest are Pixie's "Ooh, a race? Yay!" 0.785 and
+  Bolt's / Trooper's / Mannequin's short lines at 0.83 to 0.89, none shifted), nobody else's entry changed, no old line
+  moved.
+- **Sizes** (bytes before -> after): michelle 1,020,934 -> 1,207,814; trooper 988,750 -> 1,195,561; gent 1,611,013 ->
+  1,851,470; rootbeer 1,309,847 -> 1,558,715; bolt 1,045,071 -> 1,257,733; ranger 986,189 -> 1,173,069; pixie
+  1,242,738 -> 1,465,275; howlau 1,111,265 -> 1,280,225; mannequin 1,061,711 -> 1,270,533. None over 2 MB; **Gent has 148,530
+  B (7%) left under 2 MB** (any further batch for him goes over unless the sprite is re-encoded smaller). Gent's sprite
+  is now about 264 s, so about 50 MB decoded.
+- **Cost**: 11,074 credits for the nine takes, about 2,220 for the nine transcriptions: 13,296 (account 43,624 -> 56,920
+  of 128,620 used).
+- Nobody has heard them on a device.

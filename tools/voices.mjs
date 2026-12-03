@@ -220,14 +220,13 @@ for (const [id, kind] of Object.entries(PASSERS)) SCRIPTS[id] = { style: `${PASS
 // files mannequin.*) and the Mannequin the skater's (take files trooper.*).
 const TAKES = { trooper: 'mannequin', mannequin: 'trooper' };
 
-// Written, NOT recorded yet (2026-12-02, the taunt: docs/features/taunt.md; the owner: "L1 on the controller should give them a
+// The taunt's lines (2026-12-02, the taunt: docs/features/taunt.md; the owner: "L1 on the controller should give them a
 // verbal taunt and then they will ride more aggressively and it will feel more like a race. Press it again to verbally move back
 // to a friendly pattern."). Per character, per event (src/chatter.js TAUNT_EVENTS), the variants in recording order: tauntOn and
 // tauntOff are said by the PLAYER's character as they press, tauntOnReply and tauntOffReply by each friend on the ride. Any
-// pairing and one or two friends: no names, no "you two". Not in SCRIPTS (a rebuild still matches the takes there are); the job
-// that records them moves them in after whatever is the tail by then (as for PENDING above) and appends them to the sprite
-// (node tools/voice_add.mjs append). Until then chatter.js says none of them and a taunt is silent (the toast still shows).
-export const PENDING_TAUNT = {
+// pairing and one or two friends: no names, no "you two". Recorded (2026-12-03) as one more eleven_v4 take per character, after
+// the Bart conversations, and appended to the sprites (node tools/voice_add.mjs append; docs/voices.md): they are in SCRIPTS below.
+export const TAUNT_LINES = {
   rootbeer: {
     tauntOn: ['Race you, buddy! Last one down buys the floats!', 'Nose down, buddy. Try and keep up!', 'Ha! You call that sending it?'],
     tauntOff: ['Okay, okay. Back to floating.', "All right, buddy. Let's just cruise.", "Truce! Let's go with the float."],
@@ -283,6 +282,16 @@ export const PENDING_TAUNT = {
     tauntOffReply: ['Chill. Cool, dude.', 'Truce, bro. Good race.', 'Dude, my legs are jelly.'],
   },
 };
+
+// Appended to every rider's script after the Bart conversations (recording order: tauntOn x3, tauntOff x3, tauntOnReply x3,
+// tauntOffReply x3), one more take each (docs/voices.md). The events are src/chatter.js TAUNT_EVENTS.
+for (const [c, ev] of Object.entries(TAUNT_LINES)) {
+  const events = [];
+  const lines = [];
+  for (const [e, list] of Object.entries(ev)) for (const t of list) { events.push(e); lines.push(t); }
+  SCRIPTS[c].events = [...(SCRIPTS[c].events ?? EVENTS), ...events];
+  SCRIPTS[c].lines.push(...lines);
+}
 
 export const SR = 44100;
 export const GAP = 0.2; // s of silence between lines in the sprite

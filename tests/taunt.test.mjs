@@ -1,7 +1,7 @@
 // The taunt (docs/features/taunt.md). The owner: "And I want a way to taunt the friends. L1 on the controller should give
 // them a verbal taunt and then they will ride more aggressively and it will feel more like a race. Press it again to
 // verbally move back to a friendly pattern." Headless: the toggle (buddy.js Taunt), how friends ride in race mode
-// (buddy.js), and what is said (chatter.js) while the lines are still unrecorded and once they are.
+// (buddy.js), and what is said (chatter.js) with a bank without the lines (a toggle is silent) and with them (and the shipped voices.json has them).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -9,7 +9,7 @@ import { Buddy, NOSE_MARGIN, Taunt, TAUNT_DEBOUNCE, V_RACE } from '../src/rider/
 import { Chatter, TAUNT_EVENTS } from '../src/chatter.js';
 import { trailAhead } from '../src/world/land.js';
 import { crew } from './pileup-crew.mjs';
-import { PENDING_TAUNT } from '../tools/voices.mjs';
+import { TAUNT_LINES } from '../tools/voices.mjs';
 
 const MPH = 1 / 2.23694;
 
@@ -157,10 +157,10 @@ function run(ch, secs, s = state(), out = []) {
   }
   return out;
 }
-/** A bank with the taunt lines recorded (as PENDING_TAUNT will be), and one ordinary chat line. */
+/** A bank with the taunt lines recorded (as TAUNT_LINES will be), and one ordinary chat line. */
 function bank(withTaunts) {
   const b = {};
-  for (const [c, ev] of Object.entries(PENDING_TAUNT)) {
+  for (const [c, ev] of Object.entries(TAUNT_LINES)) {
     b[c] = { start: [{ t: 0, d: 1, text: 'hi' }] };
     if (withTaunts) for (const [e, lines] of Object.entries(ev)) b[c][e] = lines.map((text, i) => ({ t: i, d: 1.1, text }));
   }
@@ -195,7 +195,7 @@ test('recorded: the player says the taunt, then each friend answers, one at a ti
     );
     for (let i = 1; i < said.length; i++) assert.ok(said[i].at >= said[i - 1].at + said[i - 1].d, 'one speaker at a time');
     assert.ok(said.every((l) => l.text), 'with subtitles');
-    assert.ok(PENDING_TAUNT.rootbeer[on ? 'tauntOn' : 'tauntOff'].includes(said[0].text));
+    assert.ok(TAUNT_LINES.rootbeer[on ? 'tauntOn' : 'tauntOff'].includes(said[0].text));
   }
   // Solo (main.js raises nothing then; even if it did): only the player's line
   const ch = new Chatter(bank(true), 4);
@@ -208,9 +208,20 @@ test('recorded: the player says the taunt, then each friend answers, one at a ti
 test('the taunt lines: every rider, every event, at least three short variants', () => {
   for (const c of ['rootbeer', 'howlau', 'gent', 'michelle', 'bolt', 'ranger', 'pixie', 'trooper', 'mannequin']) {
     for (const e of TAUNT_EVENTS) {
-      const list = PENDING_TAUNT[c] && PENDING_TAUNT[c][e];
+      const list = TAUNT_LINES[c] && TAUNT_LINES[c][e];
       assert.ok(Array.isArray(list) && list.length >= 3, `${c} ${e}`);
       for (const l of list) assert.ok(l.split(' ').length <= 10 && !/you two/i.test(l), `${c} ${e}: "${l}"`);
+    }
+  }
+});
+
+test('the shipped voices.json has every taunt line of every rider, in recording order, inside its sprite', () => {
+  const idx = JSON.parse(readFileSync(new URL('../public/assets/voices/voices.json', import.meta.url), 'utf8'));
+  for (const c of Object.keys(TAUNT_LINES)) {
+    for (const e of TAUNT_EVENTS) {
+      const got = (idx[c].lines[e] || []).map((l) => l.text);
+      assert.deepEqual(got, TAUNT_LINES[c][e], `${c} ${e}`);
+      for (const l of idx[c].lines[e]) assert.ok(l.d > 0.5 && l.d < 4.5 && l.t >= 0, `${c} ${e} duration ${l.d}`);
     }
   }
 });

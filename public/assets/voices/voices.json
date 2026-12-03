@@ -377,6 +377,74 @@
      "d": 2.4,
      "text": "Feel that pushback? Don't pull a Bart Miller!"
     }
+   ],
+   "tauntOn": [
+    {
+     "t": 146.016,
+     "d": 1.9,
+     "text": "Race you! I'm keeping count!"
+    },
+    {
+     "t": 148.116,
+     "d": 1.87,
+     "text": "Loser buys the gummy bears!"
+    },
+    {
+     "t": 150.186,
+     "d": 2.03,
+     "text": "Come on, let's see you send it!"
+    }
+   ],
+   "tauntOff": [
+    {
+     "t": 152.416,
+     "d": 2.63,
+     "text": "Okay, okay. Friendly ride again."
+    },
+    {
+     "t": 155.246,
+     "d": 2.4,
+     "text": "Fine, I'll stop counting. For now."
+    },
+    {
+     "t": 157.846,
+     "d": 1.76,
+     "text": "Truce! Let's just float."
+    }
+   ],
+   "tauntOnReply": [
+    {
+     "t": 159.806,
+     "d": 2.48,
+     "text": "Oh, it's on! I'm counting!"
+    },
+    {
+     "t": 162.486,
+     "d": 1.68,
+     "text": "You're going down!"
+    },
+    {
+     "t": 164.366,
+     "d": 1.76,
+     "text": "Gummy bears say I win!"
+    }
+   ],
+   "tauntOffReply": [
+    {
+     "t": 166.326,
+     "d": 2.42,
+     "text": "Okay! But I was winning."
+    },
+    {
+     "t": 168.946,
+     "d": 1.37,
+     "text": "Truce! For now."
+    },
+    {
+     "t": 170.516,
+     "d": 1.75,
+     "text": "Fine. Back to fun mode!"
+    }
    ]
   }
  },
@@ -742,6 +810,74 @@
      "t": 138.05,
      "d": 2.93,
      "text": "Pushback. Eyes on the trail. No Bart Miller."
+    }
+   ],
+   "tauntOn": [
+    {
+     "t": 141.418,
+     "d": 2.28,
+     "text": "Challenge issued. Commence racing."
+    },
+    {
+     "t": 143.898,
+     "d": 2.92,
+     "text": "Racing mode engaged. Odds favour me."
+    },
+    {
+     "t": 147.018,
+     "d": 1.95,
+     "text": "This is a race. I admit it."
+    }
+   ],
+   "tauntOff": [
+    {
+     "t": 149.168,
+     "d": 1.87,
+     "text": "Racing mode disengaged."
+    },
+    {
+     "t": 151.238,
+     "d": 2.31,
+     "text": "It was never a race. Officially."
+    },
+    {
+     "t": 153.748,
+     "d": 1.91,
+     "text": "Returning to friendly protocol."
+    }
+   ],
+   "tauntOnReply": [
+    {
+     "t": 155.858,
+     "d": 2.59,
+     "text": "It is not a race. Racing anyway."
+    },
+    {
+     "t": 158.648,
+     "d": 2.56,
+     "text": "Challenge accepted. Odds: excellent."
+    },
+    {
+     "t": 161.408,
+     "d": 2.26,
+     "text": "Competitive subroutine engaged."
+    }
+   ],
+   "tauntOffReply": [
+    {
+     "t": 163.868,
+     "d": 1.81,
+     "text": "Friendly protocol restored."
+    },
+    {
+     "t": 165.878,
+     "d": 2.49,
+     "text": "Acknowledged. It was not a race."
+    },
+    {
+     "t": 168.568,
+     "d": 1.96,
+     "text": "Standing down. I was winning."
     }
    ]
   }
@@ -1234,6 +1370,74 @@
      "d": 3.08,
      "text": "Mind the pushback! Eyes on the trail, dear boy!"
     }
+   ],
+   "tauntOn": [
+    {
+     "t": 230.313,
+     "d": 3.03,
+     "text": "I say, care for a spot of racing?"
+    },
+    {
+     "t": 233.543,
+     "d": 2.6,
+     "text": "Tally ho! Do try to keep up!"
+    },
+    {
+     "t": 236.343,
+     "d": 2.49,
+     "text": "Last one down makes the tea!"
+    }
+   ],
+   "tauntOff": [
+    {
+     "t": 239.033,
+     "d": 2.51,
+     "text": "Right. Let's be civilised again."
+    },
+    {
+     "t": 241.743,
+     "d": 2.79,
+     "text": "Enough sport, old chap. Gently now."
+    },
+    {
+     "t": 244.733,
+     "d": 2.57,
+     "text": "A truce! Do let us cruise."
+    }
+   ],
+   "tauntOnReply": [
+    {
+     "t": 247.503,
+     "d": 2.33,
+     "text": "A challenge? Tally ho!"
+    },
+    {
+     "t": 250.033,
+     "d": 2.56,
+     "text": "Oh, it is on, old bean!"
+    },
+    {
+     "t": 252.793,
+     "d": 2.48,
+     "text": "Do proceed with vigour, then!"
+    }
+   ],
+   "tauntOffReply": [
+    {
+     "t": 255.473,
+     "d": 2.95,
+     "text": "Splendid. Civilised once more."
+    },
+    {
+     "t": 258.623,
+     "d": 2.39,
+     "text": "Quite right. Gently does it."
+    },
+    {
+     "t": 261.213,
+     "d": 3,
+     "text": "Phew. My hat nearly flew off."
+    }
    ]
   }
  },
@@ -1689,6 +1893,74 @@
      "d": 2.31,
      "text": "Easy, buddy. Don't pull a Bart Miller."
     }
+   ],
+   "tauntOn": [
+    {
+     "t": 187.289,
+     "d": 3.97,
+     "text": "Race you, buddy! Last one down buys the floats!"
+    },
+    {
+     "t": 191.459,
+     "d": 3.15,
+     "text": "Nose down, buddy. Try and keep up!"
+    },
+    {
+     "t": 194.809,
+     "d": 2.5,
+     "text": "Ha! You call that sending it?"
+    }
+   ],
+   "tauntOff": [
+    {
+     "t": 197.509,
+     "d": 3.18,
+     "text": "Okay, okay. Back to floating."
+    },
+    {
+     "t": 200.889,
+     "d": 2.8,
+     "text": "All right, buddy. Let's just cruise."
+    },
+    {
+     "t": 203.889,
+     "d": 2.54,
+     "text": "Truce! Let's go with the float."
+    }
+   ],
+   "tauntOnReply": [
+    {
+     "t": 206.629,
+     "d": 2.43,
+     "text": "Oh, it's on, buddy!"
+    },
+    {
+     "t": 209.259,
+     "d": 2.08,
+     "text": "You asked for it, buddy!"
+    },
+    {
+     "t": 211.539,
+     "d": 2.24,
+     "text": "Ha! Catch me if you can!"
+    }
+   ],
+   "tauntOffReply": [
+    {
+     "t": 213.979,
+     "d": 2.59,
+     "text": "Ha! Fine, let's cruise."
+    },
+    {
+     "t": 216.769,
+     "d": 2.33,
+     "text": "Truce, buddy. Float on."
+    },
+    {
+     "t": 219.299,
+     "d": 3.1,
+     "text": "All right, all right. Easy does it."
+    }
    ]
   }
  },
@@ -2054,6 +2326,74 @@
      "t": 146.325,
      "d": 2.71,
      "text": "Ease off, friend! No Bart Miller moves!"
+    }
+   ],
+   "tauntOn": [
+    {
+     "t": 149.464,
+     "d": 2.9,
+     "text": "Race mode! One hundred percent speed!"
+    },
+    {
+     "t": 152.564,
+     "d": 1.85,
+     "text": "Catch me if you can, friend!"
+    },
+    {
+     "t": 154.614,
+     "d": 3.12,
+     "text": "Nose down! Turbo engaged! Beep beep!"
+    }
+   ],
+   "tauntOff": [
+    {
+     "t": 157.934,
+     "d": 2.25,
+     "text": "Friendly mode restored! Hugs!"
+    },
+    {
+     "t": 160.384,
+     "d": 2.49,
+     "text": "Race over! Everyone wins!"
+    },
+    {
+     "t": 163.074,
+     "d": 2.16,
+     "text": "Speed back to fun percent!"
+    }
+   ],
+   "tauntOnReply": [
+    {
+     "t": 165.434,
+     "d": 3.41,
+     "text": "A race? Excitement at one hundred percent!"
+    },
+    {
+     "t": 169.044,
+     "d": 1.86,
+     "text": "Turbo engaged, friend!"
+    },
+    {
+     "t": 171.104,
+     "d": 1.42,
+     "text": "Beep! You are on!"
+    }
+   ],
+   "tauntOffReply": [
+    {
+     "t": 172.724,
+     "d": 1.77,
+     "text": "Friendly mode! Yay!"
+    },
+    {
+     "t": 174.694,
+     "d": 2.39,
+     "text": "Race saved to memory! Good game!"
+    },
+    {
+     "t": 177.284,
+     "d": 2.11,
+     "text": "Cooling down to fifty percent!"
     }
    ]
   }
@@ -2425,6 +2765,74 @@
      "t": 130.79,
      "d": 3.04,
      "text": "Eyes on the trail. No Bart Miller moves out here."
+    }
+   ],
+   "tauntOn": [
+    {
+     "t": 141.052,
+     "d": 1.96,
+     "text": "Let's see what you've got, partner."
+    },
+    {
+     "t": 143.212,
+     "d": 2.06,
+     "text": "Race you. Loser makes the coffee."
+    },
+    {
+     "t": 145.472,
+     "d": 2.46,
+     "text": "Hold onto your hats. I'm sending it."
+    }
+   ],
+   "tauntOff": [
+    {
+     "t": 148.132,
+     "d": 2.33,
+     "text": "Alright. Easy riding from here."
+    },
+    {
+     "t": 150.662,
+     "d": 1.93,
+     "text": "That's enough racing for my knee."
+    },
+    {
+     "t": 152.792,
+     "d": 1.64,
+     "text": "Let's just ride, partner."
+    }
+   ],
+   "tauntOnReply": [
+    {
+     "t": 154.632,
+     "d": 2.11,
+     "text": "Alright, partner. Hold onto your hat."
+    },
+    {
+     "t": 156.942,
+     "d": 1.28,
+     "text": "You asked for it."
+    },
+    {
+     "t": 158.422,
+     "d": 2.81,
+     "text": "I've raced since before that board was invented."
+    }
+   ],
+   "tauntOffReply": [
+    {
+     "t": 161.432,
+     "d": 2.09,
+     "text": "Smart. My knee thanks you."
+    },
+    {
+     "t": 163.722,
+     "d": 1.53,
+     "text": "Easy does it, partner."
+    },
+    {
+     "t": 165.452,
+     "d": 1.86,
+     "text": "Good. Coffee pace it is."
     }
    ]
   }
@@ -2831,6 +3239,74 @@
      "t": 165.127,
      "d": 2.15,
      "text": "Pushback! Eyes on the trail, speedy!"
+    }
+   ],
+   "tauntOn": [
+    {
+     "t": 177.702,
+     "d": 3.9,
+     "text": "Race you! Sparkle is super fast!"
+    },
+    {
+     "t": 181.802,
+     "d": 2.12,
+     "text": "Catch me if you can, silly!"
+    },
+    {
+     "t": 184.122,
+     "d": 2.39,
+     "text": "Wheee! Bet you can't keep up!"
+    }
+   ],
+   "tauntOff": [
+    {
+     "t": 186.712,
+     "d": 2.5,
+     "text": "Okay, no more racing! Hehe!"
+    },
+    {
+     "t": 189.412,
+     "d": 1.82,
+     "text": "Let's float together again!"
+    },
+    {
+     "t": 191.432,
+     "d": 2.55,
+     "text": "Truce! Sparkle needs a rest!"
+    }
+   ],
+   "tauntOnReply": [
+    {
+     "t": 194.182,
+     "d": 2.24,
+     "text": "Ooh, a race? Yay!"
+    },
+    {
+     "t": 196.622,
+     "d": 2.29,
+     "text": "Sparkle and I are coming for you!"
+    },
+    {
+     "t": 199.112,
+     "d": 2.07,
+     "text": "Hehe! Catch me, speedy!"
+    }
+   ],
+   "tauntOffReply": [
+    {
+     "t": 201.382,
+     "d": 2.54,
+     "text": "Aww, okay! Friends again!"
+    },
+    {
+     "t": 204.122,
+     "d": 2.08,
+     "text": "Yay! Floaty time!"
+    },
+    {
+     "t": 206.402,
+     "d": 2.64,
+     "text": "Okay! Sparkle says phew!"
     }
    ]
   }
@@ -3258,6 +3734,74 @@
      "d": 1.86,
      "text": "Pushback! Eyes on the trail, buddy."
     }
+   ],
+   "tauntOn": [
+    {
+     "t": 158.92,
+     "d": 1.65,
+     "text": "Try to keep up, my friend."
+    },
+    {
+     "t": 160.77,
+     "d": 2.18,
+     "text": "Last one down carries the trail mix."
+    },
+    {
+     "t": 163.15,
+     "d": 1.7,
+     "text": "Let's see some pushback, my man."
+    }
+   ],
+   "tauntOff": [
+    {
+     "t": 165.05,
+     "d": 2.14,
+     "text": "Okay. Snack break pace, my man."
+    },
+    {
+     "t": 167.39,
+     "d": 2,
+     "text": "Alright, let's chill, my friend."
+    },
+    {
+     "t": 169.59,
+     "d": 1.56,
+     "text": "Fine. Back to cruising."
+    }
+   ],
+   "tauntOnReply": [
+    {
+     "t": 171.35,
+     "d": 1.97,
+     "text": "Oh, you're on, my man."
+    },
+    {
+     "t": 173.52,
+     "d": 1.54,
+     "text": "Bold talk, my friend."
+    },
+    {
+     "t": 175.26,
+     "d": 2.02,
+     "text": "Hope you packed snacks. I'm gone."
+    }
+   ],
+   "tauntOffReply": [
+    {
+     "t": 177.48,
+     "d": 1.52,
+     "text": "Smart choice, my man."
+    },
+    {
+     "t": 179.2,
+     "d": 1.14,
+     "text": "Alright. Chill mode."
+    },
+    {
+     "t": 180.54,
+     "d": 2.07,
+     "text": "Good. My legs say thanks."
+    }
    ]
   }
  },
@@ -3643,6 +4187,74 @@
      "t": 139.779,
      "d": 2.43,
      "text": "Pushback, bro! Bart Miller zone!"
+    }
+   ],
+   "tauntOn": [
+    {
+     "t": 151.841,
+     "d": 2.54,
+     "text": "Race you, dude! Loser buys tacos!"
+    },
+    {
+     "t": 154.581,
+     "d": 2.48,
+     "text": "Let's shred, bro! Try and keep up!"
+    },
+    {
+     "t": 157.261,
+     "d": 2.25,
+     "text": "Dude, I'm about to send it!"
+    }
+   ],
+   "tauntOff": [
+    {
+     "t": 159.711,
+     "d": 2.57,
+     "text": "Okay, chill, dude. Just cruising."
+    },
+    {
+     "t": 162.481,
+     "d": 2.23,
+     "text": "Bro, truce. Let's float."
+    },
+    {
+     "t": 164.911,
+     "d": 2.18,
+     "text": "Alright, no more racing, dude."
+    }
+   ],
+   "tauntOnReply": [
+    {
+     "t": 167.291,
+     "d": 1.97,
+     "text": "Dude! It's on!"
+    },
+    {
+     "t": 169.461,
+     "d": 2.56,
+     "text": "Bro, you're gonna eat my dust!"
+    },
+    {
+     "t": 172.221,
+     "d": 2.64,
+     "text": "Sick! Tacos are mine, dude!"
+    }
+   ],
+   "tauntOffReply": [
+    {
+     "t": 175.061,
+     "d": 1.85,
+     "text": "Chill. Cool, dude."
+    },
+    {
+     "t": 177.111,
+     "d": 1.73,
+     "text": "Truce, bro. Good race."
+    },
+    {
+     "t": 179.041,
+     "d": 2.2,
+     "text": "Dude, my legs are jelly."
     }
    ]
   }
