@@ -213,7 +213,7 @@ size, so the fit checks hold by construction (still shoot them).
 - **`src/styles.js`**: the registry and the pick (above). `tests/styles.test.mjs`.
 - **`index.html`**
   - `#launch` is no longer `hidden` in the markup and has the tiles (`#stylePick`, a radiogroup of six
-    buttons; `disabled` + "soon" for a style not ready). Three columns upright, six in a row from 640 px wide.
+    buttons; `disabled` + "soon" for a style not ready). Always two rows of three (see "Launch grid").
   - `<style id="launch-style">`: the tiles, and the swap `html.tf-go #launch { display: none }` /
     `html:not(.tf-go) #loading { display: none }` (display, not the overlays' 0.7 s opacity fade).
   - A script just BEFORE `#launch`: THE one copy of the skip rule (`?play`, `?nolaunch`, `?frames=N`,
@@ -431,3 +431,15 @@ Must not break (all four): Original's shader text byte for byte; the same collid
 ```
   make-artifact.mjs sw-manifest.mjs make_icons.mjs  artifact, sw list, icons
 ```
+
+## Launch grid and controller hint (2026-12-03)
+
+The owner: "I think these should always be two rows of 3 and have their labels." and "On that screen you should also
+recommend using a controller...with a picture of a controller".
+- `#stylePick` is ALWAYS 3 columns x 2 rows, every tile with its name (`<b>`) under the picture, at every size; a wide
+  screen widens the grid (520 px, 600 px on a big desktop), never adds columns.
+- Phone held sideways (`max-height: 480px` and aspect 3:2 or wider: 844 x 390, 874 x 292): `#launch` becomes two columns,
+  title / Let's Float! / sound and controller lines on the left, "Art style" and the 2 x 3 tiles on the right; the
+  upright "turn your phone" note is hidden there. Under 340 px high the pictures crop to 2:1. 390 x 664 stays one column.
+- `.snd .ctl`: "Best with a controller" with an inline SVG gamepad (no asset), the third line of the sound hint.
+- Checked headless (no scrolling, 44 px+ targets) at 844 x 390, 874 x 292, 390 x 664, also 320 x 568 and 1280 x 720.

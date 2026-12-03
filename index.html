@@ -275,6 +275,8 @@
       .snd svg { width: 20px; height: 20px; vertical-align: -4px; margin-right: 6px; }
       .snd .w { animation: tf-wave 1.8s ease-in-out infinite; }
       .snd .w2 { animation-delay: 0.3s; }
+      .snd .ctl { display: inline-flex; align-items: center; gap: 6px; margin-top: 4px; font-size: 13px; font-weight: 600; color: var(--accent); }
+      .snd .ctl svg { width: 28px; height: 18px; flex: none; }
       @keyframes tf-wave { 0%, 100% { opacity: 0.25; } 50% { opacity: 1; } }
       @media (max-height: 480px) { #launch .snd { font-size: 13px; } #launch .snd small { font-size: 11px; } }
       @media (prefers-reduced-motion: reduce) {
@@ -338,14 +340,25 @@
       #stylePick [data-style='lowpoly'] { --sw: linear-gradient(90deg, #2c7256 0 34%, #f0c64e 34% 67%, #ecc890 67%); }
       #stylePick [data-style='pixar'] { --sw: linear-gradient(90deg, #2f8fd8, #4c9c2a, #ff9a3c); }
       #stylePick [data-style='cartoon'] { --sw: linear-gradient(90deg, #ffe95e, #9ad63a, #3aa0e8); }
-      /* landscape: six in a row */
-      @media (min-width: 640px) { #stylePick { grid-template-columns: repeat(6, minmax(0, 1fr)); width: min(100%, 1400px); } }
-      @media (min-width: 1000px) and (min-height: 560px) { #stylePick { gap: 14px; } #stylePick button { font-size: 18px; border-radius: 16px; } #stylePick button b { padding: 8px 6px 10px; } #stylePick button small { font-size: 11px; top: 8px; right: 8px; } }
+      /* ALWAYS two rows of three, every tile with its name (the owner: "I think these should always be two rows of 3 and have their labels."):
+         never six in a row, never the names hidden. A wide screen widens the grid, it never adds columns. */
+      @media (min-width: 640px) { #stylePick { width: min(100%, 520px); } }
+      @media (min-width: 1000px) and (min-height: 560px) { #stylePick { width: min(100%, 600px); gap: 14px; } #stylePick button { font-size: 18px; border-radius: 16px; } #stylePick button b { padding: 8px 6px 10px; } #stylePick button small { font-size: 11px; top: 8px; right: 8px; } }
       @media (max-width: 350px) { #launch { padding-left: 14px; padding-right: 14px; } #stylePick { gap: 6px; } #stylePick button { font-size: 12px; } }
-      @media (max-height: 480px) { #launch { gap: 12px; padding: 10px 24px; } }
-      @media (min-width: 640px) and (max-height: 480px) { #launch { padding-left: 10px; padding-right: 10px; } #stylePick { gap: 6px; } #stylePick button b { font-size: 14px; } }
-      /* a short landscape phone (874 x 292): wider-than-16:9 crops so the row stays short */
-      @media (max-height: 340px) { #launch { gap: 8px; padding: 6px 24px; } #launch h1 { font-size: 44px; } #styleLabel { display: none; } #stylePick img { aspect-ratio: 2.3 / 1; } #stylePick button b { padding: 3px 4px 4px; } }
+      /* a phone held sideways (844 x 390, 874 x 292): two columns, the title, button and sound lines on the left and the
+         2 x 3 tiles on the right, so the page keeps its heading and all six names with no scrolling */
+      @media (max-height: 480px) and (min-aspect-ratio: 3/2) {
+        #launch { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); grid-template-rows: 1fr auto auto 1fr; column-gap: 20px; row-gap: 12px; align-items: center; justify-items: center; padding: 10px 20px; }
+        #launch h1 { grid-column: 1; grid-row: 2; font-size: clamp(40px, 7vw, 60px); }
+        #launch .turn { display: none; }
+        #launch .stylepick { grid-column: 2; grid-row: 1 / 5; align-self: center; }
+        #launch .go { grid-column: 1; grid-row: 3; }
+        #launch .snd { grid-column: 1; grid-row: 4; align-self: start; }
+        #stylePick { gap: 6px; width: min(100%, 440px); }
+        #stylePick button { border-radius: 10px; font-size: 13px; }
+        #stylePick button b { padding: 4px 4px 5px; }
+      }
+      @media (max-height: 340px) { #launch { row-gap: 8px; padding: 6px 16px; } #launch h1 { font-size: 40px; } #stylePick img { aspect-ratio: 2 / 1; } #stylePick button b { padding: 3px 4px 4px; font-size: 12px; } }
     </style>
     <style id="style-watercolor">
       /* the Watercolour style's menu and HUD colours (html[data-style], set by the launch page's tap or main.js;
@@ -593,7 +606,7 @@
         </div>
       </div>
       <button class="go" id="launchBtn">Let's Float!</button>
-      <p class="snd"><span><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path class="w w1" d="M16 9a4 4 0 0 1 0 6"/><path class="w w2" d="M18.5 6.5a8 8 0 0 1 0 11"/></svg>Sound on, volume up: the ride sounds great.</span><small>Silent switch on? Flip it so the ride has sound.</small></p>
+      <p class="snd"><span><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path class="w w1" d="M16 9a4 4 0 0 1 0 6"/><path class="w w2" d="M18.5 6.5a8 8 0 0 1 0 11"/></svg>Sound on, volume up: the ride sounds great.</span><small>Silent switch on? Flip it so the ride has sound.</small><span class="ctl"><svg viewBox="0 0 32 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h14c3 0 4.6 2.2 5.6 6.4l1.4 6c.5 2.3-.6 3.6-2.4 3.6-1.4 0-2.4-.8-3.4-2.2L21.6 14H10.4l-2.2 2.8C7.2 18.2 6.2 19 4.8 19 3 19 1.9 17.700 2.400 15.400l1.400-6C4.400 5.200 6 3 9 3z"/><path d="M9 7.500v4M7 9.500h4"/><circle cx="21" cy="8.300" r="1.100" fill="currentColor"/><circle cx="24" cy="10.800" r="1.100" fill="currentColor"/></svg>Best with a controller</span></p>
     </div>
 
     <div id="loading" class="overlay">
