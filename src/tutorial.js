@@ -172,13 +172,13 @@ export class Tutorial {
         break;
       case 'bonk1':
       case 'bonk2': {
-        const [a, b] = this.beat === 'bonk1' ? [TUT.ROCKS[0], TUT.ROCKS[0]] : [TUT.ROCKS[1], TUT.ROCKS[2]];
-        if (f.bonks > this.bonks0 && f.m > a - 6 && f.m < b + ROCK_LATE) this._next(f);
+        const [a, b, need] = this.beat === 'bonk1' ? [TUT.ROCKS[0], TUT.ROCKS[0], 1] : [TUT.ROCKS[1], TUT.ROCKS[2], 2]; // (bonk2: both rocks)
+        if (f.bonks >= this.bonks0 + need && f.m > a - 6 && f.m < b + ROCK_LATE) this._next(f);
         else if (f.m > b + ROCK_LATE) {
           this.note = 'missed';
           this.bonks0 = f.bonks;
           this.wants.push({ reset: this.from });
-        } else if (f.bonks > this.bonks0) this.bonks0 = f.bonks; // (a bonk somewhere else does not count)
+        } else if (f.bonks > this.bonks0 && !(f.m > a - 6 && f.m < b + ROCK_LATE)) this.bonks0 = f.bonks; // (a bonk somewhere else does not count)
         break;
       }
       case 'look':
@@ -244,28 +244,29 @@ export class Tutorial {
 
   /**
    * The strip's words: { step: 'Step 4 of 6 · Jump and bonk', who, line (what the friend says), text (what to do) }.
-   * `names` is controlNames(); `friends` the two friends' names as shown; `f` the frame's ride (m, for beat 2's distance).
+   * `names` is controlNames(); `friends` the two friends' names as shown; `f` the frame's ride (m, for beat 2's distance; metric: speeds in km/h).
    */
   prompt(names, friends = ['Michelle', 'Pixie'], f = {}) {
     const [a, b] = friends;
     const left = Math.max(0, Math.ceil(TUT.MARK - (f.m ?? 0)));
+    const spd = (mph) => (f.metric ? `${Math.round(mph * 1.609344)} km/h` : `${mph} mph`); // (a bonk needs speed: under about 7 mph it is only a knock)
     const say = {
       on: [a, 'Hold my hand, I’ve got you. Nobody falls on day one. Well… almost nobody.', `Push ${names.go} to step on and roll.`],
       go: [b, 'Lean forward to go, lean back to slow. Look where you want to go, not at the lake.', `${names.go} to go, ${names.steer} to steer: try both ways. ${left > 0 ? `${left} m to go.` : 'Now steer both ways.'}${this.left >= STEER_SEEN ? ' Left ✓' : ''}${this.right >= STEER_SEEN ? ' Right ✓' : ''}`],
       brake: [a, 'Brakes? There are no brakes. You lean back.', `${names.brake} to slow down, and come to a stop.`],
       quick: [b, 'Now the cool way to stop.', `Get rolling, then press ${names.stop}: the quick stop. Tail down, foot off.`],
       back: [a, 'Smooth. Back on.', `Push ${names.go} to step back on and ride on.`],
-      bonk1: [b, 'See that rock? Don’t go round it. Go over it.', `Hold ${names.jump} to crouch, and let go just as the wheel meets the rock: a bonk.`],
-      bonk2: [a, 'Show-off. Two more, back to back.', `Bonk the next two rocks: hold ${names.jump}, let go at the rock.`],
+      bonk1: [b, 'See that rock? Don’t go round it. Go over it.', `At about ${spd(10)}, hold ${names.jump} to crouch and let go just as the wheel meets the rock: a bonk.`],
+      bonk2: [a, 'Show-off. Two more, back to back.', `Bonk the next two rocks: about ${spd(10)}, hold ${names.jump}, let go at the rock.`],
       look: [b, 'There’s always somebody behind you on a trail.', `Hold ${names.look} to look behind you.`],
       taunt: [a, 'Go on, say something. We can take it.', `Press ${names.taunt} to taunt us: we race you.`],
       friendly: [b, 'Oh, it’s ON now!', `Press ${names.taunt} again to call it off and ride friendly.`],
-      push: [a, 'Last one. The board has a speed limit, and it tells you.', `Lean all the way forward (${names.go}) and go as fast as you can. Feel for the buzz.`],
+      push: [a, 'Last one. The board has a speed limit, and it tells you.', `Lean all the way forward with ${names.go} and go as fast as you can. Feel for the buzz.`],
       bail: [b, 'For science!', 'Keep it pinned, all the way, until you bail.'],
       debrief: [a, 'And that is why we wear helmets.', ''],
       finish: [b, 'You’re a natural. Mostly.', ''],
     }[this.beat];
-    const pre = { missed: 'Missed it. Again! ', room: 'Out of shore. Again, and keep it pinned! ', again: '' }[this.note] || '';
+    const pre = { missed: 'Missed it. A bit faster, and let go right at the rock! ', room: 'Out of shore. Again, and keep it pinned! ', again: '' }[this.note] || '';
     const text = say[2].charAt(0).toUpperCase() + say[2].slice(1);
     return { step: `Step ${this.group} of 6 · ${GROUP_TITLES[this.group]}`, who: say[0], line: say[1], text: pre + text };
   }

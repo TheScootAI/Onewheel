@@ -5,6 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Tutorial, TUT, BEATS, LOOK_HOLD, STEER_SEEN, controlNames, tutorialCard, tutorialFriends, tutorialSection, tutorialS } from '../src/tutorial.js';
 import { controlsHelp } from '../src/padnav.js';
+import { hitObstacle } from './helpers.mjs';
 import { sectionRidable } from '../src/world/sectioncheck.js';
 import { setSection, trailObstacles, baseTrailObstacles, trailLength, trailHeight, trailBends, trailSigns, trailDrops, baseTrailBerms } from '../src/world/land.js';
 
@@ -50,6 +51,8 @@ test('every beat waits for its own condition, in order', () => {
   hold(t, F({ off: false, v: 4, m: TUT.ROCKS[0] + 1, bonks: 1 }), 0.05);
   assert.equal(t.beat, 'bonk2');
   hold(t, F({ off: false, v: 4, m: TUT.ROCKS[1] + 1, bonks: 2 }), 0.05);
+  assert.equal(t.beat, 'bonk2', 'one of the pair is not both');
+  hold(t, F({ off: false, v: 4, m: TUT.ROCKS[2] + 1, bonks: 3 }), 0.05);
   assert.equal(t.beat, 'look');
   // beat 5
   hold(t, F({ m: 110, look: true }), LOOK_HOLD - 0.2);
@@ -232,6 +235,24 @@ test('the place: level shore, nothing of the world\'s own on it; the section lay
   } finally {
     setSection(null);
   }
+});
+
+test('the rocks bonk at the speed the strip asks for (about 10 mph), and not at a crawl', () => {
+  // A bonk counts as the HUD's "Bonk" toast counts it (main.js: onPop bonk > 0.3), and its quality grows with speed.
+  try {
+    setSection(tutorialSection());
+    const rocks = trailObstacles(tutorialS(TUT.ROCKS[0] - 5), tutorialS(TUT.ROCKS[1] + 1));
+    for (const rock of rocks) {
+      assert.ok(hitObstacle(rock, 4.5, 0).bonk > 0.3, `rock at ${rock.s.toFixed(0)}: a bonk at 10 mph`);
+      assert.ok(hitObstacle(rock, 2.5, 0).bonk < 0.3, 'at 5.6 mph only a knock');
+    }
+  } finally {
+    setSection(null);
+  }
+  const t = new Tutorial();
+  t.beat = 'bonk1';
+  assert.match(t.prompt(controlNames('keys')).text, /about 10 mph/);
+  assert.match(t.prompt(controlNames('keys'), undefined, { metric: true }).text, /about 16 km\/h/);
 });
 
 test('tutorial.js stays headless: no three.js, no DOM', async () => {

@@ -1305,7 +1305,7 @@ async function boot() {
   const tutEl = { step: document.getElementById('tutStep'), line: document.getElementById('tutLine'), text: document.getElementById('tutText') };
   function tutPrompt() {
     const device = input.pad ? 'pad' : coarse.matches ? 'touch' : 'keys';
-    const p = tut.prompt(controlNames(device, input.padFamily), tutFriends(), { m: tutM() });
+    const p = tut.prompt(controlNames(device, input.padFamily), tutFriends(), { m: tutM(), metric: hud.metric });
     const key = p.step + p.who + p.line + p.text;
     if (key === tutShown) return;
     tutShown = key;
