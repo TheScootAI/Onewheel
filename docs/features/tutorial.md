@@ -14,7 +14,8 @@ screen and two cards. No voice lines were recorded for it (see "Not done").
 - `?tutorial=1` by hand. It is ignored with `?course=sidewinder` or `?section=`.
 - Nobody is ever sent there. A new player opens on the title screen as before.
 
-Leaving, by the strip's **Exit**, the pause card's **Exit tutorial**, or the finish card's **Ride the trail** /
+The strip's **Exit** opens the pause card (Resume, Skip this step, Exit tutorial): a thumb resting on it on a
+phone must not end the lesson. Leaving, by the pause card's **Exit tutorial** or the finish card's **Ride the trail** /
 **Back to the menu**, reloads without `?tutorial` (`leaveTutorial` in `main.js`):
 
 - **Ride the trail** sets `tf-autoride` in sessionStorage. It is read once at boot, and that boot starts a ride
@@ -27,6 +28,12 @@ The first great lake's shore, from z 3525 (`TUT.T0`). It is 331 m of trail and d
 with the lake on one side. On it there is no bend, sign, drop, rock, root or berm, and the tightest radius
 is 84 m. The cabin is at least 9.9 m off the tread, and the dock comes to about 2 m of it around m 180.
 `tests/tutorial.test.mjs` pins all of that.
+
+**It is not an empty field.** The base forest is left as it is, so the first 50 m or so (tree density 1.0
+beside the start) run between trees with branches over the tread, and the tread sits on the basin's raised
+rim. The shore opens out from about m 50 on: water on one side, meadow and scattered trees on the other.
+Clearing trees for the tutorial would mean changing the forest (a base-world change), so that is left for
+the owner to decide.
 
 **The base world is not changed.** The three rocks are an editor section (`tutorialSection()`, `land.js`
 `setSection`, the same overlay the trail editor's rides use). `main.js` lays it at boot for `?tutorial=1` only.
@@ -156,6 +163,11 @@ bonks, looking back, the friends' mode, and `sim.haptic`. It answers with resets
     nosedive at about m 232 (30 mph), the reset to `PUSH_FROM`, the debrief card, the finish card;
   - Do it again, Ride the trail (a ride starts without the tutorial), Back to the menu, and the menu's
     Learn to ride row (into `?tutorial=1`).
+  - the strip's Exit by a real tap (opens the pause card), then Exit tutorial (back to the title screen);
+  - a controller's ring (driven by the arrow keys, the same path) reaches every button of the pause and
+    finish cards at all three sizes; on each card `#tmList` does not scroll and the page does not scroll;
+  - the Ride step with six tiles fits 844 x 390, 390 x 664 and 874 x 292, paused, with the longest Settings
+    label and with the iPhone add-to-home-screen line, and the ring reaches every button.
 - Not verified: frame rate, sound, real touch and gamepad input, and how it feels to a new rider.
 
 ## Not done

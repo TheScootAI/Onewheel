@@ -1321,7 +1321,7 @@ async function boot() {
   });
   document.getElementById('tutExit').addEventListener('click', (e) => {
     e.currentTarget.blur();
-    leaveTutorial(false);
+    if (state === 'riding') openCard('pause'); // (a thumb can land on it: Exit asks first, on the pause card: Resume, Skip this step, Exit tutorial)
   });
   // the title screen's Learn to ride row: the page again with ?tutorial=1 (the lesson's rocks are laid at boot), riding at once
   document.getElementById('learnBtn').addEventListener('click', (e) => {
@@ -1827,7 +1827,7 @@ async function boot() {
   function navMove(s, dir) {
     const root = navRoot(s);
     if (!root) return;
-    if (s === 'times' && (dir === 'up' || dir === 'down')) return timesPanel.scroll(dir === 'up' ? -1 : 1); // (the list scrolls; Back is the only button)
+    if (s === 'times' && !cardOpen && (dir === 'up' || dir === 'down')) return timesPanel.scroll(dir === 'up' ? -1 : 1); // (the list scrolls; Back is the only button. A tutorial card's buttons stack on a phone held upright: there every direction moves the ring)
     const was = padui.ring;
     padui.showRing(true);
     if (padui.move(root, dir, navPreferred(s)) || !was) rumble.play('focus');
