@@ -116,3 +116,7 @@ Three things stood in the way, none checkable here; keep all three (`audio.js` h
   owner then said "the voices need to be louder": `VOICE_RMS` 0.11 / `VOICE_PEAK` 0.41, and the riding bed
   ducks to `DUCK` 0.4 under a spoken line. Later: "sound is not working from the start, i have to go in and adjust the sound to get it to work" (a controller ride start is no gesture: `sound.start()` on the first tap anywhere). Then "the sound is gone until i touch the screen again": pause only mutes. **There is no sound on / off
   control** (removed at the owner's request, 2026-11-29: no Sound button or M key, an old `tf-mute` ignored).
+
+## Origin (moved from CLAUDE.md)
+
+- Sound on the phone speaker: three things stood in the way, none checkable in the dev environment.

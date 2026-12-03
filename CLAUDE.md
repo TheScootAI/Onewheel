@@ -35,7 +35,7 @@ Read this file, then ONLY the docs for the job in hand (`docs/features/`):
 | vistas, long views, how far the trail is seen | `vista.md` |
 | boulder gardens, trail splits, fords (`slowplan.js`) | `slowareas.md` |
 | friends (`buddy.js`) / pile-ups / voices and chatter | `friends.md` / `pileups.md` / `voices.md` (then `docs/voices.md`, `voices` skill) |
-| day and sunset / the Workshop, board colours | `time-of-day.md` / `workshop.md` |
+| day and sunset / the Workshop, board colours / the sunset headlight | `time-of-day.md` / `workshop.md` / `headlight.md` |
 | art styles, the launch page (`styles.js`) | `art-styles-plan.md` |
 | the title screen's steps (`menuflow.js`) / rider switching / Start at (`checkpoints.js`) | `menu.md` / `rider-loading.md` / `checkpoints.md` |
 | segment timing, the Times screen | `segments.md` |
@@ -52,79 +52,69 @@ Elsewhere in `docs/`: `rules.md`, `gotchas.md` (long rules), `measurements.md` (
 
 ## Quick facts
 
-- Run: `npm run dev` (:5173; `bash tools/wt-setup.sh` in a worktree) · ship: `publish` skill, `node tools/ship.mjs` · the rules that bite most: `docs/rules.md` (top).
+- Run: `npm run dev` (:5173; `tools/wt-setup.sh` in a worktree) · ship: `publish` skill · biting rules: `docs/rules.md` (top).
 - Where: `tools/where.mjs <kind>` (trail features), `src/world/land.js` (the world), `src/rider/physics.js` (the board; sign conventions in its header), `src/main.js` (loop, `window.__tf`).
 - Screenshots only with `?frames=3`, `tools/shot.cjs` / `shotset.cjs`; no GPU here: frame rate, sound, touch, gamepad are unverifiable (say so).
 
 ## Working with subagents
 
-The owner's rule for every session and every repo: use subagents as much as possible; act as the orchestrator, split the work, run independent jobs in parallel, and pick each subagent's model by the job (the Agent tool's `model` option): `fable` architecture, design, creative work, hard debugging, judgment reviews; `opus` substantial implementation of an agreed design, multi-file refactors, careful review; `sonnet` simple adjustments, tuning numbers, small fixes, tests, docs, routine publishing; `haiku` purely mechanical lookups.
+The owner's rule for every session and repo: use subagents as much as possible; orchestrate, split, run independent jobs in parallel, pick each one's model by the job (Agent tool `model`): `fable` architecture, design, creative work, hard debugging, judgment reviews; `opus` substantial implementation, multi-file refactors, careful review; `sonnet` simple adjustments, tuning, small fixes, tests, docs, publishing; `haiku` mechanical lookups. Cheap models for simple work.
 
-Brief each subagent fully: it knows nothing else. Decisions and the final report stay in the orchestrating session, which says which jobs went to which model. The owner wants cheaper models for simple work.
+Brief each fully (it knows nothing else). Decisions and the final report stay in the orchestrating session, which names each job's model.
 
 ## Commands
 
-`node tools/testsum.mjs [pattern]` prints failing files, test names and the first error line (full log saved): use it, not raw `npm test` output (about 5 minutes). Dev, build and every other tool: `docs/measurements.md`.
+`node tools/testsum.mjs [pattern]` prints failing files, test names and the first error line (full log saved): use it, not raw `npm test` (about 5 minutes). Other tools: `docs/measurements.md`.
 
-Skills: `.claude/skills/` (Layout). Hooks in `.claude/settings.json`: `session-start.sh` installs npm packages in cloud sessions; `check-edit.sh` syntax-checks edited JS and runs `npm test` after edits to tested code. A hook failure message is real: fix it, don't work around it.
+Skills: `.claude/skills/`. Hooks (`.claude/settings.json`): `session-start.sh` installs packages in cloud sessions; `check-edit.sh` syntax-checks edited JS and runs `npm test` after edits to tested code. A hook failure is real.
 
 ## How the owner works
 
-- **Give a try-it link after every user-visible change** with a short list of what changed (`publish` skill). Don't batch changes into one link.
-- **Push every change to `main` as well as the working branch**, so Pages matches the artifact. Fast-forward only.
+- **Give a try-it link after every user-visible change** with a short list of what changed (`publish` skill); don't batch.
+- **Push every change to `main` as well as the working branch**, so Pages matches the artifact; fast-forward only.
 - The owner plays the build and reports by feel ("controls are opposite", "the fall is
-  lame"): bug reports about behaviour; reproduce with a test or screenshot, then fix.
+  lame"): reproduce a bug report with a test or screenshot, then fix.
 - Decisions already made, don't revisit without being asked:
   - Camera is third person only.
   - Board is tuned to a Onewheel **GT-S**, with the owner's own speed numbers (2026-11-29: "Pushback
     beep at 22, haptic starts at 25, nosedive at 30, unless going down hill where it could get to
     32. Uphill maybe 28"): `V_PUSHBACK`, `V_BUZZ`, `noseSpeed(grade)` in `physics.js` (riding switch the same).
     Friends' `V_MAX` stays 12.2 m/s (27 mph): a player holding more than that leaves them.
-    Timings: `docs/features/speed.md`.
+    Timings: `speed.md`.
   - Default rider is **Rootbeer**, HowLau second (the owner: "Make rootbeer the first and default character.  Make howlau the second"; `DEFAULT_RIDER`). Shoe soles on the mannequin are dark, not white.
-  - The rider **Rootbeer** is the owner (their name for it; it was first labelled
-    "You"), dressed from their photo ("Use this photo as reference and try the new technique",
+  - The rider **Rootbeer** is the owner (it was first labelled "You"), dressed from their photo ("Use this photo as reference and try the new technique",
     "Replace the old Rootbeer with this look"): `docs/features/rootbeer.md`. Change the look in
-    `tools/rider_rootbeer.mjs`, not in the `.glb`. Race plate "51" on his **left** thigh.
-  - **Bolt, Ranger and Pixie** (the owner: "Add three more characters", 2026-11-29) each by its own `tools/rider_<name>.mjs` (`rider_kit.mjs`). Pixie has her own hair ("Pixie is just a clone of
+    `tools/rider_rootbeer.mjs`, not in the `.glb`. Race plate "51", left thigh.
+  - **Bolt, Ranger and Pixie** (the owner: "Add three more characters", 2026-11-29) each by its own `tools/rider_<name>.mjs`. Pixie has her own hair ("Pixie is just a clone of
     Michelle. She needs a different hair style": a spiky violet pixie cut). No voices until
     `voices.json` has an entry: a character without one is silent. Recipes: `docs/features/characters.md`.
-  - **HowLau** (display name exactly "HowLau"; id and file `howlau`) is a friend of the owner's,
-    dressed from a photo the owner sent ("Make a character called HowLau for him") (`tools/rider_howlau.mjs`;
-    race plate "59" on the **left** thigh).  Recipe: `docs/features/characters.md`.
+  - **HowLau** (display name exactly "HowLau"; id and file `howlau`) is a friend of the owner's, from a photo ("Make a character called HowLau for him") (`tools/rider_howlau.mjs`;
+    plate "59", left thigh).  Recipe: `docs/features/characters.md`.
   - **Redwood (Easy) steers from anywhere on the touch screen** (the owner: "When in redwood mode there should only be the right stick for turning no matter where i touch. On the phone i tend to grab in the middle and sometimes it is the left stick and i can't turn"): superseded: touch splits as in Skyline (`steerOnly` unused).
   - Sticks (gamepad AND the two on-screen touch sticks, one mapping in
     `Input._sticks()`): left stick up/down = speed, right stick left/right = steer,
     and **nothing else**. Sticks moving the camera was tried and rejected ("nuts").
     Pinned by `tests/input.test.mjs`. Jump is Space, gamepad A (Cross) or the right trigger R2 ("make right trigger be jump"; "R2 should be jump. R1 should be lookback. I am using a PS5 comtroller"), never RB, and an on-screen
-    button on touch screens (right edge, centred a little below mid-screen: the owner
-    asked for it there). Stick steering is curved (`STEER_EXPO`) because the linear
+    button on touch screens (right edge, a little below mid-screen: the owner asked for it there). Stick steering is curved (`STEER_EXPO`) because the linear
     stick was "a tad too sensitive".
-  - **Rail guards are coloured per character** (the owner: "have the different riders have different coloured rail guards"): `GUARD_COLORS`, `setGuardColor` (`boardstyle.js`).
+  - **Rail guards are coloured per character** (the owner: "have the different riders have different coloured rail guards"): `GUARD_COLORS` (`boardstyle.js`).
   - **The Workshop** (the owner: "Add a workshop from main menu where you can customize your board
     by picking the color of your railguards and bumpers for now. It should be it's own screen with
     the board up on a workbench in the resting position"). `src/workshop.js` (state `'workshop'`), `src/boardstyle.js` (`tf-board`).
     Details: `docs/features/workshop.md`.
   - Wipe-outs use the full-body ragdoll, never a canned animation.
-  - **Other people on the trail** (hikers, mountain bikers, kids on bikes, other onewheelers both
-    ways; rangers and a "Karen" hiker who tell you off): sparse, random, never solid, never in the
-    way ("Trail traffic"). Their lines are one table (`SHOUTS` in `passersby.js`), the recordings made from that text. Onewheelers hold 32 mph ("The NPCs that pass by on the onewheel need to maintain like 32mph even around corners so they take off. I was able to keep up and even get ahead of him and since he looks bad, it is not great.": `ONEWHEEL_SPEED`).
+  - **Other people on the trail** ("Trail traffic": sparse, random, never solid, never in the way; lines are one table, `SHOUTS` in `passersby.js`). Onewheelers hold 32 mph ("The NPCs that pass by on the onewheel need to maintain like 32mph even around corners so they take off. I was able to keep up and even get ahead of him and since he looks bad, it is not great.": `ONEWHEEL_SPEED`).
   - **The camera stays calm in a wipe-out** ("when I fall the camera does a lot of jiggling.
     It should not"): `FALL_FOLLOW` in `camera.js`.
   - **Speed, battery and distance are in the top left corner** (the left thumb covers the
-    bottom left); the frame-rate readout is top right.
-    Under them, `#top`: "TOP 26.0 mph · BEST 27.4" (the owner: "we should record your
-    top speed in the upper left"): this ride's top and the best ever (`tf-top-speed`); a new best is toasted ("New top speed 26.0 mph"). Toast rules
-    and layout checks: `docs/features/speed.md`.
+    bottom left). Under them, `#top` "TOP 26.0 mph · BEST 27.4" (the owner: "we should record your
+    top speed in the upper left"): this ride's and the best ever (`tf-top-speed`); a new best toasts "New top speed 26.0 mph". `docs/features/speed.md`.
   - **Friends, not a race.** Up to two riders come along ("we are friends on an adventure
-    ride together"): they lead a little ahead but let you pass ("if I send it and get in front for a bit that is fine"), follow a few metres behind for ten seconds, then drift back in front; they wait when you stop, come back when you fall, fall off now and then, and if you do not wait they catch up and take the front again ("the closest to a race we get"). No timer, positions or score; the taunt (L1 / G) is opt-in ("Taunt"). Picked on the Friends step (Solo = none); "friends should default to Howlau and Gent".
-- The owner plays on a phone held sideways (about 844 x 390 CSS px). The game now defaults to **High** everywhere, a phone included
-  ("default to high quality not low", 2026-11-29): `pickQuality`, key `tf-quality-v2`; `adapt.js` sheds load. Ultra Lite was tried and removed ("ultra lite is still unplayable.  So no need for it."). The
-  whole title screen must fit that height (`@media (max-height: 480px)` in `index.html`),
-  and the pause menu's FPS button is how they can report real frame rates (off at first): ask for the readout
-  (`60 fps  low  844x390  1.06M tris  155 calls`) when performance comes up.
-- **Sound has to be heard on the phone's own speaker** ("I am not hearing sound"). Three things
-  stood in the way, none checkable here; keep all three (a tap, the silent switch, `LEVEL`: `docs/features/sound.md`). The
+    ride together"): they let you pass ("if I send it and get in front for a bit that is fine"), catch up and take the front again ("the closest to a race we get"). No timer, positions or score; the taunt is opt-in ("Taunt"). Picked on the Friends step (Solo = none); "friends should default to Howlau and Gent". Behaviour: `docs/features/friends.md`.
+- The owner plays on a phone held sideways (about 844 x 390 CSS px). Default is **High** everywhere, a phone included
+  ("default to high quality not low", 2026-11-29): `pickQuality`, key `tf-quality-v2`; `adapt.js` sheds load. Ultra Lite was removed ("ultra lite is still unplayable.  So no need for it."). The
+  whole title screen must fit that height (`@media (max-height: 480px)` in `index.html`); for performance ask for the pause menu's FPS readout.
+- **Sound has to be heard on the phone's own speaker** ("I am not hearing sound"). Keep all three fixes (a tap, the silent switch, `LEVEL`: `sound.md`). The
   owner then said "the voices need to be louder": `VOICE_RMS` 0.11 / `VOICE_PEAK` 0.41, and the riding bed
   ducks to `DUCK` 0.4 under a spoken line. Later: "sound is not working from the start, i have to go in and adjust the sound to get it to work" (`sound.start()` on the first tap anywhere). Then "the sound is gone until i touch the screen again": pause only mutes. **There is no sound on / off
   control** (removed at the owner's request, 2026-11-29: no Sound button or M key, an old `tf-mute` ignored).
@@ -143,9 +133,8 @@ Skills: `.claude/skills/` (Layout). Hooks in `.claude/settings.json`: `session-s
 - **Control modes** (the owner: "add a simple control mode. You just go 13 mph and all you do is turn and jump. It is called Redwood (Easy) Mode. Current controls are Skyline (Advanced) mode"); kept in `tf-controls`; a new game defaults to Redwood (the owner: "Default a new game to Redwood controls"), a saved pick wins. The **speed picker** (the owner: "For redwood mode have a speed selection on the left. 10.15.20 mph speeds to select"; "10 mph in bottom and 20 on top and stop button at bottom") is superseded: "Let's change redwood mode to not have the speed selections on the left.  It controls the same as Skyline, except the max speed is 25 so there is no worry of nosedive." Redwood is Skyline's sticks capped at `REDWOOD_MAX` 25 mph (`physics.js` `vCap`, `controls.js` `applyControls`). Rocks never wobble a Redwood ride ("No rock wobble on redwood.": `wobbleFalls` off); roots are the logs, no more. `tests/redwood.test.mjs`; `docs/features/controls.md`.
 - **Pause / back to the menu** (the owner: "how can I get back to home screen/settings?": a phone had no way). P, Esc, gamepad Start, touch `#pauseBtn`.
 - **Goofy riders** (the owner: "have Trooper and Ranger ride goofy"): right foot forward. `GOOFY` in `rider/rider.js` (add an id to make a rider goofy). Details: `docs/features/goofy.md`.
-- **The trail has to read at a glance**: check the phone-preset screenshot before changing ground colours. Installable web app; the title screen fits 292 px of height (`menu.md`).
-- "Much better graphics" is a standing goal. Real scanned assets beat procedural
-  stand-ins; see `add-scanned-asset`. Characters first: "If there is one thing to up the budget on slightly i would say it is the character models if need be".
+- **The trail has to read at a glance**: check the phone-preset screenshot before changing ground colours. Installable web app; the title screen fits 292 px (`menu.md`).
+- "Much better graphics" is a standing goal. Scanned assets beat procedural ones (`add-scanned-asset`). Characters first: "If there is one thing to up the budget on slightly i would say it is the character models if need be".
 
 ## Verifying changes
 
@@ -156,14 +145,14 @@ Read `docs/rules.md` ("Verifying changes") before claiming something works (`pla
 ```
 src/
   main.js  boot, game state, tick() / present(), debug hooks
-  offline.js  registers the service worker
+  offline.js  the service worker's registration
   quality.js  detail presets
   input.js  keys, mouse, touch sticks, gamepad: one stick mapping
   controls.js  Redwood (Easy): the 25 mph cap set up; a steady-speed lean
   padnav.js  menus by controller: pad, direction, spatial focus, actions
   padui.js  the menus' focus ring and button hints
-  rumble.js  haptics: effects and mixer for rumble and vibration
-  ambulance.js  the ambulance: state machine, route, medics
+  rumble.js  haptics: effects, mixer
+  ambulance.js  the ambulance: state, route, medics
   pileup.js  pile-ups: riding into anyone who is down
   health.js  health per ride: damage, healing, knockout
   rideover.js  the Ride over screen
@@ -171,59 +160,59 @@ src/
   checkpoints.js  Start at: each kind's n-th checkpoint
   segments.js  segment timing: stretches, timer, bests
   times.js  the Times screen: best and last per segment
-  riderload.js  rider switching: prefetch order, last pick wins
+  riderload.js  rider switching: prefetch, last pick wins
   camera.js  chase camera, calm in a wipe-out
   hud.js  speed, battery, distance, TOP / BEST, toasts, subtitles
   audio.js  all sound, synthesised; voice sprites
   post.js  light shafts, bloom, grade
   chatter.js  who says what, when
   course.js  which ride: always the endless trail
-  sectionload.js  ?section=: an editor section found and laid
+  sectionload.js  ?section=: an editor section laid
   timeofday.js  day or sunset: light presets, the pick
   boardstyle.js  the Workshop's colour choices
   styles.js  art styles: the registry, the pick
-  workshop.js  the Workshop screen: its own scene and the colour panel
-  downloads.js  watches three's loading manager: file counter, failed URLs
-  adapt.js  load shedding when the GPU cannot hold the preset
+  workshop.js  the Workshop screen: scene, colour panel
+  downloads.js  loading manager: file counter, failed URLs
+  adapt.js  load shedding when the GPU lags
   speedblur.js  speed edge blur strength
   util.js  math, seeded noise, CellCache, deepestOverlap
   world/
-    land.js  THE world: trail, ground, places, every feature (pure)
+    land.js  THE world: trail, ground, places, features (pure)
     sidewinder.js  the Sierra Sidewinder's profile
     sections.js  editor sections: format, sculpt math
     sectioncheck.js  sectionRidable(doc), with reasons
     env.js  sun, sky, fog, shadow rig, shader patches, shared GLSL
     terrain.js  quadtree ground tiles, scanned ground material
     trees.js  tree prototypes
-    forest.js  tree placement and thinning, 3 LODs, impostors, trunk collision
+    forest.js  trees: placement, thinning, 3 LODs, trunk collision
     groundcover.js  scanned props, grass and flower cards
     meadowcards.js  Valley meadow cards: tiles, picks
-    water.js  water surfaces laid over what land.js carves, per 32 m cell
+    water.js  water surfaces per 32 m cell
     structures.js  bridges, log cabins, a mountain's lookout
-    lakeplan.js  a great lake's things, where each moving one is at time t
+    lakeplan.js  a great lake's things at time t
     greatlake.js  draws a great lake
-    ruts.js  ruts: a fine strip over the tread from surfaceHeight
+    ruts.js  ruts: a strip over the tread
     signs.js  trail signs (canvas atlas)
     brushplan.js  brush runs: where, how deep
     bermjumps.js  berm jumps: where, what shape
     burnplan.js  burnt forest: where, how burnt
     vistaplan.js  vistas, long views: where, how open, haze
-    slowplan.js  boulder gardens, trail splits, fords: where, shape, lanes
-    skillplan.js  skills features and a split's beams: where, shape
+    slowplan.js  boulder gardens, splits, fords: where, shape
+    skillplan.js  skills features, a split's beams
     skills.js  draws them: timber boxes and logs, a seesaw's plank
     landmarks.js  the landmarks' models
     fauna.js  wildlife logic
     critters.js  the animals' models and poses
     wildlife.js  draws them (instanced per species)
     passersby.js  trail traffic: encounters, lanes, shouts
-    folk.js  hiker, bike, onewheeler, ranger's truck: the models
+    folk.js  hiker, bike, onewheeler, truck models
     rescue.js  draws the ambulance
     traffic.js  draws them
     blank.jpg  stand-in for unused ez-tree photos
   rider/
     physics.js  BoardSim. Sign conventions are defined at the top of this file.
     buddy.js  a friend's riding brain
-    friends.js  the two friends' boards, bodies and characters around buddy.js
+    friends.js  the two friends' boards, bodies, characters
     dims.js  board dimensions shared by physics and models
     board.js  board model + poseBoard()
     rider.js  pose solver
@@ -233,46 +222,46 @@ src/
     merge.js  collapses rigid parts into few draw calls
     dust.js  tyre dust
 tests/
-  helpers.mjs  autopilot ride and shared helpers (plain Node)
-  passersby-harness.mjs  player, two friends and the traffic, headless
+  helpers.mjs  autopilot ride, shared helpers
+  passersby-harness.mjs  player, friends, traffic, headless
   bermjump-ride.mjs  rides a jump
-  sections-world.mjs  the world outside a section's zone, hashed
+  sections-world.mjs  the world outside a section, hashed
   fixtures/  section-*.json
   pileup-crew.mjs  the player and two friends with pile-ups, headless
   adapt.test.mjs ambulance.test.mjs audio.test.mjs berms.test.mjs health.test.mjs boardstyle.test.mjs brush.test.mjs buddy.test.mjs chatter.test.mjs idle.test.mjs
   docs.test.mjs fauna.test.mjs greatlake.test.mjs input.test.mjs jump.test.mjs
   landmarks.test.mjs longsteep.test.mjs menuflow.test.mjs checkpoints.test.mjs mountain.test.mjs padnav.test.mjs passersby.test.mjs physics.test.mjs riderload.test.mjs rumble.test.mjs
   places.test.mjs segments.test.mjs ragdoll.test.mjs redwood.test.mjs ruts.test.mjs sidewinder-course.test.mjs sidewinder.test.mjs grandhill.test.mjs meadowcards.test.mjs
-  signs.test.mjs skills.test.mjs slowareas.test.mjs longbridge.test.mjs speedblur.test.mjs steepdrop.test.mjs timeofday.test.mjs tools.test.mjs world.test.mjs
+  signs.test.mjs skills.test.mjs slowareas.test.mjs longbridge.test.mjs speedblur.test.mjs steepdrop.test.mjs timeofday.test.mjs headlight.test.mjs tools.test.mjs world.test.mjs
   bermjump.test.mjs burn.test.mjs vista.test.mjs crowd.test.mjs pileup.test.mjs bart.test.mjs sections.test.mjs
   lookback.test.mjs bodycollide.test.mjs taunt.test.mjs flow.test.mjs
 tools/
-  testsum.mjs  the tests, a few lines out
-  where.mjs  count, spacing, first positions of a trail feature
+  testsum.mjs  the tests, short
+  where.mjs  a trail feature's count, positions
   shot.cjs shotset.cjs  headless screenshots (software GL)
-  soundlevel.cjs cullcheck.cjs gpucost.cjs cpuframe.cjs imgdiff.mjs  mix level, culling, GPU, CPU, screenshot diffs
+  soundlevel.cjs cullcheck.cjs gpucost.cjs cpuframe.cjs imgdiff.mjs  measurements
   section_check.mjs  check an editor section headless, --ride rides it
-  ship.mjs merge_branch.mjs wt-setup.sh  test and build, merge a helper's branch, ready a worktree
-  make-artifact.mjs sw-manifest.mjs make_icons.mjs  the artifact build, the service worker's file list, icons
-  pack_ground.py pack_structures.mjs build_props.mjs bake_valley_cards.mjs  asset packing
-  build_riders.mjs rider_kit.mjs  rider characters; helpers for the restyle steps
+  ship.mjs merge_branch.mjs wt-setup.sh  ship, merge a branch, ready a worktree
+  make-artifact.mjs sw-manifest.mjs make_icons.mjs  artifact build, sw file list, icons
+  pack_ground.py pack_structures.mjs build_props.mjs bake_valley_cards.mjs  asset packs
+  build_riders.mjs rider_kit.mjs  rider characters
   rider_rootbeer.mjs rider_bolt.mjs rider_ranger.mjs rider_pixie.mjs rider_howlau.mjs rootbeer_pads.py rider_howlau_blender.py
-  voices.mjs voice_add.mjs voicelib.mjs voices_align_el.mjs voices_cut_gaps.mjs  every spoken line's script and the voice tools (voices skill)
-  sidewinder_profile.mjs  what the Sidewinder GPX says
-  docs_diff.mjs  proves a reshuffle of CLAUDE.md lost nothing
-  data/  sidewinder.json, voice_takes/, rootbeer_pads.glb, howlau_parts.json
+  voices.mjs voice_add.mjs voicelib.mjs voices_align_el.mjs voices_cut_gaps.mjs  every line's script, voice tools
+  sidewinder_profile.mjs  the Sidewinder GPX
+  docs_diff.mjs  proves a CLAUDE.md reshuffle lost nothing
+  data/  sidewinder.json voice_takes/ rootbeer_pads.glb howlau_parts.json
 editor/
-  README.md  the trail editor (/editor/): imports src/, never the other way
+  README.md  the trail editor (/editor/)
 .claude/
-  settings.json  the two hooks
+  settings.json  hooks
   hooks/  session-start.sh, check-edit.sh
   skills/  add-scanned-asset brief-helper merge-branch playtest publish tune-ride voices
 docs/
-  lessons.md voices.md measurements.md threejs.md rules.md gotchas.md  history, voice batches, costs, three.js notes, long rules and gotchas
-  features/  one full write-up per feature; CLAUDE.md keeps the rules
+  lessons.md voices.md measurements.md threejs.md rules.md gotchas.md  history, recordings, costs, three.js, rules
+  features/  one write-up per feature
 public/
   sw.js  the service worker
-  manifest.webmanifest  installable web app
+  manifest.webmanifest  web app manifest
   assets/  ground/ props/ rider/ structures/ styles/ voices/ grass_card.webp (generated)
 ```
 
@@ -280,23 +269,21 @@ public/
 
 **Headless-testable core.** `util.js`, `controls.js`, `adapt.js`, `ambulance.js`, `health.js`, `world/land.js`, `world/fauna.js`, `world/passersby.js`, `rider/physics.js`, `rider/buddy.js`, `rider/idle.js`,
 `rider/dims.js`, `rider/ragdoll.js`, `world/lakeplan.js`, `world/sidewinder.js`, `world/skillplan.js`, `world/brushplan.js`, `world/slowplan.js`, `course.js`, `timeofday.js`, `boardstyle.js`, `styles.js`, `menuflow.js`, `riderload.js`, `padnav.js`, `rumble.js`, `segments.js`, `pileup.js` and `chatter.js` must not import three.js or touch the DOM. The
-tests and the autopilot depend on that. So must `bermjumps.js`, `burnplan.js`, `meadowcards.js` and `vistaplan.js`. And `sections.js`, `sectioncheck.js`, `sectionload.js`.
+tests and the autopilot depend on it. So must `bermjumps.js`, `burnplan.js`, `meadowcards.js` and `vistaplan.js`. And `sections.js`, `sectioncheck.js`, `sectionload.js`.
 
-**One world function.** Physics, meshing and placement all sample `land.js`. Never give
-a mesh its own idea of the ground. The world is endless: no global arrays of objects,
-everything is generated per cell from a seeded RNG and cached in a `CellCache`.
+**One world function.** Physics, meshing and placement all sample `land.js`; a mesh never has its own ground. The world is endless: no global arrays of objects, everything is generated per cell from a seeded RNG and cached in a `CellCache`.
 
 **Places** (`land.js`: `placeAt`, `trailPlaces`, `PLACE_PERIOD`) are somewhere to arrive at
 every 520 m of trail, in a fixed rotation: meadow, mountain, stream, lake, cabin, river
 (`PLACE_ORDER`); every second meadow is a great lake, every fourth mountain with the stream after
-it a Sidewinder. A place is a small record of numbers that everything reads (`groundHeight`,
-`treeDensity`, `waterAt`; riding in deeper than `WADE_DEPTH` is a wipe-out, cause `water`). Rules (long versions: `docs/rules.md`):
+it a Sidewinder. A place is a small record of numbers everything reads (`groundHeight`,
+`treeDensity`, `waterAt`; deeper than `WADE_DEPTH` is a wipe-out, cause `water`). Rules (`docs/rules.md`):
 - Shape wide things on `offTrail(x, z)`, never `nearestTrail`; a place's influence ends inside its slot and fades out (`docs/rules.md`).
-- Water sits in a basin (bed cut *or filled* to one profile, a rim built up round it). Running water crosses on a bridge (`trailBridges`); physics uses `surfaceHeight` (ground or deck), meshes `groundHeight`.
-- **The riding surface must never step along the trail**: a step up reads as the ground rising at 100 m/s (a bridge 5 cm proud threw riders). Decks ease into the ground at both ends; `_advance` treats any real step as a wall (over `STEP_MAX`) or a kerb.
+- Water sits in a basin (bed cut *or filled* to one profile, a rim round it). Running water crosses on a bridge (`trailBridges`); physics uses `surfaceHeight` (ground or deck), meshes `groundHeight`.
+- **The riding surface must never step along the trail**: a step up reads as the ground rising at 100 m/s. Decks ease into the ground at both ends; `_advance` treats any real step as a wall (over `STEP_MAX`) or a kerb.
 - Places need no downloads (`docs/rules.md`).
 
-**Things on the tread have two halves that must agree.** Rocks and root mats are not in `groundHeight()` (the mesh is too coarse): `land.js` owns the list (`trailObstacles`, `obstacleAt`), physics adds `obstacleAt()` on the ground, `groundcover.js` draws each. Drops are in the trail profile (`rawProfile`, `trailDrops`). Change a shape in `land.js` only.
+**Things on the tread have two halves that must agree.** Rocks and root mats are not in `groundHeight()` (the mesh is too coarse): `land.js` owns the list (`trailObstacles`, `obstacleAt`), physics adds it on the ground, `groundcover.js` draws each. Drops are in the trail profile (`rawProfile`, `trailDrops`). Change a shape in `land.js` only.
 
 **Riding switch is just riding** (the owner: "you should be able to go just as fast backwards. That is just riding switch"). `BoardSim.step` writes its speed laws for the way of travel (`sw = travelSign`) and mirrors them: the same pushback, buzz and nosedive either way. Pinned by `tests/physics.test.mjs`.
 
@@ -306,7 +293,7 @@ release jump right as i hit the rock for maximum bonk. If i also push the stick 
 moment I get an extra bonk boost." The RELEASE is the jump (`sim.preload`); a release from 0.14 s before
 to 0.1 s after the wheel meets a rock or root is a bonk (held through: a knock, a speed wobble over 20 mph (saved by easing off or holding jump): "Spots like this over 18mph and not actually bonking these things should cause me to lose control.  Maybe not fall, but get squirrelly for sure."; "don't have me wobbling when on the trail at speed.  it is annoying.  It should only happen when I am off trail or running over rocks and logs and such"; "the wobble is to fast back and forth.  It is like a spaz" (`SW_HZ` 2.2); before it "I am also not having any issues with hitting rocks or logs when going over 20mph like we talked about"; then "and still, when I am going over 20mph and run over logs and rocks in the trail, I should loose balance and bail if I do not slow down or press jump to lower myself"; "And do roots cause wobble?  They should"); at a lip it adds the hop.  Landing crooked bails ("When i land at an angle i should bail. The faster i am going the less the angle needs to be"): air steering past the takeoff carve twists the nose; over `landAngle(speed)` is cause `sideways`. Details: `docs/features/controls.md`.
 
-**Sign conventions live in one place**, the header of `physics.js` (yaw turns *left*, `steer > 0` turns right, `travelSign` -1 riding switch). Steering shipped mirrored twice by reasoning instead of testing: change a sign only together with `tests/physics.test.mjs`.
+**Sign conventions live in one place**, the header of `physics.js` (yaw turns *left*, `steer > 0` turns right, `travelSign` -1 riding switch). Steering shipped mirrored twice by reasoning: change a sign only together with `tests/physics.test.mjs`.
 
 **Shared GLSL has one copy** (`env.js` atmosphere, `trees.js` foliage; `docs/rules.md`). Never paste a tuned copy.
 
@@ -332,12 +319,12 @@ to 0.1 s after the wheel meets a rock or root is a bonk (held through: a knock, 
 Each entry: the owner's request, code, test, the rules that must not break, and where the full write-up is. Owner quotes are binding.
 
 ### Mountains
-(the owner: "How about adding in going up a mountain, a spot to enjoy the view and then coming back down. Maybe a switchback or two along the way?") A ridge across the route climbed in switchbacks to a lookout. `land.js` `mountain(k)` / `mountainAt`, `structures.js` `buildLookout`; `tests/mountain.test.mjs`.
+(the owner: "How about adding in going up a mountain, a spot to enjoy the view and then coming back down. Maybe a switchback or two along the way?") `land.js` `mountain(k)` / `mountainAt`, `structures.js` `buildLookout`; `tests/mountain.test.mjs`.
 Must not break: anything "so many metres along the trail" uses `trailAhead(s, dist)` / `trailLength(a, b)`, never `s + dist`; the ridge is terraced so the tread lies level across at `MTN_GRADE` (worst 14.3%); no rocks, roots, kickers or drops (`ordinary(s)` 0); check every mountain, not the first.
 Details: `docs/features/mountains.md`.
 
 ### Sidewinder
-The Sierra Sidewinder downhill (the owner: recreate "the best onewheel trail" from its GPX; then "Build it as a separate ride from the menu as well as a spot you come to?"): a two-slot zone of bermed switchbacks that only goes down. `world/sidewinder.js`, `land.js`, `course.js`; `tests/sidewinder.test.mjs`, `tests/sidewinder-course.test.mjs`.
+The Sierra Sidewinder downhill (the owner: recreate "the best onewheel trail" from its GPX; then "Build it as a separate ride from the menu as well as a spot you come to?"): a two-slot zone of bermed switchbacks, down only. `world/sidewinder.js`, `land.js`, `course.js`; `tests/sidewinder.test.mjs`, `tests/sidewinder-course.test.mjs`.
 No menu pick now ("Remove the option for endless ride and sidewinder.  It is always endless trail"): `?course=sidewinder` is dev only.
 Must not break: it is a mountain's zigzag with other numbers (`SW_G`); the land beyond lies lower by its `fall` (`datum(z)`, z alone); `setCourse` runs before anything samples the land (a change reloads).
 Details: `docs/features/sidewinder.md`.
@@ -389,7 +376,7 @@ Details: `docs/features/grand-hills.md`.
 
 ### Trail skills features
 (the owner: "Should add the occasional mountain bike obstacle near the side of the trail. Seesaw, balance beam, etc. they are fun on onewheels too."; then "Put the mountain bike skill things right in the middle of the path actually because they are hard to see.") `world/skillplan.js`, `world/skills.js`; `tests/skills.test.mjs`.
-Must not break: each stands ON the centre line (the trail within its `wander`; no rock, ledge or kicker); its surface never steps (but a drop's end, down); friends ride round it (`buddy.js` `SKIRT`); the seesaw has no state, is 6.6 m, picked as 6 (`lengthen`; keep `SPECS.seesaw.L`); no top-level value across the `land.js` / `skillplan.js` cycle.
+Must not break: each stands ON the centre line (the trail within its `wander`; no rock, ledge or kicker); its surface never steps (but a drop's end, down); friends ride round it (`buddy.js` `SKIRT`); the seesaw has no state, is 6.6 m, picked as 6 (`lengthen`; keep `SPECS.seesaw.L`); waves: `SPECS.wave` is the picked 12.8 m, `growWave()` builds the longest `WAVE_LADDER` variant allowed (all 12.8 m with humps 4.8 m apart today); no top-level value across the `land.js` / `skillplan.js` cycle.
 Details: `docs/features/skills.md`.
 
 ### Trail traffic
@@ -406,6 +393,7 @@ Details: `docs/features/friends.md`.
 
 ### Taunt
 (the owner: "And I want a way to taunt the friends. L1 on the controller should give them a verbal taunt and then they will ride more aggressively and it will feel more like a race. Press it again to verbally move back to a friendly pattern.") L1 / LB or key G toggles the friends race / friendly (every ride starts friendly; Solo nothing); lines `PENDING_TAUNT` in `tools/voices.mjs`, silent until recorded. `buddy.js` race mode; `tests/taunt.test.mjs`.
+Then (2026-12-03): "We also need to work on the other riders when we taunt. They just seem to match my speed. We were going 20 together and then I floored it and they just stayed right in front of me at the same distance. They need some racing logic if we can.": racing friends ride flat out (no player speed in the target; `V_RACE`), pull away or come by; friendly unchanged (hashed rides in `tests/taunt.test.mjs`).
 Details: `docs/features/taunt.md`.
 
 ### Look behind
@@ -482,8 +470,13 @@ Details: `docs/features/health.md`.
 Must not break: a style is a look only; Original is the fallback and its shader text stays byte for byte; new visuals are written for Original and a style kit replaces only what it lists (a `KITS` table with a default, never a bare ternary); a new feature is checked in each ready style before it ships; the launch page paints with no dependency on `app.js`.
 Details: `docs/features/art-styles-plan.md`.
 
+### Headlight
+(the owner: "How hard would it be to have the lights in the front of the onewheel actually cast light on the sunset setting? There are some points that are a bit dark and it would look cool to have the headlight showing light. But is that costly for the GPU?"; "Yes go ahead with both") At a sunset on High and Ultra one SpotLight (no shadows) on the player's board lights the way of travel. `timeofday.js` `headlightWanted` / `headlightLevel`, `board.js` `addHeadlight`, `env.js` spot guard; `tests/headlight.test.mjs`.
+Must not break: decided at boot, never added or removed mid-ride (off = intensity 0); day and Low/Medium have no light and no patch; off on the title screen, in a wipe-out and once the adapt ladder sheds (rest of the ride).
+Details: `docs/features/headlight.md`.
+
 ### Time of day
-(the owner: "The ride should be at sunset time too".) Day (default, unchanged) or Sunset. `src/timeofday.js`, `env.js`, `post.js`; `tests/timeofday.test.mjs`.
+(the owner: "The ride should be at sunset time too".) Day (default, unchanged, the easy level) or Sunset (the harder one: "We should mark that the Daytime level is easy and the Sunset level is harder. The visability is tougher....and it is awesome.", tagged on the picker). `src/timeofday.js`, `env.js`, `post.js`; `tests/timeofday.test.mjs`.
 Must not break: the light is baked into shader text at boot, so a change reloads like a preset; judge the palette with post on (sky values are linear and dark on purpose).
 Details: `docs/features/time-of-day.md`.
 
@@ -534,6 +527,7 @@ Details: `docs/features/vista.md`.
 ### Trail editor sections
 (the owner: "What about making a trail editor that i could actually make some of these sections myself?"; "I was thinking i could edit on a desktop with a mouse and keyboard to make it easier. It could be in the same repo i suppose and just live at /editor? I just consider this a prototype that we may not keep so i do not want to screw anything up on the main game.") `editor/` writes a section's JSON; `/?section=draft` (or `=<url>`) rides it. `world/sections.js`, `land.js` "Sections" (`setSection`, an overlay), `sectioncheck.js`, `sectionload.js`; `tests/sections.test.mjs`.
 Must not break: the game never imports `editor/`; no section = the base world, nothing changes outside the zone; pickers read `base*` names; what meets the world's own is dropped, with a reason; no step.
+Kinds built: curve, height, terrain, rock, root, kicker, drop, berm, seesaw (6.6 m), beam, log, boulder, ruts; `sign` dropped (atlas full). Water, cabins and landmarks block a sculpt only where they stand (`secClear`), never a whole place.
 Details: `docs/features/editor.md`.
 
 ## Publishing targets

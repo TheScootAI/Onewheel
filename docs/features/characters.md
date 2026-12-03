@@ -178,3 +178,11 @@ Blender itself in `docs/blender.md`. To drop a base's moustache: `K.nodeOf('Wolf
     and layout checks: `docs/features/speed.md`.
   - **Friends, not a race.** Up to two riders come along ("we are friends on an adventure
     ride together"): they lead a little ahead but let you pass ("if I send it and get in front for a bit that is fine"), follow a few metres behind for ten seconds, then drift back in front; they wait when you stop, come back when you fall, fall off now and then, and if you do not wait they catch up and take the front again ("the closest to a race we get"). No timer, positions or score. Picked on the Friends step (Solo = none); "friends should default to Howlau and Gent".
+
+## Origin (moved from CLAUDE.md)
+
+- Bolt, Ranger and Pixie are each built by `tools/rider_<name>.mjs` over `rider_kit.mjs`.
+
+- Rootbeer is the owner's own name for the rider.
+
+- HowLau is a friend of the owner's, dressed from a photo the owner sent.

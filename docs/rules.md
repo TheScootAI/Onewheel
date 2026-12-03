@@ -275,3 +275,15 @@ left of the nose, `steer > 0` means turn right relative to the direction of trav
 `travelSign` is -1 riding switch. Steering was shipped mirrored twice by reasoning about
 this instead of testing it. Change a sign only together with the tests in
 `tests/physics.test.mjs`.
+
+## Origin (moved from CLAUDE.md)
+
+Older wording of lines CLAUDE.md now says shorter:
+
+    Hooks in `.claude/settings.json`: `session-start.sh` installs npm packages in cloud
+    - "Much better graphics" is a standing goal. Real scanned assets beat procedural
+        water.js         water surfaces laid over what land.js carves, per 32 m cell
+        friends.js       the two friends' boards, bodies and characters around buddy.js
+      helpers.mjs                 autopilot ride and shared helpers (plain Node)
+    **One world function.** Physics, meshing and placement all sample `land.js`. Never give
+    a mesh its own idea of the ground. The world is endless: no global arrays of objects,

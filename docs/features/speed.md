@@ -99,3 +99,7 @@ of a battery per mile). Pinned by `tests/physics.test.mjs` (17 to 23 mi at 8 m/s
     and layout checks: `docs/features/speed.md`.
   - **Friends, not a race.** Up to two riders come along ("we are friends on an adventure
     ride together"): they lead a little ahead but let you pass ("if I send it and get in front for a bit that is fine"), follow a few metres behind for ten seconds, then drift back in front; they wait when you stop, come back when you fall, fall off now and then, and if you do not wait they catch up and take the front again ("the closest to a race we get"). No timer, positions or score. Picked on the Friends step (Solo = none); "friends should default to Howlau and Gent".
+
+## Origin (moved from CLAUDE.md)
+
+- Top-left HUD: the frame-rate readout is top right; `#top` reads "TOP 26.0 mph · BEST 27.4"; a new best is toasted ("New top speed 26.0 mph").

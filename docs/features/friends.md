@@ -169,3 +169,6 @@ file, passing room, decks, brush, water, `_avoid` and the pile-up rules are unch
 the ambulance holds (`raceHold`). With the mode never toggled the friends ride bit for bit as before (five hashed rides in
 `tests/taunt.test.mjs`). Full write-up and numbers: `taunt.md`.
 
+## Origin (moved from CLAUDE.md)
+
+- Friends bullet (decisions): they lead a little ahead but let you pass, follow a few metres behind for ten seconds, then drift back in front; they wait when you stop, come back when you fall, fall off now and then, and if you do not wait they catch up and take the front again. No timer, positions or score; the taunt (L1 / G) is opt-in.

@@ -152,3 +152,7 @@ downloaded but their voices (eight sprites, about 0.9 MB, after the title screen
   teleport) does not. `tests/passersby.test.mjs`, `tests/chatter.test.mjs`.
 
 Owner (2026-12-03): "The rangers should always speak.  i would rather have less of them if we need than have them be quiet.  Same with Karins.  If there are to many Karins or Rangers yelling I will tell you to reduce them." A ranger's or Karen's shout (`chatter.js` `shout`, `always`) has no cooldown and no quiet gap and waits `SHOUT_WAIT` 8 s for a free moment; fewer of them is the knob (`P_RANGER`, `P_WAITING_KAREN`), not quieter ones.
+
+## Origin (moved from CLAUDE.md)
+
+- Other people on the trail (decision): hikers, mountain bikers, kids on bikes, other onewheelers both ways; rangers and a "Karen" hiker who tell you off: sparse, random, never solid, never in the way. Their lines are one table (`SHOUTS` in `passersby.js`), the recordings made from that text.

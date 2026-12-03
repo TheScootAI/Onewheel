@@ -676,3 +676,7 @@ airier forest and the open trail read in motion (only fixed cameras were looked 
   whole title screen must fit that height (`@media (max-height: 480px)` in `index.html`),
   and the pause menu's FPS button is how they can report real frame rates (the readout always starts off, by the owner's request): ask for the readout
   (`60 fps  low  844x390  1.06M tris  155 calls`) when performance comes up.
+
+## Origin (moved from CLAUDE.md)
+
+- FPS readout example: `60 fps  low  844x390  1.06M tris  155 calls` (the pause menu's FPS button, off at first, is how the owner reports real frame rates).

@@ -155,3 +155,7 @@ to 0.1 s after the wheel meets a rock or root a bonk (held through: a knock, a s
 
  The RELEASE is the jump; held on the ground it charges `sim.preload`. A release on plain ground is a hop; from 0.14 s before
 to 0.1 s after the wheel meets a rock or root a bonk (held through: a knock, a speed wobble
+
+## Origin (moved from CLAUDE.md)
+
+- Jump button on touch screens: right edge, centred a little below mid-screen.
