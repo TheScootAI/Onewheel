@@ -59,7 +59,7 @@ How each batch was recorded, cut and checked (voices, takes, flows, transcriptio
   `tools/voices.mjs`, `SIGNATURE_EVENTS` in `chatter.js`, not in `EVENTS`). `Chatter._catchphrase`,
   driven by riding time (`CATCH`): as the PLAYER's character (the one exception to "noises only"), once
   4 to 7 s after the board first goes over 2 m/s on a ride (a respawn is not a new ride; never while
-  `crashed`), then after 6 to 10 minutes of riding; as a FRIEND, when he first catches up (was over 2 m
+  `crashed`), then again at a random time 1.5 to 7 minutes later (owner, 2026-12-03: "have the \"I am Rootbeer....\" line just happen randomly after you you heard it once"); as a FRIEND, when he first catches up (was over 2 m
   behind, now level or ahead within 15 m) or 20 to 40 s in, whichever is first, then every 5 to 8
   minutes, within `HEAR_DIST` and not lying down. Priority `P_CHAT`; one not said is tried 10 s later
   (`CATCH.retry`); `COOLDOWN.catchphrase` 90 s. Checked headless: with two friends he says it at about

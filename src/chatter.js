@@ -62,7 +62,7 @@ export const EVENTS = ['otherFall', 'otherWater', 'selfFall', 'otherBonk', 'othe
 // Get it?'"). Not in EVENTS: only a character whose bank has a 'catchphrase' line says one (today only
 // Rootbeer: tools/voices.mjs SIGNATURE), and nobody raises it: update() schedules it itself, by riding time.
 //   * the player's character: once near the start of each ride, CATCH.first s after the board first goes
-//     faster than CATCH.go (not on a respawn, not while down), then again after CATCH.againPlayer s of riding.
+//     faster than CATCH.go (not on a respawn, not while down), then again at a random time CATCH.againPlayer s later (the owner: "have the \"I am Rootbeer....\" line just happen randomly after you you heard it once").
 //     This is the one line the player's own character speaks.
 //   * a friend: when he first catches up (after being behind, beside or ahead within CATCH.catchUp m), or
 //     CATCH.friendFirst s into the ride, whichever comes first; then again after CATCH.againFriend s. Within
@@ -76,7 +76,7 @@ export const SIGNATURE_EVENTS = ['catchphrase', 'rutsong'];
 // quiet it needs is P_CHAT's, anything higher (a fall, a shout) drops it, and it is armed again only after
 // RUT.rearm s out of the ruts. Not while down. The line's text is the lyrics and is shown as the subtitle.
 export const RUT = { rearm: 15, wait: 6 };
-export const CATCH = { go: 2, first: [4, 7], againPlayer: [360, 600], friendFirst: [20, 40], againFriend: [300, 480], catchUp: 15, retry: 10, wait: 8 };
+export const CATCH = { go: 2, first: [4, 7], againPlayer: [90, 420], friendFirst: [20, 40], againFriend: [300, 480], catchUp: 15, retry: 10, wait: 8 };
 
 // --- conversations (the owner: "Record some conversations between the riders.  Do a trial with just Rootbeer,
 // Howlau and Gent.  Rootbeer and Howlau are brother in laws.  Rootbeer married his sister.  Gent is visiting

@@ -574,24 +574,27 @@ test('the catch phrase is recorded for Rootbeer only, after every other line of 
   for (const [id, v] of Object.entries(voices)) if (id !== 'rootbeer') assert.ok(!v.lines.catchphrase, `${id} has no catch phrase`);
 });
 
-test('Rootbeer as the player: says it once, 4 to 7 s after first getting going, then only after 6 to 10 minutes', () => {
+test('Rootbeer as the player: says it once, 4 to 7 s after first getting going, then again at a random time, 1.5 to 7 minutes later', () => {
+  const gaps = [];
   for (let seed = 1; seed < 40; seed++) {
     const ch = new Chatter(catchBank(), seed);
     ch.event({ type: 'start' });
     // standing about for 3 s, then riding
     const state = (t) => riding({ player: 'rootbeer', speed: t < 3 ? 0 : 6 });
-    const first = phrases(run(ch, 300, state));
-    assert.equal(first.length, 1, `seed ${seed}: once in the first five minutes`);
+    const first = phrases(run(ch, 60, state));
+    assert.equal(first.length, 1, `seed ${seed}: once in the first minute`);
     // (the start line plays at about 2.5 s, so it may wait for the quiet after it)
     assert.ok(first[0].at >= 3 + 4 && first[0].at <= 3 + 7 + 5, `seed ${seed}: at ${first[0].at}`);
     assert.equal(first[0].who, 'player');
     assert.equal(first[0].character, 'rootbeer');
     assert.equal(first[0].text, CATCH_TEXT, 'with its subtitle');
-    const again = phrases(run(ch, 420, state));
-    assert.equal(again.length, 1, `seed ${seed}: once more by twelve minutes`);
+    const again = phrases(run(ch, 450, state));
+    assert.ok(again.length >= 1, `seed ${seed}: again within the next 7.5 minutes`);
     const gap = again[0].at - first[0].at;
-    assert.ok(gap >= 360 && gap <= 600 + 1, `seed ${seed}: again after ${gap.toFixed(0)} s`);
+    assert.ok(gap >= 90 && gap <= 420 + 20, `seed ${seed}: again after ${gap.toFixed(0)} s`);
+    gaps.push(gap);
   }
+  assert.ok(Math.max(...gaps) - Math.min(...gaps) > 60, 'the repeat is at a random time, not a fixed one');
   // nothing until the board gets going, nor while down; a respawn does not start it again
   const ch = new Chatter(catchBank(), 4);
   ch.event({ type: 'start' });
