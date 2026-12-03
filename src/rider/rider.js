@@ -32,16 +32,18 @@ export const MANNEQUIN_DIMS = {
 const CHEST_H = 1.12; // where the chase camera looks while riding
 // Stepped off at a stop (stepoff.js; docs/features/step-off.md): the nose foot (the left, regular; the right, goofy, by
 // the mirror) goes down on the ground and the hands go to the hips. Two ways (OFF_STYLE, by character id):
-//   'side'    (everyone by default; the owner: "right now when stopped, the rider is putting his foot in front of the
-//             board.  It should be to the right of the board, like around the middle of the board to the right."): the
-//             foot steps down on the ground beside the deck at about its middle, on the toe side (the right of the board
-//             seen from behind a regular rider; a goofy rider, by the mirror, steps to their own toe side, the left),
-//             toes out and a little toward the nose, the hips over the gap between the feet;
+//   'side'    (everyone by default; the owner first asked for "to the right of the board, like around the middle of the
+//             board to the right.", then: "Oh crap, I messed up.  I told you earlier that the rider should have his foot
+//             to the right of the board when stopped, i meant left!   It is at the right distance though.  Just wrong
+//             side of the board."): the foot steps down on the ground beside the deck at about its middle, on the HEEL
+//             side (+X: the LEFT of the board seen from the chase camera behind a regular rider; a goofy rider, by the
+//             mirror, steps to their own heel side, the right of the board), toes turned toward the nose, the hips over
+//             the gap between the feet and opened toward the nose (so the stepped-back leg is not twisted behind them);
 //   'back'    (Trooper and Bolt, the robots: "if you want to leave that animation for Trooper and the Robot, it might be
 //             their signature moves?"): the first one, the foot down beside the nose on the toe side, body square.
 const OFF_FEET = {
   back: { x: -0.2, z: 0.36, yaw: 0.45, turn: 0, chest: 0, hipX: -0.06, hipZ: 0.05 }, // m in the base frame (toe side, ahead of the front pad), rad turned toward the nose
-  side: { x: -0.36, z: 0.02, yaw: 0.25, turn: 0.12, chest: 0.12, hipX: -0.12, hipZ: -0.06 }, // (clear of the deck's toe-side edge, mid-length; turn / chest: rad the hips / chest open toward the nose)
+  side: { x: 0.36, z: 0.02, yaw: 0.4, turn: 0.3, chest: 0.25, hipX: 0.12, hipZ: -0.06 }, // (clear of the deck's heel-side edge, mid-length; turn / chest: rad the hips / chest open toward the nose)
 };
 /** How each character steps off at a stop (OFF_FEET); anyone not listed steps off 'side'. */
 export const OFF_STYLE = { trooper: 'back', bolt: 'back' };

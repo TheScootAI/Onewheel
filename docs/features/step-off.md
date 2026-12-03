@@ -14,6 +14,10 @@ stopping you.  Then the foot comes off right before it stops and you are so cool
 Then, on the foot-forward version: "right now when stopped, the rider is putting his foot in front of the board.  It
 should be to the right of the board, like around the middle of the board to the right."
 
+Then (2026-12-03): "Oh crap, I messed up.  I told you earlier that the rider should have his foot to the right of the board
+when stopped, i meant left!   It is at the right distance though.  Just wrong side of the board.  And they should start in
+this position when the game starts."
+
 Both, for the player; the step-off alone (a look) for the friends. Redwood and Skyline alike.
 
 ## What happens
@@ -21,16 +25,25 @@ Both, for the player; the step-off alone (a look) for the friends. Redwood and S
 - **By itself**: stood still (under `V_STOP` 0.3 m/s, on the ground, no stick past 0.15, no steering past 0.3, jump not
   held, not down, getting up, respawning or with the ambulance) for `DWELL` 0.8 s, the rider takes the **front foot**
   off (the nose foot: the left for a regular rider, the right for a goofy one, by the pose solver's mirror) and steps it
-  down **beside the middle of the deck on the toe side** (the right of the board seen from behind a regular rider;
-  a goofy rider steps to their own toe side, the left, by the mirror, so nobody steps behind their own back), clear
-  of the deck (36 cm out, the pad is 11.7 cm half wide), toes out and a little toward the nose, the hips over the gap
-  between the feet and opened a little toward the nose (`OFF_FEET.side`). A foot-forward version (ahead of the nose)
-  came between and was dropped at the owner's word. **Trooper and Bolt** (the robots: "Trooper and the Robot ... their signature moves") keep the
+  down **beside the middle of the deck on the heel side** (+X in the board's frame: the **left** of the board seen
+  from the chase camera behind a regular rider; a goofy rider, by the mirror, steps to their own heel side, the right
+  of the board seen from behind), clear of the deck (36 cm out, the pad is 11.7 cm half wide; the toe about 20 cm out),
+  toes turned toward the nose, the hips over the gap between the feet and opened toward the nose (0.3 rad, the chest
+  0.25) so the leg that stepped back is not twisted behind the body (`OFF_FEET.side`). A foot-forward version (ahead of
+  the nose) and then a toe-side one (the right of the board, the owner's slip: "i meant left!") came before and were
+  dropped at the owner's word. **Trooper and Bolt** (the robots: "Trooper and the Robot ... their signature moves") keep the
   first move, the foot beside the nose on the toe side, body square (`OFF_FEET.back`, `OFF_STYLE` in `rider.js`, a
   per-id table like `GOOFY`). Then **both hands on the hips** (elbows out), and the board
   settles **onto its tail** at the Workshop's resting angle (`workshop.js` `restAngle`, computed once for the riding
   board: the rear foot stays on the tail pad and goes down with it). Eased over `OFF_T` 0.45 s (the foot goes across
   first, then down, with a 13 cm lift, so it clears the deck).
+- **A new ride starts off** (the owner: "And they should start in this position when the game starts."): at boot,
+  `resetTo` (Ride again, the title screen after a ride, Start at) and for each friend `Friends.place` / `set`,
+  `StepOff.reset({ off: true })` puts the rider straight into the stepped-off pose (`u = w = 1`, no easing), so the
+  title screen's backdrop, Ride and the first frame all show it, the board on its tail with it (`poseBoard(..., offW *
+  REST)` reads the same `w` the same frame). Disabled (the title screen) it never steps off by itself, but keeps a
+  standing-off rider so while the board stands still. A respawn after a fall (`respawn()`, `endFall`) is a plain
+  `reset()`: back on the board, the dwell as ever.
 - **Back on**: any riding input (stick either way, steering, jump), the button, rolling off faster than `V_GO`
   0.6 m/s or leaving the ground. The board gets the input the same step as ever (the step-off never touches what the
   physics is given); only the foot is still on its way back, over `ON_T` 0.3 s.
@@ -97,9 +110,9 @@ rule.
 ## Code
 
 - `src/rider/stepoff.js` (no three.js, no DOM): `StepOff` (`state` 'on' / 'stopping' / 'off', `w` 0..1 eased,
-  `braking`, `press()`, `reset()`, `enabled`) and `STEP` (the constants above). One per `Rider` (`rider.stepOff`).
+  `braking`, `press()`, `reset({ off })`, `enabled`) and `STEP` (the constants above). One per `Rider` (`rider.stepOff`).
 - `src/main.js` `tick()`: steps the player's from the input it is about to hand the board (`inp`: the sticks, or the
-  autopilot), with `enabled` only while riding (the title screen's backdrop never steps off) and `busy` for a fall,
+  autopilot), with `enabled` only while riding (the title screen's backdrop never steps off by itself; a new ride's standing-off pose stays) and `busy` for a fall,
   getting up, respawning and the ambulance; sets `sim.quickStop`; then `poseBoard(board, sim, rider.offW * REST)`.
   Paused, dt is 0: it stays as it was. `doStepOff()` is the button (`'stepoff'` action, `pad:x` riding). `REST` is
   `restAngle(board).angle` once at boot. Debug: `__tf.stepOff()` presses the button; `__tf.rider.offForce = 0..1`
@@ -111,8 +124,9 @@ rule.
 - `src/rider/rider.js` `OFF_FEET` (`side`, `back`), `OFF_STYLE` / `offStyleOf(id)` (Trooper and Bolt `back`), set as
   `rider.offStyle` next to `goofy` in `main.js` and `friends.js`; `QS_SIT` (sitting back over the slam, `sim.qsSlam`).
 - `src/rider/rider.js` `_solve` (all by `offW`, 0 riding, so the riding pose is bit for bit as before): the nose ankle
-  and foot (`OFF_FEET[offStyle]`: side x -0.36, z 0.02 in the base frame, 0.25 rad toward the nose, the hips and chest
-  turned 0.12 rad toward the nose, 12 cm toward the toes, 6 cm back; back x -0.2, z 0.36, 0.45 rad, square, 6 cm toward
+  and foot (`OFF_FEET[offStyle]`: side x +0.36 (the heel side), z 0.02 in the base frame, the foot 0.4 rad toward the
+  nose, the hips turned 0.3 and the chest 0.25 rad toward the nose, 12 cm toward the heels, 6 cm back; the ground under
+  it from `x * sim.cross`, so the sign follows; back x -0.2, z 0.36, 0.45 rad, square, 6 cm toward
   the toes, 5 cm forward; on the ground under it from `sim.slope` / `sim.cross`), the hips 3 cm lower, the spine half as bent,
   then the whole body lowered if either leg would be stretched past `OFF_REACH` 98.5% of its length (any character's
   proportions), the hands to the sides of the pelvis (`rC` 0.17 m, 9 cm up the spine, 3 cm forward) with the elbow
@@ -132,30 +146,35 @@ rule.
 
 `tests/stepoff.test.mjs` (also: the slam's times and distances from 25 / 20 / 15 mph, the scrape without load or face,
 tail drag on and off, lifted in the air and by a crash, a raw board untouched, the face rule on the grand hill's plunge;
-the foot timed to the deceleration, called off at the last moment; who steps off how; both moves regular and goofy, three
-leg lengths, the side foot beside the middle of the deck (within 15 cm of the axle along it), its foot, toe and ankle
-clear of the deck on the toe side and its knee outside it, the rider still facing the toe side; the slam pose with both feet on the
+the foot timed to the deceleration, called off at the last moment; who steps off how; a new ride starts off
+(`reset({ off: true })`, kept while disabled and stopped), a fall's reset does not, a push puts the foot back on; both
+moves regular and goofy, three leg lengths, the side foot beside the middle of the deck (within 15 cm of the axle
+along it), 33 to 40 cm out on the heel side (regular +X, goofy -X), the toe and knee clear of the deck, the hips over
+the gap, the rear knee toward the toe side, the rider facing the toe side opened toward the nose; the slam pose with both feet on the
 pads): the dwell and the ease; nothing while moving, holding a stick, steering, jump held, in the
 air, busy or disabled; any input steps back on at once and the board moves off as from any standstill; the button
 off at once and back on; a stick held through the press waits for the middle; the quick stop's state machine
 (braking, then off; a push forward or the button calls it off; riding switch forward on the stick is back: still
 braking; never in the air; a fall ends it); the numbers on the real board (25 mph, pushback, Redwood, 12 mph,
 switch: no fall, no overload, never rolls back, held still after); then through the real pose solver, regular and
-goofy, three leg lengths: legs keep their length, the nose foot on the ground ahead on the toe side, the rear on the
+goofy, three leg lengths: legs keep their length, the nose foot on the ground (side: beside the middle of the deck on the heel side; back: ahead on the toe side), the rear on the
 tail pad, hands on the hips with the elbows out, standing; and riding (`offForce` 0) the pose is exactly as before.
 `tests/padnav.test.mjs` (X riding is `stepoff`, listed in every Controls group), `tests/input.test.mjs` (key X).
 
 ## Not verified here
 
 Feel, frame rate, a real controller and touch (no GPU, no pad, no phone here); the slam's sound, rumble and how hard
-it feels (`QS_SCRAPE` is the number to tune; nobody has heard or felt it). Stills of the side step (`?frames=3`,
+it feels (`QS_SCRAPE` is the number to tune; nobody has heard or felt it). Stills of the toe-side step (the version before "i meant left!"; `?frames=3`,
 `tools/shot.cjs`, `__tf.view`): Rootbeer side on, from above and from the chase camera, and at the moment a quick stop
 ends (the foot already planted beside the deck); Ranger (goofy) from his toe side and from the chase camera (he steps to
 the left of the board); Trooper's first move from the chase camera; Rootbeer mid-slam at 7 mph side on and from the chase camera (tail on the
 dirt, nose up, the dust behind). The first version's stills: Rootbeer (regular) side on,
 from behind and from the chase camera; Ranger (goofy) side on and from the chase camera; after an 18 mph quick stop.
-Every ride now begins stopped, so a player who does not touch anything sees their rider (and the friends, once they
-stop ahead) step off at the start line after 0.8 s.
+Every ride now begins stepped off (the title screen too), the player and the friends. Stills of the heel-side step
+(2026-12-03, `?play&frames=3`, the start line): Rootbeer from the chase camera and from behind (the foot on the ground
+to the left of the board), side on from the heel side; Ranger (goofy) from behind (to the right of the board);
+Trooper from behind (beside the nose, unchanged); the title screen (Rootbeer, HowLau and Gent all stood off); and
+0.4 s of a push forward (back on, rolling).
 
 ## Rules that must not break (moved from CLAUDE.md)
 
