@@ -103,6 +103,7 @@ const P_WAITING_KAREN = 0.12;
 const P_TRUCK = 0.5; // a ranger's truck parked on the shoulder, where there is room for it
 const POST_SEED = 60913;
 const PANEL_CLEAR = 0.35; // m from a sign's panel (land.js signPanelCollide) to the middle of anyone going by
+const STEADY_SIGN_LOOK = 20; // m of trail a onewheeler (steady, ONEWHEEL_SPEED) walks a lane past the signs ahead (_solve)
 const POST_LANE = [1.9, 2.3]; // m off the centre line (2.7 to 3 m off the tread): far enough out for the traffic to pass between them and the riders
 const POST_SPAWN = [50, 210]; // m of trail ahead of the player in which a post is set up (out of sight)
 
@@ -854,7 +855,12 @@ export class Passersby {
       _cand[nc++] = obs[i + 1] - clr - 0.05;
     }
     // score the ones nobody is in the way of, then take the best that is free ground
-    const signs = signsAbout(a.z) || signsAbout(look); // (a sign about: every lane is walked to `look` past it)
+    // a onewheeler (steady) walks its lane past a sign much further on: at ONEWHEEL_SPEED, seeing a panel only `lookAhead`
+    // out, it found its own side shut beside a rider it was passing and cut across that rider's line, was pushed back out
+    // (RIDER_SPACE) and went through the panel. Seen in time, it changes sides while still well behind them.
+    const signLook = KINDS[a.kind].steady ? Math.max(lookAhead, STEADY_SIGN_LOOK) : lookAhead;
+    const far = signLook > lookAhead ? trailAhead(a.s, a.dir * signLook) : look;
+    const signs = signsAbout(a.z) || signsAbout(look) || (far !== look && (signsAbout(trailAhead(a.s, a.dir * (signLook + lookAhead) * 0.5)) || signsAbout(far))); // (a sign about: every lane is walked to `signLook` past it)
     let n = 0;
     for (let c = 0; c < nc; c++) {
       const d = _cand[c];
@@ -871,7 +877,7 @@ export class Passersby {
       if (bi < 0) break;
       const d = _cand[bi];
       _score[bi] = Infinity;
-      if (signs && !laneSignClear(a.s, a.dir, lookAhead, d, a.d, KINDS[a.kind].latV / Math.max(a.v, 0.5))) continue;
+      if (signs && !laneSignClear(a.s, a.dir, signLook, d, a.d, KINDS[a.kind].latV / Math.max(a.v, 0.5))) continue;
       trailPoint(look, d, _p);
       if (!spotFree(look, d, _p[0], _p[1], this.trees)) continue;
       trailPoint(mid, d, _p);
