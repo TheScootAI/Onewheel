@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as timeofday from '../src/timeofday.js';
-import { TIME_KEY, TIME_NAMES, TIME_PRESETS, TIME_NAME, TIME, pickTime, saveTime, headlightWanted, headlightLevel, HEADLIGHT_QUALITIES, STYLE, WATERCOLOR, WASH, WASH_RANGE, pickWash, styled, STYLES, ART } from '../src/timeofday.js';
+import { TIME_KEY, TIME_NAMES, TIME_PRESETS, TIME_NAME, TIME, pickTime, saveTime, headlightWanted, headlightLevel, HEADLIGHT_QUALITIES, STYLE, WATERCOLOR, WASH, WASH_RANGE, pickWash, styled, STYLES, ART, STORYBOOK } from '../src/timeofday.js';
 import { STYLE_NAME } from '../src/styles.js';
 
 const store = (init = {}) => {
@@ -152,8 +152,10 @@ test('timeofday.js picks no style: styles.js is the one registry, STYLE follows 
   const { readFileSync } = await import('node:fs');
   const src = readFileSync(new URL('../src/timeofday.js', import.meta.url), 'utf8');
   assert.ok(src.includes("import { STYLE_NAME } from './styles.js';"));
-  // (the storybook's merge adds its own family member here: STYLE may become a choice of WATERCOLOR or STORYBOOK, keyed on STYLE_NAME)
+  // the watercolour family: the watercolour or the storybook, each keyed on its own STYLE_NAME
   assert.match(src, /export const STYLE = [^;]*STYLE_NAME === 'watercolor' \? WATERCOLOR\b/);
+  assert.match(src, /export const STYLE = [^;]*STYLE_NAME === 'storybook' \? STORYBOOK\b/);
+  assert.equal(timeofday.OBJECTS, undefined, 'no OBJECTS: a kit is styles.js KIT');
   assert.ok(!/\bpickStyle\b|STYLE_NAMES|location\.search\)[^;]*style/.test(src.replace(/\/\/.*$/gm, '')), 'no second pick');
 });
 
@@ -164,6 +166,15 @@ test('the watercolour keeps the sunset headlight (a style changes the look, not 
   assert.equal(t.headlight, TIME_PRESETS.sunset.headlight);
   assert.equal(headlightWanted(t, 'high', P('')), true);
   assert.equal(headlightWanted(styled(TIME_PRESETS.day, WATERCOLOR, 'day'), 'high', P('')), false);
+});
+
+test('the storybook keeps the sunset headlight, and is never on in Node', () => {
+  assert.equal(STORYBOOK.objects, true);
+  assert.ok(!WATERCOLOR.objects);
+  assert.notEqual(STYLE, STORYBOOK);
+  const t = styled(TIME_PRESETS.sunset, STORYBOOK, 'sunset');
+  assert.equal(t.headlight, TIME_PRESETS.sunset.headlight);
+  assert.equal(headlightWanted(t, 'high', P('')), true);
 });
 
 test('a style changes only fields a time of day has, and leaves the preset itself alone', () => {

@@ -14,6 +14,9 @@
 import * as THREE from 'three';
 import { groundHeight, nearestTrail, trailBridges, trailCabins, trailDX, trailHeight, trailHeading, trailPlaces, trailX, bridgeRails, BRIDGE_HALF_WIDTH, PLACE_PERIOD, RAIL_D, RAIL_POST, RAIL_TOP } from './land.js';
 import { makeRng } from '../util.js';
+import { unitBox, unitLog } from '../storybook/paint.js';
+import { storybookCabin, timberMaterial } from '../storybook/build.js';
+import { KIT } from '../styles.js';
 
 const RANGE = 300;
 const _m = new THREE.Matrix4();
@@ -106,8 +109,9 @@ function buildBridge(br, material) {
   return group;
 }
 
-const BOX = new THREE.BoxGeometry(1, 1, 1);
-const LOG = new THREE.CylinderGeometry(0.5, 0.5, 1, 9).rotateZ(Math.PI / 2); // a unit log lying along x
+// (the storybook style, styles.js KIT: the same unit shapes drawn by hand, src/storybook/paint.js)
+const BOX = KIT === 'storybook' ? unitBox() : new THREE.BoxGeometry(1, 1, 1);
+const LOG = KIT === 'storybook' ? unitLog() : new THREE.CylinderGeometry(0.5, 0.5, 1, 9).rotateZ(Math.PI / 2); // a unit log lying along x
 // a cabin's lit window: one geometry and material for every cabin (Structures.update disposes only the
 // instanced meshes when a cabin goes, so a pair made per cabin was never freed)
 const GLASS_GEO = new THREE.PlaneGeometry(1.02, 0.46);
@@ -334,12 +338,13 @@ export class Structures {
     };
     this.map = standIn(96, 75, 57, true); // the average colour of the planks, so the swap changes detail, not tone
     this.normalMap = standIn(128, 128, 255, false);
-    this.material = new THREE.MeshStandardMaterial({ roughness: 0.92, metalness: 0, map: this.map, normalMap: this.normalMap });
+    this.material = KIT === 'storybook' ? timberMaterial() : new THREE.MeshStandardMaterial({ roughness: 0.92, metalness: 0, map: this.map, normalMap: this.normalMap }); // (the storybook's timber is painted: no planks to download)
     this.built = new Map(); // "b<slot>" / "c<slot>" -> { object, cabin? }
   }
 
   /** Fetch the timber textures and swap them in. Safe to call any time; the ride never waits for it. */
   async loadTextures(base, loader) {
+    if (KIT === 'storybook') return;
     const [col, nrm] = await Promise.all([loader.loadAsync(base + 'wood_col.webp'), loader.loadAsync(base + 'wood_nrm.webp')]);
     for (const [target, loaded] of [[this.map, col], [this.normalMap, nrm]]) {
       target.image = loaded.image;
@@ -359,6 +364,7 @@ export class Structures {
       } else if (!near && have) {
         this.group.remove(have.object);
         have.object.traverse((o) => o.isInstancedMesh && o.dispose());
+        for (const g of have.object.userData.own || []) g.dispose(); // (a storybook cottage's own geometry)
         this.built.delete(key);
       }
     };
@@ -366,7 +372,7 @@ export class Structures {
     const z1 = z + RANGE + PLACE_PERIOD;
     // (a bridge is near by its nearer end: a long one is 200 m and more)
     for (const br of trailBridges(z0, z1)) sync('b' + br.place.k, Math.max(br.sA - z, z - br.sB, 0) < RANGE, () => ({ object: buildBridge(br, this.material) }));
-    for (const c of trailCabins(z0, z1)) sync('c' + c.k, Math.abs(c.s0 - z) < RANGE, () => ({ object: buildCabin(c, this.material), cabin: c }));
+    for (const c of trailCabins(z0, z1)) sync('c' + c.k, Math.abs(c.s0 - z) < RANGE, () => ({ object: KIT === 'storybook' ? storybookCabin(c) : buildCabin(c, this.material), cabin: c }));
     for (const m of trailMountains(z0, z1)) sync('m' + m.k, Math.abs(m.s0 - z) < RANGE, () => ({ object: buildLookout(m, this.material) }));
   }
 

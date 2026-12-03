@@ -243,6 +243,26 @@ export const WATERCOLOR = {
   },
 };
 
+// The storybook: the watercolour's knobs, its own where the new objects want them, and `objects`: every
+// thing in the world is drawn from src/storybook/ instead of the scans, ez-tree and the characters' files.
+export const STORYBOOK = {
+  ...WATERCOLOR,
+  objects: true,
+  bands: [0.2, 0.6, 1.0],
+  leafSteps: 3,
+  mottle: [0.3, 0.12],
+  cloud: 0.0, // the sky's noise clouds are off: the storybook paints its own puffs (env.js)
+  skyRise: 0.24,
+  pool: [0.0034, 2.0, 0.62], // a firmer pooled line round every shape
+  smear: 0.35,
+  steps: [6, 0.5, 0.25],
+  saturation: 1.22,
+  time: {
+    day: { ...WATERCOLOR.time.day, zenith: [0.07, 0.34, 0.86], fog: [0.72, 0.84, 0.9], ranges: [0.1, 0.22, 0.5], clouds: [[0.6, 0.64, 0.88], [1.32, 1.3, 1.2]] },
+    sunset: { ...WATERCOLOR.time.sunset, clouds: [[0.3, 0.16, 0.34], [1.25, 0.6, 0.3]] },
+  },
+};
+
 // `?wash=N`: how much the painting moves, times the wobble's reach (a uniform, uWash: `__tf.post.grade.material.
 // uniforms.uWash.value` changes it with no reload). 0 is the calm version (no wobble), 1 the default (swim about 6),
 // WASH_RANGE[1] the most (about 10: never back to the first version's 11). Anything else, or none, is 1.
@@ -257,7 +277,7 @@ export function pickWash(params) {
 export const WASH = pickWash(typeof location !== 'undefined' ? new URLSearchParams(location.search) : null);
 
 /** The style's knobs, or null for the look the game has always had (every line of style GLSL is then left out). */
-export const STYLE = STYLE_NAME === 'watercolor' ? WATERCOLOR : null;
+export const STYLE = STYLE_NAME === 'watercolor' ? WATERCOLOR : STYLE_NAME === 'storybook' ? STORYBOOK : null;
 
 // --- The cartoon (docs/features/style-cartoon.md). The owner: "try a different art style that is a bit more
 // cartoony.  Rounded and smooth.  Bright and colorful.  Same game, same layout, just different style.";

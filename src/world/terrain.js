@@ -8,7 +8,9 @@ import { makeNoiseTexture, DAPPLE_DEEPEN, LOW_SUN, shared, sunDir, glv, glcs } f
 import { ART } from '../timeofday.js';
 import { burnAt } from './burnplan.js';
 import { STYLE } from '../timeofday.js';
+import { storybookTerrainMaterial } from '../storybook/ground.js';
 import { vistaOpen, rollFar } from './vistaplan.js';
+import { KIT } from '../styles.js';
 
 const N = 32; // segments per tile side
 const ROOT = 512; // (a 512 m tile, 16 m vertices, is only ever drawn beyond SPLIT[512]: in a long view, past 640 m)
@@ -144,6 +146,7 @@ export const GROUND_LAYERS = [
  *   col = albedo (rgb) + height (a); nrm = normal xy (rg) + roughness (b)
  */
 export function makeTerrainMaterial(textures, renderer, quality) {
+  if (KIT === 'storybook') return storybookTerrainMaterial(quality); // (the storybook: painted washes, no photographs; src/storybook/ground.js)
   const aniso = Math.min(4, renderer.capabilities.getMaxAnisotropy());
   for (const layer of GROUND_LAYERS) {
     const { col, nrm } = textures[layer.name];
@@ -325,7 +328,7 @@ vec4 owHeightBlend(vec4 w, vec4 h) {
  * steep's ruts with it, darkening the grooves.
  */
 export function terrainVariant(base, key) {
-  const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, vertexColors: true });
+  const m = base.isMeshLambertMaterial ? new THREE.MeshLambertMaterial({ vertexColors: true }) : new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, vertexColors: true }); // (Lambert: the storybook's ground)
   m.onBeforeCompile = base.onBeforeCompile;
   m.defines = { ...base.defines };
   m.customProgramCacheKey = () => base.customProgramCacheKey() + '-' + key;

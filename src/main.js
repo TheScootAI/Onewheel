@@ -7,11 +7,16 @@ import { trailAhead, trailDX, trailX, nearestTrail, placeAt, setCourse, PLACE_PE
 import { pickCourse } from './course.js';
 import { loadSection } from './sectionload.js';
 import { TIME, TIME_NAME, saveTime, headlightWanted, headlightLevel } from './timeofday.js';
-import { STYLE_NAME, DEFAULT_STYLE } from './styles.js';
+import { STYLE_NAME, DEFAULT_STYLE, KIT } from './styles.js';
 // (the page says which art style it is in, for a style's own menu and HUD colours in index.html: html[data-style='...'].
 // The launch page sets it at the tap; this covers a load that skipped the launch page. Original has none.)
 if (STYLE_NAME !== DEFAULT_STYLE) document.documentElement.dataset.style = STYLE_NAME;
 else delete document.documentElement.dataset.style;
+// (the storybook style's own objects, docs/features/style-storybook.md. Imported statically: a dynamic import makes a second
+// chunk that asks for app.js without the entry's ?v= query, and the browser then runs the whole game twice.)
+import { buildStorybookTrees } from './storybook/trees.js';
+import { storybookProps } from './storybook/props.js';
+import { Doll } from './storybook/figure.js';
 import { buildPrototypes, texturesReady } from './world/trees.js';
 import { downloads, fileName } from './downloads.js';
 import { Water } from './world/water.js';
@@ -152,6 +157,8 @@ async function boot() {
   let bootDone = false;
   const slowRiders = +(params.get('slowriders') || 0); // test hook: a pick's download after boot takes this many ms longer
   function riderFile(name, low = false) {
+    // (the storybook style, styles.js KIT: a character is a painted doll built here, src/storybook/figure.js; there is no file)
+    if (KIT === 'storybook') return { p: Promise.resolve(name), ctrl: null, low: false, done: true };
     let f = riderFiles.get(name);
     if (f) {
       if (!low) f.low = false; // a pick needs it now: never abort it
@@ -181,6 +188,7 @@ async function boot() {
     riderFiles.set(name, f);
     return f;
   }
+  const builtIn = (name) => KIT !== 'storybook' && BUILT_IN.has(name); // (the storybook style draws the mannequin as a doll too, like any character)
   const picks = new Picks(); // the current pick of each body: the last pick wins, and the Ride button waits for those only
   const built = { player: new Built(3, disposeSkin), friend0: new Built(2, disposeSkin), friend1: new Built(2, disposeSkin) };
   const building = new Map(); // body:name -> Promise<Skin>
@@ -192,7 +200,7 @@ async function boot() {
     const key = body + ':' + name;
     if (!building.has(key)) {
       const p = riderFile(name)
-        .p.then(parseSkin)
+        .p.then(KIT === 'storybook' ? (id) => new Doll(id) : parseSkin)
         .then((s) => (built[body].put(name, s), s))
         .finally(() => building.delete(key));
       building.set(key, p);
@@ -210,9 +218,9 @@ async function boot() {
   // (picks are bound by their data attribute only: the arrows, the Solo chip, FPS and Full screen share their containers)
   const loader = new THREE.TextureLoader();
   const A = import.meta.env.BASE_URL + 'assets/';
-  const grassCardTexture = loader.loadAsync(A + 'grass_card.webp');
+  const grassCardTexture = KIT === 'storybook' ? null : loader.loadAsync(A + 'grass_card.webp'); // (the storybook's grass is strokes, not a card)
   const G = A + (quality.ground === 'lite' ? 'ground/lite/' : 'ground/');
-  const groundTextures = Promise.all(
+  const groundTextures = KIT === 'storybook' ? Promise.resolve(null) : Promise.all( // (the storybook's ground is painted in the shader: nothing to download)
     GROUND_LAYERS.map(async ({ name }) => {
       const [col, nrm] = await Promise.all([loader.loadAsync(`${G}${name}_col.webp`), loader.loadAsync(`${G}${name}_nrm.webp`)]);
       return [name, { col, nrm }];
@@ -221,7 +229,8 @@ async function boot() {
 
   hud.progress(0.05, 'Growing the forest');
   await nextFrame();
-  const protos = await buildPrototypes(async (f) => {
+  // (the storybook style, styles.js KIT: its own trees, src/storybook/trees.js, and nothing to download for them)
+  const protos = await (KIT === 'storybook' ? buildStorybookTrees : buildPrototypes)(async (f) => {
     hud.progress(0.05 + f * 0.5);
     await nextFrame();
   });
@@ -304,12 +313,13 @@ async function boot() {
   const rescue = new Rescue(scene, traffic);
   // The scanned props are a nicety: they start downloading only now, so they do not
   // compete with the textures above, and the ride never waits for them or fails with them.
-  const propsDone = loadProps(A + 'props/', loader)
+  // (the storybook style draws its own, built here and now: src/storybook/props.js)
+  const propsDone = (KIT === 'storybook' ? Promise.resolve().then(storybookProps) : loadProps(A + 'props/', loader))
     .then((p) => cover.addProps(p))
     .catch((err) => console.warn('scanned props unavailable:', err));
   // The Valley meadow plants baked into flower cards (meadowcards.js; off with ?cards=old): after the
   // props, never waited for; the procedural daisies show until they are in.
-  const cardsDone = (valleyCardsOn(params) ? propsDone.then(() => Promise.all([loader.loadAsync(A + 'valley_cards.webp'), fetch(A + 'valley_cards.json').then((r) => r.json())])) : Promise.resolve(null))
+  const cardsDone = (valleyCardsOn(params) && KIT !== 'storybook' ? propsDone.then(() => Promise.all([loader.loadAsync(A + 'valley_cards.webp'), fetch(A + 'valley_cards.json').then((r) => r.json())])) : Promise.resolve(null))
     .then((c) => c && cover.addMeadowCards(c[0], c[1]))
     .catch((err) => console.warn('meadow cards unavailable:', err));
 
@@ -370,8 +380,8 @@ async function boot() {
     applyBoardStyle(); // a picked rail colour stays; 'Character' follows the rider
     for (const b of riderButtons) b.classList.toggle('sel', b.dataset.r === name);
     refreshMenu();
-    const ready = BUILT_IN.has(name) ? null : built.player.get(name);
-    if (ready || BUILT_IN.has(name)) {
+    const ready = builtIn(name) ? null : built.player.get(name);
+    if (ready || builtIn(name)) {
       picks.none('player', name);
       rider.setLoading(null);
       rider.setSkin(ready); // built already: no stand-in at all
@@ -421,8 +431,8 @@ async function boot() {
   // (a built character comes back at once; else a promise of { skin }, or null when overtaken: friends.js set)
   const friends = new Friends(scene, sim.colliders, (name, slot) => {
     const body = 'friend' + slot;
-    const ready = name && !BUILT_IN.has(name) ? built[body].get(name) : null;
-    if (ready || !name || BUILT_IN.has(name)) {
+    const ready = name && !builtIn(name) ? built[body].get(name) : null;
+    if (ready || !name || builtIn(name)) {
       picks.none(body, name);
       built[body].wear(ready ? name : '');
       return ready;
@@ -585,7 +595,7 @@ async function boot() {
   // pick's neighbours first. Bytes only: a character is built when it is picked (25 to 45 ms).
   // Not with Save-Data or on 2G; ?noprefetch turns it off. No time limit; a failure is left to a pick.
   async function prefetchRiders() {
-    if (params.has('noprefetch') || !prefetchAllowed(navigator.connection)) return;
+    if (KIT === 'storybook' || params.has('noprefetch') || !prefetchAllowed(navigator.connection)) return; // (the storybook's dolls are built, not fetched)
     await Promise.all([propsDone, cardsDone, voicesDone, timberDone]).catch(() => {});
     const idle = () => new Promise((r) => (window.requestIdleCallback ? requestIdleCallback(() => r(), { timeout: 3000 }) : setTimeout(r, 400)));
     const failed = new Set();

@@ -14,10 +14,13 @@ import * as THREE from 'three';
 import { groundHeight, sectionSkills } from './land.js';
 import { trailSkills, trailBeams, skillLineY, skillPoint, skillLocal, skillCollide, skillPanelCollide, seesawSlope, SEESAW_T } from './skillplan.js';
 import { damp, makeRng } from '../util.js';
+import { unitBox, unitLog } from '../storybook/paint.js';
+import { KIT } from '../styles.js';
+
 
 const RANGE = 230; // m of z: built inside this, dropped beyond it
-const BOX = new THREE.BoxGeometry(1, 1, 1);
-const LOG = new THREE.CylinderGeometry(0.5, 0.5, 1, 9).rotateZ(Math.PI / 2); // a unit log lying along x
+const BOX = KIT === 'storybook' ? unitBox(17, 0.02) : new THREE.BoxGeometry(1, 1, 1); // (the storybook style: drawn by hand, src/storybook/paint.js)
+const LOG = KIT === 'storybook' ? unitLog(7, 5) : new THREE.CylinderGeometry(0.5, 0.5, 1, 9).rotateZ(Math.PI / 2); // a unit log lying along x
 const UPRIGHT = Math.PI / 2;
 // Tints multiply the timber texture (a mid brown), so they run well over 1.
 const TIMBER = [1.8, 1.55, 1.18];

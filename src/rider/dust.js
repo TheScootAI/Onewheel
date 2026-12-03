@@ -2,6 +2,7 @@
 // the contact patch when accelerating, carving, landing or ploughing through duff.
 
 import * as THREE from 'three';
+import { KIT } from '../styles.js';
 
 const MAX = 90;
 // The tail dragging down a steep face (physics.js "Tail drag"): a spray of pale dust and grit flung up behind the
@@ -16,9 +17,18 @@ function puffTexture() {
   c.width = c.height = 64;
   const g = c.getContext('2d');
   const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-  grad.addColorStop(0, 'rgba(255,255,255,0.9)');
-  grad.addColorStop(0.4, 'rgba(255,255,255,0.35)');
-  grad.addColorStop(1, 'rgba(255,255,255,0)');
+  if (KIT === 'storybook') {
+    // the storybook style: a puff is a dab of pale paint with an edge, not a soft glow
+    grad.addColorStop(0, 'rgba(255,255,255,0.78)');
+    grad.addColorStop(0.62, 'rgba(255,255,255,0.7)');
+    grad.addColorStop(0.7, 'rgba(255,255,255,0.95)');
+    grad.addColorStop(0.78, 'rgba(255,255,255,0)');
+    grad.addColorStop(1, 'rgba(255,255,255,0)');
+  } else {
+    grad.addColorStop(0, 'rgba(255,255,255,0.9)');
+    grad.addColorStop(0.4, 'rgba(255,255,255,0.35)');
+    grad.addColorStop(1, 'rgba(255,255,255,0)');
+  }
   g.fillStyle = grad;
   g.fillRect(0, 0, 64, 64);
   return new THREE.CanvasTexture(c);
@@ -56,9 +66,9 @@ export class Dust {
     this.vel[i * 3 + 1] = vy;
     this.vel[i * 3 + 2] = vz;
     this.life[i] = this.maxLife[i] = 0.5 + Math.random() * 0.6;
-    this.col[i * 4] = 0.5 * tone;
-    this.col[i * 4 + 1] = 0.42 * tone;
-    this.col[i * 4 + 2] = 0.3 * tone;
+    this.col[i * 4] = (KIT === 'storybook' ? 0.86 : 0.5) * tone; // (the storybook's dust is the tread's pale sand)
+    this.col[i * 4 + 1] = (KIT === 'storybook' ? 0.72 : 0.42) * tone;
+    this.col[i * 4 + 2] = (KIT === 'storybook' ? 0.5 : 0.3) * tone;
   }
 
   update(sim, dt) {

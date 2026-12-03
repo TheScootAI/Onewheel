@@ -105,7 +105,7 @@ async function shoot(browser, base, v, out, verbose) {
     if (!ready) say('ready timeout (shot taken anyway)');
     if (v.js || v.view || v.workshop) {
       const r = await page.evaluate(viewScript(v));
-      if (r !== undefined) say('result: ' + JSON.stringify(r).slice(0, 600));
+      if (r !== undefined) say('result: ' + JSON.stringify(r).slice(0, +process.env.SHOT_RESULT || 600)); // (SHOT_RESULT=N: a longer result)
     }
     await page.waitForTimeout(v.wait ?? 300);
     await page.screenshot({ path: file });
