@@ -12,10 +12,10 @@ export class Hud {
       hud: $('hud'), spd: $('spd'), unit: $('unit'), batt: $('batt'), battPct: $('battPct'), dist: $('dist'), top: $('top'), seg: $('seg'), warn: $('warn'),
       segTime: $('segTime'), segName: $('segName'), segBest: $('segBest'), hint: $('hint'), fps: $('fps'), menu: $('menu'), loading: $('loading'), loadBar: $('loadBar'), loadText: $('loadText'), loadDetail: $('loadDetail'), retry: $('retry'), air: $('air'),
       fade: $('fade'), sticks: [$('stickL'), $('stickR')], menuSub: $('menuSub'),
-      hp: $('hp'), hpFill: $('hpFill'), hpPct: $('hpPct'), hpDmg: $('hpDmg'),
+      hp: $('hp'), hpFill: $('hpFill'), hpPct: $('hpPct'),
     };
-    this.crashDamage = 0; // the last fall's health damage, added to the crash line ('Hard landing  -23')
-    this.hitTimers = [0, 0];
+    this.hitTimers = [0, 0]; // the health hit's two steps (hurt): let the fill drop, shrink back
+    this.hpHoldUntil = 0; // performance.now() until which the meter keeps showing the value before the fall (while it grows)
     this.metric = false;
     try {
       this.metric = localStorage.getItem('tf-units') === 'metric';
@@ -126,13 +126,14 @@ export class Hud {
     });
   }
 
-  // --- health (health.js): the meter under the battery, a pulse and a floating '-18' on each fall
+  // --- health (health.js): the meter under the battery; a fall makes it big while it drops
   /** ?health=off: no meter. */
   healthOff(off) {
     this.el.hp.hidden = off;
   }
   /** Every frame: the meter's fill, percent and colour (green, amber under MID, red and a slow pulse under LOW). */
   health(h) {
+    if (performance.now() < this.hpHoldUntil) return; // (a hit: the old value stays until the meter has grown)
     const e = this.el;
     this.set('hp', h.shown, (v) => {
       e.hpFill.style.width = v + '%';
@@ -141,21 +142,58 @@ export class Hud {
       e.hp.classList.toggle('low', v < LOW);
     });
   }
-  /** A fall cost `damage` points: the meter pulses once and the number floats up beside it for about 1.2 s. */
+  /**
+   * A fall cost `damage` points (main.js onCrash; never healing): the meter grows about 2.2x from its corner
+   * (index.html .hp.hpHit), the fill drops from the old value to the new while it is big, holds a beat, then
+   * shrinks back. Wall time (setTimeout), so it plays out the same paused or not; prefers-reduced-motion: smaller
+   * and shorter. No number: the bar shows it (the owner: "You can remove the -20 for the health in the top message
+   * when you crash. Just put the text message.").
+   */
   hurt(damage) {
-    this.crashDamage = damage;
     if (!(damage > 0)) return;
     const e = this.el;
-    e.hpDmg.textContent = '\u2212' + damage;
-    // the one-shot pulse (0.5 s) and the number (1.2 s), then .hit goes so the low-health pulse (index.html .hp.low:not(.hit)) comes back
-    [e.hp, e.hpDmg].forEach((el, i) => {
-      el.classList.remove('hit');
-      void el.offsetWidth; // (restart the animation)
-      el.classList.add('hit');
-      clearTimeout(this.hitTimers[i]);
-      this.hitTimers[i] = setTimeout(() => el.classList.remove('hit'), i ? 1250 : 550);
-    });
-    this.warnText = null; // (the crash line picks up the number)
+    let calm = false;
+    try {
+      calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    } catch { /* ignore */ }
+    const grow = calm ? 120 : 230; // ms: the meter grows, still showing the value before the fall
+    const shrink = calm ? 800 : 1650; // ms: back to its own size (the drop and a beat at the new value done)
+    clearTimeout(this.hitTimers[0]);
+    clearTimeout(this.hitTimers[1]);
+    if (!e.hp.classList.contains('hpHit')) this._hpPlace(calm ? 1.6 : 2.2);
+    e.hp.classList.add('hpHit');
+    this.hpHoldUntil = performance.now() + grow;
+    this.hitTimers[0] = setTimeout(() => (this.hpHoldUntil = 0), grow);
+    this.hitTimers[1] = setTimeout(() => e.hp.classList.remove('hpHit'), shrink);
+  }
+
+  /**
+   * Where the big meter goes. It grows from its top-left corner, unless that would push the percent off the right of
+   * the screen (held upright it ends the TOP line): then the origin moves right just enough to keep it 8 px in. And
+   * where, big, it would reach into the band the toasts and subtitles use (#air: a fall is when they come), it drops
+   * below that band for the moment (--hp-dy), then goes back with the shrink.
+   */
+  _hpPlace(scale) {
+    const e = this.el;
+    let ox = 0;
+    let dy = 0;
+    try {
+      const box = e.hp.getBoundingClientRect();
+      const c = e.hpPct.getBoundingClientRect().right - box.left; // the content's width (the box may be the row's full width)
+      const need = (box.left + scale * c - (innerWidth - 8)) / (scale - 1);
+      ox = Math.max(0, Math.min(need, (box.left - 8) / (scale - 1), c));
+      const right = box.left + ox + scale * (c - ox);
+      const bottom = box.top + scale * box.height;
+      // #air (index.html: under the centred speed, or under the left stack held upright): measured, so a move of it needs no change here.
+      // It is a subtitle up to min(50vw, 460px) wide and about three 21 px lines, whether or not one is showing now.
+      const air = e.air.getBoundingClientRect();
+      const airW = Math.min(0.5 * innerWidth, 460);
+      const airLeft = innerWidth / 2 - airW / 2;
+      const airTop = air.top;
+      if (right > airLeft - 6 && bottom > airTop - 4) dy = Math.max(0, airTop + 68 - box.top);
+    } catch { /* no layout (tests) */ }
+    e.hp.style.transformOrigin = ox > 0 ? `${ox.toFixed(1)}px 0` : '';
+    e.hp.style.setProperty?.('--hp-dy', dy.toFixed(0) + 'px');
   }
 
   /** Brief centre-screen note ("Bonk!", "0.7 s air"). @returns false if a subtitle held it back */
@@ -224,9 +262,8 @@ export class Hud {
 
     let warn = '';
     let bad = false;
-    if (!sim.crashed && this.crashDamage && !sim.crashCause) this.crashDamage = 0;
     if (sim.crashed) {
-      warn = ({ nosedive: 'Nosedive — you out-leaned the motor', tree: 'Tree.', rock: 'Clipped an obstacle', landing: 'Hard landing', sideways: 'Landed sideways', rut: sim.rutGroove ? 'Rutted! Over 15 mph a groove throws you' : 'Rutted! Slow down and ride one groove', water: 'Splash!', cabin: 'Somebody lives there', sign: 'That sign was the warning', landmark: 'That was built to last', rail: 'Into the rail', brush: 'Swallowed by the bushes', wobble: 'Speed wobble — you held it on', pileup: 'Pile-up! Ran into a fallen rider', tail: 'Tail drag — commit and lean forward' }[sim.crashCause] || 'Wipe-out') + (this.crashDamage > 0 ? '  \u2212' + this.crashDamage : '');
+      warn = ({ nosedive: 'Nosedive — you out-leaned the motor', tree: 'Tree.', rock: 'Clipped an obstacle', landing: 'Hard landing', sideways: 'Landed sideways', rut: sim.rutGroove ? 'Rutted! Over 15 mph a groove throws you' : 'Rutted! Slow down and ride one groove', water: 'Splash!', cabin: 'Somebody lives there', sign: 'That sign was the warning', landmark: 'That was built to last', rail: 'Into the rail', brush: 'Swallowed by the bushes', wobble: 'Speed wobble — you held it on', pileup: 'Pile-up! Ran into a fallen rider', tail: 'Tail drag — commit and lean forward' }[sim.crashCause] || 'Wipe-out');
       bad = true;
     } else if ((sim.faceScrape ?? sim.tailScrape) > 0.15) {
       warn = 'Lean forward — tail dragging'; // (physics.js "Tail drag": only while a face scrapes, never a quick stop's slam; calm, not the red 'bad')

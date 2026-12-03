@@ -38,8 +38,15 @@ paramedics have you.") and its fourth tile is the last fall (the `'nosedive'` ti
    `nearestTrail` / `surfaceHeight` only (never `s + dist`); it is not solid and has no physics.
 4. **Stopped** (`SHOW_TIME` 4.5 s): the light bar flashes red and blue in turn (a double flash each,
    `FLASH_HZ` 2.2), a soft red / blue wash lies on the ground round it, the siren goes from the wail
-   to the hi-lo. After `MEDIC_OUT` 0.5 s two medics get out (inside the van's box at first, so they
-   never pop in) and walk at `MEDIC_V` 1.8 m/s to stand `MEDIC_STAND` 0.85 m from the rider.
+   to the hi-lo. After `MEDIC_OUT` 0.5 s two medics get out on the side of the van nearest the rider
+   (the owner, 2026-12-03: "when the guys come out of the ambulance, just have them start on the side that
+   is closest to the player.  Right now they come walking through the ambulance."): at the cab door and
+   the side door, just clear of the van's footprint (`FOOT_HALF_W` 1.18 m to the mirrors, `FOOT_FRONT`
+   2.74 m, `FOOT_BACK` 2.46 m: `rescue.js`'s model), and walk at `MEDIC_V` 1.8 m/s to stand `MEDIC_STAND`
+   0.85 m from the rider. A straight line that would cross the van (kept `MEDIC_R` 0.3 m off it) goes round
+   its near corner first (`_goal`, `segmentHitsBox`); a spot by the rider that would be against the van is
+   pushed out to its nearest face. They now appear beside the door (they used to start inside the box and
+   walk out through the bonnet).
 5. **Over**: the Ride over screen (`#rideOver`, `rideover.js`): distance (the HUD's unit), ride time,
    top speed this ride (`hud.top`), the nosedive speed (or, out of health, the last fall), Falls and
    Damage taken (`health.js`), in three columns (two on a narrow screen), and **Ride again** (behind the fade: back
@@ -59,7 +66,8 @@ The friends react through the existing `crash` chatter event (no new lines were 
   machine `idle -> dispatched -> arriving -> stopped -> over`, its pose, the medics), `rideStats()`
   and `clock()` for the screen. `tests/ambulance.test.mjs`: 29.9 mph no, 30.1 yes, other causes
   never, switch counts, slow then fast in one ride, the sequence in order and on time at several
-  places both ways, where it stops, the medics, `reset()`, the numbers, and a `BoardSim` held at
+  places both ways, where it stops, the medics (they start on the rider's side and never enter the van's
+  footprint: 40 rides, both ways, the body either side), `reset()`, the numbers, and a `BoardSim` held at
   31 mph with full lean on a flat stretch nosediving and sending it (forward and switch; 29 mph
   does neither).
 - `src/world/rescue.js`: the van, built on the first frame that shows one and disposed on Ride

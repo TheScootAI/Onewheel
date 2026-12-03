@@ -142,7 +142,7 @@ and feel them on an Android phone or through a gamepad's rumble (iPhone Safari l
 
 **Health**: the heart under the battery starts every ride at 100%. Every fall costs some, more the faster you
 were going (a splash or the bushes hardly any, a hard landing by how hard you hit); ride clean and it slowly comes
-back. Run out and the ambulance carts you off (lights and siren; the ride is over: Ride again, or back to the menu). A nosedive at max speed costs 60 to 78 at once, so a second one ends it. Five to seven falls at 15 to 20 mph will do it.
+back; a fall makes the meter jump up big while it drops, so you know it hurt. Run out and the ambulance carts you off (lights and siren; the ride is over: Ride again, or back to the menu). A nosedive at max speed costs 60 to 78 at once, so a second one ends it. Five to seven falls at 15 to 20 mph will do it.
 `?health=off` turns the damage off.
 
 **Speed edge blur**: past 16 mph the edges of the picture blur outward a little (light at 20 mph, full by 30); the middle stays sharp. `?speedblur=0` turns it off. It is the first thing the game gives up when frames are slow.
