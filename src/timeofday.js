@@ -109,7 +109,7 @@ export const TIME_PRESETS = {
     // ground `aim` m ahead; cone half-angle in degrees. Intensity in candela (three's physical units).
     // A nearly level beam that throws far: the owner, "it needs to light the ground less and light the
     // distance more" (the ground within 1.3 m is outside the cone, full strength only from 4 m; decay 0.5
-    // keeps trunks 20 to 50 m out lit). tests/headlight.test.mjs pins the shape.
+    // keeps trunks 20 to 40 m out lit). tests/headlight.test.mjs pins the shape.
     headlight: { color: [1.0, 0.85, 0.66], intensity: 90, distance: 60, angle: 18, penumbra: 0.7, decay: 0.5, up: 0.3, ahead: 0.42, aim: 60 },
   },
 };

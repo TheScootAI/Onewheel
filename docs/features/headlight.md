@@ -72,18 +72,21 @@ axis, then a smooth fall to the edge), **90 cd, reach 60 m, decay 0.5**.
 
 - The ground within 1.3 m of the lamp is outside the cone, and the ground reaches the beam's full
   strength only about 4 m out (5.4 degrees below the axis). On level ground the most any ground
-  gets is about 9 (three's units: cd x falloff x cos) at 2 m, against 29 from the old beam at 1 m
+  gets is about 9 (three's units: cd x falloff x cos) at 2 m, against 25 from the old beam at 1 m (its peak 29)
   (`tests/headlight.test.mjs` pins it: less than 0.7 of what a trunk 30 m out gets, from 1.3 to 12 m).
 - Decay 0.5 (not 2) is what lets it reach: an upright face on the axis gets 40 at 5 m, 28 at 10 m,
   14 at 30 m, 9 at 40 m, 3 at 50 m (the sunset's sun is 5.6). The tread far ahead is lit at a
   grazing angle, so it is trunks, bushes, ferns and friends down the trail that catch it.
 - Decay 1 (12 degrees, 300 cd, aimed 30 m) lit the tread 3 to 15 m out but hardly anything past 20 m
-  (the far box below: +0.7 to +1.8), and lit a friend 6 m ahead brighter than this one does.
+  (the far box: +0.7 to +1.8 at z 3130 and z 150, against +3.6 to +8.4 now); on paper it puts more
+  on a friend 6 m ahead (50 against 37 on the axis), though the wider cone here lights more of a
+  friend's body.
 - It pitches with the deck: at full throttle (the nose 0.085 rad down) the near box is still +1.2,
   the near ground at most a strip just past the nose; in pushback (0.11 rad up) the beam lifts
   about 6 degrees into the trees (not shot with these numbers).
-- Impostors do not take it: on High they start at about 62 m (`lod1` 72 less its 10 m band), past
-  the 60 m reach, so no lit trunk goes dark at the swap.
+- Impostors do not take it: on High they fade in from `lod1` 72 m (times a per-tree factor in
+  `forest.js`) less its 10 m band, about 62 m, so at most the last few metres of the reach, where
+  the light is down to 3 or less, meet the swap.
 
 Measured (sunset, High, 844 x 390, solo, the sun in front: `?friends=` so nobody stands in the
 boxes): mean luminance, 0 to 255 on the sRGB values, of three boxes of the frame, the light's share
@@ -97,7 +100,7 @@ above the same view without it (`?headlight=0`): **near** (the bottom centre: le
 | z 150 (pine forest, sun ahead) | +23.7 / +2.7 | +11.1 / +26.3 | +0.1 / +8.4 |
 | z 700 (aspens, open) | +21.8 / +1.9 | +6.0 / +12.0 | +0.3 / +0.1 |
 
-Same-build reruns move a box by up to about 3 (motes, noise); the far box is mostly bright sky
+Two runs of the same solo view agree to about 0.3 in each box; the far box is mostly bright sky
 and sun haze, so lit trunks there show as a few points. With the two friends along the friend
 5 to 10 m ahead is lit warm (bright on a white shirt, not a white blob as 120 cd made it).
 
@@ -183,12 +186,15 @@ The far beam, the same command: the same draw calls and triangles at all three v
   camera (R1: the pool is the bright patch at the bottom edge, the rider's front softly lit). The trail still
   reads at a glance in each. (That was the first, wide beam.)
 - **Checked for the far beam** (sunset, High, 844 x 390): riding into the sun at z 3130 and z 150,
-  the aspens at z 700, the open meadow at z 2050, solo and with friends, level and at full throttle
+  the aspens at z 700, solo and with friends, level and at full throttle
   (nose down): no pool at the legs; a warm streak up the tread from 2 to
-  3 m past the nose, ferns and bushes 5 to 15 m out lit, trunks 20 to 50 m down the trail lit (a
-  difference picture against no light shows them); friends ahead lit warm. No console errors.
+  3 m past the nose, ferns and bushes 5 to 15 m out lit, trunks about 20 to 35 m down the trail lit (a
+  difference picture against no light shows them); friends ahead lit warm. No console errors. In
+  full open sun (z 2050, the trail in direct light) it barely reads (near +4.4, mid +4.2): the sun
+  there is brighter than the beam.
 - **Not checked**: anything on a phone's screen or GPU, the frame rate, how it looks while riding
   (the beam sweeping through a turn), a friend right in front of the lamp (decay 0.5: one 2 m ahead
   gets about 64, brighter than one at 6 m), riding switch on screen (only by the test), fords and the
   great lake (water does not take it), Ultra and Medium shots, the pause menu, the look-back camera
-  with the far beam.
+  with the far beam, a climb (the deck pitches with part of the slope, so on a steep climb under
+  throttle the beam meets the ground nearer: z 930 not shot).
