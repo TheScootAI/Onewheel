@@ -69,7 +69,7 @@ The same list is in the game: **Controls** on the title screen's Ride step (and 
 | `P` / `Esc` | Pause: back to the title screen (a phone has a pause button, top right; a gamepad Start) |
 | `U` | mph ↔ km/h |
 | `F` | Frame-rate readout (also the **FPS** button in the pause menu, for phones; it always starts off) |
-| Touch | Two on-screen sticks. Left thumb: up/down speed. Right thumb: left/right steer. A Jump button sits on the right edge. The same in both control modes |
+| Touch | Two on-screen sticks. Left thumb: up/down speed. Right thumb: left/right steer. A Jump button sits on the right edge, pause top right. No touch control for look behind or taunt (a controller or keyboard). The same in both control modes |
 | Gamepad | Left stick: up/down speed. Right stick: left/right steer. A (Cross) or the right trigger (R2) jumps (hold to preload); the triggers are not speed. Hold RB (R1) to look behind (B on the keyboard). LB (L1) taunts the friends into a race and back (G). Start pauses, Y resets. Sticks never move the ride's camera |
 | Gamepad in the menus | D-pad or left stick moves the ring, A selects, B goes back, LB / RB change steps, Y opens the Workshop, Start rides (or resumes). Workshop: right stick looks round, LT / RT zoom. Ride over: B Menu, Start Ride again. It rumbles for bonks, landings, knocks, rut kicks, the pushback beep and buzz, a speed wobble, falls (harder the more health they cost) and the ambulance. Arrow keys, Enter and Backspace move round the menus too |
 
