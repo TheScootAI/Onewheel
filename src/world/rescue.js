@@ -11,6 +11,7 @@
 // hiker meshes through world/traffic.js (its `extra` list).
 
 import * as THREE from 'three';
+import { unitBox } from '../toon/kit.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { surfaceHeight } from './land.js';
 import { painted } from '../storybook/paint.js';
@@ -29,7 +30,8 @@ const GLOW_N = 10; // its grid, a side
 
 /** A box centred at c with half sizes h, vertex-coloured. */
 function box(c, h, color) {
-  const g = new THREE.BoxGeometry(h[0] * 2, h[1] * 2, h[2] * 2);
+  // (the Pixar style: a toy van, every box rounded off; src/toon/kit.js)
+  const g = KIT === 'pixar' ? unitBox(0.2).scale(h[0] * 2, h[1] * 2, h[2] * 2) : new THREE.BoxGeometry(h[0] * 2, h[1] * 2, h[2] * 2);
   g.translate(c[0], c[1], c[2]);
   return paint(g, color);
 }

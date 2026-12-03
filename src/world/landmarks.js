@@ -21,6 +21,7 @@
 // a lattice of them is a flicker: the white bands of the mast vanished against the sky.
 
 import * as THREE from 'three';
+import { unitBox as toonBox, unitRound as toonRound } from '../toon/kit.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { groundHeight, landmarkAt, landmarkCollide, powerLineHeight, LANDMARK_PERIOD } from './land.js';
 import { shared, FOG_HAZE_GLSL } from './env.js';
@@ -42,10 +43,11 @@ const FAR_MAST = 2.0;
 const KEEP = 50; // m of hysteresis before one is dropped again
 
 // (the storybook style, styles.js KIT: the same unit shapes drawn by hand, src/storybook/paint.js)
-const BOX = KIT === 'storybook' ? unitBox(11) : new THREE.BoxGeometry(1, 1, 1);
-const CYL = KIT === 'storybook' ? unitRound(10, 1, 3) : new THREE.CylinderGeometry(0.5, 0.5, 1, 14);
-const CONE = KIT === 'storybook' ? unitRound(10, 0, 5) : new THREE.CylinderGeometry(0, 0.5, 1, 14);
-const TAPER = KIT === 'storybook' ? unitRound(9, 0.6, 7) : new THREE.CylinderGeometry(0.3, 0.5, 1, 12); // a mast that narrows to 0.6 of its foot
+// (the Pixar style, KIT 'pixar': every part rounded off, the same extents; src/toon/kit.js)
+const BOX = KIT === 'storybook' ? unitBox(11) : KIT === 'pixar' ? toonBox(0.1) : new THREE.BoxGeometry(1, 1, 1);
+const CYL = KIT === 'storybook' ? unitRound(10, 1, 3) : KIT === 'pixar' ? toonRound(0.5) : new THREE.CylinderGeometry(0.5, 0.5, 1, 14);
+const CONE = KIT === 'storybook' ? unitRound(10, 0, 5) : KIT === 'pixar' ? toonRound(0) : new THREE.CylinderGeometry(0, 0.5, 1, 14);
+const TAPER = KIT === 'storybook' ? unitRound(9, 0.6, 7) : KIT === 'pixar' ? toonRound(0.3, 12) : new THREE.CylinderGeometry(0.3, 0.5, 1, 12); // a mast that narrows to 0.6 of its foot
 const PYRAMID = new THREE.CylinderGeometry(0, Math.SQRT1_2, 1, 4).rotateY(Math.PI / 4); // a hip roof over a unit square
 const GEOMETRY = { box: BOX, cyl: CYL, cone: CONE, taper: TAPER, pyramid: PYRAMID };
 // three blades in the xy plane about the origin, each one unit long: the root broad, the tip fine

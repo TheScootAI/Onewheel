@@ -344,8 +344,26 @@ export const STYLES = {
   },
 };
 
-/** The cartoon family's knobs, or null (every line of GLSL they stand for is then left out). Never set with STYLE. */
-export const ART = STYLE_NAME === 'cartoon' ? STYLES.cartoon : null;
+// Pixar: the cartoon look's light and colour, and every object drawn is a new, simple, rounded shape built in
+// code (src/toon/; docs/features/style-pixar.md). Which objects are drawn is styles.js KIT ('pixar'), not a number here.
+{
+  const c = STYLES.cartoon;
+  STYLES.pixar = {
+    ...c,
+    time: {
+      day: { ...c.time.day, sun: [1.0, 0.84, 0.56], sunIntensity: 4.8, hemiSky: [0.3, 0.62, 1.0], hemiGround: [0.36, 0.4, 0.2], hemiIntensity: 2.0, rim: 1.0, grade: [[0.84, 1.0, 1.16], [1.08, 1.0, 0.88], 1.34, 0.03] },
+      sunset: { ...c.time.sunset, rim: 1.5 },
+    },
+    cloud: [0.6, 0.64],
+    bark: { ...c.bark, flare: 0 }, // (the new trunks carry their own flare in the model: src/toon/trees.js)
+    vignette: 0.16,
+    // the ground is painted, not photographed (terrain.js): clean colours, soft blotches, an orange ribbon of trail
+    ground: { ...c.ground, paint: true, flat: 1, needles: [0.19, 0.2, 0.06], leaves: [0.3, 0.27, 0.07], grass: [0.085, 0.27, 0.035], trail: [0.62, 0.24, 0.08] },
+  };
+}
+
+/** The cartoon family's knobs (the cartoon, and Pixar on top of it), or null (every line of GLSL they stand for is then left out). Never set with STYLE. */
+export const ART = STYLE_NAME === 'cartoon' ? STYLES.cartoon : STYLE_NAME === 'pixar' ? STYLES.pixar : null;
 
 /** A time of day's preset as a style lights it: the preset itself (the same object) when there is no style. */
 export function styled(preset, style, name) {

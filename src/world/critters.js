@@ -19,6 +19,8 @@ const TAU = Math.PI * 2;
 const X = new THREE.Vector3(1, 0, 0);
 const Z = new THREE.Vector3(0, 0, 1);
 const sat = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
+const TOON_HEAD = 1.45; // the Pixar style: how much a head (and what is on it) grows
+const TOON_FAT = 1.22; // ... and how much fatter everything else is
 
 /** A section of a tube: centre, half width, half depth, bone (index name, or [a, b, weight of a]), colour. */
 export const s = (x, y, z, rx, ry, bone, color) => ({ x, y, z, rx, ry, bone, color });
@@ -38,6 +40,33 @@ export class Kit {
     this.col = [];
     this.skin = [];
     this.idx = [];
+    // The Pixar style (docs/features/style-pixar.md): every animal and person built with this kit gets a big
+    // head (everything on the head bone and the bones hung from it grows about the head's pivot, pivots
+    // included, so the poses still turn them about the right points), fatter limbs and bodies, rounder
+    // tubes and brighter coats. `big[i]`: how much bone i's parts grow.
+    this.big = null;
+    if (KIT === 'pixar' && this.ix.head != null) {
+      const h = this.ix.head;
+      const hp = this.bones[h].pivot.clone();
+      this.big = this.bones.map((b, i) => {
+        let k = i;
+        while (k >= 0 && k !== h) k = this.bones[k].parent;
+        return k === h ? TOON_HEAD : 1;
+      });
+      this.bones.forEach((b, i) => {
+        if (i !== h && this.big[i] > 1) b.pivot.sub(hp).multiplyScalar(TOON_HEAD).add(hp);
+      });
+      this.headPivot = hp;
+    }
+  }
+
+  /** The Pixar style's section: grown about the head if it hangs from it, fatter otherwise. */
+  _toon(q) {
+    const b = q.bone;
+    const k = Array.isArray(b) ? this.big[this.ix[b[0]]] * b[2] + this.big[this.ix[b[1]]] * (1 - b[2]) : this.big[this.ix[b]];
+    const f = k > 1 ? k : TOON_FAT;
+    const hp = this.headPivot;
+    return { ...q, x: hp.x + (q.x - hp.x) * k, y: hp.y + (q.y - hp.y) * k, z: hp.z + (q.z - hp.z) * k, rx: q.rx * f, ry: q.ry * f };
   }
 
   /**
@@ -46,7 +75,8 @@ export class Kit {
    * running along X), cap (how far the rounded ends stick out, in radii).
    */
   tube(secs, opts = {}) {
-    const n = opts.sides || 8;
+    if (this.big) secs = secs.map((q) => this._toon(q));
+    const n = this.big ? Math.round((opts.sides || 8) * 1.5) : opts.sides || 8;
     const cap = opts.cap ?? 0.6;
     const belly = opts.belly != null ? new THREE.Color(opts.belly) : null;
     const base = this.pos.length / 3;
@@ -58,6 +88,7 @@ export class Kit {
     const push = (v, q, down) => {
       this.pos.push(v.x, v.y, v.z);
       c.set(q.color);
+      if (this.big && Math.max(c.r, c.g, c.b) - Math.min(c.r, c.g, c.b) > 0.03) c.offsetHSL(0, 0.12, 0.02); // (greys and blacks stay grey)
       if (belly && down > 0) c.lerp(belly, sat((down - (opts.bellyFrom ?? 0.4)) / 0.4));
       this.col.push(c.r, c.g, c.b);
       const b = q.bone;

@@ -17,6 +17,10 @@ else delete document.documentElement.dataset.style;
 import { buildStorybookTrees } from './storybook/trees.js';
 import { storybookProps } from './storybook/props.js';
 import { Doll } from './storybook/figure.js';
+// (the Pixar style's own objects, docs/features/style-pixar.md; static for the same reason)
+import { toonTrees } from './toon/trees.js';
+import { toonProps } from './toon/props.js';
+import { toonSkin } from './toon/character.js';
 import { buildPrototypes, texturesReady } from './world/trees.js';
 import { downloads, fileName } from './downloads.js';
 import { Water } from './world/water.js';
@@ -125,6 +129,7 @@ const FRIENDS_KEY = 'tf-friends';
 const START_KEY = 'tf-start'; // (sessionStorage only, across a reload: a checkpoint is never the default next visit)
 const RODE_KEY = 'tf-rode'; // set once a ride has started: the title screen then opens on its last step
 const FRIENDS_LIFT = 0.45; // m the camera rides higher with friends along: they are seen over the rider, not hidden behind
+if (KIT === 'pixar') BUILT_IN.clear(); // (the Pixar style: the mannequin is a character built like the others)
 const RIDER_NAMES = { howlau: 'HowLau' }; // display names that are not the id with a capital first letter
 const FRIEND_ORDER = ['howlau', 'gent', 'trooper', 'rootbeer', 'michelle', 'bolt', 'ranger', 'pixie']; // who comes along unless the player says otherwise (the owner: "friends should default to Howlau and Gent")
 
@@ -181,6 +186,13 @@ async function boot() {
     const ctrl = new AbortController();
     const slow = bootDone ? slowRiders : 0;
     f = { ctrl, low, done: false };
+    if (KIT === 'pixar') {
+      // the Pixar style builds every character in code (src/toon/character.js): nothing to download, the "file" is the name
+      f.done = true;
+      f.p = Promise.resolve(name);
+      riderFiles.set(name, f);
+      return f;
+    }
     f.p = fetchSkinFile(`${import.meta.env.BASE_URL}assets/rider/${name}.glb${import.meta.env.VITE_GLB_SUFFIX || ''}`, { signal: ctrl.signal, priority: low ? 'low' : 'auto' })
       .then((buf) => (slow ? new Promise((r) => setTimeout(() => r(buf), slow)) : buf))
       .finally(() => (f.done = true));
@@ -200,7 +212,7 @@ async function boot() {
     const key = body + ':' + name;
     if (!building.has(key)) {
       const p = riderFile(name)
-        .p.then(KIT === 'storybook' ? (id) => new Doll(id) : parseSkin)
+        .p.then(KIT === 'storybook' ? (id) => new Doll(id) : KIT === 'pixar' ? toonSkin : parseSkin)
         .then((s) => (built[body].put(name, s), s))
         .finally(() => building.delete(key));
       building.set(key, p);
@@ -220,7 +232,7 @@ async function boot() {
   const A = import.meta.env.BASE_URL + 'assets/';
   const grassCardTexture = KIT === 'storybook' ? null : loader.loadAsync(A + 'grass_card.webp'); // (the storybook's grass is strokes, not a card)
   const G = A + (quality.ground === 'lite' ? 'ground/lite/' : 'ground/');
-  const groundTextures = KIT === 'storybook' ? Promise.resolve(null) : Promise.all( // (the storybook's ground is painted in the shader: nothing to download)
+  const groundTextures = KIT === 'storybook' ? Promise.resolve(null) /* (the storybook's ground is painted in the shader: nothing to download) */ : KIT === 'pixar' ? Promise.resolve(Object.fromEntries(GROUND_LAYERS.map(({ name }) => [name, { col: new THREE.DataTexture(new Uint8Array(4), 1, 1), nrm: new THREE.DataTexture(new Uint8Array([128, 128, 255, 255]), 1, 1) }]))) /* (the Pixar style paints the ground: no photos) */ : Promise.all(
     GROUND_LAYERS.map(async ({ name }) => {
       const [col, nrm] = await Promise.all([loader.loadAsync(`${G}${name}_col.webp`), loader.loadAsync(`${G}${name}_nrm.webp`)]);
       return [name, { col, nrm }];
@@ -230,16 +242,17 @@ async function boot() {
   hud.progress(0.05, 'Growing the forest');
   await nextFrame();
   // (the storybook style, styles.js KIT: its own trees, src/storybook/trees.js, and nothing to download for them)
-  const protos = await (KIT === 'storybook' ? buildStorybookTrees : buildPrototypes)(async (f) => {
+  let protos = await (KIT === 'storybook' ? buildStorybookTrees : buildPrototypes)(async (f) => {
     hud.progress(0.05 + f * 0.5);
     await nextFrame();
   });
+  if (KIT === 'pixar') protos = toonTrees(protos); // the Pixar style: the same trees, measured the same, drawn as new shapes (src/toon/trees.js)
   hud.progress(0.56, 'Downloading tree textures');
   // With a multisampled scene target, alpha-to-coverage turns the hard cut-out edge of
   // every leaf card into a properly antialiased one (three applies it to alphaTest
   // materials on MSAA render targets too, not only on the canvas).
-  if (quality.msaa > 0) for (const p of protos) p.leafMat.alphaToCoverage = p.leafMat0.alphaToCoverage = true;
-  await texturesReady(protos);
+  if (quality.msaa > 0 && KIT !== 'pixar') for (const p of protos) p.leafMat.alphaToCoverage = p.leafMat0.alphaToCoverage = true;
+  if (KIT !== 'pixar') await texturesReady(protos); // (the Pixar style draws no photo)
   const forest = new Forest(scene, renderer, protos, quality);
 
   hud.progress(0.62, 'Laying the trail');
@@ -313,13 +326,13 @@ async function boot() {
   const rescue = new Rescue(scene, traffic);
   // The scanned props are a nicety: they start downloading only now, so they do not
   // compete with the textures above, and the ride never waits for them or fails with them.
-  // (the storybook style draws its own, built here and now: src/storybook/props.js)
-  const propsDone = (KIT === 'storybook' ? Promise.resolve().then(storybookProps) : loadProps(A + 'props/', loader))
+  // (the storybook and Pixar styles draw their own, built here and now: src/storybook/props.js, src/toon/props.js)
+  const propsDone = (KIT === 'storybook' ? Promise.resolve().then(storybookProps) : KIT === 'pixar' ? Promise.resolve().then(toonProps) : loadProps(A + 'props/', loader))
     .then((p) => cover.addProps(p))
     .catch((err) => console.warn('scanned props unavailable:', err));
   // The Valley meadow plants baked into flower cards (meadowcards.js; off with ?cards=old): after the
   // props, never waited for; the procedural daisies show until they are in.
-  const cardsDone = (valleyCardsOn(params) && KIT !== 'storybook' ? propsDone.then(() => Promise.all([loader.loadAsync(A + 'valley_cards.webp'), fetch(A + 'valley_cards.json').then((r) => r.json())])) : Promise.resolve(null))
+  const cardsDone = (valleyCardsOn(params) && KIT !== 'storybook' && KIT !== 'pixar' ? propsDone.then(() => Promise.all([loader.loadAsync(A + 'valley_cards.webp'), fetch(A + 'valley_cards.json').then((r) => r.json())])) : Promise.resolve(null))
     .then((c) => c && cover.addMeadowCards(c[0], c[1]))
     .catch((err) => console.warn('meadow cards unavailable:', err));
 
@@ -420,7 +433,7 @@ async function boot() {
     });
   }
   // timber for the bridges and cabins: they are built plain and take their texture when it lands
-  const timberDone = structures.loadTextures(A + 'structures/', loader).catch((err) => console.warn('timber textures unavailable:', err));
+  const timberDone = (KIT === 'pixar' ? Promise.resolve() /* (the Pixar style: painted timber, no photo) */ : structures.loadTextures(A + 'structures/', loader)).catch((err) => console.warn('timber textures unavailable:', err));
   const riderDone = setRider(firstRider); // the mannequin stands in until the character arrives
   const chase = new ChaseCamera(camera, forest);
   chase.snap(sim);

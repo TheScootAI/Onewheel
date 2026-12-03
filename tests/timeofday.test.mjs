@@ -239,10 +239,10 @@ test('in Node the cartoon is off too: ART is null and the light is the preset it
   assert.equal(TIME, TIME_PRESETS[TIME_NAME]);
 });
 
-test('ART follows STYLE_NAME (the cartoon only), and STYLE and ART are never both set', async () => {
+test('ART follows STYLE_NAME (the cartoon or Pixar), and STYLE and ART are never both set', async () => {
   const { readFileSync } = await import('node:fs');
   const src = readFileSync(new URL('../src/timeofday.js', import.meta.url), 'utf8');
-  assert.match(src, /export const ART = STYLE_NAME === 'cartoon' \? STYLES\.cartoon : null;/);
+  assert.match(src, /export const ART = STYLE_NAME === 'cartoon' \? STYLES\.cartoon : STYLE_NAME === 'pixar' \? STYLES\.pixar : null;/);
   // each knob is keyed on one style id, and no id is both
   const keyed = (name) => [...src.matchAll(new RegExp(`export const ${name} = ([^;]*);`, 'g'))].map((m) => [...m[1].matchAll(/STYLE_NAME === '(\w+)'/g)].map((x) => x[1])).flat();
   const wc = keyed('STYLE');
@@ -252,12 +252,14 @@ test('ART follows STYLE_NAME (the cartoon only), and STYLE and ART are never bot
   assert.match(src, /export const TIME = styled\(TIME_PRESETS\[TIME_NAME\], STYLE \|\| ART, TIME_NAME\);/);
 });
 
-test('the cartoon keeps the sunset headlight', () => {
-  for (const t of Object.values(STYLES.cartoon.time)) assert.equal(t.headlight, undefined);
-  const t = styled(TIME_PRESETS.sunset, STYLES.cartoon, 'sunset');
-  assert.equal(t.headlight, TIME_PRESETS.sunset.headlight);
-  assert.equal(headlightWanted(t, 'high', P('')), true);
-  assert.equal(headlightWanted(styled(TIME_PRESETS.day, STYLES.cartoon, 'day'), 'high', P('')), false);
+test('the cartoon and Pixar keep the sunset headlight', () => {
+  for (const id of ['cartoon', 'pixar']) {
+    for (const t of Object.values(STYLES[id].time)) assert.equal(t.headlight, undefined, id);
+    const t = styled(TIME_PRESETS.sunset, STYLES[id], 'sunset');
+    assert.equal(t.headlight, TIME_PRESETS.sunset.headlight, id);
+    assert.equal(headlightWanted(t, 'high', P('')), true, id);
+    assert.equal(headlightWanted(styled(TIME_PRESETS.day, STYLES[id], 'day'), 'high', P('')), false, id);
+  }
 });
 
 test('a style only overlays light the time of day already has, for every time of day', () => {

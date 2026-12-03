@@ -24,6 +24,12 @@ function puffTexture() {
     grad.addColorStop(0.7, 'rgba(255,255,255,0.95)');
     grad.addColorStop(0.78, 'rgba(255,255,255,0)');
     grad.addColorStop(1, 'rgba(255,255,255,0)');
+  } else if (KIT === 'pixar') {
+    // the Pixar style: a round cartoon puff with a clean edge, not a soft haze
+    grad.addColorStop(0, 'rgba(255,255,255,0.9)');
+    grad.addColorStop(0.62, 'rgba(255,255,255,0.8)');
+    grad.addColorStop(0.74, 'rgba(255,255,255,0.0)');
+    grad.addColorStop(1, 'rgba(255,255,255,0)');
   } else {
     grad.addColorStop(0, 'rgba(255,255,255,0.9)');
     grad.addColorStop(0.4, 'rgba(255,255,255,0.35)');
@@ -49,7 +55,7 @@ export class Dust {
     geo.setAttribute('color', new THREE.BufferAttribute(this.col, 4));
     this.points = new THREE.Points(
       geo,
-      new THREE.PointsMaterial({ size: 0.42, map: puffTexture(), vertexColors: true, transparent: true, depthWrite: false, sizeAttenuation: true }),
+      new THREE.PointsMaterial({ size: KIT === 'pixar' ? 0.5 : 0.42, map: puffTexture(), vertexColors: true, transparent: true, depthWrite: false, sizeAttenuation: true }),
     );
     this.points.frustumCulled = false;
     this.points.renderOrder = 5;
@@ -66,9 +72,9 @@ export class Dust {
     this.vel[i * 3 + 1] = vy;
     this.vel[i * 3 + 2] = vz;
     this.life[i] = this.maxLife[i] = 0.5 + Math.random() * 0.6;
-    this.col[i * 4] = (KIT === 'storybook' ? 0.86 : 0.5) * tone; // (the storybook's dust is the tread's pale sand)
-    this.col[i * 4 + 1] = (KIT === 'storybook' ? 0.72 : 0.42) * tone;
-    this.col[i * 4 + 2] = (KIT === 'storybook' ? 0.5 : 0.3) * tone;
+    this.col[i * 4] = (KIT === 'storybook' ? 0.86 : KIT === 'pixar' ? 0.8 : 0.5) * tone; // (the storybook's dust is the tread's pale sand)
+    this.col[i * 4 + 1] = (KIT === 'storybook' ? 0.72 : KIT === 'pixar' ? 0.62 : 0.42) * tone;
+    this.col[i * 4 + 2] = (KIT === 'storybook' ? 0.5 : KIT === 'pixar' ? 0.4 : 0.3) * tone;
   }
 
   update(sim, dt) {

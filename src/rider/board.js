@@ -844,6 +844,21 @@ export function makeBoard(opts = {}) {
   }
   if (hero) heroFrameDetails(tilt, { steel, plastic, guardMat });
 
+  if (KIT === 'pixar') {
+    // The Pixar style (docs/features/style-pixar.md): a toy of a board. Matte, clean colours with no grit or
+    // grain, a bright hub, and a fatter tyre and deck (wider only: the wheel's radius and the pads' height are
+    // the physics'). The rail and bumper colours stay the rider's and the Workshop's.
+    for (const m of [rubber, grip, bumperMat, plastic, hubMat, guardMat]) {
+      m.map = m.bumpMap = m.normalMap = null;
+      m.metalness = 0;
+      m.roughness = 0.85;
+    }
+    if (!hero) rubber.color.setHex(0x2b2d3a);
+    grip.color.setHex(0x3a3d4c);
+    plastic.color.setHex(0x2c2f3c);
+    hubMat.color.setHex(0xf2a60c);
+    tilt.scale.x = 1.22;
+  }
   // one mesh per material for the spinning wheel and for the rest of the deck
   mergeStatic(wheel, [], { colors: hero });
   mergeStatic(tilt, [wheel]);

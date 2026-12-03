@@ -175,7 +175,7 @@ export function makeTerrainMaterial(textures, renderer, quality) {
     const layers = GROUND_LAYERS.map((l, i) => ({ i, uv: `uv${i}`, scale: (1 / l.tile).toFixed(5) }));
     // (the watercolour, timeofday.js STYLE: the photos are read STYLE.groundMip times coarser, so they melt into washes)
     const grad = (l) => (STYLE ? (l.scale * STYLE.groundMip).toFixed(5) : l.scale);
-    const sampleAll = (target, sampler) => layers.map((l) => `if (w[${l.i}] > 0.004) ${target}${l.i} = textureGrad(${sampler}${l.i}, ${l.uv} + par * ${l.scale}, dx * ${grad(l)}, dy * ${grad(l)});`).join('\n      ');
+    const sampleAll = (target, sampler) => G && G.paint ? '' : layers.map((l) => `if (w[${l.i}] > 0.004) ${target}${l.i} = textureGrad(${sampler}${l.i}, ${l.uv} + par * ${l.scale}, dx * ${grad(l)}, dy * ${grad(l)});`).join('\n      ');
 
     shader.fragmentShader = shader.fragmentShader
       .replace(
@@ -260,7 +260,12 @@ vec4 owHeightBlend(vec4 w, vec4 h) {
     // ... pale, dry, packed dirt against the darker forest floor ...
     vec3 col = c0.rgb * b.x + c1.rgb * b.y + c2.rgb * b.z + c3.rgb * b.w * vec3(1.82, 1.69, 1.48);${G ? `
     // the cartoon look: each layer mostly its own clean colour, the photo only a soft texture in it
-    col = mix(col, ${glcs(G.needles)} * b.x + ${glcs(G.leaves)} * b.y + ${glcs(G.grass)} * b.z + ${glcs(G.trail)} * b.w, ${G.flat.toFixed(2)});` : ''}
+    col = mix(col, ${glcs(G.needles)} * b.x + ${glcs(G.leaves)} * b.y + ${glcs(G.grass)} * b.z + ${glcs(G.trail)} * b.w, ${G.flat.toFixed(2)});` : ''}${G && G.paint ? `
+    // the Pixar look: painted ground. Soft two-tone blotches off the tread, pale dabs in the grass, a clean ribbon
+    { float owBl = smoothstep(0.44, 0.56, nzM.r * 0.6 + nzL.b * 0.45);
+      col *= mix(1.0, mix(0.8, 1.14, owBl), 1.0 - b.w);
+      col = mix(col, col * vec3(1.35, 1.22, 0.7), smoothstep(0.6, 0.66, nzS.b) * b.z * 0.45);
+      col = mix(col, col * vec3(0.8, 0.72, 0.7), smoothstep(0.64, 0.7, nzS.g) * b.w * 0.35); }` : ''}
     // large-scale variation so the photo repeats never line up: damp hollows, sun-dried rises
     // (much less of it on the tread, which should stay one readable ribbon)
     col *= mix(0.78 + 0.5 * nzL.g, 0.96 + 0.12 * nzL.g, b.w);
@@ -318,7 +323,7 @@ vec4 owHeightBlend(vec4 w, vec4 h) {
   };
   if (quality.parallax && !STYLE && !G) mat.defines = { ...mat.defines, OW_PARALLAX: '' };
   if (STYLE) mat.defines = { ...mat.defines, OW_NO_MOTTLE: '' }; // (the fog chunk's pigment mottle: the terrain has its own, from the noise it reads anyway)
-  mat.customProgramCacheKey = () => 'ow-terrain6' + (quality.parallax && !STYLE ? '-p' : '');
+  mat.customProgramCacheKey = () => 'ow-terrain6' + (quality.parallax && !STYLE ? '-p' : '') + (G && G.paint ? '-paint' : '');
   return mat;
 }
 
