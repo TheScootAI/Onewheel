@@ -106,7 +106,7 @@ them; a returning player opens on the last one, so riding is one tap; `?step=1..
 4. **Let's ride!**: a summary of the picks (tap one to change it) and the big button. Paused, the
    same screen comes back with **Resume** on every step. **Times** there opens your segment times, **Controls**
    every control: the controller (in its own button names), the keyboard and the touch screen, the one in use first.
-   **Learn to ride** (also `?tutorial=1`) is a short lesson on a lake shore with Michelle and Pixie: stepping on, steering, stopping and the quick stop, bonking a rock, looking back and the taunt, and pushback (the game pauses at the first buzz to explain it, then you ride on until you nosedive). Text only, no score, no health. It is also a button on the art style page, always in the Original look.
+   **Learn to ride** (also `?tutorial=1`) is a short lesson on a lake shore: you ride Pixie, and Michelle stands at the right of the board holding both her hands to get her started, then teaches stepping on, steering, stopping and the quick stop, bonking a rock, looking back and the taunt, and pushback (the game pauses at the first buzz to explain it, then you ride on until you nosedive). Text only, no score, no health. It is also a button on the art style page, always in the Original look.
 
 **Segment times**: every stretch of trail is timed as you ride it start to finish: each place on the
 trail ("Mountain 2", "Great lake 1", 520 m of map each) and the long steeps, grand hills, ruts, flow sections,

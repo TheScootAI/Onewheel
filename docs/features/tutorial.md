@@ -9,8 +9,11 @@ The owner: "Should we make a tutorial level to teach people about the Onewheel a
 
 Then: "Use Michelle and Pixie.  For the Pushback we would just need them to go forward as fast as they can until the feel the vibration, pause the game and explain it to them, then have them continue until they bail?  Could teach them to look behind and taunt as well."
 
-A short lesson in six steps. Text only: Michelle and Pixie speak through a strip at the bottom of the
-screen and two cards. No voice lines were recorded for it (see "Not done").
+Then (2026-12-03): "I was thinking it was just michelle and pixie, no rootbeer.  Michelle just is there to hold pixies hand to get her started.  She should be to the right of the board and holding both her hands to get her started."
+
+A short lesson in six steps. The player rides Pixie and Michelle teaches. Text only: Michelle speaks through a
+strip at the bottom of the screen and the cards (Pixie, the player, has one line of her own: "For science!").
+No voice lines were recorded for it (see "Not done").
 
 ## How you get there
 
@@ -70,8 +73,12 @@ The beach is the same as on the endless trail, except:
 
 ## Who and how
 
-- **Friends:** Michelle and Pixie (`tutorialFriends`), whatever the Friends step says. A player riding one of
-  them gets the other and HowLau. The saved Friends pick (`tf-friends`) is not changed.
+- **The rider is Pixie** (`TUTORIAL_RIDER`), whatever the Rider step or `?rider=` says. `main.js` sets
+  `firstRider` at boot, before the characters load, so the title screen's rule (every character on the ride
+  loaded before it starts) holds as for any pick. Only a tap on a rider writes `tf-rider-pick`, so the
+  player's own pick is kept, and leaving the tutorial (a reload without `?tutorial`) rides it again.
+- **The one friend is Michelle** (`tutorialFriends()`: `['michelle']`), whatever the Friends step says. No
+  Rootbeer, no HowLau. The saved Friends pick (`tf-friends`) is not changed.
 - **Controls:** Skyline, whatever the saved pick (`setControls('skyline', false)`: not saved). Redwood's
   25 mph cap would make the pushback step impossible.
 - **Health and the ambulance are off** (`health.enabled = false`). A fall resets the board to the start of
@@ -90,18 +97,18 @@ bonks, looking back, the friends' mode, and `sim.haptic`. It answers with resets
 
 | Step | Beat | Who says | Done when |
 | --- | --- | --- | --- |
-| 1 Getting on | `on` | Michelle: "Hold my hand, I've got you. Nobody falls on day one. Well… almost nobody." | rolling (stepped on) |
-| 2 Go and steer | `go` | Pixie | at `MARK`, having steered left and right for 0.25 s each (`STEER_SEEN`) |
+| 1 Getting on | `on` | Michelle: "Hold my hands, I've got you. Nobody falls on day one. Well… almost nobody." | rolling (stepped on) |
+| 2 Go and steer | `go` | Michelle | at `MARK`, having steered left and right for 0.25 s each (`STEER_SEEN`) |
 | 3 Stopping | `brake` | Michelle: "Brakes? There are no brakes. You lean back." | stopped |
-| | `quick` | Pixie: "Now the cool way to stop." | a quick stop started (X / Square / the Stop button), stepped off |
+| | `quick` | Michelle: "Now the cool way to stop." | a quick stop started (X / Square / the Stop button), stepped off |
 | | `back` | Michelle | stepped back on and rolling |
-| 4 Jump and bonk | `bonk1` | Pixie: "See that rock? Don't go round it. Go over it." | one real bonk at rock 1 |
+| 4 Jump and bonk | `bonk1` | Michelle: "See that rock? Don't go round it. Go over it." | one real bonk at rock 1 |
 | | `bonk2` | Michelle: "Show-off. Two more, back to back." | a real bonk at each rock of the pair |
-| 5 Look and taunt | `look` | Pixie | Look held for 1 s (`LOOK_HOLD`) |
-| | `taunt` | Michelle | the friends are racing |
-| | `friendly` | Pixie: "Oh, it's ON now!" | the friends are friendly again |
+| 5 Look and taunt | `look` | Michelle | Look held for 1 s (`LOOK_HOLD`) |
+| | `taunt` | Michelle: "Go on, say something. I can take it." | Michelle is racing |
+| | `friendly` | Michelle: "Oh, it's ON now!" | Michelle is friendly again |
 | 6 Pushback | `push` | Michelle: "Last one. The board has a speed limit, and it tells you." | the first buzz (`sim.haptic > 0`): the game pauses on the **pushback card** |
-| | `bail` | | the nosedive; after the fall's reset, the **debrief card** |
+| | `bail` | Pixie (the player): "For science!" | the nosedive; after the fall's reset, the **debrief card** |
 | | `debrief`, `finish` | | "Got it" on the debrief, then the **finish card** |
 
 - **A real bonk** is one the HUD's "Bonk" toast would count: `sim.onPop` with bonk quality over 0.3 (`tutBonks`
@@ -112,13 +119,46 @@ bonks, looking back, the friends' mode, and `sim.haptic`. It answers with resets
   start with "Missed it. A bit faster, and let go right at the rock!".
 - **Bonk 1** is entered at the rock already (a skip from step 3, say). That asks for a reset to `BONK_FROM`.
 - **The pushback card** ("Feel that?") explains pushback, the buzz and the nosedive speeds (30 flat, 32 down,
-  28 up) and ends "for science: Pixie says keep it pinned and find out". **Got it** resumes. The card comes once,
+  28 up) and ends "for science: Michelle says keep it pinned and find out". **Got it** resumes. The card comes once,
   at the first buzz of beat 6 only.
 - **The debrief card** ("That was a nosedive") begins: "That is what pushback is for: ease off when you feel it."
-- **The finish card** ("You can ride") offers Ride the trail (primary), Do it again, Back to the menu.
+- **The finish card** ("You can ride", "… Michelle will see you on the trail.") offers Ride the trail (primary), Do it again, Back to the menu.
 - **Pause** (P, Esc, Start, the pause button) in the tutorial opens the tutorial's own pause card instead of
   the title screen: Resume, Skip this step, Exit tutorial.
 - **Skip** (on the strip, always there) moves on one beat. From beat 6 it goes to the finish.
+
+## Step 1: Michelle holds Pixie's hands
+
+The owner: "Michelle just is there to hold pixies hand to get her started.  She should be to the right of the board and holding both her hands to get her started."
+
+- **Where.** Michelle's board stands 0.62 m to the right of Pixie's (`HELP.x`, the -X side of the board's frame:
+  the right seen from the chase camera), level with it, turned round (yaw + pi), so she, regular too, faces Pixie
+  across the gap. Both are stepped off (one foot on the ground, one on the tipped tail), as every ride starts.
+  `tutorial.js` `helperSpot(sim)` (pure; `tests/tutorial.test.mjs` checks the side, the facing, the hands).
+- **Hands.** The four hands meet at two points 0.31 m to the right of Pixie's board, 1.1 m up, 0.17 m either side
+  of the middle (`holdPoints(sim)`): Pixie's left hand (toward the nose) in Michelle's right, Pixie's right in
+  Michelle's left. The points come from Pixie's board only, never from either rider's solved hands, so nothing
+  feeds back. Measured in the game: the hands of each pair meet within 1 to 2 cm (`__tf.tutorial.hands()`).
+- **The pose hook** is `Rider.hold` (`rider.js`): `{ w, L, R }`, the weight 0 to 1 and the world points for the
+  rider's own left and right hands. `_holdHands` runs after the pose (after the goofy mirror, so either stance
+  works) and before a rise: each hand eased to its point by `w`, the elbow solved again (down and a little out,
+  not the akimbo of hands on hips) and blended by `w`, the forearm kept its length. `w` also squares the hips,
+  chest and head to face across the board (`HOLD_FACE`). `startFall` zeroes it. Every character kind (the rigged
+  ones, the storybook doll, the Pixar figures) reads the same joints through `skin.apply`, so it needs nothing
+  per style; the tutorial is always the Original look.
+- **Pinned.** While she holds on, Michelle's slot has a `pin` (`friends.js`): her buddy is not ridden and
+  `separate` does not push her (riders keep `RIDER_SPACE`, 1.25 m, apart; she is 0.62 m away). Her board is
+  stood on the ground at the pin every physics step.
+- **Letting go** (`main.js` `tutHelp`, once a frame before the physics steps). The hands are joined at once
+  when step 1 begins (at boot, or behind Do it again's fade). They let go over `HELP.LET_GO` (0.3 s) as soon as Pixie is not stood off (any riding input) or her board has rolled `HELP.MOVED` (0.3 m).
+  (stood still and off again, they take hold again over the same time). Once they have let go and step 1 is done, Michelle turns round where she stands: her board's yaw eases back to
+  the way Pixie faced over `HELP.TURN` (0.9 s), turning about her hips. When the turn is done and Pixie is more
+  than `RIDER_SPACE` + 0.15 m from her, the pin goes and the buddy rides on from that very spot, behind Pixie, as
+  any friend (it follows, then takes the front as `buddy.js` decides). No `place()`, no jump.
+- **After a fall.** Steps 1 to 3 start again at `START`, but only step 1 holds hands: a fall in steps 2 or 3
+  puts Michelle back ahead as ever (`friends.place`). Do it again goes back to step 1, and the hands again.
+- **A look only.** No physics, health or beat logic changed: the player's board rides exactly as before, and the
+  beat still ends on "rolling, stepped on".
 
 ## The screen
 
@@ -136,14 +176,16 @@ bonks, looking back, the friends' mode, and `sim.haptic`. It answers with resets
 
 ## Files
 
-- `src/tutorial.js`: `TUT`, `tutorialS`, `tutorialSection`, `tutorialFriends`, `controlNames`, `BEATS`,
-  `Tutorial`, `tutorialCard`.
+- `src/tutorial.js`: `TUT`, `tutorialS`, `tutorialSection`, `TUTORIAL_RIDER`, `tutorialFriends`, `HELP`,
+  `helperSpot`, `holdPoints`, `controlNames`, `BEATS`, `Tutorial`, `tutorialCard`.
+- `src/rider/rider.js` `hold`, `_holdHands`, `HOLD_FACE`; `src/rider/friends.js` `pin` (`pinned`).
 - `src/main.js`:
   - `TUTORIAL` at boot; the ride settings above.
-  - `tutFeed`, `tutWants`, `tutJump`, `openCard`, `pickCard`, `leaveTutorial`, `tutPrompt`.
-  - `window.__tf.tutorial`: `tut`, `on`, `m()`, `card`, `state`, `pick(id)`, `skip()`, `run(seconds, input)`.
+  - `tutFeed`, `tutWants`, `tutJump`, `openCard`, `pickCard`, `leaveTutorial`, `tutPrompt`, `tutHelp` (step 1's hands).
+  - `window.__tf.tutorial`: `tut`, `on`, `m()`, `card`, `state`, `pick(id)`, `skip()`, `run(seconds, input)`, `help`,
+    `hands()` (m between each pair of hands, the phase, how far apart the two boards are).
 - `src/times.js` `showCard`; `index.html` `#learnBtn`, `#tut` and the card CSS.
-- `tests/tutorial.test.mjs` (13 tests). `.claude/hooks/check-edit.sh` maps `tutorial.js` to it.
+- `tests/tutorial.test.mjs` (14 tests). `.claude/hooks/check-edit.sh` maps `tutorial.js` to it.
 
 ## Rules that must not break
 
@@ -173,11 +215,25 @@ bonks, looking back, the friends' mode, and `sim.haptic`. It answers with resets
     finish cards at all three sizes; on each card `#tmList` does not scroll and the page does not scroll;
   - the Ride step with six tiles fits 844 x 390, 390 x 664 and 874 x 292, paused, with the longest Settings
     label and with the iPhone add-to-home-screen line, and the ring reaches every button.
+- Step 1's hands (2026-12-03), headless Chromium at 844 x 390, `?tutorial=1`: Pixie is the rider (also with
+  `?rider=bolt`), Michelle the only friend, `tf-rider-pick` untouched. Close-ups from behind, from the front and
+  from straight above: Michelle on the right of the board, facing Pixie, both pairs of hands joined (1 cm and 2 cm
+  apart by `hands()`), the arms not crossed. Driven through step 1 with the stick forward: the hands let go within
+  0.3 s, step 2 begins at 0.6 s, Michelle turns round by 1.5 s and rides from there (20 mph by 7 s), never more
+  than 1.2 cm a frame beyond her own speed, and at least 1.59 m from Pixie once free. Do it again: the hands
+  again. No console errors. The goofy mirror checked headless (the hands reach their points).
 - Not verified: frame rate, sound, real touch and gamepad input, and how it feels to a new rider.
 
 ## Not done
 
 - **Voices.** The friends' lines are text only. Recording them is a `voices` skill job: add the lines to
   `tools/voices.mjs`, then have `chatter.js` say them where `tutPrompt` shows them.
-- **The friend helping you onto the board.** It is a line ("Hold my hand…"), not an animation: Michelle does
-  not walk over or take a hand.
+- **Michelle walking.** She is stood beside Pixie from the start and turns round where she stands; there is no
+  walking pose, and no both-feet-on-the-ground pose (she stands stepped off her own board, as everyone does at a
+  stop).
+
+Original CLAUDE.md text, before step 1's hands (2026-12-03):
+
+```
+(the owner: "Should we make a tutorial level to teach people about the Onewheel and the controls and pushback and how to bonk?  Could even have it be a bit funny about having a friend help you get on the board to get started?  Could take place in an empty area with just a few rocks to bonk?"; then "Use Michelle and Pixie.  For the Pushback we would just need them to go forward as fast as they can until the feel the vibration, pause the game and explain it to them, then have them continue until they bail?  Could teach them to look behind and taunt as well.") Six text-only steps on the first great lake's shore with three section rocks; Michelle and Pixie, Skyline, no health; a pause at the first buzz. Ride step row, `?tutorial=1`. `src/tutorial.js`; `tests/tutorial.test.mjs`.
+```

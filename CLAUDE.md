@@ -472,7 +472,7 @@ Must not break: a look only; Original is the fallback, its shader text byte for 
 Details: `docs/features/art-styles-plan.md`.
 
 ### Watercolour (art style)
-(the owner: "another branch with an art style that is like water colors(?).  Like this image.  ... Same game, same layout, just different style."; then "water color is too trippy, it makes me sick ... I like water color, is just is too wavy"; then "It needs to feel a bit more like you are in the painting. Maybe try them around 6") The second launch tile, `?style=watercolor`: banded light, washes, a paper grade. Knobs `WATERCOLOR` / `STYLE` / `?wash=` in `timeofday.js`, the GLSL in `env.js`, `post.js`, `trees.js`, `terrain.js`, `water.js`; menu colours `<style id="style-watercolor">`; `tests/timeofday.test.mjs`, `tools/swim.cjs`.
+(the owner: "another branch with an art style that is like water colors(?).  Like this image.  ... Same game, same layout, just different style."; then "water color is too trippy, it makes me sick ... I like water color, is just is too wavy"; then "It needs to feel a bit more like you are in the painting. Maybe try them around 6") The second launch tile, `?style=watercolor`; knobs in `timeofday.js`; `tests/timeofday.test.mjs`.
 Must not break: every style line behind `STYLE ? … : ''` (Original's shader byte for byte); the wobble stays broad and small; the pick is `styles.js` only.
 Details: `docs/features/style-watercolor.md`.
 
@@ -525,7 +525,7 @@ Must not break: game time, the player only; a fall only costs time (`respawned`)
 Details: `docs/features/segments.md`.
 
 ### Burnt forest
-(the owner: "Dis you ever do a burnt forrest section?" then "Ok, if you just use the trees we have with no texture or leaves they look burnt.  Try that first.  Try 400m") Leafless charcoal trees on char and ash (sizes, spacing: `burnt-forest.md`). `world/burnplan.js`, drawn by `forest.js`, `trees.js`, `terrain.js`, `groundcover.js`; `tests/burn.test.mjs`.
+(the owner: "Dis you ever do a burnt forrest section?" then "Ok, if you just use the trees we have with no texture or leaves they look burnt.  Try that first.  Try 400m") Leafless charcoal trees on char and ash (sizes, spacing: `burnt-forest.md`). `world/burnplan.js`; `tests/burn.test.mjs`.
 Must not break: only pictures, checkpoints and segments import burnplan.js.
 Then "Add just a couple of flowers in the burnt forrest as signs of hope.  Just a couple.": `hopeFlowers` (2 to 12 a burn, off the tread).
 Details: `docs/features/burnt-forest.md`.
@@ -548,7 +548,8 @@ Trees (the owner: "Can I place trees as well?"): `sectionTreesIn`, cap 200. Test
 Details: `docs/features/editor.md`.
 
 ### Learn to ride (tutorial)
-(the owner: "Should we make a tutorial level to teach people about the Onewheel and the controls and pushback and how to bonk?  Could even have it be a bit funny about having a friend help you get on the board to get started?  Could take place in an empty area with just a few rocks to bonk?"; then "Use Michelle and Pixie.  For the Pushback we would just need them to go forward as fast as they can until the feel the vibration, pause the game and explain it to them, then have them continue until they bail?  Could teach them to look behind and taunt as well.") Six text-only steps on the first great lake's shore with three section rocks; Michelle and Pixie, Skyline, no health; a pause at the first buzz. Ride step row, `?tutorial=1`. `src/tutorial.js`; `tests/tutorial.test.mjs`.
+(the owner: "Should we make a tutorial level to teach people about the Onewheel and the controls and pushback and how to bonk?  Could even have it be a bit funny about having a friend help you get on the board to get started?  Could take place in an empty area with just a few rocks to bonk?"; then "Use Michelle and Pixie.  For the Pushback we would just need them to go forward as fast as they can until the feel the vibration, pause the game and explain it to them, then have them continue until they bail?  Could teach them to look behind and taunt as well.") Six text-only steps on a lake shore, Skyline, no health; a pause at the first buzz. `src/tutorial.js`; `tests/tutorial.test.mjs`.
+Then "I was thinking it was just michelle and pixie, no rootbeer.  Michelle just is there to hold pixies hand to get her started.  She should be to the right of the board and holding both her hands to get her started.": the player is Pixie, Michelle the one friend; step 1 they hold hands (`Rider.hold`, friends.js `pin`).
 Must not break: the base world (a `setSection` overlay); no records; never forced.
 Also on the art style page ("Put the tutorial on the art style screen"; "It always takes place in default art style"): `#launchLearn`. Add-to-Home-Screen hint on the launch page (`#launchA2hs`; "It is impossible to play in landscape in browser").
 Details: `docs/features/tutorial.md`.

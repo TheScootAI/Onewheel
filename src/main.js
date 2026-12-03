@@ -46,7 +46,7 @@ import { GOOFY, offStyleOf, Rider } from './rider/rider.js';
 import { disposeSkin, fetchSkinFile, parseSkin } from './rider/skin.js';
 import { BUILT_IN, Built, Picks, prefetchAllowed, prefetchOrder } from './riderload.js';
 import { Friends } from './rider/friends.js';
-import { Taunt } from './rider/buddy.js';
+import { RIDER_SPACE, Taunt } from './rider/buddy.js';
 import { PileUp } from './pileup.js';
 import { Dust } from './rider/dust.js';
 import { ChaseCamera } from './camera.js';
@@ -60,7 +60,7 @@ import { Post } from './post.js';
 import { speedBlurTarget, BlurFollower } from './speedblur.js';
 import { Sound } from './audio.js';
 import { Chatter, HEAR_DIST, rideVoices } from './chatter.js';
-import { clamp, damp, wrapAngle } from './util.js';
+import { clamp, damp, smoothstep, wrapAngle } from './util.js';
 import { registerServiceWorker } from './offline.js';
 import { Ambulance, rideOverLine, rideStats } from './ambulance.js';
 import { FALL_NAME, Health, REGEN_MIN_V, damageFor } from './health.js';
@@ -70,7 +70,7 @@ import { SegmentTimer, finishText } from './segments.js';
 import { TimesPanel } from './times.js';
 import { formatStart, nextOccurrence, parseStart, startFor, startLabel as checkpointLabel, stepKind } from './checkpoints.js';
 import { STEPS, nextStep, backStep, firstStep, toggleFriend, friendsText, startLabel, navFor, cycle } from './menuflow.js';
-import { TUT, Tutorial, controlNames, tutorialCard, tutorialFriends, tutorialS, tutorialSection } from './tutorial.js';
+import { HELP, TUT, TUTORIAL_RIDER, Tutorial, controlNames, helperSpot, holdPoints, tutorialCard, tutorialFriends, tutorialS, tutorialSection } from './tutorial.js';
 
 const params = new URLSearchParams(location.search);
 const quality = pickQuality(params, { touch: navigator.maxTouchPoints > 0 }); // (an iPad says it is a Mac; its touch points give it away)
@@ -235,6 +235,7 @@ async function boot() {
   }
   if (firstRider === 'you') firstRider = 'rootbeer'; // the owner's rider was first called "You"; honour a saved pick
   if (!document.querySelector(`#riderPick button[data-r="${firstRider}"]`)) firstRider = DEFAULT_RIDER;
+  if (TUTORIAL) firstRider = TUTORIAL_RIDER; // the lesson is Pixie's, whatever was picked (never saved: only a tap on a rider saves one)
   // (picks are bound by their data attribute only: the arrows, the Solo chip, FPS and Full screen share their containers)
   const loader = new THREE.TextureLoader();
   const A = import.meta.env.BASE_URL + 'assets/';
@@ -493,7 +494,7 @@ async function boot() {
     /* storage may be unavailable */
   }
   if (!friendNames) friendNames = FRIEND_ORDER.filter((n) => n !== firstRider && isFriend(n)).slice(0, 2);
-  if (TUTORIAL) friendNames = tutorialFriends(firstRider); // Michelle and Pixie teach (never saved: setFriends, not pickFriend)
+  if (TUTORIAL) friendNames = tutorialFriends(); // Michelle, and nobody else, comes along (never saved: setFriends, not pickFriend)
   function setFriends(names) {
     friendNames = names;
     for (const b of friendButtons) b.classList.toggle('sel', names.includes(b.dataset.f));
@@ -1217,7 +1218,68 @@ async function boot() {
   const coarse = matchMedia('(pointer: coarse)');
   document.body.classList.toggle('tutorial', TUTORIAL);
   const tutM = () => trailLength(TUT.T0, nearestTrail(sim.x, sim.z, tutNt).s); // metres of trail into the lesson
-  const tutFriends = () => friends.slots.map((sl) => (sl.name ? riderLabel(sl.name) : ''));
+  const tutFriends = () => [riderLabel(tutorialFriends()[0]), riderLabel(riderChoice || TUTORIAL_RIDER)]; // [the friend who teaches, the player's rider]
+  // Step 1, getting on (the owner: "Michelle just is there to hold pixies hand to get her started.  She should be to the
+  // right of the board and holding both her hands to get her started."): Michelle stands at the right of Pixie's board,
+  // pinned there (friends.js pin: not ridden, not pushed off), and the two hold hands (rider.js hold; tutorial.js
+  // helperSpot, holdPoints). Pixie pushes off, the hands let go (HELP.LET_GO); Michelle turns her board round where she
+  // stands (HELP.TURN) and, once Pixie is clear of her (RIDER_SPACE), rides on as any friend. A look only: no physics.
+  const help = { phase: '', w: 0, t: 0, at: { x: 0, z: 0 }, spot: { x: 0, z: 0, yaw: 0 }, yaw0: 0, pel: { x: 0, z: 0 }, piv: { x: 0, z: 0 }, pts: { L: {}, R: {} } };
+  function tutHelp(dt) {
+    const slot = friends.slots.find((sl) => sl.name === tutorialFriends()[0]);
+    if (!slot) return;
+    const her = slot.rider;
+    const want = tut.beat === 'on' && !tut.down && !sim.crashed && !rider.fall.active && !respawning && state === 'riding';
+    const off = rider.stepOff.state === 'off';
+    const moved = Math.hypot(sim.x - help.at.x, sim.z - help.at.z);
+    // take hold: at the start, and after anything that put the board back in step 1 (Do it again: behind the fade)
+    if (want && off && Math.abs(sim.v) < 0.3 && (help.phase !== 'hold' || moved > 2)) {
+      help.phase = 'hold';
+      help.at.x = sim.x;
+      help.at.z = sim.z;
+      help.yaw0 = sim.yaw;
+      slot.pin = helperSpot(sim, help.spot);
+      help.w = 1;
+    }
+    if (help.phase === 'hold') {
+      const holding = want && off && Math.hypot(sim.x - help.at.x, sim.z - help.at.z) < HELP.MOVED;
+      help.w = clamp(help.w + (holding ? dt : -dt) / HELP.LET_GO, 0, 1);
+      if (help.w === 0 && (!want || Math.hypot(sim.x - help.at.x, sim.z - help.at.z) >= HELP.MOVED)) {
+        // let go: she turns round on the spot where she stands (her hips), her board swinging round under her
+        help.phase = 'turn';
+        help.t = 0;
+        help.pel.x = her.j.pelvis.x;
+        help.pel.z = her.j.pelvis.z;
+        const sn = Math.sin(help.spot.yaw);
+        const cs = Math.cos(help.spot.yaw);
+        help.piv.x = help.spot.x + cs * help.pel.x + sn * help.pel.z;
+        help.piv.z = help.spot.z - sn * help.pel.x + cs * help.pel.z;
+      }
+    }
+    if (help.phase === 'turn') {
+      help.t += dt;
+      const k = smoothstep(0, 1, help.t / HELP.TURN);
+      const yaw = help.yaw0 + Math.PI * (1 - k);
+      const sn = Math.sin(yaw);
+      const cs = Math.cos(yaw);
+      help.spot.yaw = yaw;
+      help.spot.x = help.piv.x - (cs * help.pel.x + sn * help.pel.z);
+      help.spot.z = help.piv.z - (-sn * help.pel.x + cs * help.pel.z);
+      if (k >= 1 && Math.hypot(sim.x - help.spot.x, sim.z - help.spot.z) > RIDER_SPACE + 0.15) {
+        slot.pin = null; // (on her way: the buddy rides from where she stands)
+        help.phase = 'free';
+      }
+    }
+    if (help.phase !== 'hold') help.w = 0;
+    if (help.w > 0) {
+      holdPoints(sim, help.pts);
+      rider.hold.L.copy(help.pts.L);
+      rider.hold.R.copy(help.pts.R);
+      her.hold.L.copy(help.pts.R); // (face to face: her left hand in Pixie's right)
+      her.hold.R.copy(help.pts.L);
+    }
+    rider.hold.w = her.hold.w = smoothstep(0, 1, help.w);
+  }
   /** What the ride did this frame, for tutorial.js (read only: nothing here changes the ride). */
   const tutFeed = (inp = {}) => ({
     m: tutM(), v: sim.v, steer: inp.steer || 0, crashed: sim.crashed || rider.fall.active, cause: sim.crashCause,
@@ -1568,6 +1630,7 @@ async function boot() {
     // screen's backdrop); ?tail=0 turns it off
     sim.tailDrag = state === 'riding' && tailOn;
     friends.stepOffOn = state === 'riding';
+    if (TUTORIAL) tutHelp(dt); // (step 1: Michelle holding Pixie's hands; before the friends' steps and the poses)
     while (acc >= FIXED_STEP) {
       sim.step(FIXED_STEP, inp);
       friends.step(FIXED_STEP, sim, rider.fall.active ? rider.root.position : sim, pileup);
@@ -2183,6 +2246,16 @@ async function boot() {
     },
     pick: (id) => pickCard(id),
     skip: () => document.getElementById('tutSkip').click(),
+    help, // step 1's hand-hold: phase ('hold' | 'turn' | 'free'), w, Michelle's spot
+    /** Step 1's hands: m between Pixie's left and Michelle's right, and Pixie's right and Michelle's left (world); null without her. */
+    hands() {
+      const her = friends.slots.find((sl) => sl.name === tutorialFriends()[0])?.rider;
+      if (!her) return null;
+      const at = (r, n) => r.j[n].clone().applyMatrix4(r.root.matrix);
+      rider.root.updateMatrix();
+      her.root.updateMatrix();
+      return { w: rider.hold.w, phase: help.phase, LR: at(rider, 'haL').distanceTo(at(her, 'haR')), RL: at(rider, 'haR').distanceTo(at(her, 'haL')), apart: Math.hypot(sim.x - her.root.position.x, sim.z - her.root.position.z) };
+    },
     run(seconds, inp = {}) {
       const step = 1 / 60;
       for (let t = 0; t < seconds; t += step) {

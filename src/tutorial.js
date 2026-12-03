@@ -51,11 +51,55 @@ export function tutorialSection() {
   };
 }
 
-/** The two friends who teach (the owner: "Use Michelle and Pixie"): if the player rides one of them, the other and HowLau. */
-export function tutorialFriends(player) {
-  if (player === 'michelle') return ['pixie', 'howlau'];
-  if (player === 'pixie') return ['michelle', 'howlau'];
-  return ['michelle', 'pixie'];
+/**
+ * Who is on the lesson (the owner: "I was thinking it was just michelle and pixie, no rootbeer.  Michelle just is there
+ * to hold pixies hand to get her started."): the player rides Pixie, whatever the Rider step says (main.js, never
+ * saved), and Michelle is the one friend who comes along.
+ */
+export const TUTORIAL_RIDER = 'pixie';
+export function tutorialFriends() {
+  return ['michelle'];
+}
+
+/**
+ * Step 1, getting on (the owner: "She should be to the right of the board and holding both her hands to get her
+ * started."): where Michelle stands and where the four hands meet, in the player's base frame (rider.js: +Z the nose,
+ * +X the heel side, the LEFT of the board seen from behind; a regular rider's chest faces -X, the right). Michelle's
+ * board is on the right (-X), turned round (yaw + PI) so that she, regular too, faces the player across the gap. The
+ * hands meet half way, at chest height less a little: the player's left hand (toward the nose) in Michelle's right.
+ */
+export const HELP = {
+  x: -0.62, // m: Michelle's board, to the right of the player's ...
+  z: -0.06, // ... and level with it
+  hx: -0.31, // m: the hands meet here across ...
+  hy: 1.1, // ... this high over the ground under the board ...
+  hz: 0.17, // ... this far to either side of the middle (+: toward the nose)
+  MOVED: 0.3, // m the player's board may roll from where it stood before the hands let go
+  LET_GO: 0.3, // s the hands take to let go (and to take hold)
+  TURN: 0.9, // s Michelle takes to turn her board round once they have let go
+};
+/** World x, z of a point (x, z) in the base frame of a board at (p.x, p.z) facing p.yaw (board +X is (cos, -sin) in world x, z). */
+const toWorld = (p, x, z, out) => {
+  const sn = Math.sin(p.yaw);
+  const cs = Math.cos(p.yaw);
+  out.x = p.x + cs * x + sn * z;
+  out.z = p.z - sn * x + cs * z;
+  return out;
+};
+/** Michelle's board while she holds on: { x, z, yaw } from the player's board { x, z, yaw }. */
+export function helperSpot(p, out = {}) {
+  toWorld(p, HELP.x, HELP.z, out);
+  out.yaw = p.yaw + Math.PI;
+  return out;
+}
+/**
+ * Where the hands meet, from the player's board { x, y, z, yaw }: { L, R } for the player's own left and right hands
+ * ({ x, y, z } each, world). Michelle's right hand goes to L and her left to R (they face each other).
+ */
+export function holdPoints(p, out = { L: {}, R: {} }) {
+  toWorld(p, HELP.hx, HELP.hz, out.L).y = p.y + HELP.hy;
+  toWorld(p, HELP.hx, -HELP.hz, out.R).y = p.y + HELP.hy;
+  return out;
 }
 
 /**
@@ -243,28 +287,29 @@ export class Tutorial {
   }
 
   /**
-   * The strip's words: { step: 'Step 4 of 6 · Jump and bonk', who, line (what the friend says), text (what to do) }.
-   * `names` is controlNames(); `friends` the two friends' names as shown; `f` the frame's ride (m, for beat 2's distance; metric: speeds in km/h).
+   * The strip's words: { step: 'Step 4 of 6 · Jump and bonk', who, line (what is said), text (what to do) }.
+   * `names` is controlNames(); `who` [the friend who teaches, the player's own rider] as shown (Michelle teaches; Pixie,
+   * the player, says only her own line); `f` the frame's ride (m, for beat 2's distance; metric: speeds in km/h).
    */
-  prompt(names, friends = ['Michelle', 'Pixie'], f = {}) {
-    const [a, b] = friends;
+  prompt(names, who = ['Michelle', 'Pixie'], f = {}) {
+    const [a, b] = who;
     const left = Math.max(0, Math.ceil(TUT.MARK - (f.m ?? 0)));
     const spd = (mph) => (f.metric ? `${Math.round(mph * 1.609344)} km/h` : `${mph} mph`); // (a bonk needs speed: under about 7 mph it is only a knock)
     const say = {
-      on: [a, 'Hold my hand, I’ve got you. Nobody falls on day one. Well… almost nobody.', `Push ${names.go} to step on and roll.`],
-      go: [b, 'Lean forward to go, lean back to slow. Look where you want to go, not at the lake.', `${names.go} to go, ${names.steer} to steer: try both ways. ${left > 0 ? `${left} m to go.` : 'Now steer both ways.'}${this.left >= STEER_SEEN ? ' Left ✓' : ''}${this.right >= STEER_SEEN ? ' Right ✓' : ''}`],
+      on: [a, 'Hold my hands, I’ve got you. Nobody falls on day one. Well… almost nobody.', `Push ${names.go} to step on and roll.`],
+      go: [a, 'Lean forward to go, lean back to slow. Look where you want to go, not at the lake.', `${names.go} to go, ${names.steer} to steer: try both ways. ${left > 0 ? `${left} m to go.` : 'Now steer both ways.'}${this.left >= STEER_SEEN ? ' Left ✓' : ''}${this.right >= STEER_SEEN ? ' Right ✓' : ''}`],
       brake: [a, 'Brakes? There are no brakes. You lean back.', `${names.brake} to slow down, and come to a stop.`],
-      quick: [b, 'Now the cool way to stop.', `Get rolling, then press ${names.stop}: the quick stop. Tail down, foot off.`],
+      quick: [a, 'Now the cool way to stop.', `Get rolling, then press ${names.stop}: the quick stop. Tail down, foot off.`],
       back: [a, 'Smooth. Back on.', `Push ${names.go} to step back on and ride on.`],
-      bonk1: [b, 'See that rock? Don’t go round it. Go over it.', `At about ${spd(10)}, hold ${names.jump} to crouch and let go just as the wheel meets the rock: a bonk.`],
+      bonk1: [a, 'See that rock? Don’t go round it. Go over it.', `At about ${spd(10)}, hold ${names.jump} to crouch and let go just as the wheel meets the rock: a bonk.`],
       bonk2: [a, 'Show-off. Two more, back to back.', `Bonk the next two rocks: about ${spd(10)}, hold ${names.jump}, let go at the rock.`],
-      look: [b, 'There’s always somebody behind you on a trail.', `Hold ${names.look} to look behind you.`],
-      taunt: [a, 'Go on, say something. We can take it.', `Press ${names.taunt} to taunt us: we race you.`],
-      friendly: [b, 'Oh, it’s ON now!', `Press ${names.taunt} again to call it off and ride friendly.`],
+      look: [a, 'There’s always somebody behind you on a trail.', `Hold ${names.look} to look behind you.`],
+      taunt: [a, 'Go on, say something. I can take it.', `Press ${names.taunt} to taunt ${a}: she races you.`],
+      friendly: [a, 'Oh, it’s ON now!', `Press ${names.taunt} again to call it off and ride friendly.`],
       push: [a, 'Last one. The board has a speed limit, and it tells you.', `Lean all the way forward with ${names.go} and go as fast as you can. Feel for the buzz.`],
       bail: [b, 'For science!', 'Keep it pinned, all the way, until you bail.'],
       debrief: [a, 'And that is why we wear helmets.', ''],
-      finish: [b, 'You’re a natural. Mostly.', ''],
+      finish: [a, 'You’re a natural. Mostly.', ''],
     }[this.beat];
     const pre = { missed: 'Missed it. A bit faster, and let go right at the rock! ', room: 'Out of shore. Again, and keep it pinned! ', again: '' }[this.note] || '';
     const text = say[2].charAt(0).toUpperCase() + say[2].slice(1);
@@ -279,14 +324,14 @@ export class Tutorial {
  */
 export function tutorialCard(id, { friends = ['Michelle', 'Pixie'], metric = false } = {}) {
   const spd = (mph) => (metric ? `${Math.round(mph * 1.609344)} km/h` : `${mph} mph`);
-  const [a, b] = friends;
+  const [a] = friends; // (the friend who teaches; [1] is the player's own rider)
   if (id === 'pushback')
     return {
       title: 'Feel <em>that?</em>',
       body: [
         `That buzz is the board warning you. From ${spd(22)} it beeps once and lifts its nose a little to push you back: that is pushback. From ${spd(25)} it buzzes, harder and harder as you go faster.`,
         `It means the motor is running out. Past about ${spd(30)} on the flat (${spd(32)} downhill, ${spd(28)} uphill) it cannot hold the nose up: the nose drops into the dirt and you go over the front. That is a nosedive.`,
-        `When you feel it, ease off. But today, for science: ${b} says keep it pinned and find out.`,
+        `When you feel it, ease off. But today, for science: ${a} says keep it pinned and find out.`,
       ],
       buttons: [{ id: 'ok', label: 'Got it', primary: true }],
     };
@@ -299,7 +344,7 @@ export function tutorialCard(id, { friends = ['Michelle', 'Pixie'], metric = fal
   if (id === 'finish')
     return {
       title: 'You can <em>ride</em>',
-      body: [`Step on, go, steer, stop, bonk, look behind, taunt, and you know where the limit is. ${a} and ${b} will see you on the trail.`],
+      body: [`Step on, go, steer, stop, bonk, look behind, taunt, and you know where the limit is. ${a} will see you on the trail.`],
       buttons: [
         { id: 'ride', label: 'Ride the trail', primary: true },
         { id: 'again', label: 'Do it again' },

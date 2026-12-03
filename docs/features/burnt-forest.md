@@ -172,3 +172,9 @@ The owner: "Add just a couple of flowers in the burnt forrest as signs of hope. 
 ## Rules that must not break (moved from CLAUDE.md)
 
 Must not break: only pictures, checkpoints and segments import burnplan.js; its picker reads records only; charred trees go last in a buffer (leaves draw `green`); the tread keeps its dirt.
+
+Original CLAUDE.md text, before the 2026-12-03 trim (drawn by `forest.js`, `trees.js`, `terrain.js`, `groundcover.js`):
+
+```
+(the owner: "Dis you ever do a burnt forrest section?" then "Ok, if you just use the trees we have with no texture or leaves they look burnt.  Try that first.  Try 400m") Leafless charcoal trees on char and ash (sizes, spacing: `burnt-forest.md`). `world/burnplan.js`, drawn by `forest.js`, `trees.js`, `terrain.js`, `groundcover.js`; `tests/burn.test.mjs`.
+```

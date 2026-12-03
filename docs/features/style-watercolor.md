@@ -315,3 +315,9 @@ Original CLAUDE.md text, before the 2026-12-03 trim (`;the rest in the write-up`
 ```
 Must not break: every style line behind `STYLE ? … : ''` (Original's shader text byte for byte); the wobble stays broad and small (the test); the pick is `styles.js` only.
 ```
+
+Original CLAUDE.md text, before the Learn to ride trim (2026-12-03):
+
+```
+(the owner: "another branch with an art style that is like water colors(?).  Like this image.  ... Same game, same layout, just different style."; then "water color is too trippy, it makes me sick ... I like water color, is just is too wavy"; then "It needs to feel a bit more like you are in the painting. Maybe try them around 6") The second launch tile, `?style=watercolor`: banded light, washes, a paper grade. Knobs `WATERCOLOR` / `STYLE` / `?wash=` in `timeofday.js`, the GLSL in `env.js`, `post.js`, `trees.js`, `terrain.js`, `water.js`; menu colours `<style id="style-watercolor">`; `tests/timeofday.test.mjs`, `tools/swim.cjs`.
+```

@@ -52,10 +52,15 @@ const QS_SIT = { drop: 0.04, back: 0.06 }; // m the hips go down and back toward
 const OFF_LIFT = 0.13; // m the foot is lifted on its way across (sin bump)
 const OFF_DROP = 0.03; // m the hips settle; more if a leg could not reach otherwise (see _solve)
 const OFF_REACH = 0.985; // of the leg's full length: the most either leg is stretched while off
+// Held hands (the tutorial's first step: main.js, tutorial.js holdPoints): `hold.w` 0..1 sends the two hands to world
+// points `hold.L` / `hold.R` (after the goofy mirror, so either stance), squares the chest and hips to face across the
+// board (HOLD_FACE: the beta of `facing` below, 0 = square to the toe side) and turns the head the same way.
+const HOLD_FACE = { hips: 0.05, chest: 0.08, head: 0.15 };
 const PRELOAD_CROUCH = 0.2; // how much deeper the crouch is at a full preload (sim.preload 1; the crouch tops out at 0.36)
 const Y = new THREE.Vector3(0, 1, 0);
 
 const v = () => new THREE.Vector3();
+const lerp = (a, b, t) => a + (b - a) * t;
 
 function limbGeo(r0, r1) {
   const g = new THREE.CylinderGeometry(r1, r0, 1, 12, 1);
@@ -67,6 +72,7 @@ const _offQ = new THREE.Quaternion();
 const _offE = new THREE.Euler();
 const _MIRROR = new THREE.Matrix4().makeScale(-1, 1, 1); // reflection across the board's long plane
 const _bm = new THREE.Matrix4();
+const _inv = new THREE.Matrix4();
 const _mt = new THREE.Vector3();
 const MIRROR_PAIRS = [['hipL', 'hipR'], ['kneeL', 'kneeR'], ['ankL', 'ankR'], ['toeL', 'toeR'], ['shL', 'shR'], ['elL', 'elR'], ['haL', 'haR']];
 
@@ -257,6 +263,8 @@ export class Rider {
     // stepping off at a stop (stepoff.js): main.js / friends.js step it before posing the board; offForce (0..1) is for screenshots
     this.stepOff = new StepOff();
     this.offForce = null;
+    // held hands: the owner of `hold` (main.js) sets w (eased) and the two world points; 0 = the pose as ever
+    this.hold = { w: 0, L: v(), R: v() };
     this._mi = { v: 0, steer: 0, latAccel: 0, grounded: true, landing: 0, preload: 0, absorb: 0, jumpHeld: false, rough: 0, busy: false };
 
     // wipe-out state: the joints are handed to a ragdoll (see ragdoll.js)
@@ -416,6 +424,7 @@ export class Rider {
     this.fall.calm = 0;
     this.motion.reset();
     this.stepOff.reset();
+    this.hold.w = 0;
   }
 
   /**
@@ -448,6 +457,7 @@ export class Rider {
       mi.busy = !!sim.crashed || this.rise > 0 || this.peer > 0 || this.peering > 0.05;
       this.motion.step(dt, mi);
       this._pose(sim, dt);
+      if (this.hold.w > 0) this._holdHands();
       if (this.rise > 0) this._rise(dt);
     }
     this._place();
@@ -580,13 +590,14 @@ export class Rider {
     };
     // look where we're going, over the other shoulder when riding switch
     this.headLook = damp(this.headLook, sim.travelSign < 0 ? -1.15 : 1.22, 5, dt);
-    facing(0.32 - sim.steer * 0.1 + OFF_FOOT.turn * off, J.fP, J.rP);
+    const hw = this.fall.active ? 0 : clamp(this.hold.w, 0, 1); // (held hands: square to the one holding them)
+    facing(lerp(0.32 - sim.steer * 0.1 + OFF_FOOT.turn * off, HOLD_FACE.hips, hw), J.fP, J.rP);
     // a head check (idle.js) swings the head round the chest's side to look behind, and twists the chest a little with it
     const look = mo.look * ms;
     const back = sim.travelSign < 0 ? -1 : 1; // behind is -Z riding forward, +Z riding switch
-    const chestB = 0.62 - sim.steer * 0.22 + sim.yawRate * 0.12 - back * MOTION.TWIST * look + OFF_FOOT.chest * off;
+    const chestB = lerp(0.62 - sim.steer * 0.22 + sim.yawRate * 0.12 - back * MOTION.TWIST * look + OFF_FOOT.chest * off, HOLD_FACE.chest, hw);
     facing(chestB, J.fC, J.rC);
-    const headB = this.headLook + sim.yawRate * 0.25;
+    const headB = lerp(this.headLook + sim.yawRate * 0.25, HOLD_FACE.head, hw);
     facing(headB + (clamp(-back * MOTION.HEAD_BACK, chestB - MOTION.NECK, chestB + MOTION.NECK) - headB) * look, J.fH);
 
     // spine direction
@@ -682,6 +693,32 @@ export class Rider {
       }
       // toe joint (only the ragdoll needs it, to know which way the foot points)
       (i === 0 ? J.toeL : J.toeR).set(0, D.ankleH, 0.2).applyQuaternion(foot.quaternion).add(foot.position);
+    }
+  }
+
+  /**
+   * Held hands (`hold`): each hand eased from where the pose put it to its world point by `hold.w`, the elbow solved
+   * again (down and a little out, not the akimbo of hands on hips) and blended by the same weight, the forearm kept
+   * its length (a point out of reach: the hand stops short). The points come from the boards' poses, never from the
+   * other rider's solved hands, so nothing feeds back.
+   */
+  _holdHands() {
+    const J = this.j;
+    const D = this.dims;
+    const w = Math.min(1, this.hold.w);
+    this.root.updateMatrix();
+    _inv.copy(this.root.matrix).invert();
+    for (const side of ['L', 'R']) {
+      const sg = side === 'L' ? -1 : 1; // (the left hand is on the -rC side)
+      const ha = J['ha' + side];
+      const el = J['el' + side];
+      ha.lerp(J.tmp.copy(this.hold[side]).applyMatrix4(_inv), w);
+      J.pole.set(0, -1, 0).addScaledVector(J.rC, 0.45 * sg).addScaledVector(J.fC, -0.15);
+      J.tmp2.copy(el);
+      solveIK(J['sh' + side], ha, D.upper, D.fore, J.pole, el);
+      el.lerpVectors(J.tmp2, el, w);
+      J.tmp.subVectors(ha, el);
+      if (J.tmp.length() > D.fore) ha.copy(el).addScaledVector(J.tmp.normalize(), D.fore);
     }
   }
 

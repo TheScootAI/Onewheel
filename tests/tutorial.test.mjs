@@ -3,7 +3,7 @@
 // nosedive there brings the debrief, then the finish; skip; the names of the controls per device; the section.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Tutorial, TUT, BEATS, LOOK_HOLD, STEER_SEEN, controlNames, tutorialCard, tutorialFriends, tutorialSection, tutorialS } from '../src/tutorial.js';
+import { Tutorial, TUT, BEATS, HELP, LOOK_HOLD, STEER_SEEN, TUTORIAL_RIDER, controlNames, helperSpot, holdPoints, tutorialCard, tutorialFriends, tutorialSection, tutorialS } from '../src/tutorial.js';
 import { controlsHelp } from '../src/padnav.js';
 import { hitObstacle } from './helpers.mjs';
 import { sectionRidable } from '../src/world/sectioncheck.js';
@@ -191,14 +191,40 @@ test('the strip names the controls of the device in use; the Controls screen agr
     const p = t.prompt(controlNames('touch'), ['Michelle', 'Pixie'], { m: 10 });
     assert.match(p.step, /^Step [1-6] of 6 · /);
     assert.ok(['Michelle', 'Pixie'].includes(p.who), beat);
-    assert.ok(!/undefined/.test(p.line + p.text), beat);
+    assert.ok(p.who && !/undefined/.test(p.line + p.text), beat);
+    if (!['bail'].includes(beat)) assert.equal(p.who, 'Michelle', `${beat}: Michelle teaches (Pixie is the player)`);
   }
 });
 
-test('Michelle and Pixie teach; a player riding one of them gets the other and HowLau', () => {
-  assert.deepEqual(tutorialFriends('rootbeer'), ['michelle', 'pixie']);
-  assert.deepEqual(tutorialFriends('michelle'), ['pixie', 'howlau']);
-  assert.deepEqual(tutorialFriends('pixie'), ['michelle', 'howlau']);
+test('just Michelle and Pixie: the player rides Pixie, Michelle is the one friend', () => {
+  // (the owner: "I was thinking it was just michelle and pixie, no rootbeer.  Michelle just is there to hold pixies hand to get her started.")
+  assert.equal(TUTORIAL_RIDER, 'pixie');
+  assert.deepEqual(tutorialFriends(), ['michelle']);
+  for (const id of ['pushback', 'debrief', 'finish', 'pause']) {
+    const c = tutorialCard(id, { friends: ['Michelle', 'Pixie'] });
+    assert.ok(!/undefined|\$\{| and  |^ | ,/.test(c.body.join(' ')), id);
+  }
+  assert.match(tutorialCard('finish').body[0], /Michelle will see you on the trail/);
+  assert.match(tutorialCard('pushback').body.join(' '), /Michelle says keep it pinned/);
+});
+
+test('step 1: Michelle at the right of the board, facing the player; the hands meet between them', () => {
+  for (const yaw of [0, 0.7, -2.4]) {
+    const p = { x: 3, y: -0.15, z: 100, yaw };
+    const m = helperSpot(p);
+    // board +X (the heel side, the left of the board seen from behind) is (cos, -sin) in world x, z
+    const across = (q) => (q.x - p.x) * Math.cos(yaw) - (q.z - p.z) * Math.sin(yaw);
+    const along = (q) => (q.x - p.x) * Math.sin(yaw) + (q.z - p.z) * Math.cos(yaw);
+    assert.ok(across(m) < -0.5, `${yaw}: Michelle to the right (-X)`);
+    assert.ok(Math.abs(along(m)) < 0.15, 'level with the board');
+    assert.ok(Math.abs(Math.cos(m.yaw - yaw) + 1) < 1e-9, 'turned round: she faces the player');
+    const { L, R } = holdPoints(p);
+    for (const h of [L, R]) {
+      assert.ok(across(h) < 0 && across(h) > across(m), 'the hands between the two');
+      assert.ok(Math.abs(h.y - p.y - HELP.hy) < 1e-9);
+    }
+    assert.ok(along(L) > 0 && along(R) < 0, "the player's left hand toward the nose");
+  }
 });
 
 test('the cards: words, buttons, units', () => {

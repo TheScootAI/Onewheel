@@ -7,6 +7,23 @@ import { makeBoard, poseBoard, setGuardColor } from './board.js';
 import { GUARD_COLORS, GUARD_FALLBACK } from '../boardstyle.js';
 import { keepSlots } from '../riderload.js';
 import { GOOFY, offStyleOf, Rider } from './rider.js';
+import { surfaceHeight } from '../world/land.js';
+
+/**
+ * A friend held still where `pin` { x, z, yaw } says (the tutorial's first step: Michelle holding the player's hands,
+ * main.js): not ridden, not pushed apart (`separate`), stood on the ground there. `slot.pin = null` lets the buddy ride
+ * on from that very spot.
+ */
+function pinned(sim, pin) {
+  sim.x = pin.x;
+  sim.z = pin.z;
+  sim.yaw = sim.moveYaw = pin.yaw;
+  sim.y = sim.fy = sim.groundY = surfaceHeight(pin.x, pin.z);
+  sim.v = sim.vy = sim.fvy = 0;
+  sim.thr = sim.steer = sim.lean = sim.yawRate = 0;
+  sim.travelSign = 1;
+  sim.grounded = true;
+}
 
 const JACKETS = [0x2f7f96, 0x7d9a2e]; // mannequin stand-ins: teal and moss, never the player's orange
 const GET_UP = 0.8; // s a friend takes to get from the ground back onto the board
@@ -23,7 +40,7 @@ export class Friends {
     this.stepOffOn = false; // friends step off when stopped (stepoff.js): main.js sets it while riding
     this.rest = 0; // rad: the boards' resting angle on the tail (workshop.js restAngle, set by main.js)
     this.slots = [0, 1].map((i) => {
-      const slot = { name: '', buddy: new Buddy(i, colliders), board: makeBoard(), rider: new Rider({ jacket: JACKETS[i], seed: 7 + i * 6 }) };
+      const slot = { name: '', pin: null, buddy: new Buddy(i, colliders), board: makeBoard(), rider: new Rider({ jacket: JACKETS[i], seed: 7 + i * 6 }) };
       slot.board.visible = slot.rider.root.visible = false;
       // a friend's board is small on screen and sits in its rider's shadow: eleven shadow draws saved each
       slot.board.traverse((o) => (o.castShadow = false));
@@ -129,10 +146,11 @@ export class Friends {
   step(dt, player, body, pileup = null) {
     this.slots.forEach((slot, i) => {
       if (!slot.name) return;
+      if (slot.pin) return pinned(slot.buddy.sim, slot.pin);
       if (pileup) pileup.hazardsFor(i, slot.buddy.hazards);
       slot.buddy.step(dt, player, body);
     });
-    separate(player, this.active.map((s) => s.buddy.sim));
+    separate(player, this.active.filter((s) => !s.pin).map((s) => s.buddy.sim)); // (a pinned friend stands where it is put)
   }
 
   /** Once per frame, after the steps: pose boards and bodies. */
