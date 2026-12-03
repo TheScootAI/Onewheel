@@ -97,3 +97,5 @@ Original CLAUDE.md text, before the 2026-12-03 trim (`;the rest in the write-up`
 ```
 Must not break: the shore is the trail's line plus a gap; distance field baked once per lake (`glGrid`); ONE sheet (`water.js` skips `out.great`); scan every lake.
 ```
+
+Must not break (moved from CLAUDE.md): the shore is the trail's line plus a gap; distance field baked once (`glGrid`); ONE sheet (`water.js` skips `out.great`).

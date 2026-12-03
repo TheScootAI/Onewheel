@@ -331,7 +331,6 @@ Details: `docs/features/sidewinder.md`.
 
 ### Great lakes
 (the owner, of the small lake: "I didn't feel like it was a lake. I thought it was just a river for a short stretch. Leave that as it is and add a new large lake to go around with the items".) `land.js` `greatLake(k)`, `world/lakeplan.js`, `world/greatlake.js`; `tests/greatlake.test.mjs`.
-Must not break: the shore is the trail's line plus a gap; distance field baked once (`glGrid`); ONE sheet (`water.js` skips `out.great`).
 Details: `docs/features/great-lakes.md`.
 
 ### Warning signs and tutorial signs
@@ -345,7 +344,6 @@ Details: `docs/features/landmarks.md`.
 
 ### Berms, pump tracks and circuits
 (the owner: "Add a pump track section and some berms to ride up on corners", then a closed circuit to lap; berms raised at "a little higher"; then "The berms still need to be a bit taller and they do not go through the curve far enough. You need to be able to ride the berm through and out of the corners": 0.75 to 1.21 m, full height from before the bend to after its exit.) `land.js` `trailBerms` / `trailPumps` / `pumpCircuitAt` / `dirtDistance`, `physics.js` bank and `PUMP`; `tests/berms.test.mjs`.
-Must not break: berm tables come from place records on a fixed grid (never `bridgeOf` or the ground while building).
 Details: `docs/features/berms-pump-tracks.md`.
 
 ### Berm jumps
@@ -404,6 +402,7 @@ Details: `docs/features/controls.md`.
 
 ### Body collision
 (the owner: "i think the collision with objects (rocks, boulders, trees, etc) is for the board only and not the rider. If either hit things you should fall.") The leaning body (four parts, `bodyPoints`) is tested at its own height after the board; into a solid over `BODY_CRASH` 2.4 m/s is a fall (`sim.bodyHit`), slower a bump. `physics.js` `_bodyHit`, `dims.js`, `collideAbove` in `groundcover.js` / `slowplan.js` / `lakeplan.js`; `tests/bodycollide.test.mjs`.
+Then: "I was able to ride right through all these objects.   All objects like these should be collisions": lookout fence, bench, cairn, cabin chimney and posts, tower bases (`lookoutPlan`, `cabinParts`, `lmMore` in `land.js`; the audit is in `body-collision.md`).
 Details: `docs/features/body-collision.md`.
 
 ### Voices
