@@ -24,7 +24,10 @@ downloaded but their voices (eight sprites, about 0.9 MB, after the title screen
   400 m of z. `oncoming` starts 140 m of trail up the trail, `ahead` (a group going your way, only
   if you are 2 m/s faster than it) the same, `overtake` (only if you are 1.5 m/s slower) 85 m
   behind; walked further while within 75 m on the ground of any rider (a switchback's other leg);
-  refused if the next 260 m of its way has a bridge or water within 2.6 m of the centre line.
+  refused if the next 260 m of its way (the way it travels, `_pathOk`) or the 60 m behind its start
+  has a bridge or water within 2.6 m of the centre line. (Until 2026-12-03 `_pathOk` walked the 260 m
+  the wrong way, away from the player, so an oncoming onewheeler could start 60 m from a long bridge's
+  deck with the player on it; at 32 mph it could not stop short and crossed it: `longbridge.test.mjs`.)
   Removed 150 m of trail past the player and 70 m away on the ground, or 320 m away whatever.
   A jump of the player of more than 40 m (respawn, teleport) clears everybody.
 - **Standing by the trail** (`postAt(k)`, pure, one per `POST_CELL` 600 m of z at most): a ranger
