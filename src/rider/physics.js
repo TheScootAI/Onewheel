@@ -179,7 +179,7 @@ export const NOSE_GRADE = 0.1; // grade (rise per metre along the way of travel)
 // stop"; rider/stepoff.js, docs/features/step-off.md). While `quickStop` is set and the wheel is on the ground the
 // lean's demand is replaced by a firm brake: QS_BRAKE along the way of travel above QS_FULL_V, tapering to QS_SOFT
 // near a standstill, with rolling resistance and drag on top as always (about 6 m/s^2 at 25 mph, 5.4 at 18 mph,
-// 2.5 at walking pace: 25 mph to a stop in about 2.8 s on the flat). It is the motor braking, within -A_PEAK, so a
+// 2.5 at walking pace: the motor alone took 25 mph to a stop in about 2.9 s on the flat; the slam below makes it 1.9). It is the motor braking, within -A_PEAK, so a
 // steep descent stops more slowly. The rider leans back (QS_LEAN, fading near a stop so the standstill hold
 // catches the board), it counts as easing off (overload drains, a speed wobble is saved) and under QS_END the
 // board is held still. Mirrored by travelSign like every other law; it never brakes in the air.
@@ -293,7 +293,7 @@ const WOB_HZ = 2.6; // ... rocking this many times a second ...
 const WOB_TAU = 0.17; // ... dying away with this time constant (5% left after half a second)
 const WOB_YAW = 0.09; // rad/s of yaw rocking with it at severity 1
 export const SW_HZ = 2.2; // the speed wobble's frequency (5 until the owner: "the wobble is to fast back and forth.  It is like a spaz": a slow sway now)
-export const SW_A0 = 0.26; // rad (internal) a speed wobble starts at (an 18 cm rock hit squarely at 18 mph; more the taller, the faster and the more glancing ...)
+export const SW_A0 = 0.26; // rad (internal) a speed wobble starts at (an 18 cm rock, WOB_REF_H, hit squarely at SW_START_V, 20 mph; more the taller, the faster and the more glancing ...)
 export const SW_A0_RANGE = [0.17, 0.34]; // ... but within this: it throws a rider who holds on 1.2 to 2.3 s after the hit, never sooner
 export const SW_GROW = 0.7; // 1/s it grows at (after SW_HOLD) while the throttle stays on
 export const SW_START_V = 8.94; // m/s (20 mph: the owner, "when I am going over 20mph and run over logs and rocks in the trail, I should loose balance and bail if I do not slow down or press jump to lower myself"; 18 mph before): an unprepared hit faster than this starts a speed wobble
@@ -743,7 +743,7 @@ export class BoardSim {
     const linv = 1 / Math.sqrt(1 + ldx * ldx);
     this.x = trailX(s) + linv * lane;
     this.z = s - ldx * linv * lane;
-    this.y = surfaceHeight(this.x, this.z);
+    this.y = surfaceHeight(this.x, this.z, _g);
     // free-fall body tracked alongside the ground (see _advance)
     this.fy = this.groundY = this.y;
     this.fvy = 0;
@@ -764,14 +764,14 @@ export class BoardSim {
     this.bank = 0; // ...as an angle (rad): what the board sits on
     this.pump = 0; // m/s^2 the rider is getting from pumping right now
     this.rut = 0; // 0..1: how far down into a rut the wheel is (land.js "Long steeps")
-    this.rutH = 0; // m: the ruts' height under the wheel last step
+    this.rutH = _g.r > 0 ? _g.rh : 0; // m: the ruts' height under the wheel last step (from the spot it starts on: a respawn in ruts is no climb)
     this.rutUp = false; // the wheel is climbing over a ridge: since rutBase, up to rutPeak, at most rutVa across the groove's line
     this.rutBase = this.rutPeak = this.rutVa = 0;
     this.rutSp = this.rutSin = 0; // ...the fastest it went and the widest the nose was across the groove's line (sine) on the way up
     this.rutSide = 0; // +1: crossing toward board +X (the side the rider is rocked toward)
     this.rutTurn = 0; // the sign of the nose's angle off the groove's line, during that climb
     this.rutStress = 0; // kicks piling up (RUT_STACK), fading at RUT_DECAY
-    this.rutKick = 0; // the last kick (for the camera and the tests)
+    this.rutKick = 0; // the last kick's size (kept for a debugging look: nothing reads it now)
     this.rutRide = 0; // 0..1: in a groove over 15 mph, how near the wheel is to hitting its side (RUT_RIDE_V)
     this.rutGroove = false; // the last 'rut' fall was that one (the HUD's words)
     this.inRuts = false; // the wheel is in ruts (the HUD's warning)
@@ -854,7 +854,7 @@ export class BoardSim {
   /** Respawn on the trail next to wherever the rider ended up. */
   respawn() {
     nearestTrail(this.x, this.z, _g);
-    // (a fall in a slow area starts again SLOW_BACK of trail before it, not in it: from a standstill a
+    // (a fall in a slow area starts again SLOW_BACK of trail before it, not in it: from a standstill
     // a rider holding 15 or 20 mph would run up past SLOW_CRASH in it and fall again, and again)
     const z = slowAhead(_g.s, 0);
     let s = z && _g.s > z.a - SLOW_BACK && _g.s < z.b ? trailAhead(z.a, -SLOW_BACK) : _g.s;
@@ -1009,6 +1009,7 @@ export class BoardSim {
     }
     this.fwdAge = (input.kick || 0) * this.travelSign > KICK_FWD ? 0 : this.fwdAge + dt;
     this._pull(dt, -(input.kick || 0) * this.travelSign);
+    if (this.crashed) return; // (a landing that waited for a pull and got none: thrown; the riderless board's own step takes over next time)
 
     // --- surface
     surfaceHeight(this.x, this.z, _g);
@@ -1487,7 +1488,7 @@ export class BoardSim {
         // ... and the slip angle between the nose and the way it was flying (see the header)
         const slip = Math.abs(wrapAngle(this.yaw - this.moveYaw));
         this.slip = slip;
-        if (this.onLand) this.onLand(impact);
+        if (this.onLand && !this.crashed) this.onLand(impact); // (a riderless board coming down is no landing: no toast, no whoop, no thump)
         const limit = CRASH_IMPACT + LAND_READY * this.ready;
         const ready = this.ready;
         this.ready = 0;

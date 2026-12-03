@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { Buddy, NOSE_MARGIN, RACE_AWAY, RACE_BURST, RACE_DEFEND, RACE_LOST, RACE_PACE, RACE_REST, RIDER_SPACE, Taunt, TAUNT_DEBOUNCE, V_MAX, V_RACE } from '../src/rider/buddy.js';
-import { REDWOOD_MAX } from '../src/rider/physics.js';
+import { BoardSim, REDWOOD_MAX } from '../src/rider/physics.js';
 import { autopilotSteer, autopilotThrottle, DT as DT_STEP } from './helpers.mjs';
 import { Chatter, TAUNT_EVENTS } from '../src/chatter.js';
 import { nearestTrail, onDeck, trailAhead } from '../src/world/land.js';
@@ -319,6 +319,46 @@ test('toggling back: they ease out of the race (no sudden stop) and ride the fri
   const race = ride({ start: 420, mph: 13, secs: 150, mode: () => 'race', from: 100 });
   const f = ride({ start: 420, mph: 13, secs: 150, from: 100 });
   assert.ok(late.gap < race.gap - 50, `after toggling back the mean gap (${late.gap.toFixed(1)} m) is a friendly one (${f.gap.toFixed(1)}), not the race's (${race.gap.toFixed(1)})`);
+});
+
+test('a new ride (resetTaunt: setMode friendly, fresh) leaves nothing of a race: a friend placed at a standing player waits as a fresh one does', () => {
+  const S = 1200;
+  const ridesOff = (raced) => {
+    const player = new BoardSim([], S);
+    const b = new Buddy(1, []);
+    b.place(player);
+    if (raced) {
+      // a ride paused mid-race: racing, eased in, a burst going ...
+      b.mode = 'race';
+      b.race = 1;
+      b.coolV = 11;
+      b.burst = 2;
+      b.burstRest = 3;
+      b.block = 1;
+      b.armed = false;
+      b.calm(); // ... then Start at / a fresh ride (friends.js setMode('friendly', { fresh: true }))
+      b.place(player);
+      assert.equal(b.mode, 'friendly');
+      assert.deepEqual([b.race, b.coolV, b.burst, b.burstRest, b.block, b.armed], [0, 0, 0, 0, 0, true]);
+    }
+    let vmax = 0;
+    for (let i = 0; i < 6 * 120; i++) {
+      b.step(1 / 120, player);
+      vmax = Math.max(vmax, Math.abs(b.sim.v));
+    }
+    return { gap: b.gap, vmax };
+  };
+  const fresh = ridesOff(false);
+  const after = ridesOff(true);
+  assert.ok(Math.abs(after.gap - fresh.gap) < 0.5, `gap after 6 s: ${after.gap.toFixed(1)} m (fresh ${fresh.gap.toFixed(1)})`);
+  assert.ok(after.vmax < fresh.vmax + 0.5, `top speed ${(after.vmax / MPH).toFixed(1)} mph (fresh ${(fresh.vmax / MPH).toFixed(1)})`);
+  // a mid-ride re-place (TOO_FAR) is not a new ride: place() keeps the race
+  const b = new Buddy(0, []);
+  b.mode = 'race';
+  b.race = 0.6;
+  b.place(new BoardSim([], S));
+  assert.equal(b.mode, 'race');
+  assert.equal(b.race, 0.6);
 });
 
 test('race mode pauses while the player is down or held (the ambulance) and resumes after', () => {

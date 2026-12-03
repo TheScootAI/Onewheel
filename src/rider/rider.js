@@ -245,7 +245,7 @@ export class Rider {
     this.peering = 0;
     this.goofy = false; // right foot forward: the regular pose, mirrored (see _pose)
     this.offStyle = 'side'; // how this character steps off at a stop (OFF_STYLE: main.js / friends.js set it with goofy)
-    this._ms = { lean: 0, steer: 0, yawRate: 0 };
+    this._ms = { lean: 0, steer: 0, yawRate: 0, preload: 0, absorb: 0 };
     this.t = 0;
     this.armL = v();
     this.armR = v();
@@ -474,7 +474,8 @@ export class Rider {
     m.grounded = sim.grounded;
     m.landing = sim.landing;
     m.tuck = sim.tuck;
-    m.preload = Math.max(sim.preload, (sim.absorb || 0) * 0.8); // (a stuck landing crouches through the same channel: physics.js "Jumping")
+    m.preload = sim.preload;
+    m.absorb = sim.absorb || 0; // (the regular solve crouches for a stuck landing: physics.js "Jumping")
     m.rough = sim.rough;
     m.travelSign = sim.travelSign;
     m.v = sim.v;
@@ -527,7 +528,7 @@ export class Rider {
     const speed = Math.abs(sim.v);
 
     // --- crouch: a damped spring driven by vertical load, landings and carving
-    const loadTarget = 0.07 + Math.min(0.06, speed * 0.007) + Math.abs(sim.lean) * 0.22 + sim.landing * 0.2 + (sim.grounded ? 0 : -0.05) + Math.abs(sim.thr) * 0.03 + sim.tuck * 0.15 + (sim.preload || 0) * PRELOAD_CROUCH; // knees come up after a jump; a held jump button loads the legs lower and lower (physics.js "Jumping")
+    const loadTarget = 0.07 + Math.min(0.06, speed * 0.007) + Math.abs(sim.lean) * 0.22 + sim.landing * 0.2 + (sim.grounded ? 0 : -0.05) + Math.abs(sim.thr) * 0.03 + sim.tuck * 0.15 + Math.max(sim.preload || 0, (sim.absorb || 0) * 0.8) * PRELOAD_CROUCH; // knees come up after a jump; a held jump button loads the legs lower and lower, and a stuck landing crouches through the same channel (physics.js "Jumping")
     const k = 90;
     const c = 14;
     this.crouchV += (k * (loadTarget - this.crouch) - c * this.crouchV) * dt;

@@ -515,3 +515,21 @@ test('a rut fall is judged by the speed the wheel hit the ridge at, not what the
   assert.ok(n >= crossable.length * 4, `only ${n} rut falls`);
   assert.ok(worst > 0.98, `a rut fall judged at ${(worst * 100).toFixed(0)}% of the speed it hit at`);
 });
+
+test('a reset in ruts starts on them: no phantom climb from 0 to the ruts\' height on the first step', () => {
+  const secs = trailRutSections(0, 31200);
+  assert.ok(secs.length > 3);
+  let tried = 0;
+  let phantom = 0;
+  for (const sec of secs.slice(0, 6)) {
+    for (let s = sec.a; s < sec.b; s += 1.7) {
+      const sim = new BoardSim([], s);
+      sim.obstacles = false;
+      tried++;
+      sim.step(DT, { thr: 0, steer: 0, jump: false, kick: 0 });
+      if (sim.rutUp) phantom++;
+    }
+  }
+  assert.ok(tried > 100, `${tried} resets`);
+  assert.equal(phantom, 0, `${phantom} of ${tried} resets in ruts began a climb on their first step`);
+});

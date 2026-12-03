@@ -370,3 +370,41 @@ test('friends ride every steep drop in 20 km with a player who rolls it, and nob
     }
   }
 });
+
+test('taunted while standing at a lip (or pulling up to it): racing, nobody stands there; they roll it and ride on', () => {
+  for (const d of drops.slice(0, 2)) {
+    const player = new BoardSim([], d.s - 110);
+    player.obstacles = false;
+    const buddies = [new Buddy(0), new Buddy(1)];
+    for (const b of buddies) {
+      b.place(player);
+      b.mates = buddies.filter((o) => o !== b);
+      b.nextFall = Infinity;
+      b.yieldIn = Infinity;
+    }
+    const stepAll = (plan) => {
+      const toLip = player.z < d.s ? trailLength(player.z, d.s) : 0;
+      player.step(DT, { thr: cruise(plan(toLip))(player), steer: autopilotSteer(player) });
+      for (const b of buddies) b.step(DT, player);
+    };
+    const standing = () => buddies.some((b) => b.ponder && b.ponder.phase === 'wait');
+    // the player rides up and stops short; ride until a friend stands at the lip
+    for (let t = 0; t < 40 && !standing(); t += DT) stepAll((toLip) => (toLip < 16 ? 0 : 6));
+    assert.ok(standing(), `drop at ${d.s}: a friend stands at the lip`);
+    // the taunt: race mode; the player sits still
+    for (const b of buddies) b.mode = 'race';
+    let stood = 0;
+    const past = [false, false];
+    const nt = {};
+    for (let u = 0; u < 8; u += DT) {
+      stepAll(() => 0);
+      buddies.forEach((b, i) => {
+        if (b.race > 0.05 && b.ponder && b.ponder.phase !== 'go') stood++;
+        if (nearestTrail(b.sim.x, b.sim.z, nt).s > d.s + d.len) past[i] = true;
+      });
+    }
+    assert.equal(stood, 0, `drop at ${d.s}: ${stood} steps standing at the lip while racing`);
+    assert.ok(past.every(Boolean), `drop at ${d.s}: both went over (${past})`);
+    for (const b of buddies) assert.equal(b.sim.crashed, false);
+  }
+});
