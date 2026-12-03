@@ -1,5 +1,6 @@
 // GPU cost proxies for one frame (software GL: frame time here says nothing about a phone).
 //   node tools/gpucost.cjs [--q high] [--time day|sunset|both] [--views 120,496,1040,1558] [--size 844x390] [--base URL] [--json FILE]
+//                          [--extra 'headlight=0' (URL parameters)] [--js '__tf.adaptive.rung = 1' (run before the ride)]
 // For each view (the four phone places of docs/rules.md: forest z 120, meadow 496, mountain 1040,
 // stream 1558; 3 s of autopilot at 7 m/s, two friends) it prints:
 //   calls / tris   draw calls and triangles of the scene, colour pass and shadow pass split
@@ -26,6 +27,7 @@ const Q = opt('--q', 'high');
 const TIMES = opt('--time', 'both') === 'both' ? ['day', 'sunset'] : [opt('--time')];
 const VIEWS = opt('--views', '120,496,1040,1558').split(',').map(Number);
 const EXTRA = opt('--extra', '');
+const JS = opt('--js', ''); // run in the page before the ride, e.g. "__tf.adaptive.rung = 1" (the headlight shed, nothing else)
 const [VW, VH] = opt('--size', '844x390').split('x').map(Number); // CSS px at ratio 1 (an iPad held sideways: 1180x820)
 
 const CATS = ['sky', 'terrain', 'leaves', 'bark', 'impostor', 'cards', 'plants', 'props', 'water', 'other'];
@@ -269,6 +271,7 @@ async function main() {
         const url = `${base}?play&frames=3&q=${Q}&time=${time}&z=${z}${EXTRA ? '&' + EXTRA : ''}`;
         await page.goto(url, { waitUntil: 'load' });
         await page.waitForFunction('window.__ready === true', null, { timeout: 300000 });
+        if (JS) console.log('   js ' + JSON.stringify(await page.evaluate(JS)));
         await page.evaluate(() => window.__tf.run(3, { speed: 7 }));
         const r = await page.evaluate(`(${measure.toString()})(${JSON.stringify(CATS)}, ${argv.includes("--shadowby")})`);
         r.view = `${time} z${z}`;

@@ -4,7 +4,8 @@
 // version only lowered the resolution, and on the owner's phone the High preset ended up
 // at 60 fps on a 524 x 175 picture, which looked far worse than losing the effects would.
 //   rung 0      everything the preset has, full resolution
-//   then        the speed edge blur (cosmetic, and the costliest per pixel of the grade pass on a weak GPU)
+//   then        the speed edge blur (cosmetic, and the costliest per pixel of the grade pass on a weak GPU),
+//               and with it the sunset headlight (main.js, timeofday.js headlightLevel: off whenever shed > 0)
 //   then        a little resolution (to 85%)
 //   then        light shafts, bloom, anti-aliasing (whichever the preset has), one at a time
 //   then        resolution again, down to a floor of 70%

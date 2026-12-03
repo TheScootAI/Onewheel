@@ -2,7 +2,7 @@
 // pinned to the numbers the game had before there was a choice, so day never changes.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { TIME_KEY, TIME_NAMES, TIME_PRESETS, TIME_NAME, TIME, pickTime, saveTime } from '../src/timeofday.js';
+import { TIME_KEY, TIME_NAMES, TIME_PRESETS, TIME_NAME, TIME, pickTime, saveTime, headlightWanted, headlightLevel, HEADLIGHT_QUALITIES } from '../src/timeofday.js';
 
 const store = (init = {}) => {
   const m = new Map(Object.entries(init));
@@ -100,6 +100,7 @@ test('the day preset is exactly the light the game had before (written out here,
     raySun: 0,
     motes: 0,
     beams: 0,
+    headlight: null,
   });
 });
 
@@ -107,4 +108,30 @@ test('the sunset sun is low and ahead of a rider heading +z', () => {
   const s = TIME_PRESETS.sunset;
   assert.ok(s.sunElevation >= 4 && s.sunElevation <= 12, 'about 4 to 12 degrees up');
   assert.ok(Math.abs(s.sunAzimuth) > 15 && Math.abs(s.sunAzimuth) < 60, 'ahead and to one side');
+});
+
+// The board's headlight (docs/features/headlight.md): decided once at boot, a sunset on High or Ultra only.
+test('the headlight: never by day, at a sunset on High and Ultra only, ?headlight= forces it', () => {
+  const { day, sunset } = TIME_PRESETS;
+  assert.equal(day.headlight, null);
+  assert.deepEqual(HEADLIGHT_QUALITIES, ['high', 'ultra']);
+  for (const q of ['low', 'medium', 'high', 'ultra']) {
+    assert.equal(headlightWanted(day, q, P('')), false, 'day ' + q);
+    assert.equal(headlightWanted(day, q, P('headlight=1')), false, 'day forced ' + q);
+    assert.equal(headlightWanted(sunset, q, P('')), q === 'high' || q === 'ultra', 'sunset ' + q);
+    assert.equal(headlightWanted(sunset, q, P('headlight=0')), false, 'sunset off ' + q);
+    assert.equal(headlightWanted(sunset, q, P('headlight=1')), true, 'sunset forced ' + q);
+  }
+  assert.equal(headlightWanted(sunset, 'high', null), true);
+  const h = sunset.headlight;
+  assert.ok(h.decay === 2 && h.intensity > 0 && h.distance > 0 && h.angle > 0 && h.angle < 60, 'a short warm spot, decay 2');
+});
+
+test('the headlight is on while riding (and paused) at full detail only: the first thing shed', () => {
+  assert.equal(headlightLevel('riding', 0), 1);
+  assert.equal(headlightLevel('paused', 0), 1);
+  for (const s of ['menu', 'workshop', 'over']) assert.equal(headlightLevel(s, 0), 0, s);
+  for (const shed of [1, 2, 3, 4]) assert.equal(headlightLevel('riding', shed), 0, 'shed ' + shed);
+  assert.equal(headlightLevel('riding', 0, true), 0, 'off in a wipe-out');
+  assert.equal(headlightLevel('riding', 0, false), 1);
 });
