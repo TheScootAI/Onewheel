@@ -20,7 +20,6 @@ button names; no DOM, `tests/padnav.test.mjs`), `src/padui.js` (the focus ring a
 | Ride / Resume | yes, by accident: A pushed `'start'`, which started the ride from any step; Start resumed when paused |
 | Workshop button and Workshop (swatches, Reset, Back, orbit, zoom) | no way in; once in, Start left it |
 | Riding: sticks, jump hold / release, pull-back | yes (left stick y speed, right stick x steer, A, RB or RT (the right trigger is jump since 2026-12-01: "make right trigger be jump"; RB stopped jumping 2026-12-02 and became look behind: "R2 should be jump. R1 should be lookback"); the triggers are NOT speed since 2026-12-01: "Remove the use of R2 trigger for speed", "and L2") |
-| Redwood speed picker 20 / 15 / 10 / STOP | no (touch or keys 1 2 3 0) |
 | Pause | yes, Start |
 | Reset onto the trail (R) | yes, Y |
 | Ride over: Ride again / Menu | Start = Menu only; no Ride again |
@@ -42,7 +41,7 @@ Only the W3C "standard" layout is used (a pad with another `mapping` is ignored;
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Title / pause steps | move the ring (spatial) | press the ringed button (if the ring is hidden, the first press only shows it) | back a step (step 1 while paused: resume) | | Workshop | previous / next step | | | Ride (Resume when paused); on a step without the Ride button, go to step 4 |
 | Workshop | move the ring over Back, Reset, the rail and bumper swatches | pick | back | | | | zoom out / in | look round the board (as dragging) | back |
-| Riding | Redwood: up faster, down slower (STOP, 10, 15, 20; 13 before a pick goes to 15 / 10); Skyline: nothing | jump (hold to preload, let go to jump) | | Redwood: STOP | reset onto the trail | LB taunt (a toggle: race / friendly, `taunt.md`); RB / R1 held: look behind (not a jump since 2026-12-02) | RT / R2 jump (past 0.35); LT nothing | steer (x only) | pause |
+| Riding | D-pad nothing (it was Redwood's speed picker until 2026-12-03: Redwood rides on the sticks now); left stick y speed | jump (hold to preload, let go to jump) | | nothing | reset onto the trail | LB taunt (a toggle: race / friendly, `taunt.md`); RB / R1 held: look behind (not a jump since 2026-12-02) | RT / R2 jump (past 0.35); LT nothing | steer (x only) | pause |
 | Ride over (any reason: a nosedive or no health left; six tiles, two buttons) | move the ring between Menu and Ride again | press it | Menu | | | | | | Ride again |
 | Error screen (Try again) | any fresh press of any button reloads (inline script in `index.html`, also from `hud.loadFailed`) |
 
@@ -211,3 +210,7 @@ debounces (`Taunt`, 0.5 s) and ignores it Solo or while the ambulance has the ri
 (`rumble.js` EFFECTS.taunt, 70 + 50 + 60 ms). No touch button (the phone screen is full). Riding has no hint bar, so the
 button is listed in this table and in the desktop key hint (`G taunt`). Everything else: `taunt.md`. Unverified on a
 real pad (LB on Xbox, L1 on PlayStation, L on Nintendo are all standard index 4).
+
+## Redwood on the sticks (2026-12-03)
+
+The owner: "Let's change redwood mode to not have the speed selections on the left.  It controls the same as Skyline, except the max speed is 25 so there is no worry of nosedive." The D-pad's speed steps and X's STOP while riding are gone (`padnav.js` `ACTIONS.riding` is Start, Y, LB; `stepSpeed` removed); Redwood is the left stick's speed like Skyline, capped at 25 mph (`docs/features/controls.md`).

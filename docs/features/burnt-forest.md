@@ -163,3 +163,7 @@ The owner: "Add just a couple of flowers in the burnt forrest as signs of hope. 
 - Screenshots (`?z=2113` and `2219`, solo, day and sunset): the lilac cluster by the lake at s 2121 reads
   as a bright clump on the char in both lights as you ride up to it; the single campion at s 2228 was not
   in the chase camera's frame from z 2219. With friends ahead they can hide a cluster for a moment.
+
+## Moved from CLAUDE.md (2026-12-03, verbatim)
+
+400 m of trail (60 m fades) of leafless charcoal trees on char and ash, one per 12 slots, the first at z 1932.

@@ -109,3 +109,7 @@ checkpoint through the split and the ruts after it (both recorded), and a fall i
 run is still recorded.
 
 Not verified here: frame rate on a phone, touch and gamepad in the Times screen (no GPU, no touch, no pad).
+
+## Moved from CLAUDE.md (2026-12-03, verbatim)
+
+Each place slot ("Mountain 2"), long steep, grand hill, ruts, boulder garden, split, long bridge and Sidewinder (top to bottom); the running one under TOP, a toast at its end (a slot's only for a new best); bests in `tf-segment-bests`; Times on the Ride step.

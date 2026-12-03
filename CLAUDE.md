@@ -91,7 +91,7 @@ Skills: `.claude/skills/` (Layout). Hooks in `.claude/settings.json`: `session-s
   - **HowLau** (display name exactly "HowLau"; id and file `howlau`) is a friend of the owner's,
     dressed from a photo the owner sent ("Make a character called HowLau for him") (`tools/rider_howlau.mjs`;
     race plate "59" on the **left** thigh).  Recipe: `docs/features/characters.md`.
-  - **Redwood (Easy) steers from anywhere on the touch screen** (the owner: "When in redwood mode there should only be the right stick for turning no matter where i touch. On the phone i tend to grab in the middle and sometimes it is the left stick and i can't turn"): `Input.steerOnly`, every touch steers (Skyline splits the screen); `tests/input.test.mjs`.
+  - **Redwood (Easy) steers from anywhere on the touch screen** (the owner: "When in redwood mode there should only be the right stick for turning no matter where i touch. On the phone i tend to grab in the middle and sometimes it is the left stick and i can't turn"): superseded by the speed stick (touch splits as in Skyline; `Input.steerOnly` unused).
   - Sticks (gamepad AND the two on-screen touch sticks, one mapping in
     `Input._sticks()`): left stick up/down = speed, right stick left/right = steer,
     and **nothing else**. Sticks moving the camera was tried and rejected ("nuts").
@@ -142,7 +142,7 @@ Skills: `.claude/skills/` (Layout). Hooks in `.claude/settings.json`: `session-s
 - **Voices** (the owner: "dialog voices for things like when people fall to make comments and
   such, or fun noises when people bonk etc. Use all the onewheel lingo"): see Features, "Voices";
   the recording history is `docs/voices.md`.
-- **Control modes** (the owner: "add a simple control mode. You just go 13 mph and all you do is turn and jump. It is called Redwood (Easy) Mode. Current controls are Skyline (Advanced) mode"). `src/controls.js` `redwoodThrottle(v, target)`; `main.js` `drive()`; kept in `tf-controls`; a new game defaults to Redwood (the owner: "Default a new game to Redwood controls"), a saved pick wins. **Speed picker** (the owner: "For redwood mode have a speed selection on the left. 10.15.20 mph speeds to select"; "10 mph in bottom and 20 on top and stop button at bottom"): `#speedPick`, kept in `tf-redwood-mph`. Rocks never wobble a Redwood ride ("No rock wobble on redwood."); roots are the logs, no more. `tests/redwood.test.mjs`; details (parse only a value that exists: `Number(null)` is Stop): `docs/features/controls.md`.
+- **Control modes** (the owner: "add a simple control mode. You just go 13 mph and all you do is turn and jump. It is called Redwood (Easy) Mode. Current controls are Skyline (Advanced) mode"); kept in `tf-controls`; a new game defaults to Redwood (the owner: "Default a new game to Redwood controls"), a saved pick wins. The **speed picker** (the owner: "For redwood mode have a speed selection on the left. 10.15.20 mph speeds to select"; "10 mph in bottom and 20 on top and stop button at bottom") is superseded: "Let's change redwood mode to not have the speed selections on the left.  It controls the same as Skyline, except the max speed is 25 so there is no worry of nosedive." Redwood is Skyline's sticks capped at `REDWOOD_MAX` 25 mph (`physics.js` `vCap`, `controls.js` `applyControls`). Rocks never wobble a Redwood ride ("No rock wobble on redwood.": `wobbleFalls` off); roots are the logs, no more. `tests/redwood.test.mjs`; `docs/features/controls.md`.
 - **Pause / back to the menu** (the owner: "how can I get back to home screen/settings?": a phone had no way). P or Esc, gamepad Start, on touch `#pauseBtn` (top right, riding only).
 - **Goofy riders** (the owner: "have Trooper and Ranger ride goofy"): right foot forward. `GOOFY` in `rider/rider.js` lists them; the pose solver mirrors the board state and reflects the joints. Add an id to `GOOFY` to make a rider goofy. Details: `docs/features/goofy.md`.
 - **The trail has to read at a glance**: check the phone-preset screenshot before changing ground colours. Installable web app; the title screen fits 292 px of height (`menu.md`).
@@ -161,7 +161,7 @@ src/
   offline.js  registers the service worker
   quality.js  detail presets
   input.js  keys, mouse, touch sticks, gamepad: one stick mapping
-  controls.js  Redwood (Easy) mode: the throttle holding a picked speed
+  controls.js  Redwood (Easy): the 25 mph cap set up; a steady-speed lean
   padnav.js  menus by controller: pad, direction, spatial focus, actions
   padui.js  the menus' focus ring and button hints
   rumble.js  haptics: effects and mixer for rumble and vibration
@@ -506,12 +506,12 @@ Must not break: a river place with a wide `flat` (all keep clear by reading it),
 Details: `docs/features/long-bridges.md`.
 
 ### Segment timing
-(the owner: "Lets add in some timing of segments.  Different parts of the ride and how quickly do i make it through those segments.  Remember the best times etc.") Each place slot ("Mountain 2"), long steep, grand hill, ruts, boulder garden, split, long bridge and Sidewinder (top to bottom); the running one under TOP, a toast at its end (a slot's only for a new best); bests in `tf-segment-bests`; Times on the Ride step. `src/segments.js`, `src/times.js`; `tests/segments.test.mjs`.
+(the owner: "Lets add in some timing of segments.  Different parts of the ride and how quickly do i make it through those segments.  Remember the best times etc.") What is timed, where it shows: `segments.md`. `src/segments.js`, `src/times.js`; `tests/segments.test.mjs`.
 Must not break: game time, the player only; pickers asked only just ahead (cold, 0.5 s); void if the ride began or was reset inside, back over the start, a jump or cut, the ambulance; a fall only costs time (`respawned`).
 Details: `docs/features/segments.md`.
 
 ### Burnt forest
-(the owner: "Dis you ever do a burnt forrest section?" then "Ok, if you just use the trees we have with no texture or leaves they look burnt.  Try that first.  Try 400m") 400 m of trail (60 m fades) of leafless charcoal trees on char and ash, one per 12 slots, the first at z 1932. `world/burnplan.js`, drawn by `forest.js`, `trees.js`, `terrain.js`, `groundcover.js`; `tests/burn.test.mjs`.
+(the owner: "Dis you ever do a burnt forrest section?" then "Ok, if you just use the trees we have with no texture or leaves they look burnt.  Try that first.  Try 400m") Leafless charcoal trees on char and ash (sizes, spacing: `burnt-forest.md`). `world/burnplan.js`, drawn by `forest.js`, `trees.js`, `terrain.js`, `groundcover.js`; `tests/burn.test.mjs`.
 Must not break: only pictures, checkpoints and segments import burnplan.js; its picker reads records only; charred trees go last in a buffer (leaves draw `green`); the tread keeps its dirt.
 Then "Add just a couple of flowers in the burnt forrest as signs of hope.  Just a couple.": `hopeFlowers` (2 to 12 a burn, off the tread).
 Details: `docs/features/burnt-forest.md`.

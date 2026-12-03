@@ -1,14 +1,14 @@
 // Check a trail editor section the way the game would lay it (src/world/sections.js, land.js "Sections"):
 //   node tools/section_check.mjs <section.json> [--ride] [--json]
 // Prints what was built, what was dropped and why, and sectionRidable's verdict (src/world/sectioncheck.js).
-// --ride also rides it headless: the tests' autopilot holding Redwood's 13 mph, from LEAD m of trail
+// --ride also rides it headless: the tests' autopilot holding a steady 13 mph, from LEAD m of trail
 // before the zone to 30 m past it. One document per process (physics.js keeps what it sampled), which is
 // why this is a tool and tests/sections.test.mjs runs it as a child process. Exit code 1: not ridable.
 import fs from 'node:fs';
 import { sectionRidable } from '../src/world/sectioncheck.js';
 import { setSection, trailX, trailAhead, nearestTrail, surfaceHeight } from '../src/world/land.js';
 import { BoardSim } from '../src/rider/physics.js';
-import { redwoodThrottle } from '../src/controls.js';
+import { holdThrottle } from '../src/controls.js';
 import { LEAD } from '../src/checkpoints.js';
 import { autopilotSteer, DT } from '../tests/helpers.mjs';
 
@@ -31,7 +31,7 @@ if (args.includes('--ride') && check.report) {
   let prevY = null;
   let n = 0;
   for (let t = 0; t < 600 && sim.z < b + 30; t += DT) {
-    sim.step(DT, { thr: redwoodThrottle(sim.v), steer: autopilotSteer(sim), jump: false });
+    sim.step(DT, { thr: holdThrottle(sim.v), steer: autopilotSteer(sim), jump: false });
     nearestTrail(sim.x, sim.z, nt);
     if (sim.z > a && sim.z < b) r.maxOff = Math.max(r.maxOff, Math.abs(nt.d));
     if (sim.grounded && sim.z > a && sim.z < b) {

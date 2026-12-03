@@ -36,7 +36,7 @@ the trail after it changes) or a blank course to author on is an open decision, 
 
 - The ride starts `LEAD` (80 m of trail, `src/checkpoints.js`) before `zone.a`. `&z=<trail parameter>` starts
   somewhere else; `&start=ruts:2` (a checkpoint) also wins over the section's start.
-- Useful with it: `&controls=redwood` (13 mph, steer only), `&nosw` (no service worker while iterating).
+- Useful with it: `&controls=redwood` (capped at 25 mph), `&nosw` (no service worker while iterating).
 - The section is laid before anything samples the world, so a change needs a page load. The editor's
   "Test ride" should write the draft, then open `/?section=draft` (a new tab is fine).
 - The title screen's build line shows `section "<name>" · N laid, M left out`; a line at the top of the

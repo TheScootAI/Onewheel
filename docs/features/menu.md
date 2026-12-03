@@ -73,7 +73,7 @@ is connected. All of it: `docs/features/controller.md`.
   beside those containers. Bound to every button, the preset handler once saved "undefined".
 - Inactive steps are hidden by `#menu[data-step=…]` CSS, not the `hidden` attribute.
 - Every persistence key and URL parameter is unchanged (`tf-controls`, `tf-quality-v2`, `tf-time`, (`tf-course` is gone with the Ride pick),
-  `tf-redwood-mph`, `tf-rider-pick`, `tf-friends`; `?rider= ?friends= ?controls=
+  `tf-redwood-mph` (gone with the speed picker, 2026-12-03), `tf-rider-pick`, `tf-friends`; `?rider= ?friends= ?controls=
   ?time= ?q= ?play ?frames=`). New: `tf-rode`, `tf-menu-step` (session), `?step=`.
 - `refreshMenu` is a no-op until it is set up (it is called from `setRider` / `setFriends`, which
   run before most of `boot()` is declared).

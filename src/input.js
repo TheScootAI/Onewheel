@@ -5,7 +5,7 @@
 //         button): holding it preloads, letting go jumps (physics.js "Jumping")
 //   lookBack  true while the look-behind button is held (B, gamepad RB / R1): main.js swings the chase
 //         camera round to look back (camera.js lookBackPose); no touch button. RB is not a jump any more.
-//   kick  the same throttle as thr, read by the board for the bonk boost (Redwood sends 0)
+//   kick  the same throttle as thr, read by the board for the bonk boost (Redwood and Skyline alike)
 // plus camera orbit / zoom deltas and a few one-shot actions.
 //
 // Gamepad sticks and the two on-screen touch sticks share ONE mapping, in _sticks():
@@ -59,7 +59,7 @@ export class Input {
     this.jump = false;
     this.lookBack = false; // held: look behind (B, gamepad RB / R1; the owner: "R2 should be jump. R1 should be lookback")
     this.touchJump = false;
-    this.steerOnly = false; // set by Redwood (Easy): every touch steers
+    this.steerOnly = false; // true: every touch steers (it was Redwood's while Redwood had no speed stick; nothing sets it now)
     this.orbitX = 0; // accumulated camera yaw offset request (rad)
     this.orbitY = 0;
     this.zoom = 0;
@@ -168,15 +168,15 @@ export class Input {
 
   _touchStart(e) {
     this.canvas.setPointerCapture(e.pointerId);
-    // Redwood (Easy) has no speed lean: any touch, wherever it lands, is the one steering stick
+    // steerOnly: any touch, wherever it lands, is the one steering stick
     const i = this.steerOnly || e.clientX >= innerWidth * 0.5 ? 1 : 0;
     const t = this.touchSticks[i];
     const at = now();
-    // A new finger always wins in Redwood (one stick, so one stale id must not kill steering) and
+    // A new finger always wins with steerOnly (one stick, so one stale id must not kill steering) and
     // wins over an occupant that is the same pointer or has gone quiet; two live fingers share the sticks.
     if (t.id !== null && t.id !== e.pointerId && !this.steerOnly && at - t.seen < STALE_MS) return;
     if (this.steerOnly) {
-      // the other slot cannot be in use in Redwood: free it so no stale id lingers there
+      // the other slot cannot be in use with steerOnly: free it so no stale id lingers there
       const o = this.touchSticks[1 - i];
       if (o.id !== null) {
         o.id = null;

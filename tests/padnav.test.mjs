@@ -3,8 +3,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BUTTONS, family, label, usable, live, pickPad, pointing, Repeat, nearest, actionFor, stepSpeed, hints } from '../src/padnav.js';
-import { REDWOOD_CHOICES, REDWOOD_STOP } from '../src/controls.js';
+import { BUTTONS, family, label, usable, live, pickPad, pointing, Repeat, nearest, actionFor, hints } from '../src/padnav.js';
 
 const btns = (...down) => BUTTONS.map((n) => ({ pressed: down.includes(n), value: down.includes(n) ? 1 : 0 }));
 const pad = (o = {}) => ({ id: o.id || 'Xbox Wireless Controller', mapping: 'standard', connected: true, axes: o.axes || [0, 0, 0, 0], buttons: btns(...(o.down || [])) });
@@ -216,17 +215,8 @@ test('what each button does on each screen', () => {
   assert.equal(actionFor(null, 'a'), null);
 });
 
-test("Redwood's speed by D-pad: up faster, down slower, STOP below 10, 13 mph in between", () => {
-  const go = (cur, d) => stepSpeed(REDWOOD_CHOICES, REDWOOD_STOP, cur, d);
-  assert.equal(go(10, 'up'), 15);
-  assert.equal(go(15, 'up'), 20);
-  assert.equal(go(20, 'up'), 20);
-  assert.equal(go(20, 'down'), 15);
-  assert.equal(go(10, 'down'), REDWOOD_STOP);
-  assert.equal(go(REDWOOD_STOP, 'down'), REDWOOD_STOP);
-  assert.equal(go(REDWOOD_STOP, 'up'), 10);
-  assert.equal(go(13, 'up'), 15);
-  assert.equal(go(13, 'down'), 10);
+test('the D-pad and X do nothing while riding: Redwood has no speed picker any more (it rides on the sticks like Skyline)', () => {
+  for (const b of ['up', 'down', 'x']) assert.equal(actionFor('riding', b), null, b);
 });
 
 test('hints per screen and family', () => {

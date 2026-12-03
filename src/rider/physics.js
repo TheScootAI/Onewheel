@@ -78,8 +78,8 @@
 //     already gives, and still counts up to LIP_LATE after the wheel has left it;
 //   * a bonk with the stick pushed forward (input.kick > KICK_FWD along the way of travel) within
 //     BOOST_WINDOW either side of the release gets BOOST_UP more lift and BOOST_V more speed (gone
-//     by pushback speed). input.kick is the throttle stick itself (input.js); Redwood (Easy) has
-//     no throttle stick and sends 0 (controls.js redwoodInput). What the jump itself gives (hop,
+//     by pushback speed). input.kick is the throttle stick itself (input.js), in Redwood (Easy) as in
+//     Skyline (the same controls, capped at REDWOOD_MAX). What the jump itself gives (hop,
 //     bonk and boost together, on top of whatever the ground's own rise gives) never exceeds UP_MAX.
 //   * a hard landing wipes you out (impact over CRASH_IMPACT, 6.2 m/s, plus LAND_READY for a loaded
 //     bonk), and the owner likes that ("When i go off jumps, the hard landing is good. If i pull
@@ -91,7 +91,7 @@
 //     9.2. A landing over the plain limit that the pull saves loses half the usual speed, crouches the
 //     rider (`absorb`) and calls onStick(impact); one it cannot save crashes as before (up to
 //     LAND_PULL_AFTER late when a later pull could still save it). Landings under the plain limit are
-//     unchanged. Only the player's raw stick counts (input.kick: Redwood and the friends send none).
+//     unchanged. Only the player's raw stick counts (input.kick: the friends send none).
 //   * landing crooked bails (the owner: "When i land at an angle i should bail. The faster i am going
 //     the less the angle needs to be"). In the air the board travels along `moveYaw` and its nose
 //     points along `yaw`. Steering in the air turns the flight path a little, AIR_CARVE (0.5 rad/s)
@@ -164,6 +164,15 @@ export const V_BUZZ = 11.18; // m/s (25 mph) where the haptic buzz begins
 export const V_NOSE = 13.41; // m/s (30 mph): the nosedive on the flat ...
 export const V_NOSE_DOWN = 14.31; // ... (32 mph) going downhill ...
 export const V_NOSE_UP = 12.52; // ... (28 mph) going uphill
+// Redwood (Easy) is Skyline's controls with a top speed (the owner: "Let's change redwood mode to not have the speed
+// selections on the left.  It controls the same as Skyline, except the max speed is 25 so there is no worry of nosedive."):
+// with `vCap` set (controls.js applyControls) the lean toward the way of travel is capped before it is smoothed, from full
+// at REDWOOD_MAX - CAP_MARGIN - CAP_BAND to none at REDWOOD_MAX - CAP_MARGIN and braking past it, so the board settles
+// under REDWOOD_MAX (= V_BUZZ: no haptic buzz) on any grade, either way of travel, and never nears noseSpeed (28 at least).
+// Pushback from 22 mph is as on Skyline. vCap null (Skyline, the friends) takes the old path, untouched.
+export const REDWOOD_MAX = 11.18; // m/s (25 mph)
+const CAP_MARGIN = 0.12; // m/s under REDWOOD_MAX where the capped lean is neutral (24.7 mph)
+const CAP_BAND = 0.5; // m/s over which it goes from full lean (23.6 mph) to neutral
 export const NOSE_GRADE = 0.1; // grade (rise per metre along the way of travel) at which the down / up figures hold in full
 const PUSHBACK_CUT = 0.8; // m/s^2 of the lean's demand that full pushback takes away (twice that per unit as it begins)
 const NOSE_RATE = [1.1, 1.5]; // overload per second just over the nosedive speed, and more per m/s over it
@@ -290,7 +299,7 @@ export const BRUSH_CRASH = 6.7; // ... faster than this (15 mph) and the bushes 
 // wipe-out, cause 'rock' (the full-body ragdoll; health.js by speed): in a ford (on a
 // slab, or in its water) it catches a slab's lip. `slowFalls` false (the friends, who take them at V_FORD,
 // V_BOULDER, V_SPLIT: only a ford has SLOW_CRASH) never. The boulders stay solid too: run into faster than CRASH_ROCK, cause 'rock'.
-export const SLOW_CRASH = 6.3; // m/s (14.1 mph): 12 mph rides through (peaks 5.7), so does Redwood's 13 mph (it peaks at 6.1 down a ford's bank); 15 mph is down every time
+export const SLOW_CRASH = 6.3; // m/s (14.1 mph): 12 mph rides through (peaks 5.7), so does a steady 13 mph (the old Redwood's) (it peaks at 6.1 down a ford's bank); 15 mph is down every time
 export const SLOW_FORK = 0.5; // a split counts once its fork is this far open (splitShape w)
 export const SLOW_BACK = 12; // m of trail before a slow area that a fall in it starts again (respawn)
 export const V_FORD = 2.6; // m/s: followers through a ford (slab to gravel and back)
@@ -344,7 +353,7 @@ export const RUT_ALIGN = 3.5; // 1/s: how fast the floor of a groove turns a fre
 export const RUT_SAFE = 3.4; // m/s (7.6 mph): slower than this a crossing does nothing ...
 export const RUT_HARD = 5.4; // ... and from this (12 mph) it counts in full
 const RUT_CLIMB = 0.02; // m/s: the rate the surface under the wheel must rise (or fall) to count as climbing (or past the crest)
-export const RUT_CROSS_V = 4.8; // m/s (10.7 mph): from this speed a wall climbed across the groove throws the rider (the owner: "make 10mph be the limit before falling"); Redwood 10 mph (4.47) clears it ...
+export const RUT_CROSS_V = 4.8; // m/s (10.7 mph): from this speed a wall climbed across the groove throws the rider (the owner: "make 10mph be the limit before falling"); a steady 10 mph (4.47) clears it ...
 export const RUT_CROSS_SIN = 0.17; // ... with the nose this far across its line (sine; 9.8 degrees) ...
 export const RUT_CROSS_CLIMB = 0.06; // ... up a wall of this height (m): the grooves are 6 to 16 cm deep
 export const RUT_KICK_MIN = 0.02; // m^2/s: smaller crossings are not felt
@@ -600,7 +609,8 @@ export class BoardSim {
     this.onPop = null; // (upward speed, bonk quality 0..1, preload 0..1): a jump left the ground
     this.onBoost = null; // (bonk quality): a bonk got the forward-stick boost
     this.consequence = true; // false: knocks as before 2026-11-30, no wobble, no speed wobble, no near misses (see the header)
-    this.wobbleFalls = true; // false: never a speed wobble (the friends)
+    this.wobbleFalls = true; // false: never a speed wobble, and no root rocks the board (the friends; Redwood: "No rock wobble on redwood.")
+    this.vCap = null; // m/s: Redwood's top speed (REDWOOD_MAX, set by controls.js applyControls); null: none (Skyline, the friends)
     this.slowFalls = true; // false: a slow area taken over SLOW_CRASH is no fall (the friends, who take them slowly anyway)
     this.onWobble = null; // ('start' | 'saved'): a speed wobble began, or the rider saved it
     this.onNearMiss = null; // (speed, side +1 left / -1 right of the way of travel, dirX, dirZ toward the solid)
@@ -722,7 +732,7 @@ export class BoardSim {
   respawn() {
     nearestTrail(this.x, this.z, _g);
     // (a fall in a slow area starts again SLOW_BACK of trail before it, not in it: from a standstill a
-    // Redwood 15 or 20 mph would run up past SLOW_CRASH in it and fall again, and again)
+    // a rider holding 15 or 20 mph would run up past SLOW_CRASH in it and fall again, and again)
     const z = slowAhead(_g.s, 0);
     this.reset(z && _g.s > z.a - SLOW_BACK && _g.s < z.b ? trailAhead(z.a, -SLOW_BACK) : _g.s);
   }
@@ -853,7 +863,13 @@ export class BoardSim {
     }
 
     // --- rider input is a body lean, which takes time to develop
-    this.thr = damp(this.thr, input.thr, Math.abs(input.thr) > Math.abs(this.thr) ? 4.5 : 7, dt);
+    let thrIn = input.thr;
+    if (this.vCap !== null) {
+      // Redwood's top speed (REDWOOD_MAX): the lean toward the way of travel eases off near it and brakes past it
+      const sw = this.travelSign;
+      thrIn = sw * Math.min(sw * thrIn, clamp((this.vCap - CAP_MARGIN - sw * this.v) / CAP_BAND, -1, 1));
+    }
+    this.thr = damp(this.thr, thrIn, Math.abs(thrIn) > Math.abs(this.thr) ? 4.5 : 7, dt);
     this.steer = damp(this.steer, input.steer, Math.abs(input.steer) > Math.abs(this.steer) ? 6 : 8, dt);
     const jumpReleased = !input.jump && this.jumpHeld;
     this.jumpHeld = !!input.jump;
@@ -1416,7 +1432,7 @@ export class BoardSim {
     // the way of travel is pushed away from the side it was on (dead centre: whichever way the rock's own shape says).
     // d(travel)/d(yaw) is travelSign * board +X, so yaw that way times -sign(off) turns it away.
     const away = (Math.abs(off) > 0.02 ? -Math.sign(off) : ob.variant < 0.5 ? 1 : -1) * this.travelSign;
-    if (over > 0 && (ob.type !== 'root' || sa > SW_START_V)) { // (a root rocks the board only over 20 mph: the owner, "And do roots cause wobble?  They should"; a rock from 15 mph; Redwood tops out at 20)
+    if (over > 0 && (ob.type !== 'root' || (sa > SW_START_V && this.wobbleFalls))) { // (a root rocks the board only over 20 mph: the owner, "And do roots cause wobble?  They should"; a rock from 15 mph; never in Redwood, whose roots are "the logs, no more")
       const sev = (ob.h / WOB_REF_H) * Math.min(2.5, over / WOB_REF_V);
       this.yaw = this.moveYaw = wrapAngle(this.yaw + away * WOB_KICK * sev * (side ? 1.5 : 1)); // (the path turns with the nose: no slip angle to land on)
       if (this.swA === 0) {

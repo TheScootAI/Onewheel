@@ -6,7 +6,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { BoardSim, RUT_BAIL, RUT_CROSS_CLIMB, RUT_CROSS_SIN, RUT_CROSS_V, RUT_HARD, RUT_KICK_MIN, RUT_RIDE_V, RUT_SAFE, V_RUT, rutSpeed, trailSpeed } from '../src/rider/physics.js';
 import { Buddy } from '../src/rider/buddy.js';
-import { redwoodThrottle } from '../src/controls.js';
+import { holdThrottle } from '../src/controls.js';
 import {
   RUT_START, nearestTrail, rutAhead, rutHeight, surfaceHeight, trailAhead, trailBridges, trailCurvature, trailDX, trailDrops, trailLength,
   trailLongSteeps, trailObstacles, trailPlaces, trailPumps, trailRutSections, trailSteepDrops, trailX,
@@ -426,7 +426,7 @@ test('sloppy riders: weaving through at 25 mph some bail, at 7 mph none; Redwood
     sim.v = mph * MPH;
     for (let t = 0; t < 30 && sim.z < d.end + 3 && !sim.crashed; t += DT) {
       const q = sim.z > d.s && Math.floor(t / 1.5) % 2 === 1 ? 0.5 : -0.5; // (from one side of the tread to the other every 1.5 s)
-      sim.step(DT, { thr: redwoodThrottle(sim.v, mph * MPH), steer: hold ? autopilotSteer(sim) : steerAt(sim, q, 3), jump: false, kick: 0 });
+      sim.step(DT, { thr: holdThrottle(sim.v, mph * MPH), steer: hold ? autopilotSteer(sim) : steerAt(sim, q, 3), jump: false, kick: 0 });
     }
     return sim;
   };

@@ -9,14 +9,17 @@ import assert from 'node:assert/strict';
 import { BoardSim, SW_SHOW, SW_MIN_H, SW_MIN_ROOT, SW_START_V, SW_SAVE_V, SW_HOLD, V_KNOCK, V_PUSHBACK, SW_CRASH, NEAR_COOL, V_HOP, JUMP_EARLY, BONK_LATE, LIP_LATE, PRELOAD_TAP, PRELOAD_TIME, PRELOAD_GAIN, BOOST_WINDOW, UP_MAX, G, LAND_PULL, LAND_PULL_MIN, LAND_PULL_BEFORE, LAND_PULL_AFTER, LAND_EXTRA_MAX, LAND_READY, landAngle, LAND_ANGLE_MIN, LAND_ANGLE_MAX } from '../src/rider/physics.js';
 import { groundHeight, nearestTrail, obstacleAt, rutAhead, trailDrops, trailSteepDrops, trailObstacles, trailX, TRAIL_HALF_WIDTH } from '../src/world/land.js';
 import { autopilotSteer, autopilotThrottle, cruise, hitObstacle, offLine, ride, DT, MPH } from './helpers.mjs';
-import { redwoodInput } from '../src/controls.js';
+import { applyControls } from '../src/controls.js';
 import { slowAhead } from '../src/world/slowplan.js';
 const _rw = { s: 0, d: 0 };
-/** A Redwood rider picks 10 mph for a ford, boulder garden or split ahead (over SLOW_CRASH there is a fall, physics.js), `mph` elsewhere. */
-// (a steady rider picks 10 mph for a slow area and for ruts: over 15 mph in a groove is a fall, physics.js RUT_RIDE_V)
-const redwoodPick = (sim, mph) => {
+/**
+ * A Redwood rider (controls.js applyControls: the sticks as Skyline, capped at 25 mph) holds the stick full forward,
+ * but eases to 10 mph for a ford, boulder garden or split ahead (over SLOW_CRASH there is a fall, physics.js) and for
+ * ruts (over 15 mph in a groove is a fall, RUT_RIDE_V); the autopilot slows for the bends it cannot hold.
+ */
+const redwoodStick = (sim) => {
   const s = nearestTrail(sim.x, sim.z, _rw).s;
-  return (slowAhead(s, 40) || rutAhead(s, 40) ? 10 : mph) / MPH;
+  return autopilotThrottle(sim, slowAhead(s, 40) || rutAhead(s, 40) ? cruise(10 / MPH)(sim) : 1);
 };
 import { Buddy } from '../src/rider/buddy.js';
 
@@ -396,7 +399,7 @@ test('the wobble is only a little (the owner: "WAAAAAAY to much wobble when goin
   assert.ok(knockAt(20.5, SW_MIN_H, 0).sim.swA > 0, 'a 13 cm rock, dead centre at 20.5 mph');
   assert.ok(knockAt(21, 0.06, 0, { type: 'root' }).sim.swA > 0, 'a root mat starts one over 20 mph (the owner: "And do roots cause wobble?  They should")');
   assert.equal(knockAt(19.5, 0.1, 0.5, { type: 'root' }).sim.swA, 0, 'under 20 mph none');
-  assert.equal(knockAt(19.5, 0.1, 0.5, { type: 'root' }).sim.wob, 0, 'and no knock wobble from a root (Redwood tops out at 20)');
+  assert.equal(knockAt(19.5, 0.1, 0.5, { type: 'root' }).sim.wob, 0, 'and no knock wobble from a root (nor ever in Redwood: tests/redwood.test.mjs)');
 
 });
 
@@ -519,20 +522,21 @@ test('a near miss: a solid passing within 0.9 m above 12 mph, once per pass and 
 });
 
 // The long ride (no trees in plain Node: those are the browser's; tools in docs/features/speed-feel.md):
-// Redwood 20 and Skyline held at 22 over the real trail, every rock and root ridden into unprepared.
-// At 20 mph or under: no wobble and no fall; over 20 mph a rider who holds on falls to some (2026-12-01),
-// and nobody leaves the tread by more than 0.8 m after a knock.
+// Redwood at full stick (its 25 mph cap) and Skyline held at 22 over the real trail, every rock and root ridden into
+// unprepared. At 20 mph or under, and in Redwood: no wobble and no fall; over 20 mph a Skyline rider who holds on falls
+// to some (2026-12-01), and up to 22 mph nobody leaves the tread by more than 0.8 m after a knock.
 function longRide(z1, mph, redwood) {
   const sim = new BoardSim([], 0);
+  if (redwood) applyControls(sim, 'redwood');
   const st = { falls: 0, wobbles: 0, knocks: 0, off: 0, t: 0 };
   let knockT = -9;
   sim.onBonk = () => ((knockT = st.t), st.knocks++);
   sim.onWobble = (p) => p === 'start' && st.wobbles++;
-  const easy = { thr: 0, steer: 0, jump: false, kick: 0 };
   const target = mph / MPH;
   while (sim.z < z1 && st.t < 6000) {
     const steer = autopilotSteer(sim);
-    const input = redwood ? redwoodInput(easy, { thr: 0, steer, jump: false, kick: 0 }, sim.v, redwoodPick(sim, mph)) : { thr: autopilotThrottle(sim, cruise(target)(sim)), steer, jump: false, kick: 0 };
+    const thr = redwood ? redwoodStick(sim) : autopilotThrottle(sim, cruise(target)(sim));
+    const input = { thr, steer, jump: false, kick: redwood ? thr : 0 };
     sim.step(DT, input);
     st.t += DT;
     if (st.t - knockT < 2) st.off = Math.max(st.off, offLine(sim.x, sim.z)); // (off the line it rides: a slow area's lane, slowplan.js)
@@ -543,14 +547,18 @@ function longRide(z1, mph, redwood) {
   }
   return st;
 }
-test('the long ride: a rider at 17 mph or Redwood 20 never wobbles or falls; Skyline 22 meets speed wobbles and falls to some', () => {
+test('the long ride: a rider at 17 mph or Redwood at full stick (25 mph cap) never wobbles or falls; Skyline 22 meets speed wobbles and falls to some', () => {
   // (the owner, 2026-12-01: "when I am going over 20mph and run over logs and rocks in the trail, I should loose balance and bail
-  // if I do not slow down or press jump to lower myself". Redwood 20 holds 20 mph, never over it, so it rides through; the autopilot
+  // if I do not slow down or press jump to lower myself". Redwood never speed-wobbles ("No rock wobble on redwood.": wobbleFalls
+  // off), so it rides through at up to 25 mph; the autopilot
   // at 21 mph eases its lean under SW_EASE on the flat and saves every one: 17 wobbles, no fall; at 22, 51 wobbles and 19 falls.)
-  for (const [mph, redwood] of [[17, false], [20, true], [22, false]]) {
+  for (const [mph, redwood] of [[17, false], [25, true], [22, false]]) {
     const st = longRide(31200, mph, redwood);
     assert.ok(st.knocks > 280, `${st.knocks} knocks`); // (a sample-size floor: the brush runs and rut sections keep about 3 km of tread clear of rocks by design)
-    assert.ok(st.off < 0.8, `off the centre line ${st.off.toFixed(2)} m after a knock (the tread is 0.8 m either side)`);
+    // (Redwood at full stick meets them at up to 24 mph, where a knock's kick is bigger: 1.07 m measured, off the tread for a
+    // moment but never a fall; up to 22 mph nobody leaves the tread)
+    const offMax = redwood ? 1.3 : 0.8;
+    assert.ok(st.off < offMax, `off the centre line ${st.off.toFixed(2)} m after a knock (the tread is 0.8 m either side)`);
     if (mph === 22) {
       assert.ok(st.wobbles > 0, 'Skyline 22 meets speed wobbles');
       assert.ok(st.falls > 0, `and falls to some (${st.falls} falls, ${st.wobbles} wobbles)`);
@@ -773,23 +781,23 @@ test('steering in the air twists the nose; carving through a hop does not', () =
   assert.ok(nudge.slip > 0.5 * DEG, `slip ${(nudge.slip / DEG).toFixed(2)} deg`);
 });
 
-test('ordinary riding never lands crooked: Redwood at 20 mph and Skyline at 25, hopping every rock and root, steering on the ground', () => {
+test('ordinary riding never lands crooked: Redwood at full stick (25 mph cap) and Skyline at 25, hopping every rock and root, steering on the ground', () => {
   // (tools measure of the whole trail, z 0..31200, at 10 / 15 / 20 mph Redwood and 10..25 Skyline: the worst
   // landing used 49% of its limit, 8.5 deg at 7.8 m/s; here the first 4 km, which has every kind of air)
   for (const mode of ['redwood', 'skyline']) {
-    const target = (mode === 'redwood' ? 20 : 25) * 0.44704;
+    const target = 25 * 0.44704; // (Skyline's; Redwood holds the stick forward)
     const sim = new BoardSim([], 0);
+    if (mode === 'redwood') applyControls(sim, 'redwood');
     sim.wobbleFalls = false; // (its taps sometimes meet the rock still held: a knock, and at 25 mph a glancing one is a speed wobble, physics.js "Consequence"; landings are what this tests)
-    const easy = { thr: 0, steer: 0, jump: false, kick: 0 };
     let worst = 0;
     let lands = 0;
     let hold = 0;
     for (let t = 0; sim.z < 4000 && t < 900 && !sim.crashed; t += DT) {
       if (sim.grounded && hold <= 0 && obstacleAt(sim.x + Math.sin(sim.yaw) * sim.v * 0.1, sim.z + Math.cos(sim.yaw) * sim.v * 0.1) > 0) hold = 0.1;
-      const input = { thr: autopilotThrottle(sim, cruise(target)(sim)), steer: autopilotSteer(sim), jump: hold > 0, kick: 0 };
+      const input = { thr: mode === 'redwood' ? redwoodStick(sim) : autopilotThrottle(sim, cruise(target)(sim)), steer: autopilotSteer(sim), jump: hold > 0, kick: 0 };
       hold -= DT;
       const wasGrounded = sim.grounded;
-      sim.step(DT, mode === 'redwood' ? redwoodInput(easy, input, sim.v, redwoodPick(sim, 20)) : input);
+      sim.step(DT, input);
       if (!wasGrounded && sim.grounded) {
         lands++;
         worst = Math.max(worst, sim.slip / landAngle(Math.abs(sim.v)));

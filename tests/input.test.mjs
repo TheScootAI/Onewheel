@@ -104,7 +104,7 @@ test('touch: left thumb is speed, right thumb steers, nothing moves the camera',
   assert.deepEqual(state(input), [0, 0, 0, 0]);
 });
 
-test('Redwood: a touch anywhere, left half included, is the steering stick', () => {
+test('steerOnly (the old Redwood one, unused since Redwood got the speed stick): a touch anywhere, left half included, is the steering stick', () => {
   const { input, touch } = makeInput();
   input.steerOnly = true;
   touch('pointerdown', 1, 100, 200); // left half
@@ -113,7 +113,7 @@ test('Redwood: a touch anywhere, left half included, is the steering stick', () 
   assert.ok(input.steer > 0.3, `steer ${input.steer}`);
   assert.equal(input.thr, 0);
   touch('pointerup', 1, 160, 200);
-  // and in Skyline the left half is still the speed stick
+  // and without it (Skyline, and Redwood now) the left half is the speed stick
   const b = makeInput();
   b.touch('pointerdown', 2, 100, 200);
   b.touch('pointermove', 2, 100, 140);
@@ -128,7 +128,7 @@ const later = (ms) => {
 };
 const restore = () => (performance.now = realNow);
 
-test('Redwood: a stale steering pointer (its up never came) does not block the next touch', () => {
+test('steerOnly: a stale steering pointer (its up never came) does not block the next touch', () => {
   const { input, touch } = makeInput();
   input.steerOnly = true;
   touch('pointerdown', 1, 100, 200); // never ended

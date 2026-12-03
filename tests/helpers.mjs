@@ -4,7 +4,20 @@ import { aimOffset, BoardSim, laneOffset, steerToward, trailAim, trailSpeed } fr
 import { trailAhead, trailDX, trailX, nearestTrail, groundHeight } from '../src/world/land.js';
 import { wrapAngle } from '../src/util.js';
 import { trailLane } from '../src/world/slowplan.js';
-import { redwoodInput } from '../src/controls.js';
+import { applyControls, holdThrottle } from '../src/controls.js';
+
+/**
+ * A steady rider holding `target` m/s: the player's steering and jump as they are, the throttle from
+ * holdThrottle and no stick push (`kick` 0: no bonk boost, no pull-back). It was the old Redwood's input
+ * (a picked speed held for you); the tests keep it as a steady rider. Writes into `out`.
+ */
+export function holdInput(out, input, v, target) {
+  out.steer = input.steer;
+  out.jump = input.jump;
+  out.thr = holdThrottle(v, target);
+  out.kick = 0;
+  return out;
+}
 
 export const DT = 1 / 120;
 export const MPH = 2.23694;
@@ -91,8 +104,8 @@ function aimSteer(sim, ob, sw) {
  * is the jump: physics.js "Jumping"). `push` (seconds from the release, or null) pushes the throttle
  * stick full forward for 0.05 s from then (input.kick and thr, as input.js sends them; `pushDir` -1
  * pulls it back instead). `ride: 'switch'` rides at it backwards (nose trailing; "forward" is then
- * toward the way of travel, the stick's -1); `ride: 'redwood'` drives through controls.js redwoodInput
- * (held at `speed`, the stick's push never reaching the board). `held: true`
+ * toward the way of travel, the stick's -1); `ride: 'redwood'` is the same ride on a board set up
+ * by controls.js applyControls for Redwood (its top speed and no speed wobble; the stick as it is). `held: true`
  * holds the button from `hold` seconds before contact and never lets go. Returns what happened:
  * whether the rider was knocked (`bonked`), the launch speed, bonk quality and preload reported by
  * onPop, whether it was boosted, the air time and peak height of the jump, the speed just before and
@@ -100,9 +113,9 @@ function aimSteer(sim, ob, sw) {
  */
 export function hitObstacle(ob, speed, offset, { hold = 0.08, push = null, pushDir = 1, held = false, ride = 'forward' } = {}) {
   const sw = ride === 'switch' ? -1 : 1;
-  const easy = { thr: 0, steer: 0, jump: false, kick: 0 };
   const run = (releaseAt, contactAt) => {
     const sim = new BoardSim([], ob.s - speed * 4);
+    if (ride === 'redwood') applyControls(sim, 'redwood');
     if (sw < 0) sim.yaw = wrapAngle(sim.yaw + Math.PI);
     const r = { sim, contactAt: null, bonked: false, up: 0, bonk: 0, charge: 0, boosted: false, air: 0, peak: 0, vBefore: 0, vAfter: 0, vUp: 0, vLand: 0, impact: 0, maxPreload: 0 };
     let live = false; // ignore whatever the trail did on the way in
@@ -118,7 +131,7 @@ export function hitObstacle(ob, speed, offset, { hold = 0.08, push = null, pushD
       const pushing = push !== null && releaseAt != null && t >= releaseAt + push && t < releaseAt + push + 0.05;
       const thr = pushing ? sw * pushDir : sw * cruise(speed)({ v: sw * sim.v });
       const input = { thr, kick: pushing ? sw * pushDir : 0, steer: aimAt(sim, ob, sw), jump };
-      sim.step(DT, ride === 'redwood' ? redwoodInput(easy, input, sim.v, speed) : input);
+      sim.step(DT, input);
       r.maxPreload = Math.max(r.maxPreload, sim.preload);
       if (releaseAt != null && t < releaseAt) r.travelSign = sim.travelSign; // (as the button is let go)
       if (r.contactAt === null && sim.contactAge === 0 && Math.abs(sim.z - ob.z) < 1.5) {
