@@ -2,7 +2,7 @@
 // the launch page loads the game by (tools/make-artifact.mjs deferEntry). docs/features/art-styles-plan.md.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, existsSync } from 'node:fs';
 import { ART_KEY, DEFAULT_STYLE, STYLES, STYLE_NAME, KIT, styleOf, styleReady, readyStyles, pickStyle, savedStyle, saveStyle } from '../src/styles.js';
 import { STYLE_KEY } from '../src/boardstyle.js';
 import { deferEntry, artifactHtml, ENTRY_CARRIER } from '../tools/make-artifact.mjs';
@@ -100,7 +100,7 @@ test('styles.js is headless: no three.js, no document, and timeofday.js / boards
 
 // --- the launch page's tiles mirror the registry ---
 const launch = html.slice(html.indexOf('<div id="launch"'), html.indexOf('<div id="loading"'));
-const tiles = [...launch.matchAll(/<button data-style="([^"]+)" role="radio" aria-checked="(true|false)"( class="sel")?( disabled)?><b>([^<]+)<\/b>(<small>soon<\/small>)?<\/button>/g)].map((m) => ({ id: m[1], checked: m[2] === 'true', sel: !!m[3], disabled: !!m[4], label: m[5], soon: !!m[6] }));
+const tiles = [...launch.matchAll(/<button data-style="([^"]+)" role="radio" aria-checked="(true|false)"( class="sel")?( disabled)?><img src="assets\/styles\/([^"]+)\.webp" alt="" width="320" height="180" loading="eager" decoding="async" \/><b>([^<]+)<\/b>(<small>soon<\/small>)?<\/button>/g)].map((m) => ({ id: m[1], checked: m[2] === 'true', sel: !!m[3], disabled: !!m[4], img: m[5], label: m[6], soon: !!m[7] }));
 
 test('the launch page has one tile per style, in order, with the registry’s labels; a style not ready is disabled', () => {
   assert.equal((launch.match(/<button data-style=/g) || []).length, STYLES.length, 'every tile is written the one way the test reads');
@@ -114,6 +114,18 @@ test('the launch page has one tile per style, in order, with the registry’s la
   }
   assert.ok(/<div id="stylePick" role="radiogroup" aria-labelledby="styleLabel">/.test(launch));
   for (const s of STYLES) assert.ok(html.includes(`#stylePick [data-style='${s.id}'] { --sw:`), `${s.id} has its colour strip`);
+});
+
+test('every tile shows a screenshot of its style, ready or not: public/assets/styles/<id>.webp, small, sized in the markup', () => {
+  // (the owner: "should show a screenshot of each art style"; "Fine to show them": the ones not ready keep their picture)
+  for (const [i, s] of STYLES.entries()) {
+    assert.equal(tiles[i].img, s.id, `${s.id}: its own picture`);
+    const file = new URL(`../public/assets/styles/${s.id}.webp`, import.meta.url);
+    assert.ok(existsSync(file), `${s.id}.webp exists`);
+    const buf = readFileSync(file);
+    assert.equal(buf.toString('ascii', 0, 4) + buf.toString('ascii', 8, 12), 'RIFFWEBP', `${s.id}.webp is a WebP`);
+    assert.ok(buf.length <= 16 * 1024, `${s.id}.webp is ${buf.length} bytes: keep the launch page light (<= 16 KB each)`);
+  }
 });
 
 test('the launch page is static and shown from the first paint; the loading screen waits behind html.tf-go', () => {
