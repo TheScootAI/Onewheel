@@ -629,15 +629,16 @@ export class Passersby {
         trailPoint(t, d, _p);
         if (waterAt(_p[0], _p[1]) < 1.5) return false;
       }
-      t = trailAhead(t, -dir * 6);
+      t = trailAhead(t, dir * 6); // (the way it goes: dir. This walked -dir, away from the player, until 2026-12-03, so a
+      // bridge just in front of an encounter went unseen; at 32 mph a onewheeler then could not stop short of the deck)
     }
-    // and the stretch it walks into beyond its start (it keeps coming while you ride toward it)
+    // and the stretch behind its start, where the rest of its group trails the leader
     t = s;
     for (let m = 0; m <= 60; m += 6) {
       if (onBridge(t, 8) || brushZone(t, 20) || slowAround(t, 20)) return false;
       trailPoint(t, 0, _p);
       if (waterAt(_p[0], _p[1]) < 1.5) return false;
-      t = trailAhead(t, dir * 6);
+      t = trailAhead(t, -dir * 6);
     }
     return true;
   }
