@@ -466,7 +466,7 @@ export function restAngle(board, sign = TAIL_DOWN) {
 const CSS = `
 #workshop { position: fixed; inset: 0; display: none; }
 body.workshop #workshop { display: block; }
-body.workshop #menu, body.workshop #hud, body.workshop #pauseBtn, body.workshop #jumpBtn, body.workshop #speedPick { display: none !important; }
+body.workshop #menu, body.workshop #hud, body.workshop #pauseBtn, body.workshop #jumpBtn { display: none !important; }
 #wsView { position: absolute; inset: 0; touch-action: none; cursor: grab; }
 #wsView.drag { cursor: grabbing; }
 #wsBack { position: absolute; left: max(14px, env(safe-area-inset-left)); top: max(12px, env(safe-area-inset-top)); pointer-events: auto; cursor: pointer; font: inherit; font-size: 14px; font-weight: 650; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink); background: rgba(16, 12, 9, 0.62); border: 1.5px solid rgba(255, 255, 255, 0.3); border-radius: 999px; padding: 0 20px; height: 44px; backdrop-filter: blur(8px); }

@@ -5,8 +5,8 @@
 // (tests/speedblur.test.mjs). Every number that tunes it is here.
 
 const MPH = 0.44704;
-export const BLUR_ONSET = 16 * MPH; // m/s: nothing below this (Redwood's 10 and 15 mph stay clean)
-export const BLUR_AT_20 = 8.94; // m/s (20 mph, Redwood's top) ...
+export const BLUR_ONSET = 16 * MPH; // m/s: nothing below this (a steady 10 or 15 mph stays clean)
+export const BLUR_AT_20 = 8.94; // m/s (20 mph) ...
 export const BLUR_AT_20_STRENGTH = 0.25; // ... a light touch
 export const BLUR_FULL = 13.4; // m/s (30 mph, the nosedive speed): full strength
 export const BLUR_SMOOTH = 0.3; // s: time constant of the follow, so it never pops on or off

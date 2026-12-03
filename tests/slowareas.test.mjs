@@ -10,7 +10,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { BoardSim, steerToward, trailAim, aimOffset, laneOffset, V_FORD, V_BOULDER, V_SPLIT, SLOW_CRASH, SLOW_BACK, slowSpeed, trailSpeed } from '../src/rider/physics.js';
-import { redwoodThrottle } from '../src/controls.js';
+import { holdThrottle } from '../src/controls.js';
 import { wrapAngle } from '../src/util.js';
 import {
   surfaceHeight, groundHeight, nearestTrail, cabinDistance, trailLength, trailAhead, trailX, trailDX, placeAt, PLACE_PERIOD, waterAt, landmarkCollide, trailPlaces, trailSteepDrops,
@@ -52,7 +52,7 @@ function rideThrough(from, to, v, { pick = 1, follow = false, steer = null, seco
   sim.onBonk = () => r.bonks++;
   sim.onBump = () => r.bumps++; // (a bounce off a boulder below crash speed: the controller's knock)
   for (let t = 0; t < seconds && sim.z < to; t += DT) {
-    const thr = redwood ? redwoodThrottle(sim.v, v) : cruise(v)(sim);
+    const thr = redwood ? holdThrottle(sim.v, v) : cruise(v)(sim);
     sim.step(DT, { thr: follow ? autopilotThrottle(sim, thr) : thr, steer: steer ? steer(sim) : autopilotSteer(sim), jump: false });
     if (sim.crashed) {
       r.crashed = sim.crashCause;

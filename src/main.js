@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { pickQuality, renderRatio, saveQuality } from './quality.js';
-import { redwoodInput, REDWOOD_CHOICES, REDWOOD_STOP } from './controls.js';
+import { applyControls } from './controls.js';
 import { Environment, installShaderPatches, shared } from './world/env.js';
 import { Terrain, makeTerrainMaterial, GROUND_LAYERS } from './world/terrain.js';
 import { trailAhead, trailDX, trailX, nearestTrail, placeAt, setCourse, PLACE_PERIOD } from './world/land.js';
@@ -37,7 +37,7 @@ import { ChaseCamera } from './camera.js';
 import { Input } from './input.js';
 import { Rumble, fallFeel, rutScale } from './rumble.js';
 import { PadUI } from './padui.js';
-import { Repeat, actionFor, stepSpeed } from './padnav.js';
+import { Repeat, actionFor } from './padnav.js';
 import { controlsHelp } from './padnav.js';
 import { Hud } from './hud.js';
 import { Post } from './post.js';
@@ -514,53 +514,16 @@ async function boot() {
   });
   const padui = new PadUI(); // the focus ring and the button hints (menus by controller or arrow keys)
   // Control modes (the owner: "add a simple control mode. You just go 13 mph and all you do is turn
-  // and jump. It is called Redwood (Easy) Mode. Current controls are Skyline (Advanced) mode").
-  // Redwood holds 13 mph for you (the sticks' / keys' throttle is ignored) and keeps steering and jump.
+  // and jump. It is called Redwood (Easy) Mode. Current controls are Skyline (Advanced) mode"; now: "Let's
+  // change redwood mode to not have the speed selections on the left.  It controls the same as Skyline,
+  // except the max speed is 25 so there is no worry of nosedive."). Both take the sticks as they are;
+  // Redwood caps the board at 25 mph and never speed-wobbles (controls.js applyControls).
   const CONTROLS_KEY = 'tf-controls';
   let controls = 'redwood'; // a new game starts in Redwood (Easy) ("Default a new game to Redwood controls"); a saved pick wins
-  const easyInput = { thr: 0, steer: 0, jump: false, kick: 0 };
-  // Redwood's speed: 10, 15 or 20 mph from the buttons on the left (keys 1 2 3), remembered; 13 mph until picked
-  const MPH_KEY = 'tf-redwood-mph';
-  let redwoodSpeed = 13 * 0.44704;
-  const speedButtons = [...document.querySelectorAll('#speedPick button')];
-  function setRedwoodMph(mph, save = true) {
-    if (!REDWOOD_CHOICES.includes(mph) && mph !== REDWOOD_STOP) return;
-    redwoodSpeed = mph * 0.44704;
-    for (const b of speedButtons) b.classList.toggle('sel', Number(b.dataset.mph) === mph);
-    if (save && mph !== REDWOOD_STOP) {
-      try {
-        localStorage.setItem(MPH_KEY, String(mph));
-      } catch {
-        /* storage may be unavailable */
-      }
-    }
-  }
-  // pointerdown, not click: with another finger already steering, iOS does not send a click for a second touch
-  for (const b of speedButtons) {
-    b.addEventListener('pointerdown', (e) => {
-      e.preventDefault();
-      setRedwoodMph(Number(b.dataset.mph));
-    });
-  }
-  addEventListener('keydown', (e) => {
-    if (controls === 'redwood' && state === 'riding' && !e.repeat && e.key >= '0' && e.key <= '3') setRedwoodMph(e.key === '0' ? REDWOOD_STOP : REDWOOD_CHOICES[Number(e.key) - 1]);
-  });
-  try {
-    const saved = params.get('mph') ?? localStorage.getItem(MPH_KEY); // (null is not 0: that would be Stop)
-    if (saved) setRedwoodMph(Number(saved), false);
-  } catch {
-    /* storage may be unavailable */
-  }
-  /** What the board is given this step: the player's input as it is (Skyline), or with the speed held (Redwood). */
-  function drive() {
-    if (controls !== 'redwood') return input;
-    return redwoodInput(easyInput, input, sim.v, redwoodSpeed);
-  }
   const controlButtons = [...document.querySelectorAll('#controlsPick button[data-c]')];
   function setControls(c, save = true) {
-    controls = c === 'redwood' ? 'redwood' : 'skyline';
-    input.steerOnly = controls === 'redwood'; // one stick, anywhere on the screen
-    document.body.classList.toggle('easy', controls === 'redwood');
+    controls = applyControls(sim, c);
+    // (input.steerOnly stays off: Redwood has the speed stick now, so touch splits the screen as in Skyline)
     for (const b of controlButtons) b.classList.toggle('sel', b.dataset.c === controls);
     refreshMenu();
     if (!save) return;
@@ -905,7 +868,7 @@ async function boot() {
       rideTime = 0;
       segments.reset(trailS(), sim.distance); // (a segment the board stands in is not timed this time)
       segToast = null;
-      if (controls === 'redwood') hud.toast(`Redwood (Easy): ${Math.round(redwoodSpeed / 0.44704)} mph, just steer and jump · ${input.pad ? 'D-pad up / down for speed' : 'pick speed or stop on the left'}`, 3200);
+      if (controls === 'redwood') hud.toast('Redwood (Easy): top speed 25 mph, no nosedive', 3200);
       try {
         localStorage.setItem(RODE_KEY, '1'); // next time the title screen opens on its last step: one tap to ride
       } catch {
@@ -1525,7 +1488,7 @@ async function boot() {
     const simDt = state === 'paused' ? 0 : dt;
     if (state === 'riding') {
       if (!ambulance.holds) rideTime += simDt;
-      tick(simDt, auto.on ? autopilot() : drive());
+      tick(simDt, auto.on ? autopilot() : input);
       health.step(simDt, !ambulance.holds && !sim.crashed && !rider.fall.active && !respawning && Math.abs(sim.v) > REGEN_MIN_V); // (heals slowly while riding clean)
       // "Take it easy" once the rider is back up after the fall that took health under LOW (held while a subtitle shows)
       if (lowPending && !sim.crashed && !rider.fall.active && !respawning && !ambulance.holds && hud.toast(`Take it easy · ${health.shown}% health`, 2600)) lowPending = false;
@@ -1677,13 +1640,6 @@ async function boot() {
         return;
       case 'taunt':
         doTaunt();
-        return;
-      case 'faster':
-      case 'slower':
-      case 'stop': // Redwood's speed picker: D-pad up / down a step, X stops (Skyline: nothing)
-        if (controls !== 'redwood') return;
-        setRedwoodMph(what === 'stop' ? REDWOOD_STOP : stepSpeed(REDWOOD_CHOICES, REDWOOD_STOP, Math.round(redwoodSpeed / 0.44704), what === 'faster' ? 'up' : 'down'));
-        rumble.play('focus');
         return;
     }
   }

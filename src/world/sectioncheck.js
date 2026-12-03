@@ -9,10 +9,10 @@ import {
   SIGN_RADIUS, TRAIL_HALF_WIDTH,
 } from './land.js';
 import { A_LAT_TRAIL, STEP_MAX } from '../rider/physics.js';
-import { REDWOOD_SPEED } from '../controls.js';
+import { STEADY_SPEED } from '../controls.js';
 
-/** m: the tightest bend a rider holding Redwood's 13 mph can hold on the tread (v^2 / grip), and a quarter more. */
-export const SECTION_RADIUS_MIN = (1.25 * REDWOOD_SPEED * REDWOOD_SPEED) / A_LAT_TRAIL;
+/** m: the tightest bend a rider holding a steady 13 mph (the old Redwood's) can hold on the tread (v^2 / grip), and a quarter more. */
+export const SECTION_RADIUS_MIN = (1.25 * STEADY_SPEED * STEADY_SPEED) / A_LAT_TRAIL;
 /** dx/dz: the trail may not run more than this far off the way of the route (56 degrees): beyond it a metre of z is two of trail and the sheared tread is a sliver. */
 export const SECTION_SLANT_MAX = 1.5;
 /** A curve shears the tread with the line: across the ground it may narrow to this much of its width, no less. */

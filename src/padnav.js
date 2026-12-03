@@ -164,19 +164,9 @@ const ACTIONS = {
   workshop: { a: 'activate', b: 'close', start: 'close' },
   over: { a: 'activate', b: 'menu', start: 'again' },
   times: { a: 'activate', b: 'closeTimes', start: 'closeTimes' },
-  riding: { start: 'pause', y: 'respawn', up: 'faster', down: 'slower', x: 'stop', lb: 'taunt' }, // (LB / L1: the taunt, docs/features/taunt.md)
+  riding: { start: 'pause', y: 'respawn', lb: 'taunt' }, // (LB / L1: the taunt, docs/features/taunt.md)
 };
 export const actionFor = (screen, btn) => (ACTIONS[screen] && ACTIONS[screen][btn]) || null;
-
-/** Redwood's speed picker by D-pad: up is the next faster of STOP, 10, 15, 20; down the next slower (10 down is STOP). */
-export function stepSpeed(choices, stop, current, dir) {
-  const ladder = [stop, ...[...choices].sort((a, b) => a - b)];
-  const i = ladder.indexOf(current);
-  if (i >= 0) return ladder[Math.max(0, Math.min(ladder.length - 1, i + (dir === 'up' ? 1 : -1)))];
-  // not on the ladder (13 mph, before a pick): the nearest step that way
-  if (dir === 'up') return ladder.find((v) => v > current) ?? ladder[ladder.length - 1];
-  return [...ladder].reverse().find((v) => v < current) ?? ladder[0];
-}
 
 /** The hint bar's entries for a screen: [[button name, what it does], ...]. */
 export function hints(screen, fam = 'xbox', { paused = false } = {}) {

@@ -19,7 +19,7 @@ import {
 } from '../src/world/land.js';
 import { trailSkills } from '../src/world/skillplan.js';
 import { trailBermJumps } from '../src/world/bermjumps.js';
-import { redwoodInput } from '../src/controls.js';
+import { holdInput } from './helpers.mjs';
 import { countOf, featureAt, parseStart, startFor, startLabel, KIND_IDS } from '../src/checkpoints.js';
 import { segmentsIn, FEATURES } from '../src/segments.js';
 import { wrapAngle } from '../src/util.js';
@@ -199,7 +199,7 @@ function rideFlow(f, { mph, mode = 'redwood', out = 0, way = 1, friends = false 
   const done = () => (way > 0 ? sim.z >= f.b + 4 : sim.z <= f.a - 4);
   for (let t = 0; t < 240 && !done() && !sim.crashed; t += DT) {
     const input = { thr: cruise(target)(sim), steer: out || way < 0 ? lineSteer(sim, out, way) : autopilotSteer(sim), jump: false, kick: 0 };
-    sim.step(DT, mode === 'redwood' ? redwoodInput(easy, input, sim.v, target) : input);
+    sim.step(DT, mode === 'redwood' ? holdInput(easy, input, sim.v, target) : input);
     for (const b of buddies) b.step(DT, sim);
     if (friends) separate(sim, buddies.map((b) => b.sim)); // (riders are solid: as friends.js does every step)
     for (const b of buddies) {

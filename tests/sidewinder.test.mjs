@@ -8,7 +8,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { A_LAT_TRAIL, BoardSim } from '../src/rider/physics.js';
-import { redwoodThrottle } from '../src/controls.js';
+import { holdThrottle } from '../src/controls.js';
 import { Buddy } from '../src/rider/buddy.js';
 import * as L from '../src/world/land.js';
 import { SW_GRADE_MAX } from '../src/world/sidewinder.js';
@@ -283,7 +283,7 @@ test('Redwood riders, who only steer, hold every switchback at 10, 13 and 15 mph
     let off = 0;
     const nt = {};
     for (let t = 0; t < 600 && sim.z < sw.s0 + sw.half; t += DT) {
-      sim.step(DT, { thr: redwoodThrottle(sim.v, mph * 0.44704), steer: autopilotSteer(sim) }); // (no slowing for the bends: trailSpeed is not asked)
+      sim.step(DT, { thr: holdThrottle(sim.v, mph * 0.44704), steer: autopilotSteer(sim) }); // (no slowing for the bends: trailSpeed is not asked)
       assert.equal(sim.crashed, false, `${mph} mph: ${sim.crashCause} at ${sim.z.toFixed(0)}`);
       off = Math.max(off, offLine(sim.x, sim.z, nt));
     }
