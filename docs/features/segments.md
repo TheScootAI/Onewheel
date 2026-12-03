@@ -113,3 +113,6 @@ Not verified here: frame rate on a phone, touch and gamepad in the Times screen 
 ## Moved from CLAUDE.md (2026-12-03, verbatim)
 
 Each place slot ("Mountain 2"), long steep, grand hill, ruts, boulder garden, split, long bridge and Sidewinder (top to bottom); the running one under TOP, a toast at its end (a slot's only for a new best); bests in `tf-segment-bests`; Times on the Ride step.
+
+
+Moved from CLAUDE.md 2026-12-03, full text: Must not break: game time, the player only; pickers asked only just ahead (cold, 0.5 s); void if the ride began or was reset inside, back over the start, a jump or cut, the ambulance; a fall only costs time (`respawned`).

@@ -162,3 +162,6 @@ Must not break: a river place with a wide `flat` (everything keeps clear by read
 Must not break: a river place with a wide `flat` (all keep clear by reading it), reach inside the slot; the deck never steps (`onDeck` end to end); friends single file, nobody passes on it; an earlier river would move a short steep drop; rails are one geometry (`railCollide`) for mesh, boards and bodies, deck proper only.
 
 Moved from CLAUDE.md 2026-12-03, full text: Must not break: a river place with a wide `flat`, reach inside the slot; the deck never steps (`onDeck`); friends single file, nobody passes on it; rails are one geometry (`railCollide`), deck proper only; more in the write-up.
+
+
+Moved from CLAUDE.md 2026-12-03, full text: Must not break: a river place with a wide `flat`; the deck never steps (`onDeck`); friends single file, nobody passes; rails are one geometry (`railCollide`).

@@ -165,3 +165,6 @@ Owner (2026-12-03): "The rangers should always speak.  i would rather have less 
 Must not break: never solid, never in the way; onewheelers hold `ONEWHEEL_SPEED` 32 mph (`steady`); lanes at the tread's edge, oncoming and overtaking on the player's LEFT; shouts go through `chatter.js` (one speaker at a time) from the `SHOUTS` / `LINES` text the recordings were made from.
 
 Moved from CLAUDE.md 2026-12-03, full text: Must not break: never solid, never in the way; onewheelers hold `ONEWHEEL_SPEED` 32 mph; lanes at the tread's edge, oncoming and overtaking on the player's LEFT; shouts go through `chatter.js` from the `SHOUTS` / `LINES` text the recordings were made from.
+
+
+Moved from CLAUDE.md 2026-12-03, full text: Must not break: never solid, never in the way; onewheelers hold `ONEWHEEL_SPEED` 32 mph; lanes at the tread's edge, passing on the player's LEFT; shouts go through `chatter.js` from `SHOUTS` / `LINES`.

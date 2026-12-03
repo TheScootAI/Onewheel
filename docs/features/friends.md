@@ -184,3 +184,6 @@ Must not break: distances to people are metres on the ground / of trail (`trailL
 Must not break: distances to people are metres on the ground / of trail (`trailLength`), never `s`; riders who are up are solid (`separate`, the player never moved), one who is down is a pile-up; go to the fallen body, not the board; check the four-place friends screenshot before changing leads, sides or the lift.
 
 Moved from CLAUDE.md 2026-12-03, full text: Must not break: distances to people are metres of trail (`trailLength`), never `s`; riders who are up are solid (`separate`, the player never moved), one down is a pile-up; go to the fallen body; check the four-place friends screenshot before changing leads, sides or the lift.
+
+
+Moved from CLAUDE.md 2026-12-03, full text: Must not break: distances are metres of trail (`trailLength`), never `s`; riders up are solid (`separate`), one down is a pile-up; check the four-place friends screenshot before changing leads, sides or the lift.

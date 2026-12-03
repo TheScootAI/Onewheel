@@ -349,7 +349,7 @@ Details: `docs/features/berm-jumps.md`.
 
 ### Flow sections
 (the owner: "Another good couple of features would be for a section to have like 8-10 high berms alternating on either side of the trail so you can ride up one, turn, ride down and back up the other side.  It is very flowy."; then "Those 8 berms that we did need to be spaces closer. Want to be able to go right down one and up the other. So they need to overlap a bit.") Nine 1.4 m berms 17 m apart (apex to apex), overlapping (`flowWall`), at z 522 and 44106. `land.js` "Flow sections" (`FLOW_LIST`); `tests/flow.test.mjs`.
-Must not break: `FLOW_LIST` is numbers; outside its zone the world is byte for byte as without (`setFlowSections`); no bend under `FLOW_RADIUS`; walls are ordinary berms; no landmark in a zone; check every section.
+Must not break: `FLOW_LIST` is numbers; outside its zone the world is byte for byte as without; the rest in the write-up.
 Details: `docs/features/flow-section.md`.
 
 ### Steep drops
@@ -374,19 +374,19 @@ Details: `docs/features/grand-hills.md`.
 
 ### Trail skills features
 (the owner: "Should add the occasional mountain bike obstacle near the side of the trail. Seesaw, balance beam, etc. they are fun on onewheels too."; then "Put the mountain bike skill things right in the middle of the path actually because they are hard to see.") `world/skillplan.js`, `world/skills.js`; `tests/skills.test.mjs`.
-Must not break: each stands ON the centre line; its surface never steps (but a drop's end, down); friends ride round it (`SKIRT`); seesaw 6.6 m, picked as 6; no top-level value across the `land.js` / `skillplan.js` cycle.
+Must not break: each stands ON the centre line; its surface never steps; friends ride round it (`SKIRT`); the rest in the write-up.
 Details: `docs/features/skills.md`.
 
 ### Trail traffic
 (the owner: "Add mountain bikers randomly on the trail both coming and going. And then have other onewheelers just sending it full throttle on the track and hooting and hollering as they go by us. Both coming at us and passing us sometimes."; "Add hikers as well"; "the hikers and what not should be right on the edge of the trail".) `world/passersby.js` (logic), `world/folk.js`, `world/traffic.js`; `tests/passersby.test.mjs`, `tests/chatter.test.mjs`.
 Then "The hikers are a bit too quiet now, bump up their chances of saying something a little bit." and "The first Karin, Hiker, ranger, etc should all say something the first time. that way people playing for the first time know there are voices." (`PASSER_SPEAK_CHANCE`, `FIRST_KINDS`). Rangers, Karens always ("The rangers should always speak"; `SHOUT_WAIT`).
-Must not break: never solid, never in the way; onewheelers hold `ONEWHEEL_SPEED` 32 mph; lanes at the tread's edge, passing on the player's LEFT; shouts go through `chatter.js` from `SHOUTS` / `LINES`.
+Must not break: never solid, never in the way; onewheelers hold `ONEWHEEL_SPEED` 32 mph; the rest in the write-up.
 Details: `docs/features/traffic.md`.
 
 ### Friends
 Up to two riders on real `BoardSim`s (decision above; the owner: "the other riders match my speed too well. If I slow down they should not slow right down. Fine for them to get ahead of me and then realize it and slow a bit for me to catch up. Or get way ahead and pull over and wait for slow poke ... and have a comment about it", "the other riders should just slow a bit here and there to let me get in front", "Don't let riders clip through each other"). `rider/buddy.js` (lead, pace, wait, yield, ponder, pit, chase), `rider/friends.js`; `tests/buddy.test.mjs`.
 Then (2026-12-01): "other riders are not able to get in front of me anymore.  they are always way back.": left behind at a slow place, a friend chases to the front (`LEFT_BEHIND`).
-Must not break: distances are metres of trail (`trailLength`), never `s`; riders up are solid (`separate`), one down is a pile-up; check the four-place friends screenshot before changing leads, sides or the lift.
+Must not break: distances are metres of trail (`trailLength`), never `s`; riders up are solid (`separate`); the rest in the write-up.
 Details: `docs/features/friends.md`.
 
 ### Taunt
@@ -423,7 +423,7 @@ Details: `docs/features/wildlife.md`.
 
 ### Pop-in
 (the owner: "there is too much pop in, especially from shadows. Thoughts on how to fix that? Maybe a little less foilage/flowers and trees?") `tools/popmeter.cjs`, `forest.js` (caster rule, LOD0/LOD1 fade), `trees.js` (`uFadeIn`, `uShadowCap`, `uEye`), `env.js` `shadowPlan`, `util.js` `castsInto`; `tests/shadowcast.test.mjs`.
-Must not break: casters are picked by where their shadow falls (up-sun); no hard LOD swap; the light stands far enough up-sun for every caster (`sunDistance`).
+Must not break: casters are picked by where their shadow falls (up-sun); no hard LOD swap; the rest in the write-up.
 Details: `docs/features/pop-in.md`.
 
 ### Title screen steps
@@ -460,12 +460,12 @@ Details: `docs/features/ambulance.md`.
 
 ### Health
 (the owner: "And i think we have a "health" meter. The more you fall the more damage you take. Falls at different speeds take more damage. And then the ambulance carts you off when you run out.") `src/health.js`, `hud.js` meter, `main.js` `onCrash`; `tests/health.test.mjs`.
-Must not break: damage only in `onCrash`, the player's, riding, no ambulance; a 30 mph+ nosedive is 60 + 3 per mph over 30, at most 78 (`nosediveDamage`), never a knockout alone.
+Must not break: damage only in `onCrash`, the player's; a 30 mph+ nosedive is never a knockout alone; the rest in the write-up.
 Details: `docs/features/health.md`.
 
 ### Art styles and the launch page
 (the owner: "Ok, I just love all the art styles.  On the first start page that just had the Click to Float button, we can add in the different art styles to select to load up.  Can we load that screen real quick and then load the rest of the app after with the correct textures."; "sorry I meant this page.  I just want 1-6, not 7 and 8.") `src/styles.js` (no imports, no three.js, no DOM), `index.html` `#launch`, `tests/styles.test.mjs`.
-Must not break: a look only; Original is the fallback, its shader text byte for byte; a style kit replaces only what it lists (a `KITS` table); new features are checked in each ready style; the launch page paints without `app.js`.
+Must not break: a look only; Original is the fallback, its shader text byte for byte; the rest in the write-up.
 Details: `docs/features/art-styles-plan.md`.
 
 ### Watercolour (art style)
@@ -482,6 +482,7 @@ Details: `docs/features/headlight.md`.
 ### Step off at a stop, quick stop
 (the owner: "Is it possible that when a rider stops he steps off the board and the board drops to it's resting position. They can keep their rear foot on and take the other foot off and put their hands on their hips? Or maybe there is a button to do it, which would allow us to try to perform a quick stop. and then when I press forward he puts his front foot back on and goes.") Stood still 0.8 s, no input: front foot down, hands on hips, board on its tail; X / Square or key X: a quick stop moving, off / on stopped. `rider/stepoff.js`, `physics.js` `QS_*`, `rider.js`, `poseBoard(…, rest)`; `tests/stepoff.test.mjs`.
 Must not break: a look only (the input reaches the board the same step); the quick stop never falls or nosedives, mirrored by `travelSign`, never in the air; no touch button; X while riding only.
+Then: "The foot off at a stop is great, but the rider steps off backwards and face forward, not foot forward.  Although if you want to leave that animation for Trooper and the Robot, it might be their signature moves?   Also, the stop button is good, but if I press that, it should be a hard slam of the back down to the ground and it will scrape like the downhill adjustments you are doing and it will stop faster because it has the motor and the drag stopping you.  Then the foot comes off right before it stops and you are so cool." The quick stop slams the tail (`QS_SCRAPE`, never builds `tailLoad`; the HUD line reads `faceScrape`), the foot comes off just before the stop; foot forward except Trooper and Bolt (`OFF_STYLE` in `rider.js`).
 Details: `docs/features/step-off.md`.
 
 ### Time of day
@@ -491,7 +492,7 @@ Details: `docs/features/time-of-day.md`.
 
 ### Controller
 (the owner: "Make sure you can use a controller from the opening menu all the way through the game with haptic feedback".) `padnav.js`, `padui.js`, `rumble.js`, `input.js`; `tests/padnav.test.mjs`, `tests/rumble.test.mjs`, `tests/input.test.mjs`.
-Must not break: RB / R1 is look-back, never jump; riding sticks unchanged; every send is short and `stop()` runs on pause, crash end, disconnect, a hidden page; no rumble while cruising.
+Must not break: RB / R1 is look-back, never jump; riding sticks unchanged; `stop()` runs on pause, crash end, disconnect, a hidden page; the rest in the write-up.
 Details: `docs/features/controller.md`.
 
 ### Riding-straight motion
@@ -503,17 +504,17 @@ Details: `docs/features/rider-motion.md`.
 (the owner: "Try doing a graphics optimization pass like mentioned above.  And loosening the garden spacing still feels like it would help.  After that do another code review.  We have over night for you to work.  Could loosen the tree spacing away from the trail as well if it would help.") `post.js`, `env.js`, `forest.js` `THIN_CURVES`; `tools/gpucost.cjs`.
 Then: "I think you could do a few less trees as well to help with performace.  Performance is fine on High, still unplayable on my iPad at Ultra.  But if we free up some head room then we can add more details to other things as they come up": `quality.js` `TOUCH`. "I still think you could cut the amount of the number grass objects in half and it would still look good and increase performance?": `groundcover.js` `GRASS_THIN`, `?grass=1` the old amount.
 Then (2026-12-02, off the trail in a thick stretch): "I went off the trail and see all these trees close together and foliage.  This is where i think we could save triangles by thinning these areas out?  Also there are a bit too many branches that grow over the trail and block the vision.  It is good here and there but there are too many.": `forest.js` `CROWD` (`?crowd=0`), `OVERHANG` (`?overhang=0`).
-Must not break: High's look (`tools/imgdiff.mjs`); thinning drops a tree, never moves one (both switches off: the old forest); nothing crowded out within 6 m of the dirt.
+Must not break: High's look; thinning drops a tree, never moves one; the rest in the write-up.
 Details: `docs/features/graphics-pass.md`.
 
 ### Long bridges
 (the owner: "is there a really long bridge to go over?  Because that sound is so satisfying!!!!"; then "oh I can just go off the side of bridges.  THe railings do nothing.") `land.js` "Long bridges", `structures.js`, `water.js` (one sheet), `buddy.js` `deckHold`; `tests/longbridge.test.mjs`.
-Must not break: a river place with a wide `flat`; the deck never steps (`onDeck`); friends single file, nobody passes; rails are one geometry (`railCollide`).
+Must not break: the deck never steps (`onDeck`); rails are one geometry (`railCollide`); the rest in the write-up.
 Details: `docs/features/long-bridges.md`.
 
 ### Segment timing
 (the owner: "Lets add in some timing of segments.  Different parts of the ride and how quickly do i make it through those segments.  Remember the best times etc.") What is timed, where it shows: `segments.md`. `src/segments.js`, `src/times.js`; `tests/segments.test.mjs`.
-Must not break: game time, the player only; pickers asked only just ahead (cold, 0.5 s); void if the ride began or was reset inside, back over the start, a jump or cut, the ambulance; a fall only costs time (`respawned`).
+Must not break: game time, the player only; a fall only costs time (`respawned`); the rest in the write-up.
 Details: `docs/features/segments.md`.
 
 ### Burnt forest

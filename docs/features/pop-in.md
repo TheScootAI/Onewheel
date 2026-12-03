@@ -164,3 +164,6 @@ beams").
 ## Rules that must not break (moved from CLAUDE.md)
 
 Must not break: casters are picked by where their shadow falls (up-sun), and enter beyond the end of the shadow-to-dapple fade; no hard LOD swap; the light stands far enough up-sun for every caster (`sunDistance`).
+
+
+Moved from CLAUDE.md 2026-12-03, full text: Must not break: casters are picked by where their shadow falls (up-sun); no hard LOD swap; the light stands far enough up-sun for every caster (`sunDistance`).

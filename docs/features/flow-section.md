@@ -258,3 +258,6 @@ Must not break: `FLOW_LIST` is numbers (a section moves the trail's line, which 
 Moved from CLAUDE.md 2026-12-03, full text:  each one's fall overlapping the next one's rise (`flowWall`)
 
 Moved from CLAUDE.md 2026-12-03, full line: (the owner: "Another good couple of features would be for a section to have like 8-10 high berms alternating on either side of the trail so you can ride up one, turn, ride down and back up the other side.  It is very flowy."; then "Those 8 berms that we did need to be spaces closer. Want to be able to go right down one and up the other. So they need to overlap a bit.") Nine 1.4 m berms 17 m apart (apex to apex), each one's fall overlapping the next one's rise (`flowWall`), at z 522 and 44106. `land.js` "Flow sections" (`FLOW_LIST`); `tests/flow.test.mjs`.
+
+
+Moved from CLAUDE.md 2026-12-03, full text: Must not break: `FLOW_LIST` is numbers; outside its zone the world is byte for byte as without (`setFlowSections`); no bend under `FLOW_RADIUS`; walls are ordinary berms; no landmark in a zone; check every section.
