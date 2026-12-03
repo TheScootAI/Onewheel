@@ -18,7 +18,7 @@ they stood 3.7 m off the centre line, an optional side line, and were easy to mi
 
   | Kind | What | Long | Wheel's width | High |
   | --- | --- | --- | --- | --- |
-  | `seesaw` | a plank on a pivot: up the low end, it tips as the wheel crosses the middle | 6 m | 0.88 m | pivot 0.45 m |
+  | `seesaw` | a plank on a pivot: up the low end, it tips as the wheel crosses the middle | 6.6 m (sited as 6) | 0.88 m | pivot 0.45 m |
   | `skinny` | a balance beam on trestles, a ramp at each end | 10 m | 0.76 m (the beam is 0.6) | 0.5 m |
   | `drop` | a ladder ramp up to a level deck that just ends | 8.4 m | 1.16 m | 0.7 m of air off the end |
   | `log` | a log ride: a hewn log on cradles, a smaller log leaning on each end | 9.5 m | 0.64 m (the hewn strip is 0.5) | 0.52 m |
@@ -70,9 +70,28 @@ they stood 3.7 m off the centre line, an optional side line, and were easy to mi
   grade (0.13 to 0.23) eased out over 1.2 to 1.6 m at the top: the top is the convex part, what
   would throw a fast board. **The one step is the end of a drop**, and it only goes down (a face
   of any length is climbed a kerb at a time by the step rule, from below).
+- **The seesaw is 6.6 m long** (the owner, 2026-12-03: "See saws need to be a couple feet longer";
+  it was 6 m): `SEESAW_L`. **The picker still sites it by its old 6 m footprint** (`SPECS.seesaw.L`
+  6 and the old profile, `PICK_T` 0.15) and `lengthen()` grows the record after the site is taken,
+  on the same line and baseline (`y0`, `grade` carried back to the new start, `dev` measured along
+  the longer plank): 0.3 m more at each end where that keeps trySite's own rules (no rock or root
+  from 4 m before the line to 1.5 m after it; the line under the ground at both ends, no step),
+  else the most even split that does (`SPLITS`; measured 2026-12-03: s 3337 all 0.6 m at the near
+  end, s 39410 0.15 / 0.45, a rock past the far end; the rest half and half); the sign keeps its
+  spot (14.4 to 15 m before the plank now), and
+  `skillDistance`'s lanes are measured from the picked footprint (`f.foot`), which takes in the
+  longer plank. Why: the features are picked one slot after another, each reading the one before,
+  so a 6.6 m footprint moved the seesaws and re-rolled the kinds of later features (z 44274, 45560,
+  the Sidewinder ride's), which moved the owner's world and broke the pinned FLOW_LIST and section
+  fixtures. **Must not break:** never change `SPECS.seesaw.L`, `PICK_T` or the picking profile; a
+  change to the plank goes in `SEESAW_L` / `seesawBuilt` / `lengthen()`. `tests/skills.test.mjs`
+  ("the seesaw is 6.6 m long ...") pins every pick on both courses to 46.5 km as it was before
+  (a hash of every field, the seesaws' by `foot`) and rides every seesaw of both courses at 3 to
+  9 m/s.
 - **The seesaw has no state.** The plank's slope is a function of where the wheel is along it
-  (`seesawSlope`): +`SEESAW_T` 0.15 (near end down) before the pivot, turning over within
-  `SEESAW_TURN` 0.9 m either side of it, -0.15 beyond. So what the wheel rides is one fixed curve
+  (`seesawSlope`): +`SEESAW_T` (0.45 / 3.3 = 0.136, 7.8 degrees, so the ends keep their heights:
+  the low end on the ground, the other 0.9 m up; 0.15 on the 6 m plank) before the pivot, turning
+  over within `SEESAW_TURN` 0.9 m either side of it, -`SEESAW_T` beyond. So what the wheel rides is one fixed curve
   (up to the pivot, over it, down), it works from either end and riding switch, and stopping on
   the pivot balances it level. `skills.js` turns the drawn plank by the same function of the
   player's position, so the plank is always under the board (the test holds the profile to

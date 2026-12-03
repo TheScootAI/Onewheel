@@ -65,8 +65,16 @@ const STEP = 0.05; // spacing of a profile table
 const LANE = [7, 8]; // m before and after a feature kept clear of plants: the way in and the way out
 const LANE_HALF = 1.5; // ...this far either side of its centre line (plus its own half width)
 
-export const SEESAW_T = 0.15; // the plank's slope when an end is down (8.5 degrees)
+// The seesaw's plank is SEESAW_L long (the owner: "See saws need to be a couple feet longer": 6 m
+// became 6.6). The picker still sites it by its old 6 m footprint (SPECS.seesaw.L, with the old
+// profile): every pick, and so every feature after it, the kinds included, is where it was. Once a
+// site is taken the record is lengthened (lengthen()) on the same line and baseline, 0.3 m at each end
+// where that keeps the picker's own rules. The ends keep their heights: the near end on the ground, the far one
+// 2 x 0.45 m up, so the slope is a little gentler.
+export const SEESAW_L = 6.6;
+export const SEESAW_T = 0.45 / (SEESAW_L / 2); // the plank's slope when an end is down (0.136: 7.8 degrees)
 export const SEESAW_TURN = 0.9; // m either side of the pivot within which it turns over
+const PICK_T = 0.15; // ... and as the picker sees it (the 6 m plank's: never change, the picks depend on it)
 
 // --- Shapes -----------------------------------------------------------------------------
 // A ramp of height H over r metres: a straight grade from the ground (and on down under it:
@@ -86,8 +94,13 @@ const turn = (t) => (t <= -SEESAW_TURN ? -1 : t >= SEESAW_TURN ? 1 : Math.sin((t
 // defined from EXT before the start to EXT beyond the end, where it is under the baseline).
 const SPECS = {
   seesaw: {
-    L: 6, plank: 0.36, hw: 0.44, top: 0.45, wander: 0.28,
-    h: (u) => 0.45 - SEESAW_T * (u - 3) * turn(u - 3),
+    L: 6, plank: 0.36, hw: 0.44, top: 0.45, wander: 0.28, // (L: the footprint the picker sites; the plank is SEESAW_L)
+    h: (u) => 0.45 - PICK_T * (u - 3) * turn(u - 3),
+  },
+  // the plank as built (not one of SKILL_KINDS: what a seesaw's record rides once sited, lengthen())
+  seesawBuilt: {
+    L: SEESAW_L,
+    h: (u) => 0.45 - SEESAW_T * (u - SEESAW_L / 2) * turn(u - SEESAW_L / 2),
   },
   skinny: {
     L: 10, plank: 0.3, hw: 0.38, top: 0.5, wander: 0.22,
@@ -269,6 +282,58 @@ function makeSign(f) {
   return null;
 }
 
+/**
+ * A sited feature as built. Everything about where it stands (s, the middle, the line, the sign, reach)
+ * is the pick's; a seesaw's plank is then SEESAW_L long, the extra 0.6 m added at its ends on the same
+ * baseline (y0, grade carried back to the new start; dev measured along the longer plank). Half at each
+ * end where that keeps trySite's rules (no rock or root from 4 m before the line to 1.5 m after it, the
+ * line under the ground at its ends: no step), else the most even split that does, else none (it stays 6 m:
+ * none does, today). f.foot keeps the footprint it was picked by: skillDistance's lanes are measured from
+ * it, so the plants and posts placed round it are as they were.
+ */
+const SPLITS = [0.5, 0.75, 0.25, 1, 0]; // share of the extra length at the near end, in the order tried
+function lengthen(f) {
+  if (f.kind !== 'seesaw') return f;
+  const sp = SPECS.seesawBuilt;
+  const extra = SEESAW_L - f.L;
+  const P = table('seesawBuilt');
+  const obstacles = trailObstacles(f.s - SEESAW_L / 2 - 9, f.s + SEESAW_L / 2 + 9);
+  for (const share of SPLITS) {
+    const d = extra * share;
+    const g = { x0: f.x0 - f.ux * d, z0: f.z0 - f.uz * d, ux: f.ux, uz: f.uz, y0: f.y0 - f.grade * d, grade: f.grade, P };
+    const u0 = -EXT;
+    const u1 = sp.L + EXT;
+    if (obstacles.some((o) => {
+      const u = (o.x - g.x0) * f.ux + (o.z - g.z0) * f.uz;
+      return u > u0 - 4 && u < u1 + 1.5;
+    })) continue;
+    let ok = true;
+    for (let u = u0; ok && u <= u1 + 1e-9; u += 0.05) {
+      if (u > u0 + 0.3 && u < u1 - 0.3) continue;
+      for (const w of [-f.hw, 0, f.hw]) {
+        skillPoint(g, u, w, _pt);
+        if (groundHeight(_pt[0], _pt[1]) < skillLineY(g, u) + 0.02) ok = false;
+      }
+    }
+    if (!ok) continue;
+    f.foot = { x0: f.x0, z0: f.z0, y0: f.y0, L: f.L, dev: f.dev, share };
+    f.x0 = g.x0;
+    f.z0 = g.z0;
+    f.y0 = g.y0;
+    f.L = sp.L;
+    f.u1 = u1;
+    f.P = P;
+    // how far the trail strays off the line along the longer plank (the friends ride round it by that much more: buddy.js)
+    for (let u = f.u0; u <= f.u1 + 1e-9; u += 0.25) {
+      skillPoint(f, u, 0, _pt);
+      nearestTrail(_pt[0], _pt[1], _nt);
+      f.dev = Math.max(f.dev, Math.abs(_nt.d));
+    }
+    return f;
+  }
+  return f;
+}
+
 function makeSkill(k, prev, ordinal, counts) {
   const B = k * PLACE_PERIOD;
   const rng = makeRng(hash2i(k, 7331, SEED));
@@ -337,7 +402,7 @@ function makeSkill(k, prev, ordinal, counts) {
       if (!f) continue;
       f.i = ordinal;
       f.sign = makeSign(f);
-      return f;
+      return lengthen(f);
     }
   }
   return null;
@@ -381,7 +446,8 @@ function skillSlot(k) {
  * { i (which one, from 0), k, kind, s, side, x0, z0 (where it starts), ux, uz (the way it runs),
  * yaw, xc, zc (its middle), L, hw (half width the wheel may be in), plank (half width of the
  * timber), top, wander (how far the trail may stray off its line), dev (how far it does), y0, grade
- * (its baseline: y0 + grade * u), pump, oneWay, sign }.
+ * (its baseline: y0 + grade * u), pump, oneWay, sign; a seesaw also foot: { x0, z0, y0, L, dev, share } the footprint it was picked by }.
+ * L, x0, z0, y0, u1, dev are the timber as built (a seesaw's plank SEESAW_L), everything else is the pick's.
  */
 export function trailSkills(s0, s1, out = []) {
   for (let k = Math.max(0, Math.floor(s0 / PLACE_PERIOD)); k * PLACE_PERIOD < s1; k++) {
@@ -595,11 +661,12 @@ export function skillDistance(x, z) {
   const b = beamNear(z);
   const db = b ? timberOf(b, x, z) : Infinity; // (a split's beam: its timber only, the island and the other path beside it grow as they do)
   if (!f) return db;
-  const ex = x - f.x0;
-  const ez = z - f.z0;
+  const g = f.foot || f; // (a seesaw: the lanes are its picked footprint's, which take in the longer plank)
+  const ex = x - g.x0;
+  const ez = z - g.z0;
   const u = ex * f.ux + ez * f.uz;
   const w = Math.abs(ex * f.uz - ez * f.ux);
-  const du = Math.max(0, -LANE[0] - u, u - f.L - LANE[1]);
+  const du = Math.max(0, -LANE[0] - u, u - g.L - LANE[1]);
   const dw = Math.max(0, w - f.plank - LANE_HALF);
   let d = Math.hypot(du, dw);
   if (f.sign) d = Math.min(d, Math.hypot(x - f.sign.x, z - f.sign.z));
