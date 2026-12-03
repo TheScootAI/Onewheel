@@ -1385,7 +1385,7 @@ test('every voice sprite stays at or under 2,000,000 bytes (Gent is the closest)
   }
 });
 
-test('steep faces with the recorded lines: a friend calls the scrape and cheers the clear, the player commits, a tail fall gets steepFall; sparse', async () => {
+test('steep faces with the recorded lines: a friend calls the scrape and cheers the clear, the player shouts the drop-in, a tail fall gets steepFall; sparse', async () => {
   const { STEEP_EVENTS } = await import('../src/chatter.js');
   const voices = JSON.parse(readFileSync(new URL('../public/assets/voices/voices.json', import.meta.url), 'utf8'));
   const lines = () => Object.fromEntries(Object.entries(voices).map(([id, v]) => [id, v.lines]));
@@ -1403,7 +1403,7 @@ test('steep faces with the recorded lines: a friend calls the scrape and cheers 
   run(ch, 4, state);
   ch.event({ type: 'steep', phase: 'scrape', who: 'player' });
   assert.deepEqual(steep(run(ch, 4, state)), [], 'scrape cooldown');
-  ch.event({ type: 'steep', phase: 'commit', who: 'player' });
+  ch.event({ type: 'steep', phase: 'dropin', who: 'player' });
   s = steep(run(ch, 4, state));
   assert.equal(s.length, 1);
   assert.equal(s[0].event, 'steepCommit');
@@ -1421,12 +1421,12 @@ test('steep faces with the recorded lines: a friend calls the scrape and cheers 
   assert.equal(fall[0].event, 'steepFall', 'a tail fall: the steep line, not the ordinary one');
   assert.ok(['howlau', 'gent'].includes(fall[0].character));
 
-  // solo: nobody to call the scrape or cheer, only the player's own commit
+  // solo: nobody to call the scrape or cheer, only the player's own drop-in shout
   const solo = riding({ player: 'rootbeer', friends: [], dist: [], down: [] });
   const one = new Chatter(lines(), 5);
   run(one, 1, solo);
   const heard = [];
-  for (const phase of ['scrape', 'commit', 'clear']) {
+  for (const phase of ['dropin', 'scrape', 'clear']) {
     one.event({ type: 'steep', phase, who: 'player' });
     heard.push(...steep(run(one, 6, solo)));
   }
@@ -1455,3 +1455,109 @@ test('steep faces with the recorded lines: a friend calls the scrape and cheers 
 function STEEP_LINES_OF(voices, c, e) {
   return (voices[c].lines[e] || []).map((l) => l.text);
 }
+
+// --- the commit line (the owner, 2026-12-03: "ANd the commit line is someone yelling it as you start the downhill or
+// commenting after your fall that you didn't commit, so before is ok and after a fall is over and a bit of a delay is ok as
+// well"). steepCommit is the player's own shout at the drop-in (physics.js onTail('dropin')), never during the scrape or a
+// fall; after a tail fall a friend's steepFall ("Gotta commit!") once the player is back up, STEEP_AFTER s later.
+const voicesBank = () => {
+  const voices = JSON.parse(readFileSync(new URL('../public/assets/voices/voices.json', import.meta.url), 'utf8'));
+  return Object.fromEntries(Object.entries(voices).map(([id, v]) => [id, v.lines]));
+};
+const trioSteep = (over = {}) => riding({ player: 'rootbeer', friends: ['howlau', 'gent'], ...over });
+
+test('the commit line: the drop-in is shouted by the player\'s own rider, before the tail drags', () => {
+  const ch = new Chatter(voicesBank(), 5);
+  run(ch, 3, trioSteep());
+  const t0 = ch.now;
+  ch.event({ type: 'steep', phase: 'dropin', who: 'player' });
+  const said = run(ch, 3, trioSteep()).filter((l) => l.event === 'steepCommit');
+  assert.equal(said.length, 1, 'said at the drop-in');
+  assert.equal(said[0].who, 'player');
+  assert.equal(said[0].character, 'rootbeer');
+  assert.ok(said[0].at - t0 <= 1.5, `promptly: ${(said[0].at - t0).toFixed(2)} s`);
+});
+
+test('the commit line: never during the scrape (nor for the old mid-face commit), never during the fall', () => {
+  // the scrape arriving before the shout is said: the shout is dropped, the friend calls the scrape
+  const a = new Chatter(voicesBank(), 5);
+  run(a, 3, trioSteep());
+  a.event({ type: 'steep', phase: 'dropin', who: 'player' });
+  a.event({ type: 'steep', phase: 'scrape', who: 'player' });
+  let said = run(a, 5, trioSteep({ scraping: true }));
+  assert.ok(!said.some((l) => l.event === 'steepCommit'), said.map((l) => l.event).join());
+  assert.ok(said.some((l) => l.event === 'steepScrape'));
+  // the tail dragging (main.js chatState.scraping) when its turn comes: not said
+  const b = new Chatter(voicesBank(), 5);
+  run(b, 3, trioSteep());
+  b.event({ type: 'steep', phase: 'dropin', who: 'player' });
+  said = run(b, 3, trioSteep({ scraping: true }));
+  assert.ok(!said.some((l) => l.event === 'steepCommit'));
+  // a scrape cleared mid-face ('commit', what physics.js used to raise) says nothing now
+  const c = new Chatter(voicesBank(), 5);
+  run(c, 3, trioSteep());
+  c.event({ type: 'steep', phase: 'commit', who: 'player' });
+  assert.deepEqual(run(c, 4, trioSteep()).filter((l) => STEEP_EVENTS.includes(l.event)), []);
+  // dropped in and fell at once: nothing of the commit while down
+  const d = new Chatter(voicesBank(), 5);
+  run(d, 3, trioSteep());
+  d.event({ type: 'steep', phase: 'dropin', who: 'player' });
+  d.event({ type: 'crash', who: 'player', cause: 'tail' });
+  said = run(d, 4, trioSteep({ crashed: true }));
+  assert.ok(!said.some((l) => l.event === 'steepCommit' || l.event === 'steepFall'), said.map((l) => l.event).join());
+});
+
+test('the commit line after a tail fall: a friend, once the fall is over and a moment after, never the player', () => {
+  for (let seed = 1; seed <= 8; seed++) {
+    const ch = new Chatter(voicesBank(), seed);
+    run(ch, 3, trioSteep());
+    ch.event({ type: 'crash', who: 'player', cause: 'tail' });
+    const down = 4.5; // s the player is down (the ragdoll, the fade, the respawn)
+    const t0 = ch.now;
+    const said = run(ch, 12, (now) => trioSteep({ crashed: now - t0 < down }));
+    const during = said.filter((l) => l.at - t0 < down);
+    assert.ok(!during.some((l) => l.who !== 'player'), `seed ${seed}: no friend's remark during the fall: ${during.map((l) => l.event).join()}`);
+    const after = said.filter((l) => l.event === 'steepFall');
+    assert.equal(after.length, 1, `seed ${seed}: one remark`);
+    const late = after[0].at - (t0 + down);
+    assert.ok(late >= 1.5 && late <= 4, `seed ${seed}: ${late.toFixed(2)} s after getting up`);
+    assert.notEqual(after[0].who, 'player');
+    assert.ok(['howlau', 'gent'].includes(after[0].character));
+    assert.ok(!said.some((l) => l.event === 'steepCommit'));
+  }
+  // solo: nobody to say it
+  const one = new Chatter(voicesBank(), 2);
+  const solo = (over = {}) => riding({ player: 'rootbeer', friends: [], dist: [], down: [], ...over });
+  run(one, 3, solo());
+  one.event({ type: 'crash', who: 'player', cause: 'tail' });
+  const t1 = one.now;
+  assert.ok(!run(one, 10, (now) => solo({ crashed: now - t1 < 3 })).some((l) => l.who !== 'player'));
+});
+
+test('the commit line: not after a fall of any other cause; a second fall drops a remark still waiting, which holds off a conversation', () => {
+  for (const cause of ['rock', 'nosedive', 'rut', 'water', 'landing']) {
+    const ch = new Chatter(voicesBank(), 3);
+    run(ch, 3, trioSteep());
+    ch.event({ type: 'crash', who: 'player', cause });
+    const t0 = ch.now;
+    const said = run(ch, 12, (now) => trioSteep({ crashed: now - t0 < 3 }));
+    assert.ok(!said.some((l) => l.event === 'steepFall' || l.event === 'steepCommit'), `${cause}: ${said.map((l) => l.event).join()}`);
+  }
+  // a second fall (a pile-up too) drops a remark still waiting
+  for (const cause of ['rock', 'pileup']) {
+    const ch = new Chatter(voicesBank(), 3);
+    run(ch, 3, trioSteep());
+    ch.event({ type: 'crash', who: 'player', cause: 'tail' });
+    run(ch, 1, trioSteep({ crashed: true }));
+    ch.event({ type: 'crash', who: 'player', cause, into: cause === 'pileup' ? 0 : undefined });
+    const t0 = ch.now;
+    const said = run(ch, 12, (now) => trioSteep({ crashed: now - t0 < 3 }));
+    assert.ok(!said.some((l) => l.event === 'steepFall'), `${cause}: ${said.map((l) => l.event).join()}`);
+  }
+  // pending, it keeps a conversation from starting (one would be cut off one line in)
+  const cv = new Chatter(voicesBank(), 3);
+  run(cv, 3, trioSteep());
+  cv.event({ type: 'crash', who: 'player', cause: 'tail' });
+  run(cv, 8, trioSteep({ crashed: true }));
+  assert.ok(cv.hotUntil > cv.now + 2, 'no conversation while the remark waits');
+});

@@ -766,6 +766,7 @@ async function boot() {
     // (for the catch phrase: chatter.js CATCH)
     chatState.speed = Math.abs(sim.v);
     chatState.inRut = sim.inRuts; // (Rootbeer's rut song: chatter.js RUT)
+    chatState.scraping = sim.faceScrape >= 0.15; // (the tail dragging on a face: no commit shout then, chatter.js STEEP)
     chatState.crashed = sim.crashed || rider.fall.active || respawning;
     friends.slots.forEach((slot, i) => {
       const b = slot.buddy;

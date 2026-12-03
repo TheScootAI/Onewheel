@@ -111,6 +111,25 @@ test('a committed descent never scrapes: the grand hill from 12 mph, a long stee
   assert.ok(rl.maxScrape < 0.15, `long steep: scrape ${rl.maxScrape.toFixed(2)}`);
 });
 
+test('the voices: dropin comes first on the way into a face (the commit shout, before any drag), committed or braking; placed stopped mid-face never, and nothing raises the old mid-face commit', () => {
+  // (the owner: "the commit line is someone yelling it as you start the downhill or commenting after your fall that you didn't commit")
+  const rh = ride(board(HILL.s - 5, { v0: 5.4 }), commit(0.15), { untilS: HILL.s + 60 });
+  assert.equal(rh.phases[0], 'dropin', `grand hill: ${rh.phases.join()}`);
+  assert.equal(rh.phases.filter((p) => p === 'dropin').length, 1);
+  assert.ok(!rh.phases.includes('commit'));
+  // braking in, or rolling in slow: the shout is still before any drag (a face just ahead: TAIL_AHEAD_T)
+  for (const [what, thr] of [['braking to 3 m/s', hold(3)], ['creeping at 1.5 m/s', hold(1.5)]]) {
+    const r = ride(board(LONG.s - 30), thr, { secs: 40, untilS: LONG.end });
+    assert.equal(r.phases[0], 'dropin', `long steep, ${what}: ${r.phases.join()}`);
+    assert.equal(r.phases.filter((p) => p === 'dropin').length, 1, `${what}: once`);
+  }
+  const stuck = ride(board(HILL.s + 12), hold(0), { secs: 8 });
+  assert.equal(stuck.cause, 'tail');
+  assert.ok(!stuck.phases.includes('dropin') && !stuck.phases.includes('commit'), `stopped on the plunge: ${stuck.phases.join()}`);
+  const rec = ride(board(HILL.s + 12), (s, t) => (t < 0.9 ? hold(0)(s) : commit(0.2)(s)), { untilS: HILL.s + 70 });
+  assert.ok(!rec.phases.includes('commit'), `a scrape cleared mid-face: ${rec.phases.join()}`);
+});
+
 test('braking down a long steep at its own pace (about 8 mph) scrapes but holds: the allowance (TAIL_SAFE)', () => {
   const sim = board(LONG.s - 5, { v0: 3 });
   const r = ride(sim, hold(3), { untilS: LONG.end + 5 });
@@ -212,19 +231,19 @@ test('the voices: silent until recorded; a friend calls the scrape when the bank
   // unrecorded: nothing at all
   const quiet = new Chatter(base(), 7);
   run(quiet, 1);
-  for (const phase of ['scrape', 'commit', 'clear']) quiet.event({ type: 'steep', phase, who: 'player' });
+  for (const phase of ['dropin', 'scrape', 'clear']) quiet.event({ type: 'steep', phase, who: 'player' });
   assert.equal(quiet.queue.length, 0, 'nothing queued');
   assert.deepEqual(run(quiet, 5), []);
   quiet.event({ type: 'crash', who: 'player', cause: 'tail' });
   assert.ok(run(quiet, 5).includes('otherFall'), 'the ordinary line');
-  // recorded: the friend calls it, the player's own rider commits, a friend cheers; a tail fall gets steepFall
+  // recorded: the player's own rider shouts the drop-in, the friend calls a scrape, a friend cheers; a tail fall gets steepFall (once up)
   const ev = Object.fromEntries(STEEP_EVENTS.map((e) => [e, line(e)]));
   const loud = new Chatter(base(ev), 7);
   run(loud, 1);
   loud.event({ type: 'steep', phase: 'scrape', who: 'player' });
   assert.ok(run(loud, 4).includes('steepScrape'));
   run(loud, 4); // (a steep's talk waits for 2.5 s of quiet after a line: a commit right on the heels of the call is let go)
-  loud.event({ type: 'steep', phase: 'commit', who: 'player' });
+  loud.event({ type: 'steep', phase: 'dropin', who: 'player' });
   assert.ok(run(loud, 4).includes('steepCommit'));
   run(loud, 4);
   loud.event({ type: 'steep', phase: 'clear', who: 'player' });

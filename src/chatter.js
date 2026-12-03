@@ -668,16 +668,24 @@ export const TAUNT_EVENTS = ['tauntOn', 'tauntOff', 'tauntOnReply', 'tauntOffRep
 
 // --- steep faces (docs/features/tail-drag.md; the owner: "The riders should be saying something about that as well on these
 // steeps. Most of my falls are going down these and also the most satisfying moments of riding one out."). main.js raises
-// { type: 'steep', phase, who: 'player' } from physics.js onTail: 'scrape' (the player's tail started dragging on a face: a
-// friend calls it, steepScrape), 'commit' (they leaned on and cleared it, or dropped in committed: the player's own rider,
-// steepCommit, else a friend), 'clear' (rode a face out to the bottom without a fall: a friend cheers, steepClear); and a
-// fall with cause 'tail' is a friend's steepFall instead of the ordinary otherFall (which it falls back to). Not in EVENTS:
+// { type: 'steep', phase, who: 'player' } from physics.js onTail: 'dropin' (a face begins and the tail is not dragging yet:
+// the player's own rider shouts steepCommit), 'scrape' (the player's tail started dragging on a face: a friend calls it,
+// steepScrape), 'clear' (rode a face out to the bottom without a fall: a friend cheers, steepClear); and a fall with cause
+// 'tail' is a friend's steepFall instead of the ordinary otherFall (which it falls back to).
+// The commit line (the owner, 2026-12-03: "ANd the commit line is someone yelling it as you start the downhill or
+// commenting after your fall that you didn't commit, so before is ok and after a fall is over and a bit of a delay is ok as
+// well"): steepCommit only at the drop-in, never while the tail drags (main.js chatState.scraping; a scrape event drops a
+// shout still waiting) nor while down; the old mid-face 'commit' phase says nothing. A tail fall's steepFall ("Gotta
+// commit!") is held until the player is up again (chatState.crashed false), then said STEEP_AFTER s later by a friend near
+// enough, never during the fall (no ordinary line then either: one remark a fall); a new fall or ride drops it. Not in EVENTS:
 // each is said only by a character whose bank has the line. The text is STEEP_LINES in tools/voices.mjs, recorded 2026-12-03
 // for all nine (Gent fewer); a bank without them queues nothing (no subtitle, no conversation cut off) and a 'tail' fall gets
 // the ordinary line.
 export const STEEP_EVENTS = ['steepScrape', 'steepCommit', 'steepClear', 'steepFall'];
-const STEEP = { scrape: [0.3, 2.5], commit: [0.1, 1.5], clear: [0.5, 3] }; // s after the event that the line may start, and until
+const STEEP = { scrape: [0.3, 2.5], dropin: [0.1, 1.5], clear: [0.5, 3] }; // s after the event that the line may start, and until
 Object.assign(COOLDOWN, { steepScrape: 20, steepCommit: 20, steepClear: 25, steepFall: 0 });
+const STEEP_AFTER = 2; // s after the player is up again (the fall over) that a friend's steepFall is due ...
+const STEEP_AFTER_WAIT = 2.5; // ... and how long it may wait its turn after that
 const P_TAUNT = 1.2; // above the chat (it cuts a conversation off), under a steep drop's talk and everything else
 const TAUNT_REPLY = [0.6, 1.4]; // s after the toggle that the first and the second friend's answers are due (each waits its turn)
 QUIET[P_TAUNT] = 0.3;
@@ -725,6 +733,7 @@ export class Chatter {
     this.songUntil = 0; // the rut song is being sung until this time
     this.songCut = false; // a fall cut it (or a conversation's line) off: main.js stops the sound and clears this
     this.pushbackArmed = true; // the friends mind the pushback once a ride, and once more after each fall of the player's
+    this.steepAfter = null; // a tail fall's steepFall, held until the player is up: { upAt: s or null }
     this.convo = null; // the conversation being played: { id, turn }
     this.convoUntil = 0; // its line being spoken ends at this time
     this.convoDue = this.convoForce != null ? CONVO.soon : this._range(CONVO.first); // s of rideTime
@@ -787,6 +796,7 @@ export class Chatter {
         const prio = water ? P_WATER : P_FALL;
         this._drop(P_TRICK + 1); // whatever trick was about to be cheered no longer happened
         this._add({ at: t, until: t + OUCH_WINDOW, prio, speaker: ev.who, event: 'ouch' });
+        if (ev.who === 'player') this.steepAfter = null; // (a new fall, a pile-up too: the last one's remark is moot)
         if (ev.cause === 'pileup' && ev.into != null && ev.into !== ev.who) {
           this._pileup(ev, prio);
           break;
@@ -794,9 +804,11 @@ export class Chatter {
         // a nosedive: now and then a Bart Miller line instead of the ordinary one (BART; the ordinary one is the `alt`)
         const bart = ev.cause === 'nosedive' && this._bart(BART.p);
         // (a tail drag's fall on a steep face: steepFall, or the ordinary line for a friend who has not recorded it)
-        const steep = ev.cause === 'tail' && ev.who === 'player';
-        const other = (about) => ({ at: t + REACT_DELAY, until: t + REACT_DELAY + 3, prio, speaker: 'friend', event: water ? 'otherWater' : bart ? 'bartFall' : steep ? 'steepFall' : 'otherFall', alt: bart || steep ? 'otherFall' : undefined, about });
-        if (ev.who === 'player') this._add(other('player'));
+        // (said once the fall is over, below in update(): STEEP_AFTER; a friend who has not recorded it: the ordinary line now)
+        const steep = ev.cause === 'tail' && ev.who === 'player' && this._has('friend', 'steepFall');
+        const other = (about) => ({ at: t + REACT_DELAY, until: t + REACT_DELAY + 3, prio, speaker: 'friend', event: water ? 'otherWater' : bart ? 'bartFall' : 'otherFall', alt: bart ? 'otherFall' : undefined, about });
+        if (steep) this.steepAfter = { upAt: null };
+        else if (ev.who === 'player') this._add(other('player'));
         else {
           const x = r();
           if (x < P_SELF_FALL) this._add({ at: t + REACT_DELAY, until: t + REACT_DELAY + 3, prio, speaker: ev.who, event: bart ? 'bartSelf' : 'selfFall', alt: bart ? 'selfFall' : undefined });
@@ -860,9 +872,11 @@ export class Chatter {
         break;
       case 'steep': {
         // (STEEP_EVENTS: only queued when somebody on this ride has the line, so unrecorded they change nothing)
-        const event = { scrape: 'steepScrape', commit: 'steepCommit', clear: 'steepClear' }[ev.phase];
+        // ('commit', a scrape cleared mid-face, is no longer raised and says nothing: the commit line is the drop-in's)
+        const event = { dropin: 'steepCommit', scrape: 'steepScrape', clear: 'steepClear' }[ev.phase];
         const when = STEEP[ev.phase];
         if (!event) break;
+        if (event === 'steepScrape') this.queue = this.queue.filter((q) => q.event !== 'steepCommit'); // (never during the scrape)
         const own = event === 'steepCommit' && this._has('player', event);
         const speaker = own ? 'player' : 'friend';
         if (!own && !this._has('friend', event)) break;
@@ -882,7 +896,8 @@ export class Chatter {
    * @param s { riding, player: character id, friends: [id or ''] per slot, dist: [m] per slot, down: [bool] per slot,
    *   ponder: [bool] per slot (standing at the lip of a steep drop; optional),
    *   speed: the player's m/s, crashed: the player is down, gap: [m ahead of the player along the trail] per slot
-   *   (the last three for the catch phrase; optional), inRut: the player's wheel is in ruts (the rut song; optional) }
+   *   (the last three for the catch phrase; optional), inRut: the player's wheel is in ruts (the rut song; optional),
+   *   scraping: the player's tail is dragging on a face (no commit shout then; optional) }
    * @returns { character, event, variant, who, t, d, text } or null
    */
   update(dt, s) {
@@ -894,6 +909,7 @@ export class Chatter {
     }
     if (!s.riding) {
       this.queue.length = 0;
+      this.steepAfter = null;
       if (this.convo) this._convoEnd(false);
       return null;
     }
@@ -901,6 +917,7 @@ export class Chatter {
     this.rideTime += dt;
     this._catchphrase(s);
     this._rutsong(s, dt);
+    this._steepAfter(s);
     this.queue = this.queue.filter((q) => q.until >= now);
     const turn = this._convo(s);
     if (turn || this.convo) return turn; // (while a conversation runs, nothing else is said)
@@ -954,6 +971,21 @@ export class Chatter {
       return { character, event, variant, who, t: +line.t || 0, d, text: verbal ? line.text || '' : '' };
     }
     return null;
+  }
+
+  /** A tail fall's remark (STEEP_AFTER): queued STEEP_AFTER s after the player is up again, by a friend, about the player. */
+  _steepAfter(s) {
+    const p = this.steepAfter;
+    if (!p) return;
+    // (no conversation starts while it is pending: it would be cut off one line in)
+    this.hotUntil = Math.max(this.hotUntil, this.now + STEEP_AFTER + STEEP_AFTER_WAIT);
+    if (s.crashed) p.upAt = null;
+    else if (p.upAt == null) p.upAt = this.now;
+    else if (this.now - p.upAt >= STEEP_AFTER && !s.scraping) { // (back on a face and dragging again: it waits)
+      this.steepAfter = null;
+      const at = this.now;
+      this._add({ at, until: at + STEEP_AFTER_WAIT, prio: P_DROP, speaker: 'friend', event: 'steepFall', alt: 'otherFall', about: 'player' });
+    }
   }
 
   /**
@@ -1287,7 +1319,7 @@ export class Chatter {
     const list = character && this.bank[character] && this.bank[character][event];
     if (!Array.isArray(list) || !list.length) return false;
     // the player's own character only makes noises, and says its catch phrase (not while down)
-    if (who === 'player') return NONVERBAL.has(event) || ((event === 'catchphrase' || event === 'rutsong' || event === 'tauntOn' || event === 'tauntOff' || event === 'steepCommit') && !s.crashed);
+    if (who === 'player') return NONVERBAL.has(event) || ((event === 'catchphrase' || event === 'rutsong' || event === 'tauntOn' || event === 'tauntOff' || event === 'steepCommit') && !s.crashed && !(event === 'steepCommit' && s.scraping));
     if (!((s.dist && s.dist[who]) <= HEAR_DIST)) return false;
     if (event === 'dropWait' && !(s.ponder && s.ponder[who])) return false; // only while still standing at the lip
     return event === 'ouch' || event === 'selfFall' || event === 'bartSelf' || event === 'pileHit' || event === 'pileHurt' || !(s.down && s.down[who]);
