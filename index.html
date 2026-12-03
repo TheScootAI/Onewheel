@@ -157,6 +157,8 @@
       .keys { display: grid; grid-template-columns: auto auto; gap: 3px 16px; font-size: 13px; color: var(--dim); text-align: left; padding: 6px 14px; border-radius: 14px; background: var(--glass); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
       .keys > span:nth-child(odd) { text-align: right; white-space: nowrap; }
       #a2hs { margin: 0; font-size: 12px; color: var(--dim); }
+      #launchA2hs { font-size: 12px; color: var(--dim); margin-top: 6px; }
+      #launchA2hs b { color: var(--ink); font-weight: 600; }
       #a2hs b { color: var(--ink); font-weight: 600; }
 
       /* ---------- title screen: four steps (menuflow.js, docs/features/menu.md) ----------
@@ -645,7 +647,7 @@
         </div>
       </div>
       <div class="gos"><button class="go" id="launchBtn">Let's Float!</button><button class="go alt" id="launchLearn" title="A short lesson with Michelle and Pixie, always in the Original look">Learn to ride</button></div>
-      <p class="snd"><span><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path class="w w1" d="M16 9a4 4 0 0 1 0 6"/><path class="w w2" d="M18.5 6.5a8 8 0 0 1 0 11"/></svg>Sound on, volume up: the ride sounds great.</span><span class="ctl"><svg viewBox="0 0 32 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h14c3 0 4.6 2.2 5.6 6.4l1.4 6c.5 2.3-.6 3.6-2.4 3.6-1.4 0-2.4-.8-3.4-2.2L21.6 14H10.4l-2.2 2.8C7.2 18.2 6.2 19 4.8 19 3 19 1.9 17.700 2.400 15.400l1.400-6C4.400 5.200 6 3 9 3z"/><path d="M9 7.500v4M7 9.500h4"/><circle cx="21" cy="8.300" r="1.100" fill="currentColor"/><circle cx="24" cy="10.800" r="1.100" fill="currentColor"/></svg>Best with a controller</span></p>
+      <p class="snd"><span><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path class="w w1" d="M16 9a4 4 0 0 1 0 6"/><path class="w w2" d="M18.5 6.5a8 8 0 0 1 0 11"/></svg>Sound on, volume up: the ride sounds great.</span><span class="ctl"><svg viewBox="0 0 32 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h14c3 0 4.6 2.2 5.6 6.4l1.4 6c.5 2.3-.6 3.6-2.4 3.6-1.4 0-2.4-.8-3.4-2.2L21.6 14H10.4l-2.2 2.8C7.2 18.2 6.2 19 4.8 19 3 19 1.9 17.700 2.400 15.400l1.400-6C4.400 5.200 6 3 9 3z"/><path d="M9 7.500v4M7 9.500h4"/><circle cx="21" cy="8.300" r="1.100" fill="currentColor"/><circle cx="24" cy="10.800" r="1.100" fill="currentColor"/></svg>Best with a controller</span><span id="launchA2hs" hidden>Best full screen: tap <b>Share</b>, then <b>Add to Home Screen</b>, and open it from there.</span></p>
     </div>
 
     <div id="loading" class="overlay">
@@ -726,6 +728,8 @@
           document.body.appendChild(s);
         }
         var el = document.getElementById('launch');
+        // iPhone Safari itself (navigator.standalone is false only there), not yet on the home screen: the browser's bars make landscape unplayable
+        try { if (navigator.standalone === false && window.self === window.top) document.getElementById('launchA2hs').hidden = false; } catch (e) {}
         if (L.skip || !src || !el) return load();
 
         var tiles = [].slice.call(document.querySelectorAll('#stylePick button'));

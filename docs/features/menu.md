@@ -1,6 +1,7 @@
 # The title screen in steps
 
 The launch (art style) page also has a smaller **Learn to ride** button under Let's Float!: Original look always, no style saved (`docs/features/tutorial.md`).
+The launch page also says "Best full screen: tap Share, then Add to Home Screen" (`#launchA2hs`, iPhone Safari only: the owner, "Need to have the add to home screen on the opening screen too.  It is impossible to play in landscape in browser").
 
 The owner, 2026-11-29, with a screenshot of the old one-screen title (portrait iPhone, Safari's
 bars showing): "We need to rethink the selection process here. I am fine with it being the rider

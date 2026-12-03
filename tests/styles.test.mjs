@@ -192,3 +192,8 @@ test('Learn to ride on the launch page is always the Original look, and saves no
   assert.ok(script.includes("float('tap', true)") && /if \(learn\) \{\s*[^]*select\('default'\);\s*byAddress = true;/.test(script), 'the tutorial button picks Original and never saves it');
   assert.equal(pickStyle(new URLSearchParams('tutorial=1&style=pixar'), 'cartoon', 'watercolor'), 'default', 'a tutorial address is Original whatever was tapped or saved');
 });
+
+test('the launch page tells iPhone Safari to Add to Home Screen (landscape in the browser has bars)', () => {
+  assert.ok(html.includes('id="launchA2hs" hidden') && html.includes('Add to Home Screen'));
+  assert.ok(html.slice(html.lastIndexOf('<script>')).includes("navigator.standalone === false && window.self === window.top"), 'only iPhone Safari itself, not an installed app or an embedded page');
+});

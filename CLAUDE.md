@@ -5,7 +5,7 @@ three.js r187 + Vite, plain ES modules, no game engine and no physics library.
 `README.md` has the player-facing overview; this file is for whoever changes the code.
 
 **Keep this file and `README.md` current.** A change that adds a module, tool, asset pipeline, control, convention or gotcha updates both in the same change.
-The owner asked for this explicitly. **A new module (or test, tool, skill) goes into the Layout
+**A new module (or test, tool, skill) goes into the Layout
 tree in the same change**: `tests/docs.test.mjs` fails when a `src/` module is missing from it or a
 file it names is gone. Re-measure trail-feature counts: `node tools/where.mjs <kind>` and
 name the range (this file: z 0 to 31200, 43.4 km of trail).
@@ -51,13 +51,13 @@ Read this file, then ONLY the docs for the job (`docs/features/`):
 
 **Open to-do from the owner: `docs/next.md`** (read it first).
 
-Elsewhere in `docs/`: `rules.md`, `gotchas.md` (long rules), `measurements.md` (costs), `threejs.md` (read before shadows, instancing, materials; threejs.org is not reachable: read `node_modules/three`), `lessons.md` (history).
+Elsewhere in `docs/`: `rules.md`, `gotchas.md`, `measurements.md` (costs), `threejs.md` (read before shadows, instancing, materials; threejs.org is not reachable: read `node_modules/three`), `lessons.md`.
 
 ## Quick facts
 
 - Run: `npm run dev` (:5173; `tools/wt-setup.sh` in a worktree) · ship: `publish` skill · rules: `docs/rules.md`.
 - Where: `tools/where.mjs <kind>` (trail features), `src/world/land.js` (the world), `src/rider/physics.js` (the board; sign conventions in its header), `src/main.js` (loop, `window.__tf`).
-- Screenshots only with `?frames=3`, `tools/shot.cjs` / `shotset.cjs`; no GPU here: frame rate, sound, touch, gamepad are unverifiable (say so).
+- Screenshots only with `?frames=3`, `tools/shot.cjs` / `shotset.cjs`; no GPU: frame rate, sound, touch, gamepad are unverifiable (say so).
 
 ## Working with subagents
 
@@ -242,7 +242,7 @@ tests/
   fixtures/  section-*.json
   pileup-crew.mjs  player and two friends, pile-ups
   tutorial.test.mjs  Learn to ride
-  stepoff.test.mjs docs.test.mjs storybook.test.mjs toon.test.mjs paper.test.mjs  hud.test.mjs original-shader.test.mjs  the FPS readout, Original's shader hash; the rest are named in Features
+  stepoff.test.mjs docs.test.mjs storybook.test.mjs toon.test.mjs paper.test.mjs  hud.test.mjs original-shader.test.mjs  FPS readout, Original's shader hash; rest in Features
 tools/
   testsum.mjs  the tests, short
   where.mjs  a trail feature's count, positions
@@ -550,7 +550,7 @@ Details: `docs/features/editor.md`.
 ### Learn to ride (tutorial)
 (the owner: "Should we make a tutorial level to teach people about the Onewheel and the controls and pushback and how to bonk?  Could even have it be a bit funny about having a friend help you get on the board to get started?  Could take place in an empty area with just a few rocks to bonk?"; then "Use Michelle and Pixie.  For the Pushback we would just need them to go forward as fast as they can until the feel the vibration, pause the game and explain it to them, then have them continue until they bail?  Could teach them to look behind and taunt as well.") Six text-only steps on the first great lake's shore with three section rocks; Michelle and Pixie, Skyline, no health; a pause at the first buzz. Ride step row, `?tutorial=1`. `src/tutorial.js`; `tests/tutorial.test.mjs`.
 Must not break: the base world (a `setSection` overlay); no records; never forced.
-Also on the art style page ("Put the tutorial on the art style screen"; "It always takes place in default art style"): `#launchLearn`.
+Also on the art style page ("Put the tutorial on the art style screen"; "It always takes place in default art style"): `#launchLearn`. Add-to-Home-Screen hint on the launch page (`#launchA2hs`; "It is impossible to play in landscape in browser").
 Details: `docs/features/tutorial.md`.
 
 ## Publishing targets
@@ -566,5 +566,5 @@ Details: `docs/features/tutorial.md`.
 - **The service worker keeps the files on the phone** (`?nosw` turns it off). **Publishing the artifact must always send `sw-manifest.json`** (and `sw.js` when changed). `docs/gotchas.md`.
 - **Never put a time limit on a download** (`docs/gotchas.md`).
 - three r187: use `PCFShadowMap` (not `PCFSoftShadowMap`) and `THREE.Timer` (not `Clock`).
-- More (ez-tree, Node's `fetch`, asset hosts, `playwright`, terrain arrays, `prune()`; instanced meshes manage their own culled `count`): `docs/gotchas.md`, `tools/cullcheck.cjs`.
+- More (ez-tree, `fetch`, asset hosts, `playwright`, terrain arrays, `prune()`, instanced `count`): `docs/gotchas.md`, `tools/cullcheck.cjs`.
 - Title-screen picks bind by their data attribute only (`button[data-q]`, ...): `docs/gotchas.md`.
