@@ -19,6 +19,7 @@ The full text, moved verbatim from CLAUDE.md ("How the owner works", Decisions a
 
 ## TOP / BEST on the HUD
 
+  - **Superseded layout (owner, 2026-12-03: "The speed should be in the top center of the screen.  And then move the timer to where the speed is now"):** the big speed number and unit are now top centre (`.speed`, size `--spd`), the segment timer is top left in the speed's old slot and battery, distance, health and TOP / BEST sit under it (`.tl`: `#seg` then `.meta`). `#warn` and `#air` start below the speed (`calc(var(--spd) * 0.9 + 26px / 70px)`; held upright `120px` / `164px`, under the left stack). The text below says "top left" for the speed: read it as the stats.
   - **Speed, battery and distance are in the top left corner.** On a phone the left thumb
     covers the bottom left. The frame-rate readout moved to the top right to make room.
     Under them, `#top`: "TOP 26.0 mph · BEST 27.4" (the owner: "we should record your

@@ -110,7 +110,7 @@ them; a returning player opens on the last one, so riding is one tap; `?step=1..
 **Segment times**: every stretch of trail is timed as you ride it start to finish: each place on the
 trail ("Mountain 2", "Great lake 1", 520 m of map each) and the long steeps, grand hills, ruts, flow sections,
 boulder gardens, trail splits, long bridges and the Sidewinder (top to bottom). The one you are in and
-its time so far show at the top centre (the time big, its name and your best under it, where the old lean bar was); at its end a toast
+its time so far show at the top left, where the speed used to be (the time big, its name and your best under it); at its end a toast
 gives the time and your best (a place only speaks up for a new best). Falls cost time; a restart
 inside a stretch, riding back over its start or the ambulance means no time. Bests and last times are
 kept on the device (`tf-segment-bests`); the **Times** screen lists them.
@@ -147,7 +147,7 @@ back. Run out and the ambulance carts you off (lights and siren; the ride is ove
 
 **Speed edge blur**: past 16 mph the edges of the picture blur outward a little (light at 20 mph, full by 30); the middle stays sharp. `?speedblur=0` turns it off. It is the first thing the game gives up when frames are slow.
 
-**The HUD**, top left: speed, battery and distance, and under them your top speed this ride and
+**The HUD**: the speed is top centre; top left are the segment timer, then battery and distance, and under them your top speed this ride and
 your best ever on this device (TOP / BEST); a new best gets a note on screen. The battery is tuned to
 about 20 miles of range cruising at 18 mph (faster is less). What people say shows
 as a subtitle near the top.
