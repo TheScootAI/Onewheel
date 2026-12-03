@@ -56,3 +56,9 @@ record has `s0, k, side, half, top` (metres climbed), `level` (crest height), `x
   under key `'m' + k`. `trailMountains(s0, s1)` lists them. `main.js` shows a toast at the
   lookout, once per mountain ("Summit · 124 ft up", metres when the HUD is in km/h).
 - **Check every change against many mountains, not the first: the wander differs under each.** Lessons from building it (history): `docs/lessons.md`, "Mountains".
+
+## Origin (moved from CLAUDE.md)
+
+- **A mountain to climb** ("How about adding in going up a mountain, a spot to enjoy the
+  view and then coming back down. Maybe a switchback or two along the way?"): second place in
+  the rotation (about 800 m in), two switchbacks each side, a lookout with a bench at the crest.
