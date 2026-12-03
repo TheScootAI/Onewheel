@@ -11,8 +11,8 @@ starts friendly, and no timer, positions or score are added.
 
 - Gamepad **LB / L1** (standard index 4; L on a Nintendo pad) while riding: `padnav.js` ACTIONS.riding `lb: 'taunt'`. It is
   the press edge input.js already sends for every button (`pad:lb`, once per push; holding it does nothing more). The
-  menus keep LB / RB for their steps; RB riding is the held look-behind (jump is A / R2). **G** on the keyboard (`input.js`). No touch
-  button (the phone screen has no room).
+  menus keep LB / RB for their steps; RB riding is the held look-behind (jump is A / R2). **G** on the keyboard (`input.js`). On a touch screen
+  the **Taunt** button up-left of Jump (2026-12-03; hidden riding Solo, lit while racing; `controls.md` "Touch buttons").
 - `main.js doTaunt()`: only while riding, never while the ambulance has the ride, and **Solo does nothing at all** (no
   toast, no sound, no rumble: `Taunt.press` in `buddy.js` returns null with no friend along). A second press within
   `TAUNT_DEBOUNCE` 0.5 s is ignored (a bouncing bumper, a double tap).

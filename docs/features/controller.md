@@ -54,7 +54,7 @@ camera. r1 on the controller." then "R2 should be jump. R1 should be lookback. I
 controller"; then "for the reverse camera just have it swtich to reverse, not spin around, that was
 jarring"): hold RB / R1 (button 5; B on the keyboard) and the chase camera switches to the front of the
 board looking back, a hard cut both ways; jump is A / Cross (button 0) and RT / R2 (button 7). Riding only: in the
-menus RB is still the next step. No touch button. Details: `controls.md` "Look behind". The right stick moving the Workshop's view is the Workshop's own little camera, never the
+menus RB is still the next step. On touch: the held Look button above Jump. Details: `controls.md` "Look behind". The right stick moving the Workshop's view is the Workshop's own little camera, never the
 ride's (`input.orbitX/Y` are untouched).
 
 Keyboard: arrow keys move the same ring in the title / pause steps and on Ride over (with OS key
@@ -211,7 +211,7 @@ ride more aggressively and it will feel more like a race. Press it again to verb
 `padnav.js` ACTIONS.riding `lb: 'taunt'` (the press edge `pad:lb` input.js already sends, one per push; holding it does
 nothing more), G on the keyboard. The menus keep LB / RB for their steps; RB riding is still only the held jump. Main.js
 debounces (`Taunt`, 0.5 s) and ignores it Solo or while the ambulance has the ride. One short double-tap rumble
-(`rumble.js` EFFECTS.taunt, 70 + 50 + 60 ms). No touch button (the phone screen is full). Riding has no hint bar, so the
+(`rumble.js` EFFECTS.taunt, 70 + 50 + 60 ms). On touch: the Taunt button up-left of Jump (hidden Solo; `controls.md` "Touch buttons"). Riding has no hint bar, so the
 button is listed in this table and in the desktop key hint (`G taunt`). Everything else: `taunt.md`. Unverified on a
 real pad (LB on Xbox, L1 on PlayStation, L on Nintendo are all standard index 4).
 
@@ -228,7 +228,7 @@ would allow us to try to perform a quick stop. and then when I press forward he 
 to a stop (the `scrape` rumble channel comes with it, from `sim.tailScrape`), stopped it
 steps off at once, off it steps back on. X was free (it did nothing riding since Redwood lost its speed picker, and
 `tests/padnav.test.mjs` pinned that; it now pins `x: 'stepoff'` and the D-pad still nothing). In the menus X still does
-nothing. No rumble of its own. No touch button: standing still the rider steps off by itself. Everything else:
+nothing. No rumble of its own. On touch: the Stop button down-left of Jump (and standing still the rider steps off by itself). Everything else:
 `step-off.md`. Unverified on a real pad (none here).
 
 ## Rules that must not break (moved from CLAUDE.md)

@@ -90,6 +90,18 @@
       #jumpBtn { position: fixed; right: max(18px, env(safe-area-inset-right)); top: 58%; width: 84px; height: 84px; margin-top: -42px; border-radius: 50%; border: 1.5px solid rgba(255, 255, 255, 0.4); background: rgba(255, 255, 255, 0.1); color: var(--ink); font: inherit; font-size: 13px; font-weight: 650; letter-spacing: 0.12em; text-transform: uppercase; display: none; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
       #jumpBtn.down { background: var(--accent); color: #1a1408; border-color: transparent; }
       @media (pointer: coarse) { body.riding #jumpBtn { display: block; } }
+      /* touch only: the smaller buttons round Jump (the owner: "For the on screen controls, there is a jump button, which should be the biggest.  But how do i look back, stop, taunt, etc?").
+         Placed from Jump's centre (right edge + 42 px, 58% down): Look above it, Taunt up-left, Stop down-left; 52 px each (Jump stays 84),
+         clear of the pause button and of each other at 844 x 390, 874 x 292 and 390 x 664. Look is held (as B / R1), Stop and Taunt one press each (X, G). */
+      .tbtn { --dx: 0px; --dy: 0px; position: fixed; right: calc(max(18px, env(safe-area-inset-right)) + 16px + var(--dx)); top: calc(58% - 26px + var(--dy)); width: 52px; height: 52px; padding: 0; border-radius: 50%; border: 1.5px solid rgba(255, 255, 255, 0.4); background: rgba(255, 255, 255, 0.1); color: var(--ink); font: inherit; font-size: 9px; font-weight: 650; letter-spacing: 0.08em; text-transform: uppercase; line-height: 1; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 3px; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+      .tbtn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+      .tbtn span { pointer-events: none; }
+      .tbtn.down, .tbtn:active { background: var(--accent); color: #1a1408; border-color: transparent; }
+      #lookBtn { --dy: -78px; }
+      #tauntBtn { --dx: 80px; --dy: -44px; }
+      #tauntBtn.on { border-color: var(--accent); color: var(--accent); }
+      #stopBtn { --dx: 80px; --dy: 38px; }
+      @media (pointer: coarse) { body.riding .tbtn { display: flex; } body.riding.solo #tauntBtn { display: none; } }
       /* touch only: pause / back to the menu (a keyboard has P or Esc, a gamepad Start). Top right, a corner nothing else uses; the frame-rate readout moves left of it. */
       #pauseBtn { position: fixed; right: max(12px, env(safe-area-inset-right)); top: max(10px, env(safe-area-inset-top)); width: 48px; height: 48px; border-radius: 50%; border: 1.5px solid rgba(255, 255, 255, 0.4); background: rgba(255, 255, 255, 0.1); color: var(--ink); font: inherit; font-size: 20px; line-height: 1; display: none; touch-action: manipulation; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
       @media (pointer: coarse) { body.riding #pauseBtn { display: block; } body.riding #fps { right: calc(max(12px, env(safe-area-inset-right)) + 58px); } }
@@ -405,7 +417,7 @@
       html[data-style='storybook'] button.go.alt { color: var(--ink); background: rgba(253, 246, 227, 0.1); box-shadow: inset 0 0 0 2px rgba(253, 246, 227, 0.6), 0 3px 0 rgba(58, 46, 84, 0.4); }
       html[data-style='storybook'] .chips button, html[data-style='storybook'] .seg button, html[data-style='storybook'] .summary button { border-color: rgba(253, 246, 227, 0.5); border-radius: 18px 12px 16px 10px / 12px 16px 10px 18px; }
       html[data-style='storybook'] .chips button.sel, html[data-style='storybook'] .seg button.sel { color: #3a2e54; }
-      html[data-style='storybook'] #speedPick button, html[data-style='storybook'] #jumpBtn, html[data-style='storybook'] #pauseBtn { border-color: rgba(253, 246, 227, 0.7); background: rgba(70, 56, 96, 0.34); }
+      html[data-style='storybook'] #speedPick button, html[data-style='storybook'] #jumpBtn, html[data-style='storybook'] .tbtn, html[data-style='storybook'] #pauseBtn { border-color: rgba(253, 246, 227, 0.7); background: rgba(70, 56, 96, 0.34); }
       html[data-style='storybook'] #speedPick button { border-radius: 18px 12px 16px 10px / 12px 16px 10px 18px; }
     </style>
     <style id="style-pixar">
@@ -424,7 +436,7 @@
       html[data-style='pixar'] .chips button.sel, html[data-style='pixar'] .seg button.sel { background: linear-gradient(#ffd95a, #ffab2e); border-color: #fff; color: #5a2a00; box-shadow: 0 4px 0 #c9651a; }
       html[data-style='pixar'] .steps button.sel { border-color: var(--accent); }
       html[data-style='pixar'] #menu h1 { text-shadow: 0 3px 0 #c9651a, 0 8px 22px rgba(40, 20, 0, 0.45); color: #ffe27a; }
-      html[data-style='pixar'] #jumpBtn, html[data-style='pixar'] #pauseBtn { border-color: rgba(255, 255, 255, 0.8); box-shadow: 0 4px 0 rgba(20, 34, 60, 0.5); }
+      html[data-style='pixar'] #jumpBtn, html[data-style='pixar'] .tbtn, html[data-style='pixar'] #pauseBtn { border-color: rgba(255, 255, 255, 0.8); box-shadow: 0 4px 0 rgba(20, 34, 60, 0.5); }
     </style>
     <style id="style-lowpoly">
       /* the Low-poly papercraft style's menu and HUD skin (html[data-style]; docs/features/style-lowpoly.md): cut-paper
@@ -471,6 +483,10 @@
       </div>
     </div>
     <button id="jumpBtn" aria-label="Jump">Jump</button>
+    <!-- the smaller touch buttons round Jump (input.js): Look held, Stop and Taunt one press each -->
+    <button id="lookBtn" class="tbtn" aria-label="Hold to look behind"><svg viewBox="0 0 24 24"><path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="2.6"/></svg><span>Look</span></button>
+    <button id="tauntBtn" class="tbtn" aria-label="Taunt your friends"><svg viewBox="0 0 24 24"><path d="M4 5h16v10H10l-5 4v-4H4z"/><path d="M9 10h.01M12 10h.01M15 10h.01"/></svg><span>Taunt</span></button>
+    <button id="stopBtn" class="tbtn" aria-label="Quick stop, step off"><svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></svg><span>Stop</span></button>
     <button id="pauseBtn" aria-label="Pause and menu">&#10074;&#10074;</button>
     <div id="sticks"><div id="stickL"><i></i></div><div id="stickR"><i></i></div></div>
 
@@ -527,6 +543,7 @@
             <span>left thumb</span><span>up to go, down to brake or stick a landing (stand still: the rider steps off)</span>
             <span>right thumb</span><span>left / right to steer</span>
             <span>jump button</span><span>hold to load, let go as you hit a rock to bonk</span>
+            <span>look · stop · taunt</span><span>the small buttons round Jump: hold Look to look behind · Stop: quick stop, step off · Taunt your friends</span>
             <span>gamepad</span><span>same two sticks · A or RT jumps · hold RB to look behind · LB taunts · X quick stop · Y resets · Start pauses</span>
           </div>
         </section>

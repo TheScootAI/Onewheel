@@ -255,3 +255,9 @@ test('the Controls screen lists every control, the device in use first, in the p
   // the speed picker is not a control any more (Redwood rides like Skyline): never listed here
   assert.ok(!/D-pad|mph \/|10, 15|STOP/.test(ps + xb + keys + text('xbox', 'touch')));
 });
+
+test('the Controls screen lists the touch Look, Stop and Taunt buttons (the owner: "how do i look back, stop, taunt, etc?")', () => {
+  const t = controlsHelp('xbox', 'touch').find((g) => g.id === 'touch').rows.map((r) => r.join(' = ')).join('\n');
+  for (const want of ['hold Look = look behind', 'Stop = quick stop', 'Taunt = taunt your friends']) assert.ok(t.includes(want), want);
+  assert.ok(!/a controller or the keyboard/.test(t), 'no longer "a controller or the keyboard"');
+});
