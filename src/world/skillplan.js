@@ -66,6 +66,7 @@ const LANE = [7, 8]; // m before and after a feature kept clear of plants: the w
 const LANE_HALF = 1.5; // ...this far either side of its centre line (plus its own half width)
 
 export const SEESAW_T = 0.15; // the plank's slope when an end is down (8.5 degrees)
+export const SEESAW_L = 6.6; // m long (6 until the owner: "See saws need to be a couple feet longer": +0.6 m, 2 ft)
 export const SEESAW_TURN = 0.9; // m either side of the pivot within which it turns over
 
 // --- Shapes -----------------------------------------------------------------------------
@@ -86,8 +87,8 @@ const turn = (t) => (t <= -SEESAW_TURN ? -1 : t >= SEESAW_TURN ? 1 : Math.sin((t
 // defined from EXT before the start to EXT beyond the end, where it is under the baseline).
 const SPECS = {
   seesaw: {
-    L: 6, plank: 0.36, hw: 0.44, top: 0.45, wander: 0.28,
-    h: (u) => 0.45 - SEESAW_T * (u - 3) * turn(u - 3),
+    L: SEESAW_L, plank: 0.36, hw: 0.44, top: 0.45, wander: 0.28,
+    h: (u) => 0.45 - SEESAW_T * (u - SEESAW_L / 2) * turn(u - SEESAW_L / 2),
   },
   skinny: {
     L: 10, plank: 0.3, hw: 0.38, top: 0.5, wander: 0.22,

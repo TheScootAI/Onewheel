@@ -18,7 +18,7 @@ they stood 3.7 m off the centre line, an optional side line, and were easy to mi
 
   | Kind | What | Long | Wheel's width | High |
   | --- | --- | --- | --- | --- |
-  | `seesaw` | a plank on a pivot: up the low end, it tips as the wheel crosses the middle | 6 m | 0.88 m | pivot 0.45 m |
+  | `seesaw` | a plank on a pivot: up the low end, it tips as the wheel crosses the middle | 6.6 m (`SEESAW_L`; 6 until "See saws need to be a couple feet longer") | 0.88 m | pivot 0.45 m |
   | `skinny` | a balance beam on trestles, a ramp at each end | 10 m | 0.76 m (the beam is 0.6) | 0.5 m |
   | `drop` | a ladder ramp up to a level deck that just ends | 8.4 m | 1.16 m | 0.7 m of air off the end |
   | `log` | a log ride: a hewn log on cradles, a smaller log leaning on each end | 9.5 m | 0.64 m (the hewn strip is 0.5) | 0.52 m |
