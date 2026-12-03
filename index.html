@@ -281,6 +281,7 @@
         .turn, .turn .ph, .snd .w { animation: none; }
         .turn .ph { transform: rotate(-90deg); }
       }
+
     </style>
     <style id="controller">
       /* A controller (or the arrow keys) in the menus (padui.js, docs/features/controller.md): the focus ring shows
@@ -358,6 +359,78 @@
       html[data-style='watercolor'] #fade { background: #15142a; }
       html[data-style='watercolor'] .speed, html[data-style='watercolor'] #hint { text-shadow: 0 0 4px rgba(30, 26, 60, 0.75), 0 2px 14px rgba(30, 26, 60, 0.6); }
       html[data-style='watercolor'] .meta { text-shadow: 0 0 3px rgba(30, 26, 60, 0.85), 0 1px 8px rgba(30, 26, 60, 0.6); }
+    </style>
+    <style id="style-cartoon">
+      /* the Cartoon style's menu and HUD colours (html[data-style]; docs/features/style-cartoon.md): colours only,
+         never a size. A sunny yellow on the style's teal-blue shade; the HUD's shadow is a deep blue, because the
+         cartoon's horizon is a clean light blue where Original's is darker. */
+      html[data-style='cartoon'] { --accent: #ffd84a; --glass: rgba(10, 42, 70, 0.5); }
+      html[data-style='cartoon'] .overlay { background: radial-gradient(ellipse at 50% 60%, rgba(16, 70, 110, 0.3), rgba(6, 28, 52, 0.78)); }
+      html[data-style='cartoon'] #launch { background: radial-gradient(ellipse at 50% 55%, rgba(20, 84, 128, 0.55), rgba(6, 24, 44, 0.9)); }
+      html[data-style='cartoon'] #loading { background: #0b2740; }
+      html[data-style='cartoon'] #fade { background: #08203a; }
+      html[data-style='cartoon'] .speed, html[data-style='cartoon'] #hint { text-shadow: 0 0 4px rgba(6, 30, 60, 0.75), 0 2px 14px rgba(6, 30, 60, 0.6); }
+      html[data-style='cartoon'] .meta { text-shadow: 0 0 3px rgba(6, 30, 60, 0.85), 0 1px 8px rgba(6, 30, 60, 0.6); }
+    </style>
+    <style id="style-storybook">
+      /* the Storybook style's menu and HUD colours (html[data-style]; docs/features/style-storybook.md): colours,
+         shadows and corner shapes only, never a size, font or spacing, so every screen fits as in Original. Cream
+         ink with a plum outline (the painted sky is pale), plum washes for the overlays, paper for the loading
+         screen, and corners that are not quite round, as if drawn. */
+      html[data-style='storybook'] { --ink: #fdf6e3; --dim: rgba(253, 246, 227, 0.82); --accent: #ffc45c; --glass: rgba(70, 56, 96, 0.55); }
+      html[data-style='storybook'] body { background: #efe6cf; }
+      html[data-style='storybook'] .speed, html[data-style='storybook'] .meta, html[data-style='storybook'] #hint { text-shadow: 0 1px 0 rgba(58, 46, 84, 0.95), 0 0 5px rgba(58, 46, 84, 0.8), 0 2px 12px rgba(58, 46, 84, 0.5); }
+      html[data-style='storybook'] .overlay { background: radial-gradient(ellipse at 50% 60%, rgba(86, 66, 110, 0.3), rgba(52, 40, 76, 0.8)); }
+      html[data-style='storybook'] #loading { --ink: #3a2e54; --dim: rgba(58, 46, 84, 0.72); background: #efe6cf; color: var(--ink); }
+      html[data-style='storybook'] #loading h1 { text-shadow: 0 3px 0 rgba(58, 46, 84, 0.12); }
+      html[data-style='storybook'] #loading h1 em { color: #d6503c; }
+      html[data-style='storybook'] #loading .bar { background: rgba(58, 46, 84, 0.16); }
+      html[data-style='storybook'] #launch { background: radial-gradient(ellipse at 50% 55%, rgba(86, 66, 110, 0.5), rgba(46, 36, 68, 0.9)); }
+      html[data-style='storybook'] #fade { background: #efe6cf; }
+      html[data-style='storybook'] h1 { text-shadow: 0 3px 0 rgba(58, 46, 84, 0.55), 0 6px 30px rgba(40, 30, 60, 0.5); }
+      html[data-style='storybook'] button.go { color: #3a2e54; border-radius: 255px 18px 225px 18px / 18px 225px 18px 255px; box-shadow: 0 3px 0 rgba(58, 46, 84, 0.55), 0 8px 24px rgba(40, 30, 60, 0.35); }
+      html[data-style='storybook'] button.go.alt { color: var(--ink); background: rgba(253, 246, 227, 0.1); box-shadow: inset 0 0 0 2px rgba(253, 246, 227, 0.6), 0 3px 0 rgba(58, 46, 84, 0.4); }
+      html[data-style='storybook'] .chips button, html[data-style='storybook'] .seg button, html[data-style='storybook'] .summary button { border-color: rgba(253, 246, 227, 0.5); border-radius: 18px 12px 16px 10px / 12px 16px 10px 18px; }
+      html[data-style='storybook'] .chips button.sel, html[data-style='storybook'] .seg button.sel { color: #3a2e54; }
+      html[data-style='storybook'] #speedPick button, html[data-style='storybook'] #jumpBtn, html[data-style='storybook'] #pauseBtn { border-color: rgba(253, 246, 227, 0.7); background: rgba(70, 56, 96, 0.34); }
+      html[data-style='storybook'] #speedPick button { border-radius: 18px 12px 16px 10px / 12px 16px 10px 18px; }
+    </style>
+    <style id="style-pixar">
+      /* the Pixar style's menu and HUD skin (html[data-style]; docs/features/style-pixar.md): warmer colours, rounder
+         corners and toy-like drop shadows. Colours, radii and shadows only: never a size, a border width or a font
+         (the title screen must still fit 844 x 390, 390 x 664 and 874 x 292 exactly as in Original). */
+      html[data-style='pixar'] { --ink: #fff8e6; --dim: rgba(255, 248, 230, 0.78); --accent: #ffc531; --glass: rgba(34, 58, 98, 0.62); }
+      html[data-style='pixar'] .overlay { background: radial-gradient(ellipse at 50% 60%, rgba(40, 80, 140, 0.3), rgba(14, 26, 52, 0.78)); }
+      html[data-style='pixar'] #launch { background: radial-gradient(ellipse at 50% 55%, rgba(46, 92, 156, 0.55), rgba(12, 22, 44, 0.9)); }
+      html[data-style='pixar'] #loading { background: #12203a; }
+      html[data-style='pixar'] #fade { background: #0e1a30; }
+      html[data-style='pixar'] button.go { color: #5a2a00; background: linear-gradient(#ffd95a, #ffab2e); box-shadow: 0 5px 0 #c9651a, 0 10px 24px rgba(40, 20, 0, 0.35); }
+      html[data-style='pixar'] button.go.alt { color: var(--ink); background: rgba(34, 58, 98, 0.7); box-shadow: inset 0 0 0 2.5px rgba(255, 255, 255, 0.7), 0 5px 0 rgba(20, 34, 60, 0.7); }
+      html[data-style='pixar'] .chips button, html[data-style='pixar'] .seg button, html[data-style='pixar'] .summary button, html[data-style='pixar'] .steps button, html[data-style='pixar'] button.arrow { border-color: rgba(255, 255, 255, 0.75); box-shadow: 0 4px 0 rgba(20, 34, 60, 0.55); }
+      html[data-style='pixar'] .chips button, html[data-style='pixar'] .seg button, html[data-style='pixar'] .summary button { border-radius: 18px; }
+      html[data-style='pixar'] .chips button.sel, html[data-style='pixar'] .seg button.sel { background: linear-gradient(#ffd95a, #ffab2e); border-color: #fff; color: #5a2a00; box-shadow: 0 4px 0 #c9651a; }
+      html[data-style='pixar'] .steps button.sel { border-color: var(--accent); }
+      html[data-style='pixar'] #menu h1 { text-shadow: 0 3px 0 #c9651a, 0 8px 22px rgba(40, 20, 0, 0.45); color: #ffe27a; }
+      html[data-style='pixar'] #jumpBtn, html[data-style='pixar'] #pauseBtn { border-color: rgba(255, 255, 255, 0.8); box-shadow: 0 4px 0 rgba(20, 34, 60, 0.5); }
+    </style>
+    <style id="style-lowpoly">
+      /* the Low-poly papercraft style's menu and HUD skin (html[data-style]; docs/features/style-lowpoly.md): cut-paper
+         buttons. Colours, corners (clip-path, border-radius) and shadows only: never a size, font or spacing, so every
+         screen fits as in Original. */
+      html[data-style='lowpoly'] { --accent: #f0703c; }
+      html[data-style='lowpoly'] .chips button, html[data-style='lowpoly'] .seg button, html[data-style='lowpoly'] .summary button, html[data-style='lowpoly'] .steps button, html[data-style='lowpoly'] #speedPick button {
+        border-radius: 0; -webkit-backdrop-filter: none; backdrop-filter: none; border-color: transparent;
+        background: #f6ead2; color: #2b2540; text-shadow: none;
+        clip-path: polygon(9px 0, 100% 0, 100% calc(100% - 9px), calc(100% - 9px) 100%, 0 100%, 0 9px);
+      }
+      html[data-style='lowpoly'] .steps button { color: #6a6078; background: #e9dcc2; }
+      html[data-style='lowpoly'] .steps button.on, html[data-style='lowpoly'] .steps button.sel, html[data-style='lowpoly'] .steps button[aria-current] { background: #2b2540; color: #f6ead2; }
+      html[data-style='lowpoly'] .chips button.sel, html[data-style='lowpoly'] .seg button.sel { background: #f0703c; border-color: transparent; color: #fff8ea; }
+      html[data-style='lowpoly'] .summary button small, html[data-style='lowpoly'] .summary button span { color: inherit; }
+      html[data-style='lowpoly'] #speedPick button.sel, html[data-style='lowpoly'] #speedPick button.on { background: #f0703c; color: #fff8ea; }
+      html[data-style='lowpoly'] #menu .go { border-radius: 0; -webkit-backdrop-filter: none; backdrop-filter: none; border-color: transparent; background: #f0703c; color: #fff8ea; clip-path: polygon(9px 0, 100% 0, 100% calc(100% - 9px), calc(100% - 9px) 100%, 0 100%, 0 9px); }
+      html[data-style='lowpoly'] #menu .go.alt { background: #2b2540; color: #f6ead2; }
+      html[data-style='lowpoly'] #hud, html[data-style='lowpoly'] #top { text-shadow: 0 2px 0 rgba(43, 37, 64, 0.55), 0 0 6px rgba(43, 37, 64, 0.35); }
     </style>
   </head>
   <body>
@@ -513,10 +586,10 @@
         <div id="stylePick" role="radiogroup" aria-labelledby="styleLabel">
           <button data-style="default" role="radio" aria-checked="true" class="sel"><img src="assets/styles/default.webp" alt="" width="320" height="180" loading="eager" decoding="async" /><b>Original</b></button>
           <button data-style="watercolor" role="radio" aria-checked="false"><img src="assets/styles/watercolor.webp" alt="" width="320" height="180" loading="eager" decoding="async" /><b>Watercolour</b></button>
-          <button data-style="storybook" role="radio" aria-checked="false" disabled><img src="assets/styles/storybook.webp" alt="" width="320" height="180" loading="eager" decoding="async" /><b>Storybook</b><small>soon</small></button>
-          <button data-style="lowpoly" role="radio" aria-checked="false" disabled><img src="assets/styles/lowpoly.webp" alt="" width="320" height="180" loading="eager" decoding="async" /><b>Low-poly</b><small>soon</small></button>
-          <button data-style="pixar" role="radio" aria-checked="false" disabled><img src="assets/styles/pixar.webp" alt="" width="320" height="180" loading="eager" decoding="async" /><b>Pixar</b><small>soon</small></button>
-          <button data-style="cartoon" role="radio" aria-checked="false" disabled><img src="assets/styles/cartoon.webp" alt="" width="320" height="180" loading="eager" decoding="async" /><b>Cartoon</b><small>soon</small></button>
+          <button data-style="storybook" role="radio" aria-checked="false"><img src="assets/styles/storybook.webp" alt="" width="320" height="180" loading="eager" decoding="async" /><b>Storybook</b></button>
+          <button data-style="lowpoly" role="radio" aria-checked="false"><img src="assets/styles/lowpoly.webp" alt="" width="320" height="180" loading="eager" decoding="async" /><b>Low-poly</b></button>
+          <button data-style="pixar" role="radio" aria-checked="false"><img src="assets/styles/pixar.webp" alt="" width="320" height="180" loading="eager" decoding="async" /><b>Pixar</b></button>
+          <button data-style="cartoon" role="radio" aria-checked="false"><img src="assets/styles/cartoon.webp" alt="" width="320" height="180" loading="eager" decoding="async" /><b>Cartoon</b></button>
         </div>
       </div>
       <button class="go" id="launchBtn">Let's Float!</button>

@@ -12,6 +12,8 @@
 // stands on keeps the heights in dims.js (unchanged): the pad top over each foot (z = +-PAD_Z) is 2 mm
 // lower than in the old model, so the soles rest on the grip instead of inside it.
 
+import { PAPER_STYLE } from '../timeofday.js';
+import { papercraft } from '../world/lowpoly.js';
 import * as THREE from 'three';
 
 import { WHEEL_R, PAD_TOP, PAD_Z } from './dims.js';
@@ -19,7 +21,9 @@ import { mergeStatic } from './merge.js';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GUARD_COLORS, GUARD_FALLBACK } from '../boardstyle.js';
 import { TIME } from '../timeofday.js';
+import { storybookBoard } from '../storybook/figure.js';
 import { makeRng } from '../util.js';
+import { KIT } from '../styles.js';
 
 export { GUARD_COLORS };
 
@@ -706,6 +710,7 @@ export function setBoardColors(board, rail, bumper) {
  *   bench board only: the same outline, heights, materials and colour hooks, about seven times the triangles)
  */
 export function makeBoard(opts = {}) {
+  if (KIT === 'storybook') return storybookBoard(opts); // (the storybook style: its own board, the same hooks; src/storybook/figure.js)
   const ledK = opts.led ?? TIME.led;
   const hero = opts.detail === 'hero';
   const board = new THREE.Group();
@@ -841,11 +846,29 @@ export function makeBoard(opts = {}) {
   }
   if (hero) heroFrameDetails(tilt, { steel, plastic, guardMat });
 
+  if (KIT === 'pixar') {
+    // The Pixar style (docs/features/style-pixar.md): a toy of a board. Matte, clean colours with no grit or
+    // grain, a bright hub, and a fatter tyre and deck (wider only: the wheel's radius and the pads' height are
+    // the physics'). The rail and bumper colours stay the rider's and the Workshop's.
+    for (const m of [rubber, grip, bumperMat, plastic, hubMat, guardMat]) {
+      m.map = m.bumpMap = m.normalMap = null;
+      m.metalness = 0;
+      m.roughness = 0.85;
+    }
+    if (!hero) rubber.color.setHex(0x2b2d3a);
+    grip.color.setHex(0x3a3d4c);
+    plastic.color.setHex(0x2c2f3c);
+    hubMat.color.setHex(0xf2a60c);
+    tilt.scale.x = 1.22;
+  }
   // one mesh per material for the spinning wheel and for the rest of the deck
   mergeStatic(wheel, [], { colors: hero });
   mergeStatic(tilt, [wheel]);
   if (hero) for (const m of tilt.children) if (m.material === lensMat) m.castShadow = false;
   board.userData = { tilt, wheel, guardMat, bumperMat };
+  // the low-poly style: the board folded from fewer, flat facets (the colour hooks are materials: they still work)
+  // (only its chunky parts, the tyre and hub: a rail folded on a grid swallows the 2.5 mm guard plate that lies on it)
+  if (PAPER_STYLE) papercraft(board, { cell: hero ? 0.014 : 0.022, tone: false, thinCells: 8 }); // (the bench board: finer folds)
   return board;
 }
 

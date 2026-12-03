@@ -14,9 +14,15 @@ import { burnAt, burnZone, hopeFlowers } from './burnplan.js';
 import { rockDistance, trailBoulders, trailSplits, trailFords, boulderTall, boulderTop } from './slowplan.js';
 import { trailBermJumps, jumpPoint, BOULDER_AT, BOULDER_L, BOULDER_W, BOULDER_UP, BOULDER_SINK } from './bermjumps.js';
 import { clamp, hash2i, makeRng, smoothstep, CellCache, deepestOverlap, deepestOverlapAbove } from '../util.js';
-import { shared, shadowPlan } from './env.js';
-import { STYLE } from '../timeofday.js';
+import { shared, shadowPlan, glcs } from './env.js';
+import { STYLE, ART } from '../timeofday.js';
+import { tuftGeometry, flowerGeometry, plantMaterial, solidMaterial } from '../storybook/props.js';
+import { grassGeometry, flowerGeometry as toonFlowerGeometry } from '../toon/props.js';
 import { patchLeafLighting, PUSH_GLSL } from './trees.js';
+import { KIT } from '../styles.js';
+import { PAPER_STYLE } from '../timeofday.js';
+import { hex } from './paper.js';
+import { bladeTuft, flowerClump } from './lowpoly.js';
 
 const CELL = 12;
 const GEN_MS = 1.5; // time a frame may spend generating new cells beyond the first (see update)
@@ -132,7 +138,7 @@ const ROOT_B = 0.95;
 const ROOT_A = 0.41;
 const ROOT_TOP = 0.08;
 const ROOT_TILE = 0.7; // metres of bark per texture repeat
-function rootGeometry() {
+function rootGeometry(paper = false) {
   const pos = [];
   const nrm = [];
   const uv = [];
@@ -146,7 +152,9 @@ function rootGeometry() {
     [0.22, -0.07, 0.05, 0.065, -0.62, 1.14, 8, 16],
     [-0.23, 0.05, 0.04, 0.055, -1.12, 0.42, 7, 14],
   ];
-  for (const [z0, drift, top, r0, xa, xb, seg, rings] of ROOTS) {
+  for (const [z0, drift, top, r0, xa, xb, seg0, rings0] of ROOTS) {
+    const seg = paper ? 4 : seg0; // (the low-poly style: four-sided, a few bends)
+    const rings = paper ? Math.ceil(rings0 / 3) : rings0;
     const ph = rng() * 6.283;
     const base = pos.length / 3;
     for (let i = 0; i <= rings; i++) {
@@ -213,7 +221,7 @@ function rootMaterial(bark, range) {
 // The CPU drops the plants a cell cannot show yet (GroundCover.update), so the long range
 // costs little.
 const RANK_NEAR = 0.5;
-const SHRINK_PARS = /* glsl */ `
+export const SHRINK_PARS = /* glsl */ `
 uniform float uRange;
 #ifdef OW_RANKED
 attribute float aRank;
@@ -228,7 +236,7 @@ float owShrink(vec3 origin) {
 #endif
 }
 `;
-const WIND_PARS = /* glsl */ `
+export const WIND_PARS = /* glsl */ `
 uniform float uTime;
 uniform vec4 uWind;
 // ground-level wind: flutter plus slow gusts rolling through, scaled by how free the vertex is
@@ -247,6 +255,11 @@ const PACKED_NORMAL = THREE.ShaderChunk.normal_fragment_maps.replace(
   'vec3 mapN = texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0;\n\tmapN.z = sqrt( saturate( 1.0 - dot( mapN.xy, mapN.xy ) ) );',
 );
 if (PACKED_NORMAL === THREE.ShaderChunk.normal_fragment_maps) console.warn('packed normal patch did not apply (three.js chunk changed?)');
+
+// The cartoon look (timeofday.js ART.cover): a plant's colour, after its instance tint, is made more vivid
+// (saturation about its own grey) and pulled toward a clean green or left its own hue: [saturation, [r, g, b] gain].
+const vivid = (k) => (k ? `#include <color_fragment>\n  diffuseColor.rgb = max( mix( vec3( dot( diffuseColor.rgb, vec3( 0.2126, 0.7152, 0.0722 ) ) ), diffuseColor.rgb, ${k[0].toFixed(2)} ), 0.0 ) * ${glcs(k[1])};` : '#include <color_fragment>');
+const COVER = ART && ART.cover;
 
 /** Flat alpha-cut cards (far grass, wildflowers): tinted per instance, darker at the base. */
 function cardMaterial(map, { alphaTest, sway, range, tiles = null }) {
@@ -274,7 +287,8 @@ function cardMaterial(map, { alphaTest, sway, range, tiles = null }) {
       );
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>\nvarying float vOwH;`)
-      .replace('#include <map_fragment>', `#include <map_fragment>\n  diffuseColor.rgb *= mix(0.5, 1.0, smoothstep(0.0, 0.6, vOwH));`);
+      .replace('#include <map_fragment>', `#include <map_fragment>\n  diffuseColor.rgb *= mix(0.5, 1.0, smoothstep(0.0, 0.6, vOwH));`)
+      .replace('#include <color_fragment>', vivid(COVER && (tiles ? COVER.flower : COVER.grass)));
     patchLeafLighting(shader);
   };
   mat.defines = { OW_RANKED: '', OW_FOLIAGE_SHADOW: '', ...(STYLE ? { OW_NO_MOTTLE: '' } : {}) }; // (one shadow tap: env.js; no pigment mottle worked out on foliage)
@@ -305,11 +319,101 @@ function propMaterial({ col, nrm }, range, plant) {
 `,
       );
     shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_maps>', PACKED_NORMAL);
+    if (plant) shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', vivid(COVER && COVER.plant));
+    else if (COVER) {
+      // rocks, stumps and logs in the cartoon look: the scan read from a coarser mip (smooth, big shapes), a
+      // little more colour, and moss on whatever faces up
+      const R = COVER.rock;
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <map_fragment>',
+        /* glsl */ `
+  diffuseColor *= texture2D( map, vMapUv, ${R.bias.toFixed(1)} );
+  diffuseColor.rgb = mix( vec3( dot( diffuseColor.rgb, vec3( 0.333 ) ) ), diffuseColor.rgb, ${R.sat.toFixed(2)} ) * ${glcs(R.gain)};
+  { float owUp = dot( normalize( vNormal ), normalize( mat3( viewMatrix ) * vec3( 0.0, 1.0, 0.0 ) ) );
+    diffuseColor.rgb = mix( diffuseColor.rgb, ${glcs(R.moss)}, ${R.mossy.toFixed(2)} * smoothstep( 0.5, 0.9, owUp ) * smoothstep( 0.42, 0.62, owNoise( vWPos.xz * 1.3 ) ) ); }
+`,
+      );
+    }
     if (plant) patchLeafLighting(shader);
     else shader.fragmentShader = shader.fragmentShader.replace('#include <roughnessmap_fragment>', `float roughnessFactor = roughness * texture2D( normalMap, vNormalMapUv ).b;`);
   };
   if (plant) mat.defines = { OW_RANKED: '', OW_FOLIAGE_SHADOW: '', ...(STYLE ? { OW_NO_MOTTLE: '' } : {}) }; // (one shadow tap: env.js; no pigment mottle worked out on foliage, the largest share of the overdraw)
+  else if (COVER) mat.normalScale.setScalar(COVER.rock.normal);
   mat.customProgramCacheKey = () => (plant ? 'ow-prop-plant2' : 'ow-prop-solid');
+  return mat;
+}
+
+/**
+ * The Pixar style's plants and props (src/toon/props.js): painted vertex colours, no textures. `kind`:
+ * 'card' (the far grass tufts and the flowers, in a 1 m box: height is position.y), 'plant' (ferns and
+ * grass clumps in metres) or 'solid' (rocks, logs, stumps, mushrooms). Same shrink, wind and push as above.
+ */
+function toonCoverMaterial(kind, range, sway = 1, tinted = false) {
+  const solid = kind === 'solid';
+  const mat = new THREE.MeshLambertMaterial({ vertexColors: true, side: solid ? THREE.FrontSide : THREE.DoubleSide });
+  const up = kind === 'card' ? 'clamp(position.y, 0.0, 1.0)' : 'clamp(position.y * 3.0, 0.0, 1.0)';
+  mat.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, { uTime: shared.uTime, uWind: shared.uWind, uRange: range, uRider: shared.uRider, uWake: shared.uWake, uRiderDir: shared.uRiderDir });
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', `#include <common>\n${SHRINK_PARS}${solid ? '' : WIND_PARS + PUSH_GLSL}${tinted ? '\nattribute float aTint;' : ''}`)
+      .replace('#include <color_vertex>', tinted ? '#include <color_vertex>\n  vColor.rgb = mix(color.rgb, vColor.rgb * 1.15, aTint); // only the petals take the instance colour' : '#include <color_vertex>')
+      .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+  {
+    vec3 o = instanceMatrix[3].xyz;
+    transformed *= owShrink(o);
+    ${solid ? '' : `float owUp = ${up};\n    transformed.xz += owGroundWind(o, owUp * owUp * ${sway.toFixed(2)});\n    transformed += owPushLocal(transformed, owUp);`}
+  }
+`,
+      );
+    if (!solid) patchLeafLighting(shader);
+  };
+  if (!solid) mat.defines = { OW_RANKED: '', OW_FOLIAGE_SHADOW: '' };
+  mat.customProgramCacheKey = () => `ow-toon-cover-${kind}-${sway}${tinted ? '-t' : ''}`;
+  return mat;
+}
+
+/**
+ * The low-poly style's ground cover material (paper.js, lowpoly.js): flat paper, a colour per facet from the
+ * geometry, no photos and no cut-outs (a blade is a triangle, so nothing is shaded and thrown away).
+ * `plant`: sways, lies down under the board, is tinted per instance and ranked like the classic plants;
+ * `mode` 'blade' lights it as the ground it stands on (a tuft of single triangles lit per face would
+ * flicker), darker at the root; 'flower' also takes the instance tint only on its blossom.
+ */
+function paperCoverMaterial(range, { plant = false, mode = 'solid', sway = 0.5, card = false } = {}) {
+  const blade = mode === 'blade' || mode === 'flower';
+  const mat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: !blade, side: plant ? THREE.DoubleSide : THREE.FrontSide });
+  const stem = `vec3(${hex(PAPER_STYLE.paper.fern[1]).map((n) => n.toFixed(4)).join(', ')})`;
+  const eye = `vec3(${hex(PAPER_STYLE.paper.flower[1]).map((n) => n.toFixed(4)).join(', ')})`;
+  mat.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, { uTime: shared.uTime, uWind: shared.uWind, uRange: range, uRider: shared.uRider, uWake: shared.uWake, uRiderDir: shared.uRiderDir });
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', `#include <common>\n${SHRINK_PARS}${plant ? WIND_PARS + PUSH_GLSL : ''}varying vec2 vOwUv;`)
+      .replace('#include <beginnormal_vertex>', blade ? 'vec3 objectNormal = vec3(0.0, 1.0, 0.0);' : '#include <beginnormal_vertex>')
+      .replace(
+        '#include <begin_vertex>',
+        /* glsl */ `
+  #include <begin_vertex>
+  {
+    vec3 o = instanceMatrix[3].xyz;
+    transformed *= owShrink(o);
+    vOwUv = uv;
+    ${plant ? `float owUp = uv.y;\n    transformed.xz += owGroundWind(o, owUp * owUp * ${sway.toFixed(2)});\n    transformed += owPushLocal(transformed, owUp);` : ''}
+  }
+`,
+      );
+    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vOwUv;');
+    if (mode === 'flower') {
+      // the stem its own green and the eye its own yellow: only the petals take the instance's colour
+      shader.vertexShader = shader.vertexShader.replace('#include <color_vertex>', `#include <color_vertex>\n  if (uv.x < 0.5) vColor.rgb = ${stem} * color.rgb; else if (uv.x > 1.5) vColor.rgb = ${eye};`);
+    }
+    if (blade) shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>\n  diffuseColor.rgb *= mix(0.5, 1.05, smoothstep(0.0, 0.8, vOwUv.y))${mode === 'blade' ? ' * vec3(0.6, 0.8, 0.42)' : ''};`);
+    if (blade) shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n  normal = normalize( mat3( viewMatrix ) * vec3( 0.0, 1.0, 0.0 ) );');
+  };
+  if (plant) mat.defines = { OW_RANKED: '', OW_FOLIAGE_SHADOW: '' };
+  // (the names tools/gpucost.cjs sorts the ground cover by: 'card' the grass and flower layers, 'plant' the ferns and clumps)
+  mat.customProgramCacheKey = () => `ow-paper-${card ? 'card' : plant ? 'plant' : 'prop'}-${mode}-${sway}`;
   return mat;
 }
 
@@ -501,15 +605,42 @@ export class GroundCover {
     this.variants = {}; // prop kind -> number of mesh variants available (0 until loaded)
 
     const d = quality.coverDensity;
+    const range = { value: quality.coverRange };
+    if (KIT === 'storybook') {
+      // the storybook (src/storybook/props.js): grass as tufts of strokes, flowers as dabs on stems, roots painted; same layers, same instances
+      this._addLayer('grass', new Layer(tuftGeometry(8, 7), plantMaterial(range, { sway: 1, key: 'g' }), Math.round(26000 * d)), range.value);
+      this.tiles = { value: [] };
+      this.meadow = null;
+      this._addLayer('flowers', new Layer(flowerGeometry(), plantMaterial(range, { sway: 0.8, key: 'f' }), Math.round(5000 * d), { tiles: true }), range.value);
+      const rootRange = { value: Math.min(ROOT_REACH[1], quality.coverRange * ROOT_REACH[0]) };
+      const rootMat = solidMaterial(rootRange);
+      rootMat.color.set(0x8a6248);
+      this._addLayer('roots0', new Layer(rootGeometry(), rootMat, 128, { colors: false }), rootRange.value);
+      return;
+    }
+    if (PAPER_STYLE) {
+      // the low-poly style (lowpoly.js): tufts of paper blades, clumps of folded flowers, plain roots; no photos
+      this.tiles = { value: [] };
+      this.meadow = null;
+      this._addLayer('grass', new Layer(bladeTuft(4), paperCoverMaterial(range, { plant: true, mode: 'blade', sway: 1, card: true }), Math.round(26000 * d)), range.value);
+      this._addLayer('flowers', new Layer(flowerClump(3), paperCoverMaterial(range, { plant: true, mode: 'flower', sway: 0.8, card: true }), Math.round(5000 * d)), range.value);
+      const rootRange = { value: Math.min(ROOT_REACH[1], quality.coverRange * ROOT_REACH[0]) };
+      const rootMat = rootMaterial(null, rootRange);
+      rootMat.flatShading = true;
+      rootMat.color.setRGB(...hex(PAPER_STYLE.paper.wood[1])).multiplyScalar(1.6);
+      this._addLayer('roots0', new Layer(rootGeometry(true), rootMat, 128, { colors: false }), rootRange.value);
+      return;
+    }
     textures.grassCard.colorSpace = THREE.SRGBColorSpace;
     textures.grassCard.anisotropy = 2;
-    const range = { value: quality.coverRange };
-    this._addLayer('grass', new Layer(crossCardGeometry(3), cardMaterial(textures.grassCard, { alphaTest: 0.32, sway: 1, range }), Math.round(26000 * d)), range.value);
+    if (KIT === 'pixar') this._addLayer('grass', new Layer(grassGeometry(), toonCoverMaterial('card', range, 0.5), Math.round(26000 * d)), range.value); // the Pixar style: tufts of blades
+    else this._addLayer('grass', new Layer(crossCardGeometry(3), cardMaterial(textures.grassCard, { alphaTest: 0.32, sway: 1, range }), Math.round(26000 * d)), range.value);
     // the flower cards draw from an atlas: tile 0, the whole procedural daisy texture, until the Valley
     // meadow plants arrive (addMeadowCards; meadowcards.js), then a baked plant per instance
     this.tiles = { value: Array.from({ length: MAX_TILES }, () => new THREE.Vector4(0, 0, 1, 1)) };
     this.meadow = null; // { kinds, tiles } once the Valley cards are in
-    this._addLayer('flowers', new Layer(crossCardGeometry(2), cardMaterial(flowerTexture(), { alphaTest: 0.45, sway: 0.8, range, tiles: this.tiles }), Math.round(5000 * d), { tiles: true }), range.value);
+    if (KIT === 'pixar') this._addLayer('flowers', new Layer(toonFlowerGeometry(), toonCoverMaterial('card', range, 0.35, true), Math.round(5000 * d)), range.value);
+    else this._addLayer('flowers', new Layer(crossCardGeometry(2), cardMaterial(flowerTexture(), { alphaTest: 0.45, sway: 0.8, range, tiles: this.tiles }), Math.round(5000 * d), { tiles: true }), range.value);
     const rootRange = { value: Math.min(ROOT_REACH[1], quality.coverRange * ROOT_REACH[0]) };
     this._addLayer('roots0', new Layer(rootGeometry(), rootMaterial(textures.bark, rootRange), 128, { colors: false }), rootRange.value);
   }
@@ -543,9 +674,12 @@ export class GroundCover {
       const range = { value: reach };
       spec.meshes.forEach((name, i) => {
         const m = meshes[name];
-        const key = m.material + (spec.plant ? ':plant' : '') + ':' + reach;
+        const key = m.material + (spec.plant ? ':plant' : '') + ':' + reach + (PAPER_STYLE ? ':' + kind : '');
         if (!built.has(key)) {
-          const mat = propMaterial(materials[m.material], range, !!spec.plant);
+          const mat = PAPER_STYLE ? paperCoverMaterial(range, { plant: !!spec.plant, mode: kind === 'grass3d' ? 'blade' : 'solid' }) // (the low-poly style's paper, src/world/lowpoly.js: no materials of its own)
+            : materials[m.material].paint ? materials[m.material].paint(range, !!spec.plant) // (paint: the storybook's own objects, src/storybook/props.js)
+            : materials[m.material].toon ? toonCoverMaterial(spec.plant ? 'plant' : 'solid', range, 0.5) // (toon: the Pixar style's, src/toon/props.js)
+            : propMaterial(materials[m.material], range, !!spec.plant);
           mat.color.setScalar(ALBEDO_LIFT[m.material] || 1);
           built.set(key, mat);
         }
@@ -556,7 +690,7 @@ export class GroundCover {
     }
     // sizes the placement code needs to scale props to the world
     this.rockSpan = PROP_KINDS.rock.meshes.map((n) => Math.max(meshes[n].size[0], meshes[n].size[2]));
-    this.logLength = meshes.log_a.size[0];
+    this.logLength = meshes.log_a.size[0]; // (the low-poly log is built to the scan's length and radius: a fallen trunk's colliders are laid out by them)
     this.logRadius = meshes.log_a.size[1] / 2;
     // full extents (x, y, z; origin at the bottom centre) for fitting meshes to the trail obstacles
     this.rockSize = PROP_KINDS.rock.meshes.map((n) => meshes[n].size);

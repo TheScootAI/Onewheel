@@ -4,12 +4,17 @@
 
 import * as THREE from 'three';
 import { groundHeight, biome, openness, TRAIL_HALF_WIDTH } from './land.js';
-import { makeNoiseTexture, DAPPLE_DEEPEN, LOW_SUN, shared, sunDir, glv } from './env.js';
+import { makeNoiseTexture, DAPPLE_DEEPEN, LOW_SUN, shared, sunDir, glv, glcs } from './env.js';
+import { ART } from '../timeofday.js';
 import { burnAt } from './burnplan.js';
 import { STYLE } from '../timeofday.js';
+import { storybookTerrainMaterial } from '../storybook/ground.js';
 import { vistaOpen, rollFar } from './vistaplan.js';
+import { KIT } from '../styles.js';
+import { PAPER_STYLE } from '../timeofday.js';
+import { hex } from './paper.js';
 
-const N = 32; // segments per tile side
+const N_FULL = 32; // segments per tile side
 const ROOT = 512; // (a 512 m tile, 16 m vertices, is only ever drawn beyond SPLIT[512]: in a long view, past 640 m)
 const MIN = 16;
 // A tile of size S is split when the camera is closer than SPLIT[S] to it.
@@ -22,6 +27,8 @@ const FAR_VIEW = 1500; // ... and in a long view (vistaplan.js rollFar), out to 
 const _sample = { h: 0, d: 0, t: 0, s: 0, q: 0, b: 0 };
 
 function buildTileGeometry(x0, z0, size) {
+  // (the low-poly style: tiles of 64 m and more, beyond 70 m, have half the grid: a quarter of the triangles, bigger folds)
+  const N = PAPER_STYLE && size >= 64 ? N_FULL / 2 : N_FULL;
   const cell = size / N;
   const G = N + 3; // height grid includes one extra ring for normals
   const heights = new Float32Array(G * G);
@@ -90,7 +97,7 @@ function buildTileGeometry(x0, z0, size) {
   geo.setAttribute('aBerm', new THREE.BufferAttribute(berm, 4));
   // the CPU copies are only needed for the upload
   for (const a of Object.values(geo.attributes)) a.onUpload(freeArray);
-  geo.setIndex(sharedIndex());
+  geo.setIndex(sharedIndex(N));
   const cy = (minY + maxY) / 2;
   geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(size / 2, cy, size / 2), Math.hypot(size * 0.7072, (maxY - minY) / 2 + skirt));
   geo.boundingBox = new THREE.Box3(new THREE.Vector3(0, minY - skirt, 0), new THREE.Vector3(size, maxY, size));
@@ -101,9 +108,9 @@ function freeArray() {
   this.array = null;
 }
 
-let _index = null;
-function sharedIndex() {
-  if (_index) return _index;
+const _indices = {};
+function sharedIndex(N) {
+  if (_indices[N]) return _indices[N];
   const V = N + 3;
   const idx = new Uint16Array((V - 1) * (V - 1) * 6);
   let p = 0;
@@ -121,8 +128,7 @@ function sharedIndex() {
       idx[p++] = d;
     }
   }
-  _index = new THREE.BufferAttribute(idx, 1);
-  return _index;
+  return (_indices[N] = new THREE.BufferAttribute(idx, 1));
 }
 
 /** Ground layers: file stem under assets/ground/ and metres per texture repeat. */
@@ -143,6 +149,8 @@ export const GROUND_LAYERS = [
  *   col = albedo (rgb) + height (a); nrm = normal xy (rg) + roughness (b)
  */
 export function makeTerrainMaterial(textures, renderer, quality) {
+  if (KIT === 'storybook') return storybookTerrainMaterial(quality); // (the storybook: painted washes, no photographs; src/storybook/ground.js)
+  if (PAPER_STYLE) return paperTerrainMaterial(); // (the low-poly: a sheet of paper facets, no photographs; below)
   const aniso = Math.min(4, renderer.capabilities.getMaxAnisotropy());
   for (const layer of GROUND_LAYERS) {
     const { col, nrm } = textures[layer.name];
@@ -156,6 +164,7 @@ export function makeTerrainMaterial(textures, renderer, quality) {
   const noiseTex = makeNoiseTexture(256);
 
   const mat = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 });
+  const G = ART && ART.ground; // the cartoon look (timeofday.js): the photos read from a coarser mip (smooth, and cheaper), flatter bumps, clean colours
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.tNoise = { value: noiseTex };
     shader.uniforms.uFar = shared.uFar;
@@ -170,7 +179,7 @@ export function makeTerrainMaterial(textures, renderer, quality) {
     const layers = GROUND_LAYERS.map((l, i) => ({ i, uv: `uv${i}`, scale: (1 / l.tile).toFixed(5) }));
     // (the watercolour, timeofday.js STYLE: the photos are read STYLE.groundMip times coarser, so they melt into washes)
     const grad = (l) => (STYLE ? (l.scale * STYLE.groundMip).toFixed(5) : l.scale);
-    const sampleAll = (target, sampler) => layers.map((l) => `if (w[${l.i}] > 0.004) ${target}${l.i} = textureGrad(${sampler}${l.i}, ${l.uv} + par * ${l.scale}, dx * ${grad(l)}, dy * ${grad(l)});`).join('\n      ');
+    const sampleAll = (target, sampler) => G && G.paint ? '' : layers.map((l) => `if (w[${l.i}] > 0.004) ${target}${l.i} = textureGrad(${sampler}${l.i}, ${l.uv} + par * ${l.scale}, dx * ${grad(l)}, dy * ${grad(l)});`).join('\n      ');
 
     shader.fragmentShader = shader.fragmentShader
       .replace(
@@ -197,8 +206,8 @@ vec4 owHeightBlend(vec4 w, vec4 h) {
         /* glsl */ `
   {
     vec2 wxz = vWPos.xz;
-    vec2 dx = dFdx(wxz);
-    vec2 dy = dFdy(wxz);
+    vec2 dx = dFdx(wxz)${G ? ` * ${G.blur.toFixed(1)}` : ''};
+    vec2 dy = dFdy(wxz)${G ? ` * ${G.blur.toFixed(1)}` : ''};
     vec4 nzL = texture2D(tNoise, wxz * 0.012);
     vec4 nzM = texture2D(tNoise, wxz * 0.09);
     vec4 nzS = texture2D(tNoise, wxz * 0.73);
@@ -228,7 +237,7 @@ vec4 owHeightBlend(vec4 w, vec4 h) {
     float ribbon = tread;
     tread = max(tread, wall);
     float verge = (1.0 - smoothstep(1.0, 4.0, td)) * 0.22;
-    float grassy = max(smoothstep(0.42, 0.62, nzM.g * 0.55 + nzL.r * 0.35 + nzS.g * 0.25 + vLand.y * 0.55 - 0.08 + verge), owLong);
+    float grassy = max(smoothstep(0.42, 0.62, nzM.g * 0.55 + nzL.r * 0.35 + nzS.g * 0.25 + vLand.y * 0.55 - 0.08 + verge${G ? ` + ${G.grassy.toFixed(2)}` : ''}), owLong);
     float leafy = smoothstep(0.05, 0.4, vLand.z + (nzM.b - 0.5) * 0.5);
     vec4 w = vec4((1.0 - leafy) * (1.0 - grassy), leafy * (1.0 - grassy), grassy, 0.0) * (1.0 - tread);
     w.w = tread;
@@ -253,7 +262,14 @@ vec4 owHeightBlend(vec4 w, vec4 h) {
     ${STYLE && !STYLE.groundNormal ? '// (the watercolour: flat washes, no normal maps read)' : sampleAll('n', 'tNrm')}
 
     // ... pale, dry, packed dirt against the darker forest floor ...
-    vec3 col = c0.rgb * b.x + c1.rgb * b.y + c2.rgb * b.z + c3.rgb * b.w * vec3(1.82, 1.69, 1.48);
+    vec3 col = c0.rgb * b.x + c1.rgb * b.y + c2.rgb * b.z + c3.rgb * b.w * vec3(1.82, 1.69, 1.48);${G ? `
+    // the cartoon look: each layer mostly its own clean colour, the photo only a soft texture in it
+    col = mix(col, ${glcs(G.needles)} * b.x + ${glcs(G.leaves)} * b.y + ${glcs(G.grass)} * b.z + ${glcs(G.trail)} * b.w, ${G.flat.toFixed(2)});` : ''}${G && G.paint ? `
+    // the Pixar look: painted ground. Soft two-tone blotches off the tread, pale dabs in the grass, a clean ribbon
+    { float owBl = smoothstep(0.44, 0.56, nzM.r * 0.6 + nzL.b * 0.45);
+      col *= mix(1.0, mix(0.8, 1.14, owBl), 1.0 - b.w);
+      col = mix(col, col * vec3(1.35, 1.22, 0.7), smoothstep(0.6, 0.66, nzS.b) * b.z * 0.45);
+      col = mix(col, col * vec3(0.8, 0.72, 0.7), smoothstep(0.64, 0.7, nzS.g) * b.w * 0.35); }` : ''}
     // large-scale variation so the photo repeats never line up: damp hollows, sun-dried rises
     // (much less of it on the tread, which should stay one readable ribbon)
     col *= mix(0.78 + 0.5 * nzL.g, 0.96 + 0.12 * nzL.g, b.w);
@@ -299,7 +315,7 @@ vec4 owHeightBlend(vec4 w, vec4 h) {
     diffuseColor.rgb *= 1.0 + ${(STYLE.mottle[1] * 2).toFixed(3)} * (nzM.a * 0.6 + nzS.b * 0.4 - 0.5) * (1.0 - 0.6 * b.w);` : ''}
 
     vec3 nb = n0.xyz * b.x + n1.xyz * b.y + n2.xyz * b.z + n3.xyz * b.w;
-    vec2 nxy = (nb.xy * 2.0 - 1.0) * 1.25;
+    vec2 nxy = (nb.xy * 2.0 - 1.0) * ${G ? G.normal.toFixed(2) : '1.25'};
     // texture u runs along world +x and v along world +z
     owGroundN = normalize(normalize(vOwN) + vec3(nxy.x, 0.0, nxy.y));
     owGroundRough = clamp(nb.z * (1.0 - 0.12 * worn), 0.35, 1.0);${DAPPLE_DEEPEN > 0 ? '\n    owOpen = vLand.y; // forest ground keeps less sun in the dapple at a low sun (env.js)' : ''}${LOW_SUN ? '\n    owGround = 1.0; // level ground takes more of a grazing sun (env.js LOW_SUN_GLSL)\n    owRim = 0.0;' : ''}
@@ -309,9 +325,96 @@ vec4 owHeightBlend(vec4 w, vec4 h) {
       .replace('#include <roughnessmap_fragment>', `float roughnessFactor = owGroundRough;`)
       .replace('#include <normal_fragment_maps>', `normal = normalize(mat3(viewMatrix) * owGroundN);`);
   };
-  if (quality.parallax && !STYLE) mat.defines = { ...mat.defines, OW_PARALLAX: '' };
+  if (quality.parallax && !STYLE && !G) mat.defines = { ...mat.defines, OW_PARALLAX: '' };
   if (STYLE) mat.defines = { ...mat.defines, OW_NO_MOTTLE: '' }; // (the fog chunk's pigment mottle: the terrain has its own, from the noise it reads anyway)
-  mat.customProgramCacheKey = () => 'ow-terrain6' + (quality.parallax && !STYLE ? '-p' : '');
+  mat.customProgramCacheKey = () => 'ow-terrain6' + (quality.parallax && !STYLE ? '-p' : '') + (G && G.paint ? '-paint' : '');
+  return mat;
+}
+
+/**
+ * The low-poly style's ground (world/paper.js, timeofday.js PAPER_STYLE; docs/features/style-lowpoly.md): no photos. The land is a sheet of
+ * folded paper: a triangular lattice in world space (owTri, env.js), each triangle one flat colour and one
+ * tilt, small folds near the camera and large ones beyond. Which colour is the classic ground's own logic
+ * (how far from the tread, how open, which biome, a berm, a burn, granite, a vista), worked out per fold,
+ * so the tread is where it always was: one pale ribbon with a cut edge and a darker rim.
+ * Same vertex attributes and the same globals for the light (owOpen, owGround, owNoCanopy) as the classic one.
+ */
+function paperTerrainMaterial() {
+  const G = PAPER_STYLE.paper.ground;
+  const v3 = (h) => `vec3(${hex(h).map((n) => n.toFixed(4)).join(', ')})`;
+  const F = PAPER_STYLE.facet.toFixed(2);
+  const mat = new THREE.MeshLambertMaterial({});
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uFar = shared.uFar;
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', `#include <common>\nattribute vec4 aLand;\nattribute vec4 aBerm;\nvarying vec4 vLand;\nvarying vec4 vBerm;\nvarying vec3 vOwN;`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\nvLand = aLand;\nvBerm = aBerm;\nvOwN = normal;`);
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>\nuniform float uFar;\nvarying vec4 vLand;\nvarying vec4 vBerm;\nvarying vec3 vOwN;\nvec3 owGroundN;`)
+      .replace(
+        '#include <map_fragment>',
+        /* glsl */ `
+  {
+    vec2 wxz = vWPos.xz;
+    float owFar = distance(vWPos, cameraPosition);
+    // two sizes of fold: small ones near, gone by 90 m (they would shimmer), large ones always
+    vec2 cS = owTri(wxz / ${F}) * ${F};
+    vec2 cL = owTri(wxz / (${F} * 4.5)) * (${F} * 4.5);
+    vec3 hS = vec3(owHash(cS * 7.13), owHash(cS * 3.71 + 17.3), owHash(cS * 5.29 + 41.7));
+    vec3 hL = vec3(owHash(cL * 1.13), owHash(cL * 0.71 + 7.3), owHash(cL * 0.93 + 21.7));
+    float nearK = 1.0 - smoothstep(40.0, 90.0, owFar);
+    float td = mix(abs(vLand.w), abs(vLand.x), smoothstep(4.5, 6.5, abs(vLand.x)));
+    // the tread: a cut edge, stepping a little from fold to fold
+    float edge = ${TRAIL_HALF_WIDTH.toFixed(2)} + (hS.x - 0.5) * 0.2 * nearK;
+    float owVista = vBerm.w;
+    float owLong = uFar * smoothstep(300.0, 450.0, owFar);
+    owVista = max(owVista, owLong);
+    if (owVista > 0.0) edge += owVista * (0.9 * smoothstep(150.0, 450.0, owFar) + uFar * min(2.2, 0.0026 * max(owFar - 400.0, 0.0)));
+    float aa = 0.02 + owFar * 0.0015;
+    float tread = 1.0 - smoothstep(edge - aa, edge + aa, td);
+    float wall = step(0.07, vBerm.y);
+    float lip = wall * (1.0 - smoothstep(0.06, 0.16, abs(vBerm.x - 1.0)));
+    float ribbon = tread;
+    tread = max(tread, wall);
+    float verge = (1.0 - smoothstep(1.0, 4.0, td)) * 0.22;
+    float nM = owNoise(cS * 0.31) * nearK + owNoise(cL * 0.31) * (1.0 - nearK);
+    float nL = owNoise(cL * 0.045);
+    float grassy = max(step(0.5, nM * 0.4 + nL * 0.35 + vLand.y * 0.55 - 0.02 + verge), step(0.5, owLong));
+    float leafy = step(0.22, vLand.z + (nL - 0.5) * 0.5);
+    vec3 col = mix(mix(${v3(G.needles)}, ${v3(G.leaves)}, leafy), mix(${v3(G.grass)}, ${v3(G.meadow)}, step(0.55, vLand.y + (hL.y - 0.5) * 0.3)), grassy);
+    // each fold its own tone
+    col *= (0.9 + 0.2 * mix(hL.z, hS.z, nearK)) * (0.94 + 0.12 * hL.x);
+    // a Sidewinder's granite hillside, a burnt forest's char and ash (off the tread)
+    float granite = smoothstep(-1.3, -2.6, vLand.z);
+    col = mix(col, ${v3(G.granite)} * (0.86 + 0.24 * hS.y), granite * 0.8);
+    float owBurn = step(0.5, vBerm.z * 1.4 - 0.25 + (hS.y - 0.5) * 0.5);
+    col = mix(col, mix(${v3(G.char)}, ${v3(G.ash)}, step(0.93, hS.z * 0.6 + hL.x * 0.5)) * (0.8 + 0.5 * hS.x), owBurn);
+    // a vista's valley: all meadow
+    owNoCanopy = owVista;
+    col = mix(col, ${v3(G.meadow)} * (0.88 + 0.22 * hL.z), owVista * (1.0 - owBurn) * 0.85);
+    // the tread over all of it: pale, a darker rim just outside its edge, a berm's wall a shade deeper with a pale lip
+    float rim = smoothstep(edge - aa, edge + aa, td) * (1.0 - smoothstep(edge + 0.3 - aa, edge + 0.3 + aa, td)) * (1.0 - wall);
+    col = mix(col, col * 0.62 + ${v3(G.trailEdge)} * 0.2, rim * (1.0 - smoothstep(60.0, 140.0, owFar)));
+    vec3 dirt = ${v3(G.trail)} * (0.95 + 0.1 * hS.z * nearK);
+    dirt = mix(dirt, ${v3(G.trailEdge)} * (0.92 + 0.16 * hS.y), wall * (1.0 - ribbon) * (1.0 - lip));
+    dirt *= 1.0 + 0.1 * lip + 0.06 * ribbon * (1.0 - smoothstep(0.0, 0.5, td)) + 0.1 * granite + 0.14 * owVista;
+    col = mix(col, dirt, tread);
+    if (uFar > 0.0 && owVista > 0.0) {
+      float owLean = clamp(dot(normalize(vOwN), ${glvSun}) - ${sunY}, -0.15, 0.15);
+      col *= 1.0 + uFar * owVista * (2.2 * owLean * (1.0 - tread) + 0.3 * tread * smoothstep(200.0, 600.0, owFar));
+    }
+    diffuseColor.rgb *= col;
+    // each fold tilted a little: the facets catch the light differently (none on the tread, which stays one ribbon)
+    vec3 tilt = (vec3(hS.x, 0.0, hS.y) - vec3(0.5, 0.0, 0.5)) * 0.42 * nearK + (vec3(hL.x, 0.0, hL.y) - vec3(0.5, 0.0, 0.5)) * 0.3;
+    owGroundN = normalize(normalize(vOwN) + tilt * (1.0 - tread));${DAPPLE_DEEPEN > 0 ? '\n    owOpen = vLand.y;' : ''}${LOW_SUN ? '\n    owGround = 1.0;\n    owRim = 0.0;' : ''}
+  }
+`,
+      )
+      // (the ruts' strip, ruts.js, darkens its grooves by vertex colour: on flat pale paper they need to be deeper and browner to read)
+      .replace('#include <color_fragment>', '#include <color_fragment>\n#ifdef USE_COLOR\n  diffuseColor.rgb *= mix( vec3( 0.5, 0.36, 0.26 ), vec3( 1.0 ), smoothstep( 0.5, 0.98, vColor.g ) );\n#endif')
+      .replace('#include <normal_fragment_maps>', `normal = normalize(mat3(viewMatrix) * owGroundN);`);
+  };
+  mat.customProgramCacheKey = () => 'ow-terrain-paper';
   return mat;
 }
 
@@ -321,7 +424,7 @@ vec4 owHeightBlend(vec4 w, vec4 h) {
  * steep's ruts with it, darkening the grooves.
  */
 export function terrainVariant(base, key) {
-  const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, vertexColors: true });
+  const m = PAPER_STYLE || base.isMeshLambertMaterial ? new THREE.MeshLambertMaterial({ vertexColors: true }) : new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, vertexColors: true }); // (Lambert: the storybook's and the low-poly's ground)
   m.onBeforeCompile = base.onBeforeCompile;
   m.defines = { ...base.defines };
   m.customProgramCacheKey = () => base.customProgramCacheKey() + '-' + key;

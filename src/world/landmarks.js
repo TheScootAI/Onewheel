@@ -21,6 +21,7 @@
 // a lattice of them is a flicker: the white bands of the mast vanished against the sky.
 
 import * as THREE from 'three';
+import { unitBox as toonBox, unitRound as toonRound } from '../toon/kit.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { groundHeight, landmarkAt, landmarkCollide, powerLineHeight, LANDMARK_PERIOD } from './land.js';
 import { shared, FOG_HAZE_GLSL } from './env.js';
@@ -33,14 +34,20 @@ const SHORT_RANGE = 330; // m: how far the landmarks no taller than a tree are k
 // the far mast (FAR_MAST wide, a little slimmer than the lattice: solid, it weighs more) is
 // drawn wider in proportion to its distance, so it holds the width it has on screen at FAT
 // (about 4 px at 844 x 390) all the way out. Nothing stands beside it to give the trick away.
+import { unitBox, unitLog, unitRound, painted } from '../storybook/paint.js';
+import { timberMaterial } from '../storybook/build.js';
+import { KIT } from '../styles.js';
+const PAINTED = (m) => (KIT === 'storybook' ? painted(m, { edge: 0.36, dab: 0.12, dabScale: 1.2 }) : m);
 const FAT = 170;
 const FAR_MAST = 2.0;
 const KEEP = 50; // m of hysteresis before one is dropped again
 
-const BOX = new THREE.BoxGeometry(1, 1, 1);
-const CYL = new THREE.CylinderGeometry(0.5, 0.5, 1, 14);
-const CONE = new THREE.CylinderGeometry(0, 0.5, 1, 14);
-const TAPER = new THREE.CylinderGeometry(0.3, 0.5, 1, 12); // a mast that narrows to 0.6 of its foot
+// (the storybook style, styles.js KIT: the same unit shapes drawn by hand, src/storybook/paint.js)
+// (the Pixar style, KIT 'pixar': every part rounded off, the same extents; src/toon/kit.js)
+const BOX = KIT === 'storybook' ? unitBox(11) : KIT === 'pixar' ? toonBox(0.1) : new THREE.BoxGeometry(1, 1, 1);
+const CYL = KIT === 'storybook' ? unitRound(10, 1, 3) : KIT === 'pixar' ? toonRound(0.5) : new THREE.CylinderGeometry(0.5, 0.5, 1, 14);
+const CONE = KIT === 'storybook' ? unitRound(10, 0, 5) : KIT === 'pixar' ? toonRound(0) : new THREE.CylinderGeometry(0, 0.5, 1, 14);
+const TAPER = KIT === 'storybook' ? unitRound(9, 0.6, 7) : KIT === 'pixar' ? toonRound(0.3, 12) : new THREE.CylinderGeometry(0.3, 0.5, 1, 12); // a mast that narrows to 0.6 of its foot
 const PYRAMID = new THREE.CylinderGeometry(0, Math.SQRT1_2, 1, 4).rotateY(Math.PI / 4); // a hip roof over a unit square
 const GEOMETRY = { box: BOX, cyl: CYL, cone: CONE, taper: TAPER, pyramid: PYRAMID };
 // three blades in the xy plane about the origin, each one unit long: the root broad, the tip fine
@@ -612,14 +619,14 @@ export class Landmarks {
     const far = 1.25 / this.range;
     // (a copy of the timber that takes its tint from the vertices; the textures are the same
     // objects, so the planks arrive in both when Structures.loadTextures swaps them in)
-    const wood = timber.clone();
+    const wood = KIT === 'storybook' ? timberMaterial(true) : timber.clone();
     wood.vertexColors = true;
     this.materials = {
       timber: wood,
-      steel: patchFarFog(new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true }), far),
+      steel: PAINTED(patchFarFog(new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true }), far)),
       // the same paint under the scene's own fog, for the short landmarks: with the far fog a
       // lookout's roof would outlast the timber legs it stands on
-      paint: new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true }),
+      paint: PAINTED(new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true })),
     };
     this.lineMaterial = patchFarFog(new THREE.LineBasicMaterial({ color: new THREE.Color(0.07, 0.075, 0.08) }), far);
     this.rotorMaterial = this.materials.steel;

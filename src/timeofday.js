@@ -6,6 +6,7 @@
 // Colours are linear-sRGB working-space [r, g, b]; angles in degrees. Azimuth is measured from
 // +z (the way the trail runs) toward +x (the rider's LEFT when heading +z).
 import { STYLE_NAME } from './styles.js';
+import { LOWPOLY } from './world/paper.js';
 
 export const TIME_KEY = 'tf-time';
 export const TIME_NAMES = { day: 'Day', sunset: 'Sunset' };
@@ -243,6 +244,26 @@ export const WATERCOLOR = {
   },
 };
 
+// The storybook: the watercolour's knobs, its own where the new objects want them, and `objects`: every
+// thing in the world is drawn from src/storybook/ instead of the scans, ez-tree and the characters' files.
+export const STORYBOOK = {
+  ...WATERCOLOR,
+  objects: true,
+  bands: [0.2, 0.6, 1.0],
+  leafSteps: 3,
+  mottle: [0.3, 0.12],
+  cloud: 0.0, // the sky's noise clouds are off: the storybook paints its own puffs (env.js)
+  skyRise: 0.24,
+  pool: [0.0034, 2.0, 0.62], // a firmer pooled line round every shape
+  smear: 0.35,
+  steps: [6, 0.5, 0.25],
+  saturation: 1.22,
+  time: {
+    day: { ...WATERCOLOR.time.day, zenith: [0.07, 0.34, 0.86], fog: [0.72, 0.84, 0.9], ranges: [0.1, 0.22, 0.5], clouds: [[0.6, 0.64, 0.88], [1.32, 1.3, 1.2]] },
+    sunset: { ...WATERCOLOR.time.sunset, clouds: [[0.3, 0.16, 0.34], [1.25, 0.6, 0.3]] },
+  },
+};
+
 // `?wash=N`: how much the painting moves, times the wobble's reach (a uniform, uWash: `__tf.post.grade.material.
 // uniforms.uWash.value` changes it with no reload). 0 is the calm version (no wobble), 1 the default (swim about 6),
 // WASH_RANGE[1] the most (about 10: never back to the first version's 11). Anything else, or none, is 1.
@@ -257,7 +278,101 @@ export function pickWash(params) {
 export const WASH = pickWash(typeof location !== 'undefined' ? new URLSearchParams(location.search) : null);
 
 /** The style's knobs, or null for the look the game has always had (every line of style GLSL is then left out). */
-export const STYLE = STYLE_NAME === 'watercolor' ? WATERCOLOR : null;
+export const STYLE = STYLE_NAME === 'watercolor' ? WATERCOLOR : STYLE_NAME === 'storybook' ? STORYBOOK : null;
+
+// --- The cartoon (docs/features/style-cartoon.md). The owner: "try a different art style that is a bit more
+// cartoony.  Rounded and smooth.  Bright and colorful.  Same game, same layout, just different style.";
+// "for cartoony i an thinking pixarish?". Its knobs are `STYLES.cartoon`; `ART` is them when the page's style
+// (styles.js STYLE_NAME) is the cartoon, else null. `STYLE` and `ART` are never both set.
+export const STYLES = {
+  default: null,
+  // Pixar-ish: a warm key light, teal-blue shade, clean saturated colour, soft materials, a rim of light.
+  cartoon: {
+    time: {
+      day: {
+        sun: [1.0, 0.86, 0.6],
+        sunIntensity: 4.5,
+        fog: [0.44, 0.63, 0.92], // a clean blue haze (the sky at the horizon is this colour too)
+        fogSun: [1.0, 0.9, 0.7],
+        scatter: [8, 0.38], // (a cleaner sky toward the sun)
+        ranges: [0.3, 0.3, 0.56], // pale violet far hills
+        zenith: [0.07, 0.27, 0.8],
+        clouds: [
+          [0.8, 0.85, 1.0],
+          [1.3, 1.28, 1.24],
+        ],
+        hemiSky: [0.38, 0.68, 1.0], // what fills the shade: teal-blue
+        hemiGround: [0.36, 0.4, 0.24],
+        hemiIntensity: 2.5,
+        leaf: [0.8, 1.2, [1.0, 1.08, 0.38]],
+        rim: 0.6,
+        bloom: 0.26,
+        glint: [5, 2.2], // (the water is brighter: a softer glint, or its bloom hides the stepping stones)
+        grade: [[0.84, 1.0, 1.14], [1.07, 1.0, 0.9], 1.3, 0.03],
+      },
+      sunset: {
+        hemiSky: [0.26, 0.42, 0.8],
+        hemiIntensity: 1.8,
+        leaf: [0.85, 1.3, [1.0, 0.8, 0.25]],
+        rim: 1.1,
+        grade: [[0.84, 0.98, 1.18], [1.1, 1.0, 0.86], 1.3, 0.05],
+      },
+    },
+    cloud: [0.54, 0.66], // the sky's cloud cover: noise from, to (0.5, 0.78 in the classic look): bigger, rounder, whiter
+    vignette: 0.2, // (0.34)
+    // plants and props (groundcover.js): [saturation, gain] for the grass cards, the flower cards and the scanned plants; rocks,
+    // stumps and logs read from a coarser mip (`bias`), bumps at `normal`, `mossy` of the way to `moss` on what faces up
+    cover: {
+      grass: [1.35, [0.72, 1.18, 0.62]],
+      flower: [1.5, [1.12, 1.12, 1.12]],
+      plant: [1.4, [0.85, 1.25, 0.7]],
+      rock: { bias: 2.5, sat: 0.7, gain: [1.05, 1.02, 1.2], normal: 0.45, moss: [0.13, 0.25, 0.045], mossy: 0.7 },
+    },
+    // water (water.js): the shallows, the deep, the dark line of the far bank in the mirror
+    water: { shallow: [0.08, 0.34, 0.42], deep: [0.015, 0.13, 0.33], bank: [0.04, 0.16, 0.08] },
+    // trees (trees.js): a leaf card is a drawn rounded clump, [light, mid, shade, a lobe's edge] per leaf type; `thin` is [every n-th card,
+    // grown by] for the full mesh, the mid level and the shadow casters (all cards, then 2 x 1.38 and 6 x 2.35 in the classic look)
+    foliage: {
+      leaf: { oak: ['#9ad63a', '#4c9c2a', '#226a3c', '#3a8830'], ash: ['#b2e04a', '#5eae30', '#2a7844', '#489a36'], aspen: ['#ffe95e', '#f2bd2c', '#b4741c', '#dc9f24'], pine: ['#7cc848', '#2c8a3c', '#17584a', '#237a42'] },
+      thin: [[2, 1.12], [3, 1.36], [8, 2.5]],
+      near: [1.8, 4.5], // leaves dither away between these distances from the camera (m): a solid clump must not hide the rider
+    },
+    // bark: `flat` of the way to `color` (times the photo's own light and dark), bumps at `normal` (1.4), trunks `flare` wider at the root
+    bark: { color: [0.36, 0.13, 0.065], aspen: [0.5, 0.48, 0.42], flat: 0.75, normal: 0.6, flare: 0.5 },
+    // the ground (terrain.js): the photos read from a coarser mip (`blur` times the footprint), their bumps flattened
+    // (`normal`, 1.25 in the classic look), each layer `flat` of the way to its own clean colour, more of the floor grass
+    ground: { blur: 4, normal: 0.4, flat: 0.55, grassy: 0.08, needles: [0.2, 0.115, 0.05], leaves: [0.27, 0.18, 0.06], grass: [0.115, 0.28, 0.036], trail: [0.7, 0.28, 0.075] },
+  },
+};
+
+// Pixar: the cartoon look's light and colour, and every object drawn is a new, simple, rounded shape built in
+// code (src/toon/; docs/features/style-pixar.md). Which objects are drawn is styles.js KIT ('pixar'), not a number here.
+{
+  const c = STYLES.cartoon;
+  STYLES.pixar = {
+    ...c,
+    time: {
+      day: { ...c.time.day, sun: [1.0, 0.84, 0.56], sunIntensity: 4.8, hemiSky: [0.3, 0.62, 1.0], hemiGround: [0.36, 0.4, 0.2], hemiIntensity: 2.0, rim: 1.0, grade: [[0.84, 1.0, 1.16], [1.08, 1.0, 0.88], 1.34, 0.03] },
+      sunset: { ...c.time.sunset, rim: 1.5 },
+    },
+    cloud: [0.6, 0.64],
+    bark: { ...c.bark, flare: 0 }, // (the new trunks carry their own flare in the model: src/toon/trees.js)
+    vignette: 0.16,
+    // the ground is painted, not photographed (terrain.js): clean colours, soft blotches, an orange ribbon of trail
+    ground: { ...c.ground, paint: true, flat: 1, needles: [0.19, 0.2, 0.06], leaves: [0.3, 0.27, 0.07], grass: [0.085, 0.27, 0.035], trail: [0.62, 0.24, 0.08] },
+  };
+}
+
+/** The cartoon family's knobs (the cartoon, and Pixar on top of it), or null (every line of GLSL they stand for is then left out). Never set with STYLE. */
+export const ART = STYLE_NAME === 'cartoon' ? STYLES.cartoon : STYLE_NAME === 'pixar' ? STYLES.pixar : null;
+
+/**
+ * The low-poly papercraft's knobs (src/world/paper.js: its palette, light and the few numbers its renderers read;
+ * docs/features/style-lowpoly.md), or null (every line of GLSL they stand for is then left out). Never set with
+ * STYLE or ART. Its own objects (src/world/lowpoly.js) switch on this too: it is set exactly when styles.js KIT is
+ * 'lowpoly'.
+ */
+export const PAPER_STYLE = STYLE_NAME === 'lowpoly' ? LOWPOLY : null;
 
 /** A time of day's preset as a style lights it: the preset itself (the same object) when there is no style. */
 export function styled(preset, style, name) {
@@ -267,4 +382,4 @@ export function styled(preset, style, name) {
 
 /** The time of day for this page, decided once when the module loads (before any shader is built). */
 export const TIME_NAME = pickTime(typeof location !== 'undefined' ? new URLSearchParams(location.search) : null);
-export const TIME = styled(TIME_PRESETS[TIME_NAME], STYLE, TIME_NAME);
+export const TIME = styled(TIME_PRESETS[TIME_NAME], STYLE || ART || PAPER_STYLE, TIME_NAME);

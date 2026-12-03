@@ -17,7 +17,7 @@ import { StepOff } from './stepoff.js';
 
 // Proportions of the built-in mannequin. A rigged character (skin.js) brings its own,
 // in the same shape, so the pose solver works for either.
-const MANNEQUIN_DIMS = {
+export const MANNEQUIN_DIMS = {
   thigh: 0.45,
   shin: 0.45,
   upper: 0.3,

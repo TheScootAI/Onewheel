@@ -1,7 +1,9 @@
 // Dust kicked up by the tyre: a small pool of soft point sprites that puff out behind
 // the contact patch when accelerating, carving, landing or ploughing through duff.
 
+import { PAPER_STYLE } from '../timeofday.js';
 import * as THREE from 'three';
+import { KIT } from '../styles.js';
 
 const MAX = 90;
 // The tail dragging down a steep face (physics.js "Tail drag"): a spray of pale dust and grit flung up behind the
@@ -16,9 +18,24 @@ function puffTexture() {
   c.width = c.height = 64;
   const g = c.getContext('2d');
   const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-  grad.addColorStop(0, 'rgba(255,255,255,0.9)');
-  grad.addColorStop(0.4, 'rgba(255,255,255,0.35)');
-  grad.addColorStop(1, 'rgba(255,255,255,0)');
+  if (KIT === 'storybook') {
+    // the storybook style: a puff is a dab of pale paint with an edge, not a soft glow
+    grad.addColorStop(0, 'rgba(255,255,255,0.78)');
+    grad.addColorStop(0.62, 'rgba(255,255,255,0.7)');
+    grad.addColorStop(0.7, 'rgba(255,255,255,0.95)');
+    grad.addColorStop(0.78, 'rgba(255,255,255,0)');
+    grad.addColorStop(1, 'rgba(255,255,255,0)');
+  } else if (KIT === 'pixar') {
+    // the Pixar style: a round cartoon puff with a clean edge, not a soft haze
+    grad.addColorStop(0, 'rgba(255,255,255,0.9)');
+    grad.addColorStop(0.62, 'rgba(255,255,255,0.8)');
+    grad.addColorStop(0.74, 'rgba(255,255,255,0.0)');
+    grad.addColorStop(1, 'rgba(255,255,255,0)');
+  } else {
+    grad.addColorStop(0, 'rgba(255,255,255,0.9)');
+    grad.addColorStop(0.4, 'rgba(255,255,255,0.35)');
+    grad.addColorStop(1, 'rgba(255,255,255,0)');
+  }
   g.fillStyle = grad;
   g.fillRect(0, 0, 64, 64);
   return new THREE.CanvasTexture(c);
@@ -39,7 +56,7 @@ export class Dust {
     geo.setAttribute('color', new THREE.BufferAttribute(this.col, 4));
     this.points = new THREE.Points(
       geo,
-      new THREE.PointsMaterial({ size: 0.42, map: puffTexture(), vertexColors: true, transparent: true, depthWrite: false, sizeAttenuation: true }),
+      new THREE.PointsMaterial({ size: KIT === 'pixar' ? 0.5 : PAPER_STYLE ? 0.16 : 0.42, map: PAPER_STYLE ? null : puffTexture(), vertexColors: true, transparent: true, depthWrite: false, sizeAttenuation: true }), // (the low-poly style: small hard-edged flecks of paper, no soft puff)
     );
     this.points.frustumCulled = false;
     this.points.renderOrder = 5;
@@ -56,9 +73,9 @@ export class Dust {
     this.vel[i * 3 + 1] = vy;
     this.vel[i * 3 + 2] = vz;
     this.life[i] = this.maxLife[i] = 0.5 + Math.random() * 0.6;
-    this.col[i * 4] = 0.5 * tone;
-    this.col[i * 4 + 1] = 0.42 * tone;
-    this.col[i * 4 + 2] = 0.3 * tone;
+    this.col[i * 4] = (KIT === 'storybook' ? 0.86 : KIT === 'pixar' ? 0.8 : 0.5) * tone; // (the storybook's dust is the tread's pale sand)
+    this.col[i * 4 + 1] = (KIT === 'storybook' ? 0.72 : KIT === 'pixar' ? 0.62 : 0.42) * tone;
+    this.col[i * 4 + 2] = (KIT === 'storybook' ? 0.5 : KIT === 'pixar' ? 0.4 : 0.3) * tone;
   }
 
   update(sim, dt) {

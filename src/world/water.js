@@ -10,7 +10,8 @@
 import * as THREE from 'three';
 import { waterAt, trailLongBridges, LB_WIDE, LB_TAPER, PLACE_PERIOD } from './land.js';
 import { COLORS, SKY_RISE, glc, glcs, shared, makeNoiseTexture, skyBandGlsl } from './env.js';
-import { TIME, STYLE } from '../timeofday.js';
+import { TIME, STYLE, ART, PAPER_STYLE } from '../timeofday.js';
+import { hex } from './paper.js';
 import { rollFar } from './vistaplan.js';
 
 const CELL = 32;
@@ -51,12 +52,12 @@ export function makeWaterMaterial(big = false) {
         // a big lake is calmer: a slow broad swell under fine ripples
         vec2 a = texture2D(tNoise, p * 0.019 + vec2(uTime * 0.006, uTime * 0.004)).rg;
         vec2 b = texture2D(tNoise, p * 0.097 - vec2(uTime * 0.016, -uTime * 0.011)).gb;
-        const float ROUGH = 0.15;
+        const float ROUGH = 0.15;${PAPER_STYLE ? '\n        const float PAPER_F = 5.0;' : ''}
         const vec2 BANK = vec2(0.006, 0.05); // the far bank is a thin dark line in it: the rest mirrors the sky
         #else
         vec2 a = texture2D(tNoise, p * 0.043 + vec2(uTime * 0.011, uTime * 0.007)).rg;
         vec2 b = texture2D(tNoise, p * 0.117 - vec2(uTime * 0.019, -uTime * 0.013)).gb;
-        const float ROUGH = 0.26;
+        const float ROUGH = 0.26;${PAPER_STYLE ? '\n        const float PAPER_F = 1.3;' : ''}
         const vec2 BANK = vec2(0.04, 0.3);
         #endif
         vec3 n = normalize(vec3((a.x + b.x - 1.0) * ROUGH, 1.0, (a.y + b.y - 1.0) * ROUGH));
@@ -67,7 +68,7 @@ export function makeWaterMaterial(big = false) {
         float up = max(r.y, 0.0);
         vec3 sky = mix(${glc(COLORS.fog)}, ${glc(COLORS.zenith)}, pow(up, ${SKY_RISE}));${skyBandGlsl('sky', 'up')}
         sky = mix(sky, OW_FOG_SUN, owSunScatter(r) * (1.0 - pow(up, 0.7) * 0.6));
-        vec3 mirrored = mix(vec3(0.035, 0.07, 0.04), sky, smoothstep(BANK.x, BANK.y, r.y + (a.x - 0.5) * BANK.y * 0.27));
+        vec3 mirrored = mix(${ART ? glcs(ART.water.bank) : 'vec3(0.035, 0.07, 0.04)'}, sky, smoothstep(BANK.x, BANK.y, r.y + (a.x - 0.5) * BANK.y * 0.27));
         float glint = pow(max(dot(r, OW_SUN), 0.0), 260.0) * ${TIME.glint[0].toFixed(1)};
         #ifdef BIG_LAKE
         // glitter: wavelets catching the sun in a broad path toward it
@@ -76,7 +77,18 @@ export function makeWaterMaterial(big = false) {
         #endif
         // the water itself: clear and green over the shallows, dark where it is deep
         float depth = max(-vShore, 0.0) * 0.45;
-        vec3 body = mix(vec3(0.11, 0.17, 0.12), vec3(0.014, 0.05, 0.05), smoothstep(0.0, 1.1, depth));
+${PAPER_STYLE ? `        // (the low-poly style: a sheet of paper facets drifting, each one flat tone from shallow to deep, the odd one
+        // catching the sky, and a white cut edge along the shore)
+        vec2 pc = owTri((p + vec2(uTime * 0.25, uTime * 0.11)) / PAPER_F) * PAPER_F;
+        float hf = owHash(pc * 3.17);
+        float hg = owHash(pc * 1.31 + 9.7);
+        vec3 body = mix(${glcs(hex(PAPER_STYLE.paper.water.shallow))}, ${glcs(hex(PAPER_STYLE.paper.water.deep))}, smoothstep(0.0, 1.1, depth + (hf - 0.5) * 0.5));
+        body *= 0.9 + 0.2 * hg;
+        float fr = floor(fresnel * 3.0 + hf) / 3.0;
+        vec3 col = mix(body, mix(sky, vec3(1.0), 0.25), clamp(fr, 0.0, 1.0) * 0.6) + ${glc(COLORS.sun)} * min(glint, 1.5) * step(0.6, hg);
+        float foam = (1.0 - smoothstep(0.1, 0.16 + 0.1 * hf, -vShore)) * step(0.02, -vShore);
+        col = mix(col, vec3(0.95, 0.97, 0.95), foam * 0.85);
+        float alpha = step(0.02, -vShore) * mix(0.82, 1.0, clamp(fr + foam, 0.0, 1.0));` : `        vec3 body = mix(${ART ? glcs(ART.water.shallow) : 'vec3(0.11, 0.17, 0.12)'}, ${ART ? glcs(ART.water.deep) : 'vec3(0.014, 0.05, 0.05)'}, smoothstep(0.0, 1.1, depth));
 ${
           STYLE
             ? /* glsl */ `// the watercolour (timeofday.js STYLE): marbled washes of blue and teal that drift with the ripples (the noise already read)
@@ -87,7 +99,7 @@ ${
 `
             : ''
         }        vec3 col = mix(body, mirrored, fresnel) + ${glc(COLORS.sun)} * glint;
-        float alpha = smoothstep(-0.05, 0.75, -vShore) * mix(0.8, 1.0, fresnel);
+        float alpha = smoothstep(-0.05, 0.75, -vShore) * mix(0.8, 1.0, fresnel);`}
         gl_FragColor = vec4(col, alpha);
         #include <fog_fragment>
       }`,

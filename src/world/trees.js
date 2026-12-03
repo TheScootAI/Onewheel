@@ -7,8 +7,10 @@ import * as THREE from 'three';
 import { Tree, TreePreset } from 'ez-tree';
 import { downloads, fileName } from '../downloads.js';
 import { shared, glcs } from './env.js';
-import { TIME, STYLE } from '../timeofday.js';
+import { TIME, STYLE, ART } from '../timeofday.js';
 import { smoothstep } from '../util.js';
+import { PAPER_STYLE } from '../timeofday.js';
+import { lowPolyTree, TREE_METRICS } from './lowpoly.js';
 
 // Fewer, larger leaf cards and thinner twigs: shrubs are everywhere, so they must be cheap.
 const bushTweak = (o) => {
@@ -38,7 +40,7 @@ const brushTweak = (o) => {
  * kind: conifer | broadleaf | aspen | bush
  * height: target height in metres; keepLevels: branch levels kept in the mid LOD
  */
-const TREE_DEFS = [
+export const TREE_DEFS = [
   { name: 'pineA', preset: 'Pine Large', seed: 4411, height: 31, kind: 'conifer', keepLevels: 0, tweak: (o) => { o.branch.children[0] = 84; o.leaves.count = 16; o.leaves.size *= 1.12; } },
   { name: 'pineB', preset: 'Pine Large', seed: 9127, height: 25, kind: 'conifer', keepLevels: 0, tweak: (o) => { o.branch.children[0] = 72; o.leaves.count = 16; o.leaves.size *= 1.15; o.branch.start[1] = 0.36; } },
   { name: 'pineC', preset: 'Pine Medium', seed: 733, height: 18, kind: 'conifer', keepLevels: 0, tweak: (o) => { o.branch.children[0] = 64; o.leaves.count = 20; o.leaves.size *= 1.3; } },
@@ -128,7 +130,105 @@ float owLodFade(vec3 origin, vec2 fade) {
 `;
 
 /** Leaf photos are stored premultiplied; undo it so cut-out edges keep their colour. */
-export const UNPREMULTIPLY_GLSL = `diffuseColor.rgb /= max( diffuseColor.a, 0.04 );`;
+// (the cartoon look's leaf maps are drawn here with their colour bled under the cut-out: nothing to undo)
+export const UNPREMULTIPLY_GLSL = ART ? '' : `diffuseColor.rgb /= max( diffuseColor.a, 0.04 );`;
+
+// --- The cartoon look's foliage (timeofday.js ART.foliage): each leaf card is a rounded clump instead of a
+// photo of a twig. A broadleaf's is a puff of round lobes, lit from the top left and shaded teal underneath;
+// a conifer's a bough of stacked scalloped tiers. Drawn once per leaf type on a canvas: the colour is laid
+// over the WHOLE tile (so no dark fringe shows at a mip-mapped edge) and the cut-out is a separate mask.
+const _leafMaps = new Map();
+function cartoonLeafMap(type) {
+  if (_leafMaps.has(type)) return _leafMaps.get(type);
+  const S = 256;
+  const [light, mid, dark, rim] = ART.foliage.leaf[type] || ART.foliage.leaf.oak; // (rim: a lobe's own edge, between mid and dark)
+  const mk = () => {
+    const c = document.createElement('canvas');
+    c.width = c.height = S;
+    return c;
+  };
+  const colC = mk();
+  const mskC = mk();
+  const g = colC.getContext('2d');
+  const m = mskC.getContext('2d');
+  g.fillStyle = mid;
+  g.fillRect(0, 0, S, S);
+  m.fillStyle = '#000';
+  m.fillRect(0, 0, S, S);
+  m.fillStyle = '#fff';
+  let h = type.length * 7919 + type.charCodeAt(0) * 104729;
+  const rnd = () => {
+    h = (Math.imul(h, 1664525) + 1013904223) | 0;
+    return (h >>> 8) / 16777216;
+  };
+  // one lobe: a disc in the mask; in the colour a wider disc shaded from a highlight up and to the left
+  // down to the shade colour at its lower rim (wider, so the lobe's colour reaches under its neighbours' edges)
+  const lobe = (x, y, r) => {
+    m.beginPath();
+    m.arc(x, y, r, 0, 7);
+    m.fill();
+    const gr = g.createRadialGradient(x - r * 0.3, y - r * 0.42, r * 0.08, x, y, r * 1.12);
+    gr.addColorStop(0, light);
+    gr.addColorStop(0.7, mid);
+    gr.addColorStop(1, rim);
+    g.fillStyle = gr;
+    g.beginPath();
+    g.arc(x, y, r * 1.12, 0, 7);
+    g.fill();
+  };
+  if (type === 'pine') {
+    // a bough: tiers of scallops, the widest at the stem end (the bottom of the card), each over the one below
+    const TIERS = 4;
+    for (let k = 0; k < TIERS; k++) {
+      const f = k / (TIERS - 1);
+      const y = 214 - f * 168;
+      const half = 96 * Math.pow(1 - f, 0.8) + 16;
+      const n = Math.max(1, Math.round(half / 28));
+      for (let i = 0; i < n; i++) {
+        const u = n === 1 ? 0 : (i / (n - 1)) * 2 - 1;
+        lobe(128 + u * (half - 24) + (rnd() - 0.5) * 6, y + Math.abs(u) * 14 + (rnd() - 0.5) * 6, 27 + (1 - f) * 9 + rnd() * 5);
+      }
+    }
+  } else {
+    // a puff: the lower lobes first, so the upper ones (the lit side) lie over them
+    const lobes = [];
+    for (let i = 0; i < 9; i++) {
+      const a = (i / 9) * 6.283 + rnd() * 0.5;
+      const d = 0.55 + rnd() * 0.45;
+      lobes.push([128 + Math.cos(a) * d * 62, 124 + Math.sin(a) * d * 64, 38 + rnd() * 16]);
+    }
+    lobes.push([128, 118, 62]);
+    lobes.sort((p, q) => q[1] - p[1]);
+    for (const [x, y, r] of lobes) lobe(x, y, r);
+  }
+  // the whole clump is shaded toward its underside
+  const under = g.createLinearGradient(0, 70, 0, 236);
+  under.addColorStop(0, dark + '00');
+  under.addColorStop(1, dark + 'b0');
+  g.fillStyle = under;
+  g.fillRect(0, 0, S, S);
+  const col = g.getImageData(0, 0, S, S).data;
+  const msk = m.getImageData(0, 0, S, S).data;
+  const data = new Uint8Array(S * S * 4);
+  for (let y = 0; y < S; y++) {
+    for (let x = 0; x < S; x++) {
+      const s = (y * S + x) * 4;
+      const d = ((S - 1 - y) * S + x) * 4; // (a data texture's first row is the bottom of the card)
+      data[d] = col[s];
+      data[d + 1] = col[s + 1];
+      data[d + 2] = col[s + 2];
+      data[d + 3] = msk[s];
+    }
+  }
+  const tex = new THREE.DataTexture(data, S, S, THREE.RGBAFormat);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.generateMipmaps = true;
+  tex.needsUpdate = true;
+  _leafMaps.set(type, tex);
+  return tex;
+}
 
 const LEAF_LIGHTING = (LEAF_LIGHT_GLSL + THREE.ShaderChunk.lights_lambert_pars_fragment).replace(
   /float dotNL = saturate[^;]*;\s*vec3 irradiance = dotNL \* directLight\.color;\s*reflectedLight\.directDiffuse \+= irradiance \* BRDF_Lambert\( material\.diffuseColor \);/,
@@ -181,7 +281,9 @@ const ORIGIN_GLSL = /* glsl */ `
 const BARK_VERT = /* glsl */ `
 #include <begin_vertex>
 ${ORIGIN_GLSL}
-transformed = owSway(transformed, owOrigin, uTreeH);
+${ART && ART.bark.flare ? `// the cartoon look: a trunk flares out to its roots (drawn only: the collider is the grown trunk's)
+if (uBarkFlex < 0.5) transformed.xz *= 1.0 + ${ART.bark.flare.toFixed(2)} * exp(-position.y / (uTreeH * 0.035 + 0.25));
+` : ''}transformed = owSway(transformed, owOrigin, uTreeH);
 #ifdef USE_INSTANCING
 // thin stems bend with their leaves; the higher up a stem, the more it gives
 if (uBarkFlex > 0.0) transformed += owPushLocal(transformed, uBarkFlex * clamp(position.y / uTreeH * 1.6, 0.0, 1.0));
@@ -204,7 +306,7 @@ ${ORIGIN_GLSL}
 `;
 
 /** Wind for any tree material; `lit` materials also get the LOD fade + base-height varyings. */
-function patchTree(shader, uniforms, leaf, lit) {
+export function patchTree(shader, uniforms, leaf, lit) {
   Object.assign(shader.uniforms, uniforms);
   shader.vertexShader = shader.vertexShader.replace('#include <common>', `#include <common>\n${TREE_VERT_PARS}`).replace('#include <begin_vertex>', leaf ? LEAF_VERT : BARK_VERT);
   if (!lit) {
@@ -223,6 +325,10 @@ function patchTree(shader, uniforms, leaf, lit) {
   shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>\n${TREE_FRAG_PARS}`);
 }
 
+// The cartoon look's clumps are solid where a photo of a twig was mostly air: a bough between the camera and the
+// rider hid the rider. Leaves dither away close to the camera (a fade by distance in the shader: nothing pops).
+const NEAR = ART ? ` * step( owH, smoothstep( ${ART.foliage.near[0].toFixed(1)}, ${ART.foliage.near[1].toFixed(1)}, distance( vWPos, cameraPosition ) ) * 1.02 )` : '';
+
 function makeLeafMaterial(map, alphaTest, uniforms) {
   const mat = new THREE.MeshLambertMaterial({
     map,
@@ -240,7 +346,7 @@ function makeLeafMaterial(map, alphaTest, uniforms) {
   ${UNPREMULTIPLY_GLSL}
   // keep coverage as cards shrink with distance, then dither out into the impostor
   diffuseColor.a *= 1.0 + distance( vWPos, cameraPosition ) * 0.018;
-  { float owH = owHash( gl_FragCoord.xy ); diffuseColor.a *= step( owH, vOwFade * 1.02 ) * step( vOwFadeIn, owH ); }
+  { float owH = owHash( gl_FragCoord.xy ); diffuseColor.a *= step( owH, vOwFade * 1.02 ) * step( vOwFadeIn, owH )${NEAR}; }
 `,
     );
   };
@@ -249,7 +355,7 @@ function makeLeafMaterial(map, alphaTest, uniforms) {
   return mat;
 }
 
-function makeBarkMaterial(src, uniforms) {
+function makeBarkMaterial(src, uniforms, kind) {
   const mat = new THREE.MeshStandardMaterial({
     map: src.map,
     normalMap: src.normalMap,
@@ -258,7 +364,9 @@ function makeBarkMaterial(src, uniforms) {
     metalness: 0,
     color: new THREE.Color(0.82, 0.8, 0.78),
   });
-  mat.normalScale.set(1.4, 1.4);
+  const B = ART && ART.bark;
+  const barkColor = B && (kind === 'aspen' ? B.aspen : B.color); // (an aspen keeps its pale trunk)
+  mat.normalScale.set(B ? B.normal : 1.4, B ? B.normal : 1.4);
   // A burnt forest (world/burnplan.js): forest.js puts a mesh's charred trees after its living
   // ones in the instance buffer and sets uBurnFrom to the first of them (their leaves are not drawn).
   mat.userData.burnFrom = { value: 1e9 };
@@ -271,7 +379,9 @@ function makeBarkMaterial(src, uniforms) {
     shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vOwBurnt;').replace(
       '#include <map_fragment>',
       /* glsl */ `
-  #include <map_fragment>
+  #include <map_fragment>${B ? `
+  // the cartoon look: red-brown bark, the photo only a soft grain in it
+  diffuseColor.rgb = mix( diffuseColor.rgb, ${glcs(barkColor)} * ( 0.55 + 1.5 * dot( diffuseColor.rgb, vec3( 0.333 ) ) ), ${B.flat.toFixed(2)} );` : ''}
   { float owH = owHash( gl_FragCoord.xy ); if ( owH > vOwFade * 1.02 || owH < vOwFadeIn ) discard; }
   // moss + damp darkening toward the root flare
   {
@@ -286,17 +396,87 @@ function makeBarkMaterial(src, uniforms) {
 `,
     );
   };
-  mat.customProgramCacheKey = () => 'ow-bark';
+  mat.customProgramCacheKey = () => 'ow-bark' + (B && kind === 'aspen' ? '-aspen' : '');
   return mat;
 }
 
 /** Shadow-pass material: same wind as the visible mesh; leaves keep their cut-out. */
-function makeDepthMaterial(uniforms, leafMap, alphaTest = 0) {
-  const leaf = !!leafMap;
+function makeDepthMaterial(uniforms, leafMap, alphaTest = 0, paperLeaf = false) {
+  const leaf = !!leafMap || paperLeaf;
   const mat = new THREE.MeshDepthMaterial({ map: leafMap || null, alphaTest: leaf ? Math.min(alphaTest, 0.4) : 0, side: THREE.DoubleSide });
   mat.onBeforeCompile = (shader) => patchTree(shader, uniforms, leaf, false);
   mat.customProgramCacheKey = () => (leaf ? 'ow-leaf-depth' : 'ow-bark-depth');
   return mat;
+}
+
+/**
+ * The low-poly style's tree material (paper.js, lowpoly.js): flat colour per facet, lit per facet, no photos.
+ * The same wind, push, level-of-detail dither and shadow-caster thinning as the classic ones (patchTree), and
+ * a charred trunk (burnplan.js) by the same uBurnFrom rule.
+ */
+function makePaperMaterial(uniforms, leaf) {
+  const mat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+  if (!leaf) mat.userData.burnFrom = { value: 1e9 };
+  mat.onBeforeCompile = (shader) => {
+    patchTree(shader, uniforms, leaf, true);
+    if (!leaf) {
+      shader.uniforms.uBurnFrom = mat.userData.burnFrom;
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nuniform float uBurnFrom;\nvarying float vOwBurnt;')
+        .replace('#include <fog_vertex>', '#include <fog_vertex>\n#ifdef USE_INSTANCING\nvOwBurnt = step( uBurnFrom, float( gl_InstanceID ) );\n#else\nvOwBurnt = 0.0;\n#endif');
+      shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vOwBurnt;');
+    }
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <color_fragment>',
+      `#include <color_fragment>
+  { float owH = owHash( gl_FragCoord.xy ); if ( owH > vOwFade * 1.02 || owH < vOwFadeIn ) discard; }${leaf ? '' : '\n  if ( vOwBurnt > 0.5 ) diffuseColor.rgb = vec3( 0.03, 0.027, 0.026 ) * ( 0.7 + 2.5 * dot( diffuseColor.rgb, vec3( 0.333 ) ) );'}
+`,
+    );
+  };
+  mat.customProgramCacheKey = () => (leaf ? 'ow-paper-leaf' : 'ow-paper-bark');
+  return mat;
+}
+
+/** One low-poly prototype: lowpoly.js's meshes on the classic tree's own numbers (treemetrics.js), so forest.js plants it exactly where the classic one stands. */
+function buildPaperPrototype(m, index) {
+  const geo = lowPolyTree(m, index);
+  const uniforms = {
+    uTime: shared.uTime,
+    uWind: shared.uWind,
+    uTreeH: { value: m.height },
+    uFlutter: { value: 0 }, // (a facet's corners must move together)
+    uBarkFlex: { value: m.kind === 'bush' ? 0.8 : m.height < 10 ? 0.35 : 0 },
+    uRider: shared.uRider,
+    uWake: shared.uWake,
+    uRiderDir: shared.uRiderDir,
+    uFade: { value: new THREE.Vector2(1e5, 1e5 + 1) },
+    uFadeIn: { value: new THREE.Vector2(-2, -1) },
+    uShadowCap: { value: new THREE.Vector2(1e5, 1e5 + 1) },
+    uEye: shared.uEye,
+  };
+  const uniforms0 = { ...uniforms, uFade: { value: new THREE.Vector2(1e5, 1e5 + 1) }, uFadeIn: { value: new THREE.Vector2(-2, -1) } };
+  return {
+    name: m.name,
+    kind: m.kind,
+    height: m.height,
+    crownRadius: m.crownRadius,
+    lowReach: Float32Array.from(m.lowReach),
+    trunkRadius: m.trunkRadius,
+    paper: true,
+    uniforms,
+    uniforms0,
+    bark: geo.bark,
+    leaves: geo.leaves,
+    shadowBark: geo.bark[1],
+    shadowLeaves: geo.leaves[1],
+    barkMat: makePaperMaterial(uniforms, false),
+    leafMat: makePaperMaterial(uniforms, true),
+    barkMat0: makePaperMaterial(uniforms0, false),
+    leafMat0: makePaperMaterial(uniforms0, true),
+    barkDepth: makeDepthMaterial(uniforms),
+    leafDepth: makeDepthMaterial(uniforms, null, 0, true),
+    leafTint: new THREE.Color(1, 1, 1),
+  };
 }
 
 /** Grow one prototype and return geometry (in metres) + materials. */
@@ -425,12 +605,15 @@ function buildPrototype(def) {
     g.boundingSphere = lGeo.boundingSphere;
     return g;
   };
-  const lLow = thinFoliage(2, 1.38); // mid LOD
+  // (the cartoon look: fewer, fuller clumps at every level, ART.foliage.thin; the crown's size, crownRadius and lowReach above are the grown tree's either way)
+  const F = ART && ART.foliage;
+  const lLow = F ? thinFoliage(F.thin[1][0], F.thin[1][1]) : thinFoliage(2, 1.38); // mid LOD
   // What the sun sees: a sixth of the cards at 2.35 times the size (5.5 times the area, so
   // about the same cover). A shadow map cannot resolve individual leaves, so every tree casts
   // with this (and the mid-LOD trunk). It was a quarter at 1.9 until casters were picked by
   // where their shadow falls (CLAUDE.md "Pop-in"): at a low sun that is many more trees.
-  const lShadow = thinFoliage(6, 2.35);
+  const lShadow = F ? thinFoliage(F.thin[2][0], F.thin[2][1]) : thinFoliage(6, 2.35);
+  const lFull = F ? thinFoliage(F.thin[0][0], F.thin[0][1]) : lGeo;
 
   const srcBark = tree.branchesMesh.material;
   const srcLeaf = tree.leavesMesh.material;
@@ -466,7 +649,8 @@ function buildPrototype(def) {
       t.anisotropy = 4; // bark is seen at grazing angles up the trunk
     }
   }
-  const leafMap = srcLeaf.map;
+  // (a bush with aspen leaves wears the ash's green clump: gold is for the aspens themselves)
+  const leafMap = F ? cartoonLeafMap(def.kind === 'bush' && opts.leaves.type === 'aspen' ? 'ash' : opts.leaves.type) : srcLeaf.map;
   leafMap.anisotropy = 2;
 
   const trunkRadius = (opts.branch.radius[0] || 1) * s * (def.kind === 'bush' ? 0.3 : 0.92);
@@ -480,16 +664,16 @@ function buildPrototype(def) {
     uniforms,
     uniforms0,
     bark: [bGeo, bLow],
-    leaves: [lGeo, lLow],
+    leaves: [lFull, lLow],
     shadowBark: bLow,
     shadowLeaves: lShadow,
-    barkMat: makeBarkMaterial(barkTex, uniforms), // LOD1 (and the shadow casters' colour pass, which draws nothing)
+    barkMat: makeBarkMaterial(barkTex, uniforms, def.kind), // LOD1 (and the shadow casters' colour pass, which draws nothing)
     leafMat: makeLeafMaterial(leafMap, srcLeaf.alphaTest, uniforms),
-    barkMat0: makeBarkMaterial(barkTex, uniforms0), // LOD0: same program, its own fade
+    barkMat0: makeBarkMaterial(barkTex, uniforms0, def.kind), // LOD0: same program, its own fade
     leafMat0: makeLeafMaterial(leafMap, srcLeaf.alphaTest, uniforms0),
     barkDepth: makeDepthMaterial(uniforms),
     leafDepth: makeDepthMaterial(uniforms, leafMap, srcLeaf.alphaTest),
-    leafTint: new THREE.Color(srcLeaf.color),
+    leafTint: F ? new THREE.Color(srcLeaf.color).lerp(new THREE.Color(1, 1, 1), 0.6) : new THREE.Color(srcLeaf.color),
   };
 }
 
@@ -499,6 +683,12 @@ function buildPrototype(def) {
  */
 export async function buildPrototypes(onProgress) {
   const out = [];
+  if (PAPER_STYLE) {
+    // the low-poly style: fifteen folded-paper trees, nothing grown and no photos (lowpoly.js)
+    TREE_DEFS.forEach((def, i) => out.push(buildPaperPrototype(TREE_METRICS.find((m) => m.name === def.name), i)));
+    if (onProgress) await onProgress(1);
+    return out;
+  }
   for (const def of TREE_DEFS) {
     out.push(buildPrototype(def));
     if (onProgress) await onProgress(out.length / TREE_DEFS.length);
