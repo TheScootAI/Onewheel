@@ -239,7 +239,8 @@ tests/
   sections-world.mjs  world outside a section, hashed
   fixtures/  section-*.json
   pileup-crew.mjs  player and two friends, pile-ups
-  stepoff.test.mjs docs.test.mjs storybook.test.mjs toon.test.mjs paper.test.mjs  the rest are named in Features
+  stepoff.test.mjs docs.test.mjs storybook.test.mjs toon.test.mjs paper.test.mjs  hud.test.mjs original-shader.test.mjs  the FPS readout; Original's shader text hash
+  the rest are named in Features
 tools/
   testsum.mjs  the tests, short
   where.mjs  a trail feature's count, positions

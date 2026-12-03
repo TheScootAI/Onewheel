@@ -438,7 +438,8 @@ Workshop), `post.js`, `quality.js`, `adapt.js` (load shedding), `util.js`.
 - `npm test` runs the headless suite in `tests/` (about 5 minutes). The physics, the world
   functions and the ragdoll import neither three.js nor the DOM, so they run in plain Node.
   The ride numbers in `tests/physics.test.mjs` are the agreed tune: change them together with
-  the constants.
+  the constants. After an edit, a hook runs only the few tests for that file; the full suite is
+  run on request (`node tools/testsum.mjs`).
 - `node tools/shot.cjs <url> <out.png>` takes a headless screenshot. Add `?frames=3` to the URL
   so the render loop stops, and drive the game through `window.__tf` (`run(seconds, opts)`,
   `view(from, to)`).

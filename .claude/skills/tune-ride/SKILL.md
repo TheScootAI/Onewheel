@@ -47,8 +47,8 @@ Units are SI (m, s, m/s). 1 m/s = 2.237 mph. Sign conventions are at the top of
 1. Write the target as a test first, or adjust the existing one, in
    `tests/physics.test.mjs`. `tests/helpers.mjs` has `ride()` (autopilot along the trail
    with a throttle function) and `cruise(speed)`.
-2. Change the constant. `npm test` runs in a few seconds (and the post-edit hook runs it
-   for you after each edit to these files).
+2. Change the constant. `node tools/testsum.mjs physics` takes about 15 s (and the post-edit hook runs a
+   tight group of a few tests for you after each edit to these files; the full suite runs on request).
 3. Report the measured result to the owner, not the intent: "cruises at 22.8 mph at 60%
    lean, nosedives 2.5 s after 23 mph at full lean".
 
