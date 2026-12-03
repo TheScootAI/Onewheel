@@ -93,6 +93,22 @@ test('the look-back is a hard cut: in front on the frame it is held, behind on t
   assert.ok(Math.abs(after.z - out.z) < 0.02 && Math.abs(after.y - out.y) < 0.02 && Math.abs(after.fwd - out.fwd) < 0.02, 'steady after the cut back');
 });
 
+test('on the cut the arm takes its new length at once: short of a friend ahead looking back, full length again let go', () => {
+  const { chase, sim, frame } = rig();
+  for (let i = 0; i < 120; i++) frame();
+  const full = chase.dist;
+  // a friend 3 m ahead on the line: the reversed arm would end inside him
+  const friend = { x: sim.x, z: sim.z + 3 };
+  chase.others = [friend];
+  chase.lookBack = true;
+  friend.z = sim.z + sim.v * dt + 3; // (where he is when the next frame steps the rider)
+  frame();
+  assert.ok(Math.abs(chase.dist - Math.max(1.6, 3 - LOOK_SHORT)) < 0.05, `the hold frame: stopped short of him (${chase.dist.toFixed(2)})`);
+  chase.lookBack = false;
+  frame();
+  assert.ok(Math.abs(chase.dist - full) < 0.05, `the frame let go: full length at once (${chase.dist.toFixed(2)} of ${full.toFixed(2)})`);
+});
+
 test('a crash cuts straight back, and snap() clears it', () => {
   const { chase, sim, frame } = rig();
   for (let i = 0; i < 60; i++) frame();

@@ -255,7 +255,7 @@ export function controlsHelp(fam = 'xbox', first = 'keys') {
       title: 'Touch screen',
       rows: [
         ['left thumb ↑ ↓', 'speed: up to go, down to brake or stick a landing'],
-        ['right thumb ← →', 'steer (Redwood (Easy): any thumb)'],
+        ['right thumb ← →', 'steer'],
         ['Jump button', 'hold to load, let go as you hit a rock to bonk'],
         ['❚❚ top right', 'pause and menu'],
         ['look behind, taunt', 'a controller or the keyboard'],
