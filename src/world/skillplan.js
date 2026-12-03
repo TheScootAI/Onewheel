@@ -65,8 +65,8 @@ const STEP = 0.05; // spacing of a profile table
 const LANE = [7, 8]; // m before and after a feature kept clear of plants: the way in and the way out
 const LANE_HALF = 1.5; // ...this far either side of its centre line (plus its own half width)
 
+export const SEESAW_T = 0.15; // the plank's slope when an end is down (8.5 degrees)
 export const SEESAW_L = 6.6; // m long (6 until the owner: "See saws need to be a couple feet longer": +0.6 m, 2 ft)
-export const SEESAW_T = 0.45 / (SEESAW_L / 2); // the plank's slope when an end is down (7.8 degrees): the low end on the ground, the far end 0.9 m up, as when it was 6 m long and 0.15
 export const SEESAW_TURN = 0.9; // m either side of the pivot within which it turns over
 
 // --- Shapes -----------------------------------------------------------------------------
