@@ -1,0 +1,149 @@
+# Tail drag: steep descents
+
+The owner (2026-12-03): "Now there is a down side of these hills and that is going down them. The tail drags and make a
+scraping sound and you loose control. The rider must commit and lean forward or go down hard! It is one of the hardest
+and most fun things to do, so we will spend some time to get it right."
+
+Then: "So when heading down hill and pressing forward, the board should tilt down slightly so it is not scraping. That
+is why you need to commit and go! The riders should be saying something about that as well on these steeps. Most of my
+falls are going down these and also the most satisfying moments of riding one out."
+
+A first version, meant to be tuned by feel. Nothing here (feel, the sound, the rumble, the frame rate) has been checked
+on a device: there is no GPU, speaker or controller in the build environment.
+
+## How it works
+
+`physics.js` "Tail drag" (its header comment is the specification; the numbers are exported constants there).
+
+- The board balances against gravity, not the ground, so down a face the trailing end (the tail; riding switch, the
+  nose: everything is written for `travelSign`) comes toward the dirt by the face's angle `theta`, measured over
+  `TAIL_SPAN` 1 m either side of the wheel along the way of travel (a rock or a roller is not a face).
+- The rider tips it: full lean toward the way of travel puts the front end down by `TAIL_TRIM_FWD` 0.38 rad; full
+  braking lifts it `TAIL_TRIM_BACK` 0.1 rad; speed gives up to `TAIL_MOMENTUM` 0.1 rad from 3 to 9 m/s.
+  `tailRel = theta - trim - momentum`; past `TAIL_TOUCH` 0.357 rad (the board model's tail bumper, 0.41 m behind the
+  axle, on flat ground) it digs in, whole `TAIL_DIG` 0.25 rad further on. So the commit a face asks for rises with its
+  steepness (`sim.tailNeed`): nothing under about 37 % for a rider not braking, about 26 % braking in full.
+- Contact for `TAIL_ONSET` 1.2 m of travel (at `TAIL_ONSET_V` 2 m/s at least, so a stopped board gets there in 0.6 s)
+  is a scrape, `sim.tailScrape` 0..1. A kicker's back or a ledge's lip is over before that.
+- Scraping: drag `TAIL_DRAG` 1.6 m/s^2, steering mushy (`TAIL_MUSH` half gone at full), a sway at `SW_HZ`
+  (`TAIL_WOB` 0.12 rad roll, `TAIL_WOB_YAW` 0.25 rad/s yaw at full load; its own amplitude, never a speed wobble).
+- The fall: `sim.tailLoad` fills while the scrape is deeper than `TAIL_SAFE` 0.45 (that allowance only while moving;
+  it fades out from 3 to 0.5 m/s, `TAIL_SLOW_V`), at `TAIL_RATE` 1/s times how far past, and `TAIL_SLOW` 2 times more
+  again stopped or rolling back. At 1: `crash('tail')`, the full ragdoll. Clear, it drains at `TAIL_DRAIN` 1.5/s;
+  still scraping inside the allowance, at `TAIL_HOLD_DRAIN` 0.3/s.
+- Commit and it clears: the trailing end lifts, the drag stops, the face pulls the board on. Momentum helps; stopped or
+  going backward is the worst case.
+- The look: grounded on a face, the board's pitch is drawn on the face's terms, from level (nothing) at a fall of 0.15
+  per metre to all of it at 0.25 (`TAIL_SHOW`): deck level, tail on the dirt until the rider leans; committed, the nose
+  visibly down and the tail clear. Only the drawn pitch; physics is unchanged by it.
+- After a tail fall the rider starts again `TAIL_BACK` 10 m above the face's top (`faceTop`), not on the face.
+- Only a board with `sim.tailDrag` set: main.js sets it for the player while riding (`?tail=0` or `?tail=off` turns it
+  off). With it off the step is arithmetically what it was: friends, trail traffic, the tests' raw boards and the
+  editor's section check are bit for bit unchanged (`tests/tailscrape.test.mjs` hashes a friend's ride).
+
+The rest of the game:
+
+| Where | What |
+| --- | --- |
+| `health.js` | cause `'tail'`: `min(max(speed damage, min(TAIL_BASE 10 + 1.4 x speed damage, TAIL_MAX 55)), NOSE_MAX)`: 16 at 3 mph, 24 at 10 mph; never a knockout alone from full health, never more than a nosedive. `FALL_NAME` "a dragging tail" |
+| `hud.js` | while `tailScrape` > 0.15: "Lean forward — tail dragging" (the calm warn style); the fall: "Tail drag — commit and lean forward" |
+| `audio.js` | `_scrape()`: noise through a highpass 700 Hz and a band (`SCRAPE_BAND` 1500 to 2800 Hz) plus a sawtooth 90 Hz grind, chattered by a sawtooth LFO (`SCRAPE_CHATTER` 14 to 26 Hz), through the grit's soft cap; `SCRAPE_LEVEL` 0.16 at a full scrape, `SCRAPE_MIN` 0.35 at the first touch, louder from `SCRAPE_V` 2.5 m/s. Lazy: nothing is built until the first scrape. Not yet measured with `tools/soundlevel.cjs` |
+| `rumble.js` | channel `scrape`: a grinding buzz with the scrape, pulsed at the sway; mixed like the others, stopped by `stop()` |
+| `rider/dust.js` | a spray behind the trailing end (`TAIL_PUFFS` 26, `TAIL_PER_MS`, `TAIL_FLECK` light flecks, `TAIL_AT` 0.41 m) |
+| `main.js` | `TAIL_SHAKE` 0.012 m of camera-free board shake; `sim.onTail` to chatter; the rumble in `feel()` |
+| `chatter.js` | `steepScrape` / `steepCommit` / `steepClear` / `steepFall` (cooldowns 20 / 20 / 25 / 0 s, priority as a steep drop's): only a speaker who has a recorded line for it speaks, so all four are silent today |
+
+## Measurements
+
+`node tools/grades.mjs [--from] [--to] [--over G]` (steepest descents per kind of place). z 0 to 65000, fall per
+metre over +-0.45 / +-1 / +-2 m, the usual way of travel:
+
+| Kind | +-0.45 | +-1 (the tail's span) | +-2 | Notes |
+| --- | --- | --- | --- | --- |
+| grand hill | 0.48 | 0.48 | 0.48 | the plunge; the long face below is 0.26 |
+| long steep | 0.45 | 0.45 | 0.44 | faces 0.35 to 0.45 |
+| steep drop | 0.61 | 0.55 | 0.46 | short chutes |
+| mountain | 0.27 | 0.25 | 0.16 | 0.30 the other way |
+| sidewinder | 0.69 | 0.27 | 0.20 | |
+| ordinary | 0.82 | 0.41 | 0.30 | short spikes only; 0.29 to 0.31 over 14 to 27 m at s 17560, 42750, 45600 the other way |
+| by a cabin / river / stream | 0.75 to 0.78 | 0.35 to 0.42 | 0.25 to 0.35 | banks and clearings, short |
+| trail drop (ledge) | 0.93 | 0.59 | 0.37 | over before `TAIL_ONSET` |
+| pump / flow | 0.31 | 0.28 | 0.23 | |
+
+The tail touches from 0.373 (not braking) and 0.263 (braking in full).
+
+`node tools/tailride.mjs [--from] [--to] [--speed] [--commit]` (the autopilot, tail drag on):
+
+- At its own pace (it brakes down faces to its trail speed), z 0 to 65000: 49 scrapes, 0 falls. Every steep drop
+  scrapes 0.4 to 1.0 s at 7.8 mph; long steeps scrape 8 to 10 s at about 8.5 mph braking (lean -0.38), load 0; grand
+  hills 2.8 s on the plunge. No scrape on ordinary trail or a mountain.
+- `--commit`: no scrapes at all, but every long steep then ends in a 'rut' fall at 19 to 28 mph at the bottom (the
+  long steeps' rut rules: see open questions).
+
+Scenarios (scratch scripts, numbers in `tests/tailscrape.test.mjs` where pinned):
+
+- Stopped and braking on a long steep's face: falls in 0.8 to 4 s. Stopped on a grand hill's plunge: 1.7 s.
+- Committing mid-scrape recovers; dropping in committed never scrapes.
+- Steep drops never throw anyone: too short to fill the load moving.
+- An editor section hill of 18 m over 30 m (about 90 % descent): neutral or braking falls in about 2 to 3.4 s; half lean
+  scrapes and rides at 23 mph; full lean is clean at 29 mph.
+
+## What to tune first
+
+1. `TAIL_SAFE` (how deep a moving scrape may go before it threatens a fall): the line between "scary but holding" and
+   "going down". Lower it and braking down a long steep starts to throw you.
+2. `TAIL_TRIM_FWD` (how much a lean lifts the tail): how much commit a face asks for.
+3. `TAIL_TOUCH` (where contact starts): which faces scrape at all.
+4. `TAIL_RATE` / `TAIL_SLOW` (how long the grace is), and `SCRAPE_LEVEL` for the sound.
+
+## Test
+
+`tests/tailscrape.test.mjs`: the numbers; ordinary trail and a mountain never scrape; stopped braking on a long steep
+or the plunge falls 'tail' in time; committing recovers; committed descents are clean; braking at about 8 mph holds; the
+switch mirror; the drawn pitch; Redwood; the restart above the face; health; friends bit for bit without the flag; the
+voices silent until recorded; an editor 18 m hill.
+
+## Rules that must not break
+
+- Player only (`sim.tailDrag`); off, the step is the old one exactly (friends' hashes, the section check).
+- No scrape on ordinary trail or a mountain's legs at the autopilot's pace (`tools/grades.mjs --over 0.37` lists none).
+- A tail fall costs more than an ordinary fall of that speed and never more than a nosedive, never a knockout alone.
+- Mirrored by `travelSign`: riding switch, the nose drags.
+- Voices only through `chatter.js`, silent until a line is recorded.
+
+## For the quick stop (follow-up)
+
+The owner wants the quick stop (X, `stepoff.js`, `QS_*`) to be a hard tail slam that scrapes. The state to reuse lives
+in `BoardSim` (`physics.js`): `_tail()` computes `tailRel` / `tailScrape` / `tailLoad`, `_tailSway()` the sway, and
+`onTail` the events; the effects read only `sim.tailScrape` (and `sim.tailT`): `audio.js` `_scrape`, `dust.js` tail
+spray, the `scrape` rumble channel, the HUD warn. A quick stop that sets `tailScrape` (without the load) would get the
+sound, dust and rumble for free.
+
+## Draft voice lines (not recorded)
+
+`PENDING_STEEP` in `tools/voices.mjs` (not in `SCRIPTS`, so nothing is recorded or played). `steepScrape` is said to
+the player while their tail drags, `steepCommit` when they lean on (the player's own rider when it has the line, else a
+friend), `steepClear` when a face is ridden out, `steepFall` at a tail fall (falls back to the ordinary fall lines).
+
+| Who | Scrape | Commit | Clear | Fall |
+| --- | --- | --- | --- | --- |
+| Rootbeer | "Tail's draggin', buddy! Lean forward!" · "Commit, buddy! Nose down!" · "Hear that scrape? Lean into it!" | "Nose down. Send it!" · "Here we go, buddy! Committing!" · "Float on down!" | "Stuck it, buddy! Clean!" · "Ha! That was a root beer float!" · "Rode it out! Beautiful!" | "Tail caught it, buddy. Gotta commit!" · "Ooh. You sat back on that one." |
+| HowLau | "You're scraping, my man! Lean forward!" · "Weight on the nose, my friend!" · "Tail down! Commit!" | "Committing, my man!" · "Nose down, here we go!" · "Trust the board. Send it!" | "Clean line, my man!" · "That's how you ride a steep!" · "Smooth! Rode it all the way out!" | "Sat back on it, my man." · "Tail grabbed you. Commit next time!" |
+| Gent | "I say, you're dragging your tail!" · "Lean forward, old chap!" · "Commit, dear boy! Nose down!" | "Right. Committing. Tally ho!" · "Nose down, and off we go!" · "Steady nerves. Here goes!" | "Splendid! Ridden out beautifully!" · "Bravo! Clean as a whistle!" · "I say, that was rather heroic!" | "Oh dear. Sat back on that one." · "The tail had other ideas, old bean." |
+| Michelle | "Your tail is scraping! Lean forward!" · "Commit! Nose down!" · "Don't sit back! Go go go!" | "Okay, committing! Send it!" · "Nose down! Here I go!" · "No brakes! Send it!" | "Yes! You stuck it!" · "That was so clean! Counting it!" · "Rode it out! Amazing!" | "Oof! You sat back!" · "Tail caught! That one's tricky!" |
+| Trooper | "Tail contact detected. Lean forward." · "Scraping. Shift weight to the nose." · "Commit. That is an order." | "Committing. Nose down." · "Descent mode. Sending it." · "Weight forward. Executing." | "Descent complete. Flawless." · "Clean run. Impressive." · "Face cleared. No tail contact." | "Tail contact. Rider down." · "Insufficient commitment detected." |
+| Bolt | "Tail scraping! Lean forward, friend!" · "Commit! Nose down one hundred percent!" · "Scrape alert! Weight forward!" | "Commit mode engaged! Send it!" · "Nose down! Turbo descent!" · "Beep beep! Sending it!" | "Clean run! One hundred percent!" · "You stuck it, friend!" · "Steep cleared! Excitement maximum!" | "Tail scrape! Rider down!" · "Commitment at zero percent, friend!" |
+| Ranger | "You're draggin' tail, partner!" · "Lean forward! Commit to it!" · "Don't sit back on a steep, partner!" | "Alright. Nose down. Here goes." · "Committing, partner." · "Lean in and let her run." | "Rode it clean, partner." · "Now that's how you take a steep." · "Stuck it. Nicely done." | "Sat back on it, partner." · "Tail bit you. Gotta commit." |
+| Pixie | "Eek! Your tail is scraping!" · "Lean forward, speedy!" · "Nose down! Commit!" | "Wheee! Nose down!" · "Sparkle and I are committing!" · "Here we go! Send it!" | "Yay! You stuck it!" · "So clean! Sparkle is impressed!" · "You rode it all the way!" | "Oh no! You sat back!" · "The tail got you, speedy!" |
+| Mannequin | "Dude! You're scraping! Lean forward!" · "Commit, bro! Nose down!" · "Bro, don't sit back!" | "Nose down, dude! Sending it!" · "Committing, bro! Let's go!" · "Full send, dude!" | "Dude! You stuck it!" · "So clean, bro!" · "Sick line, dude! Rode it out!" | "Dude, you sat back on it." · "Tail caught you, bro. Commit!" |
+
+To record them: move them into `SCRIPTS` and follow the `voices` skill (the sprites are appended to).
+
+## Open questions
+
+- The autopilot (and so a cautious player braking) scrapes down every long steep and steep drop. Was the intent that
+  braking down a long steep scrapes (as now, holding at about 8 mph), or that only a near stop does?
+- Committing down a long steep lands you at 19 to 28 mph in the ruts at the bottom, which throws you (`rutRide`). The
+  two rules pull against each other: commit, then scrub speed on the run-out.
+- A quick stop on a face now drags the tail (by design, and see the follow-up above).
+- Nose and tail are taken as the same (riding switch drags the nose by the same numbers).

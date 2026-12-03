@@ -290,6 +290,16 @@ the crest and a few out at the edge, a GRAND HILL sign before it; about 52 m dow
 board runs up to about 14 mph; pinned, it nosedives at 33 mph for a lot of damage. Friends stop at the crest to look, then ride it at 12 mph. At 8.3 km of trail
 (`?start=hill`) and 41.5 km (`?start=hill:2`).
 
+**Tail drag.** Down a face steeper than about 37 % (a long steep, a grand hill's plunge, a steep drop's
+chute, a steep hill in an editor section) the board holds itself level, so the back of the deck comes down
+to the dirt: it scrapes (a gritty rasp, a rumble, a spray of dust, a little shake), the steering goes mushy,
+the board sways and drags, and the HUD says "Lean forward — tail dragging". Commit: lean forward (stick up,
+W) and the nose dips, the tail lifts clear and the scrape stops. Braking hard on the face, crawling or
+stopping on it is the worst; keep scraping and you go down hard ("Tail drag — commit and lean forward"),
+which costs more health than an ordinary fall of that speed. Some speed helps: rolling down braking at
+about 8 mph scrapes but holds. Riding switch is the same the other way. Friends never fall to it.
+`?tail=0` turns it off. Details: `docs/features/tail-drag.md`.
+
 **Ruts.** Every couple of km a stretch of tread (25 to 60 m) is worn into two or three ruts that sway
 across the tread, cross or fork. Ride a groove and it is smooth; cross them faster than about 8 mph
 and the board is rocked sideways, and crossing hard (say 25 degrees at 12 mph, or a line change at

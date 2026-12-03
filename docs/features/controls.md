@@ -32,6 +32,12 @@ button (gamepad X / Square, key X) brakes hard to a stop when moving, steps off 
 stick or jump steps back on and is ridden the same step. Redwood and Skyline alike; no touch button (auto only). The
 numbers, the pose and the rules: `step-off.md`.
 
+## Down a steep face: commit (left stick up, W)
+
+Down anything steeper than about 37 % the tail drags unless you lean forward: the left stick up (W) dips the nose and
+lifts the tail clear; braking (stick down) makes it worse, and stopping on a face goes down hard. The same sticks, no new
+control; Redwood alike; riding switch mirrored. `tail-drag.md`.
+
 ## Control modes: Redwood (Easy) and Skyline (Advanced)
 
 - **Now (2026-12-03)**. The owner: "Let's change redwood mode to not have the speed selections on the left.  It controls the same as Skyline, except the max speed is 25 so there is no worry of nosedive."
