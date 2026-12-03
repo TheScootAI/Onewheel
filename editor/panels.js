@@ -39,10 +39,11 @@ export class Panels {
     this.inspectorEl = document.getElementById('inspector');
     this.statusEl = document.getElementById('status');
 
-    this.mode = 'feature'; // 'feature' | 'curve' | 'height' | 'terrain'
+    this.mode = 'select'; // 'select' | 'feature' | 'curve' | 'height' | 'terrain'
     this.activeKind = KIND_KEYS[0];
     this.selected = null; // { kind: 'feature'|'curve'|'height'|'terrain', id }
     this.selectedId = null;
+    this.startZ = null; // optional custom test-ride spawn z (null = game default 80 m before zone.a)
     this.cursorInfo = null;
     this.issues = [];
     this.verdict = null;
@@ -96,6 +97,24 @@ export class Panels {
       this.cursorInfo = info;
       this._updateStatusBar();
     });
+  }
+
+  _selectedS() {
+    if (!this.selected) return null;
+    const { kind, id } = this.selected;
+    const doc = this.model.doc;
+    if (kind === 'feature') return doc.features.find((f) => f.id === id)?.s ?? null;
+    if (kind === 'curve') return (doc.curve ?? []).find((p) => p.id === id)?.s ?? null;
+    if (kind === 'height') return (doc.height ?? []).find((p) => p.id === id)?.s ?? null;
+    if (kind === 'terrain') return (doc.terrain ?? []).find((p) => p.id === id)?.s ?? null;
+    return null;
+  }
+
+  setStartZ(z) {
+    this.startZ = Number.isFinite(z) ? z : null;
+    if (this.viewport.setStartZ) this.viewport.setStartZ(this.startZ);
+    this.renderToolbar();
+    this._updateStatusBar();
   }
 
   setMode(mode) {
@@ -159,6 +178,10 @@ export class Panels {
 
   setActiveKind(kind) {
     if (!KINDS[kind]) return;
+    if (this.mode === 'feature' && this.activeKind === kind) {
+      this.setMode('select');
+      return;
+    }
     this.activeKind = kind;
     this.mode = 'feature';
     this.viewport.setMode('feature');
@@ -193,14 +216,23 @@ export class Panels {
 
     const hasIO = Boolean(this.options.onSave && this.options.onLoadFile);
     const hasRide = Boolean(this.options.onTestRide);
+    const startVal = Number.isFinite(this.startZ) ? String(this.startZ) : '';
 
     this.toolbarEl.innerHTML = `
       <strong style="white-space:nowrap">Trail Float</strong>
       <span class="sep"></span>
-      ${hasRide ? '<button id="btnTestRide" class="test-ride" title="Save draft and open /?section=draft to ride it">Test ride</button><span class="sep"></span>' : ''}
+      ${
+        hasRide
+          ? `<button id="btnTestRide" class="test-ride" title="Save draft and open /?section=draft${startVal ? '&z=' + startVal : ''}">Test ride</button>
+             <input id="inpStartZ" type="number" step="5" value="${startVal}" placeholder="start z" title="Optional spawn z for Test ride (blank = 80m before zone start)" style="width:68px;padding:3px 5px;font-size:12px">
+             <button id="btnStartHere" title="Set Test ride start 25m before selected item (or camera center)">Set start</button>
+             <span class="sep"></span>`
+          : ''
+      }
       <button id="btnUndo" ${this.model.canUndo ? '' : 'disabled'} title="Undo (Ctrl+Z)">Undo</button>
       <button id="btnRedo" ${this.model.canRedo ? '' : 'disabled'} title="Redo (Ctrl+Y)">Redo</button>
       <span class="sep"></span>
+      <button id="btnModeSelect" class="${this.mode === 'select' ? 'active' : ''}" title="Select & drag items without adding new ones (Esc or V)">Select</button>
       <button id="btnModeCurve" class="${this.mode === 'curve' ? 'active-curve' : ''}" title="Bend trail curves (C): click terrain to pull curve, drag cyan handles">Curve (C)</button>
       <button id="btnModeHeight" class="${this.mode === 'height' ? 'active-height' : ''}" title="Shape trail elevation (H): click trail or drag pink dots in elevation profile">Height (H)</button>
       <button id="btnModeTerrain" class="${this.mode === 'terrain' ? 'active-terrain' : ''}" title="Sculpt hills/hollows anywhere on terrain (G): click for hill, Shift+click for hollow">Terrain (G)</button>
@@ -227,13 +259,30 @@ export class Panels {
       btn.onclick = () => this.setActiveKind(btn.dataset.kind);
     });
     if (hasRide) {
-      document.getElementById('btnTestRide').onclick = () => this.options.onTestRide();
+      document.getElementById('btnTestRide').onclick = () => this.options.onTestRide(this.startZ);
+      const startInp = document.getElementById('inpStartZ');
+      startInp.onchange = () => {
+        const raw = startInp.value.trim();
+        if (raw === '') {
+          this.setStartZ(null);
+        } else {
+          const v = Number(raw);
+          if (Number.isFinite(v)) this.setStartZ(Math.round(v));
+        }
+      };
+      document.getElementById('btnStartHere').onclick = () => {
+        const selS = this._selectedS();
+        const targetS = Number.isFinite(selS) ? selS : this.viewport.focusTargetS();
+        const spawn = Math.max(0, Math.round(targetS - 25));
+        this.setStartZ(spawn);
+      };
     }
     document.getElementById('btnUndo').onclick = () => this.model.undo();
     document.getElementById('btnRedo').onclick = () => this.model.redo();
-    document.getElementById('btnModeCurve').onclick = () => this.setMode(this.mode === 'curve' ? 'feature' : 'curve');
-    document.getElementById('btnModeHeight').onclick = () => this.setMode(this.mode === 'height' ? 'feature' : 'height');
-    document.getElementById('btnModeTerrain').onclick = () => this.setMode(this.mode === 'terrain' ? 'feature' : 'terrain');
+    document.getElementById('btnModeSelect').onclick = () => this.setMode('select');
+    document.getElementById('btnModeCurve').onclick = () => this.setMode(this.mode === 'curve' ? 'select' : 'curve');
+    document.getElementById('btnModeHeight').onclick = () => this.setMode(this.mode === 'height' ? 'select' : 'height');
+    document.getElementById('btnModeTerrain').onclick = () => this.setMode(this.mode === 'terrain' ? 'select' : 'terrain');
     document.getElementById('btnTopDown').onclick = () => {
       this.viewport.toggleTopDown();
       this.renderToolbar();
@@ -495,6 +544,7 @@ export class Panels {
             <button id="btnFocusSel">Frame (F)</button>
             <button id="btnDel" class="danger">Delete</button>
           </div>
+          ${this.options.onTestRide ? '<div class="row"><button id="btnRideHere" class="test-ride" style="width:100%">Ride from here (-25m)</button></div>' : ''}
         `;
       }
     } else if (this.selected?.kind === 'curve') {
@@ -514,6 +564,7 @@ export class Panels {
             <button id="btnFocusSel">Frame (F)</button>
             <button id="btnDel" class="danger">Delete</button>
           </div>
+          ${this.options.onTestRide ? '<div class="row"><button id="btnRideHere" class="test-ride" style="width:100%">Ride from here (-25m)</button></div>' : ''}
         `;
       }
     } else if (this.selected?.kind === 'height') {
@@ -533,6 +584,7 @@ export class Panels {
             <button id="btnFocusSel">Frame (F)</button>
             <button id="btnDel" class="danger">Delete</button>
           </div>
+          ${this.options.onTestRide ? '<div class="row"><button id="btnRideHere" class="test-ride" style="width:100%">Ride from here (-25m)</button></div>' : ''}
         `;
       }
     } else if (this.selected?.kind === 'terrain') {
@@ -553,6 +605,7 @@ export class Panels {
             <button id="btnFocusSel">Frame (F)</button>
             <button id="btnDel" class="danger">Delete</button>
           </div>
+          ${this.options.onTestRide ? '<div class="row"><button id="btnRideHere" class="test-ride" style="width:100%">Ride from here (-25m)</button></div>' : ''}
         `;
       }
     }
@@ -605,6 +658,15 @@ export class Panels {
 
     const focusBtn = document.getElementById('btnFocusSel');
     if (focusBtn) focusBtn.onclick = () => this.viewport.frameSelection();
+    const rideHereBtn = document.getElementById('btnRideHere');
+    if (rideHereBtn && this.options.onTestRide) {
+      rideHereBtn.onclick = () => {
+        const s = this._selectedS();
+        const spawn = Number.isFinite(s) ? Math.max(0, Math.round(s - 25)) : this.startZ;
+        this.setStartZ(spawn);
+        this.options.onTestRide(spawn);
+      };
+    }
 
     const bindSlider = (id, kind, targetId, prop) => {
       const numEl = document.getElementById(id);
@@ -700,13 +762,15 @@ export class Panels {
     const warnCount = this.issues.filter((i) => i.severity === 'warn').length;
 
     const modeTxt =
-      this.mode === 'curve'
-        ? 'mode: Curve'
-        : this.mode === 'height'
-          ? 'mode: Height'
-          : this.mode === 'terrain'
-            ? 'mode: Terrain Hills'
-            : `place: ${KINDS[this.activeKind]?.label ?? this.activeKind}`;
+      this.mode === 'select'
+        ? 'mode: Select'
+        : this.mode === 'curve'
+          ? 'mode: Curve'
+          : this.mode === 'height'
+            ? 'mode: Height'
+            : this.mode === 'terrain'
+              ? 'mode: Terrain Hills'
+              : `place: ${KINDS[this.activeKind]?.label ?? this.activeKind}`;
 
     const parts = [`zone ${doc.zone.a}..${doc.zone.b}`, modeTxt];
     if (overrideMsg) {
@@ -765,19 +829,24 @@ export class Panels {
       return;
     }
 
+    if (!mod && (ev.key === 'Escape' || ev.key === 'v' || ev.key === 'V')) {
+      ev.preventDefault();
+      this.setMode('select');
+      return;
+    }
     if (!mod && (ev.key === 'c' || ev.key === 'C')) {
       ev.preventDefault();
-      this.setMode(this.mode === 'curve' ? 'feature' : 'curve');
+      this.setMode(this.mode === 'curve' ? 'select' : 'curve');
       return;
     }
     if (!mod && (ev.key === 'h' || ev.key === 'H')) {
       ev.preventDefault();
-      this.setMode(this.mode === 'height' ? 'feature' : 'height');
+      this.setMode(this.mode === 'height' ? 'select' : 'height');
       return;
     }
     if (!mod && (ev.key === 'g' || ev.key === 'G')) {
       ev.preventDefault();
-      this.setMode(this.mode === 'terrain' ? 'feature' : 'terrain');
+      this.setMode(this.mode === 'terrain' ? 'select' : 'terrain');
       return;
     }
 

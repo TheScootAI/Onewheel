@@ -59,17 +59,17 @@ let cachedReal = [];
 let cachedBlockers = [];
 
 const panels = new Panels(model, viewport, {
-  onTestRide() {
+  onTestRide(startZ = null) {
     if (!saveDraft(model.doc)) {
       panels.showBanner('Could not write draft to localStorage (storage blocked or full).', false);
       return;
     }
-    const url = '/?section=draft';
+    const url = Number.isFinite(startZ) ? `/?section=draft&z=${Math.round(startZ)}` : '/?section=draft';
     const win = window.open(url, '_blank');
     if (win) {
-      panels.showBanner('Draft saved — opened test ride in a new tab.', true, url, 'Open /?section=draft');
+      panels.showBanner(`Draft saved — opened test ride${Number.isFinite(startZ) ? ` at z=${Math.round(startZ)}` : ''}.`, true, url, `Open ${url}`);
     } else {
-      panels.showBanner('Draft saved (popup blocked). Click to ride:', true, url, 'Open /?section=draft');
+      panels.showBanner('Draft saved (popup blocked). Click to ride:', true, url, `Open ${url}`);
     }
   },
   onSave() {
