@@ -175,6 +175,21 @@ export const REDWOOD_MAX = 11.18; // m/s (25 mph)
 const CAP_MARGIN = 0.12; // m/s under REDWOOD_MAX where the capped lean is neutral (24.7 mph)
 const CAP_BAND = 0.5; // m/s over which it goes from full lean (23.6 mph) to neutral
 export const NOSE_GRADE = 0.1; // grade (rise per metre along the way of travel) at which the down / up figures hold in full
+// The quick stop (the owner: "Or maybe there is a button to do it, which would allow us to try to perform a quick
+// stop"; rider/stepoff.js, docs/features/step-off.md). While `quickStop` is set and the wheel is on the ground the
+// lean's demand is replaced by a firm brake: QS_BRAKE along the way of travel above QS_FULL_V, tapering to QS_SOFT
+// near a standstill, with rolling resistance and drag on top as always (about 6 m/s^2 at 25 mph, 5.4 at 18 mph,
+// 2.5 at walking pace: 25 mph to a stop in about 2.8 s on the flat). It is the motor braking, within -A_PEAK, so a
+// steep descent stops more slowly. The rider leans back (QS_LEAN, fading near a stop so the standstill hold
+// catches the board), it counts as easing off (overload drains, a speed wobble is saved) and under QS_END the
+// board is held still. Mirrored by travelSign like every other law; it never brakes in the air.
+export const QS_BRAKE = 4.4; // m/s^2 of motor braking (A_PEAK) ...
+export const QS_FULL_V = 8; // ... from this speed up (18 mph) ...
+export const QS_SOFT = 2.0; // ... tapering to this near a standstill
+const QS_LEAN = 0.6; // how far back the rider is seen to lean while it brakes
+export const QS_END = 0.3; // m/s: slower than this the board is held still (stepoff.js V_STOP)
+/** The quick stop's motor braking (m/s^2, positive) at speed `sa` along the way of travel. */
+export const quickBrake = (sa) => QS_SOFT + (QS_BRAKE - QS_SOFT) * smoothstep(0.5, QS_FULL_V, sa);
 const PUSHBACK_CUT = 0.8; // m/s^2 of the lean's demand that full pushback takes away (twice that per unit as it begins)
 const NOSE_RATE = [1.1, 1.5]; // overload per second just over the nosedive speed, and more per m/s over it
 /**
@@ -611,6 +626,7 @@ export class BoardSim {
     this.onBoost = null; // (bonk quality): a bonk got the forward-stick boost
     this.consequence = true; // false: knocks as before 2026-11-30, no wobble, no speed wobble, no near misses (see the header)
     this.wobbleFalls = true; // false: never a speed wobble (the friends; Redwood: "No rock wobble on redwood.")
+    this.quickStop = false; // true: a quick stop is wanted (stepoff.js `braking`, set by main.js each frame; QS_* below)
     this.vCap = null; // m/s: Redwood's top speed (REDWOOD_MAX, set by controls.js applyControls); null: none (Skyline, the friends)
     this.slowFalls = true; // false: a slow area taken over SLOW_CRASH is no fall (the friends, who take them slowly anyway)
     this.onWobble = null; // ('start' | 'saved'): a speed wobble began, or the rider saved it
@@ -870,6 +886,9 @@ export class BoardSim {
       const sw = this.travelSign;
       thrIn = sw * Math.min(sw * thrIn, clamp((this.vCap - CAP_MARGIN - sw * this.v) / CAP_BAND, -1, 1));
     }
+    // a quick stop: the rider leans back, less and less as the board slows (QS_LEAN)
+    const qs = this.quickStop && this.grounded;
+    if (qs) thrIn = -this.travelSign * QS_LEAN * smoothstep(0.5, 3, this.travelSign * this.v);
     this.thr = damp(this.thr, thrIn, Math.abs(thrIn) > Math.abs(this.thr) ? 4.5 : 7, dt);
     this.steer = damp(this.steer, input.steer, Math.abs(input.steer) > Math.abs(this.steer) ? 6 : 8, dt);
     const jumpReleased = !input.jump && this.jumpHeld;
@@ -941,6 +960,7 @@ export class BoardSim {
 
       // traction demanded by the lean (in the way-of-travel frame)
       let demand = lean >= 0 ? lean * A_LEAN : lean * A_BRAKE;
+      if (qs) demand = sa > 0 ? -quickBrake(sa) : 0; // (the quick stop's brake replaces the lean: QS_*)
 
       // pushback: the nose lifts as the motor nears its limit (speed or duty), rocking the rider back
       const duty = (Math.max(0, demand) + Math.max(0, holdT)) / motorMax;
@@ -959,7 +979,7 @@ export class BoardSim {
       // The grade is measured over 4 m and smoothed, so a roller or a kicker's lip does not move it.
       this.grade = damp(this.grade, this._gradeHere(), 2.5, dt);
       this.noseV = noseSpeed(this.grade);
-      const inLean = sw * (this.vCap !== null ? thrIn : input.thr); // (Redwood: the capped lean, which brakes over the cap, so it never builds overload)
+      const inLean = qs ? -1 : sw * (this.vCap !== null ? thrIn : input.thr); // (a quick stop is easing off; Redwood: the capped lean, which brakes over the cap, so it never builds overload)
       if (sa > this.noseV && inLean > 0) this.overload += dt * (NOSE_RATE[0] + NOSE_RATE[1] * (sa - this.noseV));
       else this.overload -= dt * 0.9;
       this.overload = clamp(this.overload, 0, 1);
@@ -1006,6 +1026,10 @@ export class BoardSim {
       }
       const vPrev = this.v;
       this.v += ax * dt;
+      if (qs && (Math.abs(this.v) < QS_END || Math.sign(this.v) !== Math.sign(vPrev))) {
+        // stopped: held still (the rider has a foot down next: stepoff.js)
+        this.v = ax = 0;
+      }
       // resistance can't reverse the direction of travel within a step
       if (Math.abs(this.thr) < 0.08 && vPrev !== 0 && Math.sign(this.v) !== Math.sign(vPrev) && coastG < resist + 0.35) this.v = 0;
       this.accel = ax;
@@ -1472,7 +1496,7 @@ export class BoardSim {
       const sa = this.travelSign * this.v;
       const lean = this.travelSign * input.thr;
       const held = this.swT < SW_HOLD; // (it swings at its starting size first, whatever the rider does)
-      if (!held && !this.swSaved && (lean <= SW_EASE || sa < SW_SAVE_V || (input.jump && this.grounded))) {
+      if (!held && !this.swSaved && (lean <= SW_EASE || this.quickStop || sa < SW_SAVE_V || (input.jump && this.grounded))) {
         this.swSaved = true;
         if (this.onWobble) this.onWobble('saved');
       }

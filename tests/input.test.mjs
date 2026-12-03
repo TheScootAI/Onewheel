@@ -460,6 +460,8 @@ test('the taunt: LB (L1) is one press per push (no repeat while held), never a j
     win.keydown({ code: 'KeyG', repeat: false, preventDefault() {} });
     win.keydown({ code: 'KeyG', repeat: true, preventDefault() {} }); // (a held key's repeats are not presses)
     assert.deepEqual(kb.takeActions(), ['taunt']);
+    win.keydown({ code: 'KeyX', repeat: false, preventDefault() {} }); // the step-off button (docs/features/step-off.md)
+    assert.deepEqual(kb.takeActions(), ['stepoff']);
   } finally {
     globalThis.addEventListener = () => {};
   }

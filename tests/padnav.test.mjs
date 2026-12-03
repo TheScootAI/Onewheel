@@ -216,8 +216,18 @@ test('what each button does on each screen', () => {
   assert.equal(actionFor(null, 'a'), null);
 });
 
-test('the D-pad and X do nothing while riding: Redwood has no speed picker any more (it rides on the sticks like Skyline)', () => {
-  for (const b of ['up', 'down', 'x']) assert.equal(actionFor('riding', b), null, b);
+test('the D-pad does nothing while riding: Redwood has no speed picker any more (it rides on the sticks like Skyline)', () => {
+  for (const b of ['up', 'down']) assert.equal(actionFor('riding', b), null, b);
+});
+
+test('X / Square while riding is the step-off button (a quick stop moving), and is listed everywhere', () => {
+  assert.equal(actionFor('riding', 'x'), 'stepoff');
+  assert.equal(actionFor('menu', 'x'), null, 'nothing in the menus');
+  const rows = (fam, id) => controlsHelp(fam, id).find((g) => g.id === id).rows.map((r) => r.join(' = ')).join('\n');
+  assert.ok(rows('ps', 'pad').includes('□ = quick stop'));
+  assert.ok(rows('xbox', 'pad').includes('X = quick stop'));
+  assert.ok(rows('xbox', 'keys').includes('X = quick stop'));
+  assert.ok(/steps off/.test(rows('xbox', 'touch')), 'touch: auto only, said so');
 });
 
 test('hints per screen and family', () => {

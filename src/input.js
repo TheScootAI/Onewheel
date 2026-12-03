@@ -5,6 +5,8 @@
 //         button): holding it preloads, letting go jumps (physics.js "Jumping")
 //   lookBack  true while the look-behind button is held (B, gamepad RB / R1): main.js cuts the chase
 //         camera to the front, looking back (camera.js lookBackPose); no touch button. RB is not a jump any more.
+//   (X, gamepad X / Square: the step-off button, a one-shot action 'stepoff' / 'pad:x': a quick stop moving, off the
+//         board at a stop, back on when off; rider/stepoff.js, docs/features/step-off.md; no touch button)
 //   kick  the same throttle as thr, read by the board for the bonk boost (Redwood and Skyline alike)
 // plus camera orbit / zoom deltas and a few one-shot actions.
 //
@@ -83,7 +85,7 @@ export class Input {
       }
       if (e.repeat) return;
       this.keys.add(e.code);
-      const map = { KeyR: 'respawn', KeyC: 'camera', KeyP: 'pause', Escape: 'pause', KeyU: 'units', KeyF: 'fps', KeyG: 'taunt', Enter: 'start', Space: 'start' };
+      const map = { KeyR: 'respawn', KeyC: 'camera', KeyP: 'pause', Escape: 'pause', KeyU: 'units', KeyF: 'fps', KeyG: 'taunt', KeyX: 'stepoff', Enter: 'start', Space: 'start' };
       if (map[e.code]) this.actions.push(map[e.code]);
       if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
     });

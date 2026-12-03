@@ -1,0 +1,247 @@
+// Stepping off at a stop and the quick stop (src/rider/stepoff.js, physics.js QS_*; docs/features/step-off.md):
+// the state machine headless, the quick stop's numbers on the real board, and (with three.js, through the real
+// pose solver) the stepped-off pose for regular and goofy riders.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { STEP, StepOff } from '../src/rider/stepoff.js';
+import { BoardSim, QS_END, V_PUSHBACK, quickBrake } from '../src/rider/physics.js';
+import { applyControls } from '../src/controls.js';
+import { autopilotSteer, DT, MPH } from './helpers.mjs';
+
+const F = 1 / 60;
+const STILL = { v: 0, grounded: true, busy: false, thr: 0, steer: 0, jump: false };
+function run(so, seconds, s, each) {
+  for (let t = 0; t < seconds; t += F) {
+    so.step(F, typeof s === 'function' ? s(t) : s);
+    if (each) each(so, t);
+  }
+  return so;
+}
+
+test('stood still with no input it steps off after DWELL, eased over OFF_T', () => {
+  const so = run(new StepOff(), STEP.DWELL - 0.05, STILL);
+  assert.equal(so.state, 'on');
+  assert.equal(so.w, 0);
+  run(so, 0.1, STILL);
+  assert.equal(so.state, 'off');
+  assert.ok(so.w > 0 && so.w < 0.2, `just begun ${so.w}`);
+  run(so, STEP.OFF_T / 2 - 0.05, STILL);
+  assert.ok(so.w > 0.3 && so.w < 0.7, `half way ${so.w}`);
+  run(so, STEP.OFF_T, STILL);
+  assert.equal(so.w, 1);
+  assert.equal(so.braking, false, 'stepping off by itself never brakes');
+});
+
+test('no step-off while moving, holding a stick, steering, holding jump, in the air, busy or disabled', () => {
+  const cases = [
+    ['rolling', { v: 0.5 }],
+    ['stick forward', { thr: 0.3 }],
+    ['stick back', { thr: -0.3 }],
+    ['steering', { steer: 0.5 }],
+    ['jump held', { jump: true }],
+    ['in the air', { grounded: false }],
+    ['fallen / getting up / not riding', { busy: true }],
+  ];
+  for (const [what, extra] of cases) {
+    const so = run(new StepOff(), 5, { ...STILL, ...extra });
+    assert.equal(so.state, 'on', what);
+    assert.equal(so.w, 0, what);
+  }
+  const so = new StepOff();
+  so.enabled = false;
+  run(so, 5, STILL);
+  assert.equal(so.w, 0, 'disabled (the title screen)');
+});
+
+test('any riding input steps back on at once; the board gets the input the same step', () => {
+  for (const [what, extra] of [['forward', { thr: 0.5 }], ['back', { thr: -0.5 }], ['steer', { steer: 0.6 }], ['jump', { jump: true }], ['rolling away', { v: 1 }], ['in the air', { grounded: false }]]) {
+    const so = run(new StepOff(), 3, STILL);
+    assert.equal(so.w, 1);
+    so.step(F, { ...STILL, ...extra });
+    assert.equal(so.state, 'on', what);
+    assert.equal(so.braking, false, `${what}: nothing holds the board`);
+    assert.ok(so.w < 1, `${what}: the foot starts back at once`);
+    run(so, STEP.ON_T, { ...STILL, ...extra });
+    assert.equal(so.w, 0, `${what}: back on within ON_T`);
+  }
+  // the board itself: a push forward moves it off from the very first step whatever the step-off state
+  const sim = new BoardSim([], 0);
+  for (let i = 0; i < 240; i++) sim.step(DT, { thr: 0, steer: 0, jump: false });
+  assert.equal(sim.v, 0, 'stands still');
+  sim.quickStop = false; // (what main.js sets from `braking`, false once a push has stepped the rider on)
+  for (let i = 0; i < 12; i++) sim.step(DT, { thr: 1, steer: 0, jump: false });
+  assert.ok(sim.v > 0, 'moving off within 0.1 s, as from any standstill (the lean takes a moment to build: physics.js)');
+});
+
+test('the button: off at once standing still, again to step on; a stick held through the press waits for the middle', () => {
+  const so = run(new StepOff(), 0.2, STILL);
+  so.press();
+  so.step(F, STILL);
+  assert.equal(so.state, 'off', 'off at once, no dwell');
+  run(so, 1, STILL);
+  so.press();
+  so.step(F, STILL);
+  assert.equal(so.state, 'on', 'the button again: back on');
+  // pressed with the stick held (a keyboard W held while tapping X)
+  const s2 = run(new StepOff(), 0.2, { ...STILL, thr: 0.12 });
+  s2.press();
+  s2.step(F, { ...STILL, thr: 0.4 });
+  run(s2, 1, { ...STILL, thr: 0.4 });
+  assert.equal(s2.state, 'off', 'the held stick does not count');
+  run(s2, 0.1, STILL);
+  s2.step(F, { ...STILL, thr: 0.4 });
+  assert.equal(s2.state, 'on', 'a fresh push does');
+});
+
+test('pressed moving it is a quick stop: braking until stopped, then off; a fresh push forward or the button calls it off; never in the air', () => {
+  const so = new StepOff();
+  so.press();
+  so.step(F, { ...STILL, v: 8 });
+  assert.equal(so.state, 'stopping');
+  assert.equal(so.braking, true);
+  so.step(F, { ...STILL, v: 7.9, thr: -0.5 });
+  assert.equal(so.braking, true, 'leaning back keeps braking');
+  so.step(F, { ...STILL, v: 0.2 });
+  assert.equal(so.state, 'off');
+  assert.equal(so.braking, false);
+  const c = new StepOff();
+  c.press();
+  c.step(F, { ...STILL, v: 8 });
+  c.step(F, { ...STILL, v: 7.8, thr: 0.8 });
+  assert.equal(c.state, 'on', 'pushed forward: riding again');
+  const b = new StepOff();
+  b.press();
+  b.step(F, { ...STILL, v: -6 }); // (riding switch)
+  b.step(F, { ...STILL, v: -5.9, thr: 0.8 });
+  assert.equal(b.state, 'stopping', 'riding switch, forward on the stick is back: still braking');
+  b.press();
+  b.step(F, { ...STILL, v: -5.8 });
+  assert.equal(b.state, 'on', 'the button again');
+  const a = new StepOff();
+  a.press();
+  a.step(F, { ...STILL, v: 8, grounded: false });
+  assert.equal(a.state, 'on', 'in the air: nothing');
+  assert.equal(a.braking, false);
+  const f = new StepOff();
+  f.press();
+  f.step(F, { ...STILL, v: 8 });
+  f.step(F, { ...STILL, v: 8, busy: true });
+  assert.equal(f.braking, false, 'a fall ends it');
+  assert.equal(f.w, 0);
+});
+
+/** Ride the trailhead up to `target` m/s, then quick stop. */
+function quickStop(target, { mode = 'skyline', switchRide = false } = {}) {
+  const sim = new BoardSim([], 0);
+  sim.obstacles = false;
+  applyControls(sim, mode);
+  const sgn = switchRide ? -1 : 1;
+  let t = 0;
+  while (sgn * sim.v < target && t < 60) {
+    sim.step(DT, { thr: sgn, steer: switchRide ? 0 : autopilotSteer(sim), jump: false });
+    t += DT;
+  }
+  const from = Math.abs(sim.v);
+  const out = { from, time: 0, peak: 0, crashed: false, maxOverload: 0, reversed: false, pushback: sim.pushback };
+  sim.quickStop = true;
+  let prev = sim.v;
+  while (Math.abs(sim.v) > 0 && out.time < 10) {
+    sim.step(DT, { thr: 0, steer: switchRide ? 0 : autopilotSteer(sim), jump: false });
+    out.time += DT;
+    if (sim.v !== 0) out.peak = Math.max(out.peak, (Math.abs(prev) - Math.abs(sim.v)) / DT); // (the last step snaps from QS_END to held still)
+    out.maxOverload = Math.max(out.maxOverload, sim.overload);
+    if (Math.sign(sim.v) === -Math.sign(prev) && sim.v !== 0) out.reversed = true;
+    if (sim.crashed) out.crashed = true;
+    prev = sim.v;
+  }
+  // stopped: the button is let go of (stepoff.js says off), nothing pushed: it stays put
+  sim.quickStop = false;
+  let drift = 0;
+  for (let i = 0; i < 360; i++) {
+    sim.step(DT, { thr: 0, steer: 0, jump: false });
+    drift = Math.max(drift, Math.abs(sim.v));
+  }
+  out.drift = drift;
+  out.sim = sim;
+  return out;
+}
+
+test('the quick stop: hard but bounded, 25 mph to a stop in about 3 s, never a fall or a nosedive, and it stays stopped', () => {
+  const r = quickStop(25 / MPH);
+  console.log(`quick stop from ${(r.from * MPH).toFixed(1)} mph: ${r.time.toFixed(2)} s, peak ${r.peak.toFixed(2)} m/s2`);
+  assert.ok(!r.crashed, 'no fall');
+  assert.ok(r.time > 2.3 && r.time < 3.4, `25 mph to a stop in ${r.time} s`);
+  assert.ok(r.peak > 5 && r.peak < 6.6, `peak deceleration ${r.peak} m/s2`);
+  assert.equal(r.maxOverload, 0, 'no overload builds: never a nosedive');
+  assert.ok(!r.reversed, 'never rolls back the other way');
+  assert.ok(r.drift < 0.05, `held still after (${r.drift})`);
+  // the brake law itself
+  assert.ok(quickBrake(10) > 4.3 && quickBrake(10) <= 4.4);
+  assert.ok(quickBrake(0.3) >= 2 && quickBrake(0.3) < 2.1);
+  // from 12 mph: quicker, gentler
+  const s = quickStop(12 / MPH);
+  assert.ok(!s.crashed && s.time > 1 && s.time < 2.4, `12 mph: ${s.time} s`);
+});
+
+test('a quick stop in pushback just brakes; Redwood the same; riding switch it is mirrored', () => {
+  const pb = quickStop(V_PUSHBACK + 0.8);
+  assert.ok(pb.pushback > 0.3, 'it was in pushback');
+  assert.ok(!pb.crashed && pb.maxOverload === 0 && pb.time < 3.2, `from pushback: ${pb.time} s`);
+  const rw = quickStop(24 / MPH, { mode: 'redwood' });
+  assert.ok(!rw.crashed && rw.time > 2 && rw.time < 3.2, `Redwood from 24 mph: ${rw.time} s`);
+  const fw = quickStop(5);
+  const sw = quickStop(5, { switchRide: true });
+  assert.ok(sw.sim.v === 0 && !sw.crashed && !sw.reversed, 'riding switch: stops, never turns round');
+  assert.ok(Math.abs(sw.time - fw.time) < 0.25, `switch ${sw.time} s, forward ${fw.time} s`);
+  assert.ok(QS_END === STEP.V_STOP, 'the board is held still where the state machine counts it stopped');
+});
+
+// --- through the pose solver (three.js is a plain npm module: no renderer is needed)
+
+test('the pose: nose foot on the ground on the toe side, the rear on the tipped tail, hands on the hips, limbs whole, regular and goofy', async () => {
+  const THREE = await import('three');
+  const { Rider } = await import('../src/rider/rider.js');
+  const { WHEEL_R } = await import('../src/rider/dims.js');
+  const REST = 0.33; // (about the riding board's resting angle: workshop.js restAngle)
+  // poseBoard's tilt frame: the axle, tipped tail down by the rest angle
+  const board = { userData: { tilt: { matrix: new THREE.Matrix4().makeTranslation(0, WHEEL_R, 0).multiply(new THREE.Matrix4().makeRotationX(-REST)) } } };
+  const sim = { x: 0, y: 0, z: 0, yaw: 0, lean: 0, steer: 0, yawRate: 0, thr: 0, pushback: 0, grounded: true, landing: 0, tuck: 0, preload: 0, absorb: 0, rough: 0, travelSign: 1, v: 0, latAccel: 0, jumpHeld: false, crashed: false };
+  for (const goofy of [false, true]) {
+    for (const legs of [0.45, 0.4, 0.5]) {
+      const r = new Rider({ seed: 5 });
+      r.goofy = goofy;
+      r.dims = { ...r.dims, thigh: legs, shin: legs };
+      r.offForce = 1;
+      for (let i = 0; i < 120; i++) r.update(sim, board, F, []);
+      const J = r.j;
+      const D = r.dims;
+      const tag = `${goofy ? 'goofy' : 'regular'} legs ${legs}`;
+      for (const s of ['L', 'R']) {
+        assert.ok(Math.abs(J['hip' + s].distanceTo(J['knee' + s]) - D.thigh) < 1e-3 && Math.abs(J['knee' + s].distanceTo(J['ank' + s]) - D.shin) < 1e-3, `${tag}: leg ${s} keeps its length`);
+        assert.ok(J['ha' + s].distanceTo(J.pelvis) < 0.26, `${tag}: hand ${s} on the hip (${J['ha' + s].distanceTo(J.pelvis).toFixed(2)} m from the pelvis)`);
+        assert.ok(J['el' + s].distanceTo(J.pelvis) > J['ha' + s].distanceTo(J.pelvis), `${tag}: elbow ${s} out`);
+      }
+      // the nose foot: regular the left, goofy the right (the mirror); on the ground, ahead of the axle, toe side
+      const nose = goofy ? 'R' : 'L';
+      const rear = goofy ? 'L' : 'R';
+      const toeSide = goofy ? 1 : -1; // regular faces -X, goofy +X
+      const fn = r.m.foot[goofy ? 1 : 0].position;
+      assert.ok(Math.abs(fn.y) < 0.01, `${tag}: nose foot on the ground (${fn.y.toFixed(3)})`);
+      assert.ok(fn.z > 0.25 && fn.x * toeSide > 0.1, `${tag}: nose foot ahead, toe side (${fn.x.toFixed(2)}, ${fn.z.toFixed(2)})`);
+      assert.ok(J['ank' + nose].z > 0.25, `${tag}: nose ankle ${J['ank' + nose].z}`);
+      const pad = new THREE.Vector3(0.005 * (goofy ? -1 : 1), 0, -0.245).applyMatrix4(board.userData.tilt.matrix);
+      assert.ok(J['ank' + rear].z < -0.2 && J['ank' + rear].y < pad.y + 0.2, `${tag}: rear foot still on the tail pad`);
+      assert.ok(J.pelvis.y > 0.85, `${tag}: standing, not squatting (${J.pelvis.y.toFixed(2)})`);
+    }
+  }
+  // riding (offForce 0, stepOff never stepped): the pose is exactly the riding one
+  const a = new Rider({ seed: 9 });
+  const b = new Rider({ seed: 9 });
+  b.offForce = 0;
+  const flat = { userData: { tilt: { matrix: new THREE.Matrix4().makeTranslation(0, WHEEL_R, 0) } } };
+  for (let i = 0; i < 60; i++) {
+    a.update({ ...sim, v: 5 }, flat, F, []);
+    b.update({ ...sim, v: 5 }, flat, F, []);
+  }
+  for (const k of ['pelvis', 'head', 'ankL', 'ankR', 'haL', 'haR', 'elL', 'elR']) assert.ok(a.j[k].equals(b.j[k]), `${k} unchanged riding`);
+});
