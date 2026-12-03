@@ -63,7 +63,7 @@ racing friend had a planned fall at all. That is the pile-up rule doing its job 
 reaction time); the falls come back as soon as the player drops back, falls, or the race is called off. If the owner wants
 racing friends to crash now and then, the lever is a race-only fall that waits for a gap (not in this change).
 
-## What is said (`chatter.js` "the taunt", text in `tools/voices.mjs` PENDING_TAUNT)
+## What is said (`chatter.js` "the taunt", text in `tools/voices.mjs` TAUNT_LINES)
 
 On each toggle the PLAYER's character says `tauntOn` (to race) or `tauntOff` (back to friendly), then each friend on the
 ride answers once (`tauntOnReply` / `tauntOffReply`), the first 0.6 s and the second 1.4 s after the toggle, each waiting
@@ -72,39 +72,14 @@ drop's talk, a trick, water and a fall. A new toggle replaces any taunt lines st
 speaking these is one more exception to "the player only makes noises" (with the catch phrase, the rut song and
 conversations).
 
-**Not recorded yet.** Three variants per character per event for all nine riders are written in `tools/voices.mjs`
-`PENDING_TAUNT` (not in `SCRIPTS`, so a rebuild still matches the takes there are). Until they are recorded and appended
-(the voices skill, `voice_add.mjs append`, then move them into the scripts after the tail of the day) a toggle queues
-nothing at all: no line, no subtitle, no conversation cut off, no random draw (`_taunt` checks the bank first). The
-toast and the marker show the state meanwhile. Lines are written for any pairing and one or two friends (no names, no
-"you two"), in each character's voice from `voices.md`'s Cast; Trooper "insists it is not a race".
-
-## Measured (headless; `tests/pileup-crew.mjs` autopilot, planned falls and pile-ups on)
-
-8 starts (z 420, 4300, 8200, 12100, 16000, 19900, 23800, 27700) x 5 minutes per row, both friends, from 10 s in. Gap in
-metres of trail, + ahead of the player.
-
-| mph | mode | ahead | mean gap | mean abs gap | within 15 m | top speed | friend falls | pile-ups |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 13 | friendly | 90% | +46.0 | 47.5 | 19% | 26.5 mph | 5 (planned) | 1 |
-| 13 | race | 100% | +4.1 | 4.1 | 100% | 15.3 mph | 0 | 0 |
-| 20 | friendly | 65% | +0.1 | 5.5 | 95% | 26.5 mph | 12 (11 planned, 1 landing) | 0 |
-| 20 | race | 100% | +3.6 | 3.6 | 100% | 21.9 mph | 0 | 0 |
-
-The test (`tests/taunt.test.mjs`) asserts the mean ABSOLUTE gap is smaller racing and the share in front at least as big
-(and over 75%), at 13 and 20 mph from two starts. The signed mean at 20 mph goes UP (+0.1 to +3.6 m): friendly friends
-at 20 mph are already close but behind a third of the time; racing ones are never behind.
-
-Over the cap: an autopilot does not push them there. The test that binds puts each friend 60 m behind a player holding
-25 mph on three stretches (a mountain, rolling trail, z 21000): they surge past 27.3 mph, never over `V_RACE` and never
-within `NOSE_MARGIN` of the nosedive speed, no falls.
-
-Unplanned falls, the `hold` player (holding the speed except 12 mph in fords, ruts, gardens) over the whole trail, planned
-falls off (`friends.md` "Left behind"):
-
-HOLD_TABLE
+**Recorded (2026-12-03).** Three variants per character per event for all nine riders: `TAUNT_LINES` in `tools/voices.mjs`
+(also appended to each rider's `SCRIPTS` after the Bart conversations, in the sprites, in `voices.json`; batch log in
+`docs/voices.md`). A bank without them (a rider with no entry) queues nothing at all: no line, no subtitle, no
+conversation cut off, no random draw (`_taunt` checks the bank first). The toast and the marker show the state meanwhile.
+Lines are written for any pairing and one or two friends (no names, no "you two"), in each character's voice from
+`voices.md`'s Cast; Trooper "insists it is not a race".
 
 ## Unverified
 
 How it feels; a real pad's L1 (any standard-mapping pad has it at index 4); the rumble; whether a racing friend 4 m ahead
-at 25 mph and more reads well on the phone; the lines (not recorded).
+at 25 mph and more reads well on the phone; how the recorded lines sound (nobody has heard them on a device).

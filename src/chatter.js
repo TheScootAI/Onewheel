@@ -661,8 +661,8 @@ const COOLDOWN = { ranger: 20, karen: 12, hup: 5, otherBonk: 8, whoo: 5, otherAi
 // ride more aggressively and it will feel more like a race. Press it again to verbally move back to a friendly pattern.").
 // main.js raises { type: 'taunt', on } on each toggle: the PLAYER's character says tauntOn (to race) or tauntOff (back to
 // friendly), then each friend on the ride answers once (tauntOnReply / tauntOffReply), TAUNT_REPLY s apart, one speaker at a
-// time. Not in EVENTS: each is said only by a character whose bank has the line, and the text waits in tools/voices.mjs
-// (PENDING_TAUNT) until it is recorded; until then a toggle queues nothing at all (no subtitle, no conversation cut off).
+// time. Not in EVENTS: each is said only by a character whose bank has the line (the text is TAUNT_LINES in tools/voices.mjs,
+// recorded 2026-12-03); a bank without them queues nothing at all (no subtitle, no conversation cut off).
 export const TAUNT_EVENTS = ['tauntOn', 'tauntOff', 'tauntOnReply', 'tauntOffReply'];
 const P_TAUNT = 1.2; // above the chat (it cuts a conversation off), under a steep drop's talk and everything else
 const TAUNT_REPLY = [0.6, 1.4]; // s after the toggle that the first and the second friend's answers are due (each waits its turn)
@@ -930,7 +930,7 @@ export class Chatter {
 
   /**
    * A taunt (TAUNT_EVENTS above): the player's line, then each friend's answer. A new toggle replaces any taunt lines still
-   * waiting. Only lines that are in the bank are queued, and nothing random is drawn: unrecorded, a toggle changes nothing here.
+   * waiting. Only lines that are in the bank are queued, and nothing random is drawn: with no recording in the bank a toggle changes nothing here.
    */
   _taunt(on) {
     const s = this.ctx;
