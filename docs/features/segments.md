@@ -84,7 +84,7 @@ next finish. There is no reset control (none was asked for); clearing site data 
   (best 0:04.1)", or "New best Ruts · km 5.4  0:03.9". A place slot (a minute or so of riding, all the time)
   only for a new best that beat an earlier one. A first time anywhere is never "New best" (as TOP's toast).
   2.6 s; if a spoken line's subtitle holds it back it retries for 4 s of game time, then drops it.
-- **Times screen** (`#times`, `times.js`): the **Times** button is the fourth tile of the Ride step's summary
+- **Times screen** (`#times`, `times.js`; the same panel is the Controls screen, `menu.md`): the **Times** button is the fourth tile of the Ride step's summary
   ("12 bests"), so it is there on the title screen and when paused. A panel over the menu: segment, best,
   last for every record, this course's first, in order along the trail; the list scrolls inside the panel.
   Back, Esc, P, Enter, B or Start close it. By controller: the ring sits on Back, the D-pad scrolls the list

@@ -209,3 +209,58 @@ export function hints(screen, fam = 'xbox', { paused = false } = {}) {
     ];
   return [];
 }
+
+/**
+ * The Controls screen (the owner: "need to add what the controls are to the start screen and anywhere
+ * else we have controls listed"): every riding control, for a controller (this family's button
+ * names), the keyboard and a touch screen, as [{ id, title, rows: [[what you press, what it does], ...] }].
+ * The device in use goes first ('pad', 'touch' or 'keys'); the other two follow, since a phone can
+ * have a controller too. One table: the Controls screen (index.html #times, main.js) shows it as it is.
+ */
+export function controlsHelp(fam = 'xbox', first = 'keys') {
+  const L = (b) => label(fam, b);
+  const groups = [
+    {
+      id: 'pad',
+      title: fam === 'ps' ? 'PlayStation controller' : fam === 'nintendo' ? 'Nintendo controller' : 'Controller',
+      rows: [
+        ['left stick ↑ ↓', 'speed: lean forward to go, back to brake or ride switch'],
+        ['right stick ← →', 'steer'],
+        [`${L('a')} or ${L('rt')}`, 'jump: hold to load, let go as you hit a rock to bonk'],
+        [`hold ${L('rb')}`, 'look behind'],
+        [L('lb'), 'taunt your friends (again: back to friendly)'],
+        [L('y'), 'back on the board (reset)'],
+        [L('start'), 'pause and menu'],
+      ],
+    },
+    {
+      id: 'keys',
+      title: 'Keyboard',
+      rows: [
+        ['W S or ↑ ↓', 'lean forward / back: speed, brake, ride switch'],
+        ['A D or ← →', 'carve left / right'],
+        ['Shift', 'gentle lean'],
+        ['Space', 'jump: hold to load, let go as you hit a rock to bonk'],
+        ['hold B', 'look behind'],
+        ['G', 'taunt your friends (again: back to friendly)'],
+        ['R', 'back on the board (reset)'],
+        ['C', 'camera distance'],
+        ['P or Esc', 'pause and menu'],
+        ['U · F', 'mph or km/h · frame rate'],
+        ['drag · wheel', 'look around · zoom'],
+      ],
+    },
+    {
+      id: 'touch',
+      title: 'Touch screen',
+      rows: [
+        ['left thumb ↑ ↓', 'speed: up to go, down to brake or stick a landing'],
+        ['right thumb ← →', 'steer (Redwood (Easy): any thumb)'],
+        ['Jump button', 'hold to load, let go as you hit a rock to bonk'],
+        ['❚❚ top right', 'pause and menu'],
+        ['look behind, taunt', 'a controller or the keyboard'],
+      ],
+    },
+  ];
+  return [...groups.filter((g) => g.id === first), ...groups.filter((g) => g.id !== first)];
+}

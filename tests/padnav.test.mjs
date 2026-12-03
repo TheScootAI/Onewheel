@@ -4,6 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { BUTTONS, family, label, usable, live, pickPad, pointing, Repeat, nearest, actionFor, stepSpeed, hints } from '../src/padnav.js';
+import { controlsHelp } from '../src/padnav.js';
 import { REDWOOD_CHOICES, REDWOOD_STOP } from '../src/controls.js';
 
 const btns = (...down) => BUTTONS.map((n) => ({ pressed: down.includes(n), value: down.includes(n) ? 1 : 0 }));
@@ -237,4 +238,20 @@ test('hints per screen and family', () => {
   assert.deepEqual(hints('over', 'ps').map((h) => h[0]), ['✕', '○', 'Options']);
   assert.deepEqual(hints('workshop', 'xbox').map((h) => h[1]), ['Pick', 'Back', 'Look', 'Zoom']);
   assert.deepEqual(hints('riding'), []);
+});
+
+test('the Controls screen lists every control, the device in use first, in the pad family\'s names', () => {
+  // the owner: "need to add what the controls are to the start screen and anywhere else we have controls listed"
+  for (const first of ['pad', 'keys', 'touch']) assert.equal(controlsHelp('xbox', first)[0].id, first);
+  assert.deepEqual(controlsHelp('ps', 'touch').map((g) => g.id).sort(), ['keys', 'pad', 'touch']);
+  const text = (fam, id) => controlsHelp(fam, id).find((g) => g.id === id).rows.map((r) => r.join(' = ')).join('\n');
+  const ps = text('ps', 'pad');
+  for (const want of ['✕ or R2 = jump', 'hold R1 = look behind', 'L1 = taunt', '△ = back on the board', 'Options = pause']) assert.ok(ps.includes(want), `PlayStation: ${want}`);
+  const xb = text('xbox', 'pad');
+  for (const want of ['A or RT = jump', 'hold RB = look behind', 'LB = taunt', 'Y = back on the board', 'Start = pause']) assert.ok(xb.includes(want), `Xbox: ${want}`);
+  assert.ok(!/RB = jump|R1 = jump/.test(ps + xb), 'RB / R1 is never the jump');
+  const keys = text('xbox', 'keys');
+  for (const want of ['Space = jump', 'hold B = look behind', 'G = taunt', 'R = back on the board', 'C = camera', 'P or Esc = pause']) assert.ok(keys.includes(want), `keys: ${want}`);
+  // the speed picker is not a control any more (Redwood rides like Skyline): never listed here
+  assert.ok(!/D-pad|mph \/|10, 15|STOP/.test(ps + xb + keys + text('xbox', 'touch')));
 });

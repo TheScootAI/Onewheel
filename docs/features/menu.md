@@ -18,7 +18,7 @@ player's rider on a board, the friends behind, the camera orbiting):
    Skyline (Advanced)), Detail (Low / Medium / High / Ultra), Time (Day / Sunset) with FPS (pause menu only: `body.paused`) and
    Full screen, and the help for the chosen controls only (touch help on a touch screen, keys on a
    desktop; `.adv` is Skyline's lines, `.easyonly` Redwood's). Dropped under 340 px of height.
-4. **Let's ride**: a summary (Rider, Friends, Settings: each a button back to its step), the
+4. **Let's ride**: a summary (Rider, Friends, Settings: each a button back to its step; Times; Controls), the
    tagline or the pause message, the iPhone add-to-home-screen hint, and the big **Let's ride!**
    button (`#start`).
 
@@ -81,6 +81,15 @@ is connected. All of it: `docs/features/controller.md`.
   bars), 844 x 390, 874 x 292 (landscape with bars), 750 x 340, and a desktop. At 700 px wide and
   up the header is one line and the summary three cards in a row; under 520 px the tabs put the
   number over the name.
+- **Controls** (the owner, 2026-12-03: "need to add what the controls are to the start screen and anywhere
+  else we have controls listed"): the fifth tile of the Ride step's summary, so also on the pause
+  screen. It opens the Times screen's panel (`#times`, `times.js` `showControls`) with every riding
+  control from one table, `padnav.js` `controlsHelp(family, first)`: a controller in its family's
+  names (PS5: ✕ or R2 jump, hold R1 look behind, L1 taunt, △ reset, Options pause), the keyboard,
+  the touch screen; the device in use first (a connected pad, else a coarse pointer, else keys), the
+  other two after it. The list scrolls inside the panel (D-pad up / down too); Back, B, Esc, P close
+  it. Fits 390 x 664, 844 x 390 and 874 x 292 (the Ride step with five tiles too). The settings
+  step's short key list also names G, R and P now. Pinned by `tests/padnav.test.mjs`.
 
 ## Checking it
 

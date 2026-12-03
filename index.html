@@ -246,6 +246,10 @@
       .tmlist .group { grid-column: 1 / -1; padding-top: 12px; }
       .tmlist .none { grid-column: 1 / -1; white-space: normal; color: var(--dim); line-height: 1.5; border: 0; }
       #times .rofoot .go { min-width: 160px; }
+      /* the same panel as the Controls screen (times.js showControls): two columns, what you press and what it does */
+      .tmlist.ctl { grid-template-columns: auto 1fr; gap: 0 16px; }
+      .tmlist.ctl span { white-space: normal; }
+      .tmlist.ctl .key { font-weight: 650; text-align: right; white-space: nowrap; }
       @media (max-height: 480px) { #times { gap: 8px; } #times h2 { font-size: 30px; } .tmlist { font-size: 13px; } .tmlist span { padding: 3px 0; } }
       @media (max-height: 340px) { #times { gap: 6px; } #times h2 { font-size: 24px; } #times .rofoot .go { min-height: 44px; padding: 10px 26px; } }
       .bar { width: min(280px, 60vw); height: 3px; background: rgba(255, 255, 255, 0.14); border-radius: 2px; overflow: hidden; margin-top: 22px; }
@@ -393,6 +397,7 @@
             <span class="adv"><kbd>Shift</kbd></span><span class="adv">gentle lean</span>
             <span><kbd>B</kbd></span><span>hold to look behind</span>
             <span>drag / wheel</span><span>look around / zoom</span>
+            <span><kbd>G</kbd> <kbd>R</kbd> <kbd>P</kbd></span><span>taunt friends · reset · pause (all: Ride, Controls)</span>
           </div>
           <div class="keys touch">
             <span class="adv">left thumb</span><span class="adv">up to go, down to brake or stick a landing</span>
@@ -410,6 +415,7 @@
             <button data-go="1"><small>Friends</small><b id="sumFriends"></b></button>
             <button data-go="2"><small>Settings</small><b id="sumSettings"></b></button>
             <button id="timesBtn" title="Your best and last times through each stretch of trail"><small>Times</small><b id="sumTimes">No times yet</b></button>
+            <button id="controlsBtn" title="Every control: controller, keyboard and touch"><small>Controls</small><b>Controller, keys, touch</b></button>
           </div>
           <p id="a2hs" hidden>For full screen: tap <b>Share</b>, then <b>Add to Home Screen</b>, and open it from there.</p>
         </section>

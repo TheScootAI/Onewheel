@@ -3,8 +3,8 @@
 //   steer -1..1  carve left .. carve right
 //   jump  true while the jump button is held (Space, gamepad A / Cross or the right trigger R2, the on-screen
 //         button): holding it preloads, letting go jumps (physics.js "Jumping")
-//   lookBack  true while the look-behind button is held (B, gamepad RB / R1): main.js swings the chase
-//         camera round to look back (camera.js lookBackPose); no touch button. RB is not a jump any more.
+//   lookBack  true while the look-behind button is held (B, gamepad RB / R1): main.js cuts the chase
+//         camera to the front, looking back (camera.js lookBackPose); no touch button. RB is not a jump any more.
 //   kick  the same throttle as thr, read by the board for the bonk boost (Redwood sends 0)
 // plus camera orbit / zoom deltas and a few one-shot actions.
 //

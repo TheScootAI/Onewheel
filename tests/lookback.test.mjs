@@ -1,38 +1,15 @@
 // Look behind (camera.js): the owner, "i want to press a button to have a look behind me camera. r1 on
 // the controller."; "R2 should be jump. R1 should be lookback. I am using a PS5 controller".
-// The pure math: the ramp, its easing, and where the arm ends and looks, both ways of travel.
+// Then: "for the reverse camera just have it swtich to reverse, not spin around, that was jarring".
+// The pure pose both ways of travel, and the camera itself: a hard cut in and out, no glide after it.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { stepLook, easeLook, lookBackPose, armClear, LOOK_CLEAR, LOOK_SHORT, LOOK_IN, LOOK_OUT, LOOK_CRASH_OUT, LOOK_BEHIND, LOOK_RISE } from '../src/camera.js';
+import * as THREE from 'three';
+import { groundHeight } from '../src/world/land.js';
+import { lookBackPose, armClear, ChaseCamera, LOOK_CLEAR, LOOK_SHORT, LOOK_BEHIND, LOOK_RISE } from '../src/camera.js';
 
 const dt = 1 / 60;
-const run = (b, held, secs, out) => {
-  for (let t = 0; t < secs - 1e-9; t += dt) b = stepLook(b, held, dt, out);
-  return b;
-};
-
-test('the swing takes LOOK_IN to go round and LOOK_OUT to come back; a crash returns slowly', () => {
-  assert.equal(LOOK_IN, 0.25);
-  assert.equal(LOOK_OUT, 0.25);
-  assert.ok(run(0, true, LOOK_IN - 2 * dt) < 1, 'not round before LOOK_IN');
-  assert.equal(run(0, true, LOOK_IN + dt), 1);
-  assert.equal(run(1, false, LOOK_OUT + dt), 0);
-  assert.ok(run(1, false, 0.5, LOOK_CRASH_OUT) > 0.6, 'a wipe-out does not whip the view round');
-  assert.ok(LOOK_CRASH_OUT >= 1);
-});
-
-test('the easing never overshoots and starts and ends at rest', () => {
-  let prev = 0;
-  for (let i = 0; i <= 100; i++) {
-    const e = easeLook(i / 100);
-    assert.ok(e >= prev - 1e-12 && e >= 0 && e <= 1, 'monotonic, inside 0..1');
-    prev = e;
-  }
-  assert.equal(easeLook(0), 0);
-  assert.equal(easeLook(1), 1);
-  assert.ok(easeLook(0.01) < 0.001 && 1 - easeLook(0.99) < 0.001, 'zero speed at both ends');
-});
 
 test('looking back puts the camera ahead of the rider, looking at a point behind, both ways of travel', () => {
   const dist = 4;
@@ -43,18 +20,14 @@ test('looking back puts the camera ahead of the rider, looking at a point behind
     const hx = Math.sin(travelYaw);
     const hz = Math.cos(travelYaw);
     const along = (x, z) => x * hx + z * hz; // metres along the way of travel from the rider at (0, 0)
-    const ahead = lookBackPose(0, 0, travelYaw, travelYaw, 0, dist, lead);
-    assert.ok(Math.abs(along(ahead.px, ahead.pz) + dist) < 1e-9, 'e 0: behind the rider, as always');
-    assert.ok(Math.abs(along(ahead.tx, ahead.tz) - lead) < 1e-9, 'e 0: looking a little ahead');
+    const ahead = lookBackPose(0, 0, travelYaw, travelYaw, false, dist, lead);
+    assert.ok(Math.abs(along(ahead.px, ahead.pz) + dist) < 1e-9, 'normally: behind the rider, as always');
+    assert.ok(Math.abs(along(ahead.tx, ahead.tz) - lead) < 1e-9, 'normally: looking a little ahead');
     assert.equal(ahead.rise, 0);
-    const back = lookBackPose(0, 0, travelYaw, travelYaw, 1, dist, lead);
-    assert.ok(Math.abs(along(back.px, back.pz) - dist) < 1e-9, 'e 1: in front of the rider');
-    assert.ok(Math.abs(along(back.tx, back.tz) + lead + LOOK_BEHIND) < 1e-9, 'e 1: looking at a point behind the rider');
+    const back = lookBackPose(0, 0, travelYaw, travelYaw, true, dist, lead);
+    assert.ok(Math.abs(along(back.px, back.pz) - dist) < 1e-9, 'looking back: in front of the rider');
+    assert.ok(Math.abs(along(back.tx, back.tz) + lead + LOOK_BEHIND) < 1e-9, 'looking back: looking at a point behind the rider');
     assert.equal(back.rise, LOOK_RISE);
-    // halfway it is off to the side, the full arm out (it swings round, never through the rider)
-    const mid = lookBackPose(0, 0, travelYaw, travelYaw, 0.5, dist, lead);
-    assert.ok(Math.abs(along(mid.px, mid.pz)) < 1e-9);
-    assert.ok(Math.abs(Math.hypot(mid.px, mid.pz) - dist) < 1e-9);
   }
 });
 
@@ -74,8 +47,65 @@ test('the riding-switch rider looks back opposite his way of travel, not opposit
   // nose yaw 0.4, riding switch: travel is 0.4 + PI; behind is the nose's side
   const nose = 0.4;
   const travelYaw = nose + Math.PI;
-  const back = lookBackPose(0, 0, travelYaw, travelYaw, 1, 4, 1);
+  const back = lookBackPose(0, 0, travelYaw, travelYaw, true, 4, 1);
   const noseAlong = (x, z) => x * Math.sin(nose) + z * Math.cos(nose);
   assert.ok(noseAlong(back.px, back.pz) < -3.9, 'the camera is on the tail side, the way he is going');
   assert.ok(noseAlong(back.tx, back.tz) > 2, 'looking toward where he came from (the nose side)');
+});
+
+// The camera itself, in Node: a real THREE camera, a forest that blocks nothing, a rider at about
+// z 200 heading +z (travelYaw 0) at 6 m/s on the real ground.
+function rig() {
+  const cam = new THREE.PerspectiveCamera(60, 2, 0.1, 1000);
+  const chase = new ChaseCamera(cam, { segmentBlock: () => 1 });
+  const sim = { x: 0, y: 0, z: 200, v: 6, yaw: 0, moveYaw: 0, travelSign: 1, crashed: false, rough: 0, lean: 0 };
+  const input = { orbitX: 0, orbitY: 0, zoom: 0 };
+  const at = new THREE.Vector3();
+  const frame = () => {
+    sim.z += sim.v * dt;
+    sim.y = groundHeight(sim.x, sim.z);
+    at.set(sim.x, sim.y + 1.2, sim.z);
+    chase.update(sim, at, input, dt);
+    return { z: cam.position.z - sim.z, y: cam.position.y, fwd: cam.getWorldDirection(new THREE.Vector3()).z, rz: sim.z };
+  };
+  return { chase, sim, frame };
+}
+
+test('the look-back is a hard cut: in front on the frame it is held, behind on the frame it is let go', () => {
+  const { chase, frame } = rig();
+  let f;
+  for (let i = 0; i < 120; i++) f = frame();
+  assert.ok(f.z < -3 && f.fwd > 0.5, `riding: behind the rider looking ahead (${f.z.toFixed(2)}, ${f.fwd.toFixed(2)})`);
+  chase.lookBack = true;
+  const first = frame();
+  assert.equal(chase.look, true);
+  assert.ok(first.z > 3 && first.fwd < -0.5, `the first frame held: in front looking back (${first.z.toFixed(2)}, ${first.fwd.toFixed(2)})`);
+  // no glide after the cut: the next frames sit where the first did, relative to the rider
+  const next = frame();
+  assert.ok(Math.abs(next.z - first.z) < 0.02 && Math.abs(next.y - first.y) < 0.02 && Math.abs(next.fwd - first.fwd) < 0.02, `steady after the cut (${(next.z - first.z).toFixed(3)}, ${(next.y - first.y).toFixed(3)})`);
+  for (let i = 0; i < 60; i++) f = frame();
+  assert.ok(Math.abs(f.z - first.z) < 0.05, 'and a second later');
+  chase.lookBack = false;
+  const out = frame();
+  assert.equal(chase.look, false);
+  assert.ok(out.z < -3 && out.fwd > 0.5, `the frame let go: behind looking ahead (${out.z.toFixed(2)}, ${out.fwd.toFixed(2)})`);
+  const after = frame();
+  assert.ok(Math.abs(after.z - out.z) < 0.02 && Math.abs(after.y - out.y) < 0.02 && Math.abs(after.fwd - out.fwd) < 0.02, 'steady after the cut back');
+});
+
+test('a crash cuts straight back, and snap() clears it', () => {
+  const { chase, sim, frame } = rig();
+  for (let i = 0; i < 60; i++) frame();
+  chase.lookBack = true;
+  assert.ok(frame().z > 3);
+  sim.crashed = true; // (main.js lets go too; the camera alone also refuses)
+  const f = frame();
+  assert.equal(chase.look, false);
+  assert.ok(f.z < -3, `crashed: behind at once (${f.z.toFixed(2)})`);
+  sim.crashed = false;
+  chase.lookBack = true;
+  frame();
+  assert.equal(chase.look, true);
+  chase.snap(sim);
+  assert.equal(chase.look, false, 'a respawn or a new ride never starts looking back');
 });

@@ -10,18 +10,16 @@ import { clamp, damp, wrapAngle } from './util.js';
 const FALL_FOLLOW = 2.5; // 1/s: how quickly the camera drifts after a tumbling rider
 
 // Look behind (the owner: "i want to press a button to have a look behind me camera. r1 on the
-// controller."; "R2 should be jump. R1 should be lookback. I am using a PS5 controller"). While it is
-// held (gamepad RB / R1, key B; main.js gates it to riding, not crashed, no fall, no ambulance) the
-// arm swings round the rider to the front of the board, a little higher, and looks back down the
-// trail past the rider. Still third person: only the arm's yaw, height and look-at point change.
-// The blend is a linear ramp eased by smoothstep: no overshoot, no shake while back.
-export const LOOK_IN = 0.25; // s to swing fully round
-export const LOOK_OUT = 0.25; // s to swing back once let go
-export const LOOK_CRASH_OUT = 1.5; // s: back the slow way in a wipe-out (the camera stays calm, FALL_FOLLOW)
-export const LOOK_RISE = 0.45; // m: extra height when fully back, so what follows shows over the rider
-export const LOOK_BEHIND = 1.5; // m: the look-at point sits at least this far behind the rider when fully back
+// controller."; "R2 should be jump. R1 should be lookback. I am using a PS5 controller"; then "for the
+// reverse camera just have it swtich to reverse, not spin around, that was jarring"). While it is held
+// (gamepad RB / R1, key B; main.js gates it to riding, not crashed, no fall, no ambulance) the camera
+// is in front of the board, a little higher, looking back down the trail past the rider; let go and
+// it is behind again. A hard cut both ways, no swing and no fade: on the frame it changes, every
+// smoothed part of the arm (look-at point, length, height) jumps with it. Still third person.
+export const LOOK_RISE = 0.45; // m: extra height looking back, so what follows shows over the rider
+export const LOOK_BEHIND = 1.5; // m: the look-at point sits at least this far behind the rider looking back
 
-export const LOOK_CLEAR = 0.7; // m: a rider this close to the swung arm's line shortens it ...
+export const LOOK_CLEAR = 0.7; // m: a rider this close to the reversed arm's line shortens it ...
 export const LOOK_SHORT = 0.9; // m: ... to stop this far short of them (friends lead 4 to 8.5 m ahead: buddy.js)
 
 /**
@@ -41,22 +39,16 @@ export function armClear(fx, fz, sn, cs, want, others) {
   return allowed;
 }
 
-/** The blend ramp (0 ahead .. 1 fully back), linear in time. */
-export function stepLook(b, held, dt, outTime = LOOK_OUT) {
-  return held ? Math.min(1, b + dt / LOOK_IN) : Math.max(0, b - dt / outTime);
-}
-/** Smoothstep of the ramp: zero speed at both ends, never past 0 or 1. */
-export const easeLook = (b) => b * b * (3 - 2 * b);
-
 /**
- * Where the arm ends and what it looks at, for a blend e (eased) of look-back. armYaw is the chase
- * yaw (behind the way of travel at e 0); travelYaw is the way of travel (riding switch included:
+ * Where the arm ends and what it looks at, looking back (`back` true) or not. armYaw is the chase
+ * yaw (behind the way of travel); travelYaw is the way of travel (riding switch included:
  * physics.js travelSign), so behind is always opposite the travel. lead (m) is how far ahead the
- * look-at point leads at e 0. Pure, for tests/lookback.test.mjs.
+ * look-at point leads normally. Pure, for tests/lookback.test.mjs.
  */
-export function lookBackPose(fx, fz, armYaw, travelYaw, e, dist, lead) {
+export function lookBackPose(fx, fz, armYaw, travelYaw, back, dist, lead) {
+  const e = back ? 1 : 0;
   const yaw = armYaw + Math.PI * e;
-  const l = lead - e * (2 * lead + LOOK_BEHIND); // +lead ahead at e 0, lead + LOOK_BEHIND behind at e 1
+  const l = lead - e * (2 * lead + LOOK_BEHIND); // +lead ahead normally, lead + LOOK_BEHIND behind looking back
   return {
     yaw,
     px: fx - Math.sin(yaw) * dist,
@@ -89,9 +81,8 @@ export class ChaseCamera {
     this._v = new THREE.Vector3();
     this.inited = false;
     this.lookBack = false; // held: look behind (set by main.js tick() each frame)
-    this.lookRamp = 0; // 0..1, linear (stepLook)
-    this.look = 0; // eased blend (easeLook)
-    this.others = []; // [{x, z}]: friends, kept off the swung arm (set by main.js)
+    this.look = false; // looking back this frame (a hard cut: lookBack, never while crashed)
+    this.others = []; // [{x, z}]: friends, kept off the reversed arm (set by main.js)
   }
 
   cycleDistance() {
@@ -103,7 +94,7 @@ export class ChaseCamera {
     this.yaw = sim.yaw;
     this.orbit = 0;
     this.orbitPitch = 0;
-    this.lookRamp = this.look = 0; // (a respawn or a new ride never starts mid-swing)
+    this.look = false; // (a respawn or a new ride never starts looking back)
     this.inited = false;
   }
 
@@ -137,12 +128,14 @@ export class ChaseCamera {
     const travelYaw = sim.travelSign < 0 ? my + Math.PI : my;
     const rate = sim.crashed ? 0.6 : 2.4 + Math.min(2.5, speed * 0.3);
     this.yaw += wrapAngle(travelYaw - this.yaw) * (1 - Math.exp(-rate * dt));
-    // look behind: the arm swings round to the front (never while crashed; a crash returns slowly)
-    this.lookRamp = stepLook(this.lookRamp, this.lookBack && !sim.crashed, dt, sim.crashed ? LOOK_CRASH_OUT : LOOK_OUT);
-    const e = (this.look = easeLook(this.lookRamp));
+    // look behind: the camera cuts to the front of the board and back (never while crashed: a crash cuts back at once)
+    const back = this.lookBack && !sim.crashed;
+    const cut = back !== this.look; // this frame it changes: nothing below may glide from the other pose
+    this.look = back;
+    const e = back ? 1 : 0;
     // lead the look-at point a little into the direction of travel (behind the rider when looking back)
     const lead = Math.min(2.2, speed * 0.22);
-    const lp = lookBackPose(focus.x, focus.z, this.yaw + this.orbit, travelYaw, e, 1, lead);
+    const lp = lookBackPose(focus.x, focus.z, this.yaw + this.orbit, travelYaw, back, 1, lead);
     const yaw = lp.yaw;
 
     const wantDist = this.distBase + speed * 0.05;
@@ -152,7 +145,7 @@ export class ChaseCamera {
     const tx = lp.tx;
     const tz = lp.tz;
     const ty = focus.y;
-    if (!this.inited) this.target.set(tx, ty, tz);
+    if (!this.inited || cut) this.target.set(tx, ty, tz);
     this.target.x = damp(this.target.x, tx, 14, dt);
     this.target.z = damp(this.target.z, tz, 14, dt);
     this.target.y = damp(this.target.y, ty, 8, dt);
@@ -160,8 +153,9 @@ export class ChaseCamera {
     // keep trunks out of the line of sight by shortening the arm
     const block = this.forest.segmentBlock(focus.x, focus.z, focus.x - sn * wantDist, focus.z - cs * wantDist, 0.3);
     let allowed = Math.max(1.6, wantDist * block);
-    if (e > 0) allowed = Math.max(1.6, Math.min(allowed, armClear(focus.x, focus.z, sn, cs, wantDist, this.others))); // (looking back: not inside a friend ahead)
-    this.dist = allowed < this.dist ? damp(this.dist, allowed, 14, dt) : damp(this.dist, allowed, 2.2, dt);
+    if (back) allowed = Math.max(1.6, Math.min(allowed, armClear(focus.x, focus.z, sn, cs, wantDist, this.others))); // (looking back: not inside a friend ahead)
+    if (cut) this.dist = allowed;
+    else this.dist = allowed < this.dist ? damp(this.dist, allowed, 14, dt) : damp(this.dist, allowed, 2.2, dt);
 
     this.lifted = this.inited ? damp(this.lifted, this.lift, 2, dt) : this.lift;
     const pitchUp = this.rise + this.lifted + lp.rise + this.orbitPitch * this.dist * 0.6;
@@ -171,7 +165,7 @@ export class ChaseCamera {
     // terrain clearance at the camera and halfway along the arm
     const floor = Math.max(groundHeight(px, pz), groundHeight((px + focus.x) / 2, (pz + focus.z) / 2) - 0.4) + 0.55;
     if (py < floor) py = floor;
-    if (!this.inited) {
+    if (!this.inited || cut) {
       this.pos.set(px, py, pz);
       this.inited = true;
     }

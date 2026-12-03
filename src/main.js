@@ -38,6 +38,7 @@ import { Input } from './input.js';
 import { Rumble, fallFeel, rutScale } from './rumble.js';
 import { PadUI } from './padui.js';
 import { Repeat, actionFor, stepSpeed } from './padnav.js';
+import { controlsHelp } from './padnav.js';
 import { Hud } from './hud.js';
 import { Post } from './post.js';
 import { speedBlurTarget, BlurFollower } from './speedblur.js';
@@ -1123,11 +1124,13 @@ async function boot() {
   // The Times screen (times.js): the segments' best and last times, over the title screen (or the pause screen)
   const timesPanel = new TimesPanel(() => closeTimes());
   let timesOpen = false;
-  function openTimes() {
+  /** @param what 'times', or 'controls': the same panel lists every control, the device in use first (padnav.js controlsHelp) */
+  function openTimes(what = 'times') {
     if (timesOpen || respawning || (state !== 'menu' && state !== 'paused')) return;
     timesOpen = true;
     input.takeActions();
-    timesPanel.show(segments.table());
+    if (what === 'controls') timesPanel.showControls(controlsHelp(input.padFamily, input.pad ? 'pad' : matchMedia('(pointer: coarse)').matches ? 'touch' : 'keys'));
+    else timesPanel.show(segments.table());
     if (padui.ring) padui.ensure(timesPanel.el, navPreferred('times'));
   }
   function closeTimes() {
@@ -1140,6 +1143,10 @@ async function boot() {
   document.getElementById('timesBtn').addEventListener('click', (e) => {
     e.currentTarget.blur();
     openTimes();
+  });
+  document.getElementById('controlsBtn').addEventListener('click', (e) => {
+    e.currentTarget.blur();
+    openTimes('controls');
   });
   document.getElementById('workshopBtn').addEventListener('click', (e) => {
     e.currentTarget.blur();
@@ -1363,8 +1370,8 @@ async function boot() {
     if (state === 'riding') stepSegments(dt);
     animals(dt);
     dust.update(sim, dt);
-    // look behind (camera.js LOOK_*): held RB / R1 or B, riding only, never in a fall or with the ambulance
-    chase.others.length = 0; // (friends kept off the swung arm: camera.js armClear)
+    // look behind (camera.js lookBackPose, a hard cut): held RB / R1 or B, riding only, never in a fall or with the ambulance
+    chase.others.length = 0; // (friends kept off the reversed arm: camera.js armClear)
     for (const f of friends.slots) if (f.name) chase.others.push(f.buddy.sim);
     chase.lookBack = (lookDbg.force ?? input.lookBack) && state === 'riding' && !sim.crashed && !rider.fall.active && !respawning && !ambulance.holds;
     chase.update(sim, rider.focusPoint(sim, focus), input, dt);
@@ -1917,13 +1924,13 @@ async function boot() {
       return s && s !== 'riding' ? padui.unreachable(navRoot(s)) : null;
     },
   };
-  // segment timing for tests and screenshots: .timer (SegmentTimer: .records, .runs, .current(), .table()), open() / close() the Times screen
+  // segment timing for tests and screenshots: .timer (SegmentTimer: .records, .runs, .current(), .table()), open() / close() the Times screen (open('controls'): the Controls screen)
   window.__tf.segments = {
     timer: segments,
     get current() {
       return segments.current();
     },
-    open: () => openTimes(),
+    open: (what) => openTimes(what),
     close: () => closeTimes(),
   };
   window.__tf.passersby = traffic; // .passersby (the logic: agents, encounters), .force(kind, mode, dist), .clear(), .stats

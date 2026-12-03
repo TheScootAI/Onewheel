@@ -32,6 +32,9 @@ button names; no DOM, `tests/padnav.test.mjs`), `src/padui.js` (the focus ring a
 
 ## The mapping now
 
+The riding controls are listed in the game too: **Controls** on the Ride step (and paused), from
+`padnav.js` `controlsHelp`, with this family's names (`menu.md`).
+
 Names are Xbox's; a PlayStation pad (`gamepad.id` with PLAYSTATION, DualSense, DualShock or Sony's
 vendor 054c) shows Cross / Circle / Square / Triangle (✕ ○ □ △), L1 R1 L2 R2, Options; a Nintendo
 pad (Pro Controller, Joy-Con, vendor 057e) its own letters (its bottom face button, index 0, is B).
@@ -49,8 +52,9 @@ Only the W3C "standard" layout is used (a pad with another `mapping` is ignored;
 Left stick y is speed and right stick x is steer, and nothing else, while riding (the owner's
 decision). **Look behind** (the owner, 2026-12-02: "i want to press a button to have a look behind me
 camera. r1 on the controller." then "R2 should be jump. R1 should be lookback. I am using a PS5
-controller"): hold RB / R1 (button 5; B on the keyboard) and the chase camera swings round to the front
-of the board looking back; jump is A / Cross (button 0) and RT / R2 (button 7). Riding only: in the
+controller"; then "for the reverse camera just have it swtich to reverse, not spin around, that was
+jarring"): hold RB / R1 (button 5; B on the keyboard) and the chase camera switches to the front of the
+board looking back, a hard cut both ways; jump is A / Cross (button 0) and RT / R2 (button 7). Riding only: in the
 menus RB is still the next step. No touch button. Details: `controls.md` "Look behind". The right stick moving the Workshop's view is the Workshop's own little camera, never the
 ride's (`input.orbitX/Y` are untouched).
 
