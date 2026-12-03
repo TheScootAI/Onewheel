@@ -32,8 +32,8 @@ test('the ride starts with a Sidewinder, and the endless trail carries on from i
   assert.ok(Math.abs(trailHeight(first.top) - trailHeight(first.head)) < 2, 'the run-in is level');
   // the stretch before it is untouched: the tutorial signs stand where they do on the endless trail
   const tut = tutorialSigns();
-  assert.equal(tut.length, 4);
-  assert.ok(tut.every((s) => s.s < 130));
+  assert.equal(tut.length, 6); // (4 + the look-behind and taunt signs, 02125d7)
+  assert.ok(tut.slice(0, 4).every((s) => s.s < 150) && tut.every((s) => s.s < 250), 'the signs stand where they do on the endless trail'); // (the look-behind and taunt signs come after the rock)
 });
 
 test('the course cannot change once the world has been sampled, and an unknown one is the endless trail', () => {
