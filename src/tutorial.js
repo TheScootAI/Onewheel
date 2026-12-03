@@ -266,7 +266,8 @@ export class Tutorial {
       finish: [b, 'You’re a natural. Mostly.', ''],
     }[this.beat];
     const pre = { missed: 'Missed it. Again! ', room: 'Out of shore. Again, and keep it pinned! ', again: '' }[this.note] || '';
-    return { step: `Step ${this.group} of 6 · ${GROUP_TITLES[this.group]}`, who: say[0], line: say[1], text: pre + say[2] };
+    const text = say[2].charAt(0).toUpperCase() + say[2].slice(1);
+    return { step: `Step ${this.group} of 6 · ${GROUP_TITLES[this.group]}`, who: say[0], line: say[1], text: pre + text };
   }
 }
 

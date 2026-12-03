@@ -42,6 +42,7 @@ case "${f##*/}" in
   audio.js) T="audio" ;;
   styles.js | timeofday.js) T="styles timeofday" ;;
   menuflow.js | checkpoints.js) T="menuflow checkpoints" ;;
+  tutorial.js) T="tutorial" ;;
   util.js) T="physics world" ;;
   *.test.mjs) T="${f##*/}"; T="${T%.test.mjs}" ;;
   *) T="" ;;

@@ -55,9 +55,46 @@ export class TimesPanel {
     this._list(out);
   }
 
+  /**
+   * The same panel as a card of the tutorial (tutorial.js tutorialCard, docs/features/tutorial.md): a title, a few
+   * paragraphs, its own buttons in place of Back. `onPick(id)` is called with the pressed button's id.
+   * `card.title` is the game's own HTML (an <em>), never anything from outside.
+   */
+  showCard(card, onPick) {
+    this._mode(card.title, false);
+    this.list.classList.add('card');
+    this._list(card.body.map((t) => {
+      const p = document.createElement('p');
+      p.textContent = t;
+      return p;
+    }));
+    const foot = $('tmBack').parentElement;
+    $('tmBack').hidden = true;
+    for (const b of foot.querySelectorAll('.tcard')) b.remove();
+    this.primary = null;
+    for (const c of card.buttons) {
+      const b = document.createElement('button');
+      b.className = 'go tcard' + (c.primary ? '' : ' alt');
+      b.dataset.card = c.id;
+      b.textContent = c.label;
+      b.addEventListener('click', (e) => {
+        e.currentTarget.blur();
+        if (this.open) onPick(c.id);
+      });
+      foot.appendChild(b);
+      if (c.primary) this.primary = b;
+    }
+    this.card = card;
+  }
+
   _mode(title, controls) {
     this.title.innerHTML = title;
     this.list.classList.toggle('ctl', controls);
+    this.list.classList.remove('card');
+    for (const b of $('tmBack').parentElement.querySelectorAll('.tcard')) b.remove();
+    $('tmBack').hidden = false;
+    this.card = null;
+    this.primary = null;
   }
 
   _list(out) {
