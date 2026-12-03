@@ -3879,25 +3879,42 @@ export function trailSigns(s0, s1, out = []) {
   }
   return out;
 }
+const _posts = [];
+/**
+ * The one sign of each kind that stands by world z (or null in its place), into _posts: the pump
+ * track's, the steep drop's, the long steep's, the grand hill's, the slow area's, the long bridge's
+ * and the flow section's. Not the tutorial's, the sharp bends' (signChunk) or the skills' (skillplan.js).
+ */
+function postsNear(z) {
+  const pz = pumpNear(z);
+  _posts[0] = pz && pumpSign(pz);
+  _posts[1] = steepSignNear(z);
+  _posts[2] = longSignNear(z);
+  _posts[3] = hillSignNear(z);
+  _posts[4] = slowSignNear(z);
+  _posts[5] = bridgeSignNear(z);
+  _posts[6] = flowSignNear(z);
+  return _posts;
+}
+/** `out` filled as signCollide's for a circle (x, z, radius) against the post at (px, pz), or null if they do not meet. */
+function postPush(px, pz, x, z, radius, out) {
+  const ex = x - px;
+  const ez = z - pz;
+  const rr = radius + SIGN_POST_RADIUS;
+  const d2 = ex * ex + ez * ez;
+  if (!(d2 < rr * rr)) return null;
+  const d = Math.sqrt(d2) || 1e-6;
+  out.nx = ex / d;
+  out.nz = ez / d;
+  out.depth = rr - d;
+  return out;
+}
 /** Distance from (x, z) to the nearest sign post (Infinity if none is within a few metres). */
 export function signDistance(x, z) {
   let best = Infinity;
   if (tutorial === null) tutorialSigns();
   if (z < tutorialReach) for (const g of tutorial) best = Math.min(best, Math.hypot(g.x - x, g.z - z));
-  const pz = pumpNear(z);
-  if (pz && pumpSign(pz)) best = Math.min(best, Math.hypot(pz.sign.x - x, pz.sign.z - z));
-  const steep = steepSignNear(z);
-  if (steep) best = Math.min(best, Math.hypot(steep.x - x, steep.z - z));
-  const long = longSignNear(z);
-  if (long) best = Math.min(best, Math.hypot(long.x - x, long.z - z));
-  const hill = hillSignNear(z);
-  if (hill) best = Math.min(best, Math.hypot(hill.x - x, hill.z - z));
-  const slow = slowSignNear(z);
-  if (slow) best = Math.min(best, Math.hypot(slow.x - x, slow.z - z));
-  const lb = bridgeSignNear(z);
-  if (lb) best = Math.min(best, Math.hypot(lb.x - x, lb.z - z));
-  const fl = flowSignNear(z);
-  if (fl) best = Math.min(best, Math.hypot(fl.x - x, fl.z - z));
+  for (const g of postsNear(z)) if (g) best = Math.min(best, Math.hypot(g.x - x, g.z - z));
   const c0 = Math.max(0, Math.floor((z - 4) / SIGN_CHUNK));
   for (let c = c0; c * SIGN_CHUNK < z + 4 + SIGN_BACK; c++) {
     for (const g of signChunk(c).signs) {
@@ -3912,51 +3929,10 @@ export function signDistance(x, z) {
  */
 export function signCollide(x, z, radius, out) {
   if (tutorial === null) tutorialSigns();
-  const pz = pumpNear(z);
-  const steep = steepSignNear(z);
-  for (const post of [pz && pumpSign(pz), steep, longSignNear(z), hillSignNear(z), slowSignNear(z), bridgeSignNear(z), flowSignNear(z)]) {
-    if (!post) continue;
-    const ex = x - post.x;
-    const ez = z - post.z;
-    const rr = radius + SIGN_POST_RADIUS;
-    const d2 = ex * ex + ez * ez;
-    if (d2 < rr * rr) {
-      const d = Math.sqrt(d2) || 1e-6;
-      out.nx = ex / d;
-      out.nz = ez / d;
-      out.depth = rr - d;
-      return out;
-    }
-  }
-  if (z < tutorialReach) {
-    for (const g of tutorial) {
-      const ex = x - g.x;
-      const ez = z - g.z;
-      const rr = radius + SIGN_POST_RADIUS;
-      const d2 = ex * ex + ez * ez;
-      if (d2 >= rr * rr) continue;
-      const d = Math.sqrt(d2) || 1e-6;
-      out.nx = ex / d;
-      out.nz = ez / d;
-      out.depth = rr - d;
-      return out;
-    }
-  }
+  for (const g of postsNear(z)) if (g && postPush(g.x, g.z, x, z, radius, out)) return out;
+  if (z < tutorialReach) for (const g of tutorial) if (postPush(g.x, g.z, x, z, radius, out)) return out;
   const c0 = Math.max(0, Math.floor((z - 1) / SIGN_CHUNK));
-  for (let c = c0; c * SIGN_CHUNK < z + 1 + SIGN_BACK; c++) {
-    for (const g of signChunk(c).signs) {
-      const ex = x - g.x;
-      const ez = z - g.z;
-      const rr = radius + SIGN_POST_RADIUS;
-      const d2 = ex * ex + ez * ez;
-      if (d2 >= rr * rr) continue;
-      const d = Math.sqrt(d2) || 1e-6;
-      out.nx = ex / d;
-      out.nz = ez / d;
-      out.depth = rr - d;
-      return out;
-    }
-  }
+  for (let c = c0; c * SIGN_CHUNK < z + 1 + SIGN_BACK; c++) for (const g of signChunk(c).signs) if (postPush(g.x, g.z, x, z, radius, out)) return out;
   return null;
 }
 const _near = [];
@@ -5725,6 +5701,7 @@ export function setSection(input) {
       else S.drops.push({ s: f.s, h, authored: f.id });
       built.push(f.id);
     }
+    S.drops.sort((p, q) => p.s - q.s); // (in order along the trail, as the section's other lists)
     if (raw.length) {
       S.P0 = Math.floor(a) - 2;
       S.P = new Float32Array(Math.ceil(b) - S.P0 + 3);
