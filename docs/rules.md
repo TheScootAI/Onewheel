@@ -321,3 +321,21 @@ Older wording of lines CLAUDE.md now says shorter:
       features/  one write-up per feature
 
     Kinds built, what blocks a sculpt: `docs/features/editor.md`.
+
+## Stream, use, drop (the owner, 2026-12-03)
+
+The owner: "Anything that can be loaded while we ride and then used when ready and then discarded from memory should always be a rule right?"
+
+**The rule.** Hold in memory only what is needed soon. What can wait is fetched during the ride, prepared just before it is needed, used, then dropped. A new asset or feature asks first: when is it needed, and could it arrive later and leave again?
+
+**Why.** A phone has little memory and the browser kills a tab that grows past it; a ride is endless, so anything kept "just in case" only grows. Fetching during the ride also keeps the title screen short.
+
+**Preparing never blocks a frame.** Fetching, decoding, uploading to the GPU and building geometry or textures are spread out or done off the frame. If a thing is not ready when it is wanted, it is skipped quietly and the ride goes on. Voices are the model: a line is fetched ahead, and if its sprite is not there in time nothing is said and nothing waits (no voices entry = silent).
+
+**What stays loaded.** What is needed every frame, or is too slow to rebuild at the moment of use: shaders (compiled once; compiling mid-ride is a stutter), the ground and tree textures near the rider, the riders (characters load before the title screen), and the nearby terrain. Dropping and re-making these costs more than keeping them.
+
+**The phone-stutter caveat.** Dropping is not free: freeing a texture or geometry and making it again can hitch a phone. Prepare early and in small steps, and drop in the same quiet way. Measure before moving something from "kept" to "streamed" (`docs/measurements.md`; ask for the pause menu's FPS readout on the phone).
+
+**Never a time limit on a download** (`docs/gotchas.md`): a slow connection is slow, not failed.
+
+**How to count memory.** Count what is alive at one moment, not what the ride has touched in total: textures at their decoded size (width x height x 4 bytes, a third more with mipmaps), geometry buffers, audio buffers decoded. Check `renderer.info.memory` (`geometries`, `textures`) at the start and after a few minutes riding: a count that keeps climbing is a leak against this rule.

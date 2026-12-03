@@ -179,3 +179,7 @@ speaks (the others are a friend's). New lines go at the END of a list, as a new 
   two rules pull against each other: commit, then scrub speed on the run-out.
 - A quick stop on a face drags the tail (the face's rules) and now also slams it (`step-off.md`): stopped on the grand hill's plunge it still throws you.
 - Nose and tail are taken as the same (riding switch drags the nose by the same numbers).
+
+## Rules that must not break (moved from CLAUDE.md)
+
+Must not break: the player only (`sim.tailDrag`; off, the step is the old one, friends bit for bit); mirrored by `travelSign`; no scrape on ordinary trail or a mountain; more than a fall, less than a nosedive; voices only through `chatter.js` (`STEEP_LINES`, recorded; no line for an event = silent).

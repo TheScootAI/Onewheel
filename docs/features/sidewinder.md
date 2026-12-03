@@ -104,3 +104,7 @@ switchbacks that only goes down, every one a berm.
   slowing for bends: the whole descent within 0.08 m of the centre line at 10 and 13 mph, 0.14 m
   at 15, and at 20 mph 1.4 m off at the worst (on a wall; off the tread 2% of the time), no
   wipe-out at any of them.
+
+## Rules that must not break (moved from CLAUDE.md)
+
+Must not break: it is a mountain's zigzag with other numbers (`SW_G`); the land beyond lies lower by its `fall` (`datum(z)`, z alone); `setCourse` runs before anything samples the land (a change reloads).

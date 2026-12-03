@@ -153,3 +153,5 @@ stop ahead) step off at the start line after 0.8 s.
 
 Must not break: a look only (the input reaches the board the same step; friends' rides unchanged); the quick stop never falls or nosedives, mirrored by `travelSign`, never in the air; no touch button; X while riding only.
 The slam never builds `tailLoad` and never shows the face's HUD line (`faceScrape`); without a quick stop `tailScrape` is the face's alone; the step-off move is per character (`OFF_STYLE`), mirrored for goofy riders.
+
+Must not break: a look only (the input reaches the board the same step); the quick stop never falls or nosedives, mirrored by `travelSign`, never in the air; no touch button; X while riding only.

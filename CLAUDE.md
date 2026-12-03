@@ -303,6 +303,8 @@ to 0.1 s after the wheel meets a rock or root is a bonk (held through: a knock, 
 
 **Sharpness is the last thing given up**: `adapt.js`'s ladder, pinned by `tests/adapt.test.mjs` (`docs/rules.md`).
 
+**Stream, use, drop** (the owner, 2026-12-03: "Anything that can be loaded while we ride and then used when ready and then discarded from memory should always be a rule right?"): hold in memory only what is needed soon; what can wait is fetched during the ride, prepared just before it is needed, used, then dropped. Preparing never blocks a frame (not ready in time = skipped quietly, as voices). What is needed every frame or is too slow to rebuild at the moment of use (shaders, nearby ground and tree textures, the riders, nearby terrain) stays loaded. The characters still load before the title screen; a download never gets a time limit. Details: `docs/rules.md`.
+
 **Presets need a reload** (`quality.js` sizes buffers and shader text at boot).
 
 **Game time vs wall time**: `simDt`, `tick()` / `present()` (`docs/rules.md`).
@@ -319,7 +321,7 @@ Details: `docs/features/mountains.md`.
 ### Sidewinder
 The Sierra Sidewinder downhill (the owner: recreate "the best onewheel trail" from its GPX; then "Build it as a separate ride from the menu as well as a spot you come to?"): a two-slot zone of bermed switchbacks, down only. `world/sidewinder.js`, `land.js`, `course.js`; `tests/sidewinder.test.mjs`, `tests/sidewinder-course.test.mjs`.
 No menu pick now ("Remove the option for endless ride and sidewinder.  It is always endless trail"): `?course=sidewinder` is dev only.
-Must not break: it is a mountain's zigzag with other numbers (`SW_G`); the land beyond lies lower by its `fall` (`datum(z)`, z alone); `setCourse` runs before anything samples the land (a change reloads).
+Must not break: a mountain's zigzag with other numbers (`SW_G`); `setCourse` runs before anything samples the land; the rest in the write-up.
 Details: `docs/features/sidewinder.md`.
 
 ### Great lakes
@@ -329,12 +331,12 @@ Details: `docs/features/great-lakes.md`.
 
 ### Warning signs and tutorial signs
 ("when there is a sharp corner add a trail sign so I know to slow down"; tutorial: "add signs at the start of the trail like that to intro the controls and then one by a rock to show how to bonk", "have the signs be much further apart", then "spread out some more"; look: "make the trail signs look like hiking trail signs. Brown and white"; then "And if the rider hits a sign and not just the sign post they should go down.") `land.js` `trailBends` / `trailSigns` / `tutorialSigns` / `signCollide` / `signPanel`, `world/signs.js`; `tests/signs.test.mjs`, `tests/signpanel.test.mjs`.
-Must not break: `SIGN_RADIUS` 16.5 m follows the physics constants; left and right tested by riding; a sign spot slides, never dropped; post and panel are one geometry in `land.js` (`signLane`).
+Must not break: `SIGN_RADIUS` 16.5 m follows the physics constants; a sign spot slides, never dropped; the rest in the write-up.
 Details: `docs/features/signs.md`.
 
 ### Landmarks
 (the owner: "Some more things like a tv tower, etc as well".) `land.js` `trailLandmarks` / `landmarkAt` / `landmarkCollide`, `world/landmarks.js`; `tests/landmarks.test.mjs`.
-Must not break: a landmark is a record like a place; build order cannot matter (`siting`, 180 m apart); nothing solid within `LANDMARK_CLEAR` 3 m of the centre line.
+Must not break: a landmark is a record like a place; build order cannot matter; nothing solid within `LANDMARK_CLEAR` 3 m of the centre line; the rest in the write-up.
 Details: `docs/features/landmarks.md`.
 
 ### Berms, pump tracks and circuits
@@ -344,7 +346,7 @@ Details: `docs/features/berms-pump-tracks.md`.
 
 ### Berm jumps
 (the owner: "There should be some spots where there is a boulder at the end of a berm that you can ride off of and get air"; then "you can make some work in the reverse.  I assume at some point i will turn around and run it in reverse.") `world/bermjumps.js`, `land.js`, `groundcover.js`; `tests/bermjump.test.mjs`.
-Must not break: the picker reads records only (berm tables, curvature, `landLie`); nothing within `JUMP_IN` 0.9 m of the centre line; never a step either way; check every jump.
+Must not break: the picker reads records only; nothing within `JUMP_IN` 0.9 m of the centre line; never a step either way; the rest in the write-up.
 Details: `docs/features/berm-jumps.md`.
 
 ### Flow sections
@@ -364,7 +366,7 @@ Details: `docs/features/long-steeps.md`.
 
 ### Tail drag
 (the owner: "Now there is a down side of these hills and that is going down them. The tail drags and make a scraping sound and you loose control. The rider must commit and lean forward or go down hard! It is one of the hardest and most fun things to do, so we will spend some time to get it right."; then "So when heading down hill and pressing forward, the board should tilt down slightly so it is not scraping. That is why you need to commit and go! The riders should be saying something about that as well on these steeps. Most of my falls are going down these and also the most satisfying moments of riding one out.") Down a face past about 37% the board's tail drags (scrape, mush, sway, drag) until the rider leans on; stopped on it, a hard fall (cause 'tail'). `physics.js` "Tail drag", `health.js`, `audio.js` `_scrape`, `chatter.js` steep*; `tests/tailscrape.test.mjs`.
-Must not break: the player only (`sim.tailDrag`; off, the step is the old one, friends bit for bit); mirrored by `travelSign`; no scrape on ordinary trail or a mountain; more than a fall, less than a nosedive; voices only through `chatter.js` (`STEEP_LINES`, recorded; no line for an event = silent).
+Must not break: the player only (`sim.tailDrag`; off, friends bit for bit); mirrored by `travelSign`; more than a fall, less than a nosedive; the rest in the write-up.
 Details: `docs/features/tail-drag.md`.
 
 ### Grand hills
@@ -413,7 +415,7 @@ Details: `docs/features/voices.md`; recording log `docs/voices.md`.
 
 ### Pile-ups
 (the owner: "Build it on the main game and it is if anyone falls and anyone else hits that player or board, they go down too. Anyone could hit anyone...it can be funny actually. Should have dialogs for it as well.") Not trail traffic. `src/pileup.js`, `buddy.js` `_avoid`, `chatter.js`; `tests/pileup.test.mjs`.
-Must not break: decided in `pileup.js` only, from `sim.crashed` (`PILE_V` 3 m/s; `V_PAST`); health as a fall (x0.8), never the ambulance alone; planned falls wait (`FALL_CLEAR`).
+Must not break: decided in `pileup.js` only, from `sim.crashed`; health as a fall, never the ambulance alone; the rest in the write-up.
 Details: `docs/features/pileups.md`.
 
 ### Wildlife
@@ -438,7 +440,7 @@ Details: `docs/features/checkpoints.md`.
 
 ### Brush runs
 (the owner: "We should have a section of trail that runs through bushes that are chest high. This happens. A longish section too so we feel lost in it. Hard to tell what is coming up and not a lot of room for error. Can just be smooth sailing through it through, no logs or rocks.") `world/brushplan.js`, `forest.js` `_brushRun`, `physics.js` `BRUSH_*`; `tests/brush.test.mjs`.
-Must not break: the picker never samples the ground (a run holds the tread through `ordinary`); skills, posts, animals and traffic keep off it; within 0.7 m of the centre line it costs nothing.
+Must not break: the picker never samples the ground; skills, posts, animals and traffic keep off it; the rest in the write-up.
 Details: `docs/features/brush.md`.
 
 ### Slow areas: boulder gardens, trail splits, fords
@@ -476,12 +478,12 @@ Details: `docs/features/style-watercolor.md`.
 ### Headlight
 (the owner: "How hard would it be to have the lights in the front of the onewheel actually cast light on the sunset setting? There are some points that are a bit dark and it would look cool to have the headlight showing light. But is that costly for the GPU?"; "Yes go ahead with both") At a sunset on High and Ultra one SpotLight (no shadows) on the player's board lights the way of travel. `timeofday.js` `headlightWanted` / `headlightLevel`, `board.js` `addHeadlight`, `env.js` spot guard; `tests/headlight.test.mjs`.
 Then: "The race a little to hard now. ... Also the light is great. I think it needs to light the ground less and light the distance more. I was riding into the the sunset and the ground was all lit up, seemed like I would not be able to see the light there in that situation. It is good, just some tweaks.": the beam is now a narrow, nearly level cone aimed 60 m out (half-angle 18°, decay 0.5), the ground at the feet stays dark (`tests/headlight.test.mjs`).
-Must not break: decided at boot, never added or removed mid-ride (off = intensity 0); day and Low/Medium have no light and no patch; off on the title screen, in a wipe-out and once the adapt ladder sheds.
+Must not break: decided at boot, never added or removed mid-ride; day and Low/Medium have no light; the rest in the write-up.
 Details: `docs/features/headlight.md`.
 
 ### Step off at a stop, quick stop
 (the owner: "Is it possible that when a rider stops he steps off the board and the board drops to it's resting position. They can keep their rear foot on and take the other foot off and put their hands on their hips? Or maybe there is a button to do it, which would allow us to try to perform a quick stop. and then when I press forward he puts his front foot back on and goes.") Stood still 0.8 s, no input: front foot down, hands on hips, board on its tail; X / Square or key X: a quick stop moving, off / on stopped. `rider/stepoff.js`, `physics.js` `QS_*`, `rider.js`, `poseBoard(…, rest)`; `tests/stepoff.test.mjs`.
-Must not break: a look only (the input reaches the board the same step); the quick stop never falls or nosedives, mirrored by `travelSign`, never in the air; no touch button; X while riding only.
+Must not break: a look only; the quick stop never falls or nosedives, mirrored by `travelSign`; the rest in the write-up.
 Then: "The foot off at a stop is great, but the rider steps off backwards and face forward, not foot forward.  Although if you want to leave that animation for Trooper and the Robot, it might be their signature moves?   Also, the stop button is good, but if I press that, it should be a hard slam of the back down to the ground and it will scrape like the downhill adjustments you are doing and it will stop faster because it has the motor and the drag stopping you.  Then the foot comes off right before it stops and you are so cool." The quick stop slams the tail (`QS_SCRAPE`, never builds `tailLoad`; the HUD line reads `faceScrape`), the foot comes off just before the stop; foot forward except Trooper and Bolt (`OFF_STYLE` in `rider.js`).
 Details: `docs/features/step-off.md`.
 
@@ -536,7 +538,7 @@ Details: `docs/features/vista.md`.
 
 ### Trail editor sections
 (the owner: "What about making a trail editor that i could actually make some of these sections myself?"; "I was thinking i could edit on a desktop with a mouse and keyboard to make it easier. It could be in the same repo i suppose and just live at /editor? I just consider this a prototype that we may not keep so i do not want to screw anything up on the main game.") `editor/` writes a section's JSON; `/?section=draft` (or `=<url>`) rides it. `world/sections.js`, `land.js` "Sections" (`setSection`, an overlay), `sectioncheck.js`, `sectionload.js`; `tests/sections.test.mjs`.
-Must not break: the game never imports `editor/`; no section = the base world, nothing changes outside the zone; pickers read `base*` names; what meets the world's own is dropped, with a reason; no step.
+Must not break: the game never imports `editor/`; no section = the base world; what meets the world's own is dropped, with a reason; no step; the rest in the write-up.
 Then (2026-12-03): "I think you are underestimating how steep a hill a onewheel can climb. I just got up this steep! It took some side to side slow turns, but that is what we do in real life. Make 16 the max height before giving a warning and know that for yourself. When I had said STEEP, I meant this!"; then "Check that, make it 18!  I just got up an 18 with enough speed!": `SECTION_GRADE_WARN` 1.07 (18 m over 30 m), `MAX` 1.5.
 Trees (the owner: "Can I place trees as well?"): kind tree, the forest's own, solid trunks, cap 200 (`sectionTreesIn`, `forest.js`). Placing asks the game (`editor/placement.js`); Test ride is off while anything is dropped (the owner: "I should not be able to do a test run"), Ride anyway overrides. Must not break: placed trees are added after the forest's crowding; outside the zone the forest is bit for bit the same.
 Details: `docs/features/editor.md`.

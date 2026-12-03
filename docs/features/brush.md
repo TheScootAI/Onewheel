@@ -146,3 +146,5 @@ natural one), a toast on entering one.
 ## Rules that must not break (moved from CLAUDE.md)
 
 Must not break: the picker never samples the ground (a run holds the tread through `ordinary`); skills, posts, animals and traffic keep off it in their own files; within 0.7 m of the centre line it costs nothing.
+
+Must not break: the picker never samples the ground (a run holds the tread through `ordinary`); skills, posts, animals and traffic keep off it; within 0.7 m of the centre line it costs nothing.

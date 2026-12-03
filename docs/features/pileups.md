@@ -113,3 +113,7 @@ The feel (no GPU here): how a ragdoll piling onto another looks, whether 0.6 s a
 that the real ragdoll's resting place matches the stand-in closely enough for the friends' line round it.
 
 Moved from CLAUDE.md 2026-12-03, full text: Must not break: decided in `pileup.js` only, from `sim.crashed` each step (`PILE_V` 3 m/s; friends creep past under it, `V_PAST`); health as a fall (x0.8), never the ambulance alone; planned falls wait (`FALL_CLEAR`); lines recorded (`PILEUP_LINES`).
+
+## Rules that must not break (moved from CLAUDE.md)
+
+Must not break: decided in `pileup.js` only, from `sim.crashed` (`PILE_V` 3 m/s; `V_PAST`); health as a fall (x0.8), never the ambulance alone; planned falls wait (`FALL_CLEAR`).

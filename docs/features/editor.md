@@ -280,3 +280,7 @@ annoying to have to go in and then find out it is not there."
 ## Origin (moved from CLAUDE.md)
 
     Kinds built: curve, height, terrain, rock, root, kicker, drop, berm, seesaw (6.6 m), beam, log, boulder, ruts; `sign` dropped (atlas full). Water, cabins and landmarks block a sculpt only where they stand (`secClear`), never a whole place.
+
+## Rules that must not break (moved from CLAUDE.md)
+
+Must not break: the game never imports `editor/`; no section = the base world, nothing changes outside the zone; pickers read `base*` names; what meets the world's own is dropped, with a reason; no step.

@@ -118,3 +118,7 @@ Friends do not use the jumps (decision: they ride the tread). No sign marks a ju
 ## Summary moved from CLAUDE.md (2026-12-01, verbatim)
 
 A ramp onto a boulder outside a berm's end, 0.7-0.95 m up; 29 in z 0-31200, 11 facing back (27 since the flow section at 522 took the berms at 582 and 674: `flow-section.md`).
+
+## Rules that must not break (moved from CLAUDE.md)
+
+Must not break: the picker reads records only (berm tables, curvature, `landLie`); nothing within `JUMP_IN` 0.9 m of the centre line; never a step either way; check every jump.
