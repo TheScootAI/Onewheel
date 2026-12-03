@@ -5,7 +5,7 @@
 // LOD1 dithers out while the impostor dithers in, so there is no visible pop.
 
 import * as THREE from 'three';
-import { hillBare, hillTreesIn, groundHeight, nearestTrail, trailX, trailDX, biome, treeDensity, waterAt, cabinDistance, signDistance, landmarkDistance, dirtDistance, pumpCircuitAt, TRAIL_HALF_WIDTH } from './land.js';
+import { hillBare, hillTreesIn, groundHeight, nearestTrail, trailX, trailDX, biome, treeDensity, waterAt, cabinDistance, signDistance, landmarkDistance, dirtDistance, pumpCircuitAt, sectionTreesIn, TRAIL_HALF_WIDTH } from './land.js';
 import { skillDistance } from './skillplan.js';
 import { brushZone, brushStrength, inBrush, BRUSH_EDGE, BRUSH_WIDTH } from './brushplan.js';
 import { inSlow, rockDistance } from './slowplan.js';
@@ -512,6 +512,15 @@ export class Forest {
       if (landmarkDistance(tr.x, tr.z) < 6 || signDistance(tr.x, tr.z) < 2.5) continue;
       const name = tr.u < 0.4 ? 'pineA' : 'pineB';
       trees.push({ x: tr.x, y: groundHeight(tr.x, tr.z) - 0.12 * tr.scale, z: tr.z, rot: tr.u * 40, scale: tr.scale, pi: B[name], tint: 0.85 + 0.3 * tr.u, hue: tr.u });
+    }
+    // an editor section's own trees (land.js setSection decides where they may stand; none outside its zone, so every other cell is as it was)
+    const placed = sectionTreesIn(x0 - 4, z0 - 4, x0 + CELL + 4, z0 + CELL + 4);
+    if (placed.length) trees = trees.filter((t) => !placed.some((q) => Math.hypot(t.x - q.x, t.z - q.z) < q.r + 1.2 * t.scale)); // (a forest tree whose trunk would stand in a placed one's goes: dropped, never moved)
+    for (const tr of placed) {
+      if (tr.x < x0 || tr.x >= x0 + CELL || tr.z < z0 || tr.z >= z0 + CELL) continue;
+      const pi = B[tr.name];
+      if (pi === undefined) continue;
+      trees.push({ x: tr.x, y: groundHeight(tr.x, tr.z) - (this.protos[pi].kind === 'bush' ? 0.08 : 0.12) * tr.scale, z: tr.z, rot: tr.yaw, scale: tr.scale, pi, tint: 0.9 + 0.2 * tr.u, hue: 0.5 });
     }
 
     const n = trees.length;

@@ -60,6 +60,7 @@ export const SECTION_COLORS = {
   boulder: 0x4cc9f0,
   ruts: 0xf77f00,
   sign: 0xffee32,
+  tree: 0x16a34a,
 };
 
 const HANDLE_COLORS = {
@@ -375,6 +376,48 @@ export class Viewport {
     this.blockers = blockers;
     this._buildBlockerOverlay();
     this._drawProfile();
+  }
+
+  /**
+   * Shade where the active tool would be laid (green) and where the game would leave it out (red): runs from
+   * placement.js placementBand, [{ s0, s1, ok, reason }], or null to clear. Drawn as a strip either side of the tread.
+   */
+  setPlacementBand(runs) {
+    if (!this._bandGroup) {
+      this._bandGroup = new THREE.Group();
+      this.scene.add(this._bandGroup);
+    }
+    disposeGroup(this._bandGroup);
+    this.band = runs || null;
+    if (!runs) return;
+    for (const r of runs) {
+      if (r.s1 - r.s0 < 0.2) continue;
+      const ss = [];
+      const step = Math.max(1, Math.min(3, (r.s1 - r.s0) / 6));
+      for (let s = r.s0; s < r.s1; s += step) ss.push(s);
+      ss.push(r.s1);
+      for (const side of [1, -1]) {
+        const verts = new Float32Array(ss.length * 6);
+        const idx = [];
+        for (let i = 0; i < ss.length; i++) {
+          const pIn = this.shaper.pointAt(ss[i], side * 2.0);
+          const pOut = this.shaper.pointAt(ss[i], side * 2.9);
+          verts.set([pIn.x, pIn.y + 0.14, pIn.z, pOut.x, pOut.y + 0.14, pOut.z], i * 6);
+          if (i < ss.length - 1) idx.push(i * 2, i * 2 + 2, i * 2 + 1, i * 2 + 1, i * 2 + 2, i * 2 + 3);
+        }
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.BufferAttribute(verts, 3));
+        geo.setIndex(idx);
+        const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: r.ok ? 0x22c55e : 0xef4444, transparent: true, opacity: r.ok ? 0.55 : 0.35, side: THREE.DoubleSide, depthWrite: false }));
+        mesh.renderOrder = 3;
+        this._bandGroup.add(mesh);
+      }
+    }
+  }
+
+  /** The hover ring's colour: true green (it would be laid there), false red (left out), null white (no verdict). */
+  setGhost(ok) {
+    this._cursorMesh.material.color.setHex(ok === true ? 0x22c55e : ok === false ? 0xef4444 : 0xffffff);
   }
 
   setShowBlockers(show) {
@@ -851,7 +894,8 @@ export class Viewport {
   }
 
   _featureLateral(f) {
-    if (typeof f.offset === 'number') return f.offset;
+    // (a sided kind's offset is a distance to its side, as the game reads it: land.js setSection)
+    if (typeof f.offset === 'number') return (f.side === 'left' || f.side === 'right') ? sideToSign(f.side) * Math.abs(f.offset) : f.offset;
     if (f.side === 'left' || f.side === 'right') {
       const dist = f.kind === 'berm' ? 2.4 : f.kind === 'sign' ? 1.8 : 1.6;
       return sideToSign(f.side) * dist;
@@ -896,6 +940,14 @@ export class Viewport {
       } else if (f.kind === 'sign') {
         geo = new THREE.CylinderGeometry(0.18, 0.18, 2.4, 8);
         yOff = 1.2;
+      } else if (f.kind === 'tree') {
+        // a cone on a trunk: tall enough to read from above, sized by `size` (a bush squat)
+        const sz = f.size ?? 1;
+        const bush = f.species === 'bush';
+        const h = (bush ? 1.6 : 6) * sz;
+        geo = new THREE.ConeGeometry((bush ? 1.0 : 1.6) * sz, h, 10);
+        geo.translate(0, bush ? 0 : 1.2 * sz, 0);
+        yOff = h * 0.5;
       } else {
         const sz = f.size ?? 0.45;
         geo = new THREE.OctahedronGeometry(Math.max(0.55, sz * 1.4), 0);
@@ -1296,8 +1348,9 @@ export class Viewport {
 
     const hit = this._raycastTerrain();
     if (hit) {
-      const show = this.mode !== 'select' && (this.mode === 'terrain' || this.mode === 'curve' || Math.abs(hit.d) <= 6);
-      if (this.mode === 'terrain' || this.mode === 'curve') {
+      const off = this.mode === 'feature' && (this.featureReach ?? 6) > 6; // (a tree: the ring where the pointer is, not on the centre line)
+      const show = this.mode !== 'select' && (this.mode === 'terrain' || this.mode === 'curve' || Math.abs(hit.d) <= (this.featureReach ?? 6));
+      if (this.mode === 'terrain' || this.mode === 'curve' || off) {
         this._cursorMesh.position.set(hit.point.x, hit.point.y + 0.2, hit.point.z);
       } else {
         const p = this.shaper.pointAt(hit.s, 0);
@@ -1346,7 +1399,7 @@ export class Viewport {
     if (!hit) return;
 
     if (this.mode === 'feature') {
-      if (Math.abs(hit.d) <= 6) {
+      if (Math.abs(hit.d) <= (this.featureReach ?? 6)) {
         for (const cb of this._pickCbs) cb({ mode: 'feature', s: hit.s, d: hit.d });
       }
     } else if (this.mode === 'curve') {

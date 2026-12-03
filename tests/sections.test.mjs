@@ -21,6 +21,7 @@ const FEATURES = here('./fixtures/section-features.json');
 const UNSAFE = here('./fixtures/section-unsafe.json');
 const TIMBER = here('./fixtures/section-timber.json');
 const RUTS = here('./fixtures/section-ruts.json');
+const TREES = here('./fixtures/section-trees.json');
 const SAMPLE = here('../editor/sample-section.json');
 const read = (f) => fs.readFileSync(f, 'utf8');
 const node = (...args) => JSON.parse(execFileSync(process.execPath, args, { encoding: 'utf8', maxBuffer: 1 << 26 }));
@@ -96,7 +97,7 @@ test('with no section the world is the base world, name for name', () => {
 });
 
 test('with and without: outside the zone nothing changes, the base world never does, in either order', () => {
-  for (const [file, a, b] of [[SCULPT, 3130, 3230], [FEATURES, 3790, 3960], [TIMBER, 3790, 3960], [RUTS, 3790, 3960]]) {
+  for (const [file, a, b] of [[SCULPT, 3130, 3230], [FEATURES, 3790, 3960], [TIMBER, 3790, 3960], [RUTS, 3790, 3960], [TREES, 3790, 3960]]) {
     const world = here('./sections-world.mjs');
     const none = node(world, a, b);
     const first = node(world, a, b, file);
@@ -442,4 +443,39 @@ test('the launch contract: ?section=draft reads tf-editor-draft, ?section=<url> 
   } finally {
     L.setSection(null);
   }
+});
+
+test('trees: the forest\'s own, off the tread, inside the zone, solid for whoever keeps off, capped', () => {
+  laid(TREES, (r) => {
+    assert.deepEqual([...r.built].sort(), ['t1', 't2', 't3', 't4', 't5']);
+    const why = Object.fromEntries(r.dropped.map((d) => [d.id, d.reason]));
+    assert.match(why.t6, /the tread: .* must stand at least/);
+    assert.match(why.t7, /zone's end/);
+    const T = L.SECTION_BUILDS.tree;
+    const trees = L.sectionTreesIn(-1e9, -1e9, 1e9, 1e9);
+    assert.equal(trees.length, 5);
+    const nt = {};
+    for (const q of trees) {
+      assert.ok(T.species[q.species].includes(q.name), q.name);
+      assert.ok(q.z > 3790 + SECTION_MARGIN && q.z < 3960 - SECTION_MARGIN, `${q.id} in the zone`);
+      const d = Math.abs(L.nearestTrail(q.x, q.z, nt).d);
+      assert.ok(d >= Math.max(T.clear, L.TRAIL_HALF_WIDTH + (q.r ? 0.55 + 1.6 * q.r : 0.5)) - 1e-6, `${q.id}: ${d.toFixed(2)} m from the centre line`);
+      assert.equal(q.species === 'bush', q.r === 0, `${q.id}: a bush is soft, a tree has a trunk`);
+      if (q.r > 0) assert.ok(L.sectionSolid(q.x, q.z), `${q.id}: animals and posts keep off`);
+    }
+    assert.equal(L.sectionTreesIn(-1e9, 3960, 1e9, 1e9).length + L.sectionTreesIn(-1e9, -1e9, 1e9, 3790).length, 0, 'none outside the zone');
+  });
+  // the cap, and two trunks in one spot
+  const base = JSON.parse(read(TREES));
+  const many = { ...base, features: [] };
+  for (let i = 0; i < 260; i++) many.features.push({ id: 'm' + i, kind: 'tree', s: 3810 + (i % 130) * 1.05, side: i < 130 ? 'left' : 'right', species: 'bush', offset: 8, size: 0.6 });
+  const rep = L.setSection(many);
+  L.setSection(null);
+  assert.equal(rep.built.length, L.SECTION_BUILDS.tree.cap);
+  assert.ok(rep.dropped.some((d) => /the most trees a section holds/.test(d.reason)));
+  const twin = { ...base, features: [base.features[0], { ...base.features[0], id: 'twin' }] };
+  const r2 = L.setSection(twin);
+  L.setSection(null);
+  assert.match(r2.dropped.find((d) => d.id === 'twin').reason, /another tree/);
+  assert.throws(() => parseSection(JSON.stringify({ ...base, features: [{ ...base.features[0], species: 'palm' }] })), /species must be one of/);
 });

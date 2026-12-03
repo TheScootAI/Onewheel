@@ -147,7 +147,7 @@ export const RULES = [
             featureId: f.id,
             s: f.s,
             rule: 'outside-zone',
-            message: `${f.id} (${f.kind}) at z=${f.s} lies outside zone [${a}, ${b}]`,
+            message: `${f.id} (${f.kind}) at z=${f.s} lies outside the zone [${a}, ${b}]: the game never lays it. Drag it inside (at least ${SECTION_MARGIN} m from each end), or select it and click "Extend the zone to include it"`,
           });
         }
       }
@@ -163,7 +163,7 @@ export const RULES = [
               featureId: p.id,
               s: p.s,
               rule: 'outside-zone',
-              message: `${p.id} (${label}) at z=${p.s} must lie strictly inside zone (${a}, ${b})`,
+              message: `${p.id} (${label}) at z=${p.s} lies outside the zone (${a}, ${b}): drag it inside, or select it and click "Extend the zone to include it"`,
             });
           }
         }

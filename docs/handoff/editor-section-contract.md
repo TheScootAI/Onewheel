@@ -93,6 +93,7 @@ whatever is authored there is dropped.
 | `seesaw`, `beam`, `log` | built | the game's own seesaw, skinny and log ride **at the game's own length** (`SECTION_BUILDS.seesaw.L`, ...: no `length` parameter any more; seesaw 6.6 m, beam 10, log 9.5), `s` their middle, on the centre line; `SECTION_TIMBER_GAP` 3 m between two |
 | `boulder` | built | solid; `size` is its radius 0.35 to 1.2, `offset` 0.5 to 5 to `side`; in the tread it must leave a 1.1 m line |
 | `ruts` | built | a rut section's grooves over `length` 10 to 60 m about `s` |
+| `tree` | built | the forest's own tree: `species` pine / oak / ash / aspen / bush (variant by a hash of the spot), `side`, `offset` 1.5 to 30, `size` 0.6 to 1.6, `yaw` deg; solid by its trunk (`SECTION_BUILDS.tree.trunk` x size; a bush is soft); dropped within the tread (`TRAIL_HALF_WIDTH + 0.55 + 1.6 r`), near water, a cabin, a landmark, a sign, a pump circuit, a skills feature, a boulder, another tree, or past 200 a section; drawn by `forest.js` from `sectionTreesIn(x0, z0, x1, z1)` |
 | `sign` | **not built** | dropped with `the game does not build a "sign" from a section yet` (`SECTION_UNBUILT`) |
 
 `SECTION_BUILDS` (land.js) has the numbers above as data.

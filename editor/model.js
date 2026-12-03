@@ -224,8 +224,8 @@ export class Model {
   }
 
   /** Add a new feature of `kind` at trail position `s`. Returns its id. */
-  add(kind, s) {
-    const feat = defaults(kind, s, this._existingIds());
+  add(kind, s, extras = {}) {
+    const feat = { ...defaults(kind, s, this._existingIds()), ...extras };
     this._exec(new AddFeatureCommand(feat));
     return feat.id;
   }
