@@ -3,6 +3,7 @@
 The full write-up, moved verbatim from CLAUDE.md (its "Features" entry there keeps the rules that must not break). Paths are from the repository root.
 
 Day (the default, unchanged) or Sunset (golden hour), baked into shader text at boot from a preset.
+The picker marks difficulty (the owner: "We should mark that the Daytime level is easy and the Sunset level is harder. The visability is tougher....and it is awesome."): `data-tag` Easy / Harder on the buttons, drawn by CSS `::after` so the summary text stays "Day" / "Sunset".
 Code: `src/timeofday.js`, `env.js`, `post.js`; `tests/timeofday.test.mjs`.
 
 **Time of day** (the owner: "The ride should be at sunset time too"; `src/timeofday.js`, pinned by
