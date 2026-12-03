@@ -6,7 +6,7 @@
 // each moving thing is at a given moment of game time. No three.js and no DOM: the tests read
 // the same plan the drawing does (greatlake.js), and the physics collides with its `solids`.
 
-import { groundHeight, nearestTrail, trailAhead, trailDX, trailX, waterAt } from './land.js';
+import { cabinCollide, groundHeight, nearestTrail, trailAhead, trailDX, trailX, waterAt } from './land.js';
 import { hash2i, makeRng } from '../util.js';
 
 export const CLEAR = 2.6; // nothing solid nearer the trail's centre line than this (the tread is 0.8 m, the rider leans over it)
@@ -275,32 +275,11 @@ export function lakeCollide(plan, x, z, radius, out, y = -Infinity) {
     out.depth = rr - dd;
     hit = out;
   }
-  // the cabin's walls (as Structures.collide has them)
-  const c = plan.place.cabin;
-  if (Math.abs(x - c.cx) < 8 && Math.abs(z - c.cz) < 8) {
-    const sn = Math.sin(c.yaw);
-    const cs = Math.cos(c.yaw);
-    const lx = (x - c.cx) * cs - (z - c.cz) * sn;
-    const lz = (x - c.cx) * sn + (z - c.cz) * cs;
-    const hx = c.w / 2 + 0.25 + radius;
-    const hz = c.d / 2 + 0.25 + radius;
-    if (Math.abs(lx) < hx && Math.abs(lz) < hz) {
-      const ox = hx - Math.abs(lx);
-      const oz = hz - Math.abs(lz);
-      const depth = Math.min(ox, oz);
-      if (!hit || depth > out.depth) {
-        const nxl = ox < oz ? Math.sign(lx) || 1 : 0;
-        const nzl = ox < oz ? 0 : Math.sign(lz) || 1;
-        out.nx = nxl * cs + nzl * sn;
-        out.nz = -nxl * sn + nzl * cs;
-        out.depth = depth;
-        hit = out;
-      }
-    }
-  }
+  // the cabin: its walls, chimney, porch posts and wood pile (land.js cabinCollide, as Structures.collide has them)
+  hit = cabinCollide(plan.place.cabin, x, z, radius, out, hit, y);
   return hit;
 }
-/** lakeCollide for a body part at world height y (physics.js "Body"): only what stands above y (the cabin's walls are tall). */
+/** lakeCollide for a body part at world height y (physics.js "Body"): only what stands above y (the cabin's walls and chimney are tall). */
 export function lakeCollideAbove(plan, x, z, radius, y, out) {
   return lakeCollide(plan, x, z, radius, out, y);
 }

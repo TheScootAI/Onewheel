@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { BoardSim } from '../src/rider/physics.js';
 import * as L from '../src/world/land.js';
 import { splitShape } from '../src/world/slowplan.js';
-import { autopilotSteer, autopilotThrottle, cruise, DT } from './helpers.mjs';
+import { autopilotSteer, autopilotThrottle, cruise, DT, rideAt } from './helpers.mjs';
 
 const { cabinDistance, groundHeight, landmarkAt, landmarkCollide, landmarkDistance, landmarkOpen, landmarkPoint, nearestTrail, placeAt, powerLineHeight, solidClearance, surfaceHeight, trailAhead, trailHeight, trailLandmarks, trailLength, trailPlaces, trailX, treeDensity, waterAt } = L;
 const { LANDMARK_CLEAR, LANDMARK_PERIOD, LANDMARK_START, PLACE_PERIOD, TRAIL_HALF_WIDTH, TV_HEIGHT } = L;
@@ -245,7 +245,9 @@ test('every solid part is something to run into, and only that', () => {
       const reach = (o.r !== undefined ? o.r : Math.hypot(o.hw, o.hd)) + 3;
       const a = lm.j * 0.7;
       const [fx, fz] = [o.x + Math.cos(a) * reach, o.z + Math.sin(a) * reach];
-      if (landmarkDistance(fx, fz) > 0.6) assert.equal(landmarkCollide(fx, fz, 0.2, hit), null, `${lm.type}: hit ${reach.toFixed(1)} m from a solid`);
+      // (nor in a braced base, lm.more: solid to run into, not to the plants' landmarkDistance)
+      const inBase = lm.more.some((b) => (b.r !== undefined ? Math.hypot(fx - b.x, fz - b.z) < b.r + 0.6 : Math.hypot(fx - b.x, fz - b.z) < Math.hypot(b.hw, b.hd) + 0.6));
+      if (landmarkDistance(fx, fz) > 0.6 && !inBase) assert.equal(landmarkCollide(fx, fz, 0.2, hit), null, `${lm.type}: hit ${reach.toFixed(1)} m from a solid`);
     }
   }
   assert.ok(n > 100);
@@ -267,7 +269,10 @@ test('every solid part is something to run into, and only that', () => {
   const tv = of('tvtower')[0];
   assert.equal(into(...landmarkPoint(tv, 2, tv.half + 5), ...landmarkPoint(tv, 2, 0)), 'landmark');
   const leg = of('powerline')[0].solids[5];
-  assert.equal(into(leg.x - 3, leg.z - 4, leg.x, leg.z), 'landmark');
+  // (from outside the pylon's base, lm.more: from leg - (3, 4) it started inside it, between the legs)
+  const py = of('powerline')[0].pylons[1];
+  const out = Math.atan2(leg.x - py.x, leg.z - py.z);
+  assert.equal(into(leg.x + Math.sin(out) * 5, leg.z + Math.cos(out) * 5, leg.x, leg.z), 'landmark');
 });
 
 test('the trail itself rides clean past every kind of landmark', () => {
@@ -286,4 +291,42 @@ test('the trail itself rides clean past every kind of landmark', () => {
     assert.ok(nt.s >= end - 1 && off < 1.6, `${type}: reached ${nt.s.toFixed(0)} of ${end.toFixed(0)}, ${off.toFixed(1)} m off the line`);
   }
   assert.ok(LANDMARK_PERIOD * 2 === PLACE_PERIOD);
+});
+
+// A braced base is a wall (the owner: "All objects like these should be collisions"): a fire lookout's and a
+// pylon's X-braces run up every face from the feet, a water tower's tie rods likewise, and its ladder stands
+// outside the legs. land.js lmMore: collide-only, so the plants and whether a landmark is built are as before.
+test('a fire lookout, a water tower and a pylon are solid across their bases, not only at the legs', () => {
+  const collider = { kind: 'landmark', collide: L.landmarkCollide };
+  for (const type of ['firetower', 'watertower', 'powerline']) {
+    for (const lm of of(type)) {
+      assert.ok(lm.more.length > 0, `${type} at ${lm.s.toFixed(0)}: no base`);
+      assert.ok(!Object.keys(lm).includes('more'), 'not in the record (its JSON, the world hashes)');
+      for (const o of lm.more) assert.ok(L.solidClearance(o) >= L.LANDMARK_CLEAR, `${type} at ${lm.s.toFixed(0)}: ${L.solidClearance(o).toFixed(1)} m from the centre line`);
+    }
+    for (const lm of of(type).slice(0, 2)) {
+      const o = lm.more[0];
+      // the middle of a face (between two legs) and the middle of the base: hit; from 2 m out, between the legs, at 6 m/s: a fall
+      const yaw = o.yaw ?? lm.yaw;
+      const ext = o.r ?? o.hw;
+      for (const face of [0, 1, 2, 3]) {
+        const a = yaw + (face * Math.PI) / 2;
+        const fx = o.x + Math.sin(a) * (ext - 0.1);
+        const fz = o.z + Math.cos(a) * (ext - 0.1);
+        assert.ok(L.landmarkCollide(fx, fz, 0.2, {}), `${type}: the middle of a face is open`);
+        for (const turn of [0, 0.4, -0.4]) {
+          const from = [o.x + Math.sin(a + turn) * (ext + 1.8), o.z + Math.cos(a + turn) * (ext + 1.8)];
+          if (L.landmarkCollide(...from, 0.3, {})) continue; // (a corner leg or the ladder there)
+          const r = rideAt([collider], ...from, o.x, o.z, 6);
+          assert.ok(r.sim.crashed && r.sim.crashCause === 'landmark', `${type} at ${lm.s.toFixed(0)}, face ${face} at ${turn}: rode in to ${r.least.toFixed(2)} m of its middle`);
+          assert.ok(r.least > ext - 0.1, `${type}: got ${(ext - r.least).toFixed(2)} m inside`);
+        }
+      }
+    }
+  }
+  // the fire lookout's first flight starts on the ground between its legs; the water tower's ladder foot is outside them
+  const ft = of('firetower')[0];
+  assert.ok(L.landmarkCollide(...L.landmarkPoint(ft, -1.2, 0.62), 0.05, {}));
+  const wt = of('watertower')[0];
+  assert.ok(L.landmarkCollide(...L.landmarkPoint(wt, -(wt.tank + 1.12), 0), 0.05, {}));
 });

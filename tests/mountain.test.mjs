@@ -4,10 +4,10 @@
 // everything here is measured along the trail (trailAhead, trailLength).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BoardSim } from '../src/rider/physics.js';
+import { BoardSim, bodyPoints } from '../src/rider/physics.js';
 import { Buddy } from '../src/rider/buddy.js';
-import { groundHeight, nearestTrail, trailAhead, trailCurvature, trailDX, trailHeight, trailLength, trailPlaces, trailX, TRAIL_HALF_WIDTH } from '../src/world/land.js';
-import { autopilotSteer, autopilotThrottle, cruise, DT } from './helpers.mjs';
+import { groundHeight, lookoutCollide, lookoutPlan, nearestTrail, solidClearance, trailAhead, trailCurvature, trailDX, trailHeight, trailLength, trailPlaces, trailX, LANDMARK_CLEAR, LOOKOUTS, TRAIL_HALF_WIDTH } from '../src/world/land.js';
+import { autopilotSteer, autopilotThrottle, cruise, DT, leanInto, rideAt } from './helpers.mjs';
 
 // the cheap checks of the shape run on every mountain in 30 km; the costly ones on the first two, the rides on the first
 const MOUNTAINS = trailPlaces(0, 30000).filter((p) => p.type === 'mountain');
@@ -121,9 +121,9 @@ test('the autopilot and the friends ride the whole mountain at any speed, slowin
   const end = first.s0 + first.half + 10;
   const limit = TRAIL_HALF_WIDTH + 0.3;
   for (const speed of [4, 7, 10]) {
-    const player = new BoardSim([], start);
+    const player = new BoardSim([LOOKOUTS], start); // (the lookout's bench, fence, signpost and cairn: solid, and never in the way)
     player.obstacles = false;
-    const buddies = [new Buddy(0), new Buddy(1)];
+    const buddies = [new Buddy(0, [LOOKOUTS]), new Buddy(1, [LOOKOUTS])];
     for (const b of buddies) {
       b.place(player);
       b.nextFall = Infinity;
@@ -158,6 +158,7 @@ test('the autopilot and the friends ride the whole mountain at any speed, slowin
       });
     }
     assert.ok(player.z >= end, `${speed} m/s: only got to ${player.z.toFixed(0)} in ${t.toFixed(0)} s`);
+    assert.equal(player.bodyHits + player.bodyBumps, 0, `${speed} m/s: the rider's body touched the lookout's furniture`);
     assert.ok(off < limit, `${speed} m/s: the autopilot ran ${off.toFixed(2)} m off the centre line`);
     assert.ok(fastest < speed + 0.5, `${speed} m/s: ran away to ${fastest.toFixed(1)} m/s`);
     buddies.forEach((b, i) => {
@@ -167,4 +168,103 @@ test('the autopilot and the friends ride the whole mountain at any speed, slowin
       assert.ok(furthest[i] < 160, `${speed} m/s: a friend got ${furthest[i].toFixed(0)} m of trail ahead`);
     });
   }
+});
+
+// The lookout's furniture is solid (the owner, at the first one, a Vista at km 1.0: "I was able to ride right
+// through all these objects.   All objects like these should be collisions"). land.js lookoutPlan lists the
+// pieces structures.js draws and the solids LOOKOUTS runs a board and a leaning body into: the same plan.
+/** The heading from a fence bay (a thin box along `yaw`) square out to the side (x, z) is on. */
+const perpTowards = (o, x, z) => {
+  const a = o.yaw + Math.PI / 2;
+  return (x - o.x) * Math.sin(a) + (z - o.z) * Math.cos(a) > 0 ? a : a + Math.PI;
+};
+const KINDS = (plan) => {
+  const by = { bench: [], post: [], bay: [], signpost: [], cairn: [] };
+  for (const o of plan.solids) {
+    if (o.hw !== undefined) (o.hw > 0.1 ? by.bench : by.bay).push(o);
+    else if (o.r >= 0.4) by.cairn.push(o);
+    else if (o.r > 0.1) by.signpost.push(o);
+    else by.post.push(o);
+  }
+  return by;
+};
+
+test('the lookout: every piece drawn near the ground stands in a solid, and no solid is within LANDMARK_CLEAR of the centre line', () => {
+  let n = 0;
+  for (const m of MOUNTAINS) {
+    const plan = lookoutPlan(m);
+    const by = KINDS(plan);
+    assert.equal(by.bench.length + by.signpost.length + by.cairn.length, 3, `mountain at ${m.s0}: a bench, a signpost and a cairn (${JSON.stringify(Object.keys(by).map((k) => by[k].length))})`);
+    assert.ok(by.post.length >= 7 && by.bay.length >= 6, `mountain at ${m.s0}: ${by.post.length} posts and ${by.bay.length} bays of fence`);
+    for (const [x, y, z, , , , , , , ] of [...plan.boxes, ...plan.logs]) {
+      if (y - groundHeight(x, z) > 1.2) continue; // (the signboards and the cap are over a rider's head)
+      assert.ok(lookoutCollide(x, z, 0.05, {}), `mountain at ${m.s0}: a piece at ${x.toFixed(1)}, ${z.toFixed(1)} is in no solid`);
+      n++;
+    }
+    for (const o of plan.solids) {
+      const c = solidClearance(o);
+      assert.ok(c >= LANDMARK_CLEAR, `mountain at ${m.s0}: a solid ${c.toFixed(2)} m from the centre line`);
+      assert.ok(o.top > groundHeight(o.x, o.z) + 0.4 && o.top < groundHeight(o.x, o.z) + 2.6, `mountain at ${m.s0}: a top ${(o.top - groundHeight(o.x, o.z)).toFixed(2)} m up`);
+    }
+    // the tread and a body leaning out over it: nothing within 1.6 m of the centre line round the whole hairpin
+    for (let d = -40; d <= 40; d += 0.5) {
+      const s = trailAhead(m.lz, d);
+      const k = trailDX(s);
+      const inv = 1 / Math.sqrt(1 + k * k);
+      for (const off of [-1.6, -0.8, 0, 0.8, 1.6]) assert.equal(lookoutCollide(trailX(s) + inv * off, s - k * inv * off, 0.2, {}), null, `mountain at ${m.s0}: the tread is not clear at ${d} m`);
+    }
+  }
+  assert.ok(n > MOUNTAINS.length * 30, `${n} pieces checked`);
+});
+
+test('the lookout: a board ridden into its bench, fence, signpost and cairn from several angles falls; slowly it bumps and stays out', () => {
+  for (const m of MOUNTAINS.slice(0, 3)) {
+    const by = KINDS(lookoutPlan(m));
+    const targets = [['bench', by.bench[0]], ['post', by.post[4]], ['bay', by.bay[3]], ['signpost', by.signpost[0]], ['cairn', by.cairn[0]]];
+    for (const [name, o] of targets) {
+      // from the trail's side of it (a fence square on), straight on and 30 degrees either way
+      // (the signpost and the cairn stand 1.3 m apart: each from the side away from the other)
+      const away = (q) => Math.atan2(o.x - q.x, o.z - q.z);
+      const base = name === 'bay' ? perpTowards(o, m.lx, m.lz) : name === 'post' ? perpTowards(by.bay[3], m.lx, m.lz) : name === 'cairn' ? away(by.signpost[0]) : name === 'signpost' ? away(by.cairn[0]) : Math.atan2(m.lx - o.x, m.lz - o.z);
+      for (const turn of [0, 0.5, -0.5]) {
+        const a = base + turn;
+        const back = (o.r ?? o.hw) + 1.6; // (from 1.6 m short of it: the bench stands about 2 m inside the fence, the signpost by the cairn)
+        const from = [o.x + Math.sin(a) * back, o.z + Math.cos(a) * back];
+        const fast = rideAt([LOOKOUTS], ...from, o.x, o.z, 6);
+        assert.ok(fast.sim.crashed, `mountain at ${m.s0}, ${name} at ${turn}: rode through it at 6 m/s (came ${fast.least.toFixed(2)} m from its middle)`);
+        assert.equal(fast.sim.crashCause, 'landmark');
+        const slow = rideAt([LOOKOUTS], ...from, o.x, o.z, 1.5, 4);
+        assert.equal(slow.sim.crashed, false, `mountain at ${m.s0}, ${name} at ${turn}: a fall at walking pace`);
+        assert.equal(lookoutCollide(slow.sim.x, slow.sim.z, 0.19, {}), null, `mountain at ${m.s0}, ${name} at ${turn}: the board ended up inside it`);
+        assert.ok((slow.sim.x - o.x) * Math.sin(a) + (slow.sim.z - o.z) * Math.cos(a) > 0, `mountain at ${m.s0}, ${name} at ${turn}: through to the far side`);
+      }
+    }
+  }
+});
+
+test('the lookout: a leaning rider whose board clears the fence, the bench and the cairn is thrown by them (body collision)', () => {
+  const m = first;
+  const by = KINDS(lookoutPlan(m));
+  // (the fence is one line of posts and bays: laid along a carve it meets the board as well, wherever the body is; its height is tested below)
+  // (beyond: a wide solid's near edge 0.1 m into the part, its middle further out. The lookout moves as one,
+  // so it is turned until nothing else of it is under the board's path: the signpost and the cairn are 1.3 m apart)
+  for (const [name, o, part, beyond] of [['bench', by.bench[0], 'pelvis', 0.24], ['cairn', by.cairn[0], 'pelvis', 0.4], ['signpost', by.signpost[0], 'head', 0]]) {
+    const g = groundHeight(o.x, o.z);
+    const turns = o.hw !== undefined ? [o.yaw, o.yaw + Math.PI] : [0, 1, 2, 3, 4, 5].map((i) => (i * Math.PI) / 3); // (the bench along the way of travel)
+    const along = turns.find((a) => !leanInto(LOOKOUTS, o.x, o.z, g, { part, along: a, beyond }).boardHits);
+    assert.ok(along !== undefined, `${name}: no way round that keeps the board clear`);
+    const run = leanInto(LOOKOUTS, o.x, o.z, g, { part, along, beyond });
+    assert.ok(run.sim.crashed && run.sim.bodyHit, `${name}: the ${part} went through it`);
+    assert.equal(run.sim.crashCause, 'landmark');
+    assert.ok(Math.abs(run.crashT - run.at) < 0.4, `${name}: thrown at the moment of most lean`);
+    const off = leanInto(LOOKOUTS, o.x, o.z, g, { part, along, beyond, body: false });
+    assert.ok(off.crashT === null || off.crashT > run.at + 0.3, `${name}: with the body pass off the board does not touch it then`);
+  }
+  // a fence is knee to waist high: a body part over its top rail passes, under it does not; a leaning
+  // rider's knee and pelvis are under it
+  const bay = by.bay[3];
+  const lean = bodyPoints({ lean: 0.55, wobbleRoll: 0, v: 7, landing: 0, grounded: true, thr: 0, tuck: 0, preload: 0, absorb: 0 });
+  for (const q of ['knee', 'pelvis']) assert.ok(lean.find((p) => p.name === q).h < bay.top - groundHeight(bay.x, bay.z) - 0.05, q);
+  assert.ok(LOOKOUTS.collideAbove(bay.x, bay.z, 0.12, bay.top - 0.3, {}));
+  assert.equal(LOOKOUTS.collideAbove(bay.x, bay.z, 0.12, bay.top + 0.05, {}), null);
 });

@@ -52,7 +52,10 @@ record has `s0, k, side, half, top` (metres climbed), `level` (crest height), `x
 - No rocks, roots, kickers or drops on a mountain (`ordinary(s)` is 0 there).
 - The lookout (`buildLookout(place, material)`): a log bench facing out, a log rail fence in
   an arc along the outside edge, a signpost and a stone cairn. 43 instances in two instanced
-  meshes, no colliders, nothing nearer than 2.6 m to the centre line; streamed like cabins
+  meshes, drawn from `land.js lookoutPlan(p)`, whose `solids` are what a board and a leaning body run
+  into (`LOOKOUTS`, cause `landmark`; the owner: "I was able to ride right through all these objects.
+  All objects like these should be collisions": `body-collision.md`, "Audit"); nothing nearer than
+  2.6 m to the centre line (a solid's edge: 3 m); streamed like cabins
   under key `'m' + k`. `trailMountains(s0, s1)` lists them. `main.js` shows a toast at the
   lookout, once per mountain ("Summit · 124 ft up", metres when the HUD is in km/h).
 - **Check every change against many mountains, not the first: the wander differs under each.** Lessons from building it (history): `docs/lessons.md`, "Mountains".

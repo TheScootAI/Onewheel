@@ -108,6 +108,77 @@ from the bark; the ragdoll settled (calm 1.9 s after 3 s).
 Cost: up to four parts times each collider's `collide` per sim per step while leaning (skipped upright);
 not measured with `tools/cpuframe.cjs`.
 
+## Audit: every drawn solid, and what it collides with (2026-12-03)
+
+The owner (2026-12-03, at the first mountain's lookout, a Vista at km 1.0, with a photo of its log rail
+fence and stone cairn): "I was able to ride right through all these objects.   All objects like these
+should be collisions". Every mesh in the world that looks solid, where its collider is, and whether the
+leaning body (`collideAbove`, or tall without one) meets it. "Board" is the BOARD_R circle at the wheel
+(`_advance`); "body" is `_bodyHit`; the ragdoll uses `collide` for both.
+
+| solid (drawn by) | board | body | collider (owner of the list) | height for the body |
+| --- | --- | --- | --- | --- |
+| trunks, section trees, burnt trees (`forest.js`) | yes | yes | `Forest.collide` | tall |
+| cover rocks over 0.5 m, stumps, fallen logs, drop stakes (`groundcover.js`) | yes | yes | cell `solids` | `tops` |
+| garden and split boulders (`groundcover.js` from `slowplan.js`) | yes | yes | `BOULDERS` (every board's own) | `boulderTall` |
+| trail signs' posts, panels (`signs.js`) | yes | panel rule | `signCollide`, `signPanelCollide` | post tall |
+| skills features' sign posts (`skills.js`) | yes | yes | `Skills.collide` | tall |
+| cabin walls (`structures.js` buildCabin, storybook cottage) | yes | yes | **now** `land.js cabinCollide` | tall |
+| **cabin chimney, porch posts, wood pile** | **added** | **added** | `cabinParts` / `cabinCollide` (Structures, lakeplan) | chimney tall, posts 2.2 m, pile 0.82 m |
+| great lake dock, buoy, boat ashore, canoe rack, fire ring, benches (`greatlake.js`) | yes | yes | `lakeplan.js` `solids` | `top` |
+| a great lake's cabin, now with its chimney, porch posts and wood pile | yes (**parts added**) | yes | `lakeCollide` → `cabinCollide` | as a cabin |
+| landmark walls, fences, legs, masts, guy anchors (`landmarks.js`) | yes | yes | `land.js lm.solids` / `landmarkCollide` | tall (an approximation: the paddock fence is 1.3 m, an anchor 0.9 m; all 17 m and more off the tread) |
+| **fire lookout's braced base and stair foot; water tower's braced base (legs at ring + 0.5 at the ground) and ladder foot; a pylon's lattice base** | **added** | **added** | `land.js lmMore` (`lm.more`, collide only) | tall |
+| **a mountain lookout's bench, log rail fence (9 posts, 8 bays), signpost, cairn** (`structures.js` buildLookout) | **added** | **added** | `land.js lookoutPlan` / `LOOKOUTS` (main.js list) | bench 0.9 m, fence 0.94 m to the top rail, signpost 2.45 m, cairn about 1.5 m |
+| a long bridge's rails and posts (`structures.js`) | yes | no, on purpose (below) | `railCollide` (every board's own) | `RAIL_TOP` 1.07 |
+| a short bridge's stub posts (0.42 m over the deck, at `RAIL_D` 1.31 m) | no | no | none: **open decision** (below) | |
+| tread rocks and roots, drop logs and steep-drop lip logs, berm-jump boulders, ford slabs, skills timber | ridden over | no | surface (`obstacleAt`, profile, `skillSurface`, `fordOf`) | |
+| cover rocks of 0.5 m and under, branches, ferns, grass, flowers, root mats beside the tread | no | no | none, on purpose: small, ridden over (rocks off the tread are the wobble's) | |
+| brush | soft | soft | `physics.js` BRUSH_* | |
+| trail traffic, wildlife, the ambulance, friends' boards when up | never solid (owner rule: "never solid, never in the way"; riders up are `separate`) | | | |
+| power-line wires, rotors, a fire lookout's cab | overhead (9 m and more) | | | |
+| a TV tower's guy wires | not solid: they come down to the anchors (the anchor blocks are solid), 45 to 60 m from the mast, low only within a few metres of a block | | | |
+
+What was missing (now added), all in `land.js` so a headless test sees what the game does:
+
+- **The mountain lookout** (the owner's photo): `lookoutPlan(p)` is the plan `buildLookout` draws, piece
+  for piece (the same rng draws: checked equal to the old drawing at all 14 mountains in 60 km, 602 pieces),
+  and its `solids`: the bench as one block to the back log's top, each post a circle to its top, each bay
+  between two drawn posts a thin wall along the chord to the top rail, the signpost's post, the cairn
+  (r 0.5). Only pieces that are drawn (outside `LOOK_CLEAR` 2.6 m) get a solid. Edges are 3.26 m from
+  the centre line at the least over every mountain (`LANDMARK_CLEAR` 3 m is tested). `LOOKOUTS` is in
+  main.js's list (cause `landmark`, "a landmark"), so friends meet it too; headless rides that pass no
+  list are unchanged.
+- **Cabins**: `cabinParts(c)` (the walls as before, plus the chimney, the wood pile and the porch posts at
+  buildCabin's own numbers), `cabinCollide` used by `Structures.collide`/`collideAbove` and
+  `lakeCollide`; `buildCabin` places the chimney, the pile and the posts from the same parts. A trail cabin's
+  nearest part is 8 m from the centre line; a great lake's cabins are tested to `LANDMARK_CLEAR`. The storybook cottage collides the
+  same footprint (a style is a picture): its chimney and wood pile stand in the same places; it has no porch,
+  so its two porch-post solids stand 1 m beyond the bushes by its step.
+- **Landmark bases**: `lmMore(lm)` in a non-enumerable `lm.more`, read by `landmarkCollide` only, so
+  `landmarkDistance` (where trees and cover grow), `solidClearance`'s veto of a landmark and the records'
+  JSON are exactly as before. The nearest is 11.6 m from the centre line.
+
+Not added, on purpose:
+
+- **A long bridge's rails for the body**: as before (the board meets the rail first; a body test would add
+  falls riding along a deck).
+- **A short bridge's stub posts**: they stand at the deck's edge, 1.31 m from the centre line, inside
+  `LANDMARK_CLEAR` and within a leaning rider's reach. The board would meet one only by riding the deck's
+  last 0.2 m; the body would not (they are 0.42 m over the deck, under the knee). Left for the owner to
+  decide (a fall for clipping one, or not).
+- **The signboards over the lookout's signpost** (1.9 to 2.2 m up) and a fire lookout's stair as it rises:
+  over a rider's head, or inside a base that is solid already.
+
+Tests: `tests/mountain.test.mjs` (every lookout piece near the ground lies in a solid; clearance; the tread
+and a leaning body's reach, 1.6 m, clear round every hairpin; a board ridden into the bench, a post, a bay,
+the signpost and the cairn of three mountains from three angles at 6 m/s falls, at 1.5 m/s stays out; a
+leaning rider whose board clears the bench, the cairn and the signpost is thrown, `bodyHit`; the whole
+first mountain ridden by the autopilot and two friends with LOOKOUTS on, no fall, no body touch),
+`tests/bodycollide.test.mjs` (a cabin's chimney, wood pile and porch post from three angles; heights; a lake
+cabin), `tests/landmarks.test.mjs` (every face of every fire lookout, water tower and pylon base). Helpers
+`rideAt` and `leanInto` in `tests/helpers.mjs`.
+
 ## Not verifiable here
 
 Feel: whether a near miss with a trunk now reads as fair at speed, and whether a clipped shoulder should

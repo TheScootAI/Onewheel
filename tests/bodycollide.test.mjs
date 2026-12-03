@@ -5,10 +5,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { BoardSim, bodyPoints, BODY_CRASH, BODY_PARTS } from '../src/rider/physics.js';
-import { groundHeight, trailObstacles } from '../src/world/land.js';
+import { cabinCollide, cabinParts, groundHeight, solidClearance, trailCabins, trailGreatLakes, trailObstacles, LANDMARK_CLEAR } from '../src/world/land.js';
+import { lakeCollide, lakePlan } from '../src/world/lakeplan.js';
 import { boulderTall, trailBoulders, trailSplits } from '../src/world/slowplan.js';
 import { deepestOverlap, deepestOverlapAbove } from '../src/util.js';
-import { DT, hitObstacle } from './helpers.mjs';
+import { DT, hitObstacle, rideAt } from './helpers.mjs';
 
 const BOARD_R = 0.2; // (physics.js; the body's parts are never wider)
 const S0 = 300;
@@ -215,4 +216,59 @@ test('real boulders (slowplan.js): a tall one meets the leaning body, a low isla
   sim.z = tall.z;
   sim.y = groundHeight(tall.x, tall.z);
   assert.equal(sim._bodyHit(sim.x, sim.z), null);
+});
+
+// A cabin is more than its walls: the chimney, the porch's two posts and the wood pile stand outside them
+// (structures.js buildCabin; the owner: "All objects like these should be collisions"). land.js
+// cabinParts / cabinCollide, for the trail's cabins (Structures) and a great lake's (lakeplan.js).
+const cabinCollider = (c) => ({ kind: 'cabin', collide: (x, z, r, out) => cabinCollide(c, x, z, r, out), collideAbove: (x, z, r, y, out) => cabinCollide(c, x, z, r, out, null, y) });
+/** Part q of cabin c, in the world: its middle, and the heading out of it through its face `face` ([lx, lz] unit, in the cabin's frame). */
+function cabinPart(c, q, face) {
+  const cs = Math.cos(c.yaw);
+  const sn = Math.sin(c.yaw);
+  const w = (lx, lz) => [c.cx + lx * cs + lz * sn, c.cz - lx * sn + lz * cs];
+  const [x, z] = w(q.lx, q.lz);
+  const [fx, fz] = w(q.lx + face[0], q.lz + face[1]);
+  return { x, z, out: Math.atan2(fx - x, fz - z), o: { x, z, hw: q.hw, hd: q.hd, yaw: c.yaw } };
+}
+
+test('a cabin: its chimney, porch posts and wood pile are solid; ridden into from several angles a fall, slowly a bump', () => {
+  const cabins = trailCabins(0, 31200);
+  assert.ok(cabins.length >= 8, `${cabins.length} cabins`);
+  const lakeCabins = trailGreatLakes(0, 60000).map((p) => p.cabin).filter(Boolean);
+  assert.ok(lakeCabins.length >= 3, `${lakeCabins.length} great lake cabins`);
+  for (const c of [...cabins, ...lakeCabins]) for (const q of cabinParts(c)) {
+    const { o } = cabinPart(c, q, [0, 1]);
+    assert.ok(solidClearance(o) >= LANDMARK_CLEAR, `cabin at ${c.s0}: a part ${solidClearance(o).toFixed(1)} m from the centre line`);
+  }
+  for (const c of cabins.slice(0, 3)) {
+    const [, chimney, pile, post] = cabinParts(c);
+    for (const [name, q, face] of [['chimney', chimney, [-1, 0]], ['wood pile', pile, [1, 0]], ['porch post', post, [0, 1]]]) {
+      const { x, z, out } = cabinPart(c, q, face);
+      for (const turn of [0, 0.5, -0.5]) {
+        const a = out + turn;
+        const back = Math.max(q.hw, q.hd) + 1.6;
+        const from = [x + Math.sin(a) * back, z + Math.cos(a) * back];
+        const fast = rideAt([cabinCollider(c)], ...from, x, z, 6);
+        assert.ok(fast.sim.crashed, `cabin at ${c.s0}, ${name} at ${turn}: rode through it (${fast.least.toFixed(2)} m from its middle)`);
+        assert.equal(fast.sim.crashCause, 'cabin');
+        const slow = rideAt([cabinCollider(c)], ...from, x, z, 1.5, 4);
+        assert.equal(slow.sim.crashed, false, `cabin at ${c.s0}, ${name} at ${turn}: a fall at walking pace`);
+        assert.ok((slow.sim.x - x) * Math.sin(a) + (slow.sim.z - z) * Math.cos(a) > 0, `cabin at ${c.s0}, ${name} at ${turn}: through it`);
+      }
+    }
+    // heights: the wood pile is waist high (a head over it passes), the chimney and the walls tall
+    const p = cabinPart(c, pile, [1, 0]);
+    assert.ok(cabinCollide(c, p.x, p.z, 0.12, {}, null, c.level + 0.6));
+    assert.equal(cabinCollide(c, p.x, p.z, 0.12, {}, null, c.level + 0.9), null);
+    const ch = cabinPart(c, chimney, [-1, 0]);
+    assert.ok(cabinCollide(c, ch.x, ch.z, 0.12, {}, null, c.level + 1.8));
+  }
+  // a great lake's cabin is the same cabin
+  const lake = trailGreatLakes(0, 60000).find((p) => p.cabin);
+  assert.ok(lake, 'a great lake with a cabin');
+  const plan = lakePlan(lake);
+  const { x, z } = cabinPart(lake.cabin, cabinParts(lake.cabin)[1], [-1, 0]);
+  const hit = {};
+  assert.ok(lakeCollide(plan, x, z, 0.2, hit) && hit.depth > 0.3, 'the lake cabin\'s chimney');
 });
