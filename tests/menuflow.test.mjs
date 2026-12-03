@@ -91,3 +91,15 @@ test('portrait phones are asked to turn sideways: CSS-only notice, reduced-motio
   assert.ok(html.includes('@keyframes tf-turn'));
   assert.ok(html.includes('Silent switch on?'), 'iPhone silent-switch tip');
 });
+
+test('the launch screen keeps its look and order: title, turn notice, art styles, Let’s Float!, sound line (tiles: tests/styles.test.mjs)', async () => {
+  const { readFileSync } = await import('node:fs');
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const launch = html.slice(html.indexOf('<div id="launch"'), html.indexOf('<div id="loading"'));
+  const order = ['<h1>Trail <em>Float</em></h1>', 'class="turn"', 'id="stylePick"', '<button class="go" id="launchBtn">Let\'s Float!</button>', 'class="snd"'].map((s) => launch.indexOf(s));
+  assert.ok(order.every((i) => i >= 0), 'every part is there: ' + order);
+  assert.deepEqual(order, [...order].sort((a, b) => a - b), 'in that order');
+  assert.ok(!/<script/.test(launch), 'static markup: the launch screen needs no script to show');
+  // the loading screen it hands over to is still the game's own (hud.js drives it)
+  for (const id of ['loadText', 'loadBar', 'loadDetail', 'retry', 'loadHelp']) assert.ok(html.includes(`id="${id}"`), id);
+});
