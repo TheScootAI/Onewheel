@@ -54,6 +54,56 @@ test('no step-off while moving, holding a stick, steering, holding jump, in the 
   assert.equal(so.w, 0, 'disabled (the title screen)');
 });
 
+test('a new ride starts stepped off (reset({ off: true })); a reset after a fall does not; a push puts the foot back on', () => {
+  // the owner: "And they should start in this position when the game starts."
+  const so = new StepOff();
+  so.reset({ off: true });
+  assert.equal(so.state, 'off');
+  assert.equal(so.w, 1, 'standing off from the very first frame: no easing in');
+  so.step(F, STILL);
+  assert.equal(so.w, 1, 'and still off the next step');
+  // the title screen's backdrop (disabled): a rider put down standing off stays so while the board stands still ...
+  so.enabled = false;
+  run(so, 3, STILL);
+  assert.equal(so.state, 'off', 'disabled, stood still: stays off (the title screen shows the start pose)');
+  assert.equal(so.w, 1);
+  // ... and Ride (enabled) starts from that pose: nothing pops, the foot stays down until the player rides
+  so.enabled = true;
+  run(so, 2, STILL);
+  assert.equal(so.w, 1, 'riding, no input yet: still off');
+  so.step(F, { ...STILL, thr: 0.5 });
+  assert.equal(so.state, 'on', 'a push forward');
+  assert.ok(so.w < 1 && so.w > 0.5, `the foot starts back at once (${so.w})`);
+  run(so, STEP.ON_T, { ...STILL, thr: 0.5, v: 1 });
+  assert.equal(so.w, 0, 'back on within ON_T');
+  // disabled never steps off by itself, and rolling, in the air or busy puts the foot back
+  for (const [what, extra] of [['rolling', { v: 1 }], ['in the air', { grounded: false }], ['busy', { busy: true }]]) {
+    const d = new StepOff();
+    d.reset({ off: true });
+    d.enabled = false;
+    d.step(F, { ...STILL, ...extra });
+    assert.equal(d.state, 'on', `disabled, ${what}`);
+    assert.equal(d.w, 0, `disabled, ${what}`);
+  }
+  // a fall's reset (Rider.startFall / endFall, a respawn) is plain reset(): straight back on, as before
+  const fell = new StepOff();
+  fell.reset({ off: true });
+  fell.reset();
+  assert.equal(fell.state, 'on');
+  assert.equal(fell.w, 0);
+  run(fell, STEP.DWELL - 0.05, STILL);
+  assert.equal(fell.w, 0, 'after a respawn: the dwell as ever, not off at once');
+});
+
+test('a Rider: a new ride stands off at frame 0, a fall and getting up put the foot back on', async () => {
+  const { Rider } = await import('../src/rider/rider.js');
+  const r = new Rider({ seed: 3 });
+  r.stepOff.reset({ off: true });
+  assert.equal(r.offW, 1, 'new ride: off at once');
+  r.endFall(); // (what a respawn after a fall calls)
+  assert.equal(r.offW, 0, 'respawn after a fall: on');
+});
+
 test('any riding input steps back on at once; the board gets the input the same step', () => {
   for (const [what, extra] of [['forward', { thr: 0.5 }], ['back', { thr: -0.5 }], ['steer', { steer: 0.6 }], ['jump', { jump: true }], ['rolling away', { v: 1 }], ['in the air', { grounded: false }]]) {
     const so = run(new StepOff(), 3, STILL);
@@ -318,7 +368,7 @@ test('who steps off how: Trooper and Bolt (the robots) the old way, everyone els
   assert.ok(GOOFY.has('trooper') && GOOFY.has('ranger'), 'goofy is its own table');
 });
 
-test('the pose: nose foot on the ground (side: beside the middle of the deck, toe side; back: beside the nose), the rear on the tipped tail, hands on the hips, limbs whole, regular and goofy', async () => {
+test('the pose: nose foot on the ground (side: beside the middle of the deck, heel side; back: beside the nose, toe side), the rear on the tipped tail, hands on the hips, limbs whole, regular and goofy', async () => {
   const THREE = await import('three');
   const { Rider } = await import('../src/rider/rider.js');
   const { WHEEL_R } = await import('../src/rider/dims.js');
@@ -343,7 +393,7 @@ test('the pose: nose foot on the ground (side: beside the middle of the deck, to
         assert.ok(J['ha' + s].distanceTo(J.pelvis) < 0.26, `${tag}: hand ${s} on the hip (${J['ha' + s].distanceTo(J.pelvis).toFixed(2)} m from the pelvis)`);
         assert.ok(J['el' + s].distanceTo(J.pelvis) > J['ha' + s].distanceTo(J.pelvis), `${tag}: elbow ${s} out`);
       }
-      // the nose foot: regular the left, goofy the right (the mirror); on the ground, ahead of the axle, toe side
+      // the nose foot: regular the left, goofy the right (the mirror); on the ground (side: heel side; back: ahead, toe side)
       const nose = goofy ? 'R' : 'L';
       const rear = goofy ? 'L' : 'R';
       const toeSide = goofy ? 1 : -1; // regular faces -X, goofy +X
@@ -352,13 +402,18 @@ test('the pose: nose foot on the ground (side: beside the middle of the deck, to
       if (style === 'back') assert.ok(Math.abs(J.rP.z) > 0.85, `${tag}: hips square across the board (${J.rP.z.toFixed(2)})`);
       if (style === 'back') assert.ok(fn.z > 0.25 && fn.x * toeSide > 0.1, `${tag}: nose foot ahead, toe side (${fn.x.toFixed(2)}, ${fn.z.toFixed(2)})`);
       else {
-        // the owner: "It should be to the right of the board, like around the middle of the board to the right."
-        // (regular: the toe side is -X, the right seen from behind; goofy: mirrored to their toe side, +X)
+        // the owner: "I told you earlier that the rider should have his foot to the right of the board when stopped, i
+        // meant left!   It is at the right distance though.  Just wrong side of the board."
+        // (regular: the heel side, +X, the LEFT of the board seen from the chase camera behind; goofy: mirrored, -X)
+        const heelSide = goofy ? -1 : 1;
         const toe = goofy ? J.toeR : J.toeL;
         assert.ok(Math.abs(fn.z) < 0.15 && Math.abs(J['ank' + nose].z) < 0.15, `${tag}: beside the middle of the deck, not ahead of the nose (z ${fn.z.toFixed(2)})`);
-        assert.ok(fn.x * toeSide > 0.28 && toe.x * toeSide > 0.25 && J['ank' + nose].x * toeSide > 0.28, `${tag}: clear of the deck on the toe side (foot ${fn.x.toFixed(2)}, toe ${toe.x.toFixed(2)})`);
-        assert.ok(J['knee' + nose].x * toeSide > 0.12, `${tag}: the knee outside the deck too (${J['knee' + nose].x.toFixed(2)})`);
-        assert.ok(Math.abs(J.rP.z) > 0.8, `${tag}: still facing the toe side, a little open (${J.rP.z.toFixed(2)})`);
+        assert.ok(fn.x * heelSide > 0.33 && fn.x * heelSide < 0.4 && J['ank' + nose].x * heelSide > 0.33, `${tag}: on the heel side, 36 cm out as before (foot ${fn.x.toFixed(2)})`);
+        assert.ok(toe.x * heelSide > 0.16, `${tag}: the toe clear of the deck (${toe.x.toFixed(2)}; the pad is 11.7 cm half wide)`);
+        assert.ok(J['knee' + nose].x * heelSide > 0.12, `${tag}: the knee outside the deck too (${J['knee' + nose].x.toFixed(2)})`);
+        assert.ok(J.pelvis.x * heelSide > 0.05, `${tag}: the hips over the gap between the feet (${J.pelvis.x.toFixed(2)})`);
+        assert.ok(J['knee' + rear].x * heelSide < 0, `${tag}: the rear knee bends toward the toe side, not through the deck the other way (${J['knee' + rear].x.toFixed(2)})`);
+        assert.ok(Math.abs(J.rP.z) > 0.75 && Math.abs(J.rP.z) < 0.9, `${tag}: still facing the toe side, opened toward the nose (${J.rP.z.toFixed(2)})`);
       }
       if (style === 'back') assert.ok(J['ank' + nose].z > 0.25, `${tag}: nose ankle ${J['ank' + nose].z}`);
       const pad = new THREE.Vector3(0.005 * (goofy ? -1 : 1), 0, -0.245).applyMatrix4(board.userData.tilt.matrix);

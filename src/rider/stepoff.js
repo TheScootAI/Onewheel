@@ -19,7 +19,7 @@
 //             comes off just before the board stops (the owner: "Then the foot comes off right before it stops and
 //             you are so cool"): once the time left to a stop at this deceleration (speed / s.decel) is under
 //             FOOT_LEAD, `w` starts to rise while still 'stopping', so the foot is down as the board stands still.
-//   off       the front foot on the ground, hands on hips. ANY riding input (stick either way, steering,
+//   off       the front foot on the ground, hands on hips (also where a new ride starts: reset({ off: true })). ANY riding input (stick either way, steering,
 //             jump), the button, rolling off (|v| over V_GO) or leaving the ground: on, at once. The input is
 //             never held back: the board takes it the same frame; only the foot is still on its way back.
 // A press that comes with the stick already held does not count that stick as a fresh push until it has
@@ -50,7 +50,7 @@ export class StepOff {
     this.armed = true; // the stick has been back in the middle since the last press
     this.braking = false;
     this.pressed = false; // a press waiting for the next step
-    this.enabled = true; // false: never steps off (the title screen's backdrop)
+    this.enabled = true; // false: never steps off (the title screen's backdrop); a new ride's standing-off pose is kept while stopped
     this.stops = 0; // quick stops started (tests)
   }
 
@@ -59,10 +59,15 @@ export class StepOff {
     this.pressed = true;
   }
 
-  /** Straight back on the board, no easing (a fall, a reset, a new ride). */
-  reset() {
-    this.state = 'on';
-    this.u = this.w = this.still = 0;
+  /**
+   * Straight back on the board, no easing (a fall, a respawn). With { off: true }: straight to standing off, no easing
+   * (a NEW ride starts stopped with the foot down: the owner, "And they should start in this position when the game
+   * starts."); the first riding input puts the foot back on as ever.
+   */
+  reset({ off = false } = {}) {
+    this.state = off ? 'off' : 'on';
+    this.u = this.w = off ? 1 : 0;
+    this.still = 0;
     this.braking = this.pressed = false;
     this.armed = true;
   }
@@ -77,11 +82,13 @@ export class StepOff {
     if (!(dt > 0)) return this;
     const press = this.pressed;
     this.pressed = false;
+    const speed = Math.abs(s.v || 0);
     if (s.busy || !this.enabled) {
-      this.reset();
+      // disabled (the title screen's backdrop): never steps off, but a rider a new ride put down standing off
+      // (reset({ off: true })) stays so while the board stands still, so Ride starts from that very pose
+      if (s.busy || this.state !== 'off' || speed > STEP.V_GO || !s.grounded) this.reset();
       return this;
     }
-    const speed = Math.abs(s.v || 0);
     const thr = s.thr || 0;
     const steer = s.steer || 0;
     const input = Math.abs(thr) > STEP.THR || Math.abs(steer) > STEP.STEER || !!s.jump;

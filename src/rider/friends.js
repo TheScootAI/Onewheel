@@ -91,6 +91,7 @@ export class Friends {
         if (!name) return null;
         slot.buddy.place(player);
         slot.rider.endFall();
+        slot.rider.stepOff.reset({ off: true }); // (placed standing still: beside the board, as a new ride starts)
         slot.rider.goofy = GOOFY.has(name);
         slot.rider.offStyle = offStyleOf(name);
         setGuardColor(slot.board, name);
@@ -117,6 +118,7 @@ export class Friends {
     for (const slot of this.active) {
       slot.buddy.place(player);
       slot.rider.endFall();
+      slot.rider.stepOff.reset({ off: true }); // a new ride (main.js resetTo): stood beside the board until they ride off
     }
   }
 

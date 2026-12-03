@@ -350,6 +350,7 @@ async function boot() {
   let headlightOn = 0; // its level now, 0 to 1 (eased toward headlightLevel in present)
   let headlightShed = false; // the adapt ladder left rung 0 this ride: off until a fresh ride (no pulsing as it probes back up)
   const rider = new Rider();
+  rider.stepOff.reset({ off: true }); // a ride starts stood beside the board (step-off.md: "they should start in this position when the game starts")
   scene.add(rider.root);
 
   // Rider character: a rigged model from assets/rider/, or the built-in mannequin.
@@ -982,6 +983,7 @@ async function boot() {
     sim.battery = 1;
     sim.crashCause = '';
     rider.endFall();
+    rider.stepOff.reset({ off: true }); // a new ride starts stood beside the board (a respawn after a fall does not: respawn())
     friends.place(sim);
     traffic.clear();
     chase.snap(sim);
