@@ -608,6 +608,8 @@ async function boot() {
   const post = params.has('nopost') ? null : new Post(renderer, scene, camera, quality, env);
 
   const auto = { on: params.has('auto') };
+  const tailOn = params.get('tail') !== '0' && params.get('tail') !== 'off'; // the tail drag (physics.js "Tail drag")
+  const TAIL_SHAKE = 0.012; // the chase camera's judder at a full scrape
   let soundWait = 0;
   let soundHinted = false;
   // The launch screen (#launch in index.html: the title, the art style tiles, Let's Float!) is the PAGE's own: static HTML
@@ -692,6 +694,10 @@ async function boot() {
       chatter.event({ type: 'bonk', who: 'player' });
     }
   };
+  // the tail down a steep face (physics.js "Tail drag"; docs/features/tail-drag.md): the scrape starting, a commit, a face
+  // ridden out, for the voices (chatter.js STEEP_EVENTS: silent until recorded). The scrape itself is heard (audio.js
+  // _scrape), seen (dust.js, the HUD's line) and felt (feel(): the 'scrape' channel) from sim.tailScrape.
+  sim.onTail = (phase) => chatter.event({ type: 'steep', phase, who: 'player' });
   // a rut crossing rocked the board (physics.js "Ruts"): a jolt the camera feels, a thump, a rumble by the kick
   sim.onRut = (kick) => {
     chase.shake = Math.max(chase.shake, Math.min(0.07, kick * 0.3));
@@ -1328,6 +1334,9 @@ async function boot() {
     so.enabled = state === 'riding';
     so.step(dt, { v: sim.v, grounded: sim.grounded, busy: sim.crashed || rider.fall.active || rider.rise > 0 || respawning || ambulance.holds, thr: inp.thr, steer: inp.steer, jump: inp.jump });
     sim.quickStop = so.braking;
+    // the tail drags down a steep face (physics.js "Tail drag"): the player's board, while riding (not on the title
+    // screen's backdrop); ?tail=0 turns it off
+    sim.tailDrag = state === 'riding' && tailOn;
     friends.stepOffOn = state === 'riding';
     while (acc >= FIXED_STEP) {
       sim.step(FIXED_STEP, inp);
@@ -1336,6 +1345,7 @@ async function boot() {
       acc -= FIXED_STEP;
     }
     poseBoard(board, sim, rider.offW * REST);
+    if (sim.tailScrape > 0) chase.shake = Math.max(chase.shake, TAIL_SHAKE * sim.tailScrape); // (a tiny judder, no more)
     rider.update(sim, board, dt, sim.colliders);
     friends.update(dt);
     listen(dt);
@@ -1726,6 +1736,7 @@ async function boot() {
     const live = state === 'riding' && !sim.crashed && !respawning;
     rumble.set('buzz', live ? sim.haptic : 0);
     rumble.set('wobble', live ? sim.speedWobble : 0, sim.swT * SW_HZ);
+    rumble.set('scrape', live && sim.grounded ? sim.tailScrape : 0, sim.tailT * SW_HZ); // (the tail on the dirt: physics.js "Tail drag")
     rumble.set('preload', live && sim.grounded && input.jump ? sim.preload : 0);
     if (live && sim.beep && !beepWas) rumble.play('beep');
     beepWas = live && sim.beep;

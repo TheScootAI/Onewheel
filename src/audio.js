@@ -37,6 +37,15 @@ const SIREN_DUCK = 0.6; // the riding bed under it
 const DUCK = 0.4; // the riding bed (tyre, grit, wind, motor, birds) under a spoken line
 const BRUSH_SOFT = 0.014; // leaves swishing past on the tread of a brush run (the roll's band is 0.03 to 0.09) ...
 const BRUSH_LOUD = 0.07; // ... and with the wheel in the bushes
+// The tail dragging down a steep face (physics.js "Tail drag"; docs/features/tail-drag.md): a harsh rasp, band-passed
+// noise and a sawtooth's upper harmonics chattered by a stick-slip pulse, louder with the scrape and the speed, nothing
+// standing still. Straight to the master (not the bed's bus: a friend's "lean forward!" must not duck it away), rounded
+// off by the grit's cap. Unheard here: tools/soundlevel.cjs (`scrape`) measures it over the 7 m/s mix.
+const SCRAPE_LEVEL = 0.16; // gain at a full scrape at speed (x LEVEL), before the cap
+const SCRAPE_MIN = 0.35; // share of it a light touch already has (a scrape is never a whisper)
+const SCRAPE_V = 2.5; // m/s from which it is whole (fading in from a standstill)
+const SCRAPE_BAND = [1500, 2800]; // Hz: the noise's band centre, light to dug in (a phone speaker carries 1 to 4 kHz)
+const SCRAPE_CHATTER = [14, 26]; // Hz: the stick-slip pulse, slow to fast
 const GRIT_CAP = 0.4; // the loudest a grain of grit may be before the master gain (0.4 x LEVEL is just under full scale)
 
 /** Half a second of silence as a WAV file (see unlock). */
@@ -521,6 +530,7 @@ export class Sound {
     set(this.bed.g.gain, 0.004 + 0.03 * gust * gust, 0.8);
 
     this._warn(sim, t);
+    this._scrape(sim, t, sp);
     this._planks(sim, dt, t);
     this._brush(sim, t, sp, moving);
 
@@ -577,6 +587,65 @@ export class Sound {
     b.depth.gain.setTargetAtTime(v / 2, t, 0.03);
     b.lfo.frequency.setTargetAtTime(5 + 9 * level, t, 0.1); // pulses quicken towards the nosedive
     b.o.frequency.setTargetAtTime(260 + 80 * level, t, 0.1);
+  }
+
+  /** The tail on the dirt (sim.tailScrape 0..1, physics.js "Tail drag"): see SCRAPE_LEVEL. Built on first use. */
+  _scrape(sim, t, sp) {
+    const ctx = this.ctx;
+    const scrape = sim.crashed || !sim.grounded ? 0 : sim.tailScrape || 0;
+    if (!this.rasp) {
+      if (scrape <= 0) return;
+      const out = ctx.createGain();
+      out.gain.value = 0;
+      const cap = ctx.createWaveShaper();
+      const curve = new Float32Array(1025);
+      for (let i = 0; i < 1025; i++) curve[i] = GRIT_CAP * Math.tanh((i / 512 - 1) / GRIT_CAP);
+      cap.curve = curve;
+      // the chatter: a gain whose level a sawtooth pulses between about a third and all
+      const chat = ctx.createGain();
+      chat.gain.value = 0.65;
+      const lfo = ctx.createOscillator();
+      lfo.type = 'sawtooth';
+      lfo.frequency.value = SCRAPE_CHATTER[0];
+      const depth = ctx.createGain();
+      depth.gain.value = 0.35;
+      lfo.connect(depth).connect(chat.gain);
+      // band-passed noise (the dirt) ...
+      const src = ctx.createBufferSource();
+      src.buffer = this.noiseBuf;
+      src.loop = true;
+      src.playbackRate.value = 1.6;
+      const hp = ctx.createBiquadFilter();
+      hp.type = 'highpass';
+      hp.frequency.value = 700;
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = SCRAPE_BAND[0];
+      bp.Q.value = 1.1;
+      src.connect(hp).connect(bp).connect(chat);
+      // ... and a grind: a low sawtooth heard only in its harmonics
+      const saw = ctx.createOscillator();
+      saw.type = 'sawtooth';
+      saw.frequency.value = 90;
+      const sbp = ctx.createBiquadFilter();
+      sbp.type = 'bandpass';
+      sbp.frequency.value = 1300;
+      sbp.Q.value = 2;
+      const sg = ctx.createGain();
+      sg.gain.value = 0.25;
+      saw.connect(sbp).connect(sg).connect(chat);
+      chat.connect(out).connect(cap).connect(this.master);
+      src.start();
+      saw.start();
+      lfo.start();
+      this.rasp = { out, bp, lfo, saw };
+    }
+    const r = this.rasp;
+    const g = scrape > 0 ? SCRAPE_LEVEL * (SCRAPE_MIN + (1 - SCRAPE_MIN) * scrape) * clamp(sp / SCRAPE_V, 0, 1) : 0;
+    r.out.gain.setTargetAtTime(g, t, g > 0 ? 0.03 : 0.08);
+    r.bp.frequency.setTargetAtTime(SCRAPE_BAND[0] + (SCRAPE_BAND[1] - SCRAPE_BAND[0]) * scrape, t, 0.1);
+    r.lfo.frequency.setTargetAtTime(SCRAPE_CHATTER[0] + (SCRAPE_CHATTER[1] - SCRAPE_CHATTER[0]) * clamp(sp / 8, 0, 1), t, 0.1);
+    r.saw.frequency.setTargetAtTime(70 + 8 * sp, t, 0.1);
   }
 
   /** The pushback warning: one short, clear pip (loud enough to cut through the ride on a phone). */

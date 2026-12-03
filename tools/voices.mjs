@@ -293,6 +293,70 @@ for (const [c, ev] of Object.entries(TAUNT_LINES)) {
   SCRIPTS[c].lines.push(...lines);
 }
 
+// Steep faces (2026-12-03, the tail drag: docs/features/tail-drag.md; the owner: "The riders should be saying something about
+// that as well on these steeps. Most of my falls are going down these and also the most satisfying moments of riding one
+// out."). Per character, per event (src/chatter.js STEEP_EVENTS): steepScrape (a friend, as the player's tail drags: lean
+// forward), steepCommit (the player's own rider as they commit, else a friend: send it), steepClear (a friend, the player rode
+// the face out), steepFall (a friend, the player went down on it: never about injuries). DRAFTS, NOT RECORDED and NOT in
+// SCRIPTS: a separate job records them (one more eleven_v4 take per character, appended to the sprites, then they join
+// SCRIPTS like TAUNT_LINES above). Each under about 2.5 s spoken. NEW ONES GO AT THE END of a list.
+export const PENDING_STEEP = {
+  rootbeer: {
+    steepScrape: ["Tail's draggin', buddy! Lean forward!", 'Commit, buddy! Nose down!', "Hear that scrape? Lean into it!"],
+    steepCommit: ['Nose down. Send it!', "Here we go, buddy! Committing!", 'Float on down!'],
+    steepClear: ['Stuck it, buddy! Clean!', 'Ha! That was a root beer float!', 'Rode it out! Beautiful!'],
+    steepFall: ["Tail caught it, buddy. Gotta commit!", "Ooh. You sat back on that one."],
+  },
+  howlau: {
+    steepScrape: ["You're scraping, my man! Lean forward!", 'Weight on the nose, my friend!', 'Tail down! Commit!'],
+    steepCommit: ['Committing, my man!', 'Nose down, here we go!', 'Trust the board. Send it!'],
+    steepClear: ['Clean line, my man!', "That's how you ride a steep!", 'Smooth! Rode it all the way out!'],
+    steepFall: ['Sat back on it, my man.', 'Tail grabbed you. Commit next time!'],
+  },
+  gent: {
+    steepScrape: ["I say, you're dragging your tail!", 'Lean forward, old chap!', 'Commit, dear boy! Nose down!'],
+    steepCommit: ['Right. Committing. Tally ho!', 'Nose down, and off we go!', 'Steady nerves. Here goes!'],
+    steepClear: ['Splendid! Ridden out beautifully!', 'Bravo! Clean as a whistle!', 'I say, that was rather heroic!'],
+    steepFall: ['Oh dear. Sat back on that one.', 'The tail had other ideas, old bean.'],
+  },
+  michelle: {
+    steepScrape: ['Your tail is scraping! Lean forward!', 'Commit! Nose down!', "Don't sit back! Go go go!"],
+    steepCommit: ['Okay, committing! Send it!', 'Nose down! Here I go!', 'No brakes! Send it!'],
+    steepClear: ['Yes! You stuck it!', 'That was so clean! Counting it!', 'Rode it out! Amazing!'],
+    steepFall: ['Oof! You sat back!', "Tail caught! That one's tricky!"],
+  },
+  trooper: {
+    steepScrape: ['Tail contact detected. Lean forward.', 'Scraping. Shift weight to the nose.', 'Commit. That is an order.'],
+    steepCommit: ['Committing. Nose down.', 'Descent mode. Sending it.', 'Weight forward. Executing.'],
+    steepClear: ['Descent complete. Flawless.', 'Clean run. Impressive.', 'Face cleared. No tail contact.'],
+    steepFall: ['Tail contact. Rider down.', 'Insufficient commitment detected.'],
+  },
+  bolt: {
+    steepScrape: ['Tail scraping! Lean forward, friend!', 'Commit! Nose down one hundred percent!', 'Scrape alert! Weight forward!'],
+    steepCommit: ['Commit mode engaged! Send it!', 'Nose down! Turbo descent!', 'Beep beep! Sending it!'],
+    steepClear: ['Clean run! One hundred percent!', 'You stuck it, friend!', 'Steep cleared! Excitement maximum!'],
+    steepFall: ['Tail scrape! Rider down!', 'Commitment at zero percent, friend!'],
+  },
+  ranger: {
+    steepScrape: ["You're draggin' tail, partner!", 'Lean forward! Commit to it!', "Don't sit back on a steep, partner!"],
+    steepCommit: ['Alright. Nose down. Here goes.', 'Committing, partner.', 'Lean in and let her run.'],
+    steepClear: ['Rode it clean, partner.', "Now that's how you take a steep.", 'Stuck it. Nicely done.'],
+    steepFall: ['Sat back on it, partner.', 'Tail bit you. Gotta commit.'],
+  },
+  pixie: {
+    steepScrape: ['Eek! Your tail is scraping!', 'Lean forward, speedy!', 'Nose down! Commit!'],
+    steepCommit: ['Wheee! Nose down!', 'Sparkle and I are committing!', 'Here we go! Send it!'],
+    steepClear: ['Yay! You stuck it!', 'So clean! Sparkle is impressed!', 'You rode it all the way!'],
+    steepFall: ['Oh no! You sat back!', 'The tail got you, speedy!'],
+  },
+  mannequin: {
+    steepScrape: ["Dude! You're scraping! Lean forward!", 'Commit, bro! Nose down!', "Bro, don't sit back!"],
+    steepCommit: ['Nose down, dude! Sending it!', "Committing, bro! Let's go!", 'Full send, dude!'],
+    steepClear: ['Dude! You stuck it!', 'So clean, bro!', 'Sick line, dude! Rode it out!'],
+    steepFall: ['Dude, you sat back on it.', 'Tail caught you, bro. Commit!'],
+  },
+};
+
 export const SR = 44100;
 export const GAP = 0.2; // s of silence between lines in the sprite
 export const PRE = 0.06; // s kept before a line's first word

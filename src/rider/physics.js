@@ -399,6 +399,64 @@ const RUT_RIDE_WOB = 0.6; // severity of the wobble at rutRide 1 (WOB_ROLL 0.08 
 // unless the rider leans back and brakes (only where there are ruts, so nowhere else rides differently).
 const RUT_HOLD = Math.sin(Math.atan(0.22));
 
+// Tail drag (the owner: "Now there is a down side of these hills and that is going down them. The tail drags and make a
+// scraping sound and you loose control. The rider must commit and lean forward or go down hard! It is one of the hardest
+// and most fun things to do, so we will spend some time to get it right."; then "So when heading down hill and pressing
+// forward, the board should tilt down slightly so it is not scraping. That is why you need to commit and go!";
+// docs/features/tail-drag.md). Only a board with `tailDrag` set (main.js: the player's, while riding); off, the step is
+// exactly what it was (the friends, the tests' raw boards, the section check).
+// The board holds itself level (it balances against gravity, not the ground), so going DOWN a face the trailing end (the
+// tail; riding switch, the nose) comes toward the dirt behind the wheel by the face's angle `theta` (the descent along the
+// way of travel, over TAIL_SPAN either side of the wheel). The rider tips the board: leaning toward the way of travel
+// puts the front end down by TAIL_TRIM_FWD at full lean (the trailing end comes up), braking lifts the front end by
+// TAIL_TRIM_BACK at full; and momentum helps (TAIL_MOMENTUM from TAIL_MOM_V: the board runs out with the face instead of
+// holding against it). The trailing end's angle toward the ground is rel = theta - trim - momentum; past TAIL_TOUCH (the
+// board model's own: the tail bumper, 0.41 m behind the axle, meets flat ground with the deck tipped 20.5 degrees) it
+// digs in, `dig` 0..1 over TAIL_DIG more. So the lean a face asks for rises with its steepness:
+// (theta - TAIL_TOUCH - momentum) / TAIL_TRIM_FWD of full, nothing on anything gentler than about 37% for a rider who
+// is not braking, and braking hard makes it about 26%.
+//   * Contact that lasts TAIL_ONSET m of travel (counted at TAIL_ONSET_V at least, so a stopped board gets there too;
+//     a kicker's back or a ledge's lip passes first) is a scrape: `tailScrape` 0..1 (the sound, the dust, the HUD, the
+//     rumble, onTail('scrape')).
+//   * Scraping, the dirt drags (TAIL_DRAG m/s^2 at full), the steering goes mushy (TAIL_MUSH of it gone at full) and the
+//     board sways (TAIL_WOB of roll and TAIL_WOB_YAW of yaw at full load, at SW_HZ: the speed wobble's slow sway, its
+//     own amplitude, never a speed wobble). Moving, a scrape dug in under TAIL_SAFE is only that (it scrapes, drags and
+//     mushes; the load drains slowly, TAIL_HOLD_DRAIN): braking down a long steep at 8 mph scrapes and holds. Past it,
+//     or slowing to a stop (from TAIL_SLOW_V[1] down to [0] the allowance goes, and the fill is TAIL_SLOW times more again),
+//     `tailLoad` fills at TAIL_RATE per second times how far past: down an editor hill of 90% about 2 to 2.5 s
+//     not committed, stopped on a long steep's face 1.5 to 4 s. At 1 the rider goes down hard: a wipe-out, cause 'tail'
+//     (health.js: more than an ordinary fall, less than a nosedive). Clear of the dirt it drains at TAIL_DRAIN.
+//   * Commit (lean toward the way of travel) and the trailing end lifts: the scrape stops and the face pulls the board
+//     on (the pushback and the nosedive at 32 mph downhill are the danger on the far side).
+//   * A face (TAIL_FACE descent or steeper) ridden out to where it eases (under TAIL_FACE_END) after falling
+//     TAIL_FACE_FALL m and more, without a fall, is onTail('clear'); clearing a scrape by leaning on, or dropping in
+//     committed, onTail('commit') (once a face each). The voices (chatter.js steepScrape / steepCommit / steepClear).
+export const TAIL_TOUCH = 0.357; // rad: the deck tipped this far toward the trailing end puts the bumper on flat ground (measured from board.js's model)
+export const TAIL_SPAN = 1.0; // m either side of the wheel the face is measured over (a rock or a roller is not a face)
+export const TAIL_TRIM_FWD = 0.38; // rad the front end goes down at full lean toward the way of travel
+export const TAIL_TRIM_BACK = 0.1; // rad it comes up at full lean back (braking)
+export const TAIL_MOMENTUM = 0.1; // rad of clearance speed gives ...
+export const TAIL_MOM_V = [3, 9]; // ... from the first speed (m/s) to all of it at the second (20 mph)
+export const TAIL_DIG = 0.25; // rad past TAIL_TOUCH at which the scrape is whole (`dig` 1)
+export const TAIL_ONSET = 1.2; // m of travel with the tail on the dirt before it is a scrape ...
+export const TAIL_ONSET_V = 2; // ... counted at this speed at least (a stopped board: 0.6 s)
+export const TAIL_DRAG = 1.6; // m/s^2 the dragging tail takes at a full scrape
+export const TAIL_MUSH = 0.5; // share of the steering lost at a full scrape
+export const TAIL_WOB = 0.12; // rad of roll the board sways by at full load ...
+export const TAIL_WOB_YAW = 0.25; // ... and rad/s of yaw
+export const TAIL_SAFE = 0.45; // moving, a scrape dug in less than this only scrapes (sound, drag, mush) and the load does not fill ...
+export const TAIL_RATE = 1.0; // ... past it the load fills at this per second times how far past (of what is left to 1) ...
+export const TAIL_SLOW = 2.0; // ... and this many times more again stopped or rolling back, where nothing is safe ...
+export const TAIL_SLOW_V = [0.5, 3]; // ... (from the first speed, m/s, to the second the allowance and the fill go from stopped to moving)
+export const TAIL_DRAIN = 1.5; // 1/s the load drains at, clear ...
+export const TAIL_HOLD_DRAIN = 0.3; // ... and still scraping, inside the allowance
+export const TAIL_FACE = 0.33; // fall per metre that makes a face (the voices' events) ...
+export const TAIL_FACE_LEN = 2.5; // ... for this many metres ridden (a kicker's back, a ledge's lip are not) ...
+export const TAIL_FACE_END = 0.15; // ... and under which it has eased out
+export const TAIL_FACE_FALL = 1.5; // m a face must fall to count
+export const TAIL_SHOW = [0.15, 0.25]; // the board is seen on the face's terms (level, tail on the dirt) from the first fall per metre to all at the second
+const TAIL_BACK = 10; // m of trail above a face's top that a rider who fell on it starts again
+
 const _g = { h: 0, d: 0, s: 0, q: 0, b: 0, r: 0, g: 0, deck: null };
 const _bs = { h: 0, d: 0, s: 0, q: 0, b: 0, r: 0, g: 0, deck: null, under: 0 };
 /** The riding surface at (x, z) with any skills feature's timber left out: the ground beside it. */
@@ -541,6 +599,26 @@ export function steepSpeed(s) {
   return Math.sqrt(v * v + 2 * STEEP_BRAKE * Math.max(0, dist));
 }
 
+/**
+ * Where a rider who fell to a tail drag starts again: back along the trail from s against `dir` (+1: they were riding
+ * toward +s) while the trail there still falls toward `dir` steeper than TAIL_FACE_END, then TAIL_BACK more (at most
+ * 300 m back). The trail parameter.
+ */
+export function faceTop(s, dir) {
+  const fallAt = (q) => {
+    const a = trailAhead(q, -TAIL_SPAN);
+    const b = trailAhead(q, TAIL_SPAN);
+    return (dir * (surfaceHeight(trailX(a), a) - surfaceHeight(trailX(b), b))) / (2 * TAIL_SPAN);
+  };
+  let q = s;
+  let m = 0;
+  // (down in the run-out already: look back up to 40 m for the face first)
+  while (m < 40 && fallAt(q) <= TAIL_FACE_END) (q = trailAhead(q, -dir)), m++;
+  if (m >= 40) return s;
+  for (m = 0; m < 300 && fallAt(q) > TAIL_FACE_END; m += 1) q = trailAhead(q, -dir);
+  return trailAhead(q, -dir * TAIL_BACK);
+}
+
 // What the bends ahead of s ask for, walked once per 0.1 m of s and kept: three riders query
 // nearly the same s every step, and on a switchback a rider covers 0.1 m of s in a dozen steps.
 const _bends = new Map();
@@ -639,6 +717,8 @@ export class BoardSim {
     this.bodyCollide = true; // false: only the board's footprint meets solids, as before (see "Body")
     this.bodyHits = 0; // falls the rider's body caused (see "Body") ...
     this.bodyBumps = 0; // ... and bumps (the body touched a solid slower than BODY_CRASH)
+    this.tailDrag = false; // true: the trailing end drags on a steep descent (see "Tail drag"; main.js: the player's, while riding)
+    this.onTail = null; // ('scrape' | 'commit' | 'clear'): see "Tail drag"
     this.reset(s);
   }
 
@@ -727,6 +807,18 @@ export class BoardSim {
     this.pullAge = Infinity; // ... how long ago it was
     this.landWait = null; // a landing over its limit still waiting out LAND_PULL_AFTER for a pull: {impact, limit, age}
     this.absorb = 0; // 1..0 after a stuck landing: the crouch that absorbed it (rider pose)
+    // tail drag (see "Tail drag"; all 0 unless `tailDrag`)
+    this.tailGrade = 0; // fall per metre along the way of travel over TAIL_SPAN (+ going down)
+    this.tailRel = 0; // rad: the trailing end's angle toward the ground (past TAIL_TOUCH it digs in)
+    this.tailNeed = 0; // the lean toward the way of travel this face asks for (0..1+; for the HUD and the tests)
+    this.tailOn = 0; // m of travel the tail has been on the dirt
+    this.tailScrape = 0; // 0..1: the scrape (sound, dust, HUD, rumble)
+    this.tailLoad = 0; // 0..1: at 1 the rider goes down
+    this.tailT = 0; // s of the sway's phase
+    this.tailSteep = 0; // m ridden on TAIL_FACE or steeper, without a break
+    this.tailFace = false; // on a face (TAIL_FACE for TAIL_FACE_LEN) ...
+    this.tailFaceTop = 0; // ... which began at this height ...
+    this.tailFaceSaid = 0; // ... bits: 1 scrape said, 2 commit said
     this.measureGrade();
   }
 
@@ -751,7 +843,10 @@ export class BoardSim {
     // (a fall in a slow area starts again SLOW_BACK of trail before it, not in it: from a standstill a
     // a rider holding 15 or 20 mph would run up past SLOW_CRASH in it and fall again, and again)
     const z = slowAhead(_g.s, 0);
-    this.reset(z && _g.s > z.a - SLOW_BACK && _g.s < z.b ? trailAhead(z.a, -SLOW_BACK) : _g.s);
+    let s = z && _g.s > z.a - SLOW_BACK && _g.s < z.b ? trailAhead(z.a, -SLOW_BACK) : _g.s;
+    // (a tail drag's fall starts again above the face, not on it: stood still on the face the tail drags at once)
+    if (this.crashed && this.crashCause === 'tail') s = faceTop(s, Math.cos(this.yaw - trailHeading(s)) * this.travelSign >= 0 ? 1 : -1);
+    this.reset(s);
   }
 
   /** Rut crossings (see "Ruts" at the top): called on the ground every step, after the steering. */
@@ -858,6 +953,7 @@ export class BoardSim {
     this.bodyHit = body;
     this.haptic = 0;
     this.beep = false;
+    this.tailScrape = 0; // (the board is no longer ridden: no scrape to hear; tailLoad stays, the tests read it)
     if (this.onCrash) this.onCrash(cause, v);
   }
 
@@ -1024,6 +1120,11 @@ export class BoardSim {
         ax = 0;
         this.v = 0;
       }
+      // the tail on the dirt down a steep face (see "Tail drag"): it drags, and a rider who does not commit goes down
+      if (this.tailDrag) {
+        ax -= dir * this._tail(dt, sw, sa, speed);
+        if (this.crashed) return;
+      }
       const vPrev = this.v;
       this.v += ax * dt;
       if (qs && (Math.abs(this.v) < QS_END || Math.sign(this.v) !== Math.sign(vPrev))) {
@@ -1048,7 +1149,7 @@ export class BoardSim {
       const tt = -Math.sign(toX) * bank; // > 0: the bank is behind this turn
       const cap = Math.max(grip * BANK_MIN_GRIP, (G * (mu + tt)) / (1 - mu * Math.min(tt, BANK_MAX)));
       const rate = Math.min(PIVOT_RATE, cap / Math.max(speed, 0.1));
-      this.yawRate = -this.steer * rate;
+      this.yawRate = -this.steer * rate * (this.tailDrag ? 1 - TAIL_MUSH * this.tailScrape : 1); // (a dragging tail: mushy, TAIL_MUSH)
       // a rider who is not steering is drawn a little way downhill (never much: SIDE_PULL)
       if (tb !== 0) this.yawRate -= (SIDE_PULL * tb * (1 - Math.abs(this.steer)) * this.v) / Math.max(this.v * this.v, 4);
       // a rut (land.js "Long steeps"): its walls turn a wheel that is not being steered back down into
@@ -1069,7 +1170,7 @@ export class BoardSim {
       this._ruts(dt, speed);
       if (this.crashed) return;
       this.latAccel = this.yawRate * this.v; // (the wobble's own yaw is left out: it rocks the deck, not the rider's lean or the camera)
-      this.yaw = wrapAngle(this.yaw + (this.yawRate + this._wobble(dt, input)) * dt);
+      this.yaw = wrapAngle(this.yaw + (this.yawRate + this._wobble(dt, input) + (this.tailDrag ? this._tailSway(dt) : 0)) * dt);
       this.moveYaw = this.yaw;
       this.steer0 = this.steer;
       if (this.crashed) return;
@@ -1091,6 +1192,7 @@ export class BoardSim {
       this.latAccel = 0;
       this.pump = 0;
       this.rut = 0;
+      if (this.tailDrag) this._tailAir(dt);
       this.overload = Math.max(0, this.overload - dt * 0.3); // (a hop at speed does not reset it: bumpy going at 32 mph is half in the air)
       this.haptic = Math.max(0, this.haptic - dt * 3);
     }
@@ -1104,6 +1206,12 @@ export class BoardSim {
     this.lean = damp(this.lean, targetLean, 9, dt);
     let targetPitch = -this.thr * 0.085 + this.pushback * 0.11 + this.slope * 0.45 - this.overload * this.overload * 0.2;
     if (!this.grounded) targetPitch = clamp(this.vy * -0.03, -0.25, 0.2);
+    else if (this.tailDrag) {
+      // down a face the board is seen on the face's terms (see "Tail drag"): held level, the trailing end on the dirt
+      // (TAIL_TOUCH at most), the front end going down as the rider commits; mirrored riding switch (the front end is the tail)
+      const w = smoothstep(TAIL_SHOW[0], TAIL_SHOW[1], this.tailGrade);
+      if (w > 0) targetPitch += w * (this.slope + this.travelSign * clamp(this.tailRel, 0, TAIL_TOUCH) - this.overload * this.overload * 0.2 - targetPitch);
+    }
     this.pitch = damp(this.pitch, targetPitch, 10, dt);
     this.landing = damp(this.landing, 0, 5, dt);
 
@@ -1517,6 +1625,83 @@ export class BoardSim {
     } else this.speedWobble = 0;
     this.wobbleRoll = roll;
     return yaw;
+  }
+
+  /**
+   * The tail on a steep descent (see "Tail drag"), on the ground: measures the face, decides the scrape and the load,
+   * fires onTail, throws the rider at a full load. Returns the drag (m/s^2, against the way of travel).
+   */
+  _tail(dt, sw, sa, speed) {
+    const sn = Math.sin(this.yaw) * sw;
+    const cs = Math.cos(this.yaw) * sw;
+    const fall = (surfaceHeight(this.x - sn * TAIL_SPAN, this.z - cs * TAIL_SPAN) - surfaceHeight(this.x + sn * TAIL_SPAN, this.z + cs * TAIL_SPAN)) / (2 * TAIL_SPAN);
+    this.tailGrade = fall;
+    const theta = Math.atan(Math.max(0, fall));
+    const lean = sw * this.thr;
+    const trim = lean >= 0 ? lean * TAIL_TRIM_FWD : lean * TAIL_TRIM_BACK;
+    const mom = TAIL_MOMENTUM * smoothstep(TAIL_MOM_V[0], TAIL_MOM_V[1], sa);
+    this.tailRel = theta - trim - mom;
+    this.tailNeed = Math.max(0, (theta - TAIL_TOUCH - mom) / TAIL_TRIM_FWD);
+    const dig = clamp((this.tailRel - TAIL_TOUCH) / TAIL_DIG, 0, 1);
+    this.tailOn = dig > 0 ? this.tailOn + dt * Math.max(speed, TAIL_ONSET_V) : 0;
+    const live = this.tailOn >= TAIL_ONSET ? Math.max(dig, 0.15) : 0; // (a scrape is heard from the first: never a whisper)
+    const was = this.tailScrape;
+    this.tailScrape = damp(this.tailScrape, live, live > this.tailScrape ? 14 : 6, dt);
+    // (moving, a scrape under TAIL_SAFE is ridden out; slowing to a stop that allowance goes, and the fill quickens)
+    const moving = smoothstep(TAIL_SLOW_V[0], TAIL_SLOW_V[1], sa);
+    const safe = TAIL_SAFE * moving;
+    const excess = live > 0 ? Math.max(0, dig - safe) / (1 - safe) : 0;
+    if (excess > 0) this.tailLoad += dt * TAIL_RATE * excess * (1 + TAIL_SLOW * (1 - moving));
+    else this.tailLoad = Math.max(0, this.tailLoad - (live > 0 ? TAIL_HOLD_DRAIN : TAIL_DRAIN) * dt);
+    // the face, for the voices: where it began, what was said, whether it was ridden out
+    this.tailSteep = fall >= TAIL_FACE ? this.tailSteep + dt * speed : 0;
+    if (!this.tailFace && this.tailSteep >= TAIL_FACE_LEN) {
+      this.tailFace = true;
+      this.tailFaceTop = this.y + TAIL_FACE * TAIL_FACE_LEN;
+      this.tailFaceSaid = 0;
+    }
+    if (this.tailFace) {
+      if (was < 0.15 && this.tailScrape >= 0.15 && !(this.tailFaceSaid & 1)) {
+        this.tailFaceSaid |= 1;
+        if (this.onTail) this.onTail('scrape');
+      }
+      // committed: a scrape cleared by leaning on, or the first metres of the face ridden clean and leaning on
+      const clean = this.tailScrape < 0.05 && this.tailLoad === 0 && lean > 0.15;
+      if (clean && !(this.tailFaceSaid & 2) && ((this.tailFaceSaid & 1) || this.tailFaceTop - this.y > 0.6)) {
+        this.tailFaceSaid |= 2;
+        if (this.onTail) this.onTail('commit');
+      }
+      if (fall < TAIL_FACE_END) {
+        this.tailFace = false;
+        if (this.tailFaceTop - this.y >= TAIL_FACE_FALL && this.onTail) this.onTail('clear');
+      }
+    }
+    if (this.tailLoad >= 1) {
+      this.tailLoad = 1;
+      this.tailFace = false;
+      this.crash('tail');
+      return 0;
+    }
+    return TAIL_DRAG * this.tailScrape * smoothstep(0.1, 1, speed);
+  }
+
+  /** The sway of a dragging tail (see "Tail drag"): rolls the board (wobbleRoll) and returns the yaw rate it adds. */
+  _tailSway(dt) {
+    if (this.tailLoad <= 0) {
+      this.tailT = 0;
+      return 0;
+    }
+    this.tailT += dt;
+    const w = 2 * Math.PI * SW_HZ * this.tailT;
+    this.wobbleRoll += TAIL_WOB * this.tailLoad * Math.sin(w);
+    return TAIL_WOB_YAW * this.tailLoad * Math.cos(w);
+  }
+
+  /** In the air the tail touches nothing: the scrape stops, the load drains, the onset starts over. */
+  _tailAir(dt) {
+    this.tailOn = 0;
+    this.tailScrape = damp(this.tailScrape, 0, 10, dt);
+    this.tailLoad = Math.max(0, this.tailLoad - TAIL_DRAIN * dt);
   }
 
   /**

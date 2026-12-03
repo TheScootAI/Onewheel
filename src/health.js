@@ -68,7 +68,15 @@ export const CAUSE_FACTOR = {
   landing: 1.0,
   nosedive: 1.3,
   pileup: PILEUP_FACTOR, // ran into someone who was down (pileup.js): 0.8, slapstick, a soft landing on a friend
+  tail: 1.4, // the tail dragged down a steep face and the rider did not commit (physics.js "Tail drag"): down hard, plus TAIL_BASE, at most TAIL_MAX
 };
+// A tail drag's fall (the owner: "The rider must commit and lean forward or go down hard!"): thrown backwards down a steep
+// face, so worse than an ordinary fall: the table x 1.4 plus TAIL_BASE, held to TAIL_MAX (under a 30 mph nosedive's 60, so
+// never a knockout from full health by itself) but never less than the ordinary fall, nor more than a nosedive ever is
+// (NOSE_MAX). 3 mph: 16, 10 mph: 24, 15: 35, 20: 44, 23 to 26: 55, then as an ordinary fall (a tail drag at that speed is rare:
+// speed is what clears it).
+export const TAIL_BASE = 10;
+export const TAIL_MAX = 55;
 
 export const NOSE_BASE = 60; // points of a nosedive at 30 mph (and the cap below it, so the curve never falls as speed rises)
 export const NOSE_PER_MPH = 3; // more per mph over 30
@@ -82,7 +90,7 @@ export function nosediveDamage(mph, tableDamage) {
 export const FALL_NAME = {
   nosedive: 'a nosedive', tree: 'a tree', rock: 'a rock', landing: 'a hard landing', sideways: 'a sideways landing', rut: 'the ruts',
   water: 'a splash', cabin: 'a cabin wall', sign: 'a trail sign', landmark: 'a landmark', rail: 'a bridge rail', brush: 'the bushes', wobble: 'a speed wobble',
-  pileup: 'a pile-up',
+  pileup: 'a pile-up', tail: 'a dragging tail',
 };
 
 /** Monotone cubic through table points (x ascending); linear beyond the last two. */
@@ -136,6 +144,7 @@ export function damageFor(cause, speed, extra = {}) {
   let d;
   if (cause === 'landing' && extra.impact > 0) d = impactDamage(extra.impact) + LANDING_SPEED_SHARE * speedDamage(speed);
   else if (cause === 'nosedive') d = nosediveDamage(Math.abs(speed) * MPH, speedDamage(speed)); // (the owner: "make it so falling at max speed just does a lot of damage, not instant kill anymore")
+  else if (cause === 'tail') d = Math.min(Math.max(speedDamage(speed), Math.min(TAIL_BASE + speedDamage(speed) * CAUSE_FACTOR.tail, TAIL_MAX)), NOSE_MAX);
   else d = speedDamage(speed) * (CAUSE_FACTOR[cause] ?? 1);
   return Math.max(1, Math.min(MAX_HEALTH, Math.round(d)));
 }
