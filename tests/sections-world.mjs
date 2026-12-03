@@ -46,6 +46,7 @@ function sample(base) {
         put(L.rutHeight(x + 0.4, s, o));
         put(L.rutAhead(s, 0) ? L.rutAhead(s, 0).s : -1); // (0 m ahead: ruts just inside the zone are ahead of a rider just outside it, rightly)
         put(L.sectionSolid(x, s, 3) ? 1 : 0);
+        put(L.sectionTreesIn(x - 60, s - 0.75, x + 60, s + 0.75).length); // (a section's trees: forest.js lays them in its cells from this)
         put(L.sectionRockNear(s, 1) ? 1 : 0);
         put(Math.min(1e6, K.skillDistance(x + 1, s)));
         put(Math.min(1e6, K.skillTimber(x + 1, s)));

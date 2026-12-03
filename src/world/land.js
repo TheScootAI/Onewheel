@@ -5,12 +5,12 @@
 import { clamp, makeNoise2D, makeRng, hash2i, smoothstep } from '../util.js';
 import { parseSection, compileSection, SECTION_START, SECTION_ZONE, SECTION_MARGIN, DEFAULT_CURVE_SPAN, DEFAULT_HEIGHT_SPAN, SHIFT_IN, HEIGHT_IN, HEIGHT_OUT, shiftOut } from './sections.js'; // (the editor's sections: see "Sections" at the end)
 import { SW_HALF, SW_CORE, SW_A, SW_P, SW_ZIG, SW_LINE, SW_DROP, sidewinderProfile, profileAt } from './sidewinder.js';
-import { skillSurface, skillDeckAt, skillNearOwn, trailSkills, skillDeck, skillSpec, skillRecord, skillLineY, skillPoint } from './skillplan.js'; // (a cycle: that file reads this one, at call time only)
+import { skillSurface, skillDeckAt, skillNearOwn, trailSkills, skillDeck, skillSpec, skillRecord, skillLineY, skillPoint, skillDistance } from './skillplan.js'; // (a cycle: that file reads this one, at call time only)
 import { brushHold, trailBrush } from './brushplan.js'; // (likewise: a brush run keeps the tread to itself, see ordinary)
 import { jumpGround, jumpDirtDistance, jumpHold, JUMP_REACH, trailBermJumps } from './bermjumps.js'; // (likewise: a boulder at the end of a berm, on its outside)
 import { lakePlan } from './lakeplan.js'; // (likewise: what stands at a great lake, for "Sections" only)
 import { vistaOpen } from './vistaplan.js'; // (likewise: a vista's open valley, for treeDensity only)
-import { slowHold, slowCore, splitShape, fordOf, fordNear, slowZone, trailFords, trailBoulders, trailSplits, FORD_LOW, FORD_DEEP, FORD_BANK, FORD_WIDE, TREAD, SLOW_SIGN_LEAD, SLOW_LEAD, boulderTall } from './slowplan.js'; // (likewise: a boulder garden or a split, and a stream's ford)
+import { slowHold, slowCore, splitShape, fordOf, fordNear, slowZone, trailFords, trailBoulders, trailSplits, FORD_LOW, FORD_DEEP, FORD_BANK, FORD_WIDE, TREAD, SLOW_SIGN_LEAD, SLOW_LEAD, boulderTall, rockDistance } from './slowplan.js'; // (likewise: a boulder garden or a split, and a stream's ford)
 
 const SEED = 20261;
 const nA = makeNoise2D(SEED + 1);
@@ -5160,6 +5160,7 @@ export const sectionRocks = () => (SEC === null ? NONE : SEC.rocks);
 export function sectionSolid(x, z, margin = 0) {
   if (SEC === null || z <= SEC.a || z >= SEC.b) return false;
   for (const q of SEC.rocks) if (Math.hypot(x - q.x, z - q.z) < q.r + margin) return true;
+  for (const q of SEC.trees) if (Math.hypot(x - q.x, z - q.z) < q.r + 0.3 + margin) return true;
   for (const f of SEC.skills) {
     const u = (x - f.x0) * f.ux + (z - f.z0) * f.uz;
     const w = Math.abs((x - f.x0) * f.uz - (z - f.z0) * f.ux);
@@ -5177,6 +5178,14 @@ export function sectionRockNear(s, ahead = 12) {
   let best = null;
   for (const q of SEC.rocks) if (q.lane && Math.abs(q.s - s) < ahead && (!best || Math.abs(q.s - s) < Math.abs(best.s - s))) best = q.lane;
   return best;
+}
+/**
+ * The active section's own trees standing in [x0, x1) x [z0, z1) ({ id, s, d, x, z, species, name (the forest's prototype),
+ * scale, yaw (radians), r (trunk radius, 0 for a bush), u }), for forest.js to lay in its cells; none with no section.
+ */
+export function sectionTreesIn(x0, z0, x1, z1) {
+  if (SEC === null || !SEC.trees.length || z1 <= SEC.a || z0 >= SEC.b) return NONE;
+  return SEC.trees.filter((q) => q.x >= x0 && q.x < x1 && q.z >= z0 && q.z < z1);
 }
 /** True where a section's curve moves the trail within `margin` m of z: animals and traffic, which are placed on the base world, keep out. */
 export const sectionCurved = (z, margin = 0) => SEC !== null && SEC.hasCurve && SEC.inCurve(z, margin);
@@ -5512,6 +5521,15 @@ export const SECTION_BUILDS = {
   },
   ruts: { length: [10, 60], fade: RUT_FADE }, // a rut section's grooves (rutGrooves: wander, cross or fork, by the spot), `s` its middle, `length` m of trail
   boulder: { size: [0.35, 1.2], offset: [0.5, 5], line: 1.1, reach: 1.6 }, // a solid boulder of radius `size`, its middle `offset` m to `side` of the centre line; it must leave a line `line` m wide within `reach` m of the centre line
+  // a tree of the forest's own prototypes (trees.js; one of `species`' names, picked by the spot), drawn and collided by forest.js. `trunk`: each
+  // prototype's trunk radius at scale 1, rounded up (trees.js works it out from the ez-tree preset at load, which needs three.js: these were read
+  // from window.__tf.forest.protos on 2026-12-03; re-read them if trees.js changes a tree); `clear`: no trunk nearer the centre line than this
+  // (and never nearer than the forest's own rule for its trees); `cap` trees a section, at the most
+  tree: {
+    species: { pine: ['pineA', 'pineB', 'pineC'], oak: ['oakA', 'oakB'], ash: ['ashA', 'ashB'], aspen: ['aspenA', 'aspenB', 'aspenC'], bush: ['bushA', 'bushB', 'bushC'] },
+    trunk: { pineA: 0.54, pineB: 0.45, pineC: 0.35, oakA: 0.54, oakB: 0.32, ashA: 0.71, ashB: 0.34, aspenA: 0.21, aspenB: 0.14, aspenC: 0.08, bushA: 0, bushB: 0, bushC: 0 },
+    size: [0.6, 1.6], offset: [1.5, 30], clear: 1.5, cap: 200,
+  },
 };
 export const SECTION_TIMBER_GAP = 3; // m of trail between the ends of two timber features of a section, at the least (each one's line runs on 1.25 m under the ground)
 export const SECTION_TIMBER_STRAY = 0.6; // m the trail may stray from a section's straight timber, from 4 m before it to 4 m after (the trail's own keep within `wander`, 0.17 to 0.28 m, so that whoever follows the centre line stays on: on a section's the rider steers)
@@ -5670,7 +5688,7 @@ export function setSection(input) {
     return !why;
   });
   const S = compileSection(doc, curve, height);
-  Object.assign(S, { mounds: [], berms: [], obstacles: [], drops: [], kickers: [], skills: [], rocks: [], ruts: [], hide: [], P: null, P0: 0, report: null });
+  Object.assign(S, { mounds: [], berms: [], obstacles: [], drops: [], kickers: [], skills: [], rocks: [], ruts: [], trees: [], hide: [], P: null, P0: 0, report: null });
   const _p = [0, 0];
   // (placed on the moved line: SEC is set for trailPoint and the wrappers above, and taken off again if anything throws)
   SEC = S;
@@ -5906,6 +5924,41 @@ export function setSection(input) {
         S.hide.push([f.s - r - 1.5, f.s + r + 1.5]);
       }
       S.rocks.push(q);
+      built.push(f.id);
+    }
+    // trees: the forest's own (forest.js lays them in its cells and draws them, solid like its trunks); off the tread
+    const _nt3 = { s: 0, d: 0 };
+    for (const f of feats) {
+      if (f.kind !== 'tree') continue;
+      const T = SECTION_BUILDS.tree;
+      const species = T.species[f.species] ? f.species : 'pine';
+      const bush = species === 'bush';
+      const scale = clampTo(f.size ?? 1, T.size);
+      const off = clampTo(Math.abs(f.offset ?? 4), T.offset);
+      const d = (f.side === 'right' ? -1 : 1) * off;
+      trailPoint(f.s, d, _p);
+      const u = hash2i(Math.round(f.s * 8), Math.round(d * 64) + 6271, SEED) / 4294967296;
+      const names = T.species[species];
+      const name = names[Math.floor(u * names.length) % names.length];
+      const r = T.trunk[name] * scale; // (a bush's is 0: soft, as the forest's are)
+      const clear = Math.max(T.clear, TRAIL_HALF_WIDTH + (bush ? 0.5 : 0.55 + r * 1.6)); // (the forest's own rule for how near the tread a trunk stands)
+      const near = Math.abs(secNearestTrail(_p[0], _p[1], _nt3).d);
+      let why = S.trees.length >= T.cap ? `the most trees a section holds (${T.cap}: each is drawn and collided like the forest's own)` : null;
+      if (!why && (!inside(f.s - 3, f.s + 3) || _p[1] < a + SECTION_MARGIN || _p[1] > b - SECTION_MARGIN)) why = `a spot within ${SECTION_MARGIN} m of the zone's end`;
+      if (!why && (off < clear || near < clear)) why = `the tread: this ${bush ? 'bush' : `${name} trunk`} (size ${scale.toFixed(2)}) must stand at least ${clear.toFixed(1)} m from the centre line (it is ${Math.min(off, near).toFixed(1)} m)`;
+      if (!why && waterAt(_p[0], _p[1]) < 2.5) why = 'water';
+      if (!why && cabinDistance(_p[0], _p[1]) < 8) why = 'a cabin';
+      if (!why && landmarkDistance(_p[0], _p[1]) < 1.5) why = 'a landmark';
+      if (!why && signDistance(_p[0], _p[1]) < 2.4) why = 'a sign post';
+      if (!why && pumpCircuitAt(_p[0], _p[1], 4)) why = 'a pump track\'s circuit';
+      if (!why && skillDistance(_p[0], _p[1]) < 2) why = 'a skills feature, or the lane on or off it';
+      if (!why && rockDistance(_p[0], _p[1]) < 2) why = 'a boulder';
+      if (!why && S.trees.some((q) => Math.hypot(q.x - _p[0], q.z - _p[1]) < q.r + r + 0.6)) why = 'another tree of this section (their trunks would meet)';
+      if (why) {
+        drop(f, 'tree', `at ${why}`);
+        continue;
+      }
+      S.trees.push({ id: f.id, s: f.s, d, x: _p[0], z: _p[1], species, name, scale, yaw: (((f.yaw ?? 0) % 360) * Math.PI) / 180, r, u });
       built.push(f.id);
     }
     // rocks and roots: the trail's own (makeObstacle), where the trail's own may lie

@@ -22,6 +22,7 @@ Nothing under `src/`, `public/`, `index.html`, `vite.config.js`, `package.json`,
 - `editor/viewport.js` (three.js + DOM) — `Viewport` with `OrbitControls`, 72 m wide `shapedGroundHeight()` strip around the shaped centre line, translucent blue water sheets & shorelines sampled from `waterAt()`, translucent `sectionBlockers(zone.a, zone.b)` shading on both the 3D trail and the bottom elevation profile, yellow shaped centre line + cyan dashed original trail ghost line, zone start/end gates + custom `RIDE START` spawn flag, muted real-feature markers, bright distinct section-feature markers with clickable labels + 22 px screen-space hit fallback, interactive 3D Curve / Height / Terrain Hill handles, dedicated `Select` mode, top-down toggle (`T`), and frame selection (`F`).
 - `editor/panels.js` (DOM) — toolbar with **Test ride** + `start z` / **Set start**, **Select (`Esc`/`V`)**, `Curve (C)` / `Height (H)` / `Terrain (G)` sculpting modes, `1..9` feature palette with `SECTION_UNBUILT` kinds visually marked, **Blockers** toggle, left feature / sculpt / game-verdict validation / blockers / real-trail lists, right inspector with live sliders, **Ride from here (-25m)**, and unbuilt-kind warnings, status bar showing hovered blocker reasons, and non-blocking banners (never `alert()`).
 - `editor/sample-section.json` — 5-feature passing sample section in `z = 3790..3960` (`rock`, `root`, `kicker`, `berm`, `drop`; all 5 built by the game with 0 dropped and 0 validation issues).
+- `editor/placement.js` (pure) — guided placement and the Test ride gate: asks the game where a thing can go (see "Guided placement").
 - `editor/README.md` — quick start, keys, and format summary.
 
 ### Tests
@@ -32,6 +33,7 @@ Run with `node tools/testsum.mjs editor` (all pure headless Node tests using `no
 - `tests/editor-schema.test.mjs` — pins format constants, `parse(serialize(doc))` deep-equal round-trip (including `sample-section.json`), multi-error reporting from `parse()`, and `defaults()`.
 - `tests/editor-model.test.mjs` — pins `add`, `move`, `remove`, `duplicate`, `setParam`, `setZone`, `setMeta` undo/redo deep-equality, full unwind/rewind, redo-stack clearing, and `onChange` call counts.
 - `tests/editor-validate.test.mjs` — pins exported game constants, passing and failing cases for each rule (`outside-zone`, `near-zone-end`, `feature-spacing`, `real-overlap`, `berm-limits`, `solid-clearance`, `skill-centerline`), and verifies `editor/sample-section.json` passes with zero issues.
+- `tests/editor-placement.test.mjs` — `placementCheck` (outside the zone, the margin, the tread, a good spot; what was laid is put back), `placementBand`, `nearestOk`, `bandHint`, `zoneToInclude`, and `rideGate` (dropped turns it off; an emptied document rides).
 - `tests/editor-shaper.test.mjs` — pins `evalLocalBells` locality & $C^1$ zero boundary behavior, unshaped identity with `land.js`, local curve bends + `sharp-bend-unsigned` validation, local trail height bumps + `steep-grade` validation, off-trail left/right terrain hills & hollows leaving distant tread untouched, and schema round-trip + model undo/redo for `curve`, `height`, and `terrain`.
 
 ## How it works
@@ -209,6 +211,56 @@ tests. It does not work for what is IN the ground or the line (mountains, the Si
 bridges, pump tracks, flow sections, grand hills, steep drops and long steeps, the trail's own berms and bends):
 those are `groundHeight` and `trailX` themselves, and hiding them means a second world function. The other
 route is a blank course (`?course=`) to author on, which costs nothing in the main game.
+
+## Trees (2026-12-03)
+
+The owner: "Can I place trees as well?" Kind `tree` (`SECTION_KINDS`): `species` pine / oak / ash / aspen / bush (the
+forest's own prototypes; the variant, e.g. `pineA`, is picked from a hash of the spot), `side`, `offset` 1.5 to 30 m,
+`size` 0.6 to 1.6, `yaw` 0 to 360 deg. Built in `land.js` `setSection` (`SECTION_BUILDS.tree`, `S.trees`), read by
+`sectionTreesIn(x0, z0, x1, z1)`; `forest.js` `_genCell` appends them to the cell's own list AFTER the forest's
+crowding and thinning, so they go through the same instancing, LODs and impostors and cost one instance each (cap
+200 a section). A forest tree whose trunk would stand inside a placed one (`r + 1.2 * scale`) is taken out.
+
+- **Solid like trunks**: `Forest.collide` reads `solids` built from the cell list, so a placed tree throws a board and
+  a body like any trunk. Trunk radii are a headless table (`SECTION_BUILDS.tree.trunk`, measured in the browser from
+  `window.__tf.forest.protos`, times `size`): **re-measure it if `trees.js` changes**. Bushes have no trunk: soft.
+  `sectionSolid` includes trunks (animals, posts, traffic keep off).
+- **Dropped, with a reason**: over the cap; within the 15 m margin; the tread (a trunk must stand
+  `TRAIL_HALF_WIDTH + 0.55 + 1.6 r` from the centre line, a bush `+ 0.5`, at least 1.5 m); water, a cabin, a
+  landmark, a sign, a pump circuit, a skills feature, a boulder, another tree.
+- **Outside the zone nothing changes**: the forest cells outside hash identically with and without (checked in
+  headless Chromium: 3258 trees either way; 8 placed trees added in the zone, 1 forest bush removed under a trunk).
+  `tests/sections.test.mjs` (with and without, and the trees test), fixture `tests/fixtures/section-trees.json`.
+- Not done: groundcover props can sit at a placed trunk; a crown can overhang the trail (only the trunk is kept off);
+  no clearing kind and no row / cluster helper (next steps).
+
+In the editor the Tree tool takes its side and offset from where the pointer is (click off the trail); the marker is
+a green cone (a squat one for a bush); the inspector has a species picker.
+
+## Guided placement and the Test ride gate (2026-12-03)
+
+The owner, after a beam at 3743 (outside the zone) was dropped on the ride: "why can I not place this item. I seem
+to have a hard time placing any item. If there is an issue like this, I should not be able to do a test run, it is
+annoying to have to go in and then find out it is not there."
+
+- `editor/placement.js` (pure) asks the GAME, not a copy of its rules: `placementCheck(doc, item, exclude)` lays the
+  document with the candidate added (`setSection`, about 1 ms) and reads `report.dropped`, then puts back what was
+  laid. `placementBand` asks along the zone (1 m steps, at most about 400 probes) and gives green / red runs;
+  `nearestOk`, `bandHint` ("move it to 3812..3821 (or ...)"), `zoneToInclude`, `rideGate`.
+- Placing: the band is drawn green / red beside the trail for the selected tool (with its default params), the
+  cursor ring is green or red, the status bar says "here: OK, the game lays it" or why not. A refused click places
+  nothing and says why, with where it would go. A drag that ends on a bad spot snaps to the nearest green within
+  25 m, or goes back. Sculpt points are checked the same way. The first margin refusal adds a line explaining the
+  15 m margin.
+- **Test ride and Ride from here are off** while there is any error or anything the game would drop: the button's
+  tooltip and a line in the validation box say what, with **Delete the dropped items** and **Ride anyway**. A
+  dropped item's line says where it would go; an outside-zone one has **Extend the zone to include it**.
+- Stale panel after deleting (the owner: "I deleted all the items and made the trail straight here"): no stale
+  refresh was found (model change, `syncAll`, `validateWithVerdict`, `setIssues`; Delete the dropped items refreshes
+  to RIDABLE at once, headless). The likely cause was curve points left with a small `dx`: only `dx` exactly 0 is
+  ignored, and a curve at 3790 to 3960 meets the trail's own berm at 3937 and the berm jump at 3961. An emptied
+  document lays nothing and rides (`tests/editor-placement.test.mjs`).
+- Fixed on the way: `viewport.js` drew a right-side feature on the left (`_featureLateral` ignored `side`).
 
 ## What is missing (out of scope for v0)
 

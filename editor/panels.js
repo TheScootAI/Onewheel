@@ -2,10 +2,11 @@
 // toolbar (feature palette + Curve/Height/Terrain modes), and status bar.
 // No UI framework. Wrap every localStorage access in try/catch. Never alert().
 
-import { KINDS, KIND_KEYS, SHAPER_LIMITS } from './schema.js';
+import { KINDS, KIND_KEYS, SHAPER_LIMITS, defaults } from './schema.js';
 import { SECTION_COLORS } from './viewport.js';
 import { SECTION_UNBUILT, SECTION_BUILDS, describeRange } from './world.js';
 import { createShaper } from './shaper.js';
+import { placementCheck, placementBand, nearestOk, zoneToInclude, rideGate, bandHint, itemOf, MARGIN_HELP } from './placement.js';
 
 const UNBUILT_SET = new Set(SECTION_UNBUILT);
 
@@ -50,6 +51,12 @@ export class Panels {
     this.blockers = [];
     this.banner = null;
     this.realFeatures = [];
+    this.gate = null; // placement.js rideGate: may Test ride run (and if not, why)
+    this.hints = new Map(); // id -> "move it to a..b" for what the game would leave out
+    this.hoverCheck = null; // placementCheck at the cursor for the active tool
+    this._helpShown = false; // the 15 m margin's help line, the first time a placement is refused
+    this._bandKey = '';
+    this._bandTimer = 0;
 
     this._onKeyDown = this._handleKeyDown.bind(this);
     window.addEventListener('keydown', this._onKeyDown);
@@ -57,8 +64,15 @@ export class Panels {
     // Viewport click-to-place for features, curve points, trail height points, and terrain hills/hollows.
     this.viewport.onPick((ev) => {
       const m = ev.mode || 'feature';
+      // guided placing: ask the game first; a spot where it would be left out is refused, with the reason
+      const cand = this._candidate(ev);
+      const chk = cand ? placementCheck(this.model.doc, cand) : { ok: true };
+      if (!chk.ok) {
+        this._refuse(chk, cand);
+        return;
+      }
       if (m === 'feature') {
-        const id = this.model.add(this.activeKind, ev.s);
+        const id = this.model.add(this.activeKind, ev.s, cand ? this._extras(cand) : {});
         this.select({ kind: 'feature', id });
       } else if (m === 'curve') {
         const id = this.model.addCurvePoint(ev.s, ev.dx ?? 0);
@@ -77,12 +91,40 @@ export class Panels {
     });
 
     this.viewport.onDrag((kind, id, patch, committed) => {
+      const doc = this.model.doc;
+      const cur = itemOf(doc, id);
+      const moved = cur ? { ...cur, ...patch } : null;
       if (committed) {
+        // a drag lands where the game lays it: on a red spot it snaps to the nearest green one, or goes back
+        if (moved) {
+          const chk = placementCheck(doc, moved, id);
+          if (!chk.ok) {
+            const band = placementBand(doc, moved, id);
+            const q = 's' in patch ? nearestOk(band, patch.s) : null;
+            if (q !== null && Math.abs(q - patch.s) <= 25) {
+              patch = { ...patch, s: Math.round(q * 2) / 2 };
+              this._updateStatusBar(`${id} snapped to z=${patch.s} (where the game lays it)`);
+            } else {
+              this._refuse(chk, moved, bandHint(band, moved.s));
+              this.viewport.setDocument(doc, this.realFeatures);
+              return;
+            }
+          }
+        }
         if (kind === 'feature') this.model.move(id, patch.s);
         else if (kind === 'curve') this.model.updateCurvePoint(id, patch);
         else if (kind === 'height') this.model.updateHeightPoint(id, patch);
         else if (kind === 'terrain') this.model.updateTerrainPoint(id, patch);
       } else {
+        if (moved) {
+          const chk = placementCheck(doc, moved, id);
+          this.viewport.setGhost(chk.ok);
+          if (!chk.ok) {
+            this._updateStatusBar(`here: left out (${chk.reason})`);
+            if (kind !== 'feature' && this.options.onPreviewShape) this.options.onPreviewShape(kind, id, patch);
+            return;
+          }
+        }
         if (kind !== 'feature' && this.options.onPreviewShape) {
           this.options.onPreviewShape(kind, id, patch);
         }
@@ -95,8 +137,97 @@ export class Panels {
 
     this.viewport.onHover((info) => {
       this.cursorInfo = info;
+      // the ghost under the cursor: green where the active tool would be laid, red (and why) where not
+      const cand = info && this.mode !== 'select' ? this._candidate({ mode: this.mode, s: info.s, d: info.d, dx: 3 }) : null;
+      this.hoverCheck = cand ? placementCheck(this.model.doc, cand) : null;
+      this.viewport.setGhost(this.hoverCheck ? this.hoverCheck.ok : null);
       this._updateStatusBar();
     });
+  }
+
+  /** What the active tool would put at a pick or hover event { mode, s, d, dx, dy, offset, radius }: a placement.js item, or null. */
+  _candidate(ev) {
+    const m = ev.mode || 'feature';
+    if (m === 'feature') {
+      const f = defaults(this.activeKind, ev.s);
+      delete f.id;
+      if (KINDS[this.activeKind]?.params?.offset && this.activeKind === 'tree' && Number.isFinite(ev.d)) {
+        // (a tree goes where the pointer is across the trail: its side and offset)
+        f.side = ev.d >= 0 ? 'left' : 'right';
+        f.offset = clamp(Math.round(Math.abs(ev.d) * 2) / 2, KINDS.tree.params.offset.min, KINDS.tree.params.offset.max);
+      }
+      return f;
+    }
+    if (m === 'curve') return { list: 'curve', s: ev.s, dx: Number.isFinite(ev.dx) && ev.dx !== 0 ? ev.dx : 3, span: SHAPER_LIMITS.curve.span.def };
+    if (m === 'height') return { list: 'height', s: ev.s, dy: ev.dy ?? 2, span: SHAPER_LIMITS.height.span.def };
+    if (m === 'terrain') return { list: 'terrain', s: ev.s, offset: ev.offset ?? (Number.isFinite(ev.d) ? clamp(Math.round(ev.d * 2) / 2, -28, 28) : 10), dy: ev.dy ?? 4, radius: ev.radius ?? 10 };
+    return null;
+  }
+
+  /** A candidate feature's values beyond its kind's defaults (a tree's side and offset). */
+  _extras(cand) {
+    const out = {};
+    if (cand.side) out.side = cand.side;
+    if (cand.offset !== undefined) out.offset = cand.offset;
+    return out;
+  }
+
+  /** A placement the game would leave out: say why in the status line and a banner, with the 15 m margin's help the first time. */
+  _refuse(chk, cand = null, hint = '') {
+    let h = hint;
+    // (a tree too near the tread wants to go further out, not along: say that instead of a band along the trail)
+    if (!h && cand && cand.kind === 'tree' && /the tread/.test(chk.reason)) h = 'click further from the trail, or make it smaller';
+    else if (!h && cand) h = bandHint(placementBand(this.model.doc, cand), cand.s);
+    const msg = `Not placed: ${chk.reason}${h ? `; ${h}` : ''}.`;
+    const marginy = chk.rule === 'margin' || chk.rule === 'outside-zone';
+    const help = marginy && !this._helpShown ? ` ${MARGIN_HELP}` : '';
+    if (marginy) this._helpShown = true;
+    this.showBanner(msg + help, false);
+    this._updateStatusBar(msg);
+  }
+
+  /** The placement band for the active tool (green / red strip in the viewport), recomputed after a short pause when the document or the tool changes. */
+  _refreshBand() {
+    const doc = this.model.doc;
+    const key = this.mode === 'select' ? '' : `${this.mode}|${this.activeKind}|${JSON.stringify(doc)}`;
+    if (key === this._bandKey) return;
+    this._bandKey = key;
+    clearTimeout(this._bandTimer);
+    if (!key) {
+      this.viewport.setPlacementBand(null);
+      return;
+    }
+    this._bandTimer = setTimeout(() => {
+      const cand = this._candidate({ mode: this.mode, s: doc.zone.a, d: this.activeKind === 'tree' ? KINDS.tree.params.offset.def : 2, dx: 3 });
+      if (cand) this.viewport.setPlacementBand(placementBand(doc, cand));
+    }, 60);
+  }
+
+  /** Delete everything the game would leave out (the gate's list). */
+  deleteDropped() {
+    const ids = (this.gate?.dropped ?? []).map((d) => d.id);
+    const doc = this.model.doc;
+    for (const id of ids) {
+      if (doc.features.some((f) => f.id === id)) this.model.remove(id);
+      else if ((doc.curve ?? []).some((p) => p.id === id)) this.model.removeCurvePoint(id);
+      else if ((doc.height ?? []).some((p) => p.id === id)) this.model.removeHeightPoint(id);
+      else if ((doc.terrain ?? []).some((p) => p.id === id)) this.model.removeTerrainPoint(id);
+    }
+    this.select(null);
+    this.showBanner(`Deleted ${ids.length} item${ids.length === 1 ? '' : 's'} the game would have left out.`, true);
+  }
+
+  /** Grow the zone so that `id` fits inside it with the game's margin. */
+  extendZoneFor(id) {
+    const item = itemOf(this.model.doc, id);
+    if (!item) return;
+    const z = zoneToInclude(this.model.doc.zone, item);
+    if (!z) {
+      this.showBanner(`The zone cannot grow to hold ${id} (no zone may start before the trail's first 140 m or be longer than 3000 m): move it instead.`, false);
+      return;
+    }
+    this.model.setZone(z.a, z.b);
+    this.showBanner(`Zone is now ${z.a} to ${z.b}.`, true);
   }
 
   _selectedS() {
@@ -122,6 +253,7 @@ export class Panels {
     this.viewport.setMode(mode);
     this.renderToolbar();
     this._updateStatusBar();
+    this._refreshBand();
   }
 
   setRealFeatures(real) {
@@ -132,6 +264,13 @@ export class Panels {
   setIssues(issues, verdict = null) {
     this.issues = issues || [];
     this.verdict = verdict;
+    this.gate = rideGate(verdict, this.issues);
+    // for each thing the game would leave out: where in the zone it WOULD be laid ("move it to a..b")
+    this.hints = new Map();
+    for (const d of this.gate.dropped) {
+      const item = itemOf(this.model.doc, d.id);
+      if (item) this.hints.set(d.id, bandHint(placementBand(this.model.doc, item, d.id), item.s));
+    }
     this.render();
   }
 
@@ -184,9 +323,11 @@ export class Panels {
     }
     this.activeKind = kind;
     this.mode = 'feature';
+    this.viewport.featureReach = kind === 'tree' ? KINDS.tree.params.offset.max + 1 : 6; // (a tree is put where the pointer is, off the trail)
     this.viewport.setMode('feature');
     this.renderToolbar();
     this._updateStatusBar();
+    this._refreshBand();
   }
 
   render() {
@@ -199,6 +340,7 @@ export class Panels {
     this.renderList();
     this.renderInspector();
     this._updateStatusBar();
+    this._refreshBand();
   }
 
   renderToolbar() {
@@ -217,13 +359,15 @@ export class Panels {
     const hasIO = Boolean(this.options.onSave && this.options.onLoadFile);
     const hasRide = Boolean(this.options.onTestRide);
     const startVal = Number.isFinite(this.startZ) ? String(this.startZ) : '';
+    const gateOk = !this.gate || this.gate.ok;
 
     this.toolbarEl.innerHTML = `
       <strong style="white-space:nowrap">Trail Float</strong>
       <span class="sep"></span>
       ${
         hasRide
-          ? `<button id="btnTestRide" class="test-ride" title="Save draft and open /?section=draft${startVal ? '&z=' + startVal : ''}">Test ride</button>
+          ? `<button id="btnTestRide" class="test-ride" ${gateOk ? '' : 'disabled'} title="${escapeHtml(gateOk ? `Save draft and open /?section=draft${startVal ? '&z=' + startVal : ''}` : `Fix first: ${this.gate.message}`)}">Test ride</button>
+             ${gateOk ? '' : `<button id="btnRideAnyway" title="${escapeHtml(`Ride it knowing that: ${this.gate.message}`)}" style="font-size:11px;opacity:0.8">Ride anyway</button>`}
              <input id="inpStartZ" type="number" step="5" value="${startVal}" placeholder="start z" title="Optional spawn z for Test ride (blank = 80m before zone start)" style="width:68px;padding:3px 5px;font-size:12px">
              <button id="btnStartHere" title="Set Test ride start 25m before selected item (or camera center)">Set start</button>
              <span class="sep"></span>`
@@ -260,6 +404,8 @@ export class Panels {
     });
     if (hasRide) {
       document.getElementById('btnTestRide').onclick = () => this.options.onTestRide(this.startZ);
+      const anyway = document.getElementById('btnRideAnyway');
+      if (anyway) anyway.onclick = () => this.options.onTestRide(this.startZ, true);
       const startInp = document.getElementById('inpStartZ');
       startInp.onchange = () => {
         const raw = startInp.value.trim();
@@ -391,6 +537,10 @@ export class Panels {
       const stateTxt = this.verdict.ok ? 'RIDABLE' : 'NOT RIDABLE';
       verdictHtml = `<div class="verdict-pill ${cls}">Game verdict: ${stateTxt} · ${builtN} laid, ${droppedN} dropped</div>`;
     }
+    if (this.gate && !this.gate.ok) {
+      verdictHtml += `<div class="val-item error" id="gateLine"><strong>Test ride is off</strong>: ${escapeHtml(this.gate.message)}.
+        ${this.gate.dropped.length ? '<div style="margin-top:4px"><button id="btnDeleteDropped" class="danger">Delete the dropped items</button></div>' : ''}</div>`;
+    }
 
     const valHtml = this.issues.length
       ? this.issues
@@ -398,7 +548,7 @@ export class Panels {
             const sAttr = Number.isFinite(iss.s) ? String(iss.s) : '';
             const srcTag = iss.source === 'game' ? 'GAME ' : '';
             return `<div class="val-item ${iss.severity}" data-fid="${escapeHtml(iss.featureId ?? '')}" data-s="${sAttr}">
-              <strong>${srcTag}${iss.severity.toUpperCase()}</strong> [${escapeHtml(iss.rule)}] ${escapeHtml(iss.message)}
+              <strong>${srcTag}${iss.severity.toUpperCase()}</strong> [${escapeHtml(iss.rule)}] ${escapeHtml(iss.message)}${iss.featureId && this.hints.has(iss.featureId) && (iss.rule === 'dropped' || iss.rule === 'outside-zone') ? `<br><em>${escapeHtml(this.hints.get(iss.featureId))}</em>` : ''}
             </div>`;
           })
           .join('')
@@ -448,6 +598,8 @@ export class Panels {
       </div>
     `;
 
+    const delDropped = document.getElementById('btnDeleteDropped');
+    if (delDropped) delDropped.onclick = () => this.deleteDropped();
     this.listEl.querySelectorAll('[data-sel-kind]').forEach((el) => {
       const sel = { kind: el.dataset.selKind, id: el.dataset.id };
       el.onclick = () => this.select(sel);
@@ -496,6 +648,15 @@ export class Panels {
       bannerHtml = `<div class="msg-banner ${this.banner.ok ? 'ok' : ''}">${escapeHtml(this.banner.text)}${linkHtml}</div>`;
     }
 
+    const gateOk = !this.gate || this.gate.ok;
+    const selId = this.selected?.id ?? null;
+    const selItem = selId ? itemOf(doc, selId) : null;
+    const outside = selItem && (selItem.s <= doc.zone.a || selItem.s >= doc.zone.b || (this.gate?.dropped ?? []).some((d) => d.id === selId && /zone's end/.test(d.reason)));
+    const extendHtml = outside ? '<div class="row"><button id="btnExtendZone" style="width:100%">Extend the zone to include it</button></div>' : '';
+    const hintHtml = selId && this.hints.has(selId) ? `<div class="val-item warn" style="margin:6px 0">The game would leave it out: ${escapeHtml(this.hints.get(selId))}.</div>` : '';
+    const rideHereHtml = extendHtml + hintHtml + (gateOk
+      ? '<div class="row"><button id="btnRideHere" class="test-ride" style="width:100%">Ride from here (-25m)</button></div>'
+      : `<div class="row"><button id="btnRideHere" class="test-ride" style="width:100%" disabled title="${escapeHtml(`Fix first: ${this.gate.message}`)}">Ride from here (-25m)</button></div><div class="muted">Test ride is off until nothing is left out (see Validation; or Ride anyway in the toolbar).</div>`);
     let selHtml = '<div class="muted">Select a feature or sculpt handle, or click the viewport to add one.</div>';
     let title = 'Inspector';
 
@@ -513,6 +674,8 @@ export class Panels {
           rows.push(`<div class="muted" style="margin:4px 0 8px">Built as the game's own ${escapeHtml(tb.as)}: ${tb.L} m long, ${(tb.plank * 2).toFixed(2)} m wide, ${tb.top} m high, on the centre line. Leave ${tb.gap} m between the end of one and the start of the next; it needs fairly straight, level tread.</div>`);
         } else if (feat.kind === 'boulder') {
           rows.push(`<div class="muted" style="margin:4px 0 8px">Solid: hitting it over about 5 mph is a fall. With a small offset it stands in the tread (friends ride round); it must leave a ${SECTION_BUILDS.boulder.line} m line past it.</div>`);
+        } else if (feat.kind === 'tree') {
+          rows.push(`<div class="muted" style="margin:4px 0 8px">One of the forest's own trees (the species picks the family; which one is picked by the spot). Solid like the forest's trunks (a bush is soft). Its trunk must stand clear of the tread: a bigger tree further out. At most ${SECTION_BUILDS.tree.cap} a section.</div>`);
         } else if (feat.kind === 'ruts') {
           rows.push(`<div class="muted" style="margin:4px 0 8px">Two or three grooves worn into the tread (the pattern is picked by the spot). Riding in one over 15 mph, or across them over 10 mph, is a fall.</div>`);
         }
@@ -533,7 +696,11 @@ export class Panels {
           for (const [pname, pspec] of Object.entries(spec.params)) {
             const val = pname in feat ? feat[pname] : pspec.def;
             const unit = pspec.unit ? ` (${pspec.unit})` : '';
-            if (pspec.type === 'string') {
+            if (pspec.type === 'string' && pspec.options) {
+              rows.push(`<div class="row"><label for="p_${pname}">${escapeHtml(pname)}</label>
+                <select id="p_${pname}" data-param="${pname}" data-ptype="string">${pspec.options.map((o) => `<option value="${escapeHtml(o)}" ${o === val ? 'selected' : ''}>${escapeHtml(o)}</option>`).join('')}</select>
+              </div>`);
+            } else if (pspec.type === 'string') {
               rows.push(`<div class="row"><label for="p_${pname}">${escapeHtml(pname)}</label>
                 <input id="p_${pname}" data-param="${pname}" data-ptype="string" type="text" maxlength="${pspec.maxLen ?? 32}" value="${escapeHtml(val)}">
               </div>`);
@@ -552,7 +719,7 @@ export class Panels {
             <button id="btnFocusSel">Frame (F)</button>
             <button id="btnDel" class="danger">Delete</button>
           </div>
-          ${this.options.onTestRide ? '<div class="row"><button id="btnRideHere" class="test-ride" style="width:100%">Ride from here (-25m)</button></div>' : ''}
+          ${this.options.onTestRide ? rideHereHtml : ''}
         `;
       }
     } else if (this.selected?.kind === 'curve') {
@@ -572,7 +739,7 @@ export class Panels {
             <button id="btnFocusSel">Frame (F)</button>
             <button id="btnDel" class="danger">Delete</button>
           </div>
-          ${this.options.onTestRide ? '<div class="row"><button id="btnRideHere" class="test-ride" style="width:100%">Ride from here (-25m)</button></div>' : ''}
+          ${this.options.onTestRide ? rideHereHtml : ''}
         `;
       }
     } else if (this.selected?.kind === 'height') {
@@ -592,7 +759,7 @@ export class Panels {
             <button id="btnFocusSel">Frame (F)</button>
             <button id="btnDel" class="danger">Delete</button>
           </div>
-          ${this.options.onTestRide ? '<div class="row"><button id="btnRideHere" class="test-ride" style="width:100%">Ride from here (-25m)</button></div>' : ''}
+          ${this.options.onTestRide ? rideHereHtml : ''}
         `;
       }
     } else if (this.selected?.kind === 'terrain') {
@@ -613,7 +780,7 @@ export class Panels {
             <button id="btnFocusSel">Frame (F)</button>
             <button id="btnDel" class="danger">Delete</button>
           </div>
-          ${this.options.onTestRide ? '<div class="row"><button id="btnRideHere" class="test-ride" style="width:100%">Ride from here (-25m)</button></div>' : ''}
+          ${this.options.onTestRide ? rideHereHtml : ''}
         `;
       }
     }
@@ -664,6 +831,8 @@ export class Panels {
       this.model.setZone(a, b);
     };
 
+    const extBtn = document.getElementById('btnExtendZone');
+    if (extBtn) extBtn.onclick = () => this.extendZoneFor(selId);
     const focusBtn = document.getElementById('btnFocusSel');
     if (focusBtn) focusBtn.onclick = () => this.viewport.frameSelection();
     const rideHereBtn = document.getElementById('btnRideHere');
@@ -787,6 +956,7 @@ export class Panels {
       parts.push(`cursor z=${this.cursorInfo.s.toFixed(1)} d=${this.cursorInfo.d.toFixed(1)}m`);
       const hitBlocker = this.blockers.find((b) => this.cursorInfo.s >= b.a && this.cursorInfo.s <= b.b);
       if (hitBlocker) parts.push(`blocked: ${hitBlocker.what}`);
+      if (this.hoverCheck) parts.push(this.hoverCheck.ok ? 'here: OK, the game lays it' : `here: left out (${this.hoverCheck.reason})`);
     }
     if (this.selected) {
       parts.push(`selected: ${this.selected.id} (${this.selected.kind})`);

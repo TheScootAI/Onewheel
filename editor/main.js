@@ -59,7 +59,12 @@ let cachedReal = [];
 let cachedBlockers = [];
 
 const panels = new Panels(model, viewport, {
-  onTestRide(startZ = null) {
+  onTestRide(startZ = null, anyway = false) {
+    // (the owner: "If there is an issue like this, I should not be able to do a test run": only Ride anyway rides a section the game would not lay whole)
+    if (!anyway && panels.gate && !panels.gate.ok) {
+      panels.showBanner(`Test ride is off: ${panels.gate.message}.`, false);
+      return;
+    }
     if (!saveDraft(model.doc)) {
       panels.showBanner('Could not write draft to localStorage (storage blocked or full).', false);
       return;

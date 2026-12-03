@@ -53,6 +53,9 @@ export const SECTION_KINDS = {
   log: { label: 'Log ride', sides: false, params: {} },
   boulder: { label: 'Boulder', sides: true, params: { offset: { min: 0.5, max: 5, def: 3.2, step: 0.1, unit: 'm' }, size: { min: 0.35, max: 1.2, def: 0.7, step: 0.05, unit: 'm' } } },
   ruts: { label: 'Ruts', sides: false, params: { length: { min: 10, max: 60, def: 25, step: 1, unit: 'm' } } },
+  // a tree of the game's own (forest.js draws it with the forest, solid like the forest's trunks): species picks the
+  // prototype family, offset is metres from the centre line to its trunk, size its scale, yaw its turn (degrees)
+  tree: { label: 'Tree', sides: true, params: { species: { type: 'string', def: 'pine', options: ['pine', 'oak', 'ash', 'aspen', 'bush'], maxLen: 8 }, offset: { min: 1.5, max: 30, def: 4, step: 0.5, unit: 'm' }, size: { min: 0.6, max: 1.6, def: 1, step: 0.05 }, yaw: { min: 0, max: 360, def: 0, step: 5, unit: 'deg' } } },
   sign: { label: 'Sign', sides: true, params: { text: { type: 'string', def: 'SLOW', maxLen: 24 }, offset: { min: 1.2, max: 4, def: 1.8, step: 0.1, unit: 'm' } } },
 };
 export const SECTION_KIND_KEYS = Object.keys(SECTION_KINDS);
@@ -155,6 +158,7 @@ export function parseSection(text) {
         if (ps.type === 'string') {
           if (typeof v !== 'string') errors.push(`${at}.${name} must be a string`);
           else if (ps.maxLen && v.length > ps.maxLen) errors.push(`${at}.${name} exceeds max length ${ps.maxLen}`);
+          else if (ps.options && !ps.options.includes(v)) errors.push(`${at}.${name} must be one of ${ps.options.join(', ')} (got ${JSON.stringify(v)})`);
         } else if (typeof v !== 'number' || !Number.isFinite(v)) errors.push(`${at}.${name} must be a finite number`);
       }
     });

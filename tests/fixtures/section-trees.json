@@ -1,0 +1,19 @@
+{
+  "format": "trailfloat-section",
+  "version": 0,
+  "name": "Trees",
+  "author": "",
+  "zone": {
+    "a": 3790,
+    "b": 3960
+  },
+  "features": [
+    { "id": "t1", "kind": "tree", "s": 3820, "side": "left", "species": "pine", "offset": 3, "size": 1.2, "yaw": 0 },
+    { "id": "t2", "kind": "tree", "s": 3826, "side": "right", "species": "oak", "offset": 3.5, "size": 1, "yaw": 90 },
+    { "id": "t3", "kind": "tree", "s": 3834, "side": "left", "species": "aspen", "offset": 2.5, "size": 0.8, "yaw": 0 },
+    { "id": "t4", "kind": "tree", "s": 3842, "side": "right", "species": "ash", "offset": 3.5, "size": 1.4, "yaw": 180 },
+    { "id": "t5", "kind": "tree", "s": 3850, "side": "left", "species": "bush", "offset": 1.6, "size": 1, "yaw": 0 },
+    { "id": "t6", "kind": "tree", "s": 3870, "side": "left", "species": "pine", "offset": 1.0, "size": 1, "yaw": 0 },
+    { "id": "t7", "kind": "tree", "s": 3800, "side": "left", "species": "pine", "offset": 4, "size": 1, "yaw": 0 }
+  ]
+}
