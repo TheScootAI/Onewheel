@@ -134,7 +134,9 @@ test('the launch page is static and shown from the first paint; the loading scre
 
 test('the launch script: the tap makes the sound context, saves the pick, and asks for the game once', () => {
   const script = html.slice(html.lastIndexOf('<script>'));
-  assert.ok(script.includes("localStorage.setItem('tf-style', L.style)"), 'the pick is remembered under ART_KEY');
+  assert.ok(script.includes("if (!byAddress) try { localStorage.setItem('tf-style', L.style); }"), 'a pick made here is remembered under ART_KEY; a style asked for by address (?style=) is used, never saved');
+  assert.ok(script.includes('var byAddress = select(asked);') && /L\.style = id;\s*byAddress = false;/.test(script), 'any pick after that is the player’s own');
+  assert.ok(script.includes("'Could not load the game'") && script.includes('padRetry()'), 'a page that lost its carrier says so');
   assert.ok(script.includes(`'${ART_KEY}'`));
   assert.ok(script.includes("sessionStorage.setItem('tf-launched', '1')"));
   assert.ok(script.includes('window.__tfAudio = new AC()'), 'the context is made inside the gesture');

@@ -133,7 +133,7 @@ makes the sound context in the tap, and only then asks for `app.js`. Details und
    byte for byte what it is without the styles**; a `customProgramCacheKey` names the style where a material
    is patched.
 4. A visible feature is not done until it has been looked at in each `ready` style (`tools/shotset.cjs` with
-   `extra=style=<id>`), and a style is not `ready` until today's features have been looked at in it. Say
+   a view's `q: { "style": "<id>" }`), and a style is not `ready` until today's features have been looked at in it. Say
    which were checked.
 
 What `main` gained since the styles were made, to look at in each kit when it is merged: the tutorial signs'
@@ -162,8 +162,8 @@ each produce a `main` the other cannot merge into.
 | # | Merge | Hot spots | Effort |
 | --- | --- | --- | --- |
 | 1 | **Watercolour** (`wc-feel`) | Clean. Move `pickStyle` out of `timeofday.js` to `styles.js` (keep `STYLE`, `WASH`, `styled`), rewrite the style part of `tests/timeofday.test.mjs` (it pins watercolour as the default), `tools/swim.cjs` needs `style=` in its URLs. Rule to keep: nothing fixed to the screen moves the picture at a high frequency (the owner felt sick) | small: half a session, `sonnet` or `opus` |
-| 2 | **Cartoon** (`8df827e`, cherry-pick or merge the commit) | `timeofday.js`, `env.js`, `post.js`, `trees.js` (142 lines: drawn leaf clumps), `terrain.js`, `water.js`, `groundcover.js`, `tests/timeofday.test.mjs`, `README.md`; `art-styles.md` is add/add. Resolutions exist on `style-front` (drop ink and journey). `ART` and `STYLE` are both null in Original and never both set | medium: one session, `opus` |
-| 3 | **Storybook** (`sb-feel`; carries watercolour's commits re-made, so merge AFTER 1 and expect its copies of `post.js` / `env.js` to match) | `main.js` (riders are `Doll`s, four downloads skipped: use `KIT`), `index.html` skin to its own block, `OBJECTS` to `KIT === 'storybook'` in about 20 world files, check the new features list above (sign panels, boulders, rails, look behind at a doll's face). Its doc says "colliders identical": re-check against body collision | medium to large: one to two sessions, `opus`, review by `fable` |
+| 2 | **Cartoon** (`git merge 8df827e`: MERGE the commit, never cherry-pick it, or step 4's `pixar-hair`, which contains it, brings the same changes back as conflicts) | `timeofday.js`, `env.js`, `post.js`, `trees.js` (142 lines: drawn leaf clumps), `terrain.js`, `water.js`, `groundcover.js`, `tests/timeofday.test.mjs`, `README.md`; `art-styles.md` is add/add. Resolutions exist on `style-front` (drop ink and journey). `ART` and `STYLE` are both null in Original and never both set | medium: one session, `opus` |
+| 3 | **Storybook** (`sb-feel`; its last watercolour commits are re-made copies of `wc-feel`'s, not the same commits. Measured, `wc-feel` x `sb-feel`: `post.js`, `water.js`, `tools/swim.cjs` and `art-styles.md` are identical; conflicts only in `timeofday.js`, `tests/timeofday.test.mjs`, `README.md`; its `env.js`, `forest.js`, `groundcover.js`, `terrain.js`, `trees.js` are watercolour's plus the storybook's hooks) | `main.js` (riders are `Doll`s, four downloads skipped: use `KIT`), `index.html` skin to its own block, `OBJECTS` to `KIT === 'storybook'` in about 20 world files, check the new features list above (sign panels, boulders, rails, look behind at a doll's face). Its doc says "colliders identical": re-check against body collision | medium to large: one to two sessions, `opus`, review by `fable` |
 | 4 | **Pixar** (`pixar-hair`, on cartoon) | The same 20 files as storybook, each now a three-way `KIT` pick: introduce the `KITS` table here (rule 2) instead of nested ternaries. `src/toon/character.js` is one skinned mesh per rider: look behind, pile-ups, the ragdoll, goofy riders, race plates 51 / 59 on the LEFT thigh. `critters.js`, `dust.js`, `board.js` | large: two sessions, `opus`, review by `fable` |
 | 5 | **Low-poly** (two commits, least reviewed) | Fold `src/style.js` into `styles.js` + `timeofday.js` (`PAPER_STYLE`, `styleTime` becomes `styled`), `terrain.js` (106 lines: faceted ground), `trees.js`, `groundcover.js` (74), `env.js` (59: stepped fog), `skin.js` and `workshop.js` (its own hooks), `tools/shotset.cjs`, `tests/style.test.mjs` to `styles.test.mjs` | large: two sessions, `opus`, review by `fable` |
 
@@ -185,7 +185,7 @@ pass; (e) five styles times two times of day times four presets is 40 looks: `to
    `<small>soon</small>` from its tile (`tests/styles.test.mjs` fails until both agree).
 4. Its menu / HUD colours: a `<style id="style-<id>">` block; check the launch page, the four title steps,
    the HUD, Ride over and Times at 390 x 664, 844 x 390 and 874 x 292 in that style.
-5. Prove Original is untouched: `node tools/shotset.cjs` views with `extra=style=default` against shots from
+5. Prove Original is untouched: `node tools/shotset.cjs` views with `q: { "style": "default" }` against shots from
    before the merge (`tools/imgdiff.mjs`; two shots of one build differ by 4 to 6 of 255), and the shader text
    check the style's own test has (every style line behind its knob).
 6. Look at the new-features list in the style, day and sunset. `node tools/testsum.mjs styles timeofday
@@ -234,22 +234,65 @@ Checked (headless Chromium, software GL; production build through `vite preview`
   only) and float; a style that is `soon` in the registry is still loaded as Original.
 - `dist/index.html` and `dist/artifact.html` each name the app once.
 
-Not verifiable here: real load time on a phone (and whether `modulepreload` helps there), touch feel, the
-artifact host's handling of an injected module script (publish and open it once before telling the owner),
-iOS sound (the context is made in the tap as before; the silent `<audio>` keep-alive for iOS before 16.4 now
-starts at the first tap AFTER the game has loaded), whether headless Chromium enforces the gesture rule at
-all (a context made with no gesture also read `running` here), frame rate.
+Also checked on the dev server with watercolour made `ready` in the page only (its tile and the registry, by
+rewriting both on the way to the browser; the game still draws Original): tapping its tile marks it and sets
+`html[data-style]`, saving nothing yet; Let's Float! loads the game with `__tf.style === 'watercolor'` and
+saves `tf-style`; a reload in the tab keeps it; `?style=default&nolaunch` is Original and leaves the save
+alone; a returning player's launch page opens on Watercolour; `?style=watercolor&frames=3` in a fresh profile
+is Watercolour with nothing saved, and so is `?style=watercolor` taken through the launch page. Labels do not
+clip at 320, 360, 390, 640, 667 and 700 px wide. The artifact page inside a stand-in skeleton (`<html><body>`
+round `dist/artifact.html`) shows the launch page, asks for `app.js` once after the tap and reaches the title
+screen. A page whose carrier is missing says "Could not load the game" with Try again.
 
-## What CLAUDE.md needs (not edited by this branch: it is 18 bytes under its cap)
+Not verifiable here: real load time on a phone (and whether `modulepreload` helps there), touch feel, **the
+artifact host itself** (does it keep a `<script type="text/plain">` and let an inline script append a module
+script: publish and open it once BEFORE a link goes to the owner), iOS sound (the context is made in the tap
+as before; the silent `<audio>` keep-alive for iOS before 16.4 now starts at the first tap AFTER the game has
+loaded), whether headless Chromium enforces the gesture rule at all (a context made with no gesture also read
+`running` here, even with `--autoplay-policy=document-user-activation-required`), frame rate.
 
-- Layout, under `src/`: `  styles.js  art styles: the registry, the pick` (until it is there,
-  `tests/docs.test.mjs` "every src module is in the Layout tree" FAILS: expected).
-- Headless list: add `styles.js`.
-- Read-first table: `| art styles, the launch page | \`art-styles-plan.md\` |`.
-- A Features entry (owner quotes verbatim, as at the top of this file), modules `src/styles.js`, `index.html`
-  `#launch`, `tools/make-artifact.mjs` `deferEntry`; test `tests/styles.test.mjs`; must not break: the launch
-  page needs none of the game to paint; one URL for `app.js`; `?style=` never saved; a style is a look only and
-  Original is the fallback (the rule above); Original's shader text unchanged; one registry.
-- Room: move the mechanics of "Load order is a feature" (the stand-in mannequin, what Ride waits for, the
-  prefetch: about 600 bytes that `docs/features/rider-loading.md` already holds) out, keeping both owner
-  quotes; `node tools/docs_diff.mjs` after.
+## What CLAUDE.md needs (not edited by this branch: it was 18 bytes under its cap)
+
+Until the Layout line is there, `tests/docs.test.mjs` "every src module is in the Layout tree" FAILS: expected.
+The four additions are 1,002 bytes:
+
+Read-first table:
+
+```
+| art styles, the launch page (`styles.js`) | `art-styles-plan.md` |
+```
+
+Layout, under `src/` (after `boardstyle.js`):
+
+```
+  styles.js  art styles: the registry, the pick
+```
+
+Headless list ("Headless-testable core"): add `` `styles.js` `` beside `boardstyle.js`.
+
+Features:
+
+```
+### Art styles and the launch page
+(the owner: "Ok, I just love all the art styles.  On the first start page that just had the Click to Float button, we can add in the different art styles to select to load up.  Can we load that screen real quick and then load the rest of the app after with the correct textures."; "I just want 1-6, not 7 and 8.") `#launch` (static, `index.html`) picks Original, Watercolour, Storybook, Low-poly, Pixar or Cartoon, then the game loads in it. `src/styles.js`, `make-artifact.mjs` `deferEntry`; `tests/styles.test.mjs`.
+Must not break: the launch page paints with none of the game fetched; ONE URL for `app.js`; a style is a look only, baked into shader text at boot, Original's text unchanged; new visuals are written for Original and every style falls back to it; `?style=` is never saved.
+Details: `docs/features/art-styles-plan.md`.
+```
+
+Room (984 bytes are needed; `node tools/docs_diff.mjs` after, owner quotes stay word for word):
+
+1. "Load order is a feature" (865 bytes) to this (422 bytes; the mechanics are already in `docs/gotchas.md`
+   "Load order" and `docs/features/rider-loading.md`): saves 443.
+
+   ```
+   - **Load order is a feature.** Tree photos, ground textures and **the characters** block the title screen (the owner: "the characters need to all
+     be loaded before it starts. It is weird without them"); a switch shows a stand-in at once (the owner: "The characters take to long to load when
+     switching. Need to have a placeholder that goes there or something else"). `docs/features/rider-loading.md`, `docs/gotchas.md`.
+   ```
+2. "The service worker keeps the files on the phone" gotcha to one line with its bold rule kept (the rest is
+   in `docs/gotchas.md` already): about 230.
+3. "Bridge planks": keep the quote, `Sound._planks()` and a pointer to `docs/features/sound.md` (which has
+   `PLANK_PITCH` and `onDeck`): about 95.
+4. "A mountain to climb": the quote moves into the "### Mountains" entry (which has none), the bullet goes:
+   about 150.
+5. Drop the six style names from the new entry (they are in the plan and on the page): about 70.

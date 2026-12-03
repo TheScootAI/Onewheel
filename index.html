@@ -341,6 +341,7 @@
       #stylePick [data-style='pixar'] { --sw: linear-gradient(90deg, #2f8fd8, #4c9c2a, #ff9a3c); }
       #stylePick [data-style='cartoon'] { --sw: linear-gradient(90deg, #ffe95e, #9ad63a, #3aa0e8); }
       @media (min-width: 640px) { #stylePick { grid-template-columns: repeat(6, minmax(0, 1fr)); width: min(100%, 720px); } }
+      @media (max-width: 350px) { #launch { padding-left: 14px; padding-right: 14px; } #stylePick { gap: 6px; } #stylePick button { font-size: 12px; padding-left: 2px; padding-right: 2px; } }
       @media (max-height: 480px) { #launch { gap: 14px; padding: 12px 24px; } }
       @media (max-height: 340px) { #launch { gap: 9px; padding: 8px 24px; } #launch h1 { font-size: 44px; } #styleLabel { display: none; } #stylePick button { min-height: 44px; } }
     </style>
@@ -571,7 +572,17 @@
           if (started) return;
           started = true;
           root.classList.add('tf-go');
-          if (!src) return; // (an unbuilt copy: the tag above is live and has already asked)
+          if (!src) {
+            // No carrier. An unbuilt copy has the tag above live, and it has already asked (its failure has its own message).
+            // Otherwise a host lost the carrier: say so, never sit on the loading bar.
+            if (!document.querySelector('script[type="module"][src]:not([src^="/@vite/"])')) {
+              document.getElementById('loadText').textContent = 'Could not load the game';
+              document.getElementById('loadDetail').textContent = 'This page has lost the link to the game code. Try again, or open the game from its own address.';
+              document.getElementById('retry').hidden = false;
+              padRetry();
+            }
+            return;
+          }
           var s = document.createElement('script');
           s.type = 'module';
           s.src = src;
@@ -590,6 +601,7 @@
             b.setAttribute('aria-checked', b === hit ? 'true' : 'false');
           });
           L.style = id;
+          byAddress = false;
           if (id === 'default') delete root.dataset.style; // (a style's own colours for the menus: html[data-style])
           else root.dataset.style = id;
           return true;
@@ -604,7 +616,8 @@
         try { saved = localStorage.getItem('tf-style'); } catch (e) {}
         var asked = null;
         try { asked = new URLSearchParams(location.search).get('style'); } catch (e) {}
-        if (!select(asked) && !select(saved)) select('default');
+        var byAddress = select(asked); // (a style asked for by address is used, never saved: only a pick made here is)
+        if (!byAddress && !select(saved)) select('default');
 
         // A tap or a key is the gesture a browser wants before sound may play, and the game's own audio code is not here
         // yet: make the context now, inside the gesture, and leave it for audio.js (Sound.start adopts window.__tfAudio).
@@ -628,7 +641,7 @@
         function float(by) {
           if (started) return;
           L.by = by; // 'tap' | 'key' | 'pad' (a controller press is no gesture: sound then waits for the first tap)
-          try { localStorage.setItem('tf-style', L.style); } catch (e) {}
+          if (!byAddress) try { localStorage.setItem('tf-style', L.style); } catch (e) {}
           try { sessionStorage.setItem('tf-launched', '1'); } catch (e) {}
           clearInterval(pad);
           removeEventListener('keydown', key, true);
