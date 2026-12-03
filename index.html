@@ -374,10 +374,10 @@
       /* a phone held sideways (844 x 390, 874 x 292): two columns, the title, button and sound lines on the left and the
          2 x 3 tiles on the right, so the page keeps its heading and all six names with no scrolling */
       @media (max-height: 480px) and (min-aspect-ratio: 3/2) {
-        #launch { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); grid-template-rows: 1fr auto auto 1fr; column-gap: 20px; row-gap: 12px; align-items: center; justify-items: center; padding: 10px 20px; }
+        #launch { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); grid-template-rows: 1fr auto auto auto 1fr; column-gap: 20px; row-gap: 12px; align-items: center; justify-items: center; padding: 10px 20px; }
         #launch h1 { grid-column: 1; grid-row: 2; font-size: clamp(40px, 7vw, 60px); }
         #launch .turn { display: none; }
-        #launch .stylepick { grid-column: 2; grid-row: 1 / 5; align-self: center; }
+        #launch .stylepick { grid-column: 2; grid-row: 1 / 6; align-self: center; }
         #launch .go { grid-column: 1; grid-row: 3; }
         #launch .snd { grid-column: 1; grid-row: 4; align-self: start; }
         #stylePick { gap: 6px; width: min(100%, 440px); }
