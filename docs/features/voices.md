@@ -516,3 +516,9 @@ Original CLAUDE.md text, before the 2026-12-03 trim (`;the rest in the write-up`
 ```
 Must not break: lines change in `tools/voices.mjs` (or `SHOUTS` / `LINES` in `passersby.js`), never by hand in `voices.json`; one speaker at a time, sparse (the grit must not be buried); no `voices.json` entry = silent;
 ```
+
+## The CLAUDE.md entry in full
+
+Moved here word for word on 2026-12-03 to make room in CLAUDE.md (the owner's quotes stay there too).
+
+Lines decoded one at a time (the owner: "Can you load the lines while they are riding, play them when ready and then discard them?"): sprites kept compressed, a line cut by byte range (`voiceslice.js`), decoded ahead from `chatter.upcoming()` or when said, an 8 MB LRU; `voices.json` `level` (`tools/voice_levels.mjs`) keeps the loudness; `tests/voiceslice.test.mjs`. Must not break: `upcoming()` reads only; a line later than `VOICE_LATE` 0.2 s is skipped, never played late; a rebuilt sprite gets its `level`. Details: `docs/features/voices.md`.

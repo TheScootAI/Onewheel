@@ -189,3 +189,11 @@ measurement here shows.
 Moved from CLAUDE.md 2026-12-03, full text: Must not break: upright is as before; heights come from the solid's own source (`boulderTall`, cover `tops`, lake `top`), never a second copy; a collider without `collideAbove` counts as tall; tread rocks, sign panels, bridge rails keep their own rules.
 
 Must not break (moved from CLAUDE.md): upright is as before; heights come from the solid's own source (`boulderTall`, cover `tops`, lake `top`).
+
+## The CLAUDE.md entry in full
+
+Moved here word for word on 2026-12-03 to make room in CLAUDE.md (the owner's quotes stay there too).
+
+(the owner: "i think the collision with objects (rocks, boulders, trees, etc) is for the board only and not the rider. If either hit things you should fall.") The leaning body (four parts, `bodyPoints`) is tested at its own height after the board; into a solid over `BODY_CRASH` 2.4 m/s is a fall (`sim.bodyHit`), slower a bump. `physics.js` `_bodyHit`, `dims.js`, `collideAbove` in `groundcover.js` / `slowplan.js` / `lakeplan.js`; `tests/bodycollide.test.mjs`.
+
+Then: "I was able to ride right through all these objects.   All objects like these should be collisions": lookout fence, bench, cairn, cabin chimney and posts, tower bases (`lookoutPlan`, `cabinParts`, `lmMore` in `land.js`; the audit is in `body-collision.md`).

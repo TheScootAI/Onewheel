@@ -206,3 +206,9 @@ Moved from CLAUDE.md 2026-12-03, full text: Must not break: decided at boot, nev
 Must not break: decided at boot, never added or removed mid-ride (off = intensity 0); day and Low/Medium have no light and no patch; off on the title screen, in a wipe-out and once the adapt ladder sheds.
 
 Must not break (moved from CLAUDE.md): decided at boot, never added or removed mid-ride; day and Low/Medium have no light.
+
+## The CLAUDE.md entry in full
+
+Moved here word for word on 2026-12-03 to make room in CLAUDE.md (the owner's quotes stay there too).
+
+Then: "The race a little to hard now. ... Also the light is great. I think it needs to light the ground less and light the distance more. I was riding into the the sunset and the ground was all lit up, seemed like I would not be able to see the light there in that situation. It is good, just some tweaks.": the beam is now a narrow, nearly level cone aimed 60 m out (half-angle 18°, decay 0.5), the ground at the feet stays dark (`tests/headlight.test.mjs`).

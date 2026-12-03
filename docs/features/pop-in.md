@@ -169,3 +169,9 @@ Must not break: casters are picked by where their shadow falls (up-sun), and ent
 Moved from CLAUDE.md 2026-12-03, full text: Must not break: casters are picked by where their shadow falls (up-sun); no hard LOD swap; the light stands far enough up-sun for every caster (`sunDistance`).
 
 Must not break (moved from CLAUDE.md): casters are picked by where their shadow falls (up-sun); no hard LOD swap.
+
+## The CLAUDE.md entry in full
+
+Moved here word for word on 2026-12-03 to make room in CLAUDE.md (the owner's quotes stay there too).
+
+(the owner: "there is too much pop in, especially from shadows. Thoughts on how to fix that? Maybe a little less foilage/flowers and trees?") `tools/popmeter.cjs`, `forest.js` (caster rule, LOD0/LOD1 fade), `trees.js` (`uFadeIn`, `uShadowCap`, `uEye`), `env.js` `shadowPlan`, `util.js` `castsInto`; `tests/shadowcast.test.mjs`.

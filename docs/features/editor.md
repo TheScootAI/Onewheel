@@ -292,3 +292,9 @@ Original CLAUDE.md text, before the 2026-12-03 trim (`;the rest in the write-up`
 ```
 Must not break: the game never imports `editor/`; no section = the base world; what meets the world's own is dropped, with a reason; no step; the rest in the write-up.
 ```
+
+## The CLAUDE.md entry in full
+
+Moved here word for word on 2026-12-03 to make room in CLAUDE.md (the owner's quotes stay there too).
+
+Trees (the owner: "Can I place trees as well?"): kind tree, the forest's own, solid trunks, cap 200 (`sectionTreesIn`, `forest.js`). Placing asks the game (`editor/placement.js`); Test ride is off while anything is dropped (the owner: "I should not be able to do a test run"), Ride anyway overrides. Must not break: placed trees are added after the forest's crowding; outside the zone the forest is bit for bit the same.

@@ -18,7 +18,8 @@ player's rider on a board, the friends behind, the camera orbiting):
    Skyline (Advanced)), Detail (Low / Medium / High / Ultra), Time (Day / Sunset) with FPS (pause menu only: `body.paused`) and
    Full screen, and the help for the chosen controls only (touch help on a touch screen, keys on a
    desktop; `.adv` is Skyline's lines, `.easyonly` Redwood's). Dropped under 340 px of height.
-4. **Let's ride**: a summary (Rider, Friends, Settings: each a button back to its step; Times; Controls), the
+4. **Let's ride**: a summary (Rider, Friends, Settings: each a button back to its step; Times; Controls;
+   Tutorial: **Learn to ride**, `#learnBtn`, which reloads into `?tutorial=1`: `docs/features/tutorial.md`), the
    tagline or the pause message, the iPhone add-to-home-screen hint, and the big **Let's ride!**
    button (`#start`).
 

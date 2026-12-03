@@ -182,3 +182,9 @@ Must not break: a look only (the input reaches the board the same step; friends'
 The slam never builds `tailLoad` and never shows the face's HUD line (`faceScrape`); without a quick stop `tailScrape` is the face's alone; the step-off move is per character (`OFF_STYLE`), mirrored for goofy riders.
 
 Must not break: a look only (the input reaches the board the same step); the quick stop never falls or nosedives, mirrored by `travelSign`, never in the air; X (or the touch Stop button) while riding only.
+
+## The CLAUDE.md entry in full
+
+Moved here word for word on 2026-12-03 to make room in CLAUDE.md (the owner's quotes stay there too).
+
+Then: "The foot off at a stop is great, but the rider steps off backwards and face forward, not foot forward.  Although if you want to leave that animation for Trooper and the Robot, it might be their signature moves?   Also, the stop button is good, but if I press that, it should be a hard slam of the back down to the ground and it will scrape like the downhill adjustments you are doing and it will stop faster because it has the motor and the drag stopping you.  Then the foot comes off right before it stops and you are so cool." The quick stop slams the tail (`QS_SCRAPE`, never builds `tailLoad`; the HUD line reads `faceScrape`), the foot comes off just before the stop; foot forward except Trooper and Bolt (`OFF_STYLE` in `rider.js`). Then "i meant left!   It is at the right distance though.  Just wrong side of the board.  And they should start in this position when the game starts.": the foot is on the heel side (left from behind), goofy mirrored; a new ride starts stepped off.
