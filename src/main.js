@@ -483,6 +483,7 @@ async function boot() {
     friendNames = names;
     for (const b of friendButtons) b.classList.toggle('sel', names.includes(b.dataset.f));
     document.getElementById('soloBtn').classList.toggle('sel', !names.length);
+    document.body.classList.toggle('solo', !names.length); // (no touch Taunt button riding Solo: nobody to taunt)
     chase.lift = names.length ? FRIENDS_LIFT : 0;
     refreshMenu();
     const done = friends.set(names, sim);
@@ -926,7 +927,7 @@ async function boot() {
     document.body.classList.remove('paused');
     menuPaused = false;
     syncStart();
-    document.body.classList.add('riding'); // shows the touch jump button
+    document.body.classList.add('riding'); // shows the touch buttons (Jump, Look, Stop, Taunt, pause)
     document.getElementById('build').textContent = BUILD_TEXT;
     adaptive.hold(3); // the first seconds stutter while things arrive and shaders warm up
     hud.showMenu(false);

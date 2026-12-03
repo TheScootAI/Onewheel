@@ -4,9 +4,9 @@
 //   jump  true while the jump button is held (Space, gamepad A / Cross or the right trigger R2, the on-screen
 //         button): holding it preloads, letting go jumps (physics.js "Jumping")
 //   lookBack  true while the look-behind button is held (B, gamepad RB / R1): main.js cuts the chase
-//         camera to the front, looking back (camera.js lookBackPose); no touch button. RB is not a jump any more.
+//         camera to the front, looking back (camera.js lookBackPose); on touch the held Look button. RB is not a jump any more.
 //   (X, gamepad X / Square: the step-off button, a one-shot action 'stepoff' / 'pad:x': a quick stop moving, off the
-//         board at a stop, back on when off; rider/stepoff.js, docs/features/step-off.md; no touch button)
+//         board at a stop, back on when off; rider/stepoff.js, docs/features/step-off.md; on touch the Stop button)
 //   kick  the same throttle as thr, read by the board for the bonk boost (Redwood and Skyline alike)
 // plus camera orbit / zoom deltas and a few one-shot actions.
 //
@@ -133,33 +133,54 @@ export class Input {
     }, { passive: false });
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
-    // on-screen jump button (touch screens); it is its own element so it never steers
-    const jumpBtn = typeof document !== 'undefined' && document.getElementById('jumpBtn');
-    if (jumpBtn) {
-      const set = (on) => (e) => {
-        this.touchJump = on;
-        jumpBtn.classList.toggle('down', on);
+    // On-screen buttons (touch screens), each its own element so it never steers and a stick never takes it:
+    //   Jump (held), Look (held: look behind, as B / R1), Stop (one press: 'stepoff', as X / Square), Taunt (one
+    //   press: 'taunt', as G / L1). A held one lets go on up, cancel, leave or a lost capture, and reset() frees it.
+    const el = (id) => (typeof document !== 'undefined' && document.getElementById ? document.getElementById(id) : null);
+    const hold = (btn, set) => {
+      const on = (v) => (e) => {
+        set(v);
+        btn.classList.toggle('down', v);
         e.preventDefault();
       };
-      jumpBtn.addEventListener('pointerdown', set(true));
-      jumpBtn.addEventListener('pointerup', set(false));
-      jumpBtn.addEventListener('pointercancel', set(false));
-      jumpBtn.addEventListener('pointerleave', set(false));
-      jumpBtn.addEventListener('lostpointercapture', set(false));
-      jumpBtn.addEventListener('touchend', (e) => {
-        if (e.touches && e.touches.length === 0) set(false)(e);
+      btn.addEventListener('pointerdown', on(true));
+      for (const t of ['pointerup', 'pointercancel', 'pointerleave', 'lostpointercapture']) btn.addEventListener(t, on(false));
+      btn.addEventListener('touchend', (e) => {
+        if (e.touches && e.touches.length === 0) on(false)(e);
       });
+    };
+    const press = (btn, action) =>
+      btn.addEventListener('pointerdown', (e) => {
+        this.actions.push(action);
+        e.preventDefault();
+      });
+    this.touchLook = false;
+    this._heldBtns = [];
+    const jumpBtn = el('jumpBtn');
+    if (jumpBtn) {
+      hold(jumpBtn, (v) => (this.touchJump = v));
       this._jumpBtn = jumpBtn;
+      this._heldBtns.push(jumpBtn);
     }
+    const lookBtn = el('lookBtn');
+    if (lookBtn) {
+      hold(lookBtn, (v) => (this.touchLook = v));
+      this._heldBtns.push(lookBtn);
+    }
+    const stopBtn = el('stopBtn');
+    if (stopBtn) press(stopBtn, 'stepoff');
+    const tauntBtn = el('tauntBtn');
+    if (tauntBtn) press(tauntBtn, 'taunt');
   }
 
-  /** Let go of everything held by touch: both sticks and the jump button (pause, resume, blur, hidden page, no finger left). */
+  /** Let go of everything held by touch: both sticks and the Jump and Look buttons (pause, resume, blur, hidden page, no finger left). */
   reset() {
     this.touchJump = false;
     this.jump = false;
     this.lookBack = false;
+    this.touchLook = false;
     this.jumpLatch = true; // (a button still held from the menu must be let go before it can jump)
-    if (this._jumpBtn) this._jumpBtn.classList.remove('down');
+    for (const b of this._heldBtns) b.classList.remove('down');
     this.touchSticks.forEach((t, i) => {
       if (t.id === null && !t.active) return;
       t.id = null;
@@ -238,7 +259,7 @@ export class Input {
     this._sticks(ty(tl), tx(tr), o);
 
     let jump = k.has('Space') || this.touchJump;
-    let look = k.has('KeyB');
+    let look = k.has('KeyB') || this.touchLook;
     const pads = navigator.getGamepads ? navigator.getGamepads() : [];
     const list = pads ? Array.from(pads) : [];
     // the pad listened to went away (unplugged, flat, asleep): say so once (main.js pauses). It held

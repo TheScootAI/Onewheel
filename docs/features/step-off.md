@@ -47,7 +47,7 @@ Both, for the player; the step-off alone (a look) for the friends. Redwood and S
 - **Back on**: any riding input (stick either way, steering, jump), the button, rolling off faster than `V_GO`
   0.6 m/s or leaving the ground. The board gets the input the same step as ever (the step-off never touches what the
   physics is given); only the foot is still on its way back, over `ON_T` 0.3 s.
-- **The button** (gamepad X / Square, key X; no touch button: on a touch screen it is automatic only):
+- **The button** (gamepad X / Square, key X; on a touch screen the **Stop** button down-left of Jump, 2026-12-03, `controls.md` "Touch buttons"):
   - moving, on the ground: a **quick stop**. The tail slams down onto the dirt and scrapes while the motor brakes
     (below); the front foot starts to come off `FOOT_LEAD` 0.3 s before the standstill (timed from the speed and the
     deceleration main.js passes, `speed / decel`, at least `DECEL_MIN` 2 m/s^2), still braking, so it is down as the
@@ -178,7 +178,7 @@ Trooper from behind (beside the nose, unchanged); the title screen (Rootbeer, Ho
 
 ## Rules that must not break (moved from CLAUDE.md)
 
-Must not break: a look only (the input reaches the board the same step; friends' rides unchanged); the quick stop never falls or nosedives, mirrored by `travelSign`, never in the air; no touch button; X while riding only.
+Must not break: a look only (the input reaches the board the same step; friends' rides unchanged); the quick stop never falls or nosedives, mirrored by `travelSign`, never in the air; X (or the touch Stop button) while riding only.
 The slam never builds `tailLoad` and never shows the face's HUD line (`faceScrape`); without a quick stop `tailScrape` is the face's alone; the step-off move is per character (`OFF_STYLE`), mirrored for goofy riders.
 
-Must not break: a look only (the input reaches the board the same step); the quick stop never falls or nosedives, mirrored by `travelSign`, never in the air; no touch button; X while riding only.
+Must not break: a look only (the input reaches the board the same step); the quick stop never falls or nosedives, mirrored by `travelSign`, never in the air; X (or the touch Stop button) while riding only.

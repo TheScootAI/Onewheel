@@ -97,7 +97,7 @@ Skills: `.claude/skills/`. Hooks (`.claude/settings.json`): `session-start.sh` i
     `Input._sticks()`): left stick up/down = speed, right stick left/right = steer,
     and **nothing else**. Sticks moving the camera was tried and rejected ("nuts").
     Pinned by `tests/input.test.mjs`. Jump is Space, gamepad A (Cross) or the right trigger R2 ("make right trigger be jump"; "R2 should be jump. R1 should be lookback. I am using a PS5 comtroller"), never RB, and an on-screen
-    button on touch screens (right edge, a little below mid-screen: the owner asked for it there). Stick steering is curved (`STEER_EXPO`) because the linear
+    button on touch screens (right edge, a little below mid-screen: the owner asked for it there; the biggest, with smaller Look (hold), Stop and Taunt beside it: "how do i look back, stop, taunt, etc?"). Stick steering is curved (`STEER_EXPO`) because the linear
     stick was "a tad too sensitive".
   - **Rail guards are coloured per character** (the owner: "have the different riders have different coloured rail guards"): `GUARD_COLORS` (`boardstyle.js`).
   - **The Workshop** (the owner: "Add a workshop from main menu where you can customize your board
@@ -399,7 +399,7 @@ Details: `docs/features/taunt.md`.
 
 ### Look behind
 (the owner: "i want to press a button to have a look behind me camera. r1 on the controller."; then "R2 should be jump. R1 should be lookback. I am using a PS5 comtroller") Hold RB / R1 (button 5) or key B: a hard cut to the front of the board looking back ("for the reverse camera just have it swtich to reverse, not spin around"; `tests/lookback.test.mjs`).
-Must not break: riding only, never in a fall; still third person; no touch button; RB is still next step in menus.
+Must not break: riding only, never in a fall; still third person; on touch a held Look button (no other touch camera); RB is still next step in menus.
 Details: `docs/features/controls.md`.
 
 ### Body collision

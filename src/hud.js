@@ -78,6 +78,9 @@ export class Hud {
   /** Race mode on or off (the taunt, docs/features/taunt.md): a short RACE at the end of the TOP / BEST line while it is on. */
   race(on) {
     this.racing = !!on;
+    // the touch Taunt button lights while the friends race (index.html #tauntBtn.on)
+    const b = typeof document !== 'undefined' && document.getElementById ? document.getElementById('tauntBtn') : null;
+    if (b) b.classList.toggle('on', this.racing);
   }
   /** A new ride from the title screen: this ride's top speed starts again (the best is kept). */
   newRide() {

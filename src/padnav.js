@@ -251,7 +251,9 @@ export function controlsHelp(fam = 'xbox', first = 'keys') {
         ['Jump button', 'hold to load, let go as you hit a rock to bonk'],
         ['❚❚ top right', 'pause and menu'],
         ['stand still', 'the rider steps off; push to go'],
-        ['look behind, taunt, quick stop', 'a controller or the keyboard'],
+        ['hold Look', 'look behind (the small buttons round Jump)'],
+        ['Stop', 'quick stop, step off the board (again or push on: back on)'],
+        ['Taunt', 'taunt your friends (again: back to friendly; riding with friends)'],
       ],
     },
   ];

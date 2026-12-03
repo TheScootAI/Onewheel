@@ -466,3 +466,96 @@ test('the taunt: LB (L1) is one press per push (no repeat while held), never a j
     globalThis.addEventListener = () => {};
   }
 });
+
+// --- the on-screen buttons beside Jump (the owner: "For the on screen controls, there is a jump button, which should
+// be the biggest.  But how do i look back, stop, taunt, etc?"): Look (held, as B / R1), Stop (one press, as X /
+// Square: 'stepoff') and Taunt (one press, as G / L1: 'taunt'). Each is its own element, never a stick.
+function fakeDoc() {
+  const els = {};
+  const el = (id) => {
+    const h = {};
+    const cls = new Set();
+    return (els[id] = {
+      id,
+      h,
+      cls,
+      addEventListener: (t, f) => ((h[t] ||= []).push(f)),
+      classList: { toggle: (c, on) => (on ? cls.add(c) : cls.delete(c)), remove: (c) => cls.delete(c), add: (c) => cls.add(c) },
+      fire(t, e = {}) {
+        let stopped = false;
+        const ev = { pointerType: 'touch', pointerId: 9, preventDefault() {}, stopPropagation() { stopped = true; }, ...e };
+        for (const f of h[t] || []) f(ev);
+        return stopped;
+      },
+    });
+  };
+  for (const id of ['jumpBtn', 'lookBtn', 'stopBtn', 'tauntBtn']) el(id);
+  const docHandlers = {};
+  return { els, docHandlers, document: { addEventListener: (t, f) => (docHandlers[t] = f), getElementById: (id) => els[id] || null } };
+}
+
+test('touch Look button: held looks behind, let go (up, cancel, lost capture, leave) looks ahead; reset() frees it', () => {
+  const d = fakeDoc();
+  globalThis.document = d.document;
+  try {
+    const { input, touch } = makeInput();
+    const look = d.els.lookBtn;
+    for (const end of ['pointerup', 'pointercancel', 'lostpointercapture', 'pointerleave']) {
+      look.fire('pointerdown');
+      input.poll();
+      assert.deepEqual([input.lookBack, input.jump], [true, false], `held: look behind, no jump (${end})`);
+      assert.ok(look.cls.has('down'));
+      look.fire(end);
+      input.poll();
+      assert.equal(input.lookBack, false, `${end}: back to the chase view`);
+      assert.ok(!look.cls.has('down'));
+    }
+    // a lost pointerup can never stick: reset() (pause, blur, no finger left) lets go of it
+    look.fire('pointerdown');
+    input.reset();
+    input.poll();
+    assert.equal(input.lookBack, false, 'reset() frees the Look button');
+    assert.ok(!look.cls.has('down'));
+    look.fire('pointerdown');
+    d.docHandlers.touchend({ touches: [] });
+    input.poll();
+    assert.equal(input.lookBack, false, 'no finger left on the screen: freed');
+    // with a steering finger down, the Look button leaves the sticks alone, and the sticks leave it
+    touch('pointerdown', 1, 700, 300);
+    look.fire('pointerdown', { pointerId: 2 });
+    touch('pointermove', 1, 790, 300);
+    input.poll();
+    assert.equal(input.lookBack, true);
+    assert.ok(input.steer > 0.9, 'the steering finger still steers');
+    assert.equal(input.touchSticks[0].active, false, 'the button finger took no stick');
+    assert.deepEqual(input.takeActions(), [], 'looking back is held, never an action');
+    look.fire('pointerup', { pointerId: 2 });
+    input.poll();
+    assert.equal(input.lookBack, false);
+  } finally {
+    delete globalThis.document;
+  }
+});
+
+test('touch Stop and Taunt buttons: one press each is one action (stepoff, taunt), never a jump or a stick', () => {
+  const d = fakeDoc();
+  globalThis.document = d.document;
+  try {
+    const { input } = makeInput();
+    d.els.stopBtn.fire('pointerdown');
+    d.els.stopBtn.fire('pointerup');
+    d.els.tauntBtn.fire('pointerdown');
+    d.els.tauntBtn.fire('pointerup');
+    input.poll();
+    assert.deepEqual(input.takeActions(), ['stepoff', 'taunt'], 'the same actions as X and G');
+    assert.deepEqual([input.jump, input.lookBack, input.thr, input.steer], [false, false, 0, 0]);
+    assert.deepEqual(input.touchSticks.map((t) => t.active), [false, false]);
+    // a held finger is still one press
+    d.els.stopBtn.fire('pointerdown');
+    input.poll();
+    input.poll();
+    assert.deepEqual(input.takeActions(), ['stepoff']);
+  } finally {
+    delete globalThis.document;
+  }
+});
