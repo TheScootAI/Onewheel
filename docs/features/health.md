@@ -118,3 +118,7 @@ Not checked: how it feels over a real ride on the phone, and the animations' tim
 100 per ride; a fall costs `damageFor(cause, speed)` (15 mph 18, 20 mph 24; a hard landing by its impact); healing ours: 1 per 15 s riding, from 15 s after a fall.
 
 From CLAUDE.md (moved 2026-12-02): damage only in `onCrash`, the player's, while riding with no ambulance (the same gate as the dispatch: 0 always sends it, as reason `'health'`). Damage never falls as speed rises; whole points.
+
+## Rules that must not break (moved from CLAUDE.md)
+
+Must not break: damage only in `onCrash`, the player's, while riding with no ambulance (0 always sends it); a 30 mph+ nosedive is 60 + 3 per mph over 30, at most 78 (`nosediveDamage`), never a knockout by itself; 5 to 7 falls at 15 to 20 mph (the test); reset on a new ride, not on Resume; `?health=off`.

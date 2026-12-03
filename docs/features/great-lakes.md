@@ -85,3 +85,7 @@ with the items"; `land.js` `greatLake(k)` / `trailGreatLakes`, `world/lakeplan.j
 - Not verified here: frame rate on a phone; how the glitter and the haze read on a real screen.
   The chase camera looks along the trail, so the open water is to one side of the picture; the
   widest views are from the beach at the apex and on the way out past the cabin.
+
+## Rules that must not break (moved from CLAUDE.md)
+
+Must not break: the shore is the trail's own line plus a gap, so the tread is never in the water; its distance field is baked once per lake (`glGrid`), never searched in `groundHeight`; the lake is ONE sheet and `water.js` skips `out.great` cells (they must never overlap); scan every lake.

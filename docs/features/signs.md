@@ -132,3 +132,7 @@ only draws the ones within 170 m.
   - Start at (`checkpoints.js`) and `respawn()` put the rider on the centre line, which no panel
     reaches. Not verifiable here: how it feels on the phone, and whether a hit near the edge looks
     right at speed (the screenshots were taken at 15 mph, software GL).
+
+## Rules that must not break (moved from CLAUDE.md)
+
+Must not break: `SIGN_RADIUS` 16.5 m follows the physics constants (the test holds it); left and right are tested by riding, not reasoned; a sign spot slides, it is never dropped; post and panel are one geometry in `land.js` for mesh, boards and bodies (friends and traffic keep clear: `signLane`).

@@ -95,3 +95,7 @@ obstacles, 2026-11-30): from s 3800 the nose dropped at 30.17 mph (0.6% grade), 
 nosedive up a steeper climb (down to 28 mph there) does not; `tests/physics.test.mjs` allows a
 dive 0.05 m/s under the nosedive speed, so one just under 30 mph on a slight climb is possible
 and is an ordinary fall.
+
+## Rules that must not break (moved from CLAUDE.md)
+
+Must not break: only a fall that empties the health meter sends it (reason `'health'`; never a nosedive alone; `?health=off`: nothing); other falls get up as before; `respawn()` refuses while `ambulance.holds`; it is stepped in `tick()` (so `__tf.ambulance.send()` + `__tf.run` play it out), is not solid, and costs nothing until sent.

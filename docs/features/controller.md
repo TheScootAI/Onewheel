@@ -229,3 +229,7 @@ steps off at once, off it steps back on. X was free (it did nothing riding since
 `tests/padnav.test.mjs` pinned that; it now pins `x: 'stepoff'` and the D-pad still nothing). In the menus X still does
 nothing. No rumble of its own. No touch button: standing still the rider steps off by itself. Everything else:
 `step-off.md`. Unverified on a real pad (none here).
+
+## Rules that must not break (moved from CLAUDE.md)
+
+Must not break: RB / R1 is look-back, never jump; riding sticks unchanged (the right stick looks round only in the Workshop); every send is short and `stop()` runs on pause, crash end, disconnect, a hidden page; no rumble while cruising; the menus still fit with the hint bar.

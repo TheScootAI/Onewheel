@@ -333,3 +333,7 @@ Room (984 bytes are needed; `node tools/docs_diff.mjs` after, owner quotes stay 
 4. "A mountain to climb": the quote moves into the "### Mountains" entry (which has none), the bullet goes:
    about 150.
 5. Drop the six style names from the new entry (they are in the plan and on the page): about 70.
+
+## Rules that must not break (moved from CLAUDE.md)
+
+Must not break: a style is a look only; Original is the fallback and its shader text stays byte for byte; new visuals are written for Original and a style kit replaces only what it lists (a `KITS` table with a default, never a bare ternary); a new feature is checked in each ready style before it ships; the launch page paints with no dependency on `app.js`.
