@@ -2,7 +2,7 @@
 
 The full write-up, moved verbatim from CLAUDE.md (its "Features" entry there keeps the rules that must not break). Paths are from the repository root.
 
-Brown park-style signs before every bend too sharp to hold at pushback speed, and four tutorial signs at the start.
+Brown park-style signs before every bend too sharp to hold at pushback speed, and six tutorial signs at the start.
 Code: `land.js` `trailBends` / `trailSigns` / `tutorialSigns` / `signCollide`, `world/signs.js`; `tests/signs.test.mjs`.
 
 **Warning signs** ("when there is a sharp corner add a trail sign so I know to slow down";
@@ -48,7 +48,16 @@ only draws the ones within 170 m.
   be much further apart", then "spread out some more": the first version was 6.5 m apart, then
   18 m), so they follow the obstacles if those change: today that rock is at s 114.9 (12 cm; the
   root mat at 25.8 is not a rock, and rocks at 36, 61 and 74 come first) and the signs stand at
-  s 9.7, 41.0, 71.3 and 101.7. Placed through `signSpot` like the warnings, 1.8 m off the centre line; not in
+  s 9.7, 41.0, 71.3 and 101.7.
+  **The shoulder buttons** (2026-12-03; the owner: "will need signs spaced out at the start to explaing the L1 and R1
+  buttons too"): two more past the rock (a negative `before` is metres of trail after it): LOOK ("BEHIND YOU",
+  "HOLD R1 / RB", "KEY B"; an eye over a back arrow) at s 134.1 (`before` -21, rider's right, 34.6 m of trail after BONK,
+  between the rocks at 115 and 159) and TAUNT ("FRIENDS RACE", "L1 / LB · G", "AGAIN TO STOP"; a speech bubble with a "!")
+  at s 205.5 (`before` -99, rider's left, 78 m on, 13.5 m past the ledge at 192 and 16.5 m before the rock at 222), all
+  before the traffic's `START` 400 and the first warning sign (645). No touch line: neither has a touch control. They
+  are painted in the atlas's two free cells (`TUT_EXTRA` in `signs.js`: the last of the second row, the sixth of the
+  third), so the picture does not grow. JUMP now reads "TAP TO HOP", "R2 / A · SPACE", "OR THE BUTTON" (it said
+  "BUTTON · SPACE"; RB / R1 is look behind since 2026-12-02). Placed through `signSpot` like the warnings, 1.8 m off the centre line; not in
   `trailSigns` / `trailBends`; posts are hittable (`signCollide`) and plants keep clear
   (`signDistance`), both behind a cheap `z < tutorialReach` test. Drawn from the second row of
   the same atlas (never mirrored) on a panel `TUT_SCALE` 1.2 times the warning signs' (1.2 x

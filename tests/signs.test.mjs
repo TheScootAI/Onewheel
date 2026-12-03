@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { A_LAT_TRAIL, BoardSim, V_PUSHBACK, rutSpeed, slowSpeed, steepSpeed, trailSpeed } from '../src/rider/physics.js';
 import {
   HAIRPIN_RADIUS, SIGN_LEAD, SIGN_OFFSET, SIGN_RADIUS, TRAIL_HALF_WIDTH,
-  TUTORIAL_SIGNS, tutorialSigns, tutorialRock, obstacleAt, trailObstacles, cabinDistance, nearestTrail, signCollide, signDistance, trailAhead, trailBends, trailBridges, trailDX, trailLength, trailPlaces, trailSigns, trailX, waterAt,
+  TUTORIAL_SIGNS, tutorialSigns, tutorialRock, obstacleAt, trailObstacles, cabinDistance, nearestTrail, signCollide, signDistance, trailAhead, trailBends, trailBridges, trailDX, trailDrops, trailLength, trailPlaces, trailSigns, trailX, waterAt,
 } from '../src/world/land.js';
 import { autopilotSteer, autopilotThrottle, DT } from './helpers.mjs';
 
@@ -184,10 +184,11 @@ test('riding into a post is a crash, and the tread beside it is clear', () => {
   }
 });
 
-test('tutorial signs by the start line: LEAN, STEER, JUMP, then BONK just before the fourth rock', () => {
+test('tutorial signs by the start line: LEAN, STEER, JUMP, then BONK just before the fourth rock, then LOOK and TAUNT', () => {
   const tut = tutorialSigns();
   assert.equal(tut.length, TUTORIAL_SIGNS.length, 'a tutorial sign found no spot');
-  assert.deepEqual(tut.map((g) => g.kind), ['tut-lean', 'tut-steer', 'tut-jump', 'tut-bonk']);
+  // (LOOK and TAUNT, the shoulder buttons, after the rock: the owner, "will need signs spaced out at the start to explaing the L1 and R1 buttons too")
+  assert.deepEqual(tut.map((g) => g.kind), ['tut-lean', 'tut-steer', 'tut-jump', 'tut-bonk', 'tut-look', 'tut-taunt']);
   const t = { s: 0, d: 0 };
   for (let i = 0; i < tut.length; i++) {
     const g = tut[i];
@@ -212,4 +213,13 @@ test('tutorial signs by the start line: LEAN, STEER, JUMP, then BONK just before
   assert.ok(lead >= 8 && lead <= 16, `the BONK sign is ${lead.toFixed(1)} m of trail before the rock`);
   // the controls come first, and well before the rock
   for (const g of tut.slice(0, 3)) assert.ok(g.s < bonk.s, `${g.kind} is after the BONK sign`);
+  // the shoulder buttons come after the rock, well before anyone else is met on the trail (passersby.js START 400)
+  // and before the first warning sign, and not within 8 m of trail of a rock or ledge on the tread
+  const ledges = trailDrops(0, 400).map((d) => d.s);
+  const rocks = trailObstacles(0, 400).filter((o) => o.type === 'rock' && (nearestTrail(o.x, o.z, t), Math.abs(t.d) < TRAIL_HALF_WIDTH)).map((o) => t.s);
+  for (const g of tut.slice(4)) {
+    assert.ok(g.s > rock.s && g.s < 400, `${g.kind} at s ${g.s.toFixed(0)} is not between the rock and the traffic`);
+    assert.ok(g.s < signs[0].s, `${g.kind} is after the first warning sign`);
+    for (const q of [...ledges, ...rocks]) assert.ok(Math.abs(q - g.s) > 8, `${g.kind} at s ${g.s.toFixed(0)} stands by a rock or ledge at ${q.toFixed(0)}`);
+  }
 });

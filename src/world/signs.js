@@ -10,7 +10,7 @@
 // instanced meshes share two materials, and a mesh with nothing to show is not drawn at all.
 //
 // The second row of the picture is the tutorial signs by the start line (land.js
-// tutorialSigns): LEAN, STEER, JUMP and BONK, each a white pictogram in the white frame over a
+// tutorialSigns): LEAN, STEER, JUMP and BONK (LOOK and TAUNT, the shoulder buttons, are in TUT_EXTRA's free cells), each a white pictogram in the white frame over a
 // bold white word and two or three short lines naming the control on a pad / touch and on keys.
 // Never mirrored. Their panel is TUT_SCALE times the warning signs' so the lettering reads.
 //
@@ -67,13 +67,18 @@ const FLOW = 'flow'; // a flow section's (land.js trailFlowSigns): the fifth cel
 const ROW3K = [...SLOW, HILL, FLOW]; // (the third row's cells, in order)
 const BRIDGE = 'bridge'; // a long bridge's (land.js trailBridgeSigns): the LAST column of the third row
 const BRIDGE_COL = 6;
+// The two tutorial signs for the shoulder buttons (look behind, taunt) take the two cells left free:
+// the last of the second row and the sixth of the third (the atlas does not grow).
+const TUT_EXTRA = { 'tut-look': [6, ROW2], 'tut-taunt': [5, ROW3] };
 const FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif';
 // what each tutorial sign says: a word, then short lines (each is shrunk to fit if it must)
 const TUT_TEXT = {
   'tut-lean': ['LEAN', 'UP = GO', 'DOWN = BRAKE', 'L STICK \u00b7 W S'],
   'tut-steer': ['STEER', 'LEFT / RIGHT', 'R STICK \u00b7 A D'],
-  'tut-jump': ['JUMP', 'TAP TO HOP', 'BUTTON \u00b7 SPACE'],
+  'tut-jump': ['JUMP', 'TAP TO HOP', 'R2 / A \u00b7 SPACE', 'OR THE BUTTON'], // (R2 or Cross / A, and the touch screen's jump button. Not RB / R1: that is look behind since 2026-12-02)
   'tut-bonk': ['BONK', 'HOLD JUMP', 'LET GO AS YOU', 'HIT A ROCK'],
+  'tut-look': ['LOOK', 'BEHIND YOU', 'HOLD R1 / RB', 'KEY B'],
+  'tut-taunt': ['TAUNT', 'FRIENDS RACE', 'L1 / LB \u00b7 G', 'AGAIN TO STOP'],
   pump: ['PUMP', 'TRACK', 'ROLLERS \u00b7 BERMS', 'LAP THE LOOP'],
   [STEEP]: ['STEEP', 'DROP AHEAD', 'ROLL IN SLOW'],
   [LONG]: ['LONG STEEP', 'BRAKE!', 'RUTS \u00b7 GO SLOW'],
@@ -359,6 +364,37 @@ function paintTutorial(g, kind) {
     g.arc(-14, -30, 8, 0, Math.PI * 2);
     g.fill();
     g.lineCap = 'butt';
+  } else if (kind === 'tut-look') {
+    // an eye, and an arrow pointing back the way you came
+    g.lineWidth = 8;
+    g.beginPath();
+    g.moveTo(-44, -12);
+    g.quadraticCurveTo(0, -50, 44, -12);
+    g.quadraticCurveTo(0, 26, -44, -12);
+    g.closePath();
+    g.stroke();
+    g.beginPath();
+    g.arc(0, -12, 12, 0, Math.PI * 2);
+    g.fill();
+    g.lineWidth = 10;
+    g.beginPath();
+    g.moveTo(34, 36);
+    g.lineTo(-24, 36);
+    g.stroke();
+    arrowHead(g, -46, 36, Math.PI, 15);
+  } else if (kind === 'tut-taunt') {
+    // a speech bubble with a shout in it
+    g.lineWidth = 8;
+    g.lineJoin = 'round';
+    roundRect(g, -46, -44, 92, 64, 16);
+    g.stroke();
+    g.beginPath();
+    g.moveTo(-20, 20);
+    g.lineTo(-30, 44);
+    g.lineTo(-2, 20);
+    g.stroke();
+    g.fillRect(-6, -34, 12, 30);
+    g.fillRect(-6, 2, 12, 10);
   } else if (kind === 'tut-steer') {
     // left and right
     g.beginPath();
@@ -568,6 +604,13 @@ function paintAtlas() {
     paintTutorial(g, kind);
     g.restore();
   });
+  for (const [kind, [col, row]] of Object.entries(TUT_EXTRA)) {
+    g.save();
+    g.translate(col * CELL_W, row);
+    g.scale(SCALE, SCALE);
+    paintTutorial(g, kind);
+    g.restore();
+  }
   ROW3K.forEach((kind, i) => {
     g.save();
     g.translate(i * CELL_W, ROW3);
@@ -614,8 +657,9 @@ function faceGeometry(kind) {
   const h = P.h / 2;
   const c = P.centre;
   const d = [[-w, c - h], [w, c - h], [w, c + h], [-w, c + h]];
-  const tx = (kind === BRIDGE ? BRIDGE_COL : top ? 4 + TOP.indexOf(kind) : slow ? ROW3K.indexOf(kind) : (tut ? TUT_KINDS : KINDS).indexOf(kind)) * CELL_W;
-  const ty = slow ? ROW3 : tut && !top ? ROW2 : 0;
+  const extra = TUT_EXTRA[kind];
+  const tx = (extra ? extra[0] : kind === BRIDGE ? BRIDGE_COL : top ? 4 + TOP.indexOf(kind) : slow ? ROW3K.indexOf(kind) : (tut ? TUT_KINDS : KINDS).indexOf(kind)) * CELL_W;
+  const ty = extra ? extra[1] : slow ? ROW3 : tut && !top ? ROW2 : 0;
   quad(d, [[tx, ty + CELL_H], [tx + CELL_W, ty + CELL_H], [tx + CELL_W, ty], [tx, ty]], false);
   quad(d, BACK, true);
   const geo = new THREE.BufferGeometry();
@@ -653,7 +697,7 @@ export class Signs {
     };
     this.posts = instanced(new THREE.BoxGeometry(POST, POST_TOP + 0.5, POST).translate(0, (POST_TOP - 0.5) / 2, 0), this.postMaterial, true);
     this.faces = {};
-    for (const kind of [...KINDS, ...TUT_KINDS, ...TOP, ...ROW3K, BRIDGE]) this.faces[kind] = instanced(faceGeometry(kind), this.faceMaterial, false);
+    for (const kind of [...KINDS, ...TUT_KINDS, ...Object.keys(TUT_EXTRA), ...TOP, ...ROW3K, BRIDGE]) this.faces[kind] = instanced(faceGeometry(kind), this.faceMaterial, false);
     this.near = []; // the signs being drawn
     this.at = null; // camera z of the last look
   }
