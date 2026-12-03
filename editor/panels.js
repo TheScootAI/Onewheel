@@ -4,8 +4,10 @@
 
 import { KINDS, KIND_KEYS, SHAPER_LIMITS } from './schema.js';
 import { SECTION_COLORS } from './viewport.js';
-import { describeRange } from './world.js';
+import { SECTION_UNBUILT, describeRange } from './world.js';
 import { createShaper } from './shaper.js';
+
+const UNBUILT_SET = new Set(SECTION_UNBUILT);
 
 const NUDGE_STEP = 0.5; // m along z per arrow key press
 const NUDGE_BIG = 5.0; // m along z with Shift + arrow key
@@ -43,6 +45,8 @@ export class Panels {
     this.selectedId = null;
     this.cursorInfo = null;
     this.issues = [];
+    this.verdict = null;
+    this.blockers = [];
     this.banner = null;
     this.realFeatures = [];
 
@@ -106,13 +110,20 @@ export class Panels {
     this.render();
   }
 
-  setIssues(issues) {
+  setIssues(issues, verdict = null) {
     this.issues = issues || [];
+    this.verdict = verdict;
     this.render();
   }
 
-  showBanner(text, ok = false) {
-    this.banner = text ? { text, ok } : null;
+  setBlockers(blockers = []) {
+    this.blockers = blockers || [];
+    this.renderList();
+    this._updateStatusBar();
+  }
+
+  showBanner(text, ok = false, linkHref = null, linkLabel = null) {
+    this.banner = text ? { text, ok, linkHref, linkLabel } : null;
     this.renderInspector();
   }
 
@@ -171,15 +182,22 @@ export class Panels {
     const kindButtons = KIND_KEYS.map((k, idx) => {
       const shortcut = idx < 9 ? `${idx + 1}:` : '';
       const active = this.mode === 'feature' && k === this.activeKind ? 'active' : '';
+      const unbuilt = UNBUILT_SET.has(k);
       const shortLabel = k === 'beam' ? 'Beam' : KINDS[k].label;
-      return `<button class="kind-pill ${active}" data-kind="${k}" title="Click trail to place ${KINDS[k].label}">${shortcut}${escapeHtml(shortLabel)}</button>`;
+      const suffix = unbuilt ? '°' : '';
+      const title = unbuilt
+        ? `${KINDS[k].label} — not built in the game yet (dropped on Test ride)`
+        : `Click trail to place ${KINDS[k].label} (built in game)`;
+      return `<button class="kind-pill ${active} ${unbuilt ? 'unbuilt' : ''}" data-kind="${k}" title="${escapeHtml(title)}">${shortcut}${escapeHtml(shortLabel)}${suffix}</button>`;
     }).join('');
 
     const hasIO = Boolean(this.options.onSave && this.options.onLoadFile);
+    const hasRide = Boolean(this.options.onTestRide);
 
     this.toolbarEl.innerHTML = `
       <strong style="white-space:nowrap">Trail Float</strong>
       <span class="sep"></span>
+      ${hasRide ? '<button id="btnTestRide" class="test-ride" title="Save draft and open /?section=draft to ride it">Test ride</button><span class="sep"></span>' : ''}
       <button id="btnUndo" ${this.model.canUndo ? '' : 'disabled'} title="Undo (Ctrl+Z)">Undo</button>
       <button id="btnRedo" ${this.model.canRedo ? '' : 'disabled'} title="Redo (Ctrl+Y)">Redo</button>
       <span class="sep"></span>
@@ -191,6 +209,7 @@ export class Panels {
       <span class="sep"></span>
       <button id="btnTopDown" class="${this.viewport.isTopDown ? 'active' : ''}" title="Toggle Top-Down (T)">Top (T)</button>
       <button id="btnFrame" title="Frame selection or zone (F)">Frame (F)</button>
+      <button id="btnBlockers" class="${this.viewport.showBlockers ? 'active' : ''}" title="Shade sectionBlockers(zone.a, zone.b) where features/sculpts cannot go">Blockers</button>
       <button id="btnReal" class="${this.viewport.showReal ? 'active' : ''}" title="Show or hide real game features">Real</button>
       ${
         hasIO
@@ -207,6 +226,9 @@ export class Panels {
     this.toolbarEl.querySelectorAll('[data-kind]').forEach((btn) => {
       btn.onclick = () => this.setActiveKind(btn.dataset.kind);
     });
+    if (hasRide) {
+      document.getElementById('btnTestRide').onclick = () => this.options.onTestRide();
+    }
     document.getElementById('btnUndo').onclick = () => this.model.undo();
     document.getElementById('btnRedo').onclick = () => this.model.redo();
     document.getElementById('btnModeCurve').onclick = () => this.setMode(this.mode === 'curve' ? 'feature' : 'curve');
@@ -217,6 +239,10 @@ export class Panels {
       this.renderToolbar();
     };
     document.getElementById('btnFrame').onclick = () => this.viewport.frameSelection();
+    document.getElementById('btnBlockers').onclick = () => {
+      this.viewport.setShowBlockers(!this.viewport.showBlockers);
+      this.renderToolbar();
+    };
     document.getElementById('btnReal').onclick = () => {
       this.viewport.setShowReal(!this.viewport.showReal);
       this.renderToolbar();
@@ -307,15 +333,33 @@ export class Panels {
 
     const errCount = this.issues.filter((i) => i.severity === 'error').length;
     const warnCount = this.issues.filter((i) => i.severity === 'warn').length;
+
+    let verdictHtml = '';
+    if (this.verdict) {
+      const builtN = this.verdict.report?.built?.length ?? 0;
+      const droppedN = this.verdict.report?.dropped?.length ?? 0;
+      const cls = !this.verdict.ok ? 'bad' : droppedN > 0 ? 'warn' : 'ok';
+      const stateTxt = this.verdict.ok ? 'RIDABLE' : 'NOT RIDABLE';
+      verdictHtml = `<div class="verdict-pill ${cls}">Game verdict: ${stateTxt} · ${builtN} laid, ${droppedN} dropped</div>`;
+    }
+
     const valHtml = this.issues.length
       ? this.issues
-          .map(
-            (iss) => `<div class="val-item ${iss.severity}" data-fid="${escapeHtml(iss.featureId ?? '')}">
-              <strong>${iss.severity.toUpperCase()}</strong> [${escapeHtml(iss.rule)}] ${escapeHtml(iss.message)}
-            </div>`,
-          )
+          .map((iss) => {
+            const sAttr = Number.isFinite(iss.s) ? String(iss.s) : '';
+            const srcTag = iss.source === 'game' ? 'GAME ' : '';
+            return `<div class="val-item ${iss.severity}" data-fid="${escapeHtml(iss.featureId ?? '')}" data-s="${sAttr}">
+              <strong>${srcTag}${iss.severity.toUpperCase()}</strong> [${escapeHtml(iss.rule)}] ${escapeHtml(iss.message)}
+            </div>`;
+          })
           .join('')
       : '<div class="muted">No validation issues.</div>';
+
+    const blockerLegendHtml = `<div class="blocker-legend">
+      <span><span class="blocker-swatch" style="background:#f43f5e"></span>tread</span>
+      <span><span class="blocker-swatch" style="background:#f97316"></span>sculpt</span>
+      <span><span class="blocker-swatch" style="background:#fbbf24"></span>curve</span>
+    </div>`;
 
     const realMajor = this.realFeatures.filter((f) => f.kind !== 'obstacle');
     const realHtml = realMajor.length
@@ -341,7 +385,13 @@ export class Panels {
       </div>
       <div class="section-box">
         <h3>Validation (${errCount} err · ${warnCount} warn)</h3>
+        ${verdictHtml}
         ${valHtml}
+      </div>
+      <div class="section-box">
+        <h3>Blockers in zone (${this.blockers.length})</h3>
+        ${blockerLegendHtml}
+        <div class="muted" style="margin-top:4px">${this.blockers.length ? this.blockers.slice(0, 8).map((b) => escapeHtml(b.what)).join('<br>') : 'Clear zone — sculpt & features open.'}</div>
       </div>
       <div>
         <h3>Real trail (${realMajor.length})</h3>
@@ -360,9 +410,12 @@ export class Panels {
     this.listEl.querySelectorAll('[data-fid]').forEach((el) => {
       el.onclick = () => {
         const fid = el.dataset.fid;
+        const sVal = el.dataset.s !== '' ? Number(el.dataset.s) : NaN;
         if (fid) {
           this.select(fid);
           this.viewport.frameSelection();
+        } else if (Number.isFinite(sVal)) {
+          this.viewport.focusS(sVal, 45);
         }
       };
     });
@@ -388,7 +441,10 @@ export class Panels {
 
     let bannerHtml = '';
     if (this.banner) {
-      bannerHtml = `<div class="msg-banner ${this.banner.ok ? 'ok' : ''}">${escapeHtml(this.banner.text)}</div>`;
+      const linkHtml = this.banner.linkHref
+        ? ` <a href="${escapeHtml(this.banner.linkHref)}" target="_blank" rel="noopener" style="color:#86efac;text-decoration:underline">${escapeHtml(this.banner.linkLabel || this.banner.linkHref)}</a>`
+        : '';
+      bannerHtml = `<div class="msg-banner ${this.banner.ok ? 'ok' : ''}">${escapeHtml(this.banner.text)}${linkHtml}</div>`;
     }
 
     let selHtml = '<div class="muted">Select a feature or sculpt handle, or click the viewport to add one.</div>';
@@ -400,6 +456,9 @@ export class Panels {
         title = 'Feature inspector';
         const spec = KINDS[feat.kind];
         const rows = [];
+        if (UNBUILT_SET.has(feat.kind)) {
+          rows.push(`<div class="unbuilt-note">Not built in game yet: <b>${escapeHtml(feat.kind)}</b> is preview-only and will be dropped on Test ride.</div>`);
+        }
         rows.push(`<div class="row"><label>ID / Kind</label><span><b>${escapeHtml(feat.id)}</b> · ${escapeHtml(spec?.label ?? feat.kind)}</span></div>`);
         rows.push(`<div class="row"><label for="inpS">Position s (m)</label><input id="inpS" type="number" step="0.5" value="${feat.s}"></div>`);
 
@@ -654,9 +713,14 @@ export class Panels {
       parts.push(overrideMsg);
     } else if (this.cursorInfo) {
       parts.push(`cursor z=${this.cursorInfo.s.toFixed(1)} d=${this.cursorInfo.d.toFixed(1)}m`);
+      const hitBlocker = this.blockers.find((b) => this.cursorInfo.s >= b.a && this.cursorInfo.s <= b.b);
+      if (hitBlocker) parts.push(`blocked: ${hitBlocker.what}`);
     }
     if (this.selected) {
       parts.push(`selected: ${this.selected.id} (${this.selected.kind})`);
+    }
+    if (this.verdict?.report) {
+      parts.push(`game: ${this.verdict.ok ? 'ridable' : 'blocked'} (${this.verdict.report.built.length} laid, ${this.verdict.report.dropped.length} dropped)`);
     }
     parts.push(`validation: ${errCount} errors, ${warnCount} warnings`);
     parts.push(describeRange(doc.zone.a, doc.zone.b));

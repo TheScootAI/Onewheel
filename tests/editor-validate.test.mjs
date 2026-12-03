@@ -5,15 +5,27 @@ import fs from 'node:fs';
 import {
   BERM_RAMP_MIN,
   BERM_RATE,
+  DROP_HEIGHT,
+  DROP_LIP,
   FLOW_BERM,
   FLOW_RADIUS,
   JUMP_IN,
+  KICKER_LENGTH,
   LANDMARK_CLEAR,
   MIN_FEATURE_SPACING,
   MTN_GRADE_MAX,
   RULES,
+  SECTION_BUILDS,
+  SECTION_GRADE_MAX,
+  SECTION_MARGIN,
+  SECTION_RADIUS_MIN,
+  SECTION_START,
+  SECTION_UNBUILT,
+  SECTION_ZONE,
+  STEP_MAX,
   ZONE_END_MARGIN,
   validate,
+  validateWithVerdict,
 } from '../editor/validate.js';
 import { emptyDocument, parse } from '../editor/schema.js';
 import { trailDrops } from '../src/world/land.js';
@@ -28,8 +40,19 @@ test('exported thresholds match game constants', () => {
   assert.equal(LANDMARK_CLEAR, 3);
   assert.equal(FLOW_RADIUS, 17.6);
   assert.equal(FLOW_BERM, 1.4);
-  assert.equal(BERM_RAMP_MIN, 9);
-  assert.ok(Math.abs(BERM_RATE - 0.97 / 9) < 1e-9);
+  assert.equal(BERM_RAMP_MIN, SECTION_BUILDS.berm.ramp);
+  assert.equal(BERM_RATE, SECTION_BUILDS.berm.rate);
+  assert.equal(DROP_HEIGHT, 0.8);
+  assert.equal(DROP_LIP, 33);
+  assert.equal(KICKER_LENGTH, 4.6);
+  assert.equal(SECTION_MARGIN, 15);
+  assert.equal(ZONE_END_MARGIN, SECTION_MARGIN);
+  assert.equal(SECTION_START, 140);
+  assert.deepEqual(SECTION_ZONE, [40, 3000]);
+  assert.equal(STEP_MAX, 0.3);
+  assert.equal(SECTION_GRADE_MAX, 0.3);
+  assert.ok(SECTION_RADIUS_MIN > 6.5 && SECTION_RADIUS_MIN < 7.5);
+  assert.ok(SECTION_UNBUILT.includes('seesaw'));
   assert.ok(Math.abs(JUMP_IN - 0.9) < 1e-9);
   assert.equal(MTN_GRADE_MAX, 0.143);
   assert.ok(RULES.length >= 6);
@@ -158,9 +181,36 @@ test('skills features must stand on the centre line', () => {
   assert.equal(validate(centered).filter((i) => i.rule === 'skill-centerline').length, 0);
 });
 
-test('editor/sample-section.json parses and passes validation with zero issues', () => {
+test('editor/sample-section.json parses, builds all 5 features in the game, and passes validation with zero issues', () => {
   const text = fs.readFileSync(new URL('../editor/sample-section.json', import.meta.url), 'utf8');
   const doc = parse(text);
-  const issues = validate(doc);
+  const { issues, verdict } = validateWithVerdict(doc);
+  assert.equal(verdict.ok, true);
+  assert.equal(verdict.report.built.length, 5);
+  assert.equal(verdict.report.dropped.length, 0);
   assert.deepEqual(issues, []);
+});
+
+test('game verdict surfaces invalid zone, dropped unbuilt kinds, and drop clamping over 0.8 m', () => {
+  // Zone starting before SECTION_START (140) is refused by the game.
+  const earlyZone = makeDoc({ a: 50, b: 250 }, []);
+  const early = validateWithVerdict(earlyZone);
+  assert.equal(early.verdict.ok, false);
+  assert.ok(early.issues.some((i) => i.source === 'game' && i.rule === 'invalid' && i.severity === 'error'));
+
+  // Unbuilt kind (seesaw) is dropped by the game with a reason carrying id and s.
+  const unbuiltDoc = makeDoc({ a: 3790, b: 3960 }, [
+    { id: 's1', kind: 'seesaw', s: 3860, length: 6 },
+  ]);
+  const unbuilt = validateWithVerdict(unbuiltDoc);
+  assert.equal(unbuilt.verdict.report.dropped.length, 1);
+  assert.ok(unbuilt.issues.some((i) => i.source === 'game' && i.rule === 'dropped' && i.featureId === 's1' && i.s === 3860));
+
+  // Drop taller than DROP_HEIGHT (0.8 m) warns that the game clamps it.
+  const tallDrop = makeDoc({ a: 3790, b: 3960 }, [
+    { id: 'd1', kind: 'drop', s: 3900, height: 1.0 },
+  ]);
+  const dropWarns = validate(tallDrop).filter((i) => i.rule === 'drop-height');
+  assert.equal(dropWarns.length, 1);
+  assert.match(dropWarns[0].message, /0\.8 m/);
 });

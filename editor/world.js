@@ -35,6 +35,9 @@ import {
   trailBends,
   trailLandmarks,
   trailGreatLakes,
+  sectionBlockers,
+  SECTION_BUILDS,
+  SECTION_UNBUILT,
 } from '../src/world/land.js';
 import { trailSkills, trailBeams } from '../src/world/skillplan.js';
 import { trailBrush } from '../src/world/brushplan.js';
@@ -58,6 +61,9 @@ export {
   trailLength,
   placeAt,
   trailPlaces,
+  sectionBlockers,
+  SECTION_BUILDS,
+  SECTION_UNBUILT,
 };
 
 /**

@@ -19,6 +19,8 @@ node tools/testsum.mjs editor
 
 ## Controls & keys
 
+- **Test ride**: click **Test ride** in the toolbar to save your draft to `localStorage['tf-editor-draft']` and launch `/?section=draft` in a new tab.
+- **Blockers shading**: click **Blockers** to toggle shading of `sectionBlockers(zone.a, zone.b)` (red = tread blocker, orange = sculpt blocker, amber = curve-only blocker). Kinds marked with `°` and a dashed border (`seesaw`, `beam`, `log`, `boulder`, `ruts`, `sign`) are not built in the game yet and are dropped on Test ride.
 - **Orbit / pan / zoom**: left-drag to orbit (when Top-Down is off), right-drag / Ctrl-drag to pan, scroll wheel to zoom (`OrbitControls`).
 - **Features mode (`1`–`9`)**: click the trail to place the selected kind at `s` (0.5 m snap); drag markers along the trail.
 - **Curve mode (`C`)**: click on/near the trail to add a local cyan curve handle; drag the cyan diamond left/right in 3D or Top-Down to pull that local `±span` stretch sideways (`Shift+drag` moves along the trail; `[` / `]` changes reach).

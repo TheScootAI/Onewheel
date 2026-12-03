@@ -1,18 +1,20 @@
-// Boot: wires model, viewport, panels, live validator, trail/terrain shaping preview, import/export, and autosave.
+// Boot: wires model, viewport, panels, live validator (with game's sectionRidable),
+// sectionBlockers shading, Test ride launch, import/export, and autosave.
 // DOM and three.js are allowed in this file. Every localStorage call is wrapped in try/catch. Never alert().
+import { SECTION_DRAFT_KEY } from '../src/world/sections.js';
 import { Model } from './model.js';
 import { emptyDocument, parse, serialize } from './schema.js';
 import { Viewport } from './viewport.js';
 import { Panels } from './panels.js';
-import { validate } from './validate.js';
-import { realFeatures } from './world.js';
+import { validateWithVerdict } from './validate.js';
+import { realFeatures, sectionBlockers } from './world.js';
 
-const DRAFT_KEY = 'tf-editor-draft';
 const VIEW_PAD = 60; // m padding around zone.a..zone.b in the 3D viewport
+const DEFAULT_ZONE = { a: 3790, b: 3960 }; // buildable stretch matching editor/sample-section.json
 
 function loadDraft() {
   try {
-    const raw = window.localStorage.getItem(DRAFT_KEY);
+    const raw = window.localStorage.getItem(SECTION_DRAFT_KEY);
     if (!raw) return null;
     return parse(raw);
   } catch {
@@ -22,9 +24,10 @@ function loadDraft() {
 
 function saveDraft(doc) {
   try {
-    window.localStorage.setItem(DRAFT_KEY, serialize(doc));
+    window.localStorage.setItem(SECTION_DRAFT_KEY, serialize(doc));
+    return true;
   } catch {
-    // Storage quota or private mode: ignore silently without breaking editing.
+    return false;
   }
 }
 
@@ -48,13 +51,27 @@ function downloadJson(doc) {
 
 const viewEl = document.getElementById('view');
 const initialDraft = loadDraft();
-const model = new Model(initialDraft ?? emptyDocument({ a: 5200, b: 5800 }, 'Sample section', ''));
+const model = new Model(initialDraft ?? emptyDocument(DEFAULT_ZONE, 'Sample section', ''));
 const viewport = new Viewport(viewEl);
 
 let lastZoneKey = '';
 let cachedReal = [];
+let cachedBlockers = [];
 
 const panels = new Panels(model, viewport, {
+  onTestRide() {
+    if (!saveDraft(model.doc)) {
+      panels.showBanner('Could not write draft to localStorage (storage blocked or full).', false);
+      return;
+    }
+    const url = '/?section=draft';
+    const win = window.open(url, '_blank');
+    if (win) {
+      panels.showBanner('Draft saved — opened test ride in a new tab.', true, url, 'Open /?section=draft');
+    } else {
+      panels.showBanner('Draft saved (popup blocked). Click to ride:', true, url, 'Open /?section=draft');
+    }
+  },
   onSave() {
     const filename = downloadJson(model.doc);
     saveDraft(model.doc);
@@ -79,7 +96,7 @@ const panels = new Panels(model, viewport, {
       const doc = parse(text);
       model.load(doc);
       panels.select(doc.features[0]?.id ?? null);
-      panels.showBanner('Loaded sample-section.json.', true);
+      panels.showBanner('Loaded sample-section.json (3790..3960).', true);
     } catch (err) {
       panels.showBanner(err.message || String(err), false);
     }
@@ -106,15 +123,19 @@ function syncAll(refitCamera = false) {
   const doc = model.doc;
   const v0 = Math.max(0, doc.zone.a - VIEW_PAD);
   const v1 = doc.zone.b + VIEW_PAD;
-  const zoneKey = `${v0}:${v1}`;
+  const zoneKey = `${doc.zone.a}:${doc.zone.b}`;
   if (zoneKey !== lastZoneKey) {
     lastZoneKey = zoneKey;
     cachedReal = realFeatures(v0, v1);
+    cachedBlockers = sectionBlockers(doc.zone.a, doc.zone.b);
     viewport.setRange(v0, v1, refitCamera);
   }
   viewport.setDocument(doc, cachedReal, refitCamera);
+  viewport.setBlockers(cachedBlockers);
   panels.setRealFeatures(cachedReal);
-  panels.setIssues(validate(doc));
+  panels.setBlockers(cachedBlockers);
+  const { issues, verdict } = validateWithVerdict(doc);
+  panels.setIssues(issues, verdict);
   saveDraft(doc);
 }
 

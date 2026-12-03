@@ -134,10 +134,12 @@ export class Viewport {
     this.shaper = createShaper({ zone: { a: 0, b: 600 } });
     this.real = [];
     this.mine = [];
+    this.blockers = [];
     this.mode = 'feature'; // 'feature' | 'curve' | 'height' | 'terrain'
     this.selected = null; // { kind: 'feature'|'curve'|'height'|'terrain', id }
     this.selectedId = null;
     this.showReal = true;
+    this.showBlockers = true;
     this.showRealLabels = true;
     this.isTopDown = false;
     this._savedPersp = null;
@@ -191,6 +193,7 @@ export class Viewport {
 
     // Scene groups.
     this._terrainGroup = new THREE.Group();
+    this._blockerGroup = new THREE.Group();
     this._trailGroup = new THREE.Group();
     this._zoneGroup = new THREE.Group();
     this._realGroup = new THREE.Group();
@@ -199,6 +202,7 @@ export class Viewport {
     this._cursorGroup = new THREE.Group();
     this.scene.add(
       this._terrainGroup,
+      this._blockerGroup,
       this._trailGroup,
       this._zoneGroup,
       this._realGroup,
@@ -326,6 +330,7 @@ export class Viewport {
       this._buildTrailLine();
     }
     this._buildZoneGates();
+    this._buildBlockerOverlay();
     this._buildRealMarkers();
     this._buildMineAndHandles();
     this._drawProfile();
@@ -354,6 +359,19 @@ export class Viewport {
   setShowReal(show) {
     this.showReal = !!show;
     this._realGroup.visible = this.showReal;
+    this._drawProfile();
+  }
+
+  /** Set sectionBlockers(zone.a, zone.b) intervals to shade on the trail and elevation profile. */
+  setBlockers(blockers = []) {
+    this.blockers = blockers;
+    this._buildBlockerOverlay();
+    this._drawProfile();
+  }
+
+  setShowBlockers(show) {
+    this.showBlockers = !!show;
+    this._blockerGroup.visible = this.showBlockers;
     this._drawProfile();
   }
 
@@ -649,6 +667,64 @@ export class Viewport {
     };
     drawGate(this.zone.a, 0x4ade80, 'ZONE START');
     drawGate(this.zone.b, 0xf87171, 'ZONE END');
+  }
+
+  _buildBlockerOverlay() {
+    disposeGroup(this._blockerGroup);
+    this._blockerGroup.visible = this.showBlockers;
+    if (!this.blockers.length || !this.zone) return;
+
+    const za = this.zone.a;
+    const zb = this.zone.b;
+
+    for (const b of this.blockers) {
+      const lo = Math.max(za, b.a);
+      const hi = Math.min(zb, b.b);
+      if (hi - lo < 0.5) continue;
+
+      const halfW = b.timber ? 1.25 : b.curve ? 2.2 : 1.75;
+      const yLift = b.timber ? 0.12 : b.curve ? 0.09 : 0.06;
+      const color = b.timber ? 0xf43f5e : b.curve ? 0xfbbf24 : 0xf97316;
+      const opacity = b.timber ? 0.36 : b.curve ? 0.2 : 0.24;
+
+      const step = Math.max(2, Math.min(4, (hi - lo) / 8));
+      const ss = [];
+      for (let s = lo; s < hi; s += step) ss.push(s);
+      ss.push(hi);
+
+      const verts = new Float32Array(ss.length * 2 * 3);
+      const indices = [];
+      for (let i = 0; i < ss.length; i++) {
+        const s = ss[i];
+        const pL = this.shaper.pointAt(s, halfW);
+        const pR = this.shaper.pointAt(s, -halfW);
+        const k = i * 6;
+        verts[k] = pL.x;
+        verts[k + 1] = pL.y + yLift;
+        verts[k + 2] = pL.z;
+        verts[k + 3] = pR.x;
+        verts[k + 4] = pR.y + yLift;
+        verts[k + 5] = pR.z;
+        if (i < ss.length - 1) {
+          const a = i * 2;
+          indices.push(a, a + 2, a + 1, a + 1, a + 2, a + 3);
+        }
+      }
+
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(verts, 3));
+      geo.setIndex(indices);
+      const mat = new THREE.MeshBasicMaterial({
+        color,
+        transparent: true,
+        opacity,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      });
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.renderOrder = 2;
+      this._blockerGroup.add(mesh);
+    }
   }
 
   _buildRealMarkers() {
@@ -1211,6 +1287,21 @@ export class Viewport {
         ctx.fillStyle = 'rgba(74, 222, 128, 0.08)';
         ctx.fillRect(toX(za), padT, toX(zb) - toX(za), plotH);
       }
+
+      // Shade sectionBlockers inside the zone so open buildable stretches stand out immediately.
+      if (this.showBlockers && this.blockers.length) {
+        for (const b of this.blockers) {
+          const lo = Math.max(za, b.a);
+          const hi = Math.min(zb, b.b);
+          if (hi <= lo) continue;
+          ctx.fillStyle = b.timber
+            ? 'rgba(244, 63, 94, 0.24)'
+            : b.curve
+              ? 'rgba(251, 191, 36, 0.14)'
+              : 'rgba(249, 115, 22, 0.14)';
+          ctx.fillRect(toX(lo), padT, toX(hi) - toX(lo), plotH);
+        }
+      }
     }
 
     // Highlight the local ±span reach of the selected height point in the elevation profile.
@@ -1424,6 +1515,7 @@ export class Viewport {
     this._profileCanvas.removeEventListener('pointerdown', this._onProfileDown);
     this._profileCanvas.removeEventListener('dblclick', this._onProfileDblClick);
     disposeGroup(this._terrainGroup);
+    disposeGroup(this._blockerGroup);
     disposeGroup(this._trailGroup);
     disposeGroup(this._zoneGroup);
     disposeGroup(this._realGroup);
