@@ -1,0 +1,11 @@
+{
+  "format": "trailfloat-section",
+  "version": 0,
+  "name": "Ruts",
+  "author": "tests",
+  "zone": { "a": 3790, "b": 3960 },
+  "features": [
+    { "id": "ruts-1", "kind": "ruts", "s": 3830, "length": 30 },
+    { "id": "ruts-2", "kind": "ruts", "s": 3880, "length": 20 }
+  ]
+}

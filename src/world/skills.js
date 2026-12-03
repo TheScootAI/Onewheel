@@ -11,7 +11,7 @@
 // so nothing floats or sinks where the ground slopes.
 
 import * as THREE from 'three';
-import { groundHeight } from './land.js';
+import { groundHeight, sectionSkills } from './land.js';
 import { trailSkills, trailBeams, skillLineY, skillPoint, skillLocal, skillCollide, skillPanelCollide, seesawSlope, SEESAW_T } from './skillplan.js';
 import { damp, makeRng } from '../util.js';
 
@@ -274,6 +274,7 @@ export class Skills {
     this.near.length = 0;
     trailSkills(z - RANGE - 60, z + RANGE + 60, this.near);
     trailBeams(z - RANGE - 60, z + RANGE + 60, this.near); // (a split's balance beams: skillplan.js splitBeams)
+    for (const f of sectionSkills()) this.near.push(f); // (an editor section's own: land.js "Sections")
     for (const f of this.near) {
       if (Math.abs(f.zc - z) < RANGE && !this.built.has(f.k)) {
         const entry = this._build(f);

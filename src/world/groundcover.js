@@ -6,7 +6,7 @@
 // nothing pops.
 
 import * as THREE from 'three';
-import { placeAt, PLACE_PERIOD, groundHeight, nearestTrail, treeDensity, biome, granite, trailObstacles, trailDrops, trailLongSteeps, trailSteepDrops, trailX, trailDX, trailHeading, waterAt, cabinDistance, signDistance, landmarkDistance, dirtDistance, TRAIL_HALF_WIDTH } from './land.js';
+import { sectionRocks, placeAt, PLACE_PERIOD, groundHeight, nearestTrail, treeDensity, biome, granite, trailObstacles, trailDrops, trailLongSteeps, trailSteepDrops, trailX, trailDX, trailHeading, waterAt, cabinDistance, signDistance, landmarkDistance, dirtDistance, TRAIL_HALF_WIDTH } from './land.js';
 import { skillDistance } from './skillplan.js';
 import { MAX_TILES, CARD_SCALE, GRASS_SCALE, DAISY_W, meadowKinds, cellMix, plantTile } from './meadowcards.js';
 import { inBrush } from './brushplan.js';
@@ -928,7 +928,7 @@ export class GroundCover {
       // A boulder garden's boulders and a split island's rocks (world/slowplan.js): a rock scan the
       // boulder's size, sunk a quarter of its radius, standing 1.1 to 1.5 radii; solid, with the
       // circle physics.js runs every board into (here for the tumbling body and the near misses).
-      for (const zn of [...trailBoulders(z0 - 200, z0 + CELL + 200), ...trailSplits(z0 - 200, z0 + CELL + 200)]) {
+      for (const zn of [...trailBoulders(z0 - 200, z0 + CELL + 200), ...trailSplits(z0 - 200, z0 + CELL + 200), { rocks: sectionRocks() }]) { // (and an editor section's own boulders: land.js "Sections")
         for (const b of zn.rocks) {
           if (b.x < x0 || b.x >= x0 + CELL || b.z < z0 || b.z >= z0 + CELL) continue;
           const k = Math.floor(((b.seed * 7.31) % 1) * V.rock);

@@ -42,7 +42,7 @@
 //     level trail clear of every place's zone, steep, long steep, rut section, brush run and power line.
 
 // (the base* names: a picker reads the world with no editor section laid over it, land.js "Sections")
-import { grandHillZones, flowZones, placeAt, PLACE_PERIOD, trailSteepDrops, trailLongSteeps, trailRutSections, cabinDistance, waterAt, landLie, baseTrailCurvature as trailCurvature, baseTrailX as trailX, baseTrailDX as trailDX, baseNearestTrail as nearestTrail, groundHeight } from './land.js';
+import { sectionRocks, grandHillZones, flowZones, placeAt, PLACE_PERIOD, trailSteepDrops, trailLongSteeps, trailRutSections, cabinDistance, waterAt, landLie, baseTrailCurvature as trailCurvature, baseTrailX as trailX, baseTrailDX as trailDX, baseNearestTrail as nearestTrail, groundHeight } from './land.js';
 import { trailBrush } from './brushplan.js';
 import { hash2i, makeRng, smoothstep } from '../util.js';
 
@@ -928,8 +928,9 @@ export function laneBend(s) {
  */
 export function boulderCollide(x, z, radius, out) {
   const zn = slowZone(z, 4);
-  if (!zn) return null;
-  for (const q of zn.rocks) {
+  const R = zn ? zn.rocks : sectionRocks(); // (an editor section's own boulders, land.js "Sections": never inside a garden or a split, so one list or the other)
+  for (let i = 0; i < R.length; i++) {
+    const q = R[i];
     const ex = x - q.x;
     const ez = z - q.z;
     const rr = q.r + radius;
@@ -948,9 +949,8 @@ export function boulderCollide(x, z, radius, out) {
 /** How far (x, z) is from the nearest boulder's surface (a garden's, a split island's), Infinity where there is none near. Nothing grows inside one. */
 export function rockDistance(x, z) {
   const zn = slowZone(z, 6);
-  if (!zn) return Infinity;
   let best = Infinity;
-  for (const q of zn.rocks) {
+  for (const q of zn ? zn.rocks : sectionRocks()) {
     if (Math.abs(z - q.z) > 6) continue;
     best = Math.min(best, Math.hypot(x - q.x, z - q.z) - q.r);
   }
@@ -971,9 +971,8 @@ export function boulderTop(q) {
 /** boulderCollide for a body part at world height y: only a boulder whose crown stands above y (physics.js "Body"). Deepest hit. */
 export function boulderCollideAbove(x, z, radius, y, out) {
   const zn = slowZone(z, 4);
-  if (!zn) return null;
   let hit = null;
-  for (const q of zn.rocks) {
+  for (const q of zn ? zn.rocks : sectionRocks()) {
     const ex = x - q.x;
     const ez = z - q.z;
     const rr = q.r + radius;

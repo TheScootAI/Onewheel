@@ -15,7 +15,7 @@
 // (about 8k triangles each, 6 or 7 to a hill).
 
 import * as THREE from 'three';
-import { HILL_WORN, hillWeaveAt, hillWorn, biome, openness, rutHeight, surfaceHeight, trailDX, trailGrandHills, trailLongSteeps, trailRutSections, trailX } from './land.js';
+import { HILL_WORN, hillWeaveAt, hillWorn, biome, openness, rutHeight, sectionRuts, surfaceHeight, trailDX, trailGrandHills, trailLongSteeps, trailRutSections, trailX } from './land.js';
 import { terrainVariant } from './terrain.js';
 import { burnAt } from './burnplan.js';
 import { vistaOpen } from './vistaplan.js';
@@ -142,6 +142,7 @@ export class Ruts {
     this.at = z;
     const pieces = [];
     for (const d of [...trailLongSteeps(z - BUILD, z + BUILD), ...trailRutSections(z - BUILD, z + BUILD)]) pieces.push([d]);
+    for (const d of sectionRuts()) if (Math.abs(d.s - z) < BUILD) pieces.push([d]); // (an editor section's own: land.js "Sections")
     for (const d of trailGrandHills(z - BUILD, z + BUILD)) {
       for (let t = d.rut0 - 1; t < d.rut1 + 1; t += HILL_CHUNK) pieces.push([d, t, Math.min(t + HILL_CHUNK, d.rut1 + 1)]); // (where its ruts are: land.js rut0 to rut1)
     }

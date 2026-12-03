@@ -47,6 +47,7 @@ import {
   baseGroundHeight as groundHeight, baseNearestTrail as nearestTrail, baseTrailX as trailX, baseTrailDX as trailDX, baseTrailAhead as trailAhead, baseTrailCurvature as trailCurvature, placeAt, PLACE_PERIOD, waterAt, cabinDistance, landmarkDistance,
   grandHillZones, trailHillSigns, trailSteepDrops, trailSteepSigns, trailLongSteeps, trailLongSigns, trailRutSections, trailLandmarks, trailPumps, pumpSigns, pumpCircuitAt, baseBermStrength as bermStrength, trailSigns, signDistance, baseTrailDrops as trailDrops, trailBridges, baseTrailObstacles as trailObstacles, baseTreadPlain as treadPlain, flowZones,
   SIGN_OFFSET, SIGN_POST_RADIUS as POST_RADIUS, signPanelHit, // (the signs' one geometry; read at call time only)
+  sectionSkills, // (an editor section's own timber, land.js "Sections": never read by a picker, see the end of this file)
 } from './land.js';
 import { postsBetween } from './passersby.js'; // (the rangers and the hikers who stand by the trail: read at call time only, as land.js is)
 import { faunaBetween } from './fauna.js'; // (the animals, likewise)
@@ -390,8 +391,11 @@ export function trailSkills(s0, s1, out = []) {
   }
   return out;
 }
-/** The feature that may reach world z (its lanes included), or null. */
-export function skillNear(z) {
+/** The trail's own feature that may reach world z (its lanes included), or null. (skillNear, at the end of this file, also knows an editor section's.) */
+export function skillNearOwn(z) {
+  return baseNear(z);
+}
+function baseNear(z) {
   const k = Math.floor(z / PLACE_PERIOD);
   let f = skillSlot(k);
   if (f && Math.abs(z - f.zc) < f.reach) return f;
@@ -518,11 +522,14 @@ export function beamNear(z) {
  * this spot, else h. On a deck it writes o.deck (the feature) and o.h. (land.js surfaceHeight.)
  */
 export function skillSurface(x, z, h, o) {
-  const f = skillNear(z);
+  const f = baseNear(z);
   const y = f ? deckOf(f, x, z, h, o) : h;
   if (y > h) return y;
   const b = beamNear(z); // (a split's balance beam: the same record, kind 'beam')
   return b ? deckOf(b, x, z, h, o) : h;
+}
+export function skillDeck(f, x, z, h, o) {
+  return deckOf(f, x, z, h, o);
 }
 function deckOf(f, x, z, h, o) {
   const ex = x - f.x0;
@@ -591,25 +598,36 @@ const _o = { deck: null, h: 0 };
  * distance to its sign's post. Infinity when none is near.
  */
 export function skillDistance(x, z) {
-  const f = skillNear(z);
+  let d = baseDistance(x, z);
+  for (const f of sectionSkills()) if (d > 0 && Math.abs(z - f.zc) < f.reach) d = Math.min(d, laneOf(f, x, z)); // (an editor section's: its timber and its lanes)
+  return d;
+}
+function baseDistance(x, z) {
+  const f = baseNear(z);
   const b = beamNear(z);
   const db = b ? timberOf(b, x, z) : Infinity; // (a split's beam: its timber only, the island and the other path beside it grow as they do)
   if (!f) return db;
+  let d = laneOf(f, x, z);
+  if (f.sign) d = Math.min(d, Math.hypot(x - f.sign.x, z - f.sign.z));
+  return Math.min(d, db);
+}
+/** How far (x, z) is from f's timber and the lanes kept clear before and after it. */
+function laneOf(f, x, z) {
   const ex = x - f.x0;
   const ez = z - f.z0;
   const u = ex * f.ux + ez * f.uz;
   const w = Math.abs(ex * f.uz - ez * f.ux);
   const du = Math.max(0, -LANE[0] - u, u - f.L - LANE[1]);
   const dw = Math.max(0, w - f.plank - LANE_HALF);
-  let d = Math.hypot(du, dw);
-  if (f.sign) d = Math.min(d, Math.hypot(x - f.sign.x, z - f.sign.z));
-  return Math.min(d, db);
+  return Math.hypot(du, dw);
 }
 /** How far (x, z) is from a feature's timber itself (Infinity when none is near): for whoever walks about beside the trail. A split's beams too. */
 export function skillTimber(x, z) {
-  const f = skillNear(z);
+  const f = baseNear(z);
   const b = beamNear(z);
-  return Math.min(f ? timberOf(f, x, z) : Infinity, b ? timberOf(b, x, z) : Infinity);
+  let d = Math.min(f ? timberOf(f, x, z) : Infinity, b ? timberOf(b, x, z) : Infinity);
+  for (const g of sectionSkills()) if (Math.abs(z - g.zc) < g.reach) d = Math.min(d, timberOf(g, x, z));
+  return d;
 }
 function timberOf(f, x, z) {
   const ex = x - f.x0;
@@ -620,13 +638,13 @@ function timberOf(f, x, z) {
 }
 /** A feature's sign panel as something a rider's body runs into: land.js signPanelCollide's contract. */
 export function skillPanelCollide(x, z, radius, y0, y1, out, px, pz) {
-  const f = skillNear(z);
+  const f = baseNear(z);
   const g = f && f.sign;
   return g ? signPanelHit(g, x, z, radius, y0, y1, out, px, pz) : null;
 }
 /** The sign posts as something to run into: same contract as Forest.collide. */
 export function skillCollide(x, z, radius, out) {
-  const f = skillNear(z);
+  const f = baseNear(z);
   const g = f && f.sign;
   if (!g) return null;
   const ex = x - g.x;
@@ -639,4 +657,39 @@ export function skillCollide(x, z, radius, out) {
   out.nz = ez / d;
   out.depth = rr - d;
   return out;
+}
+
+// --- An editor section's timber (land.js "Sections") ------------------------------------------
+// A section may stand a seesaw, a balance beam or a log ride of its own on its tread. They are the
+// same records as the trail's own (the same SPECS, the same deck, walls and drawing), but they are
+// NOT in trailSkills and not in skillSurface: those are read by pickers and by the base world's
+// surface, which a section never changes. land.js keeps them (sectionSkills: none while a picker
+// looks at the base world), lays their decks in its own surfaceHeight wrapper (skillDeck), and
+// whoever must know about them asks here: skillNear (the friends ride round), skillDistance and
+// skillTimber (plants, animals, traffic), world/skills.js (the picture).
+/** What the game builds of `kind`: { L, plank, hw, top, wander, oneWay }, or null. */
+export function skillSpec(kind) {
+  const sp = SPECS[kind];
+  return sp ? { L: sp.L, plank: sp.plank, hw: sp.hw, top: sp.top, wander: sp.wander, oneWay: !!sp.oneWay } : null;
+}
+/**
+ * A feature record of `kind` whose timber starts at (x0, z0) and runs along (ux, uz): everything but
+ * the ground it stands on (y0, grade) and how far the trail strays from it (dev), which are the caller's
+ * to measure on the world it is laid in. `k` is its key (unique among everything world/skills.js draws).
+ */
+export function skillRecord(kind, k, s, x0, z0, ux, uz) {
+  const sp = SPECS[kind];
+  const L = sp.L;
+  return {
+    k, kind, s, side: 1, L, hw: sp.hw, plank: sp.plank, top: sp.top, wander: sp.wander, pump: !!sp.pump, oneWay: !!sp.oneWay,
+    x0, z0, ux, uz, yaw: Math.atan2(ux, uz), xc: x0 + (ux * L) / 2, zc: z0 + (uz * L) / 2, P: table(kind),
+    u0: -EXT, u1: sp.oneWay ? L : L + EXT, reach: L / 2 + 20, y0: 0, grade: 0, dev: 0, sign: null, authored: true,
+  };
+}
+export const SKILL_EXT = EXT;
+/** The feature that may reach world z (its lanes included), or null: the trail's own, or an editor section's (the nearest of those). */
+export function skillNear(z) {
+  let best = null;
+  for (const f of sectionSkills()) if (Math.abs(z - f.zc) < f.reach && (!best || Math.abs(z - f.zc) < Math.abs(z - best.zc))) best = f;
+  return best || baseNear(z);
 }

@@ -1,0 +1,16 @@
+{
+  "format": "trailfloat-section",
+  "version": 0,
+  "name": "Timber and boulders",
+  "author": "tests",
+  "zone": { "a": 3790, "b": 3960 },
+  "features": [
+    { "id": "seesaw-1", "kind": "seesaw", "s": 3815 },
+    { "id": "seesaw-2", "kind": "seesaw", "s": 3826 },
+    { "id": "boulder-1", "kind": "boulder", "s": 3846, "side": "left", "offset": 0.7, "size": 0.6 },
+    { "id": "beam-1", "kind": "beam", "s": 3868 },
+    { "id": "boulder-2", "kind": "boulder", "s": 3880, "side": "right", "offset": 3.2, "size": 1.1 },
+    { "id": "log-1", "kind": "log", "s": 3897 }
+  ],
+  "height": [{ "id": "h1", "s": 3868, "dy": 1.5, "span": 40 }]
+}

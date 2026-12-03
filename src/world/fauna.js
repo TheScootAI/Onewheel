@@ -28,7 +28,7 @@
 // Conventions as in physics.js: heading = (sin yaw, 0, cos yaw). Distances to the trail come
 // from nearestTrail (on a mountain another leg of the trail can pass at the same z).
 
-import { nearestTrail, trailX, trailDX, groundHeight, waterAt, cabinDistance, treeDensity, relief, placeAt, PLACE_PERIOD, signDistance, landmarkDistance, landmarkOpen, dirtDistance, pumpCircuitAt, inLongSteep, inGrandHill, baseWorld, sectionCurved } from './land.js';
+import { sectionSolid, nearestTrail, trailX, trailDX, groundHeight, waterAt, cabinDistance, treeDensity, relief, placeAt, PLACE_PERIOD, signDistance, landmarkDistance, landmarkOpen, dirtDistance, pumpCircuitAt, inLongSteep, inGrandHill, baseWorld, sectionCurved } from './land.js';
 import { skillTimber } from './skillplan.js'; // (no animal is spawned at a skills feature: skillplan.js keeps its features off them)
 import { inBrush } from './brushplan.js';
 import { inSlow } from './slowplan.js';
@@ -303,7 +303,7 @@ export class Fauna {
     const herds = new Map();
     for (const s of faunaCell(k)) {
       if (s.rank >= this.density) continue;
-      if (sectionCurved(s.z, 30)) continue; // (an editor section's curve moves the trail there: the animals' places are the base world's)
+      if (sectionCurved(s.z, 30) || sectionSolid(s.x, s.z, 3)) continue; // (an editor section's curve moves the trail there: the animals' places are the base world's)
       let herd = herds.get(s.herd);
       if (!herd) herds.set(s.herd, (herd = { alarm: -1 }));
       list.push(this._make(s, herd));
