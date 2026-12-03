@@ -4,7 +4,7 @@
 
 import { KINDS, KIND_KEYS, SHAPER_LIMITS } from './schema.js';
 import { SECTION_COLORS } from './viewport.js';
-import { SECTION_UNBUILT, describeRange } from './world.js';
+import { SECTION_UNBUILT, SECTION_BUILDS, describeRange } from './world.js';
 import { createShaper } from './shaper.js';
 
 const UNBUILT_SET = new Set(SECTION_UNBUILT);
@@ -507,6 +507,14 @@ export class Panels {
         const rows = [];
         if (UNBUILT_SET.has(feat.kind)) {
           rows.push(`<div class="unbuilt-note">Not built in game yet: <b>${escapeHtml(feat.kind)}</b> is preview-only and will be dropped on Test ride.</div>`);
+        }
+        const tb = SECTION_BUILDS[feat.kind];
+        if (tb && tb.L) {
+          rows.push(`<div class="muted" style="margin:4px 0 8px">Built as the game's own ${escapeHtml(tb.as)}: ${tb.L} m long, ${(tb.plank * 2).toFixed(2)} m wide, ${tb.top} m high, on the centre line. Leave ${tb.gap} m between the end of one and the start of the next; it needs fairly straight, level tread.</div>`);
+        } else if (feat.kind === 'boulder') {
+          rows.push(`<div class="muted" style="margin:4px 0 8px">Solid: hitting it over about 5 mph is a fall. With a small offset it stands in the tread (friends ride round); it must leave a ${SECTION_BUILDS.boulder.line} m line past it.</div>`);
+        } else if (feat.kind === 'ruts') {
+          rows.push(`<div class="muted" style="margin:4px 0 8px">Two or three grooves worn into the tread (the pattern is picked by the spot). Riding in one over 15 mph, or across them over 10 mph, is a fall.</div>`);
         }
         rows.push(`<div class="row"><label>ID / Kind</label><span><b>${escapeHtml(feat.id)}</b> · ${escapeHtml(spec?.label ?? feat.kind)}</span></div>`);
         rows.push(`<div class="row"><label for="inpS">Position s (m)</label><input id="inpS" type="number" step="0.5" value="${feat.s}"></div>`);

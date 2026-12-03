@@ -889,8 +889,9 @@ export class Viewport {
         geo = new THREE.BoxGeometry(2.0, h, 1.4);
         yOff = h * 0.5;
       } else if (f.kind === 'seesaw' || f.kind === 'beam' || f.kind === 'log') {
-        geo = new THREE.BoxGeometry(0.65, 0.45, 5.5);
-        yOff = 0.35;
+        const tb = SECTION_BUILDS[f.kind]; // (the game's own size: land.js SECTION_BUILDS)
+        geo = new THREE.BoxGeometry(tb.plank * 2, tb.top, tb.L);
+        yOff = tb.top * 0.5 + 0.1;
       } else if (f.kind === 'sign') {
         geo = new THREE.CylinderGeometry(0.18, 0.18, 2.4, 8);
         yOff = 1.2;

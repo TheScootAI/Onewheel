@@ -19,6 +19,8 @@ const here = (p) => fileURLToPath(new URL(p, import.meta.url));
 const SCULPT = here('./fixtures/section-sculpt.json');
 const FEATURES = here('./fixtures/section-features.json');
 const UNSAFE = here('./fixtures/section-unsafe.json');
+const TIMBER = here('./fixtures/section-timber.json');
+const RUTS = here('./fixtures/section-ruts.json');
 const SAMPLE = here('../editor/sample-section.json');
 const read = (f) => fs.readFileSync(f, 'utf8');
 const node = (...args) => JSON.parse(execFileSync(process.execPath, args, { encoding: 'utf8', maxBuffer: 1 << 26 }));
@@ -94,7 +96,7 @@ test('with no section the world is the base world, name for name', () => {
 });
 
 test('with and without: outside the zone nothing changes, the base world never does, in either order', () => {
-  for (const [file, a, b] of [[SCULPT, 3130, 3230], [FEATURES, 3790, 3960]]) {
+  for (const [file, a, b] of [[SCULPT, 3130, 3230], [FEATURES, 3790, 3960], [TIMBER, 3790, 3960], [RUTS, 3790, 3960]]) {
     const world = here('./sections-world.mjs');
     const none = node(world, a, b);
     const first = node(world, a, b, file);
@@ -176,8 +178,8 @@ test('the riding surface never steps, on the line and across the tread', () => {
 test('features: the kinds the game builds are the trail\'s own, the rest are dropped and said', () => {
   laid(FEATURES, (report) => {
     assert.deepEqual([...report.built].sort(), ['b1', 'd1', 'k1', 'o1', 'r1']);
-    assert.deepEqual(report.dropped.map((d) => [d.id, d.kind]), [['s1', 'seesaw']]);
-    assert.match(report.dropped[0].reason, /does not build a "seesaw"/);
+    assert.deepEqual(report.dropped.map((d) => [d.id, d.kind]), [['s1', 'sign']]);
+    assert.match(report.dropped[0].reason, /does not build a "sign"/);
     const obs = L.trailObstacles(3790, 3960).filter((o) => o.authored);
     assert.deepEqual(obs.map((o) => [o.authored, o.type]), [['r1', 'rock'], ['o1', 'root']]);
     const o = {};
@@ -202,6 +204,148 @@ test('features: the kinds the game builds are the trail\'s own, the rest are dro
     // it grows no faster than the trail's own
     for (let s = berm.s0; s < berm.s1; s += 0.5) assert.ok(Math.abs(L.bermSide(s + 0.5, 1) - L.bermSide(s, 1)) <= L.BERM_RATE * 0.5 * 1.6 + 1e-9, 'at ' + s);
   });
+});
+
+test('timber: two seesaws in a row, a beam and a log are the trail\'s own records on the section\'s ground; boulders are solid', async () => {
+  const K = await import('../src/world/skillplan.js');
+  const W = await import('../src/world/slowplan.js');
+  const own = K.trailSkills(3000, 4700).map((f) => f.k);
+  laid(TIMBER, (report) => {
+    assert.deepEqual(report.dropped, []);
+    assert.deepEqual([...report.built].sort(), ['beam-1', 'boulder-1', 'boulder-2', 'log-1', 'seesaw-1', 'seesaw-2']);
+    const T = L.sectionSkills();
+    assert.deepEqual(T.map((f) => [f.k, f.kind]), [['sec:seesaw-1', 'seesaw'], ['sec:seesaw-2', 'seesaw'], ['sec:beam-1', 'skinny'], ['sec:log-1', 'log']]);
+    assert.deepEqual(K.trailSkills(3000, 4700).map((f) => f.k), own, 'the pickers\' list is the trail\'s own');
+    assert.equal(L.baseWorld(() => L.sectionSkills().length), 0, 'a picker looking at the base world sees none');
+    for (const f of T) {
+      const spec = L.SECTION_BUILDS[f.kind === 'skinny' ? 'beam' : f.kind];
+      assert.equal(f.L, spec.L, 'the game\'s own length');
+      // the deck: on its line it is the timber (o.deck), the base surface under it is not; beside it the ground
+      const o = {};
+      const p = K.skillPoint(f, f.L / 2, 0);
+      const y = L.surfaceHeight(p[0], p[1], o);
+      assert.equal(o.deck, f);
+      assert.ok(y - L.groundHeight(p[0], p[1]) > 0.2 && Math.abs(y - K.skillLineY(f, f.L / 2)) < 1e-9, f.k + ' stands');
+      assert.equal(L.baseSurfaceHeight(p[0], p[1], o), L.baseGroundHeight(p[0], p[1]));
+      assert.equal(o.deck, null, 'the base surface has no timber');
+      const q = K.skillPoint(f, f.L / 2, f.hw + 0.3);
+      L.surfaceHeight(q[0], q[1], o);
+      assert.equal(o.deck, null);
+      assert.equal(L.onDeck(p[0], p[1]), f.kind !== 'log', 'planks sound, a log does not');
+      // along it the surface never steps: from the ground, up, along and down to the ground
+      let prev = null;
+      for (let u = -3; u <= f.L + 3; u += 0.05) {
+        const c = K.skillPoint(f, u, 0);
+        const h = L.surfaceHeight(c[0], c[1]);
+        if (prev !== null) assert.ok(Math.abs(h - prev) < 0.03, `${f.k}: a step of ${(h - prev).toFixed(3)} m at ${u.toFixed(2)} m along`);
+        prev = h;
+      }
+      // whoever must keep off knows it: the friends' way round, the plants, the animals
+      assert.equal(K.skillNear(f.zc), f);
+      assert.equal(K.skillDistance(p[0], p[1]), 0);
+      assert.equal(K.skillTimber(p[0], p[1]), 0);
+      assert.ok(L.sectionSolid(p[0], p[1], 1));
+      assert.ok(Math.abs(f.grade) <= 0.12 && f.dev <= L.SECTION_TIMBER_STRAY);
+    }
+    // two in a row: 11 m apart, each its own record
+    assert.ok(T[1].sa - T[0].sb >= L.SECTION_TIMBER_GAP);
+    assert.ok(K.seesawSlope(T[0], 0.5) > 0 && K.seesawSlope(T[0], T[0].L - 0.5) < 0, 'it tips as the wheel crosses the pivot');
+    // the trail's own rocks under timber are not laid
+    for (const o of L.trailObstacles(3790, 3960)) assert.ok(T.every((f) => o.s <= f.sa - 6 || o.s >= f.sb + 3), 'a rock under ' + o.s);
+    // the boulders: slowplan's circles, in the board's and the body's collisions; the one in the tread has a lane for the friends
+    const R = L.sectionRocks();
+    assert.equal(R.length, 2);
+    const hit = {};
+    for (const b of R) {
+      assert.ok(W.boulderCollide(b.x + b.r * 0.5, b.z, 0.2, hit) && hit.rock === b);
+      assert.ok(W.boulderCollideAbove(b.x, b.z, 0.2, b.top - 0.1, hit) && !W.boulderCollideAbove(b.x, b.z, 0.2, b.top + 0.1, hit), 'a body is held under its crown only');
+      assert.ok(W.rockDistance(b.x, b.z) < 0);
+      assert.ok(Math.abs(b.top - (L.groundHeight(b.x, b.z) + W.boulderTall(b))) < 1e-9);
+    }
+    const lane = L.sectionRockNear(3846);
+    assert.ok(lane && lane.lo < 0.1 && lane.hi > 1.8, 'the boulder in the tread: ' + JSON.stringify(lane));
+    assert.equal(L.sectionRockNear(3880, 5), null, 'the one beside the trail is nobody\'s lane');
+  });
+  assert.equal(L.sectionSkills().length, 0);
+  assert.equal(L.sectionRocks().length, 0);
+  // what cannot stand is dropped with a reason a player can act on
+  const doc = JSON.parse(read(TIMBER));
+  const drops = (features) => {
+    const r = L.setSection({ ...doc, height: [], features });
+    L.setSection(null);
+    return r.dropped.map((d) => d.reason);
+  };
+  assert.match(drops([{ id: 'a', kind: 'seesaw', s: 3815 }, { id: 'b', kind: 'seesaw', s: 3819 }])[0], /another timber feature/);
+  assert.match(drops([{ id: 'a', kind: 'boulder', s: 3846, side: 'left', offset: 0.5, size: 1.2 }])[0], /leaves a line/);
+  assert.match(drops([{ id: 'a', kind: 'seesaw', s: 3815 }, { id: 'r', kind: 'rock', s: 3815 }])[0], /timber feature of this section/);
+});
+
+test('ruts: a rut section\'s grooves in the section\'s tread, and only there', () => {
+  const baseRuts = L.trailRutSections(3000, 4700).length;
+  laid(RUTS, (report) => {
+    assert.deepEqual(report.dropped, []);
+    const R = L.sectionRuts();
+    assert.equal(R.length, 2);
+    assert.equal(L.trailRutSections(3000, 4700).length, baseRuts, 'the pickers\' list is the trail\'s own');
+    for (const d of R) {
+      assert.equal(d.kind, 'ruts');
+      const mid = (d.s + d.end) / 2;
+      // a groove somewhere across the tread: lower than the ridge beside it, by a rut's depth
+      let lo = Infinity;
+      let hi = -Infinity;
+      let inRut = 0;
+      const o = {};
+      const p = [0, 0];
+      for (let w = -1.2; w <= 1.2; w += 0.02) {
+        L.trailPoint(mid, w, p);
+        const h = L.surfaceHeight(p[0], p[1], o) - L.groundHeight(p[0], p[1]);
+        lo = Math.min(lo, h);
+        hi = Math.max(hi, h);
+        inRut = Math.max(inRut, o.g);
+        assert.ok(Math.abs(L.rutHeight(p[0], p[1]) - h) < 1e-9, 'the strip (world/ruts.js) and the wheel read one function');
+      }
+      assert.ok(hi - lo > 0.06 && hi - lo < 0.2 && inRut > 0.9, `grooves ${(hi - lo).toFixed(3)} m deep`);
+      assert.equal(L.rutAhead(d.s - 20, 40), d, 'followers slow for them');
+      L.trailPoint(d.a - 3, 0.4, p);
+      assert.equal(L.surfaceHeight(p[0], p[1]), L.groundHeight(p[0], p[1]), 'none before it');
+    }
+    assert.ok(L.trailObstacles(3790, 3960).every((o) => R.every((d) => o.s <= d.a - 1 || o.s >= d.b + 1)), 'no rock of the trail\'s own in them');
+  });
+  assert.equal(L.sectionRuts().length, 0);
+});
+
+test('the ground is shaped wherever nothing is really in the way: by a great lake, away from its water', () => {
+  // (the owner could not shape the ground "more than 100 m past the visible shoreline": the lake at 3640 used to block 3374 to 3906)
+  const lay = (pt, key) => {
+    const r = L.setSection({ format: SECTION_FORMAT, version: 0, name: 't', zone: { a: 3700, b: 3960 }, features: [], [key]: [pt] });
+    L.setSection(null);
+    return r;
+  };
+  for (const s of [3800, 3850, 3900]) {
+    assert.equal(lay({ id: 'h', s, dy: 2, span: 20 }, 'height').applied.height, 1, 'a hill at ' + s);
+    assert.equal(lay({ id: 'c', s, dx: 4, span: 20 }, 'curve').applied.curve, 1, 'a curve at ' + s);
+  }
+  // ... and still not where the water is
+  const wet = lay({ id: 'h', s: 3725, dy: 2, span: 20 }, 'height');
+  assert.equal(wet.applied.height, 0);
+  assert.match(wet.dropped[0].reason, /the water of the great lake at 3640 \(\d+ m from the trail\)/);
+  // wherever a hollow changed the ground there is no water within reach: the tread never goes under
+  const r = L.setSection({ format: SECTION_FORMAT, version: 0, name: 't', zone: { a: 3700, b: 3960 }, features: [], height: [{ id: 'h', s: 3800, dy: -6, span: 40 }] });
+  try {
+    assert.equal(r.applied.height, 1);
+    const p = [0, 0];
+    for (let s = 3760; s <= 3840; s += 2) {
+      for (let d = -30; d <= 30; d += 3) {
+        L.trailPoint(s, d, p);
+        if (Math.abs(L.groundHeight(p[0], p[1]) - L.baseGroundHeight(p[0], p[1])) > 1e-9) assert.ok(L.waterAt(p[0], p[1]) > 3, `water ${L.waterAt(p[0], p[1]).toFixed(1)} m from changed ground at ${s}, ${d}`);
+      }
+    }
+  } finally {
+    L.setSection(null);
+  }
+  // the editor's list says where the water is, not a whole zone
+  const B = L.sectionBlockers(3700, 3960).filter((t) => t.clear && !t.curve);
+  assert.ok(B.length > 0 && B.every((t) => t.b <= 3800), 'blocked by water only to ' + Math.max(...B.map((t) => t.b)));
 });
 
 test('a zone the game cannot use is refused with a reason; a thing in the way is dropped with one', () => {
@@ -247,9 +391,12 @@ test('sectionRidable: an unsafe curve is refused with reasons, the fixtures pass
 
 test('ridden end to end at Redwood\'s 13 mph by the autopilot: no fall, and the same ride twice', () => {
   const tool = here('../tools/section_check.mjs');
-  for (const file of [SAMPLE, SCULPT, FEATURES]) {
-    const one = node(tool, file, '--ride', '--json');
-    const two = node(tool, file, '--ride', '--json');
+  for (const file of [SAMPLE, SCULPT, FEATURES, TIMBER, RUTS]) {
+    const slow = file === RUTS ? ['--mph=7'] : []; // (ruts are ridden slowly: over 10 mph across a groove is a fall, as in the trail's own)
+    const one = node(tool, file, '--ride', '--json', ...slow);
+    const two = node(tool, file, '--ride', '--json', ...slow);
+    if (file === TIMBER) assert.deepEqual(one.ride.decks, ['sec:seesaw-1', 'sec:seesaw-2', 'sec:beam-1', 'sec:log-1'], 'the wheel was on every timber feature, in order');
+    if (file === RUTS) assert.ok(one.ride.ruts > 0.9, 'the wheel was in the ruts');
     assert.equal(one.ok, true, file);
     assert.equal(one.ride.crashed, false, `${file}: fell (${one.ride.cause}) at ${one.ride.at}`);
     assert.equal(one.ride.finished, true, `${file}: stopped at ${one.ride.end}`);
@@ -288,7 +435,7 @@ test('the launch contract: ?section=draft reads tf-editor-draft, ?section=<url> 
     assert.equal(L.getSection().name, 'Sculpted test', 'and it is laid');
     const byUrl = await loadSection('s/f.json', { storage: store(null), fetch: fetchOf({ 's/f.json': read(FEATURES) }) });
     assert.match(byUrl.summary, /6 laid, 1 left out/);
-    assert.ok(byUrl.warnings.some((w) => /seesaw/.test(w)));
+    assert.ok(byUrl.warnings.some((w) => /sign/.test(w)));
     const bad = await loadSection('draft', { storage: store(read(UNSAFE)), fetch: fetchOf({}) });
     assert.equal(bad.ok, false);
     assert.match(bad.summary, /may not be ridable/);

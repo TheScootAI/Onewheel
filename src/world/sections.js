@@ -47,9 +47,10 @@ export const SECTION_KINDS = {
   root: { label: 'Root', sides: false, params: { offset: { min: -1, max: 1, def: 0, step: 0.1, unit: 'm' } } },
   drop: { label: 'Drop', sides: false, params: { height: { min: 0.3, max: 1.2, def: 0.8, step: 0.05, unit: 'm' } } },
   kicker: { label: 'Kicker', sides: false, params: { height: { min: 0.2, max: 0.6, def: 0.44, step: 0.02, unit: 'm' } } },
-  seesaw: { label: 'Seesaw', sides: false, params: { length: { min: 4, max: 8, def: 6, step: 0.5, unit: 'm' } } },
-  beam: { label: 'Balance beam', sides: false, params: { length: { min: 4, max: 12, def: 8, step: 0.5, unit: 'm' } } },
-  log: { label: 'Log', sides: false, params: { length: { min: 3, max: 8, def: 5, step: 0.5, unit: 'm' } } },
+  // (timber: the game builds its own seesaw, skinny and log ride at their own size, land.js SECTION_BUILDS; a `length` in an older document is kept and ignored)
+  seesaw: { label: 'Seesaw', sides: false, params: {} },
+  beam: { label: 'Balance beam', sides: false, params: {} },
+  log: { label: 'Log ride', sides: false, params: {} },
   boulder: { label: 'Boulder', sides: true, params: { offset: { min: 0.5, max: 5, def: 3.2, step: 0.1, unit: 'm' }, size: { min: 0.35, max: 1.2, def: 0.7, step: 0.05, unit: 'm' } } },
   ruts: { label: 'Ruts', sides: false, params: { length: { min: 10, max: 60, def: 25, step: 1, unit: 'm' } } },
   sign: { label: 'Sign', sides: true, params: { text: { type: 'string', def: 'SLOW', maxLen: 24 }, offset: { min: 1.2, max: 4, def: 1.8, step: 0.1, unit: 'm' } } },

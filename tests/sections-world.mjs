@@ -5,6 +5,8 @@
 import fs from 'node:fs';
 import { createHash } from 'node:crypto';
 import * as L from '../src/world/land.js';
+import * as K from '../src/world/skillplan.js';
+import * as W from '../src/world/slowplan.js';
 
 const [a, b, file, late] = [Number(process.argv[2]), Number(process.argv[3]), process.argv[4], process.argv.includes('--late')];
 const WRAPPED = ['trailX', 'trailDX', 'trailCurvature', 'trailHeading', 'trailHeight', 'bermStrength'];
@@ -38,6 +40,19 @@ function sample(base) {
       put(L[name('bermSide')](s, 1));
       put(L[name('bermSide')](s, -1));
       put(L[name('treadPlain')](s) ? 1 : 0);
+      // (what a section's timber, boulders and ruts are in: the plank sound, the grooves, the plants' and the friends' keep-offs. No base names: outside the zone only)
+      if (!base) {
+        put(L.onDeck(x, s) ? 1 : 0);
+        put(L.rutHeight(x + 0.4, s, o));
+        put(L.rutAhead(s, 0) ? L.rutAhead(s, 0).s : -1); // (0 m ahead: ruts just inside the zone are ahead of a rider just outside it, rightly)
+        put(L.sectionSolid(x, s, 3) ? 1 : 0);
+        put(L.sectionRockNear(s, 1) ? 1 : 0);
+        put(Math.min(1e6, K.skillDistance(x + 1, s)));
+        put(Math.min(1e6, K.skillTimber(x + 1, s)));
+        put(K.skillNear(s) ? K.skillNear(s).s : -1);
+        put(Math.min(1e6, W.rockDistance(x + 1, s)));
+        put(W.boulderCollide(x, s, 0.3, {}) ? 1 : 0);
+      }
     }
     put(L[name('trailLength')](lo, hi));
     put(L[name('trailAhead')](lo, 200));
@@ -56,6 +71,11 @@ function lists() {
       out[k] = 'threw: ' + e.message;
     }
   }
+  // (the pickers' own lists in the other files: here over the zone as well, since a section never adds to them)
+  const digest = (r) => createHash('sha256').update(JSON.stringify(r)).digest('hex');
+  out.skills = digest(K.trailSkills(a - 900, b + 900).map((f) => [f.k, f.kind, f.s, f.x0, f.z0, f.y0, f.grade]));
+  out.beams = digest(K.trailBeams(a - 900, b + 900).map((f) => [f.k, f.s, f.x0, f.z0, f.y0]));
+  out.boulders = digest(W.trailBoulders(a - 900, b + 900).map((z) => [z.a0, z.b0, z.rocks.map((q) => [q.x, q.z, q.r])]));
   return out;
 }
 
