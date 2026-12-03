@@ -143,7 +143,14 @@ colour on one material. Limbs are turned so a knee's pad faces the way the knee 
 - **Colliders are the default's**: forest and cover `_genCell` hashed over 12 places, the same under
   `?style=pixar` as `?style=default` (2840 trees, 1510 trunk colliders, 1035 cover colliders; the hash does change
   under `?crowd=0`, so it sees the data).
-LOOKED_AT
+- **Original beyond the fixed views**: `?start=` bridge, skill, landmark, lake, split and boulders and Ride over,
+  Original against the commit before these merges (mean |d| 0.04 to 1.83; the Ride over 9.4, its camera a step
+  further on: the view waits on wall time, the same ambulance and medics in both).
+- **Looked at** (software GL, High, 844 x 390): day and sunset at the start and z 700 with the headlight;
+  `?start=<kind>:1` for every kind (bridge, burn, lake and skill at sunset too); look behind, Ride over, Times,
+  pause, the Workshop; a wipe-out mid-fall (the ragdoll drives the toon body), Ranger (goofy, a friend along);
+  the title's steps at 844 x 390, 390 x 664 and 874 x 292 (no scrolling); the launch page (tap the tile, Let's
+  Float!, `__tf.style` is `pixar`, saved as `tf-style`). The tile picture is re-shot from the merged code.
 
 ## Layout (for CLAUDE.md)
 
