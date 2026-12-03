@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Health } from '../src/health.js';
-import { Ambulance, AMBULANCE_V, APPROACH, DISPATCH_DELAY, SHOW_TIME, STOP_GAP, NOSE, needsAmbulance, rideStats, rideOverLine, clock } from '../src/ambulance.js';
+import { Ambulance, AMBULANCE_V, FOOT_HALF_W, FOOT_FRONT, FOOT_BACK, APPROACH, DISPATCH_DELAY, SHOW_TIME, STOP_GAP, NOSE, needsAmbulance, rideStats, rideOverLine, clock } from '../src/ambulance.js';
 import { BoardSim, V_NOSE, steerToward } from '../src/rider/physics.js';
 import { nearestTrail, surfaceHeight, trailHeading, trailX } from '../src/world/land.js';
 import { wrapAngle } from '../src/util.js';
@@ -187,4 +187,55 @@ test('the board: full lean held at 31 mph on the flat nosedives for about 63 dam
   const slow = holdAt(s, 29);
   assert.equal(slow.sim.crashed, false);
   assert.equal(slow.sent, false);
+});
+
+// The owner (2026-12-03): "when the guys come out of the ambulance, just have them start on the side that is
+// closest to the player.  Right now they come walking through the ambulance."
+// The van's footprint as world/rescue.js builds it (model space, +Z forward): the body boxes reach x 1.06
+// and the mirrors x 1.18; the front bumper z 2.74, the back bumper z -2.46.
+const VAN = { w: 1.18, front: 2.74, back: 2.46 };
+const MEDIC_R = 0.25; // a walker's half width: the body, not just the feet's centre, stays clear
+/** p in the van's own frame: x to its right side (+x model), z forward. */
+function local(a, p) {
+  const fx = Math.sin(a.yaw);
+  const fz = Math.cos(a.yaw);
+  const dx = p.x - a.x;
+  const dz = p.z - a.z;
+  return { x: dx * fz - dz * fx, z: dx * fx + dz * fz };
+}
+const insideVan = (l, r = 0) => Math.abs(l.x) < VAN.w + r && l.z < VAN.front + r && l.z > -VAN.back - r;
+
+test('the medics get out on the side nearest the rider and never walk through the van', () => {
+  assert.ok(FOOT_HALF_W >= VAN.w && FOOT_FRONT >= VAN.front && FOOT_BACK >= VAN.back, 'ambulance.js footprint covers the model');
+  let runs = 0;
+  for (const s of [600, 2400, 9100, 15020]) {
+    for (const way of [1, -1]) {
+      for (const d of [-2.2, -0.6, 0, 0.6, 2.2]) {
+        const a = new Ambulance();
+        const b = body(s, d);
+        a.crash('rock', mph(15), { x: 0, z: way }, true);
+        let checked = 0;
+        let first = null;
+        for (let t = 0; t < 40 && a.state !== 'over'; t += 1 / 60) {
+          a.step(1 / 60, b);
+          for (const m of a.medics) {
+            const l = local(a, m);
+            if (!first) first = { l, b: local(a, b) };
+            assert.ok(!insideVan(l, MEDIC_R), `s ${s} way ${way} d ${d}: a medic at (${l.x.toFixed(2)}, ${l.z.toFixed(2)}) is inside the van`);
+            checked++;
+          }
+        }
+        assert.ok(checked > 100, 'the medics walked');
+        // they start beside the van on the rider's side of it
+        assert.ok(Math.sign(first.l.x) === Math.sign(first.b.x), `s ${s} way ${way} d ${d}: start x ${first.l.x.toFixed(2)}, rider x ${first.b.x.toFixed(2)}`);
+        for (const m of a.medics) {
+          const l0 = local(a, { x: m.x0, z: m.z0 });
+          assert.ok(Math.sign(l0.x) === Math.sign(first.b.x) && Math.abs(l0.x) < VAN.w + 0.8 && l0.z < VAN.front && l0.z > -VAN.back, `start beside the van (${l0.x.toFixed(2)}, ${l0.z.toFixed(2)})`);
+          assert.ok(Math.hypot(m.x - b.x, m.z - b.z) < 1.3, 'reached the rider');
+        }
+        runs++;
+      }
+    }
+  }
+  assert.equal(runs, 40);
 });

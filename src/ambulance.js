@@ -29,6 +29,12 @@ export const SHOW_TIME = 4.5; // s of lights and siren at the stop before the ri
 export const MEDIC_OUT = 0.5; // s after the stop the medics get out
 export const MEDIC_V = 1.8; // m/s they walk at (briskly)
 export const MEDIC_STAND = 0.85; // m from the body they stop at
+// The van's footprint (world/rescue.js bodyGeometry, model space): half width to the mirrors, front and back bumpers
+export const FOOT_HALF_W = 1.18;
+export const FOOT_FRONT = 2.74;
+export const FOOT_BACK = 2.46;
+const MEDIC_R = 0.3; // m a walker keeps between their middle and the van's side
+const MEDIC_CLEAR = 0.45; // m off the van a medic steps out to, and rounds its corners at
 
 /** Does this crash send the ambulance by itself? Never now (only `out`, an emptied meter, does). cause from BoardSim.crash, v its signed speed as it crashed. */
 export function needsAmbulance(cause, v) {
@@ -123,7 +129,7 @@ export class Ambulance {
       }
       this._place(trailAhead(this.sStop, this.dir * this.left));
     } else if (this.state === 'stopped') {
-      if (this.t >= MEDIC_OUT && !this.medics.length) this._medicsOut();
+      if (this.t >= MEDIC_OUT && !this.medics.length) this._medicsOut(body);
       if (this.t >= SHOW_TIME) {
         this.state = 'over';
         this.t = 0;
@@ -167,27 +173,75 @@ export class Ambulance {
     this.pitch = Math.atan2(hF - hB, 3.4);
   }
 
-  /** Two medics climb out of the cab's sides (inside its box at first, so nobody pops in) and walk to the rider. */
-  _medicsOut() {
+  /** p in the van's own frame: x to its +x model side, z forward. */
+  _local(x, z) {
     const fx = Math.sin(this.yaw);
     const fz = Math.cos(this.yaw);
-    for (const k of [1, -1]) {
-      const m = { kind: 'medic', k, x: this.x + fx * 0.9 + fz * 0.45 * k, z: this.z + fz * 0.9 - fx * 0.45 * k, y: this.y, yaw: this.yaw, v: 0, dist: 0, size: 1, look: 0, look0: k > 0 ? 11 : 29, hat: 1, pole: false, point: 0, cross: false, wave: 0, karen: false };
+    const dx = x - this.x;
+    const dz = z - this.z;
+    return { x: dx * fz - dz * fx, z: dx * fx + dz * fz };
+  }
+  _world(lx, lz) {
+    const fx = Math.sin(this.yaw);
+    const fz = Math.cos(this.yaw);
+    return { x: this.x + lx * fz + lz * fx, z: this.z - lx * fx + lz * fz };
+  }
+
+  /**
+   * Two medics step out on the side of the van nearest the rider (the owner, 2026-12-03: "just have them start
+   * on the side that is closest to the player. Right now they come walking through the ambulance"): the cab
+   * door and the side door, just clear of its footprint, then round its front corner to the rider (_walk).
+   */
+  _medicsOut(body) {
+    const near = this._local(body.x, body.z).x >= 0 ? 1 : -1; // the rider's side of the van
+    const lx = near * (FOOT_HALF_W + MEDIC_R + 0.05);
+    for (const [k, lz] of [[1, 1.55], [-1, 0.2]]) {
+      const p = this._world(lx, lz);
+      // (facing forward as they step out; _walk turns them the way they go)
+      const m = { kind: 'medic', k, x: p.x, z: p.z, x0: p.x, z0: p.z, y: this.y, yaw: this.yaw, v: 0, dist: 0, size: 1, look: 0, look0: k > 0 ? 11 : 29, hat: 1, pole: false, point: 0, cross: false, wave: 0, karen: false };
       this.medics.push(m);
     }
   }
 
-  _walk(m, dt, body) {
+  /** Where medic m heads next: its spot beside the rider (kept off the van), or first the van's near corner when the straight line would cross the van. */
+  _goal(m, body) {
     // each to a spot beside the rider, either side of the line from the ambulance
     const ax = body.x - this.x;
     const az = body.z - this.z;
     const a = Math.atan2(ax, az) + Math.PI + m.k * 0.75; // from the body back toward the ambulance, fanned out
-    const tx = body.x + Math.sin(a) * MEDIC_STAND;
-    const tz = body.z + Math.cos(a) * MEDIC_STAND;
+    const t = this._local(body.x + Math.sin(a) * MEDIC_STAND, body.z + Math.cos(a) * MEDIC_STAND);
+    const W = FOOT_HALF_W + MEDIC_R;
+    const F = FOOT_FRONT + MEDIC_R;
+    const B = FOOT_BACK + MEDIC_R;
+    // a spot that would be in (or against) the van: out to its nearest face
+    if (Math.abs(t.x) < W && t.z < F && t.z > -B) {
+      const out = [W - Math.abs(t.x), F - t.z, t.z + B];
+      const i = out.indexOf(Math.min(...out));
+      if (i === 0) t.x = (t.x >= 0 ? 1 : -1) * (W + 0.02);
+      else if (i === 1) t.z = F + 0.02;
+      else t.z = -B - 0.02;
+    }
+    const p = this._local(m.x, m.z);
+    if (segmentHitsBox(p, t, W, F, B)) {
+      // round the corner on the medic's own side, toward the spot (ahead or behind the van)
+      const sx = p.x >= 0 ? 1 : -1;
+      const C = FOOT_HALF_W + MEDIC_CLEAR;
+      const cz = t.z >= 0 ? FOOT_FRONT + MEDIC_CLEAR : -FOOT_BACK - MEDIC_CLEAR;
+      const c = this._world(sx * C, cz);
+      c.via = true;
+      return c;
+    }
+    return this._world(t.x, t.z);
+  }
+
+  _walk(m, dt, body) {
+    const g = this._goal(m, body);
+    const tx = g.x;
+    const tz = g.z;
     const dx = tx - m.x;
     const dz = tz - m.z;
     const far = Math.hypot(dx, dz);
-    const want = far > 0.05 ? Math.min(MEDIC_V, far * 2) : 0;
+    const want = far > 0.05 ? Math.min(MEDIC_V, far * 2 + (g.via ? 1 : 0)) : 0; // (no slowing for a corner)
     m.v += (want - m.v) * Math.min(1, dt * 4);
     const go = Math.min(far, m.v * dt);
     if (far > 1e-6) {
@@ -202,6 +256,25 @@ export class Ambulance {
     m.yaw += d * Math.min(1, dt * 6);
     m.y = surfaceHeight(m.x, m.z);
   }
+}
+
+/** Does the segment p -> q (the van's frame) pass through the box |x| < W, -B < z < F? (slab test) */
+function segmentHitsBox(p, q, W, F, B) {
+  let t0 = 0;
+  let t1 = 1;
+  for (const [a, d, lo, hi] of [[p.x, q.x - p.x, -W, W], [p.z, q.z - p.z, -B, F]]) {
+    if (Math.abs(d) < 1e-9) {
+      if (a <= lo || a >= hi) return false;
+      continue;
+    }
+    let u0 = (lo - a) / d;
+    let u1 = (hi - a) / d;
+    if (u0 > u1) [u0, u1] = [u1, u0];
+    t0 = Math.max(t0, u0);
+    t1 = Math.min(t1, u1);
+    if (t0 >= t1) return false;
+  }
+  return true;
 }
 
 // --- the Ride over screen's numbers ------------------------------------------------------------

@@ -19,7 +19,7 @@ the three rules in it (more falls, more damage; faster falls, more damage; the a
   36 and up 78. Two in a ride empty the meter and send the ambulance (reason `'health'`, "Out of
   health after a nosedive"); one leaves 22 to 40 and the rider gets up.
 - **Whole points.** `damageFor` rounds to whole points, at least 1. The meter shows whole percent,
-  never 0 while anything is left (`Health.shown`), so the floating number is exactly what the bar
+  never 0 while anything is left (`Health.shown`), so the drop is exactly what the bar
   lost.
 - **One ride.** `Health.reset()` runs where a new ride starts (`start()` from the title screen,
   beside `hud.newRide()`, and `freshRide()` for Ride again / Menu). Resume from pause does not reset.
@@ -66,19 +66,32 @@ clean five minutes heals about 19. Nothing heals once the meter is empty.
   25%. Hidden with the rest of the HUD in the menus. Where it goes was measured (element rects
   against `#speedPick`, `#pauseBtn`, `#fps`, `#warn` and `#air` with a toast and a long subtitle up,
   and the same views with `?health=off` as the baseline):
-  - held sideways (844 x 390): its own row under the battery, ending at x 168 (the "−18" at 164 to
-    about 200), left of where a centred subtitle starts (x 211). To keep the stack above the Redwood
+  - held sideways (844 x 390): its own row under the battery, ending at x 168, left of where a centred subtitle starts (x 211). To keep the stack above the Redwood
     speed picker (it starts at y 126) the speed digits are a little smaller on a short landscape
     screen (`clamp(48px, 7.6vw, 66px)`, was 76 px at 844) and the rows a little tighter: TOP ends
     at y 122.
   - held upright (390 x 664): on the TOP line (a row of its own pushed TOP into the toast row at
-    y 113), its bar 56 px. A crash line there is 11 px so the longest with its figure ("Rutted! Slow
-    down and ride one groove −16") stays on one line. As before, the crash pill lies over the
+    y 113), its bar 56 px. A crash line there is 11 px so the longest ("Rutted! Slow
+    down and ride one groove", once with its damage figure, gone since 2026-12-03) stays on one line. As before, the crash pill lies over the
     battery line.
   - 874 x 292 (Safari's bars showing): the speed picker already covered the left of the stack
     (speed digits and battery) before this; it covers the heart and the bar's left end too. Not fixed here.
-- **A fall**: `hud.hurt(damage)` pulses the bar once and floats "−18" beside the percent for 1.2 s;
-  the crash line adds the number ("Clipped an obstacle  −18").
+- **A fall** (the owner, 2026-12-03: "You can remove the -20 for the health in the top message when you
+  crash.  Just put the text message.  However how about we make the health meter show much bigger and the
+  health meter goes down and then it returns to the normal size and position so they know it hurt?"):
+  the crash line is the text only ("Clipped an obstacle"), and there is no floating number. `hud.hurt(damage)`
+  adds `.hpHit` to `#hp`: the meter grows 2.2x from its top-left corner in 0.2 s (a transform only, nothing
+  else moves), still showing the value before the fall (`hpHoldUntil`, 230 ms), then the fill drops to the
+  new value over 0.6 s while big, holds, and at 1.65 s shrinks back (0.38 s). Wall time (`setTimeout`), so it
+  plays the same if the game is paused. Where the corner would put the percent off the right of the screen
+  (held upright, the meter ends the TOP line) the origin moves right just enough to keep it 8 px in
+  (`_hpPlace`). Big, it would reach into the toasts' and subtitles' band (`#air`, which is when they come:
+  measured at 844 x 390 the meter ran to x 316 over a subtitle from x 211), so where it would, it drops below that
+  band for the moment (`--hp-dy`: to `#air`'s top + 68 px, room for three subtitle lines) and goes back up as
+  it shrinks: 844 x 390 y 162 to 191, 390 x 664 y 183 to 211, clear of `#air`, `#warn`, `#pauseBtn` and the
+  jump button (measured with an ambulance knockout and a long subtitle up). `prefers-reduced-motion`: 1.6x, quicker, 0.8 s in all. Healing never calls `hurt`; a fall that
+  empties the meter shows it too (then the ambulance). It covers the TOP line under it for that moment.
+  Pinned by `tests/hud.test.mjs`.
 - **"Take it easy · 22% health"**: a toast once the rider is back up after the fall that took the
   meter under 25% (held, not dropped, while a friend's subtitle is showing: `hud.toast` returns
   false then); again only after healing above 35%.
@@ -103,12 +116,11 @@ clean five minutes heals about 19. Nothing heals once the meter is empty.
   without a fall, so the meter pulses; one that would empty it is a real fall at that speed, which
   sends the ambulance), `set(v)`, `reset()`. `?health=off`: falls cost nothing and the meter is
   hidden (nothing sends the ambulance then; before 2026-12-01 a 30 mph+ nosedive still did).
-- Screenshots: the bar's pulse and the floating number are CSS animations on real time; in a
-  `?frames=N` shot `clearTimeout(t.hud.hitTimers[1])` (it drops `.hit` after 1.25 s, which a
-  software-rendered shot outlasts) and pause the number with `animation-delay: -0.4s;
-  animation-play-state: paused`. `hud.hurt` drops `.hit` by timers (0.55 s, 1.25 s), so the low pulse
-  (`.hp.low:not(.hit)`) comes back after a fall: checked with `getComputedStyle(...).animationName`
-  after a real fall to 17%.
+- Screenshots: the hit is CSS transitions on real time; in a `?frames=N` shot call the fall, wait
+  300 ms, draw a frame (`t.run(0.05, …)`: the fill is set in a frame, after the hold), then
+  `clearTimeout(t.hud.hitTimers[1])` (it drops `.hpHit` at 1.65 s, which a software-rendered shot
+  outlasts), wait about 900 ms and draw again. The low pulse is `.hp.low:not(.hpHit)`, so it comes back
+  when the hit is over.
 
 Not checked: how it feels over a real ride on the phone, and the animations' timing at frame rate
 (no GPU here).

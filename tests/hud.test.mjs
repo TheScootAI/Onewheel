@@ -33,3 +33,34 @@ test('the FPS readout: paused frames (dt 0) are not counted; turning it on start
   for (let i = 0; i < 40; i++) h._fps(1 / 60, () => '');
   assert.equal(fpsOf(h), 60);
 });
+
+// The owner (2026-12-03): "You can remove the -20 for the health in the top message when you crash.  Just put the text
+// message.  However how about we make the health meter show much bigger and the health meter goes down and then it
+// returns to the normal size and position so they know it hurt?"
+function meter() {
+  const h = Object.create(Hud.prototype);
+  const cls = new Set();
+  const classList = { add: (c) => cls.add(c), remove: (c) => cls.delete(c), toggle: (c, on) => (on ? cls.add(c) : cls.delete(c)), contains: (c) => cls.has(c) };
+  h.el = { hp: { classList, style: {} }, hpFill: { style: { width: '100%' } }, hpPct: { textContent: '100%' } };
+  h.last = {};
+  h.hitTimers = [0, 0];
+  h.hpHoldUntil = 0;
+  return h;
+}
+
+test('a fall: the meter grows (.hpHit) and still shows the old value, then drops while big, then shrinks back; no damage, no hit', async () => {
+  const h = meter();
+  h.health({ shown: 100 });
+  h.hurt(0);
+  assert.equal(h.el.hp.classList.contains('hpHit'), false, 'nothing lost (healing never calls it): no hit');
+  h.hurt(20);
+  assert.equal(h.el.hp.classList.contains('hpHit'), true, 'big');
+  h.health({ shown: 80 });
+  assert.equal(h.el.hpPct.textContent, '100%', 'the old value while it grows');
+  await new Promise((r) => setTimeout(r, 300));
+  h.health({ shown: 80 });
+  assert.equal(h.el.hpPct.textContent, '80%', 'drops while big');
+  assert.equal(h.el.hp.classList.contains('hpHit'), true, 'still big');
+  await new Promise((r) => setTimeout(r, 1500));
+  assert.equal(h.el.hp.classList.contains('hpHit'), false, 'back to its size');
+});
