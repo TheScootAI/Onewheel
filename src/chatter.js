@@ -796,6 +796,7 @@ export class Chatter {
         const prio = water ? P_WATER : P_FALL;
         this._drop(P_TRICK + 1); // whatever trick was about to be cheered no longer happened
         this._add({ at: t, until: t + OUCH_WINDOW, prio, speaker: ev.who, event: 'ouch' });
+        if (ev.who === 'player') this.steepAfter = null; // (a new fall, a pile-up too: the last one's remark is moot)
         if (ev.cause === 'pileup' && ev.into != null && ev.into !== ev.who) {
           this._pileup(ev, prio);
           break;
@@ -804,7 +805,6 @@ export class Chatter {
         const bart = ev.cause === 'nosedive' && this._bart(BART.p);
         // (a tail drag's fall on a steep face: steepFall, or the ordinary line for a friend who has not recorded it)
         // (said once the fall is over, below in update(): STEEP_AFTER; a friend who has not recorded it: the ordinary line now)
-        if (ev.who === 'player') this.steepAfter = null; // (a new fall: the last one's remark is moot)
         const steep = ev.cause === 'tail' && ev.who === 'player' && this._has('friend', 'steepFall');
         const other = (about) => ({ at: t + REACT_DELAY, until: t + REACT_DELAY + 3, prio, speaker: 'friend', event: water ? 'otherWater' : bart ? 'bartFall' : 'otherFall', alt: bart ? 'otherFall' : undefined, about });
         if (steep) this.steepAfter = { upAt: null };
@@ -977,9 +977,11 @@ export class Chatter {
   _steepAfter(s) {
     const p = this.steepAfter;
     if (!p) return;
+    // (no conversation starts while it is pending: it would be cut off one line in)
+    this.hotUntil = Math.max(this.hotUntil, this.now + STEEP_AFTER + STEEP_AFTER_WAIT);
     if (s.crashed) p.upAt = null;
     else if (p.upAt == null) p.upAt = this.now;
-    else if (this.now - p.upAt >= STEEP_AFTER) {
+    else if (this.now - p.upAt >= STEEP_AFTER && !s.scraping) { // (back on a face and dragging again: it waits)
       this.steepAfter = null;
       const at = this.now;
       this._add({ at, until: at + STEEP_AFTER_WAIT, prio: P_DROP, speaker: 'friend', event: 'steepFall', alt: 'otherFall', about: 'player' });

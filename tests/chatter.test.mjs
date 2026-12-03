@@ -1534,7 +1534,7 @@ test('the commit line after a tail fall: a friend, once the fall is over and a m
   assert.ok(!run(one, 10, (now) => solo({ crashed: now - t1 < 3 })).some((l) => l.who !== 'player'));
 });
 
-test('the commit line: not after a fall of any other cause; a second fall drops a remark still waiting', () => {
+test('the commit line: not after a fall of any other cause; a second fall drops a remark still waiting, which holds off a conversation', () => {
   for (const cause of ['rock', 'nosedive', 'rut', 'water', 'landing']) {
     const ch = new Chatter(voicesBank(), 3);
     run(ch, 3, trioSteep());
@@ -1543,13 +1543,21 @@ test('the commit line: not after a fall of any other cause; a second fall drops 
     const said = run(ch, 12, (now) => trioSteep({ crashed: now - t0 < 3 }));
     assert.ok(!said.some((l) => l.event === 'steepFall' || l.event === 'steepCommit'), `${cause}: ${said.map((l) => l.event).join()}`);
   }
-  // a new ride (start) or a second fall drops a remark still waiting
-  const ch = new Chatter(voicesBank(), 3);
-  run(ch, 3, trioSteep());
-  ch.event({ type: 'crash', who: 'player', cause: 'tail' });
-  run(ch, 1, trioSteep({ crashed: true }));
-  ch.event({ type: 'crash', who: 'player', cause: 'rock' });
-  const t0 = ch.now;
-  const said = run(ch, 12, (now) => trioSteep({ crashed: now - t0 < 3 }));
-  assert.ok(!said.some((l) => l.event === 'steepFall'), said.map((l) => l.event).join());
+  // a second fall (a pile-up too) drops a remark still waiting
+  for (const cause of ['rock', 'pileup']) {
+    const ch = new Chatter(voicesBank(), 3);
+    run(ch, 3, trioSteep());
+    ch.event({ type: 'crash', who: 'player', cause: 'tail' });
+    run(ch, 1, trioSteep({ crashed: true }));
+    ch.event({ type: 'crash', who: 'player', cause, into: cause === 'pileup' ? 0 : undefined });
+    const t0 = ch.now;
+    const said = run(ch, 12, (now) => trioSteep({ crashed: now - t0 < 3 }));
+    assert.ok(!said.some((l) => l.event === 'steepFall'), `${cause}: ${said.map((l) => l.event).join()}`);
+  }
+  // pending, it keeps a conversation from starting (one would be cut off one line in)
+  const cv = new Chatter(voicesBank(), 3);
+  run(cv, 3, trioSteep());
+  cv.event({ type: 'crash', who: 'player', cause: 'tail' });
+  run(cv, 8, trioSteep({ crashed: true }));
+  assert.ok(cv.hotUntil > cv.now + 2, 'no conversation while the remark waits');
 });

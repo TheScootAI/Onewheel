@@ -161,19 +161,26 @@ friend), `steepClear` when a face is ridden out, `steepFall` after a tail fall (
 The owner (2026-12-03): "ANd the commit line is someone yelling it as you start the downhill or commenting after your fall
 that you didn't commit, so before is ok and after a fall is over and a bit of a delay is ok as well".
 
-- **Before**: `physics.js` raises `onTail('dropin')` once a face, where it is first counted (`TAIL_FACE_LEN` 2.5 m at
-  `TAIL_FACE` 0.33 or steeper) and only if the tail is not dragging yet (`faceScrape` < 0.15). Chatter queues
-  `steepCommit` 0.1 to 1.5 s on, said by the player's own rider (the recorded lines are first person: "Here we go,
-  buddy! Committing!"). Never while the tail drags: main.js passes `chatState.scraping` (`faceScrape` >= 0.15) and a
-  `scrape` event drops a shout still waiting; never while down (`!crashed`). The old phase `'commit'` (a scrape cleared
-  mid-face) is gone from physics and says nothing in chatter. A rider who is already dragging when the face is counted
-  (not leaning, on the steepest faces the scrape's 1.2 m onset comes first) gets the friend's scrape call instead.
+- **Before**: `physics.js` raises `onTail('dropin')` once a face, on the way in: a face (`TAIL_FACE` 0.33 or steeper
+  at three points over `TAIL_FACE_LEN` 2.5 m) `TAIL_AHEAD_T` 0.8 s of travel ahead (`TAIL_AHEAD` 2 m at least), the
+  board itself still above it (its own fall under `TAIL_FACE`: not when placed mid-face) and the tail not dragging
+  (`faceScrape` < 0.15). Re-armed on easy ground with no face ahead, or when the face is ridden out. Measured (the
+  autopilot, the first grand hill and two long steeps, coasting at 6 m/s, cruising at 3, braking to 3 and to 1.5): it
+  comes on every approach, once, about 1.5 s before the scrape where there is one. Chatter queues `steepCommit` 0.1
+  to 1.5 s on, said by the player's own rider (the recorded lines are first person: "Here we go, buddy! Committing!").
+  Never while the tail drags: main.js passes `chatState.scraping` (`faceScrape` >= 0.15) and a `scrape` event drops a
+  shout still waiting; never while down (`!crashed`). The old phase `'commit'` (a scrape cleared mid-face) is gone
+  from physics and says nothing in chatter.
 - **After**: a tail fall (`cause 'tail'`, the player's) holds a friend's `steepFall` ("Tail caught it, buddy. Gotta
   commit!") in `Chatter.steepAfter` until the player is up again (`chatState.crashed` false: the ragdoll, the fade and
   the respawn over), then queues it `STEEP_AFTER` 2 s later (it may wait `STEEP_AFTER_WAIT` 2.5 s for its turn), by a
-  friend within `HEAR_DIST` (friends ride back to a fallen player, `buddy.js` 'return'), never the player. Nothing from
+  friend within `HEAR_DIST` (measured with `tests/pileup-crew.mjs`, stopping on the first grand hill and two long
+  steeps: both friends 24 to 33 m from the respawned player for the 6.5 s after it), never the player. While it waits
+  no conversation starts (`hotUntil`), and it waits while the player is dragging again (`scraping`). Nothing from
   a friend during the fall (the ordinary `otherFall` is skipped when a friend has `steepFall`: one remark a fall). A
-  new fall, a new ride or leaving the ride drops it; another cause never says it. Solo: nothing.
+  new fall (a pile-up too), a new ride or leaving the ride drops it; another cause never says it. Solo: nothing.
+  Two lines fit less well said after the rider is up: Trooper's "Tail contact. Rider down." and Bolt's "Tail scrape!
+  Rider down!"; Gent's only one ("Oh dear. Sat back on that one.") does not say commit.
 
 | Who | Scrape | Commit | Clear | Fall |
 | --- | --- | --- | --- | --- |
@@ -189,10 +196,13 @@ that you didn't commit, so before is ok and after a fall is over and a bit of a 
 
 Gent has fewer (2 / 2 / 2 / 1): his sprite had 148,530 B left under the 2 MB limit. Rootbeer's third
 scrape line is "Hearing that scrape? Lean into it!" (what the take said). Solo, only the player's own `steepCommit`
-speaks (the others are a friend's). One scrape line of each rider but Gent says "Commit" (the second, HowLau's, Trooper's and
-Pixie's the third) and is still said during the scrape, as a warning. New lines go at the END of a list, as a new take.
+speaks (the others are a friend's). New lines go at the END of a list, as a new take.
 
 ## Open questions
+
+- One `steepScrape` line of each rider but Gent says "Commit" (the second; HowLau's, Trooper's and Pixie's the third)
+  and is still said during the scrape, as a warning. If that is the "commit line" the owner hears at the wrong time,
+  those lines could move to a friend's drop-in shout (no new recording) or be left out of the scrape.
 
 - The long steeps' sign says BRAKE!, and braking to a stop on one now throws you. Is that right (check your speed,
   never stop on a face), or should a firm brake hold?

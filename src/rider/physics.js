@@ -441,8 +441,9 @@ const RUT_HOLD = Math.sin(Math.atan(0.22));
 //   * Commit (lean toward the way of travel) and the trailing end lifts: the scrape stops and the face pulls the board
 //     on (the pushback and the nosedive at 32 mph downhill are the danger on the far side).
 //   * A face (TAIL_FACE descent or steeper) ridden out to where it eases (under TAIL_FACE_END) after falling
-//     TAIL_FACE_FALL m and more, without a fall, is onTail('clear'); the face first counted (TAIL_FACE_LEN in) with the
-//     tail not dragging yet is onTail('dropin'): the moment for a shout before it drags (the owner: "the commit line is
+//     TAIL_FACE_FALL m and more, without a fall, is onTail('clear'); a face (TAIL_FACE over TAIL_FACE_LEN) just ahead
+//     (TAIL_AHEAD_T s of travel, TAIL_AHEAD m at least) with the tail not dragging yet is onTail('dropin') (once, re-armed
+//     on easier ground): the moment for a shout before it drags (the owner: "the commit line is
 //     someone yelling it as you start the downhill or commenting after your fall that you didn't commit"). Once a face
 //     each. The voices (chatter.js steepScrape / steepCommit / steepClear / steepFall).
 export const TAIL_TOUCH = 0.357; // rad: the deck tipped this far toward the trailing end puts the bumper on flat ground (measured from board.js's model)
@@ -468,6 +469,8 @@ export const TAIL_FACE = 0.33; // fall per metre that makes a face (the voices' 
 export const TAIL_FACE_LEN = 2.5; // ... for this many metres ridden (a kicker's back, a ledge's lip are not) ...
 export const TAIL_FACE_END = 0.15; // ... and under which it has eased out
 export const TAIL_FACE_FALL = 1.5; // m a face must fall to count
+export const TAIL_AHEAD = 2; // m: a face this far ahead at least ...
+export const TAIL_AHEAD_T = 0.8; // ... or this many seconds of travel is the drop-in (onTail('dropin'), the commit shout)
 export const TAIL_SHOW = [0.15, 0.25]; // the board is seen on the face's terms (level, tail on the dirt) from the first fall per metre to all at the second
 const TAIL_BACK = 10; // m of trail above a face's top that a rider who fell on it starts again
 
@@ -835,6 +838,7 @@ export class BoardSim {
     this.tailFace = false; // on a face (TAIL_FACE for TAIL_FACE_LEN) ...
     this.tailFaceTop = 0; // ... which began at this height ...
     this.tailFaceSaid = 0; // ... bits: 1 scrape said
+    this.tailDropSaid = false; // the drop-in (onTail('dropin')) was raised for the face being ridden or just ahead
     this.measureGrade();
   }
 
@@ -1689,8 +1693,19 @@ export class BoardSim {
       this.tailFace = true;
       this.tailFaceTop = this.y + TAIL_FACE * TAIL_FACE_LEN;
       this.tailFaceSaid = 0;
-      // dropping in: the moment for a shout before the tail drags (not when it already is)
-      if (this.faceScrape < 0.15 && this.onTail) this.onTail('dropin');
+    }
+    // dropping in: a face just ahead (TAIL_FACE over TAIL_FACE_LEN, TAIL_AHEAD_T s of travel or TAIL_AHEAD m on) and the
+    // tail not dragging yet, once a face: the moment for the commit shout, before the drag (only while onTail listens)
+    // (re-armed once on easy ground with no face ahead, or when the face is ridden out below)
+    if (this.onTail && !this.tailFace && (!this.tailDropSaid || fall < TAIL_FACE_END)) {
+      const a = Math.max(TAIL_AHEAD, TAIL_AHEAD_T * sa);
+      const fallAt = (d) => (surfaceHeight(this.x + sn * (d - TAIL_SPAN), this.z + cs * (d - TAIL_SPAN)) - surfaceHeight(this.x + sn * (d + TAIL_SPAN), this.z + cs * (d + TAIL_SPAN))) / (2 * TAIL_SPAN);
+      const ahead = fallAt(a) >= TAIL_FACE && fallAt(a + TAIL_FACE_LEN / 2) >= TAIL_FACE && fallAt(a + TAIL_FACE_LEN) >= TAIL_FACE;
+      if (!ahead) this.tailDropSaid = false;
+      else if (!this.tailDropSaid && this.faceScrape < 0.15 && fall < TAIL_FACE) { // (still above it: not placed mid-face)
+        this.tailDropSaid = true;
+        this.onTail('dropin');
+      }
     }
     if (this.tailFace) {
       if (was < 0.15 && this.faceScrape >= 0.15 && !(this.tailFaceSaid & 1)) {
@@ -1699,6 +1714,7 @@ export class BoardSim {
       }
       if (fall < TAIL_FACE_END) {
         this.tailFace = false;
+        this.tailDropSaid = false;
         if (this.tailFaceTop - this.y >= TAIL_FACE_FALL && this.onTail) this.onTail('clear');
       }
     }

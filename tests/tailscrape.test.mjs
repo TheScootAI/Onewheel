@@ -111,12 +111,18 @@ test('a committed descent never scrapes: the grand hill from 12 mph, a long stee
   assert.ok(rl.maxScrape < 0.15, `long steep: scrape ${rl.maxScrape.toFixed(2)}`);
 });
 
-test('the voices: a committed descent raises dropin first (the commit shout, before any drag); a stopped one never does, and nothing raises the old mid-face commit', () => {
+test('the voices: dropin comes first on the way into a face (the commit shout, before any drag), committed or braking; placed stopped mid-face never, and nothing raises the old mid-face commit', () => {
   // (the owner: "the commit line is someone yelling it as you start the downhill or commenting after your fall that you didn't commit")
   const rh = ride(board(HILL.s - 5, { v0: 5.4 }), commit(0.15), { untilS: HILL.s + 60 });
   assert.equal(rh.phases[0], 'dropin', `grand hill: ${rh.phases.join()}`);
   assert.equal(rh.phases.filter((p) => p === 'dropin').length, 1);
   assert.ok(!rh.phases.includes('commit'));
+  // braking in, or rolling in slow: the shout is still before any drag (a face just ahead: TAIL_AHEAD_T)
+  for (const [what, thr] of [['braking to 3 m/s', hold(3)], ['creeping at 1.5 m/s', hold(1.5)]]) {
+    const r = ride(board(LONG.s - 30), thr, { secs: 40, untilS: LONG.end });
+    assert.equal(r.phases[0], 'dropin', `long steep, ${what}: ${r.phases.join()}`);
+    assert.equal(r.phases.filter((p) => p === 'dropin').length, 1, `${what}: once`);
+  }
   const stuck = ride(board(HILL.s + 12), hold(0), { secs: 8 });
   assert.equal(stuck.cause, 'tail');
   assert.ok(!stuck.phases.includes('dropin') && !stuck.phases.includes('commit'), `stopped on the plunge: ${stuck.phases.join()}`);

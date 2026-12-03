@@ -438,6 +438,8 @@ Mannequin (12.5 s, 213, 3), `michelle.6` (6.9 s, 178, 2), `pixie.6` (11.8 s, 233
 `STEEP_LINES` in `tools/voices.mjs` (`docs/features/tail-drag.md`; the owner: "The riders should be saying something
 about that as well on these steeps."): `steepScrape` x3, `steepCommit` x3, `steepClear` x3, `steepFall` x2 for eight
 riders, Gent 2 / 2 / 2 / 1 (95 lines), after the taunt lines in `SCRIPTS` and in the sprites.
+When each is said (the commit line at the drop-in, the fall remark once the player is up): `docs/features/tail-drag.md`,
+"The commit line".
 
 - **Voices**: each rider's ElevenLabs voice in `EL_VOICES`, unchanged.
 - **Takes**: ONE `eleven_v4` generation per rider (`generations_count` 1, the prompt exactly as `voice_add.mjs prompt`
