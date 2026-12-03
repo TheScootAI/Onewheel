@@ -22,7 +22,8 @@ const { world } = await import('./passersby-harness.mjs');
 const { KINDS, START } = await import('../src/world/passersby.js');
 const {
   SIGN_FACE_Z, TRAIL_HALF_WIDTH, groundHeight, nearestTrail, pumpSigns, signCollide, signFace, signPanel, signPanelCollide, signPanelHit, surfaceHeight,
-  trailAhead, trailBridgeSigns, trailDX, trailheadSigns, trailHillSigns, trailLongSigns, trailSigns, trailSlowSigns, trailSteepSigns, trailX, tutorialSigns,
+  trailAhead, trailBridgeSigns, trailDX, trailFlowSigns, trailheadSigns, trailHillSigns, trailLongSigns, trailSigns, trailSlowSigns, trailSteepSigns, trailX, tutorialSigns,
+  signLane, signsAbout,
 } = L;
 
 const END = 31200;
@@ -30,7 +31,7 @@ const BOARD_R = 0.2; // physics.js: the board's footprint, and the rider's body'
 const BODY = [0.25, 1.85]; // physics.js BODY_LOW, BODY_TOP: the rider's body over the ground under the board
 const signs = [
   ...trailSigns(0, END), ...tutorialSigns(), ...pumpSigns(0, END), ...trailSteepSigns(0, END), ...trailLongSigns(0, END), ...trailHillSigns(0, END),
-  ...trailheadSigns(0, END), ...trailSlowSigns(0, END), ...trailBridgeSigns(0, END), ...skillSigns(0, END),
+  ...trailheadSigns(0, END), ...trailSlowSigns(0, END), ...trailBridgeSigns(0, END), ...trailFlowSigns(0, END), ...skillSigns(0, END),
 ];
 // the rides past every sign (the autopilot, the friends): the whole 31 km here; on the Sidewinder-first course the
 // Sidewinder at its start (the static checks above cover all of that course's signs as well)
@@ -59,6 +60,21 @@ test(`${COURSE}: every kind of sign is there, and the panel sizes are the drawn 
   assert.deepEqual([tut.w, tut.h, tut.bottom, tut.top].map((v) => +v.toFixed(3)), [1.2, 1.68, 1, 2.68]);
   // a rider standing on the board reaches every panel: nothing on level ground passes under one
   assert.ok(BODY[1] > Math.max(warn.bottom, tut.bottom) + 0.4);
+});
+
+test(`${COURSE}: a flow section's sign is a sign like the rest: its panel solid, a lane round it, the traffic looks`, { skip: COURSE !== 'endless' && 'no flow section on this course' }, () => {
+  // (it was missing from nearSigns: the body went through its panel and friends had no lane by it)
+  const flow = trailFlowSigns(0, 50000);
+  assert.ok(flow.length >= 2, 'the flow sections have their signs');
+  const out = {};
+  for (const g of flow) {
+    const { P, at } = meshPanel(g);
+    const yMid = at(0, (P.bottom + P.top) / 2).y;
+    const p = at(0.4 * (P.w / 2), 0, 0.1);
+    assert.ok(signPanelCollide(p.x, p.z, BOARD_R, yMid - 0.3, yMid + 0.3, out, p.x, p.z), `${name(g)}: its panel is not solid`);
+    assert.ok(Number.isFinite(signLane(g.s, g.side)), `${name(g)}: no lane by it`);
+    assert.ok(signsAbout(g.z), `${name(g)}: the traffic does not see it`);
+  }
 });
 
 test(`${COURSE}: the panel that collides is the panel that is drawn, at every sign`, () => {

@@ -3950,7 +3950,7 @@ function nearSigns(z, reach, skills) {
   _near.length = 0;
   const pz = pumpNear(z);
   const sk = skills && skillNearOwn(z);
-  for (const g of [pz && pumpSign(pz), steepSignNear(z), longSignNear(z), hillSignNear(z), slowSignNear(z), bridgeSignNear(z), sk && sk.sign]) if (g && Math.abs(g.z - z) < reach) _near.push(g);
+  for (const g of [pz && pumpSign(pz), steepSignNear(z), longSignNear(z), hillSignNear(z), slowSignNear(z), bridgeSignNear(z), flowSignNear(z), sk && sk.sign]) if (g && Math.abs(g.z - z) < reach) _near.push(g);
   if (z < tutorialReach) for (const g of tutorial) if (Math.abs(g.z - z) < reach) _near.push(g);
   const c0 = Math.max(0, Math.floor((z - reach) / SIGN_CHUNK));
   for (let c = c0; c * SIGN_CHUNK < z + reach + SIGN_BACK; c++) for (const g of signChunk(c).signs) if (Math.abs(g.z - z) < reach) _near.push(g);
