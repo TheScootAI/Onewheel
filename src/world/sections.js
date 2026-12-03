@@ -23,7 +23,7 @@ export const SECTION_EDGE = 4; // m inside each end of the zone where every scul
 export const SECTION_FADE = 16; // ...and eases in over this (or 15% of the zone, if less) after that
 export const SECTION_MARGIN = 15; // m of the trail parameter a feature keeps from both ends of its zone
 export const SECTION_ZONE = [40, 3000]; // the shortest and the longest zone (m of the trail parameter)
-export const SECTION_START = 140; // no zone begins before this: the tutorial signs' stretch stays as it is
+export const SECTION_START = 140; // no zone begins before this: the start of the trail stays as it is (the tutorial signs after it are things in the way: land.js sectionBlockers)
 export const DEFAULT_CURVE_SPAN = 30; // m each side along z that one curve point bends
 export const DEFAULT_HEIGHT_SPAN = 30; // m each side along the trail that one height point lifts
 // A curve moves the trail sideways and the ground with it: all of it within SHIFT_IN m of the centre

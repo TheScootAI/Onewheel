@@ -3811,7 +3811,7 @@ export const TUTORIAL_SIGNS = [
   // trail past it; the owner: "will need signs spaced out at the start to explaing the L1 and R1
   // buttons too"): LOOK (hold R1 / RB) 35 m of trail past BONK, between the rock at 115 and the
   // next at 159; TAUNT (L1 / LB) 78 m on, clear of the ledge at 192 and the rock at 222 (s today:
-  // 134.1, 205.5). Both well before the traffic's START (400) and the first warning sign (645).
+  // 134.1, 205.5). Both well before the traffic's START (400) and the next sign (the steep sign, 329).
   { kind: 'tut-look', before: -21, side: -1 },
   { kind: 'tut-taunt', before: -99, side: 1 },
 ];
@@ -5561,7 +5561,7 @@ function secClear(i) {
       const z = s - dx * inv * d * e;
       let what = null;
       if (waterAt(x, z) < 3) what = `the water of the ${p && p.water !== undefined ? (p.type === 'greatlake' ? 'great lake' : p.type) : 'place'} at ${Math.round(p ? p.s0 : s)}`;
-      else if (cabinDistance(x, z) < 9) what = `the cabin at ${Math.round(p.s0)}`;
+      else if (cabinDistance(x, z) < 9) what = `the cabin at ${Math.round(p ? p.s0 : s)}`;
       else if (landmarkDistance(x, z) < 8) {
         let lm = null;
         for (const q of trailLandmarks(s - 400, s + 400)) if (!lm || Math.hypot(q.x - x, q.z - z) < Math.hypot(lm.x - x, lm.z - z)) lm = q;
@@ -5608,7 +5608,8 @@ function secThings(lo, hi) {
   for (const f of trailFords(lo - PLACE_PERIOD, hi + PLACE_PERIOD)) add(`the ford at ${at(f.s0)}`, f.s0 - f.half - 40, f.s0 + f.half + 30);
   for (const k of trailSkills(lo - 100, hi + 100)) add(`the ${k.kind} at ${at(k.s)}`, k.s - k.L / 2 - 24, k.s + k.L / 2 + 12, false, true);
   for (const j of trailBermJumps(lo - 200, hi + 200)) add(`the berm jump at ${at(j.lip)}`, Math.min(j.foot, j.back) - 8, Math.max(j.foot, j.back) + 8, false, true);
-  const signs = [trailSigns, trailSteepSigns, trailLongSigns, trailHillSigns, trailSlowSigns, trailBridgeSigns, trailFlowSigns, pumpSigns, trailheadSigns];
+  const tutorialIn = (s0, s1) => tutorialSigns().filter((g) => g.s >= s0 && g.s < s1); // (a zone may begin before the last of them)
+  const signs = [trailSigns, trailSteepSigns, trailLongSigns, trailHillSigns, trailSlowSigns, trailBridgeSigns, trailFlowSigns, pumpSigns, trailheadSigns, tutorialIn];
   for (const list of signs) for (const g of list(lo - 20, hi + 20)) add(`the sign at ${at(g.s)}`, g.s - 6, g.s + 6);
   for (const b of trailBerms(lo - 80, hi + 80)) add(`the trail's own berm at ${at(b.apex)} (its bend would no longer be the one it was built on)`, b.w0, b.w1, true);
   for (const b of trailBends(lo - 120, hi + 120)) add(`the sharp bend at ${at(b.apex)}`, b.s0 - 5, b.s1 + 5, true);
@@ -5892,6 +5893,7 @@ export function setSection(input) {
       S.hide.push([lo - 1, hi + 1]); // (the ruts are the feature: none of the trail's own rocks or roots in them)
       built.push(f.id);
     }
+    S.ruts.sort((p, q) => p.s - q.s); // (in order along the trail, whatever the document's order: rutAhead takes the first ahead)
     // boulders: slowplan.js's record (a circle, solid for boards and bodies; groundcover.js draws it), beside the tread or in it
     for (const f of feats) {
       if (f.kind !== 'boulder') continue;
@@ -5946,6 +5948,7 @@ export function setSection(input) {
       let why = S.trees.length >= T.cap ? `the most trees a section holds (${T.cap}: each is drawn and collided like the forest's own)` : null;
       if (!why && (!inside(f.s - 3, f.s + 3) || _p[1] < a + SECTION_MARGIN || _p[1] > b - SECTION_MARGIN)) why = `a spot within ${SECTION_MARGIN} m of the zone's end`;
       if (!why && (off < clear || near < clear)) why = `the tread: this ${bush ? 'bush' : `${name} trunk`} (size ${scale.toFixed(2)}) must stand at least ${clear.toFixed(1)} m from the centre line (it is ${Math.min(off, near).toFixed(1)} m)`;
+      if (!why && secDirtDistance(_p[0], _p[1], _nt3) < clear) why = 'a berm (its wall is ridden: the forest keeps its trunks off it too)'; // (forest.js's own rule: dirtDistance, 0 on any berm)
       if (!why && waterAt(_p[0], _p[1]) < 2.5) why = 'water';
       if (!why && cabinDistance(_p[0], _p[1]) < 8) why = 'a cabin';
       if (!why && landmarkDistance(_p[0], _p[1]) < 1.5) why = 'a landmark';

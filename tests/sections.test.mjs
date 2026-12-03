@@ -479,3 +479,62 @@ test('trees: the forest\'s own, off the tread, inside the zone, solid for whoeve
   assert.match(r2.dropped.find((d) => d.id === 'twin').reason, /another tree/);
   assert.throws(() => parseSection(JSON.stringify({ ...base, features: [{ ...base.features[0], species: 'palm' }] })), /species must be one of/);
 });
+
+test('a curve by the tutorial signs never moves the trail onto a post', () => {
+  // (a zone may begin at SECTION_START, before the TAUNT sign: a curve there used to put its post in the tread)
+  const taunt = L.tutorialSigns().find((g) => g.kind === 'tut-taunt');
+  assert.ok(taunt && taunt.s > SECTION_START, 'the TAUNT sign stands where a section may be laid');
+  for (const c of [{ s: Math.round(taunt.s), dx: 2.5 }, { s: Math.round(taunt.s), dx: -2.5 }, { s: Math.round(taunt.s) - 15, dx: 2.5 }, { s: Math.round(taunt.s) + 18, dx: -2.5 }]) {
+    const r = L.setSection({ format: SECTION_FORMAT, version: 0, name: 't', zone: { a: 150, b: 280 }, features: [], curve: [{ id: 'c', span: 30, ...c }] });
+    try {
+      const nt = L.nearestTrail(taunt.x, taunt.z, {});
+      const p = [0, 0];
+      for (let w = -L.TRAIL_HALF_WIDTH; w <= L.TRAIL_HALF_WIDTH; w += 0.25) {
+        L.trailPoint(nt.s, w, p);
+        assert.equal(L.signCollide(p[0], p[1], 0.2, {}), null, `curve ${JSON.stringify(c)} (${r.applied.curve} laid): the post is ${nt.d.toFixed(2)} m from the centre line`);
+      }
+    } finally {
+      L.setSection(null);
+    }
+  }
+});
+
+test('a section tree never stands on a berm', () => {
+  const doc = JSON.parse(read(FEATURES));
+  doc.features.push({ id: 'tb', kind: 'tree', s: 3865, side: 'left', species: 'pine', offset: 2.7, size: 1, yaw: 0 });
+  const r = L.setSection(doc);
+  try {
+    assert.ok(!r.built.includes('tb'), 'the tree was built on the berm');
+    assert.match(r.dropped.find((d) => d.id === 'tb').reason, /berm/);
+  } finally {
+    L.setSection(null);
+  }
+});
+
+test('a section ride never starts on a skills feature', async () => {
+  const { clearAt } = await import('../src/checkpoints.js');
+  const { trailSkills } = await import('../src/world/skillplan.js');
+  const f = trailSkills(0, 8000)[0];
+  const a = Math.round(L.trailAhead(f.s, LEAD));
+  const doc = { format: SECTION_FORMAT, version: 0, name: 't', zone: { a, b: a + 200 }, features: [] };
+  try {
+    const r = await loadSection('x.json', { storage: null, fetch: async () => ({ ok: true, status: 200, text: async () => JSON.stringify(doc) }) });
+    assert.equal(r.error, undefined);
+    assert.ok(clearAt(r.start), `the ride starts at ${r.start.toFixed(1)}, on the ${f.kind} at ${f.s.toFixed(1)}`);
+    assert.ok(L.trailLength(r.start, a) > LEAD - 1, 'never nearer the zone than LEAD');
+  } finally {
+    L.setSection(null);
+  }
+});
+
+test('a section\'s ruts: the nearest ahead is the one ahead, whatever order the document lists them in', () => {
+  const doc = { format: SECTION_FORMAT, version: 0, name: 'r', zone: { a: 3790, b: 3960 }, features: [{ id: 'later', kind: 'ruts', s: 3880, length: 20 }, { id: 'earlier', kind: 'ruts', s: 3845, length: 20 }] };
+  const r = L.setSection(doc);
+  try {
+    assert.deepEqual([...r.built].sort(), ['earlier', 'later']);
+    for (const s of [3800, 3820, 3830]) assert.equal(L.rutAhead(s, 60).authored, 'earlier', 'at ' + s);
+    assert.deepEqual(L.sectionRuts().map((d) => d.authored), ['earlier', 'later']);
+  } finally {
+    L.setSection(null);
+  }
+});

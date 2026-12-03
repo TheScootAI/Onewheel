@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { BACK_OFF, FEATURES, STORE_KEY, SegmentTimer, finishText, formatTime, segLength, segmentsIn, slotLabel } from '../src/segments.js';
 import { startFor } from '../src/checkpoints.js';
 import { BoardSim } from '../src/rider/physics.js';
-import { PLACE_PERIOD, nearestTrail, placeAt, slotType, trailLength } from '../src/world/land.js';
+import { PLACE_PERIOD, nearestTrail, placeAt, setSection, slotType, trailLength } from '../src/world/land.js';
 import { autopilotSteer, autopilotThrottle, cruise, DT } from './helpers.mjs';
 
 /** A Storage stand-in. */
@@ -222,6 +222,26 @@ test('bests: kept, beaten, said only when it matters; the records survive a relo
   t.odo = 0;
   drive(t, 50, 320);
   assert.deepEqual(t.table().map((r) => r.key), ['slot@1', 'ruts@150']);
+});
+
+test('a ride on an editor section keeps no records: the real ones are left as they were', () => {
+  // (a section reshapes the trail under the segments: its times are not the trail's)
+  const before = JSON.stringify({ v: 1, segs: { 'ruts@150': { label: 'Ruts · km 0.2', kind: 'ruts', s: 150, len: 50, best: 6, last: 6, runs: 1 } } });
+  const store = fakeStorage({ [STORE_KEY]: before });
+  setSection({ format: 'trailfloat-section', version: 0, name: 't', zone: { a: 3790, b: 3960 }, features: [] });
+  try {
+    const t = timer(store);
+    t.reset(50, 0);
+    t.odo = 0;
+    const ev = drive(t, 50, 320, 12.5);
+    const ruts = ev.find((e) => e.seg.kind === 'ruts');
+    assert.equal(ruts.time, 4, 'still timed');
+    assert.equal(finishText(ruts).startsWith('New best'), false, 'no new best on a section');
+    assert.equal(store.map.get(STORE_KEY), before, 'nothing written');
+    assert.equal(t.records['ruts@150'].best, 6);
+  } finally {
+    setSection(null);
+  }
 });
 
 test('times read as m:ss.d', () => {
