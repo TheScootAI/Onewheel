@@ -124,7 +124,7 @@ test('the headlight: never by day, at a sunset on High and Ultra only, ?headligh
   }
   assert.equal(headlightWanted(sunset, 'high', null), true);
   const h = sunset.headlight;
-  assert.ok(h.decay === 2 && h.intensity > 0 && h.distance > 0 && h.angle > 0 && h.angle < 60, 'a short warm spot, decay 2');
+  assert.ok(h.decay > 0 && h.intensity > 0 && h.distance > 0 && h.angle > 0 && h.angle < 60, 'a warm spot (its shape: tests/headlight.test.mjs)');
 });
 
 test('the headlight is on while riding (and paused) at full detail only: the first thing shed', () => {

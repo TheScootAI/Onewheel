@@ -392,7 +392,7 @@ Every few minutes the riders have a short conversation, your own rider included.
   lofted tubes in the oaks' bark (the scanned root mat read as a black stain on the pale dirt).
 - `env.js` owns the sun, sky (day or sunset, `src/timeofday.js`), fog and shadow rig, and patches
   three.js shader chunks so every material fades from real shadows to a canopy dapple at distance.
-- **Headlight**: at a sunset on High and Ultra the player's board lights the trail ahead with one real spot light (no shadows; off on the title screen and on the adapt ladder's first rung down; `?headlight=0` / `=1`): `docs/features/headlight.md`.
+- **Headlight**: at a sunset on High and Ultra the player's board lights the trail ahead with one real spot light, a nearly level beam that throws 60 m and leaves the ground at your feet dark (no shadows; off on the title screen and on the adapt ladder's first rung down; `?headlight=0` / `=1`): `docs/features/headlight.md`.
 - `structures.js` (bridges, cabins, lookouts), `greatlake.js` with `lakeplan.js` (a great lake and
   what is on it), `landmarks.js`, `signs.js`, `skills.js` with `skillplan.js` (the skills features), `brushplan.js` (the brush runs, whose bushes `forest.js` plants), `burnplan.js` (the burnt forest: `forest.js` chars its trees, `terrain.js` its ground), `vistaplan.js` (the vistas: the open valley below a mountain, its pines, `env.js`'s thinner haze; and the long views: open land, thin haze, the ground drawn to 1500 m by `terrain.js`, water by `water.js`), `slowplan.js` (boulder gardens, trail splits, fords: drawn by `groundcover.js`),
   `ruts.js` (ruts: long steeps, rut sections), `water.js`, `sidewinder.js` (the real trail's profile).
