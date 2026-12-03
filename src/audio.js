@@ -56,6 +56,15 @@ const SCRAPE_V = 2.5; // m/s from which it is whole (fading in from a standstill
 const SCRAPE_BAND = [1500, 2800]; // Hz: the noise's band centre, light to dug in (a phone speaker carries 1 to 4 kHz)
 const SCRAPE_CHATTER = [14, 26]; // Hz: the stick-slip pulse, slow to fast
 const GRIT_CAP = 0.4; // the loudest a grain of grit may be before the master gain (0.4 x LEVEL is just under full scale)
+let capCurve = null;
+/** The rounding of the sharpest stones (grit and the tail's scrape share it): GRIT_CAP * tanh(x / GRIT_CAP), built once. */
+function gritCapCurve() {
+  if (!capCurve) {
+    capCurve = new Float32Array(1025);
+    for (let i = 0; i < 1025; i++) capCurve[i] = GRIT_CAP * Math.tanh((i / 512 - 1) / GRIT_CAP);
+  }
+  return capCurve;
+}
 
 /** Half a second of silence as a WAV file (see unlock). */
 /**
@@ -464,11 +473,25 @@ export class Sound {
       this._peak();
     }
     if (line.event === 'rutsong' || line.event === 'convo') this.song = { src, g }; // (the lines a fall cuts off: stopSong)
-    // the bed steps back while someone talks
+    // the bed steps back while someone talks, and comes back to where it was: full, or the siren's duck
+    this.duckBy = src; // (the line holding the duck: a cut lets the bed back up only while it is this one, stopSong)
+    this.duckEnd = t0 + d;
+    this._duckBack(t0, 0.25);
+  }
+
+  /**
+   * The riding bed's level from time t: down (DUCK) while the line holding the duck is spoken, then back to full, or
+   * to the siren's duck while the siren sounds. Every change to the duck (a line, a cut, the siren coming or going)
+   * schedules it afresh, so none leaves a stale return behind for another (the siren gone and the bed stuck low).
+   */
+  _duckBack(t, tau) {
     const duck = this.duckBus.gain;
-    duck.cancelScheduledValues(t0);
-    duck.setTargetAtTime(DUCK, t0, 0.04);
-    duck.setTargetAtTime(1, t0 + d, 0.25);
+    const base = this.sir ? SIREN_DUCK : 1;
+    duck.cancelScheduledValues(t);
+    if (this.duckEnd > t) {
+      duck.setTargetAtTime(DUCK, t, 0.04);
+      duck.setTargetAtTime(base, this.duckEnd, 0.25);
+    } else duck.setTargetAtTime(base, t, tau);
   }
 
   /** Cut the rut song, or a conversation's line, off with a short fade (a fall). */
@@ -483,6 +506,12 @@ export class Sound {
     try {
       s.src.stop(t + 0.2);
     } catch (e) {}
+    // the bed comes back now, not at the end the cut line would have had (unless a newer line holds the duck)
+    if (this.duckBy === s.src && this.duckBus) {
+      this.duckBy = null;
+      this.duckEnd = t;
+      this._duckBack(t, 0.25);
+    }
   }
 
   /**
@@ -624,9 +653,7 @@ export class Sound {
     out.gain.value = 0;
     // the sharpest stones are rounded off just below full scale; everything else passes untouched
     const cap = ctx.createWaveShaper();
-    const curve = new Float32Array(1025);
-    for (let i = 0; i < 1025; i++) curve[i] = GRIT_CAP * Math.tanh((i / 512 - 1) / GRIT_CAP);
-    cap.curve = curve;
+    cap.curve = gritCapCurve();
     tone.connect(out).connect(cap).connect(bus);
     const grit = (seconds, perSecond, pebbles) => {
       const src = ctx.createBufferSource();
@@ -755,17 +782,10 @@ export class Sound {
       o.start();
       lfo.start();
       this.buzz = { o, g, lfo, depth };
-      this.beepArmed = true;
     }
-    // sim.beep goes true as the speed passes 22 mph (V_PUSHBACK, or deep duty pushback on a climb)
-    // and false again 1 mph under it; the beep is its rising edge. sim.haptic is the buzz, 0 below
-    // 25 mph (V_BUZZ), rising to 1 at the nosedive speed (physics.js noseSpeed) or as overload builds.
-    if (sim.beep && this.beepArmed && !sim.crashed) {
-      this.beepArmed = false;
-      // (the owner: "remove the first pushback beep": no sound at 22 mph now; sim.beep still drives the rumble pulse and the HUD, the buzz starts at 25)
-    } else if (!sim.beep) this.beepArmed = true;
+    // (the owner: "remove the first pushback beep": no sound at 22 mph, sim.beep; it still drives the rumble pulse and the HUD.)
+    // sim.haptic is the buzz, 0 below 25 mph (V_BUZZ), rising to 1 at the nosedive speed (physics.js noseSpeed) or as overload builds.
     const level = sim.crashed ? 0 : clamp(Math.max(sim.haptic || 0, sim.speedWobble || 0), 0, 1); // (a speed wobble buzzes too: physics.js "Consequence")
-    this.hapticLevel = level;
     const v = level > 0 ? 0.65 * (0.055 + 0.085 * level) : 0; // (0.5 when the owner said "lower the volume of the pushback haptics", then "make pushback haptic sound a SMIDGE louder": 0.65)
     const b = this.buzz;
     b.g.gain.setTargetAtTime(v / 2, t, 0.03);
@@ -783,9 +803,7 @@ export class Sound {
       const out = ctx.createGain();
       out.gain.value = 0;
       const cap = ctx.createWaveShaper();
-      const curve = new Float32Array(1025);
-      for (let i = 0; i < 1025; i++) curve[i] = GRIT_CAP * Math.tanh((i / 512 - 1) / GRIT_CAP);
-      cap.curve = curve;
+      cap.curve = gritCapCurve();
       // the chatter: a gain whose level a sawtooth pulses between about a third and all
       const chat = ctx.createGain();
       chat.gain.value = 0.65;
@@ -831,26 +849,6 @@ export class Sound {
     r.bp.frequency.setTargetAtTime(SCRAPE_BAND[0] + (SCRAPE_BAND[1] - SCRAPE_BAND[0]) * scrape, t, 0.1);
     r.lfo.frequency.setTargetAtTime(SCRAPE_CHATTER[0] + (SCRAPE_CHATTER[1] - SCRAPE_CHATTER[0]) * clamp(sp / 8, 0, 1), t, 0.1);
     r.saw.frequency.setTargetAtTime(70 + 8 * sp, t, 0.1);
-  }
-
-  /** The pushback warning: one short, clear pip (loud enough to cut through the ride on a phone). */
-  beep() {
-    const ctx = this.ctx;
-    if (!ctx) return;
-    for (const [dt, f] of [[0, 1760]]) {
-      const t = ctx.currentTime + dt;
-      const o = ctx.createOscillator();
-      o.type = 'triangle';
-      o.frequency.value = f;
-      const g = ctx.createGain();
-      g.gain.setValueAtTime(0, t);
-      g.gain.linearRampToValueAtTime(0.07, t + 0.006);
-      g.gain.setValueAtTime(0.07, t + 0.07);
-      g.gain.linearRampToValueAtTime(0, t + 0.09);
-      o.connect(g).connect(this.master);
-      o.start(t);
-      o.stop(t + 0.1);
-    }
   }
 
   _bird() {
@@ -1251,7 +1249,7 @@ export class Sound {
    * up and down while it drives in, the two-tone hi-lo once it has stopped. Call every frame: `level`
    * 0..1 (0 lets it die away), `pan` -1..1 and `far` metres from the camera, `closing` m/s toward it
    * (Doppler), `hilo` stopped. Straight to the master (not the bed's bus); the bed steps back under it
-   * once as it starts and comes back once as it ends, so it never fights a spoken line's duck.
+   * once as it starts and comes back once as it ends, scheduled with a spoken line's duck (_duckBack).
    */
   siren(level, pan = 0, far = 0, closing = 0, hilo = false) {
     const ctx = this.ctx;
@@ -1262,8 +1260,8 @@ export class Sound {
       if (!s) return;
       s.g.gain.setTargetAtTime(0, t, 0.15);
       for (const o of s.osc) o.stop(t + 1);
-      this.duckBus.gain.setTargetAtTime(1, t, 0.4);
       this.sir = null;
+      this._duckBack(t, 0.4); // (full again, or after the line being spoken)
       return;
     }
     if (!s) {
@@ -1298,7 +1296,7 @@ export class Sound {
       else g.connect(this.master);
       for (const x of [o, o2, lfo]) x.start(t);
       this.sir = { o, o2, lfo, depth, depth2, lp, g, pn, hilo: false, osc: [o, o2, lfo] };
-      this.duckBus.gain.setTargetAtTime(SIREN_DUCK, t, 0.3);
+      this._duckBack(t, 0.3); // (down to SIREN_DUCK now, or as the line being spoken ends)
     }
     const r = this.sir;
     if (hilo !== r.hilo) {

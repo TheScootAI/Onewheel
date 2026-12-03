@@ -722,7 +722,7 @@ async function boot() {
     }
   };
   // the tail down a steep face (physics.js "Tail drag"; docs/features/tail-drag.md): the scrape starting, a commit, a face
-  // ridden out, for the voices (chatter.js STEEP_EVENTS: silent until recorded). The scrape itself is heard (audio.js
+  // ridden out, for the voices (chatter.js STEEP_EVENTS, recorded for all nine riders). The scrape itself is heard (audio.js
   // _scrape), seen (dust.js) and felt (feel(): the 'scrape' channel) from sim.tailScrape (a face's or a quick stop's slam);
   // the HUD's "Lean forward" line from sim.faceScrape (a face's only).
   sim.onTail = (phase) => chatter.event({ type: 'steep', phase, who: 'player' });
@@ -900,7 +900,8 @@ async function boot() {
 
   /** Start riding from the menu, or resume from pause. */
   function start() {
-    if (state === 'riding' || state === 'workshop' || state === 'over' || picks.pending > 0) return;
+    // (not inside a respawn's or a fresh ride's fade: a Resume tap or P there would flip the state mid-teleport)
+    if (respawning || state === 'riding' || state === 'workshop' || state === 'over' || picks.pending > 0) return;
     if (state === 'menu') {
       chatter.event({ type: 'start' });
       hud.newRide();
@@ -996,9 +997,9 @@ async function boot() {
     hud.fade(true);
     setTimeout(() => {
       rideOver.hide();
-      headlightShed = false; // (a fresh ride tries the headlight again)
       resetTo(startS);
       resetTaunt();
+      newRideState();
       respawning = false;
       state = 'menu';
       menuPaused = false;
@@ -1226,10 +1227,14 @@ async function boot() {
     setTimeout(() => {
       resetTo(st.s);
       if (state === 'paused') {
+        // paused, a checkpoint is a fresh ride that never passes through start()'s menu branch: what that does for a ride
         hud.newRide();
         traffic.passersby.newRide();
         resetTaunt();
         lowPending = false;
+        segToast = null;
+        chatter.event({ type: 'start' }); // (its per-ride state; the friend's "let's go" line it queues is dropped while paused)
+        newRideState();
       }
       respawning = false;
       hud.fade(false);
@@ -1358,6 +1363,20 @@ async function boot() {
   let acc = 0;
   let summited = 0; // slot of the last mountain whose lookout the rider reached
   let sidewound = 0; // the last Sidewinder toast shown (slot and stage)
+  /**
+   * What one ride remembers that nothing else resets: called for a fresh ride (freshRide) and for a checkpoint picked
+   * while paused (pickStart). start()'s menu branch, resetTo and resetTaunt do the rest.
+   */
+  function newRideState() {
+    summited = 0;
+    sidewound = 0;
+    lipDrop = null; // (the steep drop the friends stood at, and the one the player was cheered down: dropCheer)
+    lipCheered = null;
+    pushbackSaid = false;
+    headlightShed = false; // (a fresh ride tries the headlight again)
+    // the build line: paused, where the board now is (as pause() shows it); otherwise the plain build
+    document.getElementById('build').textContent = state === 'paused' ? BUILD_TEXT + ' · z ' + Math.round(trailS()) + ' m' : BUILD_TEXT;
+  }
   function tick(dt, inp) {
     acc += dt;
     friends.raceHold = ambulance.holds; // (race mode pauses while the ambulance has the ride: buddy.js)

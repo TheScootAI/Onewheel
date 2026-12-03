@@ -71,6 +71,8 @@ export class Hud {
   }
   toggleFps() {
     this.showFps = !this.showFps;
+    this.fpsAcc = 0; // (a fresh count: nothing left over from the last time it was on)
+    this.fpsN = 0;
     this.el.fps.style.display = this.showFps ? 'block' : 'none';
   }
   /** Race mode on or off (the taunt, docs/features/taunt.md): a short RACE at the end of the TOP / BEST line while it is on. */
@@ -249,14 +251,18 @@ export class Hud {
       if (this.hintTimer <= 0) e.hint.style.opacity = 0;
     }
 
-    if (this.showFps) {
-      this.fpsAcc += dt;
-      this.fpsN++;
-      if (this.fpsAcc > 0.5) {
-        e.fps.textContent = `${Math.round(this.fpsN / this.fpsAcc)} fps  ${info()}`;
-        this.fpsAcc = 0;
-        this.fpsN = 0;
-      }
+    if (this.showFps) this._fps(dt, info);
+  }
+
+  /** The FPS readout: frames over the seconds they took, every half second. Paused (dt 0: game time stands still) is not counted. */
+  _fps(dt, info) {
+    if (!(dt > 0)) return;
+    this.fpsAcc += dt;
+    this.fpsN++;
+    if (this.fpsAcc > 0.5) {
+      this.el.fps.textContent = `${Math.round(this.fpsN / this.fpsAcc)} fps  ${info()}`;
+      this.fpsAcc = 0;
+      this.fpsN = 0;
     }
   }
 }

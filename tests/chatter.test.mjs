@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { Chatter, FIRST_WAIT, CONVO, CONVOS, CONVO_CAST, CONVO_SPEAKERS, CONVO_TRIO, EVENTS, HEAR_DIST, NONVERBAL, PASSER_VOICE, SIGNATURE_EVENTS, STRANGER_VOICE, convoLines, rideVoices } from '../src/chatter.js';
+import { Chatter, STEEP_EVENTS, FIRST_WAIT, CONVO, CONVOS, CONVO_CAST, CONVO_SPEAKERS, CONVO_TRIO, EVENTS, HEAR_DIST, NONVERBAL, PASSER_VOICE, SIGNATURE_EVENTS, STRANGER_VOICE, convoLines, rideVoices } from '../src/chatter.js';
 import { LINES, passerScript, SHOUTS } from '../src/world/passersby.js';
 import { Sound } from '../src/audio.js';
 
@@ -1105,6 +1105,59 @@ test('a fall cuts a conversation off: the line stops, the ouch is at once, the r
     assert.ok(after[0].at - t0 < 0.05, 'at once');
     assert.equal(turnsOf(after).length, 0, 'no further turn, and the next conversation is minutes away');
   }
+});
+
+test('a line that will not be said never cuts a conversation: one on its cooldown, one nobody near can say', () => {
+  const steep = { type: 'steep', phase: 'scrape', who: 'player' };
+  const steepBank = () => {
+    const b = convoBank();
+    for (const c of NINE) for (const e of STEEP_EVENTS) b[c][e] = [0, 1].map((v) => ({ t: 50 + v * 2, d: 1.2, text: `${c} ${e} ${v}` }));
+    return b;
+  };
+  // (the reviewer's repro: every steep face sends a scrape; the second inside its 20 s cooldown cut the talk and said nothing)
+  for (const [label, before, ev, state] of [
+    ['steep scrape on its cooldown', (ch) => ch.said.set('steepScrape', ch.now - 5), steep, trio()],
+    ['a friend dropping in on its cooldown', (ch) => ch.said.set('dropGo', ch.now - 1), { type: 'dropGo', who: 1 }, trio()],
+    ['a cheer with nobody in earshot', () => {}, { type: 'dropCheer' }, trio({ dist: [HEAR_DIST + 20, HEAR_DIST + 30] })],
+  ]) {
+    const ch = new Chatter(steepBank(), 4);
+    const live = [];
+    while (!live.length) run(ch, DT, trio(), live);
+    assert.ok(ch.convo, label);
+    run(ch, 0.5, state, live);
+    before(ch);
+    ch.event(ev);
+    run(ch, DT, state, live);
+    assert.equal(ch.songCut, false, `${label}: the line being said is not cut`);
+    assert.ok(ch.convo, `${label}: the conversation goes on`);
+    run(ch, WHOLE, state, live);
+    const cs = convosOf(live);
+    assert.equal(cs[0].turns.length, CONVOS[cs[0].id].length, `${label}: all of it`);
+  }
+  // the same scrape off its cooldown still cuts it, and is said at once
+  const ch = new Chatter(steepBank(), 4);
+  const live = [];
+  while (!live.length) run(ch, DT, trio(), live);
+  run(ch, 0.5, trio());
+  ch.event(steep);
+  assert.equal(ch.songCut, true);
+  const after = run(ch, 10, trio());
+  assert.equal(after[0].event, 'steepScrape');
+  // between two turns (CONVO.gap) nothing is being said, so there is no line to cut short to make room, and the quiet a
+  // friend dropping in needs (QUIET) is not there in the gap: it is not cut there for nothing. (Once the next turn starts,
+  // cutting that turn does make the room: then it cuts, and is said.)
+  const g = new Chatter(steepBank(), 4);
+  const heard = [];
+  while (!heard.length) run(g, DT, trio(), heard);
+  while (g.now < g.convoUntil) run(g, DT, trio(), heard);
+  assert.ok(g.convo && g.speaking, 'in the gap after the first turn');
+  g.event({ type: 'dropGo', who: 1 });
+  assert.ok(g.convo, 'not cut in the gap');
+  assert.equal(g.songCut, false);
+  run(g, WHOLE, trio(), heard);
+  const gc = convosOf(heard);
+  const go = heard.findIndex((l) => l.event === 'dropGo');
+  assert.ok(gc[0].turns.length === CONVOS[gc[0].id].length || (go > 0 && heard[go - 1].event === 'convo'), 'all of it, or cut by the line that is then said');
 });
 
 test('anything else above the chat cuts it off too: a stranger, steep-drop talk; a near miss does not', () => {

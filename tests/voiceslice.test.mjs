@@ -250,3 +250,68 @@ test('say(): later than VOICE_LATE it is skipped; a cut (stopSong) stops a conve
   assert.equal(s.ctx.sources.length, n0 + 1, 'the conversation line cut before it started; the ouch played');
   assert.equal(s.voiceStats().skipped, 2);
 });
+
+/** A duck gain that records what is asked of it: [what, value, time]. */
+function duckRecorder() {
+  const log = [];
+  return { log, gain: { cancelScheduledValues: (t) => log.push(['cancel', null, t]), setTargetAtTime: (v, t) => log.push(['target', v, t]) } };
+}
+test('the duck: back to the siren level (not full) under the siren; a cut song brings the bed back now, not at the line end', async () => {
+  const s = await voiced(() => 1);
+  const line = { character: 'gent', event: 'convo', ...voices.gent.lines.convo[0] };
+  const ouch = { character: 'gent', event: 'ouch', ...voices.gent.lines.ouch[0] };
+  s.prepare([{ character: 'gent', event: 'convo', variant: 0 }, { character: 'gent', event: 'ouch', variant: 0 }]);
+  await wait(30);
+  // under the siren (audio.js siren(): the bed already stepped back to SIREN_DUCK), the line's duck returns to it
+  s.duckBus = duckRecorder();
+  s.sir = { stand: 'in' };
+  assert.equal(s.say(line), true);
+  const back = s.duckBus.log.filter(([w]) => w === 'target').at(-1);
+  assert.equal(back[1], 0.6, `the bed comes back to the siren's duck, not ${back[1]}`);
+  s.sir = null;
+  // a conversation line cut half way (a fall): the bed comes back now, and nothing later sends it anywhere
+  s.duckBus = duckRecorder();
+  s.ctx.currentTime = 10;
+  s.say(line);
+  s.ctx.currentTime = 10.5;
+  s.stopSong();
+  const log = s.duckBus.log;
+  const cancel = log.findLastIndex(([w, , t]) => w === 'cancel' && t === 10.5);
+  assert.ok(cancel > 0, 'the scheduled return at the line end is cancelled');
+  const after = log.slice(cancel + 1);
+  assert.deepEqual(after.map(([w, v]) => [w, v]), [['target', 1]], 'and the bed rises at once');
+  assert.ok(after[0][2] <= 10.55, `at ${after[0][2]}`);
+  // a newer line holds the duck: a stale stopSong leaves it alone
+  s.duckBus = duckRecorder();
+  s.say(line);
+  s.say(ouch);
+  const n = s.duckBus.log.length;
+  s.stopSong();
+  assert.equal(s.duckBus.log.length, n, 'the ouch keeps its duck');
+  // a line started under the siren, and the siren gone before it ends: the bed comes back to full, not stuck at the siren's duck
+  s.duckBus = duckRecorder();
+  s.ctx.currentTime = 20;
+  s.sir = { g: { gain: { setTargetAtTime() {} } }, osc: [] };
+  s.say(ouch);
+  s.ctx.currentTime = 20.1;
+  s.siren(0);
+  assert.equal(settled(s.duckBus.log), 1, 'full once the line is over');
+  // and the siren coming in under a line: the bed stays down for the line, then settles at the siren's duck
+  s.duckBus = duckRecorder();
+  s.ctx.currentTime = 30;
+  s.say(ouch);
+  s.sir = { g: { gain: { setTargetAtTime() {} } }, osc: [] }; // (siren() builds its oscillators first; the duck is what is pinned here)
+  s.ctx.currentTime = 30.1;
+  s._duckBack(30.1, 0.3);
+  assert.equal(settled(s.duckBus.log), 0.6);
+  s.sir = null;
+});
+/** Where a recorded duck ends up: cancelScheduledValues(t) drops what was scheduled from t on; the latest target wins. */
+function settled(log) {
+  let ev = [];
+  for (const [w, v, t] of log) {
+    if (w === 'cancel') ev = ev.filter((e) => e.t < t);
+    else ev.push({ v, t });
+  }
+  return ev.reduce((a, e) => (e.t >= a.t ? e : a), { v: null, t: -Infinity }).v;
+}
