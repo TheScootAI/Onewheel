@@ -247,3 +247,30 @@ board **tail down** on the bench. Rail guards **Rider** or one of 12 colours, bu
   in (the timber starts as one-pixel stand-ins, so there is no recompile and no pop).
 - Sticks: left up/down = speed, right left/right = steer, nothing else. Camera third person only. Speeds: beep 22 mph, buzz 25, nosedive 30 (32 down, 28 up).
 - Push to `main` and the working branch (fast-forward only); a try-it link after every user-visible change.
+
+
+## Moved from CLAUDE.md (2026-12-03, verbatim)
+
+- Shape wide things on `offTrail(x, z)` (offset at the same z), never on
+  `nearestTrail` (its nearest point jumps on the inside of a bend).
+- A place's influence must end inside its slot (`PLACE_PERIOD` > twice its reach) and fade to
+  nothing before it ends, or the ground steps at the boundary.
+
+
+The owner's rule for every session and every repo: use subagents as much as possible. Act as the orchestrator. Split the work into jobs, give each to a subagent, run independent jobs in parallel, and choose each subagent's model by the job (the Agent tool's `model` option):
+
+- `fable`: architecture, design, creative work, hard debugging, review that needs judgment.
+- `opus`: substantial implementation of an agreed design, multi-file refactors, careful code review.
+- `sonnet`: simple adjustments to existing logic, tuning numbers, small fixes, tests, docs, routine publishing.
+- `haiku`: purely mechanical lookups (grep, listing files, formatting).
+
+Brief each subagent fully: it knows nothing else. Keep decisions and the final report in the orchestrating session, and say which jobs went to which model. The owner wants cheaper models for simple work.
+
+
+
+the header of `physics.js`: heading =
+`(sin yaw, 0, cos yaw)`, increasing yaw turns *left* as seen from behind, board +X is the
+left of the nose, `steer > 0` means turn right relative to the direction of travel,
+`travelSign` is -1 riding switch. Steering was shipped mirrored twice by reasoning about
+this instead of testing it. Change a sign only together with the tests in
+`tests/physics.test.mjs`.

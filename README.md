@@ -205,8 +205,8 @@ and a speed there that the flat tread cannot, and if you drift wide it catches y
 **Berm jumps.** At the end of some berms (27 in the first 43 km) a dirt ramp runs up onto a big mossy boulder on the outside of the bend: hold the wall's line out of the corner and it throws you 0.5 to 1.5 m up; stay on the tread and it is not there. About a third face the other way, for riding the corner back (`?start=bermjump`).
 
 **Flow section.** 0.6 km in, past a brown FLOW SECTION sign, the trail snakes through nine tall berms
-(1.4 m, taller than any other on the trail) standing on alternate sides: ride up one, turn on it, come down,
-cross the tread and ride up the next one on the other side. 266 m of smooth dirt with nothing on it, a little
+(1.4 m, taller than any other on the trail) standing on alternate sides 17 m apart, each one's fall running on under the next one's rise: ride up one, turn
+on it, come down and straight up the next one on the other side. 252 m of smooth dirt with nothing on it, a little
 downhill. The centre line is easy at any Redwood speed; the walls are the line to pick, and from about 22 mph
 you need them. It rides both ways. There is one in the first 43 km of trail and another 58 km in
 (`?start=flow`, `?start=flow:2`); it has its own segment time.

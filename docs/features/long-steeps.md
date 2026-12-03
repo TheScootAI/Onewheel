@@ -208,3 +208,7 @@ Not checked (no GPU, no phone): how the wobble reads at speed, the rumble on a r
 ## Summary moved from CLAUDE.md (2026-12-01, verbatim)
 
 36-52 m at 33-44 % (4 in z 0-31200); rut sections (13).
+
+## Moved from CLAUDE.md (2026-12-03, verbatim)
+
+"; rut physics only where `_g.r > 0`; under `RUT_SAFE` no kick, from 10.7 mph" and "; followers ride at `V_RUT`, friends never bail."
