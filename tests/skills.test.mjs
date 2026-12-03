@@ -425,7 +425,7 @@ test('its side is a wall: slowly it turns a board back, at speed it is what ridi
 });
 
 test('the seesaw: one end down, it tips as the wheel crosses the pivot, and the plank is always under the wheel', () => {
-  assert.ok(byKind('seesaw').length >= 4); // (5 until the flow section at 522 took the first)
+  assert.ok(byKind('seesaw').length >= 3); // (5 until the flow section at 522 took the first; 4 until the seesaw grew to 6.6 m, 2026-12-03, and one no longer fitted)
   for (const f of byKind('seesaw')) {
     const mid = f.L / 2;
     // the law: near end down before the pivot, level on it, far end down beyond; turning over within SEESAW_TURN
