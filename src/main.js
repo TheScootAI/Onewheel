@@ -1406,6 +1406,7 @@ async function boot() {
     so.enabled = state === 'riding';
     so.step(dt, { v: sim.v, grounded: sim.grounded, busy: sim.crashed || rider.fall.active || rider.rise > 0 || respawning || ambulance.holds, thr: inp.thr, steer: inp.steer, jump: inp.jump, decel: -(sim.accel || 0) * Math.sign(sim.v) });
     sim.quickStop = so.braking;
+    sim.stoodOff = so.state === 'off'; // (audio.js: the motor's hum stops while the rider stands beside the board)
     // the tail drags down a steep face (physics.js "Tail drag"): the player's board, while riding (not on the title
     // screen's backdrop); ?tail=0 turns it off
     sim.tailDrag = state === 'riding' && tailOn;
