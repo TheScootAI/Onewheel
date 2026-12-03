@@ -157,7 +157,7 @@ off at once and back on; a stick held through the press waits for the middle; th
 (braking, then off; a push forward or the button calls it off; riding switch forward on the stick is back: still
 braking; never in the air; a fall ends it); the numbers on the real board (25 mph, pushback, Redwood, 12 mph,
 switch: no fall, no overload, never rolls back, held still after); then through the real pose solver, regular and
-goofy, three leg lengths: legs keep their length, the nose foot on the ground ahead on the toe side, the rear on the
+goofy, three leg lengths: legs keep their length, the nose foot on the ground (side: beside the middle of the deck on the heel side; back: ahead on the toe side), the rear on the
 tail pad, hands on the hips with the elbows out, standing; and riding (`offForce` 0) the pose is exactly as before.
 `tests/padnav.test.mjs` (X riding is `stepoff`, listed in every Controls group), `tests/input.test.mjs` (key X).
 
