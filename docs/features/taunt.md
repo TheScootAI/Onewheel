@@ -31,37 +31,70 @@ starts friendly, and no timer, positions or score are added.
 
 `buddy.mode` is the switch and `buddy.race` (0..1) eases toward it, in over 1.25 s and out over 2 s (`RACE_RATE`), so
 neither way is a lurch. Everything is blended by `race` or gated on `race > 0`; with the mode never toggled the friends
-ride bit for bit as before (fingerprint of six rides, autopilot and `hold`, planned falls on, identical before and after).
+ride bit for bit as before (five rides, autopilot player, planned falls on, hashed at 575933e: `tests/taunt.test.mjs`).
 
-- **They hold the front.** Their lead is the closest one whatever the speed (`leadAt(lead, 1)`: 4 and 5.1 m), and their
-  speed is the player's plus what closes on that spot: `pv + clamp(-err * 0.55, -RACE_BACK 2.5, RACE_SURGE 2.2)`, in
-  place of their own pace (which at 13 mph carries them 50 m off and makes them wait).
-- **They re-pass.** Passed, there is no `FOLLOW_GRACE`: a `follow` heads straight back for its spot at up to
-  `RACE_SURGE` over the player (friendly: `V_DRIFT` 1.5 after 10 s). `LEFT_BEHIND` chases are as before (`V_CHASE`).
-- **Nobody is waited for.** No pulling over (`wait`), no easing off for a slow player, no oblivious, no yields
-  (`YIELD_EVERY`), and no standing at a steep drop's lip (they roll it at `V_ROLL`, as a follower: `steepSpeed`).
-- **Faster.** Their ceiling rises from `V_MAX` 12.2 m/s (27.3 mph) toward `V_RACE` 13.0 m/s (29.1 mph), never within
-  `NOSE_MARGIN` 0.45 m/s (1 mph) of the nosedive speed of their own board here or on the steepest climb in the next 20 m
-  (`noseSpeed`: 30 mph flat, 28 up a 10% climb, where `V_MAX` holds; 32 down, where `V_RACE` holds). Why 29: a friend at
-  27 can never re-pass a player holding 27 to 29.9 (the last of the buzz before the nose drops), and 29 leaves a mile an
-  hour under the flat nosedive. Pushback and the buzz are the board's: friends have `overload` cleared every step, as
-  always, so they never nosedive; the cap is what keeps them out of nosedive territory.
-- **Berms harder.** A bermed bend's speed limit (`bendSpeed`) is `RACE_BERM` 10% higher per metre of wall (the walls are
-  0.75 to 1.4 m: 7 to 14%). There is no separate pump: the bend limit is what holds them back in a pump track.
+**Racing, not pace-matching (2026-12-03).** The owner: "We also need to work on the other riders when we taunt. They just
+seem to match my speed. We were going 20 together and then I floored it and they just stayed right in front of me at the
+same distance. They need some racing logic if we can." The cause: the first race mode held the closest lead (4 / 5.1 m) at
+`pv + clamp(-err * 0.55, -RACE_BACK, RACE_SURGE)`, the player's speed plus a spring to that spot, so whatever the player did
+the friends did too. That is gone (`RACE_SURGE`, `RACE_BACK` removed). Now:
+
+- **Flat out, whatever the player does.** Once eased in, the target speed is `_raceMax` (from `V_MAX` 12.2 m/s toward
+  `V_RACE` 13.0, 29.1 mph, never within `NOSE_MARGIN` 1 mph of the nosedive speed here or up the climb in the next 20 m),
+  then held by the trail only (`_raceSpeed`, below). No player's speed in it, so a friend in front pulls away from a slower
+  player and a faster one reels it in; a friend behind comes by as soon as it can. No lead to hold, no `FOLLOW_GRACE`, no
+  rubber band. Pinned: in front, the friends' ride is identical to the last bit whether the player holds 20 or floors it.
+- **The player's speed still counts in four local places**, none of them a pace: coming by the player round a bend within
+  `RACE_NEAR` (6 m ahead to `follow` + 4 behind) at the player's speed plus `RACE_PASS` 2 m/s at the least, or as fast as
+  `A_CATCH_RACE` 4.2 m/s^2 allows (friendly `A_CATCH` 3, plus 1); the single file rules (a brush run, a deck, a boulder
+  garden, `roomToPass`: nobody passes there); far out of sight in front (`RACE_AWAY` 250 to 400 m: it eases to no more than
+  the player's speed, so it does not ride out of the world; it is never brought back); and `RACE_BLOCK` below.
+- **Passing on either side.** Behind, with no room on its own side (`roomToPass`) but room on the other, it goes by on the
+  other (`passSg`), and stays there while that side is clear.
+- **Defends without boxing in.** Just in front (1.5 to 8 m) of a player who is closing, it moves up to `RACE_BLOCK` 0.35 m
+  toward their line, never more than `RACE_BLOCK_MAX` 0.5 m across the centre: the other half of the tread stays open.
+- **Its own corner law.** Flat out, physics.js `bendSpeed` (which only slows for bends under 15 m) let a friend run wide
+  off a bridge's side and into a brush run's bushes. `raceBend`: every bend in the next `RACE_SEARCH` 45 m at
+  `RACE_GRIP` 4.6 m/s^2 of sideways pull at most, braked for at `RACE_BRAKE` 2 m/s^2; over a short bridge it comes in to
+  the middle (`spanHold`, within 0.3 m) at no more than `V_SPAN` 9.8 m/s (22 mph). Berms: a bermed bend's limit is
+  `RACE_BERM` 10% higher per metre of wall.
+- **Nobody is waited for.** No pulling over (`wait`), no easing off for a slow player, no yields, no standing at a steep
+  drop's lip (they roll it at `V_ROLL`, `steepSpeed`).
+- **Left far behind** (`TOO_FAR`): put `RACE_LOST` 300 m back, still chasing, never handed the front (friendly: put in front).
+- **Toggled back**, a friend way up the trail does what friendly does that far ahead: pulls over and waits. Its target
+  falls at `RACE_COOL` 2 m/s^2 at most (`coolV`, never over `trailSpeed`), so it rolls to a stop, it does not stand on the
+  brake (5.4 m/s^2 without it).
 - **What does not change:** slow places (ford, boulder garden, split, ruts, steep drops and grand hills: `steepSpeed`,
-  `rutSpeed`, `slowSpeed`), single file, `roomToPass`, decks, brush runs, water, `A_CATCH` passing round a bend, riding
-  round anyone down (`_avoid`), the pile-up rules (`pileups.md`), the friends' "never bail" switches (ruts, fords,
-  wobble), and the planned falls' timer.
+  `rutSpeed`, `slowSpeed`), single file, decks, brush runs, water, riding round anyone down (`_avoid`), riders solid
+  (`separate`, `RIDER_SPACE`), the pile-up rules (`pileups.md`), the friends' "never bail" switches, the planned falls' timer.
+  Pushback and the buzz are the board's: `overload` is cleared every step, so they never nosedive; the cap keeps them out
+  of nosedive territory.
 - **Pauses** while the player is down (`player.crashed`: they come back to check on you, `return`, as always) and while
   the ambulance has the ride (`friends.raceHold`, set every tick in `main.js`), easing back in after.
 
+### Numbers (headless, `tests/pileup-crew.mjs`: autopilot player, two friends, from z 420, no planned falls)
+
+The owner's report replayed: the player at 20 mph for 20 s, then flat out (25 mph, Redwood's cap; the autopilot averages
+about 23 with the bends). Gaps in metres of trail, friend 0 / friend 1.
+
+| | 4 s | 20 s (at 20 mph) | 30 s | 44 s (floored) |
+| --- | --- | --- | --- | --- |
+| friendly (unchanged) | 10.4 / 13.1 | 5.0 / 4.7 | 1.0 / 4.3 | 3.3 / 4.3 |
+| race, before | 3.8 / 5.3 | 3.3 / 4.4 | 2.4 / 4.3 | 3.3 / 4.4 |
+| race, after | 20.9 / 24.0 | 65.3 / 71.8 | 68.0 / 76.5 | 82.0 / 94.0 |
+
+Before, the racing friends sat 3 to 4 m ahead at whatever speed the player rode (exactly the report). After, they are at
+28 mph within 4 s and keep pulling away from a floored player (27 to 28 mph on the straights against the player's 23 to 25;
+they lose some in the bends, which they take at `RACE_GRIP`). From 30 to 34 m behind a 25 mph player on open trail (z 3000,
+17000) they come by within about 25 s and are 20 m and more ahead by 48 s, never through the player, nobody down. From
+z 420 (the mountain's approach, no room either side) they stay behind: there is nowhere to pass.
+
 ### Planned falls in a race
 
-A racing friend rides 4 to 5 m in front, under `FALL_CLEAR_MIN` (1.5 s of the player's speed) at anything over 3 m/s, so
-`_fallFair` (`pileups.md`) defers a due planned fall for as long as it holds the front: in the measurements below no
-racing friend had a planned fall at all. That is the pile-up rule doing its job (a fall 4 m ahead is under anyone's
-reaction time); the falls come back as soon as the player drops back, falls, or the race is called off. If the owner wants
-racing friends to crash now and then, the lever is a race-only fall that waits for a gap (not in this change).
+A racing friend is usually well clear of the player, so `_fallFair` (`pileups.md`) lets its planned falls happen as in
+friendly riding; one that falls up the trail is then a body in the player's way like any other (a pile-up if ridden into).
+Only while it is within `FALL_CLEAR_MIN` of the player's speed (just passing, or being passed) is a due fall deferred. Measured over
+4 minutes from z 420 (falls on): 13 mph, racing 2 friend falls (friendly 0); 20 mph, racing 1 (friendly 1); no pile-ups.
 
 ## What is said (`chatter.js` "the taunt", text in `tools/voices.mjs` TAUNT_LINES)
 
@@ -81,5 +114,4 @@ Lines are written for any pairing and one or two friends (no names, no "you two"
 
 ## Unverified
 
-How it feels; a real pad's L1 (any standard-mapping pad has it at index 4); the rumble; whether a racing friend 4 m ahead
-at 25 mph and more reads well on the phone; how the recorded lines sound (nobody has heard them on a device).
+How it feels (whether racing friends now feel like a race, or simply vanish up the trail at 13 to 20 mph); a real pad's L1 (any standard-mapping pad has it at index 4); the rumble; how the recorded lines sound (nobody has heard them on a device).

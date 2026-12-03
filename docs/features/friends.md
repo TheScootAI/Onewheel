@@ -156,11 +156,16 @@ landing, and a player who rams a friend in a boulder garden shoves it along the 
 The owner: "And I want a way to taunt the friends. L1 on the controller should give them a verbal taunt and then they will
 ride more aggressively and it will feel more like a race. Press it again to verbally move back to a friendly pattern."
 Everything above is the friendly mode, the default on every new ride. `buddy.mode` 'race' (set by `friends.setMode`, held
-for every slot) eases `buddy.race` 0..1 in over 1.25 s and out over 2 s; while it is above 0 a friend holds the closest
-lead (4 / 5.1 m) at the player's speed, re-passes at once (no `FOLLOW_GRACE`, up to `RACE_SURGE` 2.2 m/s over the player),
-never waits, eases off, yields or ponders a drop, may go up to `V_RACE` 13.0 m/s (29.1 mph; never within `NOSE_MARGIN`
-1 mph of the nosedive speed of the climb ahead) and takes bermed bends `RACE_BERM` faster. Slow places, single file,
-passing room, decks, brush, water, `_avoid` and the pile-up rules are unchanged. Paused while the player is down or the
-ambulance holds (`raceHold`). With the mode never toggled the friends ride bit for bit as before. A racing friend 4 m
-ahead defers its planned falls (`_fallFair`): none in the measurements. Full write-up and numbers: `taunt.md`.
+for every slot) eases `buddy.race` 0..1 in over 1.25 s and out over 2 s. While it is above 0 a friend RACES (2026-12-03,
+the owner: "They just seem to match my speed. We were going 20 together and then I floored it and they just stayed right in
+front of me at the same distance. They need some racing logic if we can."): its target speed has no player's speed in it,
+flat out up to `V_RACE` 13.0 m/s (29.1 mph; never within `NOSE_MARGIN` 1 mph of the nosedive speed of the climb ahead),
+held only by the trail (`raceBend`, short bridges `spanHold`, berms `RACE_BERM`, the slow places). A friend ahead pulls
+away from a slower player, one behind comes by (on the other side when its own has no room: `passSg`). It never waits,
+eases off, yields or ponders a drop; far out of sight (`RACE_AWAY` 250 to 400 m) it sits up, left `TOO_FAR` behind it is
+put `RACE_LOST` 300 m back, never in front. Just ahead of a closing player it edges toward their line (`RACE_BLOCK`).
+Toggled back it eases down at `RACE_COOL` 2 m/s^2 into the friendly pattern (way ahead: it pulls over to wait). Single
+file, passing room, decks, brush, water, `_avoid` and the pile-up rules are unchanged. Paused while the player is down or
+the ambulance holds (`raceHold`). With the mode never toggled the friends ride bit for bit as before (five hashed rides in
+`tests/taunt.test.mjs`). Full write-up and numbers: `taunt.md`.
 
