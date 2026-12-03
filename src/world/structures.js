@@ -15,7 +15,7 @@ import { PAPER_STYLE } from '../timeofday.js';
 import { hex } from './paper.js';
 import { paperMat } from './lowpoly.js';
 import * as THREE from 'three';
-import { cabinCollide, groundHeight, lookoutPlan, trailBridges, trailCabins, trailDX, trailHeight, trailHeading, trailPlaces, trailX, bridgeRails, BRIDGE_HALF_WIDTH, PLACE_PERIOD, RAIL_D, RAIL_POST, RAIL_TOP } from './land.js';
+import { cabinCollide, cabinParts, groundHeight, lookoutPlan, trailBridges, trailCabins, trailDX, trailHeight, trailHeading, trailPlaces, trailX, bridgeRails, BRIDGE_HALF_WIDTH, PLACE_PERIOD, RAIL_D, RAIL_POST, RAIL_TOP, CABIN_LOG } from './land.js';
 import { makeRng } from '../util.js';
 import { unitBox, unitLog } from '../storybook/paint.js';
 import { storybookCabin, timberMaterial } from '../storybook/build.js';
@@ -138,7 +138,8 @@ export function buildCabin(c, material) {
   const shade = (rgb, k) => rgb.map((v) => v * k);
   const W = c.w;
   const D = c.d;
-  const DIA = 0.28;
+  const DIA = CABIN_LOG;
+  const solid = cabinParts(c); // walls, chimney, wood pile, porch posts: what a board runs into (land.js), placed from the same numbers
   const COURSES = 9;
   const wallH = COURSES * DIA * 0.93;
   for (let k = 0; k < COURSES; k++) {
@@ -174,13 +175,13 @@ export function buildCabin(c, material) {
   // porch: a plank deck, two posts and a step
   for (let i = 0; i < 7; i++) add(boxes, -0.9 + (i - 3) * 0.36, 0.1, front + 0.75, 0.33, 0.06, 1.4, shade(TIMBER, 0.7 + rng() * 0.3));
   add(boxes, -0.9, 0.03, front + 1.6, 1.6, 0.06, 0.3, shade(TIMBER, 0.6));
-  for (const xs of [-1, 1]) add(boxes, -0.9 + xs * 1.2, 1.15, front + 1.35, 0.12, 2.1, 0.12, shade(TIMBER, 0.75));
+  for (const post of solid.slice(3)) add(boxes, post.lx, 1.15, post.lz, 0.12, 2.1, 0.12, shade(TIMBER, 0.75)); // (land.js cabinParts: where a board meets them)
   add(boxes, -0.9, 2.26, front + 0.72, 2.9, 0.08, 1.6, ROOF, 0.16);
   // a field-stone chimney up the left end wall
   const stone = [1.05, 1.1, 1.2]; // cools the brown texture toward grey field stone
-  for (let y = 0; y < wallH + ridge + 0.5; y += 0.5) add(boxes, -W / 2 - 0.42, y + 0.25, -0.5, 0.78 - (y > wallH ? 0.14 : 0), 0.52, 0.82 - (y > wallH ? 0.14 : 0), shade(stone, 0.8 + rng() * 0.4));
+  for (let y = 0; y < wallH + ridge + 0.5; y += 0.5) add(boxes, solid[1].lx, y + 0.25, solid[1].lz, 0.78 - (y > wallH ? 0.14 : 0), 0.52, 0.82 - (y > wallH ? 0.14 : 0), shade(stone, 0.8 + rng() * 0.4));
   // firewood stacked against the right end wall
-  for (let row = 0; row < 4; row++) for (let i = 0; i < 6 - row; i++) add(logs, W / 2 + 0.55, 0.11 + row * 0.2, -1.2 + (i + row * 0.5) * 0.23, 0.46, 0.21, 0.21, shade([1.25, 1.05, 0.8], 0.75 + rng() * 0.4));
+  for (let row = 0; row < 4; row++) for (let i = 0; i < 6 - row; i++) add(logs, solid[2].lx, 0.11 + row * 0.2, -1.2 + (i + row * 0.5) * 0.23, 0.46, 0.21, 0.21, shade([1.25, 1.05, 0.8], 0.75 + rng() * 0.4));
 
   const world = new THREE.Matrix4().compose(_p.set(c.cx, c.level, c.cz), _q.setFromAxisAngle(UP, c.yaw), _s.set(1, 1, 1));
   const group = new THREE.Group();

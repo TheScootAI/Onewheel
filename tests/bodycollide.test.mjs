@@ -235,7 +235,9 @@ function cabinPart(c, q, face) {
 test('a cabin: its chimney, porch posts and wood pile are solid; ridden into from several angles a fall, slowly a bump', () => {
   const cabins = trailCabins(0, 31200);
   assert.ok(cabins.length >= 8, `${cabins.length} cabins`);
-  for (const c of cabins) for (const q of cabinParts(c)) {
+  const lakeCabins = trailGreatLakes(0, 60000).map((p) => p.cabin).filter(Boolean);
+  assert.ok(lakeCabins.length >= 3, `${lakeCabins.length} great lake cabins`);
+  for (const c of [...cabins, ...lakeCabins]) for (const q of cabinParts(c)) {
     const { o } = cabinPart(c, q, [0, 1]);
     assert.ok(solidClearance(o) >= LANDMARK_CLEAR, `cabin at ${c.s0}: a part ${solidClearance(o).toFixed(1)} m from the centre line`);
   }

@@ -136,7 +136,8 @@ leaning body (`collideAbove`, or tall without one) meets it. "Board" is the BOAR
 | cover rocks of 0.5 m and under, branches, ferns, grass, flowers, root mats beside the tread | no | no | none, on purpose: small, ridden over (rocks off the tread are the wobble's) | |
 | brush | soft | soft | `physics.js` BRUSH_* | |
 | trail traffic, wildlife, the ambulance, friends' boards when up | never solid (owner rule: "never solid, never in the way"; riders up are `separate`) | | | |
-| power-line wires, guy wires, a TV tower's lattice above the compound, rotors, a fire lookout's cab | overhead (9 m and more) | | | |
+| power-line wires, rotors, a fire lookout's cab | overhead (9 m and more) | | | |
+| a TV tower's guy wires | not solid: they come down to the anchors (the anchor blocks are solid), 45 to 60 m from the mast, low only within a few metres of a block | | | |
 
 What was missing (now added), all in `land.js` so a headless test sees what the game does:
 
@@ -150,8 +151,10 @@ What was missing (now added), all in `land.js` so a headless test sees what the 
   list are unchanged.
 - **Cabins**: `cabinParts(c)` (the walls as before, plus the chimney, the wood pile and the porch posts at
   buildCabin's own numbers), `cabinCollide` used by `Structures.collide`/`collideAbove` and
-  `lakeCollide`. A cabin's nearest part is 8 m from the centre line. The storybook cottage collides the
-  same footprint (a style is a picture).
+  `lakeCollide`; `buildCabin` places the chimney, the pile and the posts from the same parts. A trail cabin's
+  nearest part is 8 m from the centre line; a great lake's cabins are tested to `LANDMARK_CLEAR`. The storybook cottage collides the
+  same footprint (a style is a picture): its chimney and wood pile stand in the same places; it has no porch,
+  so its two porch-post solids stand 1 m beyond the bushes by its step.
 - **Landmark bases**: `lmMore(lm)` in a non-enumerable `lm.more`, read by `landmarkCollide` only, so
   `landmarkDistance` (where trees and cover grow), `solidClearance`'s veto of a landmark and the records'
   JSON are exactly as before. The nearest is 11.6 m from the centre line.
