@@ -93,6 +93,12 @@ export function clearAt(s) {
   return true;
 }
 
+/** s, or the first spot back down the trail from it (10 m at a time, up to 120 m) where the board can be put down (clearAt). */
+export function clearBefore(s) {
+  for (let i = 0; i < 12 && !clearAt(s); i++) s = trailAhead(s, -10);
+  return s;
+}
+
 /** The index of the first feature of `kind` that begins at or after `home` (the course's own start). */
 function firstAfter(kind, home) {
   let i = 0;
@@ -108,8 +114,7 @@ function firstAfter(kind, home) {
 export function startFor(kind, n = 0, home = 0) {
   const at = featureAt(kind, firstAfter(kind, home) + n);
   if (at == null) return null;
-  let s = trailAhead(at, -LEAD);
-  for (let i = 0; i < 12 && !clearAt(s); i++) s = trailAhead(s, -10);
+  const s = clearBefore(trailAhead(at, -LEAD));
   return { s: Math.max(home, s), at, n };
 }
 

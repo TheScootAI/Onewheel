@@ -77,7 +77,9 @@ game can now ride what the editor writes. The contract for whoever works on the 
 - **Launch**: `/?section=draft` reads `localStorage['tf-editor-draft']`; `/?section=<url>` fetches a `.json`.
   `src/sectionload.js` `loadSection()` runs at the top of `main.js`, right after `setCourse`, before anything
   samples the world. A missing or broken document is a red line on the page and the normal game. The
-  ride starts `LEAD` 80 m of trail before the zone (`?z=` and `?start=` win). The build line on the title
+  ride starts `LEAD` 80 m of trail before the zone, slid back off a skills feature, ford or the like as a
+  Start at checkpoint is (`checkpoints.js` `clearBefore`; `?z=` and `?start=` win). Segment times are
+  kept as on any ride but never saved as records while a section is laid. The build line on the title
   screen names the section; `window.__tf.section` has the report.
 - **One format, in src**: `src/world/sections.js` (no imports) holds the format, the kinds table, the
   sculpt limits, `parseSection` / `serializeSection`, `zoneFade`, `evalLocalBells`, `compileSection`.

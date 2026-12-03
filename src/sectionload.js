@@ -4,11 +4,11 @@
 // loadSection() finds the text, lays it over the world (land.js setSection, through sectioncheck.js so
 // the same verdict the editor shows comes with it) and says what happened. It never throws: a missing
 // or broken document is { error }, and the game goes on as the normal ride. No three.js, no DOM: the
-// storage and the fetch are handed in (tests/sectionload.test.mjs).
+// storage and the fetch are handed in (tests/sections.test.mjs).
 import { SECTION_DRAFT_KEY } from './world/sections.js';
 import { sectionRidable } from './world/sectioncheck.js';
 import { trailAhead } from './world/land.js';
-import { LEAD } from './checkpoints.js';
+import { LEAD, clearBefore } from './checkpoints.js';
 
 /** The text of the document `param` names, or throws an Error that says what was not there. */
 async function sectionText(param, { storage, fetch }) {
@@ -35,7 +35,7 @@ async function sectionText(param, { storage, fetch }) {
 
 /**
  * Lay the section `param` names (?section='s value) over the world. Resolves to
- * { name, zone, start (trail parameter to begin a ride at: LEAD m of trail before the zone), report
+ * { name, zone, start (trail parameter to begin a ride at: LEAD m of trail before the zone, or further back where the board can be put down), report
  * (land.js setSection's), ok, reasons (sectioncheck.js sectionRidable's), summary, warnings: [text] } or to
  * { error: text } with the world left as it was. Call it before anything samples the world.
  */
@@ -59,7 +59,7 @@ export async function loadSection(param, { storage = globalThis.localStorage, fe
   return {
     name: report.name,
     zone: report.zone,
-    start: trailAhead(report.zone.a, -LEAD),
+    start: clearBefore(trailAhead(report.zone.a, -LEAD)), // (slid back off a skills feature, a ford ..., as a Start at checkpoint is)
     report,
     ok: check.ok,
     reasons: check.reasons,

@@ -180,7 +180,7 @@ function bridgeAhead(s, dir, reach) {
 const relOf = (a, b) => (Math.abs(b - a) > 60 ? b - a : trailLength(a, b));
 
 /** World position of trail point (s, d) into out [x, z]. */
-export function trailPoint(s, d, out) {
+function trailPoint(s, d, out) {
   const dx = trailDX(s);
   const inv = 1 / Math.sqrt(1 + dx * dx);
   out[0] = trailX(s) + inv * d;
@@ -190,7 +190,7 @@ export function trailPoint(s, d, out) {
 const _p = [0, 0];
 
 /** `dist` metres of trail from s (negative: back), in hops short enough for a switchback. */
-export function trailWalk(s, dist) {
+function trailWalk(s, dist) {
   const n = Math.ceil(Math.abs(dist) / 15);
   for (let i = 0; i < n; i++) s = trailAhead(s, dist / n);
   return s;

@@ -36,7 +36,7 @@ the trail after it changes) or a blank course to author on is an open decision, 
 | `/?section=draft` | `localStorage['tf-editor-draft']` (`SECTION_DRAFT_KEY`): the serialized document, same origin as the editor |
 | `/?section=<url>` | `fetch(<url>)`: a `.json` file, same origin or CORS-enabled (URL-encode it) |
 
-- The ride starts `LEAD` (80 m of trail, `src/checkpoints.js`) before `zone.a`. `&z=<trail parameter>` starts
+- The ride starts `LEAD` (80 m of trail, `src/checkpoints.js`) before `zone.a`, slid further back off a skills feature, ford or the like (`clearBefore`). `&z=<trail parameter>` starts
   somewhere else; `&start=ruts:2` (a checkpoint) also wins over the section's start.
 - Useful with it: `&controls=redwood` (capped at 25 mph), `&nosw` (no service worker while iterating).
 - The section is laid before anything samples the world, so a change needs a page load. The editor's

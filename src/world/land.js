@@ -3811,7 +3811,7 @@ export const TUTORIAL_SIGNS = [
   // trail past it; the owner: "will need signs spaced out at the start to explaing the L1 and R1
   // buttons too"): LOOK (hold R1 / RB) 35 m of trail past BONK, between the rock at 115 and the
   // next at 159; TAUNT (L1 / LB) 78 m on, clear of the ledge at 192 and the rock at 222 (s today:
-  // 134.1, 205.5). Both well before the traffic's START (400) and the first warning sign (645).
+  // 134.1, 205.5). Both well before the traffic's START (400) and the next sign (the steep sign, 329).
   { kind: 'tut-look', before: -21, side: -1 },
   { kind: 'tut-taunt', before: -99, side: 1 },
 ];
@@ -3879,25 +3879,50 @@ export function trailSigns(s0, s1, out = []) {
   }
   return out;
 }
+const _posts = [];
+/**
+ * The one sign of each kind that stands by world z (or null in its place), into _posts: the pump
+ * track's, the steep drop's, the long steep's, the grand hill's, the slow area's, the long bridge's
+ * and the flow section's. Not the tutorial's, the sharp bends' (signChunk) or the skills' (skillplan.js).
+ */
+function postsNear(z) {
+  // (all seven looked up before any is written: a lookup that builds lazily may itself ask for signs)
+  const pz = pumpNear(z);
+  const pump = pz && pumpSign(pz);
+  const steep = steepSignNear(z);
+  const long = longSignNear(z);
+  const hill = hillSignNear(z);
+  const slow = slowSignNear(z);
+  const bridge = bridgeSignNear(z);
+  const flow = flowSignNear(z);
+  _posts[0] = pump;
+  _posts[1] = steep;
+  _posts[2] = long;
+  _posts[3] = hill;
+  _posts[4] = slow;
+  _posts[5] = bridge;
+  _posts[6] = flow;
+  return _posts;
+}
+/** `out` filled as signCollide's for a circle (x, z, radius) against the post at (px, pz), or null if they do not meet. */
+function postPush(px, pz, x, z, radius, out) {
+  const ex = x - px;
+  const ez = z - pz;
+  const rr = radius + SIGN_POST_RADIUS;
+  const d2 = ex * ex + ez * ez;
+  if (!(d2 < rr * rr)) return null;
+  const d = Math.sqrt(d2) || 1e-6;
+  out.nx = ex / d;
+  out.nz = ez / d;
+  out.depth = rr - d;
+  return out;
+}
 /** Distance from (x, z) to the nearest sign post (Infinity if none is within a few metres). */
 export function signDistance(x, z) {
   let best = Infinity;
   if (tutorial === null) tutorialSigns();
   if (z < tutorialReach) for (const g of tutorial) best = Math.min(best, Math.hypot(g.x - x, g.z - z));
-  const pz = pumpNear(z);
-  if (pz && pumpSign(pz)) best = Math.min(best, Math.hypot(pz.sign.x - x, pz.sign.z - z));
-  const steep = steepSignNear(z);
-  if (steep) best = Math.min(best, Math.hypot(steep.x - x, steep.z - z));
-  const long = longSignNear(z);
-  if (long) best = Math.min(best, Math.hypot(long.x - x, long.z - z));
-  const hill = hillSignNear(z);
-  if (hill) best = Math.min(best, Math.hypot(hill.x - x, hill.z - z));
-  const slow = slowSignNear(z);
-  if (slow) best = Math.min(best, Math.hypot(slow.x - x, slow.z - z));
-  const lb = bridgeSignNear(z);
-  if (lb) best = Math.min(best, Math.hypot(lb.x - x, lb.z - z));
-  const fl = flowSignNear(z);
-  if (fl) best = Math.min(best, Math.hypot(fl.x - x, fl.z - z));
+  for (const g of postsNear(z)) if (g) best = Math.min(best, Math.hypot(g.x - x, g.z - z));
   const c0 = Math.max(0, Math.floor((z - 4) / SIGN_CHUNK));
   for (let c = c0; c * SIGN_CHUNK < z + 4 + SIGN_BACK; c++) {
     for (const g of signChunk(c).signs) {
@@ -3912,51 +3937,10 @@ export function signDistance(x, z) {
  */
 export function signCollide(x, z, radius, out) {
   if (tutorial === null) tutorialSigns();
-  const pz = pumpNear(z);
-  const steep = steepSignNear(z);
-  for (const post of [pz && pumpSign(pz), steep, longSignNear(z), hillSignNear(z), slowSignNear(z), bridgeSignNear(z), flowSignNear(z)]) {
-    if (!post) continue;
-    const ex = x - post.x;
-    const ez = z - post.z;
-    const rr = radius + SIGN_POST_RADIUS;
-    const d2 = ex * ex + ez * ez;
-    if (d2 < rr * rr) {
-      const d = Math.sqrt(d2) || 1e-6;
-      out.nx = ex / d;
-      out.nz = ez / d;
-      out.depth = rr - d;
-      return out;
-    }
-  }
-  if (z < tutorialReach) {
-    for (const g of tutorial) {
-      const ex = x - g.x;
-      const ez = z - g.z;
-      const rr = radius + SIGN_POST_RADIUS;
-      const d2 = ex * ex + ez * ez;
-      if (d2 >= rr * rr) continue;
-      const d = Math.sqrt(d2) || 1e-6;
-      out.nx = ex / d;
-      out.nz = ez / d;
-      out.depth = rr - d;
-      return out;
-    }
-  }
+  for (const g of postsNear(z)) if (g && postPush(g.x, g.z, x, z, radius, out)) return out;
+  if (z < tutorialReach) for (const g of tutorial) if (postPush(g.x, g.z, x, z, radius, out)) return out;
   const c0 = Math.max(0, Math.floor((z - 1) / SIGN_CHUNK));
-  for (let c = c0; c * SIGN_CHUNK < z + 1 + SIGN_BACK; c++) {
-    for (const g of signChunk(c).signs) {
-      const ex = x - g.x;
-      const ez = z - g.z;
-      const rr = radius + SIGN_POST_RADIUS;
-      const d2 = ex * ex + ez * ez;
-      if (d2 >= rr * rr) continue;
-      const d = Math.sqrt(d2) || 1e-6;
-      out.nx = ex / d;
-      out.nz = ez / d;
-      out.depth = rr - d;
-      return out;
-    }
-  }
+  for (let c = c0; c * SIGN_CHUNK < z + 1 + SIGN_BACK; c++) for (const g of signChunk(c).signs) if (postPush(g.x, g.z, x, z, radius, out)) return out;
   return null;
 }
 const _near = [];
@@ -5561,7 +5545,7 @@ function secClear(i) {
       const z = s - dx * inv * d * e;
       let what = null;
       if (waterAt(x, z) < 3) what = `the water of the ${p && p.water !== undefined ? (p.type === 'greatlake' ? 'great lake' : p.type) : 'place'} at ${Math.round(p ? p.s0 : s)}`;
-      else if (cabinDistance(x, z) < 9) what = `the cabin at ${Math.round(p.s0)}`;
+      else if (cabinDistance(x, z) < 9) what = `the cabin at ${Math.round(p ? p.s0 : s)}`;
       else if (landmarkDistance(x, z) < 8) {
         let lm = null;
         for (const q of trailLandmarks(s - 400, s + 400)) if (!lm || Math.hypot(q.x - x, q.z - z) < Math.hypot(lm.x - x, lm.z - z)) lm = q;
@@ -5608,7 +5592,8 @@ function secThings(lo, hi) {
   for (const f of trailFords(lo - PLACE_PERIOD, hi + PLACE_PERIOD)) add(`the ford at ${at(f.s0)}`, f.s0 - f.half - 40, f.s0 + f.half + 30);
   for (const k of trailSkills(lo - 100, hi + 100)) add(`the ${k.kind} at ${at(k.s)}`, k.s - k.L / 2 - 24, k.s + k.L / 2 + 12, false, true);
   for (const j of trailBermJumps(lo - 200, hi + 200)) add(`the berm jump at ${at(j.lip)}`, Math.min(j.foot, j.back) - 8, Math.max(j.foot, j.back) + 8, false, true);
-  const signs = [trailSigns, trailSteepSigns, trailLongSigns, trailHillSigns, trailSlowSigns, trailBridgeSigns, trailFlowSigns, pumpSigns, trailheadSigns];
+  const tutorialIn = (s0, s1) => tutorialSigns().filter((g) => g.s >= s0 && g.s < s1); // (a zone may begin before the last of them)
+  const signs = [trailSigns, trailSteepSigns, trailLongSigns, trailHillSigns, trailSlowSigns, trailBridgeSigns, trailFlowSigns, pumpSigns, trailheadSigns, tutorialIn];
   for (const list of signs) for (const g of list(lo - 20, hi + 20)) add(`the sign at ${at(g.s)}`, g.s - 6, g.s + 6);
   for (const b of trailBerms(lo - 80, hi + 80)) add(`the trail's own berm at ${at(b.apex)} (its bend would no longer be the one it was built on)`, b.w0, b.w1, true);
   for (const b of trailBends(lo - 120, hi + 120)) add(`the sharp bend at ${at(b.apex)}`, b.s0 - 5, b.s1 + 5, true);
@@ -5724,6 +5709,7 @@ export function setSection(input) {
       else S.drops.push({ s: f.s, h, authored: f.id });
       built.push(f.id);
     }
+    S.drops.sort((p, q) => p.s - q.s); // (in order along the trail, as the section's other lists)
     if (raw.length) {
       S.P0 = Math.floor(a) - 2;
       S.P = new Float32Array(Math.ceil(b) - S.P0 + 3);
@@ -5892,6 +5878,7 @@ export function setSection(input) {
       S.hide.push([lo - 1, hi + 1]); // (the ruts are the feature: none of the trail's own rocks or roots in them)
       built.push(f.id);
     }
+    S.ruts.sort((p, q) => p.s - q.s); // (in order along the trail, whatever the document's order: rutAhead takes the first ahead)
     // boulders: slowplan.js's record (a circle, solid for boards and bodies; groundcover.js draws it), beside the tread or in it
     for (const f of feats) {
       if (f.kind !== 'boulder') continue;
@@ -5946,6 +5933,7 @@ export function setSection(input) {
       let why = S.trees.length >= T.cap ? `the most trees a section holds (${T.cap}: each is drawn and collided like the forest's own)` : null;
       if (!why && (!inside(f.s - 3, f.s + 3) || _p[1] < a + SECTION_MARGIN || _p[1] > b - SECTION_MARGIN)) why = `a spot within ${SECTION_MARGIN} m of the zone's end`;
       if (!why && (off < clear || near < clear)) why = `the tread: this ${bush ? 'bush' : `${name} trunk`} (size ${scale.toFixed(2)}) must stand at least ${clear.toFixed(1)} m from the centre line (it is ${Math.min(off, near).toFixed(1)} m)`;
+      if (!why && secDirtDistance(_p[0], _p[1], _nt3) < clear) why = 'a berm (its wall is ridden: the forest keeps its trunks off it too)'; // (forest.js's own rule: dirtDistance, 0 on any berm)
       if (!why && waterAt(_p[0], _p[1]) < 2.5) why = 'water';
       if (!why && cabinDistance(_p[0], _p[1]) < 8) why = 'a cabin';
       if (!why && landmarkDistance(_p[0], _p[1]) < 1.5) why = 'a landmark';

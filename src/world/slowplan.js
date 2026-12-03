@@ -724,7 +724,7 @@ export function splitSwerve(z, t, pick) {
   return off;
 }
 /** How far the split is forked, t metres of trail from its start: 0 one tread, 1 two paths. */
-export function splitW(z, t) {
+function splitW(z, t) {
   return smoothstep(0, SPLIT_TAPER, t) * (1 - smoothstep(z.L - SPLIT_TAPER, z.L, t));
 }
 const _sh = { w: 0, c: 0, rw: TREAD, island: 0 };
@@ -747,7 +747,7 @@ export function splitShape(s, out = _sh) {
  * would read (0.8 is the edge): in a split, measured from the nearer path. `ad` is returned unchanged
  * anywhere else.
  */
-export function splitTread(s, ad) {
+function splitTread(s, ad) {
   const z = splitZone(s);
   if (!z || s <= z.a || s >= z.b) return ad;
   const w = splitW(z, tOf(z.S, s));

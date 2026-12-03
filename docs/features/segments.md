@@ -40,6 +40,7 @@ pieces), never b - a. Two kinds:
 - The Sidewinder runs from its **top**, not its head: the Sidewinder ride starts at the head, and its
   first run must count.
 - On the Sidewinder ride (`?course=sidewinder`) every key starts `sw/` (the world is laid out differently).
+- On an editor section (`?section=`) runs are timed but no record is kept or saved (`getSection()` in `_finish`): the trail under the segments is not the trail's own.
 - Steep drops, berms, pump tracks, fords, brush runs and skills features are not segments: a few metres
   each, or no clean end (a pump track's circuit is lapped), or covered by a slot already.
 
