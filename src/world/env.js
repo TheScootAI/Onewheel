@@ -181,8 +181,12 @@ export function shadowPlan(quality) {
 }
 
 let patched = false;
-/** Must run once, before any material is compiled. */
-export function installShaderPatches(quality) {
+/**
+ * Must run once, before any material is compiled.
+ * @param opts.headlight the board's headlight is in the scene (timeofday.js headlightWanted): the spot
+ *   loop skips its shading where the spot adds nothing (outside its cone and reach, or switched off)
+ */
+export function installShaderPatches(quality, opts = {}) {
   if (patched) return;
   patched = true;
   const C = THREE.ShaderChunk;
@@ -234,6 +238,19 @@ export function installShaderPatches(quality) {
     }`,
   );
   if (before === C.lights_fragment_begin) console.warn('shadow fade patch did not apply (three.js chunk changed?)');
+
+  // The board's headlight (docs/features/headlight.md): three shades every spot light on every lit
+  // pixel, even where it adds nothing. Outside its cone and reach, and when it is off (intensity 0: the
+  // title screen, the adapt ladder's first rung), getSpotLightInfo says so (`visible` false), and the
+  // BRDF is skipped: a branch the same for a whole screen when it is off, and for big patches when on.
+  // Only with the headlight: by day the chunk's text is untouched.
+  if (opts.headlight) {
+    const src = C.lights_fragment_begin;
+    const at = src.indexOf('#if ( NUM_SPOT_LIGHTS > 0 ) && defined( RE_Direct )');
+    const call = at < 0 ? -1 : src.indexOf('RE_Direct( directLight,', at);
+    if (call < 0) console.warn('headlight spot patch did not apply (three.js chunk changed?)');
+    else C.lights_fragment_begin = src.slice(0, call) + 'if ( directLight.visible ) ' + src.slice(call);
+  }
 }
 
 // ---------------------------------------------------------------------------------

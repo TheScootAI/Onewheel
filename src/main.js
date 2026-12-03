@@ -6,7 +6,7 @@ import { Terrain, makeTerrainMaterial, GROUND_LAYERS } from './world/terrain.js'
 import { trailAhead, trailDX, trailX, nearestTrail, placeAt, setCourse, PLACE_PERIOD } from './world/land.js';
 import { pickCourse } from './course.js';
 import { loadSection } from './sectionload.js';
-import { TIME, TIME_NAME, saveTime } from './timeofday.js';
+import { TIME, TIME_NAME, saveTime, headlightWanted, headlightLevel } from './timeofday.js';
 import { STYLE_NAME, DEFAULT_STYLE } from './styles.js';
 // (the page says which art style it is in, for a style's own menu and HUD colours in index.html: html[data-style='...'].
 // The launch page sets it at the tap; this covers a load that skipped the launch page. Original has none.)
@@ -28,7 +28,7 @@ import { Forest } from './world/forest.js';
 import { GroundCover, loadProps } from './world/groundcover.js';
 import { valleyCardsOn } from './world/meadowcards.js';
 import { aimOffset, BoardSim, laneOffset, steerToward, trailAim, trailSpeed, SW_HZ } from './rider/physics.js';
-import { makeBoard, poseBoard, setBoardColors } from './rider/board.js';
+import { makeBoard, poseBoard, setBoardColors, addHeadlight, aimHeadlight } from './rider/board.js';
 import { GUARD_COLORS, GUARD_FALLBACK, STYLE_KEY, bumperColor, parseStyle, railColor, serialiseStyle } from './boardstyle.js';
 import { Workshop } from './workshop.js';
 import { GOOFY, Rider } from './rider/rider.js';
@@ -62,6 +62,9 @@ import { STEPS, nextStep, backStep, firstStep, toggleFriend, friendsText, startL
 
 const params = new URLSearchParams(location.search);
 const quality = pickQuality(params, { touch: navigator.maxTouchPoints > 0 }); // (an iPad says it is a Mac; its touch points give it away)
+// The board's headlight at a sunset on High and Ultra (docs/features/headlight.md): decided here, once, because a
+// light is baked into every shader program; switched on and off by its intensity only.
+const HEADLIGHT = headlightWanted(TIME, quality.name, params);
 // More of the ferns and grass stand right beside the tread (the owner, of the trial: "That is better"; docs/features/speed-feel.md).
 // On by default; ?speedfx=0 turns it off for comparing (a page global __TF_SPEEDFX === 0 too; any other value leaves it on).
 quality.vergeBias = params.get('speedfx') === '0' || globalThis.__TF_SPEEDFX === 0 ? 0 : 0.45;
@@ -121,7 +124,7 @@ const FRIEND_ORDER = ['howlau', 'gent', 'trooper', 'rootbeer', 'michelle', 'bolt
 
 async function boot() {
   // Shader patches must be installed before any material compiles.
-  installShaderPatches(quality);
+  installShaderPatches(quality, { headlight: HEADLIGHT });
 
   const canvas = document.getElementById('view');
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false });
@@ -315,6 +318,9 @@ async function boot() {
   const sim = new BoardSim([forest, cover, structures, signs, landmarks, greatLakes, skills], startS);
   const board = makeBoard();
   scene.add(board);
+  const headlight = HEADLIGHT ? addHeadlight(board, TIME.headlight) : null; // (the player's board only)
+  let headlightOn = 0; // its level now, 0 to 1 (eased toward headlightLevel in present)
+  let headlightShed = false; // the adapt ladder left rung 0 this ride: off until a fresh ride (no pulsing as it probes back up)
   const rider = new Rider();
   scene.add(rider.root);
 
@@ -943,6 +949,7 @@ async function boot() {
     hud.fade(true);
     setTimeout(() => {
       rideOver.hide();
+      headlightShed = false; // (a fresh ride tries the headlight again)
       resetTo(startS);
       resetTaunt();
       respawning = false;
@@ -1430,6 +1437,14 @@ async function boot() {
     rescue.update(ambulance, dt); // (before traffic: the medics are drawn with the walkers)
     traffic.update(camera);
     env.update(camera, dt, sync);
+    if (headlight) {
+      // (eased over about a fifth of a second, so a fall or a respawn does not switch it like a lamp; a sync frame snaps)
+      if (adaptive.level.shed > 0) headlightShed = true;
+      const want = headlightLevel(state, headlightShed ? 1 : 0, sim.crashed || rider.fall.active || respawning);
+      headlightOn = sync ? want : headlightOn + (want - headlightOn) * Math.min(1, dt * 10);
+      if (Math.abs(headlightOn - want) < 0.01) headlightOn = want;
+      aimHeadlight(headlight, sim.travelSign, headlightOn);
+    }
     hud.update(sim, dt, debugInfo, state === 'riding');
     hud.segment(state === 'riding' ? segments.current() : null);
     hud.health(health);
@@ -1742,7 +1757,7 @@ async function boot() {
 
   // test / debug hooks (see tools/shot.cjs)
   window.__tf = {
-    section, sim, rider, friends, pileup, chase, camera, sound, chatter, hud, forest, cover, water, signs, ruts, landmarks, skills, greatLakes, renderer, auto, input, adaptive, applyLevel, blurDbg, lookDbg, post,
+    section, sim, rider, friends, pileup, chase, camera, sound, chatter, hud, forest, cover, water, signs, ruts, landmarks, skills, greatLakes, renderer, auto, input, adaptive, applyLevel, blurDbg, lookDbg, post, headlight,
     /** the art style this page was loaded in (styles.js) */
     style: STYLE_NAME,
     /** press the taunt (LB / L1, G): docs/features/taunt.md */

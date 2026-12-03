@@ -56,6 +56,7 @@ export const TIME_PRESETS = {
     raySun: 0, // light shafts fed only from near the sun on screen: the reach (0 = any bright pixel feeds them)
     motes: 0, // dust in the low light: how many
     beams: 0, // sun fans: sheets of lit haze hung between the camera and the sun, how many
+    headlight: null, // the player's board lights the trail ahead: one real spot light (docs/features/headlight.md); none by day
   },
   // Golden hour: a low sun ahead and to the left of the way the trail runs, so the ride heads
   // into the glow. Warm light, long shadows, blue-violet shade, peach haze, dusky far hills.
@@ -103,6 +104,10 @@ export const TIME_PRESETS = {
     raySun: 0.4,
     motes: 260,
     beams: 3,
+    // One SpotLight on the player's board, no shadows (docs/features/headlight.md). Lamp `up` m above
+    // the axle and `ahead` m out from it at the end the board is travelling toward, aimed at the
+    // ground `aim` m ahead; cone half-angle in degrees. Intensity in candela (three's physical units).
+    headlight: { color: [1.0, 0.85, 0.66], intensity: 90, distance: 20, angle: 40, penumbra: 1, decay: 2, up: 0.3, ahead: 0.42, aim: 12 },
   },
 };
 
@@ -129,6 +134,33 @@ export function saveTime(name, storage) {
   } catch {
     return false;
   }
+}
+
+/** The presets that may have the headlight: it goes first when a GPU struggles (docs/features/headlight.md). */
+export const HEADLIGHT_QUALITIES = ['high', 'ultra'];
+
+/**
+ * Whether this page gets the board's headlight, decided once at boot: a light's existence is baked into
+ * every shader program, so it is never added or removed mid-ride. Only a time whose preset has one
+ * (sunset), only on High and Ultra; `?headlight=0` turns it off, `?headlight=1` on any preset.
+ */
+export function headlightWanted(time, qualityName, params) {
+  if (!time || !time.headlight) return false;
+  const p = params && params.get('headlight');
+  if (p === '0') return false;
+  if (p === '1') return true;
+  return HEADLIGHT_QUALITIES.includes(qualityName);
+}
+
+/**
+ * How bright the headlight should be, times its preset's intensity: on while riding (and paused, the
+ * same picture), off on the title screen, the Ride over screen and the Workshop, off in a wipe-out
+ * (`down`: the lamp lies against the fallen rider and lit the body white), and off from the adapt
+ * ladder's first rung down (`shed` > 0), so it goes first. Off is intensity 0: the light stays in the
+ * scene (no recompile) and the patched spot loop skips its shading where it is 0 (env.js).
+ */
+export function headlightLevel(state, shed, down = false) {
+  return (state === 'riding' || state === 'paused') && !(shed > 0) && !down ? 1 : 0;
 }
 
 /** The time of day for this page, decided once when the module loads (before any shader is built). */

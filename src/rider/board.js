@@ -862,3 +862,37 @@ export function poseBoard(board, sim) {
   tilt.updateMatrix();
   wheel.rotation.x = sim.wheelAngle;
 }
+
+/**
+ * The player's headlight at a sunset (docs/features/headlight.md): one SpotLight, no shadows, in the
+ * deck's frame (`tilt`), so it pitches, rolls, flies and falls with the board. Only main.js makes it, and
+ * only when timeofday.js headlightWanted says so at boot (a light is baked into every program).
+ * @param spec TIME.headlight: colour, intensity (cd), distance, angle (deg), penumbra, decay, up, ahead, aim (m)
+ */
+export function addHeadlight(board, spec) {
+  const { tilt } = board.userData;
+  const light = new THREE.SpotLight(new THREE.Color(...spec.color), 0, spec.distance, (spec.angle * Math.PI) / 180, spec.penumbra, spec.decay);
+  light.name = 'headlight';
+  light.castShadow = false;
+  tilt.add(light, light.target);
+  const h = { light, spec, sign: 0 };
+  aimHeadlight(h, 1, 0);
+  return h;
+}
+
+/**
+ * Point the headlight the way the board travels (`sign`: sim.travelSign, -1 riding switch, as a real
+ * board's lights swap ends) and set its brightness (`level` 0 to 1, timeofday.js headlightLevel).
+ */
+export function aimHeadlight(h, sign, level) {
+  const { light, spec } = h;
+  const s = sign < 0 ? -1 : 1;
+  if (s !== h.sign) {
+    h.sign = s;
+    light.position.set(0, spec.up, s * spec.ahead);
+    light.target.position.set(0, -WHEEL_R, s * (spec.ahead + spec.aim)); // on the ground `aim` m ahead
+    light.updateMatrix();
+    light.target.updateMatrix();
+  }
+  light.intensity = spec.intensity * level;
+}
