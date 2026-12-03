@@ -32,7 +32,9 @@ compound; `?z=985`), power line 1835, fire lookout 2336, turbines 2850.
   toward a tower or the turbines (`lm.field`); `landmarkDistance` keeps trees and ground cover
   off pads and out of walls (`forest.js`, `groundcover.js`); `lm.solids` (circles and turned
   boxes: walls, fences, legs, masts, guy anchors) is what `landmarkCollide` hits, crash cause
-  `landmark`. Nothing solid is nearer the centre line than `LANDMARK_CLEAR` (3 m), nothing stands
+  `landmark`. A fire lookout's and a pylon's braced base, a water tower's (and its ladder's foot) are
+  solid too (`lmMore`, a non-enumerable `lm.more` that only `landmarkCollide` reads, so the plants and
+  whether a landmark is built are as before: `body-collision.md`, "Audit"). Nothing solid is nearer the centre line than `LANDMARK_CLEAR` (3 m), nothing stands
   in water, a cabin's yard, a lookout or before `LANDMARK_START` (z 150: the tutorial stretch is
   untouched, and `landmarkOpen` is 1 there).
 - **Siting samples the ground, and the ground reads the landmarks.** While one is being sited

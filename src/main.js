@@ -3,7 +3,7 @@ import { pickQuality, renderRatio, saveQuality } from './quality.js';
 import { applyControls } from './controls.js';
 import { Environment, installShaderPatches, shared } from './world/env.js';
 import { Terrain, makeTerrainMaterial, GROUND_LAYERS } from './world/terrain.js';
-import { trailAhead, trailDX, trailX, nearestTrail, placeAt, setCourse, PLACE_PERIOD } from './world/land.js';
+import { trailAhead, trailDX, trailX, nearestTrail, placeAt, setCourse, LOOKOUTS, PLACE_PERIOD } from './world/land.js';
 import { pickCourse } from './course.js';
 import { loadSection } from './sectionload.js';
 import { TIME, TIME_NAME, saveTime, headlightWanted, headlightLevel } from './timeofday.js';
@@ -341,7 +341,7 @@ async function boot() {
   // --- rider + board
   const landmarks = new Landmarks(scene, structures.material, quality, renderer); // TV towers, barns, pylons... (land.js trailLandmarks)
   const skills = new Skills(scene, structures.material); // seesaws, skinnies, log rides... in the middle of the trail (world/skillplan.js)
-  const sim = new BoardSim([forest, cover, structures, signs, landmarks, greatLakes, skills], startS);
+  const sim = new BoardSim([forest, cover, structures, signs, landmarks, greatLakes, skills, LOOKOUTS], startS); // (LOOKOUTS: a mountain lookout's bench, rail fence, signpost and cairn, land.js lookoutPlan)
   const board = makeBoard();
   scene.add(board);
   // the board's resting angle on its tail (the Workshop's: workshop.js), for a rider stepping off at a stop (stepoff.js)

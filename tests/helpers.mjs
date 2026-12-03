@@ -1,7 +1,7 @@
 // Shared helpers for the headless tests: everything here runs in plain Node, with no
 // browser and no three.js, because physics / land / ragdoll / util are kept free of both.
-import { aimOffset, BoardSim, laneOffset, steerToward, trailAim, trailSpeed } from '../src/rider/physics.js';
-import { trailAhead, trailDX, trailX, nearestTrail, groundHeight } from '../src/world/land.js';
+import { aimOffset, BoardSim, bodyPoints, laneOffset, steerToward, trailAim, trailSpeed } from '../src/rider/physics.js';
+import { trailAhead, trailDX, trailX, nearestTrail, groundHeight, surfaceHeight } from '../src/world/land.js';
 import { wrapAngle } from '../src/util.js';
 import { trailLane } from '../src/world/slowplan.js';
 import { applyControls, holdThrottle } from '../src/controls.js';
@@ -150,4 +150,93 @@ export function hitObstacle(ob, speed, offset, { hold = 0.08, push = null, pushD
   const contactAt = run(null).contactAt;
   if (contactAt === null) throw new Error(`never reached the ${ob.type} at ${ob.s.toFixed(0)}`);
   return run(offset === null ? null : contactAt + offset, contactAt);
+}
+
+/**
+ * Ride a board straight at (tx, tz) from (x, z) at `speed` m/s, holding it, for up to `secs`: the sim
+ * (crashed, crashCause) and the least distance its centre came to (tx, tz). For a solid off the trail
+ * (a landmark's wall, a lookout's fence): no rocks or wobbles, and the ground wherever it is.
+ */
+export function rideAt(cols, x, z, tx, tz, speed, secs = 2) {
+  const sim = new BoardSim(cols, z);
+  sim.obstacles = false;
+  sim.wobbleFalls = false;
+  const yaw = Math.atan2(tx - x, tz - z);
+  const y = surfaceHeight(x, z);
+  Object.assign(sim, { x, z, yaw, v: speed, y, fy: y, groundY: y });
+  let least = Math.hypot(tx - x, tz - z);
+  for (let t = 0; t < secs && !sim.crashed; t += DT) {
+    sim.step(DT, { thr: Math.max(-1, Math.min(0.85, (speed - sim.v) * 0.7)), steer: 0, jump: false });
+    least = Math.min(least, Math.hypot(tx - sim.x, tz - sim.z));
+  }
+  return { sim, least };
+}
+
+/**
+ * A rider carving a full-steer circle off z 300 (the run-up straight, then hard over) whose leaning body
+ * meets a real collider at its most-leaned moment: `col` is moved (and turned) so that its point (tx, tz)
+ * lies at body part `part`'s place then (or `beyond` m further out on the lean's side: a wide solid's near
+ * edge at the part), with `along` (a heading) laid along the way of travel and
+ * `ground` (the world height of the ground at tx, tz) at the board's. The board's own path is checked to
+ * miss what it would hit, so a fall is the body's alone. Returns { sim, boardHits } (boardHits: the
+ * dry run's board touched the moved collider at BOARD_R before the moment, so the test proves nothing; at:
+ * the moment; crashT: when the ride fell, or null).
+ */
+export function leanInto(col, tx, tz, ground, { part = 'pelvis', along = 0, speed = 6, body = true, beyond = 0 } = {}) {
+  const RUNUP = 2.5;
+  const run = (cols) => {
+    const sim = new BoardSim(cols, 300);
+    sim.obstacles = false;
+    sim.wobbleFalls = false;
+    sim.bodyCollide = body;
+    const trace = [];
+    const pts = bodyPoints(sim);
+    let crashT = null;
+    for (let t = 0; t < 4.5 && !sim.crashed; t += DT) {
+      sim.step(DT, { thr: Math.max(-1, Math.min(0.85, (speed - sim.v) * 0.7)), steer: t < RUNUP ? 0 : 1, jump: false });
+      if (sim.crashed) crashT = t;
+      bodyPoints(sim, pts);
+      const p = pts.find((q) => q.name === part);
+      trace.push({ t, x: sim.x, z: sim.z, y: sim.y, yaw: sim.yaw, lean: sim.lean, px: sim.x + Math.cos(sim.yaw) * p.off, pz: sim.z - Math.sin(sim.yaw) * p.off });
+    }
+    return { sim, trace, crashT };
+  };
+  const dry = run([]);
+  let f = dry.trace[0];
+  for (const q of dry.trace) if (q.t > RUNUP + 0.2 && Math.abs(q.lean) > Math.abs(f.lean)) f = q;
+  const th = along - f.yaw; // a heading h in the ride is h + th at the collider
+  const c = Math.cos(th);
+  const sn = Math.sin(th);
+  const dy = ground - f.y;
+  const lat = Math.hypot(f.px - f.x, f.pz - f.z) || 1;
+  const ax = f.px + ((f.px - f.x) / lat) * beyond;
+  const az = f.pz + ((f.pz - f.z) / lat) * beyond;
+  const map = (x, z) => {
+    const ex = x - ax;
+    const ez = z - az;
+    return [tx + ex * c + ez * sn, tz - ex * sn + ez * c];
+  };
+  const back = (out) => {
+    const nx = out.nx * c - out.nz * sn;
+    const nz = out.nx * sn + out.nz * c;
+    out.nx = nx;
+    out.nz = nz;
+    return out;
+  };
+  const moved = {
+    kind: col.kind,
+    collide: (x, z, r, out) => {
+      const [qx, qz] = map(x, z);
+      return col.collide(qx, qz, r, out) && back(out);
+    },
+    collideAbove: (x, z, r, y, out) => {
+      const [qx, qz] = map(x, z);
+      return (col.collideAbove ? col.collideAbove(qx, qz, r, y + dy, out) : col.collide(qx, qz, r, out)) && back(out);
+    },
+  };
+  let boardHits = false;
+  const o = {};
+  for (const q of dry.trace) if (q.t <= f.t + 0.3 && moved.collide(q.x, q.z, 0.2, o)) boardHits = true;
+  const r = run([moved]);
+  return { sim: r.sim, boardHits, at: f.t, crashT: r.crashT };
 }

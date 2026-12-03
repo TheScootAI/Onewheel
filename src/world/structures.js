@@ -15,7 +15,7 @@ import { PAPER_STYLE } from '../timeofday.js';
 import { hex } from './paper.js';
 import { paperMat } from './lowpoly.js';
 import * as THREE from 'three';
-import { groundHeight, nearestTrail, trailBridges, trailCabins, trailDX, trailHeight, trailHeading, trailPlaces, trailX, bridgeRails, BRIDGE_HALF_WIDTH, PLACE_PERIOD, RAIL_D, RAIL_POST, RAIL_TOP } from './land.js';
+import { cabinCollide, groundHeight, lookoutPlan, trailBridges, trailCabins, trailDX, trailHeight, trailHeading, trailPlaces, trailX, bridgeRails, BRIDGE_HALF_WIDTH, PLACE_PERIOD, RAIL_D, RAIL_POST, RAIL_TOP } from './land.js';
 import { makeRng } from '../util.js';
 import { unitBox, unitLog } from '../storybook/paint.js';
 import { storybookCabin, timberMaterial } from '../storybook/build.js';
@@ -211,108 +211,23 @@ export function trailMountains(s0, s1, out = []) {
   return out;
 }
 
-const LOOK_CLEAR = 2.6; // nothing nearer the centre line than this: the tread is 0.8 m, the rider leans over it
-const LOOK_BEND = 8.8; // radius of the hairpin at the lookout (land.js: MTN_A * MTN_W^2, inverted)
-const _nt = { s: 0, d: 0 };
-
 /**
  * The lookout at the end of a mountain's crest: a bench facing out over the drop, a low log
  * rail along the edge so the eye reads "edge, view beyond", and a signpost beside a cairn
- * that stands taller than a rider, so the spot reads from the approach.
+ * that stands taller than a rider, so the spot reads from the approach. Where every piece is
+ * comes from land.js lookoutPlan, which also lists what a board runs into (LOOKOUTS): this
+ * only gives the pieces the style's colours.
  */
 function buildLookout(p, material) {
-  const boxes = [];
-  const logs = [];
-  const rng = makeRng(Math.round(p.s0) + 13);
-  const shade = (rgb, k) => rgb.map((v) => v * k);
-  const out = p.side; // world x direction of the view
-  // a local frame on the lookout: u outward over the drop, v along the edge (world z); y is
-  // taken from the ground at each piece's own foot, so nothing floats or sinks where it slopes
-  const X = (u) => p.lx + out * u;
-  const ground = (u, v) => groundHeight(X(u), p.lz + v);
-  const clear = (u, v) => Math.abs(nearestTrail(X(u), p.lz + v, _nt).d) >= LOOK_CLEAR;
-  // yaw that turns local +x (the long axis of a LOG) to run along world direction (du, dv)
-  const yawAlong = (du, dv) => Math.atan2(-dv, du * out);
-  /** A piece centred at (u, v), `y` above the ground there. rz tilts a log's axis up before the yaw. */
-  const add = (list, u, v, y, sx, sy, sz, rgb, yaw = 0, rz = 0, base = ground(u, v)) => {
-    if (clear(u, v)) list.push([X(u), base + y, p.lz + v, sx, sy, sz, rgb, yaw, rz]);
-  };
-  const UPRIGHT = Math.PI / 2; // a LOG on end
-
-  // Bench, its back to the trail, looking out. The seat is level; each leg reaches its own ground.
-  const bu = 4.2;
-  const bv = -0.6;
-  const seatY = Math.max(ground(bu, bv - 0.6), ground(bu, bv + 0.6)) + 0.46;
-  for (const e of [-0.6, 0.6]) {
-    const g = ground(bu, bv + e);
-    add(logs, bu, bv + e, (seatY - 0.04 - g + 0.1) / 2 - 0.1, seatY - 0.04 - g + 0.1, 0.32, 0.32, shade(TIMBER, 0.8 + rng() * 0.2), 0, UPRIGHT);
-  }
-  // seat: a split log, flat face up (a plank on a half-sunk log reads the same at a few metres)
-  add(boxes, bu, bv, 0, 0.4, 0.08, 1.7, shade(TIMBER, 0.95), 0, 0, seatY);
-  add(logs, bu - 0.02, bv, -0.11, 1.62, 0.2, 0.34, shade(TIMBER, 0.75), yawAlong(0, 1), 0, seatY);
-  // back rest: two uprights behind the seat carry a log at shoulder height
-  for (const e of [-0.62, 0.62]) {
-    const g = ground(bu - 0.24, bv + e);
-    const h = seatY + 0.5 - g + 0.1;
-    add(boxes, bu - 0.24, bv + e, h / 2 - 0.1, 0.1, h, 0.1, shade(TIMBER, 0.7));
-  }
-  add(logs, bu - 0.24, bv, 0.36, 1.65, 0.17, 0.17, shade(TIMBER, 0.9), yawAlong(0, 1), 0, seatY);
-
-  // Edge rail: posts and two rails on a shallow arc about the hairpin's centre, so it runs
-  // the same distance outside the bend all along it.
-  const R = LOOK_BEND + 6.6;
-  const ARC = 0.68; // radians either side of straight out
-  const POSTS = 9;
-  const at = (a) => [R * Math.cos(a) - LOOK_BEND, R * Math.sin(a)]; // (u, v) on the arc
-  const pts = [];
-  for (let i = 0; i < POSTS; i++) {
-    const a = -ARC + (2 * ARC * i) / (POSTS - 1) + (rng() - 0.5) * 0.03;
-    const [u, v] = at(a);
-    const h = 1.0 + (rng() - 0.5) * 0.12;
-    pts.push([u, v, ground(u, v), clear(u, v)]);
-    add(logs, u, v, (h + 0.35) / 2 - 0.35, h + 0.35, 0.15, 0.15, shade(TIMBER, 0.7 + rng() * 0.2), 0, UPRIGHT);
-  }
-  for (let i = 0; i + 1 < pts.length; i++) {
-    const [u0, v0, g0_, c0] = pts[i];
-    const [u1, v1, g1, c1] = pts[i + 1];
-    if (!c0 || !c1) continue;
-    const du = u1 - u0;
-    const dv = v1 - v0;
-    const len = Math.hypot(du, dv);
-    const tilt = Math.atan2(g1 - g0_, len);
-    for (const [y, dia] of [[0.48, 0.1], [0.88, 0.12]]) {
-      add(logs, (u0 + u1) / 2, (v0 + v1) / 2, y, len / Math.cos(tilt) + 0.18, dia, dia, shade(TIMBER, 0.8 + rng() * 0.25), yawAlong(du, dv), tilt, (g0_ + g1) / 2);
-    }
-  }
-
-  // Signpost: a square post with two boards, faced back toward the trail so arriving riders read it
-  const su = 3.0;
-  const sv = 3.2;
-  const POST_H = 2.35;
-  add(boxes, su, sv, (POST_H + 0.4) / 2 - 0.4, 0.16, POST_H + 0.4, 0.16, shade(TIMBER, 0.75));
-  add(boxes, su, sv, POST_H + 0.05, 0.24, 0.1, 0.24, shade(TIMBER, 0.6)); // cap
-  add(boxes, su - 0.1, sv, POST_H - 0.3, 0.05, 0.3, 1.0, shade(TIMBER, 1.05), 0.08);
-  add(boxes, su - 0.1, sv - 0.1, POST_H - 0.68, 0.05, 0.26, 0.8, shade(TIMBER, 0.95), -0.1);
-  // Cairn: field stones stacked to a point. Cooler than the chimney's tint: a stack of small
-  // boxes in brown reads as a pile of wood blocks.
-  const stone = [0.8, 1.0, 1.35];
-  const cu = 3.6;
-  const cv = 4.4;
-  const cg = ground(cu, cv);
-  let y = -0.08;
-  for (let i = 0; i < 7; i++) {
-    const w = 0.95 - i * 0.12 + (rng() - 0.5) * 0.06;
-    const h = 0.26 - i * 0.012;
-    add(boxes, cu + (rng() - 0.5) * 0.1, cv + (rng() - 0.5) * 0.1, y + h / 2, w, h, w * (0.85 + rng() * 0.2), shade(stone, 0.7 + rng() * 0.45), rng() * Math.PI, 0, cg);
-    y += h * 0.94;
-  }
-
+  const { boxes, logs } = lookoutPlan(p);
+  const stone = [0.8, 1.0, 1.35]; // cooler than the chimney's tint: a stack of small boxes in brown reads as a pile of wood blocks
   const group = new THREE.Group();
   const instance = (geometry, list) => {
     const mesh = new THREE.InstancedMesh(geometry, material, list.length);
-    list.forEach(([x, y, z, sx, sy, sz, rgb, yaw, rz], i) => {
+    list.forEach(([x, y, z, sx, sy, sz, tone, k, yaw, rz], i) => {
+      const rgb = tone === 'stone' ? stone : TIMBER;
       mesh.setMatrixAt(i, _m.compose(_p.set(x, y, z), _q.setFromEuler(_e.set(0, yaw, rz, 'YXZ')), _s.set(sx, sy, sz)));
-      mesh.setColorAt(i, _c.setRGB(rgb[0], rgb[1], rgb[2]));
+      mesh.setColorAt(i, _c.setRGB(rgb[0] * k, rgb[1] * k, rgb[2] * k));
     });
     mesh.castShadow = mesh.receiveShadow = true;
     mesh.computeBoundingSphere();
@@ -384,31 +299,17 @@ export class Structures {
     for (const m of trailMountains(z0, z1)) sync('m' + m.k, Math.abs(m.s0 - z) < RANGE, () => ({ object: buildLookout(m, this.material) }));
   }
 
-  /** Cabin walls; same contract as Forest.collide (writes the deepest hit's outward normal and depth). */
+  /** Cabin walls, chimney, porch posts and wood pile (land.js cabinCollide); same contract as Forest.collide (writes the deepest hit's outward normal and depth). */
   collide(x, z, radius, out) {
     let hit = null;
-    for (const { cabin: c } of this.built.values()) {
-      if (!c || Math.abs(x - c.cx) > 8 || Math.abs(z - c.cz) > 8) continue;
-      // into the cabin's frame: +z out of the front, +x to its right
-      const sn = Math.sin(c.yaw);
-      const cs = Math.cos(c.yaw);
-      const lx = (x - c.cx) * cs - (z - c.cz) * sn;
-      const lz = (x - c.cx) * sn + (z - c.cz) * cs;
-      const hx = c.w / 2 + 0.25 + radius;
-      const hz = c.d / 2 + 0.25 + radius;
-      if (Math.abs(lx) >= hx || Math.abs(lz) >= hz) continue;
-      // push out through the nearest wall
-      const px = hx - Math.abs(lx);
-      const pz = hz - Math.abs(lz);
-      const depth = Math.min(px, pz);
-      if (hit && depth <= out.depth) continue;
-      const nxl = px < pz ? Math.sign(lx) || 1 : 0;
-      const nzl = px < pz ? 0 : Math.sign(lz) || 1;
-      out.nx = nxl * cs + nzl * sn;
-      out.nz = -nxl * sn + nzl * cs;
-      out.depth = depth;
-      hit = out;
-    }
+    for (const { cabin: c } of this.built.values()) if (c) hit = cabinCollide(c, x, z, radius, out, hit);
+    return hit;
+  }
+
+  /** collide for a body part at world height y (physics.js "Body"): only what stands above y (the walls and the chimney are taller than anyone). */
+  collideAbove(x, z, radius, y, out) {
+    let hit = null;
+    for (const { cabin: c } of this.built.values()) if (c) hit = cabinCollide(c, x, z, radius, out, hit, y);
     return hit;
   }
 }
