@@ -210,12 +210,11 @@ test('a zone the game cannot use is refused with a reason; a thing in the way is
   assert.throws(() => L.setSection({ ...doc, zone: { a: 3130, b: 3140 } }), /must be \d+ to \d+ m/);
   assert.throws(() => L.setSection('nonsense'), /Invalid JSON/);
   assert.equal(L.getSection(), null, 'a refused section leaves the world as it was');
-  // the sample is on a lake's level tread and a steep drop: nothing of it is built, each thing says why
+  // the sample (zone 3790 to 3960) is where a rock, root, kicker, berm and drop all build: all five are laid, none dropped
   const r = sectionRidable(read(SAMPLE));
   assert.equal(r.ok, true);
-  assert.equal(r.report.dropped.length, 5);
-  for (const d of r.reasons) assert.ok(d.rule === 'dropped' && d.severity === 'warn' && d.message.length > 20, d.message);
-  assert.match(r.reasons.map((d) => d.message).join('\n'), /the lake at 5194/);
+  assert.equal(r.report.dropped.length, 0);
+  assert.equal(r.report.built.length, 5);
   // within SECTION_MARGIN of the zone's end nothing is built
   const near = L.setSection({ ...doc, curve: [], height: [], terrain: [], features: [{ id: 'k', kind: 'kicker', s: 3130 + SECTION_MARGIN - 2 }] });
   L.setSection(null);
