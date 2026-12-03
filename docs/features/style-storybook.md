@@ -1,4 +1,10 @@
-# Art styles 2: new objects (experiment branches)
+# Storybook (art style 3, `?style=storybook`)
+
+Merged into main from `sb-feel` (2026-12-03); the launch page's third tile. How styles are picked and the rules
+every style keeps: `docs/features/art-styles-plan.md`. The Pixar style (the other "new objects" style) has its own
+write-up, `docs/features/style-pixar.md`. The history below is the branch's, kept as written; where it says
+`OBJECTS`, `pickStyle` in `timeofday.js` or `art-styles2.md`, read "Merged into main" first.
+
 
 The owner (2026-12-02), of the first three style branches (cartoon, watercolour, ink: `docs/features/art-styles.md`):
 "Those are ok. Keep them. Make new branches though for 3 more. You used all the same objects. I was thinking you
@@ -32,11 +38,11 @@ trunk colliders, 3,209 props and colliders). Run it again after any change to a 
 
 ## The switch
 
-As in `art-styles.md`: `src/timeofday.js` `pickStyle`, URL only, decided once at boot, a change reloads.
-`?style=storybook` (this branch's default), `?style=watercolor` (the earlier painted light on the default
-objects, kept), `?style=default` (the game as it has always been). `OBJECTS` is true when the style draws its own
-objects; never in Node. Every hook in the game's own modules is one line behind `OBJECTS ?`, so the default
-style runs the code it always ran.
+`src/styles.js` is the one registry and pick (the launch page, `tf-style`, `?style=storybook`); Original is the
+default and the fallback. The storybook's light is `timeofday.js` `STORYBOOK`, set as `STYLE` (the watercolour
+family's knob) when `STYLE_NAME === 'storybook'`. Its own objects switch on `styles.js` `KIT === 'storybook'`
+(every hook in the game's own modules is one line behind it, so Original runs the code it always ran). In Node
+there is no page: `KIT` and `STYLE` are null.
 
 Checked: the default style at this branch's tip against the commit it started from, five fixed cameras (forest,
 meadow, cabin, bridge, a sunset stream): mean difference 0.2 to 2.1 of 255, where two runs of ONE build differ by
@@ -48,6 +54,32 @@ the wind runs on wall time.
 the dev server; in a production build it made a second chunk that asked for `app.js` without the entry's `?v=`
 query, so the browser ran the whole game twice (three.js warned "Multiple instances", and a GL error followed).
 Check a style in `npx vite build` + `npx vite preview`, not only on the dev server.
+
+## Merged into main (2026-12-03)
+
+- **Conflicts** (after Watercolour and Cartoon were in): `main.js`, `post.js`, `timeofday.js`, `env.js`,
+  `forest.js`, `groundcover.js`, `tests/timeofday.test.mjs`, `README.md`, and the branch's `art-styles.md`
+  (its copy of the watercolour write-up: dropped, `style-watercolor.md` is the one). Both sides kept: the
+  cartoon's `ART` and the watercolour's `STYLE` lines stand next to the storybook's hooks; `env.js` picks the
+  storybook's painted clouds by `KIT`, else the shared clouds with both knobs.
+- **`OBJECTS` is gone.** Its about 20 world files test `KIT === 'storybook'` (imported from `styles.js`), and
+  `timeofday.js` no longer exports `OBJECTS` or `pickStyle` (pinned by `tests/timeofday.test.mjs`); a missed use
+  fails at import. The branch's default (storybook in a browser) and its test are gone.
+- **Menus**: the branch's skin moved to `<style id="style-storybook">` (`index.html`), keyed on
+  `html[data-style='storybook']`: colours, shadows and corner shapes (`border-radius`), never a size, font or
+  spacing.
+- **Original is unchanged**: every compiled program's source hashed (`gl.getShaderSource`) at z 700 day and sunset
+  High, z 1558 day and a great lake at sunset: the same sets before and after (63, 64, 62, 73 programs); the
+  watercolour's too (56, 57, 55). Shots of Original against the build before (mean |d| of 255): day High 1.06, day
+  Low 0.38, sunset High 0.11, Workshop 0.00, title 2.99 (its moving background); two runs of one build differ by 4 to 6.
+- **Colliders are the default's**: forest `_genCell` (solids, positions, prototype picks) and cover `_genCell`
+  (solids and their `tops`, which body collision reads) hashed over 12 places: equal between `?style=default` and
+  `?style=storybook` (2840 trees, 1510 trunk colliders, 1035 cover colliders).
+- **Looked at** (software GL, High, 844 x 390): day and sunset at the start and z 700 with the headlight;
+  `?start=<kind>:1` for every kind (bridge, burn, lake and skill at sunset too); look behind, Ride over, Times,
+  pause, the Workshop; the title's steps at 844 x 390, 390 x 664 and 874 x 292 (no scrolling); the launch page
+  (tap the tile, Let's Float!, `__tf.style` is `storybook`, saved as `tf-style`). The tile picture is re-shot from
+  the merged code.
 
 ## Storybook watercolour
 
@@ -111,19 +143,19 @@ first (the Layout lines are 0.45 KB, the Features entry 1 KB).
 
 Under `src/`, before `world/`:
 ```
-  storybook/  the storybook art style's own objects (timeofday.js OBJECTS; docs/features/art-styles2.md)
+  storybook/  the storybook art style's own objects (styles.js KIT; docs/features/style-storybook.md)
     paint.js  its kit: shapes (blob, tube, unit shapes), palette, paint materials
     metrics.js  the default art's placement numbers, frozen (no three.js; tested)
     trees.js props.js ground.js  its trees, ground cover, painted ground
     build.js figure.js  its cottage and timber; rider dolls and board
 ```
-Under `tests/`: `storybook.test.mjs`. In the read-first table: `art styles (?style=) | art-styles2.md / art-styles.md`.
+Under `tests/`: `storybook.test.mjs`. In the read-first table: `the Storybook art style | style-storybook.md (then art-styles-plan.md)`.
 A Features entry:
 ```
 ### Art styles (experiment branches)
-(the owner: "Those are ok. Keep them. Make new branches though for 3 more. You used all the same objects. I was thinking you would make all new objects. That everything would look different and have different geometry. The trail and mechanics would be the same but all the objects would change. To look more like the reference images we had."; then "It is a full re-imagine of the worlds look and feel.") `?style=storybook` (this branch's default), `watercolor`, `default`. `timeofday.js` `pickStyle` / `OBJECTS`, `src/storybook/`; `tests/storybook.test.mjs`, `tests/timeofday.test.mjs`.
+(the owner: "Those are ok. Keep them. Make new branches though for 3 more. You used all the same objects. I was thinking you would make all new objects. That everything would look different and have different geometry. The trail and mechanics would be the same but all the objects would change. To look more like the reference images we had."; then "It is a full re-imagine of the worlds look and feel.") The third launch tile, `?style=storybook`. `timeofday.js` `STORYBOOK` (as `STYLE`), `styles.js` `KIT`, `src/storybook/`; `tests/storybook.test.mjs`, `tests/timeofday.test.mjs`.
 Must not break: a style is a picture (never a collider, a height, a place); placement reads the frozen numbers in `storybook/metrics.js`, never the new meshes (run the parity hash); `?style=default` is the game's own picture and code path; the owner's character decisions hold in every style.
-Details: `docs/features/art-styles2.md`, `docs/features/art-styles.md`.
+Details: `docs/features/style-storybook.md`.
 ```
 `tools/shotset.cjs` gained `SHOT_RESULT=N` (a longer script result than 600 characters).
 
@@ -133,7 +165,7 @@ Details: `docs/features/art-styles2.md`, `docs/features/art-styles.md`.
   from the new mesh.
 - The shared timber material has no vertex colours (other modules hand it geometry without a `color` attribute,
   which would draw black); a module that wants them asks for `timberMaterial(true)`.
-- `?style=default` must stay the game's picture and its code path: every hook behind `OBJECTS ?`.
+- `?style=default` must stay the game's picture and its code path: every hook behind `KIT === 'storybook'`.
 - Sky and fog values stay well under 1 (linear).
 - The tread must read at a glance at 844 x 390: check the phone shots after changing the ground's washes.
 - The owner's character decisions hold in every style: the plates and their thigh, Pixie's hair, dark soles,
