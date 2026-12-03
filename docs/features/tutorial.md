@@ -1,5 +1,10 @@
 # Learn to ride (the tutorial)
 
+**Also on the art style page** (the owner: "Put the tutorial on the art style screen"; "It always takes place in default art style"): a
+second, smaller button, **Learn to ride** (`#launchLearn`, under Let's Float!). It picks Original whatever tile is lit, saves no
+style, and adds `?tutorial=1` to the address (`history.replaceState`) before the game loads. `pickStyle` returns Original for any
+`?tutorial=1` address, so the Ride step's row is Original too. `tests/styles.test.mjs`.
+
 The owner: "Should we make a tutorial level to teach people about the Onewheel and the controls and pushback and how to bonk?  Could even have it be a bit funny about having a friend help you get on the board to get started?  Could take place in an empty area with just a few rocks to bonk?"
 
 Then: "Use Michelle and Pixie.  For the Pushback we would just need them to go forward as fast as they can until the feel the vibration, pause the game and explain it to them, then have them continue until they bail?  Could teach them to look behind and taunt as well."

@@ -152,7 +152,7 @@ test('the launch script: the tap makes the sound context, saves the pick, and as
   assert.ok(script.includes(`'${ART_KEY}'`));
   assert.ok(script.includes("sessionStorage.setItem('tf-launched', '1')"));
   assert.ok(script.includes('window.__tfAudio = new AC()'), 'the context is made inside the gesture');
-  assert.equal((script.match(/audio\(\);/g) || []).length, 3, 'a tile tap, the Float tap and Enter / Space are gestures; a controller press is not');
+  assert.equal((script.match(/audio\(\);/g) || []).length, 4, 'a tile tap, the Float tap, the Learn to ride tap and Enter / Space are gestures; a controller press is not');
   assert.equal((script.match(/createElement\('script'\)/g) || []).length, 1, 'one place asks for the game');
   assert.ok(script.includes("getElementById('tfApp')"));
   assert.ok(script.includes("l.rel = 'modulepreload'") && script.includes('l.href = src'), 'the bytes are fetched ahead from the same URL');
@@ -185,4 +185,10 @@ test('the artifact page: the carrier comes first (the head is not kept), with no
   assert.ok(!/<script type="module"/.test(out), 'nothing loads the game but the launch script');
   assert.ok(out.includes('<style id="launch-style">') && out.includes('<div id="stylePick"'));
   assert.ok(!/<\/?(html|head|body)[ >]/.test(out), 'no document skeleton');
+});
+
+test('Learn to ride on the launch page is always the Original look, and saves no pick', () => {
+  const script = html.slice(html.lastIndexOf('<script>'));
+  assert.ok(script.includes("float('tap', true)") && /if \(learn\) \{\s*[^]*select\('default'\);\s*byAddress = true;/.test(script), 'the tutorial button picks Original and never saves it');
+  assert.equal(pickStyle(new URLSearchParams('tutorial=1&style=pixar'), 'cartoon', 'watercolor'), 'default', 'a tutorial address is Original whatever was tapped or saved');
 });

@@ -366,6 +366,8 @@
       html.tf-go #launch { display: none; }
       html:not(.tf-go) #loading { display: none; }
       #launch { gap: 22px; }
+      .gos { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+      #launchLearn { min-height: 44px; padding: 10px 26px; font-size: 13px; }
       .stylepick { display: flex; flex-direction: column; align-items: center; flex: none; min-height: min-content; gap: 8px; width: 100%; }
       #styleLabel { margin: 0; font-size: 11px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--dim); }
       #stylePick { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: max-content; align-items: start; flex: none; gap: 8px; width: min(100%, 400px); }
@@ -398,7 +400,7 @@
         #launch h1 { grid-column: 1; grid-row: 2; font-size: clamp(40px, 7vw, 60px); }
         #launch .turn { display: none; }
         #launch .stylepick { grid-column: 2; grid-row: 1 / 6; align-self: center; }
-        #launch .go { grid-column: 1; grid-row: 3; }
+        #launch .gos { grid-column: 1; grid-row: 3; gap: 8px; }
         #launch .snd { grid-column: 1; grid-row: 4; align-self: start; }
         #stylePick { gap: 6px; width: min(100%, 440px); }
         #stylePick button { border-radius: 10px; font-size: 13px; }
@@ -642,7 +644,7 @@
           <button data-style="cartoon" role="radio" aria-checked="false"><img src="assets/styles/cartoon.webp" alt="" width="320" height="180" loading="eager" decoding="async" /><b>Cartoon</b></button>
         </div>
       </div>
-      <button class="go" id="launchBtn">Let's Float!</button>
+      <div class="gos"><button class="go" id="launchBtn">Let's Float!</button><button class="go alt" id="launchLearn" title="A short lesson with Michelle and Pixie, always in the Original look">Learn to ride</button></div>
       <p class="snd"><span><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path class="w w1" d="M16 9a4 4 0 0 1 0 6"/><path class="w w2" d="M18.5 6.5a8 8 0 0 1 0 11"/></svg>Sound on, volume up: the ride sounds great.</span><span class="ctl"><svg viewBox="0 0 32 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h14c3 0 4.6 2.2 5.6 6.4l1.4 6c.5 2.3-.6 3.6-2.4 3.6-1.4 0-2.4-.8-3.4-2.2L21.6 14H10.4l-2.2 2.8C7.2 18.2 6.2 19 4.8 19 3 19 1.9 17.700 2.400 15.400l1.400-6C4.400 5.200 6 3 9 3z"/><path d="M9 7.500v4M7 9.500h4"/><circle cx="21" cy="8.300" r="1.100" fill="currentColor"/><circle cx="24" cy="10.800" r="1.100" fill="currentColor"/></svg>Best with a controller</span></p>
     </div>
 
@@ -773,8 +775,19 @@
           } catch (e) {}
         }
         var pad = 0;
-        function float(by) {
+        function float(by, learn) {
           if (started) return;
+          if (learn) {
+            // Learn to ride is always the Original look (the owner: "It always takes place in default art style"): not the tapped tile, and nothing saved
+            select('default');
+            byAddress = true;
+            try {
+              var u = new URL(location.href);
+              u.searchParams.set('tutorial', '1');
+              u.searchParams.delete('launch');
+              history.replaceState(null, '', u.toString());
+            } catch (e) {}
+          }
           L.by = by; // 'tap' | 'key' | 'pad' (a controller press is no gesture: sound then waits for the first tap)
           if (!byAddress) try { localStorage.setItem('tf-style', L.style); } catch (e) {}
           try { sessionStorage.setItem('tf-launched', '1'); } catch (e) {}
@@ -793,6 +806,10 @@
         document.getElementById('launchBtn').addEventListener('click', function () {
           audio();
           float('tap');
+        });
+        document.getElementById('launchLearn').addEventListener('click', function () {
+          audio();
+          float('tap', true);
         });
         function key(e) {
           if (e.metaKey || e.ctrlKey || e.altKey) return;

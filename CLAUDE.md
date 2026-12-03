@@ -19,7 +19,7 @@ After moving text out, `node tools/docs_diff.mjs` proves nothing was lost.
 
 ## Read first: which doc for which job
 
-Read this file, then ONLY the docs for the job in hand (`docs/features/`):
+Read this file, then ONLY the docs for the job (`docs/features/`):
 
 | Working on | Read |
 | --- | --- |
@@ -55,7 +55,7 @@ Elsewhere in `docs/`: `rules.md`, `gotchas.md` (long rules), `measurements.md` (
 
 ## Quick facts
 
-- Run: `npm run dev` (:5173; `tools/wt-setup.sh` in a worktree) · ship: `publish` skill · biting rules: `docs/rules.md` (top).
+- Run: `npm run dev` (:5173; `tools/wt-setup.sh` in a worktree) · ship: `publish` skill · rules: `docs/rules.md`.
 - Where: `tools/where.mjs <kind>` (trail features), `src/world/land.js` (the world), `src/rider/physics.js` (the board; sign conventions in its header), `src/main.js` (loop, `window.__tf`).
 - Screenshots only with `?frames=3`, `tools/shot.cjs` / `shotset.cjs`; no GPU here: frame rate, sound, touch, gamepad are unverifiable (say so).
 
@@ -63,13 +63,13 @@ Elsewhere in `docs/`: `rules.md`, `gotchas.md` (long rules), `measurements.md` (
 
 The owner's rule for every session and repo: use subagents as much as possible, orchestrate, run independent jobs in parallel, and pick each one's model (Agent tool `model`): `fable` design, hard debugging, judgment reviews; `opus` substantial implementation, refactors, careful review; `sonnet` simple fixes, tuning, tests, docs, publishing; `haiku` mechanical lookups. 
 
-Brief each fully (it knows nothing else). Decisions and the final report stay in the orchestrating session, which names each job's model.
+Brief each fully (it knows nothing else). Decisions and the final report stay here; name each job's model.
 
 ## Commands
 
-`node tools/testsum.mjs [pattern]` prints failing files, test names and the first error line (full log saved): use it, not raw `npm test` (about 5 minutes). Other tools: `docs/measurements.md`.
+`node tools/testsum.mjs [pattern]` prints failing tests and the first error line (full log saved): use it, not raw `npm test` (about 5 minutes). Other tools: `docs/measurements.md`.
 
-Skills: `.claude/skills/`. Hooks (`.claude/settings.json`): `session-start.sh` installs packages in cloud sessions; `check-edit.sh` syntax-checks edited JS and runs `npm test` after edits to tested code; a failure is real.
+Skills: `.claude/skills/`. Hooks (`.claude/settings.json`): `session-start.sh` installs packages; `check-edit.sh` syntax-checks edited JS and runs the matching tests; a failure is real.
 
 ## How the owner works
 
@@ -550,6 +550,7 @@ Details: `docs/features/editor.md`.
 ### Learn to ride (tutorial)
 (the owner: "Should we make a tutorial level to teach people about the Onewheel and the controls and pushback and how to bonk?  Could even have it be a bit funny about having a friend help you get on the board to get started?  Could take place in an empty area with just a few rocks to bonk?"; then "Use Michelle and Pixie.  For the Pushback we would just need them to go forward as fast as they can until the feel the vibration, pause the game and explain it to them, then have them continue until they bail?  Could teach them to look behind and taunt as well.") Six text-only steps on the first great lake's shore with three section rocks; Michelle and Pixie, Skyline, no health; a pause at the first buzz. Ride step row, `?tutorial=1`. `src/tutorial.js`; `tests/tutorial.test.mjs`.
 Must not break: the base world (a `setSection` overlay); no records; never forced.
+Also on the art style page ("Put the tutorial on the art style screen"; "It always takes place in default art style"): `#launchLearn`.
 Details: `docs/features/tutorial.md`.
 
 ## Publishing targets

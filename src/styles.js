@@ -58,6 +58,7 @@ export const readyStyles = () => STYLES.filter((s) => s.status === 'ready').map(
  */
 export function pickStyle(params, saved = null, hint = null) {
   if (!params) return DEFAULT_STYLE;
+  if (params.get('tutorial') === '1') return DEFAULT_STYLE; // Learn to ride is always the Original look (the owner: "It always takes place in default art style")
   for (const id of [hint, params.get('style'), saved]) if (styleReady(id)) return id;
   return DEFAULT_STYLE;
 }
