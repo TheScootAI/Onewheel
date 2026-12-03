@@ -1299,7 +1299,7 @@ test('the conversations are recorded: every turn is in voices.json, word for wor
 
 // --- steep faces (docs/features/tail-drag.md; the owner: "The riders should be saying something about that as well on these
 // steeps."). Recorded 2026-12-03 (STEEP_LINES in tools/voices.mjs, appended to the sprites; docs/voices.md).
-test('the steep lines are recorded: STEEP_LINES of each of the nine in voices.json word for word, in recording order, after the taunt lines', async () => {
+test('the steep lines are recorded: STEEP_LINES of each of the nine in voices.json word for word, in recording order, after the taunt lines, as in the script', async () => {
   const { STEEP_LINES, SCRIPTS } = await import('../tools/voices.mjs');
   const { STEEP_EVENTS, TAUNT_EVENTS } = await import('../src/chatter.js');
   const voices = JSON.parse(readFileSync(new URL('../public/assets/voices/voices.json', import.meta.url), 'utf8'));
@@ -1318,8 +1318,8 @@ test('the steep lines are recorded: STEEP_LINES of each of the nine in voices.js
         t = l.t + l.d;
       }
     }
-    // the script's last lines are these, in this order
-    assert.deepEqual(SCRIPTS[c].lines.slice(-want.length), want, `${c}: the script ends with the steep lines`);
+    // the script has them in this order (events and lines one to one)
+    assert.deepEqual(SCRIPTS[c].lines.filter((_, i) => STEEP_EVENTS.includes(SCRIPTS[c].events[i])), want, `${c}: the script's steep lines`);
     assert.equal(SCRIPTS[c].events.length, SCRIPTS[c].lines.length);
   }
 });
