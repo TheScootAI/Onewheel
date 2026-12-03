@@ -328,3 +328,8 @@ chase camera on the first leg (day, sunset), in the valley 520 m on and past the
 
 Frame rate on a phone (software GL only: the extra far tiles and water cells are draw calls a phone pays
 for); how the 2 to 3 px far ribbon reads on a real screen; sound, touch.
+
+
+## Rules that must not break (moved from CLAUDE.md)
+
+Must not break: a look only (tested with and without); terrain's signed trail distance (`aLand.w`) keeps the far tread; far ground before thin haze (`rollFar`).

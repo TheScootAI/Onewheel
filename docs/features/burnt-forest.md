@@ -167,3 +167,8 @@ The owner: "Add just a couple of flowers in the burnt forrest as signs of hope. 
 ## Moved from CLAUDE.md (2026-12-03, verbatim)
 
 400 m of trail (60 m fades) of leafless charcoal trees on char and ash, one per 12 slots, the first at z 1932.
+
+
+## Rules that must not break (moved from CLAUDE.md)
+
+Must not break: only pictures, checkpoints and segments import burnplan.js; its picker reads records only; charred trees go last in a buffer (leaves draw `green`); the tread keeps its dirt.

@@ -381,3 +381,8 @@ Must not break: nothing drags; over `SLOW_CRASH` (14 mph) in a ford only is a fa
 ## Moved from CLAUDE.md (2026-12-03, verbatim)
 
 "; bodies go through `trailLane`; pick +1 (the left, tested by riding) is the plain default, beams on `SKILLS_PICK`, no friend on one."
+
+
+## Rules that must not break (moved from CLAUDE.md)
+
+Must not break: nothing drags; only a ford over `SLOW_CRASH` (14 mph) is a fall ('rock'), never a friend's; boulders solid, flanks 1.5 m apart; slabs bank to bank; pickers read records only; `out.d` true offset, `out.t` tread distance; pick +1 (the left, tested by riding) is the plain default, no friend on a beam.

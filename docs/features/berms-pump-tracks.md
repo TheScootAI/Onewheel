@@ -164,3 +164,8 @@ speed; `land.js` `trailBerms` / `bermStrength` / `trailPumps` / `pumpCircuitAt` 
 ## CLAUDE.md's rule line before 2026-12-02 (kept verbatim; tightened there to make room)
 
 Must not break: berm tables are built on a fixed grid from place records only (never call `bridgeOf` or anything that samples the ground while building); a wall grows over 9 m at least and no faster than `BERM_RATE` (`docs/lessons.md`) or it is a kicker; an S's two walls end where the trail really bends the other way (both stand in the crossover: `bermSide`); no berms on a mountain's hairpins; check every zone (`trailPumps(0, 31200)`).
+
+
+## Rules that must not break (moved from CLAUDE.md)
+
+Must not break: berm tables come from place records on a fixed grid (never `bridgeOf` or the ground while building); a wall grows over 9 m or more and no faster than `BERM_RATE`, or it is a kicker; an S's two walls end where the trail really bends back (both in the crossover: `bermSide`; but in a flow section: `flowWall`); none on a mountain's hairpins; check every zone (`trailPumps(0, 31200)`).

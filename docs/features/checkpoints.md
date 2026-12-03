@@ -57,3 +57,8 @@ autopilot rides from each kind's first checkpoint (and the second and third ruts
 without a fall.
 
 Not verified here: how it feels on a phone or with a gamepad (no touch, no GPU).
+
+
+## Rules that must not break (moved from CLAUDE.md)
+
+Must not break: places come from the pickers only (no ground sampling); start `LEAD` 80 m of trail before, slid back off skills, fords, steeps, ruts; never in localStorage (sessionStorage across a reload only); a pick is a fresh ride (health, TOP, distance from there).

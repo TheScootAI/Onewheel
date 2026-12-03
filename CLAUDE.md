@@ -335,7 +335,7 @@ Details: `docs/features/landmarks.md`.
 
 ### Berms, pump tracks and circuits
 (the owner: "Add a pump track section and some berms to ride up on corners", then a closed circuit to lap; berms raised at "a little higher"; then "The berms still need to be a bit taller and they do not go through the curve far enough. You need to be able to ride the berm through and out of the corners": 0.75 to 1.21 m, full height from before the bend to after its exit.) `land.js` `trailBerms` / `trailPumps` / `pumpCircuitAt` / `dirtDistance`, `physics.js` bank and `PUMP`; `tests/berms.test.mjs`.
-Must not break: berm tables come from place records on a fixed grid (never `bridgeOf` or the ground while building); a wall grows over 9 m or more and no faster than `BERM_RATE`, or it is a kicker; an S's two walls end where the trail really bends back (both in the crossover: `bermSide`; but in a flow section: `flowWall`); none on a mountain's hairpins; check every zone (`trailPumps(0, 31200)`).
+Must not break: berm tables come from place records on a fixed grid (never `bridgeOf` or the ground while building); the rest in the write-up.
 Details: `docs/features/berms-pump-tracks.md`.
 
 ### Berm jumps
@@ -350,7 +350,7 @@ Details: `docs/features/flow-section.md`.
 
 ### Steep drops
 (the owner: "there should be some spots where the other riders come to a stop at and contemplate going forward because the drop is so steep. Always a fun time.") `land.js` `trailSteepDrops` / `steepAhead` / `trailSteepSigns`, `buddy.js` `_ponder`; `tests/steepdrop.test.mjs`.
-Must not break: the picker never samples the ground nor calls a landmark function (place records and `smoothBase` only); the face is a smooth curve, never a step; the landing transition must still be falling where a fast rider comes down.
+Must not break: the picker never samples the ground nor calls a landmark function (place records and `smoothBase` only); the rest in the write-up.
 Details: `docs/features/steep-drops.md`.
 
 ### Long steeps and rut sections
@@ -382,7 +382,7 @@ Details: `docs/features/friends.md`.
 
 ### Taunt
 (the owner: "And I want a way to taunt the friends. L1 on the controller should give them a verbal taunt and then they will ride more aggressively and it will feel more like a race. Press it again to verbally move back to a friendly pattern.") L1 / LB or key G toggles the friends race / friendly (every ride starts friendly; Solo nothing); lines `PENDING_TAUNT` in `tools/voices.mjs`, silent until recorded. `buddy.js` race mode; `tests/taunt.test.mjs`.
-Then (2026-12-03): "We also need to work on the other riders when we taunt. They just seem to match my speed. We were going 20 together and then I floored it and they just stayed right in front of me at the same distance. They need some racing logic if we can.": racing friends ride flat out (no player speed in the target; `V_RACE`), pull away or come by; friendly unchanged (hashed rides in `tests/taunt.test.mjs`).
+Then (2026-12-03): "We also need to work on the other riders when we taunt. They just seem to match my speed. We were going 20 together and then I floored it and they just stayed right in front of me at the same distance. They need some racing logic if we can.", then "The race a little to hard now. They seem to just go at max speed now. it is better, but I could not catch them at all.": racing friends ride their own pace (`RACE_PACE` 22 to 25 mph; a capped Redwood board holds 24.0), slower in bends (`RACE_CORNER`), a 4 s burst toward `V_RACE` only when a closing player is within 12 m (`RACE_BURST`, one per approach), else under `V_MAX`; no player speed in the target; friendly unchanged (hashed rides in `tests/taunt.test.mjs`).
 Details: `docs/features/taunt.md`.
 
 ### Look behind
@@ -424,7 +424,7 @@ Details: `docs/features/menu.md`.
 
 ### Start at (checkpoints)
 (the owner: "I need a way to start at different checkpoints so i can test different areas. I did not even get to any ruts that time.") Settings step: Start, or ‹ kind › and Next (n-th one); `?start=ruts:2`, `?z=`. `src/checkpoints.js`, `main.js` `pickStart` / `resetTo`; `tests/checkpoints.test.mjs`.
-Must not break: places come from the pickers only (no ground sampling); start `LEAD` 80 m of trail before, slid back off skills, fords, steeps, ruts; never in localStorage (sessionStorage across a reload only); a pick is a fresh ride (health, TOP, distance from there).
+Must not break: places come from the pickers only (no ground sampling); the rest in the write-up.
 Details: `docs/features/checkpoints.md`.
 
 ### Brush runs
@@ -441,7 +441,7 @@ Then: "and add more trail splits and have one side have a skills obsticle like t
 Then: "put a boulder or two in the middle of splits to make it harder. Put more boulders to the sides of the boulder sections so you can't just go around them. This is coming along nice!"
 Then: "couple more boulders in the trail in the boulder section.  You built a wall on either side.  I meant to just have a them scattered on the sides of the trail and go quite a bit out from the trail so it is not easy to just go around all the boulders."; "i hit a boulder and just bounced off of it.  Was like 9mph" (`CRASH_ROCK` 2.4 m/s); "make the rock boulder sections twice as long, they are great".
 Then: "And loosening the garden spacing still feels like it would help" (80 to 146 m).
-Must not break: nothing drags; only a ford over `SLOW_CRASH` (14 mph) is a fall ('rock'), never a friend's; boulders solid, flanks 1.5 m apart; slabs bank to bank; pickers read records only; `out.d` true offset, `out.t` tread distance; pick +1 (the left, tested by riding) is the plain default, no friend on a beam.
+Must not break: nothing drags; the rest in the write-up.
 Details: `docs/features/slowareas.md`.
 
 ### The ambulance
@@ -503,7 +503,7 @@ Details: `docs/features/segments.md`.
 
 ### Burnt forest
 (the owner: "Dis you ever do a burnt forrest section?" then "Ok, if you just use the trees we have with no texture or leaves they look burnt.  Try that first.  Try 400m") Leafless charcoal trees on char and ash (sizes, spacing: `burnt-forest.md`). `world/burnplan.js`, drawn by `forest.js`, `trees.js`, `terrain.js`, `groundcover.js`; `tests/burn.test.mjs`.
-Must not break: only pictures, checkpoints and segments import burnplan.js; its picker reads records only; charred trees go last in a buffer (leaves draw `green`); the tread keeps its dirt.
+Must not break: only pictures, checkpoints and segments import burnplan.js; the rest in the write-up.
 Then "Add just a couple of flowers in the burnt forrest as signs of hope.  Just a couple.": `hopeFlowers` (2 to 12 a burn, off the tread).
 Details: `docs/features/burnt-forest.md`.
 
@@ -515,13 +515,14 @@ Details: `docs/features/valley-cards.md`.
 ### Vistas
 (the owner, with a photo: "I want to make a spot like this.  Where you can see the trail curving way off into the distance.  Would we need a bit less trees and such to increase the draw distance this far?") Every third mountain's way down: no forest, less haze. `world/vistaplan.js`; `tests/vista.test.mjs`.
 Long views (then "it is great. 1. Try another one where you can see it going for a long distance in front of you curling and rolling over the hills like the photo I sent."): mountains 26, 44, ...: open, thin haze, ground to 1500 m.
-Must not break: a look only (tested with and without); terrain's signed trail distance (`aLand.w`) keeps the far tread; far ground before thin haze (`rollFar`).
+Must not break: a look only (tested with and without); the rest in the write-up.
 Details: `docs/features/vista.md`.
 
 ### Trail editor sections
 (the owner: "What about making a trail editor that i could actually make some of these sections myself?"; "I was thinking i could edit on a desktop with a mouse and keyboard to make it easier. It could be in the same repo i suppose and just live at /editor? I just consider this a prototype that we may not keep so i do not want to screw anything up on the main game.") `editor/` writes a section's JSON; `/?section=draft` (or `=<url>`) rides it. `world/sections.js`, `land.js` "Sections" (`setSection`, an overlay), `sectioncheck.js`, `sectionload.js`; `tests/sections.test.mjs`.
 Must not break: the game never imports `editor/`; no section = the base world, nothing changes outside the zone; pickers read `base*` names; what meets the world's own is dropped, with a reason; no step.
 Then (2026-12-03): "I think you are underestimating how steep a hill a onewheel can climb. I just got up this steep! It took some side to side slow turns, but that is what we do in real life. Make 16 the max height before giving a warning and know that for yourself. When I had said STEEP, I meant this!"; then "Check that, make it 18!  I just got up an 18 with enough speed!": `SECTION_GRADE_WARN` 1.07 (18 m over 30 m), `MAX` 1.5.
+Trees (the owner: "Can I place trees as well?"): kind tree, the forest's own, solid trunks, cap 200 (`sectionTreesIn`, `forest.js`). Placing asks the game (`editor/placement.js`); Test ride is off while anything is dropped (the owner: "I should not be able to do a test run"), Ride anyway overrides. Must not break: placed trees are added after the forest's crowding; outside the zone the forest is bit for bit the same.
 Details: `docs/features/editor.md`.
 
 ## Publishing targets

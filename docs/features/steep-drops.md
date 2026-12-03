@@ -50,3 +50,8 @@ chute / roll-in on the ordinary trail, part of the trail profile (`rawProfile` a
   `(groundVy - fvy) cos(slope)`, so the transition must still be falling where a fast rider comes
   down (5 to 6.5 m out); 2.3 m of fall was a wipe-out flat out, 2.0 m is not. (3) Check all of
   them, not the first: the hills under each differ.
+
+
+## Rules that must not break (moved from CLAUDE.md)
+
+Must not break: the picker never samples the ground nor calls a landmark function (place records and `smoothBase` only); the face is a smooth curve, never a step; the landing transition must still be falling where a fast rider comes down.
