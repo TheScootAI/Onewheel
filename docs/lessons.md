@@ -136,3 +136,12 @@ From the Wildlife section of CLAUDE.md (the rules they taught are kept there).
   8. Every close-up of a placed, pinned animal looked right long before the ride did. Ride up
      to the world's own animals with the default friends (`playtest`, "Wildlife") and log how
      far from the camera each thing happens before believing a radius.
+
+## Skills (2026-12-03)
+
+Ideas taken, in our own words, from reading two public agent skills for 3D work (3dviz-pro-max, MIT;
+Forma, GPL: ideas only, nothing copied): report what was run, looked at and measured apart from what
+was not; treat a near-black or flat capture as a failed shot; compare builds with one change and the
+rest held; name places semantically (kind and index), not by raw position; check a helper's merge and
+a publish against what was claimed. Where they went: `playtest` (`looking.md`, section 5),
+`brief-helper`, `merge-branch`, `publish`, `add-scanned-asset`.

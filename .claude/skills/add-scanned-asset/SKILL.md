@@ -126,6 +126,13 @@ Poly Haven planks material (`diff`, `nor_gl`, 1k) into two 512 px WebPs. It is l
 after the ride has started, so keep it small, and set the stand-in colour in
 `structures.js` to the new texture's average (`sharp(file).stats()`).
 
+## Judge it before spreading it
+
+Place one, look at it, then scatter. Check the bounding box against the rider (about 1.8 m) before
+trusting a model's units; judge its outline at the distance the chase camera sees it, then close up;
+look under day and sunset light. A prop that reads wrong at its real distance needs a different asset
+or shape, not more texture. Checklist: `.claude/skills/playtest/looking.md`.
+
 ## After adding anything
 
 Update the credits in `README.md`, run `npm test`, take screenshots, and publish with the

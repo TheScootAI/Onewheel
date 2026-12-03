@@ -25,6 +25,10 @@ chatter: no three.js, no DOM); one world function (meshes, physics, placement al
 pickers never sample the ground (groundHeight reads what they shape); "metres of trail" use
 trailAhead / trailLength, never s + d; check every instance (all mountains, lakes, drops), not the
 first; never put a time limit on a download; the owner's decisions in CLAUDE.md stand.
+Do not: <approaches already tried and rejected, files or behaviour to leave alone, owner decisions in reach>.
+Done when: <observable checks: a test that pins <x>; a screenshot of view <y> showing <z>; a number
+within <tolerance>>. Name places by kind and index (node tools/where.mjs <kind>, ?start=<kind>:<n>),
+not a bare z (z positions move when land.js changes).
 Other helpers are editing <files>: avoid them / keep changes there minimal.
 Verify: node tools/testsum.mjs (all green); screenshots with node tools/shotset.cjs '<views>'
 --out <scratchpad>/shots, and LOOK at them; say what cannot be checked here (frame rate, audio,
@@ -38,7 +42,13 @@ Do NOT push, publish or merge into main. Before reporting: git fetch origin main
 origin/main, then node tools/testsum.mjs again.
 Report: branch; what was built and why (design); measurements; test counts; screenshot paths
 (full paths in the scratchpad); limits / not checked; shared files touched (CLAUDE.md, docs/features/..., land.js...).
+Every claim with its evidence, in the playtest skill's section 5 form (Ran / Looked at / Measured /
+Not checked); something not run or not opened is reported as such, never as a pass. If two attempts
+at the same problem fail, stop and report what was tried and what it showed instead of piling on more.
 ```
+
+The "Hard rules" line is correctness: breaking one is a bug, whatever the screenshot shows. Design
+suggestions you add are advice: say which lines the helper may change its mind on.
 
 ## Follow-up messages
 

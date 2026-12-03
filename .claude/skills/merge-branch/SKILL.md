@@ -30,6 +30,13 @@ are ignored), and prints one line per conflicted file with the line ranges of ea
 4. Tests fail after a clean merge: fix forward on this branch, or `git reset --hard ORIG_HEAD`
    to undo the merge and send the helper the failing lines (brief-helper's "merge main" message).
 
+## Check the merge against the helper's report
+
+`git diff --stat ORIG_HEAD..HEAD` lists what the merge brought in. Stop and read when it shows a file
+the report did not name, lines removed from `CLAUDE.md` or an owner quote, or a new binary asset.
+Open the helper's screenshot paths yourself before passing on what they show; a report is a claim
+until you have seen its evidence.
+
 ## Before telling the owner
 
 Anything user-visible goes out with the `publish` skill (one link a change). Name the

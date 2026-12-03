@@ -37,7 +37,9 @@ Views can also be a JSON file. `js` is an async function body with `t = window._
 `{ "from": [x,y,z], "to": [x,y,z] }`. Default size 844 x 390 (the owner's phone). For a
 running server pass `--base http://localhost:5173/`; `tools/shot.cjs` is the one-shot version.
 
-Then **open the PNG with the Read tool and look at it.**
+Then **open the PNG with the Read tool and look at it.** What to look for (failed captures, the
+views a change owes, before / after with `tools/imgdiff.mjs`, light, scale): `looking.md` next to this file.
+Put all the views in one `shotset.cjs` call: one dev server and one browser for the lot.
 
 URL parameters:
 
@@ -233,3 +235,17 @@ logs "… patch did not apply".
 
 Frame rate on real hardware, audio, touch and gamepad input can't be exercised here. Tell
 the owner which of those a change touches, and that it is untested.
+
+## 5. Report what was observed, not what should be true
+
+Keep four kinds of claim apart, each with its evidence:
+
+```
+Ran:         <command> -> <its summary line>   (e.g. testsum: N passed, 0 failed)
+Looked at:   <full PNG path> -> what it shows, one sentence each
+Measured:    <number> by <how>, against <threshold or tolerance used>
+Not checked: <frame rate / audio / touch / gamepad this change touches>; anything else not observed, and why
+```
+
+A test written but not run, a build that succeeded, or code that "should" draw something is not a
+result. If a check could not run (tool missing, host blocked), say so; never fill the gap with a guess.

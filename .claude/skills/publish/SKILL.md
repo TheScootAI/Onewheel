@@ -28,6 +28,9 @@ Without `--against` it diffs against the last `--mark-published` (in the main ch
 host-limit warning (16 MB a file, 255 files / 64 MB a publish) and the `files` JSON:
 `sw-manifest.json` always, `sw.js` when it changed, removed files as `null`.
 
+Read the map before publishing: each entry should be something this change touched. A file you did
+not expect (a big asset, a rider), or a `null` you did not mean, is a stop: find out why first.
+
 ## 3. Publish
 
 The game lives at **https://claude.ai/artifact/SiWtMoF7RhGQQYa3fYfs9R**. Artifact tool,
@@ -35,6 +38,9 @@ publish: `file_path` `<repo>/dist/artifact.html`, `root` `<repo>/dist`, `files` 
 map, `url` the link above (read it first in a new conversation; omit when this conversation
 already published it), `label` a few words naming the change. Never leave out
 `sw-manifest.json`: a stale one keeps phones on the old files.
+
+Then read it back: Artifact tool `action: "read"`, `path: "sw-manifest.json"`; its `build` must be
+the id `ship.mjs` printed. A different id means the publish did not land: do not send the link.
 
 ## 4. Mark and push
 
