@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { hillView, lakeOpen, relief, groundHeight, openness } from './land.js';
 import { vistaView, rollView } from './vistaplan.js';
 import { damp, smoothstep } from '../util.js';
-import { TIME, STYLE, ART } from '../timeofday.js';
+import { TIME, STYLE, ART, PAPER_STYLE } from '../timeofday.js';
 import { KIT } from '../styles.js';
 
 const HAZE_LIFT = 0.42; // how much of the haze is left behind at the top of a mountain
@@ -122,6 +122,19 @@ float owBandNL(float nl) {
   : '';
 /** Pigment granulation that stays put in the world (so it does not crawl as the camera moves): `p` a world position. Needs NOISE_GLSL. */
 export const washMottleGlsl = (p) => (STYLE ? `(1.0 + ${f2(STYLE.mottle[1] * 2)} * (owNoise(${p}.xz * ${f2(STYLE.mottle[0] * 3.1)} + ${p}.y * ${f2(STYLE.mottle[0] * 2.3)}) - 0.5))` : '1.0');
+/**
+ * The low-poly style's facets (world/paper.js, timeofday.js PAPER_STYLE): the centre of the triangle of a unit triangular lattice that p is
+ * in. Anything worked out at that centre instead of at p is one flat value per triangle: folded paper.
+ */
+export const TRI_GLSL = /* glsl */ `
+vec2 owTri(vec2 p) {
+  vec2 s = vec2(p.x - p.y * 0.57735, p.y * 1.1547);
+  vec2 i = floor(s);
+  vec2 f = s - i;
+  vec2 c = i + (f.x + f.y < 1.0 ? vec2(0.33333) : vec2(0.66667));
+  return vec2(c.x + c.y * 0.5, c.y * 0.866025);
+}
+`;
 
 export const ATMOSPHERE_GLSL =
   NOISE_GLSL +
@@ -132,9 +145,9 @@ float owSunScatter(vec3 dir) {
   return pow(max(dot(dir, OW_SUN), 0.0), ${TIME.scatter[0].toFixed(1)}) * ${TIME.scatter[1].toFixed(2)};
 }
 ${DAPPLE_DEEPEN > 0 ? 'float owOpen = 1.0; // how open the ground being lit is (the terrain sets it; anything else counts as open)\n' : ''}${LOW_SUN ? 'float owGround = 0.0; // 1 on the terrain: level ground takes more of a grazing sun (LOW_SUN_GLSL below)\nfloat owRim = 1.0; // 0 on the terrain and on foliage, which has its own light from behind: no back-light edge\n' : ''}${STYLE ? WASH_PARS_GLSL : ''}float owNoCanopy = 0.0; // 1 where no canopy stands over the ground being lit: a vista's open valley (the terrain sets it, vistaplan.js)
-float owCanopyShade(vec3 p) {
+${PAPER_STYLE ? TRI_GLSL : ''}float owCanopyShade(vec3 p) {
   vec2 q = (p.xz - OW_SUN.xz / OW_SUN.y * p.y) * 0.13; // slide along the sun ray to the ground
-  float n = owNoise(q) * 0.62 + owNoise(q * 2.9 + 7.3) * 0.38;
+${PAPER_STYLE ? '  q = owTri(q * 2.6) / 2.6; // (the low-poly style: the dapple is cut paper, one tone per facet)\n' : ''}  float n = owNoise(q) * 0.62 + owNoise(q * 2.9 + 7.3) * 0.38;
   return ${DAPPLE_DEEPEN > 0 ? `smoothstep(0.5 + ${DAPPLE_DEEPEN.toFixed(3)} * (1.0 - owOpen), 0.74 + ${(DAPPLE_DEEPEN * 0.7).toFixed(3)} * (1.0 - owOpen), n)` : STYLE ? `smoothstep(${f2(STYLE.dapple[0])}, ${f2(STYLE.dapple[1])}, n)` : 'smoothstep(0.5, 0.74, n)'};
 }
 `;
@@ -201,6 +214,12 @@ export function shadowPlan(quality) {
   };
 }
 
+// The low-poly style's haze comes in steps (paper.js fogSteps), so one line of trees behind another reads as
+// layers of cut paper; partly smooth still (fogStepMix), or the ground would show a ring at each step.
+const FOG_STEP_GLSL = PAPER_STYLE
+  ? `\n    { float owF = owFog * ${PAPER_STYLE.fogSteps.toFixed(1)}; float owFl = floor(owF); owFog = mix(owFog, (owFl + smoothstep(0.3, 0.7, owF - owFl)) / ${PAPER_STYLE.fogSteps.toFixed(1)}, ${PAPER_STYLE.fogStepMix.toFixed(2)}); }`
+  : '';
+
 let patched = false;
 /**
  * Must run once, before any material is compiled.
@@ -221,7 +240,7 @@ export function installShaderPatches(quality, opts = {}) {
   C.fog_fragment = /* glsl */ `
 #ifdef USE_FOG
   {${STYLE ? `\n#ifndef OW_NO_MOTTLE\n    gl_FragColor.rgb *= ${washMottleGlsl('vWPos')}; // (a define, not a branch: a masked branch is still worked out)\n#endif` : ''}
-    float owFog = 1.0 - exp(-fogDensity * fogDensity * vFogDepth * vFogDepth${FOG_HAZE_GLSL});
+    float owFog = 1.0 - exp(-fogDensity * fogDensity * vFogDepth * vFogDepth${FOG_HAZE_GLSL});${FOG_STEP_GLSL}
     vec3 owFogCol = mix(fogColor, OW_FOG_SUN, owSunScatter(normalize(vWPos - cameraPosition)));
     gl_FragColor.rgb = mix(gl_FragColor.rgb, owFogCol, owFog);
   }
@@ -236,6 +255,14 @@ export function installShaderPatches(quality, opts = {}) {
     C.lights_lambert_pars_fragment = lam.replace(dot, dot + ' dotNL = owBandNL( dotNL );');
     C.lights_physical_pars_fragment = phy.replace(dot, dot + ' dotNL = owBandNL( dotNL );');
     if (lam === C.lights_lambert_pars_fragment || phy === C.lights_physical_pars_fragment) console.warn('watercolour patches did not apply (three.js chunk changed?)');
+  }
+  if (PAPER_STYLE) {
+    // The low-poly style: every lit built-in material is shaded per facet (the face's own normal, from the
+    // surface's screen derivatives), whoever built it: riders, boards, animals, cabins, towers, the ambulance.
+    // A material that sets its own normal after this chunk (the ground, a blade of grass) is not affected.
+    const flat = C.normal_fragment_begin.replace('#ifdef FLAT_SHADED', '#if 1');
+    if (flat === C.normal_fragment_begin) console.warn('flat shading patch did not apply (three.js chunk changed?)');
+    C.normal_fragment_begin = flat;
   }
 
   const fadeStart = (quality.shadowRadius * SHADOW_FADE[0]).toFixed(1);
@@ -320,7 +347,7 @@ precision highp float;
 varying vec3 vDir;
 uniform float uTime;
 ${ATMOSPHERE_GLSL}
-float fbm(vec2 p) {
+${PAPER_STYLE ? 'float owSaw(float x) { return abs(fract(x * 0.159155 + 0.25) * 2.0 - 1.0) * 2.0 - 1.0; } // a sine folded into straight lines\nfloat owSawD(float x) { return 0.5 - fract(x * 0.159155 + 0.25); }\n' : ''}float fbm(vec2 p) {
   float a = 0.5, s = 0.0;
   for (int i = 0; i < 5; i++) { s += a * owNoise(p); p = p * 2.03 + 11.7; a *= 0.5; }
   return s;
@@ -331,7 +358,7 @@ void main() {
   float h = max(d.y, 0.0);
   vec3 fogC = ${glc(COLORS.fog)};
   vec3 zen = ${glc(COLORS.zenith)};
-  vec3 col = mix(fogC, zen, pow(h, ${SKY_RISE}));${skyBandGlsl('col', 'h')}
+  ${PAPER_STYLE ? '// (low-poly: the sky rises in a few soft-edged bands of paper)\n  float hb = pow(h, 0.55) * 6.0; hb = (floor(hb) + smoothstep(0.42, 0.58, fract(hb))) / 6.0;\n  vec3 skyMid = ' + glcs(TIME.skyMid) + ';\n  vec3 col = hb < 0.34 ? mix(fogC, skyMid, hb / 0.34) : mix(skyMid, zen, (hb - 0.34) / 0.66);' : `vec3 col = mix(fogC, zen, pow(h, ${SKY_RISE}));`}${skyBandGlsl('col', 'h')}
   float sd = max(dot(d, sun), 0.0);
   // same inscatter term as the fog so horizon and fogged geometry match
   col = mix(col, OW_FOG_SUN, owSunScatter(d) * (1.0 - pow(h, 0.7) * 0.6));
@@ -347,10 +374,15 @@ void main() {
     col = mix(col, cc, cov * 0.96);
   }` : `if (d.y > 0.02) {
     vec2 cp = d.xz / (d.y + 0.12) * 1.6 + vec2(uTime * 0.006, uTime * 0.002);
-    float c = fbm(cp);
+${PAPER_STYLE ? `    // (low-poly: clouds of flat triangles, each one tone, lit ones toward the top of a bank)
+    vec2 cq = owTri(cp * 7.0) / 7.0;
+    float c = fbm(cq * 0.8 + 3.1);
+    float cov = step(0.6, c) * step(0.07, d.y);
+    vec3 cc = mix(${glcs(TIME.clouds[0])}, ${glcs(TIME.clouds[1])}, clamp((c - 0.6) * 9.0 + owHash(cq * 91.7) * 0.5 + 0.25 * sd, 0.0, 1.0));
+    col = mix(col, cc, cov * 0.92);` : `    float c = fbm(cp);
     float cov = smoothstep(${ART ? ART.cloud[0].toFixed(2) : '0.5'}, ${ART ? ART.cloud[1].toFixed(2) : '0.78'}, c) * smoothstep(0.02, 0.22, d.y);
     vec3 cc = mix(${glcs(TIME.clouds[0])}, ${glcs(TIME.clouds[1])}, smoothstep(0.5, 0.9, c) * (0.5 + 0.5 * sd));
-    col = mix(col, cc, cov * ${STYLE ? STYLE.cloud.toFixed(2) : '0.85'});
+    col = mix(col, cc, cov * ${STYLE ? STYLE.cloud.toFixed(2) : '0.85'});`}
   }`}
   // Far ranges: three lines of hills beyond anything that is drawn, each paler than the one
   // in front of it. They are what there is to look at from a mountain top, and they give
@@ -361,9 +393,13 @@ void main() {
   float rise = smoothstep(-0.004, 0.03, d.y); // the ranges stand in the haze: nothing shows at their feet
 ${TIME.discBehindHills ? SUN_DISC + '\n' : ''}  for (int i = 0; i < 3; i++) {
     float fi = float(i);
-    float line = ${KIT === 'pixar' ? '1.5 * ' : ''}(0.125 - fi * 0.036) + ${KIT === 'pixar' ? '1.7 * ' : ''}(0.042 - fi * 0.009) * (0.5 * sin(az * (3.0 + fi) + 1.3 + fi * 2.1) + 0.3 * sin(az * (7.0 + fi * 2.0) + 4.0 + fi) + 0.2 * sin(az * (13.0 + fi * 5.0) + 0.7 * fi));
+${PAPER_STYLE ? `    // (low-poly: angular ridgelines, a lit and a shaded side to each peak)
+    float line = (0.135 - fi * 0.038) + (0.05 - fi * 0.01) * (0.5 * owSaw(az * (3.0 + fi) + 1.3 + fi * 2.1) + 0.3 * owSaw(az * (7.0 + fi * 2.0) + 4.0 + fi) + 0.2 * owSaw(az * (13.0 + fi * 5.0) + 0.7 * fi));
+    float under = step(d.y, line);
+    float side = step(0.0, owSawD(az * (7.0 + fi * 2.0) + 4.0 + fi));
+    col = mix(col, mix(haze, ${glc(COLORS.ranges)} * (0.82 + 0.36 * side), (0.3 + fi * 0.2) * rise), under);` : `    float line = ${KIT === 'pixar' ? '1.5 * ' : ''}(0.125 - fi * 0.036) + ${KIT === 'pixar' ? '1.7 * ' : ''}(0.042 - fi * 0.009) * (0.5 * sin(az * (3.0 + fi) + 1.3 + fi * 2.1) + 0.3 * sin(az * (7.0 + fi * 2.0) + 4.0 + fi) + 0.2 * sin(az * (13.0 + fi * 5.0) + 0.7 * fi));
     float under = smoothstep(line + 0.0035, line - 0.0035, d.y);
-    col = mix(col, mix(haze, ${glc(COLORS.ranges)}, (0.3 + fi * 0.17) * rise), under);
+    col = mix(col, mix(haze, ${glc(COLORS.ranges)}, (0.3 + fi * 0.17) * rise), under);`}
   }
   ${TIME.discBehindHills ? SUN_GLOW : '// sun disc + glow\n' + SUN_DISC_AND_GLOW}
   gl_FragColor = vec4(col, 1.0);
@@ -541,7 +577,7 @@ export class Environment {
     sh.camera.far = this.sunDistance + 2 * R + 20;
     sh.bias = (TIME.shadowBias * 419) / (sh.camera.far - sh.camera.near);
     sh.normalBias = TIME.shadowNormalBias;
-    sh.radius = 2.2;
+    sh.radius = PAPER_STYLE ? PAPER_STYLE.shadowRadius : 2.2; // (low-poly: crisp, cut-paper shadow edges)
     sh.camera.updateProjectionMatrix();
     scene.add(this.sun);
     scene.add(this.sun.target);

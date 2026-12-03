@@ -21,6 +21,8 @@ import { Doll } from './storybook/figure.js';
 import { toonTrees } from './toon/trees.js';
 import { toonProps } from './toon/props.js';
 import { toonSkin } from './toon/character.js';
+// (the low-poly papercraft's own objects, docs/features/style-lowpoly.md; static for the same reason)
+import { lowPolyProps } from './world/lowpoly.js';
 import { buildPrototypes, texturesReady } from './world/trees.js';
 import { downloads, fileName } from './downloads.js';
 import { Water } from './world/water.js';
@@ -230,9 +232,9 @@ async function boot() {
   // (picks are bound by their data attribute only: the arrows, the Solo chip, FPS and Full screen share their containers)
   const loader = new THREE.TextureLoader();
   const A = import.meta.env.BASE_URL + 'assets/';
-  const grassCardTexture = KIT === 'storybook' ? null : loader.loadAsync(A + 'grass_card.webp'); // (the storybook's grass is strokes, not a card)
+  const grassCardTexture = KIT === 'storybook' || KIT === 'lowpoly' ? null : loader.loadAsync(A + 'grass_card.webp'); // (the storybook's grass is strokes and the low-poly's paper, not a card)
   const G = A + (quality.ground === 'lite' ? 'ground/lite/' : 'ground/');
-  const groundTextures = KIT === 'storybook' ? Promise.resolve(null) /* (the storybook's ground is painted in the shader: nothing to download) */ : KIT === 'pixar' ? Promise.resolve(Object.fromEntries(GROUND_LAYERS.map(({ name }) => [name, { col: new THREE.DataTexture(new Uint8Array(4), 1, 1), nrm: new THREE.DataTexture(new Uint8Array([128, 128, 255, 255]), 1, 1) }]))) /* (the Pixar style paints the ground: no photos) */ : Promise.all(
+  const groundTextures = KIT === 'storybook' || KIT === 'lowpoly' ? Promise.resolve(null) /* (the storybook's and the low-poly's ground is drawn in the shader: nothing to download) */ : KIT === 'pixar' ? Promise.resolve(Object.fromEntries(GROUND_LAYERS.map(({ name }) => [name, { col: new THREE.DataTexture(new Uint8Array(4), 1, 1), nrm: new THREE.DataTexture(new Uint8Array([128, 128, 255, 255]), 1, 1) }]))) /* (the Pixar style paints the ground: no photos) */ : Promise.all(
     GROUND_LAYERS.map(async ({ name }) => {
       const [col, nrm] = await Promise.all([loader.loadAsync(`${G}${name}_col.webp`), loader.loadAsync(`${G}${name}_nrm.webp`)]);
       return [name, { col, nrm }];
@@ -326,13 +328,13 @@ async function boot() {
   const rescue = new Rescue(scene, traffic);
   // The scanned props are a nicety: they start downloading only now, so they do not
   // compete with the textures above, and the ride never waits for them or fails with them.
-  // (the storybook and Pixar styles draw their own, built here and now: src/storybook/props.js, src/toon/props.js)
-  const propsDone = (KIT === 'storybook' ? Promise.resolve().then(storybookProps) : KIT === 'pixar' ? Promise.resolve().then(toonProps) : loadProps(A + 'props/', loader))
+  // (the storybook, Pixar and low-poly styles draw their own, built here and now: src/storybook/props.js, src/toon/props.js, src/world/lowpoly.js)
+  const propsDone = (KIT === 'storybook' ? Promise.resolve().then(storybookProps) : KIT === 'pixar' ? Promise.resolve().then(toonProps) : KIT === 'lowpoly' ? Promise.resolve().then(lowPolyProps) : loadProps(A + 'props/', loader))
     .then((p) => cover.addProps(p))
     .catch((err) => console.warn('scanned props unavailable:', err));
   // The Valley meadow plants baked into flower cards (meadowcards.js; off with ?cards=old): after the
   // props, never waited for; the procedural daisies show until they are in.
-  const cardsDone = (valleyCardsOn(params) && KIT !== 'storybook' && KIT !== 'pixar' ? propsDone.then(() => Promise.all([loader.loadAsync(A + 'valley_cards.webp'), fetch(A + 'valley_cards.json').then((r) => r.json())])) : Promise.resolve(null))
+  const cardsDone = (valleyCardsOn(params) && !KIT ? /* (a style that draws its own objects has no Valley cards) */ propsDone.then(() => Promise.all([loader.loadAsync(A + 'valley_cards.webp'), fetch(A + 'valley_cards.json').then((r) => r.json())])) : Promise.resolve(null))
     .then((c) => c && cover.addMeadowCards(c[0], c[1]))
     .catch((err) => console.warn('meadow cards unavailable:', err));
 
@@ -433,7 +435,7 @@ async function boot() {
     });
   }
   // timber for the bridges and cabins: they are built plain and take their texture when it lands
-  const timberDone = (KIT === 'pixar' ? Promise.resolve() /* (the Pixar style: painted timber, no photo) */ : structures.loadTextures(A + 'structures/', loader)).catch((err) => console.warn('timber textures unavailable:', err));
+  const timberDone = (KIT === 'pixar' || KIT === 'lowpoly' ? Promise.resolve() /* (the Pixar and low-poly styles: painted or paper timber, no photo) */ : structures.loadTextures(A + 'structures/', loader)).catch((err) => console.warn('timber textures unavailable:', err));
   const riderDone = setRider(firstRider); // the mannequin stands in until the character arrives
   const chase = new ChaseCamera(camera, forest);
   chase.snap(sim);

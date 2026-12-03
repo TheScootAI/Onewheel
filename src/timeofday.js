@@ -6,6 +6,7 @@
 // Colours are linear-sRGB working-space [r, g, b]; angles in degrees. Azimuth is measured from
 // +z (the way the trail runs) toward +x (the rider's LEFT when heading +z).
 import { STYLE_NAME } from './styles.js';
+import { LOWPOLY } from './world/paper.js';
 
 export const TIME_KEY = 'tf-time';
 export const TIME_NAMES = { day: 'Day', sunset: 'Sunset' };
@@ -365,6 +366,14 @@ export const STYLES = {
 /** The cartoon family's knobs (the cartoon, and Pixar on top of it), or null (every line of GLSL they stand for is then left out). Never set with STYLE. */
 export const ART = STYLE_NAME === 'cartoon' ? STYLES.cartoon : STYLE_NAME === 'pixar' ? STYLES.pixar : null;
 
+/**
+ * The low-poly papercraft's knobs (src/world/paper.js: its palette, light and the few numbers its renderers read;
+ * docs/features/style-lowpoly.md), or null (every line of GLSL they stand for is then left out). Never set with
+ * STYLE or ART. Its own objects (src/world/lowpoly.js) switch on this too: it is set exactly when styles.js KIT is
+ * 'lowpoly'.
+ */
+export const PAPER_STYLE = STYLE_NAME === 'lowpoly' ? LOWPOLY : null;
+
 /** A time of day's preset as a style lights it: the preset itself (the same object) when there is no style. */
 export function styled(preset, style, name) {
   const over = style && style.time && style.time[name];
@@ -373,4 +382,4 @@ export function styled(preset, style, name) {
 
 /** The time of day for this page, decided once when the module loads (before any shader is built). */
 export const TIME_NAME = pickTime(typeof location !== 'undefined' ? new URLSearchParams(location.search) : null);
-export const TIME = styled(TIME_PRESETS[TIME_NAME], STYLE || ART, TIME_NAME);
+export const TIME = styled(TIME_PRESETS[TIME_NAME], STYLE || ART || PAPER_STYLE, TIME_NAME);

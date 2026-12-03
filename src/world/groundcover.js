@@ -20,6 +20,9 @@ import { tuftGeometry, flowerGeometry, plantMaterial, solidMaterial } from '../s
 import { grassGeometry, flowerGeometry as toonFlowerGeometry } from '../toon/props.js';
 import { patchLeafLighting, PUSH_GLSL } from './trees.js';
 import { KIT } from '../styles.js';
+import { PAPER_STYLE } from '../timeofday.js';
+import { hex } from './paper.js';
+import { bladeTuft, flowerClump } from './lowpoly.js';
 
 const CELL = 12;
 const GEN_MS = 1.5; // time a frame may spend generating new cells beyond the first (see update)
@@ -135,7 +138,7 @@ const ROOT_B = 0.95;
 const ROOT_A = 0.41;
 const ROOT_TOP = 0.08;
 const ROOT_TILE = 0.7; // metres of bark per texture repeat
-function rootGeometry() {
+function rootGeometry(paper = false) {
   const pos = [];
   const nrm = [];
   const uv = [];
@@ -149,7 +152,9 @@ function rootGeometry() {
     [0.22, -0.07, 0.05, 0.065, -0.62, 1.14, 8, 16],
     [-0.23, 0.05, 0.04, 0.055, -1.12, 0.42, 7, 14],
   ];
-  for (const [z0, drift, top, r0, xa, xb, seg, rings] of ROOTS) {
+  for (const [z0, drift, top, r0, xa, xb, seg0, rings0] of ROOTS) {
+    const seg = paper ? 4 : seg0; // (the low-poly style: four-sided, a few bends)
+    const rings = paper ? Math.ceil(rings0 / 3) : rings0;
     const ph = rng() * 6.283;
     const base = pos.length / 3;
     for (let i = 0; i <= rings; i++) {
@@ -369,6 +374,49 @@ function toonCoverMaterial(kind, range, sway = 1, tinted = false) {
   return mat;
 }
 
+/**
+ * The low-poly style's ground cover material (paper.js, lowpoly.js): flat paper, a colour per facet from the
+ * geometry, no photos and no cut-outs (a blade is a triangle, so nothing is shaded and thrown away).
+ * `plant`: sways, lies down under the board, is tinted per instance and ranked like the classic plants;
+ * `mode` 'blade' lights it as the ground it stands on (a tuft of single triangles lit per face would
+ * flicker), darker at the root; 'flower' also takes the instance tint only on its blossom.
+ */
+function paperCoverMaterial(range, { plant = false, mode = 'solid', sway = 0.5, card = false } = {}) {
+  const blade = mode === 'blade' || mode === 'flower';
+  const mat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: !blade, side: plant ? THREE.DoubleSide : THREE.FrontSide });
+  const stem = `vec3(${hex(PAPER_STYLE.paper.fern[1]).map((n) => n.toFixed(4)).join(', ')})`;
+  const eye = `vec3(${hex(PAPER_STYLE.paper.flower[1]).map((n) => n.toFixed(4)).join(', ')})`;
+  mat.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, { uTime: shared.uTime, uWind: shared.uWind, uRange: range, uRider: shared.uRider, uWake: shared.uWake, uRiderDir: shared.uRiderDir });
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', `#include <common>\n${SHRINK_PARS}${plant ? WIND_PARS + PUSH_GLSL : ''}varying vec2 vOwUv;`)
+      .replace('#include <beginnormal_vertex>', blade ? 'vec3 objectNormal = vec3(0.0, 1.0, 0.0);' : '#include <beginnormal_vertex>')
+      .replace(
+        '#include <begin_vertex>',
+        /* glsl */ `
+  #include <begin_vertex>
+  {
+    vec3 o = instanceMatrix[3].xyz;
+    transformed *= owShrink(o);
+    vOwUv = uv;
+    ${plant ? `float owUp = uv.y;\n    transformed.xz += owGroundWind(o, owUp * owUp * ${sway.toFixed(2)});\n    transformed += owPushLocal(transformed, owUp);` : ''}
+  }
+`,
+      );
+    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vOwUv;');
+    if (mode === 'flower') {
+      // the stem its own green and the eye its own yellow: only the petals take the instance's colour
+      shader.vertexShader = shader.vertexShader.replace('#include <color_vertex>', `#include <color_vertex>\n  if (uv.x < 0.5) vColor.rgb = ${stem} * color.rgb; else if (uv.x > 1.5) vColor.rgb = ${eye};`);
+    }
+    if (blade) shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>\n  diffuseColor.rgb *= mix(0.5, 1.05, smoothstep(0.0, 0.8, vOwUv.y))${mode === 'blade' ? ' * vec3(0.6, 0.8, 0.42)' : ''};`);
+    if (blade) shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n  normal = normalize( mat3( viewMatrix ) * vec3( 0.0, 1.0, 0.0 ) );');
+  };
+  if (plant) mat.defines = { OW_RANKED: '', OW_FOLIAGE_SHADOW: '' };
+  // (the names tools/gpucost.cjs sorts the ground cover by: 'card' the grass and flower layers, 'plant' the ferns and clumps)
+  mat.customProgramCacheKey = () => `ow-paper-${card ? 'card' : plant ? 'plant' : 'prop'}-${mode}-${sway}`;
+  return mat;
+}
+
 // ---------------------------------------------------------------------------------------------
 
 class Layer {
@@ -570,6 +618,19 @@ export class GroundCover {
       this._addLayer('roots0', new Layer(rootGeometry(), rootMat, 128, { colors: false }), rootRange.value);
       return;
     }
+    if (PAPER_STYLE) {
+      // the low-poly style (lowpoly.js): tufts of paper blades, clumps of folded flowers, plain roots; no photos
+      this.tiles = { value: [] };
+      this.meadow = null;
+      this._addLayer('grass', new Layer(bladeTuft(4), paperCoverMaterial(range, { plant: true, mode: 'blade', sway: 1, card: true }), Math.round(26000 * d)), range.value);
+      this._addLayer('flowers', new Layer(flowerClump(3), paperCoverMaterial(range, { plant: true, mode: 'flower', sway: 0.8, card: true }), Math.round(5000 * d)), range.value);
+      const rootRange = { value: Math.min(ROOT_REACH[1], quality.coverRange * ROOT_REACH[0]) };
+      const rootMat = rootMaterial(null, rootRange);
+      rootMat.flatShading = true;
+      rootMat.color.setRGB(...hex(PAPER_STYLE.paper.wood[1])).multiplyScalar(1.6);
+      this._addLayer('roots0', new Layer(rootGeometry(true), rootMat, 128, { colors: false }), rootRange.value);
+      return;
+    }
     textures.grassCard.colorSpace = THREE.SRGBColorSpace;
     textures.grassCard.anisotropy = 2;
     if (KIT === 'pixar') this._addLayer('grass', new Layer(grassGeometry(), toonCoverMaterial('card', range, 0.5), Math.round(26000 * d)), range.value); // the Pixar style: tufts of blades
@@ -613,9 +674,10 @@ export class GroundCover {
       const range = { value: reach };
       spec.meshes.forEach((name, i) => {
         const m = meshes[name];
-        const key = m.material + (spec.plant ? ':plant' : '') + ':' + reach;
+        const key = m.material + (spec.plant ? ':plant' : '') + ':' + reach + (PAPER_STYLE ? ':' + kind : '');
         if (!built.has(key)) {
-          const mat = materials[m.material].paint ? materials[m.material].paint(range, !!spec.plant) // (paint: the storybook's own objects, src/storybook/props.js)
+          const mat = PAPER_STYLE ? paperCoverMaterial(range, { plant: !!spec.plant, mode: kind === 'grass3d' ? 'blade' : 'solid' }) // (the low-poly style's paper, src/world/lowpoly.js: no materials of its own)
+            : materials[m.material].paint ? materials[m.material].paint(range, !!spec.plant) // (paint: the storybook's own objects, src/storybook/props.js)
             : materials[m.material].toon ? toonCoverMaterial(spec.plant ? 'plant' : 'solid', range, 0.5) // (toon: the Pixar style's, src/toon/props.js)
             : propMaterial(materials[m.material], range, !!spec.plant);
           mat.color.setScalar(ALBEDO_LIFT[m.material] || 1);
@@ -628,7 +690,7 @@ export class GroundCover {
     }
     // sizes the placement code needs to scale props to the world
     this.rockSpan = PROP_KINDS.rock.meshes.map((n) => Math.max(meshes[n].size[0], meshes[n].size[2]));
-    this.logLength = meshes.log_a.size[0];
+    this.logLength = meshes.log_a.size[0]; // (the low-poly log is built to the scan's length and radius: a fallen trunk's colliders are laid out by them)
     this.logRadius = meshes.log_a.size[1] / 2;
     // full extents (x, y, z; origin at the bottom centre) for fitting meshes to the trail obstacles
     this.rockSize = PROP_KINDS.rock.meshes.map((n) => meshes[n].size);

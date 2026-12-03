@@ -413,6 +413,25 @@
       html[data-style='pixar'] #menu h1 { text-shadow: 0 3px 0 #c9651a, 0 8px 22px rgba(40, 20, 0, 0.45); color: #ffe27a; }
       html[data-style='pixar'] #jumpBtn, html[data-style='pixar'] #pauseBtn { border-color: rgba(255, 255, 255, 0.8); box-shadow: 0 4px 0 rgba(20, 34, 60, 0.5); }
     </style>
+    <style id="style-lowpoly">
+      /* the Low-poly papercraft style's menu and HUD skin (html[data-style]; docs/features/style-lowpoly.md): cut-paper
+         buttons. Colours, corners (clip-path, border-radius) and shadows only: never a size, font or spacing, so every
+         screen fits as in Original. */
+      html[data-style='lowpoly'] { --accent: #f0703c; }
+      html[data-style='lowpoly'] .chips button, html[data-style='lowpoly'] .seg button, html[data-style='lowpoly'] .summary button, html[data-style='lowpoly'] .steps button, html[data-style='lowpoly'] #speedPick button {
+        border-radius: 0; -webkit-backdrop-filter: none; backdrop-filter: none; border-color: transparent;
+        background: #f6ead2; color: #2b2540; text-shadow: none;
+        clip-path: polygon(9px 0, 100% 0, 100% calc(100% - 9px), calc(100% - 9px) 100%, 0 100%, 0 9px);
+      }
+      html[data-style='lowpoly'] .steps button { color: #6a6078; background: #e9dcc2; }
+      html[data-style='lowpoly'] .steps button.on, html[data-style='lowpoly'] .steps button.sel, html[data-style='lowpoly'] .steps button[aria-current] { background: #2b2540; color: #f6ead2; }
+      html[data-style='lowpoly'] .chips button.sel, html[data-style='lowpoly'] .seg button.sel { background: #f0703c; border-color: transparent; color: #fff8ea; }
+      html[data-style='lowpoly'] .summary button small, html[data-style='lowpoly'] .summary button span { color: inherit; }
+      html[data-style='lowpoly'] #speedPick button.sel, html[data-style='lowpoly'] #speedPick button.on { background: #f0703c; color: #fff8ea; }
+      html[data-style='lowpoly'] #menu .go { border-radius: 0; -webkit-backdrop-filter: none; backdrop-filter: none; border-color: transparent; background: #f0703c; color: #fff8ea; clip-path: polygon(9px 0, 100% 0, 100% calc(100% - 9px), calc(100% - 9px) 100%, 0 100%, 0 9px); }
+      html[data-style='lowpoly'] #menu .go.alt { background: #2b2540; color: #f6ead2; }
+      html[data-style='lowpoly'] #hud, html[data-style='lowpoly'] #top { text-shadow: 0 2px 0 rgba(43, 37, 64, 0.55), 0 0 6px rgba(43, 37, 64, 0.35); }
+    </style>
   </head>
   <body>
     <canvas id="view" tabindex="0"></canvas>
@@ -568,7 +587,7 @@
           <button data-style="default" role="radio" aria-checked="true" class="sel"><img src="assets/styles/default.webp" alt="" width="320" height="180" loading="eager" decoding="async" /><b>Original</b></button>
           <button data-style="watercolor" role="radio" aria-checked="false"><img src="assets/styles/watercolor.webp" alt="" width="320" height="180" loading="eager" decoding="async" /><b>Watercolour</b></button>
           <button data-style="storybook" role="radio" aria-checked="false"><img src="assets/styles/storybook.webp" alt="" width="320" height="180" loading="eager" decoding="async" /><b>Storybook</b></button>
-          <button data-style="lowpoly" role="radio" aria-checked="false" disabled><img src="assets/styles/lowpoly.webp" alt="" width="320" height="180" loading="eager" decoding="async" /><b>Low-poly</b><small>soon</small></button>
+          <button data-style="lowpoly" role="radio" aria-checked="false"><img src="assets/styles/lowpoly.webp" alt="" width="320" height="180" loading="eager" decoding="async" /><b>Low-poly</b></button>
           <button data-style="pixar" role="radio" aria-checked="false"><img src="assets/styles/pixar.webp" alt="" width="320" height="180" loading="eager" decoding="async" /><b>Pixar</b></button>
           <button data-style="cartoon" role="radio" aria-checked="false"><img src="assets/styles/cartoon.webp" alt="" width="320" height="180" loading="eager" decoding="async" /><b>Cartoon</b></button>
         </div>

@@ -249,7 +249,7 @@ test('ART follows STYLE_NAME (the cartoon or Pixar), and STYLE and ART are never
   const art = keyed('ART');
   assert.ok(wc.length && art.length);
   for (const id of wc) assert.ok(!art.includes(id), id + ' sets both STYLE and ART');
-  assert.match(src, /export const TIME = styled\(TIME_PRESETS\[TIME_NAME\], STYLE \|\| ART, TIME_NAME\);/);
+  assert.match(src, /export const TIME = styled\(TIME_PRESETS\[TIME_NAME\], STYLE \|\| ART \|\| PAPER_STYLE, TIME_NAME\);/);
 });
 
 test('the cartoon and Pixar keep the sunset headlight', () => {

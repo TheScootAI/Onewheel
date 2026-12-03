@@ -11,6 +11,7 @@
 // Rotations: about +X a positive angle tips +Y toward +Z (a neck goes down, a nose goes
 // down, a tail pointing back goes UP); so a leg swings FORWARD with a negative angle.
 
+import { PAPER_STYLE } from '../timeofday.js';
 import * as THREE from 'three';
 import { KIT } from '../styles.js';
 
@@ -76,7 +77,7 @@ export class Kit {
    */
   tube(secs, opts = {}) {
     if (this.big) secs = secs.map((q) => this._toon(q));
-    const n = this.big ? Math.round((opts.sides || 8) * 1.5) : opts.sides || 8;
+    const n = this.big ? Math.round((opts.sides || 8) * 1.5) : PAPER_STYLE ? Math.max(3, Math.min(5, Math.round((opts.sides || 8) * 0.6))) : opts.sides || 8; // (the low-poly style: angular, five sides at most)
     const cap = opts.cap ?? 0.6;
     const belly = opts.belly != null ? new THREE.Color(opts.belly) : null;
     const base = this.pos.length / 3;
@@ -145,7 +146,7 @@ export class Kit {
   build() {
     const g = new THREE.BufferGeometry();
     // a little unevenness in the coat, so no animal is one flat colour
-    for (let i = 0; i < this.col.length; i += 3) {
+    for (let i = 0; i < (PAPER_STYLE ? 0 : this.col.length); i += 3) {
       const h = Math.sin(this.pos[i] * 91.7 + this.pos[i + 1] * 57.3 + this.pos[i + 2] * 133.1) * 43758.5;
       const k = 0.93 + 0.14 * (h - Math.floor(h));
       this.col[i] *= k;

@@ -1,6 +1,7 @@
 // Dust kicked up by the tyre: a small pool of soft point sprites that puff out behind
 // the contact patch when accelerating, carving, landing or ploughing through duff.
 
+import { PAPER_STYLE } from '../timeofday.js';
 import * as THREE from 'three';
 import { KIT } from '../styles.js';
 
@@ -55,7 +56,7 @@ export class Dust {
     geo.setAttribute('color', new THREE.BufferAttribute(this.col, 4));
     this.points = new THREE.Points(
       geo,
-      new THREE.PointsMaterial({ size: KIT === 'pixar' ? 0.5 : 0.42, map: puffTexture(), vertexColors: true, transparent: true, depthWrite: false, sizeAttenuation: true }),
+      new THREE.PointsMaterial({ size: KIT === 'pixar' ? 0.5 : PAPER_STYLE ? 0.16 : 0.42, map: PAPER_STYLE ? null : puffTexture(), vertexColors: true, transparent: true, depthWrite: false, sizeAttenuation: true }), // (the low-poly style: small hard-edged flecks of paper, no soft puff)
     );
     this.points.frustumCulled = false;
     this.points.renderOrder = 5;

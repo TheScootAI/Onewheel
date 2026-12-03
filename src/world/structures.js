@@ -11,6 +11,9 @@
 // stand-in and loadTextures() swaps the real planks in while the player is riding, with no
 // shader recompile (the material has a map from the start).
 
+import { PAPER_STYLE } from '../timeofday.js';
+import { hex } from './paper.js';
+import { paperMat } from './lowpoly.js';
 import * as THREE from 'three';
 import { groundHeight, nearestTrail, trailBridges, trailCabins, trailDX, trailHeight, trailHeading, trailPlaces, trailX, bridgeRails, BRIDGE_HALF_WIDTH, PLACE_PERIOD, RAIL_D, RAIL_POST, RAIL_TOP } from './land.js';
 import { makeRng } from '../util.js';
@@ -113,14 +116,14 @@ function buildBridge(br, material) {
 // (the storybook style, styles.js KIT: the same unit shapes drawn by hand, src/storybook/paint.js)
 // (the Pixar style, KIT 'pixar': chunky rounded planks and logs with domed ends, the same extents; src/toon/kit.js)
 const BOX = KIT === 'storybook' ? unitBox() : KIT === 'pixar' ? toonBox() : new THREE.BoxGeometry(1, 1, 1);
-const LOG = KIT === 'storybook' ? unitLog() : KIT === 'pixar' ? toonLog() : new THREE.CylinderGeometry(0.5, 0.5, 1, 9).rotateZ(Math.PI / 2); // a unit log lying along x
+const LOG = KIT === 'storybook' ? unitLog() : KIT === 'pixar' ? toonLog() : new THREE.CylinderGeometry(0.5, 0.5, 1, PAPER_STYLE ? 6 : 9).rotateZ(Math.PI / 2); // a unit log lying along x (the low-poly: six sides)
 // a cabin's lit window: one geometry and material for every cabin (Structures.update disposes only the
 // instanced meshes when a cabin goes, so a pair made per cabin was never freed)
 const GLASS_GEO = new THREE.PlaneGeometry(1.02, 0.46);
 const GLASS_MAT = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 1.5, 0.55) });
 // Tints multiply the timber texture (a mid brown), so they are pale: near white shows the wood as it is.
 const TIMBER = KIT === 'pixar' ? [1.25, 0.95, 0.62] : [1.0, 0.86, 0.7]; // (the Pixar style: honey timber, a red roof, a teal door)
-const ROOF = KIT === 'pixar' ? [1.7, 0.42, 0.34] : [0.42, 0.4, 0.4];
+const ROOF = KIT === 'pixar' ? [1.7, 0.42, 0.34] : PAPER_STYLE ? [2.3, 0.62, 0.42] : [0.42, 0.4, 0.4]; // (the low-poly style: a red paper roof)
 const DOOR = KIT === 'pixar' ? [0.3, 1.25, 1.35] : [0.5, 0.32, 0.2];
 const _e = new THREE.Euler();
 const _w = new THREE.Matrix4();
@@ -342,6 +345,8 @@ export class Structures {
     this.map = KIT === 'pixar' ? standIn(150, 104, 66, true) : standIn(96, 75, 57, true); // the average colour of the planks, so the swap changes detail, not tone
     this.normalMap = standIn(128, 128, 255, false);
     this.material = KIT === 'storybook' ? timberMaterial() : new THREE.MeshStandardMaterial({ roughness: 0.92, metalness: 0, map: this.map, normalMap: this.normalMap }); // (the storybook's timber is painted: no planks to download)
+    // (the low-poly style: flat paper timber, no photo; every instance's own tone is its colour. Shared with the landmarks, skills and docks.)
+    if (PAPER_STYLE) paperMat(this.material, hex(PAPER_STYLE.paper.timber[1]));
     this.built = new Map(); // "b<slot>" / "c<slot>" -> { object, cabin? }
   }
 
