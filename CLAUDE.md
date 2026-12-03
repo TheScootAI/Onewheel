@@ -273,7 +273,7 @@ docs/
 public/
   sw.js  the service worker
   manifest.webmanifest  installable web app
-  assets/  ground/ props/ rider/ structures/ voices/ grass_card.webp (generated)
+  assets/  ground/ props/ rider/ structures/ styles/ voices/ grass_card.webp (generated)
 ```
 
 ## Rules that keep it working
