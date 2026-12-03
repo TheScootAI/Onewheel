@@ -11,6 +11,9 @@ Also, the stop button is good, but if I press that, it should be a hard slam of 
 scrape like the downhill adjustments you are doing and it will stop faster because it has the motor and the drag
 stopping you.  Then the foot comes off right before it stops and you are so cool."
 
+Then, on the foot-forward version: "right now when stopped, the rider is putting his foot in front of the board.  It
+should be to the right of the board, like around the middle of the board to the right."
+
 Both, for the player; the step-off alone (a look) for the friends. Redwood and Skyline alike.
 
 ## What happens
@@ -18,8 +21,11 @@ Both, for the player; the step-off alone (a look) for the friends. Redwood and S
 - **By itself**: stood still (under `V_STOP` 0.3 m/s, on the ground, no stick past 0.15, no steering past 0.3, jump not
   held, not down, getting up, respawning or with the ambulance) for `DWELL` 0.8 s, the rider takes the **front foot**
   off (the nose foot: the left for a regular rider, the right for a goofy one, by the pose solver's mirror) and steps it
-  down **ahead of the raised nose**, toes along the way of travel, the hips and chest opening toward the nose with it
-  (`OFF_FEET.forward`); **Trooper and Bolt** (the robots: "Trooper and the Robot ... their signature moves") keep the
+  down **beside the middle of the deck on the toe side** (the right of the board seen from behind a regular rider;
+  a goofy rider steps to their own toe side, the left, by the mirror, so nobody steps behind their own back), clear
+  of the deck (36 cm out, the pad is 11.7 cm half wide), toes out and a little toward the nose, the hips over the gap
+  between the feet and opened a little toward the nose (`OFF_FEET.side`). A foot-forward version (ahead of the nose)
+  came between and was dropped at the owner's word. **Trooper and Bolt** (the robots: "Trooper and the Robot ... their signature moves") keep the
   first move, the foot beside the nose on the toe side, body square (`OFF_FEET.back`, `OFF_STYLE` in `rider.js`, a
   per-id table like `GOOFY`). Then **both hands on the hips** (elbows out), and the board
   settles **onto its tail** at the Workshop's resting angle (`workshop.js` `restAngle`, computed once for the riding
@@ -102,12 +108,12 @@ rule.
   `qsSlam`, `QS_SCRAPE`, `QS_SLAM_RATE`, `QS_LIFT_RATE`, `faceScrape` (a face's own scrape) vs `tailScrape` (either).
 - `src/hud.js`: the "Lean forward — tail dragging" line reads `faceScrape`, so a quick stop never shows it.
 - `src/rider/board.js` `poseBoard(board, sim, rest)`: `rest` rad more nose-up about the axle (0 riding).
-- `src/rider/rider.js` `OFF_FEET` (`forward`, `back`), `OFF_STYLE` / `offStyleOf(id)` (Trooper and Bolt `back`), set as
+- `src/rider/rider.js` `OFF_FEET` (`side`, `back`), `OFF_STYLE` / `offStyleOf(id)` (Trooper and Bolt `back`), set as
   `rider.offStyle` next to `goofy` in `main.js` and `friends.js`; `QS_SIT` (sitting back over the slam, `sim.qsSlam`).
 - `src/rider/rider.js` `_solve` (all by `offW`, 0 riding, so the riding pose is bit for bit as before): the nose ankle
-  and foot (`OFF_FEET[offStyle]`: forward x -0.1, z 0.58 in the base frame, 1.2 rad toward the nose, the hips turned
-  0.62 rad and the chest 0.5 rad toward the nose, 14 cm forward; back x -0.2, z 0.36, 0.45 rad, square, 5 cm forward;
-  on the ground under it from `sim.slope` / `sim.cross`), the hips 3 cm lower, 6 cm toward the toes, the spine half as bent,
+  and foot (`OFF_FEET[offStyle]`: side x -0.36, z 0.02 in the base frame, 0.25 rad toward the nose, the hips and chest
+  turned 0.12 rad toward the nose, 12 cm toward the toes, 6 cm back; back x -0.2, z 0.36, 0.45 rad, square, 6 cm toward
+  the toes, 5 cm forward; on the ground under it from `sim.slope` / `sim.cross`), the hips 3 cm lower, the spine half as bent,
   then the whole body lowered if either leg would be stretched past `OFF_REACH` 98.5% of its length (any character's
   proportions), the hands to the sides of the pelvis (`rC` 0.17 m, 9 cm up the spine, 3 cm forward) with the elbow
   poles out and back, the riding-straight motion (`idle.js`) scaled by `1 - w`. A goofy rider's `_ms` copies
@@ -127,7 +133,8 @@ rule.
 `tests/stepoff.test.mjs` (also: the slam's times and distances from 25 / 20 / 15 mph, the scrape without load or face,
 tail drag on and off, lifted in the air and by a crash, a raw board untouched, the face rule on the grand hill's plunge;
 the foot timed to the deceleration, called off at the last moment; who steps off how; both moves regular and goofy, three
-leg lengths, the forward foot ahead of the nose, toes along the way, hips opened; the slam pose with both feet on the
+leg lengths, the side foot beside the middle of the deck (within 15 cm of the axle along it), its foot, toe and ankle
+clear of the deck on the toe side and its knee outside it, the rider still facing the toe side; the slam pose with both feet on the
 pads): the dwell and the ease; nothing while moving, holding a stick, steering, jump held, in the
 air, busy or disabled; any input steps back on at once and the board moves off as from any standstill; the button
 off at once and back on; a stick held through the press waits for the middle; the quick stop's state machine
@@ -141,9 +148,10 @@ tail pad, hands on the hips with the elbows out, standing; and riding (`offForce
 ## Not verified here
 
 Feel, frame rate, a real controller and touch (no GPU, no pad, no phone here); the slam's sound, rumble and how hard
-it feels (`QS_SCRAPE` is the number to tune; nobody has heard or felt it). Stills of the second version (`?frames=3`,
-`tools/shot.cjs`, `__tf.view`): Rootbeer and Ranger (goofy) stepped off foot forward, side on and from the chase camera;
-Trooper's first move from the chase camera; Rootbeer mid-slam at 7 mph side on and from the chase camera (tail on the
+it feels (`QS_SCRAPE` is the number to tune; nobody has heard or felt it). Stills of the side step (`?frames=3`,
+`tools/shot.cjs`, `__tf.view`): Rootbeer side on, from above and from the chase camera, and at the moment a quick stop
+ends (the foot already planted beside the deck); Ranger (goofy) from his toe side and from the chase camera (he steps to
+the left of the board); Trooper's first move from the chase camera; Rootbeer mid-slam at 7 mph side on and from the chase camera (tail on the
 dirt, nose up, the dust behind). The first version's stills: Rootbeer (regular) side on,
 from behind and from the chase camera; Ranger (goofy) side on and from the chase camera; after an 18 mph quick stop.
 Every ride now begins stopped, so a player who does not touch anything sees their rider (and the friends, once they
