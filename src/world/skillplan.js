@@ -89,6 +89,20 @@ function ramp(u, r, H, c) {
 /** What turns the seesaw over: -1 well before the pivot, +1 well beyond (t = metres past the pivot). */
 const turn = (t) => (t <= -SEESAW_TURN ? -1 : t >= SEESAW_TURN ? 1 : Math.sin((t * Math.PI) / (2 * SEESAW_TURN)));
 
+/** A wooden wave's profile: a ramp of r metres (eased over c) up to 0.3 m at each end, and between them humps 0.26 m high, lam apart. */
+function waveH(L, r, c, lam) {
+  return (u) => {
+    const m = Math.min(u, L - u);
+    if (m < r) return ramp(m, r, 0.3, c);
+    return 0.3 + 0.13 * (1 - Math.cos(((u - r) * 2 * Math.PI) / lam));
+  };
+}
+// The owner wanted the wave longer with its humps further apart. Each site takes the first of these that
+// trySite and the slot's own rules accept there (the chord refitted to the longer length about the same
+// middle): 16.4 m with two humps 6 m apart, 14.4 m with them 5 m apart, else the picked 12.8 m with them
+// 4.8 m apart on shorter ramps. The picker itself still sites the old 12.8 m wave: no pick moves.
+const WAVE_LADDER = ['wave16', 'wave14', 'wave12'];
+
 // Each kind: L (m long), plank (half width of the timber), hw (half width the wheel may be in:
 // the timber's plus most of a tyre), top (how high it stands), h(u) (height above the baseline,
 // defined from EXT before the start to EXT beyond the end, where it is under the baseline).
@@ -125,6 +139,10 @@ const SPECS = {
       return 0.3 + 0.13 * (1 - Math.cos(((u - 2.2) * 2 * Math.PI) / 4.2));
     },
   },
+  // The wave as built (WAVE_LADDER, growWave: not SKILL_KINDS). `wave` above is what the picker sites, as before.
+  wave16: { L: 16.4, plank: 0.45, hw: 0.53, top: 0.56, pump: true, wander: 0.38, h: waveH(16.4, 2.2, 1.2, 6) },
+  wave14: { L: 14.4, plank: 0.45, hw: 0.53, top: 0.56, pump: true, wander: 0.38, h: waveH(14.4, 2.2, 1.2, 5) },
+  wave12: { L: 12.8, plank: 0.45, hw: 0.53, top: 0.56, pump: true, wander: 0.38, h: waveH(12.8, 1.6, 1.0, 4.8) },
   // A split's balance beam (splitBeams, below; not one of SKILL_KINDS): the owner's photo, a raised
   // timber skinny with a brick cap, 0.5 m wide and 0.3 m up, on one path of a split. Its ramps are long
   // and their tops gentle (curvature g / c 0.053: at 12 m/s that asks 7.6 of the 9.8 m/s^2 that would
@@ -334,6 +352,24 @@ function lengthen(f) {
   return f;
 }
 
+/**
+ * A sited wave as built: the first of WAVE_LADDER that fit(variant) finds a site for, at the same middle
+ * (s). Its line (refitted), baseline, length, profile and dev replace the pick's; s, the sign (now 13 to
+ * 15 m before it), reach and the rest are the pick's, and f.foot keeps the picked geometry (skillDistance's
+ * lanes, which take in the longer wave).
+ */
+function growWave(f, fit) {
+  for (const v of WAVE_LADDER) {
+    const g = v === 'wave12' ? f : fit(v);
+    if (!g) continue;
+    f.foot = { x0: f.x0, z0: f.z0, y0: f.y0, L: f.L, dev: f.dev, ux: f.ux, uz: f.uz, yaw: f.yaw, xc: f.xc, zc: f.zc, grade: f.grade, variant: v };
+    for (const key of ['x0', 'z0', 'y0', 'L', 'dev', 'ux', 'uz', 'yaw', 'xc', 'zc', 'grade', 'u1']) f[key] = g[key];
+    f.P = table(v);
+    return f;
+  }
+  return f;
+}
+
 function makeSkill(k, prev, ordinal, counts) {
   const B = k * PLACE_PERIOD;
   const rng = makeRng(hash2i(k, 7331, SEED));
@@ -385,23 +421,26 @@ function makeSkill(k, prev, ordinal, counts) {
   const turn0 = prev ? SKILL_KINDS.indexOf(prev.kind) + 1 : 0;
   const order = SKILL_KINDS.map((_, j) => SKILL_KINDS[(turn0 + j) % SKILL_KINDS.length]);
   order.sort((a, b) => (counts[a] || 0) - (counts[b] || 0)); // (stable: ties keep their turn)
+  const free = (s, half) => no.every(([a, b]) => s < a - half || s > b + half);
+  const straight = (s, half) => {
+    // (no berm on the way in or under it, no leg at a slant; how far the trail may bend under it is trySite's test)
+    for (let q = Math.round(s - half - 14); q <= s + half + 6; q += 3) if (!plain(q)) return false;
+    // (and no kicker under it or just before it: the board would come at the ramp in the air)
+    for (let q = s - half - 10; q <= s + half + 2; q += 0.25) if (!treadPlain(q)) return false;
+    return true;
+  };
   for (const kind of order) {
     const half = SPECS[kind].L / 2;
-    const free = (s) => no.every(([a, b]) => s < a - half || s > b + half);
-    const straight = (s) => {
-      // (no berm on the way in or under it, no leg at a slant; how far the trail may bend under it is trySite's test)
-      for (let q = Math.round(s - half - 14); q <= s + half + 6; q += 3) if (!plain(q)) return false;
-      // (and no kicker under it or just before it: the board would come at the ramp in the air)
-      for (let q = s - half - 10; q <= s + half + 2; q += 0.25) if (!treadPlain(q)) return false;
-      return true;
-    };
+    const free0 = (s) => free(s, half);
+    const straight0 = (s) => straight(s, half);
     for (let i = 0; i < PLACE_PERIOD; i += 1) {
       const s = B + ((start + i) % PLACE_PERIOD);
-      if (!free(s) || !straight(s)) continue;
+      if (!free0(s) || !straight0(s)) continue;
       const f = trySite(kind, s, firstSide, k, animals);
       if (!f) continue;
       f.i = ordinal;
       f.sign = makeSign(f);
+      if (kind === 'wave') return growWave(f, (v) => free(s, SPECS[v].L / 2) && straight(s, SPECS[v].L / 2) && trySite(v, s, firstSide, k, animals));
       return lengthen(f);
     }
   }
@@ -661,11 +700,13 @@ export function skillDistance(x, z) {
   const b = beamNear(z);
   const db = b ? timberOf(b, x, z) : Infinity; // (a split's beam: its timber only, the island and the other path beside it grow as they do)
   if (!f) return db;
-  const g = f.foot || f; // (a seesaw: the lanes are its picked footprint's, which take in the longer plank)
+  const g = f.foot || f; // (a seesaw or a wave: the lanes are its picked footprint's, which take in the longer timber)
+  const ux = g.ux ?? f.ux;
+  const uz = g.uz ?? f.uz;
   const ex = x - g.x0;
   const ez = z - g.z0;
-  const u = ex * f.ux + ez * f.uz;
-  const w = Math.abs(ex * f.uz - ez * f.ux);
+  const u = ex * ux + ez * uz;
+  const w = Math.abs(ex * uz - ez * ux);
   const du = Math.max(0, -LANE[0] - u, u - g.L - LANE[1]);
   const dw = Math.max(0, w - f.plank - LANE_HALF);
   let d = Math.hypot(du, dw);

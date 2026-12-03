@@ -22,7 +22,7 @@ they stood 3.7 m off the centre line, an optional side line, and were easy to mi
   | `skinny` | a balance beam on trestles, a ramp at each end | 10 m | 0.76 m (the beam is 0.6) | 0.5 m |
   | `drop` | a ladder ramp up to a level deck that just ends | 8.4 m | 1.16 m | 0.7 m of air off the end |
   | `log` | a log ride: a hewn log on cradles, a smaller log leaning on each end | 9.5 m | 0.64 m (the hewn strip is 0.5) | 0.52 m |
-  | `wave` | a wooden roller coaster: boardwalk over two humps, pumped like dirt rollers | 12.8 m | 1.06 m | 0.56 m |
+  | `wave` | a wooden roller coaster: boardwalk over two humps, pumped like dirt rollers | 12.8 m (16.4 or 14.4 where a site allows; none does today) | 1.06 m | 0.56 m |
 
   Changed for the middle of the trail: the skinny's beam went from 0.44 to 0.6 m and the log's
   hewn strip from 0.4 to 0.5 (whoever follows the trail must stay on them; see "Where"), and the
@@ -88,6 +88,22 @@ they stood 3.7 m off the centre line, an optional side line, and were easy to mi
   ("the seesaw is 6.6 m long ...") pins every pick on both courses to 46.5 km as it was before
   (a hash of every field, the seesaws' by `foot`) and rides every seesaw of both courses at 3 to
   9 m/s.
+- **The wave: longer where it fits, its humps further apart** (2026-12-03, the coordinator relaying
+  the owner: longer, the humps spaced further apart). Like the seesaw it is sited as the old 12.8 m wave
+  (`SPECS.wave`, untouched: no pick moves); then `growWave()` builds the first of `WAVE_LADDER` that the
+  picker's own rules accept at the same middle (the slot's `free` / `straight` and a full `trySite`, the
+  chord refitted to the longer length): `wave16` 16.4 m, two humps 6 m apart; `wave14` 14.4 m, 5 m
+  apart; else `wave12`, the picked 12.8 m with the humps 4.8 m apart on 1.6 m ramps (eased over 1 m,
+  so steeper than the old 2.2 m ones; hump height 0.26 m as before). Measured 2026-12-03 on both
+  courses to 46.5 km: **all 7 waves are `wave12`**, none fits longer. Why, per site (16.4 / 14.4):
+  s 8564 the trail strays 0.51 / 0.43 m off the line 4 m before it (0.38 allowed); 13064 the way in is
+  not easy ground (`lies` at u -6); 21271 a berm or bend near it (`straight`); 24117 stray 0.46 / 0.38
+  and 16.4 not `free`; 34264 a rock 3.9 / 4.9 m before the line (5.25 kept clear); 42906 stray 0.54 /
+  0.44; 45560 stray 0.39 at the far end / 14.4 not `free`. `f.foot` keeps the picked geometry
+  (`variant` names what was built); `skillDistance` reads its lanes from it. The sign keeps its spot.
+  Must not break: never change `SPECS.wave`; a new variant goes in `WAVE_LADDER` and must pass the
+  same rules; `tests/skills.test.mjs` pins the variant of every wave and rides every one of both courses
+  at 3 to 9 m/s and flat out.
 - **The seesaw has no state.** The plank's slope is a function of where the wheel is along it
   (`seesawSlope`): +`SEESAW_T` (0.45 / 3.3 = 0.136, 7.8 degrees, so the ends keep their heights:
   the low end on the ground, the other 0.9 m up; 0.15 on the 6 m plank) before the pivot, turning
