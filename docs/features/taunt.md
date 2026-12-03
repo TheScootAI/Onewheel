@@ -39,12 +39,25 @@ same distance. They need some racing logic if we can." The cause: the first race
 `pv + clamp(-err * 0.55, -RACE_BACK, RACE_SURGE)`, the player's speed plus a spring to that spot, so whatever the player did
 the friends did too. That is gone (`RACE_SURGE`, `RACE_BACK` removed). Now:
 
-- **Flat out, whatever the player does.** Once eased in, the target speed is `_raceMax` (from `V_MAX` 12.2 m/s toward
-  `V_RACE` 13.0, 29.1 mph, never within `NOSE_MARGIN` 1 mph of the nosedive speed here or up the climb in the next 20 m),
-  then held by the trail only (`_raceSpeed`, below). No player's speed in it, so a friend in front pulls away from a slower
-  player and a faster one reels it in; a friend behind comes by as soon as it can. No lead to hold, no `FOLLOW_GRACE`, no
-  rubber band. Pinned: in front, the friends' ride is identical to the last bit whether the player holds 20 or floors it.
-- **The player's speed still counts in four local places**, none of them a pace: coming by the player round a bend within
+- **Its own pace, whatever the player does (2026-12-03, second pass).** The owner, of the first racing friends: "The race a
+  little to hard now. They seem to just go at max speed now. it is better, but I could not catch them at all." They rode at
+  `V_RACE` 29.1 mph; a Redwood player flat out holds **24.0 mph** on a straight (`vCap` settles under `REDWOOD_MAX` by
+  `CAP_MARGIN` and `CAP_BAND`, measured), so nobody could. Now, once eased in, a friend in front holds `racePace()`:
+  `RACE_PACE` 9.83 to 11.18 m/s (**22 to 25 mph**), wandering between the two on a sine of its riding time (`RACE_PACE_T`
+  4 / 5 s: a cycle of 25 s for friend 0, 31 s for friend 1, out of step). That is under the player's 24.0 on average and
+  over a casual 20. (24 to 26.5 was the first idea: never slower than the 24.0 a capped board really holds, so
+  a 35 m gap held for minutes; 22 to 25 is the measured fix.) With the player in front it chases at `RACE_CHASE` 11.4 m/s
+  (25.5 mph). Under `V_MAX` 12.2 (27 mph) always, but in a burst. No player's speed in any of it: a friend in front rides to
+  the last bit the same whether the player holds 20 or floors it, until the player gets within `RACE_DEFEND` (pinned).
+- **It loses time in the bends** (`RACE_CORNER` 0.85): every bend it slows for, it takes at 85% of what `bendSpeed` /
+  `raceBend` allow (blended in with `race`), then berms (`RACE_BERM`). That and the slow places are where a player at the cap
+  gains; the straights barely matter (tight bends hold both riders to the same `bendSpeed`).
+- **Defends with a burst.** A player closing (`pv` over the friend's speed) to within `RACE_DEFEND` 12 m behind a leading
+  friend sets off a burst: `RACE_BURST` 4 s toward `V_RACE` 13.0 m/s (29.1 mph, still `NOSE_MARGIN` under the nosedive
+  speed of the climb ahead, `_raceMax`), then it settles back to its pace (the ceiling is `V_MAX` again; it eases down, it
+  does not brake). No other burst for `RACE_REST` 14 s, nor until the gap has reopened past `RACE_REARM` 25 m or the player
+  has got by: one burst per approach, so a player who keeps at it gets past. Burst state is cleared whenever `race` is 0.
+- **The player's speed still counts in five local places**, none of them a pace: the burst (only that they are closing and how near); coming by the player round a bend within
   `RACE_NEAR` (6 m ahead to `follow` + 4 behind) at the player's speed plus `RACE_PASS` 2 m/s at the least, or as fast as
   `A_CATCH_RACE` 4.2 m/s^2 allows (friendly `A_CATCH` 3, plus 1); the single file rules (a brush run, a deck, a boulder
   garden, `roomToPass`: nobody passes there); far out of sight in front (`RACE_AWAY` 250 to 400 m: it eases to no more than
@@ -74,24 +87,35 @@ the friends did too. That is gone (`RACE_SURGE`, `RACE_BACK` removed). Now:
 - **Pauses** while the player is down (`player.crashed`: they come back to check on you, `return`, as always) and while
   the ambulance has the ride (`friends.raceHold`, set every tick in `main.js`), easing back in after.
 
-### Numbers (headless, `tests/pileup-crew.mjs`: autopilot player, two friends, from z 420, no planned falls)
+### Numbers (headless, `tests/pileup-crew.mjs`: autopilot player, two friends, no planned falls)
 
-The owner's report replayed: the player at 20 mph for 20 s, then flat out (25 mph, Redwood's cap; the autopilot averages
-about 23 with the bends). Gaps in metres of trail, friend 0 / friend 1.
+The owner's first report replayed from z 420: the player at 20 mph for 20 s, then flat out in Redwood (`vCap`, full lean,
+easing only for the bends: it holds 24.0 mph on a straight). Gaps in metres of trail, friend 0 / friend 1.
 
-| | 4 s | 20 s (at 20 mph) | 30 s | 44 s (floored) |
-| --- | --- | --- | --- | --- |
-| friendly (unchanged) | 10.4 / 13.1 | 5.0 / 4.7 | 1.0 / 4.3 | 3.3 / 4.3 |
-| race, before | 3.8 / 5.3 | 3.3 / 4.4 | 2.4 / 4.3 | 3.3 / 4.4 |
-| race, after | 20.9 / 24.0 | 65.3 / 71.8 | 68.0 / 76.5 | 82.0 / 94.0 |
+| | 4 s | 20 s (at 20 mph) | 30 s | 44 s (floored) | 60 s |
+| --- | --- | --- | --- | --- | --- |
+| friendly (unchanged) | 10.4 / 13.1 | 5.0 / 4.7 | 1.1 / 4.4 | 3.2 / -6.8 | 5.3 / -0.8 |
+| race, pace-matching (first) | 3.8 / 5.3 | 3.3 / 4.4 | 2.4 / 4.3 | 3.3 / 4.4 | |
+| race, flat out (second) | 20.9 / 24.0 | 65.3 / 71.8 | 68.0 / 76.5 | 82.0 / 94.0 | |
+| race, own pace (now) | 17.8 / 18.6 | 37.2 / 39.2 | 24.6 / 26.6 | 10.8 / 11.0 | -3.3 / -0.8 |
 
-Before, the racing friends sat 3 to 4 m ahead at whatever speed the player rode (exactly the report). After, they are at
-28 mph within 4 s and keep pulling away from a floored player (27 to 28 mph on the straights against the player's 23 to 25;
-they lose some in the bends, which they take at `RACE_GRIP`). From 30 to 34 m behind a 25 mph player on open trail (z 3000,
-17000) they come by within about 25 s and are 20 m and more ahead by 48 s, never through the player, nobody down. From
-z 420 they meet the flow section (z 522 to 774) as they close: its 1.4 m walls leave no room beside the tread
-(`roomToPass`), so they ride behind through it; at 48 s one is 21 m ahead, the other level. Passing on the other side
-when its own has no room was tried and dropped: from z 17000 it helped (+56 m against +29), from z 420 it hurt (+9 against +21).
+(The first two race rows were measured with a 25 mph cruise, which holds about 23; the friendly row with the Redwood input.)
+
+A racing friend set 35 m (and 39 m) ahead of a floored Redwood player, 10 starts (z 420 to 21000) x 2 riding ages, 40 runs:
+
+| | flat out (V_RACE) | own pace (now) |
+| --- | --- | --- |
+| within 12 m in 60 s | 8 of 40 | 28 of 40 (median 30 s) |
+| time behind the friend, at 8 s then at 60 s (median) | 4.6 s then 5.9 s | 4.6 s then 2.9 s |
+| gap in metres at 60 s (median) | 60 | 15 |
+| in 180 s: player gets by | 0 | 33 of 40 (median 105 s); leads 35% of the time |
+| bursts / falls / top speed | - / 0 / 28.2 mph | 72 in 40 runs / 0 / 28.2 mph (bursts only) |
+
+Twisty, slow stretches (z 1500, 5200, 14000, 21000) are where the gap in metres holds longest: both riders are held by
+the same hairpins there, and a slow place squeezes and stretches a gap in metres (an accordion) without changing the time
+between them. A 20 mph player falls back about 55 m a minute (time gap 5.6 s at 8 s, 11.3 s at 60 s); racing friends 30 m
+behind a 20 mph player come by within 10 to 20 s and are 20 m and more ahead by 48 s. Pinned in `tests/taunt.test.mjs`
+("the report", "no rubber band", "catchable", "a 20 mph player does not catch", "behind a 20 mph player", "the long race").
 
 ### Planned falls in a race
 
@@ -118,4 +142,4 @@ Lines are written for any pairing and one or two friends (no names, no "you two"
 
 ## Unverified
 
-How it feels (whether racing friends now feel like a race, or simply vanish up the trail at 13 to 20 mph); a real pad's L1 (any standard-mapping pad has it at index 4); the rumble; how the recorded lines sound (nobody has heard them on a device).
+How it feels (whether the race now has ebb and flow on a phone, whether a real player rides the bends like the autopilot that the numbers use, whether the 4 s burst reads as a friend digging in); a real pad's L1 (any standard-mapping pad has it at index 4); the rumble; how the recorded lines sound (nobody has heard them on a device).

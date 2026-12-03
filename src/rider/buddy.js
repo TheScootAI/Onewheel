@@ -33,7 +33,7 @@ import { clamp, hash2i, makeRng, smoothstep, wrapAngle } from '../util.js';
 import { PILE_V, RIDER_R } from '../pileup.js';
 
 const DOWN_TIME = 3.6; // s on the ground after a fall
-const V_MAX = 12.2; // m/s (27 mph): a friend's ceiling. The player's board goes to 30 mph before it nosedives, so a player holding 27 or more (deep in the haptic buzz) leaves them until they ease off
+export const V_MAX = 12.2; // m/s (27 mph): a friend's ceiling. The player's board goes to 30 mph before it nosedives, so a player holding 27 or more (deep in the haptic buzz) leaves them until they ease off
 const V_CHASE = 2.6; // m/s faster than the player while catching up
 const A_CATCH = 3.0; // m/s^2 of turn the most a friend going faster than the player takes a bend with (v^2 * curvature)
 const V_RETURN = 3.6; // m/s riding back to a fallen player
@@ -156,22 +156,36 @@ export function sideAt(side, k) {
 // `race` eases 0..1 toward it (RACE_RATE) so neither way is a lurch. While it is above 0 a friend RACES (the owner,
 // 2026-12-03: "They just seem to match my speed. We were going 20 together and then I floored it and they just stayed right in
 // front of me at the same distance. They need some racing logic if we can."):
-//   * rides flat out, as fast as its own limit and the trail allow, WHATEVER THE PLAYER DOES: the target speed has no player's
-//     speed in it. In front it does not slow for them (it pulls away from a slower player; a faster one reels it in); behind
-//     it comes by as soon as it can. No lead to hold, no FOLLOW_GRACE, no rubber band.
+//   * rides a pace of its OWN, as the trail allows, WHATEVER THE PLAYER'S SPEED: the target has no player's speed in it. In
+//     front it holds racePace() (RACE_PACE, 22 to 25 mph, wandering over 25 to 31 s), not flat out (the owner, of flat out: "The race
+//     a little to hard now. They seem to just go at max speed now. it is better, but I could not catch them at all."), so a
+//     player at Redwood's cap closes on it, most in the bends (RACE_CORNER) and slow places; a 20 mph player still drops back. With the player in
+//     front it chases at RACE_CHASE. No lead to hold, no FOLLOW_GRACE, no rubber band.
+//   * defends: a player closing to within RACE_DEFEND m behind sets off a burst (RACE_BURST s toward V_RACE), then it settles
+//     back to its pace; no other burst for RACE_REST s nor until the gap has reopened (RACE_REARM) or the player got by: one per approach
 //   * never pulls over to wait, eases off for a slow player, yields, nor stops to think at a steep drop (it rolls it)
-//   * may go faster than V_MAX: up to V_RACE, and always NOSE_MARGIN under the nosedive speed of the steepest climb in the
-//     next 20 m (its own board's pushback and nosedive figures: physics.js noseSpeed)
+//   * V_MAX (27 mph) as ever, but in a burst up to V_RACE, and always NOSE_MARGIN under the nosedive speed of the steepest
+//     climb in the next 20 m (its own board's pushback and nosedive figures: physics.js noseSpeed)
 //   * takes a bermed bend RACE_BERM faster per metre of wall (bendSpeed's limit times 1 + RACE_BERM * height)
 //   * defends: just in front of a player who is closing, it moves RACE_BLOCK toward their line (never off its own half)
-// The player's speed still counts in three places, all of them local and none a pace: coming by them round a bend (A_CATCH_RACE,
+// The player's speed still counts in four places, all of them local and none a pace: the burst (only that they are closing),
+// coming by them round a bend (A_CATCH_RACE,
 // RACE_PASS, within RACE_NEAR), the single file rules (a brush run, a deck, a boulder garden, roomToPass: nobody passes there), and far
 // out of sight in front (RACE_AWAY: it sits up so as not to ride out of the world; it is never put back in front of you).
 // Everything else is as friendly: slow places (trailSpeed's steep, rut and slow-area caps), single file, roomToPass,
 // decks, brush runs, water, the planned falls and pile-ups. The player down, or `raceHold` (main.js: the ambulance has the
 // ride), eases it back to 0 (they come back to check on you as always) and it resumes after. Toggled back to friendly,
 // a friend well up the trail eases down at RACE_COOL (coolV), not on the brake.
-export const V_RACE = 13.0; // m/s (29.1 mph): a racing friend's ceiling. Over V_MAX's 27 mph, under the flat nosedive (30 mph) by NOSE_MARGIN
+export const V_RACE = 13.0; // m/s (29.1 mph): a racing friend's ceiling in a burst. Over V_MAX's 27 mph, under the flat nosedive (30 mph) by NOSE_MARGIN
+// A Redwood player flat out holds 24.0 mph on a straight (physics.js vCap: CAP_MARGIN, CAP_BAND), not 25: a pace of 24 to 26.5 was
+// never slower than them there, and a 35 m gap held for minutes. 22 to 25 averages under them, well over a casual 20.
+export const RACE_PACE = [9.83, 11.18]; // m/s (22 to 25 mph): a racing friend's own pace in front, wandering between the two (RACE_PACE_T)
+const RACE_PACE_T = [4, 5]; // s: the wander's sin(age / T): a cycle of 25 s (friend 0) and 31 s (friend 1), out of step with each other
+export const RACE_CHASE = 11.4; // m/s (25.5 mph): its pace with the player in front of it (under V_MAX)
+export const RACE_DEFEND = 12; // m: a player closing to within this behind sets off a burst ...
+export const RACE_BURST = 4; // ... s toward V_RACE ...
+export const RACE_REST = 14; // ... and none again for this long after one ends ...
+export const RACE_REARM = 25; // ... nor till the gap has opened past this again, or the player has got by: one burst per approach
 export const NOSE_MARGIN = 0.45; // m/s (1 mph) a racing friend keeps under the nosedive speed (28 mph up a 10% climb: there V_MAX, 27.3, holds)
 const RACE_PASS = 2.0; // m/s over the player's speed a racing friend comes by them at, at the least, round any bend RACE_GRIP allows
 const A_CATCH_RACE = 4.2; // m/s^2: A_CATCH when racing (friendly 3)
@@ -186,6 +200,9 @@ const RACE_BLOCK_GAP = [1.5, 8]; // ... m in front of them
 const RACE_BLOCK_MAX = 0.5; // ... and never further across the centre line than this: the other half of the tread stays open
 const RACE_COOL = 2.0; // m/s^2: toggled back, a racing friend's target speed falls no faster than this
 const RACE_RATE = [0.8, 0.5]; // 1/s the race eases in (1.25 s) and out (2 s)
+// A racing friend takes every bend it slows for at RACE_CORNER of what bendSpeed / raceBend allow: a rider racing on their
+// own lines loses time in the bends, and that is where a player at the cap gains (with the slow places).
+const RACE_CORNER = 0.85;
 const RACE_BERM = 0.1; // a bermed bend's speed limit is this much higher per metre of wall (the walls are 0.75 to 1.4 m)
 // A racing friend's own corner law. physics.js bendSpeed slows only for bends tighter than 15 m (BEND_TIGHT): enough for a
 // friend at the player's speed, but flat out (28 mph round a 17 m bend is 9 m/s^2, the tread grips 6: A_LAT_TRAIL) one ran
@@ -372,6 +389,9 @@ export class Buddy {
     this.coolV = 0; // m/s: toggled back from a race, the speed it is easing down from (RACE_COOL); 0 none
     this.block = 0; // 0..1: closing the door on a player coming up behind (racing only)
     this.raceHold = false; // true: race mode pauses (main.js: while the ambulance has the ride)
+    this.burst = 0; // s left of a defending burst (racing only: RACE_BURST)
+    this.burstRest = 0; // s until it may burst again (RACE_REST)
+    this.armed = true; // a burst may go off (re-armed at RACE_REARM, or once the player has got by)
     this.onFall = null; // (cause): the body should ragdoll
     this.onUp = null; // back on the board
     this.sim.onCrash = (cause) => {
@@ -382,6 +402,11 @@ export class Buddy {
   }
   _pick([a, b]) {
     return a + this.rng() * (b - a);
+  }
+  /** Racing, in front of the player: the pace this friend holds on its own (RACE_PACE), wandering slowly. */
+  racePace() {
+    const [a, b] = RACE_PACE;
+    return a + (b - a) * (0.5 + 0.5 * Math.sin(this.age / RACE_PACE_T[this.index ? 1 : 0] + this.phase + 1.3));
   }
   /** The speed this friend likes to ride at. */
   pace() {
@@ -449,6 +474,10 @@ export class Buddy {
     const raceTo = this.mode === 'race' && !this.raceHold && !player.crashed ? 1 : 0;
     if (this.race !== raceTo) this.race = raceTo > this.race ? Math.min(1, this.race + dt * RACE_RATE[0]) : Math.max(0, this.race - dt * RACE_RATE[1]);
     const race = this.race;
+    if (race === 0) {
+      this.burst = this.burstRest = 0;
+      this.armed = true;
+    }
 
     let aimS; // the trail parameter to steer at
     let cut = 0; // ... and how far outward of our line to put it, so as not to cut a bend (aimOffset)
@@ -558,10 +587,19 @@ export class Buddy {
         want = pv + clamp(-e * 0.55, -3, surge);
         if (pv < 0.4 && gap > -this.follow - 1.5) want = 0; // they stopped: so do we
       } else if (pv < 0.4 && err > -1.5) want = 0; // a stopped player is waited for
-      // Racing: none of the above. Flat out, whatever the player does (see "race mode" at the top): `want` no longer
+      // Racing: none of the above. Its own pace, whatever the player does (see "race mode" at the top): `want` no longer
       // has the player's speed in it, so a friend ahead pulls away from a slower player and is caught by a faster one.
       if (race > 0) {
-        let fast = this._raceMax(_b.s, race);
+        // its own pace in front, RACE_CHASE behind, a burst toward V_RACE when a closing player gets within RACE_DEFEND
+        if (gap > RACE_REARM || gap < -2) this.armed = true;
+        if (this.burst > 0) this.burst -= dt;
+        else if (this.burstRest > 0) this.burstRest -= dt;
+        else if (this.armed && this.state === 'lead' && gap > 0 && gap < RACE_DEFEND && pv > Math.abs(sim.v) && race >= 1) {
+          this.burst = RACE_BURST;
+          this.burstRest = RACE_REST;
+          this.armed = false;
+        }
+        let fast = this.burst > 0 ? this._raceMax(_b.s, race) : Math.min(V_MAX, gap < 0 ? RACE_CHASE : this.racePace());
         // (beside the player, coming by faster than them round a bend: only as fast as it holds its line, as friendly above)
         if (fast > pv && gap > -this.follow - 4 && gap < RACE_NEAR) {
           const k = Math.max(trailCurvature(_b.s), trailCurvature(aimS));
@@ -589,7 +627,7 @@ export class Buddy {
         if (gap > 0) want = Math.max(want, pv + 1.5);
         else want = Math.min(want, gap > -1.5 ? pv - 2 : pv * 0.97);
       }
-      want = race > 0 ? clamp(Math.min(want, this._raceSpeed(_b.s, race)), 0, this._raceMax(_b.s, race)) : clamp(Math.min(want, trailSpeed(_b.s)), 0, V_MAX); // slow for the hairpins ahead
+      want = race > 0 ? clamp(Math.min(want, this._raceSpeed(_b.s, race)), 0, this.burst > 0 ? this._raceMax(_b.s, race) : V_MAX) : clamp(Math.min(want, trailSpeed(_b.s)), 0, V_MAX); // slow for the hairpins ahead
       want = this._ponder(dt, gap, pv, want); // ... and stop to look at a steep drop
       // toggled back to friendly from a race: the target falls no faster than RACE_COOL (from flat out, way ahead, friendly
       // pulls over to wait: without this it stood on the brake), never over what the trail allows here (trailSpeed)
@@ -823,9 +861,9 @@ export class Buddy {
     return out;
   }
 
-  /** Racing (`race` > 0): trailSpeed with a bermed bend taken faster (RACE_BERM); the slow places' caps as they are. */
+  /** Racing (`race` > 0): trailSpeed with the bends at RACE_CORNER, a bermed one RACE_BERM faster; the slow places' caps as they are. */
   _raceSpeed(s, race) {
-    const bend = Math.min(bendSpeed(s), raceBend(s)) * (1 + race * RACE_BERM * Math.min(1.4, Math.abs(bermStrength(s))));
+    const bend = Math.min(bendSpeed(s), raceBend(s)) * (1 - race * (1 - RACE_CORNER)) * (1 + race * RACE_BERM * Math.min(1.4, Math.abs(bermStrength(s))));
     spanHold(s);
     return Math.min(bend, _span.v, steepSpeed(s), rutSpeed(s), slowSpeed(s));
   }

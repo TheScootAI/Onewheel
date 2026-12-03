@@ -6,7 +6,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
-import { Buddy, NOSE_MARGIN, RACE_AWAY, RACE_LOST, RIDER_SPACE, Taunt, TAUNT_DEBOUNCE, V_RACE } from '../src/rider/buddy.js';
+import { Buddy, NOSE_MARGIN, RACE_AWAY, RACE_BURST, RACE_DEFEND, RACE_LOST, RACE_PACE, RACE_REST, RIDER_SPACE, Taunt, TAUNT_DEBOUNCE, V_MAX, V_RACE } from '../src/rider/buddy.js';
+import { REDWOOD_MAX } from '../src/rider/physics.js';
+import { autopilotSteer, autopilotThrottle, DT as DT_STEP } from './helpers.mjs';
 import { Chatter, TAUNT_EVENTS } from '../src/chatter.js';
 import { nearestTrail, onDeck, trailAhead } from '../src/world/land.js';
 import { crew } from './pileup-crew.mjs';
@@ -53,62 +55,134 @@ function ride({ start, mph, secs, mode = () => 'friendly', from = 10 }) {
 }
 
 // --- racing, not pace-matching. The owner (2026-12-03): "They just seem to match my speed. We were going 20 together and then I
-// floored it and they just stayed right in front of me at the same distance. They need some racing logic if we can."
-/** The player holds 20 mph for 20 s, then `then` mph; the friends in `mode`. Samples at 4, 20 and 44 s. */
+// floored it and they just stayed right in front of me at the same distance. They need some racing logic if we can." Then, of
+// flat out: "The race a little to hard now. They seem to just go at max speed now. it is better, but I could not catch them at all."
+/** The player flat out in Redwood, as a good player rides it: full lean under the cap (vCap: it holds 24.0 mph), easing only for the bends (trailSpeed). */
+function floored(w) {
+  w.player.vCap = REDWOOD_MAX;
+  w.input = () => ({ thr: autopilotThrottle(w.player, 1), steer: autopilotSteer(w.player) });
+}
+/** The player holds 20 mph for 20 s, then floors it (`then` 25) or keeps 20; the friends in `mode`. Samples at 4, 20, 44, 60 s. */
 function floorIt(mode, then, start = 420) {
-  const w = crew({ start, falls: false, speed: (t) => (t < 20 ? 20 : then) * MPH });
+  const w = crew({ start, falls: false, speed: 20 * MPH });
   for (const b of w.buddies) b.mode = mode;
   const at = {};
   const pos = [];
   let falls = 0;
   for (const b of w.buddies) b.sim.onCrash = ((prev) => (c, v) => (falls++, prev(c, v)))(b.sim.onCrash);
-  for (const T of [4, 20, 44]) {
-    w.run(T - w.time);
+  let near = Infinity; // the step a friend was first within RACE_DEFEND of the player (a burst may go off)
+  const trace = [];
+  const each = () => {
+    trace.push(w.buddies.map((b) => [b.sim.x, b.sim.z, b.sim.v]));
+    if (near === Infinity && w.time > 6 && w.buddies.some((b) => Math.abs(b.gap) < RACE_DEFEND)) near = trace.length;
+  };
+  for (const T of [4, 20, 44, 60]) {
+    w.run(T - w.time, each);
+    if (T === 20 && then === 25) floored(w);
     at[T] = { pv: w.player.v / MPH, gap: w.buddies.map((b) => b.gap), v: w.buddies.map((b) => b.sim.v / MPH) };
     pos.push(w.buddies.map((b) => [b.sim.x, b.sim.z, b.sim.v]));
   }
-  return { at, pos, falls, w };
+  return { at, pos, falls, w, trace, near };
 }
 
-test('the report: 20 mph together, then floored. Friendly holds its few metres; a racing friend rides off at its own speed', () => {
-  // (floored: 25 mph, Redwood's cap and under the friends' V_MAX, so a friend who only matched it could stay in front)
+test('the report: 20 mph together, then floored. Friendly holds its few metres; a racing friend rides its own pace and is caught', () => {
   const f = floorIt('friendly', 25);
   const r = floorIt('race', 25);
   assert.ok(f.at[20].pv > 18 && f.at[20].pv < 21 && f.at[44].pv > f.at[20].pv + 2, `the player: ${f.at[20].pv.toFixed(1)} then ${f.at[44].pv.toFixed(1)} mph`);
   // friendly, as it was: a few metres in front at 20 and still a few metres in front flat out (the pace-matching reported)
-  for (const T of [20, 44]) for (const g of f.at[T].gap) assert.ok(g > 1.5 && g < 9, `friendly at ${T} s: ${g.toFixed(1)} m in front`);
-  // racing: nothing like that. Well over the player's speed while they hold 20, and gone up the trail
-  for (const g of r.at[20].gap) assert.ok(g > 45, `racing, 20 s at 20 mph: ${g.toFixed(0)} m in front (friendly ${f.at[20].gap.map((x) => x.toFixed(1))})`);
-  for (const g of r.at[4].gap) assert.ok(g > 15, `off at once: ${g.toFixed(0)} m in front after 4 s`);
-  // ... and with the player floored (25 mph, under the friends' V_MAX) the gap still grows: they are not caught, nor wait
-  for (let i = 0; i < 2; i++) assert.ok(r.at[44].gap[i] > r.at[20].gap[i] + 5, `floored from 20 s: ${r.at[20].gap[i].toFixed(0)} m then ${r.at[44].gap[i].toFixed(0)} m at 44 s`);
-  for (const v of r.at[4].v) assert.ok(v > 26, `at ${v.toFixed(1)} mph while the player does ${r.at[4].pv.toFixed(1)}`);
+  // (flat out at 24 mph a friendly friend may have eased off to let them by: within a few metres either side)
+  for (const g of f.at[20].gap) assert.ok(g > 1.5 && g < 9, `friendly at 20 s: ${g.toFixed(1)} m in front`);
+  for (const g of f.at[44].gap) assert.ok(Math.abs(g) < 9, `friendly at 44 s: ${g.toFixed(1)} m`);
+  // racing: nothing like that. Faster than a 20 mph player, so up the trail by 20 s ...
+  for (const g of r.at[20].gap) assert.ok(g > 20, `racing, 20 s at 20 mph: ${g.toFixed(0)} m in front (friendly ${f.at[20].gap.map((x) => x.toFixed(1))})`);
+  // ... but not flat out (its own pace, RACE_PACE), and floored the player reels them in
+  for (const v of r.at[4].v) assert.ok(v < RACE_PACE[1] / MPH + 0.5, `at ${v.toFixed(1)} mph at 4 s, not flat out`);
+  for (let i = 0; i < 2; i++) assert.ok(r.at[60].gap[i] < r.at[20].gap[i] - 10, `floored from 20 s: ${r.at[20].gap[i].toFixed(0)} m then ${r.at[44].gap[i].toFixed(0)} at 44 s, ${r.at[60].gap[i].toFixed(0)} at 60 s`);
   assert.equal(r.falls + f.falls, 0);
 });
 
-test('a racing friend in front rides its own ride: the same to the last bit whether the player holds 20 or floors it', () => {
-  // (no player's speed in its target, buddy.js "race mode": the friends are out of RACE_NEAR and under RACE_AWAY from 4 s on)
+test('no rubber band: a racing friend in front rides the same to the last bit whether the player holds 20 or floors it, till the player is close', () => {
+  // (no player's speed in its target, buddy.js "race mode": only a burst (within RACE_DEFEND), coming by, single file and
+  // RACE_AWAY read the player, and none of those is in play until the floored player gets within RACE_DEFEND)
   const held = floorIt('race', 20);
-  const floored = floorIt('race', 25);
-  assert.ok(floored.at[44].pv > held.at[44].pv + 2, 'the two players do ride differently');
-  assert.deepEqual(floored.pos, held.pos, 'and the friends exactly the same');
-  // so the gap is the player's doing: flooring it claws back what holding 20 gives away
-  for (let i = 0; i < 2; i++) assert.ok(floored.at[44].gap[i] < held.at[44].gap[i] - 25, `gap ${floored.at[44].gap[i].toFixed(0)} m floored, ${held.at[44].gap[i].toFixed(0)} m holding 20`);
+  const fl = floorIt('race', 25);
+  assert.ok(fl.at[44].pv > held.at[44].pv + 2, 'the two players do ride differently');
+  const n = Math.min(fl.near, held.near) - 1;
+  assert.ok(n * DT_STEP > 30, `the floored player is close only after ${(n * DT_STEP).toFixed(1)} s`);
+  assert.deepEqual(fl.trace.slice(0, n), held.trace.slice(0, n), 'and till then the friends ride exactly the same');
+  for (let i = 0; i < 2; i++) assert.ok(fl.at[44].gap[i] < held.at[44].gap[i] - 25, `gap ${fl.at[44].gap[i].toFixed(0)} m floored, ${held.at[44].gap[i].toFixed(0)} m holding 20`);
   // friendly is the opposite: the friends' ride follows the player's
   assert.notDeepEqual(floorIt('friendly', 20).pos[2], floorIt('friendly', 25).pos[2]);
 });
 
-test('racing friends behind a player at 25 mph gain on them, come by and pull away (27 to 29 mph against 25)', () => {
-  // (open trail. From z 420 they meet the flow section (z 522 to 774) as they close: its 1.4 m walls leave no room to pass
-  // beside the tread (roomToPass), so they ride behind through it and one is only just by at 48 s)
+/** A racing friend set `ahead` m in front of a player at `mph` (25: floored in Redwood) from `start`; gaps every 10 s and the bursts. */
+function chase({ start, mph, ahead = 35, secs = 60 }) {
+  const w = crew({ start, falls: false, speed: mph * MPH });
+  if (mph >= 25) floored(w);
+  for (const b of w.buddies) {
+    b.mode = 'race';
+    b.sim.reset(trailAhead(start, ahead + 4 * b.index));
+  }
+  const m = { gaps: [], min: [Infinity, Infinity], bursts: 0, vBurst: 0, vCalm: 0, over: -Infinity, falls: 0, w };
+  let last = 0;
+  w.run(secs, (t) => {
+    for (const [i, b] of w.buddies.entries()) {
+      if (t > 3) m.min[i] = Math.min(m.min[i], b.gap);
+      if (b.burst === RACE_BURST) m.bursts++;
+      const v = Math.abs(b.sim.v);
+      if (b.burst > 0) m.vBurst = Math.max(m.vBurst, v);
+      else if (b.race >= 1 && b.burstRest < RACE_REST - 3) m.vCalm = Math.max(m.vCalm, v); // (3 s after a burst: easing back down)
+      if (b.sim.grounded) m.over = Math.max(m.over, v - (b.sim.noseV - NOSE_MARGIN));
+    }
+    if (t >= last + 10) {
+      last += 10;
+      m.gaps.push(w.buddies.map((b) => b.gap));
+    }
+  });
+  m.falls = w.falls.friends + w.falls.player;
+  m.txt = `from z ${start} at ${mph} mph: ` + m.gaps.map((g) => g.map((x) => x.toFixed(0)).join('/')).join(' ');
+  return m;
+}
+
+test('catchable: a player flat out in Redwood closes a 35 m gap on a racing friend, which bursts to defend and then settles', () => {
+  // (open trail; on twisty, slow stretches (z 1500, 5200) the gap in metres holds longer: both are held by the same hairpins)
+  let caught = 0;
+  let bursts = 0;
+  for (const start of [420, 3000, 7000, 9000, 17000]) {
+    const m = chase({ start, mph: 25 });
+    if (m.min.some((g) => g < RACE_DEFEND)) caught++;
+    for (let i = 0; i < 2; i++) assert.ok(m.min[i] < 35 + 4 * i - 10, `closing: ${m.min[i].toFixed(0)} m at the nearest (${m.txt})`);
+    bursts += m.bursts;
+    assert.equal(m.falls, 0, `nobody down (${m.txt})`);
+    assert.ok(m.vCalm <= V_MAX + 0.15, `V_MAX outside a burst (${(m.vCalm / MPH).toFixed(1)} mph)`);
+    assert.ok(m.vBurst <= V_RACE + 0.05, `V_RACE in one (${(m.vBurst / MPH).toFixed(1)} mph)`);
+    assert.ok(m.over <= 0.05, `always NOSE_MARGIN under the nosedive speed (by ${m.over.toFixed(2)} m/s over)`);
+  }
+  assert.ok(caught >= 4, `within RACE_DEFEND in 60 s from ${caught} of 5 starts`);
+  assert.ok(bursts >= 3, `and they defended (${bursts} bursts)`);
+});
+
+test('a 20 mph player does not catch a racing friend: the gap grows, modestly', () => {
   for (const start of [3000, 17000]) {
-    const w = crew({ start, falls: false, speed: 25 * MPH });
+    const m = chase({ start, mph: 20 });
+    for (let i = 0; i < 2; i++) {
+      const g = m.gaps[m.gaps.length - 1][i];
+      assert.ok(g > 35 + 4 * i + 20 && g < 35 + 4 * i + 120, `${g.toFixed(0)} m at 60 s (${m.txt})`);
+    }
+    assert.equal(m.bursts, 0, 'nothing to defend');
+    assert.equal(m.falls, 0);
+  }
+});
+
+test('racing friends behind a 20 mph player gain on them, come by and pull away', () => {
+  // (open trail. From z 420 they meet the flow section (z 522 to 774) as they close: its 1.4 m walls leave no room to pass
+  // beside the tread (roomToPass), so they ride behind through it)
+  for (const start of [3000, 17000]) {
+    const w = crew({ start, falls: false, speed: 20 * MPH });
     for (const b of w.buddies) {
       b.mode = 'race';
       b.sim.reset(trailAhead(start, -30 - 4 * b.index));
     }
-    let falls = 0;
-    for (const b of w.buddies) b.sim.onCrash = ((prev) => (c, v) => (falls++, prev(c, v)))(b.sim.onCrash);
     let apart = Infinity;
     const gaps = [];
     let last = 0;
@@ -125,8 +199,23 @@ test('racing friends behind a player at 25 mph gain on them, come by and pull aw
       assert.ok(gaps[gaps.length - 1][i] > 20, `in front and pulling away by 48 s (${txt})`);
     }
     assert.ok(apart > RIDER_SPACE - 0.25, `never through the player on the way by (${apart.toFixed(2)} m at the nearest)`);
-    assert.equal(falls + w.falls.player + w.hits.length, 0, 'nobody down');
+    assert.equal(w.falls.friends + w.falls.player + w.hits.length, 0, 'nobody down');
   }
+});
+
+test('the long race: from 35 m back a floored player gets by in most rides, and leads only some of the time (ebb and flow)', () => {
+  let by = 0;
+  let lead = 0;
+  let n = 0;
+  for (const start of [420, 3000, 9000]) {
+    const m = chase({ start, mph: 25, secs: 150 });
+    if (m.min.some((g) => g < 0)) by++;
+    lead += m.gaps.flat().filter((g) => g < 0).length;
+    n += m.gaps.flat().length;
+    assert.equal(m.falls, 0, m.txt);
+  }
+  assert.ok(by >= 2, `the player got by in ${by} of 3`);
+  assert.ok(lead / n > 0.05 && lead / n < 0.75, `and was in front ${((100 * lead) / n).toFixed(0)}% of the samples`);
 });
 
 test('racing friends never wait and are never handed the front: far ahead they sit up out of sight, left far behind they stay behind', () => {
@@ -209,33 +298,6 @@ test('friendly mode rides bit for bit as before the racing logic (five hashed ri
       h.update(new Uint8Array(row.buffer));
     });
     assert.equal(h.digest('hex').slice(0, 16), want, `z ${start} at ${mph} mph for ${secs} s`);
-  }
-});
-
-test('race mode: a friend left far behind surges past V_MAX but never within NOSE_MARGIN of the nosedive, up or down', () => {
-  // the player holds 25 mph; each friend starts 60 m behind it, so it rides flat out to get back in front
-  for (const start of [420, 5200, 21000]) {
-    const w = crew({ start, falls: false, speed: 25 * MPH });
-    for (const b of w.buddies) {
-      b.mode = 'race';
-      b.thinks = false;
-      b.sim.reset(trailAhead(start, -60 - 6 * b.index));
-    }
-    let over = -Infinity;
-    let vmax = 0;
-    let falls = 0;
-    for (const b of w.buddies) b.sim.onCrash = ((prev) => (c, v) => (falls++, prev(c, v)))(b.sim.onCrash);
-    w.run(60, () => {
-      for (const b of w.buddies) {
-        if (!b.sim.grounded || b.state === 'down') continue;
-        over = Math.max(over, Math.abs(b.sim.v) - (b.sim.noseV - NOSE_MARGIN));
-        vmax = Math.max(vmax, Math.abs(b.sim.v));
-      }
-    });
-    assert.ok(vmax > 12.3, `from z ${start}: it does go over 27.3 mph (max ${(vmax / MPH).toFixed(1)} mph)`);
-    assert.ok(vmax <= V_RACE + 0.05, `from z ${start}: never over V_RACE (${(vmax / MPH).toFixed(1)} mph)`);
-    assert.ok(over <= 0.05, `from z ${start}: always NOSE_MARGIN under the nosedive speed (by ${over.toFixed(2)} m/s over)`);
-    assert.equal(falls, 0, `from z ${start}: no falls`);
   }
 });
 
