@@ -111,7 +111,7 @@ Skills: `.claude/skills/`. Hooks (`.claude/settings.json`): `session-start.sh` i
     top speed in the upper left"): this ride's and the best ever (`tf-top-speed`); a new best toasts "New top speed 26.0 mph". `docs/features/speed.md`.
   - **Friends, not a race.** Up to two riders come along ("we are friends on an adventure
     ride together"): they let you pass ("if I send it and get in front for a bit that is fine"), catch up and take the front again ("the closest to a race we get"). No timer, positions or score; the taunt is opt-in ("Taunt"). Picked on the Friends step (Solo = none); "friends should default to Howlau and Gent". Behaviour: `docs/features/friends.md`.
-- **How steep is "steep"**: +16 m over 30 m (about 95% grade), climbed with side-to-side turns ("When I had said STEEP, I meant this!"); never default to mountain-grade numbers. `docs/features/editor.md`.
+- **How steep is "steep"**: +18 m over 30 m (about 107% grade), climbed with side-to-side turns ("When I had said STEEP, I meant this!"); no mountain-grade defaults. `docs/features/editor.md`.
 - The owner plays on a phone held sideways (about 844 x 390 CSS px). Default is **High** everywhere, a phone included
   ("default to high quality not low", 2026-11-29): `pickQuality`, key `tf-quality-v2`; `adapt.js` sheds load. Ultra Lite was removed ("ultra lite is still unplayable.  So no need for it."). The
   whole title screen must fit that height (`@media (max-height: 480px)` in `index.html`); for performance ask for the pause menu's FPS readout.
@@ -521,7 +521,7 @@ Details: `docs/features/vista.md`.
 ### Trail editor sections
 (the owner: "What about making a trail editor that i could actually make some of these sections myself?"; "I was thinking i could edit on a desktop with a mouse and keyboard to make it easier. It could be in the same repo i suppose and just live at /editor? I just consider this a prototype that we may not keep so i do not want to screw anything up on the main game.") `editor/` writes a section's JSON; `/?section=draft` (or `=<url>`) rides it. `world/sections.js`, `land.js` "Sections" (`setSection`, an overlay), `sectioncheck.js`, `sectionload.js`; `tests/sections.test.mjs`.
 Must not break: the game never imports `editor/`; no section = the base world, nothing changes outside the zone; pickers read `base*` names; what meets the world's own is dropped, with a reason; no step.
-Then (2026-12-03): "I think you are underestimating how steep a hill a onewheel can climb. I just got up this steep! It took some side to side slow turns, but that is what we do in real life. Make 16 the max height before giving a warning and know that for yourself. When I had said STEEP, I meant this!": `SECTION_GRADE_WARN` 0.95 (a 16 m hill over the 30 m reach), `SECTION_GRADE_MAX` 1.5.
+Then (2026-12-03): "I think you are underestimating how steep a hill a onewheel can climb. I just got up this steep! It took some side to side slow turns, but that is what we do in real life. Make 16 the max height before giving a warning and know that for yourself. When I had said STEEP, I meant this!"; then "Check that, make it 18!  I just got up an 18 with enough speed!": `SECTION_GRADE_WARN` 1.07 (18 m over 30 m), `MAX` 1.5.
 Details: `docs/features/editor.md`.
 
 ## Publishing targets
