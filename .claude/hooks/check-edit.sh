@@ -1,8 +1,7 @@
 #!/bin/bash
 # PostToolUse hook (Edit / Write). Reads the hook JSON on stdin.
 #   * any edited .js / .mjs / .cjs file is syntax-checked;
-#   * edits to code the headless tests cover (physics, buddy, ragdoll, land, util, input, the tests
-#     themselves) run `npm test` (about half a second).
+#   * edits to code the headless tests cover run only the few tests for that file (a tight group, below; the full suite is run on request).
 # On failure it exits 2 with the reason on stderr, which Claude Code feeds back to Claude.
 set -uo pipefail
 
@@ -22,14 +21,40 @@ if ! out=$(node --check "$f" 2>&1); then
   exit 2
 fi
 
-case "$f" in
-  */src/rider/physics.js | */src/rider/buddy.js | */src/rider/ragdoll.js | */src/rider/dims.js | */src/world/land.js | */src/util.js | */src/input.js | */src/adapt.js | */tests/*)
-    [ -d node_modules ] || exit 0
-    if ! out=$(npm test --silent 2>&1); then
-      echo "Headless tests failed after editing ${f##*/} (run: npm test):" >&2
+# Tight test groups: an edit runs only the few tests for that spot (the owner, 2026-12-03: "Tests should
+# be grouped together as tight as possible so we only have to run a few for the spots you are making an
+# edit for. We want to iterate fast right now. I will ask for a full regression"). Full suite: the owner asks.
+case "${f##*/}" in
+  physics.js) T="physics tailscrape" ;;
+  stepoff.js) T="stepoff" ;;
+  rider.js | idle.js | board.js) T="idle stepoff" ;;
+  buddy.js | friends.js) T="buddy taunt" ;;
+  ragdoll.js | dims.js | bodycollide.js) T="ragdoll bodycollide" ;;
+  health.js) T="health" ;;
+  pileup.js) T="pileup" ;;
+  ambulance.js) T="ambulance" ;;
+  input.js | controls.js) T="input redwood" ;;
+  adapt.js) T="adapt" ;;
+  land.js) T="world places" ;;
+  passersby.js | fauna.js) T="passersby fauna" ;;
+  sections.js | sectioncheck.js | sectionload.js) T="sections" ;;
+  chatter.js) T="chatter" ;;
+  audio.js) T="audio" ;;
+  styles.js | timeofday.js) T="styles timeofday" ;;
+  menuflow.js | checkpoints.js) T="menuflow checkpoints" ;;
+  util.js) T="physics world" ;;
+  *.test.mjs) T="${f##*/}"; T="${T%.test.mjs}" ;;
+  *) T="" ;;
+esac
+if [ -n "$T" ] && [ -d node_modules ]; then
+  files=()
+  for t in $T; do [ -f "tests/$t.test.mjs" ] && files+=("tests/$t.test.mjs"); done
+  if [ ${#files[@]} -gt 0 ]; then
+    if ! out=$(node --test "${files[@]}" 2>&1); then
+      echo "Tests failed after editing ${f##*/} (ran: ${files[*]}):" >&2
       echo "$out" | grep -E "^not ok|message:|^# (pass|fail)" | head -30 >&2
       exit 2
     fi
-    ;;
-esac
+  fi
+fi
 exit 0
