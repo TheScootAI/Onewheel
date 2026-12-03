@@ -297,12 +297,13 @@ for (const [c, ev] of Object.entries(TAUNT_LINES)) {
 // that as well on these steeps. Most of my falls are going down these and also the most satisfying moments of riding one
 // out."). Per character, per event (src/chatter.js STEEP_EVENTS): steepScrape (a friend, as the player's tail drags: lean
 // forward), steepCommit (the player's own rider as they commit, else a friend: send it), steepClear (a friend, the player rode
-// the face out), steepFall (a friend, the player went down on it: never about injuries). DRAFTS, NOT RECORDED and NOT in
-// SCRIPTS: a separate job records them (one more eleven_v4 take per character, appended to the sprites, then they join
-// SCRIPTS like TAUNT_LINES above). Each under about 2.5 s spoken. NEW ONES GO AT THE END of a list.
-export const PENDING_STEEP = {
+// the face out), steepFall (a friend, the player went down on it: never about injuries). Recorded (2026-12-03) as one more
+// eleven_v4 take per character, after the taunt lines, and appended to the sprites (node tools/voice_add.mjs append;
+// docs/voices.md): they are in SCRIPTS below. Gent has fewer (his sprite is the one near the 2 MB limit). Each under about
+// 2.5 s spoken. NEW ONES GO AT THE END of a list.
+export const STEEP_LINES = {
   rootbeer: {
-    steepScrape: ["Tail's draggin', buddy! Lean forward!", 'Commit, buddy! Nose down!', "Hear that scrape? Lean into it!"],
+    steepScrape: ["Tail's draggin', buddy! Lean forward!", 'Commit, buddy! Nose down!', "Hearing that scrape? Lean into it!"],
     steepCommit: ['Nose down. Send it!', "Here we go, buddy! Committing!", 'Float on down!'],
     steepClear: ['Stuck it, buddy! Clean!', 'Ha! That was a root beer float!', 'Rode it out! Beautiful!'],
     steepFall: ["Tail caught it, buddy. Gotta commit!", "Ooh. You sat back on that one."],
@@ -314,10 +315,10 @@ export const PENDING_STEEP = {
     steepFall: ['Sat back on it, my man.', 'Tail grabbed you. Commit next time!'],
   },
   gent: {
-    steepScrape: ["I say, you're dragging your tail!", 'Lean forward, old chap!', 'Commit, dear boy! Nose down!'],
-    steepCommit: ['Right. Committing. Tally ho!', 'Nose down, and off we go!', 'Steady nerves. Here goes!'],
-    steepClear: ['Splendid! Ridden out beautifully!', 'Bravo! Clean as a whistle!', 'I say, that was rather heroic!'],
-    steepFall: ['Oh dear. Sat back on that one.', 'The tail had other ideas, old bean.'],
+    steepScrape: ["I say, you're dragging your tail!", 'Lean forward, old chap!'],
+    steepCommit: ['Right. Committing. Tally ho!', 'Nose down, and off we go!'],
+    steepClear: ['Bravo! Clean as a whistle!', 'Splendid! Ridden out beautifully!'],
+    steepFall: ['Oh dear. Sat back on that one.'],
   },
   michelle: {
     steepScrape: ['Your tail is scraping! Lean forward!', 'Commit! Nose down!', "Don't sit back! Go go go!"],
@@ -356,6 +357,16 @@ export const PENDING_STEEP = {
     steepFall: ['Dude, you sat back on it.', 'Tail caught you, bro. Commit!'],
   },
 };
+
+// Appended to every rider's script after the taunt lines (recording order: steepScrape, steepCommit, steepClear, steepFall),
+// one more take each (docs/voices.md). The events are src/chatter.js STEEP_EVENTS.
+for (const [c, ev] of Object.entries(STEEP_LINES)) {
+  const events = [];
+  const lines = [];
+  for (const [e, list] of Object.entries(ev)) for (const t of list) { events.push(e); lines.push(t); }
+  SCRIPTS[c].events = [...(SCRIPTS[c].events ?? EVENTS), ...events];
+  SCRIPTS[c].lines.push(...lines);
+}
 
 export const SR = 44100;
 export const GAP = 0.2; // s of silence between lines in the sprite

@@ -10,7 +10,7 @@ import { surfaceHeight, setSection, trailAhead, trailGrandHills, trailHeading, t
 import { applyControls } from '../src/controls.js';
 import { damageFor, CAUSE_FACTOR, TAIL_MAX, NOSE_BASE, NOSE_MAX, MAX_HEALTH } from '../src/health.js';
 import { Chatter, STEEP_EVENTS } from '../src/chatter.js';
-import { PENDING_STEEP } from '../tools/voices.mjs';
+import { STEEP_LINES } from '../tools/voices.mjs';
 import { wrapAngle } from '../src/util.js';
 import { autopilotSteer, autopilotThrottle, cruise, DT, MPH } from './helpers.mjs';
 
@@ -231,10 +231,10 @@ test('the voices: silent until recorded; a friend calls the scrape when the bank
   assert.ok(run(loud, 6).includes('steepClear'));
   loud.event({ type: 'crash', who: 'player', cause: 'tail' });
   assert.ok(run(loud, 6).includes('steepFall'));
-  // the drafts: every character, every event, short
-  for (const [c, evs] of Object.entries(PENDING_STEEP)) {
+  // the lines (recorded: tests/chatter.test.mjs checks voices.json): every character, every event, short (Gent has fewer: his sprite is near its limit)
+  for (const [c, evs] of Object.entries(STEEP_LINES)) {
     for (const e of STEEP_EVENTS) {
-      assert.ok(Array.isArray(evs[e]) && evs[e].length >= 2, `${c} ${e}`);
+      assert.ok(Array.isArray(evs[e]) && evs[e].length >= (c === 'gent' ? 1 : 2), `${c} ${e}`);
       for (const t of evs[e]) assert.ok(t.split(/\s+/).length <= 8, `${c}: "${t}" is short (about 2.5 s)`);
     }
   }

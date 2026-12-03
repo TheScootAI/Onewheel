@@ -445,6 +445,69 @@
      "d": 1.75,
      "text": "Fine. Back to fun mode!"
     }
+   ],
+   "steepScrape": [
+    {
+     "t": 172.713,
+     "d": 2.48,
+     "text": "Your tail is scraping! Lean forward!"
+    },
+    {
+     "t": 175.393,
+     "d": 1.76,
+     "text": "Commit! Nose down!"
+    },
+    {
+     "t": 177.353,
+     "d": 2.16,
+     "text": "Don't sit back! Go go go!"
+    }
+   ],
+   "steepCommit": [
+    {
+     "t": 179.713,
+     "d": 2.07,
+     "text": "Okay, committing! Send it!"
+    },
+    {
+     "t": 181.983,
+     "d": 1.86,
+     "text": "Nose down! Here I go!"
+    },
+    {
+     "t": 184.043,
+     "d": 1.8,
+     "text": "No brakes! Send it!"
+    }
+   ],
+   "steepClear": [
+    {
+     "t": 186.043,
+     "d": 1.76,
+     "text": "Yes! You stuck it!"
+    },
+    {
+     "t": 188.003,
+     "d": 2.42,
+     "text": "That was so clean! Counting it!"
+    },
+    {
+     "t": 190.623,
+     "d": 2.01,
+     "text": "Rode it out! Amazing!"
+    }
+   ],
+   "steepFall": [
+    {
+     "t": 192.833,
+     "d": 1.4,
+     "text": "Oof! You sat back!"
+    },
+    {
+     "t": 194.433,
+     "d": 2.3,
+     "text": "Tail caught! That one's tricky!"
+    }
    ]
   }
  },
@@ -878,6 +941,69 @@
      "t": 168.568,
      "d": 1.96,
      "text": "Standing down. I was winning."
+    }
+   ],
+   "steepScrape": [
+    {
+     "t": 170.962,
+     "d": 2.57,
+     "text": "Tail contact detected. Lean forward."
+    },
+    {
+     "t": 173.732,
+     "d": 2.38,
+     "text": "Scraping. Shift weight to the nose."
+    },
+    {
+     "t": 176.312,
+     "d": 2.03,
+     "text": "Commit. That is an order."
+    }
+   ],
+   "steepCommit": [
+    {
+     "t": 178.542,
+     "d": 1.63,
+     "text": "Committing. Nose down."
+    },
+    {
+     "t": 180.372,
+     "d": 1.72,
+     "text": "Descent mode. Sending it."
+    },
+    {
+     "t": 182.292,
+     "d": 1.81,
+     "text": "Weight forward. Executing."
+    }
+   ],
+   "steepClear": [
+    {
+     "t": 184.302,
+     "d": 1.96,
+     "text": "Descent complete. Flawless."
+    },
+    {
+     "t": 186.462,
+     "d": 1.76,
+     "text": "Clean run. Impressive."
+    },
+    {
+     "t": 188.422,
+     "d": 2.14,
+     "text": "Face cleared. No tail contact."
+    }
+   ],
+   "steepFall": [
+    {
+     "t": 190.762,
+     "d": 1.93,
+     "text": "Tail contact. Rider down."
+    },
+    {
+     "t": 192.892,
+     "d": 2.11,
+     "text": "Insufficient commitment detected."
     }
    ]
   }
@@ -1438,6 +1564,49 @@
      "d": 3,
      "text": "Phew. My hat nearly flew off."
     }
+   ],
+   "steepScrape": [
+    {
+     "t": 264.664,
+     "d": 2.84,
+     "text": "I say, you're dragging your tail!"
+    },
+    {
+     "t": 267.704,
+     "d": 1.67,
+     "text": "Lean forward, old chap!"
+    }
+   ],
+   "steepCommit": [
+    {
+     "t": 269.574,
+     "d": 2.29,
+     "text": "Right. Committing. Tally ho!"
+    },
+    {
+     "t": 272.064,
+     "d": 2.42,
+     "text": "Nose down, and off we go!"
+    }
+   ],
+   "steepClear": [
+    {
+     "t": 274.684,
+     "d": 2.34,
+     "text": "Bravo! Clean as a whistle!"
+    },
+    {
+     "t": 277.224,
+     "d": 2.78,
+     "text": "Splendid! Ridden out beautifully!"
+    }
+   ],
+   "steepFall": [
+    {
+     "t": 280.204,
+     "d": 2.48,
+     "text": "Oh dear. Sat back on that one."
+    }
    ]
   }
  },
@@ -1961,6 +2130,69 @@
      "d": 3.1,
      "text": "All right, all right. Easy does it."
     }
+   ],
+   "steepScrape": [
+    {
+     "t": 222.842,
+     "d": 3.16,
+     "text": "Tail's draggin', buddy! Lean forward!"
+    },
+    {
+     "t": 226.202,
+     "d": 2.87,
+     "text": "Commit, buddy! Nose down!"
+    },
+    {
+     "t": 229.272,
+     "d": 2.22,
+     "text": "Hearing that scrape? Lean into it!"
+    }
+   ],
+   "steepCommit": [
+    {
+     "t": 231.692,
+     "d": 2.27,
+     "text": "Nose down. Send it!"
+    },
+    {
+     "t": 234.162,
+     "d": 2.42,
+     "text": "Here we go, buddy! Committing!"
+    },
+    {
+     "t": 236.782,
+     "d": 1.79,
+     "text": "Float on down!"
+    }
+   ],
+   "steepClear": [
+    {
+     "t": 238.772,
+     "d": 2.53,
+     "text": "Stuck it, buddy! Clean!"
+    },
+    {
+     "t": 241.502,
+     "d": 2.68,
+     "text": "Ha! That was a root beer float!"
+    },
+    {
+     "t": 244.382,
+     "d": 2.32,
+     "text": "Rode it out! Beautiful!"
+    }
+   ],
+   "steepFall": [
+    {
+     "t": 246.902,
+     "d": 2.56,
+     "text": "Tail caught it, buddy. Gotta commit!"
+    },
+    {
+     "t": 249.662,
+     "d": 2.6,
+     "text": "Ooh. You sat back on that one."
+    }
    ]
   }
  },
@@ -2394,6 +2626,69 @@
      "t": 177.284,
      "d": 2.11,
      "text": "Cooling down to fifty percent!"
+    }
+   ],
+   "steepScrape": [
+    {
+     "t": 179.844,
+     "d": 2.45,
+     "text": "Tail scraping! Lean forward, friend!"
+    },
+    {
+     "t": 182.494,
+     "d": 3,
+     "text": "Commit! Nose down one hundred percent!"
+    },
+    {
+     "t": 185.694,
+     "d": 2.03,
+     "text": "Scrape alert! Weight forward!"
+    }
+   ],
+   "steepCommit": [
+    {
+     "t": 187.924,
+     "d": 2.35,
+     "text": "Commit mode engaged! Send it!"
+    },
+    {
+     "t": 190.474,
+     "d": 2.24,
+     "text": "Nose down! Turbo descent!"
+    },
+    {
+     "t": 192.914,
+     "d": 1.61,
+     "text": "Beep beep! Sending it!"
+    }
+   ],
+   "steepClear": [
+    {
+     "t": 194.724,
+     "d": 2.41,
+     "text": "Clean run! One hundred percent!"
+    },
+    {
+     "t": 197.334,
+     "d": 1.53,
+     "text": "You stuck it, friend!"
+    },
+    {
+     "t": 199.064,
+     "d": 2.83,
+     "text": "Steep cleared! Excitement maximum!"
+    }
+   ],
+   "steepFall": [
+    {
+     "t": 202.094,
+     "d": 1.8,
+     "text": "Tail scrape! Rider down!"
+    },
+    {
+     "t": 204.094,
+     "d": 2.39,
+     "text": "Commitment at zero percent, friend!"
     }
    ]
   }
@@ -2833,6 +3128,69 @@
      "t": 165.452,
      "d": 1.86,
      "text": "Good. Coffee pace it is."
+    }
+   ],
+   "steepScrape": [
+    {
+     "t": 167.749,
+     "d": 1.93,
+     "text": "You're draggin' tail, partner!"
+    },
+    {
+     "t": 169.879,
+     "d": 1.8,
+     "text": "Lean forward! Commit to it!"
+    },
+    {
+     "t": 171.879,
+     "d": 2.2,
+     "text": "Don't sit back on a steep, partner!"
+    }
+   ],
+   "steepCommit": [
+    {
+     "t": 174.279,
+     "d": 2.11,
+     "text": "Alright. Nose down. Here goes."
+    },
+    {
+     "t": 176.589,
+     "d": 1.29,
+     "text": "Committing, partner."
+    },
+    {
+     "t": 178.079,
+     "d": 1.81,
+     "text": "Lean in and let her run."
+    }
+   ],
+   "steepClear": [
+    {
+     "t": 180.089,
+     "d": 1.65,
+     "text": "Rode it clean, partner."
+    },
+    {
+     "t": 181.939,
+     "d": 2.15,
+     "text": "Now that's how you take a steep."
+    },
+    {
+     "t": 184.289,
+     "d": 1.91,
+     "text": "Stuck it. Nicely done."
+    }
+   ],
+   "steepFall": [
+    {
+     "t": 186.399,
+     "d": 1.62,
+     "text": "Sat back on it, partner."
+    },
+    {
+     "t": 188.219,
+     "d": 1.67,
+     "text": "Tail bit you. Gotta commit."
     }
    ]
   }
@@ -3307,6 +3665,69 @@
      "t": 206.402,
      "d": 2.64,
      "text": "Okay! Sparkle says phew!"
+    }
+   ],
+   "steepScrape": [
+    {
+     "t": 209.493,
+     "d": 2.56,
+     "text": "Eek! Your tail is scraping!"
+    },
+    {
+     "t": 212.253,
+     "d": 1.72,
+     "text": "Lean forward, speedy!"
+    },
+    {
+     "t": 214.173,
+     "d": 2.05,
+     "text": "Nose down! Commit!"
+    }
+   ],
+   "steepCommit": [
+    {
+     "t": 216.423,
+     "d": 2.23,
+     "text": "Wheee! Nose down!"
+    },
+    {
+     "t": 218.853,
+     "d": 2.17,
+     "text": "Sparkle and I are committing!"
+    },
+    {
+     "t": 221.223,
+     "d": 2.16,
+     "text": "Here we go! Send it!"
+    }
+   ],
+   "steepClear": [
+    {
+     "t": 223.583,
+     "d": 2.03,
+     "text": "Yay! You stuck it!"
+    },
+    {
+     "t": 225.813,
+     "d": 3.12,
+     "text": "So clean! Sparkle is impressed!"
+    },
+    {
+     "t": 229.133,
+     "d": 1.91,
+     "text": "You rode it all the way!"
+    }
+   ],
+   "steepFall": [
+    {
+     "t": 231.243,
+     "d": 2.22,
+     "text": "Oh no! You sat back!"
+    },
+    {
+     "t": 233.663,
+     "d": 1.87,
+     "text": "The tail got you, speedy!"
     }
    ]
   }
@@ -3802,6 +4223,69 @@
      "d": 2.07,
      "text": "Good. My legs say thanks."
     }
+   ],
+   "steepScrape": [
+    {
+     "t": 183.057,
+     "d": 2.5,
+     "text": "You're scraping, my man! Lean forward!"
+    },
+    {
+     "t": 185.757,
+     "d": 1.7,
+     "text": "Weight on the nose, my friend!"
+    },
+    {
+     "t": 187.657,
+     "d": 1.69,
+     "text": "Tail down! Commit!"
+    }
+   ],
+   "steepCommit": [
+    {
+     "t": 189.547,
+     "d": 1.44,
+     "text": "Committing, my man!"
+    },
+    {
+     "t": 191.187,
+     "d": 1.7,
+     "text": "Nose down, here we go!"
+    },
+    {
+     "t": 193.087,
+     "d": 1.93,
+     "text": "Trust the board. Send it!"
+    }
+   ],
+   "steepClear": [
+    {
+     "t": 195.217,
+     "d": 1.6,
+     "text": "Clean line, my man!"
+    },
+    {
+     "t": 197.017,
+     "d": 1.6,
+     "text": "That's how you ride a steep!"
+    },
+    {
+     "t": 198.817,
+     "d": 2.48,
+     "text": "Smooth! Rode it all the way out!"
+    }
+   ],
+   "steepFall": [
+    {
+     "t": 201.497,
+     "d": 1.56,
+     "text": "Sat back on it, my man."
+    },
+    {
+     "t": 203.257,
+     "d": 1.92,
+     "text": "Tail grabbed you. Commit next time!"
+    }
    ]
   }
  },
@@ -4255,6 +4739,69 @@
      "t": 179.041,
      "d": 2.2,
      "text": "Dude, my legs are jelly."
+    }
+   ],
+   "steepScrape": [
+    {
+     "t": 181.673,
+     "d": 3,
+     "text": "Dude! You're scraping! Lean forward!"
+    },
+    {
+     "t": 184.873,
+     "d": 2.3,
+     "text": "Commit, bro! Nose down!"
+    },
+    {
+     "t": 187.373,
+     "d": 1.83,
+     "text": "Bro, don't sit back!"
+    }
+   ],
+   "steepCommit": [
+    {
+     "t": 189.403,
+     "d": 2.51,
+     "text": "Nose down, dude! Sending it!"
+    },
+    {
+     "t": 192.113,
+     "d": 2.18,
+     "text": "Committing, bro! Let's go!"
+    },
+    {
+     "t": 194.493,
+     "d": 1.46,
+     "text": "Full send, dude!"
+    }
+   ],
+   "steepClear": [
+    {
+     "t": 196.153,
+     "d": 1.78,
+     "text": "Dude! You stuck it!"
+    },
+    {
+     "t": 198.133,
+     "d": 1.85,
+     "text": "So clean, bro!"
+    },
+    {
+     "t": 200.183,
+     "d": 2.65,
+     "text": "Sick line, dude! Rode it out!"
+    }
+   ],
+   "steepFall": [
+    {
+     "t": 203.033,
+     "d": 2.04,
+     "text": "Dude, you sat back on it."
+    },
+    {
+     "t": 205.273,
+     "d": 2.05,
+     "text": "Tail caught you, bro. Commit!"
     }
    ]
   }

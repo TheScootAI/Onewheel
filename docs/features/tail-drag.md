@@ -52,7 +52,7 @@ The rest of the game:
 | `rumble.js` | channel `scrape`: a grinding buzz with the scrape, pulsed at the sway; mixed like the others, stopped by `stop()` |
 | `rider/dust.js` | a spray behind the trailing end (`TAIL_PUFFS` 26, `TAIL_PER_MS`, `TAIL_FLECK` light flecks, `TAIL_AT` 0.41 m) |
 | `main.js` | `TAIL_SHAKE` 0.012: a tiny judder of the chase camera (`chase.shake`) times the scrape; `sim.onTail` to chatter; the rumble in `feel()` |
-| `chatter.js` | `steepScrape` / `steepCommit` / `steepClear` / `steepFall` (cooldowns 20 / 20 / 25 / 0 s, priority as a steep drop's): only a speaker who has a recorded line for it speaks, so all four are silent today |
+| `chatter.js` | `steepScrape` / `steepCommit` / `steepClear` / `steepFall` (cooldowns 20 / 20 / 25 / 0 s, priority as a steep drop's): only a speaker who has a recorded line for it speaks. Recorded 2026-12-03 for all nine (below) |
 
 ## Measurements
 
@@ -126,7 +126,9 @@ dust spray does not show in a still from the software renderer (small, short-liv
 `tests/tailscrape.test.mjs`: the numbers; ordinary trail and a mountain never scrape; stopped braking on a long steep
 or the plunge falls 'tail' in time; committing recovers; committed descents are clean; braking at about 8 mph holds; the
 switch mirror; the drawn pitch; Redwood; the restart above the face; health; friends bit for bit without the flag; the
-voices silent until recorded; an editor 18 m hill.
+voices silent until recorded (a bank without them); an editor 18 m hill. `tests/chatter.test.mjs`: the recorded lines in
+voices.json word for word, the sprites under 2,000,000 B, and the real bank: a friend calls the scrape and cheers the
+clear, the player's rider commits, a tail fall is `steepFall`, the cooldown, solo, a friend without the line never picked.
 
 ## Rules that must not break
 
@@ -135,7 +137,7 @@ voices silent until recorded; an editor 18 m hill.
   stretches shorter than `TAIL_ONSET`; `tools/tailride.mjs` shows none).
 - A tail fall costs more than an ordinary fall of that speed and never more than a nosedive, never a knockout alone.
 - Mirrored by `travelSign`: riding switch, the nose drags.
-- Voices only through `chatter.js`, silent until a line is recorded.
+- Voices only through `chatter.js`; a character without a recorded line for an event is silent for it.
 
 ## The quick stop's slam
 
@@ -144,17 +146,18 @@ the HUD line read that); the quick stop's slam (`qsSlam`, `QS_SCRAPE`) adds its 
 louder of the two, so the sound, the dust, the rumble and the camera judder come with it, never the load or the HUD's
 "Lean forward" line. With no quick stop `tailScrape` is `faceScrape` exactly.
 
-## Draft voice lines (not recorded)
+## Voice lines (recorded 2026-12-03)
 
-`PENDING_STEEP` in `tools/voices.mjs` (not in `SCRIPTS`, so nothing is recorded or played). `steepScrape` is said to
+`STEEP_LINES` in `tools/voices.mjs`, appended to every rider's script and sprite (`docs/voices.md`, "The steep-face
+lines"). The owner: "The riders should be saying something about that as well on these steeps." `steepScrape` is said to
 the player while their tail drags, `steepCommit` when they lean on (the player's own rider when it has the line, else a
 friend), `steepClear` when a face is ridden out, `steepFall` at a tail fall (falls back to the ordinary fall lines).
 
 | Who | Scrape | Commit | Clear | Fall |
 | --- | --- | --- | --- | --- |
-| Rootbeer | "Tail's draggin', buddy! Lean forward!" · "Commit, buddy! Nose down!" · "Hear that scrape? Lean into it!" | "Nose down. Send it!" · "Here we go, buddy! Committing!" · "Float on down!" | "Stuck it, buddy! Clean!" · "Ha! That was a root beer float!" · "Rode it out! Beautiful!" | "Tail caught it, buddy. Gotta commit!" · "Ooh. You sat back on that one." |
+| Rootbeer | "Tail's draggin', buddy! Lean forward!" · "Commit, buddy! Nose down!" · "Hearing that scrape? Lean into it!" | "Nose down. Send it!" · "Here we go, buddy! Committing!" · "Float on down!" | "Stuck it, buddy! Clean!" · "Ha! That was a root beer float!" · "Rode it out! Beautiful!" | "Tail caught it, buddy. Gotta commit!" · "Ooh. You sat back on that one." |
 | HowLau | "You're scraping, my man! Lean forward!" · "Weight on the nose, my friend!" · "Tail down! Commit!" | "Committing, my man!" · "Nose down, here we go!" · "Trust the board. Send it!" | "Clean line, my man!" · "That's how you ride a steep!" · "Smooth! Rode it all the way out!" | "Sat back on it, my man." · "Tail grabbed you. Commit next time!" |
-| Gent | "I say, you're dragging your tail!" · "Lean forward, old chap!" · "Commit, dear boy! Nose down!" | "Right. Committing. Tally ho!" · "Nose down, and off we go!" · "Steady nerves. Here goes!" | "Splendid! Ridden out beautifully!" · "Bravo! Clean as a whistle!" · "I say, that was rather heroic!" | "Oh dear. Sat back on that one." · "The tail had other ideas, old bean." |
+| Gent | "I say, you're dragging your tail!" · "Lean forward, old chap!" | "Right. Committing. Tally ho!" · "Nose down, and off we go!" | "Bravo! Clean as a whistle!" · "Splendid! Ridden out beautifully!" | "Oh dear. Sat back on that one." |
 | Michelle | "Your tail is scraping! Lean forward!" · "Commit! Nose down!" · "Don't sit back! Go go go!" | "Okay, committing! Send it!" · "Nose down! Here I go!" · "No brakes! Send it!" | "Yes! You stuck it!" · "That was so clean! Counting it!" · "Rode it out! Amazing!" | "Oof! You sat back!" · "Tail caught! That one's tricky!" |
 | Trooper | "Tail contact detected. Lean forward." · "Scraping. Shift weight to the nose." · "Commit. That is an order." | "Committing. Nose down." · "Descent mode. Sending it." · "Weight forward. Executing." | "Descent complete. Flawless." · "Clean run. Impressive." · "Face cleared. No tail contact." | "Tail contact. Rider down." · "Insufficient commitment detected." |
 | Bolt | "Tail scraping! Lean forward, friend!" · "Commit! Nose down one hundred percent!" · "Scrape alert! Weight forward!" | "Commit mode engaged! Send it!" · "Nose down! Turbo descent!" · "Beep beep! Sending it!" | "Clean run! One hundred percent!" · "You stuck it, friend!" · "Steep cleared! Excitement maximum!" | "Tail scrape! Rider down!" · "Commitment at zero percent, friend!" |
@@ -162,7 +165,9 @@ friend), `steepClear` when a face is ridden out, `steepFall` at a tail fall (fal
 | Pixie | "Eek! Your tail is scraping!" · "Lean forward, speedy!" · "Nose down! Commit!" | "Wheee! Nose down!" · "Sparkle and I are committing!" · "Here we go! Send it!" | "Yay! You stuck it!" · "So clean! Sparkle is impressed!" · "You rode it all the way!" | "Oh no! You sat back!" · "The tail got you, speedy!" |
 | Mannequin | "Dude! You're scraping! Lean forward!" · "Commit, bro! Nose down!" · "Bro, don't sit back!" | "Nose down, dude! Sending it!" · "Committing, bro! Let's go!" · "Full send, dude!" | "Dude! You stuck it!" · "So clean, bro!" · "Sick line, dude! Rode it out!" | "Dude, you sat back on it." · "Tail caught you, bro. Commit!" |
 
-To record them: move them into `SCRIPTS` and follow the `voices` skill (the sprites are appended to).
+Gent has fewer (2 / 2 / 2 / 1): his sprite had 148,530 B left under the 2 MB limit. Rootbeer's third
+scrape line is "Hearing that scrape? Lean into it!" (what the take said). Solo, only the player's own `steepCommit`
+speaks (the others are a friend's). New lines go at the END of a list, as a new take.
 
 ## Open questions
 

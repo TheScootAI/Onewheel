@@ -672,8 +672,9 @@ export const TAUNT_EVENTS = ['tauntOn', 'tauntOff', 'tauntOnReply', 'tauntOffRep
 // friend calls it, steepScrape), 'commit' (they leaned on and cleared it, or dropped in committed: the player's own rider,
 // steepCommit, else a friend), 'clear' (rode a face out to the bottom without a fall: a friend cheers, steepClear); and a
 // fall with cause 'tail' is a friend's steepFall instead of the ordinary otherFall (which it falls back to). Not in EVENTS:
-// each is said only by a character whose bank has the line. The text is PENDING_STEEP in tools/voices.mjs, NOT RECORDED
-// YET: until it is, nothing is queued (no subtitle, no conversation cut off) and a 'tail' fall gets the ordinary line.
+// each is said only by a character whose bank has the line. The text is STEEP_LINES in tools/voices.mjs, recorded 2026-12-03
+// for all nine (Gent fewer); a bank without them queues nothing (no subtitle, no conversation cut off) and a 'tail' fall gets
+// the ordinary line.
 export const STEEP_EVENTS = ['steepScrape', 'steepCommit', 'steepClear', 'steepFall'];
 const STEEP = { scrape: [0.3, 2.5], commit: [0.1, 1.5], clear: [0.5, 3] }; // s after the event that the line may start, and until
 Object.assign(COOLDOWN, { steepScrape: 20, steepCommit: 20, steepClear: 25, steepFall: 0 });
