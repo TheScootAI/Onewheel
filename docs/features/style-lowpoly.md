@@ -165,7 +165,11 @@ Not measured: a real GPU, any preset but High, pop-in (`tools/popmeter.cjs`), CP
   equal between `?style=default` and `?style=lowpoly`.
 - **Menus**: the branch's class `style-lowpoly` became `<style id="style-lowpoly">` keyed on
   `html[data-style='lowpoly']`: colours, cut corners (`clip-path`) and shadows.
-LOOKED_AT
+- **Looked at** (headless, software GL): day and sunset on High, Low, every `?start=<kind>:1`
+  (berm, bridge, lake, mountain, boulders, burn, long view, ruts, skills, split, grand hill,
+  ...; `ford:1` opens before the water in every style, so the ford itself was not seen), look behind, a ragdoll, Ride over, Times, the Workshop, the title steps at 844 x
+  390, 390 x 664 and 874 x 292, and the launch tile (tap, Let's Float!, `__tf.style` 'lowpoly').
+  Original's shader text hashes are unchanged, and its forest and cover colliders are the same.
 
 ## Layout lines for CLAUDE.md (not added by this branch: it was told not to edit CLAUDE.md)
 
