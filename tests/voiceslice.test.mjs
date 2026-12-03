@@ -288,4 +288,30 @@ test('the duck: back to the siren level (not full) under the siren; a cut song b
   const n = s.duckBus.log.length;
   s.stopSong();
   assert.equal(s.duckBus.log.length, n, 'the ouch keeps its duck');
+  // a line started under the siren, and the siren gone before it ends: the bed comes back to full, not stuck at the siren's duck
+  s.duckBus = duckRecorder();
+  s.ctx.currentTime = 20;
+  s.sir = { g: { gain: { setTargetAtTime() {} } }, osc: [] };
+  s.say(ouch);
+  s.ctx.currentTime = 20.1;
+  s.siren(0);
+  assert.equal(settled(s.duckBus.log), 1, 'full once the line is over');
+  // and the siren coming in under a line: the bed stays down for the line, then settles at the siren's duck
+  s.duckBus = duckRecorder();
+  s.ctx.currentTime = 30;
+  s.say(ouch);
+  s.sir = { g: { gain: { setTargetAtTime() {} } }, osc: [] }; // (siren() builds its oscillators first; the duck is what is pinned here)
+  s.ctx.currentTime = 30.1;
+  s._duckBack(30.1, 0.3);
+  assert.equal(settled(s.duckBus.log), 0.6);
+  s.sir = null;
 });
+/** Where a recorded duck ends up: cancelScheduledValues(t) drops what was scheduled from t on; the latest target wins. */
+function settled(log) {
+  let ev = [];
+  for (const [w, v, t] of log) {
+    if (w === 'cancel') ev = ev.filter((e) => e.t < t);
+    else ev.push({ v, t });
+  }
+  return ev.reduce((a, e) => (e.t >= a.t ? e : a), { v: null, t: -Infinity }).v;
+}

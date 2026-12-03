@@ -11,8 +11,8 @@
 // forest.js, structures.js, which build from trees.js or need a renderer.
 //
 // A change to Original's look on purpose: run `node tests/original-shader.test.mjs --dump` and record the new ORIGINAL
-// hash below, in the same change. A style change that moved this hash leaked into Original: fix it instead. The failure
-// lists which pieces moved (each piece's own hash is printed with --dump).
+// hash below, in the same change. A style change that moved this hash leaked into Original: fix it instead. To see which
+// pieces moved, compare --dump (each piece's own hash) here and on the commit before. A three.js upgrade moves it too.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';

@@ -1259,6 +1259,8 @@ export class Chatter {
     const at = Math.max(this.now, q.at);
     const cool = (e) => at - (this.said.get(e) ?? -Infinity) < COOLDOWN[e];
     if (!q.first && !q.always && cool(q.event)) return false;
+    // the quiet it needs (QUIET) before its window closes: a cut mid-line makes that room (_convoEnd), a gap between turns does not
+    if ((!NONVERBAL.has(q.event) || q.quiet) && !q.first && !q.always && this.now >= this.convoUntil && q.until - this.quietFrom < QUIET[q.prio]) return false;
     const can = (e) =>
       q.speaker === 'stranger' ? strangerNear(q) : q.speaker === 'passer' ? strangerNear(q) && !!this._greetLine(q.g) : q.speaker === 'friend' ? this._friendCan(q, e) : this._can(q.speaker, e);
     return can(q.event) || (!!q.alt && !cool(q.alt) && can(q.alt));

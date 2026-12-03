@@ -1143,6 +1143,21 @@ test('a line that will not be said never cuts a conversation: one on its cooldow
   assert.equal(ch.songCut, true);
   const after = run(ch, 10, trio());
   assert.equal(after[0].event, 'steepScrape');
+  // between two turns (CONVO.gap) nothing is being said, so there is no line to cut short to make room, and the quiet a
+  // friend dropping in needs (QUIET) is not there in the gap: it is not cut there for nothing. (Once the next turn starts,
+  // cutting that turn does make the room: then it cuts, and is said.)
+  const g = new Chatter(steepBank(), 4);
+  const heard = [];
+  while (!heard.length) run(g, DT, trio(), heard);
+  while (g.now < g.convoUntil) run(g, DT, trio(), heard);
+  assert.ok(g.convo && g.speaking, 'in the gap after the first turn');
+  g.event({ type: 'dropGo', who: 1 });
+  assert.ok(g.convo, 'not cut in the gap');
+  assert.equal(g.songCut, false);
+  run(g, WHOLE, trio(), heard);
+  const gc = convosOf(heard);
+  const go = heard.findIndex((l) => l.event === 'dropGo');
+  assert.ok(gc[0].turns.length === CONVOS[gc[0].id].length || (go > 0 && heard[go - 1].event === 'convo'), 'all of it, or cut by the line that is then said');
 });
 
 test('anything else above the chat cuts it off too: a stranger, steep-drop talk; a near miss does not', () => {
