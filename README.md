@@ -97,7 +97,7 @@ them; a returning player opens on the last one, so riding is one tap; `?step=1..
      trail split, a brush run, a burnt forest, skills, a mountain, a vista, a long view, the Sidewinder, a great lake, a long bridge or a landmark (arrows pick
      the kind, **Next** the next one along the trail; `?start=ruts` or `?start=ruts:2`, `?z=` metres). Not
      remembered next visit: a new visit starts at the trailhead.
-   - **Time**: **Day** or **Sunset** (golden hour through the trees: a low orange sun ahead and a
+   - **Time**: **Day** (tagged Easy) or **Sunset** (tagged Harder: tougher visibility; golden hour through the trees: a low orange sun ahead and a
      little to the left, shafts of lit haze between the trunks, long shadow stripes with warm light
      between them across the trail, leaves glowing gold against the light, a rim of light on
      riders and trunks, dust motes, a pink and violet sky; `?time=sunset`), with FPS and Full screen. A change of preset, time or ride reloads

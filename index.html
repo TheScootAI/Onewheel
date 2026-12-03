@@ -165,6 +165,7 @@
       .seg { display: flex; gap: 6px; }
       .seg .pick { display: contents; }
       .seg button { flex: 1 1 auto; padding: 10px 14px; font-size: 14px; white-space: nowrap; }
+      .seg button[data-tag]::after { content: attr(data-tag); display: block; font-size: 10px; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; opacity: 0.7; line-height: 1.1; }
       .seg button.aux { flex: 0 0 auto; font-size: 12px; letter-spacing: 0.06em; color: var(--dim); }
       .seg button.aux.sel { color: #1a1408; }
       #startPick .arr { min-width: 44px; padding: 10px 0; font-size: 20px; line-height: 1; color: var(--ink); }
@@ -403,7 +404,7 @@
             <!-- start at a checkpoint (checkpoints.js): the kind with arrows, Next for the next one along the trail -->
             <div class="grp"><span class="lbl">Start at</span><div class="seg" id="startPick"><button id="startPrev" class="aux arr" aria-label="Previous checkpoint kind">&lsaquo;</button><button id="startKind" title="Start a little before a trail feature, to try that part of the trail">Start</button><button id="startNext" class="aux arr" aria-label="Next checkpoint kind">&rsaquo;</button><button id="startMore" class="aux" title="The next one of these along the trail" hidden>Next</button></div></div>
             <!-- time of day (timeofday.js); FPS and Full screen share its line -->
-            <div class="grp"><span class="lbl">Time</span><div class="seg"><span class="pick" id="timePick"><button data-time="day" title="The forest by day.">Day</button><button data-time="sunset" title="Golden hour: a low sun, long shadows, a glowing sky.">Sunset</button></span><button id="fpsBtn" class="aux" title="Show the frame rate while riding">FPS</button><button id="fsBtn" class="aux" hidden>Full screen</button></div></div>
+            <div class="grp"><span class="lbl">Time</span><div class="seg"><span class="pick" id="timePick"><button data-time="day" data-tag="Easy" title="The forest by day. The easy ride.">Day</button><button data-time="sunset" data-tag="Harder" title="Golden hour: a low sun, long shadows, tougher visibility. The harder ride.">Sunset</button></span><button id="fpsBtn" class="aux" title="Show the frame rate while riding">FPS</button><button id="fsBtn" class="aux" hidden>Full screen</button></div></div>
           </div>
           <!-- the help: Redwood and Skyline ride on the same keys and sticks -->
           <div class="keys desk">
