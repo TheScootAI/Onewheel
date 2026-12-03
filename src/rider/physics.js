@@ -441,8 +441,10 @@ const RUT_HOLD = Math.sin(Math.atan(0.22));
 //   * Commit (lean toward the way of travel) and the trailing end lifts: the scrape stops and the face pulls the board
 //     on (the pushback and the nosedive at 32 mph downhill are the danger on the far side).
 //   * A face (TAIL_FACE descent or steeper) ridden out to where it eases (under TAIL_FACE_END) after falling
-//     TAIL_FACE_FALL m and more, without a fall, is onTail('clear'); clearing a scrape by leaning on, or dropping in
-//     committed, onTail('commit') (once a face each). The voices (chatter.js steepScrape / steepCommit / steepClear).
+//     TAIL_FACE_FALL m and more, without a fall, is onTail('clear'); the face first counted (TAIL_FACE_LEN in) with the
+//     tail not dragging yet is onTail('dropin'): the moment for a shout before it drags (the owner: "the commit line is
+//     someone yelling it as you start the downhill or commenting after your fall that you didn't commit"). Once a face
+//     each. The voices (chatter.js steepScrape / steepCommit / steepClear / steepFall).
 export const TAIL_TOUCH = 0.357; // rad: the deck tipped this far toward the trailing end puts the bumper on flat ground (measured from board.js's model)
 export const TAIL_SPAN = 1.0; // m either side of the wheel the face is measured over (a rock or a roller is not a face)
 export const TAIL_TRIM_FWD = 0.38; // rad the front end goes down at full lean toward the way of travel
@@ -730,7 +732,7 @@ export class BoardSim {
     this.bodyHits = 0; // falls the rider's body caused (see "Body") ...
     this.bodyBumps = 0; // ... and bumps (the body touched a solid slower than BODY_CRASH)
     this.tailDrag = false; // true: the trailing end drags on a steep descent (see "Tail drag"; main.js: the player's, while riding)
-    this.onTail = null; // ('scrape' | 'commit' | 'clear'): see "Tail drag"
+    this.onTail = null; // ('dropin' | 'scrape' | 'clear'): see "Tail drag"
     this.reset(s);
   }
 
@@ -832,7 +834,7 @@ export class BoardSim {
     this.tailSteep = 0; // m ridden on TAIL_FACE or steeper, without a break
     this.tailFace = false; // on a face (TAIL_FACE for TAIL_FACE_LEN) ...
     this.tailFaceTop = 0; // ... which began at this height ...
-    this.tailFaceSaid = 0; // ... bits: 1 scrape said, 2 commit said
+    this.tailFaceSaid = 0; // ... bits: 1 scrape said
     this.measureGrade();
   }
 
@@ -1687,17 +1689,13 @@ export class BoardSim {
       this.tailFace = true;
       this.tailFaceTop = this.y + TAIL_FACE * TAIL_FACE_LEN;
       this.tailFaceSaid = 0;
+      // dropping in: the moment for a shout before the tail drags (not when it already is)
+      if (this.faceScrape < 0.15 && this.onTail) this.onTail('dropin');
     }
     if (this.tailFace) {
       if (was < 0.15 && this.faceScrape >= 0.15 && !(this.tailFaceSaid & 1)) {
         this.tailFaceSaid |= 1;
         if (this.onTail) this.onTail('scrape');
-      }
-      // committed: a scrape cleared by leaning on, or the first metres of the face ridden clean and leaning on
-      const clean = this.faceScrape < 0.05 && this.tailLoad === 0 && lean > 0.15;
-      if (clean && !(this.tailFaceSaid & 2) && ((this.tailFaceSaid & 1) || this.tailFaceTop - this.y > 0.6)) {
-        this.tailFaceSaid |= 2;
-        if (this.onTail) this.onTail('commit');
       }
       if (fall < TAIL_FACE_END) {
         this.tailFace = false;

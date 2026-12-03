@@ -52,7 +52,7 @@ The rest of the game:
 | `rumble.js` | channel `scrape`: a grinding buzz with the scrape, pulsed at the sway; mixed like the others, stopped by `stop()` |
 | `rider/dust.js` | a spray behind the trailing end (`TAIL_PUFFS` 26, `TAIL_PER_MS`, `TAIL_FLECK` light flecks, `TAIL_AT` 0.41 m) |
 | `main.js` | `TAIL_SHAKE` 0.012: a tiny judder of the chase camera (`chase.shake`) times the scrape; `sim.onTail` to chatter; the rumble in `feel()` |
-| `chatter.js` | `steepScrape` / `steepCommit` / `steepClear` / `steepFall` (cooldowns 20 / 20 / 25 / 0 s, priority as a steep drop's): only a speaker who has a recorded line for it speaks. Recorded 2026-12-03 for all nine (below) |
+| `chatter.js` | `steepScrape` / `steepCommit` / `steepClear` / `steepFall` (cooldowns 20 / 20 / 25 / 0 s, priority as a steep drop's): only a speaker who has a recorded line for it speaks. The commit line only at the drop-in or after a tail fall is over (below, "The commit line"). Recorded 2026-12-03 for all nine (below) |
 
 ## Measurements
 
@@ -128,7 +128,10 @@ or the plunge falls 'tail' in time; committing recovers; committed descents are 
 switch mirror; the drawn pitch; Redwood; the restart above the face; health; friends bit for bit without the flag; the
 voices silent until recorded (a bank without them); an editor 18 m hill. `tests/chatter.test.mjs`: the recorded lines in
 voices.json word for word, the sprites under 2,000,000 B, and the real bank: a friend calls the scrape and cheers the
-clear, the player's rider commits, a tail fall is `steepFall`, the cooldown, solo, a friend without the line never picked.
+clear, the player's rider shouts the drop-in, a tail fall is `steepFall`, the cooldown, solo, a friend without the line never
+picked; the commit line (below): said at the drop-in, never during a scrape or a fall, a friend's `steepFall` 1.5 to 4 s
+after the player is up, never the player's, never after another cause. `tests/tailscrape.test.mjs` also checks that a
+committed descent raises `dropin` first and a stopped one never does.
 
 ## Rules that must not break
 
@@ -150,8 +153,27 @@ louder of the two, so the sound, the dust, the rumble and the camera judder come
 
 `STEEP_LINES` in `tools/voices.mjs`, appended to every rider's script and sprite (`docs/voices.md`, "The steep-face
 lines"). The owner: "The riders should be saying something about that as well on these steeps." `steepScrape` is said to
-the player while their tail drags, `steepCommit` when they lean on (the player's own rider when it has the line, else a
-friend), `steepClear` when a face is ridden out, `steepFall` at a tail fall (falls back to the ordinary fall lines).
+the player while their tail drags, `steepCommit` at the drop-in (the player's own rider when it has the line, else a
+friend), `steepClear` when a face is ridden out, `steepFall` after a tail fall (falls back to the ordinary fall lines).
+
+### The commit line: at the drop-in, or after the fall
+
+The owner (2026-12-03): "ANd the commit line is someone yelling it as you start the downhill or commenting after your fall
+that you didn't commit, so before is ok and after a fall is over and a bit of a delay is ok as well".
+
+- **Before**: `physics.js` raises `onTail('dropin')` once a face, where it is first counted (`TAIL_FACE_LEN` 2.5 m at
+  `TAIL_FACE` 0.33 or steeper) and only if the tail is not dragging yet (`faceScrape` < 0.15). Chatter queues
+  `steepCommit` 0.1 to 1.5 s on, said by the player's own rider (the recorded lines are first person: "Here we go,
+  buddy! Committing!"). Never while the tail drags: main.js passes `chatState.scraping` (`faceScrape` >= 0.15) and a
+  `scrape` event drops a shout still waiting; never while down (`!crashed`). The old phase `'commit'` (a scrape cleared
+  mid-face) is gone from physics and says nothing in chatter. A rider who is already dragging when the face is counted
+  (not leaning, on the steepest faces the scrape's 1.2 m onset comes first) gets the friend's scrape call instead.
+- **After**: a tail fall (`cause 'tail'`, the player's) holds a friend's `steepFall` ("Tail caught it, buddy. Gotta
+  commit!") in `Chatter.steepAfter` until the player is up again (`chatState.crashed` false: the ragdoll, the fade and
+  the respawn over), then queues it `STEEP_AFTER` 2 s later (it may wait `STEEP_AFTER_WAIT` 2.5 s for its turn), by a
+  friend within `HEAR_DIST` (friends ride back to a fallen player, `buddy.js` 'return'), never the player. Nothing from
+  a friend during the fall (the ordinary `otherFall` is skipped when a friend has `steepFall`: one remark a fall). A
+  new fall, a new ride or leaving the ride drops it; another cause never says it. Solo: nothing.
 
 | Who | Scrape | Commit | Clear | Fall |
 | --- | --- | --- | --- | --- |
@@ -167,7 +189,8 @@ friend), `steepClear` when a face is ridden out, `steepFall` at a tail fall (fal
 
 Gent has fewer (2 / 2 / 2 / 1): his sprite had 148,530 B left under the 2 MB limit. Rootbeer's third
 scrape line is "Hearing that scrape? Lean into it!" (what the take said). Solo, only the player's own `steepCommit`
-speaks (the others are a friend's). New lines go at the END of a list, as a new take.
+speaks (the others are a friend's). One scrape line of each rider but Gent says "Commit" (the second, HowLau's, Trooper's and
+Pixie's the third) and is still said during the scrape, as a warning. New lines go at the END of a list, as a new take.
 
 ## Open questions
 
