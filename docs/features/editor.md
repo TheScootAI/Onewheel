@@ -27,7 +27,7 @@ Nothing under `src/`, `public/`, `index.html`, `vite.config.js`, `package.json`,
 
 ### Tests
 
-Run with `node tools/testsum.mjs editor` (all pure headless Node tests using `node:test` + `node:assert/strict`, 24 tests across 5 files):
+Run with `node tools/testsum.mjs editor` (all pure headless Node tests using `node:test` + `node:assert/strict`, 31 tests across 6 files):
 
 - `tests/editor-world.test.mjs` — pins `leftSign() === +1` against `src/rider/physics.js`, `nearestTrail`, and real left/right `trailBerms` (`trailDX` slope and `outside` sign); verifies `centreLine` monotonicity and `trailX`/`trailHeight` agreement; verifies `realFeatures` returns sorted records with finite ordered footprints `[s0, s1]`.
 - `tests/editor-schema.test.mjs` — pins format constants, `parse(serialize(doc))` deep-equal round-trip (including `sample-section.json`), multi-error reporting from `parse()`, and `defaults()`.
@@ -231,6 +231,7 @@ crowding and thinning, so they go through the same instancing, LODs and impostor
 - **Outside the zone nothing changes**: the forest cells outside hash identically with and without (checked in
   headless Chromium: 3258 trees either way; 8 placed trees added in the zone, 1 forest bush removed under a trunk).
   `tests/sections.test.mjs` (with and without, and the trees test), fixture `tests/fixtures/section-trees.json`.
+- A placed tree inside a burnt forest stays green (it has no `burnt` flag; charred order is set at buffer build).
 - Not done: groundcover props can sit at a placed trunk; a crown can overhang the trail (only the trunk is kept off);
   no clearing kind and no row / cluster helper (next steps).
 
