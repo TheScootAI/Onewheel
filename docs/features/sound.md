@@ -84,7 +84,7 @@ The full text, moved verbatim from CLAUDE.md ("How the owner works"). The owner'
 
 ## The 22 mph beep is gone (2026-12-01)
 
-The owner: "remove the first pushback beep". `Sound._warn` no longer plays `beep()` on `sim.beep`'s rising edge (the function stays). `sim.beep` still drives the controller's 150 ms rumble pulse (`rumble.js` 'beep') and the HUD; the pulsing buzz from 25 mph is unchanged. I read "first beep" as the audible one at 22 mph; if the pulse is meant too, drop the `rumble.play('beep')` line in `main.js feel()`.
+The owner: "remove the first pushback beep". `Sound._warn` no longer plays a beep on `sim.beep`'s rising edge (the unused `beep()` was later removed). `sim.beep` still drives the controller's 150 ms rumble pulse (`rumble.js` 'beep') and the HUD; the pulsing buzz from 25 mph is unchanged. I read "first beep" as the audible one at 22 mph; if the pulse is meant too, drop the `rumble.play('beep')` line in `main.js feel()`.
 
 
 ## The audible buzz is half as loud (2026-12-01)

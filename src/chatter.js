@@ -1044,9 +1044,11 @@ export class Chatter {
     const now = this.now;
     const high = this.queue.some((q) => q.prio > P_CHAT && !q.quiet);
     if (this.convo) {
-      // somebody in it is down or stands at a drop, or it was switched off: the turn being said is the last
-      if (high || !this.convoOn || !this._convoOk(s, this.convo.id)) {
-        this._convoEnd(high);
+      // a line above the chat that will really be said cuts it off; somebody in it is down or stands at a drop, or it
+      // was switched off: the turn being said is the last
+      const cut = high && this.queue.some((q) => q.prio > P_CHAT && !q.quiet && this._willSay(q));
+      if (cut || !this.convoOn || !this._convoOk(s, this.convo.id)) {
+        this._convoEnd(cut);
         return null;
       }
       return now < this.busyUntil ? null : this._turn(s);
@@ -1235,11 +1237,9 @@ export class Chatter {
 
   _add(item) {
     // something above the chat (a near miss's whoop, which waits for quiet, does not count): no conversation
-    // starts on top of it, and one that is running is cut off
-    if (item.prio > P_CHAT && !item.quiet) {
-      this.hotUntil = Math.max(this.hotUntil, item.until + CONVO.calm);
-      if (this.convo || this.now < this.convoUntil) this._convoEnd(true);
-    }
+    // starts on top of it, and one that is running is cut off (below: only by a line that will really be said)
+    const hot = item.prio > P_CHAT && !item.quiet;
+    if (hot) this.hotUntil = Math.max(this.hotUntil, item.until + CONVO.calm);
     // a higher priority waiting: this one would never get its turn
     if (this.queue.some((q) => q.prio > item.prio)) return;
     this._drop(item.prio);
@@ -1247,6 +1247,27 @@ export class Chatter {
     if (this.queue.some((q) => q.event === item.event && q.speaker === item.speaker)) return;
     this.queue.push(item);
     this.queue.sort((a, b) => b.prio - a.prio || a.at - b.at);
+    // (a line on its cooldown, or one nobody near can say, would cut the talk and then say nothing: _convo cuts for it if that changes)
+    if (hot && (this.convo || this.now < this.convoUntil) && this._willSay(item)) this._convoEnd(true);
+  }
+  /**
+   * Will queued line q really be said when its turn comes, as update() decides it: off its cooldown when due, and
+   * somebody can say it (or its `alt`). Read only: draws nothing, so asking changes no decision. No ride yet: yes.
+   */
+  _willSay(q) {
+    if (!this.ctx) return true;
+    const at = Math.max(this.now, q.at);
+    const cool = (e) => at - (this.said.get(e) ?? -Infinity) < COOLDOWN[e];
+    if (!q.first && !q.always && cool(q.event)) return false;
+    const can = (e) =>
+      q.speaker === 'stranger' ? strangerNear(q) : q.speaker === 'passer' ? strangerNear(q) && !!this._greetLine(q.g) : q.speaker === 'friend' ? this._friendCan(q, e) : this._can(q.speaker, e);
+    return can(q.event) || (!!q.alt && !cool(q.alt) && can(q.alt));
+  }
+  /** Some friend could comment on `q.about` (as _pickFriend, without drawing). */
+  _friendCan(q, event) {
+    const n = (this.ctx.friends || []).length;
+    for (let i = 0; i < n; i++) if (i !== q.about && !(q.not && q.not.includes(i)) && this._can(i, event)) return true;
+    return false;
   }
   _drop(below) {
     this.queue = this.queue.filter((q) => q.prio >= below);
