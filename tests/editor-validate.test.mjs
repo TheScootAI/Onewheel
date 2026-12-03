@@ -52,7 +52,8 @@ test('exported thresholds match game constants', () => {
   assert.equal(STEP_MAX, 0.3);
   assert.equal(SECTION_GRADE_MAX, 0.3);
   assert.ok(SECTION_RADIUS_MIN > 6.5 && SECTION_RADIUS_MIN < 7.5);
-  assert.ok(SECTION_UNBUILT.includes('seesaw'));
+  assert.ok(SECTION_UNBUILT.includes('sign') && !SECTION_UNBUILT.includes('seesaw'));
+  assert.equal(SECTION_BUILDS.seesaw.as, 'seesaw');
   assert.ok(Math.abs(JUMP_IN - 0.9) < 1e-9);
   assert.equal(MTN_GRADE_MAX, 0.143);
   assert.ok(RULES.length >= 6);
@@ -146,9 +147,9 @@ test('berm height and BERM_RATE / 9 m ramp length limits', () => {
   assert.equal(validate(passing).filter((i) => i.rule === 'berm-limits').length, 0);
 });
 
-test('solid clearance checks LANDMARK_CLEAR (3 m) and JUMP_IN (0.9 m)', () => {
+test('solid clearance: a boulder may stand in the tread if it leaves a line (the game\'s rule), and says it is solid within LANDMARK_CLEAR (3 m)', () => {
   const onTread = makeDoc({ a: 5200, b: 5360 }, [
-    { id: 'f1', kind: 'boulder', s: 5280, side: 'left', offset: 0.4, size: 0.6 },
+    { id: 'f1', kind: 'boulder', s: 5280, side: 'left', offset: 0.5, size: 1.2 },
   ]);
   const err = validate(onTread).filter((i) => i.rule === 'solid-clearance');
   assert.equal(err.length, 1);
@@ -198,9 +199,9 @@ test('game verdict surfaces invalid zone, dropped unbuilt kinds, and drop clampi
   assert.equal(early.verdict.ok, false);
   assert.ok(early.issues.some((i) => i.source === 'game' && i.rule === 'invalid' && i.severity === 'error'));
 
-  // Unbuilt kind (seesaw) is dropped by the game with a reason carrying id and s.
+  // Unbuilt kind (sign) is dropped by the game with a reason carrying id and s.
   const unbuiltDoc = makeDoc({ a: 3790, b: 3960 }, [
-    { id: 's1', kind: 'seesaw', s: 3860, length: 6 },
+    { id: 's1', kind: 'sign', s: 3860, side: 'left', text: 'SLOW', offset: 1.8 },
   ]);
   const unbuilt = validateWithVerdict(unbuiltDoc);
   assert.equal(unbuilt.verdict.report.dropped.length, 1);

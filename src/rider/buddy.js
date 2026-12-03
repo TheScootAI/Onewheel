@@ -25,7 +25,7 @@
 //            the lip, to one side of the tread, and stand there thinking about it (see _ponder)
 
 import { aimOffset, BoardSim, bendSpeed, laneOffset, noseSpeed, rutSpeed, slowSpeed, steepSpeed, steerToward, trailAim, trailSpeed, V_HILL, V_ROLL } from './physics.js';
-import { bermStrength, groundHeight, longDeckNear, nearestTrail, signLane, pumpCircuitAt, steepAhead, trailAhead, trailBridges, trailCurvature, trailDX, trailLength, trailX, waterAt } from '../world/land.js';
+import { sectionRockNear, bermStrength, groundHeight, longDeckNear, nearestTrail, signLane, pumpCircuitAt, steepAhead, trailAhead, trailBridges, trailCurvature, trailDX, trailLength, trailX, waterAt } from '../world/land.js';
 import { skillNear } from '../world/skillplan.js';
 import { brushZone, brushStrength } from '../world/brushplan.js';
 import { slowZone, fordNear, SKILLS_PICK } from '../world/slowplan.js';
@@ -520,6 +520,13 @@ export class Buddy {
       const k = 1 - smoothstep(sk.L / 2 + SKIRT_FROM[0], sk.L / 2 + SKIRT_FROM[1], along);
       const sg = Math.sign(this.side);
       if (k > 0) side += (sg * Math.max(sg * side, sk.hw + sk.dev + SKIRT) - side) * k;
+    }
+    // a boulder an editor section stands in the tread (land.js "Sections"): round it, on whichever side is nearer and has the room
+    const rk = this.state !== 'wait' && (sectionRockNear(_b.s) || sectionRockNear(aimS));
+    if (rk && side > rk.lo && side < rk.hi) {
+      const k = 1 - smoothstep(5, 12, Math.min(Math.abs(trailLength(rk.s, _b.s)), Math.abs(trailLength(rk.s, aimS))));
+      const left = rk.lo < -1.3 || (rk.hi <= 1.3 && rk.hi - side < side - rk.lo); // (+x is the rider's left: over the top side unless that is off the tread's shoulder)
+      if (k > 0) side += ((left ? rk.hi : rk.lo) - side) * k;
     }
     // a brush run (world/brushplan.js): single file down the middle of the tread, never out into the bushes
     // (the side only: `cut` is what keeps the board from cutting the inside of a bend, so it stays)

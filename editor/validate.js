@@ -111,7 +111,7 @@ function featureFootprint(f) {
     return [f.s - half, f.s + half];
   }
   if (SKILL_KINDS.has(f.kind)) {
-    const half = (typeof f.length === 'number' ? f.length : 6) * 0.5;
+    const half = SECTION_BUILDS[f.kind].L * 0.5; // (the game's own length: land.js SECTION_BUILDS)
     return [f.s - half, f.s + half];
   }
   return [f.s - 1, f.s + 1];
@@ -291,22 +291,26 @@ export const RULES = [
       const issues = [];
       for (const f of doc.features) {
         if (f.kind === 'boulder') {
-          const off = Math.abs(typeof f.offset === 'number' ? f.offset : 3.2);
-          if (off < JUMP_IN) {
+          // (the game's own rule, land.js setSection: a boulder may stand in the tread if it leaves a line past it)
+          const B = SECTION_BUILDS.boulder;
+          const off = Math.max(B.offset[0], Math.min(B.offset[1], Math.abs(typeof f.offset === 'number' ? f.offset : 3.2)));
+          const r = Math.max(B.size[0], Math.min(B.size[1], typeof f.size === 'number' ? f.size : 0.7));
+          const free = Math.max(B.reach - (off + r), off - r + B.reach);
+          if (off - r < B.reach && free < B.line) {
             issues.push({
               severity: 'error',
               featureId: f.id,
               s: f.s,
               rule: 'solid-clearance',
-              message: `${f.id} boulder offset ${off.toFixed(2)} m is inside JUMP_IN (${JUMP_IN} m) — blocks the tread`,
+              message: `${f.id} boulder blocks the tread: it leaves a line ${Math.max(0, free).toFixed(1)} m wide (a board needs ${B.line} m) — make it smaller or move it out`,
             });
-          } else if (off < LANDMARK_CLEAR) {
+          } else if (off - r < B.reach) {
             issues.push({
               severity: 'warn',
               featureId: f.id,
               s: f.s,
               rule: 'solid-clearance',
-              message: `${f.id} boulder offset ${off.toFixed(2)} m is inside LANDMARK_CLEAR (${LANDMARK_CLEAR} m); only safe as a berm jump`,
+              message: `${f.id} boulder stands ${off - r < 0.8 ? 'in the tread' : 'at the edge of the tread'}: it is solid, and hitting it over about 5 mph is a fall (friends ride round)`,
             });
           }
         } else if (f.kind === 'sign') {

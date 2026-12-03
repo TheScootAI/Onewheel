@@ -33,7 +33,7 @@
 //
 // Conventions as in physics.js: heading = (sin yaw, 0, cos yaw). Heading +z, +x is on the LEFT.
 
-import { trailGrandHills, cabinDistance, groundHeight, landmarkDistance, landmarkOpen, nearestTrail, pumpCircuitAt, steepAhead, trailLongSteeps, trailPumps, trailSteepDrops, placeAt, PLACE_PERIOD, signDistance, signPanelCollide, signsAbout, surfaceHeight, trailAhead, trailBridges, trailCurvature, trailDX, trailHeight, trailLength, trailX, waterAt, inFlow, baseWorld, sectionCurved } from './land.js';
+import { sectionSolid, trailGrandHills, cabinDistance, groundHeight, landmarkDistance, landmarkOpen, nearestTrail, pumpCircuitAt, steepAhead, trailLongSteeps, trailPumps, trailSteepDrops, placeAt, PLACE_PERIOD, signDistance, signPanelCollide, signsAbout, surfaceHeight, trailAhead, trailBridges, trailCurvature, trailDX, trailHeight, trailLength, trailX, waterAt, inFlow, baseWorld, sectionCurved } from './land.js';
 import { RIDER_SPACE } from '../rider/buddy.js';
 import { skillDistance, skillPanelCollide, skillTimber } from './skillplan.js';
 import { brushZone, brushStrength } from './brushplan.js';
@@ -465,7 +465,7 @@ export class Passersby {
     const z0 = pdir > 0 ? p.s - 10 : p.s - 260;
     for (const post of postsBetween(z0, z0 + 270)) {
       if (this.postAlive.has(post.k)) continue;
-      if (sectionCurved(post.s, 30)) continue; // (an editor section's curve moves the trail there: a post's place is the base world's)
+      if (sectionCurved(post.s, 30) || sectionSolid(post.x, post.z, 4)) continue; // (an editor section's curve moves the trail there: a post's place is the base world's)
       const ahead = trailLength(p.s, post.s) * pdir;
       if (ahead < POST_SPAWN[0] || ahead > POST_SPAWN[1]) continue;
       if (!R.every((r) => Math.hypot(post.x - r.x, post.z - r.z) > 35)) continue; // (out of sight, a switchback's other leg included)

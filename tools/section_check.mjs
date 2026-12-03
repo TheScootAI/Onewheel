@@ -1,5 +1,5 @@
 // Check a trail editor section the way the game would lay it (src/world/sections.js, land.js "Sections"):
-//   node tools/section_check.mjs <section.json> [--ride] [--json]
+//   node tools/section_check.mjs <section.json> [--ride] [--mph=N] [--json]
 // Prints what was built, what was dropped and why, and sectionRidable's verdict (src/world/sectioncheck.js).
 // --ride also rides it headless: the tests' autopilot holding a steady 13 mph, from LEAD m of trail
 // before the zone to 30 m past it. One document per process (physics.js keeps what it sampled), which is
@@ -14,6 +14,7 @@ import { autopilotSteer, DT } from '../tests/helpers.mjs';
 
 const args = process.argv.slice(2);
 const file = args.find((a) => !a.startsWith('--'));
+const mph = Number((args.find((a) => a.startsWith('--mph=')) || '').slice(6)) || 0; // (--mph=8: the ride's speed, for ruts; 13 mph without it)
 if (!file) {
   console.error('usage: node tools/section_check.mjs <section.json> [--ride] [--json]');
   process.exit(2);
@@ -27,11 +28,12 @@ if (args.includes('--ride') && check.report) {
   const start = trailAhead(a, -LEAD);
   const sim = new BoardSim([], start);
   const nt = {};
-  const r = { start, seconds: 0, crashed: false, cause: null, at: null, maxOff: 0, maxStep: 0, end: null, trace: 0 };
+  const r = { start, seconds: 0, crashed: false, cause: null, at: null, maxOff: 0, maxStep: 0, end: null, trace: 0, decks: [], ruts: 0 };
+  const sf = {};
   let prevY = null;
   let n = 0;
   for (let t = 0; t < 600 && sim.z < b + 30; t += DT) {
-    sim.step(DT, { thr: holdThrottle(sim.v), steer: autopilotSteer(sim), jump: false });
+    sim.step(DT, { thr: mph ? holdThrottle(sim.v, mph / 2.23694) : holdThrottle(sim.v), steer: autopilotSteer(sim), jump: false });
     nearestTrail(sim.x, sim.z, nt);
     if (sim.z > a && sim.z < b) r.maxOff = Math.max(r.maxOff, Math.abs(nt.d));
     if (sim.grounded && sim.z > a && sim.z < b) {
@@ -41,6 +43,11 @@ if (args.includes('--ride') && check.report) {
     } else prevY = null;
     // (a fingerprint of the whole ride: the same document rides the same, bit for bit)
     if (n++ % 12 === 0) r.trace = (Math.imul(r.trace, 31) + Math.round(sim.x * 1e6) + Math.round(sim.z * 1e6) * 7 + Math.round(sim.y * 1e6) * 13) | 0;
+    if (sim.grounded && sim.z > a && sim.z < b) {
+      surfaceHeight(sim.x, sim.z, sf);
+      r.ruts = Math.max(r.ruts, sf.r || 0); // (how far into ruts the wheel was, 0..1)
+    }
+    if (sim.deck && sim.deck.authored && !r.decks.includes(sim.deck.k)) r.decks.push(sim.deck.k); // (the section's own timber the wheel was on)
     r.seconds = t;
     if (sim.crashed) {
       r.crashed = true;
@@ -63,6 +70,6 @@ else {
   if (out.zone) console.log(`  zone ${out.zone.a} to ${out.zone.b}; laid: ${out.applied.curve} curve, ${out.applied.height} height, ${out.applied.terrain} terrain, ${out.applied.features} features (${out.built.join(', ') || 'none'})`);
   for (const q of out.reasons) console.log(`  ${q.severity}: [${q.rule}] ${q.message}`);
   if (out.stats) console.log(`  tightest bend ${Number.isFinite(out.stats.tightest) ? out.stats.tightest.toFixed(1) + ' m' : 'none'}, steepest ${(out.stats.steepest * 100).toFixed(0)}%, largest step ${out.stats.step.toFixed(2)} m`);
-  if (out.ride) console.log(`  ride: ${out.ride.finished ? 'through' : out.ride.crashed ? `fell (${out.ride.cause}) at ${out.ride.at}` : `stopped at ${out.ride.end}`} in ${out.ride.seconds.toFixed(1)} s, ${out.ride.maxOff.toFixed(2)} m off the line at most`);
+  if (out.ride) console.log(`  ride: ${out.ride.finished ? 'through' : out.ride.crashed ? `fell (${out.ride.cause}) at ${out.ride.at}` : `stopped at ${out.ride.end}`} in ${out.ride.seconds.toFixed(1)} s, ${out.ride.maxOff.toFixed(2)} m off the line at most${out.ride.decks.length ? `; rode ${out.ride.decks.map((k) => k.slice(4)).join(', ')}` : ''}${out.ride.ruts > 0 ? `; in ruts (${out.ride.ruts.toFixed(2)})` : ''}`);
 }
 process.exit(out.ok ? 0 : 1);

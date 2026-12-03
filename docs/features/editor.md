@@ -95,12 +95,11 @@ game can now ride what the editor writes. The contract for whoever works on the 
   is the inverse of `nearestTrail`. **Height** lifts the tread whole and tapers to 22 m. **Terrain** mounds
   are raised cosines beside the trail. Authored **kickers and drops** are the profile's own shapes, **berms**
   the trail's own wall (`BERM_RAMP_MIN`, `BERM_RATE`), **rocks and roots** the trail's own obstacles.
-- **Dropped, never forced**: a point or feature that would meet something of the world's own (a place's
-  ground, water, a bridge, a landmark, a steep, ruts, a skills feature, a sign, the trail's own berm or
+- **Dropped, never forced**: a point or feature that would meet something of the world's own (water, a
+  cabin, a bridge, a landmark, a steep, ruts, a skills feature, a sign, the trail's own berm or
   kicker) is left out and reported with its reason (`report.dropped`); a zone is refused only before
   z 140 or outside 40 to 3000 m. Mountains, the Sidewinder, water and bridges are never modified.
-  **The trail is packed**: from z 1000 to 16000 a curve point fits at about four spots, a rock on about one
-  metre in eight. `sectionBlockers(lo, hi)` lists what is in the way.
+  `sectionBlockers(lo, hi)` lists what is in the way. See "What blocks a sculpt" below for the numbers.
 - **Animals and traffic** are placed on the base world, so none appear within 30 m of a curved stretch
   (`sectionCurved`).
 - **`sectionRidable(doc)`** (`src/world/sectioncheck.js`) lays a document, measures the line and surface
@@ -110,7 +109,7 @@ game can now ride what the editor writes. The contract for whoever works on the 
 - **One section per page / process**: `land.js` itself can swap sections at any time, but physics keeps
   the bends it sampled and the terrain its tiles, so the game loads a section at boot only and the ride
   tests run each document in a child process (`tools/section_check.mjs <file> --ride`).
-- **Tests** (`tests/sections.test.mjs`, 12): the format and the no-import rule; with no section every
+- **Tests** (`tests/sections.test.mjs`, 15; the list below is the first 12, the rest are under "Timber, boulders, ruts"): the format and the no-import rule; with no section every
   wrapped name equals its base; with / without in child processes (`tests/sections-world.mjs`: the world
   outside the zone, the base world everywhere and every `trail*` list hash the same, section laid first or
   after sampling); the shear's round trip; no step on and across the tread; each built kind; refusals and
@@ -124,11 +123,97 @@ game can now ride what the editor writes. The contract for whoever works on the 
   was looked at: the title screen with a section laid); frame rate; the editor's own preview against the
   game's ground on a curved stretch.
 
+## Timber, boulders, ruts (2026-12-03)
+
+The owner placed two seesaws in a row in the editor and wanted to ride them; the game dropped them. Now every
+kind but `sign` is built. Each is the trail's own thing with one definition, kept in the section (`SEC` in
+`land.js`) and never in a list a picker reads, so the world outside the zone is still the same bytes
+(`tests/sections-world.mjs` hashes it with these laid, and the pickers' lists in `skillplan.js` / `slowplan.js` too).
+
+- **seesaw, beam, log** are `skillplan.js` records (`skillRecord`: the same `SPECS`, deck, walls, `seesawSlope`,
+  `skills.js` picture and pegs). `beam` is the game's `skinny`, `log` its log ride. **They are built at the game's
+  own length** (`SECTION_BUILDS.seesaw.L` and so on, read from `SPECS`, never a number here), so a `length` in an
+  older document is ignored and `SECTION_KINDS` no longer offers one. A seesaw is built at its plank's length, `SEESAW_L` 6.6 m (profile `seesawBuilt`;
+  the trail's own are picked by a 6 m footprint and lengthened, `lengthen()`): `skillSpec` / `skillRecord` give the built length. `land.js` fits the timber's straight line
+  to the SECTION's trail (so it follows a curve and stands on a lifted hill) and lays the deck in its own
+  `surfaceHeight` wrapper (`skillDeck`); the base surface never has it. Two in a row need `SECTION_TIMBER_GAP`
+  3 m between the end of one and the start of the next. The trail's own rocks and roots under one and on its
+  way in are not laid (`SEC.hide`). Dropped, with a reason, where: something of the world's own stands (below),
+  a kicker of the trail's own is under it or just before it, a ledge, a berm (base or the section's), the tread
+  bends more than `SECTION_TIMBER_STRAY` 0.6 m off the straight timber, the grade is over 12%, or the ground
+  is not even enough for the ends to come up out of it (no step). Friends ride round (`skillNear` knows the
+  section's, the nearest of several); plants keep the lanes clear (`skillDistance`); animals and posts placed
+  on the base world are left out where one stands (`sectionSolid`); planks sound as planks (`onDeck` wrapper).
+- **boulder** is `slowplan.js`'s record (`sectionRocks()`, read by `boulderCollide`, `boulderCollideAbove`,
+  `rockDistance`; drawn by `groundcover.js` with the gardens'). `size` is its radius (0.35 to 1.2 m), `offset`
+  0.5 to 5 m to `side`. It may stand in the tread if it leaves a line `SECTION_BUILDS.boulder.line` 1.1 m wide
+  within 1.6 m of the centre line; a friend rides round it (`sectionRockNear`, `buddy.js`). Its crown is on
+  the section's ground (`top`), so a leaning body is held against what is drawn.
+- **ruts** are a rut section's grooves (`rutGrooves`, the pattern picked by the spot; `rutOf` is `rutAt` for
+  one record) over `length` 10 to 60 m of trail about `s`, added in the `surfaceHeight` / `rutHeight` /
+  `rutAhead` wrappers, drawn by `world/ruts.js` (`sectionRuts()`). The physics is the trail's own: riding in a
+  groove over 15 mph or across one over 10.7 mph is a fall; friends slow (`rutSpeed`).
+- **sign** is still not built (`SECTION_UNBUILT`): the sign atlas is full ("the atlas does not grow") and free
+  text needs a texture and a panel geometry of its own.
+- Not done: the passers-by's lanes do not go round a boulder in the tread (they are not solid; one would be
+  seen riding through it); segment timing and Start at do not know a section's ruts.
+- Tests: `tests/sections.test.mjs` "timber", "ruts", "the ground is shaped wherever nothing is really in the
+  way"; fixtures `tests/fixtures/section-timber.json` (two seesaws 11 m apart, a boulder in the tread, a beam on
+  a lifted hill, a boulder beside the trail, a log) and `section-ruts.json`, each ridden end to end by the
+  autopilot twice (`tools/section_check.mjs --ride`, which now prints which timber the wheel was on and whether
+  it was in ruts; `--mph=7` for the ruts).
+
+## What blocks a sculpt (2026-12-03)
+
+Until this change a place blocked a whole stretch: a great lake 266 m either way of its middle (trail 3374 to
+3906 for the one at 3640), a lake, river, stream or cabin its whole level tread, a landmark its whole reach
+(up to 215 m). The owner could not shape the ground "more than 100 m past the visible shoreline". Now those
+are looked for **where they are** (`secClear` in `land.js`): at every 2 m of trail, how far from the centre
+line the nearest water (within 3 m), cabin or its yard (9 m), landmark pad or solid (8 m) or great-lake dock,
+bench or rack stands, out to 80 m. A height point is refused only where the band it lifts (22 m either side)
+reaches one, a curve where the band it shears does (32 m and more), a mound by its own circle, a tread feature
+within 3 m. A tread feature is also no longer refused wherever the trail's own random features are held off
+(`ordinary(s) < 1`, which was every place's level tread): only where something is. Mountains, the Sidewinder,
+bridges, pump tracks, steeps, ruts, brush, gardens, splits, fords, skills features and signs block as before
+(their records are in base coordinates, or their ground is not a function of the distance from the trail).
+
+Measured from z 1000 to 16000, a point every 10 m (1501 spots; curve 3 m / 12 m span, height 1 m / 12 m span):
+
+| | before | after |
+| --- | --- | --- |
+| curve point accepted | 3 | 131 |
+| height point accepted | 10 | 198 |
+| rock / root | 198 | 361 |
+| kicker | 76 | 215 |
+| drop | 18 | 118 |
+| berm | 81 | 78 |
+| seesaw / beam / log | 0 | 166 / 119 / 123 |
+| boulder (in the tread) | 0 | 393 |
+| ruts (25 m) | 0 | 183 |
+
+In the zone 3790 to 3960 a height point is taken from 3760 to 3930 and a curve from 3780 to 3910 (before: 3920
+to 3940 and nowhere). Checked at every accepted spot with a point both ways (`sectionRidable`): no step, no
+tipped tread; the changed ground is never nearer than 2.3 m to water, 7 m to a cabin's middle, 8.7 m to a landmark.
+
+What still blocks most of the trail is the world's own features (in this order: mountains, steep drops, trail
+splits, brush runs, the Sidewinder, pump tracks, the trail's own berms for a curve, rut sections, bridges).
+
+**Clearing a zone is still not built**, and should not be as "remove what is in the zone": the pickers number
+and space themselves off each other (a skills feature is `SKILL_SPACING` after the last, a rut section 450 m
+after the last, the kinds come round by count), so taking one out moves the ones after it for kilometres. The
+safe shape is the grand hills' own: the picker still counts the feature (a phantom), and the wrappers hide it
+inside the zone. That works for what is LAID OVER the ground (skills features, a rut section's grooves, rocks,
+roots, signs, berm jumps, a boulder garden or split if its lane and its sign go too): each needs its hide in
+every reader (surface, collisions, drawing, friends, traffic, segments, checkpoints), about a day per kind with
+tests. It does not work for what is IN the ground or the line (mountains, the Sidewinder, lakes and water,
+bridges, pump tracks, flow sections, grand hills, steep drops and long steeps, the trail's own berms and bends):
+those are `groundHeight` and `trailX` themselves, and hiding them means a second world function. The other
+route is a blank course (`?course=`) to author on, which costs nothing in the main game.
+
 ## What is missing (out of scope for v0)
 
-- **A cleared zone**: the game lays a section over the generated trail and drops whatever meets the world's own (below), so most of a zone cannot be sculpted; clearing a zone, or a blank course to author on, is an open decision.
-- **Six kinds in the game**: seesaw, beam, log, boulder, ruts and sign are in the editor but not built by the game yet.
-- **A Test ride button** in the editor (the game side is there: `/?section=draft`).
+- **A cleared zone**: see "What blocks a sculpt": a section is laid over the generated trail and whatever meets the world's own is dropped.
+- **Signs in the game**: `sign` is in the editor but not built (the sign atlas is full).
 - **Centre line and height-profile drawing**: v0 places features along the existing generated trail only.
 - **Production build**: `/editor/` is dev-server only (`vite.config.js` is untouched so `dist/assets/app.js` stays identical).
 - **Game-accurate 3D feature meshes**: section features are rendered as distinct schematic primitives rather than the game's scanned props/terrain deformation.
