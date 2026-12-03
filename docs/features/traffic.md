@@ -150,3 +150,5 @@ downloaded but their voices (eight sprites, about 0.9 MB, after the title screen
   it to `passersby.rearm(key)` and the next of that kind is first. `Passersby.newRide()` (main.js beside
   `hud.newRide()`: Ride, Ride again, a Start-at pick while paused) clears it; `clear()` (a respawn, a
   teleport) does not. `tests/passersby.test.mjs`, `tests/chatter.test.mjs`.
+
+Owner (2026-12-03): "The rangers should always speak.  i would rather have less of them if we need than have them be quiet.  Same with Karins.  If there are to many Karins or Rangers yelling I will tell you to reduce them." A ranger's or Karen's shout (`chatter.js` `shout`, `always`) has no cooldown and no quiet gap and waits `SHOUT_WAIT` 8 s for a free moment; fewer of them is the knob (`P_RANGER`, `P_WAITING_KAREN`), not quieter ones.

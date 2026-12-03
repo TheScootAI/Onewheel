@@ -328,9 +328,9 @@ test('a stranger telling you off (ranger, karen): in earshot only, one at a time
   assert.equal(said[0].who, 'stranger');
   assert.equal(said[0].text, 'ranger line');
   assert.equal(said[0].synth, true);
-  // ... and again within its cooldown: dropped
+  // ... and again straight after: said too (the owner: "The rangers should always speak"; no cooldown, no quiet gap)
   shout(ch, 'ranger');
-  assert.equal(run(ch, 3).length, 0);
+  assert.equal(run(ch, 3).length, 1);
   // out of earshot when it is due: dropped
   const far = new Chatter(bank(), 7);
   shout(far, 'karen', HEAR_DIST + 1);
@@ -531,7 +531,7 @@ test("the first passer-by of a kind (passersby.js FIRST_KINDS) waits its turn in
   r.event({ type: 'shout', event: 'ranger', variant: 0, text: 'a', label: 'Park ranger', dist: () => 10 });
   run(r, 2);
   r.event({ type: 'shout', event: 'ranger', variant: 1, text: 'b', label: 'Park ranger', dist: () => 10 });
-  assert.equal(run(r, 3).length, 0, 'an ordinary shout inside its cooldown is dropped');
+  assert.equal(run(r, 3).length, 1, 'a shout is never dropped for a cooldown (rangers and Karens always speak)');
   r.event({ type: 'shout', event: 'ranger', variant: 1, text: 'b', label: 'Park ranger', dist: () => 10, first: true });
   said = run(r, 3);
   assert.equal(said.length, 1);

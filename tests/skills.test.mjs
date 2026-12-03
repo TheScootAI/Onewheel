@@ -7,6 +7,8 @@
 // the ground under each is different (the lesson of the mountains, the lakes and the drops).
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import { BoardSim, steerToward } from '../src/rider/physics.js';
 import { Buddy } from '../src/rider/buddy.js';
 import {
@@ -15,7 +17,7 @@ import {
 } from '../src/world/land.js';
 import {
   trailSkills, trailBeams, skillSigns, skillSurface, skillDistance, skillTimber, skillCollide, skillPoint, skillLocal, skillProfile, skillLineY, seesawSlope, skillDeckAt,
-  SKILL_KINDS, SKILL_START, SKILL_SPACING, SKILL_SIGN_LEAD, SEESAW_T, SEESAW_TURN,
+  SKILL_KINDS, SKILL_START, SKILL_SPACING, SKILL_SIGN_LEAD, SEESAW_T, SEESAW_TURN, SEESAW_L,
 } from '../src/world/skillplan.js';
 import { postsBetween } from '../src/world/passersby.js';
 import { jumpPoint, jumpDirtDistance } from '../src/world/bermjumps.js';
@@ -728,4 +730,89 @@ test('a split\'s balance beams: held on its line at 8 and 12 m/s (27 mph) the bo
       assert.equal(d.crashed, null);
     }
   }
+});
+
+// --- The longer seesaw ---------------------------------------------------------------------------
+// The owner: "See saws need to be a couple feet longer". The plank went from 6 to 6.6 m (SEESAW_L), but
+// the picker still sites a seesaw by its old 6 m footprint and profile: the features are picked one slot
+// after another, each reading the one before, so a longer footprint re-rolled the kinds of later ones
+// (z 44274, 45560, the Sidewinder ride's) and the owner's world must stay as it is. So: the picks on both
+// courses, out to 46.5 km, are pinned here as they were before the change (a hash of every field of every
+// record, the seesaws' by their footprint `foot`, rounded to a micrometre), and every seesaw of both
+// courses (the tests above stop at 31.2 km on the endless course) is 6.6 m on the line it was picked on, never
+// steps at its ends, and is ridden by the autopilot at 3 to 9 m/s. Each course in a process of its own.
+const SEESAW_SCRIPT = `
+import { createHash } from 'node:crypto';
+const course = process.argv[1];
+const L = await import('./src/world/land.js');
+if (course !== 'endless') L.setCourse(course);
+const S = await import('./src/world/skillplan.js');
+const { BoardSim } = await import('./src/rider/physics.js');
+const H = await import('./tests/helpers.mjs');
+const r6 = (v) => (typeof v === 'number' ? Math.round(v * 1e6) / 1e6 : v);
+const canon = (f) => {
+  const g = f.foot || f;
+  const sg = f.sign;
+  return [f.k, f.i, f.kind, f.s, f.side, g.x0, g.z0, g.L, g.y0, f.grade, f.ux, f.uz, f.yaw, f.xc, f.zc, f.reach, g.dev, f.hw, f.plank, f.top, f.wander, f.pump, f.oneWay, f.u0, sg && [sg.s, sg.x, sg.z, sg.yaw, sg.side]].map((v) => (Array.isArray(v) ? v.map(r6) : r6(v)));
+};
+const all = S.trailSkills(0, 46500);
+const hash = createHash('sha256').update(JSON.stringify(all.map(canon))).digest('hex').slice(0, 16);
+const seesaws = [];
+const loc = {};
+for (const f of all.filter((g) => g.kind === 'seesaw')) {
+  const o = { s: f.s, L: f.L, foot: f.foot, mid: [f.x0 + f.ux * (f.L - f.foot.L) * f.foot.share - f.foot.x0, f.z0 + f.uz * (f.L - f.foot.L) * f.foot.share - f.foot.z0], step: 0, rides: [] };
+  // along the line and on past its ends, the surface rises no more than the line itself does
+  for (const w of [-f.hw + 0.01, 0, f.hw - 0.01]) {
+    let prev = null;
+    for (let u = f.u0 - 1; u <= f.u1 + 1; u += 0.02) {
+      const p = S.skillPoint(f, u, w);
+      const y = L.surfaceHeight(p[0], p[1]);
+      if (prev !== null) o.step = Math.max(o.step, Math.abs(y - prev));
+      prev = y;
+    }
+  }
+  for (const v of [3, 5, 7, 9]) {
+    const sim = new BoardSim([], L.trailAhead(f.s, -45));
+    sim.wobbleFalls = false;
+    let onT = 0, wasOn = false, fell = null;
+    for (let t = 0; t < 30 && !sim.crashed; t += H.DT) {
+      sim.step(H.DT, { thr: H.autopilotThrottle(sim, H.cruise(v)(sim)), steer: H.autopilotSteer(sim) });
+      S.skillLocal(f, sim.x, sim.z, loc);
+      if (sim.deck === f) { onT += H.DT; wasOn = true; }
+      else if (wasOn && fell === null && loc.u > 0 && loc.u < f.L - 0.1 && sim.grounded) fell = loc.u;
+      if (loc.u > f.L + 8) break;
+    }
+    o.rides.push({ v, crashed: sim.crashed && sim.crashCause, fell, onT, u: loc.u });
+  }
+  seesaws.push(o);
+}
+process.stdout.write(JSON.stringify({ hash, kinds: all.map((f) => f.kind.slice(0, 2) + Math.round(f.s)).join(' '), seesaws }));`;
+const SKILLS_ROOT = new URL('..', import.meta.url).pathname;
+// (taken from the code before the seesaw grew, 2026-12-03)
+const PICKS = {
+  endless: { hash: '60f44988a35b3c64', kinds: 'se1883 sk2521 se3337 dr6047 wa8564 sk9007 se9582 se10985 lo12094 wa13064 dr14209 dr15677 lo18926 wa21271 sk21912 lo23433 wa24117 sk25064 dr26701 dr28887 lo30494 sk33084 lo33429 wa34264 dr36630 se37963 sk38955 se39410 dr39947 lo41382 wa42906 sk43853 wa45560' },
+  sidewinder: { hash: '79a55def78c0170e', kinds: 'se1883 sk2521 se3337 dr6047 wa8564 sk9007 se9582 se10985 lo12094 wa13064 dr14209 dr15677 lo18926 wa21271 sk21912 lo23433 wa24117 sk25064 dr26701 dr28887 lo30494 sk33084 lo33429 wa34264 se36629 se37963 sk38955 se39410 dr39947 lo41382 wa42906 sk43853 wa45560' },
+};
+test('the seesaw is 6.6 m long ("See saws need to be a couple feet longer") and every pick on both courses is as it was', async () => {
+  assert.equal(SEESAW_L, 6.6);
+  assert.ok(Math.abs(SEESAW_T * SEESAW_L / 2 - 0.45) < 1e-12); // (the ends keep their heights: on the ground, and 0.9 m up)
+  const runs = await Promise.all(Object.keys(PICKS).map((c) => promisify(execFile)(process.execPath, ['--input-type=module', '-e', SEESAW_SCRIPT, c], { cwd: SKILLS_ROOT, maxBuffer: 1 << 26 })));
+  Object.keys(PICKS).forEach((course, i) => {
+    const r = JSON.parse(runs[i].stdout);
+    assert.equal(r.kinds, PICKS[course].kinds, `${course}: the features moved or changed kind`);
+    assert.equal(r.hash, PICKS[course].hash, `${course}: a field of some pick changed`);
+    assert.equal(r.seesaws.length, PICKS[course].kinds.split(' ').filter((k) => k.startsWith('se')).length);
+    for (const f of r.seesaws) {
+      const what = `${course}: the seesaw at s ${f.s.toFixed(0)}`;
+      assert.equal(f.L, SEESAW_L, what);
+      assert.equal(f.foot.L, 6, what);
+      assert.ok(Math.hypot(...f.mid) < 1e-9, `${what}: not on the line it was picked on`);
+      assert.ok(f.step < 0.01, `${what}: the surface steps ${f.step.toFixed(3)} m`);
+      for (const d of f.rides) {
+        assert.equal(d.crashed, false, `${what}, the autopilot at ${d.v} m/s: ${d.crashed}`);
+        assert.equal(d.fell, null, `${what}, the autopilot at ${d.v} m/s: came off at u ${d.fell}`);
+        assert.ok(d.u > f.L + 7 && d.onT > (f.L * 0.8) / (d.v + 1.5), `${what}, the autopilot at ${d.v} m/s: on it ${d.onT.toFixed(2)} s, stopped at u ${d.u.toFixed(1)}`);
+      }
+    }
+  });
 });

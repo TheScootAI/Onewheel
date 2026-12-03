@@ -44,6 +44,7 @@ export const PASSER_VOICE = { hiker: ['hikerf', 'hikerm'], biker: ['biker'], kid
 // speaker at a time still: no QUIET gap, no cooldown), and if it is not heard by then its key goes into `missed`, which
 // main.js hands back to passersby.js (rearm) so the next one of that kind is first instead.
 export const FIRST_WAIT = 4;
+export const SHOUT_WAIT = 8; // s a ranger's or Karen's shout waits for a free moment (it is never dropped for a gap or a cooldown)
 
 /** The voice sprites a ride wants: its characters' (player, friends), the strangers' and the passers-by's (always, they turn up on any ride). */
 export function rideVoices(characters) {
@@ -817,7 +818,8 @@ export class Chatter {
       case 'shout':
         // { type: 'shout', event: 'ranger' | 'karen', variant, text, label, from: {x, z}, dist: m or () => m from the player }
         if (!STRANGER_EVENTS.includes(ev.event)) break;
-        this._add({ at: t, until: t + (ev.first ? FIRST_WAIT : 2), prio: P_TRICK, speaker: 'stranger', event: ev.event, variant: ev.variant | 0, text: ev.text || '', label: ev.label || '', from: ev.from || null, dist: ev.dist, first: ev.first ? ev.event : undefined });
+        // (a ranger's or a Karen's shout is never left out: the owner, "The rangers should always speak. i would rather have less of them if we need than have them be quiet. Same with Karins.": no QUIET gap, no cooldown, it waits up to SHOUT_WAIT s for a free moment)
+        this._add({ at: t, until: t + (ev.first ? FIRST_WAIT : SHOUT_WAIT), always: true, prio: P_TRICK, speaker: 'stranger', event: ev.event, variant: ev.variant | 0, text: ev.text || '', label: ev.label || '', from: ev.from || null, dist: ev.dist, first: ev.first ? ev.event : undefined });
         if (ev.first) this.firstDue.set(ev.event, t + FIRST_WAIT);
         break;
       case 'greet':
@@ -881,8 +883,8 @@ export class Chatter {
       const q = this.queue[i];
       if (q.at > now) continue;
       const verbal = !NONVERBAL.has(q.event);
-      if ((verbal || q.quiet) && !q.first && now - this.quietFrom < QUIET[q.prio]) continue;
-      if (!q.first && now - (this.said.get(q.event) ?? -Infinity) < COOLDOWN[q.event]) {
+      if ((verbal || q.quiet) && !q.first && !q.always && now - this.quietFrom < QUIET[q.prio]) continue;
+      if (!q.first && !q.always && now - (this.said.get(q.event) ?? -Infinity) < COOLDOWN[q.event]) {
         this.queue.splice(i--, 1);
         continue;
       }

@@ -90,7 +90,7 @@ whatever is authored there is dropped.
 | `kicker` | built | `s` is the foot of the ramp (`KICKER_LENGTH` 4.6 m on); `height` clamped 0.2 to 0.6 |
 | `drop` | built | `s` is the lip; the tread climbs before it (`DROP_LIP` back); `height` clamped 0.3 to `DROP_HEIGHT` 0.8 |
 | `berm` | built | `s` is its middle, `side`, `height` 0.5 to `FLOW_BERM` 1.4, `length` (metres of trail) |
-| `seesaw`, `beam`, `log` | built | the game's own seesaw, skinny and log ride **at the game's own length** (`SECTION_BUILDS.seesaw.L`, ...: no `length` parameter any more), `s` their middle, on the centre line; `SECTION_TIMBER_GAP` 3 m between two |
+| `seesaw`, `beam`, `log` | built | the game's own seesaw, skinny and log ride **at the game's own length** (`SECTION_BUILDS.seesaw.L`, ...: no `length` parameter any more; seesaw 6.6 m, beam 10, log 9.5), `s` their middle, on the centre line; `SECTION_TIMBER_GAP` 3 m between two |
 | `boulder` | built | solid; `size` is its radius 0.35 to 1.2, `offset` 0.5 to 5 to `side`; in the tread it must leave a 1.1 m line |
 | `ruts` | built | a rut section's grooves over `length` 10 to 60 m about `s` |
 | `sign` | **not built** | dropped with `the game does not build a "sign" from a section yet` (`SECTION_UNBUILT`) |

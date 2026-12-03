@@ -133,7 +133,8 @@ kind but `sign` is built. Each is the trail's own thing with one definition, kep
 - **seesaw, beam, log** are `skillplan.js` records (`skillRecord`: the same `SPECS`, deck, walls, `seesawSlope`,
   `skills.js` picture and pegs). `beam` is the game's `skinny`, `log` its log ride. **They are built at the game's
   own length** (`SECTION_BUILDS.seesaw.L` and so on, read from `SPECS`, never a number here), so a `length` in an
-  older document is ignored and `SECTION_KINDS` no longer offers one. `land.js` fits the timber's straight line
+  older document is ignored and `SECTION_KINDS` no longer offers one. A seesaw is built at its plank's length, `SEESAW_L` 6.6 m (profile `seesawBuilt`;
+  the trail's own are picked by a 6 m footprint and lengthened, `lengthen()`): `skillSpec` / `skillRecord` give the built length. `land.js` fits the timber's straight line
   to the SECTION's trail (so it follows a curve and stands on a lifted hill) and lays the deck in its own
   `surfaceHeight` wrapper (`skillDeck`); the base surface never has it. Two in a row need `SECTION_TIMBER_GAP`
   3 m between the end of one and the start of the next. The trail's own rocks and roots under one and on its

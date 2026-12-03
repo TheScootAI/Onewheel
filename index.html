@@ -165,6 +165,7 @@
       .seg { display: flex; gap: 6px; }
       .seg .pick { display: contents; }
       .seg button { flex: 1 1 auto; padding: 10px 14px; font-size: 14px; white-space: nowrap; }
+      .seg button[data-tag]::after { content: attr(data-tag); display: block; font-size: 10px; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; opacity: 0.7; line-height: 1.1; }
       .seg button.aux { flex: 0 0 auto; font-size: 12px; letter-spacing: 0.06em; color: var(--dim); }
       .seg button.aux.sel { color: #1a1408; }
       #startPick .arr { min-width: 44px; padding: 10px 0; font-size: 20px; line-height: 1; color: var(--ink); }
@@ -308,6 +309,41 @@
         #riderName.loading { animation: none; opacity: 0.7; }
       }
     </style>
+    <style id="launch-style">
+      /* The launch page (#launch) and its art style tiles (docs/features/art-styles-plan.md). It is shown by the markup
+         alone, from the first paint, with none of the game fetched; `html.tf-go` (set by the inline script once it is
+         passed or skipped, and by main.js) swaps it for the loading screen. display, not opacity: no fade, no flash.
+         Fits 390 x 664, 844 x 390 and 874 x 292 without scrolling; every target 44 px or more. */
+      html.tf-go #launch { display: none; }
+      html:not(.tf-go) #loading { display: none; }
+      #launch { gap: 22px; }
+      .stylepick { display: flex; flex-direction: column; align-items: center; gap: 8px; width: 100%; }
+      #styleLabel { margin: 0; font-size: 11px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--dim); }
+      #stylePick { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; width: min(100%, 400px); }
+      /* each tile is a small screenshot of the style (public/assets/styles/<id>.webp, 320 x 180) with its name under it;
+         the picture is decoration (alt=""): the name is the label. A dark fill stands in until it has loaded. */
+      #stylePick button { position: relative; overflow: hidden; display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 0; min-height: 48px; padding: 0; border-radius: 12px; border: 1.5px solid rgba(255, 255, 255, 0.32); background: rgba(255, 255, 255, 0.07); color: var(--ink); font: inherit; font-size: 13px; font-weight: 650; line-height: 1.1; pointer-events: auto; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+      #stylePick img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; background: #1a211a; border-bottom: 3px solid transparent; border-image: var(--sw) 1; }
+      #stylePick button b { display: block; padding: 5px 4px 6px; font-weight: inherit; white-space: nowrap; }
+      #stylePick button small { position: absolute; top: 5px; right: 5px; padding: 2px 5px; border-radius: 6px; background: rgba(8, 12, 9, 0.78); color: var(--ink); font-size: 9px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; }
+      #stylePick button.sel { background: var(--accent); color: #1a1408; border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
+      #stylePick button:disabled { cursor: default; border-color: rgba(255, 255, 255, 0.14); color: var(--dim); }
+      #stylePick button:disabled img { opacity: 0.8; }
+      #launch.kb #stylePick button.sel { outline: 3px solid var(--ink); outline-offset: 3px; }
+      /* a strip of each style's own colours under its picture */
+      #stylePick [data-style='default'] { --sw: linear-gradient(90deg, #2f4a26, #6b8a3a, #b98a52); }
+      #stylePick [data-style='watercolor'] { --sw: linear-gradient(90deg, #8fb8d8, #c9b6e0, #f1e3b8); }
+      #stylePick [data-style='storybook'] { --sw: linear-gradient(90deg, #56426e, #efe6cf, #ffc45c); }
+      #stylePick [data-style='lowpoly'] { --sw: linear-gradient(90deg, #2c7256 0 34%, #f0c64e 34% 67%, #ecc890 67%); }
+      #stylePick [data-style='pixar'] { --sw: linear-gradient(90deg, #2f8fd8, #4c9c2a, #ff9a3c); }
+      #stylePick [data-style='cartoon'] { --sw: linear-gradient(90deg, #ffe95e, #9ad63a, #3aa0e8); }
+      /* landscape: six in a row */
+      @media (min-width: 640px) { #stylePick { grid-template-columns: repeat(6, minmax(0, 1fr)); width: min(100%, 760px); } }
+      @media (max-width: 350px) { #launch { padding-left: 14px; padding-right: 14px; } #stylePick { gap: 6px; } #stylePick button { font-size: 12px; } }
+      @media (max-height: 480px) { #launch { gap: 12px; padding: 10px 24px; } }
+      /* a short landscape phone (874 x 292): wider-than-16:9 crops so the row stays short */
+      @media (max-height: 340px) { #launch { gap: 8px; padding: 6px 24px; } #launch h1 { font-size: 44px; } #styleLabel { display: none; } #stylePick img { aspect-ratio: 2.3 / 1; } #stylePick button b { padding: 3px 4px 4px; } }
+    </style>
   </head>
   <body>
     <canvas id="view" tabindex="0"></canvas>
@@ -373,7 +409,7 @@
             <!-- start at a checkpoint (checkpoints.js): the kind with arrows, Next for the next one along the trail -->
             <div class="grp"><span class="lbl">Start at</span><div class="seg" id="startPick"><button id="startPrev" class="aux arr" aria-label="Previous checkpoint kind">&lsaquo;</button><button id="startKind" title="Start a little before a trail feature, to try that part of the trail">Start</button><button id="startNext" class="aux arr" aria-label="Next checkpoint kind">&rsaquo;</button><button id="startMore" class="aux" title="The next one of these along the trail" hidden>Next</button></div></div>
             <!-- time of day (timeofday.js); FPS and Full screen share its line -->
-            <div class="grp"><span class="lbl">Time</span><div class="seg"><span class="pick" id="timePick"><button data-time="day" title="The forest by day.">Day</button><button data-time="sunset" title="Golden hour: a low sun, long shadows, a glowing sky.">Sunset</button></span><button id="fpsBtn" class="aux" title="Show the frame rate while riding">FPS</button><button id="fsBtn" class="aux" hidden>Full screen</button></div></div>
+            <div class="grp"><span class="lbl">Time</span><div class="seg"><span class="pick" id="timePick"><button data-time="day" data-tag="Easy" title="The forest by day. The easy ride.">Day</button><button data-time="sunset" data-tag="Harder" title="Golden hour: a low sun, long shadows, tougher visibility. The harder ride.">Sunset</button></span><button id="fpsBtn" class="aux" title="Show the frame rate while riding">FPS</button><button id="fsBtn" class="aux" hidden>Full screen</button></div></div>
           </div>
           <!-- the help: Redwood and Skyline ride on the same keys and sticks -->
           <div class="keys desk">
@@ -432,9 +468,42 @@
 
     <!-- The launch screen (the owner: "Make a launch screen like we had to do with Swarmfall. Just a title screen with a Let's Float! button"):
          one tap here is the gesture a browser wants before it lets sound play, so a ride started later by a controller button has sound. -->
-    <div id="launch" class="overlay hidden">
+    <!-- It is the page's own (static HTML, the #launch-style block and the two inline scripts: nothing of the game is fetched yet),
+         so it paints at once. The art style is picked here, BEFORE the app loads: a style is built into shader text at boot.
+         The tiles mirror STYLES in src/styles.js (tests/styles.test.mjs holds them together): a tile not ready is `disabled`.
+         docs/features/art-styles-plan.md, docs/features/menu.md. -->
+    <script>
+      // Skipped (the app loads at once, as it always did) for ?play / ?nolaunch / ?frames=N (screenshots, tools, tests) and after a
+      // reload the game itself asked for (sessionStorage tf-launched); ?launch shows it regardless. Decided here, before
+      // #launch is parsed, so a skipped launch screen never flashes. THE one copy of this rule (main.js reads __tfLaunch).
+      (function () {
+        var skip = false;
+        try {
+          var p = new URLSearchParams(location.search);
+          skip = p.has('play') || p.has('nolaunch') || +(p.get('frames') || 0) > 0;
+          try {
+            skip = skip || sessionStorage.getItem('tf-launched') === '1';
+          } catch (e) {}
+          if (p.has('launch')) skip = false;
+        } catch (e) {}
+        window.__tfLaunch = { skip: skip, by: skip ? 'skip' : null, style: null };
+        if (skip) document.documentElement.classList.add('tf-go');
+      })();
+    </script>
+    <div id="launch" class="overlay">
       <h1>Trail <em>Float</em></h1>
       <div class="turn" role="note"><svg viewBox="0 0 48 48" aria-hidden="true"><rect class="ph" x="14" y="5" width="20" height="38" rx="4" fill="none" stroke="currentColor" stroke-width="3"/><path d="M40 14 a18 18 0 0 1 0 20 M40 34 l-1 -7 M40 34 l-7 -1" fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Turn your phone sideways for the best ride</span></div>
+      <div class="stylepick">
+        <p id="styleLabel">Art style</p>
+        <div id="stylePick" role="radiogroup" aria-labelledby="styleLabel">
+          <button data-style="default" role="radio" aria-checked="true" class="sel"><img src="assets/styles/default.webp" alt="" width="320" height="180" loading="eager" decoding="async" /><b>Original</b></button>
+          <button data-style="watercolor" role="radio" aria-checked="false" disabled><img src="assets/styles/watercolor.webp" alt="" width="320" height="180" loading="eager" decoding="async" /><b>Watercolour</b><small>soon</small></button>
+          <button data-style="storybook" role="radio" aria-checked="false" disabled><img src="assets/styles/storybook.webp" alt="" width="320" height="180" loading="eager" decoding="async" /><b>Storybook</b><small>soon</small></button>
+          <button data-style="lowpoly" role="radio" aria-checked="false" disabled><img src="assets/styles/lowpoly.webp" alt="" width="320" height="180" loading="eager" decoding="async" /><b>Low-poly</b><small>soon</small></button>
+          <button data-style="pixar" role="radio" aria-checked="false" disabled><img src="assets/styles/pixar.webp" alt="" width="320" height="180" loading="eager" decoding="async" /><b>Pixar</b><small>soon</small></button>
+          <button data-style="cartoon" role="radio" aria-checked="false" disabled><img src="assets/styles/cartoon.webp" alt="" width="320" height="180" loading="eager" decoding="async" /><b>Cartoon</b><small>soon</small></button>
+        </div>
+      </div>
       <button class="go" id="launchBtn">Let's Float!</button>
       <p class="snd"><span><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path class="w w1" d="M16 9a4 4 0 0 1 0 6"/><path class="w w2" d="M18.5 6.5a8 8 0 0 1 0 11"/></svg>Sound on, volume up: the ride sounds great.</span><small>Silent switch on? Flip it so the ride has sound.</small></p>
     </div>
@@ -483,6 +552,156 @@
         true,
       );
     </script>
+    <!-- The game's entry. The dev server and the build (vite.config.js `deferEntry`) turn this tag into an inert carrier
+         (type text/plain, id tfApp, the URL in data-src): the script below asks for it once the launch page is passed. -->
     <script type="module" src="/src/main.js"></script>
+    <script>
+      // The launch page's behaviour, and THE one place the game's code is asked for (exactly one URL, spelled one way: a second
+      // spelling of app.js runs the whole game twice). Small and dumb on purpose: which styles exist and which may be had is
+      // src/styles.js (the tiles' `disabled` mirrors it); this only remembers the tapped tile and loads the app.
+      (function () {
+        var L = window.__tfLaunch || (window.__tfLaunch = { skip: true, by: 'skip', style: null });
+        var root = document.documentElement;
+        var carrier = document.getElementById('tfApp');
+        var src = carrier && carrier.getAttribute('data-src');
+        var started = false;
+        function load() {
+          if (started) return;
+          started = true;
+          root.classList.add('tf-go');
+          if (!src) {
+            // No carrier. An unbuilt copy has the tag above live, and it has already asked (its failure has its own message).
+            // Otherwise a host lost the carrier: say so, never sit on the loading bar.
+            if (!document.querySelector('script[type="module"][src]:not([src^="/@vite/"])')) {
+              document.getElementById('loadText').textContent = 'Could not load the game';
+              document.getElementById('loadDetail').textContent = 'This page has lost the link to the game code. Try again, or open the game from its own address.';
+              document.getElementById('retry').hidden = false;
+              padRetry();
+            }
+            return;
+          }
+          var s = document.createElement('script');
+          s.type = 'module';
+          s.src = src;
+          document.body.appendChild(s);
+        }
+        var el = document.getElementById('launch');
+        if (L.skip || !src || !el) return load();
+
+        var tiles = [].slice.call(document.querySelectorAll('#stylePick button'));
+        var open = tiles.filter(function (b) { return !b.disabled; });
+        function select(id) {
+          var hit = open.filter(function (b) { return b.dataset.style === id; })[0];
+          if (!hit) return false;
+          tiles.forEach(function (b) {
+            b.classList.toggle('sel', b === hit);
+            b.setAttribute('aria-checked', b === hit ? 'true' : 'false');
+          });
+          L.style = id;
+          byAddress = false;
+          if (id === 'default') delete root.dataset.style; // (a style's own colours for the menus: html[data-style])
+          else root.dataset.style = id;
+          return true;
+        }
+        function step(d) {
+          var i = open.findIndex(function (b) { return b.dataset.style === L.style; });
+          select(open[(i + d + open.length) % open.length].dataset.style);
+          el.classList.add('kb');
+        }
+        // what a returning player had last time, unless the address asks for one; else Original
+        var saved = null;
+        try { saved = localStorage.getItem('tf-style'); } catch (e) {}
+        var asked = null;
+        try { asked = new URLSearchParams(location.search).get('style'); } catch (e) {}
+        var byAddress = select(asked); // (a style asked for by address is used, never saved: only a pick made here is)
+        if (!byAddress && !select(saved)) select('default');
+
+        // A tap or a key is the gesture a browser wants before sound may play, and the game's own audio code is not here
+        // yet: make the context now, inside the gesture, and leave it for audio.js (Sound.start adopts window.__tfAudio).
+        function audio() {
+          try {
+            if (navigator.audioSession && navigator.audioSession.type !== 'playback') navigator.audioSession.type = 'playback';
+            var AC = window.AudioContext || window.webkitAudioContext;
+            if (!AC) return;
+            var c = window.__tfAudio || (window.__tfAudio = new AC());
+            if (c.state !== 'running') {
+              var p = c.resume();
+              if (p && p.catch) p.catch(function () {});
+              var b = c.createBufferSource(); // (older iOS wakes only once a source has started inside the gesture)
+              b.buffer = c.createBuffer(1, 1, c.sampleRate);
+              b.connect(c.destination);
+              b.start();
+            }
+          } catch (e) {}
+        }
+        var pad = 0;
+        function float(by) {
+          if (started) return;
+          L.by = by; // 'tap' | 'key' | 'pad' (a controller press is no gesture: sound then waits for the first tap)
+          if (!byAddress) try { localStorage.setItem('tf-style', L.style); } catch (e) {}
+          try { sessionStorage.setItem('tf-launched', '1'); } catch (e) {}
+          clearInterval(pad);
+          removeEventListener('keydown', key, true);
+          document.getElementById('loadText').textContent = 'Loading the trail';
+          load();
+        }
+        tiles.forEach(function (b) {
+          b.addEventListener('click', function () {
+            audio();
+            select(b.dataset.style);
+            b.blur(); // (so Space and Enter stay Let's Float!)
+          });
+        });
+        document.getElementById('launchBtn').addEventListener('click', function () {
+          audio();
+          float('tap');
+        });
+        function key(e) {
+          if (e.metaKey || e.ctrlKey || e.altKey) return;
+          if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') step(-1);
+          else if (e.key === 'ArrowRight' || e.key === 'ArrowDown') step(1);
+          else if (e.key === 'Enter' || e.key === ' ') {
+            audio();
+            float('key');
+          } else return;
+          e.preventDefault();
+        }
+        addEventListener('keydown', key, true);
+        // A controller: D-pad or left stick left / right picks a style, A (Cross) or Start floats. Fresh presses only.
+        if (navigator.getGamepads) {
+          var was = null;
+          pad = setInterval(function () {
+            var now = { l: false, r: false, go: false }, any = false;
+            var gs = navigator.getGamepads();
+            for (var i = 0; i < gs.length; i++) {
+              var g = gs[i];
+              if (!g || !g.buttons) continue;
+              any = true;
+              var on = function (n) { return !!(g.buttons[n] && g.buttons[n].pressed); };
+              var x = (g.axes && g.axes[0]) || 0;
+              now.l = now.l || on(14) || x < -0.6;
+              now.r = now.r || on(15) || x > 0.6;
+              now.go = now.go || on(0) || on(9);
+            }
+            if (was && any) {
+              if (now.l && !was.l) step(-1);
+              if (now.r && !was.r) step(1);
+              if (now.go && !was.go) float('pad');
+            }
+            was = any ? now : null;
+          }, 60);
+        }
+        // While the page is read, fetch the game's code (bytes only, nothing runs before Let's Float!): the same URL as above.
+        addEventListener('load', function () {
+          if (started) return;
+          try {
+            var l = document.createElement('link');
+            l.rel = 'modulepreload';
+            l.href = src;
+            document.head.appendChild(l);
+          } catch (e) {}
+        });
+      })();
+    </script>
   </body>
 </html>

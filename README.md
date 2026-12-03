@@ -97,7 +97,7 @@ them; a returning player opens on the last one, so riding is one tap; `?step=1..
      trail split, a brush run, a burnt forest, skills, a mountain, a vista, a long view, the Sidewinder, a great lake, a long bridge or a landmark (arrows pick
      the kind, **Next** the next one along the trail; `?start=ruts` or `?start=ruts:2`, `?z=` metres). Not
      remembered next visit: a new visit starts at the trailhead.
-   - **Time**: **Day** or **Sunset** (golden hour through the trees: a low orange sun ahead and a
+   - **Time**: **Day** (tagged Easy) or **Sunset** (tagged Harder: tougher visibility; golden hour through the trees: a low orange sun ahead and a
      little to the left, shafts of lit haze between the trunks, long shadow stripes with warm light
      between them across the trail, leaves glowing gold against the light, a rim of light on
      riders and trunks, dust motes, a pink and violet sky; `?time=sunset`), with FPS and Full screen. A change of preset, time or ride reloads
@@ -115,6 +115,8 @@ inside a stretch, riding back over its start or the ambulance means no time. Bes
 kept on the device (`tf-segment-bests`); the **Times** screen lists them.
 
 **Portrait phone**: the launch screen and first title step ask you to turn the phone sideways (an animated phone, CSS only; a hint, not a gate), and the launch screen reminds you to turn the sound up (and flip the iPhone's silent switch).
+
+**Launch page and art styles**: the first page (title, Let's Float!) shows before any of the game is downloaded, and is where the art style is picked: Original, and five more on the way (Watercolour, Storybook, Low-poly, Pixar, Cartoon; "soon" until each is merged). Each tile is a small screenshot of its style (`public/assets/styles/<id>.webp`, the same spot on the trail for all six). The game then loads in that style; the pick is remembered (`tf-style`), `?style=<id>` asks for one by address. `src/styles.js`, `docs/features/art-styles-plan.md`.
 
 **Workshop** (top right of the title screen, also when paused): your board up on a workbench, resting on its
 tail bumper. Drag to look round it and pick the colour of the **rail guards** (Rider keeps your

@@ -4,6 +4,7 @@ import { execSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { writeSwManifest } from './tools/sw-manifest.mjs';
+import { deferEntry } from './tools/make-artifact.mjs';
 
 // Short commit id shown on the title screen, so the owner can tell which build a page is
 // running. Commit first, then build: a "+" marks a build made with uncommitted changes.
@@ -33,6 +34,14 @@ const cacheBust = {
   },
 };
 
+// The launch page (index.html #launch) paints before any of the game is fetched: the entry tag becomes an inert
+// carrier that the page's inline script loads once the launch page is passed (tools/make-artifact.mjs deferEntry).
+// Dev server and build alike, and after cacheBust, so the carrier holds the ?v= URL.
+const deferEntryTag = {
+  name: 'defer-entry',
+  transformIndexHtml: { order: 'post', handler: (html) => deferEntry(html) },
+};
+
 // The service worker (public/sw.js) keeps every file on the phone and re-downloads only the
 // files whose content hash changed. It learns the hashes from dist/sw-manifest.json.
 let outDir = 'dist';
@@ -50,7 +59,7 @@ const swManifest = {
 export default defineConfig({
   base: './',
   define: { __BUILD__: JSON.stringify(buildId()) },
-  plugins: [cacheBust, swManifest],
+  plugins: [cacheBust, deferEntryTag, swManifest],
   resolve: {
     alias: [
       // Import ez-tree from source so its bark/leaf photos are emitted as separate

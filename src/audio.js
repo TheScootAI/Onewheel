@@ -362,9 +362,13 @@ export class Sound {
       this.unlock();
       return;
     }
+    // The launch page (index.html) is tapped before this file is fetched: its inline script makes the context inside
+    // that tap and leaves it here to be adopted, already running (one context a page: never a second one).
+    const made = window.__tfAudio && window.__tfAudio.state !== 'closed' ? window.__tfAudio : null;
+    if (made) window.__tfAudio = null;
     const AC = window.AudioContext || window.webkitAudioContext;
-    if (!AC) return;
-    const ctx = (this.ctx = new AC());
+    if (!made && !AC) return;
+    const ctx = (this.ctx = made || new AC());
     const master = (this.master = ctx.createGain());
     master.gain.value = LEVEL;
     const comp = (this.out = ctx.createDynamicsCompressor()); // what reaches the speaker: measure here

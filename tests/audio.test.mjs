@@ -178,3 +178,32 @@ test('a context built outside a gesture (a controller dismissed the launch scree
   assert.equal(s.running, true);
   assert.equal(made.filter((c) => c === s.ctx).length, 1);
 });
+
+test('the launch page’s tap made the context before this file was fetched: start() adopts it, running, and makes no second one', () => {
+  // (index.html's inline script: `window.__tfAudio = new AC()` and resume() inside the tap; docs/features/art-styles-plan.md)
+  let pre;
+  tap(() => {
+    pre = new window.AudioContext();
+    pre.resume();
+  });
+  window.__tfAudio = pre;
+  const before = made.length;
+  const s = new Sound();
+  s.start(); // at boot, outside any gesture
+  clearTimeout(s.wakeTimer);
+  assert.equal(s.ctx, pre, 'the same context');
+  assert.equal(made.length, before, 'none made');
+  assert.equal(s.running, true, 'sound runs with no further tap: a ride started by a controller button has it');
+  assert.equal(window.__tfAudio, null, 'taken once');
+  assert.ok(pre.nodes.some((n) => (n.kind === 'source' || n.kind === 'osc') && n.started === 1), 'the soundscape was built on it');
+
+  // a closed one is not adopted; and with none there, start() makes its own as it always did
+  const closed = Object.assign(new window.AudioContext(), { state: 'closed' });
+  window.__tfAudio = closed;
+  const s2 = new Sound();
+  s2.start();
+  clearTimeout(s2.wakeTimer);
+  assert.notEqual(s2.ctx, closed);
+  assert.equal(s2.ctx.state, 'suspended');
+  window.__tfAudio = null;
+});
