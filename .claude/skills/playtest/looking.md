@@ -19,8 +19,9 @@ opened it: say nothing about a picture you have not read, and name its path when
    need cropping and enlarging before judging (see the Wildlife recipe).
 3. If it moves, a frame mid-motion (mid-run, mid-crash, mid-jump), not only the rest pose.
 4. If many copies are placed, judge ONE first, then several places: the ground differs under each
-   (the "check every instance" rule). Name places by kind and index (`node tools/where.mjs <kind>`,
-   `?start=<kind>:<n>`), not a bare z: z positions move whenever `land.js` changes.
+   (the "check every instance" rule). Name places by kind and index (`node tools/where.mjs <kind>`;
+   `?start=<kind>:<n>` with the kinds in `KINDS`, `src/checkpoints.js`), not a bare z: z positions
+   move whenever `land.js` changes.
 
 ## Before and after
 
@@ -42,7 +43,7 @@ own page load (its own view with its own `q`), never a switch mid-page.
 - Outline first: at the distance it is seen, does the thing read as what it is? Texture cannot fix a
   wrong silhouette. Things that share the trail need different light and dark patterns, not only
   different shapes (the squirrel and the fox, `docs/lessons.md`).
-- Size against something known in the same frame: the rider (about 1.8 m), the tread, a trunk.
+- Size against something known in the same frame: the rider (1.76 m, `RIDER_HEIGHT` in `skin.js`), the tread, a trunk.
   An imported model's units are a claim until a bounding box confirms them.
 - The trail must read at a glance on the phone preset.
 

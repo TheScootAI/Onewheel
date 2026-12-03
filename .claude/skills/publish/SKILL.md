@@ -39,8 +39,8 @@ map, `url` the link above (read it first in a new conversation; omit when this c
 already published it), `label` a few words naming the change. Never leave out
 `sw-manifest.json`: a stale one keeps phones on the old files.
 
-Then read it back: Artifact tool `action: "read"`, `path: "sw-manifest.json"`; its `build` must be
-the id `ship.mjs` printed. A different id means the publish did not land: do not send the link.
+Then read it back: Artifact tool `action: "read"`, `url` the link above, `path: "sw-manifest.json"`;
+its `build` must be the short commit `ship.mjs` printed (`build <commit> on <branch>`). A different id means the publish did not land: do not send the link.
 
 ## 4. Mark and push
 

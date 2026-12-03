@@ -27,7 +27,8 @@ trailAhead / trailLength, never s + d; check every instance (all mountains, lake
 first; never put a time limit on a download; the owner's decisions in CLAUDE.md stand.
 Do not: <approaches already tried and rejected, files or behaviour to leave alone, owner decisions in reach>.
 Done when: <observable checks: a test that pins <x>; a screenshot of view <y> showing <z>; a number
-within <tolerance>>. Name places by kind and index (node tools/where.mjs <kind>, ?start=<kind>:<n>),
+within <tolerance>>. Name places by kind and index (node tools/where.mjs <kind>; ?start=<kind>:<n>, kinds in
+src/checkpoints.js KINDS),
 not a bare z (z positions move when land.js changes).
 Other helpers are editing <files>: avoid them / keep changes there minimal.
 Verify: node tools/testsum.mjs (all green); screenshots with node tools/shotset.cjs '<views>'
