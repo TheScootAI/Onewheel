@@ -219,6 +219,7 @@ be a rewrite) are in `docs/threejs.md`: read it before touching shadows, instanc
 
 ## The artifact page
 
+- **The entry tag is a carrier, and the artifact page needs it before the body** (`deferEntry`, `artifactHtml`; `docs/features/art-styles-plan.md`): the launch page loads the game by an inline script that reads `<script type="text/plain" id="tfApp" data-src>`. The build leaves that in the head, which the artifact page does not keep, so `artifactHtml()` puts it first; `tests/styles.test.mjs` holds it. One URL for `app.js`, spelled once.
 - **`tools/make-artifact.mjs` must carry every `<style>` of `index.html`.** The artifact host wraps the
   page in its own skeleton, so the build copies the title, the styles, the body and the module script out of
   `dist/index.html`. It used to copy only the FIRST `<style>`: the `#controller` block (the focus ring,

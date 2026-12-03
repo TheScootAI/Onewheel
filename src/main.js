@@ -7,6 +7,11 @@ import { trailAhead, trailDX, trailX, nearestTrail, placeAt, setCourse, PLACE_PE
 import { pickCourse } from './course.js';
 import { loadSection } from './sectionload.js';
 import { TIME, TIME_NAME, saveTime } from './timeofday.js';
+import { STYLE_NAME, DEFAULT_STYLE } from './styles.js';
+// (the page says which art style it is in, for a style's own menu and HUD colours in index.html: html[data-style='...'].
+// The launch page sets it at the tap; this covers a load that skipped the launch page. Original has none.)
+if (STYLE_NAME !== DEFAULT_STYLE) document.documentElement.dataset.style = STYLE_NAME;
+else delete document.documentElement.dataset.style;
 import { buildPrototypes, texturesReady } from './world/trees.js';
 import { downloads, fileName } from './downloads.js';
 import { Water } from './world/water.js';
@@ -596,29 +601,17 @@ async function boot() {
   const auto = { on: params.has('auto') };
   let soundWait = 0;
   let soundHinted = false;
-  // The launch screen: a title and a Let's Float! button. The tap is the browser's gesture for sound (a controller button is not one);
-  // not shown for `?frames` / `?play` (screenshots and tests), nor again after a reload the game itself asked for (sessionStorage).
-  const launchEl = document.getElementById('launch');
-  let launched = true;
-  try {
-    launched = !launchEl || (!params.has('launch') && (params.has('play') || params.has('nolaunch') || +(params.get('frames') || 0) > 0 || sessionStorage.getItem('tf-launched') === '1'));
-  } catch {
-    launched = !launchEl;
-  }
-  if (!launched) launchEl.classList.remove('hidden');
-  function dismissLaunch() {
-    if (launched) return;
-    launched = true;
-    launchEl.classList.add('hidden');
-    try {
-      sessionStorage.setItem('tf-launched', '1');
-    } catch {
-      /* storage may be unavailable */
-    }
-    sound.ctx ? sound.unlock() : sound.start();
-    hud.showMenu(state === 'menu');
-  }
-  document.getElementById('launchBtn')?.addEventListener('click', dismissLaunch);
+  // The launch screen (#launch in index.html: the title, the art style tiles, Let's Float!) is the PAGE's own: static HTML
+  // and an inline script, shown before this file is even fetched, and this file is only asked for once it has been
+  // passed (a tap, a key, a controller button) or skipped (`?frames` / `?play` / `?nolaunch`, or a reload the game
+  // itself asked for: sessionStorage tf-launched). `window.__tfLaunch` says which (`by`) and which style was picked
+  // (styles.js reads it). So here it is always behind us: docs/features/art-styles-plan.md, docs/features/menu.md.
+  const launch = window.__tfLaunch || null;
+  document.documentElement.classList.add('tf-go'); // (the page hides #launch and shows #loading by this class; a page without the inline script gets it here)
+  // Passed by hand: the tap was the browser's gesture for sound, made into an AudioContext there and then (audio.js
+  // start() adopts it), so a ride started later by a controller button has sound. A controller press is no gesture:
+  // the context then waits for the first tap, and the toast says so.
+  if (launch && launch.by && launch.by !== 'skip') sound.start();
   let state = 'menu'; // 'menu' | 'riding' | 'paused' | 'workshop' | 'over' (the Ride over screen, after the ambulance)
   let workshopPrebuild = 'waiting'; // the Workshop's idle build: 'waiting' | 'running' | 'held' (riding) | 'done'
   let respawnTimer = -1; // seconds until an automatic reset after a wipe-out
@@ -1455,10 +1448,6 @@ async function boot() {
 
   function handleActions() {
     for (const a of input.takeActions()) {
-      if (!launched) {
-        if (a === 'start' || a === 'pad:a' || a === 'pad:start') dismissLaunch(); // (a controller press: sound still waits for a tap, the toast says so)
-        continue;
-      }
       if (padAct(a)) continue; // a gamepad press, an arrow key, Enter on a ringed button (padAct below)
       if (state === 'workshop') {
         if (a === 'pause') closeWorkshop(); // Esc / P: back (Enter / Space do nothing there)
@@ -1540,7 +1529,7 @@ async function boot() {
   // were (input.js); the menus get a focus ring the D-pad / left stick (or the arrow keys) move.
   /** Which screen a press is for: 'menu' (title or pause), 'workshop', 'over', 'riding', or null (a fade). */
   function navScreen() {
-    if (respawning || !launched) return null;
+    if (respawning) return null;
     if (timesOpen && (state === 'menu' || state === 'paused')) return 'times';
     if (state === 'menu' || state === 'paused') return 'menu';
     return state === 'workshop' || state === 'over' || state === 'riding' ? state : null;
@@ -1744,7 +1733,7 @@ async function boot() {
     frames++;
     if (frames === 2) {
       hud.doneLoading();
-      if (launched) hud.showMenu(state === 'menu');
+      hud.showMenu(state === 'menu');
     }
     const done = maxFrames && frames >= maxFrames;
     if (!maxFrames || done) window.__ready = true;
@@ -1754,6 +1743,8 @@ async function boot() {
   // test / debug hooks (see tools/shot.cjs)
   window.__tf = {
     section, sim, rider, friends, pileup, chase, camera, sound, chatter, hud, forest, cover, water, signs, ruts, landmarks, skills, greatLakes, renderer, auto, input, adaptive, applyLevel, blurDbg, lookDbg, post,
+    /** the art style this page was loaded in (styles.js) */
+    style: STYLE_NAME,
     /** press the taunt (LB / L1, G): docs/features/taunt.md */
     taunt: () => doTaunt(),
     /** draw one frame from a free camera at `from` looking at `to` ([x, y, z] each) */

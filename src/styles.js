@@ -1,0 +1,100 @@
+// Art styles: THE registry and the pick (docs/features/art-styles-plan.md). The owner: "On the first start page
+// that just had the Click to Float button, we can add in the different art styles to select to load up. Can we
+// load that screen real quick and then load the rest of the app after with the correct textures."; "I just want
+// 1-6, not 7 and 8." (Journey and Ink and wash are not wanted.)
+//
+// A style is a LOOK ONLY: nothing in land.js, physics.js, the pickers, the colliders or the sound reads it. It is
+// decided once, before any shader text is built, so a change is a fresh load of the game (like a detail preset):
+// the launch page (#launch in index.html) is where it is picked, BEFORE the app is fetched.
+//
+// No three.js and no DOM beyond `location` / `localStorage` / the launch page's `window.__tfLaunch`: headless
+// (tests/styles.test.mjs). In Node there is no page: the style is always `default`, so the tests and the
+// autopilot see the game exactly as it has always been.
+//
+// Adding or enabling a style is ONE entry here plus its tile in index.html (#stylePick; the test holds the two
+// together): `status: 'ready'` makes it pickable, `'soon'` shows a disabled tile and can never be picked, by a
+// tap, a URL or a save.
+
+/** localStorage key of the saved pick (`STYLE_KEY` is taken: boardstyle.js, the Workshop's `tf-board`). */
+export const ART_KEY = 'tf-style';
+export const DEFAULT_STYLE = 'default';
+
+/**
+ * The styles in the launch page's order. `id` is the `?style=` name and the saved value; `kit` names the set of
+ * the style's OWN objects (trees, props, riders built in code: no scans downloaded) or is null for a style that
+ * redraws the game's own objects (light, shader text and grade only).
+ */
+export const STYLES = Object.freeze(
+  [
+    { id: 'default', label: 'Original', status: 'ready', kit: null },
+    { id: 'watercolor', label: 'Watercolour', status: 'soon', kit: null },
+    { id: 'storybook', label: 'Storybook', status: 'soon', kit: 'storybook' },
+    { id: 'lowpoly', label: 'Low-poly', status: 'soon', kit: 'lowpoly' },
+    { id: 'pixar', label: 'Pixar', status: 'soon', kit: 'pixar' },
+    { id: 'cartoon', label: 'Cartoon', status: 'soon', kit: null },
+  ].map(Object.freeze),
+);
+
+/** The registry entry for an id, or null (own ids only: `constructor`, `__proto__` are not styles). */
+export function styleOf(id) {
+  return (typeof id === 'string' && STYLES.find((s) => s.id === id)) || null;
+}
+
+/** True when `id` is a style a player can have now. */
+export function styleReady(id) {
+  const s = styleOf(id);
+  return !!s && s.status === 'ready';
+}
+
+/** The ids a player can have now, in order. */
+export const readyStyles = () => STYLES.filter((s) => s.status === 'ready').map((s) => s.id);
+
+/**
+ * The style for a page: the launch page's pick on this load (`hint`), else the URL's `?style=`, else the saved
+ * one, else Original; each only if it is ready. No page at all (`params` null: Node) is always Original.
+ * @param {URLSearchParams|null} params
+ * @param {string|null} [saved] localStorage's ART_KEY
+ * @param {string|null} [hint] what was tapped on the launch page for this load
+ */
+export function pickStyle(params, saved = null, hint = null) {
+  if (!params) return DEFAULT_STYLE;
+  for (const id of [hint, params.get('style'), saved]) if (styleReady(id)) return id;
+  return DEFAULT_STYLE;
+}
+
+/** The saved pick, or null (no storage, nothing saved). Not validated: pickStyle does that. */
+export function savedStyle(storage) {
+  try {
+    return storage ? storage.getItem(ART_KEY) : null;
+  } catch {
+    return null; // (storage may be unavailable: a private window, a sandboxed frame)
+  }
+}
+
+/** Remember a pick for the next visit. Only a ready style is ever written; returns whether it was. */
+export function saveStyle(id, storage) {
+  if (!styleReady(id)) return false;
+  try {
+    storage.setItem(ART_KEY, id);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** The page's localStorage, or null (reading the property itself can throw in a sandboxed frame). */
+function pageStorage() {
+  try {
+    return typeof localStorage !== 'undefined' ? localStorage : null;
+  } catch {
+    return null;
+  }
+}
+
+const PAGE = typeof location !== 'undefined';
+/** The art style of this page, decided once when the module loads (before any shader is built). */
+export const STYLE_NAME = PAGE
+  ? pickStyle(new URLSearchParams(location.search), savedStyle(pageStorage()), (typeof window !== 'undefined' && window.__tfLaunch && window.__tfLaunch.style) || null)
+  : DEFAULT_STYLE;
+/** Which kit of own objects this page draws with, or null (the game's scans and grown trees). */
+export const KIT = styleOf(STYLE_NAME).kit;
