@@ -887,8 +887,10 @@ async function boot() {
     hud.fade(true);
     const fell = sim.crashed || rider.fall.active; // (a fall's time counts in a segment; R on the board is a reset: segments.js)
     setTimeout(() => {
-      if (TUTORIAL) resetTo(tutorialS(tut.onRespawn())); // (the tutorial: back where the step began, stood beside the board)
-      else {
+      if (TUTORIAL) {
+        resetTo(tutorialS(tut.onRespawn())); // (the tutorial: back where the step began, stood beside the board)
+        help.phase = ''; // (behind the fade: step 1's hands may take hold again)
+      } else {
         sim.respawn();
         if (fell) segments.respawned(trailS(), sim.distance);
         else segments.voidAll();
@@ -1224,7 +1226,9 @@ async function boot() {
   // pinned there (friends.js pin: not ridden, not pushed off), and the two hold hands (rider.js hold; tutorial.js
   // helperSpot, holdPoints). Pixie pushes off, the hands let go (HELP.LET_GO); Michelle turns her board round where she
   // stands (HELP.TURN) and, once Pixie is clear of her (RIDER_SPACE), rides on as any friend. A look only: no physics.
-  const help = { phase: '', w: 0, t: 0, at: { x: 0, z: 0 }, spot: { x: 0, z: 0, yaw: 0 }, yaw0: 0, pel: { x: 0, z: 0 }, piv: { x: 0, z: 0 }, pts: { L: {}, R: {} } };
+  // (phase '' takes hold: only at boot and behind a fade, tutJump / the tutorial's respawn; never mid-screen)
+  const help = { phase: '', w: 0, t: 0, near: 0, at: { x: 0, z: 0 }, spot: { x: 0, z: 0, yaw: 0 }, yaw0: 0, pel: { x: 0, z: 0 }, piv: { x: 0, z: 0 }, pts: { L: {}, R: {} } };
+  const HELP_DODGE = 3; // m/s: the fastest Michelle, still pinned, steps away from a Pixie riding at her (never through her)
   function tutHelp(dt) {
     const slot = friends.slots.find((sl) => sl.name === tutorialFriends()[0]);
     if (!slot) return;
@@ -1233,18 +1237,20 @@ async function boot() {
     const off = rider.stepOff.state === 'off';
     const moved = Math.hypot(sim.x - help.at.x, sim.z - help.at.z);
     // take hold: at the start, and after anything that put the board back in step 1 (Do it again: behind the fade)
-    if (want && off && Math.abs(sim.v) < 0.3 && (help.phase !== 'hold' || moved > 2)) {
+    if (want && off && Math.abs(sim.v) < 0.3 && help.phase === '') {
       help.phase = 'hold';
       help.at.x = sim.x;
       help.at.z = sim.z;
       help.yaw0 = sim.yaw;
       slot.pin = helperSpot(sim, help.spot);
+      help.near = Math.hypot(sim.x - help.spot.x, sim.z - help.spot.z);
       help.w = 1;
     }
+    if (help.phase === '' && slot.pin) slot.pin = null; // (a fade put everyone back: the buddy has her)
     if (help.phase === 'hold') {
       const holding = want && off && Math.hypot(sim.x - help.at.x, sim.z - help.at.z) < HELP.MOVED;
       help.w = clamp(help.w + (holding ? dt : -dt) / HELP.LET_GO, 0, 1);
-      if (help.w === 0 && (!want || Math.hypot(sim.x - help.at.x, sim.z - help.at.z) >= HELP.MOVED)) {
+      if (help.w === 0 && (tut.beat !== 'on' || Math.hypot(sim.x - help.at.x, sim.z - help.at.z) >= HELP.MOVED)) {
         // let go: she turns round on the spot where she stands (her hips), her board swinging round under her
         help.phase = 'turn';
         help.t = 0;
@@ -1265,9 +1271,24 @@ async function boot() {
       help.spot.yaw = yaw;
       help.spot.x = help.piv.x - (cs * help.pel.x + sn * help.pel.z);
       help.spot.z = help.piv.z - (-sn * help.pel.x + cs * help.pel.z);
-      if (k >= 1 && Math.hypot(sim.x - help.spot.x, sim.z - help.spot.z) > RIDER_SPACE + 0.15) {
+      if (k >= 1 && Math.hypot(sim.x - help.spot.x, sim.z - help.spot.z) > RIDER_SPACE + 0.15 && !sim.crashed) {
         slot.pin = null; // (on her way: the buddy rides from where she stands)
         help.phase = 'free';
+      }
+    }
+    // pinned, she is out of `separate`: Pixie never comes closer than she was (it ratchets up to RIDER_SPACE as Pixie
+    // rides off); one who rides at her (steering right at once in step 2) finds her stepping away, at HELP_DODGE at most
+    if (slot.pin && (help.phase === 'hold' || help.phase === 'turn')) {
+      const dx = help.spot.x - sim.x;
+      const dz = help.spot.z - sim.z;
+      const d = Math.hypot(dx, dz) || 1e-6;
+      help.near = Math.max(help.near, Math.min(d, RIDER_SPACE));
+      const push = Math.min(help.near - d, HELP_DODGE * dt);
+      if (push > 0) {
+        for (const q of [help.spot, help.piv]) {
+          q.x += (dx / d) * push;
+          q.z += (dz / d) * push;
+        }
       }
     }
     if (help.phase !== 'hold') help.w = 0;
@@ -1300,6 +1321,7 @@ async function boot() {
     hud.fade(true);
     setTimeout(() => {
       resetTo(tutorialS(m));
+      help.phase = ''; // (behind the fade: step 1's hands may take hold again)
       respawning = false;
       hud.fade(false);
     }, FADE_MS);

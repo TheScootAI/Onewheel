@@ -155,6 +155,14 @@ The owner: "Michelle just is there to hold pixies hand to get her started.  She 
   the way Pixie faced over `HELP.TURN` (0.9 s), turning about her hips. When the turn is done and Pixie is more
   than `RIDER_SPACE` + 0.15 m from her, the pin goes and the buddy rides on from that very spot, behind Pixie, as
   any friend (it follows, then takes the front as `buddy.js` decides). No `place()`, no jump.
+- **Never ridden through.** Pinned, she is out of `separate`, so `tutHelp` keeps Pixie from coming any closer
+  than she was (0.62 m at first, ratcheting up to `RIDER_SPACE` as Pixie rides off): a Pixie who steers right
+  at once rides at her and she steps away, at 3 m/s at most (`HELP_DODGE`). Measured: full right steer from the
+  push-off, never under 0.60 m, her board never more than 2.6 cm a frame.
+- **Taking hold only behind a fade.** The hands join only from phase `''`: at boot, and after `tutJump` or the
+  tutorial's respawn (both behind the fade) set it back. A Pixie who creeps off and stops again, or taps jump and
+  pauses, never sees Michelle snap back beside her: the turn starts once step 1 is over or the board has rolled
+  `HELP.MOVED`, and until then the hands only let go and take hold again where she stands.
 - **After a fall.** Steps 1 to 3 start again at `START`, but only step 1 holds hands: a fall in steps 2 or 3
   puts Michelle back ahead as ever (`friends.place`). Do it again goes back to step 1, and the hands again.
 - **A look only.** No physics, health or beat logic changed: the player's board rides exactly as before, and the
@@ -221,7 +229,9 @@ The owner: "Michelle just is there to hold pixies hand to get her started.  She 
   apart by `hands()`), the arms not crossed. Driven through step 1 with the stick forward: the hands let go within
   0.3 s, step 2 begins at 0.6 s, Michelle turns round by 1.5 s and rides from there (20 mph by 7 s), never more
   than 1.2 cm a frame beyond her own speed, and at least 1.59 m from Pixie once free. Do it again: the hands
-  again. No console errors. The goofy mirror checked headless (the hands reach their points).
+  again. Steering right at once, steering left, creeping, jump then stand: no snap, never ridden through. No
+  console errors. The goofy mirror checked headless (the hands reach their points). The hands are measured at
+  the wrist joints: the two hand meshes overlap there rather than clasp finger by finger.
 - Not verified: frame rate, sound, real touch and gamepad input, and how it feels to a new rider.
 
 ## Not done
