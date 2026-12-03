@@ -122,3 +122,5 @@ From CLAUDE.md (moved 2026-12-02): damage only in `onCrash`, the player's, while
 ## Rules that must not break (moved from CLAUDE.md)
 
 Must not break: damage only in `onCrash`, the player's, while riding with no ambulance (0 always sends it); a 30 mph+ nosedive is 60 + 3 per mph over 30, at most 78 (`nosediveDamage`), never a knockout by itself; 5 to 7 falls at 15 to 20 mph (the test); reset on a new ride, not on Resume; `?health=off`.
+
+Moved from CLAUDE.md 2026-12-03, full text: Must not break: damage only in `onCrash`, the player's, riding, no ambulance (0 always sends it); a 30 mph+ nosedive is 60 + 3 per mph over 30, at most 78 (`nosediveDamage`), never a knockout alone; 5 to 7 falls at 15 to 20 mph; `?health=off`.

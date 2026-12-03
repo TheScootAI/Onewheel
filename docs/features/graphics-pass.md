@@ -680,3 +680,5 @@ airier forest and the open trail read in motion (only fixed cameras were looked 
 ## Origin (moved from CLAUDE.md)
 
 - FPS readout example: `60 fps  low  844x390  1.06M tris  155 calls` (the pause menu's FPS button, off at first, is how the owner reports real frame rates).
+
+Moved from CLAUDE.md 2026-12-03, full text: Must not break: High's look (compare shots, `tools/imgdiff.mjs`); thinning drops a tree, never moves one (both switches off is the old forest, bit for bit); nothing is crowded out within 6 m of the dirt; low leaves over the centre line only in one stretch in five.

@@ -225,3 +225,5 @@ pop out of the sunbeams .  The beams are really what i had hoped for."
   band starts); no console errors. Day: the code path is unchanged (screenshots differ only within
   the build's own run-to-run noise). **Not checked** (no GPU here): how the fade looks while riding,
   the cost of the depth resolve and the grade's added arithmetic on the phone, frame rate.
+
+Moved from CLAUDE.md 2026-12-03, full text: Must not break: the light is baked into shader text at boot, so a change reloads like a preset; judge the palette with post on (sky values are linear and dark on purpose).

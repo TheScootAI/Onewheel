@@ -198,3 +198,5 @@ The far beam, the same command: the same draw calls and triangles at all three v
   great lake (water does not take it), Ultra and Medium shots, the pause menu, the look-back camera
   with the far beam, a climb (the deck pitches with part of the slope, so on a steep climb under
   throttle the beam meets the ground nearer: z 930 not shot).
+
+Moved from CLAUDE.md 2026-12-03, full text: Must not break: decided at boot, never added or removed mid-ride (off = intensity 0); day and Low/Medium have no light and no patch; off on the title screen, in a wipe-out and once the adapt ladder sheds (rest of the ride).

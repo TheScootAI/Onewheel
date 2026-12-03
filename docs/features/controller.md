@@ -233,3 +233,5 @@ nothing. No rumble of its own. No touch button: standing still the rider steps o
 ## Rules that must not break (moved from CLAUDE.md)
 
 Must not break: RB / R1 is look-back, never jump; riding sticks unchanged (the right stick looks round only in the Workshop); every send is short and `stop()` runs on pause, crash end, disconnect, a hidden page; no rumble while cruising; the menus still fit with the hint bar.
+
+Moved from CLAUDE.md 2026-12-03, full text: Must not break: RB / R1 is look-back, never jump; riding sticks unchanged (the right stick looks only in the Workshop); every send is short and `stop()` runs on pause, crash end, disconnect, a hidden page; no rumble while cruising; menus fit with the hint bar.

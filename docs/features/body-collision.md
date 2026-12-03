@@ -114,3 +114,5 @@ Feel: whether a near miss with a trunk now reads as fair at speed, and whether a
 throw a rider at 5 mph or only bump. The autopilot does not carve like a person: it rides the middle of
 the tread, so a person cutting the inside of a bend near a trunk will meet this rule more often than any
 measurement here shows.
+
+Moved from CLAUDE.md 2026-12-03, full text: Must not break: upright is as before; heights come from the solid's own source (`boulderTall`, cover `tops`, lake `top`), never a second copy; a collider without `collideAbove` counts as tall; tread rocks, sign panels, bridge rails keep their own rules.

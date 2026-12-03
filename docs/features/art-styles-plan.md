@@ -337,3 +337,5 @@ Room (984 bytes are needed; `node tools/docs_diff.mjs` after, owner quotes stay 
 ## Rules that must not break (moved from CLAUDE.md)
 
 Must not break: a style is a look only; Original is the fallback and its shader text stays byte for byte; new visuals are written for Original and a style kit replaces only what it lists (a `KITS` table with a default, never a bare ternary); a new feature is checked in each ready style before it ships; the launch page paints with no dependency on `app.js`.
+
+Moved from CLAUDE.md 2026-12-03, full text: Must not break: a look only; Original is the fallback, its shader text byte for byte; a style kit replaces only what it lists (a `KITS` table with a default); a new feature is checked in each ready style; the launch page paints without `app.js`.

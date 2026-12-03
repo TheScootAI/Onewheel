@@ -136,3 +136,5 @@ only draws the ones within 170 m.
 ## Rules that must not break (moved from CLAUDE.md)
 
 Must not break: `SIGN_RADIUS` 16.5 m follows the physics constants (the test holds it); left and right are tested by riding, not reasoned; a sign spot slides, it is never dropped; post and panel are one geometry in `land.js` for mesh, boards and bodies (friends and traffic keep clear: `signLane`).
+
+Moved from CLAUDE.md 2026-12-03, full text: Must not break: `SIGN_RADIUS` 16.5 m follows the physics constants; left and right are tested by riding; a sign spot slides, never dropped; post and panel are one geometry in `land.js` for mesh, boards and bodies (friends and traffic keep clear: `signLane`).

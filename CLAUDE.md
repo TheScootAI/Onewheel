@@ -40,6 +40,7 @@ Read this file, then ONLY the docs for the job in hand (`docs/features/`):
 | the Watercolour art style | `style-watercolor.md` (then `art-styles-plan.md`) |
 | the title screen's steps (`menuflow.js`) / rider switching / Start at (`checkpoints.js`) | `menu.md` / `rider-loading.md` / `checkpoints.md` |
 | segment timing, the Times screen | `segments.md` |
+| tail drag, steep descents | `tail-drag.md` |
 | speed numbers, pushback, TOP / BEST / sound / controls / goofy / stepping off, the quick stop (`stepoff.js`) / the ambulance / health | `speed.md` / `sound.md` / `controls.md` / `goofy.md` / `step-off.md` / `ambulance.md` / `health.md` |
 | how characters are built / motion on a straight | `characters.md` / `rider-motion.md` |
 | a controller in the menus, rumble / haptics | `controller.md` |
@@ -245,6 +246,7 @@ tools/
   build_riders.mjs rider_kit.mjs  rider characters
   rider_rootbeer.mjs rider_bolt.mjs rider_ranger.mjs rider_pixie.mjs rider_howlau.mjs rootbeer_pads.py rider_howlau_blender.py
   voices.mjs voice_add.mjs voicelib.mjs voices_align_el.mjs voices_cut_gaps.mjs  every line's script, voice tools
+  grades.mjs tailride.mjs  trail grades by kind; the autopilot with the tail drag
   sidewinder_profile.mjs  the Sidewinder GPX
   docs_diff.mjs  proves a CLAUDE.md reshuffle lost nothing
 editor/
@@ -322,17 +324,17 @@ Details: `docs/features/sidewinder.md`.
 
 ### Great lakes
 (the owner, of the small lake: "I didn't feel like it was a lake. I thought it was just a river for a short stretch. Leave that as it is and add a new large lake to go around with the items".) `land.js` `greatLake(k)`, `world/lakeplan.js`, `world/greatlake.js`; `tests/greatlake.test.mjs`.
-Must not break: the shore is the trail's line plus a gap (tread never in the water); its distance field is baked once per lake (`glGrid`), never searched in `groundHeight`; ONE sheet, `water.js` skips `out.great` cells; scan every lake.
+Must not break: the shore is the trail's line plus a gap; distance field baked once per lake (`glGrid`); ONE sheet (`water.js` skips `out.great`); scan every lake.
 Details: `docs/features/great-lakes.md`.
 
 ### Warning signs and tutorial signs
 ("when there is a sharp corner add a trail sign so I know to slow down"; tutorial: "add signs at the start of the trail like that to intro the controls and then one by a rock to show how to bonk", "have the signs be much further apart", then "spread out some more"; look: "make the trail signs look like hiking trail signs. Brown and white"; then "And if the rider hits a sign and not just the sign post they should go down.") `land.js` `trailBends` / `trailSigns` / `tutorialSigns` / `signCollide` / `signPanel`, `world/signs.js`; `tests/signs.test.mjs`, `tests/signpanel.test.mjs`.
-Must not break: `SIGN_RADIUS` 16.5 m follows the physics constants; left and right are tested by riding; a sign spot slides, never dropped; post and panel are one geometry in `land.js` for mesh, boards and bodies (friends and traffic keep clear: `signLane`).
+Must not break: `SIGN_RADIUS` 16.5 m follows the physics constants; left and right tested by riding; a sign spot slides, never dropped; post and panel are one geometry in `land.js` (`signLane`).
 Details: `docs/features/signs.md`.
 
 ### Landmarks
 (the owner: "Some more things like a tv tower, etc as well".) `land.js` `trailLandmarks` / `landmarkAt` / `landmarkCollide`, `world/landmarks.js`; `tests/landmarks.test.mjs`.
-Must not break: a landmark is a record like a place (pad, clearing, solids); while one is sited no other is (`siting`), and no sited point is within 180 m of another's pad, so build order cannot matter; nothing solid within `LANDMARK_CLEAR` 3 m of the centre line.
+Must not break: a landmark is a record like a place; build order cannot matter (`siting`, 180 m apart); nothing solid within `LANDMARK_CLEAR` 3 m of the centre line.
 Details: `docs/features/landmarks.md`.
 
 ### Berms, pump tracks and circuits
@@ -346,7 +348,7 @@ Must not break: the picker reads records only (berm tables, curvature, `landLie`
 Details: `docs/features/berm-jumps.md`.
 
 ### Flow sections
-(the owner: "Another good couple of features would be for a section to have like 8-10 high berms alternating on either side of the trail so you can ride up one, turn, ride down and back up the other side.  It is very flowy."; then "Those 8 berms that we did need to be spaces closer. Want to be able to go right down one and up the other. So they need to overlap a bit.") Nine 1.4 m berms 17 m apart (apex to apex), each one's fall overlapping the next one's rise (`flowWall`), at z 522 and 44106. `land.js` "Flow sections" (`FLOW_LIST`); `tests/flow.test.mjs`.
+(the owner: "Another good couple of features would be for a section to have like 8-10 high berms alternating on either side of the trail so you can ride up one, turn, ride down and back up the other side.  It is very flowy."; then "Those 8 berms that we did need to be spaces closer. Want to be able to go right down one and up the other. So they need to overlap a bit.") Nine 1.4 m berms 17 m apart (apex to apex), overlapping (`flowWall`), at z 522 and 44106. `land.js` "Flow sections" (`FLOW_LIST`); `tests/flow.test.mjs`.
 Must not break: `FLOW_LIST` is numbers; outside its zone the world is byte for byte as without (`setFlowSections`); no bend under `FLOW_RADIUS`; walls are ordinary berms; no landmark in a zone; check every section.
 Details: `docs/features/flow-section.md`.
 
@@ -360,6 +362,11 @@ Details: `docs/features/steep-drops.md`.
 Must not break: pickers read place records, `smoothBase`, curvature only, never move a short drop; from 10.7 mph a wall climbed across a groove throws; over 15 mph in a groove, a fall (`rutRide`; "you should not be able to ride in a rut over 15mph.  You will wobble and hit the side and fall for sure."); friends never bail.
 Details: `docs/features/long-steeps.md`.
 
+### Tail drag
+(the owner: "Now there is a down side of these hills and that is going down them. The tail drags and make a scraping sound and you loose control. The rider must commit and lean forward or go down hard! It is one of the hardest and most fun things to do, so we will spend some time to get it right."; then "So when heading down hill and pressing forward, the board should tilt down slightly so it is not scraping. That is why you need to commit and go! The riders should be saying something about that as well on these steeps. Most of my falls are going down these and also the most satisfying moments of riding one out.") Down a face past about 37% the board's tail drags (scrape, mush, sway, drag) until the rider leans on; stopped on it, a hard fall (cause 'tail'). `physics.js` "Tail drag", `health.js`, `audio.js` `_scrape`, `chatter.js` steep*; `tests/tailscrape.test.mjs`.
+Must not break: the player only (`sim.tailDrag`; off, the step is the old one, friends bit for bit); mirrored by `travelSign`; no scrape on ordinary trail or a mountain; more than a fall, less than a nosedive; voices silent until recorded (`PENDING_STEEP`).
+Details: `docs/features/tail-drag.md`.
+
 ### Grand hills
 (the owner: "And you still are not getting what i mean my a long steep hill.   Leave what you have, add two more spots though that are like THIS.", with two photos; then "the grand hill is actually a bit too long.  It still does not feel steep at the top.  It needs a drop into it I think.  I was not sure why HowLau stopped there.  maybe a few trees near the top to show the angle a bit more?  and the ruts are straght some and should be curvy, not criss crossing curve, but not just straing down.  Water does not take a path straight down.  There should be a clean line down though, even if it turns a bit."; then "grand hill ruts still just run down the sides along the trail.  They don't really force you to find a line.  and it still is not giving me a sense of steep.  Try a few more trees on the left at the top and then a couple near the edge further down to try and show depth?") `land.js` "Grand hills", `ruts.js`, `forest.js`; `tests/grandhill.test.mjs`.
 Must not break: `HILL_LIST` bounds are numbers; displaced features stay counted; groove walls 0.8 m off the line; no traffic.
@@ -367,24 +374,24 @@ Details: `docs/features/grand-hills.md`.
 
 ### Trail skills features
 (the owner: "Should add the occasional mountain bike obstacle near the side of the trail. Seesaw, balance beam, etc. they are fun on onewheels too."; then "Put the mountain bike skill things right in the middle of the path actually because they are hard to see.") `world/skillplan.js`, `world/skills.js`; `tests/skills.test.mjs`.
-Must not break: each stands ON the centre line (no rock, ledge or kicker); its surface never steps (but a drop's end, down); friends ride round it (`SKIRT`); the seesaw is 6.6 m, picked as 6; waves: see the write-up; no top-level value across the `land.js` / `skillplan.js` cycle.
+Must not break: each stands ON the centre line; its surface never steps (but a drop's end, down); friends ride round it (`SKIRT`); seesaw 6.6 m, picked as 6; no top-level value across the `land.js` / `skillplan.js` cycle.
 Details: `docs/features/skills.md`.
 
 ### Trail traffic
 (the owner: "Add mountain bikers randomly on the trail both coming and going. And then have other onewheelers just sending it full throttle on the track and hooting and hollering as they go by us. Both coming at us and passing us sometimes."; "Add hikers as well"; "the hikers and what not should be right on the edge of the trail".) `world/passersby.js` (logic), `world/folk.js`, `world/traffic.js`; `tests/passersby.test.mjs`, `tests/chatter.test.mjs`.
 Then "The hikers are a bit too quiet now, bump up their chances of saying something a little bit." and "The first Karin, Hiker, ranger, etc should all say something the first time. that way people playing for the first time know there are voices." (`PASSER_SPEAK_CHANCE`, `FIRST_KINDS`). Rangers, Karens always ("The rangers should always speak"; `SHOUT_WAIT`).
-Must not break: never solid, never in the way; onewheelers hold `ONEWHEEL_SPEED` 32 mph; lanes at the tread's edge, oncoming and overtaking on the player's LEFT; shouts go through `chatter.js` from the `SHOUTS` / `LINES` text the recordings were made from.
+Must not break: never solid, never in the way; onewheelers hold `ONEWHEEL_SPEED` 32 mph; lanes at the tread's edge, passing on the player's LEFT; shouts go through `chatter.js` from `SHOUTS` / `LINES`.
 Details: `docs/features/traffic.md`.
 
 ### Friends
 Up to two riders on real `BoardSim`s (decision above; the owner: "the other riders match my speed too well. If I slow down they should not slow right down. Fine for them to get ahead of me and then realize it and slow a bit for me to catch up. Or get way ahead and pull over and wait for slow poke ... and have a comment about it", "the other riders should just slow a bit here and there to let me get in front", "Don't let riders clip through each other"). `rider/buddy.js` (lead, pace, wait, yield, ponder, pit, chase), `rider/friends.js`; `tests/buddy.test.mjs`.
 Then (2026-12-01): "other riders are not able to get in front of me anymore.  they are always way back.": left behind at a slow place, a friend chases to the front (`LEFT_BEHIND`).
-Must not break: distances to people are metres of trail (`trailLength`), never `s`; riders who are up are solid (`separate`, the player never moved), one down is a pile-up; go to the fallen body; check the four-place friends screenshot before changing leads, sides or the lift.
+Must not break: distances are metres of trail (`trailLength`), never `s`; riders up are solid (`separate`), one down is a pile-up; check the four-place friends screenshot before changing leads, sides or the lift.
 Details: `docs/features/friends.md`.
 
 ### Taunt
 (the owner: "And I want a way to taunt the friends. L1 on the controller should give them a verbal taunt and then they will ride more aggressively and it will feel more like a race. Press it again to verbally move back to a friendly pattern.") L1 / LB or key G toggles the friends race / friendly (every ride starts friendly; Solo nothing); lines `PENDING_TAUNT` in `tools/voices.mjs`, silent until recorded. `buddy.js` race mode; `tests/taunt.test.mjs`.
-Then (2026-12-03): "We also need to work on the other riders when we taunt. They just seem to match my speed. We were going 20 together and then I floored it and they just stayed right in front of me at the same distance. They need some racing logic if we can.", then "The race a little to hard now. They seem to just go at max speed now. it is better, but I could not catch them at all.": racing friends ride their own pace (`RACE_PACE` 22 to 25 mph; a capped Redwood board holds 24.0), slower in bends (`RACE_CORNER`), a 4 s burst toward `V_RACE` only when a closing player is within 12 m (`RACE_BURST`, one per approach), else under `V_MAX`; no player speed in the target; friendly unchanged (hashed rides in `tests/taunt.test.mjs`).
+Then (2026-12-03): "We also need to work on the other riders when we taunt. They just seem to match my speed. We were going 20 together and then I floored it and they just stayed right in front of me at the same distance. They need some racing logic if we can.", then "The race a little to hard now. They seem to just go at max speed now. it is better, but I could not catch them at all.": racing friends ride their own pace (`RACE_PACE` 22 to 25 mph), slower in bends (`RACE_CORNER`), one 4 s burst per approach (`RACE_BURST`); no player speed in the target; friendly unchanged (`tests/taunt.test.mjs`).
 Details: `docs/features/taunt.md`.
 
 ### Look behind
@@ -394,7 +401,7 @@ Details: `docs/features/controls.md`.
 
 ### Body collision
 (the owner: "i think the collision with objects (rocks, boulders, trees, etc) is for the board only and not the rider. If either hit things you should fall.") The leaning body (four parts, `bodyPoints`) is tested at its own height after the board; into a solid over `BODY_CRASH` 2.4 m/s is a fall (`sim.bodyHit`), slower a bump. `physics.js` `_bodyHit`, `dims.js`, `collideAbove` in `groundcover.js` / `slowplan.js` / `lakeplan.js`; `tests/bodycollide.test.mjs`.
-Must not break: upright is as before; heights come from the solid's own source (`boulderTall`, cover `tops`, lake `top`), never a second copy; a collider without `collideAbove` counts as tall; tread rocks, sign panels, bridge rails keep their own rules.
+Must not break: upright is as before; heights come from the solid's own source (`boulderTall`, cover `tops`, lake `top`).
 Details: `docs/features/body-collision.md`.
 
 ### Voices
@@ -406,12 +413,12 @@ Details: `docs/features/voices.md`; recording log `docs/voices.md`.
 
 ### Pile-ups
 (the owner: "Build it on the main game and it is if anyone falls and anyone else hits that player or board, they go down too. Anyone could hit anyone...it can be funny actually. Should have dialogs for it as well.") Not trail traffic. `src/pileup.js`, `buddy.js` `_avoid`, `chatter.js`; `tests/pileup.test.mjs`.
-Must not break: decided in `pileup.js` only, from `sim.crashed` each step (`PILE_V` 3 m/s; friends creep past under it, `V_PAST`); health as a fall (x0.8), never the ambulance alone; planned falls wait (`FALL_CLEAR`); lines recorded (`PILEUP_LINES`).
+Must not break: decided in `pileup.js` only, from `sim.crashed` (`PILE_V` 3 m/s; `V_PAST`); health as a fall (x0.8), never the ambulance alone; planned falls wait (`FALL_CLEAR`).
 Details: `docs/features/pileups.md`.
 
 ### Wildlife
 (the owner: "Add some animals. Deer, a bear, squirrels, etc.") `world/fauna.js` (logic), `world/critters.js`, `world/wildlife.js`; `tests/fauna.test.mjs`.
-Must not break: not colliders, never in the way; `blocked(x, z)` is the ONE predicate for where nobody is put; animals mind the player (`riders[0]`); changing `SEED`, `minOff` / `maxOff` or `WHO` moves everybody: look at the start again.
+Must not break: not colliders, never in the way; `blocked(x, z)` is the ONE predicate for where nobody is put; animals mind the player (`riders[0]`).
 Details: `docs/features/wildlife.md`.
 
 ### Pop-in
@@ -448,17 +455,17 @@ Details: `docs/features/slowareas.md`.
 
 ### The ambulance
 (the owner: "If you crash from a 30mph+ nosedive there should be an ambulance and the ride is over."; 2026-12-01: "make it so falling at max speed just does a lot of damage, not instant kill anymore") `src/ambulance.js`, `world/rescue.js`, `rideover.js`, `audio.js` `siren`, `main.js` state `'over'`; `tests/ambulance.test.mjs`.
-Must not break: only a fall that empties the health meter sends it (reason `'health'`; never a nosedive alone; `?health=off`: nothing); other falls get up; `respawn()` refuses while `ambulance.holds`; it is stepped in `tick()`, is not solid, costs nothing until sent.
+Must not break: only a fall that empties the health meter sends it (`'health'`; never a nosedive alone; `?health=off`: nothing); stepped in `tick()`.
 Details: `docs/features/ambulance.md`.
 
 ### Health
 (the owner: "And i think we have a "health" meter. The more you fall the more damage you take. Falls at different speeds take more damage. And then the ambulance carts you off when you run out.") `src/health.js`, `hud.js` meter, `main.js` `onCrash`; `tests/health.test.mjs`.
-Must not break: damage only in `onCrash`, the player's, riding, no ambulance (0 always sends it); a 30 mph+ nosedive is 60 + 3 per mph over 30, at most 78 (`nosediveDamage`), never a knockout alone; 5 to 7 falls at 15 to 20 mph; `?health=off`.
+Must not break: damage only in `onCrash`, the player's, riding, no ambulance; a 30 mph+ nosedive is 60 + 3 per mph over 30, at most 78 (`nosediveDamage`), never a knockout alone.
 Details: `docs/features/health.md`.
 
 ### Art styles and the launch page
 (the owner: "Ok, I just love all the art styles.  On the first start page that just had the Click to Float button, we can add in the different art styles to select to load up.  Can we load that screen real quick and then load the rest of the app after with the correct textures."; "sorry I meant this page.  I just want 1-6, not 7 and 8.") `src/styles.js` (no imports, no three.js, no DOM), `index.html` `#launch`, `tests/styles.test.mjs`.
-Must not break: a look only; Original is the fallback, its shader text byte for byte; a style kit replaces only what it lists (a `KITS` table with a default); a new feature is checked in each ready style; the launch page paints without `app.js`.
+Must not break: a look only; Original is the fallback, its shader text byte for byte; a style kit replaces only what it lists (a `KITS` table); new features are checked in each ready style; the launch page paints without `app.js`.
 Details: `docs/features/art-styles-plan.md`.
 
 ### Watercolour (art style)
@@ -469,7 +476,7 @@ Details: `docs/features/style-watercolor.md`.
 ### Headlight
 (the owner: "How hard would it be to have the lights in the front of the onewheel actually cast light on the sunset setting? There are some points that are a bit dark and it would look cool to have the headlight showing light. But is that costly for the GPU?"; "Yes go ahead with both") At a sunset on High and Ultra one SpotLight (no shadows) on the player's board lights the way of travel. `timeofday.js` `headlightWanted` / `headlightLevel`, `board.js` `addHeadlight`, `env.js` spot guard; `tests/headlight.test.mjs`.
 Then: "The race a little to hard now. ... Also the light is great. I think it needs to light the ground less and light the distance more. I was riding into the the sunset and the ground was all lit up, seemed like I would not be able to see the light there in that situation. It is good, just some tweaks.": the beam is now a narrow, nearly level cone aimed 60 m out (half-angle 18°, decay 0.5), the ground at the feet stays dark (`tests/headlight.test.mjs`).
-Must not break: decided at boot, never added or removed mid-ride (off = intensity 0); day and Low/Medium have no light and no patch; off on the title screen, in a wipe-out and once the adapt ladder sheds (rest of the ride).
+Must not break: decided at boot, never added or removed mid-ride (off = intensity 0); day and Low/Medium have no light and no patch; off on the title screen, in a wipe-out and once the adapt ladder sheds.
 Details: `docs/features/headlight.md`.
 
 ### Step off at a stop, quick stop
@@ -479,12 +486,12 @@ Details: `docs/features/step-off.md`.
 
 ### Time of day
 (the owner: "The ride should be at sunset time too".) Day (default, unchanged, the easy level) or Sunset (the harder one: "We should mark that the Daytime level is easy and the Sunset level is harder. The visability is tougher....and it is awesome.", tagged on the picker). `src/timeofday.js`, `env.js`, `post.js`; `tests/timeofday.test.mjs`.
-Must not break: the light is baked into shader text at boot, so a change reloads like a preset; judge the palette with post on (sky values are linear and dark on purpose).
+Must not break: the light is baked into shader text at boot, so a change reloads; judge the palette with post on.
 Details: `docs/features/time-of-day.md`.
 
 ### Controller
 (the owner: "Make sure you can use a controller from the opening menu all the way through the game with haptic feedback".) `padnav.js`, `padui.js`, `rumble.js`, `input.js`; `tests/padnav.test.mjs`, `tests/rumble.test.mjs`, `tests/input.test.mjs`.
-Must not break: RB / R1 is look-back, never jump; riding sticks unchanged (the right stick looks only in the Workshop); every send is short and `stop()` runs on pause, crash end, disconnect, a hidden page; no rumble while cruising; menus fit with the hint bar.
+Must not break: RB / R1 is look-back, never jump; riding sticks unchanged; every send is short and `stop()` runs on pause, crash end, disconnect, a hidden page; no rumble while cruising.
 Details: `docs/features/controller.md`.
 
 ### Riding-straight motion
@@ -496,12 +503,12 @@ Details: `docs/features/rider-motion.md`.
 (the owner: "Try doing a graphics optimization pass like mentioned above.  And loosening the garden spacing still feels like it would help.  After that do another code review.  We have over night for you to work.  Could loosen the tree spacing away from the trail as well if it would help.") `post.js`, `env.js`, `forest.js` `THIN_CURVES`; `tools/gpucost.cjs`.
 Then: "I think you could do a few less trees as well to help with performace.  Performance is fine on High, still unplayable on my iPad at Ultra.  But if we free up some head room then we can add more details to other things as they come up": `quality.js` `TOUCH`. "I still think you could cut the amount of the number grass objects in half and it would still look good and increase performance?": `groundcover.js` `GRASS_THIN`, `?grass=1` the old amount.
 Then (2026-12-02, off the trail in a thick stretch): "I went off the trail and see all these trees close together and foliage.  This is where i think we could save triangles by thinning these areas out?  Also there are a bit too many branches that grow over the trail and block the vision.  It is good here and there but there are too many.": `forest.js` `CROWD` (`?crowd=0`), `OVERHANG` (`?overhang=0`).
-Must not break: High's look (compare shots, `tools/imgdiff.mjs`); thinning drops a tree, never moves one (both switches off is the old forest, bit for bit); nothing is crowded out within 6 m of the dirt; low leaves over the centre line only in one stretch in five.
+Must not break: High's look (`tools/imgdiff.mjs`); thinning drops a tree, never moves one (both switches off: the old forest); nothing crowded out within 6 m of the dirt.
 Details: `docs/features/graphics-pass.md`.
 
 ### Long bridges
 (the owner: "is there a really long bridge to go over?  Because that sound is so satisfying!!!!"; then "oh I can just go off the side of bridges.  THe railings do nothing.") `land.js` "Long bridges", `structures.js`, `water.js` (one sheet), `buddy.js` `deckHold`; `tests/longbridge.test.mjs`.
-Must not break: a river place with a wide `flat`, reach inside the slot; the deck never steps (`onDeck`); friends single file, nobody passes on it; rails are one geometry (`railCollide`), deck proper only; more in the write-up.
+Must not break: a river place with a wide `flat`; the deck never steps (`onDeck`); friends single file, nobody passes; rails are one geometry (`railCollide`).
 Details: `docs/features/long-bridges.md`.
 
 ### Segment timing

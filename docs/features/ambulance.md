@@ -99,3 +99,5 @@ and is an ordinary fall.
 ## Rules that must not break (moved from CLAUDE.md)
 
 Must not break: only a fall that empties the health meter sends it (reason `'health'`; never a nosedive alone; `?health=off`: nothing); other falls get up as before; `respawn()` refuses while `ambulance.holds`; it is stepped in `tick()` (so `__tf.ambulance.send()` + `__tf.run` play it out), is not solid, and costs nothing until sent.
+
+Moved from CLAUDE.md 2026-12-03, full text: Must not break: only a fall that empties the health meter sends it (reason `'health'`; never a nosedive alone; `?health=off`: nothing); other falls get up; `respawn()` refuses while `ambulance.holds`; it is stepped in `tick()`, is not solid, costs nothing until sent.

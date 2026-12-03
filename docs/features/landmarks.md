@@ -79,3 +79,7 @@ compound; `?z=985`), power line 1835, fire lookout 2336, turbines 2850.
 - Checked in screenshots, not on a phone: `t.landmarks.near` is what is drawn,
   `t.landmarks.group.visible = false` gives the before picture, and `t.sim.reset(s);
   t.chase.snap(t.sim)` moves the rider (see `playtest`).
+
+## Rules that must not break (moved from CLAUDE.md)
+
+Moved from CLAUDE.md 2026-12-03, full text: Must not break: a landmark is a record like a place (pad, clearing, solids); while one is sited no other is (`siting`), and no sited point is within 180 m of another's pad, so build order cannot matter; nothing solid within `LANDMARK_CLEAR` 3 m of the centre line.
