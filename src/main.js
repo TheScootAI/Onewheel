@@ -648,6 +648,10 @@ async function boot() {
   // (styles.js reads it). So here it is always behind us: docs/features/art-styles-plan.md, docs/features/menu.md.
   const launch = window.__tfLaunch || null;
   document.documentElement.classList.add('tf-go'); // (the page hides #launch and shows #loading by this class; a page without the inline script gets it here)
+  try { // (?launch only asked for the launch page: drop it so a later reload, a quality or time pick, is not sent back to it)
+    const lu = new URL(location.href);
+    if (lu.searchParams.has('launch')) { lu.searchParams.delete('launch'); history.replaceState(null, '', lu.toString()); }
+  } catch (e) { /* no history API */ }
   // Passed by hand: the tap was the browser's gesture for sound, made into an AudioContext there and then (audio.js
   // start() adopts it), so a ride started later by a controller button has sound. A controller press is no gesture:
   // the context then waits for the first tap, and the toast says so.
@@ -1061,13 +1065,23 @@ async function boot() {
       else b.removeAttribute('aria-current');
     });
     const show = navFor(step, menuPaused);
-    nav.back.hidden = !show.back;
+    // On the first step Back leads out of the menu to the launch page, to change the art style (the style is built in at boot).
+    nav.back.hidden = !(show.back || step === 0);
+    nav.back.textContent = step === 0 ? 'Art style' : 'Back';
+    nav.back.title = step === 0 ? 'Back to the launch page, to pick another art style' : '';
     nav.next.hidden = !show.next;
     startBtn.hidden = !show.ride;
     refreshMenu();
   }
   for (const b of menuEl.querySelectorAll('[data-go]')) b.addEventListener('click', () => goStep(Number(b.dataset.go)));
-  nav.back.addEventListener('click', () => goStep(backStep(step)));
+  nav.back.addEventListener('click', () => {
+    if (step > 0) return goStep(backStep(step));
+    // the launch page again (?launch shows it whatever was launched before), the saved pick selected; an address's ?style is dropped
+    const u = new URL(location.href);
+    u.searchParams.delete('style');
+    u.searchParams.set('launch', '1');
+    location.href = u.toString();
+  });
   nav.next.addEventListener('click', () => goStep(nextStep(step)));
   const riderIds = riderButtons.map((b) => b.dataset.r);
   const stepRider = (dir) => riderButtons[riderIds.indexOf(cycle(riderIds, riderChoice, dir))].click();
