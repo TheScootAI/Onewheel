@@ -48,7 +48,7 @@ Read this file, then ONLY the docs for the job in hand (`docs/features/`):
 
 **Open to-do from the owner: `docs/next.md`** (read it first).
 
-Elsewhere in `docs/`: `rules.md`, `gotchas.md` (long versions of the rules below), `measurements.md` (costs, ride figures), `threejs.md` (read before shadows, instancing, materials; threejs.org is not reachable: read `node_modules/three`), `lessons.md` (history).
+Elsewhere in `docs/`: `rules.md`, `gotchas.md` (long rules), `measurements.md` (costs), `threejs.md` (read before shadows, instancing, materials; threejs.org is not reachable: read `node_modules/three`), `lessons.md` (history).
 
 ## Quick facts
 
@@ -92,7 +92,7 @@ Skills: `.claude/skills/` (Layout). Hooks in `.claude/settings.json`: `session-s
   - **HowLau** (display name exactly "HowLau"; id and file `howlau`) is a friend of the owner's,
     dressed from a photo the owner sent ("Make a character called HowLau for him") (`tools/rider_howlau.mjs`;
     race plate "59" on the **left** thigh).  Recipe: `docs/features/characters.md`.
-  - **Redwood (Easy) steers from anywhere on the touch screen** (the owner: "When in redwood mode there should only be the right stick for turning no matter where i touch. On the phone i tend to grab in the middle and sometimes it is the left stick and i can't turn"): superseded by the speed stick (touch splits as in Skyline; `Input.steerOnly` unused).
+  - **Redwood (Easy) steers from anywhere on the touch screen** (the owner: "When in redwood mode there should only be the right stick for turning no matter where i touch. On the phone i tend to grab in the middle and sometimes it is the left stick and i can't turn"): superseded: touch splits as in Skyline (`steerOnly` unused).
   - Sticks (gamepad AND the two on-screen touch sticks, one mapping in
     `Input._sticks()`): left stick up/down = speed, right stick left/right = steer,
     and **nothing else**. Sticks moving the camera was tried and rejected ("nuts").
@@ -389,7 +389,7 @@ Details: `docs/features/grand-hills.md`.
 
 ### Trail skills features
 (the owner: "Should add the occasional mountain bike obstacle near the side of the trail. Seesaw, balance beam, etc. they are fun on onewheels too."; then "Put the mountain bike skill things right in the middle of the path actually because they are hard to see.") `world/skillplan.js`, `world/skills.js`; `tests/skills.test.mjs`.
-Must not break: each stands ON the centre line (the trail within its `wander`; no rock, ledge or kicker); its surface never steps (but a drop's end, down); friends ride round it (`buddy.js` `SKIRT`); the seesaw has no state; no top-level value across the `land.js` / `skillplan.js` cycle.
+Must not break: each stands ON the centre line (the trail within its `wander`; no rock, ledge or kicker); its surface never steps (but a drop's end, down); friends ride round it (`buddy.js` `SKIRT`); the seesaw has no state, is 6.6 m, picked as 6 (`lengthen`; keep `SPECS.seesaw.L`); no top-level value across the `land.js` / `skillplan.js` cycle.
 Details: `docs/features/skills.md`.
 
 ### Trail traffic
