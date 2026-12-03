@@ -3886,14 +3886,22 @@ const _posts = [];
  * and the flow section's. Not the tutorial's, the sharp bends' (signChunk) or the skills' (skillplan.js).
  */
 function postsNear(z) {
+  // (all seven looked up before any is written: a lookup that builds lazily may itself ask for signs)
   const pz = pumpNear(z);
-  _posts[0] = pz && pumpSign(pz);
-  _posts[1] = steepSignNear(z);
-  _posts[2] = longSignNear(z);
-  _posts[3] = hillSignNear(z);
-  _posts[4] = slowSignNear(z);
-  _posts[5] = bridgeSignNear(z);
-  _posts[6] = flowSignNear(z);
+  const pump = pz && pumpSign(pz);
+  const steep = steepSignNear(z);
+  const long = longSignNear(z);
+  const hill = hillSignNear(z);
+  const slow = slowSignNear(z);
+  const bridge = bridgeSignNear(z);
+  const flow = flowSignNear(z);
+  _posts[0] = pump;
+  _posts[1] = steep;
+  _posts[2] = long;
+  _posts[3] = hill;
+  _posts[4] = slow;
+  _posts[5] = bridge;
+  _posts[6] = flow;
   return _posts;
 }
 /** `out` filled as signCollide's for a circle (x, z, radius) against the post at (px, pz), or null if they do not meet. */
