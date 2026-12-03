@@ -12,15 +12,17 @@ The game does not clear the zone. Every lake, cabin, landmark, steep drop, rut s
 sign of the generated trail stays exactly where it is (removing one would renumber the pickers and move
 things kilometres further on; `tests/sections.test.mjs` holds "outside the zone nothing changes" by hash).
 So each sculpt point and each feature is laid only where it does not meet something of the world's own,
-and is otherwise **dropped with a reason**. Measured from z 1000 to 16000 (a point every 10 m, 12 m spans):
+and is otherwise **dropped with a reason**. Measured from z 1000 to 16000 (a point every 10 m, 12 m spans;
+1501 spots), since 2026-12-03 (before it: 3 curve, 10 height, 198 rock):
 
-- a **curve** point is accepted at only a handful of spots (about 3175 to 3190, 3985 to 3990, 5630 to 5640, 11900);
-- a **height** point at the same spots and a few more (3920 to 3940);
-- a **rock** on roughly 1 metre in 8, a **berm** on about 1 in 18, kickers and drops on fewer.
+- a **curve** point is accepted at 131 spots, a **height** point at 198 (in 3790 to 3960: height 3760 to 3930, curve 3780 to 3910);
+- a **rock** or root at 361, a boulder at 393, a kicker at 215, ruts at 183, a seesaw at 166, a log at 123, a beam at 119, a drop at 118, a berm at 78.
 
-The shipped `editor/sample-section.json` (zone 5200 to 5800) loads and rides, but **none of its five
-features is built**: two are on the lake's level tread, one is in a steep drop, and sign and seesaw are
-kinds the game does not build yet. Please move the sample (see "What the editor must change").
+Water, cabins and landmarks now block only where they stand (within the band a sculpt moves), not for a
+whole place: `docs/features/editor.md` "What blocks a sculpt".
+
+The shipped `editor/sample-section.json` has since been moved to zone 3790 to 3960, where all five of its
+features are laid (`node tools/section_check.mjs editor/sample-section.json`).
 
 The editor can show all of this before a test ride: `sectionBlockers(lo, hi)` in `land.js` lists what is in
 the way (`[{ what, a, b, curve, timber, circle? }]`, trail parameter), and `sectionRidable(doc)` returns
@@ -63,12 +65,15 @@ Everything else is per item. An item is **dropped** (the rest is laid) when:
 
 - it reaches within `SECTION_MARGIN` 15 m of a zone end (the sculpt itself fades to exactly nothing over
   `SECTION_FADE` 16 m and is identically zero for the last `SECTION_EDGE` 4 m);
-- a curve / height point's span, or a terrain mound's circle, touches a place's ground (mountain,
-  Sidewinder, lake, great lake, river, stream, cabin), a pump track, flow section, grand hill, steep drop,
+- a curve / height point's span, or a terrain mound's circle, touches a mountain or a Sidewinder, comes
+  within its band (22 m either side for a height point, 32 m and more for a curve) of water, a cabin, a
+  landmark or what stands at a great lake (`secClear`), or touches a pump track, flow section, grand hill, steep drop,
   long steep, rut section, bridge, landmark, brush run, boulder garden, trail split, ford, skills feature,
   berm jump or sign; a curve also minds the trail's own berms and signed bends;
-- a tread feature stands where the trail's own could not (`ordinary(s) < 1`), on a kicker, ledge or
+- a tread feature stands on any of those (water, a cabin or a landmark within 3 m), on a kicker, ledge or
   rollers of the trail's own, on a berm jump, or on another feature of the section;
+- timber (seesaw, beam, log) stands on a berm, on a bend that strays more than 0.6 m off its straight line,
+  on a grade over 12% or uneven ground, or within 3 m of another's end; a boulder leaves no 1.1 m line;
 - a berm is too short for its height (`length < 2 * max(BERM_RAMP_MIN, height / BERM_RATE)`), stands where
   no berm may (beside water, a cabin, a landmark, a sign post), or on a berm of the trail's own;
 - its kind is not built yet.
@@ -85,7 +90,10 @@ whatever is authored there is dropped.
 | `kicker` | built | `s` is the foot of the ramp (`KICKER_LENGTH` 4.6 m on); `height` clamped 0.2 to 0.6 |
 | `drop` | built | `s` is the lip; the tread climbs before it (`DROP_LIP` back); `height` clamped 0.3 to `DROP_HEIGHT` 0.8 |
 | `berm` | built | `s` is its middle, `side`, `height` 0.5 to `FLOW_BERM` 1.4, `length` (metres of trail) |
-| `seesaw`, `beam`, `log`, `boulder`, `ruts`, `sign` | **not built** | dropped with `the game does not build a "<kind>" from a section yet` (`SECTION_UNBUILT`) |
+| `seesaw`, `beam`, `log` | built | the game's own seesaw, skinny and log ride **at the game's own length** (`SECTION_BUILDS.seesaw.L`, ...: no `length` parameter any more), `s` their middle, on the centre line; `SECTION_TIMBER_GAP` 3 m between two |
+| `boulder` | built | solid; `size` is its radius 0.35 to 1.2, `offset` 0.5 to 5 to `side`; in the tread it must leave a 1.1 m line |
+| `ruts` | built | a rut section's grooves over `length` 10 to 60 m about `s` |
+| `sign` | **not built** | dropped with `the game does not build a "sign" from a section yet` (`SECTION_UNBUILT`) |
 
 `SECTION_BUILDS` (land.js) has the numbers above as data.
 

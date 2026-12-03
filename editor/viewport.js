@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import {
+  SECTION_BUILDS,
   TRAIL_HALF_WIDTH,
   sideToSign,
   trailX,
