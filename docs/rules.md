@@ -287,3 +287,37 @@ Older wording of lines CLAUDE.md now says shorter:
       helpers.mjs                 autopilot ride and shared helpers (plain Node)
     **One world function.** Physics, meshing and placement all sample `land.js`. Never give
     a mesh its own idea of the ground. The world is endless: no global arrays of objects,
+
+    **Places** (`land.js`: `placeAt`, `trailPlaces`, `PLACE_PERIOD`) are somewhere to arrive at
+    every 520 m of trail, in a fixed rotation: meadow, mountain, stream, lake, cabin, river
+    (`PLACE_ORDER`); every second meadow is a great lake, every fourth mountain with the stream after
+    it a Sidewinder. A place is a small record of numbers everything reads (`groundHeight`,
+    `treeDensity`, `waterAt`; deeper than `WADE_DEPTH` is a wipe-out, cause `water`). Rules (`docs/rules.md`):
+
+    **Things on the tread have two halves that must agree.** Rocks and root mats are not in `groundHeight()` (the mesh is too coarse): `land.js` owns the list (`trailObstacles`, `obstacleAt`), physics adds it on the ground, `groundcover.js` draws each. Drops are in the trail profile (`rawProfile`, `trailDrops`). Change a shape in `land.js` only.
+
+    **Sign conventions live in one place**, the header of `physics.js` (yaw turns *left*, `steer > 0` turns right, `travelSign` -1 riding switch). Steering shipped mirrored twice by reasoning: change a sign only together with `tests/physics.test.mjs`.
+
+    The owner's rule for every session and repo: use subagents as much as possible; orchestrate, split, run independent jobs in parallel, pick each one's model by the job (Agent tool `model`): `fable` architecture, design, creative work, hard debugging, judgment reviews; `opus` substantial implementation, multi-file refactors, careful review; `sonnet` simple adjustments, tuning, small fixes, tests, docs, publishing; `haiku` mechanical lookups. Cheap models for simple work.
+
+      adapt.test.mjs ambulance.test.mjs audio.test.mjs berms.test.mjs health.test.mjs boardstyle.test.mjs brush.test.mjs buddy.test.mjs chatter.test.mjs idle.test.mjs
+      docs.test.mjs fauna.test.mjs greatlake.test.mjs input.test.mjs jump.test.mjs
+      landmarks.test.mjs longsteep.test.mjs menuflow.test.mjs checkpoints.test.mjs mountain.test.mjs padnav.test.mjs passersby.test.mjs physics.test.mjs riderload.test.mjs rumble.test.mjs
+      places.test.mjs segments.test.mjs ragdoll.test.mjs redwood.test.mjs ruts.test.mjs sidewinder-course.test.mjs sidewinder.test.mjs grandhill.test.mjs meadowcards.test.mjs
+      signs.test.mjs skills.test.mjs slowareas.test.mjs longbridge.test.mjs speedblur.test.mjs steepdrop.test.mjs timeofday.test.mjs headlight.test.mjs tools.test.mjs world.test.mjs
+      bermjump.test.mjs burn.test.mjs vista.test.mjs crowd.test.mjs pileup.test.mjs bart.test.mjs sections.test.mjs
+      lookback.test.mjs bodycollide.test.mjs taunt.test.mjs flow.test.mjs
+
+    Each entry: the owner's request, code, test, the rules that must not break, and where the full write-up is. Owner quotes are binding.
+
+    file it names is gone. Counts of trail features go stale when a feature takes slots: re-measure
+    with `node tools/where.mjs <kind>` and say which range (this file uses z 0 to 31200, 43.4 km of trail).
+
+    must not import three.js or touch the DOM. The
+    tests and the autopilot depend on it. So must
+
+      data/  sidewinder.json voice_takes/ rootbeer_pads.glb howlau_parts.json
+
+      features/  one write-up per feature
+
+    Kinds built, what blocks a sculpt: `docs/features/editor.md`.

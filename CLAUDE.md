@@ -8,8 +8,8 @@ three.js r187 + Vite, plain ES modules, no game engine and no physics library.
 asset pipeline, a control, a convention or a gotcha, update both in the same change.
 The owner asked for this explicitly. **A new module (or test, tool, skill) goes into the Layout
 tree in the same change**: `tests/docs.test.mjs` fails when a `src/` module is missing from it or a
-file it names is gone. Counts of trail features go stale when a feature takes slots: re-measure
-with `node tools/where.mjs <kind>` and say which range (this file uses z 0 to 31200, 43.4 km of trail).
+file it names is gone. Re-measure trail-feature counts with `node tools/where.mjs <kind>` and
+name the range (this file: z 0 to 31200, 43.4 km of trail).
 
 **This file is loaded whole into every session and every helper, so it stays short** (the test
 fails over 60 KB). A **new feature** gets its full write-up in `docs/features/<name>.md` and a 3 to
@@ -39,7 +39,7 @@ Read this file, then ONLY the docs for the job in hand (`docs/features/`):
 | art styles, the launch page (`styles.js`) | `art-styles-plan.md` |
 | the title screen's steps (`menuflow.js`) / rider switching / Start at (`checkpoints.js`) | `menu.md` / `rider-loading.md` / `checkpoints.md` |
 | segment timing, the Times screen | `segments.md` |
-| speed numbers, pushback, TOP / BEST / sound / controls / goofy / the ambulance / health | `speed.md` / `sound.md` / `controls.md` / `goofy.md` / `ambulance.md` / `health.md` |
+| speed numbers, pushback, TOP / BEST / sound / controls / goofy / stepping off, the quick stop (`stepoff.js`) / the ambulance / health | `speed.md` / `sound.md` / `controls.md` / `goofy.md` / `step-off.md` / `ambulance.md` / `health.md` |
 | how characters are built / motion on a straight | `characters.md` / `rider-motion.md` |
 | a controller in the menus, rumble / haptics | `controller.md` |
 | GPU cost, post chain, forest thinning | `graphics-pass.md` |
@@ -58,7 +58,7 @@ Elsewhere in `docs/`: `rules.md`, `gotchas.md` (long rules), `measurements.md` (
 
 ## Working with subagents
 
-The owner's rule for every session and repo: use subagents as much as possible; orchestrate, split, run independent jobs in parallel, pick each one's model by the job (Agent tool `model`): `fable` architecture, design, creative work, hard debugging, judgment reviews; `opus` substantial implementation, multi-file refactors, careful review; `sonnet` simple adjustments, tuning, small fixes, tests, docs, publishing; `haiku` mechanical lookups. Cheap models for simple work.
+The owner's rule for every session and repo: use subagents as much as possible, orchestrate, run independent jobs in parallel, and pick each one's model (Agent tool `model`): `fable` design, hard debugging, judgment reviews; `opus` substantial implementation, refactors, careful review; `sonnet` simple fixes, tuning, tests, docs, publishing; `haiku` mechanical lookups. Cheap models for simple work.
 
 Brief each fully (it knows nothing else). Decisions and the final report stay in the orchestrating session, which names each job's model.
 
@@ -111,6 +111,7 @@ Skills: `.claude/skills/`. Hooks (`.claude/settings.json`): `session-start.sh` i
     top speed in the upper left"): this ride's and the best ever (`tf-top-speed`); a new best toasts "New top speed 26.0 mph". `docs/features/speed.md`.
   - **Friends, not a race.** Up to two riders come along ("we are friends on an adventure
     ride together"): they let you pass ("if I send it and get in front for a bit that is fine"), catch up and take the front again ("the closest to a race we get"). No timer, positions or score; the taunt is opt-in ("Taunt"). Picked on the Friends step (Solo = none); "friends should default to Howlau and Gent". Behaviour: `docs/features/friends.md`.
+- **How steep is "steep"**: +16 m over 30 m (about 95% grade), climbed with side-to-side turns ("When I had said STEEP, I meant this!"); never default to mountain-grade numbers. `docs/features/editor.md`.
 - The owner plays on a phone held sideways (about 844 x 390 CSS px). Default is **High** everywhere, a phone included
   ("default to high quality not low", 2026-11-29): `pickQuality`, key `tf-quality-v2`; `adapt.js` sheds load. Ultra Lite was removed ("ultra lite is still unplayable.  So no need for it."). The
   whole title screen must fit that height (`@media (max-height: 480px)` in `index.html`); for performance ask for the pause menu's FPS readout.
@@ -216,6 +217,7 @@ src/
     dims.js  board dimensions shared by physics and models
     board.js  board model + poseBoard()
     rider.js  pose solver
+    stepoff.js  stepping off at a stop, the quick stop: state, eased weight
     idle.js  riding-straight motion
     skin.js  rigged character driven by the solved joints
     ragdoll.js  Verlet ragdoll for wipe-outs
@@ -228,13 +230,7 @@ tests/
   sections-world.mjs  the world outside a section, hashed
   fixtures/  section-*.json
   pileup-crew.mjs  the player and two friends with pile-ups, headless
-  adapt.test.mjs ambulance.test.mjs audio.test.mjs berms.test.mjs health.test.mjs boardstyle.test.mjs brush.test.mjs buddy.test.mjs chatter.test.mjs idle.test.mjs
-  docs.test.mjs fauna.test.mjs greatlake.test.mjs input.test.mjs jump.test.mjs
-  landmarks.test.mjs longsteep.test.mjs menuflow.test.mjs checkpoints.test.mjs mountain.test.mjs padnav.test.mjs passersby.test.mjs physics.test.mjs riderload.test.mjs rumble.test.mjs
-  places.test.mjs segments.test.mjs ragdoll.test.mjs redwood.test.mjs ruts.test.mjs sidewinder-course.test.mjs sidewinder.test.mjs grandhill.test.mjs meadowcards.test.mjs
-  signs.test.mjs skills.test.mjs slowareas.test.mjs longbridge.test.mjs speedblur.test.mjs steepdrop.test.mjs timeofday.test.mjs headlight.test.mjs tools.test.mjs world.test.mjs
-  bermjump.test.mjs burn.test.mjs vista.test.mjs crowd.test.mjs pileup.test.mjs bart.test.mjs sections.test.mjs
-  lookback.test.mjs bodycollide.test.mjs taunt.test.mjs flow.test.mjs
+  stepoff.test.mjs docs.test.mjs  the rest are named in Features
 tools/
   testsum.mjs  the tests, short
   where.mjs  a trail feature's count, positions
@@ -249,7 +245,6 @@ tools/
   voices.mjs voice_add.mjs voicelib.mjs voices_align_el.mjs voices_cut_gaps.mjs  every line's script, voice tools
   sidewinder_profile.mjs  the Sidewinder GPX
   docs_diff.mjs  proves a CLAUDE.md reshuffle lost nothing
-  data/  sidewinder.json voice_takes/ rootbeer_pads.glb howlau_parts.json
 editor/
   README.md  the trail editor (/editor/)
 .claude/
@@ -258,7 +253,6 @@ editor/
   skills/  add-scanned-asset brief-helper merge-branch playtest publish tune-ride voices
 docs/
   lessons.md voices.md measurements.md threejs.md rules.md gotchas.md  history, recordings, costs, three.js, rules
-  features/  one write-up per feature
 public/
   sw.js  the service worker
   manifest.webmanifest  web app manifest
@@ -268,22 +262,17 @@ public/
 ## Rules that keep it working
 
 **Headless-testable core.** `util.js`, `controls.js`, `adapt.js`, `ambulance.js`, `health.js`, `world/land.js`, `world/fauna.js`, `world/passersby.js`, `rider/physics.js`, `rider/buddy.js`, `rider/idle.js`,
-`rider/dims.js`, `rider/ragdoll.js`, `world/lakeplan.js`, `world/sidewinder.js`, `world/skillplan.js`, `world/brushplan.js`, `world/slowplan.js`, `course.js`, `timeofday.js`, `boardstyle.js`, `styles.js`, `menuflow.js`, `riderload.js`, `padnav.js`, `rumble.js`, `segments.js`, `pileup.js` and `chatter.js` must not import three.js or touch the DOM. The
-tests and the autopilot depend on it. So must `bermjumps.js`, `burnplan.js`, `meadowcards.js` and `vistaplan.js`. And `sections.js`, `sectioncheck.js`, `sectionload.js`.
+`rider/dims.js`, `rider/ragdoll.js`, `world/lakeplan.js`, `world/sidewinder.js`, `world/skillplan.js`, `world/brushplan.js`, `world/slowplan.js`, `course.js`, `timeofday.js`, `boardstyle.js`, `styles.js`, `menuflow.js`, `riderload.js`, `padnav.js`, `rumble.js`, `segments.js`, `pileup.js` and `chatter.js` must not import three.js or touch the DOM (the tests and autopilot depend on it). So must `bermjumps.js`, `burnplan.js`, `meadowcards.js` and `vistaplan.js`. And `sections.js`, `sectioncheck.js`, `sectionload.js`.
 
 **One world function.** Physics, meshing and placement all sample `land.js`; a mesh never has its own ground. The world is endless: no global arrays of objects, everything is generated per cell from a seeded RNG and cached in a `CellCache`.
 
-**Places** (`land.js`: `placeAt`, `trailPlaces`, `PLACE_PERIOD`) are somewhere to arrive at
-every 520 m of trail, in a fixed rotation: meadow, mountain, stream, lake, cabin, river
-(`PLACE_ORDER`); every second meadow is a great lake, every fourth mountain with the stream after
-it a Sidewinder. A place is a small record of numbers everything reads (`groundHeight`,
-`treeDensity`, `waterAt`; deeper than `WADE_DEPTH` is a wipe-out, cause `water`). Rules (`docs/rules.md`):
+**Places** (`land.js`: `placeAt`, `trailPlaces`, `PLACE_PERIOD`) are somewhere to arrive at every 520 m of trail, in the rotation `PLACE_ORDER` (meadow, mountain, stream, lake, cabin, river); a place is a record of numbers everything reads (`groundHeight`, `treeDensity`, `waterAt`; deeper than `WADE_DEPTH` is a wipe-out, cause `water`). Rules (`docs/rules.md`):
 - Shape wide things on `offTrail(x, z)`, never `nearestTrail`; a place's influence ends inside its slot and fades out (`docs/rules.md`).
 - Water sits in a basin (bed cut *or filled* to one profile, a rim round it). Running water crosses on a bridge (`trailBridges`); physics uses `surfaceHeight` (ground or deck), meshes `groundHeight`.
 - **The riding surface must never step along the trail**: a step up reads as the ground rising at 100 m/s. Decks ease into the ground at both ends; `_advance` treats any real step as a wall (over `STEP_MAX`) or a kerb.
 - Places need no downloads (`docs/rules.md`).
 
-**Things on the tread have two halves that must agree.** Rocks and root mats are not in `groundHeight()` (the mesh is too coarse): `land.js` owns the list (`trailObstacles`, `obstacleAt`), physics adds it on the ground, `groundcover.js` draws each. Drops are in the trail profile (`rawProfile`, `trailDrops`). Change a shape in `land.js` only.
+**Things on the tread have two halves that must agree.** Rocks and root mats are not in `groundHeight()`: `land.js` owns the list (`trailObstacles`, `obstacleAt`), physics adds it, `groundcover.js` draws it. Drops are in the trail profile (`rawProfile`, `trailDrops`). Change a shape in `land.js` only.
 
 **Riding switch is just riding** (the owner: "you should be able to go just as fast backwards. That is just riding switch"). `BoardSim.step` writes its speed laws for the way of travel (`sw = travelSign`) and mirrors them: the same pushback, buzz and nosedive either way. Pinned by `tests/physics.test.mjs`.
 
@@ -293,7 +282,7 @@ release jump right as i hit the rock for maximum bonk. If i also push the stick 
 moment I get an extra bonk boost." The RELEASE is the jump (`sim.preload`); a release from 0.14 s before
 to 0.1 s after the wheel meets a rock or root is a bonk (held through: a knock, a speed wobble over 20 mph (saved by easing off or holding jump): "Spots like this over 18mph and not actually bonking these things should cause me to lose control.  Maybe not fall, but get squirrelly for sure."; "don't have me wobbling when on the trail at speed.  it is annoying.  It should only happen when I am off trail or running over rocks and logs and such"; "the wobble is to fast back and forth.  It is like a spaz" (`SW_HZ` 2.2); before it "I am also not having any issues with hitting rocks or logs when going over 20mph like we talked about"; then "and still, when I am going over 20mph and run over logs and rocks in the trail, I should loose balance and bail if I do not slow down or press jump to lower myself"; "And do roots cause wobble?  They should"); at a lip it adds the hop.  Landing crooked bails ("When i land at an angle i should bail. The faster i am going the less the angle needs to be"): air steering past the takeoff carve twists the nose; over `landAngle(speed)` is cause `sideways`. Details: `docs/features/controls.md`.
 
-**Sign conventions live in one place**, the header of `physics.js` (yaw turns *left*, `steer > 0` turns right, `travelSign` -1 riding switch). Steering shipped mirrored twice by reasoning: change a sign only together with `tests/physics.test.mjs`.
+**Sign conventions live in one place**, the header of `physics.js`; change a sign only together with `tests/physics.test.mjs`.
 
 **Shared GLSL has one copy** (`env.js` atmosphere, `trees.js` foliage; `docs/rules.md`). Never paste a tuned copy.
 
@@ -316,7 +305,7 @@ to 0.1 s after the wheel meets a rock or root is a bonk (held through: a knock, 
 
 ## Features
 
-Each entry: the owner's request, code, test, the rules that must not break, and where the full write-up is. Owner quotes are binding.
+Each entry: request, code, test, rules that must not break, write-up. Owner quotes are binding.
 
 ### Mountains
 (the owner: "How about adding in going up a mountain, a spot to enjoy the view and then coming back down. Maybe a switchback or two along the way?") `land.js` `mountain(k)` / `mountainAt`, `structures.js` `buildLookout`; `tests/mountain.test.mjs`.
@@ -475,6 +464,11 @@ Details: `docs/features/art-styles-plan.md`.
 Must not break: decided at boot, never added or removed mid-ride (off = intensity 0); day and Low/Medium have no light and no patch; off on the title screen, in a wipe-out and once the adapt ladder sheds (rest of the ride).
 Details: `docs/features/headlight.md`.
 
+### Step off at a stop, quick stop
+(the owner: "Is it possible that when a rider stops he steps off the board and the board drops to it's resting position. They can keep their rear foot on and take the other foot off and put their hands on their hips? Or maybe there is a button to do it, which would allow us to try to perform a quick stop. and then when I press forward he puts his front foot back on and goes.") Stood still 0.8 s, no input: front foot down, hands on hips, board on its tail; X / Square or key X: a quick stop moving, off / on stopped. `rider/stepoff.js`, `physics.js` `QS_*`, `rider.js`, `poseBoard(…, rest)`; `tests/stepoff.test.mjs`.
+Must not break: a look only (the input reaches the board the same step; friends' rides unchanged); the quick stop never falls or nosedives, mirrored by `travelSign`, never in the air; no touch button; X while riding only.
+Details: `docs/features/step-off.md`.
+
 ### Time of day
 (the owner: "The ride should be at sunset time too".) Day (default, unchanged, the easy level) or Sunset (the harder one: "We should mark that the Daytime level is easy and the Sunset level is harder. The visability is tougher....and it is awesome.", tagged on the picker). `src/timeofday.js`, `env.js`, `post.js`; `tests/timeofday.test.mjs`.
 Must not break: the light is baked into shader text at boot, so a change reloads like a preset; judge the palette with post on (sky values are linear and dark on purpose).
@@ -527,7 +521,7 @@ Details: `docs/features/vista.md`.
 ### Trail editor sections
 (the owner: "What about making a trail editor that i could actually make some of these sections myself?"; "I was thinking i could edit on a desktop with a mouse and keyboard to make it easier. It could be in the same repo i suppose and just live at /editor? I just consider this a prototype that we may not keep so i do not want to screw anything up on the main game.") `editor/` writes a section's JSON; `/?section=draft` (or `=<url>`) rides it. `world/sections.js`, `land.js` "Sections" (`setSection`, an overlay), `sectioncheck.js`, `sectionload.js`; `tests/sections.test.mjs`.
 Must not break: the game never imports `editor/`; no section = the base world, nothing changes outside the zone; pickers read `base*` names; what meets the world's own is dropped, with a reason; no step.
-Kinds built: curve, height, terrain, rock, root, kicker, drop, berm, seesaw (6.6 m), beam, log, boulder, ruts; `sign` dropped (atlas full). Water, cabins and landmarks block a sculpt only where they stand (`secClear`), never a whole place.
+Then (2026-12-03): "I think you are underestimating how steep a hill a onewheel can climb. I just got up this steep! It took some side to side slow turns, but that is what we do in real life. Make 16 the max height before giving a warning and know that for yourself. When I had said STEEP, I meant this!": `SECTION_GRADE_WARN` 0.95 (a 16 m hill over the 30 m reach), `SECTION_GRADE_MAX` 1.5.
 Details: `docs/features/editor.md`.
 
 ## Publishing targets

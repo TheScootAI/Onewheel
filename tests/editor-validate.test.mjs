@@ -55,7 +55,7 @@ test('exported thresholds match game constants', () => {
   assert.ok(SECTION_UNBUILT.includes('sign') && !SECTION_UNBUILT.includes('seesaw'));
   assert.equal(SECTION_BUILDS.seesaw.as, 'seesaw');
   assert.ok(Math.abs(JUMP_IN - 0.9) < 1e-9);
-  assert.equal(MTN_GRADE_MAX, 0.95);
+  assert.equal(MTN_GRADE_MAX, 1.07);
   assert.ok(RULES.length >= 6);
 });
 

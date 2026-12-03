@@ -19,8 +19,8 @@ export const SECTION_SLANT_MAX = 1.5;
 export const SECTION_NARROW_MIN = 0.75;
 /** Rise per metre of trail (over 4 m): the steepest a section may be (a guard, not a measured limit; the owner rode a +16.8 m hill over a 30 m reach, a 99% grade, with slow side-to-side turns: "I think you are underestimating how steep a hill a onewheel can climb. I just got up this steep!"). */
 export const SECTION_GRADE_MAX = 1.5;
-/** ...and from this on it is said, not refused: 0.95 is what a 16 m hill over the editor's 30 m reach makes (the owner: "Make 16 the max height before giving a warning"; 16.75 m made 99%). */
-export const SECTION_GRADE_WARN = 0.95;
+/** ...and from this on it is said, not refused: 1.07 is what an 18 m hill over the editor's 30 m reach makes (the owner: "Make 16 the max height before giving a warning", then "Check that, make it 18! I just got up an 18 with enough speed!"; 16.75 m made 99%). */
+export const SECTION_GRADE_WARN = 1.07;
 /** m the tread may differ edge to edge (1.6 m) before a rider is tipped off it. */
 export const SECTION_TILT_MAX = 0.5;
 
@@ -87,7 +87,7 @@ export function sectionRidable(doc, { keep = false } = {}) {
         if (Math.abs(g) > Math.abs(g0) + 0.01) {
           stats.steepest = Math.max(stats.steepest, Math.abs(g));
           if (Math.abs(g) > SECTION_GRADE_MAX) note('grade', 'error', s, Math.abs(g), `a grade of ${Math.round(Math.abs(g) * 100)}% at ${Math.round(s)}: a section may be no steeper than ${Math.round(SECTION_GRADE_MAX * 100)}% (lower the hill, or give it a longer span)`);
-          else if (Math.abs(g) > SECTION_GRADE_WARN) note('steep', 'warn', s, Math.abs(g), `a grade of ${Math.round(Math.abs(g) * 100)}% at ${Math.round(s)}: a very steep face (a 16 m hill over a 30 m reach is the most that goes unsaid)`);
+          else if (Math.abs(g) > SECTION_GRADE_WARN) note('steep', 'warn', s, Math.abs(g), `a grade of ${Math.round(Math.abs(g) * 100)}% at ${Math.round(s)}: a very steep face (an 18 m hill over a 30 m reach is the most that goes unsaid)`);
         }
         trailPoint(s, TRAIL_HALF_WIDTH, _p);
         trailPoint(s, -TRAIL_HALF_WIDTH, _q);

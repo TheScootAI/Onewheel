@@ -223,3 +223,7 @@ route is a blank course (`?course=`) to author on, which costs nothing in the ma
 
 - **Verified in headless Google Chrome (1440×900, via CDP against `npm run dev` at `http://localhost:5173/editor/`)**: 3D terrain mesh & centre line rendering, top-down toggle (`T`) with left-side (`+x`) berm orientation visually confirmed, frame (`F`), click-to-place (`Rock`), dragging a marker along the trail snapped to 0.5 m, arrow nudge (+0.5 m), Undo/Redo, Validator error panel + click-to-select, Save `.json`, `localStorage` draft persistence across reload, Load JSON error banner on invalid files and clean reload of `sample-section.json`, zero console/page errors.
 - **Not verified**: hardware GPU frame rate under very large z windows (> 2 km), manual OrbitControls mouse feel, and Firefox testing (owner confirmed it loads in Safari).
+
+## Origin (moved from CLAUDE.md)
+
+    Kinds built: curve, height, terrain, rock, root, kicker, drop, berm, seesaw (6.6 m), beam, log, boulder, ruts; `sign` dropped (atlas full). Water, cabins and landmarks block a sculpt only where they stand (`secClear`), never a whole place.
