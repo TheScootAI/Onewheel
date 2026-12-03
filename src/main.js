@@ -698,7 +698,8 @@ async function boot() {
   };
   // the tail down a steep face (physics.js "Tail drag"; docs/features/tail-drag.md): the scrape starting, a commit, a face
   // ridden out, for the voices (chatter.js STEEP_EVENTS: silent until recorded). The scrape itself is heard (audio.js
-  // _scrape), seen (dust.js, the HUD's line) and felt (feel(): the 'scrape' channel) from sim.tailScrape.
+  // _scrape), seen (dust.js) and felt (feel(): the 'scrape' channel) from sim.tailScrape (a face's or a quick stop's slam);
+  // the HUD's "Lean forward" line from sim.faceScrape (a face's only).
   sim.onTail = (phase) => chatter.event({ type: 'steep', phase, who: 'player' });
   // a rut crossing rocked the board (physics.js "Ruts"): a jolt the camera feels, a thump, a rumble by the kick
   sim.onRut = (kick) => {

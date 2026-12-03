@@ -64,11 +64,19 @@ Measured on the trailhead (`tests/stepoff.test.mjs`; flat, Skyline, the same wit
 | 24 mph (Redwood) | 2 to 3.2 s | 1.3 to 2.1 s | |
 | 12 mph | 1 to 2.4 s | 0.7 to 1.4 s | |
 
-**On a steep face** the face's own rules still apply (`tail-drag.md`): a quick stop on the grand hill's plunge (0.48
-per metre) from 15 mph stops in 2.2 s and then throws you 'tail' a moment later; before the slam it never stopped there
-and threw you at 3.9 s (10 mph: 2.8 s; now it stops in 1.3 s with the load near full, no fall within 8 s). Half way down
-a long steep (0.37) it stops in 1.7 s (10 mph) / 2.3 s (15 mph), no fall (before: 5.0 / 6.4 s). That is the existing
-rule (stood still on a face too steep to stand on, the load fills), not the slam's: the slam adds no load.
+**On a steep face** the face's own rules still apply (`tail-drag.md`). A sweep (scratch script, base 1b8be58 against
+this): quick stops started where the face falls 0.35 per metre or more, on every long steep, the grand hills and the steep
+drops of z 0 to 31200, from 8, 10, 15 and 20 mph (164 runs), then nothing pushed for 8 s:
+- now **no run falls while the board is still moving** (pinned: `tests/stepoff.test.mjs`); before, two on the grand
+  hill's plunge (8 and 10 mph) never managed to stop and fell 'tail' moving;
+- the slam stops the board sooner, so higher up the face: on the plunge (6 runs) it then stands still on 0.48 per metre
+  and the tail load fills ('tail', 0.1 to 0.3 s after the stop), as braking to a stop with the stick there already does
+  at base; on three long-steep spots from 8 mph, left with nothing pushed, the board rolls away down the face and crosses
+  a rut over 10.7 mph ('rut', about 6 s after the stop; base, from its lower stop, did the same on two of the three, also
+  about 6 s after, given 16 s). In the game the foot goes back on as it rolls (`V_GO`) and a player holds the brake;
+- steep drops: no fall either way.
+So nothing new is thrown by the slam itself (it adds no load); stopping on a face too steep to stand on is the existing
+rule.
 
 - It is the motor braking, so it is within `-A_PEAK` with the slope's hold: down a steep it stops more slowly, up one
   more quickly. It never falls by itself: the brake replaces the lean, overload drains (it counts as easing off), a

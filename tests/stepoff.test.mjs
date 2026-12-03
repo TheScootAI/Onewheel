@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { STEP, StepOff } from '../src/rider/stepoff.js';
 import { BoardSim, QS_END, QS_SCRAPE, V_PUSHBACK, quickBrake } from '../src/rider/physics.js';
-import { trailGrandHills } from '../src/world/land.js';
+import { trailGrandHills, trailLongSteeps } from '../src/world/land.js';
 import { applyControls } from '../src/controls.js';
 import { autopilotSteer, DT, MPH } from './helpers.mjs';
 
@@ -265,22 +265,36 @@ test('the slam: never in the air; a crash clears it; with quickStop false nothin
   assert.equal(a.tailScrape, 0);
 });
 
-test('a quick stop on a face: the face\'s own tail rules still hold (stopped on the grand hill\'s plunge it can throw you, as before the slam)', () => {
-  const HILL = trailGrandHills(0, 31200)[0];
-  const sim = new BoardSim([], HILL.s + 6);
-  sim.tailDrag = true;
-  sim.v = 15 / MPH;
-  sim.quickStop = true;
-  let stopped = false;
-  for (let t = 0; t < 8 && !sim.crashed; t += DT) {
-    if (!stopped && Math.abs(sim.v) < 0.3) {
-      stopped = true;
-      sim.quickStop = false; // (stepoff.js: off)
+test('a quick stop on a steep face (grand hill plunge, long steeps): never a fall before it stands still', () => {
+  // (stood still on a face too steep to stand on, the face's own tail rule can then throw you, as braking to a stop there
+  // with the stick does: tail-drag.md. Before the slam a quick stop on the plunge could not stop at all and fell moving.)
+  const starts = [];
+  for (const [a, b] of [trailGrandHills(0, 31200)[0], trailLongSteeps(0, 31200)[1]].map((k) => [k.s, k.end ?? k.s + 120])) {
+    let n = 0;
+    for (let s = a - 10; s < b && n < 2; s += 2) {
+      const p = new BoardSim([], s);
+      p.tailDrag = true;
+      p.v = 1;
+      p.step(DT, { thr: 0, steer: 0, jump: false });
+      if (p.tailGrade >= 0.35) {
+        starts.push(s);
+        n++;
+        s += 6;
+      }
     }
-    sim.step(DT, { thr: 0, steer: autopilotSteer(sim), jump: false });
   }
-  assert.ok(stopped, 'it stops on the face');
-  assert.equal(sim.crashCause, 'tail', 'stood still on a face too steep to stand on: the tail load fills (tail-drag.md)');
+  assert.ok(starts.length >= 3, `faces found (${starts})`);
+  for (const s of starts)
+    for (const mph of [8, 10, 15, 20]) {
+      const sim = new BoardSim([], s);
+      sim.tailDrag = true;
+      sim.v = mph / MPH;
+      sim.quickStop = true;
+      let t = 0;
+      for (; t < 6 && !sim.crashed && Math.abs(sim.v) >= 0.3; t += DT) sim.step(DT, { thr: 0, steer: autopilotSteer(sim), jump: false });
+      assert.ok(!sim.crashed, `s ${s} from ${mph} mph: no fall while stopping (${sim.crashCause})`);
+      assert.ok(Math.abs(sim.v) < 0.3, `s ${s} from ${mph} mph: stopped within 6 s (${t.toFixed(2)})`);
+    }
 });
 
 test('a quick stop in pushback just brakes; Redwood the same; riding switch it is mirrored', () => {
@@ -295,8 +309,6 @@ test('a quick stop in pushback just brakes; Redwood the same; riding switch it i
   assert.ok(Math.abs(sw.time - fw.time) < 0.25, `switch ${sw.time} s, forward ${fw.time} s`);
   assert.ok(QS_END === STEP.V_STOP, 'the board is held still where the state machine counts it stopped');
 });
-
-// --- through the pose solver (three.js is a plain npm module: no renderer is needed)
 
 test('who steps off how: Trooper and Bolt (the robots) the old way, everyone else foot forward', async () => {
   const { offStyleOf, GOOFY } = await import('../src/rider/rider.js');

@@ -24,7 +24,8 @@ on a device: there is no GPU, speaker or controller in the build environment.
   axle, on flat ground) it digs in, whole `TAIL_DIG` 0.25 rad further on. So the commit a face asks for rises with its
   steepness (`sim.tailNeed`): nothing under about 37 % for a rider not braking, about 26 % braking in full.
 - Contact for `TAIL_ONSET` 1.2 m of travel (at `TAIL_ONSET_V` 2 m/s at least, so a stopped board gets there in 0.6 s)
-  is a scrape, `sim.tailScrape` 0..1. A kicker's back or a ledge's lip is over before that.
+  is a scrape, `sim.faceScrape` 0..1 (`sim.tailScrape`, what the sound, dust and rumble read, is the louder of it and a
+  quick stop's slam: `step-off.md`). A kicker's back or a ledge's lip is over before that.
 - Scraping: drag `TAIL_DRAG` 1.6 m/s^2, steering mushy (`TAIL_MUSH` half gone at full), a sway at `SW_HZ`
   (`TAIL_WOB` 0.12 rad roll, `TAIL_WOB_YAW` 0.25 rad/s yaw at full load; its own amplitude, never a speed wobble).
 - The fall: `sim.tailLoad` fills while the scrape is deeper than `TAIL_SAFE` 0.45 (that allowance only while moving;
@@ -46,7 +47,7 @@ The rest of the game:
 | Where | What |
 | --- | --- |
 | `health.js` | cause `'tail'`: `min(max(speed damage, min(TAIL_BASE 10 + 1.4 x speed damage, TAIL_MAX 55)), NOSE_MAX)`: 16 at 3 mph, 24 at 10 mph; never a knockout alone from full health, never more than a nosedive. `FALL_NAME` "a dragging tail" |
-| `hud.js` | while `tailScrape` > 0.15: "Lean forward — tail dragging" (the calm warn style); the fall: "Tail drag — commit and lean forward" |
+| `hud.js` | while `faceScrape` > 0.15 (never a quick stop's slam): "Lean forward — tail dragging" (the calm warn style); the fall: "Tail drag — commit and lean forward" |
 | `audio.js` | `_scrape()`: noise through a highpass 700 Hz and a band (`SCRAPE_BAND` 1500 to 2800 Hz) plus a sawtooth 90 Hz grind, chattered by a sawtooth LFO (`SCRAPE_CHATTER` 14 to 26 Hz), through the grit's soft cap; `SCRAPE_LEVEL` 0.16 at a full scrape, `SCRAPE_MIN` 0.35 at the first touch, louder from `SCRAPE_V` 2.5 m/s. Lazy: nothing is built until the first scrape. Not yet measured with `tools/soundlevel.cjs` |
 | `rumble.js` | channel `scrape`: a grinding buzz with the scrape, pulsed at the sway; mixed like the others, stopped by `stop()` |
 | `rider/dust.js` | a spray behind the trailing end (`TAIL_PUFFS` 26, `TAIL_PER_MS`, `TAIL_FLECK` light flecks, `TAIL_AT` 0.41 m) |

@@ -428,8 +428,8 @@ const RUT_HOLD = Math.sin(Math.atan(0.22));
 // (theta - TAIL_TOUCH - momentum) / TAIL_TRIM_FWD of full, nothing on anything gentler than about 37% for a rider who
 // is not braking, and braking hard makes it about 26%.
 //   * Contact that lasts TAIL_ONSET m of travel (counted at TAIL_ONSET_V at least, so a stopped board gets there too;
-//     a kicker's back or a ledge's lip passes first) is a scrape: `tailScrape` 0..1 (the sound, the dust, the HUD, the
-//     rumble, onTail('scrape')).
+//     a kicker's back or a ledge's lip passes first) is a scrape: `faceScrape` 0..1 (the HUD, onTail('scrape')), and
+//     `tailScrape`, the louder of it and a quick stop's slam (QS_SCRAPE): the sound, the dust, the rumble.
 //   * Scraping, the dirt drags (TAIL_DRAG m/s^2 at full), the steering goes mushy (TAIL_MUSH of it gone at full) and the
 //     board sways (TAIL_WOB of roll and TAIL_WOB_YAW of yaw at full load, at SW_HZ: the speed wobble's slow sway, its
 //     own amplitude, never a speed wobble). Moving, a scrape dug in under TAIL_SAFE is only that (it scrapes, drags and
