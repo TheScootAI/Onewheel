@@ -346,6 +346,19 @@
       /* a short landscape phone (874 x 292): wider-than-16:9 crops so the row stays short */
       @media (max-height: 340px) { #launch { gap: 8px; padding: 6px 24px; } #launch h1 { font-size: 44px; } #styleLabel { display: none; } #stylePick img { aspect-ratio: 2.3 / 1; } #stylePick button b { padding: 3px 4px 4px; } }
     </style>
+    <style id="style-watercolor">
+      /* the Watercolour style's menu and HUD colours (html[data-style], set by the launch page's tap or main.js;
+         docs/features/style-watercolor.md): colours only, never a size, so the menus fit exactly as in Original.
+         Indigo shade and a warm ochre wash, from the painting's shadow tint and lights; the HUD gets a deeper
+         shadow because the painted horizon is pale paper where Original's sky is darker. */
+      html[data-style='watercolor'] { --accent: #f0c27e; --glass: rgba(40, 36, 74, 0.5); }
+      html[data-style='watercolor'] .overlay { background: radial-gradient(ellipse at 50% 60%, rgba(46, 40, 86, 0.28), rgba(24, 22, 46, 0.76)); }
+      html[data-style='watercolor'] #launch { background: radial-gradient(ellipse at 50% 55%, rgba(52, 46, 96, 0.55), rgba(20, 18, 38, 0.9)); }
+      html[data-style='watercolor'] #loading { background: #1a1930; }
+      html[data-style='watercolor'] #fade { background: #15142a; }
+      html[data-style='watercolor'] .speed, html[data-style='watercolor'] #hint { text-shadow: 0 0 4px rgba(30, 26, 60, 0.75), 0 2px 14px rgba(30, 26, 60, 0.6); }
+      html[data-style='watercolor'] .meta { text-shadow: 0 0 3px rgba(30, 26, 60, 0.85), 0 1px 8px rgba(30, 26, 60, 0.6); }
+    </style>
   </head>
   <body>
     <canvas id="view" tabindex="0"></canvas>
@@ -499,7 +512,7 @@
         <p id="styleLabel">Art style</p>
         <div id="stylePick" role="radiogroup" aria-labelledby="styleLabel">
           <button data-style="default" role="radio" aria-checked="true" class="sel"><img src="assets/styles/default.webp" alt="" width="320" height="180" loading="eager" decoding="async" /><b>Original</b></button>
-          <button data-style="watercolor" role="radio" aria-checked="false" disabled><img src="assets/styles/watercolor.webp" alt="" width="320" height="180" loading="eager" decoding="async" /><b>Watercolour</b><small>soon</small></button>
+          <button data-style="watercolor" role="radio" aria-checked="false"><img src="assets/styles/watercolor.webp" alt="" width="320" height="180" loading="eager" decoding="async" /><b>Watercolour</b></button>
           <button data-style="storybook" role="radio" aria-checked="false" disabled><img src="assets/styles/storybook.webp" alt="" width="320" height="180" loading="eager" decoding="async" /><b>Storybook</b><small>soon</small></button>
           <button data-style="lowpoly" role="radio" aria-checked="false" disabled><img src="assets/styles/lowpoly.webp" alt="" width="320" height="180" loading="eager" decoding="async" /><b>Low-poly</b><small>soon</small></button>
           <button data-style="pixar" role="radio" aria-checked="false" disabled><img src="assets/styles/pixar.webp" alt="" width="320" height="180" loading="eager" decoding="async" /><b>Pixar</b><small>soon</small></button>

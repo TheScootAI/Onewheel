@@ -193,7 +193,7 @@ export const WATERCOLOR = {
   // The first version's (34 cycles, 0.0022) shimmered at every edge while riding: "too trippy ... too wavy". Then it
   // went, and the owner asked for some back: "It needs to feel a bit more like you are in the painting. Maybe try
   // them around 6" (tools/swim.cjs edges, day: 11.1 the first version, 2.4 with none, 6.0 this; sunset 2.7, 5.8). Kept broad: at
-  // the same swim a fine one jitters twice as much frame to frame (art-styles.md, "Calm in motion").
+  // the same swim a fine one jitters twice as much frame to frame (style-watercolor.md, "Calm in motion").
   wobble: [5.2, 0.0034],
   pool: [0.0034, 1.6, 0.7], // pigment pools at colour edges: tap reach (screen heights), gain, darkest
   smear: 0.5, // 0..1 how far colour is dragged along an edge (never across it): brush strokes

@@ -104,7 +104,7 @@ export const DAPPLE_DEEPEN = Math.max(0, 0.2 * Math.min(1, Math.max(0, (35 - TIM
 /** True at a low sun: the terrain then says it is the ground (owGround), for LOW_SUN_GLSL below. */
 export const LOW_SUN = TIME.groundLift > 0 || TIME.rim > 0;
 
-// --- The watercolour (timeofday.js STYLE; docs/features/art-styles.md). None of this text exists in the default style.
+// --- The watercolour (timeofday.js STYLE; docs/features/style-watercolor.md). None of this text exists in the default style.
 // Direct light on solid things comes in washes: N.L settles into three flat values with soft (wet) edges between
 // them, in every built-in material at once (the Lambert and Standard light chunks call owBandNL). owWash = 0 keeps
 // plain Lambert: the terrain sets it (level ground under a 35 degree sun sits right on a step, and a hillside

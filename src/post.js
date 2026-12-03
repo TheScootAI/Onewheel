@@ -243,14 +243,14 @@ class Bloom {
   }
 }
 
-// --- The watercolour (timeofday.js STYLE; docs/features/art-styles.md), all of it in the grade: no pass and no buffer
+// --- The watercolour (timeofday.js STYLE; docs/features/style-watercolor.md), all of it in the grade: no pass and no buffer
 // is added (the style has no light shafts and no bloom, so there are fewer). Per pixel it reads one small noise
 // texture twice and the scene four more times. None of this text exists in the default style.
 //   WC_UV     the paper is read, and the scene is read a little off its place by its broad wobble: the painting's
 //             edges breathe. It is fixed to the paper (the screen), so it is kept BROAD (STYLE.wobble[0], about 5 cycles
 //             a screen height) and small (STYLE.wobble[1] times uWash, `?wash=`): a fine one (34 cycles, the first
 //             version) shimmered at every edge while riding and the owner felt sick ("too trippy ... too wavy").
-//             tools/swim.cjs counts it (art-styles.md, "Calm in motion")
+//             tools/swim.cjs counts it (style-watercolor.md, "Calm in motion")
 //   WC_PAINT  (linear, before tone mapping) four taps on the diagonals: colour is dragged along the calmer
 //             diagonal (along an edge, never across it: brush strokes, and the LOD dither and leaf cut-outs melt),
 //             and pigment pools dark where the colour changes

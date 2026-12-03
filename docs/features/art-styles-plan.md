@@ -8,8 +8,8 @@ textures." And: "sorry I meant this page.  I just want 1-6, not 7 and 8."
 The six, in his order: **1 Original** (the default, what `main` is today), **2 Watercolour**, **3 Storybook**,
 **4 Low-poly papercraft**, **5 Pixar**, **6 Cartoon**. Journey (7) and Ink and wash (8) are NOT wanted.
 
-Status: the **foundation is built** (below, "What is built"); **no style is merged yet**, so five tiles read
-"soon". Each style is one helper's job, done **one after another** (below, "Merge order").
+Status: the **foundation is built** (below, "What is built"); **Watercolour is merged and ready** (2026-12-03,
+`docs/features/style-watercolor.md`); four tiles read "soon". Each style is one helper's job, done **one after another** (below, "Merge order").
 
 ## Where the styles are today
 
@@ -18,7 +18,7 @@ body collision, look behind, flow sections, the editor, pile-ups, tutorial signs
 
 | Style | id (`?style=`) | Branch (tip) | Builds on | Own code | Write-up on its branch |
 | --- | --- | --- | --- | --- | --- |
-| Watercolour | `watercolor` | `wc-feel` (7fc8d91) | | knobs in `timeofday.js` (`WATERCOLOR`, `STYLE`, `?wash=`), `tools/swim.cjs` | `docs/features/art-styles.md` |
+| Watercolour | `watercolor` | **merged** (`wc-feel` 7fc8d91) | | knobs in `timeofday.js` (`WATERCOLOR`, `STYLE`, `?wash=`), `tools/swim.cjs` | `docs/features/style-watercolor.md` (on main) |
 | Storybook | `storybook` | `sb-feel` (6c27361) | watercolour | `src/storybook/` (7 modules, 1745 lines) | `docs/features/art-styles2.md` |
 | Low-poly papercraft | `lowpoly` | `worktree-agent-a34e2a0df19387b80` (076082f) | | `src/style.js`, `src/world/lowpoly.js` (701), `treemetrics.js` | `docs/features/art-styles2.md` |
 | Pixar | `pixar` | `pixar-hair` (7c69be6) | cartoon | `src/toon/` (4 modules, 1295 lines) | `docs/features/art-styles2.md` |
@@ -161,7 +161,7 @@ each produce a `main` the other cannot merge into.
 
 | # | Merge | Hot spots | Effort |
 | --- | --- | --- | --- |
-| 1 | **Watercolour** (`wc-feel`) | Clean. Move `pickStyle` out of `timeofday.js` to `styles.js` (keep `STYLE`, `WASH`, `styled`), rewrite the style part of `tests/timeofday.test.mjs` (it pins watercolour as the default), `tools/swim.cjs` needs `style=` in its URLs. Rule to keep: nothing fixed to the screen moves the picture at a high frequency (the owner felt sick) | small: half a session, `sonnet` or `opus` |
+| 1 | **Watercolour** (`wc-feel`): **DONE** 2026-12-03 (conflicts only in `timeofday.js` and its test: the headlight and the style both appended there, both kept). | Clean. Move `pickStyle` out of `timeofday.js` to `styles.js` (keep `STYLE`, `WASH`, `styled`), rewrite the style part of `tests/timeofday.test.mjs` (it pins watercolour as the default), `tools/swim.cjs` needs `style=` in its URLs. Rule to keep: nothing fixed to the screen moves the picture at a high frequency (the owner felt sick) | small: half a session, `sonnet` or `opus` |
 | 2 | **Cartoon** (`git merge 8df827e`: MERGE the commit, never cherry-pick it, or step 4's `pixar-hair`, which contains it, brings the same changes back as conflicts) | `timeofday.js`, `env.js`, `post.js`, `trees.js` (142 lines: drawn leaf clumps), `terrain.js`, `water.js`, `groundcover.js`, `tests/timeofday.test.mjs`, `README.md`; `art-styles.md` is add/add. Resolutions exist on `style-front` (drop ink and journey). `ART` and `STYLE` are both null in Original and never both set | medium: one session, `opus` |
 | 3 | **Storybook** (`sb-feel`; its last watercolour commits are re-made copies of `wc-feel`'s, not the same commits. Measured, `wc-feel` x `sb-feel`: `post.js`, `water.js`, `tools/swim.cjs` and `art-styles.md` are identical; conflicts only in `timeofday.js`, `tests/timeofday.test.mjs`, `README.md`; its `env.js`, `forest.js`, `groundcover.js`, `terrain.js`, `trees.js` are watercolour's plus the storybook's hooks) | `main.js` (riders are `Doll`s, four downloads skipped: use `KIT`), `index.html` skin to its own block, `OBJECTS` to `KIT === 'storybook'` in about 20 world files, check the new features list above (sign panels, boulders, rails, look behind at a doll's face). Its doc says "colliders identical": re-check against body collision | medium to large: one to two sessions, `opus`, review by `fable` |
 | 4 | **Pixar** (`pixar-hair`, on cartoon) | The same 20 files as storybook, each now a three-way `KIT` pick: introduce the `KITS` table here (rule 2) instead of nested ternaries. `src/toon/character.js` is one skinned mesh per rider: look behind, pile-ups, the ragdoll, goofy riders, race plates 51 / 59 on the LEFT thigh. `critters.js`, `dust.js`, `board.js` | large: two sessions, `opus`, review by `fable` |
@@ -176,6 +176,19 @@ checked against a `main` that had no body collision, solid sign panels or rails;
 pass; (e) five styles times two times of day times four presets is 40 looks: `tools/shotset.cjs` per merge.
 
 ## Steps for the helper merging one style
+
+Learned from the first merge (Watercolour), in brief: the baseline comes FIRST, before `merge_branch.mjs`
+(shots and shader hashes of the commit you start from); the conflicts were only where `main` and the branch
+both appended to the same file end (resolve by keeping both); `timeofday.js` now imports `STYLE_NAME` from
+`styles.js` and derives its knob from it (`STYLE = STYLE_NAME === 'watercolor' ? WATERCOLOR : null`): add the
+next knob the same way (`ART = STYLE_NAME === 'cartoon' ? ... : null`), never a second pick. The shader proof:
+a `shotset` view whose `js` hashes `gl.getShaderSource` of every `renderer.info.programs` entry (with the
+`#define SHADER_NAME` lines removed), sorted, at z 700 day High and sunset High with `style=default`: the sets
+before and after must be equal (63 and 64 programs at the time). The tile picture: `shotset` with the recipe's
+URL and a `js` that injects `body > *:not(canvas#view) { display: none !important }`, then crop / resize /
+WebP as in "The tiles' pictures". A style's menu colours: colours only in `<style id="style-<id>">`, never a
+size, so the fit checks hold by construction (still shoot them).
+
 
 1. `git checkout -b style-<id> <current main>`; read this file, the style's own write-up on its branch
    (`git show <branch>:docs/features/art-styles*.md`), `docs/rules.md`, `docs/threejs.md`.

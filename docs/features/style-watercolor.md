@@ -1,29 +1,36 @@
-# Art styles (experiment branches)
+# Watercolour (art style 2, `?style=watercolor`)
 
 The owner (2026-12-02): "I would like for you to make a branch and try a different art style ... another
 branch with an art style that is like water colors(?).  Like this image.  ... Same game, same layout, just
 different style." The image: a hand-painted storybook scene (a round stone pool with swirling blue-teal
 water, spiky strokes of grass, rounded leafy bushes with painted edges, warm dappled gold light, soft
-purple-blue shadows).
+purple-blue shadows). Then (2026-12-03): "Ok, I just love all the art styles. On the first start page ... we
+can add in the different art styles to select to load up."
 
-Each style lives on its own branch and is that branch's default. This file has one section per style
-(a sibling branch has a cartoon style; the two files are merged by hand).
+Picked on the launch page (its tile), by `?style=watercolor`, or by the saved `tf-style`. **How a style is
+chosen, saved and loaded, and the rules every style keeps, are in `art-styles-plan.md`** (the registry is
+`src/styles.js`; this branch's own `pickStyle` / `STYLE_NAMES` went there in the merge). What is left in
+`src/timeofday.js` is the knobs: `WATERCOLOR`, `STYLE` (= `WATERCOLOR` when `STYLE_NAME` is `watercolor`,
+else null), `WASH` / `pickWash` (`?wash=`), `styled()`. Menu and HUD colours: `<style id="style-watercolor">`
+in `index.html` (colours only, never a size).
 
-## The switch (shared by every style)
+## Merged into main (2026-12-03)
 
-- `src/timeofday.js`: `pickStyle(params)`, `STYLE_NAME`, `STYLE` (the style's knobs, or `null`), `styled()`.
-  `tests/timeofday.test.mjs` pins it.
-- `?style=default` is the look the game has always had, on the same build, to compare. `?style=watercolor`
-  asks for the painted one; no parameter gives the branch's own style. It is **URL only** (never stored):
-  an experiment must not leak into a save.
-- It is decided once when the module loads and **built into shader text at boot**, exactly like the time of
-  day: every line of style GLSL is left out of the default style's text (`STYLE ? ... : ''`), so the
-  default pays nothing. A change needs a reload.
-- In Node there is no `location`: the style is always `default`, `STYLE` is `null`, `TIME` is the preset
-  object itself. The headless tests and the autopilot see the game as it has always been.
-- It changes pictures only: nothing in `land.js`, `physics.js`, the pickers, the audio or the UI reads it.
-- Checked: `?style=default` against shots taken before the branch (five views): mean difference 1.1 to 5.5
-  of 255, the same as two shots of one build (4.2 to 6.3: the wind and the clouds move).
+The first style merged (branch `wc-feel`, `7fc8d91`). Conflicts only in `src/timeofday.js` and
+`tests/timeofday.test.mjs` (the headlight and the style both appended there: both kept). Everything else
+merged by itself. Checked after the merge:
+
+- **Original is unchanged**: `?style=default` against shots of the commit before the merge (day High,
+  sunset High with the headlight, day Low, title, Workshop) and every compiled program's vertex and
+  fragment source (hashed, `SHADER_NAME` lines left out) at z 700 day High (63 programs) and sunset High
+  (64): identical sets.
+- **The headlight** works in the watercolour: `styled()` keeps the sunset preset's `headlight`, and the
+  spot light's diffuse goes through the same banded light as the sun (`owBandNL` is in the shared
+  `RE_Direct` chunks).
+- Looked at in the watercolour at 844 x 390: day and sunset High (headlight on), title steps, Workshop,
+  launch page. Menus fit at 390 x 664, 844 x 390 and 874 x 292 (the style block changes colours only).
+- The tile's picture (`public/assets/styles/watercolor.webp`) re-shot from the merged branch with the
+  recipe in `art-styles-plan.md`.
 
 ## Watercolour
 

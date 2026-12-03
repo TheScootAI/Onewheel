@@ -116,7 +116,7 @@ kept on the device (`tf-segment-bests`); the **Times** screen lists them.
 
 **Portrait phone**: the launch screen and first title step ask you to turn the phone sideways (an animated phone, CSS only; a hint, not a gate), and the launch screen reminds you to turn the sound up (and flip the iPhone's silent switch).
 
-**Launch page and art styles**: the first page (title, Let's Float!) shows before any of the game is downloaded, and is where the art style is picked: Original, and five more on the way (Watercolour, Storybook, Low-poly, Pixar, Cartoon; "soon" until each is merged). Each tile is a small screenshot of its style (`public/assets/styles/<id>.webp`, the same spot on the trail for all six). The game then loads in that style; the pick is remembered (`tf-style`), `?style=<id>` asks for one by address. `src/styles.js`, `docs/features/art-styles-plan.md`.
+**Launch page and art styles**: the first page (title, Let's Float!) shows before any of the game is downloaded, and is where the art style is picked: Original or Watercolour (a hand-painted look: washes of light, a paper grade; `docs/features/style-watercolor.md`), and four more on the way (Storybook, Low-poly, Pixar, Cartoon; "soon" until each is merged). Each tile is a small screenshot of its style (`public/assets/styles/<id>.webp`, the same spot on the trail for all six). The game then loads in that style; the pick is remembered (`tf-style`), `?style=<id>` asks for one by address. `src/styles.js`, `docs/features/art-styles-plan.md`.
 
 **Workshop** (top right of the title screen, also when paused): your board up on a workbench, resting on its
 tail bumper. Drag to look round it and pick the colour of the **rail guards** (Rider keeps your
@@ -447,7 +447,7 @@ Workshop), `post.js`, `quality.js`, `adapt.js` (load shedding), `util.js`.
   `?friends=trooper,gent` picks who rides along (`?friends=` for nobody), `?controls=redwood`,
   `?course=sidewinder`, `?time=sunset`, `?nopost` bypasses post-processing, `?nosw`
   unregisters the service worker and deletes its cache (built pages only).
-- **Art style (experiment branch)**: this branch paints the same game as a watercolour by default; `?style=default` is the usual look on the same build, `?style=watercolor` asks for the painted one (`docs/features/art-styles.md`). `?wash=N` sets how much the painting moves (0 the calm version, 1 the default, up to 2).
+- **Art style**: `?style=watercolor` (or `default`) asks for a style by address, never saved (`src/styles.js`); `?wash=N` sets how much the Watercolour painting moves (0 the calm version, 1 the default, up to 2; `docs/features/style-watercolor.md`). `tools/swim.cjs` measures how much a style's picture swims in motion.
 - **Publishing**: `npm run build` for GitHub Pages (a push to `main` deploys it), `npm run
   build:artifact` for the claude.ai artifact; the `publish` skill and `tools/ship.mjs` do both.
 
