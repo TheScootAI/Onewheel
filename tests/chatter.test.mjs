@@ -1296,3 +1296,109 @@ test('the conversations are recorded: every turn is in voices.json, word for wor
     assert.ok(long > 4 && long < 25, `conversation ${i + 1} takes ${long} s`);
   }
 });
+
+// --- steep faces (docs/features/tail-drag.md; the owner: "The riders should be saying something about that as well on these
+// steeps."). Recorded 2026-12-03 (STEEP_LINES in tools/voices.mjs, appended to the sprites; docs/voices.md).
+test('the steep lines are recorded: STEEP_LINES of each of the nine in voices.json word for word, in recording order, after the taunt lines', async () => {
+  const { STEEP_LINES, SCRIPTS } = await import('../tools/voices.mjs');
+  const { STEEP_EVENTS, TAUNT_EVENTS } = await import('../src/chatter.js');
+  const voices = JSON.parse(readFileSync(new URL('../public/assets/voices/voices.json', import.meta.url), 'utf8'));
+  assert.deepEqual(Object.keys(STEEP_LINES).sort(), ['bolt', 'gent', 'howlau', 'mannequin', 'michelle', 'pixie', 'ranger', 'rootbeer', 'trooper']);
+  for (const [c, evs] of Object.entries(STEEP_LINES)) {
+    const taunts = TAUNT_EVENTS.flatMap((e) => voices[c].lines[e]);
+    let t = Math.max(...taunts.map((l) => l.t + l.d));
+    const want = [];
+    for (const e of STEEP_EVENTS) {
+      assert.ok(evs[e]?.length >= 1, `${c} ${e}`);
+      assert.deepEqual((voices[c].lines[e] || []).map((l) => l.text), evs[e], `${c} ${e}`);
+      want.push(...evs[e]);
+      for (const l of voices[c].lines[e]) {
+        assert.ok(l.d > 0.5 && l.d < 4.5, `${c} ${e}: ${l.d} s`);
+        assert.ok(l.t >= t, `${c} ${e} "${l.text}" at ${l.t}: after the line before`);
+        t = l.t + l.d;
+      }
+    }
+    // the script's last lines are these, in this order
+    assert.deepEqual(SCRIPTS[c].lines.slice(-want.length), want, `${c}: the script ends with the steep lines`);
+    assert.equal(SCRIPTS[c].events.length, SCRIPTS[c].lines.length);
+  }
+});
+
+test('every voice sprite stays at or under 2,000,000 bytes (Gent is the closest)', () => {
+  const voices = JSON.parse(readFileSync(new URL('../public/assets/voices/voices.json', import.meta.url), 'utf8'));
+  for (const [id, v] of Object.entries(voices)) {
+    const size = readFileSync(new URL('../public/assets/' + v.file, import.meta.url)).length;
+    assert.ok(size <= 2_000_000, `${id}: ${size} bytes`);
+  }
+});
+
+test('steep faces with the recorded lines: a friend calls the scrape and cheers the clear, the player commits, a tail fall gets steepFall; sparse', async () => {
+  const { STEEP_EVENTS } = await import('../src/chatter.js');
+  const voices = JSON.parse(readFileSync(new URL('../public/assets/voices/voices.json', import.meta.url), 'utf8'));
+  const lines = () => Object.fromEntries(Object.entries(voices).map(([id, v]) => [id, v.lines]));
+  const state = riding({ player: 'rootbeer', friends: ['howlau', 'gent'] });
+  const steep = (said) => said.filter((l) => STEEP_EVENTS.includes(l.event));
+  const ch = new Chatter(lines(), 5);
+  run(ch, 1, state);
+  ch.event({ type: 'steep', phase: 'scrape', who: 'player' });
+  let s = steep(run(ch, 4, state));
+  assert.equal(s.length, 1);
+  assert.equal(s[0].event, 'steepScrape');
+  assert.ok(['howlau', 'gent'].includes(s[0].character), `a friend calls it: ${s[0].character}`);
+  assert.ok(STEEP_LINES_OF(voices, s[0].character, 'steepScrape').includes(s[0].text));
+  // a second scrape inside the cooldown (20 s) says nothing
+  run(ch, 4, state);
+  ch.event({ type: 'steep', phase: 'scrape', who: 'player' });
+  assert.deepEqual(steep(run(ch, 4, state)), [], 'scrape cooldown');
+  ch.event({ type: 'steep', phase: 'commit', who: 'player' });
+  s = steep(run(ch, 4, state));
+  assert.equal(s.length, 1);
+  assert.equal(s[0].event, 'steepCommit');
+  assert.equal(s[0].character, 'rootbeer', "the player's own rider commits");
+  assert.equal(s[0].who, 'player');
+  run(ch, 4, state);
+  ch.event({ type: 'steep', phase: 'clear', who: 'player' });
+  s = steep(run(ch, 6, state));
+  assert.equal(s.length, 1);
+  assert.equal(s[0].event, 'steepClear');
+  assert.ok(['howlau', 'gent'].includes(s[0].character));
+  run(ch, 4, state);
+  ch.event({ type: 'crash', who: 'player', cause: 'tail' });
+  const fall = run(ch, 6, state).filter((l) => l.character !== 'rootbeer');
+  assert.equal(fall[0].event, 'steepFall', 'a tail fall: the steep line, not the ordinary one');
+  assert.ok(['howlau', 'gent'].includes(fall[0].character));
+
+  // solo: nobody to call the scrape or cheer, only the player's own commit
+  const solo = riding({ player: 'rootbeer', friends: [], dist: [], down: [] });
+  const one = new Chatter(lines(), 5);
+  run(one, 1, solo);
+  const heard = [];
+  for (const phase of ['scrape', 'commit', 'clear']) {
+    one.event({ type: 'steep', phase, who: 'player' });
+    heard.push(...steep(run(one, 6, solo)));
+  }
+  assert.deepEqual(heard.map((l) => [l.character, l.event]), [['rootbeer', 'steepCommit']]);
+
+  // a friend whose bank lacks an event is never picked for it; with only such friends, nothing is queued
+  const bank = lines();
+  bank.gent = { ...bank.gent };
+  delete bank.gent.steepScrape;
+  for (let k = 0; k < 6; k++) {
+    const c = new Chatter(bank, 11 + k);
+    const st = riding({ player: 'michelle', friends: ['gent', 'howlau'] });
+    run(c, 1, st);
+    c.event({ type: 'steep', phase: 'scrape', who: 'player' });
+    const got = steep(run(c, 4, st));
+    assert.deepEqual(got.map((l) => l.character), ['howlau'], `seed ${11 + k}`);
+  }
+  const lone = new Chatter(bank, 3);
+  const gentOnly = riding({ player: 'michelle', friends: ['gent'], dist: [6], down: [false] });
+  run(lone, 1, gentOnly);
+  lone.event({ type: 'steep', phase: 'scrape', who: 'player' });
+  assert.equal(lone.queue.filter((q) => q.event === 'steepScrape').length, 0, 'nothing queued');
+});
+
+/** The recorded texts of one character's event. */
+function STEEP_LINES_OF(voices, c, e) {
+  return (voices[c].lines[e] || []).map((l) => l.text);
+}

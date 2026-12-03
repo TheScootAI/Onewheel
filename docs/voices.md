@@ -431,3 +431,45 @@ Mannequin (12.5 s, 213, 3), `michelle.6` (6.9 s, 178, 2), `pixie.6` (11.8 s, 233
 - **Cost**: 11,074 credits for the nine takes, about 2,220 for the nine transcriptions: 13,296 (account 43,624 -> 56,920
   of 128,620 used).
 - Nobody has heard them on a device.
+
+## The steep-face lines (2026-12-03)
+
+`STEEP_LINES` in `tools/voices.mjs` (`docs/features/tail-drag.md`; the owner: "The riders should be saying something
+about that as well on these steeps."): `steepScrape` x3, `steepCommit` x3, `steepClear` x3, `steepFall` x2 for eight
+riders, Gent 2 / 2 / 2 / 1 (95 lines), after the taunt lines in `SCRIPTS` and in the sprites.
+
+- **Voices**: each rider's ElevenLabs voice in `EL_VOICES`, unchanged.
+- **Takes**: ONE `eleven_v4` generation per rider (`generations_count` 1, the prompt exactly as `voice_add.mjs prompt`
+  prints it: the style tag before every line, `[long pause]` after each), each on its own flow: `howlau.9` (30.2 s, 859
+  credits, flow `70gmzVLCF7WofXVrtui4`; done first, end to end, as a pilot), `rootbeer.11` (40.6 s, 1,144,
+  `XUBtE7an0lbuc0qZGHI5`), `gent.9` (25.0 s, 672, `e757mr6iRpphb8zAukwl`), `michelle.8` (36.1 s, 1,087,
+  `k0EUk7UC58cfHMB6DX1J`), `mannequin.8` = the Trooper (35.3 s, 964, `5K7vz4seBg8519fICKK7`), `bolt.7` (40.0 s, 1,587,
+  `bBpcHj3muoIxJbH6Apj7`), `ranger.8` (31.7 s, 1,161, `UJaCji9uxP0VVEmgFKqB`), `pixie.8` (33.4 s, 1,084,
+  `423QEU7Lkb7kMxd67Vmz`), `trooper.8` = the Mannequin (35.5 s, 1,033, `YkvmxAvXQG8UiaEEkCCd`). `--from`: michelle 78,
+  trooper 75, gent 100, rootbeer 92, bolt 75, ranger 76, pixie 83, howlau 87, mannequin 79.
+- **Transcriptions** (`eleven_scribe_v1` on the attached mp3, on the take's own flow, 138 to 224 credits): no tag spoken,
+  every take said each line once and in order, except:
+  - **Bolt** said an extra "Commit alert. Weight forward." (10.9 to 12.8 s) after line 2. Cut by hand in `bolt.7.align.json`
+    (lines 1, 2 and 6 set from the transcription's word times: [4.02, 6.92], [8.42, 10.32], [24.18, 26.48]); the extra
+    phrase is in no line.
+  - **Rootbeer** said "Hearing that scrape?" for "Hear that scrape?": the script was reworded to what he said before appending.
+  - Spelling only: "draggin'" / "dragging", "Alright" / "All right", "Tally ho" / "Tallyho", "Wheee" / "Whee", Bolt's
+    "one hundred percent" / "100%".
+- **Appended, not rebuilt** (`voice_add.mjs append --cut words`): every old part decodes to the same samples (0 differ),
+  each new line found where it was put (match 0.73 to 1.00; the lowest Pixie's "So clean! Sparkle is impressed!" 0.73,
+  Michelle's "No brakes! Send it!" 0.79, Ranger's "Don't sit back on a steep, partner!" 0.81; the shift is the same for
+  every line of a take, so none moved), nobody else's entry changed, no old line moved.
+- **Gent's room**: the drafts had 11 lines for him; with 148,530 B left under 2 MB and his taunt batch at about 20 KB a
+  line, he was given 7 (one fall line, two of the rest). The dry run's joined sprite was 1,980,750 B: under the limit, so
+  all 7 went in. **19,250 B (1%) left**: nothing more for Gent without re-encoding his sprite smaller or dropping lines.
+- **Sizes** (bytes before -> after): michelle 1,207,814 -> 1,378,968; trooper 1,195,561 -> 1,366,898; gent 1,851,470 ->
+  1,980,750; rootbeer 1,558,715 -> 1,767,720; bolt 1,257,733 -> 1,447,355; ranger 1,173,069 -> 1,331,057; pixie
+  1,465,275 -> 1,650,692; howlau 1,280,225 -> 1,438,213; mannequin 1,270,533 -> 1,453,207. None over 2,000,000
+  (`tests/chatter.test.mjs` now pins that). Decoded (about 0.19 MB a second): Gent about 54 MB (282 s), the default
+  ride's three (Rootbeer, HowLau, Gent) about 140 MB.
+- **Cost**: 9,591 credits for the nine takes, 1,693 for the nine transcriptions: 11,284 (account 56,920 -> 68,204 of
+  128,620 used; 60,416 left, next refill 2026-12-29).
+- **Wiring**: none new (`chatter.js` already had the four events, waiting for the bank to have them). Tests:
+  `tests/chatter.test.mjs` (the lines in voices.json, sprite sizes, the real bank on a ride and solo, the cooldown, a
+  friend without the line), `tests/tailscrape.test.mjs`.
+- Nobody has heard them on a device.

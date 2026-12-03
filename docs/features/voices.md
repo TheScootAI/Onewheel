@@ -18,13 +18,17 @@ How each batch was recorded, cut and checked (voices, takes, flows, transcriptio
   Michelle 21, Trooper 20, Gent 43, Rootbeer 33, Bolt 20, Ranger 19, Pixie 25, HowLau 30, Mannequin 21: see
   Conversations and "More conversations, by cast" below; and since the pile-ups, nine pile-up lines each, events
   `pileHit` / `pileHurt` / `pileLook`: `pileups.md`; and six Bart Miller lines each, events `bartFall` / `bartSelf` /
-  `bartPush`: "Bart Miller lines" below), the strangers `parkranger` (6) and `karen` (7), and the trail traffic `hikerf` `hikerm`
+  `bartPush`: "Bart Miller lines" below; and since 2026-12-03 twelve taunt lines each (`taunt.md`) and the steep-face
+lines, events `steepScrape` / `steepCommit` / `steepClear` / `steepFall`: 3 / 3 / 3 / 2 each, Gent 2 / 2 / 2 / 1 (his
+sprite is 1,980,750 B of the 2,000,000 limit): `tail-drag.md`), the strangers `parkranger` (6) and `karen` (7), and the trail traffic `hikerf` `hikerm`
   (17 entries each), `biker` (10), `kidgirl` `kidboy` (15) and `wheeler` (10). A character without an
   entry is silent (`useVoices` skips it, `Chatter._can` returns false). The Trooper and the Mannequin
   swapped voices on request ("I feel the mannequin voice and the trooper voices are reversed"): `TAKES`
   in `tools/voices.mjs`.
-- **ElevenLabs budget** (account usage read 2026-12-02, after the second batch of conversations): creator tier,
-  29,794 of 128,620 characters used this month, 98,826 left, next refill 2026-12-29.
+- **ElevenLabs budget** (account usage read 2026-12-03, after the steep-face lines): creator tier,
+  68,204 of 128,620 characters used this month, 60,416 left, next refill 2026-12-29.
+- **Sprite size**: keep every sprite at or under 2,000,000 bytes (`tests/chatter.test.mjs`). Gent is at 1,980,750: no
+  more lines for him unless his sprite is re-encoded smaller or lines are dropped.
 - **Format**: `voices.json` is `{ id: { file: 'voices/<id>.mp3', lines: { event: [{ t, d, text }] } } }`
   (`t`, `d` seconds into the sprite; `d` is also how long the speaker is busy). Change a line in
   `tools/voices.mjs` (or `SHOUTS` / `LINES` in `passersby.js` for strangers and traffic), never by hand,
