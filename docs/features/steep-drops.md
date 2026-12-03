@@ -55,3 +55,5 @@ chute / roll-in on the ordinary trail, part of the trail profile (`rawProfile` a
 ## Rules that must not break (moved from CLAUDE.md)
 
 Must not break: the picker never samples the ground nor calls a landmark function (place records and `smoothBase` only); the face is a smooth curve, never a step; the landing transition must still be falling where a fast rider comes down.
+
+Must not break (moved from CLAUDE.md): the picker never samples the ground nor calls a landmark function (place records and `smoothBase` only).

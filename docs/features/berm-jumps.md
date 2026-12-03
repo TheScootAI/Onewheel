@@ -122,3 +122,5 @@ A ramp onto a boulder outside a berm's end, 0.7-0.95 m up; 29 in z 0-31200, 11 f
 ## Rules that must not break (moved from CLAUDE.md)
 
 Must not break: the picker reads records only (berm tables, curvature, `landLie`); nothing within `JUMP_IN` 0.9 m of the centre line; never a step either way; check every jump.
+
+Must not break (moved from CLAUDE.md): the picker reads records only; nothing within `JUMP_IN` 0.9 m of the centre line; never a step either way.

@@ -116,3 +116,5 @@ the tread, so a person cutting the inside of a bend near a trunk will meet this 
 measurement here shows.
 
 Moved from CLAUDE.md 2026-12-03, full text: Must not break: upright is as before; heights come from the solid's own source (`boulderTall`, cover `tops`, lake `top`), never a second copy; a collider without `collideAbove` counts as tall; tread rocks, sign panels, bridge rails keep their own rules.
+
+Must not break (moved from CLAUDE.md): upright is as before; heights come from the solid's own source (`boulderTall`, cover `tops`, lake `top`).

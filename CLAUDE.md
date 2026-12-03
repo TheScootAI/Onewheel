@@ -120,7 +120,7 @@ Skills: `.claude/skills/`. Hooks (`.claude/settings.json`): `session-start.sh` i
 - **Sound has to be heard on the phone's own speaker** ("I am not hearing sound"). Keep all three fixes (a tap, the silent switch, `LEVEL`: `sound.md`). The
   owner then said "the voices need to be louder": `VOICE_RMS` 0.11 / `VOICE_PEAK` 0.41, and the riding bed
   ducks to `DUCK` 0.4 under a spoken line. Later: "sound is not working from the start, i have to go in and adjust the sound to get it to work" (`sound.start()` on the first tap anywhere). Then "the sound is gone until i touch the screen again": pause only mutes. **There is no sound on / off
-  control** (removed at the owner's request, 2026-11-29: no Sound button or M key, an old `tf-mute` ignored).
+  control** (removed at the owner's request, 2026-11-29: no Sound button or M key, an old `tf-mute` ignored). The speed-rush wind is muted ("lets try muting the background \"Wind\" sound": `WIND_LEVEL` 0, `sound.md`).
 - **The tyre on dirt is the sound the owner cares about** ("the sound of the tire going
   over dirt when you are on a trail that is VERY ASMR"): `gritBuffer` in `audio.js`, separate grains. Made sandier: "less gravel and more sandy"; the gravel was "annoying, not ASMR" (10 dB down), "a smidge lower" (2 dB); then "still hard
   on the ears": `GRIT_LEVEL` 0.12. Details: `docs/features/sound.md`.
@@ -167,6 +167,7 @@ src/
   camera.js  chase camera, calm in a wipe-out
   hud.js  speed, battery, distance, TOP / BEST, toasts, subtitles
   audio.js  all sound, synthesised; voice sprites
+  voiceslice.js  voice lines cut from a sprite by byte range, decoded LRU
   post.js  light shafts, bloom, grade
   chatter.js  who says what, when
   course.js  which ride: always the endless trail
@@ -251,7 +252,7 @@ tools/
   pack_ground.py pack_structures.mjs build_props.mjs bake_valley_cards.mjs  asset packs
   build_riders.mjs rider_kit.mjs  rider characters
   rider_rootbeer.mjs rider_bolt.mjs rider_ranger.mjs rider_pixie.mjs rider_howlau.mjs rootbeer_pads.py rider_howlau_blender.py
-  voices.mjs voice_add.mjs voicelib.mjs voices_align_el.mjs voices_cut_gaps.mjs  voices
+  voices.mjs voice_add.mjs voicelib.mjs voices_align_el.mjs voices_cut_gaps.mjs voice_levels.mjs  voices
   grades.mjs tailride.mjs  grades by kind; autopilot with tail drag
   sidewinder_profile.mjs  the Sidewinder GPX
   docs_diff.mjs  proves a reshuffle lost nothing
@@ -271,7 +272,7 @@ public/
 
 ## Rules that keep it working
 
-**Headless-testable core** (tests and autopilot depend on it) must not import three.js or touch the DOM: `util.js`, `controls.js`, `adapt.js`, `ambulance.js`, `health.js`, `course.js`, `timeofday.js`, `boardstyle.js`, `styles.js`, `menuflow.js`, `riderload.js`, `padnav.js`, `rumble.js`, `segments.js`, `pileup.js`, `chatter.js`, `rider/{physics,buddy,idle,dims,ragdoll}.js`, `world/{land,fauna,passersby,lakeplan,paper,treemetrics,sidewinder,skillplan,brushplan,slowplan,bermjumps,burnplan,meadowcards,vistaplan,sections,sectioncheck,sectionload}.js`.
+**Headless-testable core** (tests and autopilot depend on it) must not import three.js or touch the DOM: `util.js`, `controls.js`, `adapt.js`, `ambulance.js`, `health.js`, `voiceslice.js`, `course.js`, `timeofday.js`, `boardstyle.js`, `styles.js`, `menuflow.js`, `riderload.js`, `padnav.js`, `rumble.js`, `segments.js`, `pileup.js`, `chatter.js`, `rider/{physics,buddy,idle,dims,ragdoll}.js`, `world/{land,fauna,passersby,lakeplan,paper,treemetrics,sidewinder,skillplan,brushplan,slowplan,bermjumps,burnplan,meadowcards,vistaplan,sections,sectioncheck,sectionload}.js`.
 
 **One world function.** Physics, meshing and placement all sample `land.js`; a mesh never has its own ground. The world is endless: per-cell, seeded, in a `CellCache`.
 
@@ -320,7 +321,6 @@ Each entry: request, code, test, rules that must not break, write-up. Owner quot
 
 ### Mountains
 (the owner: "How about adding in going up a mountain, a spot to enjoy the view and then coming back down. Maybe a switchback or two along the way?") `land.js` `mountain(k)` / `mountainAt`, `structures.js` `buildLookout`; `tests/mountain.test.mjs`.
-Must not break: metres along the trail use `trailAhead` / `trailLength`, never `s + dist`; the tread lies level across at `MTN_GRADE`; no rocks, roots, kickers or drops.
 Details: `docs/features/mountains.md`.
 
 ### Sidewinder
@@ -341,7 +341,6 @@ Details: `docs/features/signs.md`.
 
 ### Landmarks
 (the owner: "Some more things like a tv tower, etc as well".) `land.js` `trailLandmarks` / `landmarkAt` / `landmarkCollide`, `world/landmarks.js`; `tests/landmarks.test.mjs`.
-Must not break: a landmark is a record like a place; build order cannot matter; nothing solid within `LANDMARK_CLEAR` 3 m of the centre line.
 Details: `docs/features/landmarks.md`.
 
 ### Berms, pump tracks and circuits
@@ -351,17 +350,14 @@ Details: `docs/features/berms-pump-tracks.md`.
 
 ### Berm jumps
 (the owner: "There should be some spots where there is a boulder at the end of a berm that you can ride off of and get air"; then "you can make some work in the reverse.  I assume at some point i will turn around and run it in reverse.") `world/bermjumps.js`, `land.js`, `groundcover.js`; `tests/bermjump.test.mjs`.
-Must not break: the picker reads records only; nothing within `JUMP_IN` 0.9 m of the centre line; never a step either way.
 Details: `docs/features/berm-jumps.md`.
 
 ### Flow sections
 (the owner: "Another good couple of features would be for a section to have like 8-10 high berms alternating on either side of the trail so you can ride up one, turn, ride down and back up the other side.  It is very flowy."; then "Those 8 berms that we did need to be spaces closer. Want to be able to go right down one and up the other. So they need to overlap a bit.") Nine 1.4 m berms 17 m apart (apex to apex), overlapping (`flowWall`), at z 522 and 44106. `land.js` "Flow sections" (`FLOW_LIST`); `tests/flow.test.mjs`.
-Must not break: `FLOW_LIST` is numbers; outside its zone the world is byte for byte as without.
 Details: `docs/features/flow-section.md`.
 
 ### Steep drops
 (the owner: "there should be some spots where the other riders come to a stop at and contemplate going forward because the drop is so steep. Always a fun time.") `land.js` `trailSteepDrops` / `steepAhead` / `trailSteepSigns`, `buddy.js` `_ponder`; `tests/steepdrop.test.mjs`.
-Must not break: the picker never samples the ground nor calls a landmark function (place records and `smoothBase` only).
 Details: `docs/features/steep-drops.md`.
 
 ### Long steeps and rut sections
@@ -397,7 +393,7 @@ Must not break: distances are metres of trail (`trailLength`), never `s`; riders
 Details: `docs/features/friends.md`.
 
 ### Taunt
-(the owner: "And I want a way to taunt the friends. L1 on the controller should give them a verbal taunt and then they will ride more aggressively and it will feel more like a race. Press it again to verbally move back to a friendly pattern.") L1 / LB or key G toggles the friends race / friendly (every ride starts friendly; Solo nothing); lines `PENDING_TAUNT` in `tools/voices.mjs`, silent until recorded. `buddy.js` race mode; `tests/taunt.test.mjs`.
+(the owner: "And I want a way to taunt the friends. L1 on the controller should give them a verbal taunt and then they will ride more aggressively and it will feel more like a race. Press it again to verbally move back to a friendly pattern.") L1 / LB or key G toggles the friends race / friendly (every ride starts friendly; Solo nothing); lines `TAUNT_LINES` in `tools/voices.mjs` (recorded). `buddy.js` race mode; `tests/taunt.test.mjs`.
 Then (2026-12-03): "We also need to work on the other riders when we taunt. They just seem to match my speed. We were going 20 together and then I floored it and they just stayed right in front of me at the same distance. They need some racing logic if we can.", then "The race a little to hard now. They seem to just go at max speed now. it is better, but I could not catch them at all.": racing friends ride their own pace (`RACE_PACE` 22 to 25 mph), slower in bends (`RACE_CORNER`), one 4 s burst per approach (`RACE_BURST`); no player speed in the target; friendly unchanged (`tests/taunt.test.mjs`).
 Details: `docs/features/taunt.md`.
 
@@ -408,11 +404,11 @@ Details: `docs/features/controls.md`.
 
 ### Body collision
 (the owner: "i think the collision with objects (rocks, boulders, trees, etc) is for the board only and not the rider. If either hit things you should fall.") The leaning body (four parts, `bodyPoints`) is tested at its own height after the board; into a solid over `BODY_CRASH` 2.4 m/s is a fall (`sim.bodyHit`), slower a bump. `physics.js` `_bodyHit`, `dims.js`, `collideAbove` in `groundcover.js` / `slowplan.js` / `lakeplan.js`; `tests/bodycollide.test.mjs`.
-Must not break: upright is as before; heights come from the solid's own source (`boulderTall`, cover `tops`, lake `top`).
 Details: `docs/features/body-collision.md`.
 
 ### Voices
 Recorded speech, one mp3 sprite per speaker (decision above; the owner: "Rootbeer has a catch phrase. 'I am Rootbeer...Rootbeer Float. Get it?'", "All the hikers and what not should have their lines recorded"; the Trooper and the Mannequin swapped voices: "I feel the mannequin voice and the trooper voices are reversed"; "Rootbeer is also known for singing a song in the ruts.  I forget how it goes but it is something about the rut itself."; "redo the rut song.  Cut out the whole last part from the Rootbeer part."; "Gent;s line that has Chin up needs to be redone, it does not sound like all his others"; "Record some conversations between the riders.  Do a trial with just Rootbeer, Howlau and Gent.  Rootbeer and Howlau are brother in laws.  Rootbeer married his sister.  Gent is visiting from England and they are showing him these trails."; then "Ok the conversations are great.  Can you make a bunch more between the different characters.  I don't have any other backgrounds or relationships for the rest so it is all up to your imagination."). `chatter.js`, `audio.js` `Sound.say`, `hud.say`, `tools/voices.mjs`, the `voices` skill; `tests/chatter.test.mjs`.
+Lines decoded one at a time (the owner: "Can you load the lines while they are riding, play them when ready and then discard them?"): sprites kept compressed, a line cut by byte range (`voiceslice.js`), decoded ahead from `chatter.upcoming()` or when said, an 8 MB LRU; `voices.json` `level` (`tools/voice_levels.mjs`) keeps the loudness; `tests/voiceslice.test.mjs`. Must not break: `upcoming()` reads only; a line later than `VOICE_LATE` 0.2 s is skipped, never played late; a rebuilt sprite gets its `level`. Details: `docs/features/voices.md`.
 Must not break: lines change in `tools/voices.mjs` (or `SHOUTS` / `LINES` in `passersby.js`), never by hand in `voices.json`; one speaker at a time, sparse; no `voices.json` entry = silent; the rut song (`rutsong`) is only the PLAYER's Rootbeer, once per rut section and at most every 10 minutes ("Don't sing the rut song more than once every 10 minutes."), a fall cuts it off.
 Bart Miller (the owner: "Do we have any dialog in the game about the most famous onewheeler and his nosedive, Bart Miller? Bart Miller is widely known in the Onewheel community for a high-speed nosedive crash captured on camera while riding alongside a vehicle."; "Oh that would be good to work it into when people take a nose dive. Be good to add a couple of conversations between the riders about it too."): `BART_LINES` now and then at a nosedive or pushback (`BART`, `?bart=1`; `tests/bart.test.mjs`); a real person: no jokes about his injuries, no drinking, nothing invented or insulting.
 Conversations (`CONVOS`, 56): their rules in `voices.md`; new ones at the END, in character (nothing invented about Rootbeer or HowLau), appended to the sprites.
@@ -425,12 +421,10 @@ Details: `docs/features/pileups.md`.
 
 ### Wildlife
 (the owner: "Add some animals. Deer, a bear, squirrels, etc.") `world/fauna.js` (logic), `world/critters.js`, `world/wildlife.js`; `tests/fauna.test.mjs`.
-Must not break: not colliders, never in the way; `blocked(x, z)` is the ONE predicate for where nobody is put.
 Details: `docs/features/wildlife.md`.
 
 ### Pop-in
 (the owner: "there is too much pop in, especially from shadows. Thoughts on how to fix that? Maybe a little less foilage/flowers and trees?") `tools/popmeter.cjs`, `forest.js` (caster rule, LOD0/LOD1 fade), `trees.js` (`uFadeIn`, `uShadowCap`, `uEye`), `env.js` `shadowPlan`, `util.js` `castsInto`; `tests/shadowcast.test.mjs`.
-Must not break: casters are picked by where their shadow falls (up-sun); no hard LOD swap.
 Details: `docs/features/pop-in.md`.
 
 ### Title screen steps
@@ -445,7 +439,6 @@ Details: `docs/features/checkpoints.md`.
 
 ### Brush runs
 (the owner: "We should have a section of trail that runs through bushes that are chest high. This happens. A longish section too so we feel lost in it. Hard to tell what is coming up and not a lot of room for error. Can just be smooth sailing through it through, no logs or rocks.") `world/brushplan.js`, `forest.js` `_brushRun`, `physics.js` `BRUSH_*`; `tests/brush.test.mjs`.
-Must not break: the picker never samples the ground; skills, posts, animals and traffic keep off it.
 Details: `docs/features/brush.md`.
 
 ### Slow areas: boulder gardens, trail splits, fords

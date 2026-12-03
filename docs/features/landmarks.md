@@ -91,3 +91,5 @@ Original CLAUDE.md text, before the 2026-12-03 trim (`;the rest in the write-up`
 ```
 Must not break: a landmark is a record like a place; build order cannot matter; nothing solid within `LANDMARK_CLEAR` 3 m of the centre line; the rest in the write-up.
 ```
+
+Must not break (moved from CLAUDE.md): a landmark is a record like a place; build order cannot matter; nothing solid within `LANDMARK_CLEAR` 3 m of the centre line.

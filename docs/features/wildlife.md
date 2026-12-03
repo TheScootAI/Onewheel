@@ -105,3 +105,5 @@ Original CLAUDE.md text, before the 2026-12-03 trim (`;the rest in the write-up`
 ```
 Must not break: not colliders, never in the way; `blocked(x, z)` is the ONE predicate for where nobody is put; animals mind the player (`riders[0]`).
 ```
+
+Must not break (moved from CLAUDE.md): not colliders, never in the way; `blocked(x, z)` is the ONE predicate for where nobody is put.

@@ -261,3 +261,5 @@ Moved from CLAUDE.md 2026-12-03, full line: (the owner: "Another good couple of 
 
 
 Moved from CLAUDE.md 2026-12-03, full text: Must not break: `FLOW_LIST` is numbers; outside its zone the world is byte for byte as without (`setFlowSections`); no bend under `FLOW_RADIUS`; walls are ordinary berms; no landmark in a zone; check every section.
+
+Must not break (moved from CLAUDE.md): `FLOW_LIST` is numbers; outside its zone the world is byte for byte as without.

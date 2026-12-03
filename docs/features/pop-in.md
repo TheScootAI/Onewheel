@@ -167,3 +167,5 @@ Must not break: casters are picked by where their shadow falls (up-sun), and ent
 
 
 Moved from CLAUDE.md 2026-12-03, full text: Must not break: casters are picked by where their shadow falls (up-sun); no hard LOD swap; the light stands far enough up-sun for every caster (`sunDistance`).
+
+Must not break (moved from CLAUDE.md): casters are picked by where their shadow falls (up-sun); no hard LOD swap.

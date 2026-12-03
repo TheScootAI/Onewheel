@@ -87,3 +87,5 @@ Rocks and root mats are not in `groundHeight()`: `land.js` owns the list (`trail
 ```
 Must not break: "so many metres along the trail" uses `trailAhead` / `trailLength`, never `s + dist`; the tread lies level across at `MTN_GRADE`; no rocks, roots, kickers or drops; check every mountain.
 ```
+
+Must not break (moved from CLAUDE.md): metres along the trail use `trailAhead` / `trailLength`, never `s + dist`; the tread lies level across at `MTN_GRADE`; no rocks, roots, kickers or drops.
