@@ -342,14 +342,14 @@
       html.tf-go #launch { display: none; }
       html:not(.tf-go) #loading { display: none; }
       #launch { gap: 22px; }
-      .stylepick { display: flex; flex-direction: column; align-items: center; gap: 8px; width: 100%; }
+      .stylepick { display: flex; flex-direction: column; align-items: center; flex: none; min-height: min-content; gap: 8px; width: 100%; }
       #styleLabel { margin: 0; font-size: 11px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--dim); }
-      #stylePick { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; width: min(100%, 400px); }
+      #stylePick { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: max-content; align-items: start; flex: none; gap: 8px; width: min(100%, 400px); }
       /* each tile is a small screenshot of the style (public/assets/styles/<id>.webp, 320 x 180) with its name under it;
          the picture is decoration (alt=""): the name is the label. A dark fill stands in until it has loaded. */
-      #stylePick button { position: relative; overflow: hidden; display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 0; min-height: 48px; padding: 0; border-radius: 12px; border: 1.5px solid rgba(255, 255, 255, 0.32); background: rgba(255, 255, 255, 0.07); color: var(--ink); font: inherit; font-size: 13px; font-weight: 650; line-height: 1.1; pointer-events: auto; cursor: pointer; -webkit-tap-highlight-color: transparent; }
-      #stylePick img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; background: #1a211a; border-bottom: 3px solid transparent; border-image: var(--sw) 1; }
-      #stylePick button b { display: block; padding: 5px 4px 6px; font-weight: inherit; white-space: nowrap; }
+      #stylePick button { position: relative; overflow: hidden; display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 0; flex: none; min-height: 48px; padding: 0; border-radius: 12px; border: 1.5px solid rgba(255, 255, 255, 0.32); background: rgba(255, 255, 255, 0.07); color: var(--ink); font: inherit; font-size: 13px; font-weight: 650; line-height: 1.1; pointer-events: auto; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+      #stylePick img { display: block; flex: none; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; background: #1a211a; border-bottom: 3px solid transparent; border-image: var(--sw) 1; }
+      #stylePick button b { display: block; flex: none; padding: 5px 4px 6px; font-weight: inherit; white-space: nowrap; }
       #stylePick button small { position: absolute; top: 5px; right: 5px; padding: 2px 5px; border-radius: 6px; background: rgba(8, 12, 9, 0.78); color: var(--ink); font-size: 9px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; }
       #stylePick button.sel { background: var(--accent); color: #1a1408; border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
       #stylePick button:disabled { cursor: default; border-color: rgba(255, 255, 255, 0.14); color: var(--dim); }
