@@ -30,7 +30,7 @@ import { valleyCardsOn } from './world/meadowcards.js';
 import { aimOffset, BoardSim, laneOffset, steerToward, trailAim, trailSpeed, SW_HZ } from './rider/physics.js';
 import { makeBoard, poseBoard, setBoardColors, addHeadlight, aimHeadlight } from './rider/board.js';
 import { GUARD_COLORS, GUARD_FALLBACK, STYLE_KEY, bumperColor, parseStyle, railColor, serialiseStyle } from './boardstyle.js';
-import { Workshop } from './workshop.js';
+import { Workshop, restAngle } from './workshop.js';
 import { GOOFY, Rider } from './rider/rider.js';
 import { disposeSkin, fetchSkinFile, parseSkin } from './rider/skin.js';
 import { BUILT_IN, Built, Picks, prefetchAllowed, prefetchOrder } from './riderload.js';
@@ -318,6 +318,8 @@ async function boot() {
   const sim = new BoardSim([forest, cover, structures, signs, landmarks, greatLakes, skills], startS);
   const board = makeBoard();
   scene.add(board);
+  // the board's resting angle on its tail (the Workshop's: workshop.js), for a rider stepping off at a stop (stepoff.js)
+  const REST = restAngle(board).angle;
   const headlight = HEADLIGHT ? addHeadlight(board, TIME.headlight) : null; // (the player's board only)
   let headlightOn = 0; // its level now, 0 to 1 (eased toward headlightLevel in present)
   let headlightShed = false; // the adapt ladder left rung 0 this ride: off until a fresh ride (no pulsing as it probes back up)
@@ -438,6 +440,7 @@ async function boot() {
         return now ? { skin: skin || null } : null;
       });
   });
+  friends.rest = REST; // (their boards are the same model as the player's)
   const friendButtons = [...document.querySelectorAll('#friendPick button[data-f]')];
   const isFriend = (n) => friendButtons.some((b) => b.dataset.f === n);
   let friendNames = null;
@@ -847,6 +850,11 @@ async function boot() {
     hud.toast(mode === 'race' ? 'Game on! Friends are racing' : 'Friends are friendly again', 1800); // (a spoken taunt's subtitle replaces it)
     chatter.event({ type: 'taunt', on: mode === 'race' });
     rumble.play('taunt');
+  }
+  /** The step-off button (gamepad X / Square, key X; docs/features/step-off.md): a quick stop when moving, off at a stop, back on when off. */
+  function doStepOff() {
+    if (state !== 'riding' || ambulance.holds || respawning) return;
+    rider.stepOff.press();
   }
   function resetTaunt() {
     taunt.reset();
@@ -1314,13 +1322,20 @@ async function boot() {
   function tick(dt, inp) {
     acc += dt;
     friends.raceHold = ambulance.holds; // (race mode pauses while the ambulance has the ride: buddy.js)
+    // stepping off at a stop, and the quick stop (rider/stepoff.js; docs/features/step-off.md): decided before the board
+    // moves, from the input it is about to get, so a push forward is ridden this very step (the foot only follows)
+    const so = rider.stepOff;
+    so.enabled = state === 'riding';
+    so.step(dt, { v: sim.v, grounded: sim.grounded, busy: sim.crashed || rider.fall.active || rider.rise > 0 || respawning || ambulance.holds, thr: inp.thr, steer: inp.steer, jump: inp.jump });
+    sim.quickStop = so.braking;
+    friends.stepOffOn = state === 'riding';
     while (acc >= FIXED_STEP) {
       sim.step(FIXED_STEP, inp);
       friends.step(FIXED_STEP, sim, rider.fall.active ? rider.root.position : sim, pileup);
       pileUps(FIXED_STEP);
       acc -= FIXED_STEP;
     }
-    poseBoard(board, sim);
+    poseBoard(board, sim, rider.offW * REST);
     rider.update(sim, board, dt, sim.colliders);
     friends.update(dt);
     listen(dt);
@@ -1479,6 +1494,7 @@ async function boot() {
         else pause();
       } else if (a === 'respawn' && state === 'riding') respawn();
       else if (a === 'taunt') doTaunt();
+      else if (a === 'stepoff') doStepOff();
       else if (a === 'camera') chase.cycleDistance();
       else if (a === 'units') hud.toggleUnits();
       else if (a === 'fps') showFps(!hud.showFps);
@@ -1645,6 +1661,9 @@ async function boot() {
       case 'taunt':
         doTaunt();
         return;
+      case 'stepoff':
+        doStepOff();
+        return;
     }
   }
   /** A controller came or went. Gone while riding: pause, and say so on the pause screen. */
@@ -1762,6 +1781,8 @@ async function boot() {
     style: STYLE_NAME,
     /** press the taunt (LB / L1, G): docs/features/taunt.md */
     taunt: () => doTaunt(),
+    /** press the step-off button (X / Square, key X): docs/features/step-off.md; rider.offForce (0..1) poses it without waiting */
+    stepOff: () => doStepOff(),
     /** draw one frame from a free camera at `from` looking at `to` ([x, y, z] each) */
     view(from, to) {
       liftView(0, 0); // (the title screen's offset is for the menu backdrop only)

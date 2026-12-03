@@ -13,6 +13,7 @@ import { clamp, damp, smoothstep } from '../util.js';
 import { Ragdoll, JOINTS } from './ragdoll.js';
 import { mergeStatic } from './merge.js';
 import { MOTION, RiderMotion } from './idle.js';
+import { StepOff } from './stepoff.js';
 
 // Proportions of the built-in mannequin. A rigged character (skin.js) brings its own,
 // in the same shape, so the pose solver works for either.
@@ -29,6 +30,12 @@ const MANNEQUIN_DIMS = {
   sh: [0.178, -0.075, 0], // left shoulder joint from the neck, in the chest's frame
 };
 const CHEST_H = 1.12; // where the chase camera looks while riding
+// Stepped off at a stop (stepoff.js; docs/features/step-off.md): the nose foot (the left, regular; the right, goofy, by
+// the mirror) goes down on the ground beside the raised nose, on the toe side, and the hands go to the hips.
+const OFF_FOOT = { x: -0.2, z: 0.36, yaw: 0.45 }; // m in the base frame (toe side, ahead of the front pad), rad turned toward the nose
+const OFF_LIFT = 0.13; // m the foot is lifted on its way across (sin bump)
+const OFF_DROP = 0.03; // m the hips settle; more if a leg could not reach otherwise (see _solve)
+const OFF_REACH = 0.985; // of the leg's full length: the most either leg is stretched while off
 const PRELOAD_CROUCH = 0.2; // how much deeper the crouch is at a full preload (sim.preload 1; the crouch tops out at 0.36)
 const Y = new THREE.Vector3(0, 1, 0);
 
@@ -40,6 +47,8 @@ function limbGeo(r0, r1) {
   return g;
 }
 const _q = new THREE.Quaternion();
+const _offQ = new THREE.Quaternion();
+const _offE = new THREE.Euler();
 const _MIRROR = new THREE.Matrix4().makeScale(-1, 1, 1); // reflection across the board's long plane
 const _bm = new THREE.Matrix4();
 const _mt = new THREE.Vector3();
@@ -228,6 +237,9 @@ export class Rider {
     // riding straight: knee bob, elbows, now and then a look back (idle.js); motionScale 0 turns it off
     this.motion = new RiderMotion(look.seed);
     this.motionScale = 1;
+    // stepping off at a stop (stepoff.js): main.js / friends.js step it before posing the board; offForce (0..1) is for screenshots
+    this.stepOff = new StepOff();
+    this.offForce = null;
     this._mi = { v: 0, steer: 0, latAccel: 0, grounded: true, landing: 0, preload: 0, absorb: 0, jumpHeld: false, rough: 0, busy: false };
 
     // wipe-out state: the joints are handed to a ragdoll (see ragdoll.js)
@@ -386,6 +398,7 @@ export class Rider {
     this.fall.active = true;
     this.fall.calm = 0;
     this.motion.reset();
+    this.stepOff.reset();
   }
 
   /**
@@ -450,6 +463,8 @@ export class Rider {
     m.rough = sim.rough;
     m.travelSign = sim.travelSign;
     m.v = sim.v;
+    m.slope = sim.slope || 0;
+    m.cross = -(sim.cross || 0); // (the mirror: board +X is the other side)
     _bm.copy(this.boardM);
     this.boardM.premultiply(_MIRROR).multiply(_MIRROR);
     this._solve(m, dt);
@@ -503,13 +518,22 @@ export class Rider {
     this.crouch = clamp(this.crouch + this.crouchV * dt, 0, 0.36);
     const jitter = sim.rough * (Math.sin(t * 31) * 0.012 + Math.sin(t * 47.3) * 0.008);
     const mo = this.motion;
-    const ms = this.motionScale;
+    const off = this.offW; // stepped off at a stop (stepoff.js): 0 riding
+    const offX = smoothstep(0, 0.6, off); // the foot goes across first ...
+    const offY = smoothstep(0.3, 1, off); // ... and down after, so it clears the deck
+    const ms = this.motionScale * (1 - off); // (the riding-straight motion rests while off)
     const crouch = this.crouch + jitter + (mo.hip * ms) / 1.15; // the riding-straight knee bob lowers the hips only (idle.js)
 
     // --- feet on the pads
     const footY = PAD_TOP - WHEEL_R + 0.002;
     J.ankL.set(0.005, footY + D.ankleH, PAD_Z).applyMatrix4(this.boardM);
     J.ankR.set(0.005, footY + D.ankleH, -PAD_Z).applyMatrix4(this.boardM);
+    const offGy = off > 0 ? OFF_FOOT.z * Math.tan(sim.slope || 0) + OFF_FOOT.x * (sim.cross || 0) : 0; // the ground under the off foot (base frame)
+    if (off > 0) {
+      J.ankL.x += (OFF_FOOT.x - J.ankL.x) * offX;
+      J.ankL.z += (OFF_FOOT.z - J.ankL.z) * offX;
+      J.ankL.y += (offGy + D.ankleH - J.ankL.y) * offY + OFF_LIFT * Math.sin(Math.PI * off);
+    }
 
     // --- body axes. `lean` tips the legs into the turn; the spine angulates back upright.
     const lean = sim.lean + (sim.wobbleRoll || 0); // (a knock's wobble rocks the rider and the deck, physics.js "Consequence"; the camera reads sim.lean alone)
@@ -517,12 +541,15 @@ export class Rider {
     // Hip joints start a full leg length above the ankles and the crouch bends the knees
     // from there. D.hip[1] is where the hip joints sit relative to the pelvis (negative =
     // below), so subtracting it keeps the leg extension the same for every character.
-    const pelvisH = PAD_TOP + D.ankleH + D.thigh + D.shin - D.hip[1] - crouch * 1.15;
+    const pelvisH = PAD_TOP + D.ankleH + D.thigh + D.shin - D.hip[1] - crouch * 1.15 - OFF_DROP * off;
     const fore = sim.thr * 0.075 - sim.pushback * 0.05 + (sim.grounded ? 0 : 0.02);
     J.pelvis.copy(J.up).multiplyScalar(pelvisH);
     J.pelvis.z += fore;
     // toe side (-X) carves push the hips over the toes, heel side sits back
     J.pelvis.x += lean * 0.06 + crouch * 0.1;
+    // stepped off: the hips over the middle of the two feet, a little toward the one on the ground
+    J.pelvis.x += -0.06 * off;
+    J.pelvis.z += 0.05 * off;
 
     // Facing vectors: beta is the turn from "square across the board" toward the nose.
     // `r` is the body's right-hand side for that facing.
@@ -542,7 +569,7 @@ export class Rider {
     facing(headB + (clamp(-back * MOTION.HEAD_BACK, chestB - MOTION.NECK, chestB + MOTION.NECK) - headB) * look, J.fH);
 
     // spine direction
-    const bend = 0.1 + crouch * 0.8 + speed * 0.007;
+    const bend = (0.1 + crouch * 0.8 + speed * 0.007) * (1 - 0.5 * off); // (standing off the board: more upright)
     J.spine.set(Math.sin(lean * SPINE_LEAN), Math.cos(lean * SPINE_LEAN), 0); // (dims.js: the physics' body leans the same)
     J.spine.addScaledVector(J.fP, bend).addScaledVector(J.zc.set(0, 0, 1), sim.thr * 0.14 - sim.pushback * 0.08).normalize();
     J.chest.copy(J.pelvis).addScaledVector(J.spine, D.chestLen);
@@ -562,6 +589,22 @@ export class Rider {
       const side = i === 0 ? 'L' : 'R';
       const sg = i === 0 ? 1 : -1; // the left hip / foot is the one toward the nose
       J['hip' + side].copy(J.pelvis).addScaledVector(J.tmp2, D.hip[0] * sg).addScaledVector(J.spine, D.hip[1]).addScaledVector(J.zc, D.hip[2]);
+    }
+    if (off > 0) {
+      // one foot down on the ground and one on the tipped tail: settle the whole body until both legs reach (OFF_REACH)
+      let drop = 0;
+      const R = (D.thigh + D.shin) * OFF_REACH;
+      for (const side of ['L', 'R']) {
+        const H = J['hip' + side];
+        const A = J['ank' + side];
+        const h2 = R * R - (H.x - A.x) ** 2 - (H.z - A.z) ** 2;
+        drop = Math.max(drop, H.y - A.y - Math.sqrt(Math.max(h2, 0)));
+      }
+      if (drop > 0) for (const n of ['pelvis', 'chest', 'neck', 'head', 'hipL', 'hipR']) J[n].y -= drop;
+    }
+    for (let i = 0; i < 2; i++) {
+      const side = i === 0 ? 'L' : 'R';
+      const sg = i === 0 ? 1 : -1;
       J.pole.copy(J.fP).add(J.tmp.set(0, 0.15, 0.35 * sg));
       solveIK(J['hip' + side], J['ank' + side], D.thigh, D.shin, J.pole, J['knee' + side]);
     }
@@ -574,14 +617,18 @@ export class Rider {
     const eL = mo.elL * ms;
     const eR = mo.elR * ms;
     J.tmp.copy(J.shL).addScaledVector(J.rC, -0.1 - lift * 0.6 - eL * 0.5).addScaledVector(J.fC, 0.2 + mo.foreL * ms).add(J.tmp2.set(0, -0.43 + lift * 0.8 + sway + eL, 0.1 + sim.thr * 0.06));
+    // stepped off: the hands on the hips (the sides of the pelvis, a little up and forward), elbows out
+    if (off > 0) J.tmp.lerp(J.tmp2.copy(J.pelvis).addScaledVector(J.rC, -0.17).addScaledVector(J.spine, 0.09).addScaledVector(J.fC, 0.03), off);
     this.armL.lerp(J.tmp, this.armL.lengthSq() === 0 ? 1 : 1 - Math.exp(-12 * dt));
     J.tmp.copy(J.shR).addScaledVector(J.rC, 0.1 + lift * 0.6 + eR * 0.5).addScaledVector(J.fC, 0.16 + mo.foreR * ms).add(J.tmp2.set(0, -0.44 + lift * 0.8 - sway + eR, -0.08 + sim.thr * 0.06));
+    if (off > 0) J.tmp.lerp(J.tmp2.copy(J.pelvis).addScaledVector(J.rC, 0.17).addScaledVector(J.spine, 0.09).addScaledVector(J.fC, 0.03), off);
     this.armR.lerp(J.tmp, this.armR.lengthSq() === 0 ? 1 : 1 - Math.exp(-12 * dt));
     J.haL.copy(this.armL);
     J.haR.copy(this.armR);
-    J.pole.copy(J.fC).multiplyScalar(-0.6).add(J.tmp.set(0, -1, 0)).addScaledVector(J.rC, -0.5 - eL * 4); // (a lifted elbow flares out a little)
+    // (hands on hips: the elbows go out to the side and back, akimbo)
+    J.pole.copy(J.fC).multiplyScalar(-0.6 - 0.2 * off).add(J.tmp.set(0, -1 + off, 0)).addScaledVector(J.rC, -0.5 - eL * 4 - 0.8 * off); // (a lifted elbow flares out a little)
     solveIK(J.shL, J.haL, D.upper, D.fore, J.pole, J.elL);
-    J.pole.copy(J.fC).multiplyScalar(-0.6).add(J.tmp.set(0, -1, 0)).addScaledVector(J.rC, 0.5 + eR * 4);
+    J.pole.copy(J.fC).multiplyScalar(-0.6 - 0.2 * off).add(J.tmp.set(0, -1 + off, 0)).addScaledVector(J.rC, 0.5 + eR * 4 + 0.8 * off);
     solveIK(J.shR, J.haR, D.upper, D.fore, J.pole, J.elR);
     // IK clamps reach; keep the hands on the end of the forearm
     for (const side of ['L', 'R']) {
@@ -605,6 +652,13 @@ export class Rider {
       foot.position.set(0.005, footY, i === 0 ? PAD_Z : -PAD_Z).applyMatrix4(this.boardM);
       foot.rotation.set(0, -Math.PI / 2 + (i === 0 ? 0.26 : -0.1), 0);
       foot.quaternion.premultiply(_q);
+      if (i === 0 && off > 0) {
+        // the foot stepped off: under its ankle (J.ankL, above), flat on the ground and turned a little toward the nose
+        _offQ.setFromEuler(_offE.set(0, -Math.PI / 2 + 0.26 + OFF_FOOT.yaw, 0));
+        foot.quaternion.slerp(_offQ, offY);
+        J.tmp.set(0, D.ankleH, 0).applyQuaternion(foot.quaternion);
+        foot.position.copy(J.ankL).sub(J.tmp);
+      }
       // toe joint (only the ragdoll needs it, to know which way the foot points)
       (i === 0 ? J.toeL : J.toeR).set(0, D.ankleH, 0.2).applyQuaternion(foot.quaternion).add(foot.position);
     }
@@ -704,5 +758,11 @@ export class Rider {
     this.crouch = 0.08;
     this.crouchV = 0;
     this.motion.reset();
+    this.stepOff.reset();
+  }
+
+  /** How far off the board the front foot is, 0..1 (stepoff.js w, or offForce): poseBoard tips the board by it too. */
+  get offW() {
+    return this.fall.active ? 0 : (this.offForce ?? this.stepOff.w);
   }
 }

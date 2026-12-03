@@ -1,0 +1,112 @@
+// Stepping off at a stop (the owner: "Is it possible that when a rider stops he steps off the board and the
+// board drops to it's resting position. They can keep their rear foot on and take the other foot off and put
+// their hands on their hips? Or maybe there is a button to do it, which would allow us to try to perform a
+// quick stop. and then when I press forward he puts his front foot back on and goes.").
+//
+// Pure numbers, no three.js, no DOM (tests/stepoff.test.mjs). One StepOff per rider; main.js (the player)
+// and friends.js (pose only) step it once a frame BEFORE the board is posed, then:
+//   w         0..1 how far off the board the front foot is (eased): rider.js lifts the nose foot to the
+//             ground and the hands to the hips by it, board.js poseBoard tips the board onto its tail by it
+//   braking   true while a quick stop is wanted: main.js sets sim.quickStop from it before the physics step
+//   state     'on' | 'stopping' | 'off'
+// It is a look: the board's physics never read `w`. Only the quick stop (physics.js QS_*) brakes.
+//
+//   on        riding. Stood still (|v| under V_STOP, grounded, no stick, no jump) for DWELL: off (auto).
+//             The button (press()): standing still, off at once; moving on the ground, 'stopping'; in the air,
+//             nothing.
+//   stopping  braking hard to a stop (physics.js quickStop). Under V_STOP: off. The button again, or a fresh
+//             push of the stick toward the way of travel: back to riding.
+//   off       the front foot on the ground, hands on hips. ANY riding input (stick either way, steering,
+//             jump), the button, rolling off (|v| over V_GO) or leaving the ground: on, at once. The input is
+//             never held back: the board takes it the same frame; only the foot is still on its way back.
+// A press that comes with the stick already held does not count that stick as a fresh push until it has
+// gone back to the middle once (`armed`), so a rider holding W who taps X still stops.
+
+import { clamp, smoothstep } from '../util.js';
+
+export const STEP = {
+  V_STOP: 0.3, // m/s: under this the board counts as stopped
+  V_GO: 0.6, // m/s: rolling faster than this while off puts the foot back
+  DWELL: 0.8, // s stood still with no input before stepping off by itself
+  OFF_T: 0.45, // s the front foot takes to come off (and the board to settle onto its tail)
+  ON_T: 0.3, // s it takes to go back on
+  THR: 0.15, // |stick| past this is riding input (the sticks' dead zone is already gone: input.js)
+  STEER: 0.3, // |steer| past this is riding input
+  QUIET: 0.1, // ... and both back under this re-arm a stick held through a press
+  CANCEL: 0.5, // a quick stop is called off by the stick pushed this far toward the way of travel
+};
+
+export class StepOff {
+  constructor() {
+    this.state = 'on';
+    this.u = 0; // linear 0..1 (w is its smoothstep)
+    this.w = 0;
+    this.still = 0; // s stood still with no input
+    this.armed = true; // the stick has been back in the middle since the last press
+    this.braking = false;
+    this.pressed = false; // a press waiting for the next step
+    this.enabled = true; // false: never steps off (the title screen's backdrop)
+    this.stops = 0; // quick stops started (tests)
+  }
+
+  /** The step-off button (gamepad X / Square, key X): handled on the next step. */
+  press() {
+    this.pressed = true;
+  }
+
+  /** Straight back on the board, no easing (a fall, a reset, a new ride). */
+  reset() {
+    this.state = 'on';
+    this.u = this.w = this.still = 0;
+    this.braking = this.pressed = false;
+    this.armed = true;
+  }
+
+  /**
+   * @param dt seconds of game time (0 while paused: nothing changes, a press waits)
+   * @param s { v, grounded, busy, thr, steer, jump }: the board's speed (signed, m/s), on the ground, down / getting
+   *   up / not riding, and this frame's input (the player's sticks, or a friend's own lean)
+   */
+  step(dt, s) {
+    if (!(dt > 0)) return this;
+    const press = this.pressed;
+    this.pressed = false;
+    if (s.busy || !this.enabled) {
+      this.reset();
+      return this;
+    }
+    const speed = Math.abs(s.v || 0);
+    const thr = s.thr || 0;
+    const steer = s.steer || 0;
+    const input = Math.abs(thr) > STEP.THR || Math.abs(steer) > STEP.STEER || !!s.jump;
+    if (Math.abs(thr) < STEP.QUIET && Math.abs(steer) < STEP.QUIET) this.armed = true;
+    const go = input && this.armed;
+    const stopped = speed < STEP.V_STOP && s.grounded;
+
+    if (this.state === 'on') {
+      this.still = stopped && !input ? this.still + dt : 0;
+      if (press && s.grounded) {
+        this.armed = !input;
+        this.still = 0;
+        if (stopped) this.state = 'off';
+        else {
+          this.state = 'stopping';
+          this.stops++;
+        }
+      } else if (this.still >= STEP.DWELL) this.state = 'off';
+    } else if (this.state === 'stopping') {
+      const fwd = thr * Math.sign(s.v || 0); // toward the way of travel
+      if (press || (this.armed && fwd > STEP.CANCEL)) this.state = 'on';
+      else if (stopped) this.state = 'off';
+    } else if (press || go || speed > STEP.V_GO || !s.grounded) {
+      this.state = 'on';
+      this.still = 0;
+    }
+    this.braking = this.state === 'stopping';
+
+    const off = this.state === 'off';
+    this.u = clamp(this.u + (off ? dt / STEP.OFF_T : -dt / STEP.ON_T), 0, 1);
+    this.w = smoothstep(0, 1, this.u);
+    return this;
+  }
+}

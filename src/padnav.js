@@ -164,7 +164,7 @@ const ACTIONS = {
   workshop: { a: 'activate', b: 'close', start: 'close' },
   over: { a: 'activate', b: 'menu', start: 'again' },
   times: { a: 'activate', b: 'closeTimes', start: 'closeTimes' },
-  riding: { start: 'pause', y: 'respawn', lb: 'taunt' }, // (LB / L1: the taunt, docs/features/taunt.md)
+  riding: { start: 'pause', y: 'respawn', lb: 'taunt', x: 'stepoff' }, // (LB / L1: the taunt, docs/features/taunt.md; X / Square: step off, a quick stop moving: step-off.md)
 };
 export const actionFor = (screen, btn) => (ACTIONS[screen] && ACTIONS[screen][btn]) || null;
 
@@ -219,6 +219,7 @@ export function controlsHelp(fam = 'xbox', first = 'keys') {
         [`${L('a')} or ${L('rt')}`, 'jump: hold to load, let go as you hit a rock to bonk'],
         [`hold ${L('rb')}`, 'look behind'],
         [L('lb'), 'taunt your friends (again: back to friendly)'],
+        [L('x'), 'quick stop, step off the board (again or push on: back on)'],
         [L('y'), 'back on the board (reset)'],
         [L('start'), 'pause and menu'],
       ],
@@ -233,6 +234,7 @@ export function controlsHelp(fam = 'xbox', first = 'keys') {
         ['Space', 'jump: hold to load, let go as you hit a rock to bonk'],
         ['hold B', 'look behind'],
         ['G', 'taunt your friends (again: back to friendly)'],
+        ['X', 'quick stop, step off the board (again or push on: back on)'],
         ['R', 'back on the board (reset)'],
         ['C', 'camera distance'],
         ['P or Esc', 'pause and menu'],
@@ -248,7 +250,8 @@ export function controlsHelp(fam = 'xbox', first = 'keys') {
         ['right thumb ← →', 'steer'],
         ['Jump button', 'hold to load, let go as you hit a rock to bonk'],
         ['❚❚ top right', 'pause and menu'],
-        ['look behind, taunt', 'a controller or the keyboard'],
+        ['stand still', 'the rider steps off; push to go'],
+        ['look behind, taunt, quick stop', 'a controller or the keyboard'],
       ],
     },
   ];

@@ -20,6 +20,8 @@ export class Friends {
     this.loadSkin = loadSkin;
     this.colliders = colliders;
     this.onFall = null; // (name, sim, cause, slot index)
+    this.stepOffOn = false; // friends step off when stopped (stepoff.js): main.js sets it while riding
+    this.rest = 0; // rad: the boards' resting angle on the tail (workshop.js restAngle, set by main.js)
     this.slots = [0, 1].map((i) => {
       const slot = { name: '', buddy: new Buddy(i, colliders), board: makeBoard(), rider: new Rider({ jacket: JACKETS[i], seed: 7 + i * 6 }) };
       slot.board.visible = slot.rider.root.visible = false;
@@ -130,9 +132,15 @@ export class Friends {
   update(dt) {
     for (const slot of this.slots) {
       if (!slot.name) continue;
-      poseBoard(slot.board, slot.buddy.sim);
-      slot.rider.peer = slot.buddy.ponder && slot.buddy.ponder.phase === 'wait' ? 1 : 0; // looking down a steep drop
-      slot.rider.update(slot.buddy.sim, slot.board, dt, this.colliders);
+      const r = slot.rider;
+      const sim = slot.buddy.sim;
+      r.peer = slot.buddy.ponder && slot.buddy.ponder.phase === 'wait' ? 1 : 0; // looking down a steep drop
+      // stopped and waiting, a friend steps off as the player does (stepoff.js): a look only, read from their own board
+      // (never fed back: their riding and timing are exactly as without). Not on the title screen (stepOffOn), not peering.
+      r.stepOff.enabled = this.stepOffOn;
+      r.stepOff.step(dt, { v: sim.v, grounded: sim.grounded, busy: sim.crashed || r.fall.active || r.rise > 0 || r.peer > 0, thr: sim.thr, steer: sim.steer, jump: sim.jumpHeld });
+      poseBoard(slot.board, sim, r.offW * this.rest);
+      r.update(sim, slot.board, dt, this.colliders);
     }
   }
 }

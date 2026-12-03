@@ -850,7 +850,11 @@ export function makeBoard(opts = {}) {
 }
 
 /** Place the board from the sim: position, heading, pitch / roll about the axle, wheel spin. */
-export function poseBoard(board, sim) {
+/**
+ * @param rest rad the board is tipped onto its tail about the axle on top of the sim's own pitch: a rider stepping off
+ *   at a stop (rider/stepoff.js `w` times the board's resting angle, workshop.js restAngle). 0 riding.
+ */
+export function poseBoard(board, sim, rest = 0) {
   const { tilt, wheel } = board.userData;
   board.position.set(sim.x, sim.y, sim.z);
   board.rotation.y = sim.yaw;
@@ -858,7 +862,7 @@ export function poseBoard(board, sim) {
   // ... and the board sits on the surface: on a berm's wall it is banked with it (sim.bank, +
   // where the ground rises toward board +X, which rolls the deck the way a lean toward -X does)
   const bank = sim.bank || 0;
-  tilt.rotation.set(-sim.pitch, 0, bank - (sim.lean + (sim.wobbleRoll || 0) + bank) * 0.62, 'ZXY'); // (wobbleRoll: a knock's wobble, physics.js "Consequence")
+  tilt.rotation.set(-sim.pitch - rest, 0, bank - (sim.lean + (sim.wobbleRoll || 0) + bank) * 0.62, 'ZXY'); // (wobbleRoll: a knock's wobble, physics.js "Consequence")
   tilt.updateMatrix();
   wheel.rotation.x = sim.wheelAngle;
 }
