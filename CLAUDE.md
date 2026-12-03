@@ -108,8 +108,8 @@ Skills: `.claude/skills/`. Hooks (`.claude/settings.json`): `session-start.sh` i
   - **Other people on the trail** ("Trail traffic": sparse, random, never solid, never in the way; lines are one table, `SHOUTS` in `passersby.js`). Onewheelers hold 32 mph ("The NPCs that pass by on the onewheel need to maintain like 32mph even around corners so they take off. I was able to keep up and even get ahead of him and since he looks bad, it is not great.": `ONEWHEEL_SPEED`).
   - **The camera stays calm in a wipe-out** ("when I fall the camera does a lot of jiggling.
     It should not"): `FALL_FOLLOW` in `camera.js`.
-  - **Speed, battery and distance are in the top left corner** (the left thumb covers the
-    bottom left). Under them, `#top` "TOP 26.0 mph · BEST 27.4" (the owner: "we should record your
+  - **Speed is top centre; the segment timer, battery, distance, health and `#top` are top left** (the owner: "The speed should be in the top center of the screen.  And then move the timer to where the speed is now"; the left thumb covers the
+    bottom left). Under the timer, `#top` "TOP 26.0 mph · BEST 27.4" (the owner: "we should record your
     top speed in the upper left"): this ride's and the best ever (`tf-top-speed`); a new best toasts "New top speed 26.0 mph". `docs/features/speed.md`.
   - **Friends, not a race.** Up to two riders come along ("we are friends on an adventure
     ride together"): they let you pass ("if I send it and get in front for a bit that is fine"), catch up and take the front again ("the closest to a race we get"). No timer, positions or score; the taunt is opt-in ("Taunt"). Picked on the Friends step (Solo = none); "friends should default to Howlau and Gent". Behaviour: `docs/features/friends.md`.
