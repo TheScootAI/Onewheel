@@ -103,18 +103,21 @@ easing only for the bends: it holds 24.0 mph on a straight). Gaps in metres of t
 
 A racing friend set 35 m (and 39 m) ahead of a floored Redwood player, 10 starts (z 420 to 21000) x 2 riding ages, 40 runs:
 
-| | flat out (V_RACE) | own pace (now) |
+| | flat out (V_RACE, acbcfab) | own pace (now) |
 | --- | --- | --- |
-| within 12 m in 60 s | 8 of 40 | 28 of 40 (median 30 s) |
-| time behind the friend, at 8 s then at 60 s (median) | 4.6 s then 5.9 s | 4.6 s then 2.9 s |
-| gap in metres at 60 s (median) | 60 | 15 |
-| in 180 s: player gets by | 0 | 33 of 40 (median 105 s); leads 35% of the time |
-| bursts / falls / top speed | - / 0 / 28.2 mph | 72 in 40 runs / 0 / 28.2 mph (bursts only) |
+| within 12 m in 60 s | 6 of 40 (only in the first seconds, at 9 s median, before they are up to speed) | 28 of 40 (median 30 s) |
+| time behind the friend, at 8 s then at 60 s (median) | 4.7 s then 8.2 s | 4.6 s then 2.9 s |
+| gap in metres at 60 s (median) | 90 | 19.5 |
+| in 180 s: player gets by | 0 of 40 | 33 of 40 (median 105 s); in front 35% of the time |
+| bursts / falls / top speed | none / 0 / 28.2 mph | 72 in 40 runs / 0 / 28.2 mph (in bursts only) |
+
+With the friends' planned falls on (150 s, same 40 runs): no falls, no pile-ups; the player gets by in 30 of 40 and is in
+front 26% of the time.
 
 Twisty, slow stretches (z 1500, 5200, 14000, 21000) are where the gap in metres holds longest: both riders are held by
 the same hairpins there, and a slow place squeezes and stretches a gap in metres (an accordion) without changing the time
 between them. A 20 mph player falls back about 55 m a minute (time gap 5.6 s at 8 s, 11.3 s at 60 s); racing friends 30 m
-behind a 20 mph player come by within 10 to 20 s and are 20 m and more ahead by 48 s. Pinned in `tests/taunt.test.mjs`
+behind a 20 mph player come by and are 20 m and more ahead by 48 s. Pinned in `tests/taunt.test.mjs`
 ("the report", "no rubber band", "catchable", "a 20 mph player does not catch", "behind a 20 mph player", "the long race").
 
 ### Planned falls in a race
@@ -122,7 +125,7 @@ behind a 20 mph player come by within 10 to 20 s and are 20 m and more ahead by 
 A racing friend is usually well clear of the player, so `_fallFair` (`pileups.md`) lets its planned falls happen as in
 friendly riding; one that falls up the trail is then a body in the player's way like any other (a pile-up if ridden into).
 Only while it is within `FALL_CLEAR_MIN` of the player's speed (just passing, or being passed) is a due fall deferred. Measured over
-4 minutes from z 420 (falls on): 13 mph, racing 2 friend falls (friendly 0); 20 mph, racing 1 (friendly 1); no pile-ups.
+4 minutes from z 420 (falls on): 13 mph, racing 2 friend falls (friendly 0); 20 mph, racing 1 (friendly 1); no pile-ups (measured with the flat-out race; the own-pace race: see Numbers above).
 
 ## What is said (`chatter.js` "the taunt", text in `tools/voices.mjs` TAUNT_LINES)
 

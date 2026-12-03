@@ -250,7 +250,7 @@ test('racing friends never wait and are never handed the front: far ahead they s
   }
 });
 
-test('flat out on their own, racing friends stay on the tread: bridges in a bend, a brush run, a pump track, nobody down', () => {
+test('on their own, racing friends stay on the tread: bridges in a bend, a brush run, a pump track, nobody down', () => {
   // (they used to ride at the player's speed. Flat out, physics.js bendSpeed alone let them run wide off a bridge's side and into
   // a brush run's bushes: buddy.js raceBend, spanHold)
   for (const [start, secs] of [[12400, 14], [3040, 14], [6220, 14], [21500, 40], [24900, 20]]) {

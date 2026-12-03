@@ -65,7 +65,7 @@ The same list is in the game: **Controls** on the title screen's Ride step (and 
 | `Space` | Jump: letting go is the jump. Pull back on the left stick (S) as you land to stick a hard landing. Hold it to preload (the rider sinks lower and lower) and let go as the wheel meets a rock or root to bonk off it for real air, more the longer you held (full at 0.6 s); push forward (W, the left stick) as you let go for a boosted bonk. Let go at the lip of a kicker or drop for more air. A tap is a small hop |
 | `R` | Reset onto the trail |
 | `B` (hold) | Look behind: the camera switches at once to the front of the board looking back, and straight back when you let go (gamepad RB / R1); no touch button |
-| `G` | Taunt the friends: they say so and race you (hold the front, re-pass you, no waiting, up to 29 mph); press again and they are friendly again. A gamepad's LB / L1. Solo: nothing. Every ride starts friendly (`docs/features/taunt.md`) |
+| `G` | Taunt the friends: they say so and race you at their own pace (22 to 25 mph, slower in the bends, a short burst to 29 mph when you close in; catchable flat out in Redwood, no waiting); press again and they are friendly again. A gamepad's LB / L1. Solo: nothing. Every ride starts friendly (`docs/features/taunt.md`) |
 | `P` / `Esc` | Pause: back to the title screen (a phone has a pause button, top right; a gamepad Start) |
 | `U` | mph ↔ km/h |
 | `F` | Frame-rate readout (also the **FPS** button in the pause menu, for phones; it always starts off) |
