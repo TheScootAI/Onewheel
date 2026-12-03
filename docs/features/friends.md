@@ -158,10 +158,14 @@ ride more aggressively and it will feel more like a race. Press it again to verb
 Everything above is the friendly mode, the default on every new ride. `buddy.mode` 'race' (set by `friends.setMode`, held
 for every slot) eases `buddy.race` 0..1 in over 1.25 s and out over 2 s. While it is above 0 a friend RACES (2026-12-03,
 the owner: "They just seem to match my speed. We were going 20 together and then I floored it and they just stayed right in
-front of me at the same distance. They need some racing logic if we can."): its target speed has no player's speed in it,
-flat out up to `V_RACE` 13.0 m/s (29.1 mph; never within `NOSE_MARGIN` 1 mph of the nosedive speed of the climb ahead),
-held only by the trail (`raceBend`, short bridges `spanHold`, berms `RACE_BERM`, the slow places). A friend ahead pulls
-away from a slower player, one behind comes by where there is room (`roomToPass`). It never waits,
+front of me at the same distance. They need some racing logic if we can."): its target speed has no player's speed in it.
+Then ("The race a little to hard now. They seem to just go at max speed now. it is better, but I could not catch them at
+all."): in front it holds a pace of its own, `RACE_PACE` 22 to 25 mph wandering over 25 to 31 s (a capped Redwood board
+holds 24.0), takes bends at `RACE_CORNER` 0.85, chases at `RACE_CHASE` 25.5 mph with the player in front, and only in a
+`RACE_BURST` 4 s burst (a closing player within `RACE_DEFEND` 12 m; one per approach) goes toward `V_RACE` 13.0 m/s
+(29.1 mph; never within `NOSE_MARGIN` 1 mph of the nosedive speed of the climb ahead); else under `V_MAX`. Held by the
+trail (`raceBend`, short bridges `spanHold`, berms `RACE_BERM`, the slow places). A floored Redwood player closes 35 m in
+about 30 s on most trail and gets by; a 20 mph player drops back; one behind comes by where there is room (`roomToPass`). It never waits,
 eases off, yields or ponders a drop; far out of sight (`RACE_AWAY` 250 to 400 m) it sits up, left `TOO_FAR` behind it is
 put `RACE_LOST` 300 m back, never in front. Just ahead of a closing player it edges toward their line (`RACE_BLOCK`).
 Toggled back it eases down at `RACE_COOL` 2 m/s^2 into the friendly pattern (way ahead: it pulls over to wait). Single
