@@ -89,7 +89,7 @@ test('portrait phones are asked to turn sideways: CSS-only notice, reduced-motio
   assert.ok(/#menu\[data-step='rider'\] \.turn \{ display: flex/.test(html), 'first step only');
   assert.ok(/prefers-reduced-motion: reduce\)\s*\{\s*\.turn, \.turn \.ph, \.snd \.w \{ animation: none; \}/.test(html), 'reduced motion stops it');
   assert.ok(html.includes('@keyframes tf-turn'));
-  assert.ok(html.includes('Silent switch on?'), 'iPhone silent-switch tip');
+  assert.ok(!html.includes('Silent switch on?'), 'the silent-switch line was removed at the owner\'s request (the fix is in audio.js)');
 });
 
 test('the launch screen keeps its look and order: title, turn notice, art styles, Let’s Float!, sound line (tiles: tests/styles.test.mjs)', async () => {
