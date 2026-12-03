@@ -4,44 +4,42 @@
   "name": "Sample section",
   "author": "",
   "zone": {
-    "a": 5200,
-    "b": 5800
+    "a": 3790,
+    "b": 3960
   },
   "features": [
     {
       "id": "f1",
-      "kind": "sign",
-      "s": 5246,
-      "side": "right",
-      "text": "FLOW LINE",
-      "offset": 1.8
-    },
-    {
-      "id": "f2",
-      "kind": "berm",
-      "s": 5266,
-      "side": "left",
-      "height": 1.1,
-      "length": 26
-    },
-    {
-      "id": "f3",
       "kind": "rock",
-      "s": 5286,
-      "offset": 0,
+      "s": 3806,
+      "offset": 0.2,
       "size": 0.4
     },
     {
+      "id": "f2",
+      "kind": "root",
+      "s": 3814,
+      "offset": 0
+    },
+    {
+      "id": "f3",
+      "kind": "kicker",
+      "s": 3830,
+      "height": 0.4
+    },
+    {
       "id": "f4",
-      "kind": "drop",
-      "s": 5625,
-      "height": 0.75
+      "kind": "berm",
+      "s": 3865,
+      "side": "left",
+      "height": 1.0,
+      "length": 30
     },
     {
       "id": "f5",
-      "kind": "seesaw",
-      "s": 5665,
-      "length": 6
+      "kind": "drop",
+      "s": 3900,
+      "height": 0.5
     }
   ]
 }

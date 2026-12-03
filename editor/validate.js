@@ -1,15 +1,33 @@
-// PURE: rule checks over a section document. Imports ../src/world/land.js and ./world.js (read only).
-// Returns [{ severity: 'error'|'warn', featureId, rule, message }].
-// Every threshold is exported as a named constant citing its game source (or marked TODO verify against land.js).
+// PURE: rule checks over a section document. Imports real game thresholds and sectionRidable()
+// from ../src/world/sections.js, ../src/world/land.js, ../src/world/sectioncheck.js, and ../src/rider/physics.js.
+// Returns [{ severity: 'error'|'warn', featureId, s?, rule, message, source? }].
 
+import {
+  SECTION_DRAFT_KEY,
+  SECTION_MARGIN,
+  SECTION_START,
+  SECTION_ZONE,
+} from '../src/world/sections.js';
 import {
   FLOW_BERM,
   FLOW_RADIUS,
   HAIRPIN_RADIUS,
   LANDMARK_CLEAR,
+  SECTION_BUILDS,
+  SECTION_UNBUILT,
   SIGN_LEAD,
   SIGN_RADIUS,
 } from '../src/world/land.js';
+import { STEP_MAX } from '../src/rider/physics.js';
+import {
+  SECTION_GRADE_MAX,
+  SECTION_GRADE_WARN,
+  SECTION_NARROW_MIN,
+  SECTION_RADIUS_MIN,
+  SECTION_SLANT_MAX,
+  SECTION_TILT_MAX,
+  sectionRidable,
+} from '../src/world/sectioncheck.js';
 import { JUMP_IN } from '../src/world/bermjumps.js';
 import {
   realFeatures,
@@ -17,39 +35,47 @@ import {
 } from './world.js';
 import { createShaper } from './shaper.js';
 
-// --- Exported thresholds -----------------------------------------------------------------
+// --- Exported thresholds (all sourced directly from game modules) ------------------------
 
-// Imported directly from src/world/land.js and src/world/bermjumps.js:
-export { LANDMARK_CLEAR, FLOW_RADIUS, HAIRPIN_RADIUS, SIGN_RADIUS, SIGN_LEAD, FLOW_BERM, JUMP_IN };
+export {
+  SECTION_DRAFT_KEY,
+  SECTION_MARGIN,
+  SECTION_START,
+  SECTION_ZONE,
+  SECTION_BUILDS,
+  SECTION_UNBUILT,
+  FLOW_BERM,
+  FLOW_RADIUS,
+  HAIRPIN_RADIUS,
+  LANDMARK_CLEAR,
+  SIGN_LEAD,
+  SIGN_RADIUS,
+  STEP_MAX,
+  SECTION_RADIUS_MIN,
+  SECTION_GRADE_MAX,
+  SECTION_GRADE_WARN,
+  SECTION_SLANT_MAX,
+  SECTION_NARROW_MIN,
+  SECTION_TILT_MAX,
+  JUMP_IN,
+};
 
-// src/world/land.js:4565 (non-exported const BERM_RAMP_MIN = 9): minimum metres of trail over which a berm grows.
-export const BERM_RAMP_MIN = 9;
+// Derived directly from src/world/land.js SECTION_BUILDS:
+export const BERM_RAMP_MIN = SECTION_BUILDS.berm.ramp; // 9 m
+export const BERM_RATE = SECTION_BUILDS.berm.rate; // 0.97 / 9
+export const DROP_HEIGHT = SECTION_BUILDS.drop.height[1]; // 0.8 m (game clamps drop.height here)
+export const DROP_LIP = SECTION_BUILDS.drop.climb + SECTION_BUILDS.drop.level; // 33 m
+export const KICKER_LENGTH = SECTION_BUILDS.kicker.length; // 4.6 m
 
-// src/world/land.js:4566 (non-exported const BERM_RATE = 0.97 / 9): max berm rise per metre of trail.
-export const BERM_RATE = 0.97 / 9;
+// Compatibility aliases mapped to real game constants:
+export const ZONE_END_MARGIN = SECTION_MARGIN; // 15 m (src/world/sections.js SECTION_MARGIN)
+export const MTN_GRADE_MAX = SECTION_GRADE_WARN; // 0.143 (src/world/sectioncheck.js SECTION_GRADE_WARN)
+export const DROP_HEIGHT_MAX = DROP_HEIGHT; // 0.8 m (src/world/land.js SECTION_BUILDS.drop.height[1])
+export const MIN_FEATURE_SPACING = KICKER_LENGTH; // 4.6 m (src/world/land.js SECTION_BUILDS.kicker.length)
 
-// CLAUDE.md "Mountains": worst terraced mountain tread grade is 14.3% (nominal MTN_GRADE = 0.115 in src/world/land.js:66).
-export const MTN_GRADE_MAX = 0.143;
-
-// Minimum trail metres inside zone.a and zone.b so features ease cleanly before zone ends.
-// TODO verify against land.js (FLOW_HOLD = 14 m in docs/features/flow-section.md, SLOW_TAIL = 12 m in slowplan.js:56).
-export const ZONE_END_MARGIN = 15;
-
-// Minimum trail metres between two authored features.
-// TODO verify against land.js (game enforces per-kind spacing rather than one universal constant).
-export const MIN_FEATURE_SPACING = 6;
-
-// Z padding (m) around a real game feature's footprint when checking overlap.
-// TODO verify against land.js
-export const REAL_OVERLAP_PAD = 2;
-
-// Skills features stand ON the centre line (CLAUDE.md "Trail skills features").
-// TODO verify against land.js
-export const SKILL_CENTER_MAX_OFFSET = 0.25;
-
-// Drop height upper warning bound (src/world/land.js:3292 DROP_HEIGHT = 0.8 m; editor allows up to 1.2 m).
-// TODO verify against land.js
-export const DROP_HEIGHT_MAX = 1.2;
+// Editor-side advisory constants (exact placement rules are enforced by sectionRidable / setSection):
+export const REAL_OVERLAP_PAD = 2; // m advisory z padding around real game feature footprints
+export const SKILL_CENTER_MAX_OFFSET = 0.25; // m tolerance for centre-line skills features (CLAUDE.md)
 
 // Real feature kinds whose physical tread/earthwork footprint conflicts with authored features.
 const BLOCKING_REAL_KINDS = new Set([
@@ -93,6 +119,22 @@ function featureFootprint(f) {
 
 export const RULES = [
   {
+    id: 'game-verdict',
+    severity: 'error',
+    check(doc, ctx) {
+      const verdict = ctx.verdict;
+      if (!verdict || !Array.isArray(verdict.reasons)) return [];
+      return verdict.reasons.map((r) => ({
+        severity: r.severity,
+        featureId: r.id ?? null,
+        s: Number.isFinite(r.s) ? r.s : null,
+        rule: r.rule,
+        message: r.message,
+        source: 'game',
+      }));
+    },
+  },
+  {
     id: 'outside-zone',
     severity: 'error',
     check(doc) {
@@ -103,6 +145,7 @@ export const RULES = [
           issues.push({
             severity: 'error',
             featureId: f.id,
+            s: f.s,
             rule: 'outside-zone',
             message: `${f.id} (${f.kind}) at z=${f.s} lies outside zone [${a}, ${b}]`,
           });
@@ -118,6 +161,7 @@ export const RULES = [
             issues.push({
               severity: 'error',
               featureId: p.id,
+              s: p.s,
               rule: 'outside-zone',
               message: `${p.id} (${label}) at z=${p.s} must lie strictly inside zone (${a}, ${b})`,
             });
@@ -135,23 +179,25 @@ export const RULES = [
       const { a, b } = doc.zone;
       for (const f of doc.features) {
         if (f.s < a || f.s > b) continue;
-        const dStart = trailLength(a, f.s);
-        const dEnd = trailLength(f.s, b);
-        // Entry signs stand just inside zone.a (e.g. FLOW_SIGN_IN = 4 m), so only check zone end for signs.
-        if (f.kind !== 'sign' && dStart < ZONE_END_MARGIN) {
+        // SECTION_MARGIN is measured in trail parameter z (src/world/sections.js).
+        const dStart = f.s - a;
+        const dEnd = b - f.s;
+        if (f.kind !== 'sign' && dStart < SECTION_MARGIN) {
           issues.push({
             severity: 'warn',
             featureId: f.id,
+            s: f.s,
             rule: 'near-zone-end',
-            message: `${f.id} (${f.kind}) is ${dStart.toFixed(1)} m of trail from zone start (recommend >= ${ZONE_END_MARGIN} m)`,
+            message: `${f.id} (${f.kind}) is ${dStart.toFixed(1)} m from zone start (game requires >= ${SECTION_MARGIN} m)`,
           });
         }
-        if (dEnd < ZONE_END_MARGIN) {
+        if (dEnd < SECTION_MARGIN) {
           issues.push({
             severity: 'warn',
             featureId: f.id,
+            s: f.s,
             rule: 'near-zone-end',
-            message: `${f.id} (${f.kind}) is ${dEnd.toFixed(1)} m of trail from zone end (recommend >= ${ZONE_END_MARGIN} m)`,
+            message: `${f.id} (${f.kind}) is ${dEnd.toFixed(1)} m from zone end (game requires >= ${SECTION_MARGIN} m)`,
           });
         }
       }
@@ -172,6 +218,7 @@ export const RULES = [
           issues.push({
             severity: 'warn',
             featureId: f2.id,
+            s: f2.s,
             rule: 'feature-spacing',
             message: `${f2.id} (${f2.kind}) is only ${dist.toFixed(1)} m of trail after ${f1.id} (${f1.kind}) (min ${MIN_FEATURE_SPACING} m)`,
           });
@@ -193,10 +240,11 @@ export const RULES = [
             issues.push({
               severity: 'warn',
               featureId: f.id,
+              s: f.s,
               rule: 'real-overlap',
               message: `${f.id} (${f.kind} @ z=${f.s}) overlaps real ${r.label} (z=${r.s0.toFixed(0)}..${r.s1.toFixed(0)})`,
             });
-            break; // one real-overlap warning per feature keeps the list readable
+            break;
           }
         }
       }
@@ -216,6 +264,7 @@ export const RULES = [
           issues.push({
             severity: 'error',
             featureId: f.id,
+            s: f.s,
             rule: 'berm-limits',
             message: `${f.id} berm height ${h.toFixed(2)} m exceeds FLOW_BERM (${FLOW_BERM} m)`,
           });
@@ -226,8 +275,9 @@ export const RULES = [
           issues.push({
             severity: 'error',
             featureId: f.id,
+            s: f.s,
             rule: 'berm-limits',
-            message: `${f.id} berm length ${len} m is too short for ${h.toFixed(2)} m height (needs >= ${minTotal.toFixed(1)} m for BERM_RATE & 9 m ramp)`,
+            message: `${f.id} berm length ${len} m is too short for ${h.toFixed(2)} m height (needs >= ${minTotal.toFixed(1)} m for BERM_RATE & ${BERM_RAMP_MIN} m ramp)`,
           });
         }
       }
@@ -246,6 +296,7 @@ export const RULES = [
             issues.push({
               severity: 'error',
               featureId: f.id,
+              s: f.s,
               rule: 'solid-clearance',
               message: `${f.id} boulder offset ${off.toFixed(2)} m is inside JUMP_IN (${JUMP_IN} m) — blocks the tread`,
             });
@@ -253,6 +304,7 @@ export const RULES = [
             issues.push({
               severity: 'warn',
               featureId: f.id,
+              s: f.s,
               rule: 'solid-clearance',
               message: `${f.id} boulder offset ${off.toFixed(2)} m is inside LANDMARK_CLEAR (${LANDMARK_CLEAR} m); only safe as a berm jump`,
             });
@@ -263,6 +315,7 @@ export const RULES = [
             issues.push({
               severity: 'error',
               featureId: f.id,
+              s: f.s,
               rule: 'solid-clearance',
               message: `${f.id} sign post offset ${off.toFixed(2)} m is inside tread clearance (${JUMP_IN} m)`,
             });
@@ -283,6 +336,7 @@ export const RULES = [
           issues.push({
             severity: 'error',
             featureId: f.id,
+            s: f.s,
             rule: 'skill-centerline',
             message: `${f.id} (${f.kind}) has offset ${f.offset} m; skills features must stand on the centre line`,
           });
@@ -298,13 +352,14 @@ export const RULES = [
       const issues = [];
       for (const f of doc.features) {
         if (f.kind !== 'drop') continue;
-        const h = typeof f.height === 'number' ? f.height : 0.8;
-        if (h > DROP_HEIGHT_MAX) {
+        const h = typeof f.height === 'number' ? f.height : DROP_HEIGHT;
+        if (h > DROP_HEIGHT) {
           issues.push({
             severity: 'warn',
             featureId: f.id,
+            s: f.s,
             rule: 'drop-height',
-            message: `${f.id} drop height ${h.toFixed(2)} m exceeds recommended ${DROP_HEIGHT_MAX} m`,
+            message: `${f.id} drop height ${h.toFixed(2)} m exceeds DROP_HEIGHT (${DROP_HEIGHT} m); the game clamps drops to ${DROP_HEIGHT} m`,
           });
         }
       }
@@ -323,16 +378,16 @@ export const RULES = [
         const run = shaper.lengthBetween(f.s - ds, f.s + ds);
         if (run <= 0) continue;
         const grade = Math.abs((shaper.heightAt(f.s + ds) - shaper.heightAt(f.s - ds)) / run);
-        if (grade > MTN_GRADE_MAX) {
+        if (grade > SECTION_GRADE_WARN) {
           issues.push({
             severity: 'warn',
             featureId: f.id,
+            s: f.s,
             rule: 'steep-grade',
-            message: `${f.id} (${f.kind}) sits on ${(grade * 100).toFixed(1)}% tread grade (exceeds MTN_GRADE ${(MTN_GRADE_MAX * 100).toFixed(1)}%)`,
+            message: `${f.id} (${f.kind}) sits on ${(grade * 100).toFixed(1)}% tread grade (exceeds MTN_GRADE ${(SECTION_GRADE_WARN * 100).toFixed(1)}%)`,
           });
         }
       }
-      // If the user shaped the trail height (or placed a mound on the tread), check shaped tread grade across the zone.
       if (shaper.hasHeight || shaper.hasMounds) {
         const { a, b } = doc.zone;
         let worstGrade = 0;
@@ -343,18 +398,18 @@ export const RULES = [
           const g = Math.abs((shaper.heightAt(s + 2) - shaper.heightAt(s - 2)) / run);
           const baseRun = trailLength(s - 2, s + 2);
           const baseG = baseRun > 0 ? Math.abs((shaper.centreLineAt(s - 2, s + 2, 4)[1].baseH - shaper.centreLineAt(s - 2, s + 2, 4)[0].baseH) / baseRun) : 0;
-          // Only warn when shaping increased the grade past MTN_GRADE_MAX.
-          if (g > MTN_GRADE_MAX && g > baseG + 0.005 && g > worstGrade) {
+          if (g > SECTION_GRADE_WARN && g > baseG + 0.005 && g > worstGrade) {
             worstGrade = g;
             worstS = s;
           }
         }
-        if (worstGrade > MTN_GRADE_MAX) {
+        if (worstGrade > SECTION_GRADE_WARN) {
           issues.push({
             severity: 'warn',
             featureId: null,
+            s: worstS,
             rule: 'steep-grade',
-            message: `Shaped trail reaches ${(worstGrade * 100).toFixed(1)}% grade near z=${worstS.toFixed(0)} (exceeds MTN_GRADE ${(MTN_GRADE_MAX * 100).toFixed(1)}%)`,
+            message: `Shaped trail reaches ${(worstGrade * 100).toFixed(1)}% grade near z=${worstS.toFixed(0)} (exceeds MTN_GRADE ${(SECTION_GRADE_WARN * 100).toFixed(1)}%)`,
           });
         }
       }
@@ -372,7 +427,6 @@ export const RULES = [
       const mySigns = doc.features.filter((f) => f.kind === 'sign').map((f) => f.s);
       const allSigns = [...realSigns, ...mySigns];
 
-      // Group contiguous tight-bend samples (R < FLOW_RADIUS = 17.6 m) into distinct corners.
       let inBend = false;
       let bendStart = 0;
       let tightestR = Infinity;
@@ -380,7 +434,7 @@ export const RULES = [
       for (let s = a; s <= b; s += 2) {
         const k = shaper.curvatureAt(s);
         const r = k > 1e-6 ? 1 / k : Infinity;
-        if (r < FLOW_RADIUS) {
+        if (r < SIGN_RADIUS) {
           if (!inBend) {
             inBend = true;
             bendStart = s;
@@ -402,8 +456,9 @@ export const RULES = [
           issues.push({
             severity: 'warn',
             featureId: null,
+            s: bend.s0,
             rule: 'sharp-bend-unsigned',
-            message: `Unsigned ${isHairpin ? 'hairpin' : 'bend'} at z=${bend.s0.toFixed(0)} (R=${bend.r.toFixed(1)} m < FLOW_RADIUS ${FLOW_RADIUS} m); consider placing a sign ~${SIGN_LEAD} m ahead`,
+            message: `Unsigned ${isHairpin ? 'hairpin' : 'bend'} at z=${bend.s0.toFixed(0)} (R=${bend.r.toFixed(1)} m < SIGN_RADIUS ${SIGN_RADIUS} m); consider placing a sign ~${SIGN_LEAD} m ahead`,
           });
         }
       }
@@ -413,18 +468,26 @@ export const RULES = [
 ];
 
 /**
- * Validate a section document against all rules.
- * Returns [{ severity: 'error'|'warn', featureId, rule, message }].
+ * Run both the game's authoritative `sectionRidable(doc)` verdict and editor rules.
+ * Returns `{ issues, verdict }`.
  */
-export function validate(doc) {
+export function validateWithVerdict(doc) {
   const { a, b } = doc.zone;
-  // Query a modest margin beyond the zone so real signs/features near the ends are included.
   const real = realFeatures(Math.max(0, a - 60), b + 60);
   const shaper = createShaper(doc);
-  const ctx = { real, shaper };
+  const verdict = sectionRidable(doc);
+  const ctx = { real, shaper, verdict };
   const issues = [];
   for (const rule of RULES) {
     issues.push(...rule.check(doc, ctx));
   }
-  return issues;
+  return { issues, verdict };
+}
+
+/**
+ * Validate a section document against the game's sectionRidable() verdict and editor rules.
+ * Returns [{ severity: 'error'|'warn', featureId, s?, rule, message, source? }].
+ */
+export function validate(doc) {
+  return validateWithVerdict(doc).issues;
 }

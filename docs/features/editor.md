@@ -13,15 +13,15 @@ Nothing under `src/`, `public/`, `index.html`, `vite.config.js`, `package.json`,
 ### Files
 
 - `editor/index.html` — desktop dark-theme shell (toolbar, left feature & validation list, centre 3D viewport + side elevation profile, right schema-driven inspector, bottom status bar).
-- `editor/main.js` — boots `Model`, `Viewport`, and `Panels`, runs `validate()` on every edit, wires Save/Load JSON and `localStorage` autosave (`tf-editor-draft`, every storage call in `try/catch`).
-- `editor/world.js` (pure, no DOM / no three.js) — thin read-only wrappers over `src/world/land.js`, `skillplan.js`, `brushplan.js`, `slowplan.js`, `bermjumps.js`, `burnplan.js`, and `vistaplan.js`: `leftSign()`, `sideToSign()`, `trailPoint()`, `centreLine()`, `realFeatures()`, `featureCounts()`, `describeRange()`.
-- `editor/shaper.js` (pure) — localized trail curve, trail elevation, and off-trail terrain hill/hollow shaping (`evalLocalBells`, `createShaper`): raised-cosine bells strictly localized to `[s - span, s + span]` (for `curve`/`height`) and circular `radius` (for `terrain`), faded smoothly to zero at `zone.a` and `zone.b` so outside the zone the world is byte for byte unchanged.
-- `editor/schema.js` (pure) — v0 section JSON format (`FORMAT = 'trailfloat-section'`, `FORMAT_VERSION = 0`), the single-table `KINDS` catalogue (`berm`, `rock`, `root`, `drop`, `kicker`, `seesaw`, `beam`, `log`, `boulder`, `ruts`, `sign`), optional `curve` / `height` / `terrain` arrays, `SHAPER_LIMITS`, `emptyDocument()`, `defaults()`, `parse()`, and `serialize()`.
+- `editor/main.js` — boots `Model`, `Viewport`, and `Panels`, runs `validateWithVerdict()` (`sectionRidable` + editor rules) on every edit, shades `sectionBlockers(zone.a, zone.b)`, wires the **Test ride** button (`/?section=draft`), Save/Load JSON, and `localStorage` autosave (`SECTION_DRAFT_KEY`, every storage call in `try/catch`).
+- `editor/world.js` (pure, no DOM / no three.js) — thin read-only wrappers over `src/world/land.js`, `skillplan.js`, `brushplan.js`, `slowplan.js`, `bermjumps.js`, `burnplan.js`, and `vistaplan.js`: `leftSign()`, `sideToSign()`, `trailPoint()`, `centreLine()`, `realFeatures()`, `featureCounts()`, `describeRange()`, plus re-exports of `sectionBlockers`, `SECTION_BUILDS`, and `SECTION_UNBUILT`.
+- `editor/shaper.js` (pure) — localized trail curve, trail elevation, and off-trail terrain hill/hollow shaping (`evalLocalBells`, `createShaper`) importing its fade, bell, and shear falloff (`shiftOut`, `SHIFT_IN`, `HEIGHT_IN`, `HEIGHT_OUT`) directly from `src/world/sections.js`.
+- `editor/schema.js` (pure) — re-exports the v0 section JSON format, `SECTION_KINDS`, `SECTION_LIMITS`, `parseSection`, and `serializeSection` directly from `src/world/sections.js`.
 - `editor/model.js` (pure) — `Model` with command-pattern undo/redo for features and `curve` / `height` / `terrain` sculpt points, exact deep-equal undo restoration, and `onChange` subscriptions.
-- `editor/validate.js` (pure) — rule checker returning `[{ severity: 'error' | 'warn', featureId, rule, message }]` with exported named thresholds citing their source in `land.js` / `bermjumps.js`, evaluating bend radius and tread grade over the shaped trail (`createShaper(doc)`).
-- `editor/viewport.js` (three.js + DOM) — `Viewport` with `OrbitControls`, 72 m wide `shapedGroundHeight()` strip around the shaped centre line, yellow shaped centre line + cyan dashed original trail ghost line, zone start/end gates, muted real-feature markers, bright distinct section-feature markers, interactive 3D Curve / Height / Terrain Hill handles (with local `±span` ribbon highlight and ground footprint rings), click-to-place & live-preview dragging (horizontal plane raycast for curves/hills, direct 3D screen-Y vertical drag for trail height), top-down toggle (`T`), frame selection (`F`), and an interactive `trailHeight` side-elevation profile canvas (showing dashed baseline + shaped profile + draggable pink height handles).
-- `editor/panels.js` (DOM) — toolbar with `Curve (C)` / `Height (H)` / `Terrain (G)` sculpting modes + `1..9` feature palette, left feature / sculpt / validation / real-trail lists, right inspector built from `schema.js` `KINDS` plus live sliders for curve/height/terrain handles, keyboard shortcuts, status bar, and non-blocking banners (never `alert()`).
-- `editor/sample-section.json` — 5-feature passing sample section in `z = 5200..5800` (zero errors, zero warnings).
+- `editor/validate.js` (pure) — runs the game's authoritative `sectionRidable(doc)` (`src/world/sectioncheck.js`) plus editor rules, returning `{ issues, verdict }` with all thresholds imported from `src/world/sections.js`, `src/world/land.js`, `src/world/sectioncheck.js`, and `src/rider/physics.js`.
+- `editor/viewport.js` (three.js + DOM) — `Viewport` with `OrbitControls`, 72 m wide `shapedGroundHeight()` strip around the shaped centre line, translucent blue water sheets & shorelines sampled from `waterAt()`, translucent `sectionBlockers(zone.a, zone.b)` shading on both the 3D trail and the bottom elevation profile, yellow shaped centre line + cyan dashed original trail ghost line, zone start/end gates + custom `RIDE START` spawn flag, muted real-feature markers, bright distinct section-feature markers with clickable labels + 22 px screen-space hit fallback, interactive 3D Curve / Height / Terrain Hill handles, dedicated `Select` mode, top-down toggle (`T`), and frame selection (`F`).
+- `editor/panels.js` (DOM) — toolbar with **Test ride** + `start z` / **Set start**, **Select (`Esc`/`V`)**, `Curve (C)` / `Height (H)` / `Terrain (G)` sculpting modes, `1..9` feature palette with `SECTION_UNBUILT` kinds visually marked, **Blockers** toggle, left feature / sculpt / game-verdict validation / blockers / real-trail lists, right inspector with live sliders, **Ride from here (-25m)**, and unbuilt-kind warnings, status bar showing hovered blocker reasons, and non-blocking banners (never `alert()`).
+- `editor/sample-section.json` — 5-feature passing sample section in `z = 3790..3960` (`rock`, `root`, `kicker`, `berm`, `drop`; all 5 built by the game with 0 dropped and 0 validation issues).
 - `editor/README.md` — quick start, keys, and format summary.
 
 ### Tests
@@ -54,16 +54,17 @@ Plain data only (numbers, strings, arrays), modeled on the data-only precedent o
 
 | Rule | Severity | Threshold & source |
 | --- | --- | --- |
+| `game-verdict` | error / warn | Authoritative `sectionRidable(doc)` (`src/world/sectioncheck.js`): `invalid`, `bend` (`< SECTION_RADIUS_MIN`), `slant` (`> 1.5`), `narrow` (`< 75%`), `grade` (`> SECTION_GRADE_MAX` 30%), `step` (`> STEP_MAX` 0.3 m), `tilt` (`> 0.5 m`), `sharp-bend` (`< SIGN_RADIUS` 16.5 m), `steep` (`> 14.3%`), and every `dropped` item with its `id` and `s` |
 | `outside-zone` | error | `s < zone.a` or `s > zone.b` |
-| `near-zone-end` | warn | `< ZONE_END_MARGIN` (15 m of trail via `trailLength`, `TODO verify against land.js`; signs at zone start exempt) |
-| `feature-spacing` | warn | `< MIN_FEATURE_SPACING` (6 m of trail, `TODO verify against land.js`) |
-| `real-overlap` | warn | overlaps physical real feature `[s0 - 2, s1 + 2]` (`REAL_OVERLAP_PAD = 2`, `TODO verify against land.js`) |
-| `berm-limits` | error | `height > FLOW_BERM` (1.4 m, `land.js:821`) or `length < 2 * max(BERM_RAMP_MIN, height / BERM_RATE)` (`9 m`, `0.97 / 9`, `land.js:4565-4566`) |
-| `solid-clearance` | error / warn | boulder/sign `< JUMP_IN` (0.9 m, `bermjumps.js:41`) is error; boulder `< LANDMARK_CLEAR` (3 m, `land.js:3999`) is warn |
-| `skill-centerline` | error | `seesaw`/`beam`/`log` with `|offset| > SKILL_CENTER_MAX_OFFSET` (0.25 m, `CLAUDE.md` "Trail skills features") |
-| `drop-height` | warn | `drop.height > DROP_HEIGHT_MAX` (1.2 m, `TODO verify against land.js`; game `DROP_HEIGHT = 0.8`) |
-| `steep-grade` | warn | real trail grade at feature `> MTN_GRADE_MAX` (14.3%, `CLAUDE.md` "Mountains") |
-| `sharp-bend-unsigned` | warn | real bend tighter than `FLOW_RADIUS` (17.6 m, `land.js:820`) with no real or section sign within `SIGN_LEAD + 25` m ahead (`SIGN_LEAD = 30`, `land.js:3608`) |
+| `near-zone-end` | warn | `< SECTION_MARGIN` (15 m in trail parameter z, `src/world/sections.js`) |
+| `feature-spacing` | warn | `< KICKER_LENGTH` (4.6 m, `src/world/land.js` `SECTION_BUILDS.kicker.length`) |
+| `real-overlap` | warn | overlaps physical real feature `[s0 - 2, s1 + 2]` |
+| `berm-limits` | error | `height > FLOW_BERM` (1.4 m, `land.js`) or `length < 2 * max(BERM_RAMP_MIN, height / BERM_RATE)` (`SECTION_BUILDS.berm`) |
+| `solid-clearance` | error / warn | boulder/sign `< JUMP_IN` (0.9 m, `bermjumps.js`) is error; boulder `< LANDMARK_CLEAR` (3 m, `land.js`) is warn |
+| `skill-centerline` | error | `seesaw`/`beam`/`log` with `|offset| > 0.25 m` |
+| `drop-height` | warn | `drop.height > DROP_HEIGHT` (0.8 m, `SECTION_BUILDS.drop.height[1]`; game clamps above 0.8 m) |
+| `steep-grade` | warn | shaped tread grade `> SECTION_GRADE_WARN` (14.3%, `sectioncheck.js`) |
+| `sharp-bend-unsigned` | warn | shaped bend tighter than `SIGN_RADIUS` (16.5 m, `land.js`) with no real or section sign ahead (`SIGN_LEAD = 30 m`) |
 
 ## Riding a section in the game (2026-12-02)
 

@@ -131,8 +131,47 @@
   button.active-curve { background: #0e4f63; border-color: #22d3ee; color: #ecfeff; }
   button.active-height { background: #6b1d45; border-color: #f472b6; color: #fdf2f8; }
   button.active-terrain { background: #14533c; border-color: #34d399; color: #ecfdf5; }
+  button.test-ride { background: #166534; border-color: #4ade80; color: #f0fdf4; font-weight: 600; }
+  button.test-ride:hover:not(:disabled) { background: #15803d; border-color: #86efac; }
+  button.unbuilt { opacity: 0.68; border-style: dashed; color: #9fb0c0; }
+  button.unbuilt.active { opacity: 1; background: #4a3a1f; border-color: #fbbf24; color: #fef3c7; }
   button.danger { border-color: #7f2d38; color: #fca5a5; }
   button.danger:hover:not(:disabled) { background: #5a222b; }
+  .verdict-pill {
+    padding: 5px 8px;
+    margin-bottom: 6px;
+    border-radius: 4px;
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .verdict-pill.ok { background: #163024; border: 1px solid #2e6b4e; color: #86efac; }
+  .verdict-pill.warn { background: #3b2d14; border: 1px solid #8a641d; color: #fde68a; }
+  .verdict-pill.bad { background: #3b1d24; border: 1px solid #8a3140; color: #fecaca; }
+  .unbuilt-note {
+    padding: 5px 7px;
+    margin-bottom: 8px;
+    border-radius: 4px;
+    font-size: 12px;
+    background: #332712;
+    border: 1px dashed #9a7022;
+    color: #fde68a;
+  }
+  .blocker-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    font-size: 11px;
+    color: #9aa8b6;
+    margin-top: 4px;
+  }
+  .blocker-swatch {
+    display: inline-block;
+    width: 9px;
+    height: 9px;
+    border-radius: 2px;
+    margin-right: 4px;
+    vertical-align: middle;
+  }
   .slider-row { margin-bottom: 8px; }
   .slider-row input[type="range"] { width: 100%; padding: 0; border: none; background: transparent; accent-color: #60a5fa; }
   h3 {

@@ -7,6 +7,7 @@ import {
   TRAIL_HALF_WIDTH,
   sideToSign,
   trailX,
+  waterAt,
 } from './world.js';
 import { createShaper } from './shaper.js';
 
@@ -134,10 +135,13 @@ export class Viewport {
     this.shaper = createShaper({ zone: { a: 0, b: 600 } });
     this.real = [];
     this.mine = [];
-    this.mode = 'feature'; // 'feature' | 'curve' | 'height' | 'terrain'
+    this.blockers = [];
+    this.startZ = null;
+    this.mode = 'select'; // 'select' | 'feature' | 'curve' | 'height' | 'terrain'
     this.selected = null; // { kind: 'feature'|'curve'|'height'|'terrain', id }
     this.selectedId = null;
     this.showReal = true;
+    this.showBlockers = true;
     this.showRealLabels = true;
     this.isTopDown = false;
     this._savedPersp = null;
@@ -191,6 +195,8 @@ export class Viewport {
 
     // Scene groups.
     this._terrainGroup = new THREE.Group();
+    this._waterGroup = new THREE.Group();
+    this._blockerGroup = new THREE.Group();
     this._trailGroup = new THREE.Group();
     this._zoneGroup = new THREE.Group();
     this._realGroup = new THREE.Group();
@@ -199,6 +205,8 @@ export class Viewport {
     this._cursorGroup = new THREE.Group();
     this.scene.add(
       this._terrainGroup,
+      this._waterGroup,
+      this._blockerGroup,
       this._trailGroup,
       this._zoneGroup,
       this._realGroup,
@@ -260,18 +268,21 @@ export class Viewport {
   _updateBadge() {
     const viewTxt = this.isTopDown ? 'Top-Down · T: 3D orbit' : '3D Orbit · T: top-down';
     const modeHint =
-      this.mode === 'curve'
-        ? 'Curve: click trail to add · drag cyan diamond left/right to pull curve · [ / ]: reach'
-        : this.mode === 'height'
-          ? 'Height: click trail to add · drag pink sphere UP/DOWN in 3D (or profile) · [ / ]: reach'
-          : this.mode === 'terrain'
-            ? 'Terrain: click anywhere for hill (Shift+click: hollow) · drag to move · Shift+drag: height'
-            : 'Features: click trail to place · drag markers along trail';
+      this.mode === 'select'
+        ? 'Select (Esc): click items to select & drag (no accidental adds)'
+        : this.mode === 'curve'
+          ? 'Curve: click trail to add · drag cyan diamond left/right · Esc: select'
+          : this.mode === 'height'
+            ? 'Height: click trail to add · drag pink sphere UP/DOWN · Esc: select'
+            : this.mode === 'terrain'
+              ? 'Terrain: click anywhere for hill (Shift+click: hollow) · Esc: select'
+              : 'Place feature: click trail to add · Esc: select mode';
     this._hudBadge.textContent = `${viewTxt} · F: frame · ${modeHint}`;
   }
 
   setMode(mode) {
     this.mode = mode;
+    this.renderer.domElement.style.cursor = mode === 'select' ? 'default' : 'crosshair';
     this._updateBadge();
     this._drawProfile();
   }
@@ -326,6 +337,7 @@ export class Viewport {
       this._buildTrailLine();
     }
     this._buildZoneGates();
+    this._buildBlockerOverlay();
     this._buildRealMarkers();
     this._buildMineAndHandles();
     this._drawProfile();
@@ -355,6 +367,34 @@ export class Viewport {
     this.showReal = !!show;
     this._realGroup.visible = this.showReal;
     this._drawProfile();
+  }
+
+  /** Set sectionBlockers(zone.a, zone.b) intervals to shade on the trail and elevation profile. */
+  setBlockers(blockers = []) {
+    this.blockers = blockers;
+    this._buildBlockerOverlay();
+    this._drawProfile();
+  }
+
+  setShowBlockers(show) {
+    this.showBlockers = !!show;
+    this._blockerGroup.visible = this.showBlockers;
+    this._drawProfile();
+  }
+
+  /** Set optional custom spawn z for Test ride so a green SPAWN flag is shown on the trail & profile. */
+  setStartZ(z) {
+    this.startZ = Number.isFinite(z) ? z : null;
+    this._buildZoneGates();
+    this._drawProfile();
+  }
+
+  /** Approximate trail z currently targeted by the camera. */
+  focusTargetS() {
+    const t = this.controls.target;
+    const nt = { s: this.z0, d: 0 };
+    this.shaper.nearestAt(t.x, t.z, nt);
+    return nt.s;
   }
 
   /** Highlight any selected item: either string featureId or { kind, id }. */
@@ -476,6 +516,7 @@ export class Viewport {
 
   _buildTerrain() {
     disposeGroup(this._terrainGroup);
+    disposeGroup(this._waterGroup);
     this._terrainMesh = null;
 
     const span = Math.max(10, this.z1 - this.z0);
@@ -486,11 +527,15 @@ export class Viewport {
     const positions = new Float32Array(nz * nx * 3);
     const colors = new Float32Array(nz * nx * 3);
     const heights = new Float32Array(nz * nx);
+    const waterSd = new Float32Array(nz * nx);
+    const waterLevel = new Float32Array(nz * nx);
     const col = new THREE.Color();
     const out = {};
+    const wOut = {};
 
     let minH = Infinity;
     let maxH = -Infinity;
+    let hasWater = false;
 
     for (let iz = 0; iz < nz; iz++) {
       const z = iz === nz - 1 ? this.z1 : this.z0 + iz * zStep;
@@ -509,6 +554,11 @@ export class Viewport {
         if (y < minH) minH = y;
         if (y > maxH) maxH = y;
 
+        const sd = waterAt(x, wz, wOut);
+        waterSd[idx] = sd;
+        waterLevel[idx] = sd < 6 && Number.isFinite(wOut.level) ? wOut.level : NaN;
+        if (sd < 0) hasWater = true;
+
         positions[idx * 3] = x;
         positions[idx * 3 + 1] = y;
         positions[idx * 3 + 2] = wz;
@@ -516,6 +566,10 @@ export class Viewport {
         const ad = Math.abs(lat);
         if (ad <= TRAIL_HALF_WIDTH + 0.35) {
           col.setHex(0xc9a87a);
+        } else if (sd < 0) {
+          col.setHex(0x3a5159); // submerged lake/river bed
+        } else if (sd < 3.5) {
+          col.setHex(0x9e9274); // sandy/damp shoreline
         } else if (ad <= 3.2 && y - th > 0.25) {
           col.setHex(0xb8864c);
         } else if (ad <= 2.4) {
@@ -534,8 +588,8 @@ export class Viewport {
     for (let iz = 0; iz < nz; iz++) {
       for (let ix = 0; ix < nx; ix++) {
         const lat = Math.abs(-STRIP_HALF_WIDTH + ix * X_STEP);
-        if (lat > 2.4) {
-          const idx = iz * nx + ix;
+        const idx = iz * nx + ix;
+        if (lat > 2.4 && waterSd[idx] >= 3.5) {
           const t = (heights[idx] - minH) / hSpan;
           colors[idx * 3] = 0.16 + t * 0.2;
           colors[idx * 3 + 1] = 0.24 + t * 0.24;
@@ -545,6 +599,7 @@ export class Viewport {
     }
 
     const indices = [];
+    const waterIndices = [];
     for (let iz = 0; iz < nz - 1; iz++) {
       for (let ix = 0; ix < nx - 1; ix++) {
         const a = iz * nx + ix;
@@ -552,6 +607,16 @@ export class Viewport {
         const c = (iz + 1) * nx + ix;
         const d = c + 1;
         indices.push(a, c, b, b, c, d);
+        if (
+          hasWater &&
+          (waterSd[a] < 1.2 || waterSd[b] < 1.2 || waterSd[c] < 1.2 || waterSd[d] < 1.2) &&
+          Number.isFinite(waterLevel[a]) &&
+          Number.isFinite(waterLevel[b]) &&
+          Number.isFinite(waterLevel[c]) &&
+          Number.isFinite(waterLevel[d])
+        ) {
+          waterIndices.push(a, c, b, b, c, d);
+        }
       }
     }
 
@@ -565,6 +630,29 @@ export class Viewport {
     this._terrainMesh = new THREE.Mesh(geo, mat);
     this._terrainMesh.name = 'terrain';
     this._terrainGroup.add(this._terrainMesh);
+
+    // Translucent water sheet for lakes, great lakes, rivers, streams, and fords.
+    if (waterIndices.length > 0) {
+      const wPos = new Float32Array(positions);
+      for (let i = 0; i < nz * nx; i++) {
+        if (Number.isFinite(waterLevel[i])) wPos[i * 3 + 1] = waterLevel[i];
+      }
+      const wGeo = new THREE.BufferGeometry();
+      wGeo.setAttribute('position', new THREE.BufferAttribute(wPos, 3));
+      wGeo.setIndex(waterIndices);
+      wGeo.computeVertexNormals();
+      const wMat = new THREE.MeshPhongMaterial({
+        color: 0x2684bf,
+        emissive: 0x0b2a40,
+        shininess: 65,
+        transparent: true,
+        opacity: 0.78,
+        side: THREE.DoubleSide,
+      });
+      const waterMesh = new THREE.Mesh(wGeo, wMat);
+      waterMesh.renderOrder = 1;
+      this._waterGroup.add(waterMesh);
+    }
   }
 
   _buildTrailLine() {
@@ -649,6 +737,76 @@ export class Viewport {
     };
     drawGate(this.zone.a, 0x4ade80, 'ZONE START');
     drawGate(this.zone.b, 0xf87171, 'ZONE END');
+    if (Number.isFinite(this.startZ)) {
+      const p = this.shaper.pointAt(this.startZ, 0);
+      const pole = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.1, 0.1, 3.0, 8),
+        new THREE.MeshLambertMaterial({ color: 0x22c55e }),
+      );
+      pole.position.set(p.x, p.y + 1.5, p.z);
+      this._zoneGroup.add(pole);
+      const flag = makeLabelSprite(`RIDE START z=${Math.round(this.startZ)}`, 'rgba(20,83,45,0.94)', '#bbf7d0', 0.9);
+      flag.position.set(p.x, p.y + 3.6, p.z);
+      this._zoneGroup.add(flag);
+    }
+  }
+
+  _buildBlockerOverlay() {
+    disposeGroup(this._blockerGroup);
+    this._blockerGroup.visible = this.showBlockers;
+    if (!this.blockers.length || !this.zone) return;
+
+    const za = this.zone.a;
+    const zb = this.zone.b;
+
+    for (const b of this.blockers) {
+      const lo = Math.max(za, b.a);
+      const hi = Math.min(zb, b.b);
+      if (hi - lo < 0.5) continue;
+
+      const halfW = b.timber ? 1.25 : b.curve ? 2.2 : 1.75;
+      const yLift = b.timber ? 0.12 : b.curve ? 0.09 : 0.06;
+      const color = b.timber ? 0xf43f5e : b.curve ? 0xfbbf24 : 0xf97316;
+      const opacity = b.timber ? 0.36 : b.curve ? 0.2 : 0.24;
+
+      const step = Math.max(2, Math.min(4, (hi - lo) / 8));
+      const ss = [];
+      for (let s = lo; s < hi; s += step) ss.push(s);
+      ss.push(hi);
+
+      const verts = new Float32Array(ss.length * 2 * 3);
+      const indices = [];
+      for (let i = 0; i < ss.length; i++) {
+        const s = ss[i];
+        const pL = this.shaper.pointAt(s, halfW);
+        const pR = this.shaper.pointAt(s, -halfW);
+        const k = i * 6;
+        verts[k] = pL.x;
+        verts[k + 1] = pL.y + yLift;
+        verts[k + 2] = pL.z;
+        verts[k + 3] = pR.x;
+        verts[k + 4] = pR.y + yLift;
+        verts[k + 5] = pR.z;
+        if (i < ss.length - 1) {
+          const a = i * 2;
+          indices.push(a, a + 2, a + 1, a + 1, a + 2, a + 3);
+        }
+      }
+
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(verts, 3));
+      geo.setIndex(indices);
+      const mat = new THREE.MeshBasicMaterial({
+        color,
+        transparent: true,
+        opacity,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      });
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.renderOrder = 2;
+      this._blockerGroup.add(mesh);
+    }
   }
 
   _buildRealMarkers() {
@@ -765,10 +923,11 @@ export class Viewport {
 
       const tag = makeLabelSprite(`${f.id} · ${f.kind} (${f.s.toFixed(1)})`, 'rgba(15,23,42,0.92)', '#ffffff', 0.88);
       tag.position.set(0, Math.max(2.4, yOff + 1.5), 0);
+      tag.userData = { pickKind: 'feature', pickId: f.id };
       group.add(tag);
 
       this._mineGroup.add(group);
-      this._pickableMeshes.set(`feature:${f.id}`, { kind: 'feature', id: f.id, group, mesh, ring });
+      this._pickableMeshes.set(`feature:${f.id}`, { kind: 'feature', id: f.id, group, mesh, ring, tag });
     }
 
     // 2. Curve control handles (cyan diamonds + tether back to original trailX).
@@ -811,6 +970,7 @@ export class Viewport {
       const span = c.span > 0 ? c.span : 30;
       const tag = makeLabelSprite(`${c.id} · curve ${sign}${c.dx.toFixed(1)}m (±${span}m)`, 'rgba(8,47,73,0.92)', '#a5f3fc', 0.85);
       tag.position.set(0, 2.7, 0);
+      tag.userData = { pickKind: 'curve', pickId: c.id };
       group.add(tag);
 
       // Highlight the exact local stretch [c.s - span, c.s + span] affected by this curve handle when selected.
@@ -830,7 +990,7 @@ export class Viewport {
       }
 
       this._handleGroup.add(group);
-      this._pickableMeshes.set(`curve:${c.id}`, { kind: 'curve', id: c.id, group, mesh, ring });
+      this._pickableMeshes.set(`curve:${c.id}`, { kind: 'curve', id: c.id, group, mesh, ring, tag });
     }
 
     // 3. Trail height control handles (magenta spheres on trail; drag UP/DOWN in 3D or in elevation profile).
@@ -860,6 +1020,7 @@ export class Viewport {
       const span = h.span > 0 ? h.span : 30;
       const tag = makeLabelSprite(`${h.id} · height ${sign}${h.dy.toFixed(1)}m (±${span}m)`, 'rgba(80,7,36,0.92)', '#fbcfe8', 0.85);
       tag.position.set(0, 2.7, 0);
+      tag.userData = { pickKind: 'height', pickId: h.id };
       group.add(tag);
 
       if (isSel) {
@@ -878,7 +1039,7 @@ export class Viewport {
       }
 
       this._handleGroup.add(group);
-      this._pickableMeshes.set(`height:${h.id}`, { kind: 'height', id: h.id, group, mesh, ring });
+      this._pickableMeshes.set(`height:${h.id}`, { kind: 'height', id: h.id, group, mesh, ring, tag });
     }
 
     // 4. Terrain hill / hollow handles anywhere on the terrain strip (cone + ground footprint ring).
@@ -933,10 +1094,11 @@ export class Viewport {
         0.85,
       );
       tag.position.set(0, 3.0, 0);
+      tag.userData = { pickKind: 'terrain', pickId: t.id };
       group.add(tag);
 
       this._handleGroup.add(group);
-      this._pickableMeshes.set(`terrain:${t.id}`, { kind: 'terrain', id: t.id, group, mesh, ring });
+      this._pickableMeshes.set(`terrain:${t.id}`, { kind: 'terrain', id: t.id, group, mesh, ring, tag });
     }
   }
 
@@ -960,15 +1122,42 @@ export class Viewport {
     return { point: pt, s: snappedS, rawS: nt.s, d: nt.d, snappedD, rawDx };
   }
 
-  _raycastPickables() {
+  _raycastPickables(clientX = null, clientY = null) {
     const targets = [];
-    for (const entry of this._pickableMeshes.values()) targets.push(entry.mesh);
+    for (const entry of this._pickableMeshes.values()) {
+      targets.push(entry.mesh);
+      if (entry.tag) targets.push(entry.tag);
+    }
     if (!targets.length) return null;
     this._raycaster.setFromCamera(this._pointer, this.camera);
     const hits = this._raycaster.intersectObjects(targets, false);
-    if (!hits.length) return null;
-    const ud = hits[0].object.userData;
-    return ud?.pickId ? { kind: ud.pickKind, id: ud.pickId } : null;
+    if (hits.length) {
+      const ud = hits[0].object.userData;
+      if (ud?.pickId) return { kind: ud.pickKind, id: ud.pickId };
+    }
+    // Forgiving screen-space proximity fallback (22 px) so zoomed-out small markers are easy to click.
+    if (clientX !== null && clientY !== null) {
+      const rect = this.renderer.domElement.getBoundingClientRect();
+      const mx = clientX - rect.left;
+      const my = clientY - rect.top;
+      const v = new THREE.Vector3();
+      let best = null;
+      let bestDist = 22;
+      for (const entry of this._pickableMeshes.values()) {
+        entry.mesh.getWorldPosition(v);
+        v.project(this.camera);
+        if (v.z < -1 || v.z > 1) continue;
+        const sx = (v.x * 0.5 + 0.5) * rect.width;
+        const sy = (-v.y * 0.5 + 0.5) * rect.height;
+        const d = Math.hypot(mx - sx, my - sy);
+        if (d < bestDist) {
+          bestDist = d;
+          best = { kind: entry.kind, id: entry.id };
+        }
+      }
+      if (best) return best;
+    }
+    return null;
   }
 
   _raycastHorizontalPlane(planeY) {
@@ -983,10 +1172,11 @@ export class Viewport {
     this._updatePointer(ev);
     this._pointerDownPos = { x: ev.clientX, y: ev.clientY, shiftKey: ev.shiftKey };
 
-    const hit = this._raycastPickables();
+    const hit = this._raycastPickables(ev.clientX, ev.clientY);
     if (hit) {
       this.select(hit);
       for (const cb of this._selectCbs) cb(hit);
+      this.renderer.domElement.style.cursor = 'grabbing';
       let startS = 0;
       let startY = 0;
       let startDy = 0;
@@ -1099,9 +1289,12 @@ export class Viewport {
       return;
     }
 
+    const overPick = this._raycastPickables(ev.clientX, ev.clientY);
+    this.renderer.domElement.style.cursor = overPick ? 'grab' : this.mode === 'select' ? 'default' : 'crosshair';
+
     const hit = this._raycastTerrain();
     if (hit) {
-      const show = this.mode === 'terrain' || this.mode === 'curve' || Math.abs(hit.d) <= 6;
+      const show = this.mode !== 'select' && (this.mode === 'terrain' || this.mode === 'curve' || Math.abs(hit.d) <= 6);
       if (this.mode === 'terrain' || this.mode === 'curve') {
         this._cursorMesh.position.set(hit.point.x, hit.point.y + 0.2, hit.point.z);
       } else {
@@ -1130,6 +1323,7 @@ export class Viewport {
       const { kind, id, lastPatch, moved } = this._dragging;
       this._dragging = null;
       this.controls.enabled = true;
+      this.renderer.domElement.style.cursor = this.mode === 'select' ? 'default' : 'crosshair';
       if (moved && lastPatch) {
         for (const cb of this._dragCbs) cb(kind, id, lastPatch, true);
       }
@@ -1144,7 +1338,8 @@ export class Viewport {
     if (dist > 5) return;
 
     this._updatePointer(ev);
-    if (this._raycastPickables()) return;
+    if (this._raycastPickables(ev.clientX, ev.clientY)) return;
+    if (this.mode === 'select') return;
     const hit = this._raycastTerrain();
     if (!hit) return;
 
@@ -1210,6 +1405,21 @@ export class Viewport {
       if (zb > za) {
         ctx.fillStyle = 'rgba(74, 222, 128, 0.08)';
         ctx.fillRect(toX(za), padT, toX(zb) - toX(za), plotH);
+      }
+
+      // Shade sectionBlockers inside the zone so open buildable stretches stand out immediately.
+      if (this.showBlockers && this.blockers.length) {
+        for (const b of this.blockers) {
+          const lo = Math.max(za, b.a);
+          const hi = Math.min(zb, b.b);
+          if (hi <= lo) continue;
+          ctx.fillStyle = b.timber
+            ? 'rgba(244, 63, 94, 0.24)'
+            : b.curve
+              ? 'rgba(251, 191, 36, 0.14)'
+              : 'rgba(249, 115, 22, 0.14)';
+          ctx.fillRect(toX(lo), padT, toX(hi) - toX(lo), plotH);
+        }
       }
     }
 
@@ -1328,6 +1538,23 @@ export class Viewport {
       ctx.stroke();
     }
 
+    // Custom Test ride spawn marker on the elevation profile.
+    if (Number.isFinite(this.startZ) && this.startZ >= this.z0 && this.startZ <= this.z1) {
+      const sx = toX(this.startZ);
+      ctx.save();
+      ctx.strokeStyle = '#22c55e';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([3, 2]);
+      ctx.beginPath();
+      ctx.moveTo(sx, padT);
+      ctx.lineTo(sx, padT + plotH);
+      ctx.stroke();
+      ctx.fillStyle = '#86efac';
+      ctx.font = 'bold 10px monospace';
+      ctx.fillText(`START ${Math.round(this.startZ)}`, Math.min(W - padR - 64, sx + 4), padT + 12);
+      ctx.restore();
+    }
+
     // Axis labels.
     ctx.fillStyle = '#9aa8b6';
     ctx.font = '11px system-ui, sans-serif';
@@ -1424,6 +1651,8 @@ export class Viewport {
     this._profileCanvas.removeEventListener('pointerdown', this._onProfileDown);
     this._profileCanvas.removeEventListener('dblclick', this._onProfileDblClick);
     disposeGroup(this._terrainGroup);
+    disposeGroup(this._waterGroup);
+    disposeGroup(this._blockerGroup);
     disposeGroup(this._trailGroup);
     disposeGroup(this._zoneGroup);
     disposeGroup(this._realGroup);
