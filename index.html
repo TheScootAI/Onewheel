@@ -319,24 +319,29 @@
       .stylepick { display: flex; flex-direction: column; align-items: center; gap: 8px; width: 100%; }
       #styleLabel { margin: 0; font-size: 11px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--dim); }
       #stylePick { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; width: min(100%, 400px); }
-      #stylePick button { position: relative; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 48px; padding: 9px 6px 5px; border-radius: 12px; border: 1.5px solid rgba(255, 255, 255, 0.32); background: rgba(255, 255, 255, 0.07); color: var(--ink); font: inherit; font-size: 13px; font-weight: 650; line-height: 1.1; pointer-events: auto; cursor: pointer; -webkit-tap-highlight-color: transparent; }
-      #stylePick button::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 5px; background: var(--sw, transparent); }
-      #stylePick button b { font-weight: inherit; white-space: nowrap; }
-      #stylePick button small { font-size: 9px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; opacity: 0.85; }
-      #stylePick button.sel { background: var(--accent); color: #1a1408; border-color: transparent; }
-      #stylePick button:disabled { opacity: 0.45; cursor: default; }
+      /* each tile is a small screenshot of the style (public/assets/styles/<id>.webp, 320 x 180) with its name under it;
+         the picture is decoration (alt=""): the name is the label. A dark fill stands in until it has loaded. */
+      #stylePick button { position: relative; overflow: hidden; display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 0; min-height: 48px; padding: 0; border-radius: 12px; border: 1.5px solid rgba(255, 255, 255, 0.32); background: rgba(255, 255, 255, 0.07); color: var(--ink); font: inherit; font-size: 13px; font-weight: 650; line-height: 1.1; pointer-events: auto; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+      #stylePick img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; background: #1a211a; border-bottom: 3px solid transparent; border-image: var(--sw) 1; }
+      #stylePick button b { display: block; padding: 5px 4px 6px; font-weight: inherit; white-space: nowrap; }
+      #stylePick button small { position: absolute; top: 5px; right: 5px; padding: 2px 5px; border-radius: 6px; background: rgba(8, 12, 9, 0.78); color: var(--ink); font-size: 9px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; }
+      #stylePick button.sel { background: var(--accent); color: #1a1408; border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
+      #stylePick button:disabled { cursor: default; border-color: rgba(255, 255, 255, 0.14); color: var(--dim); }
+      #stylePick button:disabled img { opacity: 0.8; }
       #launch.kb #stylePick button.sel { outline: 3px solid var(--ink); outline-offset: 3px; }
-      /* a strip of each style's own colours along the top of its tile */
+      /* a strip of each style's own colours under its picture */
       #stylePick [data-style='default'] { --sw: linear-gradient(90deg, #2f4a26, #6b8a3a, #b98a52); }
       #stylePick [data-style='watercolor'] { --sw: linear-gradient(90deg, #8fb8d8, #c9b6e0, #f1e3b8); }
       #stylePick [data-style='storybook'] { --sw: linear-gradient(90deg, #56426e, #efe6cf, #ffc45c); }
       #stylePick [data-style='lowpoly'] { --sw: linear-gradient(90deg, #2c7256 0 34%, #f0c64e 34% 67%, #ecc890 67%); }
       #stylePick [data-style='pixar'] { --sw: linear-gradient(90deg, #2f8fd8, #4c9c2a, #ff9a3c); }
       #stylePick [data-style='cartoon'] { --sw: linear-gradient(90deg, #ffe95e, #9ad63a, #3aa0e8); }
-      @media (min-width: 640px) { #stylePick { grid-template-columns: repeat(6, minmax(0, 1fr)); width: min(100%, 720px); } }
-      @media (max-width: 350px) { #launch { padding-left: 14px; padding-right: 14px; } #stylePick { gap: 6px; } #stylePick button { font-size: 12px; padding-left: 2px; padding-right: 2px; } }
-      @media (max-height: 480px) { #launch { gap: 14px; padding: 12px 24px; } }
-      @media (max-height: 340px) { #launch { gap: 9px; padding: 8px 24px; } #launch h1 { font-size: 44px; } #styleLabel { display: none; } #stylePick button { min-height: 44px; } }
+      /* landscape: six in a row */
+      @media (min-width: 640px) { #stylePick { grid-template-columns: repeat(6, minmax(0, 1fr)); width: min(100%, 760px); } }
+      @media (max-width: 350px) { #launch { padding-left: 14px; padding-right: 14px; } #stylePick { gap: 6px; } #stylePick button { font-size: 12px; } }
+      @media (max-height: 480px) { #launch { gap: 12px; padding: 10px 24px; } #launch h1 { font-size: 64px; } }
+      /* a short landscape phone (874 x 292): wider-than-16:9 crops so the row stays short */
+      @media (max-height: 340px) { #launch { gap: 8px; padding: 6px 24px; } #launch h1 { font-size: 40px; } #styleLabel { display: none; } #stylePick img { aspect-ratio: 2.3 / 1; } #stylePick button b { padding: 3px 4px 4px; } }
     </style>
   </head>
   <body>
@@ -490,12 +495,12 @@
       <div class="stylepick">
         <p id="styleLabel">Art style</p>
         <div id="stylePick" role="radiogroup" aria-labelledby="styleLabel">
-          <button data-style="default" role="radio" aria-checked="true" class="sel"><b>Original</b></button>
-          <button data-style="watercolor" role="radio" aria-checked="false" disabled><b>Watercolour</b><small>soon</small></button>
-          <button data-style="storybook" role="radio" aria-checked="false" disabled><b>Storybook</b><small>soon</small></button>
-          <button data-style="lowpoly" role="radio" aria-checked="false" disabled><b>Low-poly</b><small>soon</small></button>
-          <button data-style="pixar" role="radio" aria-checked="false" disabled><b>Pixar</b><small>soon</small></button>
-          <button data-style="cartoon" role="radio" aria-checked="false" disabled><b>Cartoon</b><small>soon</small></button>
+          <button data-style="default" role="radio" aria-checked="true" class="sel"><img src="assets/styles/default.webp" alt="" width="320" height="180" loading="eager" decoding="async" /><b>Original</b></button>
+          <button data-style="watercolor" role="radio" aria-checked="false" disabled><img src="assets/styles/watercolor.webp" alt="" width="320" height="180" loading="eager" decoding="async" /><b>Watercolour</b><small>soon</small></button>
+          <button data-style="storybook" role="radio" aria-checked="false" disabled><img src="assets/styles/storybook.webp" alt="" width="320" height="180" loading="eager" decoding="async" /><b>Storybook</b><small>soon</small></button>
+          <button data-style="lowpoly" role="radio" aria-checked="false" disabled><img src="assets/styles/lowpoly.webp" alt="" width="320" height="180" loading="eager" decoding="async" /><b>Low-poly</b><small>soon</small></button>
+          <button data-style="pixar" role="radio" aria-checked="false" disabled><img src="assets/styles/pixar.webp" alt="" width="320" height="180" loading="eager" decoding="async" /><b>Pixar</b><small>soon</small></button>
+          <button data-style="cartoon" role="radio" aria-checked="false" disabled><img src="assets/styles/cartoon.webp" alt="" width="320" height="180" loading="eager" decoding="async" /><b>Cartoon</b><small>soon</small></button>
         </div>
       </div>
       <button class="go" id="launchBtn">Let's Float!</button>

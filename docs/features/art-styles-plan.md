@@ -251,6 +251,30 @@ as before; the silent `<audio>` keep-alive for iOS before 16.4 now starts at the
 loaded), whether headless Chromium enforces the gesture rule at all (a context made with no gesture also read
 `running` here, even with `--autoplay-policy=document-user-activation-required`), frame rate.
 
+## The tiles' pictures
+
+The owner (2026-12-03): the start page "should show a screenshot of each art style", and of the ones not ready yet:
+"Fine to show them". Each tile is a 320 x 180 WebP (`public/assets/styles/<id>.webp`, 7 to 12 KB each, 60 KB for
+six) with the style's name under it; a style not ready keeps its picture (slightly dimmed) under a "soon" badge
+and stays `disabled`. Plain `<img width height loading="eager" alt="">` in the static markup (no script, no
+`app.js`), a dark fill until it loads; the colour strip is the line between picture and name. Landscape: six in a
+row; upright: three by two; at 874 x 292 the picture is cropped wider (2.3 : 1) so the row stays short. Checked
+(headless, with `app.js` never answered) at 844 x 390, 390 x 664, 874 x 292 and 1280 x 720: no scrolling, every
+tile 75 px or more tall, all six pictures loaded. The build copies `public/assets/styles/` to `dist/assets/styles/`,
+so `artifact-files.json`, `sw-manifest.json` and `ship.mjs`'s `files` map pick them up with nothing new
+(`tests/styles.test.mjs` holds each tile to its file, a WebP of at most 16 KB).
+
+How they were made (2026-12-03), to redo one when its style is merged or retuned: each style's OWN branch (`wc-feel`,
+`8df827e`, `sb-feel`, `pixar-hair`, the low-poly branch; Original from this branch), each in a temporary
+`git worktree add --detach` with `node_modules` linked and its own `npx vite --port N`, one frame at the same
+spot for all six: `?frames=3&play&z=1600&rider=rootbeer&friends=&q=high&style=<id>`, 844 x 390, day,
+`__tf.run(3, { speed: 6 })` (the meadow 1.6 km in: trail, rider from behind, trees beyond), with every DOM overlay
+hidden (`body > *:not(canvas#view) { display: none }`) so no HUD is in the picture. Then with `sharp`: crop
+640 x 360 at (102, 22), resize to 320 x 180 (lanczos3), WebP `effort: 6`, the highest quality from 82 down that fits
+14 KB (76 to 82). A shot from a style's branch is that branch as it was, before it met today's `main` (body
+collision, solid sign panels and so on change nothing in that view); after a style's merge, re-shoot it from
+`main` with the same recipe.
+
 ## What CLAUDE.md needs (not edited by this branch: it was 18 bytes under its cap)
 
 Until the Layout line is there, `tests/docs.test.mjs` "every src module is in the Layout tree" FAILS: expected.
