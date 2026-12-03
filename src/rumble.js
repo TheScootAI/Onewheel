@@ -77,6 +77,13 @@ const CHANNELS = {
     const first = (((x % 1) + 1) % 1) < 0.5;
     return first ? [0.35 + 0.45 * level, 0.08] : [0.08, 0.3 + 0.4 * level];
   },
+  // the tail dragging down a steep face (sim.tailScrape, physics.js "Tail drag"): a rough grind, the weak motor
+  // chattering against the strong; x = the sway's phase in cycles (the board swaying as the load builds)
+  scrape(level, t, x) {
+    const chatter = ((Math.floor(t / 45) * 7919) % 13) / 13; // (a new roughness every 45 ms: grit, not a tone)
+    const sway = 0.5 + 0.5 * Math.sin(2 * Math.PI * x);
+    return [0.12 + 0.3 * level + 0.1 * sway * level, 0.1 + 0.35 * level * (0.5 + 0.5 * chatter)];
+  },
   // the ambulance on its way: a slow pulse, stronger as it comes close (level)
   siren(level, t) {
     const s = 0.5 + 0.5 * Math.sin((2 * Math.PI * 0.8 * t) / 1000);

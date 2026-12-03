@@ -4,6 +4,12 @@
 import * as THREE from 'three';
 
 const MAX = 90;
+// The tail dragging down a steep face (physics.js "Tail drag"): a spray of pale dust and grit flung up behind the
+// trailing end, TAIL_PUFFS a second at a full scrape (more the faster), a share of them bright flecks.
+const TAIL_PUFFS = 26;
+const TAIL_PER_MS = 5; // more a second per m/s
+const TAIL_FLECK = 0.3; // share of them that are bright grit flecks
+const TAIL_AT = 0.41; // m behind the axle along the way of travel: the bumper (physics.js TAIL_TOUCH's)
 
 function puffTexture() {
   const c = document.createElement('canvas');
@@ -27,6 +33,7 @@ export class Dust {
     this.maxLife = new Float32Array(MAX).fill(1);
     this.next = 0;
     this.emit = 0;
+    this.tailEmit = 0;
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(this.pos, 3));
     geo.setAttribute('color', new THREE.BufferAttribute(this.col, 4));
@@ -76,6 +83,27 @@ export class Dust {
         );
       }
     }
+    const sc = sim.tailScrape || 0;
+    if (sc > 0 && sim.grounded && !sim.crashed && speed > 0.3) {
+      this.tailEmit += dt * sc * (TAIL_PUFFS + TAIL_PER_MS * speed);
+      const sw = sim.travelSign || 1;
+      const sn = Math.sin(sim.yaw) * sw;
+      const cs = Math.cos(sim.yaw) * sw;
+      while (this.tailEmit >= 1) {
+        this.tailEmit -= 1;
+        const side = (Math.random() - 0.5) * 0.22;
+        const fleck = Math.random() < TAIL_FLECK;
+        this.spawn(
+          sim.x - sn * TAIL_AT + cs * side,
+          sim.y + 0.02,
+          sim.z - cs * TAIL_AT - sn * side,
+          -sn * (0.6 + speed * 0.25) + (Math.random() - 0.5) * 0.9,
+          (fleck ? 0.9 : 0.4) + Math.random() * 0.7,
+          -cs * (0.6 + speed * 0.25) + (Math.random() - 0.5) * 0.9,
+          fleck ? 2.1 + Math.random() * 0.4 : 1.15 + Math.random() * 0.35,
+        );
+      }
+    } else this.tailEmit = 0;
     for (let i = 0; i < MAX; i++) {
       if (this.life[i] <= 0) {
         this.col[i * 4 + 3] = 0;

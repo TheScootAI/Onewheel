@@ -665,6 +665,18 @@ const COOLDOWN = { ranger: 20, karen: 12, hup: 5, otherBonk: 8, whoo: 5, otherAi
 // time. Not in EVENTS: each is said only by a character whose bank has the line (the text is TAUNT_LINES in tools/voices.mjs,
 // recorded 2026-12-03); a bank without them queues nothing at all (no subtitle, no conversation cut off).
 export const TAUNT_EVENTS = ['tauntOn', 'tauntOff', 'tauntOnReply', 'tauntOffReply'];
+
+// --- steep faces (docs/features/tail-drag.md; the owner: "The riders should be saying something about that as well on these
+// steeps. Most of my falls are going down these and also the most satisfying moments of riding one out."). main.js raises
+// { type: 'steep', phase, who: 'player' } from physics.js onTail: 'scrape' (the player's tail started dragging on a face: a
+// friend calls it, steepScrape), 'commit' (they leaned on and cleared it, or dropped in committed: the player's own rider,
+// steepCommit, else a friend), 'clear' (rode a face out to the bottom without a fall: a friend cheers, steepClear); and a
+// fall with cause 'tail' is a friend's steepFall instead of the ordinary otherFall (which it falls back to). Not in EVENTS:
+// each is said only by a character whose bank has the line. The text is PENDING_STEEP in tools/voices.mjs, NOT RECORDED
+// YET: until it is, nothing is queued (no subtitle, no conversation cut off) and a 'tail' fall gets the ordinary line.
+export const STEEP_EVENTS = ['steepScrape', 'steepCommit', 'steepClear', 'steepFall'];
+const STEEP = { scrape: [0.3, 2.5], commit: [0.1, 1.5], clear: [0.5, 3] }; // s after the event that the line may start, and until
+Object.assign(COOLDOWN, { steepScrape: 20, steepCommit: 20, steepClear: 25, steepFall: 0 });
 const P_TAUNT = 1.2; // above the chat (it cuts a conversation off), under a steep drop's talk and everything else
 const TAUNT_REPLY = [0.6, 1.4]; // s after the toggle that the first and the second friend's answers are due (each waits its turn)
 QUIET[P_TAUNT] = 0.3;
@@ -780,7 +792,9 @@ export class Chatter {
         }
         // a nosedive: now and then a Bart Miller line instead of the ordinary one (BART; the ordinary one is the `alt`)
         const bart = ev.cause === 'nosedive' && this._bart(BART.p);
-        const other = (about) => ({ at: t + REACT_DELAY, until: t + REACT_DELAY + 3, prio, speaker: 'friend', event: water ? 'otherWater' : bart ? 'bartFall' : 'otherFall', alt: bart ? 'otherFall' : undefined, about });
+        // (a tail drag's fall on a steep face: steepFall, or the ordinary line for a friend who has not recorded it)
+        const steep = ev.cause === 'tail' && ev.who === 'player';
+        const other = (about) => ({ at: t + REACT_DELAY, until: t + REACT_DELAY + 3, prio, speaker: 'friend', event: water ? 'otherWater' : bart ? 'bartFall' : steep ? 'steepFall' : 'otherFall', alt: bart || steep ? 'otherFall' : undefined, about });
         if (ev.who === 'player') this._add(other('player'));
         else {
           const x = r();
@@ -843,6 +857,17 @@ export class Chatter {
       case 'taunt':
         this._taunt(!!ev.on);
         break;
+      case 'steep': {
+        // (STEEP_EVENTS: only queued when somebody on this ride has the line, so unrecorded they change nothing)
+        const event = { scrape: 'steepScrape', commit: 'steepCommit', clear: 'steepClear' }[ev.phase];
+        const when = STEEP[ev.phase];
+        if (!event) break;
+        const own = event === 'steepCommit' && this._has('player', event);
+        const speaker = own ? 'player' : 'friend';
+        if (!own && !this._has('friend', event)) break;
+        this._add({ at: t + when[0], until: t + when[1], prio: P_DROP, speaker, event, about: own ? undefined : 'player' }); // (a steep's talk, like a steep drop's: P_DROP)
+        break;
+      }
       case 'start':
         this._newRide();
         // late enough for the sprite to have decoded after the Ride tap
@@ -1205,10 +1230,18 @@ export class Chatter {
     const list = character && this.bank[character] && this.bank[character][event];
     if (!Array.isArray(list) || !list.length) return false;
     // the player's own character only makes noises, and says its catch phrase (not while down)
-    if (who === 'player') return NONVERBAL.has(event) || ((event === 'catchphrase' || event === 'rutsong' || event === 'tauntOn' || event === 'tauntOff') && !s.crashed);
+    if (who === 'player') return NONVERBAL.has(event) || ((event === 'catchphrase' || event === 'rutsong' || event === 'tauntOn' || event === 'tauntOff' || event === 'steepCommit') && !s.crashed);
     if (!((s.dist && s.dist[who]) <= HEAR_DIST)) return false;
     if (event === 'dropWait' && !(s.ponder && s.ponder[who])) return false; // only while still standing at the lip
     return event === 'ouch' || event === 'selfFall' || event === 'bartSelf' || event === 'pileHit' || event === 'pileHurt' || !(s.down && s.down[who]);
+  }
+
+  /** Does the bank hold `event` for `who` ('player', or 'friend': any friend on this ride)? Nothing known yet: no. */
+  _has(who, event) {
+    const s = this.ctx;
+    if (!s) return false;
+    const has = (c) => !!(c && this.bank[c] && Array.isArray(this.bank[c][event]) && this.bank[c][event].length);
+    return who === 'player' ? has(s.player) : (s.friends || []).some(has);
   }
 
   /** A friend to comment on `q.about`: any who can, never the one it is about (nor one in `q.not`). */

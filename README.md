@@ -280,8 +280,9 @@ air; hop off the lip at speed and you will most likely eat it. The first is abou
 **Long steeps.** Rare (about one every 10 km of trail) and big: a chute of 36 to 52 m at 33 to 44 %
 (about 20 degrees), falling 11 to 17 m down a gully, with two or three ruts worn down it, behind a
 LONG STEEP / BRAKE! sign 50 m before the lip. On the face the board will not hold itself: let go and
-it runs away to 20 mph and more; lean back and brake. Lean hard down it and the nose drops or the ruts
-throw you. The first is about 7.7 km of trail in (`?z=5760` starts you 56 m before its lip), the
+it runs away to 20 mph and more; lean back and check your speed, but do not stop on it: brake to a
+stop on the face and the tail drags you down (Tail drag, below). Lean hard down it and the nose drops or
+the ruts throw you. The first is about 7.7 km of trail in (`?z=5760` starts you 56 m before its lip), the
 next at about 17, 25 and 37 km.
 
 **Grand hills.** Two whole bare hillsides the trail runs down: over the crest a 31 m plunge at 48 %, then
@@ -289,6 +290,16 @@ about 195 m of worn dirt at 26 % with staggered ruts you have to pick a line bet
 the crest and a few out at the edge, a GRAND HILL sign before it; about 52 m down in all. Hands off, the
 board runs up to about 14 mph; pinned, it nosedives at 33 mph for a lot of damage. Friends stop at the crest to look, then ride it at 12 mph. At 8.3 km of trail
 (`?start=hill`) and 41.5 km (`?start=hill:2`).
+
+**Tail drag.** Down a face steeper than about 37 % (a long steep, a grand hill's plunge, a steep drop's
+chute, a steep hill in an editor section) the board holds itself level, so the back of the deck comes down
+to the dirt: it scrapes (a gritty rasp, a rumble, a spray of dust, a little shake), the steering goes mushy,
+the board sways and drags, and the HUD says "Lean forward — tail dragging". Commit: lean forward (stick up,
+W) and the nose dips, the tail lifts clear and the scrape stops. Braking hard on the face, crawling or
+stopping on it is the worst; keep scraping and you go down hard ("Tail drag — commit and lean forward"),
+which costs more health than an ordinary fall of that speed. Some speed helps: rolling down braking at
+about 8 mph scrapes but holds. Riding switch is the same the other way. Friends never fall to it.
+`?tail=0` turns it off. Details: `docs/features/tail-drag.md`.
 
 **Ruts.** Every couple of km a stretch of tread (25 to 60 m) is worn into two or three ruts that sway
 across the tread, cross or fork. Ride a groove and it is smooth; cross them faster than about 8 mph
