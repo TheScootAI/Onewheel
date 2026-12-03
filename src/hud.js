@@ -143,7 +143,7 @@ export class Hud {
     });
   }
   /**
-   * A fall cost `damage` points (main.js onCrash; never healing): the meter grows about 2.2x from its corner
+   * A fall cost `damage` points (main.js onCrash; never healing): the meter grows about 3.2x from its corner
    * (index.html .hp.hpHit), the fill drops from the old value to the new while it is big, holds a beat, then
    * shrinks back. Wall time (setTimeout), so it plays out the same paused or not; prefers-reduced-motion: smaller
    * and shorter. No number: the bar shows it (the owner: "You can remove the -20 for the health in the top message
@@ -157,10 +157,10 @@ export class Hud {
       calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
     } catch { /* ignore */ }
     const grow = calm ? 120 : 230; // ms: the meter grows, still showing the value before the fall
-    const shrink = calm ? 800 : 1650; // ms: back to its own size (the drop and a beat at the new value done)
+    const shrink = calm ? 1100 : 2500; // ms: back to its own size (the drop and a beat at the new value done)
     clearTimeout(this.hitTimers[0]);
     clearTimeout(this.hitTimers[1]);
-    if (!e.hp.classList.contains('hpHit')) this._hpPlace(calm ? 1.6 : 2.2);
+    if (!e.hp.classList.contains('hpHit')) this._hpPlace(calm ? 2 : 3.2);
     e.hp.classList.add('hpHit');
     this.hpHoldUntil = performance.now() + grow;
     this.hitTimers[0] = setTimeout(() => (this.hpHoldUntil = 0), grow);

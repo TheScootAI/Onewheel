@@ -80,7 +80,7 @@ clean five minutes heals about 19. Nothing heals once the meter is empty.
   crash.  Just put the text message.  However how about we make the health meter show much bigger and the
   health meter goes down and then it returns to the normal size and position so they know it hurt?"):
   the crash line is the text only ("Clipped an obstacle"), and there is no floating number. `hud.hurt(damage)`
-  adds `.hpHit` to `#hp`: the meter grows 2.2x from its top-left corner in 0.2 s (a transform only, nothing
+  adds `.hpHit` to `#hp`: the meter grows 3.2x (the owner: "have the health bar get even bigger and stay open a smidge longer") from its top-left corner in 0.2 s (a transform only, nothing
   else moves), still showing the value before the fall (`hpHoldUntil`, 230 ms), then the fill drops to the
   new value over 0.6 s while big, holds, and at 1.65 s shrinks back (0.38 s). Wall time (`setTimeout`), so it
   plays the same if the game is paused. Where the corner would put the percent off the right of the screen
@@ -89,7 +89,7 @@ clean five minutes heals about 19. Nothing heals once the meter is empty.
   measured at 844 x 390 the meter ran to x 316 over a subtitle from x 211), so where it would, it drops below that
   band for the moment (`--hp-dy`: to `#air`'s top + 68 px, room for three subtitle lines) and goes back up as
   it shrinks: 844 x 390 y 162 to 191, 390 x 664 y 183 to 211, clear of `#air`, `#warn`, `#pauseBtn` and the
-  jump button (measured with an ambulance knockout and a long subtitle up). `prefers-reduced-motion`: 1.6x, quicker, 0.8 s in all. Healing never calls `hurt`; a fall that
+  jump button (measured with an ambulance knockout and a long subtitle up). `prefers-reduced-motion`: 2x, quicker, 1.1 s in all. Healing never calls `hurt`; a fall that
   empties the meter shows it too (then the ambulance). It covers the TOP line under it for that moment.
   Pinned by `tests/hud.test.mjs`.
 - **"Take it easy · 22% health"**: a toast once the rider is back up after the fall that took the
@@ -118,7 +118,7 @@ clean five minutes heals about 19. Nothing heals once the meter is empty.
   hidden (nothing sends the ambulance then; before 2026-12-01 a 30 mph+ nosedive still did).
 - Screenshots: the hit is CSS transitions on real time; in a `?frames=N` shot call the fall, wait
   300 ms, draw a frame (`t.run(0.05, …)`: the fill is set in a frame, after the hold), then
-  `clearTimeout(t.hud.hitTimers[1])` (it drops `.hpHit` at 1.65 s, which a software-rendered shot
+  `clearTimeout(t.hud.hitTimers[1])` (it drops `.hpHit` at 2.5 s, which a software-rendered shot
   outlasts), wait about 900 ms and draw again. The low pulse is `.hp.low:not(.hpHit)`, so it comes back
   when the hit is over.
 

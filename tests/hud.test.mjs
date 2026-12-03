@@ -61,6 +61,6 @@ test('a fall: the meter grows (.hpHit) and still shows the old value, then drops
   h.health({ shown: 80 });
   assert.equal(h.el.hpPct.textContent, '80%', 'drops while big');
   assert.equal(h.el.hp.classList.contains('hpHit'), true, 'still big');
-  await new Promise((r) => setTimeout(r, 1500));
+  await new Promise((r) => setTimeout(r, 2400));
   assert.equal(h.el.hp.classList.contains('hpHit'), false, 'back to its size');
 });

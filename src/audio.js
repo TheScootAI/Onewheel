@@ -30,6 +30,7 @@ const LEVEL = 2.4; // master gain
 const VOICE_RMS = 0.11; // speech loudness before the master gain (the owner: "the voices need to be louder"; the riding bed also ducks under a line)
 const VOICE_PEAK = 0.41; // ... and its loudest sample (x LEVEL: just under full scale, the same headroom as the grit)
 const ROLL_LEVEL = 0; // the owner, after the wind was muted: "I am still hearing the constant wind noise": the tyre's rolling hush (a band of noise that grows with speed, `this.roll`) is the next suspect; 0 = off (was 1; the grit is the tyre sound and stays)
+const MOTOR_LEVEL = 0; // the owner, a third time: "i still hear the contant wind!  Get rid of it". Measured: with the wind, roll and bed already silent, the motor's steady hum (a saw and a triangle through a low-pass, pitch and loudness with speed) was the whole remaining level besides the grit, and it reads as wind on a phone speaker. 0 = no motor sound; 1 = the old hum (pitch and level code kept)
 const WIND_LEVEL = 0; // the owner: "lets try muting the background \"Wind\" sound" (the speed-rush noise; was 0.11; the forest bed's gusts stay)
 const GRIT_LEVEL = 0.12; // the owner: the gravel was "annoying, not ASMR" (10 dB down), "a smidge lower" (2 dB), then "still hard on the ears" (4 dB more, and rounder)
 const SIREN_HZ = 1000; // the ambulance's siren (siren()): the middle of its sweep ...
@@ -736,7 +737,7 @@ export class Sound {
     const f = 55 + sp * 34;
     for (const o of this.osc) set(o.frequency, f, 0.04);
     set(this.motorFilter.frequency, 350 + sp * 110 + Math.abs(sim.accel) * 90);
-    set(this.motorGain.gain, sim.crashed ? 0 : clamp(0.012 + sp * 0.004 + Math.abs(sim.accel) * 0.012, 0, 0.09) * (sp > 0.2 || Math.abs(sim.thr) > 0.1 ? 1 : 0.2));
+    set(this.motorGain.gain, sim.crashed ? 0 : clamp(0.012 + sp * 0.004 + Math.abs(sim.accel) * 0.012, 0, 0.09) * (sp > 0.2 || Math.abs(sim.thr) > 0.1 ? 1 : 0.2) * MOTOR_LEVEL);
     // forest bed swells slowly like wind through the canopy
     // mostly near silence, with a gust now and then (never constant)
     const gust = Math.max(0, Math.sin(t * 0.21) * Math.sin(t * 0.077 + 1.3));

@@ -54,16 +54,16 @@
       .hp.mid { --hp: var(--accent); }
       .hp.low { --hp: #ff5a45; }
       .hp.low:not(.hpHit) .hpbar, .hp.low:not(.hpHit) svg { animation: tf-hp-low 1.6s ease-in-out infinite; } /* (hud.js drops .hpHit when the hit is over) */
-      /* A fall that cost health (hud.js hurt): the meter grows from its own top-left corner (about 2.2x), the fill drops
+      /* A fall that cost health (hud.js hurt): the meter grows from its own top-left corner (about 3.2x), the fill drops
          while it is big, it holds a beat, then shrinks back (the owner: "make the health meter show much bigger and the
          health meter goes down and then it returns to the normal size and position so they know it hurt"). A transform
          only: nothing else moves; hud.js _hpPlace sets the origin and, clear of the toasts, --hp-dy. The fill's slower drop while big is .hpHit's transition. */
       .hp { transform-origin: 0 0; transition: transform 0.38s cubic-bezier(0.4, 0, 0.2, 1), filter 0.38s; z-index: 5; }
-      .hp.hpHit { transform: translateY(var(--hp-dy, 0px)) scale(2.2); transition: transform 0.2s cubic-bezier(0.2, 0.9, 0.3, 1.25), filter 0.2s; filter: drop-shadow(0 0 4px rgba(255, 70, 50, 0.55)); }
+      .hp.hpHit { transform: translateY(var(--hp-dy, 0px)) scale(3.2); transition: transform 0.2s cubic-bezier(0.2, 0.9, 0.3, 1.25), filter 0.2s; filter: drop-shadow(0 0 4px rgba(255, 70, 50, 0.55)); }
       .hp.hpHit .hpbar i { transition: width 0.6s cubic-bezier(0.3, 0, 0.3, 1), background-color 0.35s; }
       @media (prefers-reduced-motion: reduce) {
         .hp { transition: transform 0.15s ease-out; }
-        .hp.hpHit { transform: translateY(var(--hp-dy, 0px)) scale(1.6); transition: transform 0.12s ease-out; filter: none; }
+        .hp.hpHit { transform: translateY(var(--hp-dy, 0px)) scale(2); transition: transform 0.12s ease-out; filter: none; }
         .hp.hpHit .hpbar i { transition: width 0.3s ease-out; }
       }
       .meta .brk { display: none; }
