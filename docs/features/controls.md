@@ -175,3 +175,11 @@ to 0.1 s after the wheel meets a rock or root a bonk (held through: a knock, a s
 ## Origin (moved from CLAUDE.md)
 
 - Jump button on touch screens: right edge, centred a little below mid-screen.
+
+## Rules that must not break (moved from CLAUDE.md)
+
+Original CLAUDE.md text, before the 2026-12-03 trim (`;the rest in the write-up` boilerplate dropped everywhere):
+
+```
+`BoardSim.step` writes its speed laws for the way of travel (`sw = travelSign`) and mirrors them: the same pushback, buzz and nosedive either way. Pinned by `tests/physics.test.mjs`.
+```

@@ -99,3 +99,9 @@ decides, `world/critters.js` is the models and poses, `world/wildlife.js` draws;
 Must not break: not colliders, never in the way; `blocked(x, z)` is the ONE predicate for where nobody is put (add a landmark's footprint there and nowhere else); animals mind the player (`riders[0]`), not the nearest rider; changing `SEED`, `minOff` / `maxOff` or `WHO` moves everybody: look at the start again.
 
 Moved from CLAUDE.md 2026-12-03, full text: Must not break: not colliders, never in the way; `blocked(x, z)` is the ONE predicate for where nobody is put; animals mind the player (`riders[0]`); changing `SEED`, `minOff` / `maxOff` or `WHO` moves everybody: look at the start again.
+
+Original CLAUDE.md text, before the 2026-12-03 trim (`;the rest in the write-up` boilerplate dropped everywhere):
+
+```
+Must not break: not colliders, never in the way; `blocked(x, z)` is the ONE predicate for where nobody is put; animals mind the player (`riders[0]`).
+```

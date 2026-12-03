@@ -239,3 +239,9 @@ Moved from CLAUDE.md 2026-12-03, full text: Must not break: RB / R1 is look-back
 
 
 Moved from CLAUDE.md 2026-12-03, full text: Must not break: RB / R1 is look-back, never jump; riding sticks unchanged; every send is short and `stop()` runs on pause, crash end, disconnect, a hidden page; no rumble while cruising.
+
+Original CLAUDE.md text, before the 2026-12-03 trim (`;the rest in the write-up` boilerplate dropped everywhere):
+
+```
+Must not break: RB / R1 is look-back, never jump; riding sticks unchanged; `stop()` runs on pause, crash end, disconnect, a hidden page; the rest in the write-up.
+```

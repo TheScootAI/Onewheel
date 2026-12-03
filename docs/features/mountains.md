@@ -66,3 +66,24 @@ record has `s0, k, side, half, top` (metres climbed), `level` (crest height), `x
 ## Rules that must not break (moved from CLAUDE.md)
 
 Must not break: anything "so many metres along the trail" uses `trailAhead(s, dist)` / `trailLength(a, b)`, never `s + dist`; the ridge is terraced so the tread lies level across at `MTN_GRADE` (worst 14.3%); no rocks, roots, kickers or drops (`ordinary(s)` 0); check every mountain, not the first.
+
+Original CLAUDE.md text, before the 2026-12-03 trim (`;the rest in the write-up` boilerplate dropped everywhere):
+
+```
+**One world function.** Physics, meshing and placement all sample `land.js`; a mesh never has its own ground. The world is endless: no global arrays of objects, everything is generated per cell from a seeded RNG and cached in a `CellCache`.
+```
+```
+are somewhere to arrive at every 520 m of trail, in the rotation `PLACE_ORDER` (meadow, mountain, stream, lake, cabin, river); a place is a record of numbers everything reads (`groundHeight`, `treeDensity`, `waterAt`; deeper than `WADE_DEPTH` is a wipe-out, cause `water`). Rules (`docs/rules.md`):
+```
+```
+- Water sits in a basin (bed cut *or filled* to one profile, a rim round it). Running water crosses on a bridge (`trailBridges`); physics uses `surfaceHeight` (ground or deck), meshes `groundHeight`.
+```
+```
+a step up reads as the ground rising at 100 m/s. Decks ease into the ground at both ends; `_advance` treats any real step as a wall (over `STEP_MAX`) or a kerb.
+```
+```
+Rocks and root mats are not in `groundHeight()`: `land.js` owns the list (`trailObstacles`, `obstacleAt`), physics adds it, `groundcover.js` draws it. Drops are in the trail profile (`rawProfile`, `trailDrops`). Change a shape in `land.js` only.
+```
+```
+Must not break: "so many metres along the trail" uses `trailAhead` / `trailLength`, never `s + dist`; the tread lies level across at `MTN_GRADE`; no rocks, roots, kickers or drops; check every mountain.
+```

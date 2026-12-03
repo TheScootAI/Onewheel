@@ -344,3 +344,90 @@ Moved from CLAUDE.md 2026-12-03, full text: Must not break: a look only; Origina
 
 
 Moved from CLAUDE.md 2026-12-03, full text: Must not break: a look only; Original is the fallback, its shader text byte for byte; a style kit replaces only what it lists (a `KITS` table); new features are checked in each ready style; the launch page paints without `app.js`.
+
+Original CLAUDE.md text, before the 2026-12-03 trim (`;the rest in the write-up` boilerplate dropped everywhere):
+
+```
+**Headless-testable core.** `util.js`, `controls.js`, `adapt.js`, `ambulance.js`, `health.js`, `world/land.js`, `world/fauna.js`, `world/passersby.js`, `rider/physics.js`, `rider/buddy.js`, `rider/idle.js`,
+`rider/dims.js`, `rider/ragdoll.js`, `world/lakeplan.js`, `world/paper.js`, `world/treemetrics.js`, `world/sidewinder.js`, `world/skillplan.js`, `world/brushplan.js`, `world/slowplan.js`, `course.js`, `timeofday.js`, `boardstyle.js`, `styles.js`, `menuflow.js`, `riderload.js`, `padnav.js`, `rumble.js`, `segments.js`, `pileup.js` and `chatter.js` must not import three.js or touch the DOM (the tests and autopilot depend on it). So must `bermjumps.js`, `burnplan.js`, `meadowcards.js` and `vistaplan.js`. And `sections.js`, `sectioncheck.js`, `sectionload.js`.
+```
+```
+  controls.js  Redwood (Easy): the 25 mph cap set up; a steady-speed lean
+```
+```
+  padnav.js  menus by controller: pad, direction, spatial focus, actions
+```
+```
+  soundlevel.cjs cullcheck.cjs gpucost.cjs cpuframe.cjs imgdiff.mjs  measurements
+```
+```
+  voices.mjs voice_add.mjs voicelib.mjs voices_align_el.mjs voices_cut_gaps.mjs  every line's script, voice tools
+```
+```
+  lessons.md voices.md measurements.md threejs.md rules.md gotchas.md  history, recordings, costs, three.js, rules
+```
+```
+  make-artifact.mjs sw-manifest.mjs make_icons.mjs  artifact build, sw file list, icons
+```
+```
+**Keep this file and `README.md` current.** When a change adds a module, a tool, an
+asset pipeline, a control, a convention or a gotcha, update both in the same change.
+The owner asked for this explicitly. **A new module
+```
+```
+Skills: `.claude/skills/`. Hooks (`.claude/settings.json`): `session-start.sh` installs packages in cloud sessions; `check-edit.sh` syntax-checks edited JS and runs `npm test` after edits to tested code. A hook failure is real.
+```
+```
+Must not break (all four): Original's shader text byte for byte; the same colliders as Original (the collider hash); one style knob set at a time (`STYLE` / `ART` / `PAPER_STYLE` in `timeofday.js`).
+```
+```
+  rider_rootbeer.mjs rider_bolt.mjs rider_ranger.mjs rider_pixie.mjs rider_howlau.mjs rootbeer_pads.py rider_howlau_blender.py
+```
+```
+  voices.mjs voice_add.mjs voicelib.mjs voices_align_el.mjs voices_cut_gaps.mjs  voice scripts, tools
+```
+```
+  grades.mjs tailride.mjs  trail grades by kind; the autopilot with the tail drag
+```
+```
+  ship.mjs merge_branch.mjs wt-setup.sh  ship, merge a branch, ready a worktree
+```
+```
+    stepoff.js  stepping off at a stop, the quick stop: state, eased weight
+```
+```
+    paper.js treemetrics.js  Low-poly facets (pure), tree sizes (pure)
+```
+```
+  pileup-crew.mjs  the player and two friends with pile-ups, headless
+```
+```
+  section_check.mjs  check an editor section headless, --ride rides it
+```
+```
+    skills.js  draws them: timber boxes and logs, a seesaw's plank
+```
+```
+  swim.cjs  how much a painted style's picture swims in motion
+```
+```
+  passersby-harness.mjs  player, friends, traffic, headless
+```
+```
+  sections-world.mjs  the world outside a section, hashed
+```
+```
+  downloads.js  loading manager: file counter, failed URLs
+```
+```
+  docs_diff.mjs  proves a CLAUDE.md reshuffle lost nothing
+```
+```
+  assets/  ground/ props/ rider/ structures/ styles/ voices/ grass_card.webp (generated)
+```
+```
+  lessons.md voices.md measurements.md threejs.md rules.md gotchas.md  history, recordings, costs, rules
+```
+```
+  make-artifact.mjs sw-manifest.mjs make_icons.mjs  artifact, sw list, icons
+```

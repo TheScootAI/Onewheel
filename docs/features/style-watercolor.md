@@ -307,3 +307,11 @@ holds for `?wash=` too: 1 was chosen by the meter and by the reasoning that a br
 a fine one; only the owner riding it can say (0 is always the calm version). The far tread seen down a vista's valley was not shot (the view
 tried did not show the valley). With shafts and bloom gone, two rungs of the `adapt.js` ladder shed nothing
 in this style (as on Low).
+
+## Rules that must not break (moved from CLAUDE.md)
+
+Original CLAUDE.md text, before the 2026-12-03 trim (`;the rest in the write-up` boilerplate dropped everywhere):
+
+```
+Must not break: every style line behind `STYLE ? … : ''` (Original's shader text byte for byte); the wobble stays broad and small (the test); the pick is `styles.js` only.
+```

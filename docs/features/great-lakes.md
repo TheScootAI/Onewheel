@@ -91,3 +91,9 @@ with the items"; `land.js` `greatLake(k)` / `trailGreatLakes`, `world/lakeplan.j
 Must not break: the shore is the trail's own line plus a gap, so the tread is never in the water; its distance field is baked once per lake (`glGrid`), never searched in `groundHeight`; the lake is ONE sheet and `water.js` skips `out.great` cells (they must never overlap); scan every lake.
 
 Moved from CLAUDE.md 2026-12-03, full text: Must not break: the shore is the trail's line plus a gap (tread never in the water); its distance field is baked once per lake (`glGrid`), never searched in `groundHeight`; ONE sheet, `water.js` skips `out.great` cells; scan every lake.
+
+Original CLAUDE.md text, before the 2026-12-03 trim (`;the rest in the write-up` boilerplate dropped everywhere):
+
+```
+Must not break: the shore is the trail's line plus a gap; distance field baked once per lake (`glGrid`); ONE sheet (`water.js` skips `out.great`); scan every lake.
+```

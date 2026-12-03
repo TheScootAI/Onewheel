@@ -140,3 +140,11 @@ per-cell sizes of ground cover with props (only the cards were run) and of fores
 placement code, not run). The forest candidate and cell cache sizes are estimates. Next step for any row:
 `renderer.info.memory` at the start and after five minutes riding (the check the rule asks for), and the
 pause menu's FPS readout on the phone around each change.
+
+## Rules that must not break (moved from CLAUDE.md)
+
+Original CLAUDE.md text, before the 2026-12-03 trim (`;the rest in the write-up` boilerplate dropped everywhere):
+
+```
+): hold in memory only what is needed soon; what can wait is fetched during the ride, prepared just before it is needed, used, then dropped. Preparing never blocks a frame (not ready in time = skipped quietly, as voices). What is needed every frame or is too slow to rebuild at the moment of use (shaders, nearby ground and tree textures, the riders, nearby terrain) stays loaded. The characters still load before the title screen; a download never gets a time limit. Details: `docs/rules.md`.
+```

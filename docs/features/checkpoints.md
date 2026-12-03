@@ -62,3 +62,9 @@ Not verified here: how it feels on a phone or with a gamepad (no touch, no GPU).
 ## Rules that must not break (moved from CLAUDE.md)
 
 Must not break: places come from the pickers only (no ground sampling); start `LEAD` 80 m of trail before, slid back off skills, fords, steeps, ruts; never in localStorage (sessionStorage across a reload only); a pick is a fresh ride (health, TOP, distance from there).
+
+Original CLAUDE.md text, before the 2026-12-03 trim (`;the rest in the write-up` boilerplate dropped everywhere):
+
+```
+(the owner: "I need a way to start at different checkpoints so i can test different areas. I did not even get to any ruts that time.") Settings step: Start, or ‹ kind › and Next (n-th one); `?start=ruts:2`, `?z=`.
+```

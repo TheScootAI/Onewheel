@@ -183,3 +183,9 @@ speaks (the others are a friend's). New lines go at the END of a list, as a new 
 ## Rules that must not break (moved from CLAUDE.md)
 
 Must not break: the player only (`sim.tailDrag`; off, the step is the old one, friends bit for bit); mirrored by `travelSign`; no scrape on ordinary trail or a mountain; more than a fall, less than a nosedive; voices only through `chatter.js` (`STEEP_LINES`, recorded; no line for an event = silent).
+
+Original CLAUDE.md text, before the 2026-12-03 trim (`;the rest in the write-up` boilerplate dropped everywhere):
+
+```
+Must not break: the player only (`sim.tailDrag`; off, friends bit for bit); mirrored by `travelSign`; more than a fall, less than a nosedive; the rest in the write-up.
+```

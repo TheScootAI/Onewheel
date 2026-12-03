@@ -284,3 +284,9 @@ annoying to have to go in and then find out it is not there."
 ## Rules that must not break (moved from CLAUDE.md)
 
 Must not break: the game never imports `editor/`; no section = the base world, nothing changes outside the zone; pickers read `base*` names; what meets the world's own is dropped, with a reason; no step.
+
+Original CLAUDE.md text, before the 2026-12-03 trim (`;the rest in the write-up` boilerplate dropped everywhere):
+
+```
+Must not break: the game never imports `editor/`; no section = the base world; what meets the world's own is dropped, with a reason; no step; the rest in the write-up.
+```
