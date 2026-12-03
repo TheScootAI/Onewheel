@@ -310,15 +310,15 @@ test('a quick stop in pushback just brakes; Redwood the same; riding switch it i
   assert.ok(QS_END === STEP.V_STOP, 'the board is held still where the state machine counts it stopped');
 });
 
-test('who steps off how: Trooper and Bolt (the robots) the old way, everyone else foot forward', async () => {
+test('who steps off how: Trooper and Bolt (the robots) the old way, everyone else beside the middle of the deck', async () => {
   const { offStyleOf, GOOFY } = await import('../src/rider/rider.js');
   assert.equal(offStyleOf('trooper'), 'back');
   assert.equal(offStyleOf('bolt'), 'back');
-  for (const id of ['rootbeer', 'howlau', 'gent', 'michelle', 'ranger', 'pixie', 'mannequin', 'nobody']) assert.equal(offStyleOf(id), 'forward', id);
+  for (const id of ['rootbeer', 'howlau', 'gent', 'michelle', 'ranger', 'pixie', 'mannequin', 'nobody']) assert.equal(offStyleOf(id), 'side', id);
   assert.ok(GOOFY.has('trooper') && GOOFY.has('ranger'), 'goofy is its own table');
 });
 
-test('the pose: nose foot on the ground (forward: ahead of the nose; back: on the toe side), the rear on the tipped tail, hands on the hips, limbs whole, regular and goofy', async () => {
+test('the pose: nose foot on the ground (side: beside the middle of the deck, toe side; back: beside the nose), the rear on the tipped tail, hands on the hips, limbs whole, regular and goofy', async () => {
   const THREE = await import('three');
   const { Rider } = await import('../src/rider/rider.js');
   const { WHEEL_R } = await import('../src/rider/dims.js');
@@ -326,7 +326,7 @@ test('the pose: nose foot on the ground (forward: ahead of the nose; back: on th
   // poseBoard's tilt frame: the axle, tipped tail down by the rest angle
   const board = { userData: { tilt: { matrix: new THREE.Matrix4().makeTranslation(0, WHEEL_R, 0).multiply(new THREE.Matrix4().makeRotationX(-REST)) } } };
   const sim = { x: 0, y: 0, z: 0, yaw: 0, lean: 0, steer: 0, yawRate: 0, thr: 0, pushback: 0, grounded: true, landing: 0, tuck: 0, preload: 0, absorb: 0, rough: 0, travelSign: 1, v: 0, latAccel: 0, jumpHeld: false, crashed: false };
-  for (const style of ['forward', 'back'])
+  for (const style of ['side', 'back'])
   for (const goofy of [false, true]) {
     for (const legs of [0.45, 0.4, 0.5]) {
       const r = new Rider({ seed: 5 });
@@ -352,15 +352,18 @@ test('the pose: nose foot on the ground (forward: ahead of the nose; back: on th
       if (style === 'back') assert.ok(Math.abs(J.rP.z) > 0.85, `${tag}: hips square across the board (${J.rP.z.toFixed(2)})`);
       if (style === 'back') assert.ok(fn.z > 0.25 && fn.x * toeSide > 0.1, `${tag}: nose foot ahead, toe side (${fn.x.toFixed(2)}, ${fn.z.toFixed(2)})`);
       else {
-        assert.ok(fn.z > 0.5 && fn.x * toeSide > 0 && fn.x * toeSide < 0.15, `${tag}: nose foot ahead of the nose, near the line (${fn.x.toFixed(2)}, ${fn.z.toFixed(2)})`);
-        const toe = (goofy ? J.toeR : J.toeL).clone().sub(fn);
-        assert.ok(toe.z > 0.15, `${tag}: toes along the way of travel (${toe.x.toFixed(2)}, ${toe.z.toFixed(2)})`);
-        assert.ok(Math.abs(J.rP.z) < 0.8, `${tag}: the hips opened toward the nose (${J.rP.z.toFixed(2)})`);
+        // the owner: "It should be to the right of the board, like around the middle of the board to the right."
+        // (regular: the toe side is -X, the right seen from behind; goofy: mirrored to their toe side, +X)
+        const toe = goofy ? J.toeR : J.toeL;
+        assert.ok(Math.abs(fn.z) < 0.15 && Math.abs(J['ank' + nose].z) < 0.15, `${tag}: beside the middle of the deck, not ahead of the nose (z ${fn.z.toFixed(2)})`);
+        assert.ok(fn.x * toeSide > 0.28 && toe.x * toeSide > 0.25 && J['ank' + nose].x * toeSide > 0.28, `${tag}: clear of the deck on the toe side (foot ${fn.x.toFixed(2)}, toe ${toe.x.toFixed(2)})`);
+        assert.ok(J['knee' + nose].x * toeSide > 0.12, `${tag}: the knee outside the deck too (${J['knee' + nose].x.toFixed(2)})`);
+        assert.ok(Math.abs(J.rP.z) > 0.8, `${tag}: still facing the toe side, a little open (${J.rP.z.toFixed(2)})`);
       }
-      assert.ok(J['ank' + nose].z > 0.25, `${tag}: nose ankle ${J['ank' + nose].z}`);
+      if (style === 'back') assert.ok(J['ank' + nose].z > 0.25, `${tag}: nose ankle ${J['ank' + nose].z}`);
       const pad = new THREE.Vector3(0.005 * (goofy ? -1 : 1), 0, -0.245).applyMatrix4(board.userData.tilt.matrix);
       assert.ok(J['ank' + rear].z < -0.2 && J['ank' + rear].y < pad.y + 0.2, `${tag}: rear foot still on the tail pad`);
-      assert.ok(J.pelvis.y > (style === 'forward' ? 0.78 : 0.85), `${tag}: standing, not squatting (${J.pelvis.y.toFixed(2)})`); // (forward: a stride, a little lower on short legs)
+      assert.ok(J.pelvis.y > 0.85, `${tag}: standing, not squatting (${J.pelvis.y.toFixed(2)})`);
     }
   }
   // a quick stop's slam (sim.qsSlam 1, both feet still on, the board tipped onto its tail): the legs reach both pads

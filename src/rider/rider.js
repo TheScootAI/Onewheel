@@ -32,18 +32,20 @@ const MANNEQUIN_DIMS = {
 const CHEST_H = 1.12; // where the chase camera looks while riding
 // Stepped off at a stop (stepoff.js; docs/features/step-off.md): the nose foot (the left, regular; the right, goofy, by
 // the mirror) goes down on the ground and the hands go to the hips. Two ways (OFF_STYLE, by character id):
-//   'forward' (everyone by default; the owner: "the rider steps off backwards and face forward, not foot forward"): the
-//             foot steps down ahead of the raised nose, toes along the way of travel, the hips and chest opening
-//             toward the nose with it, as a rider steps off the front;
+//   'side'    (everyone by default; the owner: "right now when stopped, the rider is putting his foot in front of the
+//             board.  It should be to the right of the board, like around the middle of the board to the right."): the
+//             foot steps down on the ground beside the deck at about its middle, on the toe side (the right of the board
+//             seen from behind a regular rider; a goofy rider, by the mirror, steps to their own toe side, the left),
+//             toes out and a little toward the nose, the hips over the gap between the feet;
 //   'back'    (Trooper and Bolt, the robots: "if you want to leave that animation for Trooper and the Robot, it might be
 //             their signature moves?"): the first one, the foot down beside the nose on the toe side, body square.
 const OFF_FEET = {
-  back: { x: -0.2, z: 0.36, yaw: 0.45, turn: 0, chest: 0, hipZ: 0.05 }, // m in the base frame (toe side, ahead of the front pad), rad turned toward the nose
-  forward: { x: -0.1, z: 0.58, yaw: 1.2, turn: 0.62, chest: 0.5, hipZ: 0.14 }, // (ahead of the nose's tip, 0.47 m out tipped; turn / chest: rad the hips / chest open toward the nose)
+  back: { x: -0.2, z: 0.36, yaw: 0.45, turn: 0, chest: 0, hipX: -0.06, hipZ: 0.05 }, // m in the base frame (toe side, ahead of the front pad), rad turned toward the nose
+  side: { x: -0.36, z: 0.02, yaw: 0.25, turn: 0.12, chest: 0.12, hipX: -0.12, hipZ: -0.06 }, // (clear of the deck's toe-side edge, mid-length; turn / chest: rad the hips / chest open toward the nose)
 };
-/** How each character steps off at a stop (OFF_FEET); anyone not listed steps off 'forward'. */
+/** How each character steps off at a stop (OFF_FEET); anyone not listed steps off 'side'. */
 export const OFF_STYLE = { trooper: 'back', bolt: 'back' };
-export const offStyleOf = (id) => OFF_STYLE[id] || 'forward';
+export const offStyleOf = (id) => OFF_STYLE[id] || 'side';
 const QS_SIT = { drop: 0.04, back: 0.06 }; // m the hips go down and back toward the slammed tail in a quick stop (sim.qsSlam)
 const OFF_LIFT = 0.13; // m the foot is lifted on its way across (sin bump)
 const OFF_DROP = 0.03; // m the hips settle; more if a leg could not reach otherwise (see _solve)
@@ -242,7 +244,7 @@ export class Rider {
     this.peer = 0; // 1 = standing at the lip of a steep drop, looking down it (friends.js sets it; eased into `peering`)
     this.peering = 0;
     this.goofy = false; // right foot forward: the regular pose, mirrored (see _pose)
-    this.offStyle = 'forward'; // how this character steps off at a stop (OFF_STYLE: main.js / friends.js set it with goofy)
+    this.offStyle = 'side'; // how this character steps off at a stop (OFF_STYLE: main.js / friends.js set it with goofy)
     this._ms = { lean: 0, steer: 0, yawRate: 0 };
     this.t = 0;
     this.armL = v();
@@ -536,7 +538,7 @@ export class Rider {
     const offX = smoothstep(0, 0.6, off); // the foot goes across first ...
     const offY = smoothstep(0.3, 1, off); // ... and down after, so it clears the deck
     const ms = this.motionScale * (1 - off); // (the riding-straight motion rests while off)
-    const OFF_FOOT = OFF_FEET[this.offStyle] || OFF_FEET.forward;
+    const OFF_FOOT = OFF_FEET[this.offStyle] || OFF_FEET.side;
     const slam = (sim.qsSlam || 0) * (1 - off); // a quick stop's slammed tail: sit back over it (QS_SIT)
     const crouch = this.crouch + jitter + (mo.hip * ms) / 1.15; // the riding-straight knee bob lowers the hips only (idle.js)
 
@@ -564,7 +566,7 @@ export class Rider {
     // toe side (-X) carves push the hips over the toes, heel side sits back
     J.pelvis.x += lean * 0.06 + crouch * 0.1;
     // stepped off: the hips over the middle of the two feet, a little toward the one on the ground
-    J.pelvis.x += -0.06 * off;
+    J.pelvis.x += OFF_FOOT.hipX * off;
     J.pelvis.z += OFF_FOOT.hipZ * off - QS_SIT.back * slam * (sim.travelSign < 0 ? -1 : 1);
 
     // Facing vectors: beta is the turn from "square across the board" toward the nose.
