@@ -1,34 +1,49 @@
-# Art styles
-
-An experiment branch: the same game drawn in another look. Paths are from the repository root.
+# Cartoon (art style 6, `?style=cartoon`)
 
 The owner: "After these changes are merged. I would like for you to make a branch and try a different art
 style that is a bit more cartoony.  Rounded and smooth.  Bright and colorful.  Same game, same layout, just
 different style." Then, with a picture: "for cartoony i an thinking pixarish?" (and "Yes!" to a mock-up of the
-game in that look, with two more references: a stylised adventure game and a cartoon forest).
+game in that look, with two more references: a stylised adventure game and a cartoon forest). Then
+(2026-12-03): "Ok, I just love all the art styles. On the first start page ... we can add in the different art
+styles to select to load up."
+
+Picked on the launch page (its tile), by `?style=cartoon`, or by the saved `tf-style`. **How a style is chosen,
+saved and loaded, and the rules every style keeps, are in `art-styles-plan.md`** (the registry is
+`src/styles.js`; the branch's own `pickStyle` / `STYLE_NAMES` and its "cartoon by default" were dropped in the
+merge). What is left in `src/timeofday.js` is the knobs: `STYLES.cartoon`, and `ART` (= `STYLES.cartoon` when
+`STYLE_NAME` is `cartoon`, else null; never set together with the watercolour's `STYLE`). `TIME` is
+`styled(preset, STYLE || ART, name)`. Menu and HUD colours: `<style id="style-cartoon">` in `index.html`
+(colours only, never a size).
 
 A style is **a look only**. Nothing in `land.js`, `physics.js`, the pickers, the menus or the sound reads it:
 the world, the colliders, where every tree, rock and flower stands, the controls and the tests are the same.
-It is a set of numbers (`ART` in `src/timeofday.js`) that the renderers turn into shader text at boot, so a
-change is a reload, like the time of day or a detail preset.
 
-## The switch
+## Merged into main (2026-12-03)
 
-| URL | Look |
-| --- | --- |
-| (nothing), `?style=cartoon`, anything else | **Cartoon** (this branch's default) |
-| `?style=default` | **Classic**: the look the game had |
+The second style merged, after Watercolour: `git merge 8df827e` (a real merge, never a cherry-pick: `pixar-hair`
+contains the commit). Conflicts were the watercolour against the cartoon only, where both edited the same
+lines: `timeofday.js` (the branch's `pickStyle`, `STYLE_NAMES` and its "cartoon by default" dropped; `STYLES` and
+`ART` kept, `ART` keyed on `STYLE_NAME`), the `uVignette` uniform in `post.js` (a three-way pick, Original's 0.34
+last), the terrain's parallax define (off in either style), the water's body colours (the cartoon's colours, the
+watercolour's marbling after them), the imports of `env.js`, `trees.js`, `groundcover.js`, `water.js`, and
+`tests/timeofday.test.mjs` (the test that pinned the cartoon as the default went; new: `ART` follows
+`STYLE_NAME`, `STYLE` and `ART` are never both set, the cartoon keeps the sunset headlight). Everything else
+merged by itself. Checked after the merge:
 
-`pickStyle(params)` in `src/timeofday.js` (pure; `tests/timeofday.test.mjs`). There is no menu pick and
-nothing is stored: it is a URL parameter, for comparing the two on one build. In Node there is no page, so
-the module is on the classic look and `TIME` is the preset object itself (the tests and the headless core see
-exactly what they saw before).
-
-**The classic look is unchanged.** Every line of GLSL a style stands for is left out of the classic text
-rather than set to nothing. Checked: the source of every compiled program (`gl.getShaderSource`, vertex and
-fragment, hashed) is identical between the build before this change and this build with `?style=default`, at
-forest z 120 day High, stream z 1558 sunset High, great lake z 3700 day Low and meadow z 496 sunset Ultra. The
-JS side: `TIME` is the same object, the leaf levels are the same geometry (`F` null), the vignette 0.34.
+- **Original is unchanged**: `?style=default` against shots of the commit before the merge (day High, sunset
+  High with the headlight, day Low, title, Workshop: mean difference 0.0 to 0.84 of 255, the title 2.0 (its
+  moving background)), and every compiled program's source (hashed, `SHADER_NAME` lines left out) at z 700 day
+  High (63 programs) and sunset High (64), a stream z 1558 day High (62) and the great lake z 3700 sunset High
+  (73): identical sets.
+- **The watercolour is unchanged**: the same program hashes at z 700 day and sunset and z 1558 (56, 57, 55
+  programs) before and after, and its day High shot within noise (0.23).
+- **The headlight** works in the cartoon (`styled()` keeps the sunset preset's `headlight`).
+- **Looked at** (software GL, High, 844 x 390): day and sunset at the start, z 700 and with the headlight;
+  `?start=<kind>:1` for every kind (berm, berm jump, boulders, bridge, brush, burn, flow, ford, grand hill,
+  lake, landmark, long steep, long view, mountain, pump, ruts, skill, split, steep, vista; bridge, burn, lake
+  and skill at sunset too); look behind, Ride over, Times, pause, the Workshop; the title's steps at 844 x 390,
+  390 x 664 and 874 x 292 (no scrolling); the launch page (tap the tile, Let's Float!, `__tf.style` is
+  `cartoon`, saved as `tf-style`). The burnt forest stays charcoal, the signs read, the menus fit.
 
 ## Cartoon (Pixar-ish)
 
@@ -145,7 +160,5 @@ GPU's mip filtering.
 
 ## Adding a style
 
-Add an entry to `STYLES` and `STYLE_NAMES` in `src/timeofday.js` (the test wants the same keys in both, a
-`time` overlay for every time of day, and only keys the presets have), teach `pickStyle` its name, and give
-it its own section here. A renderer reads `ART` (null in the classic look) and must leave its GLSL out
-entirely when it is null.
+See `art-styles-plan.md` ("Steps for the helper merging one style"): one entry in `src/styles.js`, a knob in
+`timeofday.js` keyed on `STYLE_NAME`, every line of GLSL behind it.
