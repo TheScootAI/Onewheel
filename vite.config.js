@@ -39,7 +39,8 @@ const cacheBust = {
 // Dev server and build alike, and after cacheBust, so the carrier holds the ?v= URL.
 const deferEntryTag = {
   name: 'defer-entry',
-  transformIndexHtml: { order: 'post', handler: (html) => deferEntry(html) },
+  // (the game's page only: the editor's page keeps its plain module script)
+  transformIndexHtml: { order: 'post', handler: (html, ctx) => (/\/editor\//.test(ctx.path || '') ? html : deferEntry(html)) },
 };
 
 // The service worker (public/sw.js) keeps every file on the phone and re-downloads only the
