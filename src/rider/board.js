@@ -872,8 +872,8 @@ export function makeBoard(opts = {}) {
   return board;
 }
 
-/** Place the board from the sim: position, heading, pitch / roll about the axle, wheel spin. */
 /**
+ * Place the board from the sim: position, heading, pitch / roll about the axle, wheel spin.
  * @param rest rad the board is tipped onto its tail about the axle on top of the sim's own pitch: a rider stepping off
  *   at a stop (rider/stepoff.js `w` times the board's resting angle, workshop.js restAngle). 0 riding.
  */

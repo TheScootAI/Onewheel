@@ -41,10 +41,14 @@ export class Friends {
 
   /**
    * 'friendly' or 'race' (the player's taunt, docs/features/taunt.md): every slot, riding or empty, so a friend picked
-   * later rides in the same mode. place() and a respawn keep it; main.js sets 'friendly' on every new ride.
+   * later rides in the same mode. place() and a respawn keep it; main.js sets 'friendly' on every new ride, with
+   * `fresh` (buddy.js calm): no old race left to ease out of.
    */
-  setMode(mode) {
-    for (const slot of this.slots) slot.buddy.mode = mode === 'race' ? 'race' : 'friendly';
+  setMode(mode, { fresh = false } = {}) {
+    for (const slot of this.slots) {
+      if (fresh && mode !== 'race') slot.buddy.calm();
+      else slot.buddy.mode = mode === 'race' ? 'race' : 'friendly';
+    }
   }
   get mode() {
     return this.slots[0].buddy.mode;

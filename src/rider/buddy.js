@@ -3,7 +3,8 @@
 // do not wait for one who is down, they get up, chase you and take the front again. If you
 // simply ride past one ("if I send it and get in front for a bit that is fine"), they let you,
 // follow a few metres behind, and only after a while drift gently back to the front. Unless the player taunts them (race
-// mode, below: they hold the front hard and re-pass at once) until a second taunt makes them friendly again.
+// mode, below: each rides its own pace, 22 to 25 mph, slower in the bends, with one burst per approach to hold off a
+// player closing on it) until a second taunt makes them friendly again.
 //
 // A buddy is a real BoardSim on the same trail, steered by the rules below. No three.js
 // here (tests/buddy.test.mjs rides it headless); main.js gives each one a board and a body.
@@ -128,8 +129,8 @@ if (V_PAST >= PILE_V) throw new Error('V_PAST must stay under pileup.js PILE_V')
 // that was increasing the feeling as well, a little view blocking but that is ok"). Near things passing
 // close are what makes speed felt (docs/features/speed-feel.md), so as the player's speed rises the leading
 // friends come in: `closeness(v)` is 0 up to CLOSE_FROM and 1 from CLOSE_TO, and at 1 a friend keeps
-// CLOSE_LEAD (60%) of its usual lead (never under CLOSE_FLOOR m), rides CLOSE_SIDE (35%) further out from
-// the centre line (nearer in the frame but toward its edges, not behind the player's own rider), and does
+// CLOSE_LEAD (60%) of its usual lead (never under CLOSE_FLOOR m), rides CLOSE_SIDE further out from the
+// centre line (none now: wider put a friend off a deck's edge, see below), and does
 // not ride faster than the player (its own pace, 17 to 19 mph, would carry it away at 20 mph).
 export const CLOSE_FROM = 5.4; // m/s (12 mph): at or below, nothing changes
 export const CLOSE_TO = 8.94; // m/s (20 mph): fully close
@@ -417,6 +418,19 @@ export class Buddy {
   }
   _fallIn() {
     return FALL_EVERY[0] + this.rng() * (FALL_EVERY[1] - FALL_EVERY[0]);
+  }
+
+  /**
+   * A new ride (friends.js setMode(..., { fresh: true }), main.js resetTaunt): friendly at once, nothing of an old race
+   * left to ease out of. Not place(): a mid-ride re-place (TOO_FAR) keeps the mode and how far it has eased.
+   */
+  calm() {
+    this.mode = 'friendly';
+    this.race = 0;
+    this.coolV = 0;
+    this.burst = this.burstRest = 0;
+    this.block = 0;
+    this.armed = true;
   }
 
   /** Stand the buddy on the trail at its place ahead of the player. */
@@ -747,6 +761,8 @@ export class Buddy {
     let p = this.ponder;
     const d = this.thinks ? steepAhead(_b.s, PONDER_SEARCH) : null;
     if (!d || (p && p.drop !== d)) p = this.ponder = null;
+    // taunted while pulling up to a lip or standing at one: racing, nobody stands at a lip (docs/features/taunt.md); it rolls the drop as below
+    if (p && p.phase !== 'go' && this.race > 0) p = this.ponder = null;
     if (!d) return want;
     const toLip = _b.s <= d.s ? trailLength(_b.s, d.s) : -trailLength(d.s, _b.s);
     if (!p) {

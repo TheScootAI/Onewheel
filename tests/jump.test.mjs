@@ -837,3 +837,47 @@ test('a knock or a speed wobble never makes a crooked landing, and a hard landin
   assert.equal(pulled.sim.crashed, false, `pulled: ${pulled.sim.crashCause}`);
   assert.equal(pulled.stuck, 1);
 });
+
+test('a board that crashed in the air (riderless) coming down is no landing: onLand is not called', () => {
+  const sim = new BoardSim([], 200);
+  sim.obstacles = false;
+  const inp = { thr: 0.6, steer: 0, jump: false, kick: 0 };
+  for (let i = 0; i < 240; i++) sim.step(DT, inp);
+  inp.jump = true;
+  for (let i = 0; i < 90; i++) sim.step(DT, inp); // a full preload ...
+  inp.jump = false;
+  sim.step(DT, inp); // ... let go: in the air
+  assert.ok(!sim.grounded, 'airborne');
+  const lands = [];
+  sim.onLand = (impact) => lands.push(impact);
+  sim.crash('wobble'); // (as _wobble does at SW_CRASH in the air)
+  let down = false;
+  for (let i = 0; i < 240; i++) {
+    sim.step(DT, inp);
+    down ||= sim.grounded;
+  }
+  assert.ok(down, 'the board came down');
+  assert.deepEqual(lands, []);
+});
+
+test('a waiting landing that gets no pull throws the rider, and the rest of that step does not ride the board on (no motor after the throw)', () => {
+  const sim = new BoardSim([], 100);
+  sim.obstacles = false;
+  sim.v = 6;
+  sim.grounded = false;
+  sim.fy = sim.groundY + 0.05;
+  sim.fvy = 6.4; // (inside the band a late pull could still save: it waits LAND_PULL_AFTER)
+  let at = null;
+  let waiting = false;
+  sim.onCrash = (cause) => (at = { cause, waited: waiting, v: sim.v });
+  let after = null;
+  for (let t = 0; t < 3 && after === null; t += DT) {
+    waiting = !!sim.landWait;
+    sim.step(DT, { thr: 0.3, kick: 0, steer: 0.2, jump: false });
+    if (at) after = sim.v;
+  }
+  assert.ok(at, 'thrown');
+  assert.equal(at.cause, 'landing');
+  assert.ok(at.waited, 'by the wait running out (_pull), not at touchdown');
+  assert.equal(after, at.v, `the board's speed after the throw: ${after} (at the throw ${at.v})`);
+});

@@ -894,7 +894,7 @@ async function boot() {
   }
   function resetTaunt() {
     taunt.reset();
-    friends.setMode('friendly');
+    friends.setMode('friendly', { fresh: true }); // (a new ride: no race left over to ease out of, buddy.js calm)
     hud.race(false);
   }
 

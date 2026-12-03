@@ -213,7 +213,7 @@ test('the quick stop slams the tail: 25 mph to a stop in under 2 s (motor and dr
   const r = quickStop(25 / MPH);
   console.log(`quick stop from ${(r.from * MPH).toFixed(1)} mph: ${r.time.toFixed(2)} s, ${r.dist.toFixed(1)} m, peak ${r.peak.toFixed(2)} m/s2`);
   assert.ok(!r.crashed, 'no fall');
-  // (before the slam, 2026-12-03: 2.88 s and 13.3 m from 25 mph, 2.41 s / 9.2 m from 20, 1.96 s / 5.9 m from 15)
+  // (before the slam, the motor alone (physics.js QS_BRAKE), 2026-12-03: 2.88 s, about 2.9, and 13.3 m from 25 mph, 2.41 s / 9.2 m from 20, 1.96 s / 5.9 m from 15)
   assert.ok(r.time > 1.5 && r.time < 2.1, `25 mph to a stop in ${r.time} s`);
   assert.ok(r.dist > 7 && r.dist < 10, `25 mph to a stop in ${r.dist} m`);
   assert.ok(r.peak > 7.5 && r.peak < 9, `peak deceleration ${r.peak} m/s2 (the motor's 4.4, the tail's ${QS_SCRAPE}, drag and rolling)`);

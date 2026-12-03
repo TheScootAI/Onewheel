@@ -215,3 +215,23 @@ test('the pose solver: limbs keep their lengths, feet on the pads, and a check l
     }
   }
 });
+
+test('a stuck landing (sim.absorb) crouches the rider, regular and goofy alike', async () => {
+  const THREE = await import('three');
+  const { Rider } = await import('../src/rider/rider.js');
+  const { WHEEL_R } = await import('../src/rider/dims.js');
+  const board = { userData: { tilt: { matrix: new THREE.Matrix4().makeTranslation(0, WHEEL_R, 0) } } };
+  const base = { x: 0, y: 0, z: 0, yaw: 0, lean: 0, steer: 0, yawRate: 0, thr: 0, pushback: 0, grounded: true, landing: 0, tuck: 0, preload: 0, absorb: 0, rough: 0, travelSign: 1, v: 5, latAccel: 0, jumpHeld: false, crashed: false };
+  const crouch = {};
+  for (const goofy of [false, true]) {
+    for (const absorb of [0, 1]) {
+      const r = new Rider({ seed: 5 });
+      r.goofy = goofy;
+      r.motionScale = 0;
+      for (let i = 0; i < 120; i++) r.update({ ...base, absorb }, board, F, []);
+      crouch[`${goofy}${absorb}`] = r.crouch;
+    }
+    assert.ok(crouch[`${goofy}1`] > crouch[`${goofy}0`] + 0.1, `${goofy ? 'goofy' : 'regular'}: crouch ${crouch[`${goofy}0`]} -> ${crouch[`${goofy}1`]}`);
+  }
+  assert.ok(Math.abs(crouch.true1 - crouch.false1) < 1e-9, 'the same crouch either stance');
+});
