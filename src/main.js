@@ -84,7 +84,8 @@ setCourse(course); // before anything samples the world
 // laid over the world here, before anything samples it. Without ?section= nothing here runs and the world is the world.
 const section = params.has('section') && course !== 'sidewinder' ? await loadSection(params.get('section')) : null;
 const hud = new Hud();
-document.getElementById('build').textContent = 'build ' + __BUILD__ + (section && !section.error ? ' · ' + section.summary : '');
+const BUILD_TEXT = 'build ' + __BUILD__ + (section && !section.error ? ' · ' + section.summary : '');
+document.getElementById('build').textContent = BUILD_TEXT;
 if (section) {
   // what was laid and what was left out, each with its reason: in the console, and a line on the page (tap it away)
   const lines = section.error ? [section.error] : [section.summary, ...section.warnings];
@@ -888,6 +889,7 @@ async function boot() {
     menuPaused = false;
     syncStart();
     document.body.classList.add('riding'); // shows the touch jump button
+    document.getElementById('build').textContent = BUILD_TEXT;
     adaptive.hold(3); // the first seconds stutter while things arrive and shaders warm up
     hud.showMenu(false);
     sound.start(); // (un-mutes; inside a tap it also resumes a held-back context, from a controller it may not)
@@ -901,6 +903,8 @@ async function boot() {
     input.reset();
     rumble.stop();
     document.body.classList.add('paused'); // shows the FPS button (index.html)
+    // where on the trail the board is, in the editor's numbers (the owner: "Can I see what those numbers are when I am riding? Maybe on the pause menu down by the build number.")
+    document.getElementById('build').textContent = BUILD_TEXT + ' · z ' + Math.round(trailS()) + ' m';
     menuPaused = true;
     syncStart(); // "Resume", on every step
     goStep(STEPS.length - 1);
