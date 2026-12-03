@@ -126,3 +126,7 @@ Three things stood in the way, none checkable here; keep all three (`audio.js` h
 ## Wind muted (2026-12-03)
 
 The owner: "lets try muting the background "Wind" sound". `WIND_LEVEL` 0 in `audio.js` (the speed-rush noise, was 0.11 of full scale; set it back to 0.11 to restore). The forest bed's slow gusts (`this.bed`) are a separate sound and stay. A trial: ask whether to keep it off. (The quote is in CLAUDE.md, Quick facts, sound bullet.)
+
+## Constant wind, second try (2026-12-03)
+
+The owner, after `WIND_LEVEL` 0: "I am still hearing the constant wind noise". Two more sources were taken out: the tyre's rolling hush (`this.roll`, a band of noise that grows with speed: `ROLL_LEVEL` 0 in `audio.js`, was effectively 1) and the forest bed's 0.004 floor (its gusts stay). Not heard here (no speaker): if it persists, the next suspects are the motor's filtered saw (`motorGain`) and the grit's `gritTone` hush; ask which speed it is loudest at.

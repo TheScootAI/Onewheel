@@ -29,6 +29,7 @@ import { mp3Frames, lineSlice, sliceStart, VoiceCache, bufferBytes, lineKey, lev
 const LEVEL = 2.4; // master gain
 const VOICE_RMS = 0.11; // speech loudness before the master gain (the owner: "the voices need to be louder"; the riding bed also ducks under a line)
 const VOICE_PEAK = 0.41; // ... and its loudest sample (x LEVEL: just under full scale, the same headroom as the grit)
+const ROLL_LEVEL = 0; // the owner, after the wind was muted: "I am still hearing the constant wind noise": the tyre's rolling hush (a band of noise that grows with speed, `this.roll`) is the next suspect; 0 = off (was 1; the grit is the tyre sound and stays)
 const WIND_LEVEL = 0; // the owner: "lets try muting the background \"Wind\" sound" (the speed-rush noise; was 0.11; the forest bed's gusts stay)
 const GRIT_LEVEL = 0.12; // the owner: the gravel was "annoying, not ASMR" (10 dB down), "a smidge lower" (2 dB), then "still hard on the ears" (4 dB more, and rounder)
 const SIREN_HZ = 1000; // the ambulance's siren (siren()): the middle of its sweep ...
@@ -715,7 +716,7 @@ export class Sound {
     const set = (param, v, tc = 0.06) => param.setTargetAtTime(v, t, tc);
     const moving = sim.grounded && !sim.crashed ? 1 : 0;
     // tyre: louder and lower in the rough
-    set(this.roll.g.gain, moving * clamp(sp / 9, 0, 1) * (0.03 + 0.06 * (1 - sim.onTrail)));
+    set(this.roll.g.gain, moving * clamp(sp / 9, 0, 1) * (0.03 + 0.06 * (1 - sim.onTrail)) * ROLL_LEVEL);
     set(this.roll.f.frequency, 260 + sp * 70 - 120 * (1 - sim.onTrail));
     // grit: the first grains as the wheel starts to turn, thinning into the crunch as it speeds
     // up; louder leant into a carve, dull and quiet on needles and moss off the tread
@@ -739,7 +740,7 @@ export class Sound {
     // forest bed swells slowly like wind through the canopy
     // mostly near silence, with a gust now and then (never constant)
     const gust = Math.max(0, Math.sin(t * 0.21) * Math.sin(t * 0.077 + 1.3));
-    set(this.bed.g.gain, 0.004 + 0.03 * gust * gust, 0.8);
+    set(this.bed.g.gain, 0.03 * gust * gust, 0.8); // (no 0.004 floor: the owner still heard a constant wind)
 
     this._warn(sim, t);
     this._scrape(sim, t, sp);
