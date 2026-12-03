@@ -53,7 +53,7 @@ test('curve point bends ONLY its local ±span stretch and triggers sharp-bend va
   assert.ok(issues.length > 0, 'tight local curve should trigger sharp-bend-unsigned');
 });
 
-test('height point lifts ONLY its local ±span stretch and triggers steep-grade validator when over 14.3%', () => {
+test('height point lifts ONLY its local ±span stretch and triggers steep-grade validator when over 16 m high (a 95% grade)', () => {
   const doc = emptyDocument({ a: 5200, b: 5800 });
   doc.height = [{ id: 'h1', s: 5400, dy: 5, span: 25 }];
   const shaper = createShaper(doc);
@@ -63,11 +63,14 @@ test('height point lifts ONLY its local ±span stretch and triggers steep-grade 
   assert.equal(shaper.heightAt(5360), trailHeight(5360));
   assert.equal(shaper.heightAt(5440), trailHeight(5440));
 
-  // Steep local bump (+8 m over ±16 m -> > 50% grade) warns on MTN_GRADE.
+  // A hill the owner rode: 16 m over a 30 m reach goes unsaid ("Make 16 the max height before giving a warning"); a much higher one warns.
+  const rode = emptyDocument({ a: 5200, b: 5800 });
+  rode.height = [{ id: 'h1', s: 5400, dy: 16, span: 30 }];
+  assert.equal(validate(rode).filter((i) => i.rule === 'steep-grade').length, 0, '16 m over 30 m is not warned');
   const steepDoc = emptyDocument({ a: 5200, b: 5800 });
-  steepDoc.height = [{ id: 'h1', s: 5260, dy: 8, span: 16 }];
+  steepDoc.height = [{ id: 'h1', s: 5400, dy: 22, span: 30 }];
   const issues = validate(steepDoc).filter((i) => i.rule === 'steep-grade');
-  assert.ok(issues.length > 0, 'steep local trail height should warn on MTN_GRADE');
+  assert.ok(issues.length > 0, 'a steeper hill should warn');
 });
 
 test('terrain mounds sculpt hills/hollows on either side of the trail without disturbing distant ground', () => {

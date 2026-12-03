@@ -378,13 +378,13 @@ test('sectionRidable: an unsafe curve is refused with reasons, the fixtures pass
   assert.equal(good.ok, true);
   assert.ok(good.stats.tightest < L.SIGN_RADIUS && good.stats.tightest > SECTION_RADIUS_MIN, 'a sharp bend, ' + good.stats.tightest);
   assert.ok(good.stats.steepest > 0.2 && good.stats.steepest < SECTION_GRADE_MAX, 'a steep hill, ' + good.stats.steepest);
-  assert.deepEqual(good.reasons.map((r) => r.rule).sort(), ['sharp-bend', 'steep']);
+  assert.deepEqual(good.reasons.map((r) => r.rule).sort(), ['sharp-bend']); // (its hill is under the 95% that is said)
   const none = sectionRidable('{}');
   assert.equal(none.ok, false);
   assert.equal(none.reasons[0].rule, 'invalid');
   // a hill too steep
   const doc = JSON.parse(read(SCULPT));
-  const steep = sectionRidable({ ...doc, curve: [], height: [{ id: 'h', s: 3184, dy: 4, span: 12 }] });
+  const steep = sectionRidable({ ...doc, curve: [], height: [{ id: 'h', s: 3184, dy: 30, span: 12 }] });
   assert.equal(steep.ok, false);
   assert.ok(steep.reasons.some((r) => r.rule === 'grade'));
 });

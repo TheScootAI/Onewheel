@@ -50,12 +50,12 @@ test('exported thresholds match game constants', () => {
   assert.equal(SECTION_START, 140);
   assert.deepEqual(SECTION_ZONE, [40, 3000]);
   assert.equal(STEP_MAX, 0.3);
-  assert.equal(SECTION_GRADE_MAX, 0.3);
+  assert.equal(SECTION_GRADE_MAX, 1.5);
   assert.ok(SECTION_RADIUS_MIN > 6.5 && SECTION_RADIUS_MIN < 7.5);
   assert.ok(SECTION_UNBUILT.includes('sign') && !SECTION_UNBUILT.includes('seesaw'));
   assert.equal(SECTION_BUILDS.seesaw.as, 'seesaw');
   assert.ok(Math.abs(JUMP_IN - 0.9) < 1e-9);
-  assert.equal(MTN_GRADE_MAX, 0.143);
+  assert.equal(MTN_GRADE_MAX, 0.95);
   assert.ok(RULES.length >= 6);
 });
 

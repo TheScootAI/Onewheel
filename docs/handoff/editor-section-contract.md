@@ -114,7 +114,7 @@ whatever is authored there is dropped.
 Errors (`ok` false): `invalid`, `bend` (under `SECTION_RADIUS_MIN` 7.0 m: 1.25 x the tightest bend held
 at 13 mph), `slant` (over 1.5: 56 degrees across the route), `narrow` (tread sheared under 75%), `grade`
 (over 30% over 4 m), `step` (over the wheel's `STEP_MAX` 0.3 m in 0.25 m), `tilt` (0.5 m edge to edge).
-Warnings: `sharp-bend` (under `SIGN_RADIUS` 16.5 m), `steep` (over 14.3%), `dropped` (one per item).
+Warnings: `sharp-bend` (under `SIGN_RADIUS` 16.5 m), `steep` (over 95%: a 16 m hill over a 30 m reach; error over 150%), `dropped` (one per item).
 It lays the document to measure it and puts back what was laid before (`keep: true` leaves it laid).
 The limits are guards, not measured cliffs: the test fixture at a 10.4 m bend and a 26% grade is ridden
 by the autopilot at 13 mph. `node tools/section_check.mjs <file> [--ride] [--json]` is the same check
