@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as timeofday from '../src/timeofday.js';
-import { TIME_KEY, TIME_NAMES, TIME_PRESETS, TIME_NAME, TIME, pickTime, saveTime, headlightWanted, headlightLevel, HEADLIGHT_QUALITIES, STYLE, WATERCOLOR, WASH, WASH_RANGE, pickWash, styled } from '../src/timeofday.js';
+import { TIME_KEY, TIME_NAMES, TIME_PRESETS, TIME_NAME, TIME, pickTime, saveTime, headlightWanted, headlightLevel, HEADLIGHT_QUALITIES, STYLE, WATERCOLOR, WASH, WASH_RANGE, pickWash, styled, STYLES, ART } from '../src/timeofday.js';
 import { STYLE_NAME } from '../src/styles.js';
 
 const store = (init = {}) => {
@@ -218,4 +218,46 @@ test("?wash= is the wobble's strength: 1 when not asked, clamped to its range, n
   assert.equal(pickWash(P('wash=7')), 2);
   assert.equal(pickWash(P('wash=-1')), 0);
   for (const bad of ['abc', 'NaN', 'Infinity', ' ']) assert.equal(pickWash(P('wash=' + encodeURIComponent(bad))), 1, bad);
+});
+
+// --- The cartoon's knobs (docs/features/style-cartoon.md): ART, keyed on styles.js's STYLE_NAME like STYLE ---
+
+test('in Node the cartoon is off too: ART is null and the light is the preset itself', () => {
+  assert.equal(ART, null);
+  assert.equal(STYLES.default, null);
+  assert.equal(TIME, TIME_PRESETS[TIME_NAME]);
+});
+
+test('ART follows STYLE_NAME (the cartoon only), and STYLE and ART are never both set', async () => {
+  const { readFileSync } = await import('node:fs');
+  const src = readFileSync(new URL('../src/timeofday.js', import.meta.url), 'utf8');
+  assert.match(src, /export const ART = STYLE_NAME === 'cartoon' \? STYLES\.cartoon : null;/);
+  // each knob is keyed on one style id, and no id is both
+  const keyed = (name) => [...src.matchAll(new RegExp(`export const ${name} = ([^;]*);`, 'g'))].map((m) => [...m[1].matchAll(/STYLE_NAME === '(\w+)'/g)].map((x) => x[1])).flat();
+  const wc = keyed('STYLE');
+  const art = keyed('ART');
+  assert.ok(wc.length && art.length);
+  for (const id of wc) assert.ok(!art.includes(id), id + ' sets both STYLE and ART');
+  assert.match(src, /export const TIME = styled\(TIME_PRESETS\[TIME_NAME\], STYLE \|\| ART, TIME_NAME\);/);
+});
+
+test('the cartoon keeps the sunset headlight', () => {
+  for (const t of Object.values(STYLES.cartoon.time)) assert.equal(t.headlight, undefined);
+  const t = styled(TIME_PRESETS.sunset, STYLES.cartoon, 'sunset');
+  assert.equal(t.headlight, TIME_PRESETS.sunset.headlight);
+  assert.equal(headlightWanted(t, 'high', P('')), true);
+  assert.equal(headlightWanted(styled(TIME_PRESETS.day, STYLES.cartoon, 'day'), 'high', P('')), false);
+});
+
+test('a style only overlays light the time of day already has, for every time of day', () => {
+  const keys = new Set(Object.keys(TIME_PRESETS.day));
+  for (const [name, style] of Object.entries(STYLES)) {
+    if (!style) continue;
+    assert.deepEqual(Object.keys(style.time).sort(), Object.keys(TIME_NAMES).sort(), name);
+    for (const [time, over] of Object.entries(style.time)) {
+      for (const k of Object.keys(over)) assert.ok(keys.has(k), `${name}.${time}.${k} is not a light the presets have`);
+      // where the sun stands (and with it every shadow, the caster set and the pop-in rules) is the time of day's alone
+      for (const k of ['sunElevation', 'sunAzimuth', 'casterCap', 'crownShadow', 'fogScale']) assert.ok(!(k in over), `${name}.${time} moves ${k}`);
+    }
+  }
 });

@@ -10,7 +10,7 @@
 import * as THREE from 'three';
 import { waterAt, trailLongBridges, LB_WIDE, LB_TAPER, PLACE_PERIOD } from './land.js';
 import { COLORS, SKY_RISE, glc, glcs, shared, makeNoiseTexture, skyBandGlsl } from './env.js';
-import { TIME, STYLE } from '../timeofday.js';
+import { TIME, STYLE, ART } from '../timeofday.js';
 import { rollFar } from './vistaplan.js';
 
 const CELL = 32;
@@ -67,7 +67,7 @@ export function makeWaterMaterial(big = false) {
         float up = max(r.y, 0.0);
         vec3 sky = mix(${glc(COLORS.fog)}, ${glc(COLORS.zenith)}, pow(up, ${SKY_RISE}));${skyBandGlsl('sky', 'up')}
         sky = mix(sky, OW_FOG_SUN, owSunScatter(r) * (1.0 - pow(up, 0.7) * 0.6));
-        vec3 mirrored = mix(vec3(0.035, 0.07, 0.04), sky, smoothstep(BANK.x, BANK.y, r.y + (a.x - 0.5) * BANK.y * 0.27));
+        vec3 mirrored = mix(${ART ? glcs(ART.water.bank) : 'vec3(0.035, 0.07, 0.04)'}, sky, smoothstep(BANK.x, BANK.y, r.y + (a.x - 0.5) * BANK.y * 0.27));
         float glint = pow(max(dot(r, OW_SUN), 0.0), 260.0) * ${TIME.glint[0].toFixed(1)};
         #ifdef BIG_LAKE
         // glitter: wavelets catching the sun in a broad path toward it
@@ -76,7 +76,7 @@ export function makeWaterMaterial(big = false) {
         #endif
         // the water itself: clear and green over the shallows, dark where it is deep
         float depth = max(-vShore, 0.0) * 0.45;
-        vec3 body = mix(vec3(0.11, 0.17, 0.12), vec3(0.014, 0.05, 0.05), smoothstep(0.0, 1.1, depth));
+        vec3 body = mix(${ART ? glcs(ART.water.shallow) : 'vec3(0.11, 0.17, 0.12)'}, ${ART ? glcs(ART.water.deep) : 'vec3(0.014, 0.05, 0.05)'}, smoothstep(0.0, 1.1, depth));
 ${
           STYLE
             ? /* glsl */ `// the watercolour (timeofday.js STYLE): marbled washes of blue and teal that drift with the ripples (the noise already read)

@@ -359,6 +359,18 @@
       html[data-style='watercolor'] .speed, html[data-style='watercolor'] #hint { text-shadow: 0 0 4px rgba(30, 26, 60, 0.75), 0 2px 14px rgba(30, 26, 60, 0.6); }
       html[data-style='watercolor'] .meta { text-shadow: 0 0 3px rgba(30, 26, 60, 0.85), 0 1px 8px rgba(30, 26, 60, 0.6); }
     </style>
+    <style id="style-cartoon">
+      /* the Cartoon style's menu and HUD colours (html[data-style]; docs/features/style-cartoon.md): colours only,
+         never a size. A sunny yellow on the style's teal-blue shade; the HUD's shadow is a deep blue, because the
+         cartoon's horizon is a clean light blue where Original's is darker. */
+      html[data-style='cartoon'] { --accent: #ffd84a; --glass: rgba(10, 42, 70, 0.5); }
+      html[data-style='cartoon'] .overlay { background: radial-gradient(ellipse at 50% 60%, rgba(16, 70, 110, 0.3), rgba(6, 28, 52, 0.78)); }
+      html[data-style='cartoon'] #launch { background: radial-gradient(ellipse at 50% 55%, rgba(20, 84, 128, 0.55), rgba(6, 24, 44, 0.9)); }
+      html[data-style='cartoon'] #loading { background: #0b2740; }
+      html[data-style='cartoon'] #fade { background: #08203a; }
+      html[data-style='cartoon'] .speed, html[data-style='cartoon'] #hint { text-shadow: 0 0 4px rgba(6, 30, 60, 0.75), 0 2px 14px rgba(6, 30, 60, 0.6); }
+      html[data-style='cartoon'] .meta { text-shadow: 0 0 3px rgba(6, 30, 60, 0.85), 0 1px 8px rgba(6, 30, 60, 0.6); }
+    </style>
   </head>
   <body>
     <canvas id="view" tabindex="0"></canvas>
@@ -516,7 +528,7 @@
           <button data-style="storybook" role="radio" aria-checked="false" disabled><img src="assets/styles/storybook.webp" alt="" width="320" height="180" loading="eager" decoding="async" /><b>Storybook</b><small>soon</small></button>
           <button data-style="lowpoly" role="radio" aria-checked="false" disabled><img src="assets/styles/lowpoly.webp" alt="" width="320" height="180" loading="eager" decoding="async" /><b>Low-poly</b><small>soon</small></button>
           <button data-style="pixar" role="radio" aria-checked="false" disabled><img src="assets/styles/pixar.webp" alt="" width="320" height="180" loading="eager" decoding="async" /><b>Pixar</b><small>soon</small></button>
-          <button data-style="cartoon" role="radio" aria-checked="false" disabled><img src="assets/styles/cartoon.webp" alt="" width="320" height="180" loading="eager" decoding="async" /><b>Cartoon</b><small>soon</small></button>
+          <button data-style="cartoon" role="radio" aria-checked="false"><img src="assets/styles/cartoon.webp" alt="" width="320" height="180" loading="eager" decoding="async" /><b>Cartoon</b></button>
         </div>
       </div>
       <button class="go" id="launchBtn">Let's Float!</button>

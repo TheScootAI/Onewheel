@@ -31,7 +31,7 @@ export const STYLES = Object.freeze(
     { id: 'storybook', label: 'Storybook', status: 'soon', kit: 'storybook' },
     { id: 'lowpoly', label: 'Low-poly', status: 'soon', kit: 'lowpoly' },
     { id: 'pixar', label: 'Pixar', status: 'soon', kit: 'pixar' },
-    { id: 'cartoon', label: 'Cartoon', status: 'soon', kit: null },
+    { id: 'cartoon', label: 'Cartoon', status: 'ready', kit: null },
   ].map(Object.freeze),
 );
 
