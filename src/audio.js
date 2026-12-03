@@ -28,6 +28,7 @@ import { onDeck } from './world/land.js';
 const LEVEL = 2.4; // master gain
 const VOICE_RMS = 0.11; // speech loudness before the master gain (the owner: "the voices need to be louder"; the riding bed also ducks under a line)
 const VOICE_PEAK = 0.41; // ... and its loudest sample (x LEVEL: just under full scale, the same headroom as the grit)
+const WIND_LEVEL = 0; // the owner: "lets try muting the background \"Wind\" sound" (the speed-rush noise; was 0.11; the forest bed's gusts stay)
 const GRIT_LEVEL = 0.12; // the owner: the gravel was "annoying, not ASMR" (10 dB down), "a smidge lower" (2 dB), then "still hard on the ears" (4 dB more, and rounder)
 const SIREN_HZ = 1000; // the ambulance's siren (siren()): the middle of its sweep ...
 const SIREN_WAIL = [0.24, 420]; // ... the wail: sweeps per second, Hz either side
@@ -517,7 +518,7 @@ export class Sound {
     const rate = clamp(0.82 + sp * 0.035, 0.8, 1.25); // the grains come quicker, and a little brighter
     set(this.grains.src.playbackRate, rate, 0.2);
     set(this.crunch.src.playbackRate, rate, 0.2);
-    set(this.wind.g.gain, clamp((sp * sp) / 110, 0, 1) * 0.11);
+    set(this.wind.g.gain, clamp((sp * sp) / 110, 0, 1) * WIND_LEVEL);
     set(this.wind.f.frequency, 300 + sp * 85);
     // motor pitch tracks wheel speed, loudness tracks torque
     const f = 55 + sp * 34;
