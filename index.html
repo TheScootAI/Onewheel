@@ -190,7 +190,10 @@
       .seg button[data-tag]::after { content: attr(data-tag); display: block; font-size: 10px; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; opacity: 0.7; line-height: 1.1; }
       .seg button.aux { flex: 0 0 auto; font-size: 12px; letter-spacing: 0.06em; color: var(--dim); }
       .seg button.aux.sel { color: #1a1408; }
-      #startPick .arr { min-width: 44px; padding: 10px 0; font-size: 20px; line-height: 1; color: var(--ink); }
+      #startPick .arr { flex: 0 0 44px; min-width: 44px; padding: 10px 0; font-size: 22px; line-height: 1; letter-spacing: 0; } /* no colour here: an id rule once forced light text on Low-poly's cream; .seg button.aux and the style's own rules decide */
+      .seg button.arr { color: var(--ink); }
+      #startPick #startKind { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+      #startPick #startMore { flex: 0 0 auto; }
       /* a phone held sideways: the settings' labels beside their buttons, not over them (a fifth group, Start at, made a third row) */
       @media (max-height: 480px) and (min-aspect-ratio: 7/5) { #stepSettings .grp { flex-direction: row; align-items: center; gap: 6px; } #stepSettings .lbl { flex: 0 0 52px; padding: 0; font-size: 9px; letter-spacing: 0.08em; line-height: 1.2; white-space: normal; } #stepSettings .seg { flex: 1; min-width: 0; } #stepSettings .seg button { padding: 10px 8px; font-size: 13px; } }
       .summary { display: flex; flex-direction: column; gap: 8px; width: min(100%, 460px); }
