@@ -320,6 +320,7 @@ async function boot() {
   scene.add(board);
   const headlight = HEADLIGHT ? addHeadlight(board, TIME.headlight) : null; // (the player's board only)
   let headlightOn = 0; // its level now, 0 to 1 (eased toward headlightLevel in present)
+  let headlightShed = false; // the adapt ladder left rung 0 this ride: off until a fresh ride (no pulsing as it probes back up)
   const rider = new Rider();
   scene.add(rider.root);
 
@@ -948,6 +949,7 @@ async function boot() {
     hud.fade(true);
     setTimeout(() => {
       rideOver.hide();
+      headlightShed = false; // (a fresh ride tries the headlight again)
       resetTo(startS);
       resetTaunt();
       respawning = false;
@@ -1437,7 +1439,8 @@ async function boot() {
     env.update(camera, dt, sync);
     if (headlight) {
       // (eased over about a fifth of a second, so a fall or a respawn does not switch it like a lamp; a sync frame snaps)
-      const want = headlightLevel(state, adaptive.level.shed, sim.crashed || rider.fall.active || respawning);
+      if (adaptive.level.shed > 0) headlightShed = true;
+      const want = headlightLevel(state, headlightShed ? 1 : 0, sim.crashed || rider.fall.active || respawning);
       headlightOn = sync ? want : headlightOn + (want - headlightOn) * Math.min(1, dt * 10);
       if (Math.abs(headlightOn - want) < 0.01) headlightOn = want;
       aimHeadlight(headlight, sim.travelSign, headlightOn);

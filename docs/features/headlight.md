@@ -41,15 +41,19 @@ have none.
 - **Day is untouched**: no light, and the chunk patch is not applied (its text is not in any
   program). Proved below by every program's source.
 - **Only High and Ultra**, and it is the **first thing shed**: off whenever the adapt ladder is
-  below rung 0 (`shed > 0`, the rung that drops the speed edge blur). No rung of its own, so
+  below rung 0 (`shed > 0`, the rung that drops the speed edge blur), and then **off for the rest
+  of the ride** (`headlightShed` in `main.js`, cleared by a fresh ride): a GPU on the edge would
+  otherwise fade it in and out each time the ladder probes back up. So a phone whose readout shows
+  `high -1` or lower has no headlight. No rung of its own, so
   `tests/adapt.test.mjs` is unchanged. Low and Medium never have it (`?headlight=1` forces it on
   any preset at a sunset, `?headlight=0` off).
 - **On while riding and paused, off on the title screen, the Ride over screen and the Workshop,
   and off in a wipe-out** (`headlightLevel`; `sim.crashed`, the ragdoll or the respawn fade): left
   on, the lamp lay against the fallen rider and lit the body into a white blob with a bloom halo.
   `present()` eases it over about a fifth of a second (a sync frame snaps), so a fall or a respawn
-  does not switch it like a lamp.
-- **It follows the way of travel**: riding switch, it moves to the tail and points back (a real
+  does not switch it like a lamp. The ease runs on game time: paused, it holds where it was.
+- **It follows the way of travel** (`sim.travelSign`, which has its own hysteresis: -1 under
+  -0.8 m/s, +1 over -0.3): riding switch, it moves to the tail and points back (a real
   Onewheel swaps its white and red lights). The board's light-bar meshes do not swap colour (the
   white bar stays on the nose): an owner decision if it matters.
 - Look only: no physics, nothing reads it.
@@ -103,8 +107,10 @@ within the run-to-run spread (the machine was shared with other sessions): Swift
 the difference. What it costs on a GPU is arithmetic in the fragment shader of every lit material:
 one more iteration of three's spot loop (a normalize, a dot, a smoothstep) on every pixel, and the
 BRDF (GGX on Standard, the leaf lighting on foliage) only on pixels inside the cone and its 20 m
-reach (the patched `if ( directLight.visible )`), which from the chase camera is a small part of the
-screen round the rider. No texture reads. Shed (or on the title screen, or in a wipe-out) the BRDF
+reach (the patched `if ( directLight.visible )`). Measured (`?nopost`, the spot at decay 0 and
+10,000 cd so every pixel it reaches saturates, against it at 0): 9.8% of the screen in the pine
+forest (z 150), 4.5% in the aspens (z 700); with a 12 m reach it would be 5.8% at z 150 (not taken:
+the pool's far end dims). No texture reads. The guard is in all 33 lit programs of 64 at z 700. Shed (or on the title screen, or in a wipe-out) the BRDF
 is skipped on every pixel with a branch that is the same across the screen. Program count with the
 light: 64 against 64 without at z 700 on High (the spot is a define, not new programs), and switching
 it off and on mid-ride compiles nothing (`renderer.info.programs.length` 64, 64, 64). So the cheap
@@ -125,7 +131,8 @@ fake (a glow decal) was not needed. Not timed on a phone.
 
 - **Checked** in screenshots (sunset, High, 844 x 390, with and without): the pine forest in shade
   (z 150), the aspens (z 700), a brush run (z 2800), the mountain climb (z 930), a wipe-out (z 150:
-  the blob that made it go off), the title screen (intensity 0), Low (no light). The trail still
+  the blob that made it go off), the title screen (intensity 0), Low (no light), the look-back
+  camera (R1: the pool is the bright patch at the bottom edge, the rider's front softly lit). The trail still
   reads at a glance in each; the pool is a warm patch round the rider's legs and on the tread just
   ahead, ferns and bushes beside it catch some. A friend 5 to 10 m ahead is at the edge of the
   cone and was not seen lit up. No console errors.
