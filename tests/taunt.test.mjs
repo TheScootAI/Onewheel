@@ -185,10 +185,11 @@ test('flat out on their own, racing friends stay on the tread: bridges in a bend
 
 // Friendly is not touched by any of it: these rides (autopilot player, two friends, planned falls on, the mode never toggled)
 // were hashed at the commit BEFORE racing changed (575933e) and must stay bit for bit. A hash that moves means friendly
+// (z 8200 re-pinned 2026-12-03: it rides over the wave at s 8564, whose humps are now 4.8 m apart; the other four did not move.)
 // riding changed: if that was meant, re-make the table from this loop; if not, find what leaked.
 const FRIENDLY = [
   [420, 20, 60, 'c4eddffb9eb3aa04'],
-  [8200, 20, 130, '91734e684b48bf6f'],
+  [8200, 20, 130, '69d09718d497045e'],
   [12100, 13, 60, '870002b11ce3174c'],
   [5200, 25, 45, '064400be2cfe9509'],
   [21000, 8, 45, 'f5cd6f1a8e47d002'],
