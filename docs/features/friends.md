@@ -161,7 +161,7 @@ the owner: "They just seem to match my speed. We were going 20 together and then
 front of me at the same distance. They need some racing logic if we can."): its target speed has no player's speed in it,
 flat out up to `V_RACE` 13.0 m/s (29.1 mph; never within `NOSE_MARGIN` 1 mph of the nosedive speed of the climb ahead),
 held only by the trail (`raceBend`, short bridges `spanHold`, berms `RACE_BERM`, the slow places). A friend ahead pulls
-away from a slower player, one behind comes by (on the other side when its own has no room: `passSg`). It never waits,
+away from a slower player, one behind comes by where there is room (`roomToPass`). It never waits,
 eases off, yields or ponders a drop; far out of sight (`RACE_AWAY` 250 to 400 m) it sits up, left `TOO_FAR` behind it is
 put `RACE_LOST` 300 m back, never in front. Just ahead of a closing player it edges toward their line (`RACE_BLOCK`).
 Toggled back it eases down at `RACE_COOL` 2 m/s^2 into the friendly pattern (way ahead: it pulls over to wait). Single

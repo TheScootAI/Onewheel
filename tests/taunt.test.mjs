@@ -80,6 +80,8 @@ test('the report: 20 mph together, then floored. Friendly holds its few metres; 
   // racing: nothing like that. Well over the player's speed while they hold 20, and gone up the trail
   for (const g of r.at[20].gap) assert.ok(g > 45, `racing, 20 s at 20 mph: ${g.toFixed(0)} m in front (friendly ${f.at[20].gap.map((x) => x.toFixed(1))})`);
   for (const g of r.at[4].gap) assert.ok(g > 15, `off at once: ${g.toFixed(0)} m in front after 4 s`);
+  // ... and with the player floored (25 mph, under the friends' V_MAX) the gap still grows: they are not caught, nor wait
+  for (let i = 0; i < 2; i++) assert.ok(r.at[44].gap[i] > r.at[20].gap[i] + 5, `floored from 20 s: ${r.at[20].gap[i].toFixed(0)} m then ${r.at[44].gap[i].toFixed(0)} m at 44 s`);
   for (const v of r.at[4].v) assert.ok(v > 26, `at ${v.toFixed(1)} mph while the player does ${r.at[4].pv.toFixed(1)}`);
   assert.equal(r.falls + f.falls, 0);
 });
@@ -97,8 +99,8 @@ test('a racing friend in front rides its own ride: the same to the last bit whet
 });
 
 test('racing friends behind a player at 25 mph gain on them, come by and pull away (27 to 29 mph against 25)', () => {
-  // (open trail. On a mountain's approach, terraced with no room either side (roomToPass), they wait behind for somewhere
-  // to pass: from z 420 they are still behind at 48 s. Coming by on either side: Buddy.passSg)
+  // (open trail. From z 420 they meet the flow section (z 522 to 774) as they close: its 1.4 m walls leave no room to pass
+  // beside the tread (roomToPass), so they ride behind through it and one is only just by at 48 s)
   for (const start of [3000, 17000]) {
     const w = crew({ start, falls: false, speed: 25 * MPH });
     for (const b of w.buddies) {

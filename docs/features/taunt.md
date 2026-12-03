@@ -49,10 +49,11 @@ the friends did too. That is gone (`RACE_SURGE`, `RACE_BACK` removed). Now:
   `A_CATCH_RACE` 4.2 m/s^2 allows (friendly `A_CATCH` 3, plus 1); the single file rules (a brush run, a deck, a boulder
   garden, `roomToPass`: nobody passes there); far out of sight in front (`RACE_AWAY` 250 to 400 m: it eases to no more than
   the player's speed, so it does not ride out of the world; it is never brought back); and `RACE_BLOCK` below.
-- **Passing on either side.** Behind, with no room on its own side (`roomToPass`) but room on the other, it goes by on the
-  other (`passSg`), and stays there while that side is clear.
 - **Defends without boxing in.** Just in front (1.5 to 8 m) of a player who is closing, it moves up to `RACE_BLOCK` 0.35 m
   toward their line, never more than `RACE_BLOCK_MAX` 0.5 m across the centre: the other half of the tread stays open.
+  Measured (one racing friend set 5 m ahead, 30 s): a 29 mph player from z 3000 is past it 61% of the time with the block,
+  62% without; nearest 1.25 m (`RIDER_SPACE`), no hits, no falls. So it boxes nobody in, and it is a gesture more than a
+  defence: what holds a faster player off is the friend's own speed.
 - **Its own corner law.** Flat out, physics.js `bendSpeed` (which only slows for bends under 15 m) let a friend run wide
   off a bridge's side and into a brush run's bushes. `raceBend`: every bend in the next `RACE_SEARCH` 45 m at
   `RACE_GRIP` 4.6 m/s^2 of sideways pull at most, braked for at `RACE_BRAKE` 2 m/s^2; over a short bridge it comes in to
@@ -62,8 +63,9 @@ the friends did too. That is gone (`RACE_SURGE`, `RACE_BACK` removed). Now:
   drop's lip (they roll it at `V_ROLL`, `steepSpeed`).
 - **Left far behind** (`TOO_FAR`): put `RACE_LOST` 300 m back, still chasing, never handed the front (friendly: put in front).
 - **Toggled back**, a friend way up the trail does what friendly does that far ahead: pulls over and waits. Its target
-  falls at `RACE_COOL` 2 m/s^2 at most (`coolV`, never over `trailSpeed`), so it rolls to a stop, it does not stand on the
-  brake (5.4 m/s^2 without it).
+  falls at `RACE_COOL` 2 m/s^2 at most (`coolV`), so it rolls to a stop, it does not stand on the brake (5.4 m/s^2
+  without it). Only more than `RACE_NEAR` in front of the player, never over its own speed nor `trailSpeed`, and cleared
+  when the player falls: next to the player every friendly rule has its way at once.
 - **What does not change:** slow places (ford, boulder garden, split, ruts, steep drops and grand hills: `steepSpeed`,
   `rutSpeed`, `slowSpeed`), single file, decks, brush runs, water, riding round anyone down (`_avoid`), riders solid
   (`separate`, `RIDER_SPACE`), the pile-up rules (`pileups.md`), the friends' "never bail" switches, the planned falls' timer.
@@ -87,7 +89,9 @@ Before, the racing friends sat 3 to 4 m ahead at whatever speed the player rode 
 28 mph within 4 s and keep pulling away from a floored player (27 to 28 mph on the straights against the player's 23 to 25;
 they lose some in the bends, which they take at `RACE_GRIP`). From 30 to 34 m behind a 25 mph player on open trail (z 3000,
 17000) they come by within about 25 s and are 20 m and more ahead by 48 s, never through the player, nobody down. From
-z 420 (the mountain's approach, no room either side) they stay behind: there is nowhere to pass.
+z 420 they meet the flow section (z 522 to 774) as they close: its 1.4 m walls leave no room beside the tread
+(`roomToPass`), so they ride behind through it; at 48 s one is 21 m ahead, the other level. Passing on the other side
+when its own has no room was tried and dropped: from z 17000 it helped (+56 m against +29), from z 420 it hurt (+9 against +21).
 
 ### Planned falls in a race
 
