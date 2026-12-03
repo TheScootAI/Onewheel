@@ -437,6 +437,32 @@ export function decode(file) {
   return new Float32Array(raw.buffer, raw.byteOffset, raw.byteLength / 4);
 }
 
+/**
+ * A finished sprite's loudness as a browser decodes it, at the two rates a context runs at: { "44100": { rms, peak },
+ * "48000": ... } (rms of the samples over 0.01, as audio.js measures). voices.json `level`: audio.js sets every speaker
+ * to one loudness from it without decoding the whole sprite (src/voiceslice.js; resampling moves the peak a little).
+ */
+export function spriteLevels(file) {
+  const out = {};
+  for (const rate of [44100, 48000]) {
+    const raw = execFileSync('ffmpeg', ['-v', 'error', '-i', file, '-ac', '1', '-ar', String(rate), '-f', 'f32le', '-'], { maxBuffer: 1 << 29 });
+    const d = new Float32Array(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength));
+    let sum = 0;
+    let cnt = 0;
+    let peak = 0;
+    for (const v of d) {
+      const a = Math.abs(v);
+      if (a > peak) peak = a;
+      if (a > 0.01) {
+        sum += a * a;
+        cnt++;
+      }
+    }
+    out[rate] = { rms: +(cnt ? Math.sqrt(sum / cnt) : 0).toFixed(6), peak: +peak.toFixed(6) };
+  }
+  return out;
+}
+
 /** One line as it goes into a sprite: as loud as the others (TARGET_RMS, never over PEAK), 6 ms fades. In place. */
 export function level(seg) {
   let sum = 0;
@@ -510,7 +536,7 @@ function build(dir, name, out) {
   }
   const file = join(out, name + '.mp3');
   execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'f32le', '-ar', String(SR), '-ac', '1', '-i', '-', '-c:a', 'libmp3lame', '-b:a', '56k', file], { input: Buffer.from(all.buffer) });
-  return { file: `voices/${name}.mp3`, lines: index };
+  return { file: `voices/${name}.mp3`, level: spriteLevels(file), lines: index };
 }
 
 // (importing this file for SCRIPTS / EVENTS must not build anything)

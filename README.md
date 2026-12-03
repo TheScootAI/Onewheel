@@ -482,6 +482,7 @@ scripts they use, each with `--help`:
 | `tools/blender_up.sh` / `blender_down.sh` | start / stop headless Blender with the Blender MCP server (`docs/blender.md`) |
 | `tools/wt-setup.sh` | ready a git worktree (node_modules, a free port) |
 | `tools/voice_add.mjs`, `tools/voices.mjs` | record and build voice lines (`append`: more lines for a sprite without rebuilding it) |
+| `tools/voice_levels.mjs` | each voice sprite's loudness into `voices.json` (`level`), so a line decoded on its own plays as loud as before |
 
 `.claude/settings.json` registers two hooks: one installs dependencies when a cloud session
 starts, the other syntax-checks each edited file and runs the tests after edits to code they cover.

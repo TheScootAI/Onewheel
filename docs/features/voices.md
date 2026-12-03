@@ -29,8 +29,10 @@ sprite is 1,980,750 B of the 2,000,000 limit): `tail-drag.md`), the strangers `p
   68,204 of 128,620 characters used this month, 60,416 left, next refill 2026-12-29.
 - **Sprite size**: keep every sprite at or under 2,000,000 bytes (`tests/chatter.test.mjs`). Gent is at 1,980,750: no
   more lines for him unless his sprite is re-encoded smaller or lines are dropped.
-- **Format**: `voices.json` is `{ id: { file: 'voices/<id>.mp3', lines: { event: [{ t, d, text }] } } }`
-  (`t`, `d` seconds into the sprite; `d` is also how long the speaker is busy). Change a line in
+- **Format**: `voices.json` is `{ id: { file: 'voices/<id>.mp3', level: { "44100": { rms, peak }, "48000": ... }, lines: { event: [{ t, d, text }] } } }`
+  (`t`, `d` seconds into the sprite; `d` is also how long the speaker is busy; `level` the whole sprite's loudness as a
+  browser decodes it at either rate, written by `tools/voices.mjs`, `tools/voice_add.mjs append` and
+  `tools/voice_levels.mjs`; without it a sprite is decoded whole once to measure it, as before). Change a line in
   `tools/voices.mjs` (or `SHOUTS` / `LINES` in `passersby.js` for strangers and traffic), never by hand,
   and rebuild only the named speakers (`node tools/voices.mjs <dir> <id> ...`): a run without names
   writes voices.json from scratch and drops every speaker whose take is not in `<dir>` (the takes are
@@ -38,12 +40,39 @@ sprite is 1,980,750 B of the 2,000,000 limit): `tail-drag.md`), the strangers `p
 - **Playback**: `Sound.say()` plays a segment through the same graph as everything else (so pause,
   `unlock()` and the silent switch apply), panned to the speaker and quieter with distance; `hud.say()`
   shows `Name: "line"` as a subtitle the "Bonk!" / "X is down" notes cannot overwrite while it lasts.
-  Each sprite is normalised on decode (`VOICE_RMS`, `VOICE_PEAK`), and the riding bed ducks under a line
-  (`DUCK`). Sprites load after the title screen, only for the characters on this ride (again when the
-  pick changes), plus the strangers' and the traffic's on every ride, solo included (`rideVoices()` in
-  `chatter.js`, `main.js syncVoices()`); they decode once the Ride tap has made the audio context, and a
-  failure is a warning and a silent ride (strangers and traffic fall back to synthesised cues). Nobody
-  has heard any of them on a phone yet.
+  Each speaker is set to one loudness from its whole sprite's (`VOICE_RMS`, `VOICE_PEAK`, from `level`), and the
+  riding bed ducks under a line (`DUCK`). Sprites load after the title screen, only for the characters on this ride
+  (again when the pick changes), plus the strangers' and the traffic's on every ride, solo included (`rideVoices()` in
+  `chatter.js`, `main.js syncVoices()`); a failure is a warning and a silent ride (strangers and traffic fall back to
+  synthesised cues). Nobody has heard any of them on a phone yet.
+- **Lines decoded one at a time** (the owner, 2026-12-03: "Can you load the lines while they are riding, play them
+  when ready and then discard them?"). The sprites stay compressed (about 6 MB for the default ride with the strangers
+  and traffic). A line is cut out of its sprite by byte range, whole mp3 frames (`src/voiceslice.js`: `mp3Frames`,
+  `lineSlice`; 8 frames before it for the bit reservoir, 2 after), decoded on its own and kept in a small LRU
+  (`VoiceCache`, `VOICE_CACHE` 8 MB of PCM in `audio.js`), then dropped. Every line of all 17 sprites decodes sample for
+  sample as the same stretch of the whole file (ffmpeg; headless Chromium at 44.1 kHz: the same; at 48 kHz within 2
+  samples, the resampler's phase). `level` matches Chromium's own whole decode to 0.001 dB at both rates. A speaker becomes playable (`voiceLines`) once the Ride tap has made the context and one of its lines has
+  decoded (the probe); a sprite whose cut will not decode is decoded whole, the old way.
+  - **Ahead**: `Chatter.upcoming()` names who may say which event in the next 1.5 s (the queue; the running
+    conversation's next turn), read only (`tests/voiceslice.test.mjs` rides the same events with and without it:
+    the same lines at the same moments); `main.js` hands it to `sound.prepare()` every step, at most `VOICE_AHEAD` 20 s
+    of lines, at most `VOICE_INFLIGHT` 3 decodes at once (so a line asked for now never queues behind a batch). Noises (ouch / hup / whoo) and a passer-by's greeting are picked and said in the same step: decoded then.
+  - **When ready**: `say()` plays a line at once when it is decoded, else when its decode is back, if within
+    `VOICE_LATE` 0.2 s (under chatter's 0.25 s pad after a line, so lines never overlap); later than that it is skipped,
+    as for a speaker with no recording (the subtitle still shows). A fall that cuts a conversation or the rut song
+    cancels one still decoding. `say()` returns true for a line it will play (the passers' synthesised stand-in is not
+    played as well).
+  - **Measured** (headless Chromium at 44.1 kHz, default ride Rootbeer with HowLau and Gent plus the strangers and
+    traffic; `__tf.voices()` reads the numbers live): decoded audio resident at most 8.05 MB (whole sprites: 153 MB at
+    44.1 kHz, 167 MB at 48 kHz, worked out from the sprites' lengths, not measured on the old code), plus 6.1 MB of
+    sprites now kept compressed (the old decode let go of them). A line decodes in 4 ms (median; 17 ms p95, 26 max);
+    75 s of riding with 47 lines, 36 of them forced cold: a cold line starts 4 ms late (median; 12 max), none skipped.
+    With decodes slowed to a phone choking (one at a time, at least 40 ms each): a cold line 41 ms late (median; 148
+    max), none skipped; 150 s of chatter on its own (13 lines): 11 found decoded ahead, 2 cold (62 ms late).
+    The designed worst case: up to `VOICE_LATE` 0.2 s late, then skipped with the subtitle still shown.
+    Not measured on a phone; Safari's decoding of a headerless cut is untested (`sliceStart` finds the line in a
+    decode that trims its start; a cut that will not decode falls back to the whole sprite; a probe that decodes
+    but misaligns would go unnoticed).
 - **Rules, all for sparseness** (the grit must not be buried): one speaker at a time; priority falls >
   water > bonk / air > steep-drop talk (`P_DROP` 1.5) > passed / chase / pushback / start / chat, a
   higher one drops pending lower ones; quiet gaps and per-event cooldowns (a bonk is commented on about

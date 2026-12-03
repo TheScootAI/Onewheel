@@ -14,7 +14,9 @@ The full text, moved verbatim from CLAUDE.md ("How the owner works"). The owner'
   `audio.js` (2.4) then put it near -19 dBFS at 15 mph and -29 at rest (measured when `LEVEL` was
   set; the grit has been turned down since, see below: not re-measured as a whole). The owner then
   said "the voices need to be louder": `VOICE_RMS` 0.11 / `VOICE_PEAK` 0.41, and the riding bed
-  (tyre, grit, wind, motor, birds) ducks to `DUCK` 0.4 under a spoken line. **There is no sound on / off
+  (tyre, grit, wind, motor, birds) ducks to `DUCK` 0.4 under a spoken line. (Since 2026-12-03 a line is decoded on its
+  own just before it plays and dropped after: the loudness still comes from the whole sprite, `voices.json` `level`;
+  `docs/features/voices.md`, "Lines decoded one at a time".) **There is no sound on / off
   control** (the owner asked for it removed, 2026-11-29: the Sound button and the M key are
   gone, and an old saved `tf-mute` is ignored). If the owner still hears nothing, ask where
   they are playing (Claude app, Safari, home-screen icon) and about the phone's volume and

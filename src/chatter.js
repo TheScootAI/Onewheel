@@ -1195,6 +1195,39 @@ export class Chatter {
     return STRANGER_VOICE[key] ? Array.isArray(v[key]) && v[key].length > 0 : Object.keys(v).length > 0;
   }
 
+  /**
+   * Who may speak which line soon, for audio.js to decode ahead (Sound.prepare; voiceslice.js planLines): the
+   * queued lines due within `look` s (their speaker, every friend who could say it, and its `alt`), most urgent
+   * first, and the running conversation's next turn. Read only: it draws nothing and changes nothing, so what is
+   * said and when is exactly as without it. @returns [{ character, event, variant? }]
+   */
+  upcoming(look = 1.5) {
+    const s = this.ctx;
+    const out = [];
+    if (!s || !s.riding) return out;
+    if (this.convo) {
+      const c = this.convo;
+      const turn = CONVOS[c.id] && CONVOS[c.id][c.turn];
+      if (turn) out.push({ character: turn[0], event: 'convo', variant: CONVO_LINE[c.id][c.turn] });
+      return out;
+    }
+    for (const q of this.queue) {
+      if (q.at > this.now + look) continue;
+      if (q.speaker === 'stranger') out.push({ character: STRANGER_VOICE[q.event], event: q.event, variant: q.variant | 0 });
+      else if (q.speaker === 'passer') q.g && out.push({ character: q.g.voice, event: q.g.mode, variant: q.g.variant });
+      else {
+        const who = q.speaker === 'friend' ? (s.friends || []).map((_, i) => i).filter((i) => i !== q.about && !(q.not && q.not.includes(i))) : [q.speaker];
+        for (const w of who) {
+          const character = this._character(w);
+          if (!character) continue;
+          out.push({ character, event: q.event });
+          if (q.alt) out.push({ character, event: q.alt });
+        }
+      }
+    }
+    return out;
+  }
+
   /** The speaker is busy talking right now. */
   get speaking() {
     return this.now < this.busyUntil;
