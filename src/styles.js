@@ -27,7 +27,7 @@ export const DEFAULT_STYLE = 'default';
 export const STYLES = Object.freeze(
   [
     { id: 'default', label: 'Original', status: 'ready', kit: null },
-    { id: 'watercolor', label: 'Watercolour', status: 'soon', kit: null },
+    { id: 'watercolor', label: 'Watercolour', status: 'ready', kit: null },
     { id: 'storybook', label: 'Storybook', status: 'soon', kit: 'storybook' },
     { id: 'lowpoly', label: 'Low-poly', status: 'soon', kit: 'lowpoly' },
     { id: 'pixar', label: 'Pixar', status: 'soon', kit: 'pixar' },

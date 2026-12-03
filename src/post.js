@@ -11,8 +11,8 @@
 import * as THREE from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { sunDir, NOISE_GLSL, glcs, shared, FAN_BAND, FAN_SHAPE_GLSL, FAN_GLSL, FAN_COLOR } from './world/env.js';
-import { TIME } from './timeofday.js';
+import { sunDir, NOISE_GLSL, glcs, shared, FAN_BAND, FAN_SHAPE_GLSL, FAN_GLSL, FAN_COLOR, makeNoiseTexture } from './world/env.js';
+import { TIME, STYLE, WASH } from './timeofday.js';
 import { BLUR_CLEAR, BLUR_REACH } from './speedblur.js';
 
 const QUAD_VERT = /* glsl */ `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
@@ -243,6 +243,101 @@ class Bloom {
   }
 }
 
+// --- The watercolour (timeofday.js STYLE; docs/features/style-watercolor.md), all of it in the grade: no pass and no buffer
+// is added (the style has no light shafts and no bloom, so there are fewer). Per pixel it reads one small noise
+// texture twice and the scene four more times. None of this text exists in the default style.
+//   WC_UV     the paper is read, and the scene is read a little off its place by its broad wobble: the painting's
+//             edges breathe. It is fixed to the paper (the screen), so it is kept BROAD (STYLE.wobble[0], about 5 cycles
+//             a screen height) and small (STYLE.wobble[1] times uWash, `?wash=`): a fine one (34 cycles, the first
+//             version) shimmered at every edge while riding and the owner felt sick ("too trippy ... too wavy").
+//             tools/swim.cjs counts it (style-watercolor.md, "Calm in motion")
+//   WC_PAINT  (linear, before tone mapping) four taps on the diagonals: colour is dragged along the calmer
+//             diagonal (along an edge, never across it: brush strokes, and the LOD dither and leaf cut-outs melt),
+//             and pigment pools dark where the colour changes
+//   WC_PAPER  (display space, after tone mapping: before it ACES would eat it) values settle into a few washes
+//             (by the pixel's own value alone, so a wash's edge moves with the picture, never over it), purple-blue
+//             shade and warm lights, lifted blacks, paper tooth, the paper's own colour, and bare paper toward the corners
+// Nothing else here may move the picture or put a threshold on the paper: the paper only tints, faintly (grain,
+// corners), and moves the picture only through the one broad wobble, scaled by uWash.
+// Everything is sized in screen heights (uAspect), never in pixels: the phone draws at ratio 1.5 and adapt.js
+// changes the ratio as it goes.
+const wf = (n) => n.toFixed(4);
+// The paper: one small tiling texture. rg: the broad wobble; b: cloudiness (broad); a: tooth (fine, read at TOOTH_TILES).
+// It lies PAPER_TILES times across a screen height: few enough that the eye finds no repeat.
+const PAPER_TILES = 1.3;
+const POOL_PX = 2.5; // the pooling taps' reach at most, in pixels of the scene's buffer
+const TOOTH_TILES = 2.3;
+// The wobble's period in the paper texture (it must tile, so a whole number of cycles across it): STYLE.wobble[0]
+// cycles per screen height, two octaves (the second at twice that, fainter).
+const WOBBLE_P = STYLE && STYLE.wobble ? Math.max(1, Math.round(STYLE.wobble[0] / PAPER_TILES)) : 2;
+const PAPER_SPEC = [
+  [[WOBBLE_P, 0.7], [WOBBLE_P * 2, 0.3]],
+  [[WOBBLE_P, 0.7], [WOBBLE_P * 2, 0.3]],
+  [[3, 0.45], [7, 0.35], [16, 0.2]],
+  [[48, 0.4], [96, 0.6]],
+];
+const WC_PARS = STYLE
+  ? /* glsl */ `
+    uniform sampler2D tPaper;
+    uniform float uWash;
+    vec3 owSoft(vec3 x) { return x / (1.0 + x); }`
+  : '';
+const WC_UV = STYLE
+  ? /* glsl */ `
+      vec2 owSp = vec2(vUv.x * uAspect, vUv.y); // in screen heights
+      vec4 owPaper = texture2D(tPaper, owSp * ${wf(PAPER_TILES)});
+      // the wobble: broad and slow (a few cycles a screen height), uWash times STYLE.wobble[1] screen heights at most
+      uv += (owPaper.rg - 0.5) * vec2(${wf(STYLE.wobble[1] * 2)} / uAspect, ${wf(STYLE.wobble[1] * 2)}) * uWash;`
+  : '';
+const WC_PAINT = STYLE
+  ? /* glsl */ `
+      {
+        // (the reach is a share of the screen's height, but never more than POOL_PX pixels of the scene's buffer: on an
+        // iPad's 1230 px it would be 4 px out and edges would double)
+        float owReach = min(${wf(STYLE.pool[0])}, ${POOL_PX.toFixed(1)} / float(textureSize(tScene, 0).y));
+        vec2 owR = vec2(owReach / uAspect, owReach);
+        vec3 owA = texture2D(tScene, uv + owR).rgb;
+        vec3 owB = texture2D(tScene, uv - owR).rgb;
+        vec3 owC = texture2D(tScene, uv + owR * vec2(1.0, -1.0)).rgb;
+        vec3 owD = texture2D(tScene, uv - owR * vec2(1.0, -1.0)).rgb;
+        float owD1 = length(owSoft(owA) - owSoft(owB));
+        float owD2 = length(owSoft(owC) - owSoft(owD));
+        vec3 owAlong = mix(0.5 * (owC + owD), 0.5 * (owA + owB), smoothstep(-0.03, 0.03, owD2 - owD1));
+        c = mix(c, owAlong, ${wf(STYLE.smear)} * owCalm);
+        float owEdge = smoothstep(0.04, 0.5, max(owD1, owD2));
+        c *= 1.0 - ${wf(1 - STYLE.pool[2])} * min(1.0, owEdge * ${wf(STYLE.pool[1])}) * owCalm;
+      }`
+  : '';
+const WC_PAPER = STYLE
+  ? /* glsl */ `
+      {
+        vec3 o = gl_FragColor.rgb;
+        float owTooth = texture2D(tPaper, owSp * ${wf(TOOTH_TILES)}).a;
+        float owCloud = owPaper.b;
+        float ol = dot(o, vec3(0.299, 0.587, 0.114));
+        // values settle into washes, by the pixel's own value alone (the steps once wandered with the paper: a wash's
+        // edge then slid over the picture as the camera moved); the wide soft half of each step keeps it from a contour line
+        float owS = ol * ${wf(STYLE.steps[0])};
+        float owQ = (floor(owS) + smoothstep(${wf(STYLE.steps[2])}, ${wf(1 - STYLE.steps[2])}, fract(owS))) / ${wf(STYLE.steps[0])};
+        o *= mix(1.0, clamp(owQ / max(ol, 0.02), 0.6, 1.6), ${wf(STYLE.steps[1])});
+        ol = dot(o, vec3(0.299, 0.587, 0.114));
+        o = mix(vec3(ol), o, ${wf(STYLE.saturation)});
+        // purple-blue shade, warm lights, and no pigment is black
+        o = mix(o, o * ${glcs(STYLE.lightTint)}, smoothstep(0.35, 0.85, ol));
+        o = mix(o, ${glcs(STYLE.shadowTint)}, (${wf(STYLE.lift)} + ${wf(STYLE.shade)} * (1.0 - smoothstep(0.0, 0.45, ol))) * (1.0 - ol));
+        // paper tooth: pigment settles in the hollows, most in the darker washes
+        o *= 1.0 - ${wf(STYLE.grain[0] * 2)} * (owTooth - 0.5) * (1.0 - 0.6 * ol) - ${wf(STYLE.grain[1] * 2)} * (owCloud - 0.5);
+        o *= ${glcs(STYLE.paper)};
+        // bare paper toward the corners
+        o = mix(o, ${glcs(STYLE.paper)}, ${wf(STYLE.edge)} * smoothstep(0.16, 0.5, dot(p, p)) * (0.4 + 1.2 * owCloud));
+        gl_FragColor.rgb = o;
+      }`
+  : '';
+
+// The scene's coordinate in the grade: the style's own (moved by its wobble), or the pixel's (the default's text,
+// byte for byte as it was before there were styles).
+const SUV = STYLE ? 'uv' : 'vUv';
+
 // Final pass, drawn to the screen: scene + shafts + bloom, the speed edge blur, vignette and split
 // tone; three applies the renderer's tone mapping and output colour space through the two chunks at the end.
 const GRADE_FRAG = /* glsl */ `
@@ -258,16 +353,16 @@ const GRADE_FRAG = /* glsl */ `
     varying vec2 vUv;
 #ifdef FANS
     FAN_FUNCS
-#endif
+#endif${WC_PARS}
     void main() {
       vec2 p = vUv - 0.5;
-      vec3 c = texture2D(tScene, vUv).rgb;
+      ${STYLE ? `vec2 uv = vUv;${WC_UV}\n      ` : ''}vec3 c = texture2D(tScene, ${SUV}).rgb;${STYLE ? '\n      float owCalm = 1.0;' : ''}
       if (uSpeedBlur > 0.0) {
         // zoom blur: taps along the line to the centre, jittered per pixel (no banding), none in the clear middle
         // (of the scene only: the shafts and the bloom added below are soft already)
         vec2 q = p * vec2(uAspect, 1.0);
         float r = length(q) / (0.5 * length(vec2(uAspect, 1.0))); // 0 centre .. 1 corner
-        float m = smoothstep(${BLUR_CLEAR.toFixed(2)}, 1.0, r);
+        float m = smoothstep(${BLUR_CLEAR.toFixed(2)}, 1.0, r);${STYLE ? '\n        owCalm = 1.0 - m * min(1.0, uSpeedBlur * 3.0); // (the watercolour: no brush work where the speed blur is, its four taps are not blurred)' : ''}
         if (m > 0.0) {
           float j = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
           vec2 stp = -p * (${BLUR_REACH.toFixed(3)} * uSpeedBlur * m);
@@ -276,12 +371,12 @@ const GRADE_FRAG = /* glsl */ `
           for (int i = 1; i <= 6; i++) {
             float t = (float(i) - j) / 6.0;
             float w = 1.0 - 0.7 * t;
-            acc += texture2D(tScene, vUv + stp * t).rgb * w;
+            acc += texture2D(tScene, ${SUV} + stp * t).rgb * w;
             wsum += w;
           }
           c = acc / wsum;
         }
-      }
+      }${WC_PAINT}
 #ifdef FANS
       c += owFanLight(vUv);
 #endif
@@ -293,7 +388,7 @@ const GRADE_FRAG = /* glsl */ `
       ${SPLIT_TONE}
       gl_FragColor = vec4(max(c, 0.0), 1.0);
       #include <tonemapping_fragment>
-      #include <colorspace_fragment>
+      #include <colorspace_fragment>${WC_PAPER}
     }`;
 
 export class Post {
@@ -327,11 +422,12 @@ export class Post {
       this.fanEnv.useFanPost();
     }
     this.raysRT = null;
-    if (quality.rays) {
+    const rays = STYLE && !STYLE.rays ? 0 : quality.rays; // (the watercolour has no shafts and no bloom)
+    if (rays) {
       this.raysRT = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false });
       this.rays = new FullScreenQuad(
         new THREE.ShaderMaterial({
-          defines: { RAY_SAMPLES: quality.rays },
+          defines: { RAY_SAMPLES: rays },
           uniforms: { tScene: { value: this.sceneRT.texture }, uSun: { value: new THREE.Vector2() }, uAspect: { value: 1 } },
           vertexShader: QUAD_VERT,
           fragmentShader: RAYS_FRAG,
@@ -340,7 +436,7 @@ export class Post {
         }),
       );
     }
-    this.bloom = quality.bloom ? new Bloom(TIME.bloom, this.fans) : null;
+    this.bloom = quality.bloom && !(STYLE && !STYLE.bloom) ? new Bloom(TIME.bloom, this.fans) : null;
     this.grade = new FullScreenQuad(
       new THREE.ShaderMaterial({
         defines: this.fans ? { FANS: 1 } : {},
@@ -351,7 +447,8 @@ export class Post {
           tBloom: { value: null },
           uRays: { value: 0 },
           uBloom: { value: 0 },
-          uVignette: { value: 0.34 },
+          uVignette: { value: STYLE ? STYLE.vignette : 0.34 },
+          ...(STYLE ? { tPaper: { value: makeNoiseTexture(256, PAPER_SPEC) }, uWash: { value: WASH } } : {}),
           uSpeed: { value: 0 },
           uSpeedBlur: { value: 0 },
           uAspect: { value: 1 },

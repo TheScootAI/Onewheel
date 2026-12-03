@@ -2,7 +2,9 @@
 // pinned to the numbers the game had before there was a choice, so day never changes.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { TIME_KEY, TIME_NAMES, TIME_PRESETS, TIME_NAME, TIME, pickTime, saveTime, headlightWanted, headlightLevel, HEADLIGHT_QUALITIES } from '../src/timeofday.js';
+import * as timeofday from '../src/timeofday.js';
+import { TIME_KEY, TIME_NAMES, TIME_PRESETS, TIME_NAME, TIME, pickTime, saveTime, headlightWanted, headlightLevel, HEADLIGHT_QUALITIES, STYLE, WATERCOLOR, WASH, WASH_RANGE, pickWash, styled } from '../src/timeofday.js';
+import { STYLE_NAME } from '../src/styles.js';
 
 const store = (init = {}) => {
   const m = new Map(Object.entries(init));
@@ -134,4 +136,86 @@ test('the headlight is on while riding (and paused) at full detail only: the fir
   for (const shed of [1, 2, 3, 4]) assert.equal(headlightLevel('riding', shed), 0, 'shed ' + shed);
   assert.equal(headlightLevel('riding', 0, true), 0, 'off in a wipe-out');
   assert.equal(headlightLevel('riding', 0, false), 1);
+});
+
+// --- The watercolour's knobs (docs/features/style-watercolor.md). The pick is src/styles.js's alone (tests/styles.test.mjs) ---
+
+test('in Node there is no style: the tests and the autopilot see the game as it has always been', () => {
+  assert.equal(STYLE_NAME, 'default');
+  assert.equal(STYLE, null);
+  assert.equal(TIME, TIME_PRESETS[TIME_NAME], 'Original lights with the preset object itself');
+  assert.equal(styled(TIME_PRESETS.day, null, 'day'), TIME_PRESETS.day); // the same object, not a copy
+});
+
+test('timeofday.js picks no style: styles.js is the one registry, STYLE follows its STYLE_NAME', async () => {
+  for (const gone of ['pickStyle', 'STYLE_NAMES', 'STYLE_NAME']) assert.equal(timeofday[gone], undefined, gone);
+  const { readFileSync } = await import('node:fs');
+  const src = readFileSync(new URL('../src/timeofday.js', import.meta.url), 'utf8');
+  assert.ok(src.includes("import { STYLE_NAME } from './styles.js';"));
+  // (the storybook's merge adds its own family member here: STYLE may become a choice of WATERCOLOR or STORYBOOK, keyed on STYLE_NAME)
+  assert.match(src, /export const STYLE = [^;]*STYLE_NAME === 'watercolor' \? WATERCOLOR\b/);
+  assert.ok(!/\bpickStyle\b|STYLE_NAMES|location\.search\)[^;]*style/.test(src.replace(/\/\/.*$/gm, '')), 'no second pick');
+});
+
+test('the watercolour keeps the sunset headlight (a style changes the look, not what the board carries)', () => {
+  assert.equal(WATERCOLOR.time.sunset.headlight, undefined);
+  assert.equal(WATERCOLOR.time.day.headlight, undefined);
+  const t = styled(TIME_PRESETS.sunset, WATERCOLOR, 'sunset');
+  assert.equal(t.headlight, TIME_PRESETS.sunset.headlight);
+  assert.equal(headlightWanted(t, 'high', P('')), true);
+  assert.equal(headlightWanted(styled(TIME_PRESETS.day, WATERCOLOR, 'day'), 'high', P('')), false);
+});
+
+test('a style changes only fields a time of day has, and leaves the preset itself alone', () => {
+  const keys = Object.keys(TIME_PRESETS.day).sort();
+  for (const name of Object.keys(TIME_NAMES)) {
+    const before = JSON.stringify(TIME_PRESETS[name]);
+    const t = styled(TIME_PRESETS[name], WATERCOLOR, name);
+    assert.notEqual(t, TIME_PRESETS[name], name);
+    assert.deepEqual(Object.keys(t).sort(), keys, name);
+    assert.equal(JSON.stringify(TIME_PRESETS[name]), before, name);
+  }
+});
+
+test('the watercolour has no light shafts and no bloom (its grade must cost no more than they did)', () => {
+  assert.equal(WATERCOLOR.rays, false);
+  assert.equal(WATERCOLOR.bloom, false);
+});
+
+test("the watercolour's grade moves the picture only by its one broad wobble, scaled by ?wash= (tools/swim.cjs)", async () => {
+  // (the owner: "water color is too trippy, it makes me sick ... I like water color, is just is too wavy": a FINE wobble
+  // (34 cycles a screen height) read the scene through a noise fixed to the screen, and the wash steps followed the paper,
+  // so every edge swam while riding. Then: "It needs to feel a bit more like you are in the painting. Maybe try them
+  // around 6": a broad, small wobble came back, as one knob)
+  const [cycles, reach] = WATERCOLOR.wobble;
+  assert.ok(cycles >= 2 && cycles <= 8, 'broad: a few cycles a screen height, never the fine shimmer');
+  assert.ok(reach > 0 && reach <= 0.005, 'small: at most half a percent of the screen height at ?wash=1');
+  assert.ok(reach * WASH_RANGE[1] <= 0.008, 'the most ?wash= can ask for stays short of the first version');
+  const { readFileSync } = await import('node:fs');
+  const src = readFileSync(new URL('../src/post.js', import.meta.url), 'utf8');
+  const grade = src.slice(src.indexOf('const WC_PARS'), src.indexOf('export class Post'));
+  // the scene's coordinate is set to the pixel's own, then moved exactly once: by the wobble, times uWash
+  assert.deepEqual(grade.match(/\buv\s*[-+*/]?=[^=]/g).sort(), ['uv += ', 'uv = ']);
+  assert.ok(grade.includes('vec2 uv = vUv;'));
+  assert.match(grade.match(/uv \+=[^;]*;/)[0], /owPaper\.rg[^;]*\* uWash;$/);
+  // the paper is never part of a threshold: the wash steps are a function of the pixel's value alone
+  const steps = grade.slice(grade.indexOf('float owS ='), grade.indexOf('o *= mix(1.0, clamp(owQ'));
+  assert.ok(steps.length > 50 && !/owCloud|owTooth|owPaper|owSp|vUv|gl_FragCoord|uWash/.test(steps), steps);
+  // and what the paper does tint stays faint (it is fixed to the screen: the picture moves under it)
+  assert.ok(WATERCOLOR.grain[0] <= 0.03 && WATERCOLOR.grain[1] <= 0.015);
+  assert.ok(WATERCOLOR.edge <= 0.1);
+});
+
+test("?wash= is the wobble's strength: 1 when not asked, clamped to its range, nonsense ignored", () => {
+  assert.deepEqual(WASH_RANGE, [0, 2]);
+  assert.equal(WASH, 1); // (Node: no URL)
+  assert.equal(pickWash(null), 1);
+  assert.equal(pickWash(P('')), 1);
+  assert.equal(pickWash(P('wash=')), 1); // (Number('') is 0: not a pick)
+  assert.equal(pickWash(P('wash=0')), 0);
+  assert.equal(pickWash(P('wash=0.5')), 0.5);
+  assert.equal(pickWash(P('wash=1.5')), 1.5);
+  assert.equal(pickWash(P('wash=7')), 2);
+  assert.equal(pickWash(P('wash=-1')), 0);
+  for (const bad of ['abc', 'NaN', 'Infinity', ' ']) assert.equal(pickWash(P('wash=' + encodeURIComponent(bad))), 1, bad);
 });
