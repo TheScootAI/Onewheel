@@ -169,7 +169,8 @@ export const V_NOSE_UP = 12.52; // ... (28 mph) going uphill
 // with `vCap` set (controls.js applyControls) the lean toward the way of travel is capped before it is smoothed, from full
 // at REDWOOD_MAX - CAP_MARGIN - CAP_BAND to none at REDWOOD_MAX - CAP_MARGIN and braking past it, so the board settles
 // under REDWOOD_MAX (= V_BUZZ: no haptic buzz) on any grade, either way of travel, and never nears noseSpeed (28 at least).
-// Pushback from 22 mph is as on Skyline. vCap null (Skyline, the friends) takes the old path, untouched.
+// The nosedive's overload reads that capped lean too (it brakes over the cap), so even thrown in over noseSpeed off a jump
+// there is none. Pushback from 22 mph is as on Skyline. vCap null (Skyline, the friends) takes the old path, untouched.
 export const REDWOOD_MAX = 11.18; // m/s (25 mph)
 const CAP_MARGIN = 0.12; // m/s under REDWOOD_MAX where the capped lean is neutral (24.7 mph)
 const CAP_BAND = 0.5; // m/s over which it goes from full lean (23.6 mph) to neutral
@@ -609,7 +610,7 @@ export class BoardSim {
     this.onPop = null; // (upward speed, bonk quality 0..1, preload 0..1): a jump left the ground
     this.onBoost = null; // (bonk quality): a bonk got the forward-stick boost
     this.consequence = true; // false: knocks as before 2026-11-30, no wobble, no speed wobble, no near misses (see the header)
-    this.wobbleFalls = true; // false: never a speed wobble, and no root rocks the board (the friends; Redwood: "No rock wobble on redwood.")
+    this.wobbleFalls = true; // false: never a speed wobble (the friends; Redwood: "No rock wobble on redwood.")
     this.vCap = null; // m/s: Redwood's top speed (REDWOOD_MAX, set by controls.js applyControls); null: none (Skyline, the friends)
     this.slowFalls = true; // false: a slow area taken over SLOW_CRASH is no fall (the friends, who take them slowly anyway)
     this.onWobble = null; // ('start' | 'saved'): a speed wobble began, or the rider saved it
@@ -958,7 +959,7 @@ export class BoardSim {
       // The grade is measured over 4 m and smoothed, so a roller or a kicker's lip does not move it.
       this.grade = damp(this.grade, this._gradeHere(), 2.5, dt);
       this.noseV = noseSpeed(this.grade);
-      const inLean = sw * input.thr;
+      const inLean = sw * (this.vCap !== null ? thrIn : input.thr); // (Redwood: the capped lean, which brakes over the cap, so it never builds overload)
       if (sa > this.noseV && inLean > 0) this.overload += dt * (NOSE_RATE[0] + NOSE_RATE[1] * (sa - this.noseV));
       else this.overload -= dt * 0.9;
       this.overload = clamp(this.overload, 0, 1);
@@ -1432,7 +1433,7 @@ export class BoardSim {
     // the way of travel is pushed away from the side it was on (dead centre: whichever way the rock's own shape says).
     // d(travel)/d(yaw) is travelSign * board +X, so yaw that way times -sign(off) turns it away.
     const away = (Math.abs(off) > 0.02 ? -Math.sign(off) : ob.variant < 0.5 ? 1 : -1) * this.travelSign;
-    if (over > 0 && (ob.type !== 'root' || (sa > SW_START_V && this.wobbleFalls))) { // (a root rocks the board only over 20 mph: the owner, "And do roots cause wobble?  They should"; a rock from 15 mph; never in Redwood, whose roots are "the logs, no more")
+    if (over > 0 && (ob.type !== 'root' || (sa > SW_START_V && this.vCap === null))) { // (a root rocks the board only over 20 mph: the owner, "And do roots cause wobble?  They should"; a rock from 15 mph; never in Redwood (vCap set), whose roots are "the logs, no more")
       const sev = (ob.h / WOB_REF_H) * Math.min(2.5, over / WOB_REF_V);
       this.yaw = this.moveYaw = wrapAngle(this.yaw + away * WOB_KICK * sev * (side ? 1.5 : 1)); // (the path turns with the nose: no slip angle to land on)
       if (this.swA === 0) {

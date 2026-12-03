@@ -555,8 +555,9 @@ test('the long ride: a rider at 17 mph or Redwood at full stick (25 mph cap) nev
   for (const [mph, redwood] of [[17, false], [25, true], [22, false]]) {
     const st = longRide(31200, mph, redwood);
     assert.ok(st.knocks > 280, `${st.knocks} knocks`); // (a sample-size floor: the brush runs and rut sections keep about 3 km of tread clear of rocks by design)
-    // (Redwood at full stick meets them at up to 24 mph, where a knock's kick is bigger: 1.07 m measured, off the tread for a
-    // moment but never a fall; up to 22 mph nobody leaves the tread)
+    // (Redwood at full stick rides at up to 24 mph, and at that speed the autopilot itself runs wide through two stretches,
+    // z 10665 and 17362: 1.02 and 0.90 m off with no rocks at all, 1.07 with them. That is the bend at 24 mph, not the knock,
+    // and never a fall; Skyline at 22 keeps under 0.7 there)
     const offMax = redwood ? 1.3 : 0.8;
     assert.ok(st.off < offMax, `off the centre line ${st.off.toFixed(2)} m after a knock (the tread is 0.8 m either side)`);
     if (mph === 22) {

@@ -205,7 +205,7 @@ and a speed there that the flat tread cannot, and if you drift wide it catches y
 **Flow section.** 0.6 km in, past a brown FLOW SECTION sign, the trail snakes through nine tall berms
 (1.4 m, taller than any other on the trail) standing on alternate sides 17 m apart, each one's fall running on under the next one's rise: ride up one, turn
 on it, come down and straight up the next one on the other side. 252 m of smooth dirt with nothing on it, a little
-downhill. The centre line is easy at any Redwood speed; the walls are the line to pick, and from about 22 mph
+downhill. The centre line is easy at any speed up to Redwood's 25 mph cap; the walls are the line to pick, and from about 22 mph
 you need them. It rides both ways. There is one in the first 43 km of trail and another 58 km in
 (`?start=flow`, `?start=flow:2`); it has its own segment time.
 
@@ -253,7 +253,7 @@ ground is drawn three times as far, and far off the trail widens a little so it 
 **Slow areas.** Every couple of kilometres something to pick your way through, each behind a brown
 sign of its own. Nothing in them slows you. Only a ford has a limit (its sign says 12 MPH MAX): go
 through faster than about 12 mph (over 14) and you are down, a full wipe-out that costs health by
-speed; you start again just before it. In Redwood pick 10 mph for fords (13 just passes). A **boulder garden** (BOULDERS): 80 to 146 m (81 to 125 m in the first 43 km, as long as the room there allows) where
+speed; you start again just before it. Take fords at 10 mph (13 just passes), in Redwood as in Skyline. A **boulder garden** (BOULDERS): 80 to 146 m (81 to 125 m in the first 43 km, as long as the room there allows) where
 boulders stand in and beside the tread in a slalom; one line about a metre wide always weaves
 through, and a boulder hit at speed is a fall too; more boulders lie scattered either side, 3 to
 15 m out, each one easy to steer round but never 12 m of clear ground along the garden, so cutting

@@ -32,6 +32,7 @@ The full text, moved verbatim from CLAUDE.md ("How the owner works", Decisions a
     Checked at 844 x 390 and 874 x 292: clear of subtitles, and in Redwood at 844 x 390 just clear
     of the speed picker (1 px); at heights under 340 px it is hidden in Redwood, where the picker
     reaches up to it (there the picker's top button already covers the battery icon: so before).
+    (2026-12-03: the speed picker is gone, and with it the rule hiding TOP in Redwood under 340 px: TOP shows in both modes.)
 
 ## Battery range
 

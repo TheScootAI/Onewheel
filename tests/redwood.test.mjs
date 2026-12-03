@@ -133,20 +133,36 @@ test('the cap is smooth: no lurch as the lean eases off near 25 mph, and the boa
   assert.ok(hardest < 1.5, `over 21 mph it slowed at ${hardest.toFixed(2)} m/s^2 at the most`);
   assert.equal(sim.crashed, false);
   assert.ok(sim.v * MPH > 23 && sim.v < REDWOOD_MAX, `${(sim.v * MPH).toFixed(2)} mph`);
-  // thrown in over the cap (as off a jump): it eases back under it with the stick still forward, braking no harder than full lean back
-  const fast = new BoardSim([], 100);
-  applyControls(fast, 'redwood');
-  fast.obstacles = false;
-  fast.v = 28 / MPH;
-  let hardBrake = 0;
-  for (let t = 0; t < 6; t += DT) {
-    const v0 = fast.v;
-    fast.step(DT, { thr: 1, steer: autopilotSteer(fast), jump: false, kick: 1 });
-    hardBrake = Math.max(hardBrake, (v0 - fast.v) / DT);
+  // thrown in over the cap, even over the nosedive speed (as off a big jump): with the stick still forward it eases back under
+  // 25, braking no harder than full lean back, and builds no overload (the nosedive reads the capped lean, which brakes)
+  for (const [z, mph] of [[100, 28], [100, 34], [5300, 40]]) {
+    const fast = new BoardSim([], z);
+    applyControls(fast, 'redwood');
+    fast.obstacles = false;
+    fast.v = mph / MPH;
+    let hardBrake = 0;
+    let overload = 0;
+    for (let t = 0; t < 6; t += DT) {
+      const v0 = fast.v;
+      fast.step(DT, { thr: 1, steer: autopilotSteer(fast), jump: false, kick: 1 });
+      hardBrake = Math.max(hardBrake, (v0 - fast.v) / DT);
+      overload = Math.max(overload, fast.overload);
+    }
+    assert.equal(fast.crashed, false, `${mph} mph: ${fast.crashCause}`);
+    assert.equal(overload, 0, `${mph} mph: overload ${overload.toFixed(3)}`);
+    assert.ok(fast.v < REDWOOD_MAX, `${mph} mph: ${(fast.v * MPH).toFixed(2)} mph after 6 s`);
+    // (a Skyline rider leaning fully back from the same speed: the most the motor and the air give)
+    const back = new BoardSim([], z);
+    back.obstacles = false;
+    back.v = mph / MPH;
+    let fullBack = 0;
+    for (let t = 0; t < 6; t += DT) {
+      const v0 = back.v;
+      back.step(DT, { thr: -1, steer: autopilotSteer(back), jump: false, kick: 0 });
+      if (back.v > 0) fullBack = Math.max(fullBack, (v0 - back.v) / DT);
+    }
+    assert.ok(hardBrake <= fullBack + 0.05, `${mph} mph: braked at ${hardBrake.toFixed(2)} m/s^2 at the most (full lean back ${fullBack.toFixed(2)})`);
   }
-  assert.equal(fast.crashed, false, fast.crashCause);
-  assert.ok(fast.v < REDWOOD_MAX, `${(fast.v * MPH).toFixed(2)} mph after 6 s`);
-  assert.ok(hardBrake < 6, `braked at ${hardBrake.toFixed(2)} m/s^2 at the most`);
 });
 
 test('the stick is the speed, as in Skyline: easing off slows, pulling back brakes and rides switch, under the cap it is the same lean', () => {
