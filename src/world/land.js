@@ -3784,7 +3784,8 @@ function makeSignChunk(c) {
 /**
  * Tutorial signs by the start line (the owner: "add signs at the start of the trail like that to
  * intro the controls and then one by a rock to show how to bonk"): the same brown and white park
- * signs, saying LEAN, STEER and JUMP, then BONK a few metres before the first rock on the tread.
+ * signs, saying LEAN, STEER and JUMP, then BONK a few metres before the first rock on the tread,
+ * then LOOK (look behind) and TAUNT past it.
  * `before` is metres of trail before that rock, so they follow it if the obstacles change; `side`
  * is which side of the tread (+1: the +x side, the rider's LEFT heading +z). They warn of no bend
  * and are not in trailSigns / trailBends (the real ones the tests hold to the geometry); the
@@ -3797,6 +3798,13 @@ export const TUTORIAL_SIGNS = [
   { kind: 'tut-steer', before: 77.5, side: 1 },
   { kind: 'tut-jump', before: 45.5, side: -1 },
   { kind: 'tut-bonk', before: 13.5, side: 1 },
+  // the two buttons beyond the sticks and jump, after the rock (a negative `before` is metres of
+  // trail past it; the owner: "will need signs spaced out at the start to explaing the L1 and R1
+  // buttons too"): LOOK (hold R1 / RB) 35 m of trail past BONK, between the rock at 115 and the
+  // next at 159; TAUNT (L1 / LB) 78 m on, clear of the ledge at 192 and the rock at 222 (s today:
+  // 134.1, 205.5). Both well before the traffic's START (400) and the first warning sign (645).
+  { kind: 'tut-look', before: -21, side: -1 },
+  { kind: 'tut-taunt', before: -99, side: 1 },
 ];
 /** The BONK sign stands before this rock on the tread: the fourth (115 m, 12 cm; the first three are at 36, 61 and 74 m). */
 const TUTORIAL_ROCK = 4;
