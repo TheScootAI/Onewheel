@@ -4,7 +4,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { STEP, StepOff } from '../src/rider/stepoff.js';
-import { BoardSim, QS_END, V_PUSHBACK, quickBrake } from '../src/rider/physics.js';
+import { BoardSim, QS_END, QS_SCRAPE, V_PUSHBACK, quickBrake } from '../src/rider/physics.js';
+import { trailGrandHills, trailLongSteeps } from '../src/world/land.js';
 import { applyControls } from '../src/controls.js';
 import { autopilotSteer, DT, MPH } from './helpers.mjs';
 
@@ -130,10 +131,47 @@ test('pressed moving it is a quick stop: braking until stopped, then off; a fres
   assert.equal(f.w, 0);
 });
 
+test('a quick stop: the front foot starts to come off just before the standstill (FOOT_LEAD), still braking', () => {
+  const so = new StepOff();
+  so.press();
+  so.step(F, { ...STILL, v: 8, decel: 8 });
+  assert.equal(so.w, 0, 'not at speed');
+  // slowing at 4.5 m/s2: the time left is speed / 4.5; under FOOT_LEAD the foot goes, the board still braking
+  let v = 3;
+  let lifted = null;
+  while (so.state === 'stopping' && v > 0) {
+    v = Math.max(0, v - 4.5 * F);
+    so.step(F, { ...STILL, v, decel: 4.5 });
+    if (lifted === null && so.w > 0) lifted = v;
+  }
+  assert.ok(lifted !== null && lifted < 4.5 * STEP.FOOT_LEAD + 0.1 && lifted > 4.5 * STEP.FOOT_LEAD - 0.2, `the foot lifted at ${lifted} m/s`);
+  assert.equal(so.state, 'off');
+  assert.ok(so.w > 0.4, `the foot is well on its way at the standstill (w ${so.w.toFixed(2)})`);
+  // called off at the last moment: the foot goes back
+  const c = new StepOff();
+  c.press();
+  c.step(F, { ...STILL, v: 8 });
+  for (let i = 0; i < 6; i++) c.step(F, { ...STILL, v: 0.8, decel: 5 });
+  assert.ok(c.w > 0 && c.state === 'stopping');
+  c.press();
+  run(c, 0.5, { ...STILL, v: 0.8 });
+  assert.equal(c.state, 'on');
+  assert.equal(c.w, 0, 'back on');
+  // without a deceleration it falls back to DECEL_MIN: 0.6 m/s
+  const d = new StepOff();
+  d.press();
+  d.step(F, { ...STILL, v: 8 });
+  d.step(F, { ...STILL, v: 0.7 });
+  assert.equal(d.w, 0);
+  d.step(F, { ...STILL, v: 0.5 });
+  assert.ok(d.w > 0);
+});
+
 /** Ride the trailhead up to `target` m/s, then quick stop. */
-function quickStop(target, { mode = 'skyline', switchRide = false } = {}) {
+function quickStop(target, { mode = 'skyline', switchRide = false, tail = false } = {}) {
   const sim = new BoardSim([], 0);
   sim.obstacles = false;
+  sim.tailDrag = tail;
   applyControls(sim, mode);
   const sgn = switchRide ? -1 : 1;
   let t = 0;
@@ -142,12 +180,17 @@ function quickStop(target, { mode = 'skyline', switchRide = false } = {}) {
     t += DT;
   }
   const from = Math.abs(sim.v);
-  const out = { from, time: 0, peak: 0, crashed: false, maxOverload: 0, reversed: false, pushback: sim.pushback };
+  const out = { from, time: 0, dist: 0, peak: 0, crashed: false, maxOverload: 0, reversed: false, pushback: sim.pushback, minScrape: 1, maxFace: 0, maxLoad: 0, slam: 0 };
   sim.quickStop = true;
   let prev = sim.v;
   while (Math.abs(sim.v) > 0 && out.time < 10) {
     sim.step(DT, { thr: 0, steer: switchRide ? 0 : autopilotSteer(sim), jump: false });
     out.time += DT;
+    out.dist += Math.abs(sim.v) * DT;
+    if (Math.abs(sim.v) > 1.5 && out.time > 0.15) out.minScrape = Math.min(out.minScrape, sim.tailScrape); // (the slam is down in a tenth of a second; it fades under 1 m/s)
+    out.maxFace = Math.max(out.maxFace, sim.faceScrape);
+    out.maxLoad = Math.max(out.maxLoad, sim.tailLoad);
+    out.slam = sim.qsSlam;
     if (sim.v !== 0) out.peak = Math.max(out.peak, (Math.abs(prev) - Math.abs(sim.v)) / DT); // (the last step snaps from QS_END to held still)
     out.maxOverload = Math.max(out.maxOverload, sim.overload);
     if (Math.sign(sim.v) === -Math.sign(prev) && sim.v !== 0) out.reversed = true;
@@ -166,12 +209,30 @@ function quickStop(target, { mode = 'skyline', switchRide = false } = {}) {
   return out;
 }
 
-test('the quick stop: hard but bounded, 25 mph to a stop in about 3 s, never a fall or a nosedive, and it stays stopped', () => {
+test('the quick stop slams the tail: 25 mph to a stop in under 2 s (motor and drag), never a fall or a nosedive, and it stays stopped', () => {
   const r = quickStop(25 / MPH);
-  console.log(`quick stop from ${(r.from * MPH).toFixed(1)} mph: ${r.time.toFixed(2)} s, peak ${r.peak.toFixed(2)} m/s2`);
+  console.log(`quick stop from ${(r.from * MPH).toFixed(1)} mph: ${r.time.toFixed(2)} s, ${r.dist.toFixed(1)} m, peak ${r.peak.toFixed(2)} m/s2`);
   assert.ok(!r.crashed, 'no fall');
-  assert.ok(r.time > 2.3 && r.time < 3.4, `25 mph to a stop in ${r.time} s`);
-  assert.ok(r.peak > 5 && r.peak < 6.6, `peak deceleration ${r.peak} m/s2`);
+  // (before the slam, 2026-12-03: 2.88 s and 13.3 m from 25 mph, 2.41 s / 9.2 m from 20, 1.96 s / 5.9 m from 15)
+  assert.ok(r.time > 1.5 && r.time < 2.1, `25 mph to a stop in ${r.time} s`);
+  assert.ok(r.dist > 7 && r.dist < 10, `25 mph to a stop in ${r.dist} m`);
+  assert.ok(r.peak > 7.5 && r.peak < 9, `peak deceleration ${r.peak} m/s2 (the motor's 4.4, the tail's ${QS_SCRAPE}, drag and rolling)`);
+  for (const [mph, maxT, maxD] of [
+    [20, 1.7, 7],
+    [15, 1.4, 4.5],
+  ]) {
+    const q = quickStop(mph / MPH);
+    assert.ok(!q.crashed && q.time < maxT && q.dist < maxD, `${mph} mph: ${q.time.toFixed(2)} s, ${q.dist.toFixed(1)} m`);
+  }
+  // the slam: the scrape (sound, dust, rumble) all the way, but no load, no face (so no HUD line, no voices), tail drag on or off
+  for (const tail of [false, true]) {
+    const q = quickStop(20 / MPH, { tail });
+    assert.ok(q.minScrape > 0.9, `tail ${tail}: scraping (${q.minScrape})`);
+    assert.equal(q.maxFace, 0, `tail ${tail}: not a face's scrape`);
+    assert.equal(q.maxLoad, 0, `tail ${tail}: no tail load`);
+    assert.ok(!q.crashed);
+    assert.ok(q.sim.qsSlam === 0 && q.sim.tailScrape === 0, 'let go: the tail comes up, the scrape stops');
+  }
   assert.equal(r.maxOverload, 0, 'no overload builds: never a nosedive');
   assert.ok(!r.reversed, 'never rolls back the other way');
   assert.ok(r.drift < 0.05, `held still after (${r.drift})`);
@@ -180,7 +241,60 @@ test('the quick stop: hard but bounded, 25 mph to a stop in about 3 s, never a f
   assert.ok(quickBrake(0.3) >= 2 && quickBrake(0.3) < 2.1);
   // from 12 mph: quicker, gentler
   const s = quickStop(12 / MPH);
-  assert.ok(!s.crashed && s.time > 1 && s.time < 2.4, `12 mph: ${s.time} s`);
+  assert.ok(!s.crashed && s.time > 0.7 && s.time < 1.4, `12 mph: ${s.time} s`);
+});
+
+test('the slam: never in the air; a crash clears it; with quickStop false nothing changes', () => {
+  const sim = new BoardSim([], 0);
+  sim.obstacles = false;
+  sim.v = 8;
+  sim.quickStop = true;
+  for (let i = 0; i < 12; i++) sim.step(DT, { thr: 0, steer: autopilotSteer(sim), jump: false });
+  assert.ok(sim.qsSlam > 0.9 && sim.tailScrape > 0.9, 'down on the ground');
+  sim.grounded = false;
+  sim.vy = 3;
+  sim.y += 0.5;
+  sim.step(DT, { thr: 0, steer: 0, jump: false }); // (one step in the air: it lands again at the end of it)
+  assert.ok(sim.qsSlam < 0.95 && sim.tailScrape === 0, `in the air the tail comes up (${sim.qsSlam.toFixed(2)}), no scrape`);
+  sim.crash('rock');
+  assert.ok(sim.qsSlam === 0 && sim.tailScrape === 0);
+  // never set: the step is the old one (a raw board, as the friends')
+  const a = new BoardSim([], 0);
+  for (let i = 0; i < 300; i++) a.step(DT, { thr: 0.6, steer: autopilotSteer(a), jump: false });
+  assert.equal(a.qsSlam, 0);
+  assert.equal(a.tailScrape, 0);
+});
+
+test('a quick stop on a steep face (grand hill plunge, long steeps): never a fall before it stands still', () => {
+  // (stood still on a face too steep to stand on, the face's own tail rule can then throw you, as braking to a stop there
+  // with the stick does: tail-drag.md. Before the slam a quick stop on the plunge could not stop at all and fell moving.)
+  const starts = [];
+  for (const [a, b] of [trailGrandHills(0, 31200)[0], trailLongSteeps(0, 31200)[1]].map((k) => [k.s, k.end ?? k.s + 120])) {
+    let n = 0;
+    for (let s = a - 10; s < b && n < 2; s += 2) {
+      const p = new BoardSim([], s);
+      p.tailDrag = true;
+      p.v = 1;
+      p.step(DT, { thr: 0, steer: 0, jump: false });
+      if (p.tailGrade >= 0.35) {
+        starts.push(s);
+        n++;
+        s += 6;
+      }
+    }
+  }
+  assert.ok(starts.length >= 3, `faces found (${starts})`);
+  for (const s of starts)
+    for (const mph of [8, 10, 15, 20]) {
+      const sim = new BoardSim([], s);
+      sim.tailDrag = true;
+      sim.v = mph / MPH;
+      sim.quickStop = true;
+      let t = 0;
+      for (; t < 6 && !sim.crashed && Math.abs(sim.v) >= 0.3; t += DT) sim.step(DT, { thr: 0, steer: autopilotSteer(sim), jump: false });
+      assert.ok(!sim.crashed, `s ${s} from ${mph} mph: no fall while stopping (${sim.crashCause})`);
+      assert.ok(Math.abs(sim.v) < 0.3, `s ${s} from ${mph} mph: stopped within 6 s (${t.toFixed(2)})`);
+    }
 });
 
 test('a quick stop in pushback just brakes; Redwood the same; riding switch it is mirrored', () => {
@@ -188,7 +302,7 @@ test('a quick stop in pushback just brakes; Redwood the same; riding switch it i
   assert.ok(pb.pushback > 0.3, 'it was in pushback');
   assert.ok(!pb.crashed && pb.maxOverload === 0 && pb.time < 3.2, `from pushback: ${pb.time} s`);
   const rw = quickStop(24 / MPH, { mode: 'redwood' });
-  assert.ok(!rw.crashed && rw.time > 2 && rw.time < 3.2, `Redwood from 24 mph: ${rw.time} s`);
+  assert.ok(!rw.crashed && rw.time > 1.3 && rw.time < 2.1, `Redwood from 24 mph: ${rw.time} s`);
   const fw = quickStop(5);
   const sw = quickStop(5, { switchRide: true });
   assert.ok(sw.sim.v === 0 && !sw.crashed && !sw.reversed, 'riding switch: stops, never turns round');
@@ -196,9 +310,15 @@ test('a quick stop in pushback just brakes; Redwood the same; riding switch it i
   assert.ok(QS_END === STEP.V_STOP, 'the board is held still where the state machine counts it stopped');
 });
 
-// --- through the pose solver (three.js is a plain npm module: no renderer is needed)
+test('who steps off how: Trooper and Bolt (the robots) the old way, everyone else foot forward', async () => {
+  const { offStyleOf, GOOFY } = await import('../src/rider/rider.js');
+  assert.equal(offStyleOf('trooper'), 'back');
+  assert.equal(offStyleOf('bolt'), 'back');
+  for (const id of ['rootbeer', 'howlau', 'gent', 'michelle', 'ranger', 'pixie', 'mannequin', 'nobody']) assert.equal(offStyleOf(id), 'forward', id);
+  assert.ok(GOOFY.has('trooper') && GOOFY.has('ranger'), 'goofy is its own table');
+});
 
-test('the pose: nose foot on the ground on the toe side, the rear on the tipped tail, hands on the hips, limbs whole, regular and goofy', async () => {
+test('the pose: nose foot on the ground (forward: ahead of the nose; back: on the toe side), the rear on the tipped tail, hands on the hips, limbs whole, regular and goofy', async () => {
   const THREE = await import('three');
   const { Rider } = await import('../src/rider/rider.js');
   const { WHEEL_R } = await import('../src/rider/dims.js');
@@ -206,16 +326,18 @@ test('the pose: nose foot on the ground on the toe side, the rear on the tipped 
   // poseBoard's tilt frame: the axle, tipped tail down by the rest angle
   const board = { userData: { tilt: { matrix: new THREE.Matrix4().makeTranslation(0, WHEEL_R, 0).multiply(new THREE.Matrix4().makeRotationX(-REST)) } } };
   const sim = { x: 0, y: 0, z: 0, yaw: 0, lean: 0, steer: 0, yawRate: 0, thr: 0, pushback: 0, grounded: true, landing: 0, tuck: 0, preload: 0, absorb: 0, rough: 0, travelSign: 1, v: 0, latAccel: 0, jumpHeld: false, crashed: false };
+  for (const style of ['forward', 'back'])
   for (const goofy of [false, true]) {
     for (const legs of [0.45, 0.4, 0.5]) {
       const r = new Rider({ seed: 5 });
       r.goofy = goofy;
+      r.offStyle = style;
       r.dims = { ...r.dims, thigh: legs, shin: legs };
       r.offForce = 1;
       for (let i = 0; i < 120; i++) r.update(sim, board, F, []);
       const J = r.j;
       const D = r.dims;
-      const tag = `${goofy ? 'goofy' : 'regular'} legs ${legs}`;
+      const tag = `${style} ${goofy ? 'goofy' : 'regular'} legs ${legs}`;
       for (const s of ['L', 'R']) {
         assert.ok(Math.abs(J['hip' + s].distanceTo(J['knee' + s]) - D.thigh) < 1e-3 && Math.abs(J['knee' + s].distanceTo(J['ank' + s]) - D.shin) < 1e-3, `${tag}: leg ${s} keeps its length`);
         assert.ok(J['ha' + s].distanceTo(J.pelvis) < 0.26, `${tag}: hand ${s} on the hip (${J['ha' + s].distanceTo(J.pelvis).toFixed(2)} m from the pelvis)`);
@@ -227,11 +349,39 @@ test('the pose: nose foot on the ground on the toe side, the rear on the tipped 
       const toeSide = goofy ? 1 : -1; // regular faces -X, goofy +X
       const fn = r.m.foot[goofy ? 1 : 0].position;
       assert.ok(Math.abs(fn.y) < 0.01, `${tag}: nose foot on the ground (${fn.y.toFixed(3)})`);
-      assert.ok(fn.z > 0.25 && fn.x * toeSide > 0.1, `${tag}: nose foot ahead, toe side (${fn.x.toFixed(2)}, ${fn.z.toFixed(2)})`);
+      if (style === 'back') assert.ok(Math.abs(J.rP.z) > 0.85, `${tag}: hips square across the board (${J.rP.z.toFixed(2)})`);
+      if (style === 'back') assert.ok(fn.z > 0.25 && fn.x * toeSide > 0.1, `${tag}: nose foot ahead, toe side (${fn.x.toFixed(2)}, ${fn.z.toFixed(2)})`);
+      else {
+        assert.ok(fn.z > 0.5 && fn.x * toeSide > 0 && fn.x * toeSide < 0.15, `${tag}: nose foot ahead of the nose, near the line (${fn.x.toFixed(2)}, ${fn.z.toFixed(2)})`);
+        const toe = (goofy ? J.toeR : J.toeL).clone().sub(fn);
+        assert.ok(toe.z > 0.15, `${tag}: toes along the way of travel (${toe.x.toFixed(2)}, ${toe.z.toFixed(2)})`);
+        assert.ok(Math.abs(J.rP.z) < 0.8, `${tag}: the hips opened toward the nose (${J.rP.z.toFixed(2)})`);
+      }
       assert.ok(J['ank' + nose].z > 0.25, `${tag}: nose ankle ${J['ank' + nose].z}`);
       const pad = new THREE.Vector3(0.005 * (goofy ? -1 : 1), 0, -0.245).applyMatrix4(board.userData.tilt.matrix);
       assert.ok(J['ank' + rear].z < -0.2 && J['ank' + rear].y < pad.y + 0.2, `${tag}: rear foot still on the tail pad`);
-      assert.ok(J.pelvis.y > 0.85, `${tag}: standing, not squatting (${J.pelvis.y.toFixed(2)})`);
+      assert.ok(J.pelvis.y > (style === 'forward' ? 0.78 : 0.85), `${tag}: standing, not squatting (${J.pelvis.y.toFixed(2)})`); // (forward: a stride, a little lower on short legs)
+    }
+  }
+  // a quick stop's slam (sim.qsSlam 1, both feet still on, the board tipped onto its tail): the legs reach both pads
+  for (const goofy of [false, true]) {
+    for (const legs of [0.45, 0.4, 0.5]) {
+      const r = new Rider({ seed: 5 });
+      r.goofy = goofy;
+      r.dims = { ...r.dims, thigh: legs, shin: legs };
+      r.offForce = 0;
+      for (let i = 0; i < 120; i++) r.update({ ...sim, v: 3, thr: -0.6, qsSlam: 1 }, board, F, []);
+      const J = r.j;
+      const tag = `slam ${goofy ? 'goofy' : 'regular'} legs ${legs}`;
+      for (const s of ['L', 'R']) {
+        assert.ok(Math.abs(J['hip' + s].distanceTo(J['knee' + s]) - legs) < 1e-3 && Math.abs(J['knee' + s].distanceTo(J['ank' + s]) - legs) < 1e-3, `${tag}: leg ${s} whole`);
+        assert.ok(J['hip' + s].distanceTo(J['ank' + s]) < 2 * legs - 0.005, `${tag}: leg ${s} not stretched straight`);
+      }
+      for (const [i, z] of [[0, 0.245], [1, -0.245]].map(([i, z]) => [i, goofy ? -z : z])) { // (goofy: the right foot, 1, is at the nose)
+        const pad = new THREE.Vector3(0, 0.196 - WHEEL_R + 0.002, z).applyMatrix4(board.userData.tilt.matrix);
+        const f = r.m.foot[i].position;
+        assert.ok(Math.hypot(f.y - pad.y, f.z - pad.z) < 0.02, `${tag}: foot ${i} on its pad`);
+      }
     }
   }
   // riding (offForce 0, stepOff never stepped): the pose is exactly the riding one

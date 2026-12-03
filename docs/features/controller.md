@@ -224,7 +224,8 @@ The owner: "Let's change redwood mode to not have the speed selections on the le
 The owner: "Is it possible that when a rider stops he steps off the board ... Or maybe there is a button to do it, which
 would allow us to try to perform a quick stop. and then when I press forward he puts his front foot back on and goes."
 `padnav.js` ACTIONS.riding `x: 'stepoff'` (the press edge `pad:x`; key X is the same action from `input.js`), handled by
-`main.js` `doStepOff()` (riding only, never with the ambulance or behind a fade): moving it brakes to a stop, stopped it
+`main.js` `doStepOff()` (riding only, never with the ambulance or behind a fade): moving it slams the tail down and scrapes
+to a stop (the `scrape` rumble channel comes with it, from `sim.tailScrape`), stopped it
 steps off at once, off it steps back on. X was free (it did nothing riding since Redwood lost its speed picker, and
 `tests/padnav.test.mjs` pinned that; it now pins `x: 'stepoff'` and the D-pad still nothing). In the menus X still does
 nothing. No rumble of its own. No touch button: standing still the rider steps off by itself. Everything else:

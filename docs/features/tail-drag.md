@@ -24,7 +24,8 @@ on a device: there is no GPU, speaker or controller in the build environment.
   axle, on flat ground) it digs in, whole `TAIL_DIG` 0.25 rad further on. So the commit a face asks for rises with its
   steepness (`sim.tailNeed`): nothing under about 37 % for a rider not braking, about 26 % braking in full.
 - Contact for `TAIL_ONSET` 1.2 m of travel (at `TAIL_ONSET_V` 2 m/s at least, so a stopped board gets there in 0.6 s)
-  is a scrape, `sim.tailScrape` 0..1. A kicker's back or a ledge's lip is over before that.
+  is a scrape, `sim.faceScrape` 0..1 (`sim.tailScrape`, what the sound, dust and rumble read, is the louder of it and a
+  quick stop's slam: `step-off.md`). A kicker's back or a ledge's lip is over before that.
 - Scraping: drag `TAIL_DRAG` 1.6 m/s^2, steering mushy (`TAIL_MUSH` half gone at full), a sway at `SW_HZ`
   (`TAIL_WOB` 0.12 rad roll, `TAIL_WOB_YAW` 0.25 rad/s yaw at full load; its own amplitude, never a speed wobble).
 - The fall: `sim.tailLoad` fills while the scrape is deeper than `TAIL_SAFE` 0.45 (that allowance only while moving;
@@ -46,7 +47,7 @@ The rest of the game:
 | Where | What |
 | --- | --- |
 | `health.js` | cause `'tail'`: `min(max(speed damage, min(TAIL_BASE 10 + 1.4 x speed damage, TAIL_MAX 55)), NOSE_MAX)`: 16 at 3 mph, 24 at 10 mph; never a knockout alone from full health, never more than a nosedive. `FALL_NAME` "a dragging tail" |
-| `hud.js` | while `tailScrape` > 0.15: "Lean forward — tail dragging" (the calm warn style); the fall: "Tail drag — commit and lean forward" |
+| `hud.js` | while `faceScrape` > 0.15 (never a quick stop's slam): "Lean forward — tail dragging" (the calm warn style); the fall: "Tail drag — commit and lean forward" |
 | `audio.js` | `_scrape()`: noise through a highpass 700 Hz and a band (`SCRAPE_BAND` 1500 to 2800 Hz) plus a sawtooth 90 Hz grind, chattered by a sawtooth LFO (`SCRAPE_CHATTER` 14 to 26 Hz), through the grit's soft cap; `SCRAPE_LEVEL` 0.16 at a full scrape, `SCRAPE_MIN` 0.35 at the first touch, louder from `SCRAPE_V` 2.5 m/s. Lazy: nothing is built until the first scrape. Not yet measured with `tools/soundlevel.cjs` |
 | `rumble.js` | channel `scrape`: a grinding buzz with the scrape, pulsed at the sway; mixed like the others, stopped by `stop()` |
 | `rider/dust.js` | a spray behind the trailing end (`TAIL_PUFFS` 26, `TAIL_PER_MS`, `TAIL_FLECK` light flecks, `TAIL_AT` 0.41 m) |
@@ -136,13 +137,12 @@ voices silent until recorded; an editor 18 m hill.
 - Mirrored by `travelSign`: riding switch, the nose drags.
 - Voices only through `chatter.js`, silent until a line is recorded.
 
-## For the quick stop (follow-up)
+## The quick stop's slam
 
-The owner wants the quick stop (X, `stepoff.js`, `QS_*`) to be a hard tail slam that scrapes. The state to reuse lives
-in `BoardSim` (`physics.js`): `_tail()` computes `tailRel` / `tailScrape` / `tailLoad`, `_tailSway()` the sway, and
-`onTail` the events; the effects read only `sim.tailScrape` (and `sim.tailT`): `audio.js` `_scrape`, `dust.js` tail
-spray, the `scrape` rumble channel, the HUD warn. A quick stop that sets `tailScrape` (without the load) would get the
-sound, dust and rumble for free.
+Done (`step-off.md`, "The slam"): `_tail()` keeps a face's own scrape in `sim.faceScrape` (its drag, mush, voices and
+the HUD line read that); the quick stop's slam (`qsSlam`, `QS_SCRAPE`) adds its own drag and `sim.tailScrape` is the
+louder of the two, so the sound, the dust, the rumble and the camera judder come with it, never the load or the HUD's
+"Lean forward" line. With no quick stop `tailScrape` is `faceScrape` exactly.
 
 ## Draft voice lines (not recorded)
 
@@ -172,5 +172,5 @@ To record them: move them into `SCRIPTS` and follow the `voices` skill (the spri
   braking down a long steep scrapes (as now, holding at about 8 mph), or that only a near stop does?
 - Committing down a long steep lands you at 19 to 28 mph in the ruts at the bottom, which throws you (`rutRide`). The
   two rules pull against each other: commit, then scrub speed on the run-out.
-- A quick stop on a face now drags the tail (by design, and see the follow-up above).
+- A quick stop on a face drags the tail (the face's rules) and now also slams it (`step-off.md`): stopped on the grand hill's plunge it still throws you.
 - Nose and tail are taken as the same (riding switch drags the nose by the same numbers).

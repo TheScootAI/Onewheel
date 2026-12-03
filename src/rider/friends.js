@@ -6,7 +6,7 @@ import { Buddy, separate } from './buddy.js';
 import { makeBoard, poseBoard, setGuardColor } from './board.js';
 import { GUARD_COLORS, GUARD_FALLBACK } from '../boardstyle.js';
 import { keepSlots } from '../riderload.js';
-import { GOOFY, Rider } from './rider.js';
+import { GOOFY, offStyleOf, Rider } from './rider.js';
 
 const JACKETS = [0x2f7f96, 0x7d9a2e]; // mannequin stand-ins: teal and moss, never the player's orange
 const GET_UP = 0.8; // s a friend takes to get from the ground back onto the board
@@ -88,6 +88,7 @@ export class Friends {
         slot.buddy.place(player);
         slot.rider.endFall();
         slot.rider.goofy = GOOFY.has(name);
+        slot.rider.offStyle = offStyleOf(name);
         setGuardColor(slot.board, name);
         if (!got || typeof got.then !== 'function') {
           slot.rider.setLoading(null);
