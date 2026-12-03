@@ -9,7 +9,7 @@ can add in the different art styles to select to load up."
 
 Picked on the launch page (its tile), by `?style=watercolor`, or by the saved `tf-style`. **How a style is
 chosen, saved and loaded, and the rules every style keeps, are in `art-styles-plan.md`** (the registry is
-`src/styles.js`; this branch's own `pickStyle` / `STYLE_NAMES` went there in the merge). What is left in
+`src/styles.js`; the branch's own `pickStyle` / `STYLE_NAMES` were dropped in the merge). What is left in
 `src/timeofday.js` is the knobs: `WATERCOLOR`, `STYLE` (= `WATERCOLOR` when `STYLE_NAME` is `watercolor`,
 else null), `WASH` / `pickWash` (`?wash=`), `styled()`. Menu and HUD colours: `<style id="style-watercolor">`
 in `index.html` (colours only, never a size).
@@ -27,8 +27,17 @@ merged by itself. Checked after the merge:
 - **The headlight** works in the watercolour: `styled()` keeps the sunset preset's `headlight`, and the
   spot light's diffuse goes through the same banded light as the sun (`owBandNL` is in the shared
   `RE_Direct` chunks).
-- Looked at in the watercolour at 844 x 390: day and sunset High (headlight on), title steps, Workshop,
-  launch page. Menus fit at 390 x 664, 844 x 390 and 874 x 292 (the style block changes colours only).
+- Looked at in the watercolour at 844 x 390 (SwiftShader, no console or shader errors in any): day High at
+  z 120, 700 (Low), 1600; sunset High at z 120 and 1600 with the headlight (its pool shows, painted like the
+  sun's light); 80 m before the first of each (`?start=<kind>:1`, 4 s ridden, so the feature itself is not
+  always in frame): ruts, flow, ford, boulders, split, burn, skill, vista, lake, bridge, landmark, brush; at
+  sunset lake, bridge, skill; look behind (`lookDbg.force`), the ambulance to Ride over, Times, pause, the
+  Workshop. The launch page with Watercolour picked at 844 x 390, 390 x 664, 874 x 292 (no scrolling, every
+  button inside); its tap and Let's Float! load the game with `__tf.style === 'watercolor'`, saved as
+  `tf-style`. Title steps 1 to 4 at 844 x 390, 1 and 4 at 390 x 664, 1, 3 and 4 at 874 x 292: no scrolling,
+  nothing outside the viewport (the style block changes colours only).
+- Owner's call, not retuned: in a sunset forest (z 120) the tread is darker and more violet than in
+  Original, and the headlight's pool reads as a pale patch with a firmer edge (the banded light).
 - The tile's picture (`public/assets/styles/watercolor.webp`) re-shot from the merged branch with the
   recipe in `art-styles-plan.md`.
 

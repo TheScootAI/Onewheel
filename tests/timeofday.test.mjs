@@ -152,7 +152,9 @@ test('timeofday.js picks no style: styles.js is the one registry, STYLE follows 
   const { readFileSync } = await import('node:fs');
   const src = readFileSync(new URL('../src/timeofday.js', import.meta.url), 'utf8');
   assert.ok(src.includes("import { STYLE_NAME } from './styles.js';"));
-  assert.ok(src.includes("export const STYLE = STYLE_NAME === 'watercolor' ? WATERCOLOR : null;"));
+  // (the storybook's merge adds its own family member here: STYLE may become a choice of WATERCOLOR or STORYBOOK, keyed on STYLE_NAME)
+  assert.match(src, /export const STYLE = [^;]*STYLE_NAME === 'watercolor' \? WATERCOLOR\b/);
+  assert.ok(!/\bpickStyle\b|STYLE_NAMES|location\.search\)[^;]*style/.test(src.replace(/\/\/.*$/gm, '')), 'no second pick');
 });
 
 test('the watercolour keeps the sunset headlight (a style changes the look, not what the board carries)', () => {
