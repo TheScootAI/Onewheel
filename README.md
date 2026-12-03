@@ -280,8 +280,9 @@ air; hop off the lip at speed and you will most likely eat it. The first is abou
 **Long steeps.** Rare (about one every 10 km of trail) and big: a chute of 36 to 52 m at 33 to 44 %
 (about 20 degrees), falling 11 to 17 m down a gully, with two or three ruts worn down it, behind a
 LONG STEEP / BRAKE! sign 50 m before the lip. On the face the board will not hold itself: let go and
-it runs away to 20 mph and more; lean back and brake. Lean hard down it and the nose drops or the ruts
-throw you. The first is about 7.7 km of trail in (`?z=5760` starts you 56 m before its lip), the
+it runs away to 20 mph and more; lean back and check your speed, but do not stop on it: brake to a
+stop on the face and the tail drags you down (Tail drag, below). Lean hard down it and the nose drops or
+the ruts throw you. The first is about 7.7 km of trail in (`?z=5760` starts you 56 m before its lip), the
 next at about 17, 25 and 37 km.
 
 **Grand hills.** Two whole bare hillsides the trail runs down: over the crest a 31 m plunge at 48 %, then

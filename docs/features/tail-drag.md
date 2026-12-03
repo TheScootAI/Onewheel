@@ -50,7 +50,7 @@ The rest of the game:
 | `audio.js` | `_scrape()`: noise through a highpass 700 Hz and a band (`SCRAPE_BAND` 1500 to 2800 Hz) plus a sawtooth 90 Hz grind, chattered by a sawtooth LFO (`SCRAPE_CHATTER` 14 to 26 Hz), through the grit's soft cap; `SCRAPE_LEVEL` 0.16 at a full scrape, `SCRAPE_MIN` 0.35 at the first touch, louder from `SCRAPE_V` 2.5 m/s. Lazy: nothing is built until the first scrape. Not yet measured with `tools/soundlevel.cjs` |
 | `rumble.js` | channel `scrape`: a grinding buzz with the scrape, pulsed at the sway; mixed like the others, stopped by `stop()` |
 | `rider/dust.js` | a spray behind the trailing end (`TAIL_PUFFS` 26, `TAIL_PER_MS`, `TAIL_FLECK` light flecks, `TAIL_AT` 0.41 m) |
-| `main.js` | `TAIL_SHAKE` 0.012 m of camera-free board shake; `sim.onTail` to chatter; the rumble in `feel()` |
+| `main.js` | `TAIL_SHAKE` 0.012: a tiny judder of the chase camera (`chase.shake`) times the scrape; `sim.onTail` to chatter; the rumble in `feel()` |
 | `chatter.js` | `steepScrape` / `steepCommit` / `steepClear` / `steepFall` (cooldowns 20 / 20 / 25 / 0 s, priority as a steep drop's): only a speaker who has a recorded line for it speaks, so all four are silent today |
 
 ## Measurements
@@ -70,7 +70,11 @@ metre over +-0.45 / +-1 / +-2 m, the usual way of travel:
 | trail drop (ledge) | 0.93 | 0.59 | 0.37 | over before `TAIL_ONSET` |
 | pump / flow | 0.31 | 0.28 | 0.23 | |
 
-The tail touches from 0.373 (not braking) and 0.263 (braking in full).
+The tail touches from 0.373 (not braking) and 0.263 (braking in full). `--over 0.37 --to 65000` lists two
+stretches of ordinary trail, each about 1 m long (s 6050, 0.38; s 56892, 0.41): shorter than `TAIL_ONSET`, so no
+scrape. Ridden the other way, braking to a stop on the steepest ordinary and mountain stretches (s 13059, 13860,
+17560, 36263, 38721, 42750, 45614: 0.28 to 0.31 sustained) never throws anyone: at most a scrape of 0.16 and a load
+of 0.06 (just over the HUD's 0.15, so the warning can flicker there).
 
 `node tools/tailride.mjs [--from] [--to] [--speed] [--commit]` (the autopilot, tail drag on):
 
@@ -83,10 +87,30 @@ The tail touches from 0.373 (not braking) and 0.263 (braking in full).
 Scenarios (scratch scripts, numbers in `tests/tailscrape.test.mjs` where pinned):
 
 - Stopped and braking on a long steep's face: falls in 0.8 to 4 s. Stopped on a grand hill's plunge: 1.7 s.
+- In the game (the first long steep, `?z=5760`): braking at -0.7 from the top of the face slows to a stop and falls
+  'tail' about 2.8 s later (-14 health), with the scrape under 0.4 all the way: the warning before a slow fall is
+  mild (the HUD line shows; the sound and dust are at a third of full). Braking at -0.5 down the grand hill's plunge
+  scrapes 0.55 at 5 mph and holds.
 - Committing mid-scrape recovers; dropping in committed never scrapes.
 - Steep drops never throw anyone: too short to fill the load moving.
 - An editor section hill of 18 m over 30 m (about 90 % descent): neutral or braking falls in about 2 to 3.4 s; half lean
   scrapes and rides at 23 mph; full lean is clean at 29 mph.
+
+The sound, measured like `tools/soundlevel.cjs` (what reaches the speaker, Low, solo; a scratch script setting
+`tailScrape` on a stand-in board):
+
+| Speed | Scrape | all dBFS | over 2 kHz dBFS | peak | crest dB |
+| --- | --- | --- | --- | --- | --- |
+| 3 m/s | 0 / 0.2 / 0.5 / 1 | -23.0 / -22.4 / -21.7 / -20.4 | -37.4 / -28.0 / -24.8 / -21.6 | 0.26 to 0.42 | 11 to 13 |
+| 0.5 m/s | 1 | -29.2 | -34.9 | 0.14 | 12 |
+| 8 m/s | 0 / 0.5 / 1 | -17.1 / -16.7 / -16.4 | -29.8 / -24.9 / -22.0 | 0.50 to 0.56 | 11 |
+
+A full scrape lifts the whole mix by 2.6 dB at 3 m/s (0.7 at 8 m/s) and the part a phone speaker carries (over
+2 kHz) by 8 to 16 dB: heard, not loud, no clipping, no crackle. It goes straight to the master like the pushback warn,
+so a spoken line does not duck it. Nobody has listened to it.
+
+The screenshots show the HUD line and the board's pitch (level and scraping on the face; nose down committed); the
+dust spray does not show in a still from the software renderer (small, short-lived puffs): unverified by eye.
 
 ## What to tune first
 
@@ -106,7 +130,8 @@ voices silent until recorded; an editor 18 m hill.
 ## Rules that must not break
 
 - Player only (`sim.tailDrag`); off, the step is the old one exactly (friends' hashes, the section check).
-- No scrape on ordinary trail or a mountain's legs at the autopilot's pace (`tools/grades.mjs --over 0.37` lists none).
+- No scrape on ordinary trail or a mountain's legs at the autopilot's pace (`tools/grades.mjs --over 0.37` lists only
+  stretches shorter than `TAIL_ONSET`; `tools/tailride.mjs` shows none).
 - A tail fall costs more than an ordinary fall of that speed and never more than a nosedive, never a knockout alone.
 - Mirrored by `travelSign`: riding switch, the nose drags.
 - Voices only through `chatter.js`, silent until a line is recorded.
@@ -141,6 +166,8 @@ To record them: move them into `SCRIPTS` and follow the `voices` skill (the spri
 
 ## Open questions
 
+- The long steeps' sign says BRAKE!, and braking to a stop on one now throws you. Is that right (check your speed,
+  never stop on a face), or should a firm brake hold?
 - The autopilot (and so a cautious player braking) scrapes down every long steep and steep drop. Was the intent that
   braking down a long steep scrapes (as now, holding at about 8 mph), or that only a near stop does?
 - Committing down a long steep lands you at 19 to 28 mph in the ruts at the bottom, which throws you (`rutRide`). The

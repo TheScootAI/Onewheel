@@ -60,6 +60,9 @@ Code: `land.js` `trailLongSteeps` / `trailLongSigns` / `trailRutSections` / `rut
   at the bottom from 3 m/s (17 to 21 mph), 8.3 to 9.6 from 6, 8.1 to 9.7 from 9, often into the
   pushback beep (no lean, no nosedive). Held full lean from 9 m/s: 5 of the 11 nosedive, 4 are
   thrown by the ruts, 2 reach the bottom over 22 mph. A hop at 9 or 11 m/s lands on the face.
+  (Those are raw boards. The player's board also has the tail drag, `tail-drag.md`: rolling down
+  braking lightly at 6 to 8 mph scrapes and holds, but braking to a stop on the face, or nearly,
+  drags the tail and throws the rider in 1 to 4 s.)
 - **Where** (`makeLong`, by arithmetic on the place records and `smoothBase` alone, never the ground
   nor a landmark): one per slot at most, never before `LONG_START` (1000), `LONG_SPACING` (800 m)
   after the last, its footprint `LONG_CLEAR` (40 m of trail) from every short steep drop's (which
