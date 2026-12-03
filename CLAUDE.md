@@ -410,7 +410,7 @@ Details: `docs/features/friends.md`.
 Details: `docs/features/taunt.md`.
 
 ### Look behind
-(the owner: "i want to press a button to have a look behind me camera. r1 on the controller."; then "R2 should be jump. R1 should be lookback. I am using a PS5 comtroller") Hold RB / R1 (button 5) or key B: the chase camera swings round to the front of the board looking back (`camera.js` `LOOK_*`, `lookBackPose`, `armClear`; `tests/lookback.test.mjs`).
+(the owner: "i want to press a button to have a look behind me camera. r1 on the controller."; then "R2 should be jump. R1 should be lookback. I am using a PS5 comtroller") Hold RB / R1 (button 5) or key B: a hard cut to the front of the board looking back ("for the reverse camera just have it swtich to reverse, not spin around"; `tests/lookback.test.mjs`).
 Must not break: riding only, never in a fall; still third person; no touch button; RB is still next step in menus.
 Details: `docs/features/controls.md`.
 
