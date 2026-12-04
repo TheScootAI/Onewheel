@@ -1447,7 +1447,7 @@ export class BoardSim {
     const edge = _adv.deck !== null && _adv.deck !== this.under && rise > 0.004;
     // (...and a board in the air that meets that edge below its top has hit it just the same: taken
     // for ground coming up under it, a 0.3 m side in one step is 40 m/s of launch)
-    const hits = this.grounded || (edge && this.fy + this.fvy * dt < hNew);
+    const hits = this.grounded || (edge && this.fy + this.fvy * (dt / this.pace) < hNew); // (in the air fvy is per wall second: `pace`)
     if (hits && (edge || rise > Math.max(0.03, Math.abs(horiz) * dt * 1.3))) {
       let slid = false;
       if (rise > STEP_MAX) {
