@@ -41,7 +41,7 @@ export function autopilotSteer(sim) {
   const dx = trailDX(tz);
   const off = (aimOffset(nt.s, tz, sim.v, aim) + laneOffset(nt.s, tz, sim.v, aim, autopilotSteer.pick)) / Math.sqrt(1 + dx * dx); // (outward in a bend, or it cuts the inside; a boulder garden's corridor, a split's path)
   const st = steerToward(wrapAngle(Math.atan2(trailX(tz) + off - sim.x, tz - dx * off - sim.z) - sim.yaw));
-  return sim.steerGain === 1 ? st : unshape(st, sim.steerGain);
+  return sim.steerGain === undefined || sim.steerGain === 1 ? st : unshape(st, sim.steerGain); // (a plain {x, z, yaw, v} is Skyline)
 }
 
 /** A rider on a gentler board (Redwood: physics.js steerShape) asks for the stick that gives the turn wanted (the board's response inverted). */
