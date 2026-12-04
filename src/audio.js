@@ -30,7 +30,7 @@ const LEVEL = 2.4; // master gain
 const VOICE_RMS = 0.11; // speech loudness before the master gain (the owner: "the voices need to be louder"; the riding bed also ducks under a line)
 const VOICE_PEAK = 0.41; // ... and its loudest sample (x LEVEL: just under full scale, the same headroom as the grit)
 const ROLL_LEVEL = 0; // the owner, after the wind was muted: "I am still hearing the constant wind noise": the tyre's rolling hush (a band of noise that grows with speed, `this.roll`) is the next suspect; 0 = off (was 1; the grit is the tyre sound and stays)
-const MOTOR_LEVEL = 1; // the motor's hum (a saw and a triangle through a low-pass, pitch and level with speed). The owner heard it as "the contant wind", then: "Oh the hum should stop when i step off the board.  That is what it is": it is silent while the rider stands beside the board (`sim.stoodOff`, main.js tick), 0 here would mute it everywhere
+const MOTOR_LEVEL = 0.7; // (was 1; the owner: "reduce the sound of the motor down by a little as well", about 3 dB) // the motor's hum (a saw and a triangle through a low-pass, pitch and level with speed). The owner heard it as "the contant wind", then: "Oh the hum should stop when i step off the board.  That is what it is": it is silent while the rider stands beside the board (`sim.stoodOff`, main.js tick), 0 here would mute it everywhere
 const WIND_LEVEL = 0; // the owner: "lets try muting the background \"Wind\" sound" (the speed-rush noise; was 0.11; the forest bed's gusts stay)
 const GRIT_LEVEL = 0.12; // the owner: the gravel was "annoying, not ASMR" (10 dB down), "a smidge lower" (2 dB), then "still hard on the ears" (4 dB more, and rounder)
 const SIREN_HZ = 1000; // the ambulance's siren (siren()): the middle of its sweep ...

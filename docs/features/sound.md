@@ -138,3 +138,7 @@ Then the owner, on the third wind report: "Oh the hum should stop when i step of
 ## Learn to ride is calm
 
 The owner: "i hear a wind noise in the tutorial.  Remove it."; then "birds are fine.  Just the constant white noise needs to go". The tutorial is an empty field with no tread, so `Sound.calm` (set from `TUTORIAL` in `main.js`) turns off the forest bed (slow gusts of low-passed noise) and the tyre-on-grass grit hush (`gritOut`, a continuous sandy noise whenever the wheel turns off the tread). Birds, the motor hum and voices stay. The speed-rush wind (`WIND_LEVEL` 0) and the tyre's rolling hush (`ROLL_LEVEL` 0) were already off. Not heard here: if a hiss remains, the next suspect is the motor hum (`MOTOR_LEVEL`).
+
+## Motor level
+
+The owner: "reduce the sound of the motor down by a little as well": `MOTOR_LEVEL` 1 to 0.7 (about 3 dB), everywhere.
