@@ -309,7 +309,7 @@ player's only, as before).
 | ... hopped off the lip at 22 mph | 12 of 14 fall | 12 | 12 | |
 | 63 one-minute autopilot rides with hops: landings | 1015 | 1027 | 1025 | the wheel leaves the ground where it did |
 | ... mean air per landing | 0.47 s | 0.37 s | 0.47 s | |
-| ... landings over 3.5 m/s / falls | 53 / 0 | 54 / 1 | 59 / 1 | |
+| ... landings over 3.5 m/s / falls / hardest | 53 / 0 / 4.9 m/s | 54 / 1 / 6.3 | 59 / 1 / 7.3 | a little harder than 1.25 was |
 | Stick to 63% of a full steer / a full lean | 0.167 / 0.22 s | 0.133 / 0.18 s | 0.133 / 0.18 s | LEFT: the same metres into a bend (tried on the wall clock, see below) |
 | 0 to 22 mph, full lean | 3.8 s, 18.5 m | 3.0 s, 18.5 m | 3.0 s, 18.5 m | LEFT: the same metres |
 | Braking 25 mph to a stop, full lean back | 14.4 m | 14.4 m | the same metres (1.25 x sooner on the clock) | LEFT |
@@ -328,7 +328,7 @@ real board going 1.25 times as fast would leave every roller: `speed.md` above m
 that at 1.5, and it was not done). The ground under the longer flight is other ground, `pace` times as far up a climb
 or down a face, so at take-off `_takeoff` looks the scale-1 flight ahead (a ballistic walk over `surfaceHeight`: where
 and when it would land) and gives the launch what brings this one down after the same wall time on the spot `pace`
-times as far on (at most a slope of `AIR_LOOK_GRADE` 1.5 between the two spots); the touchdown counts the ground's
+times as far on (only over a slope: anything steeper than `AIR_LOOK_GRADE` 1.5 between the two spots is a step, and left alone); the touchdown counts the ground's
 rise in the air's units (`pace * groundVy`). On an even slope that is exactly the hill's own extra rise: a hop up a
 climb is as high above the hill as it was. Off a crest or a lip the board follows the face down as it did instead of
 sailing over it. (A first version credited the smoothed grade at the take-off point only: it launched boards off berm
@@ -340,12 +340,23 @@ What it costs: every flight lands 1.25 times as far on.
 - All 27 berm jumps land inside their clear run-out up to 31 mph (3 of 27 past `JUMP_LAND` - 3 m at 31, 24 at 34,
   none fall hands off).
 - **A steep drop ridden straight off is harder**: at a shown 22 mph 2 of 14 now fall on the landing (none before), at
-  26 mph 3 (none). The board lands 1.2 m further out, where the face has begun to flatten. Rolled at the speeds the
-  friends take them, nothing changed. Say so to the owner; the remedy if it is too much is a longer face, not a
-  shorter flight.
-- With every board put at 1.25 the whole test suite was run as a probe (the tests themselves ride at pace 1): beyond
-  tests that count sim seconds, the real differences were all of this kind: a hop carries over more of a skinny or a
-  split's beam, one berm crest of ten is overshot at speed, a friend on a mountain was 1.1 m off its line after a hop.
+  26 mph 3 (none). The board lands 1.2 m further out, where the face has begun to flatten. Rolled at 3 to 6 m/s the
+  wheel never leaves the ground, so nothing changed. Say so to the owner; the remedy if it is too much is a longer
+  face, not a shorter flight.
+- **Ridden straight over the top of a berm** (half a radian into the wall at the apex, hands off, all 23 big berms):
+  at 18 mph 3 fall on the landing (none before; the hardest landing 7.0 m/s against 6.0), at 22 mph 11 (9), at 27 mph
+  12 (12). The flow section's wall at s 601 and the Sidewinder's berm at 4495 are among them.
+- The whole test suite was run as a probe with every board's `pace` at 1.25 on the final code (the tests themselves
+  ride at pace 1; `clock` 1, which is how a friend's board is set): 16 of 859 differ. Besides those above (steep
+  drop, berm crest, flow wall, Sidewinder berm) and tests that count sim seconds or compare `fvy` and hashes: a board
+  0.4 m beside a split's short beam at 27 mph comes down on it for 23% of its length; a friend on a mountain was
+  1.10 m off its line after a hop (the test allows 1.0); a full-stick twist in a tap hop at 20 mph lands at 16.2
+  degrees, just inside the limit it was just outside of (16.7: the finer air step makes the hang 2% shorter).
+  No friend fell anywhere it did not, and the tutorial's beats all passed.
+- A step between the two landing spots (the side of a skinny, a deck's edge) is left alone (`AIR_LOOK_STEP`): the probe
+  caught the look ahead lifting a board over a skinny's side before that.
+- A hop off a lip adds its pop after the look ahead has run, and is not looked ahead again: measured on the berm jumps
+  with a held preload (9 of 27 fall against 8) and hopped steep drops (12 of 14 either way), it makes no difference.
 
 **The stick: tried on the wall clock, put back.** The lean and steer filters (`thr`, `steer`), the pushback's nose
 lift and the attitude damps were run on wall time for a while (63% of a full steer after 0.167 s again instead of
