@@ -25,7 +25,7 @@ export const TUT = {
   START: 4, // the ride starts here, stood beside the board (beats 1 to 3 begin here again after a fall)
   MARK: 44, // beat 2: ride on this far (MARK - START metres, any way you like)
   ROCKS: [80, 98, 104], // beat 4: one rock, then two (land.js makeObstacle's dome, the trail's own kind)
-  BONK_FROM: 55, // beat 4a starts (again) here: 25 m before the first rock
+  BONK_FROM: 65, // beat 4a starts (again) here: 15 m before the first rock
   PAIR_FROM: 86, // beat 4b starts (again) here: between the first rock and the pair
   PUSH_FROM: 118, // beat 6 starts here: past the rocks, 222 m of level floor ahead (a full-throttle run nosedives about 115 m on)
   PUSH_END: 340, // ... and a rider who gets this far without bailing has run out of field: back to PUSH_FROM

@@ -591,8 +591,8 @@ const HOPE_TINT = { 'red-clover': [1.3, 0.35, 0.75], knapweed: [0.8, 0.4, 1.3], 
  * top. One merged mesh, one draw call, built once; a look only (no collider: it stands 1.5 m off the line, clear of the
  * bonk path). null with no field (every other ride: nothing built).
  */
-const POST_H = 1.8;
-const POST_W = 0.08;
+const POST_H = 4.5; // (tall: it has to show from 60 m, over the flowers and above the rider in the chase camera)
+const POST_W = 0.2;
 const POST_BANDS = 6;
 function fieldMarkers() {
   const f = tutorialField();
@@ -612,7 +612,7 @@ function fieldMarkers() {
     const band = (POST_H + 0.1) / POST_BANDS;
     for (let k = 0; k < POST_BANDS; k++) parts.push(paint(new THREE.BoxGeometry(POST_W, band, POST_W).translate(p.x, y0 + band * (k + 0.5), p.z), k % 2 ? white : orange));
     // the flag: a thin plate off the top of the post, toward the line (seen face on from along it: it is turned a little)
-    const flag = new THREE.BoxGeometry(0.5, 0.32, 0.012).translate(-0.25 - POST_W / 2, 0, 0).rotateY(0.5).translate(p.x, y0 + POST_H + 0.1 - 0.18, p.z);
+    const flag = new THREE.BoxGeometry(1.1, 0.7, 0.02).translate(-0.55 - POST_W / 2, 0, 0).rotateY(0.5).translate(p.x, y0 + POST_H + 0.1 - 0.4, p.z);
     parts.push(paint(flag, orange));
   }
   const g = mergeGeometries(parts.map((q) => q.toNonIndexed()));
