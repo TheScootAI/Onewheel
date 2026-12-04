@@ -50,7 +50,7 @@ Read this file, then ONLY the docs for the job (`docs/features/`):
 
 **Open to-do from the owner: `docs/next.md`** (read it first).
 
-Elsewhere in `docs/`: `rules.md`, `gotchas.md`, `measurements.md` (costs), `threejs.md` (read before shadows, instancing, materials; threejs.org is not reachable: read `node_modules/three`), `lessons.md`.
+Elsewhere in `docs/`: `rules.md`, `gotchas.md`, `measurements.md`, `threejs.md` (before shadows, instancing, materials; read `node_modules/three`), `lessons.md`.
 
 ## Quick facts
 
@@ -83,6 +83,7 @@ Skills: `.claude/skills/`. Hooks (`.claude/settings.json`): `session-start.sh` i
     32. Uphill maybe 28"): `V_PUSHBACK`, `V_BUZZ`, `noseSpeed(grade)` in `physics.js` (riding switch the same).
     Friends: Features. Timings: `speed.md`.
     **Speed scale** ("lets try adjusting the speed.  it still feels a slow."; "to be clear on speed.  What is 30mph now should be what 20 feels like I think"; picked "Real speed up 1.5x, numbers stay"; "i think it is a simple adjustment of the math is all for the speed."): the world plays `SPEED_SCALE` 1.25 times the wall clock (the owner of 1.5: "that is too fast.  I think you did 1.5x from what we had?  try 1.25") (`main.js` `tick`); numbers untouched. `tests/speedscale.test.mjs`. Then "ok, finish what you started, but if I want to tweek it further just to get the feel of the speed, could we just change the formula and try it and then once I find the right feel then you do the rest of the physics work?": `?speedscale=<n>` is saved, shown on the build line; `speed.md`.
+    Feel pass (the owner: "I think you should take a pass.  Hikers, animails, bikers, should not be faster.  Other onewheelers would be so they pass by us.  And then the physics for everything should feel right."): hikers, bikers, animals keep the wall clock, onewheelers the world's; a board in the air and a fall keep the wall clock (`BoardSim.pace`); on the ground the world's. `speed.md` "Feel pass".
   - Default rider is **Rootbeer**, HowLau second (the owner: "Make rootbeer the first and default character.  Make howlau the second"; `DEFAULT_RIDER`). Shoe soles on the mannequin are dark, not white.
   - The rider **Rootbeer** is the owner (it was first labelled "You"), dressed from their photo ("Use this photo as reference and try the new technique",
     "Replace the old Rootbeer with this look"): `docs/features/rootbeer.md`. Change the look in
@@ -128,11 +129,11 @@ Skills: `.claude/skills/`. Hooks (`.claude/settings.json`): `session-start.sh` i
   beep, then haptic feedback as it approaches nosedive territory. That is what the real onewheel
   does"). `sim.beep`, `sim.haptic`; `Sound._warn()` ("just one beep", twice
   "a bit quieter"), `rumble.js`; HUD "Ease off — nosedive risk". `tests/physics.test.mjs`; `sound.md`.
-  Then "Also there is no haptic feedback in the controller when I hit pushback": firmer. "remove the first pushback beep": no 22 mph sound. "lower the volume of the pushback "haptics"": the buzz sound is half (`Sound._warn`).
+  Then "Also there is no haptic feedback in the controller when I hit pushback": firmer. "remove the first pushback beep": no 22 mph sound. "lower the volume of the pushback "haptics"": the buzz sound is half (`Sound._warn`). Then "also lower the volume down some more for the pushback warning.  for me, it is always on.  I think in workshop we could have some board tuning settings and turning off pushback warning could be one of them." and "The pushback sound was faster.  Was that because it is starting later so it is already at the max warning?" (yes): the buzz rises over `BUZZ_RAMP` 3 mph; Workshop "Board tuning" switch (`tf-board-tune`); `sound.md`, `workshop.md`.
 - **Voices** (the owner: "dialog voices for things like when people fall to make comments and
   such, or fun noises when people bonk etc. Use all the onewheel lingo"): see Features, "Voices";
   the recording history is `docs/voices.md`.
-- **Control modes** (the owner: "add a simple control mode. You just go 13 mph and all you do is turn and jump. It is called Redwood (Easy) Mode. Current controls are Skyline (Advanced) mode"); kept in `tf-controls`; a new game defaults to Redwood (the owner: "Default a new game to Redwood controls"), a saved pick wins. The **speed picker** (the owner: "For redwood mode have a speed selection on the left. 10.15.20 mph speeds to select"; "10 mph in bottom and 20 on top and stop button at bottom") is superseded: "Let's change redwood mode to not have the speed selections on the left.  It controls the same as Skyline, except the max speed is 25 so there is no worry of nosedive." Redwood is Skyline's sticks capped at `REDWOOD_MAX` 25 mph (`physics.js` `vCap`, `controls.js` `applyControls`). Rocks never wobble a Redwood ride ("No rock wobble on redwood.": `wobbleFalls` off); roots are the logs, no more. `tests/redwood.test.mjs`; `docs/features/controls.md`.
+- **Control modes** (the owner: "add a simple control mode. You just go 13 mph and all you do is turn and jump. It is called Redwood (Easy) Mode. Current controls are Skyline (Advanced) mode"); kept in `tf-controls`; a new game defaults to Redwood (the owner: "Default a new game to Redwood controls"), a saved pick wins. The **speed picker** (the owner: "For redwood mode have a speed selection on the left. 10.15.20 mph speeds to select"; "10 mph in bottom and 20 on top and stop button at bottom") is superseded: "Let's change redwood mode to not have the speed selections on the left.  It controls the same as Skyline, except the max speed is 25 so there is no worry of nosedive." Redwood is Skyline's sticks capped at `REDWOOD_MAX` 25 mph (`physics.js` `vCap`, `controls.js` `applyControls`). Gentler steering (the owner: "Also maybe redwood should not only top out the speed but also make the turning less sensative so people don't go flying into the first tree."): `REDWOOD_STEER` 0.65. Rocks never wobble a Redwood ride ("No rock wobble on redwood.": `wobbleFalls` off); roots are the logs, no more. `tests/redwood.test.mjs`; `docs/features/controls.md`.
 - **Pause / back to the menu** (the owner: "how can I get back to home screen/settings?": a phone had no way). P, Esc, gamepad Start, touch `#pauseBtn`.
 - **Goofy riders** (the owner: "have Trooper and Ranger ride goofy"): right foot forward. `GOOFY` in `rider/rider.js` (add an id to make a rider goofy). Details: `docs/features/goofy.md`.
 - **The trail has to read at a glance**: check the phone-preset screenshot before changing ground colours. Title screen fits 292 px (`menu.md`).
@@ -147,7 +148,7 @@ Read `docs/rules.md` ("Verifying changes") before claiming something works (`pla
 ```
 src/
   main.js  boot, game state, tick() / present(), debug hooks
-  offline.js  service worker registration
+  offline.js  service worker
   quality.js  detail presets
   input.js  keys, mouse, touch sticks, gamepad: one stick mapping
   controls.js  Redwood (Easy): the 25 mph cap
@@ -275,15 +276,13 @@ public/
 
 **Headless-testable core** (tests and autopilot depend on it) must not import three.js or touch the DOM: `util.js`, `controls.js`, `adapt.js`, `ambulance.js`, `health.js`, `voiceslice.js`, `course.js`, `timeofday.js`, `boardstyle.js`, `styles.js`, `menuflow.js`, `riderload.js`, `padnav.js`, `rumble.js`, `segments.js`, `pileup.js`, `chatter.js`, `rider/{physics,buddy,idle,dims,ragdoll}.js`, `world/{land,fauna,passersby,lakeplan,paper,treemetrics,sidewinder,skillplan,brushplan,slowplan,bermjumps,burnplan,meadowcards,vistaplan,sections,sectioncheck,sectionload}.js`, `tutorial.js`.
 
-**One world function.** Physics, meshing and placement all sample `land.js`; a mesh never has its own ground. The world is endless: per-cell, seeded, in a `CellCache`.
+**One world function.** Physics, meshing and placement all sample `land.js`; a mesh never has its own ground. Endless: per-cell, seeded, `CellCache`.
 
 **Places** (`land.js` `placeAt`, `PLACE_ORDER`) arrive every 520 m: a record of numbers everything reads (deeper than `WADE_DEPTH`: a wipe-out, cause `water`). Rules (`docs/rules.md`):
-- Shape wide things on `offTrail(x, z)`, never `nearestTrail`; a place's influence ends inside its slot and fades out.
-- Water sits in a basin (bed cut *or filled*, a rim round it). Running water crosses on a bridge (`trailBridges`); physics uses `surfaceHeight`, meshes `groundHeight`.
-- **The riding surface must never step along the trail**. Decks ease into the ground at both ends; `_advance` treats a real step as a wall (over `STEP_MAX`) or a kerb.
-- Places need no downloads (`docs/rules.md`).
+- Shape wide things on `offTrail`, never `nearestTrail`; water sits in a basin and crosses on a bridge.
+- **The riding surface must never step along the trail** (`_advance` treats a real step as a wall over `STEP_MAX`). No downloads.
 
-**Things on the tread have two halves that must agree.** Rocks and root mats are not in `groundHeight()`: `land.js` owns the list (`trailObstacles`, `obstacleAt`), physics adds it, `groundcover.js` draws it. Drops are in `rawProfile` / `trailDrops`. Change a shape in `land.js` only.
+**Things on the tread have two halves that must agree.** Rocks and root mats: `land.js` owns the list (`trailObstacles`), physics adds it, `groundcover.js` draws it. Change a shape in `land.js` only.
 
 **Riding switch is just riding** (the owner: "you should be able to go just as fast backwards. That is just riding switch"). `BoardSim.step` mirrors its speed laws by `sw = travelSign`: same pushback, buzz and nosedive either way (`tests/physics.test.mjs`).
 
@@ -293,22 +292,17 @@ release jump right as i hit the rock for maximum bonk. If i also push the stick 
 moment I get an extra bonk boost." The RELEASE is the jump (`sim.preload`); a release from 0.14 s before
 to 0.1 s after the wheel meets a rock or root is a bonk (held through: a knock, a speed wobble over 20 mph (saved by easing off or holding jump): "Spots like this over 18mph and not actually bonking these things should cause me to lose control.  Maybe not fall, but get squirrelly for sure."; "don't have me wobbling when on the trail at speed.  it is annoying.  It should only happen when I am off trail or running over rocks and logs and such"; "the wobble is to fast back and forth.  It is like a spaz" (`SW_HZ` 2.2); before it "I am also not having any issues with hitting rocks or logs when going over 20mph like we talked about"; then "and still, when I am going over 20mph and run over logs and rocks in the trail, I should loose balance and bail if I do not slow down or press jump to lower myself"; "And do roots cause wobble?  They should"); at a lip it adds the hop.  Landing crooked bails ("When i land at an angle i should bail. The faster i am going the less the angle needs to be"): air steering past the takeoff carve twists the nose; over `landAngle(speed)` is cause `sideways`. Details: `docs/features/controls.md`.
 
-**Sign conventions live in one place**, the header of `physics.js`; change a sign only together with `tests/physics.test.mjs`.
+**Sign conventions** live in the header of `physics.js`; change one only with `tests/physics.test.mjs`.
 
-**Shared GLSL has one copy** (`env.js` atmosphere, `trees.js` foliage): never paste a tuned copy. **Foliage gives way to the rider** (`PUSH_GLSL`). Both: `docs/rules.md`.
+**Shaders, LOD, foliage** (`docs/rules.md`): shared GLSL has one copy; foliage gives way to the rider (`PUSH_GLSL`); after a three.js upgrade read the console first (`installShaderPatches()`); a material patch needs a `customProgramCacheKey`; LODs cross-fade on one metric; plants never appear in a wave.
 
-**Global shader patches** (`installShaderPatches()`): after a three.js upgrade, read the console first. A material patch needs a `customProgramCacheKey` (`docs/rules.md`).
+**Pop-in: never hard-cut what shows** (`docs/features/pop-in.md`; `tools/popmeter.cjs`).
 
-**LOD cross-fade**: one distance metric, complementary dither. **Plants never appear in a wave** (a rank and a draw range per instance). Both: `docs/rules.md`.
+**Sharpness is the last thing given up**: `adapt.js`'s ladder (`tests/adapt.test.mjs`).
 
-**Pop-in: never hard-cut what shows, and pick shadow casters by where their shadow falls**
-(`docs/features/pop-in.md`; measure with `tools/popmeter.cjs`, day AND sunset, Low AND High).
+**Stream, use, drop** (the owner, 2026-12-03: "Anything that can be loaded while we ride and then used when ready and then discarded from memory should always be a rule right?"): fetch during the ride, prepare just before use, drop after; preparing never blocks a frame. Characters still load before the title screen. Details: `memory-budget.md`, `docs/rules.md`.
 
-**Sharpness is the last thing given up**: `adapt.js`'s ladder, pinned by `tests/adapt.test.mjs` (`docs/rules.md`).
-
-**Stream, use, drop** (the owner, 2026-12-03: "Anything that can be loaded while we ride and then used when ready and then discarded from memory should always be a rule right?"): hold only what is needed soon; fetch what can wait during the ride, prepare it just before use, use it, drop it. Preparing never blocks a frame (not ready: skipped). Shaders, nearby textures and terrain, the riders stay loaded. Characters still load before the title screen; a download never gets a time limit. Details: `memory-budget.md`, `docs/rules.md`.
-
-**Presets need a reload** (`quality.js` sizes buffers and shader text at boot).
+**Presets need a reload** (`quality.js`).
 
 **Game time vs wall time**: `simDt`, `tick()` / `present()` (`docs/rules.md`).
 
@@ -554,7 +548,7 @@ Details: `docs/features/tutorial.md`.
 
 ## Gotchas learned the hard way
 
-- **Stale builds.** Commit before building and quote the title screen's `build <short commit>` with each link; ask for it when the owner reports that a change "is not there" (`docs/gotchas.md`).
+- **Stale builds.** Commit before building; quote the title screen's `build <short commit>` with each link (`docs/gotchas.md`).
 - **Load order is a feature.** Tree photos, ground textures and **the characters** block the title screen (the owner: "the characters need to all
   be loaded before it starts. It is weird without them"); a switch shows a stand-in at once (the owner: "The characters take to long to load when
   switching. Need to have a placeholder that goes there or something else"). `docs/features/rider-loading.md`, `docs/gotchas.md`.
