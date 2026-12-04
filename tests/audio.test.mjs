@@ -207,3 +207,30 @@ test('the launch page’s tap made the context before this file was fetched: sta
   assert.equal(s2.ctx.state, 'suspended');
   window.__tfAudio = null;
 });
+
+test('the page in the background: sound muted, context parked, no re-wake until it is back', () => {
+  const s = new Sound();
+  tap(() => s.start());
+  s.hide();
+  assert.equal(s.ctx.state, 'suspended', 'the speaker is let go');
+  let asked = 0;
+  const resume = s.ctx.resume.bind(s.ctx);
+  s.ctx.resume = () => {
+    asked++;
+    return resume();
+  };
+  s.wake();
+  assert.equal(asked, 0, 'a hidden page does not ask for the speaker back');
+  s.show();
+  assert.ok(asked >= 1, 'back in front: ask again');
+  assert.equal(s.mute.gain.value, 1);
+});
+
+test('back in front while paused stays muted', () => {
+  const s = new Sound();
+  tap(() => s.start());
+  s.setPaused(true);
+  s.hide();
+  s.show();
+  assert.equal(s.mute.gain.value, 0);
+});

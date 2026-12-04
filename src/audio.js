@@ -15,6 +15,8 @@
 //     (`mute`) instead: a suspended context may need a tap to resume, and a ride started or
 //     resumed by a controller button is no tap. wake() retries resume() without a gesture on
 //     statechange, visibilitychange, pageshow and focus; unlock() works even while paused.
+//   * The one time it IS suspended: the page goes to the background (hide(): mute, suspend, drop the silent
+//     <audio> and the 'playback' session, so another app or tab can have the speaker; show() and unlock() undo it).
 //   * The iPhone ring/silent switch silences a web page unless the page declares itself
 //     media playback (navigator.audioSession, iOS 16.4+; before that, a looping silent
 //     <audio> element does the same).
@@ -532,6 +534,7 @@ export class Sound {
    * pause is a muted gain, so a tap on the pause menu wakes the context for a Resume by controller).
    */
   unlock() {
+    this.away = false; // a tap means the page is in front
     const ctx = this.ctx;
     if (!ctx || ctx.state === 'closed') return;
     try {
@@ -566,13 +569,42 @@ export class Sound {
    */
   wake() {
     const ctx = this.ctx;
-    if (!ctx || ctx.state === 'running' || ctx.state === 'closed') return;
+    if (!ctx || ctx.state === 'running' || ctx.state === 'closed' || this.away) return;
     try {
       const p = ctx.resume();
       if (p && p.catch) p.catch(() => {});
     } catch {
       /* refused */
     }
+  }
+
+  /**
+   * The page went to the background (the owner: "When the game goes to the background it does not stop the sound.  So non
+   * other browser game can use the sound."): silence, park the context and let go of the audio session (the silent
+   * <audio> loop and the 'playback' type are what hold the speaker). show() takes it all back.
+   */
+  hide() {
+    this.away = true;
+    const ctx = this.ctx;
+    if (!ctx) return;
+    this._setMute(true);
+    try {
+      if (this.keepAlive && !this.keepAlive.paused) this.keepAlive.pause();
+      const session = navigator.audioSession;
+      if (session && session.type !== 'auto') session.type = 'auto';
+      if (ctx.state === 'running') ctx.suspend().catch(() => {});
+    } catch {
+      /* best effort */
+    }
+  }
+
+  /** The page is back: run again (a tap, unlock(), is the sure way on iOS; this tries without one). */
+  show() {
+    this.away = false;
+    const ctx = this.ctx;
+    if (!ctx) return;
+    if (!this.paused) this._setMute(false);
+    this.unlock();
   }
 
   /** Whether the browser lets sound play now (the context runs; the pause mute aside). */
@@ -634,8 +666,18 @@ export class Sound {
     };
     ctx.onstatechange = retry;
     if (typeof document !== 'undefined' && document.addEventListener) {
-      document.addEventListener('visibilitychange', () => document.hidden || retry());
-      window.addEventListener('pageshow', retry);
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) this.hide();
+        else {
+          this.show();
+          retry();
+        }
+      });
+      window.addEventListener('pagehide', () => this.hide());
+      window.addEventListener('pageshow', () => {
+        if (!document.hidden) this.show();
+        retry();
+      });
       window.addEventListener('focus', retry);
     }
     // the riding bed goes through its own bus, so a spoken line can duck it (say())

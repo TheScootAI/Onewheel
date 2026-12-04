@@ -146,3 +146,7 @@ The owner: "reduce the sound of the motor down by a little as well": `MOTOR_LEVE
 ## Buzz from 28 mph, quieter
 
 The owner: "change the haptic buzz pushback sound to start at 28mph.  and lower the volume of it a bit." `V_BUZZ` 25 to 28 mph (the buzz sound AND the controller rumble start there, both read `sim.haptic`; Redwood's 25 mph cap stays under it), the buzz sound gain 0.65 to 0.5 of its curve (`Sound._warn`). The pushback beep (22 mph, HUD and rumble pulse only) is unchanged.
+
+## In the background
+
+The owner: "When the game goes to the background it does not stop the sound.  So non other browser game can use the sound." `Sound.hide()` (visibilitychange hidden, pagehide): mute, pause the silent keep-alive `<audio>`, `audioSession.type = 'auto'`, `ctx.suspend()`; `wake()` does nothing while `away`. `show()` (visible, pageshow) and `unlock()` (any tap) undo it; a paused game stays muted. `tests/audio.test.mjs`. Unverified here: whether iOS then releases the speaker to another app or tab.
