@@ -82,7 +82,7 @@ Skills: `.claude/skills/`. Hooks (`.claude/settings.json`): `session-start.sh` i
     beep at 22, haptic starts at 25, nosedive at 30, unless going down hill where it could get to
     32. Uphill maybe 28"): `V_PUSHBACK`, `V_BUZZ`, `noseSpeed(grade)` in `physics.js` (riding switch the same).
     Friends: Features. Timings: `speed.md`.
-    **Speed scale** ("lets try adjusting the speed.  it still feels a slow."; "to be clear on speed.  What is 30mph now should be what 20 feels like I think"; picked "Real speed up 1.5x, numbers stay"; "i think it is a simple adjustment of the math is all for the speed."): the world plays `SPEED_SCALE` 1.5 times the wall clock (`main.js` `tick`; `?speedscale=1`: as before); sim and numbers untouched. `tests/speedscale.test.mjs`. Then "ok, finish what you started, but if I want to tweek it further just to get the feel of the speed, could we just change the formula and try it and then once I find the right feel then you do the rest of the physics work?": `?speedscale=<n>` is saved and shown on the build line; what waits: `speed.md`.
+    **Speed scale** ("lets try adjusting the speed.  it still feels a slow."; "to be clear on speed.  What is 30mph now should be what 20 feels like I think"; picked "Real speed up 1.5x, numbers stay"; "i think it is a simple adjustment of the math is all for the speed."): the world plays `SPEED_SCALE` 1.25 times the wall clock (the owner of 1.5: "that is too fast.  I think you did 1.5x from what we had?  try 1.25") (`main.js` `tick`); numbers untouched. `tests/speedscale.test.mjs`. Then "ok, finish what you started, but if I want to tweek it further just to get the feel of the speed, could we just change the formula and try it and then once I find the right feel then you do the rest of the physics work?": `?speedscale=<n>` is saved, shown on the build line; `speed.md`.
   - Default rider is **Rootbeer**, HowLau second (the owner: "Make rootbeer the first and default character.  Make howlau the second"; `DEFAULT_RIDER`). Shoe soles on the mannequin are dark, not white.
   - The rider **Rootbeer** is the owner (it was first labelled "You"), dressed from their photo ("Use this photo as reference and try the new technique",
     "Replace the old Rootbeer with this look"): `docs/features/rootbeer.md`. Change the look in
@@ -127,7 +127,7 @@ Skills: `.claude/skills/`. Hooks (`.claude/settings.json`): `session-start.sh` i
 - **Pushback beep and haptic buzz** (the owner: "When I hit pushback there should be a slight
   beep, then haptic feedback as it approaches nosedive territory. That is what the real onewheel
   does"). `sim.beep`, `sim.haptic`; `Sound._warn()` ("just one beep", twice
-  "a bit quieter"), `rumble.js`; the HUD says "Ease off — nosedive risk". `tests/physics.test.mjs`; `sound.md`.
+  "a bit quieter"), `rumble.js`; HUD "Ease off — nosedive risk". `tests/physics.test.mjs`; `sound.md`.
   Then "Also there is no haptic feedback in the controller when I hit pushback": firmer. "remove the first pushback beep": no 22 mph sound. "lower the volume of the pushback "haptics"": the buzz sound is half (`Sound._warn`).
 - **Voices** (the owner: "dialog voices for things like when people fall to make comments and
   such, or fun noises when people bonk etc. Use all the onewheel lingo"): see Features, "Voices";
@@ -135,7 +135,7 @@ Skills: `.claude/skills/`. Hooks (`.claude/settings.json`): `session-start.sh` i
 - **Control modes** (the owner: "add a simple control mode. You just go 13 mph and all you do is turn and jump. It is called Redwood (Easy) Mode. Current controls are Skyline (Advanced) mode"); kept in `tf-controls`; a new game defaults to Redwood (the owner: "Default a new game to Redwood controls"), a saved pick wins. The **speed picker** (the owner: "For redwood mode have a speed selection on the left. 10.15.20 mph speeds to select"; "10 mph in bottom and 20 on top and stop button at bottom") is superseded: "Let's change redwood mode to not have the speed selections on the left.  It controls the same as Skyline, except the max speed is 25 so there is no worry of nosedive." Redwood is Skyline's sticks capped at `REDWOOD_MAX` 25 mph (`physics.js` `vCap`, `controls.js` `applyControls`). Rocks never wobble a Redwood ride ("No rock wobble on redwood.": `wobbleFalls` off); roots are the logs, no more. `tests/redwood.test.mjs`; `docs/features/controls.md`.
 - **Pause / back to the menu** (the owner: "how can I get back to home screen/settings?": a phone had no way). P, Esc, gamepad Start, touch `#pauseBtn`.
 - **Goofy riders** (the owner: "have Trooper and Ranger ride goofy"): right foot forward. `GOOFY` in `rider/rider.js` (add an id to make a rider goofy). Details: `docs/features/goofy.md`.
-- **The trail has to read at a glance**: check the phone-preset screenshot before changing ground colours. Installable web app; the title screen fits 292 px (`menu.md`).
+- **The trail has to read at a glance**: check the phone-preset screenshot before changing ground colours. Title screen fits 292 px (`menu.md`).
 - "Much better graphics" is a standing goal. Scanned assets beat procedural ones (`add-scanned-asset`). Characters first: "If there is one thing to up the budget on slightly i would say it is the character models if need be".
 
 ## Verifying changes
@@ -384,7 +384,7 @@ Details: `docs/features/traffic.md`.
 ### Friends
 Up to two riders on real `BoardSim`s (decision above; the owner: "the other riders match my speed too well. If I slow down they should not slow right down. Fine for them to get ahead of me and then realize it and slow a bit for me to catch up. Or get way ahead and pull over and wait for slow poke ... and have a comment about it", "the other riders should just slow a bit here and there to let me get in front", "Don't let riders clip through each other"). `rider/buddy.js`, `rider/friends.js`; `tests/buddy.test.mjs`.
 Then (2026-12-01): "other riders are not able to get in front of me anymore.  they are always way back.": left behind at a slow place, a friend chases to the front (`LEFT_BEHIND`).
-Then (2026-12-04): "I am riding with Michelle and Pixie and they are not keeping up with me at all.  Even if I taunt them they can't catch up.": a friend's ceiling is its board's, 1 mph under the nosedive (`topSpeed`; `V_FAR` far behind).
+Then (2026-12-04): "I am riding with Michelle and Pixie and they are not keeping up with me at all.  Even if I taunt them they can't catch up.": a friend's ceiling is 1 mph under the nosedive (`topSpeed`, `V_FAR`).
 Must not break: distances are metres of trail (`trailLength`), never `s`; riders up are solid (`separate`).
 Details: `docs/features/friends.md`.
 

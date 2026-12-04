@@ -166,7 +166,7 @@ const ROLL_OFF = 1.15; // ... in duff, grass and roots
 // seconds of board, friends, traffic and wildlife per frame of dt. So a shown 20 mph covers the ground a shown 30 did,
 // along exactly the same paths (the sim itself is untouched: at 1 the game is as it was, bit for bit). `?speedscale=1`
 // compares (speedScale). What a rider times by hand keeps its wall-clock length through BoardSim.clock (below).
-export const SPEED_SCALE = 1.5;
+export const SPEED_SCALE = 1.25;
 /** Seconds of world time in `dt` seconds of wall time. */
 export const worldDt = (dt, scale = SPEED_SCALE) => dt * scale;
 /** A usable scale: 0.5 to 3. */

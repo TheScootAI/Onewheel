@@ -8,23 +8,23 @@ import { BoardSim, SPEED_SCALE, worldDt, speedScale, V_PUSHBACK, V_BUZZ, V_NOSE,
 import { trailObstacles } from '../src/world/land.js';
 import { ride, cruise, hitObstacle, autopilotSteer, autopilotThrottle, DT, MPH } from './helpers.mjs';
 
-test('the constant is 1.5, ?speedscale= compares, and a scale of 1 is the wall clock bit for bit', () => {
-  assert.equal(SPEED_SCALE, 1.5);
+test('the constant is 1.25, ?speedscale= compares, and a scale of 1 is the wall clock bit for bit', () => {
+  assert.equal(SPEED_SCALE, 1.25);
   for (const dt of [0, 1 / 60, 1 / 120, 0.1, 0.016666, 0.0333333, Math.PI / 100]) {
     assert.ok(Object.is(worldDt(dt, 1), dt), `worldDt(${dt}, 1)`);
-    assert.equal(worldDt(dt), dt * 1.5);
+    assert.equal(worldDt(dt), dt * 1.25);
   }
   const q = (s) => speedScale(new URLSearchParams(s));
-  assert.equal(q(''), 1.5);
+  assert.equal(q(''), 1.25);
   assert.equal(q('speedscale=1'), 1);
   assert.equal(q('speedscale=2'), 2);
-  for (const bad of ['speedscale=0', 'speedscale=-1', 'speedscale=abc', 'speedscale=', 'speedscale=50', 'speedscale=default']) assert.equal(q(bad), 1.5, bad);
-  assert.equal(speedScale(null), 1.5);
+  for (const bad of ['speedscale=0', 'speedscale=-1', 'speedscale=abc', 'speedscale=', 'speedscale=50', 'speedscale=default']) assert.equal(q(bad), 1.25, bad);
+  assert.equal(speedScale(null), 1.25);
   // the one saved on the device (main.js: the last one asked for) holds when the address says nothing; the address wins
   assert.equal(speedScale(new URLSearchParams(''), '1.35'), 1.35);
   assert.equal(speedScale(new URLSearchParams('speedscale=1.75'), '1.35'), 1.75);
-  assert.equal(speedScale(new URLSearchParams('speedscale=default'), '1.35'), 1.5);
-  for (const bad of ['', 'abc', '0', '9', null, undefined]) assert.equal(speedScale(new URLSearchParams(''), bad), 1.5, String(bad));
+  assert.equal(speedScale(new URLSearchParams('speedscale=default'), '1.35'), 1.25);
+  for (const bad of ['', 'abc', '0', '9', null, undefined]) assert.equal(speedScale(new URLSearchParams(''), bad), 1.25, String(bad));
 });
 
 test("the owner's numbers are the board's own speed, not scaled", () => {

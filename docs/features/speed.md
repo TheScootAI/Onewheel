@@ -243,3 +243,7 @@ Lines shortened in CLAUDE.md to make room for the speed scale's quotes; nothing 
   - **HowLau** (display name exactly "HowLau"; id and file `howlau`) is a friend of the owner's, from a photo ("Make a character called HowLau for him") (`tools/rider_howlau.mjs`;
     plate "59", left thigh).  Recipe: `docs/features/characters.md`.
 - **The trail has to read at a glance**: check the phone-preset screenshot before changing ground colours. Installable web app; the title screen fits 292 px (`menu.md`).
+
+## Default now 1.25
+
+The owner, on the 1.5 build: "that is too fast.  I think you did 1.5x from what we had?  try 1.25". `SPEED_SCALE` is 1.25 (2026-12-04); the 1.5 figures above (times quicker, ground covered, per-frame cost) were measured at 1.5 and scale with the number. `tests/speedscale.test.mjs` pins 1.25 and still rides its loops at an explicit 1.5.
