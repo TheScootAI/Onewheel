@@ -522,6 +522,8 @@ const _near = { nx: 0, nz: 0, depth: 0 };
 const _nearBest = { nx: 0, nz: 0, depth: 0 };
 
 /** Steering input that turns the board toward a heading `yawError` radians away. */
+/** The stick's steer after a board's `gain` (BoardSim.steerGain): `gain` of Skyline's near the centre, rising to the whole of it at full lock, so the tightest bend is still there. gain 1 returns `s` exactly. */
+export const steerShape = (s, gain) => s * (gain + (1 - gain) * s * s);
 export const steerToward = (yawError) => clamp(-yawError * 2.6, -1, 1);
 
 // --- Riding the trail with nobody at the controls: the menu backdrop's autopilot, the test
@@ -755,6 +757,7 @@ export class BoardSim {
     this.clock = 1;
     this.wobbleFalls = true; // false: never a speed wobble (the friends; Redwood: "No rock wobble on redwood.")
     this.quickStop = false; // true: a quick stop is wanted (stepoff.js `braking`, set by main.js each frame; QS_* below)
+    this.steerGain = 1; // the stick's steer response near the centre (steerShape; controls.js REDWOOD_STEER: Redwood turns less per deflection); 1: Skyline, the friends, bit for bit
     this.vCap = null; // m/s: Redwood's top speed (REDWOOD_MAX, set by controls.js applyControls); null: none (Skyline, the friends)
     this.slowFalls = true; // false: a slow area taken over SLOW_CRASH is no fall (the friends, who take them slowly anyway)
     this.onWobble = null; // ('start' | 'saved'): a speed wobble began, or the rider saved it
@@ -1042,7 +1045,7 @@ export class BoardSim {
     const qs = this.quickStop && this.grounded;
     if (qs) thrIn = -this.travelSign * QS_LEAN * smoothstep(0.5, 3, this.travelSign * this.v);
     this.thr = damp(this.thr, thrIn, Math.abs(thrIn) > Math.abs(this.thr) ? 4.5 : 7, dt);
-    this.steer = damp(this.steer, input.steer, Math.abs(input.steer) > Math.abs(this.steer) ? 6 : 8, dt);
+    this.steer = damp(this.steer, steerShape(input.steer, this.steerGain), Math.abs(input.steer) > Math.abs(this.steer) ? 6 : 8, dt);
     const jumpReleased = !input.jump && this.jumpHeld;
     this.jumpHeld = !!input.jump;
     if (this.jumpHeld) {

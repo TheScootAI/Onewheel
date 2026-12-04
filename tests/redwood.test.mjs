@@ -7,11 +7,11 @@
 // (physics.js REDWOOD_MAX, `vCap`) that never speed-wobbles ("No rock wobble on redwood."): controls.js applyControls.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BoardSim, REDWOOD_MAX, V_BUZZ, V_PUSHBACK, V_NOSE_UP, noseSpeed } from '../src/rider/physics.js';
-import { applyControls, holdThrottle, STEADY_SPEED } from '../src/controls.js';
-import { trailObstacles } from '../src/world/land.js';
-import { wrapAngle } from '../src/util.js';
-import { autopilotSteer, autopilotThrottle, hitObstacle, DT, MPH } from './helpers.mjs';
+import { BoardSim, trailSpeed, steerShape, REDWOOD_MAX, V_BUZZ, V_PUSHBACK, V_NOSE_UP, noseSpeed } from '../src/rider/physics.js';
+import { applyControls, holdThrottle, STEADY_SPEED, REDWOOD_STEER } from '../src/controls.js';
+import { trailObstacles, trailBends, trailAhead } from '../src/world/land.js';
+import { wrapAngle, clamp } from '../src/util.js';
+import { autopilotSteer, autopilotThrottle, hitObstacle, offLine, DT, MPH } from './helpers.mjs';
 
 test('the cap is 25 mph: over pushback, never past the haptic buzz, under every nosedive speed', () => {
   assert.ok(Math.abs(REDWOOD_MAX * MPH - 25) < 0.02, `${(REDWOOD_MAX * MPH).toFixed(2)} mph`);
@@ -169,6 +169,7 @@ test('the stick is the speed, as in Skyline: easing off slows, pulling back brak
   const a = new BoardSim([], 100);
   const b = new BoardSim([], 100);
   applyControls(b, 'redwood');
+  b.steerGain = 1; // (the lean alone: the steering is tested below)
   for (const sim of [a, b]) sim.obstacles = false;
   // well under the cap a Redwood board and a Skyline one ride the same stick identically
   for (let t = 0; t < 8; t += DT) {
@@ -207,10 +208,10 @@ test('in Redwood the bonk is Skyline\'s: preload, the timing of the release and 
   const v = STEADY_SPEED;
   for (const [offset, opts] of [[-0.03, {}], [-0.03, { hold: 0.7, push: 0 }], [0.09, { hold: 0.7, push: 0 }]]) {
     const sky = hitObstacle(rock, v, offset, opts);
-    const red = hitObstacle(rock, v, offset, { ...opts, ride: 'redwood' });
+    const red = hitObstacle(rock, v, offset, { ...opts, ride: 'redwood', plainSteer: true });
     for (const k of ['bonk', 'up', 'charge', 'boosted', 'air', 'vLand']) assert.equal(red[k], sky[k], `${k} at ${offset}`);
   }
-  const max = hitObstacle(rock, v, -0.03, { ride: 'redwood', hold: 0.7, push: 0 });
+  const max = hitObstacle(rock, v, -0.03, { ride: 'redwood', plainSteer: true, hold: 0.7, push: 0 });
   assert.ok(max.bonk > 0.8 && max.charge === 1 && max.boosted, 'a timed, preloaded, boosted bonk');
   assert.equal(max.sim.crashed, false);
 });
@@ -221,4 +222,75 @@ test('holdThrottle (the tests\' and tools\' steady rider, the old Redwood hold) 
   assert.ok(Math.abs(holdThrottle(STEADY_SPEED)) < 1e-9);
   assert.ok(holdThrottle(STEADY_SPEED + 2) < 0);
   assert.ok(holdThrottle(-5) <= 0.9 && holdThrottle(20) >= -1);
+});
+
+const BEND_MARGIN = 0.9;
+// ---- steering: Redwood turns less per deflection (the owner: "Also maybe redwood should not only top out the speed
+// but also make the turning less sensative so people don't go flying into the first tree.")
+test('Redwood steers REDWOOD_STEER of Skyline near the centre, all of it at full lock; Skyline is untouched', () => {
+  assert.ok(REDWOOD_STEER > 0.5 && REDWOOD_STEER < 1, `${REDWOOD_STEER}`);
+  const yawAt = (mode, stick, v = 8) => {
+    const sim = new BoardSim([], 100);
+    applyControls(sim, mode);
+    sim.obstacles = false;
+    sim.v = v;
+    let rate = 0;
+    for (let t = 0; t < 1.5; t += DT) {
+      sim.step(DT, { thr: 0.3, steer: stick, jump: false, kick: 0 });
+      sim.v = v; // (the same speed in both: only the steering differs)
+      rate = sim.yawRate;
+    }
+    return { rate, steer: sim.steer };
+  };
+  for (const stick of [1, 0.5, 0.25, -0.7]) {
+    const sky = yawAt('skyline', stick);
+    const red = yawAt('redwood', stick);
+    assert.ok(Math.abs(sky.rate) > 0.1, `Skyline turns (${sky.rate})`);
+    const want = steerShape(stick, REDWOOD_STEER) / stick; // 0.65 near the centre, 1 at full lock
+    assert.ok(Math.abs(red.steer / sky.steer - want) < 0.001, `stick ${stick}: Redwood steer ${red.steer.toFixed(3)} / Skyline ${sky.steer.toFixed(3)} (want x${want.toFixed(3)})`);
+    if (Math.abs(stick) < 0.3) assert.ok(red.steer / sky.steer < 0.7, 'a small deflection turns about two thirds');
+    if (Math.abs(stick) === 1) assert.ok(Math.abs(red.rate - sky.rate) < 1e-9, 'full lock is the same tightest turn');
+    else assert.ok(Math.abs(red.rate) < Math.abs(sky.rate), `stick ${stick}: Redwood yaws less (${red.rate.toFixed(3)} vs ${sky.rate.toFixed(3)})`);
+  }
+  assert.deepEqual(yawAt('skyline', 0.6), yawAt(null, 0.6), 'Skyline is a plain board');
+  assert.equal(steerShape(0.37, 1), 0.37);
+  assert.equal(steerShape(1, REDWOOD_STEER), 1);
+  const sim = new BoardSim([], 100);
+  assert.equal(sim.steerGain, 1);
+  applyControls(sim, 'redwood');
+  assert.equal(sim.steerGain, REDWOOD_STEER);
+  sim.reset(200);
+  assert.equal(sim.steerGain, REDWOOD_STEER, 'a reset keeps the mode');
+  applyControls(sim, 'skyline');
+  assert.equal(sim.steerGain, 1);
+});
+
+test('Redwood at 25 mph still makes the trail: a rider using full stick, a bend that Skyline makes at 25 mph or its safe speed', () => {
+  // (a human asks for more stick when the board turns less: the autopilot inverts the board response, helpers.mjs)
+  const run = (mode, b, mph) => {
+    const sim = new BoardSim([], trailAhead(b.s0, -120));
+    applyControls(sim, mode);
+    sim.obstacles = false;
+    let off = 0;
+    const zEnd = trailAhead(b.s1, 30);
+    for (let t = 0; sim.z < zEnd && t < 60 && !sim.crashed; t += DT) {
+      sim.v = mph / MPH;
+      const st = autopilotSteer(sim); // (already the stick that gives the turn wanted)
+      sim.step(DT, { thr: 0, steer: st, jump: false, kick: 0 });
+      sim.v = mph / MPH;
+      off = Math.max(off, offLine(sim.x, sim.z));
+    }
+    return off;
+  };
+  const bends = trailBends(0, 8000);
+  assert.ok(bends.length >= 5);
+  let worst = 0;
+  for (const b of bends) {
+    const mph = Math.min(25, trailSpeed(b.apex ?? b.s0) * MPH * BEND_MARGIN);
+    const sky = run('skyline', b, mph);
+    const red = run('redwood', b, mph);
+    worst = Math.max(worst, red - sky);
+    assert.ok(red - sky < 1.5, `bend s ${b.s0.toFixed(0)} r ${b.radius.toFixed(1)} at ${mph.toFixed(1)} mph: Redwood ${red.toFixed(2)} m off, Skyline ${sky.toFixed(2)}`);
+  }
+  console.log(`  Redwood bends z 0..8000 (${bends.length}), worst +${worst.toFixed(2)} m off the line over Skyline`);
 });
