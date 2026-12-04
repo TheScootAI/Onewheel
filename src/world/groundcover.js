@@ -929,12 +929,12 @@ export class GroundCover {
       // scanned grass clumps close up, wherever the cards say there is grass
       const nClump = Math.round((10 + open * 70) * d);
       for (let i = 0; i < nClump; i++) {
-        if (!spot(TRAIL_HALF_WIDTH + 0.4, true, true)) continue;
+        if (!spot(TRAIL_HALF_WIDTH + 0.4, true, true) || fieldIn === 1) continue; // (nor the big clumps: the tutorial's field is short grass)
         const verge = 1 - smoothstep(1.3, 3.5, Math.abs(_nt.d));
         if (rng() > 0.2 + open * 0.8 + verge * 0.35) continue;
         v.y -= 0.01;
         yawQ(rng() * 6.283);
-        const sc = (1.5 + rng() * 1.6) * (fieldIn === 1 ? FIELD_GRASS : 1);
+        const sc = 1.5 + rng() * 1.6;
         s.set(sc, sc * (0.8 + rng() * 0.5), sc);
         put(pickVariant('grass3d'), grassTint().multiplyScalar(1.5));
       }
