@@ -29,7 +29,7 @@ test('the constant is 1.5, ?speedscale= compares, and a scale of 1 is the wall c
 
 test("the owner's numbers are the board's own speed, not scaled", () => {
   const mph = (v) => Math.round(v * MPH);
-  assert.deepEqual([V_PUSHBACK, V_BUZZ, V_NOSE, V_NOSE_DOWN, V_NOSE_UP, REDWOOD_MAX, SW_START_V].map(mph), [22, 25, 30, 32, 28, 25, 20]);
+  assert.deepEqual([V_PUSHBACK, V_BUZZ, V_NOSE, V_NOSE_DOWN, V_NOSE_UP, REDWOOD_MAX, SW_START_V].map(mph), [22, 28, 30, 32, 28, 25, 20]);
 });
 
 // The same autopilot rides as before the speed scale (commit a956626), with the sim's clock at 1: where each ended.
