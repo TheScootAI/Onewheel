@@ -240,7 +240,8 @@ export function noseSpeed(grade) {
 }
 const AIR_LOOK_DT = 1 / 60; // s: the step of a take-off's look ahead (BoardSim._takeoff; only at a pace other than 1)
 const AIR_LOOK_MAX = 3; // s: as far as it looks
-const AIR_LOOK_GRADE = 1.5; // the steepest slope (rise per metre) between the two landing spots it will make up for
+const AIR_LOOK_GRADE = 1.5; // the steepest slope (rise per metre) between the two landing spots it will make up for: steeper is a step
+const AIR_LOOK_STEP = 0.15; // m: how finely the ground between them is checked for one
 export const A_LAT_TRAIL = 6.0; // m/s^2 available cornering grip on the tread
 const A_LAT_OFF = 4.2;
 const PIVOT_RATE = 2.3; // rad/s yaw authority near standstill
@@ -1607,8 +1608,19 @@ export class BoardSim {
       land = surfaceHeight(x + sn * t, z + cs * t);
       if (y <= land) break;
     }
-    const lim = (k - 1) * Math.abs(this.v) * AIR_LOOK_GRADE;
-    this.fvy += clamp((surfaceHeight(x + sn * t * k, z + cs * t * k) - land) / t, -lim, lim);
+    // (Between the two landing spots the surface has to be a slope. A step in it (the side of a skinny, a bridge deck's
+    // edge, a rock's face) is nothing to be carried up or dropped down: then the flight is left as it is.)
+    const d = (k - 1) * Math.abs(this.v) * t;
+    const n = Math.max(1, Math.ceil(d / AIR_LOOK_STEP));
+    let h0 = land;
+    let h = land;
+    for (let i = 1; i <= n; i++) {
+      const u = t * (1 + ((k - 1) * i) / n);
+      h = surfaceHeight(x + sn * u, z + cs * u);
+      if (Math.abs(h - h0) > (d / n) * AIR_LOOK_GRADE) return;
+      h0 = h;
+    }
+    this.fvy += (h - land) / t;
   }
 
   /** Track the deepest pull back on the throttle stick (`back` 0..1 along the way of travel) of the last LAND_PULL_BEFORE seconds. */

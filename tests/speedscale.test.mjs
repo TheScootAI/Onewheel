@@ -8,6 +8,8 @@ import { BoardSim, SPEED_SCALE, worldDt, speedScale, V_PUSHBACK, V_BUZZ, V_NOSE,
 import { readFileSync } from 'node:fs';
 import { setTutorialField, surfaceHeight, trailCurvature, trailHeight, trailObstacles } from '../src/world/land.js';
 import { TUT } from '../src/tutorial.js';
+import { trailBermJumps } from '../src/world/bermjumps.js';
+import { rideJump } from './bermjump-ride.mjs';
 import { ride, cruise, hitObstacle, autopilotSteer, autopilotThrottle, DT, MPH } from './helpers.mjs';
 
 test('the constant is 1.25, ?speedscale= compares, and a scale of 1 is the wall clock bit for bit', () => {
@@ -270,6 +272,41 @@ test('feel pass: on the ground the board is the world\'s: the stick, acceleratio
     return [sim.x, sim.z, sim.yaw, sim.lean, sim.steer, sim.thr];
   };
   assert.deepEqual(turn(1.25), turn(1));
+});
+
+test('feel pass: a berm jump hangs as long at 1.25, carries 1.25 times as far and lands', () => {
+  // (the take-off's look ahead, BoardSim._takeoff: a version that credited the grade at the lip launched boards off crests)
+  const jumps = trailBermJumps(0, 12000);
+  assert.ok(jumps.length >= 5);
+  for (const j of jumps) {
+    for (const v of [8, 12]) {
+      const at = (k) => {
+        const sim = new BoardSim([], j.lip);
+        sim.clock = sim.pace = k;
+        return rideJump(j, v, { sim });
+      };
+      const a = at(1), b = at(1.25);
+      const what = `jump at ${j.lip.toFixed(0)}, ${v} m/s: ${a.air.toFixed(2)} s, ${a.dist.toFixed(1)} m at 1; ${(b.air / 1.25).toFixed(2)} s, ${b.dist.toFixed(1)} m at 1.25 (${b.cause})`;
+      assert.ok(!a.crashed && !b.crashed, what);
+      assert.ok(Math.abs(b.air / 1.25 - a.air) < 0.06, what);
+      assert.ok(b.dist / a.dist > 1.12 && b.dist / a.dist < 1.38, what);
+    }
+  }
+  // on level ground the look ahead finds nothing to make up (a step between the two landing spots, the side of a skinny,
+  // is left alone too: tests/skills.test.mjs "its side is a wall" ridden with every board at pace 1.25 found that)
+  const F = setTutorialField({ ...TUT.FIELD, rocks: [] });
+  try {
+    const sim = new BoardSim([], F.z);
+    sim.reset(F.z, { x: F.x, z: F.z - 60, yaw: 0 });
+    sim.pace = 1.25;
+    sim.v = 8;
+    sim.fvy = 2;
+    const fvy = sim.fvy;
+    sim._takeoff(sim.x, sim.z, sim.y);
+    assert.equal(sim.fvy, fvy, 'level ground: nothing to make up');
+  } finally {
+    setTutorialField(null);
+  }
 });
 
 test('feel pass, main.js: who gets which clock', () => {
