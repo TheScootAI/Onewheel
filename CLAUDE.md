@@ -55,8 +55,8 @@ Elsewhere in `docs/`: `rules.md`, `gotchas.md`, `measurements.md` (costs), `thre
 
 ## Quick facts
 
-- Run: `npm run dev` (:5173; `tools/wt-setup.sh` in a worktree) · ship: `publish` skill · rules: `docs/rules.md`.
-- Where: `tools/where.mjs <kind>` (trail features), `src/world/land.js` (the world), `src/rider/physics.js` (the board; sign conventions in its header), `src/main.js` (loop, `window.__tf`).
+- Run: `npm run dev` (:5173; `tools/wt-setup.sh` in a worktree) · ship: `publish` skill.
+- Where: `tools/where.mjs <kind>` (trail features), `src/world/land.js` (the world), `src/rider/physics.js` (the board), `src/main.js` (loop, `window.__tf`).
 - Screenshots only with `?frames=3`, `tools/shot.cjs` / `shotset.cjs`; no GPU: frame rate, sound, touch, gamepad are unverifiable (say so).
 
 ## Working with subagents
@@ -275,8 +275,7 @@ public/
 
 ## Rules that keep it working
 
-**Headless-testable core** (tests and autopilot depend on it) must not import three.js or touch the DOM: `util.js`, `controls.js`, `adapt.js`, `ambulance.js`, `health.js`, `voiceslice.js`, `course.js`, `timeofday.js`, `boardstyle.js`, `styles.js`, `menuflow.js`, `riderload.js`, `padnav.js`, `rumble.js`, `segments.js`, `pileup.js`, `chatter.js`, `rider/{physics,buddy,idle,dims,ragdoll}.js`, `world/{land,fauna,passersby,lakeplan,paper,treemetrics,sidewinder,skillplan,brushplan,slowplan,bermjumps,burnplan,meadowcards,vistaplan,sections,sectioncheck,sectionload}.js`.
-Also headless: `tutorial.js`.
+**Headless-testable core** (tests and autopilot depend on it) must not import three.js or touch the DOM: `util.js`, `controls.js`, `adapt.js`, `ambulance.js`, `health.js`, `voiceslice.js`, `course.js`, `timeofday.js`, `boardstyle.js`, `styles.js`, `menuflow.js`, `riderload.js`, `padnav.js`, `rumble.js`, `segments.js`, `pileup.js`, `chatter.js`, `rider/{physics,buddy,idle,dims,ragdoll}.js`, `world/{land,fauna,passersby,lakeplan,paper,treemetrics,sidewinder,skillplan,brushplan,slowplan,bermjumps,burnplan,meadowcards,vistaplan,sections,sectioncheck,sectionload}.js`, `tutorial.js`.
 
 **One world function.** Physics, meshing and placement all sample `land.js`; a mesh never has its own ground. The world is endless: per-cell, seeded, in a `CellCache`.
 
@@ -548,9 +547,10 @@ Trees (the owner: "Can I place trees as well?"): `sectionTreesIn`, cap 200. Test
 Details: `docs/features/editor.md`.
 
 ### Learn to ride (tutorial)
-(the owner: "Should we make a tutorial level to teach people about the Onewheel and the controls and pushback and how to bonk?  Could even have it be a bit funny about having a friend help you get on the board to get started?  Could take place in an empty area with just a few rocks to bonk?"; then "Use Michelle and Pixie.  For the Pushback we would just need them to go forward as fast as they can until the feel the vibration, pause the game and explain it to them, then have them continue until they bail?  Could teach them to look behind and taunt as well.") Six text-only steps on a lake shore, Skyline, no health; a pause at the first buzz. `src/tutorial.js`; `tests/tutorial.test.mjs`.
-Then "I was thinking it was just michelle and pixie, no rootbeer.  Michelle just is there to hold pixies hand to get her started.  She should be to the right of the board and holding both her hands to get her started.": the player is Pixie, Michelle the one friend; step 1 they hold hands (`Rider.hold`, friends.js `pin`).
-Must not break: the base world (a `setSection` overlay); no records; never forced.
+(the owner: "Should we make a tutorial level to teach people about the Onewheel and the controls and pushback and how to bonk?  Could even have it be a bit funny about having a friend help you get on the board to get started?  Could take place in an empty area with just a few rocks to bonk?"; then "Use Michelle and Pixie.  For the Pushback we would just need them to go forward as fast as they can until the feel the vibration, pause the game and explain it to them, then have them continue until they bail?  Could teach them to look behind and taunt as well.") Six text-only steps, Skyline, no health; a pause at the first buzz. `src/tutorial.js`; `tests/tutorial.test.mjs`.
+Then "I was thinking it was just michelle and pixie, no rootbeer.  Michelle just is there to hold pixies hand to get her started.  She should be to the right of the board and holding both her hands to get her started.": Pixie and Michelle only; in step 1 they hold hands (`Rider.hold`).
+Then "The tutorial was suppose to take place in a big empty area with just a few rocks to learn to bonk.  No trail.  A whole new area just for the tutorial": its own field (`setTutorialField`).
+Must not break: no field = the world; no records; never forced.
 Also on the art style page ("Put the tutorial on the art style screen"; "It always takes place in default art style"): `#launchLearn`. Add-to-Home-Screen hint on the launch page (`#launchA2hs`; "It is impossible to play in landscape in browser").
 Details: `docs/features/tutorial.md`.
 
