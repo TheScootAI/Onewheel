@@ -124,6 +124,7 @@ test('the buffer: a tap in the air let go just before touchdown hops on landing,
   assert.equal(r.landed, r.land, 'it touched down when the dry run did: nothing hopped in the air (no double jump)');
   assert.equal(bufferedTap({ before: 0.15 }).pops.length, 1, 'let go 0.15 s before: too early, as today');
   assert.equal(bufferedTap({ before: 0.05, buffer: 0 }).pops.length, 1, 'JUMP_BUFFER 0: as today');
+  assert.equal(bufferedTap({ before: 0.05, tap: 0.25 }).pops.length, 1, 'held in the air, not tapped: nothing on landing');
 });
 
 test('the buffer is wall clock (SPEED_SCALE 1.25), mirrored riding switch, and works in Redwood', () => {
@@ -161,8 +162,9 @@ test('a buffered tap landing right at a rock is a plain hop: no bonk, no wait fo
 });
 
 /** In the air as if just off a lip (tuck 0), `at` s ago; press after `pressAt` more, held `hold` s. */
-function lipTap({ pressAt, hold = 0.08, coyote = COYOTE, clock = 1, sw = 1, tuck = 0, again = false }) {
+function lipTap({ pressAt, hold = 0.08, coyote = COYOTE, clock = 1, sw = 1, tuck = 0, again = false, redwood = false }) {
   const sim = new BoardSim([], FLAT);
+  if (redwood) applyControls(sim, 'redwood');
   sim.obstacles = false;
   sim.clock = sim.pace = clock;
   sim.coyote = coyote;
@@ -192,6 +194,7 @@ test('coyote time: a tap pressed just after rolling off a lip still hops when it
   // wall clock: 0.09 s of wall after the lip at clock 1.25 is inside; riding switch the same
   assert.deepEqual(lipTap({ pressAt: 0.09, clock: 1.25 }), [V_HOP]);
   assert.deepEqual(lipTap({ pressAt: 0.08, sw: -1 }), [V_HOP]);
+  assert.deepEqual(lipTap({ pressAt: 0.08, redwood: true }), [V_HOP], 'Redwood the same');
   // a release inside LIP_LATE is the lip hop as it always was, coyote or not
   assert.deepEqual(lipTap({ pressAt: 0.02, hold: 0.05, coyote: 0 }), [V_HOP]);
 });

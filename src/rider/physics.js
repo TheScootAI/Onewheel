@@ -113,7 +113,7 @@
 //     board's own field in wall seconds, 0 (the default: friends, tests, the autopilot) exactly as before; main.js
 //     sets the player's from JUMP_BUFFER and COYOTE. They never touch when a release on the ground counts or how
 //     big it is: a bonk is still only a release timed against the rock, on the ground.
-//     - `jumpBuffer`: a tap made entirely in the air (pressed and let go before the wheel is down, and not taken as
+//     - `jumpBuffer`: a tap made entirely in the air (pressed and let go within PRELOAD_TAP before the wheel is down, not taken as
 //       a lip hop) is kept, and if the wheel touches down within jumpBuffer of the release it hops right there: a
 //       plain hop (V_HOP), no charge, never a bonk or a wait for a rock (_pop(0) directly), not while a hard landing
 //       waits for its pull, not with the button held again (that press is its own release). Once only.
@@ -2004,7 +2004,7 @@ export class BoardSim {
         this.boosted = false;
         this.ready = 0;
         if (this.onPop) this.onPop(up, 0, charge);
-      } else if (this.jumpBuffer > 0 && this.pressAir) this.bufferAge = 0; // (a tap made in the air: kept for touchdown)
+      } else if (this.jumpBuffer > 0 && this.pressAir && this.pressAge <= PRELOAD_TAP * this.clock) this.bufferAge = 0; // (a tap made in the air: kept for touchdown)
       return;
     }
     this.charge = charge;
