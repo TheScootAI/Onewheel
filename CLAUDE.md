@@ -147,7 +147,7 @@ Read `docs/rules.md` ("Verifying changes") before claiming something works (`pla
 ```
 src/
   main.js  boot, game state, tick() / present(), debug hooks
-  offline.js  the service worker's registration
+  offline.js  service worker registration
   quality.js  detail presets
   input.js  keys, mouse, touch sticks, gamepad: one stick mapping
   controls.js  Redwood (Easy): the 25 mph cap
