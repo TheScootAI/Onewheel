@@ -11,6 +11,8 @@ Then: "Use Michelle and Pixie.  For the Pushback we would just need them to go f
 
 Then (2026-12-03): "I was thinking it was just michelle and pixie, no rootbeer.  Michelle just is there to hold pixies hand to get her started.  She should be to the right of the board and holding both her hands to get her started."
 
+Then (2026-12-03): "The tutorial was suppose to take place in a big empty area with just a few rocks to learn to bonk.  No trail.  A whole new area just for the tutorial"
+
 A short lesson in six steps. The player rides Pixie and Michelle teaches. Text only: Michelle speaks through a
 strip at the bottom of the screen and the cards (Pixie, the player, has one line of her own: "For science!").
 No voice lines were recorded for it (see "Not done").
@@ -30,46 +32,63 @@ phone must not end the lesson. Leaving, by the pause card's **Exit tutorial** or
   straight away.
 - **Do it again** restarts the lesson without a reload.
 
-## The place
+## The place: a field of its own
 
-The first great lake's shore, from z 3525 (`TUT.T0`). It is 331 m of trail and dead level (height -0.15),
-with the lake on one side. On it there is no bend, sign, drop, rock, root or berm, and the tightest radius
-is 84 m. The cabin is at least 9.9 m off the tread, and the dock comes to about 2 m of it around m 180.
-`tests/tutorial.test.mjs` pins all of that.
+The owner first asked for "an empty area with just a few rocks to bonk", and the first version ran on the first
+great lake's shore, on the endless trail, with trees round its start. Then: "The tutorial was suppose to take place
+in a big empty area with just a few rocks to learn to bonk.  No trail.  A whole new area just for the tutorial".
 
-**It is not an empty field.** The base forest is left as it is, so the first 50 m or so (tree density 1.0
-beside the start) run between trees with branches over the tread, and the tread sits on the basin's raised
-rim. The shore opens out from about m 50 on: water on one side, meadow and scattered trees on the other.
-Clearing trees for the tutorial would mean changing the forest (a base-world change), so that is left for
-the owner to decide.
+So the tutorial has a field of its own, `TUT.FIELD` (`src/tutorial.js`), laid only for `?tutorial=1` by `land.js`
+`setTutorialField` (`main.js` at boot, before anything samples the world, as a section is):
 
-**The base world is not changed.** The three rocks are an editor section (`tutorialSection()`, `land.js`
-`setSection`, the same overlay the trail editor's rides use). `main.js` lays it at boot for `?tutorial=1` only.
+- **Where.** Centred at world x -1429, z 5750, about 1.4 km to the side of the trail (1 km from it at the field's
+  nearest edge, 380 m out). Past 130 m from the trail `nearestTrail` reads `s = z`, so everything keyed on the trail
+  parameter is read at the field's z: the spot was picked (at 1 m steps) where no brush run, slow area, split, rut,
+  berm, deck or mountain is at any of those z, and `tests/tutorial.test.mjs` pins it.
+- **The floor.** Dead level out to `flat` (220 m from the middle): 1 m under the lowest of the land within `out`
+  (380 m). From 220 m the ground rises back into the land's own as a basin (`smoothstep` from 220 to 380 m), at most a
+  30% grade where a rider can go, and no step anywhere. The floor rides as firm as the tread (`surfaceHeight`'s `t`):
+  on grass a full lean tops out at 22 mph, under the buzz, and the pushback step could not be done.
+- **Nothing on it.** No trees out to `trees[0]` (240 m; the forest whole again by 330 m: `treeDensity`, and
+  `forest.js` plants no understory there either, `tutorialFieldCover`). `groundcover.js` lays only short grass cards
+  (`FIELD_GRASS`: 0.45 of the meadow's height) and flowers on it: no stones, stumps, logs, branches, ferns or big
+  grass clumps, so nothing to trip on, and bare ground within 6 m of each lesson rock so the rocks read. Traffic, sign
+  posts and wildlife are switched off as before; there is no trail, so no signs, berms or ruts to see.
+- **The rocks.** Three, the trail's own kind (`makeObstacle`'s dome, `SECTION_BUILDS.rock` at its biggest, size 0.6: 0.18 m high, 0.76 m across),
+  on the line at m 80, 98 and 104. They are in `obstacleAt` and `trailObstacles` (their `s` is their z, the trail
+  parameter's meaning out there) and drawn by `groundcover.js` as every rock on the tread is.
+- **The world outside it is the world.** With no field every `land.js` export is the section's (and so the base
+  world's) own, byte for byte; with it, outside `out` too. The `base*` exports the pickers read never see it.
+  Tested both ways, and `tests/sections.test.mjs`'s world hashes are unchanged.
 
-- `sectionRidable` builds all three rocks and drops none.
-- The base exports (`baseTrailObstacles`, ...) are untouched, so the sections-world hashes, the collider hash
-  and the taunt friendly-ride hash stay as they are.
-- The shore cannot be sculpted: a curve would move the lake's water, and `setSection` drops such features.
-  So beat 2 is "ride 40 m and steer both ways", not a marked bend.
-- A section in play already stops `segments.js` from saving times.
-
-The positions are metres of trail from `T0`, in `TUT` (`src/tutorial.js`):
+**The lesson's line** runs straight across the field in +z at x = -1429: positions are metres along it from
+`TUT.T0` (world z 5575), `tutorialAt(m)` stands a board there facing along it (`BoardSim.reset(s, at)`: a world
+stand, for a field with no trail), and `tutorialPlace(x, z)` reads back `m`, `lat` (off the line) and `r` (from the
+field's middle). The riders steer freely; the lesson's checks need no path:
 
 | | m | what |
 | --- | --- | --- |
 | `START` | 4 | stood beside the board; steps 1 to 3 start again here after a fall |
-| `MARK` | 44 | beat 2 ends here |
+| `MARK` | 44 | beat 2 ends after `MARK - START` metres ridden (any way: `sim.distance`), steered both ways |
 | `BONK_FROM` | 55 | beat 4a starts (again) here |
-| `ROCKS` | 80, 98, 104 | one rock, then a pair (section rocks of size 0.4: h 0.135 m) |
+| `ROCKS` | 80, 98, 104 | one rock, then a pair |
 | `PAIR_FROM` | 86 | beat 4b starts (again) here |
 | `PUSH_FROM` | 118 | the pushback run starts here, stood still |
-| `PUSH_END` | 318 | got this far without bailing: "Out of shore", back to `PUSH_FROM` |
-| `LEVEL_END` | 331 | the level shore ends |
+| `PUSH_END` | 340 | got this far without bailing: "Out of field", back to `PUSH_FROM` (still 45 m short of the floor's edge) |
 
-The beach is the same as on the endless trail, except:
-
-- Trail traffic, sign posts and wildlife are switched off.
-- Friends' chatter is cleared every tick and `speak()` returns early. The friends talk only through the strip.
+- **The rocks' beats start on the line** (within `LINE`, 4 m, facing along it, short of the rocks): anywhere else
+  the board is put at `BONK_FROM` / `PAIR_FROM`. Steering wider than 12 m past the rocks is a miss.
+- **Back to the lesson.** Riding more than `WANDER` (15 m) off the floor puts the board back where the beat began
+  ("Back to the lesson."); a beat with no place of its own (look, taunt) goes back abreast of where it began.
+- **Michelle on the field** (`buddy.js` `_fieldStep`, `friends.field`): there is no trail to lead along, so once she
+  lets go of Pixie's hands she rides 3 m to Pixie's right and 1.5 m ahead (in the chase camera's view), at Pixie's pace
+  plus what closes the gap; with Pixie stopped she pulls up where she is (or creeps up to her spot if it is ahead);
+  racing (the taunt beat), 14 m ahead. Her spot is never within 2.5 m of a lesson rock. No planned falls; down in a
+  pile-up, she gets up beside Pixie; `friends.place` (every reset) stands her beside Pixie. `separate` keeps them
+  apart as ever. With no field (every other ride) none of this runs.
+- Measured headless (`tests/tutorial.test.mjs`): an autopilot along the line at 10 mph over the three rocks without a
+  fall; flat out from `PUSH_FROM` the buzz comes at m 148 and the nosedive at about m 220, the board at rest on the floor.
+  Pixie down, Michelle stands by on her own side, clear of the body; down herself, she gets up where she fell.
 
 ## Who and how
 
@@ -79,6 +98,7 @@ The beach is the same as on the endless trail, except:
   player's own pick is kept, and leaving the tutorial (a reload without `?tutorial`) rides it again.
 - **The one friend is Michelle** (`tutorialFriends()`: `['michelle']`), whatever the Friends step says. No
   Rootbeer, no HowLau. The saved Friends pick (`tf-friends`) is not changed.
+- **Quiet:** friends' chatter is cleared every tick and `speak()` returns early. The friends talk only through the strip.
 - **Controls:** Skyline, whatever the saved pick (`setControls('skyline', false)`: not saved). Redwood's
   25 mph cap would make the pushback step impossible.
 - **Health and the ambulance are off** (`health.enabled = false`). A fall resets the board to the start of
@@ -153,8 +173,8 @@ The owner: "Michelle just is there to hold pixies hand to get her started.  She 
   when step 1 begins (at boot, or behind Do it again's fade). They let go over `HELP.LET_GO` (0.3 s) as soon as Pixie is not stood off (any riding input) or her board has rolled `HELP.MOVED` (0.3 m).
   (stood still and off again, they take hold again over the same time). Once they have let go and step 1 is done, Michelle turns round where she stands: her board's yaw eases back to
   the way Pixie faced over `HELP.TURN` (0.9 s), turning about her hips. When the turn is done and Pixie is more
-  than `RIDER_SPACE` + 0.15 m from her, the pin goes and the buddy rides on from that very spot, behind Pixie, as
-  any friend (it follows, then takes the front as `buddy.js` decides). No `place()`, no jump.
+  than `RIDER_SPACE` + 0.15 m from her, the pin goes and the buddy rides on from that very spot, on the field's
+  rule (`_fieldStep`: beside Pixie, on her right, see "The place"). No `place()`, no jump.
 - **Never ridden through.** Pinned, she is out of `separate`, so `tutHelp` keeps Pixie from coming any closer
   than she was (0.62 m at first, ratcheting up to `RIDER_SPACE` as Pixie rides off): a Pixie who steers right
   at once rides at her and she steps away, at 3 m/s at most (`HELP_DODGE`). Measured: full right steer from the
@@ -164,7 +184,7 @@ The owner: "Michelle just is there to hold pixies hand to get her started.  She 
   pauses, never sees Michelle snap back beside her: the turn starts once step 1 is over or the board has rolled
   `HELP.MOVED`, and until then the hands only let go and take hold again where she stands.
 - **After a fall.** Steps 1 to 3 start again at `START`, but only step 1 holds hands: a fall in steps 2 or 3
-  puts Michelle back ahead as ever (`friends.place`). Do it again goes back to step 1, and the hands again.
+  puts Michelle back beside her (`friends.place`, on the field: 3 m to her right). Do it again goes back to step 1, and the hands again.
 - **A look only.** No physics, health or beat logic changed: the player's board rides exactly as before, and the
   beat still ends on "rolling, stepped on".
 
@@ -184,21 +204,29 @@ The owner: "Michelle just is there to hold pixies hand to get her started.  She 
 
 ## Files
 
-- `src/tutorial.js`: `TUT`, `tutorialS`, `tutorialSection`, `TUTORIAL_RIDER`, `tutorialFriends`, `HELP`,
+- `src/tutorial.js`: `TUT` (and `TUT.FIELD`), `tutorialAt`, `tutorialPlace`, `tutorialFieldDef`, `TUTORIAL_RIDER`, `tutorialFriends`, `HELP`,
   `helperSpot`, `holdPoints`, `controlNames`, `BEATS`, `Tutorial`, `tutorialCard`.
-- `src/rider/rider.js` `hold`, `_holdHands`, `HOLD_FACE`; `src/rider/friends.js` `pin` (`pinned`).
+- `src/world/land.js` "The tutorial field": `setTutorialField`, `tutorialField`, `tutorialFieldCover` and the wrappers
+  of `groundHeight`, `surfaceHeight`, `treeDensity`, `openness`, `obstacleAt`, `trailObstacles`; `groundcover.js` and
+  `forest.js` read `tutorialFieldCover`; `physics.js` `reset(s, at)`.
+- `src/rider/rider.js` `hold`, `_holdHands`, `HOLD_FACE`; `src/rider/friends.js` `pin` (`pinned`), `field`;
+  `src/rider/buddy.js` `_fieldStep`, `_fieldSpot`, `_fieldPlace` (`FIELD_*`).
 - `src/main.js`:
   - `TUTORIAL` at boot; the ride settings above.
   - `tutFeed`, `tutWants`, `tutJump`, `openCard`, `pickCard`, `leaveTutorial`, `tutPrompt`, `tutHelp` (step 1's hands).
   - `window.__tf.tutorial`: `tut`, `on`, `m()`, `card`, `state`, `pick(id)`, `skip()`, `run(seconds, input)`, `help`,
     `hands()` (m between each pair of hands, the phase, how far apart the two boards are).
 - `src/times.js` `showCard`; `index.html` `#learnBtn`, `#tut` and the card CSS.
-- `tests/tutorial.test.mjs` (14 tests). `.claude/hooks/check-edit.sh` maps `tutorial.js` to it.
+- `tests/tutorial.test.mjs` (19 tests); `tests/helpers.mjs` `hitObstacle` starts a field rock's run on the field. `.claude/hooks/check-edit.sh` maps `tutorial.js` to it.
 
 ## Rules that must not break
 
-- **The base world is untouched.** The rocks are a section laid only for `?tutorial=1`. Never add tutorial
-  things to `land.js`'s own lists.
+- **The world is untouched.** The field is laid only for `?tutorial=1` (`setTutorialField`); with none, every
+  export is the world's own, and outside the field too. Never add tutorial things to `land.js`'s own lists or the
+  `base*` exports. Friends without a field ride exactly as before (`buddy.field` null).
+- **The field stays clear of the trail's things.** Past 130 m off the trail everything keyed on `s` reads the
+  field's z: moving `TUT.FIELD` needs a z range with no brush run, slow area, split, rut, berm, deck or mountain
+  (the test checks).
 - **`tutorial.js` stays headless** (a test reads its imports).
 - **Nothing pushes the player:** no score, timer, records, health or ambulance in the tutorial, and it is never forced.
 - **The pushback pause is at the first buzz** of beat 6, once, and the run goes on to the bail. The bail is the
@@ -232,6 +260,17 @@ The owner: "Michelle just is there to hold pixies hand to get her started.  She 
   again. Steering right at once, steering left, creeping, jump then stand: no snap, never ridden through. No
   console errors. The goofy mirror checked headless (the hands reach their points). The hands are measured at
   the wrist joints: the two hand meshes overlap there rather than clasp finger by finger.
+- The field (2026-12-04), headless Chromium at 844 x 390, `?tutorial=1`: screenshots at the start (Pixie and Michelle
+  holding hands on an open meadow, no trail, no tree in view down the line; hills in the haze), looking across toward
+  the trail's side (the forest only as a far line of trees past the rim), and at the rock pair (two dark rocks on bare
+  patches in the short grass). **The rocks are small:** a rock 0.18 m high reads clearly from about 15 m; from
+  `BONK_FROM` (25 m short of it) the chase camera has Pixie's body over the line and the rock is not yet seen.
+  Driven through every beat with real inputs (`__tf.tutorial.run`): the hands let go and Michelle is free by 4 s, rides
+  beside Pixie (never under 1.98 m) through beats 2 to 5; real bonks at 10 mph at rock 1 and the pair; look and taunt;
+  the pushback run buzzes at m 149 (the card), the nosedive at m 220, 45 m from the field's middle; debrief, finish.
+  Ridden off at an angle at 16 mph: no fall on the rim, "Back to the lesson." at 235 m from the middle, the board back
+  at `START` with Michelle 3 m beside it. Beat 4 begun 10 m off the line: the board put at `BONK_FROM`, on the line.
+  No console errors. No collider (forest, cover, structures, signs, landmarks...) within 0.6 m of the line from m -10 to 350.
 - Not verified: frame rate, sound, real touch and gamepad input, and how it feels to a new rider.
 
 ## Not done
@@ -246,4 +285,16 @@ Original CLAUDE.md text, before step 1's hands (2026-12-03):
 
 ```
 (the owner: "Should we make a tutorial level to teach people about the Onewheel and the controls and pushback and how to bonk?  Could even have it be a bit funny about having a friend help you get on the board to get started?  Could take place in an empty area with just a few rocks to bonk?"; then "Use Michelle and Pixie.  For the Pushback we would just need them to go forward as fast as they can until the feel the vibration, pause the game and explain it to them, then have them continue until they bail?  Could teach them to look behind and taunt as well.") Six text-only steps on the first great lake's shore with three section rocks; Michelle and Pixie, Skyline, no health; a pause at the first buzz. Ride step row, `?tutorial=1`. `src/tutorial.js`; `tests/tutorial.test.mjs`.
+```
+
+Original CLAUDE.md text, before the field (2026-12-04; the quick facts and the headless list were shortened to make room):
+
+```
+**Headless-testable core** (tests and autopilot depend on it) must not import three.js or touch the DOM: `util.js`, `controls.js`, `adapt.js`, `ambulance.js`, `health.js`, `voiceslice.js`, `course.js`, `timeofday.js`, `boardstyle.js`, `styles.js`, `menuflow.js`, `riderload.js`, `padnav.js`, `rumble.js`, `segments.js`, `pileup.js`, `chatter.js`, `rider/{physics,buddy,idle,dims,ragdoll}.js`, `world/{land,fauna,passersby,lakeplan,paper,treemetrics,sidewinder,skillplan,brushplan,slowplan,bermjumps,burnplan,meadowcards,vistaplan,sections,sectioncheck,sectionload}.js`.
+Also headless: `tutorial.js`.
+(the owner: "Should we make a tutorial level to teach people about the Onewheel and the controls and pushback and how to bonk?  Could even have it be a bit funny about having a friend help you get on the board to get started?  Could take place in an empty area with just a few rocks to bonk?"; then "Use Michelle and Pixie.  For the Pushback we would just need them to go forward as fast as they can until the feel the vibration, pause the game and explain it to them, then have them continue until they bail?  Could teach them to look behind and taunt as well.") Six text-only steps on a lake shore, Skyline, no health; a pause at the first buzz. `src/tutorial.js`; `tests/tutorial.test.mjs`.
+Then "I was thinking it was just michelle and pixie, no rootbeer.  Michelle just is there to hold pixies hand to get her started.  She should be to the right of the board and holding both her hands to get her started.": the player is Pixie, Michelle the one friend; step 1 they hold hands (`Rider.hold`, friends.js `pin`).
+Must not break: the base world (a `setSection` overlay); no records; never forced.
+- Run: `npm run dev` (:5173; `tools/wt-setup.sh` in a worktree) · ship: `publish` skill · rules: `docs/rules.md`.
+- Where: `tools/where.mjs <kind>` (trail features), `src/world/land.js` (the world), `src/rider/physics.js` (the board; sign conventions in its header), `src/main.js` (loop, `window.__tf`).
 ```

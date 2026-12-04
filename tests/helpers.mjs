@@ -115,6 +115,7 @@ export function hitObstacle(ob, speed, offset, { hold = 0.08, push = null, pushD
   const sw = ride === 'switch' ? -1 : 1;
   const run = (releaseAt, contactAt) => {
     const sim = new BoardSim([], ob.s - speed * 4);
+    if (ob.field) sim.reset(ob.s - speed * 4, { x: ob.x, z: ob.z - speed * 4, yaw: 0 }); // (a rock on the tutorial's field: no trail there, the run is along +z)
     if (ride === 'redwood') applyControls(sim, 'redwood');
     if (sw < 0) sim.yaw = wrapAngle(sim.yaw + Math.PI);
     const r = { sim, contactAt: null, bonked: false, up: 0, bonk: 0, charge: 0, boosted: false, air: 0, peak: 0, vBefore: 0, vAfter: 0, vUp: 0, vLand: 0, impact: 0, maxPreload: 0 };

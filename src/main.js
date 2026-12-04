@@ -3,7 +3,7 @@ import { pickQuality, renderRatio, saveQuality } from './quality.js';
 import { applyControls } from './controls.js';
 import { Environment, installShaderPatches, shared } from './world/env.js';
 import { Terrain, makeTerrainMaterial, GROUND_LAYERS } from './world/terrain.js';
-import { trailAhead, trailDX, trailX, trailLength, nearestTrail, placeAt, setCourse, setSection, LOOKOUTS, PLACE_PERIOD } from './world/land.js';
+import { trailAhead, trailDX, trailX, nearestTrail, placeAt, setCourse, setSection, setTutorialField, LOOKOUTS, PLACE_PERIOD } from './world/land.js';
 import { pickCourse } from './course.js';
 import { loadSection } from './sectionload.js';
 import { TIME, TIME_NAME, saveTime, headlightWanted, headlightLevel } from './timeofday.js';
@@ -70,7 +70,7 @@ import { SegmentTimer, finishText } from './segments.js';
 import { TimesPanel } from './times.js';
 import { formatStart, nextOccurrence, parseStart, startFor, startLabel as checkpointLabel, stepKind } from './checkpoints.js';
 import { STEPS, nextStep, backStep, firstStep, toggleFriend, friendsText, startLabel, navFor, cycle } from './menuflow.js';
-import { HELP, TUT, TUTORIAL_RIDER, Tutorial, controlNames, helperSpot, holdPoints, tutorialCard, tutorialFriends, tutorialS, tutorialSection } from './tutorial.js';
+import { HELP, TUT, TUTORIAL_RIDER, Tutorial, controlNames, helperSpot, holdPoints, tutorialAt, tutorialCard, tutorialFieldDef, tutorialFriends, tutorialPlace } from './tutorial.js';
 
 const params = new URLSearchParams(location.search);
 const quality = pickQuality(params, { touch: navigator.maxTouchPoints > 0 }); // (an iPad says it is a Mac; its touch points give it away)
@@ -96,9 +96,10 @@ setCourse(course); // before anything samples the world
 // laid over the world here, before anything samples it. Without ?section= nothing here runs and the world is the world.
 const section = params.has('section') && course !== 'sidewinder' ? await loadSection(params.get('section')) : null;
 // Learn to ride (?tutorial=1: the title screen's Learn to ride row reloads with it; tutorial.js, docs/features/tutorial.md): the
-// lesson's three rocks laid over the world here, as a section (the base world untouched), before anything samples it.
+// lesson's own field (no trail, no trees, three rocks: land.js setTutorialField) laid here, far off to the side of the trail,
+// before anything samples the world. Without ?tutorial=1 nothing here runs and the world is the world.
 const TUTORIAL = params.get('tutorial') === '1' && course !== 'sidewinder' && !section;
-if (TUTORIAL) setSection(tutorialSection());
+if (TUTORIAL) setTutorialField(tutorialFieldDef());
 const AUTORIDE_KEY = 'tf-autoride'; // (sessionStorage, read once) the tutorial's "Ride the trail": the reload starts a ride at once
 const hud = new Hud();
 const BUILD_TEXT = 'build ' + __BUILD__ + (section && !section.error ? ' · ' + section.summary : '');
@@ -269,7 +270,7 @@ async function boot() {
   const terrain = new Terrain(scene, makeTerrainMaterial(await groundTextures, renderer, quality));
   // (the Sidewinder ride starts at its trailhead: the first place is the downhill itself)
   // (a section's ride starts a little before its zone, checkpoints.js LEAD; ?z= and ?start= still win)
-  const homeS = TUTORIAL ? tutorialS(TUT.START) : course === 'sidewinder' ? placeAt(1).head : section && !section.error ? section.start : 0;
+  const homeS = TUTORIAL ? tutorialAt(TUT.START).z : course === 'sidewinder' ? placeAt(1).head : section && !section.error ? section.start : 0;
   // Start at a checkpoint (checkpoints.js, docs/features/checkpoints.md): `?start=ruts` / `ruts:2`, or a pick
   // carried over a reload for detail, time or ride (sessionStorage, read once). Never kept in localStorage,
   // so the next visit starts at the trailhead again. `?z=` (metres of trail) still wins.
@@ -292,7 +293,9 @@ async function boot() {
     if (st) startS = st.s;
     else startPick = { kind: 'start', n: 0 };
   }
-  terrain.update(trailX(startS), startS, true);
+  // (the tutorial's field has no trail: its board stands in the world, tutorial.js tutorialAt; startAt goes with startS)
+  let startAt = TUTORIAL ? tutorialAt(TUT.START) : null;
+  terrain.update(startAt ? startAt.x : trailX(startS), startS, true);
 
   hud.progress(0.85, 'Scattering ferns and stones');
   await nextFrame();
@@ -357,6 +360,7 @@ async function boot() {
   const landmarks = new Landmarks(scene, structures.material, quality, renderer); // TV towers, barns, pylons... (land.js trailLandmarks)
   const skills = new Skills(scene, structures.material); // seesaws, skinnies, log rides... in the middle of the trail (world/skillplan.js)
   const sim = new BoardSim([forest, cover, structures, signs, landmarks, greatLakes, skills, LOOKOUTS], startS); // (LOOKOUTS: a mountain lookout's bench, rail fence, signpost and cairn, land.js lookoutPlan)
+  if (startAt) sim.reset(startS, startAt);
   const board = makeBoard();
   scene.add(board);
   // the board's resting angle on its tail (the Workshop's: workshop.js), for a rider stepping off at a stop (stepoff.js)
@@ -484,6 +488,7 @@ async function boot() {
       });
   });
   friends.rest = REST; // (their boards are the same model as the player's)
+  if (TUTORIAL) friends.field = tutorialFieldDef(); // (the tutorial's field has no trail: Michelle rides beside Pixie, buddy.js _fieldStep)
   const friendButtons = [...document.querySelectorAll('#friendPick button[data-f]')];
   const isFriend = (n) => friendButtons.some((b) => b.dataset.f === n);
   let friendNames = null;
@@ -888,7 +893,7 @@ async function boot() {
     const fell = sim.crashed || rider.fall.active; // (a fall's time counts in a segment; R on the board is a reset: segments.js)
     setTimeout(() => {
       if (TUTORIAL) {
-        resetTo(tutorialS(tut.onRespawn())); // (the tutorial: back where the step began, stood beside the board)
+        tutReset(tut.onRespawn()); // (the tutorial: back where the step began, stood beside the board)
         help.phase = ''; // (behind the fade: step 1's hands may take hold again)
       } else {
         sim.respawn();
@@ -1003,15 +1008,16 @@ async function boot() {
       rideOverLine(ambulance.reason, lastFall),
     );
   }
-  /** Everything back to trail parameter s (the start, or a checkpoint): no ambulance, full health, distance from here. */
-  function resetTo(s) {
+  /** Everything back to trail parameter s (the start, or a checkpoint): no ambulance, full health, distance from here. `at`: stood there in the world instead (the tutorial's field: physics.js reset). */
+  function resetTo(s, at = null) {
     rumble.stop();
     ambulance.reset();
     health.reset();
     rescue.clear();
     sound.siren(0);
     startS = s;
-    sim.reset(s);
+    startAt = at;
+    sim.reset(s, at);
     sim.distance = 0;
     sim.battery = 1;
     sim.crashCause = '';
@@ -1032,7 +1038,7 @@ async function boot() {
     hud.fade(true);
     setTimeout(() => {
       rideOver.hide();
-      resetTo(startS);
+      resetTo(startS, startAt);
       resetTaunt();
       newRideState();
       respawning = false;
@@ -1216,10 +1222,13 @@ async function boot() {
   // (times.js showCard) over the stopped ride, state 'paused' with timesOpen, so B / Esc / P / Start and the focus ring work as there.
   const tut = new Tutorial();
   let cardOpen = ''; // the tutorial card showing: '' | 'pushback' | 'debrief' | 'finish' | 'pause'
-  const tutNt = {};
+  const tutAt = {};
+  const tutPl = {};
+  /** Everything back to `m` metres along the lesson's line, stood beside the board facing along it (resetTo). */
+  const tutReset = (m) => resetTo(tutorialAt(m, tutAt).z, { ...tutAt });
   const coarse = matchMedia('(pointer: coarse)');
   document.body.classList.toggle('tutorial', TUTORIAL);
-  const tutM = () => trailLength(TUT.T0, nearestTrail(sim.x, sim.z, tutNt).s); // metres of trail into the lesson
+  const tutM = () => tutorialPlace(sim.x, sim.z, tutPl).m; // metres along the lesson's line (the field has no trail)
   const tutFriends = () => [riderLabel(tutorialFriends()[0]), riderLabel(riderChoice || TUTORIAL_RIDER)]; // [the friend who teaches, the player's rider]
   // Step 1, getting on (the owner: "Michelle just is there to hold pixies hand to get her started.  She should be to the
   // right of the board and holding both her hands to get her started."): Michelle stands at the right of Pixie's board,
@@ -1303,7 +1312,7 @@ async function boot() {
   }
   /** What the ride did this frame, for tutorial.js (read only: nothing here changes the ride). */
   const tutFeed = (inp = {}) => ({
-    m: tutM(), v: sim.v, steer: inp.steer || 0, crashed: sim.crashed || rider.fall.active, cause: sim.crashCause,
+    ...tutorialPlace(sim.x, sim.z, tutPl), head: Math.cos(sim.yaw), dist: sim.distance, v: sim.v, steer: inp.steer || 0, crashed: sim.crashed || rider.fall.active, cause: sim.crashCause,
     off: rider.stepOff.state === 'off', stops: rider.stepOff.stops, bonks: tutBonks, look: chase.lookBack, mode: friends.mode, haptic: sim.haptic,
   });
   /** Do what the lesson asks: put the board back (behind the fade) or open a card. */
@@ -1320,7 +1329,7 @@ async function boot() {
     respawnTimer = -1;
     hud.fade(true);
     setTimeout(() => {
-      resetTo(tutorialS(m));
+      tutReset(m);
       help.phase = ''; // (behind the fade: step 1's hands may take hold again)
       respawning = false;
       hud.fade(false);
@@ -1389,7 +1398,7 @@ async function boot() {
   const tutEl = { step: document.getElementById('tutStep'), line: document.getElementById('tutLine'), text: document.getElementById('tutText') };
   function tutPrompt() {
     const device = input.pad ? 'pad' : coarse.matches ? 'touch' : 'keys';
-    const p = tut.prompt(controlNames(device, input.padFamily), tutFriends(), { m: tutM(), metric: hud.metric });
+    const p = tut.prompt(controlNames(device, input.padFamily), tutFriends(), { dist: sim.distance, metric: hud.metric });
     const key = p.step + p.who + p.line + p.text;
     if (key === tutShown) return;
     tutShown = key;

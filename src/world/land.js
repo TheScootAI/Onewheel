@@ -6243,11 +6243,140 @@ export function setSection(input) {
   return S.report;
 }
 
+// --- The tutorial field ------------------------------------------------------------------------
+// The owner: "Could take place in an empty area with just a few rocks to bonk?"; then "The tutorial was suppose
+// to take place in a big empty area with just a few rocks to learn to bonk.  No trail.  A whole new area just for
+// the tutorial". A field of its own, laid only for ?tutorial=1 (tutorial.js tutorialField, main.js), far off to the
+// side of the trail, where nothing of the trail's reaches: a level floor out to `flat` m from its middle, the land
+// rising round it as a basin (the floor is the lowest of the land within `out`, less FIELD_SINK, and eases into the
+// land's own between `flat` and `out`), no trees inside `trees[0]` (the forest whole again by `trees[1]`), and the
+// lesson's rocks: the trail's own kind (makeObstacle's dome, SECTION_BUILDS.rock), in obstacleAt and trailObstacles
+// (their `s` is their z, the trail parameter's own meaning). The names below wrap the section's (and so the base
+// world's): with no field each is the section's own, byte for byte, and outside `out` it is too. Nothing above this
+// line reads FIELD, so no picker or place moves for it. docs/features/tutorial.md.
+let FIELD = null;
+const FIELD_SINK = 1; // m the floor lies under the lowest of the land round it
+const FIELD_GRID = 10; // m: the spacing that lowest is looked for at
+const FIELD_FIRM = 0.05; // the floor is firm (tread-like to the wheel) until the rim has risen this far into the land's own
+/** The tutorial field laid now ({ x, z, h (its floor), flat, out, trees, rocks }), or null. */
+export const tutorialField = () => FIELD;
+/**
+ * Lay the tutorial field (`def`: { x, z, flat, out, trees: [bare, whole], rocks: [{ id, x, z, size }] }), or take it up (null).
+ * Returns the laid record. Laid before anything samples the world (main.js at boot), as a section is.
+ */
+export function setTutorialField(def) {
+  FIELD = null;
+  if (!def) return null;
+  const { x, z, flat, out } = def;
+  let lo = Infinity;
+  for (let dz = -out; dz <= out; dz += FIELD_GRID) for (let dx = -out; dx <= out; dx += FIELD_GRID) if (dx * dx + dz * dz <= out * out) lo = Math.min(lo, secGroundHeight(x + dx, z + dz));
+  const R = SECTION_BUILDS.rock;
+  const rocks = (def.rocks || []).map((r, i) => {
+    const t = (clampTo(r.size ?? 0.4, R.size) - R.size[0]) / (R.size[1] - R.size[0]);
+    const variant = hash2i(Math.round(r.x * 8), Math.round(r.z * 8) + 4409, SEED) / 4294967296;
+    const yaw = variant * Math.PI;
+    const half = R.half[0] + t * (R.half[1] - R.half[0]);
+    return { k: -1001 - i, type: 'rock', s: r.z, x: r.x, z: r.z, yaw, sin: Math.sin(yaw), cos: Math.cos(yaw), h: R.h[0] + t * (R.h[1] - R.h[0]), a: half, b: half, variant, authored: r.id || 'field-rock' + (i + 1), field: true };
+  });
+  rocks.sort((p, q) => p.s - q.s);
+  FIELD = { x, z, h: lo - FIELD_SINK, flat, out, trees: def.trees || [flat, out], rocks };
+  return FIELD;
+}
+/** 0 on the field's level floor, rising to 1 where the land is its own again (`out`). */
+function fieldW(x, z) {
+  const dx = x - FIELD.x;
+  const dz = z - FIELD.z;
+  if (dx > FIELD.out || dx < -FIELD.out || dz > FIELD.out || dz < -FIELD.out) return 1;
+  return smoothstep(FIELD.flat, FIELD.out, Math.sqrt(dx * dx + dz * dz));
+}
+/**
+ * What may grow at (x, z) in the field (groundcover.js): 0 outside it (all as ever), 1 on it (grass and flowers kept
+ * short, no stone, stump, log, branch, fern or clump to trip on), 2 within `clear` m of a lesson rock (bare ground: the rock shows).
+ */
+export function tutorialFieldCover(x, z, clear = 6) {
+  if (FIELD === null) return 0;
+  const dx = x - FIELD.x;
+  const dz = z - FIELD.z;
+  if (dx * dx + dz * dz >= FIELD.trees[1] * FIELD.trees[1]) return 0;
+  for (const o of FIELD.rocks) if (Math.hypot(x - o.x, z - o.z) < clear) return 2;
+  return 1;
+}
+const _fg = { h: 0, d: 0, t: 0, s: 0, q: 0, b: 0 };
+function fldGroundHeight(x, z, out) {
+  if (FIELD === null) return secGroundHeight(x, z, out);
+  const w = fieldW(x, z);
+  if (w === 1) return secGroundHeight(x, z, out);
+  const o = out || _fg;
+  const h = FIELD.h + (secGroundHeight(x, z, o) - FIELD.h) * w;
+  o.h = h;
+  return h;
+}
+const _fs = { h: 0, s: 0, d: 0, t: 0, q: 0, b: 0, r: 0, g: 0, rh: 0, ra: 0, deck: null, under: 0 };
+function fldSurfaceHeight(x, z, out) {
+  if (FIELD === null) return secSurfaceHeight(x, z, out);
+  const w = fieldW(x, z);
+  if (w === 1) return secSurfaceHeight(x, z, out);
+  const o = out || _fs;
+  const h = FIELD.h + (secSurfaceHeight(x, z, o) - FIELD.h) * w;
+  o.h = o.under = h;
+  // the floor rides as firm as the tread (physics.js onTrail reads t): on duff and grass (ROLL_OFF) a full lean
+  // tops out at 22 mph, under the buzz, and the pushback step could not be done. The rim is the land's own.
+  if (w < FIELD_FIRM) o.t = (1.5 * w) / FIELD_FIRM;
+  return h;
+}
+/** (the forest's density, nothing on the field) */
+function fieldTrees(x, z) {
+  const dx = x - FIELD.x;
+  const dz = z - FIELD.z;
+  const [a, b] = FIELD.trees;
+  if (dx > b || dx < -b || dz > b || dz < -b) return 1;
+  return smoothstep(a, b, Math.sqrt(dx * dx + dz * dz));
+}
+function fldTreeDensity(x, z) {
+  if (FIELD === null) return secTreeDensity(x, z);
+  const k = fieldTrees(x, z);
+  return k === 1 ? secTreeDensity(x, z) : k === 0 ? 0 : secTreeDensity(x, z) * k;
+}
+function fldOpenness(x, z) {
+  if (FIELD === null || fieldTrees(x, z) === 1) return secOpenness(x, z);
+  return (1 - fldTreeDensity(x, z)) * (1 - 0.85 * granite(x, z)); // (openness's own rule, on the field's density)
+}
+function fldObstacleAt(x, z, out) {
+  let best = secObstacleAt(x, z, out);
+  if (FIELD === null) return best;
+  for (const o of FIELD.rocks) {
+    if (o.z < z - 1.5 || o.z > z + 1.5) continue;
+    const ex = x - o.x;
+    const ez = z - o.z;
+    const u = (ex * o.sin + ez * o.cos) / o.a;
+    const w = (ex * o.cos - ez * o.sin) / o.b;
+    if (u <= -1 || u >= 1 || w <= -1 || w >= 1) continue;
+    const y = o.h * (1 - u * u) * (1 - w * w); // (makeObstacle's dome)
+    if (y > best) {
+      best = y;
+      if (out) out.ob = o;
+    }
+  }
+  return best;
+}
+function fldTrailObstacles(s0, s1, out = []) {
+  const n0 = out.length;
+  secTrailObstacles(s0, s1, out);
+  if (FIELD === null) return out;
+  const n = out.length;
+  for (const o of FIELD.rocks) if (o.s >= s0 && o.s < s1) out.push(o);
+  if (out.length > n) {
+    const tail = out.splice(n0).sort((p, q) => p.s - q.s);
+    for (const o of tail) out.push(o);
+  }
+  return out;
+}
+
 export {
   secTrailX as trailX, secTrailDX as trailDX, secTrailAhead as trailAhead, secTrailLength as trailLength, secTrailCurvature as trailCurvature, secTrailHeading as trailHeading,
-  secWanderOnly as wanderOnly, secNearestTrail as nearestTrail, secGroundHeight as groundHeight, secSurfaceHeight as surfaceHeight, secTrailHeight as trailHeight,
-  secTreeDensity as treeDensity, secOpenness as openness, secDirtDistance as dirtDistance, secBermSideAll as bermSide, secBermStrength as bermStrength, secTrailBerms as trailBerms,
-  secTrailObstacles as trailObstacles, secObstacleAt as obstacleAt, secTrailDrops as trailDrops, secTreadPlain as treadPlain, secOnDeck as onDeck, secRutHeight as rutHeight, secRutAhead as rutAhead,
+  secWanderOnly as wanderOnly, secNearestTrail as nearestTrail, fldGroundHeight as groundHeight, fldSurfaceHeight as surfaceHeight, secTrailHeight as trailHeight,
+  fldTreeDensity as treeDensity, fldOpenness as openness, secDirtDistance as dirtDistance, secBermSideAll as bermSide, secBermStrength as bermStrength, secTrailBerms as trailBerms,
+  fldTrailObstacles as trailObstacles, fldObstacleAt as obstacleAt, secTrailDrops as trailDrops, secTreadPlain as treadPlain, secOnDeck as onDeck, secRutHeight as rutHeight, secRutAhead as rutAhead,
   // the base world's own, for the pickers (see above): whatever picks where things stand reads these
   trailX as baseTrailX, trailDX as baseTrailDX, trailAhead as baseTrailAhead, trailLength as baseTrailLength, trailCurvature as baseTrailCurvature, trailHeading as baseTrailHeading,
   wanderOnly as baseWanderOnly, nearestTrail as baseNearestTrail, groundHeight as baseGroundHeight, surfaceHeight as baseSurfaceHeight, trailHeight as baseTrailHeight,

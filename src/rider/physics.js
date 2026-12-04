@@ -739,20 +739,23 @@ export class BoardSim {
     this.reset(s);
   }
 
-  /** Stand the board on the trail at parameter s, stationary and upright. */
-  reset(s) {
+  /**
+   * Stand the board on the trail at parameter s, stationary and upright; or, with `at` ({ x, z, yaw }), there in
+   * the world instead (the tutorial's field, which has no trail: tutorial.js tutorialAt).
+   */
+  reset(s, at = null) {
     this.bodyHit = false; // the last fall was the body's (see "Body"; rider.js startFall)
     // on the trail's centre line, or in a boulder garden's corridor / on a split's path (world/slowplan.js trailLane)
     const lane = trailLane(s);
     const ldx = trailDX(s);
     const linv = 1 / Math.sqrt(1 + ldx * ldx);
-    this.x = trailX(s) + linv * lane;
-    this.z = s - ldx * linv * lane;
+    this.x = at ? at.x : trailX(s) + linv * lane;
+    this.z = at ? at.z : s - ldx * linv * lane;
     this.y = surfaceHeight(this.x, this.z, _g);
     // free-fall body tracked alongside the ground (see _advance)
     this.fy = this.groundY = this.y;
     this.fvy = 0;
-    this.yaw = trailHeading(s);
+    this.yaw = at ? at.yaw : trailHeading(s);
     this.steer0 = 0; // the steer held as the wheel left the ground: the carve that carries on in the air
     this.moveYaw = this.yaw; // the way the board travels over the ground: the nose's on the ground, its own in the air
     this.slip = 0; // rad: the slip angle of the last touchdown (|nose - way of travel|)
