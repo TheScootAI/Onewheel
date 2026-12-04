@@ -6,7 +6,7 @@ import { Terrain, makeTerrainMaterial, GROUND_LAYERS } from './world/terrain.js'
 import { trailAhead, trailDX, trailX, nearestTrail, placeAt, setCourse, setSection, setTutorialField, LOOKOUTS, PLACE_PERIOD } from './world/land.js';
 import { pickCourse } from './course.js';
 import { loadSection } from './sectionload.js';
-import { TIME, TIME_NAME, saveTime, headlightWanted, headlightLevel } from './timeofday.js';
+import { TIME, TIME_NAME, saveTime, headlightWanted, headlightLevel, AUTORIDE_KEY, autoRide } from './timeofday.js';
 import { STYLE_NAME, DEFAULT_STYLE, KIT } from './styles.js';
 // (the page says which art style it is in, for a style's own menu and HUD colours in index.html: html[data-style='...'].
 // The launch page sets it at the tap; this covers a load that skipped the launch page. Original has none.)
@@ -70,7 +70,7 @@ import { SegmentTimer, finishText } from './segments.js';
 import { TimesPanel } from './times.js';
 import { formatStart, nextOccurrence, parseStart, startFor, startLabel as checkpointLabel, stepKind } from './checkpoints.js';
 import { STEPS, nextStep, backStep, firstStep, toggleFriend, friendsText, startLabel, navFor, cycle } from './menuflow.js';
-import { HELP, TUT, TUTORIAL_RIDER, Tutorial, controlNames, helperSpot, holdPoints, tutorialAt, tutorialCard, tutorialFieldDef, tutorialFriends, tutorialPlace } from './tutorial.js';
+import { HELP, TUT, TUTORIAL_RIDE, TUTORIAL_RIDER, Tutorial, controlNames, helperSpot, holdPoints, tutorialAt, tutorialCard, tutorialFieldDef, tutorialFriends, tutorialPlace } from './tutorial.js';
 
 const params = new URLSearchParams(location.search);
 const quality = pickQuality(params, { touch: navigator.maxTouchPoints > 0 }); // (an iPad says it is a Mac; its touch points give it away)
@@ -96,11 +96,19 @@ setCourse(course); // before anything samples the world
 // laid over the world here, before anything samples it. Without ?section= nothing here runs and the world is the world.
 const section = params.has('section') && course !== 'sidewinder' ? await loadSection(params.get('section')) : null;
 // Learn to ride (?tutorial=1: the title screen's Learn to ride row reloads with it; tutorial.js, docs/features/tutorial.md): the
-// lesson's own field (no trail, no trees, three rocks: land.js setTutorialField) laid here, far off to the side of the trail,
+// lesson's own field (no trail, no trees, two rocks and a log: land.js setTutorialField) laid here, far off to the side of the trail,
 // before anything samples the world. Without ?tutorial=1 nothing here runs and the world is the world.
 const TUTORIAL = params.get('tutorial') === '1' && course !== 'sidewinder' && !section;
 if (TUTORIAL) setTutorialField(tutorialFieldDef());
-const AUTORIDE_KEY = 'tf-autoride'; // (sessionStorage, read once) the tutorial's "Ride the trail": the reload starts a ride at once
+// the tutorial's "Ride the trail" (leaveTutorial): this page starts a ride at once, with that ride's own rider, friends and
+// time (tutorial.js TUTORIAL_RIDE; the time was read by timeofday.js already). Read once and gone: never saved as a pick.
+let AUTORIDE = null; // ({ rider, friends, time }, or {} from an older page's '1')
+try {
+  if (!TUTORIAL && sessionStorage.getItem(AUTORIDE_KEY) != null) AUTORIDE = autoRide() || {};
+  sessionStorage.removeItem(AUTORIDE_KEY);
+} catch {
+  /* storage may be unavailable */
+}
 const hud = new Hud();
 const BUILD_TEXT = 'build ' + __BUILD__ + (section && !section.error ? ' · ' + section.summary : '');
 document.getElementById('build').textContent = BUILD_TEXT;
@@ -237,6 +245,7 @@ async function boot() {
   if (firstRider === 'you') firstRider = 'rootbeer'; // the owner's rider was first called "You"; honour a saved pick
   if (!document.querySelector(`#riderPick button[data-r="${firstRider}"]`)) firstRider = DEFAULT_RIDER;
   if (TUTORIAL) firstRider = TUTORIAL_RIDER; // the lesson is Pixie's, whatever was picked (never saved: only a tap on a rider saves one)
+  else if (AUTORIDE?.rider && document.querySelector(`#riderPick button[data-r="${AUTORIDE.rider}"]`)) firstRider = AUTORIDE.rider; // (the tutorial's Ride the trail: Pixie still)
   // (picks are bound by their data attribute only: the arrows, the Solo chip, FPS and Full screen share their containers)
   const loader = new THREE.TextureLoader();
   const A = import.meta.env.BASE_URL + 'assets/';
@@ -500,6 +509,7 @@ async function boot() {
   }
   if (!friendNames) friendNames = FRIEND_ORDER.filter((n) => n !== firstRider && isFriend(n)).slice(0, 2);
   if (TUTORIAL) friendNames = tutorialFriends(); // Michelle, and nobody else, comes along (never saved: setFriends, not pickFriend)
+  else if (Array.isArray(AUTORIDE?.friends)) friendNames = AUTORIDE.friends.filter(isFriend).slice(0, 2); // (Ride the trail: Michelle and Rootbeer)
   function setFriends(names) {
     friendNames = names;
     for (const b of friendButtons) b.classList.toggle('sel', names.includes(b.dataset.f));
@@ -1312,14 +1322,15 @@ async function boot() {
   }
   /** What the ride did this frame, for tutorial.js (read only: nothing here changes the ride). */
   const tutFeed = (inp = {}) => ({
-    ...tutorialPlace(sim.x, sim.z, tutPl), head: Math.cos(sim.yaw), dist: sim.distance, v: sim.v, steer: inp.steer || 0, crashed: sim.crashed || rider.fall.active, cause: sim.crashCause,
+    ...tutorialPlace(sim.x, sim.z, tutPl, sim.yaw), dist: sim.distance, v: sim.v, steer: inp.steer || 0, crashed: sim.crashed || rider.fall.active, cause: sim.crashCause,
     off: rider.stepOff.state === 'off', stops: rider.stepOff.stops, bonks: tutBonks, look: chase.lookBack, mode: friends.mode, haptic: sim.haptic,
+    wob: sim.swA > 0 ? (sim.swSaved ? 2 : 1) : 0,
   });
-  /** Do what the lesson asks: put the board back (behind the fade) or open a card. */
+  /** Do what the lesson asks: put the board back (behind the fade) or open a card. What comes after a reset waits for it (the next frame's call). */
   function tutWants() {
     for (let w = tut.take(); w; w = tut.take()) {
       if (w.card) openCard(w.card);
-      else if (w.reset != null) tutJump(w.reset);
+      else if (w.reset != null) return tutJump(w.reset);
     }
   }
   /** Behind the fade: the board `m` metres into the lesson, stood beside it, the friends round it (resetTo). */
@@ -1386,7 +1397,7 @@ async function boot() {
     const u = new URL(location.href);
     for (const k of ['tutorial', 'z', 'start', 'play', 'step']) u.searchParams.delete(k);
     try {
-      if (ride) sessionStorage.setItem(AUTORIDE_KEY, '1');
+      if (ride) sessionStorage.setItem(AUTORIDE_KEY, JSON.stringify(TUTORIAL_RIDE)); // (Pixie, Michelle and Rootbeer, by day: that one ride)
       sessionStorage.setItem('tf-launched', '1'); // (no launch page on the way back)
     } catch {
       /* storage may be unavailable */
@@ -2340,14 +2351,7 @@ async function boot() {
   window.__tf.riders = { built, picks, files: riderFiles }; // rider loading (riderload.js): built characters per body, current picks, fetched files
   Object.assign(window.__tf, { course, placeAt, time: TIME_NAME }); // (the game's own land.js: a script that imports the module afresh may get a copy still on the endless course)
 
-  let autoRide = false; // the tutorial's "Ride the trail" (leaveTutorial): one ride, at once
-  try {
-    autoRide = sessionStorage.getItem(AUTORIDE_KEY) === '1';
-    sessionStorage.removeItem(AUTORIDE_KEY);
-  } catch {
-    /* storage may be unavailable */
-  }
-  if (params.has('play') || TUTORIAL || autoRide) start(); // (the tutorial starts riding: no title screen first)
+  if (params.has('play') || TUTORIAL || AUTORIDE) start(); // (the tutorial starts riding: no title screen first; its Ride the trail too)
   hud.progress(1, 'Ready');
   requestAnimationFrame(frame);
 }

@@ -13,7 +13,14 @@ Then (2026-12-03): "I was thinking it was just michelle and pixie, no rootbeer. 
 
 Then (2026-12-03): "The tutorial was suppose to take place in a big empty area with just a few rocks to learn to bonk.  No trail.  A whole new area just for the tutorial"
 
-A short lesson in six steps. The player rides Pixie and Michelle teaches. Text only: Michelle speaks through a
+Then (2026-12-04): "for the bonk tutorial don't do the two quick rocks in a row, I had no idea what i was doing wrong.  Just do one rock at the first pole and one at the second pole to repeat.  On the explaination of nosedive, make the nosedive word in all caps.  Maybe less text in the explaination as that is a bit much.  I would start them facing away from the sun as it is a bit hard to see.  When they say ride the trail you should still be Pixie and michelle and then add rootbeer as a friend.  and that first ride should be in the daytime not sunset.  Add another part of the tutorial to explain how hitting a rock, log etc at speed will cause a wobble and how to stop it."
+
+So (2026-12-04): one rock at each of the first two marker posts (bonk 2 is bonk 1 again, at the next pole), the pushback
+card in two short lines with NOSEDIVE in capitals, the lesson's line turned round to run away from the sun, Ride the
+trail as Pixie with Michelle and Rootbeer by day, and a new step 5, **Speed wobble**, over a log. See "The speed wobble
+step" and "Ride the trail" below.
+
+A short lesson in seven steps. The player rides Pixie and Michelle teaches. Text only: Michelle speaks through a
 strip at the bottom of the screen and the cards (Pixie, the player, has one line of her own: "For science!").
 No voice lines were recorded for it (see "Not done").
 
@@ -27,8 +34,13 @@ No voice lines were recorded for it (see "Not done").
 The prompt strip is in the TOP LEFT, under the battery / TOP readout, with one **Skip** button and no Exit (the owner, of the strip across the bottom covering the field: "The text is in the way.  Try putting it in the top left corner instep and no need for the exit button, just have a skip button."). Leaving is the pause card's **Exit tutorial** (Pause button, P, Esc, Start). Leaving, by the pause card's **Exit tutorial** or the finish card's **Ride the trail** /
 **Back to the menu**, reloads without `?tutorial` (`leaveTutorial` in `main.js`):
 
-- **Ride the trail** sets `tf-autoride` in sessionStorage. It is read once at boot, and that boot starts a ride
-  straight away.
+- **Ride the trail** sets `tf-autoride` in sessionStorage to `TUTORIAL_RIDE` as JSON (`tutorial.js`: rider Pixie,
+  friends Michelle and Rootbeer, time Day). It is read once at boot and removed (`main.js` `AUTORIDE`, before the
+  characters load: `firstRider`, `friendNames`), and that boot starts a ride straight away. The time is read earlier,
+  by `timeofday.js` `pickTime` (`autoRide()`), because the light is baked into shader text when that module loads:
+  `?time=` first, then the one-time ride's time, then the saved `tf-time`. Nothing is saved: `tf-rider-pick`,
+  `tf-friends` and `tf-time` stay as they were, and the next page load (a reload, Back to the menu) has the saved
+  picks again. A `tf-autoride` of `'1'` (an older page) still starts a ride, with the saved picks.
 - **Do it again** restarts the lesson without a reload.
 
 ## The place: a field of its own
@@ -53,35 +65,45 @@ So the tutorial has a field of its own, `TUT.FIELD` (`src/tutorial.js`), laid on
   (`FIELD_GRASS`: 0.45 of the meadow's height) and flowers on it: no stones, stumps, logs, branches, ferns or big
   grass clumps, so nothing to trip on, and bare ground within 6 m of each lesson rock so the rocks read. Traffic, sign
   posts and wildlife are switched off as before; there is no trail, so no signs, berms or ruts to see.
-- **The rocks.** Three, the trail's own kind (`makeObstacle`'s dome, `SECTION_BUILDS.rock` at its biggest, size 0.6: 0.18 m high, 0.76 m across),
-  on the line at m 80, 98 and 104. They are in `obstacleAt` and `trailObstacles` (their `s` is their z, the trail
+- **The rocks.** Two, the trail's own kind (`makeObstacle`'s dome, `SECTION_BUILDS.rock` at its biggest, size 0.6: 0.18 m high, 0.76 m across),
+  on the line at m 80 and 101, one at each of the first two marker posts. They are in `obstacleAt` and `trailObstacles` (their `s` is their z, the trail
   parameter's meaning out there) and drawn by `groundcover.js` as every rock on the tread is.
-- **Marker posts** (a look only): the rocks are small, so beside rock 1 and beside the pair (m 80 and 101,
+- **The log** (step 5): a root mat right across the line at m 160 (`TUT.LOG`; `SECTION_BUILDS.root`, 0.08 m high,
+  1.9 m across, the trail's "log"), laid by `setTutorialField` from a `{ kind: 'root' }` entry, its shape the trail's
+  own (`obstacleAt`: `1 - w^4` across), drawn by `groundcover.js` as every root mat.
+- **Marker posts** (a look only): the rocks are small, so beside each rock and the log (m 80, 101 and 160,
   `TUT.MARKERS`) stands a trail-marker post 1.5 m to the line's left (Michelle rides on its right): orange and white
   stripes, 1.8 m tall, 0.08 m wide, a small orange flag. One merged mesh built once by `groundcover.js` `fieldMarkers`
-  (one draw call, nothing in any other ride), no collider. From `BONK_FROM` (25 m short) its flag shows above Pixie's
-  head in the chase camera; from `PAIR_FROM` the post and the dark rock by it read clearly; from `START` (76 m) it is a dot.
+  (one draw call, nothing in any other ride), no collider. Its flag points toward the line. From `BONK_FROM` (15 m short) its flag shows above Pixie's
+  head in the chase camera; from `START` (76 m) it is a dot.
 - **The world outside it is the world.** With no field every `land.js` export is the section's (and so the base
   world's) own, byte for byte; with it, outside `out` too. The `base*` exports the pickers read never see it.
   Tested both ways, and `tests/sections.test.mjs`'s world hashes are unchanged.
 
-**The lesson's line** runs straight across the field in +z at x = -1429: positions are metres along it from
-`TUT.T0` (world z 5575), `tutorialAt(m)` stands a board there facing along it (`BoardSim.reset(s, at)`: a world
-stand, for a field with no trail), and `tutorialPlace(x, z)` reads back `m`, `lat` (off the line) and `r` (from the
-field's middle). The riders steer freely; the lesson's checks need no path:
+**The lesson's line** runs straight across the field in **-z** at x = -1429 (`TUT.YAW` = pi), away from the sun: the
+sun's azimuth is 28 degrees by day and 25 at sunset, measured from +z toward +x (`env.js` `sunDir`), so riding -z
+puts it behind the rider and a little to the right (the owner: "I would start them facing away from the sun as it is
+a bit hard to see"; until 2026-12-04 the line ran +z, into it). Positions are metres along it from `TUT.T0` (world z
+5925, counted toward -z), `tutorialAt(m)` stands a board there facing along it (yaw pi; `BoardSim.reset(s, at)`: a
+world stand, for a field with no trail), and `tutorialPlace(x, z, out, yaw)` reads back `m`, `lat` (off the line, +
+to its left: board +X), `r` (from the field's middle) and, given a yaw, `head` (1 facing along it). The line stays on
+a world axis (the direction is rounded), so the trail parameter out there is still z. The field itself (its middle,
+its z range) did not move. The riders steer freely; the lesson's checks need no path:
 
 | | m | what |
 | --- | --- | --- |
 | `START` | 4 | stood beside the board; steps 1 to 3 start again here after a fall |
 | `MARK` | 44 | beat 2 ends after `MARK - START` metres ridden (any way: `sim.distance`), steered both ways |
-| `BONK_FROM` | 55 | beat 4a starts (again) here |
-| `ROCKS` | 80, 98, 104 | one rock, then a pair |
-| `PAIR_FROM` | 86 | beat 4b starts (again) here |
-| `PUSH_FROM` | 118 | the pushback run starts here, stood still |
-| `PUSH_END` | 340 | got this far without bailing: "Out of field", back to `PUSH_FROM` (still 45 m short of the floor's edge) |
+| `BONK_FROM` | 65 | beat 4a starts (again) here |
+| `ROCKS` | 80, 101 | one rock at each of the first two marker posts |
+| `BONK2_FROM` | 86 | beat 4b starts (again) here |
+| `WOBBLE_FROM` | 132 | step 5 starts here, stood still: 28 m of run-up, flat out about 23.5 mph at the log (under the 25 mph buzz) |
+| `LOG` | 160 | the speed wobble's log |
+| `PUSH_FROM` | 178 | the pushback run starts here, stood still |
+| `PUSH_END` | 350 | got this far without bailing: "Out of field", back to `PUSH_FROM` (still 45 m short of the floor's edge) |
 
 - **The rocks' beats start on the line** (within `LINE`, 4 m, facing along it, short of the rocks): anywhere else
-  the board is put at `BONK_FROM` / `PAIR_FROM`. Steering wider than 12 m past the rocks is a miss.
+  the board is put at `BONK_FROM` / `BONK2_FROM`. Steering wider than 12 m past the rocks is a miss.
 - **Back to the lesson.** Riding more than `WANDER` (15 m) off the floor puts the board back where the beat began
   ("Back to the lesson."); a beat with no place of its own (look, taunt) goes back abreast of where it began.
 - **Michelle on the field** (`buddy.js` `_fieldStep`, `friends.field`): there is no trail to lead along, so once she
@@ -90,8 +112,8 @@ field's middle). The riders steer freely; the lesson's checks need no path:
   racing (the taunt beat), 14 m ahead. Her spot is never within 2.5 m of a lesson rock. No planned falls; down in a
   pile-up, she gets up beside Pixie; `friends.place` (every reset) stands her beside Pixie. `separate` keeps them
   apart as ever. With no field (every other ride) none of this runs.
-- Measured headless (`tests/tutorial.test.mjs`): an autopilot along the line at 10 mph over the three rocks without a
-  fall; flat out from `PUSH_FROM` the buzz comes at m 148 and the nosedive at about m 220, the board at rest on the floor.
+- Measured headless (`tests/tutorial.test.mjs`): an autopilot along the line at 10 mph over the two rocks and the log
+  without a fall; flat out from `PUSH_FROM` the buzz comes about 30 m on and the nosedive about 115 m on, the board at rest on the floor.
   Pixie down, Michelle stands by on her own side, clear of the body; down herself, she gets up where she fell.
 
 ## Who and how
@@ -101,7 +123,10 @@ field's middle). The riders steer freely; the lesson's checks need no path:
   loaded before it starts) holds as for any pick. Only a tap on a rider writes `tf-rider-pick`, so the
   player's own pick is kept, and leaving the tutorial (a reload without `?tutorial`) rides it again.
 - **The one friend is Michelle** (`tutorialFriends()`: `['michelle']`), whatever the Friends step says. No
-  Rootbeer, no HowLau. The saved Friends pick (`tf-friends`) is not changed.
+  Rootbeer, no HowLau. The saved Friends pick (`tf-friends`) is not changed. (Ride the trail afterwards adds Rootbeer:
+  `TUTORIAL_RIDE`.)
+- **Time of day:** the lesson itself follows the saved pick (`tf-time`, or `?time=`), as before; only Ride the trail
+  is forced to Day. Riding away from the sun is what makes the sunset lesson easier to see.
 - **Quiet:** friends' chatter is cleared every tick and `speak()` returns early. The friends talk only through the strip.
 - **Controls:** Skyline, whatever the saved pick (`setControls('skyline', false)`: not saved). Redwood's
   25 mph cap would make the pushback step impossible.
@@ -126,12 +151,13 @@ bonks, looking back, the friends' mode, and `sim.haptic`. It answers with resets
 | 3 Stopping | `brake` | Michelle: "Brakes? There are no brakes. You lean back." | stopped |
 | | `quick` | Michelle: "Now the cool way to stop." | a quick stop started (X / Square / the Stop button), stepped off |
 | | `back` | Michelle | stepped back on and rolling |
-| 4 Jump and bonk | `bonk1` | Michelle: "See that rock? Don't go round it. Go over it." | one real bonk at rock 1 |
-| | `bonk2` | Michelle: "Show-off. Two more, back to back." | a real bonk at each rock of the pair |
-| 5 Look and taunt | `look` | Michelle | Look held for 1 s (`LOOK_HOLD`) |
+| 4 Jump and bonk | `bonk1` | Michelle: "See that rock? Don't go round it. Go over it." | one real bonk at rock 1 (the first pole) |
+| | `bonk2` | Michelle: "Nice! Again, at the next pole." | one real bonk at rock 2 (the second pole) |
+| 5 Speed wobble | `wobble` | Michelle: "Logs are sneaky. Hit one fast and the board gets the wobbles." | the **wobble card** first; then a speed wobble at the log, saved, died away |
+| 6 Look and taunt | `look` | Michelle | Look held for 1 s (`LOOK_HOLD`) |
 | | `taunt` | Michelle: "Go on, say something. I can take it." | Michelle is racing |
 | | `friendly` | Michelle: "Oh, it's ON now!" | Michelle is friendly again |
-| 6 Pushback | `push` | Michelle: "Last one. The board has a speed limit, and it tells you." | the first buzz (`sim.haptic > 0`): the game pauses on the **pushback card** |
+| 7 Pushback | `push` | Michelle: "Last one. The board has a speed limit, and it tells you." | the first buzz (`sim.haptic > 0`): the game pauses on the **pushback card** |
 | | `bail` | Pixie (the player): "For science!" | the nosedive; after the fall's reset, the **debrief card** |
 | | `debrief`, `finish` | | "Got it" on the debrief, then the **finish card** |
 
@@ -139,17 +165,44 @@ bonks, looking back, the friends' mode, and `sim.haptic`. It answers with resets
   in `main.js`). Bonk quality grows with speed. At 6.7 mph a perfectly timed release only reaches 0.20, at
   9 mph 0.5 to 0.6, at 10 to 11 mph 0.7 to 0.8. So the strip asks for "about 10 mph" (16 km/h with metric units),
   and a test checks that both kinds of rock bonk at 10 mph and only knock at 5.6 mph. No physics changed.
-- **A miss** (8 m past the rock, or past the pair's second rock, without the bonks) resets to the beat's
-  start with "Missed it. A bit faster, and let go right at the rock!".
+- **A miss** (8 m past the beat's rock without a bonk) resets to the beat's start (`BONK_FROM` or `BONK2_FROM`) with
+  "Missed it. A bit faster, and let go right at the rock!", as many times as it takes: the same rock again.
 - **Bonk 1** is entered at the rock already (a skip from step 3, say). That asks for a reset to `BONK_FROM`.
-- **The pushback card** ("Feel that?") explains pushback, the buzz and the nosedive speeds (30 flat, 32 down,
-  28 up) and ends "for science: Michelle says keep it pinned and find out". **Got it** resumes. The card comes once,
-  at the first buzz of beat 6 only.
-- **The debrief card** ("That was a nosedive") begins: "That is what pushback is for: ease off when you feel it."
+- **The pushback card** ("Feel that?") is two short lines: "That buzz (from 25 mph) is pushback: the motor is near
+  its limit. Ease off." and "Push on and the nose drops: a NOSEDIVE. Today, for science, Michelle says keep it
+  pinned." (NOSEDIVE in capitals, the owner's ask; until 2026-12-04 three paragraphs with every speed.) **Got it**
+  resumes. The card comes once, at the first buzz of the pushback step only.
+- **The debrief card** ("That was a NOSEDIVE", capitals there too) begins: "That is what pushback is for: ease off when you feel it."
 - **The finish card** ("You can ride", "… Michelle will see you on the trail.") offers Ride the trail (primary), Do it again, Back to the menu.
 - **Pause** (P, Esc, Start, the pause button) in the tutorial opens the tutorial's own pause card instead of
   the title screen: Resume, Skip this step, Exit tutorial.
-- **Skip** (on the strip, always there) moves on one beat. From beat 6 it goes to the finish.
+- **Skip** (on the strip, always there) moves on one beat. From the pushback step it goes to the finish.
+
+## The speed wobble step
+
+The owner: "Add another part of the tutorial to explain how hitting a rock, log etc at speed will cause a wobble and how to stop it."
+
+- **Where.** After the two bonks, before Look and taunt: step 5 of 7. Entering it (by finishing bonk 2 or by Skip)
+  puts the board at `WOBBLE_FROM` (132), stood still behind the fade, and then opens the **wobble card** (the reset
+  first: `main.js` `tutWants` stops after a reset and the card opens the frame after it):
+  "Speed wobble" / "Hit a rock, root or log over 20 mph without a bonk and the board wobbles. Keep leaning on it and
+  it throws you." / "To save it: ease off, or hold Jump to crouch." The card comes before the ride on purpose: a card
+  opened mid-wobble resets the input, which would save it for the player.
+- **The strip.** "Ride over the log at 20 mph or more, no jump. When it wobbles, ease off or hold Space." (the
+  device's jump name).
+- **Why a log, not a rock.** The physics (unchanged) scrubs a dead-centre hit on a big rock hard: at 22 to 26 mph an
+  18 cm rock knocks the board under 18 mph (`SW_SAVE_V`), so the wobble saves itself and there is nothing to learn. A
+  root mat (the trail's "log", 8 cm) scrubs little: hit at 23.5 mph it is still 20 mph after the knock, so the speed
+  wobble (`physics.js`, `SW_START_V` 20 mph, `SW_MIN_ROOT` 6 cm, Skyline only) swings for `SW_HOLD` and then grows
+  until it throws a rider who keeps leaning. It also spans the line, so it cannot be missed by a little.
+- **Done when** the wobble started (`sim.swA > 0`), was saved (`sim.swSaved`: eased off to `SW_EASE`, slowed under
+  18 mph, or jump held on the ground) and has died away. `main.js` feeds it as `wob` (0 none, 1 swinging, 2 saved).
+- **Again**, from `WOBBLE_FROM`: passed 8 m beyond the log with no wobble ("No wobble: faster, over 20 mph!", or
+  "That was a bonk: this time no jump!" when it was bonked clean); thrown by it ("It threw you. Ease off as soon as it
+  wobbles!"); any other fall. Skip moves on, as everywhere.
+- **Measured headless** (`tests/tutorial.test.mjs`, a `BoardSim` on the field from `WOBBLE_FROM`): flat out, the log at
+  23.5 mph, no buzz on the way; kept pinned, the wobble throws the rider (cause `wobble`, about 24 m past the log);
+  easing off to 0.2 past the log, or holding jump, saves it; at a 0.35 lean, about 18 mph, only a knock.
 
 ## Step 1: Michelle holds Pixie's hands
 
@@ -208,9 +261,10 @@ The owner: "Michelle just is there to hold pixies hand to get her started.  She 
 
 ## Files
 
-- `src/tutorial.js`: `TUT` (and `TUT.FIELD`), `tutorialAt`, `tutorialPlace`, `tutorialFieldDef`, `TUTORIAL_RIDER`, `tutorialFriends`, `HELP`,
+- `src/tutorial.js`: `TUT` (and `TUT.FIELD`), `tutorialAt`, `tutorialPlace`, `tutorialFieldDef`, `TUTORIAL_RIDER`, `tutorialFriends`, `TUTORIAL_RIDE`, `HELP`,
   `helperSpot`, `holdPoints`, `controlNames`, `BEATS`, `Tutorial`, `tutorialCard`.
-- `src/world/land.js` "The tutorial field": `setTutorialField`, `tutorialField`, `tutorialFieldCover` and the wrappers
+- `src/timeofday.js` `AUTORIDE_KEY`, `autoRide`, `pickTime` (Ride the trail's Day).
+- `src/world/land.js` "The tutorial field": `setTutorialField` (rocks, and a `kind: 'root'` log), `tutorialField`, `tutorialFieldCover` and the wrappers
   of `groundHeight`, `surfaceHeight`, `treeDensity`, `openness`, `obstacleAt`, `trailObstacles`; `groundcover.js` and
   `forest.js` read `tutorialFieldCover`; `physics.js` `reset(s, at)`.
 - `src/rider/rider.js` `hold`, `_holdHands`, `HOLD_FACE`; `src/rider/friends.js` `pin` (`pinned`), `field`;
@@ -221,7 +275,7 @@ The owner: "Michelle just is there to hold pixies hand to get her started.  She 
   - `window.__tf.tutorial`: `tut`, `on`, `m()`, `card`, `state`, `pick(id)`, `skip()`, `run(seconds, input)`, `help`,
     `hands()` (m between each pair of hands, the phase, how far apart the two boards are).
 - `src/times.js` `showCard`; `index.html` `#learnBtn`, `#tut` and the card CSS.
-- `tests/tutorial.test.mjs` (19 tests); `tests/helpers.mjs` `hitObstacle` starts a field rock's run on the field. `.claude/hooks/check-edit.sh` maps `tutorial.js` to it.
+- `tests/tutorial.test.mjs` (24 tests); `tests/helpers.mjs` `hitObstacle` starts a field rock's run on the field. `.claude/hooks/check-edit.sh` maps `tutorial.js` to it.
 
 ## Rules that must not break
 
@@ -233,9 +287,12 @@ The owner: "Michelle just is there to hold pixies hand to get her started.  She 
   (the test checks).
 - **`tutorial.js` stays headless** (a test reads its imports).
 - **Nothing pushes the player:** no score, timer, records, health or ambulance in the tutorial, and it is never forced.
-- **The pushback pause is at the first buzz** of beat 6, once, and the run goes on to the bail. The bail is the
+- **The pushback pause is at the first buzz** of the pushback step, once, and the run goes on to the bail. The bail is the
   lesson, so it must not be prevented.
 - **The prompts name the device in use.** A new control in the lesson goes through `controlNames`.
+- **The line runs away from the sun** (`TUT.YAW`): a change of `sunAzimuth` in `timeofday.js` needs the line turned
+  too (the test checks both presets).
+- **Ride the trail saves nothing**: its picks ride one page load only (`TUTORIAL_RIDE` through `tf-autoride`).
 
 ## Verified
 
@@ -275,6 +332,14 @@ The owner: "Michelle just is there to hold pixies hand to get her started.  She 
   Ridden off at an angle at 16 mph: no fall on the rim, "Back to the lesson." at 235 m from the middle, the board back
   at `START` with Michelle 3 m beside it. Beat 4 begun 10 m off the line: the board put at `BONK_FROM`, on the line.
   No console errors. No collider (forest, cover, structures, signs, landmarks...) within 0.6 m of the line from m -10 to 350.
+- The 2026-12-04 changes, headless Chromium at 844 x 390 with `tf-time` sunset, `tf-rider-pick` bolt and `tf-friends`
+  gent,howlau saved: the start at sunset and by day (`?time=day`), the board facing -z, the rider's long shadow
+  stretching ahead into the field and no sun in view, Michelle on her right, "Step 1 of 7"; the bonk 2 strip; the
+  wobble step: put at m 132, the wobble card, then (`__tf.tutorial.run`) flat out and pinned the wobble starts at
+  the log at 20.1 mph after the knock and throws Pixie ("It threw you..."), back at 132; eased off past the log it is
+  saved and the lesson goes on to Look; the pushback run, its card at the first buzz; the finish card's Ride the
+  trail: a ride at once, `__tf.time` day, Pixie, friends Michelle and Rootbeer, the three saved keys unchanged,
+  `tf-autoride` gone; a plain reload: sunset, Bolt, Gent and HowLau again. No console errors.
 - Not verified: frame rate, sound, real touch and gamepad input, and how it feels to a new rider.
 
 ## Not done
@@ -301,4 +366,28 @@ Then "I was thinking it was just michelle and pixie, no rootbeer.  Michelle just
 Must not break: the base world (a `setSection` overlay); no records; never forced.
 - Run: `npm run dev` (:5173; `tools/wt-setup.sh` in a worktree) · ship: `publish` skill · rules: `docs/rules.md`.
 - Where: `tools/where.mjs <kind>` (trail features), `src/world/land.js` (the world), `src/rider/physics.js` (the board; sign conventions in its header), `src/main.js` (loop, `window.__tf`).
+```
+
+Original CLAUDE.md text, before the one-rock bonk steps, the wobble step and Ride the trail's own picks (2026-12-04; trimmed to make room for the owner's request, the meaning kept):
+
+```
+physics.js  BoardSim. Sign conventions are defined at the top of this file.
+**Places** (`land.js`: `placeAt`, `trailPlaces`, `PLACE_PERIOD`) are somewhere to arrive every 520 m, in the rotation `PLACE_ORDER` (meadow, mountain, stream, lake, cabin, river); a record of numbers everything reads (`groundHeight`, `treeDensity`, `waterAt`; deeper than `WADE_DEPTH` is a wipe-out, cause `water`). Rules (`docs/rules.md`):
+- Shape wide things on `offTrail(x, z)`, never `nearestTrail`; a place's influence ends inside its slot and fades out (`docs/rules.md`).
+- **The riding surface must never step along the trail**: a step reads as the ground rising at 100 m/s. Decks ease into the ground at both ends; `_advance` treats a real step as a wall (over `STEP_MAX`) or a kerb.
+**Shared GLSL has one copy** (`env.js` atmosphere, `trees.js` foliage; `docs/rules.md`). Never paste a tuned copy.
+**Foliage gives way to the rider** (`PUSH_GLSL`, a vertex shader: `docs/rules.md`).
+**LOD cross-fade**: one distance metric, complementary dither (`docs/rules.md`).
+**Plants never appear in a wave** (a rank and a draw range per instance: `docs/rules.md`).
+**Stream, use, drop** (the owner, 2026-12-03: "Anything that can be loaded while we ride and then used when ready and then discarded from memory should always be a rule right?"): hold only what is needed soon; fetch what can wait during the ride, prepare it just before use, use it, drop it. Preparing never blocks a frame (not ready = skipped quietly, as voices). What is needed every frame or too slow to rebuild (shaders, nearby ground and tree textures, the riders, nearby terrain) stays loaded. Characters still load before the title screen; a download never gets a time limit. Details: `memory-budget.md`, `docs/rules.md`.
+(the owner: "Now there is a down side of these hills and that is going down them. The tail drags and make a scraping sound and you loose control. The rider must commit and lean forward or go down hard! It is one of the hardest and most fun things to do, so we will spend some time to get it right."; then "So when heading down hill and pressing forward, the board should tilt down slightly so it is not scraping. That is why you need to commit and go! The riders should be saying something about that as well on these steeps. Most of my falls are going down these and also the most satisfying moments of riding one out.") Down a face past about 37% the board's tail drags (scrape, mush, sway, drag) until the rider leans on; stopped on it, a hard fall (cause 'tail'). `physics.js` "Tail drag", `health.js`, `audio.js` `_scrape`, `chatter.js` steep*; `tests/tailscrape.test.mjs`.
+(the owner: "And I want a way to taunt the friends. L1 on the controller should give them a verbal taunt and then they will ride more aggressively and it will feel more like a race. Press it again to verbally move back to a friendly pattern.") L1 / LB or key G toggles the friends race / friendly (every ride starts friendly; Solo nothing); lines `TAUNT_LINES` in `tools/voices.mjs` (recorded). `buddy.js` race mode; `tests/taunt.test.mjs`.
+Lines decoded one at a time (the owner: "Can you load the lines while they are riding, play them when ready and then discard them?"): `voiceslice.js`, an 8 MB LRU; `tests/voiceslice.test.mjs`. Must not break: `upcoming()` reads only; a line later than `VOICE_LATE` 0.2 s is skipped, never played late; a rebuilt sprite gets its `level`. Details: `docs/features/voices.md`.
+(the owner: "How hard would it be to have the lights in the front of the onewheel actually cast light on the sunset setting? There are some points that are a bit dark and it would look cool to have the headlight showing light. But is that costly for the GPU?"; "Yes go ahead with both") At a sunset on High and Ultra one SpotLight (no shadows) on the player's board lights the way of travel. `timeofday.js` `headlightWanted` / `headlightLevel`, `board.js` `addHeadlight`, `env.js` spot guard; `tests/headlight.test.mjs`.
+(the owner: "Lets add in some timing of segments.  Different parts of the ride and how quickly do i make it through those segments.  Remember the best times etc.") What is timed, where it shows: `segments.md`. `src/segments.js`, `src/times.js`; `tests/segments.test.mjs`.
+(the owner: "Dis you ever do a burnt forrest section?" then "Ok, if you just use the trees we have with no texture or leaves they look burnt.  Try that first.  Try 400m") Leafless charcoal trees on char and ash (sizes, spacing: `burnt-forest.md`). `world/burnplan.js`; `tests/burn.test.mjs`.
+The flower cards show 28 meadow species baked from the Valley catalog's plants, 20 to 30% still the old daisies (the owner: "The new plants look great"; "and do what you want with the plants"). `tools/bake_valley_cards.mjs`, `meadowcards.js`, `groundcover.js`; `tests/meadowcards.test.mjs`.
+Must not break: a look only (tested with and without).
+(the owner: "Should we make a tutorial level to teach people about the Onewheel and the controls and pushback and how to bonk?  Could even have it be a bit funny about having a friend help you get on the board to get started?  Could take place in an empty area with just a few rocks to bonk?"; then "Use Michelle and Pixie.  For the Pushback we would just need them to go forward as fast as they can until the feel the vibration, pause the game and explain it to them, then have them continue until they bail?  Could teach them to look behind and taunt as well.") Six text-only steps, Skyline, no health; a pause at the first buzz. `src/tutorial.js`; `tests/tutorial.test.mjs`.
+- More (ez-tree, `fetch`, asset hosts, `playwright`, terrain arrays, `prune()`, instanced `count`): `docs/gotchas.md`, `tools/cullcheck.cjs`.
 ```

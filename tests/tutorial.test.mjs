@@ -4,16 +4,18 @@
 // no trees, three rocks, the world outside it untouched), a ride across it, and Michelle riding beside Pixie there.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Tutorial, TUT, BEATS, HELP, LOOK_HOLD, STEER_SEEN, TUTORIAL_RIDER, controlNames, helperSpot, holdPoints, tutorialAt, tutorialCard, tutorialFieldDef, tutorialFriends, tutorialPlace } from '../src/tutorial.js';
+import { Tutorial, TUT, BEATS, HELP, LOOK_HOLD, STEER_SEEN, STEPS, TUTORIAL_RIDE, TUTORIAL_RIDER, controlNames, helperSpot, holdPoints, tutorialAt, tutorialCard, tutorialFieldDef, tutorialFriends, tutorialPlace } from '../src/tutorial.js';
 import { controlsHelp } from '../src/padnav.js';
 import { hitObstacle } from './helpers.mjs';
 import * as L from '../src/world/land.js';
 import { BoardSim, STEP_MAX } from '../src/rider/physics.js';
 import { Buddy, RIDER_SPACE, separate } from '../src/rider/buddy.js';
+import { TIME_PRESETS, autoRide, pickTime, AUTORIDE_KEY } from '../src/timeofday.js';
 
 const DT = 1 / 60;
+const ROCK_LATE_T = 8.5; // (just past tutorial.js ROCK_LATE)
 /** A frame of the ride: stood beside the board at the start unless told otherwise. */
-const F = (o = {}) => ({ m: TUT.START, lat: 0, r: 0, head: 1, dist: 0, v: 0, steer: 0, crashed: false, cause: '', off: true, stops: 0, bonks: 0, look: false, mode: 'friendly', haptic: 0, ...o });
+const F = (o = {}) => ({ m: TUT.START, lat: 0, r: 0, head: 1, dist: 0, v: 0, steer: 0, crashed: false, cause: '', off: true, stops: 0, bonks: 0, look: false, mode: 'friendly', haptic: 0, wob: 0, ...o });
 /** Feed the same frame for `s` seconds. */
 const hold = (t, f, s = 0.5) => {
   for (let i = 0; i < s / DT; i++) t.step(DT, f);
@@ -50,16 +52,28 @@ test('every beat waits for its own condition, in order', () => {
   hold(t, F({ off: false, v: 1.5, m: 58, stops: 1 }), 0.05);
   assert.equal(t.beat, 'bonk1');
   assert.equal(t.take(), null, 'before the first rock: no reset');
-  // beat 4: a bonk at the rock
+  // beat 4: a bonk at the rock by the first pole, then one at the rock by the second
   hold(t, F({ off: false, v: 4, m: TUT.ROCKS[0] - 2, bonks: 0 }), 0.2);
   assert.equal(t.beat, 'bonk1');
   hold(t, F({ off: false, v: 4, m: TUT.ROCKS[0] + 1, bonks: 1 }), 0.05);
   assert.equal(t.beat, 'bonk2');
+  assert.equal(t.take(), null, 'straight on to the second rock: no reset');
+  hold(t, F({ off: false, v: 4, m: TUT.ROCKS[1] - 3, bonks: 1 }), 0.2);
+  assert.equal(t.beat, 'bonk2');
   hold(t, F({ off: false, v: 4, m: TUT.ROCKS[1] + 1, bonks: 2 }), 0.05);
-  assert.equal(t.beat, 'bonk2', 'one of the pair is not both');
-  hold(t, F({ off: false, v: 4, m: TUT.ROCKS[2] + 1, bonks: 3 }), 0.05);
+  assert.equal(t.beat, 'wobble');
+  // beat 5: stood at WOBBLE_FROM, the card; over the log fast, a wobble, saved and gone
+  assert.deepEqual(t.take(), { reset: TUT.WOBBLE_FROM });
+  assert.deepEqual(t.take(), { card: 'wobble' });
+  hold(t, F({ off: false, v: 9.5, m: TUT.LOG - 2, bonks: 2 }), 0.2);
+  hold(t, F({ off: false, v: 9.5, m: TUT.LOG + 1, bonks: 2, wob: 1 }), 0.4);
+  assert.equal(t.beat, 'wobble', 'wobbling: not yet');
+  hold(t, F({ off: false, v: 9, m: TUT.LOG + 5, bonks: 2, wob: 2 }), 0.3);
+  assert.equal(t.beat, 'wobble', 'saved, still dying away');
+  hold(t, F({ off: false, v: 9, m: TUT.LOG + 9, bonks: 2, wob: 0 }), 0.05);
   assert.equal(t.beat, 'look');
-  // beat 5
+  assert.equal(t.take(), null);
+  // beat 6
   hold(t, F({ m: 110, look: true }), LOOK_HOLD - 0.2);
   assert.equal(t.beat, 'look');
   hold(t, F({ m: 110, look: true }), 0.25);
@@ -126,7 +140,7 @@ test('the bail in beat 6: the debrief card after the reset, then the finish card
 });
 
 test('a fall puts the board back at the start of the beat', () => {
-  for (const [beat, from] of [['go', TUT.START], ['quick', TUT.START], ['bonk1', TUT.BONK_FROM], ['bonk2', TUT.PAIR_FROM], ['bail', TUT.PUSH_FROM]]) {
+  for (const [beat, from] of [['go', TUT.START], ['quick', TUT.START], ['bonk1', TUT.BONK_FROM], ['bonk2', TUT.BONK2_FROM], ['wobble', TUT.WOBBLE_FROM], ['bail', TUT.PUSH_FROM]]) {
     const t = at(beat, { m: 60 });
     hold(t, F({ crashed: true, cause: 'rock', m: 70 }), 1);
     const was = t.beat;
@@ -154,6 +168,46 @@ test('a missed rock offers another try; the first rock already passed starts the
   assert.equal(t.beat, 'bonk1');
   hold(t, F({ off: false, v: 4, m: TUT.ROCKS[0] + 1, bonks: 2 }), 0.05);
   assert.equal(t.beat, 'bonk2');
+});
+
+test('the bonk steps: one rock at each pole, a miss at either is tried again there', () => {
+  // (the owner: "for the bonk tutorial don't do the two quick rocks in a row, I had no idea what i was doing wrong.  Just do one rock at the first pole and one at the second pole to repeat.")
+  assert.deepEqual(TUT.ROCKS, TUT.MARKERS.slice(0, 2), 'a rock at each of the first two poles');
+  assert.ok(TUT.ROCKS[1] - TUT.ROCKS[0] > 15, 'not back to back');
+  const t = at('bonk2', { m: TUT.ROCKS[0] + 2 });
+  assert.equal(t.take(), null);
+  hold(t, F({ off: false, v: 4, m: TUT.ROCKS[1] + 9, bonks: 0 }), 0.05); // rode over it: a knock
+  assert.deepEqual(t.take(), { reset: TUT.BONK2_FROM });
+  assert.match(t.prompt(controlNames()).text, /^Missed it/);
+  assert.equal(t.beat, 'bonk2');
+  hold(t, F({ off: false, v: 4, m: TUT.ROCKS[1] + 0.5, bonks: 1 }), 0.05);
+  assert.equal(t.beat, 'wobble');
+  t.beat = 'bonk2';
+  assert.match(t.prompt(controlNames()).text, /the rock by the next pole/);
+});
+
+test('the speed wobble step: too slow or bonked is tried again; a fall to the wobble too, with a word on easing off', () => {
+  // (the owner: "Add another part of the tutorial to explain how hitting a rock, log etc at speed will cause a wobble and how to stop it.")
+  const t = at('wobble', { m: 110 });
+  t.step(DT, F({ off: false, v: 6, m: TUT.LOG + ROCK_LATE_T, bonks: 0 })); // over it at 13 mph: a knock, no wobble (one frame: main.js then puts the board back)
+  assert.deepEqual(t.take(), { reset: TUT.WOBBLE_FROM });
+  assert.match(t.prompt(controlNames()).text, /^No wobble: faster, over 20 mph/);
+  t.step(DT, F({ off: false, v: 10, m: TUT.LOG + ROCK_LATE_T, bonks: 1 })); // bonked it clean: no wobble either
+  assert.deepEqual(t.take(), { reset: TUT.WOBBLE_FROM });
+  assert.match(t.prompt(controlNames()).text, /^That was a bonk/);
+  hold(t, F({ off: false, v: 10, m: TUT.LOG + 1, bonks: 1, wob: 1 }), 0.3);
+  hold(t, F({ off: false, v: 10, m: TUT.LOG + ROCK_LATE_T + 4, bonks: 1, wob: 1 }), 0.3);
+  assert.equal(t.take(), null, 'wobbling past the log: the ride decides, no reset');
+  hold(t, F({ crashed: true, cause: 'wobble', m: TUT.LOG + 24 }), 1);
+  assert.equal(t.onRespawn(), TUT.WOBBLE_FROM);
+  assert.equal(t.beat, 'wobble');
+  assert.match(t.prompt(controlNames()).text, /^It threw you\. Ease off/);
+  // a saved wobble only after this try's own start
+  hold(t, F({ off: false, v: 8, m: TUT.LOG - 5, bonks: 1, wob: 2 }), 0.1);
+  hold(t, F({ off: false, v: 8, m: TUT.LOG - 4, bonks: 1, wob: 0 }), 0.1);
+  assert.equal(t.beat, 'wobble');
+  assert.match(t.prompt(controlNames('pad', 'ps')).text, /When it wobbles, ease off or hold ✕/);
+  assert.equal(t.group, 5);
 });
 
 test('out of field without bailing: the run again', () => {
@@ -192,7 +246,7 @@ test('the rocks\' beats begin on the line, facing the rocks: anywhere else the b
   const y = new Tutorial();
   for (let i = 0; y.beat !== 'bonk1'; i++) y.skip(F());
   y.skip(F({ lat: 20 }));
-  assert.deepEqual(y.wants.pop(), { reset: TUT.PAIR_FROM });
+  assert.deepEqual(y.wants.pop(), { reset: TUT.BONK2_FROM });
   // steering wide of the rocks is a miss
   const z = at('bonk1');
   hold(z, F({ off: false, v: 4, m: TUT.ROCKS[0] - 3, lat: 3 * TUT.LINE + 1 }), 0.05);
@@ -230,7 +284,7 @@ test('the strip names the controls of the device in use; the Controls screen agr
   for (const beat of BEATS) {
     t.beat = beat;
     const p = t.prompt(controlNames('touch'), ['Michelle', 'Pixie'], { m: 10 });
-    assert.match(p.step, /^Step [1-6] of 6 · /);
+    assert.match(p.step, new RegExp(`^Step [1-${STEPS}] of ${STEPS} · `));
     assert.ok(['Michelle', 'Pixie'].includes(p.who), beat);
     assert.ok(p.who && !/undefined/.test(p.line + p.text), beat);
     if (!['bail'].includes(beat)) assert.equal(p.who, 'Michelle', `${beat}: Michelle teaches (Pixie is the player)`);
@@ -241,7 +295,7 @@ test('just Michelle and Pixie: the player rides Pixie, Michelle is the one frien
   // (the owner: "I was thinking it was just michelle and pixie, no rootbeer.  Michelle just is there to hold pixies hand to get her started.")
   assert.equal(TUTORIAL_RIDER, 'pixie');
   assert.deepEqual(tutorialFriends(), ['michelle']);
-  for (const id of ['pushback', 'debrief', 'finish', 'pause']) {
+  for (const id of ['wobble', 'pushback', 'debrief', 'finish', 'pause']) {
     const c = tutorialCard(id, { friends: ['Michelle', 'Pixie'] });
     assert.ok(!/undefined|\$\{| and  |^ | ,/.test(c.body.join(' ')), id);
   }
@@ -269,7 +323,7 @@ test('step 1: Michelle at the right of the board, facing the player; the hands m
 });
 
 test('the cards: words, buttons, units', () => {
-  for (const id of ['pushback', 'debrief', 'finish', 'pause']) {
+  for (const id of ['wobble', 'pushback', 'debrief', 'finish', 'pause']) {
     const c = tutorialCard(id);
     assert.ok(c.title && c.body.length && c.buttons.length, id);
     assert.equal(c.buttons.filter((b) => b.primary).length, 1, id);
@@ -279,6 +333,44 @@ test('the cards: words, buttons, units', () => {
   assert.match(tutorialCard('debrief').body[0], /That is what pushback is for: ease off when you feel it\./);
   assert.match(tutorialCard('pushback').body.join(' '), /25 mph/);
   assert.match(tutorialCard('pushback', { metric: true }).body.join(' '), /40 km\/h/);
+  // (the owner: "On the explaination of nosedive, make the nosedive word in all caps.  Maybe less text in the explaination as that is a bit much.")
+  const push = tutorialCard('pushback').body;
+  assert.ok(push.length <= 2 && push.join(' ').length < 170, `short: ${push.join(' ').length} characters`);
+  assert.match(push.join(' '), /NOSEDIVE/);
+  assert.ok(!/nosedive/.test(push.join(' ')), 'NOSEDIVE in capitals');
+  assert.match(tutorialCard('wobble').body.join(' '), /over 20 mph/);
+  assert.match(tutorialCard('wobble').body.join(' '), /ease off, or hold Jump/);
+  assert.match(tutorialCard('wobble', { metric: true }).body.join(' '), /32 km\/h/);
+});
+
+test('Ride the trail: Pixie still, Michelle and Rootbeer along, by day; carried over the reload once, never saved', () => {
+  // (the owner: "When they say ride the trail you should still be Pixie and michelle and then add rootbeer as a friend.  and that first ride should be in the daytime not sunset.")
+  assert.deepEqual(TUTORIAL_RIDE, { rider: 'pixie', friends: ['michelle', 'rootbeer'], time: 'day' });
+  const store = (o = {}) => ({ getItem: (k) => (k in o ? o[k] : null), setItem: () => assert.fail('nothing saved') });
+  const ride = store({ [AUTORIDE_KEY]: JSON.stringify(TUTORIAL_RIDE) });
+  assert.deepEqual(autoRide(ride), TUTORIAL_RIDE);
+  assert.equal(pickTime(new URLSearchParams(''), store({ 'tf-time': 'sunset' }), ride), 'day', 'by day, whatever the saved pick');
+  assert.equal(pickTime(new URLSearchParams(''), store({ 'tf-time': 'sunset' }), store()), 'sunset', 'then the saved pick again');
+  assert.equal(autoRide(store({ [AUTORIDE_KEY]: '1' })), null, "an older page's flag: no picks");
+  assert.equal(autoRide(store({ [AUTORIDE_KEY]: '{bad' })), null);
+});
+
+test('the lesson rides away from the sun, by day and at sunset', () => {
+  // (the owner: "I would start them facing away from the sun as it is a bit hard to see.")
+  const a = tutorialAt(TUT.START);
+  const b = tutorialAt(TUT.PUSH_END);
+  const along = [(b.x - a.x) / (TUT.PUSH_END - TUT.START), (b.z - a.z) / (TUT.PUSH_END - TUT.START)];
+  assert.ok(Math.abs(Math.hypot(...along) - 1) < 1e-9);
+  assert.ok(Math.abs(Math.sin(a.yaw) - along[0]) < 1e-9 && Math.abs(Math.cos(a.yaw) - along[1]) < 1e-9, 'stood facing along the line');
+  for (const [name, P] of Object.entries(TIME_PRESETS)) {
+    const az = (P.sunAzimuth * Math.PI) / 180; // (env.js sunDir: from +z toward +x)
+    const toSun = along[0] * Math.sin(az) + along[1] * Math.cos(az);
+    assert.ok(toSun < -0.8, `${name}: the sun behind the rider (${toSun.toFixed(2)})`);
+  }
+  // the lesson's own frame: m along, lat to the left (board +X), head 1 facing along
+  const p = tutorialPlace(a.x + 2 * Math.cos(a.yaw), a.z - 2 * Math.sin(a.yaw), {}, a.yaw); // (board +X: (cos, -sin) of its yaw)
+  assert.ok(Math.abs(p.m - TUT.START) < 1e-9 && Math.abs(p.lat - 2) < 1e-9 && Math.abs(p.head - 1) < 1e-9);
+  assert.ok(Math.abs(tutorialPlace(a.x, a.z, {}, a.yaw + Math.PI).head + 1) < 1e-9, 'facing back: -1');
 });
 
 /** Lay the field for `fn`, and take it up again whatever happens. */
@@ -292,7 +384,7 @@ function withField(fn) {
 }
 const FLD = TUT.FIELD;
 
-test('the field: a level floor with no trail, no trees and nothing on it but the three rocks', () => {
+test('the field: a level floor with no trail, no trees and nothing on it but the two rocks and the log', () => {
   withField((f) => {
     assert.ok(f && f.flat === FLD.flat && f.rocks.length === 3);
     // the lesson's line, from before the start to past the end of the pushback run, lies on the floor
@@ -331,28 +423,31 @@ test('the field: a level floor with no trail, no trees and nothing on it but the
       }
     }
     assert.ok(maxGrade < 0.3, `the rim rises gently where a rider may go (max grade ${maxGrade.toFixed(2)})`);
-    // the rocks: on the line, at their metres, in obstacleAt and trailObstacles, and nothing else of the world's
-    const rocks = L.trailObstacles(tutorialAt(-30).z, tutorialAt(TUT.PUSH_END + 30).z).filter((ob) => Math.abs(ob.x - FLD.x) < FLD.out);
-    assert.deepEqual(rocks.map((ob) => Math.round(tutorialPlace(ob.x, ob.z).m)), TUT.ROCKS);
+    // the rocks and the log: on the line, at their metres, in obstacleAt and trailObstacles, and nothing else of the world's
+    const all = [...TUT.ROCKS, TUT.LOG];
+    const rocks = L.trailObstacles(tutorialAt(TUT.PUSH_END + 30).z, tutorialAt(-30).z).filter((ob) => Math.abs(ob.x - FLD.x) < FLD.out);
+    assert.deepEqual(rocks.map((ob) => Math.round(tutorialPlace(ob.x, ob.z).m)).sort((p, q) => p - q), all);
     for (const ob of rocks) {
       assert.equal(ob.x, FLD.x);
       const got = {};
-      assert.ok(Math.abs(L.obstacleAt(ob.x, ob.z, got) - 0.18) < 0.001);
+      assert.ok(Math.abs(L.obstacleAt(ob.x, ob.z, got) - (ob.type === 'root' ? 0.08 : 0.18)) < 0.001);
       assert.equal(got.ob, ob);
       assert.equal(L.obstacleAt(ob.x + 3, ob.z), 0, 'nothing beside it');
     }
+    const log = rocks.find((ob) => ob.type === 'root');
+    assert.ok(log && Math.round(tutorialPlace(log.x, log.z).m) === TUT.LOG && L.obstacleAt(log.x + 0.6, log.z) > 0.05, 'the log right across the line');
     for (let m = -20; m < TUT.PUSH_END + 20; m += 0.25) {
       const p = tutorialAt(m);
-      if (TUT.ROCKS.every((r) => Math.abs(r - m) > 1)) assert.equal(L.obstacleAt(p.x, p.z), 0, `nothing at ${m} m`);
+      if (all.every((r) => Math.abs(r - m) > 1)) assert.equal(L.obstacleAt(p.x, p.z), 0, `nothing at ${m} m`);
     }
-    // the marker posts (a look only, no collider): beside each rock group, off the line and clear of the bonk path
-    assert.equal(f.markers.length, 2);
+    // the marker posts (a look only, no collider): beside each rock and the log, off the line and clear of the bonk path
+    assert.equal(f.markers.length, 3);
     for (const p of f.markers) {
       assert.ok(Math.abs(p.x - FLD.x) >= 1.4, 'off the line');
       assert.ok(f.rocks.some((r) => Math.hypot(r.x - p.x, r.z - p.z) < 4), 'beside a lesson rock');
       assert.equal(L.obstacleAt(p.x, p.z), 0);
     }
-    assert.ok(TUT.BONK_FROM < TUT.ROCKS[0] - 10 && TUT.ROCKS[0] < TUT.PAIR_FROM && TUT.PAIR_FROM < TUT.ROCKS[1] - 6 && TUT.ROCKS[2] < TUT.PUSH_FROM, 'each beat starts clear of its rocks');
+    assert.ok(TUT.BONK_FROM < TUT.ROCKS[0] - 10 && TUT.ROCKS[0] < TUT.BONK2_FROM && TUT.BONK2_FROM < TUT.ROCKS[1] - 6 && TUT.ROCKS[1] < TUT.WOBBLE_FROM && TUT.WOBBLE_FROM < TUT.LOG - 20 && TUT.LOG + 8 < TUT.PUSH_FROM, 'each beat starts clear of its rocks');
   });
 });
 
@@ -386,7 +481,7 @@ test('with no field the world is the world: unchanged everywhere, and outside th
 test('the rocks bonk at the speed the strip asks for (about 10 mph), and not at a crawl', () => {
   // A bonk counts as the HUD's "Bonk" toast counts it (main.js: onPop bonk > 0.3), and its quality grows with speed.
   withField((f) => {
-    for (const rock of f.rocks) {
+    for (const rock of f.rocks.filter((r) => r.type === 'rock')) {
       assert.ok(hitObstacle(rock, 4.5, 0).bonk > 0.3, `rock at ${rock.s.toFixed(0)}: a bonk at 10 mph`);
       assert.ok(hitObstacle(rock, 2.5, 0).bonk < 0.3, 'at 5.6 mph only a knock');
     }
@@ -404,19 +499,19 @@ function stood(m) {
   return sim;
 }
 const DT2 = 1 / 120;
-const steerHome = (sim) => Math.max(-1, Math.min(1, 2.6 * (Math.sin(sim.yaw) + 0.15 * (sim.x - FLD.x)))); // (back onto the line: steer > 0 turns right, toward -x)
+const steerHome = (sim) => Math.max(-1, Math.min(1, 2.6 * (Math.sin(sim.yaw - TUT.YAW) + 0.15 * tutorialPlace(sim.x, sim.z).lat))); // (back onto the line: steer > 0 turns right, away from lat > 0)
 
-test('a ride along the line: over the three rocks at 10 mph without a fall, then the pushback run buzzes and nosedives on the floor', () => {
+test('a ride along the line: over the rocks and the log at 10 mph without a fall, then the pushback run buzzes and nosedives on the floor', () => {
   withField((f) => {
     const sim = stood(TUT.START);
     assert.equal(sim.x, FLD.x);
     assert.ok(Math.abs(sim.y - f.h) < 1e-9);
     let knocks = 0;
     sim.onBonk = () => knocks++;
-    for (let t = 0; t < 40 && tutorialPlace(sim.x, sim.z).m < TUT.PUSH_FROM; t += DT2) {
+    for (let t = 0; t < 60 && tutorialPlace(sim.x, sim.z).m < TUT.PUSH_FROM; t += DT2) {
       sim.step(DT2, { thr: Math.max(-1, Math.min(0.85, (4.5 - sim.v) * 0.7)), steer: steerHome(sim), jump: false, kick: 0 });
       assert.ok(!sim.crashed, `no fall (${sim.crashCause}) at ${tutorialPlace(sim.x, sim.z).m.toFixed(1)} m`);
-      assert.ok(Math.abs(sim.x - FLD.x) < 0.5, 'on the line');
+      assert.ok(Math.abs(tutorialPlace(sim.x, sim.z).lat) < 0.5, 'on the line');
     }
     assert.ok(tutorialPlace(sim.x, sim.z).m >= TUT.PUSH_FROM, 'rode the length of the lesson');
     // the pushback run: flat out from PUSH_FROM, stood still
@@ -432,6 +527,41 @@ test('a ride along the line: over the three rocks at 10 mph without a fall, then
     for (let t = 0; t < 4; t += DT2) run.step(DT2, { thr: 0, steer: 0, jump: false, kick: 0 });
     const rest = tutorialPlace(run.x, run.z);
     assert.ok(at.m < TUT.PUSH_END && rest.r < FLD.flat, `the nosedive (${at.m.toFixed(0)} m, buzz at ${buzz.toFixed(0)} m) and the board at rest on the floor`);
+  });
+});
+
+test('the log wobbles a fast rider: kept pinned it throws them, easing off or holding jump saves it, under 20 mph only a knock', () => {
+  withField(() => {
+    /** From WOBBLE_FROM, stood still, leaning `lean` until `m` metres past the log, then `after(sim)`; the wobble's events. */
+    const go = (lean, after = () => ({}), past = 2) => {
+      const sim = stood(TUT.WOBBLE_FROM);
+      const r = { events: [], hit: 0, cause: '', buzz: 0 };
+      sim.onWobble = (ph) => r.events.push(ph);
+      for (let t = 0; t < 20 && !sim.crashed; t += DT2) {
+        const m = tutorialPlace(sim.x, sim.z).m;
+        const i = m > TUT.LOG + past ? { thr: lean, ...after(sim) } : { thr: lean };
+        const v = sim.v;
+        sim.step(DT2, { steer: steerHome(sim), jump: false, kick: 0, ...i });
+        if (!r.hit && sim.contactAge === 0 && Math.abs(m - TUT.LOG) < 1.5) r.hit = v; // (as it met the log, before the knock)
+        if (m < TUT.LOG) r.buzz = Math.max(r.buzz, sim.haptic);
+        if (m > TUT.LOG + 40) break;
+      }
+      r.cause = sim.crashCause || '';
+      return r;
+    };
+    const pinned = go(1);
+    assert.ok(pinned.hit * 2.237 > 21, `flat out from WOBBLE_FROM: over 20 mph at the log (${(pinned.hit * 2.237).toFixed(1)})`);
+    assert.equal(pinned.buzz, 0, 'and under the buzz: pushback is the step after next');
+    assert.deepEqual(pinned.events, ['start']);
+    assert.equal(pinned.cause, 'wobble', 'kept pinned: thrown');
+    const eased = go(1, () => ({ thr: 0.2 }));
+    assert.deepEqual(eased.events, ['start', 'saved']);
+    assert.equal(eased.cause, '');
+    const crouched = go(1, () => ({ jump: true }));
+    assert.deepEqual(crouched.events, ['start', 'saved'], 'holding jump saves it');
+    assert.equal(crouched.cause, '');
+    const slow = go(0.35);
+    assert.ok(slow.hit * 2.237 < 20 && !slow.events.length && !slow.cause, `under 20 mph (${(slow.hit * 2.237).toFixed(1)}): a knock, no wobble`);
   });
 });
 

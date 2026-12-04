@@ -61,7 +61,7 @@ Elsewhere in `docs/`: `rules.md`, `gotchas.md`, `measurements.md` (costs), `thre
 
 ## Working with subagents
 
-The owner's rule for every session and repo: use subagents as much as possible, orchestrate, run independent jobs in parallel, and pick each one's model (Agent tool `model`): `fable` design, hard debugging, judgment reviews; `opus` substantial implementation, refactors, careful review; `sonnet` simple fixes, tuning, tests, docs, publishing; `haiku` mechanical lookups. 
+The owner's rule for every session and repo: use subagents as much as possible, orchestrate, run independent jobs in parallel, and pick each one's model (Agent tool `model`): `fable` design, hard debugging, judgment reviews; `opus` substantial implementation, refactors, careful review; `sonnet` simple fixes, tuning, tests, docs, publishing; `haiku` mechanical lookups.
 
 Brief each fully (it knows nothing else). Decisions and the final report stay here; name each job's model.
 
@@ -222,7 +222,7 @@ src/
     traffic.js  draws them
     blank.jpg  stand-in for unused ez-tree photos
   rider/
-    physics.js  BoardSim. Sign conventions are defined at the top of this file.
+    physics.js  BoardSim; sign conventions at its top
     buddy.js  a friend's riding brain
     friends.js  the two friends' boards, bodies, characters
     dims.js  board dimensions shared by physics and models
@@ -279,10 +279,10 @@ public/
 
 **One world function.** Physics, meshing and placement all sample `land.js`; a mesh never has its own ground. The world is endless: per-cell, seeded, in a `CellCache`.
 
-**Places** (`land.js`: `placeAt`, `trailPlaces`, `PLACE_PERIOD`) are somewhere to arrive every 520 m, in the rotation `PLACE_ORDER` (meadow, mountain, stream, lake, cabin, river); a record of numbers everything reads (`groundHeight`, `treeDensity`, `waterAt`; deeper than `WADE_DEPTH` is a wipe-out, cause `water`). Rules (`docs/rules.md`):
-- Shape wide things on `offTrail(x, z)`, never `nearestTrail`; a place's influence ends inside its slot and fades out (`docs/rules.md`).
+**Places** (`land.js` `placeAt`, `PLACE_ORDER`) arrive every 520 m: a record of numbers everything reads (deeper than `WADE_DEPTH`: a wipe-out, cause `water`). Rules (`docs/rules.md`):
+- Shape wide things on `offTrail(x, z)`, never `nearestTrail`; a place's influence ends inside its slot and fades out.
 - Water sits in a basin (bed cut *or filled*, a rim round it). Running water crosses on a bridge (`trailBridges`); physics uses `surfaceHeight`, meshes `groundHeight`.
-- **The riding surface must never step along the trail**: a step reads as the ground rising at 100 m/s. Decks ease into the ground at both ends; `_advance` treats a real step as a wall (over `STEP_MAX`) or a kerb.
+- **The riding surface must never step along the trail**. Decks ease into the ground at both ends; `_advance` treats a real step as a wall (over `STEP_MAX`) or a kerb.
 - Places need no downloads (`docs/rules.md`).
 
 **Things on the tread have two halves that must agree.** Rocks and root mats are not in `groundHeight()`: `land.js` owns the list (`trailObstacles`, `obstacleAt`), physics adds it, `groundcover.js` draws it. Drops are in `rawProfile` / `trailDrops`. Change a shape in `land.js` only.
@@ -297,22 +297,18 @@ to 0.1 s after the wheel meets a rock or root is a bonk (held through: a knock, 
 
 **Sign conventions live in one place**, the header of `physics.js`; change a sign only together with `tests/physics.test.mjs`.
 
-**Shared GLSL has one copy** (`env.js` atmosphere, `trees.js` foliage; `docs/rules.md`). Never paste a tuned copy.
-
-**Foliage gives way to the rider** (`PUSH_GLSL`, a vertex shader: `docs/rules.md`).
+**Shared GLSL has one copy** (`env.js` atmosphere, `trees.js` foliage): never paste a tuned copy. **Foliage gives way to the rider** (`PUSH_GLSL`). Both: `docs/rules.md`.
 
 **Global shader patches** (`installShaderPatches()`): after a three.js upgrade, read the console first. A material patch needs a `customProgramCacheKey` (`docs/rules.md`).
 
-**LOD cross-fade**: one distance metric, complementary dither (`docs/rules.md`).
-
-**Plants never appear in a wave** (a rank and a draw range per instance: `docs/rules.md`).
+**LOD cross-fade**: one distance metric, complementary dither. **Plants never appear in a wave** (a rank and a draw range per instance). Both: `docs/rules.md`.
 
 **Pop-in: never hard-cut what shows, and pick shadow casters by where their shadow falls**
 (`docs/features/pop-in.md`; measure with `tools/popmeter.cjs`, day AND sunset, Low AND High).
 
 **Sharpness is the last thing given up**: `adapt.js`'s ladder, pinned by `tests/adapt.test.mjs` (`docs/rules.md`).
 
-**Stream, use, drop** (the owner, 2026-12-03: "Anything that can be loaded while we ride and then used when ready and then discarded from memory should always be a rule right?"): hold only what is needed soon; fetch what can wait during the ride, prepare it just before use, use it, drop it. Preparing never blocks a frame (not ready = skipped quietly, as voices). What is needed every frame or too slow to rebuild (shaders, nearby ground and tree textures, the riders, nearby terrain) stays loaded. Characters still load before the title screen; a download never gets a time limit. Details: `memory-budget.md`, `docs/rules.md`.
+**Stream, use, drop** (the owner, 2026-12-03: "Anything that can be loaded while we ride and then used when ready and then discarded from memory should always be a rule right?"): hold only what is needed soon; fetch what can wait during the ride, prepare it just before use, use it, drop it. Preparing never blocks a frame (not ready: skipped). Shaders, nearby textures and terrain, the riders stay loaded. Characters still load before the title screen; a download never gets a time limit. Details: `memory-budget.md`, `docs/rules.md`.
 
 **Presets need a reload** (`quality.js` sizes buffers and shader text at boot).
 
@@ -367,7 +363,7 @@ Must not break: pickers read place records, `smoothBase`, curvature only; from 1
 Details: `docs/features/long-steeps.md`.
 
 ### Tail drag
-(the owner: "Now there is a down side of these hills and that is going down them. The tail drags and make a scraping sound and you loose control. The rider must commit and lean forward or go down hard! It is one of the hardest and most fun things to do, so we will spend some time to get it right."; then "So when heading down hill and pressing forward, the board should tilt down slightly so it is not scraping. That is why you need to commit and go! The riders should be saying something about that as well on these steeps. Most of my falls are going down these and also the most satisfying moments of riding one out.") Down a face past about 37% the board's tail drags (scrape, mush, sway, drag) until the rider leans on; stopped on it, a hard fall (cause 'tail'). `physics.js` "Tail drag", `health.js`, `audio.js` `_scrape`, `chatter.js` steep*; `tests/tailscrape.test.mjs`.
+(the owner: "Now there is a down side of these hills and that is going down them. The tail drags and make a scraping sound and you loose control. The rider must commit and lean forward or go down hard! It is one of the hardest and most fun things to do, so we will spend some time to get it right."; then "So when heading down hill and pressing forward, the board should tilt down slightly so it is not scraping. That is why you need to commit and go! The riders should be saying something about that as well on these steeps. Most of my falls are going down these and also the most satisfying moments of riding one out.") Down a face past about 37% the tail drags until the rider leans on; stopped on it, a hard fall (cause 'tail'). `physics.js` "Tail drag", `health.js`, `audio.js` `_scrape`, `chatter.js` steep*; `tests/tailscrape.test.mjs`.
 Must not break: the player only (`sim.tailDrag`; off, friends bit for bit); mirrored by `travelSign`.
 Details: `docs/features/tail-drag.md`.
 
@@ -394,7 +390,7 @@ Must not break: distances are metres of trail (`trailLength`), never `s`; riders
 Details: `docs/features/friends.md`.
 
 ### Taunt
-(the owner: "And I want a way to taunt the friends. L1 on the controller should give them a verbal taunt and then they will ride more aggressively and it will feel more like a race. Press it again to verbally move back to a friendly pattern.") L1 / LB or key G toggles the friends race / friendly (every ride starts friendly; Solo nothing); lines `TAUNT_LINES` in `tools/voices.mjs` (recorded). `buddy.js` race mode; `tests/taunt.test.mjs`.
+(the owner: "And I want a way to taunt the friends. L1 on the controller should give them a verbal taunt and then they will ride more aggressively and it will feel more like a race. Press it again to verbally move back to a friendly pattern.") L1 / LB or key G toggles the friends race / friendly (every ride starts friendly; Solo nothing); lines `TAUNT_LINES` in `tools/voices.mjs`. `buddy.js` race mode; `tests/taunt.test.mjs`.
 Then (2026-12-03): "We also need to work on the other riders when we taunt. They just seem to match my speed. We were going 20 together and then I floored it and they just stayed right in front of me at the same distance. They need some racing logic if we can.", then "The race a little to hard now. They seem to just go at max speed now. it is better, but I could not catch them at all.": racing friends ride their own pace (`RACE_PACE`), never the player's speed.
 Details: `docs/features/taunt.md`.
 
@@ -410,7 +406,7 @@ Details: `docs/features/body-collision.md`.
 
 ### Voices
 Recorded speech, one mp3 sprite per speaker (decision above; the owner: "Rootbeer has a catch phrase. 'I am Rootbeer...Rootbeer Float. Get it?'", "All the hikers and what not should have their lines recorded"; the Trooper and the Mannequin swapped voices: "I feel the mannequin voice and the trooper voices are reversed"; "Rootbeer is also known for singing a song in the ruts.  I forget how it goes but it is something about the rut itself."; "redo the rut song.  Cut out the whole last part from the Rootbeer part."; "Gent;s line that has Chin up needs to be redone, it does not sound like all his others"; "Record some conversations between the riders.  Do a trial with just Rootbeer, Howlau and Gent.  Rootbeer and Howlau are brother in laws.  Rootbeer married his sister.  Gent is visiting from England and they are showing him these trails."; then "Ok the conversations are great.  Can you make a bunch more between the different characters.  I don't have any other backgrounds or relationships for the rest so it is all up to your imagination."). `chatter.js`, `audio.js` `Sound.say`, `hud.say`, `tools/voices.mjs`, the `voices` skill; `tests/chatter.test.mjs`.
-Lines decoded one at a time (the owner: "Can you load the lines while they are riding, play them when ready and then discard them?"): `voiceslice.js`, an 8 MB LRU; `tests/voiceslice.test.mjs`. Must not break: `upcoming()` reads only; a line later than `VOICE_LATE` 0.2 s is skipped, never played late; a rebuilt sprite gets its `level`. Details: `docs/features/voices.md`.
+Lines decoded one at a time (the owner: "Can you load the lines while they are riding, play them when ready and then discard them?"): `voiceslice.js`, an 8 MB LRU; `tests/voiceslice.test.mjs`. Must not break: `upcoming()` reads only; a line later than `VOICE_LATE` 0.2 s is skipped, never played late; a rebuilt sprite gets its `level`.
 Must not break: lines change in `tools/voices.mjs` (or `SHOUTS` / `LINES` in `passersby.js`), never by hand in `voices.json`; one speaker at a time, sparse; no `voices.json` entry = silent; the rut song (`rutsong`) is only the PLAYER's Rootbeer, once per rut section and at most every 10 minutes ("Don't sing the rut song more than once every 10 minutes."), a fall cuts it off.
 Bart Miller (the owner: "Do we have any dialog in the game about the most famous onewheeler and his nosedive, Bart Miller? Bart Miller is widely known in the Onewheel community for a high-speed nosedive crash captured on camera while riding alongside a vehicle."; "Oh that would be good to work it into when people take a nose dive. Be good to add a couple of conversations between the riders about it too."): `BART_LINES` now and then at a nosedive or pushback (`BART`, `?bart=1`; `tests/bart.test.mjs`); a real person: no jokes about his injuries, no drinking, nothing invented or insulting.
 Conversations (`CONVOS`, 56): their rules in `voices.md`; new ones at the END, in character (nothing invented about Rootbeer or HowLau), appended to the sprites.
@@ -481,7 +477,7 @@ Must not break (all four): Original's shader text byte for byte; the same collid
 Details: `style-cartoon.md`, `style-storybook.md`, `style-pixar.md`, `style-lowpoly.md`.
 
 ### Headlight
-(the owner: "How hard would it be to have the lights in the front of the onewheel actually cast light on the sunset setting? There are some points that are a bit dark and it would look cool to have the headlight showing light. But is that costly for the GPU?"; "Yes go ahead with both") At a sunset on High and Ultra one SpotLight (no shadows) on the player's board lights the way of travel. `timeofday.js` `headlightWanted` / `headlightLevel`, `board.js` `addHeadlight`, `env.js` spot guard; `tests/headlight.test.mjs`.
+(the owner: "How hard would it be to have the lights in the front of the onewheel actually cast light on the sunset setting? There are some points that are a bit dark and it would look cool to have the headlight showing light. But is that costly for the GPU?"; "Yes go ahead with both") Sunset, High and Ultra: one SpotLight (no shadows) on the player's board. `timeofday.js` `headlightWanted` / `headlightLevel`, `board.js` `addHeadlight`, `env.js` spot guard; `tests/headlight.test.mjs`.
 Then: "The race a little to hard now. ... Also the light is great. I think it needs to light the ground less and light the distance more. I was riding into the the sunset and the ground was all lit up, seemed like I would not be able to see the light there in that situation. It is good, just some tweaks.": a narrow beam aimed far out.
 Details: `docs/features/headlight.md`.
 
@@ -519,24 +515,24 @@ Must not break: the deck never steps (`onDeck`); rails are one geometry (`railCo
 Details: `docs/features/long-bridges.md`.
 
 ### Segment timing
-(the owner: "Lets add in some timing of segments.  Different parts of the ride and how quickly do i make it through those segments.  Remember the best times etc.") What is timed, where it shows: `segments.md`. `src/segments.js`, `src/times.js`; `tests/segments.test.mjs`.
+(the owner: "Lets add in some timing of segments.  Different parts of the ride and how quickly do i make it through those segments.  Remember the best times etc.") `src/segments.js`, `src/times.js`; `tests/segments.test.mjs`.
 Must not break: game time, the player only; a fall only costs time (`respawned`).
 Details: `docs/features/segments.md`.
 
 ### Burnt forest
-(the owner: "Dis you ever do a burnt forrest section?" then "Ok, if you just use the trees we have with no texture or leaves they look burnt.  Try that first.  Try 400m") Leafless charcoal trees on char and ash (sizes, spacing: `burnt-forest.md`). `world/burnplan.js`; `tests/burn.test.mjs`.
+(the owner: "Dis you ever do a burnt forrest section?" then "Ok, if you just use the trees we have with no texture or leaves they look burnt.  Try that first.  Try 400m") Leafless charcoal trees on char and ash. `world/burnplan.js`; `tests/burn.test.mjs`.
 Must not break: only pictures, checkpoints and segments import burnplan.js.
 Then "Add just a couple of flowers in the burnt forrest as signs of hope.  Just a couple.": `hopeFlowers` (2 to 12 a burn, off the tread).
 Details: `docs/features/burnt-forest.md`.
 
 ### Valley meadow cards
-The flower cards show 28 meadow species baked from the Valley catalog's plants, 20 to 30% still the old daisies (the owner: "The new plants look great"; "and do what you want with the plants"). `tools/bake_valley_cards.mjs`, `meadowcards.js`, `groundcover.js`; `tests/meadowcards.test.mjs`.
+Flower cards: 28 Valley species, 20 to 30% the old daisies (the owner: "The new plants look great"; "and do what you want with the plants"). `tools/bake_valley_cards.mjs`, `meadowcards.js`, `groundcover.js`; `tests/meadowcards.test.mjs`.
 Details: `docs/features/valley-cards.md`.
 
 ### Vistas
 (the owner, with a photo: "I want to make a spot like this.  Where you can see the trail curving way off into the distance.  Would we need a bit less trees and such to increase the draw distance this far?") Every third mountain's way down: no forest, less haze. `world/vistaplan.js`; `tests/vista.test.mjs`.
 Long views (then "it is great. 1. Try another one where you can see it going for a long distance in front of you curling and rolling over the hills like the photo I sent."): mountains 26, 44, ...
-Must not break: a look only (tested with and without).
+Must not break: a look only (tested both ways).
 Details: `docs/features/vista.md`.
 
 ### Trail editor sections
@@ -547,9 +543,10 @@ Trees (the owner: "Can I place trees as well?"): `sectionTreesIn`, cap 200. Test
 Details: `docs/features/editor.md`.
 
 ### Learn to ride (tutorial)
-(the owner: "Should we make a tutorial level to teach people about the Onewheel and the controls and pushback and how to bonk?  Could even have it be a bit funny about having a friend help you get on the board to get started?  Could take place in an empty area with just a few rocks to bonk?"; then "Use Michelle and Pixie.  For the Pushback we would just need them to go forward as fast as they can until the feel the vibration, pause the game and explain it to them, then have them continue until they bail?  Could teach them to look behind and taunt as well.") Six text-only steps, Skyline, no health; a pause at the first buzz. `src/tutorial.js`; `tests/tutorial.test.mjs`.
+(the owner: "Should we make a tutorial level to teach people about the Onewheel and the controls and pushback and how to bonk?  Could even have it be a bit funny about having a friend help you get on the board to get started?  Could take place in an empty area with just a few rocks to bonk?"; then "Use Michelle and Pixie.  For the Pushback we would just need them to go forward as fast as they can until the feel the vibration, pause the game and explain it to them, then have them continue until they bail?  Could teach them to look behind and taunt as well.") Seven text-only steps, Skyline, no health. `src/tutorial.js`; `tests/tutorial.test.mjs`.
 Then "I was thinking it was just michelle and pixie, no rootbeer.  Michelle just is there to hold pixies hand to get her started.  She should be to the right of the board and holding both her hands to get her started.": Pixie and Michelle only; in step 1 they hold hands (`Rider.hold`).
 Then "The tutorial was suppose to take place in a big empty area with just a few rocks to learn to bonk.  No trail.  A whole new area just for the tutorial": its own field (`setTutorialField`).
+Then "for the bonk tutorial don't do the two quick rocks in a row, I had no idea what i was doing wrong.  Just do one rock at the first pole and one at the second pole to repeat.  On the explaination of nosedive, make the nosedive word in all caps.  Maybe less text in the explaination as that is a bit much.  I would start them facing away from the sun as it is a bit hard to see.  When they say ride the trail you should still be Pixie and michelle and then add rootbeer as a friend.  and that first ride should be in the daytime not sunset.  Add another part of the tutorial to explain how hitting a rock, log etc at speed will cause a wobble and how to stop it.": a rock per pole, the line runs -z, a wobble step (`TUT.LOG`), `TUTORIAL_RIDE`.
 Must not break: no field = the world; no records; never forced.
 Also on the art style page ("Put the tutorial on the art style screen"; "It always takes place in default art style"): `#launchLearn`. Add-to-Home-Screen hint on the launch page (`#launchA2hs`; "It is impossible to play in landscape in browser").
 Details: `docs/features/tutorial.md`.
@@ -567,5 +564,5 @@ Details: `docs/features/tutorial.md`.
 - **The service worker keeps the files on the phone** (`?nosw` turns it off). **Publishing the artifact must always send `sw-manifest.json`** (and `sw.js` when changed). `docs/gotchas.md`.
 - **Never put a time limit on a download** (`docs/gotchas.md`).
 - three r187: use `PCFShadowMap` (not `PCFSoftShadowMap`) and `THREE.Timer` (not `Clock`).
-- More (ez-tree, `fetch`, asset hosts, `playwright`, terrain arrays, `prune()`, instanced `count`): `docs/gotchas.md`, `tools/cullcheck.cjs`.
+- More: `docs/gotchas.md`, `tools/cullcheck.cjs`.
 - Title-screen picks bind by their data attribute only (`button[data-q]`, ...): `docs/gotchas.md`.

@@ -586,7 +586,7 @@ const ROOT_REACH = [0.85, 60];
 const HOPE_TINT = { 'red-clover': [1.3, 0.35, 0.75], knapweed: [0.8, 0.4, 1.3], oxeye: [1.25, 1.25, 1.2], scabious: [0.9, 0.7, 1.4], campion: [1.3, 0.55, 1.0] };
 
 /**
- * The tutorial's field (land.js setTutorialField): a trail-marker post beside each group of lesson rocks, so they can be
+ * The tutorial's field (land.js setTutorialField): a trail-marker post beside each lesson rock (and the log), so they can be
  * found from far off ("See that rock?"). Orange and white stripes, 1.8 m tall and 0.08 m wide, a small orange flag on
  * top. One merged mesh, one draw call, built once; a look only (no collider: it stands 1.5 m off the line, clear of the
  * bonk path). null with no field (every other ride: nothing built).
@@ -612,7 +612,8 @@ function fieldMarkers() {
     const band = (POST_H + 0.1) / POST_BANDS;
     for (let k = 0; k < POST_BANDS; k++) parts.push(paint(new THREE.BoxGeometry(POST_W, band, POST_W).translate(p.x, y0 + band * (k + 0.5), p.z), k % 2 ? white : orange));
     // the flag: a thin plate off the top of the post, toward the line (seen face on from along it: it is turned a little)
-    const flag = new THREE.BoxGeometry(1.1, 0.7, 0.02).translate(-0.55 - POST_W / 2, 0, 0).rotateY(0.5).translate(p.x, y0 + POST_H + 0.1 - 0.4, p.z);
+    const toward = Math.sign(f.x - p.x) || -1; // (the line runs through the field's middle, along z)
+    const flag = new THREE.BoxGeometry(1.1, 0.7, 0.02).translate(toward * (0.55 + POST_W / 2), 0, 0).rotateY(-0.5 * toward).translate(p.x, y0 + POST_H + 0.1 - 0.4, p.z);
     parts.push(paint(flag, orange));
   }
   const g = mergeGeometries(parts.map((q) => q.toNonIndexed()));

@@ -117,9 +117,25 @@ export const TIME_PRESETS = {
   },
 };
 
-/** ?time=sunset forces it; otherwise the last pick; otherwise day. Anything unknown is day. */
-export function pickTime(params, storage) {
-  let name = params && params.get('time');
+/**
+ * The tutorial's "Ride the trail" (main.js leaveTutorial): a one-time ride (sessionStorage, read once by main.js, which
+ * removes it) as JSON { rider, friends, time } (tutorial.js TUTORIAL_RIDE). Its time is read here, at load, before main.js runs.
+ */
+export const AUTORIDE_KEY = 'tf-autoride';
+/** That one-time ride's picks, or null (nothing, unreadable, or an old '1'). */
+export function autoRide(session) {
+  try {
+    session = session || globalThis.sessionStorage;
+    const v = session && JSON.parse(session.getItem(AUTORIDE_KEY) || 'null');
+    return v && typeof v === 'object' ? v : null;
+  } catch {
+    return null; // (storage may be unavailable)
+  }
+}
+
+/** ?time=sunset forces it; otherwise the tutorial's one-time ride (day: autoRide); otherwise the last pick; otherwise day. Anything unknown is day. */
+export function pickTime(params, storage, session) {
+  let name = (params && params.get('time')) || autoRide(session)?.time;
   if (!name) {
     try {
       storage = storage || globalThis.localStorage;

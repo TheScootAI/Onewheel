@@ -6261,7 +6261,7 @@ const FIELD_FIRM = 0.05; // the floor is firm (tread-like to the wheel) until th
 /** The tutorial field laid now ({ x, z, h (its floor), flat, out, trees, rocks }), or null. */
 export const tutorialField = () => FIELD;
 /**
- * Lay the tutorial field (`def`: { x, z, flat, out, trees: [bare, whole], rocks: [{ id, x, z, size }] }), or take it up (null).
+ * Lay the tutorial field (`def`: { x, z, flat, out, trees: [bare, whole], rocks: [{ id, x, z, size } or { id, kind: 'root', x, z, yaw }] }), or take it up (null).
  * Returns the laid record. Laid before anything samples the world (main.js at boot), as a section is.
  */
 export function setTutorialField(def) {
@@ -6272,6 +6272,12 @@ export function setTutorialField(def) {
   for (let dz = -out; dz <= out; dz += FIELD_GRID) for (let dx = -out; dx <= out; dx += FIELD_GRID) if (dx * dx + dz * dz <= out * out) lo = Math.min(lo, secGroundHeight(x + dx, z + dz));
   const R = SECTION_BUILDS.rock;
   const rocks = (def.rocks || []).map((r, i) => {
+    if (r.kind === 'root') {
+      // a root mat (the trail's "log": SECTION_BUILDS.root, makeObstacle's middle one) right across the lesson's line, `yaw` its way
+      const RT = SECTION_BUILDS.root;
+      const yaw = r.yaw ?? 0;
+      return { k: -1001 - i, type: 'root', s: r.z, x: r.x, z: r.z, yaw, sin: Math.sin(yaw), cos: Math.cos(yaw), h: RT.h, a: RT.a, b: RT.b, variant: 0.5, authored: r.id || 'field-root' + (i + 1), field: true };
+    }
     const t = (clampTo(r.size ?? 0.4, R.size) - R.size[0]) / (R.size[1] - R.size[0]);
     const variant = hash2i(Math.round(r.x * 8), Math.round(r.z * 8) + 4409, SEED) / 4294967296;
     const yaw = variant * Math.PI;
@@ -6351,7 +6357,7 @@ function fldObstacleAt(x, z, out) {
     const u = (ex * o.sin + ez * o.cos) / o.a;
     const w = (ex * o.cos - ez * o.sin) / o.b;
     if (u <= -1 || u >= 1 || w <= -1 || w >= 1) continue;
-    const y = o.h * (1 - u * u) * (1 - w * w); // (makeObstacle's dome)
+    const y = o.h * (1 - u * u) * (o.type === 'root' ? 1 - w * w * w * w : 1 - w * w); // (makeObstacle's dome, or its root mat)
     if (y > best) {
       best = y;
       if (out) out.ob = o;
