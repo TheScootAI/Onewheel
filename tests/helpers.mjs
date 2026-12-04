@@ -1,6 +1,6 @@
 // Shared helpers for the headless tests: everything here runs in plain Node, with no
 // browser and no three.js, because physics / land / ragdoll / util are kept free of both.
-import { aimOffset, BoardSim, bodyPoints, laneOffset, steerToward, trailAim, trailSpeed } from '../src/rider/physics.js';
+import { aimOffset, BoardSim, steerShape, bodyPoints, laneOffset, steerToward, trailAim, trailSpeed } from '../src/rider/physics.js';
 import { trailAhead, trailDX, trailX, nearestTrail, groundHeight, surfaceHeight } from '../src/world/land.js';
 import { wrapAngle } from '../src/util.js';
 import { trailLane } from '../src/world/slowplan.js';
@@ -40,7 +40,21 @@ export function autopilotSteer(sim) {
   const tz = trailAhead(nt.s, aim);
   const dx = trailDX(tz);
   const off = (aimOffset(nt.s, tz, sim.v, aim) + laneOffset(nt.s, tz, sim.v, aim, autopilotSteer.pick)) / Math.sqrt(1 + dx * dx); // (outward in a bend, or it cuts the inside; a boulder garden's corridor, a split's path)
-  return steerToward(wrapAngle(Math.atan2(trailX(tz) + off - sim.x, tz - dx * off - sim.z) - sim.yaw));
+  const st = steerToward(wrapAngle(Math.atan2(trailX(tz) + off - sim.x, tz - dx * off - sim.z) - sim.yaw));
+  return sim.steerGain === undefined || sim.steerGain === 1 ? st : unshape(st, sim.steerGain); // (a plain {x, z, yaw, v} is Skyline)
+}
+
+/** A rider on a gentler board (Redwood: physics.js steerShape) asks for the stick that gives the turn wanted (the board's response inverted). */
+function unshape(want, gain) {
+  let lo = 0;
+  let hi = 1;
+  const a = Math.abs(want);
+  for (let i = 0; i < 30; i++) {
+    const m = (lo + hi) / 2;
+    if (steerShape(m, gain) < a) lo = m;
+    else hi = m;
+  }
+  return Math.sign(want) * hi;
 }
 
 autopilotSteer.pick = 1; // which path of a split it takes (slowplan.js trailLane: > 0 the +x one)
@@ -113,12 +127,13 @@ function aimSteer(sim, ob, sw) {
  * onPop, whether it was boosted, the air time and peak height of the jump, the speed just before and
  * just after contact, at take-off (`vUp`, after any boost) and after landing (`vLand`).
  */
-export function hitObstacle(ob, speed, offset, { hold = 0.08, push = null, pushDir = 1, held = false, ride = 'forward', clock = 1 } = {}) {
+export function hitObstacle(ob, speed, offset, { hold = 0.08, push = null, pushDir = 1, held = false, ride = 'forward', clock = 1, plainSteer = false } = {}) {
   const sw = ride === 'switch' ? -1 : 1;
   const run = (releaseAt, contactAt) => {
     const sim = new BoardSim([], ob.s - speed * 4);
     if (ob.field) sim.reset(ob.s - speed * 4, { x: ob.x, z: ob.z - speed * 4, yaw: 0 }); // (a rock on the tutorial's field: no trail there, the run is along +z)
     if (ride === 'redwood') applyControls(sim, 'redwood');
+    if (plainSteer) sim.steerGain = 1; // (a test of the lean or the jump alone: Redwood's gentler steering would only move the line)
     sim.clock = clock; // (physics.js BoardSim.clock: the world's pace, tests/speedscale.test.mjs)
     if (sw < 0) sim.yaw = wrapAngle(sim.yaw + Math.PI);
     const r = { sim, contactAt: null, bonked: false, up: 0, bonk: 0, charge: 0, boosted: false, air: 0, peak: 0, vBefore: 0, vAfter: 0, vUp: 0, vLand: 0, impact: 0, maxPreload: 0 };
