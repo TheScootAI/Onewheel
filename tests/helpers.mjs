@@ -57,8 +57,9 @@ export function autopilotThrottle(sim, thr) {
  * roots off the trail, for tests of the motor alone (`wobbleFalls: false` keeps them but never starts a speed wobble). Like the menu's autopilot it slows for a
  * mountain's hairpins whatever `throttle` says. Returns stats; stops early on a crash.
  */
-export function ride({ start = 0, seconds, throttle, jump = () => false, obstacles = true, wobbleFalls = true }) {
+export function ride({ start = 0, seconds, throttle, jump = () => false, obstacles = true, wobbleFalls = true, clock = 1 }) {
   const sim = new BoardSim([], start);
+  sim.clock = clock; // (physics.js BoardSim.clock: `seconds` stay sim seconds)
   sim.obstacles = obstacles;
   sim.wobbleFalls = wobbleFalls; // (false: no speed wobble, physics.js "Consequence", for a test of something else ridden flat out)
   const stats = { sim, maxV: 0, maxOffTrail: 0, maxAir: 0, jumps: [], bonks: [], pushbackAt: null, crashedAt: null };
@@ -105,18 +106,20 @@ function aimSteer(sim, ob, sw) {
  * stick full forward for 0.05 s from then (input.kick and thr, as input.js sends them; `pushDir` -1
  * pulls it back instead). `ride: 'switch'` rides at it backwards (nose trailing; "forward" is then
  * toward the way of travel, the stick's -1); `ride: 'redwood'` is the same ride on a board set up
- * by controls.js applyControls for Redwood (its top speed and no speed wobble; the stick as it is). `held: true`
+ * by controls.js applyControls for Redwood (its top speed and no speed wobble; the stick as it is). `clock`: the sim's clock
+ * (offset and hold stay sim seconds). `held: true`
  * holds the button from `hold` seconds before contact and never lets go. Returns what happened:
  * whether the rider was knocked (`bonked`), the launch speed, bonk quality and preload reported by
  * onPop, whether it was boosted, the air time and peak height of the jump, the speed just before and
  * just after contact, at take-off (`vUp`, after any boost) and after landing (`vLand`).
  */
-export function hitObstacle(ob, speed, offset, { hold = 0.08, push = null, pushDir = 1, held = false, ride = 'forward' } = {}) {
+export function hitObstacle(ob, speed, offset, { hold = 0.08, push = null, pushDir = 1, held = false, ride = 'forward', clock = 1 } = {}) {
   const sw = ride === 'switch' ? -1 : 1;
   const run = (releaseAt, contactAt) => {
     const sim = new BoardSim([], ob.s - speed * 4);
     if (ob.field) sim.reset(ob.s - speed * 4, { x: ob.x, z: ob.z - speed * 4, yaw: 0 }); // (a rock on the tutorial's field: no trail there, the run is along +z)
     if (ride === 'redwood') applyControls(sim, 'redwood');
+    sim.clock = clock; // (physics.js BoardSim.clock: the world's pace, tests/speedscale.test.mjs)
     if (sw < 0) sim.yaw = wrapAngle(sim.yaw + Math.PI);
     const r = { sim, contactAt: null, bonked: false, up: 0, bonk: 0, charge: 0, boosted: false, air: 0, peak: 0, vBefore: 0, vAfter: 0, vUp: 0, vLand: 0, impact: 0, maxPreload: 0 };
     let live = false; // ignore whatever the trail did on the way in

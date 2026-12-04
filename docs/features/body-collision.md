@@ -197,3 +197,8 @@ Moved here word for word on 2026-12-03 to make room in CLAUDE.md (the owner's qu
 (the owner: "i think the collision with objects (rocks, boulders, trees, etc) is for the board only and not the rider. If either hit things you should fall.") The leaning body (four parts, `bodyPoints`) is tested at its own height after the board; into a solid over `BODY_CRASH` 2.4 m/s is a fall (`sim.bodyHit`), slower a bump. `physics.js` `_bodyHit`, `dims.js`, `collideAbove` in `groundcover.js` / `slowplan.js` / `lakeplan.js`; `tests/bodycollide.test.mjs`.
 
 Then: "I was able to ride right through all these objects.   All objects like these should be collisions": lookout fence, bench, cairn, cabin chimney and posts, tower bases (`lookoutPlan`, `cabinParts`, `lmMore` in `land.js`; the audit is in `body-collision.md`).
+
+### As CLAUDE.md had it (shortened there 2026-12-04, verbatim)
+
+(the owner: "i think the collision with objects (rocks, boulders, trees, etc) is for the board only and not the rider. If either hit things you should fall.") The body hits solids too: over `BODY_CRASH` 2.4 m/s a fall. `physics.js` `_bodyHit`, `collideAbove`; `tests/bodycollide.test.mjs`.
+Then: "I was able to ride right through all these objects.   All objects like these should be collisions": fences, benches, cairns, chimneys, posts, tower bases.

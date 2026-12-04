@@ -64,7 +64,7 @@ file downloaded once; friends' files start after the player's own). Things learn
   them standing on the player.
 - A friend gets `ASSIST` on top of its motor up to `V_MAX` (12.2 m/s, 27 mph) and its `overload` is
   cleared every step, or it could never get back in front of a rider who did not wait. The
-  player's board goes to 30 mph before the nose drops, so a player holding over 27 mph leaves them.
+  player's board goes to 30 mph before the nose drops, so a player holding over 27 mph leaves them. (Superseded 2026-12-04: "Keeping up with a fast player" below.)
   Friends ignore tread rocks and roots (`sim.obstacles = false`) and their planned falls
   are a timer (`FALL_EVERY`), never near water; they still hit trees and cabins.
 - A friend gets up without a fade: `Rider.endFall(seconds)` eases every joint from where
@@ -76,6 +76,72 @@ file downloaded once; friends' files start after the player's own). Things learn
 - Friends' boards cast no shadows (11 draws each saved). Two friends cost about 48 draw
   calls and 62k triangles on Low.
 - **Long bridges** (2026-12-01): on a long bridge's 2.5 m deck friends ride single file down the middle and nobody passes (`deckHold` in `buddy.js`, from 20 m before the deck to 8 m after). Side by side, `separate` pushed a friend over the edge into the river. `docs/features/long-bridges.md`.
+
+## Keeping up with a fast player (2026-12-04)
+
+The owner: "I am riding with Michelle and Pixie and they are not keeping up with me at all.  Even if I taunt them they
+can't catch up." Measured before the change (headless, `tests/pileup-crew.mjs`: the autopilot player, two friends, no
+planned falls, 60 s): at a shown 15 and 20 mph the friends were in front or within a few metres; holding 26 to 27 mph
+they were 12 to 64 m behind and not closing, friendly, and 28 to 43 m behind in race mode. Three causes:
+
+1. **The ceiling.** `V_MAX` 12.2 m/s (27 mph) was a friend's top speed everywhere, and the player's board goes to 30
+   (32 downhill). A player at 27 or more was never caught. Now a friend's ceiling is its own board's:
+   `Buddy.topSpeed(s)`, `NOSE_MARGIN` (1 mph) under the nosedive speed here and up the climb ahead: 29 mph on the flat,
+   up to `V_TOP` 13.86 m/s (31 mph) down a descent, `V_MAX` up a climb (as before: the nosedive there is 28). It is a
+   ceiling, not a pace: under 27 mph nothing changes.
+2. **Left far behind** (a ponder at a lip, a fall, a slow place while the player rode on at 27): closing at 1 mph takes
+   minutes. From `FAR_BACK` 15 m of trail behind the player the ceiling rises, to `V_FAR` 14.75 m/s (33 mph: more than
+   a player can hold) by 40 m. A friend's board never nosedives (`_drive`), and this happens behind the camera; inside
+   15 m it is an honest board again. Not in single file (a brush run, a slow area, a long deck).
+3. **A chase fell off things.** Chasing (friendly) a friend rides faster than the player, and at 23 mph one went off a
+   short bridge's side at z 6274 (so before this change too), then was 60 m back. A friendly chase now takes a racing
+   friend's care: the bends ahead at `RACE_GRIP` (`raceBend`) and a short bridge down its middle at `V_SPAN` (22 mph)
+   (`_chaseSpeed`, the span lane). No `RACE_CORNER` handicap.
+   The same care whenever its target is over `V_MAX`, chasing or not (`want > V_MAX`): a friend leading a 28 mph
+   player rides at speeds the old ceiling never let it reach.
+
+Race mode: behind the player a racing friend rode `RACE_CHASE` (25.5 mph), so a taunt could not bring one back. Now its
+pace rises with how far back it is, from `RACE_CHASE` at `RACE_BACK` 4 m behind to `topSpeed` at 14 m (and `V_FAR`
+beyond `FAR_BACK`), and the `RACE_CORNER` handicap in the bends fades with it. Still never the player's speed: only the
+gap. In front it is as it was: its own 22 to 25 mph, catchable.
+
+After (same harness, gaps of the two friends at 60 s, m of trail, - is behind; the player's mean shown speed):
+
+| start z | player | friendly before | friendly after | race before | race after |
+| --- | --- | --- | --- | --- | --- |
+| 420 | 22.3 mph (bends) | -1 / -1 | -1 / -1 | -37 / -35 | -10 / -11 |
+| 3300 | 26.9 mph | -12 / -14 | -1 / -3 | -37 / -36 | -15 / -16 |
+| 6100 (a steep drop they stop at, then a bridge) | 25.7 mph | -48 / -64, one fall | -23 / -10 | -43 / -28 | -17 / -15 |
+| 9000 | 21.6 mph | -14 / 1, one fall | -10 / 1, one fall | -26 / -10 | -11 / -4 |
+
+(The table was measured before the last cap, `want > V_MAX`; the sweep below is the code as it is.)
+
+The whole trail (a start every 1 km from z 300 to 30300, 75 s each, the autopilot player aiming at 29.5 mph and slowing
+only as the trail makes it: a mean of 15 to 25 mph; the code before against the code after, both modes, 62 rides each).
+Friends' falls: before 3 `brush`, 2 `landing`, 1 `water`; after 2 `brush`, 1 `landing`. Rides ending with a friend more
+than 15 m behind: 21 before, 4 after (z 300 friendly -16 / -1; z 20300 friendly -22 / -13, before -27 / -10; and two
+race rides with a friend's fall in a brush run, z 6300 -5 / -22 and z 18300 -25 / -10, before -8 / -29 and -96 / -55).
+Race gaps closed everywhere (z 3300: -50 / -52 to -10 / -11; z 28300: -49 / -46 to -13 / -14).
+
+One thing found on the way: with `want > V_MAX` taking the chase's care everywhere, a friend kept in front of the
+player in a brush run ("nobody passes in there", `BRUSH_AHEAD`) slowed for its bends to 21 mph with a 27 mph player on
+its tail, and was pushed into the bushes (z 21596; no fall with `separate` off, none before the change). That care is
+left out in single file (`!single`): no fall, gaps -1 / -2 as before.
+
+A player truly holding the speed (throttle held to 28 or 29 mph, slowing for nothing, 60 s): at z 3300, aiming at 29,
+the player was over 27.5 mph for 50 s on end and the friends settled 13 and 14 m behind, friendly, and 19 m racing;
+aiming at 28 (a mean of 25 to 26) they were 3 to 12 m behind, friendly, 11 to 17 racing (z 3300, 3640, 9880). So a
+player at the very top of the board draws out to about 15 to 20 m and no further: a friend near the player has
+`topSpeed` (29 mph on the flat; its board settles at about 28.2, `_drive`), and the extra to `V_FAR` only begins at
+`FAR_BACK` 15 m. Not fixed, and not new: where the friends slow to 6 to 8 mph (the ford at z 23387, and again near z 23630) and
+this harness's player does not (its `slowFalls` are off: a real player over about 12 mph falls in a ford), they are
+130 to 150 m back a minute later, before and after alike; the far-behind rules (`TOO_FAR`) then apply.
+
+At a shown 15 and 20 mph every number is as before (in front or within 7 m; racing they pull away). Still true: a
+player holding the very nosedive speed inches away from a friend near them (1 mph), and is caught when they ease off;
+a friend leading at 26 mph can still come off at a drop (the fall at z 9362 is theirs, not a chase's). `SPEED_SCALE`
+changes none of this: friends and player share the world's clock. Pinned by `tests/buddy.test.mjs` ("a fast player is
+not left") and `tests/taunt.test.mjs`. Supersedes "a player holding over 27 mph leaves them" below and in `speed.md`.
 
 ## Left behind, and back in front (2026-12-01)
 
@@ -187,3 +253,7 @@ Moved from CLAUDE.md 2026-12-03, full text: Must not break: distances to people 
 
 
 Moved from CLAUDE.md 2026-12-03, full text: Must not break: distances are metres of trail (`trailLength`), never `s`; riders up are solid (`separate`), one down is a pile-up; check the four-place friends screenshot before changing leads, sides or the lift.
+
+### As CLAUDE.md had it (shortened there 2026-12-04, verbatim)
+
+Up to two riders on real `BoardSim`s (decision above; the owner: "the other riders match my speed too well. If I slow down they should not slow right down. Fine for them to get ahead of me and then realize it and slow a bit for me to catch up. Or get way ahead and pull over and wait for slow poke ... and have a comment about it", "the other riders should just slow a bit here and there to let me get in front", "Don't let riders clip through each other"). `rider/buddy.js` (lead, pace, wait, yield, ponder, pit, chase), `rider/friends.js`; `tests/buddy.test.mjs`.

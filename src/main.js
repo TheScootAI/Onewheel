@@ -38,7 +38,7 @@ import { Adaptive, makeLadder } from './adapt.js';
 import { Forest } from './world/forest.js';
 import { GroundCover, loadProps } from './world/groundcover.js';
 import { valleyCardsOn } from './world/meadowcards.js';
-import { aimOffset, BoardSim, laneOffset, steerToward, trailAim, trailSpeed, SW_HZ } from './rider/physics.js';
+import { aimOffset, BoardSim, laneOffset, steerToward, trailAim, trailSpeed, SW_HZ, speedScale, worldDt, SPEED_SCALE, SPEED_SCALE_KEY } from './rider/physics.js';
 import { makeBoard, poseBoard, setBoardColors, addHeadlight, aimHeadlight } from './rider/board.js';
 import { GUARD_COLORS, GUARD_FALLBACK, STYLE_KEY, bumperColor, parseStyle, railColor, serialiseStyle } from './boardstyle.js';
 import { Workshop, restAngle } from './workshop.js';
@@ -73,6 +73,26 @@ import { STEPS, nextStep, backStep, firstStep, toggleFriend, friendsText, startL
 import { BEATS, HELP, TUT, RIDE_MODES, TUTORIAL_RIDER, TUTORIAL_VOICE, Tutorial, controlNames, helperSpot, holdPoints, tutorialAt, tutorialCard, tutorialFieldDef, tutorialFriends, tutorialPlace, tutorialRide, tutorialVoice } from './tutorial.js';
 
 const params = new URLSearchParams(location.search);
+// How fast the world plays against the wall clock (physics.js SPEED_SCALE, 1.5: a shown 20 mph covers the ground a shown 30
+// did; ?speedscale=1 is the old pace). tick() gives the board, the friends, pile-ups, trail traffic, wildlife and a fall's
+// ragdoll worldDt(dt); everything a person reads or times (HUD, segment timer, toasts, voices, the reset after a fall, the
+// ambulance, poses, the camera's easing) keeps dt. What reads the board's speed as a physical velocity on the wall
+// clock is given v * SCALE (the camera, the planks' rate, the quick stop's time to a stop).
+// Trying another pace (the owner: "if I want to tweek it further just to get the feel of the speed, could we just change the
+// formula and try it"): ?speedscale=1.35 rides at that and is remembered on this device (so a reload, a new ride and the
+// installed app keep it); ?speedscale=default forgets it. The build line says which pace is on whenever it is not SPEED_SCALE.
+let savedScale = null;
+try {
+  if (params.has('speedscale')) {
+    const asked = speedScale(params);
+    if (asked !== SPEED_SCALE && parseFloat(params.get('speedscale')) === asked) localStorage.setItem(SPEED_SCALE_KEY, String(asked));
+    else localStorage.removeItem(SPEED_SCALE_KEY);
+  }
+  savedScale = localStorage.getItem(SPEED_SCALE_KEY);
+} catch (e) {
+  // (no storage: the address alone decides)
+}
+const SCALE = speedScale(params, savedScale);
 const quality = pickQuality(params, { touch: navigator.maxTouchPoints > 0 }); // (an iPad says it is a Mac; its touch points give it away)
 // The board's headlight at a sunset on High and Ultra (docs/features/headlight.md): decided here, once, because a
 // light is baked into every shader program; switched on and off by its intensity only.
@@ -111,7 +131,7 @@ try {
   /* storage may be unavailable */
 }
 const hud = new Hud();
-const BUILD_TEXT = 'build ' + __BUILD__ + (section && !section.error ? ' · ' + section.summary : '');
+const BUILD_TEXT = 'build ' + __BUILD__ + (SCALE !== SPEED_SCALE ? ' · speed x' + SCALE + ' (default x' + SPEED_SCALE + ')' : ' · speed x' + SCALE) + (section && !section.error ? ' · ' + section.summary : '');
 document.getElementById('build').textContent = BUILD_TEXT;
 if (section) {
   // what was laid and what was left out, each with its reason: in the console, and a line on the page (tap it away)
@@ -379,7 +399,9 @@ async function boot() {
   const headlight = HEADLIGHT ? addHeadlight(board, TIME.headlight) : null; // (the player's board only)
   let headlightOn = 0; // its level now, 0 to 1 (eased toward headlightLevel in present)
   let headlightShed = false; // the adapt ladder left rung 0 this ride: off until a fresh ride (no pulsing as it probes back up)
+  sim.clock = SCALE; // (the windows a rider times by hand keep their wall-clock length: physics.js BoardSim.clock)
   const rider = new Rider();
+  rider.fallClock = SCALE;
   rider.stepOff.reset({ off: true }); // a ride starts stood beside the board (step-off.md: "they should start in this position when the game starts")
   scene.add(rider.root);
 
@@ -469,6 +491,7 @@ async function boot() {
   const timberDone = (KIT === 'pixar' || KIT === 'lowpoly' ? Promise.resolve() /* (the Pixar and low-poly styles: painted or paper timber, no photo) */ : structures.loadTextures(A + 'structures/', loader)).catch((err) => console.warn('timber textures unavailable:', err));
   const riderDone = setRider(firstRider); // the mannequin stands in until the character arrives
   const chase = new ChaseCamera(camera, forest);
+  chase.speedScale = SCALE;
   chase.snap(sim);
   const lookDbg = { force: null }; // test hook (__tf.lookDbg.force = true): holds look-back without a button
   // Friends: up to two riders who come along (rider/buddy.js). Tap to add or drop one; a third pick
@@ -624,6 +647,7 @@ async function boot() {
   else if (RIDE_MODES.includes(AUTORIDE?.controls)) setControls(AUTORIDE.controls, false); // (the finish card's pick: leaveTutorial saved it too)
   input.onTouchStick = (i, t) => hud.stick(i, t);
   const sound = new Sound();
+  sound.speedScale = SCALE;
   sound.calm = TUTORIAL;
   // Voices: who says what is chatter.js; the recorded lines (assets/voices/, one mp3 sprite per
   // character) download after the characters themselves, only for who is on this ride, plus the
@@ -733,7 +757,7 @@ async function boot() {
     chase.shake = Math.max(chase.shake, Math.min(0.08, impact * 0.012));
     sound.thump(impact);
     if (impact > 1.5) rumble.play('land', clamp((impact - 1.5) / 4.5, 0.15, 1)); // 6 m/s: full
-    if (sim.airTime >= 0.45) hud.toast(`${sim.airTime.toFixed(1)} s air`);
+    if (sim.airTime >= 0.45) hud.toast(`${(sim.airTime / SCALE).toFixed(1)} s air`); // (seconds on the wall clock)
     chatter.event({ type: 'air', who: 'player', airTime: sim.airTime }); // (a landing that crashes drops it again)
   };
   // Consequence (physics.js header; ?consequence=0 turns it off): a speed wobble's start and save, and a near miss
@@ -1723,19 +1747,20 @@ async function boot() {
     document.getElementById('build').textContent = state === 'paused' ? BUILD_TEXT + ' · z ' + Math.round(trailS()) + ' m' : BUILD_TEXT;
   }
   function tick(dt, inp) {
-    acc += dt;
+    acc += worldDt(dt, SCALE); // (the one place the world's pace is set: see SCALE)
     friends.raceHold = ambulance.holds; // (race mode pauses while the ambulance has the ride: buddy.js)
     // stepping off at a stop, and the quick stop (rider/stepoff.js; docs/features/step-off.md): decided before the board
     // moves, from the input it is about to get, so a push forward is ridden this very step (the foot only follows)
     const so = rider.stepOff;
     so.enabled = state === 'riding';
-    so.step(dt, { v: sim.v, grounded: sim.grounded, busy: sim.crashed || rider.fall.active || rider.rise > 0 || respawning || ambulance.holds, thr: inp.thr, steer: inp.steer, jump: inp.jump, decel: -(sim.accel || 0) * Math.sign(sim.v) });
+    so.step(dt, { v: sim.v, grounded: sim.grounded, busy: sim.crashed || rider.fall.active || rider.rise > 0 || respawning || ambulance.holds, thr: inp.thr, steer: inp.steer, jump: inp.jump, decel: -(sim.accel || 0) * Math.sign(sim.v) * SCALE });
     sim.quickStop = so.braking;
     sim.stoodOff = so.state === 'off'; // (audio.js: the motor's hum stops while the rider stands beside the board)
     // the tail drags down a steep face (physics.js "Tail drag"): the player's board, while riding (not on the title
     // screen's backdrop); ?tail=0 turns it off
     sim.tailDrag = state === 'riding' && tailOn;
     friends.stepOffOn = state === 'riding';
+    friends.fallClock = SCALE;
     if (TUTORIAL) tutHelp(dt); // (step 1: Michelle holding Pixie's hands; before the friends' steps and the poses)
     while (acc >= FIXED_STEP) {
       sim.step(FIXED_STEP, inp);
@@ -1760,7 +1785,7 @@ async function boot() {
       if (ambulance.over) endRide();
     }
     if (state === 'riding' && !TUTORIAL) stepSegments(dt); // (the tutorial times nothing and records nothing)
-    animals(dt);
+    animals(worldDt(dt, SCALE));
     dust.update(sim, dt);
     // look behind (camera.js lookBackPose, a hard cut): held RB / R1 or B, riding only, never in a fall or with the ambulance
     chase.others.length = 0; // (friends kept off the reversed arm: camera.js armClear)
@@ -2158,8 +2183,8 @@ async function boot() {
     rumble.pad = input.pad;
     const live = state === 'riding' && !sim.crashed && !respawning;
     rumble.set('buzz', live ? sim.haptic : 0);
-    rumble.set('wobble', live ? sim.speedWobble : 0, sim.swT * SW_HZ);
-    rumble.set('scrape', live && sim.grounded ? sim.tailScrape : 0, sim.tailT * SW_HZ); // (the tail on the dirt: physics.js "Tail drag")
+    rumble.set('wobble', live ? sim.speedWobble : 0, (sim.swT * SW_HZ) / SCALE);
+    rumble.set('scrape', live && sim.grounded ? sim.tailScrape : 0, (sim.tailT * SW_HZ) / SCALE); // (the tail on the dirt: physics.js "Tail drag")
     rumble.set('preload', live && sim.grounded && input.jump ? sim.preload : 0);
     if (live && sim.beep && !beepWas) rumble.play('beep');
     beepWas = live && sim.beep;

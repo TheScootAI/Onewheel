@@ -204,3 +204,7 @@ Original CLAUDE.md text, before the 2026-12-03 trim (`;the rest in the write-up`
 ```
 `BoardSim.step` writes its speed laws for the way of travel (`sw = travelSign`) and mirrors them: the same pushback, buzz and nosedive either way. Pinned by `tests/physics.test.mjs`.
 ```
+
+### As CLAUDE.md had it (shortened there 2026-12-04, verbatim)
+
+(the owner: "i want to press a button to have a look behind me camera. r1 on the controller."; R1 as in Sticks above) Hold RB / R1 (button 5) or key B: a hard cut to the front of the board looking back ("for the reverse camera just have it swtich to reverse, not spin around"; `tests/lookback.test.mjs`).

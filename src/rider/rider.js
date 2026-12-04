@@ -438,7 +438,7 @@ export class Rider {
 
     if (this.fall.active) {
       this.motion.reset();
-      this.ragdoll.step(dt, colliders);
+      this.ragdoll.step(dt * (this.fallClock || 1), colliders); // (a fall plays at the world's pace: main.js SCALE)
       this.fall.calm = this.ragdoll.energy < 0.06 ? this.fall.calm + dt : 0;
       this._jointsFromRagdoll();
     } else {

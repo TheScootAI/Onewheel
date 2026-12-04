@@ -87,6 +87,16 @@ the friends did too. That is gone (`RACE_SURGE`, `RACE_BACK` removed). Now:
 - **Pauses** while the player is down (`player.crashed`: they come back to check on you, `return`, as always) and while
   the ambulance has the ride (`friends.raceHold`, set every tick in `main.js`), easing back in after.
 
+### Behind a fast player (2026-12-04)
+
+The owner: "I am riding with Michelle and Pixie and they are not keeping up with me at all.  Even if I taunt them they
+can't catch up." A racing friend BEHIND the player rode `RACE_CHASE` 25.5 mph under `V_MAX`, so a player holding 27 or
+more left it for good. Now, by the gap alone (never the player's speed): `RACE_CHASE` up to `RACE_BACK[0]` 4 m behind,
+rising to all its board has (`topSpeed`: 1 mph under the nosedive speed, 29 mph on the flat; the board settles at about 28.2) by `RACE_BACK[1]` 14 m, and
+on to `V_FAR` 33 mph from 15 to 40 m behind (`FAR_BACK`; not in single file); the bends' `RACE_CORNER` handicap fades
+over the same 4 to 14 m. In front nothing changed: its own 22 to 25 mph, one burst per approach, catchable. Numbers
+and the friendly side: `friends.md` "Keeping up with a fast player".
+
 ### Numbers (headless, `tests/pileup-crew.mjs`: autopilot player, two friends, no planned falls)
 
 The owner's first report replayed from z 420: the player at 20 mph for 20 s, then flat out in Redwood (`vCap`, full lean,
@@ -156,3 +166,7 @@ Moved from CLAUDE.md 2026-12-03, full line: Then (2026-12-03): "We also need to 
 Moved here word for word on 2026-12-03 to make room in CLAUDE.md (the owner's quotes stay there too).
 
 Then (2026-12-03): "We also need to work on the other riders when we taunt. They just seem to match my speed. We were going 20 together and then I floored it and they just stayed right in front of me at the same distance. They need some racing logic if we can.", then "The race a little to hard now. They seem to just go at max speed now. it is better, but I could not catch them at all.": racing friends ride their own pace (`RACE_PACE` 22 to 25 mph), slower in bends (`RACE_CORNER`), one 4 s burst per approach (`RACE_BURST`); no player speed in the target; friendly unchanged (`tests/taunt.test.mjs`).
+
+### As CLAUDE.md had it (shortened there 2026-12-04, verbatim)
+
+(the owner: "And I want a way to taunt the friends. L1 on the controller should give them a verbal taunt and then they will ride more aggressively and it will feel more like a race. Press it again to verbally move back to a friendly pattern.") L1 / LB or key G toggles the friends race / friendly (every ride starts friendly; Solo nothing); lines `TAUNT_LINES` in `tools/voices.mjs`. `buddy.js` race mode; `tests/taunt.test.mjs`.

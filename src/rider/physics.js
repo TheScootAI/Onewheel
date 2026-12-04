@@ -159,6 +159,32 @@ export const BATTERY_REGEN = 9.2e-6;
 const DRAG = 0.0115; // 1/m  (a = DRAG * v^2)
 const ROLL_TRAIL = 0.22; // m/s^2 rolling resistance on packed dirt
 const ROLL_OFF = 1.15; // ... in duff, grass and roots
+// How fast the world goes by (the owner: "lets try adjusting the speed.  it still feels a slow."; "to be clear on speed.
+// What is 30mph now should be what 20 feels like I think"; "i think it is a simple adjustment of the math is all for the
+// speed."; docs/features/speed.md "Speed scale"). The board's speed `v`, the HUD's number and every threshold below stay
+// as they are; the main loop (main.js tick) plays the world SPEED_SCALE times faster than the wall clock: worldDt(dt)
+// seconds of board, friends, traffic and wildlife per frame of dt. So a shown 20 mph covers the ground a shown 30 did,
+// along exactly the same paths (the sim itself is untouched: at 1 the game is as it was, bit for bit). `?speedscale=1`
+// compares (speedScale). What a rider times by hand keeps its wall-clock length through BoardSim.clock (below).
+export const SPEED_SCALE = 1.5;
+/** Seconds of world time in `dt` seconds of wall time. */
+export const worldDt = (dt, scale = SPEED_SCALE) => dt * scale;
+/** A usable scale: 0.5 to 3. */
+export const speedScaleOk = (q) => typeof q === 'number' && q >= 0.5 && q <= 3;
+/**
+ * The scale to run at: `?speedscale=<n>` (0.5 to 3) from a URLSearchParams-like `params`, else the one saved on this device
+ * (`saved`: main.js keeps the last one asked for in SPEED_SCALE_KEY, so a reload, a new ride or the installed app keeps it),
+ * else SPEED_SCALE. `?speedscale=default` (or anything that is not a usable number) is SPEED_SCALE, and main.js forgets the saved one.
+ */
+export function speedScale(params, saved = null) {
+  if (params && params.has('speedscale')) {
+    const q = parseFloat(params.get('speedscale'));
+    return speedScaleOk(q) ? q : SPEED_SCALE;
+  }
+  const s = saved == null || saved === '' ? NaN : +saved;
+  return speedScaleOk(s) ? s : SPEED_SCALE;
+}
+export const SPEED_SCALE_KEY = 'tf-speedscale';
 export const V_PUSHBACK = 9.83; // m/s (22 mph) where speed pushback (and its one beep) begins on a GT-S
 export const V_BUZZ = 12.517; // m/s (28 mph; 25 until the owner: "change the haptic buzz pushback sound to start at 28mph.  and lower the volume of it a bit.") where the haptic buzz begins
 export const V_NOSE = 13.41; // m/s (30 mph): the nosedive on the flat ...
@@ -720,6 +746,13 @@ export class BoardSim {
     this.onPop = null; // (upward speed, bonk quality 0..1, preload 0..1): a jump left the ground
     this.onBoost = null; // (bonk quality): a bonk got the forward-stick boost
     this.consequence = true; // false: knocks as before 2026-11-30, no wobble, no speed wobble, no near misses (see the header)
+    // sim seconds per second of wall time (main.js sets the player's to its speed scale, physics.js SPEED_SCALE; 1: every
+    // window below as written). What the rider times by hand or watches keeps its wall-clock length whatever the world's
+    // pace: the preload (PRELOAD_TAP, PRELOAD_TIME), the bonk, lip, boost and pull-back windows (JUMP_EARLY, BONK_LATE,
+    // LIP_LATE, BOOST_WINDOW, LAND_PULL_BEFORE / AFTER), the nosedive's build and drain (NOSE_RATE), the knock's and the
+    // speed wobble's sway and timing (WOB_HZ, WOB_TAU, SW_HZ, SW_HOLD, SW_GROW, SW_TAU: the owner, "the wobble is to fast
+    // back and forth"), the landing crouch and NEAR_COOL. Times are multiplied by it, rates divided.
+    this.clock = 1;
     this.wobbleFalls = true; // false: never a speed wobble (the friends; Redwood: "No rock wobble on redwood.")
     this.quickStop = false; // true: a quick stop is wanted (stepoff.js `braking`, set by main.js each frame; QS_* below)
     this.vCap = null; // m/s: Redwood's top speed (REDWOOD_MAX, set by controls.js applyControls); null: none (Skyline, the friends)
@@ -955,7 +988,7 @@ export class BoardSim {
       this.rutRide = 1;
     }
     // (the knock's wobble, re-armed once a rock and never over a bigger one still going)
-    if (this.swA === 0 && (this.wob === 0 || this.wobT >= 1 / WOB_HZ)) {
+    if (this.swA === 0 && (this.wob === 0 || this.wobT >= this.clock / WOB_HZ)) {
       this.wob = RUT_RIDE_WOB * this.rutRide;
       this.wobT = 0;
       this.wobSign = -this.wobSign || 1;
@@ -1014,7 +1047,7 @@ export class BoardSim {
     this.jumpHeld = !!input.jump;
     if (this.jumpHeld) {
       if (this.grounded) this.jumpHold += dt; // (in the air the charge holds where it was)
-      this.preload = clamp((this.jumpHold - PRELOAD_TAP) / (PRELOAD_TIME - PRELOAD_TAP), 0, 1);
+      this.preload = clamp((this.jumpHold / this.clock - PRELOAD_TAP) / (PRELOAD_TIME - PRELOAD_TAP), 0, 1);
     }
     this.fwdAge = (input.kick || 0) * this.travelSign > KICK_FWD ? 0 : this.fwdAge + dt;
     this._pull(dt, -(input.kick || 0) * this.travelSign);
@@ -1100,8 +1133,8 @@ export class BoardSim {
       this.grade = damp(this.grade, this._gradeHere(), 2.5, dt);
       this.noseV = noseSpeed(this.grade);
       const inLean = qs ? -1 : sw * (this.vCap !== null ? thrIn : input.thr); // (a quick stop is easing off; Redwood: the capped lean, which brakes over the cap, so it never builds overload)
-      if (sa > this.noseV && inLean > 0) this.overload += dt * (NOSE_RATE[0] + NOSE_RATE[1] * (sa - this.noseV));
-      else this.overload -= dt * 0.9;
+      if (sa > this.noseV && inLean > 0) this.overload += (dt / this.clock) * (NOSE_RATE[0] + NOSE_RATE[1] * (sa - this.noseV));
+      else this.overload -= (dt / this.clock) * 0.9;
       this.overload = clamp(this.overload, 0, 1);
       // the warnings (Sound._warn, haptics() in main.js and the HUD all read these two)
       // (the beep stays due until the speed is 1 mph back under, so hovering at 22 beeps once)
@@ -1532,17 +1565,17 @@ export class BoardSim {
   /** Track the deepest pull back on the throttle stick (`back` 0..1 along the way of travel) of the last LAND_PULL_BEFORE seconds. */
   _pull(dt, back) {
     const pulled = back >= LAND_PULL_MIN;
-    if (pulled && (back >= this.pullAmt || this.pullAge > LAND_PULL_BEFORE)) {
+    if (pulled && (back >= this.pullAmt || this.pullAge > LAND_PULL_BEFORE * this.clock)) {
       this.pullAmt = Math.min(1, back);
       this.pullAge = 0;
     } else this.pullAge += dt;
-    if (this.pullAge > LAND_PULL_BEFORE) this.pullAmt = 0;
-    if (this.absorb > 0) this.absorb = Math.max(0, this.absorb - dt / LAND_ABSORB_TIME);
+    if (this.pullAge > LAND_PULL_BEFORE * this.clock) this.pullAmt = 0;
+    if (this.absorb > 0) this.absorb = Math.max(0, this.absorb - dt / (LAND_ABSORB_TIME * this.clock));
     const w = this.landWait;
     if (w) {
       w.age += dt;
       if (w.impact <= w.limit + this._pullExtra(w.ready)) this._stick(w.impact);
-      else if (w.age >= LAND_PULL_AFTER) {
+      else if (w.age >= LAND_PULL_AFTER * this.clock) {
         this.landWait = null;
         this.crash('landing');
       }
@@ -1629,24 +1662,24 @@ export class BoardSim {
     if (this.wob > 0) {
       this.wobT += dt;
       const t = this.wobT;
-      const env = Math.exp(-t / WOB_TAU);
-      const w = 2 * Math.PI * WOB_HZ * t;
+      const env = Math.exp(-t / (WOB_TAU * this.clock));
+      const w = (2 * Math.PI * WOB_HZ * t) / this.clock;
       roll += this.wobSign * WOB_ROLL * this.wob * env * Math.sin(w);
       yaw += this.wobSign * WOB_YAW * this.wob * env * Math.cos(w);
-      if (t > 6 * WOB_TAU) this.wob = 0;
+      if (t > 6 * WOB_TAU * this.clock) this.wob = 0;
     }
     if (this.swA > 0) {
       this.swT += dt;
       const sa = this.travelSign * this.v;
       const lean = this.travelSign * input.thr;
-      const held = this.swT < SW_HOLD; // (it swings at its starting size first, whatever the rider does)
+      const held = this.swT < SW_HOLD * this.clock; // (it swings at its starting size first, whatever the rider does)
       if (!held && !this.swSaved && (lean <= SW_EASE || this.quickStop || sa < SW_SAVE_V || (input.jump && this.grounded))) {
         this.swSaved = true;
         if (this.onWobble) this.onWobble('saved');
       }
-      if (this.swSaved) this.swA *= Math.exp(-dt / SW_TAU);
-      else if (!held) this.swA *= Math.exp(dt * SW_GROW);
-      const w = 2 * Math.PI * SW_HZ * this.swT;
+      if (this.swSaved) this.swA *= Math.exp(-dt / (SW_TAU * this.clock));
+      else if (!held) this.swA *= Math.exp((dt * SW_GROW) / this.clock);
+      const w = (2 * Math.PI * SW_HZ * this.swT) / this.clock;
       roll += this.swSign * this.swA * SW_SHOW * Math.sin(w);
       yaw += this.swSign * SW_YAW * this.swA * SW_SHOW * Math.cos(w);
       this.speedWobble = this.swSaved ? 0 : clamp(this.swA / SW_CRASH, 0, 1);
@@ -1737,7 +1770,7 @@ export class BoardSim {
       return 0;
     }
     this.tailT += dt;
-    const w = 2 * Math.PI * SW_HZ * this.tailT;
+    const w = (2 * Math.PI * SW_HZ * this.tailT) / this.clock;
     this.wobbleRoll += TAIL_WOB * this.tailLoad * Math.sin(w);
     return TAIL_WOB_YAW * this.tailLoad * Math.cos(w);
   }
@@ -1809,7 +1842,7 @@ export class BoardSim {
       this.nearArmed = false;
       const sa = this.travelSign * this.v;
       if (this.consequence && !this.crashed && sa > NEAR_V && this.nearCool <= 0) {
-        this.nearCool = NEAR_COOL;
+        this.nearCool = NEAR_COOL * this.clock;
         // left of the way of travel (sn, cs) is (cs, -sn); the solid lies along -normal
         const side = -(_nearBest.nx * cs - _nearBest.nz * sn) > 0 ? 1 : -1;
         this.onNearMiss(sa, side, -_nearBest.nx, -_nearBest.nz);
@@ -1820,11 +1853,11 @@ export class BoardSim {
   /** Jump button. Called every step after the board has moved; `released` is the button let go this step. */
   _jump(dt, released) {
     this.releaseAge += dt;
-    if (this.releaseAge <= BOOST_WINDOW && this.fwdAge === 0) this.boostArm = true;
+    if (this.releaseAge <= BOOST_WINDOW * this.clock && this.fwdAge === 0) this.boostArm = true;
     if (this.boostDue > 0) {
       // the bonk went off before the push: it still counts inside the window
       if (this.boostArm && !this.grounded) this._boost(this.boostDue);
-      else if (this.releaseAge > BOOST_WINDOW || this.grounded) this.boostDue = 0;
+      else if (this.releaseAge > BOOST_WINDOW * this.clock || this.grounded) this.boostDue = 0;
     }
     if (this.jumpWait > 0) {
       this.jumpWait -= dt;
@@ -1839,12 +1872,12 @@ export class BoardSim {
     this.jumpHold = 0;
     this.preload = 0;
     this.releaseAge = 0;
-    this.boostArm = this.fwdAge <= BOOST_WINDOW;
+    this.boostArm = this.fwdAge <= BOOST_WINDOW * this.clock;
     this.boostDue = 0;
     if (Math.abs(this.v) < JUMP_MIN_SPEED) return;
     if (!this.grounded) {
       // just rolled off a lip: a slightly late release still gets its hop, once
-      if (this.airTime <= LIP_LATE && this.tuck === 0) {
+      if (this.airTime <= LIP_LATE * this.clock && this.tuck === 0) {
         const up = V_HOP * (1 + PRELOAD_GAIN * charge);
         this.fvy += up;
         this.lastUp = up;
@@ -1860,14 +1893,15 @@ export class BoardSim {
     }
     this.charge = charge;
     // let go just after meeting an obstacle: still a bonk, weaker the later it is
-    if (this.contactAge <= BONK_LATE) return this._pop(1 - 0.6 * (this.contactAge / BONK_LATE));
+    if (this.contactAge <= BONK_LATE * this.clock) return this._pop(1 - 0.6 * (this.contactAge / (BONK_LATE * this.clock)));
     // let go just before one: the jump waits for the wheel to get there (the rider stays loaded)
     const sn = Math.sin(this.yaw);
     const cs = Math.cos(this.yaw);
-    const reach = this.v * JUMP_EARLY;
-    for (let i = 1; i <= 6; i++) {
-      if (this.obstacles && obstacleAt(this.x + sn * reach * (i / 6), this.z + cs * reach * (i / 6)) > 0) {
-        this.jumpWait = JUMP_EARLY * (i / 6) + 0.03;
+    const reach = this.v * JUMP_EARLY * this.clock;
+    const n = Math.ceil(6 * this.clock); // (the same spacing along a longer reach)
+    for (let i = 1; i <= n; i++) {
+      if (this.obstacles && obstacleAt(this.x + sn * reach * (i / n), this.z + cs * reach * (i / n)) > 0) {
+        this.jumpWait = JUMP_EARLY * this.clock * (i / n) + 0.03;
         this.preload = charge;
         return;
       }
@@ -1901,7 +1935,7 @@ export class BoardSim {
     if (this.onPop) this.onPop(up, this.lastPop, charge);
     if (bonk > 0) {
       if (this.boostArm) this._boost(bonk);
-      else if (this.releaseAge <= BOOST_WINDOW) this.boostDue = bonk;
+      else if (this.releaseAge <= BOOST_WINDOW * this.clock) this.boostDue = bonk;
     }
   }
 

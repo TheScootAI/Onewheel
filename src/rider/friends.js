@@ -173,6 +173,7 @@ export class Friends {
       r.stepOff.enabled = this.stepOffOn;
       r.stepOff.step(dt, { v: sim.v, grounded: sim.grounded, busy: sim.crashed || r.fall.active || r.rise > 0 || r.peer > 0, thr: sim.thr, steer: sim.steer, jump: sim.jumpHeld });
       poseBoard(slot.board, sim, r.offW * this.rest);
+      r.fallClock = this.fallClock || 1; // (main.js SCALE)
       r.update(sim, slot.board, dt, this.colliders);
     }
   }

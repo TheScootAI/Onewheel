@@ -1183,7 +1183,7 @@ export class Sound {
       this.plankPhase = 0;
       return;
     }
-    this.plankPhase = (this.plankPhase || 0) + (sp * dt) / PLANK_PITCH;
+    this.plankPhase = (this.plankPhase || 0) + (sp * (this.speedScale || 1) * dt) / PLANK_PITCH; // (planks crossed per wall second: main.js SCALE)
     let n = Math.floor(this.plankPhase);
     this.plankPhase -= n;
     n = Math.min(n, 3); // a long frame must not burst

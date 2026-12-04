@@ -108,3 +108,7 @@ switchbacks that only goes down, every one a berm.
 ## Rules that must not break (moved from CLAUDE.md)
 
 Must not break: it is a mountain's zigzag with other numbers (`SW_G`); the land beyond lies lower by its `fall` (`datum(z)`, z alone); `setCourse` runs before anything samples the land (a change reloads).
+
+### As CLAUDE.md had it (shortened there 2026-12-04, verbatim)
+
+The Sierra Sidewinder downhill (the owner: recreate "the best onewheel trail" from its GPX; then "Build it as a separate ride from the menu as well as a spot you come to?"): a two-slot zone of bermed switchbacks, down only. `world/sidewinder.js`, `land.js`, `course.js`; `tests/sidewinder.test.mjs`, `tests/sidewinder-course.test.mjs`.
