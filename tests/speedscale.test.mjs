@@ -113,3 +113,32 @@ test('... and the bonk window: a release 0.12 s of wall clock before the rock is
   assert.ok(0.08 * 1.5 > BONK_LATE);
   assert.equal(hitObstacle(rock, v, 0.08 * 1.5).bonk, 0, 'the same sim seconds at 1: too late');
 });
+
+test('... and the speed wobble: held, it throws after the same wall-clock time at either pace; easing off saves it', () => {
+  // (tests/jump.test.mjs knockAt / rideOn, with the sim's clock: a 17 cm rock met at 24 mph, not prepared)
+  const wobble = (clock, thr) => {
+    const sim = new BoardSim([], 2617); // (a level, straight stretch: jump.test.mjs FLAT)
+    sim.obstacles = false;
+    sim.clock = clock;
+    sim.v = 24 / MPH;
+    const cs = Math.cos(sim.yaw), sn = Math.sin(sim.yaw), b = 0.3;
+    sim._meet({ type: 'rock', x: sim.x + cs * 0.9 * b, z: sim.z - sn * 0.9 * b, a: 0.28, b, sin: sn, cos: cs, h: 0.17, variant: 0.3 }, true);
+    assert.ok(sim.swA > 0, 'a speed wobble starts');
+    let saved = null, flips = 0, was = 0, t = 0;
+    sim.onWobble = (p) => p === 'saved' && saved === null && (saved = t / clock);
+    for (; t < 6 * clock && !sim.crashed; t += DT) {
+      sim.step(DT, { thr, steer: autopilotSteer(sim), jump: false, kick: 0 });
+      const s = Math.sign(sim.wobbleRoll);
+      if (s && was && s !== was) flips++;
+      if (s) was = s;
+    }
+    return { wall: t / clock, crashed: sim.crashed, cause: sim.crashCause, saved, hz: flips / 2 / (t / clock) };
+  };
+  const a = wobble(1, 1), b = wobble(1.5, 1);
+  assert.ok(a.crashed && b.crashed && a.cause === 'wobble' && b.cause === 'wobble');
+  assert.ok(Math.abs(a.wall - b.wall) < 0.15, `thrown after ${a.wall.toFixed(2)} s at 1, ${b.wall.toFixed(2)} s of wall clock at 1.5`);
+  assert.ok(Math.abs(a.hz - b.hz) < 0.4, `swings ${a.hz.toFixed(2)} a second at 1, ${b.hz.toFixed(2)} at 1.5 (the owner: "the wobble is to fast back and forth")`);
+  const c = wobble(1, 0.3), d = wobble(1.5, 0.3);
+  assert.ok(!c.crashed && !d.crashed && c.saved !== null && d.saved !== null);
+  assert.ok(Math.abs(c.saved - d.saved) < 0.1, `saved at ${c.saved} s and ${d.saved} s`);
+});

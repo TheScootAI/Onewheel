@@ -92,7 +92,7 @@ the friends did too. That is gone (`RACE_SURGE`, `RACE_BACK` removed). Now:
 The owner: "I am riding with Michelle and Pixie and they are not keeping up with me at all.  Even if I taunt them they
 can't catch up." A racing friend BEHIND the player rode `RACE_CHASE` 25.5 mph under `V_MAX`, so a player holding 27 or
 more left it for good. Now, by the gap alone (never the player's speed): `RACE_CHASE` up to `RACE_BACK[0]` 4 m behind,
-rising to all its board has (`topSpeed`: 1 mph under the nosedive speed, 29 mph on the flat) by `RACE_BACK[1]` 14 m, and
+rising to all its board has (`topSpeed`: 1 mph under the nosedive speed, 29 mph on the flat; the board settles at about 28.2) by `RACE_BACK[1]` 14 m, and
 on to `V_FAR` 33 mph from 15 to 40 m behind (`FAR_BACK`; not in single file); the bends' `RACE_CORNER` handicap fades
 over the same 4 to 14 m. In front nothing changed: its own 22 to 25 mph, one burst per approach, catchable. Numbers
 and the friendly side: `friends.md` "Keeping up with a fast player".

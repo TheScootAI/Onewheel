@@ -683,7 +683,7 @@ export class Buddy {
         if (gap > 0) want = Math.max(want, pv + 1.5);
         else want = Math.min(want, gap > -1.5 ? pv - 2 : pv * 0.97);
       }
-      want = race > 0 ? clamp(Math.min(want, this._raceSpeed(_b.s, race, gap < 0 ? smoothstep(RACE_BACK[0], RACE_BACK[1], -gap) : 0)), 0, this.burst > 0 ? this._raceMax(_b.s, race) : gap < 0 ? this.topSpeed(_b.s, single ? 0 : -gap) : V_MAX) : clamp(Math.min(want, trailSpeed(_b.s), this.state === 'chase' ? this._chaseSpeed(_b.s) : Infinity), 0, this.topSpeed(_b.s, single ? 0 : -gap)); // slow for the hairpins ahead (single file: no V_FAR in a brush run, a slow area, on a deck)
+      want = race > 0 ? clamp(Math.min(want, this._raceSpeed(_b.s, race, gap < 0 ? smoothstep(RACE_BACK[0], RACE_BACK[1], -gap) : 0)), 0, this.burst > 0 ? this._raceMax(_b.s, race) : gap < 0 ? this.topSpeed(_b.s, single ? 0 : -gap) : V_MAX) : clamp(Math.min(want, trailSpeed(_b.s), this.state === 'chase' || want > V_MAX ? this._chaseSpeed(_b.s) : Infinity), 0, this.topSpeed(_b.s, single ? 0 : -gap)); // slow for the hairpins ahead (single file: no V_FAR in a brush run, a slow area, on a deck)
       want = this._ponder(dt, gap, pv, want); // ... and stop to look at a steep drop
       // toggled back to friendly from a race: the target falls no faster than RACE_COOL (from flat out, way ahead, friendly
       // pulls over to wait: without this it stood on the brake), never over what the trail allows here (trailSpeed)
@@ -734,7 +734,7 @@ export class Buddy {
     if (dk > 0) side += (clamp(side, -BRUSH_LANE, BRUSH_LANE) - side) * dk;
     // (racing: and over a short bridge, which a friend flat out would otherwise cross at its own edge)
     // (and chasing, friendly: it rides faster than the player then, up to topSpeed; at 23 mph one went off a bridge's side)
-    const hard = Math.max(race, this.state === 'chase' ? 1 : 0);
+    const hard = Math.max(race, this.state === 'chase' || want > V_MAX ? 1 : 0); // (... or leading over V_MAX: the same care)
     const sp = hard > 0 ? hard * Math.max(spanHold(_b.s), spanHold(aimS)) : 0;
     if (sp > 0) side += (clamp(side, -SPAN_LANE, SPAN_LANE) - side) * sp;
     // a boulder garden or a trail split (world/slowplan.js): the corridor, or our own path of the split

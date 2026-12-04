@@ -114,7 +114,12 @@ of the physics work?"). Yes: `SPEED_SCALE` is the only knob and everything above
 **Checked** (`tests/speedscale.test.mjs`): the constant; scale 1 is the wall clock exactly; four autopilot rides end
 where they did before the change (numbers taken from the code before it); main.js's loop at 1.5 covers 1.5 times
 the metres per wall second at a shown 20 mph along the same path; the preload and the bonk window keep their
-wall-clock length at clock 1.5. In the real loop (headless Chromium, `__tf.run`, 60 s, Low): 252 / 361 / 456 m at a
+wall-clock length at clock 1.5, and so does the speed wobble (held, it throws 1.26 s of wall clock after the hit at
+either pace, swinging 2 times a second; eased off, it is saved 0.44 s after). The tutorial's line at clocks 1, 1.2,
+1.35, 1.5 and 1.75 (headless, the field laid): the rocks and the log ridden at 10 mph without a fall; the pushback run
+buzzes at 209 m and nosedives at 279 to 287 m (the field ends at 350), 5.6 s of wall clock after the buzz at 1 and
+4.0 s at 1.5; the log's wobble throws a pinned rider and is saved by easing off 0.3 or 0.6 s after the hit, or by
+holding jump, at every one. The lesson's own counters (how long a steer or a look is held) are on the wall clock. In the real loop (headless Chromium, `__tf.run`, 60 s, Low): 252 / 361 / 456 m at a
 shown 10 / 15 / 20 mph at scale 1 and 379 / 551 / 711 m at 1.5, the same top speed shown, no falls, friends alongside;
 at 25 the autopilot (which never eases off a rock) took the same speed wobble at both. At 1.2 / 1.35 / 1.75 a shown
 20 mph covered 558 / 635 / 838 m in the minute; a value asked for on the address was still on after a load without it,

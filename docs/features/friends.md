@@ -97,6 +97,8 @@ they were 12 to 64 m behind and not closing, friendly, and 28 to 43 m behind in 
    short bridge's side at z 6274 (so before this change too), then was 60 m back. A friendly chase now takes a racing
    friend's care: the bends ahead at `RACE_GRIP` (`raceBend`) and a short bridge down its middle at `V_SPAN` (22 mph)
    (`_chaseSpeed`, the span lane). No `RACE_CORNER` handicap.
+   The same care whenever its target is over `V_MAX`, chasing or not (`want > V_MAX`): a friend leading a 28 mph
+   player rides at speeds the old ceiling never let it reach.
 
 Race mode: behind the player a racing friend rode `RACE_CHASE` (25.5 mph), so a taunt could not bring one back. Now its
 pace rises with how far back it is, from `RACE_CHASE` at `RACE_BACK` 4 m behind to `topSpeed` at 14 m (and `V_FAR`
@@ -111,6 +113,16 @@ After (same harness, gaps of the two friends at 60 s, m of trail, - is behind; t
 | 3300 | 26.9 mph | -12 / -14 | -1 / -3 | -37 / -36 | -15 / -16 |
 | 6100 (a steep drop they stop at, then a bridge) | 25.7 mph | -48 / -64, one fall | -23 / -10 | -43 / -28 | -17 / -15 |
 | 9000 | 21.6 mph | -14 / 1, one fall | -10 / 1, one fall | -26 / -10 | -11 / -4 |
+
+The whole trail (a start every 1 km from z 300 to 30300, 75 s each, the autopilot player aiming at 29.5 mph, the code
+before against the code after, both modes: 62 rides each). Friends' falls: before 3 `brush`, 2 `landing`, 1 `water`;
+after 3 `brush`, 1 `landing`. Race gaps closed everywhere (z 3300: -50 / -52 to -10 / -11; z 18300: -96 / -55 to
+-25 / -10). Friendly, the friends end within about 15 m but at z 300 (-16 / -1), z 20300 (-25 / -13; before -27 / -10)
+and z 21300 (-16 / -2 after a fall). That fall is the one thing made worse: in the brush run at z 21590 the friends,
+keeping up now, were alongside a player passing at 27 mph and one was pushed into the bushes (before, they were behind
+in single file). A 90 s ride on three stretches with the player aiming at 27, 28, 28.5 and 29 mph: the gaps stop
+growing (racing -5 to -9 m at 60 and at 90 s; friendly within 7 m), no falls. A friend's ceiling on the flat is 29 mph
+and its board settles at about 28.2 (`_drive`), measured.
 
 At a shown 15 and 20 mph every number is as before (in front or within 7 m; racing they pull away). Still true: a
 player holding the very nosedive speed inches away from a friend near them (1 mph), and is caught when they ease off;
