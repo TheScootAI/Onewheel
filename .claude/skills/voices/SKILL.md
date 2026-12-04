@@ -75,3 +75,4 @@ in order), `EL_VOICES` ("Name (voice id)"), `STRANGERS`, `PASSERS`. Everything e
   pair changes numbers `tests/chatter.test.mjs` names (the pairs in its one-conversation test). Sprites are kept
   decoded whole: every line costs about 0.5 MB of memory on the phone (Gent's is the biggest: `docs/voices.md`).
 - Nobody can hear the result here: say so; `node tools/soundlevel.cjs` only checks levels.
+- **Never run `node tools/voices.mjs --help`**: it wipes `public/assets/voices/voices.json` to `{}`. If it happens, `git checkout` the file (and any sprite) and redo the append.
