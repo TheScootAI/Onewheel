@@ -7,7 +7,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { groundHeight } from '../src/world/land.js';
-import { lookBackPose, armClear, ChaseCamera, LOOK_CLEAR, LOOK_SHORT, LOOK_BEHIND, LOOK_RISE } from '../src/camera.js';
+import { lookBackPose, armClear, armBox, BOX_CLEAR, ChaseCamera, LOOK_CLEAR, LOOK_SHORT, LOOK_BEHIND, LOOK_RISE } from '../src/camera.js';
 
 const dt = 1 / 60;
 
@@ -124,4 +124,57 @@ test('a crash cuts straight back, and snap() clears it', () => {
   assert.equal(chase.look, true);
   chase.snap(sim);
   assert.equal(chase.look, false, 'a respawn or a new ride never starts looking back');
+});
+
+// Knocked out (the owner: "When you are out of health and laying on the ground, you should be able to rotate the camera
+// around."): the orbit input (input.js lookAround: drag, right stick) swings the arm round the fallen rider and it stays
+// there while they lie still; riding, an orbit eases back behind once let go; snap() (a new ride) clears it.
+test('knocked out, the orbit swings the camera round the fallen rider and holds; riding it eases back; snap() clears it', () => {
+  const { chase, sim, frame } = rig();
+  const input = { orbitX: 0, orbitY: 0, zoom: 0 };
+  for (let i = 0; i < 120; i++) frame();
+  sim.crashed = true;
+  sim.v = 0;
+  for (let i = 0; i < 120; i++) frame();
+  const behind = frame();
+  assert.ok(behind.z < -3, `lying still: behind (${behind.z.toFixed(2)})`);
+  // half a turn of drag, over half a second
+  const repeat = (n, fn) => { for (let i = 0; i < n; i++) fn(); };
+  const at = new THREE.Vector3(sim.x, groundHeight(sim.x, sim.z) + 1.2, sim.z);
+  repeat(30, () => {
+    input.orbitX += Math.PI / 30;
+    chase.update(sim, at, input, dt);
+  });
+  const dz = chase.camera.position.z - sim.z;
+  assert.ok(dz > 3, `swung round to the other side (${dz.toFixed(2)})`);
+  const dir = chase.camera.getWorldDirection(new THREE.Vector3());
+  assert.ok(dir.z < -0.5, 'and still looking at the rider');
+  repeat(180, () => chase.update(sim, at, input, dt));
+  assert.ok(Math.abs(chase.camera.position.z - sim.z - dz) < 0.3, `it stays where it was turned to (${(chase.camera.position.z - sim.z).toFixed(2)})`);
+  // up and over: the pitch raises it, never through the ground
+  input.orbitY += 0.8;
+  repeat(30, () => chase.update(sim, at, input, dt));
+  assert.ok(chase.camera.position.y > at.y + 1, 'looking down from higher up');
+  chase.snap(sim);
+  assert.equal(chase.orbit, 0);
+  assert.equal(chase.orbitPitch, 0);
+  // riding: an orbit eases back behind once let go
+  sim.crashed = false;
+  sim.v = 6;
+  for (let i = 0; i < 60; i++) frame();
+  chase.orbit = Math.PI / 2;
+  for (let i = 0; i < 240; i++) frame();
+  assert.ok(Math.abs(chase.orbit) < 0.05, `riding, it comes back behind (${chase.orbit.toFixed(3)})`);
+});
+
+test('looking round a knockout, the arm stops short of the ambulance on its line, and ignores it off the line', () => {
+  // a van facing +x, its middle 6 m along -z from the rider at the origin: footprint half width 1.2, front 2.7, back 2.5
+  const van = { x: 0, z: -6, yaw: Math.PI / 2, w: 1.2, f: 2.7, b: 2.5 };
+  // the arm hangs along -(sn, cs): yaw 0 puts it out along -z, through the van's side
+  const a = armBox(0, 0, 0, 1, 11, van);
+  assert.ok(Math.abs(a - (6 - 1.2 - BOX_CLEAR)) < 1e-6, `stops at the van's near side (${a.toFixed(2)})`);
+  assert.equal(armBox(0, 0, 0, 1, 3.7, van), 3.7, 'a short arm short of it is left alone');
+  assert.equal(armBox(0, 0, 0, -1, 11, van), 11, 'the other way: nothing in the way');
+  assert.equal(armBox(5, 0, 0, 1, 11, van), 11, 'a line past its end');
+  assert.equal(armBox(0, 0, 0, 1, 11, null), 11, 'no van');
 });

@@ -14,8 +14,12 @@
 //   left stick    up / down    = speed (lean)
 //   right stick   left / right = steer
 // The other two axes do nothing. They moved the camera for one build and the owner
-// called it "nuts": sticks must never move the camera. tests/input.test.mjs pins this.
-// The camera is only moved by mouse drag / wheel.
+// called it "nuts": sticks must never move the camera while riding. tests/input.test.mjs pins this.
+// Riding, the camera is only moved by mouse drag / wheel.
+// Knocked out (lookAround, set by main.js while the ambulance has the ride: nobody is riding), the owner:
+// "When you are out of health and laying on the ground, you should be able to rotate the camera around."
+// Then a touch drag anywhere on the screen orbits instead of making a stick, and the gamepad's right stick
+// orbits (look(dt), at the Workshop's rates) instead of steering. docs/features/ambulance.md.
 //
 // Gamepads (docs/features/controller.md): the standard layout only; the first pad someone uses is
 // the one listened to (padnav.js pickPad), and `pad` is its snapshot this frame (for the rumble and
@@ -40,6 +44,11 @@ const TRIGGER_DZ = 0.06;
 // over another element, a lost capture) would hold its stick forever. A live finger on a real
 // screen jitters, so a stick whose pointer has said nothing for this long is taken as dead.
 const STALE_MS = 1200;
+// looking around while knocked out (lookAround): rad per px of a touch drag, rad/s at full right stick (the Workshop's rates)
+export const TOUCH_ORBIT = 0.006;
+export const TOUCH_PITCH = 0.004;
+export const PAD_ORBIT = 1.8;
+export const PAD_PITCH = 1.2;
 const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
 
 function radial(x, y) {
@@ -65,6 +74,8 @@ export class Input {
     this.orbitX = 0; // accumulated camera yaw offset request (rad)
     this.orbitY = 0;
     this.zoom = 0;
+    this._look = false; // lookAround (the getter / setter below)
+    this._drag = null; // {id, x, y}: the finger dragging the view while looking around
     this.actions = [];
     // on-screen sticks: [0] under the left thumb, [1] under the right
     this.touchSticks = [newTouchStick(), newTouchStick()];
@@ -180,6 +191,7 @@ export class Input {
     this.lookBack = false;
     this.touchLook = false;
     this.jumpLatch = true; // (a button still held from the menu must be let go before it can jump)
+    this._drag = null;
     for (const b of this._heldBtns) b.classList.remove('down');
     this.touchSticks.forEach((t, i) => {
       if (t.id === null && !t.active) return;
@@ -189,8 +201,40 @@ export class Input {
     });
   }
 
+  /** Knocked out (main.js: the ambulance has the ride): touch drags and the right stick orbit the camera, nothing steers. */
+  get lookAround() {
+    return this._look;
+  }
+  set lookAround(on) {
+    on = !!on;
+    if (on === this._look) return;
+    this._look = on;
+    this._drag = null;
+    if (on) {
+      // thumbs still down from riding: let go of both sticks (their rings hide); a finger already down takes the view on its next move
+      this.touchSticks.forEach((t, i) => {
+        if (t.id === null && !t.active) return;
+        t.id = null;
+        t.active = false;
+        if (this.onTouchStick) this.onTouchStick(i, t);
+      });
+    }
+  }
+
+  /** Call once per frame after poll(): looking around, the right stick turns the view (dt s). */
+  look(dt) {
+    if (!this._look) return;
+    const { rx, ry } = this.padSticks;
+    this.orbitX -= rx * PAD_ORBIT * dt;
+    this.orbitY += ry * PAD_PITCH * dt;
+  }
+
   _touchStart(e) {
     this.canvas.setPointerCapture(e.pointerId);
+    if (this._look) {
+      this._drag = { id: e.pointerId, x: e.clientX, y: e.clientY };
+      return;
+    }
     // steerOnly: any touch, wherever it lands, is the one steering stick
     const i = this.steerOnly || e.clientX >= innerWidth * 0.5 ? 1 : 0;
     const t = this.touchSticks[i];
@@ -211,6 +255,15 @@ export class Input {
     if (this.onTouchStick) this.onTouchStick(i, t);
   }
   _touchMove(e) {
+    if (this._look) {
+      const d = this._drag;
+      if (d && d.id === e.pointerId) {
+        this.orbitX -= (e.clientX - d.x) * TOUCH_ORBIT;
+        this.orbitY += (e.clientY - d.y) * TOUCH_PITCH;
+      }
+      if (!d || d.id === e.pointerId) this._drag = { id: e.pointerId, x: e.clientX, y: e.clientY }; // (a finger down since riding takes it from here)
+      return;
+    }
     const i = this.touchSticks.findIndex((t) => t.id === e.pointerId);
     if (i < 0) return;
     const t = this.touchSticks[i];
@@ -220,6 +273,7 @@ export class Input {
     if (this.onTouchStick) this.onTouchStick(i, t);
   }
   _touchEnd(e) {
+    if (this._drag && this._drag.id === e.pointerId) this._drag = null;
     const i = this.touchSticks.findIndex((t) => t.id === e.pointerId);
     if (i < 0) return;
     const t = this.touchSticks[i];
@@ -286,7 +340,7 @@ export class Input {
       // standard layout: axes 0, 1 = left stick x, y (y grows downward); 2, 3 = the right stick
       const [lx, ly] = radial(gp.axes[0] || 0, gp.axes[1] || 0);
       const [rx, ry] = radial(gp.axes[2] || 0, gp.axes[3] || 0);
-      this._sticks(-ly, rx, o);
+      this._sticks(-ly, this._look ? 0 : rx, o); // (looking around, the right stick turns the view: look())
       // the triggers are not speed (the owner: "Remove the use of R2 trigger for speed", "and L2"): the stick only
       const trig = (j) => (gp.buttons[j] && gp.buttons[j].value > TRIGGER_DZ ? gp.buttons[j].value : 0);
       const lt = trig(6);

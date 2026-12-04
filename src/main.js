@@ -62,7 +62,7 @@ import { Sound } from './audio.js';
 import { Chatter, HEAR_DIST, rideVoices } from './chatter.js';
 import { clamp, damp, smoothstep, wrapAngle } from './util.js';
 import { registerServiceWorker } from './offline.js';
-import { Ambulance, rideOverLine, rideStats } from './ambulance.js';
+import { Ambulance, FOOT_BACK, FOOT_FRONT, FOOT_HALF_W, rideOverLine, rideStats } from './ambulance.js';
 import { FALL_NAME, Health, REGEN_MIN_V, damageFor } from './health.js';
 import { Rescue } from './world/rescue.js';
 import { RideOver } from './rideover.js';
@@ -328,6 +328,7 @@ async function boot() {
   }
   // an emptied health meter: the ambulance and the end of the ride (ambulance.js; drawn by world/rescue.js, built only when needed)
   const ambulance = new Ambulance();
+  const vanBox = { x: 0, z: 0, yaw: 0, w: FOOT_HALF_W, f: FOOT_FRONT, b: FOOT_BACK }; // its footprint, for the camera's arm
   // --- health (health.js, docs/features/health.md): falls cost health by speed and cause; at 0 the ambulance comes
   const health = new Health();
   if (params.get('health') === 'off') health.enabled = false; // (for comparing: falls cost nothing)
@@ -1765,6 +1766,8 @@ async function boot() {
     chase.others.length = 0; // (friends kept off the reversed arm: camera.js armClear)
     for (const f of friends.slots) if (f.name) chase.others.push(f.buddy.sim);
     chase.lookBack = (lookDbg.force ?? input.lookBack) && state === 'riding' && !sim.crashed && !rider.fall.active && !respawning && !ambulance.holds;
+    chase.box = ambulance.shown ? vanBox : null; // (the arm never swings into the van: camera.js armBox)
+    if (chase.box) Object.assign(vanBox, { x: ambulance.x, z: ambulance.z, yaw: ambulance.yaw });
     chase.update(sim, rider.focusPoint(sim, focus), input, dt);
     shared.uTime.value += dt;
     // foliage gives way to the rider (PUSH_GLSL); the wake follows a moment behind
@@ -1919,7 +1922,16 @@ async function boot() {
   }
 
   function update(dt) {
+    // knocked out (the ambulance has the ride, before the Ride over screen): look around the fallen rider by mouse drag, touch
+    // drag or the right stick (input.js lookAround; the owner: "When you are out of health and laying on the ground, you should be
+    // able to rotate the camera around."). Riding, the sticks never move the camera.
+    const knocked = state === 'riding' && ambulance.holds;
+    input.lookAround = knocked;
     input.poll();
+    input.look(dt);
+    if (knocked !== document.body.classList.contains('knocked')) document.body.classList.toggle('knocked', knocked); // (index.html #lookHint; the touch buttons hide)
+    if (knocked && (input.orbitX || input.orbitY)) document.body.classList.add('looked'); // (the hint fades once they look)
+    else if (!knocked) document.body.classList.remove('looked');
     handleActions();
     // game time stands still while paused; everything time-driven uses simDt
     const simDt = state === 'paused' ? 0 : dt;
@@ -2240,6 +2252,12 @@ async function boot() {
         render(step);
       }
       return { x: sim.x, y: sim.y, z: sim.z, v: sim.v, crashed: sim.crashed, cause: sim.crashCause, onTrail: sim.onTrail, air: sim.airTime };
+    },
+    /** n frames of the loop's own update (the input polled: drags, a pad, the knockout's look-around), then draw one */
+    loop(n = 1, dt = 1 / 60) {
+      for (let i = 0; i < n; i++) update(dt);
+      render(dt);
+      return state;
     },
   };
 

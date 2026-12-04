@@ -39,6 +39,40 @@ export function armClear(fx, fz, sn, cs, want, others) {
   return allowed;
 }
 
+export const BOX_CLEAR = 0.5; // m: the arm stops this far short of a box (the ambulance) on its line
+
+/**
+ * How long the arm may be (up to `want`) from (fx, fz) along -(sn, cs) without ending inside `box`
+ * ({x, z, yaw, w, f, b}: the ambulance's footprint, half width w, front f and back b along its yaw; null: none).
+ * Looking around the knocked-out rider (input.js lookAround), the camera must not swing into the van.
+ */
+export function armBox(fx, fz, sn, cs, want, box) {
+  if (!box) return want;
+  const ax = Math.sin(box.yaw);
+  const az = Math.cos(box.yaw);
+  // the focus and the arm's direction in the box's own frame (x across, z along its yaw)
+  const px = (fx - box.x) * az - (fz - box.z) * ax;
+  const pz = (fx - box.x) * ax + (fz - box.z) * az;
+  const dx = -sn * az + cs * ax;
+  const dz = -sn * ax - cs * az;
+  const W = box.w + BOX_CLEAR;
+  let t0 = 0;
+  let t1 = want;
+  for (const [p, d, lo, hi] of [[px, dx, -W, W], [pz, dz, -box.b - BOX_CLEAR, box.f + BOX_CLEAR]]) {
+    if (Math.abs(d) < 1e-9) {
+      if (p <= lo || p >= hi) return want;
+      continue;
+    }
+    let u0 = (lo - p) / d;
+    let u1 = (hi - p) / d;
+    if (u0 > u1) [u0, u1] = [u1, u0];
+    t0 = Math.max(t0, u0);
+    t1 = Math.min(t1, u1);
+    if (t0 >= t1) return want;
+  }
+  return t0; // (the focus inside the clearance itself: 0, and the caller's floor holds)
+}
+
 /**
  * Where the arm ends and what it looks at, looking back (`back` true) or not. armYaw is the chase
  * yaw (behind the way of travel); travelYaw is the way of travel (riding switch included:
@@ -83,6 +117,7 @@ export class ChaseCamera {
     this.lookBack = false; // held: look behind (set by main.js tick() each frame)
     this.look = false; // looking back this frame (a hard cut: lookBack, never while crashed)
     this.others = []; // [{x, z}]: friends, kept off the reversed arm (set by main.js)
+    this.box = null; // the ambulance's footprint while it is there (armBox; set by main.js), kept off the arm
   }
 
   cycleDistance() {
@@ -154,8 +189,11 @@ export class ChaseCamera {
     const block = this.forest.segmentBlock(focus.x, focus.z, focus.x - sn * wantDist, focus.z - cs * wantDist, 0.3);
     let allowed = Math.max(1.6, wantDist * block);
     if (back) allowed = Math.max(1.6, Math.min(allowed, armClear(focus.x, focus.z, sn, cs, wantDist, this.others))); // (looking back: not inside a friend ahead)
+    const boxed = this.box ? Math.max(1.6, armBox(focus.x, focus.z, sn, cs, wantDist, this.box)) : Infinity; // (looking round a knockout: never inside the van)
+    allowed = Math.min(allowed, boxed);
     if (cut) this.dist = allowed;
     else this.dist = allowed < this.dist ? damp(this.dist, allowed, 14, dt) : damp(this.dist, allowed, 2.2, dt);
+    if (this.dist > boxed) this.dist = boxed; // (the van at once, however fast the view swings: no frame inside it)
 
     this.lifted = this.inited ? damp(this.lifted, this.lift, 2, dt) : this.lift;
     const pitchUp = this.rise + this.lifted + lp.rise + this.orbitPitch * this.dist * 0.6;

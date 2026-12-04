@@ -90,6 +90,15 @@
       #warn.bad { color: #fff; background: rgba(200, 50, 30, 0.72); }
       #hint { position: absolute; right: max(20px, env(safe-area-inset-right)); bottom: max(20px, env(safe-area-inset-bottom)); font-size: 12px; line-height: 1.7; color: var(--dim); text-align: right; text-shadow: 0 1px 8px rgba(0, 0, 0, 0.6); transition: opacity 0.6s; }
       #hint kbd, .keys kbd { font: inherit; font-weight: 600; color: var(--ink); background: rgba(255, 255, 255, 0.12); border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 4px; padding: 1px 6px; margin: 0 1px; }
+      /* knocked out (main.js body.knocked, the ambulance coming): a quiet line bottom centre, under the view of the van; gone once they look (body.looked).
+         The touch buttons hide then: nobody is riding. */
+      #lookHint { position: absolute; left: 50%; bottom: max(14px, env(safe-area-inset-bottom)); transform: translateX(-50%); font-size: 12px; font-weight: 600; letter-spacing: 0.08em; color: var(--ink); text-shadow: 0 0 3px rgba(0, 0, 0, 0.85), 0 1px 10px rgba(0, 0, 0, 0.7); white-space: nowrap; opacity: 0; transition: opacity 0.6s; pointer-events: none; }
+      #lookHint .lp { display: none; }
+      body.knocked #lookHint { opacity: 0.85; }
+      body.knocked.looked #lookHint { opacity: 0; transition-duration: 2s; }
+      body.gamepad #lookHint .lp { display: inline; }
+      body.gamepad #lookHint .ld { display: none; }
+      body.knocked #jumpBtn, body.knocked .tbtn { display: none !important; }
       #fps { position: absolute; right: max(12px, env(safe-area-inset-right)); top: 10px; text-align: right; font: 12px/1.4 ui-monospace, monospace; color: var(--ink); text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8); white-space: pre; display: none; }
       #air { position: absolute; top: calc(var(--spd) * 0.9 + 70px); left: 50%; transform: translateX(-50%); font-size: 15px; font-weight: 650; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink); text-shadow: 0 1px 10px rgba(0, 0, 0, 0.7); opacity: 0; transition: opacity 0.25s; white-space: nowrap; }
       #air.on { opacity: 1; }
@@ -552,6 +561,7 @@
         <span><kbd>W</kbd><kbd>S</kbd> lean &nbsp; </span><kbd>A</kbd><kbd>D</kbd> carve &nbsp; <kbd>Space</kbd> jump<br />
         <kbd>R</kbd> reset &nbsp; <kbd>C</kbd> camera &nbsp; <kbd>B</kbd> look back &nbsp; <kbd>G</kbd> taunt &nbsp; <kbd>X</kbd> stop &nbsp; <kbd>P</kbd> pause
       </div>
+      <div id="lookHint"><span class="ld">Drag</span><span class="lp">Right stick or drag</span> to look around</div>
     </div>
     <button id="jumpBtn" aria-label="Jump">Jump</button>
     <!-- the smaller touch buttons round Jump (input.js): Look held, Stop and Taunt one press each -->

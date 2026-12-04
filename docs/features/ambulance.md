@@ -20,6 +20,43 @@ defaults to false, so every other caller is unchanged). Everything after the dis
 the Ride over screen's line says why (`rideOverLine`: "Out of health after a hard landing. The
 paramedics have you.") and its fourth tile is the last fall (the `'nosedive'` tile, "Nosedive at", is unreachable now).
 
+## 2026-12-04: look around while knocked out
+
+The owner: "When you are out of health and laying on the ground, you should be able to rotate the camera around."
+
+**What blocked it.** Nothing in the camera: `ChaseCamera.update` applies `input.orbitX / orbitY` in every state,
+and with the rider at rest (|v| under 1 m/s) the orbit never eases back, so a **mouse** drag already orbited the
+knockout. But on a phone every touch on the canvas became a stick (left half speed, right half steer) and a
+gamepad never orbited (sticks must never move the camera while riding: "nuts", `tests/input.test.mjs`), so on the
+owner's phone and controller there was no way to look round.
+
+**Now.** While the ambulance has the ride (`main.js` `knocked` = state `'riding'` and `ambulance.holds`: from the
+fall that empties the meter, through dispatched / arriving / stopped, until the Ride over screen) `input.lookAround`
+is on:
+- a **touch drag** anywhere on the canvas orbits (`TOUCH_ORBIT` 0.006 rad/px across, `TOUCH_PITCH` 0.004 up and
+  down, the mouse's directions) and makes no stick; thumbs still down from riding let go of their sticks (the rings
+  hide) and a finger already down takes the view on its next move;
+- the gamepad's **right stick** orbits (`Input.look(dt)`, the Workshop's `PAD_ORBIT` 1.8 / `PAD_PITCH` 1.2 rad/s)
+  and steers nothing;
+- the **mouse** drag is as before (it orbits riding too, easing back behind once let go and moving).
+Riding nothing changes: `lookAround` is false, the sticks are speed and steer only. An ordinary fall (the rider gets
+up) is not a knockout: no look-around then. The orbit stays where it was turned (the body is still), the camera keeps
+its calm fall-follow point (`FALL_FOLLOW`), its pitch is the usual -0.5 to 0.9, ground clearance as always, and the
+arm stops `BOX_CLEAR` 0.5 m short of the van's footprint (`camera.js` `armBox`, at once however fast the view swings;
+measured: a full sweep at arm 3.7, 5.5 and 11 m never put the camera inside it). Ride again or Menu (`chase.snap`)
+puts the camera behind again.
+
+**HUD.** `body.knocked` hides Jump, Look, Stop and Taunt (nobody is riding) and shows `#lookHint`, a quiet line bottom
+centre, "Drag to look around" ("Right stick or drag to look around" with a controller, `body.gamepad`); it fades once
+they look (`body.looked`). Pause and the Ride over screen are unchanged.
+
+Checked: `tests/input.test.mjs` (a touch drag orbits and makes no stick; thumbs down from riding let go; the right
+stick orbits and does not steer; riding, neither moves the camera), `tests/lookback.test.mjs` (knocked out the orbit
+swings the camera round the rider and holds; riding it eases back; `snap()` clears it; `armBox`). Headless Chromium
+(`__tf.loop(n)` runs the loop's own update, input polled): a CDP touch drag and a faked gamepad's right stick turned
+the view at 844 x 390 and 666 x 306, a mouse sweep at three arm lengths; screenshots before and after. Not checked: a
+real finger or controller (no touch screen or gamepad here).
+
 ## What happens
 
 1. (Superseded by the 2026-12-01 section above.) The player nosedives (`BoardSim.crash('nosedive')`) at `AMBULANCE_V` or more: |v| along the
