@@ -74,7 +74,7 @@ export class TimesPanel {
     this.primary = null;
     for (const c of card.buttons) {
       const b = document.createElement('button');
-      b.className = 'go tcard' + (c.primary ? '' : ' alt');
+      b.className = 'go tcard' + (c.primary || c.ride ? '' : ' alt');
       b.dataset.card = c.id;
       b.textContent = c.label;
       b.addEventListener('click', (e) => {

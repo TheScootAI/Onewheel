@@ -4,7 +4,7 @@
 // no trees, three rocks, the world outside it untouched), a ride across it, and Michelle riding beside Pixie there.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Tutorial, TUT, BEATS, HELP, LOOK_HOLD, STEER_SEEN, STEPS, TUTORIAL_RIDE, TUTORIAL_RIDER, controlNames, helperSpot, holdPoints, tutorialAt, tutorialCard, tutorialFieldDef, tutorialFriends, tutorialPlace } from '../src/tutorial.js';
+import { Tutorial, TUT, BEATS, HELP, LOOK_HOLD, STEER_SEEN, STEPS, RIDE_MODES, TUTORIAL_RIDE, TUTORIAL_RIDER, controlNames, helperSpot, holdPoints, tutorialAt, tutorialCard, tutorialFieldDef, tutorialFriends, tutorialPlace, tutorialRide } from '../src/tutorial.js';
 import { controlsHelp } from '../src/padnav.js';
 import { hitObstacle } from './helpers.mjs';
 import * as L from '../src/world/land.js';
@@ -299,7 +299,7 @@ test('just Michelle and Pixie: the player rides Pixie, Michelle is the one frien
     const c = tutorialCard(id, { friends: ['Michelle', 'Pixie'] });
     assert.ok(!/undefined|\$\{| and  |^ | ,/.test(c.body.join(' ')), id);
   }
-  assert.match(tutorialCard('finish').body[0], /Michelle will see you on the trail/);
+  assert.match(tutorialCard('finish').body[0], /^Michelle: “You’re ready to hit the trails, Pixie\./);
   assert.match(tutorialCard('pushback').body.join(' '), /Michelle says keep it pinned/);
 });
 
@@ -329,7 +329,7 @@ test('the cards: words, buttons, units', () => {
     assert.equal(c.buttons.filter((b) => b.primary).length, 1, id);
     assert.ok(c.buttons[0].primary, `${id}: the primary first`);
   }
-  assert.deepEqual(tutorialCard('finish').buttons.map((b) => b.id), ['ride', 'again', 'menu']);
+  assert.deepEqual(tutorialCard('finish').buttons.map((b) => b.id), ['redwood', 'skyline', 'again', 'menu']);
   assert.match(tutorialCard('debrief').body[0], /That is what pushback is for: ease off when you feel it\./);
   assert.match(tutorialCard('pushback').body.join(' '), /25 mph/);
   assert.match(tutorialCard('pushback', { metric: true }).body.join(' '), /40 km\/h/);
@@ -353,6 +353,42 @@ test('Ride the trail: Pixie still, Michelle and Rootbeer along, by day; carried 
   assert.equal(pickTime(new URLSearchParams(''), store({ 'tf-time': 'sunset' }), store()), 'sunset', 'then the saved pick again');
   assert.equal(autoRide(store({ [AUTORIDE_KEY]: '1' })), null, "an older page's flag: no picks");
   assert.equal(autoRide(store({ [AUTORIDE_KEY]: '{bad' })), null);
+});
+
+test('the finish: Michelle says take it SLOW, then asks Redwood or Skyline; either one rides the trail in that mode', () => {
+  // (the owner: "At the end of the Tutorial Have Michelle tell Pixie she is ready to hit the trails but to take it SLOW to start.  And then maybe ask it she wants Redwood or Skyline mode before heading to the trail")
+  const c = tutorialCard('finish', { friends: ['Michelle', 'Pixie'] });
+  const body = c.body.join(' ');
+  assert.equal(c.body.length, 2);
+  assert.ok(c.body.every((p) => p.startsWith('Michelle: “')), 'Michelle says it');
+  assert.match(body, /ready to hit the trails, Pixie/);
+  assert.match(body, /take it SLOW to start/, 'SLOW in capitals');
+  assert.match(body, /Redwood or Skyline\?/);
+  assert.match(body, /Redwood tops out at 25 mph/);
+  assert.match(tutorialCard('finish', { metric: true }).body.join(' '), /40 km\/h/);
+  assert.ok(body.length < 220, `short: ${body.length} characters`);
+  assert.deepEqual(c.buttons.slice(0, 2), [
+    { id: 'redwood', label: 'Redwood (Easy)', primary: true },
+    { id: 'skyline', label: 'Skyline (Advanced)', ride: true },
+  ]);
+  assert.deepEqual(RIDE_MODES, ['redwood', 'skyline']);
+  // the one-time ride carries the pick (main.js leaveTutorial; it also saves it as tf-controls)
+  assert.deepEqual(tutorialRide('skyline'), { ...TUTORIAL_RIDE, controls: 'skyline' });
+  assert.deepEqual(tutorialRide('redwood'), { ...TUTORIAL_RIDE, controls: 'redwood' });
+  assert.equal(tutorialRide('ultra').controls, 'redwood', 'anything else: Redwood');
+  const store = (o = {}) => ({ getItem: (k) => (k in o ? o[k] : null), setItem: () => assert.fail('nothing saved') });
+  const ride = store({ [AUTORIDE_KEY]: JSON.stringify(tutorialRide('skyline')) });
+  assert.equal(autoRide(ride).controls, 'skyline');
+  assert.equal(pickTime(new URLSearchParams(''), store({ 'tf-time': 'sunset' }), ride), 'day');
+});
+
+test('the lesson itself is always by day, whatever the saved pick, and the saved pick is left alone', () => {
+  // (the owner: "I would just do the tutorial with the day time settings.")
+  const store = (o = {}) => ({ getItem: (k) => (k in o ? o[k] : null), setItem: () => assert.fail('nothing saved') });
+  const sunset = store({ 'tf-time': 'sunset' });
+  assert.equal(pickTime(new URLSearchParams('tutorial=1'), sunset, store()), 'day');
+  assert.equal(pickTime(new URLSearchParams('tutorial=1&time=sunset'), sunset, store()), 'day', 'even with ?time=sunset');
+  assert.equal(pickTime(new URLSearchParams(''), sunset, store()), 'sunset', 'the saved pick, after the lesson');
 });
 
 test('the lesson rides away from the sun, by day and at sunset', () => {

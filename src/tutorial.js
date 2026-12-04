@@ -91,6 +91,16 @@ export function tutorialFriends() {
  * the reload (main.js leaveTutorial, timeofday.js autoRide) and never saved: the next page has the saved picks again.
  */
 export const TUTORIAL_RIDE = { rider: TUTORIAL_RIDER, friends: ['michelle', 'rootbeer'], time: 'day' };
+/**
+ * The finish card's two rides (the owner: "At the end of the Tutorial Have Michelle tell Pixie she is ready to hit the trails
+ * but to take it SLOW to start.  And then maybe ask it she wants Redwood or Skyline mode before heading to the trail"):
+ * TUTORIAL_RIDE in the control mode picked there, 'redwood' or 'skyline' (anything else: Redwood, a new game's default).
+ * The mode is the player's own choice, so main.js also saves it as their control mode (tf-controls); the rest is that one ride.
+ */
+export const RIDE_MODES = ['redwood', 'skyline'];
+export function tutorialRide(controls) {
+  return { ...TUTORIAL_RIDE, controls: RIDE_MODES.includes(controls) ? controls : 'redwood' };
+}
 
 /**
  * Step 1, getting on (the owner: "She should be to the right of the board and holding both her hands to get her
@@ -379,7 +389,7 @@ export class Tutorial {
       push: [a, 'Last one. The board has a speed limit, and it tells you.', `Lean all the way forward with ${names.go} and go as fast as you can. Feel for the buzz.`],
       bail: [b, 'For science!', 'Keep it pinned, all the way, until you bail.'],
       debrief: [a, 'And that is why we wear helmets.', ''],
-      finish: [a, 'You’re a natural. Mostly.', ''],
+      finish: [a, 'You’re a natural. Mostly. Now: Redwood or Skyline?', ''],
     }[this.beat];
     const pre = { missed: 'Missed it. A bit faster, and let go right at the rock! ', room: 'Out of field. Again, and keep it pinned! ', field: 'Back to the lesson. ', again: '', slow: `No wobble: faster, over ${spd(20)}! `, bonked: 'That was a bonk: this time no jump! ', wobbled: 'It threw you. Ease off as soon as it wobbles! ' }[this.note] || '';
     const text = say[2].charAt(0).toUpperCase() + say[2].slice(1);
@@ -389,12 +399,12 @@ export class Tutorial {
 
 /**
  * A card's words and buttons: { title (HTML: an <em> or two, nothing from outside), body: [paragraph], buttons:
- * [{ id, label, primary }] }, the primary first. `id`: 'wobble' (the speed wobble step begins), 'pushback' (the
+ * [{ id, label, primary, ride (a second button to ride with, not dimmed) }] }, the primary first. `id`: 'wobble' (the speed wobble step begins), 'pushback' (the
  * first buzz), 'debrief' (after the bail), 'finish', 'pause' (Start / P / the pause button in the tutorial). `metric`: speeds in km/h.
  */
 export function tutorialCard(id, { friends = ['Michelle', 'Pixie'], metric = false } = {}) {
   const spd = (mph) => (metric ? `${Math.round(mph * 1.609344)} km/h` : `${mph} mph`);
-  const [a] = friends; // (the friend who teaches; [1] is the player's own rider)
+  const [a, b] = friends; // (the friend who teaches, and the player's own rider)
   if (id === 'wobble')
     // (the owner: "Add another part of the tutorial to explain how hitting a rock, log etc at speed will cause a wobble and how to stop it.")
     return {
@@ -416,11 +426,15 @@ export function tutorialCard(id, { friends = ['Michelle', 'Pixie'], metric = fal
       buttons: [{ id: 'ok', label: 'Got it', primary: true }],
     };
   if (id === 'finish')
+    // (the owner: "At the end of the Tutorial Have Michelle tell Pixie she is ready to hit the trails but to take it SLOW to
+    // start.  And then maybe ask it she wants Redwood or Skyline mode before heading to the trail"): either button rides
+    // the trail at once in that mode (main.js leaveTutorial, tutorialRide)
     return {
-      title: 'You can <em>ride</em>',
-      body: [`Step on, go, steer, stop, bonk, ride out a wobble, look behind, taunt, and you know where the limit is. ${a} will see you on the trail.`],
+      title: 'Ready for the <em>trail</em>',
+      body: [`${a}: “You’re ready to hit the trails, ${b}. Just take it SLOW to start.”`, `${a}: “Redwood or Skyline? Redwood tops out at ${spd(25)}, so no NOSEDIVE to worry about. Skyline is the whole board.”`],
       buttons: [
-        { id: 'ride', label: 'Ride the trail', primary: true },
+        { id: 'redwood', label: 'Redwood (Easy)', primary: true },
+        { id: 'skyline', label: 'Skyline (Advanced)', ride: true },
         { id: 'again', label: 'Do it again' },
         { id: 'menu', label: 'Back to the menu' },
       ],

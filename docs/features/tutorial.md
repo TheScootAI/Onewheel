@@ -20,6 +20,15 @@ card in two short lines with NOSEDIVE in capitals, the lesson's line turned roun
 trail as Pixie with Michelle and Rootbeer by day, and a new step 5, **Speed wobble**, over a log. See "The speed wobble
 step" and "Ride the trail" below.
 
+Then (2026-12-04): "I would just do the tutorial with the day time settings."
+
+Then (2026-12-04): "At the end of the Tutorial Have Michelle tell Pixie she is ready to hit the trails but to take it SLOW to start.  And then maybe ask it she wants Redwood or Skyline mode before heading to the trail"
+
+So (2026-12-04): the lesson is always by day (`timeofday.js` `pickTime` returns Day for any `?tutorial=1` address, as
+`pickStyle` returns Original), and the saved `tf-time` is left as it is. The finish card is Michelle's two lines
+(take it SLOW, then Redwood or Skyline?) with **Redwood (Easy)** and **Skyline (Advanced)** in place of Ride the trail:
+either one rides the trail at once in that control mode, and saves it as the player's mode. See "The finish card" below.
+
 A short lesson in seven steps. The player rides Pixie and Michelle teaches. Text only: Michelle speaks through a
 strip at the bottom of the screen and the cards (Pixie, the player, has one line of her own: "For science!").
 No voice lines were recorded for it (see "Not done").
@@ -31,14 +40,18 @@ No voice lines were recorded for it (see "Not done").
 - `?tutorial=1` by hand. It is ignored with `?course=sidewinder` or `?section=`.
 - Nobody is ever sent there. A new player opens on the title screen as before.
 
-The prompt strip is in the TOP LEFT, under the battery / TOP readout, with one **Skip** button and no Exit (the owner, of the strip across the bottom covering the field: "The text is in the way.  Try putting it in the top left corner instep and no need for the exit button, just have a skip button."). Leaving is the pause card's **Exit tutorial** (Pause button, P, Esc, Start). Leaving, by the pause card's **Exit tutorial** or the finish card's **Ride the trail** /
+The prompt strip is in the TOP LEFT, under the battery / TOP readout, with one **Skip** button and no Exit (the owner, of the strip across the bottom covering the field: "The text is in the way.  Try putting it in the top left corner instep and no need for the exit button, just have a skip button."). Leaving is the pause card's **Exit tutorial** (Pause button, P, Esc, Start). Leaving, by the pause card's **Exit tutorial** or the finish card's **Redwood** / **Skyline** /
 **Back to the menu**, reloads without `?tutorial` (`leaveTutorial` in `main.js`):
 
-- **Ride the trail** sets `tf-autoride` in sessionStorage to `TUTORIAL_RIDE` as JSON (`tutorial.js`: rider Pixie,
-  friends Michelle and Rootbeer, time Day). It is read once at boot and removed (`main.js` `AUTORIDE`, before the
+- **Ride the trail** (the finish card's **Redwood (Easy)** or **Skyline (Advanced)**) sets `tf-autoride` in sessionStorage
+  to `tutorialRide(mode)` as JSON (`tutorial.js`: `TUTORIAL_RIDE`, rider Pixie, friends Michelle and Rootbeer, time Day,
+  plus `controls`: `'redwood'` or `'skyline'`). The control mode is the player's own choice, so `leaveTutorial` also
+  saves it as `tf-controls` (the next game starts in it too), and `main.js` applies the payload's `controls` for that
+  page load whatever is saved (`RIDE_MODES`). The reload drops `?controls=` and `?time=` from the address, so that
+  ride's own picks win. It is read once at boot and removed (`main.js` `AUTORIDE`, before the
   characters load: `firstRider`, `friendNames`), and that boot starts a ride straight away. The time is read earlier,
   by `timeofday.js` `pickTime` (`autoRide()`), because the light is baked into shader text when that module loads:
-  `?time=` first, then the one-time ride's time, then the saved `tf-time`. Nothing is saved: `tf-rider-pick`,
+  `?time=` first, then the one-time ride's time, then the saved `tf-time`. Nothing else is saved: `tf-rider-pick`,
   `tf-friends` and `tf-time` stay as they were, and the next page load (a reload, Back to the menu) has the saved
   picks again. A `tf-autoride` of `'1'` (an older page) still starts a ride, with the saved picks.
 - **Do it again** restarts the lesson without a reload.
@@ -125,8 +138,10 @@ its z range) did not move. The riders steer freely; the lesson's checks need no 
 - **The one friend is Michelle** (`tutorialFriends()`: `['michelle']`), whatever the Friends step says. No
   Rootbeer, no HowLau. The saved Friends pick (`tf-friends`) is not changed. (Ride the trail afterwards adds Rootbeer:
   `TUTORIAL_RIDE`.)
-- **Time of day:** the lesson itself follows the saved pick (`tf-time`, or `?time=`), as before; only Ride the trail
-  is forced to Day. Riding away from the sun is what makes the sunset lesson easier to see.
+- **Time of day:** always Day (the owner: "I would just do the tutorial with the day time settings."): `pickTime`
+  returns `'day'` for `?tutorial=1` before anything else (`?time=`, the saved `tf-time`), and saves nothing, so the
+  saved pick is back on the next page without the tutorial. Ride the trail is Day too (`TUTORIAL_RIDE`). The line
+  still runs away from the sun, in both presets (the test checks both).
 - **Quiet:** friends' chatter is cleared every tick and `speak()` returns early. The friends talk only through the strip.
 - **Controls:** Skyline, whatever the saved pick (`setControls('skyline', false)`: not saved). Redwood's
   25 mph cap would make the pushback step impossible.
@@ -173,7 +188,15 @@ bonks, looking back, the friends' mode, and `sim.haptic`. It answers with resets
   pinned." (NOSEDIVE in capitals, the owner's ask; until 2026-12-04 three paragraphs with every speed.) **Got it**
   resumes. The card comes once, at the first buzz of the pushback step only.
 - **The debrief card** ("That was a NOSEDIVE", capitals there too) begins: "That is what pushback is for: ease off when you feel it."
-- **The finish card** ("You can ride", "… Michelle will see you on the trail.") offers Ride the trail (primary), Do it again, Back to the menu.
+- **The finish card** ("Ready for the trail") is Michelle's two lines (the owner: "At the end of the Tutorial Have
+  Michelle tell Pixie she is ready to hit the trails but to take it SLOW to start.  And then maybe ask it she wants
+  Redwood or Skyline mode before heading to the trail"):
+  - Michelle: "You're ready to hit the trails, Pixie. Just take it SLOW to start."
+  - Michelle: "Redwood or Skyline? Redwood tops out at 25 mph, so no NOSEDIVE to worry about. Skyline is the whole board."
+  - Buttons: **Redwood (Easy)** (primary, first: a new game's default, and the SLOW one), **Skyline (Advanced)** (not
+    dimmed: `ride: true`, `times.js`), Do it again, Back to the menu. Either mode rides the trail (above).
+  - The strip's finish line: "You're a natural. Mostly. Now: Redwood or Skyline?"
+  - Until 2026-12-04 it was "You can ride", "… Michelle will see you on the trail.", with Ride the trail (primary).
 - **Pause** (P, Esc, Start, the pause button) in the tutorial opens the tutorial's own pause card instead of
   the title screen: Resume, Skip this step, Exit tutorial.
 - **Skip** (on the strip, always there) moves on one beat. From the pushback step it goes to the finish.
@@ -263,8 +286,8 @@ The owner: "Michelle just is there to hold pixies hand to get her started.  She 
 ## Files
 
 - `src/tutorial.js`: `TUT` (and `TUT.FIELD`), `tutorialAt`, `tutorialPlace`, `tutorialFieldDef`, `TUTORIAL_RIDER`, `tutorialFriends`, `TUTORIAL_RIDE`, `HELP`,
-  `helperSpot`, `holdPoints`, `controlNames`, `BEATS`, `Tutorial`, `tutorialCard`.
-- `src/timeofday.js` `AUTORIDE_KEY`, `autoRide`, `pickTime` (Ride the trail's Day).
+  `helperSpot`, `holdPoints`, `controlNames`, `BEATS`, `Tutorial`, `tutorialCard`, `RIDE_MODES`, `tutorialRide`.
+- `src/timeofday.js` `AUTORIDE_KEY`, `autoRide`, `pickTime` (the lesson's Day, Ride the trail's Day).
 - `src/world/land.js` "The tutorial field": `setTutorialField` (rocks, and a `kind: 'root'` log), `tutorialField`, `tutorialFieldCover` and the wrappers
   of `groundHeight`, `surfaceHeight`, `treeDensity`, `openness`, `obstacleAt`, `trailObstacles`; `groundcover.js` and
   `forest.js` read `tutorialFieldCover`; `physics.js` `reset(s, at)`.
@@ -275,8 +298,8 @@ The owner: "Michelle just is there to hold pixies hand to get her started.  She 
   - `tutFeed`, `tutWants`, `tutJump`, `openCard`, `pickCard`, `leaveTutorial`, `tutPrompt`, `tutHelp` (step 1's hands).
   - `window.__tf.tutorial`: `tut`, `on`, `m()`, `card`, `state`, `pick(id)`, `skip()`, `run(seconds, input)`, `help`,
     `hands()` (m between each pair of hands, the phase, how far apart the two boards are).
-- `src/times.js` `showCard`; `index.html` `#learnBtn`, `#tut` and the card CSS.
-- `tests/tutorial.test.mjs` (24 tests); `tests/helpers.mjs` `hitObstacle` starts a field rock's run on the field. `.claude/hooks/check-edit.sh` maps `tutorial.js` to it.
+- `src/times.js` `showCard` (a button's `ride`: a second ride button, not dimmed); `index.html` `#learnBtn`, `#tut` and the card CSS.
+- `tests/tutorial.test.mjs` (26 tests); `tests/helpers.mjs` `hitObstacle` starts a field rock's run on the field. `.claude/hooks/check-edit.sh` maps `tutorial.js` to it.
 
 ## Rules that must not break
 
@@ -293,7 +316,9 @@ The owner: "Michelle just is there to hold pixies hand to get her started.  She 
 - **The prompts name the device in use.** A new control in the lesson goes through `controlNames`.
 - **The line runs away from the sun** (`TUT.YAW`): a change of `sunAzimuth` in `timeofday.js` needs the line turned
   too (the test checks both presets).
-- **Ride the trail saves nothing**: its picks ride one page load only (`TUTORIAL_RIDE` through `tf-autoride`).
+- **Ride the trail saves nothing but the control mode**: its rider, friends and time ride one page load only
+  (`tutorialRide` through `tf-autoride`); the Redwood / Skyline pick is the player's own and is saved (`tf-controls`).
+- **The lesson is Day** whatever is saved, and never writes `tf-time`.
 
 ## Verified
 
@@ -341,6 +366,11 @@ The owner: "Michelle just is there to hold pixies hand to get her started.  She 
   saved and the lesson goes on to Look; the pushback run, its card at the first buzz; the finish card's Ride the
   trail: a ride at once, `__tf.time` day, Pixie, friends Michelle and Rootbeer, the three saved keys unchanged,
   `tf-autoride` gone; a plain reload: sunset, Bolt, Gent and HowLau again. No console errors.
+- The day lesson and the finish card's choice (2026-12-04), headless Chromium with `tf-time` sunset saved: `?tutorial=1`
+  is `__tf.time` day with `tf-time` still sunset; skipped to the finish card: Michelle's two lines and the four
+  buttons in one row, no scrolling at 844 x 390 (buttons 64 px tall) and 666 x 306 (56 px); Skyline (with
+  `tf-controls` redwood saved): a ride at once, by day, `#controlsPick` Skyline, `tf-controls` skyline, `tf-time`
+  still sunset, `tf-autoride` gone; a reload: sunset, Skyline. Redwood the same way from a saved Skyline. No page errors.
 - Not verified: frame rate, sound, real touch and gamepad input, and how it feels to a new rider.
 
 ## Not done
@@ -391,4 +421,15 @@ The flower cards show 28 meadow species baked from the Valley catalog's plants, 
 Must not break: a look only (tested with and without).
 (the owner: "Should we make a tutorial level to teach people about the Onewheel and the controls and pushback and how to bonk?  Could even have it be a bit funny about having a friend help you get on the board to get started?  Could take place in an empty area with just a few rocks to bonk?"; then "Use Michelle and Pixie.  For the Pushback we would just need them to go forward as fast as they can until the feel the vibration, pause the game and explain it to them, then have them continue until they bail?  Could teach them to look behind and taunt as well.") Six text-only steps, Skyline, no health; a pause at the first buzz. `src/tutorial.js`; `tests/tutorial.test.mjs`.
 - More (ez-tree, `fetch`, asset hosts, `playwright`, terrain arrays, `prune()`, instanced `count`): `docs/gotchas.md`, `tools/cullcheck.cjs`.
+```
+
+Original CLAUDE.md text, before the day lesson and the finish card's Redwood / Skyline (2026-12-04; trimmed to make room for the owner's request, the meaning kept; the read-first row for the launch page went too: the art styles row and the Features entry still point to `art-styles-plan.md`):
+
+```
+| art styles, the launch page (`styles.js`) | `art-styles-plan.md` |
+  stepoff.test.mjs docs.test.mjs storybook.test.mjs toon.test.mjs paper.test.mjs  hud.test.mjs original-shader.test.mjs  FPS readout, Original's shader hash; rest in Features
+(the owner: "i want to press a button to have a look behind me camera. r1 on the controller."; then "R2 should be jump. R1 should be lookback. I am using a PS5 comtroller") Hold RB / R1 (button 5) or key B: a hard cut to the front of the board looking back ("for the reverse camera just have it swtich to reverse, not spin around"; `tests/lookback.test.mjs`).
+Then "I was thinking it was just michelle and pixie, no rootbeer.  Michelle just is there to hold pixies hand to get her started.  She should be to the right of the board and holding both her hands to get her started.": Pixie and Michelle only; in step 1 they hold hands (`Rider.hold`).
+Then "for the bonk tutorial don't do the two quick rocks in a row, I had no idea what i was doing wrong.  Just do one rock at the first pole and one at the second pole to repeat.  On the explaination of nosedive, make the nosedive word in all caps.  Maybe less text in the explaination as that is a bit much.  I would start them facing away from the sun as it is a bit hard to see.  When they say ride the trail you should still be Pixie and michelle and then add rootbeer as a friend.  and that first ride should be in the daytime not sunset.  Add another part of the tutorial to explain how hitting a rock, log etc at speed will cause a wobble and how to stop it.": a rock per pole, the line runs -z, a wobble step (`TUT.LOG`), `TUTORIAL_RIDE`.
+## Publishing targets: `docs/rules.md`, `publish` skill.
 ```

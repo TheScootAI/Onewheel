@@ -119,7 +119,7 @@ export const TIME_PRESETS = {
 
 /**
  * The tutorial's "Ride the trail" (main.js leaveTutorial): a one-time ride (sessionStorage, read once by main.js, which
- * removes it) as JSON { rider, friends, time } (tutorial.js TUTORIAL_RIDE). Its time is read here, at load, before main.js runs.
+ * removes it) as JSON { rider, friends, time, controls } (tutorial.js tutorialRide). Its time is read here, at load, before main.js runs.
  */
 export const AUTORIDE_KEY = 'tf-autoride';
 /** That one-time ride's picks, or null (nothing, unreadable, or an old '1'). */
@@ -133,8 +133,13 @@ export function autoRide(session) {
   }
 }
 
-/** ?time=sunset forces it; otherwise the tutorial's one-time ride (day: autoRide); otherwise the last pick; otherwise day. Anything unknown is day. */
+/**
+ * The lesson (?tutorial=1) is always day (the owner: "I would just do the tutorial with the day time settings.", as styles.js keeps
+ * it in the Original look), and the saved pick is left as it is. Otherwise ?time=sunset forces it; otherwise
+ * the tutorial's one-time ride (day: autoRide); otherwise the last pick; otherwise day. Anything unknown is day.
+ */
 export function pickTime(params, storage, session) {
+  if (params && params.get('tutorial') === '1') return 'day';
   let name = (params && params.get('time')) || autoRide(session)?.time;
   if (!name) {
     try {

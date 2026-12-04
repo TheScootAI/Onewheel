@@ -70,7 +70,7 @@ import { SegmentTimer, finishText } from './segments.js';
 import { TimesPanel } from './times.js';
 import { formatStart, nextOccurrence, parseStart, startFor, startLabel as checkpointLabel, stepKind } from './checkpoints.js';
 import { STEPS, nextStep, backStep, firstStep, toggleFriend, friendsText, startLabel, navFor, cycle } from './menuflow.js';
-import { HELP, TUT, TUTORIAL_RIDE, TUTORIAL_RIDER, Tutorial, controlNames, helperSpot, holdPoints, tutorialAt, tutorialCard, tutorialFieldDef, tutorialFriends, tutorialPlace } from './tutorial.js';
+import { HELP, TUT, RIDE_MODES, TUTORIAL_RIDER, Tutorial, controlNames, helperSpot, holdPoints, tutorialAt, tutorialCard, tutorialFieldDef, tutorialFriends, tutorialPlace, tutorialRide } from './tutorial.js';
 
 const params = new URLSearchParams(location.search);
 const quality = pickQuality(params, { touch: navigator.maxTouchPoints > 0 }); // (an iPad says it is a Mac; its touch points give it away)
@@ -100,9 +100,10 @@ const section = params.has('section') && course !== 'sidewinder' ? await loadSec
 // before anything samples the world. Without ?tutorial=1 nothing here runs and the world is the world.
 const TUTORIAL = params.get('tutorial') === '1' && course !== 'sidewinder' && !section;
 if (TUTORIAL) setTutorialField(tutorialFieldDef());
-// the tutorial's "Ride the trail" (leaveTutorial): this page starts a ride at once, with that ride's own rider, friends and
-// time (tutorial.js TUTORIAL_RIDE; the time was read by timeofday.js already). Read once and gone: never saved as a pick.
-let AUTORIDE = null; // ({ rider, friends, time }, or {} from an older page's '1')
+// the tutorial's finish card, Redwood or Skyline (leaveTutorial): this page starts a ride at once, with that ride's own rider,
+// friends, time and control mode (tutorial.js tutorialRide; the time was read by timeofday.js already). Read once and gone:
+// rider, friends and time are never saved as picks (the control mode was saved by leaveTutorial: the player chose it).
+let AUTORIDE = null; // ({ rider, friends, time, controls }, or {} from an older page's '1')
 try {
   if (!TUTORIAL && sessionStorage.getItem(AUTORIDE_KEY) != null) AUTORIDE = autoRide() || {};
   sessionStorage.removeItem(AUTORIDE_KEY);
@@ -619,6 +620,7 @@ async function boot() {
     setControls('redwood', false);
   }
   if (TUTORIAL) setControls('skyline', false); // (pushback and the nosedive exist only in Skyline; never saved)
+  else if (RIDE_MODES.includes(AUTORIDE?.controls)) setControls(AUTORIDE.controls, false); // (the finish card's pick: leaveTutorial saved it too)
   input.onTouchStick = (i, t) => hud.stick(i, t);
   const sound = new Sound();
   // Voices: who says what is chatter.js; the recorded lines (assets/voices/, one mp3 sprite per
@@ -1375,7 +1377,8 @@ async function boot() {
     timesOpen = false;
     timesPanel.hide();
     input.takeActions();
-    if (choice === 'exit' || choice === 'menu' || choice === 'ride') return leaveTutorial(choice === 'ride');
+    if (choice === 'exit' || choice === 'menu') return leaveTutorial(null);
+    if (RIDE_MODES.includes(choice)) return leaveTutorial(choice); // (the finish card: Redwood or Skyline, and ride the trail)
     if (choice === 'again') {
       tut.restart();
       while (tut.take());
@@ -1392,16 +1395,26 @@ async function boot() {
     if (id === 'debrief') return tutWants(); // (the finish card next, the ride still stopped)
     resumeTutorial();
   }
-  /** Out of the tutorial: the page again without it (its rocks were laid at boot); `ride`: the reload starts a ride at once. */
+  /**
+   * Out of the tutorial: the page again without it (its rocks were laid at boot). `ride` ('redwood' | 'skyline', the finish
+   * card's pick): the reload starts a ride at once in that control mode, which is also saved as the player's own.
+   */
   function leaveTutorial(ride) {
     const u = new URL(location.href);
     for (const k of ['tutorial', 'z', 'start', 'play', 'step']) u.searchParams.delete(k);
+    if (ride) for (const k of ['controls', 'time']) u.searchParams.delete(k); // (that ride's own picks win: by day, the mode just picked)
     try {
-      if (ride) sessionStorage.setItem(AUTORIDE_KEY, JSON.stringify(TUTORIAL_RIDE)); // (Pixie, Michelle and Rootbeer, by day: that one ride)
+      if (ride) sessionStorage.setItem(AUTORIDE_KEY, JSON.stringify(tutorialRide(ride))); // (Pixie, Michelle and Rootbeer, by day, in that mode: that one ride)
       sessionStorage.setItem('tf-launched', '1'); // (no launch page on the way back)
     } catch {
       /* storage may be unavailable */
     }
+    if (ride)
+      try {
+        localStorage.setItem(CONTROLS_KEY, ride); // (an explicit choice: the next game starts in it too)
+      } catch {
+        /* storage may be unavailable */
+      }
     location.href = u.toString();
   }
   /** The strip's words, for the device in use (keys, touch or this controller's buttons): set only when they change. */

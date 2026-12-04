@@ -35,7 +35,6 @@ Read this file, then ONLY the docs for the job (`docs/features/`):
 | boulder gardens, trail splits, fords (`slowplan.js`) | `slowareas.md` |
 | friends (`buddy.js`) / pile-ups / voices and chatter | `friends.md` / `pileups.md` / `voices.md` (then `docs/voices.md`, `voices` skill) |
 | day and sunset / the Workshop, board colours / the sunset headlight | `time-of-day.md` / `workshop.md` / `headlight.md` |
-| art styles, the launch page (`styles.js`) | `art-styles-plan.md` |
 | the Watercolour / Cartoon / Storybook / Pixar / Low-poly art style | `style-watercolor.md` / `style-cartoon.md` / `style-storybook.md` / `style-pixar.md` / `style-lowpoly.md` (then `art-styles-plan.md`) |
 | memory / speed feel / board model / editor plan | `memory-budget.md` / `speed-feel.md` / `board-model.md` / `editor-plan.md` |
 | the title screen's steps (`menuflow.js`) / rider switching / Start at (`checkpoints.js`) | `menu.md` / `rider-loading.md` / `checkpoints.md` |
@@ -242,7 +241,7 @@ tests/
   fixtures/  section-*.json
   pileup-crew.mjs  player and two friends, pile-ups
   tutorial.test.mjs  Learn to ride
-  stepoff.test.mjs docs.test.mjs storybook.test.mjs toon.test.mjs paper.test.mjs  hud.test.mjs original-shader.test.mjs  FPS readout, Original's shader hash; rest in Features
+  docs.test.mjs hud.test.mjs original-shader.test.mjs  FPS readout, Original's shader hash; rest in Features
 tools/
   testsum.mjs  the tests, short
   where.mjs  a trail feature's count, positions
@@ -395,7 +394,7 @@ Then (2026-12-03): "We also need to work on the other riders when we taunt. They
 Details: `docs/features/taunt.md`.
 
 ### Look behind
-(the owner: "i want to press a button to have a look behind me camera. r1 on the controller."; then "R2 should be jump. R1 should be lookback. I am using a PS5 comtroller") Hold RB / R1 (button 5) or key B: a hard cut to the front of the board looking back ("for the reverse camera just have it swtich to reverse, not spin around"; `tests/lookback.test.mjs`).
+(the owner: "i want to press a button to have a look behind me camera. r1 on the controller."; R1 as in Sticks above) Hold RB / R1 (button 5) or key B: a hard cut to the front of the board looking back ("for the reverse camera just have it swtich to reverse, not spin around"; `tests/lookback.test.mjs`).
 Must not break: riding only, never in a fall; still third person; a held Look button on touch; RB is still next step in menus.
 Details: `docs/features/controls.md`.
 
@@ -544,16 +543,13 @@ Details: `docs/features/editor.md`.
 
 ### Learn to ride (tutorial)
 (the owner: "Should we make a tutorial level to teach people about the Onewheel and the controls and pushback and how to bonk?  Could even have it be a bit funny about having a friend help you get on the board to get started?  Could take place in an empty area with just a few rocks to bonk?"; then "Use Michelle and Pixie.  For the Pushback we would just need them to go forward as fast as they can until the feel the vibration, pause the game and explain it to them, then have them continue until they bail?  Could teach them to look behind and taunt as well.") Seven text-only steps, Skyline, no health. `src/tutorial.js`; `tests/tutorial.test.mjs`.
-Then "I was thinking it was just michelle and pixie, no rootbeer.  Michelle just is there to hold pixies hand to get her started.  She should be to the right of the board and holding both her hands to get her started.": Pixie and Michelle only; in step 1 they hold hands (`Rider.hold`).
+Then "I was thinking it was just michelle and pixie, no rootbeer.  Michelle just is there to hold pixies hand to get her started.  She should be to the right of the board and holding both her hands to get her started.": step 1, hands held (`Rider.hold`).
 Then "The tutorial was suppose to take place in a big empty area with just a few rocks to learn to bonk.  No trail.  A whole new area just for the tutorial": its own field (`setTutorialField`).
-Then "for the bonk tutorial don't do the two quick rocks in a row, I had no idea what i was doing wrong.  Just do one rock at the first pole and one at the second pole to repeat.  On the explaination of nosedive, make the nosedive word in all caps.  Maybe less text in the explaination as that is a bit much.  I would start them facing away from the sun as it is a bit hard to see.  When they say ride the trail you should still be Pixie and michelle and then add rootbeer as a friend.  and that first ride should be in the daytime not sunset.  Add another part of the tutorial to explain how hitting a rock, log etc at speed will cause a wobble and how to stop it.": a rock per pole, the line runs -z, a wobble step (`TUT.LOG`), `TUTORIAL_RIDE`.
+Then "for the bonk tutorial don't do the two quick rocks in a row, I had no idea what i was doing wrong.  Just do one rock at the first pole and one at the second pole to repeat.  On the explaination of nosedive, make the nosedive word in all caps.  Maybe less text in the explaination as that is a bit much.  I would start them facing away from the sun as it is a bit hard to see.  When they say ride the trail you should still be Pixie and michelle and then add rootbeer as a friend.  and that first ride should be in the daytime not sunset.  Add another part of the tutorial to explain how hitting a rock, log etc at speed will cause a wobble and how to stop it.": `TUT`, `TUTORIAL_RIDE`.
+Then "I would just do the tutorial with the day time settings." and "At the end of the Tutorial Have Michelle tell Pixie she is ready to hit the trails but to take it SLOW to start.  And then maybe ask it she wants Redwood or Skyline mode before heading to the trail": Day; the finish card rides in the mode picked (saved).
 Must not break: no field = the world; no records; never forced.
 Also on the art style page ("Put the tutorial on the art style screen"; "It always takes place in default art style"): `#launchLearn`. Add-to-Home-Screen hint on the launch page (`#launchA2hs`; "It is impossible to play in landscape in browser").
 Details: `docs/features/tutorial.md`.
-
-## Publishing targets
-
-`docs/rules.md`, `publish` skill.
 
 ## Gotchas learned the hard way
 
