@@ -206,7 +206,7 @@ test('the speed wobble step: too slow or bonked is tried again; a fall to the wo
   hold(t, F({ off: false, v: 8, m: TUT.LOG - 5, bonks: 1, wob: 2 }), 0.1);
   hold(t, F({ off: false, v: 8, m: TUT.LOG - 4, bonks: 1, wob: 0 }), 0.1);
   assert.equal(t.beat, 'wobble');
-  assert.match(t.prompt(controlNames('pad', 'ps')).text, /When it wobbles, ease off or hold ✕/);
+  assert.match(t.prompt(controlNames('pad', 'ps')).text, /Lean all the way forward and hit the log \(20 mph or more\), no jump\. When it wobbles, ease off or hold ✕/);
   assert.equal(t.group, 5);
 });
 

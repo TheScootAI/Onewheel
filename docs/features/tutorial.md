@@ -188,8 +188,9 @@ The owner: "Add another part of the tutorial to explain how hitting a rock, log 
   "Speed wobble" / "Hit a rock, root or log over 20 mph without a bonk and the board wobbles. Keep leaning on it and
   it throws you." / "To save it: ease off, or hold Jump to crouch." The card comes before the ride on purpose: a card
   opened mid-wobble resets the input, which would save it for the player.
-- **The strip.** "Ride over the log at 20 mph or more, no jump. When it wobbles, ease off or hold Space." (the
-  device's jump name).
+- **The strip.** "Lean all the way forward and hit the log (20 mph or more), no jump. When it wobbles, ease off or
+  hold Space." (the device's jump name). The run-up is short on purpose (under the buzz): a 0.8 lean just makes
+  20 mph, a 0.6 lean does not, hence "all the way".
 - **Why a log, not a rock.** The physics (unchanged) scrubs a dead-centre hit on a big rock hard: at 22 to 26 mph an
   18 cm rock knocks the board under 18 mph (`SW_SAVE_V`), so the wobble saves itself and there is nothing to learn. A
   root mat (the trail's "log", 8 cm) scrubs little: hit at 23.5 mph it is still 20 mph after the knock, so the speed

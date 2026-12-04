@@ -372,7 +372,7 @@ export class Tutorial {
       back: [a, 'Smooth. Back on.', `Push ${names.go} to step back on and ride on.`],
       bonk1: [a, 'See that rock? Don’t go round it. Go over it.', `At about ${spd(10)}, hold ${names.jump} to crouch and let go just as the wheel meets the rock: a bonk.`],
       bonk2: [a, 'Nice! Again, at the next pole.', `Bonk the rock by the next pole: about ${spd(10)}, hold ${names.jump}, let go at the rock.`],
-      wobble: [a, 'Logs are sneaky. Hit one fast and the board gets the wobbles.', `Ride over the log at ${spd(20)} or more, no jump. When it wobbles, ease off or hold ${names.jump}.`],
+      wobble: [a, 'Logs are sneaky. Hit one fast and the board gets the wobbles.', `Lean all the way forward and hit the log (${spd(20)} or more), no jump. When it wobbles, ease off or hold ${names.jump}.`],
       look: [a, 'There’s always somebody behind you on a trail.', `Hold ${names.look} to look behind you.`],
       taunt: [a, 'Go on, say something. I can take it.', `Press ${names.taunt} to taunt ${a}: she races you.`],
       friendly: [a, 'Oh, it’s ON now!', `Press ${names.taunt} again to call it off and ride friendly.`],
