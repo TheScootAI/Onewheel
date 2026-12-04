@@ -74,9 +74,11 @@ import { BEATS, HELP, TUT, RIDE_MODES, TUTORIAL_RIDER, TUTORIAL_VOICE, Tutorial,
 
 const params = new URLSearchParams(location.search);
 // How fast the world plays against the wall clock (physics.js SPEED_SCALE, 1.5: a shown 20 mph covers the ground a shown 30
-// did; ?speedscale=1 is the old pace). tick() gives the board, the friends, pile-ups, trail traffic, wildlife and a fall's
+// did; ?speedscale=1 is the old pace). tick() gives the board, the friends, pile-ups and a fall's
 // ragdoll worldDt(dt); everything a person reads or times (HUD, segment timer, toasts, voices, the reset after a fall, the
-// ambulance, poses, the camera's easing) keeps dt. What reads the board's speed as a physical velocity on the wall
+// ambulance, poses, the camera's easing) keeps dt, and so do the wildlife and the people on foot and on bikes (the owner:
+// "Hikers, animails, bikers, should not be faster.  Other onewheelers would be so they pass by us.": animals(),
+// passersby.js `pace`). What reads the board's speed as a physical velocity on the wall
 // clock is given v * SCALE (the camera, the planks' rate, the quick stop's time to a stop).
 // Trying another pace (the owner: "if I want to tweek it further just to get the feel of the speed, could we just change the
 // formula and try it"): ?speedscale=1.35 rides at that and is remembered on this device (so a reload, a new ride and the
@@ -340,6 +342,7 @@ async function boot() {
   const wildlife = new Wildlife(scene, forest, quality);
   // hikers, bikers, kids on bikes and other onewheelers on the trail: world/passersby.js decides, not colliders
   const traffic = new Traffic(scene, forest);
+  traffic.passersby.pace = SCALE; // (people on foot and bikers keep the wall clock, the other onewheelers ride the world's: passersby.js `pace`)
   if (TUTORIAL) {
     // the tutorial's shore is for the lesson: nobody comes along the trail, nobody stands by it, no animals
     traffic.passersby.enabled = false;
@@ -1785,7 +1788,7 @@ async function boot() {
       if (ambulance.over) endRide();
     }
     if (state === 'riding' && !TUTORIAL) stepSegments(dt); // (the tutorial times nothing and records nothing)
-    animals(worldDt(dt, SCALE));
+    animals(dt);
     dust.update(sim, dt);
     // look behind (camera.js lookBackPose, a hard cut): held RB / R1 or B, riding only, never in a fall or with the ambulance
     chase.others.length = 0; // (friends kept off the reversed arm: camera.js armClear)
@@ -1832,7 +1835,7 @@ async function boot() {
     riders.length = 0;
     const put = (p, s) => {
       const r = herd[riders.length];
-      const v = s.crashed ? 0 : s.v; // (signed along the nose)
+      const v = s.crashed ? 0 : s.v * SCALE; // (signed along the nose; over the ground on the wall clock: the animals and the people on foot live on it)
       r.x = p.x;
       r.z = p.z;
       r.vx = Math.sin(s.yaw) * v;

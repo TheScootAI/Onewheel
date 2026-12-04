@@ -22,8 +22,12 @@ function playerThrottle(player, sp, hold) {
   return cruise(Math.min(sp, bendSpeed(s), slow))(player);
 }
 
-/** `run(seconds, speed, each)`: speed is m/s or (t) => m/s; each(t, riders) after every 1/60 s frame. `hold`: the player holds the speed (playerThrottle), is never thrown by a slow area, a rut or a wobble, and gets up 3 s after a fall. */
-export function world({ start = 420, friends = 2, seed = 7, every, startAt, falls = false, hold = false } = {}) {
+/**
+ * `run(seconds, speed, each)`: speed is m/s or (t) => m/s; each(t, riders) after every 1/60 s frame. `hold`: the player holds the speed (playerThrottle), is never thrown by a slow area, a rut or a wobble, and gets up 3 s after a fall.
+ * `scale`: the speed scale (physics.js SPEED_SCALE), as main.js plays it: the boards get `scale` seconds a second of `run`,
+ * the traffic the wall clock, its `pace` and the riders' speed over the ground (1: as it always was, two steps a frame).
+ */
+export function world({ start = 420, friends = 2, seed = 7, every, startAt, falls = false, hold = false, scale = 1 } = {}) {
   const player = new BoardSim([], start);
   player.obstacles = false;
   if (hold) player.wobbleFalls = player.slowFalls = player.rutFalls = false;
@@ -36,17 +40,20 @@ export function world({ start = 420, friends = 2, seed = 7, every, startAt, fall
   }
   if (hold) for (const b of buddies) b.mates = buddies.filter((o) => o !== b); // (as friends.js does: who to queue behind at a lip)
   const traffic = new Passersby({ seed, every, start: startAt });
+  traffic.pace = scale;
+  let acc = 0;
   const sims = () => [player, ...buddies.map((b) => b.sim)];
   const riders = sims().map(() => ({ x: 0, z: 0, vx: 0, vz: 0 }));
   const put = () =>
     sims().forEach((s, i) => {
-      const v = s.crashed ? 0 : s.v;
+      const v = s.crashed ? 0 : s.v * scale;
       Object.assign(riders[i], { x: s.x, z: s.z, vx: Math.sin(s.yaw) * v, vz: Math.cos(s.yaw) * v });
     });
   const w = { player, buddies, traffic, riders, time: 0, down: 0 };
   w.run = (seconds, speed, each) => {
     for (let t = 0; t < seconds; t += 1 / 60) {
-      for (let k = 0; k < 2; k++) {
+      acc += scale === 1 ? 2 : (scale / 60) / DT;
+      for (; acc >= 1 - 1e-9; acc--) {
         const sp = typeof speed === 'function' ? speed(w.time) : speed;
         if (!player.crashed) player.step(DT, { thr: playerThrottle(player, sp, hold), steer: autopilotSteer(player) });
         else {

@@ -344,3 +344,51 @@ test('a long ride: nobody in the way, nobody in the water, no step toward the ri
   for (const s of ['idle', 'alert', 'flee', 'settle', 'cross', 'climb', 'perch', 'soar']) assert.ok(states[s] > 0, 'nobody was ever in state ' + s);
   for (const e of ['snort', 'chatter', 'huff', 'cry', 'gobble']) assert.ok(heard[e] > 0, 'never heard a ' + e);
 });
+
+// The speed scale (physics.js SPEED_SCALE; docs/features/speed.md "Who keeps the wall clock"). The owner: "Hikers,
+// animails, bikers, should not be faster." main.js steps the animals on the wall clock and tells them how fast the riders
+// really cover the ground (the board's speed times the scale): up to 30 mph shown is 37 over the ground at 1.25.
+test('riders covering the ground at 1.25 times the old speeds: an animal moves at its own pace, and is never in the way', () => {
+  // a deer bolting from a rider at 20 mph, and from one at 20 x 1.25: the same run, metre for metre a second
+  const bolt = (v) => {
+    const f = new Fauna({ density: 0 });
+    const at = beside(300, 6);
+    const deer = f.place('deer', at.x, at.z, { yaw: 0 });
+    const rider = glide(200, v);
+    let top = 0, fledAt = null;
+    for (let i = 0; i < 3000 && rider.s < 420; i++) {
+      rider.step(1 / 60);
+      f.step(1 / 60, [rider]);
+      if (deer.fleeing && fledAt === null) fledAt = Math.hypot(deer.x - rider.x, deer.z - rider.z);
+      top = Math.max(top, deer.v);
+      assert.ok(Math.hypot(deer.x - rider.x, deer.z - rider.z) > 5, 'never within 5 m');
+    }
+    return { top, fledAt };
+  };
+  const a = bolt(20 / 2.23694), b = bolt((20 * 1.25) / 2.23694);
+  assert.ok(a.fledAt !== null && b.fledAt !== null);
+  assert.ok(Math.abs(a.top - b.top) < 0.05 && a.top <= SPECIES.deer.run + 0.01, `a deer's top speed: ${a.top.toFixed(2)} and ${b.top.toFixed(2)} m/s`);
+  assert.ok(b.fledAt >= a.fledAt - 0.5, `it bolts no later for a faster rider: ${a.fledAt.toFixed(1)} m and ${b.fledAt.toFixed(1)} m`);
+  // a long ride at 12 to 16.5 m/s over the ground (a shown 21 to 30 mph at 1.25): nobody on the tread near a rider
+  const trunks = { collide: () => null, nearestTrunk: (x, z, reach, out) => Object.assign(out, { x: x + 2.5 * Math.sign(nearestTrail(x, z, nt).d || 1), z: z + 1, r: 0.18 }) };
+  const f = new Fauna({ density: 1, range: 110, trees: trunks });
+  const rider = glide(100, 14);
+  const friend = glide(107, 14);
+  let fled = 0;
+  while (rider.s < 12500) {
+    rider.v = friend.v = 12 + 4.5 * (0.5 + 0.5 * Math.sin(rider.s * 0.013));
+    rider.step(1 / 30);
+    friend.step(1 / 30);
+    f.step(1 / 30, [rider, friend]);
+    for (const a of f.active) {
+      if (a.mode === 'air') continue;
+      if (a.fleeing) fled++;
+      for (const r of [rider, friend]) {
+        const gap = Math.hypot(a.x - r.x, a.z - r.z);
+        assert.ok(gap > 1.5, `${a.species} (${a.state}) ${gap.toFixed(2)} m from a rider at s ${rider.s.toFixed(0)}`);
+        if (offTrail(a) < 1.2) assert.ok(gap > (r === rider ? 5 : 2.5), `${a.species} (${a.state}) on the tread ${gap.toFixed(1)} m from a rider at s ${rider.s.toFixed(0)}`);
+      }
+    }
+  }
+  assert.ok(fled > 100, 'nobody ran from the riders: the test measures nothing'); // (a rabbit only crosses with time to spare: at these speeds it seldom does)
+});
