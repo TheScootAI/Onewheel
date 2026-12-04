@@ -827,7 +827,17 @@
           el.classList.toggle('kb', row === 0);
           rows.slice(1).forEach(function (id, i) { document.getElementById(id).classList.toggle('focus', row === i + 1); });
         }
-        function move(d) { row = Math.max(0, Math.min(2, row + d)); focus(); }
+        // The styles are a grid, three across: up / down walk its rows before leaving it for the buttons (a controller could not
+        // reach the top row from the bottom one).
+        function move(d) {
+          if (row === 0) {
+            var i = open.findIndex(function (b) { return b.dataset.style === L.style; });
+            var j = i + d * 3;
+            if (j >= 0 && j < open.length) { select(open[j].dataset.style); focus(); return; }
+          }
+          row = Math.max(0, Math.min(2, row + d));
+          focus();
+        }
         function go(by) { audio(); float(by, row === 2); }
         // what a returning player had last time, unless the address asks for one; else Original
         var saved = null;

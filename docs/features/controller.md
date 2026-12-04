@@ -253,3 +253,5 @@ Owner: "Using the controller on the style select screen I can not go up and down
 ## Low-poly's focus ring
 
 Owner: "Low Poly, the menu items do not highlight when selected.  I have no idea what I am selecting with the controller." The cut-corner `clip-path` of Low-poly's buttons clipped the `.nf` outline away, and its orange accent is the buttons' own colour. A focused button now drops the clip and gets a dark ring inside a light halo (`index.html`, `html[data-style='lowpoly'] body.navring .nf`). Checked in a screenshot (844 x 390) by putting `.nf` on a chip and the Workshop button; not with a real controller.
+
+Then: "when using the controller for style select, i can not press up to get to the top row": the six tiles are a grid three across, so up / down first walk its rows (selected tile ± 3), and only past the first or last row go to / from Let's Float!. A tile's row is no longer lost on up from the buttons: it returns to the selected tile.
