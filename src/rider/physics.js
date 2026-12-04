@@ -108,6 +108,18 @@
 //     25 mph, 10 from 30 mph. Over it is a crash, cause 'sideways'; pulling back (LAND_PULL) and
 //     LAND_READY do nothing for it. Under it the tyre takes the new heading and loses speed with
 //     the slip (nothing under LAND_SLIP_FREE, 4 deg).
+//   * game feel (the owner, after a cheat sheet's game-feel tips: "Try it but don't merge it to main yet.  Do it on a
+//     branch"; docs/features/controls.md "Game feel: buffer, coyote, hit stop"). Two forgiving windows, each the
+//     board's own field in wall seconds, 0 (the default: friends, tests, the autopilot) exactly as before; main.js
+//     sets the player's from JUMP_BUFFER and COYOTE. They never touch when a release on the ground counts or how
+//     big it is: a bonk is still only a release timed against the rock, on the ground.
+//     - `jumpBuffer`: a tap made entirely in the air (pressed and let go before the wheel is down, and not taken as
+//       a lip hop) is kept, and if the wheel touches down within jumpBuffer of the release it hops right there: a
+//       plain hop (V_HOP), no charge, never a bonk or a wait for a rock (_pop(0) directly), not while a hard landing
+//       waits for its pull, not with the button held again (that press is its own release). Once only.
+//     - `coyote`: a press made within coyote of the wheel leaving the ground by itself (a lip, a drop, the crest of
+//       a roller: tuck 0, never after a jump) and let go as a tap (within PRELOAD_TAP) gets the lip hop at that
+//       release, even past LIP_LATE. LIP_LATE (a release in the window) is as it was. Once per flight (tuck).
 // Body (the owner: "i think the collision with objects (rocks, boulders, trees, etc) is for the board only and
 // not the rider. If either hit things you should fall."; docs/features/body-collision.md). The board is a
 // BOARD_R circle at the wheel; a rider standing upright is inside that column, so upright nothing changes.
@@ -262,6 +274,10 @@ export const JUMP_EARLY = 0.14; // s a press may come before the wheel reaches t
 export const BONK_LATE = 0.1; // s after contact that a press still counts, fading to 40%
 export const LIP_LATE = 0.12; // s after rolling off a lip that a press still adds the hop
 const JUMP_MIN_SPEED = 1.2; // m/s: no hopping on the spot
+// Game feel (see "game feel" in the header; docs/features/controls.md). Wall seconds; 0 turns one off, bit for bit.
+export const JUMP_BUFFER = 0.1; // s before touchdown a tap in the air still hops on landing (main.js: the player's sim.jumpBuffer)
+export const COYOTE = 0.1; // s after rolling off a lip a tap's PRESS still gets the lip hop (main.js: the player's sim.coyote)
+export const HIT_STOP = 0.06; // s the player's rider and board hold their pose on a bonk (main.js tick only: a look, the sim never stops)
 export const PRELOAD_TAP = 0.12; // s held before the preload begins: a tap is a plain hop (the suite's taps are 0.08 to 0.1 s)
 export const PRELOAD_TIME = 0.6; // s held (on the ground) for a full preload
 export const PRELOAD_GAIN = 0.15; // a full preload makes the launch this much bigger (hop and bonk alike)
@@ -787,6 +803,8 @@ export class BoardSim {
     this.bodyHits = 0; // falls the rider's body caused (see "Body") ...
     this.bodyBumps = 0; // ... and bumps (the body touched a solid slower than BODY_CRASH)
     this.tailDrag = false; // true: the trailing end drags on a steep descent (see "Tail drag"; main.js: the player's, while riding)
+    this.jumpBuffer = 0; // s: a tap in the air this long before touchdown hops on landing (JUMP_BUFFER; 0: off, the friends)
+    this.coyote = 0; // s: a tap pressed this long after rolling off a lip still hops (COYOTE; 0: off, the friends)
     this.onTail = null; // ('dropin' | 'scrape' | 'clear'): see "Tail drag"
     this.reset(s);
   }
@@ -864,6 +882,12 @@ export class BoardSim {
     this.boosted = false; // the jump in progress got the boost
     this.lastUp = 0; // m/s the jump in progress gave (hop, bonk, boost), within UP_MAX
     this.ready = 0; // 0..1: how ready the legs are for this flight's landing (a preloaded or boosted bonk); LAND_READY
+    // game feel (see the header): the current press, and a tap in the air waiting for touchdown
+    this.pressAge = 0; // s the button has been held since it went down
+    this.pressAir = false; // that press went down in the air
+    this.pressCoyote = false; // ... within `coyote` of rolling off a lip (no jump yet this flight)
+    this.bufferAge = Infinity; // s since a buffered tap in the air was let go (Infinity: none waiting)
+    this.buffered = 0; // hops the jump buffer has given (tests)
     // consequence (see the header)
     this.wobbleRoll = 0; // rad of roll the board and rider rock by right now (the pose reads it; the camera does not)
     this.wob = 0; // severity of the knock's wobble ...
@@ -1043,6 +1067,8 @@ export class BoardSim {
       this.jumpHeld = false;
       this.jumpWait = 0;
       this.jumpHold = this.preload = this.boostDue = 0;
+      this.bufferAge = Infinity;
+      this.pressCoyote = false;
       this.wobbleRoll = damp(this.wobbleRoll, 0, 6, dt);
       this.wob = this.swA = this.speedWobble = 0;
       this.landWait = null;
@@ -1064,6 +1090,13 @@ export class BoardSim {
     this.thr = damp(this.thr, thrIn, Math.abs(thrIn) > Math.abs(this.thr) ? 4.5 : 7, lt);
     this.steer = damp(this.steer, steerShape(input.steer, this.steerGain), Math.abs(input.steer) > Math.abs(this.steer) ? 6 : 8, lt);
     const jumpReleased = !input.jump && this.jumpHeld;
+    if (input.jump && !this.jumpHeld) {
+      // a press (game feel, see the header): where it went down decides the buffer and coyote windows
+      this.pressAge = 0;
+      this.pressAir = !this.grounded;
+      this.pressCoyote = this.coyote > 0 && !this.grounded && this.tuck === 0 && this.airTime <= this.coyote * this.clock;
+      this.bufferAge = Infinity; // (a new press is its own jump: a waiting tap is dropped)
+    } else if (input.jump) this.pressAge += dt;
     this.jumpHeld = !!input.jump;
     if (this.jumpHeld) {
       if (this.grounded) this.jumpHold += dt; // (in the air the charge holds where it was)
@@ -1935,6 +1968,19 @@ export class BoardSim {
         else this.preload = this.charge = 0; // (in the air by then: the chance has gone, and the rider stands up)
       }
     }
+    if (this.bufferAge !== Infinity) {
+      // a tap in the air (jumpBuffer): touchdown within the window hops, a plain hop and never a bonk
+      this.bufferAge += dt;
+      if (this.bufferAge > this.jumpBuffer * this.clock) this.bufferAge = Infinity;
+      else if (this.grounded && !this.jumpHeld && !this.landWait && this.tuck === 0 && this.jumpWait <= 0) {
+        this.bufferAge = Infinity;
+        if (Math.abs(this.v) >= JUMP_MIN_SPEED) {
+          this.charge = 0;
+          this.buffered++;
+          this._pop(0);
+        }
+      }
+    }
     if (!released) return;
     const charge = this.preload;
     this.jumpHold = 0;
@@ -1944,8 +1990,10 @@ export class BoardSim {
     this.boostDue = 0;
     if (Math.abs(this.v) < JUMP_MIN_SPEED) return;
     if (!this.grounded) {
-      // just rolled off a lip: a slightly late release still gets its hop, once
-      if (this.airTime <= LIP_LATE * this.clock && this.tuck === 0) {
+      // just rolled off a lip: a slightly late release still gets its hop, once (or a tap pressed in time: `coyote`)
+      const coyote = this.pressCoyote && this.pressAge <= PRELOAD_TAP * this.clock;
+      this.pressCoyote = false;
+      if ((this.airTime <= LIP_LATE * this.clock || coyote) && this.tuck === 0) {
         const up = V_HOP * (1 + PRELOAD_GAIN * charge);
         this.fvy += up;
         this.lastUp = up;
@@ -1956,7 +2004,7 @@ export class BoardSim {
         this.boosted = false;
         this.ready = 0;
         if (this.onPop) this.onPop(up, 0, charge);
-      }
+      } else if (this.jumpBuffer > 0 && this.pressAir) this.bufferAge = 0; // (a tap made in the air: kept for touchdown)
       return;
     }
     this.charge = charge;

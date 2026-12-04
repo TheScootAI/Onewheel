@@ -38,7 +38,7 @@ import { Adaptive, makeLadder } from './adapt.js';
 import { Forest } from './world/forest.js';
 import { GroundCover, loadProps } from './world/groundcover.js';
 import { valleyCardsOn } from './world/meadowcards.js';
-import { aimOffset, BoardSim, laneOffset, steerToward, trailAim, trailSpeed, SW_HZ, speedScale, worldDt, SPEED_SCALE, SPEED_SCALE_KEY } from './rider/physics.js';
+import { aimOffset, BoardSim, laneOffset, steerToward, trailAim, trailSpeed, SW_HZ, speedScale, worldDt, SPEED_SCALE, SPEED_SCALE_KEY, JUMP_BUFFER, COYOTE, HIT_STOP } from './rider/physics.js';
 import { makeBoard, poseBoard, setBoardColors, addHeadlight, aimHeadlight } from './rider/board.js';
 import { GUARD_COLORS, GUARD_FALLBACK, STYLE_KEY, TUNE_KEY, parseTune, serialiseTune, bumperColor, parseStyle, railColor, serialiseStyle } from './boardstyle.js';
 import { Workshop, restAngle } from './workshop.js';
@@ -405,6 +405,18 @@ async function boot() {
   let headlightShed = false; // the adapt ladder left rung 0 this ride: off until a fresh ride (no pulsing as it probes back up)
   sim.clock = SCALE; // (the windows a rider times by hand keep their wall-clock length: physics.js BoardSim.clock)
   sim.pace = SCALE; // (and a jump its hang time and height: BoardSim.pace; the friends' boards too, below)
+  // game feel (physics.js header "game feel"; docs/features/controls.md "Game feel: buffer, coyote, hit stop"): the player's
+  // jump buffer and coyote window, and the bonk's hit stop, in wall seconds. ?buffer= ?coyote= ?hitstop= (0 to 0.5 s; 0 off)
+  // try other numbers. The friends' boards keep 0 (BoardSim's default).
+  const feelParam = (k, d) => {
+    if (!params.has(k)) return d;
+    const q = parseFloat(params.get(k));
+    return Number.isFinite(q) && q >= 0 && q <= 0.5 ? q : d;
+  };
+  sim.jumpBuffer = feelParam('buffer', JUMP_BUFFER);
+  sim.coyote = feelParam('coyote', COYOTE);
+  const hitStopLen = feelParam('hitstop', HIT_STOP);
+  let hitStop = 0; // wall s the player's rider and board still hold their pose (tick)
   const rider = new Rider();
   rider.stepOff.reset({ off: true }); // a ride starts stood beside the board (step-off.md: "they should start in this position when the game starts")
   scene.add(rider.root);
@@ -795,6 +807,7 @@ async function boot() {
   let tutBonks = 0; // bonks so far, as the HUD's "Bonk" toast counts them (tutorial.js beat 4)
   sim.onPop = (up, bonk, charge) => {
     if (bonk > 0.3) tutBonks++;
+    if (bonk > 0.3) hitStop = hitStopLen; // (the bonk's hit stop: tick holds the rider's and board's pose; HIT_STOP)
     if (bonk > 0.75 && charge > 0.9) rumble.play('maxBonk');
     else if (bonk > 0.3) rumble.play('bonk', 0.4 + 0.6 * bonk);
     else rumble.play('hop', 0.6 + 0.4 * charge);
@@ -1794,9 +1807,19 @@ async function boot() {
     // dirt (the slope's own angle plus REST, from the sim's pitch; riding switch the nose), until the foot takes over
     const offW = rider.offW;
     const slam = sim.qsSlam * (1 - offW);
-    poseBoard(board, sim, offW * REST + (slam > 0 ? slam * (sim.slope + sim.travelSign * REST - sim.pitch) : 0));
+    // a bonk's hit stop (HIT_STOP): for a few wall-clock hundredths of a second the rider's body and the board's attitude
+    // hold the pose they had as the release went off, while both still go where the sim is (nothing that is game state
+    // waits: the sim, the friends, the traffic, the timers, the camera, the sound and the HUD all carry on)
+    const holdPose = hitStop > 0 && !sim.crashed && !rider.fall.active;
+    hitStop = holdPose ? Math.max(0, hitStop - dt) : 0;
+    if (holdPose) {
+      board.position.set(sim.x, sim.y, sim.z);
+      board.rotation.y = sim.yaw;
+      rider.root.position.set(sim.x, sim.y, sim.z);
+      rider.root.rotation.set(0, sim.yaw, 0);
+    } else poseBoard(board, sim, offW * REST + (slam > 0 ? slam * (sim.slope + sim.travelSign * REST - sim.pitch) : 0));
     if (sim.tailScrape > 0) chase.shake = Math.max(chase.shake, TAIL_SHAKE * sim.tailScrape); // (a tiny judder, no more)
-    rider.update(sim, board, dt, sim.colliders);
+    if (!holdPose) rider.update(sim, board, dt, sim.colliders);
     friends.update(dt);
     if (TUTORIAL) chatter.queue.length = 0; // (no voices in the tutorial: its prompts speak for the friends)
     else listen(dt);
@@ -2263,6 +2286,8 @@ async function boot() {
     style: STYLE_NAME,
     /** voice lines decoded on demand (audio.js voiceStats): resident PCM bytes, peak, decode and lateness times */
     voices: () => sound.voiceStats(),
+    /** game feel (docs/features/controls.md "Game feel: buffer, coyote, hit stop"): the windows in use, and the hit stop left */
+    gameFeel: () => ({ buffer: sim.jumpBuffer, coyote: sim.coyote, hitStop: hitStopLen, holding: hitStop }),
     /** press the taunt (LB / L1, G): docs/features/taunt.md */
     taunt: () => doTaunt(),
     /** press the step-off button (X / Square, key X): docs/features/step-off.md; rider.offForce (0..1) poses it without waiting */
