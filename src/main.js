@@ -1412,10 +1412,6 @@ async function boot() {
     tut.skip(tutFeed());
     tutWants();
   });
-  document.getElementById('tutExit').addEventListener('click', (e) => {
-    e.currentTarget.blur();
-    if (state === 'riding') openCard('pause'); // (a thumb can land on it: Exit asks first, on the pause card: Resume, Skip this step, Exit tutorial)
-  });
   // the title screen's Learn to ride row: the page again with ?tutorial=1 (the lesson's rocks are laid at boot), riding at once
   document.getElementById('learnBtn').addEventListener('click', (e) => {
     e.currentTarget.blur();

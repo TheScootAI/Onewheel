@@ -24,8 +24,7 @@ No voice lines were recorded for it (see "Not done").
 - `?tutorial=1` by hand. It is ignored with `?course=sidewinder` or `?section=`.
 - Nobody is ever sent there. A new player opens on the title screen as before.
 
-The strip's **Exit** opens the pause card (Resume, Skip this step, Exit tutorial): a thumb resting on it on a
-phone must not end the lesson. Leaving, by the pause card's **Exit tutorial** or the finish card's **Ride the trail** /
+The prompt strip is in the TOP LEFT, under the battery / TOP readout, with one **Skip** button and no Exit (the owner, of the strip across the bottom covering the field: "The text is in the way.  Try putting it in the top left corner instep and no need for the exit button, just have a skip button."). Leaving is the pause card's **Exit tutorial** (Pause button, P, Esc, Start). Leaving, by the pause card's **Exit tutorial** or the finish card's **Ride the trail** /
 **Back to the menu**, reloads without `?tutorial` (`leaveTutorial` in `main.js`):
 
 - **Ride the trail** sets `tf-autoride` in sessionStorage. It is read once at boot, and that boot starts a ride
@@ -197,7 +196,7 @@ The owner: "Michelle just is there to hold pixies hand to get her started.  She 
 
 - **The strip** (`#tut`, `index.html`) is at the bottom centre. It shows only while riding (`body.tutorial.riding`)
   and hides the key hint. It has three lines (step, the friend's line in italics, what to do in bold) and the
-  **Skip** and **Exit** buttons, at least 44 px.
+  a **Skip** button (the strip's Exit was removed), at least 40 px.
   - It is `pointer-events: none` except for its buttons, so a thumb on it still reaches the touch sticks.
   - Measured: 490 x 84 at 844 x 390, 359 x 118 at 390 x 664, 507 x 74 at 874 x 292.
 - **The cards** reuse the Times screen's panel (`#times`, `times.js` `showCard`). The pause plumbing is the
@@ -251,7 +250,7 @@ The owner: "Michelle just is there to hold pixies hand to get her started.  She 
     nosedive at about m 232 (30 mph), the reset to `PUSH_FROM`, the debrief card, the finish card;
   - Do it again, Ride the trail (a ride starts without the tutorial), Back to the menu, and the menu's
     Learn to ride row (into `?tutorial=1`).
-  - the strip's Exit by a real tap (opens the pause card), then Exit tutorial (back to the title screen);
+  - the pause button's card, then Exit tutorial (back to the title screen);
   - a controller's ring (driven by the arrow keys, the same path) reaches every button of the pause and
     finish cards at all three sizes; on each card `#tmList` does not scroll and the page does not scroll;
   - the Ride step with six tiles fits 844 x 390, 390 x 664 and 874 x 292, paused, with the longest Settings

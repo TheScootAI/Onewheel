@@ -120,7 +120,7 @@
 
       /* Learn to ride (tutorial.js, docs/features/tutorial.md): the lesson's prompt strip, bottom centre, clear of Jump and the small
          buttons round it at 844 x 390, 874 x 292 and 390 x 664; its Skip and Exit are 44 px. The cards are the #times panel (times.js showCard). */
-      #tut { position: fixed; left: 50%; bottom: max(10px, env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(92vw, 560px); display: none; grid-template-columns: 1fr auto auto; align-items: center; gap: 6px; padding: 8px 8px 8px 14px; border-radius: 14px; background: rgba(14, 19, 15, 0.78); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); border: 1px solid rgba(255, 255, 255, 0.18); color: var(--ink); text-align: left; z-index: 4; pointer-events: none; }
+      #tut { position: fixed; left: max(10px, env(safe-area-inset-left)); top: 96px; width: min(92vw, 340px); display: none; grid-template-columns: 1fr auto; align-items: center; gap: 6px; padding: 8px 8px 8px 14px; border-radius: 14px; background: rgba(14, 19, 15, 0.78); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); border: 1px solid rgba(255, 255, 255, 0.18); color: var(--ink); text-align: left; z-index: 4; pointer-events: none; }
       #tut button { pointer-events: auto; }
       body.tutorial.riding #tut { display: grid; }
       #tut .tx { display: flex; flex-direction: column; gap: 1px; min-width: 0; line-height: 1.28; }
@@ -128,8 +128,8 @@
       #tut span { font-size: 13px; font-style: italic; color: var(--dim); }
       #tut b { font-size: 14px; font-weight: 650; }
       #tut button { min-width: 52px; min-height: 44px; padding: 0 10px; border-radius: 12px; border: 1.5px solid rgba(255, 255, 255, 0.25); background: var(--glass); color: var(--ink); font: inherit; font-size: 12px; font-weight: 650; letter-spacing: 0.06em; text-transform: uppercase; touch-action: manipulation; }
-      @media (orientation: landscape) { #tut { width: min(58vw, 520px); } }
-      @media (max-height: 340px) { #tut { padding: 5px 6px 5px 12px; } #tut span { font-size: 12px; } #tut b { font-size: 13px; } }
+      @media (orientation: landscape) { #tut { width: min(36vw, 330px); } }
+      @media (max-height: 340px) { #tut { top: 88px; padding: 5px 6px 5px 10px; } #tut span { font-size: 11px; } #tut b { font-size: 12px; } #tut button { min-height: 40px; } }
       body.tutorial.riding #hint { display: none; }
       .tmlist.card { display: block; width: min(100%, 520px); font-size: 15px; line-height: 1.45; font-variant-numeric: normal; }
       .tmlist.card p { margin: 6px 0; }
@@ -557,7 +557,7 @@
     <button id="stopBtn" class="tbtn" aria-label="Quick stop, step off"><svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></svg><span>Stop</span></button>
     <button id="pauseBtn" aria-label="Pause and menu">&#10074;&#10074;</button>
     <!-- Learn to ride (tutorial.js, docs/features/tutorial.md): the lesson's prompt, bottom centre, while riding ?tutorial=1 -->
-    <div id="tut" aria-live="polite"><div class="tx"><small id="tutStep"></small><span id="tutLine"></span><b id="tutText"></b></div><button id="tutSkip" title="Skip this step">Skip</button><button id="tutExit" title="Leave the tutorial for the title screen">Exit</button></div>
+    <div id="tut" aria-live="polite"><div class="tx"><small id="tutStep"></small><span id="tutLine"></span><b id="tutText"></b></div><button id="tutSkip" title="Skip this step">Skip</button></div>
     <div id="sticks"><div id="stickL"><i></i></div><div id="stickR"><i></i></div></div>
 
     <!-- The title screen in four steps (menuflow.js; docs/features/menu.md): rider, friends, ride settings, then ride.
