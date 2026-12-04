@@ -29,6 +29,8 @@ export const TUT = {
   PAIR_FROM: 86, // beat 4b starts (again) here: between the first rock and the pair
   PUSH_FROM: 118, // beat 6 starts here: past the rocks, 222 m of level floor ahead (a full-throttle run nosedives about 115 m on)
   PUSH_END: 340, // ... and a rider who gets this far without bailing has run out of field: back to PUSH_FROM
+  MARKERS: [80, 101], // a trail-marker post beside rock 1 and beside the pair: a look only (groundcover.js fieldMarkers)
+  MARKER_SIDE: 1.5, // m to the line's left (+x; Michelle rides on its right), clear of the bonk path
   LINE: 4, // m either side of the line that count as on it (beats 4a and 4b start there, facing the rocks)
   WANDER: 15, // m past the floor's edge (FIELD.flat from its middle): "back to the lesson", where the beat began
   /** The field (land.js setTutorialField): its middle, the level floor's radius, where the land is its own again, the trees. */
@@ -52,7 +54,11 @@ export function tutorialPlace(x, z, out = {}) {
 }
 /** The field to lay (land.js setTutorialField, which tutorialField() then reads back): TUT.FIELD and the rocks, on the line. */
 export function tutorialFieldDef() {
-  return { ...TUT.FIELD, rocks: TUT.ROCKS.map((m, i) => ({ id: 'tut-rock' + (i + 1), x: TUT.FIELD.x, z: TUT.T0 + m, size: ROCK_SIZE })) };
+  return {
+    ...TUT.FIELD,
+    rocks: TUT.ROCKS.map((m, i) => ({ id: 'tut-rock' + (i + 1), x: TUT.FIELD.x, z: TUT.T0 + m, size: ROCK_SIZE })),
+    markers: TUT.MARKERS.map((m) => ({ x: TUT.FIELD.x + TUT.MARKER_SIDE, z: TUT.T0 + m })),
+  };
 }
 
 /**

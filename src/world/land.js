@@ -6279,7 +6279,7 @@ export function setTutorialField(def) {
     return { k: -1001 - i, type: 'rock', s: r.z, x: r.x, z: r.z, yaw, sin: Math.sin(yaw), cos: Math.cos(yaw), h: R.h[0] + t * (R.h[1] - R.h[0]), a: half, b: half, variant, authored: r.id || 'field-rock' + (i + 1), field: true };
   });
   rocks.sort((p, q) => p.s - q.s);
-  FIELD = { x, z, h: lo - FIELD_SINK, flat, out, trees: def.trees || [flat, out], rocks };
+  FIELD = { x, z, h: lo - FIELD_SINK, flat, out, trees: def.trees || [flat, out], rocks, markers: (def.markers || []).map((p) => ({ x: p.x, z: p.z })) }; // (markers: posts to see the rocks by, a look only: no collider)
   return FIELD;
 }
 /** 0 on the field's level floor, rising to 1 where the land is its own again (`out`). */

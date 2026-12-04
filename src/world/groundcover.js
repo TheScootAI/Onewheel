@@ -6,6 +6,7 @@
 // nothing pops.
 
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { sectionRocks, tutorialField, tutorialFieldCover, placeAt, PLACE_PERIOD, groundHeight, nearestTrail, treeDensity, biome, granite, trailObstacles, trailDrops, trailLongSteeps, trailSteepDrops, trailX, trailDX, trailHeading, waterAt, cabinDistance, signDistance, landmarkDistance, dirtDistance, TRAIL_HALF_WIDTH } from './land.js';
 import { skillDistance } from './skillplan.js';
 import { MAX_TILES, CARD_SCALE, GRASS_SCALE, DAISY_W, meadowKinds, cellMix, plantTile } from './meadowcards.js';
@@ -584,6 +585,43 @@ const ROOT_REACH = [0.85, 60];
 // signs of hope in a burn: the colour of the bold daisy cards each species is drawn as (linear tints over a white card)
 const HOPE_TINT = { 'red-clover': [1.3, 0.35, 0.75], knapweed: [0.8, 0.4, 1.3], oxeye: [1.25, 1.25, 1.2], scabious: [0.9, 0.7, 1.4], campion: [1.3, 0.55, 1.0] };
 
+/**
+ * The tutorial's field (land.js setTutorialField): a trail-marker post beside each group of lesson rocks, so they can be
+ * found from far off ("See that rock?"). Orange and white stripes, 1.8 m tall and 0.08 m wide, a small orange flag on
+ * top. One merged mesh, one draw call, built once; a look only (no collider: it stands 1.5 m off the line, clear of the
+ * bonk path). null with no field (every other ride: nothing built).
+ */
+const POST_H = 1.8;
+const POST_W = 0.08;
+const POST_BANDS = 6;
+function fieldMarkers() {
+  const f = tutorialField();
+  if (!f || !f.markers.length) return null;
+  const orange = new THREE.Color(0xff5a14);
+  const white = new THREE.Color(0xf4f1ea);
+  const parts = [];
+  const paint = (g, c) => {
+    const n = g.attributes.position.count;
+    const col = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) c.toArray(col, i * 3);
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    return g;
+  };
+  for (const p of f.markers) {
+    const y0 = groundHeight(p.x, p.z) - 0.1; // (sunk a little: never floating)
+    const band = (POST_H + 0.1) / POST_BANDS;
+    for (let k = 0; k < POST_BANDS; k++) parts.push(paint(new THREE.BoxGeometry(POST_W, band, POST_W).translate(p.x, y0 + band * (k + 0.5), p.z), k % 2 ? white : orange));
+    // the flag: a thin plate off the top of the post, toward the line (seen face on from along it: it is turned a little)
+    const flag = new THREE.BoxGeometry(0.5, 0.32, 0.012).translate(-0.25 - POST_W / 2, 0, 0).rotateY(0.5).translate(p.x, y0 + POST_H + 0.1 - 0.18, p.z);
+    parts.push(paint(flag, orange));
+  }
+  const g = mergeGeometries(parts.map((q) => q.toNonIndexed()));
+  const mesh = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, emissive: 0x331100 }));
+  mesh.name = 'fieldMarkers';
+  mesh.castShadow = true;
+  return mesh;
+}
+
 export class GroundCover {
   constructor(scene, textures, quality) {
     this.q = quality;
@@ -592,6 +630,8 @@ export class GroundCover {
     this.cells = new CellCache((cx, cz) => this._genCell(cx, cz), 1400, 350);
     this.group = new THREE.Group();
     this.group.name = 'groundcover';
+    const posts = fieldMarkers();
+    if (posts) this.group.add(posts); // (the tutorial's field only)
     scene.add(this.group);
     this.lastX = NaN; // camera cell the instance buffers were last built around
     this.lastZ = NaN;
