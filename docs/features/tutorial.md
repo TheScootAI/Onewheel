@@ -52,9 +52,9 @@ So the tutorial has a field of its own, `TUT.FIELD` (`src/tutorial.js`), laid on
 - **Nothing on it.** No trees out to `trees[0]` (240 m; the forest whole again by 330 m: `treeDensity`, and
   `forest.js` plants no understory there either, `tutorialFieldCover`). `groundcover.js` lays only short grass cards
   (`FIELD_GRASS`: 0.45 of the meadow's height) and flowers on it: no stones, stumps, logs, branches, ferns or big
-  grass clumps, so nothing to trip on, and bare ground within 4 m of each lesson rock so the rocks read. Traffic, sign
+  grass clumps, so nothing to trip on, and bare ground within 6 m of each lesson rock so the rocks read. Traffic, sign
   posts and wildlife are switched off as before; there is no trail, so no signs, berms or ruts to see.
-- **The rocks.** Three, the trail's own kind (`makeObstacle`'s dome, `SECTION_BUILDS.rock` size 0.4: 0.135 m high),
+- **The rocks.** Three, the trail's own kind (`makeObstacle`'s dome, `SECTION_BUILDS.rock` at its biggest, size 0.6: 0.18 m high, 0.76 m across),
   on the line at m 80, 98 and 104. They are in `obstacleAt` and `trailObstacles` (their `s` is their z, the trail
   parameter's meaning out there) and drawn by `groundcover.js` as every rock on the tread is.
 - **The world outside it is the world.** With no field every `land.js` export is the section's (and so the base
@@ -88,6 +88,7 @@ field's middle). The riders steer freely; the lesson's checks need no path:
   apart as ever. With no field (every other ride) none of this runs.
 - Measured headless (`tests/tutorial.test.mjs`): an autopilot along the line at 10 mph over the three rocks without a
   fall; flat out from `PUSH_FROM` the buzz comes at m 148 and the nosedive at about m 220, the board at rest on the floor.
+  Pixie down, Michelle stands by on her own side, clear of the body; down herself, she gets up where she fell.
 
 ## Who and how
 
@@ -172,8 +173,8 @@ The owner: "Michelle just is there to hold pixies hand to get her started.  She 
   when step 1 begins (at boot, or behind Do it again's fade). They let go over `HELP.LET_GO` (0.3 s) as soon as Pixie is not stood off (any riding input) or her board has rolled `HELP.MOVED` (0.3 m).
   (stood still and off again, they take hold again over the same time). Once they have let go and step 1 is done, Michelle turns round where she stands: her board's yaw eases back to
   the way Pixie faced over `HELP.TURN` (0.9 s), turning about her hips. When the turn is done and Pixie is more
-  than `RIDER_SPACE` + 0.15 m from her, the pin goes and the buddy rides on from that very spot, behind Pixie, as
-  any friend (it follows, then takes the front as `buddy.js` decides). No `place()`, no jump.
+  than `RIDER_SPACE` + 0.15 m from her, the pin goes and the buddy rides on from that very spot, on the field's
+  rule (`_fieldStep`: beside Pixie, on her right, see "The place"). No `place()`, no jump.
 - **Never ridden through.** Pinned, she is out of `separate`, so `tutHelp` keeps Pixie from coming any closer
   than she was (0.62 m at first, ratcheting up to `RIDER_SPACE` as Pixie rides off): a Pixie who steers right
   at once rides at her and she steps away, at 3 m/s at most (`HELP_DODGE`). Measured: full right steer from the
@@ -183,7 +184,7 @@ The owner: "Michelle just is there to hold pixies hand to get her started.  She 
   pauses, never sees Michelle snap back beside her: the turn starts once step 1 is over or the board has rolled
   `HELP.MOVED`, and until then the hands only let go and take hold again where she stands.
 - **After a fall.** Steps 1 to 3 start again at `START`, but only step 1 holds hands: a fall in steps 2 or 3
-  puts Michelle back ahead as ever (`friends.place`). Do it again goes back to step 1, and the hands again.
+  puts Michelle back beside her (`friends.place`, on the field: 3 m to her right). Do it again goes back to step 1, and the hands again.
 - **A look only.** No physics, health or beat logic changed: the player's board rides exactly as before, and the
   beat still ends on "rolling, stepped on".
 
@@ -262,10 +263,13 @@ The owner: "Michelle just is there to hold pixies hand to get her started.  She 
 - The field (2026-12-04), headless Chromium at 844 x 390, `?tutorial=1`: screenshots at the start (Pixie and Michelle
   holding hands on an open meadow, no trail, no tree in view down the line; hills in the haze), looking across toward
   the trail's side (the forest only as a far line of trees past the rim), and at the rock pair (two dark rocks on bare
-  patches in the short grass). The first rock is small at 76 m: a 0.135 m rock does not stand out from the start.
+  patches in the short grass). **The rocks are small:** a rock 0.18 m high reads clearly from about 15 m; from
+  `BONK_FROM` (25 m short of it) the chase camera has Pixie's body over the line and the rock is not yet seen.
   Driven through every beat with real inputs (`__tf.tutorial.run`): the hands let go and Michelle is free by 4 s, rides
   beside Pixie (never under 1.98 m) through beats 2 to 5; real bonks at 10 mph at rock 1 and the pair; look and taunt;
   the pushback run buzzes at m 149 (the card), the nosedive at m 220, 45 m from the field's middle; debrief, finish.
+  Ridden off at an angle at 16 mph: no fall on the rim, "Back to the lesson." at 235 m from the middle, the board back
+  at `START` with Michelle 3 m beside it. Beat 4 begun 10 m off the line: the board put at `BONK_FROM`, on the line.
   No console errors. No collider (forest, cover, structures, signs, landmarks...) within 0.6 m of the line from m -10 to 350.
 - Not verified: frame rate, sound, real touch and gamepad input, and how it feels to a new rider.
 

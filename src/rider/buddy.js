@@ -477,7 +477,16 @@ export class Buddy {
       inp.thr = inp.steer = 0;
       sim.step(dt, inp);
       this.down -= dt;
-      if (this.down <= 0 && this.field) return this._fieldPlace(player); // (no trail to respawn on: up beside the player)
+      if (this.down <= 0 && this.field) {
+        // (no trail to respawn on: up again where she lies, facing as she was)
+        _fa.x = sim.x;
+        _fa.z = sim.z;
+        _fa.yaw = sim.yaw;
+        sim.reset(sim.z, _fa);
+        this.state = 'lead';
+        if (this.onUp) this.onUp();
+        return;
+      }
       if (this.down <= 0) {
         sim.respawn();
         this.state = 'chase';
@@ -914,7 +923,7 @@ export class Buddy {
     const fz = Math.cos(yaw);
     // beside them on their right (board +X is (cos, -sin): FIELD_SIDE < 0), a little ahead (racing: well ahead); a fallen one, stood by
     const ahead = down ? 0 : FIELD_AHEAD + this.race * (FIELD_RACE - FIELD_AHEAD);
-    const side = down ? this.stand : FIELD_SIDE;
+    const side = Math.sign(FIELD_SIDE) * (down ? this.stand : Math.abs(FIELD_SIDE)); // (her own side, down or up: never across the body)
     const at = down ? body : player;
     _f.x = at.x + fx * ahead + fz * side;
     _f.z = at.z + fz * ahead - fx * side;

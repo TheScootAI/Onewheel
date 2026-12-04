@@ -34,7 +34,7 @@ export const TUT = {
   /** The field (land.js setTutorialField): its middle, the level floor's radius, where the land is its own again, the trees. */
   FIELD: { x: -1429, z: 5750, flat: 220, out: 380, trees: [240, 330] },
 };
-const ROCK_SIZE = 0.4; // (h 0.135 m: land.js SECTION_BUILDS.rock)
+const ROCK_SIZE = 0.6; // (the biggest of the kind, h 0.18 m and 0.76 m across: land.js SECTION_BUILDS.rock; seen from further off)
 
 /** Where the board stands `m` metres along the line: { x, z, yaw } (yaw 0: facing +z, along the line). */
 export function tutorialAt(m, out = {}) {

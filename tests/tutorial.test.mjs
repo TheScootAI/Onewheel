@@ -337,7 +337,7 @@ test('the field: a level floor with no trail, no trees and nothing on it but the
     for (const ob of rocks) {
       assert.equal(ob.x, FLD.x);
       const got = {};
-      assert.ok(Math.abs(L.obstacleAt(ob.x, ob.z, got) - 0.135) < 0.001);
+      assert.ok(Math.abs(L.obstacleAt(ob.x, ob.z, got) - 0.18) < 0.001);
       assert.equal(got.ob, ob);
       assert.equal(L.obstacleAt(ob.x + 3, ob.z), 0, 'nothing beside it');
     }
@@ -361,12 +361,13 @@ test('with no field the world is the world: unchanged everywhere, and outside th
   const list = (lo, hi) => L.trailObstacles(lo, hi).map((ob) => ob.s);
   const obs = list(FLD.z - 1500, FLD.z + 1500);
   assert.equal(L.tutorialField(), null);
+  const base0 = L.baseGroundHeight(FLD.x, FLD.z);
   withField((f) => {
     pts.forEach(([x, z], i) => {
       if (Math.hypot(x - f.x, z - f.z) > Math.max(f.out, f.trees[1]) + 1) assert.deepEqual(fx(x, z).slice(0, 5), before[i].slice(0, 5), `outside the field at ${x}, ${z}`);
     });
     // the base world's own exports never see the field (the pickers read them)
-    assert.equal(L.baseGroundHeight(FLD.x, FLD.z), before.length ? L.baseGroundHeight(FLD.x, FLD.z) : 0);
+    assert.equal(L.baseGroundHeight(FLD.x, FLD.z), base0);
     assert.notEqual(L.groundHeight(FLD.x, FLD.z), L.baseGroundHeight(FLD.x, FLD.z));
     assert.equal(L.baseTrailObstacles(FLD.z - 400, FLD.z + 400).filter((ob) => ob.field).length, 0);
   });
@@ -458,6 +459,23 @@ test('Michelle on the field: rides beside Pixie, at her pace, stops when she sto
     leg(25, (s) => ({ thr: Math.max(-1, Math.min(0.85, (5 - s.v) * 0.7)), steer: 0.6, jump: false, kick: 0 }));
     assert.ok(Math.hypot(b.sim.x - pix.x, b.sim.z - pix.z) < 12, 'kept up round a circle');
     assert.ok(minD >= RIDER_SPACE - 0.05, `never through her (${minD.toFixed(2)} m)`);
+    // Pixie down: Michelle stands by on her own side, clear of the body, and stays up
+    pix.crash('rock');
+    let minDown = Infinity;
+    for (let t = 0; t < 5; t += DT2) {
+      pix.step(DT2, { thr: 0, steer: 0, jump: false, kick: 0 });
+      b.step(DT2, pix);
+      minDown = Math.min(minDown, Math.hypot(b.sim.x - pix.x, b.sim.z - pix.z));
+      assert.ok(!b.sim.crashed, 'she stays up');
+    }
+    assert.ok(minDown > 1.5, `clear of the body (${minDown.toFixed(2)} m)`);
+    pix.reset(pix.z, { x: pix.x, z: pix.z, yaw: pix.yaw });
+    b.place(pix);
+    // down herself (a pile-up): up again where she lies, not on the trail
+    b.sim.crash('rider');
+    const [bx, bz] = [b.sim.x, b.sim.z];
+    for (let t = 0; t < 6; t += DT2) b.step(DT2, pix);
+    assert.ok(!b.sim.crashed && Math.hypot(b.sim.x - bx, b.sim.z - bz) < 5, 'up where she fell');
     // racing: well out in front
     b.mode = 'race';
     leg(15, (s) => ({ thr: Math.max(-1, Math.min(0.85, (6 - s.v) * 0.7)), steer: 0, jump: false, kick: 0 }));

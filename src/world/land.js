@@ -6293,7 +6293,7 @@ function fieldW(x, z) {
  * What may grow at (x, z) in the field (groundcover.js): 0 outside it (all as ever), 1 on it (grass and flowers kept
  * short, no stone, stump, log, branch, fern or clump to trip on), 2 within `clear` m of a lesson rock (bare ground: the rock shows).
  */
-export function tutorialFieldCover(x, z, clear = 4) {
+export function tutorialFieldCover(x, z, clear = 6) {
   if (FIELD === null) return 0;
   const dx = x - FIELD.x;
   const dz = z - FIELD.z;
