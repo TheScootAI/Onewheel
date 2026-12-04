@@ -80,9 +80,13 @@ the motor and the tyre (tuned by ear against the owner's numbers; unverifiable h
   Hikers walk, and animals move, 1.5 times as fast.
 - Segment times are wall seconds, so every stretch is ridden in two thirds of the old time: the first ride beats
   every saved best (`tf-segment-bests` was left alone).
-- 180 physics steps a second for each of three boards instead of 120. Measured with `tools/cpuframe.cjs` (High, z 120, the
-  container's CPU): the whole tick 0.78 ms a frame at scale 1 and 0.76 ms at 1.5 (p95 1.4 ms both): no difference that
-  can be measured here. A phone's CPU is 3 to 5 times slower; unverified there.
+- More work per frame: 180 physics steps a second for each of three boards instead of 120, and the ground streams in
+  1.5 times as fast. Measured with `tools/cpuframe.cjs --speed 12 --seconds 20` (High, z 120, a held 27 mph, the
+  container's CPU; JavaScript only, mean / p95 / worst per frame): 1.21 / 3.6 / 9.8 ms at scale 1 and 1.68 / 4.4 /
+  12.7 ms at 1.5 (the board 0.45 to 0.63 ms, terrain 0.35 to 0.47, ground cover 0.27 to 0.40). At the default 16 mph
+  the two could not be told apart (0.78 and 0.76 ms). A phone's CPU is 3 to 5 times slower, so the worst frames at top
+  speed could reach 40 to 60 ms there: a hitch, and things may be drawn in later than they were (pop-in). Unverified on
+  a phone; ask for the pause menu's FPS readout at speed.
 - Battery: the same charge per metre, so 20 miles of range lasts two thirds as long on the clock.
 
 **Trying another value** (the owner: "ok, finish what you started, but if I want to tweek it further just to get the
