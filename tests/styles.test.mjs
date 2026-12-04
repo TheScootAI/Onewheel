@@ -194,6 +194,6 @@ test('Learn to ride on the launch page is always the Original look, and saves no
 });
 
 test('the launch page tells iPhone Safari to Add to Home Screen (landscape in the browser has bars)', () => {
-  assert.ok(html.includes('id="launchA2hs" hidden') && html.includes('Add to Home Screen') && html.includes('Play full screen') && html.includes('href="icons/icon-192.png"'), 'a phone with the game\'s own icon, and this phone\'s steps');
+  assert.ok(html.includes('id="launchA2hs" type="button" hidden') && html.includes('id="a2hsCard" hidden') && html.includes('Add to Home Screen') && html.includes('Play full screen') && html.includes('href="icons/icon-192.png"'), 'a phone with the game\'s own icon, and this phone\'s steps');
   assert.ok(html.slice(html.lastIndexOf('<script>')).includes("navigator.standalone === false && window.self === window.top"), 'only iPhone Safari itself, not an installed app or an embedded page');
 });
