@@ -249,3 +249,7 @@ Must not break: RB / R1 is look-back, never jump; riding sticks unchanged; `stop
 ## The launch page (style select)
 
 Owner: "Using the controller on the style select screen I can not go up and down, so I can not get to the Let's Float or Tutorial buttons". D-pad or left stick up / down (and the arrow keys) move between the style tiles, Let's Float! and Learn to ride (`row` in `index.html`'s launch script, a `.focus` outline); left / right pick a style; A / Enter act on the focused row (Learn to ride = the tutorial), Start floats. Checked headless with a mocked gamepad against the built page (the dev server has no bundle, so the launch handlers do not attach there).
+
+## Low-poly's focus ring
+
+Owner: "Low Poly, the menu items do not highlight when selected.  I have no idea what I am selecting with the controller." The cut-corner `clip-path` of Low-poly's buttons clipped the `.nf` outline away, and its orange accent is the buttons' own colour. A focused button now drops the clip and gets a dark ring inside a light halo (`index.html`, `html[data-style='lowpoly'] body.navring .nf`). Checked in a screenshot (844 x 390) by putting `.nf` on a chip and the Workshop button; not with a real controller.

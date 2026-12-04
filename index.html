@@ -524,6 +524,8 @@
       html[data-style='lowpoly'] #speedPick button.sel, html[data-style='lowpoly'] #speedPick button.on { background: #f0703c; color: #fff8ea; }
       html[data-style='lowpoly'] #menu .go { border-radius: 0; -webkit-backdrop-filter: none; backdrop-filter: none; border-color: transparent; background: #f0703c; color: #fff8ea; clip-path: polygon(9px 0, 100% 0, 100% calc(100% - 9px), calc(100% - 9px) 100%, 0 100%, 0 9px); }
       html[data-style='lowpoly'] #menu .go.alt { background: #2b2540; color: #f6ead2; }
+      /* the controller's focus ring (padui.js): Low-poly's cut-corner clip-path hides an outline, and its orange accent is the buttons' own colour: drop the clip while a button is focused and ring it dark inside light (the owner: "Low Poly, the menu items do not highlight when selected.  I have no idea what I am selecting with the controller.") */
+      html[data-style='lowpoly'] body.navring .nf { clip-path: none !important; outline: 3px solid #2b2540; outline-offset: 2px; box-shadow: 0 0 0 6px #fff8ea; position: relative; z-index: 1; filter: brightness(1.08); }
       html[data-style='lowpoly'] #hud, html[data-style='lowpoly'] #top { text-shadow: 0 2px 0 rgba(43, 37, 64, 0.55), 0 0 6px rgba(43, 37, 64, 0.35); }
     </style>
   </head>
