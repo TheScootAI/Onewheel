@@ -370,7 +370,7 @@ export class Tutorial {
       brake: [a, 'Brakes? There are no brakes. You lean back.', `${names.brake} to slow down, and come to a stop.`],
       quick: [a, 'Now the cool way to stop.', `Get rolling, then press ${names.stop}: the quick stop. Tail down, foot off.`],
       back: [a, 'Smooth. Back on.', `Push ${names.go} to step back on and ride on.`],
-      bonk1: [a, 'See that rock? Don’t go round it. Go over it.', `At about ${spd(10)}, hold ${names.jump} to crouch and let go just as the wheel meets the rock: a bonk.`],
+      bonk1: [a, 'See that rock? Don’t go around it. Go over it.', `At about ${spd(10)}, hold ${names.jump} to crouch and let go just as the wheel meets the rock: a bonk.`],
       bonk2: [a, 'Nice! Again, at the next pole.', `Bonk the rock by the next pole: about ${spd(10)}, hold ${names.jump}, let go at the rock.`],
       wobble: [a, 'Logs are sneaky. Hit one fast and the board gets the wobbles.', `Lean all the way forward and hit the log (${spd(20)} or more), no jump. When it wobbles, ease off or hold ${names.jump}.`],
       look: [a, 'There’s always somebody behind you on a trail.', `Hold ${names.look} to look behind you.`],
@@ -434,4 +434,40 @@ export function tutorialCard(id, { friends = ['Michelle', 'Pixie'], metric = fal
       { id: 'exit', label: 'Exit tutorial' },
     ],
   };
+}
+
+/**
+ * The lesson's spoken lines (recorded: tools/voices.mjs appends them to each speaker's script, docs/voices.md). The owner:
+ * "you can also start recording the lines". Key: a beat (said once as it begins, while riding), 'card:<id>' (said as that
+ * card opens: the game is stopped then, the line is not), or 'note:<note>' (the "again" line after a miss or a fall, once a
+ * beat). Value: [who (0: the friend who teaches, Michelle; 1: the player's own rider, Pixie), event (its voices.json key),
+ * what is said]. A strip line is said word for word; a card's is a short spoken version of it (no speeds: the units vary).
+ * A key with no recording for its speaker says nothing. New lines go at the END (each speaker's take order).
+ */
+export const TUTORIAL_VOICE = {
+  on: [0, 'tutOn', "Hold my hands, I've got you. Nobody falls on day one. Well... almost nobody."],
+  go: [0, 'tutGo', 'Lean forward to go, lean back to slow. Look where you want to go, not at your feet.'],
+  brake: [0, 'tutBrake', 'Brakes? There are no brakes. You lean back.'],
+  quick: [0, 'tutQuick', 'Now the cool way to stop.'],
+  back: [0, 'tutBack', 'Smooth. Back on.'],
+  bonk1: [0, 'tutBonk1', "See that rock? Don't go around it. Go over it."],
+  bonk2: [0, 'tutBonk2', 'Nice! Again, at the next pole.'],
+  'card:wobble': [0, 'tutWobble', 'Logs are sneaky. Hit one fast without a bonk and the board gets the wobbles. Ease off, or crouch, and it settles.'],
+  look: [0, 'tutLook', "There's always somebody behind you on a trail."],
+  taunt: [0, 'tutTaunt', 'Go on, say something. I can take it.'],
+  friendly: [0, 'tutFriendly', "Oh, it's ON now!"],
+  push: [0, 'tutPush', 'Last one. The board has a speed limit, and it tells you.'],
+  'card:pushback': [0, 'tutPushback', "Feel that buzz? That's pushback. Push past it and the nose drops. NOSEDIVE! But today, for science, keep it pinned."],
+  'card:debrief': [0, 'tutDebrief', "That was a NOSEDIVE! That's what pushback is for. And that is why we wear helmets."],
+  'note:missed': [0, 'tutMissed', 'Missed it. A bit faster, and let go right at the rock!'],
+  'note:slow': [0, 'tutSlow', 'No wobble. Faster this time!'],
+  'note:bonked': [0, 'tutBonked', 'That was a bonk. This time, no jump!'],
+  'note:wobbled': [0, 'tutWobbled', 'It threw you! Ease off as soon as it wobbles.'],
+  'note:again': [0, 'tutAgain', "You're okay! Let's go again."],
+  bail: [1, 'tutBail', 'For science!'],
+};
+/** The spoken line for `key` (TUTORIAL_VOICE) by the riders [the friend who teaches, the player's rider] as ids: { character, event, text } or null. */
+export function tutorialVoice(key, ids) {
+  const v = TUTORIAL_VOICE[key];
+  return v && ids[v[0]] ? { character: ids[v[0]], event: v[1], text: v[2] } : null;
 }

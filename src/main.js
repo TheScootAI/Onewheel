@@ -70,7 +70,7 @@ import { SegmentTimer, finishText } from './segments.js';
 import { TimesPanel } from './times.js';
 import { formatStart, nextOccurrence, parseStart, startFor, startLabel as checkpointLabel, stepKind } from './checkpoints.js';
 import { STEPS, nextStep, backStep, firstStep, toggleFriend, friendsText, startLabel, navFor, cycle } from './menuflow.js';
-import { HELP, TUT, TUTORIAL_RIDE, TUTORIAL_RIDER, Tutorial, controlNames, helperSpot, holdPoints, tutorialAt, tutorialCard, tutorialFieldDef, tutorialFriends, tutorialPlace } from './tutorial.js';
+import { BEATS, HELP, TUT, TUTORIAL_RIDE, TUTORIAL_RIDER, TUTORIAL_VOICE, Tutorial, controlNames, helperSpot, holdPoints, tutorialAt, tutorialCard, tutorialFieldDef, tutorialFriends, tutorialPlace, tutorialVoice } from './tutorial.js';
 
 const params = new URLSearchParams(location.search);
 const quality = pickQuality(params, { touch: navigator.maxTouchPoints > 0 }); // (an iPad says it is a Mac; its touch points give it away)
@@ -1417,6 +1417,52 @@ async function boot() {
     tutEl.line.textContent = `${p.who}: “${p.line}”`;
     tutEl.text.textContent = p.text;
   }
+  // The lesson's spoken lines (tutorial.js TUTORIAL_VOICE; docs/features/tutorial.md "Voices"): a beat's line once as it
+  // begins (riding), a card's as it opens (said over the stopped game: audio.js overPause), an "again" line after a miss or
+  // a fall, each key once a beat. One at a time: whatever moves the lesson on (the next beat, a card closed, Skip, a fall,
+  // a reset's fade) cuts the line off (audio.js stopSong). A line waits while its key shows: for the sprite to load and
+  // for sound to start (a tap), then up to TUT_VOICE_WAIT s for its decode, then is let go unheard (never after its key).
+  const TUT_VOICE_WAIT = 4;
+  const tutSaid = new Set(); // the keys said (or let go) this beat
+  let tutSaidBeat = '';
+  let tutVoiceKey = ''; // what the lesson shows now: a beat, 'card:<id>', 'note:<note>', or '' (a fade)
+  let tutVoiceAt = 0;
+  let tutPending = ''; // the key whose line waits to be said
+  const tutVoiceIds = () => [tutorialFriends()[0], riderChoice || TUTORIAL_RIDER]; // [the friend who teaches, the player's rider]
+  /** The keys whose lines may be wanted next (decoded ahead: audio.js prepare). */
+  const tutVoiceSoon = () => {
+    const next = BEATS[BEATS.indexOf(tut.beat) + 1] || '';
+    return [tutVoiceKey, tut.beat, 'card:' + tut.beat, next, 'card:' + next, ...Object.keys(TUTORIAL_VOICE).filter((k) => k.startsWith('note:'))];
+  };
+  function tutVoice() {
+    const now = performance.now() / 1000;
+    if (tut.beat !== tutSaidBeat) {
+      tutSaidBeat = tut.beat;
+      tutSaid.clear();
+    }
+    const key = respawning ? '' : cardOpen ? (cardOpen === 'pause' ? tutVoiceKey : 'card:' + cardOpen) : state === 'riding' ? (tut.note ? 'note:' + tut.note : tut.beat) : tutVoiceKey;
+    if (key !== tutVoiceKey) {
+      sound.stopSong(); // (the line that was being said, if any: the lesson moved on)
+      tutVoiceKey = key;
+      tutVoiceAt = now;
+      tutPending = key && !tutSaid.has(key) ? key : '';
+    }
+    const ids = tutVoiceIds();
+    const wants = [];
+    for (const k of tutVoiceSoon()) {
+      const v = tutorialVoice(k, ids);
+      if (v) wants.push({ character: v.character, event: v.event });
+    }
+    sound.prepare(wants);
+    if (!tutPending) return;
+    const v = tutorialVoice(tutPending, ids);
+    const rec = v && sound.voiceLines[v.character]?.[v.event]?.[0];
+    const line = rec && { ...rec, character: v.character, event: v.event, tutorial: true, overPause: !!cardOpen };
+    if (!rec || !sound.running) tutVoiceAt = now; // (the sprite still loading, or no tap yet: the line waits as long as its key shows)
+    if (line && sound.isReady(line) && sound.say(line, 0, 1)) tutPending = '';
+    else if (!v || now - tutVoiceAt > TUT_VOICE_WAIT) tutPending = ''; // (no line for this key: silent; or its decode never came in time)
+    if (!tutPending) tutSaid.add(tutVoiceKey);
+  }
   document.getElementById('tutSkip').addEventListener('click', (e) => {
     e.currentTarget.blur();
     if (state !== 'riding' || respawning) return;
@@ -1875,7 +1921,10 @@ async function boot() {
       }
       tick(simDt, autopilot(0));
     }
-    if (TUTORIAL) tutPrompt();
+    if (TUTORIAL) {
+      tutPrompt();
+      tutVoice();
+    }
     present(simDt, restream); // (a changed view offset culls afresh: the culled sets only watch the camera move and turn)
     restream = false;
     if (state !== 'menu') sound.update(sim, simDt); // (the context may be awake in the menu already: the idling backdrop board stays silent)
@@ -2285,6 +2334,9 @@ async function boot() {
     pick: (id) => pickCard(id),
     skip: () => document.getElementById('tutSkip').click(),
     help, // step 1's hand-hold: phase ('hold' | 'turn' | 'free'), w, Michelle's spot
+    /** The spoken lines (tutVoice): what the lesson shows now, the key still waiting to be said, the keys said this beat. */
+    voice: () => ({ key: tutVoiceKey, pending: tutPending, said: [...tutSaid], stats: sound.voiceStats() }),
+    voiceStep: () => tutVoice(), // (one frame's worth, for a drive with the render loop stopped: ?frames=)
     /** Step 1's hands: m between Pixie's left and Michelle's right, and Pixie's right and Michelle's left (world); null without her. */
     hands() {
       const her = friends.slots.find((sl) => sl.name === tutorialFriends()[0])?.rider;

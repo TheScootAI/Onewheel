@@ -68,6 +68,9 @@ function gritCapCurve() {
   return capCurve;
 }
 
+/** The lines stopSong cuts off: the rut song, a conversation's turn, the tutorial's (main.js tutVoice: it moved on). */
+const cuttable = (line) => line.event === 'rutsong' || line.event === 'convo' || !!line.tutorial;
+
 /** Half a second of silence as a WAV file (see unlock). */
 /**
  * A whole sprite's loudness as decoded: the RMS of its speech (samples over 0.01) and its peak. say() sets every speaker
@@ -362,6 +365,12 @@ export class Sound {
     }
   }
 
+  /** Is this line ({ character, t }) decoded, so say() plays it at once (no wait that may skip it)? */
+  isReady(line) {
+    const v = this.voiceBufs.get(line.character);
+    return !!v && (!!v.buf || this.voiceCache.peek(lineKey(line.character, +line.t || 0)) !== undefined);
+  }
+
   /** Resident decoded voice audio, in bytes, and the most there has been (window.__tf.voices). */
   voiceStats() {
     const held = new Set();
@@ -412,7 +421,7 @@ export class Sound {
   say(line, pan = 0, near = 1) {
     const ctx = this.ctx;
     const v = this.voiceBufs.get(line.character);
-    if (!ctx || ctx.state !== 'running' || this.paused || !v) return false;
+    if (!ctx || ctx.state !== 'running' || (this.paused && !line.overPause) || !v) return false;
     if (!(Math.min(line.d, (v.buf ? v.buf.duration : Infinity) - line.t) > 0)) return false;
     const ready = v.buf ? { buf: v.buf, at: +line.t || 0 } : this.voiceCache.peek(lineKey(line.character, +line.t || 0));
     if (ready) {
@@ -428,7 +437,7 @@ export class Sound {
       (got) => {
         this.voiceWaits.delete(wait);
         const late = performance.now() - asked;
-        if (wait.cancelled || this.paused || !this.ctx || this.ctx.state !== 'running' || late > VOICE_LATE * 1000) {
+        if (wait.cancelled || (this.paused && !line.overPause) || !this.ctx || this.ctx.state !== 'running' || late > VOICE_LATE * 1000) {
           this.voiceStat.skipped++;
           return;
         }
@@ -465,8 +474,8 @@ export class Sound {
     const panner = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
     if (panner) {
       panner.pan.value = clamp(pan, -1, 1) * 0.7; // never hard in one ear
-      src.connect(g).connect(panner).connect(this.master);
-    } else src.connect(g).connect(this.master);
+      src.connect(g).connect(panner).connect(this._voiceOut(line));
+    } else src.connect(g).connect(this._voiceOut(line));
     src.start(t0, got.at, d + 0.01);
     if (!v.buf) {
       // (held while it plays, whatever the cache drops meanwhile)
@@ -474,7 +483,7 @@ export class Sound {
       src.onended = () => this.voicePlaying.delete(buf);
       this._peak();
     }
-    if (line.event === 'rutsong' || line.event === 'convo') this.song = { src, g }; // (the lines a fall cuts off: stopSong)
+    if (cuttable(line)) this.song = { src, g }; // (the lines a fall cuts off: stopSong; the tutorial's, as it moves on)
     // the bed steps back while someone talks, and comes back to where it was: full, or the siren's duck
     this.duckBy = src; // (the line holding the duck: a cut lets the bed back up only while it is this one, stopSong)
     this.duckEnd = t0 + d;
@@ -498,7 +507,7 @@ export class Sound {
 
   /** Cut the rut song, or a conversation's line, off with a short fade (a fall). */
   stopSong() {
-    for (const w of this.voiceWaits) if (w.line.event === 'rutsong' || w.line.event === 'convo') w.cancelled = true; // (one still decoding never starts: what cut it off is said now)
+    for (const w of this.voiceWaits) if (cuttable(w.line)) w.cancelled = true; // (one still decoding never starts: what cut it off is said now)
     const s = this.song;
     this.song = null;
     if (!s || !this.ctx) return;
@@ -568,6 +577,20 @@ export class Sound {
   /** Whether the browser lets sound play now (the context runs; the pause mute aside). */
   get running() {
     return !!this.ctx && this.ctx.state === 'running';
+  }
+
+  /**
+   * Where a line goes: the master (muted with the pause), or for a line said over a stopped game (`line.overPause`: a
+   * tutorial card, tutorial.js TUTORIAL_VOICE) a path round the mute at the master's level, so the card is heard.
+   */
+  _voiceOut(line) {
+    if (!line.overPause) return this.master;
+    if (!this.overOut) {
+      this.overOut = this.ctx.createGain();
+      this.overOut.gain.value = LEVEL;
+      this.overOut.connect(this.out);
+    }
+    return this.overOut;
   }
 
   /** The pause / menu mute: a quick fade, so nothing clicks. */
