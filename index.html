@@ -157,9 +157,18 @@
       .keys { display: grid; grid-template-columns: auto auto; gap: 3px 16px; font-size: 13px; color: var(--dim); text-align: left; padding: 6px 14px; border-radius: 14px; background: var(--glass); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
       .keys > span:nth-child(odd) { text-align: right; white-space: nowrap; }
       #a2hs { margin: 0; font-size: 12px; color: var(--dim); }
-      #launchA2hs { font-size: 12px; color: var(--dim); margin-top: 6px; }
+      /* Add to Home Screen, on the opening screen: a phone with the game's own icon lit among grey ones, and only this phone's steps (the pattern Swarmfall uses) */
+      #launchA2hs { display: flex; align-items: center; gap: 10px; margin-top: 8px; font-size: 12px; line-height: 1.35; color: var(--dim); text-align: left; }
+      #launchA2hs[hidden] { display: none; }
+      #launchA2hs .phoneArt { flex: none; width: 34px; height: auto; }
+      #launchA2hs .phoneMe { transform-box: fill-box; transform-origin: center; animation: tf-wave 2.4s ease-in-out infinite; }
+      #launchA2hs strong { display: block; color: var(--ink); font-weight: 650; }
       #launchA2hs b { color: var(--ink); font-weight: 600; }
+      #launchA2hs svg.shr { width: 1.2em; height: 1.2em; vertical-align: -0.25em; }
+      #launchA2hs .gadd { display: inline-flex; align-items: center; min-height: 32px; margin-top: 2px; padding: 4px 12px; border-radius: 999px; border: 1px solid var(--accent); color: var(--accent); font-weight: 600; cursor: pointer; }
+      @media (max-height: 340px) { #launchA2hs { margin-top: 4px; gap: 8px; } #launchA2hs .phoneArt { width: 22px; } }
       #a2hs b { color: var(--ink); font-weight: 600; }
+      @media (max-height: 340px) { #a2hs { display: none; } } /* (the launch page has the nudge: this line overlapped Let's ride at 666 x 306) */
 
       /* ---------- title screen: four steps (menuflow.js, docs/features/menu.md) ----------
          Has to fit a phone either way up with Safari's bars (390 x 664, 844 x 390, 874 x 292): no scrolling. */
@@ -408,6 +417,16 @@
         #stylePick button { border-radius: 10px; font-size: 13px; }
         #stylePick button b { padding: 4px 4px 5px; }
       }
+      /* a phone held sideways with Safari's bars showing (about 666 x 306): a wider left column and smaller lines, so the sound, controller and full screen notes all fit */
+      @media (max-height: 340px) and (max-width: 760px) and (min-aspect-ratio: 3/2) {
+        #launch { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 14px; row-gap: 6px; }
+        #launch h1 { font-size: 34px; }
+        #launch .gos { gap: 6px; }
+        #launch .gos .go { padding-top: 9px; padding-bottom: 9px; }
+        #launch .snd { max-width: none; font-size: 12px; }
+        .snd .ctl { margin-top: 2px; font-size: 15px; }
+        .snd .ctl svg { width: 34px; height: 22px; }
+      }
       @media (max-height: 340px) { #launch { row-gap: 8px; padding: 6px 16px; } #launch h1 { font-size: 40px; } #stylePick img { aspect-ratio: 2 / 1; } #stylePick button b { padding: 3px 4px 4px; font-size: 12px; } }
     </style>
     <style id="style-watercolor">
@@ -647,7 +666,7 @@
         </div>
       </div>
       <div class="gos"><button class="go" id="launchBtn">Let's Float!</button><button class="go alt" id="launchLearn" title="A short lesson with Michelle and Pixie, always in the Original look">Learn to ride</button></div>
-      <p class="snd"><span><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path class="w w1" d="M16 9a4 4 0 0 1 0 6"/><path class="w w2" d="M18.5 6.5a8 8 0 0 1 0 11"/></svg>Sound on, volume up: the ride sounds great.</span><span class="ctl"><svg viewBox="0 0 32 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h14c3 0 4.6 2.2 5.6 6.4l1.4 6c.5 2.3-.6 3.6-2.4 3.6-1.4 0-2.4-.8-3.4-2.2L21.6 14H10.4l-2.2 2.8C7.2 18.2 6.2 19 4.8 19 3 19 1.9 17.700 2.400 15.400l1.400-6C4.400 5.200 6 3 9 3z"/><path d="M9 7.500v4M7 9.500h4"/><circle cx="21" cy="8.300" r="1.100" fill="currentColor"/><circle cx="24" cy="10.800" r="1.100" fill="currentColor"/></svg>Best with a controller</span><span id="launchA2hs" hidden>Best full screen: tap <b>Share</b>, then <b>Add to Home Screen</b>, and open it from there.</span></p>
+      <p class="snd"><span><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path class="w w1" d="M16 9a4 4 0 0 1 0 6"/><path class="w w2" d="M18.5 6.5a8 8 0 0 1 0 11"/></svg>Sound on, volume up: the ride sounds great.</span><span class="ctl"><svg viewBox="0 0 32 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h14c3 0 4.6 2.2 5.6 6.4l1.4 6c.5 2.3-.6 3.6-2.4 3.6-1.4 0-2.4-.8-3.4-2.2L21.6 14H10.4l-2.2 2.8C7.2 18.2 6.2 19 4.8 19 3 19 1.9 17.700 2.400 15.400l1.400-6C4.400 5.200 6 3 9 3z"/><path d="M9 7.500v4M7 9.500h4"/><circle cx="21" cy="8.300" r="1.100" fill="currentColor"/><circle cx="24" cy="10.800" r="1.100" fill="currentColor"/></svg>Best with a controller</span><span id="launchA2hs" hidden><svg class="phoneArt" viewBox="0 0 64 120" aria-hidden="true" focusable="false"><rect x="2" y="2" width="60" height="116" rx="11" fill="#0b120d" stroke="#8aa08f" stroke-width="2"/><rect x="23" y="7" width="18" height="5" rx="2.5" fill="#26332a"/><rect x="9" y="26" width="12" height="12" rx="3.5" fill="#3a4a3e"/><rect x="26" y="26" width="12" height="12" rx="3.5" fill="#3a4a3e"/><rect x="43" y="26" width="12" height="12" rx="3.5" fill="#3a4a3e"/><rect x="9" y="43" width="12" height="12" rx="3.5" fill="#3a4a3e"/><rect x="26" y="43" width="12" height="12" rx="3.5" fill="#3a4a3e"/><rect x="43" y="43" width="12" height="12" rx="3.5" fill="#3a4a3e"/><rect x="9" y="60" width="12" height="12" rx="3.5" fill="#3a4a3e"/><rect x="43" y="60" width="12" height="12" rx="3.5" fill="#3a4a3e"/><rect x="9" y="77" width="12" height="12" rx="3.5" fill="#3a4a3e"/><rect x="26" y="77" width="12" height="12" rx="3.5" fill="#3a4a3e"/><rect x="43" y="77" width="12" height="12" rx="3.5" fill="#3a4a3e"/><clipPath id="phoneClip"><rect x="26" y="60" width="12" height="12" rx="3.5"/></clipPath><image href="icons/icon-192.png" x="26" y="60" width="12" height="12" clip-path="url(#phoneClip)"/><rect class="phoneMe" x="26" y="60" width="12" height="12" rx="3.5" fill="none" stroke="#ffb347" stroke-width="1.4"/><rect x="22" y="110" width="20" height="2.5" rx="1.25" fill="#8aa08f"/></svg><span class="how"><strong>Play full screen</strong><span id="launchA2hsHow"></span></span></span></p>
     </div>
 
     <div id="loading" class="overlay">
@@ -729,7 +748,28 @@
         }
         var el = document.getElementById('launch');
         // iPhone Safari itself (navigator.standalone is false only there), not yet on the home screen: the browser's bars make landscape unplayable
-        try { if (navigator.standalone === false && window.self === window.top) document.getElementById('launchA2hs').hidden = false; } catch (e) {}
+        try {
+          // iPhone Safari (navigator.standalone is false only there) and Android Chrome, not yet on the home screen, not inside another page:
+          // the browser's bars make landscape unplayable. A page cannot open an iPhone's Add to Home Screen, so there the written steps stand;
+          // Android may hand over an install prompt (beforeinstallprompt), which becomes a button.
+          var SHARE = '<svg class="shr" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3M8 7l4-4 4 4M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1"/></svg>';
+          var a2 = document.getElementById('launchA2hs'), how = document.getElementById('launchA2hsHow');
+          var android = /Android/i.test(navigator.userAgent), mql = function (m) { try { return matchMedia(m).matches; } catch (e) { return false; } };
+          var installed = mql('(display-mode: standalone)') || mql('(display-mode: fullscreen)');
+          var evt = null;
+          var draw = function () {
+            if (!android) how.innerHTML = 'Tap ' + SHARE + ' <b>Share</b>, then <b>Add to Home Screen</b>';
+            else how.innerHTML = (evt ? '<span class="gadd" role="button" tabindex="0">Install Trail Float</span>' : 'Open the browser <b>menu</b> (⋮), then tap <b>Install app</b> or <b>Add to Home screen</b>');
+          };
+          if (window.self === window.top && !installed && ((navigator.standalone === false && window.self === window.top) || android)) { draw(); a2.hidden = false; }
+          addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); evt = e; draw(); });
+          a2.addEventListener('click', function (e) {
+            if (!e.target.closest('.gadd') || !evt) return;
+            var d = evt; evt = null;
+            try { d.prompt(); } catch (x) {}
+            draw();
+          });
+        } catch (e) {}
         if (L.skip || !src || !el) return load();
 
         var tiles = [].slice.call(document.querySelectorAll('#stylePick button'));

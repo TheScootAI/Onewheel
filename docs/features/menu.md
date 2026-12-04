@@ -1,7 +1,7 @@
 # The title screen in steps
 
 The launch (art style) page also has a smaller **Learn to ride** button under Let's Float!: Original look always, no style saved (`docs/features/tutorial.md`).
-The launch page also says "Best full screen: tap Share, then Add to Home Screen" (`#launchA2hs`, iPhone Safari only: the owner, "Need to have the add to home screen on the opening screen too.  It is impossible to play in landscape in browser").
+The launch page also nudges "Play full screen" (`#launchA2hs`: a phone picture with the game's own icon lit among grey ones, then only this phone's steps: iPhone Safari "Share, Add to Home Screen"; Android "menu, Install app", with an Install button when the browser offers one; nothing when installed, embedded or on a computer; the pattern the owner liked on Swarmfall; at 666 x 306, Safari's bars showing, the left column widens and the lines shrink so it all fits; the Ride step's old `#a2hs` line is hidden at that height): the owner, "Need to have the add to home screen on the opening screen too.  It is impossible to play in landscape in browser").
 
 The owner, 2026-11-29, with a screenshot of the old one-screen title (portrait iPhone, Safari's
 bars showing): "We need to rethink the selection process here. I am fine with it being the rider
