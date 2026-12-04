@@ -683,7 +683,7 @@ test('the spoken lines: every key a beat, card or note of the lesson, recorded w
     const rec = voices[v.character].lines[event];
     assert.ok(rec && rec.length === 1, `${key}: recorded for ${v.character}`);
     assert.equal(rec[0].text, text);
-    assert.ok(rec[0].d > 0.5 && rec[0].d < 8, `${key}: ${rec[0].d} s`);
+    assert.ok(rec[0].d > 0.5 && rec[0].d < (key === 'card:finish' ? 13 : 8), `${key}: ${rec[0].d} s`); // (the finish card's two parts: the longest)
     if (kind === 'beat') {
       // a beat's line is the strip's line, said by the one the strip names
       t.beat = id;
@@ -692,6 +692,13 @@ test('the spoken lines: every key a beat, card or note of the lesson, recorded w
       assert.equal(p.who, who ? 'Pixie' : 'Michelle');
     }
   }
+  // the finish card (the owner: "At the end of the Tutorial Have Michelle tell Pixie she is ready to hit the trails but to
+  // take it SLOW to start.  And then maybe ask it she wants Redwood or Skyline mode before heading to the trail"): Michelle
+  // says both parts as it opens; its strip beat has no line of its own (the card opens at once)
+  const fin = tutorialVoice('card:finish', ids);
+  assert.equal(fin.character, 'michelle');
+  for (const w of ['ready to hit the trails', 'SLOW', 'Redwood or Skyline', 'NOSEDIVE', 'Skyline is full speed']) assert.ok(fin.text.includes(w), w);
+  assert.equal(tutorialVoice('finish', ids), null);
   // no recording, no line: a key not in the table, or a speaker with none
   assert.equal(tutorialVoice('nope', ids), null);
   assert.equal(voices.rootbeer.lines.tutOn, undefined);

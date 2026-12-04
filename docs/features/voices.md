@@ -21,21 +21,22 @@ How each batch was recorded, cut and checked (voices, takes, flows, transcriptio
   `bartPush`: "Bart Miller lines" below; and since 2026-12-03 twelve taunt lines each (`taunt.md`) and the steep-face
 lines, events `steepScrape` / `steepCommit` / `steepClear` / `steepFall`: 3 / 3 / 3 / 2 each, Gent 2 / 2 / 2 / 1 (his
 sprite is 1,980,750 B of the 2,000,000 limit): `tail-drag.md`; and since 2026-12-04 the Learn to ride lessons'
-lines, one event each (`tutOn` ... `tutAgain`): Michelle 19, Pixie 1 ("For science!"), nobody else: `tutorial.md`,
+lines, one event each (`tutOn` ... `tutAgain`, `tutFinish`): Michelle 20, Pixie 1 ("For science!"), nobody else: `tutorial.md`,
 "Voices"), the strangers `parkranger` (6) and `karen` (7), and the trail traffic `hikerf` `hikerm`
   (17 entries each), `biker` (10), `kidgirl` `kidboy` (15) and `wheeler` (10). A character without an
   entry is silent (`useVoices` skips it, `Chatter._can` returns false). The Trooper and the Mannequin
   swapped voices on request ("I feel the mannequin voice and the trooper voices are reversed"): `TAKES`
   in `tools/voices.mjs`.
-- **ElevenLabs budget** (account usage read 2026-12-04, after the tutorial lines; 68,204 before them): creator tier,
-  70,992 of 128,620 characters used this month, 57,628 left, next refill 2026-12-29.
+- **ElevenLabs budget** (account usage read 2026-12-04, after the tutorial's finish line; 70,992 before it): creator
+  tier, 71,307 of 128,620 characters used this month, 57,313 left, next refill 2026-12-29.
 - **Sprite size**: keep every sprite at or under 2,000,000 bytes (`tests/chatter.test.mjs`). Gent is at 1,980,750: no
-  more lines for him unless his sprite is re-encoded smaller or lines are dropped. Michelle is at 1,858,968 after the
-  tutorial lines: 141,032 B (about 20 s of speech at 56 kbps) left.
+  more lines for him unless his sprite is re-encoded smaller or lines are dropped. Michelle is at 1,945,093 after the
+  tutorial lines and its finish line: 54,907 B (about 7 s of speech at 56 kbps) left.
 - **The tutorial's lines** are not chatter events: `src/tutorial.js` `TUTORIAL_VOICE` (key, speaker, event, words) is
   the table, `tools/voices.mjs` appends it to Michelle's and Pixie's scripts, `main.js` `tutVoice` says them (a beat's
   line as it begins, a card's over the stopped game, the "again" lines after a miss or a fall; one at a time, cut off
-  as the lesson moves on). `tests/tutorial.test.mjs` checks every key against voices.json.
+  as the lesson moves on, or as a finish card's button leaves the page). The finish card's line (`tutFinish`, 11.9 s,
+  85 KB) is the one line over 8 s / 60 KB (`tests/voiceslice.test.mjs` names it). `tests/tutorial.test.mjs` checks every key against voices.json.
 - **Format**: `voices.json` is `{ id: { file: 'voices/<id>.mp3', level: { "44100": { rms, peak }, "48000": ... }, lines: { event: [{ t, d, text }] } } }`
   (`t`, `d` seconds into the sprite; `d` is also how long the speaker is busy; `level` the whole sprite's loudness as a
   browser decodes it at either rate, written by `tools/voices.mjs`, `tools/voice_add.mjs append` and

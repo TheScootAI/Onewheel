@@ -238,16 +238,23 @@ she is ready is good to record".
   friend who teaches (Michelle), 1 the player's rider (Pixie). Keys:
   - a **beat** (said once as it begins, while riding): the strip's own line, word for word (`on`, `go`, `brake`,
     `quick`, `back`, `bonk1`, `bonk2`, `look`, `taunt`, `friendly`, `push`; `bail` is Pixie's "For science!");
-  - a **card** (`card:wobble`, `card:pushback`, `card:debrief`; said as the card opens): a short spoken version of the
+  - a **card** (`card:wobble`, `card:pushback`, `card:debrief`, `card:finish`; said as the card opens): a short spoken version of the
     card, with no speeds (mph or km/h vary) and no control names (Michelle does not know it is a game). The wobble
     step's strip line is not said: its card's line ("Logs are sneaky. Hit one fast without a bonk and the board gets the
     wobbles. Ease off, or crouch, and it settles.") covers it;
   - a **note** (`note:missed`, `note:slow`, `note:bonked`, `note:wobbled`, `note:again`): the "again" line after a miss
     or a fall, once a beat. `room` and `field` have none (silent).
-  - **Not recorded:** the finish beat and card (Michelle telling Pixie she is ready). Add its key at the END of the table,
-    record it as Michelle's next take (`michelle.10`, `--from 108`), and it plays with no other change.
-- **Recorded** 2026-12-04 (`docs/voices.md`, "The Learn to ride lines"): Michelle 19 lines (`michelle.9`), Pixie 1
-  (`pixie.9`), appended to their sprites; one voices.json event per line (`tutOn` ... `tutAgain`, `tutBail`). Not
+  - **The finish card** (`card:finish`, event `tutFinish`, recorded 2026-12-04 as `michelle.10`, appended from line
+    108): both of the card's parts in one line, "You're ready to hit the trails, Pixie. Just take it SLOW to start.
+    So... Redwood or Skyline? Redwood keeps your speed down, so no NOSEDIVE to worry about. Skyline is full speed."
+    (11.9 s, the longest line in any sprite: about 85 KB of mp3, 2.3 MB decoded against the 8 MB cache). No speed in
+    it, as on the other cards (the card shows 25 mph or 40 km/h). The finish beat's strip line ("You're a natural.
+    Mostly. Now: Redwood or Skyline?") has no recording of its own: the card opens at once and is what is said. It is
+    decoded ahead from the debrief beat (`tutVoiceSoon`); after a Skip from the pushback step it waits for its decode
+    (up to `TUT_VOICE_WAIT`). Redwood, Skyline or Back to the menu cut it off at once (`leaveTutorial`: `stopSong`, and
+    nothing left pending), so nothing is said while the page reloads; Do it again cuts it as any key change does.
+- **Recorded** 2026-12-04 (`docs/voices.md`, "The Learn to ride lines"): Michelle 19 lines (`michelle.9`) and the
+  finish card's (`michelle.10`), Pixie 1 (`pixie.9`), appended to their sprites; one voices.json event per line (`tutOn` ... `tutAgain`, `tutBail`). Not
   chatter events: no other rider has them, and nothing on the trail says them.
 - **When** (`main.js` `tutVoice`, once a frame): the key is the card showing (`card:<id>`; the pause card keeps whatever
   was being said), else while riding the note if there is one, else the beat; nothing during a reset's fade. A key is
@@ -417,7 +424,6 @@ The owner: "Michelle just is there to hold pixies hand to get her started.  She 
 
 ## Not done
 
-- **Voices for the finish beat** (see "Voices": its key at the end of `TUTORIAL_VOICE`, one more take for Michelle).
 - **Michelle walking.** She is stood beside Pixie from the start and turns round where she stands; there is no
   walking pose, and no both-feet-on-the-ground pose (she stands stepped off her own board, as everyone does at a
   stop).

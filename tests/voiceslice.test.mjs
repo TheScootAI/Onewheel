@@ -25,13 +25,16 @@ test('every sprite has a frame table, and every line a small byte range that hol
     assert.equal(tab.skip, 576 + 529, `${id}: LAME header's encoder delay + the decoder's`);
     assert.ok(tab.end > bytes.length - 2000 && tab.end <= bytes.length, `${id}: frames run to the end`);
     const seconds = (tab.offsets.length * FRAME - tab.skip) / tab.rate;
-    for (const l of Object.values(e.lines).flat()) {
+    for (const [ev, ls] of Object.entries(e.lines)) for (const l of ls) {
       assert.ok(l.t + l.d <= seconds + 0.05, `${id} ${l.t}: inside the sprite`);
       const s = lineSlice(tab, l.t, l.d);
       assert.ok(s.from >= tab.offsets[0] && s.to <= tab.end && s.to > s.from, `${id} ${l.t}: range`);
       assert.ok(s.at >= (PRE_FRAMES * FRAME) / tab.rate - 1e-9 || s.from === tab.offsets[0], `${id} ${l.t}: the reservoir's frames come first`);
       assert.ok(s.at + l.d <= (s.frames * FRAME) / tab.rate, `${id} ${l.t}: the whole line is in the slice`);
-      assert.ok(s.to - s.from < 60000, `${id} ${l.t}: ${s.to - s.from} bytes`);
+      // about 8 s of speech; the one longer line is Michelle's on the tutorial's finish card (both its parts, 11.9 s, 85 KB:
+      // about 2.3 MB decoded against the 8 MB cache; docs/features/tutorial.md "Voices")
+      const most = id === 'michelle' && ev === 'tutFinish' ? 90000 : 60000;
+      assert.ok(s.to - s.from < most, `${id} ${l.t}: ${s.to - s.from} bytes`);
     }
   }
 });

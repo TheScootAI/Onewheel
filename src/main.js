@@ -1400,6 +1400,8 @@ async function boot() {
    * card's pick): the reload starts a ride at once in that control mode, which is also saved as the player's own.
    */
   function leaveTutorial(ride) {
+    sound.stopSong(); // (a card's line, the finish card's included, ends with the button: never heard while the page goes)
+    tutPending = '';
     const u = new URL(location.href);
     for (const k of ['tutorial', 'z', 'start', 'play', 'step']) u.searchParams.delete(k);
     if (ride) for (const k of ['controls', 'time']) u.searchParams.delete(k); // (that ride's own picks win: by day, the mode just picked)
@@ -1445,7 +1447,7 @@ async function boot() {
   /** The keys whose lines may be wanted next (decoded ahead: audio.js prepare). */
   const tutVoiceSoon = () => {
     const next = BEATS[BEATS.indexOf(tut.beat) + 1] || '';
-    const cards = { bonk2: 'card:wobble', push: 'card:pushback', bail: 'card:debrief' }; // (the card a beat leads to)
+    const cards = { bonk2: 'card:wobble', push: 'card:pushback', bail: 'card:debrief', debrief: 'card:finish' }; // (the card a beat leads to)
     return [tutVoiceKey, tut.beat, cards[tut.beat], next, ...Object.keys(TUTORIAL_VOICE).filter((k) => k.startsWith('note:'))];
   };
   function tutVoice() {

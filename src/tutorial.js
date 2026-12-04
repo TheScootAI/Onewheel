@@ -479,6 +479,7 @@ export const TUTORIAL_VOICE = {
   'note:wobbled': [0, 'tutWobbled', 'It threw you! Ease off as soon as it wobbles.'],
   'note:again': [0, 'tutAgain', "You're okay! Let's go again."],
   bail: [1, 'tutBail', 'For science!'],
+  'card:finish': [0, 'tutFinish', "You're ready to hit the trails, Pixie. Just take it SLOW to start. So... Redwood or Skyline? Redwood keeps your speed down, so no NOSEDIVE to worry about. Skyline is full speed."],
 };
 /** The spoken line for `key` (TUTORIAL_VOICE) by the riders [the friend who teaches, the player's rider] as ids: { character, event, text } or null. */
 export function tutorialVoice(key, ids) {

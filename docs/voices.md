@@ -487,7 +487,7 @@ for Michelle (the friend who teaches) and 1 for Pixie (the player's rider), appe
 `tutPush`, `tutPushback`, `tutDebrief`, `tutMissed`, `tutSlow`, `tutBonked`, `tutWobbled`, `tutAgain`; Pixie `tutBail`).
 The strip's lines word for word; the three cards (wobble, pushback, debrief) as short spoken versions with no speeds (the
 units vary); five "again" lines. **Not recorded:** the finish beat (Michelle telling Pixie she is ready), being
-rewritten elsewhere at the time; the notes `room` and `field` (silent).
+rewritten elsewhere at the time (recorded later: see the next section); the notes `room` and `field` (silent).
 
 - **Voices**: Michelle's and Pixie's ElevenLabs voices in `EL_VOICES`, unchanged. Michelle's direction tag for this take
   only: `warm friendly young woman, patient coach, playful` (`prompt --tag`), the coach rather than the trail buddy.
@@ -515,3 +515,24 @@ rewritten elsewhere at the time; the notes `room` and `field` (silent).
   `__tf.tutorial.voice()`): step 1's line said once the sprite was in, step 2's on Skip, the "missed" line, the wobble
   card's line over the stopped game and cut when Got it closed it. No console errors.
 - Nobody has heard them on a device.
+
+### The finish card's line (2026-12-04, later)
+
+The finish card (Redwood or Skyline, a725008) said out loud: key `card:finish`, event `tutFinish`, appended at the END of
+`TUTORIAL_VOICE`. Words: "You're ready to hit the trails, Pixie. Just take it SLOW to start. So... Redwood or Skyline?
+Redwood keeps your speed down, so no NOSEDIVE to worry about. Skyline is full speed." No speed in it (the card shows
+25 mph or 40 km/h, as the player's units are), as on the other cards.
+
+- **Take**: ONE `eleven_v4` generation, `michelle.10` (`prompt michelle --from 108 --take 10 --tag "warm friendly young
+  woman, patient coach, playful"`, the same tag as `michelle.9`): 13.2 s, 242 credits, flow `o8uWEkXuWmpc1iKUHuRq`.
+- **Transcription** (`eleven_scribe_v1` on the attached mp3, same flow, 73 credits): every word as scripted, in order;
+  spelling only ("slow", "nosedive" in lower case, "So" without the dots).
+- **Appended** (`voice_add.mjs append michelle --from 108 --take 10 --cut words`): old part 0 samples differ, the line
+  found at 265.735 s (match 0.994, shift 1380), 11.86 s long; nobody else changed, no old line moved.
+- **Level**: speech RMS 0.118, peak 0.844 (Michelle's other tutorial lines by the same measure 0.112 to 0.138).
+- **Size**: michelle 1,858,968 -> 1,945,093 B (54,907 B left under 2,000,000, about 7 s of speech). Its byte range,
+  85,028 B, is the one over the 60,000 B check in `tests/voiceslice.test.mjs` (named there, 90,000 for it).
+- **Cost**: 315 credits (account 70,992 -> 71,307 of 128,620; 57,313 left).
+- **Checked headless** (`?tutorial=1`, skipped to the finish): the line said as the card opened (one hit, over the
+  pause mute), and Skyline cut it (`stopSong`) and reloaded into the ride as Pixie with Michelle and Rootbeer, by day,
+  Skyline saved. No console errors. Nobody has heard it.
