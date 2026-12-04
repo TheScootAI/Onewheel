@@ -345,6 +345,13 @@ test('the field: a level floor with no trail, no trees and nothing on it but the
       const p = tutorialAt(m);
       if (TUT.ROCKS.every((r) => Math.abs(r - m) > 1)) assert.equal(L.obstacleAt(p.x, p.z), 0, `nothing at ${m} m`);
     }
+    // the marker posts (a look only, no collider): beside each rock group, off the line and clear of the bonk path
+    assert.equal(f.markers.length, 2);
+    for (const p of f.markers) {
+      assert.ok(Math.abs(p.x - FLD.x) >= 1.4, 'off the line');
+      assert.ok(f.rocks.some((r) => Math.hypot(r.x - p.x, r.z - p.z) < 4), 'beside a lesson rock');
+      assert.equal(L.obstacleAt(p.x, p.z), 0);
+    }
     assert.ok(TUT.BONK_FROM < TUT.ROCKS[0] - 10 && TUT.ROCKS[0] < TUT.PAIR_FROM && TUT.PAIR_FROM < TUT.ROCKS[1] - 6 && TUT.ROCKS[2] < TUT.PUSH_FROM, 'each beat starts clear of its rocks');
   });
 });

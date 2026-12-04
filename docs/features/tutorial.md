@@ -57,6 +57,11 @@ So the tutorial has a field of its own, `TUT.FIELD` (`src/tutorial.js`), laid on
 - **The rocks.** Three, the trail's own kind (`makeObstacle`'s dome, `SECTION_BUILDS.rock` at its biggest, size 0.6: 0.18 m high, 0.76 m across),
   on the line at m 80, 98 and 104. They are in `obstacleAt` and `trailObstacles` (their `s` is their z, the trail
   parameter's meaning out there) and drawn by `groundcover.js` as every rock on the tread is.
+- **Marker posts** (a look only): the rocks are small, so beside rock 1 and beside the pair (m 80 and 101,
+  `TUT.MARKERS`) stands a trail-marker post 1.5 m to the line's left (Michelle rides on its right): orange and white
+  stripes, 1.8 m tall, 0.08 m wide, a small orange flag. One merged mesh built once by `groundcover.js` `fieldMarkers`
+  (one draw call, nothing in any other ride), no collider. From `BONK_FROM` (25 m short) its flag shows above Pixie's
+  head in the chase camera; from `PAIR_FROM` the post and the dark rock by it read clearly; from `START` (76 m) it is a dot.
 - **The world outside it is the world.** With no field every `land.js` export is the section's (and so the base
   world's) own, byte for byte; with it, outside `out` too. The `base*` exports the pickers read never see it.
   Tested both ways, and `tests/sections.test.mjs`'s world hashes are unchanged.
