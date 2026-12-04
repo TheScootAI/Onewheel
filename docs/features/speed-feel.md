@@ -531,3 +531,7 @@ Measured (autopilot holding a speed over z 0 to 31200, 43.4 km of trail, `sim.ob
 | Skyline 25 | 310 | 50 (1.2) | 33 (0.76) | 0.94 m |
 
 Findings: Redwood 20 holds 20 mph and never goes over it, so it never wobbles (the gate is strict, over 20). The autopilot's lean is a speed-holding lean, small on the flat, so at 21 it saves every wobble by itself; from 22 (the speed pulled up a little by the downhills) it leans enough to fall to some. A rider holding the stick full falls to every one (tests, 1.2 to 2.3 s after the hit). Pinned by `tests/jump.test.mjs` ("the speed wobble starts over 20 mph", "a speed wobble: hold the throttle full ...", "the long ride"). Not felt on a phone.
+
+## No speed-only camera shake
+
+Owner: "Is there something in there about the rider wobbling after a certain speed?  We had that in there before I know.  I want to take that out.  Should only happen when you run over something, not when just riding." The board physics already wobbles only over a rock, root or log, in a rut or under tail drag. The one speed-only motion left was the chase camera judder growing above 6 m/s (`camera.js`, 0.0012 per m/s): removed; the judder now comes from rough ground, landings and crashes only.

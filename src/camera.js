@@ -174,9 +174,9 @@ export class ChaseCamera {
     this.pos.y = damp(this.pos.y, py, 7, dt);
     if (this.pos.y < floor - 0.25) this.pos.y = floor - 0.25;
 
-    // vibration: rough ground, landings and crashes
+    // vibration: rough ground, landings and crashes (never speed alone: the owner, "Should only happen when you run over something, not when just riding")
     this.shake = damp(this.shake, 0, 5, dt);
-    const s = sim.crashed ? 0 : (this.shake + sim.rough * 0.012 + Math.max(0, speed - 6) * 0.0012) * (1 - e); // (none while looking back)
+    const s = sim.crashed ? 0 : (this.shake + sim.rough * 0.012) * (1 - e); // (none while looking back)
     const t = this.t;
     const jx = (Math.sin(t * 37.1) + Math.sin(t * 59.3)) * s;
     const jy = (Math.sin(t * 43.7) + Math.sin(t * 71.9)) * s;
