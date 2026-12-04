@@ -10,7 +10,7 @@ Every riding control is listed in the game: **Controls** on the title screen's R
     **Superseded 2026-12-03** (Redwood rides on the sticks like Skyline now: see Control modes below): `main.js` no longer sets `Input.steerOnly`, so touch splits the screen at the middle in both modes (left thumb speed, right thumb steer). The capability and its tests stay in `input.js`; nothing turns it on.
   - Sticks (gamepad AND the two on-screen touch sticks, one mapping in
     `Input._sticks()`): left stick up/down = speed, right stick left/right = steer,
-    and **nothing else**. Sticks moving the camera was tried and rejected ("nuts").
+    and **nothing else**. Sticks moving the camera was tried and rejected ("nuts"). (Knocked out, waiting for the ambulance, nobody rides: the right stick and a touch drag look around then: `ambulance.md`.)
     Pinned by `tests/input.test.mjs`. Jump is Space, gamepad A (Cross) or the right trigger (R2; RB / R1 is look behind since 2026-12-02), and an on-screen
     button on touch screens (right edge, centred a little below mid-screen: the owner
     asked for it there). Stick steering is curved (`STEER_EXPO`) because the linear

@@ -559,3 +559,66 @@ test('touch Stop and Taunt buttons: one press each is one action (stepoff, taunt
     delete globalThis.document;
   }
 });
+
+// Knocked out (main.js sets lookAround while the ambulance has the ride), the owner: "When you are out of health and
+// laying on the ground, you should be able to rotate the camera around." Nobody is riding then, so a touch drag and the
+// right stick turn the view; riding, the rules above stand (lookAround is false by default).
+test('knocked out: a touch drag orbits the camera and makes no stick', () => {
+  const { input, touch } = makeInput();
+  pads = [];
+  const seen = [];
+  input.onTouchStick = (i, t) => seen.push([i, t.active]);
+  input.lookAround = true;
+  touch('pointerdown', 4, 600, 200);
+  touch('pointermove', 4, 650, 180);
+  input.poll();
+  assert.equal(input.thr, 0);
+  assert.equal(input.steer, 0);
+  assert.ok(input.orbitX < 0 && input.orbitY < 0, `the view turns with the drag (${input.orbitX.toFixed(3)}, ${input.orbitY.toFixed(3)})`);
+  assert.equal(seen.length, 0, 'no stick ring shows');
+  touch('pointerup', 4, 650, 180);
+  const x = input.orbitX;
+  touch('pointermove', 4, 700, 180); // (lifted: moves of a pointer that is up do nothing)
+  assert.equal(input.orbitX, x);
+});
+
+test('knocked out: thumbs still down from riding let go of their sticks, and a finger already down drags the view', () => {
+  const { input, touch } = makeInput();
+  pads = [];
+  touch('pointerdown', 1, 100, 300);
+  touch('pointerdown', 2, 700, 300);
+  touch('pointermove', 2, 760, 300);
+  input.poll();
+  assert.ok(input.steer > 0);
+  input.lookAround = true;
+  assert.ok(input.touchSticks.every((t) => !t.active && t.id === null), 'both sticks let go');
+  touch('pointermove', 2, 760, 300); // (the first move adopts the finger)
+  touch('pointermove', 2, 720, 300);
+  input.poll();
+  assert.equal(input.steer, 0);
+  assert.ok(input.orbitX > 0, 'dragging left turns the view the other way');
+  input.lookAround = false;
+  input.orbitX = input.orbitY = 0;
+  touch('pointermove', 2, 680, 300);
+  input.poll();
+  assert.equal(input.orbitX, 0, 'riding again, the finger never orbits');
+});
+
+test('knocked out: the right stick turns the view (look(dt)) and steers nothing; riding, look() does nothing', () => {
+  const { input } = makeInput();
+  pads = [pad([0, 0, 1, 1])]; // right stick right and down
+  input.poll();
+  input.look(0.5);
+  assert.deepEqual(state(input), [0, 1, 0, 0], 'riding: it steers and the camera stays put');
+  input.lookAround = true;
+  input.poll();
+  input.look(0.5);
+  assert.equal(input.steer, 0, 'knocked out: no steering');
+  assert.ok(input.orbitX < -0.5 && input.orbitY > 0.3, `the view turns (${input.orbitX.toFixed(2)}, ${input.orbitY.toFixed(2)})`);
+  input.lookAround = false;
+  input.orbitX = input.orbitY = 0;
+  input.poll();
+  input.look(0.5);
+  assert.deepEqual(state(input), [0, 1, 0, 0], 'riding again: steering, no camera');
+  pads = [];
+});
