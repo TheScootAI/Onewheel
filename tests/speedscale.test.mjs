@@ -5,7 +5,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { BoardSim, SPEED_SCALE, worldDt, speedScale, V_PUSHBACK, V_BUZZ, V_NOSE, V_NOSE_DOWN, V_NOSE_UP, REDWOOD_MAX, SW_START_V, PRELOAD_TIME, JUMP_EARLY, BONK_LATE } from '../src/rider/physics.js';
-import { trailObstacles } from '../src/world/land.js';
+import { readFileSync } from 'node:fs';
+import { setTutorialField, surfaceHeight, trailCurvature, trailHeight, trailObstacles } from '../src/world/land.js';
+import { TUT } from '../src/tutorial.js';
+import { trailBermJumps } from '../src/world/bermjumps.js';
+import { rideJump } from './bermjump-ride.mjs';
 import { ride, cruise, hitObstacle, autopilotSteer, autopilotThrottle, DT, MPH } from './helpers.mjs';
 
 test('the constant is 1.25, ?speedscale= compares, and a scale of 1 is the wall clock bit for bit', () => {
@@ -56,7 +60,7 @@ test('the board itself is as it was: four autopilot rides end where they did bef
 /** main.js tick()'s loop: `wall` seconds of 60 Hz frames at `scale`, an autopilot holding `mph` on the board's own speed. */
 function loop(scale, wall, mph, start = 0) {
   const sim = new BoardSim([], start);
-  sim.clock = scale;
+  sim.clock = sim.pace = scale;
   const thr = cruise(mph / MPH);
   let acc = 0;
   let steps = 0;
@@ -81,7 +85,8 @@ test('at 1.5 a shown 20 mph covers the ground a shown 30 would: 1.5 times the me
   assert.ok(b.top < 20.6 / MPH && a.top < 20.6 / MPH, `the number stays 20: ${(a.top * MPH).toFixed(1)}, ${(b.top * MPH).toFixed(1)}`);
   const ratio = b.sim.distance / a.sim.distance;
   assert.ok(ratio > 1.45 && ratio < 1.56, `metres in 30 s of wall clock: ${a.sim.distance.toFixed(0)} and ${b.sim.distance.toFixed(0)} (x${ratio.toFixed(3)})`);
-  // the same path: 20 s at 1.5 is 30 s at 1, step for step (no rock on this stretch is hit: the clock changes nothing else)
+  // the same path: 20 s at 1.5 is 30 s at 1, step for step (no rock on this stretch is hit, the wheel never leaves the
+  // ground: on the ground the clocks change nothing)
   const c = loop(1.5, 20, 20);
   assert.ok(Math.abs(c.sim.z - a.sim.z) < 0.5 && Math.abs(c.sim.x - a.sim.x) < 0.5, `z ${a.sim.z.toFixed(2)} and ${c.sim.z.toFixed(2)}`);
 });
@@ -90,7 +95,7 @@ test('what the rider times by hand keeps its wall-clock length: the preload', ()
   const held = (clock, wall) => {
     const sim = new BoardSim([], 40);
     sim.obstacles = false;
-    sim.clock = clock;
+    sim.clock = sim.pace = clock;
     for (let t = 0; t < 3; t += DT) sim.step(DT, { thr: 0.3, steer: 0, jump: false });
     for (let t = 0; t < wall * clock - 1e-9; t += DT) sim.step(DT, { thr: 0.3, steer: 0, jump: true });
     return sim.preload;
@@ -119,7 +124,7 @@ test('... and the speed wobble: held, it throws after the same wall-clock time a
   const wobble = (clock, thr) => {
     const sim = new BoardSim([], 2617); // (a level, straight stretch: jump.test.mjs FLAT)
     sim.obstacles = false;
-    sim.clock = clock;
+    sim.clock = sim.pace = clock;
     sim.v = 24 / MPH;
     const cs = Math.cos(sim.yaw), sn = Math.sin(sim.yaw), b = 0.3;
     sim._meet({ type: 'rock', x: sim.x + cs * 0.9 * b, z: sim.z - sn * 0.9 * b, a: 0.28, b, sin: sn, cos: cs, h: 0.17, variant: 0.3 }, true);
@@ -141,4 +146,178 @@ test('... and the speed wobble: held, it throws after the same wall-clock time a
   const c = wobble(1, 0.3), d = wobble(1.5, 0.3);
   assert.ok(!c.crashed && !d.crashed && c.saved !== null && d.saved !== null);
   assert.ok(Math.abs(c.saved - d.saved) < 0.1, `saved at ${c.saved} s and ${d.saved} s`);
+});
+
+// --- The feel pass (docs/features/speed.md "Feel pass"). The owner, of the world at 1.25: "I think you should take a pass.
+// Hikers, animails, bikers, should not be faster.  Other onewheelers would be so they pass by us.  And then the physics for
+// everything should feel right." What the rider's own body does keeps the wall clock; what the trail asks of the board
+// (its path, its speeds, its braking distance) keeps the world's.
+
+/** A hop on a level floor (the tutorial's field with nothing on it) at `mph`, the button held `hold` wall seconds; `steer` held in the air. */
+function levelHop(scale, mph, hold = 0.08, steer = 0) {
+  const F = setTutorialField({ ...TUT.FIELD, rocks: [] });
+  try {
+    const sim = new BoardSim([], F.z);
+    sim.reset(F.z, { x: F.x, z: F.z - 60, yaw: 0 });
+    sim.obstacles = false;
+    sim.clock = sim.pace = scale;
+    sim.v = mph / MPH;
+    let t = 0;
+    const r = { impact: 0, peak: 0 };
+    sim.onLand = (impact) => (r.impact = impact);
+    const step = (jump, st = 0) => {
+      sim.step(DT, { thr: Math.max(-1, Math.min(0.85, (mph / MPH - sim.v) * 0.7)), steer: st, jump });
+      t += DT;
+    };
+    while (t < 1.5 * scale) step(false);
+    for (const t0 = t; t < t0 + hold * scale - 1e-9; ) step(true);
+    step(false);
+    assert.ok(!sim.grounded, 'the release is the jump');
+    const t0 = t, x0 = sim.x, z0 = sim.z, y0 = sim.groundY;
+    while (!sim.grounded && t < t0 + 5) {
+      step(false, steer);
+      r.peak = Math.max(r.peak, sim.y - y0);
+    }
+    return { ...r, air: (t - t0) / scale, simAir: sim.airTime, dist: Math.hypot(sim.x - x0, sim.z - z0), slip: sim.slip, crashed: sim.crashed };
+  } finally {
+    setTutorialField(null);
+  }
+}
+
+test('feel pass: a hop hangs as long on the wall clock at 1.25 as at 1, as high, lands as hard, and carries 1.25 times as far', () => {
+  for (const mph of [10, 15, 20, 25]) {
+    for (const hold of [0.08, 0.7]) {
+      const a = levelHop(1, mph, hold), b = levelHop(1.25, mph, hold);
+      const what = `${mph} mph, held ${hold} s: ${a.air.toFixed(3)} s, ${a.peak.toFixed(3)} m, ${a.dist.toFixed(2)} m, impact ${a.impact.toFixed(2)} at 1; ${b.air.toFixed(3)} s, ${b.peak.toFixed(3)} m, ${b.dist.toFixed(2)} m, impact ${b.impact.toFixed(2)} at 1.25`;
+      assert.ok(a.air > 0.35 && !a.crashed && !b.crashed, what);
+      assert.ok(Math.abs(b.air - a.air) < 0.02, what); // (without the pass: 0.8 of it, 0.32 s for 0.40)
+      assert.ok(Math.abs(b.peak - a.peak) < 0.015, what);
+      assert.ok(Math.abs(b.impact - a.impact) < 0.12, what);
+      assert.ok(Math.abs(b.dist / a.dist - 1.25) < 0.04, what);
+      assert.ok(Math.abs(b.simAir / 1.25 - b.air) < 0.02, 'sim.airTime is world seconds: main.js shows and judges airTime / SCALE');
+    }
+  }
+  // steering in the air twists the nose no further for the longer flight (a crooked landing is as near, or as far)
+  const a = levelHop(1, 18, 0.08, 0.5), b = levelHop(1.25, 18, 0.08, 0.5);
+  assert.ok(a.slip > 0.05 && Math.abs(b.slip - a.slip) < 0.01, `slip ${a.slip.toFixed(3)} rad at 1, ${b.slip.toFixed(3)} at 1.25`);
+});
+
+test('feel pass: up a climb and down a descent a hop is as high above the hill, and lands as hard', () => {
+  // a steady grade on a straight with nothing on it
+  const steady = (want) => {
+    for (let s = 600; s < 20000; s += 5) {
+      let ok = true;
+      for (let q = -15; q <= 25 && ok; q += 5) if (Math.abs((trailHeight(s + q + 2) - trailHeight(s + q - 2)) / 4 - want) > 0.03 || trailCurvature(s + q) > 1 / 60) ok = false;
+      if (ok && trailObstacles(s - 20, s + 30).length === 0) return s;
+    }
+    return null;
+  };
+  const hop = (scale, s, mph) => {
+    const sim = new BoardSim([], s - (mph / MPH) * 2.5);
+    sim.obstacles = false;
+    sim.clock = sim.pace = scale;
+    sim.v = mph / MPH;
+    let t = 0;
+    const r = { peak: 0, impact: 0 };
+    const step = (jump) => {
+      sim.step(DT, { thr: cruise(mph / MPH)(sim), steer: autopilotSteer(sim), jump });
+      t += DT;
+    };
+    while (sim.z < s - 1 && t < 20) step(false);
+    assert.ok(sim.grounded);
+    for (const t0 = t; t < t0 + 0.08 * scale - 1e-9; ) step(true);
+    step(false);
+    sim.onLand = (impact) => (r.impact = impact);
+    const t0 = t;
+    while (!sim.grounded && t < t0 + 5) {
+      step(false);
+      r.peak = Math.max(r.peak, sim.y - surfaceHeight(sim.x, sim.z));
+    }
+    return { ...r, air: (t - t0) / scale };
+  };
+  for (const want of [0.12, -0.12]) {
+    const s = steady(want);
+    assert.ok(s !== null, `no steady ${want} grade on the first 20 km`);
+    for (const mph of [12, 18]) {
+      const a = hop(1, s, mph), b = hop(1.25, s, mph);
+      const what = `grade ${want} at s ${s}, ${mph} mph: ${a.air.toFixed(2)} s, ${a.peak.toFixed(2)} m, impact ${a.impact.toFixed(2)} at 1; ${b.air.toFixed(2)} s, ${b.peak.toFixed(2)} m, impact ${b.impact.toFixed(2)} at 1.25`;
+      assert.ok(Math.abs(b.air - a.air) < 0.04 && Math.abs(b.peak - a.peak) < 0.03 && Math.abs(b.impact - a.impact) < 0.15, what);
+    }
+  }
+});
+
+test('feel pass: on the ground the board is the world\'s: the stick, acceleration and braking keep their metres', () => {
+  const flat = (scale, v = 0) => {
+    const sim = new BoardSim([], 2617); // (a level, straight stretch: jump.test.mjs FLAT)
+    sim.obstacles = false;
+    sim.clock = sim.pace = scale;
+    sim.v = v;
+    return sim;
+  };
+  // 0 to 22 mph, a full lean back from 25, a full steer for a second: step for step what they were (a braking distance and
+  // the metres a turn takes to start are part of how hard the trail is: "corners are as hard as before at each shown
+  // mph"), so 1.25 times quicker on the wall clock
+  const run = (scale, from, to, thr) => {
+    const sim = flat(scale, from);
+    let t = 0;
+    for (; (thr > 0 ? sim.v < to : sim.v > to) && t < 30; t += DT) sim.step(DT, { thr, steer: autopilotSteer(sim), jump: false });
+    return { t, m: sim.distance, x: sim.x, z: sim.z };
+  };
+  for (const [from, to, thr] of [[0, 22 / MPH, 1], [25 / MPH, 0.2, -1]]) {
+    assert.deepEqual(run(1.25, from, to, thr), run(1, from, to, thr));
+  }
+  const turn = (scale) => {
+    const sim = flat(scale, 10 / MPH);
+    for (let t = 0; t < 1; t += DT) sim.step(DT, { thr: 0.3, steer: 1, jump: false });
+    return [sim.x, sim.z, sim.yaw, sim.lean, sim.steer, sim.thr];
+  };
+  assert.deepEqual(turn(1.25), turn(1));
+});
+
+test('feel pass: a berm jump hangs as long at 1.25, carries 1.25 times as far and lands', () => {
+  // (the take-off's look ahead, BoardSim._takeoff: a version that credited the grade at the lip launched boards off crests)
+  const jumps = trailBermJumps(0, 12000);
+  assert.ok(jumps.length >= 5);
+  for (const j of jumps) {
+    for (const v of [8, 12]) {
+      const at = (k) => {
+        const sim = new BoardSim([], j.lip);
+        sim.clock = sim.pace = k;
+        return rideJump(j, v, { sim });
+      };
+      const a = at(1), b = at(1.25);
+      const what = `jump at ${j.lip.toFixed(0)}, ${v} m/s: ${a.air.toFixed(2)} s, ${a.dist.toFixed(1)} m at 1; ${(b.air / 1.25).toFixed(2)} s, ${b.dist.toFixed(1)} m at 1.25 (${b.cause})`;
+      assert.ok(!a.crashed && !b.crashed, what);
+      assert.ok(Math.abs(b.air / 1.25 - a.air) < 0.06, what);
+      assert.ok(b.dist / a.dist > 1.12 && b.dist / a.dist < 1.38, what);
+    }
+  }
+  // on level ground the look ahead finds nothing to make up (a step between the two landing spots, the side of a skinny,
+  // is left alone too: tests/skills.test.mjs "its side is a wall" ridden with every board at pace 1.25 found that)
+  const F = setTutorialField({ ...TUT.FIELD, rocks: [] });
+  try {
+    const sim = new BoardSim([], F.z);
+    sim.reset(F.z, { x: F.x, z: F.z - 60, yaw: 0 });
+    sim.pace = 1.25;
+    sim.v = 8;
+    sim.fvy = 2;
+    const fvy = sim.fvy;
+    sim._takeoff(sim.x, sim.z, sim.y);
+    assert.equal(sim.fvy, fvy, 'level ground: nothing to make up');
+  } finally {
+    setTutorialField(null);
+  }
+});
+
+test('feel pass, main.js: who gets which clock', () => {
+  // (main.js needs a browser: its wiring is read, not run)
+  const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
+  assert.match(main, /\n\s+animals\(dt\);/, 'the animals and the trail traffic are stepped on the wall clock');
+  assert.match(main, /const v = s\.crashed \? 0 : s\.v \* SCALE;/, '... and told the riders\' speed over the ground');
+  assert.match(main, /traffic\.passersby\.pace = SCALE;/, 'the other onewheelers ride the world\'s clock');
+  assert.match(main, /sim\.clock = SCALE;[^\n]*\n\s+sim\.pace = SCALE;/, "the player's board: hands and body");
+  assert.match(main, /slot\.buddy\.sim\.pace = SCALE;/, "the friends' boards fly as the player's does");
+  assert.doesNotMatch(main, /buddy\.sim\.clock\s*=/, "a friend's hand-timed windows stay the world's (its riding is its own)");
+  const rider = readFileSync(new URL('../src/rider/rider.js', import.meta.url), 'utf8');
+  assert.match(rider, /this\.ragdoll\.step\(dt, colliders\)/, 'a fall tumbles on the wall clock');
 });

@@ -120,7 +120,7 @@ export class Traffic {
     }
   }
 
-  /** Advance the traffic (game time). riders: [{ x, z, vx, vz }], the player first. riding: the director runs. */
+  /** Advance the traffic (seconds on the wall clock, 0 while paused: passersby.js step). riders: [{ x, z, vx, vz }], the player first. riding: the director runs. */
   step(dt, riders, riding) {
     this.time += dt;
     this.passersby.step(dt, riders, riding);

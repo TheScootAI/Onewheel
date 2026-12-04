@@ -74,9 +74,12 @@ import { BEATS, HELP, TUT, RIDE_MODES, TUTORIAL_RIDER, TUTORIAL_VOICE, Tutorial,
 
 const params = new URLSearchParams(location.search);
 // How fast the world plays against the wall clock (physics.js SPEED_SCALE, 1.5: a shown 20 mph covers the ground a shown 30
-// did; ?speedscale=1 is the old pace). tick() gives the board, the friends, pile-ups, trail traffic, wildlife and a fall's
-// ragdoll worldDt(dt); everything a person reads or times (HUD, segment timer, toasts, voices, the reset after a fall, the
-// ambulance, poses, the camera's easing) keeps dt. What reads the board's speed as a physical velocity on the wall
+// did; ?speedscale=1 is the old pace). tick() gives the board, the friends and pile-ups
+// worldDt(dt); everything a person reads or times (HUD, segment timer, toasts, voices, the reset after a fall, the
+// ambulance, poses, the camera's easing) keeps dt, and so do a fall's ragdoll, a board in the air (BoardSim.pace), the
+// wildlife and the people on foot and on bikes (the owner:
+// "Hikers, animails, bikers, should not be faster.  Other onewheelers would be so they pass by us.": animals(),
+// passersby.js `pace`). What reads the board's speed as a physical velocity on the wall
 // clock is given v * SCALE (the camera, the planks' rate, the quick stop's time to a stop).
 // Trying another pace (the owner: "if I want to tweek it further just to get the feel of the speed, could we just change the
 // formula and try it"): ?speedscale=1.35 rides at that and is remembered on this device (so a reload, a new ride and the
@@ -340,6 +343,7 @@ async function boot() {
   const wildlife = new Wildlife(scene, forest, quality);
   // hikers, bikers, kids on bikes and other onewheelers on the trail: world/passersby.js decides, not colliders
   const traffic = new Traffic(scene, forest);
+  traffic.passersby.pace = SCALE; // (people on foot and bikers keep the wall clock, the other onewheelers ride the world's: passersby.js `pace`)
   if (TUTORIAL) {
     // the tutorial's shore is for the lesson: nobody comes along the trail, nobody stands by it, no animals
     traffic.passersby.enabled = false;
@@ -400,8 +404,8 @@ async function boot() {
   let headlightOn = 0; // its level now, 0 to 1 (eased toward headlightLevel in present)
   let headlightShed = false; // the adapt ladder left rung 0 this ride: off until a fresh ride (no pulsing as it probes back up)
   sim.clock = SCALE; // (the windows a rider times by hand keep their wall-clock length: physics.js BoardSim.clock)
+  sim.pace = SCALE; // (and a jump its hang time and height: BoardSim.pace; the friends' boards too, below)
   const rider = new Rider();
-  rider.fallClock = SCALE;
   rider.stepOff.reset({ off: true }); // a ride starts stood beside the board (step-off.md: "they should start in this position when the game starts")
   scene.add(rider.root);
 
@@ -529,6 +533,7 @@ async function boot() {
         return now ? { skin: skin || null } : null;
       });
   });
+  for (const slot of friends.slots) slot.buddy.sim.pace = SCALE; // (a friend's jump flies as the player's does: physics.js BoardSim.pace; its `clock` stays 1)
   friends.rest = REST; // (their boards are the same model as the player's)
   if (TUTORIAL) friends.field = tutorialFieldDef(); // (the tutorial's field has no trail: Michelle rides beside Pixie, buddy.js _fieldStep)
   const friendButtons = [...document.querySelectorAll('#friendPick button[data-f]')];
@@ -765,8 +770,9 @@ async function boot() {
     chase.shake = Math.max(chase.shake, Math.min(0.08, impact * 0.012));
     sound.thump(impact);
     if (impact > 1.5) rumble.play('land', clamp((impact - 1.5) / 4.5, 0.15, 1)); // 6 m/s: full
-    if (sim.airTime >= 0.45) hud.toast(`${(sim.airTime / SCALE).toFixed(1)} s air`); // (seconds on the wall clock)
-    chatter.event({ type: 'air', who: 'player', airTime: sim.airTime }); // (a landing that crashes drops it again)
+    const air = sim.airTime / SCALE; // (seconds on the wall clock: what a jump lasts whatever the pace, physics.js BoardSim.pace)
+    if (air >= 0.45) hud.toast(`${air.toFixed(1)} s air`);
+    chatter.event({ type: 'air', who: 'player', airTime: air }); // (a landing that crashes drops it again)
   };
   // Consequence (physics.js header; ?consequence=0 turns it off): a speed wobble's start and save, and a near miss
   if (params.get('consequence') === '0') sim.consequence = false;
@@ -1777,7 +1783,6 @@ async function boot() {
     // screen's backdrop); ?tail=0 turns it off
     sim.tailDrag = state === 'riding' && tailOn;
     friends.stepOffOn = state === 'riding';
-    friends.fallClock = SCALE;
     if (TUTORIAL) tutHelp(dt); // (step 1: Michelle holding Pixie's hands; before the friends' steps and the poses)
     while (acc >= FIXED_STEP) {
       sim.step(FIXED_STEP, inp);
@@ -1802,7 +1807,7 @@ async function boot() {
       if (ambulance.over) endRide();
     }
     if (state === 'riding' && !TUTORIAL) stepSegments(dt); // (the tutorial times nothing and records nothing)
-    animals(worldDt(dt, SCALE));
+    animals(dt);
     dust.update(sim, dt);
     // look behind (camera.js lookBackPose, a hard cut): held RB / R1 or B, riding only, never in a fall or with the ambulance
     chase.others.length = 0; // (friends kept off the reversed arm: camera.js armClear)
@@ -1849,7 +1854,7 @@ async function boot() {
     riders.length = 0;
     const put = (p, s) => {
       const r = herd[riders.length];
-      const v = s.crashed ? 0 : s.v; // (signed along the nose)
+      const v = s.crashed ? 0 : s.v * SCALE; // (signed along the nose; over the ground on the wall clock: the animals and the people on foot live on it)
       r.x = p.x;
       r.z = p.z;
       r.vx = Math.sin(s.yaw) * v;

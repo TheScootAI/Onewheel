@@ -242,6 +242,10 @@ export function noseSpeed(grade) {
   const g = clamp(grade / NOSE_GRADE, -1, 1);
   return g < 0 ? V_NOSE - g * (V_NOSE_DOWN - V_NOSE) : V_NOSE - g * (V_NOSE - V_NOSE_UP);
 }
+const AIR_LOOK_DT = 1 / 60; // s: the step of a take-off's look ahead (BoardSim._takeoff; only at a pace other than 1)
+const AIR_LOOK_MAX = 3; // s: as far as it looks
+const AIR_LOOK_GRADE = 1.5; // the steepest slope (rise per metre) between the two landing spots it will make up for: steeper is a step
+const AIR_LOOK_STEP = 0.15; // m: how finely the ground between them is checked for one
 export const A_LAT_TRAIL = 6.0; // m/s^2 available cornering grip on the tread
 const A_LAT_OFF = 4.2;
 const PIVOT_RATE = 2.3; // rad/s yaw authority near standstill
@@ -759,6 +763,14 @@ export class BoardSim {
     // speed wobble's sway and timing (WOB_HZ, WOB_TAU, SW_HZ, SW_HOLD, SW_GROW, SW_TAU: the owner, "the wobble is to fast
     // back and forth"), the landing crouch and NEAR_COOL. Times are multiplied by it, rates divided.
     this.clock = 1;
+    // The body's own clock in the air (the same number; main.js sets it on the player's board AND the friends', whose
+    // `clock` stays 1). The owner, of the world played 1.25 times faster: "And then the physics for everything should feel
+    // right." A board in the air flies on the wall clock: the height above the hill it is on, the hang time and the
+    // landing are the ones of pace 1, over ground that goes by `pace` times as fast, so a jump carries `pace` times as far
+    // (_advance, _takeoff; air steering too). On the ground everything is the world's, untouched: the board's path, its
+    // speeds, its acceleration and braking per metre, how many metres the stick takes to be answered. 1: all as written.
+    // docs/features/speed.md "Feel pass".
+    this.pace = 1;
     this.wobbleFalls = true; // false: never a speed wobble (the friends; Redwood: "No rock wobble on redwood.")
     this.quickStop = false; // true: a quick stop is wanted (stepoff.js `braking`, set by main.js each frame; QS_* below)
     this.steerGain = 1; // the stick's steer response near the centre (steerShape; controls.js REDWOOD_STEER: Redwood turns less per deflection); 1: Skyline, the friends, bit for bit
@@ -1048,8 +1060,9 @@ export class BoardSim {
     // a quick stop: the rider leans back, less and less as the board slows (QS_LEAN)
     const qs = this.quickStop && this.grounded;
     if (qs) thrIn = -this.travelSign * QS_LEAN * smoothstep(0.5, 3, this.travelSign * this.v);
-    this.thr = damp(this.thr, thrIn, Math.abs(thrIn) > Math.abs(this.thr) ? 4.5 : 7, dt);
-    this.steer = damp(this.steer, steerShape(input.steer, this.steerGain), Math.abs(input.steer) > Math.abs(this.steer) ? 6 : 8, dt);
+    const lt = this.grounded ? dt : dt / this.pace; // (in the air the body leans on the wall clock, see `pace`: a lean made in a jump is no further on at the landing)
+    this.thr = damp(this.thr, thrIn, Math.abs(thrIn) > Math.abs(this.thr) ? 4.5 : 7, lt);
+    this.steer = damp(this.steer, steerShape(input.steer, this.steerGain), Math.abs(input.steer) > Math.abs(this.steer) ? 6 : 8, lt);
     const jumpReleased = !input.jump && this.jumpHeld;
     this.jumpHeld = !!input.jump;
     if (this.jumpHeld) {
@@ -1251,13 +1264,14 @@ export class BoardSim {
       this._wobble(dt, input); // (in the air it goes on dying away, or growing; its yaw is not applied: the wheel has nothing to wobble on)
       if (this.crashed) return;
       // in the air: no drive; steering turns the path a touch, and past the takeoff carve twists the nose (see the header)
+      const bt = dt / this.pace; // (the body in the air: wall seconds, see `pace`)
       const s0 = this.steer0;
       const carve = Math.sign(this.steer) === Math.sign(s0) ? Math.sign(s0) * Math.min(Math.abs(this.steer), Math.abs(s0)) : 0;
-      this.moveYaw = wrapAngle(this.moveYaw - this.steer * AIR_CARVE * dt);
+      this.moveYaw = wrapAngle(this.moveYaw - this.steer * AIR_CARVE * bt); // (bt: a jump lasts `pace` times as long in sim seconds, and turns no further for it)
       const over = this.steer - carve; // (less a dead band: the small corrections of riding a line are not a twist)
       const twist = Math.sign(over) * Math.max(0, Math.abs(over) - AIR_TWIST_DEAD) / (1 - AIR_TWIST_DEAD);
       this.yawRate = -this.steer * AIR_CARVE - twist * (AIR_TWIST - AIR_CARVE);
-      this.yaw = wrapAngle(this.yaw + this.yawRate * dt);
+      this.yaw = wrapAngle(this.yaw + this.yawRate * bt);
       this.v -= dir * DRAG * speed * speed * dt;
       this.accel = 0;
       this.latAccel = 0;
@@ -1269,7 +1283,7 @@ export class BoardSim {
         this.qsSlam = this.qsSlam < 0.01 ? 0 : damp(this.qsSlam, 0, QS_LIFT_RATE, dt);
         this.tailScrape = this.faceScrape;
       }
-      this.overload = Math.max(0, this.overload - dt * 0.3); // (a hop at speed does not reset it: bumpy going at 32 mph is half in the air)
+      this.overload = Math.max(0, this.overload - bt * 0.3); // (a hop at speed does not reset it: bumpy going at 32 mph is half in the air)
       this.haptic = Math.max(0, this.haptic - dt * 3);
     }
 
@@ -1441,7 +1455,7 @@ export class BoardSim {
     const edge = _adv.deck !== null && _adv.deck !== this.under && rise > 0.004;
     // (...and a board in the air that meets that edge below its top has hit it just the same: taken
     // for ground coming up under it, a 0.3 m side in one step is 40 m/s of launch)
-    const hits = this.grounded || (edge && this.fy + this.fvy * dt < hNew);
+    const hits = this.grounded || (edge && this.fy + this.fvy * (dt / this.pace) < hNew); // (in the air fvy is per wall second: `pace`)
     if (hits && (edge || rise > Math.max(0.03, Math.abs(horiz) * dt * 1.3))) {
       let slid = false;
       if (rise > STEP_MAX) {
@@ -1478,13 +1492,17 @@ export class BoardSim {
     } else if (edge) this.groundY = hNew; // over the edge in the air: the deck is simply what is under the board now, it did not rise there
     this.under = _adv.deck;
     const groundVy = (hNew - this.groundY) / dt;
-    this.fvy -= G * dt;
-    this.fy += this.fvy * dt;
-    let impact = 0;
+    // (In the air the body falls on the wall clock, `pace`: fvy is then metres per wall second and the step is dt / pace
+    // of them. On the ground, and for the gap that decides when the wheel leaves it, everything is the world's: a board
+    // leaves the ground exactly where it always did. See _takeoff.)
     const wasGrounded = this.grounded;
+    const at = wasGrounded ? dt : dt / this.pace;
+    this.fvy -= G * at;
+    this.fy += this.fvy * at;
+    let impact = 0;
     // a slow board never leaves the ground: the rider just rides the bump out
     if (this.fy <= hNew || (wasGrounded && Math.abs(this.v) < MIN_AIR_SPEED)) {
-      impact = Math.max(0, groundVy - this.fvy);
+      impact = Math.max(0, wasGrounded ? groundVy - this.fvy : this.pace * groundVy - this.fvy); // (in the air's units the ground comes up `pace` times as fast)
       this.fy = hNew;
       this.fvy = groundVy;
     }
@@ -1558,6 +1576,7 @@ export class BoardSim {
       if (wasGrounded) {
         this.airTime = 0;
         this.fy += this.bump; // leave from the top of whatever the wheel was on
+        this._takeoff(nx, nz, this.fy);
       }
       this.airTime += dt;
       this.y = this.fy;
@@ -1567,6 +1586,48 @@ export class BoardSim {
     this.groundY = hNew;
     this.x = nx;
     this.z = nz;
+  }
+
+  /**
+   * The wheel has just left the ground at (x, z), height y (rolled off something, or popped): from here the body flies on
+   * the wall clock (`pace`, _advance), and fvy changes meaning from metres per world second to metres per wall second.
+   * Taken as it is, the flight is the one of pace 1 stretched `pace` times along the ground: the same height, the same
+   * hang time on the wall clock over level ground. But the ground under that longer flight is other ground: `pace` times
+   * as far up a climb, or down a face. So the flight of pace 1 is looked ahead (a ballistic walk over the surface: where
+   * and when it would come down), and the launch is given what brings this one down after the same wall time on the
+   * spot `pace` times as far on: on any even slope exactly the hill's own extra rise, so a hop is as high above the hill
+   * and lands as hard as it did; off a crest or a drop's lip the board follows the face down as it did, instead of
+   * sailing over it. The touchdown counts the ground's rise in the same units (_advance). Nothing at pace 1.
+   */
+  _takeoff(x, z, y) {
+    const k = this.pace;
+    if (k === 1) return;
+    const my = this.moveYaw;
+    const sn = Math.sin(my) * this.v;
+    const cs = Math.cos(my) * this.v;
+    let vy = this.fvy;
+    let t = 0;
+    let land = y;
+    while (t < AIR_LOOK_MAX) {
+      t += AIR_LOOK_DT;
+      vy -= G * AIR_LOOK_DT;
+      y += vy * AIR_LOOK_DT;
+      land = surfaceHeight(x + sn * t, z + cs * t);
+      if (y <= land) break;
+    }
+    // (Between the two landing spots the surface has to be a slope. A step in it (the side of a skinny, a bridge deck's
+    // edge, a rock's face) is nothing to be carried up or dropped down: then the flight is left as it is.)
+    const d = (k - 1) * Math.abs(this.v) * t;
+    const n = Math.max(1, Math.ceil(d / AIR_LOOK_STEP));
+    let h0 = land;
+    let h = land;
+    for (let i = 1; i <= n; i++) {
+      const u = t * (1 + ((k - 1) * i) / n);
+      h = surfaceHeight(x + sn * u, z + cs * u);
+      if (Math.abs(h - h0) > (d / n) * AIR_LOOK_GRADE) return;
+      h0 = h;
+    }
+    this.fvy += (h - land) / t;
   }
 
   /** Track the deepest pull back on the throttle stick (`back` 0..1 along the way of travel) of the last LAND_PULL_BEFORE seconds. */
@@ -1929,6 +1990,7 @@ export class BoardSim {
     this.fvy = Math.max(this.fvy, 0) + up;
     this.lastUp = up;
     this.fy = this.groundY + this.bump + 0.04; // clear of the leg-compression band: airborne now
+    this._takeoff(this.x, this.z, this.fy);
     this.grounded = false;
     this.airTime = 0;
     this.y = this.fy;

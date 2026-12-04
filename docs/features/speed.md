@@ -47,8 +47,8 @@ was, bit for bit (`worldDt(dt, 1) === dt`). Compare with `?speedscale=1` (any va
    hold by construction; the change is a multiplication in one place.
 
 **What follows the world's pace** (given `worldDt`): the player's board, the friends (so they keep up at the same
-shown mph), pile-ups, trail traffic and wildlife (`animals()`), and a fall's ragdoll (`Rider.fallClock`: a fall plays
-at the pace of the ride it came from).
+shown mph), pile-ups and the other onewheelers. (Until the feel pass below also the rest of the trail traffic, the
+wildlife and a fall's ragdoll, `Rider.fallClock`: all three are on the wall clock now.)
 
 **What stays on the wall clock**: the HUD, the segment timer and its records, ride time, toasts, subtitles, voices
 and chatter, the reset after a fall and how long a body must lie still, the ambulance, health regeneration, haptics,
@@ -70,7 +70,8 @@ stop (`stepoff.js` `decel`). "The number" stays `sim.v` everywhere else: the HUD
 owner asked for it "when going over 20mph"), the post chain's speed, rumble, health damage, chatter, and the pitch of
 the motor and the tyre (tuned by ear against the owner's numbers; unverifiable here).
 
-**What changes that nobody asked for** (the cost of the simple way; say so when the owner reports on it):
+**What changes that nobody asked for** (the cost of the simple way; say so when the owner reports on it; the owner
+did, and "Feel pass" below changed the gravity, the fall and who walks faster):
 - Acceleration and braking are 1.5 times quicker on the wall clock: 0 to 22 mph in about 2.5 s (was 3.5 to 3.8),
   25 mph to a quick stop in about 1.3 s. Steering answers 1.5 times quicker too (it has to: bends arrive 1.5 times
   sooner).
@@ -247,3 +248,156 @@ Lines shortened in CLAUDE.md to make room for the speed scale's quotes; nothing 
 ## Default now 1.25
 
 The owner, on the 1.5 build: "that is too fast.  I think you did 1.5x from what we had?  try 1.25". `SPEED_SCALE` is 1.25 (2026-12-04); the 1.5 figures above (times quicker, ground covered, per-frame cost) were measured at 1.5 and scale with the number. `tests/speedscale.test.mjs` pins 1.25 and still rides its loops at an explicit 1.5.
+
+## Feel pass (2026-12-04)
+
+The owner, having played 1.25: "that was pretty good", then: "I think you should take a pass.  Hikers, animails,
+bikers, should not be faster.  Other onewheelers would be so they pass by us.  And then the physics for everything
+should feel right." (And before, of the trial values: "once I find the right feel then you do the rest of the physics
+work?": this is that work.) Tests: `tests/speedscale.test.mjs` ("feel pass: ..."), `tests/passersby.test.mjs` and
+`tests/fauna.test.mjs` (the ones named "1.25"). Everything below is measured headless; nobody here can feel a
+controller, hear a sound or see a frame rate, so how it feels is the owner's to say.
+
+The rule the pass follows: **what the trail asks of the board keeps the world's pace; what a body does keeps the wall
+clock.** At scale 1 nothing changes, bit for bit (`x / 1`, and the four pinned rides in `tests/speedscale.test.mjs`).
+
+### Who keeps the wall clock
+
+`main.js` `animals(dt)` steps the wildlife and the trail traffic with the frame's own `dt` and tells them how fast the
+riders really cover the ground (`v * SCALE`).
+
+- **Animals** (`fauna.js`, unchanged inside): a deer runs 9.5 m/s, a bear ambles 0.8, whatever the scale. Their gaits
+  are driven by metres moved (`phase += v dt / stride`), so nothing slides. They judge a rider by the true closing
+  speed: a deer bolts no later, and a rabbit crosses only with the same seconds to spare (at a shown 25 mph and up it
+  hardly ever has them, and stays put or runs away from the trail).
+- **Hikers, kids, mountain bikers, rangers, Karens** (`passersby.js` `pace`): the speeds in `KINDS` are metres per wall
+  second at any scale. Their leg and pedal cycles are metres travelled (`a.dist`); the idle sways use wall time.
+- **The other onewheelers** keep the riders' clock: `ONEWHEEL_SPEED` 32 mph is against the player's SHOWN speed, so one
+  still gets by a player at a shown 28 (tested with two friends about), and takes off.
+- Each agent runs on its own clock inside `_stepAgent` (`dt * _rate(kind)`), and sees everyone else's speed converted
+  to it, so the lane solver, `MEET_TIME`, the brake for someone in the way and the hiker stepping aside all reason in
+  their own seconds. A hiker steps aside from `26 m x scale` (the same warning in seconds), kids file up from
+  `45 m x scale`.
+- The director (an encounter every 20 to 70 s), `PASSER_GAP` and the hoot's lead are wall seconds: as many encounters
+  a minute as before the scale (there were 1.25 times as many), fewer per kilometre.
+- What can be met how: a biker overtakes only a player under a shown 7 mph now (was 9) and is caught from a shown 19
+  (was 23.5); an oncoming biker and a player at a shown 25 close at 22.5 m/s (19.7 at scale 1). Spawn and despawn
+  distances are metres (140 m ahead, 150 m past and 70 m on the ground): the busy ride at 1.25 never showed anyone
+  appear inside 70 m or go inside 65.
+- **Vehicles**: the only ones are a ranger's parked truck (it does not move) and the ambulance, which was on the wall
+  clock already.
+
+### The rider's own physics
+
+`BoardSim.pace` (the body: the player's board and the friends', both `SCALE`) and `BoardSim.clock` (the hands: the
+player's only, as before).
+
+| | scale 1 | 1.25 before | 1.25 now | decision |
+| --- | --- | --- | --- | --- |
+| Hop on level ground, a tap: hang time | 0.40 s | 0.32 s | 0.41 s | wall clock |
+| ... its height | 0.22 m | 0.22 m | 0.22 m | kept |
+| ... how far, at 10 / 15 / 20 / 25 mph | 1.7 / 2.5 / 3.3 / 4.0 m | the same | 2.2 / 3.2 / 4.2 / 5.1 m | 1.25 x: the ground goes by faster |
+| Hop with a full preload: hang, height | 0.46 s, 0.27 m | 0.37 s, 0.27 m | 0.46 s, 0.28 m | wall clock |
+| ... landing impact (tap / preloaded) | 2.02 / 2.31 m/s | the same | 2.09 / 2.33 | kept |
+| Hop up a 12% climb / down a 12% descent at 18 mph | 0.40 s, 0.21 m / 0.62 s, 0.48 m | 0.8 x the time | 0.40 s, 0.21 m / 0.61 s, 0.49 m | as high above the hill |
+| Half stick held through a hop: the nose's twist at touchdown | 0.090 rad | 0.090 | 0.092 | kept (air steering on the wall clock) |
+| A berm jump, hands off, 18 mph (mean of all 27) | 0.63 s, 4.5 m | 0.50 s, 4.5 m | 0.63 s, 5.5 m | wall clock, 1.25 x as far |
+| ... at 27 mph | 0.76 s, 7.8 m | 0.61 s, 7.8 m | 0.77 s, 9.6 m (longest 10.3 of the 16 m landing) | |
+| ... falls, hands off, 13 to 34 mph | 0 | 0 | 0 | |
+| ... with a held preload at 22 mph, hands off / pulling back | 8 of 27 fall / 0 | 8 / 0 | 9 / 0 | the pull-back still sticks every one |
+| A steep drop ridden straight off at 22 / 26 / 29 mph (14 of them): lands past the lip, falls | 5.0 / 5.8 / 6.2 m, 0 / 0 / 3 | the same | 6.2 / 7.1 / 7.7 m, 2 / 3 / 3 | HARDER: it lands further out, where the face has flattened (impact 4.9 -> 6.0 m/s at 22) |
+| ... hopped off the lip at 22 mph | 12 of 14 fall | 12 | 12 | |
+| 63 one-minute autopilot rides with hops: landings | 1015 | 1027 | 1025 | the wheel leaves the ground where it did |
+| ... mean air per landing | 0.47 s | 0.37 s | 0.47 s | |
+| ... landings over 3.5 m/s / falls / hardest | 53 / 0 / 4.9 m/s | 54 / 1 / 6.3 | 59 / 1 / 7.3 | a little harder than 1.25 was |
+| Stick to 63% of a full steer / a full lean | 0.167 / 0.22 s | 0.133 / 0.18 s | 0.133 / 0.18 s | LEFT: the same metres into a bend (tried on the wall clock, see below) |
+| 0 to 22 mph, full lean | 3.8 s, 18.5 m | 3.0 s, 18.5 m | 3.0 s, 18.5 m | LEFT: the same metres |
+| Braking 25 mph to a stop, full lean back | 14.4 m | 14.4 m | the same metres (1.25 x sooner on the clock) | LEFT |
+| Quick stop from 25 mph | 1.8 s, 8.6 m | 1.45 s, 8.7 m | 1.45 s, 8.7 m | LEFT |
+| Yaw rate for a given stick and shown speed | 1 | 1.25 x on the wall clock | 1.25 x | LEFT: the same line through the same bend |
+| Nosedive: held 1 mph over | 0.61 s | 0.62 s | 0.62 s | already wall clock |
+| Wobble, bonk / lip / boost / pull-back windows, preload | | wall clock | wall clock | already (`clock`) |
+| A fall, nosedive at 23 mph: on the ground after / lying still after / how far | 0.39 s / 2.3 s / 14 m | 0.31 s / 1.8 s / 14 m | 0.39 s / 2.3 s / 14 m | wall clock |
+| ... at 30 mph | 0.48 s / 3.4 s / 24 m | 0.38 s / 2.7 s / 24 m | 0.48 s / 3.4 s / 24 m | |
+| Thresholds: pushback 22, buzz 28, nosedive 30 / 32 down / 28 up, Redwood 25, wobble 20 | | the same | the same | the board's own speed |
+
+**In the air** (`_advance`, `_takeoff`). A board that is off the ground integrates its height with `dt / pace`: the
+flight is the scale-1 flight on the wall clock, over ground that passes `pace` times as fast. On the ground, and for
+the 3.5 cm gap that decides when the wheel leaves it, nothing changed, so a board takes off exactly where it did (a
+real board going 1.25 times as fast would leave every roller: `speed.md` above measured 8.5 times the landings for
+that at 1.5, and it was not done). The ground under the longer flight is other ground, `pace` times as far up a climb
+or down a face, so at take-off `_takeoff` looks the scale-1 flight ahead (a ballistic walk over `surfaceHeight`: where
+and when it would land) and gives the launch what brings this one down after the same wall time on the spot `pace`
+times as far on (only over a slope: anything steeper than `AIR_LOOK_GRADE` 1.5 between the two spots is a step, and left alone); the touchdown counts the ground's
+rise in the air's units (`pace * groundVy`). On an even slope that is exactly the hill's own extra rise: a hop up a
+climb is as high above the hill as it was. Off a crest or a lip the board follows the face down as it did instead of
+sailing over it. (A first version credited the smoothed grade at the take-off point only: it launched boards off berm
+crests.) Air steering (`AIR_CARVE`, `AIR_TWIST`), the stick's filter while airborne and the overload's drain use the
+same wall time, so a longer flight in sim seconds turns the nose no further. `sim.airTime` is still sim seconds
+(`LIP_LATE * clock` reads it); `main.js` shows and judges `airTime / SCALE` (the toast from 0.45 s, the friends' "air"
+comment from 0.6 s).
+What it costs: every flight lands 1.25 times as far on.
+- All 27 berm jumps land inside their clear run-out up to 31 mph (3 of 27 past `JUMP_LAND` - 3 m at 31, 24 at 34,
+  none fall hands off).
+- **A steep drop ridden straight off is harder**: at a shown 22 mph 2 of 14 now fall on the landing (none before), at
+  26 mph 3 (none). The board lands 1.2 m further out, where the face has begun to flatten. Rolled at 3 to 6 m/s the
+  wheel never leaves the ground, so nothing changed. Say so to the owner; the remedy if it is too much is a longer
+  face, not a shorter flight.
+- **Ridden straight over the top of a berm** (half a radian into the wall at the apex, hands off, all 23 big berms):
+  at 18 mph 3 fall on the landing (none before; the hardest landing 7.0 m/s against 6.0), at 22 mph 11 (9), at 27 mph
+  12 (12). The flow section's wall at s 601 and the Sidewinder's berm at 4495 are among them.
+- The whole test suite was run as a probe with every board's `pace` at 1.25 on the final code (the tests themselves
+  ride at pace 1; `clock` 1, which is how a friend's board is set): 16 of 859 differ. Besides those above (steep
+  drop, berm crest, flow wall, Sidewinder berm) and tests that count sim seconds or compare `fvy` and hashes: a board
+  0.4 m beside a split's short beam at 27 mph comes down on it for 23% of its length; a friend on a mountain was
+  1.10 m off its line after a hop (the test allows 1.0); a full-stick twist in a tap hop at 20 mph lands at 16.2
+  degrees, just inside the limit it was just outside of (16.7: the finer air step makes the hang 2% shorter).
+  No friend fell anywhere it did not, and the tutorial's beats all passed.
+- A step between the two landing spots (the side of a skinny, a deck's edge) is left alone (`AIR_LOOK_STEP`): the probe
+  caught the look ahead lifting a board over a skinny's side before that.
+- A hop off a lip adds its pop after the look ahead has run, and is not looked ahead again: measured on the berm jumps
+  with a held preload (9 of 27 fall against 8) and hopped steep drops (12 of 14 either way), it makes no difference.
+
+**The stick: tried on the wall clock, put back.** The lean and steer filters (`thr`, `steer`), the pushback's nose
+lift and the attitude damps were run on wall time for a while (63% of a full steer after 0.167 s again instead of
+0.133). The probe showed what that costs: the same stick develops 1.25 times as many metres down the trail, so a rider
+holding a line drifts further (the brush run's 0.7 m line no longer clear, 8.8 m out of a leaned berm), and the
+nosedive margin riding switch up a descent changed. That is the trail asking more at the same shown speed, which the
+speed scale's rule forbids, so on the ground the board is the world's, step for step
+(`tests/speedscale.test.mjs` pins it with `deepEqual`). In the hands the stick is therefore 25% quicker than at
+scale 1; if the owner calls the steering twitchy, the stick's sensitivity (`STEER_EXPO`, the steer gain another
+helper is tuning) is the knob, not this filter.
+
+**Left on the world's pace, on purpose**: acceleration, braking, the quick stop, grip, the yaw a stick gives, drag,
+the slope's pull, pumping, the tail drag, ruts, battery per metre. These are what the trail was laid out against in
+metres: a sign's warning distance, the brake before a bend, the speed carried up a climb or gained down a steep, a
+pump track's gain per roller, the friends' and the autopilot's planners (`trailSpeed`, `bendLimit`). Put on the wall
+clock, braking distances would be 1.25 times as long at every shown speed and every bend would be harder than its
+sign says. So the readout still climbs 1.25 times as quickly (0 to 22 mph in 3.1 s against 3.8) and a stop still
+comes 1.25 times sooner. If the owner finds the board too eager or the brakes too strong, the honest fix is a
+`?accel=` trial of its own (one line: `v += ax * dt / k`), with the planners re-measured, not a silent change here.
+
+**A fall** (`rider.js`): the ragdoll steps with the frame's `dt` again (`fallClock` is gone). The tumble, its gravity
+and how long the body takes to lie still are the ones the falls were tuned at; before, a fall played 1.25 times fast
+(on the ground in 0.31 s instead of 0.39). The body is launched at the board's own speed, so for the first moment it
+is 20% slower over the ground than the trees were going by; the riderless board (still the world's pace, slowing at
+2.2 to 7 a second) is slower than the body within a tenth of a second, as it always was. The other reading (launch
+at `v * SCALE`, real gravity) was measured and not taken: it slides 1.35 to 1.6 times as far (32 m from a 30 mph
+nosedive), takes a third longer to lie still, and one case stretched a bone 19% (the limit the tests hold is 5%).
+
+**The friends** fly as the player does (`pace`), tumble on the wall clock, and otherwise ride as they did (`clock`
+1). The sweep of `friends.md` "Keeping up with a fast player" again at
+1.25 (16 starts from z 300 to 30300, 60 wall seconds each, two friends, the autopilot player holding the speed where
+the trail lets it; gap in metres of trail at the end, - is behind):
+
+| player aims at | friendly: median gap, worst | race: median gap, worst | friends' falls |
+| --- | --- | --- | --- |
+| 15 mph | 45 m ahead, -10 (before: 45, -10) | 204 ahead, 0 (204, 0) | 0 (0) |
+| 20 mph | 4, -18 (4, -18) | 83, 0 (83, 0) | 0 (0) |
+| 25 mph | -1, -15 (-1, -15) | 5, -9 (5, -9) | 0 (0) |
+| 28 mph | -1, -19 (-1, -21) | -4, -12 (-5, -13) | 0 (0) |
+
+Nobody over 20 m behind at the end in any of the 256 friend-rides (one before).
+
+**Not verifiable here**: whether the hop now reads as "right" at the higher ground speed, the fall's look at the moment of separation, sound, rumble, frame rate on a phone.
+

@@ -438,7 +438,7 @@ export class Rider {
 
     if (this.fall.active) {
       this.motion.reset();
-      this.ragdoll.step(dt * (this.fallClock || 1), colliders); // (a fall plays at the world's pace: main.js SCALE)
+      this.ragdoll.step(dt, colliders); // (a fall plays on the wall clock, whatever the world's pace: the tumble, its gravity and how long it lasts are the ones the falls were tuned to; docs/features/speed.md "Feel pass")
       this.fall.calm = this.ragdoll.energy < 0.06 ? this.fall.calm + dt : 0;
       this._jointsFromRagdoll();
     } else {

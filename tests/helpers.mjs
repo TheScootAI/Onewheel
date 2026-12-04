@@ -73,7 +73,7 @@ export function autopilotThrottle(sim, thr) {
  */
 export function ride({ start = 0, seconds, throttle, jump = () => false, obstacles = true, wobbleFalls = true, clock = 1 }) {
   const sim = new BoardSim([], start);
-  sim.clock = clock; // (physics.js BoardSim.clock: `seconds` stay sim seconds)
+  sim.clock = sim.pace = clock; // (physics.js BoardSim.clock and .pace, as main.js sets the player's: `seconds` stay sim seconds)
   sim.obstacles = obstacles;
   sim.wobbleFalls = wobbleFalls; // (false: no speed wobble, physics.js "Consequence", for a test of something else ridden flat out)
   const stats = { sim, maxV: 0, maxOffTrail: 0, maxAir: 0, jumps: [], bonks: [], pushbackAt: null, crashedAt: null };
@@ -134,7 +134,7 @@ export function hitObstacle(ob, speed, offset, { hold = 0.08, push = null, pushD
     if (ob.field) sim.reset(ob.s - speed * 4, { x: ob.x, z: ob.z - speed * 4, yaw: 0 }); // (a rock on the tutorial's field: no trail there, the run is along +z)
     if (ride === 'redwood') applyControls(sim, 'redwood');
     if (plainSteer) sim.steerGain = 1; // (a test of the lean or the jump alone: Redwood's gentler steering would only move the line)
-    sim.clock = clock; // (physics.js BoardSim.clock: the world's pace, tests/speedscale.test.mjs)
+    sim.clock = sim.pace = clock; // (physics.js BoardSim.clock and .pace: the world's pace, tests/speedscale.test.mjs)
     if (sw < 0) sim.yaw = wrapAngle(sim.yaw + Math.PI);
     const r = { sim, contactAt: null, bonked: false, up: 0, bonk: 0, charge: 0, boosted: false, air: 0, peak: 0, vBefore: 0, vAfter: 0, vUp: 0, vLand: 0, impact: 0, maxPreload: 0 };
     let live = false; // ignore whatever the trail did on the way in

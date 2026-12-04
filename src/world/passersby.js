@@ -371,6 +371,16 @@ export class Passersby {
     this.stats = { spawned: 0, refused: 0, posts: 0 };
     this._riders = []; // per step: riders with their trail coordinates
     this._last = null; // the player's last position (a jump of more than 40 m is a teleport)
+    // The speed scale (physics.js SPEED_SCALE; main.js sets this to its SCALE): how many seconds of the riders' world one
+    // second of `dt` is. People on foot, kids and bikers live on the wall clock (the owner: "Hikers, animails, bikers,
+    // should not be faster."): their speeds in KINDS are metres per wall second whatever the scale. The other
+    // onewheelers ride the riders' world (step's dt times this), so their ONEWHEEL_SPEED is 32 mph against the player's
+    // shown speed ("Other onewheelers would be so they pass by us."). 1: one clock, everything as written.
+    this.pace = 1;
+  }
+  /** Seconds of agent a's own clock per second of step()'s dt (see `pace`): a onewheeler's is the riders' world. */
+  _rate(kind) {
+    return kind === 'onewheel' ? this.pace : 1;
   }
   _next() {
     return this.every[0] + this.rng() * (this.every[1] - this.every[0]);
@@ -404,9 +414,10 @@ export class Passersby {
   }
 
   /**
-   * Advance everyone by dt (game time). `riders`: [{ x, z, vx, vz }], the player first, then the
-   * friends (where they are: on the board, or lying where they fell). `riding`: the director only
-   * counts riding time (not the menu, not paused).
+   * Advance everyone by dt (seconds on the wall clock; 0 while paused). `riders`: [{ x, z, vx, vz }], the player first,
+   * then the friends (where they are: on the board, or lying where they fell), vx / vz in metres per second of the same
+   * clock (over the ground: main.js gives the board's speed times its speed scale; see `pace`). `riding`: the director
+   * only counts riding time (not the menu, not paused).
    */
   step(dt, riders, riding = true) {
     this.events.length = 0;
@@ -439,7 +450,7 @@ export class Passersby {
       this.postT = 0.4;
       this._posts(R);
     }
-    for (const a of this.agents) this._stepAgent(a, dt, R);
+    for (const a of this.agents) this._stepAgent(a, dt * this._rate(a.kind), R);
     // gone far enough past
     for (let i = this.encounters.length - 1; i >= 0; i--) {
       const e = this.encounters[i];
@@ -497,7 +508,7 @@ export class Passersby {
       }
     }
     const K = KINDS[kind];
-    const pv = Math.abs(p.vs);
+    const pv = Math.abs(p.vs) / this._rate(kind); // (on this kind's own clock, as K.speed is)
     // which ways this kind can be met at the player's speed
     const modes = K.modes.filter((m) => (m === 'overtake' ? pv < K.speed[0] - 1.5 : m === 'ahead' ? pv > K.speed[1] + 2 : true));
     const roll = this.rng();
@@ -645,6 +656,7 @@ export class Passersby {
 
   _stepAgent(a, dt, R) {
     const K = KINDS[a.kind];
+    const q = this._rate(a.kind); // (dt and every speed below are on a's own clock: a rider's wall speed is vs / q there)
     const e = a.enc;
     const pl = R[0];
     // --- who is about: riders, and the passers-by met before this one (they have the way)
@@ -659,7 +671,7 @@ export class Passersby {
       if (g < nearest) nearest = g;
       if (r.player) playerDist = g;
       const rel = relOf(a.s, r.s);
-      const closing = (vm - r.vs) * Math.sign(rel || 1);
+      const closing = (vm - r.vs / q) * Math.sign(rel || 1);
       if (closing > 0.4 && Math.abs(rel) < 40) approaching = true;
       obs.push(rel, r.d, closing, g);
     }
@@ -668,7 +680,7 @@ export class Passersby {
       if (o.enc === e) continue;
       const rel = relOf(a.s, o.s);
       const g = Math.hypot(o.x - a.x, o.z - a.z);
-      obs.push(rel, o.d, (vm - o.dir * o.v) * Math.sign(rel || 1), g);
+      obs.push(rel, o.d, (vm - (o.dir * o.v * this._rate(o.kind)) / q) * Math.sign(rel || 1), g);
     }
 
     // --- the speed it would like
@@ -693,7 +705,7 @@ export class Passersby {
     // a hiker steps off the tread and lets you by, facing you; and gets going once you are past
     if (a.mode === 'post') want = 0;
     else if (a.kind === 'hiker') {
-      if (a.state !== 'aside' && (nearest < 26 && approaching)) {
+      if (a.state !== 'aside' && (nearest < 26 * this.pace && approaching)) { // (the same warning in seconds when the riders' world plays faster: pace)
         a.state = 'aside';
         a.asideT = 0;
       } else if (a.state === 'aside') {
@@ -704,7 +716,7 @@ export class Passersby {
     }
 
     // --- across the trail: the free d nearest our lane
-    const crowd = smoothstep(45, 20, nearest); // kids close up into a file when anyone is near
+    const crowd = smoothstep(45 * this.pace, 20 * this.pace, nearest); // kids close up into a file when anyone is near (in good time: pace)
     let lane = e.lane + (a.kind === 'kids' ? a.offset * (1 - 0.85 * crowd) + 0.12 * Math.sin(this.time * 1.7 + a.wob) * (1 - crowd) : 0);
     if (a.state === 'aside') lane = K.aside;
     // (a kid follows the leader's line, loosely: the bunch goes round anyone on the same side)
@@ -819,7 +831,7 @@ export class Passersby {
       a.cross = a.karen && a.v < 0.1 && a.point < 0.05;
     }
     // (a onewheeler's hoot starts at least HOOT_LEAD s before it reaches the player, as they close at up to 27 m/s; within HEAR_DIST)
-    const greetAt = a.kind === 'onewheel' ? clamp(HOOT_LEAD * Math.abs(a.dir * a.v - pl.vs), 22, HOOT_MAX) : a.kind === 'hiker' ? 14 : a.mode === 'overtake' ? 16 : 15;
+    const greetAt = a.kind === 'onewheel' ? clamp(HOOT_LEAD * Math.abs(a.dir * a.v * q - pl.vs), 22, HOOT_MAX) : a.kind === 'hiker' ? 14 : a.mode === 'overtake' ? 16 : 15;
     if (!scold && !a.said && playerDist < greetAt && (a.mode !== 'overtake' || trailLength(pl.s, a.s) * a.dir < 0)) {
       a.said = true;
       a.wave = a.kind === 'onewheel' || a.kind === 'kids' || a.kind === 'hiker' || a.mode === 'oncoming' ? 1 : 0;
@@ -923,7 +935,7 @@ export class Passersby {
     const voice = text && voices ? voices[a.look0 % voices.length] : '';
     if (text && e.first) this.firsts.add(a.kind);
     const rel = trailLength(pl.s, a.s);
-    const closing = (pl.vs - a.dir * a.v) * Math.sign(rel || 1); // + : coming together
+    const closing = (pl.vs - a.dir * a.v * this._rate(a.kind)) * Math.sign(rel || 1); // + : coming together (m per second of step()'s dt)
     this.events.push({ type: 'cue', kind: a.kind, sound, text, voice, mode, variant, label: K.label, x: a.x, z: a.z, closing, size: a.size, first: !!(text && e.first), agent: a });
   }
 

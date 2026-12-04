@@ -405,3 +405,95 @@ test('a passer-by who does not speak makes no voice cue', () => {
   w.run(40, 6, () => { for (const ev of w.traffic.events) if (ev.type === 'cue') cues.push(ev); });
   assert.deepEqual(cues, [], 'a hiker who does not speak is silent');
 });
+
+// The speed scale (physics.js SPEED_SCALE, docs/features/speed.md "Who keeps the wall clock"). The owner: "Hikers,
+// animails, bikers, should not be faster.  Other onewheelers would be so they pass by us."
+test('at speed scale 1.25 a hiker, a biker and the kids cover the metres a wall second they did at 1; a onewheeler 1.25 times as many', () => {
+  const metres = (kind, scale) => {
+    // the player stands still; the encounter is going away up the trail, over 70 m off (nobody to step aside for, wait for or slow by)
+    const w = world({ start: 2600, every: [1e9, 1e9], friends: 0, scale });
+    w.traffic.postsOn = false;
+    w.run(1, 0);
+    const a = w.traffic.force(kind, kind === 'onewheel' ? 'overtake' : 'ahead', kind === 'onewheel' ? -80 : 80, { count: 1 }).members[0];
+    const s0 = a.s;
+    const d0 = a.dist;
+    w.run(3, 0);
+    assert.ok(w.traffic.agents.includes(a));
+    return { trail: Math.abs(trailLength(s0, a.s)), ground: a.dist - d0, v: a.v };
+  };
+  for (const kind of ['hiker', 'biker', 'kids']) {
+    const a = metres(kind, 1), b = metres(kind, 1.25);
+    assert.ok(a.trail > 3 * KINDS[kind].speed[0] * 0.8, `${kind} went ${a.trail.toFixed(1)} m in 3 s: the test measures nothing`);
+    assert.equal(b.trail, a.trail, `${kind}: ${a.trail} m at 1, ${b.trail} m at 1.25`);
+    assert.equal(b.ground, a.ground, `${kind}: its steps (the gait's phase is metres walked)`);
+  }
+  const a = metres('onewheel', 1), b = metres('onewheel', 1.25);
+  assert.ok(Math.abs(a.v - ONEWHEEL_SPEED) < 0.01 && Math.abs(b.v - ONEWHEEL_SPEED) < 0.01, 'its own speed is still 32 mph: the number the player reads theirs against');
+  assert.ok(Math.abs(b.trail / a.trail - 1.25) < 0.01, `a onewheeler: ${a.trail.toFixed(1)} m at 1, ${b.trail.toFixed(1)} m at 1.25`);
+});
+
+test('at 1.25 a onewheeler still gets by a player near flat out, and oncoming people still pass clear on the left', () => {
+  // 28 mph shown is 35 mph over the ground: a 32 mph onewheeler on the wall clock would never get by
+  for (const [start, pv] of [[700, 11], [5000, 12.5]]) {
+    const w = world({ start, every: [1e9, 1e9], friends: 2, scale: 1.25 });
+    w.traffic.postsOn = false;
+    w.run(4, pv);
+    const a = w.traffic.force('onewheel', 'overtake', 40, { count: 1 }).members[0];
+    let passed = null, closest = Infinity, gap = 0;
+    w.run(30, pv, (t, R) => {
+      if (!w.traffic.agents.includes(a)) return;
+      closest = Math.min(closest, ...R.map((q) => Math.hypot(a.x - q.x, a.z - q.z)));
+      gap = trailLength(nearestTrail(w.player.x, w.player.z, {}).s, a.s) * a.dir;
+      if (gap > 2 && passed === null) passed = t;
+    });
+    assert.ok(passed !== null && passed < 25, `from ${start} at ${pv} m/s: never got by`);
+    assert.ok(gap > 40, `from ${start}: only ${gap.toFixed(0)} m ahead at the end`);
+    assert.ok(closest >= RIDER_SPACE - 0.05, `from ${start}: ${closest.toFixed(2)} m from a rider`);
+  }
+  // every kind, oncoming, at a shown 25 mph (31 over the ground) with the friends about
+  let r;
+  for (const kind of ['hiker', 'biker', 'kids', 'onewheel']) {
+    for (const start of [700, 2600, 880]) {
+      const w = world({ start, every: [1e9, 1e9], scale: 1.25 });
+      r = observer(w, r);
+      w.run(3, 11);
+      w.traffic.force(kind, 'oncoming', 90);
+      w.run(20, 11, r.each);
+    }
+  }
+  assert.equal(r.nan, false);
+  assert.deepEqual(r.near, [], `closer than ${RIDER_SPACE} m to a rider`);
+  assert.ok(r.passes.length >= 10, `only ${r.passes.length} passes`);
+  for (const p of r.passes) assert.ok(Math.abs(p.left) > RIDER_SPACE - 0.05, `${p.kind} passed ${p.left.toFixed(2)} m to the left`);
+  assert.deepEqual(r.wet, []);
+});
+
+test('at 1.25 the long busy ride: everybody keeps clear, nobody appears or goes within sight', () => {
+  const w = world({ start: 420, every: [4, 10], falls: true, seed: 3, scale: 1.25 });
+  const speed = (t) => (t % 100 < 12 ? 0 : t % 100 < 40 ? 2 : t % 100 < 70 ? 6.5 : 10.5);
+  const r = observer(w);
+  const seen = new Set();
+  let nearBorn = Infinity, nearGone = Infinity;
+  const last = new Map();
+  w.run(300, speed, (t, R) => {
+    r.each(t, R);
+    for (const a of w.traffic.agents) {
+      const g = Math.hypot(a.x - R[0].x, a.z - R[0].z);
+      if (!seen.has(a) && a.mode !== 'post') nearBorn = Math.min(nearBorn, g);
+      seen.add(a);
+      last.set(a, g);
+    }
+    for (const [a, g] of last) {
+      if (w.traffic.agents.includes(a)) continue;
+      if (a.mode !== 'post' && !w.player.crashed) nearGone = Math.min(nearGone, g);
+      last.delete(a);
+    }
+  });
+  assert.equal(r.nan, false);
+  assert.deepEqual(r.near, [], `closer than ${RIDER_SPACE} m to a rider`);
+  assert.ok(r.other >= RIDER_SPACE - 0.05 && r.group >= 0.9);
+  assert.deepEqual(r.wet, []);
+  assert.ok(w.traffic.stats.spawned > 8, `only ${w.traffic.stats.spawned} encounters`);
+  assert.ok(nearBorn > 70, `someone appeared ${nearBorn.toFixed(0)} m from the player`);
+  assert.ok(nearGone > 65, `someone was removed ${nearGone.toFixed(0)} m from the player`);
+});
