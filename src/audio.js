@@ -812,7 +812,7 @@ export class Sound {
     // (the owner: "remove the first pushback beep": no sound at 22 mph, sim.beep; it still drives the rumble pulse and the HUD.)
     // sim.haptic is the buzz, 0 below 25 mph (V_BUZZ), rising to 1 at the nosedive speed (physics.js noseSpeed) or as overload builds.
     const level = sim.crashed ? 0 : clamp(Math.max(sim.haptic || 0, sim.speedWobble || 0), 0, 1); // (a speed wobble buzzes too: physics.js "Consequence")
-    const v = level > 0 ? 0.65 * (0.055 + 0.085 * level) : 0; // (0.5 when the owner said "lower the volume of the pushback haptics", then "make pushback haptic sound a SMIDGE louder": 0.65)
+    const v = level > 0 ? 0.5 * (0.055 + 0.085 * level) : 0; // (0.65 until "lower the volume of it a bit", 2026-12-04; was 0.5 when the owner said "lower the volume of the pushback haptics", then "make pushback haptic sound a SMIDGE louder": 0.65)
     const b = this.buzz;
     b.g.gain.setTargetAtTime(v / 2, t, 0.03);
     b.depth.gain.setTargetAtTime(v / 2, t, 0.03);

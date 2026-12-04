@@ -55,7 +55,7 @@ The full text, moved verbatim from CLAUDE.md ("How the owner works"). The owner'
   beep, then haptic feedback as it approaches nosedive territory. That is what the real onewheel
   does"). The board decides, `BoardSim` writes two fields every step and everything reads them:
   `sim.beep` goes true as the speed passes 22 mph (or deep duty pushback on a climb) and false 1 mph
-  under it; `sim.haptic` (0..1) is 0 under 25 mph, rising linearly to 1 at the nosedive speed for
+  under it; `sim.haptic` (0..1) is 0 under 28 mph (25 until 2026-12-04), rising linearly to 1 at the nosedive speed for
   the grade (or with overload as it builds). `Sound._warn()`: one soft 1.76 kHz beep (one pip,
   quiet: the owner asked for "just one beep", twice "a bit quieter") on the rising edge of
   `sim.beep`, then a pulsing band-passed square-wave buzz at `sim.haptic`, pulsing 5 to 14 times a
@@ -142,3 +142,7 @@ The owner: "i hear a wind noise in the tutorial.  Remove it."; then "birds are f
 ## Motor level
 
 The owner: "reduce the sound of the motor down by a little as well": `MOTOR_LEVEL` 1 to 0.7 (about 3 dB), everywhere.
+
+## Buzz from 28 mph, quieter
+
+The owner: "change the haptic buzz pushback sound to start at 28mph.  and lower the volume of it a bit." `V_BUZZ` 25 to 28 mph (the buzz sound AND the controller rumble start there, both read `sim.haptic`; Redwood's 25 mph cap stays under it), the buzz sound gain 0.65 to 0.5 of its curve (`Sound._warn`). The pushback beep (22 mph, HUD and rumble pulse only) is unchanged.

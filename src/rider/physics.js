@@ -160,7 +160,7 @@ const DRAG = 0.0115; // 1/m  (a = DRAG * v^2)
 const ROLL_TRAIL = 0.22; // m/s^2 rolling resistance on packed dirt
 const ROLL_OFF = 1.15; // ... in duff, grass and roots
 export const V_PUSHBACK = 9.83; // m/s (22 mph) where speed pushback (and its one beep) begins on a GT-S
-export const V_BUZZ = 11.18; // m/s (25 mph) where the haptic buzz begins
+export const V_BUZZ = 12.517; // m/s (28 mph; 25 until the owner: "change the haptic buzz pushback sound to start at 28mph.  and lower the volume of it a bit.") where the haptic buzz begins
 export const V_NOSE = 13.41; // m/s (30 mph): the nosedive on the flat ...
 export const V_NOSE_DOWN = 14.31; // ... (32 mph) going downhill ...
 export const V_NOSE_UP = 12.52; // ... (28 mph) going uphill

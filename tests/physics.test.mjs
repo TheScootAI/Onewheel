@@ -13,7 +13,7 @@ import { autopilotSteer, autopilotThrottle, ride, cruise, DT, MPH } from './help
 // hill where it could get to 32. Uphill maybe 28."
 test('pushback (and its beep) from 22 mph, the haptic buzz from 25, the nosedive at 30 / 32 down / 28 up', () => {
   assert.ok(Math.abs(V_PUSHBACK * MPH - 22) < 0.05);
-  assert.ok(Math.abs(V_BUZZ * MPH - 25) < 0.05);
+  assert.ok(Math.abs(V_BUZZ * MPH - 28) < 0.05);
   assert.ok(Math.abs(V_NOSE * MPH - 30) < 0.05 && Math.abs(noseSpeed(0) - V_NOSE) < 1e-9);
   assert.ok(Math.abs(V_NOSE_DOWN * MPH - 32) < 0.05 && Math.abs(V_NOSE_UP * MPH - 28) < 0.05);
   // linear in the grade along the way of travel, in full at 10%, no further beyond
@@ -46,13 +46,13 @@ function fullLean(start, seconds = 60) {
   return Object.assign(r, w);
 }
 
-test('holding full lean: the beep at 22 mph, the buzz from 25, past 30 in a stretch, then the nose drops', () => {
+test('holding full lean: the beep at 22 mph, the buzz from 28, past 30 in a stretch, then the nose drops', () => {
   for (const start of [3150, 9600]) { // (clear of the rut sections: they would scrub the speed; 4800 until the long split at 5054, 2026-12-01: its followers' 5 m/s held the autopilot under 30 mph)
     const r = fullLean(start);
     const at = `from ${start}`;
     assert.ok(r.beepAt >= 22 && r.beepAt < 22.3, `${at}: beep at ${r.beepAt?.toFixed(2)} mph`);
     assert.ok(r.pushbackAt * MPH >= 22, `${at}: pushback felt at ${(r.pushbackAt * MPH).toFixed(1)} mph`);
-    assert.ok(r.buzzAt >= 25 && r.buzzAt < 25.3, `${at}: buzz from ${r.buzzAt?.toFixed(2)} mph`);
+    assert.ok(r.buzzAt >= 28 && r.buzzAt < 28.3, `${at}: buzz from ${r.buzzAt?.toFixed(2)} mph`);
     assert.ok(r.t25 < 12, `${at}: 25 mph after ${r.t25?.toFixed(1)} s`);
     assert.ok(r.t30 - r.t25 > 3, `${at}: 25 to 30 mph took ${(r.t30 - r.t25).toFixed(1)} s (it should take a stretch of full lean)`);
     assert.equal(r.sim.crashCause, 'nosedive', at);
@@ -143,13 +143,13 @@ test('easing off over the nosedive speed lets it pass: no dive at neutral or lea
   }
 });
 
-test('the buzz: nothing under 25 mph, growing toward the nosedive speed, and the same riding switch', () => {
+test('the buzz: nothing under 28 mph, growing toward the nosedive speed, and the same riding switch', () => {
   for (const ride of ['forward', 'switch']) {
     const at = (mph) => hold(spots.flat, mph, { seconds: 0.6 });
     const h = (mph) => hold(spots.flat, mph, { ride, seconds: 0.6 }).haptic;
-    assert.equal(h(24.8), 0, ride);
-    assert.ok(h(26) > 0.1 && h(26) < h(28) && h(28) < h(29.8), `${ride}: buzz ${h(26).toFixed(2)} ${h(28).toFixed(2)} ${h(29.8).toFixed(2)}`);
-    assert.ok(h(29.8) > 0.9, ride);
+    assert.equal(h(27.8), 0, ride);
+    assert.ok(h(28.6) > 0.1 && h(28.6) < h(29.2) && h(29.2) < h(29.8), `${ride}: buzz ${h(28.6).toFixed(2)} ${h(29.2).toFixed(2)} ${h(29.8).toFixed(2)}`);
+    assert.ok(h(29.8) > 0.85, ride);
     assert.ok(Math.abs(h(27.5) - at(27.5).haptic) < 0.02, `${ride}: the same buzz as riding forward`);
     assert.equal(hold(spots.flat, 21.5, { ride, seconds: 0.6 }).beep, false, ride);
     assert.equal(hold(spots.flat, 22.1, { ride, seconds: 0.6 }).beep, true, ride);
