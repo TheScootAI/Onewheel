@@ -2,7 +2,7 @@
 // update the numbers here in the same change.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BoardSim, V_BUZZ, V_NOSE, V_NOSE_DOWN, V_NOSE_UP, V_PUSHBACK, noseSpeed, steerToward } from '../src/rider/physics.js';
+import { BoardSim, BUZZ_RAMP, V_BUZZ, V_NOSE, V_NOSE_DOWN, V_NOSE_UP, V_PUSHBACK, noseSpeed, steerToward } from '../src/rider/physics.js';
 import { inGrandHill, nearestTrail, surfaceHeight, trailHeading, trailX } from '../src/world/land.js';
 import { wrapAngle } from '../src/util.js';
 import { brushZone } from '../src/world/brushplan.js';
@@ -112,6 +112,7 @@ function hold(s, mph, { thr = 1, ride = 'forward', seconds = 2.4, battery = 1 } 
     const tz = nt.s + way * (5 + Math.abs(sim.v) * 0.7);
     const travelYaw = sim.yaw + (sw > 0 ? 0 : Math.PI);
     sim.step(DT, { thr: thr * sw, steer: steerToward(wrapAngle(Math.atan2(trailX(tz) - sim.x, tz - sim.z) - travelYaw)) });
+    sim.hMax = Math.max(sim.hMax || 0, sim.haptic); // (the buzz seen at any step: a steep stretch lets the board go airborne, which decays it)
   }
   return sim;
 }
@@ -143,17 +144,26 @@ test('easing off over the nosedive speed lets it pass: no dive at neutral or lea
   }
 });
 
-test('the buzz: nothing under 28 mph, growing toward the nosedive speed, and the same riding switch', () => {
+test('the buzz: nothing under 28 mph, a fixed 3 mph ramp (full at 31), on every grade, and the same riding switch', () => {
   for (const ride of ['forward', 'switch']) {
     const at = (mph) => hold(spots.flat, mph, { seconds: 0.6 });
     const h = (mph) => hold(spots.flat, mph, { ride, seconds: 0.6 }).haptic;
     assert.equal(h(27.8), 0, ride);
     assert.ok(h(28.6) > 0.1 && h(28.6) < h(29.2) && h(29.2) < h(29.8), `${ride}: buzz ${h(28.6).toFixed(2)} ${h(29.2).toFixed(2)} ${h(29.8).toFixed(2)}`);
-    assert.ok(h(29.8) > 0.85, ride);
+    assert.ok(h(28.6) < 0.3 && h(29.2) < 0.55 && h(29.8) < 0.7, `${ride}: gradual, not full at the nosedive speed`);
+    assert.ok(Math.abs(BUZZ_RAMP * MPH - 3) < 0.01);
     assert.ok(Math.abs(h(27.5) - at(27.5).haptic) < 0.02, `${ride}: the same buzz as riding forward`);
     assert.equal(hold(spots.flat, 21.5, { ride, seconds: 0.6 }).beep, false, ride);
     assert.equal(hold(spots.flat, 22.1, { ride, seconds: 0.6 }).beep, true, ride);
   }
+});
+
+test('the buzz ramp is the same width downhill (nosedive 32) as on the flat, and a climb (nosedive 28) is not instantly full', () => {
+  const h = (spot, mph) => hold(spot, mph, { seconds: 0.6 }).hMax;
+  assert.equal(h(spots.down, 27.8), 0);
+  assert.ok(Math.abs(h(spots.down, 29.5) - h(spots.flat, 29.5)) < 0.12, `one ramp on every grade ${h(spots.down, 29.5)} ${h(spots.flat, 29.5)}`);
+  assert.ok(h(spots.down, 30.5) < 0.9, 'down: not full before the 32 mph nosedive');
+  assert.equal(h(spots.up, 27.8), 0);
 });
 
 test('riding switch, downhill and uphill are the way of travel: the same nosedive speeds', () => {

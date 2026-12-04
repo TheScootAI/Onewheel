@@ -27,7 +27,8 @@ const MIN_GAP = 30; // ms between two sends of a changing mix (a new one-shot go
 const CHANGE = 0.04; // a change of mix smaller than this is not worth a send
 const PHONE_GAP = 120; // ms between two phone vibrations of one-shots
 export const BUZZ_ON = 70; // ms: the pushback buzz's shortest pulse (a motor needs about 50 to spin up) ...
-export const BUZZ_MIN = [0.4, 0.55]; // ... and its strengths (strong, weak) the moment it begins, just over 25 mph
+export const BUZZ_TOP = [0.62, 0.68]; // ... rising to these at full (was 0.85 / 0.9; the owner, 2026-12-04: lower the pushback warning some more)
+export const BUZZ_MIN = [0.3, 0.42]; // ... and its strengths (strong, weak) the moment it begins, just over 25 mph
 
 /**
  * One-shot effects: `seg` is a list of [ms, strong, weak] (strong: the big low motor, weak: the small
@@ -68,7 +69,7 @@ const CHANNELS = {
       ch.next = t + on + off;
       ch.until = t + on;
     }
-    return t < ch.until ? [BUZZ_MIN[0] + (0.85 - BUZZ_MIN[0]) * level, BUZZ_MIN[1] + (0.9 - BUZZ_MIN[1]) * level] : [0, 0];
+    return t < ch.until ? [BUZZ_MIN[0] + (BUZZ_TOP[0] - BUZZ_MIN[0]) * level, BUZZ_MIN[1] + (BUZZ_TOP[1] - BUZZ_MIN[1]) * level] : [0, 0];
   },
   // the jump held on the ground (sim.preload): a low rumble rising with the charge
   preload: (level) => [0.04 + 0.22 * level, 0],

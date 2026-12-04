@@ -6,7 +6,7 @@
 //   * traction acceleration from fore/aft lean, limited by motor torque and power,
 //   * coasting: gravity along the slope, rolling resistance (much higher off-trail), air drag,
 //   * the board's speed warnings, as the owner specified them for a GT-S: pushback (the nose lifts,
-//     one beep) from 22 mph, the haptic buzz from 25 mph growing toward the nosedive, and the
+//     one beep) from 22 mph, the haptic buzz from 28 mph, a fixed 3 mph ramp (BUZZ_RAMP), and the
 //     nosedive itself past 30 mph on the flat, 32 going downhill, 28 uphill (noseSpeed, below),
 //   * carving: side lean -> coordinated turn (lateral accel limited by grip), pivot turns at low speed,
 //   * banks: where the surface rises toward the outside of the turn (a berm) it carries part of
@@ -187,6 +187,10 @@ export function speedScale(params, saved = null) {
 export const SPEED_SCALE_KEY = 'tf-speedscale';
 export const V_PUSHBACK = 9.83; // m/s (22 mph) where speed pushback (and its one beep) begins on a GT-S
 export const V_BUZZ = 12.517; // m/s (28 mph; 25 until the owner: "change the haptic buzz pushback sound to start at 28mph.  and lower the volume of it a bit.") where the haptic buzz begins
+// The buzz rises over a fixed 3 mph from V_BUZZ (full at 31 mph: just past the 30 mph nosedive on the flat), whatever the
+// grade. It used to rise from V_BUZZ to the nosedive speed, which since 28 mph was 2 mph wide on the flat, 4 down and
+// ZERO uphill (the owner: "The pushback sound was faster."). Sim thresholds are unchanged; this is only the warning's level.
+export const BUZZ_RAMP = 1.3411; // m/s (3 mph)
 export const V_NOSE = 13.41; // m/s (30 mph): the nosedive on the flat ...
 export const V_NOSE_DOWN = 14.31; // ... (32 mph) going downhill ...
 export const V_NOSE_UP = 12.52; // ... (28 mph) going uphill
@@ -823,7 +827,7 @@ export class BoardSim {
     this.grade = 0; // smoothed grade along the way of travel (+ climbing), what the nosedive speed reads
     this.noseV = V_NOSE; // the nosedive speed on that grade (m/s)
     this.beep = false; // over pushback speed (or deep in duty pushback): the board's one beep is due on the rising edge
-    this.haptic = 0; // 0..1 the haptic buzz: from V_BUZZ, full at the nosedive speed or as overload builds
+    this.haptic = 0; // 0..1 the haptic buzz: from V_BUZZ over BUZZ_RAMP (3 mph), or as overload builds
     this.landing = 0; // decaying landing impulse for animation / camera
     this.crashed = false;
     // jumping and obstacles (see the header)
@@ -1140,7 +1144,7 @@ export class BoardSim {
       // (the beep stays due until the speed is 1 mph back under, so hovering at 22 beeps once)
       if (sa >= V_PUSHBACK || this.pushback > 0.3) this.beep = true;
       else if (sa < V_PUSHBACK - 0.45 && this.pushback < 0.1) this.beep = false;
-      this.haptic = Math.max(clamp((sa - V_BUZZ) / (this.noseV - V_BUZZ), 0, 1), clamp((this.overload - 0.15) / 0.75, 0, 1));
+      this.haptic = Math.max(clamp((sa - V_BUZZ) / BUZZ_RAMP, 0, 1), clamp((this.overload - 0.15) / 0.75, 0, 1));
       if (this.overload >= 1) {
         this.crash('nosedive');
         return;

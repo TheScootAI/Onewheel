@@ -21,7 +21,7 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { makeBoard, setBoardColors } from './rider/board.js';
 import { mergeStatic } from './rider/merge.js';
-import { CHARACTER, DEFAULT_STYLE, GUARD_COLORS, GUARD_FALLBACK, PALETTE, bumperColor, colorName, normaliseStyle, railColor } from './boardstyle.js';
+import { CHARACTER, DEFAULT_STYLE, DEFAULT_TUNE, normaliseTune, GUARD_COLORS, GUARD_FALLBACK, PALETTE, bumperColor, colorName, normaliseStyle, railColor } from './boardstyle.js';
 
 const TOP = 0.9; // bench top height (m)
 const MAT_T = 0.006; // the rubber mat the board stands on
@@ -485,6 +485,11 @@ body.workshop #menu, body.workshop #hud, body.workshop #pauseBtn, body.workshop 
 #wsReset { cursor: pointer; font: inherit; font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--dim); background: transparent; border: 1px solid rgba(255, 255, 255, 0.22); border-radius: 999px; padding: 0 14px; height: 32px; }
 .wsLabel { display: flex; justify-content: space-between; gap: 8px; margin-top: 4px; font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--dim); }
 .wsLabel b { color: var(--ink); font-weight: 600; letter-spacing: 0.04em; text-transform: none; white-space: nowrap; }
+#wsTuneBox { position: absolute; left: max(14px, env(safe-area-inset-left)); bottom: max(34px, calc(env(safe-area-inset-bottom) + 26px)); display: flex; flex-direction: column; gap: 2px; padding: 6px 8px 6px 12px; background: rgba(18, 13, 9, 0.74); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 18px; backdrop-filter: blur(10px); }
+.wsTuneHead { font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--dim); }
+.wsTune { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 14px; color: var(--ink); }
+#wsPb { cursor: pointer; font: inherit; font-size: 13px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; min-width: 76px; height: 44px; padding: 0 14px; border-radius: 999px; color: var(--ink); background: rgba(255, 255, 255, 0.08); border: 1.5px solid rgba(255, 255, 255, 0.3); touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+#wsPb[aria-checked="true"] { background: var(--accent); color: #1a1208; border-color: var(--accent); }
 .wsGrid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
 .wsGrid button { position: relative; aspect-ratio: 1; min-width: 0; padding: 0; cursor: pointer; border-radius: 11px; border: 2px solid rgba(255, 255, 255, 0.16); background: var(--c); box-shadow: inset 0 -6px 10px rgba(0, 0, 0, 0.22), inset 0 4px 8px rgba(255, 255, 255, 0.12); -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
 .wsGrid button.sel { border-color: #fff; box-shadow: 0 0 0 2px var(--accent), inset 0 -6px 10px rgba(0, 0, 0, 0.22); }
@@ -503,6 +508,8 @@ body.workshop #menu, body.workshop #hud, body.workshop #pauseBtn, body.workshop 
 @media (max-aspect-ratio: 1/1) {
   #wsPanel { left: 12px; right: 12px; width: auto; top: auto; bottom: max(12px, env(safe-area-inset-bottom)); transform: none; max-height: 58%; }
   #wsHint { display: none; }
+  #wsTuneBox { left: auto; right: 12px; bottom: auto; top: max(12px, env(safe-area-inset-top)); padding: 0 0 0 14px; flex-direction: row; align-items: center; height: 44px; box-sizing: border-box; border-radius: 999px; }
+  .wsTuneHead { display: none; }
 }
 `;
 
@@ -516,6 +523,7 @@ function buildUI() {
     <div id="wsView" aria-label="Drag to look around the board"></div>
     <button id="wsBack" aria-label="Back to the title screen">&#8249; Back</button>
     <div id="wsHint">Drag to look around · pinch or scroll to zoom</div>
+    <div id="wsTuneBox" role="group" aria-label="Board tuning"><span class="wsTuneHead">Board tuning</span><div class="wsTune"><span id="wsPbLabel">Pushback warning</span><button id="wsPb" role="switch" aria-checked="true" aria-labelledby="wsPbLabel" title="The buzz and rumble as you near the nosedive. Off: silent. The board itself does not change.">On</button></div></div>
     <div id="wsPanel">
       <header><h2>The <em>Workshop</em></h2><button id="wsReset" title="Rail guards in your rider's colour, black bumpers">Reset</button></header>
       <div class="wsLabel"><span>Rail guards</span><b id="wsRailName"></b></div>
@@ -531,9 +539,10 @@ function buildUI() {
 
 export class Workshop {
   /** `onChange(style)` when a swatch is picked; `onBack()` when Back is pressed. */
-  constructor(renderer, { onChange, onBack, label = (n) => n }) {
+  constructor(renderer, { onChange, onBack, onTune = () => {}, label = (n) => n }) {
     this.renderer = renderer;
     this.onChange = onChange;
+    this.onTune = onTune;
     this.label = label;
     this.isOpen = false;
     this.style = { ...DEFAULT_STYLE };
@@ -553,6 +562,13 @@ export class Workshop {
     $('wsReset').addEventListener('click', (e) => {
       e.currentTarget.blur();
       this.pick({ ...DEFAULT_STYLE });
+    });
+    // board tuning (boardstyle.js tune): a look / sound setting, saved by main.js through onTune
+    this.tune = { ...DEFAULT_TUNE };
+    this.pbBtn = $('wsPb');
+    this.pbBtn.addEventListener('click', (e) => {
+      e.currentTarget.blur();
+      this.setTune({ ...this.tune, pushbackWarning: !this.tune.pushbackWarning }, true);
     });
     // swatches
     this.railGrid = $('wsRail');
@@ -680,6 +696,15 @@ export class Workshop {
   close() {
     this.isOpen = false;
     document.body.classList.remove('workshop');
+  }
+
+  /** Show (and with `notify`, report) the board tuning. */
+  setTune(tune, notify = false) {
+    this.tune = normaliseTune(tune);
+    const on = this.tune.pushbackWarning;
+    this.pbBtn.textContent = on ? 'On' : 'Off';
+    this.pbBtn.setAttribute('aria-checked', on ? 'true' : 'false');
+    if (notify) this.onTune(this.tune);
   }
 
   /** Show this style on the bench board and in the panel (the rider decides the Character colour). */

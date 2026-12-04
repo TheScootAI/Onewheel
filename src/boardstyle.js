@@ -79,3 +79,31 @@ export function colorName(v) {
   const p = PALETTE.find((q) => q.hex === String(v).toLowerCase());
   return p ? p.name : '';
 }
+
+// ---------------------------------------------------------------------------------- board tuning
+// The Workshop's "Board tuning" (the owner: "I think in workshop we could have some board tuning settings and
+// turning off pushback warning could be one of them."). Looks and sounds only: the sim never reads it. One JSON
+// object under TUNE_KEY, extensible (unknown keys are dropped, missing ones take their default).
+
+export const TUNE_KEY = 'tf-board-tune';
+export const DEFAULT_TUNE = Object.freeze({ pushbackWarning: true });
+
+/** A clean tuning from anything. */
+export function normaliseTune(obj) {
+  const o = obj && typeof obj === 'object' ? obj : {};
+  return { pushbackWarning: o.pushbackWarning === false ? false : DEFAULT_TUNE.pushbackWarning };
+}
+
+/** The saved text (or null) -> a tuning. Never throws. */
+export function parseTune(text) {
+  if (typeof text !== 'string' || !text) return { ...DEFAULT_TUNE };
+  try {
+    return normaliseTune(JSON.parse(text));
+  } catch {
+    return { ...DEFAULT_TUNE };
+  }
+}
+
+export function serialiseTune(tune) {
+  return JSON.stringify(normaliseTune(tune));
+}

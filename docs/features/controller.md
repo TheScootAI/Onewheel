@@ -255,3 +255,7 @@ Owner: "Using the controller on the style select screen I can not go up and down
 Owner: "Low Poly, the menu items do not highlight when selected.  I have no idea what I am selecting with the controller." The cut-corner `clip-path` of Low-poly's buttons clipped the `.nf` outline away, and its orange accent is the buttons' own colour. A focused button now drops the clip and gets a dark ring inside a light halo (`index.html`, `html[data-style='lowpoly'] body.navring .nf`). Checked in a screenshot (844 x 390) by putting `.nf` on a chip and the Workshop button; not with a real controller.
 
 Then: "when using the controller for style select, i can not press up to get to the top row": the six tiles are a grid three across, so up / down first walk its rows (selected tile ± 3), and only past the first or last row go to / from Let's Float!. A tile's row is no longer lost on up from the buttons: it returns to the selected tile.
+
+## Pushback buzz rumble, lower (2026-12-04)
+
+The owner: "also lower the volume down some more for the pushback warning." The 'buzz' channel (`rumble.js`): first-moment strength `BUZZ_MIN` 0.30 / 0.42 (was 0.40 / 0.55), full `BUZZ_TOP` 0.62 / 0.68 (was 0.85 / 0.90), over a fixed 3 mph from 28 mph (`physics.js` `BUZZ_RAMP`). The Workshop's "Pushback warning" Off sends level 0 to this channel (a speed wobble keeps its own). `tests/rumble.test.mjs` floor is 0.25 / 0.35. Not felt on a real pad.

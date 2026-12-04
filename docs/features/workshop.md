@@ -40,3 +40,9 @@ The full text, moved verbatim from CLAUDE.md ("How the owner works", Decisions a
     nor drawn. The board rests **tail down** on the bench.
     three.js, no DOM; `tests/boardstyle.test.mjs`); the style is saved as JSON in `tf-board`.
     Only the player's board takes it; friends keep their character colours and black bumpers.
+
+## Board tuning (2026-12-04)
+
+The owner: "I think in workshop we could have some board tuning settings and turning off pushback warning could be one of them." A small **Board tuning** card in the Workshop (`#wsTuneBox` in `workshop.js`): one switch, **Pushback warning** On (default) / Off. Saved as JSON in `tf-board-tune` (`boardstyle.js`: `TUNE_KEY`, `DEFAULT_TUNE`, `normaliseTune`, `parseTune`, `serialiseTune`; unknown keys are dropped, so more settings can be added; `tests/boardstyle.test.mjs`). `main.js` reads it at boot (`boardTune`, storage in try / catch), `Workshop.setTune` shows it, `onTune` saves it. It changes sound and rumble only (`sound.md`, "The buzz ramp, quieter, and an off switch"); the sim never reads it. Reset in the panel is still the colours only.
+
+Layout (the colour panel is full at 844 x 390 and 874 x 292, so the card is outside it): landscape, bottom left above the help line; a phone held upright, a pill top right beside Back. The switch is a 44 px `role="switch"` button; the controller reaches it like any button (`padui` ring over every visible `button` in the Workshop, A toggles). Screenshots at 844 x 390, 874 x 292 and 390 x 664 show everything in view with no panel scroll. Touch, gamepad and the saved value across a reload were not exercised by hand (headless only: a click toggled it and wrote `{"pushbackWarning":false}`).

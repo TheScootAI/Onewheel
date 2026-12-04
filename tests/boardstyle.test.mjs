@@ -1,7 +1,7 @@
 // The Workshop's board style: palette, saved JSON, and the colours the board is given.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { PALETTE, DEFAULT_STYLE, CHARACTER, GUARD_COLORS, GUARD_FALLBACK, normaliseStyle, parseStyle, serialiseStyle, railColor, bumperColor, colorName } from '../src/boardstyle.js';
+import { PALETTE, DEFAULT_STYLE, CHARACTER, GUARD_COLORS, GUARD_FALLBACK, normaliseStyle, parseStyle, serialiseStyle, railColor, bumperColor, colorName, TUNE_KEY, DEFAULT_TUNE, normaliseTune, parseTune, serialiseTune } from '../src/boardstyle.js';
 
 test('the palette is a dozen distinct lower-case hex colours, and the default bumper is in it', () => {
   assert.ok(PALETTE.length >= 10 && PALETTE.length <= 16);
@@ -126,4 +126,15 @@ test('the Workshop hero board: the riding board unchanged, same outline, tyre wi
   assert.ok(Math.abs(rh.gap) < 1e-6);
   console.log(`# rest angles: ride ${rr.angle.toFixed(4)}, hero ${rh.angle.toFixed(4)} (${restMs.toFixed(0)} ms for both)`);
   console.log(`# hero board:${h.meshes} meshes, ${h.tris} triangles, built in ${ms.toFixed(0)} ms (riding board ${r.meshes} / ${r.tris})`);
+});
+
+test('board tuning: the pushback warning is on by default; only an explicit false turns it off; bad text is the default', () => {
+  assert.equal(TUNE_KEY, 'tf-board-tune');
+  assert.deepEqual(DEFAULT_TUNE, { pushbackWarning: true });
+  for (const text of [null, undefined, '', '{', 'null', '42', '[]', '{"pushbackWarning":"no"}', '{"pushbackWarning":0}', '{}']) {
+    assert.deepEqual(parseTune(text), { pushbackWarning: true }, String(text));
+  }
+  assert.deepEqual(parseTune('{"pushbackWarning":false,"other":1}'), { pushbackWarning: false }, 'unknown keys are dropped');
+  assert.deepEqual(parseTune(serialiseTune({ pushbackWarning: false })), { pushbackWarning: false });
+  assert.deepEqual(normaliseTune({ pushbackWarning: true }), { pushbackWarning: true });
 });

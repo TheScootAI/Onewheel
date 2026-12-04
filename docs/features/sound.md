@@ -150,3 +150,22 @@ The owner: "change the haptic buzz pushback sound to start at 28mph.  and lower 
 ## In the background
 
 The owner: "When the game goes to the background it does not stop the sound.  So non other browser game can use the sound." `Sound.hide()` (visibilitychange hidden, pagehide): mute, pause the silent keep-alive `<audio>`, `audioSession.type = 'auto'`, `ctx.suspend()`; `wake()` does nothing while `away`. `show()` (visible, pageshow) and `unlock()` (any tap) undo it; a paused game stays muted. `tests/audio.test.mjs`. Unverified here: whether iOS then releases the speaker to another app or tab.
+
+## The buzz ramp, quieter, and an off switch (2026-12-04)
+
+The owner: "also lower the volume down some more for the pushback warning.  for me, it is always on.  I think in workshop we could have some board tuning settings and turning off pushback warning could be one of them." And asked: "The pushback sound was faster.  Was that because it is starting later so it is already at the max warning?" Yes. `sim.haptic` rose from `V_BUZZ` to the nosedive speed; moving `V_BUZZ` from 25 to 28 mph cut that window from 5 mph to 2 mph on the flat (4 downhill) and to **zero uphill** (nosedive 28: instantly full), and `SPEED_SCALE` 1.25 makes the speed cross it quicker. So the pulses (5 to 14 Hz) and the gain went from nothing to full almost at once, and a rider cruising at 28 to 30 heard a loud fast buzz.
+
+- **Fixed ramp**: `BUZZ_RAMP` 3 mph in `physics.js`: `haptic = max(clamp((sa - V_BUZZ) / BUZZ_RAMP, 0, 1), overload term)`, the same on every grade and either way of travel (`sa` is mirrored by `travelSign`). Zero below 28 mph, full at 31 (just past the flat nosedive). Redwood (25 mph cap) never buzzes. Thresholds, nosedive and falls are untouched.
+
+| mph | flat (nose 30) before / after | down (32) before / after | up (28) before / after |
+| --- | --- | --- | --- |
+| 28.5 | 0.25 / 0.17 | 0.13 / 0.17 | 1.00 / 0.17 |
+| 29 | 0.50 / 0.33 | 0.25 / 0.33 | 1.00 / 0.33 |
+| 29.5 | 0.75 / 0.50 | 0.38 / 0.50 | 1.00 / 0.50 |
+| 30 | 1.00 / 0.67 | 0.50 / 0.67 | 1.00 / 0.67 |
+| 31 | 1.00 / 1.00 | 0.75 / 1.00 | 1.00 / 1.00 |
+
+(Uphill the nosedive itself is at 28 mph, so the overload term of the haptic, which builds only past `noseV` while leaning on, is what warns there.)
+- **Quieter**: `Sound._warn` gain `0.25 * (0.03 + 0.11 * level)` (was `0.5 * (0.055 + 0.085 * level)`): 0.0075 at the first moment (-11 dB) and 0.035 at full (-6 dB). The first moment is now nearly inaudible; the level, pulse rate and pitch rise together over the 3 mph. The buzz node is silent (gain 0) whenever the level is 0, so it is not held on while cruising; a speed wobble still buzzes (`speedWobble` is not the pushback warning).
+- **Controller rumble**: `rumble.js` `BUZZ_MIN` 0.30 / 0.42 (was 0.40 / 0.55), new `BUZZ_TOP` 0.62 / 0.68 (was 0.85 / 0.90). The 70 ms pulse and cadence are unchanged. Not felt by anyone yet: if it is too faint on a pad, raise `BUZZ_MIN`.
+- **Pushback warning Off** (Workshop, "Board tuning", `boardstyle.js` `TUNE_KEY` `tf-board-tune`): `Sound.pushbackWarning` mutes the pushback part of the buzz sound and `main.js feel()` sends 0 to the 'buzz' rumble channel (a speed wobble still buzzes). The HUD text "Ease off - nosedive risk", the 22 mph beep pulse (`rumble.play('beep')`: kept, as the owner only asked about the buzz), `sim.haptic` and the tutorial's pushback beat read the sim and are unchanged. Not verified by ear or by hand: nobody here could hear or feel it.

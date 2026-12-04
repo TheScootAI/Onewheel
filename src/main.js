@@ -40,7 +40,7 @@ import { GroundCover, loadProps } from './world/groundcover.js';
 import { valleyCardsOn } from './world/meadowcards.js';
 import { aimOffset, BoardSim, laneOffset, steerToward, trailAim, trailSpeed, SW_HZ, speedScale, worldDt, SPEED_SCALE, SPEED_SCALE_KEY } from './rider/physics.js';
 import { makeBoard, poseBoard, setBoardColors, addHeadlight, aimHeadlight } from './rider/board.js';
-import { GUARD_COLORS, GUARD_FALLBACK, STYLE_KEY, bumperColor, parseStyle, railColor, serialiseStyle } from './boardstyle.js';
+import { GUARD_COLORS, GUARD_FALLBACK, STYLE_KEY, TUNE_KEY, parseTune, serialiseTune, bumperColor, parseStyle, railColor, serialiseStyle } from './boardstyle.js';
 import { Workshop, restAngle } from './workshop.js';
 import { GOOFY, offStyleOf, Rider } from './rider/rider.js';
 import { disposeSkin, fetchSkinFile, parseSkin } from './rider/skin.js';
@@ -413,6 +413,14 @@ async function boot() {
   let boardStyle = parseStyle(null);
   try {
     boardStyle = parseStyle(localStorage.getItem(STYLE_KEY));
+  } catch {
+    /* storage may be unavailable */
+  }
+  // The Workshop's board tuning (boardstyle.js): the pushback warning on or off. A sound / rumble setting only:
+  // the sim, its thresholds, the HUD text and a nosedive are the same either way.
+  let boardTune = parseTune(null);
+  try {
+    boardTune = parseTune(localStorage.getItem(TUNE_KEY));
   } catch {
     /* storage may be unavailable */
   }
@@ -1178,6 +1186,14 @@ async function boot() {
   workshop = new Workshop(renderer, {
     label: (n) => riderLabel(n),
     onBack: () => closeWorkshop(),
+    onTune(tune) {
+      boardTune = tune;
+      try {
+        localStorage.setItem(TUNE_KEY, serialiseTune(tune));
+      } catch {
+        /* storage may be unavailable */
+      }
+    },
     onChange(style) {
       boardStyle = style;
       try {
@@ -1194,6 +1210,7 @@ async function boot() {
     state = 'workshop';
     rumble.stop();
     input.takeActions();
+    workshop.setTune(boardTune);
     workshop.open(boardStyle, riderChoice);
   }
   function closeWorkshop() {
@@ -2182,7 +2199,8 @@ async function boot() {
   function feel() {
     rumble.pad = input.pad;
     const live = state === 'riding' && !sim.crashed && !respawning;
-    rumble.set('buzz', live ? sim.haptic : 0);
+    sound.pushbackWarning = boardTune.pushbackWarning; // (Off: no buzz sound, no rumble; the HUD text stays)
+    rumble.set('buzz', live && boardTune.pushbackWarning ? sim.haptic : 0);
     rumble.set('wobble', live ? sim.speedWobble : 0, (sim.swT * SW_HZ) / SCALE);
     rumble.set('scrape', live && sim.grounded ? sim.tailScrape : 0, (sim.tailT * SW_HZ) / SCALE); // (the tail on the dirt: physics.js "Tail drag")
     rumble.set('preload', live && sim.grounded && input.jump ? sim.preload : 0);

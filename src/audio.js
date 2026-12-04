@@ -823,9 +823,8 @@ export class Sound {
 
   /**
    * The board's own warnings, as a real Onewheel gives them: a short beep as pushback begins,
-   * then the "haptic buzz" - the motor buzzing in pulses under your feet - from 25 mph on,
-   * quicker and stronger the closer you get to the nosedive (30 mph on the flat, 32 downhill,
-   * 28 uphill: sim.haptic, 1 at the nosedive speed). rumble.js (main.js feel()) vibrates the device at the same level.
+   * then the "haptic buzz" - the motor buzzing in pulses under your feet - from 28 mph on,
+   * quicker and stronger over the next 3 mph (sim.haptic, physics.js BUZZ_RAMP). rumble.js (main.js feel()) vibrates the device at the same level.
    */
   _warn(sim, t) {
     const ctx = this.ctx;
@@ -853,8 +852,8 @@ export class Sound {
     }
     // (the owner: "remove the first pushback beep": no sound at 22 mph, sim.beep; it still drives the rumble pulse and the HUD.)
     // sim.haptic is the buzz, 0 below 25 mph (V_BUZZ), rising to 1 at the nosedive speed (physics.js noseSpeed) or as overload builds.
-    const level = sim.crashed ? 0 : clamp(Math.max(sim.haptic || 0, sim.speedWobble || 0), 0, 1); // (a speed wobble buzzes too: physics.js "Consequence")
-    const v = level > 0 ? 0.5 * (0.055 + 0.085 * level) : 0; // (0.65 until "lower the volume of it a bit", 2026-12-04; was 0.5 when the owner said "lower the volume of the pushback haptics", then "make pushback haptic sound a SMIDGE louder": 0.65)
+    const level = sim.crashed ? 0 : clamp(Math.max(this.pushbackWarning === false ? 0 : sim.haptic || 0, sim.speedWobble || 0), 0, 1); // (the Workshop's "Pushback warning" off silences the pushback buzz only: boardstyle.js tune) // (a speed wobble buzzes too: physics.js "Consequence")
+    const v = level > 0 ? 0.25 * (0.03 + 0.11 * level) : 0; // (2026-12-04 "lower the volume down some more": 0.0075 at the first moment, 0.035 at full; was 0.0275 to 0.07) // (0.65 until "lower the volume of it a bit", 2026-12-04; was 0.5 when the owner said "lower the volume of the pushback haptics", then "make pushback haptic sound a SMIDGE louder": 0.65)
     const b = this.buzz;
     b.g.gain.setTargetAtTime(v / 2, t, 0.03);
     b.depth.gain.setTargetAtTime(v / 2, t, 0.03);
