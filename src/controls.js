@@ -7,7 +7,7 @@
 import { REDWOOD_MAX } from './rider/physics.js';
 
 /** Redwood's share of Skyline's steer response near the stick's centre, rising to all of it at full lock (physics.js steerShape: a gentle line for a new rider, the sharpest bend still there; the owner: "maybe redwood should not only top out the speed but also make the turning less sensative so people don't go flying into the first tree"). */
-export const REDWOOD_STEER = 0.65;
+export const REDWOOD_STEER = 1; // was 0.65: "That steering change to redwood makes it to hard to turn.  Revert it"
 
 /**
  * Set a board up for a control mode: Redwood caps its speed at REDWOOD_MAX (25 mph) and never speed-wobbles

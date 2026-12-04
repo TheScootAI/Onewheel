@@ -228,7 +228,7 @@ const BEND_MARGIN = 0.9;
 // ---- steering: Redwood turns less per deflection (the owner: "Also maybe redwood should not only top out the speed
 // but also make the turning less sensative so people don't go flying into the first tree.")
 test('Redwood steers REDWOOD_STEER of Skyline near the centre, all of it at full lock; Skyline is untouched', () => {
-  assert.ok(REDWOOD_STEER > 0.5 && REDWOOD_STEER < 1, `${REDWOOD_STEER}`);
+  assert.ok(REDWOOD_STEER === 1, `${REDWOOD_STEER}`);
   const yawAt = (mode, stick, v = 8) => {
     const sim = new BoardSim([], 100);
     applyControls(sim, mode);
@@ -248,9 +248,8 @@ test('Redwood steers REDWOOD_STEER of Skyline near the centre, all of it at full
     assert.ok(Math.abs(sky.rate) > 0.1, `Skyline turns (${sky.rate})`);
     const want = steerShape(stick, REDWOOD_STEER) / stick; // 0.65 near the centre, 1 at full lock
     assert.ok(Math.abs(red.steer / sky.steer - want) < 0.001, `stick ${stick}: Redwood steer ${red.steer.toFixed(3)} / Skyline ${sky.steer.toFixed(3)} (want x${want.toFixed(3)})`);
-    if (Math.abs(stick) < 0.3) assert.ok(red.steer / sky.steer < 0.7, 'a small deflection turns about two thirds');
     if (Math.abs(stick) === 1) assert.ok(Math.abs(red.rate - sky.rate) < 1e-9, 'full lock is the same tightest turn');
-    else assert.ok(Math.abs(red.rate) < Math.abs(sky.rate), `stick ${stick}: Redwood yaws less (${red.rate.toFixed(3)} vs ${sky.rate.toFixed(3)})`);
+    else if (REDWOOD_STEER < 1) assert.ok(Math.abs(red.rate) < Math.abs(sky.rate), `stick ${stick}: Redwood yaws less`);
   }
   assert.deepEqual(yawAt('skyline', 0.6), yawAt(null, 0.6), 'Skyline is a plain board');
   assert.equal(steerShape(0.37, 1), 0.37);
