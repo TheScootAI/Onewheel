@@ -117,3 +117,7 @@ Moved from CLAUDE.md 2026-12-03, full text: Must not break: decided in `pileup.j
 ## Rules that must not break (moved from CLAUDE.md)
 
 Must not break: decided in `pileup.js` only, from `sim.crashed` (`PILE_V` 3 m/s; `V_PAST`); health as a fall (x0.8), never the ambulance alone; planned falls wait (`FALL_CLEAR`).
+
+### As CLAUDE.md had it (shortened there 2026-12-04, verbatim)
+
+(the owner: "Build it on the main game and it is if anyone falls and anyone else hits that player or board, they go down too. Anyone could hit anyone...it can be funny actually. Should have dialogs for it as well.") Not trail traffic. `src/pileup.js`, `buddy.js` `_avoid`, `chatter.js`; `tests/pileup.test.mjs`.

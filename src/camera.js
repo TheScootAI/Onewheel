@@ -82,6 +82,7 @@ export class ChaseCamera {
     this.inited = false;
     this.lookBack = false; // held: look behind (set by main.js tick() each frame)
     this.look = false; // looking back this frame (a hard cut: lookBack, never while crashed)
+    this.speedScale = 1; // the world's pace against the wall clock (main.js SCALE, physics.js SPEED_SCALE)
     this.others = []; // [{x, z}]: friends, kept off the reversed arm (set by main.js)
   }
 
@@ -101,7 +102,7 @@ export class ChaseCamera {
   /** @param at world point to look at (the rider's chest, or the body while it tumbles) */
   update(sim, at, input, dt) {
     this.t += dt;
-    const speed = Math.abs(sim.v);
+    const speed = Math.abs(sim.v) * this.speedScale; // (over the ground per wall second: its lead, distance, shake and field of view follow that)
     // A tumbling body flicks about and the camera must not follow every flick: in a wipe-out the
     // arm hangs from a point that drifts after the body. The owner: "when I fall the camera does a
     // lot of jiggling. It should not."

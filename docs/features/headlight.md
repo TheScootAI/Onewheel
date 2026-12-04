@@ -212,3 +212,7 @@ Must not break (moved from CLAUDE.md): decided at boot, never added or removed m
 Moved here word for word on 2026-12-03 to make room in CLAUDE.md (the owner's quotes stay there too).
 
 Then: "The race a little to hard now. ... Also the light is great. I think it needs to light the ground less and light the distance more. I was riding into the the sunset and the ground was all lit up, seemed like I would not be able to see the light there in that situation. It is good, just some tweaks.": the beam is now a narrow, nearly level cone aimed 60 m out (half-angle 18°, decay 0.5), the ground at the feet stays dark (`tests/headlight.test.mjs`).
+
+### As CLAUDE.md had it (shortened there 2026-12-04, verbatim)
+
+(the owner: "How hard would it be to have the lights in the front of the onewheel actually cast light on the sunset setting? There are some points that are a bit dark and it would look cool to have the headlight showing light. But is that costly for the GPU?"; "Yes go ahead with both") Sunset, High and Ultra: one SpotLight (no shadows) on the player's board. `timeofday.js` `headlightWanted` / `headlightLevel`, `board.js` `addHeadlight`, `env.js` spot guard; `tests/headlight.test.mjs`.

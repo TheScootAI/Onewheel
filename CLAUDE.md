@@ -81,8 +81,8 @@ Skills: `.claude/skills/`. Hooks (`.claude/settings.json`): `session-start.sh` i
   - Board is tuned to a Onewheel **GT-S**, with the owner's own speed numbers (2026-11-29: "Pushback
     beep at 22, haptic starts at 25, nosedive at 30, unless going down hill where it could get to
     32. Uphill maybe 28"): `V_PUSHBACK`, `V_BUZZ`, `noseSpeed(grade)` in `physics.js` (riding switch the same).
-    Friends' `V_MAX` stays 12.2 m/s (27 mph): a player holding more than that leaves them.
-    Timings: `speed.md`.
+    Friends: Features. Timings: `speed.md`.
+    **Speed scale** ("lets try adjusting the speed.  it still feels a slow."; "to be clear on speed.  What is 30mph now should be what 20 feels like I think"; picked "Real speed up 1.5x, numbers stay"; "i think it is a simple adjustment of the math is all for the speed."): the world plays `SPEED_SCALE` 1.5 times the wall clock (`main.js` `tick`; `?speedscale=1`: as before); sim and numbers untouched. `tests/speedscale.test.mjs`. Then "ok, finish what you started, but if I want to tweek it further just to get the feel of the speed, could we just change the formula and try it and then once I find the right feel then you do the rest of the physics work?": `?speedscale=<n>` is saved and shown on the build line; what waits: `speed.md`.
   - Default rider is **Rootbeer**, HowLau second (the owner: "Make rootbeer the first and default character.  Make howlau the second"; `DEFAULT_RIDER`). Shoe soles on the mannequin are dark, not white.
   - The rider **Rootbeer** is the owner (it was first labelled "You"), dressed from their photo ("Use this photo as reference and try the new technique",
     "Replace the old Rootbeer with this look"): `docs/features/rootbeer.md`. Change the look in
@@ -91,7 +91,7 @@ Skills: `.claude/skills/`. Hooks (`.claude/settings.json`): `session-start.sh` i
     Michelle. She needs a different hair style": a spiky violet pixie cut). No voices until
     `voices.json` has an entry: a character without one is silent. Recipes: `docs/features/characters.md`.
   - **HowLau** (display name exactly "HowLau"; id and file `howlau`) is a friend of the owner's, from a photo ("Make a character called HowLau for him") (`tools/rider_howlau.mjs`;
-    plate "59", left thigh).  Recipe: `docs/features/characters.md`.
+    plate "59", left thigh).  `characters.md`.
   - **Redwood (Easy) steers from anywhere on the touch screen** (the owner: "When in redwood mode there should only be the right stick for turning no matter where i touch. On the phone i tend to grab in the middle and sometimes it is the left stick and i can't turn"): superseded: touch splits as in Skyline (`steerOnly` unused).
   - Sticks (gamepad AND the two on-screen touch sticks, one mapping in
     `Input._sticks()`): left stick up/down = speed, right stick left/right = steer,
@@ -108,26 +108,25 @@ Skills: `.claude/skills/`. Hooks (`.claude/settings.json`): `session-start.sh` i
   - **Other people on the trail** ("Trail traffic": sparse, random, never solid, never in the way; lines are one table, `SHOUTS` in `passersby.js`). Onewheelers hold 32 mph ("The NPCs that pass by on the onewheel need to maintain like 32mph even around corners so they take off. I was able to keep up and even get ahead of him and since he looks bad, it is not great.": `ONEWHEEL_SPEED`).
   - **The camera stays calm in a wipe-out** ("when I fall the camera does a lot of jiggling.
     It should not"): `FALL_FOLLOW` in `camera.js`.
-  - **Speed is top centre; the segment timer, battery, distance, health and `#top` are top left** (the owner: "The speed should be in the top center of the screen.  And then move the timer to where the speed is now"; the left thumb covers the
-    bottom left). Under the timer, `#top` "TOP 26.0 mph · BEST 27.4" (the owner: "we should record your
-    top speed in the upper left"): this ride's and the best ever (`tf-top-speed`); a new best toasts "New top speed 26.0 mph". `docs/features/speed.md`.
+  - **Speed is top centre; the timer, battery, distance, health and `#top` top left** (the owner: "The speed should be in the top center of the screen.  And then move the timer to where the speed is now"). `#top` "TOP 26.0 mph · BEST 27.4" (the owner: "we should record your
+    top speed in the upper left"; `tf-top-speed`); a best toasts "New top speed 26.0 mph". `speed.md`.
   - **Friends, not a race.** Up to two riders come along ("we are friends on an adventure
-    ride together"): they let you pass ("if I send it and get in front for a bit that is fine"), catch up and take the front again ("the closest to a race we get"). No timer, positions or score; the taunt is opt-in ("Taunt"). Picked on the Friends step (Solo = none); "friends should default to Howlau and Gent". Behaviour: `docs/features/friends.md`.
-- **How steep is "steep"**: +18 m over 30 m (about 107% grade), climbed with side-to-side turns ("When I had said STEEP, I meant this!"); no mountain-grade defaults. `docs/features/editor.md`.
+    ride together"): they let you pass ("if I send it and get in front for a bit that is fine"), catch up and take the front again ("the closest to a race we get"). No timer, positions or score; the taunt is opt-in ("Taunt"). Picked on the Friends step (Solo = none); "friends should default to Howlau and Gent". `friends.md`.
+- **How steep is "steep"**: +18 m over 30 m (about 107% grade), climbed with side-to-side turns ("When I had said STEEP, I meant this!"); no mountain-grade defaults. `editor.md`.
 - The owner plays on a phone held sideways (about 844 x 390 CSS px). Default is **High** everywhere, a phone included
   ("default to high quality not low", 2026-11-29): `pickQuality`, key `tf-quality-v2`; `adapt.js` sheds load. Ultra Lite was removed ("ultra lite is still unplayable.  So no need for it."). The
-  whole title screen must fit that height (`@media (max-height: 480px)` in `index.html`); for performance ask for the pause menu's FPS readout.
+  title screen must fit that height (`index.html`); for performance ask for the pause menu's FPS readout.
 - **Sound has to be heard on the phone's own speaker** ("I am not hearing sound"). Keep all three fixes (a tap, the silent switch, `LEVEL`: `sound.md`). The
   owner then said "the voices need to be louder": `VOICE_RMS` 0.11 / `VOICE_PEAK` 0.41, and the riding bed
-  ducks to `DUCK` 0.4 under a spoken line. Later: "sound is not working from the start, i have to go in and adjust the sound to get it to work" (`sound.start()` on the first tap anywhere). Then "the sound is gone until i touch the screen again": pause only mutes. **There is no sound on / off
-  control** (removed at the owner's request, 2026-11-29: no Sound button or M key, an old `tf-mute` ignored). The speed-rush wind is muted ("lets try muting the background \"Wind\" sound": `WIND_LEVEL` 0, `sound.md`).
+  ducks to `DUCK` 0.4 under a spoken line. Later: "sound is not working from the start, i have to go in and adjust the sound to get it to work" (`sound.start()` on the first tap). Then "the sound is gone until i touch the screen again": pause only mutes. **There is no sound on / off
+  control** (removed at the owner's request, 2026-11-29). The wind is muted ("lets try muting the background \"Wind\" sound": `WIND_LEVEL` 0, `sound.md`).
 - **The tyre on dirt is the sound the owner cares about** ("the sound of the tire going
   over dirt when you are on a trail that is VERY ASMR"): `gritBuffer` in `audio.js`, separate grains. Made sandier: "less gravel and more sandy"; the gravel was "annoying, not ASMR" (10 dB down), "a smidge lower" (2 dB); then "still hard
-  on the ears": `GRIT_LEVEL` 0.12. Details: `docs/features/sound.md`.
-- **Bridge planks** (the owner: "a sound effect for going over bridges that sounds like going over wood planks. Thump Thump Thump Thump Thump real fast"): `Sound._planks()` in `audio.js`; `docs/features/sound.md`.
+  on the ears": `GRIT_LEVEL` 0.12. `sound.md`.
+- **Bridge planks** (the owner: "a sound effect for going over bridges that sounds like going over wood planks. Thump Thump Thump Thump Thump real fast"): `Sound._planks()`; `sound.md`.
 - **Pushback beep and haptic buzz** (the owner: "When I hit pushback there should be a slight
   beep, then haptic feedback as it approaches nosedive territory. That is what the real onewheel
-  does"). `sim.beep` (22 mph), `sim.haptic` (25 mph to the nosedive speed); `Sound._warn()` ("just one beep", twice
+  does"). `sim.beep`, `sim.haptic`; `Sound._warn()` ("just one beep", twice
   "a bit quieter"), `rumble.js`; the HUD says "Ease off — nosedive risk". `tests/physics.test.mjs`; `sound.md`.
   Then "Also there is no haptic feedback in the controller when I hit pushback": firmer. "remove the first pushback beep": no 22 mph sound. "lower the volume of the pushback "haptics"": the buzz sound is half (`Sound._warn`).
 - **Voices** (the owner: "dialog voices for things like when people fall to make comments and
@@ -322,7 +321,7 @@ Each entry: request, code, test, rules that must not break, write-up. Owner quot
 Details: `docs/features/mountains.md`.
 
 ### Sidewinder
-The Sierra Sidewinder downhill (the owner: recreate "the best onewheel trail" from its GPX; then "Build it as a separate ride from the menu as well as a spot you come to?"): a two-slot zone of bermed switchbacks, down only. `world/sidewinder.js`, `land.js`, `course.js`; `tests/sidewinder.test.mjs`, `tests/sidewinder-course.test.mjs`.
+The Sierra Sidewinder downhill (the owner: recreate "the best onewheel trail" from its GPX; then "Build it as a separate ride from the menu as well as a spot you come to?"). `world/sidewinder.js`, `land.js`, `course.js`; `tests/sidewinder.test.mjs`, `tests/sidewinder-course.test.mjs`.
 No menu pick now ("Remove the option for endless ride and sidewinder.  It is always endless trail"): `?course=sidewinder` is dev only.
 Must not break: a mountain's zigzag with other numbers (`SW_G`); `setCourse` runs before anything samples the land.
 Details: `docs/features/sidewinder.md`.
@@ -349,7 +348,7 @@ Details: `docs/features/berms-pump-tracks.md`.
 Details: `docs/features/berm-jumps.md`.
 
 ### Flow sections
-(the owner: "Another good couple of features would be for a section to have like 8-10 high berms alternating on either side of the trail so you can ride up one, turn, ride down and back up the other side.  It is very flowy."; then "Those 8 berms that we did need to be spaces closer. Want to be able to go right down one and up the other. So they need to overlap a bit.") Nine 1.4 m berms 17 m apart (apex to apex), overlapping (`flowWall`), at z 522 and 44106. `land.js` "Flow sections" (`FLOW_LIST`); `tests/flow.test.mjs`.
+(the owner: "Another good couple of features would be for a section to have like 8-10 high berms alternating on either side of the trail so you can ride up one, turn, ride down and back up the other side.  It is very flowy."; then "Those 8 berms that we did need to be spaces closer. Want to be able to go right down one and up the other. So they need to overlap a bit.") Nine overlapping 1.4 m berms (`flowWall`), at z 522 and 44106. `land.js` "Flow sections" (`FLOW_LIST`); `tests/flow.test.mjs`.
 Details: `docs/features/flow-section.md`.
 
 ### Steep drops
@@ -362,7 +361,7 @@ Must not break: pickers read place records, `smoothBase`, curvature only; from 1
 Details: `docs/features/long-steeps.md`.
 
 ### Tail drag
-(the owner: "Now there is a down side of these hills and that is going down them. The tail drags and make a scraping sound and you loose control. The rider must commit and lean forward or go down hard! It is one of the hardest and most fun things to do, so we will spend some time to get it right."; then "So when heading down hill and pressing forward, the board should tilt down slightly so it is not scraping. That is why you need to commit and go! The riders should be saying something about that as well on these steeps. Most of my falls are going down these and also the most satisfying moments of riding one out.") Down a face past about 37% the tail drags until the rider leans on; stopped on it, a hard fall (cause 'tail'). `physics.js` "Tail drag", `health.js`, `audio.js` `_scrape`, `chatter.js` steep*; `tests/tailscrape.test.mjs`.
+(the owner: "Now there is a down side of these hills and that is going down them. The tail drags and make a scraping sound and you loose control. The rider must commit and lean forward or go down hard! It is one of the hardest and most fun things to do, so we will spend some time to get it right."; then "So when heading down hill and pressing forward, the board should tilt down slightly so it is not scraping. That is why you need to commit and go! The riders should be saying something about that as well on these steeps. Most of my falls are going down these and also the most satisfying moments of riding one out.") Past about 37% down; stopped on it, a fall (cause 'tail'). `physics.js` "Tail drag", `health.js`, `audio.js` `_scrape`, `chatter.js` steep*; `tests/tailscrape.test.mjs`.
 Must not break: the player only (`sim.tailDrag`; off, friends bit for bit); mirrored by `travelSign`.
 Details: `docs/features/tail-drag.md`.
 
@@ -383,24 +382,25 @@ Must not break: never solid, never in the way; onewheelers hold `ONEWHEEL_SPEED`
 Details: `docs/features/traffic.md`.
 
 ### Friends
-Up to two riders on real `BoardSim`s (decision above; the owner: "the other riders match my speed too well. If I slow down they should not slow right down. Fine for them to get ahead of me and then realize it and slow a bit for me to catch up. Or get way ahead and pull over and wait for slow poke ... and have a comment about it", "the other riders should just slow a bit here and there to let me get in front", "Don't let riders clip through each other"). `rider/buddy.js` (lead, pace, wait, yield, ponder, pit, chase), `rider/friends.js`; `tests/buddy.test.mjs`.
+Up to two riders on real `BoardSim`s (decision above; the owner: "the other riders match my speed too well. If I slow down they should not slow right down. Fine for them to get ahead of me and then realize it and slow a bit for me to catch up. Or get way ahead and pull over and wait for slow poke ... and have a comment about it", "the other riders should just slow a bit here and there to let me get in front", "Don't let riders clip through each other"). `rider/buddy.js`, `rider/friends.js`; `tests/buddy.test.mjs`.
 Then (2026-12-01): "other riders are not able to get in front of me anymore.  they are always way back.": left behind at a slow place, a friend chases to the front (`LEFT_BEHIND`).
+Then (2026-12-04): "I am riding with Michelle and Pixie and they are not keeping up with me at all.  Even if I taunt them they can't catch up.": a friend's ceiling is its board's, 1 mph under the nosedive (`topSpeed`; `V_FAR` far behind).
 Must not break: distances are metres of trail (`trailLength`), never `s`; riders up are solid (`separate`).
 Details: `docs/features/friends.md`.
 
 ### Taunt
-(the owner: "And I want a way to taunt the friends. L1 on the controller should give them a verbal taunt and then they will ride more aggressively and it will feel more like a race. Press it again to verbally move back to a friendly pattern.") L1 / LB or key G toggles the friends race / friendly (every ride starts friendly; Solo nothing); lines `TAUNT_LINES` in `tools/voices.mjs`. `buddy.js` race mode; `tests/taunt.test.mjs`.
+(the owner: "And I want a way to taunt the friends. L1 on the controller should give them a verbal taunt and then they will ride more aggressively and it will feel more like a race. Press it again to verbally move back to a friendly pattern.") L1 / LB or key G toggles the friends race / friendly; lines `TAUNT_LINES` in `tools/voices.mjs`. `buddy.js` race mode; `tests/taunt.test.mjs`.
 Then (2026-12-03): "We also need to work on the other riders when we taunt. They just seem to match my speed. We were going 20 together and then I floored it and they just stayed right in front of me at the same distance. They need some racing logic if we can.", then "The race a little to hard now. They seem to just go at max speed now. it is better, but I could not catch them at all.": racing friends ride their own pace (`RACE_PACE`), never the player's speed.
 Details: `docs/features/taunt.md`.
 
 ### Look behind
-(the owner: "i want to press a button to have a look behind me camera. r1 on the controller."; R1 as in Sticks above) Hold RB / R1 (button 5) or key B: a hard cut to the front of the board looking back ("for the reverse camera just have it swtich to reverse, not spin around"; `tests/lookback.test.mjs`).
+(the owner: "i want to press a button to have a look behind me camera. r1 on the controller."; R1 as in Sticks above) Hold RB / R1 or key B: a hard cut to the front of the board looking back ("for the reverse camera just have it swtich to reverse, not spin around"; `tests/lookback.test.mjs`).
 Must not break: riding only, never in a fall; still third person; a held Look button on touch; RB is still next step in menus.
 Details: `docs/features/controls.md`.
 
 ### Body collision
-(the owner: "i think the collision with objects (rocks, boulders, trees, etc) is for the board only and not the rider. If either hit things you should fall.") The body hits solids too: over `BODY_CRASH` 2.4 m/s a fall. `physics.js` `_bodyHit`, `collideAbove`; `tests/bodycollide.test.mjs`.
-Then: "I was able to ride right through all these objects.   All objects like these should be collisions": fences, benches, cairns, chimneys, posts, tower bases.
+(the owner: "i think the collision with objects (rocks, boulders, trees, etc) is for the board only and not the rider. If either hit things you should fall.") Over `BODY_CRASH` 2.4 m/s a fall. `physics.js` `_bodyHit`, `collideAbove`; `tests/bodycollide.test.mjs`.
+Then: "I was able to ride right through all these objects.   All objects like these should be collisions".
 Details: `docs/features/body-collision.md`.
 
 ### Voices
@@ -412,7 +412,7 @@ Conversations (`CONVOS`, 56): their rules in `voices.md`; new ones at the END, i
 Details: `docs/features/voices.md`; recording log `docs/voices.md`.
 
 ### Pile-ups
-(the owner: "Build it on the main game and it is if anyone falls and anyone else hits that player or board, they go down too. Anyone could hit anyone...it can be funny actually. Should have dialogs for it as well.") Not trail traffic. `src/pileup.js`, `buddy.js` `_avoid`, `chatter.js`; `tests/pileup.test.mjs`.
+(the owner: "Build it on the main game and it is if anyone falls and anyone else hits that player or board, they go down too. Anyone could hit anyone...it can be funny actually. Should have dialogs for it as well.") `src/pileup.js`, `buddy.js` `_avoid`, `chatter.js`; `tests/pileup.test.mjs`.
 Must not break: decided in `pileup.js` only, from `sim.crashed`; health as a fall, never the ambulance alone.
 Details: `docs/features/pileups.md`.
 
@@ -461,7 +461,7 @@ Must not break: damage only in `onCrash`, the player's; a 30 mph+ nosedive is ne
 Details: `docs/features/health.md`.
 
 ### Art styles and the launch page
-(the owner: "Ok, I just love all the art styles.  On the first start page that just had the Click to Float button, we can add in the different art styles to select to load up.  Can we load that screen real quick and then load the rest of the app after with the correct textures."; "sorry I meant this page.  I just want 1-6, not 7 and 8.") `src/styles.js` (no imports, no three.js, no DOM), `index.html` `#launch`, `tests/styles.test.mjs`.
+(the owner: "Ok, I just love all the art styles.  On the first start page that just had the Click to Float button, we can add in the different art styles to select to load up.  Can we load that screen real quick and then load the rest of the app after with the correct textures."; "sorry I meant this page.  I just want 1-6, not 7 and 8.") `src/styles.js`, `index.html` `#launch`, `tests/styles.test.mjs`.
 Must not break: a look only; Original is the fallback, its shader text byte for byte.
 Details: `docs/features/art-styles-plan.md`.
 
@@ -476,12 +476,12 @@ Must not break (all four): Original's shader text byte for byte; the same collid
 Details: `style-cartoon.md`, `style-storybook.md`, `style-pixar.md`, `style-lowpoly.md`.
 
 ### Headlight
-(the owner: "How hard would it be to have the lights in the front of the onewheel actually cast light on the sunset setting? There are some points that are a bit dark and it would look cool to have the headlight showing light. But is that costly for the GPU?"; "Yes go ahead with both") Sunset, High and Ultra: one SpotLight (no shadows) on the player's board. `timeofday.js` `headlightWanted` / `headlightLevel`, `board.js` `addHeadlight`, `env.js` spot guard; `tests/headlight.test.mjs`.
+(the owner: "How hard would it be to have the lights in the front of the onewheel actually cast light on the sunset setting? There are some points that are a bit dark and it would look cool to have the headlight showing light. But is that costly for the GPU?"; "Yes go ahead with both") Sunset, High and Ultra: one SpotLight, no shadows. `timeofday.js` `headlightWanted` / `headlightLevel`, `board.js` `addHeadlight`, `env.js` spot guard; `tests/headlight.test.mjs`.
 Then: "The race a little to hard now. ... Also the light is great. I think it needs to light the ground less and light the distance more. I was riding into the the sunset and the ground was all lit up, seemed like I would not be able to see the light there in that situation. It is good, just some tweaks.": a narrow beam aimed far out.
 Details: `docs/features/headlight.md`.
 
 ### Step off at a stop, quick stop
-(the owner: "Is it possible that when a rider stops he steps off the board and the board drops to it's resting position. They can keep their rear foot on and take the other foot off and put their hands on their hips? Or maybe there is a button to do it, which would allow us to try to perform a quick stop. and then when I press forward he puts his front foot back on and goes.") Stood still 0.8 s, no input: front foot down, hands on hips, board on its tail; X / Square or key X: a quick stop moving, off / on stopped. `rider/stepoff.js`, `physics.js` `QS_*`, `rider.js`, `poseBoard(…, rest)`; `tests/stepoff.test.mjs`.
+(the owner: "Is it possible that when a rider stops he steps off the board and the board drops to it's resting position. They can keep their rear foot on and take the other foot off and put their hands on their hips? Or maybe there is a button to do it, which would allow us to try to perform a quick stop. and then when I press forward he puts his front foot back on and goes.") By itself at a stop; X / Square or key X: the quick stop. `rider/stepoff.js`, `physics.js` `QS_*`, `rider.js`, `poseBoard(…, rest)`; `tests/stepoff.test.mjs`.
 Must not break: a look only; the quick stop never falls or nosedives, mirrored by `travelSign`.
 Then: "The foot off at a stop is great, but the rider steps off backwards and face forward, not foot forward.  Although if you want to leave that animation for Trooper and the Robot, it might be their signature moves?   Also, the stop button is good, but if I press that, it should be a hard slam of the back down to the ground and it will scrape like the downhill adjustments you are doing and it will stop faster because it has the motor and the drag stopping you.  Then the foot comes off right before it stops and you are so cool." A slammed tail (`QS_SCRAPE`, never `tailLoad`); foot forward but Trooper, Bolt (`OFF_STYLE`). Then "i meant left!   It is at the right distance though.  Just wrong side of the board.  And they should start in this position when the game starts.": heel side, goofy mirrored; rides start stepped off.
 Details: `docs/features/step-off.md`.
@@ -519,7 +519,7 @@ Must not break: game time, the player only; a fall only costs time (`respawned`)
 Details: `docs/features/segments.md`.
 
 ### Burnt forest
-(the owner: "Dis you ever do a burnt forrest section?" then "Ok, if you just use the trees we have with no texture or leaves they look burnt.  Try that first.  Try 400m") Leafless charcoal trees on char and ash. `world/burnplan.js`; `tests/burn.test.mjs`.
+(the owner: "Dis you ever do a burnt forrest section?" then "Ok, if you just use the trees we have with no texture or leaves they look burnt.  Try that first.  Try 400m") `world/burnplan.js`; `tests/burn.test.mjs`.
 Must not break: only pictures, checkpoints and segments import burnplan.js.
 Then "Add just a couple of flowers in the burnt forrest as signs of hope.  Just a couple.": `hopeFlowers` (2 to 12 a burn, off the tread).
 Details: `docs/features/burnt-forest.md`.

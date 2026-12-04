@@ -77,6 +77,47 @@ file downloaded once; friends' files start after the player's own). Things learn
   calls and 62k triangles on Low.
 - **Long bridges** (2026-12-01): on a long bridge's 2.5 m deck friends ride single file down the middle and nobody passes (`deckHold` in `buddy.js`, from 20 m before the deck to 8 m after). Side by side, `separate` pushed a friend over the edge into the river. `docs/features/long-bridges.md`.
 
+## Keeping up with a fast player (2026-12-04)
+
+The owner: "I am riding with Michelle and Pixie and they are not keeping up with me at all.  Even if I taunt them they
+can't catch up." Measured before the change (headless, `tests/pileup-crew.mjs`: the autopilot player, two friends, no
+planned falls, 60 s): at a shown 15 and 20 mph the friends were in front or within a few metres; holding 26 to 27 mph
+they were 12 to 64 m behind and not closing, friendly, and 28 to 43 m behind in race mode. Three causes:
+
+1. **The ceiling.** `V_MAX` 12.2 m/s (27 mph) was a friend's top speed everywhere, and the player's board goes to 30
+   (32 downhill). A player at 27 or more was never caught. Now a friend's ceiling is its own board's:
+   `Buddy.topSpeed(s)`, `NOSE_MARGIN` (1 mph) under the nosedive speed here and up the climb ahead: 29 mph on the flat,
+   up to `V_TOP` 13.86 m/s (31 mph) down a descent, `V_MAX` up a climb (as before: the nosedive there is 28). It is a
+   ceiling, not a pace: under 27 mph nothing changes.
+2. **Left far behind** (a ponder at a lip, a fall, a slow place while the player rode on at 27): closing at 1 mph takes
+   minutes. From `FAR_BACK` 15 m of trail behind the player the ceiling rises, to `V_FAR` 14.75 m/s (33 mph: more than
+   a player can hold) by 40 m. A friend's board never nosedives (`_drive`), and this happens behind the camera; inside
+   15 m it is an honest board again. Not in single file (a brush run, a slow area, a long deck).
+3. **A chase fell off things.** Chasing (friendly) a friend rides faster than the player, and at 23 mph one went off a
+   short bridge's side at z 6274 (so before this change too), then was 60 m back. A friendly chase now takes a racing
+   friend's care: the bends ahead at `RACE_GRIP` (`raceBend`) and a short bridge down its middle at `V_SPAN` (22 mph)
+   (`_chaseSpeed`, the span lane). No `RACE_CORNER` handicap.
+
+Race mode: behind the player a racing friend rode `RACE_CHASE` (25.5 mph), so a taunt could not bring one back. Now its
+pace rises with how far back it is, from `RACE_CHASE` at `RACE_BACK` 4 m behind to `topSpeed` at 14 m (and `V_FAR`
+beyond `FAR_BACK`), and the `RACE_CORNER` handicap in the bends fades with it. Still never the player's speed: only the
+gap. In front it is as it was: its own 22 to 25 mph, catchable.
+
+After (same harness, gaps of the two friends at 60 s, m of trail, - is behind; the player's mean shown speed):
+
+| start z | player | friendly before | friendly after | race before | race after |
+| --- | --- | --- | --- | --- | --- |
+| 420 | 22.3 mph (bends) | -1 / -1 | -1 / -1 | -37 / -35 | -10 / -11 |
+| 3300 | 26.9 mph | -12 / -14 | -1 / -3 | -37 / -36 | -15 / -16 |
+| 6100 (a steep drop they stop at, then a bridge) | 25.7 mph | -48 / -64, one fall | -23 / -10 | -43 / -28 | -17 / -15 |
+| 9000 | 21.6 mph | -14 / 1, one fall | -10 / 1, one fall | -26 / -10 | -11 / -4 |
+
+At a shown 15 and 20 mph every number is as before (in front or within 7 m; racing they pull away). Still true: a
+player holding the very nosedive speed inches away from a friend near them (1 mph), and is caught when they ease off;
+a friend leading at 26 mph can still come off at a drop (the fall at z 9362 is theirs, not a chase's). `SPEED_SCALE`
+changes none of this: friends and player share the world's clock. Pinned by `tests/buddy.test.mjs` ("a fast player is
+not left") and `tests/taunt.test.mjs`. Supersedes "a player holding over 27 mph leaves them" below and in `speed.md`.
+
 ## Left behind, and back in front (2026-12-01)
 
 The owner: "other riders are not able to get in front of me anymore.  they are always way back."
@@ -187,3 +228,7 @@ Moved from CLAUDE.md 2026-12-03, full text: Must not break: distances to people 
 
 
 Moved from CLAUDE.md 2026-12-03, full text: Must not break: distances are metres of trail (`trailLength`), never `s`; riders up are solid (`separate`), one down is a pile-up; check the four-place friends screenshot before changing leads, sides or the lift.
+
+### As CLAUDE.md had it (shortened there 2026-12-04, verbatim)
+
+Up to two riders on real `BoardSim`s (decision above; the owner: "the other riders match my speed too well. If I slow down they should not slow right down. Fine for them to get ahead of me and then realize it and slow a bit for me to catch up. Or get way ahead and pull over and wait for slow poke ... and have a comment about it", "the other riders should just slow a bit here and there to let me get in front", "Don't let riders clip through each other"). `rider/buddy.js` (lead, pace, wait, yield, ponder, pit, chase), `rider/friends.js`; `tests/buddy.test.mjs`.

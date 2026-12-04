@@ -272,13 +272,28 @@ test('on their own, racing friends stay on the tread: bridges in a bend, a brush
   }
 });
 
+// The owner (2026-12-04): "I am riding with Michelle and Pixie and they are not keeping up with me at all.  Even if I taunt them
+// they can't catch up." Behind the player a racing friend rode RACE_CHASE (25.5 mph): a player at 27 was gone. Its pace now rises
+// with how far back it is (RACE_BACK, then V_FAR), never with the player's speed. Before: 28 to 43 m behind at a minute, not closing.
+test('taunted, a fast player does not lose them: behind a player flat out in Skyline both racing friends hold within 15 m', () => {
+  for (const start of [3300, 6100, 14200]) {
+    const w = crew({ start, falls: false, speed: 29.5 * MPH });
+    for (const b of w.buddies) b.mode = 'race';
+    w.run(60);
+    for (const b of w.buddies) assert.ok(b.gap > -18, `from z ${start}: ${b.gap.toFixed(0)} m at 60 s`);
+    w.run(30);
+    for (const b of w.buddies) assert.ok(b.gap > -15, `from z ${start}: ${b.gap.toFixed(0)} m at 90 s`);
+    assert.equal(w.falls.friends, 0, `from z ${start}: no friend fell`);
+  }
+});
+
 // Friendly is not touched by any of it: these rides (autopilot player, two friends, planned falls on, the mode never toggled)
 // were hashed at the commit BEFORE racing changed (575933e) and must stay bit for bit. A hash that moves means friendly
 // (z 8200 re-pinned 2026-12-03: it rides over the wave at s 8564, whose humps are now 4.8 m apart; the other four did not move.)
 // riding changed: if that was meant, re-make the table from this loop; if not, find what leaked.
 const FRIENDLY = [
   [420, 20, 60, '4e7d77f89cdc0034'],
-  [8200, 20, 130, '69d09718d497045e'],
+  [8200, 20, 130, 'ba8efbe4d265d56a'], // (re-pinned 2026-12-04, meant: in this ride a friend falls and CHASES, and a friendly chase now takes the bends ahead at RACE_GRIP and a short bridge down its middle, and may ride to its board's ceiling: buddy.js _chaseSpeed, topSpeed. The other four have no chase over 27 mph or near a bend's limit and did not move)
   [12100, 13, 60, '870002b11ce3174c'],
   [5200, 25, 45, '064400be2cfe9509'],
   [21000, 8, 45, 'f5cd6f1a8e47d002'],

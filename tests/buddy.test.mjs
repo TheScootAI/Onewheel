@@ -10,6 +10,7 @@ import { world } from './passersby-harness.mjs';
 import { nearestTrail, trailHeading } from '../src/world/land.js';
 import { autopilotSteer, autopilotThrottle, cruise, DT, offLine } from './helpers.mjs';
 import { slowZone } from '../src/world/slowplan.js';
+import { crew } from './pileup-crew.mjs';
 
 /** A player on autopilot with two buddies. `speed(t)` is the player's target speed. */
 function group(start, falls = false, yields = false, ponders = false) {
@@ -364,4 +365,35 @@ test('left behind at a slow place, a friend chases and leads again soon after, n
     assert.ok(worst[i] < -10, `friend ${i} was never left behind (${worst[i].toFixed(1)} m): this tests nothing`);
     assert.ok(back[i] !== null && back[i] < 25, `friend ${i} in front again after ${back[i]?.toFixed(1)} s`);
   }
+});
+
+// The owner (2026-12-04): "I am riding with Michelle and Pixie and they are not keeping up with me at all.  Even if I taunt them
+// they can't catch up." A friend's ceiling was V_MAX (27 mph) and the player's board goes to 30: holding 26 to 27 mph they were
+// 12 to 64 m behind after a minute and not closing (measured before the change: docs/features/friends.md "Keeping up with a fast
+// player"). Now the ceiling is the friend's own board's (topSpeed), V_FAR when left far behind, and a chase is careful on bridges.
+test('a fast player is not left: flat out in Skyline (26 to 27 mph where the trail allows) both friends are with them after a minute and a half', () => {
+  const MPH = 2.23694;
+  for (const start of [3300, 6100, 14200]) {
+    const w = crew({ start, falls: false, speed: 29.5 / MPH }); // (asks for 29.5: pushback holds the autopilot at 26 to 27 on the straights)
+    let top = 0;
+    let over = -Infinity;
+    const at60 = [];
+    w.run(60, () => {
+      top = Math.max(top, Math.abs(w.player.v));
+      for (const b of w.buddies) if (b.gap > -15 && b.sim.grounded && !b.sim.crashed) over = Math.max(over, Math.abs(b.sim.v) - b.sim.noseV);
+    });
+    for (const b of w.buddies) at60.push(b.gap);
+    w.run(30, () => {
+      for (const b of w.buddies) if (b.gap > -15 && b.sim.grounded && !b.sim.crashed) over = Math.max(over, Math.abs(b.sim.v) - b.sim.noseV);
+    });
+    assert.ok(top > 26 / MPH, `from z ${start}: the player got to ${(top * MPH).toFixed(1)} mph`);
+    assert.equal(w.falls.friends, 0, `from z ${start}: no friend fell keeping up`);
+    for (const g of at60) assert.ok(g > -28, `from z ${start}: ${g.toFixed(0)} m at 60 s (z 6100 has a steep drop they stop at; it was -48 / -64)`);
+    for (const b of w.buddies) assert.ok(b.gap > -15, `from z ${start}: friend ${b.index} within 15 m at 90 s (${b.gap.toFixed(0)} m)`);
+    assert.ok(over < -0.3, `from z ${start}: near the player a friend stays under its board's nosedive speed (${over.toFixed(2)} m/s)`);
+  }
+  // on a straight stretch they are right there at a minute (it was -12 / -14)
+  const w = crew({ start: 3300, falls: false, speed: 29.5 / MPH });
+  w.run(60);
+  for (const b of w.buddies) assert.ok(b.gap > -8, `z 3300 at 60 s: ${b.gap.toFixed(0)} m`);
 });
