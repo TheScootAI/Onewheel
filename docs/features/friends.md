@@ -64,7 +64,7 @@ file downloaded once; friends' files start after the player's own). Things learn
   them standing on the player.
 - A friend gets `ASSIST` on top of its motor up to `V_MAX` (12.2 m/s, 27 mph) and its `overload` is
   cleared every step, or it could never get back in front of a rider who did not wait. The
-  player's board goes to 30 mph before the nose drops, so a player holding over 27 mph leaves them.
+  player's board goes to 30 mph before the nose drops, so a player holding over 27 mph leaves them. (Superseded 2026-12-04: "Keeping up with a fast player" below.)
   Friends ignore tread rocks and roots (`sim.obstacles = false`) and their planned falls
   are a timer (`FALL_EVERY`), never near water; they still hit trees and cabins.
 - A friend gets up without a fade: `Rider.endFall(seconds)` eases every joint from where
@@ -114,15 +114,28 @@ After (same harness, gaps of the two friends at 60 s, m of trail, - is behind; t
 | 6100 (a steep drop they stop at, then a bridge) | 25.7 mph | -48 / -64, one fall | -23 / -10 | -43 / -28 | -17 / -15 |
 | 9000 | 21.6 mph | -14 / 1, one fall | -10 / 1, one fall | -26 / -10 | -11 / -4 |
 
-The whole trail (a start every 1 km from z 300 to 30300, 75 s each, the autopilot player aiming at 29.5 mph, the code
-before against the code after, both modes: 62 rides each). Friends' falls: before 3 `brush`, 2 `landing`, 1 `water`;
-after 3 `brush`, 1 `landing`. Race gaps closed everywhere (z 3300: -50 / -52 to -10 / -11; z 18300: -96 / -55 to
--25 / -10). Friendly, the friends end within about 15 m but at z 300 (-16 / -1), z 20300 (-25 / -13; before -27 / -10)
-and z 21300 (-16 / -2 after a fall). That fall is the one thing made worse: in the brush run at z 21590 the friends,
-keeping up now, were alongside a player passing at 27 mph and one was pushed into the bushes (before, they were behind
-in single file). A 90 s ride on three stretches with the player aiming at 27, 28, 28.5 and 29 mph: the gaps stop
-growing (racing -5 to -9 m at 60 and at 90 s; friendly within 7 m), no falls. A friend's ceiling on the flat is 29 mph
-and its board settles at about 28.2 (`_drive`), measured.
+(The table was measured before the last cap, `want > V_MAX`; the sweep below is the code as it is.)
+
+The whole trail (a start every 1 km from z 300 to 30300, 75 s each, the autopilot player aiming at 29.5 mph and slowing
+only as the trail makes it: a mean of 15 to 25 mph; the code before against the code after, both modes, 62 rides each).
+Friends' falls: before 3 `brush`, 2 `landing`, 1 `water`; after 2 `brush`, 1 `landing`. Rides ending with a friend more
+than 15 m behind: 21 before, 4 after (z 300 friendly -16 / -1; z 20300 friendly -22 / -13, before -27 / -10; and two
+race rides with a friend's fall in a brush run, z 6300 -5 / -22 and z 18300 -25 / -10, before -8 / -29 and -96 / -55).
+Race gaps closed everywhere (z 3300: -50 / -52 to -10 / -11; z 28300: -49 / -46 to -13 / -14).
+
+One thing found on the way: with `want > V_MAX` taking the chase's care everywhere, a friend kept in front of the
+player in a brush run ("nobody passes in there", `BRUSH_AHEAD`) slowed for its bends to 21 mph with a 27 mph player on
+its tail, and was pushed into the bushes (z 21596; no fall with `separate` off, none before the change). That care is
+left out in single file (`!single`): no fall, gaps -1 / -2 as before.
+
+A player truly holding the speed (throttle held to 28 or 29 mph, slowing for nothing, 60 s): at z 3300, aiming at 29,
+the player was over 27.5 mph for 50 s on end and the friends settled 13 and 14 m behind, friendly, and 19 m racing;
+aiming at 28 (a mean of 25 to 26) they were 3 to 12 m behind, friendly, 11 to 17 racing (z 3300, 3640, 9880). So a
+player at the very top of the board draws out to about 15 to 20 m and no further: a friend near the player has
+`topSpeed` (29 mph on the flat; its board settles at about 28.2, `_drive`), and the extra to `V_FAR` only begins at
+`FAR_BACK` 15 m. Not fixed, and not new: where the friends slow to 6 to 8 mph (the ford at z 23387, and again near z 23630) and
+this harness's player does not (its `slowFalls` are off: a real player over about 12 mph falls in a ford), they are
+130 to 150 m back a minute later, before and after alike; the far-behind rules (`TOO_FAR`) then apply.
 
 At a shown 15 and 20 mph every number is as before (in front or within 7 m; racing they pull away). Still true: a
 player holding the very nosedive speed inches away from a friend near them (1 mph), and is caught when they ease off;

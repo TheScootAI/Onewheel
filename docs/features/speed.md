@@ -16,6 +16,7 @@ The full text, moved verbatim from CLAUDE.md ("How the owner works", Decisions a
     neutral or back drains it). Measured: 0 to 22 mph at full lean 3.5 to
     3.8 s. Under about half charge the flat tops out at 28 to 29.6 mph (only a descent dives).
     Friends' `V_MAX` stays 12.2 m/s (27 mph): a player holding more than that leaves them.
+    (Superseded 2026-12-04: a friend's ceiling is now 1 mph under the nosedive speed, `friends.md` "Keeping up with a fast player".)
 
 ## Speed scale (2026-12-04)
 
@@ -83,8 +84,7 @@ the motor and the tyre (tuned by ear against the owner's numbers; unverifiable h
 - More work per frame: 180 physics steps a second for each of three boards instead of 120, and the ground streams in
   1.5 times as fast. Measured with `tools/cpuframe.cjs --speed 12 --seconds 20` (High, z 120, a held 27 mph, the
   container's CPU; JavaScript only, mean / p95 / worst per frame): 1.21 / 3.6 / 9.8 ms at scale 1 and 1.68 / 4.4 /
-  12.7 ms at 1.5 (the board 0.45 to 0.63 ms, terrain 0.35 to 0.47, ground cover 0.27 to 0.40). At the default 16 mph
-  the two could not be told apart (0.78 and 0.76 ms). A phone's CPU is 3 to 5 times slower, so the worst frames at top
+  12.7 ms at 1.5 (the board 0.45 to 0.63 ms, terrain 0.35 to 0.47, ground cover 0.27 to 0.40). A phone's CPU is 3 to 5 times slower, so the worst frames at top
   speed could reach 40 to 60 ms there: a hitch, and things may be drawn in later than they were (pop-in). Unverified on
   a phone; ask for the pause menu's FPS readout at speed.
 - Battery: the same charge per metre, so 20 miles of range lasts two thirds as long on the clock.
@@ -123,7 +123,10 @@ either pace, swinging 2 times a second; eased off, it is saved 0.44 s after). Th
 1.35, 1.5 and 1.75 (headless, the field laid): the rocks and the log ridden at 10 mph without a fall; the pushback run
 buzzes at 209 m and nosedives at 279 to 287 m (the field ends at 350), 5.6 s of wall clock after the buzz at 1 and
 4.0 s at 1.5; the log's wobble throws a pinned rider and is saved by easing off 0.3 or 0.6 s after the hit, or by
-holding jump, at every one. The lesson's own counters (how long a steer or a look is held) are on the wall clock. In the real loop (headless Chromium, `__tf.run`, 60 s, Low): 252 / 361 / 456 m at a
+holding jump, at every one. The lesson's own counters (how long a steer or a look is held) are on the wall clock. In the page
+(`?tutorial=1`, `__tf.tutorial.run`, scale 1 and 1.5): the first three beats (get on, ride and steer both ways, brake to
+a stop) advance at both, the 40 m of beat 2 in 11.7 s and 7.7 s. Not looked at in the page at 1.5: the hands held in
+step 1, the rocks, the log, the buzz card. In the real loop (headless Chromium, `__tf.run`, 60 s, Low): 252 / 361 / 456 m at a
 shown 10 / 15 / 20 mph at scale 1 and 379 / 551 / 711 m at 1.5, the same top speed shown, no falls, friends alongside;
 at 25 the autopilot (which never eases off a rock) took the same speed wobble at both. At 1.2 / 1.35 / 1.75 a shown
 20 mph covered 558 / 635 / 838 m in the minute; a value asked for on the address was still on after a load without it,
