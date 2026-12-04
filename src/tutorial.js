@@ -431,7 +431,7 @@ export function tutorialCard(id, { friends = ['Michelle', 'Pixie'], metric = fal
     // the trail at once in that mode (main.js leaveTutorial, tutorialRide)
     return {
       title: 'Ready for the <em>trail</em>',
-      body: [`${a}: “You’re ready to hit the trails, ${b}. Just take it SLOW to start.”`, `${a}: “Redwood or Skyline? Redwood tops out at ${spd(25)}, so no NOSEDIVE to worry about. Skyline is the whole board.”`],
+      body: [`${a}: “You’re ready to hit the trails, ${b}. Just take it SLOW to start.”`, `${a}: “Redwood or Skyline? Redwood tops out at ${spd(25)}, so no NOSEDIVE to worry about. Skyline is full speed.”`],
       buttons: [
         { id: 'redwood', label: 'Redwood (Easy)', primary: true },
         { id: 'skyline', label: 'Skyline (Advanced)', ride: true },

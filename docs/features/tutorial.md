@@ -192,7 +192,7 @@ bonks, looking back, the friends' mode, and `sim.haptic`. It answers with resets
   Michelle tell Pixie she is ready to hit the trails but to take it SLOW to start.  And then maybe ask it she wants
   Redwood or Skyline mode before heading to the trail"):
   - Michelle: "You're ready to hit the trails, Pixie. Just take it SLOW to start."
-  - Michelle: "Redwood or Skyline? Redwood tops out at 25 mph, so no NOSEDIVE to worry about. Skyline is the whole board."
+  - Michelle: "Redwood or Skyline? Redwood tops out at 25 mph, so no NOSEDIVE to worry about. Skyline is full speed."
   - Buttons: **Redwood (Easy)** (primary, first: a new game's default, and the SLOW one), **Skyline (Advanced)** (not
     dimmed: `ride: true`, `times.js`), Do it again, Back to the menu. Either mode rides the trail (above).
   - The strip's finish line: "You're a natural. Mostly. Now: Redwood or Skyline?"
@@ -280,8 +280,11 @@ The owner: "Michelle just is there to hold pixies hand to get her started.  She 
   same as `openTimes`: state `'paused'`, simDt 0, `navScreen` 'times', so a controller's B / Start / Esc / P close
   it as on the Times screen.
   - A card's own buttons replace Back, and the primary is listed first and gets the controller's focus.
-  - Closing a card that has no "close" (the finish card) picks its first button.
-  - Every card fits 390 x 664, 844 x 390 and 874 x 292 without scrolling (finish buttons 44 to 48 px tall).
+  - B / Esc / P / Start on a card picks its first button (Got it, Resume), except on the finish card, which waits
+    for a pick (its first button, Redwood, would save a control mode).
+  - Every card fits 390 x 664, 844 x 390 and 874 x 292 without scrolling (finish buttons 44 to 48 px tall; measured
+    before 2026-12-04). The four-button finish card, 2026-12-04: no scrolling at 844 x 390 (one row, buttons 64 px
+    tall, labels on two lines), 666 x 306 and 874 x 292 (one row, 56 px) and 390 x 664 (two by two, 64 px).
 
 ## Files
 
