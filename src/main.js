@@ -403,8 +403,8 @@ async function boot() {
   let headlightOn = 0; // its level now, 0 to 1 (eased toward headlightLevel in present)
   let headlightShed = false; // the adapt ladder left rung 0 this ride: off until a fresh ride (no pulsing as it probes back up)
   sim.clock = SCALE; // (the windows a rider times by hand keep their wall-clock length: physics.js BoardSim.clock)
+  sim.pace = SCALE; // (and a jump its hang time and height: BoardSim.pace; the friends' boards too, below)
   const rider = new Rider();
-  rider.fallClock = SCALE;
   rider.stepOff.reset({ off: true }); // a ride starts stood beside the board (step-off.md: "they should start in this position when the game starts")
   scene.add(rider.root);
 
@@ -524,6 +524,7 @@ async function boot() {
         return now ? { skin: skin || null } : null;
       });
   });
+  for (const slot of friends.slots) slot.buddy.sim.pace = SCALE; // (a friend's jump flies as the player's does: physics.js BoardSim.pace; its `clock` stays 1)
   friends.rest = REST; // (their boards are the same model as the player's)
   if (TUTORIAL) friends.field = tutorialFieldDef(); // (the tutorial's field has no trail: Michelle rides beside Pixie, buddy.js _fieldStep)
   const friendButtons = [...document.querySelectorAll('#friendPick button[data-f]')];
@@ -760,8 +761,9 @@ async function boot() {
     chase.shake = Math.max(chase.shake, Math.min(0.08, impact * 0.012));
     sound.thump(impact);
     if (impact > 1.5) rumble.play('land', clamp((impact - 1.5) / 4.5, 0.15, 1)); // 6 m/s: full
-    if (sim.airTime >= 0.45) hud.toast(`${(sim.airTime / SCALE).toFixed(1)} s air`); // (seconds on the wall clock)
-    chatter.event({ type: 'air', who: 'player', airTime: sim.airTime }); // (a landing that crashes drops it again)
+    const air = sim.airTime / SCALE; // (seconds on the wall clock: what a jump lasts whatever the pace, physics.js BoardSim.pace)
+    if (air >= 0.45) hud.toast(`${air.toFixed(1)} s air`);
+    chatter.event({ type: 'air', who: 'player', airTime: air }); // (a landing that crashes drops it again)
   };
   // Consequence (physics.js header; ?consequence=0 turns it off): a speed wobble's start and save, and a near miss
   if (params.get('consequence') === '0') sim.consequence = false;
@@ -1763,7 +1765,6 @@ async function boot() {
     // screen's backdrop); ?tail=0 turns it off
     sim.tailDrag = state === 'riding' && tailOn;
     friends.stepOffOn = state === 'riding';
-    friends.fallClock = SCALE;
     if (TUTORIAL) tutHelp(dt); // (step 1: Michelle holding Pixie's hands; before the friends' steps and the poses)
     while (acc >= FIXED_STEP) {
       sim.step(FIXED_STEP, inp);

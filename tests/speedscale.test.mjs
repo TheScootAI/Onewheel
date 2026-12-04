@@ -56,7 +56,7 @@ test('the board itself is as it was: four autopilot rides end where they did bef
 /** main.js tick()'s loop: `wall` seconds of 60 Hz frames at `scale`, an autopilot holding `mph` on the board's own speed. */
 function loop(scale, wall, mph, start = 0) {
   const sim = new BoardSim([], start);
-  sim.clock = scale;
+  sim.clock = sim.pace = scale;
   const thr = cruise(mph / MPH);
   let acc = 0;
   let steps = 0;
