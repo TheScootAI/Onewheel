@@ -215,7 +215,7 @@ export class Sound {
   constructor() {
     this.ctx = null;
     this.paused = false;
-    this.calm = false; // Learn to ride: an empty field, no forest bed (its gusts read as wind) and no birds (the owner: "i hear a wind noise in the tutorial.  Remove it.")
+    this.calm = false; // Learn to ride: an empty field with no tread, so no forest bed (its gusts) and no tyre-on-grass hush (the owner: "i hear a wind noise in the tutorial.  Remove it."; "birds are fine.  Just the constant white noise needs to go"); the birds, motor and voices stay
     this.birdTimer = 2;
     // Voices (chatter.js decides who says what): voices.json lists, per character, a sprite file
     // and its lines. A character's lines appear in `voiceLines` once its sprite is in and one of its
@@ -750,7 +750,7 @@ export class Sound {
     const dirt = moving * (0.3 + 0.7 * sim.onTrail) * (1 + 0.5 * Math.min(1, Math.abs(sim.steer)) * ramp(1, 5, sp)) * wobble;
     set(this.grains.g.gain, ramp(0.15, 1.2, sp) * (1 - 0.65 * ramp(2.5, 8, sp)) * 1.5, 0.08);
     set(this.crunch.g.gain, ramp(0.8, 7, sp) * 1.7, 0.08);
-    set(this.gritOut.gain, dirt * GRIT_LEVEL, 0.05);
+    set(this.gritOut.gain, this.calm ? 0 : dirt * GRIT_LEVEL, 0.05);
     set(this.gritTone.frequency, 800 + 1900 * sim.onTrail, 0.2); // nothing sharp: a soft hush
     const rate = clamp(0.82 + sp * 0.035, 0.8, 1.25); // the grains come quicker, and a little brighter
     set(this.grains.src.playbackRate, rate, 0.2);
@@ -775,7 +775,7 @@ export class Sound {
     this.birdTimer -= dt;
     if (this.birdTimer <= 0) {
       this.birdTimer = 1.2 + Math.random() * 5;
-      if (!this.calm) this._bird();
+      this._bird();
     }
   }
 
