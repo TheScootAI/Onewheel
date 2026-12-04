@@ -6276,7 +6276,7 @@ export function setTutorialField(def) {
     const variant = hash2i(Math.round(r.x * 8), Math.round(r.z * 8) + 4409, SEED) / 4294967296;
     const yaw = variant * Math.PI;
     const half = R.half[0] + t * (R.half[1] - R.half[0]);
-    return { k: -1001 - i, type: 'rock', s: r.z, x: r.x, z: r.z, yaw, sin: Math.sin(yaw), cos: Math.cos(yaw), h: R.h[0] + t * (R.h[1] - R.h[0]), a: half, b: half, variant, authored: r.id || 'field-rock' + (i + 1) };
+    return { k: -1001 - i, type: 'rock', s: r.z, x: r.x, z: r.z, yaw, sin: Math.sin(yaw), cos: Math.cos(yaw), h: R.h[0] + t * (R.h[1] - R.h[0]), a: half, b: half, variant, authored: r.id || 'field-rock' + (i + 1), field: true };
   });
   rocks.sort((p, q) => p.s - q.s);
   FIELD = { x, z, h: lo - FIELD_SINK, flat, out, trees: def.trees || [flat, out], rocks };

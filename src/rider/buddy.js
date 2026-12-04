@@ -295,7 +295,8 @@ const FIELD_AHEAD = 1.5; // m ahead of them: in the chase camera's view
 const FIELD_RACE = 14; // m ahead, racing (the taunt beat)
 const FIELD_ROCK = 2.5; // m: her spot is never closer to a lesson rock than this
 const FIELD_CATCH = 0.6; // m/s more per metre she is behind her spot
-const FIELD_STOP = 1.2; // m from her spot with the player stopped: she stops
+const FIELD_STOP = 1.2; // m short of her spot with the player stopped: she stops ...
+const FIELD_NEAR = 7; // ... and anywhere this near it that is past it
 const FIELD_TURN_V = 2.5; // m/s while she turns round toward it
 const _f = { x: 0, z: 0, fx: 0, fz: 1 };
 const _fa = { x: 0, z: 0, yaw: 0 };
@@ -958,14 +959,14 @@ export class Buddy {
     const ez = t.z - sim.z;
     const far = Math.hypot(ex, ez);
     const along = ex * t.fx + ez * t.fz; // m the spot is ahead of us, the way the player goes
-    this.gap = -along; // (+: we are ahead of the spot)
+    this.gap = (sim.x - player.x) * t.fx + (sim.z - player.z) * t.fz; // m ahead of the player (negative: behind), as on the trail
     this.s = sim.z;
     this.state = along > 1 ? 'follow' : 'lead';
     const pv = player.crashed ? 0 : Math.abs(player.v);
     // the pace: the player's, plus what closes the gap to the spot (none past it), stopping there when they stop
     let want = clamp(pv + FIELD_CATCH * along, 0, V_MAX);
-    if (far < FIELD_STOP && pv < 0.5) want = 0;
-    else if (pv < 0.5) want = Math.min(V_RETURN, FIELD_CATCH * far);
+    // (the player stopped: near enough, she pulls up where she is, or creeps up to her spot if it is still ahead; far off, she rides back)
+    if (pv < 0.5) want = far < FIELD_NEAR ? (along > FIELD_STOP ? Math.min(V_RETURN, FIELD_CATCH * along) : 0) : Math.min(V_RETURN, FIELD_CATCH * far);
     // steer at a point ahead of the spot, so she comes alongside and rides parallel; far off, at the spot itself
     const look = far > 12 ? 0 : Math.max(3, pv * 0.8);
     const err = wrapAngle(Math.atan2(t.x + t.fx * look - sim.x, t.z + t.fz * look - sim.z) - sim.yaw);

@@ -17,6 +17,8 @@
 // the land rising round it as a basin, no trees, short grass, and the lesson's three rocks. The lesson runs along a
 // straight line across it, in +z at x = FIELD.x: positions are metres along that line from TUT.T0 (world z).
 
+import { label } from './padnav.js';
+
 /** The tutorial's field and its line, in metres along the line from T0 (world z) at x = FIELD.x. */
 export const TUT = {
   T0: 5575, // world z where the line's metres start (the field's middle is 175 m on)
@@ -182,9 +184,7 @@ export class Tutorial {
 
   /** Metres ridden since this beat began (beat 2 asks for MARK - START of them, any way). */
   ridden(f) {
-    const d = f.dist ?? 0;
-    if (d < this.dist0) this.dist0 = d; // (put back since: resetTo counts from 0 again)
-    return d - this.dist0;
+    return Math.max(0, (f.dist ?? 0) - this.dist0);
   }
 
   /** Is this beat one of the cards (nothing to ride)? */
@@ -209,6 +209,7 @@ export class Tutorial {
       return this; // (main.js resets the board once the fall is over: onRespawn)
     }
     if (this.down) return this;
+    if ((f.dist ?? 0) < this.dist0) this.dist0 = f.dist ?? 0; // (put back since: resetTo counts the metres ridden from 0 again)
     // ridden off the floor (the field has no trail to keep to): back where the beat began
     if ((f.r ?? 0) > TUT.FIELD.flat + TUT.WANDER) {
       this.note = 'field';
