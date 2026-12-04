@@ -798,7 +798,6 @@ export class BoardSim {
     // free-fall body tracked alongside the ground (see _advance)
     this.fy = this.groundY = this.y;
     this.fvy = 0;
-    this.airRef = 0; // m/s: what the hill's own rise is short by in the air's units (see _takeoff; 0 at pace 1)
     this.yaw = at ? at.yaw : trailHeading(s);
     this.steer0 = 0; // the steer held as the wheel left the ground: the carve that carries on in the air
     this.moveYaw = this.yaw; // the way the board travels over the ground: the nose's on the ground, its own in the air
@@ -1494,7 +1493,7 @@ export class BoardSim {
     let impact = 0;
     // a slow board never leaves the ground: the rider just rides the bump out
     if (this.fy <= hNew || (wasGrounded && Math.abs(this.v) < MIN_AIR_SPEED)) {
-      impact = Math.max(0, wasGrounded ? groundVy - this.fvy : groundVy + this.airRef - this.fvy);
+      impact = Math.max(0, wasGrounded ? groundVy - this.fvy : this.pace * groundVy - this.fvy); // (in the air's units the ground comes up `pace` times as fast)
       this.fy = hNew;
       this.fvy = groundVy;
     }
@@ -1586,14 +1585,13 @@ export class BoardSim {
    * is, the flight is the one of pace 1 stretched `pace` times along the ground: the same height, the same hang time
    * on the wall clock. One thing is added: on a hill the ground itself rises `pace` times as fast on the wall clock
    * as the body was credited with, so a hop up a climb would come out lower and one down a descent higher. The hill's
-   * own rate (the smoothed grade under the wheel: a roller or a kicker's lip does not move it) is made up, airRef, and
-   * counted again at the touchdown, so a hop is as high above the hill, and lands as hard, as it did. Nothing at pace 1.
+   * own rate (the smoothed grade under the wheel: a roller or a kicker's lip does not move it) is made up here, and the
+   * touchdown counts the ground's rise in the same units (_advance), so a hop is as high above the hill, and lands as
+   * hard, as it did. Nothing at pace 1.
    */
   _takeoff() {
-    this.airRef = 0;
     if (this.pace === 1) return;
-    this.airRef = ((this.pace - 1) * this.travelSign * this.v * this.grade) / Math.sqrt(1 + this.grade * this.grade);
-    this.fvy += this.airRef;
+    this.fvy += ((this.pace - 1) * this.travelSign * this.v * this.grade) / Math.sqrt(1 + this.grade * this.grade);
   }
 
   /** Track the deepest pull back on the throttle stick (`back` 0..1 along the way of travel) of the last LAND_PULL_BEFORE seconds. */
