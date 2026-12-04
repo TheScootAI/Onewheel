@@ -1432,7 +1432,8 @@ async function boot() {
   /** The keys whose lines may be wanted next (decoded ahead: audio.js prepare). */
   const tutVoiceSoon = () => {
     const next = BEATS[BEATS.indexOf(tut.beat) + 1] || '';
-    return [tutVoiceKey, tut.beat, 'card:' + tut.beat, next, 'card:' + next, ...Object.keys(TUTORIAL_VOICE).filter((k) => k.startsWith('note:'))];
+    const cards = { bonk2: 'card:wobble', push: 'card:pushback', bail: 'card:debrief' }; // (the card a beat leads to)
+    return [tutVoiceKey, tut.beat, cards[tut.beat], next, ...Object.keys(TUTORIAL_VOICE).filter((k) => k.startsWith('note:'))];
   };
   function tutVoice() {
     const now = performance.now() / 1000;
@@ -1455,9 +1456,13 @@ async function boot() {
     }
     sound.prepare(wants);
     if (!tutPending) return;
+    if (cardOpen === 'pause') {
+      tutVoiceAt = now; // (paused: a line still waiting waits for Resume, never said over the pause card)
+      return;
+    }
     const v = tutorialVoice(tutPending, ids);
     const rec = v && sound.voiceLines[v.character]?.[v.event]?.[0];
-    const line = rec && { ...rec, character: v.character, event: v.event, tutorial: true, overPause: !!cardOpen };
+    const line = rec && { ...rec, character: v.character, event: v.event, tutorial: true, overPause: tutPending.startsWith('card:') };
     if (!rec || !sound.running) tutVoiceAt = now; // (the sprite still loading, or no tap yet: the line waits as long as its key shows)
     if (line && sound.isReady(line) && sound.say(line, 0, 1)) tutPending = '';
     else if (!v || now - tutVoiceAt > TUT_VOICE_WAIT) tutPending = ''; // (no line for this key: silent; or its decode never came in time)

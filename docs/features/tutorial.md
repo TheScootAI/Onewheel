@@ -232,12 +232,13 @@ she is ready is good to record".
 - **One at a time, cut off as the lesson moves on**: any change of key (the next beat, a card opened or closed, Skip, a
   fall's fade, Do it again) stops the line being said (`audio.js` `stopSong`, which now cuts lines marked `tutorial`
   too). The pushback card's line is cut when Got it closes it, and Pixie's "For science!" follows.
-- **Over a stopped game.** A card stops the ride and mutes the sound (`setPaused`); its line is said round the mute
-  (`audio.js` `overPause`: a gain at the master's level straight into the output), so it is heard over the card. The
-  pause card's mute still silences a riding line.
+- **Over a stopped game.** A card stops the ride and mutes the sound (`setPaused`); its line (a `card:` key only) is
+  said round the mute (`audio.js` `overPause`: a gain at the master's level straight into the output), so it is heard
+  over the card. The pause card is different: its mute silences a riding line, and a line still waiting is not said
+  until Resume (never over the pause card).
 - **Never late, never early.** A line waits, while its key still shows, for the speaker's sprite to load and for sound
-  to start (the first tap), then up to `TUT_VOICE_WAIT` (4 s) for its decode (`sound.isReady`; the current, next and
-  "again" lines are decoded ahead with `sound.prepare`), then is let go unheard. It never plays after its key has gone.
+  to start (the first tap), then up to `TUT_VOICE_WAIT` (4 s) for its decode (`sound.isReady`; the current, next, "again"
+  lines and the card the beat leads to are decoded ahead with `sound.prepare`), then is let go unheard. It never plays after its key has gone.
 - **No subtitles** (`hud.say`): the strip and the card already show the words.
 - `__tf.tutorial.voice()` (key, pending, said, the voice stats) and `voiceStep()` (one frame's worth) for headless drives.
 
