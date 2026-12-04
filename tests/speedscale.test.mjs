@@ -6,7 +6,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { BoardSim, SPEED_SCALE, worldDt, speedScale, V_PUSHBACK, V_BUZZ, V_NOSE, V_NOSE_DOWN, V_NOSE_UP, REDWOOD_MAX, SW_START_V, PRELOAD_TIME, JUMP_EARLY, BONK_LATE } from '../src/rider/physics.js';
 import { readFileSync } from 'node:fs';
-import { nearestTrail, setTutorialField, surfaceHeight, trailCurvature, trailHeight, trailObstacles } from '../src/world/land.js';
+import { setTutorialField, surfaceHeight, trailCurvature, trailHeight, trailObstacles } from '../src/world/land.js';
 import { TUT } from '../src/tutorial.js';
 import { ride, cruise, hitObstacle, autopilotSteer, autopilotThrottle, DT, MPH } from './helpers.mjs';
 
@@ -83,11 +83,10 @@ test('at 1.5 a shown 20 mph covers the ground a shown 30 would: 1.5 times the me
   assert.ok(b.top < 20.6 / MPH && a.top < 20.6 / MPH, `the number stays 20: ${(a.top * MPH).toFixed(1)}, ${(b.top * MPH).toFixed(1)}`);
   const ratio = b.sim.distance / a.sim.distance;
   assert.ok(ratio > 1.45 && ratio < 1.56, `metres in 30 s of wall clock: ${a.sim.distance.toFixed(0)} and ${b.sim.distance.toFixed(0)} (x${ratio.toFixed(3)})`);
-  // the same path: 20 s at 1.5 is 30 s at 1 (no rock on this stretch is hit). Since the feel pass the lean develops over
-  // the same WALL time (BoardSim.clock), so from a standstill the 1.5 board is a metre or two behind: the line is the same
+  // the same path: 20 s at 1.5 is 30 s at 1, step for step (no rock on this stretch is hit, the wheel never leaves the
+  // ground: on the ground the clocks change nothing)
   const c = loop(1.5, 20, 20);
-  const off = (q) => nearestTrail(q.x, q.z, {}).d;
-  assert.ok(Math.abs(c.sim.z - a.sim.z) < 2.5 && Math.abs(off(c.sim) - off(a.sim)) < 0.3, `z ${a.sim.z.toFixed(2)} and ${c.sim.z.toFixed(2)}, off the line ${off(a.sim).toFixed(2)} and ${off(c.sim).toFixed(2)} m`);
+  assert.ok(Math.abs(c.sim.z - a.sim.z) < 0.5 && Math.abs(c.sim.x - a.sim.x) < 0.5, `z ${a.sim.z.toFixed(2)} and ${c.sim.z.toFixed(2)}`);
 });
 
 test('what the rider times by hand keeps its wall-clock length: the preload', () => {
@@ -245,7 +244,7 @@ test('feel pass: up a climb and down a descent a hop is as high above the hill, 
   }
 });
 
-test('feel pass: the stick is answered over the same wall time; acceleration and braking keep their metres', () => {
+test('feel pass: on the ground the board is the world\'s: the stick, acceleration and braking keep their metres', () => {
   const flat = (scale, v = 0) => {
     const sim = new BoardSim([], 2617); // (a level, straight stretch: jump.test.mjs FLAT)
     sim.obstacles = false;
@@ -253,31 +252,24 @@ test('feel pass: the stick is answered over the same wall time; acceleration and
     sim.v = v;
     return sim;
   };
-  // the lean and the steer: 63% of a full push after the same wall time (steer: 1/6 s; the lean 1/4.5 s)
-  const reach = (scale, key) => {
-    const sim = flat(scale, 8 / MPH);
-    let t = 0;
-    for (; Math.abs(sim[key]) < 0.632 && t < 3; t += DT) sim.step(DT, { thr: key === 'thr' ? 1 : 0.2, steer: key === 'steer' ? 1 : 0, jump: false });
-    return t / scale;
-  };
-  for (const key of ['thr', 'steer']) {
-    const a = reach(1, key), b = reach(1.25, key), c = reach(1.5, key);
-    assert.ok(Math.abs(a - b) < 0.012 && Math.abs(a - c) < 0.012, `${key}: ${a.toFixed(3)} s at 1, ${b.toFixed(3)} at 1.25, ${c.toFixed(3)} at 1.5`);
-  }
-  // 0 to 22 mph, and a full lean back from 25: the metres they always took (a braking distance is part of how hard the
-  // trail is: "corners are as hard as before at each shown mph"), so 1.25 times quicker on the wall clock
+  // 0 to 22 mph, a full lean back from 25, a full steer for a second: step for step what they were (a braking distance and
+  // the metres a turn takes to start are part of how hard the trail is: "corners are as hard as before at each shown
+  // mph"), so 1.25 times quicker on the wall clock
   const run = (scale, from, to, thr) => {
     const sim = flat(scale, from);
     let t = 0;
     for (; (thr > 0 ? sim.v < to : sim.v > to) && t < 30; t += DT) sim.step(DT, { thr, steer: autopilotSteer(sim), jump: false });
-    return { wall: t / scale, m: sim.distance };
+    return { t, m: sim.distance, x: sim.x, z: sim.z };
   };
   for (const [from, to, thr] of [[0, 22 / MPH, 1], [25 / MPH, 0.2, -1]]) {
-    const a = run(1, from, to, thr), b = run(1.25, from, to, thr);
-    const what = `${a.wall.toFixed(2)} s over ${a.m.toFixed(1)} m at 1, ${b.wall.toFixed(2)} s over ${b.m.toFixed(1)} m at 1.25`;
-    assert.ok(Math.abs(b.m / a.m - 1) < 0.06, what);
-    assert.ok(Math.abs((b.wall * 1.25) / a.wall - 1) < 0.06, what);
+    assert.deepEqual(run(1.25, from, to, thr), run(1, from, to, thr));
   }
+  const turn = (scale) => {
+    const sim = flat(scale, 10 / MPH);
+    for (let t = 0; t < 1; t += DT) sim.step(DT, { thr: 0.3, steer: 1, jump: false });
+    return [sim.x, sim.z, sim.yaw, sim.lean, sim.steer, sim.thr];
+  };
+  assert.deepEqual(turn(1.25), turn(1));
 });
 
 test('feel pass, main.js: who gets which clock', () => {

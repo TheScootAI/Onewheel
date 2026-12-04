@@ -107,3 +107,5 @@ Must not break: not colliders, never in the way; `blocked(x, z)` is the ONE pred
 ```
 
 Must not break (moved from CLAUDE.md): not colliders, never in the way; `blocked(x, z)` is the ONE predicate for where nobody is put.
+
+Speed scale (2026-12-04; the owner: "Hikers, animails, bikers, should not be faster."): `main.js` steps the animals with the frame's own `dt` (the wall clock) and gives them the riders' speed over the ground (`v * SCALE`); `fauna.js` itself knows nothing of the scale. `speed.md` "Feel pass".

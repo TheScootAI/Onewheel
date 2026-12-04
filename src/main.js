@@ -74,9 +74,10 @@ import { BEATS, HELP, TUT, RIDE_MODES, TUTORIAL_RIDER, TUTORIAL_VOICE, Tutorial,
 
 const params = new URLSearchParams(location.search);
 // How fast the world plays against the wall clock (physics.js SPEED_SCALE, 1.5: a shown 20 mph covers the ground a shown 30
-// did; ?speedscale=1 is the old pace). tick() gives the board, the friends, pile-ups and a fall's
-// ragdoll worldDt(dt); everything a person reads or times (HUD, segment timer, toasts, voices, the reset after a fall, the
-// ambulance, poses, the camera's easing) keeps dt, and so do the wildlife and the people on foot and on bikes (the owner:
+// did; ?speedscale=1 is the old pace). tick() gives the board, the friends and pile-ups
+// worldDt(dt); everything a person reads or times (HUD, segment timer, toasts, voices, the reset after a fall, the
+// ambulance, poses, the camera's easing) keeps dt, and so do a fall's ragdoll, a board in the air (BoardSim.pace), the
+// wildlife and the people on foot and on bikes (the owner:
 // "Hikers, animails, bikers, should not be faster.  Other onewheelers would be so they pass by us.": animals(),
 // passersby.js `pace`). What reads the board's speed as a physical velocity on the wall
 // clock is given v * SCALE (the camera, the planks' rate, the quick stop's time to a stop).
