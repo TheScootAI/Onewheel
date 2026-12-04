@@ -6,7 +6,7 @@
 // nothing pops.
 
 import * as THREE from 'three';
-import { sectionRocks, placeAt, PLACE_PERIOD, groundHeight, nearestTrail, treeDensity, biome, granite, trailObstacles, trailDrops, trailLongSteeps, trailSteepDrops, trailX, trailDX, trailHeading, waterAt, cabinDistance, signDistance, landmarkDistance, dirtDistance, TRAIL_HALF_WIDTH } from './land.js';
+import { sectionRocks, tutorialField, tutorialFieldCover, placeAt, PLACE_PERIOD, groundHeight, nearestTrail, treeDensity, biome, granite, trailObstacles, trailDrops, trailLongSteeps, trailSteepDrops, trailX, trailDX, trailHeading, waterAt, cabinDistance, signDistance, landmarkDistance, dirtDistance, TRAIL_HALF_WIDTH } from './land.js';
 import { skillDistance } from './skillplan.js';
 import { MAX_TILES, CARD_SCALE, GRASS_SCALE, DAISY_W, meadowKinds, cellMix, plantTile } from './meadowcards.js';
 import { inBrush } from './brushplan.js';
@@ -39,6 +39,7 @@ const VERGE_BAND = 1.3; // m: how wide the band beside the tread is that quality
 // is 1.52 x 1.15 wide and tall, and the far field keeps 0.87 of its card area. ?grassthin=2.2,7 and
 // ?grassgrow=0.6,0.2 try other numbers.
 const GRASS_THIN = [2.2, 7];
+const FIELD_GRASS = 0.45; // the tutorial's field: its grass this tall of the meadow's (short, so the rocks and the floor read)
 const GRASS_GROW = 0.6;
 const GRASS_GROW_H = 0.2;
 const _nt = { s: 0, d: 0 };
@@ -753,6 +754,8 @@ export class GroundCover {
     const solids = []; // x, z, r triples
     const tops = []; // the world height of each one's top (one per triple): physics.js holds a leaning body only against what stands above it
 
+    const field = tutorialField() !== null; // (the tutorial's field is laid: land.js setTutorialField; never in any other ride, and then nothing below changes)
+    let fieldIn = 0; // (the last clear spot's: 1 on the field, where the grass is kept short)
     const dens = treeDensity(x0 + CELL / 2, z0 + CELL / 2);
     const gran = granite(x0 + CELL / 2, z0 + CELL / 2); // a Sidewinder's hillside: grit and boulders, little that grows
     const open = (1 - dens) * (1 - 0.85 * gran);
@@ -788,6 +791,12 @@ export class GroundCover {
     const clear = (x, z, minTrail, thin = false) => {
       thinned = false;
       grow = growH = 1;
+      // the tutorial's field (land.js setTutorialField; 0 everywhere else): only the plants (`thin`), none round a lesson rock
+      if (field) {
+        const fc = tutorialFieldCover(x, z);
+        if (fc === 2 || (fc === 1 && !thin)) return null;
+        fieldIn = fc;
+      }
       nearestTrail(x, z, _nt);
       const dd = dirtDistance(x, z, _nt);
       if (dd < minTrail || waterAt(x, z) < 0.6 || cabinDistance(x, z) < 5.5) return null; // nor in the water, nor indoors
@@ -821,7 +830,7 @@ export class GroundCover {
       const ad = Math.abs(_nt.d);
       const verge = 1 - smoothstep(1.3, 3.5, ad);
       if (rng() > 0.25 + open * 0.75 + verge * 0.3) continue;
-      const h = (0.28 + rng() * 0.42) * (0.7 + open * 0.6) * (1 - verge * 0.35 * (ad < 1.4 ? 1 : 0));
+      const h = (0.28 + rng() * 0.42) * (0.7 + open * 0.6) * (1 - verge * 0.35 * (ad < 1.4 ? 1 : 0)) * (fieldIn === 1 ? FIELD_GRASS : 1);
       const w = 0.55 + rng() * 0.5;
       v.y -= 0.03;
       yawQ(rng() * 6.283);
@@ -908,7 +917,7 @@ export class GroundCover {
       // ferns love the shade
       const nFern = Math.round((6 + dens * 26) * d * (bio < 0.3 ? 1 : 0.6) * (1 - 0.85 * gran));
       for (let i = 0; i < nFern; i++) {
-        if (!spot(TRAIL_HALF_WIDTH + 0.6, true, true)) continue;
+        if (!spot(TRAIL_HALF_WIDTH + 0.6, true, true) || fieldIn === 1) continue; // (no ferns on the tutorial's field)
         v.y -= 0.02;
         yawQ(rng() * 6.283);
         const sc = 1.0 + rng() * 1.1;
@@ -925,7 +934,7 @@ export class GroundCover {
         if (rng() > 0.2 + open * 0.8 + verge * 0.35) continue;
         v.y -= 0.01;
         yawQ(rng() * 6.283);
-        const sc = 1.5 + rng() * 1.6;
+        const sc = (1.5 + rng() * 1.6) * (fieldIn === 1 ? FIELD_GRASS : 1);
         s.set(sc, sc * (0.8 + rng() * 0.5), sc);
         put(pickVariant('grass3d'), grassTint().multiplyScalar(1.5));
       }

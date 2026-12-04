@@ -78,6 +78,14 @@ export class Friends {
     return this.slots[0].buddy.raceHold;
   }
 
+  /** The tutorial's field ({ x, z, flat, rocks }: tutorial.js tutorialFieldDef), where they ride beside the player (buddy.js _fieldStep); null: the trail. */
+  set field(f) {
+    for (const slot of this.slots) slot.buddy.field = f || null;
+  }
+  get field() {
+    return this.slots[0].buddy.field;
+  }
+
   /** The riding ones. */
   get active() {
     return this.slots.filter((s) => s.name);

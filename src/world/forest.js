@@ -5,7 +5,7 @@
 // LOD1 dithers out while the impostor dithers in, so there is no visible pop.
 
 import * as THREE from 'three';
-import { hillBare, hillTreesIn, groundHeight, nearestTrail, trailX, trailDX, biome, treeDensity, waterAt, cabinDistance, signDistance, landmarkDistance, dirtDistance, pumpCircuitAt, sectionTreesIn, TRAIL_HALF_WIDTH } from './land.js';
+import { tutorialFieldCover, hillBare, hillTreesIn, groundHeight, nearestTrail, trailX, trailDX, biome, treeDensity, waterAt, cabinDistance, signDistance, landmarkDistance, dirtDistance, pumpCircuitAt, sectionTreesIn, TRAIL_HALF_WIDTH } from './land.js';
 import { skillDistance } from './skillplan.js';
 import { brushZone, brushStrength, inBrush, BRUSH_EDGE, BRUSH_WIDTH } from './brushplan.js';
 import { inSlow, rockDistance } from './slowplan.js';
@@ -436,6 +436,7 @@ ${UNPREMULTIPLY_GLSL}`);
     const OH = this.overhang;
 
     const tryPlace = (x, z, understory) => {
+      if (tutorialFieldCover(x, z, 0) !== 0) return; // nothing grows on the tutorial's field (land.js setTutorialField; 0 in every other ride)
       if (inBrush(x, z)) return; // a brush run's field is all bushes (_brushRun): the trees stand back beyond it
       if (waterAt(x, z) < 2.5 || cabinDistance(x, z) < 8) return; // not in the water, on the beach, or through a cabin
       if (landmarkDistance(x, z) < 1.5) return; // nor through a landmark or on its pad

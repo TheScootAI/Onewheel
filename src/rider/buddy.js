@@ -289,6 +289,16 @@ export class Taunt {
 
 const _b = { s: 0, d: 0 };
 const _p = { s: 0, d: 0 };
+// The tutorial's field (_fieldStep): no trail, so a friend rides beside the player
+const FIELD_SIDE = -3; // m to the player's right (board -X: where she stood holding hands), clear of the lesson's line and its rocks
+const FIELD_AHEAD = 1.5; // m ahead of them: in the chase camera's view
+const FIELD_RACE = 14; // m ahead, racing (the taunt beat)
+const FIELD_ROCK = 2.5; // m: her spot is never closer to a lesson rock than this
+const FIELD_CATCH = 0.6; // m/s more per metre she is behind her spot
+const FIELD_STOP = 1.2; // m from her spot with the player stopped: she stops
+const FIELD_TURN_V = 2.5; // m/s while she turns round toward it
+const _f = { x: 0, z: 0, fx: 0, fz: 1 };
+const _fa = { x: 0, z: 0, yaw: 0 };
 const _w = { x: 0, z: 0 }; // where to wait while the player is in a pump circuit
 const _hz = { s: 0, d: 0 }; // a hazard's place on the trail (_avoid)
 
@@ -395,6 +405,9 @@ export class Buddy {
     this.armed = true; // a burst may go off (re-armed at RACE_REARM, or once the player has got by)
     this.onFall = null; // (cause): the body should ragdoll
     this.onUp = null; // back on the board
+    // the tutorial's field (friends.js field: { x, z, flat, rocks }), where there is no trail to lead along: rides
+    // beside the player instead (_fieldStep). null in every other ride, and then nothing here changes.
+    this.field = null;
     this.sim.onCrash = (cause) => {
       this.state = 'down';
       this.down = DOWN_TIME;
@@ -433,8 +446,9 @@ export class Buddy {
     this.armed = true;
   }
 
-  /** Stand the buddy on the trail at its place ahead of the player. */
+  /** Stand the buddy on the trail at its place ahead of the player (on the tutorial's field: beside them). */
   place(player) {
+    if (this.field) return this._fieldPlace(player);
     nearestTrail(player.x, player.z, _p);
     this.sim.reset(trailAhead(_p.s, this.lead));
     this.state = 'lead';
@@ -462,6 +476,7 @@ export class Buddy {
       inp.thr = inp.steer = 0;
       sim.step(dt, inp);
       this.down -= dt;
+      if (this.down <= 0 && this.field) return this._fieldPlace(player); // (no trail to respawn on: up beside the player)
       if (this.down <= 0) {
         sim.respawn();
         this.state = 'chase';
@@ -470,6 +485,7 @@ export class Buddy {
       }
       return;
     }
+    if (this.field) return this._fieldStep(dt, player, body);
     this.age += dt;
     nearestTrail(sim.x, sim.z, _b);
     nearestTrail(player.x, player.z, _p);
@@ -887,6 +903,77 @@ export class Buddy {
   _raceMax(s, race) {
     const nose = Math.min(this.sim.noseV, noseSpeed(climbAhead(s))) - NOSE_MARGIN;
     return V_MAX + race * (clamp(nose, V_MAX, V_RACE) - V_MAX);
+  }
+
+  /** The tutorial's field: where this friend wants to be, beside the player ({ x, z } in _f, and the way they face, fx fz). */
+  _fieldSpot(player, body) {
+    const down = player.crashed;
+    const yaw = player.travelSign < 0 ? player.moveYaw + Math.PI : player.moveYaw;
+    const fx = Math.sin(yaw);
+    const fz = Math.cos(yaw);
+    // beside them on their right (board +X is (cos, -sin): FIELD_SIDE < 0), a little ahead (racing: well ahead); a fallen one, stood by
+    const ahead = down ? 0 : FIELD_AHEAD + this.race * (FIELD_RACE - FIELD_AHEAD);
+    const side = down ? this.stand : FIELD_SIDE;
+    const at = down ? body : player;
+    _f.x = at.x + fx * ahead + fz * side;
+    _f.z = at.z + fz * ahead - fx * side;
+    // never on a lesson rock: stepped out from it, away from the line
+    for (const r of this.field.rocks) {
+      const dx = _f.x - r.x;
+      const dz = _f.z - r.z;
+      const d = Math.hypot(dx, dz);
+      if (d < FIELD_ROCK) {
+        const k = (FIELD_ROCK - d) / (d || 1);
+        _f.x += (d ? dx : 1) * k;
+        _f.z += d ? dz * k : 0;
+      }
+    }
+    _f.fx = fx;
+    _f.fz = fz;
+    return _f;
+  }
+  _fieldPlace(player) {
+    const t = this._fieldSpot(player, player);
+    _fa.x = t.x - t.fx * FIELD_AHEAD; // (stood level with the player, facing as they do)
+    _fa.z = t.z - t.fz * FIELD_AHEAD;
+    _fa.yaw = Math.atan2(t.fx, t.fz);
+    this.sim.reset(_fa.z, _fa);
+    this.state = 'lead';
+    this.mustChase = this.left = this.easing = this.oblivious = this.waiting = false;
+    this.behindT = 0;
+    this.gap = 0;
+    this.ponder = null;
+    if (this.onUp) this.onUp();
+  }
+  /** One step on the tutorial's field: ride to the spot beside the player, at their pace, and stop there when they stop. */
+  _fieldStep(dt, player, body) {
+    const sim = this.sim;
+    const inp = this.input;
+    this.age += dt;
+    this.ponder = null;
+    const raceTo = this.mode === 'race' && !this.raceHold && !player.crashed ? 1 : 0;
+    if (this.race !== raceTo) this.race = raceTo > this.race ? Math.min(1, this.race + dt * RACE_RATE[0]) : Math.max(0, this.race - dt * RACE_RATE[1]);
+    const t = this._fieldSpot(player, body);
+    const ex = t.x - sim.x;
+    const ez = t.z - sim.z;
+    const far = Math.hypot(ex, ez);
+    const along = ex * t.fx + ez * t.fz; // m the spot is ahead of us, the way the player goes
+    this.gap = -along; // (+: we are ahead of the spot)
+    this.s = sim.z;
+    this.state = along > 1 ? 'follow' : 'lead';
+    const pv = player.crashed ? 0 : Math.abs(player.v);
+    // the pace: the player's, plus what closes the gap to the spot (none past it), stopping there when they stop
+    let want = clamp(pv + FIELD_CATCH * along, 0, V_MAX);
+    if (far < FIELD_STOP && pv < 0.5) want = 0;
+    else if (pv < 0.5) want = Math.min(V_RETURN, FIELD_CATCH * far);
+    // steer at a point ahead of the spot, so she comes alongside and rides parallel; far off, at the spot itself
+    const look = far > 12 ? 0 : Math.max(3, pv * 0.8);
+    const err = wrapAngle(Math.atan2(t.x + t.fx * look - sim.x, t.z + t.fz * look - sim.z) - sim.yaw);
+    inp.steer = want === 0 && sim.v < 0.5 ? 0 : steerToward(err);
+    inp.jump = false;
+    // (pointed well away from where she must go: go slowly, and turn)
+    if (Math.abs(err) > 1.2) want = Math.min(want, FIELD_TURN_V);
+    this._drive(dt, want);
   }
 
   /** Lean for a target speed, and step. */
