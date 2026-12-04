@@ -623,6 +623,7 @@ async function boot() {
   else if (RIDE_MODES.includes(AUTORIDE?.controls)) setControls(AUTORIDE.controls, false); // (the finish card's pick: leaveTutorial saved it too)
   input.onTouchStick = (i, t) => hud.stick(i, t);
   const sound = new Sound();
+  sound.calm = TUTORIAL;
   // Voices: who says what is chatter.js; the recorded lines (assets/voices/, one mp3 sprite per
   // character) download after the characters themselves, only for who is on this ride, plus the
   // strangers' (a park ranger, a Karen: tools/voices.mjs STRANGERS), who can turn up on any ride.

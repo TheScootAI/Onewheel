@@ -215,6 +215,7 @@ export class Sound {
   constructor() {
     this.ctx = null;
     this.paused = false;
+    this.calm = false; // Learn to ride: an empty field, no forest bed (its gusts read as wind) and no birds (the owner: "i hear a wind noise in the tutorial.  Remove it.")
     this.birdTimer = 2;
     // Voices (chatter.js decides who says what): voices.json lists, per character, a sprite file
     // and its lines. A character's lines appear in `voiceLines` once its sprite is in and one of its
@@ -764,7 +765,7 @@ export class Sound {
     // forest bed swells slowly like wind through the canopy
     // mostly near silence, with a gust now and then (never constant)
     const gust = Math.max(0, Math.sin(t * 0.21) * Math.sin(t * 0.077 + 1.3));
-    set(this.bed.g.gain, 0.03 * gust * gust, 0.8); // (no 0.004 floor: the owner still heard a constant wind)
+    set(this.bed.g.gain, this.calm ? 0 : 0.03 * gust * gust, 0.8); // (no 0.004 floor: the owner still heard a constant wind)
 
     this._warn(sim, t);
     this._scrape(sim, t, sp);
@@ -774,7 +775,7 @@ export class Sound {
     this.birdTimer -= dt;
     if (this.birdTimer <= 0) {
       this.birdTimer = 1.2 + Math.random() * 5;
-      this._bird();
+      if (!this.calm) this._bird();
     }
   }
 
