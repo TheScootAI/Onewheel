@@ -476,3 +476,42 @@ When each is said (the commit line at the drop-in, the fall remark once the play
   `tests/chatter.test.mjs` (the lines in voices.json, sprite sizes, the real bank on a ride and solo, the cooldown, a
   friend without the line), `tests/tailscrape.test.mjs`.
 - Nobody has heard them on a device.
+
+## The Learn to ride lines (2026-12-04)
+
+`src/tutorial.js` `TUTORIAL_VOICE` (`docs/features/tutorial.md`, "Voices"; the owner: "you can also start recording the
+lines" and "All the tutorial up until this last part of Michelle telling Pixie she is ready is good to record"): 19 lines
+for Michelle (the friend who teaches) and 1 for Pixie (the player's rider), appended after the steep-face lines in
+`SCRIPTS` (`tools/voices.mjs` takes them from `TUTORIAL_VOICE`) and in the sprites. One event per line (`tutOn`,
+`tutGo`, `tutBrake`, `tutQuick`, `tutBack`, `tutBonk1`, `tutBonk2`, `tutWobble`, `tutLook`, `tutTaunt`, `tutFriendly`,
+`tutPush`, `tutPushback`, `tutDebrief`, `tutMissed`, `tutSlow`, `tutBonked`, `tutWobbled`, `tutAgain`; Pixie `tutBail`).
+The strip's lines word for word; the three cards (wobble, pushback, debrief) as short spoken versions with no speeds (the
+units vary); five "again" lines. **Not recorded:** the finish beat (Michelle telling Pixie she is ready), being
+rewritten elsewhere at the time; the notes `room` and `field` (silent).
+
+- **Voices**: Michelle's and Pixie's ElevenLabs voices in `EL_VOICES`, unchanged. Michelle's direction tag for this take
+  only: `warm friendly young woman, patient coach, playful` (`prompt --tag`), the coach rather than the trail buddy.
+- **Takes**: ONE `eleven_v4` generation each (`generations_count` 1, the prompt exactly as `voice_add.mjs prompt` printed
+  it, `[long pause]` after each line): `michelle.9` (81.3 s, 2,244 credits, flow `ujlrQwRICuNzRm5lnFK0`, `--from 89`),
+  `pixie.9` (1.9 s, 86 credits, flow `d5A6wmiwGW2QxMCa3jSR`, `--from 94`).
+- **Transcriptions** (`eleven_scribe_v1` on the attached mp3, on the take's own flow; 447 and 11 credits): no tag
+  spoken; Michelle said all 19 lines once, in order. One word changed: "Don't go around it" for "Don't go round it": the
+  script (and the strip's line, so the two agree) reworded to what she said before appending. Spelling only: "Nose dive"
+  for "NOSEDIVE" (whether the capitals' stress came through needs a listen), "ON" / "on", "Well," / "Well...". Pixie: "For science".
+- **Appended, not rebuilt** (`voice_add.mjs append --cut words`): every old part decodes to the same samples (0 differ),
+  each new line found where it was put (Michelle's matches 0.83 to 1.00, the lowest "Last one. The board has a speed
+  limit..." 0.832 and the pushback card 0.926, one shift, 1347 samples, for every line; Pixie 0.979), nobody else's
+  entry changed, no old line moved.
+- **Levels** (speech RMS per line, decoded from the sprite): Michelle's new lines 0.112 to 0.161 (median 0.135; her old
+  lines 0.094 to 0.200, median 0.143), peak at most 0.910; Pixie's 0.141, peak 0.817 (her old lines median 0.167).
+  `tools/soundlevel.cjs` measures the riding mix, not voices, so it does not apply.
+- **Sizes** (bytes before -> after): michelle 1,378,968 -> 1,858,968 (141,032 B left under 2 MB, about 20 s of speech:
+  room for the finish beat's lines, not much more); pixie 1,650,692 -> 1,663,492.
+- **Cost**: 2,330 credits for the two takes, 458 for the two transcriptions: 2,788 (account 68,204 -> 70,992 of
+  128,620 used; 57,628 left, next refill 2026-12-29).
+- **Wiring**: `main.js` `tutVoice` (no chatter event: `tests/chatter.test.mjs` needs nothing new); `audio.js` `overPause`
+  (a card's line round the pause mute), `isReady`, tutorial lines cut by `stopSong`. Tests: `tests/tutorial.test.mjs`
+  ("the spoken lines"), `tests/chatter.test.mjs` (the script order and voices.json). Driven headless (`?tutorial=1`,
+  `__tf.tutorial.voice()`): step 1's line said once the sprite was in, step 2's on Skip, the "missed" line, the wobble
+  card's line over the stopped game and cut when Got it closed it. No console errors.
+- Nobody has heard them on a device.

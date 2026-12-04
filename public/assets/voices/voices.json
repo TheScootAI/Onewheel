@@ -3,11 +3,11 @@
   "file": "voices/michelle.mp3",
   "level": {
    "44100": {
-    "rms": 0.145807,
+    "rms": 0.142857,
     "peak": 0.92198
    },
    "48000": {
-    "rms": 0.145808,
+    "rms": 0.14286,
     "peak": 0.930217
    }
   },
@@ -517,6 +517,139 @@
      "t": 194.433,
      "d": 2.3,
      "text": "Tail caught! That one's tricky!"
+    }
+   ],
+   "tutOn": [
+    {
+     "t": 197.163,
+     "d": 5.25,
+     "text": "Hold my hands, I've got you. Nobody falls on day one. Well... almost nobody."
+    }
+   ],
+   "tutGo": [
+    {
+     "t": 202.613,
+     "d": 5.11,
+     "text": "Lean forward to go, lean back to slow. Look where you want to go, not at your feet."
+    }
+   ],
+   "tutBrake": [
+    {
+     "t": 207.923,
+     "d": 3.17,
+     "text": "Brakes? There are no brakes. You lean back."
+    }
+   ],
+   "tutQuick": [
+    {
+     "t": 211.293,
+     "d": 1.7,
+     "text": "Now the cool way to stop."
+    }
+   ],
+   "tutBack": [
+    {
+     "t": 213.193,
+     "d": 1.57,
+     "text": "Smooth. Back on."
+    }
+   ],
+   "tutBonk1": [
+    {
+     "t": 214.963,
+     "d": 2.91,
+     "text": "See that rock? Don't go around it. Go over it."
+    }
+   ],
+   "tutBonk2": [
+    {
+     "t": 218.073,
+     "d": 2.37,
+     "text": "Nice! Again, at the next pole."
+    }
+   ],
+   "tutWobble": [
+    {
+     "t": 220.643,
+     "d": 7.01,
+     "text": "Logs are sneaky. Hit one fast without a bonk and the board gets the wobbles. Ease off, or crouch, and it settles."
+    }
+   ],
+   "tutLook": [
+    {
+     "t": 227.853,
+     "d": 2.56,
+     "text": "There's always somebody behind you on a trail."
+    }
+   ],
+   "tutTaunt": [
+    {
+     "t": 230.613,
+     "d": 2.54,
+     "text": "Go on, say something. I can take it."
+    }
+   ],
+   "tutFriendly": [
+    {
+     "t": 233.353,
+     "d": 1.89,
+     "text": "Oh, it's ON now!"
+    }
+   ],
+   "tutPush": [
+    {
+     "t": 235.443,
+     "d": 3.36,
+     "text": "Last one. The board has a speed limit, and it tells you."
+    }
+   ],
+   "tutPushback": [
+    {
+     "t": 239.003,
+     "d": 7.06,
+     "text": "Feel that buzz? That's pushback. Push past it and the nose drops. NOSEDIVE! But today, for science, keep it pinned."
+    }
+   ],
+   "tutDebrief": [
+    {
+     "t": 246.263,
+     "d": 5.02,
+     "text": "That was a NOSEDIVE! That's what pushback is for. And that is why we wear helmets."
+    }
+   ],
+   "tutMissed": [
+    {
+     "t": 251.483,
+     "d": 3.37,
+     "text": "Missed it. A bit faster, and let go right at the rock!"
+    }
+   ],
+   "tutSlow": [
+    {
+     "t": 255.053,
+     "d": 2.01,
+     "text": "No wobble. Faster this time!"
+    }
+   ],
+   "tutBonked": [
+    {
+     "t": 257.263,
+     "d": 2.65,
+     "text": "That was a bonk. This time, no jump!"
+    }
+   ],
+   "tutWobbled": [
+    {
+     "t": 260.113,
+     "d": 3.05,
+     "text": "It threw you! Ease off as soon as it wobbles."
+    }
+   ],
+   "tutAgain": [
+    {
+     "t": 263.363,
+     "d": 1.94,
+     "text": "You're okay! Let's go again."
     }
    ]
   }
@@ -3259,11 +3392,11 @@
   "file": "voices/pixie.mp3",
   "level": {
    "44100": {
-    "rms": 0.161525,
+    "rms": 0.161403,
     "peak": 0.96907
    },
    "48000": {
-    "rms": 0.161528,
+    "rms": 0.161408,
     "peak": 0.977965
    }
   },
@@ -3798,6 +3931,13 @@
      "t": 233.663,
      "d": 1.87,
      "text": "The tail got you, speedy!"
+    }
+   ],
+   "tutBail": [
+    {
+     "t": 235.981,
+     "d": 1.39,
+     "text": "For science!"
     }
    ]
   }

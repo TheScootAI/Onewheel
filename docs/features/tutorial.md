@@ -29,9 +29,9 @@ So (2026-12-04): the lesson is always by day (`timeofday.js` `pickTime` returns 
 (take it SLOW, then Redwood or Skyline?) with **Redwood (Easy)** and **Skyline (Advanced)** in place of Ride the trail:
 either one rides the trail at once in that control mode, and saves it as the player's mode. See "The finish card" below.
 
-A short lesson in seven steps. The player rides Pixie and Michelle teaches. Text only: Michelle speaks through a
-strip at the bottom of the screen and the cards (Pixie, the player, has one line of her own: "For science!").
-No voice lines were recorded for it (see "Not done").
+A short lesson in seven steps. The player rides Pixie and Michelle teaches. Michelle speaks through a strip and the
+cards (Pixie, the player, has one line of her own: "For science!"), and since 2026-12-04 out loud too: see "Voices"
+(the finish card's line too, since the same day).
 
 ## How you get there
 
@@ -142,7 +142,8 @@ its z range) did not move. The riders steer freely; the lesson's checks need no 
   returns `'day'` for `?tutorial=1` before anything else (`?time=`, the saved `tf-time`), and saves nothing, so the
   saved pick is back on the next page without the tutorial. Ride the trail is Day too (`TUTORIAL_RIDE`). The line
   still runs away from the sun, in both presets (the test checks both).
-- **Quiet:** friends' chatter is cleared every tick and `speak()` returns early. The friends talk only through the strip.
+- **Quiet:** friends' chatter is cleared every tick and `speak()` returns early. The friends talk only through the
+  strip, the cards and the lesson's own recorded lines ("Voices").
 - **Controls:** Skyline, whatever the saved pick (`setControls('skyline', false)`: not saved). Redwood's
   25 mph cap would make the pushback step impossible.
 - **Health and the ambulance are off** (`health.enabled = false`). A fall resets the board to the start of
@@ -166,7 +167,7 @@ bonks, looking back, the friends' mode, and `sim.haptic`. It answers with resets
 | 3 Stopping | `brake` | Michelle: "Brakes? There are no brakes. You lean back." | stopped |
 | | `quick` | Michelle: "Now the cool way to stop." | a quick stop started (X / Square / the Stop button), stepped off |
 | | `back` | Michelle | stepped back on and rolling |
-| 4 Jump and bonk | `bonk1` | Michelle: "See that rock? Don't go round it. Go over it." | one real bonk at rock 1 (the first pole) |
+| 4 Jump and bonk | `bonk1` | Michelle: "See that rock? Don't go around it. Go over it." | one real bonk at rock 1 (the first pole) |
 | | `bonk2` | Michelle: "Nice! Again, at the next pole." | one real bonk at rock 2 (the second pole) |
 | 5 Speed wobble | `wobble` | Michelle: "Logs are sneaky. Hit one fast and the board gets the wobbles." | the **wobble card** first; then a speed wobble at the log, saved, died away |
 | 6 Look and taunt | `look` | Michelle | Look held for 1 s (`LOOK_HOLD`) |
@@ -227,6 +228,42 @@ The owner: "Add another part of the tutorial to explain how hitting a rock, log 
 - **Measured headless** (`tests/tutorial.test.mjs`, a `BoardSim` on the field from `WOBBLE_FROM`): flat out, the log at
   23.5 mph, no buzz on the way; kept pinned, the wobble throws the rider (cause `wobble`, about 24 m past the log);
   easing off to 0.2 past the log, or holding jump, saves it; at a 0.35 lean, about 18 mph, only a knock.
+
+## Voices
+
+The owner: "you can also start recording the lines"; "All the tutorial up until this last part of Michelle telling Pixie
+she is ready is good to record".
+
+- **What is said.** `TUTORIAL_VOICE` (`tutorial.js`, after `tutorialCard`): key -> [who, event, words]. Who: 0 the
+  friend who teaches (Michelle), 1 the player's rider (Pixie). Keys:
+  - a **beat** (said once as it begins, while riding): the strip's own line, word for word (`on`, `go`, `brake`,
+    `quick`, `back`, `bonk1`, `bonk2`, `look`, `taunt`, `friendly`, `push`; `bail` is Pixie's "For science!");
+  - a **card** (`card:wobble`, `card:pushback`, `card:debrief`; said as the card opens): a short spoken version of the
+    card, with no speeds (mph or km/h vary) and no control names (Michelle does not know it is a game). The wobble
+    step's strip line is not said: its card's line ("Logs are sneaky. Hit one fast without a bonk and the board gets the
+    wobbles. Ease off, or crouch, and it settles.") covers it;
+  - a **note** (`note:missed`, `note:slow`, `note:bonked`, `note:wobbled`, `note:again`): the "again" line after a miss
+    or a fall, once a beat. `room` and `field` have none (silent).
+  - **Not recorded:** the finish beat and card (Michelle telling Pixie she is ready). Add its key at the END of the table,
+    record it as Michelle's next take (`michelle.10`, `--from 108`), and it plays with no other change.
+- **Recorded** 2026-12-04 (`docs/voices.md`, "The Learn to ride lines"): Michelle 19 lines (`michelle.9`), Pixie 1
+  (`pixie.9`), appended to their sprites; one voices.json event per line (`tutOn` ... `tutAgain`, `tutBail`). Not
+  chatter events: no other rider has them, and nothing on the trail says them.
+- **When** (`main.js` `tutVoice`, once a frame): the key is the card showing (`card:<id>`; the pause card keeps whatever
+  was being said), else while riding the note if there is one, else the beat; nothing during a reset's fade. A key is
+  said once a beat (`tutSaid`, cleared when the beat changes), so a second miss in a row is quiet.
+- **One at a time, cut off as the lesson moves on**: any change of key (the next beat, a card opened or closed, Skip, a
+  fall's fade, Do it again) stops the line being said (`audio.js` `stopSong`, which now cuts lines marked `tutorial`
+  too). The pushback card's line is cut when Got it closes it, and Pixie's "For science!" follows.
+- **Over a stopped game.** A card stops the ride and mutes the sound (`setPaused`); its line (a `card:` key only) is
+  said round the mute (`audio.js` `overPause`: a gain at the master's level straight into the output), so it is heard
+  over the card. The pause card is different: its mute silences a riding line, and a line still waiting is not said
+  until Resume (never over the pause card).
+- **Never late, never early.** A line waits, while its key still shows, for the speaker's sprite to load and for sound
+  to start (the first tap), then up to `TUT_VOICE_WAIT` (4 s) for its decode (`sound.isReady`; the current, next, "again"
+  lines and the card the beat leads to are decoded ahead with `sound.prepare`), then is let go unheard. It never plays after its key has gone.
+- **No subtitles** (`hud.say`): the strip and the card already show the words.
+- `__tf.tutorial.voice()` (key, pending, said, the voice stats) and `voiceStep()` (one frame's worth) for headless drives.
 
 ## Step 1: Michelle holds Pixie's hands
 
@@ -302,7 +339,8 @@ The owner: "Michelle just is there to hold pixies hand to get her started.  She 
   - `window.__tf.tutorial`: `tut`, `on`, `m()`, `card`, `state`, `pick(id)`, `skip()`, `run(seconds, input)`, `help`,
     `hands()` (m between each pair of hands, the phase, how far apart the two boards are).
 - `src/times.js` `showCard` (a button's `ride`: a second ride button, not dimmed); `index.html` `#learnBtn`, `#tut` and the card CSS.
-- `tests/tutorial.test.mjs` (26 tests); `tests/helpers.mjs` `hitObstacle` starts a field rock's run on the field. `.claude/hooks/check-edit.sh` maps `tutorial.js` to it.
+- `TUTORIAL_VOICE`, `tutorialVoice` (`tutorial.js`); `main.js` `tutVoice`; `audio.js` `overPause`, `isReady`.
+- `tests/tutorial.test.mjs` (27 tests; "the spoken lines" checks every key against voices.json and the strip); `tests/helpers.mjs` `hitObstacle` starts a field rock's run on the field. `.claude/hooks/check-edit.sh` maps `tutorial.js` to it.
 
 ## Rules that must not break
 
@@ -374,12 +412,12 @@ The owner: "Michelle just is there to hold pixies hand to get her started.  She 
   buttons in one row, no scrolling at 844 x 390 (buttons 64 px tall) and 666 x 306 (56 px); Skyline (with
   `tf-controls` redwood saved): a ride at once, by day, `#controlsPick` Skyline, `tf-controls` skyline, `tf-time`
   still sunset, `tf-autoride` gone; a reload: sunset, Skyline. Redwood the same way from a saved Skyline. No page errors.
-- Not verified: frame rate, sound, real touch and gamepad input, and how it feels to a new rider.
+- Not verified: frame rate, sound, real touch and gamepad input, and how it feels to a new rider. The recorded lines
+  (2026-12-04) were checked by transcription, level and a headless drive of when they are said; nobody has heard them.
 
 ## Not done
 
-- **Voices.** The friends' lines are text only. Recording them is a `voices` skill job: add the lines to
-  `tools/voices.mjs`, then have `chatter.js` say them where `tutPrompt` shows them.
+- **Voices for the finish beat** (see "Voices": its key at the end of `TUTORIAL_VOICE`, one more take for Michelle).
 - **Michelle walking.** She is stood beside Pixie from the start and turns round where she stands; there is no
   walking pose, and no both-feet-on-the-ground pose (she stands stepped off her own board, as everyone does at a
   stop).
@@ -435,4 +473,10 @@ Original CLAUDE.md text, before the day lesson and the finish card's Redwood / S
 Then "I was thinking it was just michelle and pixie, no rootbeer.  Michelle just is there to hold pixies hand to get her started.  She should be to the right of the board and holding both her hands to get her started.": Pixie and Michelle only; in step 1 they hold hands (`Rider.hold`).
 Then "for the bonk tutorial don't do the two quick rocks in a row, I had no idea what i was doing wrong.  Just do one rock at the first pole and one at the second pole to repeat.  On the explaination of nosedive, make the nosedive word in all caps.  Maybe less text in the explaination as that is a bit much.  I would start them facing away from the sun as it is a bit hard to see.  When they say ride the trail you should still be Pixie and michelle and then add rootbeer as a friend.  and that first ride should be in the daytime not sunset.  Add another part of the tutorial to explain how hitting a rock, log etc at speed will cause a wobble and how to stop it.": a rock per pole, the line runs -z, a wobble step (`TUT.LOG`), `TUTORIAL_RIDE`.
 ## Publishing targets: `docs/rules.md`, `publish` skill.
+```
+
+Original CLAUDE.md text, before the recorded lines (2026-12-04; "text-only" became "voiced"):
+
+```
+(the owner: "Should we make a tutorial level to teach people about the Onewheel and the controls and pushback and how to bonk?  Could even have it be a bit funny about having a friend help you get on the board to get started?  Could take place in an empty area with just a few rocks to bonk?"; then "Use Michelle and Pixie.  For the Pushback we would just need them to go forward as fast as they can until the feel the vibration, pause the game and explain it to them, then have them continue until they bail?  Could teach them to look behind and taunt as well.") Seven text-only steps, Skyline, no health. `src/tutorial.js`; `tests/tutorial.test.mjs`.
 ```

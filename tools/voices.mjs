@@ -24,6 +24,7 @@ import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { LINES, passerScript, SHOUTS } from '../src/world/passersby.js';
 import { CONVO_SPEAKERS, convoLines, PILEUP_LINES, pileupLines, BART_LINES, bartLines } from '../src/chatter.js';
+import { TUTORIAL_VOICE, TUTORIAL_RIDER, tutorialFriends } from '../src/tutorial.js';
 
 /** Event of each line, in script order (chatter.js picks among an event's lines). */
 export const EVENTS = [
@@ -366,6 +367,19 @@ for (const [c, ev] of Object.entries(STEEP_LINES)) {
   for (const [e, list] of Object.entries(ev)) for (const t of list) { events.push(e); lines.push(t); }
   SCRIPTS[c].events = [...(SCRIPTS[c].events ?? EVENTS), ...events];
   SCRIPTS[c].lines.push(...lines);
+}
+
+// Learn to ride (2026-12-04, docs/features/tutorial.md; the owner: "you can also start recording the lines"): the lesson's
+// spoken lines, src/tutorial.js TUTORIAL_VOICE (who, event, words), one more eleven_v4 take for Michelle (the friend who
+// teaches, michelle.9) and Pixie (the player's rider, pixie.9), appended to the sprites (docs/voices.md). Not chatter
+// events (only the tutorial says them). New lines go at the END of TUTORIAL_VOICE.
+{
+  const ids = [tutorialFriends()[0], TUTORIAL_RIDER];
+  for (const [who, event, text] of Object.values(TUTORIAL_VOICE)) {
+    const c = ids[who];
+    SCRIPTS[c].events = [...(SCRIPTS[c].events ?? EVENTS), event];
+    SCRIPTS[c].lines.push(text);
+  }
 }
 
 export const SR = 44100;

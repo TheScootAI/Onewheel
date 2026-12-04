@@ -661,3 +661,38 @@ test('tutorial.js stays headless: no three.js, no DOM', async () => {
   const src = readFileSync(new URL('../src/tutorial.js', import.meta.url), 'utf8');
   assert.ok(!/from 'three'|document\.|window\.|localStorage/.test(src));
 });
+
+test('the spoken lines: every key a beat, card or note of the lesson, recorded word for word for its speaker; strip lines as shown', async () => {
+  const { TUTORIAL_VOICE, tutorialVoice } = await import('../src/tutorial.js');
+  const { readFileSync } = await import('node:fs');
+  const voices = JSON.parse(readFileSync(new URL('../public/assets/voices/voices.json', import.meta.url), 'utf8'));
+  const ids = [tutorialFriends()[0], TUTORIAL_RIDER];
+  const NOTES = ['missed', 'room', 'field', 'again', 'slow', 'bonked', 'wobbled'];
+  const CARDS = ['wobble', 'pushback', 'debrief', 'finish'];
+  const plain = (s) => s.replace(/[’‘]/g, "'").replace(/…/g, '...');
+  const t = new Tutorial();
+  const names = controlNames();
+  const events = new Set();
+  for (const [key, [who, event, text]] of Object.entries(TUTORIAL_VOICE)) {
+    const [kind, id] = key.includes(':') ? key.split(':') : ['beat', key];
+    assert.ok(kind === 'beat' ? BEATS.includes(id) : kind === 'card' ? CARDS.includes(id) : kind === 'note' && NOTES.includes(id), `${key}: a beat, card or note`);
+    assert.ok(!events.has(event), `${event}: one key each`);
+    events.add(event);
+    const v = tutorialVoice(key, ids);
+    assert.deepEqual(v, { character: ids[who], event, text });
+    const rec = voices[v.character].lines[event];
+    assert.ok(rec && rec.length === 1, `${key}: recorded for ${v.character}`);
+    assert.equal(rec[0].text, text);
+    assert.ok(rec[0].d > 0.5 && rec[0].d < 8, `${key}: ${rec[0].d} s`);
+    if (kind === 'beat') {
+      // a beat's line is the strip's line, said by the one the strip names
+      t.beat = id;
+      const p = t.prompt(names, ['Michelle', 'Pixie']);
+      assert.equal(plain(p.line), text, `${key}: the strip's words`);
+      assert.equal(p.who, who ? 'Pixie' : 'Michelle');
+    }
+  }
+  // no recording, no line: a key not in the table, or a speaker with none
+  assert.equal(tutorialVoice('nope', ids), null);
+  assert.equal(voices.rootbeer.lines.tutOn, undefined);
+});
