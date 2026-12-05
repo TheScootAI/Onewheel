@@ -31,7 +31,7 @@ import { skillNear, skillSpec } from '../world/skillplan.js';
 import { brushZone, brushStrength } from '../world/brushplan.js';
 import { slowAhead, slowZone, fordNear, SKILLS_PICK } from '../world/slowplan.js';
 import { clamp, hash2i, makeRng, smoothstep, wrapAngle } from '../util.js';
-import { BOARD_HALF, PILE_V, RIDER_R, TOUCH_GAP, segDist } from '../pileup.js';
+import { BOARD_HALF, PILE_V, RIDER_R, segDist } from '../pileup.js';
 
 const DOWN_TIME = 3.6; // s on the ground after a fall
 export const V_MAX = 12.2; // m/s (27 mph): a friend's ceiling wherever the nosedive speed is no higher than the flat's (up a climb, 28 mph, it is all there is) and in every special case below
@@ -169,7 +169,6 @@ const NORAM_BEHIND = 8;
 const NORAM_LEVEL = 2;
 const NORAM_CLOSING = 0.3; // m/s faster than us: closing
 const NORAM_HOLD = 1.2; // m: a yield in their line holds its speed while they are further back than this (nearer, nose by tail, it eases off and lets them by)
-const NORAM_DROP = 1.0; // m/s under the player's speed a friend drops back at, single file, when they come up level beside it
 export const V_PAST = 2.4; // m/s creeping past someone who is down (well under PILE_V)
 const PASS_CLEAR = 0.35; // m between its capsule (RIDER_R) and a hazard's edge when steering round
 const REACT_T = 0.9; // s of its speed: nearer than that when first seen is too late to react
@@ -391,6 +390,7 @@ const _f = { x: 0, z: 0, fx: 0, fz: 1 };
 const _fa = { x: 0, z: 0, yaw: 0 };
 const _w = { x: 0, z: 0 }; // where to wait while the player is in a pump circuit
 const _hz = { s: 0, d: 0 }; // a hazard's place on the trail (_avoid)
+const _mineQ = {}; // (_avoid: our own place on the trail)
 
 /** No bridge from just behind s to 40 m of trail ahead: somewhere a friend can pull over and stop (not out at the side of a deck, over the river). */
 function dryAhead(s) {
@@ -832,7 +832,9 @@ export class Buddy {
     // (from 6 m behind to 16 m ahead: a board takes a few metres to move across, and one aiming far ahead
     // round a bend cuts toward its inside, so where the board itself drifts out toward a panel it is steered in)
     // someone down on the trail ahead (pileup.js): round them, slowly, if we saw them in time
-    const av = this._avoid(side, want);
+    // (racing, round someone down at speed only out on the open tread: in a brush run, on a deck, down a boulder garden's
+    // corridor or a split's path, steering round the heap at 22 mph put a racing friend into the boulders: there it creeps)
+    const av = this._avoid(side, want, this.race > 0 && br === 0 && dk === 0 && sp === 0 && !(lw && (lw.k > 0 || lw2.k > 0)));
     side = av.side;
     want = av.want;
     // riders collide (pileup.js collide): never into anyone who is up, ahead in our line: out of it where we are free to
@@ -982,7 +984,7 @@ export class Buddy {
    * riders other than us). Returns { side, want }: the side offset to ride at (m off the centre line, + to the
    * trail's +x) and the speed to ride at. A fallen rider not seen in time (REACT_T, P_MISS) changes nothing.
    */
-  _avoid(side, want) {
+  _avoid(side, want, open = false) {
     const sim = this.sim;
     const out = { side, want };
     // forget the ones who are up again
@@ -1008,10 +1010,13 @@ export class Buddy {
       if (dist > AVOID_LOOK || ahead < -1) continue;
       if (!this.seen.has(h.who)) this.seen.set(h.who, dist > Math.max(REACT_MIN, sp * REACT_T) && (coming || this.pileRng() >= P_MISS));
       if (!this.seen.get(h.who)) continue;
-      if (ahead < AVOID_SLOW && dist < AVOID_SLOW && !(this.race > 0)) out.want = Math.min(out.want, V_PAST); // (racing: round them at speed, no creeping)
+      if (ahead < AVOID_SLOW && dist < AVOID_SLOW && !open) out.want = Math.min(out.want, V_PAST); // (racing on the open tread: round them at speed, no creeping)
       if (coming) continue;
       const q = nearestTrail(h.x, h.z, _hz);
       const clear = h.r + RIDER_R + PASS_CLEAR;
+      // (racing round them, but our board not out past them yet that close: it creeps after all. A heap dead centre seen
+      // 22 m out at 22 mph, the board got only half way across and rode in)
+      if (open && ahead < AVOID_SLOW && dist < AVOID_SLOW && Math.abs(nearestTrail(sim.x, sim.z, _mineQ).d - q.d) < clear - PASS_CLEAR) out.want = Math.min(out.want, V_PAST);
       right = Math.max(right, q.d + clear);
       left = Math.min(left, q.d - clear);
       // pass on the side of the line away from them (by the board's own side of the tread when they lie dead centre)
@@ -1021,7 +1026,7 @@ export class Buddy {
     if (lo > -Infinity || hi < Infinity) {
       // both limits at once (one shape each side of the line): squeeze between if there is room, else keep the side and creep
       if (lo <= hi) out.side = clamp(side, lo, hi);
-      else if (this.race > 0) out.side = Math.abs(side - right) <= Math.abs(side - left) ? right : left; // racing: round the whole heap by its nearer end at speed, no creeping
+      else if (open) out.side = Math.abs(side - right) <= Math.abs(side - left) ? right : left; // racing: round the whole heap by its nearer end at speed, no creeping
       else out.want = Math.min(out.want, V_PAST);
     }
     return out;
@@ -1056,17 +1061,6 @@ export class Buddy {
     look(player);
     for (const m of this.mates) look(m.sim);
     if (free && this.race === 0) this._makeRoom(player, out, cut, s, fx, fz);
-    else if (!free && this.race === 0 && !player.crashed) {
-      // single file (a brush run, a deck, a boulder garden ...) and the player has come up level beside us anyway: drop in
-      // behind them rather than ride on side by side, once they are nose to nose or ahead, or wholly beside (a friend just ahead in
-      // their line that eased off was rear-ended) (held there in a brush run, separate pushed a friend out into the bushes)
-      const dx = player.x - sim.x;
-      const dz = player.z - sim.z;
-      const ahead = dx * fx + dz * fz;
-      const pv = Math.abs(player.v);
-      const across = Math.abs(dx * fz - dz * fx);
-      if ((ahead >= 0 || across >= TOUCH_GAP) && ahead > -NORAM_LEVEL && ahead < NORAM_LEVEL && across < NORAM_OUT + 0.3 && pv > Math.abs(sim.v) - NORAM_CLOSING) out.want = Math.min(out.want, Math.max(0, pv - NORAM_DROP));
-    }
     if (!near.length) return out;
     const myD = nearestTrail(sim.x, sim.z, _hz).d; // (our own side of the line now: in a bend the board cuts inside of its aim)
     const myV = Math.abs(sim.v);

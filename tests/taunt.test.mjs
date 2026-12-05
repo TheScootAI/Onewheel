@@ -529,7 +529,9 @@ test('racing is all out: nobody slows for a ford, a split, ruts, a long steep or
 test('racing is all out: no creeping past a friend who is down (it rides round them at speed)', () => {
   // (friendly, a friend who sees them creeps by at V_PAST: tests/pileup.test.mjs. The player stands still well back, so the
   // race runs on and nobody else is near)
-  for (const start of [3000, 9000]) {
+  // (on the open tread: in a narrow place, a bridge, a brush run, a boulder corridor, and where its board is not out past
+  // them yet 12 m short, from z 2000 and 14000, it still creeps by at V_PAST, buddy.js _avoid)
+  for (const start of [4000, 12000]) {
     const w = crew({ start, falls: false, speed: 0 });
     for (const f of w.buddies) (f.mode = 'race'), (f.race = 1);
     w.run(10);

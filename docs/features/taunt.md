@@ -82,8 +82,10 @@ the friends did too. That is gone (`RACE_SURGE`, `RACE_BACK` removed). Now:
 - **All out (2026-12-05).** The owner: "Also, when we are in Race mode no one should stop for the steeps or anything.  It is
   all out." Racing, a friend no longer slows for the slow places: no `steepSpeed`, `rutSpeed` or `slowSpeed` (fords,
   splits, ruts, long steeps, grand hills ridden at race pace: 0 falls in every one of them in z 0 to 31200 at 17 to
-  21 mph), no stop to think at a steep drop, no pit stop, no creeping by someone down at `V_PAST` (it steers round the
-  whole heap by its nearer end at speed, `_avoid`). Two caps stay, because without them friends fell (`raceSlowSpeed`,
+  21 mph), no stop to think at a steep drop, no pit stop, no creeping by someone down at `V_PAST` on the open tread (it steers round the
+  whole heap by its nearer end at speed, `_avoid`; it still creeps in a narrow place, a brush run, a deck, a short
+  bridge, a boulder corridor or a split's path, and when its board is not out past them yet 12 m short: from 22 m at
+  22 mph a board gets only half way across). Two caps stay, because without them friends fell (`raceSlowSpeed`,
   braked for over `RACE_SEARCH`): a short steep drop's lip at `RACE_ROLL` 8.5 m/s (19 mph; flat out 2 landing falls in
   52 passes, 2 in 156 at 10 m/s, none at 9), and a boulder garden at `RACE_BOULDER` 6 m/s (13.4 mph; 30 rock falls
   without, still some at 9 and at 7 one bounced backward). Grand hills and long steeps (kinds `hill`, `long`) are not

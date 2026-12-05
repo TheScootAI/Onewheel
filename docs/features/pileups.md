@@ -156,9 +156,7 @@ same (`tests/pileup.test.mjs`).
   out to `NORAM_OUT` 0.95 m from the player's line, on the side its board is actually on (on the target side it cut across
   the player's nose), within `NORAM_EDGE` and 0.6 m without `roomToPass`, never steering inward while the player is
   level. Still in their line and the player more than `NORAM_HOLD` 1.2 m back, it holds its speed (not over the player's)
-  rather than brake in front of them (braking there, it was rear-ended). Single file (not free) and the player level
-  beside it anyway, nose to nose or ahead or wholly beside: it drops back to `NORAM_DROP` 1 m/s under the player's speed
-  and lets them by. Passing up the middle at 20 mph past a crew at 5.6 mph: no contact (`tests/pileup.test.mjs`).
+  rather than brake in front of them (braking there, it was rear-ended). Passing up the middle at 20 mph past a crew at 5.6 mph: no contact (`tests/pileup.test.mjs`).
 - **Chatter**: a bump fall reuses the pile-up path with `bump` set: a friend who rode in says `pileHit`; never
   `pileHurt` (its lines say the victim was already down) and never `pileLook` (two down). The player who rode in gets
   a friend's `otherFall`. Toasts: "Collision! Into X", "X crashed into Y". No new recordings.
@@ -181,8 +179,9 @@ angle). Measured with two boards set up and driven into each other (a friend at 
 5 mph 7 of 8; a side swipe 3 mph 4 of 8, 5 mph 8 of 8. At 20 mph much the same. Long rides (700 s from z 420 and 5200,
 stop and go, slow with friends reset behind, steady 9 and 12 m/s, racing at 11 m/s, surges 6/12): no friend rode into
 anyone who was up and no friend fell into or onto another (friend-to-friend: 0 falls, 0 to 2 bumps a ride). Every fall
-was the blind autopilot player riding into a friend: 0 to 1 a ride at steady speeds, 3 surging, 5 racing at 11 m/s from
-z 420 (the autopilot never steers round anyone). Off, unchanged (`tests/pileup.test.mjs` OFF test).
+was the blind autopilot player riding into a friend: 0 to 2 a ride at steady speeds, 0 to 1 surging, 5 racing at 11 m/s
+from z 420 (the autopilot never steers round anyone). Collide off, friendly rides with planned falls on (six starts, two
+speeds, 120 s) hash the same as before the change. Off, unchanged (`tests/pileup.test.mjs` OFF test).
 
 
 ## Not verified
