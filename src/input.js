@@ -32,11 +32,12 @@
 // the jump counts only once it has been let go: A presses Ride / Resume, and its release would jump.
 
 import { clamp } from './util.js';
+import { DEFAULT_STEER, steerStick } from './controls.js';
 import { BUTTONS, family, pickPad, pointing, usable } from './padnav.js';
 
 const TOUCH_R = 70; // px of thumb travel for full lean (speed stick)
 const TOUCH_R_STEER = 90; // the steering stick needs a longer throw: 70 px was twitchy
-const STEER_EXPO = 1.6; // steer = stick ^ 1.6: fine control near the centre, full lock still there
+// (steer = stick ^ 1.6 at the Normal board sensitivity: controls.js steerStick; the Workshop picks the step)
 // A stick's dead zone is round (the distance from centre, not each axis alone), scaled so the throw
 // past it is the full range, then each axis clamped: a stick resting at 0.12 both ways does nothing.
 const STICK_DZ = 0.18;
@@ -71,6 +72,11 @@ function radial(x, y) {
   const k = (m - STICK_DZ) / (1 - STICK_DZ) / m;
   return [clamp(x * k, -1, 1), clamp(y * k, -1, 1)];
 }
+/** One axis alone with the dead zone (the right stick's steer: left / right only, what the stick does up or down never counts; the owner: "Should just be left or right and just variable on how far the stick has moved."). */
+export function axial(x) {
+  const a = Math.abs(x);
+  return a < STICK_DZ ? 0 : Math.sign(x) * Math.min(1, (a - STICK_DZ) / (1 - STICK_DZ));
+}
 const KEY_NAV = { ArrowUp: 'key:up', ArrowDown: 'key:down', ArrowLeft: 'key:left', ArrowRight: 'key:right', Backspace: 'key:back' };
 const NO_STICKS = { lx: 0, ly: 0, rx: 0, ry: 0, lt: 0, rt: 0 };
 const newTouchStick = () => ({ id: null, x0: 0, y0: 0, x: 0, y: 0, active: false, seen: 0 });
@@ -81,6 +87,7 @@ export class Input {
     this.keys = new Set();
     this.thr = 0;
     this.steer = 0;
+    this.steerSens = DEFAULT_STEER; // the Workshop's board sensitivity (controls.js STEER_STEPS): the right stick only
     this.jump = false;
     this.lookBack = false; // held: look behind (B, gamepad RB / R1; the owner: "R2 should be jump. R1 should be lookback")
     this.touchJump = false;
@@ -306,7 +313,7 @@ export class Input {
    */
   _sticks(ly, rx, out) {
     out.thr += ly;
-    out.steer += Math.sign(rx) * Math.pow(Math.abs(rx), STEER_EXPO);
+    out.steer += steerStick(rx, this.steerSens);
   }
 
   /** Call once per frame. */
@@ -358,7 +365,7 @@ export class Input {
       // standard layout: axes 0, 1 = left stick x, y (y grows downward); 2, 3 = the right stick
       const [lx, ly] = radial(gp.axes[0] || 0, gp.axes[1] || 0);
       const [rx, ry] = radial(gp.axes[2] || 0, gp.axes[3] || 0);
-      this._sticks(-ly, this._look ? 0 : rx, o); // (looking around, the right stick turns the view: look())
+      this._sticks(-ly, this._look ? 0 : axial(gp.axes[2] || 0), o); // (steer: the right stick's X alone, not the radial rx) // (looking around, the right stick turns the view: look())
       // the triggers are not speed (the owner: "Remove the use of R2 trigger for speed", "and L2"): the stick only
       const trig = (j) => (gp.buttons[j] && gp.buttons[j].value > TRIGGER_DZ ? gp.buttons[j].value : 0);
       const lt = trig(6);

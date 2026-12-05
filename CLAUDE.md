@@ -144,6 +144,7 @@ src/
     stepoff.js  stepping off at a stop, the quick stop
     ragdoll.js merge.js dust.js  wipe-out ragdoll; draw-call merge; dust
 tests/
+  steersens.test.mjs  board sensitivity, steering at 30 / 60 fps
   docs.test.mjs hud.test.mjs original-shader.test.mjs  rest in Features
 ```
 
@@ -369,6 +370,11 @@ Details: `time-of-day.md`.
 (the owner: "Make sure you can use a controller from the opening menu all the way through the game with haptic feedback".) `padnav.js`, `padui.js`, `rumble.js`, `input.js`; `padnav.test`, `rumble.test`, `input.test`.
 Must not break: RB / R1 is look-back, never jump; riding sticks unchanged; `stop()` on pause, crash end, disconnect, a hidden page.
 Details: `controller.md`.
+
+### Board sensitivity, right stick X only
+(the owner: "I ask because the controller is being weird and i think it is because of that.   We could add a board sensitivity setting in the workshop that would really be the right stick sensitivity." Then: "Ah i see what it is with the controller.  The right stick is doing a thing where up or down and to the right or left turns slower than straight left or right.  It makes it really weird to control.  Should just be left or right and just variable on how far the stick has moved.") The gamepad's right stick steers by its X axis alone, an axial dead zone (`axial()`, `input.js`); it had used the radial one, so up / down leaked into the steer. Workshop "Board sensitivity" (Gentle / Normal / Quick / Sharp, `tf-steer-sens`): `controls.js` `steerStick` / `STEER_STEPS`, `Input.steerSens`, `workshop.js`; `tests/steersens.test.mjs`, `input.test.mjs`.
+Must not break: Normal is the old curve (`STEER_EXPO` 1.6) bit for bit; the right stick only (never speed, keyboard, friends, physics); a stick's Y never counts for steer.
+Details: `docs/features/workshop.md`, `controller.md`.
 
 ### Riding-straight motion
 (the owner: "The riders need a bit of animation when they are riding straight. If they are turning it is ok, but when i have a straight line we are all so stiff. Just a little bending of the knees and raising and lowering a bit of the elbows would work. Maybe even a head turn back towards the camera as if they were checking what is behind them. Like i do.") `rider/idle.js`; `idle.test`.

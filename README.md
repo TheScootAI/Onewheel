@@ -127,7 +127,7 @@ control mode (`docs/features/tutorial.md`).
 resting on its tail bumper, modelled in high detail (`docs/features/board-model.md`). Drag to look
 round it, pinch or scroll to zoom, and pick the colour of the **rail guards** (Rider keeps your
 character's own) and **bumpers** (black by default); only your board changes. **Board tuning**:
-**Pushback warning** (the buzz and rumble near the nosedive; off: silent).
+**Pushback warning** (the buzz and rumble near the nosedive; off: silent) and **Board sensitivity** (Gentle, Normal, Quick, Sharp: how much the right stick steers; Normal is the default). The right stick steers by left / right only; up or down does nothing.
 
 ## Riding
 

@@ -283,3 +283,5 @@ From "Controller":
 ```text
 (the owner: "Make sure you can use a controller from the opening menu all the way through the game with haptic feedback".) `padnav.js`, `padui.js`, `rumble.js`, `input.js`; `tests/padnav.test.mjs`, `tests/rumble.test.mjs`, `tests/input.test.mjs`.
 ```
+
+Right stick steering reads its X axis only (axial dead zone), Y never counts; the Workshop's Board sensitivity scales it: `workshop.md` "Board sensitivity".

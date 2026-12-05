@@ -54,3 +54,20 @@ harder."). The owner then: "Riders collide setting option should be on the Frien
 if they can collide or not". So the switch (`#collideBtn`, a row under the friend chips on the Friends step) is there now and
 the Workshop card has the pushback warning only again. The value is still the `ridersCollide` of the saved `tf-board-tune`
 JSON (`boardstyle.js`; only an explicit `true` is On); `main.js` flips it and saves it. What it does: `pileups.md`.
+
+## Board sensitivity (2026-12-05)
+
+The owner: "I ask because the controller is being weird and i think it is because of that.   We could add a board sensitivity setting in the workshop that would really be the right stick sensitivity." A second row on the Board tuning card (`#wsSens`, four 44 px radio buttons; `workshop.js` `setSens`, `onSens`; `main.js` saves it as plain text in `tf-steer-sens` and sets `input.steerSens`, read at boot, per device). It is the right stick's response only, gamepad and on-screen stick alike (`Input._sticks`), `controls.js` `steerStick(x, step)` = `min(1, |x|^expo * gain)`, signed:
+
+| step | expo | gain | steer at 0.25 / 0.5 / 0.75 / 1 of the stick |
+| --- | --- | --- | --- |
+| Gentle | 2 | 1 | 0.063 / 0.250 / 0.563 / 1 |
+| Normal (default) | 1.6 | 1 | 0.109 / 0.330 / 0.631 / 1 |
+| Quick | 1.3 | 1.15 | 0.190 / 0.467 / 0.791 / 1 (full lock from 0.90) |
+| Sharp | 1 | 1.3 | 0.325 / 0.650 / 0.975 / 1 (full lock from 0.77) |
+
+Normal is the old fixed curve bit for bit. The left stick, keyboard, friends and physics never read it; Redwood and Skyline both honour it. Frame rate: the setting is a pure function of the stick, no time in it. `tests/steersens.test.mjs` also pins that the board's steering is frame-rate independent: the physics steps a fixed 1/120 s with `damp()` smoothing (exact in dt), input is polled once per frame, so the one difference is latency: a stick that moves at 0.21 s lands on the next frame (17 ms at 60 fps, 33 ms at 30 fps), heading after 1 s differs 0.022 rad of about 1.02. Not verified here: gamepad feel, touch, real frame rate.
+
+## Right stick steers by X only (2026-12-05)
+
+The owner: "Ah i see what it is with the controller.  The right stick is doing a thing where up or down and to the right or left turns slower than straight left or right.  It makes it really weird to control.  Should just be left or right and just variable on how far the stick has moved." `radial()` applied the dead zone to the stick's 2D length and rescaled along the vector, so Y shrank X. Steering now reads `gp.axes[2]` alone through an axial dead zone (`axial()`, 0.18, rescaled so full X is still 1); with Y at 0 it is identical to before. The right stick's `rx` / `ry` (look-around, knocked out; the Workshop camera) and the left stick (lean, menus) still use `radial()`: the left stick's X leaks into the lean the same way, left alone because the owner only reported the right stick. The touch right stick already used X only. `tests/input.test.mjs`.

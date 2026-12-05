@@ -622,3 +622,35 @@ test('knocked out: the right stick turns the view (look(dt)) and steers nothing;
   assert.deepEqual(state(input), [0, 1, 0, 0], 'riding again: steering, no camera');
   pads = [];
 });
+
+test('right stick steers by X alone: up / down never changes it (the owner: "Should just be left or right and just variable on how far the stick has moved.")', () => {
+  const { input } = makeInput();
+  const steer = (x, y) => {
+    pads = [pad([0, 0, x, y])];
+    input.poll();
+    return input.steer;
+  };
+  const base = steer(0.5, 0);
+  assert.ok(base > 0.2 && base < 0.5, `${base}`);
+  for (const y of [0.9, -0.9, 1, -1, 0.3]) assert.equal(steer(0.5, y), base, `y ${y}`);
+  assert.equal(steer(0, 1), 0);
+  assert.equal(steer(0, -1), 0);
+  for (const y of [0, 0.9, -1]) assert.equal(steer(0.17, y), 0, `dead zone, y ${y}`);
+  assert.equal(steer(1, 0), 1);
+  assert.equal(steer(1, 0.9), 1);
+  assert.equal(steer(-1, -0.9), -1);
+  let prev = 0;
+  for (let x = 0; x <= 1.0001; x += 0.02) {
+    const v = steer(x, 0.7);
+    assert.ok(v >= prev, `monotonic at ${x}`);
+    prev = v;
+  }
+  // with y = 0 it is what the radial dead zone gave before (Normal sensitivity)
+  for (let x = -1; x <= 1.0001; x += 0.05) {
+    const m = Math.abs(x);
+    const rx = m < 0.18 ? 0 : x * ((m - 0.18) / 0.82 / m);
+    assert.ok(Math.abs(steer(x, 0) - Math.sign(rx) * Math.pow(Math.abs(rx), 1.6)) < 1e-12, `x ${x}`);
+  }
+  pads = [];
+  input.poll();
+});
