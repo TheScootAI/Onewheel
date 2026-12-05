@@ -27,3 +27,5 @@ High, High to Medium, Medium to Low). On Low there is nothing lower, so it never
 
 ## Not verified
 No GPU here: the real frame rate, and so whether 32 fps over 6 s is the right trigger on the owner's phone, is unmeasured.
+
+Once the ladder is spent and the average stays under 32 fps for 6 s riding, a note names the next Detail down. Again after a Detail change; `?lowfps=1` previews (moved here from CLAUDE.md).

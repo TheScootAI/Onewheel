@@ -76,3 +76,69 @@ test('a fall: the meter grows (.hpHit) and still shows the old value, then drops
   await new Promise((r) => setTimeout(r, 2400));
   assert.equal(h.el.hp.classList.contains('hpHit'), false, 'back to its size');
 });
+
+// HUD scale on big screens (the owner: "The text in the top left does not scale with screen size.  I am testing on my tv
+// and that text is tiny."): index.html's --hud-scale steps, and every HUD size is calc(N px * var(--hud-scale)). No browser:
+// the CSS text is read and the media steps evaluated here.
+import { readFileSync } from 'node:fs';
+const HTML = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+const STEPS = [...HTML.matchAll(/@media \(min-width: (\d+)px\) and \(min-height: (\d+)px\) \{ :root \{ --hud-scale: ([\d.]+); \} \}/g)].map((m) => ({ w: +m[1], h: +m[2], s: +m[3] }));
+const scaleAt = (w, h) => STEPS.reduce((s, st) => (w >= st.w && h >= st.h ? st.s : s), 1);
+/** The declarations of the first rule whose selector is exactly `sel` (outside @media), as one string. */
+const ruleOf = (sel) => {
+  const esc = sel.replace(/[.#[\]()*+?^$|\\]/g, '\\$&');
+  const m = HTML.match(new RegExp('(?:^|[\\s}])' + esc + ' \\{([^}]*)\\}', 'm'));
+  assert.ok(m, 'rule ' + sel);
+  return m[1];
+};
+
+test('HUD scale: 1 for anything with a short side up to 500 px (the phones, every orientation), rising with the screen, capped at 2.5', () => {
+  assert.ok(STEPS.length >= 8, 'the steps are there');
+  for (const [w, h] of [[844, 390], [874, 292], [390, 664], [667, 375], [500, 900], [932, 430]]) assert.equal(scaleAt(w, h), 1, `${w} x ${h}`);
+  let last = 1;
+  for (const st of STEPS) {
+    assert.equal(st.w, st.h, 'a step is keyed on the short side');
+    assert.ok(st.s > last && st.s <= 2.5, `step ${st.w}: ${st.s} rises, within the 2.5 cap`);
+    last = st.s;
+  }
+  assert.ok(STEPS[0].w >= 501, 'no step reaches a phone');
+  assert.ok(scaleAt(960, 540) > 1.2 && scaleAt(1280, 720) >= 1.5 && scaleAt(1024, 768) <= 1.7, 'a TV window, 720p, an iPad: noticeably bigger, an iPad modestly');
+  assert.ok(scaleAt(1920, 1080) >= 1.8 && scaleAt(3840, 2160) === 2.5, '1080p about double, 4K at the cap');
+  assert.equal(scaleAt(3840, 100), 1, 'a letterbox sliver is not a big screen');
+});
+
+test('HUD scale: every HUD size is calc(N px * var(--hud-scale)); at scale 1 each N is today\'s px value', () => {
+  const sizes = {
+    '.meta': { 'font-size': 13, gap: 14, 'margin-top': 8 },
+    '.meta .top': { 'font-size': 11 },
+    '.speed span': { 'font-size': 15 },
+    '.batt': { width: 46, height: 12 },
+    '.hp': { 'font-size': 12, height: 14 },
+    '.hp .hpbar': { width: 72, height: 7 },
+    '.segbox': { height: 42 },
+    '.segbox b': { 'font-size': 26 },
+    '#warn': { 'font-size': 13 },
+    '#hint': { 'font-size': 12 },
+    '#lookHint': { 'font-size': 12 },
+    '#air': { 'font-size': 15 },
+    '#air.say': { 'font-size': 16 },
+    '#tut span': { 'font-size': 13 },
+  };
+  for (const [sel, props] of Object.entries(sizes)) {
+    const body = ruleOf(sel);
+    for (const [prop, px] of Object.entries(props)) {
+      const m = body.match(new RegExp('(?:^|[\\s;])' + prop + ': ([^;]*);'));
+      assert.ok(m, `${sel} ${prop}`);
+      assert.match(m[1], new RegExp(`^calc\\(${px}px \\* var\\(--hud-scale\\)\\)$`), `${sel} ${prop} is calc(${px}px * scale)`);
+    }
+  }
+  assert.match(ruleOf('.speed').split('top:')[1], /var\(--hud-oy\)/, 'the speed keeps clear of the overscan');
+  assert.match(HTML, /#hud \{ --spd: calc\(clamp\(54px, 9vw, 92px\) \* var\(--hud-scale\)\); \}/, 'the speed digits scale with it');
+  assert.match(HTML, /:root \{ --hud-scale: 1; \}/, 'the default is 1');
+});
+
+test('HUD scale: the fixed-px HUD font sizes left are phone-only (inside a max-width / max-height media query)', () => {
+  const hud = HTML.slice(HTML.indexOf('/* ---------- HUD ---------- */'), HTML.indexOf('#sticks div'));
+  const bare = hud.split('\n').filter((l) => !/@media \((max-width|max-height)/.test(l)).filter((l) => /(^|[\s;{])font-size: [\d.]+px/.test(l) && !/#jumpBtn|\.tbtn|#pauseBtn|\.tbtn svg/.test(l));
+  assert.deepEqual(bare, [], 'a HUD font-size without --hud-scale');
+});
