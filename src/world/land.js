@@ -6288,13 +6288,13 @@ export function setTutorialField(def) {
       // a root mat (the trail's "log": SECTION_BUILDS.root, makeObstacle's middle one) right across the lesson's line, `yaw` its way
       const RT = SECTION_BUILDS.root;
       const yaw = r.yaw ?? 0;
-      return { k: -1001 - i, type: 'root', s: r.z, x: r.x, z: r.z, yaw, sin: Math.sin(yaw), cos: Math.cos(yaw), h: RT.h, a: RT.a, b: RT.b, variant: 0.5, authored: r.id || 'field-root' + (i + 1), field: true };
+      return { k: -1001 - i, type: 'root', s: r.z, x: r.x, z: r.z, yaw, sin: Math.sin(yaw), cos: Math.cos(yaw), h: RT.h, a: RT.a, b: RT.b, variant: 0.5, authored: r.id || 'field-root' + (i + 1), field: true, ...(r.play ? { play: true } : {}), ...(r.mid ? { mid: true } : {}) };
     }
     const t = (clampTo(r.size ?? 0.4, R.size) - R.size[0]) / (R.size[1] - R.size[0]);
     const variant = hash2i(Math.round(r.x * 8), Math.round(r.z * 8) + 4409, SEED) / 4294967296;
     const yaw = variant * Math.PI;
     const half = R.half[0] + t * (R.half[1] - R.half[0]);
-    return { k: -1001 - i, type: 'rock', s: r.z, x: r.x, z: r.z, yaw, sin: Math.sin(yaw), cos: Math.cos(yaw), h: R.h[0] + t * (R.h[1] - R.h[0]), a: half, b: half, variant, authored: r.id || 'field-rock' + (i + 1), field: true, ...(r.play ? { play: true } : {}) };
+    return { k: -1001 - i, type: 'rock', s: r.z, x: r.x, z: r.z, yaw, sin: Math.sin(yaw), cos: Math.cos(yaw), h: R.h[0] + t * (R.h[1] - R.h[0]), a: half, b: half, variant, authored: r.id || 'field-rock' + (i + 1), field: true, ...(r.play ? { play: true } : {}), ...(r.mid ? { mid: true } : {}) };
   });
   rocks.sort((p, q) => p.s - q.s);
   const h = lo - FIELD_SINK;
@@ -6312,7 +6312,7 @@ export function setTutorialField(def) {
   FIELD = {
     x, z, h, flat, out, trees: def.trees || [flat, out], rocks, markers: (def.markers || []).map((p) => ({ x: p.x, z: p.z })), // (markers: posts to see the rocks by, a look only: no collider)
     skills, signs: play ? play.signs.map((g) => ({ ...g })) : [], poles: play ? play.poles.map((p) => ({ ...p })) : [],
-    loop: play ? { x: play.x, z: play.z, half: play.half, R: play.R, w: play.HALF_W, out: play.DIRT_OUT ?? play.HALF_W } : null,
+    loop: play ? { x: play.x, z: play.z, half: play.half, R: play.R, w: play.HALF_W } : null,
   };
   return FIELD;
 }
@@ -6333,7 +6333,9 @@ export function tutorialFieldCover(x, z, clear = 6) {
   const dz = z - FIELD.z;
   if (dx * dx + dz * dz >= FIELD.trees[1] * FIELD.trees[1]) return 0;
   for (const o of FIELD.rocks) if (Math.hypot(x - o.x, z - o.z) < clear) return 2;
-  if (FIELD.loop !== null && loopOff(x, z) < FIELD.loop.out + 0.6) return 2; // (the playground's dirt: the loop and all its middle, bare)
+  // (the playground: its dirt ring and everything inside it bare, no grass, flowers or ferns; the owner: "in the middle make it
+  // the darker dirt or green grass with no flowers or grass objects, just totally flat")
+  if (FIELD.loop !== null && loopOff(x, z) < FIELD.loop.w + 0.6) return 2;
   return 1;
 }
 /** m off the playground loop's centre line (+ outside), or Infinity with none (tutorial.js playgroundPlace's d). */
@@ -6351,11 +6353,10 @@ function fldGroundHeight(x, z, out) {
   const o = out || _fg;
   const h = FIELD.h + (secGroundHeight(x, z, o) - FIELD.h) * w;
   o.h = h;
-  // the playground's dirt pad: the loop and its whole middle (the owner: "make the whole middle just dirt, no flowers or
-  // grass"), out to `out` m past the loop's centre line; to the terrain, how far from the tread (0 all over the pad, its
-  // outer edge scaled as the trail's: a paint only)
+  // the playground's loop: a ring of dirt to the terrain (how far from the tread, scaled so its edge reads as the trail's: a
+  // paint only; the owner: "I wanted the trail around in a circle like you had it"). Its middle is the floor's own ground.
   if (out && FIELD.loop !== null) {
-    const t = (Math.max(0, loopOff(x, z) - FIELD.loop.out + FIELD.loop.w) * TRAIL_HALF_WIDTH) / FIELD.loop.w;
+    const t = (Math.abs(loopOff(x, z)) * TRAIL_HALF_WIDTH) / FIELD.loop.w;
     if (t < o.t) o.t = t;
   }
   return h;

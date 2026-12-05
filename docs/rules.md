@@ -357,3 +357,19 @@ As they stood there (CLAUDE.md now has short forms):
 **One world function.** Physics, meshing and placement all sample `land.js`; a mesh never has its own ground. Endless: per-cell, seeded, `CellCache`.
 
 Skills: `.claude/skills/`. Hooks (`.claude/settings.json`): `session-start.sh` installs packages; `check-edit.sh` syntax-checks edited JS and runs the matching tests; a failure is real.
+
+| speed numbers, pushback, TOP / BEST / sound / controls / goofy / stepping off, the quick stop (`stepoff.js`) / the ambulance / health |
+
+| the Watercolour / Cartoon / Storybook / Pixar / Low-poly art style |
+
+- Where: `tools/where.mjs <kind>` (trail features), `src/world/land.js` (the world), `src/rider/physics.js` (the board), `src/main.js` (loop, `window.__tf`).
+
+**Sign conventions** live in the header of `physics.js`; change one only with `tests/physics.test.mjs`.
+
+Must not break (all four): Original's shader text byte for byte; the same colliders as Original (the collider hash); one style knob set at a time (`STYLE` / `ART` / `PAPER_STYLE`, `timeofday.js`).
+
+- **The service worker keeps the files on the phone** (`?nosw` turns it off). **Publishing the artifact must always send `sw-manifest.json`** (and `sw.js` when changed). `docs/gotchas.md`.
+
+- **Stale builds.** Commit before building; quote the title screen's `build <short commit>` with each link (`docs/gotchas.md`).
+
+Elsewhere in `docs/`: `rules.md`, `gotchas.md`, `measurements.md`, `threejs.md` (before shadows, instancing, materials; read `node_modules/three`), `lessons.md`.

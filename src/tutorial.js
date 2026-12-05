@@ -99,7 +99,13 @@ export const PLAY = {
   ROCK_MARK: 1.5, // m inside the loop: a marker post beside each rock (as the lesson's)
   SIGN_OUT: 6.5, // m outside the dirt's centre line: the signs' posts (Michelle rides 3 m outside the player)
   SIGNS: [['tut-lean', -2], ['skills', 20], ['tut-jump', 44], ['tut-push', 86], ['tut-look', 116], ['tut-steer', 134], ['tut-bonk', 180], ['tut-wobble', 212], ['tut-taunt', 244]],
-  DIRT_OUT: 5, // m outside the dirt's centre line: where the bare dirt pad ends (the whole middle, and Michelle's lane 3 m out; the signs at 6.5 m stand on grass; the owner: "make the whole middle just dirt, no flowers or grass")
+  // The middle (the owner: "yes I want to add some things to bonk and ride over in the middle as well"): a spine of things
+  // down the dirt pad's middle (x = the loop's middle, along z, either way), cut into from either bend or a straight, and
+  // two more off it. Each [dx, dz] from the loop's middle; a root mat ([dx, dz, yaw]: lying across `yaw`'s way); timber
+  // [kind, dx, dz where it starts], running +z. All 11 m and more inside the loop's centre line: a lap never meets them.
+  MID_ROCKS: [[0, -28], [0, -14], [0, 22], [-9, -6], [9, 10]],
+  MID_ROOTS: [[0, -21, 0], [0, 29, 0], [9, -20, 0]],
+  MID_SKILLS: [['seesaw', 0, -8], ['beam', 0, 5]],
   SPOTS: [2, 66, 100, 134, 182, 224], // t: where a fall puts the board back (the nearest one at or behind where it happened): clear of timber, poles and rocks
 };
 PLAY.LENGTH = 4 * PLAY.half + 2 * Math.PI * PLAY.R;
@@ -154,6 +160,10 @@ export function playgroundDef() {
     return { id: 'play-' + kind, kind, x0: p.x, z0: p.z, ux: Math.sin(p.yaw), uz: Math.cos(p.yaw) };
   });
   const rocks = PLAY.ROCKS.map((t, i) => ({ id: 'play-rock' + (i + 1), ...playPoint(t, 0), size: ROCK_SIZE }));
+  // the middle's (PLAY.MID_*): rocks and root mats laid as the loop's are (land.js setTutorialField: obstacleAt, trailObstacles), timber as its
+  for (const [i, [dx, dz]] of PLAY.MID_ROCKS.entries()) rocks.push({ id: 'play-mid-rock' + (i + 1), x: PLAY.x + dx, z: PLAY.z + dz, size: ROCK_SIZE, mid: true });
+  for (const [i, [dx, dz, yaw]] of PLAY.MID_ROOTS.entries()) rocks.push({ id: 'play-mid-root' + (i + 1), kind: 'root', x: PLAY.x + dx, z: PLAY.z + dz, yaw, mid: true });
+  for (const [kind, dx, dz] of PLAY.MID_SKILLS) skills.push({ id: 'play-mid-' + kind, kind, x0: PLAY.x + dx, z0: PLAY.z + dz, ux: 0, uz: 1, mid: true });
   const poles = [...PLAY.POLES.map((t) => playPoint(t, 0)), ...PLAY.ROCKS.map((t) => playPoint(t, -PLAY.ROCK_MARK))].map(({ x, z }) => ({ x, z, toward: Math.sign(PLAY.x - x) || 1 }));
   const signs = PLAY.SIGNS.map(([kind, t]) => {
     const p = playPoint(t, PLAY.SIGN_OUT);
