@@ -1488,7 +1488,7 @@ async function boot() {
     if (choice === 'exit' || choice === 'menu') return leaveTutorial(null);
     if (RIDE_MODES.includes(choice)) return leaveTutorial(choice); // (the finish card: Redwood or Skyline, and ride the trail)
     if (choice === 'again') {
-      tutFinishSaid = false;
+      tutFinishSaid = tutPlaySaid = false;
       tut.restart();
       while (tut.take());
       resetTaunt();
@@ -1562,6 +1562,7 @@ async function boot() {
   let tutVoiceAt = 0;
   let tutPending = ''; // the key whose line waits to be said
   let tutFinishSaid = false; // the finish card's line has been said (or let go) this run: not again when the playground opens it again
+  let tutPlaySaid = false; // the playground's line ("Now play!") likewise: once a run, not again after Keep riding
   const tutVoiceIds = () => [tutorialFriends()[0], riderChoice || TUTORIAL_RIDER]; // [the friend who teaches, the player's rider]
   /** The keys whose lines may be wanted next (decoded ahead: audio.js prepare). */
   const tutVoiceSoon = () => {
@@ -1580,7 +1581,7 @@ async function boot() {
       sound.stopSong(); // (the line that was being said, if any: the lesson moved on)
       tutVoiceKey = key;
       tutVoiceAt = now;
-      tutPending = key && !tutSaid.has(key) && !(key === 'card:finish' && tutFinishSaid) ? key : ''; // (the finish card's long line once a run: Keep riding and back is quiet)
+      tutPending = key && !tutSaid.has(key) && !(key === 'card:finish' && tutFinishSaid) && !(key === 'play' && tutPlaySaid) ? key : ''; // (the finish card's long line once a run: Keep riding and back is quiet)
     }
     const ids = tutVoiceIds();
     const wants = [];
@@ -1602,6 +1603,7 @@ async function boot() {
     else if (!v || now - tutVoiceAt > TUT_VOICE_WAIT) tutPending = ''; // (no line for this key: silent; or its decode never came in time)
     if (!tutPending) tutSaid.add(tutVoiceKey);
     if (!tutPending && tutVoiceKey === 'card:finish') tutFinishSaid = true;
+    if (!tutPending && tutVoiceKey === 'play') tutPlaySaid = true;
   }
   document.getElementById('tutSkip').addEventListener('click', (e) => {
     e.currentTarget.blur();

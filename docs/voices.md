@@ -536,3 +536,20 @@ Redwood keeps your speed down, so no NOSEDIVE to worry about. Skyline is full sp
 - **Checked headless** (`?tutorial=1`, skipped to the finish): the line said as the card opened (one hit, over the
   pause mute), and Skyline cut it (`stopSong`) and reloaded into the ride as Pixie with Michelle and Rootbeer, by day,
   Skyline saved. No console errors. Nobody has heard it.
+
+### The playground's line (2026-12-05)
+
+The owner: "Go ahead and record that line that is there for Michelle as well." Key `play`, event `tutPlay`, appended at
+the END of `TUTORIAL_VOICE`: "Now play! Lap it as long as you like." (said once a run as the playground starts).
+
+- **Take**: ONE `eleven_v4` generation, `michelle.11` (`prompt michelle --from 109 --take 11 --tag "warm friendly young
+  woman, patient coach, playful"`, as `michelle.9` and `.10`): 3.44 s, 102 credits, flow `LiISXHblfuYy0qsroBIE`.
+- **Transcription** (`eleven_scribe_v1` on the attached mp3, same flow, 19 credits): "Now play. Lap it as long as you
+  like": every word as scripted, punctuation only.
+- **Appended** (`voice_add.mjs append michelle --from 109 --take 11 --cut words`): old part 0 samples differ, the line
+  found at 278.038 s (match 0.985), 2.98 s long; nobody else changed, no old line moved.
+- **Level** (ffmpeg volumedetect over each line): mean -19.2 dB, max -1.2 dB; her tutorial lines tutBack -19.4 / -1.9,
+  tutAgain -17.9 / -0.8, tutFinish -20.4 / -1.5.
+- **Size**: michelle 1,945,093 -> 1,969,047 B (30,953 B left under 2,000,000).
+- **Cost**: 121 credits (account 71,307 -> 71,428 of 128,620; 57,192 left).
+- Nobody has heard it.

@@ -27,11 +27,11 @@ lines, one event each (`tutOn` ... `tutAgain`, `tutFinish`): Michelle 20, Pixie 
   entry is silent (`useVoices` skips it, `Chatter._can` returns false). The Trooper and the Mannequin
   swapped voices on request ("I feel the mannequin voice and the trooper voices are reversed"): `TAKES`
   in `tools/voices.mjs`.
-- **ElevenLabs budget** (account usage read 2026-12-04, after the tutorial's finish line; 70,992 before it): creator
-  tier, 71,307 of 128,620 characters used this month, 57,313 left, next refill 2026-12-29.
+- **ElevenLabs budget** (account usage read 2026-12-05, after the playground's line; 71,307 before it): creator
+  tier, 71,428 of 128,620 characters used this month, 57,192 left, next refill 2026-12-29.
 - **Sprite size**: keep every sprite at or under 2,000,000 bytes (`tests/chatter.test.mjs`). Gent is at 1,980,750: no
-  more lines for him unless his sprite is re-encoded smaller or lines are dropped. Michelle is at 1,945,093 after the
-  tutorial lines and its finish line: 54,907 B (about 7 s of speech at 56 kbps) left.
+  more lines for him unless his sprite is re-encoded smaller or lines are dropped. Michelle is at 1,969,047 after the
+  tutorial lines, its finish line and the playground's line: 30,953 B (about 4 s of speech at 56 kbps) left.
 - **The tutorial's lines** are not chatter events: `src/tutorial.js` `TUTORIAL_VOICE` (key, speaker, event, words) is
   the table, `tools/voices.mjs` appends it to Michelle's and Pixie's scripts, `main.js` `tutVoice` says them (a beat's
   line as it begins, a card's over the stopped game, the "again" lines after a miss or a fall; one at a time, cut off

@@ -371,7 +371,7 @@ for (const [c, ev] of Object.entries(STEEP_LINES)) {
 
 // Learn to ride (2026-12-04, docs/features/tutorial.md; the owner: "you can also start recording the lines"): the lesson's
 // spoken lines, src/tutorial.js TUTORIAL_VOICE (who, event, words), one more eleven_v4 take for Michelle (the friend who
-// teaches, michelle.9; the finish card michelle.10) and Pixie (the player's rider, pixie.9), appended to the sprites (docs/voices.md). Not chatter
+// teaches, michelle.9; the finish card michelle.10; the playground's "Now play!" michelle.11) and Pixie (the player's rider, pixie.9), appended to the sprites (docs/voices.md). Not chatter
 // events (only the tutorial says them). New lines go at the END of TUTORIAL_VOICE.
 {
   const ids = [tutorialFriends()[0], TUTORIAL_RIDER];

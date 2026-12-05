@@ -339,8 +339,9 @@ The owner (2026-12-05): "In the tutorial, after they finish everything have some
 - **When.** After the debrief card's **Got it** (and after a Skip from the pushback step), the beat is `play`: the board is
   put at the playground's start behind the fade (`{ reset: 'play' }`), and the player rides free for as long as they like.
   Nothing to finish, no records, no health, no ambulance, never forced. The strip reads "Playground · ride free",
-  Michelle: "Now play! Lap it as long as you like." (not recorded: silent), and what is there, ending "Ready? Press P" /
-  "Press Options" / "Tap Ready for the trail" (`controlNames(...).pause`).
+  Michelle: "Now play! Lap it as long as you like." (said out loud once a run: key `play`, event `tutPlay`, `michelle.11`;
+  not again after Keep riding, `main.js` `tutPlaySaid`), and in bold, the same on every device: "Play around in the skill
+  park to get the hang of the controls." (until 2026-12-05 later: what is there and "Ready? Press P" / ...).
 - **Where** (`tutorial.js` `PLAY`, `playgroundAt(t)`, `playgroundPlace(x, z)`, `playgroundSpot`, `playgroundDef`): a
   stadium loop on the field's level floor, its middle 75 m to the lesson line's left (world x -1504, z 5800; its nearest
   edge 49 m from the line and the pushback run), two 70 m straights joined by half circles of 20 m radius: **265.7 m** round,
@@ -349,14 +350,17 @@ The owner (2026-12-05): "In the tutorial, after they finish everything have some
   field (`tutorialFieldDef().play`, `land.js` `setTutorialField`): nothing appears mid-ride.
   | t (m) | what |
   | --- | --- |
-  | 2 | the start (`PLAY.START`) |
+  | 66 | the start (`PLAY.START`): past the timber, 76 m of straight and bend to warm up on before the first pole |
   | 10, 28, 50 | a **seesaw** (6.6 m), a **skinny** balance beam (10 m) and a **log** ride (9.5 m), on the dirt's centre line, the -z straight |
-  | 142 to 174 | five **slalom poles** 8 m apart on the centre line, the +z straight |
+  | 142, 158, 174 | three **slalom poles** 16 m apart on the centre line, the +z straight (five 8 m apart until 2026-12-05 later) |
   | 190, 234 | one **rock** each (the lesson's kind, 0.18 m), 44 m apart, a marker post 1.5 m inside each |
   | -2 ... 244 | nine **signs** 6.5 m outside: LEAN, SKILLS, JUMP, PUSHBACK, LOOK, STEER, BONK, WOBBLE, TAUNT |
-- **The dirt is paint only.** `fldGroundHeight` writes the loop's distance into its `t` (scaled so the 1.1 m half width
-  reads as the trail's 0.8 m), so `terrain.js` paints a ribbon of trail dirt; the ground's height does not change (the floor
-  is dead level under it) and `fldSurfaceHeight` still rides it firm. `tutorialFieldCover` keeps grass off it (2).
+- **The dirt is paint only, and the whole middle is dirt.** `fldGroundHeight` writes `t` 0 over the loop and everything
+  inside it, out to `PLAY.DIRT_OUT` 5 m past the loop's centre line (Michelle's lane 3 m out on it; the signs at 6.5 m on
+  the grass), its outer 1.1 m scaled as the trail's edge, so `terrain.js` paints one pad of trail dirt; the ground's height
+  does not change (the floor is dead level under it; `groundHeight`'s `t` is read only by `terrain.js`) and
+  `fldSurfaceHeight` still rides it firm. `tutorialFieldCover` is 2 (bare: no grass, flowers, ferns or other cards) over
+  all of it. The rocks, the log ride, the timber and the poles stand on the loop as before; nothing new in the middle.
 - **The timber** is the skills features' own (`skillplan.js` `skillRecord`, as an editor section's): laid on the floor
   (`y0` the floor, grade 0) by `fldSurfaceHeight` with `skillDeck`; drawn by `skills.js`, kept clear by `skillDistance` /
   `skillTimber` and known to the friends' `skillNear`, all through `sectionSkills()` (the field's when it is laid; a section
@@ -386,8 +390,9 @@ The owner (2026-12-05): "In the tutorial, after they finish everything have some
   No page errors. Screenshots: the dirt loop, the seesaw on it with its pegs, the signs, Michelle beside Pixie.
 - `__tf.tutorial.play()`: straight to the playground (screenshots, drives).
 - **Tests** (`tests/tutorial.test.mjs`): the `play` beat (after the debrief, free, falls to a spot, off the floor to the
-  start, Ready for the trail, Keep riding, the pushback step skipped to it, the strip per device); the loop's own frame
-  and the spots; laid (level timber, no step round the whole loop at 2 cm, dirt `t`, signs solid, nothing without the
+  start, Ready for the trail, Keep riding, the pushback step skipped to it, the strip per device, the tip word for word); the loop's own frame
+  and the spots; the start past the timber, a spot, 60 m and more before the first pole; the poles 16 m apart; the middle
+  all dirt (a grid: bare, `t` tread, the floor level; grass again 3 m past the pad); laid (level timber, no step round the whole loop at 2 cm, dirt `t`, signs solid, nothing without the
   field); an autopilot (`BoardSim`, the signs as colliders) lapping it twice at 10 mph over the seesaw, the skinny, the log
   and both rocks without a fall, Michelle beside her never down and never through her.
 - **Changed tests:** the debrief now leads to `play` (not `finish`); the finish card's buttons gained `keep`; the strip's

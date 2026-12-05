@@ -697,10 +697,12 @@ test('the playground: after the debrief, ridden free (no lesson), falls back ont
   assert.equal(u.beat, 'play');
   const p = t.prompt(controlNames('touch'), ['Michelle', 'Pixie'], {});
   assert.equal(p.step, 'Playground · ride free');
-  assert.match(p.text, /poles.*rocks.*seesaw.*beam.*log/i);
-  assert.match(p.text, /Tap Ready for the trail/);
-  assert.match(t.prompt(controlNames('pad', 'ps'), undefined, {}).text, /Press Options/);
-  assert.match(t.prompt(controlNames('keys'), undefined, {}).text, /Press P/);
+  // (the owner: "For this tip, make the bold text just be: Play around in the skill park to get the hang of the controls.")
+  const tip = 'Play around in the skill park to get the hang of the controls.';
+  assert.equal(p.text, tip);
+  assert.equal(t.prompt(controlNames('pad', 'ps'), undefined, {}).text, tip);
+  assert.equal(t.prompt(controlNames('keys'), undefined, {}).text, tip);
+  assert.equal(p.line, 'Now play! Lap it as long as you like.');
 });
 
 test('the playground loop: on the floor, clear of the lesson line, round trip of its own frame; spots clear of everything', () => {
@@ -728,6 +730,45 @@ test('the playground loop: on the floor, clear of the lesson line, round trip of
   for (const g of def.signs) assert.ok(playgroundPlace(g.x, g.z).d > 6, 'outside the loop');
   assert.deepEqual(def.skills.map((q) => q.kind), ['seesaw', 'skinny', 'log'], 'gentle timber: no drop');
   assert.equal(def.rocks.length, 2);
+  // the start (the owner: "start pixie after the skill items so she can warm up more"): past the end of the last timber,
+  // a spot, on the -z straight (the sun behind), with a long run before the first pole
+  const lastEnd = Math.max(...def.skills.map((q) => { const sk = playgroundPlace(q.x0, q.z0).t; return sk + 10; }));
+  assert.ok(PLAY.START > lastEnd && PLAY.START < 2 * PLAY.half, `the start ${PLAY.START} past the timber (${lastEnd})`);
+  assert.ok(PLAY.SPOTS.includes(PLAY.START));
+  assert.ok(PLAY.POLES[0] - PLAY.START > 60, 'a warm-up before the poles');
+  // the poles (the owner: "remove every other pole so they are spaced more"): three, 16 m apart
+  assert.deepEqual(PLAY.POLES.slice(1).map((v, i) => v - PLAY.POLES[i]), [16, 16]);
+});
+
+test('the playground\'s middle is all dirt: bare (no grass, flowers or cover), painted as tread, the floor level', () => {
+  withField((f) => {
+    let n = 0;
+    for (let dx = -PLAY.R - PLAY.DIRT_OUT + 0.3; dx < PLAY.R + PLAY.DIRT_OUT; dx += 1.7) {
+      for (let dz = -PLAY.half - PLAY.R - PLAY.DIRT_OUT + 0.3; dz < PLAY.half + PLAY.R + PLAY.DIRT_OUT; dz += 2.3) {
+        const x = PLAY.x + dx;
+        const z = PLAY.z + dz;
+        const d = playgroundPlace(x, z).d;
+        if (d > PLAY.DIRT_OUT - 0.2) continue;
+        n++;
+        assert.equal(L.tutorialFieldCover(x, z), 2, `bare at ${dx.toFixed(1)}, ${dz.toFixed(1)}`);
+        const g = { t: Infinity };
+        assert.ok(Math.abs(L.groundHeight(x, z, g) - f.h) < 1e-9, 'the floor level');
+        assert.ok(g.t < (d < PLAY.DIRT_OUT - PLAY.HALF_W ? 0.01 : L.TRAIL_HALF_WIDTH), `dirt paint at ${dx.toFixed(1)}, ${dz.toFixed(1)} (${g.t})`); // (the pad's edge: the tread's edge)
+      }
+    }
+    assert.ok(n > 400, `the whole middle sampled (${n})`);
+    // a little way outside the pad: the field's short grass again, and the paint past the tread's edge
+    for (let k = 0; k < 40; k++) {
+      const p = playgroundAt((k / 40) * PLAY.LENGTH);
+      const x = p.x - Math.cos(p.yaw) * (PLAY.DIRT_OUT + 3);
+      const z = p.z + Math.sin(p.yaw) * (PLAY.DIRT_OUT + 3);
+      if (PLAY.ROCKS.some((r) => Math.hypot(playgroundAt(r).x - x, playgroundAt(r).z - z) < 7)) continue; // (bare round a rock)
+      assert.equal(L.tutorialFieldCover(x, z), 1);
+      const g = { t: Infinity };
+      L.groundHeight(x, z, g);
+      assert.ok(g.t > L.TRAIL_HALF_WIDTH * 2, 'grass past the pad');
+    }
+  });
 });
 
 test('the playground laid: level timber, signs that stop a rider, dirt paint only, nothing without the field', () => {
