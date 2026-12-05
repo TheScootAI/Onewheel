@@ -246,6 +246,7 @@ Details: `skills.md`.
 ### Trail traffic
 (the owner: "Add mountain bikers randomly on the trail both coming and going. And then have other onewheelers just sending it full throttle on the track and hooting and hollering as they go by us. Both coming at us and passing us sometimes."; "Add hikers as well"; "the hikers and what not should be right on the edge of the trail".) `world/passersby.js` (logic), `world/folk.js`, `world/traffic.js`; `passersby.test`, `chatter.test`.
 Then "The hikers are a bit too quiet now, bump up their chances of saying something a little bit." and "The first Karin, Hiker, ranger, etc should all say something the first time. that way people playing for the first time know there are voices." (`PASSER_SPEAK_CHANCE`, `FIRST_KINDS`). Rangers, Karens always ("The rangers should always speak"; `SHOUT_WAIT`).
+Then (2026-12-05): "Make sure karins are not to close together.  Had two within 100m of each other": `KAREN_GAP` 600 m of trail between any two Karens, waiting or leading a group (`karenPostKept`; `tests/passersby.test.mjs`).
 Must not break: never solid, never in the way; onewheelers hold `ONEWHEEL_SPEED` 32 mph.
 Details: `traffic.md`.
 

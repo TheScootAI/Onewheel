@@ -92,6 +92,9 @@ export const PASSER_SPEAK_CHANCE = { hiker: 0.375, kids: 0.375, biker: 0.25, one
 export const FIRST_KINDS = ['hiker', 'biker', 'kids', 'onewheel', 'ranger', 'karen'];
 export const PASSER_GAP = 25; // s of riding at least between two different encounters' greetings (a bell is not a greeting)
 export const P_KAREN = 0.25; // of hiker groups, led by one who will tell you off
+// No two Karens within this many metres of trail, whether waiting at a post or leading a group (the owner, 2026-12-05:
+// "Make sure karins are not to close together.  Had two within 100m of each other"). Posts: karenPostKept (pure); groups: begin().
+export const KAREN_GAP = 600;
 
 // Standing by the trail: rangers ("Hey! You can't ride that here!") and now and then a hiker
 // waiting to tell you off. Placed in the world by position, not by the director: each POST_CELL
@@ -333,6 +336,31 @@ function postSpotOk(s, d, clear = 0) {
   if (Math.abs(groundHeight(x + 1, z) - h) > 0.5 + clear * 0.1 || Math.abs(groundHeight(x, z + 1) - h) > 0.5 + clear * 0.1) return false; // nobody stands on a cliff
   return true;
 }
+/**
+ * Whether the waiting Karen of cell k stays (a pure function of the cells, never of the ride): she goes when an earlier
+ * cell's waiting Karen that stays is within KAREN_GAP metres of trail. postAt itself is untouched (skillplan.js reads it);
+ * _posts only sets up the ones that stay.
+ */
+const _kept = new Map();
+export function karenPostKept(k) {
+  if (_kept.has(k)) return _kept.get(k);
+  const p = postAt(k);
+  let keep = !!p && p.kind === 'karen';
+  for (let j = k - 1; keep && j >= k - 3; j--) {
+    const q = postAt(j);
+    if (q && q.kind === 'karen' && baseWorld(() => Math.abs(trailLength(q.s, p.s))) < KAREN_GAP && karenPostKept(j)) keep = false;
+  }
+  if (_kept.size > 4096) _kept.clear();
+  _kept.set(k, keep);
+  return keep;
+}
+/** The waiting Karens that stay, within `gap` metres of trail of s. */
+function karenPostsNear(s, gap = KAREN_GAP) {
+  const out = [];
+  for (const q of postsBetween(s - gap - POST_CELL, s + gap + POST_CELL)) if (q.kind === 'karen' && karenPostKept(q.k) && baseWorld(() => Math.abs(trailLength(s, q.s))) < gap) out.push(q);
+  return out;
+}
+
 /** Posts whose cells overlap z in [z0, z1]. */
 export function postsBetween(z0, z1, out = []) {
   for (let k = Math.floor(z0 / POST_CELL); k <= Math.floor(z1 / POST_CELL); k++) {
@@ -362,13 +390,14 @@ export class Passersby {
     this.time = 0;
     this.srng = makeRng(((opts.seed ?? 0x51ed) ^ 0x5a1d) >>> 0 || 1); // which encounters speak (its own stream: nothing else moves)
     this.lastSpoke = -Infinity; // when the last encounter that spoke began to
+    this.karens = []; // trail s of every Karen set up this ride (newRide clears it): the next keeps KAREN_GAP from them
     this.firsts = new Set(); // FIRST_KINDS met and heard this ride (newRide clears it)
     this.voiced = opts.voiced || (() => true); // (key, voice) => that voice's recording is loaded (main.js asks chatter.js; headless: yes)
     this.enabled = true; // the director (the encounters that come and go)
     this.postsOn = opts.posts ?? true; // the people standing by the trail (postAt)
     this.postAlive = new Set(); // cells whose post is set up now
     this.postT = 0;
-    this.stats = { spawned: 0, refused: 0, posts: 0 };
+    this.stats = { spawned: 0, refused: 0, posts: 0, karenThinned: 0 };
     this._riders = []; // per step: riders with their trail coordinates
     this._last = null; // the player's last position (a jump of more than 40 m is a teleport)
     // The speed scale (physics.js SPEED_SCALE; main.js sets this to its SCALE): how many seconds of the riders' world one
@@ -392,6 +421,7 @@ export class Passersby {
   /** A new ride (Ride on the title screen, Ride again, a Start at pick while paused): the firsts speak again. */
   newRide() {
     this.firsts.clear();
+    this.karens.length = 0;
     this.lastSpoke = -Infinity;
   }
   /** A first line (FIRST_KINDS key) that could not be heard after all (chatter.js gave up on it): the next one of that kind is first. */
@@ -476,6 +506,7 @@ export class Passersby {
     const z0 = pdir > 0 ? p.s - 10 : p.s - 260;
     for (const post of postsBetween(z0, z0 + 270)) {
       if (this.postAlive.has(post.k)) continue;
+      if (post.kind === 'karen' && (!karenPostKept(post.k) || this.karens.some((q) => q !== post.s && Math.abs(trailLength(q, post.s)) < KAREN_GAP))) continue; // (too near another Karen; her own earlier setting up does not count)
       if (sectionCurved(post.s, 30) || sectionSolid(post.x, post.z, 4)) continue; // (an editor section's curve moves the trail there: a post's place is the base world's)
       const ahead = trailLength(p.s, post.s) * pdir;
       if (ahead < POST_SPAWN[0] || ahead > POST_SPAWN[1]) continue;
@@ -560,7 +591,13 @@ export class Passersby {
     const speak = opts.speak ?? this.srng() < (PASSER_SPEAK_CHANCE[kind] ?? 0);
     const e = { id: NEXT_ID++, speak, forced: opts.speak === true, spoken: false, kind, mode, side, pdir, lane, post, truck: null, members: [] };
     const v0 = mode === 'post' ? 0 : this._pick(K.speed);
-    const karen = kind === 'hiker' && (mode === 'post' || (opts.karen ?? this.rng() < P_KAREN));
+    let karen = kind === 'hiker' && (mode === 'post' || (opts.karen ?? this.rng() < P_KAREN));
+    // a group's Karen keeps KAREN_GAP from the others (a forced one, opts.karen, does not): the group is led by an ordinary hiker then
+    if (karen && mode !== 'post' && opts.karen === undefined && (this.karens.some((q) => Math.abs(trailLength(q, s)) < KAREN_GAP) || karenPostsNear(s).length)) {
+      karen = false;
+      this.stats.karenThinned++;
+    }
+    if (karen && !this.karens.includes(s)) this.karens.push(s);
     // a ranger's truck, parked on the shoulder
     const truck = post ? post.truck : kind === 'ranger' && opts.truck ? { s: trailAhead(s, 4), d: side * (lane + 3.1) } : null;
     if (truck) {
