@@ -358,7 +358,7 @@ test('nothing about one throws a board: across it, onto the foot of a ramp from 
       assert.ok(high < f.top + 0.5, `${what}: ${high.toFixed(2)} m over the surface`);
       // (rode into its side: a bail, 'skillside', since the owner's "Hitting the skill obstacles from the side should result in
       // a bail."; 'rock' was every one of these before; a drop's end from below is still a wall, 'rock')
-      if (sim.crashed) assert.ok(sim.crashCause === 'skillside' || sim.crashCause === 'rock', `${what}: ${sim.crashCause}`);
+      if (sim.crashed) assert.ok(sim.crashCause === 'skillside' || (sim.crashCause === 'rock' && f.kind === 'drop' && skillLocal(f, sim.x, sim.z, {}).u > f.L - 0.5), `${what}: ${sim.crashCause}`);
     }
   }
   assert.ok(crossed > all.length * 8, `only ${crossed} of the boards got onto anything`);

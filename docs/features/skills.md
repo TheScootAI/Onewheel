@@ -144,7 +144,9 @@ they stood 3.7 m off the centre line, an optional side line, and were easy to mi
   the ground under it, with a closing speed across that edge over `SIDE_CRASH` 2.4 m/s (`BODY_CRASH`'s and `CRASH_ROCK`'s:
   about 5.4 mph across it, so 20 degrees off the axis bails from 15.7 mph and square on from 5.4), is a fall, cause
   `skillside` (`health.js` factor 1.0, "the side of a skills feature"; HUD "Into its side — ride it from the end"; the
-  ragdoll's default "hit something solid" pose). The board is left beside the timber. It is checked before the older
+  ragdoll's default "hit something solid" pose). The board is left beside the timber and stopped (`v *= -0.15`, as a
+  trunk: without it a riderless board ran on over a low side, a beam's or a wave's trough, about 1.7 m). `onPop`'s
+  bonk quality is untouched by the bonk fade (`controls.md`). It is checked before the older
   rules (point 4 and 5 above) and changes nothing when it does not fire, so every ride that does not bail is bit for bit
   as before. What it does not catch: the foot of a ramp (under 0.1 m: a kerb, as before), a slower crossing (a tall side
   bounces or grazes as point 5, a low one is climbed), getting on at an end at an angle (that wheel never crosses a long
@@ -154,7 +156,7 @@ they stood 3.7 m off the centre line, an optional side line, and were easy to mi
   the same rule. **The friends** set `sideFalls` false (`buddy.js`): they ride round (`SKIRT`), and if one ever touches a
   side it is the older wall rule, bit for bit. A respawn after it (`BoardSim.respawn`) stands the rider on the trail's centre
   line heading along it, which is on the timber's line: ridden on from there (tested at every feature). Changed tests:
-  `skills.test.mjs` "nothing about one throws a board" (a crash may now be `skillside` as well as `rock`) and "its side is a
+  `skills.test.mjs` "nothing about one throws a board" (a crash is now `skillside`; `rock` only at a drop's end from below) and "its side is a
   wall" (6 m/s square on: `skillside`, was `rock`). In `tests/skillside.test.mjs` 4 of 6016 sends (2026-12-05) are
   thrown over the top by the bank of the ground beside the timber on the way in: counted as jumps, not hits.
   Not felt on a phone: whether 2.4 m/s across is the right line (the owner's rule for solids).

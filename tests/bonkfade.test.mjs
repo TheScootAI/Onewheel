@@ -87,3 +87,9 @@ test('a full bonk: as before to 15 mph, about 11% lower at 20 mph, 27% at 30; st
     assert.ok(full.up > V_HOP * 1.8, `${mph} mph: launch ${full.up.toFixed(2)}`);
   }
 });
+
+test('the fade takes only air: the bonk quality onPop reports (toast, hit stop, rumble) is as at 15 mph', () => {
+  const q15 = bonk(15).bonk;
+  assert.ok(q15 > 0.3);
+  for (const mph of [20, 25, 30]) assert.ok(Math.abs(bonk(mph).bonk - q15) < 1e-9, `${mph} mph: quality ${bonk(mph).bonk} vs ${q15}`);
+});

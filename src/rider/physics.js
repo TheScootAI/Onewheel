@@ -1596,7 +1596,11 @@ export class BoardSim {
     // for ground coming up under it, a 0.3 m side in one step is 40 m/s of launch)
     const hits = this.grounded || (edge && this.fy + this.fvy * (dt / this.pace) < hNew); // (in the air fvy is per wall second: `pace`)
     // (...and onto it across a long edge, faster than SIDE_CRASH, where it stands taller than SIDE_H: a bail. Nothing changes otherwise.)
-    if (edge && hits && canCrash && this.sideFalls && hNew - _adv.under > SIDE_H && this._sideInto(_adv.deck, sn, cs) > SIDE_CRASH) return this.crash('skillside');
+    if (edge && hits && canCrash && this.sideFalls && hNew - _adv.under > SIDE_H && this._sideInto(_adv.deck, sn, cs) > SIDE_CRASH) {
+      this.crash('skillside');
+      this.v *= -0.15; // (stopped by the side, as by a trunk: the riderless board does not run on over a low one)
+      return;
+    }
     if (hits && (edge || rise > Math.max(0.03, Math.abs(horiz) * dt * 1.3))) {
       let slid = false;
       if (rise > STEP_MAX) {
@@ -2255,7 +2259,8 @@ export class BoardSim {
   _pop(bonk) {
     const speed = Math.abs(this.v);
     const charge = this.charge;
-    const kick = bonk * BONK_KICK * (this.contactH / BONK_REF_H) * smoothstep(1.5, 5, speed) * bonkFade(speed);
+    const full = bonk * BONK_KICK * (this.contactH / BONK_REF_H) * smoothstep(1.5, 5, speed); // (the quality onPop reports: before the fade)
+    const kick = full * bonkFade(speed);
     const up = Math.min(UP_MAX, (V_HOP + kick) * (1 + PRELOAD_GAIN * charge));
     this.jumpWait = 0;
     this.varialArmed = false; // (the rock came: a bonk, never a varial)
@@ -2272,7 +2277,7 @@ export class BoardSim {
     this.vy = this.fvy;
     this.bump = 0;
     this.tuck = 1;
-    this.lastPop = bonk > 0 ? kick / BONK_KICK : 0;
+    this.lastPop = bonk > 0 ? full / BONK_KICK : 0; // (the toast, hit stop and rumble read this: the fade takes only air, bonkFade)
     this.lastCharge = charge;
     this.boosted = false;
     this.ready = bonk > 0 ? charge : 0;

@@ -186,6 +186,11 @@ test('after a side bail the respawn does not put the rider where they hit it aga
     if (u === undefined) continue;
     const { sim } = sendAt(f, u, e, 6, Math.PI / 2);
     assert.equal(sim.crashCause, 'skillside', name(f));
+    // the riderless board is stopped by the side and does not run on over it (v *= -0.15, as a trunk)
+    const w0 = skillLocal(f, sim.x, sim.z, {}).w;
+    for (let t = 0; t < 1; t += DT) sim.step(DT, { thr: 0, steer: 0, jump: false });
+    const w1 = skillLocal(f, sim.x, sim.z, {}).w;
+    assert.ok(Math.sign(w1) === Math.sign(w0) && Math.abs(w1) >= f.hw && Math.abs(sim.v) < 1, `${name(f)}: the board ran on to w ${w1.toFixed(2)} at ${sim.v.toFixed(2)} m/s`);
     sim.respawn();
     assert.equal(sim.crashed, false);
     for (let t = 0; t < 6 && !sim.crashed; t += DT) sim.step(DT, { thr: cruise(5)(sim), steer: autopilotSteer(sim), jump: false });
