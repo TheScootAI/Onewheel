@@ -10,7 +10,8 @@ Stepping off at a stop (`docs/features/step-off.md`) goes through the same mirro
 rider, and a goofy rider gets its mirror image. The 'side' step puts a regular rider's front foot on the heel side, the
 left of the board seen from the chase camera (the owner: "i meant left!"), so a goofy rider's goes to the right of the
 board, their own heel side; the ground under it uses `-cross` (`_ms`). The 'back' move (Trooper, Bolt) mirrors the same
-way.
+way. After a quick stop riding switch (`StepOff.end` -1) the step is also mirrored fore and aft, so the foot that
+comes off is the tail foot: a goofy rider's left.
 
 ### As CLAUDE.md had it (moved 2026-12-02, verbatim)
 

@@ -267,6 +267,7 @@ export class Rider {
     // stepping off at a stop (stepoff.js): main.js / friends.js step it before posing the board; offForce (0..1) is for screenshots
     this.stepOff = new StepOff();
     this.offForce = null;
+    this.offEndForce = null; // (with offForce: which end, +1 / -1, for tests and stills)
     // held hands: the owner of `hold` (main.js) sets w (eased) and the two world points; 0 = the pose as ever
     this.hold = { w: 0, L: v(), R: v() };
     this._mi = { v: 0, steer: 0, latAccel: 0, grounded: true, landing: 0, preload: 0, absorb: 0, jumpHeld: false, rough: 0, busy: false };
@@ -587,17 +588,23 @@ export class Rider {
     const ms = this.motionScale * (1 - off); // (the riding-straight motion rests while off)
     const OFF_FOOT = OFF_FEET[this.offStyle] || OFF_FEET.side;
     const slam = (sim.qsSlam || 0) * (1 - off); // a quick stop's slammed tail: sit back over it (QS_SIT)
+    // which end goes down (stepoff.js `end`): +1 the tail, the nose foot comes off (as ever); -1, a quick stop riding
+    // switch, the nose: the TAIL foot (the leading one) comes off and everything off is mirrored fore and aft (the
+    // owner: "When riding switch and i hit stop the back foot needs to be the one to stop.")
+    const end = this.offEnd < 0 ? -1 : 1;
     const crouch = this.crouch + jitter + (mo.hip * ms) / 1.15; // the riding-straight knee bob lowers the hips only (idle.js)
 
     // --- feet on the pads
     const footY = PAD_TOP - WHEEL_R + 0.002;
     J.ankL.set(0.005, footY + D.ankleH, PAD_Z).applyMatrix4(this.boardM);
     J.ankR.set(0.005, footY + D.ankleH, -PAD_Z).applyMatrix4(this.boardM);
-    const offGy = off > 0 ? OFF_FOOT.z * Math.tan(sim.slope || 0) + OFF_FOOT.x * (sim.cross || 0) : 0; // the ground under the off foot (base frame)
+    const offZ = OFF_FOOT.z * end;
+    const offAnk = end > 0 ? J.ankL : J.ankR; // (the foot that comes off: the leading one)
+    const offGy = off > 0 ? offZ * Math.tan(sim.slope || 0) + OFF_FOOT.x * (sim.cross || 0) : 0; // the ground under the off foot (base frame)
     if (off > 0) {
-      J.ankL.x += (OFF_FOOT.x - J.ankL.x) * offX;
-      J.ankL.z += (OFF_FOOT.z - J.ankL.z) * offX;
-      J.ankL.y += (offGy + D.ankleH - J.ankL.y) * offY + OFF_LIFT * Math.sin(Math.PI * off);
+      offAnk.x += (OFF_FOOT.x - offAnk.x) * offX;
+      offAnk.z += (offZ - offAnk.z) * offX;
+      offAnk.y += (offGy + D.ankleH - offAnk.y) * offY + OFF_LIFT * Math.sin(Math.PI * off);
     }
 
     // --- body axes. `lean` tips the legs into the turn; the spine angulates back upright.
@@ -614,7 +621,7 @@ export class Rider {
     J.pelvis.x += lean * 0.06 + crouch * 0.1;
     // stepped off: the hips over the middle of the two feet, a little toward the one on the ground
     J.pelvis.x += OFF_FOOT.hipX * off;
-    J.pelvis.z += OFF_FOOT.hipZ * off - QS_SIT.back * slam * (sim.travelSign < 0 ? -1 : 1);
+    J.pelvis.z += OFF_FOOT.hipZ * end * off - QS_SIT.back * slam * end;
 
     // Facing vectors: beta is the turn from "square across the board" toward the nose.
     // `r` is the body's right-hand side for that facing.
@@ -623,13 +630,14 @@ export class Rider {
       if (r) r.set(-f.z, 0, f.x);
     };
     // look where we're going, over the other shoulder when riding switch
-    this.headLook = damp(this.headLook, sim.travelSign < 0 ? -1.15 : 1.22, 5, dt);
+    this.headLook = damp(this.headLook, sim.travelSign < 0 || end * off < 0 ? -1.15 : 1.22, 5, dt); // (stepped off toward the tail: that way)
     const hw = this.fall.active ? 0 : clamp(this.hold.w, 0, 1); // (held hands: square to the one holding them)
-    facing(lerp(0.32 - sim.steer * 0.1 + OFF_FOOT.turn * off, HOLD_FACE.hips, hw), J.fP, J.rP);
+    // (stepped off: opened toward the end the foot went to; end -1, the mirror of the nose-ward pose, -(0.32 + turn))
+    facing(lerp(0.32 - sim.steer * 0.1 + (end > 0 ? OFF_FOOT.turn : -OFF_FOOT.turn - 0.64) * off, HOLD_FACE.hips, hw), J.fP, J.rP);
     // a head check (idle.js) swings the head round the chest's side to look behind, and twists the chest a little with it
     const look = mo.look * ms;
     const back = sim.travelSign < 0 ? -1 : 1; // behind is -Z riding forward, +Z riding switch
-    const chestB = lerp(0.62 - sim.steer * 0.22 + sim.yawRate * 0.12 - back * MOTION.TWIST * look + OFF_FOOT.chest * off, HOLD_FACE.chest, hw);
+    const chestB = lerp(0.62 - sim.steer * 0.22 + sim.yawRate * 0.12 - back * MOTION.TWIST * look + (end > 0 ? OFF_FOOT.chest : -OFF_FOOT.chest - 1.24) * off, HOLD_FACE.chest, hw);
     facing(chestB, J.fC, J.rC);
     const headB = lerp(this.headLook + sim.yawRate * 0.25, HOLD_FACE.head, hw);
     facing(headB + (clamp(-back * MOTION.HEAD_BACK, chestB - MOTION.NECK, chestB + MOTION.NECK) - headB) * look, J.fH);
@@ -718,12 +726,13 @@ export class Rider {
       foot.position.set(0.005, footY, i === 0 ? PAD_Z : -PAD_Z).applyMatrix4(this.boardM);
       foot.rotation.set(0, -Math.PI / 2 + (i === 0 ? 0.26 : -0.1), 0);
       foot.quaternion.premultiply(_q);
-      if (i === 0 && off > 0) {
-        // the foot stepped off: under its ankle (J.ankL, above), flat on the ground and turned a little toward the nose
-        _offQ.setFromEuler(_offE.set(0, -Math.PI / 2 + 0.26 + OFF_FOOT.yaw, 0));
+      if (i === (end > 0 ? 0 : 1) && off > 0) {
+        // the foot stepped off: under its ankle (offAnk, above), flat on the ground and turned a little toward the nose
+        // (end -1: toward the tail, the mirror)
+        _offQ.setFromEuler(_offE.set(0, end > 0 ? -Math.PI / 2 + 0.26 + OFF_FOOT.yaw : -Math.PI / 2 - 0.26 - OFF_FOOT.yaw, 0));
         foot.quaternion.slerp(_offQ, offY);
         J.tmp.set(0, D.ankleH, 0).applyQuaternion(foot.quaternion);
-        foot.position.copy(J.ankL).sub(J.tmp);
+        foot.position.copy(offAnk).sub(J.tmp);
       }
       // toe joint (only the ragdoll needs it, to know which way the foot points)
       (i === 0 ? J.toeL : J.toeR).set(0, D.ankleH, 0.2).applyQuaternion(foot.quaternion).add(foot.position);
@@ -856,5 +865,10 @@ export class Rider {
   /** How far off the board the front foot is, 0..1 (stepoff.js w, or offForce): poseBoard tips the board by it too. */
   get offW() {
     return this.fall.active ? 0 : (this.offForce ?? this.stepOff.w);
+  }
+
+  /** Which end of the board goes down stepped off or in a quick stop's slam: +1 the tail, -1 the nose (stepoff.js `end`). */
+  get offEnd() {
+    return this.offEndForce ?? this.stepOff.end;
   }
 }

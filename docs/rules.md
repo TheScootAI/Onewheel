@@ -576,3 +576,13 @@ From "Cartoon, Storybook, Pixar, Low-poly (art styles)":
 ```text
 (Cartoon, the owner: "try a different art style that is a bit more cartoony.  Rounded and smooth.  Bright and colorful.  Same game, same layout, just different style."; "for cartoony i an thinking pixarish?". The other three: "Those are ok. Keep them. Make new branches though for 3 more. You used all the same objects. I was thinking you would make all new objects. That everything would look different and have different geometry. The trail and mechanics would be the same but all the objects would change. To look more like the reference images we had."; "It is a full re-imagine of the worlds look and feel."; Pixar: "Like for the pixar one, if the characters end up looking like this as an example of how radically different i am willing to let you go, i would not be surprised.") `src/storybook/`, `src/toon/`, `world/paper.js`, `lowpoly.js`, `treemetrics.js`; `tests/storybook.test.mjs`, `toon.test.mjs`, `paper.test.mjs`.
 ```
+
+## Moved from CLAUDE.md (2026-12-05, the quick stop riding switch; verbatim, to make room)
+
+The "Step off at a stop, quick stop" entry as it stood (every owner quote stays in CLAUDE.md):
+
+```text
+(the owner: "Is it possible that when a rider stops he steps off the board and the board drops to it's resting position. They can keep their rear foot on and take the other foot off and put their hands on their hips? Or maybe there is a button to do it, which would allow us to try to perform a quick stop. and then when I press forward he puts his front foot back on and goes.") By itself at a stop; X / Square or key X: the quick stop. `rider/stepoff.js`, `physics.js` `QS_*`, `rider.js`; `stepoff.test`.
+Must not break: a look only; the quick stop never falls or nosedives, mirrored by `travelSign`.
+Then: "The foot off at a stop is great, but the rider steps off backwards and face forward, not foot forward.  Although if you want to leave that animation for Trooper and the Robot, it might be their signature moves?   Also, the stop button is good, but if I press that, it should be a hard slam of the back down to the ground and it will scrape like the downhill adjustments you are doing and it will stop faster because it has the motor and the drag stopping you.  Then the foot comes off right before it stops and you are so cool." A slammed tail (`QS_SCRAPE`, never `tailLoad`); foot forward but Trooper, Bolt (`OFF_STYLE`). Then "i meant left!   It is at the right distance though.  Just wrong side of the board.  And they should start in this position when the game starts.": heel side, goofy mirrored; rides start stepped off.
+```

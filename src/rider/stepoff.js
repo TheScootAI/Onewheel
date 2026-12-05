@@ -9,6 +9,12 @@
 //             ground and the hands to the hips by it, board.js poseBoard tips the board onto its tail by it
 //   braking   true while a quick stop is wanted: main.js sets sim.quickStop from it before the physics step
 //   state     'on' | 'stopping' | 'off'
+//   end       +1 | -1: which end of the board goes down, relative to the board (+1 the tail, as ever). A quick stop
+//             latches the TRAILING end as it starts (the owner: "When riding switch and i hit stop the back foot needs
+//             to be the one to stop.  Right now it is making the front food slam down."): riding switch (v < 0) it is
+//             the nose, -1, and the foot that comes off is the tail foot (the leading one), the nose foot stays on.
+//             Kept until the next press, the next step-off by itself or a reset (all +1 but a switch quick stop), so
+//             a board that has stopped (physics.js sets travelSign back to +1 at a standstill) does not swap ends.
 // It is a look: the board's physics never read `w`. Only the quick stop (physics.js QS_*) brakes.
 //
 //   on        riding. Stood still (|v| under V_STOP, grounded, no stick, no jump) for DWELL: off (auto).
@@ -49,6 +55,7 @@ export class StepOff {
     this.still = 0; // s stood still with no input
     this.armed = true; // the stick has been back in the middle since the last press
     this.braking = false;
+    this.end = 1; // which end goes down (see the header): +1 the tail; -1 the nose, after a quick stop riding switch
     this.pressed = false; // a press waiting for the next step
     this.enabled = true; // false: never steps off (the title screen's backdrop); a new ride's standing-off pose is kept while stopped
     this.stops = 0; // quick stops started (tests)
@@ -69,6 +76,7 @@ export class StepOff {
     this.u = this.w = off ? 1 : 0;
     this.still = 0;
     this.braking = this.pressed = false;
+    this.end = 1;
     this.armed = true;
   }
 
@@ -101,12 +109,18 @@ export class StepOff {
       if (press && s.grounded) {
         this.armed = !input;
         this.still = 0;
-        if (stopped) this.state = 'off';
-        else {
+        if (stopped) {
+          this.state = 'off';
+          this.end = 1;
+        } else {
           this.state = 'stopping';
           this.stops++;
+          this.end = (s.v || 0) < 0 ? -1 : 1; // (the trailing end: riding switch, the nose)
         }
-      } else if (this.still >= STEP.DWELL) this.state = 'off';
+      } else if (this.still >= STEP.DWELL) {
+        this.state = 'off';
+        this.end = 1;
+      }
     } else if (this.state === 'stopping') {
       const fwd = thr * Math.sign(s.v || 0); // toward the way of travel
       if (press || (this.armed && fwd > STEP.CANCEL)) this.state = 'on';
@@ -124,4 +138,14 @@ export class StepOff {
     this.w = smoothstep(0, 1, this.u);
     return this;
   }
+}
+
+/**
+ * How far the board is tipped nose-up (rad, poseBoard's `rest`) by stepping off and a quick stop's slam: the step-off's
+ * resting angle on the end that goes down (`end`, StepOff.end: +1 the tail, -1 the nose), and the slam (physics.js
+ * qsSlam, `slam` already faded out by the step-off's w) taking the deck from its riding pitch to that end on the dirt.
+ * main.js poses the player's board with it (tests/stepoff.test.mjs reads the same function).
+ */
+export function boardRest(offW, slam, end, rest, slope, pitch) {
+  return offW * rest * end + (slam > 0 ? slam * (slope + end * rest - pitch) : 0);
 }

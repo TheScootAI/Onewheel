@@ -3,7 +3,7 @@
 // pose solver) the stepped-off pose for regular and goofy riders.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { STEP, StepOff } from '../src/rider/stepoff.js';
+import { STEP, StepOff, boardRest } from '../src/rider/stepoff.js';
 import { BoardSim, QS_END, QS_SCRAPE, V_PUSHBACK, quickBrake } from '../src/rider/physics.js';
 import { trailGrandHills, trailLongSteeps } from '../src/world/land.js';
 import { applyControls } from '../src/controls.js';
@@ -452,4 +452,145 @@ test('the pose: nose foot on the ground (side: beside the middle of the deck, he
     b.update({ ...sim, v: 5 }, flat, F, []);
   }
   for (const k of ['pelvis', 'head', 'ankL', 'ankR', 'haL', 'haR', 'elL', 'elR']) assert.ok(a.j[k].equals(b.j[k]), `${k} unchanged riding`);
+});
+
+// Riding switch (the owner, 2026-12-05: "When riding switch and i hit stop the back foot needs to be the one to stop.
+// Right now it is making the front food slam down."): the end that goes down, slammed and then rested on, is the
+// TRAILING one, and the foot that comes off is the leading one, all latched as the stop starts (stepoff.js `end`).
+test('riding switch: a quick stop latches the trailing end (the nose); forward, a press stopped and the step-off by itself keep the tail', () => {
+  const sw = new StepOff();
+  sw.press();
+  sw.step(F, { ...STILL, v: -5 });
+  assert.equal(sw.state, 'stopping');
+  assert.equal(sw.end, -1, 'riding switch: the nose goes down');
+  run(sw, 2, { ...STILL, v: 0 });
+  assert.equal(sw.state, 'off');
+  assert.equal(sw.end, -1, 'kept at the standstill (travelSign is +1 again there)');
+  sw.step(F, { ...STILL, thr: 0.5 }); // (back on: the same foot goes back, still -1 while it eases)
+  assert.equal(sw.state, 'on');
+  assert.equal(sw.end, -1);
+  const fw = new StepOff();
+  fw.press();
+  fw.step(F, { ...STILL, v: 5 });
+  assert.equal(fw.end, 1, 'forward: the tail');
+  sw.press();
+  sw.step(F, { ...STILL, v: 5 });
+  assert.equal(sw.end, 1, 'the next stop, forward: the tail again');
+  const auto = new StepOff();
+  auto.end = -1;
+  run(auto, STEP.DWELL + 0.1, STILL);
+  assert.equal(auto.state, 'off');
+  assert.equal(auto.end, 1, 'stepping off by itself: the tail, as ever');
+  const at = new StepOff();
+  at.end = -1;
+  at.press();
+  at.step(F, STILL);
+  assert.equal(at.end, 1, 'the button stood still: the tail');
+  const r = new StepOff();
+  r.end = -1;
+  r.reset({ off: true });
+  assert.equal(r.end, 1, 'a new ride starts on the tail');
+});
+
+test('riding switch: the trailing end stays down from the slam to well after the standstill (the board as main.js poses it)', () => {
+  const REST = 0.33;
+  for (const sgn of [1, -1]) {
+    const sim = new BoardSim([], 0);
+    sim.obstacles = false;
+    applyControls(sim, 'skyline');
+    const so = new StepOff();
+    let t = 0;
+    while (sgn * sim.v < 5 && t < 30) {
+      sim.step(DT, { thr: sgn, steer: 0, jump: false });
+      t += DT;
+    }
+    so.press();
+    let stoppedAt = null;
+    let worst = Infinity;
+    for (let i = 0; i * DT < 4; i++) {
+      so.step(DT, { v: sim.v, grounded: sim.grounded, busy: false, thr: 0, steer: 0, jump: false, decel: -(sim.accel || 0) * Math.sign(sim.v) });
+      sim.quickStop = so.braking;
+      sim.step(DT, { thr: 0, steer: 0, jump: false });
+      const slam = sim.qsSlam * (1 - so.w);
+      const rest = boardRest(so.w, slam, so.end, REST, sim.slope, sim.pitch);
+      if (sgn > 0) assert.equal(rest, so.w * REST + (slam > 0 ? slam * (sim.slope + sim.travelSign * REST - sim.pitch) : 0), 'forward: bit for bit the old pose');
+      // the deck against the ground, + nose up: the trailing end (forward the tail, switch the nose) is the low one
+      const trailingDown = sgn * (sim.pitch + rest - sim.slope);
+      if (i * DT > 0.15) worst = Math.min(worst, trailingDown);
+      if (stoppedAt === null && sim.v === 0) stoppedAt = i * DT;
+    }
+    assert.ok(stoppedAt !== null && stoppedAt < 2, `${sgn > 0 ? 'forward' : 'switch'}: stopped (${stoppedAt})`);
+    assert.equal(so.state, 'off');
+    assert.equal(so.end, sgn, 'the end latched');
+    assert.ok(worst > 0.25, `${sgn > 0 ? 'forward' : 'switch'}: the trailing end down all the way, never the leading one (least ${worst.toFixed(3)} rad)`);
+  }
+});
+
+test('riding switch, the pose: the tail foot comes off beside the middle of the deck (the mirror of the nose foot), the nose foot stays on its pad on the dirt, regular and goofy', async () => {
+  const THREE = await import('three');
+  const { Rider } = await import('../src/rider/rider.js');
+  const { WHEEL_R } = await import('../src/rider/dims.js');
+  const REST = 0.33;
+  const tipped = (a) => ({ userData: { tilt: { matrix: new THREE.Matrix4().makeTranslation(0, WHEEL_R, 0).multiply(new THREE.Matrix4().makeRotationX(a)) } } });
+  const sim = { x: 0, y: 0, z: 0, yaw: 0, lean: 0, steer: 0, yawRate: 0, thr: 0, pushback: 0, grounded: true, landing: 0, tuck: 0, preload: 0, absorb: 0, rough: 0, travelSign: 1, v: 0, latAccel: 0, jumpHeld: false, crashed: false };
+  const pose = (goofy, style, end, legs = 0.45) => {
+    const r = new Rider({ seed: 5 });
+    r.goofy = goofy;
+    r.offStyle = style;
+    r.dims = { ...r.dims, thigh: legs, shin: legs };
+    r.offForce = 1;
+    r.offEndForce = end;
+    const board = tipped(-REST * end); // (poseBoard's tilt: -(rest); the nose down for end -1)
+    for (let i = 0; i < 120; i++) r.update(sim, board, F, []);
+    return { r, board };
+  };
+  for (const style of ['side', 'back'])
+  for (const goofy of [false, true])
+  for (const legs of [0.45, 0.4, 0.5]) {
+    const { r, board } = pose(goofy, style, -1, legs);
+    const J = r.j;
+    const tag = `switch ${style} ${goofy ? 'goofy' : 'regular'} legs ${legs}`;
+    // regular: the left foot is on the nose (stays), the right on the tail (comes off); goofy the other way round
+    const stays = goofy ? 'R' : 'L';
+    const offS = goofy ? 'L' : 'R';
+    const offFoot = r.m.foot[offS === 'L' ? 0 : 1].position;
+    const heelSide = goofy ? -1 : 1;
+    for (const s of ['L', 'R']) assert.ok(Math.abs(J['hip' + s].distanceTo(J['knee' + s]) - legs) < 1e-3 && Math.abs(J['knee' + s].distanceTo(J['ank' + s]) - legs) < 1e-3, `${tag}: leg ${s} whole`);
+    assert.ok(Math.abs(offFoot.y) < 0.01, `${tag}: the tail foot on the ground (${offFoot.y.toFixed(3)})`);
+    if (style === 'side') {
+      assert.ok(Math.abs(offFoot.z) < 0.15, `${tag}: beside the middle of the deck (z ${offFoot.z.toFixed(2)})`);
+      assert.ok(offFoot.x * heelSide > 0.33 && offFoot.x * heelSide < 0.4, `${tag}: on the heel side, 36 cm out (${offFoot.x.toFixed(2)})`);
+      assert.ok(J.pelvis.z > 0, `${tag}: the hips a little toward the nose, over the gap to the planted foot (the mirror of forward's 6 cm back) (${J.pelvis.z.toFixed(2)})`);
+      assert.ok(J.fP.z < -0.2, `${tag}: opened toward the tail (${J.fP.z.toFixed(2)})`);
+    } else assert.ok(offFoot.z < -0.25 && offFoot.x * heelSide < -0.1, `${tag}: behind the tail, toe side (${offFoot.x.toFixed(2)}, ${offFoot.z.toFixed(2)})`);
+    const pad = new THREE.Vector3(0, 0, 0.245).applyMatrix4(board.userData.tilt.matrix);
+    assert.ok(J['ank' + stays].z > 0.2 && J['ank' + stays].y < pad.y + 0.2, `${tag}: the nose foot still on the nose pad, down on the dirt`);
+    assert.ok(J.pelvis.y > 0.85, `${tag}: standing (${J.pelvis.y.toFixed(2)})`);
+    for (const s of ['L', 'R']) assert.ok(J['ha' + s].distanceTo(J.pelvis) < 0.26, `${tag}: hand ${s} on the hip`);
+  }
+  // the mirror, fore and aft: the switch pose's feet are the forward pose's with z negated and the feet swapped
+  for (const goofy of [false, true]) {
+    const a = pose(goofy, 'side', 1).r;
+    const b = pose(goofy, 'side', -1).r;
+    for (const [p, q] of [['ankL', 'ankR'], ['ankR', 'ankL']]) {
+      const m = a.j[p].clone();
+      m.z = -m.z;
+      assert.ok(m.distanceTo(b.j[q]) < 0.02, `${goofy ? 'goofy' : 'regular'}: ${q} switch is ${p} forward mirrored (${m.distanceTo(b.j[q]).toFixed(3)} m)`);
+    }
+    assert.ok(Math.abs(a.j.pelvis.z + b.j.pelvis.z) < 0.02 && Math.abs(a.j.pelvis.x - b.j.pelvis.x) < 0.02, 'the hips mirrored');
+  }
+  // a quick stop's slam riding switch (both feet on, the nose down): the legs reach both pads, the hips sit back toward the nose
+  for (const goofy of [false, true]) {
+    const r = new Rider({ seed: 5 });
+    r.goofy = goofy;
+    r.offForce = 0;
+    r.offEndForce = -1;
+    const board = tipped(REST);
+    for (let i = 0; i < 120; i++) r.update({ ...sim, v: -3, travelSign: -1, thr: 0.6, qsSlam: 1 }, board, F, []);
+    for (const [i, z] of [[0, 0.245], [1, -0.245]].map(([i, z]) => [i, goofy ? -z : z])) {
+      const pad = new THREE.Vector3(0, 0.196 - WHEEL_R + 0.002, z).applyMatrix4(board.userData.tilt.matrix);
+      const f = r.m.foot[i].position;
+      assert.ok(Math.hypot(f.y - pad.y, f.z - pad.z) < 0.02, `slam switch ${goofy ? 'goofy' : 'regular'}: foot ${i} on its pad`);
+    }
+  }
 });
