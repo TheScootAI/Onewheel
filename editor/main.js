@@ -12,9 +12,13 @@ import { realFeatures, sectionBlockers } from './world.js';
 const VIEW_PAD = 60; // m padding around zone.a..zone.b in the 3D viewport
 const DEFAULT_ZONE = { a: 3790, b: 3960 }; // buildable stretch matching editor/sample-section.json
 
+// The editor keeps its whole document (items outside the zone included) under its own key;
+// the game's draft key gets only the section inside the zone.
+const EDITOR_DOC_KEY = 'tf-editor-doc';
+
 function loadDraft() {
   try {
-    const raw = window.localStorage.getItem(SECTION_DRAFT_KEY);
+    const raw = window.localStorage.getItem(EDITOR_DOC_KEY) ?? window.localStorage.getItem(SECTION_DRAFT_KEY);
     if (!raw) return null;
     return parse(raw);
   } catch {
@@ -22,9 +26,10 @@ function loadDraft() {
   }
 }
 
-function saveDraft(doc) {
+function saveDraft() {
   try {
-    window.localStorage.setItem(SECTION_DRAFT_KEY, serialize(doc));
+    window.localStorage.setItem(SECTION_DRAFT_KEY, serialize(model.inZone()));
+    window.localStorage.setItem(EDITOR_DOC_KEY, serialize(model.doc));
     return true;
   } catch {
     return false;
@@ -65,7 +70,7 @@ const panels = new Panels(model, viewport, {
       panels.showBanner(`Test ride is off: ${panels.gate.message}.`, false);
       return;
     }
-    if (!saveDraft(model.doc)) {
+    if (!saveDraft()) {
       panels.showBanner('Could not write draft to localStorage (storage blocked or full).', false);
       return;
     }
@@ -78,9 +83,10 @@ const panels = new Panels(model, viewport, {
     }
   },
   onSave() {
-    const filename = downloadJson(model.doc);
-    saveDraft(model.doc);
-    panels.showBanner(`Saved ${filename} (${model.doc.features.length} features).`, true);
+    const section = model.inZone();
+    const filename = downloadJson(section);
+    saveDraft();
+    panels.showBanner(`Saved ${filename} (${section.features.length} features).`, true);
   },
   async onLoadFile(file) {
     try {
@@ -114,7 +120,7 @@ const panels = new Panels(model, viewport, {
   },
   // Live 3D terrain & elevation profile preview while dragging handles or sliders without polluting undo history.
   onPreviewShape(kind, id, patch) {
-    const previewDoc = JSON.parse(JSON.stringify(model.doc));
+    const previewDoc = model.inZone();
     const arr = previewDoc[kind];
     if (Array.isArray(arr)) {
       const pt = arr.find((p) => p.id === id);
@@ -125,7 +131,7 @@ const panels = new Panels(model, viewport, {
 });
 
 function syncAll(refitCamera = false) {
-  const doc = model.doc;
+  const doc = model.inZone();
   const v0 = Math.max(0, doc.zone.a - VIEW_PAD);
   const v1 = doc.zone.b + VIEW_PAD;
   const zoneKey = `${doc.zone.a}:${doc.zone.b}`;
@@ -141,7 +147,7 @@ function syncAll(refitCamera = false) {
   panels.setBlockers(cachedBlockers);
   const { issues, verdict } = validateWithVerdict(doc);
   panels.setIssues(issues, verdict);
-  saveDraft(doc);
+  saveDraft();
 }
 
 model.onChange((doc, action) => {

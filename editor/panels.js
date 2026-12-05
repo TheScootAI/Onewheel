@@ -287,7 +287,7 @@ export class Panels {
 
   _existsSelection(sel) {
     if (!sel || !sel.id) return false;
-    const doc = this.model.doc;
+    const doc = this.model.inZone();
     if (sel.kind === 'feature') return doc.features.some((f) => f.id === sel.id);
     if (sel.kind === 'curve') return (doc.curve ?? []).some((p) => p.id === sel.id);
     if (sel.kind === 'height') return (doc.height ?? []).some((p) => p.id === sel.id);
@@ -297,7 +297,7 @@ export class Panels {
 
   _findSelectionById(id) {
     if (!id) return null;
-    const doc = this.model.doc;
+    const doc = this.model.inZone();
     if (doc.features.some((f) => f.id === id)) return { kind: 'feature', id };
     if ((doc.curve ?? []).some((p) => p.id === id)) return { kind: 'curve', id };
     if ((doc.height ?? []).some((p) => p.id === id)) return { kind: 'height', id };
@@ -458,7 +458,7 @@ export class Panels {
   }
 
   renderList() {
-    const doc = this.model.doc;
+    const doc = this.model.inZone();
     const feats = [...doc.features].sort((a, b) => a.s - b.s);
     const issueByFeat = new Map();
     for (const iss of this.issues) {
@@ -542,9 +542,11 @@ export class Panels {
         ${this.gate.dropped.length ? '<div style="margin-top:4px"><button id="btnDeleteDropped" class="danger">Delete the dropped items</button></div>' : ''}</div>`;
     }
 
-    const outsideN = this.model.outside().length;
-    if (outsideN) {
-      verdictHtml += `<div style="margin:4px 0"><button id="btnDeleteOutside" class="danger" style="width:100%">Delete the ${outsideN} item${outsideN === 1 ? '' : 's'} outside the zone</button></div>`;
+    const kept = this.model.outside();
+    if (kept.length) {
+      const lo = Math.min(...kept.map((k) => k.s));
+      const hi = Math.max(...kept.map((k) => k.s));
+      verdictHtml += `<div class="muted" style="margin:4px 0">${kept.length} item${kept.length === 1 ? '' : 's'} kept outside this zone (z ${Math.round(lo)} to ${Math.round(hi)}), hidden until the zone covers ${kept.length === 1 ? 'it' : 'them'}. <button id="btnDeleteOutside" class="danger">Forget ${kept.length === 1 ? 'it' : 'them'}</button></div>`;
     }
 
     const valHtml = this.issues.length
@@ -610,7 +612,7 @@ export class Panels {
       delOutside.onclick = () => {
         const n = this.model.removeOutside();
         this.select(null);
-        this.showBanner(`Deleted ${n} item${n === 1 ? '' : 's'} outside the zone (Ctrl+Z undoes).`, true);
+        this.showBanner(`Forgot ${n} item${n === 1 ? '' : 's'} kept outside the zone (Ctrl+Z undoes).`, true);
       };
     }
     this.listEl.querySelectorAll('[data-sel-kind]').forEach((el) => {
@@ -649,7 +651,7 @@ export class Panels {
   }
 
   renderInspector() {
-    const doc = this.model.doc;
+    const doc = this.model.inZone();
     const shaper = createShaper(doc);
     const trailM = Math.round(shaper.lengthBetween(doc.zone.a, doc.zone.b));
 
@@ -841,12 +843,9 @@ export class Panels {
         return;
       }
       this.banner = null;
-      const r = this.model.applyZone(a, b);
-      if (r.carried) {
-        this.showBanner(`Moved the zone to ${a} to ${b} and brought everything in the section with it (Ctrl+Z undoes).${r.outside.length ? ` ${r.outside.length} item${r.outside.length === 1 ? '' : 's'} still fall outside: see Validation.` : ''}`, true);
-      } else if (r.outside.length) {
-        this.showBanner(`${r.outside.length} item${r.outside.length === 1 ? ' is' : 's are'} now outside the zone: drag ${r.outside.length === 1 ? 'it' : 'them'} in, or use "Delete the items outside the zone" under Validation.`, false);
-      }
+      this.model.setZone(a, b);
+      const kept = this.model.outside().length;
+      if (kept) this.showBanner(`${kept} item${kept === 1 ? '' : 's'} outside this zone ${kept === 1 ? 'is' : 'are'} hidden and kept: ${kept === 1 ? 'it comes' : 'they come'} back when the zone covers ${kept === 1 ? 'it' : 'them'} again.`, true);
     };
 
     const extBtn = document.getElementById('btnExtendZone');
@@ -952,7 +951,7 @@ export class Panels {
   }
 
   _updateStatusBar(overrideMsg = null) {
-    const doc = this.model.doc;
+    const doc = this.model.inZone();
     const errCount = this.issues.filter((i) => i.severity === 'error').length;
     const warnCount = this.issues.filter((i) => i.severity === 'warn').length;
 

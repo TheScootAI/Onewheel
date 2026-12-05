@@ -102,30 +102,6 @@ class SetZoneCommand {
   }
 }
 
-// Move the zone and everything in it by the same amount (one undo step, restored exactly).
-class CarryZoneCommand {
-  constructor(doc, newZone) {
-    this.type = 'setZone';
-    const delta = newZone.a - doc.zone.a;
-    const shift = (v) => Math.round((v + delta) * 2) / 2;
-    this.before = { zone: clone(doc.zone) };
-    this.after = { zone: { a: newZone.a, b: newZone.b } };
-    for (const key of ['features', 'curve', 'height', 'terrain']) {
-      if (!Array.isArray(doc[key])) continue;
-      this.before[key] = clone(doc[key]);
-      this.after[key] = doc[key].map((p) => ({ ...clone(p), s: shift(p.s) }));
-    }
-  }
-
-  execute(doc) {
-    for (const [k, v] of Object.entries(this.after)) doc[k] = clone(v);
-  }
-
-  undo(doc) {
-    for (const [k, v] of Object.entries(this.before)) doc[k] = clone(v);
-  }
-}
-
 class SetMetaCommand {
   constructor(oldName, oldAuthor, newName, newAuthor) {
     this.type = 'setMeta';
@@ -329,26 +305,23 @@ export class Model {
   }
 
   /**
-   * Apply a new zone from the zone fields. A zone that no longer overlaps the old one is a MOVE:
-   * everything in the section goes with it (same offsets from the zone start). Otherwise only the bounds change.
-   * Returns { carried, outside } (outside: ids left outside the new zone).
+   * The section as the game and the editor's views see it: only what lies inside the zone.
+   * Items outside stay in the document, kept for when the zone covers them again
+   * (the owner: "Why doesn't it just remove these for this section and reload it if I go back to the other section?").
    */
-  applyZone(a, b) {
-    if (!Number.isFinite(a) || !Number.isFinite(b) || a >= b) {
-      throw new Error(`applyZone: a (${a}) must be strictly less than b (${b})`);
+  inZone() {
+    const doc = clone(this.doc);
+    const { a, b } = doc.zone;
+    doc.features = doc.features.filter((f) => f.s >= a && f.s <= b);
+    for (const key of ['curve', 'height', 'terrain']) {
+      if (!Array.isArray(doc[key])) continue;
+      doc[key] = doc[key].filter((p) => p.s > a && p.s < b);
+      if (!doc[key].length) delete doc[key];
     }
-    const { a: oa, b: ob } = this.doc.zone;
-    const moved = b <= oa || a >= ob;
-    const hasItems = this.items().length > 0;
-    if (moved && hasItems) {
-      this._exec(new CarryZoneCommand(this.doc, { a, b }));
-      return { carried: true, outside: this.outside().map((it) => it.id) };
-    }
-    this.setZone(a, b);
-    return { carried: false, outside: this.outside().map((it) => it.id) };
+    return doc;
   }
 
-  /** Delete every item outside the zone. Returns how many went. */
+  /** Delete every item kept outside the zone. Returns how many went. */
   removeOutside() {
     const gone = this.outside();
     for (const it of gone) {
