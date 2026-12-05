@@ -8,6 +8,7 @@ import { SECTION_UNBUILT, SECTION_BUILDS, describeRange } from './world.js';
 import { createShaper } from './shaper.js';
 import { placementCheck, placementBand, nearestOk, zoneToInclude, rideGate, bandHint, itemOf, MARGIN_HELP } from './placement.js';
 import { WORLD_KINDS } from '../src/world/sections.js';
+import { CIRCUIT_LAP } from '../src/world/land.js';
 
 const UNBUILT_SET = new Set(SECTION_UNBUILT);
 
@@ -313,7 +314,7 @@ export class Panels {
     const lap = r.sites.find((q) => q.fits)?.lap;
     const bad = r.sites.filter((q) => !q.fits);
     const cls = r.fit === r.of ? 'ok' : r.fit === 0 ? 'error' : 'warn';
-    return `<div class="val-item ${cls}" style="margin:6px 0"><strong>Fits at ${r.fit} of ${r.of} pump tracks</strong>${Number.isFinite(lap) ? ` · lap ${Math.round(lap)} m (the world's own: 86 m)` : ''}${
+    return `<div class="val-item ${cls}" style="margin:6px 0"><strong>Fits at ${r.fit} of ${r.of} pump tracks</strong>${Number.isFinite(lap) ? ` · lap ${Math.round(lap)} m (the world's own: ${Math.round(CIRCUIT_LAP)} m)` : ''}${
       bad.length ? `<br>${bad.map((q) => `z ${Math.round(q.a)}: keeps the world's own (${escapeHtml(q.why || 'no room')})`).join('<br>')}` : ''
     }</div>`;
   }

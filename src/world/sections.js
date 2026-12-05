@@ -73,12 +73,12 @@ export const WORLD_KINDS = {
     label: 'Pump circuit',
     scopes: ['all'],
     params: {
-      radius: { label: 'Turn radius', min: 5, max: 14, def: 7, step: 0.5, unit: 'm' },
+      radius: { label: 'Turn radius', min: 5, max: 14, def: 14, step: 0.5, unit: 'm' },
       taper: { label: 'Second turn smaller by', min: -7, max: 7, def: 0, step: 0.5, unit: 'm' },
-      straight: { label: 'Straights', min: 12, max: 44, def: 21, step: 1, unit: 'm' },
+      straight: { label: 'Straights', min: 12, max: 44, def: 36, step: 1, unit: 'm' },
       rollers: { label: 'Rollers per straight', min: 1, max: 6, def: 3, step: 1, integer: true },
-      rollerHeight: { label: 'Roller height', min: 0.2, max: 0.6, def: 0.4, step: 0.02, unit: 'm' },
-      berm: { label: 'Wall height (turns)', min: 0.6, max: 1.4, def: 1.0, step: 0.05, unit: 'm' },
+      rollerHeight: { label: 'Roller height', min: 0.2, max: 0.6, def: 0.52, step: 0.02, unit: 'm' },
+      berm: { label: 'Wall height (turns)', min: 0.6, max: 1.4, def: 1.3, step: 0.05, unit: 'm' },
     },
   },
 };

@@ -18,8 +18,14 @@ const PUMP = here('./fixtures/section-pump.json');
 const EGG = here('./fixtures/section-pump-egg.json');
 const read = (f) => fs.readFileSync(f, 'utf8');
 const node = (...args) => JSON.parse(execFileSync(process.execPath, args, { encoding: 'utf8', maxBuffer: 1 << 26 }).trim().split('\n').pop());
-/** The un-edited world round the seven pump circuits (z 0 to 31200), pinned on 2026-12-05 before the refactor. */
-const PINNED = { ground: '973d7173c5cfe589c8dd013ad5fad7bff0454047e56ef9e77813a64c057d90b4', records: 'c37ff20552846246fa1ec0ddfd7193bc61ca68f5d8128e1753d3c65b65b60bca', circuits: 7 };
+/**
+ * The un-edited world round the seven pump circuits (z 0 to 31200). First pinned on 2026-12-05 before the refactor
+ * (973d7173... / c37ff205...: the 7 m loop); re-pinned the same day when the owner's size became the world's own
+ * ("so if I give you this, can you make the pump tracks this big?"), after checking that the world differed only
+ * in the seven pump zones (40 m windows: z 1280-1400, 7520-7640, 10640-10760, 13760-13880, 20000-20120,
+ * 23120-23240, 26240-26360; no list of things along the trail changed but two turkeys inside the first zone).
+ */
+const PINNED = { ground: 'efe69539dea35086f78391c04c66a692b5a018245056612457a1e17cc35e4176', records: '93c40e5dff6bb40e5a61c0f60c40a5e110003d6905808c5fb54cdc3d11eaabf4', circuits: 7 };
 const doc = (params, extra = {}) => ({ format: 'trailfloat-section', version: 0, name: 'w', author: '', zone: { a: 4000, b: 4200 }, features: [], world: [{ id: 'w1', kind: 'pumpCircuit', op: 'edit', scope: 'all', params }], ...extra });
 function laid(d, fn) {
   const report = L.setSection(d);
@@ -59,8 +65,9 @@ test('the format: world edits round trip; a document without them is as it was; 
 
 test('without an edit the world round the pump circuits is bit for bit what it was', () => {
   assert.deepEqual(pumpHashes(), PINNED);
-  assert.equal(L.CIRCUIT_LAP.toFixed(1), '86.0');
-  for (const p of L.trailPumps(0, L.WORLD_EDIT_RANGE)) assert.equal(p.circuit.lap, L.CIRCUIT_LAP);
+  assert.equal(L.CIRCUIT_LAP.toFixed(1), '160.0');
+  // the owner's size at six; at z 13778 the same shape with straights 2 m shorter (the room along the trail)
+  for (const p of L.trailPumps(0, L.WORLD_EDIT_RANGE)) assert.ok(Math.abs(p.circuit.lap - (p.a === 13778 ? 68 + 28 * Math.PI : L.CIRCUIT_LAP)) < 1e-9, `${p.circuit.lap} m round at ${p.a}`);
   // an edit that asks for the world's own numbers is no edit
   laid(doc(worldDefaults('pumpCircuit')), (r) => {
     assert.equal(r.world[0].same, true);
@@ -93,7 +100,7 @@ test('with an edit: every circuit changes, the base world and its pickers do not
 test('the edited circuit is tread all round, clear of the trail and the trees, and its spur is tread', () => {
   laid(read(PUMP), (r) => {
     const w = r.world[0];
-    assert.deepEqual(w.dims, { R: 10, taper: 0, straight: 30, rollers: 4, rollerH: 0.4, berm: 1 });
+    assert.deepEqual(w.dims, { R: 10, taper: 0, straight: 30, rollers: 4, rollerH: 0.52, berm: 1.3 }); // (what it leaves out is the world's own)
     assert.equal(w.fit, 7);
     const o = {};
     const pt = {};
@@ -136,10 +143,11 @@ test('the edited circuits never step and leave the trail\'s tread alone (section
   // warnings by the measured laps (the design's table)
   const rules = (params) => sectionRidable(doc(params)).reasons.map((q) => q.rule);
   assert.ok(rules({ radius: 5 }).includes('world-tight'));
-  assert.ok(rules({ rollers: 5 }).includes('world-hop'));
-  assert.ok(rules({ rollerHeight: 0.6 }).includes('world-hop'));
+  assert.ok(rules({ straight: 21, rollers: 5 }).includes('world-hop'));
+  assert.ok(rules({ straight: 21, rollerHeight: 0.6 }).includes('world-hop'));
   assert.ok(rules({ straight: 44, rollers: 3 }).includes('world-stall'));
-  assert.ok(!rules({ radius: 8 }).length, 'a little bigger: nothing to say');
+  assert.ok(!rules({ radius: 8, straight: 21, rollerHeight: 0.4 }).length, 'a little bigger than the old loop: nothing to say');
+  assert.deepEqual(rules({}), [], 'the world\'s own is no edit');
 });
 
 test('where the edited circuit does not fit, that pump track keeps the world\'s own, and says why', () => {
@@ -150,7 +158,7 @@ test('where the edited circuit does not fit, that pump track keeps the world\'s 
     for (const s of w.sites) assert.match(s.why, /room along the trail|keeps 9.5 m/);
     for (const p of L.trailPumps(0, L.WORLD_EDIT_RANGE)) {
       assert.ok(!p.edited);
-      assert.equal(p.circuit.lap, L.CIRCUIT_LAP);
+      assert.equal(p.circuit, L.baseTrailPumps(p.a, p.a + 1)[0].circuit);
     }
     assert.deepEqual(pumpHashes({ step: 2 }), pumpHashes({ base: true, step: 2 }), 'all seven as the world has them');
   });

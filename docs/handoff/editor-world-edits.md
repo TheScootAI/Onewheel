@@ -5,6 +5,11 @@ owner's answer; params radius, taper (an egg), straight, rollers, rollerHeight, 
 handles, reset, undo). What was built and measured: `docs/features/editor.md` "Editing every pump circuit". Phase 1b
 and later are not. Paths are from the repository root.
 
+2026-12-05, later: the owner's edit (radius 14, straight 36, rollerHeight 0.52, berm 1.3) became the world's own
+(`docs/features/berms-pump-tracks.md` "The circuit at the owner's size"); `CIRC_DEFAULT` and the `WORLD_KINDS` defaults
+are those numbers, every circuit is sited by what were the edit-only rules, and the table in section 4 was measured
+against the old 7 m world.
+
 The owner: "I wanted to edit the pump track circle trail near 1332m but it does not show in the editor", then
 "i wanted to change the size.  I thought it would be a good use for the editor to be able to make the track as I
 want it.  I want to be able to edit everything in the editor."

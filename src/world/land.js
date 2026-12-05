@@ -5081,11 +5081,13 @@ function trailBerms(s0, s1, out = []) {
 }
 
 // The circuit: a stadium (two straights, two half circles) lying beside the pump track's run-in.
-const CIRC_R = 7; // radius of the two berm turns (centre line)
-const CIRC_STRAIGHT = 21; // length of each straight
+// The owner's size (2026-12-05, made in the trail editor: "so if I give you this, can you make the pump tracks this
+// big?"); until then 7 m turns, 21 m straights, 0.4 m rollers, 1.0 m walls (CIRC_OLD, still the last fallback).
+const CIRC_R = 14; // radius of the two berm turns (centre line)
+const CIRC_STRAIGHT = 36; // length of each straight
 const CIRC_ROLLERS = 3; // rollers on each straight
-const CIRC_ROLLER_H = 0.4;
-const CIRC_BERM = 1.0; // height of the turns' walls
+const CIRC_ROLLER_H = 0.52;
+const CIRC_BERM = 1.3; // height of the turns' walls
 const CIRC_RAMP = 9; // m over which a turn's wall grows, starting CIRC_LEAD before the turn does (see BERM_RAMP)
 const CIRC_LEAD = 3.5;
 const CIRC_PAD = 5.5; // the ground is the circuit's own out to this far outside the centre line...
@@ -5104,6 +5106,20 @@ export const CIRCUIT_SHAPE = Object.freeze({ radius: CIRC_R, straight: CIRC_STRA
  * record (c.R, c.R2, c.straight, c.rollers, c.rollerH, c.berm, c.ramp, c.lap), never from the constants.
  */
 export const CIRC_DEFAULT = Object.freeze({ R: CIRC_R, taper: 0, straight: CIRC_STRAIGHT, rollers: CIRC_ROLLERS, rollerH: CIRC_ROLLER_H, berm: CIRC_BERM });
+/** The loop before the owner's size (2026-12-05): a pump track with no room for any bigger one keeps it. */
+const CIRC_OLD = Object.freeze({ R: 7, taper: 0, straight: 21, rollers: 3, rollerH: 0.4, berm: 1.0 });
+/**
+ * What a pump track gets, in order: the owner's size; where that does not fit, the same shape with shorter straights
+ * (down to 12 m), then with the straights back at 36 m and smaller turns, half a metre at a time, each with its
+ * straights shortened again; the old loop when nothing bigger fits. Rollers (3 a straight), their height and the
+ * walls stay the owner's.
+ */
+const CIRC_TRIES = (() => {
+  const out = [];
+  for (let R = CIRC_R; R >= 7; R -= 0.5) for (let st = CIRC_STRAIGHT; st >= 12; st -= 1) out.push(Object.freeze({ ...CIRC_DEFAULT, R, straight: st }));
+  out.push(CIRC_OLD);
+  return out;
+})();
 /** Write dims d onto circuit record c (the derived numbers too). The world's own give CIRCUIT_LAP to the bit. */
 function circuitDims(c, d) {
   c.R = d.R;
@@ -5244,18 +5260,21 @@ export function circuitPoint(c, t, out = {}) {
 function circuitOf(p) {
   if (p.circuit !== undefined) return p.circuit;
   p.circuit = null; // (while it is sited the ground is the ground without it)
-  return (p.circuit = siteCircuit(p, CIRC_DEFAULT));
+  for (const d of CIRC_TRIES) {
+    const c = siteCircuit(p, d);
+    if (c) return (p.circuit = c);
+  }
+  return null;
 }
-const CIRC_FWD = [16, 20, 12, 24]; // m along the trail from the spur's junction to the circuit's middle, in the order tried
-const CIRC_FWD_MORE = [16, 20, 12, 24, 8, 28, 4, 32]; // (an edited circuit, which may be longer, is tried at more)
+const CIRC_FWD = [16, 20, 12, 24, 8, 28, 4, 32]; // m along the trail from the spur's junction to the circuit's middle, in the order tried
 /** No circuit in any zone: the ground an edited circuit is sited on (the world's own taken out, as circuitOf's is while it sites). */
 const W_NONE = Object.freeze({ circuit: () => null });
 /**
  * Site a circuit of dims d beside pump zone p by the world's own rules (centre line 12 to 78 m into the zone and
- * CIRC_CLEAR from the trail; of either side, three distances off and four along, the least earth moved), or null.
+ * CIRC_CLEAR from the trail, off water, cabins and landmarks, its spur meeting the near straight in a trough at
+ * about 37 degrees; of either side, three distances off and eight along, the least earth moved), or null.
  * `edit` is a section's ({ side, why: Set }): the world's own circuit taken out of the ground (W_NONE), its side
- * kept, more places along tried, and kept off water, cabins, landmarks and the trail's own berms (each refusal's
- * reason added to `why`). Without it this is the world's own circuitOf, to the bit.
+ * kept, each refusal's reason added to `why`.
  */
 function siteCircuit(p, d, edit) {
   const W = edit ? W_NONE : undefined;
@@ -5271,7 +5290,7 @@ function siteCircuit(p, d, edit) {
   const pt = {};
   for (const side of edit ? [edit.side] : [p.side, -p.side]) {
     for (const off of [CIRC_CLEAR + Rm, CIRC_CLEAR + Rm + 3, CIRC_CLEAR + Rm + 6]) {
-      next: for (const fwd of edit ? CIRC_FWD_MORE : CIRC_FWD) {
+      next: for (const fwd of CIRC_FWD) {
         // The +x side normal of the trail is (inv, -dx * inv). The circuit's own cross axis points
         // away from the trail, so its near straight (b = -R) is lapped the way the trail runs.
         const c = { p, sJ, xJ, zJ: sJ, side, tx, tz, nx: side * inv, nz: -side * dx * inv, x: xJ + tx * fwd + inv * side * off, z: sJ + tz * fwd - dx * inv * side * off };
@@ -5297,43 +5316,33 @@ function siteCircuit(p, d, edit) {
           const ox = pt.x + (pt.x - c.x) * 0.4;
           const oz = pt.z + (pt.z - c.z) * 0.4;
           cut = Math.max(cut, Math.abs(groundHeight(pt.x, pt.z, undefined, W) - level), Math.abs(groundHeight(ox, oz, undefined, W) - level));
-          if (edit && (waterAt(pt.x, pt.z) < CIRC_PAD + 3 || waterAt(ox, oz) < 3 || cabinDistance(pt.x, pt.z) < 14 || landmarkDistance(pt.x, pt.z) < 10)) {
-            edit.why.add('water, a cabin or a landmark');
+          if (waterAt(pt.x, pt.z) < CIRC_PAD + 3 || waterAt(ox, oz) < 3 || cabinDistance(pt.x, pt.z) < 14 || landmarkDistance(pt.x, pt.z) < 10) {
+            if (edit) edit.why.add('water, a cabin or a landmark');
             continue next;
           }
         }
         let q = null;
-        if (edit) {
-          // (an edited one's spur: to the trough between two rollers where it meets the straight at the angle the world's
-          // own do, about 37 degrees, and never squarer than 50: a rider coming in square overshoots the lap's tread)
-          const n = c.rollers;
-          for (let i = 1; i < Math.max(2, n); i++) {
-            const tJ = n > 1 ? (i * c.straight) / n : 0.3 * c.straight;
-            if (c.straight - tJ < CIRC_LEAD + 1.5) continue; // (clear of the turn's wall, which begins on the straight's last metres)
-            circuitPoint(c, tJ, pt);
-            const fw = (pt.x - xJ) * Math.sin(pt.yaw) + (pt.z - sJ) * Math.cos(pt.yaw); // (along the straight it merges into: an egg's are not the trail's way)
-            const sw = Math.abs((pt.x - xJ) * Math.cos(pt.yaw) - (pt.z - sJ) * Math.sin(pt.yaw));
-            const ang = Math.atan2(sw, fw);
-            if (!q || Math.abs(ang - 0.65) < Math.abs(q.ang - 0.65)) q = { ang, x: pt.x, z: pt.z };
-          }
-          if (!q || q.ang > 0.87) {
-            edit.why.add('a spur that would meet the loop too square');
-            continue;
-          }
+        // (the spur: to the trough between two rollers where it meets the straight at the angle the world's
+        // own do, about 37 degrees, and never squarer than 50: a rider coming in square overshoots the lap's tread)
+        const n = c.rollers;
+        for (let i = 1; i < Math.max(2, n); i++) {
+          const tJ = n > 1 ? (i * c.straight) / n : 0.3 * c.straight;
+          if (c.straight - tJ < CIRC_LEAD + 1.5) continue; // (clear of the turn's wall, which begins on the straight's last metres)
+          circuitPoint(c, tJ, pt);
+          const fw = (pt.x - xJ) * Math.sin(pt.yaw) + (pt.z - sJ) * Math.cos(pt.yaw); // (along the straight it merges into: an egg's are not the trail's way)
+          const sw = Math.abs((pt.x - xJ) * Math.cos(pt.yaw) - (pt.z - sJ) * Math.sin(pt.yaw));
+          const ang = Math.atan2(sw, fw);
+          if (!q || Math.abs(ang - 0.65) < Math.abs(q.ang - 0.65)) q = { ang, x: pt.x, z: pt.z };
+        }
+        if (!q || q.ang > 0.87) {
+          if (edit) edit.why.add('a spur that would meet the loop too square');
+          continue;
         }
         if (best && cut >= best.cut - (side === p.side ? 0 : 0.25)) continue; // (the seeded side unless the other is clearly better)
         c.cut = cut;
-        // the spur: from the trail to the near straight, slanting forward so it merges into the lap,
-        // and meeting it in the trough after the first roller (clear of the turn's wall, which
-        // begins on the straight's last metres: it first came in across that, a 0.3 m bank)
-        if (q) {
-          c.qx = q.x;
-          c.qz = q.z;
-        } else {
-          const aJ = c.straight / c.rollers - c.straight / 2;
-          c.qx = c.x + aJ * tx - c.R * c.nx;
-          c.qz = c.z + aJ * tz - c.R * c.nz;
-        }
+        // the spur: from the trail to the near straight, slanting forward so it merges into the lap
+        c.qx = q.x;
+        c.qz = q.z;
         c.reach = c.half + CIRC_PAD + CIRC_BLEND + 1;
         // where a friend waits while the player is in the circuit: on the trail, just past the spur
         c.wait = pumpS(p, PUMP_SPUR + 6);
