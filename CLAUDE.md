@@ -40,6 +40,7 @@ Read this file, then ONLY the docs for the job (`docs/features/`):
 | the title screen's steps (`menuflow.js`) / rider switching / Start at (`checkpoints.js`) | `menu.md` / `rider-loading.md` / `checkpoints.md` |
 | segment timing, the Times screen | `segments.md` |
 | tail drag, steep descents | `tail-drag.md` |
+| body varial, switch stance | `body-varial.md` |
 | speed, pushback, TOP / BEST / sound / controls / goofy / step off, quick stop (`stepoff.js`) / ambulance / health | `speed.md` / `sound.md` / `controls.md` / `goofy.md` / `step-off.md` / `ambulance.md` / `health.md` |
 | how characters are built / motion on a straight | `characters.md` / `rider-motion.md` |
 | a controller in the menus, rumble / haptics | `controller.md` |
@@ -199,32 +200,7 @@ src/
     merge.js  collapses rigid parts into few draw calls
     dust.js  tyre dust
 tests/
-  helpers.mjs  autopilot ride, shared helpers
-  passersby-harness.mjs  player, friends, traffic
-  bermjump-ride.mjs  rides a jump
-  sections-world.mjs  world outside a section, hashed
-  fixtures/  section-*.json
-  pileup-crew.mjs  player and two friends, pile-ups
-  tutorial.test.mjs  Learn to ride
   docs.test.mjs hud.test.mjs original-shader.test.mjs  rest in Features
-tools/
-  testsum.mjs  the tests, short
-  where.mjs  a trail feature's count, positions
-  shot.cjs shotset.cjs  headless screenshots (software GL)
-  ship.mjs merge_branch.mjs wt-setup.sh  ship, merge, worktree
-  docs_diff.mjs  proves a reshuffle lost nothing
-editor/
-  README.md  the trail editor (/editor/)
-.claude/
-  settings.json  hooks
-  hooks/  session-start.sh, check-edit.sh
-  skills/  add-scanned-asset brief-helper merge-branch playtest publish tune-ride voices
-docs/
-  lessons.md voices.md measurements.md threejs.md rules.md gotchas.md
-public/
-  sw.js  the service worker
-  manifest.webmanifest  web app manifest
-  assets/  ground/ props/ rider/ structures/ styles/ voices/ grass_card.webp
 ```
 
 ## Rules that keep it working
@@ -372,8 +348,8 @@ Details: `docs/features/pileups.md`.
 Details: `docs/features/wildlife.md`.
 
 ### Bigfoot
-(the owner: "Add bigfoot as an animal") Rare: a glimpse in the trees, or crossing far ahead. `fauna.js`, `critters.js`; `tests/bigfoot.test.mjs`.
-Must not break: not in `faunaBetween`; never appears, vanishes or crosses near a rider.
+(the owner: "Add bigfoot as an animal") Rare: a glimpse in trees, or crossing far ahead. `fauna.js`, `critters.js`; `tests/bigfoot.test.mjs`.
+Must not break: not in `faunaBetween`; never appears, vanishes, crosses near a rider.
 Details: `docs/features/wildlife.md`.
 
 ### Pop-in
@@ -509,6 +485,11 @@ Playground: "start pixie after the skill items so she can warm up more.  remove 
 Must not break: no field = the world; no records; never forced.
 Also on the art style page ("Put the tutorial on the art style screen"; "It always takes place in default art style"): `#launchLearn`. Add-to-Home-Screen hint on the launch page (`#launchA2hs`; "It is impossible to play in landscape in browser").
 Details: `docs/features/tutorial.md`.
+
+### Body varial
+(the owner, 2026-12-05: "A quick tap of jump should do a body varial.  Body Varial: Jump flat-footed and spin your body 180 degrees in the air while the board stays put, landing in your switch stance. But to make it harder i say since you are now in switch position the left stick should be reversed.  So you would have to press jump, while in the air reverse the left stick to keep momentum, otherwise you go down.  Easy when standing still, harder at speed.") Skyline, the player: a tap of jump (`VARIAL_TAP` 0.18 s) spins the body half a turn, the board stays put; lands switch stance (`sim.stance`), the left stick reversed. `physics.js` "body varial", `rider.js` `_varial`, `controls.js` `varialOn`; `tests/bodyvarial.test.mjs`.
+Must not break: a bonk or a lip hop wins; still held the old way `VARIAL_GRACE` after, over 2 mph: a fall (`varial`); off (Redwood, tutorial, friends) bit for bit.
+Details: `docs/features/body-varial.md`.
 
 ## Gotchas learned the hard way
 
