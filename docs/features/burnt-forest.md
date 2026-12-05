@@ -182,3 +182,14 @@ Original CLAUDE.md text, before the 2026-12-03 trim (drawn by `forest.js`, `tree
 ### As CLAUDE.md had it (shortened there 2026-12-04, verbatim)
 
 (the owner: "Dis you ever do a burnt forrest section?" then "Ok, if you just use the trees we have with no texture or leaves they look burnt.  Try that first.  Try 400m") Leafless charcoal trees on char and ash. `world/burnplan.js`; `tests/burn.test.mjs`.
+
+## As CLAUDE.md had it before the docs review (2026-12-05, verbatim)
+
+Lines shortened, regrouped or corrected in CLAUDE.md on 2026-12-05 (every owner quote stays there), as they stood.
+
+From "Burnt forest":
+
+```text
+(the owner: "Dis you ever do a burnt forrest section?" then "Ok, if you just use the trees we have with no texture or leaves they look burnt.  Try that first.  Try 400m") `world/burnplan.js`; `tests/burn.test.mjs`.
+Details: `docs/features/burnt-forest.md`.
+```

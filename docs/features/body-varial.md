@@ -93,3 +93,13 @@ rises clear of the deck mid-spin and lands facing the other way (from the side: 
 Trooper, goofy, the other way round), and a fall with the stick held the old way lies as a ragdoll on the trail with the
 HUD's line. Not checked here (no GPU, phone or controller): the feel of the tap threshold by thumb, how hard reversing the
 stick in 0.77 s is on a touch stick or a pad, the rumble, frame rate.
+
+## As CLAUDE.md had it before the docs review (2026-12-05, verbatim)
+
+Lines shortened, regrouped or corrected in CLAUDE.md on 2026-12-05 (every owner quote stays there), as they stood.
+
+From "Body varial":
+
+```text
+(the owner, 2026-12-05: "A quick tap of jump should do a body varial.  Body Varial: Jump flat-footed and spin your body 180 degrees in the air while the board stays put, landing in your switch stance. But to make it harder i say since you are now in switch position the left stick should be reversed.  So you would have to press jump, while in the air reverse the left stick to keep momentum, otherwise you go down.  Easy when standing still, harder at speed.") Skyline, the player: a tap of jump (`VARIAL_TAP` 0.18 s) spins the body half a turn, the board stays put; lands switch stance (`sim.stance`), the left stick reversed. `physics.js` "body varial", `rider.js` `_varial`, `controls.js` `varialOn`; `tests/bodyvarial.test.mjs`.
+```

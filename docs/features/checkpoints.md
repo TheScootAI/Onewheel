@@ -70,3 +70,13 @@ Original CLAUDE.md text, before the 2026-12-03 trim (`;the rest in the write-up`
 ```
 
 The "next one of this kind" button beside the ‹ › kind arrows (`#startMore`) is an icon, `›|`, not the word "Next" (the owner, on seeing it beside the big NEXT step button: "Well try this idea you had.  Make it a ›|"). Same 44 px as the arrows; its aria-label and title say "The next one of these along the trail".
+
+## As CLAUDE.md had it before the docs review (2026-12-05, verbatim)
+
+Lines shortened, regrouped or corrected in CLAUDE.md on 2026-12-05 (every owner quote stays there), as they stood.
+
+From "Start at (checkpoints)":
+
+```text
+(the owner: "I need a way to start at different checkpoints so i can test different areas. I did not even get to any ruts that time.") Settings step: Start, or ‹ kind › and Next; `?start=ruts:2`, `?z=`. `src/checkpoints.js`, `main.js` `pickStart` / `resetTo`; `tests/checkpoints.test.mjs`.
+```

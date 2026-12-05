@@ -182,3 +182,13 @@ Then (2026-12-03): "We also need to work on the other riders when we taunt. They
 ### As CLAUDE.md had it (shortened there 2026-12-04, verbatim)
 
 (the owner: "And I want a way to taunt the friends. L1 on the controller should give them a verbal taunt and then they will ride more aggressively and it will feel more like a race. Press it again to verbally move back to a friendly pattern.") L1 / LB or key G toggles the friends race / friendly (every ride starts friendly; Solo nothing); lines `TAUNT_LINES` in `tools/voices.mjs`. `buddy.js` race mode; `tests/taunt.test.mjs`.
+
+## As CLAUDE.md had it before the docs review (2026-12-05, verbatim)
+
+Lines shortened, regrouped or corrected in CLAUDE.md on 2026-12-05 (every owner quote stays there), as they stood.
+
+From "Taunt":
+
+```text
+(the owner: "And I want a way to taunt the friends. L1 on the controller should give them a verbal taunt and then they will ride more aggressively and it will feel more like a race. Press it again to verbally move back to a friendly pattern.") L1 / LB or key G toggles the friends race / friendly; lines `TAUNT_LINES` in `tools/voices.mjs`. `buddy.js` race mode; `tests/taunt.test.mjs`.
+```

@@ -150,3 +150,13 @@ Must not break: the picker never samples the ground (a run holds the tread throu
 Must not break: the picker never samples the ground (a run holds the tread through `ordinary`); skills, posts, animals and traffic keep off it; within 0.7 m of the centre line it costs nothing.
 
 Must not break (moved from CLAUDE.md): the picker never samples the ground; skills, posts, animals and traffic keep off it.
+
+## As CLAUDE.md had it before the docs review (2026-12-05, verbatim)
+
+Lines shortened, regrouped or corrected in CLAUDE.md on 2026-12-05 (every owner quote stays there), as they stood.
+
+From "Brush runs":
+
+```text
+(the owner: "We should have a section of trail that runs through bushes that are chest high. This happens. A longish section too so we feel lost in it. Hard to tell what is coming up and not a lot of room for error. Can just be smooth sailing through it through, no logs or rocks.") `world/brushplan.js`, `forest.js` `_brushRun`, `physics.js` `BRUSH_*`; `tests/brush.test.mjs`.
+```

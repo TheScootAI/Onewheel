@@ -321,3 +321,14 @@ Original CLAUDE.md text, before the Learn to ride trim (2026-12-03):
 ```
 (the owner: "another branch with an art style that is like water colors(?).  Like this image.  ... Same game, same layout, just different style."; then "water color is too trippy, it makes me sick ... I like water color, is just is too wavy"; then "It needs to feel a bit more like you are in the painting. Maybe try them around 6") The second launch tile, `?style=watercolor`: banded light, washes, a paper grade. Knobs `WATERCOLOR` / `STYLE` / `?wash=` in `timeofday.js`, the GLSL in `env.js`, `post.js`, `trees.js`, `terrain.js`, `water.js`; menu colours `<style id="style-watercolor">`; `tests/timeofday.test.mjs`, `tools/swim.cjs`.
 ```
+
+## As CLAUDE.md had it before the docs review (2026-12-05, verbatim)
+
+Lines shortened, regrouped or corrected in CLAUDE.md on 2026-12-05 (every owner quote stays there), as they stood.
+
+From "Watercolour (art style)":
+
+```text
+(the owner: "another branch with an art style that is like water colors(?).  Like this image.  ... Same game, same layout, just different style."; then "water color is too trippy, it makes me sick ... I like water color, is just is too wavy"; then "It needs to feel a bit more like you are in the painting. Maybe try them around 6") The second launch tile, `?style=watercolor`; knobs in `timeofday.js`; `tests/timeofday.test.mjs`.
+Details: `docs/features/style-watercolor.md`.
+```

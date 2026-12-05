@@ -202,3 +202,14 @@ Then: "I was able to ride right through all these objects.   All objects like th
 
 (the owner: "i think the collision with objects (rocks, boulders, trees, etc) is for the board only and not the rider. If either hit things you should fall.") The body hits solids too: over `BODY_CRASH` 2.4 m/s a fall. `physics.js` `_bodyHit`, `collideAbove`; `tests/bodycollide.test.mjs`.
 Then: "I was able to ride right through all these objects.   All objects like these should be collisions": fences, benches, cairns, chimneys, posts, tower bases.
+
+## As CLAUDE.md had it before the docs review (2026-12-05, verbatim)
+
+Lines shortened, regrouped or corrected in CLAUDE.md on 2026-12-05 (every owner quote stays there), as they stood.
+
+From "Body collision":
+
+```text
+(the owner: "i think the collision with objects (rocks, boulders, trees, etc) is for the board only and not the rider. If either hit things you should fall.") Over `BODY_CRASH` 2.4 m/s a fall. `physics.js` `_bodyHit`, `collideAbove`; `tests/bodycollide.test.mjs`.
+Details: `docs/features/body-collision.md`.
+```

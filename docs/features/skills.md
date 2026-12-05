@@ -212,3 +212,13 @@ Moved from CLAUDE.md 2026-12-03, full text: Must not break: each stands ON the c
 
 
 Moved from CLAUDE.md 2026-12-03, full text: Must not break: each stands ON the centre line; its surface never steps (but a drop's end, down); friends ride round it (`SKIRT`); seesaw 6.6 m, picked as 6; no top-level value across the `land.js` / `skillplan.js` cycle.
+
+## As CLAUDE.md had it before the docs review (2026-12-05, verbatim)
+
+Lines shortened, regrouped or corrected in CLAUDE.md on 2026-12-05 (every owner quote stays there), as they stood.
+
+From "Trail skills features":
+
+```text
+(the owner: "Should add the occasional mountain bike obstacle near the side of the trail. Seesaw, balance beam, etc. they are fun on onewheels too."; then "Put the mountain bike skill things right in the middle of the path actually because they are hard to see.") `world/skillplan.js`, `world/skills.js`; `tests/skills.test.mjs`.
+```

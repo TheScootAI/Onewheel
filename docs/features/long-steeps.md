@@ -225,3 +225,13 @@ Original CLAUDE.md text, before the 2026-12-03 trim (`;the rest in the write-up`
 ```
 Must not break: pickers read place records, `smoothBase`, curvature only, never move a short drop; from 10.7 mph a wall climbed across a groove throws;
 ```
+
+## As CLAUDE.md had it before the docs review (2026-12-05, verbatim)
+
+Lines shortened, regrouped or corrected in CLAUDE.md on 2026-12-05 (every owner quote stays there), as they stood.
+
+From "Long steeps and rut sections":
+
+```text
+(the owner: "The steeps you have are ok, but i was thinking of much longer steeps. Like 25 meter long steeps with ruts. Leave the ones you have though. That first one is a good intro one."; then "The long steep is not steep at all. It needs to be really steep and long. The ruts were nice. I would actually add those in some more places and we need to slow through them and they can rock your board sideways if you don't pick the right lines."; then "The rutty section looks good, but that is where if I go into the rut that should cause me to fall.") `land.js`, `physics.js` "Ruts", `world/ruts.js`; tests `longsteep`, `ruts`.
+```

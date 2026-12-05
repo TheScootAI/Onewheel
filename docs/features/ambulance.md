@@ -152,3 +152,13 @@ Original CLAUDE.md text, before the 2026-12-03 trim (`;the rest in the write-up`
 ```
 Must not break: only a fall that empties the health meter sends it (`'health'`; never a nosedive alone; `?health=off`: nothing); stepped in `tick()`.
 ```
+
+## As CLAUDE.md had it before the docs review (2026-12-05, verbatim)
+
+Lines shortened, regrouped or corrected in CLAUDE.md on 2026-12-05 (every owner quote stays there), as they stood.
+
+From "The ambulance":
+
+```text
+(the owner: "If you crash from a 30mph+ nosedive there should be an ambulance and the ride is over."; 2026-12-01: "make it so falling at max speed just does a lot of damage, not instant kill anymore") `src/ambulance.js`, `world/rescue.js`, `rideover.js`, `audio.js` `siren`, `main.js` state `'over'`; `tests/ambulance.test.mjs`.
+```

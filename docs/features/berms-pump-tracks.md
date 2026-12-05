@@ -213,3 +213,14 @@ Must not break (moved from CLAUDE.md): berm tables come from place records on a 
 ## CLAUDE.md's opening line before 2026-12-05 (kept verbatim; the berm heights it named are in "Taller, and through the whole curve" above)
 
 (the owner: "Add a pump track section and some berms to ride up on corners", then a closed circuit to lap; berms raised at "a little higher"; then "The berms still need to be a bit taller and they do not go through the curve far enough. You need to be able to ride the berm through and out of the corners": 0.75 to 1.21 m, full height from before the bend to after its exit.) `land.js` `trailBerms` / `trailPumps` / `pumpCircuitAt` / `dirtDistance`, `physics.js` bank and `PUMP`; `tests/berms.test.mjs`.
+
+## As CLAUDE.md had it before the docs review (2026-12-05, verbatim)
+
+Lines shortened, regrouped or corrected in CLAUDE.md on 2026-12-05 (every owner quote stays there), as they stood.
+
+From "Berms, pump tracks and circuits":
+
+```text
+(the owner: "Add a pump track section and some berms to ride up on corners", then a closed circuit to lap; berms raised at "a little higher"; then "The berms still need to be a bit taller and they do not go through the curve far enough. You need to be able to ride the berm through and out of the corners"; then, with a section made in the editor, "so if I give you this, can you make the pump tracks this big?": `CIRC_*`.) `land.js` `trailBerms` / `trailPumps` / `pumpCircuitAt` / `dirtDistance`, `physics.js` bank and `PUMP`; `tests/berms.test.mjs`.
+Details: `docs/features/berms-pump-tracks.md`.
+```

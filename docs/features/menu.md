@@ -162,3 +162,13 @@ The art style is built in at boot, so it can only change on a reload. On the tit
 
 ## Settings step: no help block, an info button
 The key and touch help that filled the lower half of the Settings step is gone (the owner: "This is too busy. Just have an info button to tap and show a modal with the controls to remove that whole section."). An italic "i" button (`#controlsInfo`, in the Controls group) opens the same Ride controls modal as the Ride step's Controls row (`openTimes('controls')`, `controlsHelp` in `padnav.js`: the device in use first).
+
+## As CLAUDE.md had it before the docs review (2026-12-05, verbatim)
+
+Lines shortened, regrouped or corrected in CLAUDE.md on 2026-12-05 (every owner quote stays there), as they stood.
+
+From "Title screen steps":
+
+```text
+(the owner: "We need to rethink the selection process here. I am fine with it being the rider selection step, the friends selection step, the ride settings step and then Let's Ride!") `src/menuflow.js`, `index.html`, `main.js` `goStep`; `tests/menuflow.test.mjs`.
+```

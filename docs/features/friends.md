@@ -288,3 +288,13 @@ Moved from CLAUDE.md 2026-12-03, full text: Must not break: distances are metres
 Up to two riders on real `BoardSim`s (decision above; the owner: "the other riders match my speed too well. If I slow down they should not slow right down. Fine for them to get ahead of me and then realize it and slow a bit for me to catch up. Or get way ahead and pull over and wait for slow poke ... and have a comment about it", "the other riders should just slow a bit here and there to let me get in front", "Don't let riders clip through each other"). `rider/buddy.js` (lead, pace, wait, yield, ponder, pit, chase), `rider/friends.js`; `tests/buddy.test.mjs`.
 
 Speed scale, feel pass (2026-12-04): a friend's board has `sim.pace = SCALE` (it flies as the player's does) and `sim.clock` 1 as before; its falls tumble on the wall clock. The keeping-up sweep at 1.25, before and after: `speed.md` "Feel pass".
+
+## As CLAUDE.md had it before the docs review (2026-12-05, verbatim)
+
+Lines shortened, regrouped or corrected in CLAUDE.md on 2026-12-05 (every owner quote stays there), as they stood. Corrected as stale: "Up to two riders" (now any number to `MAX_FRIENDS` 8, `menuflow.js`).
+
+From "Friends":
+
+```text
+Up to two riders on real `BoardSim`s (decision above; the owner: "the other riders match my speed too well. If I slow down they should not slow right down. Fine for them to get ahead of me and then realize it and slow a bit for me to catch up. Or get way ahead and pull over and wait for slow poke ... and have a comment about it", "the other riders should just slow a bit here and there to let me get in front", "Don't let riders clip through each other"). `rider/buddy.js`, `rider/friends.js`; `tests/buddy.test.mjs`.
+```

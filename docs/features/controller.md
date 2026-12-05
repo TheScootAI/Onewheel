@@ -131,7 +131,7 @@ Each has a cooldown (focus 40 ms ... over 2 s). Channels (`set(name, level)` eve
 
 | Channel | Level | Motors |
 | --- | --- | --- |
-| buzz | `sim.haptic` (25 mph to the nosedive) | pulsed: on `BUZZ_ON` 70 + 30 L ms, off 150 − 100 L ms; from `BUZZ_MIN` 0.4 / 0.55 at its first moment (no ramp from nothing) to 0.85 / 0.9 |
+| buzz | `sim.haptic` (from `V_BUZZ`, 28 mph since 2026-12-04, over `BUZZ_RAMP` 3 mph; 25 mph to the nosedive before) | pulsed: on `BUZZ_ON` 70 + 30 L ms, off 150 − 100 L ms; from `BUZZ_MIN` 0.4 / 0.55 at its first moment (no ramp from nothing) to 0.85 / 0.9 |
 | preload | `sim.preload` while the jump is held on the ground | 0.04 + 0.22 L / 0 (a low rumble rising) |
 | wobble | `sim.speedWobble`, phase `sim.swT × SW_HZ` (5 Hz) | the motors take turns: 0.35 + 0.45 L / 0.08, then 0.08 / 0.3 + 0.4 L |
 | siren | the ambulance arriving, nearer is more (150 m to 0) | a 0.8 Hz pulse up to 0.1 / 0.22 |
@@ -273,3 +273,13 @@ Then: "when using the controller for style select, i can not press up to get to 
 The owner: "also lower the volume down some more for the pushback warning." The 'buzz' channel (`rumble.js`): first-moment strength `BUZZ_MIN` 0.30 / 0.42 (was 0.40 / 0.55), full `BUZZ_TOP` 0.62 / 0.68 (was 0.85 / 0.90), over a fixed 3 mph from 28 mph (`physics.js` `BUZZ_RAMP`). The Workshop's "Pushback warning" Off sends level 0 to this channel (a speed wobble keeps its own). `tests/rumble.test.mjs` floor is 0.25 / 0.35. Not felt on a real pad.
 
 **D-pad up / down are four steps (2026-12-05).** The owner: "the camera changes are not in for the d-pad.  Want it to just be a 4 step change when you pressed up and down on the dpad". Up = one view closer, down = one view farther (`camnear` / `camfar` in `padnav.js`; `camStep` in `main.js`; stops at Closest and Farthest, no wrap); left / right still cycle the views round. `input.padZoom` is always 0 now (the held D-pad zoom is gone; the wheel still zooms).
+
+## As CLAUDE.md had it before the docs review (2026-12-05, verbatim)
+
+Lines shortened, regrouped or corrected in CLAUDE.md on 2026-12-05 (every owner quote stays there), as they stood.
+
+From "Controller":
+
+```text
+(the owner: "Make sure you can use a controller from the opening menu all the way through the game with haptic feedback".) `padnav.js`, `padui.js`, `rumble.js`, `input.js`; `tests/padnav.test.mjs`, `tests/rumble.test.mjs`, `tests/input.test.mjs`.
+```

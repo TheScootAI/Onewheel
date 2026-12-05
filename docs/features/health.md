@@ -139,3 +139,13 @@ Moved from CLAUDE.md 2026-12-03, full text: Must not break: damage only in `onCr
 
 
 Moved from CLAUDE.md 2026-12-03, full text: Must not break: damage only in `onCrash`, the player's, riding, no ambulance; a 30 mph+ nosedive is 60 + 3 per mph over 30, at most 78 (`nosediveDamage`), never a knockout alone.
+
+## As CLAUDE.md had it before the docs review (2026-12-05, verbatim)
+
+Lines shortened, regrouped or corrected in CLAUDE.md on 2026-12-05 (every owner quote stays there), as they stood.
+
+From "Health":
+
+```text
+(the owner: "And i think we have a "health" meter. The more you fall the more damage you take. Falls at different speeds take more damage. And then the ambulance carts you off when you run out.") `src/health.js`, `hud.js` meter, `main.js` `onCrash`; `tests/health.test.mjs`.
+```

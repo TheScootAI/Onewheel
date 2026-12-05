@@ -165,3 +165,14 @@ Moved from CLAUDE.md 2026-12-03, full text: Must not break: a river place with a
 
 
 Moved from CLAUDE.md 2026-12-03, full text: Must not break: a river place with a wide `flat`; the deck never steps (`onDeck`); friends single file, nobody passes; rails are one geometry (`railCollide`).
+
+## As CLAUDE.md had it before the docs review (2026-12-05, verbatim)
+
+Lines shortened, regrouped or corrected in CLAUDE.md on 2026-12-05 (every owner quote stays there), as they stood.
+
+From "Long bridges":
+
+```text
+(the owner: "is there a really long bridge to go over?  Because that sound is so satisfying!!!!"; then "oh I can just go off the side of bridges.  THe railings do nothing.") `land.js` "Long bridges", `structures.js`, `water.js` (one sheet), `buddy.js` `deckHold`; `tests/longbridge.test.mjs`.
+Details: `docs/features/long-bridges.md`.
+```

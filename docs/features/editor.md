@@ -387,3 +387,15 @@ The whole entry as it stood before the pump circuits were added (2026-12-05), mo
 Must not break: the game never imports `editor/`; no section = the base world; no step.
 Then (2026-12-03): "I think you are underestimating how steep a hill a onewheel can climb. I just got up this steep! It took some side to side slow turns, but that is what we do in real life. Make 16 the max height before giving a warning and know that for yourself. When I had said STEEP, I meant this!"; then "Check that, make it 18!  I just got up an 18 with enough speed!": `SECTION_GRADE_WARN` 1.07 (18 m over 30 m), `MAX` 1.5.
 Trees (the owner: "Can I place trees as well?"): `sectionTreesIn`, cap 200. Test ride is off while anything is dropped (the owner: "I should not be able to do a test run"), Ride anyway overrides. Must not break: placed trees are added after the forest's crowding; outside the zone the forest is bit for bit the same.
+
+## As CLAUDE.md had it before the docs review (2026-12-05, verbatim)
+
+Lines shortened, regrouped or corrected in CLAUDE.md on 2026-12-05 (every owner quote stays there), as they stood.
+
+From "Trail editor sections":
+
+```text
+(the owner: "What about making a trail editor that i could actually make some of these sections myself?"; "I was thinking i could edit on a desktop with a mouse and keyboard to make it easier. It could be in the same repo i suppose and just live at /editor? I just consider this a prototype that we may not keep so i do not want to screw anything up on the main game.") `/?section=draft` rides it; `tests/sections.test.mjs`.
+Trees (the owner: "Can I place trees as well?"). Test ride off while anything is dropped (the owner: "I should not be able to do a test run").
+Pump circuits (the owner: "i wanted to change the size.  I thought it would be a good use for the editor to be able to make the track as I want it.  I want to be able to edit everything in the editor."; "In my test rides until I save it and show it to you to make the updates to the real one.  all pump tracks should update when I change one.  I couldn't figure out how to edit the pump track.  I wanted to make it bigger and maybe even change the shape some."): `world` edits all; `tests/worldedit.test.mjs`.
+```

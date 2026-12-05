@@ -112,6 +112,8 @@ deeper than `WADE_DEPTH` is a wipe-out, cause `water`). Rules learned building t
 
 **Riding switch is just riding** (the owner: "you should be able to go just as fast backwards. That is just riding switch"). The board has no front, so `BoardSim.step` writes its speed laws for "the way I am travelling" (`sw = travelSign`, `sa = sw * v`, lean toward the way of travel drives, the other way brakes) and mirrors them: the same pushback (from 22 mph), buzz (from 25) and nosedive (30 mph, 32 downhill, 28 uphill, the grade taken along the way of travel) in either direction. The old `V_REVERSE_MAX` of 3.2 m/s is gone. Pinned by `tests/physics.test.mjs` (a steered switch ride against the forward one).
 
+(Correction, 2026-12-05 docs review: the buzz now starts at 28 mph, `V_BUZZ`, the owner: "change the haptic buzz pushback sound to start at 28mph.  and lower the volume of it a bit."; mirrored the same way.)
+
 ## Foliage gives way to the rider
 
 **Foliage gives way to the rider.** `PUSH_GLSL` shoves every leaf card, bush stem, fern
@@ -247,6 +249,7 @@ board **tail down** on the bench. Rail guards **Rider** or one of 12 colours, bu
 - Places need no downloads; anything that does needs files loads after the title screen and swaps
   in (the timber starts as one-pixel stand-ins, so there is no recompile and no pop).
 - Sticks: left up/down = speed, right left/right = steer, nothing else. Camera third person only. Speeds: beep 22 mph, buzz 25, nosedive 30 (32 down, 28 up).
+  (Correction, 2026-12-05 docs review: the buzz is 28 now, `V_BUZZ`; the 22 mph beep has no sound, HUD and rumble pulse only.)
 - Push to `main` and the working branch (fast-forward only); a try-it link after every user-visible change.
 
 
@@ -440,4 +443,136 @@ public/
   sw.js  the service worker
   manifest.webmanifest  web app manifest
   assets/  ground/ props/ rider/ structures/ styles/ voices/ grass_card.webp
+```
+
+## As CLAUDE.md had it before the docs review (2026-12-05, verbatim)
+
+Lines shortened, regrouped or corrected in CLAUDE.md on 2026-12-05 (every owner quote stays there), as they stood. Corrected as stale: friends "up to two" (now any number to `MAX_FRIENDS` 8, `menuflow.js`); `world/sectionload.js` in the headless list (it is `src/sectionload.js`).
+
+From "Preamble":
+
+```text
+**Keep this file and `README.md` current.** A change that adds a module, tool, asset pipeline, control, convention or gotcha updates both in the same change.
+**A new module (or test, tool, skill) goes into the Layout
+tree in the same change**: `tests/docs.test.mjs` fails when a `src/` module is missing from it or a
+file it names is gone. Re-measure trail-feature counts: `node tools/where.mjs <kind>` and
+name the range (this file: z 0 to 31200, 43.4 km of trail).
+**This file is loaded whole into every session and every helper, so it stays short** (the test
+fails over 60 KB). A **new feature** gets its full write-up in `docs/features/<name>.md` and a 3 to
+6 line entry under Features here (what it is, the owner's request quoted verbatim, modules, test,
+the rules that must not break, `Details:`), a row in the table below, its modules in the Layout
+tree and a line in `README.md`. Owner decisions and their quotes always stay here, word for word.
+After moving text out, `node tools/docs_diff.mjs` proves nothing was lost.
+```
+
+From "Read first: which doc for which job":
+
+```text
+| mountains / the Sidewinder downhill, `course.js` | `mountains.md` / `sidewinder.md` |
+| great lakes / landmarks / trail signs | `great-lakes.md` / `landmarks.md` / `signs.md` |
+| berms, bank physics, pump tracks / flow sections / steep drops / long steeps | `berms-pump-tracks.md` / `flow-section.md` / `steep-drops.md` / `long-steeps.md` |
+| skills features / trail traffic / wildlife | `skills.md` / `traffic.md` / `wildlife.md` |
+| brush runs (`brushplan.js`) / long bridges | `brush.md` / `long-bridges.md` |
+| burnt forest / meadow flower cards (`meadowcards.js`) | `burnt-forest.md` / `valley-cards.md` |
+| vistas, long views, how far the trail is seen | `vista.md` |
+| boulder gardens, trail splits, fords (`slowplan.js`) | `slowareas.md` |
+| friends (`buddy.js`) / pile-ups / voices and chatter | `friends.md` / `pileups.md` / `voices.md` (then `docs/voices.md`, `voices` skill) |
+| day and sunset / the Workshop, board colours / the sunset headlight | `time-of-day.md` / `workshop.md` / `headlight.md` |
+| the title screen's steps (`menuflow.js`) / rider switching / Start at (`checkpoints.js`) | `menu.md` / `rider-loading.md` / `checkpoints.md` |
+| segment timing, the Times screen | `segments.md` |
+| tail drag, steep descents | `tail-drag.md` |
+| body varial, switch stance | `body-varial.md` |
+| speed, pushback, TOP / BEST / sound / controls / goofy / step off, quick stop (`stepoff.js`) / ambulance / health | `speed.md` / `sound.md` / `controls.md` / `goofy.md` / `step-off.md` / `ambulance.md` / `health.md` |
+| how characters are built / motion on a straight | `characters.md` / `rider-motion.md` |
+| a controller in the menus, rumble / haptics | `controller.md` |
+| GPU cost, post chain, forest thinning | `graphics-pass.md` |
+| the rider's body against solids | `body-collision.md` |
+| the trail editor, `?section=` (`sections.js`) | `editor.md`, `docs/handoff/editor-section-contract.md` |
+| Learn to ride (`tutorial.js`) | `tutorial.md` |
+```
+
+From "How the owner works":
+
+```text
+  - Board is tuned to a Onewheel **GT-S**, with the owner's own speed numbers (2026-11-29: "Pushback beep at 22, haptic starts at 25, nosedive at 30, unless going down hill where it could get to 32. Uphill maybe 28"): `V_PUSHBACK`, `V_BUZZ`, `noseSpeed(grade)` in `physics.js` (riding switch the same). Friends: Features. Timings: `speed.md`. **Speed scale** ("lets try adjusting the speed.  it still feels a slow."; "to be clear on speed.  What is 30mph now should be what 20 feels like I think"; picked "Real speed up 1.5x, numbers stay"; "i think it is a simple adjustment of the math is all for the speed."): the world plays `SPEED_SCALE` 1.25 times the wall clock (the owner of 1.5: "that is too fast.  I think you did 1.5x from what we had?  try 1.25") (`main.js` `tick`); numbers untouched. `tests/speedscale.test.mjs`. Then "ok, finish what you started, but if I want to tweek it further just to get the feel of the speed, could we just change the formula and try it and then once I find the right feel then you do the rest of the physics work?": `?speedscale=<n>` is saved, shown on the build line; `speed.md`. Feel pass (the owner: "I think you should take a pass.  Hikers, animails, bikers, should not be faster.  Other onewheelers would be so they pass by us.  And then the physics for everything should feel right."): hikers, bikers, animals keep the wall clock, onewheelers the world's; a board in the air and a fall keep the wall clock (`BoardSim.pace`); on the ground the world's. `speed.md` "Feel pass".
+  - The rider **Rootbeer** is the owner (it was first labelled "You"), dressed from their photo ("Use this photo as reference and try the new technique", "Replace the old Rootbeer with this look"): `docs/features/rootbeer.md`. Change the look in `tools/rider_rootbeer.mjs`, not in the `.glb`. Race plate "51", left thigh.
+  - **Bolt, Ranger and Pixie** (the owner: "Add three more characters", 2026-11-29) each by its own `tools/rider_<name>.mjs`. Pixie has her own hair ("Pixie is just a clone of Michelle. She needs a different hair style": a spiky violet pixie cut). No voices until `voices.json` has an entry: a character without one is silent. Recipes: `docs/features/characters.md`.
+  - **Redwood (Easy) steers from anywhere on the touch screen** (the owner: "When in redwood mode there should only be the right stick for turning no matter where i touch. On the phone i tend to grab in the middle and sometimes it is the left stick and i can't turn"): superseded: touch splits as in Skyline (`steerOnly` unused).
+  - Sticks (gamepad AND the two on-screen touch sticks, one mapping in `Input._sticks()`): left stick up/down = speed, right stick left/right = steer, and **nothing else**. Sticks moving the camera was tried and rejected ("nuts"). `tests/input.test.mjs`. Jump is Space, gamepad A (Cross) or the right trigger R2 ("make right trigger be jump"; "R2 should be jump. R1 should be lookback. I am using a PS5 comtroller"), never RB, and an on-screen button on touch screens (right edge, a little below mid-screen: the owner asked for it there; with Look (hold), Stop, Taunt: "how do i look back, stop, taunt, etc?"). Stick steering is curved (`STEER_EXPO`) because the linear stick was "a tad too sensitive".
+  - **Rail guards are coloured per character** (the owner: "have the different riders have different coloured rail guards"): `GUARD_COLORS` (`boardstyle.js`).
+  - **The Workshop** (the owner: "Add a workshop from main menu where you can customize your board by picking the color of your railguards and bumpers for now. It should be it's own screen with the board up on a workbench in the resting position"). Details: `docs/features/workshop.md`.
+  - **Speed is top centre; the timer, battery, distance, health and `#top` top left** (the owner: "The speed should be in the top center of the screen.  And then move the timer to where the speed is now"). `#top` "TOP 26.0 mph · BEST 27.4" (the owner: "we should record your top speed in the upper left"; `tf-top-speed`); a best toasts "New top speed 26.0 mph". `speed.md`.
+  - **Friends, not a race.** Up to two riders come along ("we are friends on an adventure ride together"): they let you pass ("if I send it and get in front for a bit that is fine"), catch up and take the front again ("the closest to a race we get"). No timer, positions or score; the taunt is opt-in ("Taunt"). Picked on the Friends step (Solo = none); "friends should default to Howlau and Gent". `friends.md`.
+- **Bridge planks** (the owner: "a sound effect for going over bridges that sounds like going over wood planks. Thump Thump Thump Thump Thump real fast"): `Sound._planks()`; `sound.md`.
+- **Pushback beep and haptic buzz** (the owner: "When I hit pushback there should be a slight beep, then haptic feedback as it approaches nosedive territory. That is what the real onewheel does"). `sim.beep`, `sim.haptic`; `Sound._warn()` ("just one beep", twice "a bit quieter"), `rumble.js`; HUD "Ease off — nosedive risk". `tests/physics.test.mjs`; `sound.md`. Then "Also there is no haptic feedback in the controller when I hit pushback": firmer. "remove the first pushback beep": no 22 mph sound. "lower the volume of the pushback "haptics"": the buzz sound is half (`Sound._warn`). Then "also lower the volume down some more for the pushback warning.  for me, it is always on.  I think in workshop we could have some board tuning settings and turning off pushback warning could be one of them." and "The pushback sound was faster.  Was that because it is starting later so it is already at the max warning?" (yes): the buzz rises over `BUZZ_RAMP` 3 mph; Workshop "Board tuning" switch (`tf-board-tune`); `sound.md`, `workshop.md`.
+- **Voices** (the owner: "dialog voices for things like when people fall to make comments and such, or fun noises when people bonk etc. Use all the onewheel lingo"): see Features, "Voices"; the recording history is `docs/voices.md`.
+- **Control modes** (the owner: "add a simple control mode. You just go 13 mph and all you do is turn and jump. It is called Redwood (Easy) Mode. Current controls are Skyline (Advanced) mode"); kept in `tf-controls`; a new game defaults to Redwood (the owner: "Default a new game to Redwood controls"), a saved pick wins. The **speed picker** (the owner: "For redwood mode have a speed selection on the left. 10.15.20 mph speeds to select"; "10 mph in bottom and 20 on top and stop button at bottom") is superseded: "Let's change redwood mode to not have the speed selections on the left.  It controls the same as Skyline, except the max speed is 25 so there is no worry of nosedive." Redwood is Skyline's sticks capped at `REDWOOD_MAX` 25 mph (`physics.js` `vCap`, `controls.js` `applyControls`). Gentler steering (the owner: "Also maybe redwood should not only top out the speed but also make the turning less sensative so people don't go flying into the first tree."): reverted ("That steering change to redwood makes it to hard to turn.  Revert it"): `REDWOOD_STEER` 1. Rocks never wobble a Redwood ride ("No rock wobble on redwood.": `wobbleFalls` off); roots are the logs, no more. `tests/redwood.test.mjs`; `docs/features/controls.md`.
+- **Pause / back to the menu** (the owner: "how can I get back to home screen/settings?"). P, Esc, gamepad Start, `#pauseBtn`.
+- **Goofy riders** (the owner: "have Trooper and Ranger ride goofy"): right foot forward. `GOOFY` in `rider/rider.js` . Details: `docs/features/goofy.md`.
+```
+
+From "Layout":
+
+```text
+  padui.js  the menus' focus ring and button hints
+  ambulance.js  the ambulance: state, route, medics
+  pileup.js  pile-ups: riding into anyone who is down
+  health.js  health per ride: damage, healing, knockout
+  checkpoints.js  Start at: each kind's n-th checkpoint
+  segments.js  segment timing: stretches, timer, bests
+  times.js  the Times screen: best and last per segment
+  tutorial.js  Learn to ride: the beats, cards
+  camera.js  chase camera, calm in a wipe-out
+  hud.js  speed, battery, distance, TOP / BEST, toasts, subtitles
+  audio.js  all sound, synthesised; voice sprites
+  voiceslice.js  voice lines cut from a sprite, decoded LRU
+  course.js  which ride: always the endless trail
+  sectionload.js  ?section=: an editor section laid
+  boardstyle.js  the Workshop's colour choices
+  workshop.js  the Workshop screen: scene, colour panel
+  downloads.js  loading manager, failed URLs
+    sections.js  editor sections: format, sculpt math
+    sectioncheck.js  sectionRidable(doc), with reasons
+    forest.js  trees: placement, thinning, LODs, trunks
+    groundcover.js  scanned props, grass and flower cards
+    meadowcards.js  Valley meadow cards: tiles, picks
+    structures.js  bridges, log cabins, a mountain's lookout
+    lakeplan.js  a great lake's things at time t
+    paper.js treemetrics.js  Low-poly facets, tree sizes (pure)
+    bermjumps.js  berm jumps: where, what shape
+    burnplan.js  burnt forest: where, how burnt
+    vistaplan.js  vistas, long views: where, how open, haze
+    skillplan.js  skills features, a split's beams
+    critters.js  the animals' models and poses
+    wildlife.js  draws them (instanced per species)
+    passersby.js  trail traffic: encounters, lanes, shouts
+    folk.js  hiker, bike, onewheeler, truck models
+    friends.js  the two friends' boards, bodies, characters
+    dims.js  board dimensions shared by physics and models
+    skin.js  rigged character driven by the solved joints
+    merge.js  collapses rigid parts into few draw calls
+```
+
+From "Rules that keep it working":
+
+```text
+**Headless-testable core** (tests and autopilot depend on it) must not import three.js or touch the DOM: `{util,controls,adapt,ambulance,health,voiceslice,course,timeofday,boardstyle,styles,menuflow,riderload,padnav,rumble,segments,pileup,chatter,tutorial}.js`, `rider/{physics,buddy,idle,dims,ragdoll}.js`, `world/{land,fauna,passersby,lakeplan,paper,treemetrics,sidewinder,skillplan,brushplan,slowplan,bermjumps,burnplan,meadowcards,vistaplan,sections,sectioncheck,sectionload}.js`.
+**Riding switch is just riding** (the owner: "you should be able to go just as fast backwards. That is just riding switch"). `BoardSim.step` mirrors its speed laws by `sw = travelSign`: same pushback, buzz and nosedive either way (`tests/physics.test.mjs`).
+to 0.1 s after the wheel meets a rock or root is a bonk (held through: a knock, a speed wobble over 20 mph (saved by easing off or holding jump): "Spots like this over 18mph and not actually bonking these things should cause me to lose control.  Maybe not fall, but get squirrelly for sure."; "don't have me wobbling when on the trail at speed.  it is annoying.  It should only happen when I am off trail or running over rocks and logs and such"; "the wobble is to fast back and forth.  It is like a spaz" (`SW_HZ` 2.2); before it "I am also not having any issues with hitting rocks or logs when going over 20mph like we talked about"; then "and still, when I am going over 20mph and run over logs and rocks in the trail, I should loose balance and bail if I do not slow down or press jump to lower myself"; "And do roots cause wobble?  They should"); at a lip it adds the hop.  Landing crooked bails ("When i land at an angle i should bail. The faster i am going the less the angle needs to be"): air steering past the takeoff carve twists the nose; over `landAngle(speed)` is cause `sideways`. Details: `docs/features/controls.md`.
+**Sign conventions**: `physics.js`'s header; change one only with `tests/physics.test.mjs`.
+**Pop-in: never hard-cut what shows** (`docs/features/pop-in.md`; `tools/popmeter.cjs`).
+**Sharpness is the last thing given up**: `adapt.js`'s ladder (`tests/adapt.test.mjs`).
+**Stream, use, drop** (the owner, 2026-12-03: "Anything that can be loaded while we ride and then used when ready and then discarded from memory should always be a rule right?"): fetch during the ride, prepare just before use, drop after; preparing never blocks a frame. Details: `memory-budget.md`, `docs/rules.md`.
+```
+
+From "Features":
+
+```text
+Each entry: request, code, test, rules that must not break, write-up. Owner quotes are binding.
+```
+
+From "Cartoon, Storybook, Pixar, Low-poly (art styles)":
+
+```text
+(Cartoon, the owner: "try a different art style that is a bit more cartoony.  Rounded and smooth.  Bright and colorful.  Same game, same layout, just different style."; "for cartoony i an thinking pixarish?". The other three: "Those are ok. Keep them. Make new branches though for 3 more. You used all the same objects. I was thinking you would make all new objects. That everything would look different and have different geometry. The trail and mechanics would be the same but all the objects would change. To look more like the reference images we had."; "It is a full re-imagine of the worlds look and feel."; Pixar: "Like for the pixar one, if the characters end up looking like this as an example of how radically different i am willing to let you go, i would not be surprised.") `src/storybook/`, `src/toon/`, `world/paper.js`, `lowpoly.js`, `treemetrics.js`; `tests/storybook.test.mjs`, `toon.test.mjs`, `paper.test.mjs`.
 ```

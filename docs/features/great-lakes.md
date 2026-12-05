@@ -99,3 +99,13 @@ Must not break: the shore is the trail's line plus a gap; distance field baked o
 ```
 
 Must not break (moved from CLAUDE.md): the shore is the trail's line plus a gap; distance field baked once (`glGrid`); ONE sheet (`water.js` skips `out.great`).
+
+## As CLAUDE.md had it before the docs review (2026-12-05, verbatim)
+
+Lines shortened, regrouped or corrected in CLAUDE.md on 2026-12-05 (every owner quote stays there), as they stood.
+
+From "Great lakes":
+
+```text
+(the owner, of the small lake: "I didn't feel like it was a lake. I thought it was just a river for a short stretch. Leave that as it is and add a new large lake to go around with the items".) `land.js` `greatLake(k)`, `world/lakeplan.js`, `world/greatlake.js`; `tests/greatlake.test.mjs`.
+```

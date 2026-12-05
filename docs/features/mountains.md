@@ -92,3 +92,13 @@ Must not break: "so many metres along the trail" uses `trailAhead` / `trailLengt
 ```
 
 Must not break (moved from CLAUDE.md): metres along the trail use `trailAhead` / `trailLength`, never `s + dist`; the tread lies level across at `MTN_GRADE`; no rocks, roots, kickers or drops.
+
+## As CLAUDE.md had it before the docs review (2026-12-05, verbatim)
+
+Lines shortened, regrouped or corrected in CLAUDE.md on 2026-12-05 (every owner quote stays there), as they stood.
+
+From "Mountains":
+
+```text
+(the owner: "How about adding in going up a mountain, a spot to enjoy the view and then coming back down. Maybe a switchback or two along the way?") `land.js` `mountain(k)` / `mountainAt`, `structures.js` `buildLookout`; `tests/mountain.test.mjs`.
+```

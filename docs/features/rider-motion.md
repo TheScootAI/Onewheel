@@ -84,3 +84,14 @@ three riders, plus a dozen multiply-adds in the solver.
 How it feels in motion: stills cannot show it. On a phone look for: the bob reading as soft legs, not
 a pump; the elbows not twitchy; a head check about every ten seconds on a straight, the face toward
 the camera, and no check starting in a turn.
+
+## As CLAUDE.md had it before the docs review (2026-12-05, verbatim)
+
+Lines shortened, regrouped or corrected in CLAUDE.md on 2026-12-05 (every owner quote stays there), as they stood.
+
+From "Riding-straight motion":
+
+```text
+(the owner: "The riders need a bit of animation when they are riding straight. If they are turning it is ok, but when i have a straight line we are all so stiff. Just a little bending of the knees and raising and lowering a bit of the elbows would work. Maybe even a head turn back towards the camera as if they were checking what is behind them. Like i do.") `rider/idle.js`; `tests/idle.test.mjs`.
+Details: `docs/features/rider-motion.md`.
+```

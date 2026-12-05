@@ -138,3 +138,14 @@ its test, `tools/bake_valley_cards.mjs`, the `cardsDone` lines in `main.js`, the
 the README lines, the CLAUDE.md entry and Layout lines.
 
 Must not break (moved from CLAUDE.md): one layer and draw call (`aTile`); species from the cell's own stream, never `rng`; no card over the tread; `?cards=old`.
+
+## As CLAUDE.md had it before the docs review (2026-12-05, verbatim)
+
+Lines shortened, regrouped or corrected in CLAUDE.md on 2026-12-05 (every owner quote stays there), as they stood.
+
+From "Valley meadow cards":
+
+```text
+Flower cards: 28 Valley species, 20 to 30% the old daisies (the owner: "The new plants look great"; "and do what you want with the plants"). `tools/bake_valley_cards.mjs`, `meadowcards.js`, `groundcover.js`; `tests/meadowcards.test.mjs`.
+Details: `docs/features/valley-cards.md`.
+```

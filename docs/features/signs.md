@@ -140,3 +140,13 @@ Must not break: `SIGN_RADIUS` 16.5 m follows the physics constants (the test hol
 Moved from CLAUDE.md 2026-12-03, full text: Must not break: `SIGN_RADIUS` 16.5 m follows the physics constants; left and right are tested by riding; a sign spot slides, never dropped; post and panel are one geometry in `land.js` for mesh, boards and bodies (friends and traffic keep clear: `signLane`).
 
 Must not break: `SIGN_RADIUS` 16.5 m follows the physics constants; left and right tested by riding; a sign spot slides, never dropped; post and panel are one geometry in `land.js` (`signLane`).
+
+## As CLAUDE.md had it before the docs review (2026-12-05, verbatim)
+
+Lines shortened, regrouped or corrected in CLAUDE.md on 2026-12-05 (every owner quote stays there), as they stood.
+
+From "Warning signs and tutorial signs":
+
+```text
+("when there is a sharp corner add a trail sign so I know to slow down"; tutorial: "add signs at the start of the trail like that to intro the controls and then one by a rock to show how to bonk", "have the signs be much further apart", then "spread out some more"; look: "make the trail signs look like hiking trail signs. Brown and white"; then "And if the rider hits a sign and not just the sign post they should go down.") `land.js` `trailBends` / `trailSigns` / `tutorialSigns` / `signCollide` / `signPanel`, `world/signs.js`; `tests/signs.test.mjs`, `tests/signpanel.test.mjs`.
+```

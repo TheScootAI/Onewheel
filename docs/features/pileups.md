@@ -111,7 +111,7 @@ take said "Riders stacked like cordwood." first). A bank without them (a sprite 
 
 The owner: "Then have a setting to make it so riders can collide with other riders to make passing harder." Before it,
 riders who are up were only pushed apart (`buddy.js` `separate`, the player never moved), so passing a friend was free.
-A Workshop switch (`boardstyle.js` `ridersCollide`, Off by default; `?collide=1` / `0`; never in the tutorial) makes
+A Workshop switch (since moved to the Friends step: the owner, "Riders collide setting option should be on the Friends tab.  When selecting friends can decide if they can collide or not"; `boardstyle.js` `ridersCollide`, Off by default; `?collide=1` / `0`; never in the tutorial) makes
 them solid. Off, none of it runs: `PileUp._collide` and `Buddy._noRam` are never called and a ride is step for step the
 same (`tests/pileup.test.mjs`).
 
@@ -198,3 +198,13 @@ Must not break: decided in `pileup.js` only, from `sim.crashed` (`PILE_V` 3 m/s;
 ### As CLAUDE.md had it (shortened there 2026-12-04, verbatim)
 
 (the owner: "Build it on the main game and it is if anyone falls and anyone else hits that player or board, they go down too. Anyone could hit anyone...it can be funny actually. Should have dialogs for it as well.") Not trail traffic. `src/pileup.js`, `buddy.js` `_avoid`, `chatter.js`; `tests/pileup.test.mjs`.
+
+## As CLAUDE.md had it before the docs review (2026-12-05, verbatim)
+
+Lines shortened, regrouped or corrected in CLAUDE.md on 2026-12-05 (every owner quote stays there), as they stood.
+
+From "Pile-ups":
+
+```text
+(the owner: "Build it on the main game and it is if anyone falls and anyone else hits that player or board, they go down too. Anyone could hit anyone...it can be funny actually. Should have dialogs for it as well.") `src/pileup.js`, `buddy.js` `_avoid`, `chatter.js`; `tests/pileup.test.mjs`.
+```

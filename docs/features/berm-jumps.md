@@ -124,3 +124,13 @@ A ramp onto a boulder outside a berm's end, 0.7-0.95 m up; 29 in z 0-31200, 11 f
 Must not break: the picker reads records only (berm tables, curvature, `landLie`); nothing within `JUMP_IN` 0.9 m of the centre line; never a step either way; check every jump.
 
 Must not break (moved from CLAUDE.md): the picker reads records only; nothing within `JUMP_IN` 0.9 m of the centre line; never a step either way.
+
+## As CLAUDE.md had it before the docs review (2026-12-05, verbatim)
+
+Lines shortened, regrouped or corrected in CLAUDE.md on 2026-12-05 (every owner quote stays there), as they stood.
+
+From "Berm jumps":
+
+```text
+(the owner: "There should be some spots where there is a boulder at the end of a berm that you can ride off of and get air"; then "you can make some work in the reverse.  I assume at some point i will turn around and run it in reverse.") `world/bermjumps.js`, `land.js`, `groundcover.js`; `tests/bermjump.test.mjs`.
+```

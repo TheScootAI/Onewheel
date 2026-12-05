@@ -170,3 +170,13 @@ Moved from CLAUDE.md 2026-12-03, full text: Must not break: never solid, never i
 Moved from CLAUDE.md 2026-12-03, full text: Must not break: never solid, never in the way; onewheelers hold `ONEWHEEL_SPEED` 32 mph; lanes at the tread's edge, passing on the player's LEFT; shouts go through `chatter.js` from `SHOUTS` / `LINES`.
 
 Speed scale (2026-12-04; the owner: "Hikers, animails, bikers, should not be faster.  Other onewheelers would be so they pass by us."): people on foot, kids and bikers live on the wall clock, the other onewheelers on the riders' (`Passersby.pace`, set by `main.js`; `step` takes wall seconds and the riders' speed over the ground). Details and numbers: `speed.md` "Feel pass".
+
+## As CLAUDE.md had it before the docs review (2026-12-05, verbatim)
+
+Lines shortened, regrouped or corrected in CLAUDE.md on 2026-12-05 (every owner quote stays there), as they stood.
+
+From "Trail traffic":
+
+```text
+(the owner: "Add mountain bikers randomly on the trail both coming and going. And then have other onewheelers just sending it full throttle on the track and hooting and hollering as they go by us. Both coming at us and passing us sometimes."; "Add hikers as well"; "the hikers and what not should be right on the edge of the trail".) `world/passersby.js` (logic), `world/folk.js`, `world/traffic.js`; `tests/passersby.test.mjs`, `tests/chatter.test.mjs`.
+```

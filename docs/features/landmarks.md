@@ -95,3 +95,13 @@ Must not break: a landmark is a record like a place; build order cannot matter; 
 ```
 
 Must not break (moved from CLAUDE.md): a landmark is a record like a place; build order cannot matter; nothing solid within `LANDMARK_CLEAR` 3 m of the centre line.
+
+## As CLAUDE.md had it before the docs review (2026-12-05, verbatim)
+
+Lines shortened, regrouped or corrected in CLAUDE.md on 2026-12-05 (every owner quote stays there), as they stood.
+
+From "Landmarks":
+
+```text
+(the owner: "Some more things like a tv tower, etc as well".) `land.js` `trailLandmarks` / `landmarkAt` / `landmarkCollide`, `world/landmarks.js`; `tests/landmarks.test.mjs`.
+```

@@ -685,3 +685,14 @@ Moved from CLAUDE.md 2026-12-03, full text: Must not break: High's look (compare
 
 
 Moved from CLAUDE.md 2026-12-03, full text: Must not break: High's look (`tools/imgdiff.mjs`); thinning drops a tree, never moves one (both switches off: the old forest); nothing crowded out within 6 m of the dirt.
+
+## As CLAUDE.md had it before the docs review (2026-12-05, verbatim)
+
+Lines shortened, regrouped or corrected in CLAUDE.md on 2026-12-05 (every owner quote stays there), as they stood.
+
+From "Graphics pass":
+
+```text
+(the owner: "Try doing a graphics optimization pass like mentioned above.  And loosening the garden spacing still feels like it would help.  After that do another code review.  We have over night for you to work.  Could loosen the tree spacing away from the trail as well if it would help.") `post.js`, `env.js`, `forest.js` `THIN_CURVES`; `tools/gpucost.cjs`.
+Details: `docs/features/graphics-pass.md`.
+```

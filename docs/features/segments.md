@@ -117,3 +117,13 @@ Each place slot ("Mountain 2"), long steep, grand hill, ruts, boulder garden, sp
 
 
 Moved from CLAUDE.md 2026-12-03, full text: Must not break: game time, the player only; pickers asked only just ahead (cold, 0.5 s); void if the ride began or was reset inside, back over the start, a jump or cut, the ambulance; a fall only costs time (`respawned`).
+
+## As CLAUDE.md had it before the docs review (2026-12-05, verbatim)
+
+Lines shortened, regrouped or corrected in CLAUDE.md on 2026-12-05 (every owner quote stays there), as they stood.
+
+From "Segment timing":
+
+```text
+(the owner: "Lets add in some timing of segments.  Different parts of the ride and how quickly do i make it through those segments.  Remember the best times etc.") `src/segments.js`, `src/times.js`; `tests/segments.test.mjs`.
+```

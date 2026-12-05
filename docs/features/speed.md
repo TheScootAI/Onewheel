@@ -28,7 +28,7 @@ is all for the speed."
 **What it is.** One constant, `SPEED_SCALE` = 1.5 in `src/rider/physics.js` (beside the speed numbers), and one place
 that applies it: `tick()` in `src/main.js` feeds the fixed-step loop `worldDt(dt, SCALE)` seconds per frame instead of
 `dt`. The world plays 1.5 times faster than the wall clock. The board's own speed `v`, the HUD number, TOP / BEST and
-every threshold (pushback 22, buzz 25, nosedive 30 / 32 down / 28 up, Redwood's 25, the 20 mph wobble, the friends'
+every threshold (pushback 22, buzz 25 (28 since 2026-12-04, `sound.md`), nosedive 30 / 32 down / 28 up, Redwood's 25, the 20 mph wobble, the friends'
 ceiling, a passing onewheeler's 32) are exactly what they were, and so is every path the board can take: a shown 20 mph
 now passes the trees as fast as a shown 30 did, along the line a 20 mph rider always rode. At 1 the game is as it
 was, bit for bit (`worldDt(dt, 1) === dt`). Compare with `?speedscale=1` (any value 0.5 to 3).
