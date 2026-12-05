@@ -46,7 +46,8 @@ const BEFORE = [
 ];
 test('the board itself is as it was: four autopilot rides end where they did before the speed scale', () => {
   for (const [[start, mph, secs, jumpEvery], want] of BEFORE) {
-    const r = ride({ start, seconds: secs, throttle: cruise(mph / MPH), jump: jumpEvery ? (sim, t) => t % jumpEvery < 0.35 : () => false });
+    // (their jumps are 0.35 s holds: preloaded, so on plain ground the old ollie, PRELOAD_HOP true, as when they were taken)
+    const r = ride({ start, seconds: secs, throttle: cruise(mph / MPH), jump: jumpEvery ? (sim, t) => t % jumpEvery < 0.35 : () => false, preloadHop: true });
     const s = r.sim;
     assert.equal(s.clock, 1, 'a board is on the wall clock unless main.js says otherwise');
     const got = [s.x, s.y, s.z, s.v, s.yaw, s.distance, r.crashedAt, s.crashCause || null, r.jumps.length, r.bonks.length];
@@ -161,6 +162,7 @@ function levelHop(scale, mph, hold = 0.08, steer = 0) {
     sim.reset(F.z, { x: F.x, z: F.z - 60, yaw: 0 });
     sim.obstacles = false;
     sim.clock = sim.pace = scale;
+    sim.preloadHop = true; // (a held hop on plain ground is the old ollie: PRELOAD_HOP)
     sim.v = mph / MPH;
     let t = 0;
     const r = { impact: 0, peak: 0 };

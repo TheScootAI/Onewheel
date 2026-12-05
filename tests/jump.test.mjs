@@ -6,7 +6,7 @@
 // it 0.08 s). Numbers here are the tune that shipped; retune physics.js / land.js and these together.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BoardSim, SW_SHOW, SW_MIN_H, SW_MIN_ROOT, SW_START_V, SW_SAVE_V, SW_HOLD, V_KNOCK, V_PUSHBACK, SW_CRASH, NEAR_COOL, V_HOP, JUMP_EARLY, BONK_LATE, LIP_LATE, PRELOAD_TAP, PRELOAD_TIME, PRELOAD_GAIN, BOOST_WINDOW, UP_MAX, G, LAND_PULL, LAND_PULL_MIN, LAND_PULL_BEFORE, LAND_PULL_AFTER, LAND_EXTRA_MAX, LAND_READY, landAngle, LAND_ANGLE_MIN, LAND_ANGLE_MAX } from '../src/rider/physics.js';
+import { BoardSim, SW_SHOW, SW_MIN_H, SW_MIN_ROOT, SW_START_V, SW_SAVE_V, SW_HOLD, V_KNOCK, V_PUSHBACK, SW_CRASH, NEAR_COOL, V_HOP, JUMP_EARLY, BONK_LATE, LIP_LATE, PRELOAD_TAP, PRELOAD_TIME, PRELOAD_GAIN, PRELOAD_HOP, BOOST_WINDOW, UP_MAX, G, LAND_PULL, LAND_PULL_MIN, LAND_PULL_BEFORE, LAND_PULL_AFTER, LAND_EXTRA_MAX, LAND_READY, landAngle, LAND_ANGLE_MIN, LAND_ANGLE_MAX } from '../src/rider/physics.js';
 import { groundHeight, nearestTrail, obstacleAt, rutAhead, trailDrops, trailSteepDrops, trailObstacles, trailX, TRAIL_HALF_WIDTH } from '../src/world/land.js';
 import { autopilotSteer, autopilotThrottle, cruise, hitObstacle, offLine, ride, DT, MPH } from './helpers.mjs';
 import { applyControls } from '../src/controls.js';
@@ -108,7 +108,7 @@ test('rolling off a drop at speed gets air, a jump at the lip gets more, and bot
   const d = trailDrops(0, 3000).find((d) => d.h > 0.7);
   // `press`: null = no jump, 'lip' = let go just before the wheel leaves, 'late' = just after it has.
   // The button goes down a tap (0.08 s of riding) before that, or `hold` seconds before for a preload.
-  const fly = (speed, press, hold = 0.08) => {
+  const fly = (speed, press, hold = 0.08, near = hold > 0.1) => {
     const sim = new BoardSim([], d.s - 30);
     sim.obstacles = false;
     const r = { air: 0, impact: 0, sim, charge: 0 };
@@ -120,7 +120,9 @@ test('rolling off a drop at speed gets air, a jump at the lip gets more, and bot
       const lead = sim.v * hold; // metres ridden while the button is down
       if (press === 'lip' && sim.z > d.s - 1.2 - lead) down = true;
       if (press === 'late' && sim.z > d.s - (hold > 0.1 ? lead + 0.5 : lead * 0.5)) down = true; // (a preload builds on the ground only)
-      const go = press === 'lip' ? sim.z > d.s - 1.2 : press === 'late' ? !sim.grounded && sim.airTime > LIP_LATE * 0.6 && sim.z > d.s - 1.5 : false;
+      // (a preload is let go AT the lip, within JUMP_EARLY of the wheel leaving: let go 1.2 m short it is a preloaded release
+      // on plain ground, which stands the rider up since PRELOAD_HOP false: "The board is to heavy for that.")
+      const go = press === 'lip' ? sim.z > d.s - (near ? sim.v * 0.1 : 1.2) : press === 'late' ? !sim.grounded && sim.airTime > LIP_LATE * 0.6 && sim.z > d.s - 1.5 : false;
       if (go && down) released = true;
       sim.step(DT, { thr: cruise(speed)(sim), steer: autopilotSteer(sim), jump: down && !released });
     }
@@ -141,7 +143,8 @@ test('rolling off a drop at speed gets air, a jump at the lip gets more, and bot
       // a full preload let go at the lip: more air again, and it still lands
       const loaded = fly(speed, press, 0.8);
       assert.ok(loaded.charge > 0.9, `${speed} m/s, ${press}: preload ${loaded.charge.toFixed(2)}`);
-      assert.ok(loaded.air > popped.air, `${speed} m/s, preloaded ${press}: ${loaded.air.toFixed(2)} s against ${popped.air.toFixed(2)} s`);
+      const tapped = press === 'lip' ? fly(speed, press, 0.08, true) : popped; // (a tap let go at the same spot)
+      assert.ok(loaded.air > tapped.air && tapped.air > plain.air + 0.1, `${speed} m/s, preloaded ${press}: ${loaded.air.toFixed(2)} s against ${tapped.air.toFixed(2)} s (plain ${plain.air.toFixed(2)})`);
       assert.equal(loaded.sim.crashed, false, `preloaded ${press} at ${speed} m/s: landing impact ${loaded.impact.toFixed(1)} m/s`);
     }
   }
@@ -181,10 +184,99 @@ test('holding jump preloads: nothing for a tap, then lower and lower to full, an
   assert.ok(at(0.3) > 0.2 && at(0.3) < 0.6, `0.3 s held: ${at(0.3).toFixed(2)}`);
   for (let i = 1; i < charge.length; i++) assert.ok(charge[i].p >= charge[i - 1].p, 'it only grows while held');
   assert.ok(at(PRELOAD_TIME + 0.02) === 1 && charge.at(-1).p === 1, 'full by PRELOAD_TIME and capped at 1');
-  // let go on plain ground: a bigger hop than a tap's, by PRELOAD_GAIN
+  // let go on plain ground: no ollie, the rider stands back up (the owner: "If I preload and then release without hitting
+  // something to bonk, I should just stand back up, not actually ollie.  The board is to heavy for that."; PRELOAD_HOP)
+  assert.equal(ups.length, 0, 'no jump');
+  assert.equal(held.stoodUp, 1);
+  assert.equal(held.preload, 0, 'stood up');
+  assert.equal(held.y, free.y, 'the board never left the ground');
+  // ?preloadhop=1 (BoardSim.preloadHop): the old ollie, a bigger hop than a tap's, by PRELOAD_GAIN
+  const old = new BoardSim([], 1900);
+  old.obstacles = false;
+  old.preloadHop = true;
+  ups = [];
+  old.onPop = (up, bonk, c) => ups.push({ up, bonk, c });
+  for (let t = 0; t < 6; t += DT) old.step(DT, { thr: cruise(6)(old), steer: autopilotSteer(old), jump: t > 4 && t < 5.5 });
   assert.equal(ups.length, 1);
   assert.ok(Math.abs(ups[0].up - V_HOP * (1 + PRELOAD_GAIN)) < 1e-9 && ups[0].c === 1, `hop ${ups[0].up.toFixed(2)} m/s`);
-  assert.equal(held.preload, 0, 'the jump uses the charge up');
+  assert.equal(old.preload, 0, 'the jump uses the charge up');
+});
+
+// The owner: "If I preload and then release without hitting something to bonk, I should just stand back up, not actually
+// ollie.  The board is to heavy for that." (PRELOAD_HOP false; a TAP still hops, a bonk and a lip hop are as they were)
+test('a preload let go on a clear tread stands the rider up: no air at 5, 10 and 20 mph, riding switch and in Redwood; a tap still hops', () => {
+  assert.equal(PRELOAD_HOP, false);
+  const FLAT = 2617; // (level and straight, nothing on it)
+  for (const mode of ['skyline', 'switch', 'redwood']) {
+    for (const mph of [5, 10, 20]) {
+      const make = () => {
+        const sim = new BoardSim([], FLAT - 40);
+        sim.obstacles = false;
+        if (mode === 'redwood') applyControls(sim, 'redwood');
+        const sw = mode === 'switch' ? -1 : 1;
+        if (sw < 0) sim.yaw += Math.PI;
+        sim.travelSign = sw;
+        sim.v = (sw * mph) / MPH;
+        return sim;
+      };
+      const held = make(), free = make();
+      const sw = held.travelSign;
+      const pops = [];
+      held.onPop = (up) => pops.push(up);
+      const v = mph / MPH;
+      for (let t = 0; t < 2.5; t += DT) {
+        const thr = (s) => sw * Math.max(-1, Math.min(0.85, (v - sw * s.v) * 0.7));
+        const jump = t > 0.5 && t < 1.3; // held 0.8 s: a full preload, let go on the plain tread
+        free.step(DT, { thr: thr(free), steer: 0, jump: false, kick: 0 });
+        held.step(DT, { thr: thr(held), steer: 0, jump, kick: 0 });
+        if (t > 1.3) assert.equal(held.y, free.y, `${mode} ${mph} mph: the board stays on the ground (${(t - 1.3).toFixed(2)} s after the release)`);
+      }
+      const what = `${mode} at ${mph} mph`;
+      assert.deepEqual(pops, [], `${what}: no jump`);
+      assert.equal(held.stoodUp, 1, what);
+      assert.equal(held.preload, 0, `${what}: stood back up`);
+      assert.ok(!held.crashed, what);
+    }
+  }
+  // a tap on the same tread still hops
+  const tap = new BoardSim([], FLAT - 40);
+  tap.obstacles = false;
+  tap.v = 10 / MPH;
+  let ups = 0;
+  tap.onPop = () => ups++;
+  for (let t = 0; t < 1; t += DT) tap.step(DT, { thr: 0.3, steer: 0, jump: t > 0.5 && t < 0.58 });
+  assert.equal(ups, 1, 'a tap is a hop');
+});
+
+test('a preload still bonks exactly as before, and let go just before a drop lip still gets the lip hop with its charge', () => {
+  for (const v of [4, 7, 10]) {
+    for (const off of [-0.1, -0.05, 0.03]) {
+      const a = hitObstacle(bigRock, v, off, { hold: 0.7 });
+      const b = hitObstacle(bigRock, v, off, { hold: 0.7, preloadHop: true });
+      assert.ok(a.bonk > 0 && a.charge > 0.5, `${v} m/s at ${off}: a bonk ${a.bonk.toFixed(2)}, charge ${a.charge.toFixed(2)}`);
+      assert.deepEqual([a.up, a.bonk, a.air, a.peak], [b.up, b.bonk, b.air, b.peak], `${v} m/s at ${off}: as with the old ollie on`);
+    }
+  }
+  // a release on plain tread just before a drop: within JUMP_EARLY of the wheel leaving, the lip hop (charged); well
+  // before, the rider stands up and the board just rolls off
+  const d = trailDrops(0, 3000).find((q) => q.h > 0.7);
+  const off = (lead) => {
+    const sim = new BoardSim([], d.s - 30);
+    sim.obstacles = false;
+    let pop = null;
+    sim.onPop = (up, bonk, c) => (pop = { up, c });
+    let rel = false;
+    for (let t = 0; t < 12 && sim.z < d.s + 10; t += DT) {
+      if (sim.z > d.s - 7 * lead) rel = true;
+      sim.step(DT, { thr: cruise(7)(sim), steer: autopilotSteer(sim), jump: !rel && sim.z > d.s - 7 * (lead + 1) });
+    }
+    return { pop, stood: sim.stoodUp };
+  };
+  const at = off(0.08);
+  assert.ok(at.pop && at.pop.c > 0.9 && Math.abs(at.pop.up - V_HOP * (1 + PRELOAD_GAIN * at.pop.c)) < 1e-9, `at the lip: ${JSON.stringify(at)}`);
+  const early = off(0.4);
+  assert.equal(early.pop, null, 'let go 0.4 s short of the lip: no jump');
+  assert.equal(early.stood, 1);
 });
 
 test('a full preload let go right at the rock is the biggest bonk; early, late, or held through it is less', () => {
@@ -841,6 +933,7 @@ test('a knock or a speed wobble never makes a crooked landing, and a hard landin
 test('a board that crashed in the air (riderless) coming down is no landing: onLand is not called', () => {
   const sim = new BoardSim([], 200);
   sim.obstacles = false;
+  sim.preloadHop = true; // (the old preloaded ollie, PRELOAD_HOP: a quick way into the air)
   const inp = { thr: 0.6, steer: 0, jump: false, kick: 0 };
   for (let i = 0; i < 240; i++) sim.step(DT, inp);
   inp.jump = true;

@@ -69,7 +69,13 @@
 //   * holding the button on the ground charges `preload` 0..1: nothing for a tap (PRELOAD_TAP),
 //     then full by PRELOAD_TIME; the rider crouches lower and lower (rider.js), the board does not
 //     move. A full charge makes the whole launch PRELOAD_GAIN bigger, hop or bonk;
-//   * a release on plain ground is a small hop (V_HOP, a tap exactly that);
+//   * a TAP let go on plain ground is a small hop (V_HOP). A PRELOADED release (charge > 0) on plain ground is no
+//     ollie: the rider stands back up (`stoodUp`; the owner: "If I preload and then release without hitting something
+//     to bonk, I should just stand back up, not actually ollie.  The board is to heavy for that."; PRELOAD_HOP false,
+//     BoardSim.preloadHop, ?preloadhop=1 the old hop). It stays loaded JUMP_EARLY (`lipWait`): if the wheel leaves a lip
+//     by then (_isLip: the ground LIP_GAP below the board's own flight LIP_LOOK on, not a roller's crest) it gets the
+//     lip hop with its charge; a wait for a rock that never comes stands up the same way. Bonks, lip hops after the
+//     wheel has left (LIP_LATE), coyote and the jump buffer (taps only) are as they were;
 //   * a release as the wheel meets a rock or root, from JUMP_EARLY before contact to BONK_LATE
 //     after it, is a bonk: the obstacle throws the board up, more for a taller obstacle and more
 //     the closer the release is to the moment of contact. Still holding when the wheel gets there
@@ -296,6 +302,12 @@ export const COYOTE = 0.1; // s after rolling off a lip a tap's PRESS still gets
 export const HIT_STOP = 0.06; // s the player's rider and board hold their pose on a bonk (main.js tick only: a look, the sim never stops)
 export const PRELOAD_TAP = 0.12; // s held before the preload begins: a tap is a plain hop (the suite's taps are 0.08 to 0.1 s)
 export const PRELOAD_TIME = 0.6; // s held (on the ground) for a full preload
+// A preloaded release with nothing to bonk and no lip to pop off stands the rider back up: no ollie (the owner: "If I preload
+// and then release without hitting something to bonk, I should just stand back up, not actually ollie.  The board is to
+// heavy for that."). false: that (BoardSim.preloadHop's default); true: the old hop on plain ground (main.js ?preloadhop=1).
+export const PRELOAD_HOP = false;
+const LIP_LOOK = 0.15; // s ahead a preloaded release's wheel-left-the-ground is judged (_isLip) ...
+const LIP_GAP = 0.08; // m: ... a lip when the ground is this far below the board's own flight by then (a roller's crest is not)
 export const PRELOAD_GAIN = 0.15; // a full preload makes the launch this much bigger (hop and bonk alike)
 export const KICK_FWD = 0.5; // the throttle stick past this toward the way of travel is "pushed forward"
 export const BOOST_WINDOW = 0.15; // s either side of the release the push counts for the bonk boost
@@ -819,6 +831,7 @@ export class BoardSim {
     this.bodyHits = 0; // falls the rider's body caused (see "Body") ...
     this.bodyBumps = 0; // ... and bumps (the body touched a solid slower than BODY_CRASH)
     this.tailDrag = false; // true: the trailing end drags on a steep descent (see "Tail drag"; main.js: the player's, while riding)
+    this.preloadHop = PRELOAD_HOP; // true: a preloaded release on plain ground hops (the old ollie); false: the rider stands up (PRELOAD_HOP)
     this.jumpBuffer = 0; // s: a tap in the air this long before touchdown hops on landing (JUMP_BUFFER; 0: off, the friends)
     this.coyote = 0; // s: a tap pressed this long after rolling off a lip still hops (COYOTE; 0: off, the friends)
     this.onTail = null; // ('dropin' | 'scrape' | 'clear'): see "Tail drag"
@@ -883,6 +896,9 @@ export class BoardSim {
     this.bump = 0; // height of the rock / root under the wheel right now
     this.jumpHeld = false;
     this.jumpWait = 0; // > 0 while a press is waiting for the obstacle just ahead
+    this.lipWait = 0; // > 0 while a preloaded release on plain ground waits to see if the wheel rolls off a lip (PRELOAD_HOP)
+    this.lipCharge = 0; // ... and the charge it keeps for that
+    this.stoodUp = 0; // preloaded releases that stood the rider up instead of hopping (PRELOAD_HOP), for tests and tools
     this.contactAge = Infinity; // s since the wheel last met an obstacle
     this.contactH = 0; // ... and how tall it was
     this.tuck = 0; // 1 right after a jump, back to 0 on landing (rider pose)
@@ -1081,7 +1097,7 @@ export class BoardSim {
       this.lean = damp(this.lean, 0, 4, dt);
       this.landing = damp(this.landing, 0, 6, dt);
       this.jumpHeld = false;
-      this.jumpWait = 0;
+      this.jumpWait = this.lipWait = 0;
       this.jumpHold = this.preload = this.boostDue = 0;
       this.bufferAge = Infinity;
       this.pressCoyote = false;
@@ -1112,6 +1128,7 @@ export class BoardSim {
       this.pressAir = !this.grounded;
       this.pressCoyote = this.coyote > 0 && !this.grounded && this.tuck === 0 && this.airTime <= this.coyote * this.clock;
       this.bufferAge = Infinity; // (a new press is its own jump: a waiting tap is dropped)
+      this.lipWait = 0; // (... and so is a stand-up still watching for a lip)
     } else if (input.jump) this.pressAge += dt;
     this.jumpHeld = !!input.jump;
     if (this.jumpHeld) {
@@ -1980,9 +1997,18 @@ export class BoardSim {
       this.jumpWait -= dt;
       // nothing turned up in time (steered round it, or it was further than it looked): just hop
       if (this.jumpWait <= 0) {
-        if (this.grounded) this._pop(0);
-        else this.preload = this.charge = 0; // (in the air by then: the chance has gone, and the rider stands up)
+        if (this.grounded && (this.charge === 0 || this.preloadHop)) this._pop(0);
+        else this._standUp(); // (in the air by then: the chance has gone; or preloaded, with no rock: PRELOAD_HOP)
       }
+    }
+    if (this.lipWait > 0) {
+      // a preloaded release on plain ground (PRELOAD_HOP false): the wheel rolling off a lip within the window gets the lip
+      // hop with its charge, as a release just after it would (LIP_LATE); otherwise the rider stands back up
+      this.lipWait -= dt;
+      if (!this.grounded && this.tuck === 0 && this.airTime <= LIP_LATE * this.clock && this._isLip()) {
+        this.lipWait = this.preload = 0;
+        this._lipHop(this.lipCharge);
+      } else if (this.lipWait <= 0 || !this.grounded) this._standUp();
     }
     if (this.bufferAge !== Infinity) {
       // a tap in the air (jumpBuffer): touchdown within the window hops, a plain hop and never a bonk
@@ -2009,18 +2035,8 @@ export class BoardSim {
       // just rolled off a lip: a slightly late release still gets its hop, once (or a tap pressed in time: `coyote`)
       const coyote = this.pressCoyote && this.pressAge <= PRELOAD_TAP * this.clock;
       this.pressCoyote = false;
-      if ((this.airTime <= LIP_LATE * this.clock || coyote) && this.tuck === 0) {
-        const up = V_HOP * (1 + PRELOAD_GAIN * charge);
-        this.fvy += up;
-        this.lastUp = up;
-        this.vy = this.fvy;
-        this.tuck = 1;
-        this.lastPop = 0;
-        this.lastCharge = charge;
-        this.boosted = false;
-        this.ready = 0;
-        if (this.onPop) this.onPop(up, 0, charge);
-      } else if (this.jumpBuffer > 0 && this.pressAir && this.pressAge <= PRELOAD_TAP * this.clock) this.bufferAge = 0; // (a tap made in the air: kept for touchdown)
+      if ((this.airTime <= LIP_LATE * this.clock || coyote) && this.tuck === 0) this._lipHop(charge);
+      else if (this.jumpBuffer > 0 && this.pressAir && this.pressAge <= PRELOAD_TAP * this.clock) this.bufferAge = 0; // (a tap made in the air: kept for touchdown)
       return;
     }
     this.charge = charge;
@@ -2038,7 +2054,49 @@ export class BoardSim {
         return;
       }
     }
+    if (charge > 0 && !this.preloadHop) {
+      // preloaded, nothing to bonk: no ollie ("The board is to heavy for that."). The rider stays loaded for JUMP_EARLY in
+      // case the wheel is about to roll off a lip (then the lip hop, with the charge), and otherwise stands back up.
+      this.lipWait = JUMP_EARLY * this.clock;
+      this.lipCharge = charge;
+      this.preload = charge;
+      this.charge = 0;
+      return;
+    }
     this._pop(0);
+  }
+
+  /** The hop added in the air just off a lip (LIP_LATE, coyote, or a preloaded release that waited for the lip: lipWait). */
+  _lipHop(charge) {
+    const up = V_HOP * (1 + PRELOAD_GAIN * charge);
+    this.fvy += up;
+    this.lastUp = up;
+    this.vy = this.fvy;
+    this.tuck = 1;
+    this.lastPop = 0;
+    this.lastCharge = charge;
+    this.boosted = false;
+    this.ready = 0;
+    if (this.onPop) this.onPop(up, 0, charge);
+  }
+
+  /**
+   * The wheel has just left the ground by itself: is this a lip (a kicker, a drop, a berm jump's boulder) or only the crest
+   * of a roller? A lip is ground that falls away from the board's own flight: LIP_GAP below it LIP_LOOK s on.
+   */
+  _isLip() {
+    const tau = LIP_LOOK * this.clock;
+    const my = this.moveYaw;
+    const d = this.v * tau;
+    const fly = this.fy + this.fvy * (tau / this.pace) - 0.5 * G * (tau / this.pace) ** 2;
+    return fly - surfaceHeight(this.x + Math.sin(my) * d, this.z + Math.cos(my) * d) > LIP_GAP;
+  }
+
+  /** A preloaded release with nothing to bonk or pop off (PRELOAD_HOP false), or a wait for a rock that never came: the rider stands up. */
+  _standUp() {
+    if (this.preload > 0 || this.charge > 0 || this.lipWait > 0) this.stoodUp++;
+    this.lipWait = 0;
+    this.preload = this.charge = 0;
   }
 
   /** Leave the ground. `bonk` 0..1 is how well the release was timed against an obstacle; the charge is this.charge. */

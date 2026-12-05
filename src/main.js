@@ -38,7 +38,7 @@ import { Adaptive, makeLadder } from './adapt.js';
 import { Forest } from './world/forest.js';
 import { GroundCover, loadProps } from './world/groundcover.js';
 import { valleyCardsOn } from './world/meadowcards.js';
-import { aimOffset, BoardSim, laneOffset, steerToward, trailAim, trailSpeed, SW_HZ, speedScale, worldDt, SPEED_SCALE, SPEED_SCALE_KEY, JUMP_BUFFER, COYOTE, HIT_STOP, airPace, airStretch, AIR_STRETCH } from './rider/physics.js';
+import { aimOffset, BoardSim, laneOffset, steerToward, trailAim, trailSpeed, SW_HZ, speedScale, worldDt, SPEED_SCALE, SPEED_SCALE_KEY, JUMP_BUFFER, COYOTE, HIT_STOP, airPace, airStretch, AIR_STRETCH, PRELOAD_HOP } from './rider/physics.js';
 import { makeBoard, poseBoard, setBoardColors, addHeadlight, aimHeadlight } from './rider/board.js';
 import { GUARD_COLORS, GUARD_FALLBACK, STYLE_KEY, TUNE_KEY, parseTune, serialiseTune, bumperColor, parseStyle, railColor, serialiseStyle } from './boardstyle.js';
 import { Workshop, restAngle } from './workshop.js';
@@ -418,6 +418,10 @@ async function boot() {
   };
   sim.jumpBuffer = feelParam('buffer', JUMP_BUFFER);
   sim.coyote = feelParam('coyote', COYOTE);
+  // a preloaded release with nothing to bonk stands the rider up (physics.js PRELOAD_HOP; the owner: "If I preload and then
+  // release without hitting something to bonk, I should just stand back up, not actually ollie.  The board is to heavy for
+  // that."); ?preloadhop=1 brings the old ollie back, ?preloadhop=0 forces the stand-up. The friends never preload.
+  sim.preloadHop = params.has('preloadhop') ? params.get('preloadhop') === '1' : PRELOAD_HOP;
   const hitStopLen = feelParam('hitstop', HIT_STOP);
   let hitStop = 0; // wall s the player's rider and board still hold their pose (tick)
   const rider = new Rider();
