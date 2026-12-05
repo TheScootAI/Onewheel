@@ -602,3 +602,15 @@ The "Step off at a stop, quick stop" entry as it stood (every owner quote stays 
 Must not break: a look only; the quick stop never falls or nosedives, mirrored by `travelSign`.
 Then: "The foot off at a stop is great, but the rider steps off backwards and face forward, not foot forward.  Although if you want to leave that animation for Trooper and the Robot, it might be their signature moves?   Also, the stop button is good, but if I press that, it should be a hard slam of the back down to the ground and it will scrape like the downhill adjustments you are doing and it will stop faster because it has the motor and the drag stopping you.  Then the foot comes off right before it stops and you are so cool." A slammed tail (`QS_SCRAPE`, never `tailLoad`); foot forward but Trooper, Bolt (`OFF_STYLE`). Then "i meant left!   It is at the right distance though.  Just wrong side of the board.  And they should start in this position when the game starts.": heel side, goofy mirrored; rides start stepped off.
 ```
+
+## Moved from CLAUDE.md (2026-12-05, the friends' start delay; verbatim, to make room)
+
+Two lines as they stood:
+
+```text
+**Keep this file and `README.md` current**: a change that adds a module, tool, asset pipeline, control, convention or gotcha updates both, and a new module (or test, tool, skill) goes in the Layout tree (`tests/docs.test.mjs` checks `src/`). Re-measure trail-feature counts with `node tools/where.mjs <kind>` and name the range (here z 0 to 31200, 43.4 km of trail).
+```
+
+```text
+**Shaders, LOD, foliage**: `docs/rules.md` (one GLSL copy, `PUSH_GLSL`, `installShaderPatches()`, `customProgramCacheKey`, one LOD metric, no plant waves).
+```

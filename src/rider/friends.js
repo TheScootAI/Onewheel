@@ -169,6 +169,11 @@ export class Friends {
     }
   }
 
+  /** The player is back on the board after a fall: each friend's wait to set off again (buddy.js START_DELAY_MAX); `salt` 0: none. */
+  restart(salt = 0) {
+    for (const slot of this.active) slot.buddy.restart(salt);
+  }
+
   /**
    * One physics step. @param body where the player is: their board, or where they lie after a fall
    * @param pileup pileup.js: where everyone who is down lies, for a friend to ride round (optional)

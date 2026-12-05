@@ -26,7 +26,7 @@
 //            the lip, to one side of the tread, and stand there thinking about it (see _ponder)
 
 import { aimOffset, BoardSim, bendSpeed, laneOffset, noseSpeed, steerToward, trailAim, trailSpeed, V_HILL, V_ROLL } from './physics.js';
-import { sectionRockNear, bermStrength, groundHeight, longDeckNear, nearestTrail, signLane, pumpCircuitAt, steepAhead, trailAhead, trailBridges, trailCurvature, trailDX, trailLength, trailX, waterAt } from '../world/land.js';
+import { sectionRockNear, bermStrength, groundHeight, longDeckNear, nearestTrail, signLane, pumpCircuitAt, steepAhead, trailAhead, trailBridges, trailCurvature, trailDX, trailHeading, trailLength, trailX, waterAt } from '../world/land.js';
 import { skillNear, skillSpec } from '../world/skillplan.js';
 import { brushZone, brushStrength } from '../world/brushplan.js';
 import { slowAhead, slowZone, fordNear, SKILLS_PICK } from '../world/slowplan.js';
@@ -100,6 +100,11 @@ const P_OBLIVIOUS = 0.4; // chance it does not notice at all until it is far ahe
 const WAIT_GAP = [100, 150]; // m ahead at which a friend pulls over to wait
 const WAIT_UNTIL = 16; // m: the player has arrived, off we go
 const WAIT_SIDE = 2.4; // m off the centre line a waiting friend stands
+// The start from a stop (the owner, 2026-12-05: "When we start riding from a stop have the riders all have a different delay in starting up to 5 seconds when in friendly mode"):
+// each friend waits START_DELAY_MAX s at most, its own draw (uniform 0..START_DELAY_MAX) per start, counted from the moment the player pulls away. It
+// stands at rest as at any stop (want 0) and then rides off as ever. Friendly only: a taunt (race mode) ends the wait at once; a fall of the player
+// does too. Only a start (a new ride, a respawn): never a friend stopped mid-ride. Drawn from its own stream, `startRng`, by the ride's salt (place / restart).
+export const START_DELAY_MAX = 5; // s
 const TOO_FAR = 420; // m of trail from the player: put the buddy back where it belongs, out of sight
 // --- steep drops: stopping at the lip to think about it (the owner: "there should be some spots
 // where the other riders come to a stop at and contemplate going forward because the drop is so
@@ -490,6 +495,9 @@ export class Buddy {
     this.waitGap = this._pick(WAIT_GAP);
     this.input = { thr: 0, steer: 0, jump: false };
     this.hazards = []; // where riders lie who are down, other than us (pileup.js hazardsFor; friends.js sets it each step)
+    this.startRng = makeRng(9173 + index * 59); // its own stream: the start's delay must not move any other draw (_startDelay)
+    this.startWait = 0; // s of waiting still to do at a start from a stop (START_DELAY_MAX); 0: none
+    this.startGo = false; // the player has pulled away: the wait counts down
     this.pileRng = makeRng(6151 + index * 53); // its own stream: noticing a fall must not move the planned falls or the easing off
     this.seen = new Map(); // who is down -> true (seen in time: rides round) / false (did not see them)
     this.mode = 'friendly'; // or 'race' (the player's taunt: friends.js setMode); kept by place(), a respawn and Resume
@@ -544,6 +552,28 @@ export class Buddy {
     this.armed = true;
   }
 
+  /**
+   * This friend's wait at a start from a stop: a fresh uniform draw 0..START_DELAY_MAX from the start's own stream, reseeded by the ride's `salt`
+   * (as place() reseeds the steep-drop tosses). No salt (tests, a mid-ride re-place): no wait. main.js respawn() calls friends.restart(salt).
+   */
+  _startDelay(salt = 0) {
+    this.startGo = false;
+    if (!salt) return (this.startWait = 0);
+    this.startRng = makeRng(((9173 + this.index * 59) ^ salt) >>> 0 || 1);
+    this.startRng(); // (the first draw of nearby seeds is alike)
+    this.startWait = this.startRng() * START_DELAY_MAX;
+  }
+
+  /** The player is back on the board after a fall (a respawn): a new start from a stop, a new wait. */
+  restart(salt = 0) {
+    this._startDelay(salt);
+  }
+
+  /** true: waiting to set off at a start (the chatter does not take it for being passed). */
+  get starting() {
+    return this.startWait > 0;
+  }
+
   /** Stand the buddy on the trail at its place ahead of the player (on the tutorial's field: beside them). */
   place(player, salt = 0) {
     // a new ride: its own stream of stop-or-send tosses (the stream was the same every ride, so the first drop always went the same way). The live
@@ -553,9 +583,20 @@ export class Buddy {
       this.skipped = null;
       this.skips = false;
     }
+    this._startDelay(salt); // (a re-place mid-ride, with no salt: no wait)
     if (this.field) return this._fieldPlace(player);
     nearestTrail(player.x, player.z, _p);
-    this.sim.reset(trailAhead(_p.s, this.lead));
+    const at = trailAhead(_p.s, this.lead);
+    if (this.startWait > 0) {
+      // waiting to set off (START_DELAY_MAX): stood at the edge of the tread on its own side (PONDER_SIDE), so a player pulling away rides past, not into it
+      const dx = trailDX(at);
+      const inv = 1 / Math.sqrt(1 + dx * dx);
+      const off = Math.sign(this.side) * PONDER_SIDE;
+      _fa.x = trailX(at) + inv * off;
+      _fa.z = at - dx * inv * off;
+      _fa.yaw = trailHeading(at);
+      this.sim.reset(_fa.z, _fa);
+    } else this.sim.reset(at);
     this.state = 'lead';
     this.mustChase = false;
     this.left = false;
@@ -638,6 +679,7 @@ export class Buddy {
     if (player.crashed || circuit) {
       // come to them: back down the trail (or up it, if we were behind) and stop alongside
       this.state = circuit ? 'pit' : 'return';
+      this.startWait = 0; // (the player is down: they come to them, no wait)
       this.ponder = null;
       this.coolV = 0; // (toggled back from a race: that ease-down is over, they come to you)
       // (measured in metres on the ground: the trail parameter is z, which under-reads on a diagonal)
@@ -784,6 +826,15 @@ export class Buddy {
         if (this.race === 0 && this.coolV <= want) this.coolV = 0;
         else want = Math.max(want, Math.min(this.coolV, Math.abs(sim.v), trailSpeed(_b.s)));
       } else this.coolV = 0;
+      // the start from a stop (START_DELAY_MAX): at rest until its own delay is up, counted from the player's pulling away; a taunt ends it at once
+      if (this.startWait > 0) {
+        if (this.mode === 'race' || race > 0) this.startWait = 0;
+        else {
+          if (pv > 0.5) this.startGo = true;
+          if (this.startGo) this.startWait = Math.max(0, this.startWait - dt);
+          if (this.startWait > 0) want = 0;
+        }
+      }
     }
     // steer at the aim point, keeping to our side of the tread
     const dx = trailDX(aimS);

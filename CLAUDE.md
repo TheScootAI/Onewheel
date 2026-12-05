@@ -4,7 +4,7 @@ A third-person onewheel ride on endless singletrack through a procedurally grown
 three.js r187 + Vite, plain ES modules, no game engine and no physics library.
 `README.md` has the player-facing overview; this file is for whoever changes the code.
 
-**Keep this file and `README.md` current**: a change that adds a module, tool, asset pipeline, control, convention or gotcha updates both, and a new module (or test, tool, skill) goes in the Layout tree (`tests/docs.test.mjs` checks `src/`). Re-measure trail-feature counts with `node tools/where.mjs <kind>` and name the range (here z 0 to 31200, 43.4 km of trail).
+**Keep this file and `README.md` current**: a change that adds a module, tool, control or gotcha updates both; a new module, test or tool goes in the Layout tree (`tests/docs.test.mjs`). Re-measure trail counts with `node tools/where.mjs <kind>` (here z 0 to 31200, 43.4 km).
 
 **Loaded whole into every session and helper: keep it short** (the test fails over 60 KB). A new feature: `docs/features/<name>.md`, a 3 to 6 line Features entry (request verbatim, modules, test, must-not-break, `Details:`), a table row, Layout lines, a README line. Owner decisions and their quotes always stay here, word for word; other text moves out verbatim (`node tools/docs_diff.mjs origin/main` proves nothing was lost).
 
@@ -170,7 +170,7 @@ to 0.1 s after the wheel meets a rock or root is a bonk (held through: a knock, 
 
 **Sign conventions**: `physics.js`'s header; change one only with `physics.test`.
 
-**Shaders, LOD, foliage**: `docs/rules.md` (one GLSL copy, `PUSH_GLSL`, `installShaderPatches()`, `customProgramCacheKey`, one LOD metric, no plant waves).
+**Shaders, LOD, foliage**: `docs/rules.md`.
 
 **Pop-in: never hard-cut what shows** (`pop-in.md`; `tools/popmeter.cjs`).
 
@@ -258,6 +258,7 @@ Details: `traffic.md`.
 Riders on real `BoardSim`s (decision above; the owner: "the other riders match my speed too well. If I slow down they should not slow right down. Fine for them to get ahead of me and then realize it and slow a bit for me to catch up. Or get way ahead and pull over and wait for slow poke ... and have a comment about it", "the other riders should just slow a bit here and there to let me get in front", "Don't let riders clip through each other"). `rider/buddy.js`, `rider/friends.js`; `buddy.test`.
 Then (2026-12-01): "other riders are not able to get in front of me anymore.  they are always way back.": left behind at a slow place, a friend chases to the front (`LEFT_BEHIND`).
 Then (2026-12-04): "I am riding with Michelle and Pixie and they are not keeping up with me at all.  Even if I taunt them they can't catch up.": a friend's ceiling is 1 mph under the nosedive (`topSpeed`, `V_FAR`).
+(2026-12-05): "When we start riding from a stop have the riders all have a different delay in starting up to 5 seconds when in friendly mode": own random 0 to `START_DELAY_MAX` 5 s each; a taunt or fall ends it; `startdelay.test`.
 Must not break: distances are metres of trail (`trailLength`), never `s`; riders up are solid (`separate`).
 Details: `friends.md`.
 
