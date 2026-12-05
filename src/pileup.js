@@ -13,7 +13,7 @@
 // of anyone else's fall, closing on it at PILE_V or more, it goes down: crash('pileup', its own speed).
 // Slower is a nudge and nothing happens (a friend coming back to check on you eases to its stand-off, and within
 // 12 m of anyone down creeps at buddy.js V_PAST, under PILE_V). Wheels more than CLEAR_H above the fallen rider's ground hop over them.
-// Anyone can hit anyone: the player and up to two friends, every pair, both ways, and one who went down in a
+// Anyone can hit anyone: the player and every friend along, every pair, both ways, and one who went down in a
 // pile-up is a hazard at once (chain reactions). Trail traffic is not in it (never solid, never in the way).
 
 import { PAD_Z } from './rider/dims.js';

@@ -14,9 +14,12 @@ player's rider on a board, the friends behind, the camera orbiting):
 
 1. **Rider**: the rider's name, big, with ‹ › arrows either side (they wrap round), and the nine
    riders as chips. The character changes behind as you pick.
-2. **Friends**: "With Trooper and Gent" / "Solo ride" and the chips: Solo, then the nine. Up to
-   two; a third pick replaces the one chosen first, tapping one again drops it, Solo drops both
-   (the same rule as the old With row, `toggleFriend`).
+2. **Friends**: "With Trooper and Gent" / "Solo ride" and the chips: Solo, then the nine. Any
+   number up to `MAX_FRIENDS` 8 (every character but the player's own; it was two until 2026-12-05, the owner: "can you
+   make it so I can select as many friends as I want to ride with me.  I want to see how it performs."); one more replaces
+   the one chosen first, tapping one again drops it, Solo drops them all (`toggleFriend`). Three or more read "With
+   Trooper, Gent and Bolt" / "With Trooper, Gent and 5 more" (`friendsText`: short enough for 292 px). `tf-friends` and
+   `?friends=a,b,c` take any number (`parseFriends`: known names, each once; an old two-friend pick loads as it was).
 3. **Settings**: Ride (Endless trail / Sidewinder (Downhill)), Controls (Redwood (Easy) /
    Skyline (Advanced)), Detail (Low / Medium / High / Ultra), Time (Day / Sunset) with FPS (pause menu only: `body.paused`) and
    Full screen, and the help for the chosen controls only (touch help on a touch screen, keys on a

@@ -77,6 +77,22 @@ const V_CATCH = 1.5; // m/s faster than the player at most, when rejoining the f
 // down they should not slow right down. Fine for them to get ahead of me and then realize it and
 // slow a bit for me to catch up. Or get way ahead and pull over and wait for slow poke"):
 const PACE = [8.4, 7.6]; // m/s each friend likes to ride at when the player is slower (about 18 and 17 mph)
+// --- more than two friends (the owner, 2026-12-05: "can you make it so I can select as many friends as I want to ride with me.  I
+// want to see how it performs."). Friends 0 and 1 are exactly as they always were; from index 2 on each takes its place in a
+// column behind them (COLUMN_STEP further ahead of the player than the one before, sides alternating), with a pace, a carve
+// and a wander period of its own (slot(i) below). Nothing here changes for a ride with one or two friends.
+export const COLUMN_STEP = 3.5; // m of trail between one friend's lead and the next one's, from the third on (60% of it at speed: 2.1 m, over RIDER_SPACE)
+const PACE_MORE = [8.0, 8.2, 7.8, 8.6, 7.4, 8.1]; // m/s: friends 2 to 7's own paces (17 to 19 mph, as the first two)
+const PACE_T_MORE = [31, 41, 43, 33, 47, 39]; // s: their pace's wander periods (friend 0: 29, friend 1: 37)
+const RACE_PACE_T_MORE = [4.5, 3.7, 5.4, 4.2, 4.8, 3.9]; // their race pace's (RACE_PACE_T: 4 and 5)
+/** Where friend `index` rides: { lead, side, stand, follow } (0 and 1 as ever; 2 on, a column behind them). */
+export function slotOf(index) {
+  if (index === 0) return { lead: LEAD0, side: -0.55, stand: 2.6, follow: 4 };
+  if (index === 1) return { lead: 8.5, side: 0.55, stand: 4.2, follow: 6 };
+  const k = index - 1;
+  return { lead: 8.5 + COLUMN_STEP * k, side: index % 2 ? 0.55 : -0.55, stand: 4.2 + 1.6 * k, follow: 6 + 2 * k };
+}
+const more = (list, index) => list[(index - 2) % list.length];
 const PACE_SWING = 1.0; // m/s the pace wanders by, slowly
 const EASE_GAP = [34, 56]; // m ahead of the player at which a friend realises it has got ahead and eases off
 const EASE_UNTIL = 20; // m: the player has caught up enough, back to its own pace
@@ -120,6 +136,7 @@ const PONDER_BRAKE = 2.4; // m/s^2 pulling up
 const PONDER_TIME = [6, 10]; // s of standing at the front before rolling in alone
 const PONDER_FRONT = 2.2; // s at the front at the least (one who queued does not go the moment the other has)
 const PONDER_AFTER = [0.9, 2.3]; // s after the player has dropped in that the first, and the second, follow
+const PONDER_STAGGER = 1.4; // s later again for each one further back in the queue than the second (three friends or more)
 const PONDER_SEEN = 25; // m: the player is this close before the standing-about is timed
 const P_BAIL = 0.12; // now and then one loses their nerve and stands there about twice as long
 
@@ -362,23 +379,24 @@ function laneWeight(s) {
 }
 
 export class Buddy {
-  /** @param index 0 or 1: sets how far ahead and which side of the tread this buddy keeps */
+  /** @param index 0, 1, ...: sets how far ahead and which side of the tread this buddy keeps (slotOf) */
   constructor(index, colliders = []) {
     // Close enough, and far enough to either side of the tread, to be seen past the player's own
     // rider: the chase camera looks straight up the trail, so anything further ahead on the centre
     // line is hidden behind them.
     this.index = index;
-    this.lead = index === 0 ? LEAD0 : 8.5;
-    this.side = index === 0 ? -0.55 : 0.55;
+    const at = slotOf(index); // (friends 0 and 1: 5 and 8.5 m ahead, either side; more: a column behind them)
+    this.lead = at.lead;
+    this.side = at.side;
     this.phase = index * 2.4; // they carve a little, out of step with each other
-    this.stand = index === 0 ? 2.6 : 4.2; // m from a fallen player to pull up at
+    this.stand = at.stand; // m from a fallen player to pull up at
     this.sim = new BoardSim(colliders, 0);
     this.sim.obstacles = false; // friends float over the small stuff: it keeps the group together (so no knock, wobble or speed wobble either: physics.js "Consequence")
     this.sim.wobbleFalls = false; // (and should they ever meet one, never a speed wobble)
     this.sim.slowFalls = false; // (they take a ford, a boulder garden or a split at V_FORD, V_BOULDER, V_SPLIT: never thrown for SLOW_CRASH)
     this.sim.rutFalls = false; // and ride ruts slowly (trailSpeed: V_RUT); a crossing may rock them, never throw them
     this.close = 0; // 0..1, closeness(player speed) smoothed: how far in the friend has come for the player's speed
-    this.follow = index === 0 ? 4 : 6; // m behind the player when following
+    this.follow = at.follow; // m behind the player when following
     this.mustChase = false; // true from our own fall until we are back in front
     this.left = false; // true from falling LEFT_BEHIND behind the follow spot until we are back in front
     this.behindT = 0; // s spent following
@@ -436,10 +454,11 @@ export class Buddy {
   /** Racing, in front of the player: the pace this friend holds on its own (RACE_PACE), wandering slowly. */
   racePace() {
     const [a, b] = RACE_PACE;
-    return a + (b - a) * (0.5 + 0.5 * Math.sin(this.age / RACE_PACE_T[this.index ? 1 : 0] + this.phase + 1.3));
+    return a + (b - a) * (0.5 + 0.5 * Math.sin(this.age / (this.index > 1 ? more(RACE_PACE_T_MORE, this.index) : RACE_PACE_T[this.index ? 1 : 0]) + this.phase + 1.3));
   }
   /** The speed this friend likes to ride at. */
   pace() {
+    if (this.index > 1) return more(PACE_MORE, this.index) + PACE_SWING * Math.sin(this.age / more(PACE_T_MORE, this.index) + this.phase);
     return PACE[this.index] + PACE_SWING * Math.sin(this.age / (this.index ? 37 : 29) + this.phase);
   }
   _yieldEvery() {
@@ -568,7 +587,7 @@ export class Buddy {
       const single = slowZone(_b.s, 20) || brushZone(_b.s, 20) || deckHold(_b.s) > 0;
       const narrow = this.index > 0 && single;
       const near = this.close;
-      const lead = Math.max(leadAt(this.lead, near), narrow ? leadAt(LEAD0, near) + FILE_GAP : 0);
+      const lead = Math.max(leadAt(this.lead, near), narrow ? leadAt(LEAD0, near) + FILE_GAP * this.index : 0); // (single file: one FILE_GAP behind the one before)
       const err = gap - lead; // > 0: further ahead than we mean to be
       if (gap >= 1) this.behindT = 0;
       if (gap >= CHASE_DONE) this.mustChase = this.left = false;
@@ -826,8 +845,11 @@ export class Buddy {
       return Math.max(Math.min(want, roll + 1), roll);
     }
     // a friend already thinking about it, further on than us: queue behind
-    const queued = this.mates.some((m) => m.ponder && m.ponder.drop === d && m.ponder.phase !== 'go' && m.s > _b.s);
-    const toStop = toLip - PONDER_HOLD - (queued ? PONDER_QUEUE : 0);
+    // (more than two friends: one PONDER_QUEUE behind each that is already there in front of us)
+    let ahead = 0;
+    for (const m of this.mates) if (m.ponder && m.ponder.drop === d && m.ponder.phase !== 'go' && m.s > _b.s) ahead++;
+    const queued = ahead > 0;
+    const toStop = toLip - PONDER_HOLD - ahead * PONDER_QUEUE;
     p.aside = 1 - smoothstep(4, 22, toStop);
     const playerPast = _p.s > d.s;
     if (p.phase === 'approach') {
@@ -850,9 +872,10 @@ export class Buddy {
     if (gap < PONDER_SEEN || playerPast) p.t += dt;
     if (!queued && toStop < 1) p.front += dt;
     if (queued) p.second = true; // (it stays the second to go after the one in front has gone)
+    if (ahead > (p.rank || 0)) p.rank = ahead; // (third, fourth ... in the queue: each follows PONDER_STAGGER later)
     if (playerPast) {
       p.after += dt;
-      if (p.after > PONDER_AFTER[p.second ? 1 : 0]) p.why = 'after';
+      if (p.after > PONDER_AFTER[p.second ? 1 : 0] + PONDER_STAGGER * Math.max(0, (p.rank || 0) - 1)) p.why = 'after';
     } else if (!queued && p.front > PONDER_FRONT && p.t > p.wait) p.why = 'alone';
     if (p.why) {
       p.phase = 'go';

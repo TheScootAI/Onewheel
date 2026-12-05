@@ -397,3 +397,37 @@ test('a fast player is not left: flat out in Skyline (26 to 27 mph where the tra
   w.run(60);
   for (const b of w.buddies) assert.ok(b.gap > -8, `z 3300 at 60 s: ${b.gap.toFixed(0)} m`);
 });
+
+// Any number of friends (the owner, 2026-12-05: "can you make it so I can select as many friends as I want to ride with me.  I want
+// to see how it performs."): the first two where they always were, the rest a column behind them; a ride with seven is sane.
+test('many friends: the first two unchanged, the rest a column; seven ride 60 s without overlapping, sticking or NaN', async () => {
+  const { slotOf, COLUMN_STEP } = await import('../src/rider/buddy.js');
+  assert.deepEqual(slotOf(0), { lead: 5, side: -0.55, stand: 2.6, follow: 4 });
+  assert.deepEqual(slotOf(1), { lead: 8.5, side: 0.55, stand: 4.2, follow: 6 });
+  for (let i = 2; i < 8; i++) {
+    assert.equal(slotOf(i).lead - slotOf(i - 1).lead, COLUMN_STEP);
+    assert.equal(Math.sign(slotOf(i).side), i % 2 ? 1 : -1, 'sides alternate');
+    assert.ok(Number.isFinite(new Buddy(i).pace()) && Number.isFinite(new Buddy(i).racePace()));
+  }
+  for (const [start, speed] of [[420, 6.2], [3300, 9]]) {
+    const w = crew({ start, friends: 7, speed });
+    const all = [w.player, ...w.buddies.map((b) => b.sim)];
+    const minDist = () => {
+      let m = Infinity;
+      for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) if (!all[i].crashed && !all[j].crashed) m = Math.min(m, Math.hypot(all[i].x - all[j].x, all[i].z - all[j].z));
+      return m;
+    };
+    assert.ok(minDist() > 3, `placed in a column with gaps (${minDist().toFixed(2)} m)`);
+    const from = w.buddies.map((b) => b.sim.z);
+    let worst = Infinity;
+    w.run(60, (t) => {
+      for (const s of all) assert.ok(Number.isFinite(s.x + s.z + s.v), 'no NaN');
+      if (t > 1) worst = Math.min(worst, minDist());
+    });
+    assert.ok(worst > 1.0, `nobody overlaps (nearest ${worst.toFixed(2)} m)`);
+    w.buddies.forEach((b, i) => {
+      assert.ok(b.sim.z - from[i] > 150, `friend ${i} rode on (${(b.sim.z - from[i]).toFixed(0)} m)`);
+      assert.ok(Math.abs(b.gap) < 150, `friend ${i} still with the group (${b.gap.toFixed(0)} m)`);
+    });
+  }
+});
