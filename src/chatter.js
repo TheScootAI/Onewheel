@@ -732,7 +732,7 @@ export class Chatter {
     this.rutOut = 0; // s since the wheel was last in ruts
     this.songUntil = 0; // the rut song is being sung until this time
     this.songCut = false; // a fall cut it (or a conversation's line) off: main.js stops the sound and clears this
-    this.pushbackArmed = true; // the friends mind the pushback once a ride, and once more after each fall of the player's
+    this.pushbackArmed = true; // the friends mind the pushback once a ride, never again (the owner: "only getting one push back comment from any friend per ride")
     this.steepAfter = null; // a tail fall's steepFall, held until the player is up: { upAt: s or null }
     this.convo = null; // the conversation being played: { id, turn }
     this.convoUntil = 0; // its line being spoken ends at this time
@@ -783,7 +783,6 @@ export class Chatter {
     switch (ev.type) {
       case 'crash': {
         if (ev.who === 'player') {
-          this.pushbackArmed = true;
           // a fall cuts the rut song off (the ouch must not wait behind a 9 s line); main.js stops the sound
           if (this.now < this.songUntil) {
             this.songUntil = 0;

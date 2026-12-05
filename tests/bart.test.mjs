@@ -112,7 +112,7 @@ test('a character without the lines says the ordinary one, and nothing else chan
   }
 });
 
-test('the Bart pushback warning uses up the pushback like the ordinary one (once a ride, and again after a fall)', () => {
+test('the Bart pushback warning uses up the pushback like the ordinary one (once a ride, not again after a fall)', () => {
   const ch = new Chatter(bank(), 4);
   ch.setBart('1');
   const pb = () => verbal(run(ch, 20)).filter((l) => l.event === 'pushback' || l.event === 'bartPush').length;
@@ -124,7 +124,7 @@ test('the Bart pushback warning uses up the pushback like the ordinary one (once
   ch.event({ type: 'crash', who: 'player', cause: 'rock' });
   run(ch, 20);
   ch.event({ type: 'pushback' });
-  assert.equal(pb(), 1, 'after a fall, once more');
+  assert.equal(pb(), 0, 'after a fall, still not again');
 });
 
 test('the Bart draws are their own stream: with no nosedive, the same seed says the same lines as without them', () => {

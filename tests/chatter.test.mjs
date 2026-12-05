@@ -727,7 +727,7 @@ test("a near miss: now and then a friend whoops (their own 'whoo'), never the pl
   assert.equal(none.length, 0);
 });
 
-test('pushback: the friends mention it the first time on a ride, then not again until after a fall; a new ride re-arms it', () => {
+test('pushback: the friends mention it the first time on a ride, then not again, not even after a fall; a new ride re-arms it', () => {
   const ch = new Chatter(bank(), 4);
   const pb = () => run(ch, 20).filter((l) => l.event === 'pushback').length;
   ch.event({ type: 'pushback' });
@@ -740,11 +740,8 @@ test('pushback: the friends mention it the first time on a ride, then not again 
   ch.event({ type: 'crash', who: 'player', cause: 'rock' });
   run(ch, 20);
   ch.event({ type: 'pushback' });
-  assert.equal(pb(), 1, 'after a fall, once more');
-  run(ch, 60);
-  ch.event({ type: 'pushback' });
-  assert.equal(pb(), 0, 'and then not again');
-  // a friend falling does not re-arm it; a new ride does
+  assert.equal(pb(), 0, 'after a fall, still not again');
+  // a friend falling does not re-arm it either; a new ride does
   ch.event({ type: 'crash', who: 0, cause: 'nosedive' });
   run(ch, 20);
   ch.event({ type: 'pushback' });
