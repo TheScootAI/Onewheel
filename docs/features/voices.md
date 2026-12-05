@@ -127,8 +127,8 @@ lines, one event each (`tutOn` ... `tutAgain`, `tutFinish`): Michelle 20, Pixie 
   `style.transition = 'none'` on `#air` to see a subtitle.
 - **Pushback comments are rare** (the owner: "The friends mention minding the pushback too much. First
   time is fine on a ride. And maybe after a fall."): `Chatter.pushbackArmed`. The friends say it once per
-  ride (armed again by `{ type: 'start' }`, the same place `newRide` is signalled) and once more after
-  each fall of the player's (a friend's fall does not count); it is used up only when a friend actually
+  ride (armed again by `{ type: 'start' }`, the same place `newRide` is signalled); since 2026-12-05 not again
+  after a fall either (the owner: "make sure we are only getting one push back comment from any friend per ride.  it gets annoying to hear it too many times"); it is used up only when a friend actually
   says it (nobody near enough: still armed). The old 45 s repeat is gone; `COOLDOWN.pushback` is 10 s, a
   safety only. `tests/chatter.test.mjs`.
 - **Rootbeer's rut song** (the owner: "Rootbeer is also known for singing a song in the ruts.  I forget how
