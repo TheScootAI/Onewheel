@@ -42,6 +42,7 @@ export const TIME_PRESETS = {
     glint: [9, 2.2], // the sun's glint on water, and a great lake's glitter path
     rayTint: [1.0, 0.9, 0.72],
     rayFade: false, // fade the shafts out before the march's reach (0.85 of the screen from the sun) ends in a visible ring
+    raySmooth: 0, // the shafts' grain (post.js): 0 each pixel's march starts at a white-noise offset; 1 a 2 x 2 ordered offset, and the grade reads them through four taps that average it away
     shadowBias: -0.0002,
     shadowNormalBias: 0.05,
     led: 1, // board LED bar brightness, times
@@ -92,6 +93,7 @@ export const TIME_PRESETS = {
     glint: [3, 1.1], // lower, so the orange sun stays orange on the water instead of clipping to white
     rayTint: [1.0, 0.7, 0.4],
     rayFade: true, // a low sun is on screen at the edge of the picture: the ring showed
+    raySmooth: 1, // ("When heading into the sunset it gets grainy": the white-noise march start was a grain over the shafts)
     shadowBias: -0.0004,
     shadowNormalBias: 0.09,
     led: 1.6,
