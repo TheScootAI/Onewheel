@@ -72,7 +72,7 @@ Skills: `.claude/skills/`. Hooks (`.claude/settings.json`): `session-start.sh` i
   - **Speed is top centre; the timer, battery, distance, health and `#top` top left** ("The speed should be in the top center of the screen.  And then move the timer to where the speed is now"). `#top` "TOP 26.0 mph · BEST 27.4" ("we should record your top speed in the upper left"; `tf-top-speed`); a best toasts "New top speed 26.0 mph". `speed.md`.
   - **Friends, not a race.** Any of the other riders can come along (`MAX_FRIENDS` 8) ("we are friends on an adventure ride together"): they let you pass ("if I send it and get in front for a bit that is fine"), catch up and take the front again ("the closest to a race we get"). No timer, positions or score; the taunt is opt-in ("Taunt"). Picked on the Friends step (Solo = none); "friends should default to Howlau and Gent". `friends.md`.
 - **How steep is "steep"**: +18 m over 30 m (about 107% grade), climbed with side-to-side turns ("When I had said STEEP, I meant this!"); no mountain-grade defaults. `editor.md`.
-- The owner plays on a phone held sideways (about 844 x 390 CSS px). Default is **High** everywhere, a phone included ("default to high quality not low", 2026-11-29): `pickQuality`, key `tf-quality-v2`; `adapt.js` sheds load. Ultra Lite was removed ("ultra lite is still unplayable.  So no need for it."). The title screen must fit that height (`index.html`); for performance ask for the pause menu's FPS readout.
+- The owner plays on a phone held sideways (about 844 x 390 CSS px). Default is **High** everywhere, a phone included ("default to high quality not low", 2026-11-29): `pickQuality`, key `tf-quality-v2`; `adapt.js` sheds load. Ultra Lite was removed ("ultra lite is still unplayable.  So no need for it."). The title screen must fit that height (`index.html`); for performance ask for the pause menu's FPS readout. **FPS readout** (the owner: "The fos always says 30 when i turn it on in the game.  And it is not true"): counts raw rAF timestamps (`fpsmeter.js`), not the clamped game dt: `58 fps (worst 31 ms)`, `30 Hz pace` when the browser itself paces frames; tail info on line 2. `graphics-pass.md`.
 - **Sound has to be heard on the phone's own speaker** ("I am not hearing sound"). Keep all three fixes (a tap, the silent switch, `LEVEL`: `sound.md`). The owner then said "the voices need to be louder": `VOICE_RMS` 0.11 / `VOICE_PEAK` 0.41, and the riding bed ducks to `DUCK` 0.4 under a spoken line. Later: "sound is not working from the start, i have to go in and adjust the sound to get it to work" (`sound.start()` on the first tap). Then "the sound is gone until i touch the screen again": pause only mutes. **There is no sound on / off control** (removed at the owner's request, 2026-11-29). The wind is muted ("lets try muting the background \"Wind\" sound": `WIND_LEVEL` 0, `sound.md`).
 - **The tyre on dirt is the sound the owner cares about** ("the sound of the tire going over dirt when you are on a trail that is VERY ASMR"): `gritBuffer` in `audio.js`, separate grains. Made sandier: "less gravel and more sandy"; the gravel was "annoying, not ASMR" (10 dB down), "a smidge lower" (2 dB); then "still hard on the ears": `GRIT_LEVEL` 0.12. `sound.md`.
 - **Bridge planks** ("a sound effect for going over bridges that sounds like going over wood planks. Thump Thump Thump Thump Thump real fast"): `Sound._planks()`; `sound.md`.
@@ -106,6 +106,7 @@ src/
   camera.js  chase camera: four views, calm in a wipe-out
   hud.js  speed, battery, distance, health, TOP / BEST, toasts
   audio.js voiceslice.js  all sound, synthesised; voice lines from sprites, decoded LRU
+  fpsmeter.js  the FPS readout's numbers, from raw rAF timestamps
   post.js speedblur.js  light shafts, bloom, grade; speed edge blur
   chatter.js  who says what, when
   course.js sectionload.js  which ride (always endless); ?section=
@@ -149,7 +150,7 @@ tests/
 
 ## Rules that keep it working
 
-**Headless-testable core** (tests and autopilot depend on it) must not import three.js or touch the DOM: `{util,controls,adapt,ambulance,health,voiceslice,course,timeofday,boardstyle,styles,menuflow,riderload,padnav,rumble,segments,pileup,chatter,tutorial,sectionload,checkpoints}.js`, `rider/{physics,buddy,idle,dims,ragdoll,stepoff}.js`, `world/{land,fauna,passersby,lakeplan,paper,treemetrics,sidewinder,skillplan,brushplan,slowplan,bermjumps,burnplan,meadowcards,vistaplan,sections,sectioncheck}.js`.
+**Headless-testable core** (tests and autopilot depend on it) must not import three.js or touch the DOM: `{util,controls,adapt,ambulance,health,voiceslice,fpsmeter,course,timeofday,boardstyle,styles,menuflow,riderload,padnav,rumble,segments,pileup,chatter,tutorial,sectionload,checkpoints}.js`, `rider/{physics,buddy,idle,dims,ragdoll,stepoff}.js`, `world/{land,fauna,passersby,lakeplan,paper,treemetrics,sidewinder,skillplan,brushplan,slowplan,bermjumps,burnplan,meadowcards,vistaplan,sections,sectioncheck}.js`.
 
 **One world function.** Physics, meshing, placement all sample `land.js`; no mesh has its own ground. Endless: per-cell, seeded, `CellCache`.
 

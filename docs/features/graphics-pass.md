@@ -696,3 +696,14 @@ From "Graphics pass":
 (the owner: "Try doing a graphics optimization pass like mentioned above.  And loosening the garden spacing still feels like it would help.  After that do another code review.  We have over night for you to work.  Could loosen the tree spacing away from the trail as well if it would help.") `post.js`, `env.js`, `forest.js` `THIN_CURVES`; `tools/gpucost.cjs`.
 Details: `docs/features/graphics-pass.md`.
 ```
+
+## FPS readout, raw timestamps (2026-12-05)
+
+The owner: "The fos always says 30 when i turn it on in the game.  And it is not true". No bug in the old count was found (`THREE.Timer` r187 returns the real gap between `update(time)` calls; `hud.update` runs once per rAF), but it summed the game's dt, clamped at 0.1 s, and could not tell a real device cap from a bug. `src/fpsmeter.js` now takes the raw `requestAnimationFrame` timestamp (`main.js` `frame(time)`), every half second:
+
+```
+58 fps (worst 31 ms)
+high  844x390  1.06M tris  155 calls
+```
+
+Frames per real second, the slowest frame gap in that half second, `30 Hz pace` when every gap is a steady ~33 ms (the browser or iOS Low Power Mode caps rAF at 30 Hz: the number is then honest), and `N cb/M drawn` if callbacks and drawn frames differ. A gap over 1 s (hidden tab) restarts the window. `tests/fpsmeter.test.mjs`, `tests/hud.test.mjs`. The older example `60 fps  low  844x390 ...` above is the old one-line format.

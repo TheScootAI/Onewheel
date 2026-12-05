@@ -2388,6 +2388,7 @@ async function boot() {
   let frames = 0;
   const maxFrames = +(params.get('frames') || 0); // test hook: stop the loop after N frames
   function frame(time) {
+    hud.fpsMeter.frame(time); // (the readout counts raw rAF timestamps, not the clamped dt below)
     timer.update(time);
     const dt = Math.min(0.1, timer.getDelta());
     if (state === 'workshop') {
