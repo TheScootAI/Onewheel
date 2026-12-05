@@ -172,6 +172,30 @@ in `day` and its GLSL is left out of the day's text):
   on High still glares white round the sun (bloom plus shafts), about as it did before; Medium
   and Ultra were not shot; the title screen and the Workshop at sunset were not looked at again.
 
+## Grain looking into the sun (2026-12-05)
+
+The owner: "When heading into the sunset it gets grainy.  Is that fixable without sacrificing fps?"
+
+- **The cause: the post shafts' march start** (`post.js` `RAYS_FRAG`). Each shafts pixel starts its 28 steps
+  toward the sun a white-noise fraction of a step along (`owHash(gl_FragCoord)`), so the steps do not band.
+  At a sunset the shafts are strong (`rays` 0.85, fed only near the sun) and their edges are the trunks and
+  crowns, so neighbouring pixels landed on different sides of an edge: a speckle over the whole glow, fixed
+  to the screen while the shafts move under it. Shown by drawing the same frame with the shafts on and off
+  (`raysOn`) and looking at the difference (x3): before, speckled; after, smooth. Bloom (a gaussian at a
+  quarter size and less) and MSAA were ruled out the same way; the speed blur was not tried (off below 7 m/s).
+- **The fix** (`raySmooth`, a sunset's only; by day 0 and the shader text is the Original's, byte for byte,
+  `tests/original-shader.test.mjs` unchanged): the start is a 2 x 2 ordered pattern of the shafts' own pixels
+  (0, 1/2, 1/4, 3/4 of a step), and the grade reads the shafts through four bilinear taps half a shafts' pixel
+  off on the diagonals. Those four taps weigh the four offsets exactly alike wherever the pixel falls, so each
+  pixel sees 4 x 28 evenly spaced steps and nothing of the pattern is left. The ordered start alone (no taps)
+  was tried: a regular dot grid, worse than the grain (the "hatch" of interleaved gradient noise, above).
+  A first try with `fract(dot(floor(p), (0.5, 0.25)))` was period 4 in y: the taps could not cancel it.
+- **Cost**: no new pass, buffer or step: the shafts still march 28 steps at half size (7 screens of reads).
+  The grade reads the shafts 4 times instead of once, only while they are on (facing the sun): 3 more reads a
+  screen pixel from a quarter-size texture (cache-friendly; 12 post draws and the same targets before and
+  after, `tools/gpucost.cjs --time sunset`). No GPU here: the frame rate on the phone is not measured.
+- **Not checked**: the look on the owner's phone screen and in motion.
+
 ## Branches popping out of the beams (2026-12-01)
 
 The owner: "The lighting looks great at sunset but causes the branches to "pop in".  It is like they

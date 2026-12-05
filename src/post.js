@@ -36,6 +36,21 @@ const SPLIT_TONE = TIME.grade
   : /* glsl */ `c = mix(c * vec3(0.96, 1.0, 1.05), c * vec3(1.04, 1.0, 0.95), smoothstep(0.05, 0.9, l));
       c = mix(vec3(l), c, 1.07);`;
 
+// The shafts' grain (TIME.raySmooth; a sunset's). Each pixel's march starts a fraction of a step along its ray so the
+// steps do not band. By day that fraction is white noise (the Original text, unchanged). Looking into a sunset the shafts
+// are strong and their edges sharp, and that noise was a grain over the whole glow, fixed to the screen while the shafts
+// moved under it (the owner: "When heading into the sunset it gets grainy"). With raySmooth the fraction is a 2 x 2
+// ordered pattern of the shafts' own pixels (0, 1/2, 1/4, 3/4), and the grade reads the shafts through four bilinear
+// taps half a shafts' pixel off on the diagonals, which weigh the four offsets exactly alike: each pixel then has the
+// four marches' 4 x RAY_SAMPLES evenly spaced steps between them, and no noise is left. No more steps, no new pass.
+const RAY_START = TIME.raySmooth ? 'dot(mod(floor(gl_FragCoord.xy), 2.0), vec2(0.5, 0.25))' : 'owHash(gl_FragCoord.xy)';
+const RAY_READ = TIME.raySmooth
+  ? /* glsl */ `if (uRays > 0.0) {
+        vec2 owRt = 0.5 / vec2(textureSize(tRays, 0));
+        c += 0.25 * (texture2D(tRays, vUv + owRt).rgb + texture2D(tRays, vUv - owRt).rgb + texture2D(tRays, vUv + vec2(owRt.x, -owRt.y)).rgb + texture2D(tRays, vUv - vec2(owRt.x, -owRt.y)).rgb) * uRays;
+      }`
+  : 'if (uRays > 0.0) c += texture2D(tRays, vUv).rgb * uRays;';
+
 const RAYS_FRAG = /* glsl */ `
   uniform sampler2D tScene;
   uniform vec2 uSun;
@@ -46,7 +61,7 @@ const RAYS_FRAG = /* glsl */ `
     vec2 delta = uSun - vUv;
     float dist = length(delta * vec2(uAspect, 1.0));
     delta *= min(1.0, 0.85 / max(dist, 1e-3)) / float(RAY_SAMPLES);
-    vec2 uv = vUv + delta * owHash(gl_FragCoord.xy);
+    vec2 uv = vUv + delta * ${RAY_START};
     vec3 acc = vec3(0.0);
     float w = 1.0;
     for (int i = 0; i < RAY_SAMPLES; i++) {
@@ -380,7 +395,7 @@ const GRADE_FRAG = /* glsl */ `
 #ifdef FANS
       c += owFanLight(vUv);
 #endif
-      if (uRays > 0.0) c += texture2D(tRays, vUv).rgb * uRays;
+      ${RAY_READ}
       if (uBloom > 0.0) c += texture2D(tBloom, vUv).rgb;
       c *= 1.0 - (uVignette + uSpeed * 0.18) * smoothstep(0.12, 0.62, dot(p, p));
       // gentle split tone: cool shadows, warm highlights

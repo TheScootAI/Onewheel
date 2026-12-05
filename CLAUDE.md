@@ -361,6 +361,7 @@ Details: `step-off.md`.
 ### Time of day
 (the owner: "The ride should be at sunset time too".) Day (default, unchanged, the easy level) or Sunset (the harder one: "We should mark that the Daytime level is easy and the Sunset level is harder. The visability is tougher....and it is awesome.", tagged on the picker). `src/timeofday.js`, `env.js`, `post.js`; `timeofday.test`.
 Must not break: the light is baked into shader text at boot, so a change reloads; judge the palette with post on.
+Then "When heading into the sunset it gets grainy.  Is that fixable without sacrificing fps?": the shafts' march start, ordered and averaged (`raySmooth`).
 Details: `time-of-day.md`.
 
 ### Controller
