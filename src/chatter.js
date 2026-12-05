@@ -760,6 +760,11 @@ export class Chatter {
     this.convoDue = this.convoForce != null ? CONVO.soon : this._range(CONVO.first);
   }
 
+  /** Reseed the catch phrase's own draws (main.js passes the clock), so its moment differs each visit; tests leave it on the fixed seed. */
+  reseedCatch(salt) {
+    this.crng = makeRng((salt ^ 0x5eed) >>> 0 || 1);
+  }
+
   /** The `?bart=` switch (main.js): '1' every nosedive and pushback reaction is a Bart Miller one, '0' none, else now and then. */
   setBart(mode) {
     this.bartMode = mode === '1' || mode === 1 || mode === true ? true : mode === '0' || mode === 0 || mode === false ? false : null;

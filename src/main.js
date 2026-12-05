@@ -754,6 +754,7 @@ async function boot() {
   };
   // conversations (chatter.js CONVOS): ?convo=0 none, ?convo=3 the third about 5 s into the ride; another order each visit
   chatter.setConvo(params.get('convo'), Date.now());
+  chatter.reseedCatch(Date.now()); // (the catch phrase's moment differs every visit)
   // Bart Miller nods at a nosedive or the pushback (chatter.js BART): ?bart=1 every time (for trying them), ?bart=0 never
   chatter.setBart(params.get('bart'));
   // the first passer-by of each kind in a ride always speaks, when its recording is in (passersby.js FIRST_KINDS)
