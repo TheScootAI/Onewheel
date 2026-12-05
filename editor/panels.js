@@ -542,6 +542,11 @@ export class Panels {
         ${this.gate.dropped.length ? '<div style="margin-top:4px"><button id="btnDeleteDropped" class="danger">Delete the dropped items</button></div>' : ''}</div>`;
     }
 
+    const outsideN = this.model.outside().length;
+    if (outsideN) {
+      verdictHtml += `<div style="margin:4px 0"><button id="btnDeleteOutside" class="danger" style="width:100%">Delete the ${outsideN} item${outsideN === 1 ? '' : 's'} outside the zone</button></div>`;
+    }
+
     const valHtml = this.issues.length
       ? this.issues
           .map((iss) => {
@@ -600,6 +605,14 @@ export class Panels {
 
     const delDropped = document.getElementById('btnDeleteDropped');
     if (delDropped) delDropped.onclick = () => this.deleteDropped();
+    const delOutside = document.getElementById('btnDeleteOutside');
+    if (delOutside) {
+      delOutside.onclick = () => {
+        const n = this.model.removeOutside();
+        this.select(null);
+        this.showBanner(`Deleted ${n} item${n === 1 ? '' : 's'} outside the zone (Ctrl+Z undoes).`, true);
+      };
+    }
     this.listEl.querySelectorAll('[data-sel-kind]').forEach((el) => {
       const sel = { kind: el.dataset.selKind, id: el.dataset.id };
       el.onclick = () => this.select(sel);
@@ -828,7 +841,12 @@ export class Panels {
         return;
       }
       this.banner = null;
-      this.model.setZone(a, b);
+      const r = this.model.applyZone(a, b);
+      if (r.carried) {
+        this.showBanner(`Moved the zone to ${a} to ${b} and brought everything in the section with it (Ctrl+Z undoes).${r.outside.length ? ` ${r.outside.length} item${r.outside.length === 1 ? '' : 's'} still fall outside: see Validation.` : ''}`, true);
+      } else if (r.outside.length) {
+        this.showBanner(`${r.outside.length} item${r.outside.length === 1 ? ' is' : 's are'} now outside the zone: drag ${r.outside.length === 1 ? 'it' : 'them'} in, or use "Delete the items outside the zone" under Validation.`, false);
+      }
     };
 
     const extBtn = document.getElementById('btnExtendZone');

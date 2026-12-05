@@ -122,3 +122,34 @@ test('onChange fires once per edit and per undo / redo', () => {
 
   assert.deepEqual(events, ['add', 'move', 'setParam', 'undo', 'redo', 'remove']);
 });
+
+test('applyZone: a zone moved clear of the old one carries the section with it; undo restores it exactly', () => {
+  const m = new Model(emptyDocument({ a: 3790, b: 3960 }, 'Test', 'Rider'));
+  m.add('berm', 3830);
+  m.addHeightPoint(3824.5, 2, 30);
+  m.addCurvePoint(3860, 3, 30);
+  m.addTerrainPoint(3886.5, 10, 4, 10);
+  const before = snap(m.doc);
+  const r = m.applyZone(200, 1000);
+  assert.equal(r.carried, true);
+  assert.deepEqual(r.outside, []);
+  assert.deepEqual(m.doc.zone, { a: 200, b: 1000 });
+  assert.equal(m.doc.features[0].s, 240);
+  assert.equal(m.doc.height[0].s, 234.5);
+  assert.equal(m.doc.terrain[0].s, 296.5);
+  m.undo();
+  assert.deepEqual(m.doc, before);
+});
+
+test('applyZone: an overlapping change only moves the bounds; removeOutside deletes what is left out', () => {
+  const m = new Model(emptyDocument({ a: 3790, b: 3960 }, 'Test', 'Rider'));
+  m.add('berm', 3830);
+  m.addHeightPoint(3940, 2, 30);
+  const r = m.applyZone(3790, 3900);
+  assert.equal(r.carried, false);
+  assert.equal(r.outside.length, 1);
+  assert.equal(m.removeOutside(), 1);
+  assert.equal(m.doc.height.length, 0);
+  assert.equal(m.doc.features.length, 1);
+  assert.deepEqual(m.outside(), []);
+});

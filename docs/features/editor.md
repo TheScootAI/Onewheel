@@ -258,6 +258,10 @@ annoying to have to go in and then find out it is not there."
 - **Test ride and Ride from here are off** while there is any error or anything the game would drop: the button's
   tooltip and a line in the validation box say what, with **Delete the dropped items** and **Ride anyway**. A
   dropped item's line says where it would go; an outside-zone one has **Extend the zone to include it**.
+  (2026-12-05, the owner's screenshot: "I am getting these errors.": Apply zone 200 to 1000 on the sample left
+  height points at z 3824 to 3886.) Apply zone with a zone clear of the old one now carries the whole section
+  along (`Model.applyZone`, one undo step); **Delete the N items outside the zone** (`Model.removeOutside`)
+  clears strays. `tests/editor-model.test.mjs`.
 - Stale panel after deleting (the owner: "I deleted all the items and made the trail straight here"): no stale
   refresh was found (model change, `syncAll`, `validateWithVerdict`, `setIssues`; Delete the dropped items refreshes
   to RIDABLE at once, headless). The likely cause was curve points left with a small `dx`: only `dx` exactly 0 is

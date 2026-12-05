@@ -102,6 +102,30 @@ class SetZoneCommand {
   }
 }
 
+// Move the zone and everything in it by the same amount (one undo step, restored exactly).
+class CarryZoneCommand {
+  constructor(doc, newZone) {
+    this.type = 'setZone';
+    const delta = newZone.a - doc.zone.a;
+    const shift = (v) => Math.round((v + delta) * 2) / 2;
+    this.before = { zone: clone(doc.zone) };
+    this.after = { zone: { a: newZone.a, b: newZone.b } };
+    for (const key of ['features', 'curve', 'height', 'terrain']) {
+      if (!Array.isArray(doc[key])) continue;
+      this.before[key] = clone(doc[key]);
+      this.after[key] = doc[key].map((p) => ({ ...clone(p), s: shift(p.s) }));
+    }
+  }
+
+  execute(doc) {
+    for (const [k, v] of Object.entries(this.after)) doc[k] = clone(v);
+  }
+
+  undo(doc) {
+    for (const [k, v] of Object.entries(this.before)) doc[k] = clone(v);
+  }
+}
+
 class SetMetaCommand {
   constructor(oldName, oldAuthor, newName, newAuthor) {
     this.type = 'setMeta';
@@ -290,6 +314,48 @@ export class Model {
     }
     if (this.doc.zone.a === a && this.doc.zone.b === b) return;
     this._exec(new SetZoneCommand(this.doc.zone, { a, b }));
+  }
+
+  /** Every feature and sculpt point (curve, height, terrain) as { kind, id, s }. */
+  items() {
+    const out = this.doc.features.map((f) => ({ kind: 'feature', id: f.id, s: f.s }));
+    for (const key of ['curve', 'height', 'terrain']) for (const p of this.doc[key] ?? []) out.push({ kind: key, id: p.id, s: p.s });
+    return out;
+  }
+
+  /** The items that lie outside zone (a, b): the game never lays them. */
+  outside(a = this.doc.zone.a, b = this.doc.zone.b) {
+    return this.items().filter((it) => (it.kind === 'feature' ? it.s < a || it.s > b : it.s <= a || it.s >= b));
+  }
+
+  /**
+   * Apply a new zone from the zone fields. A zone that no longer overlaps the old one is a MOVE:
+   * everything in the section goes with it (same offsets from the zone start). Otherwise only the bounds change.
+   * Returns { carried, outside } (outside: ids left outside the new zone).
+   */
+  applyZone(a, b) {
+    if (!Number.isFinite(a) || !Number.isFinite(b) || a >= b) {
+      throw new Error(`applyZone: a (${a}) must be strictly less than b (${b})`);
+    }
+    const { a: oa, b: ob } = this.doc.zone;
+    const moved = b <= oa || a >= ob;
+    const hasItems = this.items().length > 0;
+    if (moved && hasItems) {
+      this._exec(new CarryZoneCommand(this.doc, { a, b }));
+      return { carried: true, outside: this.outside().map((it) => it.id) };
+    }
+    this.setZone(a, b);
+    return { carried: false, outside: this.outside().map((it) => it.id) };
+  }
+
+  /** Delete every item outside the zone. Returns how many went. */
+  removeOutside() {
+    const gone = this.outside();
+    for (const it of gone) {
+      if (it.kind === 'feature') this.remove(it.id);
+      else this._removePoint(it.kind, it.id);
+    }
+    return gone.length;
   }
 
   /** Update section name and author. */
