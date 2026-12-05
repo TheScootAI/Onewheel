@@ -61,7 +61,7 @@ The same list is in the game: **Controls** on the title screen's Ride step (and 
 | `A` `D` / `←` `→` | Carve left / right. In the air, steering harder than you took off with twists the board: land crooked and you bail (the faster you go, the smaller the angle that does it) |
 | `Shift` | Gentle lean |
 | Mouse drag / wheel | Look around / zoom (a press of `C` drops the zoom) |
-| `C` | Next camera view: Closest, Normal, Far, Farthest (kept on the device; gamepad D-pad ← →, touch the Cam button under Jump). Gamepad D-pad ↑ ↓ held zooms |
+| `C` | Next camera view: Closest, Normal, Far, Farthest (kept on the device; gamepad D-pad ← →, touch the Cam button under Jump). Gamepad D-pad ↑ ↓: one step closer / farther through the four views (no wrap) |
 | `Space` | Jump: letting go is the jump. Pull back on the left stick (S) as you land to stick a hard landing. Hold it to preload (the rider sinks lower and lower) and let go as the wheel meets a rock or root to bonk off it for real air, more the longer you held (full at 0.6 s); push forward (W, the left stick) as you let go for a boosted bonk. Let go at the lip of a kicker or drop for more air. A tap is a small hop |
 | `R` | Reset onto the trail |
 | `B` (hold) | Look behind: the camera switches at once to the front of the board looking back, and straight back when you let go (gamepad RB / R1); on touch, hold the Look button |

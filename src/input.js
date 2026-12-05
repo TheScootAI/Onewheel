@@ -371,7 +371,7 @@ export class Input {
         if (p && !this.padPrev[j]) this.actions.push('pad:' + name);
         this.padPrev[j] = p;
       });
-      this.padZoom = (pressed(13) ? 1 : 0) - (pressed(12) ? 1 : 0); // D-pad down: zoom out, up: in (riding only: main.js)
+      this.padZoom = 0; // (the D-pad up / down are one-step camera presses now: padnav.js camnear / camfar; the wheel still zooms)
       this.padSticks = { lx, ly, rx, ry, lt, rt };
       this.padDir = pointing({ up: pressed(12), down: pressed(13), left: pressed(14), right: pressed(15) }, lx, ly, this.padDir);
     } else this.padDir = null;

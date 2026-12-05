@@ -217,8 +217,9 @@ test('what each button does on each screen', () => {
   assert.equal(actionFor(null, 'a'), null);
 });
 
-test('D-pad up / down are no presses while riding: Redwood has no speed picker any more; held, they zoom (input.js padZoom)', () => {
-  for (const b of ['up', 'down']) assert.equal(actionFor('riding', b), null, b);
+test('D-pad up / down while riding are one camera step closer / farther (no speed picker, no held zoom)', () => {
+  assert.equal(actionFor('riding', 'up'), 'camnear');
+  assert.equal(actionFor('riding', 'down'), 'camfar');
 });
 
 test('X / Square while riding is the step-off button (a quick stop moving), and is listed everywhere', () => {
@@ -256,7 +257,7 @@ test('the Controls screen lists every control, the device in use first, in the p
   // the speed picker is not a control any more (Redwood rides like Skyline): never listed here (the D-pad is the camera now)
   assert.ok(!/mph \/|10, 15|STOP/.test(ps + xb + keys + text('xbox', 'touch')));
   assert.ok(!/D-pad.*speed/.test(ps + xb), 'the D-pad is not the speed');
-  for (const want of ['D-pad ← → = camera view', 'D-pad ↑ ↓ = zoom']) assert.ok(ps.includes(want) && xb.includes(want), want);
+  for (const want of ['D-pad ↑ ↓ = camera: one step closer / farther (4 steps)', 'D-pad ← → = camera: next / previous view']) assert.ok(ps.includes(want) && xb.includes(want), want);
   assert.ok(text('xbox', 'touch').includes('Cam = camera view'));
 });
 

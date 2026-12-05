@@ -62,7 +62,7 @@ try/catch: none or an unknown id is Normal); the zoom is never kept, so a reload
 screen's backdrop is always framed as Normal (`chase.plain`, set in `tick()`): the rider and friends steps are laid out
 for it; the ride glides out to the picked view.
 
-**Zoom** on top of the view: the mouse wheel (`wheelZoom`) or gamepad **D-pad up / down held** (in / out, `ZOOM_PAD` 3 m/s,
+**Zoom** on top of the view: the mouse wheel (`wheelZoom`) or (until 2026-12-05) gamepad D-pad up / down held (`ZOOM_PAD` 3 m/s, now unused: up / down are one-step camera presses, `controller.md`;
 `input.padZoom`: read from buttons 12 / 13, not a stick, so `Input._sticks()` is unchanged and the sticks stay speed and
 steer only). The arm (view + zoom) always stays within `ZOOM_MIN` 2.2 to `ZOOM_MAX` 11 m (`zoomed`). In the menus the
 D-pad still moves the ring (`padnav.js` riding actions only: `right: 'camview'`, `left: 'camprev'`); the Workshop keeps its

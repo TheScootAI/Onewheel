@@ -49,7 +49,7 @@ import { Friends } from './rider/friends.js';
 import { RIDER_SPACE, Taunt } from './rider/buddy.js';
 import { PileUp } from './pileup.js';
 import { Dust } from './rider/dust.js';
-import { ChaseCamera, loadCamView, saveCamView, ZOOM_PAD } from './camera.js';
+import { ChaseCamera, CAM_VIEWS, loadCamView, saveCamView, ZOOM_PAD } from './camera.js';
 import { Input } from './input.js';
 import { Rumble, fallFeel, rutScale } from './rumble.js';
 import { PadUI } from './padui.js';
@@ -1054,6 +1054,15 @@ async function boot() {
   function camView(dir) {
     if (state !== 'riding' || cardOpen) return;
     const v = chase.cycleView(dir);
+    saveCamView(chase.view);
+    hud.toast(`Camera: ${v.name}`, 1400);
+  }
+  /** One step closer (dir -1) or farther (1) among the four camera views, stopping at the closest and the farthest (D-pad up / down). */
+  function camStep(dir) {
+    if (state !== 'riding' || cardOpen) return;
+    const i = Math.max(0, Math.min(CAM_VIEWS.length - 1, chase.view + dir));
+    if (i === chase.view) return;
+    const v = chase.setView(i);
     saveCamView(chase.view);
     hud.toast(`Camera: ${v.name}`, 1400);
   }
@@ -2257,6 +2266,10 @@ async function boot() {
         return;
       case 'stepoff':
         doStepOff();
+        return;
+      case 'camnear':
+      case 'camfar':
+        camStep(what === 'camfar' ? 1 : -1);
         return;
       case 'camview':
       case 'camprev':

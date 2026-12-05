@@ -157,7 +157,7 @@ test('a resize changes only the aspect: the rider takes the same share of the sc
   assert.equal(chase.distBase, 3.7, 'and the arm never moves for it');
 });
 
-test('gamepad: D-pad up / down held is the zoom (in / out), left / right the views; the sticks stay speed and steer', () => {
+test('gamepad: D-pad up / down press one camera step (closer / farther), left / right the views, no held zoom; the sticks stay speed and steer', () => {
   const NB = 17;
   const full = (axes = [0, 0, 0, 0], down = []) => ({
     id: 'DualSense Wireless Controller',
@@ -172,10 +172,12 @@ test('gamepad: D-pad up / down held is the zoom (in / out), left / right the vie
   input.takeActions();
   pads = [full([0, 0, 0, 0], [12])]; // D-pad up
   input.poll();
-  assert.equal(input.padZoom, -1, 'up: in');
+  assert.equal(input.padZoom, 0, 'up is a step press now, not a held zoom');
+  assert.ok(input.takeActions().includes('pad:up'));
   pads = [full([0, 0, 0, 0], [13])]; // D-pad down
   input.poll();
-  assert.equal(input.padZoom, 1, 'down: out');
+  assert.equal(input.padZoom, 0, 'down likewise');
+  assert.ok(input.takeActions().includes('pad:down'));
   assert.deepEqual([input.thr, input.steer, input.orbitX, input.orbitY, input.zoom], [0, 0, 0, 0, 0], 'the D-pad is no stick and adds no wheel zoom');
   pads = [full([0, -1, 1, 0])]; // left stick forward, right stick right
   input.poll();
@@ -186,8 +188,8 @@ test('gamepad: D-pad up / down held is the zoom (in / out), left / right the vie
   assert.equal(input.padZoom, 0, 'no pad: no zoom');
   assert.equal(actionFor('riding', 'right'), 'camview');
   assert.equal(actionFor('riding', 'left'), 'camprev');
-  assert.equal(actionFor('riding', 'up'), null, 'up / down are held, not presses');
-  assert.equal(actionFor('riding', 'down'), null);
+  assert.equal(actionFor('riding', 'up'), 'camnear', 'up / down: one step closer / farther');
+  assert.equal(actionFor('riding', 'down'), 'camfar');
   for (const b of ['rb', 'rt', 'a']) assert.notEqual(actionFor('riding', b), 'camview', `${b} keeps its job`);
   assert.equal(actionFor('menu', 'right'), null, 'the menus keep the D-pad for moving the ring');
   assert.ok(BUTTONS.includes('left') && BUTTONS.includes('right'));

@@ -164,7 +164,7 @@ const ACTIONS = {
   workshop: { a: 'activate', b: 'close', start: 'close' },
   over: { a: 'activate', b: 'menu', start: 'again' },
   times: { a: 'activate', b: 'closeTimes', start: 'closeTimes' },
-  riding: { start: 'pause', y: 'respawn', lb: 'taunt', x: 'stepoff', right: 'camview', left: 'camprev' }, // (LB / L1: the taunt, docs/features/taunt.md; X / Square: step off, a quick stop moving: step-off.md)
+  riding: { start: 'pause', y: 'respawn', lb: 'taunt', x: 'stepoff', right: 'camview', left: 'camprev', up: 'camnear', down: 'camfar' }, // (LB / L1: the taunt, docs/features/taunt.md; X / Square: step off, a quick stop moving: step-off.md)
 };
 export const actionFor = (screen, btn) => (ACTIONS[screen] && ACTIONS[screen][btn]) || null;
 
@@ -221,8 +221,8 @@ export function controlsHelp(fam = 'xbox', first = 'keys') {
         [L('lb'), 'taunt your friends (again: back to friendly)'],
         [L('x'), 'quick stop, step off the board (again or push on: back on)'],
         [L('y'), 'back on the board (reset)'],
-        [`${L('dpad')} ← →`, 'camera view: Normal, Far, High, Close'],
-        [`${L('dpad')} ↑ ↓`, 'zoom the camera in / out'],
+        [`${L('dpad')} ↑ ↓`, 'camera: one step closer / farther (4 steps)'],
+        [`${L('dpad')} ← →`, 'camera: next / previous view'],
         [L('start'), 'pause and menu'],
       ],
     },
@@ -238,7 +238,7 @@ export function controlsHelp(fam = 'xbox', first = 'keys') {
         ['G', 'taunt your friends (again: back to friendly)'],
         ['X', 'quick stop, step off the board (again or push on: back on)'],
         ['R', 'back on the board (reset)'],
-        ['C', 'camera view: Normal, Far, High, Close'],
+        ['C', 'camera view: Closest, Normal, Far, Farthest'],
         ['P or Esc', 'pause and menu'],
         ['U · F', 'mph or km/h · frame rate'],
         ['drag · wheel', 'look around · zoom (C: back to the view)'],
@@ -256,7 +256,7 @@ export function controlsHelp(fam = 'xbox', first = 'keys') {
         ['hold Look', 'look behind (the small buttons round Jump)'],
         ['Stop', 'quick stop, step off the board (again or push on: back on)'],
         ['Taunt', 'taunt your friends (again: back to friendly; riding with friends)'],
-        ['Cam', 'camera view: Normal, Far, High, Close (under Jump)'],
+        ['Cam', 'camera view: Closest, Normal, Far, Farthest (under Jump)'],
       ],
     },
   ];
