@@ -146,6 +146,11 @@ unchanged. `?speedscale=1` is the old pace, `?speedscale=1.35` (0.5 to 3) tries 
 remembered (`?speedscale=default` forgets it); the build line shows a pace that is not the default
 (`docs/features/speed.md`).
 
+**Camera lag**: the chase camera follows a smoothed heading, slower at walking pace, so weaving
+through boulders no longer jerks the view about; turns at speed still show the way ahead.
+`?camlag=0` is the old camera, `?camlag=2` (0 to 4) lags more and is remembered (`?camlag=default`
+forgets it) (`docs/features/camera-lag.md`).
+
 **Health**: the heart under the battery starts every ride at 100%. Every fall costs some, more the
 faster you were going (a splash or the bushes hardly any, a hard landing by how hard you hit); ride
 clean and it slowly comes back. A nosedive at 30 mph or more costs 60 to 78 at once, so a second one

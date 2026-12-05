@@ -725,3 +725,13 @@ Also `docs/`: `rules.md`, `gotchas.md`, `measurements.md`, `threejs.md`, `lesson
   segments.js times.js  segment timing; the Times screen
   ambulance.js rideover.js  the ambulance; the Ride over screen
 ```
+
+Moved out of CLAUDE.md (camera lag trim), verbatim:
+
+```text
+counts raw rAF timestamps (`fpsmeter.js`), not the clamped game dt: `58 fps (worst 31 ms)`, `30 Hz pace` when the browser itself paces frames; tail info on line 2.
+Skyline, the player: Trick (`sim.trick()`) spins the body half a turn (on the ground with a plain hop); lands switch stance (`sim.stance`), the left stick reversed.
+Redwood is Skyline's sticks capped at `REDWOOD_MAX` 25 mph (`physics.js` `vCap`, `controls.js` `applyControls`).
+a switch on the Friends step (`ridersCollide`, off; `?collide=1`): upright riders solid, `_collide`, `buddy.js` `_noRam`; off, neither runs.
+no 22 mph sound (HUD and rumble pulse only).
+```
