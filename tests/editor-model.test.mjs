@@ -122,3 +122,72 @@ test('onChange fires once per edit and per undo / redo', () => {
 
   assert.deepEqual(events, ['add', 'move', 'setParam', 'undo', 'redo', 'remove']);
 });
+
+test('items outside the zone are kept, hidden from the section, and come back when the zone covers them', () => {
+  const m = new Model(emptyDocument({ a: 3790, b: 3960 }, 'Test', 'Rider'));
+  m.add('berm', 3830);
+  m.addHeightPoint(3824.5, 14, 30);
+  m.addCurvePoint(3860, 3, 30);
+  const whole = snap(m.doc);
+  m.setZone(200, 1050);
+  const sec = m.inZone();
+  assert.equal(sec.features.length, 0);
+  assert.equal(sec.height, undefined);
+  assert.equal(sec.curve, undefined);
+  assert.equal(m.outside().length, 3);
+  m.setZone(3790, 3960);
+  assert.deepEqual(m.doc, whole);
+  assert.deepEqual(m.inZone(), whole);
+  assert.equal(m.outside().length, 0);
+});
+
+test('removeOutside forgets only what lies outside the zone', () => {
+  const m = new Model(emptyDocument({ a: 3790, b: 3960 }, 'Test', 'Rider'));
+  m.add('berm', 3830);
+  m.addHeightPoint(3940, 2, 30);
+  m.setZone(3790, 3900);
+  assert.equal(m.removeOutside(), 1);
+  assert.equal(m.doc.height.length, 0);
+  assert.equal(m.doc.features.length, 1);
+  assert.deepEqual(m.outside(), []);
+});
+
+test('world edits: every pump circuit, one entry, undo / redo / reset, kept by inZone, the world\'s own leaves none', () => {
+  // the owner: "all pump tracks should update when I change one.  I couldn't figure out how to edit the pump track.
+  // I wanted to make it bigger and maybe even change the shape some."
+  const m = new Model(emptyDocument({ a: 1270, b: 1500 }, 'Pump', 'Rider'));
+  const s0 = snap(m.doc);
+  assert.equal(m.worldEdit('pumpCircuit'), null);
+  assert.equal(m.worldParams('pumpCircuit').radius, 7);
+  assert.equal(m.setWorldParams('pumpCircuit', { radius: 10 }), true);
+  const s1 = snap(m.doc);
+  assert.deepEqual(m.doc.world, [{ id: m.doc.world[0].id, kind: 'pumpCircuit', op: 'edit', scope: 'all', params: { radius: 10 } }]);
+  m.setWorldParams('pumpCircuit', { straight: 30.4, rollers: 4.6, rollerHeight: 9 }); // (to the table's steps and ranges)
+  assert.deepEqual(m.doc.world[0].params, { radius: 10, straight: 30, rollers: 5, rollerHeight: 0.6 });
+  assert.equal(m.doc.world.length, 1, 'one entry edits them all');
+  const s2 = snap(m.doc);
+  assert.equal(m.setWorldParams('pumpCircuit', { radius: 10 }), false, 'no change, no undo step');
+  m.undo();
+  assert.deepEqual(m.doc, s1);
+  m.undo();
+  assert.deepEqual(m.doc, s0);
+  assert.equal('world' in m.doc, false);
+  m.redo();
+  m.redo();
+  assert.deepEqual(m.doc, s2);
+  // not tied to the zone: inZone keeps it, a zone that moves keeps it
+  assert.deepEqual(m.inZone().world, s2.world);
+  m.setZone(4000, 4200);
+  assert.deepEqual(m.inZone().world, s2.world);
+  assert.deepEqual(m.outside(), []);
+  // reset: the world's own (the entry removed), one undo step
+  m.resetWorld('pumpCircuit');
+  assert.equal('world' in m.doc, false);
+  m.undo();
+  assert.deepEqual(m.doc.world, s2.world);
+  // params put back to the world's own one by one: the entry goes when none is left
+  m.setWorldParams('pumpCircuit', { radius: 7, straight: 21, rollers: 3, rollerHeight: 0.4 });
+  assert.equal('world' in m.doc, false);
+  assert.throws(() => m.setWorldParams('pumpCircuit', { size: 3 }), /not a parameter/);
+  assert.throws(() => m.setWorldParams('lake', { radius: 3 }), /not a kind/);
+});

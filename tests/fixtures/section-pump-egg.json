@@ -1,0 +1,27 @@
+{
+  "format": "trailfloat-section",
+  "version": 0,
+  "name": "Egg-shaped pump circuits",
+  "author": "",
+  "zone": {
+    "a": 4000,
+    "b": 4200
+  },
+  "features": [],
+  "world": [
+    {
+      "id": "w1",
+      "kind": "pumpCircuit",
+      "op": "edit",
+      "scope": "all",
+      "params": {
+        "radius": 12,
+        "taper": 5,
+        "straight": 28,
+        "rollers": 4,
+        "rollerHeight": 0.44,
+        "berm": 1.2
+      }
+    }
+  ]
+}

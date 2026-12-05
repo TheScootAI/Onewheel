@@ -1,7 +1,7 @@
 // Shared helpers for the headless tests: everything here runs in plain Node, with no
 // browser and no three.js, because physics / land / ragdoll / util are kept free of both.
 import { aimOffset, BoardSim, steerShape, bodyPoints, laneOffset, steerToward, trailAim, trailSpeed, airPace } from '../src/rider/physics.js';
-import { trailAhead, trailDX, trailX, nearestTrail, groundHeight, surfaceHeight } from '../src/world/land.js';
+import { trailAhead, trailDX, trailX, nearestTrail, groundHeight, surfaceHeight, circuitNearest, circuitPoint } from '../src/world/land.js';
 import { wrapAngle } from '../src/util.js';
 import { trailLane } from '../src/world/slowplan.js';
 import { applyControls, holdThrottle } from '../src/controls.js';
@@ -262,4 +262,43 @@ export function leanInto(col, tx, tz, ground, { part = 'pelvis', along = 0, spee
   for (const q of dry.trace) if (q.t <= f.t + 0.3 && moved.collide(q.x, q.z, 0.2, o)) boardHits = true;
   const r = run([moved]);
   return { sim: r.sim, boardHits, at: f.t, crashT: r.crashT };
+}
+
+/**
+ * Lap pump circuit c (land.js trailPumps(...).circuit, the world's own or an edited one) from a rolling start at v0
+ * with a fixed lean, steering at a point a little way round its centre line (tests/berms.test.mjs's steerer).
+ * { sim, times (s a lap), off (m off its centre line at most), onTrail, air (s), bank, lat, speed (m/s, the last lap) }.
+ */
+export function lapCircuit(c, { thr, v0 = 5, pumping = true, laps = 6, seconds = 150 }) {
+  const sim = new BoardSim([], c.sJ);
+  const s = circuitPoint(c, 2, {});
+  sim.x = s.x;
+  sim.z = s.z;
+  sim.yaw = s.yaw;
+  sim.y = sim.fy = sim.groundY = surfaceHeight(s.x, s.z);
+  sim.v = v0;
+  sim.pumping = pumping;
+  const r = { sim, times: [], off: 0, onTrail: 1, air: 0, bank: 0, lat: 0 };
+  const n = {};
+  const a = {};
+  let lastT = 2;
+  let began = 0;
+  for (let t = 0; t < seconds && !sim.crashed && r.times.length < laps; t += DT) {
+    circuitNearest(c, sim.x, sim.z, n);
+    circuitPoint(c, n.t + 2.2 + Math.abs(sim.v) * 0.28, a);
+    sim.step(DT, { thr, steer: steerToward(wrapAngle(Math.atan2(a.x - sim.x, a.z - sim.z) - sim.yaw)) });
+    r.off = Math.max(r.off, Math.abs(n.d));
+    r.onTrail = Math.min(r.onTrail, sim.onTrail);
+    r.bank = Math.max(r.bank, Math.abs(sim.bank));
+    r.lat = Math.max(r.lat, Math.abs(sim.latAccel));
+    if (!sim.grounded) r.air += DT;
+    if (n.t < lastT - 40) {
+      r.times.push(t - began);
+      began = t;
+    }
+    lastT = n.t;
+    if (Math.abs(sim.v) < 0.3) break;
+  }
+  r.speed = r.times.length ? c.lap / r.times[r.times.length - 1] : 0;
+  return r;
 }

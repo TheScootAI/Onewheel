@@ -54,7 +54,7 @@ export async function loadSection(param, { storage = globalThis.localStorage, fe
   }
   if (!check.report) return { error: `Section not loaded: ${check.reasons[0].message.replace(/\n/g, ' ')}. Riding the normal trail.` };
   const { report } = check;
-  const n = report.applied.curve + report.applied.height + report.applied.terrain + report.applied.features;
+  const n = report.applied.curve + report.applied.height + report.applied.terrain + report.applied.features + (report.applied.world ?? 0);
   const warnings = check.reasons.map((r) => `${r.severity === 'error' ? 'NOT RIDABLE' : 'note'}: ${r.message}`);
   return {
     name: report.name,
@@ -63,7 +63,7 @@ export async function loadSection(param, { storage = globalThis.localStorage, fe
     report,
     ok: check.ok,
     reasons: check.reasons,
-    summary: `section "${report.name}" · ${n} laid${report.dropped.length ? `, ${report.dropped.length} left out` : ''}${check.ok ? '' : ' · may not be ridable'}`,
+    summary: `section "${report.name}" · ${n} laid${report.dropped.length ? `, ${report.dropped.length} left out` : ''}${(report.world ?? []).filter((w) => !w.same).map((w) => ` · pump circuits ${w.fit}/${w.of} edited`).join('')}${check.ok ? '' : ' · may not be ridable'}`,
     warnings,
   };
 }

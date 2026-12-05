@@ -24,10 +24,11 @@ Nothing under `src/`, `public/`, `index.html`, `vite.config.js`, `package.json`,
 - `editor/sample-section.json` — 5-feature passing sample section in `z = 3790..3960` (`rock`, `root`, `kicker`, `berm`, `drop`; all 5 built by the game with 0 dropped and 0 validation issues).
 - `editor/placement.js` (pure) — guided placement and the Test ride gate: asks the game where a thing can go (see "Guided placement").
 - `editor/README.md` — quick start, keys, and format summary.
+- **Pump track circuits, drawn read-only (2026-12-05).** The owner: "I wanted to edit the pump track circle trail near 1332m but it does not show in the editor". `editor/world.js` `pumpCircuits(z0, z1)` reads each circuit from land.js's own record (`trailPumps(...).circuit`, `circuitPoint`, `CIRCUIT_LAP`, and `CIRCUIT_SHAPE`, a read-only export of its constants: no copy of the maths); `viewport.js` `_buildCircuits` draws the lap's centre line, the spur, the turns' walls (0.6 m to the crest), a tick per roller crest and a "Pump circuit 86 m" label, heights from the game's ground; the terrain strip widens on the circuit's side to the lap's furthest point + 16 m (`CIRCUIT_MARGIN`; with no circuit in view the strip is as before) and colours the circuit's tread and walls. The Real trail list has "Pump circuit (86 m lap)": a click frames the loop, F frames it again while nothing is selected. Nothing can be selected or edited yet (design: `docs/handoff/editor-world-edits.md` on branch `claude/editor-world-edits-design`, Phase 1). Test: `tests/editor-world.test.mjs` (every drawn point on the game's centre line, 9.5 m clear of the trail, found by `pumpCircuitAt`).
 
 ### Tests
 
-Run with `node tools/testsum.mjs editor` (all pure headless Node tests using `node:test` + `node:assert/strict`, 31 tests across 6 files):
+Run with `node tools/testsum.mjs editor` (all pure headless Node tests using `node:test` + `node:assert/strict`, 34 tests across 6 files):
 
 - `tests/editor-world.test.mjs` — pins `leftSign() === +1` against `src/rider/physics.js`, `nearestTrail`, and real left/right `trailBerms` (`trailDX` slope and `outside` sign); verifies `centreLine` monotonicity and `trailX`/`trailHeight` agreement; verifies `realFeatures` returns sorted records with finite ordered footprints `[s0, s1]`.
 - `tests/editor-schema.test.mjs` — pins format constants, `parse(serialize(doc))` deep-equal round-trip (including `sample-section.json`), multi-error reporting from `parse()`, and `defaults()`.
@@ -258,12 +259,79 @@ annoying to have to go in and then find out it is not there."
 - **Test ride and Ride from here are off** while there is any error or anything the game would drop: the button's
   tooltip and a line in the validation box say what, with **Delete the dropped items** and **Ride anyway**. A
   dropped item's line says where it would go; an outside-zone one has **Extend the zone to include it**.
+  (2026-12-05, the owner's screenshot: "I am getting these errors.": Apply zone 200 to 1000 on the sample left
+  height points at z 3824 to 3886.) Then the owner: "Why doesn't it just remove these for this section and reload it if I go back to the other section?"
+  So items outside the zone are kept but hidden (`Model.inZone()` is what the views, validation, Test ride and Save see;
+  the whole document is kept under `tf-editor-doc`, the game's `tf-editor-draft` gets only the zone); setting the
+  zone back brings them back. **Forget them** (`Model.removeOutside`) deletes them. `tests/editor-model.test.mjs`.
 - Stale panel after deleting (the owner: "I deleted all the items and made the trail straight here"): no stale
   refresh was found (model change, `syncAll`, `validateWithVerdict`, `setIssues`; Delete the dropped items refreshes
   to RIDABLE at once, headless). The likely cause was curve points left with a small `dx`: only `dx` exactly 0 is
   ignored, and a curve at 3790 to 3960 meets the trail's own berm at 3937 and the berm jump at 3961. An emptied
   document lays nothing and rides (`tests/editor-placement.test.mjs`).
 - Fixed on the way: `viewport.js` drew a right-side feature on the left (`_featureLateral` ignored `side`).
+
+## Editing every pump circuit (2026-12-05)
+
+The owner: "I wanted to edit the pump track circle trail near 1332m but it does not show in the editor"; "i wanted
+to change the size.  I thought it would be a good use for the editor to be able to make the track as I want it.  I
+want to be able to edit everything in the editor."; then "In my test rides until I save it and show it to you to make
+the updates to the real one.  all pump tracks should update when I change one.  I couldn't figure out how to edit the
+pump track.  I wanted to make it bigger and maybe even change the shape some." Design:
+`docs/handoff/editor-world-edits.md` (phase 1, mechanism A).
+
+**The format.** A section may carry `world: [{ id, kind: 'pumpCircuit', op: 'edit', scope: 'all', params }]`
+(`src/world/sections.js` `WORLD_KINDS`, checked by `parseSection`). One entry edits EVERY pump track's circuit along
+the whole trail, not only in the zone; it is not hidden by the zone (`Model.inZone` keeps it) and Save writes it.
+Params, each optional (absent: the world's own): `radius` 5 to 14 m (7), `taper` -7 to 7 m (0: the second turn that
+much smaller, an egg; the second turn is kept 4 to 14 m), `straight` 12 to 44 m (21), `rollers` 1 to 6 a straight
+(3), `rollerHeight` 0.2 to 0.6 m (0.4), `berm` 0.6 to 1.4 m (1.0). No freeform outline.
+
+**The game (mechanism A, a record swap).** `land.js` keeps the base world and a circuit record carries its own
+dims (`circuitDims`: `c.R`, `c.R2`, `c.straight`, `c.rollers`, `c.rollerH`, `c.berm`, `c.ramp`, `c.lap`, `c.span1/2`,
+`c.half`); every reader takes them from the record, never from the constants. `setSection` builds `SEC.W =
+circuitEdit(dims)` and the section wrappers pass it as the last argument `W` of `groundHeight`, `surfaceHeight`,
+`treeDensity`, `openness`, `pumpOpen`, `dirtDistance`, `pumpCircuitAt` (nested calls never pass it, so the base
+memos stay clean). `circuitEdit` sites the edited loop at each pump track (`siteCircuit(p, dims, edit)`: on the
+ground with the world's own loop taken out, the base side only, the forward offsets `CIRC_FWD_MORE`, clear of water,
+cabins and landmarks; its spur meets the near straight in the trough whose angle to the straight is nearest 0.65 rad,
+never squarer than 0.87 and never in a turn's wall), cached in `EDIT_SITES` by dims and track. Where it does not fit
+that track keeps the world's own loop, and `report.world` says which and why (`{ fit, of, sites: [{ k, a, fits, why,
+lap }] }`). With no `world` entry (or one equal to the world's own) nothing changes: `tests/worldedit-hash.mjs` pins
+the ground and the records. The skills planner reads the base (`baseTrailPumps`, `basePumpCircuitAt`).
+
+**The verdict** (`sectioncheck.js` `worldReasons`, on every edited circuit, z 0 to `WORLD_EDIT_RANGE` 31200):
+warnings `world-fit` (tracks that keep the world's own), `world-tight` (a turn under 7 m), `world-hop` (rollers
+under 5 m apart or a crest taken over 7 m/s), `world-stall` (turns of 10 m or more, or rollers over 9 m apart:
+pumping alone will not carry a rider round), `world-cut`, `world-wall`; errors `world-step` (round the lap at
+±1 m every 0.2 m, across it ±9 m every 2 m, along the spur) and `world-trail` (the trail's tread moved over
+`WORLD_TREAD_KEEP` 0.045 m). An error turns Test ride off as any other.
+
+**Measured** (z 0 to 31200, 7 pump tracks): radius / taper / straight / rollers 10/0/30/4, 10/0/36/5, 14/0/21/3,
+14/0/30/4, 7/0/42/6, 7/0/44/6, 10/4/30/4 (egg), 7/-4/30/4 and 5/0/12/2 fit 7 of 7; 12/6/30/4 fits 6 of 7 (z 26258
+keeps its own); 14/0/44/6 fits none (no room beside the trail). Laps at lean 0.2 (`tools/section_check.mjs --lap`):
+10/30/4 16.1 s, 0.62 m off the line at most, no air; 14/30/4 19.7 s; the egg 12/5/28/4 (roller 0.44 m) 15.6 s,
+1.12 m off, 1.3 s of air in all. The tread of the trail moves 3.2 cm at most.
+
+**The editor.** `editor/world.js` `layWorldEdits(doc.world)` lays an otherwise empty section (one with nothing in its
+zone leaves the world bit for bit as it is) so everything the editor reads from land.js shows the edit; the placement
+probes and the verdict lay their own documents and put it back. `pumpCircuits` reads every number from the record
+(`c.lap`, the turns from `c.span1`, the rollers from `c.straight / c.rollers`, `edited`). Click the loop (a 4 m band
+along the lap, or its label), or its row in Real trail ("Click the loop to edit it"), to select every pump circuit:
+the inspector has a slider and number per param (live preview while dragging, laid once a frame; one undo step when
+let go), the fit ("Fits at 7 of 7 pump tracks · lap 123 m (the world's own: 86 m)", and each track that keeps its own,
+with why), the game's `world-*` reasons, Frame and **Reset to the world's own**. Two white handles on the loop: the far
+end of a turn (drag along the loop's axis: the straights) and the middle of the far straight (drag across: the turns'
+radius, the taper kept). `Model.setWorldParams` / `resetWorld` are snapshot commands on `doc.world` (clamped to the
+table's ranges and steps; params equal to the world's own are left out, an entry with none is removed). Delete does
+nothing to the world's own. `window.__editor` = `{ model, viewport, panels }` for headless checks.
+
+Tests: `tests/worldedit.test.mjs` (format, the un-edited pin, `sections-world` outside the zone, the tread, clear
+and spur, the verdict, the fit fallback, rides), `tests/editor-model.test.mjs` (world undo / redo / reset, kept by
+`inZone`), `tests/editor-world.test.mjs` (`layWorldEdits`, the drawn line on the edited centre line, the world bit for
+bit after). Screenshots (2026-12-05, Playwright, software GL): the editor with the loop selected, enlarged by the
+sliders and by the handles; the game at `/?section=/tests/fixtures/section-pump.json` (radius 10, straights 30, 4
+rollers) and `section-pump-egg.json`, the loop seen from above. Not checked: the feel of a lap on a real device.
 
 ## What is missing (out of scope for v0)
 
@@ -298,3 +366,10 @@ Must not break: the game never imports `editor/`; no section = the base world; w
 Moved here word for word on 2026-12-03 to make room in CLAUDE.md (the owner's quotes stay there too).
 
 Trees (the owner: "Can I place trees as well?"): kind tree, the forest's own, solid trunks, cap 200 (`sectionTreesIn`, `forest.js`). Placing asks the game (`editor/placement.js`); Test ride is off while anything is dropped (the owner: "I should not be able to do a test run"), Ride anyway overrides. Must not break: placed trees are added after the forest's crowding; outside the zone the forest is bit for bit the same.
+
+The whole entry as it stood before the pump circuits were added (2026-12-05), moved here word for word to make room (the owner's quotes stay in CLAUDE.md):
+
+(the owner: "What about making a trail editor that i could actually make some of these sections myself?"; "I was thinking i could edit on a desktop with a mouse and keyboard to make it easier. It could be in the same repo i suppose and just live at /editor? I just consider this a prototype that we may not keep so i do not want to screw anything up on the main game.") `editor/` writes a section's JSON; `/?section=draft` (or `=<url>`) rides it. `world/sections.js`, `land.js` "Sections" (`setSection`, an overlay), `sectioncheck.js`, `sectionload.js`; `tests/sections.test.mjs`.
+Must not break: the game never imports `editor/`; no section = the base world; no step.
+Then (2026-12-03): "I think you are underestimating how steep a hill a onewheel can climb. I just got up this steep! It took some side to side slow turns, but that is what we do in real life. Make 16 the max height before giving a warning and know that for yourself. When I had said STEEP, I meant this!"; then "Check that, make it 18!  I just got up an 18 with enough speed!": `SECTION_GRADE_WARN` 1.07 (18 m over 30 m), `MAX` 1.5.
+Trees (the owner: "Can I place trees as well?"): `sectionTreesIn`, cap 200. Test ride is off while anything is dropped (the owner: "I should not be able to do a test run"), Ride anyway overrides. Must not break: placed trees are added after the forest's crowding; outside the zone the forest is bit for bit the same.

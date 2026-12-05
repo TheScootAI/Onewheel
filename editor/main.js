@@ -7,14 +7,18 @@ import { emptyDocument, parse, serialize } from './schema.js';
 import { Viewport } from './viewport.js';
 import { Panels } from './panels.js';
 import { validateWithVerdict } from './validate.js';
-import { realFeatures, sectionBlockers } from './world.js';
+import { realFeatures, sectionBlockers, layWorldEdits } from './world.js';
 
 const VIEW_PAD = 60; // m padding around zone.a..zone.b in the 3D viewport
 const DEFAULT_ZONE = { a: 3790, b: 3960 }; // buildable stretch matching editor/sample-section.json
 
+// The editor keeps its whole document (items outside the zone included) under its own key;
+// the game's draft key gets only the section inside the zone.
+const EDITOR_DOC_KEY = 'tf-editor-doc';
+
 function loadDraft() {
   try {
-    const raw = window.localStorage.getItem(SECTION_DRAFT_KEY);
+    const raw = window.localStorage.getItem(EDITOR_DOC_KEY) ?? window.localStorage.getItem(SECTION_DRAFT_KEY);
     if (!raw) return null;
     return parse(raw);
   } catch {
@@ -22,9 +26,10 @@ function loadDraft() {
   }
 }
 
-function saveDraft(doc) {
+function saveDraft() {
   try {
-    window.localStorage.setItem(SECTION_DRAFT_KEY, serialize(doc));
+    window.localStorage.setItem(SECTION_DRAFT_KEY, serialize(model.inZone()));
+    window.localStorage.setItem(EDITOR_DOC_KEY, serialize(model.doc));
     return true;
   } catch {
     return false;
@@ -55,6 +60,8 @@ const model = new Model(initialDraft ?? emptyDocument(DEFAULT_ZONE, 'Sample sect
 const viewport = new Viewport(viewEl);
 
 let lastZoneKey = '';
+let lastWorldKey = '';
+let worldReport = null; // land.js setSection's report.world for the document's world edits (null: none)
 let cachedReal = [];
 let cachedBlockers = [];
 
@@ -65,7 +72,7 @@ const panels = new Panels(model, viewport, {
       panels.showBanner(`Test ride is off: ${panels.gate.message}.`, false);
       return;
     }
-    if (!saveDraft(model.doc)) {
+    if (!saveDraft()) {
       panels.showBanner('Could not write draft to localStorage (storage blocked or full).', false);
       return;
     }
@@ -78,9 +85,10 @@ const panels = new Panels(model, viewport, {
     }
   },
   onSave() {
-    const filename = downloadJson(model.doc);
-    saveDraft(model.doc);
-    panels.showBanner(`Saved ${filename} (${model.doc.features.length} features).`, true);
+    const section = model.inZone();
+    const filename = downloadJson(section);
+    saveDraft();
+    panels.showBanner(`Saved ${filename} (${section.features.length} features).`, true);
   },
   async onLoadFile(file) {
     try {
@@ -114,7 +122,7 @@ const panels = new Panels(model, viewport, {
   },
   // Live 3D terrain & elevation profile preview while dragging handles or sliders without polluting undo history.
   onPreviewShape(kind, id, patch) {
-    const previewDoc = JSON.parse(JSON.stringify(model.doc));
+    const previewDoc = model.inZone();
     const arr = previewDoc[kind];
     if (Array.isArray(arr)) {
       const pt = arr.find((p) => p.id === id);
@@ -122,13 +130,32 @@ const panels = new Panels(model, viewport, {
     }
     viewport.setDocument(previewDoc, cachedReal, false);
   },
+  // Live preview of a world edit (a slider or a handle being dragged): the edited circuits laid and drawn, nothing
+  // in the undo history; the commit (or the next sync) lays the document's own again.
+  onPreviewWorld(kind, patch) {
+    const world = (model.doc.world ?? []).filter((w) => w.kind !== kind);
+    const params = { ...model.worldParams(kind), ...patch };
+    world.push({ id: 'preview', kind, op: 'edit', scope: 'all', params });
+    const rep = layWorldEdits(world);
+    lastWorldKey = ''; // (the next sync lays the document's own)
+    viewport.refreshWorld();
+    return rep?.world?.find((w) => w.kind === kind) ?? null;
+  },
 });
 
 function syncAll(refitCamera = false) {
-  const doc = model.doc;
+  const doc = model.inZone();
   const v0 = Math.max(0, doc.zone.a - VIEW_PAD);
   const v1 = doc.zone.b + VIEW_PAD;
   const zoneKey = `${doc.zone.a}:${doc.zone.b}`;
+  const worldKey = JSON.stringify(doc.world ?? []);
+  if (worldKey !== lastWorldKey) {
+    // the world edits are laid first: everything below reads the world through land.js
+    lastWorldKey = worldKey;
+    worldReport = layWorldEdits(doc.world)?.world ?? null;
+    lastZoneKey = ''; // (the circuits, the real features and the blockers are read again)
+    viewport.refreshWorld();
+  }
   if (zoneKey !== lastZoneKey) {
     lastZoneKey = zoneKey;
     cachedReal = realFeatures(v0, v1);
@@ -137,11 +164,12 @@ function syncAll(refitCamera = false) {
   }
   viewport.setDocument(doc, cachedReal, refitCamera);
   viewport.setBlockers(cachedBlockers);
+  panels.setWorldReport(worldReport);
   panels.setRealFeatures(cachedReal);
   panels.setBlockers(cachedBlockers);
   const { issues, verdict } = validateWithVerdict(doc);
   panels.setIssues(issues, verdict);
-  saveDraft(doc);
+  saveDraft();
 }
 
 model.onChange((doc, action) => {
@@ -149,6 +177,7 @@ model.onChange((doc, action) => {
 });
 
 syncAll(true);
+window.__editor = { model, viewport, panels }; // (for headless checks: tools and Playwright scripts)
 
 // If no draft existed in localStorage, load the passing sample document automatically on first boot.
 if (!initialDraft) {

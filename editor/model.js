@@ -3,6 +3,7 @@
 // Every edit goes through a command so undo restores the document EXACTLY (deep-equal).
 
 import { KINDS, defaults, emptyDocument, freshId } from './schema.js';
+import { WORLD_KINDS, worldDefaults } from '../src/world/sections.js';
 
 function clone(obj) {
   return JSON.parse(JSON.stringify(obj));
@@ -184,6 +185,28 @@ class RemoveShapePointCommand {
   }
 }
 
+/** doc.world as a whole, before and after (absent when empty): edits to the world's own things. */
+class SetWorldCommand {
+  constructor(before, after, type) {
+    this.type = type;
+    this.before = before === undefined ? undefined : clone(before);
+    this.after = after === undefined ? undefined : clone(after);
+  }
+
+  _put(doc, v) {
+    if (v === undefined) delete doc.world;
+    else doc.world = clone(v);
+  }
+
+  execute(doc) {
+    this._put(doc, this.after);
+  }
+
+  undo(doc) {
+    this._put(doc, this.before);
+  }
+}
+
 export class Model {
   constructor(doc = emptyDocument()) {
     this.doc = clone(doc);
@@ -290,6 +313,45 @@ export class Model {
     }
     if (this.doc.zone.a === a && this.doc.zone.b === b) return;
     this._exec(new SetZoneCommand(this.doc.zone, { a, b }));
+  }
+
+  /** Every feature and sculpt point (curve, height, terrain) as { kind, id, s }. */
+  items() {
+    const out = this.doc.features.map((f) => ({ kind: 'feature', id: f.id, s: f.s }));
+    for (const key of ['curve', 'height', 'terrain']) for (const p of this.doc[key] ?? []) out.push({ kind: key, id: p.id, s: p.s });
+    return out;
+  }
+
+  /** The items that lie outside zone (a, b): the game never lays them. */
+  outside(a = this.doc.zone.a, b = this.doc.zone.b) {
+    return this.items().filter((it) => (it.kind === 'feature' ? it.s < a || it.s > b : it.s <= a || it.s >= b));
+  }
+
+  /**
+   * The section as the game and the editor's views see it: only what lies inside the zone.
+   * Items outside stay in the document, kept for when the zone covers them again
+   * (the owner: "Why doesn't it just remove these for this section and reload it if I go back to the other section?").
+   */
+  inZone() {
+    const doc = clone(this.doc);
+    const { a, b } = doc.zone;
+    doc.features = doc.features.filter((f) => f.s >= a && f.s <= b);
+    for (const key of ['curve', 'height', 'terrain']) {
+      if (!Array.isArray(doc[key])) continue;
+      doc[key] = doc[key].filter((p) => p.s > a && p.s < b);
+      if (!doc[key].length) delete doc[key];
+    }
+    return doc;
+  }
+
+  /** Delete every item kept outside the zone. Returns how many went. */
+  removeOutside() {
+    const gone = this.outside();
+    for (const it of gone) {
+      if (it.kind === 'feature') this.remove(it.id);
+      else this._removePoint(it.kind, it.id);
+    }
+    return gone.length;
   }
 
   /** Update section name and author. */
@@ -406,6 +468,61 @@ export class Model {
 
   removeTerrainPoint(id) {
     this._removePoint('terrain', id);
+  }
+
+  // --- world edits (doc.world: one entry per kind, scope 'all'; not tied to the zone) ---
+
+  /** The world edit of `kind` (e.g. 'pumpCircuit'), or null when the world's own is kept. */
+  worldEdit(kind) {
+    return (this.doc.world ?? []).find((w) => w.kind === kind) ?? null;
+  }
+
+  /** Every param of `kind` as the game would lay it: the edit's, else the world's own. */
+  worldParams(kind) {
+    return { ...worldDefaults(kind), ...(this.worldEdit(kind)?.params ?? {}) };
+  }
+
+  /**
+   * Change params of every one of the world's `kind` (patch { name: value }), clamped to the table's ranges and
+   * steps. Params equal to the world's own are left out; an edit left with none is removed (the world's own).
+   * Returns whether the document changed.
+   */
+  setWorldParams(kind, patch) {
+    const spec = WORLD_KINDS[kind];
+    if (!spec) throw new Error(`setWorldParams: "${kind}" is not a kind of the world's that can be edited`);
+    const next = this.worldParams(kind);
+    for (const [k, v] of Object.entries(patch)) {
+      const ps = spec.params[k];
+      if (!ps) throw new Error(`setWorldParams: ${k} is not a parameter of a ${spec.label.toLowerCase()}`);
+      if (typeof v !== 'number' || !Number.isFinite(v)) throw new Error(`setWorldParams: ${k} must be a finite number`);
+      let q = Math.min(ps.max, Math.max(ps.min, v));
+      if (ps.integer) q = Math.round(q);
+      else if (ps.step) q = Math.round(q / ps.step) * ps.step;
+      next[k] = Number(q.toFixed(4));
+    }
+    const params = {};
+    for (const [k, ps] of Object.entries(spec.params)) if (next[k] !== ps.def) params[k] = next[k];
+    const list = clone(this.doc.world ?? []);
+    const i = list.findIndex((w) => w.kind === kind);
+    if (!Object.keys(params).length) {
+      if (i !== -1) list.splice(i, 1);
+    } else if (i !== -1) {
+      list[i].params = params;
+    } else {
+      const ids = new Set(list.map((w) => w.id));
+      list.push({ id: freshId(ids, 'w'), kind, op: 'edit', scope: spec.scopes[0], params });
+    }
+    const after = list.length ? list : undefined;
+    if (JSON.stringify(after) === JSON.stringify(this.doc.world)) return false;
+    this._exec(new SetWorldCommand(this.doc.world, after, 'setWorld'));
+    return true;
+  }
+
+  /** Put every one of the world's `kind` back to the world's own (the edit removed). */
+  resetWorld(kind) {
+    if (!this.worldEdit(kind)) return;
+    const list = (this.doc.world ?? []).filter((w) => w.kind !== kind);
+    this._exec(new SetWorldCommand(this.doc.world, list.length ? list : undefined, 'resetWorld'));
   }
 
   /** Replace the working document (e.g. after loading a JSON file) and clear history. */

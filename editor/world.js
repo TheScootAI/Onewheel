@@ -22,6 +22,9 @@ import {
   waterAt,
   trailBerms,
   trailPumps,
+  circuitPoint,
+  CIRCUIT_LAP,
+  CIRCUIT_SHAPE,
   trailFlows,
   trailSteepDrops,
   trailLongSteeps,
@@ -39,7 +42,10 @@ import {
   sectionBlockers,
   SECTION_BUILDS,
   SECTION_UNBUILT,
+  setSection,
+  getSection,
 } from '../src/world/land.js';
+import { SECTION_FORMAT, SECTION_VERSION, SECTION_START } from '../src/world/sections.js';
 import { trailSkills, trailBeams } from '../src/world/skillplan.js';
 import { trailBrush } from '../src/world/brushplan.js';
 import { trailBoulders, trailSplits, trailFords } from '../src/world/slowplan.js';
@@ -66,6 +72,8 @@ export {
   sectionBlockers,
   SECTION_BUILDS,
   SECTION_UNBUILT,
+  CIRCUIT_LAP,
+  CIRCUIT_SHAPE,
 };
 
 /**
@@ -117,6 +125,108 @@ export function centreLine(z0, z1, step = 2) {
   return out;
 }
 
+/**
+ * Each pump track's circuit (the stadium loop beside its run-in) whose footprint overlaps [z0, z1],
+ * read from land.js's own record (`trailPumps(...).circuit`) and `circuitPoint`: no copy of its maths.
+ * [{ k, a, b (the pump zone), side (+1 left / -1 right), level, lap, sJ (where the spur leaves the trail),
+ *    centre {x, z}, line [{ t, x, z, yaw, nx, nz }] every `step` m round the lap (nx, nz: unit normal
+ *    pointing out of the loop), turns [{ t0, t1 }], rollers [t of each crest], spur [{x, z}, {x, z}],
+ *    far (m from the trail's centre line to the lap's furthest point), bounds { x0, x1, z0, z1 } (with the pad) }].
+ */
+export function pumpCircuits(z0, z1, step = 1) {
+  const lo = Math.min(z0, z1);
+  const hi = Math.max(z0, z1);
+  const S = CIRCUIT_SHAPE;
+  const edge = S.pad + S.blend; // the circuit's ground is blended back to the land by here
+  const out = [];
+  // (trailPumps lists zones that BEGIN in the range: start early enough to catch one already under way)
+  for (const p of trailPumps(Math.max(0, lo - 400), hi, [])) {
+    const c = p.circuit;
+    if (!c) continue;
+    const line = [];
+    const pt = {};
+    let x0 = Infinity;
+    let x1 = -Infinity;
+    let zl = Infinity;
+    let zh = -Infinity;
+    let far = 0;
+    const nt = {};
+    // (every number from the record: an editor section's world edit gives every circuit its own: land.js circuitDims)
+    const n = Math.max(8, Math.round(c.lap / step));
+    for (let i = 0; i < n; i++) {
+      const t = (i * c.lap) / n;
+      circuitPoint(c, t, pt);
+      let nx = Math.cos(pt.yaw);
+      let nz = -Math.sin(pt.yaw);
+      if (nx * (pt.x - c.x) + nz * (pt.z - c.z) < 0) {
+        nx = -nx;
+        nz = -nz;
+      }
+      line.push({ t, x: pt.x, z: pt.z, yaw: pt.yaw, nx, nz });
+      x0 = Math.min(x0, pt.x);
+      x1 = Math.max(x1, pt.x);
+      zl = Math.min(zl, pt.z);
+      zh = Math.max(zh, pt.z);
+      far = Math.max(far, Math.abs(nearestTrail(pt.x, pt.z, nt).d));
+    }
+    const bounds = { x0: x0 - edge, x1: x1 + edge, z0: zl - edge, z1: zh + edge };
+    if (bounds.z1 < lo || bounds.z0 > hi) continue;
+    const L = c.straight / c.rollers;
+    const rollers = [];
+    for (let i = 0; i < c.rollers; i++) rollers.push(L / 2 + i * L, c.straight + c.span1 + L / 2 + i * L);
+    rollers.sort((u, v) => u - v);
+    out.push({
+      k: p.k,
+      a: p.a,
+      b: p.b,
+      side: c.side,
+      level: c.level,
+      lap: c.lap,
+      R: c.R,
+      R2: c.R2,
+      straight: c.straight,
+      edited: !!c.edited,
+      sJ: c.sJ,
+      centre: { x: c.x, z: c.z },
+      line,
+      turns: [
+        { t0: c.straight, t1: c.straight + c.span1 },
+        { t0: 2 * c.straight + c.span1, t1: c.lap },
+      ],
+      rollers,
+      spur: [
+        { x: c.xJ, z: c.zJ },
+        { x: c.qx, z: c.qz },
+      ],
+      far,
+      bounds,
+    });
+  }
+  return out;
+}
+
+/**
+ * The editor's own document's world edits (`doc.world`), laid over the world for everything the editor reads
+ * from land.js (the ground, the circuits, the blockers): an otherwise empty section (one with nothing in its
+ * zone leaves the world bit for bit as it is), so the views show the edited circuits the game would lay. The
+ * placement probes and the verdict lay their own documents and put this one back. Returns setSection's report,
+ * or null with no edits.
+ */
+export function layWorldEdits(world) {
+  if (!Array.isArray(world) || !world.length) {
+    if (getSection()) setSection(null);
+    return null;
+  }
+  return setSection({
+    format: SECTION_FORMAT,
+    version: SECTION_VERSION,
+    name: 'editor world edits',
+    zone: { a: SECTION_START, b: SECTION_START + 60 },
+    features: [],
+    world,
+  });
+}
+
 // Each entry normalizes one real game feature list into { kind, s, s0, s1, label, side?, data }.
 // Mirrors tools/where.mjs KINDS for the feature lists relevant to editing and placement.
 const REAL_SOURCES = [
@@ -135,6 +245,11 @@ const REAL_SOURCES = [
     kind: 'pump',
     fn: trailPumps,
     map: (p) => ({ s: p.a, s0: p.a, s1: p.b, label: `Pump track (${Math.round(p.b - p.a)}m)` }),
+  },
+  {
+    kind: 'circuit',
+    fn: (a, b) => pumpCircuits(a, b, 4),
+    map: (c) => ({ s: c.sJ, s0: c.bounds.z0, s1: c.bounds.z1, side: c.side > 0 ? 'left' : 'right', label: `Pump circuit (${Math.round(c.lap)} m lap)` }),
   },
   {
     kind: 'flow',
