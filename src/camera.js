@@ -19,6 +19,44 @@ const FALL_FOLLOW = 2.5; // 1/s: how quickly the camera drifts after a tumbling 
 export const LOOK_RISE = 0.45; // m: extra height looking back, so what follows shows over the rider
 export const LOOK_BEHIND = 1.5; // m: the look-at point sits at least this far behind the rider looking back
 
+// Camera views (the owner: "it makes me want a button where I can change camera perspectives now!"). Still third
+// person only: each view is the chase arm's length and an extra height, nothing else; the orbit, the look-behind
+// cut and the calm fall camera work the same in every view. Normal is the camera as it always was (3.7 m, no extra
+// height). One press (key C, D-pad left / right, the on-screen Cam button; main.js camView) goes to the next view
+// and drops any zoom; the view is kept (CAMVIEW_KEY), the zoom is not, so a reload is always the plain view.
+export const CAM_VIEWS = [
+  { id: 'normal', name: 'Normal', dist: 3.7, rise: 0 },
+  { id: 'far', name: 'Far', dist: 5.5, rise: 0.3 },
+  { id: 'high', name: 'High', dist: 4.6, rise: 2.1 },
+  { id: 'close', name: 'Close', dist: 2.6, rise: -0.05 },
+];
+export const CAMVIEW_KEY = 'tf-camview';
+// Zoom (mouse wheel: input.js wheelZoom; D-pad up / down held: ZOOM_PAD m/s) moves the arm's length
+// on top of the view, the length always within ZOOM_MIN .. ZOOM_MAX.
+export const ZOOM_MIN = 2.2;
+export const ZOOM_MAX = 11;
+export const ZOOM_PAD = 3; // m/s with the D-pad held (the whole range in about 3 s)
+
+/** The view's index for a saved id (unknown, missing, or storage that throws: Normal, 0). */
+export function loadCamView(storage = globalThis.localStorage) {
+  try {
+    const i = CAM_VIEWS.findIndex((v) => v.id === storage.getItem(CAMVIEW_KEY));
+    return i < 0 ? 0 : i;
+  } catch {
+    return 0;
+  }
+}
+/** Keep the view picked (storage may be missing or throw: then it is simply not kept). */
+export function saveCamView(i, storage = globalThis.localStorage) {
+  try {
+    storage.setItem(CAMVIEW_KEY, CAM_VIEWS[i].id);
+  } catch {
+    /* storage may be unavailable */
+  }
+}
+/** The zoom offset (m) after adding `delta`, kept so the arm (view.dist + zoom) stays within ZOOM_MIN .. ZOOM_MAX. */
+export const zoomed = (view, zoom, delta) => clamp(zoom + delta, ZOOM_MIN - view.dist, ZOOM_MAX - view.dist);
+
 export const LOOK_CLEAR = 0.7; // m: a rider this close to the reversed arm's line shortens it ...
 export const LOOK_SHORT = 0.9; // m: ... to stop this far short of them (friends lead 4 to 8.5 m ahead: buddy.js)
 
@@ -101,11 +139,15 @@ export class ChaseCamera {
     this.orbit = 0; // user look-around offset
     this.orbitPitch = 0;
     this.orbitHold = 0;
-    this.distBase = 3.7;
-    this.dist = 3.7;
+    this.view = 0; // CAM_VIEWS index (setView)
+    this.zoom = 0; // m on top of the view's arm (zoomed): the wheel, the D-pad
+    this.plain = false; // true: frame as Normal with no zoom whatever the view (main.js: the title screen's backdrop)
+    this.distBase = CAM_VIEWS[0].dist;
+    this.dist = CAM_VIEWS[0].dist;
     this.rise = 0.62; // camera height above the point it looks at: high enough to see the trail past the rider
     this.lift = 0; // extra height while friends ride ahead, so they show over the rider's shoulders (set by main.js)
     this.lifted = 0;
+    this.viewRise = 0; // the view's extra height, eased (CAM_VIEWS rise)
     this.target = new THREE.Vector3();
     this.pos = new THREE.Vector3();
     this.focus = new THREE.Vector3(); // what the arm hangs from: the rider, or a calm point near a tumbling body
@@ -121,9 +163,16 @@ export class ChaseCamera {
     this.box = null; // the ambulance's footprint while it is there (armBox; set by main.js), kept off the arm
   }
 
-  cycleDistance() {
-    const opts = [3.7, 5.5, 2.6];
-    this.distBase = opts[(opts.indexOf(this.distBase) + 1) % opts.length];
+  /** Go to view `i` (wrapped); any zoom is dropped, so a press always brings back that view's own framing. */
+  setView(i) {
+    const n = CAM_VIEWS.length;
+    this.view = ((i % n) + n) % n;
+    this.zoom = 0;
+    return CAM_VIEWS[this.view];
+  }
+  /** The next view (dir 1) or the one before (-1). */
+  cycleView(dir = 1) {
+    return this.setView(this.view + dir);
   }
 
   snap(sim) {
@@ -150,8 +199,10 @@ export class ChaseCamera {
     this.orbit = wrapAngle(this.orbit + input.orbitX);
     this.orbitPitch = clamp(this.orbitPitch + input.orbitY, -0.5, 0.9);
     input.orbitX = input.orbitY = 0;
-    this.distBase = clamp(this.distBase + input.zoom, 2.2, 11);
+    const view = this.plain ? CAM_VIEWS[0] : CAM_VIEWS[this.view];
+    if (!this.plain) this.zoom = zoomed(view, this.zoom, input.zoom);
     input.zoom = 0;
+    this.distBase = view.dist + (this.plain ? 0 : this.zoom);
     this.orbitHold -= dt;
     if (this.orbitHold <= 0 && speed > 1) {
       this.orbit = damp(this.orbit, 0, 2.2, dt);
@@ -197,7 +248,8 @@ export class ChaseCamera {
     if (this.dist > boxed) this.dist = boxed; // (the van at once, however fast the view swings: no frame inside it)
 
     this.lifted = this.inited ? damp(this.lifted, this.lift, 2, dt) : this.lift;
-    const pitchUp = this.rise + this.lifted + lp.rise + this.orbitPitch * this.dist * 0.6;
+    this.viewRise = this.inited ? damp(this.viewRise, view.rise, 2.2, dt) : view.rise; // (a new view glides, as the arm's length does)
+    const pitchUp = this.rise + this.viewRise + this.lifted + lp.rise + this.orbitPitch * this.dist * 0.6;
     let px = focus.x - sn * this.dist;
     let pz = focus.z - cs * this.dist;
     let py = focus.y + pitchUp + (this.dist - 3.7) * 0.2;
