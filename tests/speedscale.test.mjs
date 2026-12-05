@@ -316,7 +316,7 @@ test('feel pass at AIR_STRETCH 1: a berm jump hangs as long at 1.25, carries 1.2
 // The amendment (the owner, after the feel pass: "I am getting way to much air from bonks now."): AIR_STRETCH 0, so a flight
 // is the world's again, as before the feel pass. A perfect bonk off the first big rock hangs 0.70 s of wall clock (0.88 with
 // the stretch), a preloaded one 0.78 (1.00), as high as ever, and carries no further than before the feel pass.
-test('the air trim: a bonk hangs about 0.7 s of wall clock at 1.25 (0.8 preloaded), as high, and carries 0.8 times the stretched flight', () => {
+test('the air trim: a bonk hangs about 0.55 s of wall clock at 1.25 (0.62 preloaded; 0.7 and 0.8 before the 2026-12-05 cut), as high, and carries 0.8 times the stretched flight', () => {
   assert.equal(AIR_STRETCH, 0);
   assert.equal(airPace(1.25), 1);
   assert.equal(airPace(1.25, 1), 1.25);
@@ -329,7 +329,7 @@ test('the air trim: a bonk hangs about 0.7 s of wall clock at 1.25 (0.8 preloade
   const rock = trailObstacles(0, 3000).find((o) => o.type === 'rock' && o.h > 0.15);
   const S = 1.25;
   for (const v of [5, 7]) {
-    for (const [hold, lo, hi] of [[0.08, 0.62, 0.76], [0.7, 0.72, 0.86]]) {
+    for (const [hold, lo, hi] of [[0.08, 0.48, 0.62], [0.7, 0.55, 0.72]]) {
       const game = hitObstacle(rock, v, -0.05 * S, { clock: S, hold: hold * S }); // (helpers.mjs: pace airPace(clock), as main.js)
       const one = hitObstacle(rock, v, -0.05, { hold }); // scale 1
       const what = `${v} m/s held ${hold} s: ${(game.air / S).toFixed(2)} s of wall clock, ${game.peak.toFixed(2)} m at 1.25; ${one.air.toFixed(2)} s, ${one.peak.toFixed(2)} m at 1`;

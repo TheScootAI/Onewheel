@@ -84,7 +84,7 @@ test('letting go of jump as the wheel meets a rock bonks off it for good air', (
   const r = hitObstacle(bigRock, 7, -0.05);
   assert.equal(r.bonked, false, 'a clean bonk does not knock the rider');
   assert.ok(r.bonk > 0.8, `bonk quality ${r.bonk.toFixed(2)}`);
-  assert.ok(r.up > V_HOP * 1.8, `launch ${r.up.toFixed(2)} m/s against a ${V_HOP} m/s hop`);
+  assert.ok(r.up > V_HOP * 1.5, `launch ${r.up.toFixed(2)} m/s against a ${V_HOP} m/s hop`);
   assert.ok(r.air > 0.55 && r.air < 0.9, `air ${r.air.toFixed(2)} s`);
   assert.ok(r.peak > 0.5 && r.peak < 1.0, `peak ${r.peak.toFixed(2)} m`);
   assert.equal(r.sim.crashed, false);
@@ -285,7 +285,7 @@ test('a full preload let go right at the rock is the biggest bonk; early, late, 
   assert.ok(max.charge === 1 && tap.charge === 0);
   assert.equal(max.bonked, false, 'a clean bonk');
   assert.ok(max.up > tap.up * 1.12, `launch ${max.up.toFixed(2)} m/s against a tap's ${tap.up.toFixed(2)}`);
-  assert.ok(max.peak > tap.peak + 0.2 && max.air > tap.air + 0.08, `peak ${max.peak.toFixed(2)} m / ${max.air.toFixed(2)} s against ${tap.peak.toFixed(2)} m / ${tap.air.toFixed(2)} s`);
+  assert.ok(max.peak > tap.peak + 0.15 && max.air > tap.air + 0.08, `peak ${max.peak.toFixed(2)} m / ${max.air.toFixed(2)} s against ${tap.peak.toFixed(2)} m / ${tap.air.toFixed(2)} s`);
   assert.ok(max.up <= UP_MAX && (max.up * max.up) / (2 * G) < 1.4, 'never more than about 1.35 m of launch');
   assert.equal(max.sim.crashed, false);
   const early = hitObstacle(bigRock, 7, -0.4, { hold: 0.7 });
@@ -307,8 +307,8 @@ test('the stick pushed forward as the button is let go boosts the bonk: more air
     const boosted = hitObstacle(bigRock, 7, -0.03, { hold: 0.7, push: 0, ride });
     assert.equal(boosted.travelSign, ride === 'switch' ? -1 : 1);
     assert.ok(!plain.boosted && boosted.boosted, ride);
-    assert.ok(boosted.peak > plain.peak + 0.1 && boosted.air > plain.air + 0.04, `${ride}: peak ${boosted.peak.toFixed(2)} against ${plain.peak.toFixed(2)} m`);
-    assert.ok(boosted.vUp > plain.vUp + 0.4, `${ride}: ${boosted.vUp.toFixed(2)} m/s off the rock against ${plain.vUp.toFixed(2)}`);
+    assert.ok(boosted.peak > plain.peak + 0.07 && boosted.air > plain.air + 0.03, `${ride}: peak ${boosted.peak.toFixed(2)} against ${plain.peak.toFixed(2)} m`);
+    assert.ok(boosted.vUp > plain.vUp + 0.2, `${ride}: ${boosted.vUp.toFixed(2)} m/s off the rock against ${plain.vUp.toFixed(2)}`);
     assert.ok(boosted.vLand > plain.vLand, `${ride}: and still faster after landing (${boosted.vLand.toFixed(2)} against ${plain.vLand.toFixed(2)} m/s)`);
     assert.equal(boosted.sim.crashed, false);
     // the push counts from BOOST_WINDOW before the release to BOOST_WINDOW after

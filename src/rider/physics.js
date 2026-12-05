@@ -80,7 +80,7 @@
 //     after it, is a bonk: the obstacle throws the board up, more for a taller obstacle and more
 //     the closer the release is to the moment of contact. Still holding when the wheel gets there
 //     is riding into it unprepared;
-//   * the bonk's kick fades above 16 mph to BONK_FADE of itself from 27 mph (bonkFade; the owner: "getting a bit to much air
+//   * the bonk's kick fades above 16 mph to BONK_FADE (half) of itself from 27 mph (bonkFade; the owner: "getting a bit to much air
 //     bonking at high speed.  Want it more than real life but it is a bit much"); the hop, preload, boost and lips do not;
 //   * a release on a kicker lip or the edge of a drop adds the hop to the launch the ground
 //     already gives, and still counts up to LIP_LATE after the wheel has left it;
@@ -315,16 +315,18 @@ const CRASH_TREE = 3.2; // m/s into a trunk
 const CRASH_ROCK = 2.4; // m/s into a boulder (a boulder garden's, a split's): about 5.4 mph across it (the owner: "i hit a boulder and just bounced off of it.  Was like 9mph")
 const MIN_AIR_SPEED = 2.2; // m/s below which the board cannot take off
 export const V_HOP = 1.9; // m/s upward from a jump on plain ground (about 18 cm of air)
-export const BONK_KICK = 2.0; // m/s more from a perfectly timed bonk off a 16 cm rock
+export const BONK_KICK = 1.2; // m/s more from a perfectly timed bonk off a 16 cm rock
 const BONK_REF_H = 0.16;
 // A bonk's kick fades at speed (the owner, 2026-12-05: "getting a bit to much air bonking at high speed.  Want it more than real
 // life but it is a bit much"): nothing up to BONK_FADE_V0 (16 mph), then down linearly to BONK_FADE (0.67) of itself at
 // BONK_FADE_V1 (27 mph) and held there. Only the kick (BONK_KICK's part): the hop (V_HOP), the preload's gain on it, the boost's
 // lift (BOOST_UP), a lip's hop and the ground's own launch are as they were. A full bonk's apex off a 17 cm rock (tests/bonkfade):
-// 20 mph 11% lower, 25 mph 23%, 30 mph 27% (1.47 to 1.07 m); 15 mph and under as it was.
+// 2026-12-05 cut again ("Still too much bonk air.  I am flying so far": BONK_KICK 2.0 to 1.2, BONK_FADE 0.67 to 0.5, BOOST_UP
+// 0.3 to 0.15, UP_MAX 5.15 to 4.2): a full bonk now 0.69 to 0.82 m at 10 to 30 mph, boosted 0.75 to 0.90 (was 1.07 to 1.47 / 1.21
+// to 1.64). V_HOP is as it was. Table in docs/features/controls.md.
 export const BONK_FADE_V0 = 7.15; // m/s (16 mph)
 export const BONK_FADE_V1 = 12.07; // m/s (27 mph)
-export const BONK_FADE = 0.67;
+export const BONK_FADE = 0.5;
 /** The share of a bonk's kick a release at `speed` (m/s) gets: 1 to 16 mph, BONK_FADE from 27 mph. */
 export const bonkFade = (speed) => 1 - (1 - BONK_FADE) * clamp((speed - BONK_FADE_V0) / (BONK_FADE_V1 - BONK_FADE_V0), 0, 1);
 export const JUMP_EARLY = 0.14; // s a press may come before the wheel reaches the obstacle
@@ -351,7 +353,7 @@ const LIP_GAP = 0.08; // m: ... a lip when the ground is this far below the boar
 export const PRELOAD_GAIN = 0.15; // a full preload makes the launch this much bigger (hop and bonk alike)
 export const KICK_FWD = 0.5; // the throttle stick past this toward the way of travel is "pushed forward"
 export const BOOST_WINDOW = 0.15; // s either side of the release the push counts for the bonk boost
-export const BOOST_UP = 0.3; // m/s more lift from a boosted bonk (times its timing quality)
+export const BOOST_UP = 0.15; // m/s more lift from a boosted bonk (times its timing quality)
 export const BOOST_V = 0.8; // m/s more speed along the way of travel, fading out by V_PUSHBACK
 export const LAND_PULL = 2.5; // m/s more landing a full pull back on the throttle stick takes (see the header)
 export const LAND_PULL_MIN = 0.4; // the stick pulled back past this (of full) is a deliberate pull; it gives LAND_PULL_FLOOR of LAND_PULL
@@ -371,7 +373,7 @@ export function landAngle(speed) {
   return clamp(Math.asin(Math.min(1, LAND_SLIDE_V / Math.max(speed, 1e-6))), LAND_ANGLE_MIN, LAND_ANGLE_MAX);
 }
 const LAND_ABSORB_TIME = 0.25; // s the absorbing crouch takes to come up again
-export const UP_MAX = 5.15; // m/s: the most a jump gives, boost included (about 1.35 m of air over level ground); a kicker's own launch comes on top
+export const UP_MAX = 4.2; // m/s: the most a jump gives, boost included (about 0.9 m of air over level ground); a kicker's own launch comes on top
 export const STEP_MAX = 0.3; // m: the tallest step in the surface the wheel will climb
 const GRAZE = 1.2; // m/s into the side of a skills feature's timber below which the board slides along it
 // Into a skills feature's timber from the side is a bail (the owner, 2026-12-05: "Hitting the skill obstacles from the side
