@@ -76,7 +76,7 @@ const _inv = new THREE.Matrix4();
 const _mt = new THREE.Vector3();
 const MIRROR_PAIRS = [['hipL', 'hipR'], ['kneeL', 'kneeR'], ['ankL', 'ankR'], ['toeL', 'toeR'], ['shL', 'shR'], ['elL', 'elR'], ['haL', 'haR']];
 
-/** m the body rises at the top of a body varial's spin (a look only: physics.js "body varial" keeps the board on the ground). */
+/** m the body rises at the top of a body varial's spin, over the board wherever it is (a look only: physics.js "body varial"). */
 export const VARIAL_LIFT = 0.22;
 
 /** Riders who stand goofy (right foot forward, chest facing the left of travel). Regular is left foot forward. */
@@ -477,7 +477,7 @@ export class Rider {
 
   /**
    * The body varial (physics.js "body varial"; docs/features/body-varial.md): the whole body turns half a turn about the
-   * wheel's upright and rises VARIAL_LIFT at the top, the board left as it is. Switch stance (sim.stance -1) is the
+   * wheel's upright and rises VARIAL_LIFT at the top, the board left as it is (rolling, or in the air: the Trick's hop). Switch stance (sim.stance -1) is the
    * other stance's mirror (goofy for a regular rider): facing the tail is the mirror of facing the nose. Half way round
    * the pose changes to the stance it lands in, turned back the half turn still to go, so it comes down already in it.
    */

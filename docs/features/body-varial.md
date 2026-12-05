@@ -67,6 +67,7 @@ Trick button.
 - The first three varials that start moving (over 2 mph) toast "Switch! Reverse the stick" (or "Back to regular! Reverse
   the stick" for the one that brings it back); a varial starts with a light `hop` rumble. No new recordings and no new
   chatter: a varial fall is an ordinary crash event (`chatter.js` comments on a fall as for any cause).
+- The desktop hint bar (`index.html` `#hint`): "V trick", hidden with `body.notrick`.
 - The Controls screen (`padnav.js` `controlsHelp`, all three devices): "trick: a body varial, reverse the stick after it
   (Skyline)" for B / ○, V and the Trick button. Touch: the Trick button sits under Jump (`#trickBtn`, `--dy` 78 px: at
   844 x 390 its 52 px circle is 10 px below Jump's, clear of Look, Stop, the screen's bottom and the top-right buttons).
@@ -92,7 +93,16 @@ jump against a rock is the bonk; a lip's hop; a respawn; a jump in the spin. `te
 
 ## Checked and not checked
 
-Headless screenshots (software GL, z 300, 10 mph, Skyline; Rootbeer and Trooper): the board keeps its heading through the
+The Trick button (2026-12-05), headless Chromium (software GL, 844 x 390, Skyline, `?health=off`): a real V key press and
+a faked DualSense's Circle (button 1) each started one trick riding at 13 mph (`sim.tricks` 1: the hop, the spin, stance
+-1 after it; the autopilot's stick held the old way: a `varial` fall, as it should); Circle on the pause screen did no trick
+(nor on Resume); in Redwood V did nothing; jump taps of 0.05 to 0.4 s never spun. From the side 0.17 s after a ground Trick
+the board is 0.21 m up in its hop and the body above it half way round; an air Trick (pressed at the top of a jump) turns
+the body over the flying board. With touch emulated the Trick button shows under Jump (758..810 x 278..330), hidden in
+Redwood (`body.notrick`); the desktop hint bar shows "V trick" in Skyline only. 874 x 292 by arithmetic only (its bottom
+at 273 px). A ground Trick plays the hop's rumble and the spin's light `hop` rumble together.
+
+Before the Trick button (a tap of jump), headless screenshots (software GL, z 300, 10 mph, Skyline; Rootbeer and Trooper): the board keeps its heading through the
 spin (the board's yaw moved 0.02 to 0.1 rad over the 0.5 s, the trail's own bend, never half a turn), the body turns and
 rises clear of the deck mid-spin and lands facing the other way (from the side: back to the camera before, chest after;
 Trooper, goofy, the other way round), and a fall with the stick held the old way lies as a ragdoll on the trail with the

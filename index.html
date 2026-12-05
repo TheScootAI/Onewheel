@@ -121,6 +121,7 @@
       #tauntBtn.on { border-color: var(--accent); color: var(--accent); }
       #stopBtn { --dx: 80px; --dy: 38px; }
       #trickBtn { --dy: 78px; } /* under Jump: the Trick button, a body varial ("The circle button should be the trick button"); Skyline only */
+      body.notrick #hint .trick { display: none; }
       /* top right, just left of the pause button (the owner: "For the virtual on screen buttons move the cam button up by the pause button"): the next camera view (camera.js CAM_VIEWS) */
       #camBtn { right: calc(max(12px, env(safe-area-inset-right)) + 58px); top: max(8px, env(safe-area-inset-top)); }
       @media (pointer: coarse) { body.riding .tbtn { display: flex; } body.riding.solo #tauntBtn, body.riding.notrick #trickBtn { display: none; } }
@@ -571,7 +572,7 @@
         </div>
       </div>
       <div id="hint">
-        <span><kbd>W</kbd><kbd>S</kbd> lean &nbsp; </span><kbd>A</kbd><kbd>D</kbd> carve &nbsp; <kbd>Space</kbd> jump<br />
+        <span><kbd>W</kbd><kbd>S</kbd> lean &nbsp; </span><kbd>A</kbd><kbd>D</kbd> carve &nbsp; <kbd>Space</kbd> jump<span class="trick"> &nbsp; <kbd>V</kbd> trick</span><br />
         <kbd>R</kbd> reset &nbsp; <kbd>C</kbd> view &nbsp; <kbd>B</kbd> look back &nbsp; <kbd>G</kbd> taunt &nbsp; <kbd>X</kbd> stop &nbsp; <kbd>P</kbd> pause
       </div>
       <div id="lookHint"><span class="ld">Drag</span><span class="lp">Right stick or drag</span> to look around</div>
