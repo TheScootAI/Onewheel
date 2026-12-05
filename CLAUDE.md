@@ -217,7 +217,7 @@ Details: `berms-pump-tracks.md`.
 Details: `berm-jumps.md`.
 
 ### Flow sections
-(the owner: "Another good couple of features would be for a section to have like 8-10 high berms alternating on either side of the trail so you can ride up one, turn, ride down and back up the other side.  It is very flowy."; then "Those 8 berms that we did need to be spaces closer. Want to be able to go right down one and up the other. So they need to overlap a bit.") Nine overlapping 1.4 m berms (`flowWall`), at z 522 and 44106. `land.js` "Flow sections" (`FLOW_LIST`); `flow.test`.
+(the owner: "Another good couple of features would be for a section to have like 8-10 high berms alternating on either side of the trail so you can ride up one, turn, ride down and back up the other side.  It is very flowy."; then "Those 8 berms that we did need to be spaces closer. Want to be able to go right down one and up the other. So they need to overlap a bit.") `land.js` "Flow sections" (`FLOW_LIST`); `flow.test`.
 Details: `flow-section.md`.
 
 ### Steep drops
@@ -231,7 +231,7 @@ Must not break: pickers read place records, `smoothBase`, curvature only; from 1
 Details: `long-steeps.md`.
 
 ### Tail drag
-(the owner: "Now there is a down side of these hills and that is going down them. The tail drags and make a scraping sound and you loose control. The rider must commit and lean forward or go down hard! It is one of the hardest and most fun things to do, so we will spend some time to get it right."; then "So when heading down hill and pressing forward, the board should tilt down slightly so it is not scraping. That is why you need to commit and go! The riders should be saying something about that as well on these steeps. Most of my falls are going down these and also the most satisfying moments of riding one out.") Past about 37% down; stopped on it, a fall (cause 'tail'). `physics.js` "Tail drag", `audio.js` `_scrape`; `tailscrape.test`.
+(the owner: "Now there is a down side of these hills and that is going down them. The tail drags and make a scraping sound and you loose control. The rider must commit and lean forward or go down hard! It is one of the hardest and most fun things to do, so we will spend some time to get it right."; then "So when heading down hill and pressing forward, the board should tilt down slightly so it is not scraping. That is why you need to commit and go! The riders should be saying something about that as well on these steeps. Most of my falls are going down these and also the most satisfying moments of riding one out.") `physics.js` "Tail drag", `audio.js` `_scrape`; `tailscrape.test`.
 Must not break: the player only (`sim.tailDrag`; off, friends bit for bit); mirrored by `travelSign`.
 Details: `tail-drag.md`.
 
@@ -243,6 +243,7 @@ Details: `grand-hills.md`.
 ### Trail skills features
 (the owner: "Should add the occasional mountain bike obstacle near the side of the trail. Seesaw, balance beam, etc. they are fun on onewheels too."; then "Put the mountain bike skill things right in the middle of the path actually because they are hard to see.") `world/skillplan.js`, `world/skills.js`; `skills.test`.
 Then "Hitting the skill obstacles from the side should result in a bail.": `skillside` (`SIDE_CRASH`; `skillside.test`).
+Then "If you go off an obstacle without pressing jump you should fall": `dropoff` (`DROP_FALL_H`; `dropoff.test`).
 Must not break: each stands ON the centre line; its surface never steps; friends ride round it (`SKIRT`).
 Details: `skills.md`.
 

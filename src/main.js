@@ -807,6 +807,7 @@ async function boot() {
 
   const auto = { on: params.has('auto') };
   const tailOn = params.get('tail') !== '0' && params.get('tail') !== 'off'; // the tail drag (physics.js "Tail drag")
+  const dropOn = params.get('dropoff') !== '0'; // off a skills feature without a jump is a fall (physics.js DROP_FALL_H)
   const TAIL_SHAKE = 0.012; // the chase camera's judder at a full scrape
   let soundWait = 0;
   let soundHinted = false;
@@ -1944,6 +1945,9 @@ async function boot() {
     // screen's backdrop); ?tail=0 turns it off
     sim.tailDrag = state === 'riding' && tailOn;
     // the Trick button's body varial: the player in Skyline, riding, never the tutorial (controls.js varialOn; doTrick)
+    // off a skills feature without a jump is a fall (physics.js DROP_FALL_H): the player's own input, riding (not the
+    // autopilot, ?auto or window.__tf.run's, which never jump), never the tutorial's playground; ?dropoff=0 off
+    sim.dropFalls = state === 'riding' && inp === input && !TUTORIAL && dropOn;
     sim.bodyVarial = varialOn(controls, { tutorial: TUTORIAL, riding: state === 'riding' });
     if (!sim.bodyVarial) sim.trickDue = false; // (a press left from before a pause or the menu is no trick)
     friends.stepOffOn = state === 'riding';

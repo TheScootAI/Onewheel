@@ -381,6 +381,15 @@ const GRAZE = 1.2; // m/s into the side of a skills feature's timber below which
 // the timber's top has cleared it (`hits` false). `sideFalls` false (the friends) keeps the older rules only.
 export const SIDE_H = 0.1; // m: a lower side (the foot of a ramp) is a kerb the wheel rolls up
 export const SIDE_CRASH = 2.4; // m/s across the edge (BODY_CRASH's, CRASH_ROCK's: about 5.4 mph); slower: the older wall and kerb rules
+// Off a skills feature without a jump is a fall (the owner, 2026-12-05: "If you go off an obstacle without pressing jump you
+// should fall"; docs/features/skills.md "Off it without a jump"): the grounded wheel leaves the timber over an edge where the
+// surface steps down more than DROP_FALL_H (the end of a drop, a side), faster than MIN_AIR_SPEED (slower the board is only
+// set down), with jump neither let go from JUMP_EARLY before it nor pressed or let go by DROP_LATE after it (LIP_LATE, or the
+// coyote window if longer: the releases that still give the lip hop); then, once the wheel is down, cause 'dropoff'. Holding
+// jump through the edge (the preload crouch) is pressing it. `dropFalls` false (BoardSim's default: the friends, the tests,
+// the backdrop; main.js turns the player's on while riding) never arms it.
+export const DROP_FALL_H = 0.25; // m: a smaller step down off the timber is ridden off
+export const DROP_LATE = LIP_LATE; // s after the wheel leaves that a press or a release still saves it (the player's coyote, if longer)
 // A long bridge's hand rails (land.js railCollide; the owner: "oh I can just go off the side of bridges.
 // THe railings do nothing."): a wall along each side of the deck. The closing speed across the rail
 // decides: over RAIL_CRASH it is a fall, cause 'rail', with the board and the body turned along the
@@ -869,6 +878,7 @@ export class BoardSim {
     this.vCap = null; // m/s: Redwood's top speed (REDWOOD_MAX, set by controls.js applyControls); null: none (Skyline, the friends)
     this.slowFalls = true; // false: a slow area taken over SLOW_CRASH is no fall (the friends, who take them slowly anyway)
     this.sideFalls = true; // false: onto a skills feature's timber from the side is never a bail (SIDE_CRASH; the friends, who ride round)
+    this.dropFalls = false; // true: off a skills feature's timber without a jump is a fall (DROP_FALL_H; main.js: the player, riding)
     this.onWobble = null; // ('start' | 'saved'): a speed wobble began, or the rider saved it
     this.onNearMiss = null; // (speed, side +1 left / -1 right of the way of travel, dirX, dirZ toward the solid)
     this.nearCool = 0; // s until the next near miss may fire
@@ -935,6 +945,7 @@ export class BoardSim {
     this.inRuts = false; // the wheel is in ruts (the HUD's warning)
     this.deck = null; // the skills feature whose timber the wheel is on (world/skillplan.js), or null
     this.under = null; // ...as of the last move (_advance)
+    this.dropAge = -1; // s since the wheel went off the timber without a jump (DROP_FALL_H); -1: nothing pending
     this.pushback = 0; // 0..1
     this.overload = 0; // 0..1 -> nosedive at 1
     this.grade = 0; // smoothed grade along the way of travel (+ climbing), what the nosedive speed reads
@@ -1140,6 +1151,7 @@ export class BoardSim {
   crash(cause, v = this.v, body = false) {
     if (this.crashed) return;
     this.crashed = true;
+    this.dropAge = -1;
     this.crashCause = cause;
     this.bodyHit = body;
     this.haptic = 0;
@@ -1638,6 +1650,8 @@ export class BoardSim {
         this.v *= rise > 0.03 ? 0.92 : 0.985;
       }
     } else if (edge) this.groundY = hNew; // over the edge in the air: the deck is simply what is under the board now, it did not rise there
+    // off the timber over a step down of more than DROP_FALL_H, on the wheel, without a jump: pending (DROP_LATE, below)
+    if (canCrash && this.dropFalls && this.grounded && this.under && _adv.deck !== this.under && rise < -DROP_FALL_H && Math.abs(this.v) >= MIN_AIR_SPEED && !this.jumpHeld && this.releaseAge > JUMP_EARLY * this.clock) this.dropAge = 0;
     this.under = _adv.deck;
     const groundVy = (hNew - this.groundY) / dt;
     // (In the air the body falls on the wall clock, `pace`: fvy is then metres per wall second and the step is dt / pace
@@ -1655,6 +1669,20 @@ export class BoardSim {
       this.fvy = groundVy;
     }
     this.grounded = this.fy - hNew < (wasGrounded ? 0.035 : 0.0005);
+    if (this.dropAge >= 0) {
+      // off the timber without a jump: a press or a release by DROP_LATE saves it; past it, a fall once the wheel is down
+      this.dropAge += dt;
+      if (this.dropAge <= Math.max(DROP_LATE, this.coyote) * this.clock) {
+        if (this.jumpHeld || this.tuck > 0 || this.releaseAge < this.dropAge) this.dropAge = -1;
+      } else if (this.grounded && canCrash) {
+        this.x = nx;
+        this.z = nz;
+        this.y = this.groundY = hNew;
+        this.crash('dropoff');
+        this.v *= 0.5;
+        return;
+      }
+    }
     // rocks and roots sit on top of the ground; the wheel rolls up and over them (and a ford's slabs: world/slowplan.js)
     _ob.ob = null;
     let bump = this.obstacles ? obstacleAt(nx, nz, _ob) : 0;

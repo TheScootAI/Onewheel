@@ -662,4 +662,12 @@ From "Features", moved out of CLAUDE.md (2026-12-05, verbatim) to make room for 
 
 ```text
 Each entry: request (owner quotes are binding), code, test (`x.test` is `tests/x.test.mjs`), must-not-break, write-up (`Details:` in `docs/features/`).
+
+## Moved from CLAUDE.md (2026-12-05, off a skills feature without a jump; verbatim, to make room)
+
+The Flow sections and Tail drag entries' first lines as they stood (every owner quote stays in CLAUDE.md):
+
+```text
+(the owner: "Another good couple of features would be for a section to have like 8-10 high berms alternating on either side of the trail so you can ride up one, turn, ride down and back up the other side.  It is very flowy."; then "Those 8 berms that we did need to be spaces closer. Want to be able to go right down one and up the other. So they need to overlap a bit.") Nine overlapping 1.4 m berms (`flowWall`), at z 522 and 44106. `land.js` "Flow sections" (`FLOW_LIST`); `flow.test`.
+(the owner: "Now there is a down side of these hills and that is going down them. The tail drags and make a scraping sound and you loose control. The rider must commit and lean forward or go down hard! It is one of the hardest and most fun things to do, so we will spend some time to get it right."; then "So when heading down hill and pressing forward, the board should tilt down slightly so it is not scraping. That is why you need to commit and go! The riders should be saying something about that as well on these steeps. Most of my falls are going down these and also the most satisfying moments of riding one out.") Past about 37% down; stopped on it, a fall (cause 'tail'). `physics.js` "Tail drag", `audio.js` `_scrape`; `tailscrape.test`.
 ```

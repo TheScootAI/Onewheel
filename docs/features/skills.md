@@ -136,7 +136,8 @@ they stood 3.7 m off the centre line, an optional side line, and were easy to mi
      along and is turned away, between them it bounces. Before this, brushing the side of a
      skinny while running alongside it (having just fallen off it) was a wipe-out at any speed.
   The rest is the engine's own: off the side is a fall to the ground (under `MIN_AIR_SPEED`
-  2.2 m/s the board is simply put down there, as off a bridge's side).
+  2.2 m/s the board is simply put down there, as off a bridge's side); for the player, without a jump, a wipe-out
+  ("Off it without a jump", below).
 - **From the side is a bail** (the owner, 2026-12-05: "Hitting the skill obstacles from the side should result in a bail.";
   `physics.js` `SIDE_CRASH`, `SIDE_H`, `_sideInto`; `tests/skillside.test.mjs`). They are ridden along their length, from
   an end. The player's wheel going ONTO the timber across one of its long edges (the board was beside it, `|w| >= hw` with
@@ -160,6 +161,29 @@ they stood 3.7 m off the centre line, an optional side line, and were easy to mi
   wall" (6 m/s square on: `skillside`, was `rock`). In `tests/skillside.test.mjs` 4 of 6016 sends (2026-12-05) are
   thrown over the top by the bank of the ground beside the timber on the way in: counted as jumps, not hits.
   Not felt on a phone: whether 2.4 m/s across is the right line (the owner's rule for solids).
+- **Off it without a jump is a fall** (the owner, 2026-12-05: "If you go off an obstacle without pressing jump you should
+  fall"; `physics.js` `DROP_FALL_H`, `DROP_LATE`, `dropFalls`, `dropAge`; `tests/dropoff.test.mjs`). The request was one line;
+  this is the coordinator's reading of it, easy to retune. The player's wheel, ON the ground, leaves the timber (`under` was a
+  feature, the new surface is not it) where the surface steps down more than `DROP_FALL_H` 0.25 m, at `MIN_AIR_SPEED` 2.2 m/s
+  or more (slower, the engine only sets the board down: stepping off at a walk), with jump neither let go from `JUMP_EARLY`
+  (0.14 s) before the edge nor pressed or let go by `DROP_LATE` (= `LIP_LATE`, 0.12 s; the player's coyote window if longer)
+  after it: once the wheel is down, a fall, cause `dropoff` (`health.js` factor 1.0, "riding off a skills feature"; HUD
+  "Rode off it — jump at the edge"; the ragdoll's hard-landing pose). The after-window is LIP_LATE, not the bonk's 0.1 s,
+  because a release up to 0.12 s after leaving a lip already gets the lip hop. Holding jump through the edge (the preload
+  crouch) counts as pressing it, as holding jump saves a speed wobble. A release counts whatever it becomes (a hop, a lip
+  hop, a preload's lip hop, a body varial's lip hop): the rule reads `releaseAge`, `jumpHeld` and `tuck`, never what the
+  release did. **Which edges** (measured 2026-12-05, every feature and split beam of z 0 to 31200): of the ends only a
+  drop's (0.70 m; every other end is flush with the ground, under 0.02 m); every side of a skinny (0.42 to 0.51 m), a log
+  (0.47 to 0.67), a wave (0.30 to 0.58), a drop's deck (0.59 to 0.69), most of a seesaw's (0.25 to 0.32) and of the long
+  split beams (`beam`, 0.22 to 0.30); few of the short split beams (`beamShort`, 0.21 to 0.26). A ride off at 10, 15
+  or 20 mph with no jump: before, every one flew and landed upright (a few beside a split ran into water or a rock); now each of those is a fall. **Only the player while
+  riding** (`main.js`: `state === 'riding'` on the player's own input, not `?auto` or `window.__tf.run`'s autopilot, not the tutorial's playground; `?dropoff=0` turns it off):
+  `BoardSim`'s default is off, so the friends (who ride round, `SKIRT`), the backdrop, the autopilot and every other test
+  are bit for bit as before. **Redwood keeps it**, as it keeps the side bail (`applyControls` changes neither). Riding switch
+  is the same (the step down and the windows have no direction). A respawn after it stands the rider on the trail past the
+  drop (tested at every drop: no second fall off the same timber). Not for berm jumps, steep drops, ledges, bridges, rocks
+  or water: only timber (`out.deck` is written by `skillSurface` alone). Not felt on a phone: whether 0.25 m and the
+  windows are right.
 - **How they ride** (`tests/skills.test.mjs`, every feature; figures in `docs/measurements.md`,
   "Skills features: how they ride"): at 3, 5 and 7 m/s on and off the line no fall, no wipe-out,
   the drop lands under `CRASH_IMPACT`, nothing sent at them from any side is thrown. **The
