@@ -1036,10 +1036,10 @@ const LAZY = {
       }
       tuft(sx * 0.2, 1.02, -0.18, sx * 0.04, -0.18, -0.05, 0.08, 'root', COAT);
       for (const [y, x, b] of [[1.6, 0.47, `a${n}1`], [1.4, 0.5, `a${n}1`], [1.12, 0.56, `a${n}2`], [0.98, 0.58, `a${n}2`], [0.86, 0.57, `a${n}2`]]) {
-        tuft(sx * x, y, -0.02, sx * 0.07, -0.14, -0.06, 0.06, b);
+        tuft(sx * x, y, -0.02, sx * 0.05, -0.12, -0.04, 0.06, b, COAT); // (coat-coloured: at sunset the pale ends lit up along the arm like spines)
       }
       for (const [y, b] of [[0.82, `l${n}1`], [0.64, `l${n}1`], [0.36, `l${n}2`], [0.22, `l${n}2`]]) {
-        tuft(sx * 0.3, y, -0.02, sx * 0.06, -0.14, -0.04, 0.06, b);
+        tuft(sx * 0.3, y, -0.02, sx * 0.05, -0.12, -0.03, 0.06, b, COAT);
         tuft(sx * 0.18, y, -0.13, 0, -0.14, -0.06, 0.06, b, COAT);
       }
     }

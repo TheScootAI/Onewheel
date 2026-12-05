@@ -125,7 +125,8 @@ Code: `world/fauna.js` "Bigfoot" (`bigfootBlock`, `bigfootBetween`, `RARE.bigfoo
   Measured (rides over z 0 to 31000 at 4 to 15 m/s with a friend 7 m ahead): never nearer a rider than 15 m (a
   crosser who had no time, at 15 m/s), 22 m otherwise; on the tread never within 70 m of one (the test holds 50).
 - **Model** (`critters.js`): 2.3 m tall, 12 bones, about 1,640 triangles (lofted tubes and 52 four-sided
-  tufts of shag that break up the outline), dark brown, a pointed crown, a heavy brow over a lighter face with
+  tufts of shag that break up the outline; pale-tipped only on the shoulders and back: at sunset pale tufts
+  along the arms lit up like spines), dark brown, a pointed crown, a heavy brow over a lighter face with
   friendly pale eyes, long arms with hands by the knees, big flat feet. A rolling biped stride (knee kept bent,
   arms swinging wide and late, the body rolling over each step); breathing and a slow sway standing; head and
   chest turn with `look`. The art styles come from `Kit` like every animal (Pixar's big head, Storybook's
