@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { pickQuality, renderRatio, saveQuality } from './quality.js';
-import { applyControls, varialOn } from './controls.js';
+import { applyControls, varialOn, STEER_KEY, normaliseSteer } from './controls.js';
 import { Environment, installShaderPatches, shared } from './world/env.js';
 import { Terrain, makeTerrainMaterial, GROUND_LAYERS } from './world/terrain.js';
 import { trailAhead, trailDX, trailX, nearestTrail, placeAt, setCourse, setSection, setTutorialField, LOOKOUTS, PLACE_PERIOD } from './world/land.js';
@@ -667,6 +667,11 @@ async function boot() {
 
   const dust = new Dust(scene);
   const input = new Input(canvas);
+  try {
+    input.steerSens = normaliseSteer(localStorage.getItem(STEER_KEY)); // (the Workshop's board sensitivity: the right stick, per device)
+  } catch {
+    /* storage may be unavailable */
+  }
   // --- haptics (rumble.js; docs/features/controller.md): one table of effects for a gamepad's rumble
   // and, with no gamepad, a phone's vibration motor (Android; iPhone Safari gives a page none: from
   // iOS 18 toggling a <input type="checkbox" switch> gives a haptic tick, unofficial and best effort,
@@ -754,6 +759,7 @@ async function boot() {
   };
   // conversations (chatter.js CONVOS): ?convo=0 none, ?convo=3 the third about 5 s into the ride; another order each visit
   chatter.setConvo(params.get('convo'), Date.now());
+  chatter.reseedCatch(Date.now()); // (the catch phrase's moment differs every visit)
   // Bart Miller nods at a nosedive or the pushback (chatter.js BART): ?bart=1 every time (for trying them), ?bart=0 never
   chatter.setBart(params.get('bart'));
   // the first passer-by of each kind in a ride always speaks, when its recording is in (passersby.js FIRST_KINDS)
@@ -1313,6 +1319,14 @@ async function boot() {
         /* storage may be unavailable */
       }
     },
+    onSens(id) {
+      input.steerSens = id;
+      try {
+        localStorage.setItem(STEER_KEY, id);
+      } catch {
+        /* storage may be unavailable */
+      }
+    },
     onChange(style) {
       boardStyle = style;
       try {
@@ -1330,6 +1344,7 @@ async function boot() {
     rumble.stop();
     input.takeActions();
     workshop.setTune(boardTune);
+    workshop.setSens(input.steerSens);
     workshop.open(boardStyle, riderChoice);
   }
   function closeWorkshop() {
@@ -2387,6 +2402,7 @@ async function boot() {
   let frames = 0;
   const maxFrames = +(params.get('frames') || 0); // test hook: stop the loop after N frames
   function frame(time) {
+    hud.fpsMeter.frame(time); // (the readout counts raw rAF timestamps, not the clamped dt below)
     timer.update(time);
     const dt = Math.min(0.1, timer.getDelta());
     if (state === 'workshop') {

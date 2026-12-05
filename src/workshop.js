@@ -21,6 +21,7 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { makeBoard, setBoardColors } from './rider/board.js';
 import { mergeStatic } from './rider/merge.js';
+import { STEER_STEPS, DEFAULT_STEER, normaliseSteer } from './controls.js';
 import { CHARACTER, DEFAULT_STYLE, DEFAULT_TUNE, normaliseTune, GUARD_COLORS, GUARD_FALLBACK, PALETTE, bumperColor, colorName, normaliseStyle, railColor } from './boardstyle.js';
 
 const TOP = 0.9; // bench top height (m)
@@ -490,6 +491,9 @@ body.workshop #menu, body.workshop #hud, body.workshop #pauseBtn, body.workshop 
 .wsTune { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 14px; color: var(--ink); }
 #wsPb { cursor: pointer; font: inherit; font-size: 13px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; min-width: 76px; height: 44px; padding: 0 14px; border-radius: 999px; color: var(--ink); background: rgba(255, 255, 255, 0.08); border: 1.5px solid rgba(255, 255, 255, 0.3); touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 #wsPb[aria-checked="true"] { background: var(--accent); color: #1a1208; border-color: var(--accent); }
+#wsSens { display: flex; gap: 4px; }
+#wsSens button { cursor: pointer; font: inherit; font-size: 12px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; min-width: 58px; height: 44px; padding: 0 8px; border-radius: 999px; color: var(--ink); background: rgba(255, 255, 255, 0.08); border: 1.5px solid rgba(255, 255, 255, 0.3); touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+#wsSens button[aria-checked="true"] { background: var(--accent); color: #1a1208; border-color: var(--accent); }
 .wsGrid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
 .wsGrid button { position: relative; aspect-ratio: 1; min-width: 0; padding: 0; cursor: pointer; border-radius: 11px; border: 2px solid rgba(255, 255, 255, 0.16); background: var(--c); box-shadow: inset 0 -6px 10px rgba(0, 0, 0, 0.22), inset 0 4px 8px rgba(255, 255, 255, 0.12); -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
 .wsGrid button.sel { border-color: #fff; box-shadow: 0 0 0 2px var(--accent), inset 0 -6px 10px rgba(0, 0, 0, 0.22); }
@@ -513,6 +517,8 @@ body.workshop #menu, body.workshop #hud, body.workshop #pauseBtn, body.workshop 
 }
 `;
 
+const SENS_HTML = STEER_STEPS.map((st) => `<button role="radio" data-sens="${st.id}" aria-checked="${st.id === DEFAULT_STEER}">${st.label}</button>`).join('');
+
 function buildUI() {
   const style = document.createElement('style');
   style.textContent = CSS;
@@ -523,7 +529,7 @@ function buildUI() {
     <div id="wsView" aria-label="Drag to look around the board"></div>
     <button id="wsBack" aria-label="Back to the title screen">&#8249; Back</button>
     <div id="wsHint">Drag to look around · pinch or scroll to zoom</div>
-    <div id="wsTuneBox" role="group" aria-label="Board tuning"><span class="wsTuneHead">Board tuning</span><div class="wsTune"><span id="wsPbLabel">Pushback warning</span><button id="wsPb" role="switch" aria-checked="true" aria-labelledby="wsPbLabel" title="The buzz and rumble as you near the nosedive. Off: silent. The board itself does not change.">On</button></div></div>
+    <div id="wsTuneBox" role="group" aria-label="Board tuning"><span class="wsTuneHead">Board tuning</span><div class="wsTune"><span id="wsPbLabel">Pushback warning</span><button id="wsPb" role="switch" aria-checked="true" aria-labelledby="wsPbLabel" title="The buzz and rumble as you near the nosedive. Off: silent. The board itself does not change.">On</button></div><div class="wsTune wsSensRow"><span id="wsSensLabel" title="How much the right stick steers. Normal is how it always was. Keyboard and the speed stick do not change.">Board sensitivity</span><div id="wsSens" role="radiogroup" aria-labelledby="wsSensLabel">${SENS_HTML}</div></div></div>
     <div id="wsPanel">
       <header><h2>The <em>Workshop</em></h2><button id="wsReset" title="Rail guards in your rider's colour, black bumpers">Reset</button></header>
       <div class="wsLabel"><span>Rail guards</span><b id="wsRailName"></b></div>
@@ -539,10 +545,11 @@ function buildUI() {
 
 export class Workshop {
   /** `onChange(style)` when a swatch is picked; `onBack()` when Back is pressed. */
-  constructor(renderer, { onChange, onBack, onTune = () => {}, label = (n) => n }) {
+  constructor(renderer, { onChange, onBack, onTune = () => {}, onSens = () => {}, label = (n) => n }) {
     this.renderer = renderer;
     this.onChange = onChange;
     this.onTune = onTune;
+    this.onSens = onSens;
     this.label = label;
     this.isOpen = false;
     this.style = { ...DEFAULT_STYLE };
@@ -570,6 +577,15 @@ export class Workshop {
       e.currentTarget.blur();
       this.setTune({ ...this.tune, pushbackWarning: !this.tune.pushbackWarning }, true);
     });
+    // board sensitivity (controls.js STEER_STEPS): the right stick's steering response, saved by main.js through onSens
+    this.sens = DEFAULT_STEER;
+    this.sensBtns = Array.from(document.querySelectorAll('#wsSens button'));
+    for (const b of this.sensBtns) {
+      b.addEventListener('click', (e) => {
+        e.currentTarget.blur();
+        this.setSens(b.dataset.sens, true);
+      });
+    }
     // swatches
     this.railGrid = $('wsRail');
     this.bumperGrid = $('wsBumper');
@@ -705,6 +721,13 @@ export class Workshop {
     this.pbBtn.textContent = on ? 'On' : 'Off';
     this.pbBtn.setAttribute('aria-checked', on ? 'true' : 'false');
     if (notify) this.onTune(this.tune);
+  }
+
+  /** Show (and with `notify`, report) the board sensitivity step. */
+  setSens(id, notify = false) {
+    this.sens = normaliseSteer(id);
+    for (const b of this.sensBtns) b.setAttribute('aria-checked', b.dataset.sens === this.sens ? 'true' : 'false');
+    if (notify) this.onSens(this.sens);
   }
 
   /** Show this style on the bench board and in the panel (the rider decides the Character colour). */

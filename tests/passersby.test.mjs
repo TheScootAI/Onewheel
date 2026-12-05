@@ -7,7 +7,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { world } from './passersby-harness.mjs';
 import { fordNear } from '../src/world/slowplan.js';
-import { bendLimit, FIRST_KINDS, KINDS, LINES, MAX_ALIVE, ONEWHEEL_SPEED, PASSER_GAP, PASSER_SPEAK_CHANCE, Passersby, postsBetween, SHOUTS, START } from '../src/world/passersby.js';
+import { bendLimit, FIRST_KINDS, KAREN_GAP, karenPostKept, KINDS, LINES, MAX_ALIVE, ONEWHEEL_SPEED, PASSER_GAP, PASSER_SPEAK_CHANCE, Passersby, postsBetween, SHOUTS, START } from '../src/world/passersby.js';
 import { PASSER_VOICE } from '../src/chatter.js';
 import { RIDER_SPACE } from '../src/rider/buddy.js';
 import { BRIDGE_HALF_WIDTH, cabinDistance, landmarkDistance, nearestTrail, pumpCircuitAt, trailPumps, trailSteepDrops, trailAhead, trailBridges, trailCurvature, trailLength, trailPlaces, trailX, waterAt } from '../src/world/land.js';
@@ -496,4 +496,50 @@ test('at 1.25 the long busy ride: everybody keeps clear, nobody appears or goes 
   assert.ok(w.traffic.stats.spawned > 8, `only ${w.traffic.stats.spawned} encounters`);
   assert.ok(nearBorn > 70, `someone appeared ${nearBorn.toFixed(0)} m from the player`);
   assert.ok(nearGone > 65, `someone was removed ${nearGone.toFixed(0)} m from the player`);
+});
+
+// The owner, 2026-12-05: "Make sure karins are not to close together.  Had two within 100m of each other".
+test('no two Karens within KAREN_GAP of trail: the waiting ones thinned by a pure rule, group ones at spawn', () => {
+  assert.equal(KAREN_GAP, 600);
+  for (const [z0, z1, label] of [[0, 31200, 'the 43 km'], [31200, 100000, 'beyond']]) {
+    const karens = postsBetween(z0, z1).filter((p) => p.kind === 'karen');
+    const kept = karens.filter((p) => karenPostKept(p.k));
+    assert.deepEqual(kept.map((p) => p.k), karens.filter((p) => karenPostKept(p.k)).map((p) => p.k), 'deterministic');
+    for (let i = 0; i < kept.length; i++) for (let j = i + 1; j < kept.length; j++) assert.ok(Math.abs(trailLength(kept[i].s, kept[j].s)) >= KAREN_GAP, `${label}: waiting Karens at ${kept[i].s.toFixed(0)} and ${kept[j].s.toFixed(0)}`);
+    if (z0 === 0) assert.ok(kept.length >= 8, `Karens still wait by the trail: ${kept.length} in ${label}`);
+    assert.ok(kept.length >= karens.length - 3 - Math.floor(karens.length / 5), 'only a few thinned');
+  }
+});
+
+test('Karens met on a ride (groups and waiting ones) keep KAREN_GAP of trail from each other', () => {
+  for (const seed of [3, 4]) {
+    const w = world({ hold: true, friends: 0, seed });
+    const seen = new Map(); // encounter -> trail s where first seen
+    w.run(1500, 22, () => {
+      for (const a of w.traffic.agents) if (a.karen && !seen.has(a.enc)) seen.set(a.enc, a.s);
+    });
+    const ss = [...seen.values()];
+    assert.ok(ss.length >= 1, `seed ${seed}: a Karen was met`);
+    // (a walking group drifts a little from where it was set up: allow 40 m of that)
+    for (let i = 0; i < ss.length; i++) for (let j = i + 1; j < ss.length; j++) assert.ok(Math.abs(trailLength(ss[i], ss[j])) >= KAREN_GAP - 40, `seed ${seed}: Karens at ${ss[i].toFixed(0)} and ${ss[j].toFixed(0)}`);
+    const rec = [...w.traffic.karens];
+    for (let i = 0; i < rec.length; i++) for (let j = i + 1; j < rec.length; j++) assert.ok(Math.abs(trailLength(rec[i], rec[j])) >= KAREN_GAP, 'as set up');
+  }
+});
+
+test('a group Karen is refused near one already met, allowed far from it, and a forced one is not thinned', () => {
+  const lead = (karens, opts = {}) => {
+    const w = world({ friends: 0 });
+    const R = [{ x: w.player.x, z: w.player.z, s: w.player.s ?? 420, vs: 0, d: 0, player: true }];
+    const t = w.traffic;
+    t.rng = () => 0; // (the P_KAREN draw always wants a Karen)
+    const s = trailAhead(R[0].s, 70);
+    for (const k of karens) t.karens.push(trailAhead(s, k));
+    const e = t.begin('hiker', 'oncoming', 70, R, opts);
+    return e && e.members[0].karen;
+  };
+  assert.equal(lead([]), true, 'none met: she leads');
+  assert.equal(lead([-100]), false, '100 m from one: an ordinary hiker leads');
+  assert.equal(lead([KAREN_GAP + 100]), true, 'far enough');
+  assert.equal(lead([-100], { karen: true }), true, 'forced: not thinned');
 });
