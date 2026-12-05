@@ -391,7 +391,7 @@ export class Rider {
       Object.assign(lower, { ankL: 0.55, ankR: 0.55, toeL: 0.55, toeR: 0.55, kneeL: 0.75, kneeR: 0.75 });
       side = Math.sign(sim.wobbleRoll || 1) * 1.6;
       pitch = 0.05;
-    } else if (cause === 'landing' || cause === 'sideways') {
+    } else if (cause === 'landing' || cause === 'sideways' || cause === 'dropoff') { // (dropoff: came down off a skills feature unready, physics.js DROP_FALL_H)
       Object.assign(lower, { ankL: 0.7, ankR: 0.7, toeL: 0.7, toeR: 0.7 });
       drop = -3.2;
     } else if (cause === 'rut') {
