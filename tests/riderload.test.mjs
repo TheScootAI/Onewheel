@@ -8,9 +8,10 @@ import { toggleFriend } from '../src/menuflow.js';
 
 test('friends: whoever stays keeps their slot, newcomers take the free one', () => {
   assert.deepEqual(keepSlots(['', ''], ['gent', 'bolt']), ['gent', 'bolt']);
-  // a third friend replaces the first chosen (toggleFriend): Bolt stays in slot 1
-  const names = toggleFriend(['gent', 'bolt'], 'pixie');
+  // past the most allowed a newcomer replaces the first chosen (toggleFriend with max 2: there is no limit of two now): Bolt stays in slot 1
+  const names = toggleFriend(['gent', 'bolt'], 'pixie', 2);
   assert.deepEqual(names, ['bolt', 'pixie']);
+  assert.deepEqual(toggleFriend(['gent', 'bolt'], 'pixie'), ['gent', 'bolt', 'pixie'], 'any number of friends (menuflow.js MAX_FRIENDS)');
   assert.deepEqual(keepSlots(['gent', 'bolt'], names), ['pixie', 'bolt']);
   assert.deepEqual(keepSlots(['gent', 'bolt'], ['bolt']), ['', 'bolt']);
   assert.deepEqual(keepSlots(['gent', 'bolt'], []), ['', '']);

@@ -34,6 +34,7 @@ export function world({ start = 420, friends = 2, seed = 7, every, startAt, fall
   const buddies = [];
   for (let i = 0; i < friends; i++) {
     const b = new Buddy(i);
+    b.skipOdds = 0; // (traffic tests count meetings at steep drops: every friend stops at a lip as before the random pass)
     b.place(player);
     if (!falls) b.nextFall = Infinity;
     buddies.push(b);

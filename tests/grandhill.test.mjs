@@ -369,6 +369,7 @@ function scene(d, plan, seconds) {
     b.mates = buddies.filter((o) => o !== b);
     b.nextFall = Infinity;
     b.yieldIn = Infinity;
+    b.skipOdds = 0; // (this test is about stopping at the lip; the random pass-by has its own test)
   }
   const log = { player, buddies, stood: [null, null], went: [null, null], fastest: 0 };
   for (let t = 0; t < seconds; t += DT) {

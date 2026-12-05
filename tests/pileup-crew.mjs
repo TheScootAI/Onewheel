@@ -18,6 +18,7 @@ export function crew({ start = 420, friends = 2, falls = false, getUp = 3, speed
   const buddies = [];
   for (let i = 0; i < friends; i++) {
     const b = new Buddy(i);
+    b.skipOdds = 0; // (rides here are pinned by hashes and counts: every friend stops at a lip as before the random pass; steepdrop.test.mjs rolls it)
     b.place(player);
     if (!falls) b.nextFall = Infinity;
     buddies.push(b);
