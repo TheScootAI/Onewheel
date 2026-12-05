@@ -71,7 +71,7 @@ The same list is in the game: **Controls** on the title screen's last step (and 
 ## The title screen
 
 The **launch page** comes first, before any of the game downloads: pick the art style there:
-Original, Watercolour, Storybook, Low-poly, Pixar or Cartoon (six tiles, each a screenshot of the
+Original, Low-poly, Pixar or Cartoon (four tiles, each a screenshot of the
 same spot; `?style=<id>`; kept as `tf-style`; `docs/features/art-styles-plan.md` and a
 `style-*.md` each). **Learn to ride** is a button there too. The game then loads in that style.
 
@@ -383,8 +383,8 @@ Every module has a line in `CLAUDE.md`'s Layout.
   swims); `docs/features/graphics-pass.md`, `docs/measurements.md`.
 - URL parameters: `?play` skips the menu, `?step=1..4`, `?z=1600`, `?start=<kind>[:n]`, `?auto`
   (autopilot), `?q=low|medium|high|ultra`, `?rider=<name>`, `?friends=trooper,gent` (`?friends=`
-  for nobody), `?controls=redwood`, `?time=sunset`, `?style=<id>` (never saved; `?wash=N` the
-  Watercolour's movement), `?tutorial=1`, `?course=sidewinder`, `?nopost`, `?nosw` (built pages).
+  for nobody), `?controls=redwood`, `?time=sunset`, `?style=<id>` (never saved),
+  `?tutorial=1`, `?course=sidewinder`, `?nopost`, `?nosw` (built pages).
   More with each feature above.
 - **Publishing**: `npm run build` for GitHub Pages (a push to `main` deploys it), `npm run
   build:artifact` for the claude.ai artifact; the `publish` skill and `tools/ship.mjs` do both.

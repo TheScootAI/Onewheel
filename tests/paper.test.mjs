@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { hex, PAPER, LOWPOLY, TIME_OVERLAY } from '../src/world/paper.js';
-import { TIME, TIME_NAME, TIME_PRESETS, PAPER_STYLE, STYLE, ART, styled } from '../src/timeofday.js';
+import { TIME, TIME_NAME, TIME_PRESETS, PAPER_STYLE, ART, styled } from '../src/timeofday.js';
 import { KIT, STYLES } from '../src/styles.js';
 import { TREE_METRICS, PROP_METRICS } from '../src/world/treemetrics.js';
 
@@ -16,12 +16,12 @@ test('in Node there is no page: no low-poly, and the time of day is the preset o
   assert.equal(STYLES.find((s) => s.id === 'lowpoly').kit, 'lowpoly');
 });
 
-test('PAPER_STYLE follows styles.js STYLE_NAME (lowpoly only), never with STYLE or ART', () => {
+test('PAPER_STYLE follows styles.js STYLE_NAME (lowpoly only), never with ART', () => {
   const src = readFileSync(new URL('../src/timeofday.js', import.meta.url), 'utf8');
   assert.match(src, /export const PAPER_STYLE = STYLE_NAME === 'lowpoly' \? LOWPOLY : null;/);
-  assert.match(src, /export const TIME = styled\(TIME_PRESETS\[TIME_NAME\], STYLE \|\| ART \|\| PAPER_STYLE, TIME_NAME\);/);
-  for (const m of src.matchAll(/export const (STYLE|ART) = ([^;]*);/g)) assert.ok(!m[2].includes("'lowpoly'"), m[1] + ' is keyed on lowpoly too');
-  assert.ok(STYLE === null && ART === null);
+  assert.match(src, /export const TIME = styled\(TIME_PRESETS\[TIME_NAME\], ART \|\| PAPER_STYLE, TIME_NAME\);/);
+  for (const m of src.matchAll(/export const (ART) = ([^;]*);/g)) assert.ok(!m[2].includes("'lowpoly'"), m[1] + ' is keyed on lowpoly too');
+  assert.ok(ART === null);
 });
 
 test('the low-poly lights a time of day by an overlay (plus its own skyMid, which only its sky reads); the headlight is kept', () => {

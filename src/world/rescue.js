@@ -14,7 +14,6 @@ import * as THREE from 'three';
 import { unitBox } from '../toon/kit.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { surfaceHeight } from './land.js';
-import { painted } from '../storybook/paint.js';
 import { KIT } from '../styles.js';
 
 const WHITE = 0xf2f2ee;
@@ -143,7 +142,6 @@ export class Rescue {
     g.name = 'ambulance';
     g.matrixAutoUpdate = false;
     this.bodyMat = new THREE.MeshLambertMaterial({ vertexColors: true, alphaHash: true });
-    if (KIT === 'storybook') painted(this.bodyMat, { edge: 0.4, dab: 0.1, dabScale: 2 }); // (the storybook style: painted, src/storybook/paint.js)
     this.body = new THREE.Mesh(bodyGeometry(), this.bodyMat);
     this.body.castShadow = true;
     this.body.receiveShadow = true;

@@ -2,7 +2,7 @@
 // A painted style that reads the scene through anything fixed to the screen (a wobble, wash steps that
 // follow the paper) makes every edge slide over the screen while riding: a shower door. This counts it.
 //
-//   node tools/swim.cjs [styles=default,watercolor] [z=120,496,1558] [time=day] [q=high] [extra=a=1&b=2] [out=DIR]
+//   node tools/swim.cjs [styles=default,pixar] [z=120,496,1558] [time=day] [q=high] [extra=a=1&b=2] [out=DIR]
 //
 // Needs the dev server (npx vite --port 5173; $SWIMURL for another). Per style and view, from the game's
 // own chase camera, with the speed blur off, it draws (all numbers are mean |difference| of 0..255, all
@@ -23,7 +23,7 @@ const fs = require('fs');
 const path = require('path');
 
 const arg = Object.fromEntries(process.argv.slice(2).map((a) => (a.includes('=') ? [a.slice(0, a.indexOf('=')), a.slice(a.indexOf('=') + 1)] : [a, '1'])));
-const STYLES = (arg.styles || 'default,watercolor').split(',');
+const STYLES = (arg.styles || 'default,pixar').split(',');
 const ZS = (arg.z || '120,496,1558').split(',').map(Number);
 const TIME = arg.time || 'day';
 const Q = arg.q || 'high';

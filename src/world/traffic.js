@@ -12,8 +12,6 @@ import { Passersby } from './passersby.js';
 import { buildFolk } from './folk.js';
 import { SKIN_GLSL } from './wildlife.js';
 import { TIME } from '../timeofday.js';
-import { painted } from '../storybook/paint.js';
-import { KIT } from '../styles.js';
 
 const MAX_BONES = 20;
 const ROW = MAX_BONES * 4 + 4; // texels in a person's row: bone matrices, then four colours
@@ -99,7 +97,6 @@ export class Traffic {
     this.boneTex.needsUpdate = true;
     const bones = { value: this.boneTex };
     this.material = skinned(new THREE.MeshLambertMaterial({ vertexColors: true }), bones, false);
-    if (KIT === 'storybook') painted(this.material, { edge: 0.45, dab: 0.1, dabScale: 6 }); // (the storybook style: painted, src/storybook/paint.js)
     this.depthMaterial = skinned(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), bones, true);
     this.models = buildFolk();
     this.meshes = {};

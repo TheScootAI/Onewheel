@@ -4554,8 +4554,7 @@ function solidHit(o, x, z, radius, out, hit) {
 
 // --- Cabins: what a board runs into ------------------------------------------------
 // The walls were all there was; the chimney, the porch posts and the wood pile stand outside them
-// (structures.js buildCabin places them from these parts; the storybook cottage has its chimney and wood
-// pile in the same places, bushes where the porch posts are: a style is a picture). A great lake's cabin is the same
+// (structures.js buildCabin places them from these parts). A great lake's cabin is the same
 // cabin (lakeplan.js lakeCollide). Tops are world heights: a leaning body is held only by what stands
 // above it (physics.js "Body"); the walls and the chimney are taller than any rider.
 export const CABIN_LOG = 0.28; // a wall log's diameter (buildCabin DIA)

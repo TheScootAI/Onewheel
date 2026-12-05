@@ -10,7 +10,7 @@
 import * as THREE from 'three';
 import { waterAt, trailLongBridges, LB_WIDE, LB_TAPER, PLACE_PERIOD } from './land.js';
 import { COLORS, SKY_RISE, glc, glcs, shared, makeNoiseTexture, skyBandGlsl } from './env.js';
-import { TIME, STYLE, ART, PAPER_STYLE } from '../timeofday.js';
+import { TIME, ART, PAPER_STYLE } from '../timeofday.js';
 import { hex } from './paper.js';
 import { rollFar } from './vistaplan.js';
 
@@ -89,16 +89,7 @@ ${PAPER_STYLE ? `        // (the low-poly style: a sheet of paper facets driftin
         float foam = (1.0 - smoothstep(0.1, 0.16 + 0.1 * hf, -vShore)) * step(0.02, -vShore);
         col = mix(col, vec3(0.95, 0.97, 0.95), foam * 0.85);
         float alpha = step(0.02, -vShore) * mix(0.82, 1.0, clamp(fr + foam, 0.0, 1.0));` : `        vec3 body = mix(${ART ? glcs(ART.water.shallow) : 'vec3(0.11, 0.17, 0.12)'}, ${ART ? glcs(ART.water.deep) : 'vec3(0.014, 0.05, 0.05)'}, smoothstep(0.0, 1.1, depth));
-${
-          STYLE
-            ? /* glsl */ `// the watercolour (timeofday.js STYLE): marbled washes of blue and teal that drift with the ripples (the noise already read)
-        { float owM = sin((a.x + b.y) * ${STYLE.water[0].toFixed(1)} + (a.y - b.x) * 5.0);
-          body = mix(body, mix(${glcs(STYLE.water[1])}, ${glcs(STYLE.water[2])}, smoothstep(-0.35, 0.35, owM)), ${STYLE.water[4].toFixed(2)});
-          mirrored = mix(mirrored, ${glcs(STYLE.water[3])}, smoothstep(0.72, 0.9, owM) * ${STYLE.water[4].toFixed(2)});
-          fresnel = min(fresnel, ${STYLE.water[5].toFixed(2)}); }
-`
-            : ''
-        }        vec3 col = mix(body, mirrored, fresnel) + ${glc(COLORS.sun)} * glint;
+        vec3 col = mix(body, mirrored, fresnel) + ${glc(COLORS.sun)} * glint;
         float alpha = smoothstep(-0.05, 0.75, -vShore) * mix(0.8, 1.0, fresnel);`}
         gl_FragColor = vec4(col, alpha);
         #include <fog_fragment>

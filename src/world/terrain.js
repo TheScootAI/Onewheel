@@ -7,10 +7,7 @@ import { groundHeight, biome, openness, TRAIL_HALF_WIDTH } from './land.js';
 import { makeNoiseTexture, DAPPLE_DEEPEN, LOW_SUN, shared, sunDir, glv, glcs } from './env.js';
 import { ART } from '../timeofday.js';
 import { burnAt } from './burnplan.js';
-import { STYLE } from '../timeofday.js';
-import { storybookTerrainMaterial } from '../storybook/ground.js';
 import { vistaOpen, rollFar } from './vistaplan.js';
-import { KIT } from '../styles.js';
 import { PAPER_STYLE } from '../timeofday.js';
 import { hex } from './paper.js';
 
@@ -149,7 +146,6 @@ export const GROUND_LAYERS = [
  *   col = albedo (rgb) + height (a); nrm = normal xy (rg) + roughness (b)
  */
 export function makeTerrainMaterial(textures, renderer, quality) {
-  if (KIT === 'storybook') return storybookTerrainMaterial(quality); // (the storybook: painted washes, no photographs; src/storybook/ground.js)
   if (PAPER_STYLE) return paperTerrainMaterial(); // (the low-poly: a sheet of paper facets, no photographs; below)
   const aniso = Math.min(4, renderer.capabilities.getMaxAnisotropy());
   for (const layer of GROUND_LAYERS) {
@@ -177,9 +173,7 @@ export function makeTerrainMaterial(textures, renderer, quality) {
       .replace('#include <begin_vertex>', `#include <begin_vertex>\nvLand = aLand;\nvBerm = aBerm;\nvOwN = normal;`);
 
     const layers = GROUND_LAYERS.map((l, i) => ({ i, uv: `uv${i}`, scale: (1 / l.tile).toFixed(5) }));
-    // (the watercolour, timeofday.js STYLE: the photos are read STYLE.groundMip times coarser, so they melt into washes)
-    const grad = (l) => (STYLE ? (l.scale * STYLE.groundMip).toFixed(5) : l.scale);
-    const sampleAll = (target, sampler) => G && G.paint ? '' : layers.map((l) => `if (w[${l.i}] > 0.004) ${target}${l.i} = textureGrad(${sampler}${l.i}, ${l.uv} + par * ${l.scale}, dx * ${grad(l)}, dy * ${grad(l)});`).join('\n      ');
+    const sampleAll = (target, sampler) => G && G.paint ? '' : layers.map((l) => `if (w[${l.i}] > 0.004) ${target}${l.i} = textureGrad(${sampler}${l.i}, ${l.uv} + par * ${l.scale}, dx * ${l.scale}, dy * ${l.scale});`).join('\n      ');
 
     shader.fragmentShader = shader.fragmentShader
       .replace(
@@ -259,7 +253,7 @@ vec4 owHeightBlend(vec4 w, vec4 h) {
 #endif
     w = b;
     vec4 n0 = vec4(0.5, 0.5, 1.0, 1.0), n1 = n0, n2 = n0, n3 = n0;
-    ${STYLE && !STYLE.groundNormal ? '// (the watercolour: flat washes, no normal maps read)' : sampleAll('n', 'tNrm')}
+    ${sampleAll('n', 'tNrm')}
 
     // ... pale, dry, packed dirt against the darker forest floor ...
     vec3 col = c0.rgb * b.x + c1.rgb * b.y + c2.rgb * b.z + c3.rgb * b.w * vec3(1.82, 1.69, 1.48);${G ? `
@@ -309,10 +303,7 @@ vec4 owHeightBlend(vec4 w, vec4 h) {
         col *= 1.0 + uFar * owVista * (2.2 * owLean * (1.0 - tread) + 0.3 * tread * smoothstep(200.0, 600.0, owFar));
       }
     }
-    diffuseColor.rgb *= col;${STYLE ? `
-    // the watercolour: plain Lambert on the ground (env.js owBandNL), and its pigment mottle from the noise already read
-    owWash = 0.0;
-    diffuseColor.rgb *= 1.0 + ${(STYLE.mottle[1] * 2).toFixed(3)} * (nzM.a * 0.6 + nzS.b * 0.4 - 0.5) * (1.0 - 0.6 * b.w);` : ''}
+    diffuseColor.rgb *= col;
 
     vec3 nb = n0.xyz * b.x + n1.xyz * b.y + n2.xyz * b.z + n3.xyz * b.w;
     vec2 nxy = (nb.xy * 2.0 - 1.0) * ${G ? G.normal.toFixed(2) : '1.25'};
@@ -325,9 +316,8 @@ vec4 owHeightBlend(vec4 w, vec4 h) {
       .replace('#include <roughnessmap_fragment>', `float roughnessFactor = owGroundRough;`)
       .replace('#include <normal_fragment_maps>', `normal = normalize(mat3(viewMatrix) * owGroundN);`);
   };
-  if (quality.parallax && !STYLE && !G) mat.defines = { ...mat.defines, OW_PARALLAX: '' };
-  if (STYLE) mat.defines = { ...mat.defines, OW_NO_MOTTLE: '' }; // (the fog chunk's pigment mottle: the terrain has its own, from the noise it reads anyway)
-  mat.customProgramCacheKey = () => 'ow-terrain6' + (quality.parallax && !STYLE ? '-p' : '') + (G && G.paint ? '-paint' : '');
+  if (quality.parallax && !G) mat.defines = { ...mat.defines, OW_PARALLAX: '' };
+  mat.customProgramCacheKey = () => 'ow-terrain6' + (quality.parallax ? '-p' : '') + (G && G.paint ? '-paint' : '');
   return mat;
 }
 
@@ -424,7 +414,7 @@ function paperTerrainMaterial() {
  * steep's ruts with it, darkening the grooves.
  */
 export function terrainVariant(base, key) {
-  const m = PAPER_STYLE || base.isMeshLambertMaterial ? new THREE.MeshLambertMaterial({ vertexColors: true }) : new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, vertexColors: true }); // (Lambert: the storybook's and the low-poly's ground)
+  const m = PAPER_STYLE || base.isMeshLambertMaterial ? new THREE.MeshLambertMaterial({ vertexColors: true }) : new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, vertexColors: true }); // (Lambert: the low-poly's ground)
   m.onBeforeCompile = base.onBeforeCompile;
   m.defines = { ...base.defines };
   m.customProgramCacheKey = () => base.customProgramCacheKey() + '-' + key;

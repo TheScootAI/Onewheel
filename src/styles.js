@@ -1,7 +1,9 @@
 // Art styles: THE registry and the pick (docs/features/art-styles-plan.md). The owner: "On the first start page
 // that just had the Click to Float button, we can add in the different art styles to select to load up. Can we
 // load that screen real quick and then load the rest of the app after with the correct textures."; "I just want
-// 1-6, not 7 and 8." (Journey and Ink and wash are not wanted.)
+// 1-6, not 7 and 8." (Journey and Ink and wash are not wanted.) Storybook and Watercolour were removed (2026-12-05:
+// "Remove storybook art style.", "Remove water color art style"): a saved or `?style=` pick of either is not a
+// style any more, so it falls back to Original.
 //
 // A style is a LOOK ONLY: nothing in land.js, physics.js, the pickers, the colliders or the sound reads it. It is
 // decided once, before any shader text is built, so a change is a fresh load of the game (like a detail preset):
@@ -27,8 +29,6 @@ export const DEFAULT_STYLE = 'default';
 export const STYLES = Object.freeze(
   [
     { id: 'default', label: 'Original', status: 'ready', kit: null },
-    { id: 'watercolor', label: 'Watercolour', status: 'ready', kit: null },
-    { id: 'storybook', label: 'Storybook', status: 'ready', kit: 'storybook' },
     { id: 'lowpoly', label: 'Low-poly', status: 'ready', kit: 'lowpoly' },
     { id: 'pixar', label: 'Pixar', status: 'ready', kit: 'pixar' },
     { id: 'cartoon', label: 'Cartoon', status: 'ready', kit: null },

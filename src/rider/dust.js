@@ -18,14 +18,7 @@ function puffTexture() {
   c.width = c.height = 64;
   const g = c.getContext('2d');
   const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-  if (KIT === 'storybook') {
-    // the storybook style: a puff is a dab of pale paint with an edge, not a soft glow
-    grad.addColorStop(0, 'rgba(255,255,255,0.78)');
-    grad.addColorStop(0.62, 'rgba(255,255,255,0.7)');
-    grad.addColorStop(0.7, 'rgba(255,255,255,0.95)');
-    grad.addColorStop(0.78, 'rgba(255,255,255,0)');
-    grad.addColorStop(1, 'rgba(255,255,255,0)');
-  } else if (KIT === 'pixar') {
+  if (KIT === 'pixar') {
     // the Pixar style: a round cartoon puff with a clean edge, not a soft haze
     grad.addColorStop(0, 'rgba(255,255,255,0.9)');
     grad.addColorStop(0.62, 'rgba(255,255,255,0.8)');
@@ -73,9 +66,9 @@ export class Dust {
     this.vel[i * 3 + 1] = vy;
     this.vel[i * 3 + 2] = vz;
     this.life[i] = this.maxLife[i] = 0.5 + Math.random() * 0.6;
-    this.col[i * 4] = (KIT === 'storybook' ? 0.86 : KIT === 'pixar' ? 0.8 : 0.5) * tone; // (the storybook's dust is the tread's pale sand)
-    this.col[i * 4 + 1] = (KIT === 'storybook' ? 0.72 : KIT === 'pixar' ? 0.62 : 0.42) * tone;
-    this.col[i * 4 + 2] = (KIT === 'storybook' ? 0.5 : KIT === 'pixar' ? 0.4 : 0.3) * tone;
+    this.col[i * 4] = (KIT === 'pixar' ? 0.8 : 0.5) * tone;
+    this.col[i * 4 + 1] = (KIT === 'pixar' ? 0.62 : 0.42) * tone;
+    this.col[i * 4 + 2] = (KIT === 'pixar' ? 0.4 : 0.3) * tone;
   }
 
   update(sim, dt) {

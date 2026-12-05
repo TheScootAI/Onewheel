@@ -31,7 +31,6 @@ import * as THREE from 'three';
 import { chunk } from '../toon/kit.js';
 import { SIGN_FACE_Z, SIGN_POST, SIGN_POST_TOP, groundHeight, pumpSigns, signCollide, signFace, signPanel, signPanelCollide, trailBridgeSigns, trailheadSigns, trailHillSigns, trailLongSigns, trailSigns, trailSlowSigns, trailSteepSigns, tutorialSigns, tutorialField, trailFlowSigns } from './land.js';
 import { skillSigns } from './skillplan.js';
-import { painted } from '../storybook/paint.js';
 import { KIT } from '../styles.js';
 
 const AHEAD = 170; // m of world z either side of the camera that signs are drawn in
@@ -753,7 +752,6 @@ export class Signs {
     // The paint also glows a little by itself: a sign that goes dark under the canopy cannot be read.
     this.faceMaterial = new THREE.MeshLambertMaterial({ map, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.45 });
     this.postMaterial = new THREE.MeshLambertMaterial({ color: KIT === 'pixar' ? 0x9a5f34 : 0x5e4527 });
-    if (KIT === 'storybook') painted(this.postMaterial, { edge: 0.4 }); // (the storybook style: the post is painted; the faces stay the brown and white the owner asked for)
     const instanced = (geometry, material, castShadow) => {
       const mesh = new THREE.InstancedMesh(geometry, material, CAPACITY);
       mesh.count = 0;

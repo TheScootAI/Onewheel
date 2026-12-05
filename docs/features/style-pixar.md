@@ -6,7 +6,7 @@ The history below is the branch's, kept as written; where it says `OBJECTS`, `pi
 branch's default" or `art-styles2.md`, read "Merged into main" first.
 
 An experiment branch. Paths are from the repository root. The first experiments (`docs/features/style-cartoon.md`,
-`style-watercolor.md`) changed light, colour and shaders and kept the scanned props and the grown trees.
+`style-watercolor.md`, since removed) changed light, colour and shaders and kept the scanned props and the grown trees.
 
 The owner, of those: "Those are ok. Keep them. Make new branches though for 3 more. You used all the same
 objects. I was thinking you would make all new objects. That everything would look different and have different
