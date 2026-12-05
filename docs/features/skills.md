@@ -131,11 +131,33 @@ they stood 3.7 m off the centre line, an optional side line, and were easy to mi
      has hit it just the same (it was 40 m/s of launch), and one that crosses the edge above its
      top simply has the deck under it now.
   5. **A wall has a direction**: what counts is the speed into it (`skillWall`), as with a trunk.
-     Over `CRASH_TREE` 3.2 m/s into it is a wipe-out (`rock`), under `GRAZE` 1.2 the board slides
+     Over `CRASH_TREE` 3.2 m/s into it is a wipe-out (`rock`; for the player a long side is now the
+     side bail below, from 2.4 m/s, `skillside`), under `GRAZE` 1.2 the board slides
      along and is turned away, between them it bounces. Before this, brushing the side of a
      skinny while running alongside it (having just fallen off it) was a wipe-out at any speed.
   The rest is the engine's own: off the side is a fall to the ground (under `MIN_AIR_SPEED`
   2.2 m/s the board is simply put down there, as off a bridge's side).
+- **From the side is a bail** (the owner, 2026-12-05: "Hitting the skill obstacles from the side should result in a bail.";
+  `physics.js` `SIDE_CRASH`, `SIDE_H`, `_sideInto`; `tests/skillside.test.mjs`). They are ridden along their length, from
+  an end. The player's wheel going ONTO the timber across one of its long edges (the board was beside it, `|w| >= hw` with
+  `u` along it between `u0` and `u1`, and the step puts it on the deck) where the timber stands more than `SIDE_H` 0.1 m over
+  the ground under it, with a closing speed across that edge over `SIDE_CRASH` 2.4 m/s (`BODY_CRASH`'s and `CRASH_ROCK`'s:
+  about 5.4 mph across it, so 20 degrees off the axis bails from 15.7 mph and square on from 5.4), is a fall, cause
+  `skillside` (`health.js` factor 1.0, "the side of a skills feature"; HUD "Into its side — ride it from the end"; the
+  ragdoll's default "hit something solid" pose). The board is left beside the timber. It is checked before the older
+  rules (point 4 and 5 above) and changes nothing when it does not fire, so every ride that does not bail is bit for bit
+  as before. What it does not catch: the foot of a ramp (under 0.1 m: a kerb, as before), a slower crossing (a tall side
+  bounces or grazes as point 5, a low one is climbed), getting on at an end at an angle (that wheel never crosses a long
+  edge), a wheel in the air above the timber's top (`hits` false: a bonk's metre clears any of them; a tap's 0.18 m clears
+  none), the end of a drop from below (still the wall, `rock`). Riding switch is the same (`v` is signed: the closing speed
+  is the board's own). The split's balance beams (`splitBeams`) are the same records through the same `skillSurface`, so
+  the same rule. **The friends** set `sideFalls` false (`buddy.js`): they ride round (`SKIRT`), and if one ever touches a
+  side it is the older wall rule, bit for bit. A respawn after it (`BoardSim.respawn`) stands the rider on the trail's centre
+  line heading along it, which is on the timber's line: ridden on from there (tested at every feature). Changed tests:
+  `skills.test.mjs` "nothing about one throws a board" (a crash may now be `skillside` as well as `rock`) and "its side is a
+  wall" (6 m/s square on: `skillside`, was `rock`). In `tests/skillside.test.mjs` 4 of 6016 sends (2026-12-05) are
+  thrown over the top by the bank of the ground beside the timber on the way in: counted as jumps, not hits.
+  Not felt on a phone: whether 2.4 m/s across is the right line (the owner's rule for solids).
 - **How they ride** (`tests/skills.test.mjs`, every feature; figures in `docs/measurements.md`,
   "Skills features: how they ride"): at 3, 5 and 7 m/s on and off the line no fall, no wipe-out,
   the drop lands under `CRASH_IMPACT`, nothing sent at them from any side is thrown. **The

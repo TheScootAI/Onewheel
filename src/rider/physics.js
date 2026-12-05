@@ -80,6 +80,8 @@
 //     after it, is a bonk: the obstacle throws the board up, more for a taller obstacle and more
 //     the closer the release is to the moment of contact. Still holding when the wheel gets there
 //     is riding into it unprepared;
+//   * the bonk's kick fades above 16 mph to BONK_FADE of itself from 27 mph (bonkFade; the owner: "getting a bit to much air
+//     bonking at high speed.  Want it more than real life but it is a bit much"); the hop, preload, boost and lips do not;
 //   * a release on a kicker lip or the edge of a drop adds the hop to the launch the ground
 //     already gives, and still counts up to LIP_LATE after the wheel has left it;
 //   * a bonk with the stick pushed forward (input.kick > KICK_FWD along the way of travel) within
@@ -174,7 +176,7 @@
 //     laws, mirrored by travelSign, hold in either stance.
 
 import { surfaceHeight, nearestTrail, obstacleAt, railCollide, waterAt, trailAhead, trailDX, trailX, trailHeading, trailLength, steepAhead, rutAhead, wanderOnly, TRAIL_HALF_WIDTH } from '../world/land.js';
-import { skillWide, skillWall } from '../world/skillplan.js';
+import { skillWide, skillWall, skillLocal } from '../world/skillplan.js';
 import { brushDepth, brushStrength } from '../world/brushplan.js';
 import { BOULDERS, boulderCollideAbove, BOULDER_REACH, laneBend, slabAt, slowAhead, slowZone, splitShape, trailLane } from '../world/slowplan.js';
 import { clamp, damp, smoothstep, wrapAngle } from '../util.js';
@@ -312,6 +314,16 @@ const MIN_AIR_SPEED = 2.2; // m/s below which the board cannot take off
 export const V_HOP = 1.9; // m/s upward from a jump on plain ground (about 18 cm of air)
 export const BONK_KICK = 2.0; // m/s more from a perfectly timed bonk off a 16 cm rock
 const BONK_REF_H = 0.16;
+// A bonk's kick fades at speed (the owner, 2026-12-05: "getting a bit to much air bonking at high speed.  Want it more than real
+// life but it is a bit much"): nothing up to BONK_FADE_V0 (16 mph), then down linearly to BONK_FADE (0.67) of itself at
+// BONK_FADE_V1 (27 mph) and held there. Only the kick (BONK_KICK's part): the hop (V_HOP), the preload's gain on it, the boost's
+// lift (BOOST_UP), a lip's hop and the ground's own launch are as they were. A full bonk's apex off a 17 cm rock (tests/bonkfade):
+// 20 mph 11% lower, 25 mph 23%, 30 mph 27% (1.47 to 1.07 m); 15 mph and under as it was.
+export const BONK_FADE_V0 = 7.15; // m/s (16 mph)
+export const BONK_FADE_V1 = 12.07; // m/s (27 mph)
+export const BONK_FADE = 0.67;
+/** The share of a bonk's kick a release at `speed` (m/s) gets: 1 to 16 mph, BONK_FADE from 27 mph. */
+export const bonkFade = (speed) => 1 - (1 - BONK_FADE) * clamp((speed - BONK_FADE_V0) / (BONK_FADE_V1 - BONK_FADE_V0), 0, 1);
 export const JUMP_EARLY = 0.14; // s a press may come before the wheel reaches the obstacle
 export const BONK_LATE = 0.1; // s after contact that a press still counts, fading to 40%
 export const LIP_LATE = 0.12; // s after rolling off a lip that a press still adds the hop
@@ -360,6 +372,13 @@ const LAND_ABSORB_TIME = 0.25; // s the absorbing crouch takes to come up again
 export const UP_MAX = 5.15; // m/s: the most a jump gives, boost included (about 1.35 m of air over level ground); a kicker's own launch comes on top
 export const STEP_MAX = 0.3; // m: the tallest step in the surface the wheel will climb
 const GRAZE = 1.2; // m/s into the side of a skills feature's timber below which the board slides along it
+// Into a skills feature's timber from the side is a bail (the owner, 2026-12-05: "Hitting the skill obstacles from the side
+// should result in a bail."; docs/features/skills.md "From the side"): the wheel crosses one of its LONG edges onto it (it was
+// beside the timber, |w| >= hw with u along it, and now it is on it), where the timber stands more than SIDE_H over the ground
+// beside it, faster than SIDE_CRASH across that edge (the closing speed, as for a trunk or the body). A wheel in the air above
+// the timber's top has cleared it (`hits` false). `sideFalls` false (the friends) keeps the older rules only.
+export const SIDE_H = 0.1; // m: a lower side (the foot of a ramp) is a kerb the wheel rolls up
+export const SIDE_CRASH = 2.4; // m/s across the edge (BODY_CRASH's, CRASH_ROCK's: about 5.4 mph); slower: the older wall and kerb rules
 // A long bridge's hand rails (land.js railCollide; the owner: "oh I can just go off the side of bridges.
 // THe railings do nothing."): a wall along each side of the deck. The closing speed across the rail
 // decides: over RAIL_CRASH it is a fall, cause 'rail', with the board and the body turned along the
@@ -593,8 +612,9 @@ const _ob = { ob: null };
 const _water = { level: 0, depth: 0 };
 const _sp = { w: 0, c: 0, rw: 0.8, island: 0 };
 const _slab = { ob: null };
-const _adv = { h: 0, d: 0, s: 0, q: 0, b: 0, deck: null };
+const _adv = { h: 0, d: 0, s: 0, q: 0, b: 0, deck: null, under: 0 };
 const _wall = { nx: 0, nz: 0 };
+const _loc = { u: 0, w: 0 }; // (_sideInto)
 const _rail = { nx: 0, nz: 0, depth: 0, x: 0, z: 0 }; // (railCollide's result, and the move it pushes)
 const _near = { nx: 0, nz: 0, depth: 0 };
 const _nearBest = { nx: 0, nz: 0, depth: 0 };
@@ -846,6 +866,7 @@ export class BoardSim {
     this.steerGain = 1; // the stick's steer response near the centre (steerShape; controls.js REDWOOD_STEER: Redwood turns less per deflection); 1: Skyline, the friends, bit for bit
     this.vCap = null; // m/s: Redwood's top speed (REDWOOD_MAX, set by controls.js applyControls); null: none (Skyline, the friends)
     this.slowFalls = true; // false: a slow area taken over SLOW_CRASH is no fall (the friends, who take them slowly anyway)
+    this.sideFalls = true; // false: onto a skills feature's timber from the side is never a bail (SIDE_CRASH; the friends, who ride round)
     this.onWobble = null; // ('start' | 'saved'): a speed wobble began, or the rider saved it
     this.onNearMiss = null; // (speed, side +1 left / -1 right of the way of travel, dirX, dirZ toward the solid)
     this.nearCool = 0; // s until the next near miss may fire
@@ -1574,6 +1595,8 @@ export class BoardSim {
     // (...and a board in the air that meets that edge below its top has hit it just the same: taken
     // for ground coming up under it, a 0.3 m side in one step is 40 m/s of launch)
     const hits = this.grounded || (edge && this.fy + this.fvy * (dt / this.pace) < hNew); // (in the air fvy is per wall second: `pace`)
+    // (...and onto it across a long edge, faster than SIDE_CRASH, where it stands taller than SIDE_H: a bail. Nothing changes otherwise.)
+    if (edge && hits && canCrash && this.sideFalls && hNew - _adv.under > SIDE_H && this._sideInto(_adv.deck, sn, cs) > SIDE_CRASH) return this.crash('skillside');
     if (hits && (edge || rise > Math.max(0.03, Math.abs(horiz) * dt * 1.3))) {
       let slid = false;
       if (rise > STEP_MAX) {
@@ -1789,6 +1812,17 @@ export class BoardSim {
     this.v *= 1 - Math.min(0.25, impact * 0.02) * 0.5;
     this.absorb = 1;
     if (this.onStick) this.onStick(impact);
+  }
+
+  /**
+   * The closing speed (m/s) across the long edge of skills feature f that the wheel crosses from where it is now, beside the
+   * timber (|w| >= hw, u along it), or 0 when it is not beside a long edge (on it already, or before or past an end).
+   */
+  _sideInto(f, sn, cs) {
+    skillLocal(f, this.x, this.z, _loc);
+    if (Math.abs(_loc.w) < f.hw || _loc.u <= f.u0 || _loc.u >= f.u1) return 0;
+    const e = _loc.w >= 0 ? 1 : -1; // the outward normal of that edge: e * (uz, -ux), skillWall's
+    return -(sn * e * f.uz - cs * e * f.ux) * this.v;
   }
 
   /** The wheel has just rolled onto a rock or root. */
@@ -2221,7 +2255,7 @@ export class BoardSim {
   _pop(bonk) {
     const speed = Math.abs(this.v);
     const charge = this.charge;
-    const kick = bonk * BONK_KICK * (this.contactH / BONK_REF_H) * smoothstep(1.5, 5, speed);
+    const kick = bonk * BONK_KICK * (this.contactH / BONK_REF_H) * smoothstep(1.5, 5, speed) * bonkFade(speed);
     const up = Math.min(UP_MAX, (V_HOP + kick) * (1 + PRELOAD_GAIN * charge));
     this.jumpWait = 0;
     this.varialArmed = false; // (the rock came: a bonk, never a varial)

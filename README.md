@@ -53,7 +53,7 @@ The same list is in the game: **Controls** on the title screen's last step (and 
 | `S` / `↓` | Lean back: brake, then ride switch (just as fast backwards) |
 | `A` `D` / `←` `→` | Carve left / right. In the air, steering harder than you took off with twists the board: land crooked and you bail (the faster you go, the smaller the angle that does it) |
 | `Shift` | Gentle lean |
-| `Space` | Jump: letting go is the jump. Hold it to preload (the rider sinks lower and lower) and let go as the wheel meets a rock or root to bonk off it for real air, more the longer you held (full at 0.6 s); push forward as you let go for a boosted bonk. Let go at the lip of a kicker or drop for more air; pull back as you land to stick a hard landing. A quick **tap** is a **body varial** in Skyline: the body spins half a turn over the board and you land in switch stance with the left stick reversed, so pull it the other way to keep going (over 2 mph, keep leaning the old way and you go down); in Redwood a tap is a small hop (`docs/features/body-varial.md`) |
+| `Space` | Jump: letting go is the jump. Hold it to preload (the rider sinks lower and lower) and let go as the wheel meets a rock or root to bonk off it for real air (a little less over 16 mph), more the longer you held (full at 0.6 s); push forward as you let go for a boosted bonk. Let go at the lip of a kicker or drop for more air; pull back as you land to stick a hard landing. A quick **tap** is a **body varial** in Skyline: the body spins half a turn over the board and you land in switch stance with the left stick reversed, so pull it the other way to keep going (over 2 mph, keep leaning the old way and you go down); in Redwood a tap is a small hop (`docs/features/body-varial.md`) |
 | `C` | Next camera view: Closest, Normal, Far, Farthest (kept on the device; a press also drops any zoom) |
 | Mouse drag / wheel | Look around / zoom |
 | `B` (hold) | Look behind: the camera cuts to the front of the board looking back, and straight back when you let go |
@@ -220,7 +220,8 @@ lap); flat out you fly off a roller and land badly. Friends wait on the trail by
 **Skills features.** Every kilometre or so, right in the middle of the trail behind a SKILLS sign:
 a **seesaw**, a **skinny** (a 0.6 m balance beam), a **ladder drop** (0.7 m of air), a **log ride**
 or a **wooden wave**. Hold the middle of the tread to ride over it; steer to the edge to go round,
-as your friends do. The first is a seesaw about 450 m in.
+as your friends do. Ride onto one from the side (faster than a walk) and you go down. The first is
+a seesaw about 450 m in.
 
 **Brush runs.** Every seven kilometres or so, 200 to 300 m between walls of chest-high bushes: you
 cannot see far round the bends. The tread is smooth, but drift off it and the bushes grab the wheel;
