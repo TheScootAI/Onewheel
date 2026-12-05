@@ -272,6 +272,7 @@ The owner, of the levers listed under "Twice as long": "And loosening the garden
   `PATH_SWERVE_HALF` 7 m either side (a raised cosine; `splitSwerve`): the lane passes 0.5 m from the rock's
   face. Solid (`boulderCollide`, role 'path'); down the path's middle without the swerve at 7 m/s is a fall
   ('rock'), tested on every split. `laneBend` takes the swerve's curvature.
+- **Onto a beam from the side is a bail** (the owner, 2026-12-05: "Hitting the skill obstacles from the side should result in a bail."): the beams are skills records, so `physics.js` `SIDE_CRASH` applies to them as to every skills feature: the player's wheel crossing a long edge where the beam stands over `SIDE_H` 0.1 m, faster than 2.4 m/s across it, falls (cause `skillside`). Riding along it, or the path beside it, is as before. `docs/features/skills.md` "From the side is a bail"; `tests/skillside.test.mjs`.
 - **Balance beams on one side** (the owner's photo; `skillplan.js` `splitBeams`, drawn by `skills.js`): every
   split's `SKILLS_PICK` path (-1: the -x path, the rider's RIGHT; the sign says BEAMS ON THE RIGHT) carries
   beams one after another, `BEAM_GAP` 24 to 40 m apart, from the end of the fork to the start of the join,

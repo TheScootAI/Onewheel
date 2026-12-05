@@ -356,7 +356,9 @@ test('nothing about one throws a board: across it, onto the foot of a ramp from 
       // (the steepest ramp at top speed lifts a wheel at 2.5 m/s and a bank of the ground beside one at 4; a launch is tens)
       assert.ok(up < 5, `${what}: thrown upward at ${up.toFixed(1)} m/s`);
       assert.ok(high < f.top + 0.5, `${what}: ${high.toFixed(2)} m over the surface`);
-      if (sim.crashed) assert.equal(sim.crashCause, 'rock', `${what}: ${sim.crashCause}`); // (rode into its side: a wall)
+      // (rode into its side: a bail, 'skillside', since the owner's "Hitting the skill obstacles from the side should result in
+      // a bail."; 'rock' was every one of these before; a drop's end from below is still a wall, 'rock')
+      if (sim.crashed) assert.ok(sim.crashCause === 'skillside' || (sim.crashCause === 'rock' && f.kind === 'drop' && skillLocal(f, sim.x, sim.z, {}).u > f.L - 0.5), `${what}: ${sim.crashCause}`);
     }
   }
   assert.ok(crossed > all.length * 8, `only ${crossed} of the boards got onto anything`);
@@ -380,7 +382,7 @@ test('its side is a wall: slowly it turns a board back, at speed it is what ridi
       if (surfaceHeight(mx, mz) - groundHeight(ox, oz) < 0.34) continue;
       walls++;
       assert.equal(sim.crashed, wipe, `${name(f)} side on at ${speed} m/s`);
-      if (wipe) assert.equal(sim.crashCause, 'rock');
+      if (wipe) assert.equal(sim.crashCause, 'skillside'); // ('rock' until the owner: "Hitting the skill obstacles from the side should result in a bail.")
       assert.equal(on, false, `${name(f)}: climbed its side`);
     }
   }

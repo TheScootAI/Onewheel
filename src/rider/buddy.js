@@ -451,6 +451,7 @@ export class Buddy {
     this.sim.obstacles = false; // friends float over the small stuff: it keeps the group together (so no knock, wobble or speed wobble either: physics.js "Consequence")
     this.sim.wobbleFalls = false; // (and should they ever meet one, never a speed wobble)
     this.sim.slowFalls = false; // (they take a ford, a boulder garden or a split at V_FORD, V_BOULDER, V_SPLIT: never thrown for SLOW_CRASH)
+    this.sim.sideFalls = false; // (they ride round a skills feature, SKIRT: should one ever touch its side, the older wall rules only)
     this.sim.rutFalls = false; // and ride ruts slowly (trailSpeed: V_RUT); a crossing may rock them, never throw them
     this.close = 0; // 0..1, closeness(player speed) smoothed: how far in the friend has come for the player's speed
     this.follow = at.follow; // m behind the player when following
