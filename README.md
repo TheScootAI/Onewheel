@@ -272,7 +272,7 @@ in (`?z=5345`).
 **Signs and solid things.** A brown trail sign stands about 30 m before every sharp corner (a U-turn
 arrow over chevrons is a hairpin), and four by the start teach LEAN, STEER, JUMP and BONK. Every sign
 is solid: ride into one faster than about 7 mph and you go down. Rocks bite back above 15 mph, and
-over 20 mph rocks, roots and logs ridden through without a bonk start a speed wobble that throws you
+in Skyline over 20 mph a rock or root mat ridden without a bonk starts a speed wobble that throws you
 unless you ease off or hold jump. A trunk or boulder shaved past above 12 mph whooshes by. Your body counts as well as the board: in a hard carve your hips
 and head hang out over the trail's side, and a trunk, boulder, post or wall they meet faster than
 about 5 mph puts you down (`docs/features/body-collision.md`). `?consequence=0` turns the rock bite
