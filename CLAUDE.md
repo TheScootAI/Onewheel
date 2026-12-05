@@ -4,7 +4,7 @@ A third-person onewheel ride on endless singletrack through a procedurally grown
 three.js r187 + Vite, plain ES modules, no game engine and no physics library.
 `README.md` has the player-facing overview; this file is for whoever changes the code.
 
-**Keep this file and `README.md` current**: a new module, tool, control, convention or gotcha updates both; a new module (or test, tool, skill) goes in the Layout tree (`tests/docs.test.mjs`). Re-measure trail-feature counts with `node tools/where.mjs <kind>` (z 0 to 31200, 43.4 km).
+**Keep this file and `README.md` current**: a change that adds a module, tool, control or gotcha updates both; a new module, test or tool goes in the Layout tree (`tests/docs.test.mjs`). Re-measure trail counts with `node tools/where.mjs <kind>` (here z 0 to 31200, 43.4 km).
 
 **Loaded whole into every session: keep it short** (the test fails over 60 KB). A new feature: `docs/features/<name>.md`, a 3 to 6 line Features entry, a table row, Layout lines, a README line. Owner decisions and quotes stay here word for word; other text moves out verbatim (`node tools/docs_diff.mjs origin/main`).
 
@@ -96,7 +96,7 @@ src/
   offline.js quality.js  service worker; detail presets
   input.js  keys, mouse, touch sticks, gamepad: one stick mapping
   controls.js  control modes: Redwood's 25 mph cap, the varial
-  padnav.js padui.js rumble.js  controller: menus, focus ring and hints, haptics
+  padnav.js padui.js rumble.js  controller: menus, focus ring, haptics
   ambulance.js rideover.js  the ambulance; the Ride over screen
   pileup.js health.js  pile-ups, riders collide; health per ride
   menuflow.js checkpoints.js  title screen steps; Start at
@@ -106,7 +106,7 @@ src/
   riderload.js  rider switching: prefetch, last pick wins
   camera.js  chase camera: four views, calm in a wipe-out
   hud.js  speed, battery, distance, health, TOP / BEST, toasts
-  audio.js voiceslice.js  all sound, synthesised; voice lines from sprites, decoded LRU
+  audio.js voiceslice.js  all sound, synthesised; voice sprites, music
   fpsmeter.js  the FPS readout's numbers, from raw rAF timestamps
   post.js speedblur.js  light shafts, bloom, grade; speed edge blur
   chatter.js  who says what, when
@@ -123,20 +123,20 @@ src/
   world/
     land.js  THE world: trail, ground, places, features (pure)
     sidewinder.js  the Sierra Sidewinder's profile
-    sections.js sectioncheck.js  editor sections: format, sculpt; sectionRidable
+    sections.js sectioncheck.js  editor sections: format, sculpt, check
     env.js  sun, sky, fog, shadows, shader patches, GLSL
     terrain.js  quadtree ground tiles, scanned material
-    trees.js forest.js  tree prototypes; placement, thinning, LODs, trunks
-    groundcover.js meadowcards.js  scanned props, grass, flower cards; Valley cards
+    trees.js forest.js  trees: prototypes; placement, LODs
+    groundcover.js meadowcards.js  scanned props, grass, flower cards
     water.js structures.js  water per 32 m cell; bridges, cabins, lookout
     lakeplan.js greatlake.js  a great lake: its things at time t; drawn
-    paper.js treemetrics.js lowpoly.js  Low-poly: facets, tree sizes (pure); drawn
+    paper.js treemetrics.js lowpoly.js  Low-poly: facets, sizes (pure); drawn
     ruts.js signs.js landmarks.js  ruts strip; trail signs (atlas); landmarks
-    brushplan.js bermjumps.js burnplan.js vistaplan.js  where (pure): brush, berm jumps, burns, vistas
+    brushplan.js bermjumps.js burnplan.js vistaplan.js  where (pure)
     slowplan.js  boulder gardens, splits, fords: where, shape
     skillplan.js skills.js  skills features, a split's beams; drawn
     fauna.js critters.js wildlife.js  wildlife, Bigfoot: logic; models; drawn
-    passersby.js folk.js traffic.js rescue.js  traffic logic; people, truck; drawn; ambulance
+    passersby.js folk.js traffic.js rescue.js  traffic; people; drawn; ambulance
     blank.jpg  stand-in for unused ez-tree photos
   rider/
     physics.js  BoardSim; sign conventions at its top
@@ -171,7 +171,7 @@ to 0.1 s after the wheel meets a rock or root is a bonk (held through: a knock, 
 
 **Sign conventions**: `physics.js`'s header; change one only with `physics.test`.
 
-**Shaders, LOD, foliage**: `docs/rules.md` (one GLSL copy, `PUSH_GLSL`, `installShaderPatches()`, `customProgramCacheKey`, one LOD metric, no plant waves).
+**Shaders, LOD, foliage**: `docs/rules.md`.
 
 **Pop-in: never hard-cut what shows** (`pop-in.md`; `tools/popmeter.cjs`).
 
@@ -259,6 +259,7 @@ Details: `traffic.md`.
 Riders on real `BoardSim`s (decision above; the owner: "the other riders match my speed too well. If I slow down they should not slow right down. Fine for them to get ahead of me and then realize it and slow a bit for me to catch up. Or get way ahead and pull over and wait for slow poke ... and have a comment about it", "the other riders should just slow a bit here and there to let me get in front", "Don't let riders clip through each other"). `rider/buddy.js`, `rider/friends.js`; `buddy.test`.
 Then (2026-12-01): "other riders are not able to get in front of me anymore.  they are always way back.": left behind at a slow place, a friend chases to the front (`LEFT_BEHIND`).
 Then (2026-12-04): "I am riding with Michelle and Pixie and they are not keeping up with me at all.  Even if I taunt them they can't catch up.": a friend's ceiling is 1 mph under the nosedive (`topSpeed`, `V_FAR`).
+(2026-12-05): "When we start riding from a stop have the riders all have a different delay in starting up to 5 seconds when in friendly mode": own random 0 to `START_DELAY_MAX` 5 s each; a taunt or fall ends it; `startdelay.test`.
 Must not break: distances are metres of trail (`trailLength`), never `s`; riders up are solid (`separate`).
 Details: `friends.md`.
 

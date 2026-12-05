@@ -84,7 +84,7 @@ so riding is one tap; `?step=1..4`):
    other, so passing takes room. Only the boards and feet count (elbows and arms brushing do not),
    and only from about 10 mph closing: slower is nothing at all; ride into one 10 mph faster than them
    and you both go down (a pile-up, health as a pile-up); jump over them and nothing happens. Friends steer out round you to pass, or hang back until there is room
-   (`docs/features/pileups.md`).
+   (`docs/features/pileups.md`). From a stop (a new ride, a respawn) each friend waits its own random 0 to 5 s before setting off; a taunt ends the wait (`docs/features/friends.md`).
 3. **Settings**:
    - **Controls**: **Redwood (Easy)**, the default for a new game (a saved pick wins), is Skyline's
      controls with a 25 mph top speed: no nosedive, and rocks and roots never start a speed wobble.

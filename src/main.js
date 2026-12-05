@@ -991,7 +991,7 @@ async function boot() {
       // friend is a couple of metres behind; out of 'return' (the player fell) it does not count
       if (b.state === 'follow' && was.state === 'lead') {
         if (b.gap < -2) {
-          if (Math.abs(sim.v) > 3) chatter.event({ type: 'passed', who: i });
+          if (Math.abs(sim.v) > 3 && !b.starting) chatter.event({ type: 'passed', who: i });
           was.state = 'follow';
         }
       } else was.state = b.state;
@@ -1059,6 +1059,7 @@ async function boot() {
         else segments.voidAll();
         rider.endFall();
         chase.snap(sim);
+        friends.restart((Math.random() * 0x7fffffff) | 1); // (each friend's own wait to set off again: buddy.js START_DELAY_MAX)
       }
       hud.fade(false);
       respawnTimer = -1;

@@ -246,6 +246,17 @@ landing, a split's boulder, water, landing; most beside the player) and 1 at 20;
 on plain trail, one of them the same spot each time (z 12473, chasing at 25 mph, far from the player). Still open: that
 landing, and a player who rams a friend in a boulder garden shoves it along the corridor (it slides; it does not fall).
 
+## The start from a stop (2026-12-05)
+
+The owner: "When we start riding from a stop have the riders all have a different delay in starting up to 5 seconds when in friendly mode"
+
+- `buddy.js` `START_DELAY_MAX` 5. Each friend draws its own `startWait`, uniform 0 to 5 s, at every start: a new ride (`place(player, salt)`, the live game's random salt, as the steep-drop tosses) and a respawn after a fall (`friends.restart(salt)` from main.js `respawn()`). Its own stream, `startRng = makeRng((9173 + index * 59) ^ salt)` (first draw discarded), so no other draw moves (`rng`, `prng`, `pileRng`). No salt (tests, a mid-ride re-place of a friend `TOO_FAR` away): no wait, rides bit for bit as before.
+- The clock starts when the player pulls away (over 0.5 m/s), not at placement, so a player who sits on the title or the first seconds is not left ahead. While it runs the friend's target speed is 0: it stands at rest, stepped off as at any stop (friends.js `update`), and then rides off as ever (`chase` once the player is ahead).
+- A waiting friend is placed at the edge of the tread on its own side (`PONDER_SIDE`, 0.9 m), not on the centre line, so a player pulling away rides past it. On the centre line the autopilot ran into it 2 s in (a pile-up, with riders colliding on).
+- Friendly only: race mode (taunt, `mode === 'race'` or `race > 0`) sets `startWait` to 0 at once. The player falling does too (they come to them, `return`). Friends stopped mid-ride (steep-drop ponder, waiting for a slow poke, left behind) never get one.
+- Chatter: no `slowpoke`, `chase`: those read states a start never sets; main.js does not say `passed` while `b.starting`.
+- Test: `tests/startdelay.test.mjs`. Feel is unverified (no GPU, no play).
+
 ## Race mode: the taunt (2026-12-02)
 
 The owner: "And I want a way to taunt the friends. L1 on the controller should give them a verbal taunt and then they will

@@ -625,4 +625,35 @@ Moved out of CLAUDE.md to make room (menu music merge), verbatim:
  (`?music=0` is a test switch)
 , faded 1.5 s
 ; after the first tap
+
+## Moved from CLAUDE.md (2026-12-05, the friends' start delay; verbatim, to make room)
+
+Two lines as they stood:
+
+```text
+**Keep this file and `README.md` current**: a change that adds a module, tool, asset pipeline, control, convention or gotcha updates both, and a new module (or test, tool, skill) goes in the Layout tree (`tests/docs.test.mjs` checks `src/`). Re-measure trail-feature counts with `node tools/where.mjs <kind>` and name the range (here z 0 to 31200, 43.4 km of trail).
+```
+
+```text
+**Shaders, LOD, foliage**: `docs/rules.md` (one GLSL copy, `PUSH_GLSL`, `installShaderPatches()`, `customProgramCacheKey`, one LOD metric, no plant waves).
+```
+
+
+Shortened in CLAUDE.md to make room (start delay merge), original wording:
+
+```text
+  all sound, synthesised; voice lines from sprites, decoded LRU
+  where (pure): brush, berm jumps, burns, vistas
+  traffic logic; people, truck; drawn; ambulance
+```
+
+
+More Layout lines shortened in CLAUDE.md, original wording:
+
+```text
+  controller: menus, focus ring and hints, haptics
+  scanned props, grass, flower cards; Valley cards
+  Low-poly: facets, tree sizes (pure); drawn
+  editor sections: format, sculpt; sectionRidable
+  tree prototypes; placement, thinning, LODs, trunks
 ```
