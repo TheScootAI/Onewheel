@@ -32,23 +32,26 @@ const swing = (rows, from) => {
 };
 
 test('a quick zigzag of the nose at low speed swings the camera much less than before', () => {
-  for (const hz of [0.5, 1, 1.5]) {
-    const amp = 0.35; // rad each way: weaving round boulders
-    const path = (t) => ({ travelYaw: amp * Math.sin(2 * Math.PI * hz * t), speed: 1.5 });
-    const before = swing(ride(path, 12, 1 / 60, 0), 6);
-    const now = swing(ride(path, 12, 1 / 60, CAMLAG), 6);
-    // (0.5 Hz is a slow weave: less to gain there; from 1 Hz the twitch is cut to well under half)
-    assert.ok(now < before * (hz < 1 ? 0.75 : 0.5), `${hz} Hz: camera swing ${now.toFixed(3)} rad, before ${before.toFixed(3)}`);
+  // (speeds on the wall clock: 1.5 m/s a crawl, 4.5 m/s about 8 mph shown, weaving through a boulder garden)
+  for (const speed of [1.5, 4.5]) {
+    for (const hz of [0.5, 1, 1.5]) {
+      const amp = 0.35; // rad each way: weaving round boulders
+      const path = (t) => ({ travelYaw: amp * Math.sin(2 * Math.PI * hz * t), speed });
+      const before = swing(ride(path, 12, 1 / 60, 0), 6);
+      const now = swing(ride(path, 12, 1 / 60, CAMLAG), 6);
+      // (0.5 Hz is a slow weave: less to gain there; from 1 Hz the twitch is cut to well under half)
+      assert.ok(now < before * (hz < 1 ? 0.7 : 0.45), `${speed} m/s, ${hz} Hz: camera swing ${now.toFixed(3)} rad, before ${before.toFixed(3)}`);
+    }
   }
 });
 
 test('a held turn is still followed, within a bounded lag, at low speed and at speed', () => {
-  for (const [speed, w, bound] of [[3, 0.8, 0.5], [6, 0.6, 0.3], [11, 0.4, 0.13]]) {
+  for (const [speed, w, bound] of [[3, 0.8, 0.65], [6, 0.6, 0.35], [11, 0.4, 0.13], [14, 0.3, 0.09]]) {
     const path = (t) => ({ travelYaw: w * t, speed });
     const rows = ride(path, 10, 1 / 60, CAMLAG);
     const last = rows[rows.length - 1];
     const lag = wrapAngle(last.travel - last.cam);
-    const old = rows.length && wrapAngle(last.travel - ride(path, 10, 1 / 60, 0).at(-1).cam);
+    const old = wrapAngle(last.travel - ride(path, 10, 1 / 60, 0).at(-1).cam);
     assert.ok(lag > 0 && lag < bound, `${speed} m/s turning ${w} rad/s: ${lag.toFixed(3)} rad behind (old ${old.toFixed(3)}), bound ${bound}`);
   }
 });

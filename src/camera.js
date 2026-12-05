@@ -136,14 +136,15 @@ export function lookBackPose(fx, fz, armYaw, travelYaw, back, dist, lead) {
 // to lag behind a bit? Because for things like going through the boulders it is real herky jerky at low speed";
 // docs/features/camera-lag.md). The chase yaw used to ease straight onto the way of travel, so every flick of the nose
 // weaving through boulders at walking pace swung the view. Now the heading it eases onto (`aim`) is itself eased first:
-// two first-order stages in a row, the first slower the slower the board goes (CAMLAG_BASE + speed * CAMLAG_GAIN, 1/s,
-// divided by the lag amount). A quick zigzag barely moves the view; a held turn is followed a little later; at speed the
-// first stage is quick, so turns still show the way ahead. Riding switch moves `aim` by the same half turn as the way of
+// two first-order stages in a row, the first slow up to boulder-garden speeds and quicker above them (CAMLAG_BASE +
+// max(0, speed - CAMLAG_KNEE) * CAMLAG_GAIN, 1/s, divided by the lag amount). A quick zigzag barely moves the view; a
+// held turn is followed a little later; at riding speed the first stage is quick, so turns still show the way ahead. Riding switch moves `aim` by the same half turn as the way of
 // travel, and in a fall the first stage stands aside (the old fall camera, FALL_FOLLOW's calm). `?camlag=<n>` (0 to 4)
 // sets the amount and is kept on this device; `?camlag=0` is the old camera bit for bit; `?camlag=default` forgets it.
 export const CAMLAG = 1; // the default amount (1/s rates below divided by it); 0: off
-export const CAMLAG_BASE = 1.6; // 1/s: the first stage's rate at a standstill (amount 1)
-export const CAMLAG_GAIN = 0.8; // 1/s per m/s: how much quicker it gets with speed (amount 1)
+export const CAMLAG_BASE = 2.4; // 1/s: the first stage's rate up to CAMLAG_KNEE (amount 1)
+export const CAMLAG_KNEE = 5; // m/s on the wall clock (about 9 mph shown): weaving through boulders is slower than this
+export const CAMLAG_GAIN = 1.2; // 1/s per m/s over the knee: how much quicker it gets with speed (amount 1)
 export const CAMLAG_KEY = 'tf-camlag';
 /** A usable amount: 0 to 4. */
 export const camLagOk = (q) => typeof q === 'number' && q >= 0 && q <= 4;
@@ -166,7 +167,7 @@ export function followYaw(st, travelYaw, travelSign, speed, crashed, dt, lag = C
   const rate = crashed ? 0.6 : 2.4 + Math.min(2.5, speed * 0.3);
   if (lag > 0 && !crashed) {
     if (st.sign !== undefined && travelSign !== st.sign) st.aim += Math.PI; // (riding switch: the way of travel turned half round at once)
-    const r1 = (CAMLAG_BASE + speed * CAMLAG_GAIN) / lag;
+    const r1 = (CAMLAG_BASE + Math.max(0, speed - CAMLAG_KNEE) * CAMLAG_GAIN) / lag;
     st.aim += wrapAngle(travelYaw - st.aim) * (1 - Math.exp(-r1 * dt));
   } else st.aim = travelYaw; // (off, or in a fall: the old camera follows the way of travel itself)
   st.sign = travelSign;
