@@ -27,7 +27,7 @@
 
 import { aimOffset, BoardSim, bendSpeed, laneOffset, noseSpeed, rutSpeed, slowSpeed, steepSpeed, steerToward, trailAim, trailSpeed, V_HILL, V_ROLL } from './physics.js';
 import { sectionRockNear, bermStrength, groundHeight, longDeckNear, nearestTrail, signLane, pumpCircuitAt, steepAhead, trailAhead, trailBridges, trailCurvature, trailDX, trailLength, trailX, waterAt } from '../world/land.js';
-import { skillNear } from '../world/skillplan.js';
+import { skillNear, skillSpec } from '../world/skillplan.js';
 import { brushZone, brushStrength } from '../world/brushplan.js';
 import { slowZone, fordNear, SKILLS_PICK } from '../world/slowplan.js';
 import { clamp, hash2i, makeRng, smoothstep, wrapAngle } from '../util.js';
@@ -322,6 +322,23 @@ export class Taunt {
 
 const _b = { s: 0, d: 0 };
 const _p = { s: 0, d: 0 };
+/**
+ * What a friend's spot on the tutorial's field keeps clear of ({ x, z, r }): the lesson's rocks, and the playground's
+ * (tutorial.js playgroundDef: its rocks, slalom poles, sign posts and the length of each piece of timber).
+ */
+function fieldAvoid(field) {
+  const out = field.rocks.map((q) => ({ x: q.x, z: q.z, r: FIELD_ROCK }));
+  const p = field.play;
+  if (!p) return out;
+  for (const q of p.rocks) out.push({ x: q.x, z: q.z, r: FIELD_ROCK });
+  for (const q of p.poles) out.push({ x: q.x, z: q.z, r: 1.6 });
+  for (const q of p.signs) out.push({ x: q.x, z: q.z, r: 2.2 });
+  for (const q of p.skills) {
+    const L = skillSpec(q.kind).L;
+    for (let u = -2; u <= L + 2; u += 1.5) out.push({ x: q.x0 + q.ux * u, z: q.z0 + q.uz * u, r: 1.8 });
+  }
+  return out;
+}
 // The tutorial's field (_fieldStep): no trail, so a friend rides beside the player
 const FIELD_SIDE = -3; // m to the player's right (board -X: where she stood holding hands), clear of the lesson's line and its rocks
 const FIELD_AHEAD = 1.5; // m ahead of them: in the chase camera's view
@@ -988,13 +1005,13 @@ export class Buddy {
     const at = down ? body : player;
     _f.x = at.x + fx * ahead + fz * side;
     _f.z = at.z + fz * ahead - fx * side;
-    // never on a lesson rock: stepped out from it, away from the line
-    for (const r of this.field.rocks) {
+    // never on a lesson rock (nor, in the playground, on its rocks, poles, sign posts or timber): stepped out from it
+    for (const r of this.field.avoid || (this.field.avoid = fieldAvoid(this.field))) {
       const dx = _f.x - r.x;
       const dz = _f.z - r.z;
       const d = Math.hypot(dx, dz);
-      if (d < FIELD_ROCK) {
-        const k = (FIELD_ROCK - d) / (d || 1);
+      if (d < r.r) {
+        const k = (r.r - d) / (d || 1);
         _f.x += (d ? dx : 1) * k;
         _f.z += d ? dz * k : 0;
       }

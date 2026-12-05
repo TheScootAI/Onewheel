@@ -29,7 +29,7 @@
 
 import * as THREE from 'three';
 import { chunk } from '../toon/kit.js';
-import { SIGN_FACE_Z, SIGN_POST, SIGN_POST_TOP, groundHeight, pumpSigns, signCollide, signFace, signPanel, signPanelCollide, trailBridgeSigns, trailheadSigns, trailHillSigns, trailLongSigns, trailSigns, trailSlowSigns, trailSteepSigns, tutorialSigns, trailFlowSigns } from './land.js';
+import { SIGN_FACE_Z, SIGN_POST, SIGN_POST_TOP, groundHeight, pumpSigns, signCollide, signFace, signPanel, signPanelCollide, trailBridgeSigns, trailheadSigns, trailHillSigns, trailLongSigns, trailSigns, trailSlowSigns, trailSteepSigns, tutorialSigns, tutorialField, trailFlowSigns } from './land.js';
 import { skillSigns } from './skillplan.js';
 import { painted } from '../storybook/paint.js';
 import { KIT } from '../styles.js';
@@ -73,6 +73,9 @@ const BRIDGE_COL = 6;
 // The two tutorial signs for the shoulder buttons (look behind, taunt) take the two cells left free:
 // the last of the second row and the sixth of the third (the atlas does not grow).
 const TUT_EXTRA = { 'tut-look': [6, ROW2], 'tut-taunt': [5, ROW3] };
+// Faces only the tutorial's playground shows (land.js setTutorialField, tutorial.js PLAY.SIGNS): painted into an atlas of their
+// own when the field is laid, so the shared atlas (and every other ride) is untouched.
+const FIELD_KINDS = ['tut-push', 'tut-wobble'];
 const FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif';
 // what each tutorial sign says: a word, then short lines (each is shrunk to fit if it must)
 const TUT_TEXT = {
@@ -82,6 +85,9 @@ const TUT_TEXT = {
   'tut-bonk': ['BONK', 'HOLD JUMP', 'LET GO AS YOU', 'HIT A ROCK'],
   'tut-look': ['LOOK', 'BEHIND YOU', 'HOLD R1 / RB', 'KEY B'],
   'tut-taunt': ['TAUNT', 'FRIENDS RACE', 'L1 / LB \u00b7 G', 'AGAIN TO STOP'],
+  // the tutorial's playground only (FIELD_KINDS: a small atlas of their own, painted only when the field is laid)
+  'tut-push': ['PUSHBACK', 'FEEL THE BUZZ?', 'EASE OFF', 'OR NOSEDIVE'],
+  'tut-wobble': ['WOBBLE', 'LOG OR ROCK FAST', 'EASE OFF', 'OR HOLD JUMP'],
   pump: ['PUMP', 'TRACK', 'ROLLERS \u00b7 BERMS', 'LAP THE LOOP'],
   [STEEP]: ['STEEP', 'DROP AHEAD', 'ROLL IN SLOW'],
   [LONG]: ['LONG STEEP', 'BRAKE!', 'RUTS \u00b7 GO SLOW'],
@@ -398,6 +404,43 @@ function paintTutorial(g, kind) {
     g.stroke();
     g.fillRect(-6, -34, 12, 30);
     g.fillRect(-6, 2, 12, 10);
+  } else if (kind === 'tut-push') {
+    // a speedometer: the dial, the needle hard over to the right, a buzz mark beside it
+    g.lineWidth = 8;
+    g.lineCap = 'round';
+    g.beginPath();
+    g.arc(-6, 30, 40, Math.PI, 2 * Math.PI);
+    g.stroke();
+    g.lineWidth = 9;
+    g.beginPath();
+    g.moveTo(-6, 30);
+    g.lineTo(24, 4);
+    g.stroke();
+    g.beginPath();
+    g.arc(-6, 30, 8, 0, Math.PI * 2);
+    g.fill();
+    g.lineWidth = 5;
+    for (const k of [0, 1]) {
+      g.beginPath();
+      g.moveTo(38 + k * 10, -40);
+      g.lineTo(44 + k * 10, -32);
+      g.lineTo(38 + k * 10, -24);
+      g.lineTo(44 + k * 10, -16);
+      g.stroke();
+    }
+    g.lineCap = 'butt';
+  } else if (kind === 'tut-wobble') {
+    // the board's path swinging from side to side, over a log
+    g.lineWidth = 9;
+    g.lineCap = 'round';
+    g.beginPath();
+    g.moveTo(-46, 0);
+    for (let x = -46; x <= 46; x += 3) g.lineTo(x, -22 * Math.sin(((x + 46) / 92) * 3 * Math.PI) * (0.3 + (0.7 * (x + 46)) / 92));
+    g.stroke();
+    g.beginPath();
+    g.ellipse(-28, 40, 22, 7, 0, 0, Math.PI * 2);
+    g.fill();
+    g.lineCap = 'butt';
   } else if (kind === 'tut-steer') {
     // left and right
     g.beginPath();
@@ -632,8 +675,29 @@ function paintAtlas() {
   return tex;
 }
 
-/** The face of one kind of sign: the panel and its back. */
-function faceGeometry(kind) {
+/** The tutorial playground's own faces (FIELD_KINDS), side by side over a strip of wood for the backs: { map, w, h }. */
+function paintFieldAtlas(kinds) {
+  const cv = document.createElement('canvas');
+  cv.width = kinds.length * CELL_W;
+  cv.height = CELL_H + 48;
+  const g = cv.getContext('2d');
+  g.fillStyle = WOOD;
+  g.fillRect(0, 0, cv.width, cv.height);
+  kinds.forEach((kind, i) => {
+    g.save();
+    g.translate(i * CELL_W, 0);
+    g.scale(SCALE, SCALE);
+    paintTutorial(g, kind);
+    g.restore();
+  });
+  const map = new THREE.CanvasTexture(cv);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.anisotropy = 4;
+  return { map, w: cv.width, h: cv.height };
+}
+
+/** The face of one kind of sign: the panel and its back. `atlas` ({ w, h, tx, back }): a field face's own picture. */
+function faceGeometry(kind, atlas = null) {
   const top = TOP.includes(kind);
   const slow = ROW3K.includes(kind) || kind === BRIDGE;
   const tut = top || slow || TUT_KINDS.includes(kind); // (the STEEP DROP, trailhead, LONG STEEP and slow areas' signs are tutorial-sized panels)
@@ -641,8 +705,8 @@ function faceGeometry(kind) {
   const nrm = [];
   const uv = [];
   const idx = [];
-  const U = (px) => px / ATLAS_W;
-  const V = (py) => 1 - py / ATLAS_H; // (the canvas is flipped on upload: its top row is v = 1)
+  const U = (px) => px / (atlas ? atlas.w : ATLAS_W);
+  const V = (py) => 1 - py / (atlas ? atlas.h : ATLAS_H); // (the canvas is flipped on upload: its top row is v = 1)
   /** Four corners (anticlockwise seen from +z) with their pixels in the picture; `back` turns the quad to face -z. */
   const quad = (corners, pixels, back) => {
     const base = pos.length / 3;
@@ -653,7 +717,7 @@ function faceGeometry(kind) {
     });
     idx.push(...(back ? [0, 2, 1, 0, 3, 2] : [0, 1, 2, 0, 2, 3]).map((k) => base + k));
   };
-  const BACK = [[700, 728], [760, 728], [760, 756], [700, 756]]; // (the wood between the rows)
+  const BACK = atlas ? atlas.back : [[700, 728], [760, 728], [760, 756], [700, 756]]; // (the wood between the rows)
   // bottom left, bottom right, top right, top left (the viewer's left is -x)
   const P = signPanel(kind);
   const w = P.w / 2;
@@ -661,8 +725,8 @@ function faceGeometry(kind) {
   const c = P.centre;
   const d = [[-w, c - h], [w, c - h], [w, c + h], [-w, c + h]];
   const extra = TUT_EXTRA[kind];
-  const tx = (extra ? extra[0] : kind === BRIDGE ? BRIDGE_COL : top ? 4 + TOP.indexOf(kind) : slow ? ROW3K.indexOf(kind) : (tut ? TUT_KINDS : KINDS).indexOf(kind)) * CELL_W;
-  const ty = extra ? extra[1] : slow ? ROW3 : tut && !top ? ROW2 : 0;
+  const tx = atlas ? atlas.tx : (extra ? extra[0] : kind === BRIDGE ? BRIDGE_COL : top ? 4 + TOP.indexOf(kind) : slow ? ROW3K.indexOf(kind) : (tut ? TUT_KINDS : KINDS).indexOf(kind)) * CELL_W;
+  const ty = atlas ? 0 : extra ? extra[1] : slow ? ROW3 : tut && !top ? ROW2 : 0;
   quad(d, [[tx, ty + CELL_H], [tx + CELL_W, ty + CELL_H], [tx + CELL_W, ty], [tx, ty]], false);
   quad(d, BACK, true);
   const geo = new THREE.BufferGeometry();
@@ -702,6 +766,16 @@ export class Signs {
     this.posts = instanced((KIT === 'pixar' ? chunk(POST * 1.3, POST_TOP + 0.5, POST * 1.3, POST * 0.4) : new THREE.BoxGeometry(POST, POST_TOP + 0.5, POST)).translate(0, (POST_TOP - 0.5) / 2, 0), this.postMaterial, true);
     this.faces = {};
     for (const kind of [...KINDS, ...TUT_KINDS, ...Object.keys(TUT_EXTRA), ...TOP, ...ROW3K, BRIDGE]) this.faces[kind] = instanced(faceGeometry(kind), this.faceMaterial, false);
+    // the tutorial's playground (land.js setTutorialField): its signs, drawn with the rest; PUSHBACK and WOBBLE from an atlas of their own
+    const field = tutorialField();
+    this.fieldSigns = field ? field.signs : [];
+    const own = FIELD_KINDS.filter((k) => this.fieldSigns.some((g) => g.kind === k));
+    if (own.length) {
+      const a = paintFieldAtlas(own);
+      const mat = new THREE.MeshLambertMaterial({ map: a.map, emissive: 0xffffff, emissiveMap: a.map, emissiveIntensity: 0.45 });
+      const back = [[10, CELL_H + 12], [60, CELL_H + 12], [60, CELL_H + 36], [10, CELL_H + 36]];
+      own.forEach((k, i) => (this.faces[k] = instanced(faceGeometry(k, { w: a.w, h: a.h, tx: i * CELL_W, back }), mat, false)));
+    }
     this.near = []; // the signs being drawn
     this.at = null; // camera z of the last look
   }
@@ -711,6 +785,7 @@ export class Signs {
     if (this.at !== null && Math.abs(z - this.at) < REBUILD) return;
     this.at = z;
     this.near.length = 0;
+    for (const g of this.fieldSigns) if (Math.abs(g.z - z) < AHEAD) this.near.push(g); // (the tutorial's playground: first, so the trail's far off never crowd them out of CAPACITY)
     trailSigns(z - AHEAD, z + AHEAD, this.near);
     if (z - AHEAD < 200) for (const g of tutorialSigns()) if (g.s >= z - AHEAD && g.s < z + AHEAD) this.near.push(g); // the ones by the start line
     pumpSigns(z - AHEAD, z + AHEAD, this.near); // a pump track's, at its run-in
@@ -726,6 +801,7 @@ export class Signs {
     for (const mesh of meshes) mesh.count = 0;
     for (const g of this.near) {
       const face = this.faces[signFace(g)];
+      if (!face) continue;
       if (this.posts.count >= CAPACITY || face.count >= CAPACITY) break;
       _m.compose(_p.set(g.x, groundHeight(g.x, g.z), g.z), _q.setFromAxisAngle(UP, g.yaw), _s);
       this.posts.setMatrixAt(this.posts.count++, _m);

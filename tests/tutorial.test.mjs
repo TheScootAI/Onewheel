@@ -4,6 +4,7 @@
 // no trees, three rocks, the world outside it untouched), a ride across it, and Michelle riding beside Pixie there.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { PLAY, playgroundAt, playgroundPlace, playgroundSpot, playgroundDef } from '../src/tutorial.js';
 import { Tutorial, TUT, BEATS, HELP, LOOK_HOLD, STEER_SEEN, STEPS, RIDE_MODES, TUTORIAL_RIDE, TUTORIAL_RIDER, controlNames, helperSpot, holdPoints, tutorialAt, tutorialCard, tutorialFieldDef, tutorialFriends, tutorialPlace, tutorialRide } from '../src/tutorial.js';
 import { controlsHelp } from '../src/padnav.js';
 import { hitObstacle } from './helpers.mjs';
@@ -124,7 +125,7 @@ test('the pushback card comes once, at the first buzz of beat 6 only', () => {
   assert.equal(t.take(), null);
 });
 
-test('the bail in beat 6: the debrief card after the reset, then the finish card', () => {
+test('the bail in beat 6: the debrief card after the reset, then the playground', () => {
   const t = at('push');
   hold(t, F({ off: false, v: 11.3, m: TUT.PUSH_FROM + 30, haptic: 0.1 }), 0.05);
   assert.deepEqual(t.take(), { card: 'pushback' });
@@ -135,8 +136,9 @@ test('the bail in beat 6: the debrief card after the reset, then the finish card
   assert.equal(t.beat, 'debrief');
   assert.deepEqual(t.take(), { card: 'debrief' });
   t.closeCard('debrief');
-  assert.equal(t.beat, 'finish');
-  assert.deepEqual(t.take(), { card: 'finish' });
+  assert.equal(t.beat, 'play', 'the playground, not straight to the finish');
+  assert.deepEqual(t.take(), { reset: 'play' });
+  assert.equal(t.take(), null);
 });
 
 test('a fall puts the board back at the start of the beat', () => {
@@ -253,7 +255,7 @@ test('the rocks\' beats begin on the line, facing the rocks: anywhere else the b
   assert.deepEqual(z.take(), { reset: TUT.BONK_FROM });
 });
 
-test('skip moves on one beat (beat 6 to the finish), and restart is the very start', () => {
+test('skip moves on one beat (beat 6 to the playground, the playground to the finish), and restart is the very start', () => {
   const t = new Tutorial();
   const seen = [t.beat];
   while (t.beat !== 'finish') {
@@ -284,7 +286,8 @@ test('the strip names the controls of the device in use; the Controls screen agr
   for (const beat of BEATS) {
     t.beat = beat;
     const p = t.prompt(controlNames('touch'), ['Michelle', 'Pixie'], { m: 10 });
-    assert.match(p.step, new RegExp(`^Step [1-${STEPS}] of ${STEPS} · `));
+    if (beat === 'play' || beat === 'finish') assert.equal(p.step, 'Playground · ride free');
+    else assert.match(p.step, new RegExp(`^Step [1-${STEPS}] of ${STEPS} · `));
     assert.ok(['Michelle', 'Pixie'].includes(p.who), beat);
     assert.ok(p.who && !/undefined/.test(p.line + p.text), beat);
     if (!['bail'].includes(beat)) assert.equal(p.who, 'Michelle', `${beat}: Michelle teaches (Pixie is the player)`);
@@ -329,7 +332,9 @@ test('the cards: words, buttons, units', () => {
     assert.equal(c.buttons.filter((b) => b.primary).length, 1, id);
     assert.ok(c.buttons[0].primary, `${id}: the primary first`);
   }
-  assert.deepEqual(tutorialCard('finish').buttons.map((b) => b.id), ['redwood', 'skyline', 'again', 'menu']);
+  assert.deepEqual(tutorialCard('finish').buttons.map((b) => b.id), ['redwood', 'skyline', 'keep', 'again', 'menu']);
+  assert.deepEqual(tutorialCard('pause').buttons.map((b) => b.label), ['Resume', 'Skip this step', 'Exit tutorial']);
+  assert.deepEqual(tutorialCard('pause', { play: true }).buttons.map((b) => [b.id, b.label]), [['resume', 'Resume'], ['skip', 'Ready for the trail'], ['exit', 'Exit tutorial']]);
   assert.match(tutorialCard('debrief').body[0], /That is what pushback is for: ease off when you feel it\./);
   assert.match(tutorialCard('pushback').body.join(' '), /28 mph/);
   assert.match(tutorialCard('pushback', { metric: true }).body.join(' '), /45 km\/h/);
@@ -422,7 +427,7 @@ const FLD = TUT.FIELD;
 
 test('the field: a level floor with no trail, no trees and nothing on it but the two rocks and the log', () => {
   withField((f) => {
-    assert.ok(f && f.flat === FLD.flat && f.rocks.length === 3);
+    assert.ok(f && f.flat === FLD.flat && f.rocks.filter((r) => !r.play).length === 3);
     // the lesson's line, from before the start to past the end of the pushback run, lies on the floor
     const a = tutorialAt(TUT.START);
     const b = tutorialAt(TUT.PUSH_END);
@@ -441,9 +446,10 @@ test('the field: a level floor with no trail, no trees and nothing on it but the
         L.nearestTrail(x, z, n);
         assert.ok(Math.abs(x - L.trailX(z)) > 600, 'far off the trail');
         assert.equal(n.s, z);
-        assert.ok(!(o.r > 0) && !(o.q > 0) && !o.deck, `no rut, berm or deck at ${dx}, ${dz}`);
+        assert.ok(!(o.r > 0) && !(o.q > 0) && (!o.deck || o.deck.field), `no rut, berm or deck at ${dx}, ${dz} (but the playground's timber)`);
         if (r < FLD.flat) {
           assert.ok(Math.abs(L.groundHeight(x, z) - f.h) < 1e-9, 'dead level');
+          if (o.deck) continue; // (the playground's timber: tests below)
           assert.ok(o.t < 0.01, 'firm as the tread');
         }
         if (r < FLD.trees[0]) assert.equal(L.treeDensity(x, z), 0, `no trees at ${dx}, ${dz}`);
@@ -461,7 +467,7 @@ test('the field: a level floor with no trail, no trees and nothing on it but the
     assert.ok(maxGrade < 0.3, `the rim rises gently where a rider may go (max grade ${maxGrade.toFixed(2)})`);
     // the rocks and the log: on the line, at their metres, in obstacleAt and trailObstacles, and nothing else of the world's
     const all = [...TUT.ROCKS, TUT.LOG];
-    const rocks = L.trailObstacles(tutorialAt(TUT.PUSH_END + 30).z, tutorialAt(-30).z).filter((ob) => Math.abs(ob.x - FLD.x) < FLD.out);
+    const rocks = L.trailObstacles(tutorialAt(TUT.PUSH_END + 30).z, tutorialAt(-30).z).filter((ob) => Math.abs(ob.x - FLD.x) < FLD.out && !ob.play);
     assert.deepEqual(rocks.map((ob) => Math.round(tutorialPlace(ob.x, ob.z).m)).sort((p, q) => p - q), all);
     for (const ob of rocks) {
       assert.equal(ob.x, FLD.x);
@@ -494,7 +500,7 @@ test('with no field the world is the world: unchanged everywhere, and outside th
     for (const d of [0, 0.7, -3, 26, 900]) pts.push([L.trailX(z) + d, z]);
     pts.push([FLD.x + (i % 20) * 40 - 400, z]); // (round the field too)
   }
-  const fx = (x, z) => [L.groundHeight(x, z), L.surfaceHeight(x, z), L.treeDensity(x, z), L.openness(x, z), L.obstacleAt(x, z), L.tutorialFieldCover(x, z)];
+  const fx = (x, z) => [L.groundHeight(x, z), L.surfaceHeight(x, z), L.treeDensity(x, z), L.openness(x, z), L.obstacleAt(x, z), L.signDistance(x, z), L.onDeck(x, z), L.tutorialFieldCover(x, z)];
   const before = pts.map(([x, z]) => fx(x, z));
   const list = (lo, hi) => L.trailObstacles(lo, hi).map((ob) => ob.s);
   const obs = list(FLD.z - 1500, FLD.z + 1500);
@@ -502,7 +508,7 @@ test('with no field the world is the world: unchanged everywhere, and outside th
   const base0 = L.baseGroundHeight(FLD.x, FLD.z);
   withField((f) => {
     pts.forEach(([x, z], i) => {
-      if (Math.hypot(x - f.x, z - f.z) > Math.max(f.out, f.trees[1]) + 1) assert.deepEqual(fx(x, z).slice(0, 5), before[i].slice(0, 5), `outside the field at ${x}, ${z}`);
+      if (Math.hypot(x - f.x, z - f.z) > Math.max(f.out, f.trees[1]) + 1) assert.deepEqual(fx(x, z).slice(0, 7), before[i].slice(0, 7), `outside the field at ${x}, ${z}`);
     });
     // the base world's own exports never see the field (the pickers read them)
     assert.equal(L.baseGroundHeight(FLD.x, FLD.z), base0);
@@ -653,6 +659,154 @@ test('Michelle on the field: rides beside Pixie, at her pace, stops when she sto
     b.mode = 'race';
     leg(15, (s) => ({ thr: Math.max(-1, Math.min(0.85, (6 - s.v) * 0.7)), steer: 0, jump: false, kick: 0 }));
     assert.ok(b.gap > 5, `racing: in front (${b.gap.toFixed(1)} m)`);
+  });
+});
+
+// --- The playground (the owner: "In the tutorial, after they finish everything have some pole to go around, put the signs
+// with the instructions around for them to refresh, have some rocks to bonk, have some of the skills stuff around.  a small
+// loop trail...  Just a little safe playground.")
+
+test('the playground: after the debrief, ridden free (no lesson), falls back onto the loop, Ready for the trail is the finish card, Keep riding comes back', () => {
+  const t = at('bail');
+  hold(t, F({ crashed: true, cause: 'nosedive', v: 5, m: TUT.PUSH_FROM + 105 }), 1);
+  t.onRespawn();
+  assert.equal(t.beat, 'debrief');
+  while (t.take());
+  t.closeCard('debrief');
+  assert.equal(t.beat, 'play');
+  assert.deepEqual(t.take(), { reset: 'play' });
+  hold(t, F({ off: false, v: 9, m: -60, lat: 70, r: 120, haptic: 1, bonks: 4 }), 3);
+  assert.equal(t.beat, 'play', 'nothing to finish: ride as long as you like');
+  assert.equal(t.take(), null);
+  hold(t, F({ crashed: true, cause: 'rock', r: 120 }), 1);
+  assert.equal(t.onRespawn(), 'spot', 'a fall: back onto the loop near where it happened');
+  hold(t, F({ off: false, v: 5, r: FLD.flat + TUT.WANDER + 5 }), 0.05);
+  assert.deepEqual(t.take(), { reset: 'play' }, 'off the floor: back to the playground');
+  assert.equal(t.note, '', 'no "back to the lesson"');
+  while (t.take());
+  // Ready for the trail (the strip's button, the pause card's): the finish card; Keep riding: back, where the board is
+  t.skip(F());
+  assert.equal(t.beat, 'finish');
+  assert.deepEqual(t.take(), { card: 'finish' });
+  t.keepPlaying();
+  assert.equal(t.beat, 'play');
+  assert.equal(t.take(), null, 'no reset');
+  // the pushback step skipped: the playground too
+  const u = at('push');
+  u.skip(F());
+  assert.equal(u.beat, 'play');
+  const p = t.prompt(controlNames('touch'), ['Michelle', 'Pixie'], {});
+  assert.equal(p.step, 'Playground · ride free');
+  assert.match(p.text, /poles.*rocks.*seesaw.*beam.*log/i);
+  assert.match(p.text, /Tap Ready for the trail/);
+  assert.match(t.prompt(controlNames('pad', 'ps'), undefined, {}).text, /Press Options/);
+  assert.match(t.prompt(controlNames('keys'), undefined, {}).text, /Press P/);
+});
+
+test('the playground loop: on the floor, clear of the lesson line, round trip of its own frame; spots clear of everything', () => {
+  for (let k = 0; k < 400; k++) {
+    const tt = (k / 400) * PLAY.LENGTH;
+    const p = playgroundAt(tt);
+    const q = playgroundPlace(p.x, p.z);
+    assert.ok(Math.abs(q.d) < 1e-9 && Math.abs(((q.t - tt + PLAY.LENGTH * 1.5) % PLAY.LENGTH) - PLAY.LENGTH / 2) < 1e-6, `round trip at ${tt}`);
+    for (const d of [-8, 8]) assert.ok(Math.hypot(p.x - d - FLD.x, p.z - FLD.z) < FLD.flat - 30, 'well inside the floor');
+    assert.ok(FLD.x - p.x > 40, 'well clear of the lesson line (and its pushback run)');
+  }
+  assert.ok(PLAY.LENGTH > 200 && PLAY.LENGTH < 300, `a small loop (${PLAY.LENGTH.toFixed(0)} m)`);
+  const def = playgroundDef();
+  const things = [...def.rocks, ...def.poles, ...def.signs];
+  for (const sk of def.skills) for (let u = 0; u <= 10; u += 0.5) things.push({ x: sk.x0 + sk.ux * u, z: sk.z0 + sk.uz * u });
+  for (const tt of PLAY.SPOTS) {
+    const p = playgroundAt(tt);
+    for (const q of things) assert.ok(Math.hypot(q.x - p.x, q.z - p.z) > 3.5, `spot ${tt} clear`);
+    // a fall just past a spot comes back to it
+    const a = playgroundAt(tt + 3);
+    assert.equal(playgroundSpot(a.x + 2, a.z).z, p.z);
+  }
+  // the signs: the lesson's faces (and PUSHBACK, WOBBLE), all outside the loop, facing back at whoever comes
+  assert.deepEqual(def.signs.map((g) => g.kind).sort(), ['skills', 'tut-bonk', 'tut-jump', 'tut-lean', 'tut-look', 'tut-push', 'tut-steer', 'tut-taunt', 'tut-wobble']);
+  for (const g of def.signs) assert.ok(playgroundPlace(g.x, g.z).d > 6, 'outside the loop');
+  assert.deepEqual(def.skills.map((q) => q.kind), ['seesaw', 'skinny', 'log'], 'gentle timber: no drop');
+  assert.equal(def.rocks.length, 2);
+});
+
+test('the playground laid: level timber, signs that stop a rider, dirt paint only, nothing without the field', () => {
+  const sk = PLAY.SKILLS[0];
+  const p0 = playgroundAt(sk[1] + 3);
+  const sign = playgroundDef().signs[0];
+  assert.equal(L.surfaceHeight(p0.x, p0.z, { deck: null }), L.groundHeight(p0.x, p0.z), 'no field: no timber');
+  assert.equal(L.signCollide(sign.x, sign.z, 0.3, {}), null, 'no field: no sign');
+  assert.equal(L.onDeck(p0.x, p0.z), false, 'no field: no planks');
+  withField((f) => {
+    assert.equal(f.skills.length, 3);
+    for (const k of f.skills) assert.ok(k.y0 === f.h && k.grade === 0 && k.field);
+    assert.deepEqual(L.sectionSkills(), f.skills, 'drawn and avoided as a section\'s timber (skills.js, skillplan.js)');
+    // round the loop along its centre: the riding surface never steps, up onto each piece of timber and off it
+    let prev = null;
+    let top = 0;
+    const o = { deck: null };
+    for (let tt = 0; tt < PLAY.LENGTH; tt += 0.02) {
+      const p = playgroundAt(tt);
+      const h = L.surfaceHeight(p.x, p.z, o);
+      if (prev !== null) assert.ok(Math.abs(h - prev) < STEP_MAX, `no step at ${tt.toFixed(2)}`);
+      prev = h;
+      top = Math.max(top, h - f.h);
+      assert.ok(Math.abs(L.groundHeight(p.x, p.z) - f.h) < 1e-9, 'the floor itself level under the loop');
+      const g = {};
+      L.groundHeight(p.x, p.z, g);
+      assert.ok(g.t < 0.01, 'dirt on the loop (terrain.js)');
+    }
+    assert.ok(top > 0.4 && top < 0.6, `up on the timber (${top.toFixed(2)} m)`);
+    assert.equal(L.onDeck(p0.x, p0.z), true, 'the seesaw\'s planks (the bridge sound)');
+    assert.equal(L.tutorialFieldCover(p0.x + 0.3, p0.z), 2, 'no grass on the dirt');
+    assert.ok(L.signCollide(sign.x, sign.z + 0.1, 0.3, {}), 'a post to run into');
+    assert.ok(L.signDistance(sign.x + 1, sign.z) < 1.1);
+    // the rocks: in obstacleAt, on the loop
+    for (const r of f.rocks.filter((q) => q.play)) assert.ok(Math.abs(playgroundPlace(r.x, r.z).d) < 1e-9 && L.obstacleAt(r.x, r.z) > 0.17);
+    assert.equal(f.poles.length, PLAY.POLES.length + PLAY.ROCKS.length);
+  });
+});
+
+test('riding the loop: Pixie laps it at 10 mph over the timber and the rocks without a fall, Michelle beside her never goes down', () => {
+  withField(() => {
+    const def = tutorialFieldDef();
+    const colliders = [{ kind: 'sign', collide: L.signCollide, panel: L.signPanelCollide }];
+    const pix = new BoardSim(colliders, 0);
+    const a = playgroundAt(PLAY.START);
+    pix.reset(a.z, a);
+    const b = new Buddy(0);
+    b.sim.colliders = colliders;
+    b.field = def;
+    b.place(pix);
+    const follow = (s) => {
+      const q = playgroundPlace(s.x, s.z);
+      const p = playgroundAt(q.t + 3.5);
+      const want = Math.atan2(p.x - s.x, p.z - s.z);
+      return Math.max(-1, Math.min(1, 2.6 * Math.sin(s.yaw - want)));
+    };
+    let ridden = 0;
+    let last = playgroundPlace(pix.x, pix.z).t;
+    let offMax = 0;
+    let decks = new Set();
+    let minD = Infinity;
+    for (let t = 0; t < 150 && ridden < 2 * PLAY.LENGTH; t += DT2) {
+      pix.step(DT2, { thr: Math.max(-1, Math.min(0.85, (4.5 - pix.v) * 0.7)), steer: follow(pix), jump: false, kick: 0 });
+      b.step(DT2, pix);
+      separate(pix, [b.sim]);
+      const q = playgroundPlace(pix.x, pix.z);
+      ridden += ((q.t - last + PLAY.LENGTH * 1.5) % PLAY.LENGTH) - PLAY.LENGTH / 2;
+      last = q.t;
+      offMax = Math.max(offMax, Math.abs(q.d));
+      if (pix.deck) decks.add(pix.deck.kind);
+      minD = Math.min(minD, Math.hypot(b.sim.x - pix.x, b.sim.z - pix.z));
+      assert.ok(!pix.crashed, `Pixie: no fall (${pix.crashCause}) at ${q.t.toFixed(1)} m round`);
+      assert.ok(!b.sim.crashed, `Michelle: no fall (${b.sim.crashCause}) at ${q.t.toFixed(1)} m round`);
+    }
+    assert.ok(ridden >= 2 * PLAY.LENGTH, `two laps (${ridden.toFixed(0)} m)`);
+    assert.deepEqual([...decks].sort(), ['log', 'seesaw', 'skinny'], 'over every piece of timber');
+    assert.ok(offMax < 0.6, `on the dirt (${offMax.toFixed(2)} m off)`);
+    assert.ok(minD >= RIDER_SPACE - 0.05, `never through her (${minD.toFixed(2)} m)`);
+    assert.ok(Math.hypot(b.sim.x - pix.x, b.sim.z - pix.z) < 8, 'Michelle kept up');
   });
 });
 

@@ -195,12 +195,14 @@ bonks, looking back, the friends' mode, and `sim.haptic`. It answers with resets
   - Michelle: "You're ready to hit the trails, Pixie. Just take it SLOW to start."
   - Michelle: "Redwood or Skyline? Redwood tops out at 25 mph, so no NOSEDIVE to worry about. Skyline is full speed."
   - Buttons: **Redwood (Easy)** (primary, first: a new game's default, and the SLOW one), **Skyline (Advanced)** (not
-    dimmed: `ride: true`, `times.js`), Do it again, Back to the menu. Either mode rides the trail (above).
+    dimmed: `ride: true`, `times.js`), Keep riding (since 2026-12-05: back to the playground, see "The playground"), Do it
+    again, Back to the menu. Either mode rides the trail (above).
   - The strip's finish line: "You're a natural. Mostly. Now: Redwood or Skyline?"
   - Until 2026-12-04 it was "You can ride", "… Michelle will see you on the trail.", with Ride the trail (primary).
 - **Pause** (P, Esc, Start, the pause button) in the tutorial opens the tutorial's own pause card instead of
   the title screen: Resume, Skip this step, Exit tutorial.
-- **Skip** (on the strip, always there) moves on one beat. From the pushback step it goes to the finish.
+- **Skip** (on the strip, always there) moves on one beat. From the pushback step it goes to the playground (until
+  2026-12-05: the finish); in the playground the button is Ready for the trail, the finish card.
 
 ## The speed wobble step
 
@@ -330,9 +332,72 @@ The owner: "Michelle just is there to hold pixies hand to get her started.  She 
     before 2026-12-04). The four-button finish card, 2026-12-04: no scrolling at 844 x 390 (one row, buttons 64 px
     tall, labels on two lines), 666 x 306 and 874 x 292 (one row, 56 px) and 390 x 664 (two by two, 64 px).
 
+## The playground
+
+The owner (2026-12-05): "In the tutorial, after they finish everything have some pole to go around, put the signs with the instructions around for them to refresh, have some rocks to bonk, have some of the skills stuff around.  a small loop trail...  Just a little safe playground."
+
+- **When.** After the debrief card's **Got it** (and after a Skip from the pushback step), the beat is `play`: the board is
+  put at the playground's start behind the fade (`{ reset: 'play' }`), and the player rides free for as long as they like.
+  Nothing to finish, no records, no health, no ambulance, never forced. The strip reads "Playground · ride free",
+  Michelle: "Now play! Lap it as long as you like." (not recorded: silent), and what is there, ending "Ready? Press P" /
+  "Press Options" / "Tap Ready for the trail" (`controlNames(...).pause`).
+- **Where** (`tutorial.js` `PLAY`, `playgroundAt(t)`, `playgroundPlace(x, z)`, `playgroundSpot`, `playgroundDef`): a
+  stadium loop on the field's level floor, its middle 75 m to the lesson line's left (world x -1504, z 5800; its nearest
+  edge 49 m from the line and the pushback run), two 70 m straights joined by half circles of 20 m radius: **265.7 m** round,
+  ridden anticlockwise seen from above (the rider's right is always the outside; Michelle rides there). Positions are
+  metres round it (`t`) from the start of the -z straight (the sun behind). Everything is laid at boot with the lesson's
+  field (`tutorialFieldDef().play`, `land.js` `setTutorialField`): nothing appears mid-ride.
+  | t (m) | what |
+  | --- | --- |
+  | 2 | the start (`PLAY.START`) |
+  | 10, 28, 50 | a **seesaw** (6.6 m), a **skinny** balance beam (10 m) and a **log** ride (9.5 m), on the dirt's centre line, the -z straight |
+  | 142 to 174 | five **slalom poles** 8 m apart on the centre line, the +z straight |
+  | 190, 234 | one **rock** each (the lesson's kind, 0.18 m), 44 m apart, a marker post 1.5 m inside each |
+  | -2 ... 244 | nine **signs** 6.5 m outside: LEAN, SKILLS, JUMP, PUSHBACK, LOOK, STEER, BONK, WOBBLE, TAUNT |
+- **The dirt is paint only.** `fldGroundHeight` writes the loop's distance into its `t` (scaled so the 1.1 m half width
+  reads as the trail's 0.8 m), so `terrain.js` paints a ribbon of trail dirt; the ground's height does not change (the floor
+  is dead level under it) and `fldSurfaceHeight` still rides it firm. `tutorialFieldCover` keeps grass off it (2).
+- **The timber** is the skills features' own (`skillplan.js` `skillRecord`, as an editor section's): laid on the floor
+  (`y0` the floor, grade 0) by `fldSurfaceHeight` with `skillDeck`; drawn by `skills.js`, kept clear by `skillDistance` /
+  `skillTimber` and known to the friends' `skillNear`, all through `sectionSkills()` (the field's when it is laid; a section
+  and the field are never both laid). No drop: 0.7 m of air and a wall from below is not a playground's.
+- **The signs** are `FIELD.signs` records with the lesson's faces (`signs.js`), drawn first in the near list (so the
+  trail's own far off never crowd them out of `CAPACITY`); a post or a panel is solid as any sign's (`signCollide`,
+  `signPanelCollide`, `signDistance`: the field's are added there). **PUSHBACK** and **WOBBLE** (`tut-push`, `tut-wobble`:
+  a dial with its needle over and a buzz; a swinging line over a log) are painted into a small atlas of their own
+  (`FIELD_KINDS`, `paintFieldAtlas`) only when the field is laid: the shared atlas and every other ride are untouched.
+- **The poles** are the lesson's marker posts (`groundcover.js` `fieldMarkers`, `FIELD.poles`, each its own flag side):
+  a look only, **no collider**: riding through one does nothing.
+- **A fall** in the playground puts the board back on the loop (`onRespawn` -> `'spot'`, `main.js` `tutReset`) at the
+  nearest of `PLAY.SPOTS` at or behind where it happened (each clear of timber, poles, rocks and signs by 3.5 m). Ridden
+  off the floor: back to the start.
+- **Michelle** rides beside Pixie as on the rest of the field (`_fieldStep`); her spot now keeps clear of the playground's
+  rocks, poles, sign posts and the length of each piece of timber too (`buddy.js` `fieldAvoid`, on the field def).
+- **The way out.** The strip's button is **Ready for the trail** in the playground (`#tutSkip.ready`, 44 px, two lines);
+  the pause card's (P, Esc, Start, the pause button) Skip this step is **Ready for the trail** too (`tutorialCard('pause',
+  { play: true })`). Either opens the **finish card**, Michelle's line said the first time only this run
+  (`tutFinishSaid`), with a fifth button, **Keep riding** (`keep`: back to the playground where the board stands,
+  `Tutorial.keepPlaying`); B / Esc / P / Start on the finish card is Keep riding too (never a mode picked by B). Measured
+  headless (2026-12-05): 844 x 390 and 874 x 292 five buttons in one row (64 px, 56 px), 390 x 664 two, two and one (64
+  and 48 px); `#tmList` and the page do not scroll at any of them; the controller ring reaches all five (`__tf.pad.reach()`).
+- **Driven headless** (844 x 390, `?tutorial=1&frames=3`): the debrief card's Got it, the fade, the board at the playground's
+  start, the strip "Playground · ride free" with Ready for the trail (44 px); ridden 76 m round, a fall, back at the spot at
+  66 m facing round the loop; P, the pause card's Ready for the trail, the finish card, Esc: back to the playground, riding.
+  No page errors. Screenshots: the dirt loop, the seesaw on it with its pegs, the signs, Michelle beside Pixie.
+- `__tf.tutorial.play()`: straight to the playground (screenshots, drives).
+- **Tests** (`tests/tutorial.test.mjs`): the `play` beat (after the debrief, free, falls to a spot, off the floor to the
+  start, Ready for the trail, Keep riding, the pushback step skipped to it, the strip per device); the loop's own frame
+  and the spots; laid (level timber, no step round the whole loop at 2 cm, dirt `t`, signs solid, nothing without the
+  field); an autopilot (`BoardSim`, the signs as colliders) lapping it twice at 10 mph over the seesaw, the skinny, the log
+  and both rocks without a fall, Michelle beside her never down and never through her.
+- **Changed tests:** the debrief now leads to `play` (not `finish`); the finish card's buttons gained `keep`; the strip's
+  step reads "Playground · ride free" in `play` and `finish`; the field test counts the lesson's rocks only (`!r.play`)
+  and allows the playground's timber decks.
+- **Not verified here:** frame rate, sound (the finish line said once), real touch and controller input, how it feels.
+
 ## Files
 
-- `src/tutorial.js`: `TUT` (and `TUT.FIELD`), `tutorialAt`, `tutorialPlace`, `tutorialFieldDef`, `TUTORIAL_RIDER`, `tutorialFriends`, `TUTORIAL_RIDE`, `HELP`,
+- `src/tutorial.js`: `PLAY`, `playgroundAt`, `playgroundPlace`, `playgroundSpot`, `playgroundDef` (the playground); `TUT` (and `TUT.FIELD`), `tutorialAt`, `tutorialPlace`, `tutorialFieldDef`, `TUTORIAL_RIDER`, `tutorialFriends`, `TUTORIAL_RIDE`, `HELP`,
   `helperSpot`, `holdPoints`, `controlNames`, `BEATS`, `Tutorial`, `tutorialCard`, `RIDE_MODES`, `tutorialRide`.
 - `src/timeofday.js` `AUTORIDE_KEY`, `autoRide`, `pickTime` (the lesson's Day, Ride the trail's Day).
 - `src/world/land.js` "The tutorial field": `setTutorialField` (rocks, and a `kind: 'root'` log), `tutorialField`, `tutorialFieldCover` and the wrappers
@@ -347,7 +412,7 @@ The owner: "Michelle just is there to hold pixies hand to get her started.  She 
     `hands()` (m between each pair of hands, the phase, how far apart the two boards are).
 - `src/times.js` `showCard` (a button's `ride`: a second ride button, not dimmed); `index.html` `#learnBtn`, `#tut` and the card CSS.
 - `TUTORIAL_VOICE`, `tutorialVoice` (`tutorial.js`); `main.js` `tutVoice`; `audio.js` `overPause`, `isReady`.
-- `tests/tutorial.test.mjs` (27 tests; "the spoken lines" checks every key against voices.json and the strip); `tests/helpers.mjs` `hitObstacle` starts a field rock's run on the field. `.claude/hooks/check-edit.sh` maps `tutorial.js` to it.
+- `tests/tutorial.test.mjs` (31 tests; "the spoken lines" checks every key against voices.json and the strip); `tests/helpers.mjs` `hitObstacle` starts a field rock's run on the field. `.claude/hooks/check-edit.sh` maps `tutorial.js` to it.
 
 ## Rules that must not break
 

@@ -67,13 +67,98 @@ export function tutorialPlace(x, z, out = {}, yaw = null) {
 }
 /** A point `m` along the line and `lat` to its left, in world { x, z }. */
 const linePoint = (m, lat) => ({ x: TUT.FIELD.x + DIR_X * m + DIR_Z * lat, z: TUT.T0 + DIR_Z * m - DIR_X * lat });
-/** The field to lay (land.js setTutorialField, which tutorialField() then reads back): TUT.FIELD and the rocks, on the line. */
+/** The field to lay (land.js setTutorialField, which tutorialField() then reads back): TUT.FIELD and the rocks, on the line, and the playground. */
 export function tutorialFieldDef() {
   return {
     ...TUT.FIELD,
     rocks: [...TUT.ROCKS.map((m, i) => ({ id: 'tut-rock' + (i + 1), ...linePoint(m, 0), size: ROCK_SIZE })), { id: 'tut-log', kind: 'root', ...linePoint(TUT.LOG, 0), yaw: TUT.YAW }],
     markers: TUT.MARKERS.map((m) => linePoint(m, TUT.MARKER_SIDE)),
+    play: playgroundDef(),
   };
+}
+
+// --- The playground (the owner: "In the tutorial, after they finish everything have some pole to go around, put the signs
+// with the instructions around for them to refresh, have some rocks to bonk, have some of the skills stuff around.  a small
+// loop trail...  Just a little safe playground."). A loop of dirt on the field's floor, to the lesson line's left (world -x),
+// clear of the line and its pushback run: a stadium of two straights joined by half circles, ridden anticlockwise seen from
+// above (the rider's right is always the outside). On the -z straight (the sun behind) the skills timber: a seesaw, a balance
+// beam (skinny) and a log ride, laid on the dead-level floor; on the +z straight slalom poles (the lesson's marker posts,
+// no collider) and a rock; another rock on the far bend; the lesson's signs round the outside (and PUSHBACK and WOBBLE,
+// drawn only here). Positions are metres round the loop (t) from the start of the -z straight. No water, no drop, no trees:
+// the floor is level everywhere (land.js lays it; the loop is paint only, the ground under it does not change).
+export const PLAY = {
+  x: TUT.FIELD.x - 75, // the loop's middle: 75 m to the line's left (its nearest edge 49 m from the line)
+  z: 5800,
+  half: 35, // m: half the length of each straight
+  R: 20, // m: the bends' radius (at the middle of the dirt)
+  HALF_W: 1.1, // m: half the dirt's width
+  START: 2, // t: where the playground starts (stood still, facing round it)
+  SKILLS: [['seesaw', 10], ['skinny', 28], ['log', 50]], // [kind, t where its timber starts] on the -z straight
+  POLES: [142, 150, 158, 166, 174], // t: slalom poles on the dirt's centre line (the +z straight)
+  ROCKS: [190, 234], // t: one rock each, apart (the owner, of the lesson: "don't do the two quick rocks in a row")
+  ROCK_MARK: 1.5, // m inside the loop: a marker post beside each rock (as the lesson's)
+  SIGN_OUT: 6.5, // m outside the dirt's centre line: the signs' posts (Michelle rides 3 m outside the player)
+  SIGNS: [['tut-lean', -2], ['skills', 20], ['tut-jump', 44], ['tut-push', 86], ['tut-look', 116], ['tut-steer', 134], ['tut-bonk', 180], ['tut-wobble', 212], ['tut-taunt', 244]],
+  SPOTS: [2, 66, 100, 134, 182, 224], // t: where a fall puts the board back (the nearest one at or behind where it happened): clear of timber, poles and rocks
+};
+PLAY.LENGTH = 4 * PLAY.half + 2 * Math.PI * PLAY.R;
+/** The loop's centre line at `t` metres round it: { x, z, yaw (the way round it) }. */
+export function playgroundAt(t, out = {}) {
+  const { x: cx, z: cz, half: h, R } = PLAY;
+  const L = PLAY.LENGTH;
+  t = ((t % L) + L) % L;
+  const arc = Math.PI * R;
+  if (t < 2 * h) Object.assign(out, { x: cx + R, z: cz + h - t, yaw: Math.PI });
+  else if (t < 2 * h + arc) {
+    const p = (t - 2 * h) / R;
+    Object.assign(out, { x: cx + R * Math.cos(p), z: cz - h - R * Math.sin(p), yaw: Math.atan2(-Math.sin(p), -Math.cos(p)) });
+  } else if (t < 4 * h + arc) Object.assign(out, { x: cx - R, z: cz - h + (t - 2 * h - arc), yaw: 0 });
+  else {
+    const p = (t - 4 * h - arc) / R;
+    Object.assign(out, { x: cx - R * Math.cos(p), z: cz + h + R * Math.sin(p), yaw: p });
+  }
+  return out;
+}
+/** Where (x, z) is on the loop: { t (metres round it, of the nearest point), d (m off its centre line, + outside) }. */
+export function playgroundPlace(x, z, out = {}) {
+  const { x: cx, z: cz, half: h, R } = PLAY;
+  const qz = Math.max(cz - h, Math.min(cz + h, z)); // (the nearest point of the segment between the bends' middles)
+  const ex = x - cx;
+  const ez = z - qz;
+  out.d = Math.hypot(ex, ez) - R;
+  const arc = Math.PI * R;
+  if (z > cz - h && z < cz + h) out.t = ex >= 0 ? cz + h - z : 2 * h + arc + (z - (cz - h));
+  else if (z <= cz - h) out.t = 2 * h + Math.atan2(qz - z, ex) * R; // (angle from +x toward -z: 0 to pi)
+  else out.t = 4 * h + arc + Math.atan2(ez, -ex) * R;
+  out.t = ((out.t % PLAY.LENGTH) + PLAY.LENGTH) % PLAY.LENGTH;
+  return out;
+}
+/** A point `t` round the loop and `d` off its centre line (+ outside: the rider's right), in world { x, z }. */
+function playPoint(t, d) {
+  const p = playgroundAt(t);
+  return { x: p.x - Math.cos(p.yaw) * d, z: p.z + Math.sin(p.yaw) * d, yaw: p.yaw }; // (board -X, the right: (-cos, sin))
+}
+/** Where a fall at (x, z) puts the board back: the spot (PLAY.SPOTS) at or just behind the nearest point of the loop. */
+export function playgroundSpot(x, z, out = {}) {
+  const t = playgroundPlace(x, z).t;
+  let best = PLAY.SPOTS[PLAY.SPOTS.length - 1];
+  for (const s of PLAY.SPOTS) if (s <= t + 1) best = s;
+  return playgroundAt(best, out);
+}
+/** The playground as land.js setTutorialField lays it (tutorialFieldDef().play). */
+export function playgroundDef() {
+  const along = (t) => playgroundAt(t);
+  const skills = PLAY.SKILLS.map(([kind, t]) => {
+    const p = along(t);
+    return { id: 'play-' + kind, kind, x0: p.x, z0: p.z, ux: Math.sin(p.yaw), uz: Math.cos(p.yaw) };
+  });
+  const rocks = PLAY.ROCKS.map((t, i) => ({ id: 'play-rock' + (i + 1), ...playPoint(t, 0), size: ROCK_SIZE }));
+  const poles = [...PLAY.POLES.map((t) => playPoint(t, 0)), ...PLAY.ROCKS.map((t) => playPoint(t, -PLAY.ROCK_MARK))].map(({ x, z }) => ({ x, z, toward: Math.sign(PLAY.x - x) || 1 }));
+  const signs = PLAY.SIGNS.map(([kind, t]) => {
+    const p = playPoint(t, PLAY.SIGN_OUT);
+    return { kind, x: p.x, z: p.z, s: p.z, yaw: p.yaw + Math.PI, play: true }; // (its face looks back down the loop, at whoever comes)
+  });
+  return { ...PLAY, rocks, skills, poles, signs };
 }
 
 /**
@@ -151,19 +236,20 @@ export function holdPoints(p, out = { L: {}, R: {} }) {
 export function controlNames(device = 'keys', fam = 'xbox') {
   const L = (b) => label(fam, b);
   if (device === 'pad')
-    return { go: 'left stick up', brake: 'left stick down', steer: 'the right stick', jump: `${L('a')} (or ${L('rt')})`, stop: L('x'), look: L('rb'), taunt: L('lb') };
+    return { go: 'left stick up', brake: 'left stick down', steer: 'the right stick', jump: `${L('a')} (or ${L('rt')})`, stop: L('x'), look: L('rb'), taunt: L('lb'), pause: L('start') };
   if (device === 'touch')
-    return { go: 'left thumb up', brake: 'left thumb down', steer: 'right thumb left and right', jump: 'the Jump button', stop: 'the Stop button', look: 'the Look button', taunt: 'the Taunt button' };
-  return { go: 'W (or ↑)', brake: 'S (or ↓)', steer: 'A and D (or ← →)', jump: 'Space', stop: 'X', look: 'B', taunt: 'G' };
+    return { go: 'left thumb up', brake: 'left thumb down', steer: 'right thumb left and right', jump: 'the Jump button', stop: 'the Stop button', look: 'the Look button', taunt: 'the Taunt button', pause: 'the pause button' };
+  return { go: 'W (or ↑)', brake: 'S (or ↓)', steer: 'A and D (or ← →)', jump: 'Space', stop: 'X', look: 'B', taunt: 'G', pause: 'P' };
 }
 
 /** The beats in order; `group` is the step number the strip shows (1 to STEPS). */
-export const BEATS = ['on', 'go', 'brake', 'quick', 'back', 'bonk1', 'bonk2', 'wobble', 'look', 'taunt', 'friendly', 'push', 'bail', 'debrief', 'finish'];
-const GROUP = { on: 1, go: 2, brake: 3, quick: 3, back: 3, bonk1: 4, bonk2: 4, wobble: 5, look: 6, taunt: 6, friendly: 6, push: 7, bail: 7, debrief: 7, finish: 7 };
+export const BEATS = ['on', 'go', 'brake', 'quick', 'back', 'bonk1', 'bonk2', 'wobble', 'look', 'taunt', 'friendly', 'push', 'bail', 'debrief', 'play', 'finish'];
+const GROUP = { on: 1, go: 2, brake: 3, quick: 3, back: 3, bonk1: 4, bonk2: 4, wobble: 5, look: 6, taunt: 6, friendly: 6, push: 7, bail: 7, debrief: 7, play: 7, finish: 7 };
 export const GROUP_TITLES = ['', 'Getting on', 'Go and steer', 'Stopping', 'Jump and bonk', 'Speed wobble', 'Look and taunt', 'Pushback'];
 export const STEPS = GROUP_TITLES.length - 1;
 /** Where a fall (or a miss) puts the board back, in metres along the line; a beat not listed: abreast of where it began. */
-const FROM = { on: TUT.START, go: TUT.START, brake: TUT.START, quick: TUT.START, back: TUT.START, bonk1: TUT.BONK_FROM, bonk2: TUT.BONK2_FROM, wobble: TUT.WOBBLE_FROM, push: TUT.PUSH_FROM, bail: TUT.PUSH_FROM };
+// ('play': the playground's start, PLAY.START; a fall there goes back to the nearest spot round the loop instead: onRespawn 'spot')
+const FROM = { on: TUT.START, go: TUT.START, brake: TUT.START, quick: TUT.START, back: TUT.START, bonk1: TUT.BONK_FROM, bonk2: TUT.BONK2_FROM, wobble: TUT.WOBBLE_FROM, push: TUT.PUSH_FROM, bail: TUT.PUSH_FROM, play: 'play' };
 
 export const STEER_SEEN = 0.25; // s of steering held each way (|steer| over 0.3) that beat 2 asks for
 export const LOOK_HOLD = 1; // s of looking behind that beat 5 asks for
@@ -209,6 +295,7 @@ export class Tutorial {
     else if (beat === 'bonk2' && (f.m > TUT.ROCKS[1] - 6 || !lined)) this.wants.push({ reset: TUT.BONK2_FROM });
     else if (beat === 'wobble') this.wants.push({ reset: TUT.WOBBLE_FROM }, { card: 'wobble' }); // (stood still, a run-up to the log; the card once there)
     else if (beat === 'push') this.wants.push({ reset: TUT.PUSH_FROM }); // (the run always starts at PUSH_FROM, stood still)
+    else if (beat === 'play') this.wants.push({ reset: 'play' }); // (the playground: stood at its start, behind the fade)
     else if (beat === 'debrief' || beat === 'finish') this.wants.push({ card: beat });
   }
 
@@ -217,7 +304,10 @@ export class Tutorial {
     this._enter(BEATS[BEATS.indexOf(this.beat) + 1], f);
   }
 
-  /** What main.js should do now: { reset: m } (put the board back m metres in, stood off), { card: id }, or null. */
+  /**
+   * What main.js should do now: { reset: m } (put the board back m metres in, stood off; 'play': the playground's start,
+   * PLAY.START; 'spot': the playground spot nearest where the board is, playgroundSpot), { card: id }, or null.
+   */
   take() {
     return this.wants.shift() || null;
   }
@@ -253,7 +343,7 @@ export class Tutorial {
     if ((f.dist ?? 0) < this.dist0) this.dist0 = f.dist ?? 0; // (put back since: resetTo counts the metres ridden from 0 again)
     // ridden off the floor (the field has no trail to keep to): back where the beat began
     if ((f.r ?? 0) > TUT.FIELD.flat + TUT.WANDER) {
-      this.note = 'field';
+      this.note = this.beat === 'play' ? '' : 'field'; // (the playground: no lesson to go back to)
       this.bonks0 = f.bonks ?? this.bonks0;
       this.wants.push({ reset: this.from });
       return this;
@@ -333,6 +423,12 @@ export class Tutorial {
    * the pushback step is what the lesson was waiting for: the debrief card follows.
    */
   onRespawn() {
+    if (this.beat === 'play') {
+      // (the playground: no lesson to start again, just back on the loop near where it happened)
+      this.down = false;
+      this.cause = '';
+      return 'spot';
+    }
     const bailed = this.beat === 'bail' && this.cause === 'nosedive';
     const wobbled = this.beat === 'wobble' && this.cause === 'wobble';
     this.down = false;
@@ -346,16 +442,26 @@ export class Tutorial {
     return this.from;
   }
 
-  /** A card's button was pressed: 'pushback' (Got it: ride on), 'debrief' (Got it: the finish card). */
+  /** A card's button was pressed: 'pushback' (Got it: ride on), 'debrief' (Got it: the playground). */
   closeCard(id) {
-    if (id === 'debrief' && this.beat === 'debrief') this._enter('finish', {});
+    if (id === 'debrief' && this.beat === 'debrief') this._enter('play', {});
   }
 
-  /** Skip this beat (the strip's Skip, the pause card's Skip). The pushback step skips to the finish. */
+  /** The finish card's Keep riding (or B / Esc on it): back to the playground where the board stands, no reset. */
+  keepPlaying() {
+    this.note = '';
+    this.beat = 'play';
+    this.from = FROM.play;
+  }
+
+  /**
+   * Skip this beat (the strip's Skip, the pause card's Skip). The pushback step skips to the playground; in the playground
+   * the strip's button (and the pause card's) is Ready for the trail: the finish card.
+   */
   skip(f = {}) {
     this.down = false;
     this.note = '';
-    if (this.beat === 'push' || this.beat === 'bail' || this.beat === 'debrief') return this._enter('finish', f);
+    if (this.beat === 'push' || this.beat === 'bail' || this.beat === 'debrief') return this._enter('play', f);
     if (this.beat === 'finish') return;
     this._enter(BEATS[BEATS.indexOf(this.beat) + 1], f);
   }
@@ -389,20 +495,22 @@ export class Tutorial {
       push: [a, 'Last one. The board has a speed limit, and it tells you.', `Lean all the way forward with ${names.go} and go as fast as you can. Feel for the buzz.`],
       bail: [b, 'For science!', 'Keep it pinned, all the way, until you bail.'],
       debrief: [a, 'And that is why we wear helmets.', ''],
+      play: [a, 'Now play! Lap it as long as you like.', `Poles to weave, rocks to bonk, a seesaw, a beam and a log. The signs say it all again. Ready? ${names.pause === 'the pause button' ? 'Tap Ready for the trail' : `Press ${names.pause}`}.`],
       finish: [a, 'You’re a natural. Mostly. Now: Redwood or Skyline?', ''],
     }[this.beat];
     const pre = { missed: 'Missed it. A bit faster, and let go right at the rock! ', room: 'Out of field. Again, and keep it pinned! ', field: 'Back to the lesson. ', again: '', slow: `No wobble: faster, over ${spd(20)}! `, bonked: 'That was a bonk: this time no jump! ', wobbled: 'It threw you. Ease off as soon as it wobbles! ' }[this.note] || '';
     const text = say[2].charAt(0).toUpperCase() + say[2].slice(1);
-    return { step: `Step ${this.group} of ${STEPS} · ${GROUP_TITLES[this.group]}`, who: say[0], line: say[1], text: pre + text };
+    const step = this.beat === 'play' || this.beat === 'finish' ? 'Playground · ride free' : `Step ${this.group} of ${STEPS} · ${GROUP_TITLES[this.group]}`;
+    return { step, who: say[0], line: say[1], text: pre + text };
   }
 }
 
 /**
  * A card's words and buttons: { title (HTML: an <em> or two, nothing from outside), body: [paragraph], buttons:
  * [{ id, label, primary, ride (a second button to ride with, not dimmed) }] }, the primary first. `id`: 'wobble' (the speed wobble step begins), 'pushback' (the
- * first buzz), 'debrief' (after the bail), 'finish', 'pause' (Start / P / the pause button in the tutorial). `metric`: speeds in km/h.
+ * first buzz), 'debrief' (after the bail), 'finish', 'pause' (Start / P / the pause button in the tutorial). `metric`: speeds in km/h. `play`: the pause card in the playground (its Skip is Ready for the trail).
  */
-export function tutorialCard(id, { friends = ['Michelle', 'Pixie'], metric = false } = {}) {
+export function tutorialCard(id, { friends = ['Michelle', 'Pixie'], metric = false, play = false } = {}) {
   const spd = (mph) => (metric ? `${Math.round(mph * 1.609344)} km/h` : `${mph} mph`);
   const [a, b] = friends; // (the friend who teaches, and the player's own rider)
   if (id === 'wobble')
@@ -435,6 +543,7 @@ export function tutorialCard(id, { friends = ['Michelle', 'Pixie'], metric = fal
       buttons: [
         { id: 'redwood', label: 'Redwood (Easy)', primary: true },
         { id: 'skyline', label: 'Skyline (Advanced)', ride: true },
+        { id: 'keep', label: 'Keep riding' }, // (back to the playground: B / Esc too, main.js)
         { id: 'again', label: 'Do it again' },
         { id: 'menu', label: 'Back to the menu' },
       ],
@@ -444,7 +553,7 @@ export function tutorialCard(id, { friends = ['Michelle', 'Pixie'], metric = fal
     body: ['Paused.'],
     buttons: [
       { id: 'resume', label: 'Resume', primary: true },
-      { id: 'skip', label: 'Skip this step' },
+      play ? { id: 'skip', label: 'Ready for the trail' } : { id: 'skip', label: 'Skip this step' }, // (in the playground: the finish card)
       { id: 'exit', label: 'Exit tutorial' },
     ],
   };

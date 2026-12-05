@@ -3920,6 +3920,7 @@ function postPush(px, pz, x, z, radius, out) {
 /** Distance from (x, z) to the nearest sign post (Infinity if none is within a few metres). */
 export function signDistance(x, z) {
   let best = Infinity;
+  if (FIELD !== null) for (const g of FIELD.signs) if (Math.abs(g.z - z) < 8 && Math.abs(g.x - x) < 8) best = Math.min(best, Math.hypot(g.x - x, g.z - z)); // (the tutorial's playground: within a few metres only, as the rest)
   if (tutorial === null) tutorialSigns();
   if (z < tutorialReach) for (const g of tutorial) best = Math.min(best, Math.hypot(g.x - x, g.z - z));
   for (const g of postsNear(z)) if (g) best = Math.min(best, Math.hypot(g.x - x, g.z - z));
@@ -3937,6 +3938,7 @@ export function signDistance(x, z) {
  */
 export function signCollide(x, z, radius, out) {
   if (tutorial === null) tutorialSigns();
+  if (FIELD !== null) for (const g of FIELD.signs) if (postPush(g.x, g.z, x, z, radius, out)) return out; // (the tutorial's playground)
   for (const g of postsNear(z)) if (g && postPush(g.x, g.z, x, z, radius, out)) return out;
   if (z < tutorialReach) for (const g of tutorial) if (postPush(g.x, g.z, x, z, radius, out)) return out;
   const c0 = Math.max(0, Math.floor((z - 1) / SIGN_CHUNK));
@@ -3962,6 +3964,7 @@ function nearSigns(z, reach, skills) {
  */
 export function signPanelCollide(x, z, radius, y0, y1, out, px, pz) {
   for (const g of nearSigns(z, 3, false)) if (signPanelHit(g, x, z, radius, y0, y1, out, px, pz)) return out;
+  if (FIELD !== null) for (const g of FIELD.signs) if (Math.abs(g.z - z) < 3 && Math.abs(g.x - x) < 3 && signPanelHit(g, x, z, radius, y0, y1, out, px, pz)) return out; // (the tutorial's playground)
   return null;
 }
 /** Whether any sign (the skills' too) stands within 8 m of world z: the traffic looks harder there (passersby.js). */
@@ -5394,7 +5397,8 @@ export function baseWorld(fn) {
 export const getSection = () => (SEC ? SEC.report : null);
 const NONE = Object.freeze([]);
 /** The active section's own timber (skillplan.js records: a seesaw, a balance beam, a log ride), in order; none with no section, and none while a picker looks at the base world (baseWorld). */
-export const sectionSkills = () => (SEC === null ? NONE : SEC.skills);
+// (and the tutorial's playground's, when its field is laid: land.js "The tutorial field"; a section and the field are never both laid)
+export const sectionSkills = () => (SEC !== null ? SEC.skills : FIELD !== null ? FIELD.skills : NONE);
 /** The active section's own boulders ({ x, z, r, seed, role, top, s, d }: slowplan.js's record), likewise. */
 export const sectionRocks = () => (SEC === null ? NONE : SEC.rocks);
 /** True within `margin` m of a section's timber or boulder: the animals and whoever stands by the trail, placed on the base world, keep off. */
@@ -5632,6 +5636,12 @@ function secRutAhead(s, ahead = 40) {
 export const sectionRuts = () => (SEC === null ? NONE : SEC.ruts);
 /** (onDeck, with a section's timber: planks sound as planks, a log does not) */
 function secOnDeck(x, z) {
+  if (FIELD !== null && FIELD.skills.length) {
+    // (the tutorial playground's timber: planks to the wheel's sound, as any skills feature's but a log)
+    _fs.deck = null;
+    fldSurfaceHeight(x, z, _fs);
+    if (_fs.deck !== null && _fs.deck.field) return _fs.deck.kind !== 'log';
+  }
   if (SEC !== null && SEC.skills.length && z > SEC.a && z < SEC.b) {
     _ss.deck = null;
     secSurfaceHeight(x, z, _ss);
@@ -6253,7 +6263,8 @@ export function setSection(input) {
 // lesson's rocks: the trail's own kind (makeObstacle's dome, SECTION_BUILDS.rock), in obstacleAt and trailObstacles
 // (their `s` is their z, the trail parameter's own meaning). The names below wrap the section's (and so the base
 // world's): with no field each is the section's own, byte for byte, and outside `out` it is too. Nothing above this
-// line reads FIELD, so no picker or place moves for it. docs/features/tutorial.md.
+// line reads FIELD, so no picker or place moves for it (but for a few lookups that add the playground's things where the
+// field is laid: sectionSkills, signDistance, signCollide, signPanelCollide, secOnDeck; none moves a pick). docs/features/tutorial.md.
 let FIELD = null;
 const FIELD_SINK = 1; // m the floor lies under the lowest of the land round it
 const FIELD_GRID = 10; // m: the spacing that lowest is looked for at
@@ -6271,7 +6282,8 @@ export function setTutorialField(def) {
   let lo = Infinity;
   for (let dz = -out; dz <= out; dz += FIELD_GRID) for (let dx = -out; dx <= out; dx += FIELD_GRID) if (dx * dx + dz * dz <= out * out) lo = Math.min(lo, secGroundHeight(x + dx, z + dz));
   const R = SECTION_BUILDS.rock;
-  const rocks = (def.rocks || []).map((r, i) => {
+  const play = def.play || null;
+  const rocks = [...(def.rocks || []), ...(play ? play.rocks.map((r) => ({ ...r, play: true })) : [])].map((r, i) => {
     if (r.kind === 'root') {
       // a root mat (the trail's "log": SECTION_BUILDS.root, makeObstacle's middle one) right across the lesson's line, `yaw` its way
       const RT = SECTION_BUILDS.root;
@@ -6282,10 +6294,26 @@ export function setTutorialField(def) {
     const variant = hash2i(Math.round(r.x * 8), Math.round(r.z * 8) + 4409, SEED) / 4294967296;
     const yaw = variant * Math.PI;
     const half = R.half[0] + t * (R.half[1] - R.half[0]);
-    return { k: -1001 - i, type: 'rock', s: r.z, x: r.x, z: r.z, yaw, sin: Math.sin(yaw), cos: Math.cos(yaw), h: R.h[0] + t * (R.h[1] - R.h[0]), a: half, b: half, variant, authored: r.id || 'field-rock' + (i + 1), field: true };
+    return { k: -1001 - i, type: 'rock', s: r.z, x: r.x, z: r.z, yaw, sin: Math.sin(yaw), cos: Math.cos(yaw), h: R.h[0] + t * (R.h[1] - R.h[0]), a: half, b: half, variant, authored: r.id || 'field-rock' + (i + 1), field: true, ...(r.play ? { play: true } : {}) };
   });
   rocks.sort((p, q) => p.s - q.s);
-  FIELD = { x, z, h: lo - FIELD_SINK, flat, out, trees: def.trees || [flat, out], rocks, markers: (def.markers || []).map((p) => ({ x: p.x, z: p.z })) }; // (markers: posts to see the rocks by, a look only: no collider)
+  const h = lo - FIELD_SINK;
+  // the playground (tutorial.js playgroundDef): its skills timber laid on the level floor (skillplan.js records, as an editor
+  // section's: drawn by skills.js through sectionSkills, ridden through fldSurfaceHeight), its signs (the lesson's faces), its
+  // slalom poles (a look only, as the markers), and its loop (paint only: fldGroundHeight's `t`, the dirt; the ground never changes)
+  const skills = (play ? play.skills : []).map((q) => {
+    const L = skillSpec(q.kind).L;
+    const rec = skillRecord(q.kind, 'tut:' + q.id, q.z0 + (q.uz * L) / 2, q.x0, q.z0, q.ux, q.uz);
+    rec.y0 = h;
+    rec.grade = 0;
+    rec.field = true;
+    return rec;
+  });
+  FIELD = {
+    x, z, h, flat, out, trees: def.trees || [flat, out], rocks, markers: (def.markers || []).map((p) => ({ x: p.x, z: p.z })), // (markers: posts to see the rocks by, a look only: no collider)
+    skills, signs: play ? play.signs.map((g) => ({ ...g })) : [], poles: play ? play.poles.map((p) => ({ ...p })) : [],
+    loop: play ? { x: play.x, z: play.z, half: play.half, R: play.R, w: play.HALF_W } : null,
+  };
   return FIELD;
 }
 /** 0 on the field's level floor, rising to 1 where the land is its own again (`out`). */
@@ -6305,7 +6333,15 @@ export function tutorialFieldCover(x, z, clear = 6) {
   const dz = z - FIELD.z;
   if (dx * dx + dz * dz >= FIELD.trees[1] * FIELD.trees[1]) return 0;
   for (const o of FIELD.rocks) if (Math.hypot(x - o.x, z - o.z) < clear) return 2;
+  if (FIELD.loop !== null && Math.abs(loopOff(x, z)) < FIELD.loop.w + 0.6) return 2; // (the playground's dirt: bare)
   return 1;
+}
+/** m off the playground loop's centre line (+ outside), or Infinity with none (tutorial.js playgroundPlace's d). */
+function loopOff(x, z) {
+  const q = FIELD.loop;
+  if (q === null) return Infinity;
+  const qz = Math.max(q.z - q.half, Math.min(q.z + q.half, z));
+  return Math.hypot(x - q.x, z - qz) - q.R;
 }
 const _fg = { h: 0, d: 0, t: 0, s: 0, q: 0, b: 0 };
 function fldGroundHeight(x, z, out) {
@@ -6315,6 +6351,11 @@ function fldGroundHeight(x, z, out) {
   const o = out || _fg;
   const h = FIELD.h + (secGroundHeight(x, z, o) - FIELD.h) * w;
   o.h = h;
+  // the playground's loop: dirt to the terrain (how far from the tread, scaled so its edge reads as the trail's: a paint only)
+  if (out && FIELD.loop !== null) {
+    const t = (Math.abs(loopOff(x, z)) * TRAIL_HALF_WIDTH) / FIELD.loop.w;
+    if (t < o.t) o.t = t;
+  }
   return h;
 }
 const _fs = { h: 0, s: 0, d: 0, t: 0, q: 0, b: 0, r: 0, g: 0, rh: 0, ra: 0, deck: null, under: 0 };
@@ -6328,6 +6369,15 @@ function fldSurfaceHeight(x, z, out) {
   // the floor rides as firm as the tread (physics.js onTrail reads t): on duff and grass (ROLL_OFF) a full lean
   // tops out at 22 mph, under the buzz, and the pushback step could not be done. The rim is the land's own.
   if (w < FIELD_FIRM) o.t = (1.5 * w) / FIELD_FIRM;
+  // the playground's timber (skillplan.js records), laid over the floor as an editor section's is (secSurfaceHeight)
+  if (o.deck === null) {
+    const K = FIELD.skills;
+    for (let i = 0; i < K.length; i++) {
+      if (Math.abs(z - K[i].zc) > K[i].L || Math.abs(x - K[i].xc) > K[i].L) continue;
+      const y = skillDeck(K[i], x, z, h, o);
+      if (o.deck !== null) return y;
+    }
+  }
   return h;
 }
 /** (the forest's density, nothing on the field) */
