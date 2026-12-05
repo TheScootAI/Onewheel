@@ -138,7 +138,7 @@ const PONDER_FRONT = 2.2; // s at the front at the least (one who queued does no
 const PONDER_AFTER = [0.9, 2.3]; // s after the player has dropped in that the first, and the second, follow
 const PONDER_STAGGER = 1.4; // s later again for each one further back in the queue than the second (three friends or more)
 const PONDER_SEEN = 25; // m: the player is this close before the standing-about is timed
-const P_SKIP = 0.4; // chance a leading friend simply rides a steep drop without stopping (the owner, 2026-12-05: all of them stopped at the first steep: "Just have that be a random thing riders do so they don't always stop.")
+const P_SKIP = 0.5; // chance a leading friend simply rides a steep drop without stopping (the owner, 2026-12-05: all of them stopped at the first steep: "Just have that be a random thing riders do so they don't always stop."; again: "All the riders stopped at the first drop.  We wanted it to be a random thing for each rider to stop or just send it": an even toss, and a different one each ride, see place())
 const P_BAIL = 0.12; // now and then one loses their nerve and stands there about twice as long
 
 // --- pile-ups (pileup.js, docs/features/pileups.md): someone is down on the trail ahead (the player while we are not coming
@@ -151,7 +151,7 @@ const P_BAIL = 0.12; // now and then one loses their nerve and stands there abou
 const AVOID_LOOK = 30; // m ahead (on the ground, the way it is going) that a fallen rider is looked out for
 const AVOID_SLOW = 12; // m ahead within which it slows to V_PAST
 // Riders collide (pileup.js collide): a friend never rides into anyone who is up ahead within NORAM_LANE m of its line
-// (pileup.js BUMP_GAP 0.6 between capsules touches from about 0.4 m off it): _noRam.
+// (pileup.js BUMP_GAP 0.46 between capsules: side by side, boards under 0.46 m apart touch; the lane is wider, to spare): _noRam.
 const NORAM_LOOK = 20; // m ahead it looks, from NORAM_BESIDE (nearer, they are beside it: passing)
 const NORAM_BESIDE = 1.0;
 const NORAM_LANE = 0.55; // m either side of its line (where it is, or where it is steering to) ...
@@ -160,11 +160,11 @@ const NORAM_OUT = 0.95; // ... it moves out to this far from theirs, on its own 
 const NORAM_EDGE = 1.25; // ... and no further than this off the centre line (the tread is 1.6 m)
 const NORAM_GAP = 1.4; // m short of them it would have matched their speed (separate holds centres 1.25 apart)
 const NORAM_BRAKE = 3; // m/s^2 it plans to brake at (and they at least, or as hard as they are) ...
-const NORAM_SOFT = 0.5; // ... to close on them at no more than this (m/s: under pileup.js BUMP_MIN, not even a bump; it was 1.0 under a 10 mph CRASH_V), none at NORAM_GAP (no creeping into someone stopped)
+const NORAM_SOFT = 0.5; // ... to close on them at no more than this (m/s: well under pileup.js CRASH_V 4.5, under which a contact is nothing), none at NORAM_GAP (no creeping into someone stopped)
 // ... and friendly, it makes room for the player coming up behind or beside it (from NORAM_BEHIND m back, closing, or
 // NORAM_LEVEL m and nearer either way): its own side, NORAM_OUT from the player's line, where it is free to and there is
 // room. Separate no longer shoves it aside (pileup.js TOUCH_GAP), so a player passing down the middle would clip a friend on
-// its 0.55 m side (pileup.js BUMP_GAP 0.6). Racing, not: the player finds a way past (RACE_BLOCK).
+// its 0.55 m side (a fall from pileup.js CRASH_V closing). Racing, not: the player finds a way past (RACE_BLOCK).
 const NORAM_BEHIND = 8;
 const NORAM_LEVEL = 2;
 const NORAM_CLOSING = 0.3; // m/s faster than us: closing
@@ -544,7 +544,14 @@ export class Buddy {
   }
 
   /** Stand the buddy on the trail at its place ahead of the player (on the tutorial's field: beside them). */
-  place(player) {
+  place(player, salt = 0) {
+    // a new ride: its own stream of stop-or-send tosses (the stream was the same every ride, so the first drop always went the same way). The live
+    // game passes a random salt; tests pass none, so a seed is a seed (docs/features/steep-drops.md)
+    if (salt) {
+      this.prng = makeRng(((4441 + this.index * 77) ^ salt) >>> 0 || 1);
+      this.skipped = null;
+      this.skips = false;
+    }
     if (this.field) return this._fieldPlace(player);
     nearestTrail(player.x, player.z, _p);
     this.sim.reset(trailAhead(_p.s, this.lead));

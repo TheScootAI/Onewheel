@@ -743,6 +743,15 @@ async function boot() {
   // character) download after the characters themselves, only for who is on this ride, plus the
   // strangers' (a park ranger, a Karen: tools/voices.mjs STRANGERS), who can turn up on any ride.
   const chatter = new Chatter(sound.voiceLines, 0x7f1047);
+  // a catch phrase is said once per session (chatter.js CATCH): who has said theirs is kept across a reload (sessionStorage)
+  try {
+    for (const c of JSON.parse(sessionStorage.getItem('tf-catch') || '[]')) chatter.catchHeard.add(c);
+  } catch {}
+  chatter.onCatch = () => {
+    try {
+      sessionStorage.setItem('tf-catch', JSON.stringify([...chatter.catchHeard]));
+    } catch {}
+  };
   // conversations (chatter.js CONVOS): ?convo=0 none, ?convo=3 the third about 5 s into the ride; another order each visit
   chatter.setConvo(params.get('convo'), Date.now());
   // Bart Miller nods at a nosedive or the pushback (chatter.js BART): ?bart=1 every time (for trying them), ?bart=0 never
@@ -1179,7 +1188,7 @@ async function boot() {
     sim.crashCause = '';
     rider.endFall();
     rider.stepOff.reset({ off: true }); // a new ride starts stood beside the board (a respawn after a fall does not: respawn())
-    friends.place(sim);
+    friends.place(sim, (Math.random() * 0x7fffffff) | 1); // (a salt: each ride tosses its own stop-or-send for the drops)
     traffic.clear();
     chase.snap(sim);
     respawnTimer = -1;

@@ -161,9 +161,9 @@ export class Friends {
   }
 
   /** Put everybody back in their places ahead of the player. */
-  place(player) {
+  place(player, salt = 0) {
     for (const slot of this.active) {
-      slot.buddy.place(player);
+      slot.buddy.place(player, salt);
       slot.rider.endFall();
       slot.rider.stepOff.reset({ off: true }); // a new ride (main.js resetTo): stood beside the board until they ride off
     }

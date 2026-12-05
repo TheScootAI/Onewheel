@@ -213,12 +213,12 @@ test('the sign: STEEP DROP, 20 to 32 m of trail before the lip, beside the tread
  * A player and two buddies coming up to steep drop `d`. `plan(toLip, t)` is the player's target
  * speed given the metres of trail left to the lip (0 once past it).
  */
-function scene(d, plan, seconds = 60, skipOdds = 0) {
+function scene(d, plan, seconds = 60, skipOdds = 0, salt = 0) {
   const player = new BoardSim([], d.s - 110);
   player.obstacles = false;
   const buddies = [new Buddy(0), new Buddy(1)];
   for (const b of buddies) {
-    b.place(player);
+    b.place(player, salt);
     b.mates = buddies.filter((o) => o !== b);
     b.nextFall = Infinity;
     b.skipOdds = skipOdds; // (0: these tests are about stopping; the random pass-by has its own test)
@@ -420,6 +420,31 @@ test('some leading friends ride a steep drop without stopping, some stop (a roll
     for (const st of g.stood) st ? stopped++ : rode++;
   }
   assert.ok(stopped >= 3 && rode >= 3, `${stopped} stopped, ${rode} rode on`);
+});
+
+test('the first drop is a fresh toss each ride (the owner: "All the riders stopped at the first drop.  We wanted it to be a random thing for each rider to stop or just send it")', () => {
+  const odds = new Buddy(0).skipOdds; // (the real odds: P_SKIP)
+  assert.equal(odds, 0.5);
+  const d = drops[0];
+  const plan = (toLip) => (toLip < 16 ? 0 : 6);
+  const outcome = (salt) => scene(d, plan, 34, odds, salt).stood.map((st) => (st ? 'stop' : 'send')).join(',');
+  // no salt (tests, a seed): the same every time
+  assert.equal(outcome(0), outcome(0));
+  // a salt per ride (main.js resetTo): over 40 rides each friend both stops and sends, and not everybody stops
+  const seen = [new Set(), new Set()];
+  let allStop = 0;
+  const kinds = new Set();
+  for (let k = 1; k <= 40; k++) {
+    const o = outcome((k * 0x9e3779b1) >>> 0 || 1);
+    kinds.add(o);
+    o.split(',').forEach((x, i) => seen[i].add(x));
+    if (o === 'stop,stop') allStop++;
+  }
+  for (let i = 0; i < 2; i++) assert.deepEqual([...seen[i]].sort(), ['send', 'stop'], `friend ${i}: ${[...seen[i]]}`);
+  assert.ok(kinds.size >= 3, `${[...kinds]}`);
+  assert.ok(allStop <= 20, `everybody stopped in ${allStop} of 40 rides`);
+  // the same salt: the same ride
+  assert.equal(outcome(12345), outcome(12345));
 });
 
 test('racing is all out: a leading friend never stops to think at a steep drop and comes to the lip at RACE_ROLL, nobody falls; friendly, they still stop', () => {

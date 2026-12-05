@@ -81,9 +81,9 @@ so riding is one tap; `?step=1..4`):
    built-in mannequin. Trooper and Ranger ride goofy (right foot forward).
 2. **Friends**: any of the other riders (HowLau and Gent unless you pick others), or **Solo**.
    **Riders collide** (off by default; `?collide=1` / `0`): on, riders who are up are solid to each
-   other, so passing takes room. Bump a friend and you lose speed (they gain a little) and both
-   wobble; ride into one about 4 mph faster than them and you both go down (a pile-up, health as a
-   pile-up); jump over them and nothing happens. Friends steer out round you to pass, or hang back until there is room
+   other, so passing takes room. Only the boards and feet count (elbows and arms brushing do not),
+   and only from about 10 mph closing: slower is nothing at all; ride into one 10 mph faster than them
+   and you both go down (a pile-up, health as a pile-up); jump over them and nothing happens. Friends steer out round you to pass, or hang back until there is room
    (`docs/features/pileups.md`).
 3. **Settings**:
    - **Controls**: **Redwood (Easy)**, the default for a new game (a saved pick wins), is Skyline's
@@ -325,7 +325,7 @@ looks back over the shoulder.
 They talk, in Onewheel lingo: "Yard sale!", "Send it!", "Nice bonk!", a warning deep in pushback; a
 nosedive sometimes gets a nod to Bart Miller, the most famous nosedive in onewheeling (`?bart=1`
 every time, `?bart=0` never). Rootbeer has a catch phrase ("I am Rootbeer... Rootbeer Float. Get
-it?") and, as your rider, a made-up song about the ruts. Every few minutes the riders on the ride
+it?", once a session, at a random moment) and, as your rider, a made-up song about the ruts. Every few minutes the riders on the ride
 have one of 56 short conversations (`?convo=0` off, `?convo=N` plays the N-th soon; who is who:
 `docs/features/voices.md`, "Cast"). It stays sparse so the trail is still what you hear.
 

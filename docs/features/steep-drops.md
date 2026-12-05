@@ -40,6 +40,13 @@ chute / roll-in on the ordinary trail, part of the trail profile (`rawProfile` a
   hills and long steeps are not capped. Friendly friends still stop and think. `tests/steepdrop.test.mjs` ("racing is
   all out"): over every drop in z 0 to 20000, racing never ponders and comes to the lip no slower than `RACE_ROLL` - 0.6,
   nobody falls; friendly, someone ponders at three in four or more.
+- **Stop or send** (the owner, 2026-12-05: all of them stopped at the first steep: "Just have that be a random thing riders do
+  so they don't always stop."; then "All the riders stopped at the first drop.  We wanted it to be a random thing for each rider to stop or
+  just send it"): a leading friend tosses once per drop (`skipped` / `skips`) with `P_SKIP` 0.5 to ride straight in.
+  The toss stream was `makeRng(4441 + index * 77)`, the same every ride, so the first drop always went the same way: now
+  `place(player, salt)` reseeds it (`friends.js` `place`; `main.js` `resetTo` passes a random salt each ride). Tests pass
+  no salt, so a seed is a seed. `tests/steepdrop.test.mjs` ("a fresh toss each ride"): the same with no salt; over 40
+  salts each friend both stops and sends, and both stop in under half.
 - **The sign**: `kind: 'steep'`, a tutorial-sized brown panel (a pictogram of the tread falling
   away, STEEP, "DROP AHEAD", "ROLL IN SLOW") `STEEP_SIGN_LEAD` 26 m of trail before the lip, placed
   by `signSpot`, the fifth column in the top row of the atlas (`ATLAS_W` is seven cells: see
