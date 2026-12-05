@@ -68,7 +68,7 @@ tweaks."
 The lamp sits 0.3 m above the axle (0.44 m above the ground; the real light bar is at about
 0.16 m) and 0.42 m out at the leading end, aimed at the ground **60 m** ahead (the axis 0.4 degrees
 below level); half-angle **18 degrees**, penumbra **0.7** (full strength within 5.4 degrees of the
-axis, then a smooth fall to the edge), **90 cd, reach 60 m, decay 0.5**.
+axis, then a smooth fall to the edge), **60 cd (was 90; 2026-12-05 the owner: "I like the distance for the headlight now.  It is just a tad too bright.  Is making the riders in front of me shine and it is brighter than the sunset."), reach 60 m, decay 0.5**.
 
 - The ground within 1.3 m of the lamp is outside the cone, and the ground reaches the beam's full
   strength only about 4 m out (5.4 degrees below the axis). On level ground the most any ground
