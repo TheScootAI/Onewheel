@@ -2,7 +2,7 @@
 // update the numbers here in the same change.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BoardSim, BUZZ_RAMP, V_BUZZ, V_NOSE, V_NOSE_DOWN, V_NOSE_UP, V_PUSHBACK, noseSpeed, steerToward } from '../src/rider/physics.js';
+import { A_LAT_TRAIL, BoardSim, BUZZ_RAMP, LOW_TURN_RATE, LOW_TURN_V, lowTurn, V_BUZZ, V_NOSE, V_NOSE_DOWN, V_NOSE_UP, V_PUSHBACK, noseSpeed, steerToward } from '../src/rider/physics.js';
 import { inGrandHill, nearestTrail, surfaceHeight, trailHeading, trailX } from '../src/world/land.js';
 import { wrapAngle } from '../src/util.js';
 import { brushZone } from '../src/world/brushplan.js';
@@ -257,6 +257,55 @@ test('steering right still turns right relative to travel when riding switch', (
   // travelling toward -z, so the chase camera looks along -z and screen-right is world +x
   assert.ok(sim.x - x0 > 0.5, `moved ${(sim.x - x0).toFixed(2)} m in x`);
   assert.ok(sim.lean > 0.1, 'leans into the turn');
+});
+
+// The owner, 2026-12-05: "When under 10mph it turns way to sharply". Full stick on the flat tread, one step.
+function fullStickYawRate(v) {
+  const sim = new BoardSim([], 300);
+  sim.v = v;
+  sim.travelSign = v < 0 ? -1 : 1;
+  sim.steer = 1;
+  sim.step(DT, { thr: 0, steer: 1 });
+  return sim.yawRate;
+}
+const OLD_PIVOT = 2.3; // the yaw rate cap before low-speed turning (PIVOT_RATE)
+const oldRate = (v) => Math.min(OLD_PIVOT, A_LAT_TRAIL / Math.max(Math.abs(v), 0.1));
+
+test('low-speed turning: from 10 mph up the yaw rate is exactly the old one', () => {
+  assert.ok(Math.abs(LOW_TURN_V * MPH - 10) < 0.01);
+  for (const v of [LOW_TURN_V, 4.6, 5, 6, 8, 12, 15]) {
+    assert.equal(lowTurn(v), 1);
+    assert.equal(fullStickYawRate(v), -oldRate(v), `${v} m/s`);
+  }
+});
+
+test('low-speed turning: under 10 mph full stick turns clearly less sharply, but still turns', () => {
+  for (const v of [0.5, 1, 2, 3, 4]) {
+    const r = -fullStickYawRate(v);
+    assert.ok(r < oldRate(v) - 0.1, `${v} m/s: ${r.toFixed(2)} rad/s, was ${oldRate(v).toFixed(2)}`);
+    assert.ok(r >= LOW_TURN_RATE - 1e-9, `${v} m/s can still turn: ${r.toFixed(2)} rad/s`);
+  }
+  assert.ok(Math.abs(-fullStickYawRate(1) - 1.04) < 0.02, 'about 1 rad/s at a walk');
+});
+
+test('low-speed turning is smooth: the factor and the turn radius rise with speed, no step at 10 mph', () => {
+  let f0 = 0;
+  let r0 = 0;
+  for (let v = 0; v <= 8; v += 0.05) {
+    const f = lowTurn(v);
+    assert.ok(f >= f0 - 1e-12 && f > 0 && f <= 1, `factor ${f} at ${v.toFixed(2)}`);
+    f0 = f;
+    if (v > 0.2) {
+      const radius = v / (oldRate(v) * f);
+      assert.ok(radius >= r0 - 1e-9, `radius ${radius.toFixed(2)} m at ${v.toFixed(2)}`);
+      r0 = radius;
+    }
+  }
+  assert.ok(Math.abs(lowTurn(LOW_TURN_V - 1e-6) - 1) < 1e-5, 'meets 1 at 10 mph');
+});
+
+test('low-speed turning is the same riding switch', () => {
+  for (const v of [0.5, 1, 2, 3, 4, 4.47, 6]) assert.equal(fullStickYawRate(-v), fullStickYawRate(v), `${v} m/s`);
 });
 
 test('hitting a solid obstacle at speed throws the rider and reports what was hit', () => {
