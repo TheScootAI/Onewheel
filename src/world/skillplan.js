@@ -45,7 +45,7 @@
 // (the base* names: a picker reads the world with no editor section laid over it, land.js "Sections")
 import {
   baseGroundHeight as groundHeight, baseNearestTrail as nearestTrail, baseTrailX as trailX, baseTrailDX as trailDX, baseTrailAhead as trailAhead, baseTrailCurvature as trailCurvature, placeAt, PLACE_PERIOD, waterAt, cabinDistance, landmarkDistance,
-  grandHillZones, trailHillSigns, trailSteepDrops, trailSteepSigns, trailLongSteeps, trailLongSigns, trailRutSections, trailLandmarks, trailPumps, pumpSigns, pumpCircuitAt, baseBermStrength as bermStrength, trailSigns, signDistance, baseTrailDrops as trailDrops, trailBridges, baseTrailObstacles as trailObstacles, baseTreadPlain as treadPlain, flowZones,
+  grandHillZones, trailHillSigns, trailSteepDrops, trailSteepSigns, trailLongSteeps, trailLongSigns, trailRutSections, trailLandmarks, baseTrailPumps as trailPumps, pumpSigns, basePumpCircuitAt as pumpCircuitAt, baseBermStrength as bermStrength, trailSigns, signDistance, baseTrailDrops as trailDrops, trailBridges, baseTrailObstacles as trailObstacles, baseTreadPlain as treadPlain, flowZones,
   SIGN_OFFSET, SIGN_POST_RADIUS as POST_RADIUS, signPanelHit, // (the signs' one geometry; read at call time only)
   sectionSkills, // (an editor section's own timber, land.js "Sections": never read by a picker, see the end of this file)
 } from './land.js';

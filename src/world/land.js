@@ -3,7 +3,7 @@
 // position so physics, meshing and object placement all agree and the world is endless.
 
 import { clamp, makeNoise2D, makeRng, hash2i, smoothstep } from '../util.js';
-import { parseSection, compileSection, SECTION_START, SECTION_ZONE, SECTION_MARGIN, DEFAULT_CURVE_SPAN, DEFAULT_HEIGHT_SPAN, SHIFT_IN, HEIGHT_IN, HEIGHT_OUT, shiftOut } from './sections.js'; // (the editor's sections: see "Sections" at the end)
+import { parseSection, compileSection, WORLD_KINDS, SECTION_START, SECTION_ZONE, SECTION_MARGIN, DEFAULT_CURVE_SPAN, DEFAULT_HEIGHT_SPAN, SHIFT_IN, HEIGHT_IN, HEIGHT_OUT, shiftOut } from './sections.js'; // (the editor's sections: see "Sections" at the end)
 import { SW_HALF, SW_CORE, SW_A, SW_P, SW_ZIG, SW_LINE, SW_DROP, sidewinderProfile, profileAt } from './sidewinder.js';
 import { skillSurface, skillDeckAt, skillNearOwn, trailSkills, skillDeck, skillSpec, skillRecord, skillLineY, skillPoint, skillDistance } from './skillplan.js'; // (a cycle: that file reads this one, at call time only)
 import { brushHold, trailBrush } from './brushplan.js'; // (likewise: a brush run keeps the tread to itself, see ordinary)
@@ -1670,11 +1670,11 @@ const _srf = { h: 0, s: 0, d: 0, t: 0, q: 0, b: 0, r: 0, g: 0, rh: 0, ra: 0, dec
  * the skills feature under this spot, or null, and out.under: the surface there without it. Meshes
  * use groundHeight; only things that travel on the surface use this.
  */
-function surfaceHeight(x, z, out) {
+function surfaceHeight(x, z, out, W) {
   const o = out || _srf;
   o.deck = null;
   o.r = o.g = 0; // (no ruts unless rutAt finds them)
-  const h0 = groundHeight(x, z, o);
+  const h0 = groundHeight(x, z, o, W);
   // ruts (a long steep's, a rut section's) are in the riding surface, not the ground: far too narrow for the terrain mesh (see "Long steeps")
   const h = h0 + rutAt(o.s, o.d, out);
   if (out) out.h = h;
@@ -3419,7 +3419,7 @@ const ISLAND_RISE = 0.07; // m a split's island stands above its two paths, in t
  * Sample the ground. Returns height; if `out` is given also writes
  * out.h, out.d (signed distance to trail centre), out.s (trail parameter).
  */
-function groundHeight(x, z, out) {
+function groundHeight(x, z, out, W) {
   const nt = nearestTrail(x, z, _s);
   // (kept: the first look at a landmark below sites it, which samples the ground again with the same _s)
   const ns = nt.s;
@@ -3491,7 +3491,14 @@ function groundHeight(x, z, out) {
   let td = nd; // signed distance to the nearest tread: the trail's, or the circuit's
   const pz = pumpNear(z);
   if (pz) {
-    const c = circuitOf(pz);
+    let c;
+    if (W) {
+      const bq = _bq; // (an edited circuit is sited the first time it is asked for, which samples the ground: put back what this sample found)
+      const bh = _bh;
+      c = W.circuit(pz);
+      _bq = bq;
+      _bh = bh;
+    } else c = circuitOf(pz);
     if (c) {
       h = circuitGround(c, x, z, h, ad);
       if (_cd < ad) td = _cd;
@@ -4761,8 +4768,8 @@ export function granite(x, z) {
   return m && m.sw ? mtnBand(m, x, z) * ease(SW_CORE, SW_HALF, Math.abs(z - m.s0)) : 0;
 }
 /** 0..1 tree density; low values are sunny clearings / meadows. */
-function treeDensity(x, z) {
-  const open = landmarkOpen(x, z) * pumpOpen(x, z) * flowOpen(x, z) * longOpen(x, z) * hillOpen(x, z) * vistaOpen(x, z); // a landmark's yard, a power line's cut, a pump track's clearing, a long steep's gully, a grand hill's open hillside, a vista's valley (vistaplan.js)
+function treeDensity(x, z, W) {
+  const open = landmarkOpen(x, z) * pumpOpen(x, z, W) * flowOpen(x, z) * longOpen(x, z) * hillOpen(x, z) * vistaOpen(x, z); // a landmark's yard, a power line's cut, a pump track's clearing, a long steep's gully, a grand hill's open hillside, a vista's valley (vistaplan.js)
   return open > 0 ? placeDensity(x, z) * open : 0;
 }
 function placeDensity(x, z) {
@@ -4802,8 +4809,8 @@ function placeDensity(x, z) {
   return dens;
 }
 /** 0..1 how open (meadow-like) a spot is; drives grass + flowers. */
-function openness(x, z) {
-  return (1 - treeDensity(x, z)) * (1 - 0.85 * granite(x, z)); // (open granite is not a meadow: grit, not grass)
+function openness(x, z, W) {
+  return (1 - treeDensity(x, z, W)) * (1 - 0.85 * granite(x, z)); // (open granite is not a meadow: grit, not grass)
 }
 
 // --- Berms and the pump track ----------------------------------------------------------
@@ -5086,6 +5093,43 @@ export const CIRCUIT_LAP = 2 * CIRC_STRAIGHT + 2 * Math.PI * CIRC_R; // metres r
  * `straight`), a turn, the far straight, a turn; `rollers` crests per straight; a turn's wall `wallIn` to
  * `wallOut` m outside the centre line, its crest at `crest`. */
 export const CIRCUIT_SHAPE = Object.freeze({ radius: CIRC_R, straight: CIRC_STRAIGHT, rollers: CIRC_ROLLERS, rollerH: CIRC_ROLLER_H, berm: CIRC_BERM, pad: CIRC_PAD, blend: CIRC_BLEND, wallIn: -BERM_IN, crest: BERM_W, wallOut: BERM_REACH });
+/**
+ * A circuit's own dimensions (an editor section may give every circuit others: "Sections", world edits):
+ * R the first turn's radius (the one the near straight runs into), taper how much smaller the second
+ * turn is (0: a stadium; otherwise an egg, the straights no longer parallel), straight the length of each
+ * straight, rollers on each, their height, the turns' wall height. Every reader takes them from the
+ * record (c.R, c.R2, c.straight, c.rollers, c.rollerH, c.berm, c.ramp, c.lap), never from the constants.
+ */
+export const CIRC_DEFAULT = Object.freeze({ R: CIRC_R, taper: 0, straight: CIRC_STRAIGHT, rollers: CIRC_ROLLERS, rollerH: CIRC_ROLLER_H, berm: CIRC_BERM });
+/** Write dims d onto circuit record c (the derived numbers too). The world's own give CIRCUIT_LAP to the bit. */
+function circuitDims(c, d) {
+  c.R = d.R;
+  c.R2 = d.R - (d.taper || 0);
+  c.straight = d.straight;
+  c.rollers = d.rollers;
+  c.rollerH = d.rollerH;
+  c.berm = d.berm;
+  c.ramp = CIRC_RAMP * Math.max(1, d.berm); // (a taller wall grows no faster than the world's: a wall that grows too fast is a kicker)
+  c.egg = c.R2 !== c.R;
+  if (!c.egg) {
+    c.lap = 2 * c.straight + 2 * Math.PI * c.R;
+    c.span1 = c.span2 = Math.PI * c.R;
+    c.half = c.straight / 2 + c.R; // how far the lap reaches either way along its axis
+    return c;
+  }
+  // an egg: two circles (R at +hh along the axis, R2 at -hh) and the two straights tangent to both
+  const dR = c.R - c.R2;
+  const h = Math.sqrt(c.straight * c.straight + dR * dR); // between the turns' centres
+  c.hh = h / 2;
+  c.sphi = dR / h; // sin of the straights' slant
+  c.cphi = Math.sqrt(1 - c.sphi * c.sphi);
+  c.phi = Math.asin(c.sphi);
+  c.span1 = c.R * (Math.PI + 2 * c.phi); // the bigger turn wraps more than half round
+  c.span2 = c.R2 * (Math.PI - 2 * c.phi);
+  c.lap = 2 * c.straight + c.span1 + c.span2;
+  c.half = c.hh + Math.max(c.R, c.R2);
+  return c;
+}
 const _cnt = { s: 0, d: 0 };
 let _cd = Infinity; // distance to the circuit's tread (or its spur) at the last point looked at
 let _cspur = Infinity; // ...to the spur alone
@@ -5099,44 +5143,94 @@ function circuitEval(c, x, z) {
   const ez = z - c.z;
   const a = ex * c.tx + ez * c.tz;
   const b = ex * c.nx + ez * c.nz;
-  const hs = CIRC_STRAIGHT / 2;
+  if (c.egg) return eggEval(c, a, b);
+  const hs = c.straight / 2;
   if (a >= -hs && a <= hs) {
-    _ca = Math.abs(b) - CIRC_R;
-    _cturn = smoothstep(-CIRC_LEAD, CIRC_RAMP - CIRC_LEAD, -Math.min(hs - a, hs + a)); // (the walls begin on the straights' last metres)
+    _ca = Math.abs(b) - c.R;
+    _cturn = smoothstep(-CIRC_LEAD, c.ramp - CIRC_LEAD, -Math.min(hs - a, hs + a)); // (the walls begin on the straights' last metres)
     if (b < 0) {
       _cs = a + hs;
       _ct = _cs;
     } else {
       _cs = hs - a;
-      _ct = CIRC_STRAIGHT + Math.PI * CIRC_R + _cs;
+      _ct = c.straight + Math.PI * c.R + _cs;
     }
     return;
   }
   const end = a > 0 ? 1 : -1;
   const ea = Math.abs(a) - hs;
-  _ca = Math.hypot(ea, b) - CIRC_R;
-  const arc = CIRC_R * (Math.atan2(end * b, ea) + Math.PI / 2); // from the straight it leaves
+  _ca = Math.hypot(ea, b) - c.R;
+  const arc = c.R * (Math.atan2(end * b, ea) + Math.PI / 2); // from the straight it leaves
   _cs = -1;
-  _ct = (end > 0 ? CIRC_STRAIGHT : 2 * CIRC_STRAIGHT + Math.PI * CIRC_R) + arc;
-  _cturn = smoothstep(-CIRC_LEAD, CIRC_RAMP - CIRC_LEAD, arc) * smoothstep(-CIRC_LEAD, CIRC_RAMP - CIRC_LEAD, Math.PI * CIRC_R - arc);
+  _ct = (end > 0 ? c.straight : 2 * c.straight + Math.PI * c.R) + arc;
+  _cturn = smoothstep(-CIRC_LEAD, c.ramp - CIRC_LEAD, arc) * smoothstep(-CIRC_LEAD, c.ramp - CIRC_LEAD, Math.PI * c.R - arc);
+}
+/** circuitEval on an egg, at (a, b) in its own frame (a along the axis, b across it, - toward the trail). */
+function eggEval(c, a, b) {
+  // (symmetric about its axis: k is how far along the far side's straight from the second turn's tangent point)
+  const pb = Math.abs(b);
+  const k = (a + c.hh) * c.cphi + pb * c.sphi;
+  const L = c.straight;
+  if (k >= 0 && k <= L) {
+    _ca = -(a + c.hh) * c.sphi + pb * c.cphi - c.R2;
+    _cturn = smoothstep(-CIRC_LEAD, c.ramp - CIRC_LEAD, -Math.min(k, L - k));
+    if (b < 0) {
+      _cs = k;
+      _ct = k;
+    } else {
+      _cs = L - k;
+      _ct = L + c.span1 + _cs;
+    }
+    return;
+  }
+  _cs = -1;
+  let arc;
+  let span;
+  if (k > L) {
+    _ca = Math.hypot(a - c.hh, b) - c.R;
+    arc = c.R * (Math.atan2(b, a - c.hh) + Math.PI / 2 + c.phi);
+    span = c.span1;
+    _ct = L + arc;
+  } else {
+    _ca = Math.hypot(a + c.hh, b) - c.R2;
+    arc = c.R2 * (Math.atan2(-b, -(a + c.hh)) + Math.PI / 2 - c.phi);
+    span = c.span2;
+    _ct = 2 * L + c.span1 + arc;
+  }
+  _cturn = smoothstep(-CIRC_LEAD, c.ramp - CIRC_LEAD, arc) * smoothstep(-CIRC_LEAD, c.ramp - CIRC_LEAD, span - arc);
 }
 /** The point on the circuit's centre line t metres round the lap: writes out.x, out.z, out.yaw (the way the lap goes). */
 export function circuitPoint(c, t, out = {}) {
-  t = mod(t, CIRCUIT_LAP);
-  const hs = CIRC_STRAIGHT / 2;
-  const turn = Math.PI * CIRC_R;
+  t = mod(t, c.lap);
   let a;
   let b;
   let ha; // heading in the circuit's own frame: components along a and b
   let hb;
-  if (t < CIRC_STRAIGHT) [a, b, ha, hb] = [t - hs, -CIRC_R, 1, 0];
-  else if (t < CIRC_STRAIGHT + turn) {
-    const f = (t - CIRC_STRAIGHT) / CIRC_R - Math.PI / 2;
-    [a, b, ha, hb] = [hs + CIRC_R * Math.cos(f), CIRC_R * Math.sin(f), -Math.sin(f), Math.cos(f)];
-  } else if (t < 2 * CIRC_STRAIGHT + turn) [a, b, ha, hb] = [hs - (t - CIRC_STRAIGHT - turn), CIRC_R, -1, 0];
-  else {
-    const f = (t - 2 * CIRC_STRAIGHT - turn) / CIRC_R - Math.PI / 2;
-    [a, b, ha, hb] = [-hs - CIRC_R * Math.cos(f), -CIRC_R * Math.sin(f), Math.sin(f), -Math.cos(f)];
+  if (c.egg) {
+    const L = c.straight;
+    if (t < L) [a, b, ha, hb] = [-c.hh - c.R2 * c.sphi + t * c.cphi, -c.R2 * c.cphi - t * c.sphi, c.cphi, -c.sphi];
+    else if (t < L + c.span1) {
+      const f = -Math.PI / 2 - c.phi + (t - L) / c.R;
+      [a, b, ha, hb] = [c.hh + c.R * Math.cos(f), c.R * Math.sin(f), -Math.sin(f), Math.cos(f)];
+    } else if (t < 2 * L + c.span1) {
+      const u = t - L - c.span1;
+      [a, b, ha, hb] = [c.hh - c.R * c.sphi - u * c.cphi, c.R * c.cphi - u * c.sphi, -c.cphi, -c.sphi];
+    } else {
+      const f = Math.PI / 2 + c.phi + (t - 2 * L - c.span1) / c.R2;
+      [a, b, ha, hb] = [-c.hh + c.R2 * Math.cos(f), c.R2 * Math.sin(f), -Math.sin(f), Math.cos(f)];
+    }
+  } else {
+    const hs = c.straight / 2;
+    const turn = Math.PI * c.R;
+    if (t < c.straight) [a, b, ha, hb] = [t - hs, -c.R, 1, 0];
+    else if (t < c.straight + turn) {
+      const f = (t - c.straight) / c.R - Math.PI / 2;
+      [a, b, ha, hb] = [hs + c.R * Math.cos(f), c.R * Math.sin(f), -Math.sin(f), Math.cos(f)];
+    } else if (t < 2 * c.straight + turn) [a, b, ha, hb] = [hs - (t - c.straight - turn), c.R, -1, 0];
+    else {
+      const f = (t - 2 * c.straight - turn) / c.R - Math.PI / 2;
+      [a, b, ha, hb] = [-hs - c.R * Math.cos(f), -c.R * Math.sin(f), Math.sin(f), -Math.cos(f)];
+    }
   }
   out.x = c.x + a * c.tx + b * c.nx;
   out.z = c.z + a * c.tz + b * c.nz;
@@ -5147,53 +5241,104 @@ export function circuitPoint(c, t, out = {}) {
 function circuitOf(p) {
   if (p.circuit !== undefined) return p.circuit;
   p.circuit = null; // (while it is sited the ground is the ground without it)
+  return (p.circuit = siteCircuit(p, CIRC_DEFAULT));
+}
+const CIRC_FWD = [16, 20, 12, 24]; // m along the trail from the spur's junction to the circuit's middle, in the order tried
+const CIRC_FWD_MORE = [16, 20, 12, 24, 8, 28, 4, 32]; // (an edited circuit, which may be longer, is tried at more)
+/** No circuit in any zone: the ground an edited circuit is sited on (the world's own taken out, as circuitOf's is while it sites). */
+const W_NONE = Object.freeze({ circuit: () => null });
+/**
+ * Site a circuit of dims d beside pump zone p by the world's own rules (centre line 12 to 78 m into the zone and
+ * CIRC_CLEAR from the trail; of either side, three distances off and four along, the least earth moved), or null.
+ * `edit` is a section's ({ side, why: Set }): the world's own circuit taken out of the ground (W_NONE), its side
+ * kept, more places along tried, and kept off water, cabins, landmarks and the trail's own berms (each refusal's
+ * reason added to `why`). Without it this is the world's own circuitOf, to the bit.
+ */
+function siteCircuit(p, d, edit) {
+  const W = edit ? W_NONE : undefined;
   const sJ = pumpS(p, PUMP_SPUR); // the spur leaves the run-in here
   const dx = trailDX(sJ);
   const inv = 1 / Math.sqrt(1 + dx * dx);
   const tx = dx * inv; // along the trail
   const tz = inv;
   const xJ = trailX(sJ);
-  const hs = CIRC_STRAIGHT / 2;
+  const Rm = Math.max(d.R, d.R - (d.taper || 0));
   // every way it could lie (either side, three distances off, four along): the one that needs the least earth moved
   let best = null;
   const pt = {};
-  for (const side of [p.side, -p.side]) {
-    for (const off of [CIRC_CLEAR + CIRC_R, CIRC_CLEAR + CIRC_R + 3, CIRC_CLEAR + CIRC_R + 6]) {
-      next: for (const fwd of [16, 20, 12, 24]) {
+  for (const side of edit ? [edit.side] : [p.side, -p.side]) {
+    for (const off of [CIRC_CLEAR + Rm, CIRC_CLEAR + Rm + 3, CIRC_CLEAR + Rm + 6]) {
+      next: for (const fwd of edit ? CIRC_FWD_MORE : CIRC_FWD) {
         // The +x side normal of the trail is (inv, -dx * inv). The circuit's own cross axis points
         // away from the trail, so its near straight (b = -R) is lapped the way the trail runs.
         const c = { p, sJ, xJ, zJ: sJ, side, tx, tz, nx: side * inv, nz: -side * dx * inv, x: xJ + tx * fwd + inv * side * off, z: sJ + tz * fwd - dx * inv * side * off };
+        circuitDims(c, d);
         // Its ground is level (lapping a tilted oval is no fun: a neutral rider stalled on the uphill
         // straight and one with a little lean flew off the downhill turn), at the height of the tread
         // where the spur leaves it, so the spur is level too; the trail goes on at its own grade and
         // the ground between the two eases. (At the height of the tread abreast of its middle the
         // spur was a ramp of up to 2 m in 5.)
         const level = (c.level = pumpBase(p, sJ));
-        let cut = Math.abs(groundHeight(c.x, c.z) - level);
-        for (let t = 0; t < CIRCUIT_LAP; t += 2) {
+        let cut = Math.abs(groundHeight(c.x, c.z, undefined, W) - level);
+        for (let t = 0; t < c.lap; t += 2) {
           circuitPoint(c, t, pt);
-          if (pt.z < p.a + PUMP_CIRCUIT[0] || pt.z > p.a + PUMP_CIRCUIT[1]) continue next;
-          if (Math.abs(nearestTrail(pt.x, pt.z, _cnt).d) < CIRC_CLEAR) continue next;
+          if (pt.z < p.a + PUMP_CIRCUIT[0] || pt.z > p.a + PUMP_CIRCUIT[1]) {
+            if (edit) edit.why.add('the room along the trail (its middle 12 to 78 m into the pump track)');
+            continue next;
+          }
+          if (Math.abs(nearestTrail(pt.x, pt.z, _cnt).d) < CIRC_CLEAR) {
+            if (edit) edit.why.add(`the trail (the loop keeps ${CIRC_CLEAR} m from it)`);
+            continue next;
+          }
           // (and a little way outside the lap, where the walls and the pad's edge are)
-          cut = Math.max(cut, Math.abs(groundHeight(pt.x, pt.z) - level), Math.abs(groundHeight(pt.x + (pt.x - c.x) * 0.4, pt.z + (pt.z - c.z) * 0.4) - level));
+          const ox = pt.x + (pt.x - c.x) * 0.4;
+          const oz = pt.z + (pt.z - c.z) * 0.4;
+          cut = Math.max(cut, Math.abs(groundHeight(pt.x, pt.z, undefined, W) - level), Math.abs(groundHeight(ox, oz, undefined, W) - level));
+          if (edit && (waterAt(pt.x, pt.z) < CIRC_PAD + 3 || waterAt(ox, oz) < 3 || cabinDistance(pt.x, pt.z) < 14 || landmarkDistance(pt.x, pt.z) < 10)) {
+            edit.why.add('water, a cabin or a landmark');
+            continue next;
+          }
+        }
+        let q = null;
+        if (edit) {
+          // (an edited one's spur: to the trough between two rollers where it meets the straight at the angle the world's
+          // own do, about 37 degrees, and never squarer than 50: a rider coming in square overshoots the lap's tread)
+          const n = c.rollers;
+          for (let i = 1; i < Math.max(2, n); i++) {
+            const tJ = n > 1 ? (i * c.straight) / n : 0.3 * c.straight;
+            if (c.straight - tJ < CIRC_LEAD + 1.5) continue; // (clear of the turn's wall, which begins on the straight's last metres)
+            circuitPoint(c, tJ, pt);
+            const fw = (pt.x - xJ) * Math.sin(pt.yaw) + (pt.z - sJ) * Math.cos(pt.yaw); // (along the straight it merges into: an egg's are not the trail's way)
+            const sw = Math.abs((pt.x - xJ) * Math.cos(pt.yaw) - (pt.z - sJ) * Math.sin(pt.yaw));
+            const ang = Math.atan2(sw, fw);
+            if (!q || Math.abs(ang - 0.65) < Math.abs(q.ang - 0.65)) q = { ang, x: pt.x, z: pt.z };
+          }
+          if (!q || q.ang > 0.87) {
+            edit.why.add('a spur that would meet the loop too square');
+            continue;
+          }
         }
         if (best && cut >= best.cut - (side === p.side ? 0 : 0.25)) continue; // (the seeded side unless the other is clearly better)
         c.cut = cut;
         // the spur: from the trail to the near straight, slanting forward so it merges into the lap,
         // and meeting it in the trough after the first roller (clear of the turn's wall, which
         // begins on the straight's last metres: it first came in across that, a 0.3 m bank)
-        const aJ = CIRC_STRAIGHT / CIRC_ROLLERS - hs;
-        c.qx = c.x + aJ * tx - CIRC_R * c.nx;
-        c.qz = c.z + aJ * tz - CIRC_R * c.nz;
-        c.reach = hs + CIRC_R + CIRC_PAD + CIRC_BLEND + 1;
-        c.lap = CIRCUIT_LAP;
+        if (q) {
+          c.qx = q.x;
+          c.qz = q.z;
+        } else {
+          const aJ = c.straight / c.rollers - c.straight / 2;
+          c.qx = c.x + aJ * tx - c.R * c.nx;
+          c.qz = c.z + aJ * tz - c.R * c.nz;
+        }
+        c.reach = c.half + CIRC_PAD + CIRC_BLEND + 1;
         // where a friend waits while the player is in the circuit: on the trail, just past the spur
         c.wait = pumpS(p, PUMP_SPUR + 6);
         best = c;
       }
     }
   }
-  return (p.circuit = best);
+  return best;
 }
 const segDistance = (x, z, x0, z0, x1, z1) => {
   const ux = x1 - x0;
@@ -5202,14 +5347,14 @@ const segDistance = (x, z, x0, z0, x1, z1) => {
   return Math.hypot(x - x0 - ux * t, z - z0 - uz * t);
 };
 /** What the circuit builds at the point circuitEval last looked at, above its level: rollers and berm walls. */
-function circuitBuilt() {
+function circuitBuilt(c) {
   _bq = 0;
   let y = 0;
   if (_cs >= 0) {
-    const L = CIRC_STRAIGHT / CIRC_ROLLERS;
-    y = (CIRC_ROLLER_H / 2) * (1 - Math.cos((_cs * 2 * Math.PI) / L)) * (1 - smoothstep(ROLLER_SIDE[0], ROLLER_SIDE[1] + 0.4, Math.abs(_ca)));
+    const L = c.straight / c.rollers;
+    y = (c.rollerH / 2) * (1 - Math.cos((_cs * 2 * Math.PI) / L)) * (1 - smoothstep(ROLLER_SIDE[0], ROLLER_SIDE[1] + 0.4, Math.abs(_ca)));
   }
-  const w = _cturn > 0 ? CIRC_BERM * _cturn * bermProfile(_ca) : 0;
+  const w = _cturn > 0 ? c.berm * _cturn * bermProfile(_ca) : 0;
   if (w > 0) _bh = w;
   else if (y > 0) {
     // (a roller's sides are packed dirt, as on the trail's)
@@ -5232,7 +5377,7 @@ function circuitGround(c, x, z, h, ad) {
   if (w <= 0) return h;
   const q = _bq; // (the trail's own berm, if this is on one: kept where the circuit builds nothing)
   const b = _bh;
-  const built = circuitBuilt();
+  const built = circuitBuilt(c);
   if (_bq === 0) {
     _bq = q;
     _bh = b * (1 - w);
@@ -5247,13 +5392,15 @@ function pumpNear(z) {
   if (z <= a - 30 || z >= a + PUMP_LEN + 30) return null;
   return pumpZone(k);
 }
+/** Zone p's circuit: the world's own, or a section's edited one (W: "Sections", world edits). */
+const circuitFor = (p, W) => (W ? W.circuit(p) : circuitOf(p));
 /** 0 where a pump track keeps the ground clear of trees (along its tread, and its circuit), 1 away from it. */
-function pumpOpen(x, z) {
+function pumpOpen(x, z, W) {
   const p = pumpNear(z);
   if (!p) return 1;
   const along = 1 - smoothstep(0, 20, z < p.a ? p.a - z : z > p.b ? z - p.b : 0);
   let open = along > 0 ? 1 - along * (1 - smoothstep(7, 18, Math.abs(offTrail(x, z)))) : 1;
-  const c = circuitOf(p);
+  const c = circuitFor(p, W);
   if (c) {
     const ex = x - c.x;
     const ez = z - c.z;
@@ -5282,7 +5429,7 @@ function pumpSign(p) {
  * and ends), length (metres of trail), radius (its tightest bend), rollers (how many), rollerH,
  * runs, table (metres of trail to the table-top), tableH, circuit (or null), sign }.
  */
-export function trailPumps(s0, s1, out = []) {
+function trailPumps(s0, s1, out = []) {
   for (let k = Math.max(1, Math.floor((s0 - PUMP_OFF) / PLACE_PERIOD)); k * PLACE_PERIOD + PUMP_OFF < s1; k++) {
     if (!isMountainSlot(k)) continue;
     const p = pumpZone(k);
@@ -5305,9 +5452,9 @@ export const pumpParameter = (p, u) => pumpS(p, u);
  * The circuit (x, z) is in or beside (within `margin` metres outside its centre line, or on its spur), or null:
  * { x, z (its middle), sJ (where its spur leaves the trail), wait (where friends wait), level, lap }.
  */
-export function pumpCircuitAt(x, z, margin = 3) {
+function pumpCircuitAt(x, z, margin = 3, W) {
   const p = pumpNear(z);
-  const c = p && circuitOf(p);
+  const c = p && circuitFor(p, W);
   if (!c) return null;
   const ex = x - c.x;
   const ez = z - c.z;
@@ -5329,7 +5476,7 @@ export function circuitNearest(c, x, z, out = {}) {
  * nearest tread (the trail's, a circuit's or its spur's), and 0 anywhere on a berm.
  * `nt` is nearestTrail(x, z)'s result, which every caller already has.
  */
-function dirtDistance(x, z, nt) {
+function dirtDistance(x, z, nt, W) {
   let d = Math.abs(nt.d);
   const worn = hillWorn(nt.s); // (a grand hill's line is worn bare HILL_WORN wider than the tread, as the owner's photos show it,
   if (worn > 0) d = Math.max(0, Math.abs(nt.d + hillWeaveAt(nt.s)) - HILL_WORN * worn); // centred on the tread's middle, which the riding line weaves about)
@@ -5342,14 +5489,14 @@ function dirtDistance(x, z, nt) {
     if (pz && pumpBuilt(pz, pumpU(pz, nt.s)) > 0.1) return 0; // the sides of a roller
   }
   const p = pumpNear(z);
-  const c = p && circuitOf(p);
+  const c = p && circuitFor(p, W);
   if (c) {
     const ex = x - c.x;
     const ez = z - c.z;
     if (ex * ex + ez * ez < c.reach * c.reach) {
       circuitEval(c, x, z);
       _bh = 0;
-      if (circuitBuilt() > 0.03 && _bq > 0 && _bh > 0.03) return 0;
+      if (circuitBuilt(c) > 0.03 && _bq > 0 && _bh > 0.03) return 0;
       d = Math.min(d, Math.abs(_ca), segDistance(x, z, c.xJ, c.zJ, c.qx, c.qz));
     }
   }
@@ -5403,7 +5550,9 @@ export const sectionSkills = () => (SEC === null ? NONE : SEC.skills);
 export const sectionRocks = () => (SEC === null ? NONE : SEC.rocks);
 /** True within `margin` m of a section's timber or boulder: the animals and whoever stands by the trail, placed on the base world, keep off. */
 export function sectionSolid(x, z, margin = 0) {
-  if (SEC === null || z <= SEC.a || z >= SEC.b) return false;
+  if (SEC === null) return false;
+  if (SEC.W !== null && pumpCircuitAt(x, z, 8 + margin, SEC.W)) return true; // (an edited pump circuit, wherever it is: the animals and posts were placed by the world's own)
+  if (z <= SEC.a || z >= SEC.b) return false;
   for (const q of SEC.rocks) if (Math.hypot(x - q.x, z - q.z) < q.r + margin) return true;
   for (const q of SEC.trees) if (Math.hypot(x - q.x, z - q.z) < q.r + 0.3 + margin) return true;
   for (const f of SEC.skills) {
@@ -5574,19 +5723,21 @@ function secLift(o, x, xw, z) {
 }
 const _sg = { h: 0, d: 0, t: 0, s: 0, q: 0, b: 0 };
 function secGroundHeight(x, z, out) {
-  if (SEC === null || z <= SEC.a || z >= SEC.b) return groundHeight(x, z, out);
+  if (SEC === null) return groundHeight(x, z, out);
+  if (z <= SEC.a || z >= SEC.b) return groundHeight(x, z, out, SEC.W);
   const o = out || _sg;
   const xw = SEC.hasCurve ? secWarpX(x, z) : x;
-  const h = groundHeight(xw, z, o) + secLift(o, x, xw, z);
+  const h = groundHeight(xw, z, o, SEC.W) + secLift(o, x, xw, z);
   o.h = h;
   return h;
 }
 const _ss = { h: 0, s: 0, d: 0, t: 0, q: 0, b: 0, r: 0, g: 0, rh: 0, ra: 0, deck: null, under: 0 };
 function secSurfaceHeight(x, z, out) {
-  if (SEC === null || z <= SEC.a || z >= SEC.b) return surfaceHeight(x, z, out);
+  if (SEC === null) return surfaceHeight(x, z, out);
+  if (z <= SEC.a || z >= SEC.b) return surfaceHeight(x, z, out, SEC.W);
   const o = out || _ss;
   const xw = SEC.hasCurve ? secWarpX(x, z) : x;
-  const h0 = surfaceHeight(xw, z, o);
+  const h0 = surfaceHeight(xw, z, o, SEC.W);
   const lift = secLift(o, x, xw, z);
   const h = h0 + lift;
   // the section's own ruts: grooves in the riding surface, as a rut section's are (never where the trail has its own)
@@ -5652,14 +5803,84 @@ function secTrailHeight(s) {
   return h;
 }
 function secTreeDensity(x, z) {
-  return SEC === null || !SEC.hasCurve || z <= SEC.a || z >= SEC.b ? treeDensity(x, z) : treeDensity(secWarpX(x, z), z);
+  if (SEC === null) return treeDensity(x, z);
+  return !SEC.hasCurve || z <= SEC.a || z >= SEC.b ? treeDensity(x, z, SEC.W) : treeDensity(secWarpX(x, z), z, SEC.W);
 }
 function secOpenness(x, z) {
-  return SEC === null || !SEC.hasCurve || z <= SEC.a || z >= SEC.b ? openness(x, z) : openness(secWarpX(x, z), z);
+  if (SEC === null) return openness(x, z);
+  return !SEC.hasCurve || z <= SEC.a || z >= SEC.b ? openness(x, z, SEC.W) : openness(secWarpX(x, z), z, SEC.W);
 }
 function secDirtDistance(x, z, nt) {
-  if (SEC !== null && SEC.berms.length && Math.abs(nt.d) < BERM_REACH && secBermAt(nt.s, nt.d) > 0.03) return 0;
-  return dirtDistance(x, z, nt);
+  if (SEC === null) return dirtDistance(x, z, nt);
+  if (SEC.berms.length && Math.abs(nt.d) < BERM_REACH && secBermAt(nt.s, nt.d) > 0.03) return 0;
+  return dirtDistance(x, z, nt, SEC.W);
+}
+/** (pumpCircuitAt, with a section's edited circuits) */
+function secPumpCircuitAt(x, z, margin = 3) {
+  return SEC === null ? pumpCircuitAt(x, z, margin) : pumpCircuitAt(x, z, margin, SEC.W);
+}
+/** (trailPumps, with a section's edited circuits: an edited zone is a copy { ...p, circuit, edited: true }; the record itself is the world's) */
+function secTrailPumps(s0, s1, out = []) {
+  if (SEC === null || SEC.W === null) return trailPumps(s0, s1, out);
+  const n = out.length;
+  trailPumps(s0, s1, out);
+  for (let i = n; i < out.length; i++) {
+    const p = out[i];
+    const c = SEC.W.circuit(p);
+    if (c !== p.circuit) out[i] = { ...p, circuit: c, edited: true };
+  }
+  return out;
+}
+
+// World edits ("world" in a section: sections.js WORLD_KINDS; docs/handoff/editor-world-edits.md). The owner: "I
+// wanted to edit the pump track circle trail near 1332m but it does not show in the editor", "I want to be able to
+// edit everything in the editor", "all pump tracks should update when I change one". An edit is not tied to the zone:
+// one entry gives EVERY pump circuit along the trail other dimensions. Each is sited again by the world's own rules
+// (siteCircuit, on the ground with the world's own circuit taken out, its side and spur kept); where it does not fit,
+// that pump track keeps the world's own. The world's records are never changed (every picker keeps reading them): the
+// wrappers hand the edited record (W.circuit) to groundHeight, surfaceHeight, treeDensity, dirtDistance, pumpCircuitAt
+// and trailPumps through their last argument, which nested calls (siting a landmark, a cabin, the circuit itself) never
+// pass, so no memo of the world's is ever made from edited ground.
+/** How far the report and the editor look for pump tracks (z 0 to this: seven of them). */
+export const WORLD_EDIT_RANGE = 31200;
+const EDIT_SITES = new Map(); // `${dims}|${k}` -> { c, why }: the base world never changes, so a siting is kept across sections (the editor lays one at every drag)
+/** A world edit of the pump circuits: dims for circuitDims. `{ circuit(p), why(p) }`. */
+function circuitEdit(dims) {
+  const key = JSON.stringify(dims);
+  const site = (p) => {
+    const kk = `${key}|${p.k}`;
+    let e = EDIT_SITES.get(kk);
+    if (e === undefined) {
+      const base = circuitOf(p);
+      e = { c: base, why: [] };
+      if (base) {
+        const edit = { side: base.side, why: new Set() };
+        const c = siteCircuit(p, dims, edit);
+        if (c) {
+          c.edited = true;
+          e.c = c;
+        } else e.why = edit.why.size ? [...edit.why] : ['no room'];
+      }
+      EDIT_SITES.set(kk, e);
+      if (EDIT_SITES.size > 512) EDIT_SITES.delete(EDIT_SITES.keys().next().value);
+    }
+    return e;
+  };
+  return { dims, circuit: (p) => site(p).c, why: (p) => site(p).why };
+}
+const _wel = { h: 0, s: 0, d: 0, t: 0, q: 0, b: 0, r: 0, g: 0, rh: 0, ra: 0, deck: null, under: 0 };
+/** What the active section's world edits change the riding surface by at (x, z) (0 with none): sectioncheck.js holds the trail's own tread to it. */
+export function worldEditLift(x, z) {
+  if (SEC === null || SEC.W === null) return 0;
+  return surfaceHeight(x, z, _wel, SEC.W) - surfaceHeight(x, z, _wel);
+}
+/** A pumpCircuit entry's params as circuit dims (clamped to the table's ranges; the second turn kept 4 to 14 m). */
+function pumpDims(params) {
+  const P = WORLD_KINDS.pumpCircuit.params;
+  const v = (k) => clampTo(params[k] ?? P[k].def, [P[k].min, P[k].max]);
+  const R = v('radius');
+  const R2 = clamp(R - v('taper'), 4, 14);
+  return { R, taper: R - R2, straight: v('straight'), rollers: Math.round(v('rollers')), rollerH: v('rollerHeight'), berm: v('berm') };
 }
 function secBermSideAll(s, side) {
   return SEC === null || !SEC.berms.length ? bermSide(s, side) : Math.max(bermSide(s, side), secBermSide(s, side));
@@ -5934,7 +6155,24 @@ export function setSection(input) {
     return !why;
   });
   const S = compileSection(doc, curve, height);
-  Object.assign(S, { mounds: [], berms: [], obstacles: [], drops: [], kickers: [], skills: [], rocks: [], ruts: [], trees: [], hide: [], P: null, P0: 0, report: null });
+  Object.assign(S, { mounds: [], berms: [], obstacles: [], drops: [], kickers: [], skills: [], rocks: [], ruts: [], trees: [], hide: [], P: null, P0: 0, report: null, W: null });
+  // edits to the world's own things: not tied to the zone (see "World edits")
+  const world = [];
+  for (const w of doc.world ?? []) {
+    if (w.kind !== 'pumpCircuit') continue;
+    const dims = pumpDims(w.params);
+    const same = Object.keys(CIRC_DEFAULT).every((k) => dims[k] === CIRC_DEFAULT[k]);
+    if (!same) S.W = circuitEdit(dims);
+    const sites = [];
+    for (const p of trailPumps(0, WORLD_EDIT_RANGE)) {
+      const base = circuitOf(p);
+      if (!base) continue;
+      const c = S.W ? S.W.circuit(p) : base;
+      sites.push({ k: p.k, a: p.a, fits: c !== base || same, why: c !== base || same ? null : S.W.why(p).join('; '), lap: c.lap, cut: c.cut, side: c.side });
+    }
+    world.push({ id: w.id, kind: w.kind, scope: w.scope, params: w.params, dims, same, sites, fit: sites.filter((q) => q.fits).length, of: sites.length });
+    built.push(w.id);
+  }
   const _p = [0, 0];
   // (placed on the moved line: SEC is set for trailPoint and the wrappers above, and taken off again if anything throws)
   SEC = S;
@@ -6199,7 +6437,7 @@ export function setSection(input) {
       if (!why && cabinDistance(_p[0], _p[1]) < 8) why = 'a cabin';
       if (!why && landmarkDistance(_p[0], _p[1]) < 1.5) why = 'a landmark';
       if (!why && signDistance(_p[0], _p[1]) < 2.4) why = 'a sign post';
-      if (!why && pumpCircuitAt(_p[0], _p[1], 4)) why = 'a pump track\'s circuit';
+      if (!why && (pumpCircuitAt(_p[0], _p[1], 4) || pumpCircuitAt(_p[0], _p[1], 4, S.W))) why = 'a pump track\'s circuit';
       if (!why && skillDistance(_p[0], _p[1]) < 2) why = 'a skills feature, or the lane on or off it';
       if (!why && rockDistance(_p[0], _p[1]) < 2) why = 'a boulder';
       if (!why && S.trees.some((q) => Math.hypot(q.x - _p[0], q.z - _p[1]) < q.r + r + 0.6)) why = 'another tree of this section (their trunks would meet)';
@@ -6243,7 +6481,7 @@ export function setSection(input) {
     SEC = null;
     throw e;
   }
-  S.report = { doc, name: doc.name, author: doc.author, zone: { a, b }, applied: { curve: S.curve.length, height: S.height.length, terrain: S.mounds.length, features: built.length }, built, dropped };
+  S.report = { doc, name: doc.name, author: doc.author, zone: { a, b }, applied: { curve: S.curve.length, height: S.height.length, terrain: S.mounds.length, features: built.length - world.length, ...(world.length ? { world: world.length } : {}) }, built, dropped, world };
   return S.report;
 }
 
@@ -6385,13 +6623,13 @@ function fldTrailObstacles(s0, s1, out = []) {
 export {
   secTrailX as trailX, secTrailDX as trailDX, secTrailAhead as trailAhead, secTrailLength as trailLength, secTrailCurvature as trailCurvature, secTrailHeading as trailHeading,
   secWanderOnly as wanderOnly, secNearestTrail as nearestTrail, fldGroundHeight as groundHeight, fldSurfaceHeight as surfaceHeight, secTrailHeight as trailHeight,
-  fldTreeDensity as treeDensity, fldOpenness as openness, secDirtDistance as dirtDistance, secBermSideAll as bermSide, secBermStrength as bermStrength, secTrailBerms as trailBerms,
+  fldTreeDensity as treeDensity, fldOpenness as openness, secDirtDistance as dirtDistance, secPumpCircuitAt as pumpCircuitAt, secTrailPumps as trailPumps, secBermSideAll as bermSide, secBermStrength as bermStrength, secTrailBerms as trailBerms,
   fldTrailObstacles as trailObstacles, fldObstacleAt as obstacleAt, secTrailDrops as trailDrops, secTreadPlain as treadPlain, secOnDeck as onDeck, secRutHeight as rutHeight, secRutAhead as rutAhead,
   // the base world's own, for the pickers (see above): whatever picks where things stand reads these
   trailX as baseTrailX, trailDX as baseTrailDX, trailAhead as baseTrailAhead, trailLength as baseTrailLength, trailCurvature as baseTrailCurvature, trailHeading as baseTrailHeading,
   wanderOnly as baseWanderOnly, nearestTrail as baseNearestTrail, groundHeight as baseGroundHeight, surfaceHeight as baseSurfaceHeight, trailHeight as baseTrailHeight,
   treeDensity as baseTreeDensity, openness as baseOpenness, dirtDistance as baseDirtDistance, bermSide as baseBermSide, bermStrength as baseBermStrength, trailBerms as baseTrailBerms,
-  trailObstacles as baseTrailObstacles, obstacleAt as baseObstacleAt, trailDrops as baseTrailDrops, treadPlain as baseTreadPlain,
+  trailObstacles as baseTrailObstacles, obstacleAt as baseObstacleAt, trailDrops as baseTrailDrops, treadPlain as baseTreadPlain, pumpCircuitAt as basePumpCircuitAt, trailPumps as baseTrailPumps,
   // the numbers an authored feature is built with (the editor's validator reads them here)
   BERM_RAMP_MIN, BERM_RATE, DROP_HEIGHT, DROP_CLIMB, DROP_LIP, KICKER_LENGTH, KICKER_HEIGHT, TRAIL_BLEND,
 };

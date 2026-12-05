@@ -5,10 +5,10 @@
 // sampled with another section: tools/section_check.mjs --ride does that in a process of its own, and
 // tests/sections.test.mjs holds these limits to real rides).
 import {
-  setSection, getSection, trailX, baseTrailX, trailDX, baseTrailDX, trailCurvature, trailHeight, baseTrailHeight, trailAhead, trailPoint, surfaceHeight, baseSurfaceHeight, sectionCurved,
+  setSection, getSection, trailX, baseTrailX, trailPumps, circuitPoint, worldEditLift, WORLD_EDIT_RANGE, trailDX, baseTrailDX, trailCurvature, trailHeight, baseTrailHeight, trailAhead, trailPoint, surfaceHeight, baseSurfaceHeight, sectionCurved,
   SIGN_RADIUS, TRAIL_HALF_WIDTH,
 } from './land.js';
-import { A_LAT_TRAIL, STEP_MAX } from '../rider/physics.js';
+import { A_LAT_TRAIL, STEP_MAX, G } from '../rider/physics.js';
 import { STEADY_SPEED } from '../controls.js';
 
 /** m: the tightest bend a rider holding a steady 13 mph (the old Redwood's) can hold on the tread (v^2 / grip), and a quarter more. */
@@ -24,6 +24,98 @@ export const SECTION_GRADE_WARN = 1.07;
 /** m the tread may differ edge to edge (1.6 m) before a rider is tipped off it. */
 export const SECTION_TILT_MAX = 0.5;
 
+/** m: the most a world edit may change the trail's own tread beside an edited pump circuit (tests/berms.test.mjs holds the world's own to this). */
+export const WORLD_TREAD_KEEP = 0.045;
+
+const WORLD_CACHE = new Map(); // dims -> reasons (the world under an edit never changes, and the editor asks at every drag)
+/**
+ * The reasons a world edit (setSection's report.world) gives, measured on every pump circuit it changed (z 0 to
+ * WORLD_EDIT_RANGE): errors `world-step` (a step round the lap, across it or on the spur over STEP_MAX in 0.2 m),
+ * `world-trail` (the trail's own tread beside it moved more than WORLD_TREAD_KEEP); warnings `world-fit` (pump
+ * tracks where it does not fit: they keep the world's own loop), `world-tight`, `world-hop`, `world-stall`,
+ * `world-cut`, `world-wall` (docs/handoff/editor-world-edits.md section 4, whose measured laps these follow).
+ */
+export function worldReasons(report) {
+  const out = [];
+  for (const w of report.world ?? []) {
+    if (w.kind !== 'pumpCircuit' || w.same) continue;
+    const key = JSON.stringify(w.dims);
+    if (!WORLD_CACHE.has(key)) {
+      WORLD_CACHE.set(key, pumpReasons(w));
+      if (WORLD_CACHE.size > 64) WORLD_CACHE.delete(WORLD_CACHE.keys().next().value);
+    }
+    for (const r of WORLD_CACHE.get(key)) out.push({ ...r, id: w.id });
+  }
+  return out;
+}
+function pumpReasons(w) {
+  const out = [];
+  const d = w.dims;
+  const R2 = d.R - d.taper;
+  const rMin = Math.min(d.R, R2);
+  const rMax = Math.max(d.R, R2);
+  const spacing = d.straight / d.rollers;
+  const at = (q) => Math.round(q.a);
+  const miss = w.sites.filter((q) => !q.fits);
+  if (miss.length) out.push({ severity: 'warn', rule: 'world-fit', s: miss[0].a, message: `the edited pump circuit fits at ${w.fit} of ${w.of} pump tracks: at ${miss.map(at).join(', ')} the world's own loop stays (${miss[0].why})` });
+  if (rMin < 7) out.push({ severity: 'warn', rule: 'world-tight', s: null, message: `a ${rMin} m turn is tighter than the world's 7 m: riders over about 12 mph leave it` });
+  const vHop = Math.sqrt(G / ((d.rollerH / 2) * Math.pow((2 * Math.PI) / spacing, 2)));
+  if (spacing < 5 || vHop < 7) out.push({ severity: 'warn', rule: 'world-hop', s: null, message: `rollers ${spacing.toFixed(1)} m apart and ${d.rollerH.toFixed(2)} m high throw a board off their crests from ${(vHop * 2.23694).toFixed(0)} mph (the world's: 8 m apart, 17 mph)` });
+  if (rMax >= 10 || spacing > 9) out.push({ severity: 'warn', rule: 'world-stall', s: null, message: `${rMax >= 10 ? `turns of ${rMax} m` : `rollers ${spacing.toFixed(1)} m apart`}: pumping alone will not carry a rider round; it needs a little lean` });
+  const cut = Math.max(0, ...w.sites.filter((q) => q.fits).map((q) => q.cut));
+  if (cut > 6) out.push({ severity: 'warn', rule: 'world-cut', s: null, message: `${cut.toFixed(1)} m of earth moved for a pad (the world's worst is 5.0 m): a deep cutting or a tall bank beside the loop` });
+  // the edited circuits themselves: no step anywhere a wheel goes, and the trail's own tread as it was
+  const pt = {};
+  let step = null;
+  let moved = null;
+  for (const p of trailPumps(0, WORLD_EDIT_RANGE)) {
+    const c = p.circuit;
+    if (!p.edited || !c) continue;
+    if (Math.min(c.span1, c.span2) < 2 * (c.ramp - 3.5) && !out.some((r) => r.rule === 'world-wall')) out.push({ severity: 'warn', rule: 'world-wall', s: null, message: `a turn of ${rMin} m is too short for a ${d.berm} m wall to reach its height (it grows over ${c.ramp.toFixed(0)} m)` });
+    const worst = (s, size, where) => {
+      if (size > STEP_MAX && (!step || size > step.size)) step = { s, size, where };
+    };
+    // round the lap: on its centre line and a metre either side, 0.2 m apart
+    for (const off of [-1, 0, 1]) {
+      let prev = null;
+      for (let t = 0; t <= c.lap + 0.1; t += 0.2) {
+        circuitPoint(c, t, pt);
+        const h = surfaceHeight(pt.x + Math.cos(pt.yaw) * off, pt.z - Math.sin(pt.yaw) * off);
+        if (prev !== null) worst(p.a, Math.abs(h - prev), 'round its lap');
+        prev = h;
+      }
+    }
+    // across it, 9 m either way of its centre line (the infield, the walls and their backs), every 2 m round
+    for (let t = 0; t < c.lap; t += 2) {
+      circuitPoint(c, t, pt);
+      let prev = null;
+      for (let o = -9; o <= 9; o += 0.2) {
+        const h = surfaceHeight(pt.x + Math.cos(pt.yaw) * o, pt.z - Math.sin(pt.yaw) * o);
+        if (prev !== null) worst(p.a, Math.abs(h - prev), 'across it');
+        prev = h;
+      }
+    }
+    // the spur
+    let prev = null;
+    const L = Math.hypot(c.qx - c.xJ, c.qz - c.zJ);
+    for (let u = 0; u <= L; u += 0.2) {
+      const h = surfaceHeight(c.xJ + ((c.qx - c.xJ) * u) / L, c.zJ + ((c.qz - c.zJ) * u) / L);
+      if (prev !== null) worst(p.a, Math.abs(h - prev), 'on its spur');
+      prev = h;
+    }
+    // the trail's own tread beside it
+    for (let s = p.a - 20; s <= p.b + 20; s += 0.5) {
+      const x = trailX(s);
+      for (const dd of [-1.6, -0.8, 0, 0.8, 1.6]) {
+        const lift = Math.abs(worldEditLift(x + dd, s));
+        if (lift > WORLD_TREAD_KEEP && (!moved || lift > moved.size)) moved = { s, size: lift };
+      }
+    }
+  }
+  if (step) out.push({ severity: 'error', rule: 'world-step', s: step.s, message: `the edited pump circuit at ${Math.round(step.s)} steps ${step.size.toFixed(2)} m in 0.2 m ${step.where} (the wheel climbs ${STEP_MAX} m)` });
+  if (moved) out.push({ severity: 'error', rule: 'world-trail', s: moved.s, message: `the edited pump circuit moves the trail's own tread ${moved.size.toFixed(2)} m at ${Math.round(moved.s)} (at most ${WORLD_TREAD_KEEP})` });
+  return out;
+}
 
 /**
  * What riding `doc` (a section document: text or object) would be like, measured on the world with it
@@ -99,6 +191,7 @@ export function sectionRidable(doc, { keep = false } = {}) {
       prevBase = hb;
     }
     for (const r of Object.values(worst)) reasons.push({ severity: r.severity, rule: r.rule, s: r.s, message: r.message });
+    for (const r of worldReasons(report)) reasons.push(r);
     for (const d of report.dropped) reasons.push({ severity: 'warn', rule: 'dropped', s: d.s, id: d.id, message: `${d.kind} ${d.id} at ${Math.round(d.s)} was left out: ${d.reason}` });
   } finally {
     if (!keep) setSection(before);

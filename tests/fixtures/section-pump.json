@@ -1,0 +1,24 @@
+{
+  "format": "trailfloat-section",
+  "version": 0,
+  "name": "Bigger pump circuits",
+  "author": "",
+  "zone": {
+    "a": 1270,
+    "b": 1500
+  },
+  "features": [],
+  "world": [
+    {
+      "id": "w1",
+      "kind": "pumpCircuit",
+      "op": "edit",
+      "scope": "all",
+      "params": {
+        "radius": 10,
+        "straight": 30,
+        "rollers": 4
+      }
+    }
+  ]
+}

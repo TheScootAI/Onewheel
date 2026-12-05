@@ -60,6 +60,32 @@ export const SECTION_KINDS = {
 };
 export const SECTION_KIND_KEYS = Object.keys(SECTION_KINDS);
 
+/**
+ * Edits to things the world already has (`world` in a document: [{ id, kind, op: 'edit', scope: 'all', params }]).
+ * One row per kind, shaped like SECTION_KINDS (the editor's inspector is built from it). `scope: 'all'` is the only
+ * scope: one entry changes every one of the world's own of that kind along the whole trail, not only in the zone
+ * (the owner: "all pump tracks should update when I change one"). Where it does not fit, that one keeps the world's
+ * own (land.js setSection's report says which). `def` is the world's own number: an absent param is the world's.
+ * docs/handoff/editor-world-edits.md.
+ */
+export const WORLD_KINDS = {
+  pumpCircuit: {
+    label: 'Pump circuit',
+    scopes: ['all'],
+    params: {
+      radius: { label: 'Turn radius', min: 5, max: 14, def: 7, step: 0.5, unit: 'm' },
+      taper: { label: 'Second turn smaller by', min: -7, max: 7, def: 0, step: 0.5, unit: 'm' },
+      straight: { label: 'Straights', min: 12, max: 44, def: 21, step: 1, unit: 'm' },
+      rollers: { label: 'Rollers per straight', min: 1, max: 6, def: 3, step: 1, integer: true },
+      rollerHeight: { label: 'Roller height', min: 0.2, max: 0.6, def: 0.4, step: 0.02, unit: 'm' },
+      berm: { label: 'Wall height (turns)', min: 0.6, max: 1.4, def: 1.0, step: 0.05, unit: 'm' },
+    },
+  },
+};
+export const WORLD_KIND_KEYS = Object.keys(WORLD_KINDS);
+/** The world's own params of a kind ({ radius: 7, ... }). */
+export const worldDefaults = (kind) => Object.fromEntries(Object.entries(WORLD_KINDS[kind].params).map(([k, p]) => [k, p.def]));
+
 /** Slider ranges and defaults of the sculpt points. */
 export const SECTION_LIMITS = {
   curve: { dx: { min: -30, max: 30, def: 0, step: 0.5, unit: 'm' }, span: { min: 10, max: 120, def: 30, step: 2, unit: 'm' } },
@@ -84,6 +110,52 @@ function normalizeFeature(f) {
 const normalizeCurve = (p) => ('span' in p ? { id: p.id, s: p.s, dx: p.dx, span: p.span } : { id: p.id, s: p.s, dx: p.dx });
 const normalizeHeight = (p) => ('span' in p ? { id: p.id, s: p.s, dy: p.dy, span: p.span } : { id: p.id, s: p.s, dy: p.dy });
 const normalizeTerrain = (p) => ({ id: p.id, s: p.s, offset: p.offset, dy: p.dy, radius: p.radius });
+/** A world edit in stable key order; its params in the table's order (only those given). */
+function normalizeWorld(w) {
+  const spec = WORLD_KINDS[w.kind];
+  const params = {};
+  if (spec && w.params) for (const k of Object.keys(spec.params)) if (k in w.params) params[k] = w.params[k];
+  return { id: w.id, kind: w.kind, op: w.op, scope: w.scope, params };
+}
+function checkWorld(arr, errors) {
+  if (!Array.isArray(arr)) {
+    errors.push('world must be an array');
+    return;
+  }
+  const seen = new Set();
+  const targets = new Set();
+  arr.forEach((w, i) => {
+    const at = `world[${i}]`;
+    if (!isPlainObject(w)) {
+      errors.push(`${at} must be an object`);
+      return;
+    }
+    if (typeof w.id !== 'string' || w.id.trim() === '') errors.push(`${at}.id must be a non-empty string`);
+    else if (seen.has(w.id)) errors.push(`${at}.id "${w.id}" is duplicated`);
+    else seen.add(w.id);
+    const spec = typeof w.kind === 'string' ? WORLD_KINDS[w.kind] : null;
+    if (!spec) {
+      errors.push(`${at}.kind "${w.kind}" is not a kind of the world's that can be edited (${WORLD_KIND_KEYS.join(', ')})`);
+      return;
+    }
+    if (w.op !== 'edit') errors.push(`${at}.op must be "edit" (got ${JSON.stringify(w.op)})`);
+    if (!spec.scopes.includes(w.scope)) errors.push(`${at}.scope must be ${spec.scopes.map((q) => JSON.stringify(q)).join(' or ')} (got ${JSON.stringify(w.scope)})`);
+    const target = `${w.kind}/${w.scope}`;
+    if (targets.has(target)) errors.push(`${at}: a second edit of every ${spec.label.toLowerCase()} (one entry each)`);
+    targets.add(target);
+    if (!isPlainObject(w.params)) {
+      errors.push(`${at}.params must be an object`);
+      return;
+    }
+    for (const [k, v] of Object.entries(w.params)) {
+      const ps = spec.params[k];
+      if (!ps) errors.push(`${at}.params.${k} is not a parameter of a ${spec.label.toLowerCase()} (${Object.keys(spec.params).join(', ')})`);
+      else if (typeof v !== 'number' || !Number.isFinite(v)) errors.push(`${at}.params.${k} must be a finite number`);
+      else if (v < ps.min || v > ps.max) errors.push(`${at}.params.${k} (${v}) must be ${ps.min} to ${ps.max}`);
+      else if (ps.integer && !Number.isInteger(v)) errors.push(`${at}.params.${k} (${v}) must be a whole number`);
+    }
+  });
+}
 
 function checkPoints(arr, key, fields, errors, optionalPositive = []) {
   if (!Array.isArray(arr)) {
@@ -166,11 +238,13 @@ export function parseSection(text) {
   if ('curve' in raw && raw.curve !== undefined) checkPoints(raw.curve, 'curve', ['s', 'dx'], errors, ['span']);
   if ('height' in raw && raw.height !== undefined) checkPoints(raw.height, 'height', ['s', 'dy'], errors, ['span']);
   if ('terrain' in raw && raw.terrain !== undefined) checkPoints(raw.terrain, 'terrain', ['s', 'offset', 'dy', 'radius'], errors);
+  if ('world' in raw && raw.world !== undefined) checkWorld(raw.world, errors);
   if (errors.length) throw new Error('Invalid section document:\n- ' + errors.join('\n- '));
   const out = { format: raw.format, version: raw.version, name: raw.name, author: raw.author ?? '', zone: { a: raw.zone.a, b: raw.zone.b }, features: raw.features.map(normalizeFeature) };
   if (Array.isArray(raw.curve)) out.curve = raw.curve.map(normalizeCurve);
   if (Array.isArray(raw.height)) out.height = raw.height.map(normalizeHeight);
   if (Array.isArray(raw.terrain)) out.terrain = raw.terrain.map(normalizeTerrain);
+  if (Array.isArray(raw.world)) out.world = raw.world.map(normalizeWorld);
   return out;
 }
 
@@ -180,6 +254,7 @@ export function serializeSection(doc) {
   if (Array.isArray(doc.curve)) o.curve = doc.curve.map(normalizeCurve);
   if (Array.isArray(doc.height)) o.height = doc.height.map(normalizeHeight);
   if (Array.isArray(doc.terrain)) o.terrain = doc.terrain.map(normalizeTerrain);
+  if (Array.isArray(doc.world)) o.world = doc.world.map(normalizeWorld);
   return JSON.stringify(o, null, 2) + '\n';
 }
 

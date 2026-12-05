@@ -1,16 +1,17 @@
 // Check a trail editor section the way the game would lay it (src/world/sections.js, land.js "Sections"):
-//   node tools/section_check.mjs <section.json> [--ride] [--mph=N] [--json]
+//   node tools/section_check.mjs <section.json> [--ride] [--mph=N] [--lap[=<a>]] [--lean=0.2] [--json]
 // Prints what was built, what was dropped and why, and sectionRidable's verdict (src/world/sectioncheck.js).
 // --ride also rides it headless: the tests' autopilot holding a steady 13 mph, from LEAD m of trail
-// before the zone to 30 m past it. One document per process (physics.js keeps what it sampled), which is
+// before the zone to 30 m past it. --lap rides six laps of the first pump circuit the section's world edit changed
+// (or the one whose pump track begins at <a>) with a steady lean (--lean, 0.2), tests/helpers.mjs lapCircuit. One document per process (physics.js keeps what it sampled), which is
 // why this is a tool and tests/sections.test.mjs runs it as a child process. Exit code 1: not ridable.
 import fs from 'node:fs';
 import { sectionRidable } from '../src/world/sectioncheck.js';
-import { setSection, trailX, trailAhead, nearestTrail, surfaceHeight } from '../src/world/land.js';
+import { setSection, trailX, trailAhead, nearestTrail, surfaceHeight, trailPumps, WORLD_EDIT_RANGE } from '../src/world/land.js';
 import { BoardSim } from '../src/rider/physics.js';
 import { holdThrottle } from '../src/controls.js';
 import { LEAD } from '../src/checkpoints.js';
-import { autopilotSteer, DT } from '../tests/helpers.mjs';
+import { autopilotSteer, lapCircuit, DT } from '../tests/helpers.mjs';
 
 const args = process.argv.slice(2);
 const file = args.find((a) => !a.startsWith('--'));
@@ -62,6 +63,18 @@ if (args.includes('--ride') && check.report) {
   out.ride = r;
   if (!r.finished) out.ok = false;
 }
+const lapArg = args.find((q) => q === '--lap' || q.startsWith('--lap='));
+if (lapArg && check.report) {
+  const at = lapArg.includes('=') ? Number(lapArg.slice(6)) : null;
+  const lean = Number((args.find((q) => q.startsWith('--lean=')) || '').slice(7)) || 0.2;
+  const p = trailPumps(0, WORLD_EDIT_RANGE).find((q) => q.circuit && (at !== null ? Math.abs(q.a - at) < 1 : q.edited));
+  if (!p) out.lap = { error: at !== null ? `no pump circuit at ${at}` : 'no pump circuit is edited' };
+  else {
+    const r = lapCircuit(p.circuit, { thr: lean });
+    out.lap = { at: p.a, edited: !!p.edited, lap: p.circuit.lap, lean, laps: r.times.length, times: r.times.map((t) => Math.round(t * 10) / 10), off: r.off, air: r.air, crashed: r.sim.crashed, cause: r.sim.crashCause ?? null };
+    if (r.sim.crashed || r.times.length < 6) out.ok = false;
+  }
+}
 setSection(null);
 
 if (args.includes('--json')) console.log(JSON.stringify(out));
@@ -71,5 +84,6 @@ else {
   for (const q of out.reasons) console.log(`  ${q.severity}: [${q.rule}] ${q.message}`);
   if (out.stats) console.log(`  tightest bend ${Number.isFinite(out.stats.tightest) ? out.stats.tightest.toFixed(1) + ' m' : 'none'}, steepest ${(out.stats.steepest * 100).toFixed(0)}%, largest step ${out.stats.step.toFixed(2)} m`);
   if (out.ride) console.log(`  ride: ${out.ride.finished ? 'through' : out.ride.crashed ? `fell (${out.ride.cause}) at ${out.ride.at}` : `stopped at ${out.ride.end}`} in ${out.ride.seconds.toFixed(1)} s, ${out.ride.maxOff.toFixed(2)} m off the line at most${out.ride.decks.length ? `; rode ${out.ride.decks.map((k) => k.slice(4)).join(', ')}` : ''}${out.ride.ruts > 0 ? `; in ruts (${out.ride.ruts.toFixed(2)})` : ''}`);
+  if (out.lap) console.log(out.lap.error ? `  lap: ${out.lap.error}` : `  lap: the ${out.lap.edited ? 'edited' : "world's own"} circuit at ${out.lap.at} (${out.lap.lap.toFixed(0)} m), lean ${out.lap.lean}: ${out.lap.crashed ? `fell (${out.lap.cause}) after ${out.lap.laps} laps` : `${out.lap.laps} laps`} ${out.lap.times.join(' / ')} s, ${out.lap.off.toFixed(2)} m off its line at most, ${out.lap.air.toFixed(1)} s of air`);
 }
 process.exit(out.ok ? 0 : 1);
