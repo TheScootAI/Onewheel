@@ -35,12 +35,12 @@ Read this file, then ONLY the docs for the job (`docs/features/`):
 | boulder gardens, trail splits, fords (`slowplan.js`) | `slowareas.md` |
 | friends (`buddy.js`) / pile-ups / voices and chatter | `friends.md` / `pileups.md` / `voices.md` (then `docs/voices.md`, `voices` skill) |
 | day and sunset / the Workshop, board colours / the sunset headlight | `time-of-day.md` / `workshop.md` / `headlight.md` |
-| the Watercolour / Cartoon / Storybook / Pixar / Low-poly art style | `style-watercolor.md` / `style-cartoon.md` / `style-storybook.md` / `style-pixar.md` / `style-lowpoly.md` (then `art-styles-plan.md`) |
+| Watercolour / Cartoon / Storybook / Pixar / Low-poly style | `style-watercolor.md` / `style-cartoon.md` / `style-storybook.md` / `style-pixar.md` / `style-lowpoly.md` (then `art-styles-plan.md`) |
 | memory / speed feel / board model / editor plan | `memory-budget.md` / `speed-feel.md` / `board-model.md` / `editor-plan.md` |
 | the title screen's steps (`menuflow.js`) / rider switching / Start at (`checkpoints.js`) | `menu.md` / `rider-loading.md` / `checkpoints.md` |
 | segment timing, the Times screen | `segments.md` |
 | tail drag, steep descents | `tail-drag.md` |
-| speed numbers, pushback, TOP / BEST / sound / controls / goofy / stepping off, the quick stop (`stepoff.js`) / the ambulance / health | `speed.md` / `sound.md` / `controls.md` / `goofy.md` / `step-off.md` / `ambulance.md` / `health.md` |
+| speed, pushback, TOP / BEST / sound / controls / goofy / step off, quick stop (`stepoff.js`) / ambulance / health | `speed.md` / `sound.md` / `controls.md` / `goofy.md` / `step-off.md` / `ambulance.md` / `health.md` |
 | how characters are built / motion on a straight | `characters.md` / `rider-motion.md` |
 | a controller in the menus, rumble / haptics | `controller.md` |
 | GPU cost, post chain, forest thinning | `graphics-pass.md` |
@@ -50,13 +50,13 @@ Read this file, then ONLY the docs for the job (`docs/features/`):
 
 **Open to-do from the owner: `docs/next.md`** (read it first).
 
-Elsewhere in `docs/`: `rules.md`, `gotchas.md`, `measurements.md`, `threejs.md` (before shadows, instancing, materials; read `node_modules/three`), `lessons.md`.
+Also `docs/`: `rules.md`, `gotchas.md`, `measurements.md`, `threejs.md` (shadows, instancing, materials; read `node_modules/three`), `lessons.md`.
 
 ## Quick facts
 
 - Run: `npm run dev` (:5173; `tools/wt-setup.sh` in a worktree) · ship: `publish` skill.
-- Where: `tools/where.mjs <kind>` (trail features), `src/world/land.js` (the world), `src/rider/physics.js` (the board), `src/main.js` (loop, `window.__tf`).
-- Screenshots only with `?frames=3`, `tools/shot.cjs` / `shotset.cjs`; no GPU: frame rate, sound, touch, gamepad are unverifiable (say so).
+- Where: `tools/where.mjs <kind>` (trail features), `world/land.js` (world), `rider/physics.js` (board), `main.js` (loop, `window.__tf`).
+- Screenshots: `?frames=3`, `tools/shot.cjs` / `shotset.cjs`; no GPU: frame rate, sound, touch, gamepad unverifiable (say so).
 
 ## Working with subagents
 
@@ -66,9 +66,9 @@ Brief each fully (it knows nothing else). Decisions and the final report stay he
 
 ## Commands
 
-`node tools/testsum.mjs [pattern]` prints failing tests and the first error line (full log saved): use it, not raw `npm test` (about 5 minutes). Other tools: `docs/measurements.md`.
+`node tools/testsum.mjs [pattern]`: failing tests, first errors (log saved); never raw `npm test` (about 5 minutes). Tools: `docs/measurements.md`.
 
-Skills: `.claude/skills/`. Hooks (`.claude/settings.json`): `session-start.sh` installs packages; `check-edit.sh` syntax-checks edited JS and runs the matching tests; a failure is real.
+Skills: `.claude/skills/`. Hooks (`.claude/settings.json`): `session-start.sh` installs; `check-edit.sh` checks edited JS, runs its tests; a failure is real.
 
 ## How the owner works
 
@@ -168,7 +168,7 @@ src/
   camera.js  chase camera, calm in a wipe-out
   hud.js  speed, battery, distance, TOP / BEST, toasts, subtitles
   audio.js  all sound, synthesised; voice sprites
-  voiceslice.js  voice lines cut from a sprite by byte range, decoded LRU
+  voiceslice.js  voice lines cut from a sprite, decoded LRU
   post.js  light shafts, bloom, grade
   chatter.js  who says what, when
   course.js  which ride: always the endless trail
@@ -190,10 +190,10 @@ src/
     sidewinder.js  the Sierra Sidewinder's profile
     sections.js  editor sections: format, sculpt math
     sectioncheck.js  sectionRidable(doc), with reasons
-    env.js  sun, sky, fog, shadow rig, shader patches, shared GLSL
-    terrain.js  quadtree ground tiles, scanned ground material
+    env.js  sun, sky, fog, shadows, shader patches, GLSL
+    terrain.js  quadtree ground tiles, scanned material
     trees.js  tree prototypes
-    forest.js  trees: placement, thinning, 3 LODs, trunk collision
+    forest.js  trees: placement, thinning, LODs, trunks
     groundcover.js  scanned props, grass and flower cards
     meadowcards.js  Valley meadow cards: tiles, picks
     water.js  water surfaces per 32 m cell
@@ -247,16 +247,12 @@ tools/
   where.mjs  a trail feature's count, positions
   shot.cjs shotset.cjs  headless screenshots (software GL)
   soundlevel.cjs cullcheck.cjs gpucost.cjs cpuframe.cjs imgdiff.mjs  measure
-  swim.cjs  how much a painted style swims
-  section_check.mjs  check an editor section, --ride rides it
+  section_check.mjs  check an editor section (--ride)
   ship.mjs merge_branch.mjs wt-setup.sh  ship, merge, worktree
-  make-artifact.mjs sw-manifest.mjs make_icons.mjs
   pack_ground.py pack_structures.mjs build_props.mjs bake_valley_cards.mjs  asset packs
   build_riders.mjs rider_kit.mjs  rider characters
   rider_rootbeer.mjs rider_bolt.mjs rider_ranger.mjs rider_pixie.mjs rider_howlau.mjs rootbeer_pads.py rider_howlau_blender.py
   voices.mjs voice_add.mjs voicelib.mjs voices_align_el.mjs voices_cut_gaps.mjs voice_levels.mjs  voices
-  grades.mjs tailride.mjs  grades by kind; autopilot with tail drag
-  sidewinder_profile.mjs  the Sidewinder GPX
   docs_diff.mjs  proves a reshuffle lost nothing
 editor/
   README.md  the trail editor (/editor/)
@@ -274,15 +270,15 @@ public/
 
 ## Rules that keep it working
 
-**Headless-testable core** (tests and autopilot depend on it) must not import three.js or touch the DOM: `util.js`, `controls.js`, `adapt.js`, `ambulance.js`, `health.js`, `voiceslice.js`, `course.js`, `timeofday.js`, `boardstyle.js`, `styles.js`, `menuflow.js`, `riderload.js`, `padnav.js`, `rumble.js`, `segments.js`, `pileup.js`, `chatter.js`, `rider/{physics,buddy,idle,dims,ragdoll}.js`, `world/{land,fauna,passersby,lakeplan,paper,treemetrics,sidewinder,skillplan,brushplan,slowplan,bermjumps,burnplan,meadowcards,vistaplan,sections,sectioncheck,sectionload}.js`, `tutorial.js`.
+**Headless-testable core** (tests and autopilot depend on it) must not import three.js or touch the DOM: `{util,controls,adapt,ambulance,health,voiceslice,course,timeofday,boardstyle,styles,menuflow,riderload,padnav,rumble,segments,pileup,chatter,tutorial}.js`, `rider/{physics,buddy,idle,dims,ragdoll}.js`, `world/{land,fauna,passersby,lakeplan,paper,treemetrics,sidewinder,skillplan,brushplan,slowplan,bermjumps,burnplan,meadowcards,vistaplan,sections,sectioncheck,sectionload}.js`.
 
-**One world function.** Physics, meshing and placement all sample `land.js`; a mesh never has its own ground. Endless: per-cell, seeded, `CellCache`.
+**One world function.** Physics, meshing, placement all sample `land.js`; no mesh has its own ground. Endless: per-cell, seeded, `CellCache`.
 
-**Places** (`land.js` `placeAt`, `PLACE_ORDER`) arrive every 520 m: a record of numbers everything reads (deeper than `WADE_DEPTH`: a wipe-out, cause `water`). Rules (`docs/rules.md`):
+**Places** (`placeAt`, `PLACE_ORDER`) every 520 m: numbers everything reads (past `WADE_DEPTH`: a wipe-out, `water`). Rules (`docs/rules.md`):
 - Shape wide things on `offTrail`, never `nearestTrail`; water sits in a basin and crosses on a bridge.
 - **The riding surface must never step along the trail** (`_advance` treats a real step as a wall over `STEP_MAX`). No downloads.
 
-**Things on the tread have two halves that must agree.** Rocks and root mats: `land.js` owns the list (`trailObstacles`), physics adds it, `groundcover.js` draws it. Change a shape in `land.js` only.
+**Things on the tread have two halves that must agree.** Rocks, root mats: `land.js` `trailObstacles` (physics adds, `groundcover.js` draws); change shapes there.
 
 **Riding switch is just riding** (the owner: "you should be able to go just as fast backwards. That is just riding switch"). `BoardSim.step` mirrors its speed laws by `sw = travelSign`: same pushback, buzz and nosedive either way (`tests/physics.test.mjs`).
 
@@ -292,7 +288,7 @@ release jump right as i hit the rock for maximum bonk. If i also push the stick 
 moment I get an extra bonk boost." The RELEASE is the jump (`sim.preload`); a release from 0.14 s before
 to 0.1 s after the wheel meets a rock or root is a bonk (held through: a knock, a speed wobble over 20 mph (saved by easing off or holding jump): "Spots like this over 18mph and not actually bonking these things should cause me to lose control.  Maybe not fall, but get squirrelly for sure."; "don't have me wobbling when on the trail at speed.  it is annoying.  It should only happen when I am off trail or running over rocks and logs and such"; "the wobble is to fast back and forth.  It is like a spaz" (`SW_HZ` 2.2); before it "I am also not having any issues with hitting rocks or logs when going over 20mph like we talked about"; then "and still, when I am going over 20mph and run over logs and rocks in the trail, I should loose balance and bail if I do not slow down or press jump to lower myself"; "And do roots cause wobble?  They should"); at a lip it adds the hop.  Landing crooked bails ("When i land at an angle i should bail. The faster i am going the less the angle needs to be"): air steering past the takeoff carve twists the nose; over `landAngle(speed)` is cause `sideways`. Details: `docs/features/controls.md`.
 
-**Sign conventions** live in the header of `physics.js`; change one only with `tests/physics.test.mjs`.
+**Sign conventions**: `physics.js`'s header; change one only with `tests/physics.test.mjs`.
 
 **Shaders, LOD, foliage**: `docs/rules.md` (one GLSL copy, `PUSH_GLSL`, `installShaderPatches()`, `customProgramCacheKey`, one LOD metric, no plant waves).
 
@@ -468,7 +464,7 @@ Details: `docs/features/style-watercolor.md`.
 
 ### Cartoon, Storybook, Pixar, Low-poly (art styles)
 (Cartoon, the owner: "try a different art style that is a bit more cartoony.  Rounded and smooth.  Bright and colorful.  Same game, same layout, just different style."; "for cartoony i an thinking pixarish?". The other three: "Those are ok. Keep them. Make new branches though for 3 more. You used all the same objects. I was thinking you would make all new objects. That everything would look different and have different geometry. The trail and mechanics would be the same but all the objects would change. To look more like the reference images we had."; "It is a full re-imagine of the worlds look and feel."; Pixar: "Like for the pixar one, if the characters end up looking like this as an example of how radically different i am willing to let you go, i would not be surprised.") `src/storybook/`, `src/toon/`, `world/paper.js`, `lowpoly.js`, `treemetrics.js`; `tests/storybook.test.mjs`, `toon.test.mjs`, `paper.test.mjs`.
-Must not break (all four): Original's shader text byte for byte; the same colliders as Original (the collider hash); one style knob set at a time (`STYLE` / `ART` / `PAPER_STYLE`, `timeofday.js`).
+Must not break (all four): Original's shader text byte for byte; Original's colliders (the collider hash); one style knob at a time (`STYLE` / `ART` / `PAPER_STYLE`, `timeofday.js`).
 Details: `style-cartoon.md`, `style-storybook.md`, `style-pixar.md`, `style-lowpoly.md`.
 
 ### Headlight
@@ -543,18 +539,19 @@ Then "I was thinking it was just michelle and pixie, no rootbeer.  Michelle just
 Then "The tutorial was suppose to take place in a big empty area with just a few rocks to learn to bonk.  No trail.  A whole new area just for the tutorial": its own field (`setTutorialField`).
 Then "for the bonk tutorial don't do the two quick rocks in a row, I had no idea what i was doing wrong.  Just do one rock at the first pole and one at the second pole to repeat.  On the explaination of nosedive, make the nosedive word in all caps.  Maybe less text in the explaination as that is a bit much.  I would start them facing away from the sun as it is a bit hard to see.  When they say ride the trail you should still be Pixie and michelle and then add rootbeer as a friend.  and that first ride should be in the daytime not sunset.  Add another part of the tutorial to explain how hitting a rock, log etc at speed will cause a wobble and how to stop it.": `TUT`, `TUTORIAL_RIDE`.
 Then "I would just do the tutorial with the day time settings." and "At the end of the Tutorial Have Michelle tell Pixie she is ready to hit the trails but to take it SLOW to start.  And then maybe ask it she wants Redwood or Skyline mode before heading to the trail": Day; the finish card rides in the mode picked (saved).
+Playground: "start pixie after the skill items so she can warm up more.  remove every other pole so they are spaced more.  And make the whole middle just dirt, no flowers or grass with some rocks, logs, skill items, etc.  For this tip, make the bold text just be: Play around in the skill park to get the hang of the controls.  Go ahead and record that line that is there for Michelle as well."; "yes I want to add some things to bonk and ride over in the middle as well"; "I wanted the trail around in a circle like you had it, but in the middle make it the darker dirt or green grass with no flowers or grass objects, just totally flat": `PLAY`.
 Must not break: no field = the world; no records; never forced.
 Also on the art style page ("Put the tutorial on the art style screen"; "It always takes place in default art style"): `#launchLearn`. Add-to-Home-Screen hint on the launch page (`#launchA2hs`; "It is impossible to play in landscape in browser").
 Details: `docs/features/tutorial.md`.
 
 ## Gotchas learned the hard way
 
-- **Stale builds.** Commit before building; quote the title screen's `build <short commit>` with each link (`docs/gotchas.md`).
+- **Stale builds.** Commit before building; quote the title's `build <commit>` with each link (`docs/gotchas.md`).
 - **Load order is a feature.** Tree photos, ground textures and **the characters** block the title screen (the owner: "the characters need to all
   be loaded before it starts. It is weird without them"); a switch shows a stand-in at once (the owner: "The characters take to long to load when
   switching. Need to have a placeholder that goes there or something else"). `docs/features/rider-loading.md`, `docs/gotchas.md`.
-- **The service worker keeps the files on the phone** (`?nosw` turns it off). **Publishing the artifact must always send `sw-manifest.json`** (and `sw.js` when changed). `docs/gotchas.md`.
+- **The service worker keeps files on the phone** (`?nosw`: off). **A publish always sends `sw-manifest.json`** (and a changed `sw.js`). `docs/gotchas.md`.
 - **Never put a time limit on a download** (`docs/gotchas.md`).
 - three r187: use `PCFShadowMap` (not `PCFSoftShadowMap`) and `THREE.Timer` (not `Clock`).
 - More: `docs/gotchas.md`, `tools/cullcheck.cjs`.
-- Title-screen picks bind by their data attribute only (`button[data-q]`, ...): `docs/gotchas.md`.
+- Title picks bind by data attribute only (`button[data-q]`, ...): `docs/gotchas.md`.

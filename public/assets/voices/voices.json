@@ -3,11 +3,11 @@
   "file": "voices/michelle.mp3",
   "level": {
    "44100": {
-    "rms": 0.14176,
+    "rms": 0.141707,
     "peak": 0.92198
    },
    "48000": {
-    "rms": 0.141764,
+    "rms": 0.14171,
     "peak": 0.930217
    }
   },
@@ -657,6 +657,13 @@
      "t": 265.735,
      "d": 11.86,
      "text": "You're ready to hit the trails, Pixie. Just take it SLOW to start. So... Redwood or Skyline? Redwood keeps your speed down, so no NOSEDIVE to worry about. Skyline is full speed."
+    }
+   ],
+   "tutPlay": [
+    {
+     "t": 278.038,
+     "d": 2.98,
+     "text": "Now play! Lap it as long as you like."
     }
    ]
   }

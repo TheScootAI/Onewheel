@@ -339,8 +339,9 @@ The owner (2026-12-05): "In the tutorial, after they finish everything have some
 - **When.** After the debrief card's **Got it** (and after a Skip from the pushback step), the beat is `play`: the board is
   put at the playground's start behind the fade (`{ reset: 'play' }`), and the player rides free for as long as they like.
   Nothing to finish, no records, no health, no ambulance, never forced. The strip reads "Playground · ride free",
-  Michelle: "Now play! Lap it as long as you like." (not recorded: silent), and what is there, ending "Ready? Press P" /
-  "Press Options" / "Tap Ready for the trail" (`controlNames(...).pause`).
+  Michelle: "Now play! Lap it as long as you like." (said out loud once a run: key `play`, event `tutPlay`, `michelle.11`;
+  not again after Keep riding, `main.js` `tutPlaySaid`), and in bold, the same on every device: "Play around in the skill
+  park to get the hang of the controls." (until 2026-12-05 later: what is there and "Ready? Press P" / ...).
 - **Where** (`tutorial.js` `PLAY`, `playgroundAt(t)`, `playgroundPlace(x, z)`, `playgroundSpot`, `playgroundDef`): a
   stadium loop on the field's level floor, its middle 75 m to the lesson line's left (world x -1504, z 5800; its nearest
   edge 49 m from the line and the pushback run), two 70 m straights joined by half circles of 20 m radius: **265.7 m** round,
@@ -349,14 +350,31 @@ The owner (2026-12-05): "In the tutorial, after they finish everything have some
   field (`tutorialFieldDef().play`, `land.js` `setTutorialField`): nothing appears mid-ride.
   | t (m) | what |
   | --- | --- |
-  | 2 | the start (`PLAY.START`) |
+  | 66 | the start (`PLAY.START`): past the timber, 76 m of straight and bend to warm up on before the first pole |
   | 10, 28, 50 | a **seesaw** (6.6 m), a **skinny** balance beam (10 m) and a **log** ride (9.5 m), on the dirt's centre line, the -z straight |
-  | 142 to 174 | five **slalom poles** 8 m apart on the centre line, the +z straight |
+  | 142, 158, 174 | three **slalom poles** 16 m apart on the centre line, the +z straight (five 8 m apart until 2026-12-05 later) |
   | 190, 234 | one **rock** each (the lesson's kind, 0.18 m), 44 m apart, a marker post 1.5 m inside each |
   | -2 ... 244 | nine **signs** 6.5 m outside: LEAN, SKILLS, JUMP, PUSHBACK, LOOK, STEER, BONK, WOBBLE, TAUNT |
-- **The dirt is paint only.** `fldGroundHeight` writes the loop's distance into its `t` (scaled so the 1.1 m half width
-  reads as the trail's 0.8 m), so `terrain.js` paints a ribbon of trail dirt; the ground's height does not change (the floor
-  is dead level under it) and `fldSurfaceHeight` still rides it firm. `tutorialFieldCover` keeps grass off it (2).
+- **A dirt ring round a flat, bare middle.** The owner (2026-12-05, later): "start pixie after the skill items so she can
+  warm up more.  remove every other pole so they are spaced more.  And make the whole middle just dirt, no flowers or grass
+  with some rocks, logs, skill items, etc.  ..."; then "yes I want to add some things to bonk and ride over in the middle as
+  well"; then "I wanted the trail around in a circle like you had it, but in the middle make it the darker dirt or green
+  grass with no flowers or grass objects, just totally flat". A whole dirt pad was tried and taken back: the ring is trail
+  paint as before, and the middle is the field's own ground (green), with no cards.
+  - **The ring is paint only.** `fldGroundHeight` writes the loop's distance into its `t` (scaled so the 1.1 m half width
+    reads as the trail's 0.8 m), so `terrain.js` paints a ring of trail dirt (`groundHeight`'s `t` is read only there);
+    the ground's height does not change and `fldSurfaceHeight` still rides it firm.
+  - **The middle** is the floor (dead level: `groundHeight` is exactly the field's `h` all over it) and
+    `tutorialFieldCover` is 2 (bare: no grass, flowers, ferns or other cards) over the ring and everything inside it.
+    Outside the ring the field's short grass and flowers as before. Green ground, not a darker dirt: the terrain has
+    no second dirt colour to paint, and the green reads apart from the trail ring.
+  - **Things in the middle** (`PLAY.MID_ROCKS`, `MID_ROOTS`, `MID_SKILLS`; x, z from the loop's middle, world x -1504,
+    z 5800): a spine down the middle along z, ridden either way, cut into from a bend or a straight: rocks at z -28,
+    -14 and 22, root mats at -21 and 29 (lying across the spine), a **seesaw** from z -8 and a low **beam** (`beam`, 11 m,
+    0.3 m up) from z 5; off it a rock at (-9, -6) and (9, 10), a root mat at (9, -20). All 11 m and more inside the
+    ring's centre line, clear of every spot. Rocks and roots are `rocks` records with `mid: true` (laid by
+    `setTutorialField` as the loop's: `obstacleAt`, `trailObstacles`, drawn as any field rock or root); the timber is
+    two more `skills` records on the floor (ids `play-mid-*`).
 - **The timber** is the skills features' own (`skillplan.js` `skillRecord`, as an editor section's): laid on the floor
   (`y0` the floor, grade 0) by `fldSurfaceHeight` with `skillDeck`; drawn by `skills.js`, kept clear by `skillDistance` /
   `skillTimber` and known to the friends' `skillNear`, all through `sectionSkills()` (the field's when it is laid; a section
@@ -384,10 +402,17 @@ The owner (2026-12-05): "In the tutorial, after they finish everything have some
   start, the strip "Playground · ride free" with Ready for the trail (44 px); ridden 76 m round, a fall, back at the spot at
   66 m facing round the loop; P, the pause card's Ready for the trail, the finish card, Esc: back to the playground, riding.
   No page errors. Screenshots: the dirt loop, the seesaw on it with its pegs, the signs, Michelle beside Pixie.
+  (That drive was before 2026-12-05's later changes, the start then at 2.) Since: screenshots after `__tf.tutorial.play()`
+  and the fade (844 x 390): Pixie at t 66 on the trail ring facing the bend, Michelle 3 m to her right, the strip's
+  new tip, the middle green and bare (no cards) left of the ring, flowers right of it; from inside and from above, the
+  ring clear against the middle, the middle's seesaw, root mats and rocks on the flat ground, the three poles. No page errors. The voice line after Keep riding was not driven.
 - `__tf.tutorial.play()`: straight to the playground (screenshots, drives).
 - **Tests** (`tests/tutorial.test.mjs`): the `play` beat (after the debrief, free, falls to a spot, off the floor to the
-  start, Ready for the trail, Keep riding, the pushback step skipped to it, the strip per device); the loop's own frame
-  and the spots; laid (level timber, no step round the whole loop at 2 cm, dirt `t`, signs solid, nothing without the
+  start, Ready for the trail, Keep riding, the pushback step skipped to it, the strip per device, the tip word for word); the loop's own frame
+  and the spots; the start past the timber, a spot, 60 m and more before the first pole; the poles 16 m apart; the ring and
+  the middle (a grid inside: bare, exactly the floor's height, not trail paint; the ring trail paint all round; cover 4 m
+  outside); the middle's things (counts; 11 m and more inside the line, clear of the start and spots; in `obstacleAt` and
+  `trailObstacles`; the timber level, no step along it) and a ride down the spine at 10 mph over all of it, no fall; laid (level timber, no step round the whole loop at 2 cm, dirt `t`, signs solid, nothing without the
   field); an autopilot (`BoardSim`, the signs as colliders) lapping it twice at 10 mph over the seesaw, the skinny, the log
   and both rocks without a fall, Michelle beside her never down and never through her.
 - **Changed tests:** the debrief now leads to `play` (not `finish`); the finish card's buttons gained `keep`; the strip's
@@ -412,7 +437,7 @@ The owner (2026-12-05): "In the tutorial, after they finish everything have some
     `hands()` (m between each pair of hands, the phase, how far apart the two boards are).
 - `src/times.js` `showCard` (a button's `ride`: a second ride button, not dimmed); `index.html` `#learnBtn`, `#tut` and the card CSS.
 - `TUTORIAL_VOICE`, `tutorialVoice` (`tutorial.js`); `main.js` `tutVoice`; `audio.js` `overPause`, `isReady`.
-- `tests/tutorial.test.mjs` (31 tests; "the spoken lines" checks every key against voices.json and the strip); `tests/helpers.mjs` `hitObstacle` starts a field rock's run on the field. `.claude/hooks/check-edit.sh` maps `tutorial.js` to it.
+- `tests/tutorial.test.mjs` (34 tests; "the spoken lines" checks every key against voices.json and the strip); `tests/helpers.mjs` `hitObstacle` starts a field rock's run on the field. `.claude/hooks/check-edit.sh` maps `tutorial.js` to it.
 
 ## Rules that must not break
 

@@ -92,13 +92,20 @@ export const PLAY = {
   half: 35, // m: half the length of each straight
   R: 20, // m: the bends' radius (at the middle of the dirt)
   HALF_W: 1.1, // m: half the dirt's width
-  START: 2, // t: where the playground starts (stood still, facing round it)
+  START: 66, // t: where the playground starts (stood still, facing round it): past the timber, a straight and a bend to warm up on before the poles (the owner: "start pixie after the skill items so she can warm up more")
   SKILLS: [['seesaw', 10], ['skinny', 28], ['log', 50]], // [kind, t where its timber starts] on the -z straight
-  POLES: [142, 150, 158, 166, 174], // t: slalom poles on the dirt's centre line (the +z straight)
+  POLES: [142, 158, 174], // t: slalom poles on the dirt's centre line (the +z straight), 16 m apart (the owner: "remove every other pole so they are spaced more")
   ROCKS: [190, 234], // t: one rock each, apart (the owner, of the lesson: "don't do the two quick rocks in a row")
   ROCK_MARK: 1.5, // m inside the loop: a marker post beside each rock (as the lesson's)
   SIGN_OUT: 6.5, // m outside the dirt's centre line: the signs' posts (Michelle rides 3 m outside the player)
   SIGNS: [['tut-lean', -2], ['skills', 20], ['tut-jump', 44], ['tut-push', 86], ['tut-look', 116], ['tut-steer', 134], ['tut-bonk', 180], ['tut-wobble', 212], ['tut-taunt', 244]],
+  // The middle (the owner: "yes I want to add some things to bonk and ride over in the middle as well"): a spine of things
+  // down the dirt pad's middle (x = the loop's middle, along z, either way), cut into from either bend or a straight, and
+  // two more off it. Each [dx, dz] from the loop's middle; a root mat ([dx, dz, yaw]: lying across `yaw`'s way); timber
+  // [kind, dx, dz where it starts], running +z. All 11 m and more inside the loop's centre line: a lap never meets them.
+  MID_ROCKS: [[0, -28], [0, -14], [0, 22], [-9, -6], [9, 10]],
+  MID_ROOTS: [[0, -21, 0], [0, 29, 0], [9, -20, 0]],
+  MID_SKILLS: [['seesaw', 0, -8], ['beam', 0, 5]],
   SPOTS: [2, 66, 100, 134, 182, 224], // t: where a fall puts the board back (the nearest one at or behind where it happened): clear of timber, poles and rocks
 };
 PLAY.LENGTH = 4 * PLAY.half + 2 * Math.PI * PLAY.R;
@@ -153,6 +160,10 @@ export function playgroundDef() {
     return { id: 'play-' + kind, kind, x0: p.x, z0: p.z, ux: Math.sin(p.yaw), uz: Math.cos(p.yaw) };
   });
   const rocks = PLAY.ROCKS.map((t, i) => ({ id: 'play-rock' + (i + 1), ...playPoint(t, 0), size: ROCK_SIZE }));
+  // the middle's (PLAY.MID_*): rocks and root mats laid as the loop's are (land.js setTutorialField: obstacleAt, trailObstacles), timber as its
+  for (const [i, [dx, dz]] of PLAY.MID_ROCKS.entries()) rocks.push({ id: 'play-mid-rock' + (i + 1), x: PLAY.x + dx, z: PLAY.z + dz, size: ROCK_SIZE, mid: true });
+  for (const [i, [dx, dz, yaw]] of PLAY.MID_ROOTS.entries()) rocks.push({ id: 'play-mid-root' + (i + 1), kind: 'root', x: PLAY.x + dx, z: PLAY.z + dz, yaw, mid: true });
+  for (const [kind, dx, dz] of PLAY.MID_SKILLS) skills.push({ id: 'play-mid-' + kind, kind, x0: PLAY.x + dx, z0: PLAY.z + dz, ux: 0, uz: 1, mid: true });
   const poles = [...PLAY.POLES.map((t) => playPoint(t, 0)), ...PLAY.ROCKS.map((t) => playPoint(t, -PLAY.ROCK_MARK))].map(({ x, z }) => ({ x, z, toward: Math.sign(PLAY.x - x) || 1 }));
   const signs = PLAY.SIGNS.map(([kind, t]) => {
     const p = playPoint(t, PLAY.SIGN_OUT);
@@ -495,7 +506,7 @@ export class Tutorial {
       push: [a, 'Last one. The board has a speed limit, and it tells you.', `Lean all the way forward with ${names.go} and go as fast as you can. Feel for the buzz.`],
       bail: [b, 'For science!', 'Keep it pinned, all the way, until you bail.'],
       debrief: [a, 'And that is why we wear helmets.', ''],
-      play: [a, 'Now play! Lap it as long as you like.', `Poles to weave, rocks to bonk, a seesaw, a beam and a log. The signs say it all again. Ready? ${names.pause === 'the pause button' ? 'Tap Ready for the trail' : `Press ${names.pause}`}.`],
+      play: [a, 'Now play! Lap it as long as you like.', 'Play around in the skill park to get the hang of the controls.'], // (the owner: "make the bold text just be: ...")
       finish: [a, 'You’re a natural. Mostly. Now: Redwood or Skyline?', ''],
     }[this.beat];
     const pre = { missed: 'Missed it. A bit faster, and let go right at the rock! ', room: 'Out of field. Again, and keep it pinned! ', field: 'Back to the lesson. ', again: '', slow: `No wobble: faster, over ${spd(20)}! `, bonked: 'That was a bonk: this time no jump! ', wobbled: 'It threw you. Ease off as soon as it wobbles! ' }[this.note] || '';
@@ -589,6 +600,7 @@ export const TUTORIAL_VOICE = {
   'note:again': [0, 'tutAgain', "You're okay! Let's go again."],
   bail: [1, 'tutBail', 'For science!'],
   'card:finish': [0, 'tutFinish', "You're ready to hit the trails, Pixie. Just take it SLOW to start. So... Redwood or Skyline? Redwood keeps your speed down, so no NOSEDIVE to worry about. Skyline is full speed."],
+  play: [0, 'tutPlay', 'Now play! Lap it as long as you like.'], // (the playground; the owner: "Go ahead and record that line that is there for Michelle as well")
 };
 /** The spoken line for `key` (TUTORIAL_VOICE) by the riders [the friend who teaches, the player's rider] as ids: { character, event, text } or null. */
 export function tutorialVoice(key, ids) {
