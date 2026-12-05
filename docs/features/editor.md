@@ -24,10 +24,11 @@ Nothing under `src/`, `public/`, `index.html`, `vite.config.js`, `package.json`,
 - `editor/sample-section.json` — 5-feature passing sample section in `z = 3790..3960` (`rock`, `root`, `kicker`, `berm`, `drop`; all 5 built by the game with 0 dropped and 0 validation issues).
 - `editor/placement.js` (pure) — guided placement and the Test ride gate: asks the game where a thing can go (see "Guided placement").
 - `editor/README.md` — quick start, keys, and format summary.
+- **Pump track circuits, drawn read-only (2026-12-05).** The owner: "I wanted to edit the pump track circle trail near 1332m but it does not show in the editor". `editor/world.js` `pumpCircuits(z0, z1)` reads each circuit from land.js's own record (`trailPumps(...).circuit`, `circuitPoint`, `CIRCUIT_LAP`, and `CIRCUIT_SHAPE`, a read-only export of its constants: no copy of the maths); `viewport.js` `_buildCircuits` draws the lap's centre line, the spur, the turns' walls (0.6 m to the crest), a tick per roller crest and a "Pump circuit 86 m" label, heights from the game's ground; the terrain strip widens on the circuit's side to the lap's furthest point + 16 m (`CIRCUIT_MARGIN`; with no circuit in view the strip is as before) and colours the circuit's tread and walls. The Real trail list has "Pump circuit (86 m lap)": a click frames the loop, F frames it again while nothing is selected. Nothing can be selected or edited yet (design: `docs/handoff/editor-world-edits.md` on branch `claude/editor-world-edits-design`, Phase 1). Test: `tests/editor-world.test.mjs` (every drawn point on the game's centre line, 9.5 m clear of the trail, found by `pumpCircuitAt`).
 
 ### Tests
 
-Run with `node tools/testsum.mjs editor` (all pure headless Node tests using `node:test` + `node:assert/strict`, 31 tests across 6 files):
+Run with `node tools/testsum.mjs editor` (all pure headless Node tests using `node:test` + `node:assert/strict`, 34 tests across 6 files):
 
 - `tests/editor-world.test.mjs` — pins `leftSign() === +1` against `src/rider/physics.js`, `nearestTrail`, and real left/right `trailBerms` (`trailDX` slope and `outside` sign); verifies `centreLine` monotonicity and `trailX`/`trailHeight` agreement; verifies `realFeatures` returns sorted records with finite ordered footprints `[s0, s1]`.
 - `tests/editor-schema.test.mjs` — pins format constants, `parse(serialize(doc))` deep-equal round-trip (including `sample-section.json`), multi-error reporting from `parse()`, and `defaults()`.

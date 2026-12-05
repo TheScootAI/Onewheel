@@ -572,7 +572,7 @@ export class Panels {
       ? realMajor
           .slice(0, 40)
           .map(
-            (f) => `<div class="feat-item" data-real-s="${f.s}">
+            (f) => `<div class="feat-item" data-real-s="${f.s}"${f.kind === 'circuit' ? ` data-real-circuit="${f.data.k}" title="Frame the circuit (F frames it again)"` : ''}>
               <span class="feat-name muted">${escapeHtml(f.label)}</span>
               <span class="feat-s">${f.s.toFixed(0)}</span>
             </div>`,
@@ -636,7 +636,11 @@ export class Panels {
       };
     });
     this.listEl.querySelectorAll('[data-real-s]').forEach((el) => {
-      el.onclick = () => this.viewport.focusS(Number(el.dataset.realS), 42);
+      el.onclick = () => {
+        // a pump track's circuit (read-only): frame the whole loop
+        if (el.dataset.realCircuit) this.viewport.focusCircuit(Number(el.dataset.realCircuit));
+        else this.viewport.focusS(Number(el.dataset.realS), 42);
+      };
     });
   }
 

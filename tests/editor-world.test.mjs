@@ -7,6 +7,7 @@ import {
   featureCounts,
   leftSign,
   nearestTrail,
+  pumpCircuits,
   realFeatures,
   sideToSign,
   trailDX,
@@ -14,7 +15,7 @@ import {
   trailPoint,
   trailX,
 } from '../editor/world.js';
-import { trailBerms } from '../src/world/land.js';
+import { trailBerms, trailPumps, circuitNearest, CIRCUIT_LAP, CIRCUIT_SHAPE, pumpCircuitAt } from '../src/world/land.js';
 
 test('leftSign agrees with the real trailX and the physics.js sign convention', () => {
   // physics.js header: heading = (sin yaw, 0, cos yaw), +Z nose, +Y up, +X left of nose.
@@ -77,4 +78,38 @@ test('realFeatures returns the game lists for a range, each with kind and s', ()
   const summary = describeRange(0, 600);
   assert.ok(summary.includes('z 0-600'));
   assert.ok(summary.includes('berm'));
+});
+
+test('pumpCircuits draws the game\'s own circuit: the first pump track\'s loop, in range, beside the trail', () => {
+  // the owner: "I wanted to edit the pump track circle trail near 1332m but it does not show in the editor"
+  const [p] = trailPumps(1250, 1520);
+  assert.ok(p && p.circuit, 'the first pump track has a circuit');
+  const list = pumpCircuits(1250, 1520);
+  assert.equal(list.length, 1);
+  const c = list[0];
+  assert.equal(c.k, p.k);
+  assert.equal(c.lap, CIRCUIT_LAP);
+  assert.equal(Math.round(c.lap), 86);
+  assert.ok(c.bounds.z0 <= 1332 && c.bounds.z1 >= 1332, 'its footprint covers z 1332');
+  // every point drawn is on the game's centre line (circuitNearest d 0), off the trail by the circuit's clearance
+  const o = {};
+  for (const q of c.line) {
+    circuitNearest(p.circuit, q.x, q.z, o);
+    assert.ok(Math.abs(o.d) < 1e-6, `t ${q.t} on the centre line`);
+    assert.ok(Math.abs(nearestTrail(q.x, q.z, {}).d) >= 9.5 - 1e-6, `t ${q.t} keeps clear of the trail`);
+    assert.ok(Math.abs(Math.hypot(q.nx, q.nz) - 1) < 1e-9 && q.nx * (q.x - c.centre.x) + q.nz * (q.z - c.centre.z) > 0, 'normal points out of the loop');
+  }
+  assert.ok(pumpCircuitAt(c.line[10].x, c.line[10].z), 'the game finds the circuit where it is drawn');
+  // the side: +1 is left (+x), as the trail's sideToSign
+  assert.equal(Math.sign(nearestTrail(c.centre.x, c.centre.z, {}).d), Math.sign(c.side * sideToSign('left')));
+  assert.equal(c.rollers.length, 2 * CIRCUIT_SHAPE.rollers);
+  assert.equal(c.turns.length, 2);
+  assert.ok(c.far > 9.5 && c.far < 60);
+  // a range that starts inside the pump zone still finds it; one clear of the footprint does not
+  assert.equal(pumpCircuits(1340, 1350).length, 1);
+  assert.equal(pumpCircuits(1400, 1500).length, 0);
+  assert.equal(pumpCircuits(0, 31200).length, trailPumps(0, 31200).filter((q) => q.circuit).length);
+  const real = realFeatures(1250, 1520).filter((f) => f.kind === 'circuit');
+  assert.equal(real.length, 1);
+  assert.equal(real[0].label, 'Pump circuit (86 m lap)');
 });

@@ -6,6 +6,8 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import {
   SECTION_BUILDS,
   TRAIL_HALF_WIDTH,
+  CIRCUIT_SHAPE,
+  pumpCircuits,
   sideToSign,
   trailX,
   waterAt,
@@ -15,6 +17,9 @@ import { createShaper } from './shaper.js';
 // Terrain strip dimensions around the shaped centre line (~72 m wide so off-trail hills have room on both sides).
 const STRIP_HALF_WIDTH = 36; // m each side of shapedX(z)
 const X_STEP = 2; // m across the trail
+// Beside a pump track's circuit the strip reaches this far past the lap's furthest point (the circuit's
+// pad and the blend back to the land: land.js CIRCUIT_SHAPE pad + blend is 15.5 m), so the loop is never cut off.
+const CIRCUIT_MARGIN = 16;
 const SNAP_STEP = 0.5; // m grid snap along trail & lateral offsets
 const HEIGHT_SNAP = 0.25; // m grid snap for vertical height edits
 
@@ -22,6 +27,7 @@ const HEIGHT_SNAP = 0.25; // m grid snap for vertical height edits
 const REAL_COLORS = {
   berm: 0xd98a3c,
   pump: 0xc270d6,
+  circuit: 0xc270d6,
   flow: 0x3ec2b8,
   steep: 0xd94848,
   long: 0xc93b6b,
@@ -136,6 +142,8 @@ export class Viewport {
     this.doc = null;
     this.shaper = createShaper({ zone: { a: 0, b: 600 } });
     this.real = [];
+    this.circuits = []; // editor/world.js pumpCircuits(z0, z1): drawn read-only
+    this._realFocus = null; // a circuit picked from the Real trail list: F frames it while nothing is selected
     this.mine = [];
     this.blockers = [];
     this.startZ = null;
@@ -307,6 +315,7 @@ export class Viewport {
     this.z0 = a;
     this.z1 = b;
     if (changed) {
+      this.circuits = pumpCircuits(a, b);
       this._buildTerrain();
       this._buildTrailLine();
       this._drawProfile();
@@ -443,6 +452,7 @@ export class Viewport {
 
   /** Highlight any selected item: either string featureId or { kind, id }. */
   select(sel) {
+    if (sel) this._realFocus = null;
     if (typeof sel === 'string') {
       this.selected = { kind: 'feature', id: sel };
       this.selectedId = sel;
@@ -490,6 +500,7 @@ export class Viewport {
 
   frameSelection() {
     if (!this.selected) {
+      if (this._realFocus) return this.focusCircuit(this._realFocus);
       this.frameRange();
       return;
     }
@@ -514,6 +525,17 @@ export class Viewport {
     const midS = (this.z0 + this.z1) * 0.5;
     const span = Math.max(60, this.z1 - this.z0);
     this.focusS(midS, Math.min(550, span * 0.65));
+  }
+
+  /** Frame a pump track's circuit (an entry of this.circuits, or its k) and remember it for F. */
+  focusCircuit(c) {
+    if (typeof c === 'number') c = this.circuits.find((q) => q.k === c);
+    if (!c) return;
+    this._realFocus = c;
+    const { x0, x1, z0, z1 } = c.bounds;
+    const x = (x0 + x1) / 2;
+    const z = (z0 + z1) / 2;
+    this.focusPoint({ x, y: this.shaper.groundAt(x, z), z }, Math.max(x1 - x0, z1 - z0) * 1.05);
   }
 
   focusS(s, dist = 60) {
@@ -566,13 +588,36 @@ export class Viewport {
     const span = Math.max(10, this.z1 - this.z0);
     const zStep = span > 1800 ? 4 : span > 900 ? 3 : 2;
     const nz = Math.max(2, Math.ceil(span / zStep) + 1);
-    const nx = Math.round((STRIP_HALF_WIDTH * 2) / X_STEP) + 1;
+    // The strip is STRIP_HALF_WIDTH each side, wider on a circuit's side along it: every row has the same
+    // nx vertices, spread evenly over its own [-halfR(z), halfL(z)] (X_STEP apart in the widest row, closer
+    // in the others; with no circuit in view exactly the old strip).
+    const halfAt = (z, sideSign) => {
+      let h = STRIP_HALF_WIDTH;
+      for (const c of this.circuits) {
+        if (Math.sign(c.side) !== sideSign) continue;
+        const want = c.far + CIRCUIT_MARGIN;
+        const outZ = Math.max(0, c.bounds.z0 - z, z - c.bounds.z1);
+        const w = 1 - Math.min(1, outZ / 12); // eased back to the plain strip over 12 m of z
+        h = Math.max(h, STRIP_HALF_WIDTH + (want - STRIP_HALF_WIDTH) * w);
+      }
+      return h;
+    };
+    let maxL = STRIP_HALF_WIDTH;
+    let maxR = STRIP_HALF_WIDTH;
+    for (const c of this.circuits) {
+      if (c.side > 0) maxL = Math.max(maxL, c.far + CIRCUIT_MARGIN);
+      else maxR = Math.max(maxR, c.far + CIRCUIT_MARGIN);
+    }
+    const nx = Math.ceil((maxL + maxR) / X_STEP) + 1;
+    const inCircuit = (x, z) => this.circuits.some((c) => x >= c.bounds.x0 && x <= c.bounds.x1 && z >= c.bounds.z0 && z <= c.bounds.z1);
+    const latAt = new Float32Array(nz * nx);
 
     const positions = new Float32Array(nz * nx * 3);
     const colors = new Float32Array(nz * nx * 3);
     const heights = new Float32Array(nz * nx);
     const waterSd = new Float32Array(nz * nx);
     const waterLevel = new Float32Array(nz * nx);
+    const isTread = new Uint8Array(nz * nx); // the trail's tread or a circuit's (left out of the elevation shading)
     const col = new THREE.Color();
     const out = {};
     const wOut = {};
@@ -587,13 +632,16 @@ export class Viewport {
       const dx = this.shaper.dxAt(z);
       const inv = 1 / Math.sqrt(1 + dx * dx);
       const th = this.shaper.heightAt(z);
+      const hl = halfAt(z, 1);
+      const hr = halfAt(z, -1);
 
       for (let ix = 0; ix < nx; ix++) {
-        const lat = -STRIP_HALF_WIDTH + ix * X_STEP;
+        const lat = -hr + ((hl + hr) * ix) / (nx - 1);
         const x = cx + inv * lat;
         const wz = z - dx * inv * lat;
         const y = this.shaper.groundAt(x, wz, out);
         const idx = iz * nx + ix;
+        latAt[idx] = lat;
         heights[idx] = y;
         if (y < minH) minH = y;
         if (y > maxH) maxH = y;
@@ -610,6 +658,14 @@ export class Viewport {
         const ad = Math.abs(lat);
         if (ad <= TRAIL_HALF_WIDTH + 0.35) {
           col.setHex(0xc9a87a);
+          isTread[idx] = 1;
+        } else if (ad > 2.4 && sd >= 0 && inCircuit(x, wz) && out.t <= TRAIL_HALF_WIDTH + 0.35) {
+          // a circuit's tread or its spur (land.js groundHeight out.t: distance to the nearest tread)
+          col.setHex(out.q > 0 && out.b > 0.05 ? 0xb8864c : 0xc9a87a);
+          isTread[idx] = 1;
+        } else if (ad > 2.4 && sd >= 0 && out.q > 0 && out.b > 0.05 && inCircuit(x, wz)) {
+          col.setHex(0xb8864c); // a circuit's berm wall
+          isTread[idx] = 1;
         } else if (sd < 0) {
           col.setHex(0x3a5159); // submerged lake/river bed
         } else if (sd < 3.5) {
@@ -631,9 +687,9 @@ export class Viewport {
     const hSpan = Math.max(1, maxH - minH);
     for (let iz = 0; iz < nz; iz++) {
       for (let ix = 0; ix < nx; ix++) {
-        const lat = Math.abs(-STRIP_HALF_WIDTH + ix * X_STEP);
+        const lat = Math.abs(latAt[iz * nx + ix]);
         const idx = iz * nx + ix;
-        if (lat > 2.4 && waterSd[idx] >= 3.5) {
+        if (lat > 2.4 && waterSd[idx] >= 3.5 && !isTread[idx]) {
           const t = (heights[idx] - minH) / hSpan;
           colors[idx * 3] = 0.16 + t * 0.2;
           colors[idx * 3 + 1] = 0.24 + t * 0.24;
@@ -856,6 +912,7 @@ export class Viewport {
   _buildRealMarkers() {
     disposeGroup(this._realGroup);
     this._realGroup.visible = this.showReal;
+    this._buildCircuits();
     if (!this.real.length) return;
 
     const smallGeo = new THREE.SphereGeometry(0.45, 8, 8);
@@ -863,6 +920,7 @@ export class Viewport {
 
     for (const f of this.real) {
       if (f.s < this.z0 || f.s > this.z1) continue;
+      if (f.kind === 'circuit') continue; // (drawn whole by _buildCircuits)
       const color = REAL_COLORS[f.kind] ?? 0x9aa8b6;
       const lateral = f.side ? sideToSign(f.side) * 2.1 : 0;
       const p = this.shaper.pointAt(f.s, lateral);
@@ -889,6 +947,80 @@ export class Viewport {
         const sprite = makeLabelSprite(f.label, 'rgba(18,22,28,0.72)', '#cbd5e1', 0.72);
         sprite.position.set(p.x, p.y + 2.0, p.z);
         this._realGroup.add(sprite);
+      }
+    }
+  }
+
+  /**
+   * Each pump track's circuit, read-only (editor/world.js pumpCircuits, from land.js's own record): the lap's
+   * centre line, the spur to the trail, the berm walls in the two turns, a tick per roller crest, a label.
+   * Heights are the game's ground (shaper.groundAt is land.js groundHeight outside a sculpt).
+   */
+  _buildCircuits() {
+    const S = CIRCUIT_SHAPE;
+    const color = REAL_COLORS.circuit;
+    const ground = (x, z) => this.shaper.groundAt(x, z);
+    // a flat band draped on the ground between offsets d0 and d1 (along each point's normal)
+    const band = (pts, d0, d1, lift, hex, opacity, closed = false) => {
+      const n = pts.length;
+      const verts = new Float32Array(n * 6);
+      const idx = [];
+      for (let i = 0; i < n; i++) {
+        const p = pts[i];
+        const ax = p.x + p.nx * d0;
+        const az = p.z + p.nz * d0;
+        const bx = p.x + p.nx * d1;
+        const bz = p.z + p.nz * d1;
+        verts.set([ax, ground(ax, az) + lift, az, bx, ground(bx, bz) + lift, bz], i * 6);
+        if (i < n - 1 || closed) {
+          const j = (i + 1) % n;
+          idx.push(i * 2, j * 2, i * 2 + 1, i * 2 + 1, j * 2, j * 2 + 1);
+        }
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(verts, 3));
+      geo.setIndex(idx);
+      const mesh = new THREE.Mesh(
+        geo,
+        new THREE.MeshBasicMaterial({ color: hex, transparent: true, opacity, side: THREE.DoubleSide, depthWrite: false }),
+      );
+      mesh.renderOrder = 4;
+      this._realGroup.add(mesh);
+    };
+    for (const c of this.circuits) {
+      if (c.bounds.z1 < this.z0 || c.bounds.z0 > this.z1) continue;
+      // the lap's centre line: a 0.5 m band, closed
+      band(c.line, -0.25, 0.25, 0.14, color, 0.95, true);
+      // the berm walls on the turns' outside, from the foot of the face to the crest
+      for (const tr of c.turns) {
+        const pts = c.line.filter((p) => p.t >= tr.t0 - 0.01 && p.t <= tr.t1 + 0.01);
+        band(pts, 0.6, S.crest, 0.12, REAL_COLORS.berm, 0.6);
+      }
+      // a tick across the lap at each roller's crest
+      const tickGeo = new THREE.BoxGeometry(3.2, 0.22, 0.45);
+      const tickMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc, transparent: true, opacity: 0.9, depthWrite: false });
+      for (const t of c.rollers) {
+        const i = Math.round(t / (c.lap / c.line.length)) % c.line.length;
+        const p = c.line[i];
+        const m = new THREE.Mesh(tickGeo, tickMat);
+        m.position.set(p.x, ground(p.x, p.z) + 0.2, p.z);
+        m.rotation.y = p.yaw;
+        m.renderOrder = 5;
+        this._realGroup.add(m);
+      }
+      // the spur, from the trail's centre line to the near straight
+      const [j, q] = c.spur;
+      const len = Math.hypot(q.x - j.x, q.z - j.z);
+      const ux = (q.x - j.x) / len;
+      const uz = (q.z - j.z) / len;
+      const spur = [];
+      for (let d = 0; d <= len; d += 1) spur.push({ x: j.x + ux * d, z: j.z + uz * d, nx: uz, nz: -ux });
+      spur.push({ x: q.x, z: q.z, nx: uz, nz: -ux });
+      band(spur, -0.25, 0.25, 0.14, color, 0.95);
+      if (this.showRealLabels) {
+        const label = makeLabelSprite(`Pump circuit ${Math.round(c.lap)} m`, 'rgba(40,18,48,0.8)', '#f0d4f7', 1.4);
+        label.position.set(c.centre.x, ground(c.centre.x, c.centre.z) + 4.5, c.centre.z);
+        this._realGroup.add(label);
       }
     }
   }

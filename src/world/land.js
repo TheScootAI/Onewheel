@@ -5082,6 +5082,10 @@ const CIRC_PAD = 5.5; // the ground is the circuit's own out to this far outside
 const CIRC_BLEND = 10; // ...and back to the lie of the land over this
 const CIRC_CLEAR = 9.5; // m the circuit's centre line keeps from the trail's
 export const CIRCUIT_LAP = 2 * CIRC_STRAIGHT + 2 * Math.PI * CIRC_R; // metres round
+/** The circuit's shape, read-only (for the trail editor's drawing): the lap is the near straight (t 0 to
+ * `straight`), a turn, the far straight, a turn; `rollers` crests per straight; a turn's wall `wallIn` to
+ * `wallOut` m outside the centre line, its crest at `crest`. */
+export const CIRCUIT_SHAPE = Object.freeze({ radius: CIRC_R, straight: CIRC_STRAIGHT, rollers: CIRC_ROLLERS, rollerH: CIRC_ROLLER_H, berm: CIRC_BERM, pad: CIRC_PAD, blend: CIRC_BLEND, wallIn: -BERM_IN, crest: BERM_W, wallOut: BERM_REACH });
 const _cnt = { s: 0, d: 0 };
 let _cd = Infinity; // distance to the circuit's tread (or its spur) at the last point looked at
 let _cspur = Infinity; // ...to the spur alone
