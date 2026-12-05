@@ -671,3 +671,57 @@ The Flow sections and Tail drag entries' first lines as they stood (every owner 
 (the owner: "Another good couple of features would be for a section to have like 8-10 high berms alternating on either side of the trail so you can ride up one, turn, ride down and back up the other side.  It is very flowy."; then "Those 8 berms that we did need to be spaces closer. Want to be able to go right down one and up the other. So they need to overlap a bit.") Nine overlapping 1.4 m berms (`flowWall`), at z 522 and 44106. `land.js` "Flow sections" (`FLOW_LIST`); `flow.test`.
 (the owner: "Now there is a down side of these hills and that is going down them. The tail drags and make a scraping sound and you loose control. The rider must commit and lean forward or go down hard! It is one of the hardest and most fun things to do, so we will spend some time to get it right."; then "So when heading down hill and pressing forward, the board should tilt down slightly so it is not scraping. That is why you need to commit and go! The riders should be saying something about that as well on these steeps. Most of my falls are going down these and also the most satisfying moments of riding one out.") Past about 37% down; stopped on it, a fall (cause 'tail'). `physics.js` "Tail drag", `audio.js` `_scrape`; `tailscrape.test`.
 ```
+
+Moved out of CLAUDE.md (trim), verbatim:
+
+```text
+The owner's rule for every session and repo: use subagents as much as possible, orchestrate, run independent jobs in parallel, and pick each one's model (Agent tool `model`): `fable` design, hard debugging, judgment reviews; `opus` substantial implementation, refactors, careful review; `sonnet` simple fixes, tuning, tests, docs, publishing; `haiku` mechanical lookups.
+
+Brief each fully (it knows nothing else). Decisions and the final report stay here; name each job's model.
+Read this file, then ONLY the docs for the job (`docs/features/`):
+- Run: `npm run dev` (:5173; `tools/wt-setup.sh` in a worktree) · ship: `publish` skill.
+- Where: `tools/where.mjs <kind>` (trail features), `world/land.js` (world), `rider/physics.js` (board), `main.js` (loop, `window.__tf`).
+- Screenshots: `?frames=3`, `tools/shot.cjs` / `shotset.cjs`; no GPU: frame rate, sound, touch, gamepad unverifiable (say so).
+  main.js  boot, game state, tick() / present(), debug hooks
+  input.js  keys, mouse, touch sticks, gamepad: one stick mapping
+  riderload.js  rider switching: prefetch, last pick wins
+  fpsmeter.js  the FPS readout's numbers, from raw rAF timestamps
+  util.js  math, seeded noise, CellCache, deepestOverlap
+    land.js  THE world: trail, ground, places, features (pure)
+    blank.jpg  stand-in for unused ez-tree photos
+    water.js structures.js  water per 32 m cell; bridges, cabins, lookout
+    lakeplan.js greatlake.js  a great lake: its things at time t; drawn
+    paper.js treemetrics.js lowpoly.js  Low-poly: facets, sizes (pure); drawn
+    ruts.js signs.js landmarks.js  ruts strip; trail signs (atlas); landmarks
+    slowplan.js  boulder gardens, splits, fords: where, shape
+    skillplan.js skills.js  skills features, a split's beams; drawn
+    fauna.js critters.js wildlife.js  wildlife, Bigfoot: logic; models; drawn
+    rider.js idle.js skin.js  pose solver; straight-line motion; rig
+    ragdoll.js merge.js dust.js  wipe-out ragdoll; draw-call merge; dust
+  tutorial.js  Learn to ride: beats, cards, playground
+  camera.js  chase camera: four views, calm in a wipe-out
+  pileup.js health.js  pile-ups, riders collide; health per ride
+  downloads.js adapt.js  loading, failed URLs; load shedding
+**Open to-do from the owner: `docs/next.md`** (read it first).
+
+Also `docs/`: `rules.md`, `gotchas.md`, `measurements.md`, `threejs.md`, `lessons.md`.
+  boardstyle.js workshop.js  Workshop: colours, tuning; its screen
+  post.js speedblur.js  light shafts, bloom, grade; speed edge blur
+  styles.js  art styles: the registry, the pick
+  menumusic.js  menu music: when, fade
+  controls.js  control modes: Redwood's 25 mph cap, varialOn
+  padnav.js padui.js rumble.js  controller: menus, focus ring, haptics
+    sections.js sectioncheck.js  editor sections: format, sculpt, check
+    trees.js forest.js  trees: prototypes; placement, LODs
+    groundcover.js meadowcards.js  scanned props, grass, flower cards
+    buddy.js friends.js  a friend's riding brain; boards, bodies
+    dims.js board.js  board dimensions; model + poseBoard()
+    sidewinder.js  the Sierra Sidewinder's profile
+    brushplan.js bermjumps.js burnplan.js vistaplan.js  where (pure)
+    physics.js  BoardSim; sign conventions at its top
+    stepoff.js  stepping off at a stop, the quick stop
+  chatter.js  who says what, when
+  course.js sectionload.js  which ride (always endless); ?section=
+  segments.js times.js  segment timing; the Times screen
+  ambulance.js rideover.js  the ambulance; the Ride over screen
+```

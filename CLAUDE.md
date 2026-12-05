@@ -10,7 +10,7 @@ three.js r187 + Vite, plain ES modules, no game engine and no physics library.
 
 ## Read first: which doc for which job
 
-Read this file, then ONLY the docs for the job (`docs/features/`):
+Read this file, then ONLY the job's docs (`docs/features/`):
 
 | Working on | Read |
 | --- | --- |
@@ -28,21 +28,17 @@ Read this file, then ONLY the docs for the job (`docs/features/`):
 | characters / motion on a straight / controller, rumble / GPU cost, thinning | `characters.md` / `rider-motion.md` / `controller.md` / `graphics-pass.md` |
 | the trail editor, `?section=` / Learn to ride (`tutorial.js`) | `editor.md`, `docs/handoff/editor-section-contract.md` / `tutorial.md` |
 
-**Open to-do from the owner: `docs/next.md`** (read it first).
-
-Also `docs/`: `rules.md`, `gotchas.md`, `measurements.md`, `threejs.md`, `lessons.md`.
+**Open to-do from the owner: `docs/next.md`** (read first). Also `docs/`: `rules.md`, `gotchas.md`, `measurements.md`, `threejs.md`, `lessons.md`.
 
 ## Quick facts
 
 - Run: `npm run dev` (:5173; `tools/wt-setup.sh` in a worktree) · ship: `publish` skill.
-- Where: `tools/where.mjs <kind>` (trail features), `world/land.js` (world), `rider/physics.js` (board), `main.js` (loop, `window.__tf`).
+- Where: `tools/where.mjs <kind>`, `world/land.js`, `rider/physics.js`, `main.js` (`window.__tf`).
 - Screenshots: `?frames=3`, `tools/shot.cjs` / `shotset.cjs`; no GPU: frame rate, sound, touch, gamepad unverifiable (say so).
 
 ## Working with subagents
 
-The owner's rule for every session and repo: use subagents as much as possible, orchestrate, run independent jobs in parallel, and pick each one's model (Agent tool `model`): `fable` design, hard debugging, judgment reviews; `opus` substantial implementation, refactors, careful review; `sonnet` simple fixes, tuning, tests, docs, publishing; `haiku` mechanical lookups.
-
-Brief each fully (it knows nothing else). Decisions and the final report stay here; name each job's model.
+The owner's rule for every session and repo: use subagents as much as possible, orchestrate, run independent jobs in parallel, pick each one's `model`: `fable` design, hard debugging, judgment reviews; `opus` implementation, refactors, careful review; `sonnet` fixes, tuning, tests, docs, publishing; `haiku` lookups. Brief each fully; decisions and the final report stay here.
 
 ## Commands
 
@@ -92,59 +88,59 @@ Read `docs/rules.md` ("Verifying changes") before claiming something works (`pla
 
 ```
 src/
-  main.js  boot, game state, tick() / present(), debug hooks
+  main.js  boot, game state, tick() / present()
   offline.js quality.js  service worker; detail presets
-  input.js  keys, mouse, touch sticks, gamepad: one stick mapping
-  controls.js  control modes: Redwood's 25 mph cap, varialOn
-  padnav.js padui.js rumble.js  controller: menus, focus ring, haptics
-  ambulance.js rideover.js  the ambulance; the Ride over screen
-  pileup.js health.js  pile-ups, riders collide; health per ride
+  input.js  keys, touch, gamepad: one stick mapping
+  controls.js  control modes
+  padnav.js padui.js rumble.js  controller
+  ambulance.js rideover.js  ambulance; Ride over
+  pileup.js health.js  pile-ups; health
   menuflow.js checkpoints.js  title screen steps; Start at
-  menumusic.js  menu music: when, fade
-  segments.js times.js  segment timing; the Times screen
-  tutorial.js  Learn to ride: beats, cards, playground
-  riderload.js  rider switching: prefetch, last pick wins
-  camera.js  chase camera: four views, calm in a wipe-out
+  menumusic.js  menu music
+  segments.js times.js  segment timing; Times
+  tutorial.js  Learn to ride
+  riderload.js  rider switching
+  camera.js  chase camera, four views
   hud.js  speed, battery, distance, health, TOP / BEST, toasts
   audio.js voiceslice.js  all sound, synthesised; voice sprites, music
-  fpsmeter.js  the FPS readout's numbers, from raw rAF timestamps
-  post.js speedblur.js  light shafts, bloom, grade; speed edge blur
-  chatter.js  who says what, when
-  course.js sectionload.js  which ride (always endless); ?section=
+  fpsmeter.js  FPS readout numbers
+  post.js speedblur.js  post chain; edge blur
+  chatter.js  who says what
+  course.js sectionload.js  the ride; ?section=
   timeofday.js  day or sunset: light presets, the pick
-  boardstyle.js workshop.js  Workshop: colours, tuning; its screen
-  styles.js  art styles: the registry, the pick
+  boardstyle.js workshop.js  Workshop
+  styles.js  art styles registry
   storybook/
     paint.js metrics.js trees.js props.js ground.js build.js figure.js  Storybook
   toon/
     kit.js trees.js props.js character.js  Cartoon, Pixar
-  downloads.js adapt.js  loading, failed URLs; load shedding
-  util.js  math, seeded noise, CellCache, deepestOverlap
+  downloads.js adapt.js  loading; load shedding
+  util.js  math, noise, CellCache
   world/
-    land.js  THE world: trail, ground, places, features (pure)
-    sidewinder.js  the Sierra Sidewinder's profile
-    sections.js sectioncheck.js  editor sections: format, sculpt, check
+    land.js  THE world (pure)
+    sidewinder.js  Sidewinder profile
+    sections.js sectioncheck.js  editor sections
     env.js  sun, sky, fog, shadows, shader patches, GLSL
     terrain.js  quadtree ground tiles, scanned material
-    trees.js forest.js  trees: prototypes; placement, LODs
-    groundcover.js meadowcards.js  scanned props, grass, flower cards
-    water.js structures.js  water per 32 m cell; bridges, cabins, lookout
-    lakeplan.js greatlake.js  a great lake: its things at time t; drawn
-    paper.js treemetrics.js lowpoly.js  Low-poly: facets, sizes (pure); drawn
-    ruts.js signs.js landmarks.js  ruts strip; trail signs (atlas); landmarks
-    brushplan.js bermjumps.js burnplan.js vistaplan.js  where (pure)
-    slowplan.js  boulder gardens, splits, fords: where, shape
-    skillplan.js skills.js  skills features, a split's beams; drawn
-    fauna.js critters.js wildlife.js  wildlife, Bigfoot: logic; models; drawn
+    trees.js forest.js  trees
+    groundcover.js meadowcards.js  props, grass, flowers
+    water.js structures.js  water; bridges, cabins, lookout
+    lakeplan.js greatlake.js  a great lake; drawn
+    paper.js treemetrics.js lowpoly.js  Low-poly (pure, pure, drawn)
+    ruts.js signs.js landmarks.js  ruts; trail signs; landmarks
+    brushplan.js bermjumps.js burnplan.js vistaplan.js  where
+    slowplan.js  boulder gardens, splits, fords
+    skillplan.js skills.js  skills features; drawn
+    fauna.js critters.js wildlife.js  wildlife: logic; models; drawn
     passersby.js folk.js traffic.js rescue.js  traffic; people; drawn; ambulance
-    blank.jpg  stand-in for unused ez-tree photos
+    blank.jpg  ez-tree photo stand-in
   rider/
-    physics.js  BoardSim; sign conventions at its top
-    buddy.js friends.js  a friend's riding brain; boards, bodies
-    dims.js board.js  board dimensions; model + poseBoard()
-    rider.js idle.js skin.js  pose solver; straight-line motion; rig
-    stepoff.js  stepping off at a stop, the quick stop
-    ragdoll.js merge.js dust.js  wipe-out ragdoll; draw-call merge; dust
+    physics.js  BoardSim
+    buddy.js friends.js  friends
+    dims.js board.js  board dims; model
+    rider.js idle.js skin.js  pose; straight motion; rig
+    stepoff.js  step off, quick stop
+    ragdoll.js merge.js dust.js  ragdoll; merge; dust
 tests/
   steersens.test.mjs  board sensitivity, steering at 30 / 60 fps
   docs.test.mjs hud.test.mjs original-shader.test.mjs menumusic.test.mjs  rest in Features
