@@ -26,6 +26,7 @@
 
 import { clamp } from './util.js';
 import { onDeck } from './world/land.js';
+import { MUSIC_LEVEL, MUSIC_URL, fadeStep, musicParam } from './menumusic.js';
 import { mp3Frames, lineSlice, sliceStart, VoiceCache, bufferBytes, lineKey, levelAt, planLines } from './voiceslice.js';
 
 const LEVEL = 2.4; // master gain
@@ -40,6 +41,7 @@ const SIREN_WAIL = [0.24, 420]; // ... the wail: sweeps per second, Hz either si
 const SIREN_HILO = [0.85, 130]; // ... stopped, hi-lo: changes per second (two notes a cycle), Hz either side
 const SIREN_VOL = 0.065; // at the stop, before the master gain (the voices are VOICE_RMS 0.11)
 const SIREN_DUCK = 0.6; // the riding bed under it
+const MUSIC_MULT = typeof location !== 'undefined' ? musicParam(location.search) : 1; // ?music=0 off, ?music=<n> x MUSIC_LEVEL
 const DUCK = 0.4; // the riding bed (tyre, grit, wind, motor, birds) under a spoken line
 // Voice lines decoded on demand (voiceslice.js): the decoded lines kept, least recently used dropped (bytes of PCM:
 // 8 MB is about 40 s of speech at 48 kHz); how many seconds of likely lines are decoded ahead (prepare); and how late
@@ -502,11 +504,14 @@ export class Sound {
   _duckBack(t, tau) {
     const duck = this.duckBus.gain;
     const base = this.sir ? SIREN_DUCK : 1;
-    duck.cancelScheduledValues(t);
-    if (this.duckEnd > t) {
-      duck.setTargetAtTime(DUCK, t, 0.04);
-      duck.setTargetAtTime(base, this.duckEnd, 0.25);
-    } else duck.setTargetAtTime(base, t, tau);
+    const ducks = this.mus && this.mus.duck ? [duck, this.mus.duck.gain] : [duck]; // (the music's duck follows the bed's)
+    for (const d of ducks) {
+      d.cancelScheduledValues(t);
+      if (this.duckEnd > t) {
+        d.setTargetAtTime(DUCK, t, 0.04);
+        d.setTargetAtTime(base, this.duckEnd, 0.25);
+      } else d.setTargetAtTime(base, t, tau);
+    }
   }
 
   /** Cut the rut song, or a conversation's line, off with a short fade (a fall). */
@@ -765,6 +770,53 @@ export class Sound {
     mf.connect(mg).connect(bus);
     this.unlock();
     this._decodeVoices();
+  }
+
+  /**
+   * Menu music (menumusic.js, docs/features/menu-music.md). `target` 0 or 1 (menumusic.js `musicTarget`), called every frame
+   * with the real dt. Fetched on the first call after start() (during the menu, after the title screen is up), played from a
+   * blob through a media element on its own gain, ducked by a spoken line like the bed, round the pause mute, paused once faded out. A failed
+   * download or a refused element is silence, never an error.
+   */
+  music(target, dt) {
+    const ctx = this.ctx;
+    if (!ctx || !this.duckBus || MUSIC_MULT <= 0) return;
+    if (!this.mus) {
+      if (target <= 0) return;
+      this._musicLoad();
+    }
+    const m = this.mus;
+    if (!m || !m.ready) return;
+    m.level = fadeStep(m.level, target, dt);
+    m.gain.gain.value = m.level * MUSIC_LEVEL * MUSIC_MULT;
+    if (m.level > 0 && m.el.paused && ctx.state === 'running') m.el.play().catch(() => {});
+    else if (m.level <= 0 && !m.el.paused) m.el.pause();
+  }
+
+  _musicLoad() {
+    const ctx = this.ctx;
+    const m = (this.mus = { ready: false, level: 0, el: null, gain: null });
+    fetch(MUSIC_URL)
+      .then((r) => (r.ok ? r.blob() : Promise.reject(new Error('music ' + r.status))))
+      .then((blob) => {
+        const el = new Audio(URL.createObjectURL(blob));
+        el.loop = true;
+        el.preload = 'auto';
+        el.setAttribute('playsinline', '');
+        const g = ctx.createGain();
+        g.gain.value = 0;
+        // round the pause mute (the title screen is "paused" after a ride), at the master's level, ducked like the bed
+        const duck = ctx.createGain();
+        const out = ctx.createGain();
+        out.gain.value = LEVEL;
+        ctx.createMediaElementSource(el).connect(g).connect(duck).connect(out).connect(this.out);
+        m.duck = duck;
+        this._duckBack(ctx.currentTime, 0.05);
+        m.el = el;
+        m.gain = g;
+        m.ready = true;
+      })
+      .catch(() => {}); // silence
   }
 
   setPaused(p) {

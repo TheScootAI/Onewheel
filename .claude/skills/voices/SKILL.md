@@ -76,3 +76,5 @@ in order), `EL_VOICES` ("Name (voice id)"), `STRANGERS`, `PASSERS`. Everything e
   decoded whole: every line costs about 0.5 MB of memory on the phone (Gent's is the biggest: `docs/voices.md`).
 - Nobody can hear the result here: say so; `node tools/soundlevel.cjs` only checks levels.
 - **Never run `node tools/voices.mjs --help`**: it wipes `public/assets/voices/voices.json` to `{}`. If it happens, `git checkout` the file (and any sprite) and redo the append.
+
+Audio generation is ElevenLabs only (owner, 2026-12-05: "Forget we ever used suno.  Eleven labs is all we should be using from now on"): never the Suno tools.
