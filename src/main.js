@@ -714,7 +714,8 @@ async function boot() {
   const controlButtons = [...document.querySelectorAll('#controlsPick button[data-c]')];
   function setControls(c, save = true) {
     controls = applyControls(sim, c);
-    // (a rider left in the switch stance by a varial stands regular again where varials are off: Redwood's tap is its old one)
+    // (a rider left in the switch stance by a varial stands regular again where varials are off: no Trick button in Redwood)
+    document.body.classList.toggle('notrick', !varialOn(controls, { tutorial: TUTORIAL })); // (index.html: the touch Trick button hides)
     if (!varialOn(controls, { tutorial: TUTORIAL })) {
       sim.stance = 1;
       sim.varialGrace = 0;
@@ -922,7 +923,7 @@ async function boot() {
     hud.toast('Boosted bonk!', 800); // the stick pushed forward as the button was let go
     rumble.play('boost');
   };
-  // the body varial (physics.js header; docs/features/body-varial.md): a tap of jump in Skyline spins the rider to the other
+  // the body varial (physics.js header; docs/features/body-varial.md): the Trick button in Skyline spins the rider to the other
   // stance; the first few, moving, say what to do with the stick (only moving: standing still it does not matter)
   const VARIAL_TIPS = 3; // varials (moving) that get the toast
   let varialTips = 0;
@@ -1105,6 +1106,13 @@ async function boot() {
     if (state !== 'riding' || ambulance.holds || respawning) return;
     rider.stepOff.press();
   }
+  /** The Trick button (B / Circle, V, the touch Trick button): a body varial, Skyline only (physics.js trick(); body-varial.md). */
+  function doTrick() {
+    if (state !== 'riding' || ambulance.holds || respawning || sim.crashed || rider.fall.active || rider.rise > 0) return;
+    if (rider.stepOff.state !== 'on' || !varialOn(controls, { tutorial: TUTORIAL })) return;
+    sim.bodyVarial = true; // (as tick() sets it while riding: a press before the first tick of a ride counts too)
+    sim.trick();
+  }
   function resetTaunt() {
     taunt.reset();
     friends.setMode('friendly', { fresh: true }); // (a new ride: no race left over to ease out of, buddy.js calm)
@@ -1151,6 +1159,7 @@ async function boot() {
     if (TUTORIAL) return openCard('pause'); // (the tutorial's own pause card: Resume, Skip this step, Exit tutorial)
     state = 'paused';
     input.reset();
+    sim.trickDue = false; // (a Trick press not yet taken is dropped, never done on Resume)
     rumble.stop();
     document.body.classList.add('paused'); // shows the FPS button (index.html)
     // where on the trail the board is, in the editor's numbers (the owner: "Can I see what those numbers are when I am riding? Maybe on the pause menu down by the build number.")
@@ -1928,17 +1937,15 @@ async function boot() {
     // moves, from the input it is about to get, so a push forward is ridden this very step (the foot only follows)
     const so = rider.stepOff;
     so.enabled = state === 'riding';
-    const offBefore = so.state !== 'on'; // (a press now steps the rider back on: never a varial, below)
     so.step(dt, { v: sim.v, grounded: sim.grounded, busy: sim.crashed || rider.fall.active || rider.rise > 0 || respawning || ambulance.holds || sim.varial > 0, thr: inp.thr * sim.stance, steer: inp.steer, jump: inp.jump, decel: -(sim.accel || 0) * Math.sign(sim.v) * SCALE });
     sim.quickStop = so.braking;
     sim.stoodOff = so.state === 'off'; // (audio.js: the motor's hum stops while the rider stands beside the board)
     // the tail drags down a steep face (physics.js "Tail drag"): the player's board, while riding (not on the title
     // screen's backdrop); ?tail=0 turns it off
     sim.tailDrag = state === 'riding' && tailOn;
-    // a tap of jump is a body varial: the player in Skyline, riding, never the tutorial (controls.js varialOn). The press
-    // that steps the rider back onto the board (stepped off at a stop) is never one.
+    // the Trick button's body varial: the player in Skyline, riding, never the tutorial (controls.js varialOn; doTrick)
     sim.bodyVarial = varialOn(controls, { tutorial: TUTORIAL, riding: state === 'riding' });
-    if (inp.jump && !sim.jumpHeld && offBefore) sim.varialBlock = true;
+    if (!sim.bodyVarial) sim.trickDue = false; // (a press left from before a pause or the menu is no trick)
     friends.stepOffOn = state === 'riding';
     if (TUTORIAL) tutHelp(dt); // (step 1: Michelle holding Pixie's hands; before the friends' steps and the poses)
     while (acc >= FIXED_STEP) {
@@ -2132,6 +2139,7 @@ async function boot() {
       } else if (a === 'respawn' && state === 'riding') respawn();
       else if (a === 'taunt') doTaunt();
       else if (a === 'stepoff') doStepOff();
+      else if (a === 'trick') doTrick();
       else if (a === 'camera') camView(1);
       else if (a === 'units') hud.toggleUnits();
       else if (a === 'fps') showFps(!hud.showFps);
@@ -2318,6 +2326,9 @@ async function boot() {
         return;
       case 'stepoff':
         doStepOff();
+        return;
+      case 'trick':
+        doTrick();
         return;
       case 'camnear':
       case 'camfar':

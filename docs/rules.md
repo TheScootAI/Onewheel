@@ -657,3 +657,9 @@ More Layout lines shortened in CLAUDE.md, original wording:
   editor sections: format, sculpt; sectionRidable
   tree prototypes; placement, thinning, LODs, trunks
 ```
+
+From "Features", moved out of CLAUDE.md (2026-12-05, verbatim) to make room for the Trick button (body varial):
+
+```text
+Each entry: request (owner quotes are binding), code, test (`x.test` is `tests/x.test.mjs`), must-not-break, write-up (`Details:` in `docs/features/`).
+```

@@ -462,6 +462,10 @@ test('the taunt: LB (L1) is one press per push (no repeat while held), never a j
     assert.deepEqual(kb.takeActions(), ['taunt']);
     win.keydown({ code: 'KeyX', repeat: false, preventDefault() {} }); // the step-off button (docs/features/step-off.md)
     assert.deepEqual(kb.takeActions(), ['stepoff']);
+    win.keydown({ code: 'KeyV', repeat: false, preventDefault() {} }); // the Trick button (docs/features/body-varial.md)
+    win.keydown({ code: 'KeyV', repeat: true, preventDefault() {} }); // (held: one trick)
+    assert.deepEqual(kb.takeActions(), ['trick']);
+    assert.equal(kb.jump, false, 'V is never a jump');
   } finally {
     globalThis.addEventListener = () => {};
   }
@@ -489,7 +493,7 @@ function fakeDoc() {
       },
     });
   };
-  for (const id of ['jumpBtn', 'lookBtn', 'stopBtn', 'tauntBtn', 'camBtn']) el(id);
+  for (const id of ['jumpBtn', 'lookBtn', 'stopBtn', 'tauntBtn', 'trickBtn', 'camBtn']) el(id);
   const docHandlers = {};
   return { els, docHandlers, document: { addEventListener: (t, f) => (docHandlers[t] = f), getElementById: (id) => els[id] || null } };
 }
@@ -555,6 +559,41 @@ test('touch Stop and Taunt buttons: one press each is one action (stepoff, taunt
     input.poll();
     input.poll();
     assert.deepEqual(input.takeActions(), ['stepoff']);
+  } finally {
+    delete globalThis.document;
+  }
+});
+
+test('the Trick button (the owner: "Make it a separate button.  The circle button should be the trick button."): B / Circle one press per push, never a jump; the touch Trick button one action', () => {
+  const { input } = makeInput();
+  pads = [full()];
+  input.poll();
+  input.takeActions();
+  input.reset();
+  input.poll();
+  pads = [full([0, 0, 0, 0], [1])]; // B / Circle down ...
+  for (let i = 0; i < 30; i++) input.poll(); // ... and held half a second
+  assert.equal(input.jump, false, 'Circle is not a jump button');
+  assert.deepEqual(input.takeActions(), ['pad:b'], 'one press: main.js maps it per screen (riding: trick, menus: back)');
+  pads = [full()];
+  input.poll();
+  pads = [full([0, 0, 0, 0], [1])];
+  input.poll();
+  assert.deepEqual(input.takeActions(), ['pad:b'], 'the next push is the next press');
+  pads = [];
+  input.poll();
+  const d = fakeDoc();
+  globalThis.document = d.document;
+  try {
+    const { input: t } = makeInput();
+    d.els.trickBtn.fire('pointerdown');
+    t.poll();
+    t.poll();
+    d.els.trickBtn.fire('pointerup');
+    t.poll();
+    assert.deepEqual(t.takeActions(), ['trick'], 'one press, held or not');
+    assert.deepEqual([t.jump, t.lookBack, t.thr, t.steer], [false, false, 0, 0]);
+    assert.deepEqual(t.touchSticks.map((x) => x.active), [false, false]);
   } finally {
     delete globalThis.document;
   }

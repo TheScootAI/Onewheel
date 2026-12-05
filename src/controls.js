@@ -43,8 +43,8 @@ export function applyControls(sim, mode) {
 }
 
 /**
- * May the player's tap of jump be a body varial (physics.js `bodyVarial`; docs/features/body-varial.md)? Skyline only (Redwood
- * keeps its tap), never in the Learn-to-ride tutorial, and only while riding (main.js passes its state). The friends never.
+ * May the player's Trick button do a body varial (physics.js `bodyVarial`, trick(); docs/features/body-varial.md)? Skyline
+ * only (Redwood: no Trick, its touch button hidden), never in the Learn-to-ride tutorial, and only while riding (main.js passes its state). The friends never.
  */
 export function varialOn(mode, { tutorial = false, riding = true } = {}) {
   return mode === 'skyline' && !tutorial && riding;

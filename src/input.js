@@ -5,6 +5,8 @@
 //         button): holding it preloads, letting go jumps (physics.js "Jumping")
 //   lookBack  true while the look-behind button is held (B, gamepad RB / R1): main.js cuts the chase
 //         camera to the front, looking back (camera.js lookBackPose); on touch the held Look button. RB is not a jump any more.
+//   (V, gamepad B / Circle: the Trick button, a one-shot action 'trick' / 'pad:b': a body varial in Skyline, main.js doTrick,
+//         physics.js trick(); docs/features/body-varial.md; on touch the Trick button. The jump never does a varial.)
 //   (X, gamepad X / Square: the step-off button, a one-shot action 'stepoff' / 'pad:x': a quick stop moving, off the
 //         board at a stop, back on when off; rider/stepoff.js, docs/features/step-off.md; on touch the Stop button)
 //   kick  the same throttle as thr, read by the board for the bonk boost (Redwood and Skyline alike)
@@ -118,7 +120,7 @@ export class Input {
       }
       if (e.repeat) return;
       this.keys.add(e.code);
-      const map = { KeyR: 'respawn', KeyC: 'camera', KeyP: 'pause', Escape: 'pause', KeyU: 'units', KeyF: 'fps', KeyG: 'taunt', KeyX: 'stepoff', Enter: 'start', Space: 'start' };
+      const map = { KeyR: 'respawn', KeyC: 'camera', KeyP: 'pause', Escape: 'pause', KeyU: 'units', KeyF: 'fps', KeyG: 'taunt', KeyX: 'stepoff', KeyV: 'trick', Enter: 'start', Space: 'start' };
       if (map[e.code]) this.actions.push(map[e.code]);
       if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
     });
@@ -168,7 +170,7 @@ export class Input {
 
     // On-screen buttons (touch screens), each its own element so it never steers and a stick never takes it:
     //   Jump (held), Look (held: look behind, as B / R1), Stop (one press: 'stepoff', as X / Square), Taunt (one
-    //   press: 'taunt', as G / L1). A held one lets go on up, cancel, leave or a lost capture, and reset() frees it.
+    //   press: 'taunt', as G / L1), Trick (one press: 'trick', as V / B / Circle). A held one lets go on up, cancel, leave or a lost capture, and reset() frees it.
     const el = (id) => (typeof document !== 'undefined' && document.getElementById ? document.getElementById(id) : null);
     const hold = (btn, set) => {
       const on = (v) => (e) => {
@@ -204,6 +206,8 @@ export class Input {
     if (stopBtn) press(stopBtn, 'stepoff');
     const tauntBtn = el('tauntBtn');
     if (tauntBtn) press(tauntBtn, 'taunt');
+    const trickBtn = el('trickBtn');
+    if (trickBtn) press(trickBtn, 'trick'); // (one press: a body varial, as V / B / Circle; Skyline only, main.js doTrick)
     const camBtn = el('camBtn');
     if (camBtn) press(camBtn, 'camera'); // (the next camera view, as C / D-pad right)
   }

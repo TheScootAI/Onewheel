@@ -110,8 +110,8 @@
       #jumpBtn.down { background: var(--accent); color: #1a1408; border-color: transparent; }
       @media (pointer: coarse) { body.riding #jumpBtn { display: block; } }
       /* touch only: the smaller buttons round Jump (the owner: "For the on screen controls, there is a jump button, which should be the biggest.  But how do i look back, stop, taunt, etc?").
-         Placed from Jump's centre (right edge + 42 px, 58% down): Look above it, Taunt up-left, Stop down-left; 52 px each (Jump stays 84),
-         clear of the pause button and of each other at 844 x 390, 874 x 292 and 390 x 664. Look is held (as B / R1), Stop and Taunt one press each (X, G). */
+         Placed from Jump's centre (right edge + 42 px, 58% down): Look above it, Trick below it, Taunt up-left, Stop down-left; 52 px each (Jump stays 84),
+         clear of the pause button and of each other at 844 x 390, 874 x 292 and 390 x 664. Look is held (as B key / R1), Stop, Taunt and Trick one press each (X, G, V / Circle). */
       .tbtn { --dx: 0px; --dy: 0px; position: fixed; right: calc(max(18px, env(safe-area-inset-right)) + 16px + var(--dx)); top: calc(58% - 26px + var(--dy)); width: 52px; height: 52px; padding: 0; border-radius: 50%; border: 1.5px solid rgba(255, 255, 255, 0.4); background: rgba(255, 255, 255, 0.1); color: var(--ink); font: inherit; font-size: 9px; font-weight: 650; letter-spacing: 0.08em; text-transform: uppercase; line-height: 1; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 3px; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
       .tbtn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
       .tbtn span { pointer-events: none; }
@@ -120,9 +120,11 @@
       #tauntBtn { --dx: 80px; --dy: -44px; }
       #tauntBtn.on { border-color: var(--accent); color: var(--accent); }
       #stopBtn { --dx: 80px; --dy: 38px; }
+      #trickBtn { --dy: 78px; } /* under Jump: the Trick button, a body varial ("The circle button should be the trick button"); Skyline only */
+      body.notrick #hint .trick { display: none; }
       /* top right, just left of the pause button (the owner: "For the virtual on screen buttons move the cam button up by the pause button"): the next camera view (camera.js CAM_VIEWS) */
       #camBtn { right: calc(max(12px, env(safe-area-inset-right)) + 58px); top: max(8px, env(safe-area-inset-top)); }
-      @media (pointer: coarse) { body.riding .tbtn { display: flex; } body.riding.solo #tauntBtn { display: none; } }
+      @media (pointer: coarse) { body.riding .tbtn { display: flex; } body.riding.solo #tauntBtn, body.riding.notrick #trickBtn { display: none; } }
       /* touch only: pause / back to the menu (a keyboard has P or Esc, a gamepad Start). Top right, a corner nothing else uses; the frame-rate readout moves left of it. */
       #pauseBtn { position: fixed; right: max(12px, env(safe-area-inset-right)); top: max(10px, env(safe-area-inset-top)); width: 48px; height: 48px; border-radius: 50%; border: 1.5px solid rgba(255, 255, 255, 0.4); background: rgba(255, 255, 255, 0.1); color: var(--ink); font: inherit; font-size: 20px; line-height: 1; display: none; touch-action: manipulation; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
       @media (pointer: coarse) { body.riding #pauseBtn { display: block; } body.riding #fps { right: calc(max(12px, env(safe-area-inset-right)) + 120px); } }
@@ -570,7 +572,7 @@
         </div>
       </div>
       <div id="hint">
-        <span><kbd>W</kbd><kbd>S</kbd> lean &nbsp; </span><kbd>A</kbd><kbd>D</kbd> carve &nbsp; <kbd>Space</kbd> jump<br />
+        <span><kbd>W</kbd><kbd>S</kbd> lean &nbsp; </span><kbd>A</kbd><kbd>D</kbd> carve &nbsp; <kbd>Space</kbd> jump<span class="trick"> &nbsp; <kbd>V</kbd> trick</span><br />
         <kbd>R</kbd> reset &nbsp; <kbd>C</kbd> view &nbsp; <kbd>B</kbd> look back &nbsp; <kbd>G</kbd> taunt &nbsp; <kbd>X</kbd> stop &nbsp; <kbd>P</kbd> pause
       </div>
       <div id="lookHint"><span class="ld">Drag</span><span class="lp">Right stick or drag</span> to look around</div>
@@ -580,6 +582,7 @@
     <button id="lookBtn" class="tbtn" aria-label="Hold to look behind"><svg viewBox="0 0 24 24"><path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="2.6"/></svg><span>Look</span></button>
     <button id="tauntBtn" class="tbtn" aria-label="Taunt your friends"><svg viewBox="0 0 24 24"><path d="M4 5h16v10H10l-5 4v-4H4z"/><path d="M9 10h.01M12 10h.01M15 10h.01"/></svg><span>Taunt</span></button>
     <button id="stopBtn" class="tbtn" aria-label="Quick stop, step off"><svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></svg><span>Stop</span></button>
+    <button id="trickBtn" class="tbtn" aria-label="Trick: body varial"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v4h-4"/></svg><span>Trick</span></button>
     <button id="camBtn" class="tbtn" aria-label="Next camera view"><svg viewBox="0 0 24 24"><path d="M3 8h3l2-3h8l2 3h3v11H3z"/><circle cx="12" cy="13" r="3.4"/></svg><span>Cam</span></button>
     <button id="pauseBtn" aria-label="Pause and menu">&#10074;&#10074;</button>
     <!-- Learn to ride (tutorial.js, docs/features/tutorial.md): the lesson's prompt, bottom centre, while riding ?tutorial=1 -->

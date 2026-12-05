@@ -2,11 +2,13 @@
 // spin your body 180 degrees in the air while the board stays put, landing in your switch stance. But to make it harder i
 // say since you are now in switch position the left stick should be reversed.  So you would have to press jump, while in
 // the air reverse the left stick to keep momentum, otherwise you go down.  Easy when standing still, harder at speed.").
+// Then, 2026-12-05: "The jump button for the body variable is screwing me up.  Make it a separate button.  The circle button
+// should be the trick button." The jump never does one now; the Trick button (sim.trick(): B / Circle, V, touch Trick) does.
 // physics.js "body varial" (the header) and docs/features/body-varial.md. The stick here is the raw stick (input.thr:
 // + is up), as the player holds it; the board reads it through `stance`.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BoardSim, V_HOP, PRELOAD_TAP, VARIAL_TAP, VARIAL_TIME, VARIAL_GRACE, VARIAL_SAFE_V, VARIAL_WRONG, JUMP_EARLY } from '../src/rider/physics.js';
+import { BoardSim, V_HOP, JUMP_BUFFER, VARIAL_TIME, VARIAL_GRACE, VARIAL_SAFE_V, VARIAL_WRONG, JUMP_EARLY } from '../src/rider/physics.js';
 import { trailObstacles, trailDrops } from '../src/world/land.js';
 import { applyControls, varialOn } from '../src/controls.js';
 import { Buddy } from '../src/rider/buddy.js';
@@ -16,13 +18,14 @@ import { autopilotSteer, cruise, DT, MPH } from './helpers.mjs';
 const MPH10 = 10 / MPH;
 
 /**
- * Ride up to `speed` on a level, straight bit of trail (no rocks), then hold jump for `tap` s and from the press on hold the
- * raw stick `stick(tRel, sim)` (tRel: s since the press). Returns the sim and what happened, after `after` s more.
+ * Ride up to `speed` on a level, straight bit of trail (no rocks), then press Trick (sim.trick(), once) or, with `tap`, hold
+ * jump for `tap` s instead, and from the press on hold the raw stick `stick(tRel, sim)` (tRel: s since the press). Returns
+ * the sim and what happened, after `after` s more.
  */
 /** A stick that brings the board to `speed` and holds it there (cruise() settles a little under it at 20 mph). */
 const approach = (speed, sim) => Math.max(-1, Math.min(1, (speed - sim.v) * 1.5 + 0.02 * speed));
 
-function varialRide({ speed = MPH10, tap = 0.1, stick = () => 0.6, after = 2.5, bodyVarial = true, setup = null, start = 1900 } = {}) {
+function varialRide({ speed = MPH10, tap = 0, stick = () => 0.6, after = 2.5, bodyVarial = true, setup = null, start = 1900 } = {}) {
   const sim = new BoardSim([], start);
   sim.obstacles = false;
   sim.bodyVarial = bodyVarial;
@@ -48,6 +51,7 @@ function varialRide({ speed = MPH10, tap = 0.1, stick = () => 0.6, after = 2.5, 
     }
     const tr = r.pressed === null ? -1 : t - r.pressed;
     const thr = tr < 0 ? approach(speed, sim) : stick(tr, sim);
+    if (tr === 0 && !tap) sim.trick();
     sim.step(DT, { thr, kick: thr, steer: autopilotSteer(sim), jump: tr >= 0 && tr < tap });
     if (tr >= 0 && sim.varial > 0) r.yawSpin = Math.max(r.yawSpin, Math.abs(sim.yaw - r.yaw0));
     if (tr >= 0) r.minV = Math.min(r.minV, sim.v);
@@ -58,50 +62,110 @@ function varialRide({ speed = MPH10, tap = 0.1, stick = () => 0.6, after = 2.5, 
   return r;
 }
 
-test('the tap threshold: let go within VARIAL_TAP is a varial; held longer is the preload as ever', () => {
-  assert.ok(VARIAL_TAP > PRELOAD_TAP && VARIAL_TAP <= 0.2, `${VARIAL_TAP} s`);
-  for (const tap of [0.05, 0.1, VARIAL_TAP - 0.02]) {
-    const r = varialRide({ tap, stick: (t) => (t < 0.2 ? 0.6 : -0.6) });
-    assert.equal(r.sim.varials, 1, `a ${tap} s tap`);
-    assert.equal(r.sim.stance, -1);
-    assert.deepEqual(r.events, ['start', 'land']);
-    assert.equal(r.pops.length, 0, 'no hop: the board stays on the ground');
+test('a tap of jump of any length is never a varial, Skyline or not: the same ride, step for step, as a plain board', () => {
+  for (const tap of [0.05, 0.08, 0.1, 0.12, 0.15, 0.18, 0.2, 0.25, 0.3, 0.4, 0.5]) {
+    const on = varialRide({ tap, stick: () => 0.5, after: 1.5 });
+    const off = varialRide({ tap, stick: () => 0.5, after: 1.5, bodyVarial: false });
+    assert.equal(on.sim.varials, 0, `a ${tap} s press`);
+    assert.deepEqual(on.events, []);
+    assert.equal(on.sim.stance, 1);
+    for (const k of ['x', 'z', 'y', 'v', 'yaw', 'stoodUp', 'buffered']) assert.equal(on.sim[k], off.sim[k], `${tap} s: ${k}`);
+    assert.deepEqual(on.pops, off.pops, `${tap} s: the same hops`);
   }
-  for (const tap of [VARIAL_TAP + 0.03, 0.4, 0.8]) {
-    const r = varialRide({ tap, stick: () => 0.3 });
-    assert.equal(r.sim.varials, 0, `a ${tap} s hold is no varial`);
-    assert.equal(r.sim.stance, 1);
-    assert.equal(r.events.length, 0);
-    assert.ok(r.sim.stoodUp >= 1, 'a preload let go on plain ground stands the rider up (PRELOAD_HOP)');
-    assert.equal(r.sim.crashed, false);
-  }
+  // a tap made in the air that lands inside the jump buffer: the buffered hop, as on a plain board
+  const air = (bodyVarial, tapAt = null) => {
+    const sim = new BoardSim([], 1900);
+    sim.obstacles = false;
+    sim.bodyVarial = bodyVarial;
+    sim.jumpBuffer = JUMP_BUFFER;
+    const ev = [];
+    sim.onVarial = (p) => ev.push(p);
+    let land = null;
+    for (let n = 0; n < 700; n++) {
+      const wasAir = !sim.grounded;
+      const jump = (n >= 300 && n < 306) || (tapAt !== null && n >= tapAt && n < tapAt + 4); // a hop, then (tapAt) a tap in its flight
+      sim.step(DT, { thr: cruise(MPH10)(sim), steer: autopilotSteer(sim), jump });
+      if (n > 306 && land === null && wasAir && sim.grounded) land = n;
+    }
+    return { sim, ev, land };
+  };
+  const dry = air(false);
+  assert.ok(dry.land > 306, 'the hop came down');
+  const tapAt = dry.land - 7; // (let go 3 steps before touchdown: inside JUMP_BUFFER)
+  const a = air(true, tapAt);
+  const b = air(false, tapAt);
+  assert.ok(b.sim.buffered >= 1, 'the buffered hop happened');
+  assert.equal(a.sim.buffered, b.sim.buffered);
+  assert.deepEqual(a.ev, []);
+  for (const k of ['x', 'z', 'y', 'v']) assert.equal(a.sim[k], b.sim[k], k);
 });
 
-test('the board does not turn or leave the ground: only the body spins, and the board carries on the way it went', () => {
+test('Trick on the ground moving: a plain hop and the spin together; the board keeps its heading and way; standing still the spin alone', () => {
   const r = varialRide({ stick: (t) => (t < 0.2 ? 0.6 : -0.6), after: 1 });
+  assert.equal(r.pops.length, 1, 'one hop');
+  assert.ok(Math.abs(r.pops[0].up - V_HOP) < 1e-9 && r.pops[0].bonk === 0, `a plain hop: ${JSON.stringify(r.pops)}`);
+  assert.deepEqual(r.events, ['start', 'land']);
+  assert.equal(r.sim.varials, 1);
+  assert.equal(r.sim.stance, -1);
+  assert.equal(r.sim.tricks, 1);
   assert.ok(r.yawSpin < 0.06, `the heading moved ${r.yawSpin.toFixed(3)} rad during the spin`);
   assert.ok(r.minV > 0.8 * r.vPress, `the board kept going forward: ${r.vPress.toFixed(2)} -> least ${r.minV.toFixed(2)} m/s`);
   assert.equal(r.sim.travelSign, 1, 'still travelling nose first');
-  assert.equal(r.pops.length, 0);
-  // the spin lasts VARIAL_TIME and lands, stance flipped
-  assert.ok(Math.abs(r.landAt - (0.1 + VARIAL_TIME)) < 0.05, `landed ${r.landAt.toFixed(2)} s after the press`);
+  assert.equal(r.sim.crashed, false, 'the hop lands under the spin: no hard or crooked landing');
+  assert.ok(Math.abs(r.landAt - VARIAL_TIME) < 0.05, `landed ${r.landAt.toFixed(2)} s after the press`);
+  const still = varialRide({ speed: 0, stick: () => 0, after: 1 });
+  assert.equal(still.pops.length, 0, 'standing still nothing hops (JUMP_MIN_SPEED): the board stays put');
+  assert.equal(still.sim.varials, 1);
 });
 
-test('the stance flips, and the next varial flips it back', () => {
-  // two taps 1.2 s apart; the stick reversed in the air each time (raw: up, then down, then up again)
+test('Trick in the air: the spin starts in flight, and the ride lands and goes on', () => {
+  const sim = new BoardSim([], 1900);
+  sim.obstacles = false;
+  sim.bodyVarial = true;
+  applyControls(sim, 'skyline');
+  const ev = [];
+  let pops = 0;
+  sim.onVarial = (p) => ev.push(p);
+  sim.onPop = () => pops++;
+  let hopAt = -1;
+  let trickAt = -1;
+  let startedInAir = null;
+  let flipAt = -1;
+  for (let t = 0; t < 6; t += DT) {
+    if (hopAt < 0 && t > 2 && sim.grounded && Math.abs(sim.v - MPH10) < 0.5) hopAt = t;
+    if (hopAt >= 0 && trickAt < 0 && !sim.grounded && t - hopAt > 0.06) {
+      trickAt = t;
+      sim.trick();
+    }
+    const tr = trickAt < 0 ? -1 : t - trickAt;
+    if (flipAt < 0 && sim.stance < 0) flipAt = t;
+    // the stick: cruise; reversed (raw down) from 0.2 s after the trick
+    const thr = tr < 0.2 ? cruise(MPH10)(sim) : -0.35;
+    sim.step(DT, { thr, kick: thr, steer: autopilotSteer(sim), jump: hopAt >= 0 && t - hopAt < 0.05 });
+    if (startedInAir === null && sim.varial > 0) startedInAir = !sim.grounded;
+    if (sim.crashed) break;
+  }
+  assert.ok(trickAt > 0, 'pressed in the air');
+  assert.equal(pops, 1, 'the jump\'s own hop only: Trick in the air adds none');
+  assert.equal(startedInAir, true, 'the spin began in flight');
+  assert.deepEqual(ev, ['start', 'land']);
+  assert.ok(Math.abs(flipAt - trickAt - VARIAL_TIME) < 0.05);
+  assert.equal(sim.crashed, false, `${sim.crashCause}`);
+  assert.equal(sim.stance, -1);
+});
+
+test('Trick is one trick: a press inside the spin does nothing; a new press after it lands is the next', () => {
   const r = varialRide({
-    tap: 0.1,
+    stick: (t) => (t < 0.2 ? 0.6 : t < 1.4 ? -0.4 : 0.4),
     after: 3,
-    stick: (t) => (t < 0.25 ? 0.4 : t < 1.45 ? -0.4 : 0.4),
     setup: (s) => {
       const step = s.step.bind(s);
-      let t = 0;
+      let n = 0;
       s.step = (dt, input) => {
-        t += dt;
-        // a second tap at 1.2 s after the ride began pressing (the harness's press time is when jump first went down)
-        if (s._t0 === undefined && input.jump) s._t0 = t;
-        const second = s._t0 !== undefined && t - s._t0 >= 1.2 && t - s._t0 < 1.3;
-        return step(dt, { ...input, jump: input.jump || second });
+        if (s.varial > 0 || n > 0) n++;
+        if (n > 0 && n < 40) s.trick(); // (held, as a key's repeats or a pad's held button would be: every step of the spin)
+        if (n === 150) s.trick(); // (about 1.25 s on: landed, a new press)
+        return step(dt, input);
       };
     },
   });
@@ -111,8 +175,51 @@ test('the stance flips, and the next varial flips it back', () => {
   assert.ok(r.vEnd > 0.8 * r.vPress, `${r.vPress.toFixed(2)} -> ${r.vEnd.toFixed(2)} m/s`);
 });
 
+test('Trick does nothing where varials are off (Redwood, the tutorial, the friends) or once down', () => {
+  const off = varialRide({ bodyVarial: false, stick: () => 0.6, after: 1.5 });
+  assert.equal(off.sim.varials, 0);
+  assert.equal(off.pops.length, 0, 'no hop either');
+  assert.equal(off.sim.trickDue, false);
+  const red = new BoardSim([], 1900);
+  applyControls(red, 'redwood');
+  red.trick();
+  assert.equal(red.trickDue, false, 'Redwood: nothing');
+  assert.equal(varialOn('redwood'), false);
+  const down = new BoardSim([], 1900);
+  down.bodyVarial = true;
+  down.crash('rock');
+  down.trick();
+  assert.equal(down.trickDue, false, 'in a fall: nothing');
+});
+
+test('a Trick press is never a jump release: preloaded on a rock, it is the plain hop, no bonk, no boost', () => {
+  const rock = trailObstacles(0, 3000).find((o) => o.type === 'rock' && o.h > 0.15);
+  const sim = new BoardSim([], rock.s - 7 * 4);
+  sim.bodyVarial = true;
+  const pops = [];
+  sim.onPop = (up, bonk) => pops.push({ up, bonk });
+  let boosted = false;
+  sim.onBoost = () => (boosted = true);
+  let pressed = false;
+  for (let t = 0; t < 8; t += DT) {
+    const near = Math.hypot(sim.x - rock.x, sim.z - rock.z) < 2.5;
+    if (!pressed && near && sim.preload > 0.5) {
+      pressed = true;
+      sim.trick();
+    }
+    sim.step(DT, { thr: cruise(7)(sim), steer: aimAt(sim, rock), jump: true }); // (jump held all along: preloading, never let go) // (jump held all along: preloading, never let go)
+    if (pressed && sim.grounded && sim.varialGrace > 0) break;
+    if (sim.crashed) break;
+  }
+  assert.ok(pressed, 'reached the rock preloaded');
+  assert.ok(pops.length >= 1);
+  assert.ok(Math.abs(pops[0].up - V_HOP) < 1e-9 && pops[0].bonk === 0, `the trick's hop: ${JSON.stringify(pops)}`);
+  assert.equal(boosted, false);
+  assert.equal(sim.preload, 0, 'the charge dropped');
+});
+
 test('at 10 mph: reversing the stick in the air keeps the momentum; still held the old way after the grace, a fall', () => {
-  // reversed in the air (raw stick down from 0.25 s, before the landing at 0.52 s): rides on, at speed
+  // reversed in the air (raw stick down from 0.25 s, before the landing at 0.42 s): rides on, at speed
   const kept = varialRide({ stick: (t) => (t < 0.25 ? 0.6 : -cruiseRaw(t)), after: 3 });
   assert.equal(kept.sim.crashed, false);
   assert.ok(kept.vEnd > 0.9 * kept.vPress, `${(kept.vPress * MPH).toFixed(1)} -> ${(kept.vEnd * MPH).toFixed(1)} mph`);
@@ -120,7 +227,7 @@ test('at 10 mph: reversing the stick in the air keeps the momentum; still held t
   const old = varialRide({ stick: () => 0.6 });
   assert.equal(old.sim.crashed, true);
   assert.equal(old.sim.crashCause, 'varial');
-  const due = 0.1 + VARIAL_TIME + VARIAL_GRACE;
+  const due = VARIAL_TIME + VARIAL_GRACE;
   assert.ok(Math.abs(old.crashAt - due) < 0.05, `down ${old.crashAt.toFixed(2)} s after the press (due ${due.toFixed(2)})`);
   // the grace holds a wrong lean at nothing: no braking on it before the verdict
   assert.ok(old.sim.v > 0.85 * old.vPress, `${old.vPress.toFixed(2)} -> ${old.sim.v.toFixed(2)} m/s at the fall`);
@@ -132,10 +239,10 @@ test('at 10 mph: reversing the stick in the air keeps the momentum; still held t
 const cruiseRaw = () => 0.35;
 
 test('reversing in the grace, after the landing, is in time too', () => {
-  const r = varialRide({ stick: (t) => (t < 0.1 + VARIAL_TIME + VARIAL_GRACE * 0.6 ? 0.6 : -0.4), after: 2 });
+  const r = varialRide({ stick: (t) => (t < VARIAL_TIME + VARIAL_GRACE * 0.6 ? 0.6 : -0.4), after: 2 });
   assert.equal(r.sim.crashed, false);
   assert.equal(r.sim.stance, -1);
-  const late = varialRide({ stick: (t) => (t < 0.1 + VARIAL_TIME + VARIAL_GRACE + 0.05 ? 0.6 : -0.4) });
+  const late = varialRide({ stick: (t) => (t < VARIAL_TIME + VARIAL_GRACE + 0.05 ? 0.6 : -0.4) });
   assert.equal(late.sim.crashCause, 'varial', 'after the grace it is too late');
 });
 
@@ -159,7 +266,7 @@ test('harder at speed: walking pace and faster fall, standing still never does, 
   assert.ok(d(10) < damageFor('rock', MPH10), 'softer than hitting a rock');
 });
 
-test('a bonk wins over a varial: a tap let go against a rock is the bonk, and no rock ahead is the varial', () => {
+test('a tap of jump against a rock is the bonk, as ever, never a varial (Skyline, bodyVarial on)', () => {
   const rock = trailObstacles(0, 3000).find((o) => o.type === 'rock' && o.h > 0.15);
   const run = (releaseBefore) => {
     const sim = new BoardSim([], rock.s - 7 * 4);
@@ -190,9 +297,9 @@ test('a bonk wins over a varial: a tap let go against a rock is the bonk, and no
   const early = run(JUMP_EARLY - 0.03); // (inside the early window: it waits for the rock, then bonks)
   assert.ok(early.pops.length === 1 && early.pops[0].bonk > 0.5);
   assert.deepEqual(early.events, []);
-  const far = run(0.6); // (well before: nothing in reach, a varial)
-  assert.deepEqual(far.events.slice(0, 2), ['start', 'land']);
-  assert.ok(far.pops.length <= 1 && (far.pops.length === 0 || far.pops[0].bonk === 0), 'no bonk off a varial');
+  const far = run(0.6); // (well before: nothing in reach, the plain hop)
+  assert.deepEqual(far.events, [], 'no varial');
+  assert.ok(far.pops.length >= 1 && far.pops[0].bonk === 0 && Math.abs(far.pops[0].up - V_HOP) < 1e-9, 'the plain hop');
 });
 
 /** Steer at an obstacle (as the jump tests do, simply). */
@@ -204,7 +311,7 @@ function aimAt(sim, ob) {
   return Math.max(-1, Math.min(1, -e * 3));
 }
 
-test('a lip keeps its hop: a tap let go just before the wheel rolls off one is the lip hop, no varial', () => {
+test('a lip keeps its hop: a tap let go just before the wheel rolls off one is the lip hop, never a varial', () => {
   const d = trailDrops(0, 3000).find((d) => d.h > 0.7);
   const speed = 6;
   const leaveAt = (() => {
@@ -228,7 +335,7 @@ test('a lip keeps its hop: a tap let go just before the wheel rolls off one is t
     sim.step(DT, { thr: cruise(speed)(sim), steer: autopilotSteer(sim), jump: t >= release - 0.08 && t < release });
     if (sim.crashed) break;
   }
-  assert.deepEqual(ev, ['start', 'lip'], 'the varial began, the lip took it over');
+  assert.deepEqual(ev, [], 'no varial');
   assert.equal(pops.length, 1, 'the lip hop');
   assert.ok(Math.abs(pops[0] - V_HOP) < 1e-9);
   assert.equal(sim.stance, 1);
@@ -236,7 +343,7 @@ test('a lip keeps its hop: a tap let go just before the wheel rolls off one is t
 });
 
 test('off: a plain board (the friends, Redwood, the tutorial, any test that does not ask) hops on a tap as ever', () => {
-  const off = varialRide({ bodyVarial: false, stick: () => 0.6, after: 1.5 });
+  const off = varialRide({ bodyVarial: false, tap: 0.1, stick: () => 0.6, after: 1.5 });
   assert.equal(off.sim.varials, 0);
   assert.equal(off.sim.stance, 1);
   assert.equal(off.pops.length, 1);
@@ -244,7 +351,7 @@ test('off: a plain board (the friends, Redwood, the tutorial, any test that does
   assert.equal(off.sim.crashed, false);
   // who gets it: the player in Skyline, riding, never in the tutorial
   assert.equal(varialOn('skyline'), true);
-  assert.equal(varialOn('redwood'), false, 'Redwood keeps its tap');
+  assert.equal(varialOn('redwood'), false, 'Redwood: no Trick');
   assert.equal(varialOn('skyline', { tutorial: true }), false, 'never in Learn to ride');
   assert.equal(varialOn('skyline', { riding: false }), false, 'not on the title screen');
   // a fresh board, applyControls either way, and a friend's board: off
@@ -256,14 +363,7 @@ test('off: a plain board (the friends, Redwood, the tutorial, any test that does
   assert.equal(new Buddy(0).sim.stance, 1);
 });
 
-test('the press that steps the rider back onto the board is no varial (main.js sets varialBlock)', () => {
-  const r = varialRide({ speed: 0, stick: () => 0, after: 1, setup: (s) => (s.varialBlock = true) });
-  assert.equal(r.sim.varials, 0);
-  assert.equal(r.sim.varialBlock, false, 'used up by that release');
-  assert.equal(r.sim.stance, 1);
-});
-
-test('a respawn stands the rider regular again, and a release during the spin does nothing', () => {
+test('a respawn stands the rider regular again, and a jump pressed and let go during the spin does nothing', () => {
   const r = varialRide({ stick: () => 0.6 });
   assert.equal(r.sim.crashCause, 'varial');
   r.sim.respawn();
@@ -277,7 +377,7 @@ test('a respawn stands the rider regular again, and a release during the spin do
       const step = s.step.bind(s);
       let n = 0;
       s.step = (dt, input) => {
-        if (input.jump || n > 0) n++;
+        if (s.varial > 0 || n > 0) n++;
         const again = n > 30 && n < 36; // (about 0.25 s after the first press, 0.05 s long)
         return step(dt, { ...input, jump: input.jump || again });
       };
@@ -285,4 +385,5 @@ test('a respawn stands the rider regular again, and a release during the spin do
   });
   assert.equal(twice.sim.varials, 1, 'one varial');
   assert.equal(twice.sim.stance, -1);
+  assert.equal(twice.pops.length, 1, 'the trick\'s own hop only: the jump in the spin did nothing');
 });

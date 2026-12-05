@@ -232,6 +232,21 @@ test('X / Square while riding is the step-off button (a quick stop moving), and 
   assert.ok(/steps off/.test(rows('xbox', 'touch')), 'touch: auto only, said so');
 });
 
+test('B / Circle while riding is the Trick button (the owner: "The circle button should be the trick button"); back in the menus; listed everywhere', () => {
+  assert.equal(actionFor('riding', 'b'), 'trick');
+  assert.equal(actionFor('menu', 'b'), 'back', 'the menus (the pause screen too) keep B / Circle as back');
+  assert.equal(actionFor('workshop', 'b'), 'close');
+  assert.equal(actionFor('over', 'b'), 'menu');
+  assert.equal(actionFor('times', 'b'), 'closeTimes');
+  assert.equal(actionFor('riding', 'a'), null, 'A / Cross is still only the held jump');
+  const rows = (fam, id) => controlsHelp(fam, id).find((g) => g.id === id).rows.map((r) => r.join(' = ')).join('\n');
+  assert.ok(rows('ps', 'pad').includes('○ = trick'), rows('ps', 'pad'));
+  assert.ok(rows('xbox', 'pad').includes('B = trick'));
+  assert.ok(rows('xbox', 'keys').includes('V = trick'));
+  assert.ok(rows('xbox', 'touch').includes('Trick = a body varial'));
+  for (const id of ['pad', 'keys', 'touch']) assert.ok(!/tap.*varial|varial.*tap/i.test(rows('ps', id)), `${id}: no tap-of-jump varial`);
+});
+
 test('hints per screen and family', () => {
   const m = hints('menu', 'xbox');
   assert.deepEqual(m.map((h) => h[0]), ['A', 'B', 'LB RB', 'Y', 'Start']);

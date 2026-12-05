@@ -44,7 +44,7 @@ Only the W3C "standard" layout is used (a pad with another `mapping` is ignored;
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Title / pause steps | move the ring (spatial) | press the ringed button (if the ring is hidden, the first press only shows it) | back a step (step 1 while paused: resume) | | Workshop | previous / next step | | | Ride (Resume when paused); on a step without the Ride button, go to step 4 |
 | Workshop | move the ring over Back, Reset, the rail and bumper swatches | pick | back | | | | zoom out / in | look round the board (as dragging) | back |
-| Riding | D-pad ← → the camera view, ↑ ↓ one camera step closer / farther (four steps, 2026-12-05; "Want it to just be a 4 step change when you pressed up and down on the dpad"; before, held zoom; it was Redwood's speed picker until 2026-12-03: Redwood rides on the sticks now); left stick y speed | jump (hold to preload, let go to jump) | | quick stop / step off (`step-off.md`) | reset onto the trail | LB taunt (a toggle: race / friendly, `taunt.md`); RB / R1 held: look behind (not a jump since 2026-12-02) | RT / R2 jump (past 0.35); LT nothing | steer (x only) | pause |
+| Riding | D-pad ← → the camera view, ↑ ↓ one camera step closer / farther (four steps, 2026-12-05; "Want it to just be a 4 step change when you pressed up and down on the dpad"; before, held zoom; it was Redwood's speed picker until 2026-12-03: Redwood rides on the sticks now); left stick y speed | jump (hold to preload, let go to jump; never a trick) | Trick: a body varial, Skyline only (2026-12-05: "The jump button for the body variable is screwing me up.  Make it a separate button.  The circle button should be the trick button."; `body-varial.md`); Redwood nothing | quick stop / step off (`step-off.md`) | reset onto the trail | LB taunt (a toggle: race / friendly, `taunt.md`); RB / R1 held: look behind (not a jump since 2026-12-02) | RT / R2 jump (past 0.35); LT nothing | steer (x only) | pause |
 | Ride over (any reason: a nosedive or no health left; six tiles, two buttons) | move the ring between Menu and Ride again | press it | Menu | | | | | | Ride again |
 | Error screen (Try again) | any fresh press of any button reloads (inline script in `index.html`, also from `hud.loadFailed`) |
 
@@ -230,6 +230,17 @@ steps off at once, off it steps back on. X was free (it did nothing riding since
 `tests/padnav.test.mjs` pinned that; it now pins `x: 'stepoff'` and the D-pad still nothing). In the menus X still does
 nothing. No rumble of its own. On touch: the Stop button down-left of Jump (and standing still the rider steps off by itself). Everything else:
 `step-off.md`. Unverified on a real pad (none here).
+
+## B / Circle while riding: the Trick button (2026-12-05)
+
+The owner: "The jump button for the body variable is screwing me up.  Make it a separate button.  The circle button should
+be the trick button." `padnav.js` ACTIONS.riding `b: 'trick'` (the press edge `pad:b`: a held Circle is one trick; key V
+is the same action from `input.js`; on touch the Trick button under Jump), handled by `main.js` `doTrick()`: riding, Skyline,
+not the tutorial, on the board (not stepped off or stopping), not down, rising, respawning or with the ambulance; then
+`sim.trick()` (`physics.js`; `body-varial.md`). Every other screen keeps B as it was (title and pause steps: back; Workshop:
+back; Ride over: Menu; Times: close), so a Circle pressed on the pause screen goes back and never tricks on Resume (pause
+also drops a press not yet taken). The jump (A / Cross, R2) never does a varial now. Rumble as before (`hop`, light, at
+the spin's start). `tests/padnav.test.mjs`, `tests/input.test.mjs`. Unverified on a real pad (none here).
 
 ## D-pad while riding: camera views and zoom (2026-12-05)
 

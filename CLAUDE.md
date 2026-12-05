@@ -63,7 +63,7 @@ Skills: `.claude/skills/`. Hooks (`.claude/settings.json`): `session-start.sh` i
   - **Bolt, Ranger and Pixie** ("Add three more characters", 2026-11-29) each by its own `tools/rider_<name>.mjs`. Pixie has her own hair ("Pixie is just a clone of Michelle. She needs a different hair style": a spiky violet pixie cut). A character with no `voices.json` entry is silent. `characters.md`.
   - **HowLau** (display name exactly "HowLau"; id and file `howlau`) is a friend of the owner's, from a photo ("Make a character called HowLau for him") (`tools/rider_howlau.mjs`; plate "59", left thigh).  `characters.md`.
   - **Redwood (Easy) steers from anywhere on the touch screen** ("When in redwood mode there should only be the right stick for turning no matter where i touch. On the phone i tend to grab in the middle and sometimes it is the left stick and i can't turn"): superseded: touch splits as in Skyline (`steerOnly` unused).
-  - Sticks (gamepad AND the two on-screen touch sticks, one mapping in `Input._sticks()`): left stick up/down = speed, right stick left/right = steer, and **nothing else**. Sticks moving the camera was tried and rejected ("nuts"). `input.test`. Jump is Space, gamepad A (Cross) or the right trigger R2 ("make right trigger be jump"; "R2 should be jump. R1 should be lookback. I am using a PS5 comtroller"), never RB, and an on-screen button on touch screens (right edge, a little below mid-screen: the owner asked for it there; with Look (hold), Stop, Taunt: "how do i look back, stop, taunt, etc?"). In Skyline a tap of jump is a body varial (Features). Stick steering is curved (`STEER_EXPO`) because the linear stick was "a tad too sensitive".
+  - Sticks (gamepad AND the two on-screen touch sticks, one mapping in `Input._sticks()`): left stick up/down = speed, right stick left/right = steer, and **nothing else**. Sticks moving the camera was tried and rejected ("nuts"). `input.test`. Jump is Space, gamepad A (Cross) or the right trigger R2 ("make right trigger be jump"; "R2 should be jump. R1 should be lookback. I am using a PS5 comtroller"), never RB, and an on-screen button on touch screens (right edge, a little below mid-screen: the owner asked for it there; with Look (hold), Stop, Taunt: "how do i look back, stop, taunt, etc?"). Trick (the body varial): B / Circle, V, touch (Features). Stick steering is curved (`STEER_EXPO`) because the linear stick was "a tad too sensitive".
   - **Rail guards are coloured per character** ("have the different riders have different coloured rail guards"): `GUARD_COLORS` (`boardstyle.js`).
   - **The Workshop** ("Add a workshop from main menu where you can customize your board by picking the color of your railguards and bumpers for now. It should be it's own screen with the board up on a workbench in the resting position"): `workshop.md`.
   - Wipe-outs use the full-body ragdoll, never a canned animation.
@@ -95,7 +95,7 @@ src/
   main.js  boot, game state, tick() / present(), debug hooks
   offline.js quality.js  service worker; detail presets
   input.js  keys, mouse, touch sticks, gamepad: one stick mapping
-  controls.js  control modes: Redwood's 25 mph cap, the varial
+  controls.js  control modes: Redwood's 25 mph cap, varialOn
   padnav.js padui.js rumble.js  controller: menus, focus ring, haptics
   ambulance.js rideover.js  the ambulance; the Ride over screen
   pileup.js health.js  pile-ups, riders collide; health per ride
@@ -184,8 +184,6 @@ to 0.1 s after the wheel meets a rock or root is a bonk (held through: a knock, 
 **Game time vs wall time**: `simDt`, `tick()` / `present()` (`docs/rules.md`).
 
 ## Features
-
-Each entry: request (owner quotes are binding), code, test (`x.test` is `tests/x.test.mjs`), must-not-break, write-up (`Details:` in `docs/features/`).
 
 ### Mountains
 (the owner: "How about adding in going up a mountain, a spot to enjoy the view and then coming back down. Maybe a switchback or two along the way?") `land.js` `mountain(k)` / `mountainAt`, `structures.js` `buildLookout`; `mountain.test`.
@@ -445,8 +443,8 @@ Also on the art style page ("Put the tutorial on the art style screen"; "It alwa
 Details: `tutorial.md`.
 
 ### Body varial
-(the owner, 2026-12-05: "A quick tap of jump should do a body varial.  Body Varial: Jump flat-footed and spin your body 180 degrees in the air while the board stays put, landing in your switch stance. But to make it harder i say since you are now in switch position the left stick should be reversed.  So you would have to press jump, while in the air reverse the left stick to keep momentum, otherwise you go down.  Easy when standing still, harder at speed.") Skyline, the player: a tap of jump (`VARIAL_TAP` 0.18 s) spins the body half a turn, the board stays put; lands switch stance (`sim.stance`), the left stick reversed. `physics.js` "body varial", `rider.js` `_varial`, `controls.js` `varialOn`; `bodyvarial.test`.
-Must not break: a bonk or a lip hop wins; still held the old way `VARIAL_GRACE` after, over 2 mph: a fall (`varial`); off (Redwood, tutorial, friends) bit for bit.
+(the owner, 2026-12-05: "A quick tap of jump should do a body varial.  Body Varial: Jump flat-footed and spin your body 180 degrees in the air while the board stays put, landing in your switch stance. But to make it harder i say since you are now in switch position the left stick should be reversed.  So you would have to press jump, while in the air reverse the left stick to keep momentum, otherwise you go down.  Easy when standing still, harder at speed."; then "The jump button for the body variable is screwing me up.  Make it a separate button.  The circle button should be the trick button.") Skyline, the player: Trick (`sim.trick()`) spins the body half a turn (on the ground with a plain hop); lands switch stance (`sim.stance`), the left stick reversed. `physics.js` "body varial", `rider.js` `_varial`, `controls.js` `varialOn`; `bodyvarial.test`.
+Must not break: jump is only a jump; still held the old way `VARIAL_GRACE` after, over 2 mph: a fall (`varial`); off (Redwood, tutorial, friends) bit for bit.
 Details: `body-varial.md`.
 
 ## Gotchas learned the hard way
