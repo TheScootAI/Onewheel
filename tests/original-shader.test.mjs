@@ -82,9 +82,10 @@ if (process.argv.includes('--dump')) {
   console.log('ORIGINAL =', hashOf(p));
 } else {
   test("Original's shader text is byte for byte what was recorded", async () => {
-    const { STYLE, ART, PAPER_STYLE, TIME_NAME } = await import('../src/timeofday.js');
+    const tod = await import('../src/timeofday.js');
+    const { ART, PAPER_STYLE, TIME_NAME } = tod;
     const { KIT } = await import('../src/styles.js');
-    assert.equal(STYLE, null, 'no watercolour knob set');
+    assert.equal(tod.STYLE, undefined, 'no watercolour knob at all (removed 2026-12-05)');
     assert.equal(ART, null, 'no cartoon knob set');
     assert.equal(PAPER_STYLE, null, 'no low-poly knob set');
     assert.equal(TIME_NAME, 'day');

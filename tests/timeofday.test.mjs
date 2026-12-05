@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as timeofday from '../src/timeofday.js';
-import { TIME_KEY, TIME_NAMES, TIME_PRESETS, TIME_NAME, TIME, pickTime, saveTime, headlightWanted, headlightLevel, HEADLIGHT_QUALITIES, STYLE, WATERCOLOR, WASH, WASH_RANGE, pickWash, styled, STYLES, ART } from '../src/timeofday.js';
+import { TIME_KEY, TIME_NAMES, TIME_PRESETS, TIME_NAME, TIME, pickTime, saveTime, headlightWanted, headlightLevel, HEADLIGHT_QUALITIES, styled, STYLES, ART } from '../src/timeofday.js';
 import { STYLE_NAME } from '../src/styles.js';
 
 const store = (init = {}) => {
@@ -139,91 +139,42 @@ test('the headlight is on while riding (and paused) at full detail only: the fir
   assert.equal(headlightLevel('riding', 0, false), 1);
 });
 
-// --- The watercolour's knobs (docs/features/style-watercolor.md). The pick is src/styles.js's alone (tests/styles.test.mjs) ---
+// --- Art styles in the light. The pick is src/styles.js's alone (tests/styles.test.mjs). The watercolour and the
+// storybook were removed (2026-12-05: "Remove water color art style", "Remove storybook art style."): no knobs left.
 
 test('in Node there is no style: the tests and the autopilot see the game as it has always been', () => {
   assert.equal(STYLE_NAME, 'default');
-  assert.equal(STYLE, null);
   assert.equal(TIME, TIME_PRESETS[TIME_NAME], 'Original lights with the preset object itself');
   assert.equal(styled(TIME_PRESETS.day, null, 'day'), TIME_PRESETS.day); // the same object, not a copy
 });
 
-test('timeofday.js picks no style: styles.js is the one registry, STYLE follows its STYLE_NAME', async () => {
-  for (const gone of ['pickStyle', 'STYLE_NAMES', 'STYLE_NAME']) assert.equal(timeofday[gone], undefined, gone);
+test('timeofday.js picks no style: styles.js is the one registry; the watercolour and storybook knobs are gone', async () => {
+  for (const gone of ['pickStyle', 'STYLE_NAMES', 'STYLE_NAME', 'STYLE', 'WATERCOLOR', 'STORYBOOK', 'WASH', 'WASH_RANGE', 'pickWash']) assert.equal(timeofday[gone], undefined, gone);
   const { readFileSync } = await import('node:fs');
   const src = readFileSync(new URL('../src/timeofday.js', import.meta.url), 'utf8');
   assert.ok(src.includes("import { STYLE_NAME } from './styles.js';"));
-  // the watercolour, keyed on its own STYLE_NAME (the storybook was removed, 2026-12-05)
-  assert.match(src, /export const STYLE = [^;]*STYLE_NAME === 'watercolor' \? WATERCOLOR\b/);
-  assert.ok(!/STORYBOOK|'storybook'/.test(src), 'no storybook knobs left');
+  assert.ok(!/'watercolor'|'storybook'|WATERCOLOR|STORYBOOK/.test(src.replace(/\/\/.*$/gm, '')), 'no watercolour or storybook knobs left');
   assert.equal(timeofday.OBJECTS, undefined, 'no OBJECTS: a kit is styles.js KIT');
   assert.ok(!/\bpickStyle\b|STYLE_NAMES|location\.search\)[^;]*style/.test(src.replace(/\/\/.*$/gm, '')), 'no second pick');
-});
-
-test('the watercolour keeps the sunset headlight (a style changes the look, not what the board carries)', () => {
-  assert.equal(WATERCOLOR.time.sunset.headlight, undefined);
-  assert.equal(WATERCOLOR.time.day.headlight, undefined);
-  const t = styled(TIME_PRESETS.sunset, WATERCOLOR, 'sunset');
-  assert.equal(t.headlight, TIME_PRESETS.sunset.headlight);
-  assert.equal(headlightWanted(t, 'high', P('')), true);
-  assert.equal(headlightWanted(styled(TIME_PRESETS.day, WATERCOLOR, 'day'), 'high', P('')), false);
+  // the grade and the shaders keep none of the watercolour's text
+  for (const file of ['../src/post.js', '../src/world/env.js', '../src/world/terrain.js', '../src/world/trees.js', '../src/world/water.js', '../src/world/forest.js', '../src/world/groundcover.js']) {
+    const t = readFileSync(new URL(file, import.meta.url), 'utf8');
+    assert.ok(!/\bSTYLE\b(?!_)|uWash|owBandNL|OW_NO_MOTTLE|washMottle|tPaper/.test(t.replace(/PAPER_STYLE|STYLE_NAME/g, '').replace(/\/\/.*$/gm, '')), file);
+  }
 });
 
 test('a style changes only fields a time of day has, and leaves the preset itself alone', () => {
   const keys = Object.keys(TIME_PRESETS.day).sort();
   for (const name of Object.keys(TIME_NAMES)) {
     const before = JSON.stringify(TIME_PRESETS[name]);
-    const t = styled(TIME_PRESETS[name], WATERCOLOR, name);
+    const t = styled(TIME_PRESETS[name], STYLES.cartoon, name);
     assert.notEqual(t, TIME_PRESETS[name], name);
     assert.deepEqual(Object.keys(t).sort(), keys, name);
     assert.equal(JSON.stringify(TIME_PRESETS[name]), before, name);
   }
 });
 
-test('the watercolour has no light shafts and no bloom (its grade must cost no more than they did)', () => {
-  assert.equal(WATERCOLOR.rays, false);
-  assert.equal(WATERCOLOR.bloom, false);
-});
-
-test("the watercolour's grade moves the picture only by its one broad wobble, scaled by ?wash= (tools/swim.cjs)", async () => {
-  // (the owner: "water color is too trippy, it makes me sick ... I like water color, is just is too wavy": a FINE wobble
-  // (34 cycles a screen height) read the scene through a noise fixed to the screen, and the wash steps followed the paper,
-  // so every edge swam while riding. Then: "It needs to feel a bit more like you are in the painting. Maybe try them
-  // around 6": a broad, small wobble came back, as one knob)
-  const [cycles, reach] = WATERCOLOR.wobble;
-  assert.ok(cycles >= 2 && cycles <= 8, 'broad: a few cycles a screen height, never the fine shimmer');
-  assert.ok(reach > 0 && reach <= 0.005, 'small: at most half a percent of the screen height at ?wash=1');
-  assert.ok(reach * WASH_RANGE[1] <= 0.008, 'the most ?wash= can ask for stays short of the first version');
-  const { readFileSync } = await import('node:fs');
-  const src = readFileSync(new URL('../src/post.js', import.meta.url), 'utf8');
-  const grade = src.slice(src.indexOf('const WC_PARS'), src.indexOf('export class Post'));
-  // the scene's coordinate is set to the pixel's own, then moved exactly once: by the wobble, times uWash
-  assert.deepEqual(grade.match(/\buv\s*[-+*/]?=[^=]/g).sort(), ['uv += ', 'uv = ']);
-  assert.ok(grade.includes('vec2 uv = vUv;'));
-  assert.match(grade.match(/uv \+=[^;]*;/)[0], /owPaper\.rg[^;]*\* uWash;$/);
-  // the paper is never part of a threshold: the wash steps are a function of the pixel's value alone
-  const steps = grade.slice(grade.indexOf('float owS ='), grade.indexOf('o *= mix(1.0, clamp(owQ'));
-  assert.ok(steps.length > 50 && !/owCloud|owTooth|owPaper|owSp|vUv|gl_FragCoord|uWash/.test(steps), steps);
-  // and what the paper does tint stays faint (it is fixed to the screen: the picture moves under it)
-  assert.ok(WATERCOLOR.grain[0] <= 0.03 && WATERCOLOR.grain[1] <= 0.015);
-  assert.ok(WATERCOLOR.edge <= 0.1);
-});
-
-test("?wash= is the wobble's strength: 1 when not asked, clamped to its range, nonsense ignored", () => {
-  assert.deepEqual(WASH_RANGE, [0, 2]);
-  assert.equal(WASH, 1); // (Node: no URL)
-  assert.equal(pickWash(null), 1);
-  assert.equal(pickWash(P('')), 1);
-  assert.equal(pickWash(P('wash=')), 1); // (Number('') is 0: not a pick)
-  assert.equal(pickWash(P('wash=0')), 0);
-  assert.equal(pickWash(P('wash=0.5')), 0.5);
-  assert.equal(pickWash(P('wash=1.5')), 1.5);
-  assert.equal(pickWash(P('wash=7')), 2);
-  assert.equal(pickWash(P('wash=-1')), 0);
-  for (const bad of ['abc', 'NaN', 'Infinity', ' ']) assert.equal(pickWash(P('wash=' + encodeURIComponent(bad))), 1, bad);
-});
-
-// --- The cartoon's knobs (docs/features/style-cartoon.md): ART, keyed on styles.js's STYLE_NAME like STYLE ---
+// --- The cartoon's knobs (docs/features/style-cartoon.md): ART, keyed on styles.js's STYLE_NAME ---
 
 test('in Node the cartoon is off too: ART is null and the light is the preset itself', () => {
   assert.equal(ART, null);
@@ -231,17 +182,11 @@ test('in Node the cartoon is off too: ART is null and the light is the preset it
   assert.equal(TIME, TIME_PRESETS[TIME_NAME]);
 });
 
-test('ART follows STYLE_NAME (the cartoon or Pixar), and STYLE and ART are never both set', async () => {
+test('ART follows STYLE_NAME (the cartoon or Pixar)', async () => {
   const { readFileSync } = await import('node:fs');
   const src = readFileSync(new URL('../src/timeofday.js', import.meta.url), 'utf8');
   assert.match(src, /export const ART = STYLE_NAME === 'cartoon' \? STYLES\.cartoon : STYLE_NAME === 'pixar' \? STYLES\.pixar : null;/);
-  // each knob is keyed on one style id, and no id is both
-  const keyed = (name) => [...src.matchAll(new RegExp(`export const ${name} = ([^;]*);`, 'g'))].map((m) => [...m[1].matchAll(/STYLE_NAME === '(\w+)'/g)].map((x) => x[1])).flat();
-  const wc = keyed('STYLE');
-  const art = keyed('ART');
-  assert.ok(wc.length && art.length);
-  for (const id of wc) assert.ok(!art.includes(id), id + ' sets both STYLE and ART');
-  assert.match(src, /export const TIME = styled\(TIME_PRESETS\[TIME_NAME\], STYLE \|\| ART \|\| PAPER_STYLE, TIME_NAME\);/);
+  assert.match(src, /export const TIME = styled\(TIME_PRESETS\[TIME_NAME\], ART \|\| PAPER_STYLE, TIME_NAME\);/);
 });
 
 test('the cartoon and Pixar keep the sunset headlight', () => {

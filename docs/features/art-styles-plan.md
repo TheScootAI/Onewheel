@@ -10,9 +10,24 @@ The six, in his order: **1 Original** (the default, what `main` is today), **2 W
 
 **Storybook was removed** (the owner, 2026-12-05: "Remove storybook art style."): its tile, `src/storybook/`,
 `STORYBOOK` in `timeofday.js`, every `KIT === 'storybook'` branch, its menu skin, `storybook.webp`, its test and
-`style-storybook.md` are gone (git history has them). A saved `tf-style` or `?style=storybook` is no style any
-more: `pickStyle` and the launch script fall back to Original (`tests/styles.test.mjs`). The history below is
-kept as it was.
+`style-storybook.md` are gone (git history has them). **Watercolour was removed** the same day (the owner:
+"Remove water color art style"): its tile and menu skin, `watercolor.webp`, `WATERCOLOR` / `STYLE` / `?wash=` in
+`timeofday.js`, every `STYLE ? … : ''` line in the shaders (`env.js`, `terrain.js`, `trees.js`, `forest.js`,
+`water.js`, `groundcover.js`) and the paper grade in `post.js` (`WC_*`, `tPaper`, `uWash`), and
+`style-watercolor.md`. A saved `tf-style` or `?style=` of either is no style any more: `pickStyle` and the launch
+script fall back to Original (`tests/styles.test.mjs`). The four left are two rows of 2 on the launch page, each
+tile the size it had (the owner's "two rows of 3" below was for six). `tools/swim.cjs` stays (any style; default
+`default,pixar`). The history below is kept as it was.
+
+The owner's words that were only in the two removed write-ups, kept verbatim:
+- (watercolour) "I would like for you to make a branch and try a different art style ... another
+  branch with an art style that is like water colors(?).  Like this image.  ... Same game, same layout, just
+  different style."
+- (watercolour) "water color is too trippy, it makes me sick and I don't really like ink and wash. I
+  like water color, is just is too wavy."
+- (watercolour, quoted in the storybook's write-up) "Ok, so I like our original and all the other ones except
+  Journey and Ink and wash. Can you adjust these values a little higher for watercolor? It needs to feel a bit
+  more like you are in the painting. Maybe try them around 6"
 
 Status: the **foundation is built** (below, "What is built"); **Watercolour** (2026-12-03,
 `docs/features/style-watercolor.md`), **Cartoon** (2026-12-03, `docs/features/style-cartoon.md`), **Storybook**
@@ -219,7 +234,7 @@ size, so the fit checks hold by construction (still shoot them).
 - **`src/styles.js`**: the registry and the pick (above). `tests/styles.test.mjs`.
 - **`index.html`**
   - `#launch` is no longer `hidden` in the markup and has the tiles (`#stylePick`, a radiogroup of six
-    buttons; `disabled` + "soon" for a style not ready). Always two rows of three (see "Launch grid").
+    buttons; `disabled` + "soon" for a style not ready). Always two rows of three (see "Launch grid"; two rows of 2 since 2026-12-05).
   - `<style id="launch-style">`: the tiles, and the swap `html.tf-go #launch { display: none }` /
     `html:not(.tf-go) #loading { display: none }` (display, not the overlays' 0.7 s opacity fade).
   - A script just BEFORE `#launch`: THE one copy of the skip rule (`?play`, `?nolaunch`, `?frames=N`,
@@ -442,10 +457,12 @@ Must not break (all four): Original's shader text byte for byte; the same collid
 
 The owner: "I think these should always be two rows of 3 and have their labels." and "On that screen you should also
 recommend using a controller...with a picture of a controller".
-- `#stylePick` is ALWAYS 3 columns x 2 rows, every tile with its name (`<b>`) under the picture, at every size; a wide
-  screen widens the grid (520 px, 600 px on a big desktop), never adds columns.
+- `#stylePick` is ALWAYS two rows, every tile with its name (`<b>`) under the picture, at every size; a wide screen
+  widens the grid, never adds columns. It was 3 columns x 2 rows (520 px, 600 px on a big desktop) for six styles; since
+  2026-12-05 (Storybook and Watercolour removed) it is 2 x 2 at 300 px (350 px from 640 px wide, 400 px on a big
+  desktop, 296 px sideways), each tile the size it had.
 - Phone held sideways (`max-height: 480px` and aspect 3:2 or wider: 844 x 390, 874 x 292): `#launch` becomes two columns,
-  title / Let's Float! / sound and controller lines on the left, "Art style" and the 2 x 3 tiles on the right; the
+  title / Let's Float! / sound and controller lines on the left, "Art style" and the tiles (now 2 x 2) on the right; the
   upright "turn your phone" note is hidden there. Under 340 px high the pictures crop to 2:1. 390 x 664 stays one column.
 - `.snd .ctl`: "Best with a controller" with an inline SVG gamepad (no asset), the third line of the sound hint.
 - Checked headless (no scrolling, 44 px+ targets) at 844 x 390, 874 x 292, 390 x 664, also 320 x 568 and 1280 x 720.

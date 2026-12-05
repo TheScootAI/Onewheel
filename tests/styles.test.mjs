@@ -15,9 +15,9 @@ const store = (init = {}) => {
 };
 const broken = { getItem() { throw new Error('SecurityError'); }, setItem() { throw new Error('QuotaExceeded'); } };
 
-test('the registry is the owner’s, in his order, Original first and the default; no Journey, no Ink, no Storybook', () => {
-  assert.deepEqual(STYLES.map((s) => s.id), ['default', 'watercolor', 'lowpoly', 'pixar', 'cartoon']);
-  assert.deepEqual(STYLES.map((s) => s.label), ['Original', 'Watercolour', 'Low-poly', 'Pixar', 'Cartoon']);
+test('the registry is the owner’s, in his order, Original first and the default; no Journey, no Ink, no Storybook, no Watercolour', () => {
+  assert.deepEqual(STYLES.map((s) => s.id), ['default', 'lowpoly', 'pixar', 'cartoon']);
+  assert.deepEqual(STYLES.map((s) => s.label), ['Original', 'Low-poly', 'Pixar', 'Cartoon']);
   assert.equal(DEFAULT_STYLE, 'default');
   assert.equal(STYLES[0].status, 'ready', 'Original can always be had');
   for (const s of STYLES) {
@@ -73,9 +73,9 @@ test('pickStyle’s order, with a second ready style (a registry of its own shap
   }
 });
 
-// Styles the owner had removed (2026-12-05: "Remove storybook art style."). A returning player who saved one, or an
+// Styles the owner had removed (2026-12-05: "Remove storybook art style."; "Remove water color art style"). A returning player who saved one, or an
 // old link that asks for one, gets Original, without an error; nothing of theirs is left in the code or the page.
-const REMOVED = ['storybook'];
+const REMOVED = ['storybook', 'watercolor'];
 test('a removed style, saved or asked for by address, falls back to Original', () => {
   for (const id of REMOVED) {
     assert.equal(styleOf(id), null, id);
@@ -91,6 +91,7 @@ test('a removed style, saved or asked for by address, falls back to Original', (
     assert.ok(!html.includes(`data-style="${id}"`) && !html.includes(`data-style='${id}'`), `${id}: no tile, no strip, no menu skin`);
     assert.ok(!existsSync(new URL(`../public/assets/styles/${id}.webp`, import.meta.url)), `${id}.webp is gone`);
     assert.ok(!existsSync(new URL(`../src/${id}`, import.meta.url)), `src/${id}/ is gone`);
+    assert.ok(!existsSync(new URL(`../docs/features/style-${id}.md`, import.meta.url)), `style-${id}.md is gone`);
   }
   // the launch page's own script: a saved id with no tile is not selected, so Original is
   const script = html.slice(html.lastIndexOf('<script>'));
@@ -214,7 +215,7 @@ test('the artifact page: the carrier comes first (the head is not kept), with no
 test('Learn to ride on the launch page is always the Original look, and saves no pick', () => {
   const script = html.slice(html.lastIndexOf('<script>'));
   assert.ok(script.includes("float('tap', true)") && /if \(learn\) \{\s*[^]*select\('default'\);\s*byAddress = true;/.test(script), 'the tutorial button picks Original and never saves it');
-  assert.equal(pickStyle(new URLSearchParams('tutorial=1&style=pixar'), 'cartoon', 'watercolor'), 'default', 'a tutorial address is Original whatever was tapped or saved');
+  assert.equal(pickStyle(new URLSearchParams('tutorial=1&style=pixar'), 'cartoon', 'lowpoly'), 'default', 'a tutorial address is Original whatever was tapped or saved');
 });
 
 test('the launch page tells iPhone Safari to Add to Home Screen (landscape in the browser has bars)', () => {

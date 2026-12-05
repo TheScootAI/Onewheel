@@ -441,7 +441,7 @@
       #launchLearn { min-height: 44px; padding: 10px 26px; font-size: 13px; }
       .stylepick { display: flex; flex-direction: column; align-items: center; flex: none; min-height: min-content; gap: 8px; width: 100%; }
       #styleLabel { margin: 0; font-size: 11px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--dim); }
-      #stylePick { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: max-content; align-items: start; flex: none; gap: 8px; width: min(100%, 400px); }
+      #stylePick { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: max-content; align-items: start; flex: none; gap: 8px; width: min(100%, 300px); }
       /* each tile is a small screenshot of the style (public/assets/styles/<id>.webp, 320 x 180) with its name under it;
          the picture is decoration (alt=""): the name is the label. A dark fill stands in until it has loaded. */
       #stylePick button { position: relative; overflow: hidden; display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 0; flex: none; min-height: 48px; padding: 0; border-radius: 12px; border: 1.5px solid rgba(255, 255, 255, 0.32); background: rgba(255, 255, 255, 0.07); color: var(--ink); font: inherit; font-size: 13px; font-weight: 650; line-height: 1.1; pointer-events: auto; cursor: pointer; -webkit-tap-highlight-color: transparent; }
@@ -456,17 +456,17 @@
       #launch.kb #stylePick button.sel { outline: 3px solid var(--ink); outline-offset: 3px; }
       /* a strip of each style's own colours under its picture */
       #stylePick [data-style='default'] { --sw: linear-gradient(90deg, #2f4a26, #6b8a3a, #b98a52); }
-      #stylePick [data-style='watercolor'] { --sw: linear-gradient(90deg, #8fb8d8, #c9b6e0, #f1e3b8); }
       #stylePick [data-style='lowpoly'] { --sw: linear-gradient(90deg, #2c7256 0 34%, #f0c64e 34% 67%, #ecc890 67%); }
       #stylePick [data-style='pixar'] { --sw: linear-gradient(90deg, #2f8fd8, #4c9c2a, #ff9a3c); }
       #stylePick [data-style='cartoon'] { --sw: linear-gradient(90deg, #ffe95e, #9ad63a, #3aa0e8); }
-      /* ALWAYS two rows of three, every tile with its name (the owner: "I think these should always be two rows of 3 and have their labels."):
-         never six in a row, never the names hidden. A wide screen widens the grid, it never adds columns. */
-      @media (min-width: 640px) { #stylePick { width: min(100%, 520px); } }
-      @media (min-width: 1000px) and (min-height: 560px) { #stylePick { width: min(100%, 600px); gap: 14px; } #stylePick button { font-size: 18px; border-radius: 16px; } #stylePick button b { padding: 8px 6px 10px; } #stylePick button small { font-size: 11px; top: 8px; right: 8px; } }
+      /* ALWAYS two rows, every tile with its name (the owner: "I think these should always be two rows of 3 and have their labels.";
+         with Storybook and Watercolour removed, 2026-12-05, the four left are two rows of 2, each tile the size it had):
+         never all in a row, never the names hidden. A wide screen widens the grid, it never adds columns. */
+      @media (min-width: 640px) { #stylePick { width: min(100%, 350px); } }
+      @media (min-width: 1000px) and (min-height: 560px) { #stylePick { width: min(100%, 400px); gap: 14px; } #stylePick button { font-size: 18px; border-radius: 16px; } #stylePick button b { padding: 8px 6px 10px; } #stylePick button small { font-size: 11px; top: 8px; right: 8px; } }
       @media (max-width: 350px) { #launch { padding-left: 14px; padding-right: 14px; } #stylePick { gap: 6px; } #stylePick button { font-size: 12px; } }
       /* a phone held sideways (844 x 390, 874 x 292): two columns, the title, button and sound lines on the left and the
-         2 x 3 tiles on the right, so the page keeps its heading and all six names with no scrolling */
+         2 x 2 tiles on the right, so the page keeps its heading and all four names with no scrolling */
       @media (max-height: 480px) and (min-aspect-ratio: 3/2) {
         #launch { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); grid-template-rows: 1fr auto auto auto 1fr; column-gap: 20px; row-gap: 12px; align-items: center; justify-items: center; padding: 10px 20px; }
         #launch h1 { grid-column: 1; grid-row: 2; font-size: clamp(40px, 7vw, 60px); }
@@ -474,24 +474,11 @@
         #launch .stylepick { grid-column: 2; grid-row: 1 / 6; align-self: center; }
         #launch .gos { grid-column: 1; grid-row: 3; gap: 8px; }
         #launch .snd { grid-column: 1; grid-row: 4; align-self: start; }
-        #stylePick { gap: 6px; width: min(100%, 440px); }
+        #stylePick { gap: 6px; width: min(100%, 296px); }
         #stylePick button { border-radius: 10px; font-size: 13px; }
         #stylePick button b { padding: 4px 4px 5px; }
       }
       @media (max-height: 340px) { #launch { row-gap: 8px; padding: 6px 16px; } #launch h1 { font-size: 40px; } #stylePick img { aspect-ratio: 2 / 1; } #stylePick button b { padding: 3px 4px 4px; font-size: 12px; } }
-    </style>
-    <style id="style-watercolor">
-      /* the Watercolour style's menu and HUD colours (html[data-style], set by the launch page's tap or main.js;
-         docs/features/style-watercolor.md): colours only, never a size, so the menus fit exactly as in Original.
-         Indigo shade and a warm ochre wash, from the painting's shadow tint and lights; the HUD gets a deeper
-         shadow because the painted horizon is pale paper where Original's sky is darker. */
-      html[data-style='watercolor'] { --accent: #f0c27e; --glass: rgba(40, 36, 74, 0.5); }
-      html[data-style='watercolor'] .overlay { background: radial-gradient(ellipse at 50% 60%, rgba(46, 40, 86, 0.28), rgba(24, 22, 46, 0.76)); }
-      html[data-style='watercolor'] #launch { background: radial-gradient(ellipse at 50% 55%, rgba(52, 46, 96, 0.55), rgba(20, 18, 38, 0.9)); }
-      html[data-style='watercolor'] #loading { background: #1a1930; }
-      html[data-style='watercolor'] #fade { background: #15142a; }
-      html[data-style='watercolor'] .speed, html[data-style='watercolor'] #hint { text-shadow: 0 0 4px rgba(30, 26, 60, 0.75), 0 2px 14px rgba(30, 26, 60, 0.6); }
-      html[data-style='watercolor'] .meta { text-shadow: 0 0 3px rgba(30, 26, 60, 0.85), 0 1px 8px rgba(30, 26, 60, 0.6); }
     </style>
     <style id="style-cartoon">
       /* the Cartoon style's menu and HUD colours (html[data-style]; docs/features/style-cartoon.md): colours only,
@@ -691,7 +678,6 @@
         <p id="styleLabel">Art style</p>
         <div id="stylePick" role="radiogroup" aria-labelledby="styleLabel">
           <button data-style="default" role="radio" aria-checked="true" class="sel"><img src="assets/styles/default.webp" alt="" width="320" height="180" loading="eager" decoding="async" /><b>Original</b></button>
-          <button data-style="watercolor" role="radio" aria-checked="false"><img src="assets/styles/watercolor.webp" alt="" width="320" height="180" loading="eager" decoding="async" /><b>Watercolour</b></button>
           <button data-style="lowpoly" role="radio" aria-checked="false"><img src="assets/styles/lowpoly.webp" alt="" width="320" height="180" loading="eager" decoding="async" /><b>Low-poly</b></button>
           <button data-style="pixar" role="radio" aria-checked="false"><img src="assets/styles/pixar.webp" alt="" width="320" height="180" loading="eager" decoding="async" /><b>Pixar</b></button>
           <button data-style="cartoon" role="radio" aria-checked="false"><img src="assets/styles/cartoon.webp" alt="" width="320" height="180" loading="eager" decoding="async" /><b>Cartoon</b></button>
@@ -836,12 +822,12 @@
           el.classList.toggle('kb', row === 0);
           rows.slice(1).forEach(function (id, i) { document.getElementById(id).classList.toggle('focus', row === i + 1); });
         }
-        // The styles are a grid, three across: up / down walk its rows before leaving it for the buttons (a controller could not
+        // The styles are a grid, two across: up / down walk its rows before leaving it for the buttons (a controller could not
         // reach the top row from the bottom one).
         function move(d) {
           if (row === 0) {
             var i = open.findIndex(function (b) { return b.dataset.style === L.style; });
-            var j = i + d * 3;
+            var j = i + d * 2;
             if (j >= 0 && j < open.length) { select(open[j].dataset.style); focus(); return; }
           }
           row = Math.max(0, Math.min(2, row + d));

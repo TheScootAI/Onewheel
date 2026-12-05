@@ -16,7 +16,7 @@ import { rockDistance, trailBoulders, trailSplits, trailFords, boulderTall, boul
 import { trailBermJumps, jumpPoint, BOULDER_AT, BOULDER_L, BOULDER_W, BOULDER_UP, BOULDER_SINK } from './bermjumps.js';
 import { clamp, hash2i, makeRng, smoothstep, CellCache, deepestOverlap, deepestOverlapAbove } from '../util.js';
 import { shared, shadowPlan, glcs } from './env.js';
-import { STYLE, ART } from '../timeofday.js';
+import { ART } from '../timeofday.js';
 import { grassGeometry, flowerGeometry as toonFlowerGeometry } from '../toon/props.js';
 import { patchLeafLighting, PUSH_GLSL } from './trees.js';
 import { KIT } from '../styles.js';
@@ -292,7 +292,7 @@ function cardMaterial(map, { alphaTest, sway, range, tiles = null }) {
       .replace('#include <color_fragment>', vivid(COVER && (tiles ? COVER.flower : COVER.grass)));
     patchLeafLighting(shader);
   };
-  mat.defines = { OW_RANKED: '', OW_FOLIAGE_SHADOW: '', ...(STYLE ? { OW_NO_MOTTLE: '' } : {}) }; // (one shadow tap: env.js; no pigment mottle worked out on foliage)
+  mat.defines = { OW_RANKED: '', OW_FOLIAGE_SHADOW: '' }; // (one shadow tap: env.js)
   mat.customProgramCacheKey = () => 'ow-card2-' + sway + (tiles ? '-tiles' : '');
   return mat;
 }
@@ -338,7 +338,7 @@ function propMaterial({ col, nrm }, range, plant) {
     if (plant) patchLeafLighting(shader);
     else shader.fragmentShader = shader.fragmentShader.replace('#include <roughnessmap_fragment>', `float roughnessFactor = roughness * texture2D( normalMap, vNormalMapUv ).b;`);
   };
-  if (plant) mat.defines = { OW_RANKED: '', OW_FOLIAGE_SHADOW: '', ...(STYLE ? { OW_NO_MOTTLE: '' } : {}) }; // (one shadow tap: env.js; no pigment mottle worked out on foliage, the largest share of the overdraw)
+  if (plant) mat.defines = { OW_RANKED: '', OW_FOLIAGE_SHADOW: '' }; // (one shadow tap: env.js)
   else if (COVER) mat.normalScale.setScalar(COVER.rock.normal);
   mat.customProgramCacheKey = () => (plant ? 'ow-prop-plant2' : 'ow-prop-solid');
   return mat;

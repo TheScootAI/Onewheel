@@ -13,7 +13,6 @@ import { burnAt } from './burnplan.js';
 import { vistaTreesIn } from './vistaplan.js';
 import { hash2i, makeRng, clamp, smoothstep, CellCache, deepestOverlap, castsInto, crowded } from '../util.js';
 import { shared, COLORS, SUN_INTENSITY, HEMI_INTENSITY, shadowPlan } from './env.js';
-import { STYLE } from '../timeofday.js';
 import { SWAY_GLSL, LEAF_LIGHT_GLSL, LOD_FADE_GLSL, UNPREMULTIPLY_GLSL } from './trees.js';
 import { ART } from '../timeofday.js';
 
@@ -391,7 +390,7 @@ ${UNPREMULTIPLY_GLSL}`);
         varying vec3 vToCam;
         varying float vFade;
         varying float vTint;
-        varying float vCy;${STYLE ? '\n        #define OW_NO_MOTTLE' : ''}
+        varying float vCy;
         #include <common>
         #include <fog_pars_fragment>
         ${LEAF_LIGHT_GLSL}
