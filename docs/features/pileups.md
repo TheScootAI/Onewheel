@@ -124,17 +124,21 @@ same (`tests/pileup.test.mjs`).
   (a rear-ender; head on, the faster): it loses `BUMP_TAKE` 0.65 of the closing speed, the other gains `BUMP_GIVE`
   0.35, each along its own board's way (signed `v`: riding switch the same). They part closing at nothing, so a
   contact is one bump, not one a step. From `STUMBLE_V` 1.5 m/s both get the knock's wobble (`wob`, never `swA`:
-  it rocks, never throws).
+  it rocks, never throws), at most `STUMBLE_MAX` 1 (about 4.6 degrees: "Just a little is needed"), none with
+  `sim.consequence` off, as a rail's knock. One just up again (`UP_GRACE` 1.5 s: a respawn puts a rider back on the
+  centre line, once right in front of a friend at 21 mph) is not solid yet.
 - **Hard**: from `CRASH_V` 4.5 m/s (10 mph) the one who rode in goes down: `crash('pileup')`, `sim.pileInto`,
   `sim.pileBump` true, health as a pile-up (x0.8), never the ambulance alone. The one hit goes down too only from
-  `KNOCK_V` 8 m/s (18 mph). Why 4.5: passing a friend 5 mph faster is a bump you feel, 10 mph faster straight into
+  `KNOCK_V` 8 m/s (18 mph), with `sim.pileStruck` (knocked down BY the other: toast "X knocked down by Y" /
+  "Knocked down by X", and no pile-up lines of its own; the one who rode in has those). Why 4.5: passing a friend 5 mph faster is a bump you feel, 10 mph faster straight into
   them is a fall; a friend's own guard closes at no more than 1 m/s.
 - **Friends** (`buddy.js` `_noRam`, only with the switch on): for anyone up from `NORAM_BESIDE` 1 m to `NORAM_LOOK`
   20 m ahead within `NORAM_LANE` 0.55 m of its line (plus `NORAM_PER_V` 0.1 m per m/s it is closing; judged by trail
   offset, where its board is and where it steers, not across its heading, which swings in a bend), a friend free to
   pick its side (no brush run, deck, slow-area lane, skills timber, steep-drop wait) moves out to `NORAM_OUT` 0.95 m
   from them (within 1.25 m of the centre, `roomToPass`). While still in line its speed is capped so it could stop at
-  `NORAM_BRAKE` 3 m/s^2 in the room to 1.4 m short of them plus the room they need to stop (at 3 m/s^2, or as hard as
+  `NORAM_BRAKE` 3 m/s^2 in the room to 1.4 m and `REACT_T` (0.9 s) of its speed short of them (in line closer than
+  that, a fall ahead is too late to see, `_avoid`: friends in a queue piled up twice as often) plus the room they need to stop (at 3 m/s^2, or as hard as
   they are braking now: a player pulling up hard in front of a chasing friend was ridden into at 11 mph before), plus
   `NORAM_SOFT` 1 m/s tapering to none at that 1.4 m (no creeping into someone stopped). Beside them (under 1 m ahead)
   no cap: held there, `separate` pushes a friend out over the tread's edge.
@@ -142,12 +146,15 @@ same (`tests/pileup.test.mjs`).
   `pileHurt` (its lines say the victim was already down) and never `pileLook` (two down). The player who rode in gets
   a friend's `otherFall`. Toasts: "Collision! Into X", "X crashed into Y". No new recordings.
 
-Measured headless (`tests/pileup-crew.mjs` with `collide`, two friends, their planned falls off, 25 minutes each):
-10 m/s, stop and go, 3 m/s, racing at 9 and 12 m/s, and friends put 25 m behind a slow, stopping player every 100 s
-(friendly and racing): no friend ever went down from a collision, and the friends still get in front about as often
-as with the switch off. Nearly every bump is the blind autopilot player riding into a friend. One friend fall remains
-in the 10 m/s ride, cause 'landing' at z 9373: it happens with the switch OFF too (from starts 380, 400 and 440), a
-friend pushed out by `separate` while passing, not a collision. Tests: `tests/pileup.test.mjs` ("riders collide").
+Measured headless (`tests/pileup-crew.mjs` with `collide`, 15 to 25 minutes a ride): two friends with their planned
+falls off at 10 m/s, stop and go, 3 m/s, racing at 9 and 12 m/s, and friends put 25 m behind a slow, stopping player
+every 100 s (friendly and racing); then four friends with their planned falls on, at 9 m/s from four starts and stop
+and go. No friend ever rode into anyone who was up; the friends still get in front about as often as with the switch
+off; their planned falls are the same, and their pile-ups into a fallen friend about as many (0 to 5 a ride, 2 to 3
+off; one sample of four friends stop and go had 5 against 0). Nearly every bump is the blind autopilot player riding
+into a friend. One friend fall in the 10 m/s ride, cause 'landing' at z 9373, happens with the switch OFF too (from
+starts 380, 400 and 440): a friend pushed out by `separate` while passing, not a collision. Off, a 120 s two-friend
+ride hashes the same as before the change. Tests: `tests/pileup.test.mjs` ("riders collide").
 
 ## Not verified
 

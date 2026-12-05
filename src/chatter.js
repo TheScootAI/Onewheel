@@ -1012,6 +1012,7 @@ export class Chatter {
   _pileup(ev, prio) {
     const at = this.now + REACT_DELAY;
     const two = this.rng() < P_PILE_TWO;
+    if (ev.struck) return; // (riders collide, knocked down by `into` who rode in: its own crash event has the words; this one only its ouch)
     if (ev.bump) {
       // riders collide (pileup.js collide): `into` was UP, so never pileHurt ("I was already down"). A friend who rode in
       // says pileHit; the player who rode in gets a friend's ordinary comment on a fall (otherFall: pileLook's are of two down)

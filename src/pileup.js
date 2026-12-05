@@ -33,9 +33,11 @@ export const BUMP_MIN = 0.6; // m/s closing: under it nothing (separate's push i
 export const BUMP_TAKE = 0.65; // share of the closing speed the one who rode in loses ...
 export const BUMP_GIVE = 0.35; // ... and the one it hit gains (together: they part closing at nothing)
 export const STUMBLE_V = 1.5; // m/s closing (3.4 mph): from here both are rocked (the knock's wobble, physics.js wob)
-export const STUMBLE_WOB = 0.5; // wobble severity per m/s of closing (2 m/s: about 4.6 degrees), at most 2
+export const STUMBLE_WOB = 0.5; // wobble severity per m/s of closing (physics.js WOB_ROLL: 1 is about 4.6 degrees) ...
+export const STUMBLE_MAX = 1; // ... at most this ("Just a little is needed": a few degrees; none with sim.consequence off, as a rail's knock)
 export const CRASH_V = 4.5; // m/s closing (10 mph): the one who rode in goes down
 export const KNOCK_V = 8; // m/s closing (18 mph): the one hit goes down too
+export const UP_GRACE = 1.5; // s after getting up (a respawn puts a rider back on the line, maybe right in front of someone) that it is not solid yet
 export const DAMAGE_FACTOR = 0.8; // health.js CAUSE_FACTOR.pileup: slapstick, someone soft to land on
 
 /** Closest points of segments p1-q1 and p2-q2 (2D, x/z): writes them to out {ax, az, bx, bz}, returns the distance. */
@@ -134,6 +136,7 @@ export class PileUp {
       let st = this.state.get(r.id);
       if (!st) this.state.set(r.id, (st = { down: false, bx: 0, bz: 0, vx: 0, vz: 0, x: 0, z: 0, y: 0, yaw: 0, px: 0, pz: 0, hvx: 0, hvz: 0 }));
       if (!s.crashed) {
+        st.risen = st.down ? UP_GRACE : Math.max(0, (st.risen || 0) - dt); // (collide: just up again, put back on the line)
         st.down = false;
         continue;
       }
@@ -201,6 +204,7 @@ export class PileUp {
       }
       s.pileInto = h.into; // (main.js reads it in onCrash: who they ran into, for the chatter and the toast)
       s.pileBump = !!h.upright; // (rode into someone who was UP: collide; chatter.js says it differently)
+      s.pileStruck = !!h.struck; // (collide: knocked down by `into`, who rode into it)
       s.crash('pileup', h.upright ? h.v : s.v);
       s.v *= KEEP_V; // the board is stopped short by what it hit; the body (thrown in onCrash, before this) carries on over them
       this.count++;
@@ -216,10 +220,10 @@ export class PileUp {
   _collide(riders, hits) {
     for (let i = 0; i < riders.length; i++) {
       const a = riders[i].sim;
-      if (a.crashed) continue;
+      if (a.crashed || this.state.get(riders[i].id)?.risen > 0) continue;
       for (let j = i + 1; j < riders.length; j++) {
         const b = riders[j].sim;
-        if (b.crashed) continue;
+        if (b.crashed || this.state.get(riders[j].id)?.risen > 0) continue;
         if ((!a.grounded || !b.grounded) && Math.abs(a.y - b.y) > CLEAR_H) continue; // (one jumped over the other)
         const ax = Math.sin(a.yaw) * BOARD_HALF;
         const az = Math.cos(a.yaw) * BOARD_HALF;
@@ -255,9 +259,9 @@ export class PileUp {
         hit.v += BUMP_GIVE * closing * sg * (hh.x * nx + hh.z * nz);
         this.bumps++;
         if (closing >= STUMBLE_V) {
-          const sev = Math.min(2, STUMBLE_WOB * closing);
+          const sev = Math.min(STUMBLE_MAX, STUMBLE_WOB * closing);
           for (const s of [rin, hit]) {
-            if (s.swA === 0 && sev >= s.wob) {
+            if (s.consequence !== false && s.swA === 0 && sev >= s.wob) {
               s.wob = sev;
               s.wobT = 0;
               s.wobSign = (s === rin ? 1 : -1) * (Math.sign(Math.sin((s.moveYaw ?? s.yaw) - Math.atan2(nx, nz))) || 1); // (away from the side it was struck on)
@@ -265,7 +269,7 @@ export class PileUp {
           }
         }
         if (closing >= CRASH_V) hits.push({ who: rid, into: hid, v: vIn, closing, sim: rin, upright: true });
-        if (closing >= KNOCK_V) hits.push({ who: hid, into: rid, v: closing, closing, sim: hit, upright: true });
+        if (closing >= KNOCK_V) hits.push({ who: hid, into: rid, v: closing, closing, sim: hit, upright: true, struck: true }); // (knocked down BY `into`: it did not ride in)
       }
     }
   }

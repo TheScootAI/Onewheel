@@ -631,10 +631,12 @@ async function boot() {
     if (state !== 'riding' || far > 60) return;
     const into = cause === 'pileup' ? fsim.pileInto : undefined; // (pileup.js: who they rode into, 'player' or a slot)
     const victim = into === 'player' ? 'you' : into != null ? riderLabel(friends.slots[into]?.name || '') : '';
-    const bump = into != null && fsim.pileBump; // (riders collide: rode into someone who was up)
-    hud.toast(into != null ? `${riderLabel(name)} ${bump ? 'crashed' : 'piled'} into ${victim}` : `${riderLabel(name)} is down`, 1800); // (a spoken comment's subtitle replaces it)
+    const bump = into != null && fsim.pileBump; // (riders collide: rode into someone who was up ...)
+    const struck = bump && fsim.pileStruck; // (... or was knocked down by them)
+    const by = into === 'player' ? 'you' : victim;
+    hud.toast(struck ? `${riderLabel(name)} knocked down by ${by}` : into != null ? `${riderLabel(name)} ${bump ? 'crashed' : 'piled'} into ${victim}` : `${riderLabel(name)} is down`, 1800); // (a spoken comment's subtitle replaces it)
     sound.crash(Math.abs(fsim.v) * clamp(1 - far / 40, 0.1, 0.6));
-    chatter.event({ type: 'crash', who: slot, cause, into, bump });
+    chatter.event({ type: 'crash', who: slot, cause, into, bump, struck });
   };
   // The characters come before the title screen does (the owner: "the characters need to all be
   // loaded before it starts"). No time limit: a character that fails to download is a warning and
@@ -789,10 +791,10 @@ async function boot() {
   sim.onCrash = (cause, v) => {
     rider.startFall(sim, cause);
     if (cause === 'rut') hud.toast('Rutted!', 1400);
-    if (cause === 'pileup') hud.toast(`${sim.pileBump ? 'Collision!' : 'Pile-up!'} Into ${riderLabel(friends.slots[sim.pileInto]?.name || '')}`, 1800);
+    if (cause === 'pileup') hud.toast(sim.pileStruck ? `Knocked down by ${riderLabel(friends.slots[sim.pileInto]?.name || '')}` : `${sim.pileBump ? 'Collision!' : 'Pile-up!'} Into ${riderLabel(friends.slots[sim.pileInto]?.name || '')}`, 1800);
     chase.shake = 0.12;
     sound.crash(Math.abs(v));
-    chatter.event({ type: 'crash', who: 'player', cause, into: cause === 'pileup' ? sim.pileInto : undefined, bump: cause === 'pileup' && sim.pileBump });
+    chatter.event({ type: 'crash', who: 'player', cause, into: cause === 'pileup' ? sim.pileInto : undefined, bump: cause === 'pileup' && sim.pileBump, struck: cause === 'pileup' && sim.pileStruck });
     cutLine();
     respawnTimer = MAX_DOWN_TIME;
     // health (health.js): this fall's damage, once per crash, the player's only, while riding and before any ambulance

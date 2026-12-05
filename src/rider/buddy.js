@@ -995,8 +995,8 @@ export class Buddy {
    * Riders collide (pileup.js collide; off, never called): for anyone up ahead of us within NORAM_LOOK, in our line
    * (NORAM_LANE, NORAM_PER_V more per m/s closing: where we are, or where we are steering to, `side` plus the bend's `cut`), out of it to NORAM_OUT on the
    * side we are already on when `free` and there is room (roomToPass); and while still in it, `want` capped so we could stop
-   * at NORAM_BRAKE in the room to NORAM_GAP short of them plus the room they would need to stop (at NORAM_BRAKE, or as hard
-   * as they are braking now), plus NORAM_SOFT. Returns { side, want }.
+   * at NORAM_BRAKE in the room to NORAM_GAP and REACT_T of our speed short of them plus the room they would need to stop (at
+   * NORAM_BRAKE, or as hard as they are braking now), plus NORAM_SOFT. Returns { side, want }.
    */
   _noRam(player, side, want, cut, free, s) {
     const sim = this.sim;
@@ -1045,8 +1045,10 @@ export class Buddy {
       if (Math.min(Math.abs(myD - n.d), Math.abs(out.side + cut - n.d)) >= lane) continue; // (out of it: on past)
       // able to stop in the room there is plus the room they need to stop in, braking as hard as they are now (a player
       // pulling up hard in front of a friend chasing at 20 mph: it rode into them at 11 mph)
+      // (and REACT_T of our speed further back: close enough behind that, a fall of theirs is too late to see, _avoid)
       const vo = Math.max(0, n.vo);
-      const cap = NORAM_SOFT * clamp((n.ahead - NORAM_GAP) / 2, 0, 1) + Math.sqrt(2 * NORAM_BRAKE * Math.max(0, n.ahead - NORAM_GAP) + (vo * vo * NORAM_BRAKE) / Math.max(NORAM_BRAKE, n.dec));
+      const room = Math.max(0, n.ahead - NORAM_GAP - REACT_T * myV);
+      const cap = NORAM_SOFT * clamp(room / 2, 0, 1) + Math.sqrt(2 * NORAM_BRAKE * room + (vo * vo * NORAM_BRAKE) / Math.max(NORAM_BRAKE, n.dec));
       if (cap < out.want) out.want = Math.max(0, cap);
     }
     return out;
