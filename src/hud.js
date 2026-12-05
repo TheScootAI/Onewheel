@@ -201,6 +201,10 @@ export class Hud {
     this._show(text, ms, false);
     return true;
   }
+  /** A calm note that waits its turn: shown like a subtitle (wrapped) but a spoken line or a toast may replace it. */
+  notice(text, ms) {
+    this._show(text, ms, true);
+  }
   /** Subtitle for a spoken line (`Michelle: "Yard sale!"`): replaces any note and is not overwritten by one while it lasts. */
   say(text, ms) {
     this.sayUntil = performance.now() + ms;

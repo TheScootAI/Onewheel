@@ -366,7 +366,7 @@ have one of 56 short conversations (`?convo=0` off, `?convo=N` plays the N-th so
 `controls.js` (control modes), `hud.js`, `health.js`, `ambulance.js` / `rideover.js`, `segments.js` /
 `times.js`, `audio.js` (everything you hear is synthesised, the tyre's grit grain by grain, except
 the recorded voices), `chatter.js` (who says what, when), `pileup.js`, `tutorial.js`, `workshop.js`
-and `boardstyle.js`, `styles.js` (art styles), `post.js`, `quality.js`, `adapt.js` (load shedding).
+and `boardstyle.js`, `styles.js` (art styles), `post.js`, `quality.js`, `adapt.js` (load shedding, and the one-time low frame rate note: still under 32 fps once nothing is left to shed, it suggests a lower Detail; `?lowfps=1` previews it).
 Every module has a line in `CLAUDE.md`'s Layout.
 
 ## Working on it
