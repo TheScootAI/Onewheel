@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { BOARD_HALF, BODY_R, BUMP_GAP, CLEAR_H, CRASH_V, KNOCK_V, PILE_V, PileUp, RIDER_R, TOUCH_GAP, UP_GRACE, segDist } from '../src/pileup.js';
-import { FALL_CLEAR, FALL_CLEAR_MIN, FALL_DEFER, RIDER_SPACE, V_PAST, separate } from '../src/rider/buddy.js';
+import { FALL_CLEAR, FALL_CLEAR_MIN, FALL_DEFER, RIDER_SPACE, SEP_EASE, V_PAST, separate } from '../src/rider/buddy.js';
 import { nearestTrail, trailAhead, trailX, trailHeading } from '../src/world/land.js';
 import { Ambulance } from '../src/ambulance.js';
 import { CAUSE_FACTOR, FALL_NAME, Health, damageFor } from '../src/health.js';
@@ -637,6 +637,57 @@ test('riders collide ON: separate lets the player ride up to TOUCH_GAP of a frie
   assert.ok(Math.abs(run(6, 4, 0) - RIDER_SPACE) < 0.02);
   assert.ok(Math.abs(run(4, 6, TOUCH_GAP, -1.0) + RIDER_SPACE) < 0.02, 'the friend behind, closing'); // (who closes: each one's own speed toward the other, pileup.js's rule)
   assert.ok(2 * BOARD_HALF + TOUCH_GAP < 2 * BOARD_HALF + BUMP_GAP, 'held where they touch: a bump can happen');
+});
+
+// (the owner, 2026-12-05: "The rider collision is not working at all now.  It is really wonky.  It just causes the riders to go
+// flying in a direction."): abreast, who is "closing" is noise; when separate's rule flipped from the boards' capsules (the
+// player pressing in) to RIDER_SPACE between centres (the friend closing) the friend was thrown 0.4 m in one step (48 m/s)
+test('riders collide ON: contact under CRASH_V never flings anyone: a friend pressed in eases back out at SEP_EASE', () => {
+  const dt = 1 / 120;
+  const player = fake(0, 0, 6, { yaw: 0.05, moveYaw: 0.05 }); // (drifting toward the friend: the player closing)
+  const f = fake(0.3, 0, 6);
+  for (let i = 0; i < 60; i++) separate(player, [f], undefined, TOUCH_GAP, dt);
+  assert.ok(Math.abs(capGap(player, f) - TOUCH_GAP) < 0.02, `pressed in to touching (${capGap(player, f).toFixed(3)} m)`);
+  // the rule flips: now the friend drifts toward the player
+  player.yaw = player.moveYaw = 0;
+  f.yaw = f.moveYaw = -0.05;
+  let most = 0;
+  for (let i = 0; i < 240; i++) {
+    const x0 = f.x;
+    const z0 = f.z;
+    separate(player, [f], undefined, TOUCH_GAP, dt);
+    most = Math.max(most, Math.hypot(f.x - x0, f.z - z0));
+  }
+  assert.ok(most <= SEP_EASE * dt + 1e-6, `moved ${most.toFixed(3)} m in a step (a fling: 0.4)`);
+  assert.ok(Math.abs(Math.hypot(f.x, f.z) - RIDER_SPACE) < 0.01, `back out to RIDER_SPACE (${Math.hypot(f.x, f.z).toFixed(3)} m)`);
+  // the crew: the player at 10, 15 and 22 mph beside, overtaking and from behind a friend, under CRASH_V closing: no step
+  // moves the friend more than a few cm beyond its own riding
+  for (const mph of [10, 15, 22]) {
+    for (const [name, ahead, side, share] of [['side-on', 0.3, 0.7, 0.9], ['overtaking', 2, 0.5, 0.6], ['from behind', 3, 0, 0.35]]) {
+      const w = crew({ friends: 1, speed: mph / MPH, collide: true, getUp: null });
+      const b = w.buddies[0];
+      w.run(12);
+      b.sim.reset(trailAhead(nearestTrail(w.player.x, w.player.z, {}).s, ahead));
+      b.sim.x += Math.cos(w.player.yaw) * side;
+      b.sim.z -= Math.sin(w.player.yaw) * side;
+      b.sim.v = (share * mph) / MPH;
+      const t0 = w.time;
+      let px = b.sim.x;
+      let pz = b.sim.z;
+      let jump = 0;
+      w.run(2.5, (t) => {
+        const s = b.sim;
+        const yaw = s.moveYaw ?? s.yaw;
+        const ex = s.x - px - Math.sin(yaw) * s.v * dt;
+        const ez = s.z - pz - Math.cos(yaw) * s.v * dt;
+        if (t - t0 > 0.1 && s.grounded && !s.crashed) jump = Math.max(jump, Math.hypot(ex, ez)); // (after the set-up's own overlap)
+        px = s.x;
+        pz = s.z;
+      });
+      assert.ok(jump < 0.04, `${name} at ${mph} mph: the friend thrown ${jump.toFixed(3)} m in a step (${(jump / dt).toFixed(0)} m/s)`);
+      assert.equal(w.pile.bumps, 0, `${name} at ${mph} mph: under CRASH_V closing, no contact counts`);
+    }
+  }
 });
 
 test('riders collide ON: friends make room: a player riding up the middle at 20 mph past a friendly crew touches nobody', () => {

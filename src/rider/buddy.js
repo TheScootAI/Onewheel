@@ -1294,6 +1294,7 @@ export class Buddy {
 /** Riders who are up are solid to each other (the owner: "Don't let riders clip through each other"); one who is down is a pile-up (pileup.js). */
 export const RIDER_SPACE = 1.25; // m between two riders' centres, on the ground
 const SPACE_STEP = 0.2; // the most a friend is moved in one step (m): a pass at 12 m/s closing is 0.2 m a 60 Hz step
+export const SEP_EASE = 1; // m/s: riders collide, a friend the player pressed in close eases back out to RIDER_SPACE this fast (separate)
 const _sep = { s: 0, d: 0 };
 const _cap = { ax: 0, az: 0, bx: 0, bz: 0 };
 
@@ -1314,8 +1315,10 @@ function closingOn(a, b) {
  * @param touch riders collide (pileup.js collide, TOUCH_GAP): while the player is the one closing, a friend is held off
  *   them only this far between their board capsules, not `min` between centres, so the player can reach a friend and ride
  *   into them (pileup.js _collide), from behind, at an angle or beside. 0 (the switch off): as ever.
+ * @param dt the step (s): how far a friend's held room (sepHold) eases back out, riders collide only
  */
-export function separate(player, sims, min = RIDER_SPACE, touch = 0) {
+export function separate(player, sims, min = RIDER_SPACE, touch = 0, dt = 1 / 120) {
+  if (touch > 0) for (const s of sims) if (s.sepHold !== undefined) s.sepHold = Math.min(min, s.sepHold + SEP_EASE * dt); // (once a step, not per push)
   const push = (a, b, share) => {
     // moves a away from b by `share` of the overlap (a is a BoardSim; b only needs x, z)
     let dx = a.x - b.x;
@@ -1324,23 +1327,33 @@ export function separate(player, sims, min = RIDER_SPACE, touch = 0) {
     if (d >= min) return;
     // (between riders who are up only: someone who is down is pileup.js's, not pushed aside. Riding into them is a pile-up)
     if (a.crashed || b.crashed) return;
-    let short = -1; // riders collide: how far short of `touch` their capsules are (else by centres, below)
-    if (touch > 0 && b === player && closingOn(b, a) >= closingOn(a, b)) {
-      // riders collide, the player riding into the friend (closing on it at least as fast as it on them, pileup.js
+    let short = -1; // riders collide: how far short of what holds them apart (else by centres, below)
+    if (touch > 0 && b === player) {
+      // riders collide. The player riding into the friend (closing on it at least as fast as it on them, pileup.js
       // _collide's rule): by the boards' capsules, apart along the line between their nearest points. A friend closing on
-      // the player (passing, drifting across) is held off as ever, `min` between centres: friends never ride into anyone
+      // the player (passing, drifting across) is held off `min` between centres: friends never ride into anyone. Where
+      // the two meet, never a jump: a friend the player had pressed in close keeps that much room (a.sepHold) as the rule
+      // flips, and it only eases back out to `min` at SEP_EASE (abreast, who is "closing" is noise either way: it flipped
+      // every few steps and the friend was thrown 0.4 m sideways in one step, 48 m/s, the owner, 2026-12-05: "It just
+      // causes the riders to go flying in a direction.")
       const ax = Math.sin(a.yaw) * BOARD_HALF;
       const az = Math.cos(a.yaw) * BOARD_HALF;
       const bx = Math.sin(b.yaw ?? 0) * BOARD_HALF;
       const bz = Math.cos(b.yaw ?? 0) * BOARD_HALF;
       const c = segDist(a.x - ax, a.z - az, a.x + ax, a.z + az, b.x - bx, b.z - bz, b.x + bx, b.z + bz, _cap);
-      if (c >= touch) return;
-      short = touch - c;
-      if (c > 1e-4) {
-        dx = _cap.ax - _cap.bx;
-        dz = _cap.az - _cap.bz;
-        d = c;
-      }
+      const playerIn = closingOn(b, a) >= closingOn(a, b);
+      if (playerIn) a.sepHold = Math.min(a.sepHold ?? min, d);
+      const cenShort = playerIn ? 0 : Math.min(min, a.sepHold ?? min) - d; // (by centres: the room it is held at)
+      const capShort = touch - c; // (by the boards: never closer than touching)
+      if (capShort <= 0 && cenShort <= 0) return;
+      if (capShort >= cenShort) {
+        short = capShort;
+        if (c > 1e-4) {
+          dx = _cap.ax - _cap.bx;
+          dz = _cap.az - _cap.bz;
+          d = c;
+        }
+      } else short = cenShort;
     }
     // in a boulder garden's corridor or down a split's path (slowplan.js) a sideways push puts a friend into a boulder:
     // there it is moved along the trail instead, the way it is from the other (a player holding 18 mph rode up on

@@ -190,7 +190,7 @@ export class Friends {
     riding.length = 0;
     for (const s of this.slots) if (s.name && !s.pin) riding.push(s.buddy.sim);
     // (a pinned friend stands where it is put; riders collide: the player can reach a friend, pileup.js TOUCH_GAP)
-    separate(player, riding, undefined, pileup && pileup.enabled && pileup.collide ? TOUCH_GAP : 0);
+    separate(player, riding, undefined, pileup && pileup.enabled && pileup.collide ? TOUCH_GAP : 0, dt);
   }
 
   /** Once per frame, after the steps: pose boards and bodies. */

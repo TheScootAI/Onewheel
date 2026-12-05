@@ -122,7 +122,12 @@ same (`tests/pileup.test.mjs`).
   friend only to `TOUCH_GAP` 0.44 m between capsules (by the boards' nearest points) when the player is the one closing
   (each one's own speed toward the other, `_collide`'s rule), so the player can touch a friend from behind, at an
   angle or side by side; a friend closing on the player is held off `RIDER_SPACE` 1.25 m between centres as before
-  (friends never ride into anyone). In a brush run `separate` then moves a friend along the trail, not sideways (as in a
+  (friends never ride into anyone). Where the two rules meet there is no jump: the owner, 2026-12-05, "The rider
+  collision is not working at all now.  It is really wonky.  It just causes the riders to go flying in a direction."
+  Abreast, who is "closing" is noise and flips every few steps; each flip from the capsules to `RIDER_SPACE` threw the
+  friend up to 0.4 m in one 120 Hz step (48 m/s, both of `separate`'s passes at `SPACE_STEP`). Now a friend the player
+  pressed in keeps that room (`sim.sepHold`) and eases back out to `RIDER_SPACE` at `SEP_EASE` 1 m/s (`separate`'s `dt`);
+  one arriving from outside `RIDER_SPACE` is held there hard as before. In a brush run `separate` then moves a friend along the trail, not sideways (as in a
   boulder garden): pushed sideways by a player coming by, one went into the bushes. Off, `separate` is unchanged. A
   wheel `CLEAR_H` above the other's (one in the air): jumped over, nothing. One just up again (`UP_GRACE` 1.5 s, counted
   only while it touches nobody: a respawn on the line right on someone used up its grace and then fell with them) is not

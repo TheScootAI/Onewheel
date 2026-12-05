@@ -47,7 +47,7 @@ export function crew({ start = 420, friends = 2, falls = false, getUp = 3, speed
         pile.hazardsFor(i, b.hazards);
         b.step(DT, player, player.crashed ? pileBody(pile, 'player', player) : player);
       });
-      separate(player, buddies.map((b) => b.sim), undefined, pile.enabled && pile.collide ? TOUCH_GAP : 0); // (as friends.js step)
+      separate(player, buddies.map((b) => b.sim), undefined, pile.enabled && pile.collide ? TOUCH_GAP : 0, DT); // (as friends.js step)
       for (const h of pile.step(DT, riders)) w.hits.push({ ...h, t: w.time });
       w.time += DT;
       if (each && each(w.time) === false) return;
