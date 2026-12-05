@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { Chatter, STEEP_EVENTS, FIRST_WAIT, CONVO, CONVOS, CONVO_CAST, CONVO_SPEAKERS, CONVO_TRIO, EVENTS, HEAR_DIST, NONVERBAL, PASSER_VOICE, SIGNATURE_EVENTS, STRANGER_VOICE, convoLines, rideVoices } from '../src/chatter.js';
+import { CATCH, Chatter, STEEP_EVENTS, FIRST_WAIT, CONVO, CONVOS, CONVO_CAST, CONVO_SPEAKERS, CONVO_TRIO, EVENTS, HEAR_DIST, NONVERBAL, PASSER_VOICE, SIGNATURE_EVENTS, STRANGER_VOICE, convoLines, rideVoices } from '../src/chatter.js';
 import { LINES, passerScript, SHOUTS } from '../src/world/passersby.js';
 import { Sound } from '../src/audio.js';
 
@@ -574,81 +574,105 @@ test('the catch phrase is recorded for Rootbeer only, after every other line of 
   for (const [id, v] of Object.entries(voices)) if (id !== 'rootbeer') assert.ok(!v.lines.catchphrase, `${id} has no catch phrase`);
 });
 
-test('Rootbeer as the player: says it once, 4 to 7 s after first getting going, then again at a random time, 7 to 20 minutes later', () => {
-  const gaps = [];
-  for (let seed = 1; seed < 40; seed++) {
+test('Rootbeer as the player (the owner: "rootbeer seems to always say his line at the start.  Want to make it random and only said once."): at a random time in CATCH.first after getting going, once a session', () => {
+  assert.deepEqual(CATCH.first, [25, 300]);
+  const ats = [];
+  for (let seed = 1; seed <= 40; seed++) {
     const ch = new Chatter(catchBank(), seed);
     ch.event({ type: 'start' });
     // standing about for 3 s, then riding
-    const state = (t) => riding({ player: 'rootbeer', speed: t < 3 ? 0 : 6 });
-    const first = phrases(run(ch, 60, state));
-    assert.equal(first.length, 1, `seed ${seed}: once in the first minute`);
-    // (the start line plays at about 2.5 s, so it may wait for the quiet after it)
-    assert.ok(first[0].at >= 3 + 4 && first[0].at <= 3 + 7 + 5, `seed ${seed}: at ${first[0].at}`);
-    assert.equal(first[0].who, 'player');
-    assert.equal(first[0].character, 'rootbeer');
-    assert.equal(first[0].text, CATCH_TEXT, 'with its subtitle');
-    const again = phrases(run(ch, 1250, state));
-    assert.ok(again.length >= 1, `seed ${seed}: again within the next 21 minutes`);
-    const gap = again[0].at - first[0].at;
-    assert.ok(gap >= 420 && gap <= 1200 + 20, `seed ${seed}: again after ${gap.toFixed(0)} s`);
-    gaps.push(gap);
+    const said = phrases(run(ch, 3 + CATCH.first[1] + 40, (t) => riding({ player: 'rootbeer', speed: t < 3 ? 0 : 6 })));
+    assert.equal(said.length, 1, `seed ${seed}: once in the first ${CATCH.first[1]} s`);
+    // (it may wait a little for a quiet moment: CATCH.wait, then CATCH.retry)
+    assert.ok(said[0].at >= 3 + CATCH.first[0] && said[0].at <= 3 + CATCH.first[1] + 40, `seed ${seed}: at ${said[0].at}`);
+    assert.equal(said[0].who, 'player');
+    assert.equal(said[0].character, 'rootbeer');
+    assert.equal(said[0].text, CATCH_TEXT, 'with its subtitle');
+    assert.ok(ch.catchHeard.has('rootbeer'));
+    ats.push(said[0].at);
   }
-  assert.ok(Math.max(...gaps) - Math.min(...gaps) > 200, 'the repeat is at a random time, not a fixed one');
-  // nothing until the board gets going, nor while down; a respawn does not start it again
+  // random, not at the start: spread over the window, rarely in the first minute
+  const sorted = [...ats].sort((x, y) => x - y);
+  assert.ok(sorted[39] - sorted[0] > 150, `spread ${sorted[0].toFixed(0)} to ${sorted[39].toFixed(0)} s`);
+  assert.ok(new Set(ats.map((t) => Math.round(t / 10))).size >= 15, 'many different times');
+  assert.ok(ats.filter((t) => t < 3 + 60).length <= 12, `${ats.filter((t) => t < 63).length} of 40 in the first minute`);
+  // nothing until the board gets going, nor while down
   const ch = new Chatter(catchBank(), 4);
   ch.event({ type: 'start' });
-  assert.equal(phrases(run(ch, 30, riding({ player: 'rootbeer', speed: 1.5 }))).length, 0, 'not at walking pace');
-  assert.equal(phrases(run(ch, 30, riding({ player: 'rootbeer', speed: 6, crashed: true }))).length, 0, 'not while down');
-  assert.equal(phrases(run(ch, 20, riding({ player: 'rootbeer', speed: 6 }))).length, 1, 'once up and riding');
-  ch.event({ type: 'crash', who: 'player', cause: 'rock' });
-  assert.equal(phrases(run(ch, 120, riding({ player: 'rootbeer', speed: 6 }))).length, 0, 'not again after the respawn');
-  // a new ride from the menu: once more near its start (the menu and pause do not count as riding)
-  run(ch, 900, riding({ riding: false, player: 'rootbeer', speed: 6 }));
-  ch.event({ type: 'start' });
-  assert.equal(phrases(run(ch, 30, riding({ player: 'rootbeer', speed: 6 }))).length, 1, 'once at the start of the next ride');
+  assert.equal(phrases(run(ch, 400, riding({ player: 'rootbeer', speed: 1.5 }))).length, 0, 'not at walking pace');
+  assert.equal(phrases(run(ch, 400, riding({ player: 'rootbeer', speed: 6, crashed: true }))).length, 0, 'not while down');
+  assert.equal(phrases(run(ch, 340, riding({ player: 'rootbeer', speed: 6 }))).length, 1, 'once up and riding');
 });
 
-test('Rootbeer as a friend: when he first catches up, or 20 to 40 s in, within earshot; then only after 10 to 20 minutes', () => {
+test('the catch phrase is said once a session: never again after a respawn, a new ride, an hour, or a reload (catchHeard)', () => {
+  const state = riding({ player: 'rootbeer', speed: 6 });
+  for (const seed of [2, 5, 13]) {
+    const ch = new Chatter(catchBank(), seed);
+    const heard = [];
+    ch.onCatch = (c) => heard.push(c);
+    ch.event({ type: 'start' });
+    const said = phrases(run(ch, 340, state));
+    assert.equal(said.length, 1, `seed ${seed}`);
+    // a fall and a respawn, then an hour more of the same ride
+    ch.event({ type: 'crash', who: 'player', cause: 'rock' });
+    said.push(...phrases(run(ch, 3600, state)));
+    // back to the menu and a new ride (the same Chatter: main.js keeps one), another hour
+    run(ch, 30, riding({ riding: false, player: 'rootbeer', speed: 6 }));
+    ch.event({ type: 'start' });
+    said.push(...phrases(run(ch, 3600, (t) => riding({ player: 'rootbeer', speed: t % 600 < 20 ? 0 : 6 }))));
+    assert.equal(said.length, 1, `seed ${seed}: never again, ${said.map((l) => l.at.toFixed(0))}`);
+    assert.deepEqual(heard, ['rootbeer'], 'main.js told once (it keeps catchHeard in sessionStorage)');
+  }
+  // after a reload: main.js fills catchHeard before the first ride; a 'start' does not clear it
+  const re = new Chatter(catchBank(), 3);
+  re.catchHeard.add('rootbeer');
+  let told = 0;
+  re.onCatch = () => told++;
+  re.event({ type: 'start' });
+  assert.equal(phrases(run(re, 1800, state)).length, 0, 'already heard this session');
+  re.event({ type: 'start' });
+  assert.equal(phrases(run(re, 600, riding({ player: 'michelle', friends: ['rootbeer', 'gent'], speed: 6, gap: [5, 8] }))).length, 0, 'nor as a friend');
+  assert.equal(told, 0);
+  assert.ok(re.onCatch, 'a new ride keeps the callback');
+});
+
+test('Rootbeer as a friend: when he first catches up, or in CATCH.friendFirst, within earshot; then never again', () => {
+  assert.deepEqual(CATCH.friendFirst, [30, 300]);
   const near = (over = {}) => riding({ friends: ['rootbeer', 'gent'], speed: 6, gap: [5, 8], ...over });
-  for (let seed = 1; seed < 30; seed++) {
-    // leading from the start: the fallback, 20 to 40 s into the ride
+  const ats = [];
+  for (let seed = 1; seed <= 30; seed++) {
+    // leading from the start: the fallback, in CATCH.friendFirst
     const ch = new Chatter(catchBank(), seed);
     ch.event({ type: 'start' });
-    const said = phrases(run(ch, 200, near()));
+    const said = phrases(run(ch, CATCH.friendFirst[1] + 40, near()));
     assert.equal(said.length, 1, `seed ${seed}`);
-    assert.ok(said[0].at >= 20 && said[0].at <= 40 + 1, `seed ${seed}: at ${said[0].at}`);
+    assert.ok(said[0].at >= CATCH.friendFirst[0] && said[0].at <= CATCH.friendFirst[1] + 40, `seed ${seed}: at ${said[0].at}`);
     assert.equal(said[0].who, 0);
     assert.equal(said[0].character, 'rootbeer');
-    // over the next hour: every 10 to 20 minutes
-    const all = [...said, ...phrases(run(ch, 3600, near()))];
-    assert.ok(all.length >= 3 && all.length <= 6, `seed ${seed}: ${all.length} in an hour`);
-    for (let i = 1; i < all.length; i++) {
-      const gap = all[i].at - all[i - 1].at;
-      assert.ok(gap >= 600 && gap <= 1200 + 1, `seed ${seed}: again after ${gap.toFixed(0)} s`);
-    }
+    ats.push(said[0].at);
+    // the next hour, and a new ride: never again
+    assert.equal(phrases(run(ch, seed <= 3 ? 3600 : 600, near())).length, 0, `seed ${seed}: never again`);
+    ch.event({ type: 'start' });
+    assert.equal(phrases(run(ch, 400, near())).length, 0, `seed ${seed}: not on the next ride`);
   }
-  // behind (chasing after his own fall), then catching up beside the player: said then
+  assert.ok(Math.max(...ats) - Math.min(...ats) > 120, 'at a random time');
+  // behind (chasing after his own fall), then catching up beside the player: said then, early
   const ch = new Chatter(catchBank(), 7);
   ch.event({ type: 'start' });
   assert.equal(phrases(run(ch, 10, near({ gap: [-12, 8], dist: [14, 9] }))).length, 0);
   const caught = phrases(run(ch, 3, near({ gap: [0.5, 8], dist: [3, 9] })));
   assert.equal(caught.length, 1, 'as he catches up');
-  // having said it (leading from the start, the fallback), dropping behind and catching up again says nothing
-  const led = new Chatter(catchBank(), 9);
-  led.event({ type: 'start' });
-  assert.equal(phrases(run(led, 45, near())).length, 1);
+  // having said it, dropping behind and catching up again says nothing, for an hour
   let later = [];
-  for (let k = 0; k < 12; k++) {
-    later.push(...phrases(run(led, 10, near({ gap: [-10, 8], dist: [12, 9] }))));
-    later.push(...phrases(run(led, 10, near({ gap: [3, 8], dist: [5, 9] }))));
+  for (let k = 0; k < 180; k++) {
+    later.push(...phrases(run(ch, 10, near({ gap: [-10, 8], dist: [12, 9] }))));
+    later.push(...phrases(run(ch, 10, near({ gap: [3, 8], dist: [5, 9] }))));
   }
-  later = later.filter((l) => l.at < 45 + 250);
-  assert.equal(later.length, 0, 'not again within five minutes, however often he catches up');
+  assert.equal(later.length, 0, 'never again, however often he catches up');
   // out of earshot or lying down: not said, but tried again once he is near and up
   const far = new Chatter(catchBank(), 8);
   far.event({ type: 'start' });
-  assert.equal(phrases(run(far, 60, near({ dist: [HEAR_DIST + 5, 9] }))).length, 0, 'out of earshot');
+  assert.equal(phrases(run(far, CATCH.friendFirst[1] + 20, near({ dist: [HEAR_DIST + 5, 9] }))).length, 0, 'out of earshot');
   assert.equal(phrases(run(far, 30, near({ down: [true, false] }))).length, 0, 'lying down');
   assert.equal(phrases(run(far, 15, near())).length, 1, 'near and riding again');
 });
@@ -659,16 +683,25 @@ test('nobody else ever says it, and a solo or Rootbeer-less ride has none', () =
   for (const [player, fr] of [['michelle', ['bolt', 'pixie']], ['ranger', ['howlau', 'gent']], ['trooper', ['', '']]]) {
     const ch = new Chatter(bankOf, 5);
     ch.event({ type: 'start' });
-    const said = run(ch, 120, riding({ player, friends: fr, speed: 6, gap: [5, 8] }));
+    const said = run(ch, CATCH.first[1] + 40, riding({ player, friends: fr, speed: 6, gap: [5, 8] }));
     assert.equal(phrases(said).length, 0, `${player} with ${fr}`);
   }
   // the real recording plays for a Rootbeer player
   const ch = new Chatter(bankOf, 5);
   ch.event({ type: 'start' });
-  const said = phrases(run(ch, 30, riding({ player: 'rootbeer', friends: ['bolt', 'pixie'], speed: 6, gap: [5, 8] })));
+  const said = phrases(run(ch, CATCH.first[1] + 40, riding({ player: 'rootbeer', friends: ['bolt', 'pixie'], speed: 6, gap: [5, 8] })));
   assert.equal(said.length, 1);
   assert.equal(said[0].t, real.rootbeer.lines.catchphrase[0].t);
 });
+
+/** Ride until the player's catch phrase is due, with someone talking just then (busyUntil: a line playing), so it waits in the queue. */
+function untilQueued(ch, state, said) {
+  run(ch, 0.5, state, said);
+  const st = ch.catch.get('player:rootbeer');
+  while (ch.rideTime < st.due - 0.5) run(ch, DT, state, said);
+  ch.busyUntil = ch.now + 3;
+  while (!ch.queue.some((q) => q.event === 'catchphrase') && ch.now < CATCH.first[1] + 20) run(ch, DT, state, said);
+}
 
 test('the catch phrase gives way: a stranger or a fall drops it, one speaker at a time, and it comes later', () => {
   const ch = new Chatter(catchBank(), 11);
@@ -676,8 +709,8 @@ test('the catch phrase gives way: a stranger or a fall drops it, one speaker at 
   const state = riding({ player: 'rootbeer', speed: 6 });
   const said = [];
   const waiting = () => ch.queue.some((q) => q.event === 'catchphrase');
-  // due, and waiting for the quiet after the friends' hello
-  while (!waiting() && ch.now < 20) run(ch, DT, state, said);
+  // due, and waiting for the quiet while somebody is talking
+  untilQueued(ch, state, said);
   assert.ok(waiting(), 'waiting to be said');
   // a stranger tells the rider off: the catch phrase is dropped
   ch.event({ type: 'shout', event: 'ranger', variant: 0, text: 'Slow down!', label: 'Ranger', from: { x: 0, z: 0 }, dist: () => 10 });
@@ -690,7 +723,7 @@ test('the catch phrase gives way: a stranger or a fall drops it, one speaker at 
   const c2 = new Chatter(catchBank(), 12);
   c2.event({ type: 'start' });
   const said2 = [];
-  while (!c2.queue.some((q) => q.event === 'catchphrase') && c2.now < 20) run(c2, DT, state, said2);
+  untilQueued(c2, state, said2);
   c2.event({ type: 'crash', who: 'player', cause: 'rock' });
   assert.ok(!c2.queue.some((q) => q.event === 'catchphrase'), 'dropped by the fall');
   const fell = c2.now;

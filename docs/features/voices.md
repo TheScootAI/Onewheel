@@ -100,13 +100,15 @@ lines, one event each (`tutOn` ... `tutAgain`, `tutFinish`): Michelle 20, Pixie 
 - **Rootbeer's catch phrase** (the owner: "Rootbeer has a catch phrase. 'I am Rootbeer...Rootbeer
   Float. Get it?'"). Chatter event `catchphrase`, one line, Rootbeer only (`SIGNATURE` in
   `tools/voices.mjs`, `SIGNATURE_EVENTS` in `chatter.js`, not in `EVENTS`). `Chatter._catchphrase`,
-  driven by riding time (`CATCH`): as the PLAYER's character (the one exception to "noises only"), once
-  4 to 7 s after the board first goes over 2 m/s on a ride (a respawn is not a new ride; never while
-  `crashed`), then again at a random time 7 to 20 minutes (owner, 2026-12-05: "He says I am rootbeer a bit much.") later (owner, 2026-12-03: "have the \"I am Rootbeer....\" line just happen randomly after you you heard it once"); as a FRIEND, when he first catches up (was over 2 m
-  behind, now level or ahead within 15 m) or 20 to 40 s in, whichever is first, then every 10 to 20
-  minutes, within `HEAR_DIST` and not lying down. Priority `P_CHAT`; one not said is tried 10 s later
-  (`CATCH.retry`); `COOLDOWN.catchphrase` 90 s. Checked headless: with two friends he says it at about
-  11 s (it waits for the quiet after the friends' hello).
+  driven by riding time (`CATCH`). **Now (owner, 2026-12-05: "rootbeer seems to always say his line at the start.  Want to make it random and only said once.")**:
+  ONCE a session per character (`Chatter.catchHeard`, kept by `main.js` in sessionStorage `tf-catch`, so a reload or a
+  new ride does not repeat it; `onCatch` tells main.js); as the PLAYER's character (the one exception to "noises only")
+  at a random time `CATCH.first` 25 to 300 s after the board first goes over 2 m/s (never while `crashed`); as a FRIEND,
+  when he first catches up (was over 2 m behind, now level or ahead within 15 m) or `CATCH.friendFirst` 30 to 300 s in,
+  whichever is first, within `HEAR_DIST` and not lying down. Priority `P_CHAT`; one not said is tried 10 s later
+  (`CATCH.retry`). Before: once 4 to 7 s after getting going on each ride, then again at a random time 7 to 20 minutes
+  (owner, 2026-12-05: "He says I am rootbeer a bit much.") later (owner, 2026-12-03: "have the \"I am Rootbeer....\" line just happen randomly after you you heard it once");
+  a friend 20 to 40 s in, then every 10 to 20 minutes. `tests/chatter.test.mjs` ("said once a session").
 - **The strangers' shouts** (`parkranger`, event `ranger`; `karen`, event `karen`): line i is variant i
   of `SHOUTS` in `passersby.js`, which `tools/voices.mjs` imports as their script (`STRANGERS`), so
   subtitle and recording cannot differ. See Trail traffic for when they are said.

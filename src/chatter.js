@@ -61,11 +61,11 @@ export const EVENTS = ['otherFall', 'otherWater', 'selfFall', 'otherBonk', 'othe
 // --- a character's catch phrase (the owner: "Rootbeer has a catch phrase. 'I am Rootbeer...Rootbeer Float.
 // Get it?'"). Not in EVENTS: only a character whose bank has a 'catchphrase' line says one (today only
 // Rootbeer: tools/voices.mjs SIGNATURE), and nobody raises it: update() schedules it itself, by riding time.
-//   * the player's character: once near the start of each ride, CATCH.first s after the board first goes
-//     faster than CATCH.go (not on a respawn, not while down), then again at a random time CATCH.againPlayer s later (the owner: "have the \"I am Rootbeer....\" line just happen randomly after you you heard it once").
+//   * the player's character: CATCH.first s after the board first goes
+//     faster than CATCH.go (not on a respawn, not while down), at a random time, once per session (the owner: "rootbeer seems to always say his line at the start.  Want to make it random and only said once.").
 //     This is the one line the player's own character speaks.
 //   * a friend: when he first catches up (after being behind, beside or ahead within CATCH.catchUp m), or
-//     CATCH.friendFirst s into the ride, whichever comes first; then again after CATCH.againFriend s. Within
+//     CATCH.friendFirst s into the ride, whichever comes first; once per session. Within
 //     HEAR_DIST and not lying down, like every friend's line.
 // It is chat (P_CHAT): it waits for a quiet moment, anything higher drops it, and one that could not be said
 // is tried again CATCH.retry s later.
@@ -76,7 +76,9 @@ export const SIGNATURE_EVENTS = ['catchphrase', 'rutsong'];
 // quiet it needs is P_CHAT's, anything higher (a fall, a shout) drops it, and it is armed again only after
 // RUT.rearm s out of the ruts. Not while down. The line's text is the lyrics and is shown as the subtitle.
 export const RUT = { rearm: 15, wait: 6 };
-export const CATCH = { go: 2, first: [4, 7], againPlayer: [420, 1200], friendFirst: [20, 40], againFriend: [600, 1200], catchUp: 15, retry: 10, wait: 8 };
+// (the owner, 2026-12-05: "rootbeer seems to always say his line at the start.  Want to make it random and only said once.": a random moment
+// of the first minutes riding, and ONCE per character per session, `catchHeard`; no repeat, no `again` ranges any more)
+export const CATCH = { go: 2, first: [25, 300], friendFirst: [30, 300], catchUp: 15, retry: 10, wait: 8 };
 
 // --- conversations (the owner: "Record some conversations between the riders.  Do a trial with just Rootbeer,
 // Howlau and Gent.  Rootbeer and Howlau are brother in laws.  Rootbeer married his sister.  Gent is visiting
@@ -721,6 +723,10 @@ export class Chatter {
     this.bartAt = -Infinity;
     this.firstDue = new Map(); // first lines waiting (FIRST_WAIT): key -> until
     this.missed = []; // first lines given up on (keys): main.js drains it
+    // characters who have said their catch phrase this session (CATCH: once): outlives every ride (not in _newRide), and main.js
+    // keeps it across a reload (sessionStorage 'tf-catch'); onCatch(character) tells main.js when one is said
+    this.catchHeard = new Set();
+    this.onCatch = null;
     this._newRide();
   }
 
@@ -935,8 +941,8 @@ export class Chatter {
       let who = pick(event);
       // (a line its speaker has no recording of, a pile-up's: the older line instead, if it has one; `alt`)
       if (who == null && q.alt && now - (this.said.get(q.alt) ?? -Infinity) >= COOLDOWN[q.alt]) who = pick((event = q.alt));
-      if (who == null) {
-        this.queue.splice(i--, 1);
+      if (who == null || (event === 'catchphrase' && this.catchHeard.has(this._character(who)))) {
+        this.queue.splice(i--, 1); // (a catch phrase already said this session: never again, CATCH)
         continue;
       }
       this.queue.splice(i, 1);
@@ -961,11 +967,12 @@ export class Chatter {
       if (q.again) this._add({ ...q, at: now + d + q.again, until: now + d + q.again + 2.5, again: 0 });
       if (q.event === 'catchphrase') {
         const st = this.catch.get(who + ':' + character);
-        const [a, b] = who === 'player' ? CATCH.againPlayer : CATCH.againFriend;
         if (st) {
-          st.due = this.rideTime + a + (b - a) * this.crng();
-          st.said = true; // (catching up says it early only before the first time)
+          st.due = Infinity; // once only (CATCH): never again this session
+          st.said = true;
         }
+        this.catchHeard.add(character);
+        if (this.onCatch) this.onCatch(character);
       }
       return { character, event, variant, who, t: +line.t || 0, d, text: verbal ? line.text || '' : '' };
     }
@@ -1155,7 +1162,7 @@ export class Chatter {
   /** Schedule the catch phrase for whoever on this ride has one (see CATCH). */
   _catchphrase(s) {
     const T = this.rideTime;
-    const has = (c) => !!(c && this.bank[c] && Array.isArray(this.bank[c].catchphrase) && this.bank[c].catchphrase.length);
+    const has = (c) => !!(c && !this.catchHeard.has(c) && this.bank[c] && Array.isArray(this.bank[c].catchphrase) && this.bank[c].catchphrase.length);
     const range = ([a, b]) => a + (b - a) * this.crng();
     const due = (who, st) => {
       if (T < st.due) return;
