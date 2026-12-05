@@ -120,11 +120,12 @@
       #tauntBtn { --dx: 80px; --dy: -44px; }
       #tauntBtn.on { border-color: var(--accent); color: var(--accent); }
       #stopBtn { --dx: 80px; --dy: 38px; }
-      #camBtn { --dy: 78px; } /* under Jump, as Look is over it: the next camera view (camera.js CAM_VIEWS) */
+      /* top right, just left of the pause button (the owner: "For the virtual on screen buttons move the cam button up by the pause button"): the next camera view (camera.js CAM_VIEWS) */
+      #camBtn { right: calc(max(12px, env(safe-area-inset-right)) + 58px); top: max(8px, env(safe-area-inset-top)); }
       @media (pointer: coarse) { body.riding .tbtn { display: flex; } body.riding.solo #tauntBtn { display: none; } }
       /* touch only: pause / back to the menu (a keyboard has P or Esc, a gamepad Start). Top right, a corner nothing else uses; the frame-rate readout moves left of it. */
       #pauseBtn { position: fixed; right: max(12px, env(safe-area-inset-right)); top: max(10px, env(safe-area-inset-top)); width: 48px; height: 48px; border-radius: 50%; border: 1.5px solid rgba(255, 255, 255, 0.4); background: rgba(255, 255, 255, 0.1); color: var(--ink); font: inherit; font-size: 20px; line-height: 1; display: none; touch-action: manipulation; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
-      @media (pointer: coarse) { body.riding #pauseBtn { display: block; } body.riding #fps { right: calc(max(12px, env(safe-area-inset-right)) + 58px); } }
+      @media (pointer: coarse) { body.riding #pauseBtn { display: block; } body.riding #fps { right: calc(max(12px, env(safe-area-inset-right)) + 120px); } }
       #sticks div { position: fixed; width: 140px; height: 140px; margin: -70px 0 0 -70px; border-radius: 50%; border: 1.5px solid rgba(255, 255, 255, 0.28); background: rgba(255, 255, 255, 0.05); display: none; pointer-events: none; }
       #sticks i { position: absolute; left: 50%; top: 50%; width: 54px; height: 54px; margin: -27px 0 0 -27px; border-radius: 50%; background: rgba(255, 255, 255, 0.3); }
 
