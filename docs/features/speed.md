@@ -401,3 +401,44 @@ Nobody over 20 m behind at the end in any of the 256 friend-rides (one before).
 
 **Not verifiable here**: whether the hop now reads as "right" at the higher ground speed, the fall's look at the moment of separation, sound, rumble, frame rate on a phone.
 
+
+### The amendment: the air trim (2026-12-05)
+
+The owner, after playing the feel pass: "I am getting way to much air from bonks now." Measured: a bonk's height was the
+same on every build (0.93 m a tap, 1.2 m preloaded, off the first big rock), but its hang went from 0.70 s of wall clock
+(0.87 world s) before the feel pass to 0.88 s after it, and it carried 1.25 times as far. So the feel pass's air stretch
+is now a knob, `AIR_STRETCH` (`physics.js`), **0 by default**: a board in the air flies on `airPace(scale)` = 1 + (scale -
+1) x `AIR_STRETCH`, which at 0 is exactly 1, the world's clock, as before the feel pass (the look ahead, `_takeoff`, does
+nothing at 1). `main.js` sets the player's AND the friends' `pace` from it; `?airstretch=<0..1>` tries another (1: the
+feel pass as it was; the build line shows it when it is not 0). Heights, the ground and the falls (still the wall clock,
+`rider.js`) are untouched. Tests: `tests/speedscale.test.mjs` "the air trim" pins the bonk (the three "feel pass at
+AIR_STRETCH 1" tests keep the mechanism working at 1).
+
+Why not the other two ways: carry is speed x 1.25 x wall hang, so a carry no longer than before forces the hang back to
+0.8 of the stretched one. Keeping the height, that IS pace 1. Stronger gravity alone (1.25 G) gives the same hang but
+peaks 20% lower (0.93 to about 0.74 m), and capping the bonk's launch needs 0.8 of the launch speed, 0.64 of the height:
+both take clearance away for nothing.
+
+Measured headless at scale 1.25 (hang in wall seconds; carry along the ground; `airprobe` in the helper's scratch):
+
+| | AIR_STRETCH 0 (now) | 1 (the feel pass) |
+| --- | --- | --- |
+| Level hop at 15 mph, a tap: hang, height, carry | 0.33 s, 0.22 m, 2.5 m | 0.41 s, 0.22 m, 3.2 m |
+| ... a full preload (`?preloadhop=1` since the stand-up, below in controls.md) | 0.37 s, 0.27 m, 2.9 m | 0.47 s, 0.28 m, 3.6 m |
+| Bonk off the first big rock, on time, a tap, at 11 / 16 / 22 mph | 0.69 / 0.71 / 0.71 s, 0.93 m, 4.1 / 5.7 / 7.0 m | 0.87 / 0.89 / 0.89 s, 0.93 m, 5.1 / 7.2 / 9.0 m |
+| ... a full preload | 0.79 / 0.81 / 0.79 s, 1.14 to 1.21 m, 4.6 / 6.5 / 7.7 m | 0.99 / 1.01 / 1.01 s, 1.18 to 1.20 m, 5.7 / 8.1 / 10.2 m |
+| Bonk at a shown 5 / 7 / 10 mph (timing quality 0.10 / 0.43 / 0.94: slow is a small bonk), a tap | 0.37 / 0.49 / 0.66 s, 0.28 / 0.46 / 0.83 m | 0.47 / 0.61 / 0.83 s, the same heights |
+| A root at 16 mph, a tap | 0.44 s, 0.38 m, 3.6 m | 0.55 s, 0.36 m, 4.4 m |
+| Berm jump, hands off, 18 mph (mean of all 27 to z 31200) | 0.50 s, 4.5 m (longest 4.9), none fall | 0.63 s, 5.5 m (6.1), none |
+| ... 27 mph | 0.59 s, 7.5 m (8.5), none fall | 0.69 s, 8.7 m (10.4), none |
+| Steep drop ridden straight off at 22 / 26 / 29 mph (14 of them): lands past the lip, falls | 4.9 / 5.8 / 6.2 m, 0 / 0 / 3 | 6.1 / 7.2 / 7.7 m, 2 / 5 / 3 |
+
+So the steep drops are as they were before the feel pass again (the "HARDER" row above is gone at the default). The
+stretch-1 column was measured on this build and differs a little from the feel pass's own table (26 mph: 5 falls here
+against 3 there; berm 27 mph 0.69 s, 8.7 m against 0.77 s, 9.6 m: other probe riders, a different jump list end). In
+between the knob is not monotone: at 0.5 the 26 mph drop threw 5 of 14. Friends share `BoardSim` and its `pace`: at 0
+they fly as every friend test rides (pace 1), so the "16 of 859 differ" probe above no longer applies to the game.
+
+Also shortened, though the owner only spoke of bonks: every hop (a tap on level ground 0.41 to 0.33 s of wall clock).
+For the owner to feel: whether bonks now feel right, and whether plain hops feel too short (`?airstretch=1` brings the
+stretch back for all of them, `?airstretch=0.5` half of it).

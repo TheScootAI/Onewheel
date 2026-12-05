@@ -197,6 +197,22 @@ export function speedScale(params, saved = null) {
   return speedScaleOk(s) ? s : SPEED_SCALE;
 }
 export const SPEED_SCALE_KEY = 'tf-speedscale';
+// How much of the feel pass's air stretch a flight keeps (the owner, after it: "I am getting way to much air from bonks
+// now."). A board in the air flies on the clock airPace(scale): 1 + (scale - 1) * AIR_STRETCH. At 0 (the default) the air
+// is the world's, as before the feel pass: the same height, the hang time 1 / scale on the wall clock (a bonk 0.70 s, a
+// preloaded one 0.78, a tap hop 0.33) and the same carry in metres; BoardSim.pace is then exactly 1 and _takeoff does
+// nothing. At 1 the feel pass as it was (the hang of scale 1 on the wall clock, 1.25 times as far). main.js sets the
+// player's and the friends' boards from it; `?airstretch=<0..1>` tries another (not monotone in between: a steep drop at
+// 26 mph threw 5 of 14 at 0.5). docs/features/speed.md "Feel pass", the amendment.
+export const AIR_STRETCH = 0;
+/** The clock a board flies on at world pace `scale` (BoardSim.pace): 1 + (scale - 1) * stretch. */
+export const airPace = (scale = SPEED_SCALE, stretch = AIR_STRETCH) => 1 + (scale - 1) * stretch;
+/** `?airstretch=<0..1>` from a URLSearchParams-like `params`, else AIR_STRETCH. */
+export function airStretch(params) {
+  if (!params || !params.has('airstretch')) return AIR_STRETCH;
+  const q = parseFloat(params.get('airstretch'));
+  return Number.isFinite(q) && q >= 0 && q <= 1 ? q : AIR_STRETCH;
+}
 export const V_PUSHBACK = 9.83; // m/s (22 mph) where speed pushback (and its one beep) begins on a GT-S
 export const V_BUZZ = 12.517; // m/s (28 mph; 25 until the owner: "change the haptic buzz pushback sound to start at 28mph.  and lower the volume of it a bit.") where the haptic buzz begins
 // The buzz rises over a fixed 3 mph from V_BUZZ (full at 31 mph: just past the 30 mph nosedive on the flat), whatever the

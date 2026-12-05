@@ -38,7 +38,7 @@ import { Adaptive, makeLadder } from './adapt.js';
 import { Forest } from './world/forest.js';
 import { GroundCover, loadProps } from './world/groundcover.js';
 import { valleyCardsOn } from './world/meadowcards.js';
-import { aimOffset, BoardSim, laneOffset, steerToward, trailAim, trailSpeed, SW_HZ, speedScale, worldDt, SPEED_SCALE, SPEED_SCALE_KEY, JUMP_BUFFER, COYOTE, HIT_STOP } from './rider/physics.js';
+import { aimOffset, BoardSim, laneOffset, steerToward, trailAim, trailSpeed, SW_HZ, speedScale, worldDt, SPEED_SCALE, SPEED_SCALE_KEY, JUMP_BUFFER, COYOTE, HIT_STOP, airPace, airStretch, AIR_STRETCH } from './rider/physics.js';
 import { makeBoard, poseBoard, setBoardColors, addHeadlight, aimHeadlight } from './rider/board.js';
 import { GUARD_COLORS, GUARD_FALLBACK, STYLE_KEY, TUNE_KEY, parseTune, serialiseTune, bumperColor, parseStyle, railColor, serialiseStyle } from './boardstyle.js';
 import { Workshop, restAngle } from './workshop.js';
@@ -134,7 +134,7 @@ try {
   /* storage may be unavailable */
 }
 const hud = new Hud();
-const BUILD_TEXT = 'build ' + __BUILD__ + (SCALE !== SPEED_SCALE ? ' · speed x' + SCALE + ' (default x' + SPEED_SCALE + ')' : ' · speed x' + SCALE) + (section && !section.error ? ' · ' + section.summary : '');
+const BUILD_TEXT = 'build ' + __BUILD__ + (SCALE !== SPEED_SCALE ? ' · speed x' + SCALE + ' (default x' + SPEED_SCALE + ')' : ' · speed x' + SCALE) + (airStretch(params) !== AIR_STRETCH ? ' · airstretch ' + airStretch(params) : '') + (section && !section.error ? ' · ' + section.summary : '');
 document.getElementById('build').textContent = BUILD_TEXT;
 if (section) {
   // what was laid and what was left out, each with its reason: in the console, and a line on the page (tap it away)
@@ -404,7 +404,10 @@ async function boot() {
   let headlightOn = 0; // its level now, 0 to 1 (eased toward headlightLevel in present)
   let headlightShed = false; // the adapt ladder left rung 0 this ride: off until a fresh ride (no pulsing as it probes back up)
   sim.clock = SCALE; // (the windows a rider times by hand keep their wall-clock length: physics.js BoardSim.clock)
-  sim.pace = SCALE; // (and a jump its hang time and height: BoardSim.pace; the friends' boards too, below)
+  // (and a jump its own clock, BoardSim.pace: AIR_STRETCH 0, the world's, as before the feel pass: the owner, "I am getting
+  // way to much air from bonks now."; ?airstretch=1 the feel pass's wall-clock flight; the friends' boards too, below)
+  const AIR_PACE = airPace(SCALE, airStretch(params));
+  sim.pace = AIR_PACE;
   // game feel (physics.js header "game feel"; docs/features/controls.md "Game feel: buffer, coyote, hit stop"): the player's
   // jump buffer and coyote window, and the bonk's hit stop, in wall seconds. ?buffer= ?coyote= ?hitstop= (0 to 0.5 s; 0 off)
   // try other numbers. The friends' boards keep 0 (BoardSim's default).
@@ -545,7 +548,7 @@ async function boot() {
         return now ? { skin: skin || null } : null;
       });
   });
-  for (const slot of friends.slots) slot.buddy.sim.pace = SCALE; // (a friend's jump flies as the player's does: physics.js BoardSim.pace; its `clock` stays 1)
+  for (const slot of friends.slots) slot.buddy.sim.pace = AIR_PACE; // (a friend's jump flies as the player's does: physics.js BoardSim.pace; its `clock` stays 1)
   friends.rest = REST; // (their boards are the same model as the player's)
   if (TUTORIAL) friends.field = tutorialFieldDef(); // (the tutorial's field has no trail: Michelle rides beside Pixie, buddy.js _fieldStep)
   const friendButtons = [...document.querySelectorAll('#friendPick button[data-f]')];

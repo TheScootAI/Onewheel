@@ -4,7 +4,7 @@
 // (physics.js worldDt, main.js tick); the sim, its speeds and thresholds are untouched. docs/features/speed.md "Speed scale".
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BoardSim, SPEED_SCALE, worldDt, speedScale, V_PUSHBACK, V_BUZZ, V_NOSE, V_NOSE_DOWN, V_NOSE_UP, REDWOOD_MAX, SW_START_V, PRELOAD_TIME, JUMP_EARLY, BONK_LATE } from '../src/rider/physics.js';
+import { BoardSim, AIR_STRETCH, airPace, airStretch, SPEED_SCALE, worldDt, speedScale, V_PUSHBACK, V_BUZZ, V_NOSE, V_NOSE_DOWN, V_NOSE_UP, REDWOOD_MAX, SW_START_V, PRELOAD_TIME, JUMP_EARLY, BONK_LATE } from '../src/rider/physics.js';
 import { readFileSync } from 'node:fs';
 import { setTutorialField, surfaceHeight, trailCurvature, trailHeight, trailObstacles } from '../src/world/land.js';
 import { TUT } from '../src/tutorial.js';
@@ -184,7 +184,9 @@ function levelHop(scale, mph, hold = 0.08, steer = 0) {
   }
 }
 
-test('feel pass: a hop hangs as long on the wall clock at 1.25 as at 1, as high, lands as hard, and carries 1.25 times as far', () => {
+// (The next three are the feel pass's air stretch as a mechanism, BoardSim.pace = 1.25: ?airstretch=1. The game's default since
+// the owner's "I am getting way to much air from bonks now." is AIR_STRETCH 0, pace 1: pinned further down.)
+test('feel pass at AIR_STRETCH 1: a hop hangs as long on the wall clock at 1.25 as at 1, as high, lands as hard, and carries 1.25 times as far', () => {
   for (const mph of [10, 15, 20, 25]) {
     for (const hold of [0.08, 0.7]) {
       const a = levelHop(1, mph, hold), b = levelHop(1.25, mph, hold);
@@ -202,7 +204,7 @@ test('feel pass: a hop hangs as long on the wall clock at 1.25 as at 1, as high,
   assert.ok(a.slip > 0.05 && Math.abs(b.slip - a.slip) < 0.01, `slip ${a.slip.toFixed(3)} rad at 1, ${b.slip.toFixed(3)} at 1.25`);
 });
 
-test('feel pass: up a climb and down a descent a hop is as high above the hill, and lands as hard', () => {
+test('feel pass at AIR_STRETCH 1: up a climb and down a descent a hop is as high above the hill, and lands as hard', () => {
   // a steady grade on a straight with nothing on it
   const steady = (want) => {
     for (let s = 600; s < 20000; s += 5) {
@@ -274,7 +276,7 @@ test('feel pass: on the ground the board is the world\'s: the stick, acceleratio
   assert.deepEqual(turn(1.25), turn(1));
 });
 
-test('feel pass: a berm jump hangs as long at 1.25, carries 1.25 times as far and lands', () => {
+test('feel pass at AIR_STRETCH 1: a berm jump hangs as long at 1.25, carries 1.25 times as far and lands', () => {
   // (the take-off's look ahead, BoardSim._takeoff: a version that credited the grade at the lip launched boards off crests)
   const jumps = trailBermJumps(0, 12000);
   assert.ok(jumps.length >= 5);
@@ -309,14 +311,44 @@ test('feel pass: a berm jump hangs as long at 1.25, carries 1.25 times as far an
   }
 });
 
+// The amendment (the owner, after the feel pass: "I am getting way to much air from bonks now."): AIR_STRETCH 0, so a flight
+// is the world's again, as before the feel pass. A perfect bonk off the first big rock hangs 0.70 s of wall clock (0.88 with
+// the stretch), a preloaded one 0.78 (1.00), as high as ever, and carries no further than before the feel pass.
+test('the air trim: a bonk hangs about 0.7 s of wall clock at 1.25 (0.8 preloaded), as high, and carries 0.8 times the stretched flight', () => {
+  assert.equal(AIR_STRETCH, 0);
+  assert.equal(airPace(1.25), 1);
+  assert.equal(airPace(1.25, 1), 1.25);
+  assert.equal(airPace(1), 1);
+  const q = (x) => airStretch(new URLSearchParams(x));
+  assert.equal(q(''), 0);
+  assert.equal(q('airstretch=1'), 1);
+  assert.equal(q('airstretch=0.5'), 0.5);
+  for (const bad of ['airstretch=-1', 'airstretch=2', 'airstretch=abc', 'airstretch=']) assert.equal(q(bad), 0, bad);
+  const rock = trailObstacles(0, 3000).find((o) => o.type === 'rock' && o.h > 0.15);
+  const S = 1.25;
+  for (const v of [5, 7]) {
+    for (const [hold, lo, hi] of [[0.08, 0.62, 0.76], [0.7, 0.72, 0.86]]) {
+      const game = hitObstacle(rock, v, -0.05 * S, { clock: S, hold: hold * S }); // (helpers.mjs: pace airPace(clock), as main.js)
+      const one = hitObstacle(rock, v, -0.05, { hold }); // scale 1
+      const what = `${v} m/s held ${hold} s: ${(game.air / S).toFixed(2)} s of wall clock, ${game.peak.toFixed(2)} m at 1.25; ${one.air.toFixed(2)} s, ${one.peak.toFixed(2)} m at 1`;
+      assert.ok(game.bonk > 0.8 && !game.sim.crashed, what);
+      assert.equal(game.sim.pace, 1, what);
+      assert.ok(game.air / S > lo && game.air / S < hi, what);
+      assert.ok(Math.abs(game.air - one.air) < 0.03, `the same flight in world seconds: ${what}`);
+      assert.ok(Math.abs(game.peak - one.peak) < 0.03, `as high: ${what}`);
+    }
+  }
+});
+
 test('feel pass, main.js: who gets which clock', () => {
   // (main.js needs a browser: its wiring is read, not run)
   const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
   assert.match(main, /\n\s+animals\(dt\);/, 'the animals and the trail traffic are stepped on the wall clock');
   assert.match(main, /const v = s\.crashed \? 0 : s\.v \* SCALE;/, '... and told the riders\' speed over the ground');
   assert.match(main, /traffic\.passersby\.pace = SCALE;/, 'the other onewheelers ride the world\'s clock');
-  assert.match(main, /sim\.clock = SCALE;[^\n]*\n\s+sim\.pace = SCALE;/, "the player's board: hands and body");
-  assert.match(main, /slot\.buddy\.sim\.pace = SCALE;/, "the friends' boards fly as the player's does");
+  assert.match(main, /sim\.clock = SCALE;/, "the player's board: the hands");
+  assert.match(main, /const AIR_PACE = airPace\(SCALE, airStretch\(params\)\);\n\s+sim\.pace = AIR_PACE;/, '... and the body in the air (AIR_STRETCH, ?airstretch=)');
+  assert.match(main, /slot\.buddy\.sim\.pace = AIR_PACE;/, "the friends' boards fly as the player's does");
   assert.doesNotMatch(main, /buddy\.sim\.clock\s*=/, "a friend's hand-timed windows stay the world's (its riding is its own)");
   const rider = readFileSync(new URL('../src/rider/rider.js', import.meta.url), 'utf8');
   assert.match(rider, /this\.ragdoll\.step\(dt, colliders\)/, 'a fall tumbles on the wall clock');

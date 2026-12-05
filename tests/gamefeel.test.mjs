@@ -7,7 +7,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { BoardSim, JUMP_BUFFER, COYOTE, HIT_STOP, LIP_LATE, PRELOAD_TAP, V_HOP } from '../src/rider/physics.js';
+import { BoardSim, JUMP_BUFFER, COYOTE, HIT_STOP, LIP_LATE, PRELOAD_TAP, V_HOP, airPace } from '../src/rider/physics.js';
 import { obstacleAt, trailObstacles, trailDrops } from '../src/world/land.js';
 import { applyControls } from '../src/controls.js';
 import { Buddy } from '../src/rider/buddy.js';
@@ -31,7 +31,8 @@ test('the defaults: a tenth of a second each, 60 ms of hit stop; a board is born
 /** Ride `secs` with the autopilot; `press(sim, t)` holds the button; returns a hash of every step and the pops. */
 function rideHash({ start, secs, clock = 1, target, press, buffer = 0, coyote = 0, redwood = false }) {
   const sim = new BoardSim([], start);
-  sim.clock = sim.pace = clock;
+  sim.clock = clock;
+  sim.pace = airPace(clock); // (as main.js sets the player's)
   sim.jumpBuffer = buffer;
   sim.coyote = coyote;
   if (redwood) applyControls(sim, 'redwood');
@@ -79,7 +80,8 @@ function bufferedTap({ before, buffer = JUMP_BUFFER, clock = 1, sw = 1, tap = 0.
   const make = () => {
     const sim = new BoardSim([], FLAT);
     sim.obstacles = false;
-    sim.clock = sim.pace = clock;
+    sim.clock = clock;
+    sim.pace = airPace(clock); // (as main.js sets the player's)
     sim.jumpBuffer = buffer;
     if (redwood) applyControls(sim, 'redwood');
     if (sw < 0) sim.yaw += Math.PI;
@@ -166,7 +168,8 @@ function lipTap({ pressAt, hold = 0.08, coyote = COYOTE, clock = 1, sw = 1, tuck
   const sim = new BoardSim([], FLAT);
   if (redwood) applyControls(sim, 'redwood');
   sim.obstacles = false;
-  sim.clock = sim.pace = clock;
+  sim.clock = clock;
+  sim.pace = airPace(clock); // (as main.js sets the player's)
   sim.coyote = coyote;
   if (sw < 0) sim.yaw += Math.PI;
   sim.travelSign = sw;
