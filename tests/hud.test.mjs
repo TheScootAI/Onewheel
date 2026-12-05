@@ -4,34 +4,46 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Hud } from '../src/hud.js';
+import { FpsMeter } from '../src/fpsmeter.js';
 
 /** A Hud with only what the readout touches (no DOM). */
 function readout() {
   const h = Object.create(Hud.prototype);
   h.el = { fps: { textContent: '', style: { display: 'none' } } };
   h.showFps = false;
-  h.fpsAcc = 0;
-  h.fpsN = 0;
+  h.fpsMeter = new FpsMeter();
   return h;
 }
 const fpsOf = (h) => +h.el.fps.textContent.split(' ')[0];
+/** rAF callbacks `n` frames at `ms` apart from `t0`; the hud shows after each, as present() does. Returns the next timestamp. */
+function run(h, t0, n, ms) {
+  let t = t0;
+  for (let i = 0; i < n; i++) {
+    t += ms;
+    h.fpsMeter.frame(t);
+    h._fps(() => 'high');
+  }
+  return t;
+}
 
-test('the FPS readout: paused frames (dt 0) are not counted; turning it on starts a fresh count', () => {
+test('the FPS readout: raw rAF frames, honest at 60 and at 30; turning it on starts a fresh count', () => {
   const h = readout();
   h.toggleFps();
   assert.equal(h.showFps, true);
-  for (let i = 0; i < 40; i++) h._fps(1 / 60, () => '');
+  let t = run(h, 1000, 60, 1000 / 60);
   assert.equal(fpsOf(h), 60);
-  // paused for ten seconds at 60 Hz: dt 0 every frame
-  for (let i = 0; i < 600; i++) h._fps(0, () => '');
-  for (let i = 0; i < 40; i++) h._fps(1 / 60, () => '');
-  assert.equal(fpsOf(h), 60, 'after Resume, not a spike');
-  // half a count left over when it is turned off is not added to the next one
-  for (let i = 0; i < 20; i++) h._fps(1 / 30, () => '');
+  assert.match(h.el.fps.textContent, /\nhigh$/, 'the tail info is on its own line');
+  t = run(h, t, 60, 1000 / 30);
+  assert.equal(fpsOf(h), 30);
+  assert.match(h.el.fps.textContent, /30 Hz pace/);
+  t = run(h, t, 60, 1000 / 60);
+  assert.equal(fpsOf(h), 60, 'a 30 earlier does not stick');
+  // the game's dt is clamped at 0.1 s: raw timestamps still say 5 fps for 200 ms frames
+  t = run(h, t, 12, 200);
+  assert.equal(fpsOf(h), 5);
   h.toggleFps();
   h.toggleFps();
-  for (let i = 0; i < 40; i++) h._fps(1 / 60, () => '');
-  assert.equal(fpsOf(h), 60);
+  assert.equal(h.fpsMeter.text, '');
 });
 
 // The owner (2026-12-03): "You can remove the -20 for the health in the top message when you crash.  Just put the text

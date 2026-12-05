@@ -3,6 +3,7 @@
 import { RUT_SAFE, V_PUSHBACK } from './rider/physics.js';
 import { LOW, MID } from './health.js';
 import { formatTime } from './segments.js';
+import { FpsMeter } from './fpsmeter.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -34,8 +35,7 @@ export class Hud {
     this.warnText = '';
     this.hintTimer = 14;
     this.showFps = false;
-    this.fpsAcc = 0;
-    this.fpsN = 0;
+    this.fpsMeter = new FpsMeter(); // (fed the raw rAF timestamps by main.js frame(): fpsmeter.js)
   }
 
   progress(f, text) {
@@ -71,8 +71,7 @@ export class Hud {
   }
   toggleFps() {
     this.showFps = !this.showFps;
-    this.fpsAcc = 0; // (a fresh count: nothing left over from the last time it was on)
-    this.fpsN = 0;
+    this.fpsMeter.reset(); // (a fresh count: nothing left over from the last time it was on)
     this.el.fps.style.display = this.showFps ? 'block' : 'none';
   }
   /** Race mode on or off (the taunt, docs/features/taunt.md): a short RACE at the end of the TOP / BEST line while it is on. */
@@ -291,18 +290,12 @@ export class Hud {
       if (this.hintTimer <= 0) e.hint.style.opacity = 0;
     }
 
-    if (this.showFps) this._fps(dt, info);
+    if (this.showFps) this._fps(info);
   }
 
-  /** The FPS readout: frames over the seconds they took, every half second. Paused (dt 0: game time stands still) is not counted. */
-  _fps(dt, info) {
-    if (!(dt > 0)) return;
-    this.fpsAcc += dt;
-    this.fpsN++;
-    if (this.fpsAcc > 0.5) {
-      this.el.fps.textContent = `${Math.round(this.fpsN / this.fpsAcc)} fps  ${info()}`;
-      this.fpsAcc = 0;
-      this.fpsN = 0;
-    }
+  /** The FPS readout: the meter's last half second of raw rAF frames (fpsmeter.js) and the tail info on a second line (a short line each: the phone is 844 wide). Shown only once a window has finished. */
+  _fps(info) {
+    const t = this.fpsMeter.text;
+    if (t) this.el.fps.textContent = `${t}\n${info()}`;
   }
 }
