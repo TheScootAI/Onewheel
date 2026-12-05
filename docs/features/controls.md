@@ -47,14 +47,16 @@ speed widening all work as before in every view.
 
 | View | Arm | Extra height | |
 | --- | --- | --- | --- |
+| Closest | 2.4 m | -0.1 m | the rider big |
 | Normal | 3.7 m | 0 | the camera as it always was (default) |
-| Far | 5.5 m | 0.3 m | more trail, the rider smaller |
-| High | 4.6 m | 2.1 m | looking down the trail over the rider |
-| Close | 2.6 m | -0.05 m | the rider big |
+| Far | 6 m | 0.5 m | more trail, the rider smaller |
+| Farthest | 9.5 m | 1.1 m | the whole scene, high and back |
+
+(2026-12-05: "for the camera on the dpad, it is fine to have a few presets.  The closest, the farthest and 2 in between.")
 
 One press goes to the next view, in that order and round again: key **C**, gamepad **D-pad right** (left: the view before),
 the touch **Cam** button under Jump. The new view glides in (the arm's length at the usual 2.2 1/s, the height at 2.2 1/s) and
-its name shows as a toast ("Camera: High"; a spoken subtitle on screen is not overwritten). Riding only, never under a
+its name shows as a toast ("Camera: Far"; a spoken subtitle on screen is not overwritten). Riding only, never under a
 tutorial card (`camView` in `main.js`). The view is kept on the device (`tf-camview`, its id; storage read and written in
 try/catch: none or an unknown id is Normal); the zoom is never kept, so a reload is always the view itself. The title
 screen's backdrop is always framed as Normal (`chase.plain`, set in `tick()`): the rider and friends steps are laid out

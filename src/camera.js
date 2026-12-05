@@ -25,11 +25,12 @@ export const LOOK_BEHIND = 1.5; // m: the look-at point sits at least this far b
 // height). One press (key C, D-pad left / right, the on-screen Cam button; main.js camView) goes to the next view
 // and drops any zoom; the view is kept (CAMVIEW_KEY), the zoom is not, so a reload is always the plain view.
 export const CAM_VIEWS = [
+  { id: 'closest', name: 'Closest', dist: 2.4, rise: -0.1 },
   { id: 'normal', name: 'Normal', dist: 3.7, rise: 0 },
-  { id: 'far', name: 'Far', dist: 5.5, rise: 0.3 },
-  { id: 'high', name: 'High', dist: 4.6, rise: 2.1 },
-  { id: 'close', name: 'Close', dist: 2.6, rise: -0.05 },
-];
+  { id: 'far', name: 'Far', dist: 6, rise: 0.5 },
+  { id: 'farthest', name: 'Farthest', dist: 9.5, rise: 1.1 },
+]; // (the owner: "for the camera on the dpad, it is fine to have a few presets.  The closest, the farthest and 2 in between.")
+export const DEFAULT_VIEW = 1; // Normal: the camera as it always was
 export const CAMVIEW_KEY = 'tf-camview';
 // Zoom (mouse wheel: input.js wheelZoom; D-pad up / down held: ZOOM_PAD m/s) moves the arm's length
 // on top of the view, the length always within ZOOM_MIN .. ZOOM_MAX.
@@ -41,9 +42,9 @@ export const ZOOM_PAD = 3; // m/s with the D-pad held (the whole range in about 
 export function loadCamView(storage = globalThis.localStorage) {
   try {
     const i = CAM_VIEWS.findIndex((v) => v.id === storage.getItem(CAMVIEW_KEY));
-    return i < 0 ? 0 : i;
+    return i < 0 ? DEFAULT_VIEW : i;
   } catch {
-    return 0;
+    return DEFAULT_VIEW;
   }
 }
 /** Keep the view picked (storage may be missing or throw: then it is simply not kept). */
@@ -139,11 +140,11 @@ export class ChaseCamera {
     this.orbit = 0; // user look-around offset
     this.orbitPitch = 0;
     this.orbitHold = 0;
-    this.view = 0; // CAM_VIEWS index (setView)
+    this.view = DEFAULT_VIEW; // CAM_VIEWS index (setView)
     this.zoom = 0; // m on top of the view's arm (zoomed): the wheel, the D-pad
     this.plain = false; // true: frame as Normal with no zoom whatever the view (main.js: the title screen's backdrop)
-    this.distBase = CAM_VIEWS[0].dist;
-    this.dist = CAM_VIEWS[0].dist;
+    this.distBase = CAM_VIEWS[DEFAULT_VIEW].dist;
+    this.dist = CAM_VIEWS[DEFAULT_VIEW].dist;
     this.rise = 0.62; // camera height above the point it looks at: high enough to see the trail past the rider
     this.lift = 0; // extra height while friends ride ahead, so they show over the rider's shoulders (set by main.js)
     this.lifted = 0;
@@ -199,7 +200,7 @@ export class ChaseCamera {
     this.orbit = wrapAngle(this.orbit + input.orbitX);
     this.orbitPitch = clamp(this.orbitPitch + input.orbitY, -0.5, 0.9);
     input.orbitX = input.orbitY = 0;
-    const view = this.plain ? CAM_VIEWS[0] : CAM_VIEWS[this.view];
+    const view = this.plain ? CAM_VIEWS[DEFAULT_VIEW] : CAM_VIEWS[this.view];
     if (!this.plain) this.zoom = zoomed(view, this.zoom, input.zoom);
     input.zoom = 0;
     this.distBase = view.dist + (this.plain ? 0 : this.zoom);

@@ -134,7 +134,7 @@ try {
   /* storage may be unavailable */
 }
 const hud = new Hud();
-const BUILD_TEXT = 'build ' + __BUILD__ + (SCALE !== SPEED_SCALE ? ' · speed x' + SCALE + ' (default x' + SPEED_SCALE + ')' : ' · speed x' + SCALE) + (airStretch(params) !== AIR_STRETCH ? ' · airstretch ' + airStretch(params) : '') + (section && !section.error ? ' · ' + section.summary : '');
+const BUILD_TEXT = 'build ' + __BUILD__ + (SCALE !== SPEED_SCALE ? ' · speed x' + SCALE + ' (default x' + SPEED_SCALE + ')' : '') + (airStretch(params) !== AIR_STRETCH ? ' · airstretch ' + airStretch(params) : '') + (section && !section.error ? ' · ' + section.summary : '');
 document.getElementById('build').textContent = BUILD_TEXT;
 if (section) {
   // what was laid and what was left out, each with its reason: in the console, and a line on the page (tap it away)
@@ -1773,7 +1773,8 @@ async function boot() {
   function pileUps(dt) {
     let n = 0;
     const put = (id, sim, r) => {
-      const p = pileRiders[n++];
+      const p = (pileRiders[n] ??= { id: '', sim: null, body: null });
+      n++;
       p.id = id;
       p.sim = sim;
       p.body = r.fall.active ? r.root.position : null;
@@ -1897,7 +1898,7 @@ async function boot() {
   function animals(dt) {
     riders.length = 0;
     const put = (p, s) => {
-      const r = herd[riders.length];
+      const r = (herd[riders.length] ??= { x: 0, z: 0, vx: 0, vz: 0 }); // (the player and any number of friends)
       const v = s.crashed ? 0 : s.v * SCALE; // (signed along the nose; over the ground on the wall clock: the animals and the people on foot live on it)
       r.x = p.x;
       r.z = p.z;

@@ -99,10 +99,10 @@ them; the current balance is in `CLAUDE.md`.
   24 for the transcription (121,662 of 128,620 left). **Who says it, when** (`Chatter._catchphrase`, driven by `update()` from
   riding time, `CATCH`; nothing raises it): as the PLAYER's character (the one exception to "noises
   only", `_can`), once 4 to 7 s after the board first goes over 2 m/s on this ride (a `start` event is a
-  new ride; a respawn is not; never while `crashed`), then again at a random time 1.5 to 7 minutes later; as a
+  new ride; a respawn is not; never while `crashed`), then again at a random time 7 to 20 minutes (owner, 2026-12-05: "He says I am rootbeer a bit much.") later; as a
   FRIEND, when he first catches up (was over 2 m behind, now level or ahead within 15 m) or 20 to 40 s
   into the ride, whichever is first (catching up says it early only before his first time that ride:
-  friends drop behind and catch up all the time), then every 5 to 8 minutes, within `HEAR_DIST` and not
+  friends drop behind and catch up all the time), then every 10 to 20 minutes, within `HEAR_DIST` and not
   lying down.
   Priority `P_CHAT` with the usual quiet; anything higher (a stranger's shout, a fall) drops it, and one
   not said is tried again 10 s later (`CATCH.retry`); `COOLDOWN.catchphrase` 90 s. `main.js` gives

@@ -13,7 +13,7 @@ globalThis.innerWidth = 800;
 Object.defineProperty(globalThis, 'navigator', { value: { getGamepads: () => pads }, configurable: true });
 
 const { Input, wheelZoom, WHEEL_NOTCH } = await import('../src/input.js');
-const { ChaseCamera, CAM_VIEWS, CAMVIEW_KEY, ZOOM_MIN, ZOOM_MAX, loadCamView, saveCamView, zoomed } = await import('../src/camera.js');
+const { ChaseCamera, CAM_VIEWS, DEFAULT_VIEW, CAMVIEW_KEY, ZOOM_MIN, ZOOM_MAX, loadCamView, saveCamView, zoomed } = await import('../src/camera.js');
 const { actionFor, BUTTONS } = await import('../src/padnav.js');
 const { groundHeight } = await import('../src/world/land.js');
 
@@ -32,15 +32,15 @@ function rig() {
   return { cam, chase, sim, input, frame, at };
 }
 
-test('Normal is the camera as it always was, and it is the first view', () => {
-  assert.equal(CAM_VIEWS[0].id, 'normal');
-  assert.equal(CAM_VIEWS[0].dist, 3.7);
-  assert.equal(CAM_VIEWS[0].rise, 0);
+test('Normal is the camera as it always was, and the default view; Closest and Farthest bracket it', () => {
+  assert.equal(CAM_VIEWS[DEFAULT_VIEW].id, 'normal');
+  assert.equal(CAM_VIEWS[DEFAULT_VIEW].dist, 3.7);
+  assert.equal(CAM_VIEWS[DEFAULT_VIEW].rise, 0);
   const { chase, frame } = rig();
   frame();
   assert.equal(chase.distBase, 3.7);
-  assert.equal(chase.view, 0);
-  assert.deepEqual(CAM_VIEWS.map((v) => v.id), ['normal', 'far', 'high', 'close']);
+  assert.equal(chase.view, DEFAULT_VIEW);
+  assert.deepEqual(CAM_VIEWS.map((v) => v.id), ['closest', 'normal', 'far', 'farthest']);
   for (const v of CAM_VIEWS) assert.ok(v.dist >= ZOOM_MIN && v.dist <= ZOOM_MAX, `${v.id} within the zoom range`);
 });
 
@@ -51,13 +51,13 @@ test('a view press goes round the views both ways and always drops the zoom (the
   assert.equal(chase.distBase, ZOOM_MAX);
   assert.equal(chase.cycleView(1).id, 'far');
   frame();
-  assert.equal(chase.distBase, 5.5, 'the view\'s own length, the zoom gone');
-  assert.equal(chase.cycleView(1).id, 'high');
-  assert.equal(chase.cycleView(1).id, 'close');
+  assert.equal(chase.distBase, 6, 'the view\'s own length, the zoom gone');
+  assert.equal(chase.cycleView(1).id, 'farthest');
+  assert.equal(chase.cycleView(1).id, 'closest');
   assert.equal(chase.cycleView(1).id, 'normal');
-  assert.equal(chase.cycleView(-1).id, 'close');
+  assert.equal(chase.cycleView(-1).id, 'closest');
   frame();
-  assert.equal(chase.distBase, 2.6);
+  assert.equal(chase.distBase, 2.4);
 });
 
 test('the zoom keeps the arm within 2.2 .. 11 m in every view, and works on top of the view', () => {
@@ -77,23 +77,24 @@ test('the zoom keeps the arm within 2.2 .. 11 m in every view, and works on top 
   }
 });
 
-test('the views reach their length and height: Far is further, High is higher, Close is nearer than Normal', () => {
+test('the views reach their length and height: each preset is further out than the last', () => {
   const settle = (i) => {
     const { cam, chase, sim, frame } = rig();
     chase.setView(i);
     for (let k = 0; k < 600; k++) frame();
     return { back: sim.z - cam.position.z, up: cam.position.y - sim.y };
   };
-  const [n, f, h, c] = [0, 1, 2, 3].map(settle);
+  const [c, n, f, h] = [0, 1, 2, 3].map(settle);
   assert.ok(Math.abs(n.back - 3.7) < 0.05, `Normal ${n.back.toFixed(2)} m behind`);
+  assert.ok(c.back < n.back - 0.8, 'Closest is nearer');
   assert.ok(f.back > n.back + 1.5, 'Far is further back');
-  assert.ok(h.up > n.up + 1.5, 'High is higher');
-  assert.ok(c.back < n.back - 0.8, 'Close is nearer');
+  assert.ok(h.back > f.back + 2, 'Farthest is furthest back');
+  assert.ok(h.up > f.up && f.up > n.up, 'and each is higher');
 });
 
 test('plain (the title screen) frames as Normal whatever the view or zoom, and keeps the view for the ride', () => {
   const { chase, input, frame } = rig();
-  chase.setView(2);
+  chase.setView(3);
   chase.plain = true;
   input.zoom = 3;
   frame();
@@ -101,22 +102,22 @@ test('plain (the title screen) frames as Normal whatever the view or zoom, and k
   assert.equal(chase.zoom, 0, 'no zoom piles up on the title screen');
   chase.plain = false;
   frame();
-  assert.equal(chase.distBase, CAM_VIEWS[2].dist);
+  assert.equal(chase.distBase, CAM_VIEWS[3].dist);
 });
 
 test('the view picked is kept (tf-camview), the zoom never is; storage that throws or is missing is Normal', () => {
   const store = new Map();
   const storage = { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)) };
-  assert.equal(loadCamView(storage), 0);
+  assert.equal(loadCamView(storage), DEFAULT_VIEW);
   saveCamView(2, storage);
-  assert.equal(store.get(CAMVIEW_KEY), 'high');
+  assert.equal(store.get(CAMVIEW_KEY), 'far');
   assert.equal(loadCamView(storage), 2);
   store.set(CAMVIEW_KEY, 'first-person');
-  assert.equal(loadCamView(storage), 0, 'an unknown view (never first person): Normal');
+  assert.equal(loadCamView(storage), DEFAULT_VIEW, 'an unknown view (never first person): Normal');
   const broken = { getItem() { throw new Error('denied'); }, setItem() { throw new Error('denied'); } };
-  assert.equal(loadCamView(broken), 0);
+  assert.equal(loadCamView(broken), DEFAULT_VIEW);
   assert.doesNotThrow(() => saveCamView(1, broken));
-  assert.equal(loadCamView(undefined), 0);
+  assert.equal(loadCamView(undefined), DEFAULT_VIEW);
   assert.doesNotThrow(() => saveCamView(1, undefined));
 });
 

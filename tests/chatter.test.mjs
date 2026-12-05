@@ -574,7 +574,7 @@ test('the catch phrase is recorded for Rootbeer only, after every other line of 
   for (const [id, v] of Object.entries(voices)) if (id !== 'rootbeer') assert.ok(!v.lines.catchphrase, `${id} has no catch phrase`);
 });
 
-test('Rootbeer as the player: says it once, 4 to 7 s after first getting going, then again at a random time, 1.5 to 7 minutes later', () => {
+test('Rootbeer as the player: says it once, 4 to 7 s after first getting going, then again at a random time, 7 to 20 minutes later', () => {
   const gaps = [];
   for (let seed = 1; seed < 40; seed++) {
     const ch = new Chatter(catchBank(), seed);
@@ -588,13 +588,13 @@ test('Rootbeer as the player: says it once, 4 to 7 s after first getting going, 
     assert.equal(first[0].who, 'player');
     assert.equal(first[0].character, 'rootbeer');
     assert.equal(first[0].text, CATCH_TEXT, 'with its subtitle');
-    const again = phrases(run(ch, 450, state));
-    assert.ok(again.length >= 1, `seed ${seed}: again within the next 7.5 minutes`);
+    const again = phrases(run(ch, 1250, state));
+    assert.ok(again.length >= 1, `seed ${seed}: again within the next 21 minutes`);
     const gap = again[0].at - first[0].at;
-    assert.ok(gap >= 90 && gap <= 420 + 20, `seed ${seed}: again after ${gap.toFixed(0)} s`);
+    assert.ok(gap >= 420 && gap <= 1200 + 20, `seed ${seed}: again after ${gap.toFixed(0)} s`);
     gaps.push(gap);
   }
-  assert.ok(Math.max(...gaps) - Math.min(...gaps) > 60, 'the repeat is at a random time, not a fixed one');
+  assert.ok(Math.max(...gaps) - Math.min(...gaps) > 200, 'the repeat is at a random time, not a fixed one');
   // nothing until the board gets going, nor while down; a respawn does not start it again
   const ch = new Chatter(catchBank(), 4);
   ch.event({ type: 'start' });
@@ -609,7 +609,7 @@ test('Rootbeer as the player: says it once, 4 to 7 s after first getting going, 
   assert.equal(phrases(run(ch, 30, riding({ player: 'rootbeer', speed: 6 }))).length, 1, 'once at the start of the next ride');
 });
 
-test('Rootbeer as a friend: when he first catches up, or 20 to 40 s in, within earshot; then only after 5 to 8 minutes', () => {
+test('Rootbeer as a friend: when he first catches up, or 20 to 40 s in, within earshot; then only after 10 to 20 minutes', () => {
   const near = (over = {}) => riding({ friends: ['rootbeer', 'gent'], speed: 6, gap: [5, 8], ...over });
   for (let seed = 1; seed < 30; seed++) {
     // leading from the start: the fallback, 20 to 40 s into the ride
@@ -620,12 +620,12 @@ test('Rootbeer as a friend: when he first catches up, or 20 to 40 s in, within e
     assert.ok(said[0].at >= 20 && said[0].at <= 40 + 1, `seed ${seed}: at ${said[0].at}`);
     assert.equal(said[0].who, 0);
     assert.equal(said[0].character, 'rootbeer');
-    // over the next half hour: every 5 to 8 minutes
-    const all = [...said, ...phrases(run(ch, 1800, near()))];
-    assert.ok(all.length >= 4 && all.length <= 7, `seed ${seed}: ${all.length} in 33 minutes`);
+    // over the next hour: every 10 to 20 minutes
+    const all = [...said, ...phrases(run(ch, 3600, near()))];
+    assert.ok(all.length >= 3 && all.length <= 6, `seed ${seed}: ${all.length} in an hour`);
     for (let i = 1; i < all.length; i++) {
       const gap = all[i].at - all[i - 1].at;
-      assert.ok(gap >= 300 && gap <= 480 + 1, `seed ${seed}: again after ${gap.toFixed(0)} s`);
+      assert.ok(gap >= 600 && gap <= 1200 + 1, `seed ${seed}: again after ${gap.toFixed(0)} s`);
     }
   }
   // behind (chasing after his own fall), then catching up beside the player: said then

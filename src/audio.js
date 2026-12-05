@@ -55,6 +55,7 @@ const BRUSH_LOUD = 0.07; // ... and with the wheel in the bushes
 // standing still. Straight to the master (not the bed's bus: a friend's "lean forward!" must not duck it away), rounded
 // off by the grit's cap. Unheard here: tools/soundlevel.cjs (`scrape`) measures it over the 7 m/s mix.
 const SCRAPE_LEVEL = 0.16; // gain at a full scrape at speed (x LEVEL), before the cap
+const SCRAPE_OFF = 0.06; // below this scrape the sound fades out (a decaying scrape never reaches 0)
 const SCRAPE_MIN = 0.35; // share of it a light touch already has (a scrape is never a whisper)
 const SCRAPE_V = 2.5; // m/s from which it is whole (fading in from a standstill)
 const SCRAPE_BAND = [1500, 2800]; // Hz: the noise's band centre, light to dug in (a phone speaker carries 1 to 4 kHz)
@@ -911,7 +912,8 @@ export class Sound {
       this.rasp = { out, bp, lfo, saw };
     }
     const r = this.rasp;
-    const g = scrape > 0 ? SCRAPE_LEVEL * (SCRAPE_MIN + (1 - SCRAPE_MIN) * scrape) * clamp(sp / SCRAPE_V, 0, 1) : 0;
+    // (tailScrape only decays towards 0 and never gets there, and SCRAPE_MIN is a floor: without the fade-out by `scrape / SCRAPE_OFF` a scrape that has died away kept its 35% for ever. The owner: "the sound happened, but then it never stops when the tail comes back up")
+    const g = scrape > 0 ? SCRAPE_LEVEL * (SCRAPE_MIN + (1 - SCRAPE_MIN) * scrape) * clamp(sp / SCRAPE_V, 0, 1) * clamp(scrape / SCRAPE_OFF, 0, 1) : 0;
     r.out.gain.setTargetAtTime(g, t, g > 0 ? 0.03 : 0.08);
     r.bp.frequency.setTargetAtTime(SCRAPE_BAND[0] + (SCRAPE_BAND[1] - SCRAPE_BAND[0]) * scrape, t, 0.1);
     r.lfo.frequency.setTargetAtTime(SCRAPE_CHATTER[0] + (SCRAPE_CHATTER[1] - SCRAPE_CHATTER[0]) * clamp(sp / 8, 0, 1), t, 0.1);

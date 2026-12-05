@@ -61,7 +61,7 @@ The same list is in the game: **Controls** on the title screen's Ride step (and 
 | `A` `D` / `←` `→` | Carve left / right. In the air, steering harder than you took off with twists the board: land crooked and you bail (the faster you go, the smaller the angle that does it) |
 | `Shift` | Gentle lean |
 | Mouse drag / wheel | Look around / zoom (a press of `C` drops the zoom) |
-| `C` | Next camera view: Normal, Far, High, Close (kept on the device; gamepad D-pad ← →, touch the Cam button under Jump). Gamepad D-pad ↑ ↓ held zooms |
+| `C` | Next camera view: Closest, Normal, Far, Farthest (kept on the device; gamepad D-pad ← →, touch the Cam button under Jump). Gamepad D-pad ↑ ↓ held zooms |
 | `Space` | Jump: letting go is the jump. Pull back on the left stick (S) as you land to stick a hard landing. Hold it to preload (the rider sinks lower and lower) and let go as the wheel meets a rock or root to bonk off it for real air, more the longer you held (full at 0.6 s); push forward (W, the left stick) as you let go for a boosted bonk. Let go at the lip of a kicker or drop for more air. A tap is a small hop |
 | `R` | Reset onto the trail |
 | `B` (hold) | Look behind: the camera switches at once to the front of the board looking back, and straight back when you let go (gamepad RB / R1); on touch, hold the Look button |
@@ -383,7 +383,7 @@ They talk, in Onewheel lingo: a "Yard sale!" or "Snail bail!" when you come off,
 big air, "Nice bonk!", a warning when you are deep in pushback. Everybody yelps when they crash, and
 you get a "hup!" or a "woohoo!" of your own even riding solo. It stays sparse so the trail is still
 what you hear. Rootbeer has a catch phrase: "I am Rootbeer... Rootbeer Float. Get it?" (as your rider
-a few seconds after you get going and now and then at random (every 1.5 to 7 minutes); as a friend when he first catches up). As your rider he also sings a made-up song about the rut
+a few seconds after you get going and now and then at random (every 7 to 20 minutes); as a friend when he first catches up). As your rider he also sings a made-up song about the rut
 once in each rut section.
 
 Every few minutes the riders have a short conversation, your own rider included. There are 56: ten between Rootbeer, HowLau and Gent (the default ride: Rootbeer and HowLau are brothers-in-law, Rootbeer married HowLau's sister, and Gent is over from England, being shown the trails), one between every two of the nine riders, a few more three-way ones, and three about Bart Miller's famous nosedive. A conversation plays when everyone who speaks in it is on the ride, so who you hear depends on who you bring: with one friend there is one, with two friends three or four (fourteen on the default ride); anyone else along just rides on. A fall cuts them off. `?convo=0` turns the conversations off; `?convo=3` plays the third one a few seconds into the ride if its riders are there (1 to 56; who is who: `docs/features/voices.md`, "Cast").
