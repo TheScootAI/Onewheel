@@ -111,7 +111,7 @@ export class StepOff {
         this.still = 0;
         if (stopped) {
           this.state = 'off';
-          this.end = 1;
+          if (this.u === 0) this.end = 1; // (a foot still on its way back keeps its end: no swap in one frame)
         } else {
           this.state = 'stopping';
           this.stops++;

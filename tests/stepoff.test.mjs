@@ -486,6 +486,16 @@ test('riding switch: a quick stop latches the trailing end (the nose); forward, 
   at.press();
   at.step(F, STILL);
   assert.equal(at.end, 1, 'the button stood still: the tail');
+  const mid = new StepOff();
+  mid.press();
+  mid.step(F, { ...STILL, v: -5 });
+  run(mid, 2, STILL);
+  mid.press();
+  run(mid, STEP.ON_T / 2, STILL); // (the button: back on, the tail foot on its way back) ...
+  assert.ok(mid.state === 'on' && mid.u > 0);
+  mid.press();
+  mid.step(F, STILL); // ... and again before it is there: off again on the same end, never a swap mid-ease
+  assert.equal(mid.end, -1);
   const r = new StepOff();
   r.end = -1;
   r.reset({ off: true });
