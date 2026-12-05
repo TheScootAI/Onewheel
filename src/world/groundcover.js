@@ -596,7 +596,8 @@ const POST_W = 0.2;
 const POST_BANDS = 6;
 function fieldMarkers() {
   const f = tutorialField();
-  if (!f || !f.markers.length) return null;
+  const posts = f ? [...f.markers, ...(f.poles || [])] : []; // (and the playground's slalom poles and rock markers, tutorial.js PLAY: the same posts, no collider)
+  if (!posts.length) return null;
   const orange = new THREE.Color(0xff5a14);
   const white = new THREE.Color(0xf4f1ea);
   const parts = [];
@@ -607,12 +608,12 @@ function fieldMarkers() {
     g.setAttribute('color', new THREE.BufferAttribute(col, 3));
     return g;
   };
-  for (const p of f.markers) {
+  for (const p of posts) {
     const y0 = groundHeight(p.x, p.z) - 0.1; // (sunk a little: never floating)
     const band = (POST_H + 0.1) / POST_BANDS;
     for (let k = 0; k < POST_BANDS; k++) parts.push(paint(new THREE.BoxGeometry(POST_W, band, POST_W).translate(p.x, y0 + band * (k + 0.5), p.z), k % 2 ? white : orange));
     // the flag: a thin plate off the top of the post, toward the line (seen face on from along it: it is turned a little)
-    const toward = Math.sign(f.x - p.x) || -1; // (the line runs through the field's middle, along z)
+    const toward = p.toward ?? (Math.sign(f.x - p.x) || -1); // (the line runs through the field's middle, along z; a playground post says its own)
     const flag = new THREE.BoxGeometry(1.1, 0.7, 0.02).translate(toward * (0.55 + POST_W / 2), 0, 0).rotateY(-0.5 * toward).translate(p.x, y0 + POST_H + 0.1 - 0.4, p.z);
     parts.push(paint(flag, orange));
   }

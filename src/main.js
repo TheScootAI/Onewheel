@@ -70,7 +70,7 @@ import { SegmentTimer, finishText } from './segments.js';
 import { TimesPanel } from './times.js';
 import { formatStart, nextOccurrence, parseStart, startFor, startLabel as checkpointLabel, stepKind } from './checkpoints.js';
 import { STEPS, nextStep, backStep, firstStep, toggleFriend, friendsText, startLabel, navFor, cycle } from './menuflow.js';
-import { BEATS, HELP, TUT, RIDE_MODES, TUTORIAL_RIDER, TUTORIAL_VOICE, Tutorial, controlNames, helperSpot, holdPoints, tutorialAt, tutorialCard, tutorialFieldDef, tutorialFriends, tutorialPlace, tutorialRide, tutorialVoice } from './tutorial.js';
+import { BEATS, HELP, TUT, PLAY, playgroundAt, playgroundSpot, RIDE_MODES, TUTORIAL_RIDER, TUTORIAL_VOICE, Tutorial, controlNames, helperSpot, holdPoints, tutorialAt, tutorialCard, tutorialFieldDef, tutorialFriends, tutorialPlace, tutorialRide, tutorialVoice } from './tutorial.js';
 
 const params = new URLSearchParams(location.search);
 // How fast the world plays against the wall clock (physics.js SPEED_SCALE, 1.5: a shown 20 mph covers the ground a shown 30
@@ -1260,7 +1260,7 @@ async function boot() {
     if (!timesOpen) return;
     if (cardOpen) {
       // B, Esc, P, Start on a tutorial card: its first button (Got it, Resume); the finish card waits for a pick
-      if (cardOpen !== 'finish') pickCard(tutorialCard(cardOpen).buttons[0].id);
+      pickCard(cardOpen === 'finish' ? 'keep' : tutorialCard(cardOpen).buttons[0].id); // (the finish card: Keep riding, back to the playground; never a mode picked by B)
       return;
     }
     timesOpen = false;
@@ -1286,7 +1286,11 @@ async function boot() {
   const tutAt = {};
   const tutPl = {};
   /** Everything back to `m` metres along the lesson's line, stood beside the board facing along it (resetTo). */
-  const tutReset = (m) => resetTo(tutorialAt(m, tutAt).z, { ...tutAt });
+  // ('play': the playground's start; 'spot': the playground spot nearest where the board is: tutorial.js playgroundSpot)
+  const tutReset = (m) => {
+    const p = m === 'play' ? playgroundAt(PLAY.START, tutAt) : m === 'spot' ? playgroundSpot(sim.x, sim.z, tutAt) : tutorialAt(m, tutAt);
+    resetTo(p.z, { x: p.x, z: p.z, yaw: p.yaw });
+  };
   const coarse = matchMedia('(pointer: coarse)');
   document.body.classList.toggle('tutorial', TUTORIAL);
   const tutM = () => tutorialPlace(sim.x, sim.z, tutPl).m; // metres along the lesson's line (the field has no trail)
@@ -1408,7 +1412,7 @@ async function boot() {
     cardOpen = id;
     timesOpen = true;
     input.takeActions();
-    timesPanel.showCard(tutorialCard(id, { friends: tutFriends(), metric: hud.metric }), pickCard);
+    timesPanel.showCard(tutorialCard(id, { friends: tutFriends(), metric: hud.metric, play: tut.beat === 'play' }), pickCard);
     if (padui.ring) padui.ensure(timesPanel.el, navPreferred('times'));
   }
   function resumeTutorial() {
@@ -1429,6 +1433,7 @@ async function boot() {
     if (choice === 'exit' || choice === 'menu') return leaveTutorial(null);
     if (RIDE_MODES.includes(choice)) return leaveTutorial(choice); // (the finish card: Redwood or Skyline, and ride the trail)
     if (choice === 'again') {
+      tutFinishSaid = false;
       tut.restart();
       while (tut.take());
       resetTaunt();
@@ -1440,9 +1445,13 @@ async function boot() {
       resumeTutorial();
       return tutWants();
     }
+    if (choice === 'keep') {
+      tut.keepPlaying(); // (the finish card's Keep riding: back to the playground where the board stands)
+      return resumeTutorial();
+    }
     tut.closeCard(id);
-    if (id === 'debrief') return tutWants(); // (the finish card next, the ride still stopped)
     resumeTutorial();
+    if (id === 'debrief') return tutWants(); // (the playground next, behind the fade)
   }
   /**
    * Out of the tutorial: the page again without it (its rocks were laid at boot). `ride` ('redwood' | 'skyline', the finish
@@ -1470,16 +1479,21 @@ async function boot() {
   }
   /** The strip's words, for the device in use (keys, touch or this controller's buttons): set only when they change. */
   let tutShown = '';
-  const tutEl = { step: document.getElementById('tutStep'), line: document.getElementById('tutLine'), text: document.getElementById('tutText') };
+  const tutEl = { step: document.getElementById('tutStep'), line: document.getElementById('tutLine'), text: document.getElementById('tutText'), skip: document.getElementById('tutSkip') };
   function tutPrompt() {
     const device = input.pad ? 'pad' : coarse.matches ? 'touch' : 'keys';
     const p = tut.prompt(controlNames(device, input.padFamily), tutFriends(), { dist: sim.distance, metric: hud.metric });
-    const key = p.step + p.who + p.line + p.text;
+    const key = p.step + p.who + p.line + p.text + tut.beat;
     if (key === tutShown) return;
     tutShown = key;
     tutEl.step.textContent = p.step;
     tutEl.line.textContent = `${p.who}: “${p.line}”`;
     tutEl.text.textContent = p.text;
+    // (the playground: the strip's Skip is Ready for the trail, the finish card)
+    const ready = tut.beat === 'play';
+    tutEl.skip.textContent = ready ? 'Ready for the trail' : 'Skip';
+    tutEl.skip.title = ready ? 'Ready for the trail: Redwood or Skyline' : 'Skip this step';
+    tutEl.skip.classList.toggle('ready', ready);
   }
   // The lesson's spoken lines (tutorial.js TUTORIAL_VOICE; docs/features/tutorial.md "Voices"): a beat's line once as it
   // begins (riding), a card's as it opens (said over the stopped game: audio.js overPause), an "again" line after a miss or
@@ -1492,11 +1506,12 @@ async function boot() {
   let tutVoiceKey = ''; // what the lesson shows now: a beat, 'card:<id>', 'note:<note>', or '' (a fade)
   let tutVoiceAt = 0;
   let tutPending = ''; // the key whose line waits to be said
+  let tutFinishSaid = false; // the finish card's line has been said (or let go) this run: not again when the playground opens it again
   const tutVoiceIds = () => [tutorialFriends()[0], riderChoice || TUTORIAL_RIDER]; // [the friend who teaches, the player's rider]
   /** The keys whose lines may be wanted next (decoded ahead: audio.js prepare). */
   const tutVoiceSoon = () => {
     const next = BEATS[BEATS.indexOf(tut.beat) + 1] || '';
-    const cards = { bonk2: 'card:wobble', push: 'card:pushback', bail: 'card:debrief', debrief: 'card:finish' }; // (the card a beat leads to)
+    const cards = { bonk2: 'card:wobble', push: 'card:pushback', bail: 'card:debrief', debrief: 'card:finish', play: 'card:finish' }; // (the card a beat leads to)
     return [tutVoiceKey, tut.beat, cards[tut.beat], next, ...Object.keys(TUTORIAL_VOICE).filter((k) => k.startsWith('note:'))];
   };
   function tutVoice() {
@@ -1510,7 +1525,7 @@ async function boot() {
       sound.stopSong(); // (the line that was being said, if any: the lesson moved on)
       tutVoiceKey = key;
       tutVoiceAt = now;
-      tutPending = key && !tutSaid.has(key) ? key : '';
+      tutPending = key && !tutSaid.has(key) && !(key === 'card:finish' && tutFinishSaid) ? key : ''; // (the finish card's long line once a run: Keep riding and back is quiet)
     }
     const ids = tutVoiceIds();
     const wants = [];
@@ -1531,6 +1546,7 @@ async function boot() {
     if (line && sound.isReady(line) && sound.say(line, 0, 1)) tutPending = '';
     else if (!v || now - tutVoiceAt > TUT_VOICE_WAIT) tutPending = ''; // (no line for this key: silent; or its decode never came in time)
     if (!tutPending) tutSaid.add(tutVoiceKey);
+    if (!tutPending && tutVoiceKey === 'card:finish') tutFinishSaid = true;
   }
   document.getElementById('tutSkip').addEventListener('click', (e) => {
     e.currentTarget.blur();
@@ -2420,6 +2436,15 @@ async function boot() {
     },
     pick: (id) => pickCard(id),
     skip: () => document.getElementById('tutSkip').click(),
+    /** Straight to the playground (as after the debrief: behind the fade, at its start), for screenshots and drives. */
+    play() {
+      if (cardOpen) pickCard(tutorialCard(cardOpen).buttons[0].id === 'redwood' ? 'keep' : 'resume');
+      tut.skip(tutFeed());
+      while (tut.beat !== 'play' && tut.beat !== 'finish') tut.skip(tutFeed());
+      tut.wants.length = 0;
+      if (tut.beat === 'finish') tut.keepPlaying();
+      tutJump('play');
+    },
     help, // step 1's hand-hold: phase ('hold' | 'turn' | 'free'), w, Michelle's spot
     /** The spoken lines (tutVoice): what the lesson shows now, the key still waiting to be said, the keys said this beat. */
     voice: () => ({ key: tutVoiceKey, pending: tutPending, said: [...tutSaid], stats: sound.voiceStats() }),

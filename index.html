@@ -139,6 +139,8 @@
       #tut button { min-width: 52px; min-height: 44px; padding: 0 10px; border-radius: 12px; border: 1.5px solid rgba(255, 255, 255, 0.25); background: var(--glass); color: var(--ink); font: inherit; font-size: 12px; font-weight: 650; letter-spacing: 0.06em; text-transform: uppercase; touch-action: manipulation; }
       @media (orientation: landscape) { #tut { width: min(36vw, 330px); } }
       @media (max-height: 340px) { #tut { top: 88px; padding: 5px 6px 5px 10px; } #tut span { font-size: 11px; } #tut b { font-size: 12px; } #tut button { min-height: 40px; } }
+      /* the playground (tutorial.js 'play'): Skip is Ready for the trail, two short lines, always a 44 px target */
+      #tut button.ready { max-width: 104px; min-height: 44px; padding: 4px 8px; line-height: 1.15; border-color: var(--accent); }
       body.tutorial.riding #hint { display: none; }
       .tmlist.card { display: block; width: min(100%, 520px); font-size: 15px; line-height: 1.45; font-variant-numeric: normal; }
       .tmlist.card p { margin: 6px 0; }
