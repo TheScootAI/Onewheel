@@ -825,7 +825,8 @@ async function boot() {
   // Passed by hand: the tap was the browser's gesture for sound, made into an AudioContext there and then (audio.js
   // start() adopts it), so a ride started later by a controller button has sound. A controller press is no gesture:
   // the context then waits for the first tap, and the toast says so.
-  if (launch && launch.by && launch.by !== 'skip') sound.start();
+  // A tile tapped and then a controller's A: no gesture now, but the tap made the context (and maybe started the menu music): take them.
+  if (launch && ((launch.by && launch.by !== 'skip') || window.__tfAudio)) sound.start();
   let state = 'menu'; // 'menu' | 'riding' | 'paused' | 'workshop' | 'over' (the Ride over screen, after the ambulance)
   let workshopPrebuild = 'waiting'; // the Workshop's idle build: 'waiting' | 'running' | 'held' (riding) | 'done'
   let respawnTimer = -1; // seconds until an automatic reset after a wipe-out

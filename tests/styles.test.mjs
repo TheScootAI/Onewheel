@@ -152,7 +152,8 @@ test('the launch script: the tap makes the sound context, saves the pick, and as
   assert.ok(script.includes(`'${ART_KEY}'`));
   assert.ok(script.includes("sessionStorage.setItem('tf-launched', '1')"));
   assert.ok(script.includes('window.__tfAudio = new AC()'), 'the context is made inside the gesture');
-  assert.equal((script.match(/audio\(\);/g) || []).length, 4, 'a tile tap, the Float tap, the Learn to ride tap and Enter / Space are gestures; a controller press is not');
+  assert.equal((script.match(/audio\(\);/g) || []).length, 5, 'a tile tap, the Float tap, the Learn to ride tap, Enter / Space and any tap or key on the page (it starts the menu music) are gestures; a controller press is not');
+  assert.ok(/addEventListener\(t, function \(\) \{ if \(!started\) audio\(\); \}, true\)/.test(script), 'the page-wide gesture stops once the game is asked for (Sound.start owns the context then)');
   assert.equal((script.match(/createElement\('script'\)/g) || []).length, 1, 'one place asks for the game');
   assert.ok(script.includes("getElementById('tfApp')"));
   assert.ok(script.includes("l.rel = 'modulepreload'") && script.includes('l.href = src'), 'the bytes are fetched ahead from the same URL');

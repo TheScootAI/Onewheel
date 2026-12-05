@@ -169,7 +169,7 @@ to 0.1 s after the wheel meets a rock or root is a bonk (held through: a knock, 
 
 **Sign conventions**: `physics.js`'s header; change one only with `physics.test`.
 
-**Shaders, LOD, foliage**: `docs/rules.md`.
+**Shaders, LOD, foliage; game vs wall time** (`simDt`, `tick()` / `present()`): `docs/rules.md`.
 
 **Pop-in: never hard-cut what shows** (`pop-in.md`; `tools/popmeter.cjs`).
 
@@ -178,8 +178,6 @@ to 0.1 s after the wheel meets a rock or root is a bonk (held through: a knock, 
 **Stream, use, drop** (the owner, 2026-12-03: "Anything that can be loaded while we ride and then used when ready and then discarded from memory should always be a rule right?"): fetch during the ride, prepare just before use, drop after; preparing never blocks a frame. `memory-budget.md`, `docs/rules.md`.
 
 **Presets need a reload** (`quality.js`).
-
-**Game time vs wall time**: `simDt`, `tick()` / `present()` (`docs/rules.md`).
 
 ## Features
 
@@ -261,9 +259,9 @@ Must not break: distances are metres of trail (`trailLength`), never `s`; riders
 Details: `friends.md`.
 
 ### Menu music
-(the owner: "Add some menu music"; "Forget we ever used suno.  Eleven labs is all we should be using from now on": all audio is ElevenLabs only.) `menumusic.js`, `audio.js` `Sound.music`, `public/assets/music/menu.mp3`; `tests/menumusic.test.mjs`.
+(the owner: "Add some menu music"; "Forget we ever used suno.  Eleven labs is all we should be using from now on": all audio is ElevenLabs only; then "Music should start on the art style select screen": its first tap, `index.html`; `Sound.music` adopts it.) `menumusic.js`, `audio.js`, `music/menu.mp3`; `menumusic.test`.
 Must not break: title screen and Workshop only, never riding / paused / over / tutorial; no on / off control.
-Details: `docs/features/menu-music.md`.
+Details: `menu-music.md`.
 
 ### Taunt
 (the owner: "And I want a way to taunt the friends. L1 on the controller should give them a verbal taunt and then they will ride more aggressively and it will feel more like a race. Press it again to verbally move back to a friendly pattern.") L1 / LB or key G toggles the friends race / friendly; lines `TAUNT_LINES` in `tools/voices.mjs`. `buddy.js` race mode; `taunt.test`.
@@ -360,7 +358,7 @@ Details: `style-cartoon.md`, `style-storybook.md`, `style-pixar.md`, `style-lowp
 ### Low frame rate warning
 (the owner: "can you give the player a warning that the frame rate is low and they should adjust the settings?") `adapt.js` `LowFps`, `hud.notice`, `main.js`; `tests/lowfps.test.mjs`.
 Must not break: once per session; never on Low or in a fall.
-Details: `docs/features/lowfps.md`.
+Details: `lowfps.md`.
 
 ### Headlight
 (the owner: "How hard would it be to have the lights in the front of the onewheel actually cast light on the sunset setting? There are some points that are a bit dark and it would look cool to have the headlight showing light. But is that costly for the GPU?"; "Yes go ahead with both") Sunset, High and Ultra: one SpotLight, no shadows. `timeofday.js` `headlightWanted`, `board.js` `addHeadlight`; `headlight.test`.
@@ -387,7 +385,7 @@ Details: `controller.md`.
 ### Board sensitivity, right stick steer
 (the owner: "I ask because the controller is being weird and i think it is because of that.   We could add a board sensitivity setting in the workshop that would really be the right stick sensitivity." Then: "Ah i see what it is with the controller.  The right stick is doing a thing where up or down and to the right or left turns slower than straight left or right.  It makes it really weird to control.  Should just be left or right and just variable on how far the stick has moved."; then "So here is the issue i have with the controller.  If i push up and to the right fully, it should be the same as if i pushed full right dead center.  Any push left or right, regardless of angle should be the same.") The gamepad's right stick: its side is the direction, how hard it is pushed is how much, at any angle (`steerAxis()`, `input.js`); straight up / down steers nothing; it had used the radial dead zone, so up / down leaked into the steer. Workshop "Board sensitivity" (Gentle / Normal / Quick / Sharp, `tf-steer-sens`): `controls.js` `steerStick` / `STEER_STEPS`, `Input.steerSens`, `workshop.js`; `tests/steersens.test.mjs`, `input.test.mjs`.
 Must not break: Normal is the old curve (`STEER_EXPO` 1.6) bit for bit; the right stick only (never speed, keyboard, friends, physics); straight left / right is the old dead-zone value exactly.
-Details: `docs/features/workshop.md`, `controller.md`.
+Details: `workshop.md`, `controller.md`.
 
 ### Riding-straight motion
 (the owner: "The riders need a bit of animation when they are riding straight. If they are turning it is ok, but when i have a straight line we are all so stiff. Just a little bending of the knees and raising and lowering a bit of the elbows would work. Maybe even a head turn back towards the camera as if they were checking what is behind them. Like i do.") `rider/idle.js`; `idle.test`.

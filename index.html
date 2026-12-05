@@ -899,7 +899,50 @@
               b.start();
             }
           } catch (e) {}
+          music();
         }
+        // Menu music from the first tap or key here (the owner: "Music should start on the art style select screen"):
+        // the same track, level and fade as the game's (src/menumusic.js, audio.js LEVEL and its compressor: tests/menumusic.test.mjs
+        // holds these numbers equal), on the context above. audio.js Sound.music adopts window.__tfMusic as it plays: no restart.
+        var MUSIC = { url: 'assets/music/menu.mp3', level: 0.25, fade: 1.5, master: 2.4 };
+        function musicMult(s) { var m = /[?&]music=([^&#]*)/.exec(s || ''); if (!m) return 1; var n = Number(m[1]); return isFinite(n) && m[1] !== '' ? Math.min(4, Math.max(0, n)) : 1; }
+        var mult = musicMult(location.search), tune = null, fetching = false, wanted = false;
+        function fetchMusic() { // (bytes only, as the game would: the service worker keeps them)
+          if (fetching || mult <= 0) return;
+          fetching = true;
+          fetch(MUSIC.url).then(function (r) { return r.ok ? r.blob() : null; }).then(function (b) { tune = b; if (b && wanted) music(); }).catch(function () {});
+        }
+        function music() {
+          var c = window.__tfAudio, M = window.__tfMusic;
+          if (mult <= 0 || !c || (M && M.taken)) return;
+          wanted = true;
+          fetchMusic();
+          if (!tune) return; // (it plays on arrival, or at the next tap)
+          try {
+            if (!M) {
+              var a = new Audio(URL.createObjectURL(tune)), g = c.createGain(), k = c.createDynamicsCompressor();
+              a.loop = true;
+              a.setAttribute('playsinline', '');
+              g.gain.value = 0;
+              c.createMediaElementSource(a).connect(g).connect(k).connect(c.destination);
+              M = window.__tfMusic = { el: a, gain: g, comp: k, ctx: c, t0: -1, taken: false };
+            }
+            if (!M.el.paused) return;
+            var p = M.el.play();
+            if (p && p.then) p.then(function () {
+              if (M.t0 >= 0 || M.taken) return;
+              M.t0 = c.currentTime;
+              M.gain.gain.setValueAtTime(0, M.t0);
+              M.gain.gain.linearRampToValueAtTime(MUSIC.level * mult * MUSIC.master, M.t0 + MUSIC.fade);
+            }, function () {});
+          } catch (e) {}
+        }
+        addEventListener('load', fetchMusic);
+        ['pointerup', 'touchend', 'click', 'keydown'].forEach(function (t) { addEventListener(t, function () { if (!started) audio(); }, true); });
+        document.addEventListener('visibilitychange', function () {
+          var M = window.__tfMusic;
+          if (M && !M.taken && M.t0 >= 0) { if (document.hidden) M.el.pause(); else M.el.play().catch(function () {}); }
+        });
         var pad = 0;
         function float(by, learn) {
           if (started) return;

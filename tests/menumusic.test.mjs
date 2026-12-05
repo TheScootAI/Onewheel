@@ -50,3 +50,26 @@ test('the track is shipped, small, an mp3', () => {
   const b = readFileSync(f);
   assert.ok((b[0] === 0x49 && b[1] === 0x44 && b[2] === 0x33) || b[0] === 0xff, 'ID3 or an mp3 frame');
 });
+
+// The launch page starts the track on its first tap (the owner: "Music should start on the art style select screen"):
+// index.html's inline script has its own copy of the numbers (the game's code is not loaded there yet). They must match.
+test('the launch page plays the same track, at the same level and fade, with the same ?music= rule', () => {
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const audio = readFileSync(new URL('../src/audio.js', import.meta.url), 'utf8');
+  const m = /var MUSIC = \{ url: '([^']+)', level: ([\d.]+), fade: ([\d.]+), master: ([\d.]+) \};/.exec(html);
+  assert.ok(m, 'index.html: var MUSIC = { url, level, fade, master }');
+  assert.equal(m[1], MUSIC_URL);
+  assert.equal(Number(m[2]), MUSIC_LEVEL);
+  assert.equal(Number(m[3]), MUSIC_FADE);
+  const level = /^const LEVEL = ([\d.]+);/m.exec(audio);
+  assert.ok(level, 'audio.js: const LEVEL');
+  assert.equal(Number(m[4]), Number(level[1]), "master: audio.js LEVEL (the game's music route is gain x LEVEL into a compressor)");
+  assert.match(html, /createMediaElementSource\(a\)\.connect\(g\)\.connect\(k\)\.connect\(c\.destination\)/, 'a compressor like the game route');
+  const fn = /function musicMult\(s\) \{[^\n]*\}\n/.exec(html);
+  assert.ok(fn, 'index.html: function musicMult(s) on one line');
+  const musicMult = new Function(fn[0] + 'return musicMult;')();
+  for (const q of ['', '?x=1', '?music=0', '?a=1&music=0.5', '?music=', '?music=abc', '?music=9', '?music=-2', '?music=2#x'])
+    assert.equal(musicMult(q), musicParam(q), q);
+  // after the skip line: ?play / ?nolaunch / ?frames / tf-launched never start it
+  assert.ok(html.indexOf('var MUSIC = ') > html.indexOf('if (L.skip || !src || !el) return load();'));
+});
