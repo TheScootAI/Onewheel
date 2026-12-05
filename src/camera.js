@@ -132,11 +132,56 @@ export function lookBackPose(fx, fz, armYaw, travelYaw, back, dist, lead) {
   };
 }
 
+// Camera lag (the owner: "Right now when you turn the camera turns with the rider. Isn't a technique to have the camera
+// to lag behind a bit? Because for things like going through the boulders it is real herky jerky at low speed";
+// docs/features/camera-lag.md). The chase yaw used to ease straight onto the way of travel, so every flick of the nose
+// weaving through boulders at walking pace swung the view. Now the heading it eases onto (`aim`) is itself eased first:
+// two first-order stages in a row, the first slow up to boulder-garden speeds and quicker above them (CAMLAG_BASE +
+// max(0, speed - CAMLAG_KNEE) * CAMLAG_GAIN, 1/s, divided by the lag amount). A quick zigzag barely moves the view; a
+// held turn is followed a little later; at riding speed the first stage is quick, so turns still show the way ahead. Riding switch moves `aim` by the same half turn as the way of
+// travel, and in a fall the first stage stands aside (the old fall camera, FALL_FOLLOW's calm). `?camlag=<n>` (0 to 4)
+// sets the amount and is kept on this device; `?camlag=0` is the old camera bit for bit; `?camlag=default` forgets it.
+export const CAMLAG = 1; // the default amount (1/s rates below divided by it); 0: off
+export const CAMLAG_BASE = 2.4; // 1/s: the first stage's rate up to CAMLAG_KNEE (amount 1)
+export const CAMLAG_KNEE = 5; // m/s on the wall clock (about 9 mph shown): weaving through boulders is slower than this
+export const CAMLAG_GAIN = 1.2; // 1/s per m/s over the knee: how much quicker it gets with speed (amount 1)
+export const CAMLAG_KEY = 'tf-camlag';
+/** A usable amount: 0 to 4. */
+export const camLagOk = (q) => typeof q === 'number' && q >= 0 && q <= 4;
+/** The amount: `?camlag=<n>` from a URLSearchParams-like `params`, else the one saved on this device, else CAMLAG. */
+export function camLag(params, saved = null) {
+  if (params && params.has('camlag')) {
+    const q = parseFloat(params.get('camlag'));
+    return camLagOk(q) ? q : CAMLAG;
+  }
+  const s = saved == null || saved === '' ? NaN : +saved;
+  return camLagOk(s) ? s : CAMLAG;
+}
+
+/**
+ * One frame of the chase yaw. `st` ({yaw, aim, sign}) is changed in place: yaw the camera's heading, aim the eased way of
+ * travel it follows, sign the last travelSign. travelYaw the way of travel (riding switch folded in), speed m/s on the wall
+ * clock, lag the amount (0: the old single stage exactly). Pure, for tests/camlag.test.mjs.
+ */
+export function followYaw(st, travelYaw, travelSign, speed, crashed, dt, lag = CAMLAG) {
+  const rate = crashed ? 0.6 : 2.4 + Math.min(2.5, speed * 0.3);
+  if (lag > 0 && !crashed) {
+    if (st.sign !== undefined && travelSign !== st.sign) st.aim += Math.PI; // (riding switch: the way of travel turned half round at once)
+    const r1 = (CAMLAG_BASE + Math.max(0, speed - CAMLAG_KNEE) * CAMLAG_GAIN) / lag;
+    st.aim += wrapAngle(travelYaw - st.aim) * (1 - Math.exp(-r1 * dt));
+  } else st.aim = travelYaw; // (off, or in a fall: the old camera follows the way of travel itself)
+  st.sign = travelSign;
+  st.yaw += wrapAngle(st.aim - st.yaw) * (1 - Math.exp(-rate * dt));
+  return st.yaw;
+}
+
 export class ChaseCamera {
   constructor(camera, forest) {
     this.camera = camera;
     this.forest = forest;
     this.yaw = 0;
+    this.lag = CAMLAG; // the camera lag amount (camLag; set by main.js): 0 the old camera
+    this._fy = { yaw: 0, aim: 0, sign: undefined }; // followYaw's state (yaw is this.yaw's)
     this.orbit = 0; // user look-around offset
     this.orbitPitch = 0;
     this.orbitHold = 0;
@@ -178,6 +223,8 @@ export class ChaseCamera {
 
   snap(sim) {
     this.yaw = sim.yaw;
+    this._fy.aim = sim.yaw;
+    this._fy.sign = undefined;
     this.orbit = 0;
     this.orbitPitch = 0;
     this.look = false; // (a respawn or a new ride never starts looking back)
@@ -214,8 +261,10 @@ export class ChaseCamera {
     // (in the air that is the flight path, moveYaw, so a twist of the nose does not swing the view)
     const my = sim.moveYaw ?? sim.yaw;
     const travelYaw = sim.travelSign < 0 ? my + Math.PI : my;
-    const rate = sim.crashed ? 0.6 : 2.4 + Math.min(2.5, speed * 0.3);
-    this.yaw += wrapAngle(travelYaw - this.yaw) * (1 - Math.exp(-rate * dt));
+    const fy = this._fy;
+    fy.yaw = this.yaw;
+    this.yaw = followYaw(fy, travelYaw, sim.travelSign, speed, sim.crashed, dt, this.lag); // (camera lag: CAMLAG)
+    const leadYaw = this.lag > 0 ? fy.aim : travelYaw; // (the look-at point leads along the eased heading too, so it does not twitch with the nose)
     // look behind: the camera cuts to the front of the board and back (never while crashed: a crash cuts back at once)
     const back = this.lookBack && !sim.crashed;
     const cut = back !== this.look; // this frame it changes: nothing below may glide from the other pose
@@ -223,7 +272,7 @@ export class ChaseCamera {
     const e = back ? 1 : 0;
     // lead the look-at point a little into the direction of travel (behind the rider when looking back)
     const lead = Math.min(2.2, speed * 0.22);
-    const lp = lookBackPose(focus.x, focus.z, this.yaw + this.orbit, travelYaw, back, 1, lead);
+    const lp = lookBackPose(focus.x, focus.z, this.yaw + this.orbit, back ? travelYaw : leadYaw, back, 1, lead);
     const yaw = lp.yaw;
 
     const wantDist = this.distBase + speed * 0.05;

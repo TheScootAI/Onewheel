@@ -47,7 +47,7 @@ import { boardRest } from './rider/stepoff.js';
 import { RIDER_SPACE, Taunt } from './rider/buddy.js';
 import { PileUp } from './pileup.js';
 import { Dust } from './rider/dust.js';
-import { ChaseCamera, CAM_VIEWS, loadCamView, saveCamView, ZOOM_PAD } from './camera.js';
+import { ChaseCamera, CAM_VIEWS, loadCamView, saveCamView, ZOOM_PAD, camLag, CAMLAG, CAMLAG_KEY } from './camera.js';
 import { Input } from './input.js';
 import { Rumble, fallFeel, rutScale } from './rumble.js';
 import { PadUI } from './padui.js';
@@ -94,6 +94,20 @@ try {
   // (no storage: the address alone decides)
 }
 const SCALE = speedScale(params, savedScale);
+// Camera lag (camera.js CAMLAG; the owner: "Isn't a technique to have the camera to lag behind a bit?"): ?camlag=2 tries
+// another amount and is remembered on this device, ?camlag=0 the old camera, ?camlag=default forgets it. Shown on the build line when not CAMLAG.
+let savedLag = null;
+try {
+  if (params.has('camlag')) {
+    const asked = camLag(params);
+    if (asked !== CAMLAG && parseFloat(params.get('camlag')) === asked) localStorage.setItem(CAMLAG_KEY, String(asked));
+    else localStorage.removeItem(CAMLAG_KEY);
+  }
+  savedLag = localStorage.getItem(CAMLAG_KEY);
+} catch (e) {
+  // (no storage: the address alone decides)
+}
+const CAM_LAG = camLag(params, savedLag);
 const quality = pickQuality(params, { touch: navigator.maxTouchPoints > 0 }); // (an iPad says it is a Mac; its touch points give it away)
 // The board's headlight at a sunset on High and Ultra (docs/features/headlight.md): decided here, once, because a
 // light is baked into every shader program; switched on and off by its intensity only.
@@ -132,7 +146,7 @@ try {
   /* storage may be unavailable */
 }
 const hud = new Hud();
-const BUILD_TEXT = 'build ' + __BUILD__ + (SCALE !== SPEED_SCALE ? ' · speed x' + SCALE + ' (default x' + SPEED_SCALE + ')' : '') + (airStretch(params) !== AIR_STRETCH ? ' · airstretch ' + airStretch(params) : '') + (section && !section.error ? ' · ' + section.summary : '');
+const BUILD_TEXT = 'build ' + __BUILD__ + (SCALE !== SPEED_SCALE ? ' · speed x' + SCALE + ' (default x' + SPEED_SCALE + ')' : '') + (CAM_LAG !== CAMLAG ? ' · camlag ' + CAM_LAG : '') + (airStretch(params) !== AIR_STRETCH ? ' · airstretch ' + airStretch(params) : '') + (section && !section.error ? ' · ' + section.summary : '');
 document.getElementById('build').textContent = BUILD_TEXT;
 if (section) {
   // what was laid and what was left out, each with its reason: in the console, and a line on the page (tap it away)
@@ -526,6 +540,7 @@ async function boot() {
   const chase = new ChaseCamera(camera, forest);
   chase.setView(loadCamView()); // (the camera view picked last time: camera.js CAM_VIEWS; never the zoom)
   chase.speedScale = SCALE;
+  chase.lag = CAM_LAG;
   chase.snap(sim);
   const lookDbg = { force: null }; // test hook (__tf.lookDbg.force = true): holds look-back without a button
   // Friends: any number of riders who come along (rider/buddy.js; it was two until 2026-12-05). Tap to add or drop one.
