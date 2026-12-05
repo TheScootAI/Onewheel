@@ -160,8 +160,12 @@
       #launch h1 { font-size: clamp(48px, 11vw, 120px); }
       @media (max-height: 340px) { #launch { gap: 18px; } #launch h1 { font-size: 52px; } }
       #launch button { min-height: 48px; }
-      h1 { margin: 0; font-size: clamp(40px, 8.5vw, 104px); font-weight: 700; letter-spacing: -0.045em; line-height: 0.92; text-shadow: 0 4px 40px rgba(0, 0, 0, 0.5); }
-      h1 em { font-style: normal; color: var(--accent); }
+      /* the logo, as in the trailer (the owner: "How about something like this for the logo."): bold italic, cream "Trail" over orange "Float" with a dark edge;
+         a gradient clipped to the letters, the edge by drop-shadow filters (a text-shadow would show through the clear fill) */
+      h1 { margin: 0; font-size: clamp(40px, 8.5vw, 104px); font-weight: 900; font-style: italic; letter-spacing: -0.03em; line-height: 0.92; padding-right: 0.08em;
+        background: linear-gradient(180deg, #fffaf0 8%, #f3dcae 100%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; color: #fff4dc;
+        text-shadow: none !important; filter: drop-shadow(0 0 1px #35200f) drop-shadow(0 0 1px #35200f) drop-shadow(0.04em 0.05em 0 #35200f) drop-shadow(0 0.12em 0.18em rgba(20, 8, 30, 0.55)); }
+      h1 em { font-style: italic; display: inline-block; padding-right: 0.06em; margin-right: -0.06em; background: linear-gradient(180deg, #ffd45f 0%, #f58a1f 70%, #e8661a 100%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; color: #f58a1f; }
       .sub { margin: 0; font-size: clamp(14px, 1.8vw, 18px); color: var(--dim); letter-spacing: 0.02em; max-width: 34em; }
       button.go { pointer-events: auto; cursor: pointer; font: inherit; font-size: 16px; font-weight: 650; letter-spacing: 0.12em; text-transform: uppercase; color: #1a1408; background: var(--accent); border: 0; border-radius: 999px; padding: 15px 44px; box-shadow: 0 8px 30px rgba(0, 0, 0, 0.4); transition: transform 0.15s, filter 0.15s; }
       button.go:disabled { opacity: 0.55; cursor: default; filter: none; transform: none; }
