@@ -3920,7 +3920,7 @@ function postPush(px, pz, x, z, radius, out) {
 /** Distance from (x, z) to the nearest sign post (Infinity if none is within a few metres). */
 export function signDistance(x, z) {
   let best = Infinity;
-  if (FIELD !== null) for (const g of FIELD.signs) best = Math.min(best, Math.hypot(g.x - x, g.z - z)); // (the tutorial's playground)
+  if (FIELD !== null) for (const g of FIELD.signs) if (Math.abs(g.z - z) < 8 && Math.abs(g.x - x) < 8) best = Math.min(best, Math.hypot(g.x - x, g.z - z)); // (the tutorial's playground: within a few metres only, as the rest)
   if (tutorial === null) tutorialSigns();
   if (z < tutorialReach) for (const g of tutorial) best = Math.min(best, Math.hypot(g.x - x, g.z - z));
   for (const g of postsNear(z)) if (g) best = Math.min(best, Math.hypot(g.x - x, g.z - z));
@@ -5636,6 +5636,12 @@ function secRutAhead(s, ahead = 40) {
 export const sectionRuts = () => (SEC === null ? NONE : SEC.ruts);
 /** (onDeck, with a section's timber: planks sound as planks, a log does not) */
 function secOnDeck(x, z) {
+  if (FIELD !== null && FIELD.skills.length) {
+    // (the tutorial playground's timber: planks to the wheel's sound, as any skills feature's but a log)
+    _fs.deck = null;
+    fldSurfaceHeight(x, z, _fs);
+    if (_fs.deck !== null && _fs.deck.field) return _fs.deck.kind !== 'log';
+  }
   if (SEC !== null && SEC.skills.length && z > SEC.a && z < SEC.b) {
     _ss.deck = null;
     secSurfaceHeight(x, z, _ss);
@@ -6257,7 +6263,8 @@ export function setSection(input) {
 // lesson's rocks: the trail's own kind (makeObstacle's dome, SECTION_BUILDS.rock), in obstacleAt and trailObstacles
 // (their `s` is their z, the trail parameter's own meaning). The names below wrap the section's (and so the base
 // world's): with no field each is the section's own, byte for byte, and outside `out` it is too. Nothing above this
-// line reads FIELD, so no picker or place moves for it. docs/features/tutorial.md.
+// line reads FIELD, so no picker or place moves for it (but for a few lookups that add the playground's things where the
+// field is laid: sectionSkills, signDistance, signCollide, signPanelCollide, secOnDeck; none moves a pick). docs/features/tutorial.md.
 let FIELD = null;
 const FIELD_SINK = 1; // m the floor lies under the lowest of the land round it
 const FIELD_GRID = 10; // m: the spacing that lowest is looked for at

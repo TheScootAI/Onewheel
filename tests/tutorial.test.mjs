@@ -500,7 +500,7 @@ test('with no field the world is the world: unchanged everywhere, and outside th
     for (const d of [0, 0.7, -3, 26, 900]) pts.push([L.trailX(z) + d, z]);
     pts.push([FLD.x + (i % 20) * 40 - 400, z]); // (round the field too)
   }
-  const fx = (x, z) => [L.groundHeight(x, z), L.surfaceHeight(x, z), L.treeDensity(x, z), L.openness(x, z), L.obstacleAt(x, z), L.tutorialFieldCover(x, z)];
+  const fx = (x, z) => [L.groundHeight(x, z), L.surfaceHeight(x, z), L.treeDensity(x, z), L.openness(x, z), L.obstacleAt(x, z), L.signDistance(x, z), L.onDeck(x, z), L.tutorialFieldCover(x, z)];
   const before = pts.map(([x, z]) => fx(x, z));
   const list = (lo, hi) => L.trailObstacles(lo, hi).map((ob) => ob.s);
   const obs = list(FLD.z - 1500, FLD.z + 1500);
@@ -508,7 +508,7 @@ test('with no field the world is the world: unchanged everywhere, and outside th
   const base0 = L.baseGroundHeight(FLD.x, FLD.z);
   withField((f) => {
     pts.forEach(([x, z], i) => {
-      if (Math.hypot(x - f.x, z - f.z) > Math.max(f.out, f.trees[1]) + 1) assert.deepEqual(fx(x, z).slice(0, 5), before[i].slice(0, 5), `outside the field at ${x}, ${z}`);
+      if (Math.hypot(x - f.x, z - f.z) > Math.max(f.out, f.trees[1]) + 1) assert.deepEqual(fx(x, z).slice(0, 7), before[i].slice(0, 7), `outside the field at ${x}, ${z}`);
     });
     // the base world's own exports never see the field (the pickers read them)
     assert.equal(L.baseGroundHeight(FLD.x, FLD.z), base0);
@@ -682,6 +682,7 @@ test('the playground: after the debrief, ridden free (no lesson), falls back ont
   assert.equal(t.onRespawn(), 'spot', 'a fall: back onto the loop near where it happened');
   hold(t, F({ off: false, v: 5, r: FLD.flat + TUT.WANDER + 5 }), 0.05);
   assert.deepEqual(t.take(), { reset: 'play' }, 'off the floor: back to the playground');
+  assert.equal(t.note, '', 'no "back to the lesson"');
   while (t.take());
   // Ready for the trail (the strip's button, the pause card's): the finish card; Keep riding: back, where the board is
   t.skip(F());
@@ -735,6 +736,7 @@ test('the playground laid: level timber, signs that stop a rider, dirt paint onl
   const sign = playgroundDef().signs[0];
   assert.equal(L.surfaceHeight(p0.x, p0.z, { deck: null }), L.groundHeight(p0.x, p0.z), 'no field: no timber');
   assert.equal(L.signCollide(sign.x, sign.z, 0.3, {}), null, 'no field: no sign');
+  assert.equal(L.onDeck(p0.x, p0.z), false, 'no field: no planks');
   withField((f) => {
     assert.equal(f.skills.length, 3);
     for (const k of f.skills) assert.ok(k.y0 === f.h && k.grade === 0 && k.field);
@@ -755,6 +757,7 @@ test('the playground laid: level timber, signs that stop a rider, dirt paint onl
       assert.ok(g.t < 0.01, 'dirt on the loop (terrain.js)');
     }
     assert.ok(top > 0.4 && top < 0.6, `up on the timber (${top.toFixed(2)} m)`);
+    assert.equal(L.onDeck(p0.x, p0.z), true, 'the seesaw\'s planks (the bridge sound)');
     assert.equal(L.tutorialFieldCover(p0.x + 0.3, p0.z), 2, 'no grass on the dirt');
     assert.ok(L.signCollide(sign.x, sign.z + 0.1, 0.3, {}), 'a post to run into');
     assert.ok(L.signDistance(sign.x + 1, sign.z) < 1.1);

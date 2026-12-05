@@ -378,7 +378,12 @@ The owner (2026-12-05): "In the tutorial, after they finish everything have some
   { play: true })`). Either opens the **finish card**, Michelle's line said the first time only this run
   (`tutFinishSaid`), with a fifth button, **Keep riding** (`keep`: back to the playground where the board stands,
   `Tutorial.keepPlaying`); B / Esc / P / Start on the finish card is Keep riding too (never a mode picked by B). Measured
-  at 844 x 390: five buttons in one row, 64 px tall, no scrolling.
+  headless (2026-12-05): 844 x 390 and 874 x 292 five buttons in one row (64 px, 56 px), 390 x 664 two, two and one (64
+  and 48 px); `#tmList` and the page do not scroll at any of them; the controller ring reaches all five (`__tf.pad.reach()`).
+- **Driven headless** (844 x 390, `?tutorial=1&frames=3`): the debrief card's Got it, the fade, the board at the playground's
+  start, the strip "Playground · ride free" with Ready for the trail (44 px); ridden 76 m round, a fall, back at the spot at
+  66 m facing round the loop; P, the pause card's Ready for the trail, the finish card, Esc: back to the playground, riding.
+  No page errors. Screenshots: the dirt loop, the seesaw on it with its pegs, the signs, Michelle beside Pixie.
 - `__tf.tutorial.play()`: straight to the playground (screenshots, drives).
 - **Tests** (`tests/tutorial.test.mjs`): the `play` beat (after the debrief, free, falls to a spot, off the floor to the
   start, Ready for the trail, Keep riding, the pushback step skipped to it, the strip per device); the loop's own frame
@@ -407,7 +412,7 @@ The owner (2026-12-05): "In the tutorial, after they finish everything have some
     `hands()` (m between each pair of hands, the phase, how far apart the two boards are).
 - `src/times.js` `showCard` (a button's `ride`: a second ride button, not dimmed); `index.html` `#learnBtn`, `#tut` and the card CSS.
 - `TUTORIAL_VOICE`, `tutorialVoice` (`tutorial.js`); `main.js` `tutVoice`; `audio.js` `overPause`, `isReady`.
-- `tests/tutorial.test.mjs` (27 tests; "the spoken lines" checks every key against voices.json and the strip); `tests/helpers.mjs` `hitObstacle` starts a field rock's run on the field. `.claude/hooks/check-edit.sh` maps `tutorial.js` to it.
+- `tests/tutorial.test.mjs` (32 tests; "the spoken lines" checks every key against voices.json and the strip); `tests/helpers.mjs` `hitObstacle` starts a field rock's run on the field. `.claude/hooks/check-edit.sh` maps `tutorial.js` to it.
 
 ## Rules that must not break
 

@@ -343,7 +343,7 @@ export class Tutorial {
     if ((f.dist ?? 0) < this.dist0) this.dist0 = f.dist ?? 0; // (put back since: resetTo counts the metres ridden from 0 again)
     // ridden off the floor (the field has no trail to keep to): back where the beat began
     if ((f.r ?? 0) > TUT.FIELD.flat + TUT.WANDER) {
-      this.note = 'field';
+      this.note = this.beat === 'play' ? '' : 'field'; // (the playground: no lesson to go back to)
       this.bonks0 = f.bonks ?? this.bonks0;
       this.wants.push({ reset: this.from });
       return this;
