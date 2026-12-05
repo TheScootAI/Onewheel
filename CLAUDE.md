@@ -4,9 +4,9 @@ A third-person onewheel ride on endless singletrack through a procedurally grown
 three.js r187 + Vite, plain ES modules, no game engine and no physics library.
 `README.md` has the player-facing overview; this file is for whoever changes the code.
 
-**Keep this file and `README.md` current**: a change that adds a module, tool, asset pipeline, control, convention or gotcha updates both, and a new module (or test, tool, skill) goes in the Layout tree (`tests/docs.test.mjs` checks `src/`). Re-measure trail-feature counts with `node tools/where.mjs <kind>` and name the range (here z 0 to 31200, 43.4 km of trail).
+**Keep this file and `README.md` current**: a new module, tool, control, convention or gotcha updates both; a new module (or test, tool, skill) goes in the Layout tree (`tests/docs.test.mjs`). Re-measure trail-feature counts with `node tools/where.mjs <kind>` (z 0 to 31200, 43.4 km).
 
-**Loaded whole into every session and helper: keep it short** (the test fails over 60 KB). A new feature: `docs/features/<name>.md`, a 3 to 6 line Features entry (request verbatim, modules, test, must-not-break, `Details:`), a table row, Layout lines, a README line. Owner decisions and their quotes always stay here, word for word; other text moves out verbatim (`node tools/docs_diff.mjs origin/main` proves nothing was lost).
+**Loaded whole into every session: keep it short** (the test fails over 60 KB). A new feature: `docs/features/<name>.md`, a 3 to 6 line Features entry, a table row, Layout lines, a README line. Owner decisions and quotes stay here word for word; other text moves out verbatim (`node tools/docs_diff.mjs origin/main`).
 
 ## Read first: which doc for which job
 
@@ -22,7 +22,7 @@ Read this file, then ONLY the docs for the job (`docs/features/`):
 | day, sunset / Workshop, board colours / headlight | `time-of-day.md` / `workshop.md` / `headlight.md` |
 | Watercolour / Cartoon / Storybook / Pixar / Low-poly style | `style-watercolor.md` / `style-cartoon.md` / `style-storybook.md` / `style-pixar.md` / `style-lowpoly.md` (then `art-styles-plan.md`) |
 | memory / speed feel / board model / editor plan | `memory-budget.md` / `speed-feel.md` / `board-model.md` / `editor-plan.md` |
-| title steps (`menuflow.js`) / rider switching / Start at (`checkpoints.js`) / segments, Times | `menu.md` / `rider-loading.md` / `checkpoints.md` / `segments.md` |
+| title steps (`menuflow.js`) / rider switching / Start at (`checkpoints.js`) / segments, Times / menu music | `menu.md` / `rider-loading.md` / `checkpoints.md` / `segments.md` / `menu-music.md` |
 | tail drag / body varial, switch stance / body against solids | `tail-drag.md` / `body-varial.md` / `body-collision.md` |
 | speed, pushback, TOP / BEST / sound / controls, camera views / goofy / step off, quick stop / ambulance / health | `speed.md` / `sound.md` / `controls.md` / `goofy.md` / `step-off.md` / `ambulance.md` / `health.md` |
 | characters / motion on a straight / controller, rumble / GPU cost, thinning | `characters.md` / `rider-motion.md` / `controller.md` / `graphics-pass.md` |
@@ -100,6 +100,7 @@ src/
   ambulance.js rideover.js  the ambulance; the Ride over screen
   pileup.js health.js  pile-ups, riders collide; health per ride
   menuflow.js checkpoints.js  title screen steps; Start at
+  menumusic.js  menu music: when, fade
   segments.js times.js  segment timing; the Times screen
   tutorial.js  Learn to ride: beats, cards, playground
   riderload.js  rider switching: prefetch, last pick wins
@@ -146,12 +147,12 @@ src/
     ragdoll.js merge.js dust.js  wipe-out ragdoll; draw-call merge; dust
 tests/
   steersens.test.mjs  board sensitivity, steering at 30 / 60 fps
-  docs.test.mjs hud.test.mjs original-shader.test.mjs  rest in Features
+  docs.test.mjs hud.test.mjs original-shader.test.mjs menumusic.test.mjs  rest in Features
 ```
 
 ## Rules that keep it working
 
-**Headless-testable core** (tests and autopilot depend on it) must not import three.js or touch the DOM: `{util,controls,adapt,ambulance,health,voiceslice,fpsmeter,course,timeofday,boardstyle,styles,menuflow,riderload,padnav,rumble,segments,pileup,chatter,tutorial,sectionload,checkpoints}.js`, `rider/{physics,buddy,idle,dims,ragdoll,stepoff}.js`, `world/{land,fauna,passersby,lakeplan,paper,treemetrics,sidewinder,skillplan,brushplan,slowplan,bermjumps,burnplan,meadowcards,vistaplan,sections,sectioncheck}.js`.
+**Headless-testable core** (tests and autopilot depend on it) must not import three.js or touch the DOM: `{util,controls,adapt,ambulance,health,voiceslice,fpsmeter,course,timeofday,boardstyle,styles,menuflow,menumusic,riderload,padnav,rumble,segments,pileup,chatter,tutorial,sectionload,checkpoints}.js`, `rider/{physics,buddy,idle,dims,ragdoll,stepoff}.js`, `world/{land,fauna,passersby,lakeplan,paper,treemetrics,sidewinder,skillplan,brushplan,slowplan,bermjumps,burnplan,meadowcards,vistaplan,sections,sectioncheck}.js`.
 
 **One world function.** Physics, meshing, placement all sample `land.js`; no mesh has its own ground. Endless: per-cell, seeded, `CellCache`.
 
@@ -260,6 +261,11 @@ Then (2026-12-04): "I am riding with Michelle and Pixie and they are not keeping
 Must not break: distances are metres of trail (`trailLength`), never `s`; riders up are solid (`separate`).
 Details: `friends.md`.
 
+### Menu music
+(the owner: "Add some menu music"; "Forget we ever used suno.  Eleven labs is all we should be using from now on": all audio is ElevenLabs only.) `menumusic.js`, `audio.js` `Sound.music`, `public/assets/music/menu.mp3`; `tests/menumusic.test.mjs`.
+Must not break: title screen and Workshop only, faded 1.5 s, never riding / paused / over / tutorial; after the first tap; no on / off control (`?music=0` is a test switch).
+Details: `docs/features/menu-music.md`.
+
 ### Taunt
 (the owner: "And I want a way to taunt the friends. L1 on the controller should give them a verbal taunt and then they will ride more aggressively and it will feel more like a race. Press it again to verbally move back to a friendly pattern.") L1 / LB or key G toggles the friends race / friendly; lines `TAUNT_LINES` in `tools/voices.mjs`. `buddy.js` race mode; `taunt.test`.
 Then (2026-12-03): "We also need to work on the other riders when we taunt. They just seem to match my speed. We were going 20 together and then I floored it and they just stayed right in front of me at the same distance. They need some racing logic if we can.", then "The race a little to hard now. They seem to just go at max speed now. it is better, but I could not catch them at all.": racing friends ride their own pace (`RACE_PACE`), never the player's speed.
@@ -280,9 +286,9 @@ Details: `body-collision.md`.
 Recorded speech, one mp3 sprite per speaker (decision above; the owner: "Rootbeer has a catch phrase. 'I am Rootbeer...Rootbeer Float. Get it?'", "All the hikers and what not should have their lines recorded"; the Trooper and the Mannequin swapped voices: "I feel the mannequin voice and the trooper voices are reversed"; "Rootbeer is also known for singing a song in the ruts.  I forget how it goes but it is something about the rut itself."; "redo the rut song.  Cut out the whole last part from the Rootbeer part."; "Gent;s line that has Chin up needs to be redone, it does not sound like all his others"; "Record some conversations between the riders.  Do a trial with just Rootbeer, Howlau and Gent.  Rootbeer and Howlau are brother in laws.  Rootbeer married his sister.  Gent is visiting from England and they are showing him these trails."; then "Ok the conversations are great.  Can you make a bunch more between the different characters.  I don't have any other backgrounds or relationships for the rest so it is all up to your imagination."). `chatter.js`, `audio.js` `Sound.say`, `tools/voices.mjs`, `voices` skill; `chatter.test`.
 Catch phrase: "rootbeer seems to always say his line at the start.  Want to make it random and only said once.": once a session, at a random time (`CATCH`, `catchHeard`, sessionStorage `tf-catch`).
 Lines decoded one at a time (the owner: "Can you load the lines while they are riding, play them when ready and then discard them?"): `voiceslice.js`.
-Must not break: `upcoming()` reads only; a line later than `VOICE_LATE` 0.2 s is skipped; a rebuilt sprite gets its `level`; lines change in `tools/voices.mjs` (or `SHOUTS` / `LINES` in `passersby.js`), never by hand in `voices.json`; one speaker at a time, sparse; no `voices.json` entry = silent; the rut song (`rutsong`) is only the PLAYER's Rootbeer, once per rut section and at most every 10 minutes ("Don't sing the rut song more than once every 10 minutes."), a fall cuts it off.
-Bart Miller (the owner: "Do we have any dialog in the game about the most famous onewheeler and his nosedive, Bart Miller? Bart Miller is widely known in the Onewheel community for a high-speed nosedive crash captured on camera while riding alongside a vehicle."; "Oh that would be good to work it into when people take a nose dive. Be good to add a couple of conversations between the riders about it too."): `BART_LINES` now and then at a nosedive or pushback (`BART`, `?bart=1`; `bart.test`); a real person: no jokes about his injuries, no drinking, nothing invented or insulting.
-Conversations (`CONVOS`, 56): their rules in `voices.md`; new ones at the END, in character (nothing invented about Rootbeer or HowLau), appended to the sprites.
+Must not break: the rules in `docs/rules.md` "Voices: must not break" (lines change in `tools/voices.mjs`, never by hand in `voices.json`; no entry = silent); the rut song (`rutsong`) is only the PLAYER's Rootbeer, once per rut section and at most every 10 minutes ("Don't sing the rut song more than once every 10 minutes."), a fall cuts it off.
+Bart Miller (the owner: "Do we have any dialog in the game about the most famous onewheeler and his nosedive, Bart Miller? Bart Miller is widely known in the Onewheel community for a high-speed nosedive crash captured on camera while riding alongside a vehicle."; "Oh that would be good to work it into when people take a nose dive. Be good to add a couple of conversations between the riders about it too."): `BART_LINES` (`bart.test`; rules in `docs/rules.md`).
+Conversations (`CONVOS`, 56): `voices.md`.
 Details: `voices.md`; recording log `docs/voices.md`.
 
 ### Pile-ups

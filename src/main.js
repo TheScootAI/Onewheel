@@ -42,6 +42,7 @@ import { aimOffset, BoardSim, laneOffset, steerToward, trailAim, trailSpeed, SW_
 import { makeBoard, poseBoard, setBoardColors, addHeadlight, aimHeadlight } from './rider/board.js';
 import { GUARD_COLORS, GUARD_FALLBACK, STYLE_KEY, TUNE_KEY, parseTune, serialiseTune, bumperColor, parseStyle, railColor, serialiseStyle } from './boardstyle.js';
 import { Workshop, restAngle } from './workshop.js';
+import { musicTarget } from './menumusic.js';
 import { GOOFY, offStyleOf, Rider } from './rider/rider.js';
 import { disposeSkin, fetchSkinFile, parseSkin } from './rider/skin.js';
 import { BUILT_IN, Built, Picks, prefetchAllowed, prefetchOrder } from './riderload.js';
@@ -2175,6 +2176,7 @@ async function boot() {
     }
     present(simDt, restream); // (a changed view offset culls afresh: the culled sets only watch the camera move and turn)
     restream = false;
+    sound.music(musicTarget(state, { tutorial: !!TUTORIAL }), dt); // (menu music: menumusic.js)
     if (state !== 'menu') sound.update(sim, simDt); // (the context may be awake in the menu already: the idling backdrop board stays silent)
     // sound the browser is still holding back (a ride begun by a controller button, no tap yet): ask it
     // again every second (no gesture: it may say no) and say so once per ride; the next tap anywhere wakes it

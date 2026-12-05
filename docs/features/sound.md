@@ -169,3 +169,7 @@ The owner: "also lower the volume down some more for the pushback warning.  for 
 - **Quieter**: `Sound._warn` gain `0.25 * (0.03 + 0.11 * level)` (was `0.5 * (0.055 + 0.085 * level)`): 0.0075 at the first moment (-11 dB) and 0.035 at full (-6 dB). The first moment is now nearly inaudible; the level, pulse rate and pitch rise together over the 3 mph. The buzz node is silent (gain 0) whenever the level is 0, so it is not held on while cruising; a speed wobble still buzzes (`speedWobble` is not the pushback warning).
 - **Controller rumble**: `rumble.js` `BUZZ_MIN` 0.30 / 0.42 (was 0.40 / 0.55), new `BUZZ_TOP` 0.62 / 0.68 (was 0.85 / 0.90). The 70 ms pulse and cadence are unchanged. Not felt by anyone yet: if it is too faint on a pad, raise `BUZZ_MIN`.
 - **Pushback warning Off** (Workshop, "Board tuning", `boardstyle.js` `TUNE_KEY` `tf-board-tune`): `Sound.pushbackWarning` mutes the pushback part of the buzz sound and `main.js feel()` sends 0 to the 'buzz' rumble channel (a speed wobble still buzzes). The HUD text "Ease off - nosedive risk", the 22 mph beep pulse (`rumble.play('beep')`: kept, as the owner only asked about the buzz), `sim.haptic` and the tutorial's pushback beat read the sim and are unchanged. Not verified by ear or by hand: nobody here could hear or feel it.
+
+## Menu music bus (2026-12-05)
+
+The title screen and the Workshop have a looping track (`public/assets/music/menu.mp3`): its own gain and duck, round the pause mute, `MUSIC_LEVEL`, `?music=`. Everything is in `docs/features/menu-music.md`.

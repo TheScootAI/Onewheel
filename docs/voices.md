@@ -554,3 +554,5 @@ the END of `TUTORIAL_VOICE`: "Now play! Lap it as long as you like." (said once 
 - **Size**: michelle 1,945,093 -> 1,969,047 B (30,953 B left under 2,000,000).
 - **Cost**: 121 credits (account 71,307 -> 71,428 of 128,620; 57,192 left).
 - Nobody has heard it.
+
+**Audio generation is ElevenLabs only (owner, 2026-12-05: "Forget we ever used suno.  Eleven labs is all we should be using from now on").** Speech, sound effects and music all go through the ElevenLabs connector (`mcp__ElevenLabs__*`); do not use the Suno tools. The menu music is `eleven_music_v2_5`: `docs/features/menu-music.md`.

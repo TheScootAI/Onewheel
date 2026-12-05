@@ -576,3 +576,17 @@ From "Cartoon, Storybook, Pixar, Low-poly (art styles)":
 ```text
 (Cartoon, the owner: "try a different art style that is a bit more cartoony.  Rounded and smooth.  Bright and colorful.  Same game, same layout, just different style."; "for cartoony i an thinking pixarish?". The other three: "Those are ok. Keep them. Make new branches though for 3 more. You used all the same objects. I was thinking you would make all new objects. That everything would look different and have different geometry. The trail and mechanics would be the same but all the objects would change. To look more like the reference images we had."; "It is a full re-imagine of the worlds look and feel."; Pixar: "Like for the pixar one, if the characters end up looking like this as an example of how radically different i am willing to let you go, i would not be surprised.") `src/storybook/`, `src/toon/`, `world/paper.js`, `lowpoly.js`, `treemetrics.js`; `tests/storybook.test.mjs`, `toon.test.mjs`, `paper.test.mjs`.
 ```
+
+## Voices: must not break (moved from CLAUDE.md, 2026-12-05, verbatim)
+
+`upcoming()` reads only; a line later than `VOICE_LATE` 0.2 s is skipped; a rebuilt sprite gets its `level`; lines change in `tools/voices.mjs` (or `SHOUTS` / `LINES` in `passersby.js`), never by hand in `voices.json`; one speaker at a time, sparse; no `voices.json` entry = silent.
+
+Bart Miller: `BART_LINES` now and then at a nosedive or pushback (`BART`, `?bart=1`; `bart.test`); a real person: no jokes about his injuries, no drinking, nothing invented or insulting.
+
+Conversations (`CONVOS`, 56): their rules in `voices.md`; new ones at the END, in character (nothing invented about Rootbeer or HowLau), appended to the sprites.
+
+## CLAUDE.md's two process paragraphs, as they were (moved 2026-12-05, verbatim)
+
+**Keep this file and `README.md` current**: a change that adds a module, tool, asset pipeline, control, convention or gotcha updates both, and a new module (or test, tool, skill) goes in the Layout tree (`tests/docs.test.mjs` checks `src/`). Re-measure trail-feature counts with `node tools/where.mjs <kind>` and name the range (here z 0 to 31200, 43.4 km of trail).
+
+**Loaded whole into every session and helper: keep it short** (the test fails over 60 KB). A new feature: `docs/features/<name>.md`, a 3 to 6 line Features entry (request verbatim, modules, test, must-not-break, `Details:`), a table row, Layout lines, a README line. Owner decisions and their quotes always stay here, word for word; other text moves out verbatim (`node tools/docs_diff.mjs origin/main` proves nothing was lost).
