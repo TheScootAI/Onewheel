@@ -234,7 +234,7 @@ export class Forest {
     }
     this.tileInfo = [];
     [...this.protos, ...this.protos.map((p) => ({ ...p, charred: true }))].forEach((p, i) => {
-      const w = Math.max((p.drawRadius ?? p.crownRadius) * 2.15, p.trunkRadius * 4); // (drawRadius: a style's own, narrower shapes, src/storybook/trees.js)
+      const w = Math.max(p.crownRadius * 2.15, p.trunkRadius * 4);
       const h = p.height * 1.04;
       if (p.charred) {
         // (its mid LOD's bark, as the trees nearer than the impostors show it; charcoal as trees.js draws it)
@@ -261,15 +261,14 @@ export class Forest {
         this.tileInfo.push({ w, h, u0: (x + 1) / rt.width, v0: (y + 1) / rt.height, du: (tw - 2) / rt.width, dv: (th - 2) / rt.height });
         return;
       }
-      // (a painted prototype, src/storybook/trees.js: its colours are in its vertices, the crown in its species' own tint;
-      // a paper tree, lowpoly.js: its facets baked as lit from up and to the left, so a far tree is still folded)
-      const leafMat = p.painted ? new THREE.MeshBasicMaterial({ vertexColors: true, color: p.leafTint }) : p.paper ? new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, fog: false }) : new THREE.MeshBasicMaterial({ map: p.leafMat.map, alphaTest: 0.35, side: THREE.DoubleSide, vertexColors: true });
-      if (!p.painted && !p.paper) leafMat.onBeforeCompile = (s) => {
+      // (a paper tree, lowpoly.js: its facets baked as lit from up and to the left, so a far tree is still folded)
+      const leafMat = p.paper ? new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, fog: false }) : new THREE.MeshBasicMaterial({ map: p.leafMat.map, alphaTest: 0.35, side: THREE.DoubleSide, vertexColors: true });
+      if (!p.paper) leafMat.onBeforeCompile = (s) => {
         s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
 ${UNPREMULTIPLY_GLSL}`);
       };
       // (the cartoon look's bark is red-brown, trees.js: the atlas takes about the colour the mesh's shader gives it)
-      const barkMat = p.painted || p.toon ? new THREE.MeshBasicMaterial({ vertexColors: true }) : p.paper ? leafMat.clone() : new THREE.MeshBasicMaterial({ map: p.barkMat.map, color: ART && p.kind !== 'aspen' ? new THREE.Color().setRGB(ART.bark.color[0] * 4.5, ART.bark.color[1] * 4.5, ART.bark.color[2] * 4.5) : 0xb8b4ae });
+      const barkMat = p.toon ? new THREE.MeshBasicMaterial({ vertexColors: true }) : p.paper ? leafMat.clone() : new THREE.MeshBasicMaterial({ map: p.barkMat.map, color: ART && p.kind !== 'aspen' ? new THREE.Color().setRGB(ART.bark.color[0] * 4.5, ART.bark.color[1] * 4.5, ART.bark.color[2] * 4.5) : 0xb8b4ae });
       const a = new THREE.Mesh(p.bark[0], barkMat);
       const b = new THREE.Mesh(p.leaves[0], leafMat);
       bakeScene.add(a, b);

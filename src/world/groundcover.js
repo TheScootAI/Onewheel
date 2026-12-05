@@ -17,7 +17,6 @@ import { trailBermJumps, jumpPoint, BOULDER_AT, BOULDER_L, BOULDER_W, BOULDER_UP
 import { clamp, hash2i, makeRng, smoothstep, CellCache, deepestOverlap, deepestOverlapAbove } from '../util.js';
 import { shared, shadowPlan, glcs } from './env.js';
 import { STYLE, ART } from '../timeofday.js';
-import { tuftGeometry, flowerGeometry, plantMaterial, solidMaterial } from '../storybook/props.js';
 import { grassGeometry, flowerGeometry as toonFlowerGeometry } from '../toon/props.js';
 import { patchLeafLighting, PUSH_GLSL } from './trees.js';
 import { KIT } from '../styles.js';
@@ -649,18 +648,6 @@ export class GroundCover {
 
     const d = quality.coverDensity;
     const range = { value: quality.coverRange };
-    if (KIT === 'storybook') {
-      // the storybook (src/storybook/props.js): grass as tufts of strokes, flowers as dabs on stems, roots painted; same layers, same instances
-      this._addLayer('grass', new Layer(tuftGeometry(8, 7), plantMaterial(range, { sway: 1, key: 'g' }), Math.round(26000 * d)), range.value);
-      this.tiles = { value: [] };
-      this.meadow = null;
-      this._addLayer('flowers', new Layer(flowerGeometry(), plantMaterial(range, { sway: 0.8, key: 'f' }), Math.round(5000 * d), { tiles: true }), range.value);
-      const rootRange = { value: Math.min(ROOT_REACH[1], quality.coverRange * ROOT_REACH[0]) };
-      const rootMat = solidMaterial(rootRange);
-      rootMat.color.set(0x8a6248);
-      this._addLayer('roots0', new Layer(rootGeometry(), rootMat, 128, { colors: false }), rootRange.value);
-      return;
-    }
     if (PAPER_STYLE) {
       // the low-poly style (lowpoly.js): tufts of paper blades, clumps of folded flowers, plain roots; no photos
       this.tiles = { value: [] };
@@ -720,7 +707,6 @@ export class GroundCover {
         const key = m.material + (spec.plant ? ':plant' : '') + ':' + reach + (PAPER_STYLE ? ':' + kind : '');
         if (!built.has(key)) {
           const mat = PAPER_STYLE ? paperCoverMaterial(range, { plant: !!spec.plant, mode: kind === 'grass3d' ? 'blade' : 'solid' }) // (the low-poly style's paper, src/world/lowpoly.js: no materials of its own)
-            : materials[m.material].paint ? materials[m.material].paint(range, !!spec.plant) // (paint: the storybook's own objects, src/storybook/props.js)
             : materials[m.material].toon ? toonCoverMaterial(spec.plant ? 'plant' : 'solid', range, 0.5) // (toon: the Pixar style's, src/toon/props.js)
             : propMaterial(materials[m.material], range, !!spec.plant);
           mat.color.setScalar(ALBEDO_LIFT[m.material] || 1);

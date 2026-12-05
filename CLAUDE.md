@@ -20,7 +20,7 @@ Read this file, then ONLY the job's docs (`docs/features/`):
 | burnt forest / meadow cards / vistas, long views / boulders, splits, fords (`slowplan.js`) | `burnt-forest.md` / `valley-cards.md` / `vista.md` / `slowareas.md` |
 | friends (`buddy.js`) / taunt / pile-ups, riders collide / voices, chatter | `friends.md` / `taunt.md` / `pileups.md` / `voices.md` (then `docs/voices.md`, `voices` skill) |
 | day, sunset / Workshop, board colours / headlight | `time-of-day.md` / `workshop.md` / `headlight.md` |
-| Watercolour / Cartoon / Storybook / Pixar / Low-poly style | `style-watercolor.md` / `style-cartoon.md` / `style-storybook.md` / `style-pixar.md` / `style-lowpoly.md` (then `art-styles-plan.md`) |
+| Watercolour / Cartoon / Pixar / Low-poly style | `style-watercolor.md` / `style-cartoon.md` / `style-pixar.md` / `style-lowpoly.md` (then `art-styles-plan.md`) |
 | memory / speed feel / board model / editor plan | `memory-budget.md` / `speed-feel.md` / `board-model.md` / `editor-plan.md` |
 | title steps (`menuflow.js`) / rider switching / Start at (`checkpoints.js`) / segments, Times / menu music | `menu.md` / `rider-loading.md` / `checkpoints.md` / `segments.md` / `menu-music.md` |
 | HUD size on a TV (`--hud-scale`) | `hud-scale.md` |
@@ -112,8 +112,6 @@ src/
   timeofday.js  day or sunset: light presets, the pick
   boardstyle.js workshop.js  Workshop
   styles.js  art styles registry
-  storybook/
-    paint.js metrics.js trees.js props.js ground.js build.js figure.js  Storybook
   toon/
     kit.js trees.js props.js character.js  Cartoon, Pixar
   downloads.js adapt.js  loading; load shedding
@@ -352,10 +350,11 @@ Details: `art-styles-plan.md`.
 Must not break: every style line behind `STYLE ? … : ''` (Original's shader byte for byte); the wobble stays broad and small; the pick is `styles.js` only.
 Details: `style-watercolor.md`.
 
-### Cartoon, Storybook, Pixar, Low-poly (art styles)
-(Cartoon, the owner: "try a different art style that is a bit more cartoony.  Rounded and smooth.  Bright and colorful.  Same game, same layout, just different style."; "for cartoony i an thinking pixarish?". The other three: "Those are ok. Keep them. Make new branches though for 3 more. You used all the same objects. I was thinking you would make all new objects. That everything would look different and have different geometry. The trail and mechanics would be the same but all the objects would change. To look more like the reference images we had."; "It is a full re-imagine of the worlds look and feel."; Pixar: "Like for the pixar one, if the characters end up looking like this as an example of how radically different i am willing to let you go, i would not be surprised.") `src/storybook/`, `src/toon/`, `world/paper.js`, `lowpoly.js`; `storybook.test`, `toon.test`, `paper.test`.
-Must not break (all four): Original's shader text byte for byte; Original's colliders (the collider hash); one style knob at a time (`STYLE` / `ART` / `PAPER_STYLE`, `timeofday.js`).
-Details: `style-cartoon.md`, `style-storybook.md`, `style-pixar.md`, `style-lowpoly.md`.
+### Cartoon, Pixar, Low-poly (art styles; Storybook removed)
+(Cartoon, the owner: "try a different art style that is a bit more cartoony.  Rounded and smooth.  Bright and colorful.  Same game, same layout, just different style."; "for cartoony i an thinking pixarish?". The other three: "Those are ok. Keep them. Make new branches though for 3 more. You used all the same objects. I was thinking you would make all new objects. That everything would look different and have different geometry. The trail and mechanics would be the same but all the objects would change. To look more like the reference images we had."; "It is a full re-imagine of the worlds look and feel."; Pixar: "Like for the pixar one, if the characters end up looking like this as an example of how radically different i am willing to let you go, i would not be surprised.") `src/toon/`, `world/paper.js`, `lowpoly.js`; `toon.test`, `paper.test`.
+Storybook was removed (the owner, 2026-12-05: "Remove storybook art style."): a saved or `?style=storybook` pick is Original (`styles.test`).
+Must not break (all three): Original's shader text byte for byte; Original's colliders (the collider hash); one style knob at a time (`STYLE` / `ART` / `PAPER_STYLE`, `timeofday.js`).
+Details: `style-cartoon.md`, `style-pixar.md`, `style-lowpoly.md`.
 
 ### Low frame rate warning
 (the owner: "can you give the player a warning that the frame rate is low and they should adjust the settings?") `adapt.js` `LowFps`, `hud.notice`, `main.js`; `tests/lowfps.test.mjs`.

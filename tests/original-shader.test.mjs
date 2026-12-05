@@ -84,7 +84,7 @@ if (process.argv.includes('--dump')) {
   test("Original's shader text is byte for byte what was recorded", async () => {
     const { STYLE, ART, PAPER_STYLE, TIME_NAME } = await import('../src/timeofday.js');
     const { KIT } = await import('../src/styles.js');
-    assert.equal(STYLE, null, 'no watercolour or storybook knob set');
+    assert.equal(STYLE, null, 'no watercolour knob set');
     assert.equal(ART, null, 'no cartoon knob set');
     assert.equal(PAPER_STYLE, null, 'no low-poly knob set');
     assert.equal(TIME_NAME, 'day');

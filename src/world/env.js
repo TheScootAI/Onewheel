@@ -327,21 +327,6 @@ const SUN_DISC = `  col += ${glc(COLORS.sun)} * smoothstep(0.9993, 0.9997, sd) *
 const SUN_GLOW = `col += ${glc(COLORS.sun)} * (pow(sd, 180.0) * ${DISC[1].toFixed(1)} + pow(sd, 24.0) * ${DISC[2].toFixed(2)}); // its glow, in front of them`;
 const SUN_DISC_AND_GLOW = `  col += ${glc(COLORS.sun)} * (smoothstep(0.9993, 0.9997, sd) * ${DISC[0].toFixed(1)} + pow(sd, 180.0) * ${DISC[1].toFixed(1)} + pow(sd, 24.0) * ${DISC[2].toFixed(2)});`;
 
-// The storybook's sky (styles.js KIT; docs/features/style-storybook.md): clouds as painted puffs, a flat lit
-// tone with a crisp, lumpy outline and a band of shade along each one's foot (where the field just below it,
-// toward the horizon, is no cloud). No fbm: three noise reads, and three more for the shade.
-const STORYBOOK_CLOUDS = /* glsl */ `if (d.y > 0.015) {
-    vec2 drift = vec2(uTime * 0.004, uTime * 0.0015);
-    vec2 cp = d.xz / (d.y + 0.16) * 1.15 + drift;
-    float c = owNoise(cp) * 0.6 + owNoise(cp * 2.3 + 3.7) * 0.27 + owNoise(cp * 5.9 + 9.1) * 0.13;
-    vec2 cq = d.xz / (max(d.y - 0.022, 0.0) + 0.16) * 1.15 + drift;
-    float c2 = owNoise(cq) * 0.6 + owNoise(cq * 2.3 + 3.7) * 0.27 + owNoise(cq * 5.9 + 9.1) * 0.13;
-    float cov = smoothstep(0.56, 0.575, c) * smoothstep(0.015, 0.1, d.y);
-    float foot = 1.0 - smoothstep(0.56, 0.6, c2);
-    vec3 cc = mix(${glcs(TIME.clouds[1])}, ${glcs(TIME.clouds[0])}, foot * 0.85) * (0.9 + 0.1 * sd);
-    col = mix(col, cc, cov * 0.94);
-  }`;
-
 const SKY_FRAG = /* glsl */ `
 precision highp float;
 varying vec3 vDir;
@@ -363,7 +348,7 @@ void main() {
   // same inscatter term as the fog so horizon and fogged geometry match
   col = mix(col, OW_FOG_SUN, owSunScatter(d) * (1.0 - pow(h, 0.7) * 0.6));
   // clouds
-  ${KIT === 'storybook' ? STORYBOOK_CLOUDS : KIT === 'pixar' ? `// the Pixar look: heaped cumulus with clean edges, lit on the side toward the sun, violet underneath
+  ${KIT === 'pixar' ? `// the Pixar look: heaped cumulus with clean edges, lit on the side toward the sun, violet underneath
   if (d.y > 0.03) {
     vec2 cp = d.xz / (d.y + 0.16) * 1.15 + vec2(uTime * 0.004, uTime * 0.0015);
     float m = fbm(cp) + (fbm(cp * 2.7 + 3.1) - 0.5) * 0.24;

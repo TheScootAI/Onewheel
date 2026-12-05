@@ -8,6 +8,12 @@ textures." And: "sorry I meant this page.  I just want 1-6, not 7 and 8."
 The six, in his order: **1 Original** (the default, what `main` is today), **2 Watercolour**, **3 Storybook**,
 **4 Low-poly papercraft**, **5 Pixar**, **6 Cartoon**. Journey (7) and Ink and wash (8) are NOT wanted.
 
+**Storybook was removed** (the owner, 2026-12-05: "Remove storybook art style."): its tile, `src/storybook/`,
+`STORYBOOK` in `timeofday.js`, every `KIT === 'storybook'` branch, its menu skin, `storybook.webp`, its test and
+`style-storybook.md` are gone (git history has them). A saved `tf-style` or `?style=storybook` is no style any
+more: `pickStyle` and the launch script fall back to Original (`tests/styles.test.mjs`). The history below is
+kept as it was.
+
 Status: the **foundation is built** (below, "What is built"); **Watercolour** (2026-12-03,
 `docs/features/style-watercolor.md`), **Cartoon** (2026-12-03, `docs/features/style-cartoon.md`), **Storybook**
 (2026-12-03, `docs/features/style-storybook.md`), **Pixar** (2026-12-03, `docs/features/style-pixar.md`) and

@@ -8,9 +8,7 @@ import { makeNoiseTexture, DAPPLE_DEEPEN, LOW_SUN, shared, sunDir, glv, glcs } f
 import { ART } from '../timeofday.js';
 import { burnAt } from './burnplan.js';
 import { STYLE } from '../timeofday.js';
-import { storybookTerrainMaterial } from '../storybook/ground.js';
 import { vistaOpen, rollFar } from './vistaplan.js';
-import { KIT } from '../styles.js';
 import { PAPER_STYLE } from '../timeofday.js';
 import { hex } from './paper.js';
 
@@ -149,7 +147,6 @@ export const GROUND_LAYERS = [
  *   col = albedo (rgb) + height (a); nrm = normal xy (rg) + roughness (b)
  */
 export function makeTerrainMaterial(textures, renderer, quality) {
-  if (KIT === 'storybook') return storybookTerrainMaterial(quality); // (the storybook: painted washes, no photographs; src/storybook/ground.js)
   if (PAPER_STYLE) return paperTerrainMaterial(); // (the low-poly: a sheet of paper facets, no photographs; below)
   const aniso = Math.min(4, renderer.capabilities.getMaxAnisotropy());
   for (const layer of GROUND_LAYERS) {
@@ -424,7 +421,7 @@ function paperTerrainMaterial() {
  * steep's ruts with it, darkening the grooves.
  */
 export function terrainVariant(base, key) {
-  const m = PAPER_STYLE || base.isMeshLambertMaterial ? new THREE.MeshLambertMaterial({ vertexColors: true }) : new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, vertexColors: true }); // (Lambert: the storybook's and the low-poly's ground)
+  const m = PAPER_STYLE || base.isMeshLambertMaterial ? new THREE.MeshLambertMaterial({ vertexColors: true }) : new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, vertexColors: true }); // (Lambert: the low-poly's ground)
   m.onBeforeCompile = base.onBeforeCompile;
   m.defines = { ...base.defines };
   m.customProgramCacheKey = () => base.customProgramCacheKey() + '-' + key;

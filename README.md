@@ -71,7 +71,7 @@ The same list is in the game: **Controls** on the title screen's last step (and 
 ## The title screen
 
 The **launch page** comes first, before any of the game downloads: pick the art style there:
-Original, Watercolour, Storybook, Low-poly, Pixar or Cartoon (six tiles, each a screenshot of the
+Original, Watercolour, Low-poly, Pixar or Cartoon (five tiles, each a screenshot of the
 same spot; `?style=<id>`; kept as `tf-style`; `docs/features/art-styles-plan.md` and a
 `style-*.md` each). **Learn to ride** is a button there too. The game then loads in that style.
 
