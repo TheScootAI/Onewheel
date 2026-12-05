@@ -1,6 +1,9 @@
 # Editing the world's own features in the trail editor: design
 
-Design only (2026-12-05); nothing here is built. Paths are from the repository root.
+Status (2026-12-05): **phase 1 is built** (the pump circuits, mechanism A, `scope: 'all'`: every circuit at once, the
+owner's answer; params radius, taper (an egg), straight, rollers, rollerHeight, berm; editor selection, sliders,
+handles, reset, undo). What was built and measured: `docs/features/editor.md` "Editing every pump circuit". Phase 1b
+and later are not. Paths are from the repository root.
 
 The owner: "I wanted to edit the pump track circle trail near 1332m but it does not show in the editor", then
 "i wanted to change the size.  I thought it would be a good use for the editor to be able to make the track as I

@@ -358,6 +358,19 @@ export class Viewport {
     }
   }
 
+  /**
+   * The world edits (editor/world.js layWorldEdits) changed: read the circuits again and redraw what stands on
+   * them (the ground, the loops, their handles). Before the first range is drawn there is nothing to redraw.
+   */
+  refreshWorld() {
+    if (!this._terrainMesh) return;
+    this.circuits = pumpCircuits(this.z0, this.z1);
+    this._buildTerrain();
+    this._buildRealMarkers();
+    this._buildMineAndHandles();
+    this._drawProfile();
+  }
+
   /** Legacy helper kept for compatibility with earlier steps. */
   setZone(zone) {
     this.zone = zone ? { a: zone.a, b: zone.b } : null;
@@ -463,16 +476,7 @@ export class Viewport {
       this.selected = null;
       this.selectedId = null;
     }
-    const selKey = this.selected ? `${this.selected.kind}:${this.selected.id}` : null;
-    if (this.doc && (this.doc.curve?.length || this.doc.height?.length || this.doc.terrain?.length)) {
-      this._buildMineAndHandles();
-    } else {
-      for (const [key, entry] of this._pickableMeshes.entries()) {
-        const isSel = key === selKey;
-        entry.ring.visible = isSel;
-        entry.mesh.scale.setScalar(isSel ? 1.25 : 1.0);
-      }
-    }
+    this._buildMineAndHandles(); // (the selected one's ring, a circuit's handles)
     this._drawProfile();
   }
 
@@ -517,6 +521,9 @@ export class Viewport {
     } else if (kind === 'terrain') {
       const pt = (this.doc?.terrain ?? []).find((p) => p.id === id);
       if (pt) return this.focusPoint(this.shaper.pointAt(pt.s, pt.offset), Math.max(40, pt.radius * 3.2));
+    } else if (kind === 'world') {
+      const c = this._worldCircuit();
+      if (c) return this.focusCircuit(c);
     }
     this.frameRange();
   }
@@ -536,6 +543,35 @@ export class Viewport {
     const x = (x0 + x1) / 2;
     const z = (z0 + z1) / 2;
     this.focusPoint({ x, y: this.shaper.groundAt(x, z), z }, Math.max(x1 - x0, z1 - z0) * 1.05);
+  }
+
+  /** The circuit a world selection's handles are on: the one picked last, else the one nearest the zone's middle. */
+  _worldCircuit() {
+    if (!this.circuits.length) return null;
+    if (this._worldK !== undefined) {
+      const c = this.circuits.find((q) => q.k === this._worldK);
+      if (c) return c;
+    }
+    const mid = this.zone ? (this.zone.a + this.zone.b) / 2 : (this.z0 + this.z1) / 2;
+    let best = null;
+    for (const c of this.circuits) if (!best || Math.abs(c.centre.z - mid) < Math.abs(best.centre.z - mid)) best = c;
+    return best;
+  }
+
+  /**
+   * A circuit's frame for its handles: the far end of each turn (apex1, the one the near straight runs into;
+   * apex2), the axis u from apex2 to apex1, the middle of the far straight, and how far that is from the axis.
+   */
+  _circuitFrame(c) {
+    const at = (t) => c.line[Math.round(t / (c.lap / c.line.length)) % c.line.length];
+    const [t1, t2] = c.turns;
+    const a1 = at((t1.t0 + t1.t1) / 2);
+    const a2 = at((t2.t0 + t2.t1) / 2);
+    const mf = at((t1.t1 + t2.t0) / 2);
+    const len = Math.hypot(a1.x - a2.x, a1.z - a2.z) || 1;
+    const u = { x: (a1.x - a2.x) / len, z: (a1.z - a2.z) / len };
+    const side = Math.abs((mf.x - a2.x) * u.z - (mf.z - a2.z) * u.x);
+    return { a1, a2, mf, u, len, side };
   }
 
   focusS(s, dist = 60) {
@@ -1017,11 +1053,7 @@ export class Viewport {
       for (let d = 0; d <= len; d += 1) spur.push({ x: j.x + ux * d, z: j.z + uz * d, nx: uz, nz: -ux });
       spur.push({ x: q.x, z: q.z, nx: uz, nz: -ux });
       band(spur, -0.25, 0.25, 0.14, color, 0.95);
-      if (this.showRealLabels) {
-        const label = makeLabelSprite(`Pump circuit ${Math.round(c.lap)} m`, 'rgba(40,18,48,0.8)', '#f0d4f7', 1.4);
-        label.position.set(c.centre.x, ground(c.centre.x, c.centre.z) + 4.5, c.centre.z);
-        this._realGroup.add(label);
-      }
+      // (its label is the pick target's, _buildMineAndHandles: the loop is clicked to edit every circuit)
     }
   }
 
@@ -1286,6 +1318,77 @@ export class Viewport {
       this._handleGroup.add(group);
       this._pickableMeshes.set(`terrain:${t.id}`, { kind: 'terrain', id: t.id, group, mesh, ring, tag });
     }
+
+    // 5. The pump circuits (the world's own, every one edited at once: a document's `world`): the loop is
+    // picked to select them; selected, two handles: the far end of a turn (longer straights) and the middle
+    // of the far straight (a wider loop).
+    const worldSel = this.selected?.kind === 'world';
+    for (const c of this.circuits) {
+      if (c.bounds.z1 < this.z0 || c.bounds.z0 > this.z1) continue;
+      const ground = (x, z) => this.shaper.groundAt(x, z);
+      const cy = ground(c.centre.x, c.centre.z);
+      const group = new THREE.Group();
+      group.position.set(c.centre.x, cy, c.centre.z);
+      // a band 4 m wide along the lap: what a click on the loop hits (see-through; drawn bright when selected)
+      const n = c.line.length;
+      const verts = new Float32Array(n * 6);
+      const idx = [];
+      for (let i = 0; i < n; i++) {
+        const q = c.line[i];
+        const ax = q.x - q.nx * 2;
+        const az = q.z - q.nz * 2;
+        const bx = q.x + q.nx * 2;
+        const bz = q.z + q.nz * 2;
+        verts.set([ax - c.centre.x, ground(ax, az) + 0.3 - cy, az - c.centre.z, bx - c.centre.x, ground(bx, bz) + 0.3 - cy, bz - c.centre.z], i * 6);
+        const j = (i + 1) % n;
+        idx.push(i * 2, j * 2, i * 2 + 1, i * 2 + 1, j * 2, j * 2 + 1);
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(verts, 3));
+      geo.setIndex(idx);
+      const mesh = new THREE.Mesh(
+        geo,
+        new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: worldSel ? 0.55 : 0.0, side: THREE.DoubleSide, depthWrite: false }),
+      );
+      mesh.renderOrder = 6;
+      mesh.userData = { pickKind: 'world', pickId: 'pumpCircuit', circuitK: c.k };
+      group.add(mesh);
+      const ring = new THREE.Group(); // (select() toggles a ring: the band above is the selection's look)
+      group.add(ring);
+      const tag = makeLabelSprite(
+        worldSel ? `Pump circuit ${Math.round(c.lap)} m${c.edited ? ' · edited' : ''} (drag the white handles)` : `Pump circuit ${Math.round(c.lap)} m${c.edited ? ' · edited' : ''} · click the loop to edit it`,
+        worldSel ? 'rgba(113,63,18,0.92)' : 'rgba(40,18,48,0.85)',
+        worldSel ? '#fef9c3' : '#f0d4f7',
+        1.2,
+      );
+      tag.position.set(0, 9, 0);
+      tag.userData = { pickKind: 'world', pickId: 'pumpCircuit', circuitK: c.k };
+      group.add(tag);
+      this._handleGroup.add(group);
+      this._pickableMeshes.set(`world:pumpCircuit#${c.k}`, { kind: 'world', id: 'pumpCircuit', group, mesh, ring, tag });
+
+      if (!worldSel || c !== this._worldCircuit()) continue;
+      const f = this._circuitFrame(c);
+      const handle = (name, q, text) => {
+        const hg = new THREE.Group();
+        hg.position.set(q.x, ground(q.x, q.z), q.z);
+        const hm = new THREE.Mesh(
+          new THREE.SphereGeometry(1.1, 14, 14),
+          new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfde047, emissiveIntensity: 0.55 }),
+        );
+        hm.position.y = 1.4;
+        hm.userData = { pickKind: 'worldHandle', pickId: name, circuitK: c.k };
+        hg.add(hm);
+        const ht = makeLabelSprite(text, 'rgba(15,23,42,0.92)', '#fef9c3', 0.85);
+        ht.position.set(0, 3.2, 0);
+        ht.userData = { pickKind: 'worldHandle', pickId: name, circuitK: c.k };
+        hg.add(ht);
+        this._handleGroup.add(hg);
+        this._pickableMeshes.set(`worldHandle:${name}#${c.k}`, { kind: 'worldHandle', id: name, group: hg, mesh: hm, ring: new THREE.Group(), tag: ht });
+      };
+      handle('straight', f.a1, 'drag: longer / shorter straights');
+      handle('radius', f.mf, 'drag: wider / narrower loop');
+    }
   }
 
   _updatePointer(ev) {
@@ -1318,8 +1421,9 @@ export class Viewport {
     this._raycaster.setFromCamera(this._pointer, this.camera);
     const hits = this._raycaster.intersectObjects(targets, false);
     if (hits.length) {
-      const ud = hits[0].object.userData;
-      if (ud?.pickId) return { kind: ud.pickKind, id: ud.pickId };
+      // (a circuit's handle before anything over it: the loop's own label may hang in front of one)
+      const ud = (hits.find((h) => h.object.userData?.pickKind === 'worldHandle') ?? hits[0]).object.userData;
+      if (ud?.pickId) return ud.circuitK !== undefined ? { kind: ud.pickKind, id: ud.pickId, circuitK: ud.circuitK } : { kind: ud.pickKind, id: ud.pickId };
     }
     // Forgiving screen-space proximity fallback (22 px) so zoomed-out small markers are easy to click.
     if (clientX !== null && clientY !== null) {
@@ -1339,6 +1443,7 @@ export class Viewport {
         if (d < bestDist) {
           bestDist = d;
           best = { kind: entry.kind, id: entry.id };
+          if (entry.mesh.userData?.circuitK !== undefined) best.circuitK = entry.mesh.userData.circuitK;
         }
       }
       if (best) return best;
@@ -1359,7 +1464,20 @@ export class Viewport {
     this._pointerDownPos = { x: ev.clientX, y: ev.clientY, shiftKey: ev.shiftKey };
 
     const hit = this._raycastPickables(ev.clientX, ev.clientY);
+    if (hit && hit.kind === 'worldHandle') {
+      // a circuit's handle: dragged on a level plane at its height, measured on the loop as it was at the press
+      const c = this._worldCircuit();
+      if (c) {
+        const f = this._circuitFrame(c);
+        const q = hit.id === 'straight' ? f.a1 : f.mf;
+        this._dragging = { kind: 'world', id: hit.id, frame: f, circuit: c, startY: this.shaper.groundAt(q.x, q.z) + 1.4, lastPatch: null, moved: false };
+        this.controls.enabled = false;
+        this.renderer.domElement.style.cursor = 'grabbing';
+      }
+      return;
+    }
     if (hit) {
+      if (hit.kind === 'world' && hit.circuitK !== undefined) this._worldK = hit.circuitK;
       this.select(hit);
       for (const cb of this._selectCbs) cb(hit);
       this.renderer.domElement.style.cursor = 'grabbing';
@@ -1453,6 +1571,22 @@ export class Viewport {
           const clampedS = this.zone ? clamp(snap(nt.s), this.zone.a + 2, this.zone.b - 2) : snap(nt.s);
           const off = clamp(snap(nt.d), -28, 28);
           patch = { s: clampedS, offset: off };
+        }
+      } else if (kind === 'world' && this._dragging.frame) {
+        // the far end of the turn follows the pointer along the loop's axis (the other turn stays): the straights;
+        // the middle of the far straight follows it across: the turns' radius (the second turn's taper kept)
+        const pt = this._raycastHorizontalPlane(startY);
+        const { frame: f, circuit: c } = this._dragging;
+        if (pt) {
+          const along = (pt.x - f.a2.x) * f.u.x + (pt.z - f.a2.z) * f.u.z;
+          if (id === 'straight') {
+            const h = Math.max(0, along - c.R - c.R2); // between the turns' centres
+            const dR = c.R - c.R2;
+            patch = { straight: Math.round(Math.sqrt(Math.max(0, h * h - dR * dR))) };
+          } else {
+            const across = Math.abs((pt.x - f.a2.x) * f.u.z - (pt.z - f.a2.z) * f.u.x);
+            patch = { radius: Math.round((across + (c.R - c.R2) / 2) * 2) / 2 };
+          }
         }
       } else if (kind === 'feature') {
         const hit = this._raycastTerrain();

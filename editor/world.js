@@ -42,7 +42,10 @@ import {
   sectionBlockers,
   SECTION_BUILDS,
   SECTION_UNBUILT,
+  setSection,
+  getSection,
 } from '../src/world/land.js';
+import { SECTION_FORMAT, SECTION_VERSION, SECTION_START } from '../src/world/sections.js';
 import { trailSkills, trailBeams } from '../src/world/skillplan.js';
 import { trailBrush } from '../src/world/brushplan.js';
 import { trailBoulders, trailSplits, trailFords } from '../src/world/slowplan.js';
@@ -148,7 +151,10 @@ export function pumpCircuits(z0, z1, step = 1) {
     let zh = -Infinity;
     let far = 0;
     const nt = {};
-    for (let t = 0; t < CIRCUIT_LAP - 1e-6; t += step) {
+    // (every number from the record: an editor section's world edit gives every circuit its own: land.js circuitDims)
+    const n = Math.max(8, Math.round(c.lap / step));
+    for (let i = 0; i < n; i++) {
+      const t = (i * c.lap) / n;
       circuitPoint(c, t, pt);
       let nx = Math.cos(pt.yaw);
       let nz = -Math.sin(pt.yaw);
@@ -165,10 +171,9 @@ export function pumpCircuits(z0, z1, step = 1) {
     }
     const bounds = { x0: x0 - edge, x1: x1 + edge, z0: zl - edge, z1: zh + edge };
     if (bounds.z1 < lo || bounds.z0 > hi) continue;
-    const turn = Math.PI * S.radius;
-    const L = S.straight / S.rollers;
+    const L = c.straight / c.rollers;
     const rollers = [];
-    for (let i = 0; i < S.rollers; i++) rollers.push(L / 2 + i * L, S.straight + turn + L / 2 + i * L);
+    for (let i = 0; i < c.rollers; i++) rollers.push(L / 2 + i * L, c.straight + c.span1 + L / 2 + i * L);
     rollers.sort((u, v) => u - v);
     out.push({
       k: p.k,
@@ -176,13 +181,17 @@ export function pumpCircuits(z0, z1, step = 1) {
       b: p.b,
       side: c.side,
       level: c.level,
-      lap: CIRCUIT_LAP,
+      lap: c.lap,
+      R: c.R,
+      R2: c.R2,
+      straight: c.straight,
+      edited: !!c.edited,
       sJ: c.sJ,
       centre: { x: c.x, z: c.z },
       line,
       turns: [
-        { t0: S.straight, t1: S.straight + turn },
-        { t0: 2 * S.straight + turn, t1: CIRCUIT_LAP },
+        { t0: c.straight, t1: c.straight + c.span1 },
+        { t0: 2 * c.straight + c.span1, t1: c.lap },
       ],
       rollers,
       spur: [
@@ -194,6 +203,28 @@ export function pumpCircuits(z0, z1, step = 1) {
     });
   }
   return out;
+}
+
+/**
+ * The editor's own document's world edits (`doc.world`), laid over the world for everything the editor reads
+ * from land.js (the ground, the circuits, the blockers): an otherwise empty section (one with nothing in its
+ * zone leaves the world bit for bit as it is), so the views show the edited circuits the game would lay. The
+ * placement probes and the verdict lay their own documents and put this one back. Returns setSection's report,
+ * or null with no edits.
+ */
+export function layWorldEdits(world) {
+  if (!Array.isArray(world) || !world.length) {
+    if (getSection()) setSection(null);
+    return null;
+  }
+  return setSection({
+    format: SECTION_FORMAT,
+    version: SECTION_VERSION,
+    name: 'editor world edits',
+    zone: { a: SECTION_START, b: SECTION_START + 60 },
+    features: [],
+    world,
+  });
 }
 
 // Each entry normalizes one real game feature list into { kind, s, s0, s1, label, side?, data }.

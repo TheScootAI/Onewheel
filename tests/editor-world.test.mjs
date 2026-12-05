@@ -15,7 +15,10 @@ import {
   trailPoint,
   trailX,
 } from '../editor/world.js';
-import { trailBerms, trailPumps, circuitNearest, CIRCUIT_LAP, CIRCUIT_SHAPE, pumpCircuitAt } from '../src/world/land.js';
+import { trailBerms, trailPumps, circuitNearest, CIRCUIT_LAP, CIRCUIT_SHAPE, pumpCircuitAt, groundHeight, getSection } from '../src/world/land.js';
+import { layWorldEdits } from '../editor/world.js';
+import { validateWithVerdict } from '../editor/validate.js';
+import { placementCheck, rideGate } from '../editor/placement.js';
 
 test('leftSign agrees with the real trailX and the physics.js sign convention', () => {
   // physics.js header: heading = (sin yaw, 0, cos yaw), +Z nose, +Y up, +X left of nose.
@@ -112,4 +115,48 @@ test('pumpCircuits draws the game\'s own circuit: the first pump track\'s loop, 
   const real = realFeatures(1250, 1520).filter((f) => f.kind === 'circuit');
   assert.equal(real.length, 1);
   assert.equal(real[0].label, 'Pump circuit (86 m lap)');
+});
+
+test('layWorldEdits: the editor draws, checks and places on the edited circuits; none: the world bit for bit', () => {
+  const world = [{ id: 'w1', kind: 'pumpCircuit', op: 'edit', scope: 'all', params: { radius: 10, straight: 30, rollers: 4 } }];
+  const g0 = [];
+  for (let z = 1280; z < 1420; z += 3) for (let d = -50; d <= 50; d += 5) g0.push(groundHeight(trailX(z) + d, z));
+  try {
+    const r = layWorldEdits(world);
+    assert.equal(r.world.length, 1);
+    assert.equal(r.world[0].fit, r.world[0].of);
+    const [c] = pumpCircuits(1250, 1520);
+    assert.equal(c.edited, true);
+    assert.equal(c.R, 10);
+    assert.equal(c.straight, 30);
+    assert.ok(Math.abs(c.lap - (60 + 20 * Math.PI)) < 1e-9);
+    assert.equal(c.rollers.length, 8);
+    assert.deepEqual(c.turns[0], { t0: 30, t1: 30 + 10 * Math.PI });
+    const real = realFeatures(1250, 1520).filter((f) => f.kind === 'circuit');
+    assert.equal(real[0].label, 'Pump circuit (123 m lap)');
+    // the drawn line is the game's edited centre line
+    const p = trailPumps(1250, 1520)[0];
+    const o = {};
+    for (const q of c.line) {
+      circuitNearest(p.circuit, q.x, q.z, o);
+      assert.ok(Math.abs(o.d) < 1e-6);
+    }
+    // the verdict and a placement probe lay their own documents and put the editor's world edits back
+    const doc = { format: 'trailfloat-section', version: 0, name: 'p', zone: { a: 1270, b: 1500 }, features: [], world };
+    const { verdict } = validateWithVerdict(doc);
+    assert.ok(verdict.report.world[0].fit > 0);
+    placementCheck(doc, { kind: 'rock', s: 1300 });
+    assert.deepEqual(getSection().doc.world, world);
+    // a world error turns Test ride off
+    const bad = { ok: false, reasons: [{ severity: 'error', rule: 'world-step', message: 'a step of 0.2 m round the lap' }], report: { dropped: [] } };
+    assert.equal(rideGate(bad, []).ok, false);
+    assert.match(rideGate(bad, []).message, /step/);
+  } finally {
+    assert.equal(layWorldEdits([]), null);
+  }
+  assert.equal(getSection(), null);
+  const g1 = [];
+  for (let z = 1280; z < 1420; z += 3) for (let d = -50; d <= 50; d += 5) g1.push(groundHeight(trailX(z) + d, z));
+  assert.deepEqual(g1, g0);
+  assert.equal(pumpCircuits(1250, 1520)[0].lap, CIRCUIT_LAP);
 });

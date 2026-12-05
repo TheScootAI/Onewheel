@@ -7,7 +7,7 @@ import { emptyDocument, parse, serialize } from './schema.js';
 import { Viewport } from './viewport.js';
 import { Panels } from './panels.js';
 import { validateWithVerdict } from './validate.js';
-import { realFeatures, sectionBlockers } from './world.js';
+import { realFeatures, sectionBlockers, layWorldEdits } from './world.js';
 
 const VIEW_PAD = 60; // m padding around zone.a..zone.b in the 3D viewport
 const DEFAULT_ZONE = { a: 3790, b: 3960 }; // buildable stretch matching editor/sample-section.json
@@ -60,6 +60,8 @@ const model = new Model(initialDraft ?? emptyDocument(DEFAULT_ZONE, 'Sample sect
 const viewport = new Viewport(viewEl);
 
 let lastZoneKey = '';
+let lastWorldKey = '';
+let worldReport = null; // land.js setSection's report.world for the document's world edits (null: none)
 let cachedReal = [];
 let cachedBlockers = [];
 
@@ -128,6 +130,17 @@ const panels = new Panels(model, viewport, {
     }
     viewport.setDocument(previewDoc, cachedReal, false);
   },
+  // Live preview of a world edit (a slider or a handle being dragged): the edited circuits laid and drawn, nothing
+  // in the undo history; the commit (or the next sync) lays the document's own again.
+  onPreviewWorld(kind, patch) {
+    const world = (model.doc.world ?? []).filter((w) => w.kind !== kind);
+    const params = { ...model.worldParams(kind), ...patch };
+    world.push({ id: 'preview', kind, op: 'edit', scope: 'all', params });
+    const rep = layWorldEdits(world);
+    lastWorldKey = ''; // (the next sync lays the document's own)
+    viewport.refreshWorld();
+    return rep?.world?.find((w) => w.kind === kind) ?? null;
+  },
 });
 
 function syncAll(refitCamera = false) {
@@ -135,6 +148,14 @@ function syncAll(refitCamera = false) {
   const v0 = Math.max(0, doc.zone.a - VIEW_PAD);
   const v1 = doc.zone.b + VIEW_PAD;
   const zoneKey = `${doc.zone.a}:${doc.zone.b}`;
+  const worldKey = JSON.stringify(doc.world ?? []);
+  if (worldKey !== lastWorldKey) {
+    // the world edits are laid first: everything below reads the world through land.js
+    lastWorldKey = worldKey;
+    worldReport = layWorldEdits(doc.world)?.world ?? null;
+    lastZoneKey = ''; // (the circuits, the real features and the blockers are read again)
+    viewport.refreshWorld();
+  }
   if (zoneKey !== lastZoneKey) {
     lastZoneKey = zoneKey;
     cachedReal = realFeatures(v0, v1);
@@ -143,6 +164,7 @@ function syncAll(refitCamera = false) {
   }
   viewport.setDocument(doc, cachedReal, refitCamera);
   viewport.setBlockers(cachedBlockers);
+  panels.setWorldReport(worldReport);
   panels.setRealFeatures(cachedReal);
   panels.setBlockers(cachedBlockers);
   const { issues, verdict } = validateWithVerdict(doc);
@@ -155,6 +177,7 @@ model.onChange((doc, action) => {
 });
 
 syncAll(true);
+window.__editor = { model, viewport, panels }; // (for headless checks: tools and Playwright scripts)
 
 // If no draft existed in localStorage, load the passing sample document automatically on first boot.
 if (!initialDraft) {

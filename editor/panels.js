@@ -7,6 +7,7 @@ import { SECTION_COLORS } from './viewport.js';
 import { SECTION_UNBUILT, SECTION_BUILDS, describeRange } from './world.js';
 import { createShaper } from './shaper.js';
 import { placementCheck, placementBand, nearestOk, zoneToInclude, rideGate, bandHint, itemOf, MARGIN_HELP } from './placement.js';
+import { WORLD_KINDS } from '../src/world/sections.js';
 
 const UNBUILT_SET = new Set(SECTION_UNBUILT);
 
@@ -51,6 +52,8 @@ export class Panels {
     this.blockers = [];
     this.banner = null;
     this.realFeatures = [];
+    this.worldReport = null; // land.js setSection's report.world for the document's world edits (main.js)
+    this._worldPending = null; // a world edit's live preview, waiting for the next frame
     this.gate = null; // placement.js rideGate: may Test ride run (and if not, why)
     this.hints = new Map(); // id -> "move it to a..b" for what the game would leave out
     this.hoverCheck = null; // placementCheck at the cursor for the active tool
@@ -91,6 +94,18 @@ export class Panels {
     });
 
     this.viewport.onDrag((kind, id, patch, committed) => {
+      if (kind === 'world') {
+        // a pump circuit's handle (id 'straight' or 'radius'): every circuit along the trail changes with it
+        if (committed) {
+          this._commitWorld('pumpCircuit', patch);
+        } else {
+          this._previewWorld('pumpCircuit', patch);
+          const [name, v] = Object.entries(patch)[0];
+          const label = WORLD_KINDS.pumpCircuit.params[name]?.label ?? name;
+          this._updateStatusBar(`every pump circuit: ${label.toLowerCase()} ${v} m (let go to keep it; Ctrl+Z undoes)`);
+        }
+        return;
+      }
       const doc = this.model.doc;
       const cur = itemOf(doc, id);
       const moved = cur ? { ...cur, ...patch } : null;
@@ -256,6 +271,53 @@ export class Panels {
     this._refreshBand();
   }
 
+  /** The document's world edits as the game laid them (land.js setSection's report.world), or null. */
+  setWorldReport(report) {
+    this.worldReport = report;
+  }
+
+  /** Lay a world edit's params for a look (no undo step), at most once a frame; shows the fit it gets. */
+  _previewWorld(kind, patch) {
+    const first = !this._worldPending;
+    this._worldPending = { kind, patch: { ...(this._worldPending?.kind === kind ? this._worldPending.patch : {}), ...patch } };
+    // (the inputs show the value at once; the circuits are laid and drawn on the next frame)
+    for (const [k, v] of Object.entries(patch)) {
+      const num = document.getElementById(`wp_${k}`);
+      const rng = document.getElementById(`wp_${k}_rng`);
+      if (num && document.activeElement !== num) num.value = String(v);
+      if (rng && document.activeElement !== rng) rng.value = String(v);
+    }
+    if (!first || !this.options.onPreviewWorld) return;
+    const run = () => {
+      const job = this._worldPending;
+      this._worldPending = null;
+      if (!job) return;
+      const r = this.options.onPreviewWorld(job.kind, job.patch);
+      const el = document.getElementById('worldFit');
+      if (el) el.innerHTML = this._worldFitHtml(r);
+    };
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(run);
+    else run();
+  }
+
+  /** Keep a world edit (one undo step). A preview that ends where it began changes nothing: the document's own is laid again. */
+  _commitWorld(kind, patch) {
+    this._worldPending = null;
+    if (!this.model.setWorldParams(kind, patch) && this.options.onPreviewWorld) this.options.onPreviewWorld(kind, {});
+  }
+
+  /** The fit line of a world edit's report entry (null: the world's own everywhere). */
+  _worldFitHtml(r) {
+    const own = 'The world\'s own loop at every pump track (nothing edited).';
+    if (!r || r.same) return `<div class="muted">${own}</div>`;
+    const lap = r.sites.find((q) => q.fits)?.lap;
+    const bad = r.sites.filter((q) => !q.fits);
+    const cls = r.fit === r.of ? 'ok' : r.fit === 0 ? 'error' : 'warn';
+    return `<div class="val-item ${cls}" style="margin:6px 0"><strong>Fits at ${r.fit} of ${r.of} pump tracks</strong>${Number.isFinite(lap) ? ` · lap ${Math.round(lap)} m (the world's own: 86 m)` : ''}${
+      bad.length ? `<br>${bad.map((q) => `z ${Math.round(q.a)}: keeps the world's own (${escapeHtml(q.why || 'no room')})`).join('<br>')}` : ''
+    }</div>`;
+  }
+
   setRealFeatures(real) {
     this.realFeatures = real || [];
     this.render();
@@ -287,6 +349,7 @@ export class Panels {
 
   _existsSelection(sel) {
     if (!sel || !sel.id) return false;
+    if (sel.kind === 'world') return !!WORLD_KINDS[sel.id];
     const doc = this.model.inZone();
     if (sel.kind === 'feature') return doc.features.some((f) => f.id === sel.id);
     if (sel.kind === 'curve') return (doc.curve ?? []).some((p) => p.id === sel.id);
@@ -572,8 +635,8 @@ export class Panels {
       ? realMajor
           .slice(0, 40)
           .map(
-            (f) => `<div class="feat-item" data-real-s="${f.s}"${f.kind === 'circuit' ? ` data-real-circuit="${f.data.k}" title="Frame the circuit (F frames it again)"` : ''}>
-              <span class="feat-name muted">${escapeHtml(f.label)}</span>
+            (f) => `<div class="feat-item" data-real-s="${f.s}"${f.kind === 'circuit' ? ` data-real-circuit="${f.data.k}" title="Select it to edit every pump circuit, and frame it"` : ''}>
+              <span class="feat-name muted">${escapeHtml(f.label)}${f.kind === 'circuit' ? `${f.data.edited ? ' · edited' : ''}<br><em style="color:#fde047">Click the loop to edit it</em>` : ''}</span>
               <span class="feat-s">${f.s.toFixed(0)}</span>
             </div>`,
           )
@@ -637,9 +700,12 @@ export class Panels {
     });
     this.listEl.querySelectorAll('[data-real-s]').forEach((el) => {
       el.onclick = () => {
-        // a pump track's circuit (read-only): frame the whole loop
-        if (el.dataset.realCircuit) this.viewport.focusCircuit(Number(el.dataset.realCircuit));
-        else this.viewport.focusS(Number(el.dataset.realS), 42);
+        // a pump track's circuit: select it (every circuit is edited at once) and frame the whole loop
+        if (el.dataset.realCircuit) {
+          this.viewport._worldK = Number(el.dataset.realCircuit);
+          this.select({ kind: 'world', id: 'pumpCircuit' });
+          this.viewport.focusCircuit(Number(el.dataset.realCircuit));
+        } else this.viewport.focusS(Number(el.dataset.realS), 42);
       };
     });
   }
@@ -647,7 +713,7 @@ export class Panels {
   _sliderRow(id, label, val, min, max, step, unit = 'm') {
     return `<div class="slider-row">
       <div class="row">
-        <label for="${id}">${escapeHtml(label)} (${unit})</label>
+        <label for="${id}">${escapeHtml(label)}${unit ? ` (${unit})` : ''}</label>
         <input id="${id}" type="number" min="${min}" max="${max}" step="${step}" value="${val}">
       </div>
       <input id="${id}_rng" type="range" min="${min}" max="${max}" step="${step}" value="${val}">
@@ -676,7 +742,7 @@ export class Panels {
     const rideHereHtml = extendHtml + hintHtml + (gateOk
       ? '<div class="row"><button id="btnRideHere" class="test-ride" style="width:100%">Ride from here (-25m)</button></div>'
       : `<div class="row"><button id="btnRideHere" class="test-ride" style="width:100%" disabled title="${escapeHtml(`Fix first: ${this.gate.message}`)}">Ride from here (-25m)</button></div><div class="muted">Test ride is off until nothing is left out (see Validation; or Ride anyway in the toolbar).</div>`);
-    let selHtml = '<div class="muted">Select a feature or sculpt handle, or click the viewport to add one.</div>';
+    let selHtml = '<div class="muted">Select a feature or sculpt handle, or click the viewport to add one. A pump circuit: click the loop to edit it.</div>';
     let title = 'Inspector';
 
     if (this.selected?.kind === 'feature') {
@@ -781,6 +847,25 @@ export class Panels {
           ${this.options.onTestRide ? rideHereHtml : ''}
         `;
       }
+    } else if (this.selected?.kind === 'world') {
+      const kind = this.selected.id;
+      const spec = WORLD_KINDS[kind];
+      const vals = this.model.worldParams(kind);
+      const r = (this.worldReport ?? []).find((w) => w.kind === kind) ?? null;
+      const edited = !!this.model.worldEdit(kind);
+      const why = this.issues.filter((i) => /^world-/.test(i.rule ?? ''));
+      title = `Every ${spec.label.toLowerCase()}`;
+      selHtml = `
+        <div class="muted" style="margin:4px 0 8px">Changes every pump track's circuit along the whole trail, not only in this zone: in test rides now, and in the section's file when saved. Where the new loop does not fit, that one keeps the world's own.</div>
+        <div id="worldFit">${this._worldFitHtml(r)}</div>
+        ${Object.entries(spec.params).map(([name, ps]) => this._sliderRow(`wp_${name}`, ps.label, vals[name], ps.min, ps.max, ps.step, ps.unit ?? '')).join('')}
+        <div class="muted" style="margin:6px 0">Drag the white handles on the loop: the end of a turn (longer straights), the side (wider). Second turn smaller by more than 0: an egg.</div>
+        ${why.map((i) => `<div class="val-item ${i.severity}"><strong>${i.severity.toUpperCase()}</strong> [${escapeHtml(i.rule)}] ${escapeHtml(i.message)}</div>`).join('')}
+        <div class="row" style="margin-top:8px">
+          <button id="btnFocusSel">Frame (F)</button>
+          <button id="btnWorldReset" class="danger" ${edited ? '' : 'disabled'}>Reset to the world's own</button>
+        </div>
+      `;
     } else if (this.selected?.kind === 'terrain') {
       const pt = (doc.terrain ?? []).find((p) => p.id === this.selected.id);
       if (pt) {
@@ -938,6 +1023,25 @@ export class Panels {
         this.model.removeHeightPoint(id);
         this.select(null);
       };
+    } else if (this.selected?.kind === 'world') {
+      const kind = this.selected.id;
+      for (const name of Object.keys(WORLD_KINDS[kind].params)) {
+        const numEl = document.getElementById(`wp_${name}`);
+        const rngEl = document.getElementById(`wp_${name}_rng`);
+        if (!numEl || !rngEl) continue;
+        const commit = (val) => {
+          if (!Number.isFinite(val)) return;
+          this._commitWorld(kind, { [name]: val });
+        };
+        rngEl.oninput = () => {
+          numEl.value = rngEl.value;
+          this._previewWorld(kind, { [name]: Number(rngEl.value) });
+        };
+        rngEl.onchange = () => commit(Number(rngEl.value));
+        numEl.onchange = () => commit(Number(numEl.value));
+      }
+      const resetBtn = document.getElementById('btnWorldReset');
+      if (resetBtn) resetBtn.onclick = () => this.model.resetWorld(kind);
     } else if (this.selected?.kind === 'terrain') {
       const id = this.selected.id;
       document.getElementById('shpS').onchange = (ev) => {
@@ -979,8 +1083,12 @@ export class Panels {
       if (hitBlocker) parts.push(`blocked: ${hitBlocker.what}`);
       if (this.hoverCheck) parts.push(this.hoverCheck.ok ? 'here: OK, the game lays it' : `here: left out (${this.hoverCheck.reason})`);
     }
-    if (this.selected) {
+    if (this.selected?.kind === 'world') {
+      parts.push(`selected: every pump circuit (the whole trail)`);
+    } else if (this.selected) {
       parts.push(`selected: ${this.selected.id} (${this.selected.kind})`);
+    } else if (this.realFeatures.some((f) => f.kind === 'circuit')) {
+      parts.push('pump circuit: click the loop to edit it');
     }
     if (this.verdict?.report) {
       parts.push(`game: ${this.verdict.ok ? 'ridable' : 'blocked'} (${this.verdict.report.built.length} laid, ${this.verdict.report.dropped.length} dropped)`);
@@ -1019,6 +1127,7 @@ export class Panels {
       if (this.selected) {
         ev.preventDefault();
         const { kind, id } = this.selected;
+        if (kind === 'world') return; // (the world's own things are not deleted: Reset puts them back)
         if (kind === 'feature') this.model.remove(id);
         else if (kind === 'curve') this.model.removeCurvePoint(id);
         else if (kind === 'height') this.model.removeHeightPoint(id);

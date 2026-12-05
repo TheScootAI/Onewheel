@@ -53,8 +53,11 @@ the trail after it changes) or a blank course to author on is an open decision, 
 
 `parseSection(text | object)` (structure; the editor's `parse` now calls it): `format` must be
 `"trailfloat-section"`, `version` must be `0`, `name` a string, `zone { a, b }` with `a < b`, `features` an
-array of `{ id, kind, s, ... }` with a known `kind`, optional `curve` / `height` / `terrain` arrays. Every
-problem is one line of the thrown message.
+array of `{ id, kind, s, ... }` with a known `kind`, optional `curve` / `height` / `terrain` arrays, and an
+optional `world` array of edits to the world's own things (2026-12-05: `{ id, kind: 'pumpCircuit', op: 'edit',
+scope: 'all', params }`, one per kind, params in `WORLD_KINDS` ranges; not tied to the zone: it changes every pump
+circuit on the trail, `docs/features/editor.md` "Editing every pump circuit"). Every problem is one line of the
+thrown message.
 
 `setSection(doc)` (land.js) then **refuses the whole section** (throws, normal game) only when:
 
