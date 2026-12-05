@@ -26,7 +26,7 @@
 
 import { clamp } from './util.js';
 import { onDeck } from './world/land.js';
-import { MUSIC_LEVEL, MUSIC_URL, fadeStep, musicParam } from './menumusic.js';
+import { MUSIC_LEVEL, MUSIC_FADE, MUSIC_URL, fadeStep, musicParam } from './menumusic.js';
 import { mp3Frames, lineSlice, sliceStart, VoiceCache, bufferBytes, lineKey, levelAt, planLines } from './voiceslice.js';
 
 const LEVEL = 2.4; // master gain
@@ -774,14 +774,14 @@ export class Sound {
 
   /**
    * Menu music (menumusic.js, docs/features/menu-music.md). `target` 0 or 1 (menumusic.js `musicTarget`), called every frame
-   * with the real dt. Fetched on the first call after start() (during the menu, after the title screen is up), played from a
+   * with the real dt. Adopted from the launch page if it started the track (_musicAdopt), else fetched on the first call after start(), played from a
    * blob through a media element on its own gain, ducked by a spoken line like the bed, round the pause mute, paused once faded out. A failed
    * download or a refused element is silence, never an error.
    */
   music(target, dt) {
     const ctx = this.ctx;
     if (!ctx || !this.duckBus || MUSIC_MULT <= 0) return;
-    if (!this.mus) {
+    if (!this.mus && !this._musicAdopt()) {
       if (target <= 0) return;
       this._musicLoad();
     }
@@ -791,6 +791,40 @@ export class Sound {
     m.gain.gain.value = m.level * MUSIC_LEVEL * MUSIC_MULT;
     if (m.level > 0 && m.el.paused && ctx.state === 'running') m.el.play().catch(() => {});
     else if (m.level <= 0 && !m.el.paused) m.el.pause();
+  }
+
+  /**
+   * The launch page (index.html) may have started the track already, on its first tap (the owner: "Music should start on
+   * the art style select screen"): take its element and gain as they play (same position, no second copy), re-plug the
+   * gain into this route (its compressor is dropped: this one's `this.out` takes over) and carry on the fade from where it
+   * is. Before the target check, so Learn to ride (target 0) fades it out. False: nothing to adopt (then as before).
+   */
+  _musicAdopt() {
+    const L = typeof window !== 'undefined' ? window.__tfMusic : null;
+    if (!L || L.taken) return false;
+    L.taken = true;
+    window.__tfMusic = null;
+    const ctx = this.ctx;
+    try {
+      L.gain.gain.cancelScheduledValues(0);
+      L.gain.disconnect();
+      L.comp.disconnect();
+      if (L.ctx !== ctx || L.el.error) {
+        L.el.pause();
+        return false;
+      }
+      const level = L.t0 < 0 ? 0 : Math.min(1, Math.max(0, (ctx.currentTime - L.t0) / MUSIC_FADE));
+      L.gain.gain.value = level * MUSIC_LEVEL * MUSIC_MULT;
+      const duck = ctx.createGain();
+      const out = ctx.createGain();
+      out.gain.value = LEVEL;
+      L.gain.connect(duck).connect(out).connect(this.out);
+      this.mus = { ready: true, level, el: L.el, gain: L.gain, duck };
+      this._duckBack(ctx.currentTime, 0.05);
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   _musicLoad() {

@@ -35,7 +35,7 @@ has been played. `?nosw` switches it off.
 ### On a phone
 
 Sound starts when you tap **Ride** and plays even with an iPhone's ring/silent switch set to
-silent; if you hear nothing, turn the volume up with the side buttons. The title screen and the Workshop play a relaxed looping instrumental (made with ElevenLabs), faded out when you ride; `?music=0` turns it off, `?music=<n>` scales its level. There is no sound on / off
+silent; if you hear nothing, turn the volume up with the side buttons. The music starts with your first tap on the art style screen and plays on through the title screen and the Workshop (a relaxed looping instrumental made with ElevenLabs), faded out when you ride; `?music=0` turns it off, `?music=<n>` scales its level. There is no sound on / off
 control.
 
 On an iPhone, Safari's bars cannot be hidden by a web page: tap **Share**, then **Add to Home

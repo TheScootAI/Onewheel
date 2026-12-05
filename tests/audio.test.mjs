@@ -234,3 +234,70 @@ test('back in front while paused stays muted', () => {
   s.show();
   assert.equal(s.mute.gain.value, 0);
 });
+
+// The launch page's tap started the menu music (index.html, window.__tfMusic; the owner: "Music should start on the art
+// style select screen"): Sound.music takes that element and gain as they play, never a second copy, and fades on from there.
+function launchMusic(ctx, t0) {
+  const plugs = [];
+  const gain = Object.assign(node('gain'), { connect: (to) => (plugs.push(to), to), disconnect: () => plugs.splice(0) });
+  const comp = Object.assign(node('comp'), { disconnect() {} });
+  const el = { paused: false, error: null, play: () => ((el.paused = false), Promise.resolve()), pause: () => (el.paused = true) };
+  gain.gain.value = 0.5;
+  window.__tfMusic = { el, gain, comp, ctx, t0, taken: false };
+  return { el, gain, plugs };
+}
+
+test('menu music started on the launch page is adopted as it plays, at its point in the fade, and no second copy is fetched', async () => {
+  const { MUSIC_LEVEL, MUSIC_FADE } = await import('../src/menumusic.js');
+  let fetched = 0;
+  globalThis.fetch = () => (fetched++, new Promise(() => {}));
+  const pre = new FakeContext();
+  tap(() => pre.resume());
+  window.__tfAudio = pre;
+  pre.currentTime = 10 + MUSIC_FADE / 2; // half way up its fade
+  const { el, gain, plugs } = launchMusic(pre, 10);
+  const s = new Sound();
+  s.start();
+  clearTimeout(s.wakeTimer);
+  s.music(1, 1 / 60);
+  assert.equal(window.__tfMusic, null, 'taken once');
+  assert.equal(s.mus.el, el, 'the same element: same position, no restart');
+  assert.equal(s.mus.gain, gain, 'the same gain node, re-plugged');
+  assert.equal(plugs.length, 1, 'into this route only (off the launch compressor)');
+  assert.ok(Math.abs(s.mus.level - (0.5 + 1 / 60 / MUSIC_FADE)) < 1e-6, `carries on the fade (${s.mus.level})`);
+  assert.ok(Math.abs(gain.gain.value - s.mus.level * MUSIC_LEVEL) < 1e-9, 'its gain is the game level, without the master (that is after it now)');
+  for (let i = 0; i < 400; i++) s.music(1, 1 / 60);
+  assert.equal(s.mus.level, 1);
+  assert.equal(el.paused, false);
+  assert.equal(fetched, 0, 'nothing fetched: the launch copy is the one');
+  window.__tfAudio = null;
+});
+
+test('Learn to ride (target 0) still adopts the launch music, and fades it out', () => {
+  const pre = new FakeContext();
+  tap(() => pre.resume());
+  window.__tfAudio = pre;
+  pre.currentTime = 50;
+  const { el } = launchMusic(pre, 0); // full
+  const s = new Sound();
+  s.start();
+  clearTimeout(s.wakeTimer);
+  s.music(0, 1 / 60);
+  assert.equal(s.mus.el, el);
+  for (let i = 0; i < 200; i++) s.music(0, 1 / 60);
+  assert.equal(s.mus.level, 0);
+  assert.equal(el.paused, true, 'paused once faded out');
+  window.__tfAudio = null;
+});
+
+test('launch music on another context is stopped, never adopted', () => {
+  const other = new FakeContext();
+  const { el } = launchMusic(other, 0);
+  const s = new Sound();
+  tap(() => s.start());
+  globalThis.fetch = () => new Promise(() => {});
+  s.music(1, 1 / 60);
+  assert.equal(el.paused, true);
+  assert.equal(window.__tfMusic, null);
+  assert.notEqual(s.mus && s.mus.el, el);
+});
