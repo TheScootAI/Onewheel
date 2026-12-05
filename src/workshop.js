@@ -512,7 +512,7 @@ body.workshop #menu, body.workshop #hud, body.workshop #pauseBtn, body.workshop 
 @media (max-aspect-ratio: 1/1) {
   #wsPanel { left: 12px; right: 12px; width: auto; top: auto; bottom: max(12px, env(safe-area-inset-bottom)); transform: none; max-height: 58%; }
   #wsHint { display: none; }
-  #wsTuneBox { left: auto; right: 12px; bottom: auto; top: max(12px, env(safe-area-inset-top)); padding: 0 0 0 14px; flex-direction: column; align-items: stretch; gap: 0; box-sizing: border-box; border-radius: 22px; }
+  #wsTuneBox { left: auto; right: 12px; bottom: auto; top: calc(max(12px, env(safe-area-inset-top)) + 52px); padding: 0 0 0 14px; flex-direction: column; align-items: stretch; gap: 0; box-sizing: border-box; border-radius: 22px; }
   .wsTuneHead { display: none; }
 }
 `;
