@@ -421,11 +421,10 @@ needed only for the one job it names:
 | --- | --- | --- |
 | Modelling or changing a rider, pads, props (`tools/rider_*.mjs`, `rootbeer_pads.py`, `rider_howlau_blender.py`) | **Blender MCP** (`mcp-for-blender`, registered in `.mcp.json`, run with `uvx`) | Blender installed; `tools/blender_up.sh` starts it headless on `localhost:9876`, `blender_down.sh` stops it (`docs/blender.md`). No account. |
 | New spoken lines, a new character's voice (`voices` skill, `tools/voices.mjs`, `tools/voice_add.mjs`) | **ElevenLabs** connector | Your own ElevenLabs account and credits: the skill uses speech generation and transcription (to cut the sprite). Existing lines need nothing: the sprites are committed in `public/assets/voices/`. |
-| The six riders' first lines that are Suno takes (which: `docs/voices.md`) | **Suno** connector (speech) | Only to re-record those six; not needed for anything else. |
 | Trying a change on a phone (`publish` skill) | **claude.ai Artifacts** (built into Claude Code on claude.ai) | Your own claude.ai account: the skill republishes the artifact you own. Without it, `npm run build` and a push to your own fork's `main` deploy to GitHub Pages. |
 | Pull requests, issues, CI | **GitHub** (the `gh` CLI or a GitHub MCP) | Access to the repository. |
 
-Recording voices and publishing spend your credits and change your own artifact; check the Suno and
+Recording voices and publishing spend your credits and change your own artifact; check the
 ElevenLabs terms for your plan before redistributing anything you record.
 
 ### Assets
