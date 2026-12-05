@@ -115,7 +115,7 @@ speed; `land.js` `trailBerms` / `bermStrength` / `trailPumps` / `pumpCircuitAt` 
   does not pump stops after 50 m. Eight of the ten zones of the earlier layout carried a neutral
   rider through; the two that climb (5.4 and 7.3%, s 26258 and 13778, both still there) stop them
   on the run-in, before the rollers begin. Not re-measured on the seven.
-- **The circuit** (`circuitOf`, `CIRCUIT_LAP` 86 m): beside each run-in, a stadium of two 21 m
+- **The circuit until 2026-12-05** (`circuitOf`, `CIRCUIT_LAP` 86 m then; now the owner's size, next bullet): beside each run-in, a stadium of two 21 m
   straights with three 0.4 m rollers each and two 7 m radius turns with 1.0 m walls (34
   degrees at the lip), joined to the trail by a spur. Its centre line keeps 9.5 m from the
   trail's; of 24 ways it could lie (either side, three distances, four along) the one that
@@ -135,6 +135,44 @@ speed; `land.js` `trailBerms` / `bermStrength` / `trailPumps` / `pumpCircuitAt` 
   up the walls, hopping the rollers). From lean 0.5 (9.7 m/s on the straights) the rider goes
   over the top of a turn most laps, lands on the grass and carries on; at full lean that ends
   in a wipe-out within three laps. All ten spurs of the earlier layout were ridden in at 5 m/s: no air, on tread.
+- **The circuit at the owner's size** (2026-12-05). The owner made a section in the trail editor
+  (`"world":[{"kind":"pumpCircuit","op":"edit","scope":"all","params":{"radius":14,"straight":36,"rollerHeight":0.52,"berm":1.3}}]`),
+  after "In my test rides until I save it and show it to you to make the updates to the real one.  all pump tracks
+  should update when I change one.", and asked: "so if I give you this, can you make the pump tracks this big?"
+  Those are now the world's own (`land.js` `CIRC_R` 14, `CIRC_STRAIGHT` 36, `CIRC_ROLLERS` 3, `CIRC_ROLLER_H` 0.52,
+  `CIRC_BERM` 1.3; `CIRCUIT_LAP` 160.0 m; the wall grows over `9 * 1.3` = 11.7 m; `sections.js` `WORLD_KINDS`
+  defaults follow, so the editor's sliders, "Reset to the world's own" and an edit's absent params are the new size).
+  The bullet above is the 7 m loop it replaced (kept as history; `CIRC_OLD` is still the last fallback).
+  - **Siting.** Every circuit is now sited by the rules the editor's edits used (`siteCircuit`): eight places along
+    (`CIRC_FWD`), off water, cabins and landmarks, the spur meeting the near straight in a trough at about 37
+    degrees (never squarer than 50); both sides, the least earth moved. Where the owner's size does not fit,
+    `CIRC_TRIES` takes the same shape with shorter straights (down to 12 m), then smaller turns half a metre at a
+    time, then the old loop. Measured at the seven (z 0 to 31200): s 1298, 7538, 10658, 20018, 23138, 26258 have
+    it whole (lap 160 m); **s 13778 has 14 m turns and 34 m straights** (lap 156 m: the room 12 to 78 m into the
+    zone). Sides as before (all -1 but s 23138, +1), so the PUMP TRACK signs did not move. Earth moved for the pads
+    2.7, 5.7, 4.6, 4.2, 6.0, 4.4, 5.1 m (was 2.7 to 5.0); the steepest of the bank between pad and land is 46
+    degrees (at s 20018; the old loop's worst was also 46, at s 26258), a grassy rise in the screenshots, not a
+    cliff, and the ground steps under 0.3 m in 0.2 m everywhere (`tests/berms.test.mjs`): `CIRC_PAD` / `CIRC_BLEND`
+    unchanged. Siting all seven: about the same time as before (one pass of `trailPumps`).
+  - **Laps** (the tests' steerer, `tests/helpers.mjs` `lapCircuit`, six laps; the same at all seven, the 156 m one
+    0.8 s quicker): a neutral rider rolls to a stop inside the first lap with or without pumping (the editor's
+    `world-stall`: "it needs a little lean"; the 7 m loop carried one round at 4.8 m/s); lean 0.2 laps in 22.4 s
+    (7.15 m/s, 16 mph), 0.34 m off the line, 15 degrees up the walls, no air, against 27.1 s without pumping; lean
+    0.3 19.3 s (8.3 m/s); 0.4 17.3 s (9.3 m/s, 0.66 m off, no air); 0.5 16.2 s; 0.7 15.5 s (10.3 m/s, 1.0 m off);
+    full lean reaches 11.3 m/s, is thrown off a roller's crest (0.52 m rollers 12 m apart lift a board at about
+    11 m/s) and wipes out landing in the second lap (the 7 m loop at full lean flew about the grass for 25 s).
+  - **Beside the rest** (checked at all seven): the world differs from the 7 m loop's only in the pump zones (40 m
+    windows z 1280-1400, 7520-7640, 10640-10760, 13760-13880, 20000-20120, 23120-23240, 26240-26360: ground, trees,
+    plants, dirt, skills and boulder keep-offs, animals' `blocked`, signs, berms); no list of things along the trail
+    changed (skills, beams, boulders, posts, every `trail*` list) but two turkeys inside the first zone, which moved
+    3 m. Nothing but the zone's own PUMP TRACK sign stands within the pad and its blend (15.5 m of the centre line),
+    no water, cabin, landmark, boulder, skills feature or berm jump; the trail's berms keep out of it as before
+    (`bermAllowed`: the one at s 26329, 1.2 m, stands at the blend's very edge, as it did by the 7 m loop). A
+    circuit's footprint now begins at the zone's start (it reached from 12 m in), still inside `pumpNear`.
+  - Tests: `tests/berms.test.mjs` (the size at each, laps, no step, animals 4 m outside the line),
+    `tests/worldedit.test.mjs` (re-pinned hashes, with the windows above in its comment), `tests/editor-*.test.mjs`.
+    Not checked: how a 160 m lap feels on a phone.
+
 - **Beside the rest.** A steep drop never stands in a pump track (`makeSteep` treats the zone
   as taken): the ten that stood in the gap after a mountain moved on (the first from s 1345 to
   1712) and two found no room, 28 in 31 km instead of 30 at the time; since the Sidewinder took
@@ -171,3 +209,7 @@ Must not break: berm tables are built on a fixed grid from place records only (n
 Must not break: berm tables come from place records on a fixed grid (never `bridgeOf` or the ground while building); a wall grows over 9 m or more and no faster than `BERM_RATE`, or it is a kicker; an S's two walls end where the trail really bends back (both in the crossover: `bermSide`; but in a flow section: `flowWall`); none on a mountain's hairpins; check every zone (`trailPumps(0, 31200)`).
 
 Must not break (moved from CLAUDE.md): berm tables come from place records on a fixed grid (never `bridgeOf` or the ground while building).
+
+## CLAUDE.md's opening line before 2026-12-05 (kept verbatim; the berm heights it named are in "Taller, and through the whole curve" above)
+
+(the owner: "Add a pump track section and some berms to ride up on corners", then a closed circuit to lap; berms raised at "a little higher"; then "The berms still need to be a bit taller and they do not go through the curve far enough. You need to be able to ride the berm through and out of the corners": 0.75 to 1.21 m, full height from before the bend to after its exit.) `land.js` `trailBerms` / `trailPumps` / `pumpCircuitAt` / `dirtDistance`, `physics.js` bank and `PUMP`; `tests/berms.test.mjs`.

@@ -92,7 +92,7 @@ test('pumpCircuits draws the game\'s own circuit: the first pump track\'s loop, 
   const c = list[0];
   assert.equal(c.k, p.k);
   assert.equal(c.lap, CIRCUIT_LAP);
-  assert.equal(Math.round(c.lap), 86);
+  assert.equal(Math.round(c.lap), 160); // (the owner's size since 2026-12-05: 14 m turns, 36 m straights)
   assert.ok(c.bounds.z0 <= 1332 && c.bounds.z1 >= 1332, 'its footprint covers z 1332');
   // every point drawn is on the game's centre line (circuitNearest d 0), off the trail by the circuit's clearance
   const o = {};
@@ -114,7 +114,7 @@ test('pumpCircuits draws the game\'s own circuit: the first pump track\'s loop, 
   assert.equal(pumpCircuits(0, 31200).length, trailPumps(0, 31200).filter((q) => q.circuit).length);
   const real = realFeatures(1250, 1520).filter((f) => f.kind === 'circuit');
   assert.equal(real.length, 1);
-  assert.equal(real[0].label, 'Pump circuit (86 m lap)');
+  assert.equal(real[0].label, 'Pump circuit (160 m lap)');
 });
 
 test('layWorldEdits: the editor draws, checks and places on the edited circuits; none: the world bit for bit', () => {

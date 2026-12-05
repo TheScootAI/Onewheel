@@ -283,9 +283,9 @@ pump track.  I wanted to make it bigger and maybe even change the shape some." D
 **The format.** A section may carry `world: [{ id, kind: 'pumpCircuit', op: 'edit', scope: 'all', params }]`
 (`src/world/sections.js` `WORLD_KINDS`, checked by `parseSection`). One entry edits EVERY pump track's circuit along
 the whole trail, not only in the zone; it is not hidden by the zone (`Model.inZone` keeps it) and Save writes it.
-Params, each optional (absent: the world's own): `radius` 5 to 14 m (7), `taper` -7 to 7 m (0: the second turn that
-much smaller, an egg; the second turn is kept 4 to 14 m), `straight` 12 to 44 m (21), `rollers` 1 to 6 a straight
-(3), `rollerHeight` 0.2 to 0.6 m (0.4), `berm` 0.6 to 1.4 m (1.0). No freeform outline.
+Params, each optional (absent: the world's own): `radius` 5 to 14 m (14; 7 until 2026-12-05), `taper` -7 to 7 m (0: the second turn that
+much smaller, an egg; the second turn is kept 4 to 14 m), `straight` 12 to 44 m (36; was 21), `rollers` 1 to 6 a straight
+(3), `rollerHeight` 0.2 to 0.6 m (0.52; was 0.4), `berm` 0.6 to 1.4 m (1.3; was 1.0). No freeform outline.
 
 **The game (mechanism A, a record swap).** `land.js` keeps the base world and a circuit record carries its own
 dims (`circuitDims`: `c.R`, `c.R2`, `c.straight`, `c.rollers`, `c.rollerH`, `c.berm`, `c.ramp`, `c.lap`, `c.span1/2`,
@@ -332,6 +332,20 @@ and spur, the verdict, the fit fallback, rides), `tests/editor-model.test.mjs` (
 bit after). Screenshots (2026-12-05, Playwright, software GL): the editor with the loop selected, enlarged by the
 sliders and by the handles; the game at `/?section=/tests/fixtures/section-pump.json` (radius 10, straights 30, 4
 rollers) and `section-pump-egg.json`, the loop seen from above. Not checked: the feel of a lap on a real device.
+
+**The owner's size became the world's own** (2026-12-05: "so if I give you this, can you make the pump tracks this
+big?", with a section whose only entry was radius 14, straight 36, rollerHeight 0.52, berm 1.3). The game side and
+the numbers: `docs/features/berms-pump-tracks.md` "The circuit at the owner's size". For the editor: `WORLD_KINDS`
+defaults are now 14 / 0 / 36 / 3 / 0.52 / 1.3, so the sliders open there, "Reset to the world's own" and params left
+out mean the new size, and the owner's own file is no edit at all (`same`; `section_check` says ridable, nothing laid).
+The world's own at s 13778 has 34 m straights (no room for 36): an edit equal to the defaults leaves it so; any other
+edit that does not fit there leaves that one. The fit line's "(the world's own: N m)" reads `CIRCUIT_LAP` (160).
+`world-cut` warns over 6.5 m (the world's worst is now 6.0, at z 20018); `world-tight` still warns under 7 m and
+`world-hop` from crests that throw a board under 7 m/s (the world's: 12 m apart, 0.52 m, 24 mph); `world-stall` now
+fires for any edit that keeps the 14 m turns. Tests whose edits meant "a small change" now name the old numbers
+(`tests/worldedit.test.mjs`: `{ straight: 21, rollers: 5 }` for a hop, `{ radius: 8, straight: 21, rollerHeight: 0.4
+}` for nothing to say). The measured table above was taken against the 7 m world (rollerHeight 0.4 and berm 1.0 when
+left out); with the new defaults an edit that leaves them out gets 0.52 m rollers and 1.3 m walls.
 
 ## What is missing (out of scope for v0)
 

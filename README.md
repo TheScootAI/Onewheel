@@ -222,10 +222,12 @@ you need them. It rides both ways. There is one in the first 43 km of trail and 
 track: a brown PUMP TRACK sign, then 180 to 200 m of rollers, a table-top and an S of berm turns.
 Your rider drives the board down the back of each roller, so a light lean comes out far faster than
 on the flat and you can ride the whole section without leaning at all. Lean back and it stops.
-Beside the run-in, a short spur leads to the **circuit**: a closed oval, 86 m round, of two
-straights of rollers and two tall berm turns. Lap it as long as you like (pumping alone settles you
-at about 11 mph; a little lean takes you up the walls at 16 or 17 mph; too much and you go over the
-top). Your friends wait on the trail by the spur.
+Beside the run-in, a short spur leads to the **circuit**: a closed oval, 160 m round, of two 36 m
+straights of three rollers each and two big 14 m berm turns with 1.3 m walls (the size the owner made
+in the trail editor; one pump track has room only for straights 2 m shorter). Lap it as long as you
+like: it needs a little lean (about 16 mph, a 22 s lap; with none you roll to a stop), more takes you
+higher up the walls (21 mph at a firm lean), and flat out you fly off a roller and land badly. Your
+friends wait on the trail by the spur.
 
 **Skills features.** Every kilometre or so, right in the middle of the trail on a straight
 stretch, stands a bit of bike-park timber: a **seesaw** (it tips under you as you cross the

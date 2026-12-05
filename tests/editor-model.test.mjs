@@ -158,7 +158,7 @@ test('world edits: every pump circuit, one entry, undo / redo / reset, kept by i
   const m = new Model(emptyDocument({ a: 1270, b: 1500 }, 'Pump', 'Rider'));
   const s0 = snap(m.doc);
   assert.equal(m.worldEdit('pumpCircuit'), null);
-  assert.equal(m.worldParams('pumpCircuit').radius, 7);
+  assert.equal(m.worldParams('pumpCircuit').radius, 14); // (the world's own: the owner's size since 2026-12-05)
   assert.equal(m.setWorldParams('pumpCircuit', { radius: 10 }), true);
   const s1 = snap(m.doc);
   assert.deepEqual(m.doc.world, [{ id: m.doc.world[0].id, kind: 'pumpCircuit', op: 'edit', scope: 'all', params: { radius: 10 } }]);
@@ -186,7 +186,7 @@ test('world edits: every pump circuit, one entry, undo / redo / reset, kept by i
   m.undo();
   assert.deepEqual(m.doc.world, s2.world);
   // params put back to the world's own one by one: the entry goes when none is left
-  m.setWorldParams('pumpCircuit', { radius: 7, straight: 21, rollers: 3, rollerHeight: 0.4 });
+  m.setWorldParams('pumpCircuit', { radius: 14, straight: 36, rollers: 3, rollerHeight: 0.52 });
   assert.equal('world' in m.doc, false);
   assert.throws(() => m.setWorldParams('pumpCircuit', { size: 3 }), /not a parameter/);
   assert.throws(() => m.setWorldParams('lake', { radius: 3 }), /not a kind/);

@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { A_LAT_TRAIL, BANK_MAX, BoardSim, G, PUMP, V_PUSHBACK, steerToward, trailSpeed } from '../src/rider/physics.js';
 import { Buddy } from '../src/rider/buddy.js';
 import {
-  BERM_REACH, BERM_START, CIRCUIT_LAP, SIGN_RADIUS, TRAIL_HALF_WIDTH, inFlow,
+  BERM_REACH, BERM_START, CIRCUIT_LAP, CIRCUIT_SHAPE, SIGN_RADIUS, TRAIL_HALF_WIDTH, inFlow,
   bermSide, bermStrength, cabinDistance, inGrandHill, inLongSteep, circuitNearest, circuitPoint, dirtDistance, groundHeight, nearestTrail, pumpCircuitAt, pumpDistance, pumpParameter, pumpSigns, signCollide,
   surfaceHeight, trailAhead, trailBends, trailBerms, trailBridges, trailCurvature, trailDrops, trailDX, trailHeight, trailLandmarks, trailLength, trailObstacles, trailPlaces, trailPumps, trailSigns, trailX, treeDensity, tutorialSigns, waterAt,
 } from '../src/world/land.js';
@@ -602,16 +602,21 @@ test('a brown PUMP TRACK sign stands at each run-in, clear of the tread', () => 
 
 const circuits = pumps.map((p) => p.circuit);
 
-test('every pump track has a circuit beside its run-in: a closed oval of tread 60 to 90 m round', () => {
+test('every pump track has a circuit beside its run-in: a closed oval of tread, the owner\'s size (160 m round) where it fits', () => {
   assert.ok(circuits.every(Boolean), 'a pump track without a circuit');
-  assert.ok(CIRCUIT_LAP > 60 && CIRCUIT_LAP < 90, `${CIRCUIT_LAP.toFixed(1)} m a lap`);
+  // the owner's (2026-12-05, from the editor: "so if I give you this, can you make the pump tracks this big?"): 14 m turns, 36 m straights
+  assert.equal(CIRCUIT_LAP.toFixed(1), '160.0');
+  assert.deepEqual([CIRCUIT_SHAPE.radius, CIRCUIT_SHAPE.straight, CIRCUIT_SHAPE.rollers, CIRCUIT_SHAPE.rollerH, CIRCUIT_SHAPE.berm], [14, 36, 3, 0.52, 1.3]);
+  // six of the seven have it whole; at z 13778 the straights are 2 m shorter (the room along the trail)
+  assert.deepEqual(circuits.map((c) => [c.p.a, c.R, c.straight]), pumps.map((p) => [p.a, 14, p.a === 13778 ? 34 : 36]));
+  for (const c of circuits) assert.ok(c.rollerH === 0.52 && c.berm === 1.3 && c.rollers === 3 && !c.egg);
   const nt = {};
   const pt = {};
   for (const c of circuits) {
     const p = c.p;
     let nearest = Infinity;
     let across = 0;
-    for (let t = 0; t < CIRCUIT_LAP; t += 0.5) {
+    for (let t = 0; t < c.lap; t += 0.5) {
       circuitPoint(c, t, pt);
       nearest = Math.min(nearest, Math.abs(nearestTrail(pt.x, pt.z, nt).d));
       across = Math.max(across, Math.hypot(pt.x - c.x, pt.z - c.z));
@@ -624,7 +629,7 @@ test('every pump track has a circuit beside its run-in: a closed oval of tread 6
       assert.ok(pt.z > p.a - 2 && pt.z < p.b);
     }
     assert.ok(nearest >= 9.5 && nearest < 16, `circuit at ${p.a}: ${nearest.toFixed(1)} m from the trail at its nearest`);
-    assert.ok(across * 2 > 30 && across * 2 < 40);
+    assert.ok(Math.abs(across - c.half) < 0.3, `${across.toFixed(1)} m from its middle to its ends`);
     // the spur joins the trail's run-in to the near straight
     const spur = Math.hypot(c.qx - c.xJ, c.qz - c.zJ);
     assert.ok(spur > 9 && spur < 28, `a spur of ${spur.toFixed(1)} m`);
@@ -663,14 +668,15 @@ test('the circuit leaves the trail alone, and its own surface never steps', () =
         circuitPoint(c, t, pt);
         return surfaceHeight(pt.x + Math.cos(pt.yaw) * side, pt.z - Math.sin(pt.yaw) * side);
       };
-      for (let t = 0; t <= CIRCUIT_LAP + 0.1; t += 0.1) {
+      const half = c.straight / c.rollers / 2; // (crest to trough)
+      for (let t = 0; t <= c.lap + 0.1; t += 0.1) {
         const y = at(t);
         if (last !== null) assert.ok(Math.abs(y - last) < 0.04, `circuit at ${p.a}: a step of ${(Math.abs(y - last) * 100).toFixed(0)} cm at ${t.toFixed(1)} m round`);
         last = y;
-        // a roller's crest stands this far above the troughs either side of it (they are 7 m apart)
-        if (side === 0) proud = Math.max(proud, y - (at(t - 3.5) + at(t + 3.5)) / 2);
+        // a roller's crest stands this far above the troughs either side of it
+        if (side === 0) proud = Math.max(proud, y - (at(t - half) + at(t + half)) / 2);
       }
-      if (side === 0) assert.ok(proud > 0.3 && proud < 0.5, `rollers ${proud.toFixed(2)} m high`);
+      if (side === 0) assert.ok(proud > 0.45 && proud < 0.6, `rollers ${proud.toFixed(2)} m high`);
     }
     // straight lines across the whole thing: the ground is one surface (the turns' walls are the steepest thing)
     let seed = 7 + p.k;
@@ -678,11 +684,11 @@ test('the circuit leaves the trail alone, and its own surface never steps', () =
     let step = 0;
     for (let i = 0; i < 60; i++) {
       const a = rnd() * Math.PI * 2;
-      const x0 = c.x - Math.cos(a) * 32;
-      const z0 = c.z - Math.sin(a) * 32;
-      const off = (rnd() - 0.5) * 30;
+      const x0 = c.x - Math.cos(a) * (c.half + 12);
+      const z0 = c.z - Math.sin(a) * (c.half + 12);
+      const off = (rnd() - 0.5) * 2 * (c.R + 8);
       let prev = null;
-      for (let t = 0; t < 64; t += 0.2) {
+      for (let t = 0; t < 2 * (c.half + 12); t += 0.2) {
         const h = groundHeight(x0 + Math.cos(a) * t - Math.sin(a) * off, z0 + Math.sin(a) * t + Math.cos(a) * off);
         if (prev !== null) step = Math.max(step, Math.abs(h - prev));
         prev = h;
@@ -723,29 +729,30 @@ function lap(c, { thr, v0 = 5, pumping = true, laps = 6, seconds = 150 }) {
     lastT = n.t;
     if (Math.abs(sim.v) < 0.3) break;
   }
-  r.speed = r.times.length ? CIRCUIT_LAP / r.times[r.times.length - 1] : 0;
+  r.speed = r.times.length ? c.lap / r.times[r.times.length - 1] : 0;
   return r;
 }
 
-test('lapping the circuit: pumping alone keeps a neutral rider going; without it they roll to a stop', () => {
-  for (const c of [circuits[0], circuits[4]]) {
+test('lapping the circuit: a little lean laps it, faster with pumping; a neutral rider does not get round', () => {
+  // (the owner's 14 m turns: a neutral rider stalls on pumping alone, world-stall's "it needs a little lean"; the old 7 m
+  // loop carried one round at 4.8 m/s. Measured 2026-12-05 at every one of the seven: lean 0.2 laps in 22.4 s, 21.6 s
+  // at z 13778's 156 m, against 27.1 s without pumping; no air)
+  for (const c of [circuits[0], circuits[3], circuits[4]]) {
     const at = `circuit at ${c.p.a}`;
     const coast = lap(c, { thr: 0 });
     assert.equal(coast.sim.crashed, false, `${at}: ${coast.sim.crashCause}`);
-    assert.equal(coast.times.length, 6, `${at}: ${coast.times.length} laps on pumping alone`);
-    assert.ok(coast.speed > 4 && coast.speed < 5.8, `${at}: ${coast.speed.toFixed(2)} m/s a lap on pumping alone`);
-    assert.ok(Math.abs(coast.times[5] - coast.times[4]) < 0.5, 'and it has settled');
-    assert.ok(coast.off < 1.2 && coast.onTrail > 0.9, `${at}: ${coast.off.toFixed(2)} m off its centre line`);
-    assert.equal(coast.air, 0);
-    const dead = lap(c, { thr: 0, pumping: false });
-    assert.ok(dead.times.length < 2 && Math.abs(dead.sim.v) < 0.5, `${at}: ${dead.times.length} laps without pumping`);
+    assert.ok(coast.times.length === 0 && Math.abs(coast.sim.v) < 0.5, `${at}: ${coast.times.length} laps on pumping alone`);
+    assert.ok(coast.off < 1.2 && coast.air === 0);
     // with a little lean: up the walls of the turns, faster than the same lean without pumping
     const lean = lap(c, { thr: 0.2 });
-    const flat = lap(c, { thr: 0.2, pumping: false });
+    const flat = lap(c, { thr: 0.2, pumping: false, seconds: 200 });
     assert.equal(lean.sim.crashed || flat.sim.crashed, false);
     assert.equal(lean.times.length, 6);
-    assert.ok(lean.speed > flat.speed + 1 && lean.speed < 8.6, `${at}: ${lean.speed.toFixed(2)} m/s against ${flat.speed.toFixed(2)}`);
-    assert.ok(lean.bank > 0.3 && lean.lat > A_LAT_TRAIL + 2, `${at}: banked ${((lean.bank * 180) / Math.PI).toFixed(0)} degrees, ${lean.lat.toFixed(1)} m/s^2`);
+    assert.ok(Math.abs(lean.times[5] - lean.times[4]) < 0.5, 'and it has settled');
+    assert.ok(lean.speed > flat.speed + 1 && lean.speed > 6.5 && lean.speed < 8, `${at}: ${lean.speed.toFixed(2)} m/s against ${flat.speed.toFixed(2)}`);
+    assert.ok(lean.times[5] > 20 && lean.times[5] < 24, `${at}: ${lean.times[5].toFixed(1)} s a lap`);
+    assert.ok(lean.off < 1 && lean.onTrail > 0.9 && lean.air === 0, `${at}: ${lean.off.toFixed(2)} m off its centre line, ${lean.air.toFixed(2)} s of air`);
+    assert.ok(lean.bank > 0.2 && lean.lat > A_LAT_TRAIL, `${at}: banked ${((lean.bank * 180) / Math.PI).toFixed(0)} degrees, ${lean.lat.toFixed(1)} m/s^2`);
   }
 });
 
@@ -781,12 +788,12 @@ test('the spur of every circuit rides in from the trail without a bump, and merg
   }
 });
 
-test('with more lean the walls still hold: 0.4 laps at 8 m/s without going over the top', () => {
+test('with more lean the walls still hold: 0.4 laps at 9 m/s without going over the top', () => {
   const r = lap(circuits[0], { thr: 0.4 });
   assert.equal(r.sim.crashed, false);
   assert.equal(r.times.length, 6);
-  assert.ok(r.speed > 7.5 && r.speed < 9, `${r.speed.toFixed(2)} m/s`);
-  assert.ok(r.off < 2.7, `${r.off.toFixed(2)} m out in the turns`); // (under the crest; it runs wide onto the grass for a moment coming out of each)
+  assert.ok(r.speed > 8.5 && r.speed < 10, `${r.speed.toFixed(2)} m/s`);
+  assert.ok(r.off < 1.2 && r.air === 0, `${r.off.toFixed(2)} m out in the turns, ${r.air.toFixed(2)} s of air`);
 });
 
 test('riding switch: the bank and the pump work the same way round', () => {
@@ -904,7 +911,7 @@ test('pump tracks, circuits and berms keep clear of steep drops and great lakes,
   }
   const pt = {};
   for (const c of circuits) {
-    for (let t = 0; t < CIRCUIT_LAP; t += 3) {
+    for (let t = 0; t < c.lap; t += 3) {
       circuitPoint(c, t, pt);
       assert.ok(waterAt(pt.x, pt.z) > 10, 'water by a circuit');
     }
@@ -916,9 +923,10 @@ test('no animal is put in a circuit, on its spur or on a berm wall', async () =>
   const pt = {};
   for (const c of circuits) {
     assert.ok(blocked(c.x, c.z), 'the infield');
-    for (let t = 0; t < CIRCUIT_LAP; t += 4) {
+    for (let t = 0; t < c.lap; t += 4) {
       circuitPoint(c, t, pt);
-      assert.ok(blocked(pt.x, pt.z) && blocked(pt.x + (pt.x - c.x) * 0.3, pt.z + (pt.z - c.z) * 0.3));
+      const out = 4 / Math.hypot(pt.x - c.x, pt.z - c.z); // (4 m outside the centre line, on the wall or the pad beyond it)
+      assert.ok(blocked(pt.x, pt.z) && blocked(pt.x + (pt.x - c.x) * out, pt.z + (pt.z - c.z) * out));
     }
     for (const f of [0.35, 0.5, 0.75]) assert.ok(blocked(c.xJ + (c.qx - c.xJ) * f, c.zJ + (c.qz - c.zJ) * f), 'the spur');
   }

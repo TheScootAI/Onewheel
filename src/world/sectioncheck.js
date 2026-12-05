@@ -58,12 +58,12 @@ function pumpReasons(w) {
   const at = (q) => Math.round(q.a);
   const miss = w.sites.filter((q) => !q.fits);
   if (miss.length) out.push({ severity: 'warn', rule: 'world-fit', s: miss[0].a, message: `the edited pump circuit fits at ${w.fit} of ${w.of} pump tracks: at ${miss.map(at).join(', ')} the world's own loop stays (${miss[0].why})` });
-  if (rMin < 7) out.push({ severity: 'warn', rule: 'world-tight', s: null, message: `a ${rMin} m turn is tighter than the world's 7 m: riders over about 12 mph leave it` });
+  if (rMin < 7) out.push({ severity: 'warn', rule: 'world-tight', s: null, message: `a ${rMin} m turn is tighter than 7 m (the old loop's; the world's are 14 m): riders over about 12 mph leave it` });
   const vHop = Math.sqrt(G / ((d.rollerH / 2) * Math.pow((2 * Math.PI) / spacing, 2)));
-  if (spacing < 5 || vHop < 7) out.push({ severity: 'warn', rule: 'world-hop', s: null, message: `rollers ${spacing.toFixed(1)} m apart and ${d.rollerH.toFixed(2)} m high throw a board off their crests from ${(vHop * 2.23694).toFixed(0)} mph (the world's: 8 m apart, 17 mph)` });
+  if (spacing < 5 || vHop < 7) out.push({ severity: 'warn', rule: 'world-hop', s: null, message: `rollers ${spacing.toFixed(1)} m apart and ${d.rollerH.toFixed(2)} m high throw a board off their crests from ${(vHop * 2.23694).toFixed(0)} mph (the world's: 12 m apart, 0.52 m high, 24 mph)` });
   if (rMax >= 10 || spacing > 9) out.push({ severity: 'warn', rule: 'world-stall', s: null, message: `${rMax >= 10 ? `turns of ${rMax} m` : `rollers ${spacing.toFixed(1)} m apart`}: pumping alone will not carry a rider round; it needs a little lean` });
   const cut = Math.max(0, ...w.sites.filter((q) => q.fits).map((q) => q.cut));
-  if (cut > 6) out.push({ severity: 'warn', rule: 'world-cut', s: null, message: `${cut.toFixed(1)} m of earth moved for a pad (the world's worst is 5.0 m): a deep cutting or a tall bank beside the loop` });
+  if (cut > 6.5) out.push({ severity: 'warn', rule: 'world-cut', s: null, message: `${cut.toFixed(1)} m of earth moved for a pad (the world's worst is 6.0 m, at z 20018): a deep cutting or a tall bank beside the loop` });
   // the edited circuits themselves: no step anywhere a wheel goes, and the trail's own tread as it was
   const pt = {};
   let step = null;
