@@ -87,3 +87,51 @@ export class Adaptive {
     return true;
   }
 }
+
+// ---- The low frame rate warning ----
+// When the ladder above has nothing left to give and the game is still slow, the player is told
+// once to pick a lower Detail (a reload: quality.js). Pure: tests/lowfps.test.mjs drives it.
+export const LOWFPS_FPS = 32; // the average over a window below this is "low" (32, not 30: a device that caps rAF at 30, such as iOS Low Power Mode, averages just under 30.0 and must be caught)
+export const LOWFPS_WINDOW = 6; // seconds of riding on the last rung, held back by nothing, that are averaged
+export const LOWFPS_HITCH = 0.25; // a frame longer than this (a tab in the background, a stall) is not counted at all
+export const LOWFPS_MS = 8000; // how long the note stays up
+
+/** The Detail to suggest instead of `name`: the next one down, or null (Low has none, and Ultra Lite is gone). */
+export function lowerDetail(name) {
+  return { ultra: 'High', high: 'Medium', medium: 'Low' }[name] || null;
+}
+export function lowFpsText(name) {
+  const to = lowerDetail(name);
+  return to ? `Low frame rate. Try Detail: ${to} (title screen, ride settings), or turn off Low Power Mode` : '';
+}
+
+export class LowFps {
+  /** @param quality the preset's name   @param shownFor the preset the warning was last shown for ('' = never this session) */
+  constructor(quality, shownFor = '') {
+    this.quality = quality;
+    this.armed = !!lowerDetail(quality) && shownFor !== quality; // shown once per session, again only after a quality change
+    this.t = 0;
+    this.frames = 0;
+  }
+  /** Feed one frame. @param atLast the ladder is on its last rung @param held adaptive.ignore > 0: loading, a fade, a resize
+   *  @returns true once, when the warning should be shown */
+  update(dt, atLast, held = false) {
+    if (!this.armed) return false;
+    if (!atLast || held) {
+      this.t = this.frames = 0;
+      return false;
+    }
+    if (dt > LOWFPS_HITCH) return false;
+    this.t += dt;
+    this.frames++;
+    if (this.t < LOWFPS_WINDOW) return false;
+    const slow = this.frames / this.t < LOWFPS_FPS;
+    this.t = this.frames = 0;
+    if (slow) this.armed = false;
+    return slow;
+  }
+  /** A fall, a ride over or a pause: start the window afresh. */
+  reset() {
+    this.t = this.frames = 0;
+  }
+}

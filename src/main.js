@@ -34,7 +34,7 @@ import { Landmarks } from './world/landmarks.js';
 import { Skills } from './world/skills.js';
 import { Wildlife } from './world/wildlife.js';
 import { Traffic } from './world/traffic.js';
-import { Adaptive, makeLadder } from './adapt.js';
+import { Adaptive, makeLadder, LowFps, lowFpsText, LOWFPS_MS } from './adapt.js';
 import { Forest } from './world/forest.js';
 import { GroundCover, loadProps } from './world/groundcover.js';
 import { valleyCardsOn } from './world/meadowcards.js';
@@ -1808,6 +1808,25 @@ async function boot() {
     /* storage may be unavailable */
   }
   const adaptive = new Adaptive(makeLadder(quality), savedRung);
+  const LOWFPS_KEY = 'tf-lowfps'; // (sessionStorage) the preset the low frame rate note was last shown for
+  let lowShown = '';
+  try {
+    lowShown = sessionStorage.getItem(LOWFPS_KEY) || '';
+  } catch {
+    /* storage may be unavailable */
+  }
+  const lowFps = new LowFps(quality.name, lowShown);
+  function showLowFps() {
+    const text = lowFpsText(quality.name);
+    if (!text) return;
+    hud.notice(text, LOWFPS_MS);
+    try {
+      sessionStorage.setItem(LOWFPS_KEY, quality.name);
+    } catch {
+      /* storage may be unavailable */
+    }
+  }
+  let lowPreview = params.has('lowfps') && !!lowFpsText(quality.name) ? 4 : 0; // (a preview: ?lowfps=1 shows it after 4 s of riding, without the slow frames; not on Low, which has no lower Detail)
   const maxPixelRatio = () => renderRatio(quality, innerWidth, innerHeight, devicePixelRatio, quality.touch); // (an iPad's Ultra has a pixel budget: quality.js TOUCH)
   let pixelRatio = maxPixelRatio() * adaptive.level.scale;
   // On the title screen the picks sit over the lower middle, where the rider stands: the scene is
@@ -2407,6 +2426,15 @@ async function boot() {
     if (state === 'workshop') workshop.render();
     else render(dt);
     if (!maxFrames && state === 'riding' && adaptive.update(dt)) applyLevel();
+    if (!maxFrames && state === 'riding') {
+      // still slow with nothing left to shed: say so once (adapt.js LowFps; ?lowfps=1 shows it at once)
+      const hurt = sim.crashed || rider.fall.active || respawning || cardOpen;
+      if (hurt) lowFps.reset();
+      else if (lowPreview > 0 && (lowPreview -= dt) <= 0) {
+        lowPreview = 0;
+        showLowFps();
+      } else if (lowFps.update(dt, adaptive.rung >= adaptive.rungs.length - 1, adaptive.ignore > 0)) showLowFps();
+    }
     frames++;
     if (frames === 2) {
       hud.doneLoading();

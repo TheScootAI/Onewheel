@@ -349,6 +349,11 @@ Details: `style-watercolor.md`.
 Must not break (all four): Original's shader text byte for byte; Original's colliders (the collider hash); one style knob at a time (`STYLE` / `ART` / `PAPER_STYLE`, `timeofday.js`).
 Details: `style-cartoon.md`, `style-storybook.md`, `style-pixar.md`, `style-lowpoly.md`.
 
+### Low frame rate warning
+(the owner: "can you give the player a warning that the frame rate is low and they should adjust the settings?") `adapt.js` `LowFps`, `hud.notice`, `main.js`; `tests/lowfps.test.mjs`.
+Once the ladder is spent and the average stays under 32 fps for 6 s riding: a note names the next Detail down. Must not break: once per session (again after a Detail change); never on Low, never in a fall; no input blocked; `?lowfps=1` previews.
+Details: `docs/features/lowfps.md`.
+
 ### Headlight
 (the owner: "How hard would it be to have the lights in the front of the onewheel actually cast light on the sunset setting? There are some points that are a bit dark and it would look cool to have the headlight showing light. But is that costly for the GPU?"; "Yes go ahead with both") Sunset, High and Ultra: one SpotLight, no shadows. `timeofday.js` `headlightWanted`, `board.js` `addHeadlight`; `headlight.test`.
 Then: "The race a little to hard now. ... Also the light is great. I think it needs to light the ground less and light the distance more. I was riding into the the sunset and the ground was all lit up, seemed like I would not be able to see the light there in that situation. It is good, just some tweaks.": a narrow beam aimed far out.
