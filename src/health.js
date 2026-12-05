@@ -68,6 +68,7 @@ export const CAUSE_FACTOR = {
   landing: 1.0,
   nosedive: 1.3,
   pileup: PILEUP_FACTOR, // ran into someone who was down (pileup.js): 0.8, slapstick, a soft landing on a friend
+  varial: 0.8, // a body varial landed with the stick still the old way (physics.js "body varial"): leaned off the board's way, a modest fall by speed
   tail: 1.4, // the tail dragged down a steep face and the rider did not commit (physics.js "Tail drag"): down hard, plus TAIL_BASE, at most TAIL_MAX
 };
 // A tail drag's fall (the owner: "The rider must commit and lean forward or go down hard!"): thrown backwards down a steep
@@ -90,7 +91,7 @@ export function nosediveDamage(mph, tableDamage) {
 export const FALL_NAME = {
   nosedive: 'a nosedive', tree: 'a tree', rock: 'a rock', landing: 'a hard landing', sideways: 'a sideways landing', rut: 'the ruts',
   water: 'a splash', cabin: 'a cabin wall', sign: 'a trail sign', landmark: 'a landmark', rail: 'a bridge rail', brush: 'the bushes', wobble: 'a speed wobble',
-  pileup: 'a pile-up', tail: 'a dragging tail',
+  pileup: 'a pile-up', tail: 'a dragging tail', varial: 'a body varial',
 };
 
 /** Monotone cubic through table points (x ascending); linear beyond the last two. */

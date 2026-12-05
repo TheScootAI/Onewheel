@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { pickQuality, renderRatio, saveQuality } from './quality.js';
-import { applyControls } from './controls.js';
+import { applyControls, varialOn } from './controls.js';
 import { Environment, installShaderPatches, shared } from './world/env.js';
 import { Terrain, makeTerrainMaterial, GROUND_LAYERS } from './world/terrain.js';
 import { trailAhead, trailDX, trailX, nearestTrail, placeAt, setCourse, setSection, setTutorialField, LOOKOUTS, PLACE_PERIOD } from './world/land.js';
@@ -38,7 +38,7 @@ import { Adaptive, makeLadder } from './adapt.js';
 import { Forest } from './world/forest.js';
 import { GroundCover, loadProps } from './world/groundcover.js';
 import { valleyCardsOn } from './world/meadowcards.js';
-import { aimOffset, BoardSim, laneOffset, steerToward, trailAim, trailSpeed, SW_HZ, speedScale, worldDt, SPEED_SCALE, SPEED_SCALE_KEY, JUMP_BUFFER, COYOTE, HIT_STOP, airPace, airStretch, AIR_STRETCH, PRELOAD_HOP } from './rider/physics.js';
+import { aimOffset, BoardSim, laneOffset, steerToward, trailAim, trailSpeed, SW_HZ, speedScale, worldDt, SPEED_SCALE, SPEED_SCALE_KEY, JUMP_BUFFER, COYOTE, HIT_STOP, VARIAL_SAFE_V, airPace, airStretch, AIR_STRETCH, PRELOAD_HOP } from './rider/physics.js';
 import { makeBoard, poseBoard, setBoardColors, addHeadlight, aimHeadlight } from './rider/board.js';
 import { GUARD_COLORS, GUARD_FALLBACK, STYLE_KEY, TUNE_KEY, parseTune, serialiseTune, bumperColor, parseStyle, railColor, serialiseStyle } from './boardstyle.js';
 import { Workshop, restAngle } from './workshop.js';
@@ -706,6 +706,12 @@ async function boot() {
   const controlButtons = [...document.querySelectorAll('#controlsPick button[data-c]')];
   function setControls(c, save = true) {
     controls = applyControls(sim, c);
+    // (a rider left in the switch stance by a varial stands regular again where varials are off: Redwood's tap is its old one)
+    if (!varialOn(controls, { tutorial: TUTORIAL })) {
+      sim.stance = 1;
+      sim.varialGrace = 0;
+      sim.varialDue = false;
+    }
     // (input.steerOnly stays off: Redwood has the speed stick now, so touch splits the screen as in Skyline)
     for (const b of controlButtons) b.classList.toggle('sel', b.dataset.c === controls);
     refreshMenu();
@@ -897,6 +903,16 @@ async function boot() {
   sim.onBoost = () => {
     hud.toast('Boosted bonk!', 800); // the stick pushed forward as the button was let go
     rumble.play('boost');
+  };
+  // the body varial (physics.js header; docs/features/body-varial.md): a tap of jump in Skyline spins the rider to the other
+  // stance; the first few, moving, say what to do with the stick (only moving: standing still it does not matter)
+  const VARIAL_TIPS = 3; // varials (moving) that get the toast
+  let varialTips = 0;
+  sim.onVarial = (phase) => {
+    if (phase === 'start') rumble.play('hop', 0.5);
+    if (phase !== 'start' || Math.abs(sim.v) <= VARIAL_SAFE_V || varialTips >= VARIAL_TIPS) return;
+    varialTips++;
+    hud.toast(sim.stance > 0 ? 'Switch! Reverse the stick' : 'Back to regular! Reverse the stick', 1600);
   };
 
   // --- voices: what chatter.js hears about, and playing what it decides
@@ -1884,12 +1900,17 @@ async function boot() {
     // moves, from the input it is about to get, so a push forward is ridden this very step (the foot only follows)
     const so = rider.stepOff;
     so.enabled = state === 'riding';
-    so.step(dt, { v: sim.v, grounded: sim.grounded, busy: sim.crashed || rider.fall.active || rider.rise > 0 || respawning || ambulance.holds, thr: inp.thr, steer: inp.steer, jump: inp.jump, decel: -(sim.accel || 0) * Math.sign(sim.v) * SCALE });
+    const offBefore = so.state !== 'on'; // (a press now steps the rider back on: never a varial, below)
+    so.step(dt, { v: sim.v, grounded: sim.grounded, busy: sim.crashed || rider.fall.active || rider.rise > 0 || respawning || ambulance.holds || sim.varial > 0, thr: inp.thr * sim.stance, steer: inp.steer, jump: inp.jump, decel: -(sim.accel || 0) * Math.sign(sim.v) * SCALE });
     sim.quickStop = so.braking;
     sim.stoodOff = so.state === 'off'; // (audio.js: the motor's hum stops while the rider stands beside the board)
     // the tail drags down a steep face (physics.js "Tail drag"): the player's board, while riding (not on the title
     // screen's backdrop); ?tail=0 turns it off
     sim.tailDrag = state === 'riding' && tailOn;
+    // a tap of jump is a body varial: the player in Skyline, riding, never the tutorial (controls.js varialOn). The press
+    // that steps the rider back onto the board (stepped off at a stop) is never one.
+    sim.bodyVarial = varialOn(controls, { tutorial: TUTORIAL, riding: state === 'riding' });
+    if (inp.jump && !sim.jumpHeld && offBefore) sim.varialBlock = true;
     friends.stepOffOn = state === 'riding';
     if (TUTORIAL) tutHelp(dt); // (step 1: Michelle holding Pixie's hands; before the friends' steps and the poses)
     while (acc >= FIXED_STEP) {

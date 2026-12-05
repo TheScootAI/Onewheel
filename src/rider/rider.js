@@ -76,6 +76,9 @@ const _inv = new THREE.Matrix4();
 const _mt = new THREE.Vector3();
 const MIRROR_PAIRS = [['hipL', 'hipR'], ['kneeL', 'kneeR'], ['ankL', 'ankR'], ['toeL', 'toeR'], ['shL', 'shR'], ['elL', 'elR'], ['haL', 'haR']];
 
+/** m the body rises at the top of a body varial's spin (a look only: physics.js "body varial" keeps the board on the ground). */
+export const VARIAL_LIFT = 0.22;
+
 /** Riders who stand goofy (right foot forward, chest facing the left of travel). Regular is left foot forward. */
 export const GOOFY = new Set(['trooper', 'ranger']);
 const _d = v();
@@ -252,6 +255,7 @@ export class Rider {
     this.peer = 0; // 1 = standing at the lip of a steep drop, looking down it (friends.js sets it; eased into `peering`)
     this.peering = 0;
     this.goofy = false; // right foot forward: the regular pose, mirrored (see _pose)
+    this.switchPose = false; // facing the tail after a body varial: the stance's mirror on top (see _varial)
     this.offStyle = 'side'; // how this character steps off at a stop (OFF_STYLE: main.js / friends.js set it with goofy)
     this._ms = { lean: 0, steer: 0, yawRate: 0, preload: 0, absorb: 0 };
     this.t = 0;
@@ -394,6 +398,13 @@ export class Rider {
       Object.assign(lower, { ankL: 0.6, ankR: 0.6, toeL: 0.6, toeR: 0.6, kneeL: 0.8, kneeR: 0.8 });
       side = (sim.rutSide || 1) * 1.8;
       drop = -1.2;
+    } else if (cause === 'varial') {
+      // landed a body varial with the stick still the old way: leaned off the back of the board's way, the board shoots on
+      // from under the feet and the body sits down behind it
+      Object.assign(lower, { ankL: 1.1, ankR: 1.1, toeL: 1.1, toeR: 1.1, kneeL: 0.85, kneeR: 0.85, hipL: 0.6, hipR: 0.6, pelvis: 0.55 });
+      upper = 0.45;
+      pitch = -0.1;
+      drop = -0.8;
     } else if (cause === 'rail') {
       // square into a long bridge's rail (physics.js RAIL_CRASH): the board is turned along it, the feet stop
       // with it and the body is pitched down onto the deck, never over the rail (ragdoll.js runs into it too)
@@ -444,6 +455,7 @@ export class Rider {
     } else {
       this.root.position.set(sim.x, sim.y, sim.z);
       this.root.rotation.set(0, sim.yaw, 0);
+      this._varial(sim);
       const mi = this._mi;
       mi.v = sim.v;
       mi.steer = sim.steer;
@@ -454,13 +466,35 @@ export class Rider {
       mi.absorb = sim.absorb;
       mi.jumpHeld = sim.jumpHeld;
       mi.rough = sim.rough;
-      mi.busy = !!sim.crashed || this.rise > 0 || this.peer > 0 || this.peering > 0.05;
+      mi.busy = !!sim.crashed || this.rise > 0 || this.peer > 0 || this.peering > 0.05 || (sim.varial || 0) > 0;
       this.motion.step(dt, mi);
       this._pose(sim, dt);
       if (this.hold.w > 0) this._holdHands();
       if (this.rise > 0) this._rise(dt);
     }
     this._place();
+  }
+
+  /**
+   * The body varial (physics.js "body varial"; docs/features/body-varial.md): the whole body turns half a turn about the
+   * wheel's upright and rises VARIAL_LIFT at the top, the board left as it is. Switch stance (sim.stance -1) is the
+   * other stance's mirror (goofy for a regular rider): facing the tail is the mirror of facing the nose. Half way round
+   * the pose changes to the stance it lands in, turned back the half turn still to go, so it comes down already in it.
+   */
+  _varial(sim) {
+    let flip = (sim.stance ?? 1) < 0;
+    const p = sim.varial || 0;
+    if (p > 0) {
+      const e = (1 - Math.cos(Math.PI * p)) / 2; // eased round
+      let a = Math.PI * e;
+      if (e >= 0.5) {
+        flip = !flip;
+        a -= Math.PI;
+      }
+      this.root.rotation.y += a;
+      this.root.position.y += VARIAL_LIFT * 4 * p * (1 - p);
+    }
+    this.switchPose = flip;
   }
 
   /** Has the thrown rider come to rest? */
@@ -475,7 +509,7 @@ export class Rider {
    * and right, so the right foot ends up forward and the skinned character keeps its own anatomy.
    */
   _pose(sim, dt) {
-    if (!this.goofy) return this._solve(sim, dt);
+    if (this.goofy === this.switchPose) return this._solve(sim, dt); // (regular; or goofy in switch stance: the same pose)
     const m = this._ms;
     m.lean = -sim.lean - (sim.wobbleRoll || 0);
     m.wobbleRoll = 0; // (folded into the mirrored lean)

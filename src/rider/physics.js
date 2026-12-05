@@ -126,6 +126,22 @@
 //     - `coyote`: a press made within coyote of the wheel leaving the ground by itself (a lip, a drop, the crest of
 //       a roller: tuck 0, never after a jump) and let go as a tap (within PRELOAD_TAP) gets the lip hop at that
 //       release, even past LIP_LATE. LIP_LATE (a release in the window) is as it was. Once per flight (tuck).
+//   * the body varial (the owner, 2026-12-05: "A quick tap of jump should do a body varial.  Body Varial: Jump flat-footed
+//     and spin your body 180 degrees in the air while the board stays put, landing in your switch stance. But to make it
+//     harder i say since you are now in switch position the left stick should be reversed.  So you would have to press
+//     jump, while in the air reverse the left stick to keep momentum, otherwise you go down.  Easy when standing still,
+//     harder at speed."; docs/features/body-varial.md). Only with `bodyVarial` (main.js: the player, Skyline, riding, never
+//     the tutorial; false: the friends, Redwood, every test that does not ask, bit for bit as before). A release on the
+//     ground of a press held no longer than VARIAL_TAP is a varial, at any speed (a standstill too), unless it is a bonk
+//     (released against a rock or root, or waiting for one ahead: a wait that finds none ends in a varial) or the wheel
+//     rolls off a lip within LIP_LATE of it (then the lip hop, and no varial). The board never leaves the ground for it: for
+//     VARIAL_TIME the rider is off the deck (`varial` 0..1, rider.js spins the body and lifts it VARIAL_LIFT), so the lean and the steer
+//     ease to nothing and the board rolls on as it was going; a release in the spin does nothing. Then `stance` flips
+//     (+1: the front foot on the nose, -1: the switch stance) and the throttle stick is read through it (below), so
+//     the stick that drove now leans the rider against the way of travel. For VARIAL_GRACE after the landing such a
+//     lean is held at nothing (no braking on it), and then, still past VARIAL_WRONG against the way of travel faster
+//     than VARIAL_SAFE_V, the rider goes down (cause 'varial'). Reversed in the air or in the grace: the ride goes on.
+//     Respawning (reset) stands the rider regular again.
 // Body (the owner: "i think the collision with objects (rocks, boulders, trees, etc) is for the board only and
 // not the rider. If either hit things you should fall."; docs/features/body-collision.md). The board is a
 // BOARD_R circle at the wheel; a rider standing upright is inside that column, so upright nothing changes.
@@ -152,6 +168,10 @@
 //     or switch, so yawRate = -steer * rate in both cases.
 //   * lean > 0 tips toward board +X; latAccel is the acceleration along board +X.
 //   * v is signed along the nose; travelSign is +1 riding forward, -1 riding switch.
+//   * stance is which end of the board the rider faces: +1 the nose (as ever), -1 the tail (after a body varial). It is
+//     not the way of travel: the board goes on the way it went. The throttle stick (input.thr, input.kick: + toward the
+//     rider's front) leans the rider toward board +Z times stance; everything below reads that lean, so all the speed
+//     laws, mirrored by travelSign, hold in either stance.
 
 import { surfaceHeight, nearestTrail, obstacleAt, railCollide, waterAt, trailAhead, trailDX, trailX, trailHeading, trailLength, steepAhead, rutAhead, wanderOnly, TRAIL_HALF_WIDTH } from '../world/land.js';
 import { skillWide, skillWall } from '../world/skillplan.js';
@@ -306,6 +326,12 @@ export const PRELOAD_TIME = 0.6; // s held (on the ground) for a full preload
 // and then release without hitting something to bonk, I should just stand back up, not actually ollie.  The board is to
 // heavy for that."). false: that (BoardSim.preloadHop's default); true: the old hop on plain ground (main.js ?preloadhop=1).
 export const PRELOAD_HOP = false;
+// The body varial (see the header; docs/features/body-varial.md). Wall seconds (times BoardSim.clock).
+export const VARIAL_TAP = 0.18; // s: a press let go on the ground within this is a varial (longer: the preload's stand-up or bonk)
+export const VARIAL_TIME = 0.42; // s the rider is off the deck, spinning
+export const VARIAL_GRACE = 0.35; // s after landing to reverse the stick before a lean the wrong way throws the rider
+export const VARIAL_SAFE_V = 0.9; // m/s (2 mph): slower than this a wrong lean is never a fall
+export const VARIAL_WRONG = 0.3; // of full lean against the way of travel, after the grace: the fall
 const LIP_LOOK = 0.15; // s ahead a preloaded release's wheel-left-the-ground is judged (_isLip) ...
 const LIP_GAP = 0.08; // m: ... a lip when the ground is this far below the board's own flight by then (a roller's crest is not)
 export const PRELOAD_GAIN = 0.15; // a full preload makes the launch this much bigger (hop and bonk alike)
@@ -834,6 +860,8 @@ export class BoardSim {
     this.preloadHop = PRELOAD_HOP; // true: a preloaded release on plain ground hops (the old ollie); false: the rider stands up (PRELOAD_HOP)
     this.jumpBuffer = 0; // s: a tap in the air this long before touchdown hops on landing (JUMP_BUFFER; 0: off, the friends)
     this.coyote = 0; // s: a tap pressed this long after rolling off a lip still hops (COYOTE; 0: off, the friends)
+    this.bodyVarial = false; // true: a tap of jump on the ground is a body varial (see the header; main.js: the player in Skyline)
+    this.onVarial = null; // ('start' | 'land' | 'lip'): a varial began, the rider landed it (stance flipped), or a lip took it over
     this.onTail = null; // ('dropin' | 'scrape' | 'clear'): see "Tail drag"
     this.reset(s);
   }
@@ -920,6 +948,15 @@ export class BoardSim {
     this.pressCoyote = false; // ... within `coyote` of rolling off a lip (no jump yet this flight)
     this.bufferAge = Infinity; // s since a buffered tap in the air was let go (Infinity: none waiting)
     this.buffered = 0; // hops the jump buffer has given (tests)
+    // the body varial (see the header): all at rest unless `bodyVarial`
+    this.stance = 1; // +1 facing the nose, -1 switch stance (see Conventions)
+    this.varial = 0; // 0..1 through the spin (0: none; rider.js)
+    this.varialT = 0; // s of spin left
+    this.varialGrace = 0; // s left to reverse the stick after landing one
+    this.varialDue = false; // the grace is over: judge the lean on the ground
+    this.varialArmed = false; // a varial's tap is waiting for a rock ahead (jumpWait): no rock, a varial
+    this.varialBlock = false; // this press is not a varial (main.js: it stepped the rider back onto the board)
+    this.varials = 0; // varials landed (tests)
     // consequence (see the header)
     this.wobbleRoll = 0; // rad of roll the board and rider rock by right now (the pose reads it; the camera does not)
     this.wob = 0; // severity of the knock's wobble ...
@@ -1105,11 +1142,25 @@ export class BoardSim {
       this.wob = this.swA = this.speedWobble = 0;
       this.landWait = null;
       this.absorb = 0;
+      this.varial = this.varialT = this.varialGrace = 0;
+      this.varialDue = this.varialArmed = false;
       return;
     }
 
+    // --- the throttle stick, read through the stance (see Conventions: +1 as ever, -1 after a body varial)
+    const st = this.stance;
+    const thrSt = st * input.thr;
+    const kickSt = st * (input.kick || 0);
+    this._thrSt = thrSt;
+    if (this.varialT > 0 || this.varialGrace > 0 || this.varialDue) {
+      this._varialStep(dt);
+      if (this.crashed) return;
+    }
+    const spinning = this.varialT > 0;
+
     // --- rider input is a body lean, which takes time to develop
-    let thrIn = input.thr;
+    let thrIn = spinning ? 0 : thrSt; // (off the deck in a varial: no lean at all)
+    if (this.varialGrace > 0 && this.travelSign * thrIn < 0) thrIn = 0; // (just landed switch: a lean the wrong way is held at nothing until the grace is out)
     if (this.vCap !== null) {
       // Redwood's top speed (REDWOOD_MAX): the lean toward the way of travel eases off near it and brakes past it
       const sw = this.travelSign;
@@ -1120,7 +1171,8 @@ export class BoardSim {
     if (qs) thrIn = -this.travelSign * QS_LEAN * smoothstep(0.5, 3, this.travelSign * this.v);
     const lt = this.grounded ? dt : dt / this.pace; // (in the air the body leans on the wall clock, see `pace`: a lean made in a jump is no further on at the landing)
     this.thr = damp(this.thr, thrIn, Math.abs(thrIn) > Math.abs(this.thr) ? 4.5 : 7, lt);
-    this.steer = damp(this.steer, steerShape(input.steer, this.steerGain), Math.abs(input.steer) > Math.abs(this.steer) ? 6 : 8, lt);
+    if (spinning) this.steer = damp(this.steer, 0, 8, lt); // (off the deck: nobody carves; the board rolls on straight)
+    else this.steer = damp(this.steer, steerShape(input.steer, this.steerGain), Math.abs(input.steer) > Math.abs(this.steer) ? 6 : 8, lt);
     const jumpReleased = !input.jump && this.jumpHeld;
     if (input.jump && !this.jumpHeld) {
       // a press (game feel, see the header): where it went down decides the buffer and coyote windows
@@ -1135,8 +1187,8 @@ export class BoardSim {
       if (this.grounded) this.jumpHold += dt; // (in the air the charge holds where it was)
       this.preload = clamp((this.jumpHold / this.clock - PRELOAD_TAP) / (PRELOAD_TIME - PRELOAD_TAP), 0, 1);
     }
-    this.fwdAge = (input.kick || 0) * this.travelSign > KICK_FWD ? 0 : this.fwdAge + dt;
-    this._pull(dt, -(input.kick || 0) * this.travelSign);
+    this.fwdAge = kickSt * this.travelSign > KICK_FWD ? 0 : this.fwdAge + dt;
+    this._pull(dt, -kickSt * this.travelSign);
     if (this.crashed) return; // (a landing that waited for a pull and got none: thrown; the riderless board's own step takes over next time)
 
     // --- surface
@@ -1218,7 +1270,7 @@ export class BoardSim {
       // The grade is measured over 4 m and smoothed, so a roller or a kicker's lip does not move it.
       this.grade = damp(this.grade, this._gradeHere(), 2.5, dt);
       this.noseV = noseSpeed(this.grade);
-      const inLean = qs ? -1 : sw * (this.vCap !== null ? thrIn : input.thr); // (a quick stop is easing off; Redwood: the capped lean, which brakes over the cap, so it never builds overload)
+      const inLean = qs ? -1 : sw * (this.vCap !== null ? thrIn : spinning ? 0 : thrSt); // (a quick stop is easing off; Redwood: the capped lean, which brakes over the cap, so it never builds overload)
       if (sa > this.noseV && inLean > 0) this.overload += (dt / this.clock) * (NOSE_RATE[0] + NOSE_RATE[1] * (sa - this.noseV));
       else this.overload -= (dt / this.clock) * 0.9;
       this.overload = clamp(this.overload, 0, 1);
@@ -1805,7 +1857,7 @@ export class BoardSim {
     if (this.swA > 0) {
       this.swT += dt;
       const sa = this.travelSign * this.v;
-      const lean = this.travelSign * input.thr;
+      const lean = this.travelSign * this._thrSt; // (the stick through the stance: see Conventions)
       const held = this.swT < SW_HOLD * this.clock; // (it swings at its starting size first, whatever the rider does)
       if (!held && !this.swSaved && (lean <= SW_EASE || this.quickStop || sa < SW_SAVE_V || (input.jump && this.grounded))) {
         this.swSaved = true;
@@ -1997,7 +2049,12 @@ export class BoardSim {
       this.jumpWait -= dt;
       // nothing turned up in time (steered round it, or it was further than it looked): just hop
       if (this.jumpWait <= 0) {
-        if (this.grounded && (this.charge === 0 || this.preloadHop)) this._pop(0);
+        if (this.varialArmed) {
+          // a varial's tap that waited for a rock that never came: the varial, now (in the air by then: nothing)
+          this.varialArmed = false;
+          this.charge = this.preload = 0;
+          if (this.grounded) this._varialGo();
+        } else if (this.grounded && (this.charge === 0 || this.preloadHop)) this._pop(0);
         else this._standUp(); // (in the air by then: the chance has gone; or preloaded, with no rock: PRELOAD_HOP)
       }
     }
@@ -2016,7 +2073,10 @@ export class BoardSim {
       if (this.bufferAge > this.jumpBuffer * this.clock) this.bufferAge = Infinity;
       else if (this.grounded && !this.jumpHeld && !this.landWait && this.tuck === 0 && this.jumpWait <= 0) {
         this.bufferAge = Infinity;
-        if (Math.abs(this.v) >= JUMP_MIN_SPEED) {
+        if (this.bodyVarial) {
+          this.buffered++;
+          this._varialGo(); // (a tap is a varial: the buffered one too)
+        } else if (Math.abs(this.v) >= JUMP_MIN_SPEED) {
           this.charge = 0;
           this.buffered++;
           this._pop(0);
@@ -2030,6 +2090,15 @@ export class BoardSim {
     this.releaseAge = 0;
     this.boostArm = this.fwdAge <= BOOST_WINDOW * this.clock;
     this.boostDue = 0;
+    // a body varial's tap (see the header): let go on the ground within VARIAL_TAP of the press, not the press that stepped
+    // the rider back on (varialBlock), not in a spin already
+    let tap = false;
+    if (this.bodyVarial) {
+      tap = this.grounded && !this.varialBlock && this.varialT === 0 && this.pressAge <= VARIAL_TAP * this.clock;
+      this.varialBlock = false;
+      if (this.varialT > 0) return; // (a release in the spin does nothing)
+      if (tap && Math.abs(this.v) < JUMP_MIN_SPEED) return this._varialGo(); // (standing still: a varial, the easy way)
+    }
     if (Math.abs(this.v) < JUMP_MIN_SPEED) return;
     if (!this.grounded) {
       // just rolled off a lip: a slightly late release still gets its hop, once (or a tap pressed in time: `coyote`)
@@ -2051,8 +2120,13 @@ export class BoardSim {
       if (this.obstacles && obstacleAt(this.x + sn * reach * (i / n), this.z + cs * reach * (i / n)) > 0) {
         this.jumpWait = JUMP_EARLY * this.clock * (i / n) + 0.03;
         this.preload = charge;
+        if (tap) this.varialArmed = true; // (a bonk wins; if no rock comes, the varial)
         return;
       }
+    }
+    if (tap) {
+      this.charge = 0;
+      return this._varialGo();
     }
     if (charge > 0 && !this.preloadHop) {
       // preloaded, nothing to bonk: no ollie ("The board is to heavy for that."). The rider stays loaded for JUMP_EARLY in
@@ -2064,6 +2138,50 @@ export class BoardSim {
       return;
     }
     this._pop(0);
+  }
+
+  /** Start a body varial (see the header): the rider leaves the deck and spins; the board stays on the ground. */
+  _varialGo() {
+    if (this.varialT > 0) return;
+    this.varialT = VARIAL_TIME * this.clock;
+    this.varial = 1e-6; // (begun: rider.js reads > 0)
+    this.varialGrace = 0;
+    this.varialDue = false;
+    this.preload = this.charge = 0;
+    if (this.onVarial) this.onVarial('start');
+  }
+
+  /** The varial under way, its landing, and the grace after it (see the header). Called at the top of step while any is on. */
+  _varialStep(dt) {
+    if (this.varialT > 0) {
+      const T = VARIAL_TIME * this.clock;
+      // rolled off a lip just after the tap: the lip hop it would have been, and no varial (lips keep their hops)
+      if (!this.grounded && this.tuck === 0 && T - this.varialT <= LIP_LATE * this.clock && this._isLip()) {
+        this.varial = this.varialT = 0;
+        this._lipHop(0);
+        if (this.onVarial) this.onVarial('lip');
+        return;
+      }
+      this.varialT = Math.max(0, this.varialT - dt);
+      this.varial = this.varialT > 0 ? Math.max(1e-6, 1 - this.varialT / T) : 0;
+      if (this.varialT > 0) return;
+      // down on the deck facing the other way
+      this.stance = -this.stance;
+      this.varials++;
+      this.varialGrace = VARIAL_GRACE * this.clock;
+      if (this.onVarial) this.onVarial('land');
+      return;
+    }
+    if (this.varialGrace > 0) {
+      this.varialGrace -= dt;
+      if (this.varialGrace > 0) return;
+      this.varialGrace = 0;
+      this.varialDue = true;
+    }
+    if (!this.varialDue || !this.grounded) return; // (in the air by then: judged on touchdown)
+    this.varialDue = false;
+    // still leaning the way the stick drove before the spin, against the way of travel: down
+    if (this.travelSign * this.v > VARIAL_SAFE_V && this.travelSign * this._thrSt < -VARIAL_WRONG) this.crash('varial');
   }
 
   /** The hop added in the air just off a lip (LIP_LATE, coyote, or a preloaded release that waited for the lip: lipWait). */
@@ -2106,6 +2224,7 @@ export class BoardSim {
     const kick = bonk * BONK_KICK * (this.contactH / BONK_REF_H) * smoothstep(1.5, 5, speed);
     const up = Math.min(UP_MAX, (V_HOP + kick) * (1 + PRELOAD_GAIN * charge));
     this.jumpWait = 0;
+    this.varialArmed = false; // (the rock came: a bonk, never a varial)
     this.contactAge = Infinity;
     this.charge = 0;
     this.preload = 0;

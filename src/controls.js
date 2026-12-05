@@ -21,6 +21,14 @@ export function applyControls(sim, mode) {
   return redwood ? 'redwood' : 'skyline';
 }
 
+/**
+ * May the player's tap of jump be a body varial (physics.js `bodyVarial`; docs/features/body-varial.md)? Skyline only (Redwood
+ * keeps its tap), never in the Learn-to-ride tutorial, and only while riding (main.js passes its state). The friends never.
+ */
+export function varialOn(mode, { tutorial = false, riding = true } = {}) {
+  return mode === 'skyline' && !tutorial && riding;
+}
+
 /** A rider holding `target` m/s: a plain proportional lean, easing off early (the autopilot's tools and the tests' steady riders; the old Redwood's 13 mph hold). */
 export const STEADY_SPEED = 13 * 0.44704; // m/s (13 mph)
 export function holdThrottle(v, target = STEADY_SPEED) {
