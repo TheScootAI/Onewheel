@@ -489,7 +489,7 @@ function fakeDoc() {
       },
     });
   };
-  for (const id of ['jumpBtn', 'lookBtn', 'stopBtn', 'tauntBtn']) el(id);
+  for (const id of ['jumpBtn', 'lookBtn', 'stopBtn', 'tauntBtn', 'camBtn']) el(id);
   const docHandlers = {};
   return { els, docHandlers, document: { addEventListener: (t, f) => (docHandlers[t] = f), getElementById: (id) => els[id] || null } };
 }

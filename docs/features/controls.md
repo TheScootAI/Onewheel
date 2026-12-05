@@ -22,6 +22,58 @@ Every riding control is listed in the game: **Controls** on the title screen's R
 - The owner, 2026-12-03: "for the reverse camera just have it swtich to reverse, not spin around, that was jarring". It is a **hard cut** both ways, no swing and no fade (it was a 0.25 s swing round each way, 1.5 s back after a crash: `LOOK_IN`, `LOOK_OUT`, `LOOK_CRASH_OUT`, `stepLook`, `easeLook` are gone). The frame it is held the camera is at the front of the board (`lookBackPose`: the chase yaw + PI), `LOOK_RISE` 0.45 m higher, looking at a point `LOOK_BEHIND` 1.5 m plus the usual lead behind the rider, so the trail behind, friends and traffic show past him; the frame it is let go (or the rider crashes: the camera itself refuses while `sim.crashed`, and main.js lets go) it is behind again. On the frame it changes (`cut` in `ChaseCamera.update`) every smoothed part of the arm jumps with the pose instead of easing from the other one: the look-at point (`target`, damped at 14 / 8 1/s), the arm's length (`dist`, which grew back at 2.2 1/s: about a second of creep) and its height (`pos.y`, 7 1/s). The fall-follow point (`FALL_FOLLOW`) is the rider's own position until a crash and is not part of the pose; the speed edge blur depends on speed only (`speedblur.js`), radial and symmetric. Behind is opposite the way of travel (`travelYaw`, so riding switch it looks toward the nose; in the air the flight path). The trunk-clearance (`segmentBlock`) and ground-clearance logic run on the reversed arm as on the normal one, and looking back the arm also stops `LOOK_SHORT` 0.9 m short of a friend within `LOOK_CLEAR` 0.7 m of its line (`armClear`; friends lead 4 to 8.5 m ahead, the arm is about 3.7 to 4.3 m), so the camera never sits inside one. Forest and ground cover re-cull in the same frame (`present()` runs after `tick()`; any turn past `CULL_TURN` rebuilds at once, only far cells not yet grown are budgeted), so the first frame looking back has the forest behind (screenshot). Shake and the roll into the carve are off while looking back (from the front the roll would read mirrored). HUD and subtitles stay. `snap()` (respawn, new ride) clears it. Debug: `__tf.lookDbg.force = true`.
 - Checked: `tests/lookback.test.mjs` drives `ChaseCamera` itself in Node (a real three camera, a forest that blocks nothing): in front on the first frame held and steady after it (fails without the cut snaps: the look-at point glided), behind on the first frame let go, a crash cuts back, `snap()` clears it. Screenshots (software GL, z 300, two friends): the riding frame, the first frame held, a second later, the first frame let go. The cut frame was also drawn the live loop's way (terrain, forest, cover, water and env updated unforced, as `present(dt, false)`, not the forced rebuild `__tf.run` does), Low and High: the same trees, cover and ground behind as the forced frame (the image differences are the rider's few centimetres and sway), so nothing behind pops in after the cut there (cells just ridden past are still cached). Earlier (the swing): the start, a forest, friends ahead and behind, riding switch, a crash while held. Not checked: a real DualSense's feel (no gamepad here), frame rate on the cut frame's re-cull (no GPU here), look-back in the air (the arm follows the flight path as always).
 
+## Camera views and zoom (C, D-pad, the Cam button, the wheel)
+
+The owner, 2026-12-05: "Because I resized the screen and the camrea seems to have zoomed out quite a bit on me and I can't
+get it back...but it makes me want a button where I can change camera perspectives now!" (after asking "Can I adjust the
+zoom level of the camera?"); then, told the wheel zooms: "NO WAY!  I did not know I could control camera zoom!  Ok, I want
+that on controller too!".
+
+**The bug.** Measured headless (`__tf`, 1280 x 720 riding, then 844 x 390, 390 x 844, 1440 x 500, back): a resize changes
+`camera.aspect` and nothing else; `distBase` stayed 3.7 m, and the rider's share of the screen's height is the same at every
+shape (the vertical field of view is fixed, 58 deg plus the speed widening; `tests/camview.test.mjs`). What did throw the
+camera out was the mouse wheel: `input.js` added a whole 0.6 m for every wheel event, whatever its size. A trackpad sends
+dozens of tiny events per two-finger scroll, and a trackpad pinch (what a browser "zoom" gesture is) arrives as ctrl + wheel
+events, so one small gesture took the arm from 3.7 m to the 11 m limit (reproduced: 40 events of 4 px, 3.7 to 11 m), the way
+back overshot to 2.2 m, and nothing ever reset it (not a new ride, not a respawn). Which gesture the owner made is inferred,
+not known. The fix: `wheelZoom(e)` follows how far the wheel turned (`WHEEL_NOTCH` 0.6 m per 100 px; lines and pages
+converted; one event capped at 150 px; a pinch `PINCH_GAIN` 3 times a scroll): the same 40-event flick is now 0.96 m, a mouse
+notch still 0.6 m. The zoom applies riding only (`main.js update()` drops it in the menus, paused and under a tutorial card),
+and every camera-view press drops it, so the way back is always one press.
+
+**The views** (`camera.js` `CAM_VIEWS`; third person only, decided): each is the chase arm's length and an extra height,
+nothing else, so the orbit, the look-behind cut, the calm fall camera (`FALL_FOLLOW`), the trunk and ground clearance and the
+speed widening all work as before in every view.
+
+| View | Arm | Extra height | |
+| --- | --- | --- | --- |
+| Normal | 3.7 m | 0 | the camera as it always was (default) |
+| Far | 5.5 m | 0.3 m | more trail, the rider smaller |
+| High | 4.6 m | 2.1 m | looking down the trail over the rider |
+| Close | 2.6 m | -0.05 m | the rider big |
+
+One press goes to the next view, in that order and round again: key **C**, gamepad **D-pad right** (left: the view before),
+the touch **Cam** button under Jump. The new view glides in (the arm's length at the usual 2.2 1/s, the height at 2.2 1/s) and
+its name shows as a toast ("Camera: High"; a spoken subtitle on screen is not overwritten). Riding only, never under a
+tutorial card (`camView` in `main.js`). The view is kept on the device (`tf-camview`, its id; storage read and written in
+try/catch: none or an unknown id is Normal); the zoom is never kept, so a reload is always the view itself. The title
+screen's backdrop is always framed as Normal (`chase.plain`, set in `tick()`): the rider and friends steps are laid out
+for it; the ride glides out to the picked view.
+
+**Zoom** on top of the view: the mouse wheel (`wheelZoom`) or gamepad **D-pad up / down held** (in / out, `ZOOM_PAD` 3 m/s,
+`input.padZoom`: read from buttons 12 / 13, not a stick, so `Input._sticks()` is unchanged and the sticks stay speed and
+steer only). The arm (view + zoom) always stays within `ZOOM_MIN` 2.2 to `ZOOM_MAX` 11 m (`zoomed`). In the menus the
+D-pad still moves the ring (`padnav.js` riding actions only: `right: 'camview'`, `left: 'camprev'`); the Workshop keeps its
+own zoom on LT / RT. No touch zoom (no pinch: the screen is the two sticks).
+
+Pinned by `tests/camview.test.mjs` (Normal unchanged; the order both ways; a press drops any zoom; the clamp in every view;
+the views' length and height; plain; storage kept, broken or missing; the wheel's size; a resize keeps the rider's share of
+the height; D-pad zoom and views, sticks unchanged; the Cam button one press) and `tests/padnav.test.mjs` (the riding
+actions, the Controls screen rows). Checked headless: the four views at 844 x 390 (screenshots), C cycling and saving, the
+view surviving a reload, a flick, a ctrl + wheel pinch and five mouse notches, the wheel and C doing nothing paused, the Cam
+button's place (758..810 x 278..330 at 844 x 390, clear of Jump, Stop and the screen's bottom) and a tap on it. Not
+checked (nothing here has them): a real trackpad's or mouse's feel, a real gamepad's D-pad, a real touch screen, frame rate.
+
 ## Quick stop and step off (X / Square, key X)
 
 The owner, 2026-12-03: "Is it possible that when a rider stops he steps off the board and the board drops to it's resting
@@ -32,7 +84,7 @@ button (gamepad X / Square, key X) slams the tail down and scrapes to a stop whe
 stick or jump steps back on and is ridden the same step. Redwood and Skyline alike; on a touch screen the **Stop** button down-left of Jump ("Touch buttons" below). The
 numbers, the pose and the rules: `step-off.md`.
 
-## Touch buttons: Look, Stop, Taunt round Jump
+## Touch buttons: Look, Stop, Taunt, Cam round Jump
 
 The owner, 2026-12-03: "For the on screen controls, there is a jump button, which should be the biggest.  But how do i look
 back, stop, taunt, etc?" Until then look behind, the quick stop and the taunt had no touch button ("the phone's screen is
@@ -47,6 +99,8 @@ none overlaps another, the pause button or the HUD at 844 x 390, 874 x 292 and 3
   blur, hidden page, no finger left on the screen) frees it: a lost pointerup can never leave the camera looking back.
 - **Stop**: one press = the action `'stepoff'`, the same as X / Square (`doStepOff()`).
 - **Taunt**: one press = the action `'taunt'`, the same as G / L1 (`doTaunt()`: Solo does nothing).
+- **Cam** (2026-12-05, directly under Jump, `--dy: 78px`): one press = the action `'camera'`, the same as C / D-pad right:
+  the next camera view ("Camera views and zoom" above).
 
 Each is its own element with `touch-action: none` (input.js `hold` / `press`): a finger on a button never becomes a stick,
 and a stick's finger (captured by the canvas) never presses a button. Pinned by `tests/input.test.mjs` (Look held /

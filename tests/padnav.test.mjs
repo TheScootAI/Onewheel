@@ -212,11 +212,12 @@ test('what each button does on each screen', () => {
   assert.equal(actionFor('riding', 'a'), null, 'A is the jump: held, not an action');
   assert.equal(actionFor('riding', 'rb'), null, 'RB / R1 is the held look-back: no action either');
   assert.equal(actionFor('riding', 'rt'), null, 'RT / R2 is the held jump');
-  assert.equal(actionFor('riding', 'left'), null, 'the D-pad never steers');
+  assert.equal(actionFor('riding', 'left'), 'camprev', 'the D-pad never steers: left / right are the camera views (camview.test.mjs)');
+  assert.equal(actionFor('riding', 'right'), 'camview');
   assert.equal(actionFor(null, 'a'), null);
 });
 
-test('the D-pad does nothing while riding: Redwood has no speed picker any more (it rides on the sticks like Skyline)', () => {
+test('D-pad up / down are no presses while riding: Redwood has no speed picker any more; held, they zoom (input.js padZoom)', () => {
   for (const b of ['up', 'down']) assert.equal(actionFor('riding', b), null, b);
 });
 
@@ -252,8 +253,11 @@ test('the Controls screen lists every control, the device in use first, in the p
   assert.ok(!/RB = jump|R1 = jump/.test(ps + xb), 'RB / R1 is never the jump');
   const keys = text('xbox', 'keys');
   for (const want of ['Space = jump', 'hold B = look behind', 'G = taunt', 'R = back on the board', 'C = camera', 'P or Esc = pause']) assert.ok(keys.includes(want), `keys: ${want}`);
-  // the speed picker is not a control any more (Redwood rides like Skyline): never listed here
-  assert.ok(!/D-pad|mph \/|10, 15|STOP/.test(ps + xb + keys + text('xbox', 'touch')));
+  // the speed picker is not a control any more (Redwood rides like Skyline): never listed here (the D-pad is the camera now)
+  assert.ok(!/mph \/|10, 15|STOP/.test(ps + xb + keys + text('xbox', 'touch')));
+  assert.ok(!/D-pad.*speed/.test(ps + xb), 'the D-pad is not the speed');
+  for (const want of ['D-pad ← → = camera view', 'D-pad ↑ ↓ = zoom']) assert.ok(ps.includes(want) && xb.includes(want), want);
+  assert.ok(text('xbox', 'touch').includes('Cam = camera view'));
 });
 
 test('the Controls screen lists the touch Look, Stop and Taunt buttons (the owner: "how do i look back, stop, taunt, etc?")', () => {

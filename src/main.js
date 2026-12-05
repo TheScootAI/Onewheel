@@ -49,7 +49,7 @@ import { Friends } from './rider/friends.js';
 import { RIDER_SPACE, Taunt } from './rider/buddy.js';
 import { PileUp } from './pileup.js';
 import { Dust } from './rider/dust.js';
-import { ChaseCamera } from './camera.js';
+import { ChaseCamera, loadCamView, saveCamView, ZOOM_PAD } from './camera.js';
 import { Input } from './input.js';
 import { Rumble, fallFeel, rutScale } from './rumble.js';
 import { PadUI } from './padui.js';
@@ -503,6 +503,7 @@ async function boot() {
   const timberDone = (KIT === 'pixar' || KIT === 'lowpoly' ? Promise.resolve() /* (the Pixar and low-poly styles: painted or paper timber, no photo) */ : structures.loadTextures(A + 'structures/', loader)).catch((err) => console.warn('timber textures unavailable:', err));
   const riderDone = setRider(firstRider); // the mannequin stands in until the character arrives
   const chase = new ChaseCamera(camera, forest);
+  chase.setView(loadCamView()); // (the camera view picked last time: camera.js CAM_VIEWS; never the zoom)
   chase.speedScale = SCALE;
   chase.snap(sim);
   const lookDbg = { force: null }; // test hook (__tf.lookDbg.force = true): holds look-back without a button
@@ -978,6 +979,13 @@ async function boot() {
     rumble.play('taunt');
   }
   /** The step-off button (gamepad X / Square, key X; docs/features/step-off.md): a quick stop when moving, off at a stop, back on when off. */
+  /** The next (dir 1) or previous (-1) camera view (C, D-pad right / left, the Cam button): riding only, never under a tutorial card. */
+  function camView(dir) {
+    if (state !== 'riding' || cardOpen) return;
+    const v = chase.cycleView(dir);
+    saveCamView(chase.view);
+    hud.toast(`Camera: ${v.name}`, 1400);
+  }
   function doStepOff() {
     if (state !== 'riding' || ambulance.holds || respawning) return;
     rider.stepOff.press();
@@ -1815,6 +1823,7 @@ async function boot() {
     chase.lookBack = (lookDbg.force ?? input.lookBack) && state === 'riding' && !sim.crashed && !rider.fall.active && !respawning && !ambulance.holds;
     chase.box = ambulance.shown ? vanBox : null; // (the arm never swings into the van: camera.js armBox)
     if (chase.box) Object.assign(vanBox, { x: ambulance.x, z: ambulance.z, yaw: ambulance.yaw });
+    chase.plain = state === 'menu'; // (the title screen's backdrop: always the Normal view, camera.js)
     chase.update(sim, rider.focusPoint(sim, focus), input, dt);
     shared.uTime.value += dt;
     // foliage gives way to the rider (PUSH_GLSL); the wake follows a moment behind
@@ -1962,7 +1971,7 @@ async function boot() {
       } else if (a === 'respawn' && state === 'riding') respawn();
       else if (a === 'taunt') doTaunt();
       else if (a === 'stepoff') doStepOff();
-      else if (a === 'camera') chase.cycleDistance();
+      else if (a === 'camera') camView(1);
       else if (a === 'units') hud.toggleUnits();
       else if (a === 'fps') showFps(!hud.showFps);
     }
@@ -1980,6 +1989,10 @@ async function boot() {
     if (knocked && (input.orbitX || input.orbitY)) document.body.classList.add('looked'); // (the hint fades once they look)
     else if (!knocked) document.body.classList.remove('looked');
     handleActions();
+    // the camera's zoom (wheel, D-pad up / down held): riding only, never in the menus or under a tutorial card (camera.js
+    // clamps it)
+    if (state === 'riding' && !cardOpen) input.zoom += input.padZoom * ZOOM_PAD * dt;
+    else input.zoom = 0;
     // game time stands still while paused; everything time-driven uses simDt
     const simDt = state === 'paused' ? 0 : dt;
     if (state === 'riding') {
@@ -2143,6 +2156,10 @@ async function boot() {
         return;
       case 'stepoff':
         doStepOff();
+        return;
+      case 'camview':
+      case 'camprev':
+        camView(what === 'camview' ? 1 : -1);
         return;
     }
   }

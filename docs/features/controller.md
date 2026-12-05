@@ -44,7 +44,7 @@ Only the W3C "standard" layout is used (a pad with another `mapping` is ignored;
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Title / pause steps | move the ring (spatial) | press the ringed button (if the ring is hidden, the first press only shows it) | back a step (step 1 while paused: resume) | | Workshop | previous / next step | | | Ride (Resume when paused); on a step without the Ride button, go to step 4 |
 | Workshop | move the ring over Back, Reset, the rail and bumper swatches | pick | back | | | | zoom out / in | look round the board (as dragging) | back |
-| Riding | D-pad nothing (it was Redwood's speed picker until 2026-12-03: Redwood rides on the sticks now); left stick y speed | jump (hold to preload, let go to jump) | | quick stop / step off (`step-off.md`) | reset onto the trail | LB taunt (a toggle: race / friendly, `taunt.md`); RB / R1 held: look behind (not a jump since 2026-12-02) | RT / R2 jump (past 0.35); LT nothing | steer (x only) | pause |
+| Riding | D-pad ← → the camera view, ↑ ↓ held zoom in / out (2026-12-05; it was Redwood's speed picker until 2026-12-03: Redwood rides on the sticks now); left stick y speed | jump (hold to preload, let go to jump) | | quick stop / step off (`step-off.md`) | reset onto the trail | LB taunt (a toggle: race / friendly, `taunt.md`); RB / R1 held: look behind (not a jump since 2026-12-02) | RT / R2 jump (past 0.35); LT nothing | steer (x only) | pause |
 | Ride over (any reason: a nosedive or no health left; six tiles, two buttons) | move the ring between Menu and Ride again | press it | Menu | | | | | | Ride again |
 | Error screen (Try again) | any fresh press of any button reloads (inline script in `index.html`, also from `hud.loadFailed`) |
 
@@ -230,6 +230,18 @@ steps off at once, off it steps back on. X was free (it did nothing riding since
 `tests/padnav.test.mjs` pinned that; it now pins `x: 'stepoff'` and the D-pad still nothing). In the menus X still does
 nothing. No rumble of its own. On touch: the Stop button down-left of Jump (and standing still the rider steps off by itself). Everything else:
 `step-off.md`. Unverified on a real pad (none here).
+
+## D-pad while riding: camera views and zoom (2026-12-05)
+
+The owner: "...but it makes me want a button where I can change camera perspectives now!"; then, of the mouse wheel's zoom,
+"NO WAY!  I did not know I could control camera zoom!  Ok, I want that on controller too!". Riding, the D-pad was free (it
+did nothing since Redwood lost its speed picker). **D-pad right** (button 15) is the next camera view, **left** (14) the one
+before (`padnav.js` ACTIONS.riding `right: 'camview'`, `left: 'camprev'`, `main.js` `camView`); **up / down held** (12 / 13)
+zoom in / out at `ZOOM_PAD` 3 m/s (`input.padZoom`, applied in `main.js update()` riding only, never in the menus, paused,
+under a tutorial card or in the Workshop, whose LT / RT zoom is its own). Same 2.2 to 11 m clamp as the wheel. The sticks are
+untouched (`Input._sticks()`; R3 was not used: it is a click of the steering stick and would go off while carving). In the
+menus the D-pad still moves the ring. The Controls screen lists both rows (`controlsHelp`). Details: `controls.md` "Camera
+views and zoom". Unverified on a real pad (none here).
 
 ## Rules that must not break (moved from CLAUDE.md)
 

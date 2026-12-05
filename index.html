@@ -120,6 +120,7 @@
       #tauntBtn { --dx: 80px; --dy: -44px; }
       #tauntBtn.on { border-color: var(--accent); color: var(--accent); }
       #stopBtn { --dx: 80px; --dy: 38px; }
+      #camBtn { --dy: 78px; } /* under Jump, as Look is over it: the next camera view (camera.js CAM_VIEWS) */
       @media (pointer: coarse) { body.riding .tbtn { display: flex; } body.riding.solo #tauntBtn { display: none; } }
       /* touch only: pause / back to the menu (a keyboard has P or Esc, a gamepad Start). Top right, a corner nothing else uses; the frame-rate readout moves left of it. */
       #pauseBtn { position: fixed; right: max(12px, env(safe-area-inset-right)); top: max(10px, env(safe-area-inset-top)); width: 48px; height: 48px; border-radius: 50%; border: 1.5px solid rgba(255, 255, 255, 0.4); background: rgba(255, 255, 255, 0.1); color: var(--ink); font: inherit; font-size: 20px; line-height: 1; display: none; touch-action: manipulation; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
@@ -559,7 +560,7 @@
       </div>
       <div id="hint">
         <span><kbd>W</kbd><kbd>S</kbd> lean &nbsp; </span><kbd>A</kbd><kbd>D</kbd> carve &nbsp; <kbd>Space</kbd> jump<br />
-        <kbd>R</kbd> reset &nbsp; <kbd>C</kbd> camera &nbsp; <kbd>B</kbd> look back &nbsp; <kbd>G</kbd> taunt &nbsp; <kbd>X</kbd> stop &nbsp; <kbd>P</kbd> pause
+        <kbd>R</kbd> reset &nbsp; <kbd>C</kbd> view &nbsp; <kbd>B</kbd> look back &nbsp; <kbd>G</kbd> taunt &nbsp; <kbd>X</kbd> stop &nbsp; <kbd>P</kbd> pause
       </div>
       <div id="lookHint"><span class="ld">Drag</span><span class="lp">Right stick or drag</span> to look around</div>
     </div>
@@ -568,6 +569,7 @@
     <button id="lookBtn" class="tbtn" aria-label="Hold to look behind"><svg viewBox="0 0 24 24"><path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="2.6"/></svg><span>Look</span></button>
     <button id="tauntBtn" class="tbtn" aria-label="Taunt your friends"><svg viewBox="0 0 24 24"><path d="M4 5h16v10H10l-5 4v-4H4z"/><path d="M9 10h.01M12 10h.01M15 10h.01"/></svg><span>Taunt</span></button>
     <button id="stopBtn" class="tbtn" aria-label="Quick stop, step off"><svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></svg><span>Stop</span></button>
+    <button id="camBtn" class="tbtn" aria-label="Next camera view"><svg viewBox="0 0 24 24"><path d="M3 8h3l2-3h8l2 3h3v11H3z"/><circle cx="12" cy="13" r="3.4"/></svg><span>Cam</span></button>
     <button id="pauseBtn" aria-label="Pause and menu">&#10074;&#10074;</button>
     <!-- Learn to ride (tutorial.js, docs/features/tutorial.md): the lesson's prompt, bottom centre, while riding ?tutorial=1 -->
     <div id="tut" aria-live="polite"><div class="tx"><small id="tutStep"></small><span id="tutLine"></span><b id="tutText"></b></div><button id="tutSkip" title="Skip this step">Skip</button></div>

@@ -60,8 +60,8 @@ The same list is in the game: **Controls** on the title screen's Ride step (and 
 | `S` / `↓` | Lean back: brake, then ride switch (just as fast backwards) |
 | `A` `D` / `←` `→` | Carve left / right. In the air, steering harder than you took off with twists the board: land crooked and you bail (the faster you go, the smaller the angle that does it) |
 | `Shift` | Gentle lean |
-| Mouse drag / wheel | Look around / zoom |
-| `C` | Cycle camera distance |
+| Mouse drag / wheel | Look around / zoom (a press of `C` drops the zoom) |
+| `C` | Next camera view: Normal, Far, High, Close (kept on the device; gamepad D-pad ← →, touch the Cam button under Jump). Gamepad D-pad ↑ ↓ held zooms |
 | `Space` | Jump: letting go is the jump. Pull back on the left stick (S) as you land to stick a hard landing. Hold it to preload (the rider sinks lower and lower) and let go as the wheel meets a rock or root to bonk off it for real air, more the longer you held (full at 0.6 s); push forward (W, the left stick) as you let go for a boosted bonk. Let go at the lip of a kicker or drop for more air. A tap is a small hop |
 | `R` | Reset onto the trail |
 | `B` (hold) | Look behind: the camera switches at once to the front of the board looking back, and straight back when you let go (gamepad RB / R1); on touch, hold the Look button |
@@ -70,8 +70,8 @@ The same list is in the game: **Controls** on the title screen's Ride step (and 
 | `P` / `Esc` | Pause: back to the title screen (a phone has a pause button, top right; a gamepad Start) |
 | `U` | mph ↔ km/h |
 | `F` | Frame-rate readout (also the **FPS** button in the pause menu, for phones; it always starts off) |
-| Touch | Two on-screen sticks. Left thumb: up/down speed. Right thumb: left/right steer (out of health, lying on the ground, drag anywhere to look around). A Jump button (the biggest) sits on the right edge, pause top right; round Jump, three smaller buttons: Look (hold to look behind) above it, Taunt up-left (riding with friends), Stop (quick stop, step off) down-left. Standing still, the rider steps off by themselves. The same in both control modes |
-| Gamepad | Left stick: up/down speed. Right stick: left/right steer. A (Cross) or the right trigger (R2) jumps (hold to preload); the triggers are not speed. Hold RB (R1) to look behind (B on the keyboard). LB (L1) taunts the friends into a race and back (G). X (Square) is the quick stop / step off (X). Start pauses, Y resets. Sticks never move the ride's camera (out of health, lying on the ground, the right stick looks around) |
+| Touch | Two on-screen sticks. Left thumb: up/down speed. Right thumb: left/right steer (out of health, lying on the ground, drag anywhere to look around). A Jump button (the biggest) sits on the right edge, pause top right; round Jump, four smaller buttons: Look (hold to look behind) above it, Cam (the next camera view) below it, Taunt up-left (riding with friends), Stop (quick stop, step off) down-left. Standing still, the rider steps off by themselves. The same in both control modes |
+| Gamepad | Left stick: up/down speed. Right stick: left/right steer. A (Cross) or the right trigger (R2) jumps (hold to preload); the triggers are not speed. Hold RB (R1) to look behind (B on the keyboard). LB (L1) taunts the friends into a race and back (G). X (Square) is the quick stop / step off (X). Start pauses, Y resets. D-pad ← → changes the camera view, ↑ ↓ held zooms in / out. Sticks never move the ride's camera (out of health, lying on the ground, the right stick looks around) |
 | Gamepad in the menus | D-pad or left stick moves the ring, A selects, B goes back, LB / RB change steps, Y opens the Workshop, Start rides (or resumes). Workshop: right stick looks round, LT / RT zoom. Ride over: B Menu, Start Ride again. It rumbles for bonks, landings, knocks, rut kicks, the pushback beep and buzz, a speed wobble, falls (harder the more health they cost) and the ambulance. Arrow keys, Enter and Backspace move round the menus too |
 
 **The title screen** goes in four steps (tabs at the top jump to any of them; Back and Next walk

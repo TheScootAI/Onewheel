@@ -15,7 +15,8 @@
 //   right stick   left / right = steer
 // The other two axes do nothing. They moved the camera for one build and the owner
 // called it "nuts": sticks must never move the camera while riding. tests/input.test.mjs pins this.
-// Riding, the camera is only moved by mouse drag / wheel.
+// Riding, the camera is only moved by mouse drag / wheel, the camera-view press (C, D-pad left / right, the Cam
+// button: camera.js CAM_VIEWS) and the zoom (wheel: wheelZoom; D-pad up / down held: padZoom). The D-pad is not a stick.
 // Knocked out (lookAround, set by main.js while the ambulance has the ride: nobody is riding), the owner:
 // "When you are out of health and laying on the ground, you should be able to rotate the camera around."
 // Then a touch drag anywhere on the screen orbits instead of making a stick, and the gamepad's right stick
@@ -51,6 +52,19 @@ export const PAD_ORBIT = 1.8;
 export const PAD_PITCH = 1.2;
 const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
 
+// The mouse wheel's zoom, in metres of camera arm per event (main.js passes it on riding only; camera.js clamps the arm).
+// It follows how far the wheel turned, not just which way: a mouse notch (100 px, or 3 lines) is WHEEL_NOTCH m, while
+// a trackpad sends dozens of tiny events per flick. Counting each event as a whole notch, as it once did, threw the
+// camera from 3.7 m to the 11 m limit in one small two-finger scroll or pinch (a pinch is ctrl + wheel) with no easy
+// way back (the owner: "the camrea seems to have zoomed out quite a bit on me and I can't get it back").
+export const WHEEL_NOTCH = 0.6; // m per 100 px of wheel
+const WHEEL_CAP = 150; // px: one event never counts for more than this
+const PINCH_GAIN = 3; // a pinch's ctrl+wheel deltas are small: this many times a scroll's
+export function wheelZoom(e) {
+  const px = (e.deltaY || 0) * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 800 : 1);
+  return (clamp(px, -WHEEL_CAP, WHEEL_CAP) * WHEEL_NOTCH * (e.ctrlKey ? PINCH_GAIN : 1)) / 100;
+}
+
 function radial(x, y) {
   const m = Math.hypot(x, y);
   if (m < STICK_DZ) return [0, 0];
@@ -73,7 +87,8 @@ export class Input {
     this.steerOnly = false; // true: every touch steers (it was Redwood's while Redwood had no speed stick; nothing sets it now)
     this.orbitX = 0; // accumulated camera yaw offset request (rad)
     this.orbitY = 0;
-    this.zoom = 0;
+    this.zoom = 0; // m of camera arm asked for (the wheel), taken by camera.js
+    this.padZoom = 0; // -1 D-pad up held (in), 1 down (out), 0: main.js turns it into zoom while riding
     this._look = false; // lookAround (the getter / setter below)
     this._drag = null; // {id, x, y}: the finger dragging the view while looking around
     this.actions = [];
@@ -139,7 +154,7 @@ export class Input {
     canvas.addEventListener('pointercancel', up);
     canvas.addEventListener('lostpointercapture', up);
     canvas.addEventListener('wheel', (e) => {
-      this.zoom += Math.sign(e.deltaY) * 0.6;
+      this.zoom += wheelZoom(e);
       e.preventDefault();
     }, { passive: false });
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
@@ -182,6 +197,8 @@ export class Input {
     if (stopBtn) press(stopBtn, 'stepoff');
     const tauntBtn = el('tauntBtn');
     if (tauntBtn) press(tauntBtn, 'taunt');
+    const camBtn = el('camBtn');
+    if (camBtn) press(camBtn, 'camera'); // (the next camera view, as C / D-pad right)
   }
 
   /** Let go of everything held by touch: both sticks and the Jump and Look buttons (pause, resume, blur, hidden page, no finger left). */
@@ -336,6 +353,7 @@ export class Input {
     }
     this.pad = gp;
     this.padSticks = NO_STICKS;
+    this.padZoom = 0;
     if (gp) {
       // standard layout: axes 0, 1 = left stick x, y (y grows downward); 2, 3 = the right stick
       const [lx, ly] = radial(gp.axes[0] || 0, gp.axes[1] || 0);
@@ -353,6 +371,7 @@ export class Input {
         if (p && !this.padPrev[j]) this.actions.push('pad:' + name);
         this.padPrev[j] = p;
       });
+      this.padZoom = (pressed(13) ? 1 : 0) - (pressed(12) ? 1 : 0); // D-pad down: zoom out, up: in (riding only: main.js)
       this.padSticks = { lx, ly, rx, ry, lt, rt };
       this.padDir = pointing({ up: pressed(12), down: pressed(13), left: pressed(14), right: pressed(15) }, lx, ly, this.padDir);
     } else this.padDir = null;
