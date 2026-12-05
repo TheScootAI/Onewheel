@@ -339,3 +339,11 @@ The owner: "Anything that can be loaded while we ride and then used when ready a
 **Never a time limit on a download** (`docs/gotchas.md`): a slow connection is slow, not failed.
 
 **How to count memory.** Count what is alive at one moment, not what the ride has touched in total: textures at their decoded size (width x height x 4 bytes, a third more with mipmaps), geometry buffers, audio buffers decoded. Check `renderer.info.memory` (`geometries`, `textures`) at the start and after a few minutes riding: a count that keeps climbing is a leak against this rule.
+
+## Moved from CLAUDE.md (2026-12-05, verbatim, to make room)
+
+**Shaders, LOD, foliage** (`docs/rules.md`): shared GLSL has one copy; foliage gives way to the rider (`PUSH_GLSL`); after a three.js upgrade read the console first (`installShaderPatches()`); a material patch needs a `customProgramCacheKey`; LODs cross-fade on one metric; plants never appear in a wave.
+
+**Stream, use, drop**: Characters still load before the title screen.
+
+Tests layout line: `docs.test.mjs hud.test.mjs original-shader.test.mjs`: FPS readout, Original's shader hash.

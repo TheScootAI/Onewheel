@@ -177,6 +177,7 @@ export class Friends {
       if (!slot.name) return;
       if (slot.pin) return pinned(slot.buddy.sim, slot.pin);
       if (pileup) pileup.hazardsFor(i, slot.buddy.hazards);
+      slot.buddy.collide = !!(pileup && pileup.enabled && pileup.collide); // (riders collide: buddy.js _noRam)
       slot.buddy.step(dt, player, body);
     });
     const riding = this._riding; // (no new arrays every step)

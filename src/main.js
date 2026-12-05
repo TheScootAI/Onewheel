@@ -449,6 +449,9 @@ async function boot() {
   } catch {
     /* storage may be unavailable */
   }
+  // Riders collide (pileup.js collide; the owner: "Then have a setting to make it so riders can collide with other riders to
+  // make passing harder."): the Workshop's switch, saved in the tuning; ?collide=1 or 0 overrides it (testing)
+  const collideOn = () => (params.has('collide') ? params.get('collide') !== '0' : boardTune.ridersCollide);
   let workshop = null; // built below, once the renderer and the rider exist
   function applyBoardStyle() {
     setBoardColors(board, railColor(boardStyle, riderChoice), bumperColor(boardStyle));
@@ -628,9 +631,10 @@ async function boot() {
     if (state !== 'riding' || far > 60) return;
     const into = cause === 'pileup' ? fsim.pileInto : undefined; // (pileup.js: who they rode into, 'player' or a slot)
     const victim = into === 'player' ? 'you' : into != null ? riderLabel(friends.slots[into]?.name || '') : '';
-    hud.toast(into != null ? `${riderLabel(name)} piled into ${victim}` : `${riderLabel(name)} is down`, 1800); // (a spoken comment's subtitle replaces it)
+    const bump = into != null && fsim.pileBump; // (riders collide: rode into someone who was up)
+    hud.toast(into != null ? `${riderLabel(name)} ${bump ? 'crashed' : 'piled'} into ${victim}` : `${riderLabel(name)} is down`, 1800); // (a spoken comment's subtitle replaces it)
     sound.crash(Math.abs(fsim.v) * clamp(1 - far / 40, 0.1, 0.6));
-    chatter.event({ type: 'crash', who: slot, cause, into });
+    chatter.event({ type: 'crash', who: slot, cause, into, bump });
   };
   // The characters come before the title screen does (the owner: "the characters need to all be
   // loaded before it starts"). No time limit: a character that fails to download is a warning and
@@ -785,10 +789,10 @@ async function boot() {
   sim.onCrash = (cause, v) => {
     rider.startFall(sim, cause);
     if (cause === 'rut') hud.toast('Rutted!', 1400);
-    if (cause === 'pileup') hud.toast(`Pile-up! Into ${riderLabel(friends.slots[sim.pileInto]?.name || '')}`, 1800);
+    if (cause === 'pileup') hud.toast(`${sim.pileBump ? 'Collision!' : 'Pile-up!'} Into ${riderLabel(friends.slots[sim.pileInto]?.name || '')}`, 1800);
     chase.shake = 0.12;
     sound.crash(Math.abs(v));
-    chatter.event({ type: 'crash', who: 'player', cause, into: cause === 'pileup' ? sim.pileInto : undefined });
+    chatter.event({ type: 'crash', who: 'player', cause, into: cause === 'pileup' ? sim.pileInto : undefined, bump: cause === 'pileup' && sim.pileBump });
     cutLine();
     respawnTimer = MAX_DOWN_TIME;
     // health (health.js): this fall's damage, once per crash, the player's only, while riding and before any ambulance
@@ -1820,6 +1824,7 @@ async function boot() {
     put('player', sim, rider);
     friends.slots.forEach((slot, i) => slot.name && put(i, slot.buddy.sim, slot.rider));
     pileup.enabled = state === 'riding' && !ambulance.holds && params.get('pileup') !== 'off';
+    pileup.collide = collideOn() && !TUTORIAL; // (riders collide: the Workshop's switch, ?collide=1 / 0; never in the lesson)
     pileup.step(dt, pileRiders.slice(0, n));
   }
 

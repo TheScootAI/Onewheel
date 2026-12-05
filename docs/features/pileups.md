@@ -107,6 +107,48 @@ to what was said: Rootbeer's "Ugh! Ow! Little help here, buddy?" (a groan first)
 take said "Riders stacked like cordwood." first). A bank without them (a sprite that has not decoded yet, an old
 `voices.json`) still falls back to the `alt` lines, never to an unrecorded one (`tests/pileup.test.mjs`).
 
+## Riders collide (2026-12-05)
+
+The owner: "Then have a setting to make it so riders can collide with other riders to make passing harder." Before it,
+riders who are up were only pushed apart (`buddy.js` `separate`, the player never moved), so passing a friend was free.
+A Workshop switch (`boardstyle.js` `ridersCollide`, Off by default; `?collide=1` / `0`; never in the tutorial) makes
+them solid. Off, none of it runs: `PileUp._collide` and `Buddy._noRam` are never called and a ride is step for step the
+same (`tests/pileup.test.mjs`).
+
+- **Contact** (`pileup.js` `_collide`, every pair of upright riders, both ways, before the pile-up check): board
+  capsules (`BOARD_HALF`, `RIDER_R`) within `BUMP_GAP` 0.6 m. `separate` still holds centres `RIDER_SPACE` 1.25 m
+  apart (nose to tail that leaves capsules 0.5 m apart), so riders touch only when in line or nearly (under about
+  0.4 m off each other's line); side by side they never do. A wheel `CLEAR_H` above the other's (one in the air):
+  jumped over, nothing.
+- **Bump**: closing at `BUMP_MIN` 0.6 m/s or more along the line between them. The one closing the more "rode in"
+  (a rear-ender; head on, the faster): it loses `BUMP_TAKE` 0.65 of the closing speed, the other gains `BUMP_GIVE`
+  0.35, each along its own board's way (signed `v`: riding switch the same). They part closing at nothing, so a
+  contact is one bump, not one a step. From `STUMBLE_V` 1.5 m/s both get the knock's wobble (`wob`, never `swA`:
+  it rocks, never throws).
+- **Hard**: from `CRASH_V` 4.5 m/s (10 mph) the one who rode in goes down: `crash('pileup')`, `sim.pileInto`,
+  `sim.pileBump` true, health as a pile-up (x0.8), never the ambulance alone. The one hit goes down too only from
+  `KNOCK_V` 8 m/s (18 mph). Why 4.5: passing a friend 5 mph faster is a bump you feel, 10 mph faster straight into
+  them is a fall; a friend's own guard closes at no more than 1 m/s.
+- **Friends** (`buddy.js` `_noRam`, only with the switch on): for anyone up from `NORAM_BESIDE` 1 m to `NORAM_LOOK`
+  20 m ahead within `NORAM_LANE` 0.55 m of its line (plus `NORAM_PER_V` 0.1 m per m/s it is closing; judged by trail
+  offset, where its board is and where it steers, not across its heading, which swings in a bend), a friend free to
+  pick its side (no brush run, deck, slow-area lane, skills timber, steep-drop wait) moves out to `NORAM_OUT` 0.95 m
+  from them (within 1.25 m of the centre, `roomToPass`). While still in line its speed is capped so it could stop at
+  `NORAM_BRAKE` 3 m/s^2 in the room to 1.4 m short of them plus the room they need to stop (at 3 m/s^2, or as hard as
+  they are braking now: a player pulling up hard in front of a chasing friend was ridden into at 11 mph before), plus
+  `NORAM_SOFT` 1 m/s tapering to none at that 1.4 m (no creeping into someone stopped). Beside them (under 1 m ahead)
+  no cap: held there, `separate` pushes a friend out over the tread's edge.
+- **Chatter**: a bump fall reuses the pile-up path with `bump` set: a friend who rode in says `pileHit`; never
+  `pileHurt` (its lines say the victim was already down) and never `pileLook` (two down). The player who rode in gets
+  a friend's `otherFall`. Toasts: "Collision! Into X", "X crashed into Y". No new recordings.
+
+Measured headless (`tests/pileup-crew.mjs` with `collide`, two friends, their planned falls off, 25 minutes each):
+10 m/s, stop and go, 3 m/s, racing at 9 and 12 m/s, and friends put 25 m behind a slow, stopping player every 100 s
+(friendly and racing): no friend ever went down from a collision, and the friends still get in front about as often
+as with the switch off. Nearly every bump is the blind autopilot player riding into a friend. One friend fall remains
+in the 10 m/s ride, cause 'landing' at z 9373: it happens with the switch OFF too (from starts 380, 400 and 440), a
+friend pushed out by `separate` while passing, not a collision. Tests: `tests/pileup.test.mjs` ("riders collide").
+
 ## Not verified
 
 The feel (no GPU here): how a ragdoll piling onto another looks, whether 0.6 s at 20 mph is funny or annoying, and

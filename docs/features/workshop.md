@@ -46,3 +46,16 @@ The full text, moved verbatim from CLAUDE.md ("How the owner works", Decisions a
 The owner: "I think in workshop we could have some board tuning settings and turning off pushback warning could be one of them." A small **Board tuning** card in the Workshop (`#wsTuneBox` in `workshop.js`): one switch, **Pushback warning** On (default) / Off. Saved as JSON in `tf-board-tune` (`boardstyle.js`: `TUNE_KEY`, `DEFAULT_TUNE`, `normaliseTune`, `parseTune`, `serialiseTune`; unknown keys are dropped, so more settings can be added; `tests/boardstyle.test.mjs`). `main.js` reads it at boot (`boardTune`, storage in try / catch), `Workshop.setTune` shows it, `onTune` saves it. It changes sound and rumble only (`sound.md`, "The buzz ramp, quieter, and an off switch"); the sim never reads it. Reset in the panel is still the colours only.
 
 Layout (the colour panel is full at 844 x 390 and 874 x 292, so the card is outside it): landscape, bottom left above the help line; a phone held upright, a pill top right beside Back. The switch is a 44 px `role="switch"` button; the controller reaches it like any button (`padui` ring over every visible `button` in the Workshop, A toggles). Screenshots at 844 x 390, 874 x 292 and 390 x 664 show everything in view with no panel scroll. Touch, gamepad and the saved value across a reload were not exercised by hand (headless only: a click toggled it and wrote `{"pushbackWarning":false}`).
+
+## Riders collide switch (2026-12-05)
+
+The owner: "Then have a setting to make it so riders can collide with other riders to make passing harder." A second
+switch on the Board tuning card, **Riders collide**, Off by default (`#wsCo`, same 44 px `role="switch"` look as
+`#wsPb`). Saved in the same `tf-board-tune` JSON as `ridersCollide` (`boardstyle.js`: only an explicit `true` turns it
+on, so a tuning saved before the switch reads Off). Unlike the pushback warning it changes the ride: `main.js` sets
+`pileup.collide` from it each step (`?collide=1` / `0` override it; never in the tutorial), and `friends.js` hands it to
+each buddy (`_noRam`). What it does: `pileups.md`, "Riders collide". Portrait: the card is now a column (two rows) top
+right instead of a one-row pill. Headless screenshots at 844 x 390, 874 x 292 and 390 x 664 show both switches in
+view beside the panel; a click toggled it and wrote `{"pushbackWarning":true,"ridersCollide":true}`. Touch, gamepad and
+the saved value across a reload were not exercised by hand.
+

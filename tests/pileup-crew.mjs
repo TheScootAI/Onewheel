@@ -8,9 +8,10 @@ import { autopilotSteer, autopilotThrottle, cruise, DT } from './helpers.mjs';
 /**
  * `crew({ start, friends, falls, getUp })`: `falls` false: the friends' planned falls are off; `getUp` s after a fall
  * the player is put back on the board (as main.js respawn(); null: stays down). `speed` m/s the autopilot holds.
+ * `collide`: riders who are up are solid to each other (the Workshop's "Riders collide").
  * w.run(seconds, each(t)) steps at DT, everybody, then the pile-ups; w.hits lists every pile-up with its time.
  */
-export function crew({ start = 420, friends = 2, falls = false, getUp = 3, speed = 6.2, player: steerPlayer = true } = {}) {
+export function crew({ start = 420, friends = 2, falls = false, getUp = 3, speed = 6.2, player: steerPlayer = true, collide = false } = {}) {
   const player = new BoardSim([], start);
   player.obstacles = false;
   player.wobbleFalls = player.slowFalls = player.rutFalls = false; // (only pile-ups and the friends' own falls here)
@@ -23,6 +24,8 @@ export function crew({ start = 420, friends = 2, falls = false, getUp = 3, speed
   }
   for (const b of buddies) b.mates = buddies.filter((o) => o !== b);
   const pile = new PileUp();
+  pile.collide = collide; // (riders collide: pileup.js collide, buddy.js _noRam, as main.js sets them from the Workshop's switch)
+  for (const b of buddies) b.collide = collide;
   const riders = [{ id: 'player', sim: player, body: null }, ...buddies.map((b, i) => ({ id: i, sim: b.sim, body: null }))];
   const w = { player, buddies, pile, riders, time: 0, hits: [], down: 0, speed, input: null, falls: { player: 0, friends: 0 } };
   for (const b of buddies) b.sim.onCrash = ((prev) => (cause, v) => (prev(cause, v), w.falls.friends++))(b.sim.onCrash);

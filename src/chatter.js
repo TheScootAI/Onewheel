@@ -1008,10 +1008,17 @@ export class Chatter {
     });
   }
 
-  /** A pile-up's lines (PILEUP_EVENTS above): `ev.who` rode into `ev.into`, who was down. */
+  /** A pile-up's lines (PILEUP_EVENTS above): `ev.who` rode into `ev.into`, who was down (`ev.bump`: who was up). */
   _pileup(ev, prio) {
     const at = this.now + REACT_DELAY;
     const two = this.rng() < P_PILE_TWO;
+    if (ev.bump) {
+      // riders collide (pileup.js collide): `into` was UP, so never pileHurt ("I was already down"). A friend who rode in
+      // says pileHit; the player who rode in gets a friend's ordinary comment on a fall (otherFall: pileLook's are of two down)
+      if (ev.who !== 'player') this._add({ at, until: at + 3, prio, speaker: ev.who, event: 'pileHit', alt: 'selfFall' });
+      else this._add({ at, until: at + 4, prio, speaker: 'friend', event: 'otherFall', about: 'player' });
+      return;
+    }
     if (ev.who !== 'player') {
       this._add({ at, until: at + 3, prio, speaker: ev.who, event: 'pileHit', alt: 'selfFall' });
       if (!two) return;

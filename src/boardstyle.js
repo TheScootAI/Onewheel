@@ -82,16 +82,18 @@ export function colorName(v) {
 
 // ---------------------------------------------------------------------------------- board tuning
 // The Workshop's "Board tuning" (the owner: "I think in workshop we could have some board tuning settings and
-// turning off pushback warning could be one of them."). Looks and sounds only: the sim never reads it. One JSON
-// object under TUNE_KEY, extensible (unknown keys are dropped, missing ones take their default).
+// turning off pushback warning could be one of them."). One JSON object under TUNE_KEY, extensible (unknown keys are
+// dropped, missing ones take their default). pushbackWarning: a sound / rumble only, the sim never reads it.
+// ridersCollide (the owner: "Then have a setting to make it so riders can collide with other riders to make passing
+// harder."): riders who are up are solid to each other (pileup.js collide); off by default, only an explicit true.
 
 export const TUNE_KEY = 'tf-board-tune';
-export const DEFAULT_TUNE = Object.freeze({ pushbackWarning: true });
+export const DEFAULT_TUNE = Object.freeze({ pushbackWarning: true, ridersCollide: false });
 
 /** A clean tuning from anything. */
 export function normaliseTune(obj) {
   const o = obj && typeof obj === 'object' ? obj : {};
-  return { pushbackWarning: o.pushbackWarning === false ? false : DEFAULT_TUNE.pushbackWarning };
+  return { pushbackWarning: o.pushbackWarning === false ? false : DEFAULT_TUNE.pushbackWarning, ridersCollide: o.ridersCollide === true };
 }
 
 /** The saved text (or null) -> a tuning. Never throws. */

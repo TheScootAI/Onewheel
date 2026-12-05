@@ -150,6 +150,17 @@ const P_BAIL = 0.12; // now and then one loses their nerve and stands there abou
 // shape) and from AVOID_SLOW m it creeps by at V_PAST, under pileup.js PILE_V: a nudge then is nothing.
 const AVOID_LOOK = 30; // m ahead (on the ground, the way it is going) that a fallen rider is looked out for
 const AVOID_SLOW = 12; // m ahead within which it slows to V_PAST
+// Riders collide (pileup.js collide): a friend never rides into anyone who is up ahead within NORAM_LANE m of its line
+// (pileup.js BUMP_GAP 0.6 between capsules touches from about 0.4 m off it): _noRam.
+const NORAM_LOOK = 20; // m ahead it looks, from NORAM_BESIDE (nearer, they are beside it: passing)
+const NORAM_BESIDE = 1.0;
+const NORAM_LANE = 0.55; // m either side of its line (where it is, or where it is steering to) ...
+const NORAM_PER_V = 0.1; // ... and this much more per m/s it is closing on them (passing at 0.95 m: up to 4 m/s faster) ...
+const NORAM_OUT = 0.95; // ... it moves out to this far from theirs, on its own side, where it can ...
+const NORAM_EDGE = 1.25; // ... and no further than this off the centre line (the tread is 1.6 m)
+const NORAM_GAP = 1.4; // m short of them it would have matched their speed (separate holds centres 1.25 apart)
+const NORAM_BRAKE = 3; // m/s^2 it plans to brake at (and they at least, or as hard as they are) ...
+const NORAM_SOFT = 1.0; // ... to close on them at no more than this (m/s: a bump, under pileup.js STUMBLE_V, never a fall), none at NORAM_GAP (no creeping into someone stopped)
 export const V_PAST = 2.4; // m/s creeping past someone who is down (well under PILE_V)
 const PASS_CLEAR = 0.35; // m between its capsule (RIDER_R) and a hazard's edge when steering round
 const REACT_T = 0.9; // s of its speed: nearer than that when first seen is too late to react
@@ -441,6 +452,8 @@ export class Buddy {
     this.skipOdds = P_SKIP; // (tests of stopping set 0)
     this.thinks = true; // false: rides every steep drop without stopping (tests of other things)
     this.mates = []; // the other buddies on the ride, to queue behind at a lip (friends.js sets it)
+    this.collide = false; // riders who are up are solid (pileup.js collide, the Workshop's "Riders collide"): _noRam (friends.js sets it)
+    this._near = []; // (_noRam's riders ahead, reused)
     this.index = index;
     this.s = 0; // trail parameter, as of the last step
     this.prng = makeRng(4441 + index * 77); // its own stream: thinking must not move the falls and the easing off
@@ -793,6 +806,14 @@ export class Buddy {
     const av = this._avoid(side, want);
     side = av.side;
     want = av.want;
+    // riders collide (pileup.js collide): never into anyone who is up, ahead in our line: out of it where we are free to
+    // pick our side, else held to their speed
+    if (this.collide) {
+      const free = br === 0 && dk === 0 && sp === 0 && !(lw && (lw.k > 0 || lw2.k > 0)) && !sk && !(this.ponder && this.ponder.phase !== 'go') && this.state !== 'wait';
+      const nr = this._noRam(player, side, want, cut * (1 - sp), free, _b.s);
+      side = nr.side;
+      want = nr.want;
+    }
     let lat = side + cut * (1 - sp); // (and aimed at the line itself: flat out, aimOffset puts the aim 0.8 m outward of it)
     const sg = Math.sign(_b.d) || Math.sign(lat);
     const near = sg ? Math.min(signLane(_b.s, sg), signLane(_b.s + 5, sg)) : Infinity;
@@ -966,6 +987,67 @@ export class Buddy {
       // both limits at once (one shape each side of the line): squeeze between if there is room, else keep the side and creep
       if (lo <= hi) out.side = clamp(side, lo, hi);
       else out.want = Math.min(out.want, V_PAST);
+    }
+    return out;
+  }
+
+  /**
+   * Riders collide (pileup.js collide; off, never called): for anyone up ahead of us within NORAM_LOOK, in our line
+   * (NORAM_LANE, NORAM_PER_V more per m/s closing: where we are, or where we are steering to, `side` plus the bend's `cut`), out of it to NORAM_OUT on the
+   * side we are already on when `free` and there is room (roomToPass); and while still in it, `want` capped so we could stop
+   * at NORAM_BRAKE in the room to NORAM_GAP short of them plus the room they would need to stop (at NORAM_BRAKE, or as hard
+   * as they are braking now), plus NORAM_SOFT. Returns { side, want }.
+   */
+  _noRam(player, side, want, cut, free, s) {
+    const sim = this.sim;
+    const out = { side, want };
+    const yaw = sim.moveYaw ?? sim.yaw;
+    const sg = sim.v < 0 ? -1 : 1;
+    const fx = Math.sin(yaw) * sg;
+    const fz = Math.cos(yaw) * sg;
+    const near = this._near;
+    near.length = 0;
+    const look = (o) => {
+      if (!o || o === sim || o.crashed) return;
+      const dx = o.x - sim.x;
+      const dz = o.z - sim.z;
+      const ahead = dx * fx + dz * fz;
+      if (ahead < NORAM_BESIDE || ahead > NORAM_LOOK) return; // (beside us: passing, not riding into them; held there, separate pushes us out over the edge)
+      const oy = o.moveYaw ?? o.yaw;
+      // (their side of the line; their speed our way; how hard they are braking)
+      near.push({ d: nearestTrail(o.x, o.z, _hz).d, ahead, vo: (Math.sin(oy) * fx + Math.cos(oy) * fz) * o.v, dec: Math.max(0, -(o.accel || 0) * Math.sign(o.v)) });
+    };
+    look(player);
+    for (const m of this.mates) look(m.sim);
+    if (!near.length) return out;
+    const myD = nearestTrail(sim.x, sim.z, _hz).d; // (our own side of the line now: in a bend the board cuts inside of its aim)
+    const myV = Math.abs(sim.v);
+    const clear = (sd) => near.every((n) => Math.abs(sd + cut - n.d) >= NORAM_LANE);
+    if (free && !clear(side)) {
+      // the nearest side clear of everyone ahead: NORAM_OUT either side of each of them, on the tread, with room beside it
+      let best = side;
+      let bestD = Infinity;
+      for (const n of near)
+        for (const to of [-1, 1]) {
+          const c = n.d + to * NORAM_OUT;
+          if (Math.abs(c) > NORAM_EDGE || Math.abs(c - side) >= bestD || !clear(c)) continue;
+          if (Math.abs(c) > 0.6 && !roomToPass(s, Math.sign(c))) continue;
+          best = c;
+          bestD = Math.abs(c - side);
+        }
+      out.side = best;
+    }
+    for (const n of near) {
+      // in their line: where we are (along our way, or across the trail) or where we are steering, with more room the faster we close
+      const lane = NORAM_LANE + NORAM_PER_V * Math.max(0, myV - n.vo);
+      // (across the trail, not across our way: in a bend that swings from side to side, and held back by it a friend
+      // lingered beside the player and separate pushed it out over the tread's edge)
+      if (Math.min(Math.abs(myD - n.d), Math.abs(out.side + cut - n.d)) >= lane) continue; // (out of it: on past)
+      // able to stop in the room there is plus the room they need to stop in, braking as hard as they are now (a player
+      // pulling up hard in front of a friend chasing at 20 mph: it rode into them at 11 mph)
+      const vo = Math.max(0, n.vo);
+      const cap = NORAM_SOFT * clamp((n.ahead - NORAM_GAP) / 2, 0, 1) + Math.sqrt(2 * NORAM_BRAKE * Math.max(0, n.ahead - NORAM_GAP) + (vo * vo * NORAM_BRAKE) / Math.max(NORAM_BRAKE, n.dec));
+      if (cap < out.want) out.want = Math.max(0, cap);
     }
     return out;
   }

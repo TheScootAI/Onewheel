@@ -28,6 +28,14 @@ export const BODY_CARRY = 0.75; // the stand-in body leaves the board at this sh
 export const BODY_DECEL = 7; // ... and tumbles to a stop at this many m/s^2 (8 m/s: 4.6 m on)
 export const BODY_AHEAD = 0.35; // m ahead of the board's centre the stand-in body starts (the rider stood over the pads)
 export const KEEP_V = 0.4; // the share of its speed a board keeps after running into someone (the body is thrown at the full speed)
+export const BUMP_GAP = 0.6; // m between two upright riders' board capsules: touching (2 x RIDER_R is 0.44; the body and elbows over the rails. separate keeps nose to tail at 0.5)
+export const BUMP_MIN = 0.6; // m/s closing: under it nothing (separate's push is all; the bump itself leaves them closing at nothing, so it fires once a contact)
+export const BUMP_TAKE = 0.65; // share of the closing speed the one who rode in loses ...
+export const BUMP_GIVE = 0.35; // ... and the one it hit gains (together: they part closing at nothing)
+export const STUMBLE_V = 1.5; // m/s closing (3.4 mph): from here both are rocked (the knock's wobble, physics.js wob)
+export const STUMBLE_WOB = 0.5; // wobble severity per m/s of closing (2 m/s: about 4.6 degrees), at most 2
+export const CRASH_V = 4.5; // m/s closing (10 mph): the one who rode in goes down
+export const KNOCK_V = 8; // m/s closing (18 mph): the one hit goes down too
 export const DAMAGE_FACTOR = 0.8; // health.js CAUSE_FACTOR.pileup: slapstick, someone soft to land on
 
 /** Closest points of segments p1-q1 and p2-q2 (2D, x/z): writes them to out {ax, az, bx, bz}, returns the distance. */
@@ -89,6 +97,8 @@ export class PileUp {
     this.enabled = true; // ?pileup=off: nobody trips over anybody (main.js)
     this.state = new Map(); // id -> { down, bx, bz, vx, vz, x, z, y } the stand-in body and the hazard as of the last step
     this.count = 0; // pile-ups so far (tests, __tf)
+    this.collide = false; // riders who are up are solid to each other (the Workshop's "Riders collide", ?collide=1: main.js)
+    this.bumps = 0; // upright bumps so far (collide; tests, __tf)
   }
 
   /** Forget every fall (a new ride, a reset): who is down is read again from the sims on the next step. */
@@ -158,6 +168,7 @@ export class PileUp {
     }
     const hits = [];
     if (!this.enabled) return hits;
+    if (this.collide) this._collide(riders, hits);
     for (const u of riders) {
       const s = u.sim;
       if (s.crashed) continue;
@@ -181,15 +192,82 @@ export class PileUp {
       }
       if (best && best.closing >= PILE_V) hits.push({ who: u.id, into: best.into, v: Math.abs(s.v), closing: best.closing, sim: s });
     }
-    for (const h of hits) {
+    for (let k = 0; k < hits.length; k++) {
+      const h = hits[k];
       const s = h.sim;
+      if (s.crashed) {
+        hits.splice(k--, 1); // (already down this step, collide's and a pile-up's both: one fall each)
+        continue;
+      }
       s.pileInto = h.into; // (main.js reads it in onCrash: who they ran into, for the chatter and the toast)
-      s.crash('pileup', s.v);
+      s.pileBump = !!h.upright; // (rode into someone who was UP: collide; chatter.js says it differently)
+      s.crash('pileup', h.upright ? h.v : s.v);
       s.v *= KEEP_V; // the board is stopped short by what it hit; the body (thrown in onCrash, before this) carries on over them
       this.count++;
       delete h.sim;
     }
     return hits;
+  }
+
+  /**
+   * Riders collide (see the header): every pair of upright riders, once a step, before the pile-ups' check. Changes the
+   * speeds of a bump at once; a hard one is pushed to `hits` ({ upright: true }) for step() to crash.
+   */
+  _collide(riders, hits) {
+    for (let i = 0; i < riders.length; i++) {
+      const a = riders[i].sim;
+      if (a.crashed) continue;
+      for (let j = i + 1; j < riders.length; j++) {
+        const b = riders[j].sim;
+        if (b.crashed) continue;
+        if ((!a.grounded || !b.grounded) && Math.abs(a.y - b.y) > CLEAR_H) continue; // (one jumped over the other)
+        const ax = Math.sin(a.yaw) * BOARD_HALF;
+        const az = Math.cos(a.yaw) * BOARD_HALF;
+        const bx = Math.sin(b.yaw) * BOARD_HALF;
+        const bz = Math.cos(b.yaw) * BOARD_HALF;
+        const d = segDist(a.x - ax, a.z - az, a.x + ax, a.z + az, b.x - bx, b.z - bz, b.x + bx, b.z + bz, _c);
+        if (d >= BUMP_GAP) continue;
+        // n: from a toward b (dead centre: between their centres)
+        let nx = _c.bx - _c.ax;
+        let nz = _c.bz - _c.az;
+        let nl = Math.hypot(nx, nz);
+        if (nl < 1e-4) {
+          nx = b.x - a.x;
+          nz = b.z - a.z;
+          nl = Math.hypot(nx, nz);
+          if (nl < 1e-4) continue;
+        }
+        nx /= nl;
+        nz /= nl;
+        const va = velOf(a);
+        const vb = velOf(b);
+        const inA = va.x * nx + va.z * nz; // a's own speed toward b ...
+        const inB = -(vb.x * nx + vb.z * nz); // ... and b's toward a
+        const closing = inA + inB;
+        if (closing < BUMP_MIN) continue;
+        // the one who rode in: closing the more of it (a rear-ender, or the faster of two head on)
+        const [rin, hit, rid, hid] = inA >= inB ? [a, b, riders[i].id, riders[j].id] : [b, a, riders[j].id, riders[i].id];
+        const sg = rin === a ? 1 : -1; // n as seen from the one who rode in
+        const hr = { x: Math.sin(rin.moveYaw ?? rin.yaw), z: Math.cos(rin.moveYaw ?? rin.yaw) };
+        const hh = { x: Math.sin(hit.moveYaw ?? hit.yaw), z: Math.cos(hit.moveYaw ?? hit.yaw) };
+        const vIn = Math.abs(rin.v); // (the speed it rode in at, for health.js)
+        rin.v -= BUMP_TAKE * closing * sg * (hr.x * nx + hr.z * nz);
+        hit.v += BUMP_GIVE * closing * sg * (hh.x * nx + hh.z * nz);
+        this.bumps++;
+        if (closing >= STUMBLE_V) {
+          const sev = Math.min(2, STUMBLE_WOB * closing);
+          for (const s of [rin, hit]) {
+            if (s.swA === 0 && sev >= s.wob) {
+              s.wob = sev;
+              s.wobT = 0;
+              s.wobSign = (s === rin ? 1 : -1) * (Math.sign(Math.sin((s.moveYaw ?? s.yaw) - Math.atan2(nx, nz))) || 1); // (away from the side it was struck on)
+            }
+          }
+        }
+        if (closing >= CRASH_V) hits.push({ who: rid, into: hid, v: vIn, closing, sim: rin, upright: true });
+        if (closing >= KNOCK_V) hits.push({ who: hid, into: rid, v: closing, closing, sim: hit, upright: true });
+      }
+    }
   }
 }
 

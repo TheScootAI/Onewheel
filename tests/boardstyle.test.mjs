@@ -130,11 +130,15 @@ test('the Workshop hero board: the riding board unchanged, same outline, tyre wi
 
 test('board tuning: the pushback warning is on by default; only an explicit false turns it off; bad text is the default', () => {
   assert.equal(TUNE_KEY, 'tf-board-tune');
-  assert.deepEqual(DEFAULT_TUNE, { pushbackWarning: true });
-  for (const text of [null, undefined, '', '{', 'null', '42', '[]', '{"pushbackWarning":"no"}', '{"pushbackWarning":0}', '{}']) {
-    assert.deepEqual(parseTune(text), { pushbackWarning: true }, String(text));
+  const D = { pushbackWarning: true, ridersCollide: false };
+  assert.deepEqual(DEFAULT_TUNE, D);
+  for (const text of [null, undefined, '', '{', 'null', '42', '[]', '{"pushbackWarning":"no"}', '{"pushbackWarning":0}', '{}', '{"ridersCollide":1}', '{"ridersCollide":"yes"}']) {
+    assert.deepEqual(parseTune(text), D, String(text));
   }
-  assert.deepEqual(parseTune('{"pushbackWarning":false,"other":1}'), { pushbackWarning: false }, 'unknown keys are dropped');
-  assert.deepEqual(parseTune(serialiseTune({ pushbackWarning: false })), { pushbackWarning: false });
-  assert.deepEqual(normaliseTune({ pushbackWarning: true }), { pushbackWarning: true });
+  assert.deepEqual(parseTune('{"pushbackWarning":false,"other":1}'), { pushbackWarning: false, ridersCollide: false }, 'unknown keys are dropped');
+  assert.deepEqual(parseTune(serialiseTune({ pushbackWarning: false })), { pushbackWarning: false, ridersCollide: false });
+  assert.deepEqual(normaliseTune({ pushbackWarning: true }), D);
+  // riders collide (pileup.js collide): off by default, on only by an explicit true, kept through a save
+  assert.deepEqual(parseTune(serialiseTune({ ridersCollide: true })), { pushbackWarning: true, ridersCollide: true });
+  assert.deepEqual(parseTune('{"pushbackWarning":true}'), D, 'a tuning saved before the switch: off');
 });

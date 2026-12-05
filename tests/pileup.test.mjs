@@ -2,7 +2,7 @@
 // anyone. Headless: the player on autopilot and the friends (buddy.js) as main.js steps them (tests/pileup-crew.mjs).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BOARD_HALF, BODY_R, CLEAR_H, PILE_V, PileUp, RIDER_R, segDist } from '../src/pileup.js';
+import { BOARD_HALF, BODY_R, BUMP_GAP, BUMP_GIVE, BUMP_TAKE, CLEAR_H, CRASH_V, KNOCK_V, PILE_V, PileUp, RIDER_R, segDist } from '../src/pileup.js';
 import { FALL_CLEAR, FALL_CLEAR_MIN, FALL_DEFER, RIDER_SPACE, V_PAST, separate } from '../src/rider/buddy.js';
 import { trailAhead, trailX, trailHeading } from '../src/world/land.js';
 import { Ambulance } from '../src/ambulance.js';
@@ -375,4 +375,124 @@ test('dialog table: three lines per role for every character with a voice, in ch
     for (const e of PILEUP_EVENTS) assert.deepEqual(voices[c].lines[e].map((l) => l.text), PILEUP_LINES[c][e], `${c} ${e}`);
   }
   assert.ok(V_PAST < PILE_V);
+});
+
+// --- riders collide (pileup.js collide, buddy.js _noRam; the owner: "Then have a setting to make it so riders can collide
+// with other riders to make passing harder."): the Workshop's switch, off by default
+
+test('riders collide OFF: nothing of it runs, the ride is the same step for step as without the code', () => {
+  const ride = (strip) => {
+    const w = crew({ friends: 2, speed: (t) => (t % 40 < 20 ? 9 : 4), getUp: 3 });
+    if (strip) {
+      w.pile._collide = () => assert.fail('_collide ran with the switch off');
+      for (const b of w.buddies) b._noRam = () => assert.fail('_noRam ran with the switch off');
+    }
+    const trace = [];
+    w.run(60, () => void trace.push([w.player, ...w.buddies.map((b) => b.sim)].map((s) => `${s.x},${s.z},${s.v}`).join(';')));
+    return { trace, pile: w.pile };
+  };
+  const a = ride(false);
+  const b = ride(true);
+  assert.equal(a.pile.collide, false, 'off by default');
+  assert.deepEqual(a.trace, b.trace);
+  assert.equal(a.pile.bumps, 0);
+});
+
+/** Two upright riders nose to tail on a straight: `a` behind at va, `b` `gap` m of centres ahead at vb (both heading +z). */
+function pair(va, vb, gap = 1.15, extra = {}) {
+  const a = fake(0, 0, va, { swA: 0, wob: 0, wobT: Infinity, wobSign: 1, ...extra });
+  const b = fake(0, gap, vb, { swA: 0, wob: 0, wobT: Infinity, wobSign: 1 });
+  const p = new PileUp();
+  p.collide = true;
+  const hits = p.step(1 / 120, [{ id: 'player', sim: a, body: null }, { id: 0, sim: b, body: null }]);
+  return { a, b, p, hits };
+}
+
+test('riders collide ON: a bump slows the one who rode in, shoves the other on, rocks both; mirrored riding switch', () => {
+  const { a, b, p, hits } = pair(6, 4);
+  assert.equal(p.bumps, 1);
+  assert.deepEqual(hits, []);
+  assert.ok(!a.crashed && !b.crashed);
+  assert.ok(Math.abs(a.v - (6 - BUMP_TAKE * 2)) < 1e-9, `rear ${a.v}`);
+  assert.ok(Math.abs(b.v - (4 + BUMP_GIVE * 2)) < 1e-9, `front ${b.v}`);
+  assert.ok(Math.abs(a.v - b.v) < 1e-9, 'parting closing at nothing: one bump, not one a step');
+  assert.ok(a.wob > 0 && b.wob > 0, 'rocked (STUMBLE_V)');
+  // riding switch: the nose the other way, the speed negative: the same bump
+  const sw = pair(-6, 4, 1.15, { yaw: Math.PI, moveYaw: Math.PI });
+  assert.ok(Math.abs(sw.a.v - -(6 - BUMP_TAKE * 2)) < 1e-9, `switch ${sw.a.v}`);
+  assert.ok(Math.abs(sw.b.v - (4 + BUMP_GIVE * 2)) < 1e-9);
+  // slower than BUMP_MIN: nothing (separate's push is all), and side by side at separate's spacing: never touching
+  assert.equal(pair(4.3, 4).p.bumps, 0);
+  const side = fake(RIDER_SPACE, 0, 9, { swA: 0, wob: 0 });
+  const p2 = new PileUp();
+  p2.collide = true;
+  p2.step(1 / 120, [{ id: 'player', sim: fake(0, 0, 3), body: null }, { id: 0, sim: side, body: null }]);
+  assert.equal(p2.bumps, 0, 'passing beside, RIDER_SPACE out');
+  assert.equal(pair(6, 4, 1.15).p.bumps, 1);
+  assert.ok(BUMP_GAP > RIDER_SPACE - 2 * BOARD_HALF, 'nose to tail at separate spacing is touching');
+});
+
+test('riders collide ON: hard into someone is a fall (cause pileup, pileBump); the one hit stays up unless hit very hard', () => {
+  const { a, b, hits, p } = pair(4 + CRASH_V + 0.3, 4);
+  assert.equal(a.crashCause, 'pileup');
+  assert.equal(a.pileInto, 0);
+  assert.equal(a.pileBump, true);
+  assert.equal(b.crashed, false, 'the one hit is rocked, not thrown');
+  assert.equal(hits.length, 1);
+  assert.equal(hits[0].who, 'player');
+  assert.ok(hits[0].upright);
+  assert.equal(p.count, 1);
+  const hard = pair(KNOCK_V + 0.5, 0);
+  assert.ok(hard.a.crashed && hard.b.crashed, 'very hard: both down');
+  assert.equal(hard.b.pileInto, 'player');
+  // head on: both close, the faster one rode in
+  const a2 = fake(0, 0, 4, { swA: 0, wob: 0 });
+  const b2 = fake(0, 1.15, -1.5, { swA: 0, wob: 0 });
+  const p3 = new PileUp();
+  p3.collide = true;
+  p3.step(1 / 120, [{ id: 'player', sim: a2, body: null }, { id: 1, sim: b2, body: null }]);
+  assert.ok(a2.crashed && !b2.crashed, 'closing 5.5: the one riding in at 4 goes down');
+});
+
+test('riders collide ON: a jump over someone is no bump; someone down is the pile-up as before', () => {
+  assert.equal(pair(9, 2, 0.4, { grounded: false, y: CLEAR_H + 0.1 }).p.bumps, 0, 'hopped over');
+  assert.equal(pair(9, 2, 1.15, { grounded: false, y: CLEAR_H - 0.1 }).a.crashed, true, 'not high enough');
+});
+
+test('riders collide ON: friends ride round and behind everyone who is up: no friend falls in a long ride, racing too', () => {
+  for (const [name, speed, race] of [
+    ['stop and go', (t) => (t % 60 < 30 ? 11 : t % 60 < 40 ? 0 : 4), false],
+    ['slow, friends coming from behind, racing', (t) => (t % 50 < 15 ? 2.5 : t % 50 < 20 ? 0 : 7), true],
+  ]) {
+    const w = crew({ friends: 2, speed, collide: true, getUp: 3 });
+    if (race) for (const b of w.buddies) b.mode = 'race';
+    const z0 = w.player.z;
+    let last = -1;
+    w.run(700, (t) => {
+      // every 100 s both friends are put 25 and 37 m behind the player, to come past
+      const k = Math.floor((t - 50) / 100);
+      if (t > 50 && k !== last) {
+        last = k;
+        w.buddies.forEach((b, i) => b.sim.reset(trailAhead(w.player.z, -25 - 12 * i)));
+      }
+    });
+    assert.equal(w.falls.friends, 0, `${name}: friend falls ${JSON.stringify(w.hits)}`);
+    assert.ok(w.pile.bumps > 0, `${name}: some bumps`);
+    console.log(`# riders collide, ${name}: ${((w.player.z - z0) / 1000).toFixed(1)} km of trail z, ${w.pile.bumps} bumps, player falls ${w.falls.player}`);
+  }
+});
+
+test('riders collide: the bump\'s dialog never says the one hit was already down (pileHurt)', () => {
+  for (let seed = 1; seed < 12; seed++) {
+    const ch = new Chatter(bankWith(true), seed);
+    ch.event({ type: 'crash', who: 'player', cause: 'pileup', into: 1, bump: true });
+    let said = listen(ch, 8, ctx([false, false])).filter((l) => !NONVERBAL.has(l.event));
+    assert.ok(!said.some((l) => l.event === 'pileHurt' || l.event === 'pileLook'), JSON.stringify(said));
+    const c2 = new Chatter(bankWith(true), seed);
+    c2.event({ type: 'crash', who: 1, cause: 'pileup', into: 0, bump: true });
+    said = listen(c2, 8, ctx([false, true])).filter((l) => !NONVERBAL.has(l.event));
+    assert.equal(said[0].event, 'pileHit');
+    assert.equal(said[0].who, 1);
+    assert.ok(!said.some((l) => l.event === 'pileHurt'));
+  }
 });

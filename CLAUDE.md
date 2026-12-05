@@ -241,7 +241,7 @@ tests/
   fixtures/  section-*.json
   pileup-crew.mjs  player and two friends, pile-ups
   tutorial.test.mjs  Learn to ride
-  docs.test.mjs hud.test.mjs original-shader.test.mjs  FPS readout, Original's shader hash; rest in Features
+  docs.test.mjs hud.test.mjs original-shader.test.mjs  rest in Features
 tools/
   testsum.mjs  the tests, short
   where.mjs  a trail feature's count, positions
@@ -294,13 +294,13 @@ to 0.1 s after the wheel meets a rock or root is a bonk (held through: a knock, 
 
 **Sign conventions** live in the header of `physics.js`; change one only with `tests/physics.test.mjs`.
 
-**Shaders, LOD, foliage** (`docs/rules.md`): shared GLSL has one copy; foliage gives way to the rider (`PUSH_GLSL`); after a three.js upgrade read the console first (`installShaderPatches()`); a material patch needs a `customProgramCacheKey`; LODs cross-fade on one metric; plants never appear in a wave.
+**Shaders, LOD, foliage**: `docs/rules.md` (one GLSL copy, `PUSH_GLSL`, `installShaderPatches()`, `customProgramCacheKey`, one LOD metric, no plant waves).
 
 **Pop-in: never hard-cut what shows** (`docs/features/pop-in.md`; `tools/popmeter.cjs`).
 
 **Sharpness is the last thing given up**: `adapt.js`'s ladder (`tests/adapt.test.mjs`).
 
-**Stream, use, drop** (the owner, 2026-12-03: "Anything that can be loaded while we ride and then used when ready and then discarded from memory should always be a rule right?"): fetch during the ride, prepare just before use, drop after; preparing never blocks a frame. Characters still load before the title screen. Details: `memory-budget.md`, `docs/rules.md`.
+**Stream, use, drop** (the owner, 2026-12-03: "Anything that can be loaded while we ride and then used when ready and then discarded from memory should always be a rule right?"): fetch during the ride, prepare just before use, drop after; preparing never blocks a frame. Details: `memory-budget.md`, `docs/rules.md`.
 
 **Presets need a reload** (`quality.js`).
 
@@ -408,6 +408,7 @@ Details: `docs/features/voices.md`; recording log `docs/voices.md`.
 ### Pile-ups
 (the owner: "Build it on the main game and it is if anyone falls and anyone else hits that player or board, they go down too. Anyone could hit anyone...it can be funny actually. Should have dialogs for it as well.") `src/pileup.js`, `buddy.js` `_avoid`, `chatter.js`; `tests/pileup.test.mjs`.
 Must not break: decided in `pileup.js` only, from `sim.crashed`; health as a fall, never the ambulance alone.
+Then "Then have a setting to make it so riders can collide with other riders to make passing harder.": Workshop "Riders collide" (`ridersCollide`, off; `?collide=1`): upright riders solid, `_collide`, `buddy.js` `_noRam`; off, neither runs.
 Details: `docs/features/pileups.md`.
 
 ### Wildlife
