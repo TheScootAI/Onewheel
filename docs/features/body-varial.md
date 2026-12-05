@@ -1,22 +1,27 @@
-# Body varial: a tap of jump spins the rider to switch stance
+# Body varial: the Trick button spins the rider to switch stance
 
 The owner, 2026-12-05: "A quick tap of jump should do a body varial.  Body Varial: Jump flat-footed and spin your body 180
 degrees in the air while the board stays put, landing in your switch stance. But to make it harder i say since you are now in
 switch position the left stick should be reversed.  So you would have to press jump, while in the air reverse the left stick
 to keep momentum, otherwise you go down.  Easy when standing still, harder at speed."
 
-This settles the question `controls.md` left open ("whether a tap on plain ground should hop"): in Skyline a tap is a
-varial; a hold is the preload, and its release the stand-up, the bonk or the lip hop, as before.
+Then, the same day: "The jump button for the body variable is screwing me up.  Make it a separate button.  The circle button
+should be the trick button." (a quick tap of jump had been the varial, `VARIAL_TAP` 0.18 s, and ordinary jumps and bonks
+misfired into spins). So the jump is only a jump again (a tap hops, a hold preloads, its release stands up, bonks or
+lip-hops, exactly as on a plain board), and the varial has its own button: **Trick**, gamepad B / Circle, key V, the touch
+Trick button.
 
 ## What happens
 
-1. **The tap.** The jump button (Space, gamepad A / Cross or R2, the touch Jump button; nothing new) let go on the ground
-   within `VARIAL_TAP` 0.18 s of the press (wall clock: `BoardSim.clock`) is a varial, at any speed, a standstill too. Held
-   longer, the preload's charge decides as before (`PRELOAD_TAP` 0.12 s is shorter: a release between 0.12 and 0.18 s with a
-   sliver of charge is still a varial, the charge dropped).
-2. **The spin.** For `VARIAL_TIME` 0.42 s the rider is off the deck (`sim.varial` 0..1). The board never leaves the ground and
-   never turns: its heading, speed and way of travel carry on. With nobody on the deck the lean and the steer ease to nothing
-   (the board coasts, straight). A release during the spin does nothing. `rider.js` `_varial` turns the whole body half a turn
+1. **The press.** Trick (`main.js` `doTrick` -> `sim.trick()`) is taken at the next step (`trickDue`), once per press (it
+   fires on the press edge: a held button, a key's repeats, a held touch are one trick; a press inside the spin does
+   nothing). In the air the spin starts as the board flies on (no hop added). On the ground, moving, the board hops a plain
+   hop (`V_HOP`: no charge, never a bonk, a boost or a lip hop; a preload or a jump waiting for a rock is dropped) and the
+   spin starts with it; standing still (under `JUMP_MIN_SPEED`, where nothing hops) the spin alone, the board staying put.
+   Not while a hard landing waits for its pull (`landWait`).
+2. **The spin.** For `VARIAL_TIME` 0.42 s the rider is off the deck (`sim.varial` 0..1). The board never turns (the trick's
+   hop, about 0.4 s of air at most, comes down inside the spin): its heading, speed and way of travel carry on. With nobody on the deck the lean and the steer ease to nothing
+   (the board coasts, straight). A jump pressed or let go during the spin does nothing. `rider.js` `_varial` turns the whole body half a turn
    about the wheel's upright, eased, and lifts it `VARIAL_LIFT` 0.22 m at the top (a look only).
 3. **The landing.** `sim.stance` flips: +1 the rider faces the nose (as ever), -1 the tail. The rider is drawn in the other
    stance's mirror (facing the tail on the same board is exactly the goofy pose for a regular rider, and the regular pose for a
@@ -43,47 +48,47 @@ varial; a hold is the preload, and its release the stand-up, the bonk or the lip
 ## Who does it
 
 - `sim.bodyVarial` (false by default) is set every tick by `main.js` from `controls.js` `varialOn(mode, { tutorial, riding })`:
-  the player, Skyline (Advanced), riding, never in Learn to ride (`?tutorial=1`). Redwood (Easy) keeps its old tap (a hop).
+  the player, Skyline (Advanced), riding, never in Learn to ride (`?tutorial=1`). Redwood (Easy): Trick does nothing and the
+  touch Trick button is hidden (`body.notrick`, set in `setControls`).
 - The friends (`buddy.js`), the trail traffic, the autopilot and every test that does not ask ride boards with it off:
   with `bodyVarial` false and `stance` 1 every expression is the old one, bit for bit (the suite's hashed rides prove it).
 - `applyControls` never sets it (the suite rides Skyline boards as plain boards: `redwood.test.mjs`).
-- The press that steps the rider back onto the board (stood off at a stop: `stepoff.js`) is never a varial: `main.js` sets
-  `sim.varialBlock` when a press comes while the rider is off or stopping, and the release uses it up.
+- `main.js` `doTrick` takes a press only riding, on the board (`stepOff.state` 'on'), not down, rising, respawning or with
+  the ambulance; pause drops a press not yet taken (`trickDue`), and `tick` drops it wherever varials are off.
 
 ## Precedence
 
-- **A bonk wins.** A release within `BONK_LATE` after the wheel met a rock or root is the bonk; a release with a rock or root
-  within `JUMP_EARLY` ahead waits for it as ever and bonks (a wait that finds nothing, steered round it, ends in the varial).
-- **A lip keeps its hop.** A release in the air (`LIP_LATE`, coyote) is the lip hop as ever; a tap let go just before the
-  wheel rolls off a lip starts the varial, and if the wheel leaves a lip (`_isLip`) within `LIP_LATE` of it, the varial is
-  called off and the lip hop given instead (`onVarial('lip')`). Berm jumps' boulders are lips too.
-- **The jump buffer** (a tap made in the air, landing within `JUMP_BUFFER`): with varials on it is a varial on touchdown,
-  not a hop.
+- The jump has none to settle now: a bonk, a lip hop, the jump buffer and coyote are the plain board's, bit for bit (the
+  tap-to-varial paths, `varialArmed`, `varialBlock` and the lip's call-off of a varial, `onVarial('lip')`, are gone).
+- A Trick press is never a jump release: on a rock with jump held and preloaded it is the plain hop, no bonk, no boost.
 
 ## HUD, sound, voices
 
 - The first three varials that start moving (over 2 mph) toast "Switch! Reverse the stick" (or "Back to regular! Reverse
   the stick" for the one that brings it back); a varial starts with a light `hop` rumble. No new recordings and no new
   chatter: a varial fall is an ordinary crash event (`chatter.js` comments on a fall as for any cause).
-- The Controls screen (`padnav.js` `controlsHelp`, all three devices): "jump: tap to varial (Skyline); hold, let go on a
-  rock to bonk".
+- The Controls screen (`padnav.js` `controlsHelp`, all three devices): "trick: a body varial, reverse the stick after it
+  (Skyline)" for B / ○, V and the Trick button. Touch: the Trick button sits under Jump (`#trickBtn`, `--dy` 78 px: at
+  844 x 390 its 52 px circle is 10 px below Jump's, clear of Look, Stop, the screen's bottom and the top-right buttons).
 
 ## Code
 
 `src/rider/physics.js` (the header's "body varial", Conventions' `stance`, `VARIAL_*`, `_varialGo`, `_varialStep`, the
 release in `_jump`), `src/rider/rider.js` (`_varial`, `switchPose`, `startFall` 'varial', `VARIAL_LIFT`), `src/controls.js`
-(`varialOn`), `src/main.js` (`bodyVarial`, `varialBlock`, `onVarial`, the stick through the stance for `stepoff.js`),
-`src/health.js`, `src/hud.js`, `src/padnav.js`.
+(`varialOn`), `src/main.js` (`bodyVarial`, `doTrick`, `onVarial`, `body.notrick`, the stick through the stance for `stepoff.js`),
+`src/health.js`, `src/hud.js`, `src/padnav.js` (`b: 'trick'` riding), `src/input.js` (key V, `#trickBtn`), `index.html`.
 
 ## Tests
 
-`tests/bodyvarial.test.mjs`: the tap threshold (a hold is the stand-up); the heading and the way of travel unchanged through
-the spin, no hop; the stance flips and flips back; at 10 mph the stick reversed in the air keeps the speed, held the old way
-it is a fall (cause 'varial') at landing + grace with no braking before; reversing in the grace; walking pace, 10 and 20
-mph fall, a standstill and 1 mph never do; the damage; a bonk on time and inside the early window wins, no rock ahead is
-the varial; a lip's hop; off (a tap hops, `varialOn` for Redwood, the tutorial, the title screen, `applyControls`, a
-friend's board); the step-on press; a respawn; a release in the spin; the Controls screen. Every jump, bonk, lip, berm
-jump, game-feel and hashed-ride test is unchanged.
+`tests/bodyvarial.test.mjs`: a jump of any length (0.05 to 0.5 s), and a tap in the air taken by the jump buffer, rides
+step for step as a plain board (no varial); Trick on the ground moving hops a plain V_HOP and spins, the heading and the way
+of travel unchanged, standing still the spin alone; Trick in the air spins in flight and lands; one trick per press, the
+next after landing; nothing in Redwood, off, or down; never a jump release (preloaded on a rock: the plain hop, no bonk or
+boost); the stance flips back; at 10 mph the stick reversed keeps the speed, held the old way a fall (cause 'varial') at
+the spin + grace; reversing in the grace; walking pace, 10 and 20 mph fall, a standstill and 1 mph never do; the damage; a
+jump against a rock is the bonk; a lip's hop; a respawn; a jump in the spin. `tests/padnav.test.mjs`: B / Circle riding is
+'trick', back everywhere else; the Controls screen lists Trick for all three devices and no tap varial.
+`tests/input.test.mjs`: Circle one press per push, never a jump; V one action; the touch Trick button one action.
 
 ## Checked and not checked
 
@@ -91,7 +96,7 @@ Headless screenshots (software GL, z 300, 10 mph, Skyline; Rootbeer and Trooper)
 spin (the board's yaw moved 0.02 to 0.1 rad over the 0.5 s, the trail's own bend, never half a turn), the body turns and
 rises clear of the deck mid-spin and lands facing the other way (from the side: back to the camera before, chest after;
 Trooper, goofy, the other way round), and a fall with the stick held the old way lies as a ragdoll on the trail with the
-HUD's line. Not checked here (no GPU, phone or controller): the feel of the tap threshold by thumb, how hard reversing the
+HUD's line. Not checked here (no GPU, phone or controller): the feel of the Trick button by thumb (and, before it, of the tap threshold), how hard reversing the
 stick in 0.77 s is on a touch stick or a pad, the rumble, frame rate.
 
 ## As CLAUDE.md had it before the docs review (2026-12-05, verbatim)
@@ -102,4 +107,13 @@ From "Body varial":
 
 ```text
 (the owner, 2026-12-05: "A quick tap of jump should do a body varial.  Body Varial: Jump flat-footed and spin your body 180 degrees in the air while the board stays put, landing in your switch stance. But to make it harder i say since you are now in switch position the left stick should be reversed.  So you would have to press jump, while in the air reverse the left stick to keep momentum, otherwise you go down.  Easy when standing still, harder at speed.") Skyline, the player: a tap of jump (`VARIAL_TAP` 0.18 s) spins the body half a turn, the board stays put; lands switch stance (`sim.stance`), the left stick reversed. `physics.js` "body varial", `rider.js` `_varial`, `controls.js` `varialOn`; `tests/bodyvarial.test.mjs`.
+```
+
+## As CLAUDE.md had it before the Trick button (2026-12-05, verbatim)
+
+```text
+  - Sticks (gamepad AND the two on-screen touch sticks, one mapping in `Input._sticks()`): left stick up/down = speed, right stick left/right = steer, and **nothing else**. Sticks moving the camera was tried and rejected ("nuts"). `input.test`. Jump is Space, gamepad A (Cross) or the right trigger R2 ("make right trigger be jump"; "R2 should be jump. R1 should be lookback. I am using a PS5 comtroller"), never RB, and an on-screen button on touch screens (right edge, a little below mid-screen: the owner asked for it there; with Look (hold), Stop, Taunt: "how do i look back, stop, taunt, etc?"). In Skyline a tap of jump is a body varial (Features). Stick steering is curved (`STEER_EXPO`) because the linear stick was "a tad too sensitive".
+  controls.js  control modes: Redwood's 25 mph cap, the varial
+(the owner, 2026-12-05: "A quick tap of jump should do a body varial.  Body Varial: Jump flat-footed and spin your body 180 degrees in the air while the board stays put, landing in your switch stance. But to make it harder i say since you are now in switch position the left stick should be reversed.  So you would have to press jump, while in the air reverse the left stick to keep momentum, otherwise you go down.  Easy when standing still, harder at speed.") Skyline, the player: a tap of jump (`VARIAL_TAP` 0.18 s) spins the body half a turn, the board stays put; lands switch stance (`sim.stance`), the left stick reversed. `physics.js` "body varial", `rider.js` `_varial`, `controls.js` `varialOn`; `bodyvarial.test`.
+Must not break: a bonk or a lip hop wins; still held the old way `VARIAL_GRACE` after, over 2 mph: a fall (`varial`); off (Redwood, tutorial, friends) bit for bit.
 ```

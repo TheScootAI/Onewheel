@@ -164,7 +164,7 @@ const ACTIONS = {
   workshop: { a: 'activate', b: 'close', start: 'close' },
   over: { a: 'activate', b: 'menu', start: 'again' },
   times: { a: 'activate', b: 'closeTimes', start: 'closeTimes' },
-  riding: { start: 'pause', y: 'respawn', lb: 'taunt', x: 'stepoff', right: 'camview', left: 'camprev', up: 'camnear', down: 'camfar' }, // (LB / L1: the taunt, docs/features/taunt.md; X / Square: step off, a quick stop moving: step-off.md)
+  riding: { start: 'pause', y: 'respawn', lb: 'taunt', x: 'stepoff', b: 'trick', right: 'camview', left: 'camprev', up: 'camnear', down: 'camfar' }, // (LB / L1: the taunt, docs/features/taunt.md; X / Square: step off, a quick stop moving: step-off.md; B / Circle: the Trick button, a body varial in Skyline ("The circle button should be the trick button"): body-varial.md. In the menus B is still back.)
 };
 export const actionFor = (screen, btn) => (ACTIONS[screen] && ACTIONS[screen][btn]) || null;
 
@@ -218,6 +218,7 @@ export function controlsHelp(fam = 'xbox', first = 'keys') {
         ['right stick ← →', 'steer'],
         [`${L('a')} or ${L('rt')}`, 'jump: hold to load, let go as you hit a rock to bonk'],
         [`hold ${L('rb')}`, 'look behind'],
+        [L('b'), 'trick: a body varial, reverse the stick after it (Skyline)'],
         [L('lb'), 'taunt your friends (again: back to friendly)'],
         [L('x'), 'quick stop, step off the board (again or push on: back on)'],
         [L('y'), 'back on the board (reset)'],
@@ -235,6 +236,7 @@ export function controlsHelp(fam = 'xbox', first = 'keys') {
         ['Shift', 'gentle lean'],
         ['Space', 'jump: hold to load, let go as you hit a rock to bonk'],
         ['hold B', 'look behind'],
+        ['V', 'trick: a body varial, reverse the stick after it (Skyline)'],
         ['G', 'taunt your friends (again: back to friendly)'],
         ['X', 'quick stop, step off the board (again or push on: back on)'],
         ['R', 'back on the board (reset)'],
@@ -254,6 +256,7 @@ export function controlsHelp(fam = 'xbox', first = 'keys') {
         ['❚❚ top right', 'pause and menu'],
         ['stand still', 'the rider steps off; push to go'],
         ['hold Look', 'look behind (the small buttons round Jump)'],
+        ['Trick', 'a body varial, reverse the stick after it (Skyline; under Jump)'],
         ['Stop', 'quick stop, step off the board (again or push on: back on)'],
         ['Taunt', 'taunt your friends (again: back to friendly; riding with friends)'],
         ['Cam', 'camera view: Closest, Normal, Far, Farthest (under Jump)'],

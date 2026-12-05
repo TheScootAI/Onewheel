@@ -13,7 +13,10 @@ Every riding control is listed in the game: **Controls** on the title screen's R
     and **nothing else**. Sticks moving the camera was tried and rejected ("nuts"). (Knocked out, waiting for the ambulance, nobody rides: the right stick and a touch drag look around then: `ambulance.md`.)
     Pinned by `tests/input.test.mjs`. Jump is Space, gamepad A (Cross) or the right trigger (R2; RB / R1 is look behind since 2026-12-02), and an on-screen
     button on touch screens (right edge, centred a little below mid-screen: the owner
-    asked for it there). Stick steering is curved (`STEER_EXPO`) because the linear
+    asked for it there). The jump is only a jump: the body varial has its own Trick button, gamepad B / Circle, key V
+    and the touch Trick button under Jump, Skyline only (the owner, 2026-12-05: "The jump button for the body variable is
+    screwing me up.  Make it a separate button.  The circle button should be the trick button."; `body-varial.md`).
+    Stick steering is curved (`STEER_EXPO`) because the linear
     stick was "a tad too sensitive".
 
 ## Look behind (RB / R1, key B)
