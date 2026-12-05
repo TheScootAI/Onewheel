@@ -167,8 +167,8 @@ they stood 3.7 m off the centre line, an optional side line, and were easy to mi
   feature, the new surface is not it) where the surface steps down more than `DROP_FALL_H` 0.25 m, at `MIN_AIR_SPEED` 2.2 m/s
   or more (slower, the engine only sets the board down: stepping off at a walk), with jump neither let go from `JUMP_EARLY`
   (0.14 s) before the edge nor pressed or let go by `DROP_LATE` (= `LIP_LATE`, 0.12 s; the player's coyote window if longer)
-  after it: once the wheel is down, a fall, cause `dropoff` (`health.js` factor 1.0, "off the end of a skills feature"; HUD
-  "Off the end: jump to ride it off"; the ragdoll's hard-landing pose). The after-window is LIP_LATE, not the bonk's 0.1 s,
+  after it: once the wheel is down, a fall, cause `dropoff` (`health.js` factor 1.0, "riding off a skills feature"; HUD
+  "Rode off it — jump at the edge"; the ragdoll's hard-landing pose). The after-window is LIP_LATE, not the bonk's 0.1 s,
   because a release up to 0.12 s after leaving a lip already gets the lip hop. Holding jump through the edge (the preload
   crouch) counts as pressing it, as holding jump saves a speed wobble. A release counts whatever it becomes (a hop, a lip
   hop, a preload's lip hop, a body varial's lip hop): the rule reads `releaseAge`, `jumpHeld` and `tuck`, never what the
@@ -177,7 +177,7 @@ they stood 3.7 m off the centre line, an optional side line, and were easy to mi
   (0.47 to 0.67), a wave (0.30 to 0.58), a drop's deck (0.59 to 0.69), most of a seesaw's (0.25 to 0.32) and of the long
   split beams (`beam`, 0.22 to 0.30); few of the short split beams (`beamShort`, 0.21 to 0.26). A ride off at 10, 15
   or 20 mph with no jump: before, every one flew and landed upright (a few beside a split ran into water or a rock); now each of those is a fall. **Only the player while
-  riding** (`main.js`: `state === 'riding'`, not `?auto`, not the tutorial's playground; `?dropoff=0` turns it off):
+  riding** (`main.js`: `state === 'riding'` on the player's own input, not `?auto` or `window.__tf.run`'s autopilot, not the tutorial's playground; `?dropoff=0` turns it off):
   `BoardSim`'s default is off, so the friends (who ride round, `SKIRT`), the backdrop, the autopilot and every other test
   are bit for bit as before. **Redwood keeps it**, as it keeps the side bail (`applyControls` changes neither). Riding switch
   is the same (the step down and the windows have no direction). A respawn after it stands the rider on the trail past the

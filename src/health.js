@@ -92,7 +92,7 @@ export function nosediveDamage(mph, tableDamage) {
 /** What each fall is called on the Ride over screen. */
 export const FALL_NAME = {
   nosedive: 'a nosedive', tree: 'a tree', rock: 'a rock', landing: 'a hard landing', sideways: 'a sideways landing', rut: 'the ruts',
-  water: 'a splash', cabin: 'a cabin wall', sign: 'a trail sign', landmark: 'a landmark', rail: 'a bridge rail', skillside: 'the side of a skills feature', dropoff: 'off the end of a skills feature', brush: 'the bushes', wobble: 'a speed wobble',
+  water: 'a splash', cabin: 'a cabin wall', sign: 'a trail sign', landmark: 'a landmark', rail: 'a bridge rail', skillside: 'the side of a skills feature', dropoff: 'riding off a skills feature', brush: 'the bushes', wobble: 'a speed wobble',
   pileup: 'a pile-up', tail: 'a dragging tail', varial: 'a body varial',
 };
 

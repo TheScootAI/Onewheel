@@ -1934,9 +1934,9 @@ async function boot() {
     // the tail drags down a steep face (physics.js "Tail drag"): the player's board, while riding (not on the title
     // screen's backdrop); ?tail=0 turns it off
     sim.tailDrag = state === 'riding' && tailOn;
-    // off a skills feature without a jump is a fall (physics.js DROP_FALL_H): the player, riding, not the autopilot or the
-    // tutorial's playground; ?dropoff=0 off
-    sim.dropFalls = state === 'riding' && !auto.on && !TUTORIAL && dropOn;
+    // off a skills feature without a jump is a fall (physics.js DROP_FALL_H): the player's own input, riding (not the
+    // autopilot, ?auto or window.__tf.run's, which never jump), never the tutorial's playground; ?dropoff=0 off
+    sim.dropFalls = state === 'riding' && inp === input && !TUTORIAL && dropOn;
     // a tap of jump is a body varial: the player in Skyline, riding, never the tutorial (controls.js varialOn). The press
     // that steps the rider back onto the board (stepped off at a stop) is never one.
     sim.bodyVarial = varialOn(controls, { tutorial: TUTORIAL, riding: state === 'riding' });

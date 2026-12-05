@@ -72,7 +72,7 @@ test('the cause has a name, a damage factor and a line; the friends and every bo
   assert.equal(DROP_FALL_H, 0.25);
   assert.equal(DROP_LATE, LIP_LATE);
   assert.equal(CAUSE_FACTOR.dropoff, 1.0);
-  assert.equal(FALL_NAME.dropoff, 'off the end of a skills feature');
+  assert.equal(FALL_NAME.dropoff, 'riding off a skills feature');
   assert.equal(new BoardSim([], 0).dropFalls, false, 'off by default: main.js turns the player on');
   assert.equal(new Buddy(0).sim.dropFalls, false, 'the friends never');
   assert.ok(drops.length >= 3 && feats.length > 15 && beams.length > 10, `${drops.length} drops, ${feats.length} features, ${beams.length} beams`);
