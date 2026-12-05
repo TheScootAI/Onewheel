@@ -46,6 +46,7 @@ import { GOOFY, offStyleOf, Rider } from './rider/rider.js';
 import { disposeSkin, fetchSkinFile, parseSkin } from './rider/skin.js';
 import { BUILT_IN, Built, Picks, prefetchAllowed, prefetchOrder } from './riderload.js';
 import { Friends } from './rider/friends.js';
+import { boardRest } from './rider/stepoff.js';
 import { RIDER_SPACE, Taunt } from './rider/buddy.js';
 import { PileUp } from './pileup.js';
 import { Dust } from './rider/dust.js';
@@ -401,6 +402,7 @@ async function boot() {
   scene.add(board);
   // the board's resting angle on its tail (the Workshop's: workshop.js), for a rider stepping off at a stop (stepoff.js)
   const REST = restAngle(board).angle;
+  const REST_NOSE = restAngle(board, 1).angle; // (... and on its nose: a quick stop riding switch rests on the trailing end, stepoff.js `end`)
   const headlight = HEADLIGHT ? addHeadlight(board, TIME.headlight) : null; // (the player's board only)
   let headlightOn = 0; // its level now, 0 to 1 (eased toward headlightLevel in present)
   let headlightShed = false; // the adapt ladder left rung 0 this ride: off until a fresh ride (no pulsing as it probes back up)
@@ -1944,7 +1946,9 @@ async function boot() {
       acc -= FIXED_STEP;
     }
     // stepped off: tipped onto the tail by REST; a quick stop's slam (physics.js QS_SCRAPE): the trailing end down on the
-    // dirt (the slope's own angle plus REST, from the sim's pitch; riding switch the nose), until the foot takes over
+    // dirt (the slope's own angle plus REST, from the sim's pitch), until the foot takes over. Which end is the stop's
+    // latched `end` (stepoff.js): riding switch the nose, slammed and then rested on, never sim.travelSign (it is +1
+    // again at a standstill)
     const offW = rider.offW;
     const slam = sim.qsSlam * (1 - offW);
     // a bonk's hit stop (HIT_STOP): for a few wall-clock hundredths of a second the rider's body and the board's attitude
@@ -1957,7 +1961,7 @@ async function boot() {
       board.rotation.y = sim.yaw;
       rider.root.position.set(sim.x, sim.y, sim.z);
       rider.root.rotation.set(0, sim.yaw, 0);
-    } else poseBoard(board, sim, offW * REST + (slam > 0 ? slam * (sim.slope + sim.travelSign * REST - sim.pitch) : 0));
+    } else poseBoard(board, sim, boardRest(offW, slam, rider.offEnd, rider.offEnd < 0 ? REST_NOSE : REST, sim.slope, sim.pitch));
     if (sim.tailScrape > 0) chase.shake = Math.max(chase.shake, TAIL_SHAKE * sim.tailScrape); // (a tiny judder, no more)
     if (!holdPose) rider.update(sim, board, dt, sim.colliders);
     friends.update(dt);

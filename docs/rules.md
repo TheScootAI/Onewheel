@@ -592,4 +592,13 @@ From "Rules that keep it working" (Jumping), moved out of CLAUDE.md to make room
 
 ```text
 Landing crooked bails: air steering past the takeoff carve twists the nose; over `landAngle(speed)` is cause `sideways`.
+
+## Moved from CLAUDE.md (2026-12-05, the quick stop riding switch; verbatim, to make room)
+
+The "Step off at a stop, quick stop" entry as it stood (every owner quote stays in CLAUDE.md):
+
+```text
+(the owner: "Is it possible that when a rider stops he steps off the board and the board drops to it's resting position. They can keep their rear foot on and take the other foot off and put their hands on their hips? Or maybe there is a button to do it, which would allow us to try to perform a quick stop. and then when I press forward he puts his front foot back on and goes.") By itself at a stop; X / Square or key X: the quick stop. `rider/stepoff.js`, `physics.js` `QS_*`, `rider.js`; `stepoff.test`.
+Must not break: a look only; the quick stop never falls or nosedives, mirrored by `travelSign`.
+Then: "The foot off at a stop is great, but the rider steps off backwards and face forward, not foot forward.  Although if you want to leave that animation for Trooper and the Robot, it might be their signature moves?   Also, the stop button is good, but if I press that, it should be a hard slam of the back down to the ground and it will scrape like the downhill adjustments you are doing and it will stop faster because it has the motor and the drag stopping you.  Then the foot comes off right before it stops and you are so cool." A slammed tail (`QS_SCRAPE`, never `tailLoad`); foot forward but Trooper, Bolt (`OFF_STYLE`). Then "i meant left!   It is at the right distance though.  Just wrong side of the board.  And they should start in this position when the game starts.": heel side, goofy mirrored; rides start stepped off.
 ```

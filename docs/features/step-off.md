@@ -20,7 +20,12 @@ this position when the game starts."
 
 Both, for the player; the step-off alone (a look) for the friends. Redwood and Skyline alike.
 
+Then (2026-12-05): "When riding switch and i hit stop the back foot needs to be the one to stop.  Right now it is making
+the front food slam down." (See "Riding switch" below.)
+
 ## What happens
+
+"Front" and "back" below are for riding forward. A quick stop riding switch swaps them end for end ("Riding switch").
 
 - **By itself**: stood still (under `V_STOP` 0.3 m/s, on the ground, no stick past 0.15, no steering past 0.3, jump not
   held, not down, getting up, respawning or with the ambulance) for `DWELL` 0.8 s, the rider takes the **front foot**
@@ -57,6 +62,33 @@ Both, for the player; the step-off alone (a look) for the friends. Redwood and S
   - in the air: nothing.
   A stick already held when the button is pressed (W held on a keyboard while tapping X) does not count as a push
   until it has been back to the middle once (`armed`), so the stop still happens.
+
+## Riding switch (2026-12-05)
+
+The owner: "When riding switch and i hit stop the back foot needs to be the one to stop.  Right now it is making the
+front food slam down." Riding switch (`v` < 0, `sim.travelSign` -1) the slam already put the nose (the trailing end)
+on the dirt, but the step-off that takes over at the standstill was written for the tail only: the board swung over onto
+its tail (the LEADING end) and the nose foot (the trailing, back foot) came off, while `travelSign` itself goes back to
++1 at a standstill (physics.js, by design), flipping the slam's last moments too.
+
+Now `StepOff.end` (+1 the tail, -1 the nose) is latched from the way of travel as a quick stop starts and kept until the
+next press, step-off by itself or reset (those are all +1), so riding switch:
+- the slam, the rest after it and `QS_SIT` all put the NOSE down (`stepoff.js` `boardRest(offW, slam, end, rest, slope,
+  pitch)`, called by `main.js`; the nose's own resting angle, `REST_NOSE` = `workshop.js` `restAngle(board, 1)`);
+- the TAIL foot (the leading one) comes off and the nose foot stays on its pad (`rider.js` `_solve`: `offAnk`,
+  `foot[1]`), everything about the step mirrored fore and aft: `OFF_FEET` z, `hipZ`, the foot's yaw toward the tail,
+  the hips and chest opened toward the tail (the mirror of the riding facing, `-(0.32 + turn)`, `-(0.62 + chest)`), the
+  head toward the tail. x is untouched (the heel side is the heel side either way), and goofy goes through its own mirror
+  as ever, so a goofy rider's tail foot is the left.
+- Forward (`end` +1) every number is bit for bit what it was (pinned: `boardRest` against the old expression over a
+  whole stop). The step-off by itself, a press stood still and a new ride's start pose are always +1, and the friends
+  never press: unchanged. The dust and the scrape sound already follow `travelSign` and stop under 0.3 m/s, before the
+  flip: unchanged.
+
+Measured (`tests/stepoff.test.mjs`, the trailhead, 5 m/s): before, switch, the deck was nose down by 0.27 rad through the
+braking and then tail down by 0.35 from the standstill on (the leading end); now the trailing end is down by at least
+0.25 rad from 0.15 s after the press to 4 s on, both ways. Stills (`?play&frames=3`, side on from the heel side): forward
+and switch, mid-slam and stood off.
 
 ## The quick stop's numbers (physics.js `QS_*`)
 
@@ -159,6 +191,10 @@ braking; never in the air; a fall ends it); the numbers on the real board (25 mp
 switch: no fall, no overload, never rolls back, held still after); then through the real pose solver, regular and
 goofy, three leg lengths: legs keep their length, the nose foot on the ground (side: beside the middle of the deck on the heel side; back: ahead on the toe side), the rear on the
 tail pad, hands on the hips with the elbows out, standing; and riding (`offForce` 0) the pose is exactly as before.
+Riding switch: the end latched (`end` -1, kept at the standstill, +1 again forward, by itself, stood still, reset); the
+trailing end down the whole stop, both ways, through `boardRest`; the switch pose regular and goofy, both styles, three leg
+lengths (the tail foot off, the nose foot on its pad, the fore-and-aft mirror of the forward pose within 2 cm), the switch
+slam with both feet on their pads.
 `tests/padnav.test.mjs` (X riding is `stepoff`, listed in every Controls group), `tests/input.test.mjs` (key X).
 
 ## Not verified here
