@@ -133,7 +133,7 @@ test('HUD scale: every HUD size is calc(N px * var(--hud-scale)); at scale 1 eac
     }
   }
   assert.match(ruleOf('.speed').split('top:')[1], /var\(--hud-oy\)/, 'the speed keeps clear of the overscan');
-  assert.match(HTML, /#hud \{ --spd: calc\(clamp\(54px, 9vw, 92px\) \* var\(--hud-scale\)\); \}/, 'the speed digits scale with it');
+  assert.match(HTML, /#hud \{ --spd: calc\(clamp\(54px, 9vw, 92px\) \* \(1 \+ \(var\(--hud-scale\) - 1\) \* 0\.4\)\); \}/, 'the speed digits scale with it, at 0.4 of the extra (1 at scale 1)');
   assert.match(HTML, /:root \{ --hud-scale: 1; \}/, 'the default is 1');
 });
 

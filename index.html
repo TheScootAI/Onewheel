@@ -47,7 +47,7 @@
       @media (min-width: 1440px) and (min-height: 1440px) { :root { --hud-scale: 2.35; } }
       @media (min-width: 1700px) and (min-height: 1700px) { :root { --hud-scale: 2.5; } }
       :root { --hud-ox: calc((var(--hud-scale) - 1) * 2vw); --hud-oy: calc((var(--hud-scale) - 1) * 2vh); }
-      #hud { --spd: calc(clamp(54px, 9vw, 92px) * var(--hud-scale)); }
+      #hud { --spd: calc(clamp(54px, 9vw, 92px) * (1 + (var(--hud-scale) - 1) * 0.4)); } /* (the big digits take 0.4 of the scale: the owner, on a TV, "The mph graphic is too big on my tv now") */
       .speed { position: absolute; left: 50%; transform: translateX(-50%); top: max(calc(14px * var(--hud-scale)), var(--hud-oy), env(safe-area-inset-top)); white-space: nowrap; text-align: center; text-shadow: 0 2px 14px rgba(0, 0, 0, 0.55); }
       /* top left: the segment timer where the speed was, the battery / distance / health / TOP rows under it (on a phone the left thumb covers the bottom corner: the owner asked for stats up here) */
       .tl { position: absolute; left: max(calc(22px * var(--hud-scale)), var(--hud-ox), env(safe-area-inset-left)); top: max(calc(10px * var(--hud-scale)), var(--hud-oy), env(safe-area-inset-top)); }
