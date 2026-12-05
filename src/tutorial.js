@@ -416,7 +416,7 @@ export function tutorialCard(id, { friends = ['Michelle', 'Pixie'], metric = fal
     // (the owner: "On the explaination of nosedive, make the nosedive word in all caps.  Maybe less text in the explaination as that is a bit much.")
     return {
       title: 'Feel <em>that?</em>',
-      body: [`That buzz (from ${spd(25)}) is pushback: the motor is near its limit. Ease off.`, `Push on and the nose drops: a NOSEDIVE. Today, for science, ${a} says keep it pinned.`],
+      body: [`That buzz (from ${spd(28)}) is pushback: the motor is near its limit. Ease off.`, `Push on and the nose drops: a NOSEDIVE. Today, for science, ${a} says keep it pinned.`],
       buttons: [{ id: 'ok', label: 'Got it', primary: true }],
     };
   if (id === 'debrief')

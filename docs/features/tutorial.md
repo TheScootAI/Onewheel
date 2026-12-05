@@ -184,7 +184,7 @@ bonks, looking back, the friends' mode, and `sim.haptic`. It answers with resets
 - **A miss** (8 m past the beat's rock without a bonk) resets to the beat's start (`BONK_FROM` or `BONK2_FROM`) with
   "Missed it. A bit faster, and let go right at the rock!", as many times as it takes: the same rock again.
 - **Bonk 1** is entered at the rock already (a skip from step 3, say). That asks for a reset to `BONK_FROM`.
-- **The pushback card** ("Feel that?") is two short lines: "That buzz (from 25 mph) is pushback: the motor is near
+- **The pushback card** ("Feel that?") is two short lines: "That buzz (from 28 mph) is pushback: the motor is near
   its limit. Ease off." and "Push on and the nose drops: a NOSEDIVE. Today, for science, Michelle says keep it
   pinned." (NOSEDIVE in capitals, the owner's ask; until 2026-12-04 three paragraphs with every speed.) **Got it**
   resumes. The card comes once, at the first buzz of the pushback step only.

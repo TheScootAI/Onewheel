@@ -331,8 +331,8 @@ test('the cards: words, buttons, units', () => {
   }
   assert.deepEqual(tutorialCard('finish').buttons.map((b) => b.id), ['redwood', 'skyline', 'again', 'menu']);
   assert.match(tutorialCard('debrief').body[0], /That is what pushback is for: ease off when you feel it\./);
-  assert.match(tutorialCard('pushback').body.join(' '), /25 mph/);
-  assert.match(tutorialCard('pushback', { metric: true }).body.join(' '), /40 km\/h/);
+  assert.match(tutorialCard('pushback').body.join(' '), /28 mph/);
+  assert.match(tutorialCard('pushback', { metric: true }).body.join(' '), /45 km\/h/);
   // (the owner: "On the explaination of nosedive, make the nosedive word in all caps.  Maybe less text in the explaination as that is a bit much.")
   const push = tutorialCard('pushback').body;
   assert.ok(push.length <= 2 && push.join(' ').length < 170, `short: ${push.join(' ').length} characters`);
