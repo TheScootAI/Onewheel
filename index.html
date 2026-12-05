@@ -29,27 +29,45 @@
       #hud { position: fixed; inset: 0; pointer-events: none; opacity: 0; transition: opacity 0.6s; }
       #hud.on { opacity: 1; }
       /* the speed: top centre (the owner: "The speed should be in the top center of the screen.  And then move the timer to where the speed is now") */
-      #hud { --spd: clamp(54px, 9vw, 92px); }
-      .speed { position: absolute; left: 50%; transform: translateX(-50%); top: max(14px, env(safe-area-inset-top)); white-space: nowrap; text-align: center; text-shadow: 0 2px 14px rgba(0, 0, 0, 0.55); }
+      /* HUD scale (the owner: "The text in the top left does not scale with screen size.  I am testing on my tv and that text is tiny."):
+         1 for anything whose short side is 500 px or less (every phone, held either way: pixel for pixel what it always was), then
+         about (short side / 390) ^ 0.7 in steps (calc cannot divide lengths in the browsers we support), capped at 2.5. Every HUD size
+         below is calc(N px * var(--hud-scale)). The edge margins grow with it, at least 2% of the screen once it does (a TV overscans).
+         docs/features/hud-scale.md, tests/hud.test.mjs */
+      :root { --hud-scale: 1; }
+      @media (min-width: 501px) and (min-height: 501px) { :root { --hud-scale: 1.25; } }
+      @media (min-width: 560px) and (min-height: 560px) { :root { --hud-scale: 1.3; } }
+      @media (min-width: 640px) and (min-height: 640px) { :root { --hud-scale: 1.4; } }
+      @media (min-width: 720px) and (min-height: 720px) { :root { --hud-scale: 1.5; } }
+      @media (min-width: 800px) and (min-height: 800px) { :root { --hud-scale: 1.6; } }
+      @media (min-width: 900px) and (min-height: 900px) { :root { --hud-scale: 1.75; } }
+      @media (min-width: 1000px) and (min-height: 1000px) { :root { --hud-scale: 1.85; } }
+      @media (min-width: 1100px) and (min-height: 1100px) { :root { --hud-scale: 2; } }
+      @media (min-width: 1250px) and (min-height: 1250px) { :root { --hud-scale: 2.15; } }
+      @media (min-width: 1440px) and (min-height: 1440px) { :root { --hud-scale: 2.35; } }
+      @media (min-width: 1700px) and (min-height: 1700px) { :root { --hud-scale: 2.5; } }
+      :root { --hud-ox: calc((var(--hud-scale) - 1) * 2vw); --hud-oy: calc((var(--hud-scale) - 1) * 2vh); }
+      #hud { --spd: calc(clamp(54px, 9vw, 92px) * var(--hud-scale)); }
+      .speed { position: absolute; left: 50%; transform: translateX(-50%); top: max(calc(14px * var(--hud-scale)), var(--hud-oy), env(safe-area-inset-top)); white-space: nowrap; text-align: center; text-shadow: 0 2px 14px rgba(0, 0, 0, 0.55); }
       /* top left: the segment timer where the speed was, the battery / distance / health / TOP rows under it (on a phone the left thumb covers the bottom corner: the owner asked for stats up here) */
-      .tl { position: absolute; left: max(22px, env(safe-area-inset-left)); top: max(10px, env(safe-area-inset-top)); }
+      .tl { position: absolute; left: max(calc(22px * var(--hud-scale)), var(--hud-ox), env(safe-area-inset-left)); top: max(calc(10px * var(--hud-scale)), var(--hud-oy), env(safe-area-inset-top)); }
       .speed b { font-size: var(--spd); font-weight: 650; letter-spacing: -0.04em; line-height: 0.9; font-variant-numeric: tabular-nums; }
-      .speed span { font-size: 15px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--dim); margin-left: 6px; }
-      .meta { display: flex; gap: 14px; align-items: center; margin-top: 8px; font-size: 13px; letter-spacing: 0.06em; color: var(--dim); font-variant-numeric: tabular-nums; }
-      .meta { flex-wrap: wrap; row-gap: 3px; }
-      .meta .top { flex-basis: 100%; font-size: 11px; letter-spacing: 0.1em; white-space: nowrap; } /* this ride's top speed and the best, a line of its own under the battery and distance (subtitles come down to that row, centred) */
-      .batt { width: 46px; height: 12px; border: 1.5px solid var(--dim); border-radius: 3px; padding: 1.5px; position: relative; }
-      .batt::after { content: ''; position: absolute; right: -4.5px; top: 2.5px; width: 2px; height: 4px; background: var(--dim); border-radius: 0 1px 1px 0; }
-      .batt i { display: block; height: 100%; width: 100%; background: var(--ink); border-radius: 1px; }
+      .speed span { font-size: calc(15px * var(--hud-scale)); letter-spacing: 0.16em; text-transform: uppercase; color: var(--dim); margin-left: calc(6px * var(--hud-scale)); }
+      .meta { display: flex; gap: calc(14px * var(--hud-scale)); align-items: center; margin-top: calc(8px * var(--hud-scale)); font-size: calc(13px * var(--hud-scale)); letter-spacing: 0.06em; color: var(--dim); font-variant-numeric: tabular-nums; }
+      .meta { flex-wrap: wrap; row-gap: calc(3px * var(--hud-scale)); }
+      .meta .top { flex-basis: 100%; font-size: calc(11px * var(--hud-scale)); letter-spacing: 0.1em; white-space: nowrap; } /* this ride's top speed and the best, a line of its own under the battery and distance (subtitles come down to that row, centred) */
+      .batt { width: calc(46px * var(--hud-scale)); height: calc(12px * var(--hud-scale)); border: calc(1.5px * var(--hud-scale)) solid var(--dim); border-radius: calc(3px * var(--hud-scale)); padding: calc(1.5px * var(--hud-scale)); position: relative; }
+      .batt::after { content: ''; position: absolute; right: calc(-4.5px * var(--hud-scale)); top: calc(2.5px * var(--hud-scale)); width: calc(2px * var(--hud-scale)); height: calc(4px * var(--hud-scale)); background: var(--dim); border-radius: 0 calc(1px * var(--hud-scale)) calc(1px * var(--hud-scale)) 0; }
+      .batt i { display: block; height: 100%; width: 100%; background: var(--ink); border-radius: calc(1px * var(--hud-scale)); }
       /* health (health.js): green, amber under 50%, red and a slow pulse under 25%. Its own row under the battery, kept left of
          where the toasts and subtitles start (#air, centred); a phone held sideways gets slightly smaller speed digits so the
          stack stays clear of the left thumb's stick; held upright, it shares the TOP line (a row of its own would push
          that line into the toast row) */
-      .hp { flex-basis: 100%; display: flex; align-items: center; gap: 7px; position: relative; height: 14px; line-height: 14px; font-size: 12px; letter-spacing: 0.06em; color: var(--dim); --hp: #6fd38a; }
+      .hp { flex-basis: 100%; display: flex; align-items: center; gap: calc(7px * var(--hud-scale)); position: relative; height: calc(14px * var(--hud-scale)); line-height: calc(14px * var(--hud-scale)); font-size: calc(12px * var(--hud-scale)); letter-spacing: 0.06em; color: var(--dim); --hp: #6fd38a; }
       .hp[hidden] { display: none; }
-      .hp svg { width: 12px; height: 12px; flex: none; fill: var(--hp); filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.5)); }
-      .hp .hpbar { width: 72px; height: 7px; border-radius: 4px; background: var(--glass); border: 1px solid rgba(255, 255, 255, 0.22); overflow: hidden; }
-      .hp .hpbar i { display: block; height: 100%; width: 100%; background: var(--hp); border-radius: 3px; transition: width 0.35s ease-out, background-color 0.35s; }
+      .hp svg { width: calc(12px * var(--hud-scale)); height: calc(12px * var(--hud-scale)); flex: none; fill: var(--hp); filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.5)); }
+      .hp .hpbar { width: calc(72px * var(--hud-scale)); height: calc(7px * var(--hud-scale)); border-radius: calc(4px * var(--hud-scale)); background: var(--glass); border: calc(1px * var(--hud-scale)) solid rgba(255, 255, 255, 0.22); overflow: hidden; }
+      .hp .hpbar i { display: block; height: 100%; width: 100%; background: var(--hp); border-radius: calc(3px * var(--hud-scale)); transition: width 0.35s ease-out, background-color 0.35s; }
       .hp #hpPct { color: var(--ink); font-weight: 600; }
       .hp.mid { --hp: var(--accent); }
       .hp.low { --hp: #ff5a45; }
@@ -71,40 +89,40 @@
       @media (orientation: portrait) {
         .meta .brk { display: block; flex-basis: 100%; height: 0; order: 1; }
         .meta .top { flex-basis: auto; order: 2; }
-        .hp { flex-basis: auto; order: 3; gap: 6px; }
-        .hp .hpbar { width: 56px; }
+        .hp { flex-basis: auto; order: 3; gap: calc(6px * var(--hud-scale)); }
+        .hp .hpbar { width: calc(56px * var(--hud-scale)); }
       }
       @keyframes tf-hp-low { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
       /* The segment timer (the owner: "put the timer up in there with a bigger font for the time and then in smaller text the section under it with the best time to beat"; later "move the timer to where the speed is now"): top left, first in the .tl stack. Hidden keeps its height (visibility), so the rows under it never jump when a segment starts or ends. */
-      .segbox { height: 42px; text-align: left; white-space: nowrap; pointer-events: none; text-shadow: 0 1px 10px rgba(0, 0, 0, 0.7); font-variant-numeric: tabular-nums; }
+      .segbox { height: calc(42px * var(--hud-scale)); text-align: left; white-space: nowrap; pointer-events: none; text-shadow: 0 1px 10px rgba(0, 0, 0, 0.7); font-variant-numeric: tabular-nums; }
       .segbox[hidden] { display: block; visibility: hidden; }
-      .segbox b { display: block; font-size: 26px; line-height: 1.05; font-weight: 700; letter-spacing: 0.04em; color: var(--ink); }
-      .segbox .sub { display: flex; justify-content: flex-start; gap: 0.9em; max-width: calc(50vw - 110px); font-size: 11px; line-height: 1.3; letter-spacing: 0.1em; color: var(--ink); opacity: 0.85; text-shadow: 0 0 3px rgba(0, 0, 0, 0.85), 0 1px 10px rgba(0, 0, 0, 0.7); }
+      .segbox b { display: block; font-size: calc(26px * var(--hud-scale)); line-height: 1.05; font-weight: 700; letter-spacing: 0.04em; color: var(--ink); }
+      .segbox .sub { display: flex; justify-content: flex-start; gap: 0.9em; max-width: calc(50vw - calc(110px * var(--hud-scale))); font-size: calc(11px * var(--hud-scale)); line-height: 1.3; letter-spacing: 0.1em; color: var(--ink); opacity: 0.85; text-shadow: 0 0 3px rgba(0, 0, 0, 0.85), 0 1px 10px rgba(0, 0, 0, 0.7); }
       .segbox em { font-style: normal; }
       .segbox #segName { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
       .segbox #segBest { flex: none; }
       @media (max-width: 480px) { .segbox .sub { font-size: 10px; letter-spacing: 0.04em; gap: 0.6em; } }
-      #warn { position: absolute; top: calc(var(--spd) * 0.9 + 26px); left: 50%; transform: translateX(-50%); padding: 9px 18px; border-radius: 999px; background: var(--glass); backdrop-filter: blur(8px); font-size: 13px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: var(--accent); opacity: 0; transition: opacity 0.2s; white-space: nowrap; }
+      #warn { position: absolute; top: calc(var(--spd) * 0.9 + calc(26px * var(--hud-scale))); left: 50%; transform: translateX(-50%); padding: calc(9px * var(--hud-scale)) calc(18px * var(--hud-scale)); border-radius: 999px; background: var(--glass); backdrop-filter: blur(8px); font-size: calc(13px * var(--hud-scale)); font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: var(--accent); opacity: 0; transition: opacity 0.2s; white-space: nowrap; }
       #warn.on { opacity: 1; }
-      @media (max-width: 560px) { #warn { font-size: 11px; letter-spacing: 0.08em; padding: 8px 14px; } } /* (a long crash line with its damage figure stays on one line on a phone held upright) */
+      @media (max-width: 560px) { #warn { font-size: calc(11px * var(--hud-scale)); letter-spacing: 0.08em; padding: calc(8px * var(--hud-scale)) calc(14px * var(--hud-scale)); } } /* (a long crash line with its damage figure stays on one line on a phone held upright) */
       #warn.bad { color: #fff; background: rgba(200, 50, 30, 0.72); }
-      #hint { position: absolute; right: max(20px, env(safe-area-inset-right)); bottom: max(20px, env(safe-area-inset-bottom)); font-size: 12px; line-height: 1.7; color: var(--dim); text-align: right; text-shadow: 0 1px 8px rgba(0, 0, 0, 0.6); transition: opacity 0.6s; }
-      #hint kbd, .keys kbd { font: inherit; font-weight: 600; color: var(--ink); background: rgba(255, 255, 255, 0.12); border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 4px; padding: 1px 6px; margin: 0 1px; }
+      #hint { position: absolute; right: max(calc(20px * var(--hud-scale)), var(--hud-ox), env(safe-area-inset-right)); bottom: max(calc(20px * var(--hud-scale)), var(--hud-oy), env(safe-area-inset-bottom)); font-size: calc(12px * var(--hud-scale)); line-height: 1.7; color: var(--dim); text-align: right; text-shadow: 0 1px 8px rgba(0, 0, 0, 0.6); transition: opacity 0.6s; }
+      #hint kbd, .keys kbd { font: inherit; font-weight: 600; color: var(--ink); background: rgba(255, 255, 255, 0.12); border: 1px solid rgba(255, 255, 255, 0.2); border-radius: calc(4px * var(--hud-scale)); padding: calc(1px * var(--hud-scale)) calc(6px * var(--hud-scale)); margin: 0 calc(1px * var(--hud-scale)); }
       /* knocked out (main.js body.knocked, the ambulance coming): a quiet line bottom centre, under the view of the van; gone once they look (body.looked).
          The touch buttons hide then: nobody is riding. */
-      #lookHint { position: absolute; left: 50%; bottom: max(14px, env(safe-area-inset-bottom)); transform: translateX(-50%); font-size: 12px; font-weight: 600; letter-spacing: 0.08em; color: var(--ink); text-shadow: 0 0 3px rgba(0, 0, 0, 0.85), 0 1px 10px rgba(0, 0, 0, 0.7); white-space: nowrap; opacity: 0; transition: opacity 0.6s; pointer-events: none; }
+      #lookHint { position: absolute; left: 50%; bottom: max(calc(14px * var(--hud-scale)), var(--hud-oy), env(safe-area-inset-bottom)); transform: translateX(-50%); font-size: calc(12px * var(--hud-scale)); font-weight: 600; letter-spacing: 0.08em; color: var(--ink); text-shadow: 0 0 3px rgba(0, 0, 0, 0.85), 0 1px 10px rgba(0, 0, 0, 0.7); white-space: nowrap; opacity: 0; transition: opacity 0.6s; pointer-events: none; }
       #lookHint .lp { display: none; }
       body.knocked #lookHint { opacity: 0.85; }
       body.knocked.looked #lookHint { opacity: 0; transition-duration: 2s; }
       body.gamepad #lookHint .lp { display: inline; }
       body.gamepad #lookHint .ld { display: none; }
       body.knocked #jumpBtn, body.knocked .tbtn { display: none !important; }
-      #fps { position: absolute; right: max(12px, env(safe-area-inset-right)); top: 10px; text-align: right; font: 12px/1.4 ui-monospace, monospace; color: var(--ink); text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8); white-space: pre; display: none; }
-      #air { position: absolute; top: calc(var(--spd) * 0.9 + 70px); left: 50%; transform: translateX(-50%); font-size: 15px; font-weight: 650; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink); text-shadow: 0 1px 10px rgba(0, 0, 0, 0.7); opacity: 0; transition: opacity 0.25s; white-space: nowrap; }
+      #fps { position: absolute; right: max(calc(12px * var(--hud-scale)), var(--hud-ox), env(safe-area-inset-right)); top: max(calc(10px * var(--hud-scale)), var(--hud-oy)); text-align: right; font: calc(12px * var(--hud-scale))/1.4 ui-monospace, monospace; color: var(--ink); text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8); white-space: pre; display: none; }
+      #air { position: absolute; top: calc(var(--spd) * 0.9 + calc(70px * var(--hud-scale))); left: 50%; transform: translateX(-50%); font-size: calc(15px * var(--hud-scale)); font-weight: 650; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink); text-shadow: 0 1px 10px rgba(0, 0, 0, 0.7); opacity: 0; transition: opacity 0.25s; white-space: nowrap; }
       #air.on { opacity: 1; }
       /* a spoken line's subtitle: a sentence, so it wraps and keeps its case; narrow enough to clear the timer and stats top left on a phone, and below the speed (top centre) */
-      #air.say { white-space: normal; width: max-content; max-width: min(50vw, 460px); text-align: center; text-transform: none; letter-spacing: 0.02em; font-size: 16px; font-weight: 600; line-height: 1.3; }
-      @media (orientation: portrait) { #warn { top: 120px; } #air { top: 164px; } } /* held upright the timer and stats take the left of the top rows: warnings and subtitles start under them */
+      #air.say { white-space: normal; width: max-content; max-width: min(50vw, calc(460px * var(--hud-scale))); text-align: center; text-transform: none; letter-spacing: 0.02em; font-size: calc(16px * var(--hud-scale)); font-weight: 600; line-height: 1.3; }
+      @media (orientation: portrait) { #warn { top: calc(120px * var(--hud-scale)); } #air { top: calc(164px * var(--hud-scale)); } } /* held upright the timer and stats take the left of the top rows: warnings and subtitles start under them */
       /* touch only: on the right edge, a little below the middle of the screen (the owner asked for it there) */
       #jumpBtn { position: fixed; right: max(18px, env(safe-area-inset-right)); top: 58%; width: 84px; height: 84px; margin-top: -42px; border-radius: 50%; border: 1.5px solid rgba(255, 255, 255, 0.4); background: rgba(255, 255, 255, 0.1); color: var(--ink); font: inherit; font-size: 13px; font-weight: 650; letter-spacing: 0.12em; text-transform: uppercase; display: none; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
       #jumpBtn.down { background: var(--accent); color: #1a1408; border-color: transparent; }
@@ -131,15 +149,15 @@
 
       /* Learn to ride (tutorial.js, docs/features/tutorial.md): the lesson's prompt strip, bottom centre, clear of Jump and the small
          buttons round it at 844 x 390, 874 x 292 and 390 x 664; its Skip and Exit are 44 px. The cards are the #times panel (times.js showCard). */
-      #tut { position: fixed; left: max(10px, env(safe-area-inset-left)); top: 96px; width: min(92vw, 340px); display: none; grid-template-columns: 1fr auto; align-items: center; gap: 6px; padding: 8px 8px 8px 14px; border-radius: 14px; background: rgba(14, 19, 15, 0.78); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); border: 1px solid rgba(255, 255, 255, 0.18); color: var(--ink); text-align: left; z-index: 4; pointer-events: none; }
+      #tut { position: fixed; left: max(calc(10px * var(--hud-scale)), var(--hud-ox), env(safe-area-inset-left)); top: calc(96px * var(--hud-scale)); width: min(92vw, calc(340px * var(--hud-scale))); display: none; grid-template-columns: 1fr auto; align-items: center; gap: 6px; padding: 8px 8px 8px 14px; border-radius: 14px; background: rgba(14, 19, 15, 0.78); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); border: 1px solid rgba(255, 255, 255, 0.18); color: var(--ink); text-align: left; z-index: 4; pointer-events: none; }
       #tut button { pointer-events: auto; }
       body.tutorial.riding #tut { display: grid; }
       #tut .tx { display: flex; flex-direction: column; gap: 1px; min-width: 0; line-height: 1.28; }
-      #tut small { font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent); }
-      #tut span { font-size: 13px; font-style: italic; color: var(--dim); }
-      #tut b { font-size: 14px; font-weight: 650; }
+      #tut small { font-size: calc(10px * var(--hud-scale)); letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent); }
+      #tut span { font-size: calc(13px * var(--hud-scale)); font-style: italic; color: var(--dim); }
+      #tut b { font-size: calc(14px * var(--hud-scale)); font-weight: 650; }
       #tut button { min-width: 52px; min-height: 44px; padding: 0 10px; border-radius: 12px; border: 1.5px solid rgba(255, 255, 255, 0.25); background: var(--glass); color: var(--ink); font: inherit; font-size: 12px; font-weight: 650; letter-spacing: 0.06em; text-transform: uppercase; touch-action: manipulation; }
-      @media (orientation: landscape) { #tut { width: min(36vw, 330px); } }
+      @media (orientation: landscape) { #tut { width: min(36vw, calc(330px * var(--hud-scale))); } }
       @media (max-height: 340px) { #tut { top: 88px; padding: 5px 6px 5px 10px; } #tut span { font-size: 11px; } #tut b { font-size: 12px; } #tut button { min-height: 40px; } }
       /* the playground (tutorial.js 'play'): Skip is Ready for the trail, two short lines, always a 44 px target */
       #tut button.ready { max-width: 104px; min-height: 44px; padding: 4px 8px; line-height: 1.15; border-color: var(--accent); }

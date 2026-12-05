@@ -186,10 +186,12 @@ export class Hud {
       // #air (index.html: under the centred speed, or under the left stack held upright): measured, so a move of it needs no change here.
       // It is a subtitle up to min(50vw, 460px) wide and about three 21 px lines, whether or not one is showing now.
       const air = e.air.getBoundingClientRect();
-      const airW = Math.min(0.5 * innerWidth, 460);
+      const cs = getComputedStyle(e.air); // (its max-width and the 68 px scale with --hud-scale on a big screen)
+      const k = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--hud-scale')) || 1;
+      const airW = parseFloat(cs.maxWidth) || Math.min(0.5 * innerWidth, 460 * k);
       const airLeft = innerWidth / 2 - airW / 2;
       const airTop = air.top;
-      if (right > airLeft - 6 && bottom > airTop - 4) dy = Math.max(0, airTop + 68 - box.top);
+      if (right > airLeft - 6 && bottom > airTop - 4) dy = Math.max(0, airTop + 68 * k - box.top);
     } catch { /* no layout (tests) */ }
     e.hp.style.transformOrigin = ox > 0 ? `${ox.toFixed(1)}px 0` : '';
     e.hp.style.setProperty?.('--hp-dy', dy.toFixed(0) + 'px');
